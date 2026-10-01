@@ -80,6 +80,8 @@ func runEntryCommand(confFile string, opts entryOptions) int {
 		fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_CONFIG 或 /etc/gopanel/config.toml 的 db 段（db.type 可选 sqlite / mysql / mariadb / postgres，默认 sqlite）")
 		return 0
 	}
+	// 相对 sqlite 路径按安装目录重锚：任意 cwd 执行都能读到服务的同一个库
+	anchorSQLitePath(cfg)
 	return runEntry(cfg, opts)
 }
 

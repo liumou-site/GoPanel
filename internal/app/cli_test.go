@@ -228,3 +228,85 @@ func readFile(t *testing.T, path string) []byte {
 	}
 	return data
 }
+
+// ---------- SQLite 相对路径重锚（anchorSQLitePath） ----------
+
+// withWorkDir 临时切换工作目录（测试结束恢复）
+func withWorkDir(t *testing.T, dir string) {
+	t.Helper()
+	origin, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("获取工作目录失败: %v", err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatalf("切换工作目录失败: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(origin) })
+}
+
+// TestAnchorSQLitePath 相对 sqlite 路径在「当前目录不存在」时按安装目录重锚：
+// 覆盖 /etc/gopanel/config.toml（file = "data/gopanel.db"）+ 任意 cwd 执行
+// 排障命令的线上场景（此前 SQLite 报 unable to open database file (14)）。
+func TestAnchorSQLitePath(t *testing.T) {
+	workDir := t.TempDir()    // 模拟任意 cwd（如 /var/log/gopanel）
+	installDir := t.TempDir() // 模拟安装目录（可执行文件真实所在目录）
+	if err := os.MkdirAll(filepath.Join(installDir, `data`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dbInInstall := filepath.Join(installDir, `data`, `gopanel.db`)
+	if err := os.WriteFile(dbInInstall, []byte(`x`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	origin := executableDirProbe
+	executableDirProbe = func() string { return installDir }
+	t.Cleanup(func() { executableDirProbe = origin })
+
+	withWorkDir(t, workDir)
+
+	t.Run(`当前目录与安装目录都没有库文件时重锚到安装目录`, func(t *testing.T) {
+		cfg := &config.Config{}
+		cfg.DB.Type = `sqlite`
+		cfg.DB.Database = `data/gopanel.db`
+		anchorSQLitePath(cfg)
+		if cfg.DB.Database != dbInInstall {
+			t.Fatalf("应重锚到安装目录 %s，实际 %s", dbInInstall, cfg.DB.Database)
+		}
+	})
+
+	t.Run(`当前目录已存在库文件时维持原样`, func(t *testing.T) {
+		if err := os.MkdirAll(filepath.Join(workDir, `data`), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(workDir, `data`, `gopanel.db`), []byte(`x`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg := &config.Config{}
+		cfg.DB.Type = `sqlite`
+		cfg.DB.Database = `data/gopanel.db`
+		anchorSQLitePath(cfg)
+		if cfg.DB.Database != `data/gopanel.db` {
+			t.Fatalf("当前目录已有库文件应维持相对路径，实际 %s", cfg.DB.Database)
+		}
+	})
+
+	t.Run(`绝对路径不改写`, func(t *testing.T) {
+		cfg := &config.Config{}
+		cfg.DB.Type = `sqlite`
+		cfg.DB.Database = dbInInstall
+		anchorSQLitePath(cfg)
+		if cfg.DB.Database != dbInInstall {
+			t.Fatalf("绝对路径不应改写，实际 %s", cfg.DB.Database)
+		}
+	})
+
+	t.Run(`非 sqlite 类型不改写`, func(t *testing.T) {
+		cfg := &config.Config{}
+		cfg.DB.Type = `mysql`
+		cfg.DB.Database = `data/gopanel`
+		anchorSQLitePath(cfg)
+		if cfg.DB.Database != `data/gopanel` {
+			t.Fatalf("非 sqlite 类型不应改写，实际 %s", cfg.DB.Database)
+		}
+	})
+}

@@ -163,6 +163,54 @@ func configFileExists(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
+// executableDirProbe 可执行文件真实所在目录探测（软链解析后，即安装目录；
+// 包级变量供单测注入，避免用例依赖真机路径）
+var executableDirProbe = func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return filepath.Dir(exe)
+}
+
+// anchorSQLitePath 排障命令（-se / -sr / -rp）的 SQLite 相对路径重锚，使命令
+// 在任意工作目录下都读写服务正在使用的同一个库。
+//
+// 配置里的 sqlite 路径是相对路径（install.sh 生成的 /etc/gopanel/config.toml
+// 写 file = "data/gopanel.db"，语义相对**安装目录**——服务模式由 systemd 的
+// WorkingDirectory 保证）。排障命令常在任意目录执行（如 cd /var/log/gopanel
+// 后排查），相对路径会解析到错误位置，SQLite 报
+// 「unable to open database file: out of memory (14)」（SQLITE_CANTOPEN）。
+//
+// 规则：绝对路径 / 当前目录下已存在 → 维持原样（开发态、已 cd 到安装目录）；
+// 否则按「可执行文件真实所在目录」（软链解析后的安装目录）重锚，
+// 避免向当前目录散落一个新的空库文件（会被误判为「数据丢了」）。
+func anchorSQLitePath(cfg *config.Config) {
+	if cfg == nil {
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(cfg.DB.Type)) {
+	case "", "sqlite", "sqlite3":
+	default:
+		return
+	}
+	path := strings.TrimSpace(cfg.DB.Database)
+	if path == "" || filepath.IsAbs(path) {
+		return
+	}
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	dir := executableDirProbe()
+	if dir == "" {
+		return
+	}
+	cfg.DB.Database = filepath.Join(dir, path)
+}
+
 // firstEnv 返回第一个非空环境变量的值。
 func firstEnv(keys ...string) string {
 	for _, key := range keys {
