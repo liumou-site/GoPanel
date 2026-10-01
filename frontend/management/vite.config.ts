@@ -1,6 +1,22 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "path";
+import { existsSync, writeFileSync } from "node:fs";
+
+/**
+ * keepGitkeep 构建会清空 dist/，而 dist/.gitkeep 是入库的占位文件
+ * （保证干净检出下 go:embed 有匹配文件可编译，见 .gitignore 与 embed.go），
+ * 构建结束后补回，避免工作区每次构建后都出现占位文件被删的假变更。
+ */
+function keepGitkeep(): Plugin {
+  return {
+    name: "keep-gitkeep",
+    closeBundle() {
+      const marker = resolve(import.meta.dirname, "dist/.gitkeep");
+      if (!existsSync(marker)) writeFileSync(marker, "");
+    },
+  };
+}
 
 export default defineConfig(({ mode }: { mode: string }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -11,7 +27,7 @@ export default defineConfig(({ mode }: { mode: string }) => {
 
   return {
     base,
-    plugins: [react()],
+    plugins: [react(), keepGitkeep()],
     resolve: {
       alias: {
         "@": resolve(import.meta.dirname, "src"),
