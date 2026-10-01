@@ -164,6 +164,24 @@ func TestCheckDevUnknownCurrentBuildDate(t *testing.T) {
 	}
 }
 
+// TestCheckDevSameBuildWithinUploadSkew 线上实测场景（2026-10-01）：当前构建
+// 10:25:22Z、发布方附件上传完成 10:29:55Z —— 差值为流水线时长（< 判同窗口），
+// 应视为同一构建，不提示更新（升级到最新后不再出现永远追不平的「发现新构建」）。
+func TestCheckDevSameBuildWithinUploadSkew(t *testing.T) {
+	srv := devReleaseServer(t, devReleaseJSON)
+	// devReleaseJSON 附件上传完成于 2026-09-30T07:19:46Z
+	svc := devCheckService(t, srv.URL, "2026-09-30T07:15:00Z") // 早 4 分 46 秒
+
+	info := svc.Check()
+	if info.HasUpdate {
+		t.Fatalf("上传偏移窗口内应视为同一构建，message=%q", info.Message)
+	}
+	if !strings.Contains(info.Message, "已是最新构建") {
+		t.Fatalf("文案应说明已是最新，实际 %q", info.Message)
+	}
+}
+
+// TestCheckDevSameDayDateOnly 老构建只有日期部分、与发布方同一天 → 视为同一构建
 func TestCheckDevSameDayDateOnly(t *testing.T) {
 	srv := devReleaseServer(t, devReleaseJSON)
 	// 老构建只有日期部分、与发布方同一天 → 视为同一构建，不提示更新

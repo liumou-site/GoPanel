@@ -80,10 +80,24 @@ func buildDateAt(raw string) (BuildStamp, bool) {
 	return BuildStamp{}, false
 }
 
+// devPublishSkewWindow 开发通道「同一构建」的判定窗口。
+//
+// 发布时间取**附件上传完成时刻**，天然晚于构建时刻一个流水线时长
+// （本仓库 dev 线实测约 4 分钟：构建 06:46:30Z → 上传 06:50:21Z、
+// 构建 10:25:22Z → 上传 10:29:55Z）。直接比较会导致升级到最新构建后
+// 仍被提示「发现新构建」，且这个时间差恒定存在、永远追不平。
+//
+// 窗口取 10 分钟（实测值的 2 倍余量，容纳构建排队波动）：差值落在窗口内
+// 视为同一构建。代价是「本机构建后 10 分钟内推送的新构建」会被暂时视为
+// 最新，待再下一次 push 后正常提示 —— 权衡下优于每次检查都误报。
+const devPublishSkewWindow = 10 * time.Minute
+
 // devPublishIsNewer 发布方是否比当前运行版本更新。
 //
 // 当前构建只精确到日期时按天比较：同一日期（无论时刻）视为同一构建，
 // 避免「日粒度注入」把当天稍晚的发布误判为新构建。
+// 秒级比较时，发布时间晚于当前构建但差值在 devPublishSkewWindow 内
+// 视为同一构建（上传完成时刻与构建时刻的固有偏移，见常量说明）。
 func devPublishIsNewer(published time.Time, current BuildStamp) bool {
 	if current.DateOnly {
 		// 比较到天：发布方日期晚于当前构建日期才算新构建
@@ -91,7 +105,10 @@ func devPublishIsNewer(published time.Time, current BuildStamp) bool {
 		currentDay := current.At.Format(`2006-01-02`)
 		return publishedDay > currentDay
 	}
-	return published.After(current.At)
+	if !published.After(current.At) {
+		return false
+	}
+	return published.Sub(current.At) > devPublishSkewWindow
 }
 
 // checkDev 开发通道的更新检查：按发布方最后一次上传时间判断是否有新构建。
@@ -146,9 +163,10 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 
 // resolveDevUpdate 按「当前构建日期是否已知 / 是否已有更新 / 是否被忽略」填充结果。
 // 当前构建日期是否已知由 BuildStamp 零值推导（buildDateAt 失败时返回零值）。
+// 提示文案中的时间统一转本地时区展示（与前端从时间戳渲染的本地时间一致）。
 func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, current BuildStamp, assetName string) upgradedata.Info {
 	hasCurrent := !current.At.IsZero()
-	stamp := meta.Time.Format(devTimeLayout)
+	stamp := meta.Time.Local().Format(devTimeLayout)
 	if !hasCurrent {
 		// 当前构建日期未知（本地调试构建）：无法比较，但仍提示有新构建
 		info.HasUpdate = true
@@ -160,7 +178,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 	}
 	if !devPublishIsNewer(meta.Time, current) {
 		info.Message = `当前已是最新构建（` + ChannelLabel(ChannelDev) + `通道，构建于 ` +
-			current.At.Format(devTimeLayout) + `）`
+			current.At.Local().Format(devTimeLayout) + `）`
 		return info
 	}
 	info.HasUpdate = true
@@ -172,7 +190,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 		return info
 	}
 	info.Message = `开发通道发现新构建（发布方 ` + stamp +
-		`，当前构建于 ` + current.At.Format(devTimeLayout) + `）`
+		`，当前构建于 ` + current.At.Local().Format(devTimeLayout) + `）`
 	s.setDevDownloadURL(&info, assetName)
 	logger.UpgradeInfo(`开发通道发现新构建`,
 		zap.String(`current`, s.cfg.BuildDate),
