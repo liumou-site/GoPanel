@@ -64,6 +64,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`terminal_ticket`, h.TerminalTicket)
 	g.GET(`daemon_config`, h.DaemonConfigGet)
 	g.PUT(`daemon_config`, h.DaemonConfigUpdate)
+	g.POST(`daemon_restart`, h.DaemonRestart)
 }
 
 // RegisterPublic 注册免登录路由（容器 WebSocket 终端，一次性票据鉴权）。

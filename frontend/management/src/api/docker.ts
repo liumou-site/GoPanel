@@ -5,6 +5,7 @@ import type {
   DockerContainerItem,
   DockerContainerStat,
   DockerDaemonConfig,
+  DockerDaemonRestartResult,
   DockerImageImportResult,
   DockerImageItem,
   DockerNetworkItem,
@@ -176,6 +177,15 @@ export function updateDockerDaemonConfig(cfg: DockerDaemonConfig) {
     url: "/manager/docker/daemon_config",
     method: "PUT",
     data: cfg,
+  });
+}
+
+/** 重启 Docker 守护进程（confirm 必须为「确认重启」，后端逐字校验） */
+export function restartDockerDaemon(confirm: string) {
+  return request<DockerDaemonRestartResult>({
+    url: "/manager/docker/daemon_restart",
+    method: "POST",
+    data: { confirm },
   });
 }
 
