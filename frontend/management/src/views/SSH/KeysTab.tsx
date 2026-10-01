@@ -1,0 +1,202 @@
+/**
+ * SSH 密钥管理标签页
+ *
+ * 管理目标用户（默认 root）authorized_keys 中的公钥：
+ * 查看指纹、新增公钥、启用/禁用、删除，并支持在线生成密钥对。
+ */
+import { useCallback, useEffect, useState } from "react";
+import {
+  Button,
+  Empty,
+  Popconfirm,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+  message,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  DeleteOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
+import { deleteSSHKey, getSSHKeys, toggleSSHKey } from "@/api/ssh";
+import type { SSHEnvironment, SSHKey } from "@/types/ssh/response";
+import { reportError } from "@/utils/error";
+import AddKeyModal from "./AddKeyModal";
+import "./ssh.css";
+
+interface Props {
+  env: SSHEnvironment | null; /** SSH 运行环境信息（必填） */
+  onRefreshEnv?: () => void; /** 环境信息刷新回调（可选） */
+}
+
+export default function KeysTab({ env, onRefreshEnv }: Props) {
+  const [list, setList] = useState<SSHKey[]>([]);
+  const [path, setPath] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [toggling, setToggling] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await getSSHKeys("root");
+      setList(res.list || []);
+      setPath(res.path || "");
+    } catch (err) {
+      message.error(reportError(err, "读取公钥列表失败"));
+      setList([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const toggle = async (record: SSHKey, disabled: boolean) => {
+    setToggling(record.id);
+    try {
+      await toggleSSHKey("root", record.id, disabled);
+      message.success(disabled ? "已禁用该公钥" : "已启用该公钥");
+      load();
+      onRefreshEnv?.();
+    } catch (err) {
+      message.error(reportError(err, "操作失败"));
+    } finally {
+      setToggling("");
+    }
+  };
+
+  const remove = async (record: SSHKey) => {
+    try {
+      await deleteSSHKey("root", record.id);
+      message.success("公钥已删除");
+      load();
+    } catch (err) {
+      message.error(reportError(err, "删除失败"));
+    }
+  };
+
+  const columns: ColumnsType<SSHKey> = [
+    {
+      title: "算法",
+      dataIndex: "type",
+      width: 130,
+      render: (value: string) => <Tag color="blue">{value}</Tag>,
+    },
+    {
+      title: "指纹",
+      dataIndex: "fingerprint",
+      width: 300,
+      render: (value: string) => (
+        <Typography.Text className="ssh-mono" copyable>
+          {value}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: "备注",
+      dataIndex: "comment",
+      render: (value: string) => value || "-",
+    },
+    {
+      title: "公钥",
+      dataIndex: "key",
+      width: 260,
+      render: (value: string, record) => (
+        <Tooltip title={record.options ? `选项：${record.options}` : undefined}>
+          <span className="ssh-mono ssh-key-text">{value}</span>
+        </Tooltip>
+      ),
+    },
+    {
+      title: "状态",
+      dataIndex: "disabled",
+      width: 100,
+      render: (disabled: boolean, record) => (
+        <Switch
+          size="small"
+          checked={!disabled}
+          loading={toggling === record.id}
+          checkedChildren="启用"
+          unCheckedChildren="禁用"
+          disabled={!env?.can_manage}
+          onChange={(checked) => toggle(record, !checked)}
+        />
+      ),
+    },
+    {
+      title: "操作",
+      key: "action",
+      width: 90,
+      render: (_: unknown, record) => (
+        <Popconfirm
+          title="删除该公钥？"
+          description="删除后使用该密钥的客户端将无法登录"
+          onConfirm={() => remove(record)}
+          disabled={!env?.can_manage}
+        >
+          <Button
+            type="link"
+            danger
+            size="small"
+            icon={<DeleteOutlined />}
+            disabled={!env?.can_manage}
+          >
+            删除
+          </Button>
+        </Popconfirm>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <Space className="ssh-toolbar" wrap>
+        <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
+          刷新
+        </Button>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          disabled={!env?.can_manage}
+          onClick={() => setAddOpen(true)}
+        >
+          新增公钥
+        </Button>
+        {path && (
+          <Typography.Text type="secondary" className="ssh-mono">
+            {path}
+          </Typography.Text>
+        )}
+      </Space>
+      <Table<SSHKey>
+        rowKey="id"
+        size="small"
+        loading={loading}
+        columns={columns}
+        dataSource={list}
+        pagination={false}
+        locale={{
+          emptyText: (
+            <Empty description="暂无公钥，点击「新增公钥」添加或直接生成密钥对" />
+          ),
+        }}
+      />
+      <AddKeyModal
+        open={addOpen}
+        onCancel={() => setAddOpen(false)}
+        onSuccess={() => {
+          setAddOpen(false);
+          load();
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,33 @@
+/* 端口监控页样式 */
+.pm-alert {
+  margin-bottom: 16px;
+}
+
+.pm-stat-card,
+.pm-list-card {
+  margin-bottom: 16px;
+}
+
+.pm-list-card .ant-card-body {
+  padding: 16px 0 0;
+}
+
+.pm-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.pm-path {
+  word-break: break-all;
+  font-size: 12px;
+  color: var(--motrix-text);
+}
+
+.pm-cmdline {
+  word-break: break-all;
+  font-family: monospace;
+  font-size: 12px;
+}

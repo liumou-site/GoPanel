@@ -1,0 +1,153 @@
+package server_test
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/emmansun/gmsm/sm2"
+
+	safesvc "cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
+)
+
+// entranceCodeHeader 返回当前安全入口路径对应的 EntranceCode 头值（base64）；
+// 安全入口未启用或未生成路径时返回空串。
+//
+// 安全入口启用后，前端 client 拦截器会自动给所有 /api 请求带上该头
+// （从 URL 的随机路径解析），测试辅助需模拟这一行为，否则登录前置接口
+// （sm2-key / login / captcha）会被 EntranceGuard 401 拦截。
+func entranceCodeHeader() string {
+	p := safesvc.SafeEntry.Path()
+	if p == "" {
+		return ""
+	}
+	return base64.StdEncoding.EncodeToString([]byte(p))
+}
+
+// withEntrance 安全入口启用时，给请求写入 EntranceCode 头。
+func withEntrance(req *http.Request) {
+	if h := entranceCodeHeader(); h != "" {
+		req.Header.Set("EntranceCode", h)
+	}
+}
+
+// sm2EncryptForLogin 按新前端 sm2.ts 契约加密密码：
+// 载荷 {p, e(envKey), t(毫秒)} → base64 → SM2(C1C3C2) → hex。
+// publicKeyHex 为 /api/auth/sm2-key 返回的 X||Y（128 位 hex）。
+func sm2EncryptForLogin(t *testing.T, publicKeyHex, envKey, password string) string {
+	t.Helper()
+	if len(publicKeyHex) != 128 {
+		t.Fatalf("公钥 hex 长度 = %d，期望 128", len(publicKeyHex))
+	}
+	xb, err := hex.DecodeString(publicKeyHex[:64])
+	if err != nil {
+		t.Fatalf("公钥 X 解码失败: %v", err)
+	}
+	yb, err := hex.DecodeString(publicKeyHex[64:])
+	if err != nil {
+		t.Fatalf("公钥 Y 解码失败: %v", err)
+	}
+	pub := &ecdsa.PublicKey{Curve: sm2.P256(), X: new(big.Int).SetBytes(xb), Y: new(big.Int).SetBytes(yb)}
+	payload, err := json.Marshal(map[string]any{`p`: password, `e`: envKey, `t`: time.Now().UnixMilli()})
+	if err != nil {
+		t.Fatalf("载荷序列化失败: %v", err)
+	}
+	b64 := base64.StdEncoding.EncodeToString(payload)
+	cipher, err := sm2.Encrypt(rand.Reader, pub, []byte(b64), nil)
+	if err != nil {
+		t.Fatalf("SM2 加密失败: %v", err)
+	}
+	return hex.EncodeToString(cipher)
+}
+
+// tryLogin 新契约登录尝试：返回响应记录器，供调用方断言状态码/结构。
+func tryLogin(t *testing.T, e http.Handler, username, password string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	sm2Req := httptest.NewRequest(http.MethodGet, "/api/auth/sm2-key", nil)
+	withEntrance(sm2Req)
+	e.ServeHTTP(rec, sm2Req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("获取 sm2-key 失败: %d %s", rec.Code, rec.Body.String())
+	}
+	var kr struct {
+		Code int `json:"code"`
+		Data struct {
+			PublicKey string `json:"publicKey"`
+			EnvKey    string `json:"envKey"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || kr.Data.PublicKey == `` {
+		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
+	}
+	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, password)
+	body, _ := json.Marshal(map[string]string{`user`: username, `pass`: cipher})
+	req := httptest.NewRequest(http.MethodPost, `/api/login`, bytes.NewReader(body))
+	req.Header.Set(`Content-Type`, `application/json`)
+	withEntrance(req)
+	rec2 := httptest.NewRecorder()
+	e.ServeHTTP(rec2, req)
+	return rec2
+}
+
+// newLoginSession 走新契约登录：GET /api/auth/sm2-key → POST /api/login。
+// 返回 (会话 cookie 串, 令牌)；格式与 proxyLogin 一致（"name=value; " 拼接）。
+func newLoginSession(t *testing.T, e http.Handler, username, password string) (string, string) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	sm2Req := httptest.NewRequest(http.MethodGet, "/api/auth/sm2-key", nil)
+	withEntrance(sm2Req)
+	e.ServeHTTP(rec, sm2Req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("获取 sm2-key 失败: %d %s", rec.Code, rec.Body.String())
+	}
+	var kr struct {
+		Code int `json:"code"`
+		Data struct {
+			PublicKey string `json:"publicKey"`
+			EnvKey    string `json:"envKey"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || kr.Data.PublicKey == `` {
+		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
+	}
+	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, password)
+	body, _ := json.Marshal(map[string]string{`user`: username, `pass`: cipher})
+	req := httptest.NewRequest(http.MethodPost, `/api/login`, bytes.NewReader(body))
+	req.Header.Set(`Content-Type`, `application/json`)
+	withEntrance(req)
+	rec2 := httptest.NewRecorder()
+	e.ServeHTTP(rec2, req)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("登录失败: %d %s", rec2.Code, rec2.Body.String())
+	}
+	var lr struct {
+		Code int `json:"code"`
+		Data struct {
+			Token    string `json:"token"`
+			Username string `json:"username"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec2.Body.Bytes(), &lr); err != nil || lr.Code != 200 || lr.Data.Token == `` {
+		t.Fatalf("登录响应异常: %s (err=%v)", rec2.Body.String(), err)
+	}
+	cookie := ``
+	for _, sc := range rec2.Header().Values(`Set-Cookie`) {
+		pair := sc
+		if idx := indexByte(pair, ';'); idx >= 0 {
+			pair = pair[:idx]
+		}
+		if idx := indexByte(pair, '='); idx > 0 {
+			cookie += pair[:idx] + `=` + pair[idx+1:] + `; `
+		}
+	}
+	return cookie, lr.Data.Token
+}

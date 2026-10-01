@@ -1,0 +1,93 @@
+/* Docker 管理页自定义样式 */
+.docker-filter-bar {
+  margin-bottom: 16px;
+}
+
+.docker-log-viewer {
+  max-height: 480px;
+  overflow: auto;
+  background: #111;
+  color: #ddd;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.docker-infra-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.docker-infra-card {
+  flex: 1;
+  min-width: 320px;
+}
+
+.docker-info-stats {
+  margin-bottom: 16px;
+}
+
+.docker-import-tip {
+  margin-top: 12px;
+  margin-bottom: 0 !important;
+  font-size: 12px;
+}
+
+.docker-export-hint {
+  font-size: 12px;
+  color: var(--motrix-text-muted);
+}
+
+.docker-batch-bar {
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: var(--motrix-surface);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+}
+
+/* 编排编辑区（ComposeEditor） */
+.compose-editor {
+  border-top: 1px solid var(--motrix-border, #eee);
+  padding-top: 12px;
+}
+
+.compose-editor-path {
+  font-size: 12px;
+  color: var(--motrix-text-muted);
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compose-log-viewer {
+  max-height: 320px;
+}
+
+/* 容器 YAML 导出预览弹窗（ContainerExportModal，ISSUE #214） */
+.docker-yaml-preview {
+  max-height: 460px;
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  background: #111;
+  color: #ddd;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.docker-yaml-preview[data-loading="true"] {
+  color: var(--motrix-text-muted);
+}
+
+.docker-export-size {
+  font-size: 12px;
+  color: var(--motrix-text-muted);
+}

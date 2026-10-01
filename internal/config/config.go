@@ -1,0 +1,99 @@
+// Package config 负责全局配置的加载、校验与环境变量覆盖。
+//
+// 部署形态：
+//   - 容器：环境变量（GOPANEL_* / 无前缀 DB_*）优先，可无配置文件启动
+//   - 宿主机：/etc/gopanel/config.toml 为缺省配置源（TOML 格式），
+//     旧安装的 config/config.toml（相对工作目录）仍被兼容读取
+//
+// 配置文件路径由入口解析（见 cmd/gopanel/main.go）：
+// 环境变量 GOPANEL_CONFIG / GOPANEL_CONFIG_FILE 优先于命令行参数 -config，
+// 兼容旧名 GOPANEL_CONF_DIR（按目录拼接 config.toml）。
+//
+// 环境变量命名规则：GOPANEL_ + TOML 键名大写（`.` → `_`），例如
+// server.port → GOPANEL_SERVER_PORT、db.database → GOPANEL_DB_DATABASE。
+// 显式接线的变量清单见 env.go 与 bindings.go 的 applyEnvOverrides（含 GOPANEL_DB_NAME /
+// GOPANEL_DB_PORT / GOPANEL_PORT / GOPANEL_ENV 等历史别名与 1Panel 直填的裸名）。
+//
+// 本包是移除 webcore 重构后的配置底座，解析统一使用 viper，不再引入 confl。
+//
+// 文件分工：
+//   - config.go：常量 + Config/Server/Sys 结构
+//   - load.go：Load 主流程
+//   - validate.go：Validate 与默认值兜底
+//   - db.go：DB/Options 结构与类型归一化
+//   - dsn.go：连接地址、DSN 组装与连接摘要
+//   - bindings.go：环境变量接线表与优先级
+//   - snapshot.go：启动自检快照与配置摘要
+//   - redact.go：日志脱敏
+package config
+
+const (
+	// EtcConfigDir 宿主机系统配置目录（数据库等配置文件的标准存放位置）
+	EtcConfigDir = "/etc/gopanel"
+	// EtcConfigFile 宿主机系统配置文件（缺省配置源；由 install.sh 在安装时生成）
+	EtcConfigFile = EtcConfigDir + "/config.toml"
+	// DefaultConfigFile 历史「相对工作目录」配置文件（旧安装与开发态的兼容回退：
+	// 仅当 /etc/gopanel/config.toml 不存在而该文件存在时使用）
+	DefaultConfigFile = "config/config.toml"
+	// EnvPrefix 环境变量前缀，如 GOPANEL_SERVER_PORT、GOPANEL_DB_HOST
+	EnvPrefix = "GOPANEL"
+	// EnvConfigFile 指定配置文件路径的环境变量（优先于命令行参数 -config）
+	EnvConfigFile = "GOPANEL_CONFIG"
+	// EnvConfigFileAlt EnvConfigFile 的兼容别名
+	EnvConfigFileAlt = "GOPANEL_CONFIG_FILE"
+	// EnvConfDir 历史「配置目录」环境变量（兼容旧编排，按目录拼接 DefaultConfigFile）
+	EnvConfDir = "GOPANEL_CONF_DIR"
+	// EnvConfDirAlt EnvConfDir 的兼容别名
+	EnvConfDirAlt = "GOPANEL_CONFIG_DIR"
+	// EnvVersion 置为 1/true 时等价命令行 -version
+	EnvVersion = "GOPANEL_VERSION"
+	// EnvDBPath SQLite 数据文件路径（兼容别名，映射到 db.database）
+	EnvDBPath = "GOPANEL_DB_PATH"
+	// DefaultPort 默认监听端口（与旧版一致）
+	DefaultPort = 12395
+	// DefaultDBType 未配置 db.type / DB_TYPE / GOPANEL_DB_TYPE 时的默认数据库类型。
+	// 取 SQLite（单文件、零外部依赖），宿主机解压即可启动服务；
+	// 需要 MySQL / PostgreSQL 时显式配置 db.type 或 DB_TYPE 覆盖。
+	DefaultDBType = "sqlite"
+	// DefaultSQLiteFile SQLite 未指定数据文件时的默认路径（相对工作目录）
+	DefaultSQLiteFile = "data/gopanel.db"
+	// DefaultDBPortMySQL MySQL / MariaDB 默认端口
+	DefaultDBPortMySQL = 3306
+	// DefaultDBPortPostgres PostgreSQL 默认端口
+	DefaultDBPortPostgres = 5432
+)
+
+// Config 全局配置（对应 config.toml 结构）
+type Config struct {
+	// Server HTTP 服务相关配置（监听端口、站点端口）
+	Server Server `mapstructure:"server"`
+	// DB 数据库连接配置（类型/账号/地址/库名/前缀等）
+	DB DB `mapstructure:"db"`
+	// Sys 系统级配置（运行环境标识）
+	Sys Sys `mapstructure:"sys"`
+
+	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
+	ConfigFile string `mapstructure:"-"`
+	// ConfigFound 配置文件是否存在（false = 容器形态，完全由环境变量驱动）
+	ConfigFound bool `mapstructure:"-"`
+}
+
+// Server HTTP 服务配置
+type Server struct {
+	// Port 后端 API 监听端口（默认 12395，默认监听所有接口 0.0.0.0/::）
+	Port int `mapstructure:"port"`
+	// SiteHTTP 站点 HTTP 端口（前端静态站，0 表示不单独监听）
+	SiteHTTP int `mapstructure:"site_http_port"`
+	// SiteHTTPS 站点 HTTPS 端口（0 表示不单独监听）
+	SiteHTTPS int `mapstructure:"site_https_port"`
+	// CookieSecure 会话 Cookie 是否仅经 HTTPS 传输。
+	// HTTPS 部署（外部反代终止 TLS）时应置 true，避免 Cookie 走明文；
+	// 默认 false（纯 HTTP/内网部署仍可用）。环境变量：GOPANEL_SERVER_COOKIE_SECURE。
+	CookieSecure bool `mapstructure:"cookie_secure"`
+}
+
+// Sys 系统配置
+type Sys struct {
+	// Env 运行环境标识（如 dev / production），影响日志与调试行为
+	Env string `mapstructure:"env"`
+}

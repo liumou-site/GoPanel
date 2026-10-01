@@ -1,0 +1,46 @@
+// Package docker 容器管理服务（Docker Engine API 封装）。
+//
+// 通过 Docker Engine API 操作本机 Docker（默认 /var/run/docker.sock，
+// 可由 DOCKER_HOST 环境变量覆盖）。现有能力：系统信息、容器/镜像/网络/卷查询、
+// 容器生命周期操作、容器日志读取，以及「容器配置导出为 compose YAML」。
+package docker
+
+import (
+	"context"
+	"time"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"github.com/moby/moby/client"
+	"go.uber.org/zap"
+)
+
+// 各类 Docker 操作的默认超时（秒）。
+// 列出/查询类操作 30s，写操作 60s，导出全量容器可能较多，单独放宽。
+const (
+	queryTimeout  = 30 * time.Second
+	actionTimeout = 60 * time.Second
+	exportTimeout = 120 * time.Second
+)
+
+// Service Docker 管理服务（无状态，可直接零值使用）。
+type Service struct{}
+
+// Svc 共享实例（容器域接口统一从该实例取能力）。
+var Svc = &Service{}
+
+// Client 建立 Docker 客户端：默认走 /var/run/docker.sock，
+// 环境变量 DOCKER_HOST / DOCKER_TLS_VERIFY / DOCKER_CERT_PATH 可覆盖。
+func (s *Service) Client() (*client.Client, error) {
+	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv())
+	if err != nil {
+		logger.Error(`连接 Docker 引擎失败`, zap.Error(err))
+		return nil, err
+	}
+	return cli, nil
+}
+
+// withTimeout 返回带超时的 context 与取消函数。
+func withTimeout(d time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), d)
+}

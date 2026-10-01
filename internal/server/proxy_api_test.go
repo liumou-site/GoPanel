@@ -1,0 +1,221 @@
+package server_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
+	"cnb.cool/liumou.site/GoPanel/internal/server"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+// TestProxyAPI 反向代理 API 冒烟：
+// 登录 → 建上游 → 建代理（绑定）→ 端点冲突 → 列表带 dial → 详情带上游视图 → 更新 → 删除。
+func TestProxyAPI(t *testing.T) {
+	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), "proxy-api.db"))
+	db, err := store.Open(config.DB{Type: "sqlite", Database: dbPath})
+	if err != nil {
+		t.Fatalf("打开数据库失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf("迁移失败: %v", err)
+	}
+	if err := user.New().CreateFounder("admin", "admin123"); err != nil {
+		t.Fatalf("创建创始人失败: %v", err)
+	}
+	cfg := &config.Config{
+		DB:     config.DB{Type: "sqlite", Database: dbPath},
+		Sys:    config.Sys{Env: "test"},
+		Server: config.Server{Port: 12395},
+	}
+	s := server.New(cfg)
+
+	cookie := proxyLogin(t, s.Engine)
+
+	// 建上游（带节点，用于验证 dial 汇总）
+	var upID uint
+	{
+		body, _ := json.Marshal(map[string]any{
+			"name": "up1", "protocol": "http", "status": "on",
+			"nodes": []map[string]any{{"address": "10.0.0.1", "port": 8088, "weight": 1, "status": "on"}},
+		})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream", cookie: cookie, body: body})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("建上游应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+		var r struct {
+			Data struct {
+				Id uint `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &r)
+		upID = r.Data.Id
+	}
+
+	// 建代理
+	var proxyID uint
+	{
+		body, _ := json.Marshal(map[string]any{
+			"name": "px1", "domain": "a.example.com", "listen_port": 8080,
+			"upstreams": []map[string]any{{"upstream_id": upID, "weight": 1}},
+		})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("建代理应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+		var r struct {
+			Data struct {
+				Id uint `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &r)
+		proxyID = r.Data.Id
+	}
+
+	// 同端点冲突（同域名同端口）
+	{
+		body, _ := json.Marshal(map[string]any{
+			"name": "px2", "domain": "a.example.com", "listen_port": 8080,
+		})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("端点冲突应 400，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	// 同名称冲突
+	{
+		body, _ := json.Marshal(map[string]any{
+			"name": "px1", "domain": "b.example.com", "listen_port": 8081,
+		})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("名称冲突应 400，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	// 列表带绑定数与 dial
+	{
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: "/api/proxy?page=1&size=10", cookie: cookie, body: nil})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("列表应 200，实际 %d", rec.Code)
+		}
+		var r struct {
+			Data struct {
+				Total int64 `json:"total"`
+				Rows  []struct {
+					Name          string `json:"name"`
+					UpstreamCount int64  `json:"upstream_count"`
+					Dial          string `json:"dial"`
+				} `json:"list"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &r)
+		total, rowCount := r.Data.Total, len(r.Data.Rows)
+		var upCount int64
+		var dial string
+		if rowCount > 0 {
+			upCount, dial = r.Data.Rows[0].UpstreamCount, r.Data.Rows[0].Dial
+		}
+		if total != 1 || rowCount != 1 || upCount != 1 {
+			t.Fatalf("列表应 1 条且绑定数 1，实际 total=%d rows=%d up=%d body=%s",
+				total, rowCount, upCount, rec.Body.String())
+		}
+		if dial == "" {
+			t.Fatalf("列表 dial 不应为空")
+		}
+	}
+
+	// 详情带上游视图
+	{
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: fmt.Sprintf("/api/proxy/%d", proxyID), cookie: cookie, body: nil})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("详情应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+		var r struct {
+			Data struct {
+				Upstreams []struct {
+					Id     uint   `json:"id"`
+					Name   string `json:"name"`
+					Weight int    `json:"weight"`
+				} `json:"upstreams"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &r)
+		if len(r.Data.Upstreams) != 1 || r.Data.Upstreams[0].Name != "up1" {
+			t.Fatalf("详情上游视图应 1 条 up1，实际 %+v", r.Data.Upstreams)
+		}
+	}
+
+	// 更新代理（改名 + 保留绑定）
+	{
+		body, _ := json.Marshal(map[string]any{
+			"name": "px1b", "domain": "a.example.com", "listen_port": 8080,
+			"upstreams": []map[string]any{{"upstream_id": upID, "weight": 2}},
+		})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: fmt.Sprintf("/api/proxy/%d", proxyID), cookie: cookie, body: body})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("更新应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	// 删除
+	{
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: fmt.Sprintf("/api/proxy/%d", proxyID), cookie: cookie, body: nil})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("删除应 200，实际 %d", rec.Code)
+		}
+	}
+}
+
+func proxyLogin(t *testing.T, e http.Handler) string {
+	t.Helper()
+	cookie, _ := newLoginSession(t, e, "admin", "admin123")
+	return cookie
+}
+
+// proxyDoParams proxyDo 请求参数。
+type proxyDoParams struct {
+	// t 测试实例（用于 t.Helper 与失败断言）
+	t *testing.T
+	// e 被测 HTTP 处理器
+	e http.Handler
+	// method 请求方法（GET/POST/PUT/DELETE）
+	method string
+	// path 请求路径（含查询串）
+	path string
+	// cookie 登录会话 Cookie
+	cookie string
+	// body 请求体（nil 表示无 body）
+	body []byte
+}
+
+func proxyDo(params *proxyDoParams) *httptest.ResponseRecorder {
+	params.t.Helper()
+	var reader *bytes.Reader
+	if params.body != nil {
+		reader = bytes.NewReader(params.body)
+	} else {
+		reader = bytes.NewReader(nil)
+	}
+	req := httptest.NewRequest(params.method, params.path, reader)
+	req.Header.Set("Cookie", params.cookie)
+	if params.body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	params.e.ServeHTTP(rec, req)
+	return rec
+}

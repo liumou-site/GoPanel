@@ -1,0 +1,50 @@
+// usage.go 命令行帮助文本。
+//
+// master 的「拆分超长文件」重构（PR #116）把 usageText 从 main.go 删掉却未重建，
+// 导致 cmd/gopanel 无法编译（注释中规划的 usage.go 未随该次提交入库，
+// 根因是 .gitignore 的裸 gopanel 规则把整个 cmd/gopanel/ 目录忽略了）。
+package app
+
+const usageText = `GoPanel 后端启动参数（环境变量优先）
+
+用法:
+  GoPanel [选项]
+
+选项:
+  -c, -config <路径>  配置文件路径，等价环境变量 GOPANEL_CONFIG（默认 /etc/gopanel/config.toml）
+  -version           输出版本，等价环境变量 GOPANEL_VERSION=1
+  -se, -entry[=URL]  打印当前安全访问入口 URL（安全入口未启用时打印普通登录地址）
+                     URL 可选，指定站点地址前缀，如 -se=https://panel.example.com
+  -sr, -reset-entry[=URL]
+                     重置安全入口随机路径并打印新入口 URL（旧地址立即失效）
+  -rp, -reset-password[=<值>]
+                     重置后台登录密码：不带值时把管理员（创始人）密码重置为
+                     随机密码并打印；<值> 为新密码（重置创始人）或
+                     <用户名>:<新密码>（重置指定用户）。密码 8-64 位，
+                     至少包含字母/数字/符号中的两类
+` + serviceUsageText + `  -h, --help         显示本帮助
+
+环境变量（优先于同名命令行参数）:
+  GOPANEL_CONFIG      配置文件路径，默认 /etc/gopanel/config.toml
+                      （兼容别名 GOPANEL_CONFIG_FILE；旧名 GOPANEL_CONF_DIR 按目录解析）
+  GOPANEL_VERSION     置为 1 / true / yes / on 时等价 -version；
+                      其余值（如 v5.4.0）用作「检查更新」的当前版本标记
+  GOPANEL_PORT        管理后台监听端口，默认 12395，默认监听所有接口（0.0.0.0/::）
+                      （等价写法 GOPANEL_SERVER_PORT / 配置文件 server.port）
+  GOPANEL_ENV         运行模式 prod / dev（等价 GOPANEL_SYS_ENV / sys.env）
+  GOPANEL_DB_TYPE     数据库类型 sqlite / mysql / mariadb / postgres，默认 sqlite（零外部依赖）
+  GOPANEL_DB_HOST     数据库主机，可写 host:port（如 127.0.0.1:3306）
+  GOPANEL_DB_PORT     数据库端口，仅在主机未带端口时生效（默认 3306 / 5432）
+  GOPANEL_DB_USER     GOPANEL_DB_PASSWORD
+  GOPANEL_DB_NAME     数据库名（等价 GOPANEL_DB_DATABASE；SQLite 用 GOPANEL_DB_PATH）
+  GOPANEL_DB_DEBUG    SQL 调试日志 true / false
+  GOPANEL_ENTRY       置为 1 / true / yes / on 时等价 -se（打印安全访问入口 URL）
+  GOPANEL_ENTRY_RESET 置为 1 / true / yes / on 时等价 -sr（重置安全入口随机路径）
+  GOPANEL_RESET_PASSWORD 置为 1 / true / yes / on 时等价 -rp（重置为随机密码）；
+                      其余取值等价 -rp=<取值>（纯密码或 用户名:密码）
+  GOPANEL_BASE_URL    打印入口地址时使用的站点前缀，如 https://panel.example.com
+  GOPANEL_LOG_LEVEL / GOPANEL_LOG_OUTPUT / GOPANEL_LOG_DIR   日志级别与输出
+
+配置文件（/etc/gopanel/config.toml）键: server.port / db.type / db.host / db.database / sys.env 等
+取值优先级（高 → 低）: 环境变量 > 命令行参数 > 配置文件 > 内置默认值
+`

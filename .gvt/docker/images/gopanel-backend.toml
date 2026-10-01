@@ -1,0 +1,115 @@
+# GVT Docker 镜像配置
+# 镜像名称：gopanel-backend
+
+[image]
+# 镜像名称（唯一标识，用于文件命名、远程标签和显示）
+# Image name (unique ID for file naming, remote tags, and display)
+name = "gopanel-backend"
+# 是否启用该镜像构建：false 时构建流程跳过该镜像并打印提示（显式 --image 指定时同样跳过），缺省视为 true
+# Enable this image build: false skips the image with a notice (also when explicitly selected via --image), defaults to true
+enabled = true
+# 镜像远程仓库地址列表（完整路径，不含标签）
+# Image remote registry addresses (full path, without tag)
+# 构建时为每个地址生成 -t 标签并推送
+# Each address gets a -t tag during build and is pushed
+# 例如 / Example: ["ccr.ccs.tencentyun.com/project/server", "harbor.example.com/project/server"]
+remote = ["docker.cnb.cool/liumou_site/gopanel/backend"]
+# Dockerfile 路径（相对项目根目录，运行时自动解析为绝对路径）
+# Dockerfile path (relative to project root, resolved to absolute at runtime)
+# 不强制要求放在 context 目录内，可放在项目任意位置
+# Not required to be inside context dir, can be anywhere in the project
+# 例如 "Dockerfile"、"backend/Dockerfile"、"frontend/portal/Dockerfile"
+# e.g. "Dockerfile", "backend/Dockerfile", "frontend/portal/Dockerfile"
+dockerfile = "docker/prebuilt/Dockerfile.backend"
+# 构建上下文目录（相对项目根目录，运行时自动解析为绝对路径）
+# Build context directory (relative to project root, resolved to absolute at runtime)
+# Docker 构建时的工作目录，Dockerfile 中的 COPY/ADD 以此为基准
+# Docker build working directory, COPY/ADD in Dockerfile are relative to this
+# 构建命令会切换到此目录执行，读取此目录下的 .dockerignore（而非项目根目录的）
+# Build command changes to this directory, reads .dockerignore from here (not project root)
+# 例如 "frontend/portal" 或 "."（项目根目录）
+# e.g. "frontend/portal" or "." (project root)
+context = "."
+# 构建类型，控制宿主机预编译行为，可选值：
+# Build type, controls host pre-build behavior; possible values:
+#   "full"     : 自包含多阶段构建，Dockerfile 内完成全部编译，无需宿主机预编译
+#                Self-contained multi-stage build, everything inside Dockerfile
+#   "prebuilt" : 宿主机预编译（Go 交叉编译 / 前端构建），Dockerfile 直接 COPY 产物
+#                Host pre-build (Go cross-compile / frontend build), Dockerfile COPYs artifacts
+#                需配合 src_dirs 指定预编译源码目录
+#                Requires src_dirs to specify source directories
+build_type = "prebuilt"
+
+# 该镜像依赖的源码资源目录（build_type = "prebuilt" 时使用，预编译时自动处理）
+# Source directories this image depends on (used when build_type = "prebuilt", auto-processed)
+# 每个条目根据目录内容自动判断处理方式：
+# Each entry is auto-detected by directory content:
+#   目录含 package.json → 前端构建（依赖安装 + pnpm/npm/yarn run build）
+#   Has package.json  → frontend build (install deps + run build)
+#   其他目录            → Go 交叉编译（GOOS=linux go build）
+#   Otherwise          → Go cross-compile (GOOS=linux go build)
+# 字段说明 / Field descriptions:
+#   path       : 源码目录路径（相对项目根目录，必填）
+#               Source directory path (relative to project root, required)
+#   output     : 交叉编译输出文件名前缀（不含 -linux-{arch} 后缀）
+#               Cross-compile output filename prefix (without -linux-{arch} suffix)
+#               不设置则默认取目录名；仅对 Go 交叉编译有效
+#               Defaults to directory name if unset; Go cross-compile only
+#   out_dir    : 交叉编译输出路径（相对项目根目录）
+#               Cross-compile output directory (relative to project root)
+#               不设置则默认 prebuilt/；仅对 Go 交叉编译有效
+#               Defaults to prebuilt/ if unset; Go cross-compile only
+#   arch_file  : 架构输出文件名模板（如 "server-{arch}"，{arch} 替换为 amd64/arm64）
+#               Architecture-specific output filename template
+#               覆盖默认 {output}-linux-{arch} 命名模式；仅对 Go 交叉编译有效
+#               Overrides default {output}-linux-{arch} naming; Go cross-compile only
+#   extra_args : 附加到 go build 命令的额外参数（如 ["-tags", "nopcap"]）
+#               Extra arguments appended to go build (e.g. ["-tags", "nopcap"])
+#               每个元素为独立参数；仅对 Go 交叉编译有效
+#               Each element is a separate argument; Go cross-compile only
+# path 用根目录 "."：SPA 经 go:embed 嵌入（frontend/embed.go 的 //go:embed all:management/dist），
+# 从根包构建即可同时产出「前端产物已内嵌」的二进制（与 README「源码构建」一致）。
+src_dirs = [
+    {path = ".", output = "GoPanel"},
+]
+
+# 绑定的 .gvt/hook/ 钩子模块（使用 gvt hook ls 列出的名称，如 "backend"、"frontend/portal"）
+# Bound .gvt/hook/ modules (use names shown by gvt hook ls, e.g. "backend", "frontend/portal")
+# 非空时，宿主机构建镜像前先执行对应模块的完整钩子流程（含 lint/vet/build 打包）
+# When non-empty, runs the full hook flow (lint/vet/build) before building image
+# 可绑定多个钩子，按列表顺序执行
+# Multiple hooks are supported, executed in order
+# 对于后端模块，可通过 "#entry" 后缀指定仅编译特定 Go 入口：如 "backend#server"、"backend#server,worker"
+# For backend modules, add "#entry" suffix to compile specific entry only: e.g. "backend#server", "backend#server,worker"
+# 例如 ["frontend/portal", "backend#server"] / e.g. ["frontend/portal", "backend#server"]
+hook = ["backend/GoPanel", "frontend-management"]
+
+# 镜像业务类型，控制前后端资源组织方式，可选值：
+# Business type, controls frontend/backend resource organization; possible values:
+#   "separated" : 前后端分离，各自独立镜像（默认行为）
+#                Separate frontend/backend, each has its own image (default)
+#   "embedded"  : 后端镜像内嵌前端静态资源（go:embed 直接从前端输出目录嵌入，无复制）
+#                Backend image embeds frontend static resources (go:embed straight from the frontend output dir)
+biz_type = "embedded"
+# ---- embedded（前后端不分离）专用字段 ----
+# 后端嵌入目录：本仓库的 go:embed 目标**就是** frontend_output_dir 本身
+# （frontend/embed.go 的 //go:embed all:management/dist），因此填同一路径：
+# 既不改动工作区，也让 gvt 的「产物就位」判定与嵌入目录保持一致。
+# Backend embed dir: this repo embeds straight from frontend_output_dir
+# (frontend/embed.go), so both point at the same path.
+# 例如 "backend/web" / e.g. "backend/web"
+backend_embed_dir = "frontend/management/dist"
+# 前端构建输出目录：宿主机构建前端的 dist 输出路径（相对项目根目录）
+# Frontend build output dir: host builds frontend dist output path (relative to project root)
+# 例如 "frontend/portal/dist" / e.g. "frontend/portal/dist"
+frontend_output_dir = "frontend/management/dist"
+# 是否自动复制前端资源到后端嵌入目录
+#   false = 不复制（也不需要复制）：嵌入目录与输出目录同为 frontend/management/dist，
+#           复制源与目标相同；且 gvt 的复制发生在交叉编译之后（copyEmbedResources 在
+#           DockerBuild 阶段执行），对已编译的二进制内嵌内容无影响。
+# Auto-copy frontend resources to backend embed dir
+#   false = disabled: embed dir == output dir, nothing to copy.
+copy_resources = false
+
+# 版本集合（auto_version_tag 生成镜像版本标签）
+version_set = "backend"

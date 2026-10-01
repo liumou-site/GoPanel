@@ -1,0 +1,201 @@
+package service
+
+import (
+	"strings"
+	"time"
+
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	storeapprepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeapp"
+	storereporepo "cnb.cool/liumou.site/GoPanel/internal/repository/storerepo"
+
+	"go.uber.org/zap"
+)
+
+// StoreService 应用商店业务逻辑（仓库源管理 + 内容同步 + 应用安装）
+type StoreService struct{}
+
+// StoreSvc 单例
+var StoreSvc = &StoreService{}
+
+// ---- 仓库源管理 ----
+
+// ListRepos 分页查询仓库源（出参为视图，不暴露实体内部字段）
+func (s *StoreService) ListRepos(query *storedata.RepoQueryRequest) ([]*storedata.RepoView, int64, error) {
+	query.Normalize()
+	rows, total, err := storereporepo.New().List(query)
+	if err != nil {
+		return nil, 0, err
+	}
+	return storedata.NewRepoViews(rows), total, nil
+}
+
+// CreateRepo 新增仓库源并立即同步其内容
+func (s *StoreService) CreateRepo(in *storedata.RepoInput) error {
+	if strings.TrimSpace(in.URL) == `` {
+		return berrors.ErrInvalidInput
+	}
+	m := repoFromInput(in, nil)
+	m.ApplyDefaults()
+	if m.Official == `` {
+		m.Official = `0`
+	}
+	exists, err := storereporepo.New().Count(&storedata.RepoQueryRequest{Name: &m.Name})
+	if err != nil {
+		return err
+	}
+	if exists > 0 {
+		return berrors.ErrConflict
+	}
+	if err := storereporepo.New().Create(m); err != nil {
+		logger.Error(`新增商店仓库源失败`, zap.String(`url`, m.URL), zap.Error(err))
+		return err
+	}
+	logger.Info(`新增商店仓库源成功`, zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.String(`url`, m.URL))
+	s.syncRepoQuietly(m)
+	return nil
+}
+
+// UpdateRepo 编辑仓库源
+func (s *StoreService) UpdateRepo(id uint, in *storedata.RepoInput) error {
+	current, err := storereporepo.New().GetBy(&storedata.RepoQueryRequest{ID: &id})
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(in.URL) == `` {
+		return berrors.ErrInvalidInput
+	}
+	m := repoFromInput(in, current)
+	m.ApplyDefaults()
+	return storereporepo.New().Update(m)
+}
+
+// repoFromInput 由入参构建仓库源实体；current 非空时保留不可改字段（创建时间/官方标记/同步状态）。
+func repoFromInput(in *storedata.RepoInput, current *storedata.Repo) *storedata.Repo {
+	m := &storedata.Repo{
+		Name:        strings.TrimSpace(in.Name),
+		URL:         strings.TrimSpace(in.URL),
+		Branch:      in.Branch,
+		Description: in.Description,
+		Enabled:     in.Enabled,
+		Priority:    in.Priority,
+	}
+	if current != nil {
+		m.Id = current.Id
+		m.Created = current.Created
+		m.Official = current.Official
+		m.LastSyncAt = current.LastSyncAt
+	}
+	return m
+}
+
+// DeleteRepo 删除仓库源及其应用缓存
+func (s *StoreService) DeleteRepo(id uint) error {
+	current, err := storereporepo.New().GetBy(&storedata.RepoQueryRequest{ID: &id})
+	if err != nil {
+		return err
+	}
+	if current.IsRemote() {
+		if err := storeapprepo.New().DeleteByRepoKey(current.URL); err != nil {
+			return err
+		}
+	}
+	if err := storereporepo.New().Delete(id); err != nil {
+		return err
+	}
+	logger.Info(`删除商店仓库源`, zap.Uint(`id`, id), zap.String(`name`, current.Name))
+	return nil
+}
+
+// SyncAll 同步全部启用的仓库源，返回成功同步的应用总数
+func (s *StoreService) SyncAll() (int, error) {
+	repos, err := storereporepo.New().ListEnabled()
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	var lastErr error
+	for _, repo := range repos {
+		count, err := s.SyncRepo(repo)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		total += count
+	}
+	if total == 0 && lastErr != nil {
+		return 0, lastErr
+	}
+	return total, nil
+}
+
+// SyncRepo 同步单个仓库源（拉取索引 → 逐个应用 → 落库缓存）
+func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
+	index, raw, err := s.loadStoreIndex(repo)
+	if err != nil {
+		s.recordSyncError(repo, err)
+		return 0, err
+	}
+	idents := make([]string, 0, len(index.Apps))
+	synced := 0
+	for _, entry := range index.Apps {
+		spec, specErr := s.fetchStoreApp(repo, raw, entry)
+		if specErr != nil {
+			logStoreWarn(`同步商店应用失败`, repo, specErr)
+			continue
+		}
+		if spec.Ident == `` {
+			spec.Ident = strings.TrimSpace(entry.Ident)
+		}
+		if spec.Ident == `` {
+			continue
+		}
+		idents = append(idents, spec.Ident)
+		if err := storeapprepo.New().Upsert(s.specToModel(repo, raw.Key, spec, entry)); err != nil {
+			logStoreWarn(`写入商店应用失败`, repo, err)
+			continue
+		}
+		synced++
+	}
+	if err := storeapprepo.New().DeleteByRepoKeyExcept(raw.Key, idents); err != nil {
+		logStoreWarn(`清理商店过期应用失败`, repo, err)
+	}
+	if err := storereporepo.New().UpdateSyncState(repo.Id, synced, ``); err != nil {
+		logStoreWarn(`更新仓库同步状态失败`, repo, err)
+	}
+	logger.Info(`商店仓库同步完成`, zap.String(`name`, repo.Name), zap.Int(`apps`, synced))
+	return synced, nil
+}
+
+// syncRepoQuietly 后台静默同步（新增仓库源时使用）
+func (s *StoreService) syncRepoQuietly(repo *storedata.Repo) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				logger.Error(`商店仓库同步异常`, zap.String(`url`, repo.URL), zap.Any(`panic`, r))
+			}
+		}()
+		if _, err := s.SyncRepo(repo); err != nil {
+			logStoreWarn(`商店仓库首次同步失败`, repo, err)
+		}
+	}()
+}
+
+// LastSyncTime 返回最近一次同步的 Unix 秒（供概览展示缺省值）
+func (s *StoreService) LastSyncTime() uint {
+	return uint(time.Now().Unix())
+}
+
+// recordSyncError 记录仓库同步失败原因（不阻断其它仓库）
+func (s *StoreService) recordSyncError(repo *storedata.Repo, err error) {
+	message := err.Error()
+	if len(message) > 400 {
+		message = message[:400]
+	}
+	logStoreWarn(`同步商店仓库失败`, repo, err)
+	if updateErr := storereporepo.New().UpdateSyncState(repo.Id, 0, message); updateErr != nil {
+		logStoreWarn(`写入同步错误状态失败`, repo, updateErr)
+	}
+}

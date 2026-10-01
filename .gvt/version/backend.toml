@@ -1,0 +1,8 @@
+name = "backend"
+source = "internal/bootstrap/bootstrap.go"
+paths = ["cmd/", "internal/"]
+suffixes = ["go"]
+
+[[files]]
+path = "internal/bootstrap/bootstrap.go"
+pattern = 'Version:\s+"(\d+\.\d+\.\d+)"'

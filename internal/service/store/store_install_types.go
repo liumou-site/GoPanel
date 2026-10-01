@@ -1,0 +1,59 @@
+// store_install_types.go 商店应用安装 / 升级的对外结构体（安装计划、请求、结果）。
+// 与 store_install.go 分离仅为控制单文件行数（门禁上限 250 行）；
+// 安装计划构建见 store_install.go，实际执行见 store_apply.go。
+package service
+
+// StoreInstallResult 安装执行结果
+type StoreInstallResult struct {
+	Ident     string   `json:"ident"`      // 应用标识
+	Version   string   `json:"version"`    // 应用版本
+	Compose   string   `json:"compose"`    // 渲染后的编排文件内容
+	WorkDir   string   `json:"work_dir"`   // 落盘工作目录
+	EnvFile   string   `json:"env_file"`   // 明文变量文件（统一规范落盘位置）
+	Example   string   `json:"example"`    // 脱敏模板文件（.env.example）
+	Vars      []string `json:"vars"`       // 本次安装使用的变量（KEY=VALUE 列表）
+	Logs      string   `json:"logs"`       // 安装日志（挂载准备 + 启动输出）
+	Executed  bool     `json:"executed"`   // 是否执行了启动（docker compose up -d）
+	Edited    bool     `json:"edited"`     // 编排文件是否被用户在安装向导中手工编辑
+	AppliedAt uint     `json:"applied_at"` // 落盘时间（Unix 秒）
+}
+
+// StoreInstallPlan 安装计划（dry-run 时返回给前端预览）
+type StoreInstallPlan struct {
+	Ident    string            `json:"ident"`    // 应用标识
+	Version  string            `json:"version"`  // 应用版本
+	Compose  string            `json:"compose"`  // 渲染后的编排文件内容
+	EnvFile  string            `json:"env_file"` // 明文变量文件路径
+	Vars     map[string]string `json:"vars"`     // 本次使用的变量
+	Warnings []string          `json:"warnings"` // 安装前的警告提示
+	Mounts   []StoreMountPlan  `json:"mounts"`   // 安装前会准备权限的挂载目录
+	Edited   bool              `json:"edited"`   // 返回的编排文件是否为用户手工编辑内容
+
+	// Database 数据库关联概要（应用声明 [database] 且用户选择了实例时返回）
+	Database *StoreDatabaseLink `json:"database,omitempty"`
+
+	// EnvContent 统一规范下 .env 的最终明文内容（含已有条目与注释，按合并结果展示）；
+	// ExampleFile 脱敏模板路径（.env.example）。
+	EnvContent  string `json:"env_content"`  // .env 最终明文内容
+	ExampleFile string `json:"example_file"` // 脱敏模板文件路径
+	// EnvWritten 本次真正写入 .env 的键（值未变化的不计入）
+	EnvWritten []string `json:"env_written"`
+}
+
+// StoreApplyRequest 安装/升级请求（由 handler 组装，避免 service 依赖 HTTP 层）
+type StoreApplyRequest struct {
+	Ident       string            // 应用标识
+	Channel     string            // 版本类型（渠道），空值表示取应用缺省渠道
+	Values      map[string]string // 用户填写的变量值
+	Execute     bool              // 是否真正执行安装（false=仅 dry-run 预览）
+	AutoStart   bool              // 是否安装后自动启动
+	InstalledBy string            // 执行安装的用户名
+	// ComposeOverride 用户在安装向导第二步手工编辑后的编排文件内容（空=按模板渲染）
+	ComposeOverride string
+	// Database 数据库关联信息（应用声明 [database] 时必填，见 StoreApplyDatabase）
+	Database *StoreApplyDatabase
+	// CustomOptions 用户标记为「自定义取值」的参数键（select 类型脱离枚举自由输入，如自定义版本标签 5.7）
+	CustomOptions []string
+	// ExtraEnv 用户追加的自定义环境变量（并入 .env 与编排 environment）
+	ExtraEnv []StoreEnvVar
+}

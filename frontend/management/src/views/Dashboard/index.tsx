@@ -1,0 +1,154 @@
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { Button, Card, Col, Row, Space, Typography } from "antd";
+import {
+  AppstoreOutlined,
+  CloudDownloadOutlined,
+  CloudServerOutlined,
+  ClusterOutlined,
+  DesktopOutlined,
+  GlobalOutlined,
+  SafetyCertificateOutlined,
+  SwapOutlined,
+  WarningOutlined,
+} from "@ant-design/icons";
+import PageTitle from "@/components/PageTitle";
+import StatCard from "@/components/StatCard";
+import { getDashboard } from "@/api";
+import type {
+  DashboardData,
+  DashboardSummary,
+} from "@/types/dashboard/response";
+import { reportError } from "@/utils/error";
+import VersionInfo from "./VersionInfo";
+import LicenseInfo from "./LicenseInfo";
+import HostPanel from "./host/HostPanel";
+import UpgradeModal from "./UpgradeModal";
+
+interface StatCardItem {
+  title: string; /** 卡片标题 */
+  value: number; /** 统计数值 */
+  icon: ReactNode; /** 卡片图标 */
+  color: string; /** 图标颜色 */
+}
+
+/** 首页统计卡片：按面板实际业务资源渲染 */
+function buildStatCards(summary: DashboardSummary): StatCardItem[] {
+  return [
+    {
+      title: "反向代理",
+      value: summary.proxies,
+      icon: <SwapOutlined />,
+      color: "#1890ff",
+    },
+    {
+      title: "SSL 证书",
+      value: summary.certificates,
+      icon: <SafetyCertificateOutlined />,
+      color: "#52c41a",
+    },
+    {
+      title: "过期证书",
+      value: summary.expired_certificates,
+      icon: <WarningOutlined />,
+      color: "#ff4d4f",
+    },
+    {
+      title: "上游组",
+      value: summary.upstreams,
+      icon: <ClusterOutlined />,
+      color: "#722ed1",
+    },
+    {
+      title: "主机节点",
+      value: summary.host_nodes,
+      icon: <DesktopOutlined />,
+      color: "#fa8c16",
+    },
+    {
+      title: "堡垒机主机",
+      value: summary.ssh_hosts,
+      icon: <CloudServerOutlined />,
+      color: "#13c2c2",
+    },
+    {
+      title: "DNS 账号",
+      value: summary.dns_accounts,
+      icon: <GlobalOutlined />,
+      color: "#eb2f96",
+    },
+    {
+      title: "已安装应用",
+      value: summary.installed_apps,
+      icon: <AppstoreOutlined />,
+      color: "#00a5ef",
+    },
+  ];
+}
+
+export default function DashboardIndex() {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+
+  useEffect(() => {
+    getDashboard()
+      .then(setData)
+      .catch((e) => {
+        // 使用默认数据展示，错误详情输出到控制台
+        reportError(e, "加载仪表盘数据");
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const cards = data?.summary ? buildStatCards(data.summary) : [];
+
+  return (
+    <div>
+      <PageTitle title="管理中心首页" />
+      <div className="stat-row">
+        {cards.map((card) => (
+          <StatCard
+            key={card.title}
+            title={card.title}
+            value={card.value}
+            icon={card.icon}
+            color={card.color}
+          />
+        ))}
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <HostPanel />
+      </div>
+      <Row gutter={16} style={{ marginTop: 16 }}>
+        <Col span={24}>
+          <Card
+            title="欢迎回来"
+            loading={loading}
+            extra={
+              <Space size={8}>
+                <Button
+                  size="small"
+                  icon={<CloudDownloadOutlined />}
+                  onClick={() => setUpgradeOpen(true)}
+                >
+                  检查更新
+                </Button>
+              </Space>
+            }
+          >
+            <Typography.Paragraph>
+              欢迎使用 GoPanel 管理面板。
+            </Typography.Paragraph>
+            <Typography.Paragraph type="secondary">
+              当前时间：{new Date().toLocaleString("zh-CN")}
+            </Typography.Paragraph>
+            <VersionInfo info={data?.buildInfo} />
+            <LicenseInfo license={data?.license} />
+          </Card>
+        </Col>
+      </Row>
+      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
+    </div>
+  );
+}

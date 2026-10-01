@@ -1,0 +1,43 @@
+<html style="margin:0;padding:0;">
+<div style="width:100%;box-sizing:border-box;background:#fafafa;border:1px solid #e5e6eb;border-radius:8px;padding:16px;font-family:-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;color:#1f2329;">
+  <div style="font-size:15px;font-weight:600;margin-bottom:12px;">GoPanel 日志写入与轮转机制（现状示意）</div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;">
+    <!-- 左侧：应用与编码 -->
+    <div style="flex:1 1 220px;min-width:200px;">
+      <div style="font-size:13px;font-weight:600;color:#4e5969;margin-bottom:8px;">1 · 调用方</div>
+      <div style="background:#fff;border:1px solid #c9cdd4;border-radius:6px;padding:8px;font-size:13px;margin-bottom:6px;">logger.Info / Error<br/><span style="color:#86909c;">（zap 全局 Logger）</span></div>
+      <div style="background:#fff;border:1px solid #c9cdd4;border-radius:6px;padding:8px;font-size:13px;">JSON 编码<br/><span style="color:#86909c;">zapcore.NewJSONEncoder</span></div>
+    </div>
+
+    <!-- 箭头 -->
+    <div style="display:flex;align-items:center;font-size:18px;color:#c9cdd4;">➜</div>
+
+    <!-- 中间：输出模式 -->
+    <div style="flex:1 1 300px;min-width:260px;">
+      <div style="font-size:13px;font-weight:600;color:#4e5969;margin-bottom:8px;">2 · 输出目标（GOPANEL_LOG_OUTPUT）</div>
+      <div style="background:#fff;border:1px solid #c9cdd4;border-radius:6px;padding:8px;font-size:13px;margin-bottom:6px;">console（stdout）<br/><span style="color:#86909c;">容器 docker logs 可读</span></div>
+      <div style="background:#fff;border:1px solid #c9cdd4;border-radius:6px;padding:8px;font-size:13px;">file ➜ RotatingFileWriter<br/><span style="color:#86909c;">data/logs/gopanel.log（默认 100MB 轮转）</span></div>
+    </div>
+
+    <!-- 箭头 -->
+    <div style="display:flex;align-items:center;font-size:18px;color:#c9cdd4;">➜</div>
+
+    <!-- 右侧：轮转逻辑 -->
+    <div style="flex:1 1 300px;min-width:260px;">
+      <div style="font-size:13px;font-weight:600;color:#4e5969;margin-bottom:8px;">3 · 每次 Write 判定（internal/log/rotate.go）</div>
+      <div style="background:#fff;border:1px solid #c9cdd4;border-radius:6px;padding:8px;font-size:13px;margin-bottom:6px;">当前大小 + 本次字节 &gt; 100MB？</div>
+      <div style="background:#fff;border:1px solid #3370ff;border-radius:6px;padding:8px;font-size:13px;margin-bottom:6px;">是 ➜ 重命名 gopanel.log →<br/><span style="color:#3370ff;font-family:Consolas,monospace;">gopanel.log.20060102-150405.log</span><br/><span style="color:#86909c;">重新打开新文件继续写</span></div>
+      <div style="background:#fff;border:1px solid #c9cdd4;border-radius:6px;padding:8px;font-size:13px;">否 ➜ 直接 append 写入并累计大小</div>
+    </div>
+  </div>
+
+  <!-- 缺口 -->
+  <div style="margin-top:14px;background:#fff7e6;border:1px solid #ffd591;border-radius:6px;padding:10px;font-size:13px;">
+    <span style="font-weight:600;color:#d46b08;">缺口（现有实现不具备）：</span>
+    <span>无按时间轮转 · 无归档保留数/保留天数 · 无 gzip 压缩 · 轮转后的 *.log 文件永不清理 → 长期运行磁盘无限增长</span>
+  </div>
+
+  <div style="margin-top:10px;font-size:12px;color:#86909c;">附：安装向导日志独立文件 data/logs/install.log（10MB 轮转）；级别/输出/目录均可由 GOPANEL_LOG_LEVEL / GOPANEL_LOG_OUTPUT / GOPANEL_LOG_DIR 或启动参数重配。</div>
+</div>
+</html>

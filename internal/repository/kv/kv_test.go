@@ -1,0 +1,99 @@
+package kv
+
+import (
+	"path/filepath"
+	"testing"
+
+	kvdata "cnb.cool/liumou.site/GoPanel/internal/model/kv"
+
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+func newTestEnv(t *testing.T) {
+	t.Helper()
+	db, err := store.Open(config.DB{Type: "sqlite", Database: filepath.Join(t.TempDir(), "kv.db")})
+	if err != nil {
+		t.Fatalf("打开数据库失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf("迁移失败: %v", err)
+	}
+}
+
+func TestKVCRUD(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+
+	// 类型定义行（root）
+	rootType := &kvdata.KV{Key: "system", Type: RootType, Value: "系统", ChildKeyType: "text", Sort: 1}
+	if err := repo.Create(rootType); err != nil {
+		t.Fatalf("创建类型定义失败: %v", err)
+	}
+	typeList, err := repo.TypeList()
+	if err != nil || len(typeList) != 1 {
+		t.Fatalf("类型定义列表异常: %d %v", len(typeList), err)
+	}
+	if !repo.IsRootType("root") {
+		t.Fatal("IsRootType 判定错误")
+	}
+
+	// 业务 KV
+	item := &kvdata.KV{Key: "system.cors", Type: "system", ChildKeyType: "json", Value: `{"enabled":true}`}
+	if err := repo.Create(item); err != nil {
+		t.Fatalf("创建 KV 失败: %v", err)
+	}
+	if item.Id == 0 {
+		t.Fatal("创建后应回填 ID")
+	}
+	got, err := repo.GetByKey("system", "system.cors")
+	if err != nil || got.Value != `{"enabled":true}` {
+		t.Fatalf("GetByKey 异常: %+v %v", got, err)
+	}
+
+	// 更新
+	got.Value = `{"enabled":false}`
+	if err := repo.Update(got); err != nil {
+		t.Fatalf("更新失败: %v", err)
+	}
+	got2, _ := repo.GetByKey("system", "system.cors")
+	if got2.Value != `{"enabled":false}` {
+		t.Fatalf("更新未生效: %+v", got2)
+	}
+
+	// 列表 + 关键字过滤（key 等值或 value LIKE）
+	rows, page, err := repo.List("system", "enabled", 1, 10)
+	if err != nil || len(rows) != 1 || page.Total != 1 {
+		t.Fatalf("列表异常: rows=%d total=%d err=%v", len(rows), page.Total, err)
+	}
+	rows, _, err = repo.List("system", "system.cors", 1, 10)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("按 key 等值过滤异常: rows=%d err=%v", len(rows), err)
+	}
+
+	// 删除
+	if err := repo.Delete(item.Id); err != nil {
+		t.Fatalf("删除失败: %v", err)
+	}
+	if _, err := repo.Get(item.Id); err == nil {
+		t.Fatal("删除后应查不到")
+	}
+}
+
+func TestKVListToMap(t *testing.T) {
+	repo := New()
+	rows := []*kvdata.KV{
+		{Key: "a", Value: "1"},
+		{Key: "b", Value: "2"},
+	}
+	m := repo.ListToMap(rows)
+	if m["a"].Value != "1" || m["b"].Value != "2" {
+		t.Fatalf("ListToMap 异常: %+v", m)
+	}
+}

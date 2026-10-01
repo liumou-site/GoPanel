@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="icon" type="image/png" sizes="512x512" href="favicon-512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="favicon-512.png" />
+    <meta name="theme-color" content="#1D5CE6" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>GoPanel 管理面板</title>
+  </head>
+  <body>
+    <div id="root">
+      <!--
+        首屏兜底内容：JS 资源加载失败或后端进程未就绪时，用户至少能看到一条可执行的排查指引，
+        而不是空白页。前端挂载时会整块替换 #root，真实产物不受影响。
+      -->
+      <noscript>GoPanel 管理面板需要启用 JavaScript。</noscript>
+      <div id="boot-placeholder" style="font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; max-width: 640px; margin: 12vh auto; padding: 0 20px; line-height: 1.7; color: #333">
+        <h1 style="font-size: 20px; margin: 0 0 12px">GoPanel 管理面板未加载</h1>
+        <p style="margin: 0 0 12px">前端资源没有加载成功。常见原因：</p>
+        <ol style="margin: 0 0 12px; padding-left: 22px">
+          <li>后端服务未启动或已退出：查看容器日志 <code>docker logs &lt;容器名&gt;</code>，确认数据库连接是否成功</li>
+          <li>反代/Nginx 没有指向后端端口（默认 12395）</li>
+          <li>镜像构建阶段未生成前端产物</li>
+        </ol>
+        <p style="margin: 0; color: #888">后端健康检查：<a href="/healthz">/healthz</a></p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,51 @@
+# ============================================================
+#  GoPanel 宿主机直部署配置示例（TOML）
+# ============================================================
+#  用法：
+#    1. 复制本文件为 config/config.toml
+#    2. 按需修改（数据库连接、监听端口等）
+#    3. 启动：./GoPanel        （默认自动识别 config/config.toml）
+#
+#  取值优先级（高 → 低）：环境变量 > 命令行参数 > config.toml > 内置默认值
+#  例如同时存在 GOPANEL_PORT=8080 与本文件 server.port=12395 时，最终为 8080。
+#  本文件路径由 GOPANEL_CONFIG 指定（默认 config/config.toml，兼容 GOPANEL_CONF_DIR）。
+#  环境变量同时支持带前缀（GOPANEL_DB_TYPE）与不带前缀（DB_TYPE）两种写法，
+#  同时设置时以带前缀的为准。
+#
+#  部署形态：二进制宿主机安装。本文件为可选配置，全部参数均可由环境变量提供；
+#  不创建 config.toml 时直接使用内置默认值 + 环境变量运行即可。
+
+# ---------- 服务 ----------
+[server]
+port = 12395          # 管理后台监听端口（等价 GOPANEL_PORT / GOPANEL_SERVER_PORT）
+                      # 默认监听所有接口（0.0.0.0/::）；如需仅本机访问，由宿主机防火墙限制来源网段
+# log-level = "info"  # 日志级别 debug / info / warn / error（等价 GOPANEL_LOG_LEVEL）
+# log-output = "console,file"  # 日志输出目标（等价 GOPANEL_LOG_OUTPUT）
+
+# ---------- 数据库连接 ----------
+[db]
+# 数据库类型：sqlite / mysql / mariadb / postgres
+# 默认 sqlite：单文件、零外部依赖，宿主机复制本文件后即可直接启动；
+# 需要 MySQL / PostgreSQL / MariaDB 时改成对应类型并填写下面的连接信息。
+# 留空同样回退 sqlite；取值非法时启动日志会列出可选值后退出
+type = "sqlite"
+# SQLite 数据文件路径（相对工作目录，留空则用 data/gopanel.db）
+file = "data/gopanel.db"
+# 以下四项仅在 mysql / mariadb / postgres 时生效（连 SQLite 时被忽略）
+user = "root"
+password = ""
+# host 可带端口（127.0.0.1:3306），也可只写主机名由 port 补全；
+# 两者都不写时按类型取默认端口（MySQL 3306 / PostgreSQL 5432）
+host = "127.0.0.1"
+port = 3306
+database = "gopanel"
+prefix = ""
+debug = false         # true 时打印每条 SQL
+
+# MySQL / MariaDB 建议 utf8mb4；PostgreSQL 与 SQLite 忽略此段
+[db.options]
+charset = "utf8mb4"
+
+# ---------- 系统 ----------
+[sys]
+env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_ENV / GOPANEL_SYS_ENV）

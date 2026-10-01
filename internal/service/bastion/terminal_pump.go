@@ -1,0 +1,127 @@
+// terminal_pump.go 终端双向泵：桥接 WebSocket 与 SSH 会话，直到任一侧结束。
+package bastion
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"time"
+
+	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+
+	"github.com/gorilla/websocket"
+	"golang.org/x/crypto/ssh"
+)
+
+// sessionCloseState 会话结束状态（泵协程写、调用方收尾读，均在主协程收敛）。
+type sessionCloseState struct {
+	By  string // 结束方式（user/admin/error/idle）
+	Err string // 结束原因（可读描述）
+}
+
+// mark 记录结束方式与可读原因。
+func (s *sessionCloseState) mark(by, errMsg string) {
+	s.By, s.Err = by, errMsg
+}
+
+// runTerminalPumps 启动各向泵并在首选事件到达时收敛，返回前关闭 stdin 促使远端 Shell 退出。
+func runTerminalPumps(r *http.Request, ws *websocket.Conn, session *ssh.Session,
+	stdin io.WriteCloser, stdout io.Reader, live *LiveSession, closed *sessionCloseState) {
+
+	wsw := newWSWriter(ws)
+	sshClosed := make(chan error, 2)
+	go pumpSSHOutput(wsw, stdout, live, sshClosed)
+	go func() { sshClosed <- session.Wait() }()
+
+	wsDone := make(chan struct{})
+	go pumpWSInput(ws, stdin, session, live, wsDone)
+
+	pingDone := make(chan struct{})
+	go pumpWSPing(wsw, pingDone)
+	defer close(pingDone)
+
+	select {
+	case <-wsDone:
+		closed.mark(bastiondata.CloseBySelf, ``)
+	case <-sshClosed:
+		closed.mark(bastiondata.CloseBySelf, ``)
+	case <-live.Closed():
+		// 管理员强制下线 / 空闲超时
+		closed.mark(live.CloseReason(), ``)
+	case <-r.Context().Done():
+		closed.mark(bastiondata.CloseBySelf, ``)
+	}
+	// 关闭 stdin 促使远端 Shell 收到 EOF 退出，连带释放 SSH 连接
+	_ = stdin.Close()
+}
+
+// pumpSSHOutput SSH 输出 → 录制 + 旁观 + 浏览器。
+func pumpSSHOutput(wsw *wsWriter, stdout io.Reader, live *LiveSession, sshClosed chan<- error) {
+	buf := make([]byte, 8192)
+	for {
+		n, readErr := stdout.Read(buf)
+		if n > 0 {
+			frame := buf[:n]
+			live.WriteOutput(frame) // 录制落盘 + 分发给旁观者
+			if werr := wsw.writeBinary(frame); werr != nil {
+				sshClosed <- werr
+				return
+			}
+		}
+		if readErr != nil {
+			sshClosed <- readErr
+			return
+		}
+	}
+}
+
+// pumpWSInput 浏览器输入 → SSH stdin；文本帧为 resize 控制消息，二进制帧为键盘输入。
+func pumpWSInput(ws *websocket.Conn, stdin io.WriteCloser, session *ssh.Session,
+	live *LiveSession, done chan<- struct{}) {
+	defer close(done)
+	ws.SetReadLimit(wsMaxMessage)
+	_ = ws.SetReadDeadline(time.Now().Add(wsPongWait))
+	ws.SetPongHandler(func(string) error {
+		return ws.SetReadDeadline(time.Now().Add(wsPongWait))
+	})
+	for {
+		msgType, data, err := ws.ReadMessage()
+		if err != nil {
+			return
+		}
+		live.Touch()
+		if msgType == websocket.TextMessage {
+			var rm resizeMessage
+			if json.Unmarshal(data, &rm) == nil && rm.Type == `resize` &&
+				validTerminalSize(rm.Cols, rm.Rows) {
+				_ = session.WindowChange(rm.Rows, rm.Cols)
+				live.Resize(rm.Cols, rm.Rows)
+				continue
+			}
+		}
+		if _, err := stdin.Write(data); err != nil {
+			return
+		}
+	}
+}
+
+// pumpWSPing 保活 ping（与输出泵共享连接，经 wsWriter 串行化写）。
+func pumpWSPing(wsw *wsWriter, done <-chan struct{}) {
+	ticker := time.NewTicker(wsPingPeriod)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+			if err := wsw.writePing(); err != nil {
+				return
+			}
+		}
+	}
+}
+
+// validTerminalSize 终端尺寸合法性（2..500，与 query 解析保持同一口径）。
+func validTerminalSize(cols, rows int) bool {
+	return cols >= 2 && cols <= 500 && rows >= 2 && rows <= 500
+}

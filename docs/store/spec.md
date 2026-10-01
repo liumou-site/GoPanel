@@ -1,0 +1,422 @@
+# 应用商店规范（gopanel.store/v1）
+
+GoPanel 的应用商店不是「内置的一批应用」，而是一套**开放的仓库规范**：
+任何人只要按本规范提供一个仓库（或一个目录），在
+「设置 → 应用商店 → 仓库源」里填上地址，即可成为商店源。
+
+- 应用元数据、安装参数、编排模板全部由仓库中的 **TOML** 描述
+- 前端根据描述中的参数定义**自动渲染表单**，新增应用无需改动面板代码
+- 仓库地址既可以是 `http(s)` 远端地址，也可以是**本地目录**
+
+---
+
+## 一、仓库结构
+
+一个最小可用的仓库只需两个部分：
+
+```
+<仓库根>
+├── index.toml            # 索引：本仓库收录了哪些应用（必需）
+└── apps/
+    ├── mysql.toml        # 应用描述（文件名可自定义，由索引引用）
+    └── redis.toml
+```
+
+### 1.1 index.toml
+
+```toml
+schema      = "gopanel.store/v1"          # 规范版本
+name        = "GoPanel 中心商店"           # 商店名称
+description = "收录遵循规范的常用应用"       # 商店简介（可选）
+homepage    = "https://example.com"       # 商店主页（可选）
+
+[[apps]]
+ident = "mysql"                # 应用唯一标识（必填）
+name  = "MySQL"                # 展示名称（可选，缺省取描述文件中的 name）
+file  = "apps/mysql.toml"      # 描述文件路径：仓库内相对路径，或应用自注册文件的绝对地址
+```
+
+> `ident` 在**同一个仓库内**必须唯一；跨仓库出现同名应用时，两个应用都会展示，
+> 互不覆盖。
+>
+> `file` 支持两种写法：
+>   - **仓库内相对路径**（如 `apps/mysql.toml`），文件随商店仓库维护；
+>   - **应用自注册文件的绝对地址**（如
+>     `https://cnb.cool/owner/repo/-/git/raw/main/GoPanel.toml`），
+>     商店只登记地址、不保存副本，见 1.3。
+
+### 1.2 仓库地址写法
+
+| 场景 | 填写示例 | 说明 |
+|------|---------|------|
+| 静态直链根目录 | `https://example.com/store` | 自动请求 `<地址>/index.toml` |
+| 直链到索引文件 | `https://example.com/store/index.toml` | 原样请求 |
+| cnb 仓库地址 | `https://cnb.cool/owner/repo` | 按仓库源的分支补全为 `/-/git/raw/<分支>/index.toml` |
+| 代码托管平台目录页 | `https://cnb.cool/owner/repo/-/tree/main` | 自动换算为 `/-/git/raw/<分支>/<相对路径>` |
+| 本地目录 | `/data/mystore` 或 `./mystore` | 直接读取文件系统中的文件 |
+
+> cnb.cool 的 `/-/raw/` 只返回网页外壳，因此 cnb 地址统一换算为
+> `/-/git/raw/<分支>/...`；分支取自地址中的 `/-/tree/<分支>`，
+> 仓库地址形式则取「仓库源」中配置的分支（缺省 `main`）。
+
+### 1.3 应用自注册（GoPanel.toml）
+
+**统一规范**：应用项目在**仓库根目录**放一份 `GoPanel.toml`，
+内容与 2.x 描述的 `app.toml` 完全一致（同一套 `gopanel.store/v1` 字段）。
+商店索引只需登记它的地址：
+
+```toml
+# 商店仓库的 index.toml
+[[apps]]
+ident = "dns-go"
+name  = "DNS-Go"
+file  = "https://cnb.cool/owner/dns-go/-/git/raw/master/GoPanel.toml"
+```
+
+这样做的好处：
+
+- **单一数据源**：应用元数据、编排模板、安装参数都在应用自己的仓库里维护，
+  改完推上去、面板点一次「同步仓库」即生效，商店侧无需改动；
+- **第三方接入简单**：只要给一个仓库地址（根目录有 `GoPanel.toml`）即可登记；
+- 商店仓库仍可放描述文件（如上游没有独立仓库的镜像类应用），两种方式共存。
+
+> 建议应用把 `GoPanel.toml` 放在根目录并纳入版本控制；面板按
+> 「索引条目 → 该地址」直接拉取，因此地址必须是可匿名访问的原始内容链接
+> （cnb 用 `/-/git/raw/<分支>/GoPanel.toml`）。
+
+---
+
+## 二、应用描述（app.toml）
+
+### 2.1 元数据
+
+```toml
+schema     = "gopanel.store/v1"
+ident      = "mysql"
+name       = "MySQL"
+version    = "8.4"
+category   = "数据库"            # 缺省归入「其他」
+icon       = "https://..."        # 缺省时按 homepage 推导 favicon
+homepage   = "https://www.mysql.com"
+repository = "https://hub.docker.com/_/mysql"
+license    = "GPL-2.0"
+author     = "Oracle"            # 作者 / 团队名称，卡片与安装向导都会展示
+author_url = "https://www.oracle.com"  # 作者 / 团队主页（可选，卡片上作者名可点击）
+summary    = "一句话简介，用于卡片展示"
+tags       = ["数据库", "SQL"]
+description = """
+支持多行 Markdown 风格的详细介绍。
+"""
+requires   = ["docker"]          # 运行前置条件（展示用）
+arch       = ["amd64", "arm64"]  # 支持的 CPU 架构；缺省或空 = 不限架构
+updated    = "2026-09-22"        # 应用最后更新时间（可读日期，见下方回退规则）
+```
+
+> `arch` 取值与 Go 的 `GOARCH` 一致（`amd64` / `arm64` / `arm` / `386`），
+> 也接受常见别名（`x86_64`、`aarch64`、`armv7` 等，自动归一）。
+> 应用市场可据此筛选「支持本机架构」的应用，安装前后端会再次校验当前主机架构。
+
+> `updated` 是应用的**最后更新时间**，界面用它展示「最后更新」
+> （卡片显示相对时间，详情显示精确日期）。支持 `2026-09-22`、
+> `2026-09-22 10:30:00`、RFC3339 等写法；**未声明或不可解析时自动回退**：
+>
+> 1. 描述文件的修改时间（本地目录仓库取文件 mtime；远端取 HTTP `Last-Modified`，
+>    cnb 的 `/-/git/raw` 不返回该响应头）；
+> 2. 索引文件的修改时间（同上）；
+> 3. 本次同步时刻。
+
+### 2.2 编排模板
+
+`compose` 为多行字符串，其中 `${变量}` 会在安装时被替换：
+
+```toml
+compose = """
+services:
+  mysql:
+    image: mysql:${MYSQL_VERSION}
+    container_name: ${STORE_APP_IDENT}
+    ports:
+      - "${HOST_PORT}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "${ROOT_PASSWORD}"
+    volumes:
+      - ./data:/var/lib/mysql
+"""
+```
+
+系统会自动注入以下内置变量：
+
+| 变量 | 含义 |
+|------|------|
+| `${STORE_APP_IDENT}` | 应用标识 |
+| `${STORE_APP_NAME}` | 应用名称 |
+| `${STORE_APP_VERSION}` | 应用版本 |
+| `${CHANNEL}` | 本次安装选择的版本类型名（`stable` / `beta` / `dev`） |
+| `${CHANNEL_LABEL}` | 版本类型展示名（稳定版 / 测试版 / 开发版） |
+| `${CHANNEL_IMAGE}` | 该版本类型声明的镜像（见 2.3） |
+
+> 未定义的变量渲染为空字符串，不会导致安装中断。
+
+### 2.3 版本类型（渠道）与支持架构
+
+一个应用可以声明多个**版本类型**，安装时由用户选择；每个版本类型可对应不同镜像
+（开发版追新、稳定版求稳）。取值固定三档：`stable`（稳定版）/ `beta`（测试版）/
+`dev`（开发版），未声明时视为单个「稳定版」。
+
+```toml
+[[channels]]
+name        = "stable"                    # 稳定版（缺省）
+label       = "稳定版"                     # 可选，缺省用内置中文名
+image       = "mysql:${MYSQL_VERSION}"     # 可引用安装参数 ${VAR}
+default     = true                        # 缺省渠道（有且仅有一个）
+description = "生产环境推荐"                # 可选，鼠标悬停提示
+
+[[channels]]
+name    = "dev"
+label   = "开发版"
+image   = "mysql:8.4-rc"
+```
+
+编排模板中通过 `${CHANNEL_IMAGE}` 引用选中渠道的镜像：
+
+```toml
+compose = """
+services:
+  mysql:
+    image: ${CHANNEL_IMAGE}
+    ...
+"""
+```
+
+要点：
+
+- `name` 只接受 `stable` / `beta` / `dev`，其他取值会被忽略；
+- 未标记 `default` 时取第一个渠道为缺省；
+- `image` 会先用安装参数渲染，因此可以写成 `${MYSQL_VERSION}` 这类引用；
+- 单渠道应用也建议显式声明，便于在应用市场展示版本类型标签。
+
+### 2.4 安装 / 卸载行为（由面板统一执行，应用不携带脚本）
+
+应用描述**不允许携带任何脚本**（`install` / `uninstall` / `upgrade` 段已废弃，
+解析时会被拒绝）。安装与卸载由面板原生执行：
+
+- **安装**：面板写入渲染后的 `compose.yaml` 与 `.env`，勾选「安装后自动启动」时
+  执行 `docker compose -f compose.yaml up -d`；
+- **卸载**：面板执行 `docker compose -f compose.yaml down`（停止并删除容器），
+  **数据卷默认保留**，勾选「删除数据卷」时追加 `-v` 一并删除 compose 声明的卷。
+
+应用只需提供 `compose` 模板与 `[[options]]` 参数定义，容器生命周期完全由面板管理。
+
+### 2.5 参数定义（前端自动渲染表单）
+
+**这是本规范的核心**：应用只需声明参数，前端自动适配控件与校验。
+
+```toml
+[[options]]
+name        = "HOST_PORT"        # 变量名（模板中的 ${HOST_PORT}）
+key         = "PORT"             # 变量 key，缺省等于 name
+label       = "宿主机端口"        # 表单标签，缺省等于 name
+type        = "port"             # 控件类型，见下表
+default     = "3306"             # 默认值
+required    = true               # 是否必填
+recommended = "3306"             # 推荐值（仅展示提示）
+placeholder = "请输入 1-65535"
+description = "请确认端口未被占用" # 帮助提示
+group       = "网络"              # 分组名，同组参数聚在一起
+advanced    = false              # 是否高级参数
+pattern     = "^[a-z0-9-]+$"     # 额外正则校验
+min         = 1                  # number 类型最小值
+max         = 65535              # number 类型最大值
+visible_when = "ENABLE_TLS=true" # 条件显示（预留）
+
+# type = "select" 时的候选项
+options = [
+  { value = "8.4", label = "8.4（推荐，LTS）" },
+  { value = "8.0", label = "8.0" },
+]
+```
+
+#### 支持的参数类型
+
+| type | 前端控件 | 校验 |
+|------|---------|------|
+| `string` | 单行输入框 | 必填 / 正则 |
+| `text` | 多行文本域 | 必填 / 正则 |
+| `password` | 密码框 | 必填 / 正则 |
+| `number` | 数字输入框 | 数值范围 / 正则 |
+| `port` | 数字输入框 | 1–65535 |
+| `boolean` | 开关 | `true` / `false` |
+| `select` | 下拉选择 | 必须命中候选项 |
+| `url` | 单行输入框 | 必填 / 正则 |
+| `email` | 单行输入框 | 必填 / 正则 |
+| `path` | 单行输入框 | 必填 / 正则 |
+
+> 未识别的 `type` 会**降级为 `string`**，保证前端始终可以渲染；
+> `select` 未声明候选项时同样降级为 `string`。
+
+### 2.6 卷与端口建议（可选）
+
+```toml
+[[volumes]]
+host      = "./data"             # 相对路径基于应用工作目录
+container = "/var/lib/mysql"
+read_only = false
+uid       = 999                  # 该目录的属主 uid（0 / 缺省 = 不处理）
+
+[[ports]]
+host      = "3306"
+container = "3306"
+protocol  = "tcp"                # 缺省 tcp
+```
+
+这两段用于界面展示与规划提示，实际以 `compose` 模板为准：
+
+- **端口段**仅作展示；
+- **`uid`**：镜像内进程若以非 root 用户运行（例如 `USER 10001`），
+  面板创建的宿主机目录它无法写入。声明 `uid` 后，**安装前**面板会：
+  1. 补齐缺失的挂载目录（`0755`）；
+  2. 递归把目录及其内容属主调整为 `uid:uid`（含上次安装留下的数据）。
+
+  安装日志会回显处理结果（`[挂载目录权限] ...`）；面板非 root 运行时调整失败只提示
+  告警与手工命令，不阻断安装。仅处理**相对路径**挂载，宿主机绝对路径只做提示。
+  未声明 `uid` 或 `uid = 0` 表示不调整（官方 MySQL / PostgreSQL / Redis 等镜像
+  会自行处理数据目录属主，无需声明）。
+
+### 2.7 数据库关联（可选）
+
+需要数据库（MySQL / MariaDB）的应用可以声明 `[database]` 段：安装时用户从
+「数据库管理」中选择一个已有实例进行关联，面板在该实例上**同步创建数据库与
+专属账号**（用户名 / 密码默认随机生成，均可修改），并把连接信息按绑定的
+变量名写入 `.env`、渲染进 compose 模板。
+
+```toml
+[database]
+types    = ["mysql", "mariadb"]  # 可关联的实例类型，缺省两者都支持（两者视为同组兼容）
+name     = "wordpress"           # 默认数据库名，缺省取应用 ident；用户安装时可修改
+required = true                  # 是否必须关联；缺省 false（见下方「关联方式」）
+```
+
+#### 绑定变量名（应用镜像读取的环境变量名各不相同时必须声明）
+
+不同应用镜像读取数据库配置的环境变量名不一样（如 `IPAM_GO_DB_NAM` 表示数据库名）。
+用 `[database.env]` 把五个连接参数分别绑定到应用实际读取的变量名上，
+**面板负责把「变量名 = 值」生成到 `.env`**：
+
+```toml
+[database]
+name = "ipam"
+
+[database.env]
+host     = "IPAM_GO_DB_HOST"   # 数据库地址绑定的变量名
+port     = "IPAM_GO_DB_PORT"   # 端口绑定的变量名
+name     = "IPAM_GO_DB_NAM"    # 数据库名绑定的变量名
+user     = "IPAM_GO_DB_USER"   # 用户名绑定的变量名
+password = "IPAM_GO_DB_PASSWORD" # 密码绑定的变量名
+```
+
+- 绑定后安装时 `.env` 中会出现 `IPAM_GO_DB_NAM=<面板创建的库名>` 等条目，
+  compose 模板直接引用这些变量名（compose 会自动读取同目录 `.env`）；
+- **未绑定的槽位回退内置默认名**：host → `DB_HOST`、port → `DB_PORT`、
+  name → `DB_NAME`、user → `DB_USER`、password → `DB_PASSWORD`。
+  因此应用完全控制 compose 与变量名时可以全部声明，简单应用则直接用默认名；
+- 五个槽位只允许绑定不同的变量名（同名会在解析时报错）。
+
+compose 模板直接引用绑定的变量名（默认名示例）：
+
+```toml
+compose = """
+services:
+  wordpress:
+    image: ${CHANNEL_IMAGE}
+    environment:
+      WORDPRESS_DB_HOST: "${DB_HOST}"
+      WORDPRESS_DB_PORT: "${DB_PORT}"
+      WORDPRESS_DB_NAME: "${DB_NAME}"
+      WORDPRESS_DB_USER: "${DB_USER}"
+      WORDPRESS_DB_PASSWORD: "${DB_PASSWORD}"
+"""
+```
+
+规则与行为：
+
+- **关联方式**：`required = true`（如 WordPress 这类没有内置存储的应用）安装表单
+  必须选择实例；缺省 `false`（如内置 SQLite 存储的 dns-go 类应用）安装表单出现
+  「使用外部数据库」勾选，**默认不勾选**——不勾选时不注入任何数据库变量，
+  应用回退内置存储，勾选后才创建库与账号并注入变量（无可用实例时先在
+  「数据库管理」添加实例，或从商店安装数据库应用）；
+- **幂等创建**：`CREATE DATABASE IF NOT EXISTS` + `CREATE USER IF NOT EXISTS` +
+  密码同步 + `GRANT ALL PRIVILEGES ON \`库名\`.*`，重复安装 / 重新配置安全重跑；
+- **账号授权主机固定为 `%`**，库名 / 用户名仅允许字母数字下划线；
+  密码仅允许字母数字（8–64 位），由面板生成的随机值天然满足；
+- **注入地址**：远程实例取实例配置的地址；本机容器实例注入 `127.0.0.1:端口`
+  （host 网络 / 端口映射场景均可连通；若应用容器使用自定义 bridge 网络且实例
+  端口未映射到宿主机，安装计划会给出告警，可改编排文件中的变量值为容器名）；
+- **保留变量**：声明 `[database]` 后，`[[options]]` 不允许再定义与注入变量同名的
+  参数（默认 `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` 及
+  `[database.env]` 绑定的名字，解析时拒绝）；
+- **面板登记**：创建的库与账号会登记到「数据库管理」（描述标记「商店应用关联创建」），
+  卸载应用**不会**删除已创建的库与账号，可随时在数据库管理中查看或清理。
+
+### 2.2 卡片上的展示规则
+
+应用列表卡片与安装向导会展示「项目地址」与「作者 / 团队名称」，两者都可点击跳转：
+
+- **项目地址**按以下顺序回退，全部为空时不显示：
+  1. `repository`（源码 / 项目仓库）；
+  2. `homepage`（应用主页）；
+  3. **描述文件所在仓库的主页**（自注册方式由
+     `<仓库>/-/git/raw/<分支>/GoPanel.toml` 换算得到）——点开就是应用项目，而不是一份 raw 文件；
+  4. 该应用的**描述文件地址**（自注册绝对地址，或按仓库源拼出的仓库内路径）；
+  5. 应用所属**仓库源地址**（本地目录 / 远端索引地址）。
+- 「项目地址」在新标签页打开；缺少协议（如写成 `github.com/owner/repo`）时面板会自动补 `https://`；
+- **作者 / 团队名称**取 `author`（安装向导与卡片一致取派生后的 `project_author`），为空时不显示；
+- **作者主页**：声明了 `author_url` 时作者名可点击；未声明但应用是自注册方式（描述文件在应用
+  自己的仓库里）时，自动取该仓库主页作为作者主页；若推导出的作者主页与「项目地址」是同一个
+  （同一链接不重复给，避免卡片上两个入口指向一处），则作者名只显示文字、不点击；
+- 两者都空白的应用卡片不会多出空行。
+
+**已安装应用详情**里同样支持跳转：工作目录可一键在「文件管理」中打开
+（相对路径由后端换算为绝对路径），编排文件缺失时还能直接点开仓库中的应用描述对照。
+
+因此**建议**至少声明 `repository` 或 `homepage` 之一，便于用户找到项目来源。
+
+应用市场还支持**按作者筛选**：下拉选项由后端汇总（`overview.authors`，按应用数量降序），
+选中后按作者名精确过滤，与分类 / 版本类型 / 架构筛选可叠加。
+
+---
+
+## 三、安装流程
+
+1. 前端读取应用详情，按 `options` 渲染表单并填入 `default`，同时展示可选版本类型；
+   声明了 `[database]` 的应用会额外渲染数据库关联表单（选实例 + 库名 + 随机账密）
+2. 用户选择版本类型并提交后，后端先做**架构支持 / 渠道合法 / 必填 / 类型 / 范围 / 枚举 / 正则**校验
+3. 合并用户输入与默认值，注入 `STORE_*` 与 `CHANNEL*` 内置变量；
+   声明了 `[database]` 的应用同时注入 `DB_*` 内置变量（关联实例时创建库与账号）
+4. 渲染 `compose` 模板并写入应用工作目录（`compose.yaml` + 明文 `.env` + `.env.example`），
+   同时按 `[[volumes]]` 的 `uid` 准备挂载目录属主。
+   `.env` 遵循[环境变量统一规范](env-file.md)：明文、`0600`、与 compose 文件同目录，
+   与手动添加的服务共用同一份合并规则（同名键覆盖、其余键与注释保留）
+5. 勾选「安装后自动启动」时，面板原生执行 `docker compose -f compose.yaml up -d`
+   （不依赖任何应用脚本）
+6. 记录安装结果（版本、变量、目录、日志）到「已安装」列表
+
+> 界面上的「预览编排」可以只做第 3–4 步（dry-run），确认无误后再真正安装；
+> 当前主机架构不在应用的 `arch` 列表内时，预览与安装都会被拒绝。
+
+---
+
+## 四、快速开始：把自己仓库接入商店
+
+1. 在仓库根目录新建 `index.toml`（参考 [GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore)）
+2. 为每个应用新建一份 `apps/<ident>.toml` 描述
+3. 打开面板「设置 → 应用商店 → 仓库源 → 添加仓库」，填入仓库地址
+4. 保存后系统会自动同步；之后点击「同步仓库」即可刷新内容
+
+## 五、官方商店
+
+GoPanel 的官方商店是**独立仓库** [GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore)
+（`master` 分支），商店数据只在其中维护，面板本体仓库不存放商店内容。
+面板首次启动时会自动把该仓库预置为「仓库源」，因此开箱即可看到
+DBX / MySQL / Redis / PostgreSQL 等应用，无需手动添加地址。
+
+向官方商店贡献应用（或新增内置应用）的模板与步骤见 [新增内置应用](contributing.md)。

@@ -1,0 +1,117 @@
+// system.go Docker 引擎系统信息与日志清洗工具。
+package docker
+
+import (
+	"io"
+	"strings"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"github.com/moby/moby/client"
+	"go.uber.org/zap"
+)
+
+// SystemInfo Docker 系统信息（概览页用）。
+type SystemInfo struct {
+	Version    string `json:"version"`     // Docker 引擎版本
+	APIVersion string `json:"api_version"` // API 版本
+	OS         string `json:"os"`          // 操作系统类型
+	Arch       string `json:"arch"`        // 系统架构
+	// 容器状态分布
+	ContainersTotal   int `json:"containers_total"`   // 容器总数
+	ContainersRunning int `json:"containers_running"` // 运行中容器数
+	ContainersPaused  int `json:"containers_paused"`  // 暂停容器数
+	ContainersStopped int `json:"containers_stopped"` // 已停止容器数
+	// 资源计数
+	Images   int `json:"images"`   // 镜像数
+	Networks int `json:"networks"` // 网络数
+	Volumes  int `json:"volumes"`  // 卷数
+	// 引擎配置
+	CgroupDriver  string `json:"cgroup_driver"`   // cgroup 驱动
+	DockerRootDir string `json:"docker_root_dir"` // Docker 数据根目录
+	StorageDriver string `json:"storage_driver"`  // 存储驱动
+	// 磁盘占用（字节）
+	ImagesSize     int64 `json:"images_size"`      // 镜像磁盘占用
+	ContainersSize int64 `json:"containers_size"`  // 容器磁盘占用
+	VolumesSize    int64 `json:"volumes_size"`     // 卷磁盘占用
+	BuildCacheSize int64 `json:"build_cache_size"` // 构建缓存磁盘占用
+}
+
+// Info 查询 Docker 引擎版本、系统架构与资源统计（含磁盘占用）。
+func (s *Service) Info() (*SystemInfo, error) {
+	ctx, cancel := withTimeout(queryTimeout)
+	defer cancel()
+	cli, err := s.Client()
+	if err != nil {
+		return nil, err
+	}
+	version, err := cli.ServerVersion(ctx, client.ServerVersionOptions{})
+	if err != nil {
+		logger.Error(`查询 Docker 版本失败`, zap.Error(err))
+		return nil, err
+	}
+	engine, err := cli.Info(ctx, client.InfoOptions{})
+	if err != nil {
+		logger.Error(`查询 Docker 信息失败`, zap.Error(err))
+		return nil, err
+	}
+	ei := engine.Info
+
+	out := &SystemInfo{
+		Version:           version.Version,
+		APIVersion:        version.APIVersion,
+		OS:                ei.OSType,
+		Arch:              ei.Architecture,
+		ContainersTotal:   ei.Containers,
+		ContainersRunning: ei.ContainersRunning,
+		ContainersPaused:  ei.ContainersPaused,
+		ContainersStopped: ei.ContainersStopped,
+		Images:            ei.Images,
+		CgroupDriver:      ei.CgroupDriver,
+		DockerRootDir:     ei.DockerRootDir,
+		StorageDriver:     ei.Driver,
+	}
+
+	// 磁盘占用 + 卷数量（网络数单独查）
+	if du, err := cli.DiskUsage(ctx, client.DiskUsageOptions{}); err == nil {
+		out.ImagesSize = du.Images.TotalSize
+		out.ContainersSize = du.Containers.TotalSize
+		out.VolumesSize = du.Volumes.TotalSize
+		out.Volumes = int(du.Volumes.TotalCount)
+		out.BuildCacheSize = du.BuildCache.TotalSize
+	}
+	// 网络数量单独查询
+	if nets, err := cli.NetworkList(ctx, client.NetworkListOptions{}); err == nil {
+		out.Networks = len(nets.Items)
+	}
+	return out, nil
+}
+
+// maxLogBytes 单次读取日志的上限（避免超大日志把内存打满）。
+const maxLogBytes = 4 << 20
+
+// readLimited 读取最多 limit 字节。
+func readLimited(r io.Reader, limit int64) ([]byte, error) {
+	return io.ReadAll(io.LimitReader(r, limit))
+}
+
+// sanitizeLog 去除 Docker 多路复用日志帧头
+// （8 字节头：1B 流类型 + 3B 填充 + 4B 大端长度）。
+func sanitizeLog(raw []byte) string {
+	var sb strings.Builder
+	for i := 0; i < len(raw); {
+		if raw[i] <= 2 && i+8 <= len(raw) {
+			size := int(raw[i+4])<<24 | int(raw[i+5])<<16 | int(raw[i+6])<<8 | int(raw[i+7])
+			if i+8+size > len(raw) {
+				sb.Write(raw[i:])
+				break
+			}
+			sb.Write(raw[i+8 : i+8+size])
+			i += 8 + size
+			continue
+		}
+		sb.Write(raw[i:])
+		break
+	}
+	return sb.String()
+}

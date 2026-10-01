@@ -1,0 +1,91 @@
+// ufw_ops.go ufw 后端规则增删与启停。
+package firewall
+
+import (
+	"fmt"
+
+	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+)
+
+// Add 新增规则：ufw allow/deny/reject [proto] [port] [from src] [to dest]
+func (b *ufwBackend) Add(opt *CreateRuleOption) error {
+	args, err := ufwAddArgs(opt)
+	if err != nil {
+		return err
+	}
+	full := append([]string{`--force`}, args...)
+	_, err = b.runner.Output(`ufw`, full...)
+	return err
+}
+
+// ufwAddArgs 组装 ufw 新增规则参数
+func ufwAddArgs(opt *CreateRuleOption) ([]string, error) {
+	verb, err := ufwVerb(opt.Action, opt.Direction)
+	if err != nil {
+		return nil, err
+	}
+	args := []string{verb}
+	if opt.Port == `` && opt.Source == `` && opt.Dest == `` {
+		return nil, fmt.Errorf(`端口、来源或目标地址至少填写一项`)
+	}
+	if opt.Protocol != `` && opt.Protocol != `any` {
+		args = append(args, `proto`, opt.Protocol)
+	}
+	if opt.Source != `` {
+		args = append(args, `from`, opt.Source)
+	}
+	if opt.Dest != `` {
+		args = append(args, `to`, opt.Dest)
+	}
+	if opt.Port != `` {
+		args = append(args, `port`, opt.Port)
+	}
+	if opt.Remark != `` {
+		args = append(args, `comment`, opt.Remark)
+	}
+	return args, nil
+}
+
+// ufwVerb 把动作 / 方向映射为 ufw 子命令
+func ufwVerb(action, direction string) (string, error) {
+	switch Action(action) {
+	case ActionAllow:
+		if Direction(direction) == DirectionOut {
+			return `allow`, nil
+		}
+		return `allow`, nil
+	case ActionDeny:
+		return `deny`, nil
+	case ActionReject:
+		return `reject`, nil
+	default:
+		return ``, fmt.Errorf(`不支持的动作: %s`, action)
+	}
+}
+
+// Remove 按编号删除规则
+func (b *ufwBackend) Remove(rule *firewalldata.Rule) error {
+	if rule.ID == `` {
+		return ErrInvalidRuleID
+	}
+	_, err := b.runner.Output(`ufw`, `--force`, `delete`, rule.ID)
+	return err
+}
+
+// Enable 启用 ufw（--force 跳过交互确认）
+func (b *ufwBackend) Enable() error {
+	_, err := b.runner.Output(`ufw`, `--force`, `enable`)
+	return err
+}
+
+// Disable 禁用 ufw
+func (b *ufwBackend) Disable() error {
+	_, err := b.runner.Output(`ufw`, `--force`, `disable`)
+	return err
+}
+
+// Restart 重启 ufw（ufw 无 restart 子命令，reload 等效）
+func (b *ufwBackend) Restart() error {
+	_, err := b.runner.Output(`ufw`, `--force`, `reload`)
+	return err
+}

@@ -1,0 +1,198 @@
+package service
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/pelletier/go-toml/v2"
+)
+
+// StoreSpecSchema 当前支持的商店应用描述规范版本
+const StoreSpecSchema = `gopanel.store/v1`
+
+// StoreAppSpec 商店应用描述（TOML）—— 规范化后的字段。
+// 应用作者只需提供一份 app.toml，安装参数由 Options 声明，
+// 前端据此自动渲染表单，无需为每个应用单独适配。
+type StoreAppSpec struct {
+	Schema      string         // 描述规范版本
+	Ident       string         // 应用标识（唯一）
+	Name        string         // 应用展示名
+	Version     string         // 应用版本
+	Category    string         // 应用分类
+	Icon        string         // 应用图标 URL
+	Homepage    string         // 应用主页
+	Repository  string         // 源码仓库地址
+	License     string         // 开源协议
+	Author      string         // 作者 / 团队名
+	AuthorURL   string         // 作者主页
+	Summary     string         // 一句话简介
+	Description string         // 详细描述
+	Tags        []string       // 标签列表
+	Updated     string         // 描述中声明的最后更新日期（可读文本，如 2026-09-23）
+	UpdatedAt   uint           // 已解析的最后更新时间（Unix 秒；0 表示描述未声明或不可解析）
+	Compose     string         // docker-compose 模板内容
+	Options     []StoreOption  // 安装参数定义
+	Volumes     []StoreMount   // 卷挂载声明
+	Ports       []StorePort    // 端口暴露建议
+	Requires    []string       // 依赖项
+	Channels    []StoreChannel // 版本渠道列表
+	Arch        []string       // 支持的 CPU 架构
+	Database    *StoreDatabase // 数据库关联声明（nil 表示无需数据库）
+	Raw         []byte         // 原始 TOML 内容
+}
+
+// StoreDatabase 应用声明安装时可关联的数据库。
+// required=true 时安装表单强制从「数据库管理」选择匹配类型的已有实例；
+// required=false（缺省）时表单出现「使用外部数据库」勾选，勾选后才关联。
+// 关联后面板在该实例上自动创建数据库与账号（账号/密码默认随机），并把连接
+// 信息按绑定的变量名（Env，未绑定的槽位用 DB_* 默认名）注入 compose 与 .env。
+type StoreDatabase struct {
+	Types    []string         `json:"types"`    // 可关联的实例类型（mysql / mariadb，视为同组兼容）
+	Name     string           `json:"name"`     // 默认数据库名（空串表示取应用 ident）
+	Required bool             `json:"required"` // 是否必须关联（false=可选，安装时勾选使用外部数据库才关联）
+	Env      StoreDatabaseEnv `json:"env"`      // 连接信息绑定的变量名（空槽位回退 DB_* 默认名）
+}
+
+// StoreDatabaseEnv 连接信息绑定的变量名：应用镜像读取数据库配置的
+// 环境变量名各不相同（如 IPAM_GO_DB_NAM），由应用声明、面板负责赋值。
+type StoreDatabaseEnv struct {
+	Host     string `json:"host"`     // 数据库地址绑定的变量名（空=DB_HOST）
+	Port     string `json:"port"`     // 端口绑定的变量名（空=DB_PORT）
+	Name     string `json:"name"`     // 数据库名绑定的变量名（空=DB_NAME）
+	User     string `json:"user"`     // 用户名绑定的变量名（空=DB_USER）
+	Password string `json:"password"` // 密码绑定的变量名（空=DB_PASSWORD）
+}
+
+// StoreChannel 版本类型（渠道）定义：一个应用可声明多个渠道，安装时由用户选择。
+// 渠道取值固定三档：stable（稳定版）/ beta（测试版）/ dev（开发版）。
+type StoreChannel struct {
+	Name        string `json:"name"`        // 渠道名（stable / beta / dev）
+	Label       string `json:"label"`       // 展示名（缺省取内置中文名）
+	Image       string `json:"image"`       // 该渠道对应的镜像（可引用 ${VAR} 安装参数）
+	Description string `json:"description"` // 渠道说明
+	Default     bool   `json:"default"`     // 是否缺省渠道（有且仅有一个）
+}
+
+// StoreOption 安装参数定义（前端据此自动生成表单控件）。
+// 字段的 json 标签与前端 src/api/store.ts 的 StoreOption 一一对应。
+type StoreOption struct {
+	Name        string              `json:"name"`         // 变量名（展示用）
+	Key         string              `json:"key"`          // 提交键名
+	Label       string              `json:"label"`        // 表单标签
+	Type        string              `json:"type"`         // 控件类型
+	Default     string              `json:"default"`      // 默认值
+	Required    bool                `json:"required"`     // 是否必填
+	Recommended string              `json:"recommended"`  // 推荐值
+	Placeholder string              `json:"placeholder"`  // 占位提示
+	Description string              `json:"description"`  // 字段说明
+	Group       string              `json:"group"`        // 参数分组
+	Advanced    bool                `json:"advanced"`     // 是否高级参数
+	Pattern     string              `json:"pattern"`      // 校验正则
+	Min         *float64            `json:"min"`          // 数值下限
+	Max         *float64            `json:"max"`          // 数值上限
+	Options     []StoreOptionChoice `json:"options"`      // 枚举候选项
+	VisibleWhen string              `json:"visible_when"` // 可见性依赖
+}
+
+// StoreOptionChoice 枚举型参数的候选项
+type StoreOptionChoice struct {
+	Value string `json:"value"` // 选项值
+	Label string `json:"label"` // 展示名
+}
+
+// StoreMount 卷挂载声明。
+// UID 用于声明宿主机目录的属主：大于 0 时，安装前会把该目录（递归）属主调整为 UID:UID，
+// 供镜像内以非 root 用户运行的进程读写；为 0 表示不做处理。
+type StoreMount struct {
+	Host      string `json:"host"`      // 宿主机路径
+	Container string `json:"container"` // 容器内路径
+	ReadOnly  bool   `json:"read_only"` // 是否只读
+	UID       int    `json:"uid"`       // 目标属主 uid（0=不调整）
+}
+
+// StorePort 建议的端口暴露
+type StorePort struct {
+	Host      string `json:"host"`      // 宿主机端口
+	Container string `json:"container"` // 容器内端口
+	Protocol  string `json:"protocol"`  // 协议（tcp / udp）
+}
+
+// FileSchemaName 返回应用描述文件名的规范称谓
+func FileSchemaName() string { return `app.toml` }
+
+// ParseStoreApp 解析并规范化应用描述 TOML
+func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
+	raw := &appFileRaw{}
+	if err := toml.Unmarshal(data, raw); err != nil {
+		return nil, fmt.Errorf(`解析应用描述失败: %w`, err)
+	}
+	if err := rejectStoreScripts(raw); err != nil {
+		return nil, err
+	}
+	spec := &StoreAppSpec{
+		Schema:      strings.TrimSpace(raw.Schema),
+		Ident:       strings.TrimSpace(raw.Ident),
+		Name:        strings.TrimSpace(raw.Name),
+		Version:     strings.TrimSpace(raw.Version),
+		Category:    normalizeStoreCategory(raw.Category),
+		Icon:        strings.TrimSpace(raw.Icon),
+		Homepage:    strings.TrimSpace(raw.Homepage),
+		Repository:  strings.TrimSpace(raw.Repository),
+		License:     strings.TrimSpace(raw.License),
+		Author:      strings.TrimSpace(raw.Author),
+		AuthorURL:   strings.TrimSpace(raw.AuthorURL),
+		Summary:     strings.TrimSpace(raw.Summary),
+		Description: strings.TrimSpace(raw.Description),
+		Tags:        raw.Tags,
+		Updated:     strings.TrimSpace(raw.Updated),
+		Compose:     strings.TrimSpace(raw.Compose),
+		Volumes:     normalizeMounts(raw.Volumes),
+		Ports:       normalizePorts(raw.Ports),
+		Requires:    raw.Requires,
+		Raw:         data,
+	}
+	spec.Options = normalizeOptions(raw.Options)
+	spec.Channels = normalizeStoreChannels(raw.Channels)
+	spec.Arch = normalizeStoreArch(raw.Arch)
+	db, err := normalizeStoreDatabase(raw.Database, spec.Ident)
+	if err != nil {
+		return nil, err
+	}
+	spec.Database = db
+	if spec.Database != nil {
+		if err := rejectStoreDatabaseOptionConflict(spec.Options, spec.Database); err != nil {
+			return nil, err
+		}
+	}
+	if spec.Schema == `` {
+		spec.Schema = StoreSpecSchema
+	}
+	if spec.Name == `` {
+		spec.Name = spec.Ident
+	}
+	if spec.Icon == `` && spec.Homepage != `` {
+		spec.Icon = faviconFromURL(spec.Homepage)
+	}
+	spec.UpdatedAt = parseStoreUpdated(spec.Updated)
+	return spec, nil
+}
+
+// rejectStoreScripts 拒绝携带任何脚本的应用描述：install / uninstall / upgrade
+// 段已废弃（安装与卸载由面板统一执行），字段非空即视为非法，返回明确的错误信息。
+func rejectStoreScripts(raw *appFileRaw) error {
+	offending := make([]string, 0, 3)
+	for name, cmd := range map[string]commandRaw{
+		`install`:   raw.Install,
+		`uninstall`: raw.Uninstall,
+		`upgrade`:   raw.Upgrade,
+	} {
+		if cmd.Script != `` || cmd.WorkingDir != `` || len(cmd.Env) > 0 || cmd.Timeout != 0 {
+			offending = append(offending, name)
+		}
+	}
+	if len(offending) == 0 {
+		return nil
+	}
+	return fmt.Errorf(`应用描述不允许携带脚本（%s 段已废弃：安装与卸载由面板统一执行，请移除 script / working_dir / env / timeout）`,
+		strings.Join(offending, ` / `))
+}

@@ -1,0 +1,106 @@
+// Package settings 系统设置域 gin 路由处理。
+//
+// 路由挂在 /manager/settings（需登录），当前提供三个设置组：
+//   - 自定义 DNS：GET /dns、POST /dns、POST /dns/revert、POST /dns/test
+//   - API 密钥：见 apikeys.go
+//   - 登录背景：见 login_bg.go（配置 / 上传图片 / 清除）
+package settings
+
+import (
+	"github.com/gin-gonic/gin"
+
+	settingsdata "cnb.cool/liumou.site/GoPanel/internal/model/settings"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	settingssvc "cnb.cool/liumou.site/GoPanel/internal/service/settings"
+)
+
+// Handler 系统设置路由处理器。
+type Handler struct{}
+
+// New 创建系统设置处理器。
+func New() *Handler { return &Handler{} }
+
+// Register 注册路由（需登录）。
+func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`/dns`, h.DnsState)
+	g.POST(`/dns`, h.DnsSaveAndApply)
+	g.POST(`/dns/revert`, h.DnsRevert)
+	g.POST(`/dns/test`, h.DnsTest)
+	h.registerApiKey(g)
+	h.registerLoginBg(g)
+}
+
+// DnsState 查询自定义 DNS 配置与生效状态。
+//
+// @Summary 自定义 DNS 配置查询
+// @Description 返回已保存配置、是否已应用、当前生效 nameserver 与路径提示
+// @Tags settings
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/settings/dns [get]
+func (h *Handler) DnsState(c *gin.Context) {
+	response.OK(c, settingssvc.DnsState())
+}
+
+// DnsSaveAndApply 保存自定义 DNS 配置并立即应用到系统。
+//
+// @Summary 保存并应用自定义 DNS
+// @Description 启用时写入 /etc/resolv.conf（保留原配置可恢复）；关闭时恢复系统默认
+// @Tags settings
+// @Produce json
+// @Param body body settingsdata.SaveRequest true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/settings/dns [post]
+func (h *Handler) DnsSaveAndApply(c *gin.Context) {
+	req := &settingsdata.SaveRequest{}
+	if err := c.ShouldBindJSON(req); err != nil {
+		response.BadRequest(c, `参数错误：`+err.Error())
+		return
+	}
+	state, err := settingssvc.DnsSaveAndApply(req)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.OK(c, state)
+}
+
+// DnsRevert 恢复系统默认 DNS（还原 resolv.conf 并关闭自定义）。
+//
+// @Summary 恢复系统默认 DNS
+// @Description 移除自定义 DNS 块、还原被注释的原 nameserver，并将配置置为关闭
+// @Tags settings
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/settings/dns/revert [post]
+func (h *Handler) DnsRevert(c *gin.Context) {
+	state, err := settingssvc.DnsRevert()
+	if err != nil {
+		response.ServerError(c, err.Error())
+		return
+	}
+	response.OK(c, state)
+}
+
+// DnsTest 连通性检测：对给定服务器执行真实 DNS 查询。
+//
+// @Summary 自定义 DNS 连通性检测
+// @Description 对每个待测 IPv4 服务器发起 A 记录查询，返回耗时与解析结果
+// @Tags settings
+// @Produce json
+// @Param body body settingsdata.TestRequest true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/settings/dns/test [post]
+func (h *Handler) DnsTest(c *gin.Context) {
+	req := &settingsdata.TestRequest{}
+	if err := c.ShouldBindJSON(req); err != nil {
+		response.BadRequest(c, `参数错误：`+err.Error())
+		return
+	}
+	result, err := settingssvc.DnsCheckServers(req.Servers, req.Domain)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.OK(c, result)
+}

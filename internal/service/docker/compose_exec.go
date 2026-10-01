@@ -1,0 +1,88 @@
+// compose_exec.go 编排命令执行器：宿主机直接执行 docker compose。
+//
+// 部署形态：GoPanel 仅支持二进制宿主机安装，面板进程与 Docker 守护进程
+// 位于同一台宿主机，docker 命令直接执行即可，无需 nsenter / 挂载点映射。
+package docker
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
+)
+
+// composeUpTimeout 「保存并更新服务」的超时（拉取新镜像可能耗时较长）。
+const composeUpTimeout = 10 * time.Minute
+
+// composeProbeTimeout 命令可用性探测的超时。
+const composeProbeTimeout = 15 * time.Second
+
+// composeOutputCap 返回给调用方的命令输出截断上限（避免超大日志撑爆响应）。
+const composeOutputCap = 1500
+
+// errComposeUnavailable docker / docker-compose 在当前环境不可用。
+var errComposeUnavailable = errors.New(`compose 命令不可用`)
+
+// composeRunner 命令执行上下文（二进制宿主机安装：命令直接在本机执行）。
+type composeRunner struct{}
+
+// newComposeRunner 构建执行器（宿主机直接执行 docker 命令）。
+func newComposeRunner() *composeRunner { return &composeRunner{} }
+
+// up 执行 docker compose up -d --force-recreate --pull always：
+// 无论配置是否有修改，都会重新拉取镜像并重建容器，达到更新服务的效果。
+func (r *composeRunner) up(configPath string) error {
+	bin, prefix, err := r.resolveBinary()
+	if err != nil {
+		return fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose），无法执行「更新服务」`)
+	}
+	args := append(append([]string{}, prefix...),
+		`-f`, configPath,
+		`up`, `-d`, `--force-recreate`, `--pull`, `always`)
+	out, err := r.run(composeUpTimeout, bin, args...)
+	if err != nil {
+		return fmt.Errorf(`更新服务失败: %v%s`, err, composeDetail(out))
+	}
+	return nil
+}
+
+// resolveBinary 探测可用的 compose 命令：docker compose 插件优先，回退 docker-compose v1。
+func (r *composeRunner) resolveBinary() (string, []string, error) {
+	if _, err := r.run(composeProbeTimeout, `docker`, `compose`, `version`); err == nil {
+		return `docker`, []string{`compose`}, nil
+	}
+	if _, err := r.run(composeProbeTimeout, `docker-compose`, `version`); err == nil {
+		return `docker-compose`, nil, nil
+	}
+	return ``, nil, errComposeUnavailable
+}
+
+// run 执行命令并返回合并输出；命令不可用返回 errComposeUnavailable。
+func (r *composeRunner) run(timeout time.Duration, name string, args ...string) (string, error) {
+	res := gcsexec.Run(int(timeout/time.Second), name, args...)
+	out := res.Output
+	if res.Err != nil {
+		if gcsexec.IsNotFound(res) {
+			return out, errComposeUnavailable
+		}
+		if gcsexec.IsTimeout(res) {
+			return out, fmt.Errorf(`命令执行超时（%s）`, timeout)
+		}
+		return out, res.Err
+	}
+	return out, nil
+}
+
+// composeDetail 截取命令输出用于错误提示（去除首尾空白并限制长度）。
+func composeDetail(out string) string {
+	trimmed := strings.TrimSpace(out)
+	if trimmed == `` {
+		return ``
+	}
+	if len(trimmed) > composeOutputCap {
+		trimmed = trimmed[:composeOutputCap] + `…`
+	}
+	return "\n" + trimmed
+}

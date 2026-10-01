@@ -1,0 +1,137 @@
+// Package ssh 宿主机 SSH 管理域 gin 路由处理。
+//
+// 迁移自 backend/handler/ssh.go：REST 风格，
+// 语义与旧接口一一对应（状态/重载/公钥 CRUD/生成/私钥 CRUD/守护/root 登录/白名单/登录日志）。
+package ssh
+
+import (
+	"errors"
+	"strings"
+
+	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	sshs "cnb.cool/liumou.site/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou.site/GoPanel/internal/service/sshmanager"
+)
+
+// PrivateKeyIndex 列出目标用户 ~/.ssh 下的私钥。
+//
+// @Summary SSH 私钥列表
+// @Description 返回目标用户 ~/.ssh 目录下的私钥档案（算法、SHA256 指纹、是否加密、是否存在同名公钥）
+// @Tags ssh
+// @Produce json
+// @Param user query string false "目标用户（默认 root）"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /ssh/private-keys [get]
+func (h *Handler) PrivateKeyIndex(c *gin.Context) {
+	userName := strings.TrimSpace(c.Query("user"))
+	list, home, err := sshs.SSHListPrivateKeys(userName)
+	if err != nil {
+		response.ServerError(c, "读取 SSH 私钥失败: "+sshError(err))
+		return
+	}
+	if list == nil {
+		list = []*sshdata.PrivateKey{}
+	}
+	response.OK(c, sshdata.PrivateKeyListResult{
+		List:        list,
+		Total:       len(list),
+		User:        firstNonEmpty(userName, `root`),
+		Home:        home,
+		Environment: sshs.SSHEnvironment(),
+	})
+}
+
+// PrivateKeyCreate 生成密钥对并把私钥落盘到目标用户 ~/.ssh/<name>。
+//
+// @Summary 创建 SSH 私钥
+// @Description 在线生成密钥对并保存私钥（目录 700、文件 600、属主与目标用户一致）。可选同时把公钥写入 authorized_keys；私钥内容仅在本次响应中完整返回
+// @Tags ssh
+// @Accept json
+// @Produce json
+// @Param body body sshdata.CreatePrivateKeyRequest true "私钥参数"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误或私钥名已存在"
+// @Router /ssh/private-keys [post]
+func (h *Handler) PrivateKeyCreate(c *gin.Context) {
+	var req sshdata.CreatePrivateKeyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	kind := sshdata.KeyType(strings.ToLower(strings.TrimSpace(firstNonEmpty(req.Type, `ed25519`))))
+	if !kind.Valid() {
+		response.BadRequest(c, "不支持的密钥类型，仅支持 ed25519 / rsa / ecdsa")
+		return
+	}
+	item, key, err := sshs.SSHCreatePrivateKey(sshs.SSHCreatePrivateKeyParams{
+		User:       strings.TrimSpace(req.User),
+		Name:       strings.TrimSpace(req.Name),
+		Kind:       kind,
+		Bits:       req.Bits,
+		Comment:    strings.TrimSpace(req.Comment),
+		InstallPub: req.InstallPublicKey,
+	})
+	if err != nil {
+		if errors.Is(err, sshmanager.ErrInvalidInput) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.ServerError(c, "创建私钥失败: "+sshError(err))
+		return
+	}
+	response.OK(c, sshdata.PrivateKeyCreateResult{Key: key, Item: item})
+}
+
+// PrivateKeyDetail 读取私钥详情（含 PEM 私钥内容与同名公钥）。
+//
+// @Summary SSH 私钥详情
+// @Description 按名称返回私钥的完整内容，供复制/下载到客户端使用
+// @Tags ssh
+// @Produce json
+// @Param name path string true "私钥文件名"
+// @Param user query string false "目标用户（默认 root）"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 404 {object} response.Body "私钥不存在"
+// @Router /ssh/private-keys/{name} [get]
+func (h *Handler) PrivateKeyDetail(c *gin.Context) {
+	item, priv, pub, err := sshs.SSHGetPrivateKey(strings.TrimSpace(c.Query("user")), c.Param("name"))
+	switch {
+	case err == nil:
+		response.OK(c, sshdata.PrivateKeyDetailResult{Item: item, PrivateKey: priv, PublicKey: pub})
+	case errors.Is(err, sshmanager.ErrNotFound):
+		response.NotFound(c, sshError(err))
+	case errors.Is(err, sshmanager.ErrInvalidInput):
+		response.BadRequest(c, err.Error())
+	default:
+		response.ServerError(c, "读取私钥失败: "+sshError(err))
+	}
+}
+
+// PrivateKeyDelete 删除私钥（同名 .pub 一并删除）。
+//
+// @Summary 删除 SSH 私钥
+// @Description 删除目标用户 ~/.ssh 下的指定私钥文件及其同名公钥；authorized_keys 等功能性文件不可通过本接口删除
+// @Tags ssh
+// @Produce json
+// @Param name path string true "私钥文件名"
+// @Param user query string false "目标用户（默认 root）"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 404 {object} response.Body "私钥不存在"
+// @Router /ssh/private-keys/{name} [delete]
+func (h *Handler) PrivateKeyDelete(c *gin.Context) {
+	err := sshs.SSHDeletePrivateKey(strings.TrimSpace(c.Query("user")), c.Param("name"))
+	switch {
+	case err == nil:
+		response.OK(c, nil)
+	case errors.Is(err, sshmanager.ErrNotFound):
+		response.NotFound(c, sshError(err))
+	case errors.Is(err, sshmanager.ErrInvalidInput):
+		response.BadRequest(c, err.Error())
+	default:
+		response.ServerError(c, "删除私钥失败: "+sshError(err))
+	}
+}

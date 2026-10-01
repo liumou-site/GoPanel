@@ -1,0 +1,55 @@
+// Package store 应用商店域 gin 路由处理。
+//
+// 迁移自 backend/handler/store_*.go：REST 风格，
+// 语义与旧接口一一对应（仓库源 CRUD/同步、应用列表/详情/安装计划/安装、已安装列表/卸载）。
+package store
+
+import (
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	storesvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
+)
+
+// Handler 应用商店域路由处理器。
+type Handler struct {
+	svc *storesvc.StoreService // 应用商店业务服务（仓库源/应用列表/安装卸载）
+}
+
+// New 创建应用商店处理器。
+func New(svc *storesvc.StoreService) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Register 注册路由（需登录）。
+func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`repos`, h.RepoIndex)
+	g.POST(`repos`, h.RepoAdd)
+	g.PUT(`repos/:id`, h.RepoEdit)
+	g.DELETE(`repos/:id`, h.RepoDelete)
+	g.POST(`repos/sync`, h.RepoSync)
+	g.GET(`overview`, h.Overview)
+	g.GET(`apps`, h.Apps)
+	g.GET(`apps/:id`, h.AppDetail)
+	g.POST(`apps/:id/plan`, h.AppPlan)
+	g.POST(`apps/:id/apply`, h.AppApply)
+	g.GET(`installed`, h.Installed)
+	g.GET(`installed/:id`, h.InstalledDetail)
+	g.POST(`installed/:id/uninstall`, h.InstalledUninstall)
+	g.DELETE(`installed/:id`, h.InstalledDelete)
+}
+
+// atoi 解析分页查询参数（非法输入回退 0，由 QueryRequest.Normalize 兜默认值）。
+// ID 解析统一走 internal/handler/params（严格 ParseUint，非法即 400）。
+func atoi(c *gin.Context, name string) int {
+	return params.Int(c, name, 0)
+}
+
+// idOfQuery 解析可选查询参数 id（缺失返回 0，非法返回 0）。
+func idOfQuery(c *gin.Context, name string) uint {
+	v, ok := params.UintPtr(c, name)
+	if !ok || v == nil {
+		return 0
+	}
+	return *v
+}

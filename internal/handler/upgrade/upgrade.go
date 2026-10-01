@@ -1,0 +1,188 @@
+// Package upgrade 自动更新检查域 gin 路由处理。
+//
+// 迁移自 backend/handler/upgrade.go：REST 风格，
+// 语义与旧接口一一对应（检查/忽略/取消忽略/下载/进度/关于/重启）。
+package upgrade
+
+import (
+	"strings"
+	"time"
+
+	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
+)
+
+// Handler 升级域路由处理器。
+type Handler struct {
+	svc *upgrade.Service // 升级业务服务（版本检查/下载/上传/进度/重启）
+}
+
+// New 创建升级处理器。
+func New(svc *upgrade.Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Register 注册路由（需登录）。
+func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`check`, h.Check)
+	g.GET(`channel`, h.Channel)
+	g.POST(`channel`, h.SetChannel)
+	g.POST(`ignore`, h.Ignore)
+	g.POST(`unignore`, h.Unignore)
+	g.POST(`download`, h.Download)
+	g.POST(`upload`, h.Upload)
+	g.GET(`progress`, h.Progress)
+	g.GET(`rollback`, h.RollbackStatus)
+	g.POST(`rollback`, h.Rollback)
+	g.GET(`about`, h.About)
+	g.POST(`restart`, h.Restart)
+}
+
+// Check 检测是否有新版本可用。
+//
+// @Summary 检查更新
+// @Description 检查是否有新版本可用（返回当前版本、最新版本与更新说明）
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /upgrade/check [get]
+func (h *Handler) Check(c *gin.Context) {
+	response.OK(c, h.svc.Check())
+}
+
+// Ignore 忽略指定版本。
+//
+// @Summary 忽略指定版本
+// @Description 忽略指定版本的更新提醒
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /upgrade/ignore [post]
+func (h *Handler) Ignore(c *gin.Context) {
+	var req struct {
+		Version string `json:"version"` // 忽略的版本号
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	version := strings.TrimSpace(req.Version)
+	if version == `` {
+		response.BadRequest(c, "版本号不能为空")
+		return
+	}
+	if err := h.svc.IgnoreVersion(version); err != nil {
+		response.ServerError(c, "忽略版本失败: "+err.Error())
+		return
+	}
+	response.OK(c, upgradedata.IgnoreResponse{Version: version, Ignored: h.svc.IgnoredVersions()})
+}
+
+// Unignore 取消忽略指定版本（留空清空全部）。
+//
+// @Summary 取消忽略版本
+// @Description 取消对指定版本的忽略
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /upgrade/unignore [post]
+func (h *Handler) Unignore(c *gin.Context) {
+	var req struct {
+		Version string `json:"version"` // 取消忽略的版本号
+	}
+	_ = c.ShouldBindJSON(&req)
+	version := strings.TrimSpace(req.Version)
+	if err := h.svc.ClearIgnoreVersion(version); err != nil {
+		response.ServerError(c, "取消忽略失败: "+err.Error())
+		return
+	}
+	response.OK(c, upgradedata.IgnoreResponse{Version: version, Ignored: h.svc.IgnoredVersions()})
+}
+
+// Download 下载升级包到面板配置目录（异步入盘，重启后自动替换）。
+//
+// @Summary 下载更新包
+// @Description 下载指定版本的更新包（异步，可通过进度接口查询）
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /upgrade/download [post]
+func (h *Handler) Download(c *gin.Context) {
+	var req struct {
+		URL string `json:"url"` // 手工指定的升级包下载地址
+	}
+	_ = c.ShouldBindJSON(&req)
+	url := strings.TrimSpace(req.URL)
+	if url == `` {
+		info := h.svc.Check()
+		if !info.HasUpdate || info.DownloadURL == `` {
+			response.BadRequest(c, "没有可下载的新版本（"+info.Message+"）")
+			return
+		}
+		url = info.DownloadURL
+	}
+	if err := h.svc.DownloadLatest(url); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.OK(c, upgradedata.DownloadResponse{URL: url})
+}
+
+// RollbackStatus 回滚可用性状态。
+//
+// @Summary 回滚状态
+// @Description 返回是否存在可回滚的历史版本备份及当前环境是否支持回滚
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /upgrade/rollback [get]
+func (h *Handler) RollbackStatus(c *gin.Context) {
+	response.OK(c, h.svc.RollbackStatus())
+}
+
+// Rollback 回滚到上一版本。
+//
+// @Summary 回滚到上一版本
+// @Description 把当前程序与升级备份互换（可反复执行切回），移除待替换升级包并原地重启；仅 Linux 二进制部署支持
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "无备份 / 环境不支持"
+// @Router /upgrade/rollback [post]
+func (h *Handler) Rollback(c *gin.Context) {
+	if err := h.svc.Rollback(); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	// 延迟到响应写出后再重启，避免请求方拿到连接错误
+	go func() {
+		time.Sleep(1200 * time.Millisecond)
+		upgrade.RestartProcess()
+	}()
+	response.OK(c, upgradedata.RestartResponse{
+		Restart: true,
+		Message: "回滚完成，面板即将重启并运行备份版本（页面数据可能短暂不可用）",
+	})
+}
+
+// Progress 升级任务状态。
+//
+// @Summary 下载进度
+// @Description 查询更新包下载进度
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /upgrade/progress [get]
+func (h *Handler) Progress(c *gin.Context) {
+	response.OK(c, upgradedata.ProgressResponse{
+		Progress:    h.svc.Progress(),
+		HasPending:  h.svc.HasPending(),
+		PendingPath: h.svc.PendingPath(),
+	})
+}
+
+// 升级包上传 / 程序信息 / 重启见 upgrade_package.go。

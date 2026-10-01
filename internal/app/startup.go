@@ -1,0 +1,62 @@
+// startup.go 启动自检日志。
+//
+// 两条自检日志（`服务启动自检` + `启动环境变量自检`）走 DBInit 通道：
+// 既进终端，也写入容器内 data/logs/db-init.log（与主日志同目录，每次启动覆盖）。
+// 容器里只读这一个文件就能确认「最终生效的数据库类型 / 主机 / 库名」
+// 与「全部环境变量取值」，是「配置不生效」类问题的第一排障入口（Issue #113）。
+package app
+
+import (
+	"fmt"
+
+	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/bootstrap"
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+)
+
+// logStartupConfig 输出启动配置摘要（脱敏）：版本、配置文件、端口、数据库连接、运行模式。
+// 与 logStartupSnapshot 一起构成「服务启动自检」，容器首启时第一屏即可判断配置是否符合预期。
+func logStartupConfig(cfg *config.Config) {
+	info := bootstrap.Snapshot()
+	logger.DBInit("服务启动自检",
+		zap.String("version", info.Version),
+		zap.String("package", info.Package),
+		zap.String("commit", info.Commit),
+		zap.String("build_time", info.BuildTime),
+		zap.String("config", cfg.ConfigFile),
+		zap.Bool("config_exists", cfg.ConfigFound),
+		zap.String("config_hint", configHint(cfg.ConfigFound)),
+		zap.String("addr", fmt.Sprintf(":%d", cfg.Server.Port)),
+		zap.String("db", cfg.DB.Summary()),
+		zap.String("env", cfg.Sys.Env),
+	)
+}
+
+// configHint 针对配置文件缺失场景给出可操作提示（纯环境变量驱动属预期，需提示可选项）。
+func configHint(found bool) string {
+	if found {
+		return "配置文件已加载，环境变量仍可覆盖其中同名键"
+	}
+	return "未找到配置文件，全部配置来自环境变量（如需固定配置，请创建 " +
+		config.DefaultConfigFile + " 或设置 GOPANEL_CONFIG）"
+}
+
+// logStartupSnapshot 输出启动相关环境变量的自检快照（敏感值脱敏）。
+// 仅列出参与启动的变量，未设置的显式标记 (unset)——
+// 用于快速区分「变量没传进容器」与「传了但优先级/键名不对」。
+func logStartupSnapshot() {
+	logger.DBInit("启动环境变量自检（未设置的显示 (unset)，敏感值已脱敏）",
+		zap.Any("vars", envMap()))
+}
+
+// envMap 把环境变量快照转成 map，便于在单个 JSON 字段内聚合展示（避免日志行过长）。
+func envMap() map[string]string {
+	snapshot := config.EnvSnapshot()
+	out := make(map[string]string, len(snapshot))
+	for _, item := range snapshot {
+		out[item.Key] = item.Value
+	}
+	return out
+}

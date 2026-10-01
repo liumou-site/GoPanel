@@ -1,0 +1,113 @@
+// store_spec_raw.go app.toml 原始映射结构（仅用于解析，随后规范化为 StoreAppSpec）。
+package service
+
+// appFileRaw app.toml 的原始映射结构（仅用于解析，随后规范化为 StoreAppSpec）
+type appFileRaw struct {
+	Schema      string   `toml:"schema"`      // 描述规范版本
+	Ident       string   `toml:"ident"`       // 应用标识
+	Name        string   `toml:"name"`        // 应用展示名
+	Version     string   `toml:"version"`     // 应用版本
+	Category    string   `toml:"category"`    // 应用分类
+	Icon        string   `toml:"icon"`        // 应用图标 URL
+	Homepage    string   `toml:"homepage"`    // 应用主页
+	Repository  string   `toml:"repository"`  // 源码仓库地址
+	License     string   `toml:"license"`     // 开源协议
+	Author      string   `toml:"author"`      // 作者 / 团队名
+	AuthorURL   string   `toml:"author_url"`  // 作者主页
+	Summary     string   `toml:"summary"`     // 一句话简介
+	Description string   `toml:"description"` // 详细描述
+	Tags        []string `toml:"tags"`        // 标签列表
+	Updated     string   `toml:"updated"`     // 最后更新日期文本
+	Compose     string   `toml:"compose"`     // docker-compose 模板
+	// Install / Uninstall / Upgrade 为已废弃字段：规范不允许应用携带任何脚本，
+	// 安装与卸载一律由面板原生执行（compose up / down）。保留解析字段仅用于
+	// 检测并拒绝携带脚本的应用描述（见 ParseStoreApp）。
+	Install   commandRaw                   `toml:"install"`   // 已废弃：不允许携带
+	Uninstall commandRaw                   `toml:"uninstall"` // 已废弃：不允许携带
+	Upgrade   commandRaw                   `toml:"upgrade"`   // 已废弃：不允许携带
+	Options   []optionRaw                  `toml:"options"`   // 安装参数
+	Volumes   []mountRaw                   `toml:"volumes"`   // 卷挂载
+	Ports     []portRaw                    `toml:"ports"`     // 端口暴露
+	Requires  []string                     `toml:"requires"`  // 依赖项
+	Channels  []channelRaw                 `toml:"channels"`  // 版本渠道
+	Arch      []string                     `toml:"arch"`      // 支持架构
+	Database  *appDatabaseRaw              `toml:"database"`  // 数据库关联声明
+	Meta      map[string]map[string]string `toml:"meta"`      // 扩展元数据
+}
+
+// appDatabaseRaw 数据库关联声明原始结构：应用安装时需要面板在指定类型的
+// 已有数据库实例上创建库与账号，并把连接信息绑定到应用声明的变量名注入。
+type appDatabaseRaw struct {
+	Types    []string           `toml:"types"`    // 可关联的实例类型（mysql / mariadb；空缺省两者都支持）
+	Type     string             `toml:"type"`     // 单值写法（等价于 types 单元素，便于简单声明）
+	Name     string             `toml:"name"`     // 默认数据库名（用户安装时可改；空则取应用 ident）
+	Required bool               `toml:"required"` // 是否必须关联（false=可选：安装表单勾选「使用外部数据库」后才关联）
+	Env      *appDatabaseEnvRaw `toml:"env"`      // 连接信息绑定的变量名（应用镜像读取的环境变量名各不相同时声明）
+}
+
+// appDatabaseEnvRaw 连接信息绑定的变量名原始结构（空槽位回退内置默认名 DB_*）。
+type appDatabaseEnvRaw struct {
+	Host     string `toml:"host"`     // 数据库地址绑定的变量名
+	Port     string `toml:"port"`     // 端口绑定的变量名
+	Name     string `toml:"name"`     // 数据库名绑定的变量名（如 IPAM_GO_DB_NAM）
+	User     string `toml:"user"`     // 用户名绑定的变量名
+	Password string `toml:"password"` // 密码绑定的变量名
+}
+
+// channelRaw 版本类型（渠道）原始结构
+type channelRaw struct {
+	Name        string `toml:"name"`        // 渠道名
+	Label       string `toml:"label"`       // 展示名
+	Image       string `toml:"image"`       // 对应镜像
+	Description string `toml:"description"` // 渠道说明
+	Default     bool   `toml:"default"`     // 是否缺省渠道
+}
+
+// commandRaw 已废弃命令段原始结构（仅用于检测并拒绝携带脚本的应用描述）
+type commandRaw struct {
+	Script     string            `toml:"script"`      // 脚本内容
+	WorkingDir string            `toml:"working_dir"` // 工作目录
+	Env        map[string]string `toml:"env"`         // 额外环境变量
+	Timeout    int               `toml:"timeout"`     // 超时时间（秒）
+}
+
+// optionRaw 安装参数原始结构
+type optionRaw struct {
+	Name        string            `toml:"name"`         // 变量名
+	Key         string            `toml:"key"`          // 提交键名
+	Label       string            `toml:"label"`        // 表单标签
+	Type        string            `toml:"type"`         // 控件类型
+	Default     any               `toml:"default"`      // 默认值
+	Required    bool              `toml:"required"`     // 是否必填
+	Recommended any               `toml:"recommended"`  // 推荐值
+	Placeholder string            `toml:"placeholder"`  // 占位提示
+	Description string            `toml:"description"`  // 字段说明
+	Group       string            `toml:"group"`        // 参数分组
+	Advanced    bool              `toml:"advanced"`     // 是否高级参数
+	Pattern     string            `toml:"pattern"`      // 校验正则
+	Min         *float64          `toml:"min"`          // 数值下限
+	Max         *float64          `toml:"max"`          // 数值上限
+	Options     []optionChoiceRaw `toml:"options"`      // 枚举候选项
+	VisibleWhen string            `toml:"visible_when"` // 可见性依赖
+}
+
+// optionChoiceRaw 枚举候选项原始结构
+type optionChoiceRaw struct {
+	Value string `toml:"value"` // 选项值
+	Label string `toml:"label"` // 展示名
+}
+
+// mountRaw 卷挂载原始结构
+type mountRaw struct {
+	Host      string `toml:"host"`      // 宿主机路径
+	Container string `toml:"container"` // 容器内路径
+	ReadOnly  bool   `toml:"read_only"` // 是否只读
+	UID       int    `toml:"uid"`       // 目标属主 uid
+}
+
+// portRaw 端口原始结构
+type portRaw struct {
+	Host      string `toml:"host"`      // 宿主机端口
+	Container string `toml:"container"` // 容器内端口
+	Protocol  string `toml:"protocol"`  // 协议
+}

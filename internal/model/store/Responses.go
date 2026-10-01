@@ -1,0 +1,80 @@
+// Responses.go 应用商店域的读操作响应体（出参）。
+package store
+
+// RepoCreateResult 新增应用商店仓库响应。
+type RepoCreateResult struct {
+	ID uint `json:"id"` // ID
+}
+
+// RepoView 仓库源视图（不含落库实体的内部时间戳）。
+type RepoView struct {
+	Id            uint   `json:"id"`              // 主键ID
+	Name          string `json:"name"`            // 名称
+	URL           string `json:"url"`             // 仓库地址
+	Branch        string `json:"branch"`          // 远端分支
+	Description   string `json:"description"`     // 描述
+	Enabled       string `json:"enabled"`         // 1=启用 0=停用
+	Official      string `json:"official"`        // 1=中心商店
+	Priority      int    `json:"priority"`        // 排序
+	AppCount      uint   `json:"app_count"`       // 最近同步应用数量
+	LastSyncAt    uint   `json:"last_sync_at"`    // 最近同步时间
+	LastSyncError string `json:"last_sync_error"` // 同步错误
+}
+
+// NewRepoView 由实体构建仓库源视图。
+func NewRepoView(m *Repo) *RepoView {
+	if m == nil {
+		return nil
+	}
+	return &RepoView{
+		Id: m.Id, Name: m.Name, URL: m.URL, Branch: m.Branch, Description: m.Description,
+		Enabled: m.Enabled, Official: m.Official, Priority: m.Priority,
+		AppCount: m.AppCount, LastSyncAt: m.LastSyncAt, LastSyncError: m.LastSyncError,
+	}
+}
+
+// NewRepoViews 批量构建仓库源视图。
+func NewRepoViews(rows []*Repo) []*RepoView {
+	views := make([]*RepoView, 0, len(rows))
+	for _, row := range rows {
+		views = append(views, NewRepoView(row))
+	}
+	return views
+}
+
+// InstalledView 已安装应用记录视图。
+type InstalledView struct {
+	Id          uint   `json:"id"`           // 主键ID
+	AppName     string `json:"app_name"`     // 应用名
+	Ident       string `json:"ident"`        // 应用标识
+	RepoKey     string `json:"repo_key"`     // 所属仓库键
+	Version     string `json:"version"`      // 版本
+	WorkDir     string `json:"work_dir"`     // 工作目录
+	EnvFile     string `json:"env_file"`     // 变量文件
+	Vars        string `json:"vars"`         // 变量（KEY=VALUE 换行分隔）
+	Status      string `json:"status"`       // 安装状态
+	Logs        string `json:"logs"`         // 安装日志
+	InstalledBy string `json:"installed_by"` // 执行人
+	InstalledAt uint   `json:"installed_at"` // 安装时间
+}
+
+// NewInstalledView 由实体构建已安装记录视图。
+func NewInstalledView(m *Installed) *InstalledView {
+	if m == nil {
+		return nil
+	}
+	return &InstalledView{
+		Id: m.Id, AppName: m.AppName, Ident: m.Ident, RepoKey: m.RepoKey,
+		Version: m.Version, WorkDir: m.WorkDir, EnvFile: m.EnvFile, Vars: m.Vars,
+		Status: m.Status, Logs: m.Logs, InstalledBy: m.InstalledBy, InstalledAt: m.InstalledAt,
+	}
+}
+
+// NewInstalledViews 批量构建已安装记录视图。
+func NewInstalledViews(rows []*Installed) []*InstalledView {
+	views := make([]*InstalledView, 0, len(rows))
+	for _, row := range rows {
+		views = append(views, NewInstalledView(row))
+	}
+	return views
+}

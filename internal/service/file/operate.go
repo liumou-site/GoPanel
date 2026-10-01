@@ -1,0 +1,142 @@
+// operate.go 文件操作：重命名 / 删除 / 复制 / 移动 / 权限修改。
+package file
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+)
+
+// Rename 重命名文件或目录（同一目录内改名，不允许借机跨目录移动）。
+func (s *Service) Rename(p filedata.TargetParams) (*filedata.TargetResult, error) {
+	if err := validateName(p.Name); err != nil {
+		return nil, err
+	}
+	rel := filedata.CleanRel(p.Path)
+	if rel == `` {
+		return nil, fmt.Errorf(`根目录不能重命名`)
+	}
+	abs, err := s.Resolve(rel)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return nil, fmt.Errorf(`路径不存在: %v`, err)
+	}
+	next := filedata.JoinRel(filedata.ParentRel(rel), strings.TrimSpace(p.Name))
+	nextAbs, err := s.Resolve(next)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(nextAbs); err == nil {
+		return nil, fmt.Errorf(`%s 已存在`, displayPath(next))
+	}
+	if err := os.Rename(abs, nextAbs); err != nil {
+		return nil, fmt.Errorf(`重命名失败: %v`, err)
+	}
+	return &filedata.TargetResult{Path: next, Name: filepath.Base(nextAbs)}, nil
+}
+
+// Delete 批量删除文件或目录（目录递归删除）。
+func (s *Service) Delete(paths []string) (*filedata.BatchResult, error) {
+	out := &filedata.BatchResult{Succeeded: []string{}, Failed: []string{}}
+	for _, item := range paths {
+		rel := filedata.CleanRel(item)
+		if rel == `` {
+			out.Failed = append(out.Failed, `/: 不允许删除根目录`)
+			continue
+		}
+		abs, err := s.Resolve(rel)
+		if err != nil {
+			out.Failed = append(out.Failed, rel+`: `+err.Error())
+			continue
+		}
+		if err := os.RemoveAll(abs); err != nil {
+			out.Failed = append(out.Failed, rel+`: `+err.Error())
+			continue
+		}
+		out.Succeeded = append(out.Succeeded, rel)
+	}
+	return out, nil
+}
+
+// Copy 批量复制到目标目录（Overwrite=false 时目标已存在则跳过）。
+func (s *Service) Copy(p filedata.TransferParams) (*filedata.BatchResult, error) {
+	return s.transfer(p, false)
+}
+
+// Move 批量移动到目标目录（跨设备时自动回退「复制 + 删除」）。
+func (s *Service) Move(p filedata.TransferParams) (*filedata.BatchResult, error) {
+	return s.transfer(p, true)
+}
+
+// transfer 复制 / 移动的公共实现（move=true 时移动）。
+func (s *Service) transfer(p filedata.TransferParams, move bool) (*filedata.BatchResult, error) {
+	targetRel := filedata.CleanRel(p.Target)
+	targetAbs, err := s.Resolve(targetRel)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(targetAbs)
+	if err != nil || !info.IsDir() {
+		return nil, fmt.Errorf(`目标目录不存在: %s`, displayPath(targetRel))
+	}
+	out := &filedata.BatchResult{Succeeded: []string{}, Failed: []string{}}
+	for _, item := range p.Paths {
+		srcRel := filedata.CleanRel(item)
+		reason := s.transferOne(srcRel, targetRel, targetAbs, p.Overwrite, move)
+		if reason == `` {
+			out.Succeeded = append(out.Succeeded, srcRel)
+			continue
+		}
+		out.Failed = append(out.Failed, srcRel+`: `+reason)
+	}
+	return out, nil
+}
+
+// transferOne 处理单个条目，返回空串表示成功。
+func (s *Service) transferOne(srcRel, targetRel, targetAbs string, overwrite, move bool) string {
+	if srcRel == `` {
+		return `不允许操作根目录`
+	}
+	if srcRel == targetRel {
+		return `源与目标相同`
+	}
+	// 禁止把目录移动到自身子目录（会造成无限递归）
+	if strings.HasPrefix(targetRel, srcRel+`/`) {
+		return `不能移动或复制到自身的子目录`
+	}
+	srcAbs, err := s.Resolve(srcRel)
+	if err != nil {
+		return err.Error()
+	}
+	if _, err := os.Stat(srcAbs); err != nil {
+		return `源路径不存在`
+	}
+	dstAbs := filepath.Join(targetAbs, filepath.Base(srcAbs))
+	if _, err := os.Stat(dstAbs); err == nil {
+		if !overwrite {
+			return `目标已存在（未勾选覆盖）`
+		}
+		if err := os.RemoveAll(dstAbs); err != nil {
+			return err.Error()
+		}
+	}
+	if !move {
+		return copyTree(srcAbs, dstAbs)
+	}
+	if err := os.Rename(srcAbs, dstAbs); err == nil {
+		return ``
+	}
+	// 跨设备（EXDEV）回退：复制成功后删除源
+	if reason := copyTree(srcAbs, dstAbs); reason != `` {
+		return reason
+	}
+	if err := os.RemoveAll(srcAbs); err != nil {
+		return `已复制但源删除失败: ` + err.Error()
+	}
+	return ``
+}

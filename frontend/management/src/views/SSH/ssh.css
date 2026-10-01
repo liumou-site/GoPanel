@@ -1,0 +1,43 @@
+/* SSH 管理页样式 */
+.ssh-alert {
+  margin-bottom: 16px;
+}
+
+.ssh-status-card {
+  margin-bottom: 16px;
+}
+
+.ssh-tabs-card .ant-card-body {
+  padding: 16px 0 0;
+}
+
+.ssh-toolbar {
+  margin-bottom: 16px;
+}
+
+.ssh-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.ssh-key-text {
+  max-width: 320px;
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ssh-key-block {
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.12);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

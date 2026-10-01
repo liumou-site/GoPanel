@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# ============================================================
+#  工具链基础镜像地址（CNB 流水线 + 本地构建共用）
+#
+#  现状（2026-09-18，ISSUE #157 用户拍板）：
+#    **内网 Harbor 里没有的镜像，就直接用公网（docker.io）地址**，
+#    不再靠「构建时逐个探活 + 自动回退」去猜。
+#    地址直接写清楚，构建期零网络探测，结果确定。
+#
+#  用途（2026-09-30 起仅剩 CI 内部工具链，非交付物）：
+#    面板已**只以二进制交付**，不再制作 / 推送任何 Docker 镜像；
+#    这里的基础镜像仅用于门禁工具链容器与 build-binaries.sh 借
+#    go / node 的容器（MODE=docker 分支）。
+#  因此本文件只做一件事：
+#    把 .cnb/env.yml 的 .images-cn.build（随 Pipeline env 注入）转成
+#    docker build / run 的 `--build-arg` 串（`$IMAGE_ARGS`）并导出镜像变量，各入口只需：
+#      . scripts/cnb/image-env.sh
+#    地址本身**不在这里做任何判断 / 改写 / 探测**（无 FOR 循环、无 curl、无回退），
+#    该走公网的项在 .cnb/env.yml 里直接写公网地址。
+#
+#  取值来源（唯一）：.cnb/env.yml 的 .images-cn.build
+#    · 流水线内：由 Pipeline env 注入（env 名 IMAGE_*_IMAGE / *_IMAGE 同名）；
+#    · 直接执行（本地 / 调试）：用下面的内置默认值，与 .cnb/env.yml 同源。
+#
+#  用法：
+#    . scripts/cnb/image-env.sh              # 导出 IMAGE_ARGS（并打印生效地址）
+#    . scripts/cnb/image-env.sh --print      # 仅打印将生效的基础镜像地址
+# ============================================================
+
+# 该脚本需被 source 才有效（直接执行不会影响父 shell，仅打印）；
+# 「是否被 source」的判断走共享工具（bash / zsh / POSIX sh 三档），
+# ⚠️ 不要用 `${BASH_SOURCE[0]}`：数组下标是 bash 专有语法，dash 下
+#    `Bad substitution` 并**立即退出**（CNB PR #162 门禁秒红的根因）。
+_cnb_self="${BASH_SOURCE:-$0}"
+_cnb_guard="$(dirname "$_cnb_self")/sourced-guard.sh"
+if [ ! -f "$_cnb_guard" ] && [ -f "scripts/cnb/sourced-guard.sh" ]; then
+  _cnb_guard="scripts/cnb/sourced-guard.sh"
+fi
+if [ -f "$_cnb_guard" ]; then
+  # shellcheck source=scripts/cnb/sourced-guard.sh
+  . "$_cnb_guard"
+else
+  echo "[cnb] 找不到 sourced-guard.sh（预期与 %s 同目录，或从仓库根目录 source）" "$_cnb_self" >&2
+  cnb_sourced() { return 1; }
+fi
+_CNB_IMAGE_SOURCED=0
+if cnb_sourced "scripts/cnb/image-env.sh" "${0:-}"; then
+  _CNB_IMAGE_SOURCED=1
+fi
+
+# ---------- 默认基础镜像（与 .cnb/env.yml 保持一致）----------
+#  取值原则（ISSUE #157 用户拍板）：内网 Harbor 有的用 Harbor，没有的直接用公网。
+#  · Harbor 有（内网同步过，见 .cnb/env.yml 的 .images-cn 注释）：
+#      node 22-alpine、golang 1.26-alpine
+#  · Harbor 没有 → 公网 docker.io：
+#      alpine:3.20（ISSUE #159 实测 Harbor 缺该 tag）
+#  · 2026-09-30：面板仅以二进制交付，不再制作 Docker 镜像，
+#    nginx / caddy 基础镜像不再需要（原产品 Dockerfile 已删除）。
+#  改为 docker.io 官方简名而不是公共代理前缀：Docker 默认 registry 就是 docker.io，
+#  国内构建节点已在 daemon 侧配置 registry-mirrors，代理写进镜像地址没有额外收益。
+: "${NODE_IMAGE:=node:22-alpine}"
+: "${GOLANG_IMAGE:=golang:1.26-alpine}"
+: "${ALPINE_IMAGE:=alpine:3.20}"   # ISSUE #159：Harbor 侧该 tag 不存在（not found）
+
+export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
+
+# ---------- 生成 --build-arg 串（需按空白分词展开，故用普通字符串）----------
+IMAGE_ARGS=""
+if [ -n "${NODE_IMAGE:-}" ]; then IMAGE_ARGS="$IMAGE_ARGS --build-arg NODE_IMAGE=$NODE_IMAGE"; fi
+if [ -n "${GOLANG_IMAGE:-}" ]; then IMAGE_ARGS="$IMAGE_ARGS --build-arg GOLANG_IMAGE=$GOLANG_IMAGE"; fi
+if [ -n "${ALPINE_IMAGE:-}" ]; then IMAGE_ARGS="$IMAGE_ARGS --build-arg ALPINE_IMAGE=$ALPINE_IMAGE"; fi
+export IMAGE_ARGS
+
+print_images() {
+  echo "[image-env] node    = ${NODE_IMAGE:-<官方>}"
+  echo "[image-env] golang  = ${GOLANG_IMAGE:-<官方>}"
+  echo "[image-env] alpine  = ${ALPINE_IMAGE:-<官方>}"
+}
+
+if [ "${1:-}" = "--print" ]; then
+  print_images
+fi
+
+if [ "$_CNB_IMAGE_SOURCED" = "1" ]; then
+  if [ "${CNB_IMAGE_QUIET:-0}" != "1" ]; then
+    print_images
+  fi
+else
+  echo "[image-env] 提示：请用 source 方式加载才能生效：. scripts/cnb/image-env.sh" >&2
+  exit 0
+fi

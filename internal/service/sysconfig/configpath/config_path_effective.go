@@ -1,0 +1,90 @@
+// config_path_effective.go 生效路径的解析（自定义 > 自动探测 > 默认值）。
+// 从 config_path.go 抽离以控制单文件行数。
+package configpath
+
+import (
+	"strings"
+
+	configpathdata "cnb.cool/liumou.site/GoPanel/internal/model/configpath"
+)
+
+// ReservePath 解析单个路径的生效值，优先级：自定义 > 自动探测 > 默认值
+func ReservePath(serverKind, pathKind string) configpathdata.PathCandidate {
+	key := PathKey(serverKind, pathKind)
+	data := loadConfigPathData()
+	candidate := configpathdata.PathCandidate{
+		Key:         key,
+		ServerKind:  serverKind,
+		PathKind:    pathKind,
+		Candidates:  AutoDetectCandidates(serverKind, pathKind),
+		DefaultPath: defaultPaths()[key],
+	}
+	switch custom := strings.TrimSpace(data.Paths[key]); {
+	case custom != ``:
+		candidate.Path = custom
+		candidate.Source = sourceCustom
+	default:
+		if data.Detect {
+			if detected, ok := DetectPath(serverKind, pathKind); ok {
+				candidate.Path = detected
+				candidate.Source = sourceAuto
+				candidate.AutoDetect = true
+			}
+		}
+		if candidate.Path == `` {
+			candidate.Path = candidate.DefaultPath
+			candidate.Source = sourceDefault
+		}
+	}
+	candidate.Exists = PathExists(candidate.Path)
+	return candidate
+}
+
+// CustomPath 返回已保存的自定义路径（未配置返回空字符串）
+func CustomPath(serverKind, pathKind string) string {
+	return strings.TrimSpace(loadConfigPathData().Paths[PathKey(serverKind, pathKind)])
+}
+
+// EffectivePaths 返回面板当前生效的完整路径集合
+func EffectivePaths() configpathdata.Paths {
+	data := loadConfigPathData()
+	paths := configpathdata.Paths{
+		Custom:     map[string]string{},
+		Candidates: map[string][]string{},
+		Detail:     map[string]configpathdata.PathCandidate{},
+		Detected:   DetectAll(),
+		AutoDetect: data.Detect,
+	}
+	paths.DetectedCount = len(paths.Detected)
+	for key, value := range data.Paths {
+		if strings.TrimSpace(value) != `` {
+			paths.Custom[key] = value
+		}
+	}
+	for _, serverKind := range ServerKinds() {
+		configCandidate := ReservePath(serverKind, PathKindConfig)
+		htmlCandidate := ReservePath(serverKind, PathKindHTML)
+		service := configpathdata.ServicePaths{
+			ServerKind:     serverKind,
+			ConfigDir:      configCandidate.Path,
+			HTMLDir:        htmlCandidate.Path,
+			ConfigSource:   configCandidate.Source,
+			HTMLSource:     htmlCandidate.Source,
+			ConfigDetected: configCandidate.AutoDetect,
+			HTMLDetected:   htmlCandidate.AutoDetect,
+		}
+		if serverKind == ServerKindNginx {
+			paths.Nginx = service
+		} else if serverKind == ServerKindOpenResty {
+			paths.OpenResty = service
+		} else {
+			paths.Caddy = service
+		}
+		paths.Detail[configCandidate.Key] = configCandidate
+		paths.Detail[htmlCandidate.Key] = htmlCandidate
+		for _, candidate := range []configpathdata.PathCandidate{configCandidate, htmlCandidate} {
+			paths.Candidates[candidate.Key] = candidate.Candidates
+		}
+	}
+	return paths
+}

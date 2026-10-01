@@ -1,0 +1,19 @@
+# 构建上下文裁剪（对所有 docker build 生效，含 CNB 流水线与本地调试构建）
+# 2026-09-30 起仓库不再制作 / 推送任何 Docker 镜像（产品 Dockerfile 已删除），
+# 仅剩门禁工具链镜像 docker/dev/Dockerfile.lint（lint-check 用它跑 go vet），
+# 其构建上下文由 .cnb/checks.yml 的 lint-check 用最小 COPY 清单提供；
+# 本文件仍保留，供本地 `docker build -f docker/dev/Dockerfile.lint` 使用。
+# 注意：frontend/management/dist 是 vite 输出 + go:embed 目标
+# （frontend/embed.go 的 //go:embed all:management/dist），**绝不能排除**：
+# 本地构建 Dockerfile.lint 之外的场景若在镜像内跑 go build 需要它。
+.git
+**/node_modules
+/data
+/logs
+/nging-data
+# frontend/management/dist 既是 vite 输出，也是 go:embed 目标
+# （frontend/embed.go 的 //go:embed all:management/dist），**绝不能排除**：
+# 门禁工具链（docker/dev/Dockerfile.lint）在镜像内 pnpm install 后由
+# lint-check 以最小上下文 COPY 清单带入；go vet 需要 embed 用的 dist。
+# 注意：本文件末尾的目录排除规则**优先于**此处的说明 —— 这里不列
+# frontend/management/dist，也不列任何 go:embed 目标目录。

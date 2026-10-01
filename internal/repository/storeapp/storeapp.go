@@ -1,0 +1,185 @@
+// Package storeapp 商店应用仓储。
+//
+// 迁移自 backend/repository/store_app_repository.go：
+// DB 经 store.GetDB 获取，UPSERT/查询条件与旧行为一致。
+package storeapp
+
+import (
+	"errors"
+	"strings"
+	"time"
+
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+// Repo 商店应用数据访问。
+type Repo struct{}
+
+// New 创建应用仓储。
+func New() *Repo { return &Repo{} }
+
+// Upsert 按 (repo_key, ident) 幂等写入应用。
+func (r *Repo) Upsert(m *storedata.App) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	m.Id = 0
+	m.Created = uint(time.Now().Unix())
+	m.Updated = m.Created
+	m.SyncedAt = m.Created
+	return dbx.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: `repo_key`}, {Name: `ident`}},
+		DoUpdates: clause.AssignmentColumns([]string{`name`, `version`, `category`, `icon`, `homepage`,
+			`repository`, `license`, `author`, `summary`, `description`, `tags`, `requires`,
+			`channel`, `channels`, `arch`, `updated_at`, `spec`, `file`, `synced_at`, `updated`}),
+	}).Create(m).Error
+}
+
+// DeleteByRepoKeyExcept 删除某仓库源下不再存在的应用。
+func (r *Repo) DeleteByRepoKeyExcept(repoKey string, keep []string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	db := dbx.Where(`repo_key = ?`, repoKey)
+	if len(keep) > 0 {
+		db = db.Where(`ident NOT IN ?`, keep)
+	}
+	return db.Delete(&storedata.App{}).Error
+}
+
+// DeleteByRepoKey 删除某仓库源的全部应用。
+func (r *Repo) DeleteByRepoKey(repoKey string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Where(`repo_key = ?`, repoKey).Delete(&storedata.App{}).Error
+}
+
+// GetBy 按查询条件取单条应用；未找到返回 berrors.ErrNotFound。
+func (r *Repo) GetBy(query *storedata.AppQueryRequest) (*storedata.App, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	m := &storedata.App{}
+	if err := buildStoreAppQuery(dbx, query).First(m).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, berrors.ErrNotFound
+		}
+		return nil, err
+	}
+	return m, nil
+}
+
+// List 查询应用列表（关键字过滤在服务层完成，此处仅做条件与排序）。
+func (r *Repo) List(query *storedata.AppQueryRequest) ([]*storedata.App, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*storedata.App{}
+	err = buildStoreAppQuery(dbx, query).Order(`name ASC, id ASC`).Find(&rows).Error
+	return rows, err
+}
+
+// ListCategories 统计各分类的应用数量。
+func (r *Repo) ListCategories() (map[string]int, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	type categoryCount struct {
+		Category string // 应用分类
+		Total    int    // 该分类应用数量
+	}
+	rows := []categoryCount{}
+	if err := dbx.Model(&storedata.App{}).
+		Select(`category, COUNT(*) AS total`).Group(`category`).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, row := range rows {
+		out[row.Category] = row.Total
+	}
+	return out, nil
+}
+
+// ListAuthors 统计各作者 / 团队名下的应用数量（空作者不统计）。
+// 供前端「按作者筛选」下拉使用，与分类统计同样是轻量聚合查询。
+func (r *Repo) ListAuthors() (map[string]int, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	type authorCount struct {
+		Author string // 应用作者 / 团队
+		Total  int    // 该作者应用数量
+	}
+	rows := []authorCount{}
+	if err := dbx.Model(&storedata.App{}).
+		Select(`author, COUNT(*) AS total`).
+		Where(`author IS NOT NULL AND author <> ?`, ``).
+		Group(`author`).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, row := range rows {
+		out[row.Author] = row.Total
+	}
+	return out, nil
+}
+
+// Count 统计应用总数。
+func (r *Repo) Count() (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = dbx.Model(&storedata.App{}).Count(&total).Error
+	return total, err
+}
+
+// buildStoreAppQuery 构建应用查询条件。
+func buildStoreAppQuery(db *gorm.DB, query *storedata.AppQueryRequest) *gorm.DB {
+	tx := db.Model(&storedata.App{})
+	if query == nil {
+		return tx
+	}
+	if query.ID != nil {
+		tx = tx.Where(`id = ?`, *query.ID)
+	}
+	if query.Ident != nil && *query.Ident != `` {
+		tx = tx.Where(`ident = ?`, *query.Ident)
+	}
+	if query.RepoKey != nil && *query.RepoKey != `` {
+		tx = tx.Where(`repo_key = ?`, *query.RepoKey)
+	}
+	if query.Category != nil && *query.Category != `` {
+		tx = tx.Where(`category = ?`, *query.Category)
+	}
+	if query.Author != nil && *query.Author != `` {
+		tx = tx.Where(`author = ?`, *query.Author)
+	}
+	// 渠道与架构列以「,a,b,」形式存储，用带逗号的 LIKE 精确匹配单项
+	if query.Channel != nil && *query.Channel != `` {
+		tx = tx.Where(`channels LIKE ?`, `%,`+*query.Channel+`,%`)
+	}
+	if query.Arch != nil && *query.Arch != `` {
+		tx = tx.Where(`(arch = ? OR arch LIKE ?)`, ``, `%,`+*query.Arch+`,%`)
+	}
+	if keyword := strings.TrimSpace(query.Keyword); keyword != `` {
+		like := `%` + keyword + `%`
+		tx = tx.Where(`name LIKE ? OR ident LIKE ? OR summary LIKE ? OR tags LIKE ?`, like, like, like, like)
+	}
+	return tx
+}

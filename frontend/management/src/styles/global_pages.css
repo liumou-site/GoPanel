@@ -1,0 +1,69 @@
+/* global_pages.css 页面通用样式（自 global.css 拆分） */
+/* ---- 页面通用 ---- */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-base);
+}
+.page-container {
+  /* 页面容器为滚动主区域，移除 backdrop-filter */
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-highlight);
+  padding: 20px;
+  min-height: calc(100vh - 140px);
+}
+.table-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.search-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.form-page {
+  max-width: 800px;
+  margin: 0 auto;
+}
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+/* 安全入口引导页 */
+.safe-entry-guide {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--bg-base);
+}
+.safe-entry-guide .ant-card {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+.safe-entry-guide .command-block {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  font-size: 13px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.safe-entry-guide .tips {
+  margin: 0;
+  padding-left: 20px;
+}

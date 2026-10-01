@@ -1,0 +1,128 @@
+# ============================================================
+#  GoPanel 配置文件说明（历史参考，勿用于部署）
+# ============================================================
+#  注意：**不要**使用本文件。宿主机二进制部署请复制 config/config.toml.sample
+#  为 config/config.toml（TOML 格式）；连接信息也可完全由环境变量提供。
+#  本文件是历史 confl / HCL 风格的配置项参考，语言 / 会话 / 扩展等段
+#  已不在当前后端读取范围内，仅保留作为历史对照。
+# ============================================================
+
+db {
+  type : "mysql"
+  user : "root"
+  password : "root"
+  host : "127.0.0.1:3306"
+  database : "gopanel"
+  debug : true
+}
+sys {
+  sslHosts               : []
+  sslCertFile            : ""
+  sslKeyFile             : ""
+  editableFileExtensions : {  #允许在线编辑的文件扩展名(不含点号，key为扩展名，value为文件描述)
+    html      : "html"
+    htm       : "html"
+    js        : "javascript"
+    go        : "golang"
+    asp       : "asp"
+    php       : "php"
+    jsp       : "jsp"
+    cs        : "csharp"
+    java      : "java"
+    css       : "css"
+    txt       : "txt"
+    xml       : "xml"
+    md        : "markdown"
+    markdown  : "markdown"
+    ini       : "ini"
+    bat       : "bat"
+    sh        : "sh"
+    pl        : "pl"
+    sql       : "sql"
+    yaml      : "yaml"
+    yml       : "yaml"
+    log       : "log"
+    json      : "json"
+    toml      : "toml"
+    conf      : "conf"
+  }
+  editableFileMaxSize   : "1M" #允许在线编辑的最大文件尺寸
+  errorPages            : { #指定错误页面模板
+    "403" : "error/403"
+    #"-404" : "error/pre404" #未达路由前(在Pre*注册的中间件中触发)的404
+    "404" : "error/404"
+    "500" : "error/500"
+    "0"   : "error/500" #其它所有错误显示的模板
+  }
+  showExpirationTime    : 0 #显示过期时间：0为始终显示；大于0为距离剩余到期时间多少秒的时候显示(例如3153600表示有效期只剩1年的时候显示)；小于0为不显示
+  sessionName   : "NGINGSID"
+  sessionEngine : "file" #session存储引擎。可选值有：cookie / file / redis
+  sessionConfig : {
+    #-- file config --
+    "savePath" : ""
+    #-- redis config --
+    "maxIdle"  : 10
+    "network"  : "tcp"
+    "address"  : "127.0.0.1:6379"
+    "password" : ""
+    "db"       : 1
+  }
+  disableAutoUpgradeDB : false # 升级程序的时候是否禁止自动升级数据库表结构
+  disableHTTPLog       : false # 是否禁止开启HTTP请求日志(更改后需要重启才生效)
+}
+cookie {
+  path     : "/"
+  domain   : ""
+  maxAge   : 0
+  httpOnly : true
+  hashKey  : "123456789012345678901234567890aa" #32位
+  blockKey : "123456789012345678901234567890cc" #32位
+}
+language {
+  Default      : "zh-CN"
+  Fallback     : ""
+  AllList      : ["zh-CN","en"]
+  RulesPath    : ["config/i18n/rules"]
+  MessagesPath : ["config/i18n/messages"]
+  Reload       : true
+  Extra : {
+    "zh-CN" : {
+      label : "简体中文"
+      flag : "🇨🇳"
+    }
+    "en" : {
+      label : "English"
+      flag : "🇺🇸"
+    }
+  }
+}
+extend {
+  upgradeDB : {
+    mySQLOnlineDDL : false
+  }
+  systemService : {
+    maxRetries    : 10
+    retryInterval : 60
+    options       : {}
+  }
+  sessionGuard : {
+    expires : 300 #客户端加密密码的过期时长(单位:秒)
+  }
+  oauth2backend : {
+    on : false #总开关
+    accounts : [
+    {
+			on     : true                             #开关
+			name   : "nging"                          #标识。如：github,wechat,alipay等；此处为框架（webcore/oauth2s）内置标识，必须保留 nging
+			appID  : ""                               #App ID
+			secret : ""                               #Secret Key
+			extra  : {
+        hostURL : "http://127.0.0.1:28081"      #oauth2server 服务网址 
+        title   : ""    #名称标题。如不填则使用name字段值且首字母转为大写
+      } 
+		}
+  ]}
+  dbmanager : {
+    downloadSOAR : false
+  }
+}

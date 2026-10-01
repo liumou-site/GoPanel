@@ -1,0 +1,149 @@
+# ============================================================
+#  dev：master push → 根组织 ARM64 自托管构建机
+#
+#  ── ✅ 并发构建（2026-09-20，参考 NNIPMS 的 .cnb/docker-build-cnb.yml）──
+#  master push 由「单条流水线：门禁串行 + 后端构建 + 前端构建」改为
+#  「多条并行流水线」（CNB 文档《语法手册》「多条并行流水线」：
+#  push 数组的每一项 = 一条独立流水线，平台**并行执行**）：
+#    · dev-binary → 构建三架构二进制并发布到 Release `dev`
+#                   （原生交叉编译，每次 push 覆盖，ISSUE #238）
+#    · website    → 构建 VitePress 官网并部署到 EdgeOne Pages
+#  （2026-09-30 起移除全部 Docker 镜像制作：原四条镜像流水线
+#    dev-backend / dev-frontend / dev-allinone / dev-nginx-allinone 已删除，
+#    面板仅以二进制交付。）
+#  ⇒ 各流水线互不等待，整体墙钟 ≈ 最慢的那个，
+#    而不是所有流水线耗时之和。
+#  各流水线相互独立（各自工作区、各自发布产物）；
+#  新增产物：复制一条流水线并替换 name 与所引用的构建片段即可
+# （构建片段登记见 .cnb/dev-produce.yml）。
+#
+#  ── push 线只构建产物（2026-09-20）──────────────────────────
+#  dev 线**不再挂工程门禁**（go vet / 前端 typecheck+lint / 各 check 系列）：
+#  门禁定义见 .cnb/checks.yml，由 .cnb/pr.yml（PR）与 .cnb/release.yml
+#  （tag 发布）两条线承担；push 只负责发布 Release `dev` 二进制与官网
+#  （ISSUE #238，见 .cnb/dev-produce.yml 的 .dev-build-binary-cnb）。
+#  仅保留 prepare-diag 纯诊断 stage（恒 exit 0，只打印节点事实供排障）。
+#
+#  ── 节点直连（2026-09-19，官方形态）─────────────────────────
+#  依据 CNB 官方文档《构建节点》「限制」章节原文：
+#    「自定义 Runner 默认不开启 Docker 能力，构建脚本直接运行在宿主机上，因此：
+#       · runner.cpus 配置无效（资源限额由 Docker cgroups 实现，宿主机直跑时
+#         整机资源直接可用），不参与核时计费；
+#       · 不能使用基于 Docker 镜像的构建环境（pipeline.docker.image 等不会生效）；
+#       · OverlayFS 不可用，秒级克隆会自动降级为普通 git clone。」
+#  因此 dev 线**不声明** `services` / `docker.image`（website 线除外，见下方说明）。
+#  二进制线需要工具链时用节点自带的 docker 借 go / node 容器
+#  （scripts/cnb/build-binaries.sh 的 MODE=docker 分支）；
+#  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
+#
+#  ── 触发 ────────────────────────────────────────────────────
+#    master push → dev：**检测变动构建**（ISSUE #258，2026-09-30 升级为两级）。
+#    · 每条并行流水线都有 **Pipeline 级 ifModify**（!reference .cnb/dev-produce.yml
+#      的 .paths-* ，与 Stage 级同源）：命中才启动，未命中**整条不启动**——
+#      不 clone、不 prepare-diag、不占构建节点，产物页面上也不再出现空跑的流水线；
+#    · 效果：只改 Go → 二进制重建，官网不启动；
+#            只改前端管理端 → 二进制重建（go:embed 嵌入它），官网不启动；
+#            只改官网源码/根文档 → 只有 website（构建 + 部署）启动；
+#            只改文档/无关目录 → 全部不启动。
+#    路径集口径与维护注意事项见 .cnb/dev-produce.yml 头部与 .paths-* 定义。
+#    ⚠️ 覆盖不足 = 改了代码却不构建（假绿），比构建失败更难发现；
+#       新增产物依赖的路径必须同步补进对应 .paths-*。
+#
+#  ── 镜像仓库 ────────────────────────────────────────────────
+#  （2026-09-30 起移除 Docker 镜像制作，本段不再适用：
+#    原 $CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/{backend,frontend,...}:dev
+#    镜像已不再构建与推送。）
+# ============================================================
+
+master:
+  push:
+    # ── 流水线 ①：dev 二进制（三架构）构建 + 发布到 Release `dev` ──
+    #  ISSUE #238：push 线原先只产 Docker 镜像，二进制只在 tag 发布时才构建；
+    #  这里补上 push 线的二进制产物，发布到固定标签 **dev**，每次 push 覆盖同名附件。
+    #  （2026-09-30 起 push 线**唯一**的代码产物就是二进制。）
+    #
+    #  · 构建方式：**原生交叉编译**（go 的 GOOS/GOARCH，不用 buildx / QEMU）——
+    #    ISSUE #238 用户拍板：Go 天生支持交叉编译，原生 arm64 构建机直接出
+    #    amd64 / arm64 / arm/v7 三个产物，不需要多平台模拟。
+    #    前端只构建一次（产物与架构无关），再跑三次 go build 落到 dist/；
+    #    实现见 scripts/cnb/build-binaries.sh（dev / tag 两条线共用）；
+    #  · 产出：GoPanel-linux-amd64 / GoPanel-linux-arm64 / GoPanel-linux-arm-softfloat
+    #    （三架构，压缩为 .tar.gz + SHA256SUMS，与 scripts/install.sh 拼接的文件名一致）；
+    #  · 发布：Release 标签 dev（非 latest、标记 prerelease），
+    #    附件带 --overwrite，每次 push 覆盖，不新增版本；
+    #    下载地址：https://cnb.cool/<仓库>/-/releases/download/dev/GoPanel-linux-amd64
+    #  · runner / env / docker 口径：自托管 ARM64 节点直连，不声明
+    #    services / docker.image。节点上不必装 go / node：
+    #    build-binaries.sh 用节点 docker 跑 golang / node 容器借工具链，
+    #    容器跑本机架构、交叉编译由 go 自己完成（零 QEMU、零 buildx builder）。
+    #  与 tag 发布的关系：dev 是「滚动开发快照」，正式版仍由 tag_push 线发布，
+    #  两者互不影响（dev 不占 latest）。
+    - name: dev-binary
+      runner:
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
+      # 检测变动构建（ISSUE #258）：只改文档/官网时不再构建并重发三架构二进制
+      # （路径集同源：.cnb/dev-produce.yml 的 .paths-binary）
+      ifModify: !reference [.paths-binary]
+      env: !reference [.env-cn, dev]
+      stages:
+        # 构建环境自检（纯诊断、恒 exit 0）
+        - name: prepare-diag
+          script: |
+            set -e
+            bash scripts/cnb/prepare-diag.sh
+        # 构建三架构二进制并发布到 Release `dev`（每次覆盖）
+        - !reference [.dev-build-binary-cnb]
+
+    # ── 流水线 ②：官网（VitePress）构建 + 部署到腾讯云 EdgeOne ──
+    #  参考实现：https://cnb.cool/liumou_site/dns-go（.cnb/dev.yml 的「官网」线）。
+    #  · 只需要 Node / npm（VitePress 是纯前端构建），不构建任何镜像；
+    #  · 跑**根组织 ARM64 自托管构建机**（runner 口径与 ① 完全一致）；
+    #  · 部署目标：腾讯云 EdgeOne Pages / Makers 项目 `gopanel-website`，
+    #    凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供
+    #    （同组织 secrets 仓库；缺失时脚本**明确失败**，不静默跳过）；
+    #  · 只在 master push 做，tag 发布不重复部署。
+    #  ── 为什么声明 job 级 `docker.image` ────────────────────────
+    #  这是「模式自适应」的开关（与 dns-go 官网线同一写法）：
+    #    · 宿主机直跑节点（官方形态，useDocker=false）→ 平台**忽略**该声明，
+    #      脚本走 `docker run node:22-alpine` 借工具链（官方文档：
+    #      「不能使用基于 Docker 镜像的构建环境（pipeline.docker.image 等不会生效）」，
+    #      所以对本模式无害）；
+    #    · 容器模式节点（useDocker=true）→ 镜像生效，job 里就有 node，
+    #      site-build.sh / site-deploy.sh 自动走「就地执行」分支。
+    #  ⚠️ 千万别改成 **stage 级** `image:` —— 宿主机直跑节点上平台会在派发阶段
+    #     直接以 `Runner does not enable Docker.` 拒掉该 stage（dns-go 曾因此
+    #     让官网 stage 65ms 判红）。
+    #  ⚠️ 也不要声明 `services: [docker]`（自托管节点上 Prepare 会以返回码 125 失败）。
+    - name: website
+      imports:
+        # 组织公共 secrets（含 EDGEONE_API_TOKEN 等）
+        - https://cnb.cool/liumou_site/secrets/-/blob/main/envs.yml
+      runner:
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
+      docker:
+        image: node:22-alpine
+      # 检测变动构建（ISSUE #258）：官网源码/根文档未变动时整条流水线不启动
+      # （含部署 stage —— 避免历史上「构建 skip、部署照跑」的假失败，
+      #   实测构建 cnb-4nd-1k3o7p4b2-006）
+      # 路径集同源：.cnb/dev-produce.yml 的 .paths-website
+      ifModify: !reference [.paths-website]
+      env: !reference [.env-cn, dev]
+      stages:
+        # 构建环境自检（纯诊断、恒 exit 0）
+        - name: prepare-diag
+          script: |
+            set -e
+            bash scripts/cnb/prepare-diag.sh
+        # 构建官网（VitePress）：frontend/vitepress → .vitepress/dist
+        # 检测变动构建：官网源码 / 仓库根文档 / 构建配置任一变动才构建
+        - !reference [.site-build-cnb]
+        # 部署到腾讯云 EdgeOne Pages
+        - !reference [.site-deploy-cnb]

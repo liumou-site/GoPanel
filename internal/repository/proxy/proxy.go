@@ -1,0 +1,153 @@
+// Package proxy 反向代理与上游绑定关系仓储。
+//
+// 迁移自 backend/repository/proxy_repository.go 与 proxy_bind_repository.go：
+// DB 经 store.GetDB 获取，查询条件与旧行为一致。
+package proxy
+
+import (
+	"errors"
+	"time"
+
+	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+
+	"gorm.io/gorm"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+// Repo 反向代理数据访问。
+type Repo struct{}
+
+// New 创建反向代理仓储。
+func New() *Repo { return &Repo{} }
+
+// Create 新增反向代理，回填主键。
+func (r *Repo) Create(m *proxydata.ReverseProxy) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	m.Created = uint(time.Now().Unix())
+	m.Id = 0
+	return dbx.Create(m).Error
+}
+
+// Update 全量更新反向代理。
+func (r *Repo) Update(m *proxydata.ReverseProxy) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	m.Updated = uint(time.Now().Unix())
+	return dbx.Save(m).Error
+}
+
+// Delete 按查询条件删除反向代理。
+func (r *Repo) Delete(query *proxydata.QueryRequest) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return buildProxyQuery(dbx, query).Delete(&proxydata.ReverseProxy{}).Error
+}
+
+// GetBy 按查询条件取单条反向代理；未找到返回 berrors.ErrNotFound。
+func (r *Repo) GetBy(query *proxydata.QueryRequest) (*proxydata.ReverseProxy, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	m := &proxydata.ReverseProxy{}
+	if err := buildProxyQuery(dbx, query).First(m).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, berrors.ErrNotFound
+		}
+		return nil, err
+	}
+	return m, nil
+}
+
+// List 分页查询反向代理。
+func (r *Repo) List(query *proxydata.QueryRequest) ([]*proxydata.ReverseProxy, int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, 0, err
+	}
+	db := buildProxyQuery(dbx, query)
+	var total int64
+	if err := db.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if query != nil && query.Size > 0 {
+		db = db.Offset((query.Page - 1) * query.Size).Limit(query.Size)
+	}
+	rows := []*proxydata.ReverseProxy{}
+	if err := db.Order(`id DESC`).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	return rows, total, nil
+}
+
+// Count 按查询条件统计。
+func (r *Repo) Count(query *proxydata.QueryRequest) (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = buildProxyQuery(dbx, query).Count(&total).Error
+	return total, err
+}
+
+// CountByCert 统计引用指定证书的代理数量（删除证书前的引用校验）。
+func (r *Repo) CountByCert(certID uint) (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = dbx.Model(&proxydata.ReverseProxy{}).
+		Where(`ssl_cert_id = ?`, certID).Count(&total).Error
+	return total, err
+}
+
+// ListAll 返回全部代理（导出/端点冲突校验用，不分页）。
+func (r *Repo) ListAll() ([]*proxydata.ReverseProxy, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*proxydata.ReverseProxy{}
+	if err := dbx.Model(&proxydata.ReverseProxy{}).Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// buildProxyQuery 构造代理查询条件。
+func buildProxyQuery(db *gorm.DB, query *proxydata.QueryRequest) *gorm.DB {
+	tx := db.Model(&proxydata.ReverseProxy{})
+	if query == nil {
+		return tx
+	}
+	if query.ID != nil {
+		tx = tx.Where(`id = ?`, *query.ID)
+	}
+	if query.Name != nil && *query.Name != `` {
+		tx = tx.Where(`name = ?`, *query.Name)
+	}
+	if query.Type != nil && *query.Type != `` {
+		tx = tx.Where(`type = ?`, *query.Type)
+	}
+	if query.Status != nil && *query.Status != `` {
+		tx = tx.Where(`status = ?`, *query.Status)
+	}
+	if query.LikeName != `` {
+		tx = tx.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
+	}
+	if query.LikeDomain != `` {
+		tx = tx.Where(`domain LIKE ?`, `%`+query.LikeDomain+`%`)
+	}
+	return tx
+}

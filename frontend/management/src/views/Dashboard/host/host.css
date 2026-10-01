@@ -1,0 +1,143 @@
+/* 仪表盘宿主机信息与性能指标样式 */
+
+/* 表盘（dashboard Progress）数字文字：暗色主题下默认偏暗，强制用主文本色 */
+.host-metric .ant-progress-text,
+.ant-progress-dashboard .ant-progress-text {
+  color: var(--text-1) !important;
+  font-weight: 500;
+}
+
+.host-info-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  min-width: 0;
+}
+
+.host-info-item__label {
+  flex: none;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.host-info-item__value {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.host-metric {
+  padding: 2px 0;
+}
+
+.host-metric__extra {
+  color: var(--text-2);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.host-disk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.host-disk-row__mount {
+  flex: none;
+  width: 30%;
+  min-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.host-disk-row__bar {
+  flex: 1;
+  min-width: 60px;
+}
+
+.host-disk-row__text {
+  flex: none;
+  width: 150px;
+  text-align: right;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.host-warnings {
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+/* 监听端口列表 */
+.port-address {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.port-process {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.port-process__pid {
+  margin-inline-end: 0;
+  font-size: 12px;
+}
+
+.port-process__name {
+  font-size: 13px;
+  cursor: help;
+}
+
+.port-process__tip {
+  max-width: 420px;
+  word-break: break-all;
+}
+
+.port-process--unknown {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.port-path {
+  display: block;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  cursor: help;
+}
+
+/* 温度监测卡片 */
+.host-temp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.host-temp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.host-temp-item__label {
+  font-weight: 600;
+  min-width: 48px;
+}
+
+.host-temp-item__desc {
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+  font-size: 12px;
+}

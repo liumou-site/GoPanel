@@ -1,0 +1,46 @@
+// Request.go SSH 管理域的写操作请求体（入参）。
+package ssh
+
+// RootLoginRequest 设置 root 登录权限请求体（POST /ssh/root-login）。
+type RootLoginRequest struct {
+	Value string `json:"value"` // 档位
+}
+
+// WhitelistRequest 设置登录白名单请求体（POST /ssh/whitelist）。
+type WhitelistRequest struct {
+	Mode    string            `json:"mode"`    // 模式
+	Entries []*WhitelistEntry `json:"entries"` // 条目列表
+}
+
+// KeyAddRequest 新增公钥请求体（POST /ssh/keys）。
+type KeyAddRequest struct {
+	User      string `json:"user"`       // 用户名
+	PublicKey string `json:"public_key"` // 公钥
+}
+
+// ToggleKeyRequest 启用/禁用公钥请求体（POST /ssh/keys/:id/toggle）。
+type ToggleKeyRequest struct {
+	Disabled *bool `json:"disabled"` // 是否禁用
+}
+
+// GenerateKeyRequest 生成密钥对请求体（POST /ssh/keys/generate）。
+type GenerateKeyRequest struct {
+	Type    string `json:"type"`    // 密钥类型
+	Bits    int    `json:"bits"`    // 位数
+	Comment string `json:"comment"` // 备注
+}
+
+// CreatePrivateKeyRequest 创建私钥请求体（POST /ssh/private-keys）。
+type CreatePrivateKeyRequest struct {
+	User             string `json:"user"`               // 目标用户（默认 root）
+	Name             string `json:"name"`               // 私钥文件名（留空自动命名 id_<type>）
+	Type             string `json:"type"`               // ed25519 / rsa / ecdsa（默认 ed25519）
+	Bits             int    `json:"bits"`               // RSA 2048~8192、ECDSA 256/384/521
+	Comment          string `json:"comment"`            // 公钥注释
+	InstallPublicKey bool   `json:"install_public_key"` // 创建后同步把公钥追加进 authorized_keys
+}
+
+// GuardianEnableRequest 开启 SSH 守护请求体（POST /ssh/guardian/enable）。
+type GuardianEnableRequest struct {
+	Interval int `json:"interval"` // 检测间隔（秒），<=0 时取默认值 180
+}

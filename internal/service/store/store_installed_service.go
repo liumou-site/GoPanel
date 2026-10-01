@@ -1,0 +1,156 @@
+package service
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	storeapprepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeapp"
+	storeinstalledrepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
+
+	"go.uber.org/zap"
+)
+
+// ListInstalled 分页查询已安装应用（出参为视图）
+func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]*storedata.InstalledView, int64, error) {
+	query.Normalize()
+	rows, total, err := storeinstalledrepo.New().List(query)
+	if err != nil {
+		return nil, 0, err
+	}
+	return storedata.NewInstalledViews(rows), total, nil
+}
+
+// UninstallStore 卸载应用：由面板原生执行 docker compose down（停止并删除容器，
+// 不执行应用脚本——规范已禁止脚本）。deleteVolumes 为 true 时追加 -v，
+// 一并删除 compose 声明的数据卷；默认保留数据卷（重装可还原）。
+// execute 为 false 时只返回将执行的动作预览。
+func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes bool) (string, error) {
+	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
+	if err != nil {
+		return ``, err
+	}
+	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
+	if _, err := os.Stat(composePath); err != nil {
+		return ``, berrors.ErrInvalidInput
+	}
+	if !execute {
+		preview := fmt.Sprintf(`面板将执行：docker compose -f compose.yaml down（停止并删除容器`)
+		if deleteVolumes {
+			preview += `，并删除 compose 声明的数据卷）`
+		} else {
+			preview += `，数据卷保留）`
+		}
+		return preview, nil
+	}
+	args := []string{`down`}
+	if deleteVolumes {
+		args = append(args, `-v`)
+	}
+	logs, err := runStoreCompose(storeComposeTimeout, installed.WorkDir, args...)
+	if err != nil {
+		logs = joinStoreLogs(logs)
+		if statusErr := storeinstalledrepo.New().UpdateStatus(id, `failed`, logs); statusErr != nil {
+			logger.Warn(`写入卸载失败状态失败`, zap.Uint(`id`, id), zap.String(`ident`, installed.Ident), zap.Error(statusErr))
+		}
+		logger.Error(`卸载商店应用失败`,
+			zap.String(`ident`, installed.Ident),
+			zap.String(`work_dir`, installed.WorkDir),
+			zap.String(`output`, truncateStoreOutput(logs)),
+			zap.Error(err),
+		)
+		return logs, composeErrWithOutput(err, logs)
+	}
+	if statusErr := storeinstalledrepo.New().UpdateStatus(id, `uninstalled`, logs); statusErr != nil {
+		logger.Warn(`写入卸载完成状态失败`, zap.Uint(`id`, id), zap.String(`ident`, installed.Ident), zap.Error(statusErr))
+	}
+	logger.Info(`卸载商店应用成功`, zap.String(`ident`, installed.Ident))
+	return logs, nil
+}
+
+// RemoveInstalled 删除安装记录（不清理磁盘文件）
+func (s *StoreService) RemoveInstalled(id uint) error {
+	if _, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id}); err != nil {
+		return err
+	}
+	return storeinstalledrepo.New().Delete(id)
+}
+
+// repositorySetStoreInstalled 记录安装/升级结果
+func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operator string) error {
+	record := &storedata.Installed{
+		Ident:       result.Ident,
+		AppName:     result.Ident,
+		Version:     result.Version,
+		WorkDir:     result.WorkDir,
+		EnvFile:     result.EnvFile,
+		Vars:        strings.Join(result.Vars, "\n"),
+		Status:      storeInstalledStatus(result),
+		Logs:        result.Logs,
+		InstalledBy: operator,
+		InstalledAt: uint(time.Now().Unix()),
+	}
+	if app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &appID}); err == nil {
+		record.AppName = app.Name
+		record.RepoKey = app.RepoKey
+	}
+	return storeinstalledrepo.New().Upsert(record)
+}
+
+// storeInstalledStatus 记录安装结果状态：编排文件被手工编辑过时加 edited 后缀
+func storeInstalledStatus(result *StoreInstallResult) string {
+	if result.Edited {
+		return `installed:edited`
+	}
+	return `installed`
+}
+
+// ReadInstalledCompose 读取已安装应用的编排文件内容（用于详情展示）
+func (s *StoreService) ReadInstalledCompose(workDir string) (string, error) {
+	file := filepath.Join(workDir, `compose.yaml`)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return ``, err
+	}
+	return string(data), nil
+}
+
+// StoreApplyForm 安装/升级表单（handler 层解析请求后传入，避免 service 依赖 HTTP 上下文）
+type StoreApplyForm struct {
+	Ident       string            `json:"ident"`        // 应用标识
+	Channel     string            `json:"channel"`      // 版本类型（渠道）
+	Values      map[string]string `json:"values"`       // 用户填写的变量值
+	Execute     bool              `json:"execute"`      // 是否真正执行安装（false=仅 dry-run 预览）
+	AutoStart   bool              `json:"auto_start"`   // 是否安装后自动启动
+	InstalledBy string            `json:"installed_by"` // 执行安装的用户名
+	// Compose 安装向导第二步手工编辑后的编排文件内容（空=按模板渲染）
+	Compose string `json:"compose"`
+	// Database 数据库关联信息（应用声明 [database] 时由安装表单提交）
+	Database *StoreApplyDatabase `json:"database"`
+	// CustomOptions 用户标记为「自定义取值」的参数键（select 脱离枚举，如自定义版本标签）
+	CustomOptions []string `json:"custom_options"`
+	// ExtraEnv 自定义环境变量（并入 .env 与编排 environment）
+	ExtraEnv []StoreEnvVar `json:"extra_env"`
+}
+
+// ToRequest 转换为内部安装请求
+func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
+	return &StoreApplyRequest{
+		Ident:           f.Ident,
+		Channel:         f.Channel,
+		Values:          f.Values,
+		Execute:         f.Execute,
+		AutoStart:       f.AutoStart,
+		InstalledBy:     f.InstalledBy,
+		ComposeOverride: f.Compose,
+		Database:        f.Database,
+		CustomOptions:   f.CustomOptions,
+		ExtraEnv:        f.ExtraEnv,
+	}
+}

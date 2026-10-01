@@ -1,0 +1,50 @@
+/** 单项性能指标卡片（标题 + 进度条 + 附加说明） */
+import { Card, Progress, Tooltip } from "antd";
+import { formatPercent, usageStatus } from "./duration";
+
+interface Props {
+  title: string; /** 指标名称（必填） */
+  percent?: number; /** 指标百分比值 0-100（可选） */
+  /** 指标不可用时的替代文本 */
+  unavailableText?: string;
+  available?: boolean; /** 指标是否可用（默认 true） */
+  extra?: string; /** 附加说明文本（可选） */
+  extraTip?: string; /** 附加说明的悬浮提示（可选） */
+}
+
+export default function MetricCard({
+  title,
+  percent,
+  available = true,
+  unavailableText = "不可用",
+  extra,
+  extraTip,
+}: Props) {
+  const extraNode = extra ? (
+    extraTip ? (
+      <Tooltip title={extraTip}>
+        <div className="host-metric__extra">{extra}</div>
+      </Tooltip>
+    ) : (
+      <div className="host-metric__extra">{extra}</div>
+    )
+  ) : null;
+
+  return (
+    <Card size="small" className="host-metric">
+      {available ? (
+        <Progress
+          type="dashboard"
+          size={88}
+          percent={Math.min(100, Math.max(0, percent ?? 0))}
+          status={usageStatus(percent)}
+          format={(value) => formatPercent(value)}
+        />
+      ) : (
+        <div className="host-metric__extra">{unavailableText}</div>
+      )}
+      <div className="host-metric__extra">{title}</div>
+      {extraNode}
+    </Card>
+  );
+}

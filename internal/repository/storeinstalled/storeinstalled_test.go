@@ -1,0 +1,74 @@
+package storeinstalled
+
+import (
+	"path/filepath"
+	"testing"
+
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+func newTestEnv(t *testing.T) {
+	t.Helper()
+	db, err := store.Open(config.DB{Type: "sqlite", Database: filepath.Join(t.TempDir(), "storeinstalled.db")})
+	if err != nil {
+		t.Fatalf("打开数据库失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf("迁移失败: %v", err)
+	}
+}
+
+func TestStoreInstalledLifecycle(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+
+	inst := &storedata.Installed{Ident: "ddnsmanager", Version: "1.0.0", Status: "installing"}
+	if err := repo.Upsert(inst); err != nil {
+		t.Fatalf("Upsert 失败: %v", err)
+	}
+	if inst.Id == 0 {
+		t.Fatal("Upsert 后应回填 ID")
+	}
+
+	// 幂等 upsert
+	if err := repo.Upsert(inst); err != nil {
+		t.Fatalf("二次 Upsert 失败: %v", err)
+	}
+	rows, total, err := repo.List(&storedata.InstalledQueryRequest{Page: 1, Size: 10})
+	if err != nil || total != 1 || len(rows) != 1 {
+		t.Fatalf("列表异常: rows=%d total=%d err=%v", len(rows), total, err)
+	}
+
+	// 更新状态
+	if err := repo.UpdateStatus(inst.Id, "installed", "ok"); err != nil {
+		t.Fatalf("更新状态失败: %v", err)
+	}
+	got, err := repo.GetBy(&storedata.InstalledQueryRequest{ID: &inst.Id})
+	if err != nil || got.Status != "installed" {
+		t.Fatalf("状态未更新: %+v %v", got, err)
+	}
+
+	// ListIdents
+	idents, err := repo.ListIdents()
+	if err != nil || !idents["ddnsmanager"] || len(idents) != 1 {
+		t.Fatalf("ListIdents 异常: %v %v", idents, err)
+	}
+
+	// 删除
+	if err := repo.Delete(inst.Id); err != nil {
+		t.Fatalf("删除失败: %v", err)
+	}
+	remain, _, err := repo.List(&storedata.InstalledQueryRequest{Page: 1, Size: 10})
+	if err != nil || len(remain) != 0 {
+		t.Fatalf("删除后应为空，实际 %d %v", len(remain), err)
+	}
+}

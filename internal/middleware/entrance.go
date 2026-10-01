@@ -1,0 +1,83 @@
+// 安全入口相关的 gin 中间件。
+package middleware
+
+import (
+	"encoding/base64"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/auth"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
+)
+
+// entranceWhitelist 安全入口启用后仍无需携带入口即可访问的接口：
+// 仅保留「未登录也必须可达」的引导/状态接口。
+// 登录、验证码、SM2 密钥、安装进度等其余 /api 接口一律要求入口，
+// 前端在入口 URL 下访问时会自动携带（EntranceCode 头 / SecurityEntrance Cookie）。
+//
+// 登录页背景（配置 + 图片）必须在此：安全入口拦截提示页在**未携带入口**时
+// 渲染，若背景接口被拦，管理员看到的永远是内置背景，表现为「设置了不生效」。
+var entranceWhitelist = map[string]struct{}{
+	`/api/auth/entry`:            {},
+	`/api/auth/safe-entry-guide`: {},
+	`/api/auth/login-bg`:         {},
+	`/api/auth/login-bg/image`:   {},
+}
+
+// EntranceGuard 安全入口中间件（对齐 1Panel 校验语义）。
+//
+// 安全入口启用后，除白名单外，所有 /api 请求必须携带与配置一致的随机入口：
+//   - 请求头 `EntranceCode`（base64，1Panel 线格式）
+//   - 或 Cookie `SecurityEntrance`（base64，登录成功后由后端回写）
+//
+// 未携带 / 不一致时直接返回 401 拦截内容，不暴露实际入口路径。
+// 未启用安全入口时对所有请求直接放行。
+//
+// 首次部署（尚未完成初始化）时同样放行：安全入口默认开启后，安装向导所需的
+// /api/setup/*、/api/progress 等接口必须可达，否则管理员会被锁在系统外
+// （与 RewritePath 对根路径/安装向导的豁免一致）。
+func EntranceGuard() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !safeentry.SafeEntry.Enabled() {
+			c.Next()
+			return
+		}
+		if !safeentry.Installed() {
+			c.Next()
+			return
+		}
+		want := safeentry.SafeEntry.Path()
+		if want == `` {
+			c.Next()
+			return
+		}
+		if _, ok := entranceWhitelist[c.FullPath()]; ok {
+			c.Next()
+			return
+		}
+		if entranceFromRequest(c) != want {
+			response.Error(c, 401, "安全入口路径无效")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+// entranceFromRequest 从请求头 / Cookie 读取安全入口路径（base64 解码）。
+func entranceFromRequest(c *gin.Context) string {
+	if h := c.GetHeader(auth.EntranceHeaderName); h != `` {
+		if b, err := base64.StdEncoding.DecodeString(h); err == nil {
+			return string(b)
+		}
+		return h
+	}
+	if cookie, err := c.Cookie(auth.EntranceCookieName); err == nil && cookie != `` {
+		if b, err := base64.StdEncoding.DecodeString(cookie); err == nil {
+			return string(b)
+		}
+		return cookie
+	}
+	return ``
+}

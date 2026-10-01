@@ -1,0 +1,188 @@
+// cli.go 启动参数与配置文件路径解析。
+//
+// 独立成文件的原因：这些函数是「容器里配置不生效」类问题的第一现场——
+// 环境变量与命令行的优先级、配置目录写法、遗留裸参数的忽略规则都在这里，
+// 与 run() 的启动编排分开便于单测覆盖（见 main_test.go）。
+package app
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+)
+
+// cliOptions 命令行解析结果。
+type cliOptions struct {
+	config       string // 配置文件路径（-c / -config）
+	version      bool   // 输出版本
+	help         bool   // 显示帮助
+	entry        bool   // 打印安全访问入口 URL（-se）
+	reset        bool   // 重置安全入口随机路径（-sr）
+	baseURL      string // 站点地址前缀（-se=URL / -sr=URL）
+	resetPW      bool   // 重置后台密码（-rp）
+	resetPWValue string // -rp=<新密码> 或 -rp=<用户名>:<新密码>（空=随机生成）
+	install      bool   // 注册 systemd 服务并启动（-install，基于 glsm）
+	uninstall    bool   // 卸载 systemd 服务（-uninstall）
+	serviceAct   string // 服务操作 status/start/stop/restart（-service <action>）
+}
+
+// parseArgs 解析命令行参数：接受 -c / -config / -version / -se / -sr / -rp /
+// -install / -uninstall / -service / -h / --help / help，值必须使用 `=` 传入
+// （-service 例外：取下一个参数作为操作名）；其余参数（裸 -c config.yaml、
+// -p 12395、webcore 遗留参数等）一律忽略，避免未知 flag 让容器启动直接失败。
+func parseArgs(args []string) cliOptions {
+	var opts cliOptions
+	for i := 0; i < len(args); i++ {
+		raw := strings.TrimSpace(args[i])
+		if raw == "" {
+			continue
+		}
+		switch raw {
+		case "help", "-h", "--help", "-help":
+			opts.help = true
+			continue
+		case "-version", "--version", "-v", "--v":
+			opts.version = true
+			continue
+		case "-se", "--se":
+			// 裸 -se：打印安全访问入口 URL（历史 webcore 参数，语义保持一致）
+			opts.entry = true
+			continue
+		case "-sr", "--sr":
+			// 裸 -sr：重置安全入口随机路径并打印新入口
+			opts.reset = true
+			continue
+		case "-rp", "--rp":
+			// 裸 -rp：管理员（创始人）密码重置为随机值并打印
+			opts.resetPW = true
+			continue
+		case "-install", "--install":
+			// 注册 systemd 服务（gopanel.service）并启动（仅 Linux root + systemd）
+			opts.install = true
+			continue
+		case "-uninstall", "--uninstall":
+			// 卸载 systemd 服务（停止 + 禁用 + 删除 unit）
+			opts.uninstall = true
+			continue
+		case "-service", "--service":
+			// 服务操作：-service status|start|stop|restart（取下一个参数）
+			if i+1 < len(args) {
+				i++
+				opts.serviceAct = strings.TrimSpace(args[i])
+			}
+			continue
+		}
+		// 统一去掉前缀横线后按 key=value 解析
+		name := strings.TrimPrefix(strings.TrimPrefix(raw, "-"), "-")
+		key, value, found := strings.Cut(name, "=")
+		if !found {
+			// 空格分隔写法（含 webcore 遗留的裸 -c/-p/-host 等）不参与解析
+			continue
+		}
+		switch key {
+		case "c", "config", "conf":
+			opts.config = strings.TrimSpace(value)
+		case "se", "entry":
+			// -se=URL 时 URL 兼作站点地址前缀，便于容器 / 反代场景打印可直接点击的地址
+			opts.entry = true
+			if v := strings.TrimSpace(value); v != "" && !envBoolValue(v) {
+				opts.baseURL = v
+			}
+		case "sr", "reset-entry":
+			opts.reset = true
+			if v := strings.TrimSpace(value); v != "" && !envBoolValue(v) {
+				opts.baseURL = v
+			}
+		case "rp", "reset-password":
+			// -rp=<新密码> / -rp=<用户名>:<新密码>；=on 等布尔写法视为裸 -rp
+			//（合法密码至少 8 位两类字符，不会与这些字面量冲突）
+			opts.resetPW = true
+			if v := strings.TrimSpace(value); v != "" && !envBoolValue(v) {
+				opts.resetPWValue = v
+			}
+		case "version", "v":
+			opts.version = strings.TrimSpace(value) == "" || envBoolValue(value)
+		default:
+			// 未知参数忽略（仅提示，不终止启动）。
+			// 参数解析发生在日志初始化之前，直接写 stderr，避免日志未就绪时丢失提示。
+			fmt.Fprintf(os.Stderr, "忽略无法识别的启动参数: %s\n", raw)
+		}
+	}
+	return opts
+}
+
+// resolveConfigFile 解析最终使用的配置文件路径：环境变量优先，其次命令行参数。
+// GOPANEL_CONFIG / GOPANEL_CONFIG_FILE 直接给出文件路径；
+// GOPANEL_CONF_DIR / GOPANEL_CONFIG_DIR 为历史「配置目录」写法，拼接为 <目录>/config.toml。
+// 传目录（如 `-c config`）时自动补默认文件名，避免把目录当文件读取。
+// 显式路径都未给出时按「存在性」选择缺省配置源：
+// /etc/gopanel/config.toml 优先，旧安装的 config/config.toml 兼容回退；
+// 两者都不存在时仍指向 /etc/gopanel/config.toml（安装脚本生成配置的目标位置）。
+func resolveConfigFile(cliValue string) string {
+	path := strings.TrimSpace(cliValue)
+
+	if value := firstEnv(config.EnvConfigFile, config.EnvConfigFileAlt); value != "" {
+		path = value
+	} else if dir := firstEnv(config.EnvConfDir, config.EnvConfDirAlt); dir != "" {
+		path = filepath.Join(dir, filepath.Base(config.DefaultConfigFile))
+	}
+
+	if path == "" {
+		path = pickDefaultConfigFile(configExistsProbe)
+	}
+	if filepath.Ext(path) == "" {
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			path = filepath.Join(path, filepath.Base(config.DefaultConfigFile))
+		}
+	}
+	return path
+}
+
+// configExistsProbe 缺省配置源探测（包级变量供单测注入，避免用例依赖真机文件系统）
+var configExistsProbe = configFileExists
+
+// pickDefaultConfigFile 在未显式指定配置时选择缺省配置源：
+// /etc/gopanel/config.toml 存在 → 用它；旧相对路径存在 → 兼容回退；
+// 都不存在 → 指向 /etc/gopanel/config.toml（缺省目标位置）。
+func pickDefaultConfigFile(exists func(string) bool) string {
+	if exists(config.EtcConfigFile) {
+		return config.EtcConfigFile
+	}
+	if exists(config.DefaultConfigFile) {
+		return config.DefaultConfigFile
+	}
+	return config.EtcConfigFile
+}
+
+// configFileExists 判断路径是否存在且为普通文件（缺省配置源探测用）
+func configFileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+// firstEnv 返回第一个非空环境变量的值。
+func firstEnv(keys ...string) string {
+	for _, key := range keys {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// envBool 判断环境变量是否为真值：1 / true / yes / on / y / t（不区分大小写）。
+func envBool(key string) bool {
+	return envBoolValue(os.Getenv(key))
+}
+
+// envBoolValue 解析真值字面量。
+func envBoolValue(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "yes", "on", "y", "t":
+		return true
+	}
+	return false
+}

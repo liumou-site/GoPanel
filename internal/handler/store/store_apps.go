@@ -1,0 +1,217 @@
+// 应用商店应用：概览 / 列表 / 详情 / 安装计划 / 安装。
+package store
+
+import (
+	"errors"
+	"strings"
+
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+
+	"github.com/gin-gonic/gin"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	storesvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
+)
+
+// Overview 商店概览。
+//
+// @Summary 应用市场总览
+// @Description 返回应用市场总览（仓库数、应用数、已安装数）
+// @Tags store
+// @Produce json
+// @Success 200 {object} response.Body{data=storesvc.StoreOverview} "操作成功"
+// @Router /store/overview [get]
+func (h *Handler) Overview(c *gin.Context) {
+	overview, err := h.svc.Overview()
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "读取商店概览失败")
+		return
+	}
+	response.OK(c, overview)
+}
+
+// Apps 应用列表。
+//
+// @Summary 应用列表
+// @Description 查询仓库内可用应用，支持按仓库与关键字筛选
+// @Tags store
+// @Produce json
+// @Param keyword query string false "关键字"
+// @Param repo query string false "仓库标识"
+// @Param cate query string false "分类"
+// @Param channel query string false "版本类型（stable / beta / dev）"
+// @Param arch query string false "仅返回支持该架构的应用（如 amd64 / arm64）"
+// @Param author query string false "按作者 / 团队名称精确筛选"
+// @Param upgradable query bool false "仅返回可升级的应用（已安装且商店版本更新）"
+// @Success 200 {object} response.Body{data=[]storesvc.StoreAppView} "操作成功"
+// @Router /store/apps [get]
+func (h *Handler) Apps(c *gin.Context) {
+	req := &storedata.AppQueryRequest{
+		Keyword:    c.Query("keyword"),
+		Category2:  c.Query("cate"),
+		Channel:    optQuery(c, "channel"),
+		Arch:       optQuery(c, "arch"),
+		Author:     optQuery(c, "author"),
+		Upgradable: optBoolQuery(c, "upgradable"),
+		Page:       atoi(c, "page"),
+		Size:       atoi(c, "size"),
+	}
+	req.Normalize()
+	rows, err := h.svc.Apps(req)
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询商店应用失败")
+		return
+	}
+	response.List(c, &response.ListParams{List: rows, Total: int64(len(rows)), Page: req.Page, Size: req.Size})
+}
+
+// AppDetail 应用详情。
+//
+// @Summary 应用详情
+// @Description 按 ID 查询应用详情（含参数与部署说明）
+// @Tags store
+// @Produce json
+// @Param id path int true "应用ID"
+// @Success 200 {object} response.Body{data=storesvc.StoreAppView} "操作成功"
+// @Router /store/apps/{id} [get]
+func (h *Handler) AppDetail(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	detail, err := h.svc.AppDetail(id)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "应用不存在")
+			return
+		}
+		response.ServerError(c, "读取应用详情失败")
+		return
+	}
+	response.OK(c, detail)
+}
+
+// AppPlan 预演安装计划（dry-run）。
+//
+// @Summary 应用部署计划
+// @Description 按 ID 生成应用部署计划（即将创建的资源与端口占用预览）
+// @Tags store
+// @Produce json
+// @Param id path int true "应用ID"
+// @Success 200 {object} response.Body{data=storesvc.StoreInstallPlan} "操作成功"
+// @Router /store/apps/{id}/plan [post]
+func (h *Handler) AppPlan(c *gin.Context) {
+	app, ok := h.appByID(c)
+	if !ok {
+		return
+	}
+	form := storesvc.StoreApplyForm{}
+	if err := c.ShouldBindJSON(&form); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	req := (&storesvc.StoreApplyForm{
+		Ident:         app.Ident,
+		Channel:       form.Channel,
+		Values:        form.Values,
+		Compose:       form.Compose,
+		Database:      form.Database,
+		CustomOptions: form.CustomOptions,
+		ExtraEnv:      form.ExtraEnv,
+	}).ToRequest()
+	plan, err := h.svc.BuildInstallPlan(app, req)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.OK(c, plan)
+}
+
+// AppApply 安装或升级应用。
+//
+// @Summary 部署应用
+// @Description 按 ID 部署应用（异步执行，返回执行结果）
+// @Tags store
+// @Produce json
+// @Param id path int true "应用ID"
+// @Success 200 {object} response.Body{data=storesvc.StoreApplyResult} "操作成功"
+// @Router /store/apps/{id}/apply [post]
+func (h *Handler) AppApply(c *gin.Context) {
+	app, ok := h.appByID(c)
+	if !ok {
+		return
+	}
+	form := storesvc.StoreApplyForm{}
+	if err := c.ShouldBindJSON(&form); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	req := (&storesvc.StoreApplyForm{
+		Ident:         app.Ident,
+		Channel:       form.Channel,
+		Values:        form.Values,
+		Execute:       form.Execute,
+		AutoStart:     form.AutoStart,
+		InstalledBy:   c.Query("operator"),
+		Compose:       form.Compose,
+		Database:      form.Database,
+		CustomOptions: form.CustomOptions,
+		ExtraEnv:      form.ExtraEnv,
+	}).ToRequest()
+	result, err := h.svc.ApplyStore(app, req)
+	if err != nil {
+		if result != nil && result.Logs != `` {
+			response.Error(c, 500, err.Error())
+			return
+		}
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.OK(c, result.ToApplyResult())
+}
+
+// appByID 解析并校验 id 参数对应的商店应用。
+func (h *Handler) appByID(c *gin.Context) (*storedata.App, bool) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return nil, false
+	}
+	app, err := h.svc.AppModel(id)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "应用不存在")
+			return nil, false
+		}
+		response.ServerError(c, "读取应用失败")
+		return nil, false
+	}
+	return app, true
+}
+
+// optQuery 读取可选的查询参数（空串返回 nil，便于仓储层跳过该筛选条件）
+func optQuery(c *gin.Context, key string) *string {
+	value := strings.TrimSpace(c.Query(key))
+	if value == `` {
+		return nil
+	}
+	return &value
+}
+
+// optBoolQuery 读取可选的布尔查询参数（"true" / "false"，其余视为未传）
+func optBoolQuery(c *gin.Context, key string) *bool {
+	value := strings.TrimSpace(c.Query(key))
+	switch strings.ToLower(value) {
+	case `true`:
+		out := true
+		return &out
+	case `false`:
+		out := false
+		return &out
+	default:
+		return nil
+	}
+}

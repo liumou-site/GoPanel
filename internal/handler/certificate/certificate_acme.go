@@ -1,0 +1,211 @@
+// 证书域 ACME 签发/续期、CA 下载与自动续签设置。
+package certificate
+
+import (
+	"errors"
+	"strings"
+
+	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
+)
+
+// IssueACME 云平台签发证书（ACME DNS-01）。
+//
+// @Summary ACME 自动签发证书
+// @Description 通过云平台 ACME（如 Let's Encrypt）自动签发证书
+// @Tags certificate
+// @Accept json
+// @Produce json
+// @Param body body certificate.payload true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/acme [post]
+func (h *Handler) IssueACME(c *gin.Context) {
+	in := &sslsvc.ACMEInput{}
+	if err := c.ShouldBindJSON(in); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if len(in.Domains) == 0 {
+		var raw struct {
+			DomainsText string `json:"domains_text"` // 换行分隔的域名列表（回读兼容旧前端）
+		}
+		_ = c.ShouldBindJSON(&raw)
+		in.Domains = splitDomains(raw.DomainsText)
+	}
+	view, err := h.svc.IssueACME(c.Request.Context(), in)
+	if err != nil {
+		switch {
+		case errors.Is(err, sslsvc.ErrNotFound), errors.Is(err, sslsvc.ErrDNSAccountRequired),
+			errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrConflict),
+			errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
+			response.BadRequest(c, acmeCertError(err))
+		default:
+			response.ServerError(c, "云平台签发失败: "+err.Error())
+		}
+		return
+	}
+	response.OK(c, view)
+}
+
+// RenewACME 续期云平台证书。
+//
+// @Summary ACME 续签证书
+// @Description 按 ID 通过 ACME 续签证书
+// @Tags certificate
+// @Produce json
+// @Param id path int true "证书ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/{id}/renew-acme [post]
+func (h *Handler) RenewACME(c *gin.Context) {
+	var req struct {
+		Domains string `json:"domains"` // 逗号分隔的证书域名（定位待续期证书）
+	}
+	_ = c.ShouldBindJSON(&req)
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	view, err := h.svc.RenewACME(c.Request.Context(), id, splitDomains(req.Domains))
+	if err != nil {
+		switch {
+		case errors.Is(err, sslsvc.ErrNotFound):
+			response.NotFound(c, certError(err))
+		case errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
+			response.BadRequest(c, acmeCertError(err))
+		default:
+			response.ServerError(c, "续期失败: "+err.Error())
+		}
+		return
+	}
+	response.OK(c, view)
+}
+
+// CADownload 下载私有 CA 根证书。
+//
+// @Summary 下载私有 CA 证书
+// @Description 下载面板私有 CA 根证书（PEM）
+// @Tags certificate
+// @Produce json
+// @Success 200 {object} string "操作成功"
+// @Router /certificate/ca [get]
+func (h *Handler) CADownload(c *gin.Context) {
+	pem, err := sslsvc.CACertPEM()
+	if err != nil {
+		response.ServerError(c, "读取私有 CA 根证书失败: "+err.Error())
+		return
+	}
+	c.Header(`Content-Disposition`, `attachment; filename="gopanel-ca.crt"`)
+	c.Data(200, `application/x-pem-file`, pem)
+}
+
+// CAs 支持的 ACME CA 列表。
+//
+// @Summary 私有 CA 列表
+// @Description 返回面板内所有私有 CA
+// @Tags certificate
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/cas [get]
+func (h *Handler) CAs(c *gin.Context) {
+	response.OK(c, certificatedata.CAListResult{List: certificatedata.CAs, Total: len(certificatedata.CAs)})
+}
+
+// RenewSettings 读取自动续签设置。
+//
+// @Summary 续签设置查询
+// @Description 查询证书自动续签设置
+// @Tags certificate
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/renew-settings [get]
+func (h *Handler) RenewSettings(c *gin.Context) {
+	response.OK(c, sslsvc.NewRenewSettingsView(sslsvc.RenewSettingsGet(), sslsvc.RenewNodeLabel()))
+}
+
+// RenewSettingsSave 保存自动续签设置（以当前值为基线，仅覆盖显式传入字段）。
+//
+// @Summary 保存续签设置
+// @Description 保存证书自动续签设置（开关与提前天数）
+// @Tags certificate
+// @Accept json
+// @Produce json
+// @Param body body sslsvc.RenewSettings true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/renew-settings [post]
+func (h *Handler) RenewSettingsSave(c *gin.Context) {
+	current := sslsvc.RenewSettingsGet()
+	settings := &sslsvc.RenewSettings{
+		Enabled:         current.Enabled,
+		BeforeDays:      current.BeforeDays,
+		RetryEnabled:    current.RetryEnabled,
+		IntervalMinutes: current.IntervalMinutes,
+	}
+	var req struct {
+		Enabled         *string `json:"enabled"`          // 自动续期总开关（on/off）
+		RetryEnabled    *string `json:"retry_enabled"`    // 失败自动重试开关（on/off）
+		BeforeDays      int     `json:"before_days"`      // 到期前多少天触发续期
+		IntervalMinutes int     `json:"interval_minutes"` // 重试间隔（分钟）
+	}
+	_ = c.ShouldBindJSON(&req)
+	if req.Enabled != nil {
+		settings.Enabled = parseSwitch(*req.Enabled)
+	}
+	if req.RetryEnabled != nil {
+		settings.RetryEnabled = parseSwitch(*req.RetryEnabled)
+	}
+	if req.BeforeDays != 0 {
+		settings.BeforeDays = req.BeforeDays
+	}
+	if req.IntervalMinutes > 0 {
+		settings.IntervalMinutes = req.IntervalMinutes
+	}
+	if settings.BeforeDays != sslsvc.RenewBefore3Days && settings.BeforeDays != sslsvc.RenewBefore7Days {
+		response.BadRequest(c, "续签节点仅支持到期前 3 天或 7 天")
+		return
+	}
+	saved, err := sslsvc.RenewSettingsUpdate(settings)
+	if err != nil {
+		response.ServerError(c, "保存自动续签设置失败: "+err.Error())
+		return
+	}
+	response.OK(c, sslsvc.NewRenewSettingsView(saved, sslsvc.RenewNodeLabel()))
+}
+
+// RenewCheck 立即执行一轮到期检查与续签。
+//
+// @Summary 手动触发续签检查
+// @Description 立即执行一次证书续签检查并返回结果
+// @Tags certificate
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/renew-check [post]
+func (h *Handler) RenewCheck(c *gin.Context) {
+	renewed := sslsvc.GlobalRenewer.RunOnce()
+	response.OK(c, certificatedata.RenewResult{Renewed: renewed, Label: sslsvc.RenewNodeLabel()})
+}
+
+// acmeCertError 云平台签发相关错误的统一提示。
+func acmeCertError(err error) string {
+	switch {
+	case errors.Is(err, sslsvc.ErrDNSAccountRequired):
+		return `请先在 DNS 页配置云平台 DNS 账号，并在证书上选择用于 DNS-01 验证的账号`
+	case errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
+		return `云平台签发仅支持域名（不支持 IP），请调整覆盖域名`
+	}
+	return err.Error()
+}
+
+// parseSwitch 解析开关值：兼容 on/off、true/false、1/0。
+func parseSwitch(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case `on`, `true`, `1`, `yes`:
+		return true
+	default:
+		return false
+	}
+}

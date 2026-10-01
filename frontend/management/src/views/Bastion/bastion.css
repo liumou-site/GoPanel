@@ -1,0 +1,55 @@
+/* 堡垒机 SSH 主机管理样式 */
+.bastion-alert {
+  margin-bottom: 16px;
+}
+
+.bastion-form-alert {
+  margin-bottom: 8px;
+}
+
+.bastion-toolbar {
+  margin-bottom: 16px;
+}
+
+.bastion-stat-card {
+  margin-bottom: 16px;
+}
+
+.bastion-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.bastion-tip {
+  margin: 0;
+  font-family: inherit;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.bastion-key-block {
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.12);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.bastion-import-summary {
+  margin: 12px 0 8px;
+}
+
+.bastion-export-summary {
+  margin: 12px 0 8px;
+}
+
+.bastion-export-tip {
+  margin: 12px 0 0;
+  color: rgba(127, 127, 127, 1);
+  font-size: 12px;
+}

@@ -1,0 +1,7 @@
+# .gvt/hook.toml — 钩子系统全局配置
+
+enabled = true
+gitignore_filter = true
+check_version_bump = false
+block_no_extension = true
+line_count_file_whitelist_file = "whitelist_files.txt"

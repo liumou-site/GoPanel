@@ -1,0 +1,8 @@
+/* 数据库管理页样式 */
+.database-toolbar {
+  margin-bottom: 12px;
+}
+
+.database-toolbar .ant-space {
+  flex-wrap: wrap;
+}

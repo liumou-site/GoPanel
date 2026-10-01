@@ -1,0 +1,215 @@
+// Package server 装配 gin 引擎：路由、中间件、启动与优雅退出。
+//
+// 替换对象：webcore 的 httpserver、echo、registry/route。
+// 选型：gin（gin-gonic/gin，用户指定）。
+package server
+
+import (
+	"io/fs"
+	"os"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/auth"
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	authhandler "cnb.cool/liumou.site/GoPanel/internal/handler/auth"
+	backuphandler "cnb.cool/liumou.site/GoPanel/internal/handler/backup"
+	bastionhandler "cnb.cool/liumou.site/GoPanel/internal/handler/bastion"
+	certificatehandler "cnb.cool/liumou.site/GoPanel/internal/handler/certificate"
+	configpathhandler "cnb.cool/liumou.site/GoPanel/internal/handler/configpath"
+	configsynchandler "cnb.cool/liumou.site/GoPanel/internal/handler/configsync"
+	corshandler "cnb.cool/liumou.site/GoPanel/internal/handler/cors"
+	cronhandler "cnb.cool/liumou.site/GoPanel/internal/handler/cron"
+	dashboardhandler "cnb.cool/liumou.site/GoPanel/internal/handler/dashboard"
+	databasehandler "cnb.cool/liumou.site/GoPanel/internal/handler/database"
+	dnsaccounthandler "cnb.cool/liumou.site/GoPanel/internal/handler/dnsaccount"
+	dnslinkhandler "cnb.cool/liumou.site/GoPanel/internal/handler/dnslink"
+	dockerhandler "cnb.cool/liumou.site/GoPanel/internal/handler/docker"
+	filehandler "cnb.cool/liumou.site/GoPanel/internal/handler/file"
+	firewallhandler "cnb.cool/liumou.site/GoPanel/internal/handler/firewall"
+	frontend "cnb.cool/liumou.site/GoPanel/internal/handler/frontend"
+	hostnodehandler "cnb.cool/liumou.site/GoPanel/internal/handler/hostnode"
+	ipwhitelisthandler "cnb.cool/liumou.site/GoPanel/internal/handler/ipwhitelist"
+	loginlockhandler "cnb.cool/liumou.site/GoPanel/internal/handler/loginlock"
+	porthandler "cnb.cool/liumou.site/GoPanel/internal/handler/port"
+	proxyhandler "cnb.cool/liumou.site/GoPanel/internal/handler/proxy"
+	safeentryhandler "cnb.cool/liumou.site/GoPanel/internal/handler/safeentry"
+	serviceshandler "cnb.cool/liumou.site/GoPanel/internal/handler/services"
+	settingshandler "cnb.cool/liumou.site/GoPanel/internal/handler/settings"
+	"cnb.cool/liumou.site/GoPanel/internal/handler/setup"
+	sshhandler "cnb.cool/liumou.site/GoPanel/internal/handler/ssh"
+	storehandler "cnb.cool/liumou.site/GoPanel/internal/handler/store"
+	sysinfohandler "cnb.cool/liumou.site/GoPanel/internal/handler/sysinfo"
+	upgradehandler "cnb.cool/liumou.site/GoPanel/internal/handler/upgrade"
+	upstreamhandler "cnb.cool/liumou.site/GoPanel/internal/handler/upstream"
+	userhandler "cnb.cool/liumou.site/GoPanel/internal/handler/user"
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	"cnb.cool/liumou.site/GoPanel/internal/middleware"
+	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
+	"cnb.cool/liumou.site/GoPanel/internal/requestid"
+	authsvc "cnb.cool/liumou.site/GoPanel/internal/service/auth"
+	bastionsvc "cnb.cool/liumou.site/GoPanel/internal/service/bastion"
+	dashboardsvc "cnb.cool/liumou.site/GoPanel/internal/service/dashboard"
+	dbsvc "cnb.cool/liumou.site/GoPanel/internal/service/database"
+	dnsaccountsvc "cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
+	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+	filesvc "cnb.cool/liumou.site/GoPanel/internal/service/file"
+	firewallsvc "cnb.cool/liumou.site/GoPanel/internal/service/firewall"
+	hostnodesvc "cnb.cool/liumou.site/GoPanel/internal/service/hostnode"
+	portsvc "cnb.cool/liumou.site/GoPanel/internal/service/port"
+	proxysvc "cnb.cool/liumou.site/GoPanel/internal/service/proxy"
+	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
+	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
+	storeSvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
+	configsyncsvc "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
+	sysinfosvc "cnb.cool/liumou.site/GoPanel/internal/service/sysinfo"
+	upgradesvc "cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
+	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
+	usersvc "cnb.cool/liumou.site/GoPanel/internal/service/user"
+)
+
+// Server 聚合 gin 引擎与共享依赖。
+type Server struct {
+	// Engine gin 路由引擎（挂载中间件与全部业务路由）
+	Engine *gin.Engine
+	// Sessions scs 会话管理器（登录态）
+	Sessions *auth.SessionManager
+	// Tokens Bearer 令牌管理器（与会话双通道鉴权）
+	Tokens *auth.TokenManager
+	// Assets SPA 资源文件系统（入口经 WithAssets 注入；nil 时前端路由 404）
+	Assets fs.FS
+	// TODO(阶段2/3)：Store、RBAC、平台能力在此挂接。
+}
+
+// New 创建 Server：装配中间件并注册基础路由。
+// opts 注入入口侧依赖（当前为 SPA 资源，见 frontend_assets.go）。
+func New(cfg *config.Config, opts ...Option) *Server {
+	if cfg.Sys.Env != "dev" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	e := gin.New()
+	// 信任代理配置：默认不信任任何代理头——X-Forwarded-For 可被任意伪造，
+	// 若信任它则 IP 白名单与登录失败锁定都能被伪造头绕过，ClientIP 一律
+	// 取对端地址；反向代理部署时通过 GOPANEL_TRUSTED_PROXIES 指定可信
+	// 代理网段（逗号分隔，如 127.0.0.1/32,10.0.0.0/8），仅这些代理写入的
+	// XFF 才会被采信。
+	if trusted := strings.TrimSpace(os.Getenv(`GOPANEL_TRUSTED_PROXIES`)); trusted != `` {
+		proxies := strings.Split(trusted, `,`)
+		for i := range proxies {
+			proxies[i] = strings.TrimSpace(proxies[i])
+		}
+		if err := e.SetTrustedProxies(proxies); err != nil {
+			logger.Warn(`GOPANEL_TRUSTED_PROXIES 配置非法，回退为不信任任何代理`, zap.Strings(`proxies`, proxies), zap.Error(err))
+			_ = e.SetTrustedProxies(nil)
+		}
+	} else if err := e.SetTrustedProxies(nil); err != nil {
+		logger.Warn(`设置不信任代理失败`, zap.Error(err))
+	}
+	// 访问日志与 panic 恢复走 zap 结构化输出（取代 gin 默认文本日志），
+	// 可按 request_id 与业务错误日志、响应信封互相关联
+	e.Use(middleware.AccessLog(), middleware.PanicRecovery())
+	// 安全响应头（nosniff / 防框架 / HSTS 等）
+	e.Use(middleware.SecureHeaders())
+	// 请求追踪：每个请求透传或生成 X-Request-ID（响应头回传 + 注入标准信封 request_id）
+	e.Use(requestid.Middleware())
+	e.Use(middleware.ErrorLog())
+	e.Use(middleware.CORS())
+
+	s := &Server{
+		Engine:   e,
+		Sessions: auth.NewSessionManager(cfg.Server.CookieSecure),
+		Tokens:   auth.NewTokenManager(auth.DefaultTokenTTL),
+	}
+	applyOptions(s, opts)
+	e.Use(middleware.Session(s.Sessions))
+	e.Use(middleware.IPWhitelist())
+
+	// 业务路由装配（按域注册，随迁移逐步增加）
+	// 用户仓储单例：登录（service/auth）、安装（service/setup）与本域 service 共用，
+	// 保证会话/安装/改密走同一份数据访问（ISSUE #213）
+	users := user.New()
+	usersSvc := usersvc.New(users)
+	authH := authhandler.New(authhandler.NewParams{
+		Login: authsvc.NewLogin(users), Session: s.Sessions, Tokens: s.Tokens,
+		Captcha: auth.NewCaptcha(), Setup: setupsvc.New(users), Cfg: cfg,
+	})
+	// 安全入口中间件：启用时除白名单（/api/auth/entry、/api/auth/safe-entry-guide）外，
+	// 所有 /api 请求必须携带 EntranceCode 头 / SecurityEntrance Cookie（base64），
+	// 不一致直接 401 拦截（不暴露实际入口路径）
+	api := e.Group(`/api`, middleware.EntranceGuard())
+	authH.Register(api)
+
+	// 安装向导（公开接口：/api/setup/state、/api/setup/admin）
+	// 与前端 client.ts 的 baseURL(/api) 对齐；ISSUE #161 前注册在裸 /setup 下，
+	// 导致前端 POST /api/setup/admin 全部 404。
+	setupH := setup.New(setupsvc.New(users))
+	setupH.Register(api)
+	// 安装进度轮询（前端 Setup 向导在提交管理员后轮询 /api/progress）
+	api.GET(`/progress`, setupH.Progress)
+
+	// 登录态业务域（随迁移逐步增加）
+	authed := e.Group(`/api`, middleware.AuthRequired(s.Sessions, s.Tokens))
+	// 当前登录用户信息（新前端 getCurrentUser 依赖）
+	userhandler.New(usersSvc).Register(authed.Group(`/user`))
+	// 首页资源统计（新前端 manager/dashboard 首页依赖）
+	dashboardhandler.New(dashboardsvc.New()).Register(authed.Group(`/dashboard`))
+	// 安全入口管理（新前端 manager/safe_entry 页面依赖）
+	safeentryhandler.New().Register(authed.Group(`/manager/safe_entry`))
+	upstreamH := upstreamhandler.New(upsvc.New())
+	upstreamH.Register(authed.Group(`/upstream`))
+	proxyH := proxyhandler.New(proxysvc.New())
+	proxyH.Register(authed.Group(`/proxy`))
+	hostnodeH := hostnodehandler.New(hostnodesvc.New())
+	hostnodeH.Register(authed.Group(`/hostnode`))
+	hostnodesvc.New().StartMonitor()
+	certificateH := certificatehandler.New(sslsvc.NewService())
+	certificateH.Register(authed.Group(`/certificate`))
+	sslsvc.StartRenewer()
+	sshhandler.New().Register(authed.Group(`/ssh`))
+	dnsH := dnsaccounthandler.New(dnsaccountsvc.NewService())
+	dnsH.Register(authed.Group(`/dnsaccount`))
+	storehandler.New(storeSvc.StoreSvc).Register(authed.Group(`/store`))
+	firewallhandler.New(firewallsvc.FirewallSvc).Register(authed.Group(`/firewall`))
+	porthandler.New(portsvc.PortSvc).Register(authed.Group(`/port`))
+	sysinfohandler.New(sysinfosvc.SysInfoSvc).Register(authed.Group(`/system`))
+	// 全量数据导出/导入（data/ + config/config.toml 打包 ZIP，跨机迁移/恢复）
+	backuphandler.New().Register(authed.Group(`/backup`))
+	upgradehandler.New(upgradesvc.UpgradeSvc).Register(authed.Group(`/upgrade`))
+	bastionH := bastionhandler.New(bastionsvc.BastionSvc)
+	bastionH.Register(authed.Group(`/bastion`))
+	// 堡垒机启动初始化：主密钥就绪（缺失则生成随机密钥文件）+ 清理残留在线会话
+	bastionsvc.BastionBootstrap()
+	// WebSocket 终端免 Bearer 登录（浏览器 WS 无法携带 Authorization 头），
+	// 由一次性短时效票据鉴权；仍置于 EntranceGuard 之后维持安全入口约束
+	bastionH.RegisterPublic(api.Group(`/bastion`))
+	corshandler.New().Register(authed.Group(`/cors`))
+	loginlockhandler.New().Register(authed.Group(`/login-lock`))
+	configpathhandler.New().Register(authed.Group(`/config-path`))
+	configsynchandler.New(configsyncsvc.ConfigSyncSvc).Register(authed.Group(`/config-sync`))
+	ipwhitelisthandler.New().Register(authed.Group(`/ip-whitelist`))
+	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
+	dnslinkhandler.New().Register(authed.Group(`/manager/dns`))
+	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）
+	dockerhandler.New(dockersvc.Svc).Register(authed.Group(`/manager/docker`))
+	// 容器 WebSocket 终端（浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；
+	// 仍置于 EntranceGuard 之后维持安全入口约束）
+	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
+	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
+	cronhandler.New().Register(authed.Group(`/cron`))
+	// 文件管理（新前端 manager/file 页面依赖：浏览/读写/上传下载/压缩解压/权限）
+	filehandler.New(filesvc.Svc).Register(authed.Group(`/manager/file`))
+	// 系统服务管理（新前端 manager/services 页面依赖：nginx/caddy 等服务状态与生命周期）
+	serviceshandler.New().Register(authed.Group(`/manager/services`))
+	// 系统设置（新前端 manager/settings 页面依赖：当前提供自定义 DNS 设置组）
+	settingshandler.New().Register(authed.Group(`/manager/settings`))
+	// 数据库管理（新前端 manager/database 页面依赖：实例/库/账号/授权/备份恢复）
+	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
+
+	e.GET("/healthz", healthz)
+	e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
+	return s
+}
+
+// 服务启动与优雅退出见 server_run.go。

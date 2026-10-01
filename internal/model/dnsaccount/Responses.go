@@ -1,0 +1,23 @@
+// Responses.go 云平台 DNS 账号域的读操作响应体（出参）。
+package dnsaccount
+
+// ProviderView DNS 厂商元信息（前端表单按厂商渲染不同字段）。
+type ProviderView struct {
+	Value         string `json:"value"`           // 档位
+	Label         string `json:"label"`           // 展示名
+	NeedAccessKey bool   `json:"need_access_key"` // 需要AccessKey
+	NeedSecret    bool   `json:"need_secret"`     // 需要Secret
+	NeedToken     bool   `json:"need_token"`      // 需要Token
+	NeedRegion    bool   `json:"need_region"`     // 需要地域
+	AccessKeyHint string `json:"access_key_hint"` // AccessKey提示
+	SecretHint    string `json:"secret_hint"`     // Secret提示
+	TokenHint     string `json:"token_hint"`      // Token提示
+	RegionHint    string `json:"region_hint"`     // 地域提示
+}
+
+// ProvidersResult DNS 服务商列表响应（GET /dnsaccount/providers）。
+type ProvidersResult struct {
+	List          []*ProviderView     `json:"list"`           // 列表
+	Total         int                 `json:"total"`          // 总计
+	CertProviders []*CertProviderItem `json:"cert_providers"` // 证书平台列表
+}

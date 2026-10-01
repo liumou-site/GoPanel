@@ -1,0 +1,142 @@
+// Package bootstrap 在服务启动最早期注入构建期信息。
+//
+// 存在意义：构建期版本号（ldflags -X）与运行期环境变量分属两处，
+// 而「检查更新」「程序信息」等模块需要在读取配置之前就拿到它们。
+// 本包只做「读构建期变量 / 环境变量 → 交给消费者」的转发，不持有业务状态。
+package bootstrap
+
+import (
+	"os"
+	"strings"
+
+	"cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
+)
+
+// Info 构建期注入的信息（由镜像构建的 ldflags -X 写入，见 Dockerfile.backend）。
+// 必须是变量（不能是常量）才能被 -X 覆盖；包路径为
+// cnb.cool/liumou.site/GoPanel/internal/bootstrap.build。
+type Info struct {
+	Version   string // 版本号（tag 名或分支名）
+	Commit    string // 提交哈希
+	BuildTime string // 构建时间（RFC3339）
+	BuildDate string // 构建日期（RFC3339 或 YYYY-MM-DD），开发通道按时间判断新构建用
+	Package   string // 发行包标识 free / pro
+}
+
+// build 构建期信息。版本号默认取 gvt 版本集合管理的值（.gvt/version/backend.toml
+// 指向本文件的 Version 字段，由 gvt bump 提升、gvt release 打 tag 发布）。
+//
+// ⚠️ 本结构体**只作为默认值与版本集合的锚点**，不是 ldflags 的注入目标：
+// `-X` 只能改写包级**字符串变量**，`-X pkg.Struct.Field=…` 会被 go 静默忽略
+// （曾按 Build.BuildTime 写过，实际从未生效，运行时一直靠 GOPANEL_* 环境变量兜底）。
+// 真正的注入目标是下面的 buildVersion / buildCommit / buildTime / buildDate /
+// buildPackage 包级变量。
+var build = Info{
+	Version:   "0.1.0",
+	Commit:    "unknown",
+	BuildTime: "unknown",
+	BuildDate: "unknown",
+	Package:   "free",
+}
+
+// 构建期注入目标（ldflags -X 写入）。
+// ⚠️ 必须是包级字符串变量且**以字符串字面量初始化** —— go 的 -X 只会改写
+// 「字面量初始化的字符串变量」，写成 `buildVersion = build.Version` 一样会被忽略。
+// 因此默认值写死在此，与上面的 build 结构体保持一致（build 仍是 gvt 锚点）。
+var (
+	buildVersion = "0.1.0"
+	buildCommit  = "unknown"
+	buildTime    = "unknown"
+	buildDate    = "unknown"
+	buildPackage = "free"
+)
+
+// defaults 编译期引用 build 结构体，确保 gvt 版本锚点不会被当作死代码移除；
+// 同时约定「注入变量默认值 == build 结构体字段值」这一不变量（由单测守卫）。
+var defaults = build
+
+// 环境变量：构建期信息可在运行期被显式覆盖（容器/编排按需调整）
+const (
+	// EnvVersion 覆盖版本号（同时是 -version 的真值开关，见 config.EnvVersion）
+	EnvVersion = "GOPANEL_VERSION"
+	// EnvCommit 覆盖提交哈希
+	EnvCommit = "GOPANEL_COMMIT"
+	// EnvBuildTime 覆盖构建时间
+	EnvBuildTime = "GOPANEL_BUILD_TIME"
+	// EnvBuildDate 覆盖构建日期（开发通道按发布时间判断新构建的基准）
+	EnvBuildDate = "GOPANEL_BUILD_DATE"
+	// EnvPackage 覆盖发行包标识 free / pro
+	EnvPackage = "GOPANEL_PACKAGE"
+)
+
+// Apply 把构建期信息注入消费者（当前为 upgrade 模块）。
+// 环境变量优先于构建期注入值，便于容器内不重新编译即可调整显示版本。
+func Apply() {
+	upgrade.SetBuildInfo(Version(), Package(), BuildDate())
+}
+
+// Snapshot 返回构建期信息快照（供自检日志与程序信息使用）。
+func Snapshot() Info {
+	return Info{
+		Version:   Version(),
+		Commit:    Commit(),
+		BuildTime: BuildTime(),
+		BuildDate: BuildDate(),
+		Package:   Package(),
+	}
+}
+
+// Version 当前版本号（环境变量 > 构建期注入）
+func Version() string {
+	if value := strings.TrimSpace(os.Getenv(EnvVersion)); value != "" {
+		return value
+	}
+	return buildVersion
+}
+
+// Commit 当前提交哈希（环境变量 > 构建期注入）
+func Commit() string {
+	if value := strings.TrimSpace(os.Getenv(EnvCommit)); value != "" {
+		return value
+	}
+	return buildCommit
+}
+
+// BuildTime 构建时间（环境变量 > 构建期注入）
+func BuildTime() string {
+	if value := strings.TrimSpace(os.Getenv(EnvBuildTime)); value != "" {
+		return value
+	}
+	return buildTime
+}
+
+// BuildDate 构建日期（环境变量 > 构建期注入 > 从 BuildTime 取日期部分）。
+//
+// 三级回退让「未注入 BuildDate 的老构建」也能参与开发通道的时间比较：
+// 本次改动之前的二进制没有该字段，只能从已有的 BuildTime 里取日期部分。
+func BuildDate() string {
+	if value := strings.TrimSpace(os.Getenv(EnvBuildDate)); value != "" && value != "unknown" {
+		return value
+	}
+	if value := strings.TrimSpace(buildDate); value != "" && value != "unknown" {
+		return value
+	}
+	return dateOf(BuildTime())
+}
+
+// dateOf 取时间字符串的日期部分（YYYY-MM-DD）；无法识别时原样返回
+func dateOf(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) >= len("2006-01-02") {
+		return value[:len("2006-01-02")]
+	}
+	return value
+}
+
+// Package 发行包标识（环境变量 > 构建期注入 > free）
+func Package() string {
+	if value := strings.TrimSpace(os.Getenv(EnvPackage)); value != "" {
+		return value
+	}
+	return buildPackage
+}

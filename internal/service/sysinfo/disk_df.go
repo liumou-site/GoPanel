@@ -1,0 +1,151 @@
+package sysinfo
+
+import (
+	"sort"
+	"strings"
+)
+
+// dfDisks 解析 df -P -k 输出（列：设备 总块数 已用 可用 使用率 挂载点）
+//
+// 说明：df 的默认列表会因设备不同而变化（容器/bind 挂载下经常出现同一
+// 文件系统挂着多个路径、或 tmpfs 等虚拟设备），因此这里先解析全部行，
+// 再统一过滤并去重，保证仪表盘展示的是「真实磁盘」。
+func dfDisks() []Disk {
+	if !commandExists(`df`) {
+		return nil
+	}
+	raw := output(`df`, `-P`, `-k`)
+	if raw == `` {
+		return nil
+	}
+	all := parseDF(raw)
+	if len(all) == 0 {
+		return nil
+	}
+	return refineDisks(fillFSType(all))
+}
+
+// parseDF 逐行解析 df 输出（跳过表头与格式不合法的行）
+func parseDF(raw string) []Disk {
+	lines := strings.Split(raw, "\n")
+	result := make([]Disk, 0, len(lines))
+	for i, line := range lines {
+		if i == 0 || strings.TrimSpace(line) == `` {
+			continue // 表头 / 空行
+		}
+		fields := splitFields(line)
+		if len(fields) < 6 {
+			continue // 设备名含空格时 df 会折行，直接跳过
+		}
+		total := parseUint(fields[1]) * 1024
+		if total == 0 {
+			continue
+		}
+		used := parseUint(fields[2]) * 1024
+		free := parseUint(fields[3]) * 1024
+		result = append(result, Disk{
+			Device:    fields[0],
+			Mount:     strings.Join(fields[5:], ` `),
+			Total:     total,
+			Used:      used,
+			Free:      free,
+			Percent:   percent(used, total),
+			Available: true,
+		})
+	}
+	return result
+}
+
+// fillFSType 依据挂载点补齐文件系统类型（df 的可移植输出不含该列）
+func fillFSType(disks []Disk) []Disk {
+	if len(disks) == 0 {
+		return disks
+	}
+	types := make(map[string]string, 8)
+	for _, mount := range listMounts() {
+		types[mount.Mount] = mount.FSType
+	}
+	for i := range disks {
+		disks[i].FSType = types[disks[i].Mount]
+	}
+	return disks
+}
+
+// maxDiskRows 仪表盘最多展示的磁盘条目数（避免挂载点过多时列表过长）
+const maxDiskRows = 10
+
+// refineDisks 过滤虚拟文件系统与容器 bind 挂载，按真实设备去重，
+// 最后按容量倒序截断（仪表盘只需展示容量最大的若干条）。
+//
+// 之所以按设备去重：容器中同一块磁盘常被 bind 到多个路径
+// （/etc/hosts、/etc/resolv.conf 等），全量展示既冗余又干扰判断。
+func refineDisks(disks []Disk) []Disk {
+	roots := realMountPoints()
+	byDevice := make(map[string]Disk, len(disks))
+	order := make([]string, 0, len(disks))
+	for _, disk := range disks {
+		if !keepFilesystem(disk.Device, disk.FSType) || !isMountPoint(disk.Mount, roots) {
+			continue
+		}
+		// 优先保留 /proc/mounts 中的真实挂载点，bind 挂载仅作备选
+		isRoot := roots[disk.Mount]
+		prev, exists := byDevice[disk.Device]
+		if !exists {
+			byDevice[disk.Device] = prepareDisk(disk, isRoot)
+			order = append(order, disk.Device)
+			continue
+		}
+		if betterMount(disk, prev, isRoot) {
+			byDevice[disk.Device] = prepareDisk(disk, isRoot)
+		}
+	}
+	result := make([]Disk, 0, len(order))
+	for _, device := range order {
+		result = append(result, byDevice[device])
+	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].Total > result[j].Total
+	})
+	if len(result) > maxDiskRows {
+		result = result[:maxDiskRows]
+	}
+	return result
+}
+
+// prepareDisk 记录该条目是否为真实挂载点（内部标记，不参与 JSON 输出）
+func prepareDisk(disk Disk, isRoot bool) Disk {
+	disk.RealMount = isRoot
+	return disk
+}
+
+// betterMount 判断新条目是否比已选条目更能代表该设备
+func betterMount(cur, prev Disk, curRoot bool) bool {
+	if curRoot != prev.RealMount {
+		return curRoot // 真实挂载点优先于 bind 挂载
+	}
+	return len(cur.Mount) < len(prev.Mount) // 同级别时取路径更短者（更接近挂载根）
+}
+
+// realMountPoints 返回 /proc/mounts 中真实文件系统的挂载点集合
+func realMountPoints() map[string]bool {
+	roots := make(map[string]bool, 8)
+	for _, mount := range listMounts() {
+		roots[mount.Mount] = true
+	}
+	return roots
+}
+
+// isMountPoint 判定挂载点是否为目录形态。
+//
+// 判定顺序：/proc/mounts 已知的真实挂载点直接通过（容器内 bind 挂载的
+// 单文件如 /etc/hosts 不在其中，会被过滤）；未知路径回退到文件系统探测，
+// 目录视为挂载点、文件与不存在的路径排除（后者多为单文件 bind 挂载）。
+func isMountPoint(mount string, roots map[string]bool) bool {
+	if mount == `` || !strings.HasPrefix(mount, `/`) {
+		return false
+	}
+	if roots[mount] {
+		return true
+	}
+	return isDir(mount)
+}

@@ -1,0 +1,132 @@
+// model.go 上游域的落库实体与领域方法。
+//
+// 后端节点是唯一事实来源：所有节点统一存放在 Node 中，
+// 组上不再保留 address/port 这类「单节点兼容字段」，
+// 因此「上游 → dial 列表」只有一种表达方式。
+package upstream
+
+import (
+	"net"
+	"strconv"
+	"strings"
+)
+
+// Upstream 上游资产（负载均衡组）。
+//
+// 后端节点是唯一事实来源：所有节点统一存放在 Node 中，
+// 组上不再保留 address/port 这类"单节点兼容字段"，
+// 因此"上游 → dial 列表"只有一种表达方式。
+type Upstream struct {
+	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                           // 主键ID
+	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                       // 上游组名称
+	Protocol    string `gorm:"column:protocol;size:10" json:"protocol" xml:"protocol"`            // 后端协议（http/https/grpc/tcp）
+	Weight      int    `gorm:"column:weight" json:"weight" xml:"weight"`                          // 默认权重
+	MaxFails    int    `gorm:"column:max_fails" json:"max_fails" xml:"max_fails"`                 // 最大失败次数
+	FailTimeout int    `gorm:"column:fail_timeout" json:"fail_timeout" xml:"fail_timeout"`        // 失败超时时间（秒）
+	HealthCheck string `gorm:"column:health_check;size:5" json:"health_check" xml:"health_check"` // 是否启用健康检查（on/off）
+	HealthPath  string `gorm:"column:health_path;size:200" json:"health_path" xml:"health_path"`  // 健康检查路径
+	Status      string `gorm:"column:status;size:10" json:"status" xml:"status"`                  // 状态（enabled/disabled）
+	Online      string `gorm:"column:online;size:5" json:"online" xml:"online"`                   // 整体在线状态（on/off/unknown）
+	LastCheckAt uint   `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"`     // 最近健康检查时间（Unix 秒）
+	Remark      string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                 // 备注
+	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                       // 创建时间（Unix 秒）
+	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                       // 更新时间（Unix 秒）
+}
+
+// TableName 表名
+func (Upstream) TableName() string { return `upstream` }
+
+// ApplyDefaults 新建时的业务默认值规范化
+func (m *Upstream) ApplyDefaults() {
+	if len(m.Protocol) == 0 {
+		m.Protocol = `http`
+	}
+	if m.Weight == 0 {
+		m.Weight = 1
+	}
+	if m.MaxFails == 0 {
+		m.MaxFails = 3
+	}
+	if m.FailTimeout == 0 {
+		m.FailTimeout = 10
+	}
+	if len(m.HealthCheck) == 0 {
+		m.HealthCheck = `off`
+	}
+	if len(m.HealthPath) == 0 {
+		m.HealthPath = `/`
+	}
+	if len(m.Status) == 0 {
+		m.Status = `enabled`
+	}
+	if len(m.Online) == 0 {
+		m.Online = `off`
+	}
+}
+
+// Node 上游后端节点。
+// 一个上游（负载均衡组）可包含多个节点，扫描器按节点做健康检查。
+type Node struct {
+	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                       // 主键ID
+	UpstreamId  uint   `gorm:"column:upstream_id;index" json:"upstream_id" xml:"upstream_id"` // 所属上游组ID
+	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                   // 节点名称
+	Address     string `gorm:"column:address;size:100" json:"address" xml:"address"`          // 节点地址（IP 或域名）
+	Port        int    `gorm:"column:port" json:"port" xml:"port"`                            // 节点端口
+	Weight      int    `gorm:"column:weight" json:"weight" xml:"weight"`                      // 权重
+	MaxFails    int    `gorm:"column:max_fails" json:"max_fails" xml:"max_fails"`             // 最大失败次数
+	FailTimeout int    `gorm:"column:fail_timeout" json:"fail_timeout" xml:"fail_timeout"`    // 失败超时时间（秒）
+	Backup      string `gorm:"column:backup;size:5" json:"backup" xml:"backup"`               // 是否备用节点（on/off）
+	Status      string `gorm:"column:status;size:10" json:"status" xml:"status"`              // 状态（enabled/disabled）
+	Online      string `gorm:"column:online;size:5" json:"online" xml:"online"`               // 在线状态（on/off/unknown）
+	LastCheckAt uint   `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"` // 最近健康检查时间（Unix 秒）
+	Created     uint   `gorm:"column:created" json:"-" xml:"-"`                               // 创建时间（json:- 不输出）
+	Updated     uint   `gorm:"column:updated" json:"-" xml:"-"`                               // 更新时间（json:- 不输出）
+}
+
+// TableName 表名
+func (Node) TableName() string { return `upstream_node` }
+
+// ApplyDefaults 新建节点时的业务默认值规范化
+func (m *Node) ApplyDefaults() {
+	if m.Weight == 0 {
+		m.Weight = 1
+	}
+	if m.MaxFails == 0 {
+		m.MaxFails = 3
+	}
+	if m.FailTimeout == 0 {
+		m.FailTimeout = 10
+	}
+	if len(m.Backup) == 0 {
+		m.Backup = `off`
+	}
+	if len(m.Status) == 0 {
+		m.Status = `enabled`
+	}
+	if len(m.Online) == 0 {
+		m.Online = `off`
+	}
+}
+
+// Dial 节点的 host:port 形式地址（上游渲染与展示的统一出口）
+func (m *Node) Dial() string {
+	return formatDial(m.Address, m.Port)
+}
+
+// formatDial 拼装 host:port（host 已带端口时原样返回；IPv6 自动加方括号）
+func formatDial(address string, port int) string {
+	address = strings.TrimSpace(address)
+	if address == `` {
+		return ``
+	}
+	if _, _, err := net.SplitHostPort(address); err == nil {
+		return address
+	}
+	if strings.HasPrefix(address, `unix:`) || strings.HasPrefix(address, `$`) {
+		return address
+	}
+	if port <= 0 {
+		return address
+	}
+	return net.JoinHostPort(address, strconv.Itoa(port))
+}

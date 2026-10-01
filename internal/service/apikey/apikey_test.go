@@ -1,0 +1,87 @@
+package apikey
+
+import "testing"
+
+func TestValidateWhitelist(t *testing.T) {
+	// 空白名单：拒绝（每个 Key 必须绑定来源限制）
+	if err := ValidateWhitelist(nil); err == nil {
+		t.Fatalf(`空白名单应报错`)
+	}
+	// 任意地址：拒绝
+	for _, bad := range []string{`0.0.0.0/0`, `::/0`, `0.0.0.0`, `::`} {
+		if err := ValidateWhitelist([]string{bad}); err == nil {
+			t.Fatalf(`%s 应被拒绝（等价于不限制来源）`, bad)
+		}
+	}
+	// 非法格式：拒绝
+	for _, bad := range []string{`abc`, `1.2.3.4/33`, `1.2.3.999`, `10.0.0.0/8 extra`} {
+		if err := ValidateWhitelist([]string{bad}); err == nil {
+			t.Fatalf(`%s 应被拒绝（非法格式）`, bad)
+		}
+	}
+	// 合法列表：单 IP 与 CIDR 混合
+	if err := ValidateWhitelist([]string{`192.168.1.10`, `10.0.0.0/8`, `fd00::5`}); err != nil {
+		t.Fatalf(`合法白名单不应报错: %v`, err)
+	}
+}
+
+func TestIPAllowed(t *testing.T) {
+	list := []string{`192.168.1.10`, `10.0.0.0/8`}
+	cases := map[string]bool{
+		`192.168.1.10`: true,  // 精确命中
+		`192.168.1.11`: false, // 未命中
+		`10.20.30.40`:  true,  // CIDR 命中
+		`11.0.0.1`:     false, // CIDR 未命中
+		`not-an-ip`:    false, // 客户端 IP 非法
+	}
+	for ip, want := range cases {
+		if got := ipAllowed(list, ip); got != want {
+			t.Fatalf(`ipAllowed(%s) = %v, 期望 %v`, ip, got, want)
+		}
+	}
+}
+
+func TestVerifyRequiresEnabledKeyAndWhitelist(t *testing.T) {
+	mu.Lock()
+	cache = &state{
+		Enabled: true,
+		Keys: []Key{{
+			ID: `k1`, Key: KeyPrefix + `secret`, Enabled: true,
+			Whitelist: []string{`192.168.1.10`}, CreatedBy: `1`,
+		}},
+	}
+	mu.Unlock()
+
+	if _, ok := Verify(KeyPrefix+`secret`, `192.168.1.10`); !ok {
+		t.Fatalf(`命中白名单的启用 Key 应通过`)
+	}
+	if _, ok := Verify(KeyPrefix+`secret`, `1.2.3.4`); ok {
+		t.Fatalf(`白名单外的 IP 不应通过`)
+	}
+	if _, ok := Verify(KeyPrefix+`other`, `192.168.1.10`); ok {
+		t.Fatalf(`不存在的 Key 不应通过`)
+	}
+
+	// 总开关关闭：全部拒绝
+	mu.Lock()
+	cache = &state{Enabled: false, Keys: cache.Keys}
+	mu.Unlock()
+	if _, ok := Verify(KeyPrefix+`secret`, `192.168.1.10`); ok {
+		t.Fatalf(`总开关关闭时不应通过`)
+	}
+
+	// Key 停用：拒绝
+	mu.Lock()
+	cache = &state{Enabled: true, Keys: []Key{{ID: `k1`, Key: KeyPrefix + `secret`, Enabled: false, Whitelist: []string{`192.168.1.10`}}}}
+	mu.Unlock()
+	if _, ok := Verify(KeyPrefix+`secret`, `192.168.1.10`); ok {
+		t.Fatalf(`停用的 Key 不应通过`)
+	}
+}
+
+func TestNormalizeWhitelistDedupes(t *testing.T) {
+	got := normalizeWhitelist([]string{` 1.2.3.4 `, `1.2.3.4`, ``, `10.0.0.0/8`})
+	if len(got) != 2 || got[0] != `1.2.3.4` || got[1] != `10.0.0.0/8` {
+		t.Fatalf(`去重结果不符: %v`, got)
+	}
+}

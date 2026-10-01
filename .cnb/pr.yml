@@ -1,0 +1,66 @@
+# ============================================================
+#  PR 校验：**已停用**（2026-09-22，ISSUE #195）
+#
+#  ⚠️ 本文件保留作「随时可恢复」的注释引用，**不再被 .cnb.yml include**
+#     （见 .cnb.yml 末尾的 include 清单，那一行已被注释）。
+#     因此 pull_request 事件不再触发任何流水线，PR 不占用构建核时。
+#
+#  停用原因：PR 门禁跑在平台构建机（云原生构建 CPU），
+#     按「节点规格 × 运行时长」计入核时；社区版 160 核时/月，超出计费。
+#     日常 PR 数量大时，门禁本身就是一笔固定开销（评估见 ISSUE #195）。
+#
+#  ── 恢复方式 ────────────────────────────────────────────────
+#   1. 把本文件改回 `.cnb.yml` 的 include 清单（去掉那一行的 `#`）；
+#   2. 恢复本文件顶部的 `"**": pull_request:` 段（下面 `# >>> PR-CHECK-ORIGINAL-BEGIN`
+#      与 `# <<< PR-CHECK-ORIGINAL-END` 之间的内容即原配置，**去掉每行行首的
+#      `# ` 前缀**即可，整段搬回）；
+#   3. 同步恢复 scripts/cnb/check-pr-branch-safeguards.sh（内含同一段基线）；
+#   4. 若自托管节点也要跑 PR 门禁，按上下文里的方案 B 改（去 docker.image/services，
+#      指到 runner.namespace/tags，并把门禁改成「引擎优先」）。
+#
+#  ── 原配置（含说明，勿删）────────────────────────────────────
+#   PR 事件取「预合并后」代码，只做工程门禁（后端 vet + 单文件行数，
+#   前端类型检查 + lint），不构建镜像、不推送任何制品。
+#
+#   门禁 stage 定义见 .cnb/checks.yml；构建环境在下面 job 里声明为
+#   golang 工具链（lint-check，docker.image）+ node 由 stage 内 npm 安装 pnpm 提供，
+#   不依赖 runner 宿主机工具链。
+#
+#   ⚠️ `services: [docker]` 需要节点开启 useDocker（平台级 Docker 环境）：
+#      本仓库 PR 走平台构建机（自带 docker）与根组织自托管节点（已开 useDocker），
+#      两者都能让 job 跑在容器环境里。
+#
+#   本 stage 只跑门禁、不构建镜像，但 `docker.image: golang:1.26` 是 YAML 静态字段
+#   （变量在引用之前不能被展开），所以这里仍是官方简名，由平台构建机解析；
+#   真正的「基础镜像地址」在 Dockerfile 与构建命令侧
+#   （见 .cnb/env.yml 的 .images-cn.build 与 scripts/cnb/image-env.sh）。
+# ============================================================
+
+# === 触发：任意分支的 pull_request ===
+# "**":
+#   pull_request:
+#     - name: pr-check
+#       # 国内镜像加速（.cnb/env.yml 的 .env-cn.pr），必须在下载依赖之前生效
+#       env: !reference [.env-cn, pr]
+#       # 平台级容器构建环境：与 .cnb/checks.yml 的 stage 期望一致
+#       docker:
+#         image: golang:1.26
+#       services:
+#         - docker
+#       stages:
+#         - !reference [.lint-check-cnb]
+#         - !reference [.lint-frontend-cnb]
+#         - !reference [.check-posix-sh-cnb]
+#         - !reference [.check-dev-multistage-cnb]
+#         - !reference [.check-dockerfile-from-args-cnb]
+#         - !reference [.check-mirror-coverage-cnb]
+#         # PR 分支外围改动安全门禁（只读：触发条件 / 落点 / 门禁强度不可被 PR 分支改动）
+#         - !reference [.check-pr-branch-safeguards-cnb]
+#       （2026-09-30 起 .check-base-images-cnb 已随「移除镜像制作」从 .cnb/checks.yml 删除）
+# <<< PR-CHECK-ORIGINAL-END（恢复时：把上面这段的行首 '# ' 去掉，
+#     并删掉本行，即可还原成可被 .cnb.yml include 的原配置）
+
+# 空映射占位：本文件当前「无运行时配置」（PR 线已停用）。
+# 保留它是为了让 YAML 单文件解析/校验仍得到 object（不是 None），
+# 同时明确「这里什么都不会执行」。
+{}

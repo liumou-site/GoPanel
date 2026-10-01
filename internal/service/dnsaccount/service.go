@@ -1,0 +1,156 @@
+// Package dnsaccount 云平台 DNS 账号（厂商凭据）托管。
+//
+// 解决的问题：此前与 DNS 相关的凭据只有 dns-go 的两个环境变量，既不能在 Web 上配置，
+// 也没有多厂商（阿里云 / DNSPod / Cloudflare / 华为云 …）凭据管理能力。
+// 本包提供数据表 + 加密存储 + 启停管理的账号托管，作为 ACME DNS-01
+// 自动签发与 DDNS 记录更新的凭据来源。
+//
+// 安全约定（与堡垒机凭据一致）：
+//   - AccessKey Secret / API Token 经 AES-GCM 加密后落库，库中无明文；
+//   - 接口只回传「是否已配置 / 脱敏前缀」，绝不回传明文；
+//   - 编辑时留空表示沿用原值。
+package dnsaccount
+
+import (
+	"errors"
+	"strings"
+
+	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+)
+
+// 业务错误哨兵
+var (
+	// ErrNotFound 账号不存在
+	ErrNotFound = errors.New(`DNS 账号不存在`)
+	// ErrInvalidInput 入参不合法
+	ErrInvalidInput = errors.New(`参数不合法`)
+	// ErrConflict 账号名称重复
+	ErrConflict = errors.New(`DNS 账号名称已存在`)
+	// ErrCredentialMissing 缺少必填凭据
+	ErrCredentialMissing = errors.New(`缺少 API 凭据`)
+)
+
+// Service DNS 账号服务
+type Service struct{}
+
+// NewService 构建服务实例
+func NewService() *Service { return &Service{} }
+
+// Input 账号提交入参（凭据字段留空表示沿用原值）
+type Input struct {
+	Name         string `json:"name"`          // 账号名称（唯一）
+	Provider     string `json:"provider"`      // DNS 厂商标识（aliyun/dnspod/cloudflare/huaweicloud/namesilo）
+	AccessKey    string `json:"access_key"`    // 访问密钥 ID（AK/AccessKey ID）
+	AccessSecret string `json:"access_secret"` // 访问密钥 Secret（落库加密，编辑留空沿用原值）
+	APIToken     string `json:"api_token"`     // API Token（Cloudflare/Namesilo 用，落库加密）
+	Region       string `json:"region"`        // 地域（华为云必填，如 cn-north-4）
+	Remark       string `json:"remark"`        // 备注
+	Enabled      string `json:"enabled"`       // 启停：on / off
+	// 证书平台相关（用于云平台自动签发的渠道选择）
+	CertProvider string `json:"cert_provider"` // 证书签发渠道（acme / 云厂商）
+	CertEndpoint string `json:"cert_endpoint"` // 证书平台自定义接入端点
+}
+
+// View 账号视图（不含明文凭据）
+type View struct {
+	Id               uint   `json:"id"`                 // 主键 ID
+	Name             string `json:"name"`               // 账号名称
+	Provider         string `json:"provider"`           // DNS 厂商标识
+	ProviderName     string `json:"provider_name"`      // 厂商显示名
+	CertProvider     string `json:"cert_provider"`      // 证书签发渠道
+	CertProviderName string `json:"cert_provider_name"` // 证书渠道显示名
+	CertEndpoint     string `json:"cert_endpoint"`      // 证书平台接入端点
+	AccessKeyMask    string `json:"access_key_mask"`    // 访问密钥脱敏预览（凭据字段不下发明文）
+	Region           string `json:"region"`             // 地域
+	Remark           string `json:"remark"`             // 备注
+	Enabled          string `json:"enabled"`            // 启停：on / off
+	HasSecret        bool   `json:"has_secret"`         // 是否已保存 AccessSecret
+	HasToken         bool   `json:"has_token"`          // 是否已保存 APIToken
+	SecretMask       string `json:"secret_mask"`        // AccessSecret 脱敏预览
+	TokenMask        string `json:"token_mask"`         // APIToken 脱敏预览
+	Created          uint   `json:"created"`            // 创建时间戳（秒）
+	Updated          uint   `json:"updated"`            // 更新时间戳（秒）
+}
+
+// CertProviders 全部支持的证书平台
+func CertProviders() []*dnsaccountdata.CertProviderItem { return dnsaccountdata.CertProviders }
+
+// initCertProvider 证书平台为空时回退标准 ACME
+func initCertProvider(v string) string {
+	if v == `` {
+		return dnsaccountdata.CertProviderACME
+	}
+	return v
+}
+
+// NewView 由数据模型构建视图（含脱敏预览）
+func NewView(m *dnsaccountdata.Account) *View {
+	if m == nil {
+		return nil
+	}
+	return &View{
+		Id:               m.Id,
+		Name:             m.Name,
+		Provider:         m.Provider,
+		ProviderName:     dnsaccountdata.ProviderName(m.Provider),
+		CertProvider:     initCertProvider(m.CertProvider),
+		CertProviderName: dnsaccountdata.CertProviderName(m.CertProvider),
+		CertEndpoint:     m.CertEndpoint,
+		AccessKeyMask:    MaskTail(m.AccessKey, 4),
+		Region:           m.Region,
+		Remark:           m.Remark,
+		Enabled:          m.Enabled,
+		HasSecret:        m.AccessSecret != ``,
+		HasToken:         m.APIToken != ``,
+		SecretMask:       MaskTail(m.AccessSecret, 0),
+		TokenMask:        MaskTail(m.APIToken, 4),
+		Created:          m.Created,
+		Updated:          m.Updated,
+	}
+}
+
+// Providers 全部支持的厂商及其字段要求
+func Providers() []*dnsaccountdata.ProviderView {
+	return []*dnsaccountdata.ProviderView{
+		{
+			Value: dnsaccountdata.ProviderAliyun, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderAliyun),
+			NeedAccessKey: true, NeedSecret: true,
+			AccessKeyHint: `AccessKey ID，如 LTAI5t****`,
+			SecretHint:    `AccessKey Secret，仅用于 DNS 记录管理与 DNS-01 验证`,
+		},
+		{
+			Value: dnsaccountdata.ProviderDNSPod, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderDNSPod),
+			NeedAccessKey: true, NeedSecret: true,
+			AccessKeyHint: `DNSPod Token 的 ID（或腾讯云 SecretId）`,
+			SecretHint:    `DNSPod Token（或腾讯云 SecretKey）`,
+		},
+		{
+			Value: dnsaccountdata.ProviderCloudflare, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderCloudflare),
+			NeedToken: true,
+			TokenHint: `API Token（需具备 Zone:DNS:Edit 权限），或 Global API Key`,
+		},
+		{
+			Value: dnsaccountdata.ProviderHuaweiCloud, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderHuaweiCloud),
+			NeedAccessKey: true, NeedSecret: true, NeedRegion: true,
+			AccessKeyHint: `AK（访问密钥 ID）`,
+			SecretHint:    `SK（访问密钥）`,
+			RegionHint:    `如 cn-north-4，留空使用默认地区`,
+		},
+		{
+			Value: dnsaccountdata.ProviderNamesilo, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderNamesilo),
+			NeedToken: true,
+			TokenHint: `NameSilo API Key`,
+		},
+	}
+}
+
+// MaskTail 脱敏：保留前若干位，其余以 * 代替（长度不足时全掩码）
+func MaskTail(value string, keep int) string {
+	if value == `` {
+		return ``
+	}
+	if keep <= 0 || len(value) <= keep {
+		return strings.Repeat(`*`, 8)
+	}
+	return value[:keep] + strings.Repeat(`*`, 6)
+}

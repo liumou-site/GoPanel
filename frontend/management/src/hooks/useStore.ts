@@ -1,0 +1,154 @@
+/** 应用商店数据逻辑：概览 / 应用列表（分类 / 版本类型 / 架构 / 作者 / 可升级筛选） / 同步仓库 */
+
+import { useCallback, useEffect, useState } from "react";
+import { message } from "antd";
+import { getStoreApps, getStoreOverview, syncStoreRepo } from "@/api/store";
+import type { StoreAppItem, StoreOverview } from "@/types/store/response";
+import { ALL_CHANNEL } from "@/utils/storeChannel";
+import { reportError } from "@/utils/error";
+
+/** 全部分类的哨兵值（antd Select 不支持空字符串选项） */
+export const ALL_CATEGORY = "__all__";
+
+/** 全部作者的哨兵值（antd Select 不支持空字符串选项） */
+export const ALL_AUTHOR = "__all_author__";
+
+export function useStore() {
+  const [overview, setOverview] = useState<StoreOverview | null>(null);
+  const [rows, setRows] = useState<StoreAppItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [keyword, setKeyword] = useState("");
+  const [category, setCategory] = useState(ALL_CATEGORY);
+  const [channel, setChannel] = useState(ALL_CHANNEL);
+  const [author, setAuthor] = useState(ALL_AUTHOR);
+  /** 仅显示支持本机架构的应用（默认开启） */
+  const [archOnly, setArchOnly] = useState(true);
+  /** 仅显示可升级的应用（已安装且商店版本更新，默认关闭） */
+  const [upgradableOnly, setUpgradableOnly] = useState(false);
+  const [installedRefresh, setInstalledRefresh] = useState(0);
+  /** 面板所在主机架构（由概览接口带回） */
+  const hostArch = overview?.arch || "";
+
+  const loadApps = useCallback(
+    async (
+      kw = keyword,
+      cate = category,
+      chan = channel,
+      onlyArch = archOnly,
+      arch = hostArch,
+      auth = author,
+      upgrade = upgradableOnly,
+    ) => {
+      setLoading(true);
+      try {
+        const res = await getStoreApps({
+          keyword: kw,
+          cate: cate === ALL_CATEGORY ? "" : cate,
+          channel: chan === ALL_CHANNEL ? "" : chan,
+          arch: onlyArch ? arch : "",
+          author: auth === ALL_AUTHOR ? "" : auth,
+          upgradable: upgrade ? true : undefined,
+          page: 1,
+          size: 200,
+        });
+        setRows(res.list || []);
+      } catch (err) {
+        message.error(reportError(err, "加载应用失败"));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [keyword, category, channel, archOnly, hostArch, author, upgradableOnly],
+  );
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const data = await getStoreOverview();
+      setOverview(data);
+      return data;
+    } catch (err) {
+      message.error(reportError(err, "加载商店概览失败"));
+      return null;
+    }
+  }, []);
+
+  /** 概览 / 应用列表 / 已安装面板一起刷新 */
+  const refreshAll = useCallback(() => {
+    loadOverview();
+    loadApps();
+    setInstalledRefresh((v) => v + 1);
+  }, [loadOverview, loadApps]);
+
+  useEffect(() => {
+    // 首屏先取概览（拿到主机架构）再按架构筛选加载应用
+    void (async () => {
+      const data = await loadOverview();
+      loadApps(
+        "",
+        ALL_CATEGORY,
+        ALL_CHANNEL,
+        true,
+        data?.arch || "",
+        ALL_AUTHOR,
+      );
+    })();
+    // 仅首屏加载一次，后续筛选/同步由交互显式触发
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sync = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await syncStoreRepo();
+      message.success(`同步完成，共 ${res.apps} 个应用`);
+      const data = await loadOverview();
+      loadApps(
+        keyword,
+        category,
+        channel,
+        archOnly,
+        data?.arch || hostArch,
+        author,
+      );
+    } catch (err) {
+      message.error(reportError(err, "同步商店失败"));
+    } finally {
+      setSyncing(false);
+    }
+  }, [
+    archOnly,
+    author,
+    category,
+    channel,
+    hostArch,
+    keyword,
+    loadApps,
+    loadOverview,
+  ]);
+
+  return {
+    overview,
+    rows,
+    loading,
+    syncing,
+    keyword,
+    category,
+    channel,
+    author,
+    archOnly,
+    upgradableOnly,
+    hostArch,
+    installedRefresh,
+    setKeyword,
+    setCategory,
+    setChannel,
+    setAuthor,
+    setArchOnly,
+    setUpgradableOnly,
+    loadApps,
+    loadOverview,
+    refreshAll,
+    sync,
+  };
+}

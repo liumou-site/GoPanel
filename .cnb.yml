@@ -1,0 +1,127 @@
+# ============================================================
+#  CNB 流水线配置入口 — GoPanel（React SPA + Go 后端）
+#
+#  【本仓库：https://cnb.cool/liumou_site/GoPanel】
+#  配置文件按「触发条件」拆分到 .cnb/ 目录，本文件只负责：
+#    1. include 各子配置；
+#    2. 写清全局约定（触发分流策略、构建节点）。
+#  改某条流水线时直接改对应子文件，不要在本文件里堆内容。
+#
+#  ── 拆分结构 ────────────────────────────────────────────────
+#    .cnb/env.yml            公共环境变量（国内镜像加速地址，跨文件引用源）
+#    .cnb/checks.yml         工程门禁 stage（go vet/行数 + 前端 typecheck/lint）
+#    .cnb/mirror-check.yml   国内镜像源自检 stage（打印生效地址 + 连通性探测）
+#    .cnb/dev.yml             master push → ARM64 自托管机（节点直连）
+#                             两条并行流水线：一条二进制线（三架构二进制 → Release
+#                             `dev`，每次覆盖，ISSUE #238）+ 一条官网线（VitePress
+#                             → EdgeOne）
+#    .cnb/dev-produce.yml     dev 各构建 stage 片段（二进制片段 + 官网构建 / 部署片段）
+#    .cnb/pr.yml              pull_request → 只跑门禁（**已停用**，未 include）
+#    .cnb/release.yml         tag_push → 三架构二进制发版 + Release 附件
+#    .cnb/release-stages.yml  release 各构建 stage 片段（被 release.yml 引用）
+#
+#  ── 触发分流 ────────────────────────────────────────────────
+#  本仓库（liumou_site/GoPanel）按触发条件分流：
+#
+#    · master push → 两条并行流水线，全部落根组织 **ARM64 自托管构建机**
+#                    （runner.namespace: group + tags: [linux, arm64, 96C512G]）：
+#                    ① dev-binary 用**原生交叉编译**构建三架构二进制（go 的
+#                          GOOS/GOARCH，不用 buildx / QEMU，ISSUE #238），发布到
+#                          Release 标签 **dev**（非 latest、标记 prerelease，
+#                          附件 --overwrite，**每次 push 覆盖**，ISSUE #238）：
+#                            https://cnb.cool/<仓库>/-/releases/download/dev/GoPanel-linux-amd64
+#                    ② website  构建 VitePress 官网（frontend/vitepress）并部署到
+#                          **腾讯云 EdgeOne Pages**（项目名 gopanel-website，
+#                          凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供；
+#                          参考实现见 https://cnb.cool/liumou_site/dns-go）。
+#                    **官网线只需要 Node**，不构建任何镜像；它声明 job 级
+#                    `docker.image: node:22-alpine` 作为「模式自适应」开关
+#                    （宿主机直跑节点上该声明被平台忽略，脚本改走
+#                    `docker run node:22-alpine`；容器模式节点上则就地使用），
+#                    **禁止改成 stage 级 `image:`**（会被平台在派发阶段拒掉）。
+#                    **脚本直跑节点宿主机**（二进制线的详细口径）：
+#                    依据 CNB 官方文档《构建节点》「自定义 Runner 默认不开启
+#                    Docker 能力，构建脚本直接运行在宿主机上」，本仓库不再
+#                    **制作/推送任何 Docker 镜像**（2026-09-30 起移除镜像制作，
+#                    仅剩二进制交付），docker 仅作为「借 go / node 工具链」的
+#                    载体（见 scripts/cnb/build-binaries.sh 的 MODE=docker 分支）。
+#                    **push 只构建二进制 + 官网**：不再挂工程门禁
+#                    （lint/check 系列），门禁由 pr / release 线承担；
+#                    产物为 Release `dev` 附件（见 ①）。
+#                    **检测变动构建（ISSUE #258，2026-09-30 升级为两级）**：
+#                    每条并行流水线都有 **Pipeline 级 ifModify**（路径集
+#                    .paths-* 定义在 .cnb/dev-produce.yml，Stage 级同源引用）——
+#                    未命中的流水线**整条不启动**，不 clone、不占节点；
+#                    替代 ISSUE #138 的「一律重新构建」。
+#                    例：只改 Go → 二进制重建，官网不启动；
+#                        只改官网源码/根文档 → 只有 website（构建 + 部署）启动。
+#                    路径集覆盖不足会造成「改了代码却不构建」的假绿，
+#                    新增产物依赖的路径必须同步补进对应 .paths-*。
+#    · pull_request → **已停用**（2026-09-22，ISSUE #195）：.cnb/pr.yml 不再被 include，
+#                     PR 事件不触发流水线、不占核时；文件与门禁脚本仍保留
+#                     （注释引用），需要时按 .cnb/pr.yml 头部说明恢复。
+#    · tag_push     → 平台构建机 amd64 节点，构建三架构二进制并发布为 Release 附件
+#
+#  ── 工具链镜像（仅 CI 内部使用，非交付物）─────────────────────
+#  · 构建期基础镜像（node / golang / alpine）取值原则
+#    （ISSUE #157 用户拍板：「内网没有的直接使用公网即可」）：
+#      一律用公网官方简名（2026-09-19 PR #162 门禁回归后收紧）：
+#        node:22-alpine     ← 原 harbor.liumou.site/arm64/node，平台构建机不可达
+#        golang:1.26-alpine ← 原 harbor.liumou.site/arm64/golang，同上
+#        alpine:3.20        ← ISSUE #159：Harbor 的这个 tag 实际不存在，构建 not found
+#    · 用途：lint-check / lint-frontend 门禁的工具链容器、
+#      build-binaries.sh 借 go / node 的容器（MODE=docker 分支）。
+#    · 唯一取值来源：.cnb/env.yml 的 .images-cn.build（随 Pipeline env 注入），
+#      脚本侧由 scripts/cnb/image-env.sh 提供默认值与 --build-arg 串。
+#
+#  ── 构建节点 ────────────────────────────────────────────────
+#  dev 走根组织 **ARM64 自托管构建机**（runner.namespace: group + runner.tags）：
+#   · 为什么用 ARM64 自托管机：二进制在原生 arm64 节点交叉编译三架构，
+#     构建机与目标使用方（arm64 服务器）同架构；Linux 自托管节点平台仅允许
+#     arm64/aarch64 接入（x86_64 会被拒绝），与本需求天然一致。
+#   · **官方形态 = 脚本直跑宿主机**（CNB 官方文档《构建节点》「限制」原文：
+#     「自定义 Runner 默认不开启 Docker 能力，构建脚本直接运行在宿主机上……
+#      不能使用基于 Docker 镜像的构建环境（pipeline.docker.image 等不会生效）」）。
+#     因此 dev job **不声明** `services` / `docker.image`（官网线除外，见上），
+#     需要 docker 时直接调用节点自带的 docker（脚本探测 + `docker info` 探活）。
+#   · 历史教训（不要回退）：
+#     - 「自托管节点 + services: [docker]」：平台在 Prepare 阶段即失败
+#       （`-v <workspace>/:undefined`，返回码 125，ISSUE #144/#145 实测）；
+#     - 「nsenter 借宿主机命名空间」（scripts/cnb/host-docker-env.sh）：该方案假设
+#       平台把宿主机根目录挂进任务容器，实测不存在 /host，必然失败（ISSUE #151）；
+#       该脚本与 HOST_DOCKER_* 变量已删除；
+#     - 「缺引擎就用包管理器装」：宿主机直跑时等于污染构建节点，且装出的 dockerd
+#       起不来（无 NET_ADMIN / overlay 权限，ISSUE #144 实测）；已删除。
+#   · PR 门禁（lint）与 tag 发布仍走平台构建机：
+#       - PR 只需要跑 go vet / 前端 lint，平台构建机已具备 golang:1.26 / node:22 容器；
+#       - tag 发布构建三架构二进制（原生交叉编译，不需要 buildx / QEMU）。
+#
+#  ── 产物说明 ────────────────────────────────────────────────
+#    - binary: 三架构 Linux 二进制（linux-amd64 / linux-arm64 / linux-arm-softfloat，
+#               压缩为 .tar.gz + SHA256SUMS），dev 线发布到 Release `dev`、
+#               tag 线发布到对应 tag；安装见 scripts/install.sh。
+#    - website:  VitePress 官网与文档站，源码 frontend/vitepress/，
+#                构建产物 .vitepress/dist（不入库），由 master push 部署到
+#                腾讯云 EdgeOne Pages；本地预览：cd frontend/vitepress && npm run dev。
+#
+#  ── 国内镜像加速 ────────────────────────────────────────────
+#  所有 script 阶段在**任何依赖下载动作之前** source scripts/cnb/mirror-env.sh
+#  （npm / Go / apk / pip 全部走国内源）。
+#  临时排障可用 CNB_MIRROR_DISABLE=1 关闭。
+# ============================================================
+
+include:
+  # 公共变量（国内镜像加速地址）
+  - .cnb/env.yml
+  # 镜像源自检 stage
+  - .cnb/mirror-check.yml
+  # 工程门禁 stage（go vet / 行数 / 前端 typecheck+lint）
+  - .cnb/checks.yml
+  # release 各构建 stage 片段
+  - .cnb/release-stages.yml
+  # dev 构建 stage 片段（被 .cnb/dev.yml 引用；ISSUE #138：重新接入）
+  - .cnb/dev-produce.yml
+  # 触发线（2026-09-22，ISSUE #195：pr 线已停用，仅注释引用、文件保留）
+  - .cnb/dev.yml
+  # - .cnb/pr.yml   # 已停用：PR 门禁改由人工/上下文决定是否恢复，见 .cnb/pr.yml 头部
+  - .cnb/release.yml

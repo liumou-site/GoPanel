@@ -1,0 +1,220 @@
+// GoPanel 新架构入口（gin 版）。
+//
+// 用法：
+//
+//	gopanel                             # 配置文件默认 /etc/gopanel/config.toml，缺失时由环境变量驱动
+//	gopanel -c /etc/gopanel/config.toml # 指定配置文件
+//	gopanel -config x.toml              # 同上（长参数形式）
+//	gopanel -version                    # 输出版本
+//
+// 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
+//   - 环境变量优先：GOPANEL_CONFIG / GOPANEL_CONFIG_FILE（以及旧名
+//     GOPANEL_CONF_DIR）优先于命令行参数；GOPANEL_VERSION=1/true 等价于 -version。
+//   - 命令行只接受 -c / -config / -version：值必须用 `=` 传入（如 `-c=/etc/gopanel/config.toml`）。
+//     历史编排里的裸 `-c config/config.yaml` / `-p 12395` 等空格分隔写法会被忽略，
+//     参数值随环境变量、配置文件与内置默认值决定，不会因未知 flag 直接退出。
+//   - 帮助信息仍可用：-h / --help / help。
+//
+// 本文件是启动编排的唯一实现（run / args / selfcheck 同包）。
+// 仓库根 main.go 是它的薄壳转发，因此以下两种构建方式等价：
+//
+//	go build -o GoPanel .              # 根目录（go:embed 见根 frontend.go）
+//	go build -o GoPanel ./cmd/gopanel  # 子目录
+//
+// 参数解析见 cli.go / entry.go / password.go，启动自检日志见 startup.go。
+//
+// Swagger 接口文档（swag init -g internal/app/app.go -o docs --parseDependency --parseInternal）：
+// 数据结构拆分到 internal/model/<域> 子包后，注解里的类型以「包别名.类型」书写，
+// 需 --parseDependency 让 swag 跟随 import 解析到子包（--parseInternal 覆盖内部包）。
+// 文档信息注解集中在本文件，各接口的 @Summary/@Router 注解就近写在各 handler 上，
+// 生成产物为 docs/docs.go、docs/swagger.json、docs/swagger.yaml。
+//
+// @title GoPanel API Documentation
+// @version 5.2.11
+// @description GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。
+// @host localhost:12395
+// @BasePath /
+// @schemes http https
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description 登录后获取的 Token，格式：Bearer {token}
+package app
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+
+	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/bootstrap"
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
+	"cnb.cool/liumou.site/GoPanel/internal/server"
+	"cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
+	storeSvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
+	"cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
+	"cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+// spaAssets SPA 资源文件系统：由入口（根 main.go / cmd/gopanel/main.go）经 SetAssets 注入。
+//
+// 为空时前端路由一律 404（后端 API 不受影响），便于嵌入产物缺失时定位问题。
+var spaAssets fs.FS
+
+// spaAssetsDir SPA 产物的磁盘目录（可选）：仅当目录真实存在时生效，
+// 用于本地源码运行读取刚构建的 frontend/management/dist。
+var spaAssetsDir = "frontend/management/dist"
+
+// SetAssets 注入前端 SPA 资源（调用方通常传 frontend.Assets() 的 go:embed 产物）。
+//
+// 必须在 Main 之前调用；nil 安全（保持为空则前端路由 404）。
+func SetAssets(assets fs.FS) {
+	if assets != nil {
+		spaAssets = assets
+	}
+}
+
+// usageText 帮助文本见 usage.go。
+
+// Main 是 cmd/gopanel 的唯一入口实现：解析参数、装配依赖、启动服务，返回进程退出码。
+//
+// 供两处调用：
+//   - 本包自身的 main()（go build ./cmd/gopanel）
+//   - 仓库根 main.go 薄壳（go build -o GoPanel .，go:embed 见根 frontend.go）
+//
+// 刻意不叫 main：Go 的 main 包 main 函数不可导出、无法被根包复用，
+// 而把启动逻辑写成可导出函数即可让「根目录直接构建」与「子目录构建」共用同一份实现。
+func Main() {
+	os.Exit(run())
+}
+
+// main 保留自构建入口：go build ./cmd/gopanel 时由它触发 Main。
+func main() { Main() }
+
+// run 执行启动流程并返回退出码（让 defer 正常生效，也便于测试）。
+func run() int {
+	// ---------- 1. 规范化参数：兼容 -c / -config / -version 三种历史写法 ----------
+	opts := parseArgs(os.Args[1:])
+	if opts.help {
+		fmt.Fprint(os.Stdout, usageText)
+		return 0
+	}
+
+	// ---------- 2. 注入构建期信息（版本 / 发行包），供「检查更新」与程序信息使用 ----------
+	bootstrap.Apply()
+
+	// ---------- 3. 环境变量优先：覆盖命令行参数 ----------
+	confFile := resolveConfigFile(opts.config)
+	showVersion := opts.version || envBool(config.EnvVersion)
+
+	if showVersion {
+		fmt.Println(bootstrap.Version())
+		return 0
+	}
+
+	// ---------- 4. 安全访问入口查询 / 重置（-se / -sr，需要读库） ----------
+	// 放在版本分支之后、日志初始化之前：本命令只打印「地址」，
+	// 不启动服务，也不应因日志目录不可写而失败（容器排障场景）。
+	entryOpts := entryOptionsOf(opts, entryFromEnv())
+	if entryRequested(entryOpts) {
+		return runEntryCommand(confFile, entryOpts)
+	}
+
+	// ---------- 4.2 后台密码重置（-rp，需要读库） ----------
+	// 同样的排障命令定位：改完密码即退出，不启动服务、不初始化日志
+	if passwordRequested(opts) {
+		return runPasswordCommand(confFile, passwordOptionsOf(opts))
+	}
+
+	// ---------- 4.3 系统服务管理（-install / -uninstall / -service，基于 glsm） ----------
+	// 注册/卸载/启停 gopanel.service：不读配置、不连数据库、不初始化日志，
+	// 在任何环境都能给出明确结果（非 Linux root 时明确报错）
+	if opts.install || opts.uninstall || opts.serviceAct != "" {
+		return runServiceCommand(opts)
+	}
+
+	// 初始化主日志（环境变量驱动）；数据库连接与迁移日志双写主日志 + db-init.log
+	// 必须先于配置加载：配置读取失败也要能在日志与容器输出里看到完整原因与自检信息
+	logger.Init()
+	defer logger.CloseDBInit()
+	defer logger.SyncDBInit()
+	defer logger.Sync()
+
+	// ---------- 4.4 应用待生效升级包（服务已安装 / 已运行环境的更新路径） ----------
+	// 只放在服务启动路径：-version / -install 等子命令不触发升级替换。
+	// 存在升级包时落盘替换并原地加载新程序映像（同 PID 自重启），
+	// 面板内重启与 systemctl restart 一次操作即完成升级；失败按旧版本继续。
+	// 在 logger.Init 之后、配置/数据库加载之前：替换与失败日志能落盘留痕。
+	if upgrade.ApplyPendingAndRestart() {
+		return 0 // exec 成功则不会执行到这里，防御性返回
+	}
+
+	cfg, err := config.Load(confFile)
+	if err != nil {
+		logger.DBInitError(`加载配置失败`,
+			zap.String(`config`, confFile),
+			zap.String(`hint`, "检查配置文件语法与 db.type 取值（可选 sqlite / mysql / mariadb / postgres，默认 sqlite），"+
+				"或改用环境变量 DB_TYPE / GOPANEL_DB_TYPE 配置"),
+			zap.Error(err),
+		)
+		logStartupSnapshot()
+		return 1
+	}
+	// 自检先于「数据库连接」输出：两条自检日志按顺序写进 db-init.log，
+	// 失败时阅读该文件即可看到最终生效的类型 / 主机 / 库名与全部环境变量取值
+	logStartupConfig(cfg)
+	logStartupSnapshot()
+
+	// 自动生成主 Caddyfile（幂等，已存在则不覆盖）：面板托管的 caddy 配置目录，
+	// 独立 Caddy 容器模式把该目录挂载为 /etc/caddy 并以 --watch 运行，
+	// 面板站点导出即自动生效，无需手动复制配置文件
+	configsync.EnsureMainCaddyfile()
+
+	db, err := store.Open(cfg.DB)
+	if err != nil {
+		logger.DBInitError(`连接数据库失败`, zap.Error(err))
+		// 容器排障最关键的一条：把「没传进来的变量」与「实际生效的连接摘要」一起打出来
+		logStartupSnapshot()
+		return 1
+	}
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		logger.DBInitError(`数据库迁移失败`, zap.Error(err))
+		return 1
+	}
+
+	// ---------- 4.5 注入安全入口「是否已完成初始化」判定 ----------
+	// 安全入口中间件（EntranceGuard）在启用且已初始化时拦截所有 /api 请求
+	// （白名单除外）。未注入本判定时 safeentry.Installed() 恒为 true，
+	// 首次部署（尚未创建管理员）时会把安装向导 /api/setup/*、验证码、SM2
+	// 密钥等接口一并 401 拦截，管理员将被锁在系统外无法完成初始化。
+	// 判定口径与安装向导一致：存在任意用户即视为已初始化；
+	// 数据库异常时按已初始化处理（fail-closed，不放行未知请求）。
+	safeentry.SetSafeEntryInstallChecker(func() bool {
+		installed, err := user.New().AnyExists()
+		if err != nil {
+			return true
+		}
+		return installed
+	})
+
+	// ---------- 5. 中心商店仓库源预置（仅首次，用户删除后不再自动重建） ----------
+	// 建表后先本地落库、再后台同步内容：无外网时同步失败只记日志，不阻塞服务启动
+	officialRepo := storeSvc.StoreSvc.EnsureOfficialRepo()
+	storeSvc.StoreSvc.SyncRepoAsync(officialRepo)
+
+	// 默认监听所有接口：:port 等价于绑定 0.0.0.0 与 ::（宿主机所有网卡均可访问）。
+	// 如需仅本机访问，可结合宿主机防火墙规则限制 12395 端口的来源网段。
+	addr := fmt.Sprintf(":%d", cfg.Server.Port)
+	// SPA 资源：嵌入产物（入口经 SetAssets 注入），磁盘 spaAssetsDir 存在时叠加为优先读取
+	// （本地源码运行改完前端立即生效，见 server.WithAssetsDir）。
+	if err := server.Run(server.New(cfg, server.WithAssets(spaAssets), server.WithAssetsDir(spaAssetsDir)), addr); err != nil {
+		logger.Error("服务退出异常", zap.Error(err))
+		return 1
+	}
+	return 0
+}

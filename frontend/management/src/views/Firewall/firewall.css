@@ -1,0 +1,59 @@
+/* 防火墙管理页样式 */
+.fw-alert {
+  margin-bottom: 16px;
+}
+
+.fw-status-card {
+  margin-bottom: 16px;
+}
+
+.fw-rules-card .ant-card-body {
+  padding: 16px 0 0;
+}
+
+.fw-filter-bar {
+  margin-bottom: 16px;
+}
+
+/* Tabs 导航与内容左右留白（卡片 body 左右 padding 为 0） */
+.fw-rules-card .ant-tabs-nav,
+.fw-rules-card .ant-tabs-content-holder {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.fw-fwd-alert {
+  margin-bottom: 12px;
+}
+
+.fw-fwd-toolbar {
+  width: 100%;
+  margin-bottom: 12px;
+  justify-content: flex-end;
+}
+
+/* 规则体检面板 */
+.fw-check-card {
+  margin-bottom: 16px;
+}
+
+.fw-check-toolbar {
+  margin-bottom: 12px;
+}
+
+.fw-check-hint {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.fw-check-alert {
+  margin-bottom: 12px;
+}
+
+.fw-check-suggestion {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.fw-check-rule {
+  font-family: monospace;
+  font-size: 12px;
+}

@@ -1,0 +1,201 @@
+/* glass_layout.css 应用壳 / 主体布局 / 页脚 / 登录页 / 统计卡片 / 响应式（自 glass.css 拆分） */
+/* ---- 应用壳 ---- */
+.gpt-shell.ant-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+.gpt-header-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding: 0;
+}
+.ant-layout-header.gpt-header {
+  height: 60px;
+  line-height: normal;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--glass-bg);
+}
+.gpt-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text-1);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gpt-brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: block;
+  /* 图标自带底色，这里只保留投影（与登录页同口径） */
+  box-shadow: 0 6px 16px rgba(29, 92, 230, 0.32);
+}
+.gpt-icon-button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  transition:
+    transform 0.35s var(--ease-spring),
+    background 0.25s;
+}
+.gpt-icon-button:hover {
+  background: var(--glass-bg-strong);
+  transform: scale(1.08);
+}
+.gpt-header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* ---- 主体：侧栏 + 内容 ---- */
+.ant-layout.gpt-body {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  gap: 16px;
+  padding: 16px 16px 24px 0;
+  background: transparent;
+}
+.ant-layout-sider.gpt-sider {
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  /* 侧栏面积中等，保留轻量毛玻璃（低 blur、去 saturate） */
+  backdrop-filter: blur(var(--blur-sm));
+  -webkit-backdrop-filter: blur(var(--blur-sm));
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-highlight);
+  transition: width 0.2s;
+}
+.gpt-sider .ant-menu {
+  background: transparent !important;
+  border-inline-end: none !important;
+}
+.ant-layout.gpt-content {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+}
+.gpt-content-inner {
+  min-height: calc(100vh - 100px);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  /* 内容区为滚动主区域，移除 backdrop-filter（视口大小区域滚动时每帧重算背景，
+     是卡顿主因）；玻璃感由半透明背景 + 边框 + 阴影承担 */
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-highlight);
+}
+/* ---- 页脚 ---- */
+.gpt-footer {
+  text-align: center;
+  padding: 8px 0 4px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+/* ---- 登录页 ---- */
+.gpt-auth-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  position: relative;
+  background: transparent;
+}
+/* 旧版 login-page（Setup / Captcha / 拦截页）统一玻璃光斑背景 */
+.login-page {
+  background:
+    radial-gradient(42vw 42vw at 15% 10%, var(--blob-1), transparent 62%),
+    radial-gradient(36vw 36vw at 88% 24%, var(--blob-2), transparent 60%),
+    radial-gradient(40vw 40vw at 55% 105%, var(--blob-3), transparent 62%),
+    radial-gradient(26vw 26vw at 82% 86%, var(--blob-4), transparent 60%),
+    var(--bg-base) !important;
+}
+.gpt-auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 40px 32px;
+  border-radius: var(--radius-lg);
+}
+.gpt-auth-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.gpt-auth-logo-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  display: block;
+  /* 图标自带底色与圆角，这里只负责投影，避免与图标内部圆角叠成两层边框（见 brand/README.md） */
+  box-shadow: 0 10px 26px rgba(29, 92, 230, 0.34);
+}
+.gpt-auth-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-1);
+}
+.gpt-auth-subtitle {
+  font-size: 13px;
+  color: var(--text-2);
+}
+/* ---- 统计卡片 ---- */
+.gpt-stat-card {
+  padding: 6px 4px;
+}
+.gpt-stat-icon {
+  font-size: 32px;
+  display: flex;
+  align-items: center;
+}
+/* ---- 响应式 ---- */
+@media (max-width: 768px) {
+  .gpt-header-wrap {
+    top: 0;
+  }
+  .ant-layout-header.gpt-header {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+  }
+  .ant-layout.gpt-body {
+    flex-direction: column;
+    padding: 12px 10px 16px;
+  }
+  .ant-layout-sider.gpt-sider {
+    border-radius: var(--radius-lg);
+  }
+  .gpt-content-inner {
+    padding: 14px;
+    min-height: calc(100vh - 160px);
+  }
+}

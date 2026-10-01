@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="GoPanel">
+  <title>GoPanel</title>
+  <defs>
+    <linearGradient id="tile" x1="64" y1="48" x2="464" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C84FF"/>
+      <stop offset="0.52" stop-color="#1D5CE6"/>
+      <stop offset="1" stop-color="#0A2A85"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="176" cy="120" r="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="window" x1="120" y1="120" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B1F63" stop-opacity="0.46"/>
+      <stop offset="1" stop-color="#0B1F63" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="180" y1="130" x2="336" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE990"/>
+      <stop offset="0.45" stop-color="#FFD84D"/>
+      <stop offset="1" stop-color="#F5B811"/>
+    </linearGradient>
+    <clipPath id="frame">
+      <rect x="40" y="40" width="432" height="432" rx="108" ry="108"/>
+    </clipPath>
+  </defs>
+
+  <!-- 面板本体 -->
+  <rect x="40" y="40" width="432" height="432" rx="108" ry="108" fill="url(#tile)"/>
+  <g clip-path="url(#frame)">
+    <rect x="40" y="40" width="432" height="432" fill="url(#sheen)"/>
+    <!-- 负载波：实时性能监控的意象 -->
+    <path d="M40 348 C 122 308, 190 396, 268 366 C 344 338, 392 392, 472 356 L472 472 L40 472 Z"
+          fill="#FFFFFF" opacity="0.10"/>
+    <path d="M40 400 C 130 372, 196 428, 276 402 C 356 376, 400 418, 472 392 L472 472 L40 472 Z"
+          fill="#FFFFFF" opacity="0.08"/>
+  </g>
+
+  <!-- 面板窗口：外壳 + 描边，点名「Web 面板」 -->
+  <rect x="112" y="112" width="288" height="288" rx="66" ry="66" fill="url(#window)"/>
+  <rect x="112" y="112" width="288" height="288" rx="66" ry="66"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.20" stroke-width="5"/>
+
+  <!-- 闪电：沿用旧标识的动势符号，改为竖直、几何、单色可辨 -->
+  <path d="M290 124 L176 268 L244 268 L226 392 L326 246 L262 246 Z"
+        fill="url(#bolt)" stroke="#0A2A85" stroke-opacity="0.18" stroke-width="3"/>
+</svg>

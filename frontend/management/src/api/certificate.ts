@@ -1,0 +1,143 @@
+/** SSL 证书托管与私有 CA API，对应后端 /certificate REST 路由 */
+
+import { request, requestBlob } from "@/api/client";
+import type { CertificateFormData } from "@/types/certificate/request";
+import type {
+  ACMECAItem,
+  CertificateItem,
+  CertificateListResult,
+  CertificateStatusInfo,
+  RenewSettingsInfo,
+} from "@/types/certificate/response";
+
+export function getCertificateList(params: {
+  /** 上行参数：名称/域名关键字，可选 */
+  keyword?: string;
+  /** 上行参数：按来源筛选，可选 */
+  source?: string;
+  /** 上行参数：页码，可选 */
+  page?: number;
+  /** 上行参数：每页条数，可选 */
+  size?: number;
+}) {
+  return request<CertificateListResult>({
+    url: "/certificate",
+    method: "GET",
+    params,
+  });
+}
+
+export function getCertificateStatus() {
+  return request<CertificateStatusInfo>({
+    url: "/certificate/status",
+    method: "GET",
+  });
+}
+
+export function getCertificateOptions() {
+  return request<{ list: CertificateItem[]; total: number }>({
+    url: "/certificate/options",
+    method: "GET",
+  });
+}
+
+export function getCertificateCAs() {
+  return request<{ list: ACMECAItem[]; total: number }>({
+    url: "/certificate/cas",
+    method: "GET",
+  });
+}
+
+export function issueACMECertificate(data: CertificateFormData) {
+  return request<CertificateItem>({
+    url: "/certificate/acme",
+    method: "POST",
+    data,
+  });
+}
+
+export function renewACMECertificate(id: number, domains?: string[]) {
+  return request<CertificateItem>({
+    url: `/certificate/${id}/renew-acme`,
+    method: "POST",
+    data: { domains: domains?.join(",") },
+  });
+}
+
+export function getRenewSettings() {
+  return request<RenewSettingsInfo>({
+    url: "/certificate/renew-settings",
+    method: "GET",
+  });
+}
+
+export function saveRenewSettings(data: {
+  /** 上行参数：是否启用自动续期，可选 */
+  enabled?: string;
+  /** 上行参数：提前多少天续期 */
+  before_days: number;
+  /** 上行参数：失败后是否重试，可选 */
+  retry_enabled?: string;
+  /** 上行参数：重试间隔（分钟），可选 */
+  interval_minutes?: number;
+}) {
+  return request<RenewSettingsInfo>({
+    url: "/certificate/renew-settings",
+    method: "POST",
+    data,
+  });
+}
+
+export function checkCertificateRenew() {
+  return request<{ renewed: number; label: string }>({
+    url: "/certificate/renew-check",
+    method: "POST",
+  });
+}
+
+export function issueCertificate(data: CertificateFormData) {
+  return request<CertificateItem>({
+    url: "/certificate",
+    method: "POST",
+    data,
+  });
+}
+
+export function editCertificate(id: number, data: CertificateFormData) {
+  return request<CertificateItem>({
+    url: `/certificate/${id}`,
+    method: "PUT",
+    data,
+  });
+}
+
+export function renewCertificate(id: number, domains?: string[]) {
+  return request<CertificateItem>({
+    url: `/certificate/${id}/renew`,
+    method: "POST",
+    data: { domains: domains?.join(",") },
+  });
+}
+
+export function deleteCertificate(id: number) {
+  return request<void>({
+    url: `/certificate/${id}`,
+    method: "DELETE",
+  });
+}
+
+export function downloadCACert() {
+  return requestBlob({
+    url: "/certificate/ca",
+    method: "GET",
+    responseType: "blob",
+  });
+}
+
+export function downloadCert(id: number) {
+  return requestBlob({
+    url: `/certificate/${id}/download`,
+    method: "GET",
+    responseType: "blob",
+  });
+}

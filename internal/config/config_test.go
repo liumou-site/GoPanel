@@ -1,0 +1,130 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestLoadMissingFileUsesEnv(t *testing.T) {
+	t.Setenv("GOPANEL_PORT", "18080")
+	t.Setenv("GOPANEL_DB_TYPE", "sqlite")
+	t.Setenv(EnvDBPath, filepath.Join(t.TempDir(), "gopanel.db"))
+
+	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
+	if err != nil {
+		t.Fatalf("文件缺失不应报错: %v", err)
+	}
+	if cfg.Server.Port != 18080 {
+		t.Fatalf("GOPANEL_PORT 未生效: %d", cfg.Server.Port)
+	}
+	if cfg.DB.Type != "sqlite" {
+		t.Fatalf("GOPANEL_DB_TYPE 未生效: %q", cfg.DB.Type)
+	}
+	if cfg.DB.Database == "" {
+		t.Fatalf("GOPANEL_DB_PATH 未生效: %q", cfg.DB.Database)
+	}
+}
+
+func TestLoadFileThenEnvOverride(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	content := "[server]\nport = 12395\n\n[db]\ntype = \"sqlite\"\ndatabase = \"file.db\"\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// 环境变量优先于配置文件
+	t.Setenv("GOPANEL_PORT", "19999")
+	t.Setenv(EnvDBPath, "/data/override.db")
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if cfg.Server.Port != 19999 {
+		t.Fatalf("环境变量应覆盖文件端口: %d", cfg.Server.Port)
+	}
+	if cfg.DB.Database != "/data/override.db" {
+		t.Fatalf("GOPANEL_DB_PATH 应覆盖 db.database: %q", cfg.DB.Database)
+	}
+}
+
+func TestLoadDefaultsWhenNothingSet(t *testing.T) {
+	t.Setenv("GOPANEL_PORT", "")
+	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if cfg.Server.Port != DefaultPort {
+		t.Fatalf("默认端口 = %d, want %d", cfg.Server.Port, DefaultPort)
+	}
+}
+
+// 连接串与摘要日志必须脱敏
+func TestRedaction(t *testing.T) {
+	pg := DB{Type: "postgres", Host: "127.0.0.1", User: "u", Password: "sup3rsecret", Database: "d"}
+	dsn := RedactDSN(pg.DSN())
+	if strings.Contains(dsn, "sup3rsecret") {
+		t.Fatalf("PostgreSQL DSN 未脱敏: %s", dsn)
+	}
+	mysqlDSN := RedactDSN(DB{Type: "mysql", Password: "sup3rsecret", User: "u", Database: "d"}.DSN())
+	if strings.Contains(mysqlDSN, "sup3rsecret") {
+		t.Fatalf("MySQL DSN 未脱敏: %s", mysqlDSN)
+	}
+	if s := pg.Summary(); strings.Contains(s, "sup3rsecret") {
+		t.Fatalf("连接摘要未脱敏: %s", s)
+	}
+	if MaskSecret("") != "(empty)" {
+		t.Fatalf("空密码应标记 empty: %q", MaskSecret(""))
+	}
+}
+
+// 启动自检环境变量快照：覆盖列表中的变量，密码只暴露长度
+func TestEnvSnapshotMasksSecrets(t *testing.T) {
+	t.Setenv("DB_TYPE", "postgres")
+	t.Setenv("GOPANEL_DB_PASSWORD", "sup3rsecret")
+
+	found := 0
+	for _, item := range EnvSnapshot() {
+		switch item.Key {
+		case "DB_TYPE":
+			found++
+			if item.Value != "postgres" || !item.Set {
+				t.Fatalf("DB_TYPE 快照错误: %+v", item)
+			}
+		case "GOPANEL_DB_PASSWORD":
+			found++
+			if strings.Contains(item.Value, "sup3rsecret") {
+				t.Fatalf("密码未脱敏: %+v", item)
+			}
+		case "DB_PATH":
+			found++
+			if item.Set || item.Value != "(unset)" {
+				t.Fatalf("未设置变量应标记 (unset): %+v", item)
+			}
+		}
+	}
+	if found != 3 {
+		t.Fatalf("快照缺少关键变量，命中 %d 项", found)
+	}
+}
+
+// 配置摘要包含配置文件与端口
+func TestConfigSummary(t *testing.T) {
+	t.Setenv("GOPANEL_PORT", "18081")
+	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	summary := cfg.Summary()
+	for _, want := range []string{"server.port=18081", "type=", "config="} {
+		if !strings.Contains(summary, want) {
+			t.Fatalf("摘要缺少 %q: %s", want, summary)
+		}
+	}
+	if cfg.ConfigFound {
+		t.Fatal("配置文件不存在时 ConfigFound 应为 false")
+	}
+}

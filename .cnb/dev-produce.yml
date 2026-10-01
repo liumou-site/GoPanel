@@ -1,0 +1,177 @@
+# ============================================================
+#  dev 构建片段（master push 使用；定义与接入都在这里）
+#
+#  ── 并发接入（2026-09-20，参考 NNIPMS 的并发模型）────────────
+#  master push 在 .cnb/dev.yml 声明**两条并行流水线**，每条只挂自己的片段：
+#    dev-binary         → stages: [prepare-diag, !reference [.dev-build-binary-cnb]]
+#    website            → stages: [prepare-diag, !reference [.site-build-cnb], !reference [.site-deploy-cnb]]
+#  一条流水线只产出一类产物 ⇒ 各产物互不等待，
+#  整体墙钟 ≈ 最慢的那条。
+#  （2026-09-30 起移除 Docker 镜像制作：原四条镜像片段与四个镜像路径集
+#    .dev-build-{backend,frontend,allinone,nginx-allinone}-cnb /
+#    .paths-{backend,frontend,allinone,nginx-allinone} 已删除。）
+#  ISSUE #258 起每条流水线都有 Pipeline 级 ifModify，输入未变动的流水线整条不启动。
+#  ⚠️ 本文件的片段是纯 stage 定义（以 . 开头的 key，不作触发），
+#    必须经 `!reference` 在 .cnb/dev.yml 中挂载；跨文件引用不能用
+#    YAML 锚点 `*xxx`（锚点只在同一文件内有效，否则 unidentified alias）。
+#
+#  ── 变动语义演进（以最新一条为准）───────────────────────────
+#  · 2026-09-18（ISSUE #138）：push **一律**重新构建 + 推送，不做变动检测。
+#  · 2026-09-24（ISSUE #138 反悔）：改为「按路径过滤」——但只做了 **stage 级**
+#    ifModify，流水线仍会全部启动（clone + prepare-diag + 逐 stage 判），
+#    用户观感仍是「全部都在重新构建」，且官网线出现「构建 skip、部署照跑」的假失败。
+#  · **2026-09-30（ISSUE #258，当前）**：升级为**两级 ifModify**——
+#      · Pipeline 级（.cnb/dev.yml，!reference 本文件的 .paths-* ）：
+#        命中才启动该条并行流水线；未命中**整条不启动**（不 clone、不占节点）；
+#      · Stage 级（下方各构建片段）：单条流水线内多 stage 的双保险，
+#        并与 Pipeline 级**同源**（同一份 .paths-*），避免两处口径漂移。
+#    效果（用户要求「如后端变动则构建后端镜像和二进制，以此类推，只构建有变化的部分」）：
+#      · 只改 Go 后端   → binary 启动，website 不启动；
+#      · 只改前端管理端 → binary 启动（go:embed 嵌入它），website 不启动；
+#      · 只改官网源码   → 只有 website 启动（构建 + 部署）；
+#      · 只改文档/无关目录 → **全部不启动**（需要时手动触发）。
+#    ⚠️ 覆盖必须充分：新增产物依赖的路径要同步补进对应 .paths-*，
+#       否则会出现「改了代码、流水线却没跑」的**假绿**（比红更难发现）。
+#
+#  ── 执行环境（2026-09-19：自托管节点直连）────────────────────
+#  dev 线跑**根组织 ARM64 自托管构建机**（runner.namespace: group +
+#  tags: [linux, arm64, 96C512G]，见 .cnb/dev.yml），job **不声明**
+#  `docker.image` 与 `services`（website 线除外，见 .cnb/dev.yml）。
+#  官方形态（CNB 官方文档《构建节点》「限制」原文）：
+#    「自定义 Runner 默认不开启 Docker 能力，**构建脚本直接运行在宿主机上**」。
+#  本仓库 **2026-09-30 起不再制作 / 推送任何 Docker 镜像**；
+#  docker 仅在二进制构建需要工具链时被借用（build-binaries.sh 的
+#  MODE=docker 分支：用节点自带的 docker 跑 golang / node 容器）。
+#  ⚠️ 不要加 `services: [docker]`（ISSUE #144 → #145 实测；官方文档也明确自托管
+#     Runner「不能使用基于 Docker 镜像的构建环境」）：
+#     自托管节点上平台 Prepare 会以 `-v <workspace>/:undefined` 起 dind
+#     直接失败（`invalid mount path: 'undefined'`，返回码 125，stages 全 skipped）。
+#  ⚠️ 不要恢复「缺引擎就用节点包管理器装」的兜底（ISSUE #142 / #151 的旧逻辑）：
+#     宿主机直跑时在节点上装包等于污染构建节点，且装出的 dockerd 起不来
+#     （iptables/overlay 无权限，实测）。缺引擎一律**明确报错**，由运维修节点。
+#  ⚠️ 也不要再引入任何「借宿主机命名空间」的写法（nsenter / host-docker-env.sh）：
+#     该方案假设 job 落在容器里、要求平台把宿主机根目录挂进容器，与本形态矛盾，
+#     实测日志 `[cnb-host-docker] 未发现宿主机根目录 /host`；脚本与 HOST_DOCKER_*
+#     变量已一并删除。
+# ============================================================
+
+# ============================================================
+#  变动检测路径集（ISSUE #258：只构建有变化的部分）
+#
+#  ── 两级 ifModify，落点不同 ──────────────────────────────────
+#  dev 线 master push 是**两条并行流水线**，路径集被两处引用：
+#    · Pipeline 级 ifModify（.cnb/dev.yml，!reference 本文件片段）——
+#      未命中的流水线**根本不启动**（不 clone、不 prepare-diag、不占节点）；
+#      这才是「只构建有变化的部分」的真正落点。
+#    · Stage 级 ifModify（本文件各构建片段内）—— 单条流水线内多 stage 时的双保险。
+#  两处共用**同一份**完整路径集（!reference 只能整块引用、不能拼接数组，
+#  故这里直接给出每个产物的**完整**清单，不做「基础集 + 附加集」的拼接）。
+#
+#  ── 路径口径：按产物真实输入，不按「全仓通配」────────────────
+#  ⚠️ 覆盖不足 → 假绿（改了代码、流水线却 skipped，二进制没更新，最难发现）；
+#     覆盖过宽 → 白构建（改个文档也重建全部产物，墙钟与核时白花）。
+#  口径 = 该产物**实际 COPY / go:embed 的输入**：
+#    · binary 的 Go 阶段 go:embed 管理端产物
+#      （frontend/embed.go：`//go:embed all:management/dist`），
+#      故 Go 源码 + frontend/management/** + config/** 是共同输入；
+#      frontend/vitepress/**（官网）**不参与**二进制构建，一律不列入；
+#    · 官网只吃 frontend/vitepress/** 与仓库根文档 / 图标；
+#    · 构建逻辑（scripts/cnb/** / .cnb/**）是
+#      **全局触发项**：改了构建逻辑而产物没更新是隐蔽故障，宁可多构建一次。
+#  ⚠️ 新增产物依赖的路径要同步补进对应集合，否则会出现「改了代码、流水线没跑」的假绿。
+# ============================================================
+
+# dev 三架构二进制输入：Go 源码 + 依赖 + config + 管理端产物（go:embed）+ 安装脚本
+.paths-binary:
+  - "**/*.go"
+  - "*.go"
+  - "go.mod"
+  - "go.sum"
+  - "config/**"
+  - "frontend/management/**"
+  - "scripts/install.sh"
+  - "scripts/cnb/**"
+  - ".cnb/**"
+
+# 官网（VitePress）输入：官网源码 + 被站点引用的仓库根文档 / 图标 + 构建逻辑
+.paths-website:
+  - "frontend/vitepress/**"
+  - "README.md"
+  - "CHANGELOG.md"
+  - "LICENSE"
+  - "logo.png"
+  - "brand/**"
+  - "scripts/cnb/**"
+  - ".cnb/**"
+
+# ============================================================
+#  dev 二进制构建 + 发布（ISSUE #238）
+#
+#  与官网线并行：master push 时用**原生交叉编译**构建三架构二进制
+#  （go 的 GOOS/GOARCH，不用 buildx / QEMU，ISSUE #238），
+#  发布到 Release `dev` 版本（每次覆盖同名附件）。
+#  （2026-09-30 起这是 dev 线**唯一**的代码产物。）
+#
+#  · 构建 & 发布放在**同一个 stage**：两者共享 dist/ 产物，
+#    拆两个 stage 时若 ifModify 命中不一致（构建被跳过、发布照跑），
+#    会出现「dist 为空 → 上传阶段判红」的假失败。合并后语义一致。
+#  · ifModify 口径：二进制 go:embed 嵌入前端 dist，
+#    故 Go 源码 / frontend/** / 构建配置任一变动都要重建。
+#  · 版本号固定 dev（见 scripts/cnb/dev-binary-build.sh 的 BUILD_VERSION），
+#    与 Release `dev` 标签对应。
+# ============================================================
+.dev-build-binary-cnb: &dev-build-binary-cnb
+  name: build-and-publish-binary
+  # 路径集见本文件 .paths-binary（Pipeline 级同源引用）
+  ifModify: !reference [.paths-binary]
+  script: |
+    set -e
+    # 国内镜像加速：npm / Go / apk 全部走国内源（脚本内会再次 source 兜底）
+    . scripts/cnb/mirror-env.sh
+    # 构建三架构二进制到 dist/（原生交叉编译：go GOOS/GOARCH，
+    # 不用 buildx / QEMU；实现见 scripts/cnb/build-binaries.sh）
+    bash scripts/cnb/dev-binary-build.sh
+    # 发布到 Release `dev`（每次覆盖同名附件，不新增版本）
+    bash scripts/cnb/dev-binary-publish.sh
+
+# 官网构建片段（VitePress → .vitepress/dist）
+# 被 .cnb/dev.yml 的 website 并行流水线单独挂载
+# 检测变动构建（ISSUE #258）：路径集见 .paths-website ——
+#   frontend/vitepress/**      官网源码（内容 / 配置 / 主题）
+#   仓库根文档（README / CHANGELOG / LICENSE）会被官网引用或同步，改它们也应重建；
+#   logo.png 与 brand/**       图标（brand 是 SVG 源，导出后的 logo.png 落在站点 public/，
+#                              README 顶部也直接引用 brand/ 里的 SVG，故两者都要触发重建）
+#   .cnb/** 与 scripts/cnb/**  构建配置与脚本（全局触发项）
+# ⚠️ 新增官网依赖的路径要同步补进 .paths-website，否则会出现「改了内容、流水线没跑」的假绿。
+.site-build-cnb: &site-build-cnb
+  name: 构建官网 (VitePress)
+  # 路径集见本文件 .paths-website（Pipeline 级同源引用）
+  ifModify: !reference [.paths-website]
+  script: |
+    set -e
+    # 国内镜像加速（npm 走国内源）
+    . scripts/cnb/mirror-env.sh
+    # 模式自适应：有节点 docker 就 docker run node 借工具链，容器模式就地执行
+    bash scripts/cnb/site-build.sh
+
+# 官网部署片段（腾讯云 EdgeOne Pages / Makers）
+# 依赖上一步的产物目录，凭据来自 job 的 imports（EDGEONE_API_TOKEN）
+# ⚠️ 部署是「外部可见的副作用」，不允许静默跳过：
+#    产物缺失或凭据缺失都**明确失败**（见 scripts/cnb/site-deploy.sh 头部）。
+#
+# ── ifModify 与构建 stage **同源**（ISSUE #258 修复）────────────
+#  历史 bug：本 stage 原先**没有** ifModify，而构建 stage 有 ——
+#  官网源码未变动时构建被 skip、部署照跑，脚本读不到 dist 直接判红
+#  （实测构建 cnb-4nd-1k3o7p4b2-006：只改 Go 代码，官网线却
+#   `❌ 未找到官网产物目录 frontend/vitepress/.vitepress/dist` 失败）。
+#  现在 Pipeline 级已按 .paths-website 整条拦下（未变动则流水线不启动），
+#  这里再挂同一份 .paths-website 作为 stage 级双保险：
+#  「构建与部署命中同一条件」是这对 stage 必须守住的不变量
+#  （与 .dev-build-binary-cnb 把构建+发布合并进同一 stage 同因）。
+.site-deploy-cnb: &site-deploy-cnb
+  name: 部署官网到 EdgeOne
+  ifModify: !reference [.paths-website]
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    bash scripts/cnb/site-deploy.sh

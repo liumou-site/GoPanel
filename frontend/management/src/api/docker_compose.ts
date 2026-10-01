@@ -1,0 +1,135 @@
+/** Docker 编排项目 API（自 docker.ts 拆分） */
+import { request } from "@/api/client";
+import type {
+  DockerComposeDir,
+  DockerComposeEnv,
+  DockerComposeFileView,
+  DockerComposeItem,
+  DockerComposeLogs,
+} from "@/types/docker/response";
+
+/** 编排项目列表 */
+export function getDockerComposeProjects() {
+  return request<DockerComposeItem[]>({
+    url: "/manager/docker/compose",
+    method: "GET",
+  });
+}
+
+/** 编排操作（start/stop/down） */
+export function dockerComposeAction(name: string, action: string) {
+  return request<void>({
+    url: "/manager/docker/compose_action",
+    method: "POST",
+    params: { name, action },
+  });
+}
+
+/** 编排项目下的容器 */
+export interface DockerComposeContainer {
+  /** 下行数据：容器名 */
+  name: string;
+  /** 下行数据：容器ID */
+  id: string;
+  /** 下行数据：镜像 */
+  image: string;
+  /** 下行数据：容器状态 */
+  state: string;
+  /** 下行数据：详细状态文本 */
+  status: string;
+  /** 下行数据：所属服务名 */
+  service: string;
+}
+
+export function getDockerComposeContainers(name: string) {
+  return request<DockerComposeContainer[]>({
+    url: "/manager/docker/compose_containers",
+    method: "GET",
+    params: { name },
+  });
+}
+
+/** 保存编排项目的 compose YAML 文件；force=true 时无论配置是否修改都强制拉取新镜像并重建容器 */
+export function saveDockerComposeFile(
+  name: string,
+  content: string,
+  force = false,
+) {
+  return request<DockerComposeFile>({
+    url: "/manager/docker/compose_file",
+    method: "PUT",
+    data: { name, content, force },
+  });
+}
+
+/** 编排项目日志（按容器分节聚合） */
+export function getDockerComposeLogs(name: string, tail = 200) {
+  return request<DockerComposeLogs>({
+    url: "/manager/docker/compose_logs",
+    method: "GET",
+    params: { name, tail },
+  });
+}
+
+/** 编排项目环境变量（项目级 .env 文件内容） */
+export function getDockerComposeEnv(name: string) {
+  return request<DockerComposeEnv>({
+    url: "/manager/docker/compose_env",
+    method: "GET",
+    params: { name },
+  });
+}
+
+/** 保存编排项目的 .env 环境变量文件（KEY=VALUE 文本） */
+export function saveDockerComposeEnv(name: string, content: string) {
+  return request<DockerComposeEnv>({
+    url: "/manager/docker/compose_env",
+    method: "PUT",
+    data: { name, content },
+  });
+}
+
+/** 浏览编排项目所在目录（sub 为相对子路径，默认根） */
+export function listDockerComposeDir(name: string, sub = "") {
+  return request<DockerComposeDir>({
+    url: "/manager/docker/compose_dir",
+    method: "GET",
+    params: { name, sub },
+  });
+}
+
+/** 读取编排项目目录下指定相对路径的文本文件（只读） */
+export function readDockerComposeFile(name: string, sub: string) {
+  return request<DockerComposeFileView>({
+    url: "/manager/docker/compose_file_read",
+    method: "GET",
+    params: { name, sub },
+  });
+}
+
+/** 编排项目的 YAML 文件内容 */
+export interface DockerComposeFile {
+  /** 下行数据：项目名 */
+  name: string;
+  /** 下行数据：compose 配置文件路径 */
+  config_file: string;
+  /** 下行数据：YAML 文件内容 */
+  content: string;
+}
+
+export function getDockerComposeFile(name: string) {
+  return request<DockerComposeFile>({
+    url: "/manager/docker/compose_file",
+    method: "GET",
+    params: { name },
+  });
+}
+
+/** 编排项目目录的宿主机绝对路径（用于跳转文件管理定位） */
+export function getDockerComposeDirHost(name: string) {
+  return request<{ dir: string }>({
+    url: "/manager/docker/compose_dir_host",
+    method: "GET",
+    params: { name },
+  });
+}

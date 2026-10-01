@@ -1,0 +1,47 @@
+// auth.go 站点授权访问（HTTP Basic Auth）的用户列表编解码。
+//
+// auth_users 落库形态为 JSON 数组，password 字段持有面板主密钥加密后的密文
+// （上下文 secret.ContextProxyAuthUser），任何接口都不回传密码明文；
+// 渲染时（nginx htpasswd / caddy basic_auth）按需解密并哈希。
+package proxy
+
+import (
+	"encoding/json"
+	"strings"
+)
+
+// SiteAuthUser 授权访问用户。
+type SiteAuthUser struct {
+	Username string `json:"username"` // 用户名
+	Password string `json:"password"` // 密码（落库前已加密；内存中临时持有明文用于哈希）
+}
+
+// ParseAuthUsers 解析 auth_users JSON（容错：空串/损坏数据返回空列表）
+func (m *ReverseProxy) ParseAuthUsers() []SiteAuthUser {
+	raw := strings.TrimSpace(m.AuthUsers)
+	if raw == `` {
+		return nil
+	}
+	users := []SiteAuthUser{}
+	if err := json.Unmarshal([]byte(raw), &users); err != nil {
+		return nil
+	}
+	return users
+}
+
+// EncodeAuthUsers 序列化授权用户列表（调用方负责先加密密码）
+func EncodeAuthUsers(users []SiteAuthUser) (string, error) {
+	if len(users) == 0 {
+		return ``, nil
+	}
+	data, err := json.Marshal(users)
+	if err != nil {
+		return ``, err
+	}
+	return string(data), nil
+}
+
+// AuthEnabledOn 是否启用授权访问
+func (m *ReverseProxy) AuthEnabledOn() bool {
+	return m.AuthEnabled == `on`
+}

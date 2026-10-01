@@ -1,0 +1,473 @@
+#!/usr/bin/env bash
+# ============================================================
+#  GoPanel 二进制安装脚本（仅二进制宿主机安装形态）
+#
+#  功能：判断本机架构 → 下载对应 Release 压缩包 → SHA256 校验 →
+#        解压安装 → 生成默认配置（sqlite）→ 创建 /usr/bin/gopanel 命令软链
+#        → 调用主程序注册 systemd 服务（-install，可选）。
+#
+#  用法:
+#    # 在线安装并注册 systemd 服务（推荐：开机自启 + 自动拉起；
+#    #  默认解析仓库最新正式 tag，仓库尚无 v* tag 时须显式 -v 指定）
+#    curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+#
+#    # 指定开发版安装（master 每次 push 构建并覆盖发布到 dev）
+#    curl -fsSL ... | bash -s -- -install -v dev
+#
+#    # 指定正式版本安装
+#    curl -fsSL ... | bash -s -- -install -v v5.4.0
+#
+#    # 仅下载安装、不注册服务、不启动
+#    curl -fsSL ... | bash -s -- --no-start
+#
+#    # 安装到自定义目录
+#    curl -fsSL ... | bash -s -- -install -d /data/gopanel
+#
+#    # 本地运行
+#    bash scripts/install.sh -install          # 安装并注册服务
+#    bash scripts/install.sh -uninstall        # 卸载（停服务 + 删 unit）
+#    bash scripts/install.sh -service status   # 查看服务状态
+#    bash scripts/install.sh -service restart  # 重启服务
+#    bash scripts/install.sh --check           # 检查已安装状态
+#    bash scripts/install.sh --dry-run         # 只打印将执行的命令
+#
+#  参数:
+#    -install            下载安装后调用主程序注册 systemd 服务（开机自启）并启动
+#    -uninstall          调用主程序卸载 systemd 服务（unit 文件一并删除；不删安装目录）
+#    -service <action>   调用主程序执行服务操作：status / start / stop / restart
+#    --check             检查已安装状态（版本 + 服务 + 端口），不安装
+#    -v, --version <tag> 指定版本；默认 latest（自动解析仓库最新正式 tag，
+#                        仓库尚无 v* tag 时需显式指定，如 -v dev）
+#    -d, --dir <path>    安装目录，默认 /opt/gopanel
+#    --source <cnb|gitee> 下载源，默认 cnb
+#    --no-start          仅下载安装，不注册服务、不启动
+#    --dry-run           只输出下载链接与将要执行的命令
+#    --purge             与 -uninstall 连用：额外删除安装目录（数据不可恢复）
+#
+#  说明:
+#    - Release 附件命名：GoPanel-linux-<arch>.tar.gz（包内同名裸二进制），
+#      同 tag 另附 SHA256SUMS 用于下载完整性校验；
+#    - 下载地址: <源>/-/releases/download/<tag>/<文件名>
+#    - 旧版本（压缩包之前发布、附件为裸二进制）自动回退下载，无 SHA256 可校验；
+#    - 安装后自动生成 /etc/gopanel/config.toml（默认 sqlite，数据落在安装目录
+#      data/gopanel.db，无需外部数据库）；旧版本装在安装目录 config/config.toml
+#      的配置会被自动迁移到 /etc/gopanel（原文件保留）；
+#      data/ 存放 sqlite、证书、上传等运行期数据；
+#    - systemd 服务注册 / 卸载 / 启停由**主程序内置 glsm v2** 完成：
+#      ./GoPanel -install 注册 gopanel.service 并启动（开机自启），
+#      -uninstall 卸载，-service status|start|stop|restart 日常管理；
+#      脚本只负责下载、校验、解压、生成配置，再调用主程序对应参数；
+#    - 安装后创建全局命令软链 /usr/bin/gopanel -> 安装目录/GoPanel
+#      （可用环境变量 GOPANEL_LINK 覆盖），可直接执行 gopanel -service status
+#      等命令；/usr/bin 需要 root，创建失败仅告警不阻塞安装；
+#    - 非 root 或缺少 systemd 时主程序会明确报错，可改用前台运行
+#      （cd /opt/gopanel && ./GoPanel）。
+# ============================================================
+set -euo pipefail
+
+REPO_PATH="${GOPANEL_REPO:-liumou_site/GoPanel}"
+CNB_HOST="${GOPANEL_CNB_HOST:-https://cnb.cool}"
+GITEE_HOST="${GOPANEL_GITEE_HOST:-https://gitee.com}"
+
+INSTALL_DIR="${GOPANEL_DIR:-/opt/gopanel}"
+VERSION="${GOPANEL_VERSION:-latest}"
+SOURCE="cnb"
+DRY_RUN=0
+NO_START=0
+DO_INSTALL=0
+DO_UNINSTALL=0
+DO_PURGE=0
+SERVICE_ACTION=""
+CHECK_ONLY=0
+APP_ARGS=()
+
+BIN_NAME=""
+SERVICE_NAME="gopanel"
+# 安装完成后创建的全局命令软链（指向 $TARGET），可用 GOPANEL_LINK 覆盖
+LINK_NAME="${GOPANEL_LINK:-/usr/bin/gopanel}"
+
+info()  { printf '\033[32m[GoPanel]\033[0m %s\n' "$*"; }
+warn()  { printf '\033[33m[GoPanel]\033[0m %s\n' "$*" >&2; }
+error() { printf '\033[31m[GoPanel]\033[0m %s\n' "$*" >&2; }
+
+# make_link 创建全局命令软链（如 /usr/bin/gopanel -> /opt/gopanel/GoPanel），
+# 使 gopanel -service status / gopanel -version 等可直接在任意目录执行。
+# /usr/bin 通常需要 root；失败仅告警，不阻塞安装（仍可前台运行）。
+make_link() {
+	if [ -e "$LINK_NAME" ] && [ ! -L "$LINK_NAME" ]; then
+		warn "${LINK_NAME} 已存在且不是符号链接，跳过软链（如需覆盖请先手动处理）"
+		return 0
+	fi
+	if ln -sf "$TARGET" "$LINK_NAME" 2>/dev/null; then
+		info "已创建命令软链：${LINK_NAME} -> ${TARGET}"
+	else
+		warn "创建命令软链失败：${LINK_NAME}（/usr/bin 需要 root；可改用：alias gopanel=${TARGET}）"
+	fi
+}
+
+# remove_link 删除软链（仅当它确实指向我们的安装二进制，避免误删其他文件）
+remove_link() {
+	if [ -L "$LINK_NAME" ] && [ "$(readlink "$LINK_NAME")" = "$TARGET" ]; then
+		rm -f "$LINK_NAME"
+		info "已删除命令软链：${LINK_NAME}"
+	fi
+}
+
+usage() {
+	# 优先从脚本自身头部提取用法（bash scripts/install.sh -h）；
+	# curl | bash 管道场景 $0 不是脚本文件，退化为一行摘要
+	if [ -r "$0" ]; then
+		sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+	else
+		echo "GoPanel 安装脚本：bash scripts/install.sh -install | -uninstall | -service <status|start|stop|restart> | --check | -h"
+	fi
+	exit 0
+}
+
+# ---------- 1. 解析参数 ----------
+# 服务相关参数由脚本转发给主程序（主程序内置 glsm v2 完成服务管理）；
+# 其余参数原样透传给主程序（-c=... / -se 等）
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-h|--help) usage ;;
+		-install) DO_INSTALL=1; shift ;;
+		-uninstall) DO_UNINSTALL=1; shift ;;
+		--purge) DO_PURGE=1; shift ;;
+		-service) SERVICE_ACTION="${2:?-service 需要参数: status/start/stop/restart}"; shift 2 ;;
+		--check) CHECK_ONLY=1; shift ;;
+		-v|--version) VERSION="${2:?-v 需要版本号}"; shift 2 ;;
+		-d|--dir) INSTALL_DIR="${2:?-d 需要目录}"; shift 2 ;;
+		--source) SOURCE="${2:?--source 需要取值}"; shift 2 ;;
+		--no-start) NO_START=1; shift ;;
+		--dry-run) DRY_RUN=1; shift ;;
+		*) APP_ARGS+=("$1"); shift ;;
+	esac
+done
+
+# 已安装二进制路径（-uninstall / -service 在下载前就要用它）
+TARGET="${INSTALL_DIR}/GoPanel"
+
+unit_file() { printf '%s\n' "/etc/systemd/system/${SERVICE_NAME}.service"; }
+
+# ---------- 2. 服务操作（-service / -uninstall / --check，转发主程序） ----------
+case "$SERVICE_ACTION" in
+	status|start|stop|restart) ;;
+	"") ;;
+	*) error "未知服务操作: $SERVICE_ACTION（可选 status/start/stop/restart）"; exit 1 ;;
+esac
+
+if [ "$DO_UNINSTALL" = "1" ]; then
+	if [ ! -x "$TARGET" ]; then
+		error "未找到已安装的二进制：${TARGET}（无法卸载服务）"
+		error "如需删除安装目录请手动执行：rm -rf ${INSTALL_DIR}"
+		exit 1
+	fi
+	info "调用主程序卸载服务（停止 + 禁用 + 删除 unit）…"
+	if ! "$TARGET" -uninstall; then
+		error "卸载服务失败（详见上方输出）；可先停止服务：$TARGET -service stop"
+		exit 1
+	fi
+	remove_link
+	if [ "$DO_PURGE" = "1" ]; then
+		if [ -d "$INSTALL_DIR" ]; then
+			info "删除安装目录（--purge）：${INSTALL_DIR}"
+			rm -rf "$INSTALL_DIR"
+		fi
+	fi
+	info "卸载完成（安装目录 ${INSTALL_DIR} 已保留；如需删除数据请加 --purge）"
+	exit 0
+fi
+
+if [ -n "$SERVICE_ACTION" ]; then
+	if [ ! -x "$TARGET" ]; then
+		error "未找到已安装的二进制：${TARGET}（请先运行 install.sh -install）"
+		exit 1
+	fi
+	info "调用主程序：GoPanel -service ${SERVICE_ACTION}"
+	exec "$TARGET" -service "$SERVICE_ACTION"
+fi
+
+if [ "$CHECK_ONLY" = "1" ]; then
+	if [ -x "$TARGET" ]; then
+		info "已安装版本: $("$TARGET" -version 2>/dev/null || echo '<未知>')"
+		info "安装目录   : ${INSTALL_DIR}"
+	else
+		error "未安装（${TARGET} 不存在）"
+		exit 1
+	fi
+	if [ -f "$(unit_file)" ]; then
+		info "服务状态   : $(systemctl is-active "${SERVICE_NAME}.service" 2>/dev/null || echo '<无 systemd>')（$(systemctl is-enabled "${SERVICE_NAME}.service" 2>/dev/null || echo '未知')）"
+	else
+		info "服务状态   : 未注册 systemd 服务"
+	fi
+	if [ -L "$LINK_NAME" ]; then
+		info "命令软链   : ${LINK_NAME} -> $(readlink "$LINK_NAME")"
+	else
+		info "命令软链   : 未创建（${LINK_NAME}）"
+	fi
+	exit 0
+fi
+
+# ---------- 3. 架构判断 ----------
+# 约定：GoPanel-linux-<arch>，32 位 arm 追加 -softfloat（与 build-binaries.sh 产物一致）
+detect_arch() {
+	case "$(uname -m)" in
+		x86_64|amd64) echo "amd64" ;;
+		aarch64|arm64) echo "arm64" ;;
+		armv7l|armv7|armhf|arm) echo "arm-softfloat" ;;
+		*) return 1 ;;
+	esac
+}
+
+if [ -z "${GOPANEL_ARCH:-}" ]; then
+	if ! ARCH="$(detect_arch)"; then
+		error "不支持的 CPU 架构：$(uname -m)，目前仅提供 linux-amd64 / linux-arm64 / linux-arm-softfloat"
+		exit 1
+	fi
+else
+	ARCH="${GOPANEL_ARCH}"
+fi
+case "$ARCH" in
+	amd64|arm64) ;;
+	arm*softfloat*|armv7*|arm) ARCH="arm-softfloat" ;;
+	*) error "不支持的架构：$ARCH"; exit 1 ;;
+esac
+
+# ---------- 4. 拼接下载链接 ----------
+BIN_NAME="GoPanel-linux-${ARCH}"
+# Release 附件自 v5.x 起为压缩包（先压缩再上传，ISSUE #238）：
+#   文件名 GoPanel-linux-<arch>.tar.gz，包内是同名裸二进制；同 tag 附 SHA256SUMS。
+# ⚠️ 保留对旧版**裸文件**附件的回退（压缩之前发布的 tag 没有 .tar.gz）。
+PKG_NAME="${BIN_NAME}.tar.gz"
+SUMS_NAME="SHA256SUMS"
+base_url() {
+	case "$SOURCE" in
+		cnb) echo "${CNB_HOST}/${REPO_PATH}/-/releases/download" ;;
+		gitee) echo "${GITEE_HOST}/${REPO_PATH}/releases/download" ;;
+		*) error "未知下载源：$SOURCE（可选 cnb/gitee）"; exit 1 ;;
+	esac
+}
+if [ "$VERSION" = "latest" ]; then
+	# CNB Release 下载地址**不支持 latest 别名**（实测 /-/releases/download/latest/* 404），
+	# 默认 latest 时解析仓库最新正式 tag（vX.Y.Z）：
+	#   git ls-remote --tags 优先；无 git 客户端时走 smart-HTTP info/refs 端点
+	#   （取法与 gvt install.sh 一致）。
+	# 仓库尚无正式 tag 时解析失败 → 明确报错并提示可用版本（当前唯一发布版本为 dev）。
+	REPO_GIT_URL() {
+		case "$SOURCE" in
+			cnb) echo "${CNB_HOST}/${REPO_PATH}.git" ;;
+			gitee) echo "${GITEE_HOST}/${REPO_PATH}.git" ;;
+		esac
+	}
+	resolve_latest_tag() {
+		_tag=""
+		if command -v git >/dev/null 2>&1; then
+			_tag="$(git ls-remote --tags "$(REPO_GIT_URL)" 2>/dev/null \
+				| grep -oE 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' \
+				| sed -E 's#.*refs/tags/##' | sort -V | tail -1)"
+		fi
+		if [ -z "$_tag" ]; then
+			_tag="$(curl -fsSL --connect-timeout 15 "$(REPO_GIT_URL)/info/refs?service=git-upload-pack" 2>/dev/null \
+				| grep -aoE 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+' \
+				| sed -E 's#.*refs/tags/##' | sort -V | tail -1)"
+		fi
+		if [ -n "$_tag" ]; then echo "$_tag"; return 0; fi
+		return 1
+	}
+	if LATEST_TAG="$(resolve_latest_tag)"; then
+		VERSION="$LATEST_TAG"
+		info "已解析最新正式版本：${VERSION}"
+	else
+		error "仓库还没有已发布的正式版本（暂无 v* tag Release），无法解析 latest"
+		error "请显式指定版本：-v dev（开发版，master 每次 push 构建）或 -v vX.Y.Z（已发布 tag）"
+		exit 1
+	fi
+fi
+PKG_URL="$(base_url)/${VERSION}/${PKG_NAME}"
+RAW_URL="$(base_url)/${VERSION}/${BIN_NAME}"
+SUMS_URL="$(base_url)/${VERSION}/${SUMS_NAME}"
+
+info "架构        : ${ARCH}（$(uname -m)）"
+info "版本        : ${VERSION}"
+info "下载链接    : ${PKG_URL}"
+info "安装目录    : ${INSTALL_DIR}"
+if [ "$DRY_RUN" = "1" ]; then
+	info "[dry-run] 将执行：下载 ${PKG_NAME} → SHA256 校验 → 解压 → chmod +x ${TARGET}"
+	info "[dry-run] 旧版本回退链接（附件为裸二进制时）：${RAW_URL}"
+	info "[dry-run] 校验文件：${SUMS_URL}"
+	if [ "$DO_INSTALL" = "1" ]; then
+		info "[dry-run] 将调用 ${TARGET} -install（主程序 glsm 注册 systemd 服务并启动）"
+	fi
+	info "[dry-run] 将创建命令软链：${LINK_NAME} -> ${TARGET}"
+	exit 0
+fi
+
+# ---------- 5. 下载、校验并解压 ----------
+command -v curl > /dev/null 2>&1 || { error "缺少 curl，请先安装：apt install curl / yum install curl"; exit 1; }
+command -v tar > /dev/null 2>&1 || { error "缺少 tar，请先安装：apt install tar / yum install tar"; exit 1; }
+mkdir -p "$INSTALL_DIR"
+# 解压暂存目录：与安装目录同一父级，保证 mv 是「同文件系统重命名」（原子且不跨盘拷贝）
+WORK_DIR="$(mktemp -d "${INSTALL_DIR}/.gopanel-install.XXXXXX")" \
+	|| { error "无法在 ${INSTALL_DIR} 下创建临时目录"; exit 1; }
+cleanup() { rm -rf "$WORK_DIR"; }
+trap cleanup EXIT
+
+PKG_FILE="${WORK_DIR}/${PKG_NAME}"
+
+download() { # download <url> <output>
+	curl -fL --connect-timeout 20 --retry 3 --retry-delay 2 -o "$2" "$1"
+}
+
+info "开始下载…"
+MODE="pkg"
+if ! download "$PKG_URL" "$PKG_FILE"; then
+	# 压缩包不存在 ⇒ 该 tag 是「压缩之前」发布的，回退下载裸二进制附件
+	warn "压缩包不存在（${PKG_NAME}），回退下载旧格式裸二进制…"
+	MODE="raw"
+	if ! download "$RAW_URL" "$PKG_FILE"; then
+		error "下载失败：${PKG_URL}"
+		error "回退链接同样失败：${RAW_URL}"
+		error "请确认该版本已发布对应架构的二进制（发布流水线会上传 Release 附件）"
+		exit 1
+	fi
+fi
+
+# SHA256 校验（仅压缩包模式；裸文件回退的旧 tag 可能无校验文件）
+if [ "$MODE" = "pkg" ]; then
+	if command -v sha256sum >/dev/null 2>&1 || command -v openssl >/dev/null 2>&1; then
+		SUMS_FILE="${WORK_DIR}/${SUMS_NAME}"
+		if download "$SUMS_URL" "$SUMS_FILE" 2>/dev/null; then
+			EXPECTED="$(awk -v n="$PKG_NAME" '$2 == n { print $1 }' "$SUMS_FILE" | head -1)"
+			if [ -z "$EXPECTED" ]; then
+				# SHA256SUMS 行序兼容：文件名可能带 ./ 前缀或缺失（平台差异）
+				EXPECTED="$(awk -v n="$PKG_NAME" '$2 == "./" n || $2 ~ /(^|\/)'"$PKG_NAME"'$/ { print $1 }' "$SUMS_FILE" | head -1)"
+			fi
+			if [ -n "$EXPECTED" ]; then
+				if command -v sha256sum >/dev/null 2>&1; then
+					ACTUAL="$(sha256sum "$PKG_FILE" | awk '{ print $1 }')"
+				else
+					ACTUAL="$(openssl dgst -sha256 -r "$PKG_FILE" | awk '{ print $1 }')"
+				fi
+				if [ "$ACTUAL" != "$EXPECTED" ]; then
+					error "SHA256 校验失败：期望 ${EXPECTED}，实际 ${ACTUAL}"
+					error "下载可能被篡改或损坏，已中止安装（可删除后重试）"
+					exit 1
+				fi
+				info "SHA256 校验通过（${ACTUAL:0:16}…）"
+			else
+				warn "SHA256SUMS 中未找到 ${PKG_NAME} 条目，跳过校验"
+			fi
+		else
+			warn "SHA256SUMS 下载失败（该 tag 可能未附带），跳过校验"
+		fi
+	else
+		warn "缺少 sha256sum / openssl，跳过校验"
+	fi
+fi
+
+if [ "$MODE" = "pkg" ]; then
+	info "解压 ${PKG_NAME}…"
+	# ⚠️ 只解出包内的裸二进制：包顶层就是 GoPanel-linux-<arch>，不带目录前缀。
+	#    直接解到暂存目录，再作为整体 mv 到 TARGET。
+	if ! tar -xzf "$PKG_FILE" -C "$WORK_DIR"; then
+		error "解压失败：${PKG_FILE}（文件可能损坏，可删除后重试）"
+		exit 1
+	fi
+	EXTRACTED="${WORK_DIR}/${BIN_NAME}"
+	if [ ! -f "$EXTRACTED" ]; then
+		error "压缩包内未找到 ${BIN_NAME}（包内容与架构不匹配？）"
+		exit 1
+	fi
+	chmod +x "$EXTRACTED"
+	mv -f "$EXTRACTED" "$TARGET"
+else
+	chmod +x "$PKG_FILE"
+	mv -f "$PKG_FILE" "$TARGET"
+fi
+info "已安装：${TARGET}"
+
+# ---------- 5.5 初始化运行时目录与默认配置（默认 sqlite，无需外部数据库） ----------
+# 安装目录结构：
+#   /opt/gopanel/
+#     ├── GoPanel                 # 二进制（内嵌前端 SPA）
+#     └── data/                   # 运行期数据（sqlite db、证书、上传等）
+# 配置文件（数据库等）：/etc/gopanel/config.toml（不存在则按 sqlite 默认生成；
+# /etc 不可写时回退安装目录 config/，主程序按「/etc/gopanel 优先、相对路径兼容」解析）
+CFG_DIR="/etc/gopanel"
+CFG_FILE="${CFG_DIR}/config.toml"
+LEGACY_CFG_DIR="${INSTALL_DIR}/config"
+LEGACY_CFG_FILE="${LEGACY_CFG_DIR}/config.toml"
+if ! mkdir -p "$CFG_DIR" 2>/dev/null; then
+    warn "无法创建 ${CFG_DIR}（需要 root），配置回退到安装目录：${LEGACY_CFG_DIR}"
+    CFG_DIR="$LEGACY_CFG_DIR"
+    CFG_FILE="$LEGACY_CFG_FILE"
+fi
+mkdir -p "${INSTALL_DIR}/data"
+# 旧安装迁移：安装目录内已有配置而系统目录没有时复制过去（原文件保留不动）
+if [ "$CFG_FILE" != "$LEGACY_CFG_FILE" ] && [ ! -f "$CFG_FILE" ] && [ -f "$LEGACY_CFG_FILE" ]; then
+    if cp -p "$LEGACY_CFG_FILE" "$CFG_FILE" 2>/dev/null; then
+        info "已迁移旧配置：${LEGACY_CFG_FILE} → ${CFG_FILE}（原文件保留）"
+    fi
+fi
+if [ ! -f "$CFG_FILE" ]; then
+	cat > "$CFG_FILE" <<'EOF'
+# GoPanel 安装配置（由 install.sh 生成）
+# 取值优先级：环境变量 > 命令行参数 > 本文件 > 内置默认值
+
+[server]
+port = 12395         # 默认监听所有接口（0.0.0.0/::）
+
+[db]
+# 默认 sqlite，数据文件在安装目录 data/gopanel.db
+# 如需改用 mysql / postgres，改为对应类型并填写 user/password/host/database
+type = "sqlite"
+file = "data/gopanel.db"
+prefix = ""
+debug = false
+
+[db.options]
+charset = "utf8mb4"
+
+[sys]
+env = "prod"
+EOF
+	info "已生成默认配置（sqlite）：${CFG_FILE}"
+else
+	info "保留已有配置：${CFG_FILE}"
+fi
+
+# ---------- 6. 注册 systemd 服务（-install，由主程序内置 glsm 完成） ----------
+# 服务注册 / 启动 / 卸载 / 启停全部由主程序 -install / -uninstall / -service
+# 承担（基于 gitee.com/liumou_site/glsm/v2，unit 名 gopanel.service，
+# WorkingDirectory=安装目录）；root 与 systemd 环境校验由主程序完成，
+# 非 Linux root 时主程序会明确报错，脚本只负责把安装好的二进制调起来。
+if [ "$DO_INSTALL" = "1" ]; then
+	info "调用主程序注册并启动 systemd 服务…"
+	if ! "$TARGET" -install; then
+		error "服务注册失败（详见上方输出）"
+		error "可改用前台运行：cd ${INSTALL_DIR} && ./GoPanel"
+		exit 1
+	fi
+	make_link
+	exit 0
+fi
+
+# ---------- 7. 无 -install：前台运行（或 --no-start 仅安装） ----------
+if [ "$NO_START" = "1" ] && [ ${#APP_ARGS[@]} -eq 0 ]; then
+	info "已跳过启动（--no-start）；如需注册为系统服务请加 -install"
+	make_link
+	exit 0
+fi
+
+make_link
+
+# 工作目录切到安装目录：缺省配置源为 /etc/gopanel/config.toml（存在才读取），
+# sqlite 数据文件 ./data/gopanel.db 与运行期数据均落在安装目录内
+cd "$INSTALL_DIR"
+if [ ${#APP_ARGS[@]} -eq 0 ]; then
+	info "前台启动：cd ${INSTALL_DIR} && ./GoPanel"
+	exec "./GoPanel"
+fi
+
+info "执行：cd ${INSTALL_DIR} && ./GoPanel ${APP_ARGS[*]}"
+exec "./GoPanel" "${APP_ARGS[@]}"

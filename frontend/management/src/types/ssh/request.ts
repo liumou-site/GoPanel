@@ -1,0 +1,22 @@
+export interface SSHWhitelistEntry {
+  /** 上行参数：允许登录的系统用户名 */
+  user: string;
+  /** 上行参数：允许来源地址，可选 */
+  from?: string;
+}
+
+/** 创建私钥参数（POST /ssh/private-keys） */
+export interface SSHCreatePrivateKeyParams {
+  /** 上行参数：目标用户（默认 root） */
+  user?: string;
+  /** 私钥文件名，留空自动命名 id_<type> */
+  name?: string;
+  /** ed25519 / rsa / ecdsa，默认 ed25519 */
+  type?: string;
+  /** 上行参数：密钥位数（RSA 2048~8192、ECDSA 256/384/521） */
+  bits?: number;
+  /** 上行参数：公钥注释 */
+  comment?: string;
+  /** 创建后同步把公钥写入 authorized_keys */
+  install_public_key?: boolean;
+}

@@ -1,0 +1,47 @@
+# GoPanel 新架构 lint 配置（阶段 0 门禁）
+#
+# 硬性约束：
+#   - funlen：单文件 ≤ 300 行（新架构 internal/ cmd/ plugins/）
+#     上限口径与 tool/checkline 同源（2026-09-30，ISSUE #251：250 → 300）
+#   - depguard：禁止新架构反向依赖与 webcore 生态
+#
+# 依赖 golangci-lint v1.59+（depguard rules 新版格式）。
+run:
+  timeout: 5m
+  tests: false
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - funlen
+    - depguard
+
+linters-settings:
+  funlen:
+    lines: 300
+    statements: 60
+    ignore-comments: true
+  depguard:
+    rules:
+      main:
+        files:
+          - "internal/**/*.go"
+          - "cmd/**/*.go"
+          - "plugins/**/*.go"
+        deny:
+          - pkg: "github.com/coscms/webcore"
+            desc: "重构目标：新架构禁止依赖 webcore"
+          - pkg: "github.com/webx-top/echo"
+            desc: "HTTP 统一使用 gin"
+          - pkg: "github.com/webx-top/db"
+            desc: "数据层统一使用 GORM"
+          - pkg: "github.com/admpub/confl"
+            desc: "配置统一使用 viper"
+
+issues:
+  exclude-rules:
+    - path: "_test\\.go"
+      linters:
+        - funlen

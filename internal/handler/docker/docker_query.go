@@ -1,0 +1,187 @@
+// 容器/镜像/网络/卷查询与容器生命周期操作。
+package docker
+
+import (
+	"errors"
+
+	dockerdata "cnb.cool/liumou.site/GoPanel/internal/model/docker"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+)
+
+// intQuery 读取整型查询参数（非法或缺失返回 def）。
+func intQuery(c *gin.Context, key string, def int) int {
+	if v := params.Int(c, key, 0); v > 0 {
+		return v
+	}
+	return def
+}
+
+// Info Docker 系统信息。
+//
+// @Summary Docker 概览
+// @Description 返回 Docker 引擎信息与资源统计（容器/镜像/网络/卷数量）
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/info [get]
+func (h *Handler) Info(c *gin.Context) {
+	info, err := h.svc.Info()
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "连接 Docker 引擎失败")
+		return
+	}
+	response.OK(c, info)
+}
+
+// Containers 容器列表。
+//
+// @Summary 容器列表
+// @Description 返回容器列表，支持按状态与关键字筛选
+// @Tags docker
+// @Produce json
+// @Param all query bool false "是否包含已停止容器"
+// @Param name query string false "容器名称关键字"
+// @Param status query string false "容器状态(running/paused/exited/created/dead)"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/containers [get]
+func (h *Handler) Containers(c *gin.Context) {
+	rows, err := h.svc.ListContainers(c.Query("name"), c.Query("all") == `1`, c.Query("status"))
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询容器列表失败")
+		return
+	}
+	response.OK(c, rows)
+}
+
+// ContainerAction 容器操作（start / stop / restart / remove）。
+//
+// @Summary 容器操作
+// @Description 对容器执行 start/stop/restart/pause/unpause/remove 操作
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/container_action [post]
+func (h *Handler) ContainerAction(c *gin.Context) {
+	id, action := c.Query("id"), c.Query("action")
+	if id == `` || action == `` {
+		response.BadRequest(c, "id 与 action 参数不能为空")
+		return
+	}
+	if err := h.svc.ContainerAction(id, action); err != nil {
+		response.ServerError(c, "容器操作失败: "+err.Error())
+		return
+	}
+	response.OK(c, nil)
+}
+
+// ContainerLogs 容器日志（tail 默认 200）。
+//
+// @Summary 容器日志
+// @Description 返回指定容器的日志（支持 tail 行数）
+// @Tags docker
+// @Produce json
+// @Param id query string true "容器ID或名称"
+// @Param tail query int false "返回末尾行数"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/container_logs [get]
+func (h *Handler) ContainerLogs(c *gin.Context) {
+	id := c.Query("id")
+	if id == `` {
+		response.BadRequest(c, "id 参数不能为空")
+		return
+	}
+	logs, err := h.svc.ContainerLogs(id, intQuery(c, "tail", 200))
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "读取容器日志失败")
+		return
+	}
+	response.OK(c, dockerdata.LogsResult{Logs: logs})
+}
+
+// Images 镜像列表。
+//
+// @Summary 镜像列表
+// @Description 返回镜像列表（含标签、大小与创建时间）
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/images [get]
+func (h *Handler) Images(c *gin.Context) {
+	rows, err := h.svc.ListImages(c.Query("name"))
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询镜像列表失败")
+		return
+	}
+	response.OK(c, rows)
+}
+
+// ImageRemove 删除镜像。
+//
+// @Summary 删除镜像
+// @Description 按 ID 删除镜像（支持强制删除）
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/image_remove [post]
+func (h *Handler) ImageRemove(c *gin.Context) {
+	id := c.Query("id")
+	if id == `` {
+		response.BadRequest(c, "id 参数不能为空")
+		return
+	}
+	if err := h.svc.RemoveImage(id); err != nil {
+		response.ServerError(c, "删除镜像失败")
+		return
+	}
+	response.OK(c, nil)
+}
+
+// Networks 网络列表。
+//
+// @Summary 网络列表
+// @Description 返回 Docker 网络列表
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/networks [get]
+func (h *Handler) Networks(c *gin.Context) {
+	rows, err := h.svc.ListNetworks()
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询网络列表失败")
+		return
+	}
+	response.OK(c, rows)
+}
+
+// Volumes 卷列表。
+//
+// @Summary 卷列表
+// @Description 返回 Docker 数据卷列表
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/volumes [get]
+func (h *Handler) Volumes(c *gin.Context) {
+	rows, err := h.svc.ListVolumes()
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询卷列表失败")
+		return
+	}
+	response.OK(c, rows)
+}
+
+// isNotFound 判断 service 层错误是否为「无数据」。
+func isNotFound(err error) bool {
+	return errors.Is(err, dockersvc.ErrNoContainers)
+}

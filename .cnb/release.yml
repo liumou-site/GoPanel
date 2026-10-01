@@ -1,0 +1,44 @@
+# ============================================================
+#  Tag 发布：三架构二进制 → Release 附件
+#
+#  平台构建机 amd64 节点，构建三架构二进制并上传为 Release 附件。
+#  （2026-09-30 起移除 Docker 镜像制作：原 buildx 多架构镜像
+#    backend/frontend/allinone/nginx-allinone 及 Harbor 推送已删除，
+#    面板仅以二进制交付，见 scripts/install.sh 安装。）
+#
+#  产物说明:
+#    - 二进制:   **原生交叉编译**（go 的 GOOS/GOARCH，不用 buildx / QEMU）
+#                构建 linux-amd64/arm64/armv7 三个二进制，
+#                并上传为 CNB Release 附件（名称即 install.sh 下载的文件名）：
+#                  GoPanel-linux-amd64 / GoPanel-linux-arm64 / GoPanel-linux-arm-softfloat
+#                （压缩为 .tar.gz + SHA256SUMS，见 scripts/cnb/build-binaries.sh）
+#                二进制安装见 scripts/install.sh（架构判断 + 下载 + -install 注册 systemd 服务）。
+#
+#  stage 片段定义见 .cnb/release-stages.yml；公共逻辑在 scripts/cnb/（mirror-env.sh / release-prepare.sh / release-upload-assets.sh）。
+# ============================================================
+
+# === 触发：tag push（仓库级事件，只能放 "$" 兜底分支下） ===
+"$":
+  tag_push:
+    - name: release
+      runner:
+        tags: cnb:arch:amd64
+      # 国内镜像加速（.cnb/env.yml 的 .env-cn.release）
+      env: !reference [.env-cn, release]
+      # 平台级容器构建环境：lint-check 需要 go，前端门禁由 stage 内安装 pnpm 提供；
+      # build-binaries 用 docker 借 node / golang 工具链（services: [docker] 提供 dind）
+      docker:
+        image: golang:1.26
+      services:
+        - docker
+      stages:
+        - !reference [.lint-check-cnb]
+        - !reference [.lint-frontend-cnb]
+        - !reference [.check-posix-sh-cnb]
+        - !reference [.check-dev-multistage-cnb]
+        # 国内镜像源自检：确认 npm / go 加速已生效（打印实际生效地址，便于排障）
+        - !reference [.release-check-mirror-cnb]
+        # 二进制构建（原生交叉编译 → dist/，供下一步上传为 Release 附件）
+        - !reference [.release-build-binaries-cnb]
+        # 上传二进制到 CNB Release（附件名 = install.sh 拼接的下载文件名）
+        - !reference [.release-upload-assets-stage-cnb]

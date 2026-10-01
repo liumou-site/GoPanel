@@ -1,0 +1,79 @@
+// snapshot.go 启动自检：环境变量清单、快照与配置摘要（供 cmd/gopanel 打印排障信息）。
+package config
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+// Summary 返回配置摘要（登录口令等敏感字段脱敏），用于启动自检日志。
+func (c *Config) Summary() string {
+	return fmt.Sprintf("config=%s server.port=%d db[%s] sys.env=%s",
+		c.ConfigFile, c.Server.Port, c.DB.Summary(), c.Sys.Env)
+}
+
+// EnvKeys 启动自检列表：所有参与启动的环境变量（未设置时也会列出）。
+// 用于容器首启排障——一眼看出「变量没传进来」还是「传了没生效」。
+var EnvKeys = []string{
+	"GOPANEL_ENV",
+	EnvConfigFile, EnvConfigFileAlt, EnvConfDir, EnvConfDirAlt,
+	"GOPANEL_PORT",
+	"GOPANEL_DB_TYPE", "GOPANEL_DB_HOST", "GOPANEL_DB_PORT",
+	"GOPANEL_DB_USER", "GOPANEL_DB_PASSWORD", "GOPANEL_DB_NAME",
+	"GOPANEL_DB_PREFIX", "GOPANEL_DB_DEBUG", EnvDBPath,
+	"GOPANEL_LOG_LEVEL", "GOPANEL_LOG_FILE_LEVEL", "GOPANEL_LOG_OUTPUT", "GOPANEL_LOG_DIR",
+	"DB_TYPE", "DB_HOST", "DB_PORT", "DB_USER", "DB_NAME",
+	"DB_DATABASE", "DB_PASSWORD", "DB_PREFIX", "DB_DEBUG", "DB_PATH",
+}
+
+// init 把连接池 / 重试变量并入启动自检清单：
+// 这些变量此前只在 store 层读取、不在自检输出里，排障时看不到「到底传进来没有」。
+func init() {
+	seen := make(map[string]bool, len(EnvKeys))
+	for _, key := range EnvKeys {
+		seen[key] = true
+	}
+	for _, key := range AllPoolEnvKeys() {
+		if !seen[key] {
+			EnvKeys = append(EnvKeys, key)
+			seen[key] = true
+		}
+	}
+}
+
+// secretEnvKeys 需要脱敏的环境变量（日志只输出是否设置 + 长度）
+var secretEnvKeys = map[string]bool{
+	"GOPANEL_DB_PASSWORD": true,
+	"DB_PASSWORD":         true,
+	"DB_PASS":             true,
+}
+
+// EnvVar 启动自检用：单个环境变量的展示信息。
+type EnvVar struct {
+	// Key 变量名
+	Key string
+	// Value 展示值（敏感变量已脱敏）
+	Value string
+	// Set 是否已设置
+	Set bool
+}
+
+// EnvSnapshot 采集启动自检列表中的环境变量（敏感值脱敏）。
+func EnvSnapshot() []EnvVar {
+	out := make([]EnvVar, 0, len(EnvKeys))
+	for _, key := range EnvKeys {
+		raw := strings.TrimSpace(os.Getenv(key))
+		item := EnvVar{Key: key, Set: raw != ""}
+		switch {
+		case !item.Set:
+			item.Value = "(unset)"
+		case secretEnvKeys[key]:
+			item.Value = MaskSecret(raw)
+		default:
+			item.Value = raw
+		}
+		out = append(out, item)
+	}
+	return out
+}

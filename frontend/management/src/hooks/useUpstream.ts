@@ -1,0 +1,161 @@
+/** 上游资产数据逻辑：列表 / 分页 / 筛选 / 增删改 / 立即扫描 */
+
+import { useCallback, useEffect, useState } from "react";
+import { message } from "antd";
+import {
+  addUpstream,
+  deleteUpstream,
+  editUpstream,
+  getUpstreamList,
+  scanUpstream,
+} from "@/api/upstream";
+import type { UpstreamFormData } from "@/types/manager/network/request";
+import type {
+  UpstreamItem,
+  UpstreamNodeItem,
+} from "@/types/manager/network/response";
+import { reportError } from "@/utils/error";
+
+export type UpstreamSubmitData = UpstreamFormData & {
+  nodes: UpstreamNodeItem[]; /** 上游关联的后端节点列表 */
+};
+
+/** 上游列表筛选条件（名称/后端节点模糊匹配，状态/在线/协议精确匹配） */
+export interface UpstreamFilters {
+  name: string; /** 上游名称模糊搜索关键字 */
+  status?: string; /** 上游状态精确筛选（可选） */
+  online?: string; /** 在线状态精确筛选（可选） */
+  protocol?: string; /** 协议类型精确筛选（可选） */
+  node: string; /** 后端节点地址模糊搜索关键字 */
+}
+
+export const emptyUpstreamFilters: UpstreamFilters = {
+  name: "",
+  status: undefined,
+  online: undefined,
+  protocol: undefined,
+  node: "",
+};
+
+export function useUpstream() {
+  const [data, setData] = useState<UpstreamItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [filters, setFilters] = useState<UpstreamFilters>(emptyUpstreamFilters);
+  const [scanning, setScanning] = useState(false);
+
+  const load = useCallback(
+    async (p = page, ps = pageSize, f = filters) => {
+      setLoading(true);
+      try {
+        const res = await getUpstreamList({
+          page: p,
+          size: ps,
+          like_name: f.name || undefined,
+          status: f.status,
+          online: f.online,
+          protocol: f.protocol,
+          node: f.node || undefined,
+        });
+        setData(res.list || []);
+        setTotal(res.total || 0);
+      } catch (err) {
+        message.error(reportError(err, "加载失败"));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [page, pageSize, filters],
+  );
+
+  useEffect(() => {
+    load(1, pageSize, emptyUpstreamFilters);
+    // 仅首屏加载一次，后续分页/搜索由交互显式触发
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const search = useCallback(() => {
+    setPage(1);
+    load(1, pageSize, filters);
+  }, [load, pageSize, filters]);
+
+  const reset = useCallback(() => {
+    setFilters(emptyUpstreamFilters);
+    setPage(1);
+    load(1, pageSize, emptyUpstreamFilters);
+  }, [load, pageSize]);
+
+  /** 分页切换 */
+  const changePage = useCallback(
+    (p: number, ps: number) => {
+      setPage(p);
+      setPageSize(ps);
+      load(p, ps);
+    },
+    [load],
+  );
+
+  /** 新增 / 编辑：editId 为空表示新增 */
+  const submit = useCallback(
+    async (editId: number | undefined, formData: UpstreamSubmitData) => {
+      if (editId) {
+        await editUpstream(editId, formData);
+        message.success("编辑成功");
+      } else {
+        await addUpstream(formData);
+        message.success("新增成功");
+      }
+      load();
+    },
+    [load],
+  );
+
+  const remove = useCallback(
+    async (record: UpstreamItem) => {
+      try {
+        const res = await deleteUpstream(record.id);
+        if (res.unbound > 0) {
+          message.success(`删除成功，已解除 ${res.unbound} 个绑定`);
+        } else {
+          message.success("删除成功");
+        }
+        load();
+      } catch (err) {
+        message.error(reportError(err, "删除失败"));
+      }
+    },
+    [load],
+  );
+
+  const scan = useCallback(async () => {
+    setScanning(true);
+    try {
+      await scanUpstream();
+      message.success("扫描完成");
+      load();
+    } catch (err) {
+      message.error(reportError(err, "扫描失败"));
+    } finally {
+      setScanning(false);
+    }
+  }, [load]);
+
+  return {
+    data,
+    loading,
+    page,
+    pageSize,
+    total,
+    filters,
+    scanning,
+    setFilters,
+    search,
+    reset,
+    changePage,
+    submit,
+    remove,
+    scan,
+  };
+}

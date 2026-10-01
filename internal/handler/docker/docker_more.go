@@ -1,0 +1,134 @@
+// docker_more.go 概览 / 编排 / daemon 配置 handler。
+package docker
+
+import (
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+)
+
+// Composes 编排列表。
+//
+// @Summary 编排项目列表
+// @Description 返回所有 Compose 编排项目（按 com.docker.compose.project label 分组）
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body
+// @Router /manager/docker/compose [get]
+func (h *Handler) Composes(c *gin.Context) {
+	rows, err := h.svc.ListComposeProjects()
+	if err != nil {
+		response.ServerError(c, "查询编排项目失败: "+err.Error())
+		return
+	}
+	response.OK(c, rows)
+}
+
+// ComposeAction 编排操作（start / stop / down）。
+//
+// @Summary 编排操作
+// @Description 对编排项目执行 start/stop/down
+// @Tags docker
+// @Produce json
+// @Param name query string true "项目名"
+// @Param action query string true "操作: start/stop/down"
+// @Success 200 {object} response.Body
+// @Router /manager/docker/compose_action [post]
+func (h *Handler) ComposeAction(c *gin.Context) {
+	name, action := c.Query("name"), c.Query("action")
+	if name == `` || action == `` {
+		response.BadRequest(c, "name 与 action 参数不能为空")
+		return
+	}
+	if err := h.svc.ComposeAction(name, action); err != nil {
+		response.ServerError(c, "编排操作失败: "+err.Error())
+		return
+	}
+	response.OK(c, nil)
+}
+
+// ComposeContainers 编排项目下的容器列表。
+//
+// @Summary 编排项目容器
+// @Description 返回指定编排项目下的所有容器
+// @Tags docker
+// @Produce json
+// @Param name query string true "项目名"
+// @Success 200 {object} response.Body
+// @Router /manager/docker/compose_containers [get]
+func (h *Handler) ComposeContainers(c *gin.Context) {
+	name := c.Query("name")
+	if name == `` {
+		response.BadRequest(c, "name 参数不能为空")
+		return
+	}
+	rows, err := h.svc.GetComposeContainers(name)
+	if err != nil {
+		response.ServerError(c, "查询编排容器失败: "+err.Error())
+		return
+	}
+	response.OK(c, rows)
+}
+
+// ComposeFile 读取编排项目的 YAML 文件内容。
+//
+// @Summary 编排 YAML 文件
+// @Description 读取指定编排项目的 compose YAML 文件内容
+// @Tags docker
+// @Produce json
+// @Param name query string true "项目名"
+// @Success 200 {object} response.Body
+// @Router /manager/docker/compose_file [get]
+func (h *Handler) ComposeFile(c *gin.Context) {
+	name := c.Query("name")
+	if name == `` {
+		response.BadRequest(c, "name 参数不能为空")
+		return
+	}
+	view, err := h.svc.GetComposeFile(name)
+	if err != nil {
+		response.ServerError(c, "读取编排文件失败: "+err.Error())
+		return
+	}
+	response.OK(c, view)
+}
+
+// DaemonConfigGet 读取 Docker 守护进程配置。
+//
+// @Summary Docker 守护进程配置
+// @Description 读取 /etc/docker/daemon.json（镜像加速、cgroup driver 等）
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body
+// @Router /manager/docker/daemon_config [get]
+func (h *Handler) DaemonConfigGet(c *gin.Context) {
+	cfg, err := h.svc.GetDaemonConfig()
+	if err != nil {
+		response.ServerError(c, "读取 Docker 配置失败: "+err.Error())
+		return
+	}
+	response.OK(c, cfg)
+}
+
+// DaemonConfigUpdate 更新 Docker 守护进程配置。
+//
+// @Summary 更新 Docker 守护进程配置
+// @Description 合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效
+// @Tags docker
+// @Produce json
+// @Param body body dockersvc.DaemonConfig true "配置"
+// @Success 200 {object} response.Body
+// @Router /manager/docker/daemon_config [put]
+func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
+	var cfg dockersvc.DaemonConfig
+	if err := c.ShouldBindJSON(&cfg); err != nil {
+		response.BadRequest(c, "参数错误: "+err.Error())
+		return
+	}
+	if err := h.svc.UpdateDaemonConfig(&cfg); err != nil {
+		response.ServerError(c, "更新 Docker 配置失败: "+err.Error())
+		return
+	}
+	response.OK(c, nil)
+}

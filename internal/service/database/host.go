@@ -1,0 +1,202 @@
+// host.go 宿主机数据库服务纳管：发现、一键纳管与服务操作。
+//
+// 探测数据来自 servicemgr 服务清单（mysql/mariadb/postgresql/redis/valkey/mongodb），
+// 同时覆盖两种安装形态：
+//   - native：宿主机 systemd 直接安装 → 纳管为 From=host 实例，
+//     经 127.0.0.1:端口 连接，绑定 systemd unit 支持启停重载；
+//   - docker：服务以容器运行 → 纳管为 From=local 实例（Address=容器名，
+//     命令走容器内 exec），与商店安装的数据库实例形态一致。
+package database
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+	"time"
+
+	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	servicemgrsvc "cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
+)
+
+// dbServiceTypes 服务清单名 → 建议的数据库类型（valkey 与 Redis 协议兼容，归入 redis）。
+var dbServiceTypes = map[string]string{
+	`mysql`:      database.TypeMySQL,
+	`mariadb`:    database.TypeMariaDB,
+	`postgresql`: database.TypePostgresql,
+	`redis`:      database.TypeRedis,
+	`valkey`:     database.TypeRedis,
+	`mongodb`:    database.TypeMongodb,
+}
+
+// HostServices 探测宿主机数据库服务与纳管状态（native + docker 两种形态）。
+func (s *Service) HostServices() ([]*database.HostServiceView, error) {
+	existing, _, err := s.repo.List(&database.QueryRequest{Size: -1})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*database.HostServiceView, 0, len(servicemgrsvc.DatabaseEntries()))
+	for _, name := range servicemgrsvc.DatabaseEntries() {
+		out = append(out, s.hostServiceView(name, existing))
+	}
+	return out, nil
+}
+
+// hostServiceView 组装单个服务的探测结果。
+func (s *Service) hostServiceView(name string, existing []*database.Database) *database.HostServiceView {
+	view := &database.HostServiceView{
+		Service: name,
+		DBType:  dbServiceTypes[name],
+	}
+	for _, entry := range servicemgrsvc.Catalog() {
+		if entry.Name == name && len(entry.Ports) > 0 {
+			view.Port = entry.Ports[0]
+		}
+	}
+	st := servicemgrsvc.Svc.StatusWithSelection(name, ``)
+	if st != nil {
+		view.Installed = st.Installed
+		view.Running = st.Running
+		view.RunMode = st.RunMode
+		view.Unit = st.Unit
+		view.Version = st.Version
+		if st.Container != nil && st.Container.Name != `` {
+			view.Unit = st.Container.Name
+		}
+	}
+	// 端口监听探测（native 形态下最能说明服务可用）
+	if view.Port > 0 && portListening(view.Port) {
+		view.Listening = true
+	}
+	// 已纳管判定：native 看 From=host；docker 看 From=local 且 Address=容器名
+	for _, item := range existing {
+		if database.NormalizeType(item.Type) != database.NormalizeType(view.DBType) {
+			continue
+		}
+		switch {
+		case view.RunMode == servicemgrdata.ModeNative && item.From == database.FromHost:
+			view.Adopted, view.InstanceID = true, item.Id
+		case view.RunMode == servicemgrdata.ModeDocker && item.From == database.FromLocal &&
+			item.Address == view.Unit:
+			view.Adopted, view.InstanceID = true, item.Id
+		}
+		if view.Adopted {
+			break
+		}
+	}
+	return view
+}
+
+// AdoptHostService 一键纳管宿主机数据库服务（native → host 实例；docker → local 实例）。
+func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseView, error) {
+	service := strings.TrimSpace(req.Service)
+	dbType := dbServiceTypes[service]
+	if dbType == `` {
+		return nil, fmt.Errorf(`%w: 未知的服务 %s`, ErrInvalidInput, service)
+	}
+	st := servicemgrsvc.Svc.StatusWithSelection(service, ``)
+	if st == nil || !st.Installed {
+		return nil, fmt.Errorf(`%w: 本机未检测到 %s 安装`, ErrInvalidInput, service)
+	}
+
+	create := &database.DatabaseCreate{
+		Name:        strings.TrimSpace(req.Name),
+		Type:        dbType,
+		Version:     st.Version,
+		Port:        req.Port,
+		Username:    strings.TrimSpace(req.Username),
+		Password:    req.Password,
+		InitialDB:   strings.TrimSpace(req.InitialDB),
+		Description: strings.TrimSpace(req.Description),
+	}
+	if create.Name == `` {
+		create.Name = service
+	}
+	switch st.RunMode {
+	case servicemgrdata.ModeDocker:
+		if st.Container == nil || st.Container.Name == `` {
+			return nil, errors.New(`容器信息缺失，无法纳管`)
+		}
+		create.From = database.FromLocal
+		create.Address = st.Container.Name
+		if create.Port == 0 {
+			create.Port = s.containerServicePort(dbType, st.Container.Name)
+		}
+	default:
+		create.From = database.FromHost
+		create.Address = `127.0.0.1`
+		create.ServiceUnit = st.Unit
+		if create.ServiceUnit == `` {
+			create.ServiceUnit = defaultUnitOf(service)
+		}
+		if create.Port == 0 {
+			create.Port = DefaultPort(dbType)
+		}
+	}
+	// 免密服务补齐约定账号名（仅用于展示/驱动兼容，不参与免密连接）
+	if create.Username == `` {
+		create.Username = defaultAdminUser(dbType)
+	}
+	return s.Create(create)
+}
+
+// InstanceServiceAction 对实例绑定的宿主机服务执行 systemd 操作（host 来源）。
+func (s *Service) InstanceServiceAction(id uint, action string) (*database.HostServiceActionView, error) {
+	item, err := s.repo.GetBy(&database.QueryRequest{Id: id})
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	if item.From != database.FromHost || item.ServiceUnit == `` {
+		return nil, errors.New(`仅宿主机安装（host）且绑定了 systemd 服务的实例支持该操作`)
+	}
+	if err := servicemgrsvc.Svc.ActionByUnit(item.ServiceUnit, action); err != nil {
+		return nil, err
+	}
+	return &database.HostServiceActionView{Unit: item.ServiceUnit, Action: action}, nil
+}
+
+// containerServicePort 探测指定数据库容器对外的宿主机端口（匹配不到回退默认端口）。
+func (s *Service) containerServicePort(dbType, containerName string) uint {
+	probes, err := listDatabaseContainers(dbType)
+	if err == nil {
+		for _, p := range probes {
+			if p.ContainerName == containerName && p.Port > 0 {
+				return p.Port
+			}
+		}
+	}
+	return DefaultPort(dbType)
+}
+
+// portListening 探测本机端口是否有进程监听（短超时 TCP 拨号）。
+func portListening(port int) bool {
+	conn, err := net.DialTimeout(`tcp`, fmt.Sprintf(`127.0.0.1:%d`, port), 800*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
+// defaultAdminUser 各类型默认管理账号（纳管表单缺省值）。
+func defaultAdminUser(dbType string) string {
+	switch database.NormalizeType(dbType) {
+	case database.TypePostgresql:
+		return `postgres`
+	case database.TypeRedis:
+		return `default` // Redis 6+ ACL 默认账号；免密场景仅用于展示
+	default:
+		return `root`
+	}
+}
+
+// defaultUnitOf 服务清单名的首个候选 unit（状态探测未取到时的兜底）。
+func defaultUnitOf(service string) string {
+	for _, entry := range servicemgrsvc.Catalog() {
+		if entry.Name == service && len(entry.Units) > 0 {
+			return entry.Units[0]
+		}
+	}
+	return ``
+}

@@ -1,0 +1,145 @@
+// Package upstream 上游资产与后端节点仓储。
+//
+// 迁移自 backend/repository/upstream_repository.go 与 upstream_node_repository.go：
+// DB 经 store.GetDB 获取，分页与查询条件保持旧行为一致。
+package upstream
+
+import (
+	"errors"
+	"time"
+
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+
+	"gorm.io/gorm"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+// UpstreamRepo 上游资产数据访问。
+type UpstreamRepo struct{}
+
+// NewUpstream 创建上游仓储。
+func NewUpstream() *UpstreamRepo { return &UpstreamRepo{} }
+
+// Create 新增上游，回填主键。
+func (r *UpstreamRepo) Create(m *upstreamdata.Upstream) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	m.Created = uint(time.Now().Unix())
+	m.Id = 0
+	return dbx.Create(m).Error
+}
+
+// Update 全量更新上游。
+func (r *UpstreamRepo) Update(m *upstreamdata.Upstream) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	m.Updated = uint(time.Now().Unix())
+	return dbx.Save(m).Error
+}
+
+// Delete 按查询条件删除上游。
+func (r *UpstreamRepo) Delete(query *upstreamdata.QueryRequest) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return buildUpstreamQuery(dbx, query).Delete(&upstreamdata.Upstream{}).Error
+}
+
+// UpdateStatus 更新上游在线状态字段。
+func (r *UpstreamRepo) UpdateStatus(id uint, online string, lastCheckAt uint) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&upstreamdata.Upstream{}).Where(`id = ?`, id).
+		Updates(map[string]interface{}{`online`: online, `last_check_at`: lastCheckAt}).Error
+}
+
+// GetBy 按查询条件取单条上游；未找到返回 errors.ErrNotFound。
+func (r *UpstreamRepo) GetBy(query *upstreamdata.QueryRequest) (*upstreamdata.Upstream, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	m := &upstreamdata.Upstream{}
+	if err := buildUpstreamQuery(dbx, query).First(m).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, berrors.ErrNotFound
+		}
+		return nil, err
+	}
+	return m, nil
+}
+
+// List 分页查询上游（Size<0 表示不分页），返回列表与总数。
+func (r *UpstreamRepo) List(query *upstreamdata.QueryRequest) ([]*upstreamdata.Upstream, int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, 0, err
+	}
+	db := buildUpstreamQuery(dbx, query)
+	var total int64
+	if err := db.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if query != nil && query.Size > 0 {
+		db = db.Offset((query.Page - 1) * query.Size).Limit(query.Size)
+	}
+	rows := []*upstreamdata.Upstream{}
+	if err := db.Order(`id DESC`).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	return rows, total, nil
+}
+
+// Count 按查询条件统计。
+func (r *UpstreamRepo) Count(query *upstreamdata.QueryRequest) (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = buildUpstreamQuery(dbx, query).Count(&total).Error
+	return total, err
+}
+
+// buildUpstreamQuery 组装上游查询条件。
+func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB {
+	db = db.Model(&upstreamdata.Upstream{})
+	if query == nil {
+		return db
+	}
+	if query.ID != nil {
+		db = db.Where(`id = ?`, *query.ID)
+	}
+	if query.Name != nil && *query.Name != `` {
+		db = db.Where(`name = ?`, *query.Name)
+	}
+	if query.Status != nil && *query.Status != `` {
+		db = db.Where(`status = ?`, *query.Status)
+	}
+	if query.Online != nil && *query.Online != `` {
+		db = db.Where(`online = ?`, *query.Online)
+	}
+	if query.Protocol != nil && *query.Protocol != `` {
+		db = db.Where(`protocol = ?`, *query.Protocol)
+	}
+	if len(query.IDs) > 0 {
+		db = db.Where(`id IN ?`, query.IDs)
+	}
+	if query.LikeName != `` {
+		db = db.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
+	}
+	if query.LikeNode != `` {
+		like := `%` + query.LikeNode + `%`
+		db = db.Where(`id IN (SELECT upstream_id FROM upstream_node WHERE name LIKE ? OR address LIKE ?)`, like, like)
+	}
+	return db
+}

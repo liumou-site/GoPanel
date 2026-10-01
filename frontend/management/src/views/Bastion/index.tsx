@@ -1,0 +1,199 @@
+/**
+ * 堡垒机 SSH 主机管理
+ *
+ * 与「SSH 管理」（管本机/宿主机 sshd）不同，本页管理远端受管主机：
+ * - 通过密钥或密码添加 SSH 主机，凭据加密托管、接口不回传明文
+ * - 连通性检测：使用托管凭据实际拨号，回写在线状态
+ * - 安全码防护：开启后连接主机需先校验安全码，关闭同样需要校验
+ */
+import { useState } from "react";
+import { Alert, Table, message } from "antd";
+import PageTitle from "@/components/PageTitle";
+import type { BastionHost } from "@/types/bastion/response";
+import type { BastionHostFormData } from "@/types/bastion/request";
+import type { BastionConnectPayload } from "@/types/bastion/request";
+import { reportError } from "@/utils/error";
+import { useBastion } from "@/hooks/useBastion";
+import BastionStats from "./BastionStats";
+import BastionToolbar from "./BastionToolbar";
+import { BastionColumns } from "./BastionColumns";
+import ConnectModal from "./ConnectModal";
+import ExportModal from "./ExportModal";
+import GroupManager from "./GroupManager";
+import HostForm from "./HostForm";
+import ImportModal from "./ImportModal";
+import SecurityPanel from "./SecurityPanel";
+import SecurityVerifyModal from "./SecurityModal";
+import "./bastion.css";
+
+export default function ManagerBastion() {
+  const bastion = useBastion();
+  const [formOpen, setFormOpen] = useState(false);
+  const [editRecord, setEditRecord] = useState<BastionHost | null>(null);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [pendingHost, setPendingHost] = useState<BastionHost | null>(null);
+  const [pendingAction, setPendingAction] = useState<"check" | "connect">(
+    "check",
+  );
+  const [connectTarget, setConnectTarget] = useState<BastionHost | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
+
+  const handleSubmit = async (values: BastionHostFormData) => {
+    try {
+      await bastion.submit(editRecord?.id, values);
+      setFormOpen(false);
+    } catch (err) {
+      message.error(reportError(err, "操作失败"));
+    }
+  };
+
+  /** 主机未托管凭据时先弹窗输入，再发起连接 */
+  const proceedConnect = (record: BastionHost) => {
+    if (
+      record.remember_credential === false ||
+      (!record.has_password && !record.has_key)
+    ) {
+      setConnectTarget(record);
+      return;
+    }
+    void bastion.connect(record);
+  };
+
+  /** 连接类操作入口：安全码开启且本次会话未通过校验时，先弹安全码 */
+  const gateThen = async (record: BastionHost, action: "check" | "connect") => {
+    if (await bastion.ensureSecurityPassed()) {
+      if (action === "check") {
+        void bastion.check(record);
+      } else {
+        proceedConnect(record);
+      }
+      return;
+    }
+    setPendingHost(record);
+    setPendingAction(action);
+    setGateOpen(true);
+  };
+
+  return (
+    <div>
+      <PageTitle
+        title="堡垒机"
+        subTitle="集中托管 SSH 主机，支持密钥/密码登录与安全码防护"
+      />
+      <BastionStats status={bastion.status} />
+      <SecurityPanel />
+      {bastion.status?.security?.enabled && (
+        <Alert
+          className="bastion-alert"
+          type="success"
+          showIcon
+          message="安全码防护已开启，连接主机前需校验安全码"
+        />
+      )}
+      <BastionToolbar
+        keyword={bastion.keyword}
+        groups={bastion.groups}
+        groupFilter={bastion.groupFilter}
+        statusFilter={bastion.statusFilter}
+        loading={bastion.loading}
+        onKeywordChange={bastion.setKeyword}
+        onGroupChange={bastion.setGroupFilter}
+        onStatusChange={bastion.setStatusFilter}
+        onSearch={bastion.search}
+        onAdd={() => {
+          setEditRecord(null);
+          setFormOpen(true);
+        }}
+        onImport={() => setImportOpen(true)}
+        onExport={() => setExportOpen(true)}
+        onRefresh={() => bastion.load()}
+        onManageGroups={() => setGroupOpen(true)}
+      />
+      <Table
+        rowKey="id"
+        loading={bastion.loading}
+        columns={BastionColumns({
+          checkingId: bastion.checkingId,
+          connectingId: bastion.connectingId,
+          onConnect: (record) => gateThen(record, "connect"),
+          onCheck: (record) => gateThen(record, "check"),
+          onEdit: (record) => {
+            setEditRecord(record);
+            setFormOpen(true);
+          },
+          onDelete: bastion.remove,
+        })}
+        dataSource={bastion.rows}
+        size="small"
+        scroll={{ x: 960 }}
+        pagination={{
+          current: bastion.page,
+          pageSize: bastion.pageSize,
+          total: bastion.total,
+          showTotal: (t) => `共 ${t} 条`,
+          onChange: bastion.changePage,
+        }}
+      />
+      <ImportModal
+        open={importOpen}
+        groups={bastion.groups}
+        onCancel={() => setImportOpen(false)}
+        onDone={() => bastion.load()}
+      />
+      <ExportModal
+        open={exportOpen}
+        filters={{ keyword: bastion.keyword, group: bastion.groupFilter }}
+        onCancel={() => setExportOpen(false)}
+      />
+      <GroupManager
+        open={groupOpen}
+        groups={bastion.groups}
+        loading={bastion.loading}
+        onCancel={() => setGroupOpen(false)}
+        onCreate={bastion.createGroup}
+        onRename={bastion.renameGroup}
+        onDelete={bastion.removeGroup}
+      />
+      <HostForm
+        open={formOpen}
+        isEdit={!!editRecord?.id}
+        record={editRecord}
+        groups={bastion.groups}
+        onCancel={() => setFormOpen(false)}
+        onSubmit={handleSubmit}
+      />
+      <SecurityVerifyModal
+        open={gateOpen}
+        onCancel={() => {
+          setGateOpen(false);
+          setPendingHost(null);
+        }}
+        onSuccess={() => {
+          setGateOpen(false);
+          if (pendingHost) {
+            if (pendingAction === "check") {
+              void bastion.check(pendingHost);
+            } else {
+              proceedConnect(pendingHost);
+            }
+          }
+          setPendingHost(null);
+        }}
+      />
+      <ConnectModal
+        open={!!connectTarget}
+        host={connectTarget}
+        onCancel={() => setConnectTarget(null)}
+        onSubmit={async (payload: BastionConnectPayload) => {
+          const target = connectTarget;
+          setConnectTarget(null);
+          if (target) {
+            await bastion.connect(target, payload);
+          }
+        }}
+      />
+    </div>
+  );
+}

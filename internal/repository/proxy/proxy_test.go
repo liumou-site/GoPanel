@@ -1,0 +1,76 @@
+package proxy
+
+import (
+	"path/filepath"
+	"testing"
+
+	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+func newTestEnv(t *testing.T) {
+	t.Helper()
+	db, err := store.Open(config.DB{Type: "sqlite", Database: filepath.Join(t.TempDir(), "proxy.db")})
+	if err != nil {
+		t.Fatalf("打开数据库失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf("迁移失败: %v", err)
+	}
+}
+
+func TestProxyCRUD(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	p := &proxydata.ReverseProxy{Name: "web", Domain: "example.com"}
+	if err := repo.Create(p); err != nil {
+		t.Fatalf("创建失败: %v", err)
+	}
+	got, err := repo.GetBy(&proxydata.QueryRequest{ID: &p.Id})
+	if err != nil || got.Name != "web" {
+		t.Fatalf("查询异常: %v", err)
+	}
+	rows, total, err := repo.List(&proxydata.QueryRequest{LikeName: "web", Page: 1, Size: 10})
+	if err != nil || total != 1 || len(rows) != 1 {
+		t.Fatalf("列表异常: rows=%d total=%d err=%v", len(rows), total, err)
+	}
+	if err := repo.Delete(&proxydata.QueryRequest{ID: &p.Id}); err != nil {
+		t.Fatalf("删除失败: %v", err)
+	}
+}
+
+func TestProxyBind(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	bind := NewBind()
+
+	p := &proxydata.ReverseProxy{Name: "web", Domain: "example.com"}
+	_ = repo.Create(p)
+	for _, uid := range []uint{1, 2} {
+		if err := bind.Create(&proxydata.UpstreamBind{ProxyId: p.Id, UpstreamId: uid}); err != nil {
+			t.Fatalf("创建绑定失败: %v", err)
+		}
+	}
+	if n, err := bind.CountByProxy(p.Id); err != nil || n != 2 {
+		t.Fatalf("绑定数异常: n=%d err=%v", n, err)
+	}
+	grouped, err := bind.ListByProxyIds([]uint{p.Id})
+	if err != nil || len(grouped[p.Id]) != 2 {
+		t.Fatalf("批量查询异常: len=%d err=%v", len(grouped[p.Id]), err)
+	}
+	counts, err := bind.CountByProxyIds([]uint{p.Id})
+	if err != nil || counts[p.Id] != 2 {
+		t.Fatalf("批量统计异常: %v", err)
+	}
+	if n, err := bind.DeleteByUpstream(1); err != nil || n != 1 {
+		t.Fatalf("删除绑定异常: n=%d err=%v", n, err)
+	}
+}

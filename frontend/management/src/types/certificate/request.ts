@@ -1,0 +1,22 @@
+export interface CertificateFormData {
+  /** 上行参数：证书备注名 */
+  name: string;
+  /** 上行参数：域名列表，可选 */
+  domains?: string[];
+  /** 上行参数：密钥类型（如 RSA/EC），可选 */
+  key_type?: string;
+  /** 上行参数：是否自动续期，可选 */
+  auto_renew?: string;
+  /** 上行参数：有效期（年），可选 */
+  expire_years?: number;
+  /** 上行参数：备注，可选 */
+  remark?: string;
+  /** 上行参数：签发 CA 标识（云平台/私有 CA），可选 */
+  ca?: string;
+  /** 上行参数：自定义 ACME CA 目录地址，可选 */
+  ca_endpoint?: string;
+  /** 上行参数：DNS-01 验证所用云 DNS 账号ID，可选 */
+  dns_account_id?: number;
+  /** 上行参数：ACME 账号邮箱，可选 */
+  acme_email?: string;
+}

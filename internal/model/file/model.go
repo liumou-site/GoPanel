@@ -1,0 +1,151 @@
+// Package file 文件管理域的数据结构。
+//
+// 领域说明：面向服务器的通用文件管理器（参考 1Panel 的文件管理），
+// 提供目录浏览、上传下载、文本编辑、压缩解压、重命名/复制/移动、
+// 权限修改与目录容量统计。所有路径均以「文件管理根目录」为基准，
+// 越界访问一律拒绝（见 service/file 的 PathGuard）。
+//
+// 分块约定（与 model/doc.go 一致）：
+//   - model.go     领域常量、枚举与纯领域方法
+//   - Params.go    函数之间的内部传参
+//   - Request.go   写操作请求体（入参）
+//   - Responses.go 读操作响应体（出参）
+package file
+
+import (
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+)
+
+// 文件类型（前端按此渲染图标与操作项）。
+const (
+	KindDir     = `dir`
+	KindFile    = `file`
+	KindSymlink = `symlink`
+	KindOther   = `other`
+)
+
+// 压缩格式（参见主流开源实现：1Panel 使用 tar/gzip/zip）。
+const (
+	ArchiveZip = `zip`
+	ArchiveTar = `tar`
+	ArchiveGz  = `tar.gz`
+	ArchiveTgz = `tgz`
+	ArchiveBz2 = `tar.bz2`
+	ArchiveXz  = `tar.xz`
+)
+
+// ArchiveFormats 支持的压缩格式清单（前端下拉使用）。
+var ArchiveFormats = []string{ArchiveZip, ArchiveTar, ArchiveGz, ArchiveBz2, ArchiveXz}
+
+// IsSupportedArchive 判断格式是否受支持（不区分大小写，兼容 .tgz）。
+func IsSupportedArchive(format string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(format))
+	switch normalized {
+	case ArchiveZip, ArchiveTar, ArchiveGz, ArchiveTgz, ArchiveBz2, ArchiveXz:
+		return true
+	default:
+		return false
+	}
+}
+
+// NormalizeArchive 归一化压缩格式（tgz 统一按 tar.gz 处理）。
+func NormalizeArchive(format string) string {
+	normalized := strings.ToLower(strings.TrimSpace(format))
+	if normalized == ArchiveTgz {
+		return ArchiveGz
+	}
+	return normalized
+}
+
+// KindOf 依据文件信息判定文件类型。
+func KindOf(info os.FileInfo) string {
+	if info == nil {
+		return KindOther
+	}
+	mode := info.Mode()
+	switch {
+	case mode&os.ModeSymlink != 0:
+		return KindSymlink
+	case info.IsDir():
+		return KindDir
+	case mode.IsRegular():
+		return KindFile
+	default:
+		return KindOther
+	}
+}
+
+// CleanRel 规范化「相对根目录」的子路径：统一正斜杠，去掉前缀 / 与末尾 /。
+func CleanRel(sub string) string {
+	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
+	sub = strings.TrimPrefix(sub, `/`)
+	if sub == `` || sub == `.` {
+		return ``
+	}
+	cleaned := path.Clean(sub)
+	if cleaned == `.` || cleaned == `/` {
+		return ``
+	}
+	return strings.TrimPrefix(cleaned, `/`)
+}
+
+// JoinRel 拼接父级相对路径与名称（父级为空时即名称）。
+func JoinRel(parent, name string) string {
+	parent = CleanRel(parent)
+	name = strings.TrimSpace(strings.ReplaceAll(name, `\`, `/`))
+	name = strings.TrimSuffix(path.Clean(`/`+name), `/`)
+	name = strings.TrimPrefix(name, `/`)
+	if parent == `` {
+		return name
+	}
+	if name == `` {
+		return parent
+	}
+	return parent + `/` + name
+}
+
+// ParentRel 上级相对路径（根目录的上级仍为空）。
+func ParentRel(sub string) string {
+	sub = CleanRel(sub)
+	if sub == `` {
+		return ``
+	}
+	idx := strings.LastIndex(sub, `/`)
+	if idx < 0 {
+		return ``
+	}
+	return sub[:idx]
+}
+
+// BaseName 取相对路径的最后一段（根目录返回根目录名）。
+func BaseName(sub string) string {
+	sub = CleanRel(sub)
+	if sub == `` {
+		return `/`
+	}
+	return path.Base(sub)
+}
+
+// SafeJoin 把相对子路径拼到 root 之下，越界（../ 逃逸）时返回错误。
+//
+// 使用 POSIX path 语义处理再交给 filepath，保证容器（Linux）与
+// 开发机（可能为 Windows）行为一致。
+func SafeJoin(root, sub string) (string, error) {
+	root = strings.TrimRight(strings.ReplaceAll(root, `\`, `/`), `/`)
+	if root == `` {
+		return ``, fmt.Errorf(`文件管理根目录未配置`)
+	}
+	cleanSub := CleanRel(sub)
+	if cleanSub == `` {
+		return filepath.FromSlash(root), nil
+	}
+	target := path.Clean(root + `/` + cleanSub)
+	if target != root && !strings.HasPrefix(target, root+`/`) {
+		return ``, fmt.Errorf(`非法路径: 不允许访问根目录之外`)
+	}
+	return filepath.FromSlash(target), nil
+}

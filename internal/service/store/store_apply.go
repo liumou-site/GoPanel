@@ -1,0 +1,109 @@
+// store_apply.go 商店应用安装 / 升级的**执行**路径：落盘、关联数据库、启动容器。
+// 与 store_install.go 分离仅为控制单文件行数（门禁上限 250 行）；
+// dry-run 计划构建见 store_install.go，结构体见 store_install_types.go。
+package service
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	dbservice "cnb.cool/liumou.site/GoPanel/internal/service/database"
+	"go.uber.org/zap"
+)
+
+// ApplyStore 安装/升级应用：渲染模板 → 落盘 → 关联数据库 → （可选）原生启动容器
+func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*StoreInstallResult, error) {
+	spec, err := ParseStoreApp([]byte(app.Spec))
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckStoreArch(spec); err != nil {
+		return nil, err
+	}
+	if err := CheckStoreChannel(spec, req.Channel); err != nil {
+		return nil, err
+	}
+	if err := CheckStoreRequired(spec, req.Values, storeCustomSet(req.CustomOptions)); err != nil {
+		return nil, err
+	}
+	// 数据库关联：整次安装只解析一次，保证计划渲染与实际创建的随机账密一致
+	dbRes, err := s.resolveStoreDatabase(spec, req.Database)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := s.buildInstallPlan(app, spec, req, dbRes)
+	if err != nil {
+		return nil, err
+	}
+	values := storeVariablesOf(plan.Vars)
+	result := &StoreInstallResult{
+		Ident:     app.Ident,
+		Version:   app.Version,
+		Compose:   plan.Compose,
+		Edited:    strings.TrimSpace(req.ComposeOverride) != ``,
+		WorkDir:   filepath.Dir(plan.EnvFile),
+		EnvFile:   plan.EnvFile,
+		Example:   plan.ExampleFile,
+		Vars:      formatStoreVars(values),
+		AppliedAt: uint(time.Now().Unix()),
+	}
+	if !req.Execute {
+		return result, nil
+	}
+	// 挂载目录权限：按声明的 uid 准备宿主机目录（容器内非 root 用户需要写权限）
+	mountLogs, mountWarnings := prepareStoreMountDirs(plan.Mounts)
+	// 数据库关联创建：先备好库与账号再启动容器（幂等；失败时不启动应用）
+	dbLogs, err := s.applyStoreDatabase(dbRes)
+	if err != nil {
+		result.Logs = joinStoreLogs(formatStoreMountLogs(mountLogs, mountWarnings), dbLogs)
+		if recErr := repositorySetStoreInstalled(app.Id, result, req.InstalledBy); recErr != nil {
+			logger.Warn(`记录商店应用安装结果失败`, zap.String(`ident`, app.Ident), zap.Error(recErr))
+		}
+		logger.Error(`商店应用关联数据库失败`,
+			zap.String(`ident`, app.Ident),
+			zap.String(`instance`, dbRes.link.InstanceName),
+			zap.String(`db_name`, dbRes.link.Name),
+			zap.String(`output`, truncateStoreOutput(result.Logs)),
+			zap.Error(err),
+		)
+		return result, err
+	}
+	startLogs, err := s.startStoreCompose(plan, req.AutoStart)
+	result.Logs = joinStoreLogs(formatStoreMountLogs(mountLogs, mountWarnings), dbLogs, startLogs)
+	result.Executed = req.AutoStart && plan.Compose != ``
+	if recErr := repositorySetStoreInstalled(app.Id, result, req.InstalledBy); recErr != nil {
+		logger.Warn(`记录商店应用安装结果失败`, zap.String(`ident`, app.Ident), zap.Error(recErr))
+	}
+	if err != nil {
+		logger.Error(`启动商店应用容器失败`,
+			zap.String(`ident`, app.Ident),
+			zap.String(`version`, app.Version),
+			zap.String(`work_dir`, result.WorkDir),
+			zap.String(`output`, truncateStoreOutput(result.Logs)),
+			zap.Error(err),
+		)
+		return result, err
+	}
+	// 数据库类应用（mysql/mariadb/postgresql/redis/valkey）安装成功后自动注册为
+	// 数据库实例（幂等，已存在跳过；失败仅记日志不影响安装结果）
+	maybeRegisterStoreDBInstance(app.Ident, app.Version, plan.Vars)
+	logger.Info(`商店应用安装完成`, zap.String(`ident`, app.Ident), zap.String(`version`, app.Version))
+	return result, nil
+}
+
+// applyStoreDatabase 执行数据库关联创建（幂等）；dbRes 为 nil 时直接返回
+func (s *StoreService) applyStoreDatabase(dbRes *storeDatabaseResolve) (string, error) {
+	if dbRes == nil {
+		return ``, nil
+	}
+	if err := dbservice.Svc.StoreMySQLEnsure(dbRes.instance, dbRes.link.Name, dbRes.link.Username, dbRes.password); err != nil {
+		return fmt.Sprintf(`数据库关联失败（实例 %s / 库 %s）: %v`,
+			dbRes.link.InstanceName, dbRes.link.Name, err), err
+	}
+	return fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s@%%`,
+		dbRes.link.InstanceName, dbRes.link.Name, dbRes.link.Username), nil
+}

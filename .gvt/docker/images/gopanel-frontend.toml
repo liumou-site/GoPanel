@@ -1,0 +1,68 @@
+# GVT Docker 镜像配置
+# 镜像名称：gopanel-frontend
+
+[image]
+# 镜像名称（唯一标识，用于文件命名、远程标签和显示）
+# Image name (unique ID for file naming, remote tags, and display)
+name = "gopanel-frontend"
+# 是否启用该镜像构建：false 时构建流程跳过该镜像并打印提示（显式 --image 指定时同样跳过），缺省视为 true
+# Enable this image build: false skips the image with a notice (also when explicitly selected via --image), defaults to true
+enabled = true
+# 镜像远程仓库地址列表（完整路径，不含标签）
+# Image remote registry addresses (full path, without tag)
+# 构建时为每个地址生成 -t 标签并推送
+# Each address gets a -t tag during build and is pushed
+# 例如 / Example: ["ccr.ccs.tencentyun.com/project/server", "harbor.example.com/project/server"]
+remote = ["docker.cnb.cool/liumou_site/gopanel/frontend"]
+# Dockerfile 路径（相对项目根目录，运行时自动解析为绝对路径）
+# Dockerfile path (relative to project root, resolved to absolute at runtime)
+# 不强制要求放在 context 目录内，可放在项目任意位置
+# Not required to be inside context dir, can be anywhere in the project
+# 例如 "Dockerfile"、"backend/Dockerfile"、"frontend/portal/Dockerfile"
+# e.g. "Dockerfile", "backend/Dockerfile", "frontend/portal/Dockerfile"
+dockerfile = "docker/prebuilt/Dockerfile.frontend"
+# 构建上下文目录（相对项目根目录，运行时自动解析为绝对路径）
+# Build context directory (relative to project root, resolved to absolute at runtime)
+# Docker 构建时的工作目录，Dockerfile 中的 COPY/ADD 以此为基准
+# Docker build working directory, COPY/ADD in Dockerfile are relative to this
+# 构建命令会切换到此目录执行，读取此目录下的 .dockerignore（而非项目根目录的）
+# Build command changes to this directory, reads .dockerignore from here (not project root)
+# 例如 "frontend/portal" 或 "."（项目根目录）
+# e.g. "frontend/portal" or "." (project root)
+context = "."
+# 构建类型，控制宿主机预编译行为，可选值：
+# Build type, controls host pre-build behavior; possible values:
+#   "full"     : 自包含多阶段构建，Dockerfile 内完成全部编译，无需宿主机预编译
+#                Self-contained multi-stage build, everything inside Dockerfile
+#   "prebuilt" : 宿主机预编译（Go 交叉编译 / 前端构建），Dockerfile 直接 COPY 产物
+#                Host pre-build (Go cross-compile / frontend build), Dockerfile COPYs artifacts
+#                需配合 src_dirs 指定预编译源码目录
+#                Requires src_dirs to specify source directories
+build_type = "prebuilt"
+
+# 该镜像依赖的源码资源目录（build_type = "prebuilt" 时使用，预编译时自动处理）
+# Source directories this image depends on (used when build_type = "prebuilt", auto-processed)
+# 目录含 package.json → 前端构建（依赖安装 + run build，dist 留在该目录下）
+# Has package.json  → frontend build (install deps + run build, dist stays in place)
+src_dirs = [
+    {path = "frontend/management"},
+]
+
+# 绑定的 .gvt/hook/ 钩子模块（使用 gvt hook ls 列出的名称，如 "backend"、"frontend/portal"）
+# Bound .gvt/hook/ modules (use names shown by gvt hook ls, e.g. "backend", "frontend/portal")
+# 非空时，宿主机构建镜像前先执行对应模块的完整钩子流程（含 lint/vet/build 打包）
+# When non-empty, runs the full hook flow (lint/vet/build) before building image
+# 可绑定多个钩子，按列表顺序执行
+# Multiple hooks are supported, executed in order
+# 对于后端模块，可通过 "#entry" 后缀指定仅编译特定 Go 入口：如 "backend#server"、"backend#server,worker"
+# For backend modules, add "#entry" suffix to compile specific entry only: e.g. "backend#server", "backend#server,worker"
+# 例如 ["frontend/portal", "backend#server"] / e.g. ["frontend/portal", "backend#server"]
+hook = ["frontend-management"]
+
+# 绑定的版本集合名称（来自 .gvt/version/*.toml），自动读取当前版本号生成版本标签
+# Bound version set name (from .gvt/version/*.toml), auto-reads version to create version tags
+# 仅当全局 auto_version_tag = true 时生效，额外追加 :<版本号> 标签（不影响主标签）
+# Only effective when global auto_version_tag = true, adds :<version> tag (main tag unaffected)
+# 例如 version_set = "server"，当版本为 1.0.21 时推送 registry/server:1.0.21
+# e.g. version_set = "server", version 1.0.21 → registry/server:1.0.21
+version_set = "management"

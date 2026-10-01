@@ -1,0 +1,84 @@
+// Package sysinfo 宿主机运行环境与实时性能域 gin 路由处理。
+//
+// 迁移自 backend/handler/system.go：REST 风格，
+// 语义与旧接口一一对应（环境/指标/概览/监听端口）。
+package sysinfo
+
+import (
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou.site/GoPanel/internal/service/sysinfo"
+)
+
+// Handler 系统信息域路由处理器。
+type Handler struct {
+	svc *sysinfo.Service // 系统信息业务服务（运行环境/实时指标/监听端口）
+}
+
+// New 创建系统信息处理器。
+func New(svc *sysinfo.Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Register 注册路由（需登录）。
+func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`environment`, h.Environment)
+	g.GET(`metrics`, h.Metrics)
+	g.GET(`overview`, h.Overview)
+	g.GET(`ports`, h.Ports)
+}
+
+// Environment 运行环境信息。
+//
+// @Summary 运行环境信息
+// @Description 返回宿主机运行环境：操作系统与发行版、内核版本、CPU 架构与型号、逻辑核心数、主机名、出口 IP 与网卡、容器/物理机判定与开机时长
+// @Tags system
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /system/environment [get]
+func (h *Handler) Environment(c *gin.Context) {
+	response.OK(c, h.svc.Environment())
+}
+
+// Metrics 实时性能指标。
+//
+// @Summary 实时性能指标
+// @Description 返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量
+// @Tags system
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /system/metrics [get]
+func (h *Handler) Metrics(c *gin.Context) {
+	response.OK(c, h.svc.Metrics())
+}
+
+// Overview 环境与性能概览。
+//
+// @Summary 仪表盘总览
+// @Description 一次返回运行环境信息与实时性能指标（仪表盘首页使用）
+// @Tags system
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /system/overview [get]
+func (h *Handler) Overview(c *gin.Context) {
+	response.OK(c, h.svc.Overview())
+}
+
+// Ports 监听端口列表。
+//
+// @Summary 监听端口列表
+// @Description 返回宿主机监听端口（端口号、协议、监听地址与关联进程），支持按协议筛选与关键字过滤
+// @Tags system
+// @Produce json
+// @Param protocol query string false "协议 tcp/tcp6/udp/udp6/all"
+// @Param keyword query string false "关键字过滤"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /system/ports [get]
+func (h *Handler) Ports(c *gin.Context) {
+	protocol := strings.TrimSpace(c.Query("protocol"))
+	keyword := strings.TrimSpace(c.Query("keyword"))
+	response.OK(c, h.svc.PortsOverview(protocol, keyword))
+}

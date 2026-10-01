@@ -1,0 +1,164 @@
+// channel.go 更新通道（stable 稳定版 / dev 开发版）。
+//
+// 通道决定版本检测的筛选策略：
+//
+//	stable : 只取正式发布版本（跳过 prerelease），适合生产环境
+//	dev    : 包含预发布版本（prerelease），可提前体验新功能
+//
+// 通道选择持久化于配置目录的 upgrade_channel.json（删除该文件即恢复默认），
+// 未设置时回退环境变量 GOPANEL_UPGRADE_CHANNEL，仍无则使用稳定版通道。
+package upgrade
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	"go.uber.org/zap"
+)
+
+// 更新通道标识
+const (
+	// ChannelStable 稳定版通道：只检测正式发布版本
+	ChannelStable = `stable`
+	// ChannelDev 开发版通道：检测包含预发布版本在内的最新构建
+	ChannelDev = `dev`
+	// DefaultChannel 默认更新通道
+	DefaultChannel = ChannelStable
+)
+
+// channelFileName 通道选择文件名（位于配置目录内）
+const channelFileName = `upgrade_channel.json`
+
+// errChannelInvalid 无效的更新通道
+var errChannelInvalid = errors.New(`无效的更新通道（可选：stable 稳定版 / dev 开发版）`)
+
+// NormalizeChannel 归一化通道名：裁剪空白并转小写；合法通道返回标准标识，非法返回空串
+func NormalizeChannel(channel string) string {
+	switch strings.ToLower(strings.TrimSpace(channel)) {
+	case ChannelStable:
+		return ChannelStable
+	case ChannelDev:
+		return ChannelDev
+	}
+	return ``
+}
+
+// ChannelLabel 通道的中文标签（未知通道返回空串）
+func ChannelLabel(channel string) string {
+	switch NormalizeChannel(channel) {
+	case ChannelDev:
+		return `开发版`
+	case ChannelStable:
+		return `稳定版`
+	}
+	return ``
+}
+
+// channelStore 更新通道存储（并发安全）
+type channelStore struct {
+	mu    sync.RWMutex // 读写锁
+	dir   string       // 配置目录（空=仅内存不落盘）
+	value string       // 当前通道标识（已归一化）
+}
+
+// newChannelStore 创建通道存储：初值取环境变量默认值，再被已持久化的选择覆盖；
+// dir 为空时仅使用内存（不落盘）
+func newChannelStore(dir, envDefault string) *channelStore {
+	store := &channelStore{dir: dir, value: DefaultChannel}
+	if channel := NormalizeChannel(envDefault); channel != `` {
+		store.value = channel
+	}
+	store.load()
+	return store
+}
+
+// path 通道选择文件路径
+func (s *channelStore) path() string {
+	if s.dir == `` {
+		return ``
+	}
+	return filepath.Join(s.dir, channelFileName)
+}
+
+// load 读取已持久化的通道选择（文件不存在或内容非法时保留初值，不影响升级检查）
+func (s *channelStore) load() {
+	file := s.path()
+	if file == `` {
+		return
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return
+	}
+	if channel := NormalizeChannel(value); channel != `` {
+		s.mu.Lock()
+		s.value = channel
+		s.mu.Unlock()
+	}
+}
+
+// get 当前通道标识
+func (s *channelStore) get() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.value
+}
+
+// set 切换并持久化通道（非法通道返回错误）
+func (s *channelStore) set(channel string) error {
+	normalized := NormalizeChannel(channel)
+	if normalized == `` {
+		return errChannelInvalid
+	}
+	s.mu.Lock()
+	s.value = normalized
+	s.mu.Unlock()
+	return s.save()
+}
+
+// save 写回通道选择（目录不可写时返回错误，由调用方决定是否提示）
+func (s *channelStore) save() error {
+	file := s.path()
+	if file == `` {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	raw, err := json.Marshal(s.get())
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(file, raw, 0o644)
+}
+
+// Channel 当前更新通道（stable / dev）
+func (s *Service) Channel() string {
+	s.init()
+	return s.channel.get()
+}
+
+// SetChannel 切换并持久化更新通道，返回归一化后的通道标识
+func (s *Service) SetChannel(channel string) (string, error) {
+	s.init()
+	normalized := NormalizeChannel(channel)
+	if normalized == `` {
+		return ``, errChannelInvalid
+	}
+	if err := s.channel.set(normalized); err != nil {
+		return ``, err
+	}
+	logger.Info(`更新通道已切换`,
+		zap.String(`channel`, normalized),
+		zap.String(`label`, ChannelLabel(normalized)))
+	return normalized, nil
+}

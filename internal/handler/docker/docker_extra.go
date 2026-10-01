@@ -1,0 +1,118 @@
+// docker_extra.go 编排增强接口：容器资源使用率 / 容器终端票据与 WebSocket 终端。
+package docker
+
+import (
+	"errors"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+)
+
+// TerminalTicketRequest 签发容器终端票据请求。
+type TerminalTicketRequest struct {
+	Container string `json:"container"` // 容器 ID 或名称
+}
+
+// TerminalTicket 容器终端票据响应。
+type TerminalTicket struct {
+	Ticket    string `json:"ticket"`     // 一次性连接票据（60 秒有效）
+	Name      string `json:"name"`       // 容器名称或 ID
+	ExpiresAt int64  `json:"expires_at"` // 票据过期时间（Unix 秒级时间戳）
+}
+
+// ContainerStats 容器资源使用率（CPU/内存百分比）。
+//
+// @Summary 容器资源使用率
+// @Description 批量返回容器的 CPU 与内存使用率（docker stats 同口径）
+// @Tags docker
+// @Produce json
+// @Param id query []string true "容器ID或名称（可重复或逗号分隔）"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/container_stats [get]
+func (h *Handler) ContainerStats(c *gin.Context) {
+	ids := splitIDs(c.QueryArray("id"))
+	if len(ids) == 0 {
+		response.BadRequest(c, "id 参数不能为空")
+		return
+	}
+	rows, err := h.svc.ContainerStats(ids)
+	if err != nil {
+		response.ServerError(c, "查询容器资源使用率失败: "+err.Error())
+		return
+	}
+	response.OK(c, rows)
+}
+
+// splitIDs 展开查询参数中的容器 ID（支持重复 key 与逗号分隔两种写法）。
+func splitIDs(raw []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, item := range raw {
+		for _, part := range strings.Split(item, `,`) {
+			part = strings.TrimSpace(part)
+			if part == `` || seen[part] {
+				continue
+			}
+			seen[part] = true
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// TerminalTicket 签发容器终端一次性票据。
+//
+// @Summary 签发容器终端票据
+// @Description 签发一次性 WebSocket 终端票据（60 秒有效）
+// @Tags docker
+// @Produce json
+// @Param body body TerminalTicketRequest true "容器ID或名称"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/terminal_ticket [post]
+func (h *Handler) TerminalTicket(c *gin.Context) {
+	var req TerminalTicketRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "参数错误: "+err.Error())
+		return
+	}
+	container := strings.TrimSpace(req.Container)
+	if container == `` {
+		response.BadRequest(c, "container 参数不能为空")
+		return
+	}
+	ticket, expires, err := dockersvc.IssueTerminalTicket(container)
+	if err != nil {
+		response.ServerError(c, "签发终端票据失败: "+err.Error())
+		return
+	}
+	response.OK(c, TerminalTicket{Ticket: ticket, Name: container, ExpiresAt: expires})
+}
+
+// Terminal WebSocket 容器终端（一次性票据鉴权，注册在免登录路由组）。
+//
+// @Summary 容器 WebSocket 终端
+// @Description 通过一次性票据建立 WebSocket 通道并桥接容器内 sh Shell
+// @Tags docker
+// @Param ticket query string true "一次性连接票据"
+// @Param cols query int false "终端列数（默认 80）"
+// @Param rows query int false "终端行数（默认 24）"
+// @Success 101 {string} string "切换为 WebSocket"
+// @Router /manager/docker/terminal [get]
+func (h *Handler) Terminal(c *gin.Context) {
+	if err := h.svc.ServeDockerTerminal(c.Writer, c.Request); err != nil {
+		// WebSocket 已升级时无法再写响应
+		if c.Writer.Written() {
+			return
+		}
+		switch {
+		case errors.Is(err, dockersvc.ErrTerminalTicketInvalid),
+			errors.Is(err, dockersvc.ErrTerminalTicketExpired):
+			response.Error(c, 403, err.Error())
+		default:
+			response.Error(c, 502, "建立终端连接失败: "+err.Error())
+		}
+	}
+}

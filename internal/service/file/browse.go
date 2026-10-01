@@ -1,0 +1,117 @@
+// browse.go 目录浏览：列出子目录与文件（排序 / 过滤 / 隐藏文件开关）。
+package file
+
+import (
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+)
+
+// maxDirEntries 单次列目录的最大条目数（防御超大目录把响应撑爆）。
+const maxDirEntries = 5000
+
+// List 浏览指定相对路径下的目录内容。
+func (s *Service) List(p filedata.ListParams) (*filedata.DirView, error) {
+	dir, err := s.Resolve(p.Path)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return nil, fmt.Errorf(`目录不存在: %v`, err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf(`%s 不是目录`, displayPath(p.Path))
+	}
+	items, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf(`读取目录失败: %v`, err)
+	}
+	rel := filedata.CleanRel(p.Path)
+	view := &filedata.DirView{
+		Path:       rel,
+		AbsPath:    dir,
+		Parent:     filedata.ParentRel(rel),
+		Name:       filedata.BaseName(rel),
+		Root:       Root(),
+		Entries:    make([]filedata.Entry, 0, len(items)),
+		CanWrite:   writable(dir),
+		CanExecute: info.Mode().Perm()&0o111 != 0,
+	}
+	keyword := strings.ToLower(strings.TrimSpace(p.Keyword))
+	seen := 0
+	for _, item := range items {
+		if !p.ShowHidden && isHidden(item.Name()) {
+			continue
+		}
+		if keyword != `` && !strings.Contains(strings.ToLower(item.Name()), keyword) {
+			continue
+		}
+		childInfo, err := item.Info()
+		if err != nil {
+			continue // 读取失败（权限 / 断链）的条目跳过，不阻断整页
+		}
+		seen++
+		if len(view.Entries) >= maxDirEntries {
+			view.Truncated = true
+			continue
+		}
+		view.Entries = append(view.Entries, entryOf(rel, item.Name(), childInfo))
+	}
+	sortEntries(view.Entries, p.SortBy, p.Desc)
+	for _, e := range view.Entries {
+		if e.Kind == filedata.KindDir {
+			view.DirCount++
+			continue
+		}
+		view.FileCount++
+	}
+	view.Total = seen
+	return view, nil
+}
+
+// isHidden 是否隐藏文件（以 . 开头的 Unix 约定）。
+func isHidden(name string) bool {
+	return strings.HasPrefix(name, `.`) && name != `.` && name != `..`
+}
+
+// sortEntries 按字段排序：目录恒在前，其后按 name / size / mod_time。
+func sortEntries(entries []filedata.Entry, sortBy string, desc bool) {
+	sort.SliceStable(entries, func(i, j int) bool {
+		left, right := entries[i], entries[j]
+		if (left.Kind == filedata.KindDir) != (right.Kind == filedata.KindDir) {
+			return left.Kind == filedata.KindDir // 目录在前
+		}
+		less := compareEntry(left, right, sortBy)
+		if desc {
+			return !less
+		}
+		return less
+	})
+}
+
+// compareEntry 按字段比较两个目录项（默认按名称，不区分大小写）。
+func compareEntry(left, right filedata.Entry, sortBy string) bool {
+	switch sortBy {
+	case `size`:
+		if left.Size != right.Size {
+			return left.Size < right.Size
+		}
+	case `mod_time`:
+		if !left.ModTime.Equal(right.ModTime) {
+			return left.ModTime.Before(right.ModTime)
+		}
+	}
+	return strings.ToLower(left.Name) < strings.ToLower(right.Name)
+}
+
+// displayPath 展示用路径（根目录显示 /）。
+func displayPath(rel string) string {
+	if filedata.CleanRel(rel) == `` {
+		return `/`
+	}
+	return `/` + filedata.CleanRel(rel)
+}

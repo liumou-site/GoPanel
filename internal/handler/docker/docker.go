@@ -1,0 +1,72 @@
+// Package docker 容器管理域 gin 路由处理。
+//
+// 契约对齐前端 frontend/management/src/api/docker.ts：
+//
+//	GET  /manager/docker/info             系统信息
+//	GET  /manager/docker/containers       容器列表
+//	POST /manager/docker/container_action 容器操作
+//	GET  /manager/docker/container_logs   容器日志
+//	GET  /manager/docker/images           镜像列表
+//	POST /manager/docker/image_import     导入镜像归档
+//	POST /manager/docker/image_remove     删除镜像
+//	GET  /manager/docker/networks         网络列表
+//	GET  /manager/docker/volumes          卷列表
+//	GET  /manager/docker/container_export     容器配置导出（单容器 compose YAML）
+//	GET  /manager/docker/container_export_all 容器配置全量导出（ZIP）
+package docker
+
+import (
+	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+
+	"github.com/gin-gonic/gin"
+)
+
+// Handler 容器管理域路由处理器。
+type Handler struct {
+	svc *dockersvc.Service // Docker 业务服务（容器/镜像/网络/卷/编排管理）
+}
+
+// New 创建容器管理处理器（不传时使用共享实例）。
+func New(svc *dockersvc.Service) *Handler {
+	if svc == nil {
+		svc = dockersvc.Svc
+	}
+	return &Handler{svc: svc}
+}
+
+// Register 注册路由（需登录）。
+func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`info`, h.Info)
+	g.GET(`containers`, h.Containers)
+	g.POST(`container_action`, h.ContainerAction)
+	g.GET(`container_logs`, h.ContainerLogs)
+	g.GET(`container_export`, h.ContainerExport)
+	g.GET(`container_export_all`, h.ContainerExportAll)
+	g.GET(`images`, h.Images)
+	g.POST(`image_import`, h.ImageImport)
+	g.POST(`image_remove`, h.ImageRemove)
+	g.GET(`image_clean`, h.ImageClean)
+	g.POST(`image_clean`, h.ImageCleanSubmit)
+	g.GET(`networks`, h.Networks)
+	g.GET(`volumes`, h.Volumes)
+	g.GET(`compose`, h.Composes)
+	g.GET(`compose_containers`, h.ComposeContainers)
+	g.GET(`compose_file`, h.ComposeFile)
+	g.PUT(`compose_file`, h.ComposeSave)
+	g.GET(`compose_logs`, h.ComposeLogs)
+	g.GET(`compose_env`, h.ComposeEnv)
+	g.PUT(`compose_env`, h.ComposeEnvSave)
+	g.GET(`compose_dir`, h.ComposeDir)
+	g.GET(`compose_dir_host`, h.ComposeDirHost)
+	g.GET(`compose_file_read`, h.ComposeFileRead)
+	g.POST(`compose_action`, h.ComposeAction)
+	g.GET(`container_stats`, h.ContainerStats)
+	g.POST(`terminal_ticket`, h.TerminalTicket)
+	g.GET(`daemon_config`, h.DaemonConfigGet)
+	g.PUT(`daemon_config`, h.DaemonConfigUpdate)
+}
+
+// RegisterPublic 注册免登录路由（容器 WebSocket 终端，一次性票据鉴权）。
+func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
+	g.GET(`terminal`, h.Terminal)
+}

@@ -1,0 +1,111 @@
+/**
+ * 商店应用安装参数类型：参数定义 / 挂载 / 端口 / 版本渠道。
+ * 与后端 internal/service/store/store_spec.go 的 StoreOption 等结构一一对应。
+ */
+export type StoreOptionType =
+  | "string"
+  | "text"
+  | "password"
+  | "number"
+  | "boolean"
+  | "select"
+  | "port"
+  | "url"
+  | "email"
+  | "path";
+
+/** 单个安装参数定义（由仓库的 app.toml 声明） */
+export interface StoreOption {
+  /** 下行数据：参数名（内部标识） */
+  name: string;
+  /** 下行数据：参数键名（写入 .env 的键） */
+  key: string;
+  /** 下行数据：展示名 */
+  label: string;
+  /** 下行数据：参数类型 */
+  type: StoreOptionType;
+  /** 下行数据：默认值 */
+  default: string;
+  /** 下行数据：是否必填 */
+  required: boolean;
+  /** 下行数据：是否推荐值 */
+  recommended: string;
+  /** 下行数据：输入占位符 */
+  placeholder: string;
+  /** 下行数据：说明文案 */
+  description: string;
+  /** 下行数据：分组名 */
+  group: string;
+  /** 下行数据：是否高级选项 */
+  advanced: boolean;
+  /** 下行数据：校验正则 */
+  pattern: string;
+  /** 下行数据：最小值，可选 */
+  min?: number;
+  /** 下行数据：最大值，可选 */
+  max?: number;
+  /** 下行数据：下拉选项，可选 */
+  options?: { value: string; label: string }[];
+  /** 下行数据：显示条件表达式 */
+  visible_when: string;
+}
+
+export interface StoreMount {
+  /** 下行数据：宿主机路径 */
+  host: string;
+  /** 下行数据：容器内路径 */
+  container: string;
+  /** 下行数据：是否只读挂载 */
+  read_only: boolean;
+  /** 宿主机目录属主 uid（>0 时安装前会调整该目录属主） */
+  uid: number;
+}
+
+export interface StorePort {
+  /** 下行数据：宿主机端口 */
+  host: string;
+  /** 下行数据：容器端口 */
+  container: string;
+  /** 下行数据：协议 tcp/udp */
+  protocol: string;
+}
+
+/** 版本类型（渠道）定义：应用可声明多个渠道，安装时选择 */
+export interface StoreChannel {
+  /** 渠道名（stable / beta / dev） */
+  name: string;
+  /** 展示名（稳定版 / 测试版 / 开发版） */
+  label: string;
+  /** 该渠道对应的镜像（可引用安装参数） */
+  image: string;
+  /** 下行数据：渠道说明 */
+  description: string;
+  /** 是否缺省渠道 */
+  default: boolean;
+}
+
+/** 数据库关联声明（app.toml 的 [database] 段）：安装时关联已有实例并自动建库建号 */
+export interface StoreAppDatabase {
+  /** 可关联的实例类型（mysql / mariadb，视为同组兼容） */
+  types: string[];
+  /** 默认数据库名（为空时前端回退到应用 ident） */
+  name: string;
+  /** 是否必须关联（false=可选：安装表单出现「使用外部数据库」勾选，默认使用应用内置存储） */
+  required: boolean;
+  /** 连接信息绑定的变量名（应用镜像读取的环境变量名各不相同时声明；空槽位回退 DB_* 默认名） */
+  env?: StoreAppDatabaseEnv;
+}
+
+/** 连接信息绑定的变量名（app.toml 的 [database.env] 段） */
+export interface StoreAppDatabaseEnv {
+  /** 数据库地址绑定的变量名（空=DB_HOST） */
+  host?: string;
+  /** 端口绑定的变量名（空=DB_PORT） */
+  port?: string;
+  /** 数据库名绑定的变量名（空=DB_NAME） */
+  name?: string;
+  /** 用户名绑定的变量名（空=DB_USER） */
+  user?: string;
+  /** 密码绑定的变量名（空=DB_PASSWORD） */
+  password?: string;
+}

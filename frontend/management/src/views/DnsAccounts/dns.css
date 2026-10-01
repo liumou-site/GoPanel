@@ -1,0 +1,19 @@
+/* DNS 账号管理页自定义样式 */
+.dns-account-form-row {
+  display: flex;
+  gap: 16px;
+}
+
+.dns-account-form-row .ant-form-item {
+  flex: 1;
+}
+
+.dns-account-hint {
+  font-size: 12px;
+}
+
+/* 证书平台列：自定义 ACME 目录提示 */
+.dns-endpoint {
+  color: var(--motrix-text-muted);
+  font-size: 12px;
+}

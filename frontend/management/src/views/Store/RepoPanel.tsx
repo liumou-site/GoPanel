@@ -1,0 +1,149 @@
+/** 商店仓库源管理面板：只填地址即可接入任意商店仓库 */
+import { useCallback, useEffect, useState } from "react";
+import { Button, Form, Space, Table, message } from "antd";
+import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import {
+  addStoreRepo,
+  deleteStoreRepo,
+  editStoreRepo,
+  getStoreRepoList,
+  syncStoreRepo,
+} from "@/api/store";
+import type { StoreRepoFormData } from "@/types/store/request";
+import type { StoreRepoItem } from "@/types/store/response";
+import { reportError } from "@/utils/error";
+import { RepoColumns } from "./RepoColumns";
+import RepoFormModal from "./RepoFormModal";
+
+export default function RepoPanel({ onChanged }: { onChanged: () => void }) {
+  const [rows, setRows] = useState<StoreRepoItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [editRecord, setEditRecord] = useState<StoreRepoItem | null>(null);
+  const [form] = Form.useForm<StoreRepoFormData>();
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await getStoreRepoList({ page: 1, size: 100 });
+      setRows(res.list || []);
+    } catch (err) {
+      message.error(reportError(err, "加载仓库源失败"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const openForm = (record?: StoreRepoItem) => {
+    setEditRecord(record || null);
+    form.setFieldsValue(
+      record
+        ? {
+            name: record.name,
+            url: record.url,
+            branch: record.branch,
+            description: record.description,
+            enabled: record.enabled,
+            priority: record.priority,
+          }
+        : {
+            name: "",
+            url: "",
+            branch: "main",
+            description: "",
+            enabled: "1",
+            priority: 100,
+          },
+    );
+    setOpen(true);
+  };
+
+  const submit = async () => {
+    const values = await form.validateFields();
+    try {
+      if (editRecord) {
+        await editStoreRepo(editRecord.id, values);
+        message.success("编辑成功");
+      } else {
+        await addStoreRepo(values);
+        message.success("仓库已添加，正在拉取商店内容");
+      }
+      setOpen(false);
+      load();
+      onChanged();
+    } catch (err) {
+      message.error(reportError(err, "保存仓库失败"));
+    }
+  };
+
+  const handleDelete = async (record: StoreRepoItem) => {
+    try {
+      await deleteStoreRepo(record.id);
+      message.success("删除成功");
+      load();
+      onChanged();
+    } catch (err) {
+      message.error(reportError(err, "删除仓库失败"));
+    }
+  };
+
+  const handleSync = async (record?: StoreRepoItem) => {
+    setSyncing(true);
+    try {
+      const res = await syncStoreRepo(record?.id);
+      message.success(`同步完成，共 ${res.apps} 个应用`);
+      load();
+      onChanged();
+    } catch (err) {
+      message.error(reportError(err, "同步仓库失败"));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  return (
+    <div>
+      <Space style={{ marginBottom: 12 }}>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => openForm()}
+        >
+          添加仓库
+        </Button>
+        <Button
+          icon={<ReloadOutlined />}
+          loading={syncing}
+          onClick={() => handleSync()}
+        >
+          同步全部
+        </Button>
+      </Space>
+      <Table
+        rowKey="id"
+        size="small"
+        loading={loading}
+        columns={RepoColumns({
+          syncing,
+          onSync: handleSync,
+          onEdit: openForm,
+          onDelete: handleDelete,
+        })}
+        dataSource={rows}
+        pagination={false}
+      />
+      <RepoFormModal
+        open={open}
+        isEdit={!!editRecord}
+        form={form}
+        onOk={submit}
+        onCancel={() => setOpen(false)}
+      />
+    </div>
+  );
+}

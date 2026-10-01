@@ -1,0 +1,97 @@
+/** 商店应用卡片 */
+import { Button, Card, Space, Tag, Typography } from "antd";
+import { CloudDownloadOutlined, CheckCircleOutlined } from "@ant-design/icons";
+import type { StoreAppItem } from "@/types/store/response";
+import { formatRelativeTime } from "@/utils/format";
+import AppMetaLine from "./AppMetaLine";
+import {
+  storeArchLabel,
+  storeChannelColor,
+  storeChannelLabel,
+} from "@/utils/storeChannel";
+
+export default function AppCard({
+  app,
+  onDetail,
+  onInstall,
+}: {
+  app: StoreAppItem;
+  onDetail: (app: StoreAppItem) => void;
+  onInstall: (app: StoreAppItem) => void;
+}) {
+  const tags = (app.tags || "").split(",").filter(Boolean);
+  const channels = (app.channels || "").split(",").filter(Boolean);
+  const archs = app.arch_list?.length
+    ? app.arch_list
+    : (app.arch || "").split(",").filter(Boolean);
+  const channelLabel = app.channel_label || storeChannelLabel(app.channel);
+  const archText =
+    archs.length > 0 ? archs.map(storeArchLabel).join("、") : "不限";
+  const updatedText = formatRelativeTime(app.updated_at);
+  return (
+    <Card
+      size="small"
+      className="store-app-card"
+      hoverable
+      onClick={() => onDetail(app)}
+      cover={
+        <div className="store-app-cover">
+          {app.icon ? (
+            <img
+              src={app.icon}
+              alt={app.name}
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = "none";
+              }}
+            />
+          ) : null}
+          <span className="store-app-name">{app.name}</span>
+        </div>
+      }
+      actions={[
+        <Button
+          key="install"
+          type="link"
+          icon={
+            app.installed ? <CheckCircleOutlined /> : <CloudDownloadOutlined />
+          }
+          onClick={(e) => {
+            e.stopPropagation();
+            onInstall(app);
+          }}
+        >
+          {app.installed ? "重新配置" : "安装"}
+        </Button>,
+      ]}
+    >
+      <Typography.Paragraph
+        className="store-app-summary"
+        ellipsis={{ rows: 2, tooltip: app.summary }}
+      >
+        {app.summary || app.description || "暂无简介"}
+      </Typography.Paragraph>
+      <Space size={4} wrap>
+        <Tag color="blue">{app.category}</Tag>
+        {app.version ? <Tag>v{app.version}</Tag> : null}
+        <Tag color={storeChannelColor(app.channel)}>
+          {channelLabel}
+          {channels.length > 1 ? ` · ${channels.length} 档` : ""}
+        </Tag>
+        {app.installed ? <Tag color="green">已安装</Tag> : null}
+        {app.upgradable ? <Tag color="orange">可升级</Tag> : null}
+        {tags.slice(0, 2).map((tag) => (
+          <Tag key={tag}>{tag}</Tag>
+        ))}
+      </Space>
+      <AppMetaLine app={app} />
+      <Typography.Paragraph
+        className="store-app-arch"
+        type="secondary"
+        ellipsis={{ rows: 1, tooltip: `架构：${archText}` }}
+      >
+        {`架构：${archText}`}
+        {updatedText ? ` · ${updatedText}更新` : ""}
+      </Typography.Paragraph>
+    </Card>
+  );
+}

@@ -1,0 +1,80 @@
+/** 堡垒机 Web 终端页（暗色全屏） */
+.bastion-terminal-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #1e1e1e;
+}
+
+.bastion-terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 16px;
+  flex-shrink: 0;
+  background: #252526;
+  border-bottom: 1px solid #333;
+  color: #d4d4d4;
+}
+
+.bastion-terminal-title {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bastion-terminal-state {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.bastion-terminal-state.state-connected {
+  color: #52c41a;
+  background: rgba(82, 196, 26, 0.12);
+}
+
+.bastion-terminal-state.state-connecting {
+  color: #1677ff;
+  background: rgba(22, 119, 255, 0.12);
+}
+
+.bastion-terminal-state.state-closed,
+.bastion-terminal-state.state-error {
+  color: #ff4d4f;
+  background: rgba(255, 77, 79, 0.12);
+}
+
+.bastion-terminal-back {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #1677ff;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.bastion-terminal-back:hover {
+  color: #4096ff;
+}
+
+.bastion-terminal-error {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: #ff4d4f;
+  background: rgba(255, 77, 79, 0.08);
+  border-bottom: 1px solid rgba(255, 77, 79, 0.2);
+}
+
+.bastion-terminal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+}
+
+.bastion-terminal-body .xterm {
+  height: 100%;
+}

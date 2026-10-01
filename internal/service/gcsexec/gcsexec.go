@@ -1,0 +1,181 @@
+// Package gcsexec 基于 gitee.com/liumou_site/gcs 的全局命令执行器。
+//
+// 全项目只初始化一个 gcs 实例（gcs.NewShell 每次都会做终端探测并产生输出，
+// 全局单例避免重复开销）；gcs 的 ApiShell 非并发安全（内部共享 args/Err/Strings
+// 等可变字段），因此所有命令执行经互斥锁串行化。
+package gcsexec
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"gitee.com/liumou_site/gcs/v2"
+)
+
+// defaultTimeout 未指定超时时的默认值（秒）
+const defaultTimeout = 600
+
+var (
+	once  sync.Once
+	shell *gcs.ApiShell
+	mu    sync.Mutex // 串行化命令执行（gcs 实例非并发安全）
+
+	scriptShellOnce sync.Once
+	scriptShellPath string
+)
+
+// Result 命令执行结果
+type Result struct {
+	Output   string // 合并后的标准输出与标准错误
+	ExitCode int    // 退出码：0 成功；>0 命令非零退出；-1 超时/启动失败；命令不存在时为 0 且 Err 非空
+	Err      error  // 执行错误：命令不存在、不可执行、超时、启动失败等（非零退出码也视为错误）
+}
+
+// Shell 返回全局唯一的 gcs 实例（首次调用时初始化）。
+// 调用方不应并发使用该实例，命令执行请走 Run / RunScript。
+func Shell() *gcs.ApiShell {
+	once.Do(func() { shell = gcs.NewShell() })
+	return shell
+}
+
+// Run 执行命令（带超时，全局串行）。timeout 单位：秒，<=0 时使用默认 600 秒。
+// name 为命令名（可带绝对路径），args 为参数。
+func Run(timeout int, name string, args ...string) Result {
+	if timeout <= 0 {
+		timeout = defaultTimeout
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	s := Shell()
+	s.RunTimeout(time.Duration(timeout), append([]string{name}, args...)...)
+	return Result{Output: s.Strings, ExitCode: s.ExitCode, Err: s.Err}
+}
+
+// RunScript 以脚本解释器执行（优先 bash，回退 /bin/sh；带超时，全局串行）。
+// 脚本写入独立临时文件（0600，避免并发覆盖与敏感信息暴露在命令行），
+// 执行前先切到 dir 工作目录、注入 env 环境变量（均按单引号转义）。
+// dir 为空则不切换目录；env 为空则不注入。
+func RunScript(timeout int, script, dir string, env map[string]string) Result {
+	if timeout <= 0 {
+		timeout = defaultTimeout
+	}
+	file, err := writeScript(script, dir, env)
+	if err != nil {
+		return Result{Output: ``, ExitCode: -1, Err: err}
+	}
+	defer os.Remove(file)
+	return Run(timeout, scriptShell(), file)
+}
+
+// scriptShell 返回执行脚本用的解释器：优先 bash（常见宿主机默认存在，
+// 兼容依赖 bash 特性的脚本），不可用时回退 /bin/sh（alpine 等最小镜像
+// 只有 busybox sh，不装 bash）。解析结果只做一次并缓存。
+func scriptShell() string {
+	scriptShellOnce.Do(func() {
+		if p := LookPath(`bash`); p != `` {
+			scriptShellPath = p
+			return
+		}
+		if executableFile(`/bin/sh`) {
+			scriptShellPath = `/bin/sh`
+			return
+		}
+		// 最后兜底：交由执行器按 PATH 查找，失败时错误信息明确
+		scriptShellPath = `sh`
+	})
+	return scriptShellPath
+}
+
+// writeScript 组装脚本并写入临时文件。
+// 临时文件名不含空格：gcs 按空格拆分命令参数，含空格的路径会被拆坏。
+func writeScript(script, dir string, env map[string]string) (string, error) {
+	var sb strings.Builder
+	if dir != `` {
+		sb.WriteString(`cd ` + shellSingleQuote(dir) + ` || exit 1` + "\n")
+	}
+	for _, key := range sortedKeys(env) {
+		sb.WriteString(`export ` + key + `=` + shellSingleQuote(env[key]) + "\n")
+	}
+	sb.WriteString(script)
+
+	file := filepath.Join(os.TempDir(), fmt.Sprintf(`gopanel-%d-%d.sh`, os.Getpid(), time.Now().UnixNano()))
+	if err := os.WriteFile(file, []byte(sb.String()), 0o600); err != nil {
+		return ``, err
+	}
+	return file, nil
+}
+
+// sortedKeys 返回 map 键的升序切片（保证 export 顺序稳定，便于排查）
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// shellSingleQuote 用单引号包裹值并转义内部单引号（用于 cd / export 前缀），
+// 保证任意取值（含空格、$、反引号、换行等）都能按字面量传给 shell。
+func shellSingleQuote(value string) string {
+	return `'` + strings.ReplaceAll(value, `'`, `'\''`) + `'`
+}
+
+// IsTimeout 判断结果是否为超时
+func IsTimeout(res Result) bool {
+	return res.Err != nil && strings.Contains(res.Err.Error(), `timeout`)
+}
+
+// IsNotFound 判断命令是否不存在或不可执行（gcs 在启动前即判定失败）
+func IsNotFound(res Result) bool {
+	if res.Err == nil {
+		return false
+	}
+	msg := res.Err.Error()
+	return strings.Contains(msg, `not found in PATH`) || strings.Contains(msg, `not executable`)
+}
+
+// LookPath 在 PATH 中查找可执行文件（等价 shell 的 command -v）。
+// 未找到返回空字符串。
+func LookPath(name string) string {
+	if name == `` {
+		return ``
+	}
+	if filepath.IsAbs(name) {
+		if executableFile(name) {
+			return name
+		}
+		return ``
+	}
+	dirs := filepath.SplitList(os.Getenv(`PATH`))
+	for _, dir := range dirs {
+		if dir == `` {
+			dir = `.`
+		}
+		probe := filepath.Join(dir, name)
+		if executableFile(probe) {
+			return probe
+		}
+	}
+	return ``
+}
+
+// executableFile 判断路径为可执行文件。
+// Windows 不通过权限位表达可执行性（.exe/.bat 等由扩展名决定），直接放行普通文件；
+// 其他平台要求具备执行权限位。
+func executableFile(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return false
+	}
+	if runtime.GOOS == `windows` {
+		return true
+	}
+	return info.Mode().Perm()&0111 != 0
+}

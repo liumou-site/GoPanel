@@ -1,0 +1,88 @@
+// Params.go 应用商店域的内部传参（函数之间调用使用）。
+package store
+
+import "strings"
+
+// RepoQueryRequest 仓库源列表查询参数
+type RepoQueryRequest struct {
+	ID      *uint   `json:"id" form:"id"`           // ID
+	Name    *string `json:"name" form:"name"`       // 名称
+	Enabled *string `json:"enabled" form:"enabled"` // 启用
+
+	LikeName string `json:"like_name" form:"like_name"` // 模糊名
+	Page     int    `json:"page" form:"page"`           // 页
+	Size     int    `json:"size" form:"size"`           // 大小
+}
+
+// Normalize 规范化分页参数
+func (q *RepoQueryRequest) Normalize() {
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.Size <= 0 {
+		q.Size = 20
+	}
+}
+
+// AppQueryRequest 商店应用列表查询参数
+type AppQueryRequest struct {
+	ID       *uint   `json:"id" form:"id"`             // ID
+	Ident    *string `json:"ident" form:"ident"`       // 标识
+	RepoKey  *string `json:"repo_key" form:"repo_key"` // 仓库键
+	Category *string `json:"category" form:"category"` // 分类
+	Channel  *string `json:"channel" form:"channel"`   // 版本类型筛选（stable / beta / dev）
+	Arch     *string `json:"arch" form:"arch"`         // 架构筛选（仅返回支持该架构或未限制架构的应用）
+	Author   *string `json:"author" form:"author"`     // 作者 / 团队名称筛选（精确匹配）
+	// Upgradable 仅返回可升级的应用（已安装且商店版本更新；nil=不过滤）
+	Upgradable *bool `json:"upgradable" form:"upgradable"`
+
+	Keyword   string `json:"keyword" form:"keyword"` // 关键字
+	Category2 string `json:"cate" form:"cate"`       // 分类2
+	Page      int    `json:"page" form:"page"`       // 页
+	Size      int    `json:"size" form:"size"`       // 大小
+}
+
+// Normalize 规范化分页与筛选参数（前端分类参数为 cate，缺省映射到 Category）
+func (q *AppQueryRequest) Normalize() {
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.Size <= 0 {
+		q.Size = 24
+	}
+	if (q.Category == nil || *q.Category == ``) && q.Category2 != `` {
+		category := q.Category2
+		q.Category = &category
+	}
+}
+
+// MatchesKeyword 判断应用是否命中关键字（名称/标识/简介/标签）
+func (q *AppQueryRequest) MatchesKeyword(m *App) bool {
+	keyword := strings.ToLower(strings.TrimSpace(q.Keyword))
+	if keyword == `` {
+		return true
+	}
+	haystack := strings.ToLower(strings.Join([]string{
+		m.Ident, m.Name, m.Summary, m.Tags, m.Category, m.Author,
+	}, ` `))
+	return strings.Contains(haystack, keyword)
+}
+
+// InstalledQueryRequest 已安装应用查询参数
+type InstalledQueryRequest struct {
+	ID    *uint   `json:"id" form:"id"`       // ID
+	Ident *string `json:"ident" form:"ident"` // 标识
+
+	Page int `json:"page" form:"page"` // 页
+	Size int `json:"size" form:"size"` // 大小
+}
+
+// Normalize 规范化分页参数
+func (q *InstalledQueryRequest) Normalize() {
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.Size <= 0 {
+		q.Size = 20
+	}
+}

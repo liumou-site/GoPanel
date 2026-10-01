@@ -1,0 +1,133 @@
+/** 更新方式 */
+export type UpgradeMethod = "binary" | "docker" | "manual";
+
+/** 更新通道：stable 只检测正式发布版本 / dev 包含预发布版本 */
+export type UpgradeChannel = "stable" | "dev";
+
+/** 一次更新检查的结果 */
+export interface UpgradeInfo {
+  /** 下行数据：当前版本号 */
+  current_version: string;
+  /** 下行数据：最新版本号 */
+  latest_version: string;
+  /** 下行数据：是否有可用更新 */
+  has_update: boolean;
+  /** 该版本是否被用户忽略 */
+  ignored: boolean;
+  /** 是否预发布版本（tag 含 - 后缀） */
+  prerelease: boolean;
+  /** 下行数据：发布说明 */
+  release_notes: string;
+  /** 下行数据：发布页地址 */
+  release_url: string;
+  /** 可下载的附件地址（空表示需手动下载） */
+  download_url: string;
+  /** 下行数据：下载附件名 */
+  asset_name: string;
+  /** 下行数据：包名 */
+  package: string;
+  /** 下行数据：推荐更新方式 */
+  method: UpgradeMethod;
+  /** 下行数据：目标安装路径 */
+  target_path: string;
+  /** 下行数据：说明文案 */
+  message: string;
+  /** 下行数据：检查时间（Unix 秒） */
+  checked_at: number;
+  /** 版本数据来源：cnb_api（CNB 平台 Releases 接口） */
+  source: string;
+  /** 本次检测使用的更新通道：stable（稳定版）/ dev（开发版） */
+  channel: UpgradeChannel | string;
+  /** 更新通道中文标签 */
+  channel_label: string;
+  /** 当前版本构建日期（Unix 秒，0 表示未知）；开发通道按发布上传时间比较时展示 */
+  current_build_at: number;
+  /** 发布方最后一次上传升级包时间（Unix 秒，0 表示未知）；开发通道按发布上传时间比较时展示 */
+  latest_built_at: number;
+  /** 开发通道的时间判据来源：asset（附件上传时间）/ release（Release 时间） */
+  time_source: string;
+}
+
+/** 更新通道查询/切换结果 */
+export interface UpgradeChannelResult {
+  /** 通道标识：stable（稳定版）/ dev（开发版） */
+  channel: UpgradeChannel | string;
+  /** 通道中文标签 */
+  label: string;
+}
+
+/** 升级进度状态 */
+export type UpgradeStatus =
+  "idle" | "downloading" | "downloaded" | "replacing" | "done" | "error";
+
+/** 升级进度 */
+export interface UpgradeProgress {
+  /** 下行数据：当前状态 */
+  status: UpgradeStatus;
+  /** 下行数据：进度说明 */
+  message: string;
+  /** 下行数据：进度百分比 0-100 */
+  percent: number;
+  /** 下行数据：当前步 */
+  current: number;
+  /** 下行数据：总步数 */
+  total: number;
+  /** 下行数据：是否正在进行 */
+  active: boolean;
+  /** 下行数据：更新时间（Unix 秒） */
+  updated_at: number;
+}
+
+/** 进度查询结果 */
+export interface UpgradeProgressResult {
+  /** 下行数据：升级进度 */
+  progress: UpgradeProgress;
+  /** 是否已有下载完成、等待重启生效的升级包 */
+  has_pending: boolean;
+  /** 下行数据：待生效升级包路径 */
+  pending_path: string;
+}
+
+/** 关于信息 */
+export interface AboutInfo {
+  /** 下行数据：产品名 */
+  name: string;
+  /** 下行数据：版本号 */
+  version: string;
+  /** 下行数据：包名 */
+  package: string;
+  /** 下行数据：Go 版本 */
+  go_version: string;
+  /** 下行数据：操作系统 */
+  os: string;
+  /** 下行数据：架构 */
+  arch: string;
+  /** 下行数据：作者 */
+  author: string;
+  /** 下行数据：源码仓库地址 */
+  repo_url: string;
+  /** 下行数据：发布页地址 */
+  release_url: string;
+  /** 下行数据：升级方式 */
+  upgrade_method: UpgradeMethod;
+  /** 下行数据：是否运行在容器内 */
+  in_container: boolean;
+  /** 下行数据：安装路径 */
+  target_path: string;
+  /** 下行数据：是否可重启 */
+  restartable: boolean;
+}
+
+/** 回滚可用性状态 */
+export interface RollbackStatus {
+  /** 当前环境是否支持回滚（Linux 二进制形态） */
+  available: boolean;
+  /** 是否存在可回滚的备份 */
+  has_backup: boolean;
+  /** 备份文件路径 */
+  backup_path: string;
+  /** 备份大小（字节） */
+  backup_size: number;
+  /** 备份时间（Unix 秒） */
+  backup_mod_time: number;
+}

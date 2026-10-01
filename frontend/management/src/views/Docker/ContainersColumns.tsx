@@ -1,0 +1,125 @@
+import type { ColumnsType } from "antd/es/table";
+import { Button, Dropdown, Space, Tag, Tooltip } from "antd";
+import { DownOutlined, DownloadOutlined } from "@ant-design/icons";
+import type { DockerContainerItem } from "@/types/docker/response";
+import { formatDateTime } from "@/utils/format";
+
+const stateColor = (state: string) =>
+  state === "running"
+    ? "green"
+    : state === "paused"
+      ? "orange"
+      : state === "exited"
+        ? "red"
+        : "default";
+
+/** 长文本省略展示，悬停 Tooltip 查看完整内容 */
+const shortText = (v: string, max = 32) =>
+  v.length > max ? `${v.slice(0, max)}…` : v;
+
+/** 镜像名取最后一段（registry/命名空间/仓库:tag → 仓库:tag），列宽按内容自适应 */
+const shortImage = (v?: string) => (v || "").split("/").pop() || "-";
+
+/** Docker 容器表格列定义（自 ContainersTab.tsx 拆分） */
+export function ContainersColumns(opts: {
+  onAction: (id: string, action: string) => void;
+  onLogs: (r: DockerContainerItem) => void;
+  onExport: (r: DockerContainerItem) => void;
+}): ColumnsType<DockerContainerItem> {
+  const { onAction, onLogs, onExport } = opts;
+  const columns: ColumnsType<DockerContainerItem> = [
+    {
+      title: "名称",
+      dataIndex: "name",
+      key: "name",
+      render: (v: string) => <Tooltip title={v}>{shortText(v)}</Tooltip>,
+    },
+    {
+      title: "镜像",
+      dataIndex: "image",
+      key: "image",
+      render: (v: string) => <Tooltip title={v}>{shortImage(v)}</Tooltip>,
+    },
+    {
+      title: "状态",
+      dataIndex: "state",
+      key: "state",
+      render: (v: string, r) => <Tag color={stateColor(v)}>{r.status}</Tag>,
+    },
+    {
+      title: "端口",
+      dataIndex: "ports",
+      key: "ports",
+      render: (v?: string[]) => {
+        if (!v || v.length === 0) return "-";
+        const all = v.join(", ");
+        const shown =
+          v.length > 3 ? `${v.slice(0, 3).join(", ")} +${v.length - 3}` : all;
+        return <Tooltip title={all}>{shown}</Tooltip>;
+      },
+    },
+    {
+      title: "创建时间",
+      dataIndex: "created",
+      key: "created",
+      render: (v: number) => formatDateTime(v * 1000),
+    },
+    {
+      title: "操作",
+      key: "actions",
+      width: 200,
+      render: (_, r) => {
+        const menuItems = [];
+        if (r.state !== "running") {
+          menuItems.push({
+            key: "start",
+            label: "启动",
+            onClick: () => onAction(r.id, "start"),
+          });
+        } else {
+          menuItems.push({
+            key: "stop",
+            label: "停止",
+            onClick: () => onAction(r.id, "stop"),
+          });
+        }
+        menuItems.push({
+          key: "restart",
+          label: "重启",
+          onClick: () => onAction(r.id, "restart"),
+        });
+        menuItems.push({ type: "divider" as const });
+        menuItems.push({
+          key: "export",
+          icon: <DownloadOutlined />,
+          label: "导出 YAML",
+          onClick: () => onExport(r),
+        });
+        menuItems.push({ type: "divider" as const });
+        menuItems.push({
+          key: "remove",
+          danger: true,
+          label: "删除",
+          onClick: () => onAction(r.id, "remove"),
+        });
+        return (
+          <Space>
+            <Button size="small" onClick={() => onLogs(r)}>
+              日志
+            </Button>
+            <Dropdown
+              menu={{ items: menuItems }}
+              trigger={["click"]}
+              getPopupContainer={() => document.body}
+            >
+              <Button size="small">
+                更多 <DownOutlined />
+              </Button>
+            </Dropdown>
+          </Space>
+        );
+      },
+    },
+  ];
+  return columns;
+}

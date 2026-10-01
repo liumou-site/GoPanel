@@ -1,0 +1,137 @@
+package service
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	databasemodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	"cnb.cool/liumou.site/GoPanel/internal/service/envfile"
+)
+
+func (s *StoreService) storeWorkRoot() string {
+	return filepath.Join(`data`, `store`)
+}
+
+// BuildInstallPlan 生成安装计划：渲染 compose 模板、写入 env 变量（不执行）
+func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyRequest) (*StoreInstallPlan, error) {
+	spec, err := ParseStoreApp([]byte(app.Spec))
+	if err != nil {
+		return nil, err
+	}
+	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）
+	dbRes, err := s.resolveStoreDatabase(spec, req.Database)
+	if err != nil {
+		return nil, err
+	}
+	return s.buildInstallPlan(app, spec, req, dbRes)
+}
+
+// buildInstallPlan 安装计划构建主体（dbRes 为已解析的数据库关联，可为 nil）
+func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest, dbRes *storeDatabaseResolve) (*StoreInstallPlan, error) {
+	// 安装门禁：主机架构不受支持 / 渠道非法时直接拒绝（dry-run 同样拦截）
+	if err := CheckStoreArch(spec); err != nil {
+		return nil, err
+	}
+	if err := CheckStoreChannel(spec, req.Channel); err != nil {
+		return nil, err
+	}
+	customSet := storeCustomSet(req.CustomOptions)
+	if err := CheckStoreRequired(spec, req.Values, customSet); err != nil {
+		return nil, err
+	}
+	if err := ValidateStoreExtraEnv(req.ExtraEnv, spec.Options); err != nil {
+		return nil, err
+	}
+	warnings := []string{}
+	if spec.Compose == `` {
+		warnings = append(warnings, `该应用未提供 compose 模板，安装后需手动补充编排文件`)
+	}
+	vars, _ := BuildStoreVars(spec, req.Values, nil)
+	ApplyStoreChannelVars(spec, req.Channel, vars)
+	// 数据库关联变量并入渲染（DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD）
+	if dbRes != nil {
+		for key, value := range dbRes.vars {
+			vars[key] = value
+		}
+	}
+	// 自定义环境变量并入变量表：随 .env 落盘，compose 模板亦可用 ${VAR} 引用
+	for _, item := range req.ExtraEnv {
+		if strings.TrimSpace(item.Name) == `` {
+			continue
+		}
+		vars[item.Name] = item.Value
+	}
+	compose := RenderStoreTemplate(spec.Compose, vars)
+	// 安装向导第二步允许手工编辑编排文件：一旦用户改过，以用户内容为准（不再套用模板渲染）
+	if strings.TrimSpace(req.ComposeOverride) != `` {
+		compose = req.ComposeOverride
+	}
+	workDir := filepath.Join(s.storeWorkRoot(), app.RepoKey, app.Ident)
+	// 挂载目录权限：仅相对路径 + 声明了 uid 的挂载需要在安装前调整属主
+	mounts, skippedMounts := planStoreMounts(spec, workDir)
+	warnings = append(warnings, skippedMounts...)
+	envPath := filepath.Join(workDir, envfile.FileName)
+	// 统一规范：.env 为明文合并落盘，手工添加的键与注释一律保留
+	existing, err := envfile.Read(envPath)
+	if err != nil {
+		return nil, err
+	}
+	// 注入编排的自定义环境变量 = 本次填写 + .env 中的历史自定义键
+	// （重装/升级时 compose 会按模板重新渲染，历史键随 .env 保留并在此重新注入，避免丢失）
+	extraEnv := make([]StoreEnvVar, 0, len(req.ExtraEnv))
+	extraEnv = append(extraEnv, req.ExtraEnv...)
+	for _, key := range envfile.Keys(existing) {
+		if _, declared := vars[key]; declared {
+			continue
+		}
+		if value, ok := envfile.Lookup(existing, key); ok {
+			extraEnv = append(extraEnv, StoreEnvVar{Name: key, Value: value})
+		}
+	}
+	// 自定义环境变量注入编排文件第一个服务的 environment（同名覆盖），
+	// 无需模板显式引用即可进入容器；YAML 解析失败时降级为仅写 .env
+	if len(extraEnv) > 0 {
+		injected, injectErr := injectExtraEnv(compose, extraEnv)
+		if injectErr != nil {
+			warnings = append(warnings, `自定义环境变量注入编排文件失败（`+injectErr.Error()+`），已仅写入 .env`)
+		} else {
+			compose = injected
+		}
+	}
+	envContent, written := envfile.Merge(existing, vars)
+	plan := &StoreInstallPlan{
+		Ident:       app.Ident,
+		Version:     app.Version,
+		Compose:     compose,
+		EnvFile:     envPath,
+		Vars:        vars,
+		Warnings:    warnings,
+		Mounts:      mounts,
+		Edited:      strings.TrimSpace(req.ComposeOverride) != ``,
+		EnvContent:  envContent,
+		ExampleFile: filepath.Join(workDir, envfile.ExampleFileName),
+		EnvWritten:  written,
+	}
+	if dbRes != nil {
+		plan.Database = dbRes.link
+		if dbRes.link.From == databasemodel.FromLocal {
+			plan.Warnings = append(plan.Warnings, fmt.Sprintf(
+				`已关联本机容器数据库实例 %s：%s:%d。若应用容器使用自定义 bridge 网络且该端口未映射到宿主机，请在编排文件中把 DB_HOST 调整为数据库容器名或网关地址`,
+				dbRes.link.InstanceName, dbRes.link.Host, dbRes.link.Port))
+		}
+	}
+	// 目录里已存在的非本次写入的键（手工补的仓库变量等）会在计划中提示，避免用户误以为被覆盖
+	if custom := customEnvKeys(existing, vars); len(custom) > 0 {
+		plan.Warnings = append(plan.Warnings, fmt.Sprintf(
+			`该应用目录 .env 已有 %d 个自定义变量（%s），本次安装只覆盖同名键，其余键与注释原样保留`,
+			len(custom), strings.Join(custom, `, `)))
+	}
+	if req.Execute {
+		if err := s.writePlanFiles(plan, workDir); err != nil {
+			return nil, err
+		}
+	}
+	return plan, nil
+}

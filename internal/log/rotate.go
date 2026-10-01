@@ -1,0 +1,137 @@
+package logger
+
+import (
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"go.uber.org/zap/zapcore"
+)
+
+const defaultRotateMaxSize = 10 << 20 // 10MB
+
+// RotatingFileWriter 按大小轮转的日志文件写入器：
+// 超过 maxSize 时将当前文件重命名为「原名.时间戳.log」后重新打开新文件。
+type RotatingFileWriter struct {
+	// mu 串行化 Write/Close/Sync，防止并发写互相覆盖
+	mu sync.Mutex
+	// path 当前日志文件路径
+	path string
+	// maxSize 单文件最大字节数，超过即轮转
+	maxSize int64
+	// file 当前打开的文件句柄（Close 后置 nil）
+	file *os.File
+	// curSize 当前文件已写入字节数
+	curSize int64
+}
+
+// NewRotatingFileWriter 创建轮转写入器，目录不存在时自动创建
+func NewRotatingFileWriter(path string, maxSize int64) (*RotatingFileWriter, error) {
+	if maxSize <= 0 {
+		maxSize = defaultRotateMaxSize
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	w := &RotatingFileWriter{path: path, maxSize: maxSize}
+	if err := w.open(); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+func (w *RotatingFileWriter) open() error {
+	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return err
+	}
+	w.file = f
+	w.curSize = info.Size()
+	return nil
+}
+
+// Write 写入日志并在超过 maxSize 时触发轮转
+func (w *RotatingFileWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.file == nil {
+		if err := w.open(); err != nil {
+			return 0, err
+		}
+	}
+	if w.curSize+int64(len(p)) > w.maxSize {
+		if err := w.rotate(); err != nil {
+			return 0, err
+		}
+	}
+	n, err := w.file.Write(p)
+	if err != nil {
+		return 0, err
+	}
+	w.curSize += int64(n)
+	return n, nil
+}
+
+func (w *RotatingFileWriter) rotate() error {
+	if w.file != nil {
+		w.file.Close()
+	}
+	timestamp := time.Now().Format("20060102-150405")
+	backup := w.path + "." + timestamp + ".log"
+	if err := os.Rename(w.path, backup); err != nil {
+		return err
+	}
+	return w.open()
+}
+
+// Close 关闭底层文件
+func (w *RotatingFileWriter) Close() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.file != nil {
+		err := w.file.Close()
+		w.file = nil
+		return err
+	}
+	return nil
+}
+
+// Sync 落盘
+func (w *RotatingFileWriter) Sync() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.file != nil {
+		return w.file.Sync()
+	}
+	return nil
+}
+
+// Path 当前写入的日志文件路径
+func (w *RotatingFileWriter) Path() string {
+	return w.path
+}
+
+// WriteSyncer 适配为 zapcore.WriteSyncer
+func (w *RotatingFileWriter) WriteSyncer() zapcore.WriteSyncer {
+	return &rotatingWriteSyncer{w: w}
+}
+
+type rotatingWriteSyncer struct {
+	// w 被适配的轮转写入器
+	w *RotatingFileWriter
+}
+
+func (s *rotatingWriteSyncer) Write(p []byte) (int, error) {
+	return s.w.Write(p)
+}
+
+func (s *rotatingWriteSyncer) Sync() error {
+	return s.w.Sync()
+}

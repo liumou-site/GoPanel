@@ -1,0 +1,30 @@
+# ============================================================
+#  国内镜像源自检（tag 发布 / dev 构建前调用）
+#
+#  目的：在真正开始下载依赖之前，把「实际生效」的镜像地址打印出来，
+#  并做一次连通性快速探测（失败仅告警，不阻断构建），便于排障。
+#
+#  打印两类地址：
+#    · 依赖下载加速（npm / go / apk）—— scripts/cnb/mirror-env.sh
+#    · 工具链基础镜像来源（node / golang / alpine）—— scripts/cnb/image-env.sh
+#      （公网官方简名，见 .cnb/env.yml 的 .images-cn.build）
+#      （2026-09-30 起面板仅以二进制交付，原 nginx / caddy 产品镜像已删除）
+# ============================================================
+
+.mirror-check-cnb:
+  name: check-mirror
+  script: |
+    set -e
+    # 国内镜像加速：必须在任何下载动作之前生效
+    . scripts/cnb/mirror-env.sh
+    echo "npm registry  : ${npm_config_registry:-<未设置>}"
+    echo "GOPROXY       : ${GOPROXY:-<未设置>}"
+    echo "GOSUMDB       : ${GOSUMDB:-<未设置>}"
+    echo "ALPINE_MIRROR : ${ALPINE_MIRROR:-<未设置>}"
+    # 工具链基础镜像来源（公网官方简名）：打印实际生效地址，便于排障
+    . scripts/cnb/image-env.sh
+    # 连通性快速探测（失败仅告警，不阻断构建）
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsS -o /dev/null -m 10 -w 'npmmirror HTTP %{http_code}\n' "${NPM_REGISTRY}/" || echo "警告：npmmirror 探测失败"
+      curl -fsS -o /dev/null -m 10 -w 'goproxy   HTTP %{http_code}\n' "https://goproxy.cn/" || echo "警告：goproxy.cn 探测失败"
+    fi

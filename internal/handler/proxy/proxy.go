@@ -1,0 +1,222 @@
+// Package proxy 反向代理域 gin 路由处理。
+//
+// 迁移自 backend/handler/proxy.go：REST 风格路由，
+// 语义与旧接口一一对应（列表/新增/编辑/删除/详情），
+// 并扩展网站管理能力：服务状态/默认服务设置/配置预览导出。
+package proxy
+
+import (
+	"errors"
+
+	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+
+	"github.com/gin-gonic/gin"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	proxysvc "cnb.cool/liumou.site/GoPanel/internal/service/proxy"
+)
+
+// Handler 反向代理域路由处理器。
+type Handler struct {
+	svc *proxysvc.Service // 反向代理业务服务（增删改查/上游绑定/配置预览）
+}
+
+// New 创建反向代理处理器。
+func New(svc *proxysvc.Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Register 注册路由（需登录）。
+func (h *Handler) Register(g *gin.RouterGroup) {
+	// 静态路由先于 :id 注册，避免与参数路由冲突
+	g.GET(`/server-status`, h.ServerStatus)
+	g.POST(`/server-default`, h.SetServerDefault)
+	g.GET(`/targets`, h.Targets)
+	g.POST(`/apply-all`, h.ApplyAll)
+	g.GET(``, h.Index)
+	g.POST(`/preview`, h.Preview)
+	g.POST(``, h.Add)
+	g.GET(`/:id`, h.View)
+	g.GET(`/:id/config`, h.PreviewConfig)
+	g.PUT(`/:id`, h.Edit)
+	g.POST(`/:id/apply`, h.ApplySite)
+	g.DELETE(`/:id`, h.Delete)
+}
+
+// payload 新增/编辑反向代理请求体（代理字段 + 绑定数组）。
+type payload struct {
+	proxydata.ReverseProxy                          // 内嵌反向代理配置（名称/域名/监听端口/路径等）
+	Upstreams              []proxydata.BindItem     `json:"upstreams"`  // 上游节点绑定列表（节点地址/权重/优先级）
+	AuthUsers              []proxydata.SiteAuthUser `json:"auth_users"` // 授权用户行（密码明文，落库前由服务端加密；编辑留空表示沿用原密码）
+}
+
+// encodeAuthUsers 把请求中的授权用户行编码为模型存储形态（JSON 字符串，密码明文待服务端加密）
+func (p *payload) encodeAuthUsers() error {
+	raw, err := proxydata.EncodeAuthUsers(p.AuthUsers)
+	if err != nil {
+		return err
+	}
+	p.ReverseProxy.AuthUsers = raw
+	return nil
+}
+
+// Index 分页查询反向代理列表。
+//
+// @Summary 反向代理列表
+// @Description 分页查询反向代理配置，支持按名称筛选
+// @Tags proxy
+// @Produce json
+// @Param name query string false "代理名称"
+// @Param page query int false "页码"
+// @Param size query int false "每页数量"
+// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Router /proxy [get]
+func (h *Handler) Index(c *gin.Context) {
+	req := &proxydata.QueryRequest{
+		Name:       strPtr(c.Query("name")),
+		Type:       strPtr(c.Query("type")),
+		Status:     strPtr(c.Query("status")),
+		LikeName:   c.Query("like_name"),
+		LikeDomain: c.Query("like_domain"),
+		Page:       params.Int(c, "page", 0),
+		Size:       params.Int(c, "size", 0),
+	}
+	req.Normalize()
+	rows, total, err := h.svc.List(req)
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询反向代理列表失败")
+		return
+	}
+	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+}
+
+// Add 新增反向代理。
+//
+// @Summary 新增反向代理
+// @Description 创建反向代理配置并绑定上游节点
+// @Tags proxy
+// @Accept json
+// @Produce json
+// @Param body body proxy.payload true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /proxy [post]
+func (h *Handler) Add(c *gin.Context) {
+	var p payload
+	if err := c.ShouldBindJSON(&p); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if err := p.encodeAuthUsers(); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if err := h.svc.Create(&p.ReverseProxy, p.Upstreams); err != nil {
+		proxyError(c, err, "新增反向代理失败")
+		return
+	}
+	response.OK(c, proxydata.CreateResult{ID: p.Id})
+}
+
+// Edit 编辑反向代理。
+//
+// @Summary 编辑反向代理
+// @Description 按 ID 更新反向代理配置与上游绑定
+// @Tags proxy
+// @Accept json
+// @Produce json
+// @Param id path int true "代理ID"
+// @Param body body proxy.payload true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误"
+// @Router /proxy/{id} [put]
+func (h *Handler) Edit(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	var p payload
+	if err := c.ShouldBindJSON(&p); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if err := p.encodeAuthUsers(); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if err := h.svc.Update(id, &p.ReverseProxy, p.Upstreams); err != nil {
+		proxyError(c, err, "更新反向代理失败")
+		return
+	}
+	response.OK(c, nil)
+}
+
+// Delete 删除反向代理。
+//
+// @Summary 删除反向代理
+// @Description 按 ID 删除反向代理配置
+// @Tags proxy
+// @Produce json
+// @Param id path int true "代理ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误"
+// @Router /proxy/{id} [delete]
+func (h *Handler) Delete(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.Delete(id); err != nil {
+		response.ServerError(c, "删除反向代理失败")
+		return
+	}
+	response.OK(c, nil)
+}
+
+// View 查看反向代理详情。
+//
+// @Summary 反向代理详情
+// @Description 按 ID 查询反向代理配置及其上游绑定
+// @Tags proxy
+// @Produce json
+// @Param id path int true "代理ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误"
+// @Failure 404 {object} response.Body "代理不存在"
+// @Router /proxy/{id} [get]
+func (h *Handler) View(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	m, upstreams, err := h.svc.View(id)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "反向代理不存在")
+			return
+		}
+		response.ServerError(c, "查询反向代理详情失败")
+		return
+	}
+	response.OK(c, proxydata.ViewResult{Proxy: m, Upstreams: upstreams})
+}
+
+func strPtr(s string) *string { return &s }
+
+// proxyError 按业务哨兵错误映射 HTTP 响应。
+func proxyError(c *gin.Context, err error, fallback string) {
+	switch {
+	case errors.Is(err, berrors.ErrNotFound):
+		response.NotFound(c, "反向代理不存在")
+	case errors.Is(err, berrors.ErrInvalidInput):
+		response.BadRequest(c, "代理名称不能为空")
+	case errors.Is(err, berrors.ErrConflict):
+		response.BadRequest(c, "代理名称已存在")
+	case errors.Is(err, berrors.ErrDomainConflict):
+		response.BadRequest(c, "该域名与监听端口的路径已存在代理")
+	default:
+		response.ServerError(c, fallback)
+	}
+}

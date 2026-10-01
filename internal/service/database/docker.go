@@ -1,0 +1,242 @@
+// docker.go 本机容器交互：容器内命令执行与数据库容器探测（local 模式）。
+//
+// 直接使用 Docker Engine API（与 internal/service/docker 同款 moby client），
+// 不依赖 docker CLI 是否安装。命令执行走 exec create→attach（自动 start），
+// 非 TTY 输出按 stdcopy 去多路复用。
+package database
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"strings"
+	"time"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/client"
+	"go.uber.org/zap"
+)
+
+// newDockerClient 建立 Docker 客户端（默认 /var/run/docker.sock，DOCKER_HOST 可覆盖）。
+func newDockerClient() (*client.Client, error) {
+	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv())
+	if err != nil {
+		logger.Error(`连接 Docker 引擎失败`, zap.Error(err))
+		return nil, err
+	}
+	return cli, nil
+}
+
+// containerExecConfig 构造 exec 配置（非 TTY，收集 stdout/stderr，可选环境变量）。
+func containerExecConfig(cmd []string, env []string) client.ExecCreateOptions {
+	return client.ExecCreateOptions{
+		AttachStdin:  false,
+		AttachStdout: true,
+		AttachStderr: true,
+		TTY:          false,
+		Cmd:          cmd,
+		Env:          env,
+	}
+}
+
+// containerExecAttachConfig 构造 attach 配置（非 TTY）。
+func containerExecAttachConfig() client.ExecAttachOptions {
+	return client.ExecAttachOptions{TTY: false}
+}
+
+// execInContainer 在本机容器内执行命令并返回合并输出与退出码。
+// 用于 local 模式数据库的 SQL/命令执行与备份恢复。env 为可选环境变量
+// （如 MYSQL_PWD，避免密码出现在进程命令行）。
+func execInContainer(ctx context.Context, container string, cmd []string, env []string) (string, int, error) {
+	return execInContainerStdin(ctx, container, cmd, env, nil)
+}
+
+// execInContainerStdin 与 execInContainer 相同，额外把 stdin 送入容器内进程。
+// 备份恢复用它把解压后的 SQL/归档直接喂给 mysql/psql/mongorestore，
+// 无需落盘临时文件、也不经 sh -c 拼接命令（无 shell 注入面）。
+func execInContainerStdin(ctx context.Context, container string, cmd []string, env []string, stdin io.Reader) (string, int, error) {
+	dcli, err := newDockerClient()
+	if err != nil {
+		return ``, -1, err
+	}
+	defer dcli.Close()
+	opts := containerExecConfig(cmd, env)
+	opts.AttachStdin = stdin != nil
+	execID, err := dcli.ExecCreate(ctx, container, opts)
+	if err != nil {
+		return ``, -1, errors.New(`容器 ` + container + ` 执行创建失败: ` + err.Error())
+	}
+	attach, err := dcli.ExecAttach(ctx, execID.ID, containerExecAttachConfig())
+	if err != nil {
+		return ``, -1, errors.New(`容器 ` + container + ` 执行启动失败: ` + err.Error())
+	}
+	defer attach.Close()
+	if stdin != nil {
+		go func() {
+			_, _ = io.Copy(attach.Conn, stdin)
+			// 半关闭写入端，通知容器内进程 stdin 结束（TCP 连接支持；失败无碍）
+			if cw, ok := attach.Conn.(interface{ CloseWrite() error }); ok {
+				_ = cw.CloseWrite()
+			}
+		}()
+	}
+	var out bytes.Buffer
+	if _, err := stdcopy.StdCopy(&out, &out, attach.Reader); err != nil && !errors.Is(err, io.EOF) {
+		return ``, -1, err
+	}
+	// 等待 exec 结束并读取退出码：以 500ms 为间隔轮询，最长 60s。
+	// 超时必须**明确报错**（此前返回 (out, 0, nil)，会把失败当成功静默吞掉，ISSUE #213）。
+	const execWaitTimeout = 60 * time.Second
+	deadline := time.Now().Add(execWaitTimeout)
+	for {
+		insp, ierr := dcli.ExecInspect(ctx, execID.ID, client.ExecInspectOptions{})
+		if ierr == nil && !insp.Running {
+			return out.String(), insp.ExitCode, nil
+		}
+		if time.Now().After(deadline) {
+			return out.String(), -1, errors.New(`容器 ` + container + ` 执行超时（` + execWaitTimeout.String() + `）`)
+		}
+		select {
+		case <-ctx.Done():
+			return out.String(), -1, ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+// listDatabaseContainers 探测本机运行中的数据库容器。
+// 返回与 dbType 匹配（按镜像名识别）的容器信息。
+func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	dcli, err := newDockerClient()
+	if err != nil {
+		return nil, err
+	}
+	defer dcli.Close()
+	containers, err := dcli.ContainerList(ctx, client.ContainerListOptions{All: false})
+	if err != nil {
+		return nil, errors.New(`容器列表获取失败: ` + err.Error())
+	}
+	probes := make([]ContainerProbe, 0, len(containers.Items))
+	for _, c := range containers.Items {
+		image := strings.ToLower(c.Image)
+		matched := false
+		switch dbType {
+		case `mysql`, `mariadb`:
+			matched = strings.Contains(image, `mysql`) || strings.Contains(image, `mariadb`)
+		case `postgresql`:
+			matched = strings.Contains(image, `postgres`)
+		case `redis`:
+			matched = strings.Contains(image, `redis`)
+		case `mongodb`:
+			matched = strings.Contains(image, `mongo`)
+		}
+		if !matched {
+			continue
+		}
+		port := uint(0)
+		for _, p := range c.Ports {
+			if p.PublicPort > 0 {
+				port = uint(p.PublicPort)
+				break
+			}
+		}
+		names := ""
+		if len(c.Names) > 0 {
+			names = strings.TrimPrefix(c.Names[0], `/`)
+		}
+		probes = append(probes, ContainerProbe{
+			ContainerName: names,
+			Image:         c.Image,
+			Port:          port,
+			State:         string(c.State),
+		})
+	}
+	return probes, nil
+}
+
+// ContainerProbe 容器探测结果。
+type ContainerProbe struct {
+	ContainerName string // 容器名
+	Image         string // 镜像名
+	Port          uint   // 对外端口
+	State         string // 运行状态
+}
+
+// extractTarFile 从单文件 tar 归档中提取文件内容。
+func extractTarFile(reader io.Reader) ([]byte, error) {
+	tr := tar.NewReader(reader)
+	for {
+		hdr, err := tr.Next()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil, errors.New(`备份归档为空`)
+			}
+			return nil, err
+		}
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		data, err := io.ReadAll(tr)
+		if err != nil {
+			return nil, err
+		}
+		return data, nil
+	}
+}
+
+// copyToContainer 将字节流以 tar 归档方式复制进容器指定路径。
+func copyToContainer(container, dstPath string, data []byte) error {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	name := dstPath
+	if idx := strings.LastIndex(dstPath, `/`); idx >= 0 {
+		name = dstPath[idx+1:]
+	}
+	if err := tw.WriteHeader(&tar.Header{
+		Name: name, Mode: 0o600, Size: int64(len(data)), Typeflag: tar.TypeReg,
+	}); err != nil {
+		return err
+	}
+	if _, err := tw.Write(data); err != nil {
+		return err
+	}
+	if err := tw.Close(); err != nil {
+		return err
+	}
+	dcli, err := newDockerClient()
+	if err != nil {
+		return err
+	}
+	defer dcli.Close()
+	dir := dstPath
+	if idx := strings.LastIndex(dstPath, `/`); idx >= 0 {
+		dir = dstPath[:idx]
+	}
+	_, err = dcli.CopyToContainer(context.Background(), container, client.CopyToContainerOptions{
+		DestinationPath: dir,
+		Content:         &buf,
+	})
+	return err
+}
+
+// copyFromContainer 从容器复制文件（Docker API CopyFromContainer，返回单文件内容）。
+func copyFromContainer(container, path string) ([]byte, error) {
+	dcli, err := newDockerClient()
+	if err != nil {
+		return nil, err
+	}
+	defer dcli.Close()
+	result, err := dcli.CopyFromContainer(context.Background(), container, client.CopyFromContainerOptions{SourcePath: path})
+	if err != nil {
+		return nil, err
+	}
+	defer result.Content.Close()
+	// CopyFromContainer 返回 tar 归档，解析出单一文件内容
+	return extractTarFile(result.Content)
+}

@@ -1,0 +1,123 @@
+// 已安装应用：列表 / 详情 / 卸载 / 删除记录。
+package store
+
+import (
+	"errors"
+
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+
+	"github.com/gin-gonic/gin"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	storesvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
+)
+
+// Installed 已安装应用列表。
+//
+// @Summary 已安装应用列表
+// @Description 返回已安装应用列表
+// @Tags store
+// @Produce json
+// @Success 200 {object} response.Body{data=[]storedata.InstalledView} "操作成功"
+// @Router /store/installed [get]
+func (h *Handler) Installed(c *gin.Context) {
+	req := &storedata.InstalledQueryRequest{
+		Page: atoi(c, "page"),
+		Size: atoi(c, "size"),
+	}
+	req.Normalize()
+	rows, total, err := h.svc.ListInstalled(req)
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询已安装应用失败")
+		return
+	}
+	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
+}
+
+// InstalledDetail 已安装应用详情。
+//
+// @Summary 已安装应用详情
+// @Description 按 ID 查询已安装应用详情（含端口、挂载与环境变量）
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Success 200 {object} response.Body{data=storesvc.StoreInstalledDetail} "操作成功"
+// @Router /store/installed/{id} [get]
+func (h *Handler) InstalledDetail(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	detail, err := h.svc.InstalledDetail(id)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "安装记录不存在")
+			return
+		}
+		response.ServerError(c, "读取安装记录失败")
+		return
+	}
+	response.OK(c, detail)
+}
+
+// InstalledUninstall 卸载应用。
+//
+// @Summary 卸载应用
+// @Description 按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。
+// @Description 勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Param execute query int false "1=真正执行卸载，0=仅返回动作预览"
+// @Param delete_volumes query int false "1=同时删除 compose 声明的数据卷，0=保留（默认）"
+// @Success 200 {object} response.Body{data=storesvc.StoreUninstallResult} "操作成功"
+// @Router /store/installed/{id}/uninstall [post]
+func (h *Handler) InstalledUninstall(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	execute := atoi(c, "execute") == 1
+	deleteVolumes := atoi(c, "delete_volumes") == 1
+	logs, err := h.svc.UninstallStore(id, execute, deleteVolumes)
+	if err != nil {
+		switch {
+		case errors.Is(err, berrors.ErrInvalidInput):
+			response.BadRequest(c, "该应用缺少编排文件，无法执行卸载；请手动清理容器，或删除安装记录")
+		case errors.Is(err, berrors.ErrNotFound):
+			response.NotFound(c, "安装记录不存在")
+		default:
+			response.Error(c, 500, err.Error())
+		}
+		return
+	}
+	response.OK(c, storesvc.StoreUninstallResult{Logs: logs})
+}
+
+// InstalledDelete 删除安装记录。
+//
+// @Summary 删除安装记录
+// @Description 按 ID 删除安装记录（不执行卸载）
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /store/installed/{id} [delete]
+func (h *Handler) InstalledDelete(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.RemoveInstalled(id); err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "安装记录不存在")
+			return
+		}
+		response.ServerError(c, "删除安装记录失败")
+		return
+	}
+	response.OK(c, nil)
+}

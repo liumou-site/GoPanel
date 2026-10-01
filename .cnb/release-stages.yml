@@ -1,0 +1,45 @@
+# ============================================================
+#  tag 发布各构建 Stage 片段（仅作 !reference 引用源）
+#
+#  被 .cnb/release.yml 的 stages 引用：
+#    check-mirror / build-binaries / upload-release-assets
+#  （2026-09-30 起移除 Docker 镜像制作：原 login-registry / check-buildx /
+#    build-backend / build-frontend / build-allinone / build-nginx-allinone
+#    片段已删除。）
+#
+#  公共逻辑已抽为脚本（避免在 YAML 里堆大段 shell）：
+#    scripts/cnb/mirror-env.sh            国内镜像加速（npm / go / apk）
+#    scripts/cnb/release-prepare.sh       TAG_LOWER / BUILD_DATE
+#    scripts/cnb/release-upload-assets.sh Release 附件上传
+#
+#  二进制构建走**原生交叉编译**（go GOOS/GOARCH），不需要 buildx / QEMU。
+# ============================================================
+
+# 国内镜像源自检（打印实际生效地址 + 连通性探测，失败仅告警）
+.release-check-mirror-cnb:
+  name: check-mirror
+  script: !reference [.mirror-check-cnb, script]
+
+# 二进制构建：**原生交叉编译**（ISSUE #238）。
+# Go 的 GOOS/GOARCH 天生支持任意架构，一次本机 go build 即可出三架构二进制；
+# 前端构建只做一次（产物与架构无关）。产物落 dist/，供下一步上传为 Release 附件。
+# 工具链来源自适应：本机有 go+node 就地执行，否则用 docker 借 golang/node 容器
+# （容器跑本机架构，交叉编译由 go 自己完成，不做任何架构模拟）。
+.release-build-binaries-cnb:
+  name: build-binaries
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    . scripts/cnb/release-prepare.sh
+    # 版本号 = tag 名（CNB_BRANCH）
+    BUILD_VERSION="$CNB_BRANCH" \
+    BUILD_DATE="$BUILD_DATE" \
+    GIT_COMMIT="$CNB_COMMIT" \
+      bash scripts/cnb/build-binaries.sh
+    ls -lh dist/
+
+# 上传二进制到 CNB Release（附件名 = install.sh 拼接的下载文件名）
+.release-upload-assets-stage-cnb:
+  name: upload-release-assets
+  script: |
+    bash scripts/cnb/release-upload-assets.sh

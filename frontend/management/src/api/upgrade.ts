@@ -1,0 +1,129 @@
+/**
+ * 自动更新检查 API
+ *
+ * 对应后端 backend/handler/upgrade.go：
+ * - 版本检测仅走 CNB 平台 Releases 接口：默认站点侧接口（公开仓库无需认证，
+ *   含发布说明与附件时间），私有仓库退回带 GOPANEL_UPGRADE_TOKEN 的 OpenAPI
+ * - 更新方式由后端按部署形态判定：
+ *   binary（下载升级包后重启替换）/ docker（拉取新镜像）/ manual（手动下载）
+ */
+
+import { request } from "@/api/client";
+import type {
+  AboutInfo,
+  RollbackStatus,
+  UpgradeChannelResult,
+  UpgradeInfo,
+  UpgradeProgressResult,
+} from "@/types/upgrade/response";
+
+export function checkUpgrade() {
+  return request<UpgradeInfo>({
+    url: "/upgrade/check",
+    method: "GET",
+    // 检查更新会走外网请求，给足超时时间
+    timeout: 30000,
+  });
+}
+
+/** 查询当前更新通道（stable 稳定版 / dev 开发版） */
+export function getUpgradeChannel() {
+  return request<UpgradeChannelResult>({
+    url: "/upgrade/channel",
+    method: "GET",
+  });
+}
+
+/** 切换更新通道（持久化到面板配置目录，切换后重新检查更新即按新通道检测） */
+export function setUpgradeChannel(channel: string) {
+  return request<UpgradeChannelResult>({
+    url: "/upgrade/channel",
+    method: "POST",
+    data: { channel },
+  });
+}
+
+export function ignoreUpgradeVersion(version: string) {
+  return request<{ version: string; ignored: string[] }>({
+    url: "/upgrade/ignore",
+    method: "POST",
+    data: { version },
+  });
+}
+
+export function unignoreUpgradeVersion(version = "") {
+  return request<{ version: string; ignored: string[] }>({
+    url: "/upgrade/unignore",
+    method: "POST",
+    data: { version },
+  });
+}
+
+export function downloadUpgrade(url = "") {
+  return request<{ url: string }>({
+    url: "/upgrade/download",
+    method: "POST",
+    data: { url },
+  });
+}
+
+export function restartUpgrade() {
+  return request<{ restart: boolean; message: string }>({
+    url: "/upgrade/restart",
+    method: "POST",
+  });
+}
+
+export function getUpgradeProgress() {
+  return request<UpgradeProgressResult>({
+    url: "/upgrade/progress",
+    method: "GET",
+  });
+}
+
+export function getAboutInfo() {
+  return request<AboutInfo>({
+    url: "/upgrade/about",
+    method: "GET",
+  });
+}
+
+/**
+ * 手动上传升级包（POST /upgrade/upload）。
+ *
+ * 上传内容与在线下载的发布附件一致（.tar.gz 压缩包，包内为同名裸二进制），
+ * 后端解包做 ELF 校验后落盘为待替换升级包，重启面板后生效。
+ *
+ * 可选随表单提交 `checksum`（SHA256SUMS 文本）：上传这条路取不到发布目录里的
+ * 汇总文件，由调用方显式提供即可校验附件本体；不提供则只校验包内二进制格式，
+ * 返回的 `verified` 会是 false。
+ */
+export function uploadUpgradePackage(formData: FormData) {
+  return request<{
+    path: string;
+    size: number;
+    sha256: string;
+    message: string;
+    /** 本次是否比对过提供的 SHA256SUMS */
+    verified: boolean;
+  }>({
+    url: "/upgrade/upload",
+    method: "POST",
+    data: formData,
+    timeout: 300000,
+    requestOptions: { joinTime: false },
+  });
+}
+
+/** 回滚到上一版本（当前程序与升级备份互换并重启，可反复执行切回） */
+
+export function getRollbackStatus() {
+  return request<RollbackStatus>({ url: "/upgrade/rollback", method: "GET" });
+}
+
+export function rollbackUpgrade() {
+  return request<{ restart: boolean; message: string }>({
+    url: "/upgrade/rollback",
+    method: "POST",
+  });
+}

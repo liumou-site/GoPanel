@@ -1,0 +1,78 @@
+# 官网与文档站（VitePress）
+
+面向使用者的文档（指南 / 安装部署 / 参考手册）全部收敛到官网，源码就在本仓库：
+
+```
+frontend/vitepress/
+├── .vitepress/config.mts   站点配置（导航、侧边栏、搜索、编辑链接）
+├── index.md                首页（home 布局：hero + 特性网格）
+├── guide/                  功能说明（14 篇）
+├── deploy/                 安装与部署（独立成册，11 篇）
+├── reference/              参考手册（CLI / 环境变量 / 配置 / API / 技术栈 / 商店规范）
+├── developer.md            开发指引（精简版）
+├── contributing.md         参与贡献
+├── changelog.md            更新日志（近期摘要）
+└── public/                 站点资源
+    ├── logo.png            hero 与主题 logo（512×512，由 brand/ 导出）
+    └── logo.svg            favicon（矢量，随 brand/ 图标源同步）
+```
+
+图标与配色不在这里维护：仓库根的 `brand/` 是唯一来源，改完跑 `python3 brand/export.py`
+重新导出位图。详见 [brand/README.md](../brand/README.md)。
+
+## 本地开发
+
+```bash
+cd frontend/vitepress
+npm install
+npm run dev        # 本地预览（默认 5173）
+npm run build      # 产出 .vitepress/dist
+npm run preview    # 预览构建产物
+```
+
+> `node_modules/`、`.vitepress/dist/`、`.vitepress/cache/` 均由
+> `frontend/vitepress/.gitignore` 忽略，不要提交。
+
+## 文档写作约定
+
+- **单一来源**：安装步骤只在 `deploy/` 下维护一次；主 README 的「安装与部署」一节只做跳转
+- **新增页面**：在对应目录新建 `.md`，并到 `.vitepress/config.mts` 的 `sidebar` 里登记
+  （侧边栏按 `/guide/`、`/deploy/`、`/reference/` 三个前缀分块）
+- **链接**：站内用绝对路径（如 `/deploy/docker`），避免相对路径在深目录下失效
+- **准确性优先**：命令行参数 / 环境变量 / 接口以代码为准
+  （`cmd/gopanel/usage.go`、`internal/config/env.go`），不要照抄旧文档
+
+## 构建与部署（CNB 流水线）
+
+`master` push 会触发 `.cnb/dev.yml` 的第 5 条并行流水线 `website`：
+
+| 阶段 | 脚本 | 说明 |
+|------|------|------|
+| 构建 | `scripts/cnb/site-build.sh` | 构建 VitePress 站点 |
+| 部署 | `scripts/cnb/site-deploy.sh` | 上传到腾讯云 EdgeOne Pages 项目 `gopanel-website` |
+
+要点：
+
+- 跑**根组织 ARM64 自托管构建机**（与四条镜像线同一落点）
+- job 声明 `docker: {image: node:22-alpine}` 作为**模式自适应开关**：
+  宿主机直跑节点上被平台忽略（脚本改走 `docker run node`），
+  容器模式节点上生效（脚本就地执行）
+- 凭据 `EDGEONE_API_TOKEN` 由 job 的 `imports`（组织 secrets 仓库）提供，缺失时**明确失败**
+- 部署命令为 `npx -y edgeone@latest makers deploy <dist> -n <项目名> -t <token>`
+  （子命令是 `makers`，`pages` 只是已废弃别名）
+- 需要新增/修改部署目标时改 `scripts/cnb/site-deploy.sh` 的默认值
+  （`EDGEONE_PROJECT_NAME` 等，均可用环境变量覆盖）
+
+排障（本地只校验不部署）：
+
+```bash
+EDGEONE_API_TOKEN=x SITE_DEPLOY_DRY_RUN=1 bash scripts/cnb/site-deploy.sh
+```
+
+## 与仓库内文档的关系
+
+| 文档 | 定位 |
+|------|------|
+| `frontend/vitepress/` | **面向使用者**的官网与文档站（本文件描述的对象） |
+| `docs/` | 面向开发者的内部文档（开发指引、商店规范、专题记录） |
+| `README.md` | 仓库门面：概览 + 跳转，细节交给官网 |

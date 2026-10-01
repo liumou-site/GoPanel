@@ -1,0 +1,8 @@
+name = "management"
+source = "frontend/management/package.json"
+paths = ["frontend/management/src/"]
+suffixes = ["ts", "tsx"]
+
+[[files]]
+path = "frontend/management/package.json"
+pattern = '"version"\s*:\s*"(\d+\.\d+\.\d+)"'

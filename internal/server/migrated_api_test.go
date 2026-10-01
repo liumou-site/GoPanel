@@ -1,0 +1,219 @@
+package server_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+
+	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
+	"cnb.cool/liumou.site/GoPanel/internal/server"
+	"cnb.cool/liumou.site/GoPanel/internal/service/ipwhitelist"
+	"cnb.cool/liumou.site/GoPanel/internal/store"
+)
+
+// 迁移域 handler API 冒烟：登录保护 + 各域核心端点可达且响应结构正确。
+// 系统级域（firewall/port/sysinfo）在非 Linux 上可能返回错误响应，
+// 断言其不 panic 且响应已生成即可。
+
+func newMigratedServer(t *testing.T) (http.Handler, string) {
+	t.Helper()
+	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), "migrated-api.db"))
+	db, err := store.Open(config.DB{Type: "sqlite", Database: dbPath})
+	if err != nil {
+		t.Fatalf("打开数据库失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf("迁移失败: %v", err)
+	}
+	if err := user.New().CreateFounder("admin", "admin123"); err != nil {
+		t.Fatalf("创建创始人失败: %v", err)
+	}
+	// IP 白名单为全局内存缓存，测试间会泄漏：每个 server 显式清空（空名单放行）
+	if err := ipwhitelist.SaveEntries([]ipwhitelist.Entry{}); err != nil {
+		t.Fatalf("重置白名单失败: %v", err)
+	}
+	cfg := &config.Config{
+		DB:     config.DB{Type: "sqlite", Database: dbPath},
+		Sys:    config.Sys{Env: "test"},
+		Server: config.Server{Port: 12395},
+	}
+	s := server.New(cfg)
+	return s.Engine, proxyLogin(t, s.Engine)
+}
+
+func apiOK(rec *httptest.ResponseRecorder) bool {
+	return rec.Code >= 200 && rec.Code < 500 && rec.Body.Len() > 0
+}
+
+func TestMigratedAPIAuthRequired(t *testing.T) {
+	e, _ := newMigratedServer(t)
+	for _, path := range []string{
+		"/api/bastion/status", "/api/cors", "/api/login-lock",
+		"/api/ip-whitelist", "/api/config-path", "/api/upgrade/about",
+	} {
+		rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: path, cookie: "", body: nil})
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s 未登录应 401，实际 %d", path, rec.Code)
+		}
+	}
+}
+
+func TestBastionAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	// status：安全码默认关闭，直接返回
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/bastion/status", cookie: cookie, body: nil})
+	if !apiOK(rec) || rec.Code == http.StatusInternalServerError {
+		t.Fatalf("status 异常: %d %s", rec.Code, rec.Body.String())
+	}
+	// hosts：空列表
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/bastion/hosts", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("hosts 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var r struct {
+		Data struct {
+			List  []map[string]any `json:"list"`
+			Total int64            `json:"total"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &r)
+	if r.Data.Total != 0 {
+		t.Fatalf("初始主机应为 0，实际 %d", r.Data.Total)
+	}
+	// groups：空分组
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/bastion/groups", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("groups 应 200，实际 %d", rec.Code)
+	}
+	// security：默认关闭
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/bastion/security", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("security 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestCORSAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/cors", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	body, _ := json.Marshal(map[string]any{
+		"enabled":       true,
+		"allow_origins": []string{"https://x.example.com"},
+	})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/cors", cookie: cookie, body: body})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("save 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/cors/reset", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reset 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLoginLockAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/login-lock", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	// unlock 未锁定的 IP：业务上返回 404（该 IP 未被锁定），响应合法且不 panic
+	body, _ := json.Marshal(map[string]string{"ip": "10.0.0.1"})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/login-lock/unlock", cookie: cookie, body: body})
+	if !apiOK(rec) {
+		t.Fatalf("unlock 响应异常: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestIPWhitelistAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/ip-whitelist", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	// 新增条目：httptest 客户端 IP 为 192.0.2.1，入白名单后 current_ip 可访问
+	body, _ := json.Marshal(map[string]string{"ip": "192.0.2.1", "remark": "测试客户端"})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/ip-whitelist", cookie: cookie, body: body})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	// current_ip 回显
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/ip-whitelist/current_ip", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("current_ip 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	// 删除后清空（避免全局缓存影响其他测试）
+	delBody, _ := json.Marshal(map[string]string{"ip": "192.0.2.1"})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodDelete, path: "/api/ip-whitelist", cookie: cookie, body: delBody})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestConfigPathAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/config-path", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/config-path/detect", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("detect 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestConfigSyncAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	// 扫描默认路径（Windows 上路径多半不存在，返回错误响应但不 panic）
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/config-sync/scan", cookie: cookie, body: nil})
+	if !apiOK(rec) {
+		t.Fatalf("scan 响应异常: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestSystemDomainAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	// 系统级域：非 Linux 上可能返回错误响应，但不应 panic
+	for _, path := range []string{
+		"/api/firewall/status", "/api/firewall/backends",
+		"/api/port/list",
+		"/api/system/overview", "/api/system/environment", "/api/system/metrics",
+	} {
+		rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: path, cookie: cookie, body: nil})
+		if !apiOK(rec) {
+			t.Errorf("%s 响应异常: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestUpgradeAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/upgrade/about", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("about 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var r struct {
+		Data struct {
+			Version string `json:"version"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &r)
+	if r.Data.Version == "" {
+		t.Fatal("about 应返回版本号")
+	}
+	// progress：未下载时返回空进度
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/upgrade/progress", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("progress 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}

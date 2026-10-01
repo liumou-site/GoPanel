@@ -1,0 +1,4 @@
+# 官网（VitePress）构建产物与依赖：均不入库
+node_modules/
+.vitepress/dist/
+.vitepress/cache/

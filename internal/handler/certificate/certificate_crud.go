@@ -1,0 +1,192 @@
+// certificate_crud.go：证书详情/签发/编辑/续期/删除/下载 handler。
+// 从 certificate.go 拆出以满足 checkline 单文件行数上限；注解与函数同文件迁移，
+// swag 仍可正常解析。
+package certificate
+
+import (
+	"errors"
+
+	"github.com/gin-gonic/gin"
+
+	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
+)
+
+// View 证书详情。
+//
+// @Summary 证书详情
+// @Description 按 ID 查询证书详情（含有效期与域名列表）
+// @Tags certificate
+// @Produce json
+// @Param id path int true "证书ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误"
+// @Failure 404 {object} response.Body "证书不存在"
+// @Router /certificate/{id} [get]
+func (h *Handler) View(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	view, err := h.svc.Get(id)
+	if err != nil {
+		response.NotFound(c, certError(err))
+		return
+	}
+	response.OK(c, view)
+}
+
+// Issue 签发私有 CA 证书。
+//
+// @Summary 签发证书
+// @Description 使用面板私有 CA 签发证书
+// @Tags certificate
+// @Accept json
+// @Produce json
+// @Param body body certificate.payload true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate [post]
+func (h *Handler) Issue(c *gin.Context) {
+	var p payload
+	if err := c.ShouldBindJSON(&p); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if len(p.Domains) == 0 && p.DomainsText != `` {
+		p.Domains = splitDomains(p.DomainsText)
+	}
+	view, err := h.svc.Issue(p.Input)
+	if err != nil {
+		if errors.Is(err, sslsvc.ErrInvalidInput) || errors.Is(err, sslsvc.ErrConflict) {
+			response.BadRequest(c, certError(err))
+			return
+		}
+		response.ServerError(c, "签发证书失败: "+certError(err))
+		return
+	}
+	response.OK(c, view)
+}
+
+// Edit 编辑证书。
+//
+// @Summary 编辑证书
+// @Description 按 ID 更新证书备注等信息
+// @Tags certificate
+// @Accept json
+// @Produce json
+// @Param id path int true "证书ID"
+// @Param body body certificate.payload true "请求体"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/{id} [put]
+func (h *Handler) Edit(c *gin.Context) {
+	var p payload
+	if err := c.ShouldBindJSON(&p); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if len(p.Domains) == 0 && p.DomainsText != `` {
+		p.Domains = splitDomains(p.DomainsText)
+	}
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	view, err := h.svc.Update(id, p.Input)
+	if err != nil {
+		switch {
+		case errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrConflict):
+			response.BadRequest(c, certError(err))
+		case errors.Is(err, sslsvc.ErrNotFound):
+			response.NotFound(c, certError(err))
+		default:
+			response.ServerError(c, "更新证书失败: "+certError(err))
+		}
+		return
+	}
+	response.OK(c, view)
+}
+
+// Renew 续期私有 CA 证书。
+//
+// @Summary 续签证书
+// @Description 按 ID 使用私有 CA 续签证书
+// @Tags certificate
+// @Produce json
+// @Param id path int true "证书ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/{id}/renew [post]
+func (h *Handler) Renew(c *gin.Context) {
+	var req struct {
+		Domains string `json:"domains"` // 逗号分隔的证书域名（定位待手动续期证书）
+	}
+	_ = c.ShouldBindJSON(&req)
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	view, err := h.svc.Renew(id, splitDomains(req.Domains))
+	if err != nil {
+		switch {
+		case errors.Is(err, sslsvc.ErrNotFound):
+			response.NotFound(c, certError(err))
+		case errors.Is(err, sslsvc.ErrInvalidInput):
+			response.BadRequest(c, certError(err))
+		default:
+			response.ServerError(c, "续期证书失败: "+certError(err))
+		}
+		return
+	}
+	response.OK(c, view)
+}
+
+// Delete 删除证书。
+//
+// @Summary 删除证书
+// @Description 按 ID 删除证书
+// @Tags certificate
+// @Produce json
+// @Param id path int true "证书ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /certificate/{id} [delete]
+func (h *Handler) Delete(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.Delete(id); err != nil {
+		switch {
+		case errors.Is(err, sslsvc.ErrInUse), errors.Is(err, sslsvc.ErrInvalidInput):
+			response.BadRequest(c, certError(err))
+		case errors.Is(err, sslsvc.ErrNotFound):
+			response.NotFound(c, certError(err))
+		default:
+			response.ServerError(c, "删除证书失败: "+certError(err))
+		}
+		return
+	}
+	response.OK(c, nil)
+}
+
+// Download 下载证书文件（PEM，不含私钥）。
+//
+// @Summary 下载证书
+// @Description 按 ID 下载证书（zip：证书 + 私钥）
+// @Tags certificate
+// @Produce json
+// @Param id path int true "证书ID"
+// @Success 200 {object} string "操作成功"
+// @Router /certificate/{id}/download [get]
+func (h *Handler) Download(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	certPEM, _, err := h.svc.KeyPair(id)
+	if err != nil {
+		response.NotFound(c, certError(err))
+		return
+	}
+	c.Header(`Content-Disposition`, `attachment; filename="gopanel-cert.crt"`)
+	c.Data(200, `application/x-pem-file`, []byte(certPEM))
+}

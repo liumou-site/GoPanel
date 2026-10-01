@@ -1,0 +1,133 @@
+/* ============================================================
+   GoPanel · 液态玻璃表面 / 背景场景 / 布局（参考 Go Dock）
+   ============================================================ */
+/* ---- 背景场景：动态光斑 ----
+   性能说明：不使用 filter: blur（大区域模糊在动画中每帧重算，GPU 开销极大），
+   改用 radial-gradient 模拟柔和光斑（渐变天然平滑，纹理只绘制一次），
+   动画仅做 translate3d 纯合成位移，滚动与动画期间无重绘。 */
+.gpt-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background: var(--bg-base);
+}
+.gpt-bg-blob {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  animation: gpt-drift 48s var(--ease-out) infinite alternate;
+}
+.gpt-bg-blob--1 {
+  width: 52vw;
+  height: 52vw;
+  min-width: 480px;
+  min-height: 480px;
+  top: -16%;
+  left: -10%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--blob-1) 0%,
+    transparent 64%
+  );
+}
+.gpt-bg-blob--2 {
+  width: 42vw;
+  height: 42vw;
+  min-width: 380px;
+  min-height: 380px;
+  top: 18%;
+  right: -12%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--blob-2) 0%,
+    transparent 62%
+  );
+  animation-delay: -12s;
+  animation-duration: 56s;
+}
+.gpt-bg-blob--3 {
+  width: 46vw;
+  height: 46vw;
+  min-width: 420px;
+  min-height: 420px;
+  bottom: -20%;
+  left: 22%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--blob-3) 0%,
+    transparent 62%
+  );
+  animation-delay: -24s;
+  animation-duration: 64s;
+}
+.gpt-bg-blob--4 {
+  width: 30vw;
+  height: 30vw;
+  min-width: 280px;
+  min-height: 280px;
+  top: 6%;
+  left: 36%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--blob-4) 0%,
+    transparent 60%
+  );
+  animation-delay: -6s;
+  animation-duration: 52s;
+}
+@keyframes gpt-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(6vw, 4vh, 0);
+  }
+}
+.gpt-bg-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+/* ---- 玻璃表面 ---- */
+.glass {
+  position: relative;
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--blur-sm));
+  -webkit-backdrop-filter: blur(var(--blur-sm));
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-highlight);
+}
+.glass-strong {
+  background: var(--glass-bg-strong);
+}
+.glass-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 1px 1px auto 1px;
+  height: 42%;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.02)
+  );
+  pointer-events: none;
+  border-bottom-left-radius: 40% 12%;
+  border-bottom-right-radius: 40% 12%;
+}
+html[data-theme="dark"] .glass-sheen::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0)
+  );
+}
+.glass-sheen > * {
+  position: relative;
+  z-index: 1;
+}
