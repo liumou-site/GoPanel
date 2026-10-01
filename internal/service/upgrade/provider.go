@@ -41,9 +41,16 @@ func (e Endpoints) ReleaseURL() string {
 	return strings.TrimRight(e.WebHost, `/`) + `/` + e.RepoSlug + `/-/releases`
 }
 
+// DownloadBaseURL 发布附件下载目录前缀（不带尾斜杠，升级包按 `<目录>/<标签>/<附件名>` 组织）。
+// 必须保持无尾斜杠：调用方统一以 `/` 接续标签与附件名，尾斜杠会拼出
+// `download//dev/...` 这类双斜杠路径，CNB 对其直接返回 HTTP 400（2026-10-01 线上实测）。
+func (e Endpoints) DownloadBaseURL() string {
+	return e.ReleaseURL() + `/download`
+}
+
 // DownloadURL 指定版本的发布附件下载地址
 func (e Endpoints) DownloadURL(tag, assetName string) string {
-	return e.ReleaseURL() + `/download/` + tag + `/` + assetName
+	return e.DownloadBaseURL() + `/` + tag + `/` + assetName
 }
 
 // releaseAPIURL CNB OpenAPI 的 Releases 接口地址（需要访问令牌）

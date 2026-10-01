@@ -181,6 +181,51 @@ func TestEnsureDownloadableAllowsOwnGeneratedURL(t *testing.T) {
 	}
 }
 
+// TestGeneratedDownloadURLHasNoDoubleSlash 生成的下载地址不得含双斜杠路径。
+//
+// 回归（2026-10-01 线上）：默认前缀曾取 DownloadURL("", "") 得到
+// `.../releases/download//`，接上标签后拼出 `download//dev/...`，
+// CNB 对双斜杠路径直接返回 HTTP 400，面板在线下载全部失败
+// （浏览器手动访问正确地址不受影响）。
+func TestGeneratedDownloadURLHasNoDoubleSlash(t *testing.T) {
+	cases := []struct {
+		name         string
+		downloadBase string
+	}{
+		{name: `默认来源`},
+		{name: `自定义来源`, downloadBase: `https://mirror.example.com/gopanel`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			svc := &Service{}
+			svc.cfg = Config{
+				RepoSlug:     `liumou_site/GoPanel`,
+				WebHost:      `https://cnb.cool`,
+				DownloadBase: c.downloadBase,
+				GOOS:         `linux`,
+				GOARCH:       `amd64`,
+			}
+			asset := `GoPanel-linux-amd64.tar.gz`
+			wantPrefix := c.downloadBase
+			if wantPrefix == `` {
+				wantPrefix = `https://cnb.cool/liumou_site/GoPanel/-/releases/download`
+			}
+			for _, tc := range []struct{ label, url, want string }{
+				{`稳定通道`, svc.assetURL(`5.4.1`, asset), wantPrefix + `/v5.4.1/` + asset},
+				{`开发通道`, svc.devDownloadURL(asset), wantPrefix + `/dev/` + asset},
+			} {
+				path := strings.TrimPrefix(tc.url, `https://`)
+				if strings.Contains(path, `//`) {
+					t.Fatalf("%s地址不得含双斜杠: %s", tc.label, tc.url)
+				}
+				if tc.url != tc.want {
+					t.Fatalf("%s地址应为 %s，实际 %s", tc.label, tc.want, tc.url)
+				}
+			}
+		})
+	}
+}
+
 // TestEnsureDownloadableStillRejectsForeignHost 放行自有地址不等于放行任意地址
 func TestEnsureDownloadableStillRejectsForeignHost(t *testing.T) {
 	svc := &Service{}

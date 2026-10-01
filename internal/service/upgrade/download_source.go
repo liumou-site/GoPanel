@@ -36,12 +36,14 @@ func (s *Service) allowedPrefixes() []string {
 	return prefixes
 }
 
-// releaseBasePrefix 发布来源的下载地址前缀（升级包在 `<前缀>/<标签>/<附件名>`）
+// releaseBasePrefix 发布来源的下载地址前缀（升级包在 `<前缀>/<标签>/<附件名>`）。
+// 默认前缀不带尾斜杠：之前取 DownloadURL("", "") 会得到 `.../releases/download//`，
+// 再接 `/dev/<附件>` 拼出双斜杠路径，发布服务器对它返回 HTTP 400（2026-10-01 线上实测）。
 func (s *Service) releaseBasePrefix() string {
 	if base := strings.TrimRight(s.cfg.DownloadBase, `/`); base != `` {
 		return base
 	}
-	return s.cfg.Endpoints().DownloadURL(``, ``)
+	return s.cfg.Endpoints().DownloadBaseURL()
 }
 
 // proxiedPrefix 按「前缀式代理」规则把目标地址拼成实际请求地址：
