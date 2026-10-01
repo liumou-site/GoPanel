@@ -21,6 +21,7 @@ type Info struct {
 	BuildTime string // 构建时间（RFC3339）
 	BuildDate string // 构建日期（RFC3339 或 YYYY-MM-DD），开发通道按时间判断新构建用
 	Package   string // 发行包标识 free / pro
+	Channel   string // 版本类型（更新通道）：dev 开发版 / stable 稳定版，构建流水线注入
 }
 
 // build 构建期信息。版本号默认取 gvt 版本集合管理的值（.gvt/version/backend.toml
@@ -37,6 +38,7 @@ var build = Info{
 	BuildTime: "unknown",
 	BuildDate: "unknown",
 	Package:   "free",
+	Channel:   "stable",
 }
 
 // 构建期注入目标（ldflags -X 写入）。
@@ -49,6 +51,7 @@ var (
 	buildTime    = "unknown"
 	buildDate    = "unknown"
 	buildPackage = "free"
+	buildChannel = "stable"
 )
 
 // defaults 编译期引用 build 结构体，确保 gvt 版本锚点不会被当作死代码移除；
@@ -72,7 +75,7 @@ const (
 // Apply 把构建期信息注入消费者（当前为 upgrade 模块）。
 // 环境变量优先于构建期注入值，便于容器内不重新编译即可调整显示版本。
 func Apply() {
-	upgrade.SetBuildInfo(Version(), Package(), BuildDate())
+	upgrade.SetBuildInfo(Version(), Package(), BuildDate(), Channel())
 }
 
 // Snapshot 返回构建期信息快照（供自检日志与程序信息使用）。
@@ -83,7 +86,18 @@ func Snapshot() Info {
 		BuildTime: BuildTime(),
 		BuildDate: BuildDate(),
 		Package:   Package(),
+		Channel:   Channel(),
 	}
+}
+
+// Channel 构建期注入的版本类型（更新通道）：dev 开发版 / stable 稳定版。
+// 由构建流水线注入（dev 线 dev、tag 发布线 stable），本地构建默认 stable。
+// 非法 / 空值回退稳定通道，保证消费方拿到合法通道。
+func Channel() string {
+	if channel := upgrade.NormalizeChannel(buildChannel); channel != "" {
+		return channel
+	}
+	return upgrade.DefaultChannel
 }
 
 // Version 当前版本号（环境变量 > 构建期注入）

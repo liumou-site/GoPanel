@@ -47,6 +47,8 @@
 #
 #  ── 可覆盖的环境变量 ────────────────────────────────────────
 #    BUILD_VERSION        写入二进制的版本号（dev 线=dev，release 线=tag 名）
+#    BUILD_CHANNEL        版本类型 / 更新通道（dev 线=dev，release 线=stable；
+#                         缺省按 BUILD_VERSION 推导），决定面板内置默认更新通道
 #    BUILD_DATE           构建时间（ISO8601，缺省取当前 UTC）
 #    GIT_COMMIT           提交哈希（缺省取 CNB_COMMIT / git rev-parse）
 #    BINARY_DIST          产物目录（默认 dist/）
@@ -87,6 +89,17 @@ GOLANG_IMAGE="${GOLANG_IMAGE:-golang:1.26-alpine}"
 
 # 构建信息
 BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
+
+# 版本类型（更新通道）：dev 线（BUILD_VERSION=dev）注入 dev，tag 发布线注入 stable。
+# 面板以它为内置默认更新通道（dev 构建自动跟开发通道，面板内手动切换仍优先）；
+# 显式传入 BUILD_CHANNEL 可覆盖推导。
+BUILD_CHANNEL="${BUILD_CHANNEL:-}"
+if [ -z "$BUILD_CHANNEL" ]; then
+	case "$BUILD_VERSION" in
+		dev) BUILD_CHANNEL="dev" ;;
+		*) BUILD_CHANNEL="stable" ;;
+	esac
+fi
 GIT_COMMIT="${GIT_COMMIT:-${CNB_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}}"
 BUILD_VERSION="${BUILD_VERSION:-${CNB_BRANCH:-dev}}"
 BINARY_DIST="${BINARY_DIST:-dist}"
@@ -96,9 +109,9 @@ MODULE="cnb.cool/liumou.site/GoPanel"
 # ldflags：版本 / 提交 / 时间 / 构建日期 / 发行包（与镜像内编译同口径）。
 # ⚠️ 注入目标必须是 bootstrap 包级字符串变量（buildVersion 等）：
 #    -X 对 struct 字段无效会被静默忽略，见 internal/bootstrap/bootstrap.go 注释
-LDFLAGS="-s -w -X ${MODULE}/internal/bootstrap.buildTime=${BUILD_DATE} -X ${MODULE}/internal/bootstrap.buildDate=${BUILD_DATE} -X ${MODULE}/internal/bootstrap.buildCommit=${GIT_COMMIT} -X ${MODULE}/internal/bootstrap.buildVersion=${BUILD_VERSION} -X ${MODULE}/internal/bootstrap.buildPackage=free"
+LDFLAGS="-s -w -X ${MODULE}/internal/bootstrap.buildTime=${BUILD_DATE} -X ${MODULE}/internal/bootstrap.buildDate=${BUILD_DATE} -X ${MODULE}/internal/bootstrap.buildCommit=${GIT_COMMIT} -X ${MODULE}/internal/bootstrap.buildVersion=${BUILD_VERSION} -X ${MODULE}/internal/bootstrap.buildChannel=${BUILD_CHANNEL} -X ${MODULE}/internal/bootstrap.buildPackage=free"
 
-log "版本=${BUILD_VERSION} 提交=${GIT_COMMIT} 时间=${BUILD_DATE}"
+log "版本=${BUILD_VERSION} 类型=${BUILD_CHANNEL} 提交=${GIT_COMMIT} 时间=${BUILD_DATE}"
 
 # ------------------------------------------------------------
 # 1. 工具链来源判定：宿主机自带 → 就地执行；否则用 docker 借容器
