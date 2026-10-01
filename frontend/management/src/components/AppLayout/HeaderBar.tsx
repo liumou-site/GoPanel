@@ -14,6 +14,7 @@ import {
 import type { MenuProps } from "antd";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import NotifyBell from "@/components/NotifyBell";
 
 interface HeaderBarProps {
   collapsed: boolean; /** 侧边栏是否已折叠（必填） */
@@ -80,6 +81,7 @@ export default function HeaderBar({
         </button>
       </div>
       <div className="gpt-header-actions">
+        <NotifyBell />
         <button
           type="button"
           className="gpt-icon-button"

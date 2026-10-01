@@ -33,6 +33,7 @@ import (
 	hostnodehandler "cnb.cool/liumou.site/GoPanel/internal/handler/hostnode"
 	ipwhitelisthandler "cnb.cool/liumou.site/GoPanel/internal/handler/ipwhitelist"
 	loginlockhandler "cnb.cool/liumou.site/GoPanel/internal/handler/loginlock"
+	notifyhandler "cnb.cool/liumou.site/GoPanel/internal/handler/notify"
 	porthandler "cnb.cool/liumou.site/GoPanel/internal/handler/port"
 	proxyhandler "cnb.cool/liumou.site/GoPanel/internal/handler/proxy"
 	safeentryhandler "cnb.cool/liumou.site/GoPanel/internal/handler/safeentry"
@@ -177,6 +178,8 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	// 全量数据导出/导入（data/ + config/config.toml 打包 ZIP，跨机迁移/恢复）
 	backuphandler.New().Register(authed.Group(`/backup`))
 	upgradehandler.New(upgradesvc.UpgradeSvc).Register(authed.Group(`/upgrade`))
+	// 站内消息通知（新版本发现 / 升级链路事件等），前端轮询列表与未读数
+	notifyhandler.New().Register(authed.Group(`/notify`))
 	bastionH := bastionhandler.New(bastionsvc.BastionSvc)
 	bastionH.Register(authed.Group(`/bastion`))
 	// 堡垒机启动初始化：主密钥就绪（缺失则生成随机密钥文件）+ 清理残留在线会话
