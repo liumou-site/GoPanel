@@ -89,10 +89,15 @@ GOLANG_IMAGE="${GOLANG_IMAGE:-golang:1.26-alpine}"
 
 # 构建信息
 BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
+GIT_COMMIT="${GIT_COMMIT:-${CNB_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}}"
+BUILD_VERSION="${BUILD_VERSION:-${CNB_BRANCH:-dev}}"
+BINARY_DIST="${BINARY_DIST:-dist}"
 
 # 版本类型（更新通道）：dev 线（BUILD_VERSION=dev）注入 dev，tag 发布线注入 stable。
 # 面板以它为内置默认更新通道（dev 构建自动跟开发通道，面板内手动切换仍优先）；
 # 显式传入 BUILD_CHANNEL 可覆盖推导。
+# ⚠️ 必须在 BUILD_VERSION 默认值确定之后推导（直接跑本脚本时 BUILD_VERSION
+#    尚未定义会触发 set -u 报错，2026-10-02）。
 BUILD_CHANNEL="${BUILD_CHANNEL:-}"
 if [ -z "$BUILD_CHANNEL" ]; then
 	case "$BUILD_VERSION" in
@@ -100,9 +105,6 @@ if [ -z "$BUILD_CHANNEL" ]; then
 		*) BUILD_CHANNEL="stable" ;;
 	esac
 fi
-GIT_COMMIT="${GIT_COMMIT:-${CNB_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}}"
-BUILD_VERSION="${BUILD_VERSION:-${CNB_BRANCH:-dev}}"
-BINARY_DIST="${BINARY_DIST:-dist}"
 GO_BUILD_TAGS="${GO_BUILD_TAGS:-db_sqlite}"
 
 MODULE="cnb.cool/liumou.site/GoPanel"
@@ -172,9 +174,12 @@ CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 #      （构建 cnb-5kv-1k3o8e04a 的 build-and-publish-binary 即因此判红）。
 #      Dockerfile 里的 GOTMPDIR 都配了 `RUN mkdir -p`，容器这条路也必须补上；
 #      GOCACHE / GOPATH 会被 go 自行创建，但一并建出来更直观、也省去首编译开销。
-GO_TMP_DIR="/tmp/.gotmp"
-GO_CACHE_DIR="/tmp/.gocache"
-GO_PATH_DIR="/tmp/.gopath"
+# 构建缓存目录：放工作区内（自托管 runner 跨构建持久）。
+# 此前放 /tmp：节点重启 / 临时目录清理后 GOMODCACHE 丢失，每次构建全量
+# 重新拉取依赖（即使走 goproxy 镜像也要数分钟）。
+GO_TMP_DIR="${GO_TMP_DIR:-$ROOT_DIR/.build-cache/gotmp}"
+GO_CACHE_DIR="${GO_CACHE_DIR:-$ROOT_DIR/.build-cache/gocache}"
+GO_PATH_DIR="${GO_PATH_DIR:-$ROOT_DIR/.build-cache/gopath}"
 
 # 统一的容器入口：docker_env <image> <workdir-in-container> <cmd...>
 # 通过 sh -c 组合（容器内 alpine sh），环境变量在此注入（国内源）。
@@ -215,14 +220,27 @@ if [ "${BINARY_SKIP_FRONTEND:-0}" = "1" ]; then
 else
 	log "构建前端（Vite → frontend/management/dist）"
 	[ -f frontend/management/package-lock.json ] || die "缺少 frontend/management/package-lock.json（npm ci 必需）"
+	# 依赖安装提速：package-lock 未变化且 node_modules 完好时跳过 npm ci
+	# （npm ci 按设计全量删除重装，依赖没变的日常 push 白等数分钟）。
+	_lock_hash="$(sha256sum frontend/management/package-lock.json | cut -d' ' -f1)"
+	_lock_mark="frontend/management/node_modules/.lock-hash"
+	_need_install=1
+	if [ -d frontend/management/node_modules ] && [ -f "$_lock_mark" ] \
+		&& [ "$(cat "$_lock_mark" 2>/dev/null)" = "$_lock_hash" ]; then
+		_need_install=0
+		log "前端依赖未变化（package-lock 哈希一致），跳过 npm ci"
+	fi
+	_install_snippet=""
+	if [ "$_need_install" = "1" ]; then
+		_install_snippet="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_lock_hash > node_modules/.lock-hash && "
+	fi
 	if [ "$MODE" = "host" ]; then
 		(
 			cd frontend/management
-			npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5
-			npm run build
+			$_install_snippet npm run build
 		)
 	else
-		docker_env "$NODE_IMAGE" /src/frontend/management sh -c "$apk_mirror_cmd; npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && npm run build"
+		docker_env "$NODE_IMAGE" /src/frontend/management sh -c "$apk_mirror_cmd; $_install_snippet npm run build"
 	fi
 	[ -d frontend/management/dist ] || die "前端构建未产出 frontend/management/dist——go:embed 将嵌入空目录"
 fi

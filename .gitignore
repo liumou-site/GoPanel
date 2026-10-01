@@ -61,6 +61,10 @@ installed.lock
 # GVT 工具运行日志
 .gvtLog/
 
+# 构建脚本的 Go 模块 / 编译缓存（自托管 runner 跨构建持久，加速流水线；
+# 见 scripts/cnb/build-binaries.sh 的 GO_CACHE_DIR / GO_PATH_DIR）
+/.build-cache/
+
 # ============================================================
 # 前端 SPA 构建产物（不入库，CI 构建时生成后经 go:embed 嵌入二进制）
 #   - frontend/management/dist：vite build 输出，同时就是 go:embed 目标目录
