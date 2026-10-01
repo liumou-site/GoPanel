@@ -185,13 +185,21 @@ func (s *Service) statusOf(entry *servicemgrdata.Entry,
 	return s.nativeStatusOf(st, entry, bin, unit)
 }
 
-// statusFromContainer 容器模式状态填充
+// statusFromContainer 容器模式状态填充。
+// Enabled 取容器重启策略（always / unless-stopped 即开机自启）：
+// 此前不填充，容器服务在面板上恒显示「未配置开机自启」（线上实测）。
 func (s *Service) statusFromContainer(st *servicemgrdata.Status,
 	cinfo *servicemgrdata.ContainerInfo) *servicemgrdata.Status {
 	st.Installed = true
 	st.Running = cinfo.State == `running`
 	st.ActiveState = cinfo.State
 	st.Unit = cinfo.Name
+	if enabled, err := s.containerRestartEnabled(cinfo.ID); err == nil {
+		st.Enabled = enabled
+	} else {
+		logger.Debug(`容器自启状态读取失败`,
+			zap.String(`service`, st.Name), zap.String(`container`, cinfo.ID), zap.Error(err))
+	}
 	return st
 }
 
