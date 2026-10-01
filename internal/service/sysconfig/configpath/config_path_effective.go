@@ -19,6 +19,8 @@ func ReservePath(serverKind, pathKind string) configpathdata.PathCandidate {
 		Candidates:  AutoDetectCandidates(serverKind, pathKind),
 		DefaultPath: defaultPaths()[key],
 	}
+	// 容器形态候选附在原生候选之后展示（透明化来源；命中优先级见 DetectPath）
+	candidate.Candidates = append(candidate.Candidates, containerDirCandidates(serverKind, pathKind)...)
 	switch custom := strings.TrimSpace(data.Paths[key]); {
 	case custom != ``:
 		candidate.Path = custom

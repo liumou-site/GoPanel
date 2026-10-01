@@ -39,7 +39,16 @@ func AutoDetectCandidates(serverKind, pathKind string) []string {
 // DetectPath 自动探测单个路径：返回首个真实存在的目录候选；
 // 全部候选都不存在时返回 ok=false（由调用方回退默认值）。
 // 只接受目录，避免把 nginx.conf / Caddyfile 这类文件误判为配置目录。
+//
+// 服务以容器形态运行时（见 config_path_container.go），容器挂载映射出的
+// 宿主机路径**优先**于原生候选：原生候选可能属于宿主机另一套同名服务
+// （如宿主机原生 nginx 的 /etc/nginx 对 openresty 容器是错误目标）。
 func DetectPath(serverKind, pathKind string) (string, bool) {
+	for _, candidate := range containerDirCandidates(serverKind, pathKind) {
+		if dirExists(candidate) {
+			return candidate, true
+		}
+	}
 	for _, candidate := range AutoDetectCandidates(serverKind, pathKind) {
 		if dirExists(candidate) {
 			return candidate, true
