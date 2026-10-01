@@ -11,11 +11,11 @@
 // 本包只做「嵌入 + 暴露只读文件系统」，HTTP 处理见 internal/handler/frontend
 // （它依赖 gin，本包不引任何 HTTP 框架，因此入口可安全导入它而不构成 import cycle）。
 //
-// 两个入口（仓库根 main.go 与 cmd/gopanel/main.go）都调用 Assets() 再把结果注入
+// 仓库根 main.go 调用 Assets() 再把结果注入
 // 服务器（server.New(cfg, server.WithAssets(assets))），SPA 内容随二进制分发：
 //
 //	go build -o GoPanel .              # 仓库根
-//	go build -o GoPanel ./cmd/gopanel  # 子目录
+//	go build -o GoPanel .              # 仓库根（唯一入口）
 //
 // 干净检出下 management/dist 不存在，本文件提供 start 兜底（见 gitignore 说明）。
 package frontend
