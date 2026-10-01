@@ -79,17 +79,23 @@ func ExecutablePath() string {
 // executablePathHook 程序路径注入点（测试用；生产为 nil）
 var executablePathHook func() string
 
+// defaultConfigDir 面板配置目录默认值（包级变量供单测注入不可创建路径）
+var defaultConfigDir = `/etc/gopanel`
+
 // ConfigDir 面板配置目录：升级通道选择与被忽略版本清单的存放位置。
-// 优先环境变量 GOPANEL_CONF_DIR；其次系统配置目录 /etc/gopanel（存在才用，
-// 与缺省配置文件 config.toml 同目录）；最后回退相对路径 config/（开发态）。
+// 优先环境变量 GOPANEL_CONF_DIR；默认固定在系统配置目录 /etc/gopanel
+// （与缺省配置文件 config.toml 同目录），目录不存在就地创建（含父目录）。
+//
+// 刻意不回退相对路径 config/：回退会让状态文件落点随工作目录漂移
+// （换目录执行就读不回，表现为通道选择 / 忽略清单「丢失」）。
+// 目录创建失败时仍返回 /etc/gopanel，由后续写操作显式报错，问题可见；
+// 之前「存在才用，否则回退 config/」的口径已废弃。
 func ConfigDir() string {
 	if value := strings.TrimSpace(os.Getenv(`GOPANEL_CONF_DIR`)); value != `` {
 		return value
 	}
-	if info, err := os.Stat(`/etc/gopanel`); err == nil && info.IsDir() {
-		return `/etc/gopanel`
-	}
-	return `config`
+	_ = os.MkdirAll(defaultConfigDir, 0o755)
+	return defaultConfigDir
 }
 
 // goVersion 运行时 Go 版本

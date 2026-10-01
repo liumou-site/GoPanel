@@ -11,11 +11,11 @@
 |------|--------|------|
 | `GOPANEL_PORT` | `12395` | 管理后台监听端口，等价 `GOPANEL_SERVER_PORT` / 配置文件 `server.port`；默认监听所有接口 `0.0.0.0/::` |
 | `GOPANEL_ENV` | `prod` | 运行模式，等价 `GOPANEL_SYS_ENV` / `sys.env` |
-| `GOPANEL_CONFIG` | `config/config.toml` | 配置文件路径，优先于命令行 `-config`/`-c`；兼容别名 `GOPANEL_CONFIG_FILE`，历史「配置目录」写法 `GOPANEL_CONF_DIR` / `GOPANEL_CONFIG_DIR` 按目录拼接 `config.toml` |
+| `GOPANEL_CONFIG` | `/etc/gopanel/config.toml` | 配置文件路径，优先于命令行 `-config`/`-c`；旧安装的相对路径 `config/config.toml` 兼容回退；兼容别名 `GOPANEL_CONFIG_FILE`，历史「配置目录」写法 `GOPANEL_CONF_DIR` / `GOPANEL_CONFIG_DIR` 按目录拼接 `config.toml` |
 | `GOPANEL_LOG_LEVEL` | `info` | 日志级别 |
 | `GOPANEL_LOG_FILE_LEVEL` | 随级别 | 日志文件级别 |
 | `GOPANEL_LOG_OUTPUT` | console + file | 日志输出目标 |
-| `GOPANEL_LOG_DIR` | `data/logs` | 日志文件目录（`GOPANEL_LOG_OUTPUT=file` 时生效） |
+| `GOPANEL_LOG_DIR` | `/var/log/gopanel` | 日志文件目录（主日志与 db-init / upgrade / install 专用日志所在；不可写自动回退 `data/logs`） |
 | `GOPANEL_SERVER_COOKIE_SECURE` | — | 置真值时 Cookie 只走 HTTPS（反代 HTTPS 场景建议开启） |
 
 ## 数据库
@@ -31,7 +31,7 @@
 | `GOPANEL_DB_USER` / `GOPANEL_DB_USERNAME` | 用户名 |
 | `GOPANEL_DB_PASSWORD` / `GOPANEL_DB_PASS` | 密码 |
 | `GOPANEL_DB_NAME` / `GOPANEL_DB_DATABASE` | 数据库名 |
-| `GOPANEL_DB_PATH`（兼容 `DB_PATH`） | SQLite 数据文件路径，默认 `data/gopanel.db` |
+| `GOPANEL_DB_PATH`（兼容 `DB_PATH`） | SQLite 数据文件路径，默认 `data/gopanel.db`（相对工作目录；install.sh 生成的配置写绝对路径，宿主机安装建议绝对路径） |
 | `GOPANEL_DB_FILE` | SQLite 数据文件（等价写法） |
 | `GOPANEL_DB_CHARSET` | 字符集 |
 | `GOPANEL_DB_PREFIX` | 表名前缀 |
@@ -81,6 +81,7 @@
 | `GOPANEL_UPGRADE_PROXY` | 检查更新时的代理 |
 | `GOPANEL_UPGRADE_DISABLED` | 置 `on` 关闭更新检查 |
 | `GOPANEL_UPGRADE_CHANNEL` | 更新通道 `stable` / `dev`（未设置时用面板内保存的通道） |
+| `GOPANEL_CONF_DIR` | `/etc/gopanel` | 面板配置目录：升级通道选择（upgrade_channel.json）与忽略清单（upgrade_ignore.json）的落点；目录不存在自动创建（不回退工作目录相对路径，创建失败时写操作显式报错） |
 
 ## 相关
 

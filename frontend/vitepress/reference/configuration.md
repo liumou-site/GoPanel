@@ -4,10 +4,14 @@
 
 ## 用法
 
+缺省配置源为 `/etc/gopanel/config.toml`（install.sh 安装时自动生成，sqlite
+数据文件为绝对路径）；旧安装的 `config/config.toml`（相对工作目录）兼容回退。
+开发态可直接复制示例文件到工作目录：
+
 ```bash
 cp config/config.toml.sample config/config.toml
 vim config/config.toml       # 按需修改
-./GoPanel                    # 程序启动时自动识别 config/config.toml
+./GoPanel                    # 未装 /etc 配置时自动识别工作目录的 config/config.toml
 ```
 
 自定义路径：
