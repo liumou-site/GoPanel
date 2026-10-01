@@ -88,16 +88,16 @@ func buildDateAt(raw string) (BuildStamp, bool) {
 
 // devPublishSkewWindow 开发通道「同一构建」的判定窗口（回退路径用）。
 //
-// 发布时间取**附件上传完成时刻**时，天然晚于构建时刻一个流水线时长：
-// 实测 3m51s / 4m33s（仅后端构建），而 dev 线含前端构建 + 三架构串行 +
-// 逐个上传时，amd64（最后上传）的偏差实测可达约 20 分钟。直接比较会让
-// 升级到最新构建后仍被提示「发现新构建」，且这个差值恒定存在、追不平。
+// 回退判据是**全部架构附件里最早的上传完成时刻**（见 assetTime）：它比构建
+// 完成时刻晚一个「打包 + 首个附件上传」时长，实测稳定在约 3 分钟（两次采样
+// 12:15:42 vs 12:12:45、13:12:42 vs 13:09:48）。此前用本机架构附件的时间，
+// 它可能是最后上传的（amd64 实测比构建晚 20~41 分钟），固定窗口压不住。
 //
-// 正解是 BUILD_DATE 附件（发布方构建时间，timeSourceBuildInfo），比较精确
-// 且无窗口；本窗口只在构建时间附件取不到时兜底。窗口取 30 分钟（覆盖实测
-// 最大偏差）：差值落在窗口内视为同一构建，代价是窗口内的真实新构建会被
-// 暂时视为最新，待再下一次 push 后正常提示 —— 权衡下优于每次检查都误报。
-const devPublishSkewWindow = 30 * time.Minute
+// 正解是 BUILD_DATE 附件 / Release 描述 build-date（发布方构建时间，
+// timeSourceBuildInfo），比较精确且无窗口；本窗口只在两路都取不到时兜底。
+// 窗口取 10 分钟（实测偏差的 3 倍余量）：差值落在窗口内视为同一构建，
+// 代价是窗口内的真实新构建会被暂时视为最新，待再下一次 push 后正常提示。
+const devPublishSkewWindow = 10 * time.Minute
 
 // devPublishIsNewer 发布方是否比当前运行版本更新。
 //
@@ -214,7 +214,13 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 		s.setDevDownloadURL(&info, assetName)
 		return info
 	}
-	info.Message = `开发通道发现新构建（发布方 ` + stamp +
+	// 文案区分时间口径：build_info 是发布方构建时间（与本机同口径，可直接比）；
+	// 回退路径的 asset / release 是上传完成时间（晚于构建时间属正常流水线偏差）
+	party := `发布方上传于`
+	if meta.TimeSource == timeSourceBuildInfo {
+		party = `发布方构建于`
+	}
+	info.Message = `开发通道发现新构建（` + party + ` ` + stamp +
 		`，当前构建于 ` + current.At.Local().Format(devTimeLayout) + `）`
 	s.setDevDownloadURL(&info, assetName)
 	logger.UpgradeInfo(`开发通道发现新构建`,

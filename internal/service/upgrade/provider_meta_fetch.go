@@ -56,15 +56,39 @@ func parseDevReleaseMeta(releases []apiRelease, assetName string) ReleaseMeta {
 	return ReleaseMeta{}
 }
 
-// assetTime 取 dev 发布下指定附件（本机架构升级包）的最后上传时间；无此附件返回零值
+// assetTime 取 dev 发布这一批构建产物的上传时间判据。
+//
+// 返回**全部架构升级包（GoPanel-linux-*.tar.gz）里最早的上传完成时刻**：
+// 上传顺序不定且单附件可能停滞（实测 amd64 曾比 arm 晚约 38 分钟完成），
+// 最早完成的那一个最接近构建完成时刻（实测比 BUILD_DATE 晚约 3 分钟）；
+// 用本机架构附件的时间会放大偏差（它可能是最后上传的）。
+// 无任何架构附件时退回指定附件（本机架构）的 created_at 兜底。
 func assetTime(release apiRelease, assetName string) time.Time {
+	var earliest time.Time
 	for _, asset := range release.Assets {
-		if !strings.EqualFold(strings.TrimSpace(asset.Name), assetName) {
+		name := strings.TrimSpace(asset.Name)
+		if !strings.HasPrefix(name, `GoPanel-linux-`) || !strings.HasSuffix(name, `.tar.gz`) {
 			continue
 		}
 		// 覆盖式上传时 updated_at 是最新一次；老数据缺 updated_at 时退 created_at
-		if at := parseReleaseTime(asset.UpdatedAt); !at.IsZero() {
-			return at
+		at := parseReleaseTime(asset.UpdatedAt)
+		if at.IsZero() {
+			at = parseReleaseTime(asset.CreatedAt)
+		}
+		if at.IsZero() {
+			continue
+		}
+		if earliest.IsZero() || at.Before(earliest) {
+			earliest = at
+		}
+	}
+	if !earliest.IsZero() {
+		return earliest
+	}
+	// 没有任何架构附件（异常发布形态）：按原口径取本机架构附件
+	for _, asset := range release.Assets {
+		if !strings.EqualFold(strings.TrimSpace(asset.Name), assetName) {
+			continue
 		}
 		return parseReleaseTime(asset.CreatedAt)
 	}

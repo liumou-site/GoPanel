@@ -46,14 +46,55 @@ func TestParseDevReleaseMetaPrefersAssetTime(t *testing.T) {
 }
 
 func TestParseDevReleaseMetaFallsBackToReleaseTime(t *testing.T) {
-	// 本机架构附件不存在（如架构不匹配）时退到 Release 自身的更新时间
-	meta := parseDevReleaseMeta(mustDecode(t, devReleaseJSON), "GoPanel-linux-arm64.tar.gz")
+	// 发布下没有任何架构升级包（异常发布形态）时退到 Release 自身的更新时间
+	noAssets := `[
+  {
+    "tag_name": "dev",
+    "prerelease": true,
+    "created_at": "2026-09-30T04:37:12Z",
+    "updated_at": "2026-09-30T04:37:12Z",
+    "assets": []
+  }
+]`
+	meta := parseDevReleaseMeta(mustDecode(t, noAssets), "GoPanel-linux-amd64.tar.gz")
 	if meta.TimeSource != timeSourceRelease {
 		t.Fatalf("时间来源应为 release，实际 %q", meta.TimeSource)
 	}
 	want := time.Date(2026, 9, 30, 4, 37, 12, 0, time.UTC)
 	if !meta.Time.Equal(want) {
 		t.Fatalf("Release 时间应为 %v，实际 %v", want, meta.Time)
+	}
+}
+
+func TestParseDevReleaseMetaUsesEarliestArchAsset(t *testing.T) {
+	// 判据取全部架构附件里**最早**的上传完成时刻：上传顺序不定且单附件可能
+	// 停滞（实测 amd64 比arm 晚约 38 分钟），最早的一个最接近构建完成时刻
+	meta := parseDevReleaseMeta(mustDecode(t, devReleaseJSON), "GoPanel-linux-amd64.tar.gz")
+	if meta.TimeSource != timeSourceAsset {
+		t.Fatalf("时间来源应为 asset，实际 %q", meta.TimeSource)
+	}
+	// devReleaseJSON 的架构附件：amd64 07:19:46 —— 单附件场景取它自身
+	want := time.Date(2026, 9, 30, 7, 19, 46, 0, time.UTC)
+	if !meta.Time.Equal(want) {
+		t.Fatalf("应取架构附件最早上传时间 %v，实际 %v", want, meta.Time)
+	}
+
+	// 多架构附件：amd64 07:19:46 / arm64 07:03:21 → 应取更早的 arm64
+	multi := `[
+  {
+    "tag_name": "dev",
+    "prerelease": true,
+    "assets": [
+      {"name": "SHA256SUMS", "updated_at": "2026-09-30T07:30:00Z"},
+      {"name": "GoPanel-linux-amd64.tar.gz", "updated_at": "2026-09-30T07:19:46Z"},
+      {"name": "GoPanel-linux-arm64.tar.gz", "updated_at": "2026-09-30T07:03:21Z"}
+    ]
+  }
+]`
+	meta = parseDevReleaseMeta(mustDecode(t, multi), "GoPanel-linux-amd64.tar.gz")
+	want = time.Date(2026, 9, 30, 7, 3, 21, 0, time.UTC)
+	if !meta.Time.Equal(want) {
+		t.Fatalf("多架构应取最早上传时间 %v，实际 %v", want, meta.Time)
 	}
 }
 
