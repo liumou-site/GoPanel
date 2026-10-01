@@ -108,25 +108,28 @@ func TestBuildDateAt(t *testing.T) {
 
 func TestDevPublishIsNewer(t *testing.T) {
 	base := time.Date(2026, 9, 30, 5, 0, 0, 0, time.UTC)
-	exact := BuildStamp{At: base}
+	current := BuildStamp{At: base}
 	cases := []struct {
 		name      string
 		published time.Time
-		current   BuildStamp
+		stamp     BuildStamp
+		exact     bool // 发布时间是否同为构建时间（BUILD_DATE 附件）
 		want      bool
 	}{
-		{"秒级：发布方更新", base.Add(time.Hour), exact, true},
-		{"秒级：同一时间", base, exact, false},
-		{"秒级：发布方更早", base.Add(-time.Hour), exact, false},
-		{"秒级：上传偏移窗口内视为同一构建", base.Add(4*time.Minute + 33*time.Second), exact, false},
-		{"秒级：窗口边界（恰为窗口宽）不算新", base.Add(devPublishSkewWindow), exact, false},
-		{"秒级：超出窗口算新", base.Add(devPublishSkewWindow + time.Minute), exact, true},
-		{"日粒度：同日稍晚不算新", base.Add(2 * time.Hour), BuildStamp{At: base, DateOnly: true}, false},
-		{"日粒度：次日算新", base.Add(24 * time.Hour), BuildStamp{At: base, DateOnly: true}, true},
-		{"日粒度：前一日不算新", base.Add(-24 * time.Hour), BuildStamp{At: base, DateOnly: true}, false},
+		{"秒级：发布方更新", base.Add(time.Hour), current, false, true},
+		{"秒级：同一时间", base, current, false, false},
+		{"秒级：发布方更早", base.Add(-time.Hour), current, false, false},
+		{"秒级：上传偏移窗口内视为同一构建", base.Add(4*time.Minute + 33*time.Second), current, false, false},
+		{"秒级：窗口边界（恰为窗口宽）不算新", base.Add(devPublishSkewWindow), current, false, false},
+		{"秒级：超出窗口算新", base.Add(devPublishSkewWindow + time.Minute), current, false, true},
+		{"精确：同为构建时间，晚 1 秒即新", base.Add(time.Second), current, true, true},
+		{"精确：同为构建时间，相等即同一构建", base, current, true, false},
+		{"日粒度：同日稍晚不算新", base.Add(2 * time.Hour), BuildStamp{At: base, DateOnly: true}, false, false},
+		{"日粒度：次日算新", base.Add(24 * time.Hour), BuildStamp{At: base, DateOnly: true}, false, true},
+		{"日粒度：前一日不算新", base.Add(-24 * time.Hour), BuildStamp{At: base, DateOnly: true}, false, false},
 	}
 	for _, c := range cases {
-		if got := devPublishIsNewer(c.published, c.current); got != c.want {
+		if got := devPublishIsNewer(c.published, c.stamp, c.exact); got != c.want {
 			t.Fatalf("%s：应为 %v，实际 %v", c.name, c.want, got)
 		}
 	}

@@ -2,14 +2,19 @@
 //
 // 为什么需要单独一套判据：开发通道的发布形态是「固定标签 dev + 每次 push
 // 覆盖同名附件」（见 scripts/cnb/dev-binary-publish.sh），版本号恒为 dev，
-// 永远比较不出新构建 —— 只能拿**发布方的最后一次上传时间**跟当前运行版本的
+// 永远比较不出新构建 —— 只能拿**发布方的构建/上传时间**跟当前运行版本的
 // 构建日期比。
 //
-// 取哪一层的时间（实测结论，2026-09-30）：
-//   - Release 自身的 updated_at **不可用**：dev 线只覆盖附件、Release 不重建，
-//     它停在上次创建时间（线上数据 Release 层 04:37，附件层 07:19）；
-//   - 附件（本机架构升级包）的 updated_at 才是真正的最后上传时间，优先采用；
-//   - 附件层拿不到时退到 Release 层时间兜底。
+// 取哪一层的时间（实测结论，2026-09-30 / 2026-10-01）：
+//   - BUILD_DATE 附件（build_info，最优先）：构建链路把真实构建时间随附件
+//     发布（dist/BUILD_DATE，见 build-binaries.sh），与本机构建时间同口径，
+//     可精确到秒比较 —— 附件的 updated_at 是**上传完成时刻**，比构建时刻晚
+//     一个流水线时长（含前端构建 + 三架构串行，实测 amd64 可达约 20 分钟），
+//     直接比较会让升级到最新构建后仍被误判「有新构建」且永远追不平；
+//   - 附件（本机架构升级包）的 updated_at：构建时间附件取不到时的回退，
+//     比较带判同窗口（devPublishSkewWindow）；
+//   - Release 自身的 updated_at 最后兜底：dev 线只覆盖附件、Release 不重建，
+//     它停在上次创建时间（线上数据 Release 层 04:37，附件层 07:19）。
 //
 // 时间戳只在 Release 详情里可得。公开仓库的**站点侧**接口
 // （https://cnb.cool/<slug>/-/releases）无需任何认证即可读出与 OpenAPI
@@ -45,8 +50,9 @@ type ReleaseMeta struct {
 
 // 发布时间来源标识
 const (
-	timeSourceAsset   = `asset`
-	timeSourceRelease = `release`
+	timeSourceAsset     = `asset`      // 附件最后上传时间
+	timeSourceRelease   = `release`    // Release 更新时间
+	timeSourceBuildInfo = `build_info` // 发布方随附件发布的构建时间（BUILD_DATE 附件，最精确）
 )
 
 // devTimeLayout 开发通道时间展示格式（本地时区外的原始 UTC 展示统一用该布局）
@@ -80,25 +86,29 @@ func buildDateAt(raw string) (BuildStamp, bool) {
 	return BuildStamp{}, false
 }
 
-// devPublishSkewWindow 开发通道「同一构建」的判定窗口。
+// devPublishSkewWindow 开发通道「同一构建」的判定窗口（回退路径用）。
 //
-// 发布时间取**附件上传完成时刻**，天然晚于构建时刻一个流水线时长
-// （本仓库 dev 线实测约 4 分钟：构建 06:46:30Z → 上传 06:50:21Z、
-// 构建 10:25:22Z → 上传 10:29:55Z）。直接比较会导致升级到最新构建后
-// 仍被提示「发现新构建」，且这个时间差恒定存在、永远追不平。
+// 发布时间取**附件上传完成时刻**时，天然晚于构建时刻一个流水线时长：
+// 实测 3m51s / 4m33s（仅后端构建），而 dev 线含前端构建 + 三架构串行 +
+// 逐个上传时，amd64（最后上传）的偏差实测可达约 20 分钟。直接比较会让
+// 升级到最新构建后仍被提示「发现新构建」，且这个差值恒定存在、追不平。
 //
-// 窗口取 10 分钟（实测值的 2 倍余量，容纳构建排队波动）：差值落在窗口内
-// 视为同一构建。代价是「本机构建后 10 分钟内推送的新构建」会被暂时视为
-// 最新，待再下一次 push 后正常提示 —— 权衡下优于每次检查都误报。
-const devPublishSkewWindow = 10 * time.Minute
+// 正解是 BUILD_DATE 附件（发布方构建时间，timeSourceBuildInfo），比较精确
+// 且无窗口；本窗口只在构建时间附件取不到时兜底。窗口取 30 分钟（覆盖实测
+// 最大偏差）：差值落在窗口内视为同一构建，代价是窗口内的真实新构建会被
+// 暂时视为最新，待再下一次 push 后正常提示 —— 权衡下优于每次检查都误报。
+const devPublishSkewWindow = 30 * time.Minute
 
 // devPublishIsNewer 发布方是否比当前运行版本更新。
 //
 // 当前构建只精确到日期时按天比较：同一日期（无论时刻）视为同一构建，
 // 避免「日粒度注入」把当天稍晚的发布误判为新构建。
-// 秒级比较时，发布时间晚于当前构建但差值在 devPublishSkewWindow 内
-// 视为同一构建（上传完成时刻与构建时刻的固有偏移，见常量说明）。
-func devPublishIsNewer(published time.Time, current BuildStamp) bool {
+// 秒级比较分两种口径（exact）：
+//   - 发布时间为**构建时间**（BUILD_DATE 附件，exact=true）：同为构建时间，
+//     晚于即新构建，相等即同一构建，无需任何窗口；
+//   - 发布时间为**上传完成时间**（exact=false）：与构建时刻存在固有偏差，
+//     差值在 devPublishSkewWindow 内视为同一构建（见常量说明）。
+func devPublishIsNewer(published time.Time, current BuildStamp, exact bool) bool {
 	if current.DateOnly {
 		// 比较到天：发布方日期晚于当前构建日期才算新构建
 		publishedDay := published.UTC().Format(`2006-01-02`)
@@ -107,6 +117,9 @@ func devPublishIsNewer(published time.Time, current BuildStamp) bool {
 	}
 	if !published.After(current.At) {
 		return false
+	}
+	if exact {
+		return true
 	}
 	return published.Sub(current.At) > devPublishSkewWindow
 }
@@ -144,6 +157,13 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 		info.Message = `开发通道暂无发布构建（未找到 dev 发布）`
 		return info
 	}
+	// 发布方构建时间优先：构建链路把 BUILD_DATE 随附件一并发布（取到即用）。
+	// 它是发布方的**真实构建时间**，与本机构建时间同口径，可精确比较；
+	// 取不到（老构建 / 请求失败）时保持附件上传时间，比较退回判同窗口。
+	if buildAt, ok := fetchDevBuildDate(s.devDownloadURL(buildDateAssetName)); ok {
+		meta.Time = buildAt
+		meta.TimeSource = timeSourceBuildInfo
+	}
 	info.Source = SourceCNBAPI
 	info.ReleaseNotes = meta.Body
 	info.TimeSource = meta.TimeSource
@@ -176,7 +196,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 		s.setDevDownloadURL(&info, assetName)
 		return info
 	}
-	if !devPublishIsNewer(meta.Time, current) {
+	if !devPublishIsNewer(meta.Time, current, meta.TimeSource == timeSourceBuildInfo) {
 		info.Message = `当前已是最新构建（` + ChannelLabel(ChannelDev) + `通道，构建于 ` +
 			current.At.Local().Format(devTimeLayout) + `）`
 		return info

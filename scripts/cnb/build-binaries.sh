@@ -105,13 +105,20 @@ BUILD_VERSION="${BUILD_VERSION:-${CNB_BRANCH:-dev}}"
 BINARY_DIST="${BINARY_DIST:-dist}"
 GO_BUILD_TAGS="${GO_BUILD_TAGS:-db_sqlite}"
 
+# 构建时间随产物发布（dist/BUILD_DATE → Release 附件）：面板开发通道用它拿
+# 发布方的**真实构建时间**与本机构建时间比较 —— 附件的 updated_at 是上传完成
+# 时刻，比构建时刻晚一个流水线时长（前端构建 + 三架构串行，实测可达 20 分钟），
+# 直接比较会让升级到最新构建后仍被误判「有新构建」。
+mkdir -p "$BINARY_DIST"
+printf '%s\n' "$BUILD_DATE" > "$BINARY_DIST/BUILD_DATE"
+
 MODULE="cnb.cool/liumou.site/GoPanel"
 # ldflags：版本 / 提交 / 时间 / 构建日期 / 发行包（与镜像内编译同口径）。
 # ⚠️ 注入目标必须是 bootstrap 包级字符串变量（buildVersion 等）：
 #    -X 对 struct 字段无效会被静默忽略，见 internal/bootstrap/bootstrap.go 注释
 LDFLAGS="-s -w -X ${MODULE}/internal/bootstrap.buildTime=${BUILD_DATE} -X ${MODULE}/internal/bootstrap.buildDate=${BUILD_DATE} -X ${MODULE}/internal/bootstrap.buildCommit=${GIT_COMMIT} -X ${MODULE}/internal/bootstrap.buildVersion=${BUILD_VERSION} -X ${MODULE}/internal/bootstrap.buildChannel=${BUILD_CHANNEL} -X ${MODULE}/internal/bootstrap.buildPackage=free"
 
-log "版本=${BUILD_VERSION} 类型=${BUILD_CHANNEL} 提交=${GIT_COMMIT} 时间=${BUILD_DATE}"
+log "版本=${BUILD_VERSION} 类型=${BUILD_CHANNEL} 提交=${GIT_COMMIT} 时间=${BUILD_DATE}（本地 $(date '+%F %T %Z')）"
 
 # ------------------------------------------------------------
 # 1. 工具链来源判定：宿主机自带 → 就地执行；否则用 docker 借容器

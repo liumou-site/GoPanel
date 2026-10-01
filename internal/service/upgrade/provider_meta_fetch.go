@@ -2,6 +2,8 @@
 package upgrade
 
 import (
+	"io"
+	"net/http"
 	"strings"
 	"time"
 
@@ -80,4 +82,39 @@ func parseReleaseTime(value string) time.Time {
 		return time.Time{}
 	}
 	return at.UTC()
+}
+
+// buildDateAssetName 构建链路随附件发布的构建时间文件名
+// （build-binaries.sh 把 BUILD_DATE 写进 dist/，上传脚本原样上传为 Release 附件）
+const buildDateAssetName = `BUILD_DATE`
+
+// maxBuildDateBytes 构建时间文件读取上限（单行 RFC3339，远用不到这么大）
+const maxBuildDateBytes = 512
+
+// fetchDevBuildDate 下载发布方随附件发布的 BUILD_DATE（内容为一行 RFC3339 UTC），
+// 返回发布方的**真实构建时间**。取不到（老构建没有该附件 / 请求失败 / 内容非法）
+// 返回 false，调用方退回附件上传时间比较。
+func fetchDevBuildDate(assetURL string) (time.Time, bool) {
+	resp, err := httpClient.Get(assetURL)
+	if err != nil {
+		return time.Time{}, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return time.Time{}, false
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBuildDateBytes))
+	if err != nil {
+		return time.Time{}, false
+	}
+	value := strings.TrimSpace(string(raw))
+	// 防发布页 / 网关把 HTML 错误页当作内容返回：合法构建时间不会这么长
+	if len(value) > 64 || strings.ContainsAny(value, "<>{}") {
+		return time.Time{}, false
+	}
+	at, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return at.UTC(), true
 }
