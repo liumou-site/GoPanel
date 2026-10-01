@@ -157,11 +157,16 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 		info.Message = `开发通道暂无发布构建（未找到 dev 发布）`
 		return info
 	}
-	// 发布方构建时间优先：构建链路把 BUILD_DATE 随附件一并发布（取到即用）。
-	// 它是发布方的**真实构建时间**，与本机构建时间同口径，可精确比较；
-	// 取不到（老构建 / 请求失败）时保持附件上传时间，比较退回判同窗口。
+	// 发布方构建时间优先（双通道，任一命中即用，都是构建链路写入的
+	// 发布方**真实构建时间**，与本机构建时间同口径，可精确比较）：
+	//   1. BUILD_DATE 附件（随附件发布，下载解析）；
+	//   2. Release 描述的 build-date 行（随 patch-release 原子更新，更可靠）。
+	// 两路都取不到（老构建 / 请求失败）时保持附件上传时间，比较退回判同窗口。
 	if buildAt, ok := fetchDevBuildDate(s.devDownloadURL(buildDateAssetName)); ok {
 		meta.Time = buildAt
+		meta.TimeSource = timeSourceBuildInfo
+	} else if at, ok := buildDateFromBody(meta.Body); ok {
+		meta.Time = at
 		meta.TimeSource = timeSourceBuildInfo
 	}
 	info.Source = SourceCNBAPI

@@ -173,6 +173,17 @@ fi
 test -n "$RELEASE_ID" || { echo "无法获取 Release ID" >&2; exit 1; }
 echo "Release ID: $RELEASE_ID"
 
+# dev 覆盖式发布：把构建时间写进 Release 描述（build-date: <RFC3339>）。
+# 面板开发通道据此拿到发布方的**真实构建时间**与本机构建时间精确比较 ——
+# BUILD_DATE 附件（dist/BUILD_DATE）之外的第二通道：描述随 patch-release
+# 原子更新，不依赖附件上传链路。tag 发布线不写（避免覆盖正式发布说明）。
+if [ "$TAG" = "dev" ] && [ -f "$DIST_DIR/BUILD_DATE" ]; then
+	printf 'build-date: %s\n' "$(cat "$DIST_DIR/BUILD_DATE")" > /tmp/.gopanel-release-body
+	echo "写入 Release 描述（build-date）"
+	cnb releases patch-release --repo "$REPO" --release-id "$RELEASE_ID" \
+		--body-file /tmp/.gopanel-release-body || true
+fi
+
 find "$DIST_DIR" -type f | while read -r file; do
 	NAME="$(basename "$file")"
 	SIZE="$(stat -c %s "$file")"

@@ -309,3 +309,38 @@ func TestFetchDevBuildDate(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckDevUsesBodyBuildDate BUILD_DATE 附件缺失（真实线上发生过：上传链路
+// 停滞导致附件缺失）时，Release 描述的 build-date 行作为第二判据 —— 描述随
+// patch-release 原子更新，不依赖附件上传链路。
+func TestCheckDevUsesBodyBuildDate(t *testing.T) {
+	uploadAt := "2026-10-01T12:53:47Z" // 附件上传完成（比构建晚 41 分钟）
+	buildAt := "2026-10-01T12:12:45Z"  // 发布方真实构建时间
+	releaseBody := strings.Replace(devReleaseJSON, `"updated_at": "2026-09-30T04:37:12Z"`,
+		`"updated_at": "2026-09-30T04:37:12Z", "body": "build-date: `+buildAt+`"`, 1)
+	releaseBody = strings.Replace(releaseBody, "2026-09-30T07:19:46Z", uploadAt, 1)
+	srv := devReleaseServer(t, releaseBody) // 同一响应：BUILD_DATE 路径拿到 JSON → 解析失败 → 走 body
+
+	// 当前构建与发布方构建同一时刻 → 已是最新（按上传时间会误判 +41 分钟）
+	svc := devCheckService(t, srv.URL, buildAt)
+	info := svc.Check()
+	if info.HasUpdate {
+		t.Fatalf("同一构建时间不应提示更新，message=%q", info.Message)
+	}
+	if info.TimeSource != timeSourceBuildInfo {
+		t.Fatalf("时间来源应为 build_info（描述通道），实际 %q", info.TimeSource)
+	}
+}
+
+// TestBuildDateFromBody 描述解析：合法行 / 非法值 / 无该行
+func TestBuildDateFromBody(t *testing.T) {
+	if at, ok := buildDateFromBody("说明文字\nbuild-date: 2026-10-01T12:12:45Z\n其他"); !ok || at.IsZero() {
+		t.Fatalf("应解析出构建时间，实际 ok=%v at=%v", ok, at)
+	}
+	if _, ok := buildDateFromBody("build-date: 不是时间"); ok {
+		t.Fatal("非法时间应解析失败")
+	}
+	if _, ok := buildDateFromBody("普通描述，没有构建时间行"); ok {
+		t.Fatal("无 build-date 行应返回 false")
+	}
+}

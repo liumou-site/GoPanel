@@ -91,6 +91,25 @@ const buildDateAssetName = `BUILD_DATE`
 // maxBuildDateBytes 构建时间文件读取上限（单行 RFC3339，远用不到这么大）
 const maxBuildDateBytes = 512
 
+// buildDateFromBody 从 Release 描述中解析构建时间。
+// dev 覆盖式发布把 `build-date: <RFC3339>` 写进描述（见 release-upload-assets.sh），
+// 是 BUILD_DATE 附件之外的第二通道：描述随 patch-release 原子更新，不依赖附件上传链路。
+func buildDateFromBody(body string) (time.Time, bool) {
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSpace(line)
+		value, found := strings.CutPrefix(line, `build-date:`)
+		if !found {
+			continue
+		}
+		at := parseReleaseTime(value)
+		if at.IsZero() {
+			return time.Time{}, false
+		}
+		return at, true
+	}
+	return time.Time{}, false
+}
+
 // fetchDevBuildDate 下载发布方随附件发布的 BUILD_DATE（内容为一行 RFC3339 UTC），
 // 返回发布方的**真实构建时间**。取不到（老构建没有该附件 / 请求失败 / 内容非法）
 // 返回 false，调用方退回附件上传时间比较。
