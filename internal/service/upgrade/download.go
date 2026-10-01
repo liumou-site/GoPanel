@@ -64,14 +64,14 @@ func (s *Service) DownloadLatest(url string) error {
 	go func() {
 		result, err := s.download(url, target)
 		if err != nil {
-			logger.Error(`下载升级包失败`, zap.Error(err))
+			logger.UpgradeError(`下载升级包失败`, zap.Error(err))
 			s.setProgress(upgradedata.Progress{Status: statusError, Message: err.Error()})
 			return
 		}
 		s.mu.Lock()
 		s.pendingPath = result.Path
 		s.mu.Unlock()
-		logger.Info(`升级包已就绪`,
+		logger.UpgradeInfo(`升级包已就绪`,
 			zap.String(`version`, result.Version),
 			zap.String(`path`, result.Path),
 			zap.Int64(`size`, result.Size))
@@ -140,7 +140,7 @@ func (s *Service) download(url, target string) (*DownloadResult, error) {
 		return nil, err
 	}
 	if !verified {
-		logger.Warn(`发布方未提供 SHA256SUMS，本次升级只做了包内格式校验（建议启用签名化发布）`,
+		logger.UpgradeWarn(`发布方未提供 SHA256SUMS，本次升级只做了包内格式校验（建议启用签名化发布）`,
 			zap.String(`asset`, assetName))
 	}
 	binaryPath, err := extractPackage(pkgPath, assetName)

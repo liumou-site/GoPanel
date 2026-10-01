@@ -120,7 +120,7 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 	meta, err := fetchDevReleaseMeta(endpoints, cfg.Token, assetName)
 	if err != nil {
 		info.Message = `获取开发通道发布信息失败：` + err.Error()
-		logger.Warn(`开发通道检查更新失败`, zap.Error(err))
+		logger.UpgradeWarn(`开发通道检查更新失败`, zap.Error(err))
 		return info
 	}
 	if meta.Tag == `` {
@@ -133,7 +133,7 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 	if meta.Time.IsZero() {
 		info.Message = `已找到开发通道发布，但发布方未提供有效上传时间，无法判断是否有新构建；` +
 			`请到发布页面查看`
-		logger.Info(`开发通道发布时间缺失`, zap.String(`tag`, meta.Tag))
+		logger.UpgradeInfo(`开发通道发布时间缺失`, zap.String(`tag`, meta.Tag))
 		return info
 	}
 	info.LatestBuiltAt = meta.Time.Unix()
@@ -174,7 +174,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 	info.Message = `开发通道发现新构建（发布方 ` + stamp +
 		`，当前构建于 ` + current.At.Format(devTimeLayout) + `）`
 	s.setDevDownloadURL(&info, assetName)
-	logger.Info(`开发通道发现新构建`,
+	logger.UpgradeInfo(`开发通道发现新构建`,
 		zap.String(`current`, s.cfg.BuildDate),
 		zap.Time(`published`, meta.Time),
 		zap.String(`time_source`, meta.TimeSource))

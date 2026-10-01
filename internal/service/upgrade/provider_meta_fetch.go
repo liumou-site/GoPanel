@@ -25,7 +25,7 @@ func fetchDevReleaseMeta(endpoints Endpoints, token, assetName string) (ReleaseM
 	if strings.TrimSpace(token) == `` {
 		return ReleaseMeta{}, err
 	}
-	logger.Info(`公开 Releases 接口不可用，改用带令牌的 OpenAPI`, zap.Error(err))
+	logger.UpgradeInfo(`公开 Releases 接口不可用，改用带令牌的 OpenAPI`, zap.Error(err))
 	authed, authedErr := fetchReleaseList(endpoints.releaseAPIURL(), token)
 	if authedErr != nil {
 		return ReleaseMeta{}, authedErr

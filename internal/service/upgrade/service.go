@@ -90,7 +90,7 @@ func (s *Service) init() {
 		s.ignore = newIgnoreStore(ConfigDir())
 		s.channel = newChannelStore(ConfigDir(), os.Getenv(envChannel))
 		s.progress = upgradedata.Progress{Status: statusIdle, Message: `尚未检查更新`}
-		logger.Info(`升级检查已就绪`,
+		logger.UpgradeInfo(`升级检查已就绪`,
 			zap.String(`current`, s.cfg.Current),
 			zap.String(`repo`, s.cfg.RepoSlug),
 			zap.String(`channel`, s.channel.get()),
@@ -132,7 +132,7 @@ func (s *Service) Check() upgradedata.Info {
 	latest, notes, source, err := s.detectLatest(channel)
 	if err != nil {
 		info.Message = `获取版本信息失败：` + err.Error()
-		logger.Warn(`检查更新失败`, zap.Error(err))
+		logger.UpgradeWarn(`检查更新失败`, zap.Error(err))
 		return info
 	}
 	info.LatestVersion = latest
@@ -163,7 +163,7 @@ func (s *Service) Check() upgradedata.Info {
 		return info
 	}
 	info.Message = s.updateMessage(latest, info.Method, info.AssetName)
-	logger.Info(`发现新版本`,
+	logger.UpgradeInfo(`发现新版本`,
 		zap.String(`current`, cfg.Current),
 		zap.String(`latest`, latest),
 		zap.String(`method`, info.Method))
@@ -193,13 +193,13 @@ func (s *Service) detectLatest(channel string) (version, notes, source string, e
 	if apiErr == nil {
 		return info.Version, info.Body, SourceCNBAPI, nil
 	}
-	logger.Warn(`公开 Releases 接口获取版本失败`, zap.Error(apiErr))
+	logger.UpgradeWarn(`公开 Releases 接口获取版本失败`, zap.Error(apiErr))
 	if s.cfg.Token != `` {
 		info, authedErr := fetchReleaseByAPI(endpoints.releaseAPIURL(), s.cfg.Token, channel)
 		if authedErr == nil {
 			return info.Version, info.Body, SourceCNBAPI, nil
 		}
-		logger.Warn(`带令牌的 Releases 接口获取版本失败`, zap.Error(authedErr))
+		logger.UpgradeWarn(`带令牌的 Releases 接口获取版本失败`, zap.Error(authedErr))
 		return ``, ``, ``, authedErr
 	}
 	return ``, ``, ``, apiErr

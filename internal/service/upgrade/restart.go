@@ -60,9 +60,9 @@ func execBinary(exe string) error {
 	if exe == `` {
 		return errors.New(`无法确定程序路径，重启失败`)
 	}
-	logger.Info(`面板即将重启`, zap.String(`exe`, exe), zap.Strings(`argv`, os.Args))
+	logger.UpgradeInfo(`面板即将重启`, zap.String(`exe`, exe), zap.Strings(`argv`, os.Args))
 	if err := syscall.Exec(exe, os.Args, os.Environ()); err != nil {
-		logger.Error(`重启面板失败`, zap.String(`exe`, exe), zap.Error(err))
+		logger.UpgradeError(`重启面板失败`, zap.String(`exe`, exe), zap.Error(err))
 		return err
 	}
 	return nil

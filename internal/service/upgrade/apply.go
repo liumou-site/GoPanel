@@ -43,7 +43,7 @@ func ApplyPendingAndRestart() bool {
 	}
 	if err := execBinary(target); err != nil {
 		// exec 失败（如新程序无法执行）：不中断启动，旧版本进程继续服务
-		logger.Error(`升级包已替换但重新加载程序失败，本次仍运行旧版本（下次重启生效）`, zap.Error(err))
+		logger.UpgradeError(`升级包已替换但重新加载程序失败，本次仍运行旧版本（下次重启生效）`, zap.Error(err))
 		return false
 	}
 	return true
@@ -63,12 +63,12 @@ func applyPending() (string, bool) {
 	}
 	UpgradeSvc.setProgress(upgradedata.Progress{Status: statusReplacing, Message: `正在替换程序文件…`})
 	if err := replaceBinary(target, pending); err != nil {
-		logger.Error(`应用升级包失败`, zap.Error(err))
+		logger.UpgradeError(`应用升级包失败`, zap.Error(err))
 		UpgradeSvc.setProgress(upgradedata.Progress{Status: statusError, Message: `应用升级包失败：` + err.Error()})
 		// 保留升级包，便于人工替换
 		return target, false
 	}
-	logger.Info(`程序已升级到新版本`,
+	logger.UpgradeInfo(`程序已升级到新版本`,
 		zap.String(`target`, target),
 		zap.String(`backup`, target+backupSuffix))
 	UpgradeSvc.setProgress(upgradedata.Progress{Status: statusDone, Message: `升级完成，当前已运行新版本`})
@@ -82,7 +82,7 @@ func isUpgradePackage(path string) bool {
 		return false
 	}
 	if err := verifyDownloaded(path, info.Size()); err != nil {
-		logger.Warn(`待替换升级包校验未通过，已忽略`,
+		logger.UpgradeWarn(`待替换升级包校验未通过，已忽略`,
 			zap.String(`path`, path), zap.Error(err))
 		_ = os.Remove(path)
 		return false

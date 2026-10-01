@@ -60,9 +60,9 @@ func (s *Service) Rollback() error {
 	}
 	// 回滚后不再应用之前下载的新版本升级包
 	if err := os.Remove(pendingFilePath()); err != nil && !os.IsNotExist(err) {
-		logger.Warn(`清理待替换升级包失败`, zap.String(`path`, pendingFilePath()), zap.Error(err))
+		logger.UpgradeWarn(`清理待替换升级包失败`, zap.String(`path`, pendingFilePath()), zap.Error(err))
 	}
-	logger.Info(`程序已回滚到备份版本，即将重启`, zap.String(`target`, target))
+	logger.UpgradeInfo(`程序已回滚到备份版本，即将重启`, zap.String(`target`, target))
 	s.setProgress(upgradedata.Progress{Status: statusReplacing, Message: `正在回滚到上一版本并重启…`})
 	return nil
 }

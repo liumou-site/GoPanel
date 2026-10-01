@@ -157,7 +157,7 @@ func (s *Service) SetChannel(channel string) (string, error) {
 	if err := s.channel.set(normalized); err != nil {
 		return ``, err
 	}
-	logger.Info(`更新通道已切换`,
+	logger.UpgradeInfo(`更新通道已切换`,
 		zap.String(`channel`, normalized),
 		zap.String(`label`, ChannelLabel(normalized)))
 	return normalized, nil
