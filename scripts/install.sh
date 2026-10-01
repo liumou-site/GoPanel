@@ -191,7 +191,7 @@ fi
 
 if [ "$CHECK_ONLY" = "1" ]; then
 	if [ -x "$TARGET" ]; then
-		info "已安装版本: $("$TARGET" -version 2>/dev/null || echo '<未知>')"
+		info "已安装版本: $("$TARGET" -version 2>/dev/null | head -n1 || echo '<未知>')"
 		info "安装目录   : ${INSTALL_DIR}"
 	else
 		error "未安装（${TARGET} 不存在）"
@@ -248,6 +248,34 @@ base_url() {
 		gitee) echo "${GITEE_HOST}/${REPO_PATH}/releases/download" ;;
 		*) error "未知下载源：$SOURCE（可选 cnb/gitee）"; exit 1 ;;
 	esac
+}
+
+# ---------- 安装摘要 ----------
+# 安装 / 升级完成后统一输出落点信息，避免在多条流水账日志里翻找关键事实。
+# 版本取**二进制实际值**（-version 首行），不是本次请求下载的 tag；
+# 日志目录读取配置文件 [log].dir（缺省 /var/log/gopanel）。
+print_summary() {
+	local bin_version log_dir svc_state svc_enabled
+	bin_version="$("$TARGET" -version 2>/dev/null | head -n1)"
+	info "---------- 安装摘要 ----------"
+	info "版本       : ${bin_version:-<未知>}"
+	info "安装目录   : ${INSTALL_DIR}"
+	info "配置目录   : ${CFG_DIR}（配置文件 ${CFG_FILE}）"
+	info "数据目录   : ${INSTALL_DIR}/data"
+	log_dir="$(sed -n 's/^[[:space:]]*dir[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$CFG_FILE" 2>/dev/null | head -n1 | tr -d '\r')"
+	info "日志目录   : ${log_dir:-/var/log/gopanel}"
+	if [ -f "$(unit_file)" ]; then
+		svc_state="$(systemctl is-active "${SERVICE_NAME}.service" 2>/dev/null || echo 未知)"
+		svc_enabled="$(systemctl is-enabled "${SERVICE_NAME}.service" 2>/dev/null || echo 未知)"
+		info "服务       : ${SERVICE_NAME}.service（${svc_state} / 开机自启 ${svc_enabled}）"
+	else
+		info "服务       : 未注册 systemd 服务（可执行 ${TARGET} -install 注册）"
+	fi
+	if [ -L "$LINK_NAME" ]; then
+		info "命令软链   : ${LINK_NAME} -> $(readlink "$LINK_NAME")"
+	else
+		info "命令软链   : 未创建"
+	fi
 }
 if [ "$VERSION" = "latest" ]; then
 	# CNB Release 下载地址**不支持 latest 别名**（实测 /-/releases/download/latest/* 404），
@@ -456,6 +484,7 @@ if [ "$DO_INSTALL" = "1" ]; then
 		exit 1
 	fi
 	make_link
+	print_summary
 	exit 0
 fi
 
@@ -463,6 +492,7 @@ fi
 if [ "$NO_START" = "1" ] && [ ${#APP_ARGS[@]} -eq 0 ]; then
 	info "已跳过启动（--no-start）；如需注册为系统服务请加 -install"
 	make_link
+	print_summary
 	exit 0
 fi
 
@@ -472,6 +502,7 @@ make_link
 # 生成的配置里 sqlite 已是绝对路径；运行期数据（data/）均落在安装目录内
 cd "$INSTALL_DIR"
 if [ ${#APP_ARGS[@]} -eq 0 ]; then
+	print_summary
 	info "前台启动：cd ${INSTALL_DIR} && ./GoPanel"
 	exec "./GoPanel"
 fi

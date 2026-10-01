@@ -5,7 +5,7 @@
 | 参数 | 说明 | 等价环境变量 |
 |------|------|--------------|
 | `-c=` / `-config=` | 配置文件路径 | `GOPANEL_CONFIG` |
-| `-version` | 输出版本号后退出 | `GOPANEL_VERSION=1/true/yes/on` |
+| `-version` | 输出版本号后退出；首行为纯版本号，其后附加构建信息（提交 / 构建时间 / 发行包，未注入时省略） | `GOPANEL_VERSION=1/true/yes/on` |
 | `-se` / `-entry[=URL]` | 打印当前**安全访问入口 URL**（未启用安全入口时打印普通登录地址） | `GOPANEL_ENTRY=1` |
 | `-sr` / `-reset-entry[=URL]` | 重置安全入口随机路径并打印新入口 URL（旧地址立即失效） | `GOPANEL_ENTRY_RESET=1` |
 | `-rp` / `-reset-password[=<值>]` | 重置后台登录密码（见下） | `GOPANEL_RESET_PASSWORD` |
