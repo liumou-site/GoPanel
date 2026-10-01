@@ -105,13 +105,6 @@ BUILD_VERSION="${BUILD_VERSION:-${CNB_BRANCH:-dev}}"
 BINARY_DIST="${BINARY_DIST:-dist}"
 GO_BUILD_TAGS="${GO_BUILD_TAGS:-db_sqlite}"
 
-# 构建时间随产物发布（dist/BUILD_DATE → Release 附件）：面板开发通道用它拿
-# 发布方的**真实构建时间**与本机构建时间比较 —— 附件的 updated_at 是上传完成
-# 时刻，比构建时刻晚一个流水线时长（前端构建 + 三架构串行，实测可达 20 分钟），
-# 直接比较会让升级到最新构建后仍被误判「有新构建」。
-mkdir -p "$BINARY_DIST"
-printf '%s\n' "$BUILD_DATE" > "$BINARY_DIST/BUILD_DATE"
-
 MODULE="cnb.cool/liumou.site/GoPanel"
 # ldflags：版本 / 提交 / 时间 / 构建日期 / 发行包（与镜像内编译同口径）。
 # ⚠️ 注入目标必须是 bootstrap 包级字符串变量（buildVersion 等）：
@@ -242,6 +235,14 @@ fi
 log "清理旧的 $BINARY_DIST/ 目录"
 rm -rf "$BINARY_DIST"
 mkdir -p "$BINARY_DIST"
+
+# 构建时间随产物发布（dist/BUILD_DATE → Release 附件）：面板开发通道用它拿
+# 发布方的**真实构建时间**与本机构建时间比较 —— 附件的 updated_at 是上传完成
+# 时刻，比构建时刻晚一个流水线时长（实测 amd64 可达 20~40 分钟），直接比较
+# 会让升级到最新构建后仍被误判「有新构建」。
+# ⚠️ 必须写在上面的 rm -rf 之后：此前放在脚本前部，写入即被本次清理删除，
+#    附件与 Release 描述两条判据通道全部落空（2026-10-02 定位）。
+printf '%s\n' "$BUILD_DATE" > "$BINARY_DIST/BUILD_DATE"
 
 build_one() { # build_one <goarch> <goarm> <suffix>
 	_goarch="$1"
