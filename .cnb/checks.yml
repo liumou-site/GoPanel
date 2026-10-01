@@ -143,11 +143,11 @@
     }
     # 国内镜像加速：go mod download / go vet 拉依赖走 goproxy.cn（必须在 go 命令之前）
     . scripts/cnb/mirror-env.sh
-    # 覆盖两类入口（根包 . 与 cmd/gopanel 薄壳）与全部 internal 包
+    # 覆盖唯一入口（根包 .）与全部 internal 包
     #  ⚠️ 行数上限**显式传参**，不依赖 tool/checkline 的默认值（ISSUE #251）：
     #    2026-09-30 口径由 250 放宽到 300（与 .golangci.yml 的 funlen.lines 同源），
     #    这里写死一份是为了让「门禁口径」在流水线里可见，改口径时两处一起改。
-    LINT_CMD='go version; go vet ./internal/... ./ ./cmd/... ./tool/checkline/ ./tool/depsactive/; go run ./tool/checkline --max-lines 300 internal cmd'
+    LINT_CMD='go version; go vet ./internal/... ./ ./tool/checkline/ ./tool/depsactive/; go run ./tool/checkline --max-lines 300 . internal'
     # 工具链容器镜像：公网官方简名（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
     . scripts/cnb/image-env.sh
     # 引擎解析：节点直连 docker（dev=节点自身 docker；PR/release=平台 dind，ISSUE #163）

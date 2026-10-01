@@ -48,7 +48,7 @@ var safeEntryInstallState *func() bool
 
 // SetSafeEntryInstallChecker 注入「系统是否已完成初始化」的判定函数。
 //
-// 由 cmd/gopanel/main.go 在启动装配时注入（判定口径：用户表存在任意账号），
+// 由启动装配（internal/app/main.go）注入（判定口径：用户表存在任意账号），
 // 避免 service 层反向依赖 handler 配置体系；未注入时按「已安装」处理，
 // 即安全入口始终生效（fail-closed，防止误放行）。
 func SetSafeEntryInstallChecker(checker func() bool) {

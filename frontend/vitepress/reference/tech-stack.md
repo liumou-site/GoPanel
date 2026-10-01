@@ -27,7 +27,7 @@ Go 单一二进制。
 | 类别 | 技术 |
 |------|------|
 | 语言 | Go 1.26 |
-| 入口 | 仓库根 `main.go`（`go build -o GoPanel .`）；`cmd/gopanel/main.go` 为等价薄壳，启动编排在 `internal/app` |
+| 入口 | 仓库根 `main.go`（`go build -o GoPanel .`），启动编排在 `internal/app` |
 | Web 框架 | webx-top/echo |
 | 核心库 | coscms/webcore |
 | ORM | GORM |
@@ -65,7 +65,7 @@ handler → service → repository → model
 
 | 形态 | 产物 |
 |------|------|
-| 二进制 | `GoPanel-linux-{amd64,arm64,arm-softfloat}.tar.gz`（包内同名裸二进制；入口为根包或 `cmd/gopanel`，前端经 `go:embed` 嵌入） |
+| 二进制 | `GoPanel-linux-{amd64,arm64,arm-softfloat}.tar.gz`（包内同名裸二进制；入口为根包，前端经 `go:embed` 嵌入） |
 
 > 2026-09-30 起仓库不再制作 / 推送任何 Docker 镜像（原 `backend` / `frontend` / `allinone` 等镜像与编排文件已删除）；面板自身的容器部署形态已移除。
 

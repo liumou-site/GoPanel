@@ -1,8 +1,8 @@
 // usage.go 命令行帮助文本。
 //
 // master 的「拆分超长文件」重构（PR #116）把 usageText 从 main.go 删掉却未重建，
-// 导致 cmd/gopanel 无法编译（注释中规划的 usage.go 未随该次提交入库，
-// 根因是 .gitignore 的裸 gopanel 规则把整个 cmd/gopanel/ 目录忽略了）。
+// 历史背景：某次提交因 .gitignore 的裸 gopanel 规则忽略了本文件，
+// 导致根入口编译失败（已修复，规则已收敛）。
 package app
 
 const usageText = `GoPanel 后端启动参数（环境变量优先）

@@ -5,7 +5,6 @@
 > | 入口 | 构建命令 |
 > |------|----------|
 > | 仓库根 `main.go` | `go build -o GoPanel .` |
-> | `cmd/gopanel/main.go` | `go build -o GoPanel ./cmd/gopanel` |
 >
 > 两者都只做转发，真正的启动编排在 `internal/app`，行为完全一致。
 
@@ -33,7 +32,7 @@ cd GoPanel
 cd frontend/management && npm ci && npm run build && cd ../..
 
 # 2. 构建后端（前端产物被 go:embed 原地打进二进制）
-go build -o GoPanel .          # 等价写法：go build -o GoPanel ./cmd/gopanel
+go build -o GoPanel .          # 唯一入口
 ```
 
 跑起来：
@@ -87,7 +86,7 @@ SPA 处理器，若它反向导入根包就构成 `import cycle`。所以：
 
 - 嵌入放在 `frontend/embed.go`（只依赖 `embed` / `io/fs`，**零第三方依赖**）
 - HTTP 处理器放在 `internal/handler/frontend`（只依赖 gin）
-- 两个入口（根 `main.go` / `cmd/gopanel/main.go`）调用 `frontend.Assets()` 后
+- 仓库根 `main.go` 调用 `frontend.Assets()` 后
   经 `server.WithAssets(...)` 注入
 
 三方互不反向依赖，既无 `../`、也无循环。

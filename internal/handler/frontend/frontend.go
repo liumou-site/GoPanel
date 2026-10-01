@@ -1,7 +1,7 @@
 // Package frontend 以 http.FS 提供前端 SPA（gin 版静态处理器）。
 //
 // 本包**不含任何 go:embed 指令**：SPA 产物由 frontend 包（仓库根的 frontend/embed.go）
-// 嵌入，两个入口（根 main.go / cmd/gopanel/main.go）调用 frontend.Assets() 后经
+// 嵌入，仓库根 main.go 调用 frontend.Assets() 后经
 // server.WithAssets 注入到本处理器。这样 go:embed 的路径约束（只能嵌入本包目录及其
 // 子目录、不允许 `..`）只影响 frontend 包一处，而本包只依赖 gin，可被
 // internal/server 安心导入而不构成 import cycle。

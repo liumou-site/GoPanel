@@ -18,7 +18,7 @@
 | Node.js | ≥ 22 |
 | npm / pnpm | npm ≥ 10（仓库同时带 `package-lock.json` 与 `pnpm-lock.yaml`） |
 
-后端入口是仓库根 `main.go`（`go build -o GoPanel .`），`cmd/gopanel` 为等价薄壳，完整步骤见 [从源码构建](/deploy/build)。
+后端入口是仓库根 `main.go`（`go build -o GoPanel .`），完整步骤见 [从源码构建](/deploy/build)。
 
 ## 支持的操作系统与架构
 

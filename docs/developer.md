@@ -48,9 +48,8 @@ func initModule() {
 
 ## Ⅱ、源码构建与本地启动
 
-> **入口有两处，互为等价的薄壳**：仓库根 `main.go`（`go build -o GoPanel .`）
-> 与 `cmd/gopanel/main.go`（`go build -o GoPanel ./cmd/gopanel`）。
-> 两者只做转发，真正的启动编排在 `internal/app`（参数解析见其 `cli.go`）。
+> **唯一入口**：仓库根 `main.go`（`go build -o GoPanel .`），只做转发，
+> 真正的启动编排在 `internal/app`（参数解析见其 `cli.go`）。
 
 ### 环境
 
@@ -70,7 +69,7 @@ go env -w GOPROXY=https://goproxy.cn,direct   # 国内网络
 cd frontend/management && npm ci && npm run build && cd ../..
 
 # 2. 编译后端（SPA 经 go:embed 打进二进制，随二进制一起发布）
-go build -o GoPanel .        # 等价：go build -o GoPanel ./cmd/gopanel
+go build -o GoPanel .        # 唯一入口（仓库根 main.go）
 
 # 3. 运行（默认监听 12395）
 ./GoPanel
@@ -82,7 +81,7 @@ go build -o GoPanel .        # 等价：go build -o GoPanel ./cmd/gopanel
 ### 常用命令
 
 ```bash
-go build -o GoPanel .     # 构建（根包；等价 ./cmd/gopanel）
+go build -o GoPanel .     # 构建（根包，唯一入口）
 go vet ./...                        # 静态检查
 go test ./...                       # 单元测试
 gvt hook -t                         # 提交前质量门禁（暂存文件）/ -a 全量

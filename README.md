@@ -264,12 +264,7 @@ crontab 的图形化替代方案。
 
 ### 源码构建（速查）
 
-入口分两处、**互为等价的薄壳**，任选其一：
-
-- 仓库根 `main.go` —— 在仓库根直接 `go build -o GoPanel .`（最短路径）
-- `cmd/gopanel/main.go` —— 历史构建脚本沿用的入口，`go build -o GoPanel ./cmd/gopanel`
-
-两者都转发到同一份启动实现 `internal/app`，行为完全一致。
+唯一入口为仓库根 `main.go`（薄壳，转发到启动实现 `internal/app`）：
 
 ```bash
 git clone https://cnb.cool/liumou_site/GoPanel.git && cd GoPanel
@@ -277,7 +272,7 @@ git clone https://cnb.cool/liumou_site/GoPanel.git && cd GoPanel
 # 1. 构建前端（产物直接落在 go:embed 目标目录，无需任何复制）
 # 2. 编译后端（SPA 随二进制一起发布）
 cd frontend/management && npm ci && npm run build && cd ../..
-go build -o GoPanel .        # 或在任意目录用 ./GoPanel 部署时改用 ./cmd/gopanel
+go build -o GoPanel .
 ```
 
 需要 **Go ≥ 1.26** 与 **Node.js ≥ 22**；完整说明（交叉编译、ldflags 版本注入、

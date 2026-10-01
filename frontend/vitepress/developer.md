@@ -10,7 +10,6 @@
 | `./` | 程序入口薄壳（`go build -o GoPanel .`），转发到 `internal/app` |
 | `internal/` | 后端业务代码（handler / service / repository / model 分层） |
 | `internal/app/` | **启动编排唯一实现**：参数解析、配置加载、库迁移、服务启动 |
-| `cmd/gopanel/` | 等价的入口薄壳（`go build -o GoPanel ./cmd/gopanel`） |
 | `internal/bootstrap/` | 版本号与构建信息注入 |
 | `frontend/management/` | 管理后台 React SPA（`npm run build` 的输出即 go:embed 目标） |
 | `frontend/embed.go` | `//go:embed all:management/dist` 原地嵌入 SPA 产物（不用 `../`，无复制） |
@@ -29,7 +28,7 @@
 ```bash
 export GOPROXY=https://goproxy.cn,direct
 
-go build -o GoPanel .       # 仓库根；等价写法：go build -o GoPanel ./cmd/gopanel
+go build -o GoPanel .       # 仓库根（唯一入口）
 go vet ./...                # 静态检查
 go test ./...               # 单元测试
 ```

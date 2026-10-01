@@ -40,7 +40,7 @@ npm run preview    # 预览构建产物
   （侧边栏按 `/guide/`、`/deploy/`、`/reference/` 三个前缀分块）
 - **链接**：站内用绝对路径（如 `/deploy/docker`），避免相对路径在深目录下失效
 - **准确性优先**：命令行参数 / 环境变量 / 接口以代码为准
-  （`cmd/gopanel/usage.go`、`internal/config/env.go`），不要照抄旧文档
+  （`internal/app/usage.go`、`internal/config/env.go`），不要照抄旧文档
 
 ## 构建与部署（CNB 流水线）
 

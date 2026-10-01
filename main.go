@@ -21,14 +21,11 @@
 //   - 前端 HTTP 处理器在 internal/handler/frontend（只依赖 gin），资源由本文件注入，
 //     因此「根包 → internal/server → 根包」的 import cycle 不会出现。
 //
-// 两个入口互为等价（都调用 internal/app.Main）：
+// 唯一构建入口：go build -o GoPanel .
 //
-//	go build -o GoPanel .              # 仓库根（见本文件）
-//	go build -o GoPanel ./cmd/gopanel  # 子目录（见 cmd/gopanel/main.go）
-//
-// Swagger 接口文档（swag init -g cmd/gopanel/main.go -o docs --parseDependency --parseInternal）：
+// Swagger 接口文档（swag init -g main.go -o docs --parseDependency --parseInternal）：
 // 文档信息注解集中在 internal/app/app.go，各接口的 @Summary/@Router 注解就近写在各 handler 上；
-// 本薄壳与 cmd/gopanel 均不参与文档生成。
+// 本薄壳不参与文档生成。
 package main
 
 import (

@@ -5,7 +5,7 @@
 //   - 宿主机：/etc/gopanel/config.toml 为缺省配置源（TOML 格式），
 //     旧安装的 config/config.toml（相对工作目录）仍被兼容读取
 //
-// 配置文件路径由入口解析（见 cmd/gopanel/main.go）：
+// 配置文件路径由入口解析（见 internal/app/cli.go）：
 // 环境变量 GOPANEL_CONFIG / GOPANEL_CONFIG_FILE 优先于命令行参数 -config，
 // 兼容旧名 GOPANEL_CONF_DIR（按目录拼接 config.toml）。
 //

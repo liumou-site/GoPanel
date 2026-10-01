@@ -9,7 +9,7 @@ import (
 
 var defaultDB *gorm.DB
 
-// SetDefault 注册默认连接。cmd/gopanel 与安装向导在 Open 成功后调用。
+// SetDefault 注册默认连接。启动编排与安装向导在 Open 成功后调用。
 func SetDefault(db *gorm.DB) {
 	defaultDB = db
 }

@@ -16,10 +16,7 @@
 //   - 帮助信息仍可用：-h / --help / help。
 //
 // 本文件是启动编排的唯一实现（run / args / selfcheck 同包）。
-// 仓库根 main.go 是它的薄壳转发，因此以下两种构建方式等价：
-//
-//	go build -o GoPanel .              # 根目录（go:embed 见根 frontend.go）
-//	go build -o GoPanel ./cmd/gopanel  # 子目录
+// 仓库根 main.go 是它的薄壳转发：go build -o GoPanel .
 //
 // 参数解析见 cli.go / entry.go / password.go，启动自检日志见 startup.go。
 //
@@ -60,7 +57,7 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
-// spaAssets SPA 资源文件系统：由入口（根 main.go / cmd/gopanel/main.go）经 SetAssets 注入。
+// spaAssets SPA 资源文件系统：由仓库根 main.go 薄壳经 SetAssets 注入。
 //
 // 为空时前端路由一律 404（后端 API 不受影响），便于嵌入产物缺失时定位问题。
 var spaAssets fs.FS
@@ -80,20 +77,13 @@ func SetAssets(assets fs.FS) {
 
 // usageText 帮助文本见 usage.go。
 
-// Main 是 cmd/gopanel 的唯一入口实现：解析参数、装配依赖、启动服务，返回进程退出码。
+// Main 是服务启动的唯一入口实现：解析参数、装配依赖、启动服务，返回进程退出码。
 //
-// 供两处调用：
-//   - 本包自身的 main()（go build ./cmd/gopanel）
-//   - 仓库根 main.go 薄壳（go build -o GoPanel .，go:embed 见根 frontend.go）
-//
-// 刻意不叫 main：Go 的 main 包 main 函数不可导出、无法被根包复用，
-// 而把启动逻辑写成可导出函数即可让「根目录直接构建」与「子目录构建」共用同一份实现。
+// 由仓库根 main.go 薄壳调用（go build -o GoPanel .，go:embed 见根 frontend.go）；
+// 启动逻辑写成可导出函数，便于薄壳注入 SPA 资源后复用。
 func Main() {
 	os.Exit(run())
 }
-
-// main 保留自构建入口：go build ./cmd/gopanel 时由它触发 Main。
-func main() { Main() }
 
 // run 执行启动流程并返回退出码（让 defer 正常生效，也便于测试）。
 func run() int {

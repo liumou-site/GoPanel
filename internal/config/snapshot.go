@@ -1,4 +1,4 @@
-// snapshot.go 启动自检：环境变量清单、快照与配置摘要（供 cmd/gopanel 打印排障信息）。
+// snapshot.go 启动自检：环境变量清单、快照与配置摘要（供启动编排打印排障信息）。
 package config
 
 import (

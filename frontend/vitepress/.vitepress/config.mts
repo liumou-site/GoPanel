@@ -90,6 +90,7 @@ export default defineConfig({
             { text: '一键脚本安装（二进制）', link: '/deploy/binary' },
             { text: '手动运行二进制', link: '/deploy/manual-binary' },
             { text: '从源码构建', link: '/deploy/build' },
+            { text: 'go install 安装（源码）', link: '/deploy/go-install' },
           ],
         },
         {
