@@ -11,7 +11,7 @@
 |------|--------|------|
 | `GOPANEL_PORT` | `12395` | 管理后台监听端口，等价 `GOPANEL_SERVER_PORT` / 配置文件 `server.port`；默认监听所有接口 `0.0.0.0/::` |
 | `GOPANEL_ENV` | `prod` | 运行模式，等价 `GOPANEL_SYS_ENV` / `sys.env` |
-| `GOPANEL_CONFIG` | `/etc/gopanel/config.toml` | 配置文件路径，优先于命令行 `-config`/`-c`；旧安装的相对路径 `config/config.toml` 兼容回退；兼容别名 `GOPANEL_CONFIG_FILE`，历史「配置目录」写法 `GOPANEL_CONF_DIR` / `GOPANEL_CONFIG_DIR` 按目录拼接 `config.toml` |
+| `GOPANEL_CONFIG` | `/etc/gopanel/config.toml` | 配置文件路径，优先于命令行 `-config`/`-c`；旧安装的相对路径 `config/config.toml` 兼容回退；兼容别名 `GOPANEL_CONFIG_FILE`，历史「配置目录」写法 `GOPANEL_CONF_DIR` / `GOPANEL_CONFIG_DIR` 按目录拼接 `config.toml`；面板自身状态（升级通道 / 忽略清单）不读环境变量，固定存放在 `/etc/gopanel`（不存在自动创建） |
 | `GOPANEL_LOG_LEVEL` | `info` | 日志级别 |
 | `GOPANEL_LOG_FILE_LEVEL` | 随级别 | 日志文件级别 |
 | `GOPANEL_LOG_OUTPUT` | console + file | 日志输出目标 |
@@ -81,7 +81,6 @@
 | `GOPANEL_UPGRADE_PROXY` | 检查更新时的代理 |
 | `GOPANEL_UPGRADE_DISABLED` | 置 `on` 关闭更新检查 |
 | `GOPANEL_UPGRADE_CHANNEL` | 更新通道 `stable` / `dev`（未设置时用面板内保存的通道） |
-| `GOPANEL_CONF_DIR` | `/etc/gopanel` | 面板配置目录：升级通道选择（upgrade_channel.json）与忽略清单（upgrade_ignore.json）的落点；目录不存在自动创建（不回退工作目录相对路径，创建失败时写操作显式报错） |
 
 ## 相关
 
