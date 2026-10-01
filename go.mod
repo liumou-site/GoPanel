@@ -6,35 +6,6 @@ exclude github.com/gomodule/redigo v2.0.0+incompatible
 
 replace github.com/fatedier/golib => github.com/fatedier/golib v0.2.0
 
-//replace github.com/nging-plugins/caddymanager => ../../nging-plugins/caddymanager
-
-//replace github.com/nging-plugins/collector => ../../nging-plugins/collector
-
-//replace github.com/nging-plugins/dbmanager => ../../nging-plugins/dbmanager
-
-// replace github.com/nging-plugins/ddnsmanager => ../../nging-plugins/ddnsmanager
-
-// replace github.com/nging-plugins/dlmanager => ../../nging-plugins/dlmanager
-
-//replace github.com/nging-plugins/frpmanager => ../../nging-plugins/frpmanager
-
-//replace github.com/nging-plugins/ftpmanager => ../../nging-plugins/ftpmanager
-
-// replace github.com/nging-plugins/servermanager => ../../nging-plugins/servermanager
-
-//replace github.com/nging-plugins/sshmanager => ../../nging-plugins/sshmanager
-
-// replace github.com/nging-plugins/webauthn => ../../nging-plugins/webauthn
-
-// replace github.com/nging-plugins/firewallmanager => ../../nging-plugins/firewallmanager
-
-// replace github.com/webx-top/client => ../../webx-top/client
-// replace github.com/admpub/web-terminal => ../../admpub/web-terminal
-
-// replace github.com/webx-top/echo => ../../webx-top/echo
-
-// replace github.com/coscms/webcore => ../../coscms/webcore
-
 require (
 	gitee.com/liumou_site/gcs/v2 v2.2.0
 	gitee.com/liumou_site/ssh-guardian v1.5.2
