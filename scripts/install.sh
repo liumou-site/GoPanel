@@ -49,9 +49,11 @@
 #      同 tag 另附 SHA256SUMS 用于下载完整性校验；
 #    - 下载地址: <源>/-/releases/download/<tag>/<文件名>
 #    - 旧版本（压缩包之前发布、附件为裸二进制）自动回退下载，无 SHA256 可校验；
-#    - 安装后自动生成 /etc/gopanel/config.toml（默认 sqlite，数据落在安装目录
-#      data/gopanel.db，无需外部数据库）；旧版本装在安装目录 config/config.toml
-#      的配置会被自动迁移到 /etc/gopanel（原文件保留）；
+#    - 安装后自动生成 /etc/gopanel/config.toml（默认 sqlite，无需外部数据库），
+#      数据文件写**绝对路径**（安装目录 data/gopanel.db），任意工作目录下
+#      执行主程序（含 gopanel -se 等排障命令）都能读到同一个库；
+#      旧版本装在安装目录 config/config.toml 的配置会被自动迁移到
+#      /etc/gopanel（原文件保留，其中的相对路径由主程序兜底重锚）；
 #      data/ 存放 sqlite、证书、上传等运行期数据；
 #    - systemd 服务注册 / 卸载 / 启停由**主程序内置 glsm v2** 完成：
 #      ./GoPanel -install 注册 gopanel.service 并启动（开机自启），
@@ -391,7 +393,8 @@ info "已安装：${TARGET}"
 #   /opt/gopanel/
 #     ├── GoPanel                 # 二进制（内嵌前端 SPA）
 #     └── data/                   # 运行期数据（sqlite db、证书、上传等）
-# 配置文件（数据库等）：/etc/gopanel/config.toml（不存在则按 sqlite 默认生成；
+# 配置文件（数据库等）：/etc/gopanel/config.toml（不存在则按 sqlite 默认生成，
+# sqlite 数据文件写绝对路径，不受工作目录影响；
 # /etc 不可写时回退安装目录 config/，主程序按「/etc/gopanel 优先、相对路径兼容」解析）
 CFG_DIR="/etc/gopanel"
 CFG_FILE="${CFG_DIR}/config.toml"
@@ -410,7 +413,11 @@ if [ "$CFG_FILE" != "$LEGACY_CFG_FILE" ] && [ ! -f "$CFG_FILE" ] && [ -f "$LEGAC
     fi
 fi
 if [ ! -f "$CFG_FILE" ]; then
-	cat > "$CFG_FILE" <<'EOF'
+	# 数据文件写绝对路径：sqlite 的相对路径相对「工作目录」解析，
+	# systemd 服务有 WorkingDirectory 兜底，但手动在任意目录执行
+	# gopanel -se 等排障命令时会读错位置（SQLITE_CANTOPEN）
+	DB_FILE="${INSTALL_DIR}/data/gopanel.db"
+	cat > "$CFG_FILE" <<EOF
 # GoPanel 安装配置（由 install.sh 生成）
 # 取值优先级：环境变量 > 命令行参数 > 本文件 > 内置默认值
 
@@ -418,10 +425,10 @@ if [ ! -f "$CFG_FILE" ]; then
 port = 12395         # 默认监听所有接口（0.0.0.0/::）
 
 [db]
-# 默认 sqlite，数据文件在安装目录 data/gopanel.db
+# 默认 sqlite，数据文件在安装目录 data/gopanel.db（绝对路径，不受工作目录影响）
 # 如需改用 mysql / postgres，改为对应类型并填写 user/password/host/database
 type = "sqlite"
-file = "data/gopanel.db"
+file = "${DB_FILE}"
 prefix = ""
 debug = false
 
@@ -431,7 +438,7 @@ charset = "utf8mb4"
 [sys]
 env = "prod"
 EOF
-	info "已生成默认配置（sqlite）：${CFG_FILE}"
+	info "已生成默认配置（sqlite，数据文件 ${DB_FILE}）：${CFG_FILE}"
 else
 	info "保留已有配置：${CFG_FILE}"
 fi
@@ -462,7 +469,7 @@ fi
 make_link
 
 # 工作目录切到安装目录：缺省配置源为 /etc/gopanel/config.toml（存在才读取），
-# sqlite 数据文件 ./data/gopanel.db 与运行期数据均落在安装目录内
+# 生成的配置里 sqlite 已是绝对路径；运行期数据（data/）均落在安装目录内
 cd "$INSTALL_DIR"
 if [ ${#APP_ARGS[@]} -eq 0 ]; then
 	info "前台启动：cd ${INSTALL_DIR} && ./GoPanel"

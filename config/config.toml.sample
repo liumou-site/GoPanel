@@ -30,6 +30,8 @@ port = 12395          # 管理后台监听端口（等价 GOPANEL_PORT / GOPANEL
 # 留空同样回退 sqlite；取值非法时启动日志会列出可选值后退出
 type = "sqlite"
 # SQLite 数据文件路径（相对工作目录，留空则用 data/gopanel.db）
+# 宿主机 systemd 安装建议写**绝对路径**（install.sh 生成的 /etc/gopanel/config.toml
+# 已是绝对路径）：相对路径按工作目录解析，换目录执行 gopanel -se 等排障命令会读错位置
 file = "data/gopanel.db"
 # 以下四项仅在 mysql / mariadb / postgres 时生效（连 SQLite 时被忽略）
 user = "root"
