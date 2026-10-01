@@ -52,6 +52,7 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
 	"cnb.cool/liumou.site/GoPanel/internal/server"
 	"cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou.site/GoPanel/internal/service/sshguard"
 	storeSvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
 	"cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
 	"cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
@@ -88,6 +89,14 @@ func Main() {
 
 // run 执行启动流程并返回退出码（让 defer 正常生效，也便于测试）。
 func run() int {
+	// ---------- 0. SSH 守护模式：被 ssh-guardian systemd 单元拉起时进入守护循环 ----------
+	// 守护单元 ExecStart 直接使用面板二进制并追加 `-port N -lang zh` 参数
+	//（上游 ssh-guardian v1.5.3 起 InstallPath 留空不再复制二进制），
+	// 此时应运行守护循环而非 Web 面板；判定依据见 sshguard.DaemonModeRequested。
+	if sshguard.DaemonModeRequested(os.Args[1:]) {
+		return sshguard.RunDaemon(os.Args[1:])
+	}
+
 	// ---------- 1. 规范化参数：兼容 -c / -config / -version 三种历史写法 ----------
 	opts := parseArgs(os.Args[1:])
 	if opts.help {

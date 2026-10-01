@@ -17,6 +17,7 @@ import KeysTab from "./KeysTab";
 import LoginLogTab from "./LoginLogTab";
 import PrivateKeysTab from "./PrivateKeysTab";
 import RootLoginTab from "./RootLoginTab";
+import ShellTab from "./ShellTab";
 import SSHStatusCard from "./SSHStatusCard";
 import WhitelistTab from "./WhitelistTab";
 import "./ssh.css";
@@ -28,7 +29,7 @@ export default function ManagerSSH() {
     <div>
       <PageTitle
         title="SSH 管理"
-        subTitle="密钥、SSH 守护、登录日志、root 登录权限与登录白名单"
+        subTitle="宿主机终端、密钥、SSH 守护、登录日志、root 登录权限与登录白名单"
       />
       {ssh.env && !ssh.env.manage_host && ssh.env.in_container && (
         <Alert
@@ -58,6 +59,11 @@ export default function ManagerSSH() {
       <Card size="small" className="ssh-tabs-card">
         <Tabs
           items={[
+            {
+              key: "shell",
+              label: "宿主机终端",
+              children: <ShellTab />,
+            },
             {
               key: "keys",
               label: "密钥管理",

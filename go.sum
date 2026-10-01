@@ -34,8 +34,8 @@ gitee.com/liumou_site/glsm/v2 v2.0.2 h1:dKu+tYqisXifZB7arfKJHY/Zs/qk/jvXBAuM/5ek
 gitee.com/liumou_site/glsm/v2 v2.0.2/go.mod h1:VyDUk2JEmo94+r7IHmt4p4X4p/+kk5UVBGqzdHu1vMM=
 gitee.com/liumou_site/logger v1.3.0 h1:Oa6g4+v+iux3np4PcLORXHWzQR7kV/2lOO3/7PBjxf8=
 gitee.com/liumou_site/logger v1.3.0/go.mod h1:pxR2C7xnkmsFs6fYQST4kduq5uIoCr4CbHHm2TtPF6U=
-gitee.com/liumou_site/ssh-guardian v1.5.2 h1:H3FHb1FfoISZ3o7tLpPRorXFWX0ug4NdNHFvQUAPULM=
-gitee.com/liumou_site/ssh-guardian v1.5.2/go.mod h1:bAAey3157ffGKeebUXYGzKLPAdShMdmEaWGDbweFf58=
+gitee.com/liumou_site/ssh-guardian v1.5.3 h1:L6r6nCOJCeGt7aeHNs2kT11AwaVssVK+X35g5WlEOnQ=
+gitee.com/liumou_site/ssh-guardian v1.5.3/go.mod h1:5U9ICNOB8ACL6IAp9K6LE+s9dHxPhbuYi0geVMmNHAY=
 github.com/AndreasBriese/bbloom v0.0.0-20190825152654-46b345b51c96 h1:cTp8I5+VIoKjsnZuH8vjyaysT/ses3EvZeaV/1UkF2M=
 github.com/AndreasBriese/bbloom v0.0.0-20190825152654-46b345b51c96/go.mod h1:bOvUY6CB00SOBii9/FifXqc0awNKxLFCL/+pkDPuyl8=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
@@ -164,6 +164,8 @@ github.com/cpuguy83/go-md2man v1.0.10/go.mod h1:SmD6nW6nTyfqj6ABTjUi3V3JVMnlJmwc
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
 github.com/cpuguy83/go-md2man/v2 v2.0.7 h1:zbFlGlXEAKlwXpmvle3d8Oe3YnkKIK4xSRTd3sHPnBo=
 github.com/cpuguy83/go-md2man/v2 v2.0.7/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
+github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
+github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1VwoXQT9A3Wy9MM3WgvqSxFWenqJduM=

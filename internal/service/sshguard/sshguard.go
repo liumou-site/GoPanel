@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -27,6 +28,12 @@ const defaultInterval = 180
 
 // defaultSSHPort 未检测到 sshd 端口时的兜底值
 const defaultSSHPort = 22
+
+// defaultBackupDir 守护备份目录（与上游 ssh-guardian 命令行默认值一致）
+const defaultBackupDir = `/usr/local/.ssh`
+
+// guardianConfigFile 守护配置文件路径
+const guardianConfigFile = `/etc/ssh-guardian/config.toml`
 
 // ErrUnavailable 当前环境不支持（非 Linux / 非 root / 无 systemd）
 var ErrUnavailable = errors.New(`当前环境不支持 SSH 守护功能（需要 Linux、root 权限与 systemd）`)
@@ -71,7 +78,7 @@ func GetStatus() *Status {
 	if uptime, err := sshguard.GetServiceUptime(); err == nil {
 		st.Uptime = uptime
 	}
-	if cfg, err := sshguard.LoadConfig(`/etc/ssh-guardian/config.toml`); err == nil && cfg != nil {
+	if cfg, err := sshguard.LoadConfig(guardianConfigFile); err == nil && cfg != nil {
 		if cfg.Service.Interval > 0 {
 			st.Interval = cfg.Service.Interval
 		}
@@ -90,8 +97,23 @@ func resolveSSHPort() int {
 	return port
 }
 
+// resolveSSHSource 解析 SSH 配置目录。
+// 系统包安装时库内部固定使用 /etc/ssh（传入值不生效）；编译安装时库直接
+// 使用传入值——取 sshd_config 实际所在目录（如 /usr/local/etc/ssh），
+// 避免空路径触发「Source path does not exist」。
+func resolveSSHSource() string {
+	if cfg := strings.TrimSpace(sshs.SSHManagerSvc.ConfigPath()); cfg != `` {
+		return filepath.Dir(cfg)
+	}
+	return `/etc/ssh`
+}
+
 // Enable 开启守护：首次安装时初始化配置并注册 systemd 服务，随后启动并设开机自启。
 // interval 为检测间隔（秒），<=0 时取默认值。
+//
+// 上游 v1.5.3 起 InstallPath 留空即不再复制二进制，生成的 systemd 单元
+// ExecStart 直接使用面板自身二进制并追加 `-port <N> -lang <zh|en>` 参数，
+// 由面板内的守护模式入口（app 启动编排 + RunDaemon）承接守护循环。
 func Enable(interval int) error {
 	if !Available() {
 		return ErrUnavailable
@@ -103,9 +125,11 @@ func Enable(interval int) error {
 	// 生成 systemd 单元（库内部完成 Linux/root/systemd 三重环境校验）
 	if !sshguard.IsServiceRegistered() {
 		if err := sshguard.InitConfig(sshguard.InitConfigParams{
-			Port:  resolveSSHPort(),
-			Sec:   interval,
-			China: true,
+			Source: resolveSSHSource(),
+			Target: defaultBackupDir,
+			Port:   resolveSSHPort(),
+			Sec:    interval,
+			China:  true,
 		}); err != nil {
 			return fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
 		}

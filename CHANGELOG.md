@@ -1,5 +1,35 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（适配 ssh-guardian v1.5.3：误判「编译安装」根因修复 + 面板兼任守护程序）
+
+1. 背景：开启 SSH 守护报「检查源路径失败: Source path does not exist: 」（空路径）。
+   上游 v1.5.2 的 `IsDefault` 靠 `ssh -V` 与包管理器版本**全等比对**判断是否系统包
+   安装，Debian 的 `1:9.6p1-2` 完整包版本串永远比不中，误判成「编译安装」后直接
+   使用调用方传入的 `Source`（面板当时没传，空串）→ `CheckSourcePath("")` 必炸。
+
+2. 上游 v1.5.3 的关键变化：
+   - `IsDefault` 重写：编译安装软链特征 → 包管理器归属（dpkg/rpm/pacman）→
+     **归一化**版本比对 → 标准路径兜底，链路里的空版本/完整包版本都能比中；
+   - `InitConfigParams` / `StartParams` 新增 `InstallPath`：留空时**不再把调用者
+     二进制复制到 /usr/sbin/ssh-guardian**，systemd 单元 ExecStart 直接使用面板
+     二进制并追加 `-port <N> -lang <zh|en>` 参数；
+   - 还原逻辑增加危险路径校验（拒绝空路径与 `/`，备份目录必须存在）。
+
+3. 面板侧适配：
+   - `sshguard.Enable` 补传 `Source`（取 sshd_config 实际所在目录，编译安装形态
+     生效）与 `Target`（`/usr/local/.ssh`，上游命令行默认值——为空会生成非法的
+     `backup_dir = ""` 配置，LoadConfig 校验必拒）；
+   - 新增守护模式入口（`sshguard/daemon.go` + app 启动编排第 0 步）：启动参数含
+     裸 `-port`（守护单元固定追加，面板自身参数约定一律 `=` 连接，不会误伤）或
+     可执行文件名为 ssh-guardian 时，进入 `RunDaemon` 守护循环而非 Web 面板，
+     否则守护单元会把面板再拉起一个实例。日志走库内语言管理器落 journald
+     （即面板「SSH 守护日志」的数据源），刻意不初始化面板 zap 日志。
+
+4. 验证：`daemon_test.go` 覆盖判定与参数解析（含 `-p` / `-port=` 不误伤）；
+   真机 e2e：`gopanel -port 22 -lang zh` 进入守护循环（新版 IsDefault 正确识别
+   系统包安装、源路径落 /etc/ssh），`gopanel -version` 正常走面板流程；
+   `go build ./...` / `go vet` / 触达包 `go test` 全绿。
+
 ### 2026-09-30（ISSUE #268：配了下载代理后，面板内升级一律被自己的准入校验拦下）
 
 1. 现象：开发通道已正确识别新构建（`provider_meta.go:248`

@@ -168,7 +168,12 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	certificateH := certificatehandler.New(sslsvc.NewService())
 	certificateH.Register(authed.Group(`/certificate`))
 	sslsvc.StartRenewer()
-	sshhandler.New().Register(authed.Group(`/ssh`))
+	sshH := sshhandler.New()
+	sshH.Register(authed.Group(`/ssh`))
+	// 宿主机 WebSocket 终端（面板直接 fork PTY 运行本机 Shell，不依赖 sshd；
+	// 浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；仍置于
+	// EntranceGuard 之后维持安全入口约束）
+	sshH.RegisterPublic(api.Group(`/ssh`))
 	dnsH := dnsaccounthandler.New(dnsaccountsvc.NewService())
 	dnsH.Register(authed.Group(`/dnsaccount`))
 	storehandler.New(storeSvc.StoreSvc).Register(authed.Group(`/store`))

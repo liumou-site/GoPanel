@@ -29,13 +29,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "500": {
                         "description": "验证码生成失败",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -55,7 +55,7 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -63,7 +63,7 @@ const docTemplate = `{
         },
         "/auth/login-bg": {
             "get": {
-                "description": "返回管理员配置的登录页背景图（on=是否启用、url=图片地址、mask=遮罩浓度）；未配置时 on=false，不泄露配置",
+                "description": "返回管理员配置的登录页背景图（on=是否启用、url=图片地址、source=来源 url/upload、mask=遮罩浓度 0-100）；未配置或未启用时 on=false",
                 "produces": [
                     "application/json"
                 ],
@@ -75,7 +75,33 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/login-bg/image": {
+            "get": {
+                "description": "返回管理员上传的背景图二进制内容（未上传时 404）；带 ETag 缓存，换图后文件名与 v 参数都会变化",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "登录页背景图",
+                "responses": {
+                    "200": {
+                        "description": "图片内容",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "未配置背景图",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -95,7 +121,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -115,7 +141,7 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -135,7 +161,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -187,7 +213,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -227,7 +253,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -259,7 +285,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -300,7 +326,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -327,7 +353,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -373,7 +399,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -391,7 +417,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -414,7 +440,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_bastion.FormCheckRequest"
+                            "$ref": "#/definitions/bastion.FormCheckRequest"
                         }
                     }
                 ],
@@ -422,7 +448,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -451,7 +477,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -478,7 +504,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -507,7 +533,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -536,7 +562,7 @@ const docTemplate = `{
                         "name": "body",
                         "in": "body",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_bastion.ConnectRequest"
+                            "$ref": "#/definitions/bastion.ConnectRequest"
                         }
                     }
                 ],
@@ -544,7 +570,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -564,7 +590,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -584,7 +610,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -604,7 +630,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -624,7 +650,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -644,7 +670,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -664,7 +690,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -710,7 +736,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -739,7 +765,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -768,7 +794,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -797,7 +823,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -846,7 +872,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -924,7 +950,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -948,7 +974,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_certificate.payload"
+                            "$ref": "#/definitions/certificate.payload"
                         }
                     }
                 ],
@@ -956,7 +982,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -982,7 +1008,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_certificate.payload"
+                            "$ref": "#/definitions/certificate.payload"
                         }
                     }
                 ],
@@ -990,7 +1016,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1030,7 +1056,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1050,7 +1076,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1070,7 +1096,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1090,7 +1116,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1114,7 +1140,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_ssl.RenewSettings"
+                            "$ref": "#/definitions/ssl.RenewSettings"
                         }
                     }
                 ],
@@ -1122,7 +1148,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1142,7 +1168,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1171,19 +1197,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "证书不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1214,7 +1240,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_certificate.payload"
+                            "$ref": "#/definitions/certificate.payload"
                         }
                     }
                 ],
@@ -1222,7 +1248,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1249,7 +1275,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1307,7 +1333,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1336,7 +1362,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1356,7 +1382,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1374,7 +1400,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1394,7 +1420,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1414,7 +1440,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1434,7 +1460,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1464,19 +1490,25 @@ const docTemplate = `{
                         "name": "path",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "落盘目标键（kind@run_mode[:container]，聚合视图的文件按其目标校验目录白名单）",
+                        "name": "target",
+                        "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "路径不合法",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1495,12 +1527,12 @@ const docTemplate = `{
                 "summary": "保存配置文件",
                 "parameters": [
                     {
-                        "description": "保存请求",
+                        "description": "保存请求（target 非空时按目标目录白名单校验路径）",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_configsync.ConfigFileSaveRequest"
+                            "$ref": "#/definitions/configsync.ConfigFileSaveRequest"
                         }
                     }
                 ],
@@ -1508,13 +1540,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "语法校验未通过或路径不合法",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1522,7 +1554,7 @@ const docTemplate = `{
         },
         "/config-sync/files": {
             "get": {
-                "description": "列出指定服务（nginx / openresty / caddy）生效配置目录下的配置文件，主配置置顶",
+                "description": "列出指定服务（nginx / openresty / caddy）生效配置目录下的配置文件（主配置置顶）；kind=all 时聚合全部**已安装**服务目标（含容器形态，容器目标给挂载映射的宿主机站点目录），条目携带各自 target 标识",
                 "produces": [
                     "application/json"
                 ],
@@ -1533,7 +1565,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "服务类型：nginx / openresty / caddy",
+                        "description": "服务类型：all / nginx / openresty / caddy",
                         "name": "kind",
                         "in": "query",
                         "required": true
@@ -1543,7 +1575,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1563,7 +1595,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1589,7 +1621,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_configsync.ConfigFileReloadRequest"
+                            "$ref": "#/definitions/configsync.ConfigFileReloadRequest"
                         }
                     }
                 ],
@@ -1597,27 +1629,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/config-sync/scan": {
-            "get": {
-                "description": "扫描本地配置文件，返回可同步的配置项列表",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "config_sync"
-                ],
-                "summary": "扫描配置文件",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1637,7 +1649,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1655,7 +1667,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1675,7 +1687,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1708,7 +1720,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_crontab.UpdateRequest"
+                            "$ref": "#/definitions/crontab.UpdateRequest"
                         }
                     }
                 ],
@@ -1716,13 +1728,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误或任务不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1746,7 +1758,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_crontab.CreateRequest"
+                            "$ref": "#/definitions/crontab.CreateRequest"
                         }
                     }
                 ],
@@ -1754,13 +1766,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误或环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1787,13 +1799,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "任务不存在或环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1825,7 +1837,7 @@ const docTemplate = `{
                         "name": "body",
                         "in": "body",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_crontab.UpdateRequest"
+                            "$ref": "#/definitions/crontab.UpdateRequest"
                         }
                     }
                 ],
@@ -1833,13 +1845,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "任务不存在或环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1859,7 +1871,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1879,7 +1891,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1905,7 +1917,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.DatabaseCreate"
+                            "$ref": "#/definitions/database.DatabaseCreate"
                         }
                     }
                 ],
@@ -1913,7 +1925,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1939,7 +1951,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.BackupCreate"
+                            "$ref": "#/definitions/database.BackupCreate"
                         }
                     }
                 ],
@@ -1947,7 +1959,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -1988,7 +2000,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2024,7 +2036,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2050,7 +2062,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.DBCheck"
+                            "$ref": "#/definitions/database.DBCheck"
                         }
                     }
                 ],
@@ -2058,7 +2070,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2087,7 +2099,61 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/host-adopt": {
+            "post": {
+                "description": "将本机检测到的数据库服务（宿主机 systemd 安装或容器运行）注册为数据库实例，注册前先做连接测试",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "一键纳管宿主机数据库服务",
+                "parameters": [
+                    {
+                        "description": "纳管请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/database.HostAdopt"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/host-services": {
+            "get": {
+                "description": "探测本机安装/运行的数据库服务（MySQL/MariaDB/PostgreSQL/Redis/Valkey/MongoDB），返回安装、运行、端口监听与纳管状态",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "宿主机数据库服务探测",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2139,7 +2205,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -2165,7 +2231,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbBind"
+                            "$ref": "#/definitions/database.MongodbBind"
                         }
                     }
                 ],
@@ -2173,7 +2239,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2199,7 +2265,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbDBCreate"
+                            "$ref": "#/definitions/database.MongodbDBCreate"
                         }
                     }
                 ],
@@ -2207,7 +2273,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2233,7 +2299,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbDBDelete"
+                            "$ref": "#/definitions/database.MongodbDBDelete"
                         }
                     }
                 ],
@@ -2241,7 +2307,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2288,7 +2354,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -2314,7 +2380,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbPassword"
+                            "$ref": "#/definitions/database.MongodbPassword"
                         }
                     }
                 ],
@@ -2322,7 +2388,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2365,7 +2431,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2389,7 +2455,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbPrivileges"
+                            "$ref": "#/definitions/database.MongodbPrivileges"
                         }
                     }
                 ],
@@ -2397,7 +2463,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2423,7 +2489,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlDBCreate"
+                            "$ref": "#/definitions/database.MysqlDBCreate"
                         }
                     }
                 ],
@@ -2431,7 +2497,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2457,7 +2523,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlDBDelete"
+                            "$ref": "#/definitions/database.MysqlDBDelete"
                         }
                     }
                 ],
@@ -2465,7 +2531,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2512,7 +2578,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -2541,7 +2607,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2567,7 +2633,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlGrantCreate"
+                            "$ref": "#/definitions/database.MysqlGrantCreate"
                         }
                     }
                 ],
@@ -2575,7 +2641,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2601,7 +2667,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlGrantDelete"
+                            "$ref": "#/definitions/database.MysqlGrantDelete"
                         }
                     }
                 ],
@@ -2609,7 +2675,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2638,7 +2704,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2667,7 +2733,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2693,7 +2759,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserCreate"
+                            "$ref": "#/definitions/database.MysqlUserCreate"
                         }
                     }
                 ],
@@ -2701,7 +2767,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2727,7 +2793,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserDelete"
+                            "$ref": "#/definitions/database.MysqlUserDelete"
                         }
                     }
                 ],
@@ -2735,7 +2801,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2761,7 +2827,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserPassword"
+                            "$ref": "#/definitions/database.MysqlUserPassword"
                         }
                     }
                 ],
@@ -2769,7 +2835,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2795,7 +2861,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserUpdate"
+                            "$ref": "#/definitions/database.MysqlUserUpdate"
                         }
                     }
                 ],
@@ -2803,7 +2869,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2832,7 +2898,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2861,7 +2927,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2885,7 +2951,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariablesUpdate"
+                            "$ref": "#/definitions/database.MysqlVariablesUpdate"
                         }
                     }
                 ],
@@ -2893,7 +2959,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2921,7 +2987,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2947,7 +3013,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.PostgresqlDBCreate"
+                            "$ref": "#/definitions/database.PostgresqlDBCreate"
                         }
                     }
                 ],
@@ -2955,7 +3021,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2981,7 +3047,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.PostgresqlDBDelete"
+                            "$ref": "#/definitions/database.PostgresqlDBDelete"
                         }
                     }
                 ],
@@ -2989,7 +3055,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3036,7 +3102,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -3062,7 +3128,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.PostgresqlPrivileges"
+                            "$ref": "#/definitions/database.PostgresqlPrivileges"
                         }
                     }
                 ],
@@ -3070,7 +3136,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3096,7 +3162,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.PostgresqlDBCreate"
+                            "$ref": "#/definitions/database.PostgresqlDBCreate"
                         }
                     }
                 ],
@@ -3104,7 +3170,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3130,7 +3196,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserDelete"
+                            "$ref": "#/definitions/database.MysqlUserDelete"
                         }
                     }
                 ],
@@ -3138,7 +3204,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3164,7 +3230,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserPassword"
+                            "$ref": "#/definitions/database.MysqlUserPassword"
                         }
                     }
                 ],
@@ -3172,7 +3238,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3201,7 +3267,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3227,7 +3293,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.BackupRecover"
+                            "$ref": "#/definitions/database.BackupRecover"
                         }
                     }
                 ],
@@ -3235,7 +3301,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3264,7 +3330,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3288,7 +3354,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.RedisConfUpdate"
+                            "$ref": "#/definitions/database.RedisConfUpdate"
                         }
                     }
                 ],
@@ -3296,7 +3362,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3322,7 +3388,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.ChangeDBPassword"
+                            "$ref": "#/definitions/database.ChangeDBPassword"
                         }
                     }
                 ],
@@ -3330,7 +3396,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3359,7 +3425,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3383,7 +3449,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.RedisPersistenceUpdate"
+                            "$ref": "#/definitions/database.RedisPersistenceUpdate"
                         }
                     }
                 ],
@@ -3391,7 +3457,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3420,7 +3486,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3456,7 +3522,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3489,7 +3555,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.DatabaseUpdate"
+                            "$ref": "#/definitions/database.DatabaseUpdate"
                         }
                     }
                 ],
@@ -3497,7 +3563,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3533,7 +3599,48 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/{id}/service": {
+            "post": {
+                "description": "对 host 来源实例绑定的 systemd 服务执行 start/stop/restart/reload/enable/disable",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "实例宿主机服务操作",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "实例ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "操作请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/database.HostServiceAction"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3585,7 +3692,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -3603,7 +3710,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3623,7 +3730,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3652,7 +3759,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3679,7 +3786,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3699,7 +3806,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3719,7 +3826,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3743,7 +3850,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_firewall.PortForwardOption"
+                            "$ref": "#/definitions/firewall.PortForwardOption"
                         }
                     }
                 ],
@@ -3751,7 +3858,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3775,7 +3882,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_firewall.PortForward"
+                            "$ref": "#/definitions/firewall.PortForward"
                         }
                     }
                 ],
@@ -3783,7 +3890,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3803,7 +3910,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3823,7 +3930,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3853,7 +3960,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
@@ -3861,7 +3968,7 @@ const docTemplate = `{
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_firewall.Rule"
+                                                "$ref": "#/definitions/firewall.Rule"
                                             }
                                         }
                                     }
@@ -3890,7 +3997,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_firewall.Rule"
+                            "$ref": "#/definitions/firewall.Rule"
                         }
                     }
                 ],
@@ -3898,7 +4005,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3922,7 +4029,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_firewall.Rule"
+                            "$ref": "#/definitions/firewall.Rule"
                         }
                     }
                 ],
@@ -3930,7 +4037,47 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/firewall/rules/check": {
+            "get": {
+                "description": "只读检查现有规则列表：重复规则、放行任意来源、被前面规则覆盖而永不生效的规则",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "firewall"
+                ],
+                "summary": "检查防火墙规则",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "方向 in/out",
+                        "name": "direction",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/firewall.RuleCheckResult"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -3950,7 +4097,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3970,7 +4117,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4016,7 +4163,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -4040,7 +4187,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_hostnode.CreateInput"
+                            "$ref": "#/definitions/hostnode.CreateInput"
                         }
                     }
                 ],
@@ -4048,7 +4195,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4077,19 +4224,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "节点不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4120,7 +4267,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_hostnode.UpdateInput"
+                            "$ref": "#/definitions/hostnode.UpdateInput"
                         }
                     }
                 ],
@@ -4128,7 +4275,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4155,7 +4302,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4184,7 +4331,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4213,7 +4360,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4233,7 +4380,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -4251,7 +4398,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4269,7 +4416,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4289,7 +4436,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4312,25 +4459,25 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误或缺少数据库配置",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "401": {
                         "description": "账号或密码错误",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "429": {
                         "description": "登录失败次数过多，IP 已被锁定",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4350,7 +4497,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4370,7 +4517,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4390,7 +4537,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4410,7 +4557,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4436,7 +4583,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_dnslink.RecordAddRequest"
+                            "$ref": "#/definitions/dnslink.RecordAddRequest"
                         }
                     }
                 ],
@@ -4444,19 +4591,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 联动未配置",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "502": {
                         "description": "dns-go 服务调用失败",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4489,7 +4636,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_dnslink.RecordEditRequest"
+                            "$ref": "#/definitions/dnslink.RecordEditRequest"
                         }
                     }
                 ],
@@ -4497,19 +4644,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 联动未配置",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "502": {
                         "description": "dns-go 服务调用失败",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4555,13 +4702,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "502": {
                         "description": "dns-go 服务调用失败",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4581,7 +4728,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4617,7 +4764,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4646,7 +4793,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4681,7 +4828,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4710,7 +4857,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4739,7 +4886,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4760,7 +4907,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_docker.ComposeEnvSaveRequest"
+                            "$ref": "#/definitions/docker.ComposeEnvSaveRequest"
                         }
                     }
                 ],
@@ -4768,7 +4915,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4797,7 +4944,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4818,7 +4965,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_docker.ComposeSaveRequest"
+                            "$ref": "#/definitions/docker.ComposeSaveRequest"
                         }
                     }
                 ],
@@ -4826,7 +4973,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4862,7 +5009,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4897,7 +5044,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -4917,7 +5064,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5001,7 +5148,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5034,7 +5181,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5074,7 +5221,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5094,7 +5241,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5115,7 +5262,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_docker.DaemonConfig"
+                            "$ref": "#/definitions/docker.DaemonConfig"
                         }
                     }
                 ],
@@ -5123,7 +5270,44 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/daemon_restart": {
+            "post": {
+                "description": "执行 systemctl restart docker 并等待 API 恢复就绪；请求体 confirm 必须为「确认重启」",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "重启 Docker 守护进程",
+                "parameters": [
+                    {
+                        "description": "确认信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.daemonRestartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 restarted 与 elapsed_seconds",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "确认文案不匹配",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5152,7 +5336,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5176,7 +5360,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_docker.CleanRequest"
+                            "$ref": "#/definitions/docker.CleanRequest"
                         }
                     }
                 ],
@@ -5184,7 +5368,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5204,7 +5388,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5224,7 +5408,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5244,7 +5428,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5264,7 +5448,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5284,7 +5468,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5345,7 +5529,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_docker.TerminalTicketRequest"
+                            "$ref": "#/definitions/docker.TerminalTicketRequest"
                         }
                     }
                 ],
@@ -5353,7 +5537,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5373,7 +5557,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5428,7 +5612,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.ChmodRequest"
+                            "$ref": "#/definitions/file.ChmodRequest"
                         }
                     }
                 ],
@@ -5436,7 +5620,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5462,7 +5646,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.CompressRequest"
+                            "$ref": "#/definitions/file.CompressRequest"
                         }
                     }
                 ],
@@ -5470,7 +5654,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5499,7 +5683,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5523,7 +5707,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.WriteRequest"
+                            "$ref": "#/definitions/file.WriteRequest"
                         }
                     }
                 ],
@@ -5531,7 +5715,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5557,7 +5741,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.TransferRequest"
+                            "$ref": "#/definitions/file.TransferRequest"
                         }
                     }
                 ],
@@ -5565,7 +5749,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5591,7 +5775,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.CreateRequest"
+                            "$ref": "#/definitions/file.CreateRequest"
                         }
                     }
                 ],
@@ -5599,7 +5783,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5625,7 +5809,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.DeleteRequest"
+                            "$ref": "#/definitions/file.DeleteRequest"
                         }
                     }
                 ],
@@ -5633,7 +5817,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5688,7 +5872,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.ExtractRequest"
+                            "$ref": "#/definitions/file.ExtractRequest"
                         }
                     }
                 ],
@@ -5696,7 +5880,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5716,7 +5900,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5768,7 +5952,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5797,7 +5981,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5823,7 +6007,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.MkdirRequest"
+                            "$ref": "#/definitions/file.MkdirRequest"
                         }
                     }
                 ],
@@ -5831,7 +6015,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5857,7 +6041,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.TransferRequest"
+                            "$ref": "#/definitions/file.TransferRequest"
                         }
                     }
                 ],
@@ -5865,7 +6049,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5891,7 +6075,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_file.RenameRequest"
+                            "$ref": "#/definitions/file.RenameRequest"
                         }
                     }
                 ],
@@ -5899,7 +6083,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5955,7 +6139,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -5983,7 +6167,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6003,7 +6187,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6021,7 +6205,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6041,7 +6225,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6061,7 +6245,84 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/services/{name}": {
+            "get": {
+                "description": "返回指定服务的状态/挂载/配置数据；query container 可选容器 ID（多实例手动选择）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "services"
+                ],
+                "summary": "查询单个服务状态",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "服务名（nginx / openresty / caddy）",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "选中的容器 ID（缺省按默认选择：host 网络运行中优先）",
+                        "name": "container",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/services/{name}/config": {
+            "get": {
+                "description": "按路径白名单读取配置文件（容器服务自动经挂载映射或 Docker API 读取）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "services"
+                ],
+                "summary": "读取服务配置文件",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "服务名（nginx / openresty / caddy）",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "配置文件逻辑路径",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "选中的容器 ID（多实例手动选择）",
+                        "name": "container",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6097,7 +6358,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6117,7 +6378,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6138,7 +6399,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_settings.apiKeyUpsertForm"
+                            "$ref": "#/definitions/settings.apiKeyUpsertForm"
                         }
                     }
                 ],
@@ -6146,7 +6407,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6182,7 +6443,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6212,7 +6473,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_settings.apiKeyUpsertForm"
+                            "$ref": "#/definitions/settings.apiKeyUpsertForm"
                         }
                     }
                 ],
@@ -6220,7 +6481,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6247,7 +6508,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6267,7 +6528,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6288,7 +6549,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_settings.SaveRequest"
+                            "$ref": "#/definitions/settings.SaveRequest"
                         }
                     }
                 ],
@@ -6296,7 +6557,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6316,7 +6577,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6339,7 +6600,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_settings.TestRequest"
+                            "$ref": "#/definitions/settings.TestRequest"
                         }
                     }
                 ],
@@ -6347,7 +6608,198 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/login-bg": {
+            "get": {
+                "description": "返回已保存配置、当前生效图片地址、已上传文件信息与环境提示",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "登录背景配置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "启用时必须已有可用图片；source=upload 只能通过上传接口切换",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存登录背景配置",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.LoginBgSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 缺少图片",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "关闭自定义背景（登录页回退内置光斑背景），并删除面板上已上传的图片文件",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "清除登录背景",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/login-bg/upload": {
+            "post": {
+                "description": "保存上传图片到面板配置目录并切换来源为 upload；上传后仍需保存配置才会在登录页生效",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "上传登录背景图",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "背景图文件",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "未选择文件 / 非图片 / 体积超限",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/notify/messages": {
+            "get": {
+                "description": "返回发布顺序倒序的消息列表与未读数（since 之后的消息；limit 缺省返回缓冲内全部）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notify"
+                ],
+                "summary": "站内消息列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "只返回 ID 大于该值的消息",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "条数上限（\u003c=0 不限）",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "查询成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/notify/read": {
+            "post": {
+                "description": "id=0 标记全部，否则标记单条；返回本次标记条数与剩余未读",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notify"
+                ],
+                "summary": "标记消息已读",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/notify/unread": {
+            "get": {
+                "description": "供前端角标轮询",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notify"
+                ],
+                "summary": "未读消息数",
+                "responses": {
+                    "200": {
+                        "description": "查询成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6382,19 +6834,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "端口号不合法",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "未找到该监听端口",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6428,7 +6880,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6448,7 +6900,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6470,13 +6922,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/internal_handler_setup.progressResponse"
+                                            "$ref": "#/definitions/setup.progressResponse"
                                         }
                                     }
                                 }
@@ -6520,7 +6972,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -6544,7 +6996,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_proxy.payload"
+                            "$ref": "#/definitions/proxy.payload"
                         }
                     }
                 ],
@@ -6552,7 +7004,41 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/proxy/apply-all": {
+            "post": {
+                "description": "将数据库中全部站点渲染并写入目标 Web 服务配置目录（内容一致的跳过），整体检查通过后重载",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "proxy"
+                ],
+                "summary": "全量落盘站点配置",
+                "parameters": [
+                    {
+                        "description": "落盘请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/proxyserverdata.ConfigApplyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6584,7 +7070,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_proxy.payload"
+                            "$ref": "#/definitions/proxy.payload"
                         }
                     }
                 ],
@@ -6592,7 +7078,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6618,7 +7104,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_proxyserver.SaveDefaultRequest"
+                            "$ref": "#/definitions/proxyserverdata.SaveDefaultRequest"
                         }
                     }
                 ],
@@ -6626,7 +7112,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6646,7 +7132,27 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/proxy/targets": {
+            "get": {
+                "description": "探测本机可用 Web 服务（宿主机安装与容器运行分别列出），返回配置目录、可写性与运行状态",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "proxy"
+                ],
+                "summary": "站点落盘目标列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6675,19 +7181,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "代理不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6718,7 +7224,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_proxy.payload"
+                            "$ref": "#/definitions/proxy.payload"
                         }
                     }
                 ],
@@ -6726,13 +7232,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6759,13 +7265,54 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/proxy/{id}/apply": {
+            "post": {
+                "description": "将单个站点的配置写入目标 Web 服务（宿主机 nginx/caddy 或容器 openresty/nginx），检查通过后重载",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "proxy"
+                ],
+                "summary": "站点配置落盘",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "站点ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "落盘请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/proxyserverdata.ConfigApplyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6800,7 +7347,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6826,7 +7373,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_handler_setup.adminRequest"
+                            "$ref": "#/definitions/setup.adminRequest"
                         }
                     }
                 ],
@@ -6836,13 +7383,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/internal_handler_setup.adminResponse"
+                                            "$ref": "#/definitions/setup.adminResponse"
                                         }
                                     }
                                 }
@@ -6852,13 +7399,13 @@ const docTemplate = `{
                     "400": {
                         "description": "参数错误或密码强度不足",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "409": {
                         "description": "用户名已经存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6880,13 +7427,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/internal_handler_setup.setupStateResponse"
+                                            "$ref": "#/definitions/setup.setupStateResponse"
                                         }
                                     }
                                 }
@@ -6896,7 +7443,7 @@ const docTemplate = `{
                     "500": {
                         "description": "查询安装状态失败",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6916,7 +7463,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6936,13 +7483,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -6967,7 +7514,7 @@ const docTemplate = `{
                         "name": "body",
                         "in": "body",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_ssh.GuardianEnableRequest"
+                            "$ref": "#/definitions/ssh.GuardianEnableRequest"
                         }
                     }
                 ],
@@ -6975,13 +7522,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持或初始化失败",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7009,13 +7556,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7035,13 +7582,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "当前环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7061,7 +7608,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7079,7 +7626,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7099,7 +7646,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7128,7 +7675,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7157,7 +7704,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7197,7 +7744,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7225,7 +7772,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7249,7 +7796,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_ssh.CreatePrivateKeyRequest"
+                            "$ref": "#/definitions/ssh.CreatePrivateKeyRequest"
                         }
                     }
                 ],
@@ -7257,13 +7804,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误或私钥名已存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7298,13 +7845,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "私钥不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7337,13 +7884,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "私钥不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7363,7 +7910,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7383,7 +7930,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7401,7 +7948,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7421,7 +7968,71 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/ssh/terminal": {
+            "get": {
+                "description": "通过一次性票据建立 WebSocket 通道并桥接本机 PTY Shell（不依赖 SSH 服务）",
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "宿主机 WebSocket 终端",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "一次性连接票据",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端列数（默认 80）",
+                        "name": "cols",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端行数（默认 24）",
+                        "name": "rows",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "101": {
+                        "description": "切换为 WebSocket",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/ssh/terminal_ticket": {
+            "post": {
+                "description": "签发一次性 WebSocket 终端票据（60 秒有效；仅 Linux root 宿主机安装可用）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "签发宿主机终端票据",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "当前环境不支持",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7441,7 +8052,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7459,7 +8070,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7525,7 +8136,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
@@ -7533,7 +8144,7 @@ const docTemplate = `{
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreAppView"
+                                                "$ref": "#/definitions/service.StoreAppView"
                                             }
                                         }
                                     }
@@ -7569,13 +8180,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreAppView"
+                                            "$ref": "#/definitions/service.StoreAppView"
                                         }
                                     }
                                 }
@@ -7610,13 +8221,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreApplyResult"
+                                            "$ref": "#/definitions/service.StoreApplyResult"
                                         }
                                     }
                                 }
@@ -7651,13 +8262,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreInstallPlan"
+                                            "$ref": "#/definitions/service.StoreInstallPlan"
                                         }
                                     }
                                 }
@@ -7683,7 +8294,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
@@ -7691,7 +8302,7 @@ const docTemplate = `{
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_store.InstalledView"
+                                                "$ref": "#/definitions/store.InstalledView"
                                             }
                                         }
                                     }
@@ -7727,13 +8338,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreInstalledDetail"
+                                            "$ref": "#/definitions/service.StoreInstalledDetail"
                                         }
                                     }
                                 }
@@ -7764,7 +8375,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7807,13 +8418,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreUninstallResult"
+                                            "$ref": "#/definitions/service.StoreUninstallResult"
                                         }
                                     }
                                 }
@@ -7839,13 +8450,13 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreOverview"
+                                            "$ref": "#/definitions/service.StoreOverview"
                                         }
                                     }
                                 }
@@ -7871,7 +8482,7 @@ const docTemplate = `{
                         "schema": {
                             "allOf": [
                                 {
-                                    "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                                    "$ref": "#/definitions/response.Body"
                                 },
                                 {
                                     "type": "object",
@@ -7879,7 +8490,7 @@ const docTemplate = `{
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_store.RepoView"
+                                                "$ref": "#/definitions/store.RepoView"
                                             }
                                         }
                                     }
@@ -7902,7 +8513,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7922,7 +8533,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7951,7 +8562,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7978,7 +8589,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7998,7 +8609,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8018,7 +8629,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8038,7 +8649,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8072,7 +8683,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8092,7 +8703,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8112,7 +8723,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8144,13 +8755,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误 / 通道无效",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8170,7 +8781,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8190,7 +8801,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8210,7 +8821,27 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/upgrade/last-check": {
+            "get": {
+                "description": "返回后台定时检查的缓存结果与检查时间（info 为 null 表示尚未执行过自动检查）；实时检测仍走 /upgrade/check",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upgrade"
+                ],
+                "summary": "最近自动检查结果",
+                "responses": {
+                    "200": {
+                        "description": "查询成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8230,7 +8861,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8250,7 +8881,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8270,7 +8901,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8288,13 +8919,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "无备份 / 环境不支持",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8314,7 +8945,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8322,7 +8953,7 @@ const docTemplate = `{
         },
         "/upgrade/upload": {
             "post": {
-                "description": "上传本地升级包（.tar.gz 压缩包，与在线下载的发布附件一致），校验通过后待重启生效；仅 Linux 二进制部署支持",
+                "description": "上传本地升级包（.tar.gz 压缩包，与在线下载的发布附件一致），校验通过后待重启生效；仅 Linux 二进制部署支持。可选以 checksum 参数（或 checksum_file 附件）提供 SHA256SUMS 摘要，提供后即校验附件本体，未提供则仅校验包内二进制格式",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -8340,19 +8971,31 @@ const docTemplate = `{
                         "name": "file",
                         "in": "formData",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "预期 SHA256 摘要文本（整份 SHA256SUMS，或「摘要 + 文件名」一行）",
+                        "name": "checksum",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "SHA256SUMS 文件（与 checksum 等价，二选一）",
+                        "name": "checksum_file",
+                        "in": "formData"
                     }
                 ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "未选择文件 / 部署方式不支持 / 校验失败",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8416,7 +9059,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope"
+                            "$ref": "#/definitions/response.ListEnvelope"
                         }
                     }
                 }
@@ -8440,7 +9083,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_upstream.Upstream"
+                            "$ref": "#/definitions/upstream.Upstream"
                         }
                     }
                 ],
@@ -8448,7 +9091,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8468,7 +9111,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8501,7 +9144,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_upstream.Node"
+                            "$ref": "#/definitions/upstream.Node"
                         }
                     }
                 ],
@@ -8509,7 +9152,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8536,7 +9179,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8556,7 +9199,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8585,19 +9228,19 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "上游不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8628,7 +9271,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_upstream.Upstream"
+                            "$ref": "#/definitions/upstream.Upstream"
                         }
                     }
                 ],
@@ -8636,7 +9279,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8663,7 +9306,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8692,7 +9335,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8723,7 +9366,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_upstream.Node"
+                            "$ref": "#/definitions/upstream.Node"
                         }
                     }
                 ],
@@ -8731,7 +9374,7 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8751,19 +9394,19 @@ const docTemplate = `{
                     "200": {
                         "description": "查询成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "401": {
                         "description": "未登录",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
                         "description": "用户不存在",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8789,7 +9432,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_user.PasswordChangeRequest"
+                            "$ref": "#/definitions/user.PasswordChangeRequest"
                         }
                     }
                 ],
@@ -8797,19 +9440,19 @@ const docTemplate = `{
                     "200": {
                         "description": "修改成功",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "400": {
                         "description": "参数错误或密码校验不通过",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "401": {
                         "description": "未登录",
                         "schema": {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.Body"
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8817,7 +9460,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "cnb_cool_liumou_site_GoPanel_internal_model_bastion.ConnectRequest": {
+        "bastion.ConnectRequest": {
             "type": "object",
             "properties": {
                 "passphrase": {
@@ -8838,7 +9481,7 @@ const docTemplate = `{
                 }
             }
         },
-        "cnb_cool_liumou_site_GoPanel_internal_model_bastion.FormCheckRequest": {
+        "bastion.FormCheckRequest": {
             "type": "object",
             "properties": {
                 "auth_type": {
@@ -8879,2307 +9522,7 @@ const docTemplate = `{
                 }
             }
         },
-        "cnb_cool_liumou_site_GoPanel_internal_model_configsync.ConfigFileReloadRequest": {
-            "type": "object",
-            "properties": {
-                "kind": {
-                    "description": "服务类型：nginx / openresty / caddy",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_configsync.ConfigFileSaveRequest": {
-            "type": "object",
-            "properties": {
-                "content": {
-                    "description": "文件内容",
-                    "type": "string"
-                },
-                "force": {
-                    "description": "跳过语法校验强制保存（校验命令不可用时使用）",
-                    "type": "boolean"
-                },
-                "kind": {
-                    "description": "服务类型：nginx / openresty / caddy",
-                    "type": "string"
-                },
-                "path": {
-                    "description": "配置文件绝对路径（必须位于该服务的生效配置目录内）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.BackupCreate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名（PG/MySQL 需要；Redis/MongoDB 可空=整实例）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.BackupRecover": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "file_name": {
-                    "description": "FileName 备份文件名（不含路径）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.ChangeDBPassword": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "value": {
-                    "description": "Value 新密码",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.DBCheck": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "description": "Address 地址",
-                    "type": "string"
-                },
-                "client_cert": {
-                    "description": "ClientCert 客户端证书 PEM",
-                    "type": "string"
-                },
-                "client_key": {
-                    "description": "ClientKey 客户端私钥 PEM",
-                    "type": "string"
-                },
-                "initial_db": {
-                    "description": "InitialDB 初始库",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 管理密码",
-                    "type": "string"
-                },
-                "port": {
-                    "description": "Port 端口",
-                    "type": "integer"
-                },
-                "root_cert": {
-                    "description": "RootCert CA 证书 PEM",
-                    "type": "string"
-                },
-                "skip_verify": {
-                    "description": "SkipVerify 跳过证书校验",
-                    "type": "boolean"
-                },
-                "ssl": {
-                    "description": "SSL 启用 TLS",
-                    "type": "boolean"
-                },
-                "timeout": {
-                    "description": "Timeout 连接超时（秒）",
-                    "type": "integer"
-                },
-                "type": {
-                    "description": "Type 数据库类型",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 管理账号",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.DatabaseCreate": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "description": "Address 地址（远程 IP/域名，local 时填容器名）",
-                    "type": "string"
-                },
-                "client_cert": {
-                    "description": "ClientCert 客户端证书 PEM",
-                    "type": "string"
-                },
-                "client_key": {
-                    "description": "ClientKey 客户端私钥 PEM",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "from": {
-                    "description": "From 来源（local=本机容器 remote=远程）",
-                    "type": "string"
-                },
-                "initial_db": {
-                    "description": "InitialDB 初始库（PG 默认 postgres，MongoDB 默认 admin）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 实例名称（唯一）",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 管理密码",
-                    "type": "string"
-                },
-                "port": {
-                    "description": "Port 端口",
-                    "type": "integer"
-                },
-                "root_cert": {
-                    "description": "RootCert CA 证书 PEM",
-                    "type": "string"
-                },
-                "skip_verify": {
-                    "description": "SkipVerify 跳过证书校验",
-                    "type": "boolean"
-                },
-                "ssl": {
-                    "description": "SSL 启用 TLS",
-                    "type": "boolean"
-                },
-                "timeout": {
-                    "description": "Timeout 连接超时（秒）",
-                    "type": "integer"
-                },
-                "type": {
-                    "description": "Type 数据库类型（mysql/mariadb/postgresql/redis/mongodb）",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 管理账号",
-                    "type": "string"
-                },
-                "version": {
-                    "description": "Version 版本（展示用，可为空）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.DatabaseUpdate": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "description": "Address 地址",
-                    "type": "string"
-                },
-                "client_cert": {
-                    "description": "ClientCert 客户端证书 PEM（留空沿用原值）",
-                    "type": "string"
-                },
-                "client_key": {
-                    "description": "ClientKey 客户端私钥 PEM（留空沿用原值）",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "Id 实例 ID",
-                    "type": "integer"
-                },
-                "initial_db": {
-                    "description": "InitialDB 初始库",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 管理密码（留空沿用原值）",
-                    "type": "string"
-                },
-                "port": {
-                    "description": "Port 端口",
-                    "type": "integer"
-                },
-                "root_cert": {
-                    "description": "RootCert CA 证书 PEM（留空沿用原值）",
-                    "type": "string"
-                },
-                "skip_verify": {
-                    "description": "SkipVerify 跳过证书校验",
-                    "type": "boolean"
-                },
-                "ssl": {
-                    "description": "SSL 启用 TLS",
-                    "type": "boolean"
-                },
-                "timeout": {
-                    "description": "Timeout 连接超时（秒）",
-                    "type": "integer"
-                },
-                "type": {
-                    "description": "Type 数据库类型",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 管理账号",
-                    "type": "string"
-                },
-                "version": {
-                    "description": "Version 版本",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbBind": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 密码",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbDBCreate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 账号密码",
-                    "type": "string"
-                },
-                "permission": {
-                    "description": "Permission 权限（dbOwner/read/readWrite/userAdmin）",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 绑定的账号",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbDBDelete": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "force_delete": {
-                    "description": "ForceDelete 强制删除",
-                    "type": "boolean"
-                },
-                "id": {
-                    "description": "Id 记录 ID",
-                    "type": "integer"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbPassword": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 新密码",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MongodbPrivileges": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "permission": {
-                    "description": "Permission 权限（dbOwner/read/readWrite/userAdmin）",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlDBCreate": {
-            "type": "object",
-            "properties": {
-                "collation": {
-                    "description": "Collation 排序规则",
-                    "type": "string"
-                },
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "format": {
-                    "description": "Format 字符集（utf8mb4 等）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 账号密码",
-                    "type": "string"
-                },
-                "permission": {
-                    "description": "Permission 账号可访问主机（%/localhost/逗号分隔）",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 同时创建的账号（可空）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlDBDelete": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "force_delete": {
-                    "description": "ForceDelete 强制删除（忽略关联检查）",
-                    "type": "boolean"
-                },
-                "id": {
-                    "description": "Id 记录 ID",
-                    "type": "integer"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlGrantCreate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "db": {
-                    "description": "Db 被授权的库名",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 主机",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlGrantDelete": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "db": {
-                    "description": "Db 库名",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 主机",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserCreate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "dbs": {
-                    "description": "Dbs 初始授权的库列表（可空）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 授权主机（%/localhost/IP）",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 密码",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserDelete": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 主机",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserPassword": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 主机",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 新密码",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlUserUpdate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 当前主机",
-                    "type": "string"
-                },
-                "new_host": {
-                    "description": "NewHost 新主机",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem": {
-            "type": "object",
-            "properties": {
-                "param": {
-                    "description": "Param 参数名",
-                    "type": "string"
-                },
-                "value": {
-                    "description": "Value 参数值",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariablesUpdate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "variables": {
-                    "description": "Variables 参数键值对列表",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.PostgresqlDBCreate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "format": {
-                    "description": "Format 编码（UTF8 等）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 账号密码",
-                    "type": "string"
-                },
-                "super_user": {
-                    "description": "SuperUser 账号是否超级用户",
-                    "type": "boolean"
-                },
-                "username": {
-                    "description": "Username 同时创建的账号（可空）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.PostgresqlDBDelete": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "force_delete": {
-                    "description": "ForceDelete 强制删除",
-                    "type": "boolean"
-                },
-                "id": {
-                    "description": "Id 记录 ID",
-                    "type": "integer"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.PostgresqlPrivileges": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "super_user": {
-                    "description": "SuperUser 是否超级用户",
-                    "type": "boolean"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.RedisConfUpdate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "maxclients": {
-                    "description": "Maxclients 最大客户端连接数",
-                    "type": "string"
-                },
-                "maxmemory": {
-                    "description": "Maxmemory 最大内存",
-                    "type": "string"
-                },
-                "timeout": {
-                    "description": "Timeout 连接超时（秒）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.RedisPersistenceUpdate": {
-            "type": "object",
-            "properties": {
-                "appendfsync": {
-                    "description": "Appendfsync AOF 同步策略（always/everysec/no）",
-                    "type": "string"
-                },
-                "appendonly": {
-                    "description": "Appendonly 是否开启 AOF（yes/no）",
-                    "type": "string"
-                },
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "save": {
-                    "description": "Save RDB 快照规则（如 \"900 1 300 10\"）",
-                    "type": "string"
-                },
-                "type": {
-                    "description": "Type 持久化类型（aof/rdb）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_dnslink.RecordAddRequest": {
-            "type": "object",
-            "properties": {
-                "domain_id": {
-                    "description": "域名ID",
-                    "type": "integer"
-                },
-                "host": {
-                    "description": "主机记录",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "状态",
-                    "type": "string"
-                },
-                "ttl": {
-                    "description": "TTL（秒）",
-                    "type": "integer"
-                },
-                "type": {
-                    "description": "密钥类型",
-                    "type": "string"
-                },
-                "value": {
-                    "description": "档位",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_dnslink.RecordEditRequest": {
-            "type": "object",
-            "properties": {
-                "ttl": {
-                    "description": "TTL（秒）",
-                    "type": "integer"
-                },
-                "value": {
-                    "description": "档位",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.ChmodRequest": {
-            "type": "object",
-            "required": [
-                "mode",
-                "paths"
-            ],
-            "properties": {
-                "mode": {
-                    "description": "模式",
-                    "type": "string"
-                },
-                "paths": {
-                    "description": "路径配置",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "recursive": {
-                    "description": "是否递归",
-                    "type": "boolean"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.CompressRequest": {
-            "type": "object",
-            "required": [
-                "name",
-                "paths"
-            ],
-            "properties": {
-                "format": {
-                    "description": "格式",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "名称",
-                    "type": "string"
-                },
-                "paths": {
-                    "description": "路径配置",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "target": {
-                    "description": "目标",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.CreateRequest": {
-            "type": "object",
-            "required": [
-                "path"
-            ],
-            "properties": {
-                "path": {
-                    "description": "路径",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.DeleteRequest": {
-            "type": "object",
-            "required": [
-                "paths"
-            ],
-            "properties": {
-                "paths": {
-                    "description": "路径配置",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.ExtractRequest": {
-            "type": "object",
-            "required": [
-                "path"
-            ],
-            "properties": {
-                "path": {
-                    "description": "路径",
-                    "type": "string"
-                },
-                "target": {
-                    "description": "目标",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.MkdirRequest": {
-            "type": "object",
-            "required": [
-                "path"
-            ],
-            "properties": {
-                "path": {
-                    "description": "路径",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.RenameRequest": {
-            "type": "object",
-            "required": [
-                "name",
-                "path"
-            ],
-            "properties": {
-                "name": {
-                    "description": "名称",
-                    "type": "string"
-                },
-                "path": {
-                    "description": "路径",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.TransferRequest": {
-            "type": "object",
-            "required": [
-                "paths"
-            ],
-            "properties": {
-                "overwrite": {
-                    "description": "是否覆盖",
-                    "type": "boolean"
-                },
-                "paths": {
-                    "description": "路径配置",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "target": {
-                    "description": "目标",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_file.WriteRequest": {
-            "type": "object",
-            "required": [
-                "path"
-            ],
-            "properties": {
-                "content": {
-                    "description": "配置内容",
-                    "type": "string"
-                },
-                "path": {
-                    "description": "路径",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_firewall.PortForward": {
-            "type": "object",
-            "properties": {
-                "backend": {
-                    "description": "转发后端 iptables / nftables",
-                    "type": "string"
-                },
-                "dst_ip": {
-                    "description": "目标地址，127.0.0.1 表示本机",
-                    "type": "string"
-                },
-                "dst_port": {
-                    "description": "目标端口",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "规则标识（nftables 句柄 / iptables 规则定位）",
-                    "type": "string"
-                },
-                "in_iface": {
-                    "description": "入口网卡（空表示所有网卡）",
-                    "type": "string"
-                },
-                "local": {
-                    "description": "是否转发到本机（REDIRECT / redirect）",
-                    "type": "boolean"
-                },
-                "protocol": {
-                    "description": "协议 tcp / udp",
-                    "type": "string"
-                },
-                "raw": {
-                    "description": "原始规则文本，便于排障",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注",
-                    "type": "string"
-                },
-                "src_port": {
-                    "description": "本机入口端口（被转发的端口）",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "生效状态 active / missing",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_firewall.PortForwardOption": {
-            "type": "object",
-            "properties": {
-                "backend": {
-                    "description": "转发后端 iptables / nftables，空=自动探测",
-                    "type": "string"
-                },
-                "dst_ip": {
-                    "description": "目标地址，127.0.0.1 或空表示本机",
-                    "type": "string"
-                },
-                "dst_port": {
-                    "description": "目标端口",
-                    "type": "string"
-                },
-                "in_iface": {
-                    "description": "入口网卡，可选",
-                    "type": "string"
-                },
-                "protocol": {
-                    "description": "协议 tcp / udp",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注，可选",
-                    "type": "string"
-                },
-                "src_port": {
-                    "description": "本机入口端口",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_firewall.Rule": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "description": "allow / deny / reject",
-                    "type": "string"
-                },
-                "backend": {
-                    "description": "所属实现",
-                    "type": "string"
-                },
-                "dest": {
-                    "description": "目标地址 / CIDR（出站规则常用）",
-                    "type": "string"
-                },
-                "direction": {
-                    "description": "in / out",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "规则标识（各实现原生编号/句柄）",
-                    "type": "string"
-                },
-                "permanent": {
-                    "description": "是否为永久规则（firewalld）",
-                    "type": "boolean"
-                },
-                "port": {
-                    "description": "端口或端口范围，如 80 或 8000-8100",
-                    "type": "string"
-                },
-                "protocol": {
-                    "description": "tcp / udp / all(空)",
-                    "type": "string"
-                },
-                "raw": {
-                    "description": "原始规则文本，便于排障",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注（部分实现支持）",
-                    "type": "string"
-                },
-                "source": {
-                    "description": "来源地址 / CIDR",
-                    "type": "string"
-                },
-                "zone": {
-                    "description": "区域（firewalld 专用，如 public）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_hostnode.CreateInput": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "description": "形如 http://10.0.0.2:12395",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "名称",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注",
-                    "type": "string"
-                },
-                "token": {
-                    "description": "节点令牌（必填；落库前加密）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_hostnode.UpdateInput": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "description": "形如 http://10.0.0.2:12395",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "名称",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注",
-                    "type": "string"
-                },
-                "token": {
-                    "description": "节点令牌（留空=不修改）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_proxy.BindItem": {
-            "type": "object",
-            "properties": {
-                "backup": {
-                    "description": "备份路径",
-                    "type": "string"
-                },
-                "upstream_id": {
-                    "description": "上游ID",
-                    "type": "integer"
-                },
-                "weight": {
-                    "description": "权重",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_proxy.SiteAuthUser": {
-            "type": "object",
-            "properties": {
-                "password": {
-                    "description": "密码（落库前已加密；内存中临时持有明文用于哈希）",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_proxyserver.SaveDefaultRequest": {
-            "type": "object",
-            "properties": {
-                "server": {
-                    "description": "nginx / openresty / caddy / 空（清除自定义，恢复自动）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_settings.SaveRequest": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "description": "Enabled 是否启用自定义 DNS",
-                    "type": "boolean"
-                },
-                "servers": {
-                    "description": "Servers DNS 服务器地址列表（仅 IPv4）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_settings.TestRequest": {
-            "type": "object",
-            "properties": {
-                "domain": {
-                    "description": "Domain 检测解析的目标域名，留空默认 www.baidu.com",
-                    "type": "string"
-                },
-                "servers": {
-                    "description": "Servers 待检测的 DNS 服务器地址列表（IPv4，最多 5 个）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_ssh.CreatePrivateKeyRequest": {
-            "type": "object",
-            "properties": {
-                "bits": {
-                    "description": "RSA 2048~8192、ECDSA 256/384/521",
-                    "type": "integer"
-                },
-                "comment": {
-                    "description": "公钥注释",
-                    "type": "string"
-                },
-                "install_public_key": {
-                    "description": "创建后同步把公钥追加进 authorized_keys",
-                    "type": "boolean"
-                },
-                "name": {
-                    "description": "私钥文件名（留空自动命名 id_\u003ctype\u003e）",
-                    "type": "string"
-                },
-                "type": {
-                    "description": "ed25519 / rsa / ecdsa（默认 ed25519）",
-                    "type": "string"
-                },
-                "user": {
-                    "description": "目标用户（默认 root）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_ssh.GuardianEnableRequest": {
-            "type": "object",
-            "properties": {
-                "interval": {
-                    "description": "检测间隔（秒），\u003c=0 时取默认值 180",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_store.Installed": {
-            "type": "object",
-            "properties": {
-                "app_name": {
-                    "description": "应用名",
-                    "type": "string"
-                },
-                "env_file": {
-                    "description": "环境文件",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "主键ID",
-                    "type": "integer"
-                },
-                "ident": {
-                    "description": "标识",
-                    "type": "string"
-                },
-                "installed_at": {
-                    "description": "安装时间",
-                    "type": "integer"
-                },
-                "installed_by": {
-                    "description": "安装者",
-                    "type": "string"
-                },
-                "logs": {
-                    "description": "日志",
-                    "type": "string"
-                },
-                "repo_key": {
-                    "description": "仓库键",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "installed / failed",
-                    "type": "string"
-                },
-                "vars": {
-                    "description": "换行分隔的 KEY=VALUE",
-                    "type": "string"
-                },
-                "version": {
-                    "description": "版本",
-                    "type": "string"
-                },
-                "work_dir": {
-                    "description": "工作目录",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_store.InstalledView": {
-            "type": "object",
-            "properties": {
-                "app_name": {
-                    "description": "应用名",
-                    "type": "string"
-                },
-                "env_file": {
-                    "description": "变量文件",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "主键ID",
-                    "type": "integer"
-                },
-                "ident": {
-                    "description": "应用标识",
-                    "type": "string"
-                },
-                "installed_at": {
-                    "description": "安装时间",
-                    "type": "integer"
-                },
-                "installed_by": {
-                    "description": "执行人",
-                    "type": "string"
-                },
-                "logs": {
-                    "description": "安装日志",
-                    "type": "string"
-                },
-                "repo_key": {
-                    "description": "所属仓库键",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "安装状态",
-                    "type": "string"
-                },
-                "vars": {
-                    "description": "变量（KEY=VALUE 换行分隔）",
-                    "type": "string"
-                },
-                "version": {
-                    "description": "版本",
-                    "type": "string"
-                },
-                "work_dir": {
-                    "description": "工作目录",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_store.RepoView": {
-            "type": "object",
-            "properties": {
-                "app_count": {
-                    "description": "最近同步应用数量",
-                    "type": "integer"
-                },
-                "branch": {
-                    "description": "远端分支",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "描述",
-                    "type": "string"
-                },
-                "enabled": {
-                    "description": "1=启用 0=停用",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "主键ID",
-                    "type": "integer"
-                },
-                "last_sync_at": {
-                    "description": "最近同步时间",
-                    "type": "integer"
-                },
-                "last_sync_error": {
-                    "description": "同步错误",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "名称",
-                    "type": "string"
-                },
-                "official": {
-                    "description": "1=中心商店",
-                    "type": "string"
-                },
-                "priority": {
-                    "description": "排序",
-                    "type": "integer"
-                },
-                "url": {
-                    "description": "仓库地址",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_upstream.Node": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "description": "节点地址（IP 或域名）",
-                    "type": "string"
-                },
-                "backup": {
-                    "description": "是否备用节点（on/off）",
-                    "type": "string"
-                },
-                "fail_timeout": {
-                    "description": "失败超时时间（秒）",
-                    "type": "integer"
-                },
-                "id": {
-                    "description": "主键ID",
-                    "type": "integer"
-                },
-                "last_check_at": {
-                    "description": "最近健康检查时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "max_fails": {
-                    "description": "最大失败次数",
-                    "type": "integer"
-                },
-                "name": {
-                    "description": "节点名称",
-                    "type": "string"
-                },
-                "online": {
-                    "description": "在线状态（on/off/unknown）",
-                    "type": "string"
-                },
-                "port": {
-                    "description": "节点端口",
-                    "type": "integer"
-                },
-                "status": {
-                    "description": "状态（enabled/disabled）",
-                    "type": "string"
-                },
-                "upstream_id": {
-                    "description": "所属上游组ID",
-                    "type": "integer"
-                },
-                "weight": {
-                    "description": "权重",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_upstream.Upstream": {
-            "type": "object",
-            "properties": {
-                "created": {
-                    "description": "创建时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "fail_timeout": {
-                    "description": "失败超时时间（秒）",
-                    "type": "integer"
-                },
-                "health_check": {
-                    "description": "是否启用健康检查（on/off）",
-                    "type": "string"
-                },
-                "health_path": {
-                    "description": "健康检查路径",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "主键ID",
-                    "type": "integer"
-                },
-                "last_check_at": {
-                    "description": "最近健康检查时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "max_fails": {
-                    "description": "最大失败次数",
-                    "type": "integer"
-                },
-                "name": {
-                    "description": "上游组名称",
-                    "type": "string"
-                },
-                "online": {
-                    "description": "整体在线状态（on/off/unknown）",
-                    "type": "string"
-                },
-                "protocol": {
-                    "description": "后端协议（http/https/grpc/tcp）",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "状态（enabled/disabled）",
-                    "type": "string"
-                },
-                "updated": {
-                    "description": "更新时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "weight": {
-                    "description": "默认权重",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_model_user.PasswordChangeRequest": {
-            "type": "object",
-            "properties": {
-                "new_pass": {
-                    "description": "新密码（SM2 密文）",
-                    "type": "string"
-                },
-                "old_pass": {
-                    "description": "原密码（SM2 密文）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_response.Body": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "description": "状态码（与 HTTP 状态码一致）",
-                    "type": "integer",
-                    "example": 200
-                },
-                "data": {
-                    "description": "数据"
-                },
-                "message": {
-                    "description": "消息",
-                    "type": "string"
-                },
-                "request_id": {
-                    "description": "请求追踪 ID",
-                    "type": "string"
-                },
-                "timestamp": {
-                    "description": "服务器时间戳（毫秒）",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_response.ListData": {
-            "type": "object",
-            "properties": {
-                "list": {
-                    "description": "List 当前页记录列表"
-                },
-                "page": {
-                    "description": "Page 当前页码（从 1 起）",
-                    "type": "integer"
-                },
-                "size": {
-                    "description": "Size 每页条数",
-                    "type": "integer"
-                },
-                "total": {
-                    "description": "Total 符合条件的总记录数",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_response.ListEnvelope": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "description": "Code 业务状态码（与 HTTP 状态码一致）",
-                    "type": "integer"
-                },
-                "data": {
-                    "description": "Data 分页列表数据",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_response.ListData"
-                        }
-                    ]
-                },
-                "message": {
-                    "description": "Message 提示消息",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_crontab.CreateRequest": {
-            "type": "object",
-            "properties": {
-                "command": {
-                    "description": "执行命令",
-                    "type": "string"
-                },
-                "enabled": {
-                    "description": "是否启用（缺省 true）",
-                    "type": "boolean"
-                },
-                "remark": {
-                    "description": "备注（创建时写入任务行上方注释）",
-                    "type": "string"
-                },
-                "schedule": {
-                    "description": "调度表达式（5 段或 @ 形式）",
-                    "type": "string"
-                },
-                "target": {
-                    "description": "user 型=用户名；cron_d 型=/etc/cron.d 下的文件名；system 型忽略",
-                    "type": "string"
-                },
-                "type": {
-                    "description": "来源类型：user / system / cron_d",
-                    "type": "string"
-                },
-                "user": {
-                    "description": "执行用户（system / cron_d 必填；user 型即 target）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_crontab.UpdateRequest": {
-            "type": "object",
-            "properties": {
-                "command": {
-                    "description": "执行命令",
-                    "type": "string"
-                },
-                "enabled": {
-                    "description": "是否启用",
-                    "type": "boolean"
-                },
-                "schedule": {
-                    "description": "调度表达式",
-                    "type": "string"
-                },
-                "user": {
-                    "description": "执行用户（system / cron_d 生效）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_docker.DaemonConfig": {
-            "type": "object",
-            "properties": {
-                "cgroup-driver": {
-                    "description": "CgroupDriver cgroupfs / systemd",
-                    "type": "string"
-                },
-                "data-root": {
-                    "description": "DataRoot Docker 数据根目录",
-                    "type": "string"
-                },
-                "iptables": {
-                    "description": "Iptables 是否启用 iptables 规则自动配置",
-                    "type": "boolean"
-                },
-                "live-restore": {
-                    "description": "LiveRestore 守护进程崩溃时保留运行容器",
-                    "type": "boolean"
-                },
-                "log-max-file": {
-                    "description": "LogMaxFile 日志保留份数",
-                    "type": "integer"
-                },
-                "log-max-size": {
-                    "description": "LogMaxSize 日志单文件大小（如 \"10m\"）",
-                    "type": "string"
-                },
-                "registry-mirrors": {
-                    "description": "RegistryMirrors 镜像加速 URL 列表",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_ssl.RenewSettings": {
-            "type": "object",
-            "properties": {
-                "before_days": {
-                    "description": "BeforeDays 主续签节点：3 或 7",
-                    "type": "integer"
-                },
-                "enabled": {
-                    "description": "Enabled 是否启用自动续签",
-                    "type": "boolean"
-                },
-                "interval_minutes": {
-                    "description": "IntervalMinutes 调度检查周期（分钟，默认 60）",
-                    "type": "integer"
-                },
-                "retry_enabled": {
-                    "description": "RetryEnabled 是否启用第二节点兜底重试（BeforeDays=7 时默认开启）",
-                    "type": "boolean"
-                },
-                "updated_at": {
-                    "description": "UpdatedAt 最近一次修改时间（Unix 秒）",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreAppView": {
-            "type": "object",
-            "properties": {
-                "arch": {
-                    "description": "逗号包围的支持架构（,amd64,arm64,；空=不限）",
-                    "type": "string"
-                },
-                "arch_list": {
-                    "description": "支持的 CPU 架构（空表示不限）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "author": {
-                    "description": "作者",
-                    "type": "string"
-                },
-                "author_url": {
-                    "description": "作者 / 团队主页（可选，卡片上可点击）",
-                    "type": "string"
-                },
-                "category": {
-                    "description": "分类",
-                    "type": "string"
-                },
-                "channel": {
-                    "description": "缺省版本类型（stable / beta / dev）",
-                    "type": "string"
-                },
-                "channel_label": {
-                    "description": "缺省版本类型展示名（稳定版 / 测试版 / 开发版）",
-                    "type": "string"
-                },
-                "channel_list": {
-                    "description": "可选版本类型（安装时选择）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreChannel"
-                    }
-                },
-                "channels": {
-                    "description": "逗号包围的可用版本类型（,stable,beta,）",
-                    "type": "string"
-                },
-                "database": {
-                    "description": "Database 数据库关联声明（nil 表示该应用无需数据库；json name 为空时默认取 ident）",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreDatabase"
-                        }
-                    ]
-                },
-                "description": {
-                    "description": "描述",
-                    "type": "string"
-                },
-                "homepage": {
-                    "description": "主页",
-                    "type": "string"
-                },
-                "icon": {
-                    "description": "图标",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "主键ID",
-                    "type": "integer"
-                },
-                "ident": {
-                    "description": "应用唯一标识",
-                    "type": "string"
-                },
-                "install_plan": {
-                    "description": "安装动作预览（面板原生步骤，无脚本）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "installed": {
-                    "description": "是否已安装",
-                    "type": "boolean"
-                },
-                "license": {
-                    "description": "协议",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "名称",
-                    "type": "string"
-                },
-                "options": {
-                    "description": "动态参数定义",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreOption"
-                    }
-                },
-                "ports": {
-                    "description": "端口暴露建议",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StorePort"
-                    }
-                },
-                "project_author": {
-                    "description": "展示用作者 / 团队名称（取 app.toml 的 author）",
-                    "type": "string"
-                },
-                "project_author_url": {
-                    "description": "展示用作者 / 团队主页（认不出时为空串）",
-                    "type": "string"
-                },
-                "project_url": {
-                    "description": "展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）",
-                    "type": "string"
-                },
-                "repo_key": {
-                    "description": "仓库源主键",
-                    "type": "string"
-                },
-                "repository": {
-                    "description": "仓库",
-                    "type": "string"
-                },
-                "requires": {
-                    "description": "逗号分隔",
-                    "type": "string"
-                },
-                "schema_ok": {
-                    "description": "描述文件的 schema 是否匹配",
-                    "type": "boolean"
-                },
-                "summary": {
-                    "description": "简介",
-                    "type": "string"
-                },
-                "tags": {
-                    "description": "逗号分隔",
-                    "type": "string"
-                },
-                "updated_at": {
-                    "description": "应用最后更新时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "upgradable": {
-                    "description": "Upgradable 是否可升级（已安装且商店版本新于已安装版本）",
-                    "type": "boolean"
-                },
-                "version": {
-                    "description": "版本",
-                    "type": "string"
-                },
-                "volumes": {
-                    "description": "卷挂载建议",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreMount"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreApplyResult": {
-            "type": "object",
-            "properties": {
-                "applied_at": {
-                    "description": "落盘时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "compose": {
-                    "description": "渲染后的编排文件内容",
-                    "type": "string"
-                },
-                "edited": {
-                    "description": "编排文件是否被用户在向导中手工编辑",
-                    "type": "boolean"
-                },
-                "env_file": {
-                    "description": "明文变量文件路径（统一规范落盘位置）",
-                    "type": "string"
-                },
-                "example": {
-                    "description": "脱敏模板文件路径（.env.example）",
-                    "type": "string"
-                },
-                "executed": {
-                    "description": "是否执行了启动（docker compose up -d）",
-                    "type": "boolean"
-                },
-                "ident": {
-                    "description": "应用标识",
-                    "type": "string"
-                },
-                "logs": {
-                    "description": "安装日志（挂载准备 + 启动输出）",
-                    "type": "string"
-                },
-                "vars": {
-                    "description": "本次使用的变量（KEY=VALUE 列表）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "version": {
-                    "description": "应用版本",
-                    "type": "string"
-                },
-                "work_dir": {
-                    "description": "落盘工作目录",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreChannel": {
-            "type": "object",
-            "properties": {
-                "default": {
-                    "description": "是否缺省渠道（有且仅有一个）",
-                    "type": "boolean"
-                },
-                "description": {
-                    "description": "渠道说明",
-                    "type": "string"
-                },
-                "image": {
-                    "description": "该渠道对应的镜像（可引用 ${VAR} 安装参数）",
-                    "type": "string"
-                },
-                "label": {
-                    "description": "展示名（缺省取内置中文名）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "渠道名（stable / beta / dev）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreDatabase": {
-            "type": "object",
-            "properties": {
-                "env": {
-                    "description": "连接信息绑定的变量名（空槽位回退 DB_* 默认名）",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreDatabaseEnv"
-                        }
-                    ]
-                },
-                "name": {
-                    "description": "默认数据库名（空串表示取应用 ident）",
-                    "type": "string"
-                },
-                "required": {
-                    "description": "是否必须关联（false=可选，安装时勾选使用外部数据库才关联）",
-                    "type": "boolean"
-                },
-                "types": {
-                    "description": "可关联的实例类型（mysql / mariadb，视为同组兼容）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreDatabaseEnv": {
-            "type": "object",
-            "properties": {
-                "host": {
-                    "description": "数据库地址绑定的变量名（空=DB_HOST）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "数据库名绑定的变量名（空=DB_NAME）",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "密码绑定的变量名（空=DB_PASSWORD）",
-                    "type": "string"
-                },
-                "port": {
-                    "description": "端口绑定的变量名（空=DB_PORT）",
-                    "type": "string"
-                },
-                "user": {
-                    "description": "用户名绑定的变量名（空=DB_USER）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreDatabaseLink": {
-            "type": "object",
-            "properties": {
-                "from": {
-                    "description": "实例来源（local / remote）",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "注入的连接地址（DB_HOST 或绑定变量）",
-                    "type": "string"
-                },
-                "instance_id": {
-                    "description": "实例 ID",
-                    "type": "integer"
-                },
-                "instance_name": {
-                    "description": "实例名称",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "将创建的数据库名",
-                    "type": "string"
-                },
-                "port": {
-                    "description": "注入的端口（DB_PORT 或绑定变量）",
-                    "type": "integer"
-                },
-                "type": {
-                    "description": "实例类型（mysql / mariadb）",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "将创建的数据库用户名",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreInstallPlan": {
-            "type": "object",
-            "properties": {
-                "compose": {
-                    "description": "渲染后的编排文件内容",
-                    "type": "string"
-                },
-                "database": {
-                    "description": "Database 数据库关联概要（应用声明 [database] 且用户选择了实例时返回）",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreDatabaseLink"
-                        }
-                    ]
-                },
-                "edited": {
-                    "description": "返回的编排文件是否为用户手工编辑内容",
-                    "type": "boolean"
-                },
-                "env_content": {
-                    "description": "EnvContent 统一规范下 .env 的最终明文内容（含已有条目与注释，按合并结果展示）；\nExampleFile 脱敏模板路径（.env.example）。",
-                    "type": "string"
-                },
-                "env_file": {
-                    "description": "明文变量文件路径",
-                    "type": "string"
-                },
-                "env_written": {
-                    "description": "EnvWritten 本次真正写入 .env 的键（值未变化的不计入）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "example_file": {
-                    "description": "脱敏模板文件路径",
-                    "type": "string"
-                },
-                "ident": {
-                    "description": "应用标识",
-                    "type": "string"
-                },
-                "mounts": {
-                    "description": "安装前会准备权限的挂载目录",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreMountPlan"
-                    }
-                },
-                "vars": {
-                    "description": "本次使用的变量",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
-                },
-                "version": {
-                    "description": "应用版本",
-                    "type": "string"
-                },
-                "warnings": {
-                    "description": "安装前的警告提示",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreInstalledDetail": {
-            "type": "object",
-            "properties": {
-                "compose": {
-                    "description": "渲染后的编排文件内容",
-                    "type": "string"
-                },
-                "missing": {
-                    "description": "编排文件是否缺失（未生成或被删除）",
-                    "type": "boolean"
-                },
-                "record": {
-                    "description": "安装记录",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_store.Installed"
-                        }
-                    ]
-                },
-                "repo_raw_url": {
-                    "description": "RepoRawURL 应用描述文件在仓库中的可点开地址（认不出时为空串）。\n用于手工补编排文件时跳去仓库里对照原文，避免用户自己去翻仓库。",
-                    "type": "string"
-                },
-                "work_dir_abs": {
-                    "description": "WorkDirAbs 工作目录的绝对路径（record.work_dir 为相对路径，\n用于换算成文件管理路径 / 判断目录位置）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreMount": {
-            "type": "object",
-            "properties": {
-                "container": {
-                    "description": "容器内路径",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "宿主机路径",
-                    "type": "string"
-                },
-                "read_only": {
-                    "description": "是否只读",
-                    "type": "boolean"
-                },
-                "uid": {
-                    "description": "目标属主 uid（0=不调整）",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreMountPlan": {
-            "type": "object",
-            "properties": {
-                "dir": {
-                    "description": "实际处理的宿主机绝对路径",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "声明的挂载路径（原样展示）",
-                    "type": "string"
-                },
-                "uid": {
-                    "description": "目标属主 uid",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreOption": {
-            "type": "object",
-            "properties": {
-                "advanced": {
-                    "description": "是否高级参数",
-                    "type": "boolean"
-                },
-                "default": {
-                    "description": "默认值",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "字段说明",
-                    "type": "string"
-                },
-                "group": {
-                    "description": "参数分组",
-                    "type": "string"
-                },
-                "key": {
-                    "description": "提交键名",
-                    "type": "string"
-                },
-                "label": {
-                    "description": "表单标签",
-                    "type": "string"
-                },
-                "max": {
-                    "description": "数值上限",
-                    "type": "number"
-                },
-                "min": {
-                    "description": "数值下限",
-                    "type": "number"
-                },
-                "name": {
-                    "description": "变量名（展示用）",
-                    "type": "string"
-                },
-                "options": {
-                    "description": "枚举候选项",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_service_store.StoreOptionChoice"
-                    }
-                },
-                "pattern": {
-                    "description": "校验正则",
-                    "type": "string"
-                },
-                "placeholder": {
-                    "description": "占位提示",
-                    "type": "string"
-                },
-                "recommended": {
-                    "description": "推荐值",
-                    "type": "string"
-                },
-                "required": {
-                    "description": "是否必填",
-                    "type": "boolean"
-                },
-                "type": {
-                    "description": "控件类型",
-                    "type": "string"
-                },
-                "visible_when": {
-                    "description": "可见性依赖",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreOptionChoice": {
-            "type": "object",
-            "properties": {
-                "label": {
-                    "description": "展示名",
-                    "type": "string"
-                },
-                "value": {
-                    "description": "选项值",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreOverview": {
-            "type": "object",
-            "properties": {
-                "apps": {
-                    "description": "应用总数",
-                    "type": "integer"
-                },
-                "arch": {
-                    "description": "面板所在主机架构（前端「仅显示支持本机架构」用）",
-                    "type": "string"
-                },
-                "authors": {
-                    "description": "各作者 / 团队的应用数量（前端按作者筛选）",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "integer"
-                    }
-                },
-                "categories": {
-                    "description": "各分类应用数量",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "integer"
-                    }
-                },
-                "installed": {
-                    "description": "已安装应用数",
-                    "type": "integer"
-                },
-                "last_sync": {
-                    "description": "最近一次同步时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "repos": {
-                    "description": "仓库源总数",
-                    "type": "integer"
-                },
-                "sync_errors": {
-                    "description": "同步出错的仓库数量",
-                    "type": "integer"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StorePort": {
-            "type": "object",
-            "properties": {
-                "container": {
-                    "description": "容器内端口",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "宿主机端口",
-                    "type": "string"
-                },
-                "protocol": {
-                    "description": "协议（tcp / udp）",
-                    "type": "string"
-                }
-            }
-        },
-        "cnb_cool_liumou_site_GoPanel_internal_service_store.StoreUninstallResult": {
-            "type": "object",
-            "properties": {
-                "logs": {
-                    "description": "卸载执行输出（docker compose down 输出或动作预览）",
-                    "type": "string"
-                }
-            }
-        },
-        "internal_handler_certificate.payload": {
+        "certificate.payload": {
             "type": "object",
             "properties": {
                 "acme_email": {
@@ -11235,7 +9578,883 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_docker.CleanRequest": {
+        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem": {
+            "type": "object",
+            "properties": {
+                "param": {
+                    "description": "Param 参数名",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value 参数值",
+                    "type": "string"
+                }
+            }
+        },
+        "configsync.ConfigFileReloadRequest": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "description": "服务类型：nginx / openresty / caddy",
+                    "type": "string"
+                }
+            }
+        },
+        "configsync.ConfigFileSaveRequest": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "description": "文件内容",
+                    "type": "string"
+                },
+                "force": {
+                    "description": "跳过语法校验强制保存（校验命令不可用时使用）",
+                    "type": "boolean"
+                },
+                "kind": {
+                    "description": "服务类型：nginx / openresty / caddy",
+                    "type": "string"
+                },
+                "path": {
+                    "description": "配置文件绝对路径（必须位于该服务的生效配置目录内）",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "Target 落盘目标键（kind@run_mode[:container]，聚合视图使用）；\n非空时路径校验改为该目标的目录白名单，Kind 以目标的服务类型为准",
+                    "type": "string"
+                }
+            }
+        },
+        "crontab.CreateRequest": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "description": "执行命令",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "是否启用（缺省 true）",
+                    "type": "boolean"
+                },
+                "remark": {
+                    "description": "备注（创建时写入任务行上方注释）",
+                    "type": "string"
+                },
+                "schedule": {
+                    "description": "调度表达式（5 段或 @ 形式）",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "user 型=用户名；cron_d 型=/etc/cron.d 下的文件名；system 型忽略",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "来源类型：user / system / cron_d",
+                    "type": "string"
+                },
+                "user": {
+                    "description": "执行用户（system / cron_d 必填；user 型即 target）",
+                    "type": "string"
+                }
+            }
+        },
+        "crontab.UpdateRequest": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "description": "执行命令",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "是否启用",
+                    "type": "boolean"
+                },
+                "schedule": {
+                    "description": "调度表达式",
+                    "type": "string"
+                },
+                "user": {
+                    "description": "执行用户（system / cron_d 生效）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.BackupCreate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名（PG/MySQL 需要；Redis/MongoDB 可空=整实例）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.BackupRecover": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "file_name": {
+                    "description": "FileName 备份文件名（不含路径）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.ChangeDBPassword": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value 新密码",
+                    "type": "string"
+                }
+            }
+        },
+        "database.DBCheck": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address 地址",
+                    "type": "string"
+                },
+                "client_cert": {
+                    "description": "ClientCert 客户端证书 PEM",
+                    "type": "string"
+                },
+                "client_key": {
+                    "description": "ClientKey 客户端私钥 PEM",
+                    "type": "string"
+                },
+                "initial_db": {
+                    "description": "InitialDB 初始库",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 管理密码",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "Port 端口",
+                    "type": "integer"
+                },
+                "root_cert": {
+                    "description": "RootCert CA 证书 PEM",
+                    "type": "string"
+                },
+                "skip_verify": {
+                    "description": "SkipVerify 跳过证书校验",
+                    "type": "boolean"
+                },
+                "ssl": {
+                    "description": "SSL 启用 TLS",
+                    "type": "boolean"
+                },
+                "timeout": {
+                    "description": "Timeout 连接超时（秒）",
+                    "type": "integer"
+                },
+                "type": {
+                    "description": "Type 数据库类型",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 管理账号",
+                    "type": "string"
+                }
+            }
+        },
+        "database.DatabaseCreate": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address 地址（远程 IP/域名，local 时填容器名）",
+                    "type": "string"
+                },
+                "client_cert": {
+                    "description": "ClientCert 客户端证书 PEM",
+                    "type": "string"
+                },
+                "client_key": {
+                    "description": "ClientKey 客户端私钥 PEM",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "from": {
+                    "description": "From 来源（local=本机容器 remote=远程）",
+                    "type": "string"
+                },
+                "initial_db": {
+                    "description": "InitialDB 初始库（PG 默认 postgres，MongoDB 默认 admin）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 实例名称（唯一）",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 管理密码",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "Port 端口",
+                    "type": "integer"
+                },
+                "root_cert": {
+                    "description": "RootCert CA 证书 PEM",
+                    "type": "string"
+                },
+                "service_unit": {
+                    "description": "ServiceUnit 绑定的宿主机 systemd unit（host 来源时填写，如 mariadb.service）",
+                    "type": "string"
+                },
+                "skip_verify": {
+                    "description": "SkipVerify 跳过证书校验",
+                    "type": "boolean"
+                },
+                "ssl": {
+                    "description": "SSL 启用 TLS",
+                    "type": "boolean"
+                },
+                "timeout": {
+                    "description": "Timeout 连接超时（秒）",
+                    "type": "integer"
+                },
+                "type": {
+                    "description": "Type 数据库类型（mysql/mariadb/postgresql/redis/mongodb）",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 管理账号",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version 版本（展示用，可为空）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.DatabaseUpdate": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address 地址",
+                    "type": "string"
+                },
+                "client_cert": {
+                    "description": "ClientCert 客户端证书 PEM（留空沿用原值）",
+                    "type": "string"
+                },
+                "client_key": {
+                    "description": "ClientKey 客户端私钥 PEM（留空沿用原值）",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Id 实例 ID",
+                    "type": "integer"
+                },
+                "initial_db": {
+                    "description": "InitialDB 初始库",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 管理密码（留空沿用原值）",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "Port 端口",
+                    "type": "integer"
+                },
+                "root_cert": {
+                    "description": "RootCert CA 证书 PEM（留空沿用原值）",
+                    "type": "string"
+                },
+                "service_unit": {
+                    "description": "ServiceUnit 绑定的宿主机 systemd unit（host 来源时使用）",
+                    "type": "string"
+                },
+                "skip_verify": {
+                    "description": "SkipVerify 跳过证书校验",
+                    "type": "boolean"
+                },
+                "ssl": {
+                    "description": "SSL 启用 TLS",
+                    "type": "boolean"
+                },
+                "timeout": {
+                    "description": "Timeout 连接超时（秒）",
+                    "type": "integer"
+                },
+                "type": {
+                    "description": "Type 数据库类型",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 管理账号",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version 版本",
+                    "type": "string"
+                }
+            }
+        },
+        "database.HostAdopt": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "initial_db": {
+                    "description": "InitialDB 初始库（PostgreSQL 缺省 postgres）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 实例名称（空则取服务名）",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 管理密码（本机免密服务可留空）",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "Port 连接端口（空则自动探测/取默认端口）",
+                    "type": "integer"
+                },
+                "service": {
+                    "description": "Service 服务清单名（mysql/mariadb/postgresql/redis/valkey/mongodb）",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 管理账号（mysql/mariadb 缺省 root，postgresql 缺省 postgres，redis 缺省 default）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.HostServiceAction": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "Action 操作（start/stop/restart/reload/enable/disable）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MongodbBind": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 密码",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MongodbDBCreate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 账号密码",
+                    "type": "string"
+                },
+                "permission": {
+                    "description": "Permission 权限（dbOwner/read/readWrite/userAdmin）",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 绑定的账号",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MongodbDBDelete": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "force_delete": {
+                    "description": "ForceDelete 强制删除",
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "Id 记录 ID",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MongodbPassword": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 新密码",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MongodbPrivileges": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                },
+                "permission": {
+                    "description": "Permission 权限（dbOwner/read/readWrite/userAdmin）",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlDBCreate": {
+            "type": "object",
+            "properties": {
+                "collation": {
+                    "description": "Collation 排序规则",
+                    "type": "string"
+                },
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "format": {
+                    "description": "Format 字符集（utf8mb4 等）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 账号密码",
+                    "type": "string"
+                },
+                "permission": {
+                    "description": "Permission 账号可访问主机（%/localhost/逗号分隔）",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 同时创建的账号（可空）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlDBDelete": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "force_delete": {
+                    "description": "ForceDelete 强制删除（忽略关联检查）",
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "Id 记录 ID",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlGrantCreate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "db": {
+                    "description": "Db 被授权的库名",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host 主机",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlGrantDelete": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "db": {
+                    "description": "Db 库名",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host 主机",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlUserCreate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "dbs": {
+                    "description": "Dbs 初始授权的库列表（可空）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host 授权主机（%/localhost/IP）",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 密码",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlUserDelete": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host 主机",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlUserPassword": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host 主机",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 新密码",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlUserUpdate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host 当前主机",
+                    "type": "string"
+                },
+                "new_host": {
+                    "description": "NewHost 新主机",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.MysqlVariablesUpdate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "variables": {
+                    "description": "Variables 参数键值对列表",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem"
+                    }
+                }
+            }
+        },
+        "database.PostgresqlDBCreate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "format": {
+                    "description": "Format 编码（UTF8 等）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password 账号密码",
+                    "type": "string"
+                },
+                "super_user": {
+                    "description": "SuperUser 账号是否超级用户",
+                    "type": "boolean"
+                },
+                "username": {
+                    "description": "Username 同时创建的账号（可空）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.PostgresqlDBDelete": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "force_delete": {
+                    "description": "ForceDelete 强制删除",
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "Id 记录 ID",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.PostgresqlPrivileges": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description 描述",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 库名",
+                    "type": "string"
+                },
+                "super_user": {
+                    "description": "SuperUser 是否超级用户",
+                    "type": "boolean"
+                },
+                "username": {
+                    "description": "Username 用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "database.RedisConfUpdate": {
+            "type": "object",
+            "properties": {
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "maxclients": {
+                    "description": "Maxclients 最大客户端连接数",
+                    "type": "string"
+                },
+                "maxmemory": {
+                    "description": "Maxmemory 最大内存",
+                    "type": "string"
+                },
+                "timeout": {
+                    "description": "Timeout 连接超时（秒）",
+                    "type": "string"
+                }
+            }
+        },
+        "database.RedisPersistenceUpdate": {
+            "type": "object",
+            "properties": {
+                "appendfsync": {
+                    "description": "Appendfsync AOF 同步策略（always/everysec/no）",
+                    "type": "string"
+                },
+                "appendonly": {
+                    "description": "Appendonly 是否开启 AOF（yes/no）",
+                    "type": "string"
+                },
+                "database": {
+                    "description": "Database 所属实例名称",
+                    "type": "string"
+                },
+                "save": {
+                    "description": "Save RDB 快照规则（如 \"900 1 300 10\"）",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "Type 持久化类型（aof/rdb）",
+                    "type": "string"
+                }
+            }
+        },
+        "dnslink.RecordAddRequest": {
+            "type": "object",
+            "properties": {
+                "domain_id": {
+                    "description": "域名ID",
+                    "type": "integer"
+                },
+                "host": {
+                    "description": "主机记录",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "状态",
+                    "type": "string"
+                },
+                "ttl": {
+                    "description": "TTL（秒）",
+                    "type": "integer"
+                },
+                "type": {
+                    "description": "密钥类型",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "档位",
+                    "type": "string"
+                }
+            }
+        },
+        "dnslink.RecordEditRequest": {
+            "type": "object",
+            "properties": {
+                "ttl": {
+                    "description": "TTL（秒）",
+                    "type": "integer"
+                },
+                "value": {
+                    "description": "档位",
+                    "type": "string"
+                }
+            }
+        },
+        "docker.CleanRequest": {
             "type": "object",
             "properties": {
                 "ids": {
@@ -11247,7 +10466,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_docker.ComposeEnvSaveRequest": {
+        "docker.ComposeEnvSaveRequest": {
             "type": "object",
             "properties": {
                 "content": {
@@ -11260,7 +10479,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_docker.ComposeSaveRequest": {
+        "docker.ComposeSaveRequest": {
             "type": "object",
             "properties": {
                 "content": {
@@ -11277,7 +10496,43 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_docker.TerminalTicketRequest": {
+        "docker.DaemonConfig": {
+            "type": "object",
+            "properties": {
+                "cgroup-driver": {
+                    "description": "CgroupDriver cgroupfs / systemd",
+                    "type": "string"
+                },
+                "data-root": {
+                    "description": "DataRoot Docker 数据根目录",
+                    "type": "string"
+                },
+                "iptables": {
+                    "description": "Iptables 是否启用 iptables 规则自动配置",
+                    "type": "boolean"
+                },
+                "live-restore": {
+                    "description": "LiveRestore 守护进程崩溃时保留运行容器",
+                    "type": "boolean"
+                },
+                "log-max-file": {
+                    "description": "LogMaxFile 日志保留份数",
+                    "type": "integer"
+                },
+                "log-max-size": {
+                    "description": "LogMaxSize 日志单文件大小（如 \"10m\"）",
+                    "type": "string"
+                },
+                "registry-mirrors": {
+                    "description": "RegistryMirrors 镜像加速 URL 列表",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "docker.TerminalTicketRequest": {
             "type": "object",
             "properties": {
                 "container": {
@@ -11286,7 +10541,450 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_proxy.payload": {
+        "docker.daemonRestartRequest": {
+            "type": "object",
+            "properties": {
+                "confirm": {
+                    "description": "Confirm 用户逐字输入的确认文案（必须为「确认重启」）",
+                    "type": "string"
+                }
+            }
+        },
+        "file.ChmodRequest": {
+            "type": "object",
+            "required": [
+                "mode",
+                "paths"
+            ],
+            "properties": {
+                "mode": {
+                    "description": "模式",
+                    "type": "string"
+                },
+                "paths": {
+                    "description": "路径配置",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "recursive": {
+                    "description": "是否递归",
+                    "type": "boolean"
+                }
+            }
+        },
+        "file.CompressRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "paths"
+            ],
+            "properties": {
+                "format": {
+                    "description": "格式",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "paths": {
+                    "description": "路径配置",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "target": {
+                    "description": "目标",
+                    "type": "string"
+                }
+            }
+        },
+        "file.CreateRequest": {
+            "type": "object",
+            "required": [
+                "path"
+            ],
+            "properties": {
+                "path": {
+                    "description": "路径",
+                    "type": "string"
+                }
+            }
+        },
+        "file.DeleteRequest": {
+            "type": "object",
+            "required": [
+                "paths"
+            ],
+            "properties": {
+                "paths": {
+                    "description": "路径配置",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "file.ExtractRequest": {
+            "type": "object",
+            "required": [
+                "path"
+            ],
+            "properties": {
+                "path": {
+                    "description": "路径",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "目标",
+                    "type": "string"
+                }
+            }
+        },
+        "file.MkdirRequest": {
+            "type": "object",
+            "required": [
+                "path"
+            ],
+            "properties": {
+                "path": {
+                    "description": "路径",
+                    "type": "string"
+                }
+            }
+        },
+        "file.RenameRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "path"
+            ],
+            "properties": {
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "path": {
+                    "description": "路径",
+                    "type": "string"
+                }
+            }
+        },
+        "file.TransferRequest": {
+            "type": "object",
+            "required": [
+                "paths"
+            ],
+            "properties": {
+                "overwrite": {
+                    "description": "是否覆盖",
+                    "type": "boolean"
+                },
+                "paths": {
+                    "description": "路径配置",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "target": {
+                    "description": "目标",
+                    "type": "string"
+                }
+            }
+        },
+        "file.WriteRequest": {
+            "type": "object",
+            "required": [
+                "path"
+            ],
+            "properties": {
+                "content": {
+                    "description": "配置内容",
+                    "type": "string"
+                },
+                "path": {
+                    "description": "路径",
+                    "type": "string"
+                }
+            }
+        },
+        "firewall.PortForward": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "description": "转发后端 iptables / nftables",
+                    "type": "string"
+                },
+                "dst_ip": {
+                    "description": "目标地址，127.0.0.1 表示本机",
+                    "type": "string"
+                },
+                "dst_port": {
+                    "description": "目标端口",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "规则标识（nftables 句柄 / iptables 规则定位）",
+                    "type": "string"
+                },
+                "in_iface": {
+                    "description": "入口网卡（空表示所有网卡）",
+                    "type": "string"
+                },
+                "local": {
+                    "description": "是否转发到本机（REDIRECT / redirect）",
+                    "type": "boolean"
+                },
+                "protocol": {
+                    "description": "协议 tcp / udp",
+                    "type": "string"
+                },
+                "raw": {
+                    "description": "原始规则文本，便于排障",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "src_port": {
+                    "description": "本机入口端口（被转发的端口）",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "生效状态 active / missing",
+                    "type": "string"
+                }
+            }
+        },
+        "firewall.PortForwardOption": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "description": "转发后端 iptables / nftables，空=自动探测",
+                    "type": "string"
+                },
+                "dst_ip": {
+                    "description": "目标地址，127.0.0.1 或空表示本机",
+                    "type": "string"
+                },
+                "dst_port": {
+                    "description": "目标端口",
+                    "type": "string"
+                },
+                "in_iface": {
+                    "description": "入口网卡，可选",
+                    "type": "string"
+                },
+                "protocol": {
+                    "description": "协议 tcp / udp",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注，可选",
+                    "type": "string"
+                },
+                "src_port": {
+                    "description": "本机入口端口",
+                    "type": "string"
+                }
+            }
+        },
+        "firewall.Rule": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "allow / deny / reject",
+                    "type": "string"
+                },
+                "backend": {
+                    "description": "所属实现",
+                    "type": "string"
+                },
+                "dest": {
+                    "description": "目标地址 / CIDR（出站规则常用）",
+                    "type": "string"
+                },
+                "direction": {
+                    "description": "in / out",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "规则标识（各实现原生编号/句柄）",
+                    "type": "string"
+                },
+                "permanent": {
+                    "description": "是否为永久规则（firewalld）",
+                    "type": "boolean"
+                },
+                "port": {
+                    "description": "端口或端口范围，如 80 或 8000-8100",
+                    "type": "string"
+                },
+                "protocol": {
+                    "description": "tcp / udp / all(空)",
+                    "type": "string"
+                },
+                "raw": {
+                    "description": "原始规则文本，便于排障",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注（部分实现支持）",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "来源地址 / CIDR",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status 生效状态 active（已生效）/ configured（已配置未生效）。\n规则可能只落在持久化配置里而未进入内核，或防火墙本身没启用。",
+                    "type": "string"
+                },
+                "status_note": {
+                    "description": "StatusNote 生效状态说明（为什么算这个状态）",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "原始目标（iptables 的 -j：ACCEPT / DROP / 自定义链 / MASQUERADE 等）",
+                    "type": "string"
+                },
+                "zone": {
+                    "description": "区域 / 表链（firewalld 为区域名，iptables 为「表/链」，如 filter/INPUT）",
+                    "type": "string"
+                }
+            }
+        },
+        "firewall.RuleCheckResult": {
+            "type": "object",
+            "properties": {
+                "healthy": {
+                    "description": "是否未发现任何问题",
+                    "type": "boolean"
+                },
+                "issues": {
+                    "description": "问题列表（空表示未发现问题）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/firewall.RuleIssue"
+                    }
+                },
+                "total": {
+                    "description": "参与体检的规则条数",
+                    "type": "integer"
+                }
+            }
+        },
+        "firewall.RuleIssue": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "问题类型",
+                    "type": "string"
+                },
+                "detail": {
+                    "description": "问题说明（为什么算问题）",
+                    "type": "string"
+                },
+                "level": {
+                    "description": "级别 warning / info",
+                    "type": "string"
+                },
+                "rules": {
+                    "description": "相关规则（便于前端对照处理）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/firewall.Rule"
+                    }
+                },
+                "suggestion": {
+                    "description": "建议处理方式",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "问题标题",
+                    "type": "string"
+                }
+            }
+        },
+        "hostnode.CreateInput": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "形如 http://10.0.0.2:12395",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "token": {
+                    "description": "节点令牌（必填；落库前加密）",
+                    "type": "string"
+                }
+            }
+        },
+        "hostnode.UpdateInput": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "形如 http://10.0.0.2:12395",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "token": {
+                    "description": "节点令牌（留空=不修改）",
+                    "type": "string"
+                }
+            }
+        },
+        "proxy.BindItem": {
+            "type": "object",
+            "properties": {
+                "backup": {
+                    "description": "备份路径",
+                    "type": "string"
+                },
+                "upstream_id": {
+                    "description": "上游ID",
+                    "type": "integer"
+                },
+                "weight": {
+                    "description": "权重",
+                    "type": "integer"
+                }
+            }
+        },
+        "proxy.SiteAuthUser": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "description": "密码（落库前已加密；内存中临时持有明文用于哈希）",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "proxy.payload": {
             "type": "object",
             "properties": {
                 "auth_enabled": {
@@ -11308,12 +11006,20 @@ const docTemplate = `{
                     "description": "授权用户行（密码明文，落库前由服务端加密；编辑留空表示沿用原密码）",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_proxy.SiteAuthUser"
+                        "$ref": "#/definitions/proxy.SiteAuthUser"
                     }
+                },
+                "conf_file": {
+                    "description": "---- 站点配置落盘（部署目标记录，Apply 动作写入）----",
+                    "type": "string"
                 },
                 "created": {
                     "description": "创建时间（Unix 秒）",
                     "type": "integer"
+                },
+                "deploy_target": {
+                    "description": "落盘目标键（webserver Target.Key()，如 nginx@native / openresty@docker:openresty）",
+                    "type": "string"
                 },
                 "domain": {
                     "description": "检测域名",
@@ -11399,12 +11105,769 @@ const docTemplate = `{
                     "description": "上游节点绑定列表（节点地址/权重/优先级）",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_proxy.BindItem"
+                        "$ref": "#/definitions/proxy.BindItem"
                     }
                 }
             }
         },
-        "internal_handler_settings.apiKeyUpsertForm": {
+        "proxyserverdata.ConfigApplyRequest": {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "description": "Target 落盘目标键（webserver.Target.Key()，如 nginx@native / openresty@docker:openresty）",
+                    "type": "string"
+                }
+            }
+        },
+        "proxyserverdata.SaveDefaultRequest": {
+            "type": "object",
+            "properties": {
+                "server": {
+                    "description": "nginx / openresty / caddy / 空（清除自定义，恢复自动）",
+                    "type": "string"
+                }
+            }
+        },
+        "response.Body": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "状态码（与 HTTP 状态码一致）",
+                    "type": "integer",
+                    "example": 200
+                },
+                "data": {
+                    "description": "数据"
+                },
+                "message": {
+                    "description": "消息",
+                    "type": "string"
+                },
+                "request_id": {
+                    "description": "请求追踪 ID",
+                    "type": "string"
+                },
+                "timestamp": {
+                    "description": "服务器时间戳（毫秒）",
+                    "type": "integer"
+                }
+            }
+        },
+        "response.ListData": {
+            "type": "object",
+            "properties": {
+                "list": {
+                    "description": "List 当前页记录列表"
+                },
+                "page": {
+                    "description": "Page 当前页码（从 1 起）",
+                    "type": "integer"
+                },
+                "size": {
+                    "description": "Size 每页条数",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "Total 符合条件的总记录数",
+                    "type": "integer"
+                }
+            }
+        },
+        "response.ListEnvelope": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code 业务状态码（与 HTTP 状态码一致）",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "Data 分页列表数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/response.ListData"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "Message 提示消息",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreAppView": {
+            "type": "object",
+            "properties": {
+                "arch": {
+                    "description": "逗号包围的支持架构（,amd64,arm64,；空=不限）",
+                    "type": "string"
+                },
+                "arch_list": {
+                    "description": "支持的 CPU 架构（空表示不限）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "author": {
+                    "description": "作者",
+                    "type": "string"
+                },
+                "author_url": {
+                    "description": "作者 / 团队主页（可选，卡片上可点击）",
+                    "type": "string"
+                },
+                "category": {
+                    "description": "分类",
+                    "type": "string"
+                },
+                "channel": {
+                    "description": "缺省版本类型（stable / beta / dev）",
+                    "type": "string"
+                },
+                "channel_label": {
+                    "description": "缺省版本类型展示名（稳定版 / 测试版 / 开发版）",
+                    "type": "string"
+                },
+                "channel_list": {
+                    "description": "可选版本类型（安装时选择）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreChannel"
+                    }
+                },
+                "channels": {
+                    "description": "逗号包围的可用版本类型（,stable,beta,）",
+                    "type": "string"
+                },
+                "database": {
+                    "description": "Database 数据库关联声明（nil 表示该应用无需数据库；json name 为空时默认取 ident）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StoreDatabase"
+                        }
+                    ]
+                },
+                "description": {
+                    "description": "描述",
+                    "type": "string"
+                },
+                "homepage": {
+                    "description": "主页",
+                    "type": "string"
+                },
+                "icon": {
+                    "description": "图标",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "ident": {
+                    "description": "应用唯一标识",
+                    "type": "string"
+                },
+                "install_plan": {
+                    "description": "安装动作预览（面板原生步骤，无脚本）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "installed": {
+                    "description": "是否已安装",
+                    "type": "boolean"
+                },
+                "license": {
+                    "description": "协议",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "options": {
+                    "description": "动态参数定义",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreOption"
+                    }
+                },
+                "ports": {
+                    "description": "端口暴露建议",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StorePort"
+                    }
+                },
+                "project_author": {
+                    "description": "展示用作者 / 团队名称（取 app.toml 的 author）",
+                    "type": "string"
+                },
+                "project_author_url": {
+                    "description": "展示用作者 / 团队主页（认不出时为空串）",
+                    "type": "string"
+                },
+                "project_url": {
+                    "description": "展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）",
+                    "type": "string"
+                },
+                "repo_key": {
+                    "description": "仓库源主键",
+                    "type": "string"
+                },
+                "repository": {
+                    "description": "仓库",
+                    "type": "string"
+                },
+                "requires": {
+                    "description": "逗号分隔",
+                    "type": "string"
+                },
+                "schema_ok": {
+                    "description": "描述文件的 schema 是否匹配",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "description": "简介",
+                    "type": "string"
+                },
+                "tags": {
+                    "description": "逗号分隔",
+                    "type": "string"
+                },
+                "updated_at": {
+                    "description": "应用最后更新时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "upgradable": {
+                    "description": "Upgradable 是否可升级（已安装且商店版本新于已安装版本）",
+                    "type": "boolean"
+                },
+                "version": {
+                    "description": "版本",
+                    "type": "string"
+                },
+                "volumes": {
+                    "description": "卷挂载建议",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreMount"
+                    }
+                }
+            }
+        },
+        "service.StoreApplyResult": {
+            "type": "object",
+            "properties": {
+                "applied_at": {
+                    "description": "落盘时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "compose": {
+                    "description": "渲染后的编排文件内容",
+                    "type": "string"
+                },
+                "edited": {
+                    "description": "编排文件是否被用户在向导中手工编辑",
+                    "type": "boolean"
+                },
+                "env_file": {
+                    "description": "明文变量文件路径（统一规范落盘位置）",
+                    "type": "string"
+                },
+                "example": {
+                    "description": "脱敏模板文件路径（.env.example）",
+                    "type": "string"
+                },
+                "executed": {
+                    "description": "是否执行了启动（docker compose up -d）",
+                    "type": "boolean"
+                },
+                "ident": {
+                    "description": "应用标识",
+                    "type": "string"
+                },
+                "logs": {
+                    "description": "安装日志（挂载准备 + 启动输出）",
+                    "type": "string"
+                },
+                "vars": {
+                    "description": "本次使用的变量（KEY=VALUE 列表）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "description": "应用版本",
+                    "type": "string"
+                },
+                "work_dir": {
+                    "description": "落盘工作目录",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreChannel": {
+            "type": "object",
+            "properties": {
+                "default": {
+                    "description": "是否缺省渠道（有且仅有一个）",
+                    "type": "boolean"
+                },
+                "description": {
+                    "description": "渠道说明",
+                    "type": "string"
+                },
+                "image": {
+                    "description": "该渠道对应的镜像（可引用 ${VAR} 安装参数）",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "展示名（缺省取内置中文名）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "渠道名（stable / beta / dev）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreDatabase": {
+            "type": "object",
+            "properties": {
+                "env": {
+                    "description": "连接信息绑定的变量名（空槽位回退 DB_* 默认名）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StoreDatabaseEnv"
+                        }
+                    ]
+                },
+                "name": {
+                    "description": "默认数据库名（空串表示取应用 ident）",
+                    "type": "string"
+                },
+                "required": {
+                    "description": "是否必须关联（false=可选，安装时勾选使用外部数据库才关联）",
+                    "type": "boolean"
+                },
+                "types": {
+                    "description": "可关联的实例类型（mysql / mariadb，视为同组兼容）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "service.StoreDatabaseEnv": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "description": "数据库地址绑定的变量名（空=DB_HOST）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "数据库名绑定的变量名（空=DB_NAME）",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "密码绑定的变量名（空=DB_PASSWORD）",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "端口绑定的变量名（空=DB_PORT）",
+                    "type": "string"
+                },
+                "user": {
+                    "description": "用户名绑定的变量名（空=DB_USER）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreDatabaseLink": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "description": "实例来源（local / remote）",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "注入的连接地址（DB_HOST 或绑定变量）",
+                    "type": "string"
+                },
+                "instance_id": {
+                    "description": "实例 ID",
+                    "type": "integer"
+                },
+                "instance_name": {
+                    "description": "实例名称",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "将创建的数据库名",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "注入的端口（DB_PORT 或绑定变量）",
+                    "type": "integer"
+                },
+                "type": {
+                    "description": "实例类型（mysql / mariadb）",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "将创建的数据库用户名",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreInstallPlan": {
+            "type": "object",
+            "properties": {
+                "compose": {
+                    "description": "渲染后的编排文件内容",
+                    "type": "string"
+                },
+                "database": {
+                    "description": "Database 数据库关联概要（应用声明 [database] 且用户选择了实例时返回）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StoreDatabaseLink"
+                        }
+                    ]
+                },
+                "edited": {
+                    "description": "返回的编排文件是否为用户手工编辑内容",
+                    "type": "boolean"
+                },
+                "env_content": {
+                    "description": "EnvContent 统一规范下 .env 的最终明文内容（含已有条目与注释，按合并结果展示）；\nExampleFile 脱敏模板路径（.env.example）。",
+                    "type": "string"
+                },
+                "env_file": {
+                    "description": "明文变量文件路径",
+                    "type": "string"
+                },
+                "env_written": {
+                    "description": "EnvWritten 本次真正写入 .env 的键（值未变化的不计入）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "example_file": {
+                    "description": "脱敏模板文件路径",
+                    "type": "string"
+                },
+                "ident": {
+                    "description": "应用标识",
+                    "type": "string"
+                },
+                "mounts": {
+                    "description": "安装前会准备权限的挂载目录",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreMountPlan"
+                    }
+                },
+                "vars": {
+                    "description": "本次使用的变量",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "description": "应用版本",
+                    "type": "string"
+                },
+                "warnings": {
+                    "description": "安装前的警告提示",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "service.StoreInstalledDetail": {
+            "type": "object",
+            "properties": {
+                "compose": {
+                    "description": "渲染后的编排文件内容",
+                    "type": "string"
+                },
+                "missing": {
+                    "description": "编排文件是否缺失（未生成或被删除）",
+                    "type": "boolean"
+                },
+                "record": {
+                    "description": "安装记录",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/store.Installed"
+                        }
+                    ]
+                },
+                "repo_raw_url": {
+                    "description": "RepoRawURL 应用描述文件在仓库中的可点开地址（认不出时为空串）。\n用于手工补编排文件时跳去仓库里对照原文，避免用户自己去翻仓库。",
+                    "type": "string"
+                },
+                "work_dir_abs": {
+                    "description": "WorkDirAbs 工作目录的绝对路径（record.work_dir 为相对路径，\n用于换算成文件管理路径 / 判断目录位置）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreMount": {
+            "type": "object",
+            "properties": {
+                "container": {
+                    "description": "容器内路径",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "宿主机路径",
+                    "type": "string"
+                },
+                "read_only": {
+                    "description": "是否只读",
+                    "type": "boolean"
+                },
+                "uid": {
+                    "description": "目标属主 uid（0=不调整）",
+                    "type": "integer"
+                }
+            }
+        },
+        "service.StoreMountPlan": {
+            "type": "object",
+            "properties": {
+                "dir": {
+                    "description": "实际处理的宿主机绝对路径",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "声明的挂载路径（原样展示）",
+                    "type": "string"
+                },
+                "uid": {
+                    "description": "目标属主 uid",
+                    "type": "integer"
+                }
+            }
+        },
+        "service.StoreOption": {
+            "type": "object",
+            "properties": {
+                "advanced": {
+                    "description": "是否高级参数",
+                    "type": "boolean"
+                },
+                "default": {
+                    "description": "默认值",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "字段说明",
+                    "type": "string"
+                },
+                "group": {
+                    "description": "参数分组",
+                    "type": "string"
+                },
+                "key": {
+                    "description": "提交键名",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "表单标签",
+                    "type": "string"
+                },
+                "max": {
+                    "description": "数值上限",
+                    "type": "number"
+                },
+                "min": {
+                    "description": "数值下限",
+                    "type": "number"
+                },
+                "name": {
+                    "description": "变量名（展示用）",
+                    "type": "string"
+                },
+                "options": {
+                    "description": "枚举候选项",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreOptionChoice"
+                    }
+                },
+                "pattern": {
+                    "description": "校验正则",
+                    "type": "string"
+                },
+                "placeholder": {
+                    "description": "占位提示",
+                    "type": "string"
+                },
+                "recommended": {
+                    "description": "推荐值",
+                    "type": "string"
+                },
+                "required": {
+                    "description": "是否必填",
+                    "type": "boolean"
+                },
+                "type": {
+                    "description": "控件类型",
+                    "type": "string"
+                },
+                "visible_when": {
+                    "description": "可见性依赖",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreOptionChoice": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "description": "展示名",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "选项值",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreOverview": {
+            "type": "object",
+            "properties": {
+                "apps": {
+                    "description": "应用总数",
+                    "type": "integer"
+                },
+                "arch": {
+                    "description": "面板所在主机架构（前端「仅显示支持本机架构」用）",
+                    "type": "string"
+                },
+                "authors": {
+                    "description": "各作者 / 团队的应用数量（前端按作者筛选）",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "categories": {
+                    "description": "各分类应用数量",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "installed": {
+                    "description": "已安装应用数",
+                    "type": "integer"
+                },
+                "last_sync": {
+                    "description": "最近一次同步时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "repos": {
+                    "description": "仓库源总数",
+                    "type": "integer"
+                },
+                "sync_errors": {
+                    "description": "同步出错的仓库数量",
+                    "type": "integer"
+                }
+            }
+        },
+        "service.StorePort": {
+            "type": "object",
+            "properties": {
+                "container": {
+                    "description": "容器内端口",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "宿主机端口",
+                    "type": "string"
+                },
+                "protocol": {
+                    "description": "协议（tcp / udp）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreUninstallResult": {
+            "type": "object",
+            "properties": {
+                "logs": {
+                    "description": "卸载执行输出（docker compose down 输出或动作预览）",
+                    "type": "string"
+                }
+            }
+        },
+        "settings.LoginBgSaveRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled 是否启用自定义登录背景",
+                    "type": "boolean"
+                },
+                "mask": {
+                    "description": "Mask 遮罩浓度（0-100）",
+                    "type": "integer"
+                },
+                "source": {
+                    "description": "Source 背景来源：url=外链 / upload=本地上传",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "URL source=url 时的图片地址（http/https 或站内绝对路径）",
+                    "type": "string"
+                }
+            }
+        },
+        "settings.SaveRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled 是否启用自定义 DNS",
+                    "type": "boolean"
+                },
+                "servers": {
+                    "description": "Servers DNS 服务器地址列表（仅 IPv4）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "settings.TestRequest": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "description": "Domain 检测解析的目标域名，留空默认 www.baidu.com",
+                    "type": "string"
+                },
+                "servers": {
+                    "description": "Servers 待检测的 DNS 服务器地址列表（IPv4，最多 5 个）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "settings.apiKeyUpsertForm": {
             "type": "object",
             "properties": {
                 "enabled": {
@@ -11428,7 +11891,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_setup.adminRequest": {
+        "setup.adminRequest": {
             "type": "object",
             "required": [
                 "admin_pass",
@@ -11445,7 +11908,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_setup.adminResponse": {
+        "setup.adminResponse": {
             "type": "object",
             "properties": {
                 "entranceToken": {
@@ -11462,7 +11925,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_setup.progressResponse": {
+        "setup.progressResponse": {
             "type": "object",
             "properties": {
                 "Finished": {
@@ -11479,7 +11942,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler_setup.setupStateResponse": {
+        "setup.setupStateResponse": {
             "type": "object",
             "properties": {
                 "installed": {
@@ -11487,26 +11950,363 @@ const docTemplate = `{
                     "type": "boolean"
                 }
             }
-        }
-    },
-    "securityDefinitions": {
-        "BearerAuth": {
-            "description": "登录后获取的 Token，格式：Bearer {token}",
-            "type": "apiKey",
-            "name": "Authorization",
-            "in": "header"
+        },
+        "ssh.CreatePrivateKeyRequest": {
+            "type": "object",
+            "properties": {
+                "bits": {
+                    "description": "RSA 2048~8192、ECDSA 256/384/521",
+                    "type": "integer"
+                },
+                "comment": {
+                    "description": "公钥注释",
+                    "type": "string"
+                },
+                "install_public_key": {
+                    "description": "创建后同步把公钥追加进 authorized_keys",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "私钥文件名（留空自动命名 id_\u003ctype\u003e）",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "ed25519 / rsa / ecdsa（默认 ed25519）",
+                    "type": "string"
+                },
+                "user": {
+                    "description": "目标用户（默认 root）",
+                    "type": "string"
+                }
+            }
+        },
+        "ssh.GuardianEnableRequest": {
+            "type": "object",
+            "properties": {
+                "interval": {
+                    "description": "检测间隔（秒），\u003c=0 时取默认值 180",
+                    "type": "integer"
+                }
+            }
+        },
+        "ssl.RenewSettings": {
+            "type": "object",
+            "properties": {
+                "before_days": {
+                    "description": "BeforeDays 主续签节点：3 或 7",
+                    "type": "integer"
+                },
+                "enabled": {
+                    "description": "Enabled 是否启用自动续签",
+                    "type": "boolean"
+                },
+                "interval_minutes": {
+                    "description": "IntervalMinutes 调度检查周期（分钟，默认 60）",
+                    "type": "integer"
+                },
+                "retry_enabled": {
+                    "description": "RetryEnabled 是否启用第二节点兜底重试（BeforeDays=7 时默认开启）",
+                    "type": "boolean"
+                },
+                "updated_at": {
+                    "description": "UpdatedAt 最近一次修改时间（Unix 秒）",
+                    "type": "integer"
+                }
+            }
+        },
+        "store.Installed": {
+            "type": "object",
+            "properties": {
+                "app_name": {
+                    "description": "应用名",
+                    "type": "string"
+                },
+                "env_file": {
+                    "description": "环境文件",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "ident": {
+                    "description": "标识",
+                    "type": "string"
+                },
+                "installed_at": {
+                    "description": "安装时间",
+                    "type": "integer"
+                },
+                "installed_by": {
+                    "description": "安装者",
+                    "type": "string"
+                },
+                "logs": {
+                    "description": "日志",
+                    "type": "string"
+                },
+                "repo_key": {
+                    "description": "仓库键",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "installed / failed",
+                    "type": "string"
+                },
+                "vars": {
+                    "description": "换行分隔的 KEY=VALUE",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "版本",
+                    "type": "string"
+                },
+                "work_dir": {
+                    "description": "工作目录",
+                    "type": "string"
+                }
+            }
+        },
+        "store.InstalledView": {
+            "type": "object",
+            "properties": {
+                "app_name": {
+                    "description": "应用名",
+                    "type": "string"
+                },
+                "env_file": {
+                    "description": "变量文件",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "ident": {
+                    "description": "应用标识",
+                    "type": "string"
+                },
+                "installed_at": {
+                    "description": "安装时间",
+                    "type": "integer"
+                },
+                "installed_by": {
+                    "description": "执行人",
+                    "type": "string"
+                },
+                "logs": {
+                    "description": "安装日志",
+                    "type": "string"
+                },
+                "repo_key": {
+                    "description": "所属仓库键",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "安装状态",
+                    "type": "string"
+                },
+                "vars": {
+                    "description": "变量（KEY=VALUE 换行分隔）",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "版本",
+                    "type": "string"
+                },
+                "work_dir": {
+                    "description": "工作目录",
+                    "type": "string"
+                }
+            }
+        },
+        "store.RepoView": {
+            "type": "object",
+            "properties": {
+                "app_count": {
+                    "description": "最近同步应用数量",
+                    "type": "integer"
+                },
+                "branch": {
+                    "description": "远端分支",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "描述",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "1=启用 0=停用",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "last_sync_at": {
+                    "description": "最近同步时间",
+                    "type": "integer"
+                },
+                "last_sync_error": {
+                    "description": "同步错误",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "official": {
+                    "description": "1=中心商店",
+                    "type": "string"
+                },
+                "priority": {
+                    "description": "排序",
+                    "type": "integer"
+                },
+                "url": {
+                    "description": "仓库地址",
+                    "type": "string"
+                }
+            }
+        },
+        "upstream.Node": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "节点地址（IP 或域名）",
+                    "type": "string"
+                },
+                "backup": {
+                    "description": "是否备用节点（on/off）",
+                    "type": "string"
+                },
+                "fail_timeout": {
+                    "description": "失败超时时间（秒）",
+                    "type": "integer"
+                },
+                "id": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "last_check_at": {
+                    "description": "最近健康检查时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "max_fails": {
+                    "description": "最大失败次数",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "节点名称",
+                    "type": "string"
+                },
+                "online": {
+                    "description": "在线状态（on/off/unknown）",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "节点端口",
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "状态（enabled/disabled）",
+                    "type": "string"
+                },
+                "upstream_id": {
+                    "description": "所属上游组ID",
+                    "type": "integer"
+                },
+                "weight": {
+                    "description": "权重",
+                    "type": "integer"
+                }
+            }
+        },
+        "upstream.Upstream": {
+            "type": "object",
+            "properties": {
+                "created": {
+                    "description": "创建时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "fail_timeout": {
+                    "description": "失败超时时间（秒）",
+                    "type": "integer"
+                },
+                "health_check": {
+                    "description": "是否启用健康检查（on/off）",
+                    "type": "string"
+                },
+                "health_path": {
+                    "description": "健康检查路径",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "last_check_at": {
+                    "description": "最近健康检查时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "max_fails": {
+                    "description": "最大失败次数",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "上游组名称",
+                    "type": "string"
+                },
+                "online": {
+                    "description": "整体在线状态（on/off/unknown）",
+                    "type": "string"
+                },
+                "protocol": {
+                    "description": "后端协议（http/https/grpc/tcp）",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "状态（enabled/disabled）",
+                    "type": "string"
+                },
+                "updated": {
+                    "description": "更新时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "weight": {
+                    "description": "默认权重",
+                    "type": "integer"
+                }
+            }
+        },
+        "user.PasswordChangeRequest": {
+            "type": "object",
+            "properties": {
+                "new_pass": {
+                    "description": "新密码（SM2 密文）",
+                    "type": "string"
+                },
+                "old_pass": {
+                    "description": "原密码（SM2 密文）",
+                    "type": "string"
+                }
+            }
         }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "5.2.11",
-	Host:             "localhost:12395",
-	BasePath:         "/",
-	Schemes:          []string{"http", "https"},
-	Title:            "GoPanel API Documentation",
-	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
+	Version:          "",
+	Host:             "",
+	BasePath:         "",
+	Schemes:          []string{},
+	Title:            "",
+	Description:      "",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

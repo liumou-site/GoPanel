@@ -75,6 +75,9 @@ const BastionTerminal = lazy(() => import("@/views/Bastion/Terminal"));
 // ==================== Docker 容器 Web 终端（新标签页全屏，一次性票据鉴权） ====================
 const DockerTerminal = lazy(() => import("@/views/Docker/Terminal"));
 
+// ==================== 宿主机 Web 终端（新标签页全屏，一次性票据鉴权） ====================
+const HostTerminal = lazy(() => import("@/views/SSH/Terminal"));
+
 // ==================== error ====================
 const Error403 = lazy(() => import("@/views/Error/Error403"));
 const Error404 = lazy(() => import("@/views/Error/Error404"));
@@ -100,6 +103,7 @@ export default function AppRouter() {
     { path: "/captcha", element: lazyEl(CaptchaDefault) },
     { path: "/bastion/terminal/:id", element: lazyEl(BastionTerminal) },
     { path: "/docker/terminal/:id", element: lazyEl(DockerTerminal) },
+    { path: "/ssh/terminal", element: lazyEl(HostTerminal) },
     { path: "/error/403", element: lazyEl(Error403) },
     { path: "/error/404", element: lazyEl(Error404) },
     { path: "/error/500", element: lazyEl(Error500) },

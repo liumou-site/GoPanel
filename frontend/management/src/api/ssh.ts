@@ -26,6 +26,7 @@ import type {
   SSHPrivateKeyCreateResult,
   SSHPrivateKeyDetailResult,
   SSHPrivateKeyListResult,
+  SSHHostTerminalTicket,
   SSHRootLogin,
   SSHStatusResult,
   SSHWhitelist,
@@ -221,5 +222,13 @@ export function getSSHGuardianLogs(lines = 100) {
     url: "/ssh/guardian/logs",
     method: "GET",
     params: { lines },
+  });
+}
+
+/** 签发宿主机 Web 终端一次性票据（面板直接 fork PTY，不依赖 SSH 服务） */
+export function createHostTerminalTicket() {
+  return request<SSHHostTerminalTicket>({
+    url: "/ssh/terminal_ticket",
+    method: "POST",
   });
 }

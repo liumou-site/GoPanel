@@ -237,3 +237,11 @@ export interface SSHGuardianStatus {
   /** 检测间隔（秒） */
   interval: number;
 }
+
+/** 宿主机 Web 终端一次性票据 */
+export interface SSHHostTerminalTicket {
+  /** 一次性连接票据（60 秒有效） */
+  ticket: string;
+  /** 票据过期时间（Unix 秒级时间戳） */
+  expires_at: number;
+}

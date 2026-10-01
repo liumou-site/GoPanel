@@ -55,9 +55,9 @@ export default function ProxyToolbar({
           onChange={(v) => onFiltersChange({ ...filters, type: v })}
           style={{ width: 140 }}
           allowClear
-          options={Object.entries(siteTypeMap).map(([value, label]) => ({
+          options={Object.entries(siteTypeMap).map(([value, meta]) => ({
             value,
-            label,
+            label: meta.label,
           }))}
         />
         <Select
