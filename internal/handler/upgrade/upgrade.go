@@ -29,6 +29,7 @@ func New(svc *upgrade.Service) *Handler {
 // Register 注册路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`check`, h.Check)
+	g.GET(`last-check`, h.LastCheck)
 	g.GET(`channel`, h.Channel)
 	g.POST(`channel`, h.SetChannel)
 	g.POST(`ignore`, h.Ignore)
@@ -164,8 +165,9 @@ func (h *Handler) Rollback(c *gin.Context) {
 		upgrade.RestartProcess()
 	}()
 	response.OK(c, upgradedata.RestartResponse{
-		Restart: true,
-		Message: "回滚完成，面板即将重启并运行备份版本（页面数据可能短暂不可用）",
+		Restart:  true,
+		Message:  "回滚完成，面板即将重启并运行备份版本（页面数据可能短暂不可用）",
+		LoginURL: safeEntryLoginURL(),
 	})
 }
 
@@ -183,6 +185,19 @@ func (h *Handler) Progress(c *gin.Context) {
 		HasPending:  h.svc.HasPending(),
 		PendingPath: h.svc.PendingPath(),
 	})
+}
+
+// LastCheck 最近一次自动检查更新的缓存结果（不打发布服务器）。
+//
+// @Summary 最近自动检查结果
+// @Description 返回后台定时检查的缓存结果与检查时间（info 为 null 表示尚未执行过自动检查）；实时检测仍走 /upgrade/check
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "查询成功"
+// @Router /upgrade/last-check [get]
+func (h *Handler) LastCheck(c *gin.Context) {
+	info, checkedAt := h.svc.LastCheck()
+	response.OK(c, upgradedata.LastCheckResponse{Info: info, CheckedAt: checkedAt})
 }
 
 // 升级包上传 / 程序信息 / 重启见 upgrade_package.go。

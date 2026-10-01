@@ -20,6 +20,7 @@ import { getRollbackStatus, rollbackUpgrade } from "@/api/upgrade";
 import type { RollbackStatus } from "@/types/upgrade/response";
 import { formatBytes, formatDateTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
+import { waitForPanelAndRedirect } from "@/utils/restart";
 
 export default function RollbackCard() {
   const [status, setStatus] = useState<RollbackStatus | null>(null);
@@ -46,8 +47,8 @@ export default function RollbackCard() {
     try {
       const res = await rollbackUpgrade();
       message.success(res.message || "回滚完成，面板即将重启");
-      // 重启后刷新页面数据
-      setTimeout(() => window.location.reload(), 3000);
+      // 重启恢复后自动跳转到安全入口登录地址（未启用则回当前页）
+      waitForPanelAndRedirect(res.login_url ?? "");
     } catch (err) {
       message.error(reportError(err, "回滚失败"));
       setRolling(false);

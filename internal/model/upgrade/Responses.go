@@ -67,6 +67,11 @@ type UploadResponse struct {
 type RestartResponse struct {
 	Restart bool   `json:"restart"` // 重启
 	Message string `json:"message"` // 消息
+	// LoginURL 安全入口登录地址（`/<随机路径>/login`，相对站点根，前端以
+	// `#` 拼接为 `origin#/...` 跳转；未启用安全入口时为空，回跳当前页）。
+	// 重启后登录态可能失效，而入口路径刻意不向未登录请求暴露，
+	// 因此趁重启响应（已鉴权的管理员请求）捎带给前端，用于自动跳转。
+	LoginURL string `json:"login_url"`
 }
 
 // AboutInfo 「关于」信息。

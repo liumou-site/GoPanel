@@ -21,6 +21,7 @@ import {
 } from "@/api/upgrade";
 import type { UpgradeInfo, UpgradeProgress } from "@/types/upgrade/response";
 import { reportError } from "@/utils/error";
+import { waitForPanelAndRedirect } from "@/utils/restart";
 import UpgradeVersionInfo from "./UpgradeVersionInfo";
 
 interface Props {
@@ -125,13 +126,15 @@ export default function UpgradeModal({ open, onClose }: Props) {
     }
   }
 
-  /** 重启面板：由后端 exec 自身完成，重启后启动最早期替换程序文件 */
+  /** 重启面板：由后端 exec 自身完成，重启后启动最早期替换程序文件；
+   *  恢复后自动跳转到安全入口登录地址（未启用安全入口则回当前页） */
   async function handleRestart() {
     setRestarting(true);
     setError("");
     try {
       const res = await restartUpgrade();
-      message.success(res.message || "面板正在重启，页面将短暂不可用");
+      message.success(res.message || "面板正在重启，稍后将自动跳转到登录入口");
+      waitForPanelAndRedirect(res.login_url ?? "");
     } catch (e) {
       setRestarting(false);
       setError(reportError(e, "重启面板"));

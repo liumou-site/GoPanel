@@ -13,8 +13,20 @@ import (
 
 	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
 	"cnb.cool/liumou.site/GoPanel/internal/response"
+	safesvc "cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
 	"cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
 )
+
+// safeEntryLoginURL 安全入口登录地址（`/<随机路径>/login`；未启用返回空）。
+// 重启后登录态可能失效，前端需要它自动跳转到登录入口；入口路径刻意不向
+// 未登录请求暴露，而本响应必然来自已鉴权的管理员，可以捎带。
+func safeEntryLoginURL() string {
+	info := safesvc.SafeEntry.Info()
+	if !info.Enabled || info.LoginURL == `` {
+		return ``
+	}
+	return info.LoginURL
+}
 
 // Upload 手动上传升级包（与在线下载等效：校验通过后落盘为待替换文件，重启面板生效）。
 //
@@ -120,7 +132,8 @@ func (h *Handler) Restart(c *gin.Context) {
 		upgrade.RestartProcess()
 	}()
 	response.OK(c, upgradedata.RestartResponse{
-		Restart: true,
-		Message: "面板即将重启，重启后自动完成程序替换（页面数据可能短暂不可用）",
+		Restart:  true,
+		Message:  "面板即将重启，重启后自动完成程序替换（页面数据可能短暂不可用）",
+		LoginURL: safeEntryLoginURL(),
 	})
 }

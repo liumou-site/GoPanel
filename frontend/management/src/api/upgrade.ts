@@ -68,7 +68,7 @@ export function downloadUpgrade(url = "") {
 }
 
 export function restartUpgrade() {
-  return request<{ restart: boolean; message: string }>({
+  return request<{ restart: boolean; message: string; login_url?: string }>({
     url: "/upgrade/restart",
     method: "POST",
   });
@@ -122,7 +122,7 @@ export function getRollbackStatus() {
 }
 
 export function rollbackUpgrade() {
-  return request<{ restart: boolean; message: string }>({
+  return request<{ restart: boolean; message: string; login_url?: string }>({
     url: "/upgrade/rollback",
     method: "POST",
   });
