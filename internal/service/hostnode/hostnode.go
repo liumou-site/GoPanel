@@ -22,7 +22,6 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/hostnode"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
 // agentTimeout 单次探测/推送超时。
@@ -165,7 +164,7 @@ func (s *Service) checkEntity(node *hostnodedata.HostNode) error {
 
 // CheckAll 探测全部节点状态（监控周期任务调用；数据库未就绪时跳过）。
 func (s *Service) CheckAll() {
-	if _, err := store.GetDB(); err != nil {
+	if s.repo.Ready() != nil {
 		return
 	}
 	nodes, _, err := s.repo.List(&hostnodedata.QueryRequest{Size: -1})

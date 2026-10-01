@@ -3,7 +3,6 @@ package database
 
 import (
 	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
 // mongoExecFrom 从实例记录构造 MongoDB 客户端（local 经映射端口直连）。
@@ -166,9 +165,7 @@ func (s *Service) BindMongoUser(req *database.MongodbBind) error {
 	enc, _ := encryptValue(req.Password)
 	record, err := s.mongo.GetByName(item.Name, req.Name)
 	if err == nil {
-		record.Username = req.Username
-		record.Password = enc
-		return updateMongoRecord(record)
+		return s.mongo.UpdateAccount(record.Id, req.Username, enc)
 	}
 	// 记录不存在则补建
 	_ = s.mongo.Create(&database.DatabaseMongodb{
@@ -176,17 +173,6 @@ func (s *Service) BindMongoUser(req *database.MongodbBind) error {
 		Username: req.Username, Password: enc,
 	})
 	return nil
-}
-
-// updateMongoRecord 更新库记录的绑定账号。
-func updateMongoRecord(record *database.DatabaseMongodb) error {
-	dbx, err := store.GetDB()
-	if err != nil {
-		return err
-	}
-	return dbx.Model(&database.DatabaseMongodb{}).
-		Where(`id = ?`, record.Id).
-		Updates(map[string]interface{}{`username`: record.Username, `password`: record.Password}).Error
 }
 
 // ChangeMongoPassword 修改 MongoDB 账号密码。
@@ -205,9 +191,7 @@ func (s *Service) ChangeMongoPassword(req *database.MongodbPassword) error {
 	}
 	enc, _ := encryptValue(req.Password)
 	if record, err := s.mongo.GetByName(item.Name, req.Name); err == nil {
-		record.Username = req.Username
-		record.Password = enc
-		return updateMongoRecord(record)
+		return s.mongo.UpdateAccount(record.Id, req.Username, enc)
 	}
 	return nil
 }

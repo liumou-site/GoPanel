@@ -6,6 +6,7 @@ import (
 	"time"
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 
 	"gorm.io/gorm"
 
@@ -32,6 +33,32 @@ func (r *Repo) TxUpdate(id uint, m *proxydata.ReverseProxy, binds []proxydata.Bi
 			return err
 		}
 		return replaceBinds(tx, id, binds)
+	})
+}
+
+// TxCreateWithUpstream 站点与上游组（含节点、绑定关系）同一事务写入
+// （本地配置导入链路使用：解析出的站点与后端节点原子落库）。
+func (r *Repo) TxCreateWithUpstream(m *proxydata.ReverseProxy, upstream *upstreamdata.Upstream,
+	nodes []upstreamdata.Node) error {
+	return store.WithTx(func(tx *gorm.DB) error {
+		m.Id = 0
+		m.Created = uint(time.Now().Unix())
+		if err := tx.Create(m).Error; err != nil {
+			return err
+		}
+		if upstream == nil {
+			return nil
+		}
+		if err := tx.Create(upstream).Error; err != nil {
+			return err
+		}
+		for i := range nodes {
+			nodes[i].UpstreamId = upstream.Id
+			if err := tx.Create(&nodes[i]).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Create(&proxydata.UpstreamBind{ProxyId: m.Id, UpstreamId: upstream.Id}).Error
 	})
 }
 

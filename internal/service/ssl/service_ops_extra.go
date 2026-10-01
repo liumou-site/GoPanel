@@ -7,9 +7,6 @@ import (
 	"time"
 
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-
-	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
 // normalizeInput 清洗证书入参。
@@ -49,28 +46,9 @@ func normalizeValidDays(years int) int {
 	return years * 365
 }
 
-// boundCounts 统计各证书被站点引用的次数
+// boundCounts 统计各证书被站点引用的次数（数据访问下沉 repository/proxy）。
 func boundCounts() (map[uint]int, error) {
-	db, err := store.GetDB()
-	if err != nil {
-		return nil, err
-	}
-	var rows []struct {
-		CertId uint // 证书 ID
-		Total  int  // 被引用次数
-	}
-	err = db.Model(&proxydata.ReverseProxy{}).
-		Select(`ssl_cert_id AS cert_id, COUNT(*) AS total`).
-		Where(`ssl_cert_id > 0`).
-		Group(`ssl_cert_id`).Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	counts := make(map[uint]int, len(rows))
-	for _, row := range rows {
-		counts[row.CertId] = row.Total
-	}
-	return counts, nil
+	return proxyRepo.CertReferenceCounts()
 }
 
 // CAExpired CA 是否已过期

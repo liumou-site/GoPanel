@@ -100,6 +100,30 @@ func (r *Repo) Count(query *proxydata.QueryRequest) (int64, error) {
 	return total, err
 }
 
+// CertReferenceCounts 统计各证书被站点引用的次数（证书 ID → 次数，未引用的不在结果中）。
+func (r *Repo) CertReferenceCounts() (map[uint]int, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		CertId uint // 证书 ID
+		Total  int  // 被引用次数
+	}
+	err = dbx.Model(&proxydata.ReverseProxy{}).
+		Select(`ssl_cert_id AS cert_id, COUNT(*) AS total`).
+		Where(`ssl_cert_id > 0`).
+		Group(`ssl_cert_id`).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[uint]int, len(rows))
+	for _, row := range rows {
+		counts[row.CertId] = row.Total
+	}
+	return counts, nil
+}
+
 // CountByCert 统计引用指定证书的代理数量（删除证书前的引用校验）。
 func (r *Repo) CountByCert(certID uint) (int64, error) {
 	dbx, err := store.GetDB()

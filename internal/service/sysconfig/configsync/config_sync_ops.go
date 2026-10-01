@@ -8,10 +8,8 @@ import (
 	proxyrepo "cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
 	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
 	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
 
 	"go.uber.org/zap"
-	"gorm.io/gorm"
 )
 
 // importSite 将解析出的站点写入数据库（代理 + 上游组 + 节点），整体在一个事务内。
@@ -24,40 +22,22 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 		Protocol:   `http`,
 		ListenPort: listenPortOf(site.Listen),
 	}
-	// 说明（ISSUE #213 批次 6 结论）：本处保留 GORM 直用，属合理例外 ——
-	// importSite 需要「站点 + 上游 + 节点 + 绑定」四表同一事务写入，
-	// 不是「读 KV→写 KV」的重复模式，收敛到 repository/kv 无收益。
-	// 事务边界由 store.WithTx 提供，与四层架构不冲突。
 	proxy.ApplyDefaults()
 	var upstream *upstreamdata.Upstream
 	if len(site.Upstream) > 0 {
 		upstream = &upstreamdata.Upstream{Name: site.Name, Protocol: `http`}
 		upstream.ApplyDefaults()
 	}
-	err := store.WithTx(func(tx *gorm.DB) error {
-
-		if err := tx.Create(proxy).Error; err != nil {
-			return err
-		}
-		if upstream == nil {
-			return nil
-		}
-		if err := tx.Create(upstream).Error; err != nil {
-			return err
-		}
-		nodes := make([]upstreamdata.Node, 0, len(site.Upstream))
-		for _, dial := range site.Upstream {
-			nodes = append(nodes, upstreamdata.Node{
-				Name:    dial,
-				Address: dialAddressHost(dial),
-				Port:    dialAddressPort(dial),
-			})
-		}
-		if err := createNodes(tx, upstream.Id, nodes); err != nil {
-			return err
-		}
-		return tx.Create(&proxydata.UpstreamBind{ProxyId: proxy.Id, UpstreamId: upstream.Id}).Error
-	})
+	nodes := make([]upstreamdata.Node, 0, len(site.Upstream))
+	for _, dial := range site.Upstream {
+		nodes = append(nodes, upstreamdata.Node{
+			Name:    dial,
+			Address: dialAddressHost(dial),
+			Port:    dialAddressPort(dial),
+		})
+	}
+	// 站点 + 上游 + 节点 + 绑定四表同一事务写入（数据访问收敛 repository/proxy）
+	err := proxyrepo.New().TxCreateWithUpstream(proxy, upstream, nodes)
 	if err != nil {
 		return err
 	}
@@ -142,15 +122,4 @@ func (s *ConfigSyncService) proxyExists(name string) bool {
 		return true
 	}
 	return false
-}
-
-// createNodes 在事务内批量写入上游节点。
-func createNodes(tx *gorm.DB, upstreamID uint, nodes []upstreamdata.Node) error {
-	for i := range nodes {
-		nodes[i].UpstreamId = upstreamID
-		if err := tx.Create(&nodes[i]).Error; err != nil {
-			return err
-		}
-	}
-	return nil
 }

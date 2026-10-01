@@ -23,6 +23,12 @@ type Repo struct{}
 func New() *Repo { return &Repo{} }
 
 // Create 新增节点。
+// Ready 数据库连接是否就绪（周期探测未就绪时静默跳过）。
+func (r *Repo) Ready() error {
+	_, err := store.GetDB()
+	return err
+}
+
 func (r *Repo) Create(m *hostnodedata.HostNode) error {
 	dbx, err := store.GetDB()
 	if err != nil {

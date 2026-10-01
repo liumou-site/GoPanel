@@ -107,6 +107,17 @@ func (r *MongoRepo) ListAll(mongoName string) ([]*dbmodel.DatabaseMongodb, error
 }
 
 // UpdateDescription 更新库描述。
+// UpdateAccount 更新库记录的绑定账号（用户名与加密后的密码）。
+func (r *MongoRepo) UpdateAccount(id uint, username, password string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&dbmodel.DatabaseMongodb{}).
+		Where(`id = ?`, id).
+		Updates(map[string]interface{}{`username`: username, `password`: password}).Error
+}
+
 func (r *MongoRepo) UpdateDescription(id uint, desc string) error {
 	dbx, err := store.GetDB()
 	if err != nil {

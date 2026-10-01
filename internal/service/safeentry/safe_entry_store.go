@@ -10,7 +10,6 @@ import (
 	"time"
 
 	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
 // safeEntryData 安全入口持久化数据
@@ -70,8 +69,7 @@ func saveSafeEntryData(data *safeEntryData) error {
 // DBReady 数据库连接是否可用（供启动日志与接口层判断配置是否就绪）。
 // 未连接时返回错误描述，便于直接打印到日志。
 func DBReady() error {
-	_, err := store.GetDB()
-	return err
+	return kvrepo.New().Ready()
 }
 
 // setSafeEntryCache 写入内存缓存

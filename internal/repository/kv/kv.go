@@ -40,6 +40,12 @@ type Repo struct{}
 func New() *Repo { return &Repo{} }
 
 // Get 按 ID 获取。
+// Ready 数据库连接是否就绪（启动探测与配置落库前置判断）。
+func (r *Repo) Ready() error {
+	_, err := store.GetDB()
+	return err
+}
+
 func (r *Repo) Get(id uint) (*kvdata.KV, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
