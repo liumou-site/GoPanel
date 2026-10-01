@@ -179,9 +179,12 @@ echo "Release ID: $RELEASE_ID"
 # 原子更新，不依赖附件上传链路。tag 发布线不写（避免覆盖正式发布说明）。
 if [ "$TAG" = "dev" ] && [ -f "$DIST_DIR/BUILD_DATE" ]; then
 	printf 'build-date: %s\n' "$(cat "$DIST_DIR/BUILD_DATE")" > /tmp/.gopanel-release-body
-	echo "写入 Release 描述（build-date）"
-	cnb releases patch-release --repo "$REPO" --release-id "$RELEASE_ID" \
-		--body-file /tmp/.gopanel-release-body || true
+	if cnb releases patch-release --repo "$REPO" --release-id "$RELEASE_ID" \
+		--body-file /tmp/.gopanel-release-body; then
+		echo "[release-upload] ✓ Release 描述已写入 build-date（面板判据主通道）"
+	else
+		echo "[release-upload] ⚠️ Release 描述写入失败，面板将退回附件上传时间判据" >&2
+	fi
 fi
 
 find "$DIST_DIR" -type f | while read -r file; do
@@ -194,7 +197,8 @@ find "$DIST_DIR" -type f | while read -r file; do
 	UPLOAD_URL="$(printf '%s' "$UP" | json_field upload_url)"
 	VERIFY_URL="$(printf '%s' "$UP" | json_field verify_url)"
 	test -n "$UPLOAD_URL" || { echo "未取到 upload_url" >&2; exit 1; }
-	curl -fsS -X PUT -H "Content-Type: application/octet-stream" \
+	curl -fsS --max-time 1800 --retry 2 --retry-delay 5 \
+		-X PUT -H "Content-Type: application/octet-stream" \
 		--data-binary @"$file" "$UPLOAD_URL" >/dev/null
 	TOKEN="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/([^/]+)/(.*)#\1#')"
 	APATH="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/([^/]+)/(.*)#\2#')"
@@ -202,6 +206,23 @@ find "$DIST_DIR" -type f | while read -r file; do
 		--release-id "$RELEASE_ID" --upload-token "$TOKEN" --asset-path "$APATH" --ttl 0
 done
 echo "Release $TAG 附件上传完成"
+
+# ── 上传结果自检（dev 线）：BUILD_DATE 附件必须真实可达 ─────────────
+# 面板开发通道的新旧判断依赖它（Release 描述 build-date 之外的第一通道）。
+# 此前出现过「构建脚本写了 dist/BUILD_DATE、发布页却 404」且流水线假绿，
+# 这里上传后立即回读校验，失败**判红**暴露给流水线，不再静默。
+if [ "$TAG" = "dev" ]; then
+	sleep 3
+	EXPECT="$(tr -d '[:space:]' < "$DIST_DIR/BUILD_DATE" 2>/dev/null || true)"
+	SITE="${CNB_WEB_ENDPOINT:-https://cnb.cool}"
+	GOT="$(curl -fsSL --max-time 30 "${SITE}/${REPO}/-/releases/download/dev/BUILD_DATE" 2>/dev/null | tr -d '[:space:]' || true)"
+	if [ -z "$EXPECT" ] || [ "$GOT" != "$EXPECT" ]; then
+		echo "[release-upload] ❌ BUILD_DATE 附件校验失败：expect=[$EXPECT] got=[$GOT]" >&2
+		echo "[release-upload]    开发通道新旧判断依赖该附件，请检查上方附件上传日志" >&2
+		exit 1
+	fi
+	echo "[release-upload] ✓ BUILD_DATE 附件校验通过（$EXPECT）"
+fi
 UPLOAD_EOF
 
 # ------------------------------------------------------------

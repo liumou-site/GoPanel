@@ -68,7 +68,13 @@ func applyPending() (string, bool) {
 		// 保留升级包，便于人工替换
 		return target, false
 	}
-	logger.UpgradeInfo(`程序已升级到新版本`,
+	// 新旧版本标识：替换发生在旧进程内，新版本的 commit / 构建时间要重启后
+	// 才注入（见「升级检查已就绪」日志）；这里记录升级前的构建标识与升级包
+	// 体积，配合重启后的就绪日志即可还原「从哪升到哪」的完整链路。
+	cfg := UpgradeSvc.Config()
+	logger.UpgradeInfo(`程序已升级到新版本，重启后生效`,
+		zap.String(`old_commit`, cfg.BuildCommit),
+		zap.String(`old_build_date`, cfg.BuildDate),
 		zap.String(`target`, target),
 		zap.String(`backup`, target+backupSuffix))
 	UpgradeSvc.setProgress(upgradedata.Progress{Status: statusDone, Message: `升级完成，当前已运行新版本`})

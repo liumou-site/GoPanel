@@ -75,7 +75,13 @@ const (
 // Apply 把构建期信息注入消费者（当前为 upgrade 模块）。
 // 环境变量优先于构建期注入值，便于容器内不重新编译即可调整显示版本。
 func Apply() {
-	upgrade.SetBuildInfo(Version(), Package(), BuildDate(), Channel())
+	upgrade.SetBuildInfo(upgrade.BuildMeta{
+		Version:   Version(),
+		Package:   Package(),
+		BuildDate: BuildDate(),
+		Channel:   Channel(),
+		Commit:    Commit(),
+	})
 }
 
 // Snapshot 返回构建期信息快照（供自检日志与程序信息使用）。

@@ -99,6 +99,8 @@ func (s *Service) init() {
 		s.progress = upgradedata.Progress{Status: statusIdle, Message: `尚未检查更新`}
 		logger.UpgradeInfo(`升级检查已就绪`,
 			zap.String(`current`, s.cfg.Current),
+			zap.String(`commit`, s.cfg.BuildCommit),
+			zap.String(`build_date`, s.cfg.BuildDate),
 			zap.String(`repo`, s.cfg.RepoSlug),
 			zap.String(`channel`, s.channel.get()),
 			zap.String(`method`, s.method()),

@@ -35,24 +35,39 @@ type buildInfo struct {
 	buildDate string
 	// channel 版本类型（更新通道）：dev 构建默认跟开发通道，tag 构建默认稳定通道
 	channel string
+	// commit 构建提交哈希：dev 通道版本号恒为 dev，提交 + 构建时间才是区分构建的键
+	commit string
 }
 
 // build 构建期信息（默认为本地开发形态）
 var build = buildInfo{version: `dev`, pkg: `free`, channel: ChannelStable}
 
-// SetBuildInfo 注入构建期版本号、发行包标识、构建日期与版本类型（由 internal/bootstrap 调用）
-func SetBuildInfo(version, pkg, buildDate, channel string) {
-	if v := Normalize(version); v != `` {
+// BuildMeta 构建期标识集合（SetBuildInfo 的入参，由 internal/bootstrap 组装）
+type BuildMeta struct {
+	Version   string // 版本号（tag 名；dev 通道恒为 dev）
+	Package   string // 发行包标识 free / pro
+	BuildDate string // 构建日期（RFC3339 或 YYYY-MM-DD）
+	Channel   string // 版本类型（更新通道）dev / stable
+	Commit    string // 构建提交哈希（unknown 视为未注入）
+}
+
+// SetBuildInfo 注入构建期标识（由 internal/bootstrap 在启动最早期调用；
+// 空值 / unknown 不覆盖默认值）
+func SetBuildInfo(meta BuildMeta) {
+	if v := Normalize(meta.Version); v != `` {
 		build.version = v
 	}
-	if p := strings.ToLower(strings.TrimSpace(pkg)); p != `` {
+	if p := strings.ToLower(strings.TrimSpace(meta.Package)); p != `` {
 		build.pkg = p
 	}
-	if d := strings.TrimSpace(buildDate); d != `` {
+	if d := strings.TrimSpace(meta.BuildDate); d != `` {
 		build.buildDate = d
 	}
-	if c := NormalizeChannel(channel); c != `` {
+	if c := NormalizeChannel(meta.Channel); c != `` {
 		build.channel = c
+	}
+	if c := strings.TrimSpace(meta.Commit); c != `` && c != `unknown` {
+		build.commit = c
 	}
 }
 
@@ -81,6 +96,8 @@ type Config struct {
 	// BuildChannel 构建期注入的版本类型（dev / stable）：面板内置默认更新通道
 	// 与构建形态一致（dev 构建默认跟开发通道），用户在面板内的切换优先于此处
 	BuildChannel string
+	// BuildCommit 构建提交哈希（dev 通道区分构建用，升级日志展示）
+	BuildCommit string
 }
 
 // LoadConfig 从环境变量装载配置（未设置项使用内置默认值）
@@ -96,6 +113,7 @@ func LoadConfig() Config {
 		Current:      currentVersion(),
 		BuildDate:    currentBuildDate(),
 		BuildChannel: build.channel,
+		BuildCommit:  build.commit,
 		GOOS:         runtime.GOOS,
 		GOARCH:       runtime.GOARCH,
 	}
