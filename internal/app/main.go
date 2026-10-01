@@ -132,6 +132,7 @@ func run() int {
 	logger.Init()
 	defer logger.CloseDBInit()
 	defer logger.SyncDBInit()
+	defer logger.SyncUpgrade()
 	defer logger.Sync()
 
 	// ---------- 4.4 应用待生效升级包（服务已安装 / 已运行环境的更新路径） ----------
@@ -154,6 +155,11 @@ func run() int {
 		logStartupSnapshot()
 		return 1
 	}
+	// 配置文件 [log] 段在此应用（环境变量优先）：目录 / 单文件上限 / 级别的
+	// 最终值决定后续专用日志（db-init.log / upgrade.log / install.log）的落点，
+	// 必须先于数据库初始化（db-init.log 首次打开）生效
+	applyLogConfig(cfg.Log)
+
 	// 自检先于「数据库连接」输出：两条自检日志按顺序写进 db-init.log，
 	// 失败时阅读该文件即可看到最终生效的类型 / 主机 / 库名与全部环境变量取值
 	logStartupConfig(cfg)

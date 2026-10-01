@@ -38,7 +38,7 @@ func openFileWriterTarget(path string) *fileWriterTarget {
 	if t, ok := fileTargets[path]; ok {
 		return t
 	}
-	w, err := NewRotatingFileWriter(path, defaultMaxSize)
+	w, err := NewRotatingFileWriter(path, fileMaxSize)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, `logger: 打开日志文件 `+path+` 失败（`+err.Error()+`），仅保留控制台输出`)
 		return nil

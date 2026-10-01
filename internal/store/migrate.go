@@ -1,5 +1,5 @@
 // 数据库迁移（GORM AutoMigrate）。
-// 每张表逐个迁移并双写初始化日志（主日志 + data/logs/db-init.log），
+// 每张表逐个迁移并双写初始化日志（主日志 + db-init.log，默认 /var/log/gopanel），
 // 便于获取每次数据表初始化的完整过程信息。
 package store
 

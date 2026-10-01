@@ -13,6 +13,6 @@ const (
 	EnvLogFileLevel = `GOPANEL_LOG_FILE_LEVEL`
 	// EnvLogOutput 日志输出目标 console / file / console,file（all）
 	EnvLogOutput = `GOPANEL_LOG_OUTPUT`
-	// EnvLogDir 日志文件目录，默认 data/logs（相对工作目录）
+	// EnvLogDir 日志文件目录，默认 /var/log/gopanel（不可写回退 data/logs）
 	EnvLogDir = `GOPANEL_LOG_DIR`
 )

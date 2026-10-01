@@ -134,13 +134,17 @@ func TestMainLogConcurrentWritesKeepEveryLine(t *testing.T) {
 	}
 }
 
-// 路径变化（如测试切换日志目录）时必须换用新文件，不能继续写旧句柄
+// 路径变化（如测试切换日志目录）时必须换用新文件，不能继续写旧句柄。
+// 真实流程中环境变量 / 配置目录变化后会重新 Init，故这里同样经 Init 失效目录缓存。
 func TestFileWriterTargetFollowsPathChange(t *testing.T) {
 	first := t.TempDir()
 	second := t.TempDir()
 	t.Setenv("GOPANEL_LOG_DIR", first)
+	Init()
 	a := openFileWriterTarget(logFilePath())
 	t.Setenv("GOPANEL_LOG_DIR", second)
+	Init()
+	defer Close()
 	b := openFileWriterTarget(logFilePath())
 	if a == b {
 		t.Fatal("日志目录变化后应重新打开文件目标")
@@ -148,7 +152,6 @@ func TestFileWriterTargetFollowsPathChange(t *testing.T) {
 	if b.logPath != filepath.Join(second, "gopanel.log") {
 		t.Fatalf("新目标路径错误: %s", b.logPath)
 	}
-	closeAllFileTargets()
 }
 
 // 日志目录不可创建时降级：返回 nil，不 panic（绝不阻断启动）

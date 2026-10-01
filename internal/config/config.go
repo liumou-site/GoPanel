@@ -71,6 +71,8 @@ type Config struct {
 	DB DB `mapstructure:"db"`
 	// Sys 系统级配置（运行环境标识）
 	Sys Sys `mapstructure:"sys"`
+	// Log 日志配置（目录 / 单文件上限 / 级别；环境变量 GOPANEL_LOG_* 优先）
+	Log LogConfig `mapstructure:"log"`
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
@@ -96,4 +98,17 @@ type Server struct {
 type Sys struct {
 	// Env 运行环境标识（如 dev / production），影响日志与调试行为
 	Env string `mapstructure:"env"`
+}
+
+// Log 日志配置（config.toml [log] 段）。
+// 全部字段可省略：省略项使用内置默认值；同名环境变量（GOPANEL_LOG_*）优先。
+type LogConfig struct {
+	// Dir 日志文件目录（默认 /var/log/gopanel，不可写自动回退 data/logs）
+	Dir string `mapstructure:"dir"`
+	// MaxSizeMB 单日志文件上限（MB），默认 20；超过后按「原名.时间戳.log」轮转
+	MaxSizeMB int `mapstructure:"max_size_mb"`
+	// Level 终端日志级别（debug / info / warn / error），默认 info
+	Level string `mapstructure:"level"`
+	// FileLevel 文件日志级别，默认 debug（比终端详尽，便于事后追溯）
+	FileLevel string `mapstructure:"file_level"`
 }

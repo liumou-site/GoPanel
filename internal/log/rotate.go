@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -9,7 +10,7 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
-const defaultRotateMaxSize = 10 << 20 // 10MB
+const defaultRotateMaxSize = defaultFileMaxSizeMB << 20 // 未显式指定上限时的兜底（与配置默认值一致，20MB）
 
 // RotatingFileWriter 按大小轮转的日志文件写入器：
 // 超过 maxSize 时将当前文件重命名为「原名.时间戳.log」后重新打开新文件。
@@ -57,7 +58,8 @@ func (w *RotatingFileWriter) open() error {
 	return nil
 }
 
-// Write 写入日志并在超过 maxSize 时触发轮转
+// Write 写入日志并在超过 maxSize 时触发轮转。
+// 原则：只轮转、不停写——轮转失败时重开当前文件继续追加，绝不返回错误丢日志行。
 func (w *RotatingFileWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -67,9 +69,8 @@ func (w *RotatingFileWriter) Write(p []byte) (int, error) {
 		}
 	}
 	if w.curSize+int64(len(p)) > w.maxSize {
-		if err := w.rotate(); err != nil {
-			return 0, err
-		}
+		// rotate 内部保证：无论重命名成功与否，返回时 w.file 都可继续写入
+		_ = w.rotate()
 	}
 	n, err := w.file.Write(p)
 	if err != nil {
@@ -82,13 +83,30 @@ func (w *RotatingFileWriter) Write(p []byte) (int, error) {
 func (w *RotatingFileWriter) rotate() error {
 	if w.file != nil {
 		w.file.Close()
+		w.file = nil
 	}
-	timestamp := time.Now().Format("20060102-150405")
-	backup := w.path + "." + timestamp + ".log"
-	if err := os.Rename(w.path, backup); err != nil {
-		return err
+	if err := os.Rename(w.path, w.backupPath()); err != nil {
+		// 轮转失败（备份名被占用 / 权限等）不能停止写日志：
+		// 重开当前文件继续追加，等下一次写入再尝试轮转
+		return w.open()
 	}
 	return w.open()
+}
+
+// backupPath 生成轮转备份文件名：原名.时间戳.log；
+// 同一秒内发生多次轮转时追加序号后缀，避免备份互相覆盖。
+func (w *RotatingFileWriter) backupPath() string {
+	ts := time.Now().Format("20060102-150405")
+	backup := w.path + "." + ts + ".log"
+	if _, err := os.Stat(backup); err != nil {
+		return backup
+	}
+	for i := 1; ; i++ {
+		candidate := fmt.Sprintf("%s.%s-%d.log", w.path, ts, i)
+		if _, err := os.Stat(candidate); err != nil {
+			return candidate
+		}
+	}
 }
 
 // Close 关闭底层文件

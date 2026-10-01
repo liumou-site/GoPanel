@@ -7,19 +7,18 @@
 //	GOPANEL_LOG_LEVEL      终端级别 debug / info / warn / error，默认 info
 //	GOPANEL_LOG_FILE_LEVEL 文件级别 debug / info / warn / error，默认 debug（默认比终端更详尽）
 //	GOPANEL_LOG_OUTPUT     console,file / console / file / all，默认 console,file
-//	GOPANEL_LOG_DIR        日志文件目录，默认 data/logs（相对工作目录）
+//	GOPANEL_LOG_DIR        日志文件目录，默认 /var/log/gopanel（不可写回退 data/logs）
 //
 // 级别按输出目标拆分：终端默认 info（少噪声、贴近 `docker logs`），
 // 文件默认 debug（完整记录问题现场，便于事后追溯）。
 // 默认「双输出」——容器里看 `docker logs`（stdout），同时落盘。
-// 除环境变量外，输出目标还可在启动参数解析完成后经 SetOutput 重配，
-// 由启动层把「环境变量 > 命令行参数 > config.toml > 默认值」的最终值同步进来。
+// 除环境变量外，输出目标与目录 / 单文件上限还可在配置文件加载后经
+// ApplyConfig 重配（config.toml [log] 段，环境变量优先），由启动层调用。
 package logger
 
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 
@@ -45,12 +44,8 @@ var (
 	rotatingFile  *RotatingFileWriter
 	fileTargets   = map[string]*fileWriterTarget{}
 	fileTargetsMu sync.Mutex
-)
-
-const (
-	defaultLogDir  = `data/logs`
-	defaultLogFile = `gopanel.log`
-	defaultMaxSize = 100 << 20 // 100MB
+	// lastMode 最近一次构建的输出模式（Reload 重建时复用）
+	lastMode outputMode = outputBoth
 )
 
 // encoderConfig 日志 JSON 编码配置（控制台与文件输出共用）
@@ -88,8 +83,14 @@ func Init() {
 	}
 	fileLevel = flvl
 
-	ResetDBInit() // 同一进程重复 Init（测试/热路径）时清空 db-init.log，保持覆盖语义
-	Logger = newLogger(parseOutput(os.Getenv(EnvLogOutput)))
+	// 目录候选（显式值 / 环境变量）可能已变化：先失效缓存再重开专用日志，
+	// 否则 Reset* 会按上一次的旧目录关闭目标
+	invalidateLogDir()
+	ResetDBInit()  // 同一进程重复 Init（测试/热路径）时清空 db-init.log，保持覆盖语义
+	ResetUpgrade() // upgrade.log 追加语义：仅丢弃旧句柄，重开时仍指向同路径新写入器
+	ResetInstall() // install.log 追加语义：同 upgrade.log
+	lastMode = parseOutput(os.Getenv(EnvLogOutput))
+	Logger = newLogger(lastMode)
 	zap.ReplaceGlobals(Logger)
 }
 
@@ -101,7 +102,24 @@ func SetOutput(mode string) {
 	if strings.TrimSpace(mode) == `` {
 		return
 	}
-	Logger = newLogger(parseOutput(mode))
+	lastMode = parseOutput(mode)
+	Logger = newLogger(lastMode)
+	zap.ReplaceGlobals(Logger)
+}
+
+// Reload 按「当前输出模式 + 日志目录 + 文件上限」重建全部输出：
+// 主日志重建、专用日志（db-init / upgrade / install）重开。配置文件加载后调用。
+func Reload() {
+	ResetDBInit()
+	ResetUpgrade()
+	ResetInstall()
+	// 目录变化后主文件路径可能变化：先关旧目标再重建主 logger
+	if rotatingFile != nil {
+		closeFileWriterTarget(rotatingFile.Path())
+		rotatingFile = nil
+	}
+	invalidateLogDir() // 重新探测目录（可能因 SetLogDir 变化）
+	Logger = newLogger(lastMode)
 	zap.ReplaceGlobals(Logger)
 }
 
@@ -143,19 +161,6 @@ func fileCore(makeCore func(zapcore.WriteSyncer, zapcore.LevelEnabler) zapcore.C
 	}
 	rotatingFile = target.writer
 	return makeCore(target.WriteSyncer(), fileLevel), true
-}
-
-// logFilePath 日志文件完整路径
-func logFilePath() string {
-	return filepath.Join(logDir(), defaultLogFile)
-}
-
-// logDir 日志目录（GOPANEL_LOG_DIR > 默认 data/logs）
-func logDir() string {
-	if dir := os.Getenv(EnvLogDir); dir != `` {
-		return dir
-	}
-	return defaultLogDir
 }
 
 type outputMode int

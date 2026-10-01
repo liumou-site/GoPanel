@@ -1,17 +1,17 @@
 package logger
 
-// dbinit.go：数据库初始化专用日志（三层输出）。
+// dbinit.go：数据库初始化专用日志（双写）。
 //
-//   - 专用文件 data/logs/db-init.log：完整过程信息（服务启动自检 + 连接/迁移明细）
-//   - 主日志（console + gopanel.log）：仅开始/结束两条汇总（DBInitStart / DBInitEnd）
-//   - 终端 stdout：保留完整日志（明细与错误均可见）
+//   - 专用文件 /var/log/gopanel/db-init.log（随日志目录配置）：完整过程信息（服务启动自检 + 连接/迁移明细）
+//   - 主日志（console + gopanel.log）：同步双写相同内容（含逐表迁移明细与错误），
+//     只检索主日志也能看到数据库初始化全过程；终端默认 info 即可见，主文件按 debug 级别留存
 //
 // 写入器按路径登记复用（见 file_target.go 的 openFileWriterTarget）：
 // 同一路径只允许存在一个常驻句柄，否则「上一次初始化留下的句柄」
 // 会让本次 O_TRUNC 后的内容写进已失效的 fd（表现为 db-init.log 里看不到启动自检）。
 // 每次启动覆盖旧文件（截断而非追加），保证首个失败原因始终在最前面。
 //
-// 文件不可用时自动降级（明细仅终端），绝不阻断启动。
+// 文件不可用时自动降级（明细仅主日志），绝不阻断启动。
 
 import (
 	"fmt"
@@ -28,31 +28,11 @@ const dbInitLogFile = `db-init.log`
 var (
 	dbInitMu     sync.Mutex
 	dbInitLogger *zap.Logger
-	consoleOnce  sync.Once
-	consoleLog   *zap.Logger
 )
 
 // dbInitLogPath 数据库初始化日志文件路径（与主日志同目录）
 func dbInitLogPath() string {
 	return filepath.Join(logDir(), dbInitLogFile)
-}
-
-// consoleLogger 终端完整输出（仅 stdout，与主日志文件解耦）。
-// 级别与主日志共享（SetLevel 后同步生效）。
-func consoleLogger() *zap.Logger {
-	consoleOnce.Do(func() {
-		consoleLog = zap.New(
-			zapcore.NewCore(
-				zapcore.NewJSONEncoder(encoderConfig),
-				zapcore.AddSync(os.Stdout),
-				level,
-			),
-			zap.AddCaller(),
-			zap.AddCallerSkip(2), // 调用方 → DBInit* → consoleLog.Info
-			zap.AddStacktrace(zapcore.ErrorLevel),
-		)
-	})
-	return consoleLog
 }
 
 // DBInitLogger 返回数据库初始化专用 logger（仅写文件，每次启动覆盖旧内容）。
@@ -108,17 +88,17 @@ func ResetDBInit() {
 	closeFileWriterTarget(p)
 }
 
-// DBInit 记录数据库初始化明细：终端 + 专用文件（不写主日志文件）。
+// DBInit 记录数据库初始化明细：双写主日志（终端 + gopanel.log）与专用文件 db-init.log。
 func DBInit(msg string, fields ...zap.Field) {
-	consoleLogger().Info(msg, fields...)
+	Info(msg, fields...)
 	if l := DBInitLogger(); l != nil {
 		l.Info(msg, fields...)
 	}
 }
 
-// DBInitError 记录数据库初始化错误：终端 + 专用文件（不写主日志文件）。
+// DBInitError 记录数据库初始化错误：双写主日志（终端 + gopanel.log）与专用文件 db-init.log。
 func DBInitError(msg string, fields ...zap.Field) {
-	consoleLogger().Error(msg, fields...)
+	Error(msg, fields...)
 	if l := DBInitLogger(); l != nil {
 		l.Error(msg, fields...)
 	}

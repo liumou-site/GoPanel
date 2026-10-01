@@ -1,7 +1,7 @@
 // startup.go 启动自检日志。
 //
 // 两条自检日志（`服务启动自检` + `启动环境变量自检`）走 DBInit 通道：
-// 既进终端，也写入容器内 data/logs/db-init.log（与主日志同目录，每次启动覆盖）。
+// 既进终端，也写入 db-init.log（与主日志同目录，默认 /var/log/gopanel，每次启动覆盖）。
 // 容器里只读这一个文件就能确认「最终生效的数据库类型 / 主机 / 库名」
 // 与「全部环境变量取值」，是「配置不生效」类问题的第一排障入口（Issue #113）。
 package app
@@ -31,6 +31,8 @@ func logStartupConfig(cfg *config.Config) {
 		zap.String("addr", fmt.Sprintf(":%d", cfg.Server.Port)),
 		zap.String("db", cfg.DB.Summary()),
 		zap.String("env", cfg.Sys.Env),
+		zap.String("log_dir", logger.Dir()),
+		zap.Int("log_max_size_mb", logger.FileMaxSizeMB()),
 	)
 }
 

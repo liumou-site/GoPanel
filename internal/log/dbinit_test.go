@@ -9,12 +9,11 @@ import (
 	"go.uber.org/zap"
 )
 
-// 数据库初始化日志三层输出：
+// 数据库初始化日志双写：
 //   - 专用文件 db-init.log：完整明细，每次启动覆盖（O_TRUNC）
-//   - 主日志 gopanel.log：仅开始/结束汇总
-//   - 终端：完整（见控制台输出，文件层无法断言）
+//   - 主日志 gopanel.log：同步双写相同内容（含逐表明细，终端 INFO / 文件 DEBUG）
 
-func TestDBInitOverwriteAndLayeredOutput(t *testing.T) {
+func TestDBInitOverwriteAndDualWrite(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(`GOPANEL_LOG_DIR`, dir)
 	t.Setenv(`GOPANEL_LOG_LEVEL`, `info`)
@@ -51,18 +50,43 @@ func TestDBInitOverwriteAndLayeredOutput(t *testing.T) {
 		}
 	}
 
-	// 主日志文件：仅开始/结束汇总，不含逐表明细
+	// 主日志文件：双写——开始/结束汇总与逐表明细都应在
 	mainLog, err := os.ReadFile(filepath.Join(dir, `gopanel.log`))
 	if err != nil {
 		t.Fatalf("读取主日志失败: %v", err)
 	}
 	main := string(mainLog)
-	for _, want := range []string{`"message":"数据库迁移开始"`, `"message":"数据库迁移全部完成"`} {
+	for _, want := range []string{
+		`"message":"数据库迁移开始"`,
+		`"message":"数据库迁移全部完成"`,
+		`"table":"upstream"`,
+		`"table":"reverse_proxy"`,
+	} {
 		if !strings.Contains(main, want) {
-			t.Fatalf("主日志应含汇总 %s，实际内容: %s", want, main)
+			t.Fatalf("主日志应双写 %s，实际内容: %s", want, main)
 		}
 	}
-	if strings.Contains(main, `"table":"upstream"`) {
-		t.Fatal("主日志不应包含逐表明细")
+}
+
+// DBInitError 同样双写：失败表与错误原因同时落主日志与专用文件
+func TestDBInitErrorDualWrite(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(`GOPANEL_LOG_DIR`, dir)
+	t.Setenv(`GOPANEL_LOG_OUTPUT`, `console,file`)
+
+	Init()
+	defer CloseDBInit()
+	defer Close()
+	DBInitError(`数据库迁移失败`, zap.String(`table`, `kv`), zap.String(`reason`, `boom`))
+	Sync()
+	SyncDBInit()
+
+	for _, file := range []string{`gopanel.log`, `db-init.log`} {
+		content := readFileOrFail(t, filepath.Join(dir, file))
+		for _, want := range []string{`"message":"数据库迁移失败"`, `"table":"kv"`, `"reason":"boom"`} {
+			if !strings.Contains(content, want) {
+				t.Fatalf("%s 应双写错误明细 %s，实际内容: %s", file, want, content)
+			}
+		}
 	}
 }
