@@ -73,7 +73,7 @@ export interface ConfigPaths {
 }
 
 /** 服务类型 */
-export type SyncKind = "nginx" | "openresty" | "caddy" | "";
+export type SyncKind = "nginx" | "openresty" | "caddy" | "all" | "";
 
 /** 本地配置文件摘要 */
 export interface LocalConfigFile {
@@ -238,6 +238,10 @@ export interface ConfigFileInfoItem {
   dir: string;
   /** 下行数据：目录当前是否存在 */
   exists: boolean;
+  /** 下行数据：所属落盘目标键（聚合视图 kind=all 时标识原生 / 某容器） */
+  target?: string;
+  /** 下行数据：目标展示名（如 OpenResty（容器 xxx）） */
+  target_label?: string;
 }
 
 /** 配置文件内容 */
@@ -274,10 +278,12 @@ export interface ConfigFileSaveResult {
 export interface ConfigFileListResult {
   /** 下行数据：服务类型 */
   kind: SyncKind;
-  /** 下行数据：生效配置目录 */
+  /** 下行数据：生效配置目录（聚合模式为空） */
   dir: string;
   /** 下行数据：目录当前是否存在 */
   exists: boolean;
   /** 下行数据：文件列表（主配置置顶） */
   list: ConfigFileInfoItem[];
+  /** 下行数据：所属落盘目标键（单目标列表可选返回） */
+  target?: string;
 }

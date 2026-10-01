@@ -8,13 +8,17 @@ interface Props {
   activePath: string; /** 当前打开的文件路径（必填） */
   loading: boolean; /** 加载中（必填） */
   exists: boolean; /** 配置目录是否存在（必填） */
-  onOpen: (path: string) => void; /** 打开文件回调（必填） */
+  showKind?: boolean; /** 聚合模式：显示文件所属服务（可选） */
+  onOpen: (
+    item: ConfigFileInfoItem,
+  ) => void; /** 打开文件回调（必填，回传条目） */
 }
 
 export default function ConfigFileList({
   files,
   activePath,
   loading,
+  showKind = false,
   onOpen,
 }: Props) {
   return (
@@ -40,9 +44,12 @@ export default function ConfigFileList({
                 item.path === activePath ? "rgba(22,119,255,0.08)" : undefined,
               paddingInline: 8,
             }}
-            onClick={() => onOpen(item.path)}
+            onClick={() => onOpen(item)}
           >
             <Space size={4} wrap>
+              {showKind && item.target_label && (
+                <Tag color="purple">{item.target_label}</Tag>
+              )}
               {item.is_main && <Tag color="blue">主配置</Tag>}
               <Typography.Text className="ssh-mono" style={{ fontSize: 12 }}>
                 {item.name}

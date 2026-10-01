@@ -49,10 +49,12 @@ type Target struct {
 
 // ConfigFileListResult 配置文件列表响应（GET /config-sync/files）。
 type ConfigFileListResult struct {
-	Kind   string            `json:"kind"`   // 服务类型
-	Dir    string            `json:"dir"`    // 生效配置目录
+	Kind   string            `json:"kind"`   // 服务类型（all = 聚合全部已安装服务目标）
+	Dir    string            `json:"dir"`    // 生效配置目录（聚合模式为空）
 	Exists bool              `json:"exists"` // 目录当前是否存在
 	List   []*ConfigFileInfo `json:"list"`   // 文件列表（主配置置顶）
+	// Target 聚合模式下所属的落盘目标键（kind@run_mode[:container]）；单服务列表为空
+	Target string `json:"target,omitempty"`
 }
 
 // ConfigFileInfo 可在线编辑的配置文件条目（GET /config-sync/files）。
@@ -65,6 +67,10 @@ type ConfigFileInfo struct {
 	Kind    string `json:"kind"`    // 服务类型
 	Dir     string `json:"dir"`     // 所在配置目录
 	Exists  bool   `json:"exists"`  // 目录当前是否存在
+	// Target / TargetLabel 所属落盘目标（kind@run_mode[:container]）与展示名；
+	// 聚合列表（kind=all）中标识条目归属（原生 / 某容器），单服务列表为空
+	Target      string `json:"target,omitempty"`
+	TargetLabel string `json:"target_label,omitempty"`
 }
 
 // ConfigFileContent 配置文件内容（GET /config-sync/file）。

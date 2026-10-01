@@ -5,8 +5,6 @@
 package configsync
 
 import (
-	"errors"
-
 	configpathdata "cnb.cool/liumou.site/GoPanel/internal/model/configpath"
 	configsyncdata "cnb.cool/liumou.site/GoPanel/internal/model/configsync"
 	"github.com/gin-gonic/gin"
@@ -46,112 +44,6 @@ func kind(c *gin.Context) string {
 	return k
 }
 
-// ConfigFileList 列出可在线编辑的配置文件。
-//
-// @Summary 配置文件列表
-// @Description 列出指定服务（nginx / openresty / caddy）生效配置目录下的配置文件，主配置置顶
-// @Tags config_sync
-// @Produce json
-// @Param kind query string true "服务类型：nginx / openresty / caddy"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /config-sync/files [get]
-func (h *Handler) ConfigFileList(c *gin.Context) {
-	list, err := h.svc.ConfigFileList(kind(c))
-	if err != nil {
-		response.BadRequest(c, err.Error())
-		return
-	}
-	response.OK(c, list)
-}
-
-// ConfigFileRead 读取配置文件内容。
-//
-// @Summary 读取配置文件
-// @Description 按路径读取配置文件内容（必须位于该服务的生效配置目录内）
-// @Tags config_sync
-// @Produce json
-// @Param kind query string true "服务类型"
-// @Param path query string true "配置文件绝对路径"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "路径不合法"
-// @Router /config-sync/file [get]
-func (h *Handler) ConfigFileRead(c *gin.Context) {
-	content, err := h.svc.ConfigFileRead(kind(c), c.Query("path"))
-	switch {
-	case err == nil:
-		response.OK(c, content)
-	case errors.Is(err, configsync.ErrUnsupportedKind), errors.Is(err, configsync.ErrInvalidPath):
-		response.BadRequest(c, err.Error())
-	default:
-		response.ServerError(c, "读取配置文件失败: "+err.Error())
-	}
-}
-
-// ConfigFileSave 保存配置文件（自动备份 + 语法校验）。
-//
-// @Summary 保存配置文件
-// @Description 保存前自动备份原文件并执行语法校验（nginx -t / caddy validate）；校验未通过时拒绝保存，可用 force 跳过
-// @Tags config_sync
-// @Accept json
-// @Produce json
-// @Param body body configsyncdata.ConfigFileSaveRequest true "保存请求"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "语法校验未通过或路径不合法"
-// @Router /config-sync/file [post]
-func (h *Handler) ConfigFileSave(c *gin.Context) {
-	var req configsyncdata.ConfigFileSaveRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	result, err := h.svc.ConfigFileSave(req.Kind, req.Path, req.Content, req.Force)
-	switch {
-	case errors.Is(err, configsync.ErrUnsupportedKind), errors.Is(err, configsync.ErrInvalidPath):
-		response.BadRequest(c, err.Error())
-		return
-	case err != nil:
-		response.ServerError(c, "保存配置文件失败: "+err.Error())
-		return
-	}
-	// 校验未通过：按 400 返回，附校验输出供前端展示（结果体仍含备份路径等信息）
-	if result.Validated && !result.ValidatePassed {
-		response.Error(c, 400, "语法校验未通过，文件未保存：\n"+result.ValidateOutput)
-		return
-	}
-	response.OK(c, result)
-}
-
-// ConfigFileReload 重载网站服务。
-//
-// @Summary 重载网站服务
-// @Description 对指定服务执行 systemd reload（失败自动回退 restart）
-// @Tags config_sync
-// @Accept json
-// @Produce json
-// @Param body body configsyncdata.ConfigFileReloadRequest true "重载请求"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /config-sync/reload [post]
-func (h *Handler) ConfigFileReload(c *gin.Context) {
-	var req configsyncdata.ConfigFileReloadRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	if err := h.svc.ConfigFileReload(req.Kind); err != nil {
-		response.BadRequest(c, "重载失败: "+err.Error())
-		return
-	}
-	response.OK(c, nil)
-}
-
-// Scan 扫描本地配置文件。
-//
-// @Summary 扫描配置文件
-// @Description 扫描本地配置文件，返回可同步的配置项列表
-// @Tags config_sync
-// @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Router /config-sync/scan [get]
 func (h *Handler) Scan(c *gin.Context) {
 	k := kind(c)
 	files, err := h.svc.ScanLocalByKind(k)

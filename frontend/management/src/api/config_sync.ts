@@ -35,7 +35,7 @@ export function exportLocalConfigSync() {
 
 /** 配置文件在线编辑：列出 / 读取 / 保存 / 重载 */
 
-export function listConfigSyncFiles(kind: Exclude<SyncKind, "">) {
+export function listConfigSyncFiles(kind: SyncKind) {
   return request<ConfigFileListResult>({
     url: "/config-sync/files",
     method: "GET",
@@ -43,19 +43,21 @@ export function listConfigSyncFiles(kind: Exclude<SyncKind, "">) {
   });
 }
 
-export function readConfigSyncFile(kind: Exclude<SyncKind, "">, path: string) {
+export function readConfigSyncFile(kind: SyncKind, path: string, target = "") {
   return request<ConfigFileContent>({
     url: "/config-sync/file",
     method: "GET",
-    params: { kind, path },
+    params: { kind, path, target: target || undefined },
   });
 }
 
 export function saveConfigSyncFile(data: {
-  kind: Exclude<SyncKind, "">;
+  kind: SyncKind;
   path: string;
   content: string;
   force?: boolean;
+  /** 落盘目标键（聚合视图的文件按其目标校验目录白名单） */
+  target?: string;
 }) {
   return request<ConfigFileSaveResult>({
     url: "/config-sync/file",

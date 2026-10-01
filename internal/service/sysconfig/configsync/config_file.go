@@ -81,8 +81,13 @@ func (s *ConfigSyncService) ConfigFileList(kind string) (*configsyncdata.ConfigF
 	}
 	exists := configpath.PathExists(dir)
 	result := &configsyncdata.ConfigFileListResult{Kind: kind, Dir: dir, Exists: exists}
+	result.List = listConfigDir(kind, dir, mainConfigName(kind))
+	return result, nil
+}
+
+// listConfigDir 递归列出目录下可编辑的配置文件（隐藏文件 / 备份跳过，主配置置顶）
+func listConfigDir(kind, dir, mainName string) []*configsyncdata.ConfigFileInfo {
 	list := []*configsyncdata.ConfigFileInfo{}
-	mainName := mainConfigName(kind)
 	_ = filepath.WalkDir(dir, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil // 单个不可读子项跳过，不中断列表
@@ -109,7 +114,7 @@ func (s *ConfigSyncService) ConfigFileList(kind string) (*configsyncdata.ConfigF
 			Updated: info.ModTime().Unix(),
 			Kind:    kind,
 			Dir:     dir,
-			Exists:  exists,
+			Exists:  true,
 		})
 		return nil
 	})
@@ -119,13 +124,45 @@ func (s *ConfigSyncService) ConfigFileList(kind string) (*configsyncdata.ConfigF
 		}
 		return list[i].Path < list[j].Path
 	})
-	result.List = list
-	return result, nil
+	return list
+}
+
+// ConfigFileListForTarget 列出目标目录白名单下的可编辑配置文件。
+// 供聚合入口（handler 层按 webserver 目标组装）调用：dirs 为该目标允许
+// 列举/读写的目录（站点目录），条目携带 target 标识。
+func (s *ConfigSyncService) ConfigFileListForTarget(target, kind, label string, dirs []string) *configsyncdata.ConfigFileListResult {
+	result := &configsyncdata.ConfigFileListResult{Kind: kind, Target: target, Exists: false}
+	for _, dir := range dirs {
+		if !configpath.PathExists(dir) {
+			continue
+		}
+		for _, item := range listConfigDir(kind, dir, mainConfigName(kind)) {
+			item.Target = target
+			item.TargetLabel = label
+			result.List = append(result.List, item)
+			result.Exists = true
+		}
+	}
+	return result
 }
 
 // ConfigFileRead 读取配置文件内容
 func (s *ConfigSyncService) ConfigFileRead(kind, path string) (*configsyncdata.ConfigFileContent, error) {
-	abs, err := safeConfigPath(kind, path)
+	dir, err := configDirFor(kind)
+	if err != nil {
+		return nil, err
+	}
+	return s.readFileIn(kind, []string{dir}, path)
+}
+
+// ConfigFileReadForTarget 读取目标目录白名单内的配置文件（聚合视图用）
+func (s *ConfigSyncService) ConfigFileReadForTarget(kind, path string, dirs []string) (*configsyncdata.ConfigFileContent, error) {
+	return s.readFileIn(kind, dirs, path)
+}
+
+// readFileIn 在目录白名单内读取配置文件
+func (s *ConfigSyncService) readFileIn(kind string, dirs []string, path string) (*configsyncdata.ConfigFileContent, error) {
+	abs, err := safePathInDirs(dirs, path)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +192,24 @@ func (s *ConfigSyncService) ConfigFileRead(kind, path string) (*configsyncdata.C
 // ConfigFileSave 保存配置文件：备份原文件 → 语法校验（可跳过）→ 原子写回。
 // 校验未通过时返回结果（Passed=false 与命令输出），调用方据此拒绝保存。
 func (s *ConfigSyncService) ConfigFileSave(kind, path, content string, force bool) (*configsyncdata.ConfigFileSaveResult, error) {
-	abs, err := safeConfigPath(kind, path)
+	dir, err := configDirFor(kind)
+	if err != nil {
+		return nil, err
+	}
+	return s.saveFileIn(configsyncdata.ConfigFileSaveParams{
+		Kind: kind, Dirs: []string{dir}, Path: path, Content: content, Force: force,
+	})
+}
+
+// ConfigFileSaveForTarget 保存到目标目录白名单内的配置文件（聚合视图用）
+func (s *ConfigSyncService) ConfigFileSaveForTarget(p configsyncdata.ConfigFileSaveParams) (*configsyncdata.ConfigFileSaveResult, error) {
+	return s.saveFileIn(p)
+}
+
+// saveFileIn 在目录白名单内保存配置文件（备份 + 语法校验，可强制）
+func (s *ConfigSyncService) saveFileIn(p configsyncdata.ConfigFileSaveParams) (*configsyncdata.ConfigFileSaveResult, error) {
+	kind, dirs, path, content, force := p.Kind, p.Dirs, p.Path, p.Content, p.Force
+	abs, err := safePathInDirs(dirs, path)
 	if err != nil {
 		return nil, err
 	}
