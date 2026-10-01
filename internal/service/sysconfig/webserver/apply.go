@@ -143,6 +143,55 @@ func RemoveSiteFile(confFile, targetKey string) {
 	logger.Info(`站点配置文件已删除并重载服务`, zap.String(`file`, confFile), zap.String(`target`, target.TargetKey()))
 }
 
+// ReloadByKey 按目标键重载服务（站点文件被外部调整后的补充重载入口）。
+func ReloadByKey(targetKey string) error {
+	target := ResolveTarget(targetKey)
+	if target == nil {
+		return errors.New(`站点目标不存在或服务未安装：` + targetKey)
+	}
+	return reloadTarget(target)
+}
+
+// disabledSuffix 站点停用文件后缀：改名后不再匹配 include/import 通配符（*.conf / *.caddyfile），站点即下线。
+const disabledSuffix = `.disabled`
+
+// SetSiteEnabled 启用 / 停用站点：停用把配置文件改名为 <原名>.disabled 并重载；
+// 启用改回原名，检查未通过时回滚改名。返回生效后的配置文件路径。
+func SetSiteEnabled(confFile, targetKey string, active bool) (string, error) {
+	target := ResolveTarget(targetKey)
+	if target == nil {
+		return ``, errors.New(`站点目标不存在或服务未安装：` + targetKey)
+	}
+	var newPath string
+	if active {
+		newPath = strings.TrimSuffix(confFile, disabledSuffix)
+	} else {
+		newPath = confFile + disabledSuffix
+	}
+	if newPath == confFile {
+		return confFile, nil // 目标状态不变
+	}
+	if _, err := os.Stat(confFile); err != nil {
+		return ``, fmt.Errorf(`站点配置文件不存在: %s`, confFile)
+	}
+	if _, err := os.Stat(newPath); err == nil {
+		return ``, fmt.Errorf(`目标文件已存在: %s`, newPath)
+	}
+	if err := os.Rename(confFile, newPath); err != nil {
+		return ``, fmt.Errorf(`站点配置改名失败: %w`, err)
+	}
+	if err := checkTarget(target); err != nil {
+		_ = os.Rename(newPath, confFile) // 检查未通过回滚
+		return ``, fmt.Errorf(`配置检查未通过，已回滚: %w`, err)
+	}
+	if err := reloadTarget(target); err != nil {
+		return ``, err
+	}
+	logger.Info(`站点已切换启停并重载服务`,
+		zap.String(`file`, newPath), zap.Bool(`active`, active), zap.String(`target`, target.TargetKey()))
+	return newPath, nil
+}
+
 // writeWithCheckNoReload 写出 + 语法检查（失败回滚），不重载。
 func writeWithCheckNoReload(target *Target, confFile, content string) error {
 	if !target.Writable {

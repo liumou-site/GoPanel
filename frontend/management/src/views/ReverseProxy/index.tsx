@@ -2,9 +2,9 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Space, Table, message } from "antd";
 import {
-  CloudUploadOutlined,
   FileTextOutlined,
   PlusOutlined,
+  SyncOutlined,
 } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import type {
@@ -16,15 +16,17 @@ import type {
   ProxyItem,
   ProxyServerStatusResult,
 } from "@/types/manager/network/response";
-import { getProxyServerStatus, setProxyServerDefault } from "@/api/proxy";
-import { importLocalConfigSync } from "@/api/config_sync";
+import {
+  getProxyServerStatus,
+  scanProxySites,
+  setProxyServerDefault,
+} from "@/api/proxy";
 import { reportError } from "@/utils/error";
 import { useProxy } from "@/hooks/useProxy";
 import ProxyColumns from "./ProxyColumns";
 import ProxyForm from "./ProxyForm";
 import ProxyDetail from "./ProxyDetail";
 import ProxyConfigPreview from "./ProxyConfigPreview";
-import ProxyDeployModal from "./ProxyDeployModal";
 import ProxyToolbar from "./ProxyToolbar";
 import ServerStatusCard from "./ServerStatusCard";
 import ConfigFileDrawer from "./ConfigFileDrawer";
@@ -41,10 +43,8 @@ export default function ManagerReverseProxy() {
   const [serverStatus, setServerStatus] =
     useState<ProxyServerStatusResult | null>(null);
   const [settingDefault, setSettingDefault] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [deployOpen, setDeployOpen] = useState(false);
-  const [deployRecord, setDeployRecord] = useState<ProxyItem | null>(null);
 
   useEffect(() => {
     getProxyServerStatus()
@@ -103,21 +103,24 @@ export default function ManagerReverseProxy() {
     }
   };
 
-  /** 从本地 nginx/caddy 配置文件扫描并导入站点（初始化） */
-  const handleImportLocal = async () => {
-    setImporting(true);
+  /** 扫描已安装 Web 服务的站点并同步到站点库（外部站点纳管 + 失效清理） */
+  const handleScan = async () => {
+    setScanning(true);
     try {
-      const res = await importLocalConfigSync();
-      const imported = res.imported_proxies ?? 0;
-      const skipped = res.skipped_proxies ?? 0;
+      const res = await scanProxySites();
       message.success(
-        `从本地配置导入完成：新增 ${imported} 个站点，跳过已存在 ${skipped} 个`,
+        `扫描完成：目标服务 ${res.targets} 个，新增 ${res.imported}，更新 ${res.updated}，清理 ${res.removed}${
+          res.migrated ? `，caddy 内嵌站点拆分 ${res.migrated}` : ""
+        }${res.skipped ? `，跳过 ${res.skipped}` : ""}`,
       );
+      if (res.errors?.length) {
+        message.warning(res.errors.slice(0, 3).join("；"));
+      }
       proxy.search();
     } catch (err) {
-      message.error(reportError(err, "从本地配置导入失败"));
+      message.error(reportError(err, "扫描同步失败"));
     } finally {
-      setImporting(false);
+      setScanning(false);
     }
   };
 
@@ -128,22 +131,18 @@ export default function ManagerReverseProxy() {
         extra={
           <Space size={8}>
             <Button
-              icon={<CloudUploadOutlined />}
-              onClick={() => {
-                setDeployRecord(null);
-                setDeployOpen(true);
-              }}
+              icon={<SyncOutlined />}
+              loading={scanning}
+              onClick={handleScan}
+              title="扫描已安装 Web 服务的站点配置，外部创建的站点自动入库纳管"
             >
-              落盘部署
+              扫描同步
             </Button>
             <Button
               icon={<FileTextOutlined />}
               onClick={() => setEditorOpen(true)}
             >
               配置文件
-            </Button>
-            <Button loading={importing} onClick={handleImportLocal}>
-              从本地配置初始化
             </Button>
             <Button
               type="primary"
@@ -175,10 +174,7 @@ export default function ManagerReverseProxy() {
             onEdit: handleEdit,
             onDelete: proxy.remove,
             onPreview: handlePreview,
-            onDeploy: (record) => {
-              setDeployRecord(record);
-              setDeployOpen(true);
-            },
+            onToggle: proxy.toggle,
           })}
           dataSource={proxy.data}
           pagination={{
@@ -213,12 +209,6 @@ export default function ManagerReverseProxy() {
       <ConfigFileDrawer
         open={editorOpen}
         onClose={() => setEditorOpen(false)}
-      />
-      <ProxyDeployModal
-        open={deployOpen}
-        record={deployRecord}
-        onClose={() => setDeployOpen(false)}
-        onApplied={proxy.search}
       />
     </div>
   );

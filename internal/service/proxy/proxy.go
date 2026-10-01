@@ -6,6 +6,7 @@ package proxy
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
@@ -87,7 +88,26 @@ func (s *Service) List(req *proxydata.QueryRequest) ([]ListItem, int64, error) {
 	return result, total, nil
 }
 
+// defaultTargetKey 兜底选择目标：首个运行中且可写的已安装服务，退而求首个已安装。
+func defaultTargetKey() string {
+	firstInstalled := ``
+	for _, t := range websvcsrv.Targets() {
+		if !t.Installed {
+			continue
+		}
+		if t.Running && t.Writable {
+			return t.Key
+		}
+		if firstInstalled == `` {
+			firstInstalled = t.Key
+		}
+	}
+	return firstInstalled
+}
+
 // Create 新增网站（反向代理/静态网站/子网站/TCP-UDP 代理）并保存上游绑定（同一事务）。
+// 库与磁盘同步：创建成功后立即渲染写出目标服务并重载（建站即生效），
+// 写盘失败回滚建站记录——数据库不保留没有配置文件的站点。
 func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) error {
 	if len(strings.TrimSpace(m.Name)) == 0 {
 		return berrors.ErrInvalidInput
@@ -108,14 +128,28 @@ func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) 
 	if err := s.repo.TxCreate(m, binds); err != nil {
 		return err
 	}
-	if err := s.SyncSiteAuthFile(m); err != nil {
-		logger.Warn(`同步站点授权文件失败`, zap.Uint(`proxy_id`, m.Id), zap.Error(err))
+	if !diskApply {
+		return nil // 测试环境：不写真实 Web 服务配置，记录按草稿保留
 	}
-	return nil
+	targetKey := strings.TrimSpace(m.DeployTarget)
+	if targetKey == `` {
+		targetKey = defaultTargetKey()
+	}
+	res, err := websvcsrv.ApplySite(m, targetKey)
+	if err != nil {
+		if derr := s.repo.TxDelete(m.Id); derr != nil {
+			logger.Warn(`回滚建站记录失败`, zap.Uint(`proxy_id`, m.Id), zap.Error(derr))
+		}
+		return fmt.Errorf(`站点配置写盘失败，已撤销建站: %w`, err)
+	}
+	m.ConfFile = res.ConfFile
+	m.DeployTarget = res.Target
+	return s.repo.Update(m)
 }
 
-// Update 编辑网站并重建上游绑定（同一事务）。
-// 站点此前已落盘（ConfFile 非空）时自动重新落盘到原目标，保证配置与数据库一致。
+// Update 编辑网站并重建上游绑定（同一事务），随后按同步模型即时重写站点配置并重载。
+// 目标沿用已落盘记录（DeployTarget 不由编辑表单修改）；遗留草稿（从未写盘）支持
+// 补选目标首次写出。站点改名时清理旧命名文件，避免残留生效配置。
 func (s *Service) Update(id uint, m *proxydata.ReverseProxy, binds []proxydata.BindItem) error {
 	prev, err := s.repo.GetBy(&proxydata.QueryRequest{ID: &id})
 	if err != nil {
@@ -138,21 +172,39 @@ func (s *Service) Update(id uint, m *proxydata.ReverseProxy, binds []proxydata.B
 	if err := s.checkEndpointConflict(m, id); err != nil {
 		return err
 	}
-	// 沿用已落盘的部署记录（部署目标不由编辑表单修改）
+	targetKey := prev.DeployTarget
+	if targetKey == `` {
+		targetKey = strings.TrimSpace(m.DeployTarget)
+	}
+	if targetKey == `` {
+		targetKey = defaultTargetKey()
+	}
 	m.ConfFile = prev.ConfFile
-	m.DeployTarget = prev.DeployTarget
+	m.DeployTarget = targetKey
 	if err := s.repo.TxUpdate(id, m, binds); err != nil {
 		return err
 	}
 	if err := s.SyncSiteAuthFile(m); err != nil {
 		logger.Warn(`同步站点授权文件失败`, zap.Uint(`proxy_id`, m.Id), zap.Error(err))
 	}
-	if prev.ConfFile != `` {
-		if _, err := websvcsrv.ApplySite(m, prev.DeployTarget); err != nil {
-			logger.Warn(`站点重新落盘失败`,
-				zap.Uint(`proxy_id`, m.Id), zap.String(`target`, prev.DeployTarget), zap.Error(err))
-			return fmt.Errorf(`站点配置已保存，但重新落盘失败: %w`, err)
+	if !diskApply {
+		return nil // 测试环境：不写真实 Web 服务配置
+	}
+	res, err := websvcsrv.ApplySite(m, targetKey)
+	if err != nil {
+		return fmt.Errorf(`站点配置已保存，但写盘失败: %w`, err)
+	}
+	m.ConfFile = res.ConfFile
+	m.DeployTarget = res.Target
+	if err := s.repo.Update(m); err != nil {
+		return err
+	}
+	// 站点改名导致文件名变化：清理旧文件并补充重载
+	if prev.ConfFile != `` && prev.ConfFile != res.ConfFile {
+		if rmErr := os.Remove(prev.ConfFile); rmErr != nil && !os.IsNotExist(rmErr) {
+			logger.Warn(`清理旧站点配置文件失败`, zap.String(`file`, prev.ConfFile), zap.Error(rmErr))
 		}
+		_ = websvcsrv.ReloadByKey(targetKey)
 	}
 	return nil
 }
@@ -170,17 +222,6 @@ func (s *Service) Delete(id uint) error {
 // RemoveSiteAuthFile 清理站点的授权访问文件（删除站点时调用）。
 func (s *Service) RemoveSiteAuthFile(m *proxydata.ReverseProxy) {
 	configsyncsvc.ConfigSyncSvc.RemoveSiteAuthFile(m)
-}
-
-// MarkDeployed 记录站点配置的落盘位置（Apply 动作成功后回写）。
-func (s *Service) MarkDeployed(id uint, confFile, deployTarget string) error {
-	m, err := s.repo.GetBy(&proxydata.QueryRequest{ID: &id})
-	if err != nil {
-		return err
-	}
-	m.ConfFile = confFile
-	m.DeployTarget = deployTarget
-	return s.repo.Update(m)
 }
 
 // View 查看网站详情（含绑定的上游列表及在线状态）。

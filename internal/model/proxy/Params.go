@@ -8,10 +8,12 @@ type QueryRequest struct {
 	Type   *string `json:"type" form:"type"`     // 密钥类型
 	Status *string `json:"status" form:"status"` // 状态
 
-	LikeName   string `json:"like_name" form:"like_name"`     // 模糊名
-	LikeDomain string `json:"like_domain" form:"like_domain"` // 域名模糊匹配
-	Page       int    `json:"page" form:"page"`               // 页
-	Size       int    `json:"size" form:"size"`               // 大小
+	LikeName     string  `json:"like_name" form:"like_name"`         // 模糊名
+	LikeDomain   string  `json:"like_domain" form:"like_domain"`     // 域名模糊匹配
+	DeployTarget *string `json:"deploy_target" form:"deploy_target"` // 落盘目标键精确匹配（如 caddy@native / openresty@docker:openresty）
+	ConfFile     *string `json:"conf_file" form:"conf_file"`         // 配置文件路径精确匹配（扫描同步按文件对齐）
+	Page         int     `json:"page" form:"page"`                   // 页
+	Size         int     `json:"size" form:"size"`                   // 大小
 }
 
 // Normalize 规范化分页参数

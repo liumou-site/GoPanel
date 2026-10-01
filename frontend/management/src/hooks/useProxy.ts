@@ -8,6 +8,7 @@ import {
   editProxy,
   getProxyDetail,
   getProxyList,
+  toggleProxySite,
 } from "@/api/proxy";
 import type {
   ProxyBindItem,
@@ -19,12 +20,13 @@ import type {
 } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
 
-/** 列表筛选条件（名称/域名模糊匹配，类型/状态精确匹配） */
+/** 列表筛选条件（名称/域名模糊匹配，类型/状态/落盘服务精确匹配） */
 interface ProxyFilters {
   name: string; /** 代理名称模糊搜索关键字 */
   type?: string; /** 代理类型精确筛选（可选） */
   status?: string; /** 运行状态精确筛选（可选） */
   domain: string; /** 域名模糊搜索关键字 */
+  target?: string; /** 落盘目标键精确筛选（如 caddy@native，可选） */
 }
 
 const emptyFilters: ProxyFilters = {
@@ -32,6 +34,7 @@ const emptyFilters: ProxyFilters = {
   type: undefined,
   status: undefined,
   domain: "",
+  target: undefined,
 };
 
 export function useProxy() {
@@ -53,6 +56,7 @@ export function useProxy() {
           type: f.type,
           status: f.status,
           like_domain: f.domain || undefined,
+          deploy_target: f.target,
         });
         setData(res.list || []);
         setTotal(res.total || 0);
@@ -141,6 +145,20 @@ export function useProxy() {
     [load],
   );
 
+  /** 启用 / 停用站点（配置改名下线 / 上线并重载，后端回写状态与文件路径） */
+  const toggle = useCallback(
+    async (record: ProxyItem, active: boolean) => {
+      try {
+        await toggleProxySite(record.id, active);
+        message.success(active ? "站点已启用" : "站点已停用");
+        load();
+      } catch (err) {
+        message.error(reportError(err, "切换站点状态失败"));
+      }
+    },
+    [load],
+  );
+
   const remove = useCallback(
     async (record: ProxyItem) => {
       try {
@@ -168,6 +186,7 @@ export function useProxy() {
     loadBinds,
     loadDetail,
     submit,
+    toggle,
     remove,
   };
 }

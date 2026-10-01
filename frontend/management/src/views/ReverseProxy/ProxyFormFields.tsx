@@ -10,7 +10,10 @@ import {
 } from "antd";
 import type { FormInstance } from "antd";
 import type { ProxyFormData } from "@/types/manager/network/request";
-import type { UpstreamItem } from "@/types/manager/network/response";
+import type {
+  UpstreamItem,
+  WebServerTarget,
+} from "@/types/manager/network/response";
 import type { CertificateItem } from "@/types/certificate/response";
 import ProxyUpstreamBinder, { type BindRow } from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";
@@ -33,6 +36,8 @@ interface ProxyFormFieldsProps {
   siteType: string; /** 当前选中的网站类型（必填） */
   isHttpSite: boolean; /** 是否为 HTTP 类站点（必填） */
   needUpstream: boolean; /** 是否需要绑定上游（必填） */
+  targets: WebServerTarget[]; /** 已安装的部署目标服务列表（必填） */
+  isEdit: boolean; /** 是否编辑态（编辑时部署目标锁定沿用原值） */
 }
 
 export default function ProxyFormFields({
@@ -45,6 +50,8 @@ export default function ProxyFormFields({
   siteType,
   isHttpSite,
   needUpstream,
+  targets,
+  isEdit,
 }: ProxyFormFieldsProps) {
   return (
     <Form form={form} layout="vertical">
@@ -54,6 +61,29 @@ export default function ProxyFormFields({
         rules={[{ required: true, message: "请选择网站类型" }]}
       >
         <Radio.Group options={TYPE_OPTIONS} optionType="button" />
+      </Form.Item>
+      <Form.Item
+        label="部署服务"
+        name="deploy_target"
+        rules={[{ required: true, message: "请选择部署目标服务" }]}
+        tooltip={
+          isEdit
+            ? "编辑时不修改部署目标（站点配置写盘位置保持不变）"
+            : "站点配置将立即写入该服务并重载生效"
+        }
+        extra={isEdit ? "编辑时沿用原部署目标" : undefined}
+      >
+        <Select
+          placeholder="选择配置写入的目标 Web 服务"
+          disabled={isEdit}
+          options={targets.map((t) => ({
+            value: t.key,
+            label:
+              t.run_mode === "docker"
+                ? `${t.display_name}（容器 ${t.container}）`
+                : `${t.display_name}（宿主机）`,
+          }))}
+        />
       </Form.Item>
       <Form.Item
         label="网站名称"

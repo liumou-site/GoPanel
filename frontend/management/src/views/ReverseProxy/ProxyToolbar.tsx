@@ -1,14 +1,17 @@
 /** 网站列表搜索工具栏（自 ReverseProxy/index.tsx 拆分） */
+import { useEffect, useState } from "react";
 import { Button, Card, Input, Select, Space } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
+import { getProxyTargets } from "@/api/proxy";
 import { siteTypeMap } from "./ProxyColumns";
 
-/** 列表筛选条件（与 useProxy 保持一致：名称/域名模糊匹配，类型/状态精确匹配） */
+/** 列表筛选条件（与 useProxy 保持一致：名称/域名模糊匹配，类型/状态/落盘服务精确匹配） */
 export interface ProxyFilters {
   name: string; /** 代理名称模糊搜索关键字 */
   type?: string; /** 代理类型精确筛选（可选） */
   status?: string; /** 运行状态精确筛选（可选） */
   domain: string; /** 域名模糊搜索关键字 */
+  target?: string; /** 落盘目标键精确筛选（如 caddy@native，可选） */
 }
 
 interface Props {
@@ -26,6 +29,29 @@ export default function ProxyToolbar({
   onSearch,
   onReset,
 }: Props) {
+  /** 已安装的落盘目标服务（筛选下拉选项；探测失败时仅下拉为空，不阻断列表） */
+  const [targetOptions, setTargetOptions] = useState<
+    { value: string; label: string }[]
+  >([]);
+
+  useEffect(() => {
+    getProxyTargets()
+      .then((list) =>
+        setTargetOptions(
+          list
+            .filter((t) => t.installed)
+            .map((t) => ({
+              value: t.key,
+              label:
+                t.run_mode === "docker"
+                  ? `${t.display_name}（容器 ${t.container}）`
+                  : `${t.display_name}（宿主机）`,
+            })),
+        ),
+      )
+      .catch(() => setTargetOptions([]));
+  }, []);
+
   return (
     <Card style={{ marginBottom: 16 }}>
       <Space wrap>
@@ -59,6 +85,14 @@ export default function ProxyToolbar({
             value,
             label: meta.label,
           }))}
+        />
+        <Select
+          placeholder="部署服务"
+          value={filters.target}
+          onChange={(v) => onFiltersChange({ ...filters, target: v })}
+          style={{ width: 180 }}
+          allowClear
+          options={targetOptions}
         />
         <Select
           placeholder="状态"

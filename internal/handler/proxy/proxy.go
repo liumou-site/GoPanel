@@ -34,14 +34,14 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`/server-status`, h.ServerStatus)
 	g.POST(`/server-default`, h.SetServerDefault)
 	g.GET(`/targets`, h.Targets)
-	g.POST(`/apply-all`, h.ApplyAll)
+	g.POST(`/scan`, h.Scan)
 	g.GET(``, h.Index)
 	g.POST(`/preview`, h.Preview)
 	g.POST(``, h.Add)
 	g.GET(`/:id`, h.View)
 	g.GET(`/:id/config`, h.PreviewConfig)
 	g.PUT(`/:id`, h.Edit)
-	g.POST(`/:id/apply`, h.ApplySite)
+	g.POST(`/:id/toggle`, h.Toggle)
 	g.DELETE(`/:id`, h.Delete)
 }
 
@@ -65,23 +65,29 @@ func (p *payload) encodeAuthUsers() error {
 // Index 分页查询反向代理列表。
 //
 // @Summary 反向代理列表
-// @Description 分页查询反向代理配置，支持按名称筛选
+// @Description 分页查询反向代理配置，支持按名称 / 类型 / 状态 / 落盘目标服务筛选
 // @Tags proxy
 // @Produce json
 // @Param name query string false "代理名称"
+// @Param type query string false "类型（reverse/static/sub_site/tcp_udp）"
+// @Param status query string false "状态（enabled/disabled）"
+// @Param deploy_target query string false "落盘目标键精确匹配（如 caddy@native / openresty@docker:openresty）"
+// @Param like_name query string false "名称模糊匹配"
+// @Param like_domain query string false "域名模糊匹配"
 // @Param page query int false "页码"
 // @Param size query int false "每页数量"
 // @Success 200 {object} response.ListEnvelope "操作成功"
 // @Router /proxy [get]
 func (h *Handler) Index(c *gin.Context) {
 	req := &proxydata.QueryRequest{
-		Name:       strPtr(c.Query("name")),
-		Type:       strPtr(c.Query("type")),
-		Status:     strPtr(c.Query("status")),
-		LikeName:   c.Query("like_name"),
-		LikeDomain: c.Query("like_domain"),
-		Page:       params.Int(c, "page", 0),
-		Size:       params.Int(c, "size", 0),
+		Name:         strPtr(c.Query("name")),
+		Type:         strPtr(c.Query("type")),
+		Status:       strPtr(c.Query("status")),
+		LikeName:     c.Query("like_name"),
+		LikeDomain:   c.Query("like_domain"),
+		DeployTarget: strPtr(c.Query("deploy_target")),
+		Page:         params.Int(c, "page", 0),
+		Size:         params.Int(c, "size", 0),
 	}
 	req.Normalize()
 	rows, total, err := h.svc.List(req)
@@ -96,7 +102,7 @@ func (h *Handler) Index(c *gin.Context) {
 // Add 新增反向代理。
 //
 // @Summary 新增反向代理
-// @Description 创建反向代理配置并绑定上游节点
+// @Description 创建站点并立即渲染写盘到目标服务（body 可带 deploy_target 指定目标键，留空自动选择首个运行中且可写的服务），写盘失败撤销建站
 // @Tags proxy
 // @Accept json
 // @Produce json
@@ -217,6 +223,7 @@ func proxyError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, berrors.ErrDomainConflict):
 		response.BadRequest(c, "该域名与监听端口的路径已存在代理")
 	default:
+		c.Error(err) // 未归类错误记录原始原因，避免 500 无从排查
 		response.ServerError(c, fallback)
 	}
 }

@@ -162,6 +162,14 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	upstreamH.Register(authed.Group(`/upstream`))
 	proxyH := proxyhandler.New(proxysvc.New())
 	proxyH.Register(authed.Group(`/proxy`))
+	if cfg.Sys.Env == "test" {
+		// 测试环境关闭即时写盘：建站 / 启停不得触碰本机真实 Web 服务配置
+		proxysvc.SetDiskApply(false)
+	} else {
+		// 启动扫描同步：解析已安装 Web 服务的站点片段目录，外部创建的站点自动
+		// 入库纳管、配置文件已消失的记录清理（库与磁盘双向同步，后台执行不阻塞启动）
+		go proxysvc.New().SyncSitesSilently()
+	}
 	hostnodeH := hostnodehandler.New(hostnodesvc.New())
 	hostnodeH.Register(authed.Group(`/hostnode`))
 	hostnodesvc.New().StartMonitor()

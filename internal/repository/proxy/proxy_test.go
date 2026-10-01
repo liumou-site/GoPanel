@@ -47,6 +47,33 @@ func TestProxyCRUD(t *testing.T) {
 	}
 }
 
+func TestProxyListByDeployTarget(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	for _, p := range []*proxydata.ReverseProxy{
+		{Name: "caddy-site", Domain: "a.example.com", DeployTarget: "caddy@native", ConfFile: "/etc/caddy/sites/a.conf"},
+		{Name: "nginx-site", Domain: "b.example.com", DeployTarget: "nginx@native", ConfFile: "/etc/nginx/sites/b.conf"},
+		{Name: "undeployed", Domain: "c.example.com"},
+	} {
+		if err := repo.Create(p); err != nil {
+			t.Fatalf("创建失败: %v", err)
+		}
+	}
+	target := "caddy@native"
+	rows, total, err := repo.List(&proxydata.QueryRequest{DeployTarget: &target, Page: 1, Size: 10})
+	if err != nil || total != 1 || len(rows) != 1 {
+		t.Fatalf("按落盘目标过滤异常: rows=%d total=%d err=%v", len(rows), total, err)
+	}
+	if rows[0].Name != "caddy-site" {
+		t.Fatalf("过滤结果异常: %s", rows[0].Name)
+	}
+	// 空过滤条件不过滤（未落盘站点同样返回）
+	rows, total, err = repo.List(&proxydata.QueryRequest{Page: 1, Size: 10})
+	if err != nil || total != 3 {
+		t.Fatalf("无条件列表异常: rows=%d total=%d err=%v", len(rows), total, err)
+	}
+}
+
 func TestProxyBind(t *testing.T) {
 	newTestEnv(t)
 	repo := New()

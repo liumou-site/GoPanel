@@ -1,12 +1,7 @@
 /** 网站管理列表表格列定义 */
-import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
+import { Button, Popconfirm, Space, Switch, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import {
-  CloudUploadOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-} from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, EyeOutlined } from "@ant-design/icons";
 import type { ProxyItem } from "@/types/manager/network/response";
 
 const lbMap: Record<string, string> = {
@@ -28,7 +23,10 @@ interface ReverseProxyColumnsProps {
   onEdit: (record: ProxyItem) => void; /** 编辑回调（必填） */
   onDelete: (record: ProxyItem) => void; /** 删除回调（必填） */
   onPreview: (record: ProxyItem) => void; /** 配置预览回调（必填） */
-  onDeploy: (record: ProxyItem) => void; /** 站点配置落盘回调（必填） */
+  onToggle: (
+    record: ProxyItem,
+    active: boolean,
+  ) => void; /** 启停回调（必填） */
 }
 
 export function getReverseProxyColumns({
@@ -36,7 +34,7 @@ export function getReverseProxyColumns({
   onEdit,
   onDelete,
   onPreview,
-  onDeploy,
+  onToggle,
 }: ReverseProxyColumnsProps): ColumnsType<ProxyItem> {
   return [
     { title: "ID", dataIndex: "id", width: 70 },
@@ -86,30 +84,27 @@ export function getReverseProxyColumns({
     {
       title: "状态",
       dataIndex: "status",
-      width: 80,
-      render: (v: string) => (
-        <Tag color={v === "enabled" ? "green" : "default"}>
-          {v === "enabled" ? "启用" : "禁用"}
-        </Tag>
-      ),
-    },
-    {
-      title: "落盘",
       width: 90,
-      render: (_, record) =>
-        record.conf_file ? (
-          <Tooltip title={`已部署：${record.conf_file}`} placement="topLeft">
-            <Tag color="green" style={{ cursor: "default" }}>
-              已部署
-            </Tag>
+      render: (_, record) => {
+        const active = record.status === "enabled";
+        return (
+          <Tooltip
+            title={
+              active ? "已启用，点击停用（配置改名下线）" : "已停用，点击启用"
+            }
+          >
+            <Switch
+              size="small"
+              checked={active}
+              onChange={(checked) => onToggle(record, checked)}
+            />
           </Tooltip>
-        ) : (
-          <Tag>未部署</Tag>
-        ),
+        );
+      },
     },
     {
       title: "操作",
-      width: 280,
+      width: 250,
       render: (_, record) => (
         <Space size={4}>
           <Button
@@ -123,16 +118,6 @@ export function getReverseProxyColumns({
           <Button type="link" size="small" onClick={() => onPreview(record)}>
             预览
           </Button>
-          <Tooltip title="将站点配置写入目标 Web 服务并重载">
-            <Button
-              type="link"
-              size="small"
-              icon={<CloudUploadOutlined />}
-              onClick={() => onDeploy(record)}
-            >
-              落盘
-            </Button>
-          </Tooltip>
           <Button
             type="link"
             size="small"
@@ -143,6 +128,7 @@ export function getReverseProxyColumns({
           </Button>
           <Popconfirm
             title="确定删除该网站吗？"
+            description="将同时删除其站点配置文件并重载服务"
             onConfirm={() => onDelete(record)}
           >
             <Button type="link" size="small" danger icon={<DeleteOutlined />}>

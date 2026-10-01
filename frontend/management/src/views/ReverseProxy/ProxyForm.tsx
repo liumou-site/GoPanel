@@ -1,6 +1,7 @@
 /** 网站新增/编辑表单 Modal：两步向导（信息填写 → 配置预览，预览步骤才提交） */
 import { useEffect, useRef, useState } from "react";
 import { Button, Form, Modal, Steps, message } from "antd";
+import { getProxyTargets } from "@/api/proxy";
 import { getUpstreamAll } from "@/api/upstream";
 import { getDNSList } from "@/api/dns";
 import type { DNSRecord } from "@/types/dns/response";
@@ -9,7 +10,11 @@ import type {
   ProxyBindItem,
   ProxyFormData,
 } from "@/types/manager/network/request";
-import type { ProxyItem, UpstreamItem } from "@/types/manager/network/response";
+import type {
+  ProxyItem,
+  UpstreamItem,
+  WebServerTarget,
+} from "@/types/manager/network/response";
 import type { CertificateItem } from "@/types/certificate/response";
 import type { BindRow } from "./ProxyUpstreamBinder";
 import ProxyFormFields from "./ProxyFormFields";
@@ -43,6 +48,7 @@ export default function ProxyForm({
   const [certOptions, setCertOptions] = useState<CertificateItem[]>([]);
   const [bindRows, setBindRows] = useState<BindRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [targets, setTargets] = useState<WebServerTarget[]>([]);
   // 向导：0 = 信息填写，1 = 配置预览
   const [step, setStep] = useState(0);
   const formValuesRef = useRef<ProxyFormData | null>(null);
@@ -58,6 +64,10 @@ export default function ProxyForm({
 
   useEffect(() => {
     if (open) {
+      // 部署目标列表（新增时选择写盘服务；失败时表单内下拉为空并提示）
+      getProxyTargets()
+        .then((list) => setTargets(list.filter((t) => t.installed)))
+        .catch(() => setTargets([]));
       getUpstreamAll()
         .then((list) => setUpstreamList(list || []))
         .catch((e) => message.error(reportError(e, "加载上游列表")));
@@ -95,6 +105,7 @@ export default function ProxyForm({
         proxy_protocol: record?.proxy_protocol || "tcp",
         proxy_target: record?.proxy_target || "",
         parent_id: record?.parent_id || undefined,
+        deploy_target: record?.deploy_target || undefined,
       });
       // 回到向导第一步并清空预览（仅打开弹窗时重置，不受上游列表加载影响）
       setStep(0);
@@ -233,6 +244,8 @@ export default function ProxyForm({
           siteType={siteType}
           isHttpSite={isHttpSite}
           needUpstream={needUpstream}
+          targets={targets}
+          isEdit={isEdit}
         />
       </div>
       {step === 1 && (

@@ -1,5 +1,43 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（网站管理改为库与磁盘双向同步：启动扫描纳管外部站点，去掉「落盘」只剩启停）
+
+1. 需求：服务管理能检测到某服务下的站点（磁盘上有配置文件），但网站管理
+   列表为空——列表只读面板库，而站点若是手工 / 其他工具创建的从未入库。
+   参考 1Panel 站点管理模型（建站即写盘、库即事实、启停即改配置）重构。
+
+2. 磁盘 → 库（扫描纳管）：
+   - 新增 `internal/service/proxy/sitesync.go`：遍历 `webserver.Targets()`
+     已安装目标（native + docker），经 servicemgr 解析站点片段
+     （域名 / 端口 / 根目录 / 反代后端 + 来源文件），按
+     （deploy_target + conf_file）键入库或刷新；只纳管站点片段目录下的
+     `*.conf` 文件，主配置内嵌站点（如 Caddyfile）无法按站点粒度管理，
+     跳过计数；
+   - 失效清理：记录对应的配置文件在磁盘上已消失（含 `.disabled` 改名路径）
+     时删除记录——面板自己写出的 `.caddyfile` 片段即使扫描清单未覆盖也因
+     「文件仍存在」而保留；
+   - 面板创建的站点不反向覆盖：仅备注为「扫描导入」的记录按磁盘刷新字段，
+     面板站点以库为源头（面板负责渲染写盘），避免解析往返把默认值写坏；
+   - 启动即扫（server.go 后台 goroutine）+ 手动入口 `POST /proxy/scan`
+     （前端「扫描同步」按钮），`syncMu` 串行化避免并发重复导入。
+
+3. 库 → 磁盘（即时写盘，去掉落盘概念）：
+   - 新增 / 编辑站点立即渲染写出目标服务并重载（`ApplySite` 内联进
+     Create / Update）：创建写盘失败回滚建站记录（库不留无文件的站点）；
+     站点改名导致文件名变化时清理旧文件并补充重载；遗留草稿（conf_file
+     为空）支持补选目标首次写出；
+   - 新增 `webserver.SetSiteEnabled`：停用 = 配置文件改名 `<原名>.disabled`
+     （不再匹配 include/import 通配即下线）+ 检查 + 重载，检查未通过回滚
+     改名；`POST /proxy/{id}/toggle` 驱动，库状态与实际文件路径同步回写；
+   - 移除「落盘」入口：删 `POST /proxy/{id}/apply`、`POST /proxy/apply-all`
+     路由与 handler、`ProxyDeployModal`、`MarkDeployed`；新增网站表单增加
+     「部署服务」必选下拉（编辑时锁定沿用原目标），列表状态列改为行内
+     启停开关；原「从本地配置初始化」「落盘部署」按钮由「扫描同步」替代
+     （configsync 的 import_local API 保留未动）。
+
+4. 验证：`go build ./...` / `go vet` / 触达包 `go test` 全绿；前端
+   tsc / oxlint / prettier 通过；swagger 同步重生成。
+
 ### 2026-10-02（适配 ssh-guardian v1.5.3：误判「编译安装」根因修复 + 面板兼任守护程序）
 
 1. 背景：开启 SSH 守护报「检查源路径失败: Source path does not exist: 」（空路径）。

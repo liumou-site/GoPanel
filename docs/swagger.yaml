@@ -1192,11 +1192,11 @@ definitions:
           $ref: '#/definitions/proxy.BindItem'
         type: array
     type: object
-  proxyserverdata.ConfigApplyRequest:
+  proxy.toggleRequest:
     properties:
-      target:
-        description: Target 落盘目标键（webserver.Target.Key()，如 nginx@native / openresty@docker:openresty）
-        type: string
+      active:
+        description: 目标状态：true=启用（配置改名回原名），false=停用（配置改名 .disabled）
+        type: boolean
     type: object
   proxyserverdata.SaveDefaultRequest:
     properties:
@@ -6589,11 +6589,31 @@ paths:
       - setup
   /proxy:
     get:
-      description: 分页查询反向代理配置，支持按名称筛选
+      description: 分页查询反向代理配置，支持按名称 / 类型 / 状态 / 落盘目标服务筛选
       parameters:
       - description: 代理名称
         in: query
         name: name
+        type: string
+      - description: 类型（reverse/static/sub_site/tcp_udp）
+        in: query
+        name: type
+        type: string
+      - description: 状态（enabled/disabled）
+        in: query
+        name: status
+        type: string
+      - description: 落盘目标键精确匹配（如 caddy@native / openresty@docker:openresty）
+        in: query
+        name: deploy_target
+        type: string
+      - description: 名称模糊匹配
+        in: query
+        name: like_name
+        type: string
+      - description: 域名模糊匹配
+        in: query
+        name: like_domain
         type: string
       - description: 页码
         in: query
@@ -6616,7 +6636,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 创建反向代理配置并绑定上游节点
+      description: 创建站点并立即渲染写盘到目标服务（body 可带 deploy_target 指定目标键，留空自动选择首个运行中且可写的服务），写盘失败撤销建站
       parameters:
       - description: 请求体
         in: body
@@ -6713,33 +6733,6 @@ paths:
       summary: 编辑反向代理
       tags:
       - proxy
-  /proxy/{id}/apply:
-    post:
-      consumes:
-      - application/json
-      description: 将单个站点的配置写入目标 Web 服务（宿主机 nginx/caddy 或容器 openresty/nginx），检查通过后重载
-      parameters:
-      - description: 站点ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: 落盘请求
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/proxyserverdata.ConfigApplyRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 站点配置落盘
-      tags:
-      - proxy
   /proxy/{id}/config:
     get:
       description: 按指定服务类型渲染单个网站的配置内容（不落盘）
@@ -6763,18 +6756,23 @@ paths:
       summary: 网站配置预览
       tags:
       - proxy
-  /proxy/apply-all:
+  /proxy/{id}/toggle:
     post:
       consumes:
       - application/json
-      description: 将数据库中全部站点渲染并写入目标 Web 服务配置目录（内容一致的跳过），整体检查通过后重载
+      description: 停用把站点配置文件改名 .disabled 并重载；启用改回原名，检查未通过自动回滚。站点从未写盘（遗留草稿）时仅切换库内状态
       parameters:
-      - description: 落盘请求
+      - description: 站点ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 目标状态
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/proxyserverdata.ConfigApplyRequest'
+          $ref: '#/definitions/proxy.toggleRequest'
       produces:
       - application/json
       responses:
@@ -6782,7 +6780,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 全量落盘站点配置
+      summary: 启用 / 停用站点
       tags:
       - proxy
   /proxy/preview:
@@ -6809,6 +6807,19 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 网站配置预览（表单）
+      tags:
+      - proxy
+  /proxy/scan:
+    post:
+      description: 解析已安装 Web 服务的站点配置目录，外部创建的站点自动入库纳管，配置文件已消失的记录一并清理
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 扫描同步站点
       tags:
       - proxy
   /proxy/server-default:
@@ -6856,7 +6867,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 站点落盘目标列表
+      summary: 站点目标服务列表
       tags:
       - proxy
   /setup/admin:

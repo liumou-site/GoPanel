@@ -149,5 +149,11 @@ func buildProxyQuery(db *gorm.DB, query *proxydata.QueryRequest) *gorm.DB {
 	if query.LikeDomain != `` {
 		tx = tx.Where(`domain LIKE ?`, `%`+query.LikeDomain+`%`)
 	}
+	if query.DeployTarget != nil && *query.DeployTarget != `` {
+		tx = tx.Where(`deploy_target = ?`, *query.DeployTarget)
+	}
+	if query.ConfFile != nil && *query.ConfFile != `` {
+		tx = tx.Where(`conf_file = ?`, *query.ConfFile)
+	}
 	return tx
 }

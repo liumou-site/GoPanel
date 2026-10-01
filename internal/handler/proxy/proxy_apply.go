@@ -1,18 +1,20 @@
-// proxy_apply.go 反向代理域：站点配置落盘目标与落盘动作（宿主机 / 容器双形态）。
+// proxy_apply.go 反向代理域：站点目标服务探测、扫描同步与启停。
+//
+// 同步模型（无独立「落盘」动作）：新增 / 编辑站点即时写盘并重载；
+// 本文件提供目标列表、启动 / 手动扫描入库与站点启停入口。
 package proxy
 
 import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	proxyserverdata "cnb.cool/liumou.site/GoPanel/internal/model/proxyserver"
 	"cnb.cool/liumou.site/GoPanel/internal/response"
 	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
 )
 
-// Targets 列出站点配置可落盘的目标服务（native + docker 两类形态）。
+// Targets 列出站点可部署的目标服务（native + docker 两类形态）。
 //
-// @Summary 站点落盘目标列表
+// @Summary 站点目标服务列表
 // @Description 探测本机可用 Web 服务（宿主机安装与容器运行分别列出），返回配置目录、可写性与运行状态
 // @Tags proxy
 // @Produce json
@@ -22,72 +24,49 @@ func (h *Handler) Targets(c *gin.Context) {
 	response.OK(c, websvcsrv.Targets())
 }
 
-// ApplySite 将站点配置落盘到目标服务（渲染 → 写入 → 检查失败回滚 → 重载）。
+// Scan 扫描已安装 Web 服务的站点片段并同步到站点库（磁盘 → 库）。
 //
-// @Summary 站点配置落盘
-// @Description 将单个站点的配置写入目标 Web 服务（宿主机 nginx/caddy 或容器 openresty/nginx），检查通过后重载
+// @Summary 扫描同步站点
+// @Description 解析已安装 Web 服务的站点配置目录，外部创建的站点自动入库纳管，配置文件已消失的记录一并清理
+// @Tags proxy
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /proxy/scan [post]
+func (h *Handler) Scan(c *gin.Context) {
+	response.OK(c, h.svc.SyncSites())
+}
+
+// toggleRequest 启停请求体。
+type toggleRequest struct {
+	// 目标状态：true=启用（配置改名回原名），false=停用（配置改名 .disabled）
+	Active *bool `json:"active"`
+}
+
+// Toggle 启用 / 停用站点（配置文件改名下线 / 上线并重载服务）。
+//
+// @Summary 启用 / 停用站点
+// @Description 停用把站点配置文件改名 .disabled 并重载；启用改回原名，检查未通过自动回滚。站点从未写盘（遗留草稿）时仅切换库内状态
 // @Tags proxy
 // @Accept json
 // @Produce json
 // @Param id path int true "站点ID"
-// @Param body body proxyserverdata.ConfigApplyRequest true "落盘请求"
+// @Param body body toggleRequest true "目标状态"
 // @Success 200 {object} response.Body "操作成功"
-// @Router /proxy/{id}/apply [post]
-func (h *Handler) ApplySite(c *gin.Context) {
+// @Router /proxy/{id}/toggle [post]
+func (h *Handler) Toggle(c *gin.Context) {
 	id, ok := params.ID(c, "id")
 	if !ok {
 		return
 	}
-	var req proxyserverdata.ConfigApplyRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "参数错误")
+	var req toggleRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.Active == nil {
+		response.BadRequest(c, "参数错误：active 必填（true=启用 / false=停用）")
 		return
 	}
-	m, _, err := h.svc.View(id)
+	m, err := h.svc.Toggle(id, *req.Active)
 	if err != nil {
-		response.NotFound(c, "反向代理不存在")
+		response.BadRequest(c, "切换站点状态失败："+err.Error())
 		return
 	}
-	result, err := websvcsrv.ApplySite(m, req.Target)
-	if err != nil {
-		response.BadRequest(c, "落盘失败："+err.Error())
-		return
-	}
-	// 记录落盘位置（列表展示 + 删除站点时清理）
-	if err := h.svc.MarkDeployed(id, result.ConfFile, result.Target); err != nil {
-		c.Error(err)
-		response.ServerError(c, "记录落盘位置失败")
-		return
-	}
-	response.OK(c, result)
-}
-
-// ApplyAll 将数据库中全部站点配置落盘到目标服务（整体一次检查 + 重载）。
-//
-// @Summary 全量落盘站点配置
-// @Description 将数据库中全部站点渲染并写入目标 Web 服务配置目录（内容一致的跳过），整体检查通过后重载
-// @Tags proxy
-// @Accept json
-// @Produce json
-// @Param body body proxyserverdata.ConfigApplyRequest true "落盘请求"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /proxy/apply-all [post]
-func (h *Handler) ApplyAll(c *gin.Context) {
-	var req proxyserverdata.ConfigApplyRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	result, err := websvcsrv.ApplyAll(req.Target)
-	if err != nil {
-		response.BadRequest(c, "全量落盘失败："+err.Error())
-		return
-	}
-	// 回写各站点的落盘记录（与单站 Apply 一致，删除站点时可清理文件）
-	for _, item := range result.Results {
-		if item.ConfFile != `` && item.ProxyID > 0 {
-			_ = h.svc.MarkDeployed(item.ProxyID, item.ConfFile, result.Target)
-		}
-	}
-	response.OK(c, result)
+	response.OK(c, m)
 }

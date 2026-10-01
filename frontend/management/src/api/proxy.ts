@@ -6,12 +6,12 @@ import type {
   ProxyFormData,
 } from "@/types/manager/network/request";
 import type {
-  ProxyApplyAllResult,
-  ProxyApplyResult,
   ProxyConfigPreview,
   ProxyDetailResult,
+  ProxyItem,
   ProxyListResult,
   ProxyServerStatusResult,
+  ProxySiteSyncResult,
   WebServerTarget,
 } from "@/types/manager/network/response";
 
@@ -30,6 +30,8 @@ export function getProxyList(params: {
   like_name?: string;
   /** 上行参数：域名模糊匹配，可选 */
   like_domain?: string;
+  /** 上行参数：落盘目标键精确匹配（如 caddy@native），按安装服务筛选站点 */
+  deploy_target?: string;
 }) {
   return request<ProxyListResult>({
     url: "/proxy",
@@ -112,7 +114,7 @@ export function deleteProxy(id: number) {
   });
 }
 
-/** 站点配置可落盘的目标服务列表（宿主机 / 容器两种形态） */
+/** 站点可部署的目标服务列表（宿主机 / 容器两种形态） */
 export function getProxyTargets() {
   return request<WebServerTarget[]>({
     url: "/proxy/targets",
@@ -120,21 +122,19 @@ export function getProxyTargets() {
   });
 }
 
-/** 将单个站点配置落盘到目标服务（写入 → 检查失败回滚 → 重载） */
-export function applyProxySite(id: number, target: string) {
-  return request<ProxyApplyResult>({
-    url: `/proxy/${id}/apply`,
+/** 扫描已安装 Web 服务的站点片段并同步到站点库（外部站点自动纳管） */
+export function scanProxySites() {
+  return request<ProxySiteSyncResult>({
+    url: "/proxy/scan",
     method: "POST",
-    data: { target },
   });
 }
 
-/** 将数据库中全部站点配置落盘到目标服务（整体一次检查 + 重载） */
-export function applyAllProxySites(target: string) {
-  return request<ProxyApplyAllResult>({
-    url: "/proxy/apply-all",
+/** 启用 / 停用站点（停用 = 配置文件改名 .disabled 并重载） */
+export function toggleProxySite(id: number, active: boolean) {
+  return request<ProxyItem>({
+    url: `/proxy/${id}/toggle`,
     method: "POST",
-    data: { target },
-    timeout: 120000,
+    data: { active },
   });
 }

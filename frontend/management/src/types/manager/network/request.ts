@@ -76,4 +76,6 @@ export interface ProxyFormData {
   auth_users?: { username: string; password?: string }[];
   /** 子网站：父站点 ID */
   parent_id?: number;
+  /** 部署目标服务键（如 caddy@native）；新增必选，编辑时后端沿用原目标 */
+  deploy_target?: string;
 }
