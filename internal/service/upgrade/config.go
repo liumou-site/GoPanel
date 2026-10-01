@@ -18,6 +18,8 @@ const (
 	envDownloadBase = `GOPANEL_UPGRADE_DOWNLOAD_BASE`
 	// envChannel 默认更新通道（stable / dev），面板内切换后的选择持久化于配置目录并优先于此处
 	envChannel = `GOPANEL_UPGRADE_CHANNEL`
+	// envInterval 自动检查更新的周期（Go duration 如 30m / 6h，缺省 6h；0 / off 关闭）
+	envInterval = `GOPANEL_UPGRADE_INTERVAL`
 	// envVersion 覆盖版本号（默认取启动时经 bootstrap.Apply 注入的构建期版本，见 SetBuildInfo）
 	envVersion = `GOPANEL_VERSION`
 	// envBuildDate 覆盖构建日期（开发通道按发布时间判断新构建的基准）
@@ -27,16 +29,19 @@ const (
 // buildInfo 构建期信息（由 internal/bootstrap 在启动最早期通过 SetBuildInfo 注入，
 // 构建期版本号由 ldflags -X 写入 internal/bootstrap.Build，见 Dockerfile.backend）
 type buildInfo struct {
-	version   string // 版本号（本地/调试构建为 dev，发布时被 ldflags 覆盖为 tag 名）
-	pkg       string // 发行包标识（free / pro）
-	buildDate string // 构建日期（RFC3339 或 YYYY-MM-DD），开发通道按时间判断用
+	version string // 版本号（本地/调试构建为 dev，发布时被 ldflags 覆盖为 tag 名）
+	pkg     string // 发行包标识（free / pro）
+	// buildDate 构建日期（RFC3339 或 YYYY-MM-DD），开发通道按时间判断用
+	buildDate string
+	// channel 版本类型（更新通道）：dev 构建默认跟开发通道，tag 构建默认稳定通道
+	channel string
 }
 
 // build 构建期信息（默认为本地开发形态）
-var build = buildInfo{version: `dev`, pkg: `free`}
+var build = buildInfo{version: `dev`, pkg: `free`, channel: ChannelStable}
 
-// SetBuildInfo 注入构建期版本号、发行包标识与构建日期（由 internal/bootstrap 调用）
-func SetBuildInfo(version, pkg, buildDate string) {
+// SetBuildInfo 注入构建期版本号、发行包标识、构建日期与版本类型（由 internal/bootstrap 调用）
+func SetBuildInfo(version, pkg, buildDate, channel string) {
 	if v := Normalize(version); v != `` {
 		build.version = v
 	}
@@ -45,6 +50,9 @@ func SetBuildInfo(version, pkg, buildDate string) {
 	}
 	if d := strings.TrimSpace(buildDate); d != `` {
 		build.buildDate = d
+	}
+	if c := NormalizeChannel(channel); c != `` {
+		build.channel = c
 	}
 }
 
@@ -70,6 +78,9 @@ type Config struct {
 	// BuildDate 当前运行版本的构建日期（开发通道按发布时间判断新构建的基准，
 	// 取不到时为空串，届时明确提示「无法判断」）
 	BuildDate string
+	// BuildChannel 构建期注入的版本类型（dev / stable）：面板内置默认更新通道
+	// 与构建形态一致（dev 构建默认跟开发通道），用户在面板内的切换优先于此处
+	BuildChannel string
 }
 
 // LoadConfig 从环境变量装载配置（未设置项使用内置默认值）
@@ -84,6 +95,7 @@ func LoadConfig() Config {
 		DownloadBase: strings.TrimRight(strings.TrimSpace(os.Getenv(envDownloadBase)), `/`),
 		Current:      currentVersion(),
 		BuildDate:    currentBuildDate(),
+		BuildChannel: build.channel,
 		GOOS:         runtime.GOOS,
 		GOARCH:       runtime.GOARCH,
 	}

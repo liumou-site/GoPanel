@@ -17,6 +17,7 @@
 package upgrade
 
 import (
+	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
 	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
 
 	"fmt"
@@ -66,6 +67,7 @@ func (s *Service) DownloadLatest(url string) error {
 		if err != nil {
 			logger.UpgradeError(`下载升级包失败`, zap.Error(err))
 			s.setProgress(upgradedata.Progress{Status: statusError, Message: err.Error()})
+			publishNotify(notifydata.LevelError, `升级包下载失败`, err.Error())
 			return
 		}
 		s.mu.Lock()
@@ -75,6 +77,8 @@ func (s *Service) DownloadLatest(url string) error {
 			zap.String(`version`, result.Version),
 			zap.String(`path`, result.Path),
 			zap.Int64(`size`, result.Size))
+		publishNotify(notifydata.LevelInfo, `升级包已就绪（v`+result.Version+`）`,
+			downloadMessage(result.Size, result.ChecksumVerified))
 		s.setProgress(upgradedata.Progress{
 			Status:  statusDownloaded,
 			Message: downloadMessage(result.Size, result.ChecksumVerified),

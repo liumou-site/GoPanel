@@ -80,7 +80,8 @@
 | `GOPANEL_UPGRADE_TOKEN` | 访问私有 Release 所用令牌 |
 | `GOPANEL_UPGRADE_PROXY` | 检查更新时的代理 |
 | `GOPANEL_UPGRADE_DISABLED` | 置 `on` 关闭更新检查 |
-| `GOPANEL_UPGRADE_CHANNEL` | 更新通道 `stable` / `dev`（未设置时用面板内保存的通道） |
+| `GOPANEL_UPGRADE_CHANNEL` | 更新通道 `stable` / `dev`（优先级：面板内已保存的选择 > 本变量 > 构建期注入的版本类型 > 稳定版） |
+| `GOPANEL_UPGRADE_INTERVAL` | `6h` | 自动检查更新周期（Go duration，如 `30m` / `6h`）；`0` / `off` 关闭。发现新版本 / 新构建推送站内消息（同一版本只通知一次，标记持久化在配置目录） |
 
 ## 相关
 

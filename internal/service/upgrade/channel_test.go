@@ -118,23 +118,30 @@ func TestChannelStore(t *testing.T) {
 	dir := t.TempDir()
 
 	// 无文件时回退环境变量默认值，均无则用稳定版
-	if got := newChannelStore(dir, `dev`).get(); got != ChannelDev {
+	if got := newChannelStore(dir, `dev`, ``).get(); got != ChannelDev {
 		t.Fatalf("环境变量默认值 dev 未生效: %q", got)
 	}
-	if got := newChannelStore(dir, `beta`).get(); got != DefaultChannel {
+	if got := newChannelStore(dir, `beta`, ``).get(); got != DefaultChannel {
 		t.Fatalf("非法环境变量应回退默认通道: %q", got)
+	}
+	// 构建期版本类型作为默认通道：dev 构建默认开发通道，环境变量可覆盖
+	if got := newChannelStore(dir, ``, ChannelDev).get(); got != ChannelDev {
+		t.Fatalf("构建类型 dev 应作为默认通道: %q", got)
+	}
+	if got := newChannelStore(dir, `stable`, ChannelDev).get(); got != ChannelStable {
+		t.Fatalf("环境变量应优先于构建类型默认值: %q", got)
 	}
 
 	// 切换后落盘，重新加载应从文件恢复（文件优先于环境变量默认值）
-	store := newChannelStore(dir, `dev`)
+	store := newChannelStore(dir, `dev`, ``)
 	if err := store.set(`stable`); err != nil {
 		t.Fatalf("切换通道失败: %v", err)
 	}
 	if got := store.get(); got != ChannelStable {
 		t.Fatalf("切换后应为 stable，实际 %q", got)
 	}
-	if got := newChannelStore(dir, `dev`).get(); got != ChannelStable {
-		t.Fatalf("文件持久化应优先于环境变量默认值，实际 %q", got)
+	if got := newChannelStore(dir, `dev`, ChannelDev).get(); got != ChannelStable {
+		t.Fatalf("文件持久化应优先于环境变量与构建类型默认值，实际 %q", got)
 	}
 
 	// 非法通道拒绝且不落盘

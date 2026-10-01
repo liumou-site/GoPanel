@@ -215,6 +215,11 @@ func run() int {
 	officialRepo := storeSvc.StoreSvc.EnsureOfficialRepo()
 	storeSvc.StoreSvc.SyncRepoAsync(officialRepo)
 
+	// ---------- 5.5 后台自动检查更新 ----------
+	// 周期经 GOPANEL_UPGRADE_INTERVAL 配置（缺省 6h，0 / off 关闭）：启动后延迟
+	// 一分钟首次检查，发现新版本 / 新构建推送站内消息（去重标记持久化在配置目录）
+	upgrade.UpgradeSvc.StartAutoCheck()
+
 	// 默认监听所有接口：:port 等价于绑定 0.0.0.0 与 ::（宿主机所有网卡均可访问）。
 	// 如需仅本机访问，可结合宿主机防火墙规则限制 12395 端口的来源网段。
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)

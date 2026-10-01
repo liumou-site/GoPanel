@@ -94,3 +94,11 @@ type RollbackStatus struct {
 	BackupSize    int64  `json:"backup_size"`     // 备份大小（字节）
 	BackupModTime int64  `json:"backup_mod_time"` // 备份时间（Unix 秒）
 }
+
+// LastCheckResponse GET /upgrade/last-check 响应：最近一次自动检查的缓存结果。
+type LastCheckResponse struct {
+	// Info 检查结果（从未执行过自动检查时为 null）
+	Info *Info `json:"info"`
+	// CheckedAt 最近一次自动检查时间（unix 秒；0 = 尚未执行）
+	CheckedAt int64 `json:"checked_at"`
+}

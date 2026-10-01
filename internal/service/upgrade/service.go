@@ -61,6 +61,13 @@ type Service struct {
 	pendingPath string
 	// initOnce 保证配置与忽略清单只初始化一次
 	initOnce sync.Once
+	// autoOnce 保证自动检查 goroutine 只启动一次（StartAutoCheck 幂等）
+	autoOnce sync.Once
+	// notified 最近一次已推送通知的去重标记（持久化于配置目录，见 auto.go）
+	notified notifiedState
+	// lastAuto / autoCheckedAt 最近一次自动检查结果与时间（LastCheck 读取）
+	lastAuto      *upgradedata.Info
+	autoCheckedAt int64
 }
 
 // UpgradeSvc 单例
@@ -88,7 +95,7 @@ func (s *Service) init() {
 	s.initOnce.Do(func() {
 		s.cfg = LoadConfig()
 		s.ignore = newIgnoreStore(ConfigDir())
-		s.channel = newChannelStore(ConfigDir(), os.Getenv(envChannel))
+		s.channel = newChannelStore(ConfigDir(), os.Getenv(envChannel), s.cfg.BuildChannel)
 		s.progress = upgradedata.Progress{Status: statusIdle, Message: `尚未检查更新`}
 		logger.UpgradeInfo(`升级检查已就绪`,
 			zap.String(`current`, s.cfg.Current),

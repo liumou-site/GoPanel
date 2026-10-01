@@ -6,7 +6,8 @@
 //	dev    : 包含预发布版本（prerelease），可提前体验新功能
 //
 // 通道选择持久化于配置目录的 upgrade_channel.json（删除该文件即恢复默认），
-// 未设置时回退环境变量 GOPANEL_UPGRADE_CHANNEL，仍无则使用稳定版通道。
+// 默认通道优先级：面板内已持久化的选择 > 环境变量 GOPANEL_UPGRADE_CHANNEL >
+// 构建期注入的版本类型（dev 构建默认开发通道，tag 构建默认稳定通道）> 稳定版。
 package upgrade
 
 import (
@@ -66,10 +67,15 @@ type channelStore struct {
 	value string       // 当前通道标识（已归一化）
 }
 
-// newChannelStore 创建通道存储：初值取环境变量默认值，再被已持久化的选择覆盖；
-// dir 为空时仅使用内存（不落盘）
-func newChannelStore(dir, envDefault string) *channelStore {
+// newChannelStore 创建通道存储。
+// 初值优先级：构建期注入的版本类型（dev 构建默认跟开发通道）> 环境变量 >
+// 稳定版；已持久化的面板内选择在 load() 中覆盖全部默认值。
+// dir 为空时仅使用内存（不落盘）。
+func newChannelStore(dir, envDefault, buildDefault string) *channelStore {
 	store := &channelStore{dir: dir, value: DefaultChannel}
+	if channel := NormalizeChannel(buildDefault); channel != `` {
+		store.value = channel
+	}
 	if channel := NormalizeChannel(envDefault); channel != `` {
 		store.value = channel
 	}
