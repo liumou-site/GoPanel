@@ -59,7 +59,7 @@
 
 - [x] `go build ./...` 全量通过（本机 + linux/amd64 交叉编译）
 - [x] `go vet ./...` 通过
-- [x] `go run ./tool/checkline --max-lines 300 internal cmd` 通过（≤300 行）
+- [x] `go run ./tool/checkline --max-lines 300 . internal` 通过（≤300 行）
   > 口径变更（2026-09-30，ISSUE #251）：单文件上限由 250 放宽到 300，与 `.golangci.yml`
   > 的 `funlen.lines` 同源；CI 侧在 `.cnb/checks.yml` 的 `LINT_CMD` 显式传 `--max-lines 300`。
 - [x] `go test ./...` 全部通过
