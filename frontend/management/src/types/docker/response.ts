@@ -201,6 +201,14 @@ export interface DockerTerminalTicket {
   expires_at: number;
 }
 
+/** Docker 守护进程重启结果 */
+export interface DockerDaemonRestartResult {
+  /** 是否已重启并恢复就绪 */
+  restarted: boolean;
+  /** 重启耗时（秒，含等待 API 恢复） */
+  elapsed_seconds: number;
+}
+
 /** Docker 守护进程配置（daemon.json） */
 export interface DockerDaemonConfig {
   /** 下行数据：镜像加速器地址列表 */

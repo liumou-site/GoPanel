@@ -1,4 +1,4 @@
-/** Docker 配置 Tab：daemon.json 编辑（镜像加速 / cgroup driver / 日志切割等） */
+/** Docker 配置 Tab：daemon.json 编辑（镜像加速 / cgroup driver / 日志切割等）+ 守护进程重启 */
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -14,16 +14,31 @@ import {
   Switch,
   Tag,
   Tooltip,
+  Typography,
 } from "antd";
-import { ReloadOutlined, SaveOutlined } from "@ant-design/icons";
-import { getDockerDaemonConfig, updateDockerDaemonConfig } from "@/api/docker";
+import {
+  PoweroffOutlined,
+  ReloadOutlined,
+  SaveOutlined,
+} from "@ant-design/icons";
+import {
+  getDockerDaemonConfig,
+  restartDockerDaemon,
+  updateDockerDaemonConfig,
+} from "@/api/docker";
 import type { DockerDaemonConfig } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
+
+/** 重启 Docker 需要用户逐字输入的确认文案（后端逐字校验） */
+const RESTART_CONFIRM_TEXT = "确认重启";
 
 export default function ConfigTab() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [restartOpen, setRestartOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [restarting, setRestarting] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -48,6 +63,23 @@ export default function ConfigTab() {
   useEffect(() => {
     load();
   }, []);
+
+  const handleRestart = async () => {
+    setRestarting(true);
+    try {
+      const res = await restartDockerDaemon(confirmText);
+      setRestartOpen(false);
+      setConfirmText("");
+      Modal.success({
+        title: "Docker 已重启",
+        content: `守护进程已恢复就绪（耗时 ${res.elapsed_seconds} 秒），新配置已生效`,
+      });
+    } catch (e) {
+      reportError(e, "重启 Docker");
+    } finally {
+      setRestarting(false);
+    }
+  };
 
   const handleSave = async () => {
     const values = await form.validateFields();
@@ -88,6 +120,17 @@ export default function ConfigTab() {
         <Space>
           <Button size="small" icon={<ReloadOutlined />} onClick={load}>
             刷新
+          </Button>
+          <Button
+            size="small"
+            danger
+            icon={<PoweroffOutlined />}
+            onClick={() => {
+              setConfirmText("");
+              setRestartOpen(true);
+            }}
+          >
+            重启 Docker
           </Button>
           <Button
             size="small"
@@ -181,6 +224,41 @@ export default function ConfigTab() {
           </Col>
         </Row>
       </Form>
+
+      <Modal
+        title="重启 Docker 守护进程"
+        open={restartOpen}
+        okText="确认重启"
+        okButtonProps={{
+          danger: true,
+          disabled: confirmText !== RESTART_CONFIRM_TEXT,
+          loading: restarting,
+        }}
+        onOk={handleRestart}
+        onCancel={() => setRestartOpen(false)}
+        destroyOnHidden
+      >
+        <p>
+          重启将<strong>停止全部运行中的容器</strong>（守护进程开启 Live Restore
+          时容器保留），期间容器管理不可用，直到 Docker 恢复就绪。 修改
+          daemon.json 配置后需重启才能生效。
+        </p>
+        <p>
+          请输入{" "}
+          <Typography.Text strong copyable>
+            确认重启
+          </Typography.Text>{" "}
+          以确认操作：
+        </p>
+        <Input
+          value={confirmText}
+          onChange={(e) => setConfirmText(e.target.value)}
+          placeholder="确认重启"
+          onPressEnter={() => {
+            if (confirmText === RESTART_CONFIRM_TEXT) void handleRestart();
+          }}
+        />
+      </Modal>
     </Card>
   );
 }
