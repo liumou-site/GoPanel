@@ -16,19 +16,22 @@ export function useLoginOptions(skip = false) {
   const [loginBg, setLoginBg] = useState<LoginBgInfo | null>(null);
 
   useEffect(() => {
-    if (skip) return;
-    getSM2Key()
-      .then(setSm2Key)
-      .catch((e) => {
-        message.error(reportError(e, "获取加密密钥"));
-      });
-    getOAuthProviders()
-      .then((list) => setOauthProviders(list || []))
-      .catch((e) => {
-        // OAuth 提供商获取失败时不显示该区域，详情输出到控制台
-        reportError(e, "获取 OAuth 提供商");
-        setOauthProviders([]);
-      });
+    // 登录背景在安全入口拦截页也要渲染（后端已把两个背景接口加入入口白名单），
+    // 因此它不参与 skip；skip 只跳过登录表单需要的 SM2 公钥与 OAuth 提供商
+    if (!skip) {
+      getSM2Key()
+        .then(setSm2Key)
+        .catch((e) => {
+          message.error(reportError(e, "获取加密密钥"));
+        });
+      getOAuthProviders()
+        .then((list) => setOauthProviders(list || []))
+        .catch((e) => {
+          // OAuth 提供商获取失败时不显示该区域，详情输出到控制台
+          reportError(e, "获取 OAuth 提供商");
+          setOauthProviders([]);
+        });
+    }
     getLoginBackground()
       .then((info) => setLoginBg(info?.on ? info : null))
       .catch((e) => {

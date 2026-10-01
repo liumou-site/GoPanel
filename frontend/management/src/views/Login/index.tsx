@@ -97,7 +97,8 @@ export default function Login() {
   }, [token, postLoginTarget, navigate]);
 
   if (entranceBlocked) {
-    return <EntranceBlocked />;
+    // 拦截页同样渲染自定义登录背景（后台已配置并启用时）
+    return <EntranceBlocked loginBg={loginBg} bgReady={loginBgReady} />;
   }
 
   return (
