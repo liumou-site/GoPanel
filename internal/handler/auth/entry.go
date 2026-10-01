@@ -73,21 +73,21 @@ func (h *Handler) SafeEntryGuide(c *gin.Context) {
 			Kind:        `binary`,
 			Label:       `二进制部署`,
 			BinaryName:  `GoPanel`,
-			BinaryPath:  `/usr/local/bin/gopanel`,
-			WorkDir:     `/home/gopanel`,
-			ConfigFile:  `/home/gopanel/config/config.toml`,
+			BinaryPath:  `/opt/gopanel/GoPanel`,
+			WorkDir:     `/opt/gopanel`,
+			ConfigFile:  `/etc/gopanel/config.toml`,
 			InContainer: false,
 		},
 		Steps: []authdata.SafeEntryGuideStep{
 			{
 				Title:       `查看当前安全入口地址`,
-				Description: `在服务器终端执行以下命令，会输出随机路径与完整登录地址：`,
-				Commands:    []string{`./GoPanel -se`},
+				Description: `在服务器终端执行以下命令，会输出随机路径与完整登录地址（安装脚本已创建 gopanel 软链，任意目录均可执行）：`,
+				Commands:    []string{`gopanel -se`},
 			},
 			{
 				Title:       `重置安全入口地址`,
 				Description: `路径已遗忘时执行以下命令，会生成新的随机路径并打印新地址：`,
-				Commands:    []string{`./GoPanel -sr`},
+				Commands:    []string{`gopanel -sr`},
 			},
 			{
 				Title:       `登录后在系统设置中管理`,
@@ -97,7 +97,8 @@ func (h *Handler) SafeEntryGuide(c *gin.Context) {
 		},
 		ExtraTips: []string{
 			`出于安全考虑，本页面不会显示安全入口地址。`,
-			`上述命令请在面板程序所在目录（或 PATH 中）执行。`,
+			`以上命令读取的就是服务正在使用的配置与数据库（/etc/gopanel/config.toml），与面板运行状态一致。`,
+			`未创建 gopanel 软链的环境（或自定义安装目录）请到安装目录执行：cd /opt/gopanel && ./GoPanel -se。`,
 		},
 	})
 }
