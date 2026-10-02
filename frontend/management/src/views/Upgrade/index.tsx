@@ -1,20 +1,23 @@
 /**
  * 系统升级
  *
- * 两种升级途径：
+ * 两种升级途径（同一区域内左右切割展示）：
  *  1. 在线检查更新（对应 GO 后端 backend/service/upgrade）：
  *     检测新版本 → 展示更新内容 → 下载升级包 → 重启面板生效
  *  2. 手动上传升级包：上传 .tar.gz（与在线下载的发布附件同构）由后端解包替换
+ *
+ * 回滚与数据备份/恢复同样按左右切割成对展示。
  */
 import { useState } from "react";
-import { Space } from "antd";
+import { Card, Space } from "antd";
 import PageTitle from "@/components/PageTitle";
 import UpgradeModal from "@/views/Dashboard/UpgradeModal";
 import { useUpgrade } from "@/hooks/useUpgrade";
-import UpgradeCheckCard from "./UpgradeCheckCard";
-import UpgradeUploadCard from "./UpgradeUploadCard";
-import RollbackCard from "./RollbackCard";
-import BackupCard from "./BackupCard";
+import UpgradeCheckPanel from "./UpgradeCheckPanel";
+import UpgradeUploadPanel from "./UpgradeUploadPanel";
+import RollbackPanel from "./RollbackPanel";
+import BackupPanel from "./BackupPanel";
+import "./upgrade.css";
 
 export default function ManagerUpgrade() {
   const upgrade = useUpgrade();
@@ -24,26 +27,34 @@ export default function ManagerUpgrade() {
     <div>
       <PageTitle title="系统升级" />
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <UpgradeCheckCard
-          info={upgrade.info}
-          checking={upgrade.checking}
-          channel={upgrade.channel}
-          changing={upgrade.changing}
-          onCheck={upgrade.check}
-          onChangeChannel={upgrade.changeChannel}
-          onShowDetail={() => setModalOpen(true)}
-        />
-        <UpgradeUploadCard
-          file={upgrade.file}
-          loading={upgrade.uploading}
-          progress={upgrade.progress}
-          checksum={upgrade.checksum}
-          onFileChange={upgrade.setFile}
-          onChecksumChange={upgrade.setChecksum}
-          onUpload={upgrade.upload}
-        />
-        <RollbackCard />
-        <BackupCard />
+        <Card>
+          <div className="upgrade-split">
+            <UpgradeCheckPanel
+              info={upgrade.info}
+              checking={upgrade.checking}
+              channel={upgrade.channel}
+              changing={upgrade.changing}
+              onCheck={upgrade.check}
+              onChangeChannel={upgrade.changeChannel}
+              onShowDetail={() => setModalOpen(true)}
+            />
+            <UpgradeUploadPanel
+              file={upgrade.file}
+              loading={upgrade.uploading}
+              progress={upgrade.progress}
+              checksum={upgrade.checksum}
+              onFileChange={upgrade.setFile}
+              onChecksumChange={upgrade.setChecksum}
+              onUpload={upgrade.upload}
+            />
+          </div>
+        </Card>
+        <Card>
+          <div className="upgrade-split">
+            <RollbackPanel />
+            <BackupPanel />
+          </div>
+        </Card>
       </Space>
       <UpgradeModal
         open={modalOpen}

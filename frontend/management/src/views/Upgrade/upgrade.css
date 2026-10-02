@@ -1,6 +1,68 @@
-/* 系统升级页样式：手动上传升级包的文件选择区。
+/* 系统升级页样式：升级区域左右切割 + 手动上传的文件选择区。
    颜色一律取自主题令牌（--text-* / --accent / --glass-rgb），
    不写死浅色，深浅主题下均自动适配。 */
+
+/* ---- 升级区域：在线升级 / 手动上传 左右切割 ---- */
+.upgrade-split {
+  /* 切割线取 antd colorBorderSecondary 的口径（与卡片标题下边框一致），
+     --glass-border 在浅色主题下是白色，画不出可见的分隔线 */
+  --upgrade-divider: rgba(18, 22, 38, 0.12);
+  display: grid;
+  /* 按内容分配：右侧是表单/拖拽区（摘要框、备份包）需要更宽，
+     左侧是版本与状态信息，够用即可；两行使用同一比例，切割线上下对齐 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr);
+}
+
+html[data-theme="dark"] .upgrade-split {
+  --upgrade-divider: rgba(255, 255, 255, 0.12);
+}
+
+.upgrade-pane {
+  min-width: 0;
+}
+
+/* 左半：右侧留白 + 右半的左侧切割线，两半等宽居中分隔 */
+.upgrade-pane:first-child {
+  padding-right: 24px;
+}
+
+.upgrade-pane + .upgrade-pane {
+  padding-left: 24px;
+  border-left: 1px solid var(--upgrade-divider);
+}
+
+.upgrade-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.upgrade-pane-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* 窄屏（含侧边栏后单栏宽度不足）改为上下排列，切割线转为横向 */
+@media (max-width: 992px) {
+  .upgrade-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .upgrade-pane:first-child {
+    padding-right: 0;
+  }
+
+  .upgrade-pane + .upgrade-pane {
+    margin-top: 20px;
+    padding-top: 20px;
+    padding-left: 0;
+    border-top: 1px solid var(--upgrade-divider);
+    border-left: none;
+  }
+}
 
 /* 拖拽选择区：虚线玻璃框，悬停 / 拖入时点亮主题色。
    内边距保持 antd 默认（.ant-upload 的 16px），这里只覆盖外观 */

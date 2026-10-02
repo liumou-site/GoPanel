@@ -1,6 +1,6 @@
-/** 在线检查更新卡片：更新通道切换、当前/最新版本与更新说明入口 */
+/** 在线检查更新面板（升级区域左半）：更新通道切换、当前/最新版本与更新说明入口 */
 
-import { Button, Card, Radio, Space, Tag, Tooltip } from "antd";
+import { Button, Radio, Space, Tag, Tooltip } from "antd";
 import type { UpgradeInfo } from "@/types/upgrade/response";
 import { buildTimeText } from "@/utils/upgrade";
 
@@ -26,7 +26,7 @@ const CHANNEL_OPTIONS = [
   },
 ];
 
-interface UpgradeCheckCardProps {
+interface UpgradeCheckPanelProps {
   info: UpgradeInfo | null; /** 版本升级信息（必填，null 表示未加载） */
   checking: boolean; /** 正在检查更新状态（必填） */
   channel: string; /** 当前更新通道（空表示尚未加载，必填） */
@@ -36,7 +36,7 @@ interface UpgradeCheckCardProps {
   onShowDetail: () => void; /** 查看更新详情回调（必填） */
 }
 
-export default function UpgradeCheckCard({
+export default function UpgradeCheckPanel({
   info,
   checking,
   channel,
@@ -44,16 +44,15 @@ export default function UpgradeCheckCard({
   onCheck,
   onChangeChannel,
   onShowDetail,
-}: UpgradeCheckCardProps) {
+}: UpgradeCheckPanelProps) {
   return (
-    <Card
-      title="在线检查更新"
-      extra={
+    <section className="upgrade-pane">
+      <div className="upgrade-pane-head">
+        <span className="upgrade-pane-title">在线检查更新</span>
         <Button size="small" loading={checking} onClick={onCheck}>
           检查更新
         </Button>
-      }
-    >
+      </div>
       <Space direction="vertical" size={8} style={{ width: "100%" }}>
         <Space size={8} wrap>
           <span>更新通道：</span>
@@ -100,6 +99,6 @@ export default function UpgradeCheckCard({
           </Button>
         </Space>
       </Space>
-    </Card>
+    </section>
   );
 }

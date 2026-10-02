@@ -1,6 +1,6 @@
-/** 手动上传升级包卡片（可选填 SHA256SUMS 摘要，填了就做一重校验） */
+/** 手动上传升级包面板（升级区域右半，可选填 SHA256SUMS 摘要，填了就做一重校验） */
 
-import { Button, Card, Form, Input, Progress } from "antd";
+import { Button, Form, Input, Progress } from "antd";
 import { CloudUploadOutlined } from "@ant-design/icons";
 import UpgradeFilePicker from "./UpgradeFilePicker";
 import "./upgrade.css";
@@ -8,7 +8,7 @@ import "./upgrade.css";
 /** 升级包扩展名（与后端 spoolUpload 口径一致：只认 .tar.gz 压缩包） */
 const PACKAGE_ACCEPT = ".tar.gz,.tgz,application/gzip,application/x-gzip";
 
-interface UpgradeUploadCardProps {
+interface UpgradeUploadPanelProps {
   file: File | null; /** 已选中的升级包（null 表示尚未选择，必填） */
   loading: boolean; /** 上传中状态（必填） */
   progress: number; /** 上传进度百分比（必填） */
@@ -18,7 +18,7 @@ interface UpgradeUploadCardProps {
   onUpload: () => void; /** 点击开始上传按钮回调（必填） */
 }
 
-export default function UpgradeUploadCard({
+export default function UpgradeUploadPanel({
   file,
   loading,
   progress,
@@ -26,13 +26,16 @@ export default function UpgradeUploadCard({
   onFileChange,
   onChecksumChange,
   onUpload,
-}: UpgradeUploadCardProps) {
+}: UpgradeUploadPanelProps) {
   return (
-    <Card title="手动上传升级包">
+    <section className="upgrade-pane">
+      <div className="upgrade-pane-head">
+        <span className="upgrade-pane-title">手动上传升级包</span>
+      </div>
       <Form
         layout="horizontal"
-        labelCol={{ span: 4 }}
-        wrapperCol={{ span: 16 }}
+        labelCol={{ flex: "96px" }}
+        wrapperCol={{ flex: "auto" }}
       >
         <Form.Item label="升级文件">
           <UpgradeFilePicker
@@ -70,7 +73,7 @@ a1b2…   GoPanel-linux-amd64.tar.gz`}
             />
           </Form.Item>
         )}
-        <Form.Item wrapperCol={{ offset: 4 }}>
+        <Form.Item label=" " colon={false}>
           <Button
             type="primary"
             icon={<CloudUploadOutlined />}
@@ -82,6 +85,6 @@ a1b2…   GoPanel-linux-amd64.tar.gz`}
           </Button>
         </Form.Item>
       </Form>
-    </Card>
+    </section>
   );
 }
