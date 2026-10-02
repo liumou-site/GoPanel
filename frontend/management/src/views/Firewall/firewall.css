@@ -26,6 +26,12 @@
   margin-bottom: 12px;
 }
 
+/* 隐藏 Docker 规则计数提示 */
+.fw-docker-count {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+
 .fw-fwd-toolbar {
   width: 100%;
   margin-bottom: 12px;

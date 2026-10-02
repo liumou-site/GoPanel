@@ -1,6 +1,15 @@
-/** 防火墙规则标签页：筛选 + 新增 + 删除 */
-import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Input, Select, Space, Table, message } from "antd";
+/** 防火墙规则标签页：筛选 + 隐藏 Docker 规则开关 + 新增 + 删除 */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Button,
+  Card,
+  Input,
+  Select,
+  Space,
+  Switch,
+  Table,
+  message,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   PlusOutlined,
@@ -15,6 +24,19 @@ import RulesCheckPanel from "./RulesCheckPanel";
 import { buildRuleColumns } from "./RulesColumns";
 import "./firewall.css";
 
+/** Docker 规则识别：DOCKER 链 / 跳转目标、docker 网桥接口、Docker 默认网段（172.16~31.0.0/16） */
+export function isDockerRule(rule: FirewallRule): boolean {
+  const zone = rule.zone?.toLowerCase() ?? "";
+  const target = rule.target?.toLowerCase() ?? "";
+  const raw = rule.raw?.toLowerCase() ?? "";
+  if (zone.includes("docker")) return true;
+  if (target.includes("docker")) return true;
+  if (raw.includes("docker0") || raw.includes("docker_gwbridge")) return true;
+  // Docker 默认网桥 172.17.0.0/16 及自定义网桥所在网段（MASQUERADE / ACCEPT 兜底）
+  if (/172\.(1[6-9]|2[0-9]|3[01])\.0\.0\/16/.test(raw)) return true;
+  return false;
+}
+
 interface Props {
   backend: string; /** 防火墙后端实现标识（必填） */
   /** 当前实现是否可管理规则 */
@@ -26,6 +48,7 @@ export default function RulesTab({ backend, disabled }: Props) {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [direction, setDirection] = useState<string>("");
+  const [hideDocker, setHideDocker] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
 
@@ -69,6 +92,16 @@ export default function RulesTab({ backend, disabled }: Props) {
 
   const columns: ColumnsType<FirewallRule> = buildRuleColumns(handleDelete);
 
+  // 默认隐藏 Docker 生成的规则（DOCKER 链 / 网桥 / 网段），开关可查看全部
+  const hiddenDockerCount = useMemo(
+    () => rows.filter((r) => isDockerRule(r)).length,
+    [rows],
+  );
+  const visibleRows = useMemo(
+    () => (hideDocker ? rows.filter((r) => !isDockerRule(r)) : rows),
+    [rows, hideDocker],
+  );
+
   return (
     <div>
       <Card size="small" className="fw-filter-bar">
@@ -97,6 +130,19 @@ export default function RulesTab({ backend, disabled }: Props) {
           <Button icon={<ReloadOutlined />} onClick={() => load()}>
             刷新
           </Button>
+          <Space>
+            <Switch
+              checked={hideDocker}
+              onChange={setHideDocker}
+              checkedChildren="隐藏 Docker 规则"
+              unCheckedChildren="显示 Docker 规则"
+            />
+            {hideDocker && hiddenDockerCount > 0 && (
+              <span className="fw-docker-count">
+                已隐藏 {hiddenDockerCount} 条 Docker 规则
+              </span>
+            )}
+          </Space>
           <Button
             icon={<SafetyCertificateOutlined />}
             disabled={disabled}
@@ -123,13 +169,15 @@ export default function RulesTab({ backend, disabled }: Props) {
         rowKey={(record) => record.id || record.raw}
         loading={loading}
         columns={columns}
-        dataSource={rows}
+        dataSource={visibleRows}
         pagination={false}
         scroll={{ x: 1220 }}
         locale={{
           emptyText: disabled
             ? "当前防火墙实现不支持规则管理"
-            : "暂无规则（主机上未配置访问控制规则）",
+            : hideDocker && hiddenDockerCount > 0
+              ? `仅展示非 Docker 规则（已隐藏 ${hiddenDockerCount} 条），可关闭「隐藏 Docker 规则」查看全部`
+              : "暂无规则（主机上未配置访问控制规则）",
         }}
       />
       <RuleFormModal
