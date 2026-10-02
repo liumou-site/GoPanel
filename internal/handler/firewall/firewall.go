@@ -72,19 +72,33 @@ func (h *Handler) Status(c *gin.Context) {
 // @Tags firewall
 // @Produce json
 // @Param direction query string false "方向 in/out"
+// @Param action query string false "动作 allow/deny/reject"
+// @Param protocol query string false "协议 tcp/udp"
+// @Param port query string false "端口（单端口/列表/范围均可命中）"
+// @Param source query string false "来源地址（IP 或 CIDR 片段）"
+// @Param keyword query string false "关键字（端口/IP/表链/备注/原始文本）"
 // @Success 200 {object} response.Body{data=[]firewalldata.Rule} "操作成功"
 // @Router /firewall/rules [get]
 func (h *Handler) Rules(c *gin.Context) {
-	req := &firewall.RuleQuery{
-		Direction: strings.TrimSpace(c.Query("direction")),
-		Keyword:   strings.TrimSpace(c.Query("keyword")),
-	}
+	req := ruleQuery(c)
 	rules, err := h.svc.ListRules(strings.TrimSpace(c.Query("backend")), req)
 	if err != nil {
 		response.ServerError(c, firewallError(err))
 		return
 	}
 	response.OK(c, firewalldata.RuleListResult{List: rules, Total: len(rules)})
+}
+
+// ruleQuery 解析规则列表 / 体检共用的查询条件
+func ruleQuery(c *gin.Context) *firewall.RuleQuery {
+	return &firewall.RuleQuery{
+		Direction: strings.TrimSpace(c.Query("direction")),
+		Action:    strings.TrimSpace(c.Query("action")),
+		Protocol:  strings.TrimSpace(c.Query("protocol")),
+		Port:      strings.TrimSpace(c.Query("port")),
+		Source:    strings.TrimSpace(c.Query("source")),
+		Keyword:   strings.TrimSpace(c.Query("keyword")),
+	}
 }
 
 // RuleCheck 规则体检（只读）。
@@ -94,14 +108,15 @@ func (h *Handler) Rules(c *gin.Context) {
 // @Tags firewall
 // @Produce json
 // @Param direction query string false "方向 in/out"
+// @Param action query string false "动作 allow/deny/reject"
+// @Param protocol query string false "协议 tcp/udp"
+// @Param port query string false "端口（单端口/列表/范围均可命中）"
+// @Param source query string false "来源地址（IP 或 CIDR 片段）"
+// @Param keyword query string false "关键字（端口/IP/表链/备注/原始文本）"
 // @Success 200 {object} response.Body{data=firewalldata.RuleCheckResult} "操作成功"
 // @Router /firewall/rules/check [get]
 func (h *Handler) RuleCheck(c *gin.Context) {
-	req := &firewall.RuleQuery{
-		Direction: strings.TrimSpace(c.Query("direction")),
-		Keyword:   strings.TrimSpace(c.Query("keyword")),
-	}
-	result, err := h.svc.CheckRules(strings.TrimSpace(c.Query("backend")), req)
+	result, err := h.svc.CheckRules(strings.TrimSpace(c.Query("backend")), ruleQuery(c))
 	if err != nil {
 		response.ServerError(c, firewallError(err))
 		return

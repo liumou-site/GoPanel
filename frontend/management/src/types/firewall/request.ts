@@ -36,3 +36,21 @@ export interface PortForwardForm {
   /** 上行参数：备注，可选 */
   remark?: string;
 }
+
+/** 防火墙规则列表 / 规则体检的查询条件（留空的字段不参与筛选） */
+export interface FirewallRuleQuery {
+  /** 上行参数：防火墙后端实现（firewalld/iptables 等），可选 */
+  backend?: string;
+  /** 上行参数：方向 in/out，可选 */
+  direction?: string;
+  /** 上行参数：动作 allow/deny/reject，可选 */
+  action?: string;
+  /** 上行参数：协议 tcp/udp，可选 */
+  protocol?: string;
+  /** 上行参数：端口（单端口 / 列表 / 范围均可命中），可选 */
+  port?: string;
+  /** 上行参数：来源地址（IP 或 CIDR 片段），可选 */
+  source?: string;
+  /** 上行参数：关键字（端口 / IP / 表链 / 备注 / 原始文本），可选 */
+  keyword?: string;
+}

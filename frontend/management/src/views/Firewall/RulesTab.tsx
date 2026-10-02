@@ -1,28 +1,31 @@
-/** 防火墙规则标签页：筛选 + 隐藏 Docker 规则开关 + 新增 + 删除 */
+/**
+ * 防火墙规则标签页：多维度筛选 + 新增 + 删除
+ *
+ * Docker 自动配置的规则（DOCKER 链 / docker 网桥 / 172.16~31.0.0/16 网段）
+ * 强制过滤，不提供查看开关：这些规则由 Docker 随容器生命周期维护，
+ * 混在访问规则里只有噪音。过滤条数在工具栏给出提示，便于确认规则确实存在。
+ */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Button,
-  Card,
-  Input,
-  Select,
-  Space,
-  Switch,
-  Table,
-  message,
-} from "antd";
+import { Card, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import {
-  PlusOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-} from "@ant-design/icons";
 import { deleteFirewallRule, getFirewallRules } from "@/api/firewall";
 import type { FirewallRule } from "@/types/firewall/response";
 import { reportError } from "@/utils/error";
 import RuleFormModal from "./RuleFormModal";
 import RulesCheckPanel from "./RulesCheckPanel";
+import RulesToolbar, { type RuleFilterValues } from "./RulesToolbar";
 import { buildRuleColumns } from "./RulesColumns";
 import "./firewall.css";
+
+/** 筛选条件初值（全部为空 = 不过滤） */
+const EMPTY_FILTERS: RuleFilterValues = {
+  direction: "",
+  action: "",
+  protocol: "",
+  port: "",
+  source: "",
+  keyword: "",
+};
 
 /** Docker 规则识别：DOCKER 链 / 跳转目标、docker 网桥接口、Docker 默认网段（172.16~31.0.0/16） */
 export function isDockerRule(rule: FirewallRule): boolean {
@@ -46,14 +49,12 @@ interface Props {
 export default function RulesTab({ backend, disabled }: Props) {
   const [rows, setRows] = useState<FirewallRule[]>([]);
   const [loading, setLoading] = useState(false);
-  const [keyword, setKeyword] = useState("");
-  const [direction, setDirection] = useState<string>("");
-  const [hideDocker, setHideDocker] = useState(true);
+  const [filters, setFilters] = useState<RuleFilterValues>(EMPTY_FILTERS);
   const [formOpen, setFormOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
 
   const load = useCallback(
-    async (kw = keyword, dir = direction) => {
+    async (query: RuleFilterValues) => {
       if (disabled) {
         setRows([]);
         return;
@@ -62,8 +63,12 @@ export default function RulesTab({ backend, disabled }: Props) {
       try {
         const res = await getFirewallRules({
           backend,
-          keyword: kw || undefined,
-          direction: dir || undefined,
+          direction: query.direction || undefined,
+          action: query.action || undefined,
+          protocol: query.protocol || undefined,
+          port: query.port.trim() || undefined,
+          source: query.source.trim() || undefined,
+          keyword: query.keyword.trim() || undefined,
         });
         setRows(res.list || []);
       } catch (err) {
@@ -72,19 +77,29 @@ export default function RulesTab({ backend, disabled }: Props) {
         setLoading(false);
       }
     },
-    [backend, keyword, direction, disabled],
+    [backend, disabled],
   );
 
+  // 切换后端 / 权限变化时重置筛选并重新加载
   useEffect(() => {
-    load("", "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backend, disabled]);
+    setFilters(EMPTY_FILTERS);
+    load(EMPTY_FILTERS);
+  }, [backend, disabled, load]);
+
+  /** 更新筛选条件；query=true 时立即按新条件查询 */
+  const changeFilters = (patch: Partial<RuleFilterValues>, query = true) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    if (query) {
+      load(next);
+    }
+  };
 
   const handleDelete = async (rule: FirewallRule) => {
     try {
       await deleteFirewallRule(rule);
       message.success("规则已删除");
-      load();
+      load(filters);
     } catch (err) {
       message.error(reportError(err, "删除规则失败"));
     }
@@ -92,74 +107,28 @@ export default function RulesTab({ backend, disabled }: Props) {
 
   const columns: ColumnsType<FirewallRule> = buildRuleColumns(handleDelete);
 
-  // 默认隐藏 Docker 生成的规则（DOCKER 链 / 网桥 / 网段），开关可查看全部
-  const hiddenDockerCount = useMemo(
+  // Docker 规则强制过滤：只统计条数用于提示，不提供展示入口
+  const dockerFiltered = useMemo(
     () => rows.filter((r) => isDockerRule(r)).length,
     [rows],
   );
   const visibleRows = useMemo(
-    () => (hideDocker ? rows.filter((r) => !isDockerRule(r)) : rows),
-    [rows, hideDocker],
+    () => rows.filter((r) => !isDockerRule(r)),
+    [rows],
   );
 
   return (
     <div>
-      <Card size="small" className="fw-filter-bar">
-        <Space wrap>
-          <Select
-            value={direction}
-            style={{ width: 130 }}
-            onChange={(v) => {
-              setDirection(v);
-              load(keyword, v);
-            }}
-            options={[
-              { value: "", label: "全部方向" },
-              { value: "in", label: "入站" },
-              { value: "out", label: "出站" },
-            ]}
-          />
-          <Input.Search
-            placeholder="按端口 / IP / 表链过滤"
-            style={{ width: 240 }}
-            value={keyword}
-            allowClear
-            onChange={(e) => setKeyword(e.target.value)}
-            onSearch={(v) => load(v, direction)}
-          />
-          <Button icon={<ReloadOutlined />} onClick={() => load()}>
-            刷新
-          </Button>
-          <Space>
-            <Switch
-              checked={hideDocker}
-              onChange={setHideDocker}
-              checkedChildren="隐藏 Docker 规则"
-              unCheckedChildren="显示 Docker 规则"
-            />
-            {hideDocker && hiddenDockerCount > 0 && (
-              <span className="fw-docker-count">
-                已隐藏 {hiddenDockerCount} 条 Docker 规则
-              </span>
-            )}
-          </Space>
-          <Button
-            icon={<SafetyCertificateOutlined />}
-            disabled={disabled}
-            onClick={() => setCheckOpen(!checkOpen)}
-          >
-            {checkOpen ? "收起体检" : "规则体检"}
-          </Button>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            disabled={disabled}
-            onClick={() => setFormOpen(true)}
-          >
-            新增规则
-          </Button>
-        </Space>
-      </Card>
+      <RulesToolbar
+        value={filters}
+        onChange={changeFilters}
+        onQuery={() => load(filters)}
+        dockerFiltered={dockerFiltered}
+        checkOpen={checkOpen}
+        onToggleCheck={() => setCheckOpen(!checkOpen)}
+        onCreate={() => setFormOpen(true)}
+        disabled={disabled}
+      />
       {checkOpen && !disabled && (
         <Card size="small" className="fw-check-card">
           <RulesCheckPanel backend={backend} disabled={disabled} />
@@ -175,8 +144,8 @@ export default function RulesTab({ backend, disabled }: Props) {
         locale={{
           emptyText: disabled
             ? "当前防火墙实现不支持规则管理"
-            : hideDocker && hiddenDockerCount > 0
-              ? `仅展示非 Docker 规则（已隐藏 ${hiddenDockerCount} 条），可关闭「隐藏 Docker 规则」查看全部`
+            : dockerFiltered > 0
+              ? `当前筛选条件下暂无规则（已过滤 ${dockerFiltered} 条 Docker 自动规则）`
               : "暂无规则（主机上未配置访问控制规则）",
         }}
       />
@@ -186,7 +155,7 @@ export default function RulesTab({ backend, disabled }: Props) {
         onCancel={() => setFormOpen(false)}
         onSuccess={() => {
           setFormOpen(false);
-          load();
+          load(filters);
         }}
       />
     </div>

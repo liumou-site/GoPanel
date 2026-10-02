@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"strconv"
 	"strings"
 
 	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
@@ -106,7 +107,7 @@ func between(s, prefix, suffix string) string {
 	return s[:j]
 }
 
-// filterRules 按查询条件过滤规则
+// filterRules 按查询条件过滤规则（各后端共用同一套筛选口径）
 func filterRules(rules []*firewalldata.Rule, q *RuleQuery) []*firewalldata.Rule {
 	if q == nil {
 		return rules
@@ -116,12 +117,86 @@ func filterRules(rules []*firewalldata.Rule, q *RuleQuery) []*firewalldata.Rule 
 		if q.Direction != `` && r.Direction != q.Direction {
 			continue
 		}
+		if q.Action != `` && !equalFold(r.Action, q.Action) {
+			continue
+		}
+		if q.Protocol != `` && !equalFold(r.Protocol, q.Protocol) {
+			continue
+		}
+		if !matchPort(r.Port, q.Port) {
+			continue
+		}
+		if q.Source != `` && !containsFold(r.Source, q.Source) {
+			continue
+		}
 		if q.Keyword != `` && !matchKeyword(r, q.Keyword) {
 			continue
 		}
 		out = append(out, r)
 	}
 	return out
+}
+
+// equalFold 忽略大小写与首尾空白的相等判断
+func equalFold(value, query string) bool {
+	return strings.EqualFold(strings.TrimSpace(value), strings.TrimSpace(query))
+}
+
+// containsFold 忽略大小写的包含判断（查询值为空视为命中）
+func containsFold(value, query string) bool {
+	query = strings.TrimSpace(query)
+	if query == `` {
+		return true
+	}
+	return strings.Contains(strings.ToLower(value), strings.ToLower(query))
+}
+
+// matchPort 端口筛选：规则的端口字段可能是单端口（80）、列表（80,443）、
+// 带协议（80/tcp）或范围（8000:9000 / 8000-9000）。
+// 查询值为纯数字时按「等于单端口或落在范围内」判断，否则退化为片段匹配。
+func matchPort(port, query string) bool {
+	query = strings.TrimSpace(query)
+	if query == `` {
+		return true
+	}
+	want, err := strconv.Atoi(query)
+	if err != nil {
+		return containsFold(port, query)
+	}
+	for _, part := range strings.FieldsFunc(port, func(r rune) bool {
+		return r == ',' || r == '/' || r == ' '
+	}) {
+		part = strings.TrimSpace(part)
+		if part == `` {
+			continue
+		}
+		if lo, hi, ok := splitPortRange(part); ok {
+			if want >= lo && want <= hi {
+				return true
+			}
+			continue
+		}
+		if got, err := strconv.Atoi(part); err == nil && got == want {
+			return true
+		}
+	}
+	return false
+}
+
+// splitPortRange 解析 a-b / a:b 形式的端口范围，非法范围返回 false
+func splitPortRange(part string) (int, int, bool) {
+	for _, sep := range []string{`-`, `:`} {
+		lo, hi, found := strings.Cut(part, sep)
+		if !found {
+			continue
+		}
+		start, err1 := strconv.Atoi(strings.TrimSpace(lo))
+		end, err2 := strconv.Atoi(strings.TrimSpace(hi))
+		if err1 == nil && err2 == nil && start > 0 && end >= start {
+			return start, end, true
+		}
+	}
+	return 0, 0, false
 }
 
 // matchKeyword 关键字匹配（端口 / 来源 / 目标 / 原始文本）

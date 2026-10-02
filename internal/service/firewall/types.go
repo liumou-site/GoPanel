@@ -59,8 +59,12 @@ const (
 
 // RuleQuery 规则查询条件
 type RuleQuery struct {
-	Direction string `json:"direction"` // 方向筛选
-	Keyword   string `json:"keyword"`   // 端口/IP 关键字筛选
+	Direction string `json:"direction"` // 方向筛选 in/out
+	Action    string `json:"action"`    // 动作筛选 allow/deny/reject
+	Protocol  string `json:"protocol"`  // 协议筛选 tcp/udp
+	Port      string `json:"port"`      // 端口筛选：单端口、列表、a-b / a:b 范围均可命中
+	Source    string `json:"source"`    // 来源地址筛选（IP 或 CIDR 片段）
+	Keyword   string `json:"keyword"`   // 关键字筛选（端口/IP/表链/备注/原始文本）
 }
 
 // CreateRuleOption 新增规则参数

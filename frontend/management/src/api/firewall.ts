@@ -3,6 +3,7 @@
 import { request } from "@/api/client";
 import type {
   FirewallRuleForm,
+  FirewallRuleQuery,
   PortForwardForm,
 } from "@/types/firewall/request";
 import type {
@@ -25,14 +26,8 @@ export function getFirewallStatus(backend?: string) {
   });
 }
 
-export function getFirewallRules(params: {
-  /** 上行参数：后端实现，可选 */
-  backend?: string;
-  /** 上行参数：方向 in/out，可选 */
-  direction?: string;
-  /** 上行参数：关键字，可选 */
-  keyword?: string;
-}) {
+/** 规则列表（可按方向 / 动作 / 协议 / 端口 / 来源 / 关键字筛选） */
+export function getFirewallRules(params: FirewallRuleQuery) {
   return request<FirewallRuleListResult>({
     url: "/firewall/rules",
     method: "GET",
@@ -41,14 +36,7 @@ export function getFirewallRules(params: {
 }
 
 /** 检查现有规则列表（只读）：重复规则 / 宽放行 / 永不生效的规则 */
-export function checkFirewallRules(params: {
-  /** 上行参数：后端实现，可选 */
-  backend?: string;
-  /** 上行参数：方向 in/out，可选 */
-  direction?: string;
-  /** 上行参数：关键字，可选 */
-  keyword?: string;
-}) {
+export function checkFirewallRules(params: FirewallRuleQuery) {
   return request<FirewallRuleCheckResult>({
     url: "/firewall/rules/check",
     method: "GET",
