@@ -119,8 +119,8 @@ export interface StoreAppItem {
   volumes?: StoreMount[];
   /** 下行数据：端口声明，可选 */
   ports?: StorePort[];
-  /** 下行数据：数据库关联声明（存在时安装表单必须关联实例），可选 */
-  database?: StoreAppDatabase;
+  /** 下行数据：数据库关联声明列表（[database] / [[databases]]，存在时安装表单按组关联实例），可选 */
+  databases?: StoreAppDatabase[];
   /** 下行数据：是否已安装 */
   installed: boolean;
   /** 下行数据：是否可升级（已安装且商店版本新于已安装版本） */
@@ -181,8 +181,8 @@ export interface StorePlanResult {
   vars: Record<string, string>;
   /** 下行数据：告警列表 */
   warnings: string[];
-  /** 下行数据：数据库关联概要（声明 [database] 且已选实例时返回），可选 */
-  database?: StorePlanDatabase;
+  /** 下行数据：数据库关联概要列表（声明了关联且已选实例时返回，按组排列），可选 */
+  databases?: StorePlanDatabase[];
   /** 安装前会调整属主的挂载目录 */
   mounts?: StorePlanMount[];
   /** 返回的编排文件是否为用户手工编辑内容 */

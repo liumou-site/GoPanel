@@ -16,7 +16,6 @@ import (
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 
-	dbservice "cnb.cool/liumou.site/GoPanel/internal/service/database"
 	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
@@ -30,7 +29,7 @@ type storeTaskContext struct {
 	req   *StoreApplyRequest
 	spec  *StoreAppSpec
 	plan  *StoreInstallPlan
-	dbRes *storeDatabaseResolve
+	dbRes []*storeDatabaseResolve
 	// mountLogs 挂载目录准备阶段的输出
 	mountLogs string
 }
@@ -76,7 +75,7 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 		if err := CheckStoreRequired(spec, tc.req.Values, storeCustomSet(tc.req.CustomOptions)); err != nil {
 			return err
 		}
-		dbRes, err := s.resolveStoreDatabase(spec, tc.req.Database)
+		dbRes, err := s.resolveStoreDatabases(spec, tc.req.databaseForms())
 		if err != nil {
 			return err
 		}
@@ -87,8 +86,12 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 		}
 		tc.plan = plan
 		r.Logf(`安装计划渲染完成：%d 个变量，编排文件 %d 字节`, len(plan.Vars), len(plan.Compose))
-		if dbRes != nil {
-			r.Logf(`将关联数据库：实例 %s / 库 %s`, dbRes.link.InstanceName, dbRes.link.Name)
+		for _, res := range dbRes {
+			if res.link.Name != `` {
+				r.Logf(`将关联数据库：实例 %s / 库 %s`, res.link.InstanceName, res.link.Name)
+			} else {
+				r.Logf(`将关联数据库：实例 %s（%s:%d）`, res.link.InstanceName, res.link.Host, res.link.Port)
+			}
 		}
 		return nil
 	}
@@ -113,21 +116,20 @@ func (s *StoreService) taskStepMounts(tc *storeTaskContext) tasksvc.StepFunc {
 	}
 }
 
-// taskStepDatabase 创建关联的数据库与账号（失败时不启动容器）
+// taskStepDatabase 创建关联的数据库与账号（失败时不启动容器）。
+// 与同步路径共用 applyStoreDatabases：按组与实例类型分发
+// （MySQL/MariaDB/PostgreSQL 建库建账号，Redis/valkey 仅确认连通）。
 func (s *StoreService) taskStepDatabase(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if tc.dbRes == nil {
+		if len(tc.dbRes) == 0 {
 			r.Logf(`该应用未声明数据库关联，跳过`)
 			return nil
 		}
-		if err := dbservice.Svc.StoreMySQLEnsure(tc.dbRes.instance, tc.dbRes.link.Name,
-			tc.dbRes.link.Username, tc.dbRes.password); err != nil {
-			return fmt.Errorf(`数据库关联失败（实例 %s / 库 %s）: %w`,
-				tc.dbRes.link.InstanceName, tc.dbRes.link.Name, err)
+		logs, err := s.applyStoreDatabases(tc.dbRes)
+		for _, line := range splitStoreLogLines(logs) {
+			r.Logf(`%s`, line)
 		}
-		r.Logf(`数据库关联成功：实例 %s 创建库 %s，账号 %s@%%`,
-			tc.dbRes.link.InstanceName, tc.dbRes.link.Name, tc.dbRes.link.Username)
-		return nil
+		return err
 	}
 }
 

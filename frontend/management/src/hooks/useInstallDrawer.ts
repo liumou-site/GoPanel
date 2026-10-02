@@ -1,13 +1,9 @@
-/** 应用安装向导数据逻辑：详情加载、编排生成、安装提交（自定义取值见 useInstallExtras）。 */
+/** 应用安装向导数据逻辑：详情加载、编排生成、安装提交
+ * （自定义取值见 useInstallExtras，数据库关联见 useInstallDatabase）。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Form, message } from "antd";
 import { applyStoreApp, getStoreAppDetail, planStoreApp } from "@/api/store";
-import type { DatabaseOption } from "@/types/database/response";
-import type {
-  StoreAppItem,
-  StorePlanDatabase,
-  StorePlanMount,
-} from "@/types/store/response";
+import type { StoreAppItem, StorePlanMount } from "@/types/store/response";
 import type { StoreApplyDatabaseInput } from "@/types/store/request";
 import { reportError } from "@/utils/error";
 import {
@@ -16,10 +12,10 @@ import {
   normalizeSubmitValues,
 } from "@/views/Store/DynamicOptionForm";
 import { useInstallExtras } from "./useInstallExtras";
+import { useInstallDatabase } from "./useInstallDatabase";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "./installSteps";
 import type { TaskItem } from "@/types/task/response";
-import { loadDatabaseDefaults } from "./installDatabaseDefaults";
-import { DATABASE_FIELD_KEYS } from "@/views/Store/InstallDatabaseSection";
+import { isDatabaseFieldKey } from "@/views/Store/InstallDatabaseSection";
 import {
   isComposeUntouched,
   stripComposeNotice,
@@ -44,13 +40,17 @@ export function useInstallDrawer(
   const [warnings, setWarnings] = useState<string[]>([]);
   /** 安装前会调整属主的挂载目录 */
   const [mounts, setMounts] = useState<StorePlanMount[]>([]);
-  /** 安装计划返回的数据库关联概要（应用声明 [database] 且已选实例时展示） */
-  const [planDatabase, setPlanDatabase] = useState<StorePlanDatabase | null>(
-    null,
-  );
-  /** 「数据库管理」实例下拉项（应用声明 [database] 时加载） */
-  const [dbInstances, setDbInstances] = useState<DatabaseOption[]>([]);
-  const [dbLoading, setDbLoading] = useState(false);
+  /** 数据库关联：实例列表、按组收集提交、关联概要 */
+  const installDb = useInstallDatabase(detail, form);
+  const {
+    planDatabases,
+    setPlanDatabases,
+    dbInstances,
+    dbLoading,
+    reset: resetDatabases,
+    loadDefaults: loadDatabaseFormDefaults,
+    collectDatabases,
+  } = installDb;
   /** 统一规范下将落盘的明文变量文件（.env）路径与内容 */
   const [envFile, setEnvFile] = useState("");
   const [envExample, setEnvExample] = useState("");
@@ -75,17 +75,9 @@ export function useInstallDrawer(
         setChannel(data.channel || "");
         form.resetFields();
         form.setFieldsValue(buildInitialValues(data.options || []));
-        // 应用声明了数据库需求：填充关联表单默认值并拉取可选实例
-        if (data.database) {
-          loadDatabaseDefaults({
-            ident: data.ident,
-            dbName: data.database.name || data.ident,
-            required: !!data.database.required,
-            types: data.database.types,
-            form,
-            onInstances: setDbInstances,
-            onLoading: setDbLoading,
-          });
+        // 应用声明了数据库需求：按组填充关联表单默认值并拉取可选实例
+        if (data.databases && data.databases.length > 0) {
+          loadDatabaseFormDefaults(data.ident, data.databases);
         }
       })
       .catch((err) => message.error(reportError(err, "读取应用详情失败")));
@@ -96,8 +88,7 @@ export function useInstallDrawer(
     setEditing(false);
     setWarnings([]);
     setMounts([]);
-    setPlanDatabase(null);
-    setDbInstances([]);
+    resetDatabases();
     setEnvFile("");
     setEnvExample("");
     setEnvContent("");
@@ -113,40 +104,28 @@ export function useInstallDrawer(
   /** 可选版本类型（渠道）；单渠道时也展示，便于确认将要安装的类型 */
   const channelList = useMemo(() => detail?.channel_list || [], [detail]);
 
-  /** 收集提交数据：动态参数键值 + 数据库关联信息（DB_* 字段从参数中拆出） */
+  /** 收集提交数据：动态参数键值 + 各组数据库关联（db_<i>_* 字段从参数中拆出） */
   const collectSubmit = useCallback(async () => {
     const raw = normalizeSubmitValues(await form.validateFields());
     const values: Record<string, string> = {};
     for (const [key, value] of Object.entries(raw)) {
-      if (!(DATABASE_FIELD_KEYS as readonly string[]).includes(key)) {
+      if (!isDatabaseFieldKey(key)) {
         values[key] = value;
       }
     }
-    let database: StoreApplyDatabaseInput | undefined;
-    if (
-      detail?.database &&
-      (detail.database.required || raw.db_use_external === "true")
-    ) {
-      database = {
-        instance_id: Number(raw.db_instance_id),
-        name: raw.db_name ?? "",
-        username: raw.db_username ?? "",
-        password: raw.db_password ?? "",
-      };
-    }
     return {
       values,
-      database,
+      databases: collectDatabases(raw),
       customOptions: customKeys,
       extraEnv: normalizeExtraEnv(),
     };
-  }, [form, detail, customKeys, normalizeExtraEnv]);
+  }, [form, collectDatabases, customKeys, normalizeExtraEnv]);
 
   /** 按第一步参数重新生成编排文件（第二步的展示内容与提交内容都以此为准） */
   const refreshCompose = useCallback(
     async (
       values: Record<string, string>,
-      database?: StoreApplyDatabaseInput,
+      databases?: StoreApplyDatabaseInput[],
     ) => {
       if (!detail) {
         return false;
@@ -156,7 +135,7 @@ export function useInstallDrawer(
         values,
         channel,
         undefined,
-        database,
+        databases,
         customKeys,
         normalizeExtraEnv(),
       );
@@ -168,14 +147,14 @@ export function useInstallDrawer(
       setCompose(text);
       setWarnings(result.warnings || []);
       setMounts(result.mounts || []);
-      setPlanDatabase(result.database ?? null);
+      setPlanDatabases(result.databases ?? []);
       setEnvFile(result.env_file || "");
       setEnvExample(result.example_file || "");
       setEnvContent(result.env_content || "");
       setEditing(false);
       return true;
     },
-    [detail, channel, customKeys, normalizeExtraEnv],
+    [detail, channel, customKeys, normalizeExtraEnv, setPlanDatabases],
   );
 
   /** 第 1 步「预览编排」/「下一步」：参数与上次一致时直接进入第 2 步（保留手工编辑），否则重新生成 */
@@ -185,11 +164,11 @@ export function useInstallDrawer(
     }
     setPlanning(true);
     try {
-      const { values, database, customOptions, extraEnv } =
+      const { values, databases, customOptions, extraEnv } =
         await collectSubmit();
       const signature = JSON.stringify({
         values,
-        database,
+        databases,
         channel,
         customOptions,
         extraEnv,
@@ -199,7 +178,7 @@ export function useInstallDrawer(
         return;
       }
       lastPlanSignature.current = signature;
-      await refreshCompose(values, database);
+      await refreshCompose(values, databases);
       setStep(STEP_COMPOSE);
     } catch (err) {
       message.error(reportError(err, "生成安装计划失败"));
@@ -224,7 +203,7 @@ export function useInstallDrawer(
     }
     setExecuting(true);
     try {
-      const { values, database } = await collectSubmit();
+      const { values, databases } = await collectSubmit();
       const override = isComposeUntouched(compose, generated)
         ? undefined
         : stripComposeNotice(compose);
@@ -234,7 +213,7 @@ export function useInstallDrawer(
         auto_start: autoStart,
         channel,
         compose: override,
-        database,
+        databases,
         custom_options: customKeys,
         extra_env: normalizeExtraEnv(),
       });
@@ -293,7 +272,7 @@ export function useInstallDrawer(
     setEditing,
     warnings,
     mounts,
-    planDatabase,
+    planDatabases,
     dbInstances,
     dbLoading,
     envFile,

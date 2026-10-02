@@ -60,7 +60,7 @@ name = "IPAM_GO_DB_NAM"
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	names := storeDatabaseVarNames(spec.Database)
+	names := storeDatabaseVarNames(spec.Databases[0])
 	if names[`name`] != `IPAM_GO_DB_NAM` || names[`host`] != `IPAM_GO_DB_HOST` {
 		t.Errorf("绑定的变量名应生效，实际 %v", names)
 	}
@@ -68,7 +68,7 @@ name = "IPAM_GO_DB_NAM"
 		t.Errorf("未绑定的槽位应回退默认名，实际 %v", names)
 	}
 	// 变量绑定生成：绑定名 → 值
-	vars := buildStoreDatabaseVars(spec.Database, map[string]string{
+	vars := buildStoreDatabaseVars(spec.Databases[0], map[string]string{
 		`host`: `127.0.0.1`, `port`: `3306`, `name`: `ipam`, `user`: `u1`, `password`: `p1`,
 	})
 	if vars[`IPAM_GO_DB_NAM`] != `ipam` || vars[`IPAM_GO_DB_HOST`] != `127.0.0.1` {
@@ -173,8 +173,8 @@ func TestBuildInstallPlanOptionalDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("可选关联未选实例时不应报错: %v", err)
 	}
-	if plan.Database != nil {
-		t.Errorf("未关联时计划不应带出数据库概要: %+v", plan.Database)
+	if len(plan.Databases) != 0 {
+		t.Errorf("未关联时计划不应带出数据库概要: %+v", plan.Databases)
 	}
 	if plan.Vars[`DB_HOST`] != `` || plan.Vars[`DB_NAME`] != `` {
 		t.Errorf("未关联时不应注入 DB_* 变量: %v", plan.Vars)
@@ -191,7 +191,7 @@ func TestResolveStoreDatabaseOptionalSkips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	res, err := (&StoreService{}).resolveStoreDatabase(spec, nil)
+	res, err := (&StoreService{}).resolveStoreDatabases(spec, nil)
 	if err != nil || res != nil {
 		t.Fatalf("可选关联未选实例应返回 (nil, nil)，实际 (%v, %v)", res, err)
 	}
@@ -200,7 +200,7 @@ func TestResolveStoreDatabaseOptionalSkips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if _, err := (&StoreService{}).resolveStoreDatabase(reqSpec, nil); err == nil {
+	if _, err := (&StoreService{}).resolveStoreDatabases(reqSpec, nil); err == nil {
 		t.Fatal("required=true 未选实例应报错")
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	databasemodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 	"cnb.cool/liumou.site/GoPanel/internal/service/envfile"
 )
@@ -21,15 +20,15 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 		return nil, err
 	}
 	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）
-	dbRes, err := s.resolveStoreDatabase(spec, req.Database)
+	dbRes, err := s.resolveStoreDatabases(spec, req.databaseForms())
 	if err != nil {
 		return nil, err
 	}
 	return s.buildInstallPlan(app, spec, req, dbRes)
 }
 
-// buildInstallPlan 安装计划构建主体（dbRes 为已解析的数据库关联，可为 nil）
-func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest, dbRes *storeDatabaseResolve) (*StoreInstallPlan, error) {
+// buildInstallPlan 安装计划构建主体（dbRes 为已解析的数据库关联，可为空）
+func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*storeDatabaseResolve) (*StoreInstallPlan, error) {
 	// 安装门禁：主机架构不受支持 / 渠道非法时直接拒绝（dry-run 同样拦截）
 	if err := CheckStoreArch(spec); err != nil {
 		return nil, err
@@ -50,9 +49,9 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	}
 	vars, _ := BuildStoreVars(spec, req.Values, nil)
 	ApplyStoreChannelVars(spec, req.Channel, vars)
-	// 数据库关联变量并入渲染（DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD）
-	if dbRes != nil {
-		for key, value := range dbRes.vars {
+	// 数据库关联变量并入渲染（DB_HOST / DB_PORT / ... 按各组绑定的变量名）
+	for _, res := range dbRes {
+		for key, value := range res.vars {
 			vars[key] = value
 		}
 	}
@@ -100,6 +99,17 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 			compose = injected
 		}
 	}
+	// 关联本机容器 / 宿主机实例时连接地址为 host.docker.internal：
+	// 自动为编排文件补写 extra_hosts 的 host-gateway 映射（模板已声明的服务跳过）
+	if storeNeedsHostGateway(dbRes) {
+		mapped, mapErr := ensureStoreExtraHosts(compose)
+		if mapErr != nil {
+			warnings = append(warnings, `数据库连接映射注入失败（`+mapErr.Error()+
+				`），请手工为编排文件各服务添加 extra_hosts: ["`+storeDBGatewayMapping+`"]`)
+		} else {
+			compose = mapped
+		}
+	}
 	envContent, written := envfile.Merge(existing, vars)
 	plan := &StoreInstallPlan{
 		Ident:       app.Ident,
@@ -114,13 +124,8 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		ExampleFile: filepath.Join(workDir, envfile.ExampleFileName),
 		EnvWritten:  written,
 	}
-	if dbRes != nil {
-		plan.Database = dbRes.link
-		if dbRes.link.From == databasemodel.FromLocal {
-			plan.Warnings = append(plan.Warnings, fmt.Sprintf(
-				`已关联本机容器数据库实例 %s：%s:%d。若应用容器使用自定义 bridge 网络且该端口未映射到宿主机，请在编排文件中把 DB_HOST 调整为数据库容器名或网关地址`,
-				dbRes.link.InstanceName, dbRes.link.Host, dbRes.link.Port))
-		}
+	for _, res := range dbRes {
+		plan.Databases = append(plan.Databases, *res.link)
 	}
 	// 目录里已存在的非本次写入的键（手工补的仓库变量等）会在计划中提示，避免用户误以为被覆盖
 	if custom := customEnvKeys(existing, vars); len(custom) > 0 {

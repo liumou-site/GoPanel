@@ -33,8 +33,8 @@ type StoreAppView struct {
 	ChannelLabel     string         `json:"channel_label"`      // 缺省版本类型展示名（稳定版 / 测试版 / 开发版）
 	ChannelList      []StoreChannel `json:"channel_list"`       // 可选版本类型（安装时选择）
 	ArchList         []string       `json:"arch_list"`          // 支持的 CPU 架构（空表示不限）
-	// Database 数据库关联声明（nil 表示该应用无需数据库；json name 为空时默认取 ident）
-	Database *StoreDatabase `json:"database,omitempty"`
+	// Databases 数据库关联声明（按组；空表示该应用无需数据库；name 为空时默认取 ident）
+	Databases []*StoreDatabase `json:"databases,omitempty"`
 	// Upgradable 是否可升级（已安装且商店版本新于已安装版本）
 	Upgradable bool `json:"upgradable"`
 }
@@ -242,6 +242,6 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		ChannelLabel:     DefaultStoreChannel(spec).Label,
 		ChannelList:      spec.Channels,
 		ArchList:         spec.Arch,
-		Database:         spec.Database,
+		Databases:        spec.Databases,
 	}
 }

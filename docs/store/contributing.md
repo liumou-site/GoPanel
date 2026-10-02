@@ -166,7 +166,9 @@ file  = "apps/example.toml"
   以及 `${CHANNEL}`、`${CHANNEL_LABEL}`、`${CHANNEL_IMAGE}`。
   未声明的变量会被渲染成空字符串（不会中断安装，但会埋下隐患）。
 - **数据库关联**：需要数据库的应用（WordPress、Nextcloud 等）不要让用户手填
-  连接信息——声明 `[database]` 段（`types` + 默认库名 `name`），安装时用户选择已有实例。
+  连接信息——声明 `[database]` 段（`types` + 默认库名 `name`），安装时用户选择已有实例；
+  需要同时关联多类实例（如堡垒机同时依赖 PostgreSQL 与 Redis）时改用多组写法
+  `[[databases]]`，各组绑定互不冲突的变量名（默认名冲突会在解析时拒绝）。
   `types` 支持 `mysql` / `mariadb` / `postgresql` / `redis` / `valkey`
   （mariadb 归 mysql 组、valkey 归 redis 组，同组互相兼容；缺省 mysql+mariadb）。
   **SQL 类实例**（mysql/mariadb/postgresql）安装时面板自动创建库与随机账密；

@@ -32,7 +32,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		return nil, err
 	}
 	// 数据库关联：整次安装只解析一次，保证计划渲染与实际创建的随机账密一致
-	dbRes, err := s.resolveStoreDatabase(spec, req.Database)
+	dbRes, err := s.resolveStoreDatabases(spec, req.databaseForms())
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +58,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	// 挂载目录权限：按声明的 uid 准备宿主机目录（容器内非 root 用户需要写权限）
 	mountLogs, mountWarnings := prepareStoreMountDirs(plan.Mounts)
 	// 数据库关联创建：先备好库与账号再启动容器（幂等；失败时不启动应用）
-	dbLogs, err := s.applyStoreDatabase(dbRes)
+	dbLogs, err := s.applyStoreDatabases(dbRes)
 	if err != nil {
 		result.Logs = joinStoreLogs(formatStoreMountLogs(mountLogs, mountWarnings), dbLogs)
 		if recErr := repositorySetStoreInstalled(app.Id, result, req.InstalledBy); recErr != nil {
@@ -66,8 +66,6 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		}
 		logger.Error(`商店应用关联数据库失败`,
 			zap.String(`ident`, app.Ident),
-			zap.String(`instance`, dbRes.link.InstanceName),
-			zap.String(`db_name`, dbRes.link.Name),
 			zap.String(`output`, truncateStoreOutput(result.Logs)),
 			zap.Error(err),
 		)
@@ -96,33 +94,39 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	return result, nil
 }
 
-// applyStoreDatabase 执行数据库关联创建（幂等）；dbRes 为 nil 时直接返回。
-// 按实例类型分发：MySQL/MariaDB 与 PostgreSQL 建库建账号，Redis/valkey 仅确认连通。
-func (s *StoreService) applyStoreDatabase(dbRes *storeDatabaseResolve) (string, error) {
-	if dbRes == nil {
+// applyStoreDatabases 执行数据库关联创建（幂等）；res 为空时直接返回。
+// 逐组执行并汇总日志，按实例类型分发：MySQL/MariaDB 与 PostgreSQL 建库建账号，
+// Redis/valkey 仅确认连通；任一组失败即中止（不启动应用）。
+func (s *StoreService) applyStoreDatabases(res []*storeDatabaseResolve) (string, error) {
+	if len(res) == 0 {
 		return ``, nil
 	}
-	switch databasemodel.NormalizeType(dbRes.instance.Type) {
-	case databasemodel.TypeRedis:
-		if err := dbservice.Svc.StoreRedisEnsure(dbRes.instance); err != nil {
-			return fmt.Sprintf(`Redis 实例连通确认失败（实例 %s）: %v`,
-				dbRes.link.InstanceName, err), err
-		}
-		return fmt.Sprintf(`Redis 实例关联成功：实例 %s（%s:%d）可达，应用使用实例访问密码连接，连接信息已注入编排与 .env`,
-			dbRes.link.InstanceName, dbRes.link.Host, dbRes.link.Port), nil
-	case databasemodel.TypePostgresql:
-		if err := dbservice.Svc.StorePostgresqlEnsure(dbRes.instance, dbRes.link.Name, dbRes.link.Username, dbRes.password); err != nil {
-			return fmt.Sprintf(`数据库关联失败（实例 %s / 库 %s）: %v`,
-				dbRes.link.InstanceName, dbRes.link.Name, err), err
-		}
-		return fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s`,
-			dbRes.link.InstanceName, dbRes.link.Name, dbRes.link.Username), nil
-	default:
-		if err := dbservice.Svc.StoreMySQLEnsure(dbRes.instance, dbRes.link.Name, dbRes.link.Username, dbRes.password); err != nil {
-			return fmt.Sprintf(`数据库关联失败（实例 %s / 库 %s）: %v`,
-				dbRes.link.InstanceName, dbRes.link.Name, err), err
-		}
-		return fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s@%%`,
-			dbRes.link.InstanceName, dbRes.link.Name, dbRes.link.Username), nil
+	logs := make([]string, 0, len(res))
+	fail := func(format string, args ...any) (string, error) {
+		msg := fmt.Sprintf(format, args...)
+		return strings.Join(append(logs, msg), "\n"), fmt.Errorf(`%s`, msg)
 	}
+	for _, one := range res {
+		switch databasemodel.NormalizeType(one.instance.Type) {
+		case databasemodel.TypeRedis:
+			if err := dbservice.Svc.StoreRedisEnsure(one.instance); err != nil {
+				return fail(`Redis 实例连通确认失败（实例 %s）: %v`, one.link.InstanceName, err)
+			}
+			logs = append(logs, fmt.Sprintf(`Redis 实例关联成功：实例 %s（%s:%d）可达，应用使用实例访问密码连接，连接信息已注入编排与 .env`,
+				one.link.InstanceName, one.link.Host, one.link.Port))
+		case databasemodel.TypePostgresql:
+			if err := dbservice.Svc.StorePostgresqlEnsure(one.instance, one.link.Name, one.link.Username, one.password); err != nil {
+				return fail(`数据库关联失败（实例 %s / 库 %s）: %v`, one.link.InstanceName, one.link.Name, err)
+			}
+			logs = append(logs, fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s`,
+				one.link.InstanceName, one.link.Name, one.link.Username))
+		default:
+			if err := dbservice.Svc.StoreMySQLEnsure(one.instance, one.link.Name, one.link.Username, one.password); err != nil {
+				return fail(`数据库关联失败（实例 %s / 库 %s）: %v`, one.link.InstanceName, one.link.Name, err)
+			}
+			logs = append(logs, fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s@%%`,
+				one.link.InstanceName, one.link.Name, one.link.Username))
+		}
+	}
+	return strings.Join(logs, "\n"), nil
 }

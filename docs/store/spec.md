@@ -295,6 +295,29 @@ compose 模板。按实例类型分两种语义：
   三个槽位的变量（`name` / `user` 槽位为空时不注入，避免覆盖镜像内合理缺省），
   安装期确认实例连通，密码为空视为免密实例。
 
+一个应用需要**同时关联多类实例**时（如堡垒机同时依赖 PostgreSQL 与 Redis），
+改用多组写法 `[[databases]]`，每组声明各自的 `types` / `name` / `required`，
+并按需绑定变量名：
+
+```toml
+[[databases]]
+types    = ["postgresql"]   # 第 1 组：SQL 类，面板自动建库建号（默认 DB_* 变量名）
+name     = "jumpserver"
+required = true
+
+[[databases]]
+types    = ["redis", "valkey"]  # 第 2 组：Redis 类，复用实例访问密码
+required = true
+
+[databases.env]                 # 多组时必须绑定互不冲突的变量名
+host     = "REDIS_HOST"
+port     = "REDIS_PORT"
+password = "REDIS_PASSWORD"
+```
+
+`[database]` 与 `[[databases]]` 只能声明其一；多组时安装表单按组渲染、
+逐组选择实例，`required` 按组生效。
+
 ```toml
 [database]
 types    = ["mysql", "mariadb"]  # 可关联的实例类型：mysql / mariadb / postgresql / redis / valkey
@@ -360,12 +383,17 @@ services:
 - **账号授权主机**：MySQL/MariaDB 固定为 `%`，PostgreSQL 账号无主机维度
   （面板记录固定 localhost）；库名 / 用户名仅允许字母数字下划线，
   密码仅允许字母数字（8–64 位），由面板生成的随机值天然满足；
-- **注入地址**：远程实例取实例配置的地址；本机容器实例注入 `127.0.0.1:端口`
-  （host 网络 / 端口映射场景均可连通；若应用容器使用自定义 bridge 网络且实例
-  端口未映射到宿主机，安装计划会给出告警，可改编排文件中的变量值为容器名）；
-- **保留变量**：声明 `[database]` 后，`[[options]]` 不允许再定义与注入变量同名的
-  参数（默认 `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` 及
-  `[database.env]` 绑定的名字，解析时拒绝）；
+- **注入地址**：远程实例取实例配置的地址；本机容器与宿主机实例统一注入
+  `host.docker.internal:端口`，并由面板**自动为编排文件每个服务补写
+  `extra_hosts: ["host.docker.internal:host-gateway"]`**（模板已声明的服务
+  跳过），应用容器经宿主机网关访问实例的映射端口。要求实例端口映射到
+  `0.0.0.0` 或网关地址（商店数据库应用默认如此），宿主机实例需监听非回环
+  地址；映射注入失败时安装计划给出告警，可手工补写；
+- **保留变量**：声明数据库关联后，`[[options]]` 不允许再定义与注入变量同名的
+  参数（各组默认与绑定的变量名，解析时拒绝）；**多组声明的注入变量名必须互不
+  冲突**——恒为 Redis/valkey 的组只占 host / port / password 三槽，其余组占五槽，
+  两组回退到同一默认名（如都用 `DB_HOST`）时解析拒绝，需用 `[databases.env]`
+  显式区分；
 - **面板登记（SQL 类）**：创建的库与账号会登记到「数据库管理」（描述标记
   「商店应用关联创建」），卸载应用**不会**删除已创建的库与账号，可随时在
   数据库管理中查看或清理；Redis/valkey 关联不产生库 / 账号记录。

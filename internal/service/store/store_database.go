@@ -1,5 +1,7 @@
-// store_database.go 商店应用的数据库关联（声明层）：[database] 段解析、
-// 变量名绑定与取值校验。安装期的实例选择与创建见 store_database_install.go。
+// store_database.go 商店应用的数据库关联（声明层）：[database] 单组与
+// [[databases]] 多组段解析、变量名绑定与取值校验。多组用于一个应用同时
+// 关联多类实例（如堡垒机同时关联 PostgreSQL 与 Redis）。
+// 安装期的实例选择与创建见 store_database_install.go。
 package service
 
 import (
@@ -32,7 +34,39 @@ var (
 	storeDBPasswordPattern = regexp.MustCompile(`^[A-Za-z0-9]{8,64}$`)
 )
 
-// normalizeStoreDatabase 规范化 [database] 声明；未声明返回 nil。
+// normalizeStoreDatabases 规范化数据库关联声明：兼容 [database] 单组写法与
+// [[databases]] 多组写法（一个应用需要同时关联多类实例时使用，如堡垒机同时
+// 关联 PostgreSQL 与 Redis），两者不允许同时声明。未声明返回 nil。
+func normalizeStoreDatabases(raw *appFileRaw, ident string) ([]*StoreDatabase, error) {
+	if raw.Database != nil && len(raw.Databases) > 0 {
+		return nil, fmt.Errorf(`[database] 与 [[databases]] 只能声明其一（单组用 [database]，多组用 [[databases]]）`)
+	}
+	raws := raw.Databases
+	if raw.Database != nil {
+		raws = []appDatabaseRaw{*raw.Database}
+	}
+	groups := make([]*StoreDatabase, 0, len(raws))
+	for i := range raws {
+		group, err := normalizeStoreDatabase(&raws[i], ident)
+		if err != nil {
+			return nil, err
+		}
+		if group != nil {
+			groups = append(groups, group)
+		}
+	}
+	if len(groups) == 0 {
+		return nil, nil
+	}
+	if len(groups) > 1 {
+		if err := rejectStoreDatabaseVarConflict(groups); err != nil {
+			return nil, err
+		}
+	}
+	return groups, nil
+}
+
+// normalizeStoreDatabase 规范化单组 [database] / [[databases]] 声明；空组返回 nil。
 // types 仅允许 mysql / mariadb / postgresql / redis / valkey
 // （mariadb 归 mysql 组、valkey 归 redis 组，同组实例互相兼容），空缺省 mysql/mariadb；
 // 声明了 name 时立即校验，空则由安装期取应用 ident。
@@ -157,12 +191,14 @@ func buildStoreDatabaseVars(db *StoreDatabase, values map[string]string) map[str
 	return vars
 }
 
-// rejectStoreDatabaseOptionConflict 声明了 [database] 的应用不允许定义
-// 与注入变量同名的安装参数（默认 DB_* 及绑定的变量名），否则渲染时会被覆盖
-func rejectStoreDatabaseOptionConflict(options []StoreOption, db *StoreDatabase) error {
+// rejectStoreDatabaseOptionConflict 声明了数据库关联的应用不允许定义与注入变量
+// 同名的安装参数（默认 DB_* 及各组绑定的变量名），否则渲染时会被覆盖
+func rejectStoreDatabaseOptionConflict(options []StoreOption, groups []*StoreDatabase) error {
 	reserved := map[string]bool{}
-	for _, name := range storeDatabaseVarNames(db) {
-		reserved[name] = true
+	for _, group := range groups {
+		for _, name := range storeDatabaseVarNames(group) {
+			reserved[name] = true
+		}
 	}
 	for _, opt := range options {
 		if reserved[opt.Key] {
@@ -171,6 +207,47 @@ func rejectStoreDatabaseOptionConflict(options []StoreOption, db *StoreDatabase)
 		}
 	}
 	return nil
+}
+
+// rejectStoreDatabaseVarConflict 多组关联时校验各组注入变量名互不冲突：
+// SQL 组可能注入全部五槽，恒为 Redis/valkey 的组只注入 host / port / password
+// 三槽（name / user 槽位恒为空不注入）；不同组占用同一个变量名时拒绝。
+func rejectStoreDatabaseVarConflict(groups []*StoreDatabase) error {
+	owner := map[string]int{}
+	for i, group := range groups {
+		for _, slot := range storeDatabaseInjectableSlots(group) {
+			name := storeDatabaseVarNames(group)[slot]
+			if prev, ok := owner[name]; ok && prev != i {
+				return fmt.Errorf(`第 %d 组与第 %d 组的数据库注入变量名 %s 冲突，请在 [[databases.env]] 中为不同组绑定不同的变量名`,
+					prev+1, i+1, name)
+			}
+			owner[name] = i
+		}
+	}
+	return nil
+}
+
+// storeDatabaseInjectableSlots 返回该组实际会注入值的槽位集合：
+// 恒为 Redis/valkey 的组没有库与账号概念（仅 host / port / password），
+// 其余组（含 SQL 与 redis 混合声明，安装期才确定实例类型）按五槽保守处理。
+func storeDatabaseInjectableSlots(group *StoreDatabase) []string {
+	if storeDatabaseGroupRedisOnly(group) {
+		return []string{`host`, `port`, `password`}
+	}
+	return []string{`host`, `port`, `name`, `user`, `password`}
+}
+
+// storeDatabaseGroupRedisOnly 判断该组声明的类型是否全部为 Redis/valkey
+func storeDatabaseGroupRedisOnly(group *StoreDatabase) bool {
+	if len(group.Types) == 0 {
+		return false
+	}
+	for _, t := range group.Types {
+		if databasemodel.NormalizeType(t) != databasemodel.TypeRedis {
+			return false
+		}
+	}
+	return true
 }
 
 // storeDatabaseTypeAllowed 校验 [database] types 取值（声明值保留原文，
@@ -198,9 +275,9 @@ func storeTypeAllowed(instanceType string, allowed []string) bool {
 }
 
 // StoreDatabaseDefaultName 返回关联库的默认库名：声明值 → 应用 ident
-func StoreDatabaseDefaultName(spec *StoreAppSpec) string {
-	if spec.Database != nil && spec.Database.Name != `` {
-		return spec.Database.Name
+func StoreDatabaseDefaultName(spec *StoreAppSpec, group *StoreDatabase) string {
+	if group != nil && group.Name != `` {
+		return group.Name
 	}
 	return spec.Ident
 }

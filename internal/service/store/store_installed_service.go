@@ -131,7 +131,9 @@ type StoreApplyForm struct {
 	InstalledBy string            `json:"installed_by"` // 执行安装的用户名
 	// Compose 安装向导第二步手工编辑后的编排文件内容（空=按模板渲染）
 	Compose string `json:"compose"`
-	// Database 数据库关联信息（应用声明 [database] 时由安装表单提交）
+	// Databases 数据库关联信息（多组写法，条目按声明组下标带 index）
+	Databases []StoreApplyDatabase `json:"databases"`
+	// Database 单组写法的关联信息（兼容保留：Databases 为空时生效）
 	Database *StoreApplyDatabase `json:"database"`
 	// CustomOptions 用户标记为「自定义取值」的参数键（select 脱离枚举，如自定义版本标签）
 	CustomOptions []string `json:"custom_options"`
@@ -149,6 +151,7 @@ func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
 		AutoStart:       f.AutoStart,
 		InstalledBy:     f.InstalledBy,
 		ComposeOverride: f.Compose,
+		Databases:       f.Databases,
 		Database:        f.Database,
 		CustomOptions:   f.CustomOptions,
 		ExtraEnv:        f.ExtraEnv,

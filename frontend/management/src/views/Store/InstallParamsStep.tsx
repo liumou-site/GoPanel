@@ -137,9 +137,9 @@ export default function InstallParamsStep({
         customKeys={customKeys}
         onToggleCustom={onToggleCustom}
       />
-      {detail.database ? (
+      {detail.databases && detail.databases.length > 0 ? (
         <InstallDatabaseSection
-          database={detail.database}
+          databases={detail.databases}
           form={form}
           instances={dbInstances}
           loading={dbLoading}

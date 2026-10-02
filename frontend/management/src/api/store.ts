@@ -104,8 +104,8 @@ export function planStoreApp(
   channel?: string,
   /** 安装向导第二步手工编辑后的编排文件内容（空 = 按模板渲染） */
   compose?: string,
-  /** 上行参数：数据库关联信息（应用声明 [database] 时必填） */
-  database?: StoreApplyDatabaseInput,
+  /** 上行参数：数据库关联信息（应用声明 [database] / [[databases]] 时按组提交） */
+  databases?: StoreApplyDatabaseInput[],
   /** 上行参数：自定义取值的参数键（select 脱离枚举，如自定义版本标签） */
   customOptions?: string[],
   /** 上行参数：自定义环境变量（并入 .env 与编排 environment） */
@@ -118,7 +118,7 @@ export function planStoreApp(
       values,
       channel,
       compose,
-      database,
+      databases,
       custom_options: customOptions,
       extra_env: extraEnv,
     },
@@ -138,8 +138,8 @@ export function applyStoreApp(
     channel?: string;
     /** 安装向导第二步手工编辑后的编排文件内容（空 = 按模板渲染） */
     compose?: string;
-    /** 上行参数：数据库关联信息（应用声明 [database] 时必填） */
-    database?: StoreApplyDatabaseInput;
+    /** 上行参数：数据库关联信息（应用声明 [database] / [[databases]] 时按组提交） */
+    databases?: StoreApplyDatabaseInput[];
     /** 上行参数：自定义取值的参数键（select 脱离枚举，如自定义版本标签） */
     custom_options?: string[];
     /** 上行参数：自定义环境变量（并入 .env 与编排 environment） */

@@ -1,5 +1,50 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-03（应用商店支持多组数据库关联 [[databases]]——一次安装同时关联多类实例）
+
+1. 需求：堡垒机类应用（如 JumpServer）安装时需要**同时**依赖 PostgreSQL 与
+   Redis，而 [database] 单组声明一次只能关联一个实例；且本机容器实例注入的
+   连接地址 127.0.0.1 在应用容器（bridge 网络）内不可达，关联后应用依然连不上。
+
+2. 声明层（internal/service/store/store_spec_raw.go、store_database.go、
+   store_spec.go）：
+   - 新增 [[databases]] 多组写法：每组独立的 types / name / required / env 绑定，
+     [database] 与 [[databases]] 只能声明其一（同传拒绝）；
+   - 多组时校验各组注入变量名互不冲突：恒为 Redis/valkey 的组只注入
+     host / port / password 三槽，其余组五槽；同一默认名被两组占用时解析拒绝，
+     需用 [databases.env] 显式区分（如 REDIS_HOST / REDIS_PORT / REDIS_PASSWORD）。
+
+3. 安装与执行链路（store_install.go、store_apply.go、store_database_install.go、
+   store_task.go、store_install_types.go、store_installed_service.go、
+   store_app_service.go、handler/store）：
+   - 安装请求与计划改为数组：StoreApplyRequest.Databases / StoreInstallPlan.Databases，
+     关联条目携带声明组下标 index，前端按组提交；单组旧字段 database 兼容保留；
+   - 逐组解析与逐组执行（required 按组生效），日志逐组输出；
+   - 修复后台任务路径 taskStepDatabase 固定调用 StoreMySQLEnsure 的问题：
+     PostgreSQL / Redis 关联走任务化安装时按实例类型正确分发。
+
+4. 连通性保障（store_compose_hosts.go、store_database_install.go）：
+   - 本机容器与宿主机实例的注入地址由 127.0.0.1 改为 host.docker.internal
+     （127.0.0.1 在应用容器内指向容器自身，bridge 网络下不可达）；
+   - 面板自动为编排文件每个服务补写 extra_hosts 的
+     host.docker.internal:host-gateway 映射（模板已声明的服务跳过），
+     应用模板无需自行声明；注入失败降级为安装警告。
+
+5. 前端（src/views/Store/InstallDatabaseSection.tsx、InstallComposeStep.tsx、
+   InstallParamsStep.tsx、InstallDrawer.tsx、src/hooks/useInstallDrawer.ts、
+   installDatabaseDefaults.ts、src/types/store/*、src/api/store.ts）：
+   - 安装向导第 1 步按组渲染数据库关联表单（组编号提示、逐组选实例、
+     Redis 组隐藏库名/账号字段）；第 2 步按组展示关联概要；
+   - 提交结构改为 databases 数组（条目带组下标）。
+
+6. 文档：docs/store/spec.md 2.7 补充 [[databases]] 多组写法、变量名冲突规则与
+   host.docker.internal 注入地址说明；docs/store/contributing.md 同步；
+   GoPanelStore 官方商店同步更新 JumpServer 描述与 README 规范摘要。
+
+7. 验证：go build ./... / go vet ./... 通过；go test ./internal/service/... 通过
+   （新增多组解析、变量名冲突、逐组解析、extra_hosts 补写、注入地址用例）；
+   前端 tsc --noEmit + vite build 通过。
+
 ### 2026-10-03（应用商店自动建库支持 PostgreSQL/Redis/valkey——按实例类型分语义关联）
 
 1. 需求：应用商店安装应用自动建库此前仅支持 MySQL/MariaDB（app.toml 的

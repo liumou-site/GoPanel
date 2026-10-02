@@ -21,6 +21,7 @@ import (
 
 // StoreApplyDatabase 安装时提交的数据库关联信息
 type StoreApplyDatabase struct {
+	Index      int    `json:"index"`       // 声明组下标（[[databases]] 多组时区分关联条目；单组缺省 0）
 	InstanceID uint   `json:"instance_id"` // 数据库实例 ID（db_database.id）
 	Name       string `json:"name"`        // 数据库名（空则取应用声明的默认库名）
 	Username   string `json:"username"`    // 数据库用户名（空则随机生成）
@@ -47,18 +48,43 @@ type storeDatabaseResolve struct {
 	password string                  // 数据库密码（执行期创建用，不进展示概要）
 }
 
-// resolveStoreDatabase 解析安装请求中的数据库关联（只读校验，不创建资源）。
-// 应用未声明 [database] 时返回 nil（忽略任何表单数据）；
-// required=false（可选关联）且未选择实例时同样返回 nil——不注入数据库变量，
-// 应用回退到自身内置存储（如 SQLite）。
-func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApplyDatabase) (*storeDatabaseResolve, error) {
-	if spec.Database == nil {
+// resolveStoreDatabases 解析安装请求中的数据库关联（只读校验，不创建资源）。
+// 应用未声明数据库关联时返回 nil（忽略任何表单数据）；声明为多组时按组下标
+// 匹配表单条目逐组解析，required=false（可选关联）且未选择实例的组跳过——
+// 该组不注入数据库变量，应用回退到自身内置存储（如 SQLite）。
+func (s *StoreService) resolveStoreDatabases(spec *StoreAppSpec, forms []StoreApplyDatabase) ([]*storeDatabaseResolve, error) {
+	if len(spec.Databases) == 0 {
 		return nil, nil
 	}
+	var res []*storeDatabaseResolve
+	for i, group := range spec.Databases {
+		var form *StoreApplyDatabase
+		for j := range forms {
+			if forms[j].Index == i && forms[j].InstanceID != 0 {
+				form = &forms[j]
+				break
+			}
+		}
+		one, err := s.resolveOneStoreDatabase(spec, i, group, form)
+		if err != nil {
+			return nil, err
+		}
+		if one != nil {
+			res = append(res, one)
+		}
+	}
+	if len(res) == 0 {
+		return nil, nil
+	}
+	return res, nil
+}
+
+// resolveOneStoreDatabase 解析单组关联：未选实例时按 required 语义处理。
+func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, index int, group *StoreDatabase, form *StoreApplyDatabase) (*storeDatabaseResolve, error) {
 	if form == nil || form.InstanceID == 0 {
-		if spec.Database.Required {
+		if group.Required {
 			return nil, fmt.Errorf(`该应用需要关联数据库（%s），请选择「数据库管理」中的已有实例`,
-				strings.Join(spec.Database.Types, ` / `))
+				strings.Join(group.Types, ` / `))
 		}
 		return nil, nil
 	}
@@ -69,9 +95,9 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 		}
 		return nil, err
 	}
-	if !storeTypeAllowed(instance.Type, spec.Database.Types) {
+	if !storeTypeAllowed(instance.Type, group.Types) {
 		return nil, fmt.Errorf(`数据库实例 %s 的类型为 %s，该应用仅支持关联 %s`,
-			instance.Name, instance.Type, strings.Join(spec.Database.Types, ` / `))
+			instance.Name, instance.Type, strings.Join(group.Types, ` / `))
 	}
 	// Redis/valkey 实例没有库与账号概念（逻辑库 0-15 不需要创建、ACL 不在面板
 	// 管理范围）：不建库不建号，应用直接用实例的访问密码（requirepass）连接，
@@ -92,7 +118,7 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 				Host:         host,
 				Port:         instance.Port,
 			},
-			vars: buildStoreDatabaseVars(spec.Database, map[string]string{
+			vars: buildStoreDatabaseVars(group, map[string]string{
 				`host`:     host,
 				`port`:     strconv.FormatUint(uint64(instance.Port), 10),
 				`password`: password,
@@ -102,7 +128,7 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 	}
 	name := strings.TrimSpace(form.Name)
 	if name == `` {
-		name = StoreDatabaseDefaultName(spec)
+		name = StoreDatabaseDefaultName(spec, group)
 	}
 	if !storeDBNamePattern.MatchString(name) {
 		return nil, fmt.Errorf(`数据库名 %q 不合法（仅允许字母、数字、下划线，最长 64 字符）`, name)
@@ -151,7 +177,7 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 		instance: instance,
 		link:     link,
 		// 变量名按应用声明绑定（未绑定的槽位用默认 DB_* 名）
-		vars: buildStoreDatabaseVars(spec.Database, map[string]string{
+		vars: buildStoreDatabaseVars(group, map[string]string{
 			`host`:     host,
 			`port`:     strconv.FormatUint(uint64(instance.Port), 10),
 			`name`:     name,
@@ -162,13 +188,15 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 	}, nil
 }
 
-// storeInstanceHost 返回注入给应用的数据库连接地址：远程/host 实例取配置地址，
-// 本机容器实例注入 127.0.0.1（host 网络与端口映射场景均可达）
+// storeInstanceHost 返回注入给应用的数据库连接地址：远程实例取配置地址，
+// 本机容器与宿主机实例注入 host.docker.internal（面板会自动为编排文件补
+// extra_hosts 的 host-gateway 映射，应用容器经宿主机网关访问实例映射端口；
+// 要求实例端口映射到 0.0.0.0 或网关地址，宿主机实例需监听非回环地址）
 func storeInstanceHost(instance *databasemodel.Database) string {
-	if instance.From == databasemodel.FromLocal {
-		return `127.0.0.1`
+	if instance.From == databasemodel.FromRemote {
+		return instance.Address
 	}
-	return instance.Address
+	return `host.docker.internal`
 }
 
 // randomStoreSecret 生成 n 位字母数字随机串（crypto/rand）

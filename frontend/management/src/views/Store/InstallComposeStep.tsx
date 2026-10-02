@@ -12,8 +12,8 @@ interface Props {
   editing: boolean; /** 是否处于编辑模式（必填） */
   mounts: StorePlanMount[]; /** 挂载点列表（必填） */
   warnings: string[]; /** 安装警告信息列表（必填） */
-  /** 数据库关联概要（应用声明 [database] 且已选实例时返回），可选 */
-  database?: StorePlanDatabase | null;
+  /** 数据库关联概要（声明了关联且已选实例时返回，按组排列），可选 */
+  databases?: StorePlanDatabase[] | null;
   /** 统一规范下将落盘的明文变量文件路径（.env） */
   envFile: string;
   /** 脱敏模板文件路径（.env.example） */
@@ -33,7 +33,7 @@ export default function InstallComposeStep({
   editing,
   mounts,
   warnings,
-  database,
+  databases,
   envFile,
   envExample,
   envContent,
@@ -46,19 +46,20 @@ export default function InstallComposeStep({
   const untouched = isComposeUntouched(value, generated);
   return (
     <>
-      {database ? (
+      {(databases || []).map((item, index) => (
         <Alert
+          key={`${item.instance_id}-${index}`}
           type="success"
           showIcon
           style={{ marginBottom: 12 }}
-          message={`将关联数据库实例 ${database.instance_name}（${database.type}）`}
+          message={`将关联数据库实例 ${item.instance_name}（${item.type}）`}
           description={
-            database.type === "redis"
-              ? `安装时会确认该实例可连通，应用直接使用实例的访问密码连接（Redis/valkey 无独立库与账号概念），连接信息（地址 ${database.host}:${database.port}）按应用声明的变量名注入下方编排文件与 .env。`
-              : `安装时会在该实例上创建数据库 ${database.name} 与账号 ${database.username}（授权主机 %），连接信息以 DB_HOST=${database.host}、DB_PORT=${database.port} 等变量注入下方编排文件与 .env。`
+            item.type === "redis"
+              ? `安装时会确认该实例可连通，应用直接使用实例的访问密码连接（Redis/valkey 无独立库与账号概念），连接信息（地址 ${item.host}:${item.port}）按应用声明的变量名注入下方编排文件与 .env。`
+              : `安装时会在该实例上创建数据库 ${item.name} 与账号 ${item.username}（授权主机 %），连接信息以 DB_HOST=${item.host}、DB_PORT=${item.port} 等变量注入下方编排文件与 .env。`
           }
         />
-      ) : null}
+      ))}
       <Alert
         type="info"
         showIcon

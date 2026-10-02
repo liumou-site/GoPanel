@@ -40,14 +40,14 @@ func TestParseStoreAppDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if spec.Database == nil {
-		t.Fatal("应解析出 [database] 声明")
+	if len(spec.Databases) != 1 {
+		t.Fatalf("应解析出 1 组 [database] 声明，实际 %d", len(spec.Databases))
 	}
-	if len(spec.Database.Types) != 2 || spec.Database.Types[0] != `mysql` || spec.Database.Types[1] != `mariadb` {
-		t.Errorf("types 应为 mysql+mariadb，实际 %v", spec.Database.Types)
+	if len(spec.Databases[0].Types) != 2 || spec.Databases[0].Types[0] != `mysql` || spec.Databases[0].Types[1] != `mariadb` {
+		t.Errorf("types 应为 mysql+mariadb，实际 %v", spec.Databases[0].Types)
 	}
-	if spec.Database.Name != `blog_db` {
-		t.Errorf("默认库名应为 blog_db，实际 %q", spec.Database.Name)
+	if spec.Databases[0].Name != `blog_db` {
+		t.Errorf("默认库名应为 blog_db，实际 %q", spec.Databases[0].Name)
 	}
 }
 
@@ -63,20 +63,20 @@ compose = "services: {}\n"
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if spec.Database == nil {
-		t.Fatal("应解析出 [database] 声明")
+	if len(spec.Databases) != 1 {
+		t.Fatalf("应解析出 1 组 [database] 声明，实际 %d", len(spec.Databases))
 	}
-	if len(spec.Database.Types) != 2 {
-		t.Errorf("types 缺省应为 mysql+mariadb，实际 %v", spec.Database.Types)
+	if len(spec.Databases[0].Types) != 2 {
+		t.Errorf("types 缺省应为 mysql+mariadb，实际 %v", spec.Databases[0].Types)
 	}
-	if spec.Database.Name != `wiki` {
-		t.Errorf("未声明 name 时应回退应用 ident，实际 %q", spec.Database.Name)
+	if spec.Databases[0].Name != `wiki` {
+		t.Errorf("未声明 name 时应回退应用 ident，实际 %q", spec.Databases[0].Name)
 	}
-	if spec.Database.Required {
+	if spec.Databases[0].Required {
 		t.Error("未声明 required 时应缺省为可选关联（false）")
 	}
-	if StoreDatabaseDefaultName(spec) != `wiki` {
-		t.Errorf("默认库名应回退到应用 ident，实际 %q", StoreDatabaseDefaultName(spec))
+	if StoreDatabaseDefaultName(spec, spec.Databases[0]) != `wiki` {
+		t.Errorf("默认库名应回退到应用 ident，实际 %q", StoreDatabaseDefaultName(spec, spec.Databases[0]))
 	}
 }
 
@@ -93,7 +93,7 @@ required = true
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if !spec.Database.Required {
+	if !spec.Databases[0].Required {
 		t.Error("required = true 应被解析")
 	}
 }
@@ -111,8 +111,8 @@ type = "MariaDB"
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
 	}
-	if len(spec.Database.Types) != 1 || spec.Database.Types[0] != `mariadb` {
-		t.Errorf("type 单值写法应归一化为 mariadb，实际 %v", spec.Database.Types)
+	if len(spec.Databases[0].Types) != 1 || spec.Databases[0].Types[0] != `mariadb` {
+		t.Errorf("type 单值写法应归一化为 mariadb，实际 %v", spec.Databases[0].Types)
 	}
 }
 
@@ -229,8 +229,8 @@ required = true
 		if err != nil {
 			t.Fatalf("types=%s 应解析通过: %v", typ, err)
 		}
-		if len(spec.Database.Types) != 1 || spec.Database.Types[0] != typ {
-			t.Errorf("types=%s 应原样保留，实际 %v", typ, spec.Database.Types)
+		if len(spec.Databases[0].Types) != 1 || spec.Databases[0].Types[0] != typ {
+			t.Errorf("types=%s 应原样保留，实际 %v", typ, spec.Databases[0].Types)
 		}
 	}
 }

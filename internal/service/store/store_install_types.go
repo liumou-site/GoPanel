@@ -29,8 +29,8 @@ type StoreInstallPlan struct {
 	Mounts   []StoreMountPlan  `json:"mounts"`   // 安装前会准备权限的挂载目录
 	Edited   bool              `json:"edited"`   // 返回的编排文件是否为用户手工编辑内容
 
-	// Database 数据库关联概要（应用声明 [database] 且用户选择了实例时返回）
-	Database *StoreDatabaseLink `json:"database,omitempty"`
+	// Databases 数据库关联概要（应用声明了数据库关联且用户选择了实例时返回）
+	Databases []StoreDatabaseLink `json:"databases,omitempty"`
 
 	// EnvContent 统一规范下 .env 的最终明文内容（含已有条目与注释，按合并结果展示）；
 	// ExampleFile 脱敏模板路径（.env.example）。
@@ -38,6 +38,18 @@ type StoreInstallPlan struct {
 	ExampleFile string `json:"example_file"` // 脱敏模板文件路径
 	// EnvWritten 本次真正写入 .env 的键（值未变化的不计入）
 	EnvWritten []string `json:"env_written"`
+}
+
+// databaseForms 返回请求提交的数据库关联条目：多组写法优先，
+// 单组旧字段视为第 0 组的输入（两种写法同传时以多组为准）
+func (r *StoreApplyRequest) databaseForms() []StoreApplyDatabase {
+	if len(r.Databases) > 0 {
+		return r.Databases
+	}
+	if r.Database != nil {
+		return []StoreApplyDatabase{*r.Database}
+	}
+	return nil
 }
 
 // StoreApplyRequest 安装/升级请求（由 handler 组装，避免 service 依赖 HTTP 层）
@@ -50,7 +62,9 @@ type StoreApplyRequest struct {
 	InstalledBy string            // 执行安装的用户名
 	// ComposeOverride 用户在安装向导第二步手工编辑后的编排文件内容（空=按模板渲染）
 	ComposeOverride string
-	// Database 数据库关联信息（应用声明 [database] 时必填，见 StoreApplyDatabase）
+	// Databases 数据库关联信息（按声明组下标对应，见 StoreApplyDatabase.Index）
+	Databases []StoreApplyDatabase
+	// Database 单组写法的关联信息（兼容保留：Databases 为空时视为第 0 组的输入）
 	Database *StoreApplyDatabase
 	// CustomOptions 用户标记为「自定义取值」的参数键（select 类型脱离枚举自由输入，如自定义版本标签 5.7）
 	CustomOptions []string

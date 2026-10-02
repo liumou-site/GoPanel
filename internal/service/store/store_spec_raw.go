@@ -31,7 +31,8 @@ type appFileRaw struct {
 	Requires  []string                     `toml:"requires"`  // 依赖项
 	Channels  []channelRaw                 `toml:"channels"`  // 版本渠道
 	Arch      []string                     `toml:"arch"`      // 支持架构
-	Database  *appDatabaseRaw              `toml:"database"`  // 数据库关联声明
+	Database  *appDatabaseRaw              `toml:"database"`  // 数据库关联声明（单组写法）
+	Databases []appDatabaseRaw             `toml:"databases"` // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
 	Meta      map[string]map[string]string `toml:"meta"`      // 扩展元数据
 }
 

@@ -14,31 +14,31 @@ const StoreSpecSchema = `gopanel.store/v1`
 // 应用作者只需提供一份 app.toml，安装参数由 Options 声明，
 // 前端据此自动渲染表单，无需为每个应用单独适配。
 type StoreAppSpec struct {
-	Schema      string         // 描述规范版本
-	Ident       string         // 应用标识（唯一）
-	Name        string         // 应用展示名
-	Version     string         // 应用版本
-	Category    string         // 应用分类
-	Icon        string         // 应用图标 URL
-	Homepage    string         // 应用主页
-	Repository  string         // 源码仓库地址
-	License     string         // 开源协议
-	Author      string         // 作者 / 团队名
-	AuthorURL   string         // 作者主页
-	Summary     string         // 一句话简介
-	Description string         // 详细描述
-	Tags        []string       // 标签列表
-	Updated     string         // 描述中声明的最后更新日期（可读文本，如 2026-09-23）
-	UpdatedAt   uint           // 已解析的最后更新时间（Unix 秒；0 表示描述未声明或不可解析）
-	Compose     string         // docker-compose 模板内容
-	Options     []StoreOption  // 安装参数定义
-	Volumes     []StoreMount   // 卷挂载声明
-	Ports       []StorePort    // 端口暴露建议
-	Requires    []string       // 依赖项
-	Channels    []StoreChannel // 版本渠道列表
-	Arch        []string       // 支持的 CPU 架构
-	Database    *StoreDatabase // 数据库关联声明（nil 表示无需数据库）
-	Raw         []byte         // 原始 TOML 内容
+	Schema      string           // 描述规范版本
+	Ident       string           // 应用标识（唯一）
+	Name        string           // 应用展示名
+	Version     string           // 应用版本
+	Category    string           // 应用分类
+	Icon        string           // 应用图标 URL
+	Homepage    string           // 应用主页
+	Repository  string           // 源码仓库地址
+	License     string           // 开源协议
+	Author      string           // 作者 / 团队名
+	AuthorURL   string           // 作者主页
+	Summary     string           // 一句话简介
+	Description string           // 详细描述
+	Tags        []string         // 标签列表
+	Updated     string           // 描述中声明的最后更新日期（可读文本，如 2026-09-23）
+	UpdatedAt   uint             // 已解析的最后更新时间（Unix 秒；0 表示描述未声明或不可解析）
+	Compose     string           // docker-compose 模板内容
+	Options     []StoreOption    // 安装参数定义
+	Volumes     []StoreMount     // 卷挂载声明
+	Ports       []StorePort      // 端口暴露建议
+	Requires    []string         // 依赖项
+	Channels    []StoreChannel   // 版本渠道列表
+	Arch        []string         // 支持的 CPU 架构
+	Databases   []*StoreDatabase // 数据库关联声明（按组；空表示无需数据库）
+	Raw         []byte           // 原始 TOML 内容
 }
 
 // StoreDatabase 应用声明安装时可关联的数据库。
@@ -154,13 +154,13 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	spec.Options = normalizeOptions(raw.Options)
 	spec.Channels = normalizeStoreChannels(raw.Channels)
 	spec.Arch = normalizeStoreArch(raw.Arch)
-	db, err := normalizeStoreDatabase(raw.Database, spec.Ident)
+	db, err := normalizeStoreDatabases(raw, spec.Ident)
 	if err != nil {
 		return nil, err
 	}
-	spec.Database = db
-	if spec.Database != nil {
-		if err := rejectStoreDatabaseOptionConflict(spec.Options, spec.Database); err != nil {
+	spec.Databases = db
+	if len(spec.Databases) > 0 {
+		if err := rejectStoreDatabaseOptionConflict(spec.Options, spec.Databases); err != nil {
 			return nil, err
 		}
 	}

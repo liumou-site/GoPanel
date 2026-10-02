@@ -1,12 +1,14 @@
 /**
- * 安装向导第 1 步的数据库关联区块：应用声明 [database]（app.toml）时渲染。
+ * 安装向导第 1 步的数据库关联区块：应用声明 [database] / [[databases]]
+ * （app.toml）时渲染，支持一个应用同时关联多类实例（如堡垒机同时关联
+ * PostgreSQL 与 Redis）。
  *
  * required=true：强制关联，「数据库管理」实例选择等字段始终展示；
  * required=false：先勾选「使用外部数据库」才展开关联字段，不勾选时
  * 应用使用自身内置存储（如 SQLite），不注入任何数据库变量。
  *
- * 复用安装表单实例（字段名 db_use_external / db_instance_id / db_name /
- * db_username / db_password），由 useInstallDrawer 统一填充默认值与收集提交。
+ * 复用安装表单实例（字段名 db_<组下标>_<字段>，如 db_0_instance_id），
+ * 由 useInstallDrawer 统一填充默认值与收集提交。
  */
 import { Alert, Checkbox, Form, Input, Select } from "antd";
 import { Link } from "react-router-dom";
@@ -16,18 +18,34 @@ import type { FormInstance } from "antd";
 import PasswordField from "@/components/PasswordField";
 import { randomSecret } from "@/utils/secret";
 
-/** 安装表单中数据库关联字段的键名（提交时从动态参数中拆出） */
-export const DATABASE_FIELD_KEYS = [
-  "db_use_external",
-  "db_instance_id",
-  "db_name",
-  "db_username",
-  "db_password",
-] as const;
-
 const DB_NAME_PATTERN = /^[a-zA-Z0-9_]{1,64}$/;
 const DB_USER_PATTERN = /^[a-zA-Z0-9_]{1,32}$/;
 const DB_PASSWORD_PATTERN = /^[A-Za-z0-9]{8,64}$/;
+
+/** 数据库关联字段的字段名（db_<组下标>_<字段>，提交时从动态参数中拆出） */
+const DATABASE_FIELD_RE =
+  /^db_(\d+)_(use_external|instance_id|name|username|password)$/;
+
+/** 组内字段名（安装表单以 db_<下标>_<字段> 命名，多组并存互不冲突） */
+export function dbFieldKey(index: number, field: string): string {
+  return `db_${index}_${field}`;
+}
+
+/** 判断表单键是否为数据库关联字段（收集提交时与普通安装参数区分） */
+export function isDatabaseFieldKey(key: string): boolean {
+  return DATABASE_FIELD_RE.test(key);
+}
+
+/** 解析表单键的组下标与字段名（仅对数据库关联字段合法） */
+export function parseDatabaseFieldKey(
+  key: string,
+): { index: number; field: string } | null {
+  const matched = DATABASE_FIELD_RE.exec(key);
+  if (!matched) {
+    return null;
+  }
+  return { index: Number(matched[1]), field: matched[2] };
+}
 
 /** 生成随机数据库用户名：应用标识前缀（截断 8 位）+ 随机后缀，如 blog_a8f3k2 */
 export function randomDBUsername(ident: string): string {
@@ -57,8 +75,8 @@ export function filterDatabaseInstances(
 }
 
 interface Props {
-  /** 应用声明的数据库关联需求 */
-  database: StoreAppDatabase;
+  /** 应用声明的数据库关联组列表（[[databases]]，按声明顺序渲染） */
+  databases: StoreAppDatabase[];
   /** 由安装向导传入的表单实例（规范：窗体组件不自建 form） */
   form: FormInstance;
   /** 「数据库管理」全部实例下拉项 */
@@ -76,22 +94,66 @@ function instanceLabel(item: DatabaseOption): string {
 }
 
 export default function InstallDatabaseSection({
-  database,
+  databases,
   form,
   instances,
   loading,
   ident,
 }: Props) {
+  const multi = databases.length > 1;
+  return (
+    <>
+      <div className="store-form-group">数据库</div>
+      {databases.map((database, index) => (
+        <DatabaseGroupFields
+          key={index}
+          index={index}
+          multi={multi}
+          database={database}
+          form={form}
+          instances={instances}
+          loading={loading}
+          ident={ident}
+        />
+      ))}
+    </>
+  );
+}
+
+/** 单组关联字段的属性（对应 app.toml 的一组 [database] / [[databases]] 声明） */
+interface GroupProps {
+  /** 声明组下标（表单字段名与提交条目都用它定位） */
+  index: number;
+  /** 是否多组声明（多组时提示文案带组编号） */
+  multi: boolean;
+  /** 该组关联声明 */
+  database: StoreAppDatabase;
+  form: FormInstance;
+  instances: DatabaseOption[];
+  loading: boolean;
+  ident: string;
+}
+
+/** 单组关联字段（对应 app.toml 的一组 [database] / [[databases]] 声明） */
+function DatabaseGroupFields({
+  index,
+  multi,
+  database,
+  form,
+  instances,
+  loading,
+  ident,
+}: GroupProps) {
   const matched = filterDatabaseInstances(database.types, instances);
   const optional = !database.required;
   // 可选关联：以「使用外部数据库」勾选为准（Form.useWatch 未就绪时视为未勾选）
-  const useExternal = Form.useWatch("db_use_external", form);
+  const useExternal = Form.useWatch(dbFieldKey(index, "use_external"), form);
   const linked = !optional || !!useExternal;
   const noInstance = !loading && matched.length === 0;
   // 所选实例是否为 Redis/valkey：没有库与账号概念，应用以实例访问密码连接，
   // 隐藏库名 / 用户名 / 密码字段（应用仅声明 redis/valkey 时恒为真；
   // 混合声明时未选定实例则先按 SQL 类处理，选定后随实例类型切换）
-  const selectedId = Form.useWatch("db_instance_id", form);
+  const selectedId = Form.useWatch(dbFieldKey(index, "instance_id"), form);
   const selected = matched.find((item) => item.id === selectedId);
   const onlyRedis =
     database.types.length > 0 &&
@@ -117,15 +179,15 @@ export default function InstallDatabaseSection({
     : `面板会在所选实例上创建数据库与专属账号（用户名 / 密码已随机生成，可修改），连接信息按应用声明的变量名（${injectedVars.join(" / ")}）写入 .env 与编排文件；卸载应用不会删除已创建的数据库与账号。`;
   return (
     <>
-      <div className="store-form-group">数据库</div>
       <Alert
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
         message={
-          optional
-            ? `该应用支持关联 ${database.types.join(" / ")} 数据库（可选）`
-            : `该应用需要关联 ${database.types.join(" / ")} 数据库`
+          (multi ? `第 ${index + 1} 组：` : "") +
+          (optional
+            ? `可关联 ${database.types.join(" / ")} 数据库（可选）`
+            : `需要关联 ${database.types.join(" / ")} 数据库`)
         }
         description={
           optional
@@ -135,7 +197,7 @@ export default function InstallDatabaseSection({
       />
       {optional ? (
         <Form.Item
-          name="db_use_external"
+          name={dbFieldKey(index, "use_external")}
           valuePropName="checked"
           style={{ marginBottom: 12 }}
         >
@@ -160,7 +222,7 @@ export default function InstallDatabaseSection({
       {linked ? (
         <>
           <Form.Item
-            name="db_instance_id"
+            name={dbFieldKey(index, "instance_id")}
             label="数据库实例"
             rules={[{ required: true, message: "请选择要关联的数据库实例" }]}
           >
@@ -176,7 +238,7 @@ export default function InstallDatabaseSection({
           {!redisLike ? (
             <>
               <Form.Item
-                name="db_name"
+                name={dbFieldKey(index, "name")}
                 label="数据库名"
                 rules={[
                   {
@@ -189,7 +251,7 @@ export default function InstallDatabaseSection({
                 <Input placeholder="留空使用应用默认库名" />
               </Form.Item>
               <Form.Item
-                name="db_username"
+                name={dbFieldKey(index, "username")}
                 label="数据库用户名"
                 rules={[
                   {
@@ -202,7 +264,7 @@ export default function InstallDatabaseSection({
                 <Input placeholder="留空自动生成随机用户名" />
               </Form.Item>
               <Form.Item
-                name="db_password"
+                name={dbFieldKey(index, "password")}
                 label="数据库密码"
                 style={{ marginBottom: 8 }}
                 rules={[

@@ -38,7 +38,7 @@ export default function InstallDrawer({
     setEditing,
     warnings,
     mounts,
-    planDatabase,
+    planDatabases,
     dbInstances,
     dbLoading,
     envFile,
@@ -140,7 +140,7 @@ export default function InstallDrawer({
               editing={editing}
               mounts={mounts}
               warnings={warnings}
-              database={planDatabase}
+              databases={planDatabases}
               envFile={envFile}
               envExample={envExample}
               envContent={envContent}
