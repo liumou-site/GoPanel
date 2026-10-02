@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"fmt"
 	"strings"
 
 	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
@@ -39,28 +40,69 @@ func (b *iptablesBackend) probe() *firewalldata.Status {
 		status.Message = `iptables 无法读取规则，请确认以 root 运行`
 		return status
 	}
-	// iptables 无独立服务，规则存在即视为生效；持久化由 iptables-persistent 等负责
-	status.Enabled = true
+	// iptables 无独立服务，「命令可用」不等于「正在拦截流量」：
+	// 只有存在丢弃/拒绝规则，或内置链默认策略不是 ACCEPT，才算已启用。
+	// 若按命令可用判定，面板执行「关闭防火墙」（清空规则）之后状态仍是已启用，
+	// 用户看到的就是「关闭没生效」。
 	status.Running = true
-	if b.ruleCount() == 0 {
-		status.Message = `iptables 规则为空（未配置任何访问控制）`
+	out, err := b.savedRuleset()
+	if err != nil {
+		status.Message = `iptables 规则集读取失败：` + err.Error()
+		return status
+	}
+	var ruleTotal int
+	status.Enabled, ruleTotal = rulesetState(out)
+	if !status.Enabled {
+		status.Message = fmt.Sprintf(`iptables 未拦截任何流量（规则 %d 条，默认策略均为放行）`, ruleTotal)
 	}
 	return status
 }
 
-// ruleCount 统计规则条数（主机已有规则，含自定义链，不含本面板转发规则）
-func (b *iptablesBackend) ruleCount() int {
-	out, err := b.savedRuleset()
-	if err != nil {
-		return 0
-	}
-	total := 0
+// rulesetState 一次解析得出「是否存在实际拦截」与「规则条数」。
+//
+// 拦截判定：任一内置链默认策略为 DROP/REJECT，或任一规则的目标为 DROP/REJECT。
+// 全 ACCEPT 的空规则集（面板关闭防火墙后的状态）返回 false——
+// 关闭防火墙必须让状态回到「未启用」，否则界面永远显示已启用。
+func rulesetState(out string) (filtering bool, rules int) {
 	for _, table := range parseIptablesSave(out) {
 		for _, chain := range table.Chains {
-			total += len(chain.Rules)
+			rules += len(chain.Rules)
+			if isBlockingPolicy(chain.Policy) {
+				filtering = true
+			}
+			for _, rule := range chain.Rules {
+				if isBlockingRule(rule) {
+					filtering = true
+				}
+			}
 		}
 	}
-	return total
+	return filtering, rules
+}
+
+// isBlockingPolicy 内置链默认策略是否拦截（自定义链策略为 `-`，不拦）
+func isBlockingPolicy(policy string) bool {
+	switch strings.ToUpper(strings.TrimSpace(policy)) {
+	case `DROP`, `REJECT`:
+		return true
+	default:
+		return false
+	}
+}
+
+// isBlockingRule 规则目标是否为丢弃/拒绝（-j DROP / -j REJECT，含跳进自定义链后的丢弃）
+func isBlockingRule(line string) bool {
+	fields := strings.Fields(line)
+	for i := 0; i+1 < len(fields); i++ {
+		if fields[i] != `-j` && fields[i] != `--jump` {
+			continue
+		}
+		switch strings.ToUpper(fields[i+1]) {
+		case `DROP`, `REJECT`:
+			return true
+		}
+	}
+	return false
 }
 
 // savedRuleset 读取主机全量规则集（iptables-save 输出）。

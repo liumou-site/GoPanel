@@ -40,8 +40,11 @@ func (d *Detector) Detect() *firewalldata.Status {
 			return status
 		}
 	}
-	// 无启用实现时，回退到「已安装但未启用」的实现
-	for _, b := range d.probers() {
+	// 无启用实现时，回退到「已安装但未启用」的实现。
+	// 这里 iptables 优先：它是内核实底，firewalld / ufw / nftables 最终都落到它上面。
+	// 若不这样排，关闭防火墙（iptables 清空后不再算已启用）会让页面突然改报
+	// nftables / ufw，用户点「开启」启用的就是另一套防火墙了。
+	for _, b := range d.fallbackProbers() {
 		if st := b.detect(); st != nil {
 			status.Backend = string(b.kind)
 			status.Available = true
@@ -90,10 +93,34 @@ type prober struct {
 // probers 按优先级返回各实现的探测器
 func (d *Detector) probers() []prober {
 	return []prober{
-		{BackendFirewalld, func() *firewalldata.Status { return newFirewalld(d.Runner).probe() }},
-		{BackendUfw, func() *firewalldata.Status { return newUfw(d.Runner).probe() }},
-		{BackendNftables, func() *firewalldata.Status { return newNftables(d.Runner).probe() }},
-		{BackendIptables, func() *firewalldata.Status { return newIptables(d.Runner).probe() }},
+		d.proberFor(BackendFirewalld),
+		d.proberFor(BackendUfw),
+		d.proberFor(BackendNftables),
+		d.proberFor(BackendIptables),
+	}
+}
+
+// fallbackProbers 回退顺序（没有任何实现在拦截时用）：iptables 优先，其余保持原优先级
+func (d *Detector) fallbackProbers() []prober {
+	return []prober{
+		d.proberFor(BackendIptables),
+		d.proberFor(BackendFirewalld),
+		d.proberFor(BackendUfw),
+		d.proberFor(BackendNftables),
+	}
+}
+
+// proberFor 构造指定实现的探测器
+func (d *Detector) proberFor(kind Backend) prober {
+	switch kind {
+	case BackendFirewalld:
+		return prober{kind, func() *firewalldata.Status { return newFirewalld(d.Runner).probe() }}
+	case BackendUfw:
+		return prober{kind, func() *firewalldata.Status { return newUfw(d.Runner).probe() }}
+	case BackendNftables:
+		return prober{kind, func() *firewalldata.Status { return newNftables(d.Runner).probe() }}
+	default:
+		return prober{BackendIptables, func() *firewalldata.Status { return newIptables(d.Runner).probe() }}
 	}
 }
 

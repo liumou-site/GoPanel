@@ -199,7 +199,26 @@ func (s *FirewallService) Toggle(backend, action string) error {
 		return err
 	}
 	s.InvalidateCache()
-	logger.Info(`防火墙操作成功`, zap.String(`backend`, string(impl.Kind())), zap.String(`action`, action))
+	// 操作后立刻重新探测一次并写进日志：命令返回成功不等于状态真的变了
+	//（关闭后仍显示已启用就是这种情况），把操作后的真实状态留在日志里便于定位
+	status, _, statusErr := s.Status()
+	if statusErr != nil {
+		logger.Info(`防火墙操作成功`,
+			zap.String(`backend`, string(impl.Kind())), zap.String(`action`, action))
+		return nil
+	}
+	logger.Info(`防火墙操作成功`,
+		zap.String(`backend`, string(impl.Kind())),
+		zap.String(`action`, action),
+		zap.Bool(`enabled`, status.Enabled),
+		zap.String(`message`, status.Message),
+	)
+	if action == `disable` && status.Enabled {
+		logger.Warn(`关闭防火墙后状态仍为已启用，请检查是否有其他工具重新接管`,
+			zap.String(`backend`, status.Backend),
+			zap.String(`enabled_by`, status.Message),
+		)
+	}
 	return nil
 }
 

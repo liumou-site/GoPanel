@@ -30,8 +30,14 @@ var ErrReadOnly = errors.New(`权限不足，只能查看防火墙规则，无�
 // ErrInvalidRuleID 规则标识缺失或非法
 var ErrInvalidRuleID = errors.New(`规则标识缺失`)
 
-// ErrNoPersistTool 未找到可用的规则持久化工具
-var ErrNoPersistTool = errors.New(`规则已生效，但未找到可用的持久化工具（iptables-persistent / iptables-services）`)
+// ErrNoSavedRules 未找到可加载的已保存规则（开启 / 重启防火墙依赖它）
+var ErrNoSavedRules = errors.New(`未找到可用的已保存规则（需 iptables-persistent / iptables-services，且此前保存过规则）`)
+
+// runExec 实际执行命令。
+//
+// 抽成包级变量是给启停 / 改规则这类写操作留测试缝：断言下发的命令、
+// 以及「退出码非零必须报错」，否则「命令失败却提示操作成功」只能靠线上复现。
+var runExec = gcsexec.Run
 
 // Runner 命令执行上下文（二进制宿主机安装：命令直接在本机执行）。
 type Runner struct {
@@ -56,7 +62,7 @@ func (r *Runner) Run(name string, args ...string) (*CommandResult, error) {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
-	res := gcsexec.Run(int(timeout/time.Second), name, args...)
+	res := runExec(int(timeout/time.Second), name, args...)
 	result := &CommandResult{Stdout: res.Output, ExitCode: res.ExitCode}
 	if res.Err != nil {
 		if res.ExitCode > 0 {
@@ -86,6 +92,37 @@ func (r *Runner) Output(name string, args ...string) (string, error) {
 	return strings.TrimSpace(result.Stdout), nil
 }
 
+// RunLogged 执行命令并记录命令原始回显；启动失败或退出码非零都返回错误
+// （错误信息即命令原始输出）。
+//
+// 与 Run 的分工：Run 把「非零退出」交给调用方判断（探测类命令靠非零表示未命中），
+// 写操作（启停、改规则）必须用 RunLogged——既保证命令失败不会被当成成功，
+// 也保证日志里一定留有原始回显，用于定位「面板报操作成功但实际没生效」。
+func (r *Runner) RunLogged(msg, name string, args ...string) (*CommandResult, error) {
+	result, err := r.Run(name, args...)
+	fields := []zap.Field{
+		zap.String(`command`, commandLine(name, args...)),
+		zap.Int(`exit_code`, result.ExitCode),
+		zap.String(`output`, truncateFirewallOutput(strings.TrimSpace(result.Stdout))),
+	}
+	if err != nil {
+		logger.Warn(msg, append(fields, zap.Error(err))...)
+		return result, err
+	}
+	if result.ExitCode != 0 {
+		failure := commandError(result)
+		logger.Warn(msg, append(fields, zap.Error(failure))...)
+		return result, failure
+	}
+	logger.Info(msg, fields...)
+	return result, nil
+}
+
+// commandLine 还原可读的命令行（仅用于日志）
+func commandLine(name string, args ...string) string {
+	return strings.Join(append([]string{name}, args...), ` `)
+}
+
 // Exists 判断可执行文件是否存在。
 // 探测方式：直接启动命令（无参数），命令能够启动即视为存在——
 // 等价于原先 `sh -c command -v` 的「命令可解析」语义，且不依赖 shell。
@@ -94,7 +131,7 @@ func (r *Runner) Exists(name string) bool {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
-	res := gcsexec.Run(int(timeout/time.Second), name)
+	res := runExec(int(timeout/time.Second), name)
 	if res.Err == nil || res.ExitCode > 0 {
 		return true // 命令已启动（即使非零退出，也是「存在」）
 	}

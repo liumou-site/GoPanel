@@ -74,18 +74,18 @@ func (b *ufwBackend) Remove(rule *firewalldata.Rule) error {
 
 // Enable 启用 ufw（--force 跳过交互确认）
 func (b *ufwBackend) Enable() error {
-	_, err := b.runner.Output(`ufw`, `--force`, `enable`)
+	_, err := b.runner.RunLogged(`启用 ufw`, `ufw`, `--force`, `enable`)
 	return err
 }
 
 // Disable 禁用 ufw
 func (b *ufwBackend) Disable() error {
-	_, err := b.runner.Output(`ufw`, `--force`, `disable`)
+	_, err := b.runner.RunLogged(`禁用 ufw`, `ufw`, `--force`, `disable`)
 	return err
 }
 
 // Restart 重启 ufw（ufw 无 restart 子命令，reload 等效）
 func (b *ufwBackend) Restart() error {
-	_, err := b.runner.Output(`ufw`, `--force`, `reload`)
+	_, err := b.runner.RunLogged(`重载 ufw`, `ufw`, `--force`, `reload`)
 	return err
 }

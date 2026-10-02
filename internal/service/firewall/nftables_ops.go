@@ -130,18 +130,24 @@ func nftHandle(rule *firewalldata.Rule) string {
 
 // Enable 启用 nftables.service
 func (b *nftablesBackend) Enable() error {
-	_, err := b.runner.Run(`systemctl`, `enable`, `--now`, `nftables`)
+	_, err := b.runner.RunLogged(
+		`启用 nftables.service`, `systemctl`, `enable`, `--now`, `nftables`,
+	)
 	return err
 }
 
 // Disable 停用 nftables.service
 func (b *nftablesBackend) Disable() error {
-	_, err := b.runner.Run(`systemctl`, `disable`, `--now`, `nftables`)
+	_, err := b.runner.RunLogged(
+		`停用 nftables.service`, `systemctl`, `disable`, `--now`, `nftables`,
+	)
 	return err
 }
 
 // Restart 重启 nftables.service
 func (b *nftablesBackend) Restart() error {
-	_, err := b.runner.Run(`systemctl`, `restart`, `nftables`)
+	_, err := b.runner.RunLogged(
+		`重启 nftables.service`, `systemctl`, `restart`, `nftables`,
+	)
 	return err
 }

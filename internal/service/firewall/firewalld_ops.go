@@ -34,22 +34,24 @@ func (b *firewalldBackend) Remove(rule *firewalldata.Rule) error {
 
 // Enable 开启 firewalld（同时设为开机自启）
 func (b *firewalldBackend) Enable() error {
-	if _, err := b.runner.Run(`systemctl`, `enable`, `--now`, `firewalld`); err != nil {
-		return err
-	}
-	return nil
+	_, err := b.runner.RunLogged(
+		`开启 firewalld`, `systemctl`, `enable`, `--now`, `firewalld`,
+	)
+	return err
 }
 
 // Disable 关闭 firewalld
 func (b *firewalldBackend) Disable() error {
-	if _, err := b.runner.Run(`systemctl`, `disable`, `--now`, `firewalld`); err != nil {
-		return err
-	}
-	return nil
+	_, err := b.runner.RunLogged(
+		`关闭 firewalld`, `systemctl`, `disable`, `--now`, `firewalld`,
+	)
+	return err
 }
 
 // Restart 重启 firewalld
 func (b *firewalldBackend) Restart() error {
-	_, err := b.runner.Run(`systemctl`, `restart`, `firewalld`)
+	_, err := b.runner.RunLogged(
+		`重启 firewalld`, `systemctl`, `restart`, `firewalld`,
+	)
 	return err
 }
