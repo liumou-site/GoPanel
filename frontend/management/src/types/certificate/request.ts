@@ -20,3 +20,14 @@ export interface CertificateFormData {
   /** 上行参数：ACME 账号邮箱，可选 */
   acme_email?: string;
 }
+
+export interface CertificateImportFormData {
+  /** 上行参数：证书备注名（唯一） */
+  name: string;
+  /** 上行参数：证书 PEM（可含中间证书链） */
+  cert_pem: string;
+  /** 上行参数：私钥 PEM（PKCS8 / PKCS1 / EC 明文） */
+  key_pem: string;
+  /** 上行参数：备注，可选 */
+  remark?: string;
+}

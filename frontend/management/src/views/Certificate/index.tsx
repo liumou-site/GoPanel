@@ -1,13 +1,16 @@
-/** SSL 证书管理页：私有 CA / 云平台（ACME）签发、自动续签、站点引用与导出 */
+/** SSL 证书管理页：私有 CA / 云平台（ACME）签发、手工导入、自动续签、站点引用与导出 */
 import { useState } from "react";
 import { Alert, Card, Table, message } from "antd";
 import PageTitle from "@/components/PageTitle";
+import { importCertificate } from "@/api/certificate";
+import type { CertificateImportFormData } from "@/types/certificate/request";
 import type { CertificateItem } from "@/types/certificate/response";
 import { reportError } from "@/utils/error";
 import { useCertificate } from "@/hooks/useCertificate";
 import { renewCert, removeCert, exportCert } from "./CertificateActions";
 import { CertificateColumns } from "./CertificateColumns";
 import CertificateForm from "./CertificateForm";
+import CertificateImportForm from "./CertificateImportForm";
 import CertificateStats from "./CertificateStats";
 import CertificateToolbar from "./CertificateToolbar";
 import RenewCard from "./RenewCard";
@@ -17,6 +20,7 @@ import "./certificate.css";
 export default function ManagerCertificate() {
   const cert = useCertificate();
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<CertificateItem | null>(null);
 
   const handleSubmit = async (data: Parameters<typeof cert.submit>[1]) => {
@@ -26,6 +30,17 @@ export default function ManagerCertificate() {
       setEditRecord(null);
     } catch (err) {
       message.error(reportError(err, "操作失败"));
+    }
+  };
+
+  const handleImport = async (data: CertificateImportFormData) => {
+    try {
+      await importCertificate(data);
+      message.success("证书导入成功");
+      setImportOpen(false);
+      cert.refresh();
+    } catch (err) {
+      message.error(reportError(err, "导入失败"));
     }
   };
 
@@ -63,6 +78,7 @@ export default function ManagerCertificate() {
             setEditRecord(null);
             setFormOpen(true);
           }}
+          onImport={() => setImportOpen(true)}
         />
         <Table
           rowKey="id"
@@ -74,7 +90,7 @@ export default function ManagerCertificate() {
             },
             onRenew: (record) => renewCert(record, afterRowChange),
             onDelete: (record) => removeCert(record, afterRowChange),
-            onDownload: exportCert,
+            onExport: exportCert,
           })}
           dataSource={cert.rows}
           size="small"
@@ -88,6 +104,11 @@ export default function ManagerCertificate() {
           }}
         />
       </Card>
+      <CertificateImportForm
+        open={importOpen}
+        onCancel={() => setImportOpen(false)}
+        onSubmit={handleImport}
+      />
       <CertificateForm
         open={formOpen}
         isEdit={!!editRecord?.id}

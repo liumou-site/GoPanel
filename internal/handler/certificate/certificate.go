@@ -36,6 +36,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`renew-settings`, h.RenewSettingsSave)
 	g.POST(`renew-check`, h.RenewCheck)
 	g.POST(`acme`, h.IssueACME)
+	g.POST(`import`, h.Import)
 	g.GET(`/:id`, h.View)
 	g.POST(``, h.Issue)
 	g.PUT(`/:id`, h.Edit)
@@ -43,6 +44,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/:id/renew-acme`, h.RenewACME)
 	g.DELETE(`/:id`, h.Delete)
 	g.GET(`/:id/download`, h.Download)
+	g.GET(`/:id/export`, h.Export)
 }
 
 // payload 签发/编辑请求体。

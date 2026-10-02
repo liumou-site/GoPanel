@@ -52,6 +52,18 @@ export interface DNSAccountItem {
 
 export type DNSAccountListResult = ListResult<DNSAccountItem>;
 
+/** 下行数据：DNS 账号连接测试结果 */
+export interface DNSAccountTestResult {
+  /** 是否连通 */
+  ok: boolean;
+  /** 结果描述（失败时为厂商错误摘要） */
+  message: string;
+  /** 探测耗时（毫秒） */
+  latency_ms: number;
+  /** 实际使用的厂商标识 */
+  provider: string;
+}
+
 export interface DNSProviderItem {
   /** 下行数据：服务商标识 */
   value: string;

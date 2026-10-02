@@ -155,6 +155,16 @@ func (p *dnspodProvider) findRecord(ctx context.Context, domain, rr, value strin
 	return ``, nil
 }
 
+// verify 连通性校验：查询账号下的域名列表（只读）
+func (p *dnspodProvider) verify(ctx context.Context) error {
+	body, err := p.call(ctx, `Domain.List`, map[string]string{`type`: `all`, `offset`: `0`, `length`: `1`})
+	if err != nil {
+		return err
+	}
+	_, err = parseDNSPodResponse(body)
+	return err
+}
+
 // call 执行 DNSPod API 请求
 func (p *dnspodProvider) call(ctx context.Context, action string, params map[string]string) ([]byte, error) {
 	token := p.cred.AccessSecret

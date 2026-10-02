@@ -6,6 +6,7 @@ import type {
   CertProviderItem,
   DNSAccountItem,
   DNSAccountListResult,
+  DNSAccountTestResult,
   DNSProviderItem,
 } from "@/types/dns/account/response";
 
@@ -57,5 +58,26 @@ export function deleteDNSAccount(id: number) {
   return request<void>({
     url: `/dnsaccount/${id}`,
     method: "DELETE",
+  });
+}
+
+export function testDNSAccount(data: {
+  /** 上行参数：已保存账号 ID，可选（编辑时传入，凭据留空沿用原值） */
+  id?: number;
+  /** 上行参数：DNS 服务商标识 */
+  provider?: string;
+  /** 上行参数：AccessKey，可选（留空沿用已保存的值） */
+  access_key?: string;
+  /** 上行参数：AccessSecret，可选（留空沿用已保存的值） */
+  access_secret?: string;
+  /** 上行参数：API Token，可选（留空沿用已保存的值） */
+  api_token?: string;
+  /** 上行参数：地域，可选（留空沿用已保存的值） */
+  region?: string;
+}) {
+  return request<DNSAccountTestResult>({
+    url: "/dnsaccount/test",
+    method: "POST",
+    data,
   });
 }

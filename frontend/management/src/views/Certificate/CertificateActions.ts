@@ -3,7 +3,7 @@
 import { message } from "antd";
 import {
   deleteCertificate,
-  downloadCert,
+  exportCertificate,
   renewCertificate,
 } from "@/api/certificate";
 import type { CertificateItem } from "@/types/certificate/response";
@@ -35,10 +35,11 @@ export async function removeCert(record: CertificateItem, after: AfterChange) {
   }
 }
 
+/** 导出证书与私钥（合并 PEM，可再导入本面板或供 Nginx 等使用） */
 export async function exportCert(record: CertificateItem) {
   try {
-    const blob = await downloadCert(record.id);
-    downloadBlob(blob, `${record.name}.crt`);
+    const blob = await exportCertificate(record.id);
+    downloadBlob(blob, `${record.name}.pem`);
   } catch (err) {
     message.error(reportError(err, "导出证书失败"));
   }

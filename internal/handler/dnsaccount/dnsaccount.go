@@ -31,6 +31,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(``, h.Index)
 	g.GET(`providers`, h.Providers)
 	g.POST(``, h.Add)
+	g.POST(`test`, h.Test)
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
 }

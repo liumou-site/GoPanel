@@ -1,7 +1,10 @@
 /** SSL 证书托管与私有 CA API，对应后端 /certificate REST 路由 */
 
 import { request, requestBlob } from "@/api/client";
-import type { CertificateFormData } from "@/types/certificate/request";
+import type {
+  CertificateFormData,
+  CertificateImportFormData,
+} from "@/types/certificate/request";
 import type {
   ACMECAItem,
   CertificateItem,
@@ -137,6 +140,24 @@ export function downloadCACert() {
 export function downloadCert(id: number) {
   return requestBlob({
     url: `/certificate/${id}/download`,
+    method: "GET",
+    responseType: "blob",
+  });
+}
+
+/** 导入第三方/商业证书（粘贴证书与私钥 PEM，后端校验匹配） */
+export function importCertificate(data: CertificateImportFormData) {
+  return request<CertificateItem>({
+    url: "/certificate/import",
+    method: "POST",
+    data,
+  });
+}
+
+/** 导出证书与私钥（合并 PEM：证书链在前、私钥在后） */
+export function exportCertificate(id: number) {
+  return requestBlob({
+    url: `/certificate/${id}/export`,
     method: "GET",
     responseType: "blob",
   });

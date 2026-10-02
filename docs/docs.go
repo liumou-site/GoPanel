@@ -1062,6 +1062,46 @@ const docTemplate = `{
                 }
             }
         },
+        "/certificate/import": {
+            "post": {
+                "description": "手工导入第三方/商业证书（粘贴证书与私钥 PEM，自动校验二者匹配，来源记为手工导入）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "certificate"
+                ],
+                "summary": "导入证书",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/certificate.payloadImport"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/certificate/options": {
             "get": {
                 "description": "返回签发证书可选参数（密钥算法、有效期、可选域名来源等）",
@@ -1305,6 +1345,41 @@ const docTemplate = `{
                         "description": "操作成功",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/certificate/{id}/export": {
+            "get": {
+                "description": "按 ID 导出证书与私钥（合并 PEM：证书链在前、私钥在后）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "certificate"
+                ],
+                "summary": "导出证书",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "证书ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "证书不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -3729,6 +3804,52 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/dnsaccount/test": {
+            "post": {
+                "description": "校验 DNS 服务商凭据连通性（表单未保存凭据可直接测试；指定 ID 且凭据留空时沿用已保存的值）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dnsaccount"
+                ],
+                "summary": "测试 DNS 账号连接",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dnsaccount.TestInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "账号不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9594,6 +9715,27 @@ const docTemplate = `{
                 }
             }
         },
+        "certificate.payloadImport": {
+            "type": "object",
+            "properties": {
+                "cert_pem": {
+                    "description": "证书 PEM（可含中间证书链，允许混入私钥块）",
+                    "type": "string"
+                },
+                "key_pem": {
+                    "description": "私钥 PEM（PKCS8 / PKCS1 / EC 明文，允许混入证书块）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "证书名称（唯一，作为导出文件名）",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                }
+            }
+        },
         "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem": {
             "type": "object",
             "properties": {
@@ -10420,6 +10562,35 @@ const docTemplate = `{
                 },
                 "type": {
                     "description": "Type 持久化类型（aof/rdb）",
+                    "type": "string"
+                }
+            }
+        },
+        "dnsaccount.TestInput": {
+            "type": "object",
+            "properties": {
+                "access_key": {
+                    "description": "访问密钥 ID（留空沿用原值）",
+                    "type": "string"
+                },
+                "access_secret": {
+                    "description": "访问密钥 Secret（留空沿用原值）",
+                    "type": "string"
+                },
+                "api_token": {
+                    "description": "API Token（留空沿用原值）",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "待测试账号 ID（可选；为 0 时测试表单凭据）",
+                    "type": "integer"
+                },
+                "provider": {
+                    "description": "DNS 厂商标识（ID 为 0 时必填）",
+                    "type": "string"
+                },
+                "region": {
+                    "description": "地域（留空沿用原值）",
                     "type": "string"
                 }
             }

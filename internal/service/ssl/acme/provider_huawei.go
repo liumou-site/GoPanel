@@ -139,6 +139,12 @@ func (p *huaweiProvider) findRecord(ctx context.Context, zoneID, name, value str
 	return ``, nil
 }
 
+// verify 连通性校验：查询账号下的 Zone 列表（只读）
+func (p *huaweiProvider) verify(ctx context.Context) error {
+	_, err := p.call(ctx, http.MethodGet, endpointURL(`/v2/zones`, map[string]string{`limit`: `1`}), nil)
+	return err
+}
+
 // call 执行华为云请求（SDK-HMAC-SHA256 签名）
 func (p *huaweiProvider) call(ctx context.Context, method, path string, payload interface{}) ([]byte, error) {
 	var bodyStr string

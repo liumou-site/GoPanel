@@ -122,6 +122,12 @@ func (p *namesiloProvider) findRecord(ctx context.Context, domain, rr, value str
 	return ``, nil
 }
 
+// verify 连通性校验：查询账号下的域名列表（只读）
+func (p *namesiloProvider) verify(ctx context.Context) error {
+	_, err := p.call(ctx, `listDomains`, nil)
+	return err
+}
+
 // call 执行 NameSilo 请求
 func (p *namesiloProvider) call(ctx context.Context, action string, params map[string]string) (*namesiloResponse, error) {
 	token := p.cred.APIToken

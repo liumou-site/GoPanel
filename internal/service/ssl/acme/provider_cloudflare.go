@@ -127,6 +127,12 @@ func (p *cloudflareProvider) findRecord(ctx context.Context, zoneID, name, value
 	return ``, nil
 }
 
+// verify 连通性校验：查询账号下的 Zone 列表（只读）
+func (p *cloudflareProvider) verify(ctx context.Context) error {
+	_, err := p.call(ctx, http.MethodGet, endpointURL(`/zones`, map[string]string{`per_page`: `1`}), nil)
+	return err
+}
+
 // call 执行 Cloudflare API 请求并返回 result 部分
 func (p *cloudflareProvider) call(ctx context.Context, method, path string, payload interface{}) ([]byte, error) {
 	var reader *strings.Reader

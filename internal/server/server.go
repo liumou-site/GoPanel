@@ -63,6 +63,7 @@ import (
 	proxysvc "cnb.cool/liumou.site/GoPanel/internal/service/proxy"
 	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
 	sshguardsvc "cnb.cool/liumou.site/GoPanel/internal/service/sshguard"
+	sslacme "cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
 	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
 	storeSvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
 	configsyncsvc "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
@@ -180,6 +181,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	certificateH := certificatehandler.New(sslsvc.NewService())
 	certificateH.Register(authed.Group(`/certificate`))
 	sslsvc.StartRenewer()
+	// DNS 账号「测试连接」：注入 acme 适配层的凭据校验实现（dnsaccount 包
+	// 反向依赖 acme 会形成包循环，此处桥接）
+	dnsaccountsvc.RegisterCredentialVerifier(sslacme.VerifyFromAccount)
 	sshH := sshhandler.New()
 	sshH.Register(authed.Group(`/ssh`))
 	// 宿主机 WebSocket 终端（面板直接 fork PTY 运行本机 Shell，不依赖 sshd；

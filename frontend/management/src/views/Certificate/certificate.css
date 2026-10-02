@@ -33,3 +33,9 @@
   color: var(--motrix-text-muted);
   font-size: 12px;
 }
+
+/* 导入表单：PEM 文本域使用等宽字体便于核对内容 */
+.cert-import-textarea {
+  font-family: monospace;
+  font-size: 12px;
+}

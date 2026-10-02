@@ -1,6 +1,7 @@
 /** SSL 证书列表筛选工具栏 */
 import { Button, Input, Select, Space } from "antd";
 import {
+  ImportOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -13,6 +14,7 @@ interface Props {
   onSearch: () => void; /** 点击查询按钮回调（必填） */
   onRefresh: () => void; /** 点击刷新按钮回调（必填） */
   onAdd: () => void; /** 点击签发证书按钮回调（必填） */
+  onImport: () => void; /** 点击导入证书按钮回调（必填） */
 }
 
 export default function CertificateToolbar({
@@ -22,6 +24,7 @@ export default function CertificateToolbar({
   onSearch,
   onRefresh,
   onAdd,
+  onImport,
 }: Props) {
   return (
     <Space style={{ marginBottom: 16 }} wrap>
@@ -47,6 +50,9 @@ export default function CertificateToolbar({
       <Button onClick={onSearch}>查询</Button>
       <Button icon={<ReloadOutlined />} onClick={onRefresh}>
         刷新
+      </Button>
+      <Button icon={<ImportOutlined />} onClick={onImport}>
+        导入证书
       </Button>
       <Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>
         签发证书

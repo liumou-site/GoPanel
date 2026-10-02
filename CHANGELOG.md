@@ -1,5 +1,40 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（证书导入导出适配 + DNS 账号配置页测试连接）
+
+1. 需求：适配证书导入导出功能（模型早已预留 manual 来源但无任何实现）；
+   DNS 账号配置页支持在保存前测试连接。
+
+2. 证书导入导出：
+   - 导入 `POST /certificate/import`（internal/service/ssl/service_import.go）：
+     粘贴或前端读文件后提交证书与私钥 PEM，支持证书链（首段为叶子）、
+     允许证书与私钥混在一个输入框（自动拆分）、PKCS8/PKCS1/EC 明文私钥，
+     加密私钥明确拒绝；`tls.X509KeyPair` 校验二者匹配后按 manual 来源落库，
+     域名取 SAN（空时回退 CN），KeyType 由公钥推导（RSA 位数 / EC 曲线），
+     自动续期固定关闭，私钥拿到主键后 0600 落盘不进数据库；
+   - 导出 `GET /certificate/{id}/export`：证书链 + 私钥合并 PEM 下载
+     （可再导入本面板或供 Nginx 使用），列表行操作「导出」切换到该端点，
+     原 `/download`（仅证书）保留兼容；
+   - 前端：工具栏新增「导入证书」（CertificateImportForm：名称/证书/私钥
+     三个字段，支持本地文件读取并按文件名预填名称）。
+
+3. DNS 账号测试连接：
+   - acme 适配层为五家厂商各加只读探测 verify（阿里云 DescribeDomains、
+     DNSPod Domain.List、Cloudflare/Huawei /zones、NameSilo listDomains），
+     统一入口 acme.VerifyFromAccount；
+   - dnsaccount 服务 Test（internal/service/dnsaccount/test.go）：凭据归并
+     「已保存为底、表单新填覆盖」，已保存凭据解密仅在内存使用；校验实现经
+     RegisterCredentialVerifier 注入（dnsaccount 反向依赖 acme 会成环，
+     由 server.go 装配时桥接），结果随 200 返回（ok=false + 厂商错误摘要），
+     探测耗时 latency_ms 一并下发；
+   - 端点 `POST /dnsaccount/test`；前端配置表单底部新增「测试连接」按钮：
+     新增时未填凭据提示先填写，编辑时留空即测已保存值，成功提示厂商与耗时。
+
+4. 测试：service_import_test.go（PEM 拆分/匹配/加密私钥拒绝/密钥类型）、
+   dnsaccount connection_test.go（凭据归并与桩校验器）；全量 go test 除
+   servicemgr / handler/services 两处既有 Windows 路径用例外全部通过，
+   前端 tsc 与 oxlint 零告警；swagger 已重新生成。
+
 ### 2026-10-02（SSH 守护页展示配置信息与守护统计：目录配置 + 成功恢复次数）
 
 1. 需求：后台守护配置页面需要显示相关信息，例如相关目录配置、守护成功

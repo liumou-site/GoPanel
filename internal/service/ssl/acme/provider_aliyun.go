@@ -169,6 +169,18 @@ func (p *aliyunProvider) findRecord(ctx context.Context, domain, rr, value strin
 	return ``, nil
 }
 
+// verify 连通性校验：列出账号下的域名（只读，签名通过即凭据有效）
+func (p *aliyunProvider) verify(ctx context.Context) error {
+	_, err := p.call(ctx, map[string]string{
+		`Action`:      `DescribeDomains`,
+		`PageSize`:    `1`,
+		`Format`:      `JSON`,
+		`Version`:     `2015-01-09`,
+		`AccessKeyId`: p.cred.AccessKey,
+	})
+	return err
+}
+
 // call 执行带签名的 RPC 请求
 func (p *aliyunProvider) call(ctx context.Context, params map[string]string) ([]byte, error) {
 	query := aliyunSignedQuery(params, p.cred.AccessSecret)

@@ -1,11 +1,14 @@
-/** DNS 账号新增/编辑表单 Modal（按厂商动态渲染字段） */
+/** DNS 账号新增/编辑表单 Modal（按厂商动态渲染字段，支持保存前测试连接） */
 import { useEffect, useState } from "react";
-import { Alert, Form, Input, Modal, Select } from "antd";
+import { Alert, Button, Form, Input, message, Modal, Select } from "antd";
+import { ApiOutlined } from "@ant-design/icons";
+import { testDNSAccount } from "@/api/dns_account";
 import type {
   CertProviderItem,
   DNSProviderItem,
 } from "@/types/dns/account/response";
 import type { DNSAccountFormData } from "@/types/dns/account/request";
+import { reportError } from "@/utils/error";
 import "./dns.css";
 
 interface DNSAccountFormProps {
@@ -35,6 +38,7 @@ export default function DNSAccountForm({
     record?.cert_provider || "acme",
   );
   const [submitting, setSubmitting] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -68,15 +72,67 @@ export default function DNSAccountForm({
     }
   };
 
+  /** 保存前连通性测试：表单新填的凭据优先，留空时由后端沿用已保存的值 */
+  const handleTest = async () => {
+    const values = form.getFieldsValue();
+    const emptyCredentials =
+      !values.access_key && !values.access_secret && !values.api_token;
+    if (!isEdit && emptyCredentials) {
+      message.warning("请先填写连接凭据再测试");
+      return;
+    }
+    setTesting(true);
+    try {
+      const res = await testDNSAccount({
+        id: record?.id,
+        provider: values.provider,
+        access_key: values.access_key || "",
+        access_secret: values.access_secret || "",
+        api_token: values.api_token || "",
+        region: values.region || "",
+      });
+      if (res.ok) {
+        message.success(
+          `${res.provider} 连接成功（耗时 ${res.latency_ms} ms）`,
+        );
+      } else {
+        message.error(res.message || "连接失败，请检查凭据");
+      }
+    } catch (err) {
+      message.error(reportError(err, "测试连接失败"));
+    } finally {
+      setTesting(false);
+    }
+  };
+
   return (
     <Modal
       title={isEdit ? "编辑 DNS 账号" : "新增 DNS 账号"}
       open={open}
-      onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
       width={640}
-      confirmLoading={submitting}
+      footer={[
+        <Button key="cancel" onClick={onCancel}>
+          取消
+        </Button>,
+        <Button
+          key="test"
+          icon={<ApiOutlined />}
+          loading={testing}
+          onClick={handleTest}
+        >
+          测试连接
+        </Button>,
+        <Button
+          key="submit"
+          type="primary"
+          loading={submitting}
+          onClick={handleOk}
+        >
+          确定
+        </Button>,
+      ]}
     >
       <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
         <div className="dns-account-form-row">

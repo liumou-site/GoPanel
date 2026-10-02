@@ -27,7 +27,7 @@ interface CertificateColumnsProps {
   onEdit: (record: CertificateItem) => void; /** 编辑回调（必填） */
   onRenew: (record: CertificateItem) => void; /** 续期回调（必填） */
   onDelete: (record: CertificateItem) => void; /** 删除回调（必填） */
-  onDownload: (record: CertificateItem) => void; /** 导出下载回调（必填） */
+  onExport: (record: CertificateItem) => void; /** 导出回调（必填，证书+私钥合并 PEM） */
 }
 
 /** 来源标签：私有 CA / 云平台 / 手工导入 */
@@ -46,7 +46,7 @@ export function CertificateColumns({
   onEdit,
   onRenew,
   onDelete,
-  onDownload,
+  onExport,
 }: CertificateColumnsProps): ColumnsType<CertificateItem> {
   return [
     { title: "ID", dataIndex: "id", width: 60 },
@@ -148,7 +148,7 @@ export function CertificateColumns({
             type="link"
             size="small"
             icon={<DownloadOutlined />}
-            onClick={() => onDownload(record)}
+            onClick={() => onExport(record)}
           >
             导出
           </Button>
