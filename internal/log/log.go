@@ -59,6 +59,7 @@ func Sync() {
 	if rotatingFile != nil {
 		_ = rotatingFile.Sync()
 	}
+	SyncSSHGuardian()
 }
 
 // Close 关闭日志文件输出并释放句柄（进程退出前调用，

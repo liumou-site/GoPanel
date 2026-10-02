@@ -1,5 +1,32 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（SSH 守护日志拆分独立文件 + 适配上游 v1.5.6 日志注入）
+
+1. 需求：SSH 守护日志从主日志中拆分出独立文件，便于单独追溯守护全过程；
+   配合上游 v1.5.6 新增的日志注入能力，库内备份 / 检查 / 恢复明细一并接入
+   面板日志系统。
+
+2. 上游变更（ssh-guardian v1.5.6）：
+   - 新增 model.LogLevel / LogHandler / SetLogHandler：宿主注入日志处理器后，
+     全部经 LanguageManager 输出的日志转发给宿主，不再输出库默认 logger；
+   - port / Restore / RestoreDefault 的直连 logger 输出统一收敛到
+     LanguageManager，保证注入能接管全部库日志。
+
+3. 面板适配：
+   - 依赖升级 ssh-guardian v1.5.5 → v1.5.6（go mod tidy）；
+   - 日志包新增 ssh-guardian.log（与主日志同目录，追加语义保留历史，随
+     Init / Reload 重开、Sync / Close 落盘释放）：SSHGuardian* 系列双写助手
+     （主日志 + 专用文件），复用按路径登记的文件写入器（与 db-init.log /
+     upgrade.log 同一约束）；
+   - sshguard 服务新增 inject.go：Enable / Boot 时注入 SetLogHandler，库内
+     日志按级别映射到 SSHGuardian*（Debug 明细仅落文件不上终端）；
+   - 面板自身守护事件（循环恢复 / 停止、周期失败、自动恢复、清理旧服务）
+     改走 SSHGuardian* 双写；环形缓冲（/ssh/guardian/logs 数据源）不变。
+
+4. 验证：go build ./... / go vet / go test ./internal/log、
+   ./internal/service/sshguard（新增专用文件写入与目标独立性用例）全绿；
+   前端无改动。
+
 ### 2026-10-02（证书导入导出适配 + DNS 账号配置页测试连接）
 
 1. 需求：适配证书导入导出功能（模型早已预留 manual 来源但无任何实现）；

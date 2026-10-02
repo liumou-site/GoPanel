@@ -134,14 +134,14 @@ func tick(info *sshguardlib.Info) {
 	if err := info.RunOnce(); err != nil {
 		statRecordCheck()
 		appendLoopLog(`监控周期失败: ` + err.Error())
-		logger.Warn(`SSH 守护监控周期失败`, zap.Error(err))
+		logger.SSHGuardianWarn(`SSH 守护监控周期失败`, zap.Error(err))
 		return
 	}
 	statRecordCheck()
 	if abnormal {
 		statRecordRecover()
 		appendLoopLog(`SSH 服务异常已自动恢复`)
-		logger.Warn(`SSH 守护已自动恢复 SSH 服务`)
+		logger.SSHGuardianWarn(`SSH 守护已自动恢复 SSH 服务`)
 	}
 }
 

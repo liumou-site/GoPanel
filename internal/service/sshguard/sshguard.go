@@ -119,6 +119,7 @@ func Enable(interval int) error {
 	if !Available() {
 		return ErrUnavailable
 	}
+	injectLogHandler() // 先注入库日志，InitConfig / 监控周期的明细均被面板日志系统接管
 	if interval <= 0 {
 		interval = defaultInterval
 	}
@@ -177,11 +178,12 @@ func Boot() {
 	if !Available() || !enabledFlag() {
 		return
 	}
+	injectLogHandler() // 面板重启后重新注入库日志处理器
 	if err := startLoop(); err != nil {
-		logger.Warn(`SSH 守护监控循环恢复失败`, zap.Error(err))
+		logger.SSHGuardianWarn(`SSH 守护监控循环恢复失败`, zap.Error(err))
 		return
 	}
-	logger.Info(`SSH 守护监控循环已随面板启动恢复`)
+	logger.SSHGuardianInfo(`SSH 守护监控循环已随面板启动恢复`)
 }
 
 // ---- 内部工具 ----
@@ -260,7 +262,7 @@ func disableLegacyUnit() {
 	if svc, err := glsm.NewService(`ssh-guardian`, ``, ``, ``); err == nil && svc != nil {
 		_ = svc.RemoveService()
 	}
-	logger.Info(`已清理旧版本残留的 ssh-guardian systemd 服务`)
+	logger.SSHGuardianInfo(`已清理旧版本残留的 ssh-guardian systemd 服务`)
 }
 
 // formatDuration 运行时长展示（x天x小时x分 / x小时x分 / x分钟）。

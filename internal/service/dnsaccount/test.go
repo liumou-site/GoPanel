@@ -39,10 +39,10 @@ type TestInput struct {
 
 // TestResult 测试连接结果
 type TestResult struct {
-	OK        bool   `json:"ok"`          // 是否连通
-	Message   string `json:"message"`     // 结果描述（失败时为厂商错误摘要）
-	LatencyMs int64  `json:"latency_ms"`  // 探测耗时（毫秒）
-	Provider  string `json:"provider"`    // 实际使用的厂商标识
+	OK        bool   `json:"ok"`         // 是否连通
+	Message   string `json:"message"`    // 结果描述（失败时为厂商错误摘要）
+	LatencyMs int64  `json:"latency_ms"` // 探测耗时（毫秒）
+	Provider  string `json:"provider"`   // 实际使用的厂商标识
 }
 
 // Test 校验 DNS 账号凭据连通性。

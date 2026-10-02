@@ -86,9 +86,10 @@ func Init() {
 	// 目录候选（显式值 / 环境变量）可能已变化：先失效缓存再重开专用日志，
 	// 否则 Reset* 会按上一次的旧目录关闭目标
 	invalidateLogDir()
-	ResetDBInit()  // 同一进程重复 Init（测试/热路径）时清空 db-init.log，保持覆盖语义
-	ResetUpgrade() // upgrade.log 追加语义：仅丢弃旧句柄，重开时仍指向同路径新写入器
-	ResetInstall() // install.log 追加语义：同 upgrade.log
+	ResetDBInit()      // 同一进程重复 Init（测试/热路径）时清空 db-init.log，保持覆盖语义
+	ResetUpgrade()     // upgrade.log 追加语义：仅丢弃旧句柄，重开时仍指向同路径新写入器
+	ResetInstall()     // install.log 追加语义：同 upgrade.log
+	ResetSSHGuardian() // ssh-guardian.log 追加语义：同 upgrade.log
 	lastMode = parseOutput(os.Getenv(EnvLogOutput))
 	Logger = newLogger(lastMode)
 	zap.ReplaceGlobals(Logger)
@@ -113,6 +114,7 @@ func Reload() {
 	ResetDBInit()
 	ResetUpgrade()
 	ResetInstall()
+	ResetSSHGuardian()
 	// 目录变化后主文件路径可能变化：先关旧目标再重建主 logger
 	if rotatingFile != nil {
 		closeFileWriterTarget(rotatingFile.Path())
