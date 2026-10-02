@@ -30,6 +30,34 @@ var staticExts = map[string]bool{
 	".json": true, ".txt": true, ".xml": true,
 }
 
+// 缓存策略：入口 HTML 与「带内容哈希的产物」必须区别对待。
+//
+// 浏览器若缓存了 index.html，升级后面板会继续按旧清单去请求
+// assets/xxx-<旧 hash>.js|css——这些文件已被新构建替换掉，于是整页报
+// 「静态资源加载失败」、样式表因 MIME 不符被拒、懒加载路由直接 404。
+// 所以：入口不缓存，产物强缓存。
+const (
+	// cacheEntry 入口 HTML / SPA 回退：不缓存，保证每次拿到最新产物清单
+	cacheEntry = `no-store`
+	// cacheHashed 带内容哈希的产物（Vite 输出到 assets/）：内容变了文件名就变，可长期强缓存
+	cacheHashed = `public, max-age=31536000, immutable`
+	// cacheStatic 其余静态文件（favicon、logo 等未带哈希者）：每次校验
+	cacheStatic = `no-cache`
+)
+
+// cachePolicyFor 按产物路径给出缓存策略
+func cachePolicyFor(name string) string {
+	// Vite 的打包产物一律带内容哈希并落在 assets/ 下，可长期强缓存
+	if strings.HasPrefix(name, "assets/") {
+		return cacheHashed
+	}
+	if name == "index.html" {
+		return cacheEntry
+	}
+	// public/ 目录原样拷贝的文件（favicon、logo 等）名字不含哈希：必须每次校验
+	return cacheStatic
+}
+
 // Params 处理器参数。
 type Params struct {
 	// FS SPA 资源文件系统（根即产物目录，如 index.html 就在根下）。
@@ -63,22 +91,27 @@ func New(p Params) gin.HandlerFunc {
 
 		// 1) 尝试直接提供静态文件
 		if data, err := fs.ReadFile(assets, name); err == nil {
+			c.Header("Cache-Control", cachePolicyFor(name))
 			c.Data(http.StatusOK, contentType(name), data)
 			return
 		}
 
 		// 2) 文件不存在：有静态扩展名的请求返回 404
+		//
+		// 这里绝不回退 index.html：把 HTML 当 JS/CSS 返回会让浏览器报 MIME 错误，
+		// 掩盖「产物已更新、旧文件已不存在」这一真实原因。
 		if ext := path.Ext(name); ext != "" && staticExts[ext] {
 			c.Status(http.StatusNotFound)
 			return
 		}
 
-		// 3) 回退到 index.html（SPA 前端路由）
+		// 3) 回退到 index.html（SPA 前端路由），同样不缓存
 		indexData, err := fs.ReadFile(assets, "index.html")
 		if err != nil {
 			c.Status(http.StatusNotFound)
 			return
 		}
+		c.Header("Cache-Control", cacheEntry)
 		c.Data(http.StatusOK, "text/html; charset=utf-8", indexData)
 	}
 }

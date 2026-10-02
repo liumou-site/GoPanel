@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -81,6 +82,45 @@ func TestSPAContentType(t *testing.T) {
 		rec := do(e, path)
 		if got := rec.Header().Get("Content-Type"); got != want {
 			t.Errorf("%s: Content-Type = %q, want %q", path, got, want)
+		}
+	}
+}
+
+// TestSPACachePolicy 入口不缓存、带哈希产物强缓存。
+//
+// 回归点：入口若被浏览器缓存，升级后仍会去请求已被替换掉的 assets/xxx-hash.js，
+// 表现为整页「静态资源加载失败」、样式表 MIME 被拒、懒加载路由 404。
+func TestSPACachePolicy(t *testing.T) {
+	e := newEngine(testAssets)
+	cases := map[string]string{
+		"/":                 cacheEntry,
+		"/index.html":       cacheEntry,
+		"/login":            cacheEntry, // SPA 回退（前端路由）同样不得缓存
+		"/manager/tasks":    cacheEntry,
+		"/assets/app-1.js":  cacheHashed,
+		"/assets/app-1.css": cacheHashed,
+		"/assets/logo.png":  cacheHashed,
+		"/favicon.ico":      cacheStatic,
+	}
+	for path, want := range cases {
+		rec := do(e, path)
+		if got := rec.Header().Get("Cache-Control"); got != want {
+			t.Errorf("%s: Cache-Control = %q, want %q", path, got, want)
+		}
+	}
+}
+
+// TestSPAMissingAssetIsNotFound 缺失产物返回 404 且不回退 index.html：
+// 返回 HTML 会被浏览器按 MIME 拒绝，掩盖「产物已更新、旧文件不存在」的真实原因。
+func TestSPAMissingAssetIsNotFound(t *testing.T) {
+	e := newEngine(testAssets)
+	for _, p := range []string{"/assets/Upgrade-B-JMG2MO.css", "/assets/gone.js"} {
+		rec := do(e, p)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status = %d, want 404", p, rec.Code)
+		}
+		if body := rec.Body.String(); strings.Contains(body, "<html>") {
+			t.Errorf("%s: 不应回退 index.html，实际 body=%q", p, body)
 		}
 	}
 }
