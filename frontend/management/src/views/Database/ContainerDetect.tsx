@@ -38,11 +38,19 @@ export default function ContainerDetect({
   const pick = (containerName: string) => {
     const c = containers.find((x) => x.container_name === containerName);
     if (!c || aliveRef?.current === false) return;
-    form.setFieldsValue({
+    const patch: Record<string, unknown> = {
       address: c.container_name,
       port: c.port,
       version: c.image.split(":")[1] ?? c.image,
-    });
+    };
+    // 从容器详情解析的管理凭据（环境变量 / 启动参数 / 1Panel .env）
+    if (c.username) patch.username = c.username;
+    if (c.password) patch.password = c.password;
+    if (c.initial_db) patch.initial_db = c.initial_db;
+    form.setFieldsValue(patch);
+    if (c.username && c.password) {
+      message.success(`已自动填充账号密码（${c.username}）`);
+    }
   };
 
   return (
@@ -53,7 +61,7 @@ export default function ContainerDetect({
       {containers.length > 0 && (
         <Select
           size="small"
-          placeholder="选择容器自动填充地址/端口/版本"
+          placeholder="选择容器自动填充地址/端口/账号密码/版本"
           style={{ width: 380 }}
           onChange={pick}
           options={containers.map((c) => ({

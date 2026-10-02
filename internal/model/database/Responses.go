@@ -197,6 +197,11 @@ type ContainerInfo struct {
 	Image         string `json:"image"`          // 镜像名
 	Port          uint   `json:"port"`           // 对外端口
 	State         string `json:"state"`          // 运行状态
+	// 从容器详情（环境变量 / 启动参数 / 1Panel .env）解析出的管理凭据，
+	// 选中容器自动填充纳管表单；无值为空
+	Username  string `json:"username"`
+	Password  string `json:"password"`
+	InitialDB string `json:"initial_db"`
 }
 
 // HostServiceView 宿主机数据库服务探测结果（纳管入口数据）。

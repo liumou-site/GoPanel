@@ -57,7 +57,7 @@ func (s *Service) deleteByID(item *database.Database, force bool) error {
 	return nil
 }
 
-// ContainerDetect 探测本机数据库容器。
+// ContainerDetect 探测本机数据库容器（含从容器详情解析的管理凭据）。
 func (s *Service) ContainerDetect(dbType string) ([]database.ContainerInfo, error) {
 	probes, err := listDatabaseContainers(dbType)
 	if err != nil {
@@ -70,6 +70,9 @@ func (s *Service) ContainerDetect(dbType string) ([]database.ContainerInfo, erro
 			Image:         p.Image,
 			Port:          p.Port,
 			State:         p.State,
+			Username:      p.Username,
+			Password:      p.Password,
+			InitialDB:     p.InitialDB,
 		})
 	}
 	return out, nil

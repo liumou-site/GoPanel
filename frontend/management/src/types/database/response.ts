@@ -75,6 +75,12 @@ export interface ContainerInfo {
   port: number;
   /** 下行数据：容器状态 */
   state: string;
+  /** 下行数据：从容器详情解析的管理账号 */
+  username?: string;
+  /** 下行数据：从容器详情解析的管理密码 */
+  password?: string;
+  /** 下行数据：初始/默认库 */
+  initial_db?: string;
 }
 
 /** 宿主机数据库服务探测结果（纳管入口数据） */

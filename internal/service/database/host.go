@@ -120,8 +120,24 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 		}
 		create.From = database.FromLocal
 		create.Address = st.Container.Name
+		// 容器探测结果（含端口与从环境变量/启动参数/1Panel .env 解析的管理凭据）
+		probe := s.containerServiceProbe(dbType, st.Container.Name)
+		if probe != nil {
+			if create.Port == 0 {
+				create.Port = probe.Port
+			}
+			if create.Username == `` {
+				create.Username = probe.Username
+			}
+			if create.Password == `` {
+				create.Password = probe.Password
+			}
+			if create.InitialDB == `` {
+				create.InitialDB = probe.InitialDB
+			}
+		}
 		if create.Port == 0 {
-			create.Port = s.containerServicePort(dbType, st.Container.Name)
+			create.Port = DefaultPort(dbType)
 		}
 	default:
 		create.From = database.FromHost
@@ -156,17 +172,19 @@ func (s *Service) InstanceServiceAction(id uint, action string) (*database.HostS
 	return &database.HostServiceActionView{Unit: item.ServiceUnit, Action: action}, nil
 }
 
-// containerServicePort 探测指定数据库容器对外的宿主机端口（匹配不到回退默认端口）。
-func (s *Service) containerServicePort(dbType, containerName string) uint {
+// containerServiceProbe 探测指定数据库容器（含端口与解析出的管理凭据），
+// 匹配不到返回 nil。
+func (s *Service) containerServiceProbe(dbType, containerName string) *ContainerProbe {
 	probes, err := listDatabaseContainers(dbType)
-	if err == nil {
-		for _, p := range probes {
-			if p.ContainerName == containerName && p.Port > 0 {
-				return p.Port
-			}
+	if err != nil {
+		return nil
+	}
+	for i := range probes {
+		if probes[i].ContainerName == containerName {
+			return &probes[i]
 		}
 	}
-	return DefaultPort(dbType)
+	return nil
 }
 
 // portListening 探测本机端口是否有进程监听（短超时 TCP 拨号）。

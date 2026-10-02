@@ -109,7 +109,9 @@ func execInContainerStdin(ctx context.Context, container string, cmd []string, e
 }
 
 // listDatabaseContainers 探测本机运行中的数据库容器。
-// 返回与 dbType 匹配（按镜像名识别）的容器信息。
+// 返回与 dbType 匹配（按镜像名识别）的容器信息，并逐个从容器详情
+// （环境变量 / 启动参数 / 1Panel .env）解析管理凭据；
+// 容器详情读取失败不阻塞列表，仅凭据为空。
 func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -150,12 +152,21 @@ func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
 		if len(c.Names) > 0 {
 			names = strings.TrimPrefix(c.Names[0], `/`)
 		}
-		probes = append(probes, ContainerProbe{
+		probe := ContainerProbe{
 			ContainerName: names,
 			Image:         c.Image,
 			Port:          port,
 			State:         string(c.State),
-		})
+		}
+		// 从容器详情解析管理凭据（inspect 失败仅记录，不影响列表）
+		if info, ierr := dcli.ContainerInspect(ctx, c.ID, client.ContainerInspectOptions{}); ierr == nil {
+			cred := credentialsFromContainer(dbType, info.Container)
+			probe.Username, probe.Password, probe.InitialDB = cred.Username, cred.Password, cred.InitialDB
+		} else {
+			logger.Debug(`容器详情读取失败，跳过凭据填充`,
+				zap.String(`container`, names), zap.Error(ierr))
+		}
+		probes = append(probes, probe)
 	}
 	return probes, nil
 }
@@ -166,6 +177,9 @@ type ContainerProbe struct {
 	Image         string // 镜像名
 	Port          uint   // 对外端口
 	State         string // 运行状态
+	Username      string // 解析出的管理账号
+	Password      string // 解析出的管理密码
+	InitialDB     string // 初始/默认库
 }
 
 // extractTarFile 从单文件 tar 归档中提取文件内容。
