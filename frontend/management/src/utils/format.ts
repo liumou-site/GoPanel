@@ -42,6 +42,23 @@ export function formatRelativeTime(
   return d.format("YYYY-MM-DD");
 }
 
+/** 时长：距今的已持续时间，形如「96 天 12 小时」「3 小时 20 分钟」「5 分钟」 */
+export function formatDuration(value?: string | number | Date | null): string {
+  if (!value) return "-";
+  const d = toDayjs(value);
+  if (!d.isValid()) return "-";
+  let seconds = Math.max(0, dayjs().diff(d, "second"));
+  const days = Math.floor(seconds / 86400);
+  seconds -= days * 86400;
+  const hours = Math.floor(seconds / 3600);
+  seconds -= hours * 3600;
+  const minutes = Math.floor(seconds / 60);
+  if (days > 0) return hours > 0 ? `${days} 天 ${hours} 小时` : `${days} 天`;
+  if (hours > 0)
+    return minutes > 0 ? `${hours} 小时 ${minutes} 分钟` : `${hours} 小时`;
+  return `${Math.max(1, minutes)} 分钟`;
+}
+
 export function formatBytes(bytes?: number): string {
   if (bytes === undefined || bytes === null) return "-";
   if (bytes === 0) return "0 B";

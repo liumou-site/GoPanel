@@ -8625,6 +8625,54 @@ const docTemplate = `{
                 }
             }
         },
+        "/store/installed/{id}/power": {
+            "post": {
+                "description": "按 ID 对已安装应用执行电源操作：面板原生执行 docker compose。\nstart=up -d（启动或重建并启动）、stop=停止、restart=重启。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "已安装应用电源操作",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "操作：start / stop / restart",
+                        "name": "action",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.StoreUninstallResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/store/installed/{id}/uninstall": {
             "post": {
                 "description": "按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。\n勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。",
@@ -12512,7 +12560,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "description": "installed / failed",
+                    "description": "installed / installed:edited / failed（卸载成功即删除记录）",
                     "type": "string"
                 },
                 "vars": {
@@ -12536,8 +12584,16 @@ const docTemplate = `{
                     "description": "应用名",
                     "type": "string"
                 },
+                "category": {
+                    "description": "分类（来自应用描述）",
+                    "type": "string"
+                },
                 "env_file": {
                     "description": "变量文件",
+                    "type": "string"
+                },
+                "icon": {
+                    "description": "以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）",
                     "type": "string"
                 },
                 "id": {
@@ -12560,13 +12616,32 @@ const docTemplate = `{
                     "description": "安装日志",
                     "type": "string"
                 },
+                "ports": {
+                    "description": "已发布的宿主端口（升序去重）",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "repo_key": {
                     "description": "所属仓库键",
+                    "type": "string"
+                },
+                "run_state": {
+                    "description": "容器运行状态：running / stopped / missing / unknown",
                     "type": "string"
                 },
                 "status": {
                     "description": "安装状态",
                     "type": "string"
+                },
+                "summary": {
+                    "description": "简介（来自应用描述）",
+                    "type": "string"
+                },
+                "upgradable": {
+                    "description": "商店版本是否新于已安装版本",
+                    "type": "boolean"
                 },
                 "vars": {
                     "description": "变量（KEY=VALUE 换行分隔）",

@@ -4,6 +4,7 @@ import {
   Button,
   Descriptions,
   Modal,
+  Popconfirm,
   Space,
   Spin,
   Tag,
@@ -11,9 +12,16 @@ import {
   Typography,
   message,
 } from "antd";
-import { ExportOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  ExportOutlined,
+  FolderOpenOutlined,
+} from "@ant-design/icons";
 import { useState } from "react";
-import type { StoreInstalledDetail } from "@/types/store/response";
+import type {
+  StoreInstalledDetail,
+  StoreInstalledItem,
+} from "@/types/store/response";
 import { locateFile } from "@/api/file";
 import { formatDateTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
@@ -23,12 +31,16 @@ interface Props {
   detail: StoreInstalledDetail | null; /** 已安装应用详情（必填，null 表示未加载） */
   loading: boolean; /** 加载中状态（必填） */
   onClose: () => void; /** 关闭弹窗回调（必填） */
+  onDelete?: (
+    record: StoreInstalledItem,
+  ) => void; /** 删除安装记录回调（可选） */
 }
 
 export default function InstalledDetailModal({
   detail,
   loading,
   onClose,
+  onDelete,
 }: Props) {
   const [locating, setLocating] = useState(false);
   const stackURL = normalizeExternalURL(detail?.repo_raw_url || "");
@@ -86,10 +98,10 @@ export default function InstalledDetailModal({
             {detail.record.version ? `v${detail.record.version}` : "-"}
           </Descriptions.Item>
           <Descriptions.Item label="状态">
-            {detail.record.status === "installed" ? (
+            {detail.record.status?.startsWith("installed") ? (
               <Tag color="green">已安装</Tag>
             ) : (
-              <Tag>已卸载</Tag>
+              <Tag color="red">异常</Tag>
             )}
           </Descriptions.Item>
           <Descriptions.Item label="安装时间">
@@ -169,6 +181,18 @@ export default function InstalledDetailModal({
           {detail?.compose || ""}
         </pre>
       )}
+      {detail?.record && onDelete ? (
+        <div style={{ marginTop: 16, textAlign: "right" }}>
+          <Popconfirm
+            title="仅删除安装记录，不影响已运行的容器"
+            onConfirm={() => onDelete(detail.record)}
+          >
+            <Button danger icon={<DeleteOutlined />} size="small">
+              删除安装记录
+            </Button>
+          </Popconfirm>
+        </div>
+      ) : null}
     </Modal>
   );
 }

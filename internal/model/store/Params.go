@@ -71,8 +71,9 @@ func (q *AppQueryRequest) MatchesKeyword(m *App) bool {
 
 // InstalledQueryRequest 已安装应用查询参数
 type InstalledQueryRequest struct {
-	ID    *uint   `json:"id" form:"id"`       // ID
-	Ident *string `json:"ident" form:"ident"` // 标识
+	ID      *uint   `json:"id" form:"id"`           // ID
+	Ident   *string `json:"ident" form:"ident"`     // 标识
+	Keyword string  `json:"keyword" form:"keyword"` // 关键字（名称 / 标识模糊匹配）
 
 	Page int `json:"page" form:"page"` // 页
 	Size int `json:"size" form:"size"` // 大小

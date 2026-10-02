@@ -243,6 +243,18 @@ export interface StoreInstalledItem {
   installed_by: string;
   /** 下行数据：安装时间（Unix 秒） */
   installed_at: number;
+  /** 下行数据：应用图标地址（来自应用描述，认不出为空） */
+  icon?: string;
+  /** 下行数据：分类（来自应用描述） */
+  category?: string;
+  /** 下行数据：简介（来自应用描述） */
+  summary?: string;
+  /** 下行数据：商店版本是否新于已安装版本 */
+  upgradable?: boolean;
+  /** 下行数据：容器运行状态 running / stopped / missing / unknown */
+  run_state: "running" | "stopped" | "missing" | "unknown" | string;
+  /** 下行数据：已发布的宿主端口（升序去重） */
+  ports?: number[];
 }
 
 export type StoreInstalledListResult = ListResult<StoreInstalledItem>;

@@ -1,10 +1,6 @@
 import type { ColumnsType } from "antd/es/table";
 import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
-import {
-  ApiOutlined,
-  DeleteOutlined,
-  EditOutlined,
-} from "@ant-design/icons";
+import { ApiOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import type { DNSAccountItem } from "@/types/dns/account/response";
 
 /** DNS 账号表格列定义（自 index.tsx 拆分） */

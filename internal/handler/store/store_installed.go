@@ -3,6 +3,7 @@ package store
 
 import (
 	"errors"
+	"strings"
 
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 
@@ -24,8 +25,9 @@ import (
 // @Router /store/installed [get]
 func (h *Handler) Installed(c *gin.Context) {
 	req := &storedata.InstalledQueryRequest{
-		Page: atoi(c, "page"),
-		Size: atoi(c, "size"),
+		Page:    atoi(c, "page"),
+		Size:    atoi(c, "size"),
+		Keyword: c.Query("keyword"),
 	}
 	req.Normalize()
 	rows, total, err := h.svc.ListInstalled(req)
@@ -61,6 +63,38 @@ func (h *Handler) InstalledDetail(c *gin.Context) {
 		return
 	}
 	response.OK(c, detail)
+}
+
+// InstalledPower 启动 / 停止 / 重启已安装应用。
+//
+// @Summary 已安装应用电源操作
+// @Description 按 ID 对已安装应用执行电源操作：面板原生执行 docker compose。
+// @Description start=up -d（启动或重建并启动）、stop=停止、restart=重启。
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Param action query string true "操作：start / stop / restart"
+// @Success 200 {object} response.Body{data=storesvc.StoreUninstallResult} "操作成功"
+// @Router /store/installed/{id}/power [post]
+func (h *Handler) InstalledPower(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	action := strings.TrimSpace(c.Query("action"))
+	logs, err := h.svc.PowerStore(id, action)
+	if err != nil {
+		switch {
+		case errors.Is(err, berrors.ErrInvalidInput):
+			response.BadRequest(c, "该应用缺少编排文件，无法执行电源操作")
+		case errors.Is(err, berrors.ErrNotFound):
+			response.NotFound(c, "安装记录不存在")
+		default:
+			response.Error(c, 500, err.Error())
+		}
+		return
+	}
+	response.OK(c, storesvc.StoreUninstallResult{Logs: logs})
 }
 
 // InstalledUninstall 卸载应用。

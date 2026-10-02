@@ -153,11 +153,28 @@ export function applyStoreApp(
   });
 }
 
-export function getStoreInstalled(params: { page?: number; size?: number }) {
+export function getStoreInstalled(params: {
+  page?: number;
+  size?: number;
+  /** 上行参数：关键字（名称 / 标识模糊匹配），可选 */
+  keyword?: string;
+}) {
   return request<StoreInstalledListResult>({
     url: "/store/installed",
     method: "GET",
     params,
+  });
+}
+
+export function powerStoreInstalled(
+  id: number,
+  /** 上行参数：start=启动（up -d） / stop=停止 / restart=重启 */
+  action: "start" | "stop" | "restart",
+) {
+  return request<{ logs: string }>({
+    url: `/store/installed/${id}/power`,
+    method: "POST",
+    params: { action },
   });
 }
 

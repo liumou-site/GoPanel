@@ -1,0 +1,154 @@
+/** 已安装应用卡片：图标 + 运行状态 + 版本/端口标签 + 已安装时长 + 电源/卸载操作 */
+import { Button, Tag, Tooltip } from "antd";
+import {
+  AppstoreOutlined,
+  DeleteOutlined,
+  EyeOutlined,
+  PauseCircleOutlined,
+  PlayCircleOutlined,
+  ReloadOutlined,
+  StopOutlined,
+} from "@ant-design/icons";
+import { useState } from "react";
+import type { StoreInstalledItem } from "@/types/store/response";
+import { formatDuration } from "@/utils/format";
+
+export type StorePowerAction = "start" | "stop" | "restart";
+
+/** 运行状态 → 状态标签 */
+function runStateTag(state: StoreInstalledItem["run_state"]) {
+  switch (state) {
+    case "running":
+      return <Tag color="green">已启动</Tag>;
+    case "stopped":
+      return <Tag>已停止</Tag>;
+    case "missing":
+      return <Tag color="red">编排缺失</Tag>;
+    default:
+      return <Tag color="orange">状态未知</Tag>;
+  }
+}
+
+export default function InstalledCard({
+  item,
+  acting,
+  onPower,
+  onUninstall,
+  onDetail,
+}: {
+  item: StoreInstalledItem; /** 已安装应用数据（必填） */
+  acting: string; /** 进行中的操作（"" 表示空闲，否则为 start/stop/restart） */
+  onPower: (item: StoreInstalledItem, action: StorePowerAction) => void; // 电源操作回调（必填）
+  onUninstall: (item: StoreInstalledItem) => void; // 卸载回调（必填）
+  onDetail: (item: StoreInstalledItem) => void; // 详情回调（必填）
+}) {
+  const [iconBroken, setIconBroken] = useState(false);
+  const running = item.run_state === "running";
+  const operable = item.run_state !== "missing";
+  const ports = item.ports || [];
+  return (
+    <div className="store-installed-card">
+      <div className="store-installed-head">
+        {item.icon && !iconBroken ? (
+          <img
+            className="store-installed-icon"
+            src={item.icon}
+            alt={item.app_name || item.ident}
+            onError={() => setIconBroken(true)}
+          />
+        ) : (
+          <div className="store-installed-icon store-installed-icon-fallback">
+            <AppstoreOutlined />
+          </div>
+        )}
+        <div className="store-installed-title">
+          <span className="store-installed-name">
+            {item.app_name || item.ident}
+          </span>
+          <span className="store-installed-tags">
+            {runStateTag(item.run_state)}
+            {item.status === "failed" ? <Tag color="red">异常</Tag> : null}
+            {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
+          </span>
+        </div>
+      </div>
+      <div className="store-installed-chips">
+        {item.version ? <Tag>版本：{`v${item.version}`}</Tag> : null}
+        {ports.slice(0, 3).map((p) => (
+          <Tag key={p}>端口：{p}</Tag>
+        ))}
+        {ports.length > 3 ? <Tag>+{ports.length - 3}</Tag> : null}
+        {item.category ? <Tag>{item.category}</Tag> : null}
+      </div>
+      <div className="store-installed-dur">
+        已安装：{formatDuration(item.installed_at)}
+      </div>
+      <div className="store-installed-dir">
+        <Tooltip title={item.work_dir}>
+          <span>{item.work_dir}</span>
+        </Tooltip>
+      </div>
+      <div className="store-installed-actions">
+        <Tooltip title="启动（docker compose up -d）">
+          <Button
+            size="small"
+            icon={<PlayCircleOutlined />}
+            disabled={running || !operable}
+            loading={acting === "start"}
+            onClick={() => onPower(item, "start")}
+          >
+            启动
+          </Button>
+        </Tooltip>
+        <Tooltip title="停止（docker compose stop）">
+          <Button
+            size="small"
+            icon={<PauseCircleOutlined />}
+            disabled={!running || !operable}
+            loading={acting === "stop"}
+            onClick={() => onPower(item, "stop")}
+          >
+            停止
+          </Button>
+        </Tooltip>
+        <Tooltip title="重启（docker compose restart）">
+          <Button
+            size="small"
+            icon={<ReloadOutlined />}
+            disabled={!running || !operable}
+            loading={acting === "restart"}
+            onClick={() => onPower(item, "restart")}
+          >
+            重启
+          </Button>
+        </Tooltip>
+        <Button
+          size="small"
+          danger
+          icon={<StopOutlined />}
+          onClick={() => onUninstall(item)}
+        >
+          卸载
+        </Button>
+        <Button
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => onDetail(item)}
+        >
+          详情
+        </Button>
+        {item.status === "failed" ? (
+          <Button
+            size="small"
+            type="link"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => onUninstall(item)}
+          >
+            重试卸载
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

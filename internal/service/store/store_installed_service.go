@@ -17,19 +17,24 @@ import (
 	"go.uber.org/zap"
 )
 
-// ListInstalled 分页查询已安装应用（出参为视图）
+// ListInstalled 分页查询已安装应用（出参为视图：附带应用描述信息与容器运行状态）
 func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]*storedata.InstalledView, int64, error) {
 	query.Normalize()
 	rows, total, err := storeinstalledrepo.New().List(query)
 	if err != nil {
 		return nil, 0, err
 	}
-	return storedata.NewInstalledViews(rows), total, nil
+	views := storedata.NewInstalledViews(rows)
+	s.fillInstalledAppMeta(views)
+	fillInstalledRuntime(views)
+	return views, total, nil
 }
 
 // UninstallStore 卸载应用：由面板原生执行 docker compose down（停止并删除容器，
 // 不执行应用脚本——规范已禁止脚本）。deleteVolumes 为 true 时追加 -v，
 // 一并删除 compose 声明的数据卷；默认保留数据卷（重装可还原）。
+// 卸载成功后删除安装记录（已卸载的应用不再出现在已安装列表，重装会重新建档）；
+// 失败时记录状态置为 failed，留在列表里供重试或手工删除记录。
 // execute 为 false 时只返回将执行的动作预览。
 func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes bool) (string, error) {
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
@@ -67,10 +72,15 @@ func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes bool) (str
 		)
 		return logs, composeErrWithOutput(err, logs)
 	}
-	if statusErr := storeinstalledrepo.New().UpdateStatus(id, `uninstalled`, logs); statusErr != nil {
-		logger.Warn(`写入卸载完成状态失败`, zap.Uint(`id`, id), zap.String(`ident`, installed.Ident), zap.Error(statusErr))
+	if err := storeinstalledrepo.New().Delete(id); err != nil {
+		logger.Warn(`卸载成功但删除安装记录失败`,
+			zap.Uint(`id`, id), zap.String(`ident`, installed.Ident), zap.Error(err))
 	}
-	logger.Info(`卸载商店应用成功`, zap.String(`ident`, installed.Ident))
+	logger.Info(`卸载商店应用成功`,
+		zap.String(`ident`, installed.Ident),
+		zap.String(`work_dir`, installed.WorkDir),
+		zap.String(`output`, truncateStoreOutput(logs)),
+	)
 	return logs, nil
 }
 
@@ -80,6 +90,19 @@ func (s *StoreService) RemoveInstalled(id uint) error {
 		return err
 	}
 	return storeinstalledrepo.New().Delete(id)
+}
+
+// PurgeLegacyUninstalled 启动清理：删除旧版本遗留的「已卸载」状态记录
+// （旧版卸载只改状态，记录一直留在已安装列表；新版卸载直接删记录）。幂等可重复执行。
+func (s *StoreService) PurgeLegacyUninstalled() {
+	n, err := storeinstalledrepo.New().DeleteUninstalled()
+	if err != nil {
+		logger.Warn(`清理历史已卸载记录失败`, zap.Error(err))
+		return
+	}
+	if n > 0 {
+		logger.Info(`清理历史已卸载记录`, zap.Int64(`count`, n))
+	}
 }
 
 // repositorySetStoreInstalled 记录安装/升级结果

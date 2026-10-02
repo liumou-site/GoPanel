@@ -1,5 +1,54 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-03（已安装应用改卡片式布局——参考应用商店效果图展示状态与信息）
+
+1. 需求：已安装列表此前是纯表格（应用/标识/版本/状态/目录），缺少运行状态与
+   端口等信息；参考 1Panel 风格效果图改为卡片式布局，展示图标、运行状态、
+   版本 / 端口标签、已安装时长，并提供启动 / 停止 / 重启等电源操作。
+
+2. 运行时探测（store_runtime.go）：列表接口逐应用执行 docker compose ps
+   --format json（NDJSON 解析，4 并发、15s 超时），得到容器运行状态
+   （running / stopped / missing=编排缺失 / unknown=docker 不可用）与已发布
+   宿主端口（去重升序）；视图补充应用图标 / 分类 / 简介 / 可升级标记
+   （按 仓库键+标识 反查应用描述）。
+
+3. 电源接口：新增 POST /store/installed/{id}/power（action=start/stop/
+   restart），面板原生执行 docker compose up -d / stop / restart（start 用
+   up -d，容器被 down 掉后也能重建启动）；与卸载一致不走应用脚本；已安装
+   查询新增 keyword 参数（名称 / 标识模糊匹配）。swagger 重新生成。
+
+4. 前端（InstalledPanel + 新增 InstalledCard）：表格改两列卡片网格——图标 +
+   名称 + 运行状态标签 + 版本 / 端口 / 分类标签行 + 「已安装：N 天 N 小时」
+   （formatDuration）+ 工作目录 + 操作行（启动 / 停止 / 重启按运行状态启用
+   禁用、卸载、详情）；顶部搜索（后端 keyword）+ 刷新，底部分页；安装失败
+   的记录显示「异常」标签与「重试卸载」入口；「删除安装记录」移入详情弹窗
+   底部（不占用卡片操作位）。
+
+5. 测试：parseStoreComposePs 纯函数用例（NDJSON 多服务 / 端口去重升序 /
+   exited / 空输出 / 非法行），安装记录 keyword 筛选用例；mock 面板 +
+   Playwright 截图验收卡片布局与详情弹窗。
+
+### 2026-10-03（修复应用卸载后仍留在已安装列表——卸载成功即删除安装记录）
+
+1. 需求：卸载应用此前只把记录状态改成 uninstalled 留在库里，已安装列表、
+   商店概览「已安装」数、应用市场的已安装/可升级标记、首页统计都仍把它算作
+   已安装；需要卸载后不再出现在已安装列表。
+
+2. 后端（store_installed_service.go）：卸载成功（docker compose down 完成）
+   后直接删除安装记录，重装会重新建档；卸载失败仍置 failed 留在列表供重试
+   或手工删记录；删除记录失败时告警日志留痕；成功日志补充 compose 输出摘要。
+
+3. 历史数据（storeinstalled 仓储）：新增 DeleteUninstalled，启动时调用
+   PurgeLegacyUninstalled 清理旧版遗留的 uninstalled 状态记录（幂等），
+   升级重启后旧记录自动消失，无需手工处理。
+
+4. 前端（InstalledPanel.tsx）：状态列移除「已卸载」分支；已安装判定改为
+   前缀匹配 installed，顺带修正手工编辑过编排（installed:edited）的记录
+   被误显示为「异常」的问题。
+
+5. 测试：DeleteUninstalled 用例（仅清理 uninstalled、installed/failed 保留、
+   重复执行幂等）。
+
 ### 2026-10-03（上游健康检测：后台不间断巡检 + 手动全量/单组针对性检测）
 
 1. 需求：上游管理的「在线状态」此前来自假扫描（GET /upstream/scan 仅回显

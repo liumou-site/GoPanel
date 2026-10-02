@@ -2,11 +2,7 @@
 
 import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import {
-  ApiOutlined,
-  DeleteOutlined,
-  EditOutlined,
-} from "@ant-design/icons";
+import { ApiOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import type { UpstreamItem } from "@/types/manager/network/response";
 import { renderStatus, renderOnline } from "./upstreamStatus";
 

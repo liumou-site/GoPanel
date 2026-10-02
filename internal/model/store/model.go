@@ -127,7 +127,7 @@ type Installed struct {
 	WorkDir     string `gorm:"column:work_dir;size:500" json:"work_dir" xml:"work_dir"`             // 工作目录
 	EnvFile     string `gorm:"column:env_file;size:500" json:"env_file" xml:"env_file"`             // 环境文件
 	Vars        string `gorm:"column:vars;type:text" json:"vars" xml:"vars"`                        // 换行分隔的 KEY=VALUE
-	Status      string `gorm:"column:status;size:20" json:"status" xml:"status"`                    // installed / failed
+	Status      string `gorm:"column:status;size:20" json:"status" xml:"status"`                    // installed / installed:edited / failed（卸载成功即删除记录）
 	Logs        string `gorm:"column:logs;type:text" json:"logs" xml:"logs"`                        // 日志
 	InstalledBy string `gorm:"column:installed_by;size:100" json:"installed_by" xml:"installed_by"` // 安装者
 	InstalledAt uint   `gorm:"column:installed_at" json:"installed_at" xml:"installed_at"`          // 安装时间

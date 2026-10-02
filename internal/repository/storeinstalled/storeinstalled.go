@@ -6,6 +6,7 @@ package storeinstalled
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
@@ -56,6 +57,17 @@ func (r *Repo) Delete(id uint) error {
 		return err
 	}
 	return dbx.Delete(&storedata.Installed{}, id).Error
+}
+
+// DeleteUninstalled 清理历史遗留的「已卸载」状态记录（旧版本卸载只改状态不删
+// 记录，记录会一直留在已安装列表；新版本卸载直接删记录）。返回清理条数。
+func (r *Repo) DeleteUninstalled() (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	tx := dbx.Where(`status = ?`, `uninstalled`).Delete(&storedata.Installed{})
+	return tx.RowsAffected, tx.Error
 }
 
 // GetBy 按查询条件取单条安装记录；未找到返回 berrors.ErrNotFound。
@@ -151,6 +163,10 @@ func buildStoreInstalledQuery(db *gorm.DB, query *storedata.InstalledQueryReques
 	}
 	if query.Ident != nil && *query.Ident != `` {
 		tx = tx.Where(`ident = ?`, *query.Ident)
+	}
+	if kw := strings.TrimSpace(query.Keyword); kw != `` {
+		like := `%` + kw + `%`
+		tx = tx.Where(`ident LIKE ? OR app_name LIKE ?`, like, like)
 	}
 	return tx
 }
