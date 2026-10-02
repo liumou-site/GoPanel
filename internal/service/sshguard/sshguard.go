@@ -114,6 +114,9 @@ func resolveSSHSource() string {
 // 上游 v1.5.3 起 InstallPath 留空即不再复制二进制，生成的 systemd 单元
 // ExecStart 直接使用面板自身二进制并追加 `-port <N> -lang <zh|en>` 参数，
 // 由面板内的守护模式入口（app 启动编排 + RunDaemon）承接守护循环。
+// 上游 v1.5.4 起 InitConfig 默认进入库模式（不建服务单元），面板建单元
+// 必须显式传 CreateService=true；glsm 建单元依赖 $HOME 的问题已由上游
+// EnsureHomeDir 内置兜底（systemd/容器无 HOME 环境按 /root → /tmp 回落）。
 func Enable(interval int) error {
 	if !Available() {
 		return ErrUnavailable
@@ -125,11 +128,12 @@ func Enable(interval int) error {
 	// 生成 systemd 单元（库内部完成 Linux/root/systemd 三重环境校验）
 	if !sshguard.IsServiceRegistered() {
 		if err := sshguard.InitConfig(sshguard.InitConfigParams{
-			Source: resolveSSHSource(),
-			Target: defaultBackupDir,
-			Port:   resolveSSHPort(),
-			Sec:    interval,
-			China:  true,
+			Source:        resolveSSHSource(),
+			Target:        defaultBackupDir,
+			Port:          resolveSSHPort(),
+			Sec:           interval,
+			China:         true,
+			CreateService: true,
 		}); err != nil {
 			return fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
 		}

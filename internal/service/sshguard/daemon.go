@@ -66,6 +66,10 @@ func parseDaemonArgs(args []string) (port int, china bool) {
 
 // RunDaemon 进入 SSH 守护循环，返回进程退出码（阻塞至进程被停止）。
 //
+// 上游 v1.5.4 起 StartParams.CreateService 默认 false 即库模式：守护进程内
+// 只跑监控循环，不再尝试创建 / 覆盖 systemd 单元（单元由面板 Enable 阶段
+// 经 InitConfig(CreateService=true) 一次性生成）。
+//
 // 参数取值顺序：命令行 → /etc/ssh-guardian/config.toml（存在时覆盖）；
 // 最终库内 Start(UseToml) 还会再读一次配置文件，这里传入的值主要服务
 // 「配置文件尚不存在」的首启场景（Start 会按这些参数生成配置后退出，

@@ -1,5 +1,30 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（适配 ssh-guardian v1.5.4：修复 systemd 无 HOME 环境开启守护失败）
+
+1. 现象：systemd 部署的面板点「开启 SSH 守护」报 `创建服务失败: failed to
+   create service file: failed to get user home directory: $HOME is not defined`
+   —— glsm 生成单元文件前会在用户主目录写临时文件（os.UserHomeDir），
+   systemd 服务的极简环境没有 HOME，直接失败。
+
+2. 上游修复（ssh-guardian v1.5.4）：
+   - 新增 `model.EnsureHomeDir`：HOME 不可解析时以 root 权限按
+     `/root` → `/tmp` 顺序兜底设置，已内置到 `CreateSshGuardianService`
+     建单元之前，面板无需自行处理环境变量；
+   - `InitConfigParams` / `StartParams` 新增 `CreateService`（默认 false =
+     库模式）：库集成方默认只写配置不建 systemd 单元，守护循环由宿主进程
+     承载。
+
+3. 面板适配：
+   - `Enable` 显式传 `CreateService: true`，保持「InitConfig 生成单元 +
+     Start/Enable 启动自启」的既有流程（HOME 修复随上游内置生效）；
+   - 守护模式 `RunDaemon` 维持默认库模式：进程内只跑监控循环，不重复
+     创建 / 覆盖单元（注释已锁定该语义）。
+
+4. 验证：`go build ./...` / `go vet` / sshguard 触达包用例全绿；真机冒烟
+   `gopanel -port 22 -lang zh` 正确进入库模式守护循环（日志确认
+   "Library mode: ... monitoring runs inside host process"）。
+
 ### 2026-10-02（网站管理改为库与磁盘双向同步：启动扫描纳管外部站点，去掉「落盘」只剩启停）
 
 1. 需求：服务管理能检测到某服务下的站点（磁盘上有配置文件），但网站管理

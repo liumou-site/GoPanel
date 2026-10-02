@@ -8,7 +8,7 @@ replace github.com/fatedier/golib => github.com/fatedier/golib v0.2.0
 
 require (
 	gitee.com/liumou_site/gcs/v2 v2.2.0
-	gitee.com/liumou_site/ssh-guardian v1.5.3
+	gitee.com/liumou_site/ssh-guardian v1.5.4
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/caddyserver/caddy/v2 v2.11.5-0.20260913020821-56e3a88efe39
 	github.com/casbin/casbin/v2 v2.135.0

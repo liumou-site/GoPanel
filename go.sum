@@ -34,8 +34,8 @@ gitee.com/liumou_site/glsm/v2 v2.0.2 h1:dKu+tYqisXifZB7arfKJHY/Zs/qk/jvXBAuM/5ek
 gitee.com/liumou_site/glsm/v2 v2.0.2/go.mod h1:VyDUk2JEmo94+r7IHmt4p4X4p/+kk5UVBGqzdHu1vMM=
 gitee.com/liumou_site/logger v1.3.0 h1:Oa6g4+v+iux3np4PcLORXHWzQR7kV/2lOO3/7PBjxf8=
 gitee.com/liumou_site/logger v1.3.0/go.mod h1:pxR2C7xnkmsFs6fYQST4kduq5uIoCr4CbHHm2TtPF6U=
-gitee.com/liumou_site/ssh-guardian v1.5.3 h1:L6r6nCOJCeGt7aeHNs2kT11AwaVssVK+X35g5WlEOnQ=
-gitee.com/liumou_site/ssh-guardian v1.5.3/go.mod h1:5U9ICNOB8ACL6IAp9K6LE+s9dHxPhbuYi0geVMmNHAY=
+gitee.com/liumou_site/ssh-guardian v1.5.4 h1:LMdi9JpIZhyyNZ2qU0ikr5zkPVTY6sbGtV+oDm58vQ0=
+gitee.com/liumou_site/ssh-guardian v1.5.4/go.mod h1:5U9ICNOB8ACL6IAp9K6LE+s9dHxPhbuYi0geVMmNHAY=
 github.com/AndreasBriese/bbloom v0.0.0-20190825152654-46b345b51c96 h1:cTp8I5+VIoKjsnZuH8vjyaysT/ses3EvZeaV/1UkF2M=
 github.com/AndreasBriese/bbloom v0.0.0-20190825152654-46b345b51c96/go.mod h1:bOvUY6CB00SOBii9/FifXqc0awNKxLFCL/+pkDPuyl8=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
