@@ -48,6 +48,44 @@ export interface UpstreamItem {
 
 export type UpstreamListResult = ListResult<UpstreamItem>;
 
+/** 单节点健康检测结果（online 为空表示跳过未探测、保留原状态） */
+export interface UpstreamNodeCheckResult {
+  /** 下行数据：节点ID */
+  node_id: number;
+  /** 下行数据：节点名称 */
+  name: string;
+  /** 下行数据：探测地址 */
+  dial: string;
+  /** 下行数据：on/off */
+  online: string;
+  /** 下行数据：耗时（毫秒，失败为 0） */
+  latency: number;
+  /** 下行数据：失败/跳过原因 */
+  error?: string;
+}
+
+/** 单上游健康检测结果 */
+export interface UpstreamCheckResult {
+  /** 下行数据：上游组ID */
+  upstream_id: number;
+  /** 下行数据：上游名称 */
+  name: string;
+  /** 下行数据：整体在线状态（on=任一启用节点在线） */
+  online: string;
+  /** 下行数据：逐节点结果 */
+  nodes: UpstreamNodeCheckResult[];
+}
+
+/** 全量检测汇总 */
+export interface UpstreamHealthSummary {
+  /** 下行数据：检测的上游组数 */
+  total: number;
+  /** 下行数据：在线组数 */
+  online: number;
+  /** 下行数据：离线组数 */
+  offline: number;
+}
+
 /** 上游后端节点（负载均衡多节点） */
 export interface UpstreamNodeItem {
   /** 下行数据：节点ID，可选 */

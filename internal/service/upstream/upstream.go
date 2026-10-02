@@ -6,6 +6,8 @@ package upstream
 
 import (
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 
@@ -34,6 +36,9 @@ type Service struct {
 	up   *upstreamrepo.UpstreamRepo // 上游主表仓储
 	node *upstreamrepo.NodeRepo     // 节点仓储
 	bind *proxy.BindRepo            // 代理绑定关系仓储
+
+	healthOnce sync.Once    // 后台巡检启动守卫（仅启动一次）
+	sweepOnce  *atomic.Bool // 巡检进行中标记（上一轮未结束则跳过本轮）
 }
 
 // New 创建上游服务。

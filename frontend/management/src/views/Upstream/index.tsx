@@ -1,7 +1,7 @@
 /** 上游资产管理列表 */
 import { useState } from "react";
 import { Button, Card, Space, Table, message } from "antd";
-import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { PlusOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import type { UpstreamItem } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
@@ -41,11 +41,11 @@ export default function ManagerUpstream() {
         extra={
           <Space>
             <Button
-              icon={<ReloadOutlined />}
-              loading={upstream.scanning}
-              onClick={upstream.scan}
+              icon={<SafetyCertificateOutlined />}
+              loading={upstream.checking}
+              onClick={upstream.checkAll}
             >
-              立即扫描
+              全量检测
             </Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
               新增上游
@@ -66,6 +66,8 @@ export default function ManagerUpstream() {
           columns={UpstreamColumns({
             onEdit: handleEdit,
             onDelete: upstream.remove,
+            onCheck: upstream.checkOne,
+            checkingId: upstream.checkingId,
           })}
           dataSource={upstream.data}
           pagination={{

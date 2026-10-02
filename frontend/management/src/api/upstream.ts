@@ -3,6 +3,8 @@
 import { request } from "@/api/client";
 import type { UpstreamSubmitData } from "@/types/manager/network/request";
 import type {
+  UpstreamCheckResult,
+  UpstreamHealthSummary,
   UpstreamItem,
   UpstreamListResult,
   UpstreamNodeItem,
@@ -59,10 +61,19 @@ export function deleteUpstream(id: number) {
   });
 }
 
-export function scanUpstream() {
-  return request<UpstreamItem[]>({
-    url: "/upstream/scan",
-    method: "GET",
+/** 全量检测：并发探测全部启用上游的节点并落库在线状态 */
+export function checkUpstreamAll() {
+  return request<UpstreamHealthSummary>({
+    url: "/upstream/check",
+    method: "POST",
+  });
+}
+
+/** 单组针对性检测：探测指定上游的全部启用节点，返回逐节点结果 */
+export function checkUpstream(id: number) {
+  return request<UpstreamCheckResult>({
+    url: `/upstream/${id}/check`,
+    method: "POST",
   });
 }
 

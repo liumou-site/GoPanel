@@ -9513,6 +9513,26 @@
                 }
             }
         },
+        "/upstream/check": {
+            "post": {
+                "description": "并发探测全部启用上游的启用节点（TCP 拨测 + 可选 HTTP 健康路径），结果落库",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "全量检测上游",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/upstream/nodes/{nodeID}": {
             "put": {
                 "description": "按节点 ID 更新上游节点",
@@ -9583,7 +9603,7 @@
         },
         "/upstream/scan": {
             "post": {
-                "description": "扫描已配置上游节点的可用性",
+                "description": "探测已配置上游节点的可用性并落库（历史别名接口，推荐用 POST /upstream/check）",
                 "produces": [
                     "application/json"
                 ],
@@ -9701,6 +9721,41 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/upstream/{id}/check": {
+            "post": {
+                "description": "并发探测指定上游的全部启用节点并落库，返回逐节点结果（含耗时与失败原因）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "检测单个上游",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "上游ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "上游不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -11689,13 +11744,12 @@
                     "description": "逗号包围的可用版本类型（,stable,beta,）",
                     "type": "string"
                 },
-                "database": {
-                    "description": "Database 数据库关联声明（nil 表示该应用无需数据库；json name 为空时默认取 ident）",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/service.StoreDatabase"
-                        }
-                    ]
+                "databases": {
+                    "description": "Databases 数据库关联声明（按组；空表示该应用无需数据库；name 为空时默认取 ident）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreDatabase"
+                    }
                 },
                 "description": {
                     "description": "描述",
@@ -11929,13 +11983,12 @@
                     "description": "渲染后的编排文件内容",
                     "type": "string"
                 },
-                "database": {
-                    "description": "Database 数据库关联概要（应用声明 [database] 且用户选择了实例时返回）",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/service.StoreDatabaseLink"
-                        }
-                    ]
+                "databases": {
+                    "description": "Databases 数据库关联概要（应用声明了数据库关联且用户选择了实例时返回）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreDatabaseLink"
+                    }
                 },
                 "edited": {
                     "description": "返回的编排文件是否为用户手工编辑内容",
@@ -12540,6 +12593,10 @@
                 "id": {
                     "description": "主键ID",
                     "type": "integer"
+                },
+                "key": {
+                    "description": "唯一 KEY（应用登记与安装目录使用）",
+                    "type": "string"
                 },
                 "last_sync_at": {
                     "description": "最近同步时间",

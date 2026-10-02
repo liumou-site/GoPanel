@@ -33,6 +33,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(``, h.Add)
 	g.GET(`/all`, h.All)
 	g.GET(`/scan`, h.Scan)
+	g.POST(`/check`, h.CheckAll)
+	g.POST(`/:id/check`, h.Check)
 	g.GET(`/:id`, h.Get)
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
@@ -96,22 +98,16 @@ func (h *Handler) All(c *gin.Context) {
 	response.OK(c, rows)
 }
 
-// Scan 手动触发上游扫描。
+// Scan 手动触发上游健康检测（旧接口别名，等价 POST /upstream/check）。
 //
 // @Summary 扫描上游
-// @Description 扫描已配置上游节点的可用性
+// @Description 探测已配置上游节点的可用性并落库（历史别名接口，推荐用 POST /upstream/check）
 // @Tags upstream
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
 // @Router /upstream/scan [post]
 func (h *Handler) Scan(c *gin.Context) {
-	rows, _, err := h.svc.List(&upstreamdata.QueryRequest{Size: -1})
-	if err != nil {
-		c.Error(err)
-		response.ServerError(c, "扫描上游失败")
-		return
-	}
-	response.OK(c, rows)
+	h.CheckAll(c)
 }
 
 // Get 查询单个上游（含节点）。

@@ -166,7 +166,10 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	dashboardhandler.New(dashboardsvc.New()).Register(authed.Group(`/dashboard`))
 	// 安全入口管理（新前端 manager/safe_entry 页面依赖）
 	safeentryhandler.New().Register(authed.Group(`/manager/safe_entry`))
-	upstreamH := upstreamhandler.New(upsvc.New())
+	upstreamSvc := upsvc.New()
+	// 上游健康检测后台巡检：面板启动即开始不间断检测启用状态的上游
+	upstreamSvc.StartHealthLoop()
+	upstreamH := upstreamhandler.New(upstreamSvc)
 	upstreamH.Register(authed.Group(`/upstream`))
 	proxyH := proxyhandler.New(proxysvc.New())
 	proxyH.Register(authed.Group(`/proxy`))

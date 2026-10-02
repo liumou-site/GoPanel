@@ -2,13 +2,19 @@
 
 import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import {
+  ApiOutlined,
+  DeleteOutlined,
+  EditOutlined,
+} from "@ant-design/icons";
 import type { UpstreamItem } from "@/types/manager/network/response";
 import { renderStatus, renderOnline } from "./upstreamStatus";
 
 interface UpstreamColumnsOptions {
   onEdit: (record: UpstreamItem) => void; /** 编辑回调（必填） */
   onDelete: (record: UpstreamItem) => void; /** 删除回调（必填） */
+  onCheck: (record: UpstreamItem) => void; /** 单组健康检测回调（必填） */
+  checkingId: number | null; /** 正在检测的上游ID（行内按钮 loading） */
 }
 
 /** 展示节点 dial 汇总与节点数（组上已无单节点兼容字段） */
@@ -30,6 +36,15 @@ function renderActions(
 ): ColumnsType<UpstreamItem>[number]["render"] {
   return (_, record) => (
     <Space size={4}>
+      <Button
+        type="link"
+        size="small"
+        icon={<ApiOutlined />}
+        loading={options.checkingId === record.id}
+        onClick={() => options.onCheck(record)}
+      >
+        检测
+      </Button>
       <Button
         type="link"
         size="small"
@@ -66,6 +81,6 @@ export function UpstreamColumns(
       render: renderOnline,
     },
     { title: "状态", dataIndex: "status", width: 80, render: renderStatus },
-    { title: "操作", width: 140, render: renderActions(options) },
+    { title: "操作", width: 190, render: renderActions(options) },
   ];
 }

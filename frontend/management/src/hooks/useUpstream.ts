@@ -1,4 +1,4 @@
-/** 上游资产数据逻辑：列表 / 分页 / 筛选 / 增删改 / 立即扫描 */
+/** 上游资产数据逻辑：列表 / 分页 / 筛选 / 增删改 / 健康检测 */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
@@ -7,7 +7,8 @@ import {
   deleteUpstream,
   editUpstream,
   getUpstreamList,
-  scanUpstream,
+  checkUpstream,
+  checkUpstreamAll,
 } from "@/api/upstream";
 import type { UpstreamFormData } from "@/types/manager/network/request";
 import type {
@@ -44,7 +45,8 @@ export function useUpstream() {
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState<UpstreamFilters>(emptyUpstreamFilters);
-  const [scanning, setScanning] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkingId, setCheckingId] = useState<number | null>(null);
 
   const load = useCallback(
     async (p = page, ps = pageSize, f = filters) => {
@@ -129,18 +131,47 @@ export function useUpstream() {
     [load],
   );
 
-  const scan = useCallback(async () => {
-    setScanning(true);
+  const checkAll = useCallback(async () => {
+    setChecking(true);
     try {
-      await scanUpstream();
-      message.success("扫描完成");
+      const summary = await checkUpstreamAll();
+      message.success(
+        `检测完成：${summary.online} 组在线 / ${summary.offline} 组离线`,
+      );
       load();
     } catch (err) {
-      message.error(reportError(err, "扫描失败"));
+      message.error(reportError(err, "全量检测失败"));
     } finally {
-      setScanning(false);
+      setChecking(false);
     }
   }, [load]);
+
+  const checkOne = useCallback(
+    async (record: UpstreamItem) => {
+      setCheckingId(record.id);
+      try {
+        const result = await checkUpstream(record.id);
+        const nodes = result.nodes || [];
+        const online = nodes.filter((n) => n.online === "on").length;
+        const skipped = nodes.filter((n) => !n.online).length;
+        const offline = nodes.length - online - skipped;
+        const failed = nodes.find((n) => n.online === "off" && n.error);
+        const detail = failed ? `，失败原因：${failed.error}` : "";
+        message.success(
+          `${record.name}：${online}/${nodes.length} 个节点在线` +
+            (offline > 0 ? `（${offline} 离线）` : "") +
+            (skipped > 0 ? `（${skipped} 跳过）` : "") +
+            detail,
+        );
+        load();
+      } catch (err) {
+        message.error(reportError(err, "检测失败"));
+      } finally {
+        setCheckingId(null);
+      }
+    },
+    [load],
+  );
 
   return {
     data,
@@ -149,13 +180,15 @@ export function useUpstream() {
     pageSize,
     total,
     filters,
-    scanning,
+    checking,
+    checkingId,
     setFilters,
     search,
     reset,
     changePage,
     submit,
     remove,
-    scan,
+    checkAll,
+    checkOne,
   };
 }
