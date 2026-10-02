@@ -1,5 +1,97 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（任务中心上线：应用安装后台化 + 实时进度 + 通知接入）
+
+1. 需求：应用安装放到后台执行，前端展示实时进度且不受响应超时限制；
+   参考 1Panel 引入任务中心概念；同步完善通知系统，将升级检测、应用
+   安装任务接入通知。
+
+2. 任务中心（internal/service/task，借鉴 1Panel 单表任务模型）：
+   - 任务表 panel_task（UUID 主键 + 分组/操作/资源 ID/状态/当前步骤/进度/
+     错误信息/日志/时间），注册进 store/migrate.go 主库迁移；列表接口
+     Omit 日志正文，详情接口返回全部；
+   - 执行框架 Start（StartOptions + Step 列表）：任务行立即落库（running）
+     并在 goroutine 中按步骤顺序执行，HTTP 只返回任务 ID；进度按步骤数
+     折算（0-100），日志带时间戳追加落库（1s 节流 + 步骤边界必落，
+     上限 400 行）；同一分组 + 资源 ID 存在运行中任务时拒绝创建（防重入）；
+   - 终态（成功 / 失败 / 取消）自动推送站内通知；取消经 context 在步骤
+     边界生效；面板启动 Recover 把遗留 running 任务批量置为失败。
+
+3. 应用安装接入：POST /store/apps/{id}/apply 在 execute=true 时创建安装
+   任务并立即返回 task_id——安装六步（校验渲染计划 / 落盘 / 挂载目录 /
+   关联数据库 / docker compose 启动 / 登记安装记录）后台执行，compose
+   输出逐行进任务日志；execute=false（仅生成计划）保持同步不变。
+
+4. 升级检测接入通知：抽升级服务 NotifyCheck（手动检查与自动检查共用
+   同一去重标记 upgrade_notified.json，同一版本 / 构建只通知一次），
+   /upgrade/check 手动检查发现新版本时同样推送站内消息。
+
+5. 前端：任务中心页（/manager/tasks，系统管理菜单下——列表 / 状态筛选 /
+   进度条 / 日志抽屉（运行中 3s 自动刷新）/ 取消 / 删除，存在运行中任务
+   时列表自动轮询）；安装抽屉新增第三步「安装进度」（轮询任务详情：
+   进度条 + 当前步骤 + 日志终端，成功刷新已安装列表）；新增
+   /api/tasks 系列调用封装与 TaskItem 类型。
+
+6. 验证：任务中心冒烟测试（成功 / 失败不再继续 / 重启恢复）全绿；
+   go build / go vet 全绿；前端 tsc / oxlint 零告警。
+
+
+### 2026-10-02（DNS 厂商对接全面切换官方 SDK——修复腾讯云 AK/SK 验证 401）
+
+1. 需求：DNSPod 使用腾讯云 SecretId/SecretKey 验证连接返回 HTTP 401
+   （dnsapi.cn 的 nginx 层直接拒绝）；要求 DNS 对接一律改用官方 SDK，
+   并同步检查其他厂商适配。
+
+2. 根因：原 DNSPod 适配器只支持 dnsapi.cn 经典登录令牌（login_token），
+   却把腾讯云 AK/SK 当作 login_token 传——经典接口不识别 API 3.0 密钥，
+   nginx 层直接 401 HTML。经真机联调确认凭据有效（账号域名 liumou.site）。
+
+3. 实现（internal/service/ssl/acme）：
+   - **腾讯云 DNSPod**：新增 AKID 前缀识别，AK/SK 走官方 SDK
+     tencentcloud-sdk-go（API 3.0，签名由 SDK 完成）——verify
+     （DescribeDomainList）、zone 定位（分页拉取 + 最长后缀匹配）、
+     CreateRecord / DescribeRecordList / DeleteRecord；DNSPod 经典
+     Token（ID,Token）保留原 dnsapi.cn 通道（legacy）；
+   - **阿里云 DNS**：手写 RPC v1.0 签名全部替换为官方 SDK
+     alibabacloud-go/alidns-20150109（DescribeDomains / DomainRecords /
+     AddDomainRecord / DeleteDomainRecord）；
+   - **华为云 DNS**：手写 SDK-HMAC-SHA256 签名替换为官方 SDK
+     huaweicloud-sdk-go-v3（ListPublicZones / ListRecordSetsByZone /
+     CreateRecordSet / DeleteRecordSet），地域留空默认 cn-north-4，
+     SafeValueOf 校验非法地域；
+   - **Cloudflare**：手写 REST 替换为官方 cloudflare-go（API Token 与
+     Global API Key 双形态，ListZonesContext / ListDNSRecords /
+     CreateDNSRecord / DeleteDNSRecord）；
+   - **NameSilo**：无官方 Go SDK，保留官方 REST 最小实现并注明；
+   - DNS 账号「测试连接」探测同步切到各 SDK 只读查询；错误统一转译并
+     保留厂商错误码；删除对「记录已消失」的幂等容忍覆盖
+     ResourceNotFound.* 与 InvalidParameter.RecordIdInvalid；
+   - DNSPod 凭据提示文案更新（AKID 开头优先提示）。
+
+4. 验证：真机联调全绿（verify → resolveZone → CreateTXT → 幂等创建 →
+   findRecord → DeleteTXT → 幂等删除，测试记录即时清理）；新增 AKID 识别
+   与通道分流单测；go build / go vet / 触达包 go test 全绿。
+
+> 安全提醒：调试用密钥已在对话中明文出现，联调完成后应在腾讯云控制台轮换。
+
+### 2026-10-02（服务管理菜单迁移至主机管理 + 未安装服务不展示）
+
+1. 需求：服务管理菜单从「网站服务」迁移到「主机管理」下；对应服务没有
+   安装、没有容器时不展示，避免满屏「未检测到服务」。
+
+2. 实现：
+   - frontend/management/src/router/menu.tsx：/manager/services 菜单项
+     从「网站服务」分组移至「主机管理」（主机节点 / 端口监控之后），
+     路由本身不变；
+   - views/Services/index.tsx：列表渲染前过滤 installed=false 且
+     containers 为空的服务条目（后端清单固定返回全部条目，
+     installed=false ⟺ 无二进制/无 unit 且无匹配容器）；
+     空态文案与页面注释同步更新；
+   - README 与官网 features.md 的「服务管理」条目同步移到「服务器运维」
+     归属下，并注明未安装不展示。
+
+3. 验证：tsc / oxlint 零告警；vitepress build 通过。
+
 ### 2026-10-02（README 与官网文档全面校对——与当前代码实现对齐）
 
 1. 需求：README 与官网（frontend/vitepress）存在大量 nging 遗留描述与过时信息，

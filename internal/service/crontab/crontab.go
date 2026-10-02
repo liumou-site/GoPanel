@@ -21,8 +21,6 @@ import (
 
 // 错误哨兵
 var (
-	// ErrUnavailable 当前环境不支持
-	ErrUnavailable = errors.New(`当前环境不支持定时任务管理`)
 	// ErrInvalidInput 参数不合法
 	ErrInvalidInput = errors.New(`参数不合法`)
 	// ErrNotFound 目标任务不存在
@@ -38,11 +36,6 @@ const (
 
 // spoolCandidates 用户 crontab 目录候选（Debian 系 / RHEL 系）
 var spoolCandidates = []string{`/var/spool/cron/crontabs`, `/var/spool/cron`}
-
-// Available 当前环境是否支持（二进制宿主机安装：始终可用）
-func Available() bool {
-	return true
-}
 
 // CronSource 可管理的 crontab 来源文件。
 type CronSource struct {
@@ -67,10 +60,9 @@ type CronJob struct {
 
 // CronListResult 定时任务列表结果。
 type CronListResult struct {
-	Available bool          `json:"available"` // 当前环境是否支持
-	Jobs      []*CronJob    `json:"jobs"`      // 全部任务（按来源文件分组排序）
-	Sources   []*CronSource `json:"sources"`   // 可管理的来源文件
-	Total     int           `json:"total"`     // 任务数量
+	Jobs    []*CronJob    `json:"jobs"`    // 全部任务（按来源文件分组排序）
+	Sources []*CronSource `json:"sources"` // 可管理的来源文件
+	Total   int           `json:"total"`   // 任务数量
 }
 
 // jobID 生成任务标识（来源路径 + 行号+内容摘要的短哈希；

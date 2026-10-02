@@ -1,5 +1,5 @@
 /**
- * 系统定时任务管理 API（仅宿主机安装的面板可用）
+ * 系统定时任务管理 API
  *
  * - 列表：GET /cron/list
  * - 新增：POST /cron/job

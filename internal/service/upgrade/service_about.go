@@ -23,7 +23,6 @@ func (s *Service) About() upgradedata.AboutInfo {
 		RepoURL:       cfg.WebHost + `/` + cfg.RepoSlug,
 		ReleaseURL:    cfg.Endpoints().ReleaseURL(),
 		UpgradeMethod: s.method(),
-		InContainer:   false, // 部署形态为二进制宿主机安装，恒为 false（保留字段保证 API 兼容）
 		TargetPath:    ExecutablePath(),
 		Restartable:   s.method() == MethodBinary,
 	}

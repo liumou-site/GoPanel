@@ -40,7 +40,7 @@ export default function UpgradeUploadCard({
           >
             上传内容与在线下载的发布附件一致（.tar.gz
             压缩包，包内为同名裸二进制），后端会校验包内二进制格式；
-            校验通过后需重启面板生效，容器部署不支持该方式
+            校验通过后需重启面板生效
           </div>
         </Form.Item>
         <Form.Item label="SHA256SUMS">

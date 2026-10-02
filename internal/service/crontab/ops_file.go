@@ -50,9 +50,6 @@ func resolveSourcePath(sourceType, target string) (string, error) {
 
 // Create 新增定时任务并追加到目标文件
 func (s *Service) Create(req *CreateRequest) (*CronJob, error) {
-	if !Available() {
-		return nil, ErrUnavailable
-	}
 	if err := req.validate(); err != nil {
 		return nil, err
 	}
@@ -94,9 +91,6 @@ func (s *Service) Create(req *CreateRequest) (*CronJob, error) {
 
 // Update 更新任务（按 ID 定位行，支持改调度 / 命令 / 用户 / 启用态；备注不可改）
 func (s *Service) Update(id string, req *UpdateRequest) (*CronJob, error) {
-	if !Available() {
-		return nil, ErrUnavailable
-	}
 	job, lines, sourceType, ok := locateByID(id)
 	if !ok {
 		return nil, fmt.Errorf(`%w: 任务不存在或文件已变更，请刷新后重试`, ErrNotFound)
@@ -121,9 +115,6 @@ func (s *Service) Update(id string, req *UpdateRequest) (*CronJob, error) {
 
 // Toggle 启用 / 禁用任务（行首注释切换）
 func (s *Service) Toggle(id string, enabled bool) (*CronJob, error) {
-	if !Available() {
-		return nil, ErrUnavailable
-	}
 	job, lines, sourceType, ok := locateByID(id)
 	if !ok {
 		return nil, fmt.Errorf(`%w: 任务不存在或文件已变更，请刷新后重试`, ErrNotFound)
@@ -143,9 +134,6 @@ func (s *Service) Toggle(id string, enabled bool) (*CronJob, error) {
 
 // Delete 删除任务（整行移除；其备注行保留原样）
 func (s *Service) Delete(id string) error {
-	if !Available() {
-		return ErrUnavailable
-	}
 	job, lines, _, ok := locateByID(id)
 	if !ok {
 		return fmt.Errorf(`%w: 任务不存在或文件已变更，请刷新后重试`, ErrNotFound)

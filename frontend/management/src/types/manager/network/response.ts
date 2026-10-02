@@ -134,3 +134,12 @@ export interface SafeEntryInfo {
   /** 下行数据：更新时间（Unix 秒） */
   updatedAt: number;
 }
+
+export interface HostAllowlistConfig {
+  /** 下行数据：是否启用访问 URL 白名单 */
+  enabled: boolean;
+  /** 下行数据：白名单主机（域名 / IP，不含端口；支持 *. 前缀通配子域） */
+  hosts: string[];
+  /** 下行数据：更新时间（Unix 秒） */
+  updatedAt: number;
+}

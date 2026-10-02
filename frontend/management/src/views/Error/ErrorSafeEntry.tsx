@@ -5,7 +5,7 @@
  * 而是进入本页；页面说明「管理入口已受保护」，并给出查看 / 重置安全入口的步骤。
  *
  * 安全约定：本页**不显示**安全入口地址，也不做任何可推导随机路径的提示；
- * 文案与命令由后端按部署方式（二进制 / systemd / Docker）下发，
+ * 文案与命令由后端按部署方式（二进制）下发，
  * 前端只负责展示，避免前后端出现不一致的「权威说明」。
  */
 import { useEffect, useState } from "react";
@@ -28,7 +28,6 @@ const FALLBACK: SafeEntryGuide = {
     binaryPath: "./GoPanel",
     workDir: ".",
     configFile: "config/config.yaml",
-    inContainer: false,
   },
   steps: [
     {
@@ -42,10 +41,7 @@ const FALLBACK: SafeEntryGuide = {
       commands: ["./GoPanel -sr"],
     },
   ],
-  extraTips: [
-    "出于安全考虑，本页面不会显示安全入口地址。",
-    "Docker 部署请先 docker exec -it <容器名> sh 进入容器再执行上述命令。",
-  ],
+  extraTips: ["出于安全考虑，本页面不会显示安全入口地址。"],
 };
 
 export default function SafeEntryGuidePage() {
@@ -73,12 +69,6 @@ export default function SafeEntryGuidePage() {
   }, []);
 
   const data = guide || FALLBACK;
-  const deployTagColor =
-    data.deploy.kind === "docker"
-      ? "blue"
-      : data.deploy.kind === "systemd"
-        ? "geekblue"
-        : "default";
 
   return (
     <div className="safe-entry-guide">
@@ -95,7 +85,7 @@ export default function SafeEntryGuidePage() {
           </Typography.Paragraph>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             当前部署方式：
-            <Tag color={deployTagColor} style={{ marginLeft: 4 }}>
+            <Tag color="default" style={{ marginLeft: 4 }}>
               {data.deploy.label}
             </Tag>
             程序路径：
@@ -119,7 +109,7 @@ export default function SafeEntryGuidePage() {
             showIcon
             style={{ marginBottom: 16 }}
             message="未能读取后端引导信息，以下为通用步骤"
-            description="后端暂时不可达（例如前端容器无法连接后端），请确认 BACKEND_URL / 端口映射是否正确。"
+            description="后端暂时不可达，请确认面板服务运行正常后再刷新本页。"
           />
         )}
 

@@ -7,10 +7,6 @@
 
 /** 执行环境信息 */
 export interface ServiceEnvironment {
-  /** 宿主机根目录挂载点（空=直接管理本机） */
-  host_root: string;
-  /** 是否在容器内 */
-  in_container: boolean;
   /** 是否检测到可用的 systemctl */
   systemd: boolean;
   /** 部署/权限提示 */

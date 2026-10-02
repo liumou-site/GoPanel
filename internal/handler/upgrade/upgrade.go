@@ -52,7 +52,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /upgrade/check [get]
 func (h *Handler) Check(c *gin.Context) {
-	response.OK(c, h.svc.Check())
+	info := h.svc.Check()
+	// 检查结果接入站内通知：发现新版本 / 新构建时推送（与自动检查共用去重标记）
+	h.svc.NotifyCheck(info)
+	response.OK(c, info)
 }
 
 // Ignore 忽略指定版本。

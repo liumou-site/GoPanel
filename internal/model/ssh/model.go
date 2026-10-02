@@ -6,9 +6,6 @@ package ssh
 
 // Environment 当前执行环境（供前端展示与引导）。
 type Environment struct {
-	HostRoot    string `json:"host_root"`    // 宿主机根目录挂载点（空=直接管理本机）
-	InContainer bool   `json:"in_container"` // 是否在容器内
-	ManageHost  bool   `json:"manage_host"`  // 是否已挂载宿主机（可管理宿主机 SSH）
 	ConfigPath  string `json:"config_path"`  // 实际使用的 sshd_config 路径
 	ServiceName string `json:"service_name"` // SSH 服务名（sshd / ssh）
 	Available   bool   `json:"available"`    // 是否检测到 sshd 配置

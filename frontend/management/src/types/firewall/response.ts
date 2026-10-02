@@ -20,16 +20,8 @@ export interface FirewallStatus {
   message: string;
 }
 
-/** 执行环境（是否容器内、是否已挂载宿主机） */
+/** 执行环境 */
 export interface FirewallEnvironment {
-  /** 下行数据：宿主机根挂载点（空=直接管理本机） */
-  host_root: string;
-  /** 下行数据：是否在容器内 */
-  in_container: boolean;
-  /** 下行数据：是否已直接处于宿主机内核命名空间（共享 pid+net） */
-  host_kernel: boolean;
-  /** 下行数据：命令是否作用于宿主机（宿主机直连或已挂载宿主机） */
-  manage_host: boolean;
   /** 下行数据：主机名 */
   hostname: string;
   /** 下行数据：环境提示文案（仅在需要额外配置时给出） */

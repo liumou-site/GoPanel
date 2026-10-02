@@ -16,10 +16,8 @@ type ActionResult struct {
 
 // Environment 当前执行环境（供前端展示与引导）。
 type Environment struct {
-	HostRoot    string `json:"host_root"`    // 宿主机根目录挂载点（空=直接管理本机）
-	InContainer bool   `json:"in_container"` // 是否在容器内
-	Systemd     bool   `json:"systemd"`      // 是否检测到可用的 systemctl
-	Hint        string `json:"hint"`         // 部署/权限提示
+	Systemd bool   `json:"systemd"` // 是否检测到可用的 systemctl
+	Hint    string `json:"hint"`    // 部署/权限提示
 }
 
 // Status 单个服务状态。

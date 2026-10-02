@@ -1,5 +1,5 @@
 /** 宿主机运行环境卡片：操作系统、CPU 型号、主机名、默认 IP 等 */
-import { Card, Col, Row, Tag, Tooltip } from "antd";
+import { Card, Col, Row, Tooltip } from "antd";
 import type { HostEnvironment } from "@/types/system/response";
 import InfoItem from "./InfoItem";
 import { formatDuration, formatUnixTime } from "./duration";
@@ -38,18 +38,6 @@ export default function EnvironmentCard({ env, loading }: Props) {
         <Col xs={24} md={12}>
           <InfoItem label="默认 IP" value={env?.default_ip} tip={tip} />
           <InfoItem label="出口网卡" value={env?.default_nic} />
-          <InfoItem
-            label="运行环境"
-            value={
-              env ? (
-                <Tag color={env.in_container ? "blue" : "green"}>
-                  {env.in_container ? "容器" : "物理机 / 虚拟机"}
-                </Tag>
-              ) : (
-                "-"
-              )
-            }
-          />
           <InfoItem
             label="开机时长"
             value={formatDuration(env?.uptime)}

@@ -3,7 +3,6 @@ package docker
 
 import (
 	"errors"
-	"os"
 	"strings"
 	"time"
 )
@@ -66,13 +65,4 @@ func sanitizeServiceKey(name string) string {
 		return `container`
 	}
 	return key
-}
-
-// readSelfHostname 读取当前容器 hostname（用于识别面板自身容器）。
-func readSelfHostname() (string, error) {
-	data, err := os.ReadFile(`/etc/hostname`)
-	if err != nil {
-		return ``, err
-	}
-	return strings.TrimSpace(string(data)), nil
 }

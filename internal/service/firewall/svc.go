@@ -49,12 +49,8 @@ func (s *FirewallService) runnerLocked() *Runner {
 func (s *FirewallService) env(_ *Runner) *firewalldata.Environment {
 	hostname, _ := os.Hostname()
 	return &firewalldata.Environment{
-		HostRoot:    ``,
-		InContainer: false,
-		HostKernel:  true,
-		ManageHost:  true,
-		Hostname:    hostname,
-		Hint:        `当前运行在宿主机上，直接管理本机防火墙，无需额外配置`,
+		Hostname: hostname,
+		Hint:     `当前运行在宿主机上，直接管理本机防火墙，无需额外配置`,
 	}
 }
 
@@ -82,7 +78,6 @@ func (s *FirewallService) Status() (*firewalldata.Status, *firewalldata.Environm
 		logger.Debug(`防火墙探测完成`,
 			zap.String(`backend`, status.Backend),
 			zap.Bool(`enabled`, status.Enabled),
-			zap.Bool(`manage_host`, env.ManageHost),
 		)
 	}
 	return status, env, nil

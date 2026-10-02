@@ -48,16 +48,17 @@ func (s *ForwardService) Status() (*firewalldata.ForwardStatus, error) {
 	return st, nil
 }
 
-// List 查询转发规则列表（未初始化返回空列表）。
+// List 查询转发规则列表（结构未初始化 / 被外部清空时返回空列表）。
+//
+// 不做 Ensured() 前置拦截：结构校验（链/跳转完整）即使失败，只要链里
+// 仍存在规则就应该展示，避免「规则明明在，列表却空白」的假象；
+// 「结构不存在」由各后端 List 自己归一化为空列表。
 func (s *ForwardService) List(backend string) ([]*firewalldata.PortForward, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m, err := s.manager(backend)
 	if err != nil {
 		return nil, err
-	}
-	if !m.Ensured() {
-		return []*firewalldata.PortForward{}, nil
 	}
 	return m.List()
 }

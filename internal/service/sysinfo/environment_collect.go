@@ -5,14 +5,13 @@ import "time"
 // collectEnvironment 采集环境信息（内部实现，便于将来替换数据源）
 func (s *Service) collectEnvironment() *Environment {
 	info := &Environment{
-		Kernel:      trimLabel(readText(`/proc/sys/kernel/osrelease`)),
-		Arch:        archName(),
-		CPUModel:    cpuModel(),
-		CPUCores:    cpuCoreCount(),
-		InContainer: false, // 二进制宿主机安装：面板始终运行在宿主机上
-		GoVersion:   goVersion(),
-		StartTime:   processStart.Unix(),
-		ProcUptime:  int64(time.Since(processStart).Seconds()),
+		Kernel:     trimLabel(readText(`/proc/sys/kernel/osrelease`)),
+		Arch:       archName(),
+		CPUModel:   cpuModel(),
+		CPUCores:   cpuCoreCount(),
+		GoVersion:  goVersion(),
+		StartTime:  processStart.Unix(),
+		ProcUptime: int64(time.Since(processStart).Seconds()),
 	}
 	if info.Kernel == `` {
 		info.Kernel = output(`uname`, `-r`)

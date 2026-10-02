@@ -79,13 +79,11 @@ export async function exportDockerContainer(
 
 /**
  * 全量导出容器配置为 ZIP。
- * @param excludeSelf 是否跳过当前面板自身容器
  */
-export function exportAllDockerContainers(excludeSelf = false) {
+export function exportAllDockerContainers() {
   return requestBlobWithHeaders({
     url: "/manager/docker/container_export_all",
     method: "GET",
-    params: { exclude_self: excludeSelf ? 1 : 0 },
     timeout: 180000,
   }).then((res) => res.blob);
 }

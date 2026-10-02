@@ -94,21 +94,6 @@ export default function FirewallStatusCard({
         <Descriptions.Item label="主机名">
           {env?.hostname || "-"}
         </Descriptions.Item>
-        <Descriptions.Item label="运行环境">
-          {env?.in_container ? "容器内" : "宿主机"}
-          {env?.in_container
-            ? env.manage_host
-              ? env.host_kernel
-                ? "（共享宿主机命名空间）"
-                : "（经 nsenter 管理宿主机）"
-              : "（仅容器自身）"
-            : "（直接管理本机）"}
-        </Descriptions.Item>
-        <Descriptions.Item label="管理宿主机">
-          <Tag color={env?.manage_host ? "green" : "default"}>
-            {env?.manage_host ? "可以" : "否"}
-          </Tag>
-        </Descriptions.Item>
         <Descriptions.Item label="权限">
           {permission ? (
             <Tag color={permission.can_write ? "green" : "orange"}>

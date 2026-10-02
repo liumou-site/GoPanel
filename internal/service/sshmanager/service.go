@@ -83,9 +83,6 @@ func (s *Service) ConfigPath() string {
 func (s *Service) Environment() *sshdata.Environment {
 	configPath := s.ConfigPath()
 	info := &sshdata.Environment{
-		HostRoot:    ``,
-		InContainer: false,
-		ManageHost:  true,
 		ConfigPath:  configPath,
 		ServiceName: s.serviceName(),
 	}

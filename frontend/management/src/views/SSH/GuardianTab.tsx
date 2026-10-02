@@ -3,7 +3,7 @@
  *
  * 监控循环在面板进程内运行（无独立 systemd 服务）：监控 sshd 服务运行 /
  * 端口监听 / 配置完整性，异常自动重启并还原配置（多版本备份）。
- * 仅宿主机安装的面板可用；面板重启后按开关状态自动恢复监控。
+ * 面板重启后按开关状态自动恢复监控。
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -99,8 +99,8 @@ export default function GuardianTab() {
       <Alert
         type="info"
         showIcon
-        message="SSH 守护功能仅宿主机安装的面板可用"
-        description="当前为容器部署，面板无法管理宿主机 systemd 服务。请使用宿主机方式安装面板后开启。"
+        message="当前环境不支持 SSH 守护"
+        description="面板直接运行在宿主机上，若仍提示不可用，请确认已安装 systemd 且面板以 root 权限运行。"
       />
     );
   }

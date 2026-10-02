@@ -13,6 +13,7 @@ import (
 	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
@@ -57,6 +58,7 @@ func migrateModels() []tabler {
 		&bastiondata.HostGroup{},
 		&bastiondata.Session{},
 		&kvdata.KV{},
+		&taskdata.Task{},
 		&storedata.Repo{},
 		&storedata.App{},
 		&storedata.Installed{},

@@ -1,0 +1,82 @@
+// Package task 后台任务中心的数据模型。
+//
+// 借鉴 1Panel 的任务中心：单表任务（UUID 主键 + 分组/操作/状态/当前步骤/进度/
+// 日志），日志随任务行落库而非独立文件，前端轮询即可展示实时进度。
+// 任务由各业务域创建（应用安装等），HTTP 请求只负责创建任务并立即返回。
+package task
+
+import (
+	"strings"
+	"time"
+)
+
+// Task 后台任务实体（任务中心）
+type Task struct {
+	Id          string `gorm:"primaryKey;column:id;size:40" json:"id"`           // 任务 ID（UUID）
+	Type        string `gorm:"column:type;size:30;index" json:"type"`            // 任务分组：app / upgrade
+	Operate     string `gorm:"column:operate;size:30" json:"operate"`            // 操作：install / uninstall / upgrade / check
+	ResourceId  uint   `gorm:"column:resource_id" json:"resource_id"`            // 关联资源 ID（如商店应用 ID）
+	Name        string `gorm:"column:name;size:120" json:"name"`                 // 显示名，如「安装 [nginx]」
+	Status      string `gorm:"column:status;size:20;index" json:"status"`        // running / success / failed / canceled
+	CurrentStep string `gorm:"column:current_step;size:200" json:"current_step"` // 当前步骤名
+	Progress    int    `gorm:"column:progress" json:"progress"`                  // 进度 0-100（按步骤数折算）
+	ErrorMsg    string `gorm:"column:error_msg;size:500" json:"error_msg"`       // 失败原因
+	Logs        string `gorm:"column:logs;type:text" json:"logs,omitempty"`      // 任务日志（追加式）
+	Created     uint   `gorm:"column:created" json:"created"`                    // 创建时间（Unix 秒）
+	Updated     uint   `gorm:"column:updated" json:"updated"`                    // 最近更新（Unix 秒）
+}
+
+// TableName 表名
+func (Task) TableName() string { return `panel_task` }
+
+// 任务状态取值
+const (
+	// StatusRunning 执行中
+	StatusRunning = `running`
+	// StatusSuccess 成功
+	StatusSuccess = `success`
+	// StatusFailed 失败
+	StatusFailed = `failed`
+	// StatusCanceled 已取消（面板重启中断 / 用户取消）
+	StatusCanceled = `canceled`
+)
+
+// 任务分组（type）
+const (
+	// TypeApp 应用商店
+	TypeApp = `app`
+	// TypeUpgrade 面板升级
+	TypeUpgrade = `upgrade`
+)
+
+// 任务操作（operate）
+const (
+	// OperateInstall 安装
+	OperateInstall = `install`
+	// OperateUpgrade 升级
+	OperateUpgrade = `upgrade`
+)
+
+// ValidStatus 校验状态筛选取值
+func ValidStatus(v string) bool {
+	switch v {
+	case StatusRunning, StatusSuccess, StatusFailed, StatusCanceled:
+		return true
+	}
+	return false
+}
+
+// IsTerminal 任务是否已结束
+func (m *Task) IsTerminal() bool {
+	return m.Status != StatusRunning
+}
+
+// NormalizeLogs 清洗日志文本
+func NormalizeLogs(s string) string {
+	return strings.TrimSpace(s)
+}
+
+// CreatedAtText 创建时间文本（预留格式化能力）
+func (m *Task) CreatedAtText() string {
+	return time.Unix(int64(m.Created), 0).Format(`2006-01-02 15:04:05`)
+}

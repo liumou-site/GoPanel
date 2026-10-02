@@ -134,11 +134,12 @@ func (h *Handler) AppPlan(c *gin.Context) {
 // AppApply 安装或升级应用。
 //
 // @Summary 部署应用
-// @Description 按 ID 部署应用（异步执行，返回执行结果）
+// @Description execute=true 时创建后台安装任务并立即返回 task_id（前端轮询 /tasks/{id} 获取进度与日志，无响应超时）；execute=false 仅返回安装计划
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
-// @Success 200 {object} response.Body{data=storesvc.StoreApplyResult} "操作成功"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误 / 已有运行中的安装任务"
 // @Router /store/apps/{id}/apply [post]
 func (h *Handler) AppApply(c *gin.Context) {
 	app, ok := h.appByID(c)
@@ -162,6 +163,17 @@ func (h *Handler) AppApply(c *gin.Context) {
 		CustomOptions: form.CustomOptions,
 		ExtraEnv:      form.ExtraEnv,
 	}).ToRequest()
+	// 实际安装：改走任务中心，创建即返回，安装过程后台执行
+	if req.Execute {
+		taskID, err := h.svc.ApplyStoreTask(app, req)
+		if err != nil {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.OK(c, gin.H{"task_id": taskID})
+		return
+	}
+	// 仅生成计划（不落盘、不启动）：保持同步返回
 	result, err := h.svc.ApplyStore(app, req)
 	if err != nil {
 		if result != nil && result.Logs != `` {

@@ -63,19 +63,24 @@ func (s *Service) Locate(abs string) (string, error) {
 	if abs == `` {
 		return ``, fmt.Errorf(`路径不能为空`)
 	}
-	root := filepath.ToSlash(Root())
+	root := filedata.NormalizeRoot(filepath.ToSlash(Root()))
 	target := filepath.ToSlash(abs)
 	if !filepath.IsAbs(filepath.FromSlash(target)) {
 		target = filepath.ToSlash(absOf(target))
 	}
-	target = strings.TrimRight(filepath.ToSlash(filepath.Clean(filepath.FromSlash(target))), `/`)
+	// path.Clean 已归一化尾斜杠："/etc/" → "/etc"，且 "/" 不会被置空
+	target = filepath.ToSlash(filepath.Clean(filepath.FromSlash(target)))
 	if target == root {
 		return ``, nil
 	}
-	if !strings.HasPrefix(target, root+`/`) {
+	prefix := root + `/`
+	if root == `/` {
+		prefix = `/`
+	}
+	if !strings.HasPrefix(target, prefix) {
 		return ``, fmt.Errorf(`该目录不在文件管理范围内`)
 	}
-	return strings.TrimPrefix(target, root+`/`), nil
+	return strings.TrimPrefix(target, prefix), nil
 }
 
 // writable 判断当前用户对路径是否有写权限（不存在或不可写返回 false）。

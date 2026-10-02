@@ -132,10 +132,15 @@ func BaseName(sub string) string {
 
 // SafeJoin 把相对子路径拼到 root 之下，越界（../ 逃逸）时返回错误。
 //
+// root 为「文件管理根目录」：默认即整个文件系统根（/），面板因此可以
+// 访问任意目录，无需任何额外配置；如需收窄可经
+// GOPANEL_FILE_MANAGER_ROOT 指定。根目录在归一化时绝不会被置空：
+// "/" 仍是 "/"，Windows 盘符根 "C:/" 仍可正常拼接。
+//
 // 使用 POSIX path 语义处理再交给 filepath，保证容器（Linux）与
 // 开发机（可能为 Windows）行为一致。
 func SafeJoin(root, sub string) (string, error) {
-	root = strings.TrimRight(strings.ReplaceAll(root, `\`, `/`), `/`)
+	root = NormalizeRoot(root)
 	if root == `` {
 		return ``, fmt.Errorf(`文件管理根目录未配置`)
 	}
@@ -144,8 +149,23 @@ func SafeJoin(root, sub string) (string, error) {
 		return filepath.FromSlash(root), nil
 	}
 	target := path.Clean(root + `/` + cleanSub)
-	if target != root && !strings.HasPrefix(target, root+`/`) {
+	prefix := root + `/`
+	if root == `/` {
+		prefix = `/`
+	}
+	if target != root && !strings.HasPrefix(target, prefix) {
 		return ``, fmt.Errorf(`非法路径: 不允许访问根目录之外`)
 	}
 	return filepath.FromSlash(target), nil
+}
+
+// NormalizeRoot 归一化根目录：统一正斜杠并去掉末尾斜杠；
+// 但当去掉后为空（即 "/" 本身）时保留根斜杠，避免根目录被误判为未配置。
+func NormalizeRoot(root string) string {
+	root = strings.ReplaceAll(root, `\`, `/`)
+	trimmed := strings.TrimRight(root, `/`)
+	if trimmed == `` {
+		return `/`
+	}
+	return trimmed
 }

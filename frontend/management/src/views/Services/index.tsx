@@ -1,12 +1,13 @@
 /**
- * 服务管理（网站服务）
+ * 服务管理（主机管理）
  *
- * 集中查看与管理 NGINX / OpenResty / Caddy：
+ * 集中查看与管理 NGINX / OpenResty / Caddy 与数据库服务：
  *  - 状态查看：是否安装、运行状态、开机自启、版本号（对应 GET /manager/services）
  *  - 生命周期操作：启动 / 停止 / 重启 / 重载 / 开机自启开关
  *    （对应 POST /manager/services/:name/:action，操作前二次确认）
  *  - 配置查看：运行方式、容器挂载的宿主机目录映射、配置文件内容、站点数据
  *  - 多容器实例：同服务存在多个容器时手动选择目标容器（默认 host 网络运行中优先）
+ *  - 未安装且无容器的服务不展示，避免满屏「未检测到服务」
  */
 import { Button, Card, Select, Space, Tag } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
@@ -57,9 +58,10 @@ function ContainerSelector({
 
 export default function ManagerServices() {
   const services = useServices();
-  const list = (services.snapshot?.services ?? []).map(
-    (s) => services.overrides[s.name] ?? s,
-  );
+  const list = (services.snapshot?.services ?? [])
+    .map((s) => services.overrides[s.name] ?? s)
+    // 未安装且无容器候选的服务不展示（清单内其余条目对用户是噪音）
+    .filter((s) => s.installed || (s.containers ?? []).length > 0);
 
   return (
     <div>

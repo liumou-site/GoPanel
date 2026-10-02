@@ -186,7 +186,7 @@ export function getSSHLoginLogs(params: {
   });
 }
 
-/** SSH 守护（ssh-guardian）：仅宿主机安装的面板可用 */
+/** SSH 守护（ssh-guardian） */
 
 export function getSSHGuardian() {
   return request<SSHGuardianStatus>({

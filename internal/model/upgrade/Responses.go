@@ -86,7 +86,6 @@ type AboutInfo struct {
 	RepoURL       string `json:"repo_url"`       // 仓库URL
 	ReleaseURL    string `json:"release_url"`    // 发布URL
 	UpgradeMethod string `json:"upgrade_method"` // binary / manual（部署形态为二进制宿主机安装）
-	InContainer   bool   `json:"in_container"`   // 是否容器内（恒 false，保留字段兼容前端）
 	TargetPath    string `json:"target_path"`    // 二进制模式下的程序路径
 	Restartable   bool   `json:"restartable"`    // 是否会「替换二进制 + 自动重启」
 }

@@ -16,7 +16,8 @@ import {
   normalizeSubmitValues,
 } from "@/views/Store/DynamicOptionForm";
 import { useInstallExtras } from "./useInstallExtras";
-import { STEP_COMPOSE, STEP_PARAMS } from "./installSteps";
+import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "./installSteps";
+import type { TaskItem } from "@/types/task/response";
 import { loadDatabaseDefaults } from "./installDatabaseDefaults";
 import { DATABASE_FIELD_KEYS } from "@/views/Store/InstallDatabaseSection";
 import {
@@ -56,6 +57,8 @@ export function useInstallDrawer(
   const [envContent, setEnvContent] = useState("");
   const [planning, setPlanning] = useState(false);
   const [executing, setExecuting] = useState(false);
+  /** 后台安装任务 ID（apply 返回后进入进度步轮询） */
+  const [taskId, setTaskId] = useState("");
   const [autoStart, setAutoStart] = useState(true);
   /** 选中的版本类型（渠道），缺省取应用缺省渠道 */
   const [channel, setChannel] = useState("");
@@ -87,6 +90,7 @@ export function useInstallDrawer(
       })
       .catch((err) => message.error(reportError(err, "读取应用详情失败")));
     setStep(STEP_PARAMS);
+    setTaskId("");
     setCompose("");
     setGenerated("");
     setEditing(false);
@@ -234,6 +238,13 @@ export function useInstallDrawer(
         custom_options: customKeys,
         extra_env: normalizeExtraEnv(),
       });
+      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求，
+      // 前端切到进度步轮询任务详情（实时步骤 / 进度 / 日志）
+      if (result.task_id) {
+        setTaskId(result.task_id);
+        setStep(STEP_PROGRESS);
+        return;
+      }
       message.success(
         result.executed
           ? "安装完成，容器已启动"
@@ -256,6 +267,20 @@ export function useInstallDrawer(
     channel,
     onInstalled,
   ]);
+
+  /** 后台安装任务成功 */
+  const handleTaskSuccess = useCallback(
+    (_task: TaskItem) => {
+      message.success("安装成功，容器已启动");
+      onInstalled();
+    },
+    [onInstalled],
+  );
+
+  /** 后台安装任务失败 / 取消 */
+  const handleTaskFail = useCallback((task: TaskItem) => {
+    message.error(task.error_msg || "安装失败，详见任务日志");
+  }, []);
 
   return {
     form,
@@ -286,5 +311,8 @@ export function useInstallDrawer(
     handlePreview,
     handleBackStep,
     handleApply,
+    taskId,
+    handleTaskSuccess,
+    handleTaskFail,
   };
 }

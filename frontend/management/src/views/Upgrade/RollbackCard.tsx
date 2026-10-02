@@ -3,7 +3,7 @@
  *
  * 展示是否存在可回滚的历史版本备份（升级时自动保留的 GoPanel.bak），
  * 支持一键回滚：当前程序与备份互换并重启面板，可反复执行切回新版本。
- * 容器部署或无备份时整卡提示不可用。
+ * 无备份时整卡提示不可用。
  */
 import { useCallback, useEffect, useState } from "react";
 import {

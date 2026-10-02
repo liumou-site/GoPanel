@@ -30,6 +30,7 @@ import (
 	filehandler "cnb.cool/liumou.site/GoPanel/internal/handler/file"
 	firewallhandler "cnb.cool/liumou.site/GoPanel/internal/handler/firewall"
 	frontend "cnb.cool/liumou.site/GoPanel/internal/handler/frontend"
+	hostallowlisthandler "cnb.cool/liumou.site/GoPanel/internal/handler/hostallowlist"
 	hostnodehandler "cnb.cool/liumou.site/GoPanel/internal/handler/hostnode"
 	ipwhitelisthandler "cnb.cool/liumou.site/GoPanel/internal/handler/ipwhitelist"
 	loginlockhandler "cnb.cool/liumou.site/GoPanel/internal/handler/loginlock"
@@ -41,6 +42,7 @@ import (
 	settingshandler "cnb.cool/liumou.site/GoPanel/internal/handler/settings"
 	"cnb.cool/liumou.site/GoPanel/internal/handler/setup"
 	sshhandler "cnb.cool/liumou.site/GoPanel/internal/handler/ssh"
+	taskhandler "cnb.cool/liumou.site/GoPanel/internal/handler/task"
 	storehandler "cnb.cool/liumou.site/GoPanel/internal/handler/store"
 	sysinfohandler "cnb.cool/liumou.site/GoPanel/internal/handler/sysinfo"
 	upgradehandler "cnb.cool/liumou.site/GoPanel/internal/handler/upgrade"
@@ -64,6 +66,7 @@ import (
 	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
 	sshguardsvc "cnb.cool/liumou.site/GoPanel/internal/service/sshguard"
 	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
+	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
 	sslacme "cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
 	storeSvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
 	configsyncsvc "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
@@ -119,6 +122,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	e.Use(requestid.Middleware())
 	e.Use(middleware.ErrorLog())
 	e.Use(middleware.CORS())
+	// 访问 URL 白名单：开启后仅白名单 Host 与回环地址可访问（其余来源 403）。
+	// 置于全局链：静态资源、登录页、业务接口一体拦截；/healthz 豁免。
+	e.Use(middleware.HostAllowlist())
 
 	s := &Server{
 		Engine:   e,
@@ -184,6 +190,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	// DNS 账号「测试连接」：注入 acme 适配层的凭据校验实现（dnsaccount 包
 	// 反向依赖 acme 会形成包循环，此处桥接）
 	dnsaccountsvc.RegisterCredentialVerifier(sslacme.VerifyFromAccount)
+	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
+	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
+	tasksvc.Svc.Recover()
 	sshH := sshhandler.New()
 	sshH.Register(authed.Group(`/ssh`))
 	// 宿主机 WebSocket 终端（面板直接 fork PTY 运行本机 Shell，不依赖 sshd；
@@ -213,6 +222,8 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	configpathhandler.New().Register(authed.Group(`/config-path`))
 	configsynchandler.New(configsyncsvc.ConfigSyncSvc).Register(authed.Group(`/config-sync`))
 	ipwhitelisthandler.New().Register(authed.Group(`/ip-whitelist`))
+	// 访问 URL 白名单（新前端 manager/host_allowlist 页面依赖）
+	hostallowlisthandler.New().Register(authed.Group(`/manager/host-allowlist`))
 	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
 	dnslinkhandler.New().Register(authed.Group(`/manager/dns`))
 	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）

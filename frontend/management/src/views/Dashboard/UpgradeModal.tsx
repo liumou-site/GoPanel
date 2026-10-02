@@ -6,8 +6,7 @@
  *
  * 平台差异：面板运行在 Linux 服务器上，二进制部署时「下载 + 重启面板」
  * 即可完成升级——重启由后端 exec 自身进程完成（进程号不变、环境变量与监听
- * 端口原地继承），重启后由 main.go 最早期调用 upgrade.ApplyPending() 替换程序文件；
- * 容器部署则引导拉取新镜像并重建容器，不做就地替换。
+ * 端口原地继承），重启后由 main.go 最早期调用 upgrade.ApplyPending() 替换程序文件。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Modal, Space, message } from "antd";
@@ -28,9 +27,6 @@ interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
   onClose: () => void; /** 关闭弹窗回调（必填） */
 }
-
-/** 容器镜像地址（与后端 bootconfig.ContainerImage 默认值一致） */
-const CONTAINER_IMAGE = "docker.cnb.cool/liumou_site/gopanel/backend:latest";
 
 /** 下载进度轮询间隔（毫秒） */
 const POLL_INTERVAL = 800;
@@ -187,15 +183,6 @@ export default function UpgradeModal({ open, onClose }: Props) {
           downloading={downloading}
           progress={progress}
         />
-
-        {downloaded && info?.method === "docker" ? (
-          <Alert
-            type="info"
-            showIcon
-            message="容器部署无法就地替换程序"
-            description={`请在宿主机执行 docker pull ${CONTAINER_IMAGE} && docker compose up -d 重建容器`}
-          />
-        ) : null}
 
         <Space wrap>
           {info?.has_update && info.method === "binary" && !downloaded ? (

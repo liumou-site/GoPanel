@@ -1,0 +1,166 @@
+// Package task 任务中心域 gin 路由处理：列表 / 详情 / 取消 / 删除 / 运行计数。
+package task
+
+import (
+	"errors"
+
+	"github.com/gin-gonic/gin"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+
+	"cnb.cool/liumou.site/GoPanel/internal/response"
+	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
+)
+
+// Handler 任务中心路由处理器
+type Handler struct {
+	svc *tasksvc.Service
+}
+
+// New 创建处理器
+func New(svc *tasksvc.Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// Register 注册路由（需登录）
+func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(``, h.List)
+	g.GET(`running-count`, h.RunningCount)
+	g.GET(`/:id`, h.Get)
+	g.POST(`/:id/cancel`, h.Cancel)
+	g.DELETE(`/:id`, h.Delete)
+}
+
+// taskParam 读取路径中的任务 ID
+func taskParam(c *gin.Context) (string, bool) {
+	id := c.Param("id")
+	if id == `` {
+		response.BadRequest(c, "参数错误")
+		return ``, false
+	}
+	return id, true
+}
+
+// taskError 任务域错误统一提示
+func taskError(err error) string {
+	if errors.Is(err, berrors.ErrNotFound) {
+		return `任务不存在，请刷新后重试`
+	}
+	if errors.Is(err, tasksvc.ErrTaskRunning) {
+		return err.Error()
+	}
+	return err.Error()
+}
+
+// List 分页查询任务列表。
+//
+// @Summary 任务中心列表
+// @Description 分页查询后台任务（不含日志正文，详情接口返回日志）
+// @Tags task
+// @Produce json
+// @Param type query string false "任务分组（app / upgrade）"
+// @Param status query string false "状态筛选（running / success / failed / canceled）"
+// @Param keyword query string false "任务名关键字"
+// @Param page query int false "页码"
+// @Param size query int false "每页数量"
+// @Success 200 {object} response.ListEnvelope "操作成功"
+// @Router /tasks [get]
+func (h *Handler) List(c *gin.Context) {
+	query := &taskdata.QueryRequest{
+		Type:    c.Query("type"),
+		Status:  c.Query("status"),
+		Keyword: c.Query("keyword"),
+	}
+	query.ParsePage(c.Query("page"), c.Query("size"))
+	rows, total, err := h.svc.List(query)
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询任务列表失败")
+		return
+	}
+	response.List(c, &response.ListParams{List: rows, Total: total, Page: query.Page, Size: query.Size})
+}
+
+// Get 任务详情（含日志）。
+//
+// @Summary 任务详情
+// @Description 按 ID 查询任务详情与过程日志（前端轮询此接口展示实时进度）
+// @Tags task
+// @Produce json
+// @Param id path string true "任务ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 404 {object} response.Body "任务不存在"
+// @Router /tasks/{id} [get]
+func (h *Handler) Get(c *gin.Context) {
+	id, ok := taskParam(c)
+	if !ok {
+		return
+	}
+	m, err := h.svc.Get(id)
+	if err != nil {
+		response.NotFound(c, taskError(err))
+		return
+	}
+	response.OK(c, m)
+}
+
+// Cancel 取消运行中的任务。
+//
+// @Summary 取消任务
+// @Description 取消运行中的任务（在步骤边界生效）
+// @Tags task
+// @Produce json
+// @Param id path string true "任务ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /tasks/{id}/cancel [post]
+func (h *Handler) Cancel(c *gin.Context) {
+	id, ok := taskParam(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.Cancel(id); err != nil {
+		response.BadRequest(c, taskError(err))
+		return
+	}
+	response.OK(c, nil)
+}
+
+// Delete 删除任务记录。
+//
+// @Summary 删除任务记录
+// @Description 删除已结束的任务记录（运行中不可删除）
+// @Tags task
+// @Produce json
+// @Param id path string true "任务ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /tasks/{id} [delete]
+func (h *Handler) Delete(c *gin.Context) {
+	id, ok := taskParam(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.Delete(id); err != nil {
+		response.BadRequest(c, taskError(err))
+		return
+	}
+	response.OK(c, nil)
+}
+
+// RunningCount 运行中的任务数。
+//
+// @Summary 运行中任务数
+// @Description 统计运行中的任务数（角标展示）
+// @Tags task
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /tasks/running-count [get]
+func (h *Handler) RunningCount(c *gin.Context) {
+	count, err := h.svc.RunningCount()
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "查询运行中任务数失败")
+		return
+	}
+	response.OK(c, gin.H{"count": count})
+}

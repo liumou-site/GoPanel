@@ -110,6 +110,14 @@ func (s *Service) autoCheckOnce() {
 	s.lastAuto = &info
 	s.autoCheckedAt = time.Now().Unix()
 	s.mu.Unlock()
+	// 发现新版本 / 新构建时推送站内通知（与手动检查共用去重标记）
+	s.NotifyCheck(info)
+}
+
+// NotifyCheck 检查结果接入站内通知：发现新版本 / 新构建且未通知过时推送。
+// 手动检查（仪表盘 / 升级页）与自动检查共用同一段去重标记，同一版本只
+// 通知一次，避免重复打扰。
+func (s *Service) NotifyCheck(info upgradedata.Info) {
 	if !info.HasUpdate || info.Ignored || info.Message == `` {
 		return
 	}
@@ -130,7 +138,7 @@ func (s *Service) autoCheckOnce() {
 	s.mu.Lock()
 	s.notified = state
 	s.mu.Unlock()
-	logger.UpgradeInfo(`自动检查发现更新，已推送站内消息`,
+	logger.UpgradeInfo(`检查发现更新，已推送站内消息`,
 		zap.String(`channel`, info.Channel), zap.String(`key`, key))
 }
 

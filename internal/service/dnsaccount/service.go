@@ -121,8 +121,8 @@ func Providers() []*dnsaccountdata.ProviderView {
 		{
 			Value: dnsaccountdata.ProviderDNSPod, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderDNSPod),
 			NeedAccessKey: true, NeedSecret: true,
-			AccessKeyHint: `DNSPod Token 的 ID（或腾讯云 SecretId）`,
-			SecretHint:    `DNSPod Token（或腾讯云 SecretKey）`,
+			AccessKeyHint: `腾讯云 SecretId（AKID 开头）或 DNSPod Token 的 ID`,
+			SecretHint:    `腾讯云 SecretKey 或 DNSPod Token`,
 		},
 		{
 			Value: dnsaccountdata.ProviderCloudflare, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderCloudflare),

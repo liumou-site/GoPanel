@@ -7,7 +7,7 @@
  * - root 登录权限：PermitRootLogin 三档切换
  * - 登录白名单：AllowUsers / DenyUsers
  *
- * 容器部署时挂载宿主机根目录（NGING_HOST_ROOT=/host）即可直接管理宿主机 SSH。
+ * 面板以二进制形式直接运行在宿主机上（root），页面管理的即本机 SSH。
  */
 import { Alert, Card, Tabs } from "antd";
 import PageTitle from "@/components/PageTitle";
@@ -31,15 +31,6 @@ export default function ManagerSSH() {
         title="SSH 管理"
         subTitle="宿主机终端、密钥、SSH 守护、登录日志、root 登录权限与登录白名单"
       />
-      {ssh.env && !ssh.env.manage_host && ssh.env.in_container && (
-        <Alert
-          type="warning"
-          showIcon
-          className="ssh-alert"
-          message="容器未挂载宿主机根目录，当前只能查看容器内 SSH 状态"
-          description="如需管理宿主机 SSH，请挂载宿主机根目录并设置 GOPANEL_HOST_ROOT=/host，同时挂载 /var/log 以读取登录日志；也可改为直接在宿主机上安装面板。"
-        />
-      )}
       {ssh.env?.hint && (
         <Alert
           type="info"

@@ -1,0 +1,36 @@
+/** 任务中心类型（对应后端 /tasks 路由与 internal/model/task） */
+
+export type TaskStatus = "running" | "success" | "failed" | "canceled";
+
+/** 任务条目 */
+export interface TaskItem {
+  /** 任务 ID（UUID） */
+  id: string;
+  /** 任务分组：app / upgrade */
+  type: string;
+  /** 操作：install / upgrade / … */
+  operate: string;
+  /** 关联资源 ID */
+  resource_id: number;
+  /** 显示名，如「安装 [nginx]」 */
+  name: string;
+  /** 状态：running / success / failed / canceled */
+  status: TaskStatus;
+  /** 当前步骤名 */
+  current_step: string;
+  /** 进度 0-100 */
+  progress: number;
+  /** 失败原因 */
+  error_msg: string;
+  /** 过程日志（详情接口返回；列表为空） */
+  logs?: string;
+  /** 创建时间（Unix 秒） */
+  created: number;
+  /** 最近更新（Unix 秒） */
+  updated: number;
+}
+
+export interface TaskListResult {
+  list: TaskItem[];
+  total: number;
+}

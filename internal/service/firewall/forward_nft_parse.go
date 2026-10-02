@@ -12,6 +12,11 @@ import (
 func (b *fwdNftables) List() ([]*firewalldata.PortForward, error) {
 	out, err := b.runner.Output(`nft`, `-a`, `list`, `table`, fwdNftFamily, fwdNftTable)
 	if err != nil {
+		// 表不存在（未初始化或已被外部清空）视为空列表，不报错；
+		// 其余错误（如权限不足）照常上报。
+		if strings.Contains(err.Error(), `No such file or directory`) {
+			return []*firewalldata.PortForward{}, nil
+		}
 		return nil, err
 	}
 	list := make([]*firewalldata.PortForward, 0, 8)

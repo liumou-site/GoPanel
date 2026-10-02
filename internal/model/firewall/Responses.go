@@ -68,14 +68,10 @@ type Permission struct {
 	Hint        string `json:"hint"`          // 如何补齐权限
 }
 
-// Environment 防火墙执行环境（容器/宿主机差异提示）。
+// Environment 防火墙执行环境。
 type Environment struct {
-	HostRoot    string `json:"host_root"`    // 宿主机根目录挂载点（空=直接管理本机）
-	InContainer bool   `json:"in_container"` // 是否在容器内
-	HostKernel  bool   `json:"host_kernel"`  // 是否已直接处于宿主机内核命名空间（共享 pid+net）
-	ManageHost  bool   `json:"manage_host"`  // 命令是否作用于宿主机（宿主机直连或已挂载宿主机）
-	Hostname    string `json:"hostname"`     // 当前主机名
-	Hint        string `json:"hint"`         // 部署提示（仅在需要额外配置时给出）
+	Hostname string `json:"hostname"` // 当前主机名
+	Hint     string `json:"hint"`     // 部署提示（仅在需要额外配置时给出）
 }
 
 // BackendOption 防火墙实现选项（下拉展示）。

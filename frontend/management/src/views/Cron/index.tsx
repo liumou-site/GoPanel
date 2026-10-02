@@ -1,13 +1,12 @@
 /**
- * 系统定时任务管理页（仅宿主机安装的面板可用）
+ * 系统定时任务管理页
  *
  * 管理范围：用户 crontab（/var/spool/cron*）、/etc/crontab、/etc/cron.d/*。
- * 支持新增、编辑、启用/禁用（行首注释）与删除；容器部署时显示不可用提示。
+ * 支持新增、编辑、启用/禁用（行首注释）与删除。
  */
 import { useCallback, useEffect, useState } from "react";
 import PageTitle from "@/components/PageTitle";
 import {
-  Alert,
   Button,
   Card,
   Empty,
@@ -239,23 +238,6 @@ export default function ManagerCron() {
       ),
     },
   ];
-
-  if (result && !result.available) {
-    return (
-      <div>
-        <PageTitle
-          title="定时任务"
-          subTitle="管理系统定时任务（用户 crontab / /etc/crontab / /etc/cron.d）"
-        />
-        <Alert
-          type="info"
-          showIcon
-          message="定时任务管理仅宿主机安装的面板可用"
-          description="当前为容器部署，无法管理宿主机 crontab。请使用宿主机方式安装面板。"
-        />
-      </div>
-    );
-  }
 
   return (
     <div>

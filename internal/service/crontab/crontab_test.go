@@ -108,10 +108,3 @@ func TestSourcePathAndNames(t *testing.T) {
 		t.Fatal("/etc/crontab 类型判定异常")
 	}
 }
-
-func TestAvailableGating(t *testing.T) {
-	// 二进制宿主机安装：定时任务管理始终可用
-	if !Available() {
-		t.Fatal("二进制宿主机安装下定时任务管理应始终可用")
-	}
-}

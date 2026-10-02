@@ -17,7 +17,7 @@ export default function PortAlerts({ data }: PortAlertsProps) {
           showIcon
           className="pm-alert"
           message={data.collect_msg || "未采集到监听端口信息"}
-          description="如需读取进程信息，请确保面板以 root 运行；容器部署时请挂载宿主机根目录（/:/host:ro,rslave）并设置 NGING_HOST_ROOT=/host"
+          description="如需读取进程信息，请确保面板以 root 运行"
         />
       )}
       {data.firewall && !data.firewall.enabled && (

@@ -1,0 +1,194 @@
+// task_runner.go 任务执行器：步骤推进、进度折算、日志追加落库与终态回写。
+package task
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"github.com/google/uuid"
+	"go.uber.org/zap"
+)
+
+// 日志与刷新节流参数
+const (
+	// maxLogLines 任务日志上限（行），超出丢最旧
+	maxLogLines = 400
+	// logFlushInterval 日志落库节流间隔（步骤边界必定落库）
+	logFlushInterval = time.Second
+)
+
+// StepFunc 步骤执行函数（ctx 取消 / r.Logf 记录过程输出）
+type StepFunc func(ctx context.Context, r *Runner) error
+
+// Step 任务步骤
+type Step struct {
+	Name string   // 步骤名（进度展示）
+	Fn   StepFunc // 执行逻辑
+}
+
+// StartOptions 任务创建参数
+type StartOptions struct {
+	Type       string // 分组（taskdata.TypeApp 等）
+	Operate    string // 操作（taskdata.OperateInstall 等）
+	Name       string // 显示名，如「安装 [nginx]」
+	ResourceId uint   // 关联资源 ID（防重入粒度，0 表示不防重入）
+}
+
+// Runner 任务执行器
+type Runner struct {
+	mu     sync.Mutex
+	data   taskdata.Task
+	steps  []Step
+	logs   []string
+	ctx    context.Context
+	cancel context.CancelFunc
+	repo   taskRepoInterface
+	unreg  func()
+	flush  time.Time // 上次日志落库时间
+	done   bool      // 是否已写入终态（防取消与完成竞态）
+}
+
+// taskRepoInterface 仓储能力集（便于测试替换）
+type taskRepoInterface interface {
+	Create(m *taskdata.Task) error
+	Update(m *taskdata.Task) error
+	GetBy(id string) (*taskdata.Task, error)
+	List(query *taskdata.QueryRequest) ([]*taskdata.Task, int64, error)
+	Delete(id string) error
+	CountRunning() (int64, error)
+	HasRunningByResource(typ string, resourceID uint) (bool, error)
+	MarkRunningFailed(reason string) (int64, error)
+}
+
+// taskRepo 任务仓储单例
+var taskRepo = func() taskRepoInterface { return taskRepoSingleton }
+
+// Start 创建任务行并异步执行，立即返回任务 ID
+func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step) string {
+	ctx, cancel := context.WithCancel(context.Background())
+	id := uuid.NewString()
+	r := &Runner{
+		data: taskdata.Task{
+			Id:         id,
+			Type:       opt.Type,
+			Operate:    opt.Operate,
+			ResourceId: opt.ResourceId,
+			Name:       opt.Name,
+			Status:     taskdata.StatusRunning,
+		},
+		steps:  steps,
+		ctx:    ctx,
+		cancel: cancel,
+		repo:   repo,
+	}
+	if err := repo.Create(&r.data); err != nil {
+		cancel()
+		logger.Error(`任务落库失败`, zap.String(`name`, opt.Name), zap.Error(err))
+		return ``
+	}
+	r.unreg = s.registerCancel(id, cancel)
+	go r.run()
+	return id
+}
+
+// Logf 追加一条过程日志（自动带时间前缀；节流落库）
+func (r *Runner) Logf(format string, args ...any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	line := time.Now().Format(`15:04:05 `) + fmt.Sprintf(format, args...)
+	r.logs = append(r.logs, line)
+	if len(r.logs) > maxLogLines {
+		r.logs = r.logs[len(r.logs)-maxLogLines:]
+	}
+	if time.Since(r.flush) >= logFlushInterval {
+		r.flushLocked()
+	}
+}
+
+// joinLogs 拼接日志缓冲
+func (r *Runner) joinLogs() string {
+	return strings.Join(r.logs, "\n")
+}
+
+// flushLocked 把当前状态与日志写回数据库（调用方持锁）
+func (r *Runner) flushLocked() {
+	r.flush = time.Now()
+	r.data.Logs = r.joinLogs()
+	if err := r.repo.Update(&r.data); err != nil {
+		logger.Warn(`任务状态落库失败`, zap.String(`id`, r.data.Id), zap.Error(err))
+	}
+}
+
+// persist 落库（外部入口，自动加锁）
+func (r *Runner) persist() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.flushLocked()
+}
+
+// run 顺序执行全部步骤（goroutine 入口）
+func (r *Runner) run() {
+	defer r.unreg()
+	total := len(r.steps)
+	for i, step := range r.steps {
+		// 取消检查：在步骤边界生效
+		if r.ctx.Err() != nil {
+			r.finish(taskdata.StatusCanceled, `任务已取消`)
+			return
+		}
+		r.mu.Lock()
+		r.data.CurrentStep = step.Name
+		r.data.Progress = i * 100 / total
+		r.mu.Unlock()
+		r.Logf(`▶ 开始：%s`, step.Name)
+		r.persist()
+		if err := step.Fn(r.ctx, r); err != nil {
+			r.finish(taskdata.StatusFailed, err.Error())
+			return
+		}
+		r.Logf(`✔ 完成：%s`, step.Name)
+	}
+	r.mu.Lock()
+	r.data.Progress = 100
+	r.data.CurrentStep = `全部完成`
+	r.mu.Unlock()
+	r.finish(taskdata.StatusSuccess, ``)
+}
+
+// finish 写入终态并推送通知（幂等：取消与完成竞态时以先到者为准）
+func (r *Runner) finish(status, msg string) {
+	r.mu.Lock()
+	if r.done {
+		r.mu.Unlock()
+		return
+	}
+	r.done = true
+	r.data.Status = status
+	if msg != `` {
+		r.data.ErrorMsg = msg
+	}
+	if status == taskdata.StatusSuccess {
+		r.data.Progress = 100
+	}
+	r.flushLocked()
+	r.mu.Unlock()
+
+	publishTaskNotify(&r.data)
+	log := logger.Info
+	switch status {
+	case taskdata.StatusFailed:
+		log = logger.Error
+	case taskdata.StatusCanceled:
+		log = logger.Warn
+	}
+	log(`后台任务结束`,
+		zap.String(`id`, r.data.Id), zap.String(`name`, r.data.Name),
+		zap.String(`status`, status), zap.String(`error`, msg))
+}

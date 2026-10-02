@@ -1,4 +1,4 @@
-// Package cron 系统定时任务管理域 gin 路由处理（仅宿主机安装可用）。
+// Package cron 系统定时任务管理域 gin 路由处理。
 package cron
 
 import (
@@ -36,7 +36,7 @@ func jobID(c *gin.Context) string {
 // List 定时任务列表。
 //
 // @Summary 定时任务列表
-// @Description 返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件；available 仅在非 Linux root 环境为 false
+// @Description 返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件
 // @Tags cron
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -54,7 +54,7 @@ func (h *Handler) List(c *gin.Context) {
 // @Produce json
 // @Param body body crontabsvc.CreateRequest true "任务参数"
 // @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误或环境不支持"
+// @Failure 400 {object} response.Body "参数错误"
 // @Router /cron/job [post]
 func (h *Handler) Create(c *gin.Context) {
 	var req crontabsvc.CreateRequest
@@ -66,7 +66,7 @@ func (h *Handler) Create(c *gin.Context) {
 	switch {
 	case err == nil:
 		response.OK(c, job)
-	case errors.Is(err, crontabsvc.ErrUnavailable), errors.Is(err, crontabsvc.ErrInvalidInput):
+	case errors.Is(err, crontabsvc.ErrInvalidInput):
 		response.BadRequest(c, err.Error())
 	default:
 		response.ServerError(c, "新增定时任务失败: "+err.Error())
@@ -95,7 +95,7 @@ func (h *Handler) Update(c *gin.Context) {
 	switch {
 	case err == nil:
 		response.OK(c, job)
-	case errors.Is(err, crontabsvc.ErrUnavailable), errors.Is(err, crontabsvc.ErrInvalidInput),
+	case errors.Is(err, crontabsvc.ErrInvalidInput),
 		errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:
@@ -113,7 +113,7 @@ func (h *Handler) Update(c *gin.Context) {
 // @Param id query string true "任务标识（列表返回的 id）"
 // @Param body body crontabsvc.UpdateRequest false "仅需 enabled 字段"
 // @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "任务不存在或环境不支持"
+// @Failure 400 {object} response.Body "任务不存在"
 // @Router /cron/job/toggle [post]
 func (h *Handler) Toggle(c *gin.Context) {
 	var req crontabsvc.UpdateRequest
@@ -122,7 +122,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 	switch {
 	case err == nil:
 		response.OK(c, job)
-	case errors.Is(err, crontabsvc.ErrUnavailable), errors.Is(err, crontabsvc.ErrNotFound):
+	case errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:
 		response.ServerError(c, "更新定时任务状态失败: "+err.Error())
@@ -137,14 +137,14 @@ func (h *Handler) Toggle(c *gin.Context) {
 // @Produce json
 // @Param id query string true "任务标识（列表返回的 id）"
 // @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "任务不存在或环境不支持"
+// @Failure 400 {object} response.Body "任务不存在"
 // @Router /cron/job [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	err := crontabsvc.Svc.Delete(jobID(c))
 	switch {
 	case err == nil:
 		response.OK(c, nil)
-	case errors.Is(err, crontabsvc.ErrUnavailable), errors.Is(err, crontabsvc.ErrNotFound):
+	case errors.Is(err, crontabsvc.ErrNotFound):
 		response.BadRequest(c, err.Error())
 	default:
 		response.ServerError(c, "删除定时任务失败: "+err.Error())

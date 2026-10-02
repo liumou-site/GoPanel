@@ -28,9 +28,7 @@ export default function ManagerAbout() {
   }, []);
 
   const methodLabel = (m?: string) =>
-    ({ binary: "二进制替换", docker: "容器镜像", manual: "手动升级" })[
-      m || ""
-    ] || "--";
+    ({ binary: "二进制替换", manual: "手动升级" })[m || ""] || "--";
 
   const items = info
     ? [
@@ -49,11 +47,6 @@ export default function ManagerAbout() {
           children: methodLabel(info.upgrade_method),
         },
         {
-          key: "container",
-          label: "运行环境",
-          children: info.in_container ? "容器内" : "宿主机",
-        },
-        {
           key: "target",
           label: "安装路径",
           children: info.target_path || "--",
@@ -63,7 +56,7 @@ export default function ManagerAbout() {
 
   return (
     <div>
-      <PageTitle title="关于系统" subTitle="查看面板项目信息与运行环境" />
+      <PageTitle title="关于系统" subTitle="查看面板项目信息" />
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
         <Card loading={loading}>
           {info ? (

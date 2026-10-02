@@ -1,7 +1,8 @@
 // provider_namesilo.go NameSilo DNS 适配器。
 //
-// NameSilo 使用单一 API Key（无 AK/SK 概念），接口为
-// /api/dnsAddRecord 与 /api/dnsDeleteRecord，以 XML 返回结果。
+// NameSilo 未提供官方 Go SDK，保留对官方 REST API 的最小实现：
+// 单一 API Key（无 AK/SK 概念），接口为 /api/dnsAddRecord 与
+// /api/dnsDeleteRecord，以 XML 返回结果。
 package acme
 
 import (

@@ -81,25 +81,6 @@ func inspectContainer(ctx context.Context, cli *client.Client, ref string) (*con
 	return &res.Container, nil
 }
 
-// selfContainerName 当前面板自身容器名（读取 /etc/hostname 失败时返回空串）。
-func (s *Service) selfContainerName() string {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return ``
-	}
-	hostname, err := readSelfHostname()
-	if err != nil || hostname == `` {
-		return ``
-	}
-	res, err := cli.ContainerInspect(ctx, hostname, client.ContainerInspectOptions{})
-	if err != nil {
-		return ``
-	}
-	return strings.TrimPrefix(res.Container.Name, `/`)
-}
-
 // writeZipFile 写入一个 zip 条目。
 func writeZipFile(zw *zip.Writer, name string, content []byte) error {
 	w, err := zw.Create(name)

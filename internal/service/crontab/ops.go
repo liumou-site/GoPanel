@@ -57,10 +57,7 @@ func Sources() []*CronSource {
 
 // List 列出全部定时任务（环境变量行跳过，普通注释行作为紧邻任务的备注）
 func (s *Service) List() *CronListResult {
-	result := &CronListResult{Available: Available(), Jobs: []*CronJob{}, Sources: []*CronSource{}}
-	if !result.Available {
-		return result
-	}
+	result := &CronListResult{Jobs: []*CronJob{}, Sources: []*CronSource{}}
 	result.Sources = Sources()
 	for _, source := range result.Sources {
 		if !source.Exists {

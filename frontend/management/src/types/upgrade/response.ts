@@ -1,5 +1,5 @@
 /** 更新方式 */
-export type UpgradeMethod = "binary" | "docker" | "manual";
+export type UpgradeMethod = "binary" | "manual";
 
 /** 更新通道：stable 只检测正式发布版本 / dev 包含预发布版本 */
 export type UpgradeChannel = "stable" | "dev";
@@ -110,8 +110,6 @@ export interface AboutInfo {
   release_url: string;
   /** 下行数据：升级方式 */
   upgrade_method: UpgradeMethod;
-  /** 下行数据：是否运行在容器内 */
-  in_container: boolean;
   /** 下行数据：安装路径 */
   target_path: string;
   /** 下行数据：是否可重启 */

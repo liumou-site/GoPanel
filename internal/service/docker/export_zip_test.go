@@ -102,7 +102,7 @@ func TestManifestContainsSummary(t *testing.T) {
 		Count:       5,
 		Files:       []string{"b-compose.yml", "a-compose.yml", "compose/shop/docker-compose.yml"},
 		Projects:    []ComposeProjectStat{{Project: "shop", Count: 3, Files: []string{"compose/shop/docker-compose.yml"}}},
-		Skipped:     []string{"gopanel（当前面板自身容器）"},
+		Skipped:     []string{"web（读取配置失败: context deadline exceeded）"},
 		Warnings:    []string{"[web] 绑定挂载 /srv 保留宿主机绝对路径"},
 	}
 	text := manifest(result)
@@ -113,7 +113,7 @@ func TestManifestContainsSummary(t *testing.T) {
 		"a-compose.yml",
 		"## 编排项目（原始 yml，未改写）",
 		"`shop`（3 个容器）",
-		"gopanel（当前面板自身容器）",
+		"web（读取配置失败: context deadline exceeded）",
 		"绑定挂载 /srv",
 	} {
 		if !strings.Contains(text, want) {

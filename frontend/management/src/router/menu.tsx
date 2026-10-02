@@ -25,7 +25,6 @@ export const menuTree: MenuNode[] = [
     children: [
       { path: "/manager/upstream", title: "上游管理" },
       { path: "/manager/proxy", title: "网站管理" },
-      { path: "/manager/services", title: "服务管理" },
       { path: "/manager/dns/accounts", title: "DNS 账号" },
       { path: "/manager/dns", title: "DNS 解析记录" },
       { path: "/manager/certificate", title: "SSL 证书" },
@@ -46,6 +45,7 @@ export const menuTree: MenuNode[] = [
     title: "安全防护",
     children: [
       { path: "/manager/safe_entry", title: "安全入口" },
+      { path: "/manager/host_allowlist", title: "访问白名单" },
       { path: "/manager/cors", title: "跨域设置" },
       { path: "/manager/ip_whitelist", title: "IP 白名单" },
       { path: "/manager/ip_blacklist", title: "IP 黑名单" },
@@ -58,6 +58,7 @@ export const menuTree: MenuNode[] = [
     children: [
       { path: "/manager/hostnodes", title: "主机节点" },
       { path: "/manager/port", title: "端口监控" },
+      { path: "/manager/services", title: "服务管理" },
       { path: "/manager/cron", title: "定时任务" },
       { path: "/manager/ssh", title: "SSH 管理" },
       { path: "/manager/bastion", title: "堡垒机" },
@@ -67,6 +68,7 @@ export const menuTree: MenuNode[] = [
     path: "/system",
     title: "系统管理",
     children: [
+      { path: "/manager/tasks", title: "任务中心" },
       { path: "/manager/settings", title: "系统设置" },
       { path: "/manager/upgrade", title: "软件升级" },
       { path: "/manager/about", title: "关于系统" },

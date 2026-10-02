@@ -13,6 +13,11 @@ import (
 func (b *fwdIptables) List() ([]*firewalldata.PortForward, error) {
 	out, err := b.runner.Output(`iptables`, `-t`, `nat`, `-S`, fwdIptChain)
 	if err != nil {
+		// 链不存在（未初始化或已被外部清空）视为空列表，不报错；
+		// 其余错误（如权限不足）照常上报，让前端看到真实原因。
+		if strings.Contains(err.Error(), `No chain/target/match by that name`) {
+			return []*firewalldata.PortForward{}, nil
+		}
 		return nil, err
 	}
 	list := make([]*firewalldata.PortForward, 0, 8)
@@ -36,7 +41,8 @@ func parseFwdIptLine(line string) *firewalldata.PortForward {
 		InIface: fieldAfter(line, `-i`),
 	}
 	if c := segmentBetween(line, `--comment `, ` -j `); c != `` {
-		_, f.Remark = parseForwardComment(strings.TrimSpace(c))
+		// iptables -S 对含空格/特殊字符的 comment 会加双引号包裹，先去掉
+		_, f.Remark = parseForwardComment(strings.Trim(strings.TrimSpace(c), `"`))
 	}
 	switch {
 	case strings.Contains(line, `-j DNAT --to-destination `):

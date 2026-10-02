@@ -55,7 +55,7 @@ func (s *Service) ExportCompose(ref string) (*ExportResult, error) {
 //
 // 同属一个 compose 项目的容器合并为一个目录（原始 yml + .env），
 // 非编排来源的容器仍按「每容器一份 YAML」输出；另附 README.md 清单。
-func (s *Service) ExportAllCompose(excludeHostSelf bool) (*FullExportResult, error) {
+func (s *Service) ExportAllCompose() (*FullExportResult, error) {
 	ctx, cancel := withTimeout(exportTimeout)
 	defer cancel()
 	cli, err := s.Client()
@@ -70,10 +70,6 @@ func (s *Service) ExportAllCompose(excludeHostSelf bool) (*FullExportResult, err
 	if len(list.Items) == 0 {
 		return nil, ErrNoContainers
 	}
-	self := ``
-	if excludeHostSelf {
-		self = s.selfContainerName()
-	}
 	result := &FullExportResult{GeneratedAt: time.Now()}
 	// 先按项目分组：来自同一 compose 项目的容器一起导出原文，避免逐容器重复。
 	groups := map[string][]*container.InspectResponse{}
@@ -81,10 +77,6 @@ func (s *Service) ExportAllCompose(excludeHostSelf bool) (*FullExportResult, err
 	for i := range list.Items {
 		item := &list.Items[i]
 		name := containerName(item.Names, item.ID)
-		if excludeHostSelf && self != `` && name == self {
-			result.Skipped = append(result.Skipped, name+`（当前面板自身容器）`)
-			continue
-		}
 		inspect, err := inspectContainer(ctx, cli, item.ID)
 		if err != nil {
 			result.Skipped = append(result.Skipped,

@@ -12,7 +12,7 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
 )
 
-// Info 构建期注入的信息（由镜像构建的 ldflags -X 写入，见 Dockerfile.backend）。
+// Info 构建期注入的信息（由构建脚本通过 ldflags -X 写入）。
 // 必须是变量（不能是常量）才能被 -X 覆盖；包路径为
 // cnb.cool/liumou.site/GoPanel/internal/bootstrap.build。
 type Info struct {

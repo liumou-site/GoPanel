@@ -10,7 +10,8 @@
 import { Button, Drawer, Space, Steps } from "antd";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
-import { STEP_COMPOSE, STEP_PARAMS } from "@/hooks/installSteps";
+import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
+import InstallProgress from "./InstallProgress";
 import InstallComposeStep from "./InstallComposeStep";
 import InstallParamsStep from "./InstallParamsStep";
 
@@ -60,6 +61,9 @@ export default function InstallDrawer({
     handlePreview,
     handleBackStep,
     handleApply,
+    taskId,
+    handleTaskSuccess,
+    handleTaskFail,
   } = drawer;
 
   return (
@@ -71,7 +75,7 @@ export default function InstallDrawer({
       destroyOnHidden
       extra={
         <Space>
-          {step === STEP_PARAMS ? (
+          {step === STEP_PROGRESS ? null : step === STEP_PARAMS ? (
             <Button loading={planning} onClick={handlePreview}>
               预览编排并下一步
             </Button>
@@ -95,6 +99,7 @@ export default function InstallDrawer({
             items={[
               { title: "配置参数", description: "填写并预览编排" },
               { title: "确认编排", description: "可编辑 yml 后安装" },
+              { title: "安装进度", description: "后台执行，实时日志" },
             ]}
           />
           {/* 两步均保持挂载（display 切换）：表单在第 2 步仍可取值提交，
@@ -118,6 +123,15 @@ export default function InstallDrawer({
               extraEnvRows={extraEnvRows}
               onExtraEnvRowsChange={setExtraEnvRows}
             />
+          </div>
+          <div style={{ display: step === STEP_PROGRESS ? undefined : "none" }}>
+            {taskId && (
+              <InstallProgress
+                taskId={taskId}
+                onSuccess={handleTaskSuccess}
+                onFail={handleTaskFail}
+              />
+            )}
           </div>
           <div style={{ display: step === STEP_COMPOSE ? undefined : "none" }}>
             <InstallComposeStep

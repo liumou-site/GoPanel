@@ -127,9 +127,7 @@ func (s *Service) NativeBinaryPath(name string) string {
 // Environment 返回执行环境信息
 func (s *Service) Environment() *servicemgrdata.Environment {
 	info := &servicemgrdata.Environment{
-		HostRoot:    ``,
-		InContainer: false,
-		Systemd:     s.hasSystemd(),
+		Systemd: s.hasSystemd(),
 	}
 	var hints []string
 	if !info.Systemd {

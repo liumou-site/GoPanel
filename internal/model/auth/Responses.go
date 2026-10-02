@@ -46,13 +46,12 @@ type EntryResponse struct {
 
 // SafeEntryGuideDeploy 安全入口引导页的部署方式信息。
 type SafeEntryGuideDeploy struct {
-	Kind        string `json:"kind"`        // 部署方式标识
-	Label       string `json:"label"`       // 部署方式展示名
-	BinaryName  string `json:"binaryName"`  // 面板二进制文件名
-	BinaryPath  string `json:"binaryPath"`  // 面板二进制路径
-	WorkDir     string `json:"workDir"`     // 面板工作目录
-	ConfigFile  string `json:"configFile"`  // 面板配置文件路径
-	InContainer bool   `json:"inContainer"` // 是否运行在容器中
+	Kind       string `json:"kind"`       // 部署方式标识
+	Label      string `json:"label"`      // 部署方式展示名
+	BinaryName string `json:"binaryName"` // 面板二进制文件名
+	BinaryPath string `json:"binaryPath"` // 面板二进制路径
+	WorkDir    string `json:"workDir"`    // 面板工作目录
+	ConfigFile string `json:"configFile"` // 面板配置文件路径
 }
 
 // SafeEntryGuideStep 安全入口引导页的操作步骤。

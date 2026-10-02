@@ -28,8 +28,6 @@ export interface HostEnvironment {
   default_nic: string;
   /** 下行数据：本机网卡地址列表 */
   local_ips: NICAddress[];
-  /** 下行数据：是否在容器内 */
-  in_container: boolean;
   /** 下行数据：开机时间（Unix 秒） */
   boot_time: number;
   /** 下行数据：系统运行时长（秒） */

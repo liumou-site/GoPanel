@@ -65,7 +65,7 @@ export default function LoginLogTab() {
           showIcon
           className="ssh-alert"
           message="未读取到 SSH 日志文件"
-          description="容器部署请挂载宿主机 /var/log（如 -v /var/log:/host/var/log:ro）并设置 NGING_HOST_ROOT=/host；部分系统需要 root 权限才能读取 auth.log。"
+          description="部分系统需要 root 权限才能读取 auth.log；面板以 root 运行时应能正常读取，请检查 sshd 是否已开启登录日志。"
         />
       )}
       <Card size="small" className="ssh-tabs-card">

@@ -106,8 +106,8 @@ export interface SafeEntryGuideStep {
 }
 
 export interface SafeEntryGuideDeploy {
-  /** 下行数据：部署方式 docker / systemd / binary */
-  kind: "docker" | "systemd" | "binary";
+  /** 下行数据：部署方式 binary */
+  kind: "binary";
   /** 下行数据：展示标签 */
   label: string;
   /** 下行数据：二进制文件名 */
@@ -118,8 +118,6 @@ export interface SafeEntryGuideDeploy {
   workDir: string;
   /** 下行数据：配置文件路径 */
   configFile: string;
-  /** 下行数据：是否运行在容器内 */
-  inContainer: boolean;
 }
 
 export interface SafeEntryGuide {

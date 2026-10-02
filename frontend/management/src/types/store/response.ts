@@ -190,6 +190,8 @@ export interface StorePlanResult {
 }
 
 export interface StoreApplyResult {
+  /** 下行数据：后台安装任务 ID（execute=true 时返回；前端轮询 /tasks/{id} 展示进度） */
+  task_id?: string;
   /** 下行数据：应用标识 */
   ident: string;
   /** 下行数据：版本号 */

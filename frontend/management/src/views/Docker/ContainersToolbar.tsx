@@ -1,6 +1,6 @@
 /** Docker 容器标签页 — 筛选栏 + 导出操作 */
 import { useState } from "react";
-import { Button, Checkbox, Input, Modal, Select, Space, message } from "antd";
+import { Button, Input, Modal, Select, Space, message } from "antd";
 import {
   DownloadOutlined,
   FileZipOutlined,
@@ -51,13 +51,12 @@ export default function ContainersToolbar({
   onToggleAll,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
-  const [excludeSelf, setExcludeSelf] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const handleExportAll = async () => {
     setExporting(true);
     try {
-      const blob = await exportAllDockerContainers(excludeSelf);
+      const blob = await exportAllDockerContainers();
       downloadBlob(blob, stampName("gopanel-containers", "zip"));
       message.success("全量导出完成");
       setExportOpen(false);
@@ -115,12 +114,6 @@ export default function ContainersToolbar({
           其余容器逐份反推 compose YAML；包内附 README
           清单说明需人工确认的挂载与网络。
         </p>
-        <Checkbox
-          checked={excludeSelf}
-          onChange={(e) => setExcludeSelf(e.target.checked)}
-        >
-          跳过当前 GoPanel 面板自身容器
-        </Checkbox>
       </Modal>
       <span className="docker-export-hint">
         <DownloadOutlined /> 表格行内「导出 YAML」先预览内容，可一键复制或下载

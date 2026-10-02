@@ -70,13 +70,12 @@ func (h *Handler) SafeEntryGuide(c *gin.Context) {
 		Title:       `管理入口已受保护`,
 		Description: `该端口已启用安全入口：登录页不再从根路径进入，因此直接访问端口会看到本提示。`,
 		Deploy: authdata.SafeEntryGuideDeploy{
-			Kind:        `binary`,
-			Label:       `二进制部署`,
-			BinaryName:  `GoPanel`,
-			BinaryPath:  `/opt/gopanel/GoPanel`,
-			WorkDir:     `/opt/gopanel`,
-			ConfigFile:  `/etc/gopanel/config.toml`,
-			InContainer: false,
+			Kind:       `binary`,
+			Label:      `二进制部署`,
+			BinaryName: `GoPanel`,
+			BinaryPath: `/opt/gopanel/GoPanel`,
+			WorkDir:    `/opt/gopanel`,
+			ConfigFile: `/etc/gopanel/config.toml`,
 		},
 		Steps: []authdata.SafeEntryGuideStep{
 			{

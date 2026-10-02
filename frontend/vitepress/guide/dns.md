@@ -5,12 +5,20 @@
 支持托管以下平台的 API 凭据：
 
 - 阿里云 DNS
-- DNSPod
+- DNSPod / 腾讯云 DNS
 - Cloudflare
 - 华为云 DNS
 - NameSilo
 
 凭据使用 AES-GCM 加密落库，界面只显示脱敏预览，不回传明文。
+
+各厂商对接均使用官方 SDK（NameSilo 无官方 SDK，保留官方 REST 最小实现）。
+DNSPod 支持两种凭据，面板按 SecretId 前缀（`AKID`）自动识别：
+
+| 凭据 | 适用账号 | 说明 |
+|------|----------|------|
+| 腾讯云 SecretId / SecretKey | 腾讯云控制台创建的 API 密钥 | 走 DNSPod API 3.0（官方 SDK），推荐 |
+| DNSPod 经典 Token（ID + Token） | DNSPod 独立账号 | 走 dnsapi.cn 经典接口 |
 
 ### 测试连接
 

@@ -27,7 +27,7 @@ const (
 )
 
 // buildInfo 构建期信息（由 internal/bootstrap 在启动最早期通过 SetBuildInfo 注入，
-// 构建期版本号由 ldflags -X 写入 internal/bootstrap.Build，见 Dockerfile.backend）
+// 构建期版本号由构建脚本 ldflags -X 写入 internal/bootstrap.Build）
 type buildInfo struct {
 	version string // 版本号（本地/调试构建为 dev，发布时被 ldflags 覆盖为 tag 名）
 	pkg     string // 发行包标识（free / pro）

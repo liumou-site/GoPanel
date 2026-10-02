@@ -1,0 +1,50 @@
+/* 安装进度步样式 */
+.install-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.install-progress-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.install-progress-name {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.install-progress-step {
+  color: var(--motrix-text-muted, #8c8c8c);
+}
+
+.install-progress-error {
+  color: #ff4d4f;
+  word-break: break-all;
+}
+
+.install-progress-logs {
+  margin: 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+[data-theme="dark"] .install-progress-logs,
+.dark .install-progress-logs {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.install-progress-time {
+  font-size: 12px;
+}

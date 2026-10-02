@@ -77,6 +77,26 @@ func TestParseFwdIptLine(t *testing.T) {
 	}
 }
 
+func TestParseFwdIptLineQuotedComment(t *testing.T) {
+	// 真实 iptables -S 输出：comment 一律用双引号包裹（含空格备注），
+	// 引号不应吞掉备注，也不应影响规则主体解析。
+	remote := `-A GOPANEL_FWD -p tcp -m tcp --dport 8080 -m comment --comment "gpfwd:tcp-8080-192.168.1.10-80|my web" -j DNAT --to-destination 192.168.1.10:80`
+	f := parseFwdIptLine(remote)
+	if f == nil || f.Local || f.Protocol != "tcp" || f.SrcPort != "8080" ||
+		f.DstIP != "192.168.1.10" || f.DstPort != "80" || f.Remark != "my web" {
+		t.Fatalf("quoted-comment remote parse wrong: %+v", f)
+	}
+	local := `-A GOPANEL_FWD -p tcp -m tcp --dport 9090 -m comment --comment "gpfwd:tcp-9090-local-9091" -j REDIRECT --to-ports 9091`
+	l := parseFwdIptLine(local)
+	if l == nil || !l.Local || l.DstPort != "9091" || l.DstIP != "127.0.0.1" {
+		t.Fatalf("quoted-comment local parse wrong: %+v", l)
+	}
+	// 链声明行（-S 可能带 -N）与无关行应被忽略
+	if parseFwdIptLine(`-N GOPANEL_FWD`) != nil {
+		t.Fatal("-N 声明行应被忽略")
+	}
+}
+
 func TestParseFwdNftLine(t *testing.T) {
 	remote := `iifname "eth0" tcp dport 8080 dnat to 192.168.1.10:80 comment "gpfwd:tcp-8080-192.168.1.10-80|my web" # handle 5`
 	f := parseFwdNftLine(remote)

@@ -22,7 +22,6 @@ type Environment struct {
 	DefaultIP   string `json:"default_ip"`   // 默认出口 IP（无外网时取首个非回环地址）
 	DefaultNIC  string `json:"default_nic"`  // 出口 IP 所在网卡
 	LocalIPs    []IP   `json:"local_ips"`    // 各网卡的 IPv4 地址
-	InContainer bool   `json:"in_container"` // 是否运行在容器内
 	BootTime    int64  `json:"boot_time"`    // 开机时间（Unix 秒）
 	Uptime      int64  `json:"uptime"`       // 开机时长（秒）
 	StartTime   int64  `json:"start_time"`   // 面板进程启动时间（Unix 秒）

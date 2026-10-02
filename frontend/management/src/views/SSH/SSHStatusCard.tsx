@@ -83,10 +83,6 @@ export default function SSHStatusCard({
         <Descriptions.Item label="版本">
           {status?.version || "-"}
         </Descriptions.Item>
-        <Descriptions.Item label="运行环境">
-          {env?.in_container ? "容器内" : "宿主机"}
-          {env?.in_container && env.manage_host ? "（已挂载宿主机）" : ""}
-        </Descriptions.Item>
         <Descriptions.Item label="配置文件" span={2}>
           <span className="ssh-mono">{env?.config_path || "-"}</span>
         </Descriptions.Item>

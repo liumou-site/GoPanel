@@ -36,8 +36,6 @@ export interface CronJob {
 
 /** 定时任务列表结果 */
 export interface CronListResult {
-  /** 当前环境是否支持（容器部署为 false） */
-  available: boolean;
   /** 下行数据：全部任务 */
   jobs: CronJob[];
   /** 下行数据：可管理的来源文件 */

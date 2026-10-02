@@ -1,8 +1,11 @@
 // provider.go DNS 服务商适配层：为 ACME DNS-01 验证创建 / 清理 TXT 记录。
 //
 // 设计要点：
+//   - 各厂商统一接入官方 SDK（腾讯云 tencentcloud-sdk-go、阿里云 alibabacloud-go、
+//     华为云 huaweicloud-sdk-go-v3、Cloudflare cloudflare-go）；NameSilo 无官方
+//     Go SDK，保留最小 REST 实现；
 //   - 只依赖各家开放 API 的最小面（新增记录、删除记录、查询主机记录），
-//     不引入厂商 SDK，避免依赖膨胀与版本冲突；
+//     便于在 ACME DNS-01 流程中复用与测试；
 //   - 凭据由 dns_account 表解密后传入，适配层不落盘、不打日志；
 //   - 新增记录带轮询等待，DNS 未生效前不通知 CA 校验，降低验证失败率。
 package acme
@@ -57,13 +60,13 @@ func NewProvider(cred *Credentials) (Provider, error) {
 	}
 	switch cred.Provider {
 	case dnsaccountdata.ProviderAliyun:
-		return &aliyunProvider{cred: cred}, nil
+		return newAliyunProvider(cred)
 	case dnsaccountdata.ProviderDNSPod:
 		return &dnspodProvider{cred: cred}, nil
 	case dnsaccountdata.ProviderCloudflare:
-		return &cloudflareProvider{cred: cred}, nil
+		return newCloudflareProvider(cred)
 	case dnsaccountdata.ProviderHuaweiCloud:
-		return &huaweiProvider{cred: cred}, nil
+		return newHuaweiProvider(cred)
 	case dnsaccountdata.ProviderNamesilo:
 		return &namesiloProvider{cred: cred}, nil
 	default:
@@ -152,3 +155,6 @@ func endpointURL(base string, params map[string]string) string {
 	}
 	return base + `?` + q.Encode()
 }
+
+// userAgent 无官方 SDK 的最小 REST 实现统一 UA，便于厂商侧排障
+func userAgent() string { return `GoPanel-ACME/1.0` }

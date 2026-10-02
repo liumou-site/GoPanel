@@ -36,6 +36,7 @@ import {
 import type { ApiKeyItem } from "@/types/manager/settings/apikey";
 import { reportError } from "@/utils/error";
 import { formatDate } from "@/utils/format";
+import { copyToClipboard } from "@/utils/clipboard";
 import ApiKeyFormModal, { type ApiKeyFormValues } from "./ApiKeyFormModal";
 
 export default function ApiKeyTab() {
@@ -141,10 +142,12 @@ export default function ApiKeyTab() {
   );
 
   const copyKey = useCallback(async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
+    // 走统一剪贴板工具：HTTP（非安全上下文）下 navigator.clipboard 不可用，
+    // 由 copyToClipboard 降级到 textarea + execCommand，保证 http://IP:端口 环境可复制
+    const ok = await copyToClipboard(value);
+    if (ok) {
       message.success("已复制");
-    } catch {
+    } else {
       message.error("复制失败，请手动选择复制");
     }
   }, []);

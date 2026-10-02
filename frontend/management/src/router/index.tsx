@@ -45,6 +45,7 @@ const UserPassword = lazy(() => import("@/views/User/UserPassword"));
 const ManagerIpWhitelist = lazy(() => import("@/views/IpWhitelist"));
 const ManagerIpBlacklist = lazy(() => import("@/views/IpBlacklist"));
 const ManagerSafeEntry = lazy(() => import("@/views/SafeEntry"));
+const ManagerHostAllowlist = lazy(() => import("@/views/HostAllowlist"));
 const ManagerCors = lazy(() => import("@/views/Cors"));
 const ManagerDocker = lazy(() => import("@/views/Docker"));
 const ManagerDatabase = lazy(() => import("@/views/Database"));
@@ -136,6 +137,10 @@ export default function AppRouter() {
 
         // 安全
         { path: "manager/safe_entry", element: lazyEl(ManagerSafeEntry) },
+        {
+          path: "manager/host_allowlist",
+          element: lazyEl(ManagerHostAllowlist),
+        },
         { path: "manager/cors", element: lazyEl(ManagerCors) },
         { path: "manager/ip_whitelist", element: lazyEl(ManagerIpWhitelist) },
         { path: "manager/ip_blacklist", element: lazyEl(ManagerIpBlacklist) },

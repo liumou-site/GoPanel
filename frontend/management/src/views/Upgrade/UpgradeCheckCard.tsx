@@ -7,7 +7,6 @@ import { buildTimeText } from "@/utils/upgrade";
 /** 更新方式的中文说明 */
 const METHOD_LABEL: Record<string, string> = {
   binary: "下载升级包并重启面板",
-  docker: "拉取新镜像并重建容器",
   manual: "到发布页面手动下载",
 };
 

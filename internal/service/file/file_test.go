@@ -112,6 +112,30 @@ func TestUsageAndLocate(t *testing.T) {
 	}
 }
 
+func TestLocateWithSystemRoot(t *testing.T) {
+	// 根目录为整个文件系统根（二进制宿主机安装的默认值）：
+	// 任意绝对路径都应在文件管理范围内，根目录本身定位为空串。
+	sysRoot, err := filepath.Abs(string(filepath.Separator)) // 如 C:\ 或 /
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvRoot, sysRoot)
+	ResetRoot()
+	t.Cleanup(ResetRoot)
+
+	abs := filepath.Join(sysRoot, "etc") // 如 C:\etc 或 /etc
+	rel, err := Svc.Locate(abs)
+	if err != nil {
+		t.Fatalf("系统根下路径 %q 应可定位，实际报错 %v", abs, err)
+	}
+	if rel == `` {
+		t.Fatalf("Locate(%q) 应返回非空相对路径", abs)
+	}
+	if rel, err := Svc.Locate(sysRoot); err != nil || rel != `` {
+		t.Fatalf("Locate(根目录) = %q, %v; 期望空串", rel, err)
+	}
+}
+
 func TestUploadAndLimits(t *testing.T) {
 	root := withRoot(t)
 	if _, err := Svc.Mkdir(`up`); err != nil {

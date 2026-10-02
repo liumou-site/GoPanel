@@ -48,7 +48,6 @@ func (h *Handler) ContainerExport(c *gin.Context) {
 
 // ContainerExportAll 全量导出：ZIP 内含编排项目原文与独立容器的反推配置，另附 README 清单。
 //
-// 参数：exclude_self=1 时跳过当前面板自身容器（默认 0，全量导出）
 // 返回：application/zip 附件 gopanel-containers-<时间戳>.zip
 //
 // @Summary 导出全部容器配置
@@ -58,8 +57,7 @@ func (h *Handler) ContainerExport(c *gin.Context) {
 // @Success 200 {object} string "操作成功"
 // @Router /manager/docker/container_export_all [get]
 func (h *Handler) ContainerExportAll(c *gin.Context) {
-	excludeSelf := c.Query("exclude_self") == `1`
-	result, err := h.svc.ExportAllCompose(excludeSelf)
+	result, err := h.svc.ExportAllCompose()
 	if err != nil {
 		if errors.Is(err, dockersvc.ErrNoContainers) {
 			response.NotFound(c, "没有可导出的容器")

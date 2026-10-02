@@ -1,12 +1,6 @@
 import type { SSHWhitelistEntry } from "./request";
 /** 执行环境 */
 export interface SSHEnvironment {
-  /** 下行数据：宿主机根挂载点 */
-  host_root: string;
-  /** 下行数据：是否在容器内 */
-  in_container: boolean;
-  /** 下行数据：是否管理宿主机 SSH */
-  manage_host: boolean;
   /** 下行数据：sshd_config 路径 */
   config_path: string;
   /** 下行数据：服务名 */
