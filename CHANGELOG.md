@@ -1,5 +1,46 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-03（修复商店应用安装目录含仓库 URL——冒号破坏 Docker 卷规格，仓库源引入唯一 KEY）
+
+1. 现象：从应用商店安装 DBX 等应用，容器创建阶段报
+   `invalid volume specification: '/opt/gopanel/data/store/https:/cnb.cool/.../dbx/data:/app/data:rw'`。
+   根因：应用工作目录 = `data/store/<App.RepoKey>/<ident>`，而 RepoKey 取的是
+   仓库源完整索引 URL——`filepath.Join` 的 Clean 把 `//` 折成 `/`，目录名里的
+   冒号又被 Docker 卷规格当作分隔符。compose 相对挂载 `./data` 由 docker
+   compose 以编排文件所在目录解析，坏目录名经 compose 解析后进入卷规格。
+   所有远端仓库源（含官方预置）的安装均受影响。
+
+2. 仓库源唯一 KEY / appid（internal/model/store、internal/service/store）：
+   - store_repo 新增 `key` 列：KEY 是仓库源在面板内的稳定标识，应用登记
+     （App.RepoKey）、过期清理、删除清理、安装记录、反查兜底全部改用它，
+     安装目录 = `data/store/<key>/<ident>`；StoreRaw.Key 随之移除；
+   - KEY 由商店作者在仓库索引 **index.toml 顶层 `key` 声明**（TOML 配置定义，
+     面板只读采用，前端不可修改），取值 1-120 位、仅允许字母数字与 . _ -、
+     同一符号不能连续出现（统一转小写），不合法或与其它仓库源冲突时告警并
+     沿用现有 KEY，不阻断同步；索引未声明时按仓库地址自动生成兜底
+     （同一地址恒定同一 KEY，冲突追加序号），中心商店预置 KEY 为 official；
+   - KEY 变更后重新同步，自动把该仓库的应用与安装记录迁移到新 KEY 下。
+
+3. 历史数据迁移（幂等）：
+   - 启动回填 BackfillStoreRepoKeys：为无 KEY 的既有仓库源生成 KEY
+     （中心商店优先 official），并把按索引 URL / 仓库地址登记的应用与安装
+     记录迁移到 KEY 下；同步前同样触发（防漏网数据）；
+   - 迁移仅改登记键，不动磁盘目录：历史安装记录的 WorkDir 原样保留，
+     卸载仍指向原目录；重装 / 升级落新 KEY 目录并回写记录。
+
+4. 安装目录兜底（internal/service/store/store_path.go）：
+   storeAppWorkDir 经 storeRepoDirSegment 对目录段做安全换算——KEY（安全段）
+   原样通过，历史 URL 形态键取「主机+路径」折叠非法字符，杜绝 `:` / `//`
+   再次进入安装目录；超长目录段截断并追加 FNV 短哈希。
+
+5. 界面与文档：仓库源列表新增只读「唯一 KEY」列（KEY 由 index.toml 定义，
+   前端不可修改）；docs/store/spec.md 1.1 补 index.toml `key` 字段与取值规则，
+   contributing.md 提示商店作者声明 KEY；新增仓库的参数错误响应透出服务层
+   具体原因。
+
+6. 测试：安全目录段换算、KEY 生成恒定性、KEY 取值规则、安装目录无冒无双斜杠
+   （本故障回归用例）。
+
 ### 2026-10-03（应用商店支持多组数据库关联 [[databases]]——一次安装同时关联多类实例）
 
 1. 需求：堡垒机类应用（如 JumpServer）安装时需要**同时**依赖 PostgreSQL 与

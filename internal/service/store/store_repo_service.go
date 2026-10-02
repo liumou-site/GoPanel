@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -35,12 +36,17 @@ func (s *StoreService) ListRepos(query *storedata.RepoQueryRequest) ([]*storedat
 // CreateRepo 新增仓库源并立即同步其内容
 func (s *StoreService) CreateRepo(in *storedata.RepoInput) error {
 	if strings.TrimSpace(in.URL) == `` {
-		return berrors.ErrInvalidInput
+		return fmt.Errorf("%w: 仓库地址不能为空", berrors.ErrInvalidInput)
 	}
 	m := repoFromInput(in, nil)
 	m.ApplyDefaults()
 	if m.Official == `` {
 		m.Official = `0`
+	}
+	// 唯一 KEY：应用登记与安装目录的依据。索引（index.toml）声明的 key 优先
+	//（同步时只读采用）；创建时先按地址自动生成兜底，保证首次同步前目录可用
+	if err := s.generateRepoKeyInto(m); err != nil {
+		return err
 	}
 	exists, err := storereporepo.New().Count(&storedata.RepoQueryRequest{Name: &m.Name})
 	if err != nil {
@@ -53,7 +59,8 @@ func (s *StoreService) CreateRepo(in *storedata.RepoInput) error {
 		logger.Error(`新增商店仓库源失败`, zap.String(`url`, m.URL), zap.Error(err))
 		return err
 	}
-	logger.Info(`新增商店仓库源成功`, zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.String(`url`, m.URL))
+	logger.Info(`新增商店仓库源成功`,
+		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.String(`key`, m.Key), zap.String(`url`, m.URL))
 	s.syncRepoQuietly(m)
 	return nil
 }
@@ -72,7 +79,8 @@ func (s *StoreService) UpdateRepo(id uint, in *storedata.RepoInput) error {
 	return storereporepo.New().Update(m)
 }
 
-// repoFromInput 由入参构建仓库源实体；current 非空时保留不可改字段（创建时间/官方标记/同步状态）。
+// repoFromInput 由入参构建仓库源实体；current 非空时保留不可改字段
+// （创建时间/官方标记/同步状态/唯一 KEY——KEY 创建后不可改，保证安装目录稳定）。
 func repoFromInput(in *storedata.RepoInput, current *storedata.Repo) *storedata.Repo {
 	m := &storedata.Repo{
 		Name:        strings.TrimSpace(in.Name),
@@ -84,6 +92,7 @@ func repoFromInput(in *storedata.RepoInput, current *storedata.Repo) *storedata.
 	}
 	if current != nil {
 		m.Id = current.Id
+		m.Key = current.Key
 		m.Created = current.Created
 		m.Official = current.Official
 		m.LastSyncAt = current.LastSyncAt
@@ -98,7 +107,7 @@ func (s *StoreService) DeleteRepo(id uint) error {
 		return err
 	}
 	if current.IsRemote() {
-		if err := storeapprepo.New().DeleteByRepoKey(current.URL); err != nil {
+		if err := storeapprepo.New().DeleteByRepoKey(current.Key); err != nil {
 			return err
 		}
 	}
@@ -133,10 +142,24 @@ func (s *StoreService) SyncAll() (int, error) {
 
 // SyncRepo 同步单个仓库源（拉取索引 → 逐个应用 → 落库缓存）
 func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
+	// 历史数据迁移：把按索引 URL 登记的应用 / 安装记录挪到唯一 KEY 下（幂等）
+	s.migrateStoreRepoKeyLegacy(repo)
 	index, raw, err := s.loadStoreIndex(repo)
 	if err != nil {
 		s.recordSyncError(repo, err)
 		return 0, err
+	}
+	// 索引（index.toml）声明的唯一 KEY 优先于自动生成（TOML 配置定义、面板只读）
+	s.applyStoreIndexKey(repo, index.Key)
+	// 兜底：启动回填失败等场景下 KEY 可能为空，同步前必须补齐（应用登记依赖它）
+	if strings.TrimSpace(repo.Key) == `` {
+		if keyErr := s.generateRepoKeyInto(repo); keyErr == nil {
+			if updErr := storereporepo.New().Update(repo); updErr != nil {
+				logStoreWarn(`写入仓库唯一 KEY 失败`, repo, updErr)
+			}
+		} else {
+			logStoreWarn(`生成仓库唯一 KEY 失败`, repo, keyErr)
+		}
 	}
 	idents := make([]string, 0, len(index.Apps))
 	synced := 0
@@ -153,13 +176,13 @@ func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
 			continue
 		}
 		idents = append(idents, spec.Ident)
-		if err := storeapprepo.New().Upsert(s.specToModel(repo, raw.Key, spec, entry)); err != nil {
+		if err := storeapprepo.New().Upsert(s.specToModel(repo, repo.Key, spec, entry)); err != nil {
 			logStoreWarn(`写入商店应用失败`, repo, err)
 			continue
 		}
 		synced++
 	}
-	if err := storeapprepo.New().DeleteByRepoKeyExcept(raw.Key, idents); err != nil {
+	if err := storeapprepo.New().DeleteByRepoKeyExcept(repo.Key, idents); err != nil {
 		logStoreWarn(`清理商店过期应用失败`, repo, err)
 	}
 	if err := storereporepo.New().UpdateSyncState(repo.Id, synced, ``); err != nil {

@@ -32,6 +32,17 @@ export function RepoColumns({
       ),
     },
     {
+      title: "唯一 KEY",
+      dataIndex: "key",
+      width: 170,
+      ellipsis: true,
+      render: (value: string) => (
+        <Typography.Text code copyable={value ? { text: value } : undefined}>
+          {value || "-"}
+        </Typography.Text>
+      ),
+    },
+    {
       title: "仓库地址",
       dataIndex: "url",
       ellipsis: true,

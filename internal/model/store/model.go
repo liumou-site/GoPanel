@@ -15,6 +15,7 @@ import (
 // 同时支持 http(s):// 远端地址与本地目录路径，二者共用同一套 TOML 规范。
 type Repo struct {
 	Id            uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                      // 主键ID
+	Key           string `gorm:"column:key;size:120;index" json:"key" xml:"key"`                               // 唯一 KEY：应用登记与安装目录用它（而非 URL），创建时确定后不可改
 	Name          string `gorm:"column:name;size:100" json:"name" xml:"name"`                                  // 名称
 	URL           string `gorm:"column:url;size:500" json:"url" xml:"url"`                                     // 仓库地址：远端索引地址或本地目录
 	Branch        string `gorm:"column:branch;size:100" json:"branch" xml:"branch"`                            // 远端仓库分支（缺省 main）

@@ -9,6 +9,7 @@ type RepoCreateResult struct {
 // RepoView 仓库源视图（不含落库实体的内部时间戳）。
 type RepoView struct {
 	Id            uint   `json:"id"`              // 主键ID
+	Key           string `json:"key"`             // 唯一 KEY（应用登记与安装目录使用）
 	Name          string `json:"name"`            // 名称
 	URL           string `json:"url"`             // 仓库地址
 	Branch        string `json:"branch"`          // 远端分支
@@ -27,7 +28,7 @@ func NewRepoView(m *Repo) *RepoView {
 		return nil
 	}
 	return &RepoView{
-		Id: m.Id, Name: m.Name, URL: m.URL, Branch: m.Branch, Description: m.Description,
+		Id: m.Id, Key: m.Key, Name: m.Name, URL: m.URL, Branch: m.Branch, Description: m.Description,
 		Enabled: m.Enabled, Official: m.Official, Priority: m.Priority,
 		AppCount: m.AppCount, LastSyncAt: m.LastSyncAt, LastSyncError: m.LastSyncError,
 	}

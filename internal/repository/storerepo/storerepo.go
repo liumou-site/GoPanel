@@ -141,6 +141,10 @@ func buildStoreRepoQuery(db *gorm.DB, query *storedata.RepoQueryRequest) *gorm.D
 	if query.Name != nil && *query.Name != `` {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
+	if query.Key != nil && *query.Key != `` {
+		// key 为 MySQL 保留字，用 map 条件让 gorm 负责列名转义
+		tx = tx.Where(map[string]interface{}{`key`: *query.Key})
+	}
 	if query.Enabled != nil && *query.Enabled != `` {
 		tx = tx.Where(`enabled = ?`, *query.Enabled)
 	}

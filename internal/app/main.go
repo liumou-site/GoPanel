@@ -219,6 +219,8 @@ func run() int {
 
 	// ---------- 5. 中心商店仓库源预置（仅首次，用户删除后不再自动重建） ----------
 	// 建表后先本地落库、再后台同步内容：无外网时同步失败只记日志，不阻塞服务启动
+	// 回填唯一 KEY 先于同步：应用登记与安装目录都依赖 KEY（历史 URL 键数据一并迁移）
+	storeSvc.StoreSvc.BackfillStoreRepoKeys()
 	officialRepo := storeSvc.StoreSvc.EnsureOfficialRepo()
 	storeSvc.StoreSvc.SyncRepoAsync(officialRepo)
 

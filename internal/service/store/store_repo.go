@@ -41,6 +41,7 @@ const defaultStoreBranch = `main`
 // StoreIndex 仓库索引（中心商店或任意第三方符合规范的仓库根 index.toml）
 type StoreIndex struct {
 	Schema      string       `toml:"schema"`      // 索引 schema 版本
+	Key         string       `toml:"key"`         // 仓库唯一 KEY（appid）：应用登记与安装目录的依据，面板只读采用
 	Name        string       `toml:"name"`        // 仓库源名称
 	Description string       `toml:"description"` // 仓库源描述
 	Homepage    string       `toml:"homepage"`    // 仓库源主页
@@ -56,7 +57,6 @@ type StoreEntry struct {
 
 // StoreRaw 拉取到的原始文件（索引或应用描述）
 type StoreRaw struct {
-	Key     string    // 仓库源主键（本地目录为绝对路径，远端为索引地址）
 	BaseURL string    // 应用相对路径的解析基准
 	Data    []byte    // 文件原始内容
 	ModTime time.Time // 文件修改时间（本地目录取 mtime，远端取 Last-Modified，取不到为零值）
@@ -87,7 +87,7 @@ func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreR
 		if err != nil {
 			return nil, err
 		}
-		return &StoreRaw{Key: rel, BaseURL: rel, Data: data, ModTime: modTime}, nil
+		return &StoreRaw{BaseURL: rel, Data: data, ModTime: modTime}, nil
 	}
 	if repo.IsRemote() {
 		base := repo.IndexURL()
@@ -96,7 +96,7 @@ func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreR
 		if err != nil {
 			return nil, err
 		}
-		return &StoreRaw{Key: base, BaseURL: base, Data: data, ModTime: modTime}, nil
+		return &StoreRaw{BaseURL: base, Data: data, ModTime: modTime}, nil
 	}
 	dir, err := filepath.Abs(strings.TrimRight(strings.TrimSpace(repo.URL), `/`))
 	if err != nil {
@@ -110,7 +110,7 @@ func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreR
 	if err != nil {
 		return nil, fmt.Errorf(`读取仓库文件 %s 失败: %w`, file, err)
 	}
-	return &StoreRaw{Key: dir, BaseURL: dir, Data: data, ModTime: storeFileModTime(file)}, nil
+	return &StoreRaw{BaseURL: dir, Data: data, ModTime: storeFileModTime(file)}, nil
 }
 
 // isStoreRemoteURL 判断索引条目是否为应用自注册文件的绝对地址

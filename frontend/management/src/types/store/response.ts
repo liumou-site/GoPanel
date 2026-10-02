@@ -36,6 +36,8 @@ export interface StorePlanDatabase {
 export interface StoreRepoItem {
   /** 下行数据：仓库ID */
   id: number;
+  /** 下行数据：唯一 KEY（应用登记与安装目录使用） */
+  key: string;
   /** 下行数据：仓库备注名 */
   name: string;
   /** 下行数据：仓库地址 */

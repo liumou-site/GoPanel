@@ -1,7 +1,7 @@
 // store_repo_lookup.go 仓库源按 Key 反查（应用视图派生「项目地址」时兜底用）。
 //
-// 应用表的 RepoKey 即仓库源主键（远端为索引地址，本地为绝对目录），
-// 与 model.Repo.IndexURL() / 绝对化后的 URL 一致，这里做成 map 避免逐个查库。
+// 应用表的 RepoKey 即仓库源唯一 KEY（store_repo.key），与历史数据的
+// URL 形态键一并做成 map 避免逐个查库。
 package service
 
 import (
@@ -18,6 +18,8 @@ import (
 
 // repoIndexByKey 返回「仓库源主键 → 仓库源」映射（查询失败不阻断列表，返回空映射）。
 // 走仓储层取原始实体（service 出参已视图化，这里需要 IndexURL 等实体方法）。
+// 命中键覆盖：唯一 KEY（应用登记用的正式键）+ 仓库地址 + 索引地址 + 本地目录绝对路径
+// （后三类兜底命中未迁移的历史数据）。
 func (s *StoreService) repoIndexByKey() (map[string]*storedata.Repo, error) {
 	list, _, err := storereporepo.New().List(&storedata.RepoQueryRequest{Page: 1, Size: 1000})
 	if err != nil {
@@ -25,6 +27,9 @@ func (s *StoreService) repoIndexByKey() (map[string]*storedata.Repo, error) {
 	}
 	index := make(map[string]*storedata.Repo, len(list))
 	for _, repo := range list {
+		if repo.Key != `` {
+			index[repo.Key] = repo
+		}
 		index[repo.URL] = repo
 		index[repo.IndexURL()] = repo
 		if abs, absErr := filepath.Abs(strings.TrimRight(repo.URL, `/`)); absErr == nil {

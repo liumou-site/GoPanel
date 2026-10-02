@@ -56,9 +56,10 @@ func (h *Handler) RepoAdd(c *gin.Context) {
 	case err == nil:
 		response.OK(c, storedata.RepoCreateResult{})
 	case errors.Is(err, berrors.ErrInvalidInput):
-		response.BadRequest(c, "仓库地址不能为空")
+		// 服务层包装了具体原因（仓库地址为空 / 唯一 KEY 不合法），直接透出
+		response.BadRequest(c, err.Error())
 	case errors.Is(err, berrors.ErrConflict):
-		response.BadRequest(c, "同名仓库已存在")
+		response.BadRequest(c, "仓库已存在（名称或唯一 KEY 冲突）")
 	default:
 		response.ServerError(c, "新增商店仓库失败")
 	}

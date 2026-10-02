@@ -4,6 +4,8 @@
 package store
 
 // RepoInput 仓库源新增/编辑入参。
+// 唯一 KEY 不在入参范围：KEY 由仓库索引 index.toml 声明（面板只读采用），
+// 未声明时按仓库地址自动生成，前端不可修改。
 type RepoInput struct {
 	Name        string `json:"name"`        // 名称（留空取 URL）
 	URL         string `json:"url"`         // 仓库地址：远端索引地址或本地目录

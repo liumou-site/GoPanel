@@ -90,6 +90,7 @@ func createOfficialRepo() (*storedata.Repo, error) {
 		return nil, nil
 	}
 	repo := &storedata.Repo{
+		Key:         `official`,
 		Name:        OfficialStoreName,
 		URL:         OfficialStoreURL,
 		Branch:      OfficialStoreBranch,

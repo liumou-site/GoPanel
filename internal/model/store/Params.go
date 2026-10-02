@@ -7,6 +7,7 @@ import "strings"
 type RepoQueryRequest struct {
 	ID      *uint   `json:"id" form:"id"`           // ID
 	Name    *string `json:"name" form:"name"`       // 名称
+	Key     *string `json:"key" form:"key"`         // 唯一 KEY
 	Enabled *string `json:"enabled" form:"enabled"` // 启用
 
 	LikeName string `json:"like_name" form:"like_name"` // 模糊名

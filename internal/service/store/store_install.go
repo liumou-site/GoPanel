@@ -67,7 +67,8 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	if strings.TrimSpace(req.ComposeOverride) != `` {
 		compose = req.ComposeOverride
 	}
-	workDir := filepath.Join(s.storeWorkRoot(), app.RepoKey, app.Ident)
+	// 仓库键是完整 URL（含 ://），落盘前换算为安全目录段（冒号会破坏 Docker 卷规格）
+	workDir := storeAppWorkDirOf(s.storeWorkRoot(), app)
 	// 挂载目录权限：仅相对路径 + 声明了 uid 的挂载需要在安装前调整属主
 	mounts, skippedMounts := planStoreMounts(spec, workDir)
 	warnings = append(warnings, skippedMounts...)

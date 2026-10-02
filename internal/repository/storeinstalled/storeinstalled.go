@@ -154,3 +154,17 @@ func buildStoreInstalledQuery(db *gorm.DB, query *storedata.InstalledQueryReques
 	}
 	return tx
 }
+
+// UpdateRepoKey 把某仓库键下的安装记录迁移到新仓库键（唯一 KEY 上线后的历史数据迁移；
+// 新旧键一致或无匹配行时为幂等空操作）。
+func (r *Repo) UpdateRepoKey(oldKey, newKey string) error {
+	if oldKey == `` || oldKey == newKey {
+		return nil
+	}
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&storedata.Installed{}).Where(`repo_key = ?`, oldKey).
+		Update(`repo_key`, newKey).Error
+}
