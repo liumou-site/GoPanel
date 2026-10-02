@@ -1,12 +1,16 @@
 /** 全量数据导出/导入卡片：跨机迁移、重装恢复。 */
-import { useRef, useState } from "react";
-import { Button, Card, Form, Input, message } from "antd";
+import { useState } from "react";
+import { Button, Card, Form, message } from "antd";
 import { exportAllData, importAllData } from "@/api/backup";
 import { downloadBlob } from "@/utils/format";
 import { reportError } from "@/utils/error";
+import UpgradeFilePicker from "./UpgradeFilePicker";
+import "./upgrade.css";
+
+/** 备份包扩展名（与后端导出产物一致） */
+const BACKUP_ACCEPT = ".zip";
 
 export default function BackupCard() {
-  const fileRef = useRef<File | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -37,7 +41,6 @@ export default function BackupCard() {
       const res = await importAllData(fd);
       message.success(res.message || "导入完成，重启面板后生效");
       setFile(null);
-      fileRef.current = null;
     } catch (err) {
       message.error(reportError(err, "导入失败"));
     } finally {
@@ -56,37 +59,24 @@ export default function BackupCard() {
           <Button loading={exporting} onClick={handleExport}>
             导出全量数据（ZIP）
           </Button>
-          <div
-            style={{
-              color: "var(--motrix-text-muted)",
-              fontSize: 12,
-              marginTop: 8,
-            }}
-          >
+          <p className="upgrade-hint">
             打包 data/（sqlite 数据库、SSL 证书、上传文件等）与
             config/config.toml， 用于跨机迁移或重装恢复
-          </div>
+          </p>
         </Form.Item>
         <Form.Item label="恢复备份">
-          <Input
-            type="file"
-            accept=".zip"
-            onChange={(e) => {
-              const f = e.target.files?.[0] || null;
-              fileRef.current = f;
-              setFile(f);
-            }}
+          <UpgradeFilePicker
+            file={file}
+            accept={BACKUP_ACCEPT}
+            title="点击或拖拽备份文件到此处"
+            hint="支持此前导出的 gopanel-data-*.zip 备份包"
+            disabled={importing}
+            onFileChange={setFile}
           />
-          <div
-            style={{
-              color: "var(--motrix-text-muted)",
-              fontSize: 12,
-              marginTop: 8,
-            }}
-          >
+          <p className="upgrade-hint">
             上传此前导出的 gopanel-data-*.zip，将覆盖当前运行期数据与配置；
             导入后需重启面板生效
-          </div>
+          </p>
         </Form.Item>
         <Form.Item wrapperCol={{ offset: 4 }}>
           <Button

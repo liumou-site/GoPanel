@@ -1,8 +1,15 @@
 /** 手动上传升级包卡片（可选填 SHA256SUMS 摘要，填了就做一重校验） */
 
 import { Button, Card, Form, Input, Progress } from "antd";
+import { CloudUploadOutlined } from "@ant-design/icons";
+import UpgradeFilePicker from "./UpgradeFilePicker";
+import "./upgrade.css";
+
+/** 升级包扩展名（与后端 spoolUpload 口径一致：只认 .tar.gz 压缩包） */
+const PACKAGE_ACCEPT = ".tar.gz,.tgz,application/gzip,application/x-gzip";
 
 interface UpgradeUploadCardProps {
+  file: File | null; /** 已选中的升级包（null 表示尚未选择，必填） */
   loading: boolean; /** 上传中状态（必填） */
   progress: number; /** 上传进度百分比（必填） */
   checksum: string; /** 用户填写的 SHA256SUMS 文本（必填） */
@@ -12,6 +19,7 @@ interface UpgradeUploadCardProps {
 }
 
 export default function UpgradeUploadCard({
+  file,
   loading,
   progress,
   checksum,
@@ -24,24 +32,22 @@ export default function UpgradeUploadCard({
       <Form
         layout="horizontal"
         labelCol={{ span: 4 }}
-        wrapperCol={{ span: 12 }}
+        wrapperCol={{ span: 16 }}
       >
         <Form.Item label="升级文件">
-          <Input
-            type="file"
-            onChange={(e) => onFileChange(e.target.files?.[0] || null)}
+          <UpgradeFilePicker
+            file={file}
+            accept={PACKAGE_ACCEPT}
+            title="点击或拖拽升级包到此处"
+            hint="支持 .tar.gz / .tgz 压缩包，包内为同名裸二进制"
+            disabled={loading}
+            onFileChange={onFileChange}
           />
-          <div
-            style={{
-              color: "var(--motrix-text-muted)",
-              fontSize: 12,
-              marginTop: 8,
-            }}
-          >
+          <p className="upgrade-hint">
             上传内容与在线下载的发布附件一致（.tar.gz
             压缩包，包内为同名裸二进制），后端会校验包内二进制格式；
             校验通过后需重启面板生效
-          </div>
+          </p>
         </Form.Item>
         <Form.Item label="SHA256SUMS">
           <Input.TextArea
@@ -51,24 +57,27 @@ export default function UpgradeUploadCard({
 a1b2…   GoPanel-linux-amd64.tar.gz`}
             onChange={(e) => onChecksumChange(e.target.value)}
           />
-          <div
-            style={{
-              color: "var(--motrix-text-muted)",
-              fontSize: 12,
-              marginTop: 8,
-            }}
-          >
+          <p className="upgrade-hint">
             填写后会与压缩包本体比对，不一致直接拒绝；不填写则只校验包内二进制格式，
             建议从发布页复制以避免离线升级绕过校验
-          </div>
+          </p>
         </Form.Item>
         {(loading || progress > 0) && (
           <Form.Item label="上传进度">
-            <Progress percent={progress} />
+            <Progress
+              percent={progress}
+              status={loading ? "active" : "normal"}
+            />
           </Form.Item>
         )}
         <Form.Item wrapperCol={{ offset: 4 }}>
-          <Button type="primary" loading={loading} onClick={onUpload}>
+          <Button
+            type="primary"
+            icon={<CloudUploadOutlined />}
+            loading={loading}
+            disabled={!file}
+            onClick={onUpload}
+          >
             开始上传
           </Button>
         </Form.Item>

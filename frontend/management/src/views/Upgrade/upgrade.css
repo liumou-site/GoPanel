@@ -1,0 +1,103 @@
+/* 系统升级页样式：手动上传升级包的文件选择区。
+   颜色一律取自主题令牌（--text-* / --accent / --glass-rgb），
+   不写死浅色，深浅主题下均自动适配。 */
+
+/* 拖拽选择区：虚线玻璃框，悬停 / 拖入时点亮主题色。
+   内边距保持 antd 默认（.ant-upload 的 16px），这里只覆盖外观 */
+.upgrade-upload .ant-upload-drag {
+  background: rgb(var(--glass-rgb) / 0.25);
+  border: 1px dashed var(--text-3);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color 0.25s var(--ease-out),
+    background 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out);
+}
+
+.upgrade-upload .ant-upload-drag:not(.ant-upload-disabled):hover,
+.upgrade-upload .ant-upload-drag-hover:not(.ant-upload-disabled) {
+  background: rgba(10, 132, 255, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.12);
+}
+
+/* 上传中 / 已禁用：整体降透明度并屏蔽点击态 */
+.upgrade-upload .ant-upload-drag.ant-upload-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* 拖拽区图标：主题色圆徽标，悬停轻微上浮 */
+.upgrade-upload-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 12px;
+  font-size: 20px;
+  color: var(--accent);
+  background: rgba(10, 132, 255, 0.12);
+  border: 1px solid rgba(10, 132, 255, 0.24);
+  border-radius: 50%;
+  transition: transform 0.25s var(--ease-spring);
+}
+
+.upgrade-upload
+  .ant-upload-drag:not(.ant-upload-disabled):hover
+  .upgrade-upload-icon {
+  transform: translateY(-2px);
+}
+
+.upgrade-upload-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.upgrade-upload-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* 已选升级包：主题色胶囊，长文件名省略号截断 */
+.upgrade-file-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px 6px 6px 12px;
+  background: rgba(10, 132, 255, 0.1);
+  border: 1px solid rgba(10, 132, 255, 0.24);
+  border-radius: var(--radius-sm);
+}
+
+.upgrade-file-icon {
+  font-size: 16px;
+  color: var(--accent);
+}
+
+.upgrade-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upgrade-file-size {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* 表单控件下方的说明文字 */
+.upgrade-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-2);
+}

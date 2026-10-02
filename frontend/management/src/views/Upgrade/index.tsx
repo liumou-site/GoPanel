@@ -34,6 +34,7 @@ export default function ManagerUpgrade() {
           onShowDetail={() => setModalOpen(true)}
         />
         <UpgradeUploadCard
+          file={upgrade.file}
           loading={upgrade.uploading}
           progress={upgrade.progress}
           checksum={upgrade.checksum}
