@@ -20,7 +20,7 @@ React 19 单页应用。
 | 加密 | sm-crypto | 0.5 |
 | Lint / 格式化 | oxlint · prettier | — |
 
-## 后端（`cmd/`、`internal/`）
+## 后端（根 `main.go`、`internal/`）
 
 Go 单一二进制。
 
@@ -28,13 +28,15 @@ Go 单一二进制。
 |------|------|
 | 语言 | Go 1.26 |
 | 入口 | 仓库根 `main.go`（`go build -o GoPanel .`），启动编排在 `internal/app` |
-| Web 框架 | webx-top/echo |
-| 核心库 | coscms/webcore |
+| Web 框架 | gin |
+| 配置 / 日志 | viper / zap |
 | ORM | GORM |
-| 配置 | viper |
-| API 文档 | swaggo/swag（Swagger UI） |
+| API 文档 | swaggo/swag（OpenAPI 注解，构建时生成 `docs/swagger.json`，面板未内嵌 UI） |
+| 证书签发 | mholt/acmez（ACME DNS-01）、caddyserver/certmagic |
+| 容器 | moby client（Docker Engine API） |
+| SSH / 终端 | golang.org/x/crypto · creack/pty · gorilla/websocket · ssh-guardian（SSH 守护） |
 | 数据库 | SQLite（默认，纯 Go 驱动）/ MySQL 5.7+ / MariaDB / PostgreSQL 18+ |
-| 模块路径 | `cnb.cool/liumou_site/GoPanel` |
+| 模块路径 | `cnb.cool/liumou.site/GoPanel` |
 | 代码质量 | gvt 钩子（格式化 / 行数 / lint / 类型 / 构建） |
 
 ## 架构分层

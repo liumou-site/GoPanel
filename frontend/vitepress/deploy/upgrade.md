@@ -75,10 +75,11 @@ curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install
 
 ## 自动化备份
 
-- 用 [计划任务](/guide/cron) 定时执行备份命令
-- 用 [云存储与备份](/guide/cloud-backup) 把目录同步到 S3 兼容对象存储
+- 用 [计划任务](/guide/cron) 定时执行备份命令（任务由系统 crond 调度，面板负责落 crontab）
+- 用面板的**全量备份导出**做升级 / 迁移前的快照（`data/` + `config/config.toml` 打包 ZIP，见 [备份与迁移](/guide/backup)）
 
 ## 相关
 
 - [部署自检与排障](/deploy/troubleshooting)
+- [备份与迁移](/guide/backup)
 - [环境变量](/reference/env)

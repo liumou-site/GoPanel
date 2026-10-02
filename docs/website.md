@@ -6,7 +6,7 @@
 frontend/vitepress/
 ├── .vitepress/config.mts   站点配置（导航、侧边栏、搜索、编辑链接）
 ├── index.md                首页（home 布局：hero + 特性网格）
-├── guide/                  功能说明（14 篇）
+├── guide/                  功能说明（19 篇）
 ├── deploy/                 安装与部署（独立成册，11 篇）
 ├── reference/              参考手册（CLI / 环境变量 / 配置 / API / 技术栈 / 商店规范）
 ├── developer.md            开发指引（精简版）

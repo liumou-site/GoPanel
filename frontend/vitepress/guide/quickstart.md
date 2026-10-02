@@ -27,7 +27,7 @@ chmod +x GoPanel-linux-amd64
 | 运行方式 | 宿主机直接跑二进制（systemd 常驻见 [一键脚本安装](/deploy/binary)） |
 | 数据库 | 默认 SQLite（个人与小规模首选，无需单独部署）；也可换 MySQL 5.7+ / MariaDB / PostgreSQL |
 | 端口 | 默认 `12395`，可自定义 |
-| 系统 | Linux（amd64 / arm64 / armv7）；Windows / macOS 可自行编译 |
+| 系统 | Linux（amd64 / arm64 / arm 软浮点）；Windows / macOS 可自行编译 |
 
 完整说明见 [环境要求](/deploy/requirements)。
 

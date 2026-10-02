@@ -1,5 +1,37 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（README 与官网文档全面校对——与当前代码实现对齐）
+
+1. 需求：README 与官网（frontend/vitepress）存在大量 nging 遗留描述与过时信息，
+   按当前实际代码全面校对更新。
+
+2. 移除的不存在功能描述（代码中无实现，均为 nging 遗留文案）：
+   数据采集（蜘蛛引擎）、内网穿透 FRP、离线下载、FTP 服务、云存储与备份
+   （S3/OSS/COS）、工具箱（编码解码/IP 查询等）、两步验证 TOTP/WebAuthn、
+   OAuth2 登录、用户/角色管理页面、执行命令、进程值守、SMTP 邮件与
+   计划任务执行日志/邮件告警、SFTP 文件传输。
+
+3. 技术栈修正：后端 Web 框架 webx-top/echo + coscms/webcore → gin + GORM
+   四层架构（viper/zap/acmez/moby/ssh-guardian 补充）；响应信封修正为
+   `{code, message, data, timestamp, request_id}`（code 与 HTTP 状态码一致）；
+   会话 Cookie NGINGSID → gopanel_session；移除不存在的 Swagger UI 端点
+   声明（仅生成 docs/swagger.json）；RBAC 明确标注「预留未接线，单管理员
+   信任域」。
+
+4. 补齐漏写的能力：SSH 守护（面板内置监控循环 + 守护统计）、证书导入导出、
+   DNS 账号测试连接、全量备份 ZIP 导出/导入、站内通知、主机节点、配置同步、
+   API Key 管理、登录背景、自定义 DNS、容器终端/统计/Daemon 配置、堡垒机
+   会话监控、防火墙规则体检与端口转发。
+
+5. 实况修正：计划任务改为如实描述（宿主机 crontab 文件管理，面板不代执行）；
+   网站管理落盘模型更新（新增/编辑即时写盘、无独立落盘按钮、库与磁盘双向
+   同步）；preview/ 截图目录不存在，README 界面预览区改为官网跳转；
+   cloud-backup.md 重命名为 backup.md（备份与迁移），删除 toolbox.md，
+   侧边栏同步。
+
+6. 验证：vitepress build 通过；过时关键词（云存储/FTP/FRP/采集/工具箱/
+   TOTP 等）残留扫描仅剩「不再提供」类说明语境。
+
 ### 2026-10-02（SSH 守护日志拆分独立文件 + 适配上游 v1.5.6 日志注入）
 
 1. 需求：SSH 守护日志从主日志中拆分出独立文件，便于单独追溯守护全过程；

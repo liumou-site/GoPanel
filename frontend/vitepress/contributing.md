@@ -19,7 +19,7 @@
   超限请**拆分成独立文件**，不要用白名单绕过
 - **后端分层**：`handler → service → repository → model`，数据结构统一放 `internal/model`
 - **不引入自助注册**：账号只能由管理员在后台创建
-- **保留框架既有约定**：`nging_*` 表名、`NGINGSID`、OAuth2 标识 `nging` 等不要改
+- **保留既有约定**：遗留的 `nging_*` 表名（config / task / user / oauth 四个兼容模型）与 OAuth2 标识 `nging` 不要改；面板自身会话 Cookie 为 `gopanel_session`
 - **版权头**：原作者行必须保留（AGPL 要求）
 
 ## 文档
