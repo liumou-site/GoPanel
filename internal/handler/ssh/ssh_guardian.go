@@ -1,7 +1,7 @@
 // ssh_guardian.go SSH 守护（ssh-guardian）域 gin 路由处理。
 //
-// 守护服务以独立 systemd 单元运行（详见 internal/service/sshguard），
-// 面板仅提供开关与状态管理入口；仅宿主机安装的面板可用。
+// 守护为面板内置功能模块：监控循环随面板进程后台运行（详见
+// internal/service/sshguard），面板提供开关与状态管理入口；仅宿主机安装的面板可用。
 package ssh
 
 import (
@@ -20,7 +20,7 @@ import (
 // GuardianStatus 查询 SSH 守护状态。
 //
 // @Summary SSH 守护状态
-// @Description 返回 ssh-guardian 守护服务的安装/运行/自启状态；available 仅在非 Linux root 或缺失 systemd 时为 false
+// @Description 返回 ssh-guardian 守护功能模块的初始化/开关/监控状态；available 仅在非 Linux root 或缺失 systemd 时为 false
 // @Tags ssh
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -32,7 +32,7 @@ func (h *Handler) GuardianStatus(c *gin.Context) {
 // GuardianEnable 开启 SSH 守护。
 //
 // @Summary 开启 SSH 守护
-// @Description 初始化 ssh-guardian 配置并注册 systemd 服务，启动并设置开机自启（仅宿主机安装可用）
+// @Description 初始化 ssh-guardian 配置并在面板进程内启动监控循环，面板重启后自动恢复（仅宿主机安装可用）
 // @Tags ssh
 // @Accept json
 // @Produce json
@@ -57,7 +57,7 @@ func (h *Handler) GuardianEnable(c *gin.Context) {
 // GuardianDisable 关闭 SSH 守护。
 //
 // @Summary 关闭 SSH 守护
-// @Description 停止 ssh-guardian 服务并取消开机自启（配置与备份保留）
+// @Description 停止面板进程内的 ssh-guardian 监控循环并清除开关（配置与备份保留）
 // @Tags ssh
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -78,7 +78,7 @@ func (h *Handler) GuardianDisable(c *gin.Context) {
 // GuardianRestart 重启 SSH 守护。
 //
 // @Summary 重启 SSH 守护
-// @Description 重启 ssh-guardian systemd 服务
+// @Description 重载守护配置并重启面板进程内的监控循环
 // @Tags ssh
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -99,7 +99,7 @@ func (h *Handler) GuardianRestart(c *gin.Context) {
 // GuardianLogs 查询 SSH 守护日志。
 //
 // @Summary SSH 守护日志
-// @Description 返回 ssh-guardian 服务最近的 journalctl 日志
+// @Description 返回 ssh-guardian 监控循环最近的守护事件日志（模块内环形缓冲）
 // @Tags ssh
 // @Produce json
 // @Param lines query int false "行数（默认 100，上限 1000）"

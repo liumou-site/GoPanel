@@ -171,7 +171,7 @@ func New(cfg *config.Config, opts ...Option) *Server {
 		// 入库纳管、配置文件已消失的记录清理（库与磁盘双向同步，后台执行不阻塞启动）
 		go proxysvc.New().SyncSitesSilently()
 		// SSH 守护随面板启动恢复：开关已开启时在面板进程内拉起监控循环
-		// （守护内置为面板功能模块，无独立 systemd 服务）
+		// （守护内置为面板功能模块，监控周期复用库 RunOnce，无独立 systemd 服务）
 		go sshguardsvc.Boot()
 	}
 	hostnodeH := hostnodehandler.New(hostnodesvc.New())

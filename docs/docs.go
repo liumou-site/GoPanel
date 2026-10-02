@@ -7467,7 +7467,7 @@ const docTemplate = `{
         },
         "/ssh/guardian": {
             "get": {
-                "description": "返回 ssh-guardian 守护服务的安装/运行/自启状态；available 仅在非 Linux root 或缺失 systemd 时为 false",
+                "description": "返回 ssh-guardian 守护功能模块的初始化/开关/监控状态；available 仅在非 Linux root 或缺失 systemd 时为 false",
                 "produces": [
                     "application/json"
                 ],
@@ -7487,7 +7487,7 @@ const docTemplate = `{
         },
         "/ssh/guardian/disable": {
             "post": {
-                "description": "停止 ssh-guardian 服务并取消开机自启（配置与备份保留）",
+                "description": "停止面板进程内的 ssh-guardian 监控循环并清除开关（配置与备份保留）",
                 "produces": [
                     "application/json"
                 ],
@@ -7513,7 +7513,7 @@ const docTemplate = `{
         },
         "/ssh/guardian/enable": {
             "post": {
-                "description": "初始化 ssh-guardian 配置并注册 systemd 服务，启动并设置开机自启（仅宿主机安装可用）",
+                "description": "初始化 ssh-guardian 配置并在面板进程内启动监控循环，面板重启后自动恢复（仅宿主机安装可用）",
                 "consumes": [
                     "application/json"
                 ],
@@ -7552,7 +7552,7 @@ const docTemplate = `{
         },
         "/ssh/guardian/logs": {
             "get": {
-                "description": "返回 ssh-guardian 服务最近的 journalctl 日志",
+                "description": "返回 ssh-guardian 监控循环最近的守护事件日志（模块内环形缓冲）",
                 "produces": [
                     "application/json"
                 ],
@@ -7586,7 +7586,7 @@ const docTemplate = `{
         },
         "/ssh/guardian/restart": {
             "post": {
-                "description": "重启 ssh-guardian systemd 服务",
+                "description": "重载守护配置并重启面板进程内的监控循环",
                 "produces": [
                     "application/json"
                 ],

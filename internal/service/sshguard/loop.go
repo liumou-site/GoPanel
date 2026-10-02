@@ -1,13 +1,14 @@
 // loop.go 面板内置的 SSH 守护监控循环：可启停、随面板重启自动恢复。
 //
-// 循环体复用上游 ssh-guardian 导出原语（CheckAndRestartService / RestoreSSH*
-// / CreateSshService / RestartSshdService），按库 Start 的恢复流程编排，
-// 但由面板持有生命周期：开启即启动、关闭即停止，不再依赖独立 systemd 服务。
+// 监控周期直接复用上游 ssh-guardian 的 Info.RunOnce 功能模块（备份→检查→
+// 恢复一次完整周期），不再在面板内用底层原语手工编排恢复流程；循环本身
+// 仍由面板持有生命周期：开启即启动、关闭即停止，不依赖独立 systemd 服务。
 package sshguard
 
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -77,7 +78,7 @@ func stopLoop() {
 	}
 }
 
-// buildLoopInfo 从守护配置构建监控循环的库 Info（等价库 Start 的装配）。
+// buildLoopInfo 从守护配置构建监控循环的库 Info（Dst 装配同库 Start）。
 func buildLoopInfo() (*sshguardlib.Info, error) {
 	cfg, err := sshguardlib.LoadConfig(guardianConfigFile)
 	if err != nil {
@@ -86,30 +87,28 @@ func buildLoopInfo() (*sshguardlib.Info, error) {
 	if cfg == nil || cfg.Service.Interval <= 0 || cfg.Paths.Source == `` {
 		return nil, errors.New(`守护配置不完整，请重新开启守护`)
 	}
+	isDefault := sshguardlib.IsDefault(true, false)
+	dst := cfg.Paths.BackupDir
+	if !isDefault {
+		dst = filepath.Join(cfg.Paths.BackupDir, `openssh`)
+	}
 	return &sshguardlib.Info{
 		Source:   cfg.Paths.Source,
 		Target:   cfg.Paths.BackupDir,
+		Dst:      dst,
 		Port:     cfg.Service.ListenPort,
 		Interval: cfg.Service.Interval,
 		China:    true,
-		Default:  sshguardlib.IsDefault(true, false),
+		Default:  isDefault,
 		Cmd:      gcs.NewShell(),
 	}, nil
 }
 
-// runLoop 监控循环主体：每间隔一个 tick 检查 sshd，异常时执行恢复流程。
+// runLoop 监控循环主体：启动即执行一次完整监控周期（含初始备份与首次检查，
+// 同库 Start 语义），随后按间隔调度 RunOnce，由面板持有生命周期。
 func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{}) {
 	defer close(done)
-	// 初始备份（同库 Start：目标已有备份时内部自动跳过）
-	if info.Default {
-		if err := info.DefaultBackupStart(); err != nil {
-			appendLoopLog(`初始备份失败: ` + err.Error())
-			logger.Warn(`SSH 守护初始备份失败`, zap.Error(err))
-		}
-	} else if err := info.CheckAndCopyBackup(); err != nil {
-		appendLoopLog(`初始备份失败: ` + err.Error())
-		logger.Warn(`SSH 守护初始备份失败`, zap.Error(err))
-	}
+	tick(info)
 	appendLoopLog(fmt.Sprintf(`监控循环已启动（间隔 %d 秒，源配置 %s）`, info.Interval, info.Source))
 	ticker := time.NewTicker(time.Duration(info.Interval) * time.Second)
 	defer ticker.Stop()
@@ -124,43 +123,13 @@ func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{})
 	}
 }
 
-// tick 单次监控：检查 sshd 运行 / 端口 / 配置完整性，异常时恢复。
+// tick 单次完整监控周期：调用库 RunOnce（备份→检查→恢复）。
+// 周期失败仅记日志（含面板环形缓冲），不中断监控循环。
 func tick(info *sshguardlib.Info) {
-	if err := sshguardlib.CheckAndRestartService(info); err == nil {
-		return // 服务正常（内部无动作，不产生日志噪音）
+	if err := info.RunOnce(); err != nil {
+		appendLoopLog(`监控周期失败: ` + err.Error())
+		logger.Warn(`SSH 守护监控周期失败`, zap.Error(err))
 	}
-	appendLoopLog(`SSH 服务检查未通过，执行恢复流程`)
-	if err := sshguardlib.MkdirRun(); err != nil {
-		appendLoopLog(`运行目录创建失败: ` + err.Error())
-		return
-	}
-	var err error
-	if info.Default {
-		err = info.RestoreSSHDefaultStart()
-	} else {
-		err = info.RestoreSSH()
-	}
-	if err != nil {
-		appendLoopLog(`SSH 配置还原失败: ` + err.Error())
-		logger.Warn(`SSH 守护配置还原失败`, zap.Error(err))
-		return
-	}
-	if err := info.CreateSshService(); err != nil {
-		appendLoopLog(`SSH 服务单元修复失败: ` + err.Error())
-		return
-	}
-	if !info.Default {
-		if err := info.CreateSymlink(); err != nil {
-			appendLoopLog(`SSH 符号链接修复失败: ` + err.Error())
-			return
-		}
-	}
-	if err := info.RestartSshdService(); err != nil {
-		appendLoopLog(`SSH 服务重启失败: ` + err.Error())
-		return
-	}
-	appendLoopLog(`SSH 服务已恢复`)
-	logger.Warn(`SSH 守护已自动恢复 SSH 服务`)
 }
 
 // loopLogs 取最近 lines 条守护日志（时间倒序返回最新在前）。
