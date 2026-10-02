@@ -234,6 +234,24 @@ export interface SSHGuardianStatus {
   uptime: string;
   /** 检测间隔（秒） */
   interval: number;
+  /** 守护配置文件（config.toml 绝对路径） */
+  config_file: string;
+  /** SSH 配置源目录（sshd_config 所在目录） */
+  source: string;
+  /** 配置备份目录（多版本备份） */
+  backup_dir: string;
+  /** SSH 监听端口 */
+  port: number;
+  /** 是否系统包安装（false = 编译安装） */
+  default_install: boolean;
+  /** 累计监控周期数 */
+  check_count: number;
+  /** 累计成功恢复次数（检出异常后本周期恢复正常） */
+  recover_count: number;
+  /** 最近检查时间 */
+  last_check: string;
+  /** 最近成功恢复时间（未发生过为空） */
+  last_recover: string;
 }
 
 /** 宿主机 Web 终端一次性票据 */

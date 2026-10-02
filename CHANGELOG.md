@@ -1,5 +1,33 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（SSH 守护页展示配置信息与守护统计：目录配置 + 成功恢复次数）
+
+1. 需求：后台守护配置页面需要显示相关信息，例如相关目录配置、守护成功
+   次数等数据，便于确认守护的监控对象、备份位置与实际守护成效。
+
+2. 后端（internal/service/sshguard）：
+   - `Status` 新增配置信息字段：config_file（/etc/ssh-guardian/config.toml）、
+     source（SSH 配置源目录）、backup_dir（多版本备份目录）、port（监听
+     端口）、default_install（系统包安装 / 编译安装），统一由 config.toml
+     装配（新增 loadConfigSafe 复用，interval 读取一并收敛）；
+   - 新增 stats.go 守护统计：累计监控周期数、累计成功恢复次数、最近检查 /
+     最近恢复时间，随监控循环埋点并持久化到面板 KV（sshguard 类型，与开关
+     同域），面板重启后统计延续；读取不触库（内存快照）；
+   - loop.go 周期埋点：tick 先做只读端口预检（TCP 建连即断，与库内探测
+     口径一致），再调用库 RunOnce——周期开始前检出异常、结束已恢复正常即
+     累计一次成功恢复并记最近恢复时间；每次周期累计检查数；
+   - 状态接口 /ssh/guardian（GET）直接透出上述字段，语义、开关与生命周期
+     均未变化。
+
+3. 前端（SSH 管理 → SSH 守护）：
+   - SSHGuardianStatus 类型同步扩展；
+   - GuardianTab 新增「安装形态 / 监听端口 / 配置文件 / SSH 配置源 / 备份
+     目录」行（路径可复制），并单独展示「守护统计」块：监控周期、成功恢复
+     （>0 绿灯高亮）、最近检查、最近恢复。
+
+4. 验证：go build ./... / go vet / go test ./internal/service/sshguard（新增
+   统计持久化与配置装配用例）全绿；前端 tsc / oxlint / prettier 通过。
+
 ### 2026-10-02（适配 ssh-guardian v1.5.5：监控周期复用库 RunOnce 功能模块）
 
 1. 上游变更（ssh-guardian v1.5.5）：新增 `Info.RunOnce` —— 单次完整监控周期

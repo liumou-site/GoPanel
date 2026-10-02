@@ -151,6 +151,31 @@ export default function GuardianTab() {
         <Descriptions.Item label="运行时长">
           {status.uptime || "-"}
         </Descriptions.Item>
+        <Descriptions.Item label="安装形态">
+          {status.default_install ? (
+            <Tag color="blue">系统包安装</Tag>
+          ) : (
+            <Tag>编译安装</Tag>
+          )}
+        </Descriptions.Item>
+        <Descriptions.Item label="监听端口">
+          {status.port || "-"}
+        </Descriptions.Item>
+        <Descriptions.Item label="配置文件">
+          <Typography.Text className="ssh-mono" copyable>
+            {status.config_file || "-"}
+          </Typography.Text>
+        </Descriptions.Item>
+        <Descriptions.Item label="SSH 配置源">
+          <Typography.Text className="ssh-mono" copyable>
+            {status.source || "-"}
+          </Typography.Text>
+        </Descriptions.Item>
+        <Descriptions.Item label="备份目录">
+          <Typography.Text className="ssh-mono" copyable>
+            {status.backup_dir || "-"}
+          </Typography.Text>
+        </Descriptions.Item>
         <Descriptions.Item label="日志">
           <Button
             type="link"
@@ -160,6 +185,30 @@ export default function GuardianTab() {
           >
             查看最近日志
           </Button>
+        </Descriptions.Item>
+      </Descriptions>
+      <Descriptions
+        size="small"
+        column={2}
+        bordered
+        title="守护统计"
+        style={{ marginTop: 16 }}
+      >
+        <Descriptions.Item label="监控周期">
+          {status.check_count} 次
+        </Descriptions.Item>
+        <Descriptions.Item label="成功恢复">
+          {status.recover_count > 0 ? (
+            <Tag color="green">{status.recover_count} 次</Tag>
+          ) : (
+            `${status.recover_count} 次`
+          )}
+        </Descriptions.Item>
+        <Descriptions.Item label="最近检查">
+          {status.last_check || "-"}
+        </Descriptions.Item>
+        <Descriptions.Item label="最近恢复">
+          {status.last_recover || "-"}
         </Descriptions.Item>
       </Descriptions>
       <Space style={{ marginTop: 16 }} wrap>

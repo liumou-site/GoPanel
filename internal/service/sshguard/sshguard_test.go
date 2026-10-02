@@ -2,9 +2,11 @@
 package sshguard
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"cnb.cool/liumou.site/GoPanel/internal/config"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
@@ -89,5 +91,62 @@ func TestGetStatusNoConfig(t *testing.T) {
 	}
 	if st.Uptime != "" {
 		t.Fatalf("未运行时 Uptime 应为空，实际 %q", st.Uptime)
+	}
+}
+
+// TestGetStatusWithConfig 已初始化时的状态装配：目录 / 端口 / 安装形态取自 config.toml。
+func TestGetStatusWithConfig(t *testing.T) {
+	newTestEnv(t)
+	const conf = `[service]
+listen_port = 2222
+init = true
+interval = 90
+
+[paths]
+source_config = "/etc/ssh"
+backup_dir = "/usr/local/.ssh"
+
+[logging]
+debug_mode = false
+localization = "zh"
+`
+	if err := os.WriteFile(guardianConfigFile, []byte(conf), 0o600); err != nil {
+		t.Fatalf("写入守护配置失败: %v", err)
+	}
+	st := GetStatus()
+	if !st.Initialized {
+		t.Fatal("配置存在时 Initialized 应为 true")
+	}
+	if st.ConfigFile != guardianConfigFile || st.Source != `/etc/ssh` || st.BackupDir != `/usr/local/.ssh` {
+		t.Fatalf("目录配置装配异常: %+v", st)
+	}
+	if st.Port != 2222 || !st.DefaultInstall || st.Interval != 90 {
+		t.Fatalf("端口/安装形态/间隔装配异常: %+v", st)
+	}
+}
+
+// TestStatsPersist 统计持久化：记录后模拟面板重启（内存态清空再 load），
+// 计数与最近时间仍可从 KV 恢复。
+func TestStatsPersist(t *testing.T) {
+	newTestEnv(t)
+	statLoad() // 空库载入 → 归零
+	if c, r, _, _ := statSnapshot(); c != 0 || r != 0 {
+		t.Fatalf("空库统计应归零，实际 checks=%d recovers=%d", c, r)
+	}
+	statRecordCheck()
+	statRecordCheck()
+	statRecordRecover()
+	// 模拟面板重启：清空内存态后从 KV 重新载入
+	statMu.Lock()
+	statChecks, statRecovers = 0, 0
+	statLastCheck, statLastRec = time.Time{}, time.Time{}
+	statMu.Unlock()
+	statLoad()
+	c, r, lc, lr := statSnapshot()
+	if c != 2 || r != 1 {
+		t.Fatalf("KV 恢复统计异常: checks=%d recovers=%d", c, r)
+	}
+	if lc == "" || lr == "" {
+		t.Fatalf("最近检查/恢复时间不应为空: %q %q", lc, lr)
 	}
 }

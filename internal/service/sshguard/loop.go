@@ -8,7 +8,9 @@ package sshguard
 import (
 	"errors"
 	"fmt"
+	"net"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -56,6 +58,7 @@ func startLoop() error {
 	loopStop, loopDone, loopStarted = stop, done, time.Now()
 	loopMu.Unlock()
 
+	statLoad() // 载入历史统计（面板重启后延续）
 	go runLoop(info, stop, done)
 	return nil
 }
@@ -124,12 +127,34 @@ func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{})
 }
 
 // tick 单次完整监控周期：调用库 RunOnce（备份→检查→恢复）。
-// 周期失败仅记日志（含面板环形缓冲），不中断监控循环。
+// 周期失败仅记日志（含面板环形缓冲），不中断监控循环；同时累计监控周期数，
+// 周期开始前检出 SSH 异常、结束时已恢复正常则累计一次成功恢复。
 func tick(info *sshguardlib.Info) {
+	abnormal := !sshListening(info) // 只读预检（建连即断，无副作用）
 	if err := info.RunOnce(); err != nil {
+		statRecordCheck()
 		appendLoopLog(`监控周期失败: ` + err.Error())
 		logger.Warn(`SSH 守护监控周期失败`, zap.Error(err))
+		return
 	}
+	statRecordCheck()
+	if abnormal {
+		statRecordRecover()
+		appendLoopLog(`SSH 服务异常已自动恢复`)
+		logger.Warn(`SSH 守护已自动恢复 SSH 服务`)
+	}
+}
+
+// sshListening 只读预检：SSH 端口当前是否监听（与库内端口探测口径一致，
+// 仅 TCP 建连即断，不触发任何服务操作）。
+func sshListening(info *sshguardlib.Info) bool {
+	addr := net.JoinHostPort(`127.0.0.1`, strconv.Itoa(info.Port))
+	conn, err := net.DialTimeout(`tcp`, addr, 2*time.Second)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
 }
 
 // loopLogs 取最近 lines 条守护日志（时间倒序返回最新在前）。

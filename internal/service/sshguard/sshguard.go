@@ -75,6 +75,19 @@ type Status struct {
 	Running     bool   `json:"running"`     // 监控循环运行中
 	Interval    int    `json:"interval"`    // 检测间隔（秒，取自守护配置）
 	Uptime      string `json:"uptime"`      // 本次监控运行时长
+
+	// 配置信息（初始化后有效；未初始化时为空/零值）
+	ConfigFile     string `json:"config_file"`     // 守护配置文件（config.toml 绝对路径）
+	Source         string `json:"source"`          // SSH 配置源目录（sshd_config 所在目录）
+	BackupDir      string `json:"backup_dir"`      // 配置备份目录（多版本备份）
+	Port           int    `json:"port"`            // SSH 监听端口
+	DefaultInstall bool   `json:"default_install"` // 是否系统包安装（false = 编译安装）
+
+	// 守护统计（KV 持久化，面板重启后延续）
+	CheckCount   int64  `json:"check_count"`   // 累计监控周期数
+	RecoverCount int64  `json:"recover_count"` // 累计成功恢复次数（检出异常后本周期恢复正常）
+	LastCheck    string `json:"last_check"`    // 最近检查时间（空表示尚无记录）
+	LastRecover  string `json:"last_recover"`  // 最近成功恢复时间（空表示尚未发生）
 }
 
 // GetStatus 返回守护状态（任何环境都可调用；不支持时 Available=false）。
@@ -89,6 +102,14 @@ func GetStatus() *Status {
 	if st.Running {
 		st.Uptime = formatDuration(time.Since(loopStarted))
 	}
+	if cfg := loadConfigSafe(); cfg != nil {
+		st.ConfigFile = guardianConfigFile
+		st.Source = cfg.Paths.Source
+		st.BackupDir = cfg.Paths.BackupDir
+		st.Port = cfg.Service.ListenPort
+		st.DefaultInstall = cfg.Service.IsDefault
+	}
+	st.CheckCount, st.RecoverCount, st.LastCheck, st.LastRecover = statSnapshot()
 	return st
 }
 
@@ -189,13 +210,21 @@ func setEnabledFlag(v bool) error {
 	return kv.New().DeleteValue(kvType, kvKey)
 }
 
+// loadConfigSafe 读取守护配置；缺失 / 解析失败返回 nil（供状态装配复用）。
+func loadConfigSafe() *sshguardlib.Config {
+	cfg, err := sshguardlib.LoadConfig(guardianConfigFile)
+	if err != nil || cfg == nil {
+		return nil
+	}
+	return cfg
+}
+
 // intervalFromConfig 守护检测间隔（配置缺失或非法时回退默认值）。
 func intervalFromConfig() int {
-	cfg, err := sshguardlib.LoadConfig(guardianConfigFile)
-	if err != nil || cfg == nil || cfg.Service.Interval <= 0 {
-		return defaultInterval
+	if cfg := loadConfigSafe(); cfg != nil && cfg.Service.Interval > 0 {
+		return cfg.Service.Interval
 	}
-	return cfg.Service.Interval
+	return defaultInterval
 }
 
 // resolveSSHPort 解析当前 sshd 监听端口（写入守护配置，检测失败时回退 22）。
