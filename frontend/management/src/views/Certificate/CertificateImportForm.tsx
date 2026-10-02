@@ -8,7 +8,9 @@ import "./certificate.css";
 interface CertificateImportFormProps {
   open: boolean; /** 弹窗是否打开（必填） */
   onCancel: () => void; /** 取消回调（必填） */
-  onSubmit: (data: CertificateImportFormData) => Promise<void>; /** 提交回调（必填） */
+  onSubmit: (
+    data: CertificateImportFormData,
+  ) => Promise<void>; /** 提交回调（必填） */
 }
 
 interface ImportFormValues {
@@ -109,7 +111,9 @@ export default function CertificateImportForm({
           <Input.TextArea
             className="cert-import-textarea"
             rows={7}
-            placeholder={"-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"}
+            placeholder={
+              "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
+            }
           />
         </Form.Item>
         <Form.Item
@@ -138,7 +142,9 @@ export default function CertificateImportForm({
           <Input.TextArea
             className="cert-import-textarea"
             rows={7}
-            placeholder={"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"}
+            placeholder={
+              "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+            }
           />
         </Form.Item>
         <Form.Item label="备注" name="remark">

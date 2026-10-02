@@ -3,7 +3,7 @@
  *
  * 仅保留后端（gin 版）已实现的域：仪表盘 / 反向代理 / 证书 / 应用商店 /
  * Docker / 防火墙 / 端口 / SSH / 堡垒机 / 主机节点 / 安全入口 / 跨域 /
- * IP 名单 / 升级。后端尚未迁移的功能（任务、云服务、文件管理、工具箱、
+ * IP 名单 / 任务中心 / 升级。后端尚未迁移的功能（云服务、工具箱、
  * 用户与角色管理、二次验证等）不在路由表中，避免 404 死链。
  */
 import { lazy, Suspense, type ReactNode } from "react";
@@ -64,6 +64,7 @@ const ManagerUpgrade = lazy(() => import("@/views/Upgrade"));
 const ManagerServices = lazy(() => import("@/views/Services"));
 const ManagerAbout = lazy(() => import("@/views/About"));
 const ManagerSettings = lazy(() => import("@/views/Settings"));
+const ManagerTasks = lazy(() => import("@/views/Tasks"));
 const ManagerUpstream = lazy(() => import("@/views/Upstream"));
 const ManagerReverseProxy = lazy(() => import("@/views/ReverseProxy"));
 
@@ -154,6 +155,7 @@ export default function AppRouter() {
         { path: "manager/cron", element: lazyEl(ManagerCron) },
 
         // 系统
+        { path: "manager/tasks", element: lazyEl(ManagerTasks) },
         { path: "manager/settings", element: lazyEl(ManagerSettings) },
         { path: "manager/upgrade", element: lazyEl(ManagerUpgrade) },
         { path: "manager/about", element: lazyEl(ManagerAbout) },

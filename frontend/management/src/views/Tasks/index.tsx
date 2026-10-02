@@ -48,7 +48,9 @@ export default function ManagerTasks() {
   const [keyword, setKeyword] = useState("");
   const [logTask, setLogTask] = useState<TaskItem | null>(null);
   const [logVisible, setLogVisible] = useState(false);
-  const logTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const logTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(
+    undefined,
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -183,7 +185,10 @@ export default function ManagerTasks() {
             </Popconfirm>
           )}
           {record.status !== "running" && (
-            <Popconfirm title="删除该任务记录？" onConfirm={() => handleDelete(record)}>
+            <Popconfirm
+              title="删除该任务记录？"
+              onConfirm={() => handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 删除
               </Button>
@@ -252,7 +257,11 @@ export default function ManagerTasks() {
               <Space wrap>
                 <StatusTag status={logTask.status} />
                 {logTask.status === "running" && (
-                  <Progress percent={logTask.progress} size="small" style={{ width: 200 }} />
+                  <Progress
+                    percent={logTask.progress}
+                    size="small"
+                    style={{ width: 200 }}
+                  />
                 )}
                 {logTask.current_step && <Tag>{logTask.current_step}</Tag>}
               </Space>
