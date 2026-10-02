@@ -1,14 +1,20 @@
 import type { ColumnsType } from "antd/es/table";
 import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
-import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import {
+  ApiOutlined,
+  DeleteOutlined,
+  EditOutlined,
+} from "@ant-design/icons";
 import type { DNSAccountItem } from "@/types/dns/account/response";
 
 /** DNS 账号表格列定义（自 index.tsx 拆分） */
 export function DnsColumns(opts: {
   onEdit: (record: DNSAccountItem) => void; /** 编辑账号回调 */
   onDelete: (record: DNSAccountItem) => void; /** 删除账号回调 */
+  onCheck: (record: DNSAccountItem) => void; /** 连通性检测回调 */
+  checkingId: number | null; /** 正在检测的账号 ID（行内按钮 loading） */
 }): ColumnsType<DNSAccountItem> {
-  const { onEdit, onDelete } = opts;
+  const { onEdit, onDelete, onCheck, checkingId } = opts;
   const columns: ColumnsType<DNSAccountItem> = [
     { title: "名称", dataIndex: "name", width: 160 },
     {
@@ -65,9 +71,18 @@ export function DnsColumns(opts: {
     },
     {
       title: "操作",
-      width: 150,
+      width: 200,
       render: (_, record) => (
         <Space size={4}>
+          <Button
+            type="link"
+            size="small"
+            icon={<ApiOutlined />}
+            loading={checkingId === record.id}
+            onClick={() => onCheck(record)}
+          >
+            检测
+          </Button>
           <Button
             type="link"
             size="small"

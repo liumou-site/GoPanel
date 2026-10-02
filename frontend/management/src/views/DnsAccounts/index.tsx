@@ -14,6 +14,7 @@ import {
   editDNSAccount,
   getDNSAccountList,
   getDNSProviders,
+  testDNSAccount,
 } from "@/api/dns_account";
 import type {
   CertProviderItem,
@@ -37,6 +38,7 @@ export default function DnsAccounts() {
   const [keyword, setKeyword] = useState("");
   const [enabled, setEnabled] = useState<string | undefined>();
   const [provider, setProvider] = useState<string | undefined>();
+  const [checkingId, setCheckingId] = useState<number | null>(null);
 
   const load = useCallback(
     async (kw = keyword, en = enabled, pv = provider) => {
@@ -107,6 +109,25 @@ export default function DnsAccounts() {
     }
   };
 
+  /** 对已保存账号直接发起连通性检测（凭据由后端按 ID 取已保存值） */
+  const handleCheck = async (record: DNSAccountItem) => {
+    setCheckingId(record.id);
+    try {
+      const res = await testDNSAccount({ id: record.id });
+      if (res.ok) {
+        message.success(
+          `${res.provider} 连接成功（耗时 ${res.latency_ms} ms）`,
+        );
+      } else {
+        message.error(res.message || "连接失败，请检查凭据");
+      }
+    } catch (err) {
+      message.error(reportError(err, "检测失败"));
+    } finally {
+      setCheckingId(null);
+    }
+  };
+
   const columns = DnsColumns({
     onEdit: (record: DNSAccountItem) => {
       setEditRecord({
@@ -120,6 +141,8 @@ export default function DnsAccounts() {
       setFormOpen(true);
     },
     onDelete: handleDelete,
+    onCheck: handleCheck,
+    checkingId,
   });
 
   return (
