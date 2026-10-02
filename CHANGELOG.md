@@ -1,5 +1,38 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-02（SSH 守护重构为面板内置功能模块：进程内监控循环，移除独立 systemd 服务）
+
+1. 需求：守护不需要作为独立服务（ssh-guardian.service），内置到 gopanel
+   作为一个功能模块即可——开 / 关 / 重启全部在面板内完成，面板重启后按
+   开关状态自动恢复监控。
+
+2. 实现（internal/service/sshguard 重写）：
+   - 库的 model.Start 循环不可停止（for 无退出条件），改用其导出原语
+     （CheckAndRestartService / MkdirRun / RestoreSSH* / CreateSshService /
+     RestartSshdService / DefaultBackupStart / CheckAndCopyBackup）在面板内
+     组装可启停的监控循环（loop.go）：开启即启动、关闭即停止（stop 通道 +
+     5 秒超时不阻塞管理接口）、重启 = 停止后按 config.toml 重载再启动；
+   - 开关持久化在面板 KV（sshguard/enabled），`Boot()` 随面板启动恢复监控
+     （server.go 后台 goroutine），替代原独立服务的开机自启；
+   - 日志改为模块内环形缓冲（最近 200 条，时间倒序），/ssh/guardian/logs
+     数据源由 journalctl -u ssh-guardian 切换到该缓冲；
+   - 状态语义：registered（服务已安装）→ initialized（config.toml 存在），
+     running → 监控循环运行中，uptime → 本次循环运行时长，删除
+     active_state；前端 GuardianTab 同步改版（配置初始化 / 监控状态 /
+     开机自动恢复三行 + 按钮文案）；
+   - 兼容清理：Enable / Boot 时幂等移除旧版本残留的 ssh-guardian.service
+     （旧单元 ExecStart 指向面板二进制，残留会在重启后被 systemd 拉起造成
+     端口冲突）；
+   - 删除守护模式入口：daemon.go（DaemonModeRequested / RunDaemon）与
+     app 启动编排的分发逻辑——面板二进制不再需要「兼任守护进程」。
+
+3. 库依赖保持 ssh-guardian v1.5.4：InitConfig 库模式（CreateService=false）
+   只写 /etc/ssh-guardian/config.toml；监控原语全部为导出 API。
+
+4. 验证：go build ./... / go vet / go test ./... 全绿（新增用例：开关持久化、
+   日志环形缓冲截断、未初始化状态装配；守护配置路径改为变量注入以隔离
+   本机残留状态）；前端 tsc / oxlint / prettier 通过。
+
 ### 2026-10-02（适配 ssh-guardian v1.5.4：修复 systemd 无 HOME 环境开启守护失败）
 
 1. 现象：systemd 部署的面板点「开启 SSH 守护」报 `创建服务失败: failed to

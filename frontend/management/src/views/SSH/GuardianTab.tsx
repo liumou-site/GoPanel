@@ -1,9 +1,9 @@
 /**
- * SSH 守护标签页（基于 ssh-guardian）
+ * SSH 守护标签页（基于 ssh-guardian，内置面板进程的功能模块）
  *
- * 以独立 systemd 服务（ssh-guardian.service）守护宿主机 sshd：
- * 监控服务运行 / 端口监听 / 配置完整性，异常自动重启并还原配置（多版本备份）。
- * 仅宿主机安装的面板可用；容器部署时显示不可用提示。
+ * 监控循环在面板进程内运行（无独立 systemd 服务）：监控 sshd 服务运行 /
+ * 端口监听 / 配置完整性，异常自动重启并还原配置（多版本备份）。
+ * 仅宿主机安装的面板可用；面板重启后按开关状态自动恢复监控。
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -124,27 +124,25 @@ export default function GuardianTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="开启后将以独立 systemd 服务守护宿主机 sshd"
-        description="自动监控 SSH 服务运行状态、端口监听与配置文件完整性；服务异常时自动重启，配置损坏时自动还原，并保留多版本备份。"
+        message="开启后将在面板进程内守护宿主机 sshd（无需独立服务）"
+        description="自动监控 SSH 服务运行状态、端口监听与配置文件完整性；服务异常时自动重启，配置损坏时自动还原，并保留多版本备份。面板重启后自动恢复监控。"
       />
       <Descriptions size="small" column={2} bordered>
-        <Descriptions.Item label="服务安装">
-          {status.registered ? (
-            <Tag color="green">已安装</Tag>
+        <Descriptions.Item label="配置初始化">
+          {status.initialized ? (
+            <Tag color="green">已初始化</Tag>
           ) : (
-            <Tag>未安装</Tag>
+            <Tag>未初始化</Tag>
           )}
         </Descriptions.Item>
-        <Descriptions.Item label="运行状态">
+        <Descriptions.Item label="监控状态">
           {status.running ? (
             <Tag color="green">运行中</Tag>
           ) : (
-            <Tag color={status.registered ? "orange" : "default"}>
-              {status.active_state || "已停止"}
-            </Tag>
+            <Tag color={status.initialized ? "orange" : "default"}>已停止</Tag>
           )}
         </Descriptions.Item>
-        <Descriptions.Item label="开机自启">
+        <Descriptions.Item label="开机自动恢复">
           {status.enabled ? <Tag color="green">已开启</Tag> : <Tag>未开启</Tag>}
         </Descriptions.Item>
         <Descriptions.Item label="检测间隔">
@@ -165,11 +163,11 @@ export default function GuardianTab() {
         </Descriptions.Item>
       </Descriptions>
       <Space style={{ marginTop: 16 }} wrap>
-        {status.running ? (
+        {status.enabled ? (
           <>
             <Popconfirm
               title="关闭 SSH 守护？"
-              description="停止 ssh-guardian 服务并取消开机自启；配置与备份会保留，可随时重新开启"
+              description="停止面板内的监控循环；配置与备份会保留，可随时重新开启"
               onConfirm={() => act("disable", () => disableSSHGuardian())}
             >
               <Button
@@ -185,7 +183,7 @@ export default function GuardianTab() {
               icon={<SyncOutlined />}
               onClick={() => act("restart", () => restartSSHGuardian())}
             >
-              重启守护
+              重启监控
             </Button>
           </>
         ) : (
@@ -195,7 +193,7 @@ export default function GuardianTab() {
             icon={<CaretRightOutlined />}
             onClick={() => act("enable", () => enableSSHGuardian())}
           >
-            {status.registered ? "启动守护" : "开启守护"}
+            开启守护
           </Button>
         )}
       </Space>

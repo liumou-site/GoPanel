@@ -62,6 +62,7 @@ import (
 	portsvc "cnb.cool/liumou.site/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou.site/GoPanel/internal/service/proxy"
 	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
+	sshguardsvc "cnb.cool/liumou.site/GoPanel/internal/service/sshguard"
 	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
 	storeSvc "cnb.cool/liumou.site/GoPanel/internal/service/store"
 	configsyncsvc "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
@@ -169,6 +170,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 		// 启动扫描同步：解析已安装 Web 服务的站点片段目录，外部创建的站点自动
 		// 入库纳管、配置文件已消失的记录清理（库与磁盘双向同步，后台执行不阻塞启动）
 		go proxysvc.New().SyncSitesSilently()
+		// SSH 守护随面板启动恢复：开关已开启时在面板进程内拉起监控循环
+		// （守护内置为面板功能模块，无独立 systemd 服务）
+		go sshguardsvc.Boot()
 	}
 	hostnodeH := hostnodehandler.New(hostnodesvc.New())
 	hostnodeH.Register(authed.Group(`/hostnode`))

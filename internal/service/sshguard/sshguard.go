@@ -1,12 +1,13 @@
-// Package sshguard SSH 守护功能集成（基于 gitee.com/liumou_site/ssh-guardian）。
+// Package sshguard SSH 守护功能模块（基于 gitee.com/liumou_site/ssh-guardian）。
 //
-// ssh-guardian 以 systemd 服务形态守护宿主机 sshd：监控服务运行状态、端口
-// 监听与配置文件完整性，异常时自动重启服务并还原配置，支持多版本备份与
-// 开机自启。面板仅做「开关 + 状态 + 日志」的管理入口，守护循环由独立
-// systemd 服务（ssh-guardian.service）承载，面板重启不影响守护运行。
+// 守护内置在面板进程中：不创建独立 systemd 服务，监控循环以 goroutine 运行，
+// 面板重启时按持久化的开关状态自动恢复。职责：
+//   - 监控宿主机 sshd 运行状态 / 端口监听 / 配置完整性，异常时自动重启并
+//     还原配置（多版本备份，由库提供原语）；
+//   - 「开启 / 关闭 / 重启 / 状态 / 日志」管理入口（handler/ssh 调用）。
 //
-// 部署形态：仅支持二进制宿主机安装；功能可用性取决于 Linux、root 与
-// systemd 三者是否齐备（Available=false 时前端隐藏入口）。
+// 部署形态：仅支持二进制宿主机安装；可用性取决于 Linux、root 与 systemd
+// （恢复流程需 systemctl 操作 sshd）三者齐备。
 package sshguard
 
 import (
@@ -17,10 +18,16 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
-	sshguard "gitee.com/liumou_site/ssh-guardian/model"
+	glsm "gitee.com/liumou_site/glsm/v2"
+	sshguardlib "gitee.com/liumou_site/ssh-guardian/model"
+	"go.uber.org/zap"
 
+	"cnb.cool/liumou.site/GoPanel/internal/repository/kv"
 	sshs "cnb.cool/liumou.site/GoPanel/internal/service/ssh"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 )
 
 // defaultInterval 守护检测间隔（秒，库默认值）
@@ -32,61 +39,165 @@ const defaultSSHPort = 22
 // defaultBackupDir 守护备份目录（与上游 ssh-guardian 命令行默认值一致）
 const defaultBackupDir = `/usr/local/.ssh`
 
-// guardianConfigFile 守护配置文件路径
-const guardianConfigFile = `/etc/ssh-guardian/config.toml`
+// guardianConfigFile 守护配置文件路径（变量以便测试注入临时路径）
+var guardianConfigFile = `/etc/ssh-guardian/config.toml`
+
+// KV 开关存储（面板重启后自动恢复监控循环）
+const (
+	kvType  = `sshguard`
+	kvKey   = `enabled`
+	kvValue = `1`
+)
 
 // ErrUnavailable 当前环境不支持（非 Linux / 非 root / 无 systemd）
 var ErrUnavailable = errors.New(`当前环境不支持 SSH 守护功能（需要 Linux、root 权限与 systemd）`)
 
-// Available 当前环境是否支持开启 SSH 守护（Linux、root、systemd 齐备）
+// ErrNotEnabled 守护尚未开启
+var ErrNotEnabled = errors.New(`SSH 守护未开启`)
+
+// Available 当前环境是否支持开启 SSH 守护（Linux、root、systemd 齐备；
+// 恢复流程需 systemctl 操作 sshd，故 systemd 仍为前置条件）
 func Available() bool {
-	if runtime.GOOS != `linux` {
-		return false
-	}
-	if os.Geteuid() != 0 {
-		return false
-	}
-	if _, err := os.Stat(`/run/systemd/system`); err != nil {
-		return false
-	}
-	return true
+	return runtime.GOOS == `linux` && os.Geteuid() == 0 && systemdExists()
 }
 
-// Status SSH 守护服务状态。
+func systemdExists() bool {
+	_, err := os.Stat(`/run/systemd/system`)
+	return err == nil
+}
+
+// Status SSH 守护状态。
 type Status struct {
-	Available   bool   `json:"available"`    // 当前环境是否支持（环境不满足时为 false）
-	Registered  bool   `json:"registered"`   // systemd 服务是否已安装
-	Running     bool   `json:"running"`      // 是否运行中
-	Enabled     bool   `json:"enabled"`      // 是否开机自启
-	ActiveState string `json:"active_state"` // systemd 原始状态（active/inactive/failed/unknown）
-	Uptime      string `json:"uptime"`       // 运行时长
-	Interval    int    `json:"interval"`     // 检测间隔（秒，取自守护配置；未安装时为默认值）
+	Available   bool   `json:"available"`   // 当前环境是否支持
+	Initialized bool   `json:"initialized"` // 守护配置已初始化（config.toml 存在）
+	Enabled     bool   `json:"enabled"`     // 已开启（面板重启后自动恢复监控）
+	Running     bool   `json:"running"`     // 监控循环运行中
+	Interval    int    `json:"interval"`    // 检测间隔（秒，取自守护配置）
+	Uptime      string `json:"uptime"`      // 本次监控运行时长
 }
 
-// GetStatus 返回守护服务实时状态（任何环境都可调用；不支持时 Available=false）
+// GetStatus 返回守护状态（任何环境都可调用；不支持时 Available=false）。
 func GetStatus() *Status {
-	st := &Status{Available: Available(), Interval: defaultInterval}
-	if !st.Available {
-		return st
+	st := &Status{
+		Available:   Available(),
+		Initialized: configExists(),
+		Enabled:     enabledFlag(),
+		Running:     loopRunning(),
+		Interval:    intervalFromConfig(),
 	}
-	st.Registered = sshguard.IsServiceRegistered()
-	st.Running = sshguard.IsServiceRunning()
-	st.Enabled = sshguard.IsServiceEnabled()
-	if status, err := sshguard.GetServiceStatus(); err == nil && status != nil {
-		st.ActiveState = status.ActiveState
-	}
-	if uptime, err := sshguard.GetServiceUptime(); err == nil {
-		st.Uptime = uptime
-	}
-	if cfg, err := sshguard.LoadConfig(guardianConfigFile); err == nil && cfg != nil {
-		if cfg.Service.Interval > 0 {
-			st.Interval = cfg.Service.Interval
-		}
+	if st.Running {
+		st.Uptime = formatDuration(time.Since(loopStarted))
 	}
 	return st
 }
 
-// resolveSSHPort 解析当前 sshd 监听端口（写入守护配置，检测失败时回退 22）
+// Enable 开启守护：写守护配置（库模式，不再创建独立 systemd 服务单元），
+// 持久化开关并启动面板内监控循环。interval 为检测间隔（秒），<=0 取默认值。
+func Enable(interval int) error {
+	if !Available() {
+		return ErrUnavailable
+	}
+	if interval <= 0 {
+		interval = defaultInterval
+	}
+	if err := sshguardlib.InitConfig(sshguardlib.InitConfigParams{
+		Source: resolveSSHSource(),
+		Target: defaultBackupDir,
+		Port:   resolveSSHPort(),
+		Sec:    interval,
+		China:  true,
+	}); err != nil {
+		return fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
+	}
+	disableLegacyUnit() // 清理旧版本残留的独立服务（幂等）
+	if err := setEnabledFlag(true); err != nil {
+		return fmt.Errorf(`保存守护开关失败: %w`, err)
+	}
+	return startLoop()
+}
+
+// Disable 关闭守护：停止监控循环并清除持久开关；配置与备份保留，便于重新开启。
+func Disable() error {
+	if !Available() {
+		return ErrUnavailable
+	}
+	if err := setEnabledFlag(false); err != nil {
+		return fmt.Errorf(`保存守护开关失败: %w`, err)
+	}
+	stopLoop()
+	disableLegacyUnit()
+	return nil
+}
+
+// Restart 重启监控循环（重载守护配置）。
+func Restart() error {
+	if !Available() {
+		return ErrUnavailable
+	}
+	if !enabledFlag() {
+		return ErrNotEnabled
+	}
+	stopLoop()
+	return startLoop()
+}
+
+// Logs 返回守护模块最近日志（环形缓冲，最多保留 loopLogMax 条）。
+func Logs(lines int) (string, error) {
+	if lines <= 0 || lines > 1000 {
+		lines = 100
+	}
+	return loopLogs(lines), nil
+}
+
+// Boot 面板启动时恢复守护：已开启则自动启动监控循环
+// （替代原独立 systemd 服务的开机自启），失败仅记日志不阻塞启动。
+func Boot() {
+	if !Available() || !enabledFlag() {
+		return
+	}
+	if err := startLoop(); err != nil {
+		logger.Warn(`SSH 守护监控循环恢复失败`, zap.Error(err))
+		return
+	}
+	logger.Info(`SSH 守护监控循环已随面板启动恢复`)
+}
+
+// ---- 内部工具 ----
+
+// configExists 守护配置是否已初始化。
+func configExists() bool {
+	_, err := os.Stat(guardianConfigFile)
+	return err == nil
+}
+
+// enabledFlag 读取持久化开关。
+func enabledFlag() bool {
+	v, ok, err := kv.New().GetValue(kvType, kvKey)
+	if err != nil {
+		logger.Warn(`读取 SSH 守护开关失败`, zap.Error(err))
+		return false
+	}
+	return ok && v == kvValue
+}
+
+// setEnabledFlag 写持久化开关。
+func setEnabledFlag(v bool) error {
+	if v {
+		return kv.New().SetValue(kvType, kvKey, kvValue, `string`)
+	}
+	return kv.New().DeleteValue(kvType, kvKey)
+}
+
+// intervalFromConfig 守护检测间隔（配置缺失或非法时回退默认值）。
+func intervalFromConfig() int {
+	cfg, err := sshguardlib.LoadConfig(guardianConfigFile)
+	if err != nil || cfg == nil || cfg.Service.Interval <= 0 {
+		return defaultInterval
+	}
+	return cfg.Service.Interval
+}
+
+// resolveSSHPort 解析当前 sshd 监听端口（写入守护配置，检测失败时回退 22）。
 func resolveSSHPort() int {
 	port := defaultSSHPort
 	if status := sshs.SSHStatus(); status != nil {
@@ -99,8 +210,7 @@ func resolveSSHPort() int {
 
 // resolveSSHSource 解析 SSH 配置目录。
 // 系统包安装时库内部固定使用 /etc/ssh（传入值不生效）；编译安装时库直接
-// 使用传入值——取 sshd_config 实际所在目录（如 /usr/local/etc/ssh），
-// 避免空路径触发「Source path does not exist」。
+// 使用传入值——取 sshd_config 实际所在目录（如 /usr/local/etc/ssh）。
 func resolveSSHSource() string {
 	if cfg := strings.TrimSpace(sshs.SSHManagerSvc.ConfigPath()); cfg != `` {
 		return filepath.Dir(cfg)
@@ -108,68 +218,33 @@ func resolveSSHSource() string {
 	return `/etc/ssh`
 }
 
-// Enable 开启守护：首次安装时初始化配置并注册 systemd 服务，随后启动并设开机自启。
-// interval 为检测间隔（秒），<=0 时取默认值。
-//
-// 上游 v1.5.3 起 InstallPath 留空即不再复制二进制，生成的 systemd 单元
-// ExecStart 直接使用面板自身二进制并追加 `-port <N> -lang <zh|en>` 参数，
-// 由面板内的守护模式入口（app 启动编排 + RunDaemon）承接守护循环。
-// 上游 v1.5.4 起 InitConfig 默认进入库模式（不建服务单元），面板建单元
-// 必须显式传 CreateService=true；glsm 建单元依赖 $HOME 的问题已由上游
-// EnsureHomeDir 内置兜底（systemd/容器无 HOME 环境按 /root → /tmp 回落）。
-func Enable(interval int) error {
-	if !Available() {
-		return ErrUnavailable
+// disableLegacyUnit 清理旧版本残留的独立 ssh-guardian systemd 服务（幂等）：
+// 旧实现的单元 ExecStart 指向面板二进制，残留时会在面板重启后被 systemd
+// 再次拉起造成端口冲突，开启 / 启动恢复时一律顺带清除。
+func disableLegacyUnit() {
+	if !sshguardlib.IsServiceRegistered() {
+		return
 	}
-	if interval <= 0 {
-		interval = defaultInterval
+	_ = sshguardlib.StopSSHGuardianService()
+	_ = sshguardlib.DisableSSHGuardianService()
+	if svc, err := glsm.NewService(`ssh-guardian`, ``, ``, ``); err == nil && svc != nil {
+		_ = svc.RemoveService()
 	}
-	// 服务未注册时先初始化：检测 ssh 环境、写 /etc/ssh-guardian/config.toml、
-	// 生成 systemd 单元（库内部完成 Linux/root/systemd 三重环境校验）
-	if !sshguard.IsServiceRegistered() {
-		if err := sshguard.InitConfig(sshguard.InitConfigParams{
-			Source:        resolveSSHSource(),
-			Target:        defaultBackupDir,
-			Port:          resolveSSHPort(),
-			Sec:           interval,
-			China:         true,
-			CreateService: true,
-		}); err != nil {
-			return fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
-		}
-	}
-	if err := sshguard.StartSSHGuardianService(); err != nil {
-		return err
-	}
-	return sshguard.EnableSSHGuardianService()
+	logger.Info(`已清理旧版本残留的 ssh-guardian systemd 服务`)
 }
 
-// Disable 关闭守护：停止服务并取消开机自启（配置与备份保留，便于重新开启）
-func Disable() error {
-	if !Available() {
-		return ErrUnavailable
+// formatDuration 运行时长展示（x天x小时x分 / x小时x分 / x分钟）。
+func formatDuration(d time.Duration) string {
+	d = d.Round(time.Second)
+	days := int(d.Hours()) / 24
+	hours := int(d.Hours()) % 24
+	minutes := int(d.Minutes()) % 60
+	switch {
+	case days > 0:
+		return fmt.Sprintf(`%d天%d小时%d分钟`, days, hours, minutes)
+	case hours > 0:
+		return fmt.Sprintf(`%d小时%d分钟`, hours, minutes)
+	default:
+		return fmt.Sprintf(`%d分钟`, minutes)
 	}
-	if err := sshguard.StopSSHGuardianService(); err != nil {
-		return err
-	}
-	return sshguard.DisableSSHGuardianService()
-}
-
-// Restart 重启守护服务
-func Restart() error {
-	if !Available() {
-		return ErrUnavailable
-	}
-	return sshguard.RestartSSHGuardianService()
-}
-
-// Logs 返回守护服务最近日志（journalctl -u ssh-guardian）
-func Logs(lines int) (string, error) {
-	if !Available() {
-		return ``, ErrUnavailable
-	}
-	if lines <= 0 || lines > 1000 {
-		lines = 100
-	}
-	return sshguard.GetServiceLogs(lines)
 }

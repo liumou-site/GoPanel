@@ -220,19 +220,17 @@ export interface SSHPrivateKeyDetailResult {
   public_key: string;
 }
 
-/** SSH 守护（ssh-guardian）状态 */
+/** SSH 守护状态（内置面板进程的功能模块，无独立 systemd 服务） */
 export interface SSHGuardianStatus {
-  /** 当前环境是否支持（容器部署为 false） */
+  /** 当前环境是否支持（需要 Linux / root / systemd） */
   available: boolean;
-  /** systemd 服务是否已安装 */
-  registered: boolean;
-  /** 是否运行中 */
+  /** 守护配置是否已初始化（config.toml 存在） */
+  initialized: boolean;
+  /** 监控循环是否运行中 */
   running: boolean;
-  /** 是否开机自启 */
+  /** 是否已开启（面板重启后自动恢复监控） */
   enabled: boolean;
-  /** systemd 原始状态（active/inactive/failed/unknown） */
-  active_state: string;
-  /** 运行时长 */
+  /** 本次监控运行时长 */
   uptime: string;
   /** 检测间隔（秒） */
   interval: number;
