@@ -44,6 +44,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`guardian/disable`, h.GuardianDisable)
 	g.POST(`guardian/restart`, h.GuardianRestart)
 	g.GET(`guardian/logs`, h.GuardianLogs)
+	g.POST(`terminal_ticket`, h.TerminalTicket)
 	g.GET(`root-login`, h.RootLogin)
 	g.POST(`root-login`, h.SetRootLogin)
 	g.GET(`whitelist`, h.Whitelist)
