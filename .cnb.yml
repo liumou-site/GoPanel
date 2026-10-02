@@ -15,7 +15,10 @@
 #                             两条并行流水线：一条二进制线（三架构二进制 → Release
 #                             `dev`，每次覆盖，ISSUE #238）+ 一条官网线（VitePress
 #                             → EdgeOne）
-#    .cnb/dev-produce.yml     dev 各构建 stage 片段（二进制片段 + 官网构建 / 部署片段）
+#    .cnb/dev-produce.yml     dev 各构建 stage 片段（二进制**明细步骤**片段 ×5 +
+#                             官网构建 / 部署片段）；ISSUE #3 起二进制线按
+#                             前端依赖/前端编译/后端依赖/后端编译/上传 拆开，
+#                             每步各自计时，见该文件头部
 #    .cnb/pr.yml              pull_request → 只跑门禁（**已停用**，未 include）
 #    .cnb/release.yml         tag_push → 三架构二进制发版 + Release 附件
 #    .cnb/release-stages.yml  release 各构建 stage 片段（被 release.yml 引用）
@@ -34,6 +37,11 @@
 #                          **腾讯云 EdgeOne Pages**（项目名 gopanel-website，
 #                          凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供；
 #                          参考实现见 https://cnb.cool/liumou_site/dns-go）。
+#                    **二进制线按明细步骤拆 stage（ISSUE #3）**：前端依赖安装 /
+#                    前端编译 / 后端依赖安装 / 后端编译 / 上传 Release 各自一个
+#                    stage，每步再包 scripts/cnb/stage-time.sh —— 构建页面上就能
+#                    逐项读到耗时（`[t] ✔ <步骤> 用时 …`），不用翻日志算时间；
+#                    各步挂同一份 .paths-binary，避免「构建 skip、上传照跑」的假失败。
 #                    **官网线只需要 Node**，不构建任何镜像；它声明 job 级
 #                    `docker.image: node:22-alpine` 作为「模式自适应」开关
 #                    （宿主机直跑节点上该声明被平台忽略，脚本改走

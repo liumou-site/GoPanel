@@ -54,7 +54,29 @@
 #    BINARY_DIST          产物目录（默认 dist/）
 #    GO_BUILD_TAGS        编译 tag（默认 db_sqlite）
 #    BINARY_MODE          强制工具链模式：host | docker（缺省自动判定）
-#    BINARY_SKIP_FRONTEND=1 跳过前端构建（前端已由别处产出时用）
+#
+#  ── 拆步开关（ISSUE #3：让「依赖安装 / 编译」在流水线里各自计时）────
+#  本脚本默认一步到位（本地直接跑、release 线、以及任何未拆分的调用方都不受影响）；
+#  dev 线把它拆成 3 次调用，每次只干一段，于是每段的耗时在构建页面上独立可见：
+#    · BINARY_SKIP_FRONTEND=1  只跳过**前端那一段**（不装依赖、不编译前端），
+#                              直接吃已产出的 frontend/management/dist。
+#                              ⚠️ 它**不跳过 Go 编译**：Go 段照常执行（前端产物是
+#                              go:embed 的嵌入目标，所以「跳过前端」=「复用已有页面」，
+#                              后端该编还是得编）。dev 线第 ② 步要的是「只编前端」，
+#                              靠的是下面的 BINARY_SKIP_BACKEND，不要用这个开关去凑。
+#    · BINARY_SKIP_DEPS=1      跳过 Go 依赖下载（依赖已由前一步下好）
+#    · BINARY_SKIP_BACKEND=1   只做前端那一段，**不碰 Go**（不下载、不编译、不清 dist/）。
+#                              dev 线第 ② 步（前端编译）用；
+#    · BINARY_SKIP_COMPILE=1   只下 Go 依赖、不编译、不产出 dist/（＝「后端依赖安装」）。
+#                              注意命名现状：它管的是 Go 段（本脚本历史命名），
+#                              是「只装依赖」而不是「跳过编译」。
+#  约束（改拆步组合前先读）：
+#    · ②的前端产物是 go:embed 的嵌入目标，跨 stage 靠**同一 job 的工作区**传递；
+#    · ③（SKIP_COMPILE）不清 dist/，④（SKIP_DEPS）才清 —— 否则会误删上一步产物；
+#    · 各开关只「少做已经做过的事」，**依赖是否真的可用**由 go 自己的
+#      下载/编译流程兜底（缺了会去拉，不会静默产生坏产物）。
+#
+#  ── 其余可选变量 ────────────────────────────────────────────
 #    BINARY_PACK=0        只出裸二进制、不做压缩打包（仅排障用，缺省打包）
 #    BINARY_KEEP_RAW=1    打包后保留裸二进制（缺省删除，只留 .tar.gz）
 # ============================================================
@@ -197,6 +219,7 @@ docker_env() {
 		-e GOSUMDB="${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.google.cn}}" \
 		-e GOTOOLCHAIN=local \
 		-e GOTELEMETRY=off \
+		-e GOFLAGS="${GOFLAGS:-}" \
 		-e NPM_CONFIG_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
 		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
 		-v "$ROOT_DIR:/src" \
@@ -212,16 +235,51 @@ ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR'"
 apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; then sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi'
 
 # ------------------------------------------------------------
+# Go 模块依赖下载（**独立一步**：ISSUE #3 要求「后端依赖安装」单独可见）
+#   · **必须放在清理 dist/ 之前**：它与「编译」是同一 stage 里的两件事，
+#     而且 dev 线第 ④ 步（BINARY_SKIP_DEPS=1）进来时绝不能把上一步的 dist/ 清掉；
+#   · **部署口径下这一步是「可观测性优先」而非「性能必需」**：host 模式（本地 /
+#     节点自带 go）下 GOMODCACHE 由 mirror-env.sh 设到 \$HOME/go/pkg/mod，这一遍
+#     下载与随后的编译**共用同一缓存**，是实打实的提速；容器模式下编译在
+#     golang 容器里自己下载（GOPATH=工作区内 .build-cache/gopath，容器间持久，
+#     见 docker_env 的 -e），故本步更多是「让依赖安装的耗时/失败单独可见」；
+#   · **不要给 `go mod download` 加 `-mod`**：`-mod` 是 build/list 系的 flag，
+#     Go 1.26 的 `go mod download` 不认它（实测 `flag provided but not defined: -mod`，
+#     返回码 2）—— 依赖缺项时返回码非 0，由 set -e 如实暴露即可。
+# ------------------------------------------------------------
+ensure_go_mod_deps() {
+	if [ "${BINARY_SKIP_DEPS:-0}" = "1" ]; then
+		log "跳过 Go 依赖下载（BINARY_SKIP_DEPS=1，依赖已由前一步装好）"
+		return 0
+	fi
+	log "下载 Go 依赖（go mod download → .build-cache/gopath）"
+	if [ "$MODE" = "host" ]; then
+		go mod download
+	else
+		docker_env "$GOLANG_IMAGE" /src \
+			sh -c "$apk_mirror_cmd; $ensure_go_dirs_cmd; go mod download"
+	fi
+}
+
+# ------------------------------------------------------------
 # 2. 前端构建（架构无关，只做一次）
 #    产物 frontend/management/dist 即 go:embed 的嵌入目标
 # ------------------------------------------------------------
+# ⚠️ 依赖安装与编译**分开存放于两处**（ISSUE #3：方便分别计时）：
+#    · dev 线先跑 scripts/cnb/frontend-install.sh（npm ci，独立 stage 计时），
+#      再以 BINARY_SKIP_BACKEND=1 进本脚本（只做前端段）—— 前端产物
+#      frontend/management/dist 是 go:embed 的嵌入目标，**同一 job 内跨 stage 传递**；
+#    · 本地直接跑本脚本 / release 线仍走下面的「兜底安装 + 编译」，
+#      用于兼容「没按 dev 线拆分入口」的调用方（不拆也能构建成功）。
 if [ "${BINARY_SKIP_FRONTEND:-0}" = "1" ]; then
-	log "跳过前端构建（BINARY_SKIP_FRONTEND=1）"
+	log "跳过前端构建（BINARY_SKIP_FRONTEND=1，复用已有 frontend/management/dist）"
 else
 	log "构建前端（Vite → frontend/management/dist）"
 	[ -f frontend/management/package-lock.json ] || die "缺少 frontend/management/package-lock.json（npm ci 必需）"
 	# 依赖安装提速：package-lock 未变化且 node_modules 完好时跳过 npm ci
 	# （npm ci 按设计全量删除重装，依赖没变的日常 push 白等数分钟）。
+	# dev 线的正常入口是 frontend-install.sh（独立计时），走到这里说明依赖
+	# 还没装（本地直接跑本脚本 / release 线），故这里保留兜底安装。
 	_lock_hash="$(sha256sum frontend/management/package-lock.json | cut -d' ' -f1)"
 	_lock_mark="frontend/management/node_modules/.lock-hash"
 	_need_install=1
@@ -246,10 +304,50 @@ else
 fi
 
 # ------------------------------------------------------------
-# 3. Go 交叉编译（核心：改 GOARCH 即可，不需要任何模拟）
+# 2.5 前端段结束：dev 线「前端编译」stage 到此为止
+#
+#  `BINARY_SKIP_BACKEND=1` ⇒ 本轮只负责把 frontend/management/dist 编出来
+#  （它是 go:embed 的嵌入目标，交给后面的 stage），**完全不碰 Go**：
+#    · 不停留 dist/、不清 dist/、不下载 Go 依赖 —— 后端三步由 ③④ 负责；
+#    · 这样「前端编译」这一步的耗时就是纯前端耗时，
+#      不会被 Go 依赖下载（几分钟）或三架构编译混进来（ISSUE #3 的初衷）。
+#  ⚠️ 这里**不能**用 BINARY_SKIP_FRONTEND 表达同一件事：那个开关只跳前端，
+#     Go 段照跑（实测会把整条二进制线干完，耗时全糊在「前端编译」名下）。
+# ------------------------------------------------------------
+if [ "${BINARY_SKIP_BACKEND:-0}" = "1" ]; then
+	log "BINARY_SKIP_BACKEND=1：只做前端段，跳过 Go 依赖下载与交叉编译"
+	[ -d frontend/management/dist ] || die "前端编译未产出 frontend/management/dist——go:embed 将嵌入空目录"
+	log "前端段完成（产物 frontend/management/dist，共 $(find frontend/management/dist -type f | wc -l | tr -d ' ') 个文件）"
+	exit 0
+fi
+
+# ------------------------------------------------------------
+# 3. Go 依赖下载（**独立分支**：dev 线「后端依赖安装」stage 只跑这一段）
+#
+#  为什么单列：用户要看到「后端依赖安装」自己的耗时，而不是和编译糊在一起。
+#  口径与编译共用（见 ensure_go_mod_deps 注释），故这一遍下载对编译**有效**。
+#  `BINARY_SKIP_COMPILE=1` ⇒ 下完依赖即返回，本轮**不产出 dist/**：
+#    · 该模式的唯一消费者是 dev 线的「后端依赖安装」stage；
+#    · 其后紧跟的「后端编译」stage 会以 BINARY_SKIP_DEPS=1 进来，
+#      因此这里**不能**清理 dist/（也正因如此，这段写在清理动作之前）。
+# ------------------------------------------------------------
+if [ "${BINARY_SKIP_COMPILE:-0}" = "1" ]; then
+	ensure_go_mod_deps
+	log "BINARY_SKIP_COMPILE=1：仅下载依赖，本轮不编译、不产出 $BINARY_DIST/"
+	log "完成（依赖已就绪；编译请另起一轮并带 BINARY_SKIP_DEPS=1）"
+	exit 0
+fi
+
+# ------------------------------------------------------------
+# 4. Go 交叉编译（核心：改 GOARCH 即可，不需要任何模拟）
 #    CGO_ENABLED=0 ⇒ 纯静态、无 libc 依赖 ⇒ 真·交叉编译
 #    产物名与 install.sh 的架构拼接一致：arm/v7 → -arm-softfloat
 # ------------------------------------------------------------
+# 依赖：默认在本步内先确保依赖就绪（本地直接跑 / release 线不受拆步影响）；
+# dev 线第 ④ 步会传 BINARY_SKIP_DEPS=1（依赖已由第 ③ 步下好）——
+# 但**仍然会清 dist/**：它由 dev 线第 ④ 步负责，与旧行为（单 stage 一体化）一致。
+ensure_go_mod_deps
+
 log "清理旧的 $BINARY_DIST/ 目录"
 rm -rf "$BINARY_DIST"
 mkdir -p "$BINARY_DIST"
@@ -283,12 +381,27 @@ build_one() { # build_one <goarch> <goarm> <suffix>
 	[ -f "$_out" ] || die "未产出 $_out"
 }
 
-build_one amd64 "" ""
-build_one arm64 "" ""
-build_one arm 7 "-softfloat"
+# 步骤级计时（ISSUE #3）：即使整脚本由外层 stage-time 计时，
+# 这里也把「每个架构」与「打包」各自的耗时打出来 ——
+# 「总时长 8 分钟」对优化没用，知道是三架构平分还是某个架构特别慢才有用。
+# ⚠️ 计时器只是打印，不改变任何语义；stime 不可用时退化为不打印（不影响构建）。
+stime() { # stime <名称> <命令...>
+	_st_name="$1"
+	shift
+	_st_b="$(date +%s 2>/dev/null || echo 0)"
+	_st_rc=0
+	"$@" || _st_rc=$?
+	_st_e="$(date +%s 2>/dev/null || echo 0)"
+	log "$_st_name 用时 $((_st_e - _st_b))s（退出码 $_st_rc）"
+	return "$_st_rc"
+}
+
+stime "交叉编译 amd64" build_one amd64 "" ""
+stime "交叉编译 arm64" build_one arm64 "" ""
+stime "交叉编译 arm/v7（软浮点）" build_one arm 7 "-softfloat"
 
 # ------------------------------------------------------------
-# 4. 压缩打包（ISSUE #238：先压缩再上传发布）
+# 5. 压缩打包（ISSUE #238：先压缩再上传发布）
 #    · 每个裸二进制 → dist/GoPanel-linux-<arch>.tar.gz（包内同名裸文件）
 #    · 汇总 dist/SHA256SUMS（下载后可校验）
 #    · 默认删掉裸二进制，dist/ 只剩归档 + 校验和 ⇒ 上传脚本天然只传压缩包
@@ -296,6 +409,8 @@ build_one arm 7 "-softfloat"
 #       比额外拉 xz/zstd 容器更省事，也少一条可能判红的依赖路径。
 # ------------------------------------------------------------
 if [ "${BINARY_PACK:-1}" = "1" ]; then
+	# 打包耗时（ISSUE #3）：gzip 三架构 ~150MB，慢的时候和一次交叉编译同量级
+	_pack_t0="$(date +%s 2>/dev/null || echo 0)"
 	log "压缩打包（gzip，产出 .tar.gz + SHA256SUMS）"
 	for raw in "$BINARY_DIST"/GoPanel-linux-*; do
 		# 跳过已存在的归档（重复执行本段时幂等）与非普通文件
@@ -329,6 +444,7 @@ if [ "${BINARY_PACK:-1}" = "1" ]; then
 		( cd "$BINARY_DIST" && sha256sum "$(basename "$arc")" ) >> "$BINARY_DIST/SHA256SUMS"
 	done
 	log "校验和已写入 $BINARY_DIST/SHA256SUMS"
+	log "压缩打包用时 $(( $(date +%s 2>/dev/null || echo 0) - _pack_t0 ))s"
 fi
 
 log "构建完成，产物如下："

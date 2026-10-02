@@ -99,6 +99,8 @@ fi
 #    产物已在流水线里构建完成，这里只做上传，不让 EdgeOne 再触发一次构建。
 SITE_DEPLOY_CMD="npx -y edgeone@$EDGEONE_CLI_VERSION makers deploy $EDGEONE_DIST_DIR -n $EDGEONE_PROJECT_NAME -t \"\$EDGEONE_API_TOKEN\""
 
+# 部署耗时（ISSUE #3）：首次要拉 edgeone CLI（npx -y），之后才是上传耗时
+_deploy_t0=$(date +%s)
 if [ -n "$SITE_ENGINE" ]; then
 	echo ">>> [官网部署] 借节点容器引擎：$SITE_ENGINE（镜像 $SITE_NODE_IMAGE）"
 	# shellcheck disable=SC2016  # 命令串需在容器内展开
@@ -119,4 +121,5 @@ else
 	sh -c "set -e; $SITE_DEPLOY_CMD"
 fi
 
+echo ">>> 官网部署用时 $(( $(date +%s) - _deploy_t0 ))s"
 echo ">>> 官网部署完成：$EDGEONE_PROJECT_NAME"

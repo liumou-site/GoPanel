@@ -314,6 +314,121 @@ if [ -f "$BB" ]; then
 else
 	bad "缺少 scripts/cnb/build-binaries.sh —— 二进制构建入口（ISSUE #238）"
 fi
+# ---- C.2 二进制线「明细步骤拆分」门禁（2026-10-03，ISSUE #3）----
+#  用户诉求：看不到每步耗时 → 无法针对性优化。落地方案 = dev 二进制线拆 5 个 stage，
+#  每步再包一层 scripts/cnb/stage-time.sh。下面把「拆了、且没拆错」钉住：
+#  这一节的价值在于**防止静默退化**：
+#    · 有人把 5 步合回 1 步 → 耗时又回到不可见（诉求回归）；
+#    · 有人给 ④（后端编译）误加 SKIP_COMPILE → 全绿但 dist/ 为空、⑤ 判红；
+#    · 有人只给部分步骤挂 ifModify → 出现「构建 skip、上传照跑」的假失败。
+#  全部是**文本断言**（零网络、零依赖，符合本门禁的工具约束）。
+STAGE_TIME=scripts/cnb/stage-time.sh
+if [ -f "$STAGE_TIME" ]; then
+	ok "存在步骤计时工具 $STAGE_TIME（ISSUE #3）"
+else
+	bad "缺少 $STAGE_TIME —— 明细步骤耗时会回到「只有 stage 总时长」（ISSUE #3 回归）"
+fi
+if [ -f "$STAGE_TIME" ]; then
+	for pat in '[t] ✔' 'date +%s%N' 'CNB_STAGE_TIME_QUIET' 'exit "$_rc"'; do
+		if grep -qF -- "$pat" "$STAGE_TIME"; then
+			ok "stage-time.sh 保留关键行为：$pat"
+		else
+			bad "stage-time.sh 缺少关键行为：$pat —— 计时会退化成不打印/吞掉退出码"
+		fi
+	done
+	# 计时器不得吞掉被测命令的退出码（这是它唯一允许影响构建语义的地方）
+	if grep -qE '^exit "\$_rc"' "$STAGE_TIME"; then
+		ok "stage-time.sh 透传被测命令的退出码（失败不会被计时器吞成 0）"
+	else
+		bad "stage-time.sh 未透传退出码 —— 被计时的步骤失败会被静默吞掉（假绿）"
+	fi
+fi
+# 二进制线的五步必须都在 dev-produce.yml 里定义，且都挂同一份 ifModify
+for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
+	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-publish-binary-cnb; do
+	if grep -q "^\.$_step:" .cnb/dev-produce.yml; then
+		ok ".cnb/dev-produce.yml 定义了 $_step（ISSUE #3 明细步骤）"
+	else
+		bad ".cnb/dev-produce.yml 缺少 $_step —— 二进制线会被合回粗粒度 stage，耗时不可见"
+	fi
+done
+# 五步必须都挂 .paths-binary（同生共死：②③④⑤ 吃前一步的产物）
+for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
+	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-publish-binary-cnb; do
+	_blk="$(awk -v k=".$_step:" 'index($0,k)==1{f=1} f&&/^[^[:space:]]/{if(NR>1&&index($0,k)!=1)exit} f' .cnb/dev-produce.yml)"
+	if printf '%s' "$_blk" | grep -q 'ifModify: !reference \[.paths-binary\]'; then
+		ok "$_step 挂了 .paths-binary（与 Pipeline 级同源，避免「构建 skip、上传照跑」）"
+	else
+		bad "$_step 未挂 .paths-binary —— 命中条件漂移会造成「产物缺失却照跑下一步」的假失败"
+	fi
+	if printf '%s' "$_blk" | grep -q 'stage-time.sh'; then
+		ok "$_step 用 stage-time.sh 计步（日志可 grep 每步耗时）"
+	else
+		bad "$_step 未用 stage-time.sh —— 该步内部耗时不可见（ISSUE #3 回归）"
+	fi
+done
+# 反向断言：dev.yml 必须真的把这五步挂进 stages（定义了却没人引用 = 白拆）
+for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
+	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-publish-binary-cnb; do
+	if grep -qF "!reference [.$_step]" .cnb/dev.yml; then
+		ok ".cnb/dev.yml 挂载了 $_step"
+	else
+		bad ".cnb/dev.yml 未挂载 $_step（片段定义了却没人引用，构建会缺步骤）"
+	fi
+done
+# 拆步开关的**语义红线**（本地实测过，写在这里防回归）：
+#   · BINARY_SKIP_COMPILE 是「只下依赖、不编译」，误加到「后端编译」步 = 全绿但 dist/ 空；
+#   · BINARY_SKIP_FRONTEND 只跳前端段，Go 段照跑，用它做「只编前端」会让耗时全糊在一起。
+_deps_blk="$(awk '/^\.dev-build-backend-deps-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.dev-build-backend-deps-cnb:/)exit} f' .cnb/dev-produce.yml)"
+_compile_blk="$(awk '/^\.dev-build-backend-compile-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.dev-build-backend-compile-cnb:/)exit} f' .cnb/dev-produce.yml)"
+_front_blk="$(awk '/^\.dev-build-frontend-compile-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.dev-build-frontend-compile-cnb:/)exit} f' .cnb/dev-produce.yml)"
+if printf '%s' "$_deps_blk" | grep -q 'BINARY_SKIP_COMPILE=1'; then
+	ok "「后端依赖安装」步带 BINARY_SKIP_COMPILE=1（只下依赖，语义正确）"
+else
+	bad "「后端依赖安装」步缺少 BINARY_SKIP_COMPILE=1 —— 该步会顺带把二进制也编了，耗时不再独立"
+fi
+if printf '%s' "$_compile_blk" | grep -q 'BINARY_SKIP_COMPILE=1'; then
+	bad "「后端编译」步带了 BINARY_SKIP_COMPILE=1 —— 它会让该步**只下依赖不编译**，产出空 dist/ 后再由上传步判红"
+else
+	ok "「后端编译」步未带 BINARY_SKIP_COMPILE（会真的编译，产出 dist/）"
+fi
+if printf '%s' "$_compile_blk" | grep -q 'BINARY_SKIP_DEPS=1'; then
+	ok "「后端编译」步带 BINARY_SKIP_DEPS=1（依赖由上一步装好，不重复下载）"
+else
+	bad "「后端编译」步未带 BINARY_SKIP_DEPS=1 —— 依赖会被下载两遍"
+fi
+if printf '%s' "$_front_blk" | grep -q 'BINARY_SKIP_BACKEND=1'; then
+	ok "「前端编译」步带 BINARY_SKIP_BACKEND=1（只做前端段，不跑 Go）"
+else
+	bad "「前端编译」步缺少 BINARY_SKIP_BACKEND=1 —— Go 依赖下载与交叉编译会混进前端耗时（ISSUE #3 实测复现）"
+fi
+# 拆步开关必须在 build-binaries.sh 里真的被消费（定义了开关但脚本不认 = 空开关）
+for _sw in BINARY_SKIP_BACKEND BINARY_SKIP_COMPILE BINARY_SKIP_DEPS BINARY_SKIP_FRONTEND; do
+	if grep -q -- "$_sw" scripts/cnb/build-binaries.sh; then
+		ok "build-binaries.sh 消费 $_sw"
+	else
+		bad "build-binaries.sh 未消费 $_sw —— 流水线传了但脚本没接，拆步名存实亡"
+	fi
+done
+# go mod download 不得带 -mod（Go 1.26 实测 flag provided but not defined: -mod）
+if grep -v '^[[:space:]]*#' scripts/cnb/build-binaries.sh | grep -qE 'go mod download[[:space:]]+-mod'; then
+	bad "build-binaries.sh 的 go mod download 带 -mod —— Go 1.26 不认该 flag（返回码 2 判红）"
+else
+	ok "build-binaries.sh 的 go mod download 未带 -mod（Go 1.26 兼容）"
+fi
+if [ -f scripts/cnb/frontend-install.sh ]; then
+	ok "存在 scripts/cnb/frontend-install.sh（前端依赖安装独立入口，ISSUE #3）"
+	for pat in 'sha256sum' '.lock-hash' 'npm ci' 'DOCKER_BIN'; do
+		if grep -qF -- "$pat" scripts/cnb/frontend-install.sh; then
+			ok "frontend-install.sh 保留关键行为：$pat"
+		else
+			bad "frontend-install.sh 缺少关键行为：$pat —— 跳过判定/容器借工具链会失效"
+		fi
+	done
+else
+	bad "缺少 scripts/cnb/frontend-install.sh —— 「前端依赖安装」没有独立入口（ISSUE #3 回归）"
+fi
+
 # install.sh：必须下载压缩包 + 解压 + 保留旧版裸文件回退
 INSTALL_SH=scripts/install.sh
 if [ -f "$INSTALL_SH" ]; then
@@ -368,7 +483,8 @@ done
 # ---- E. 相关脚本语法检查 + 本门禁不自锁 ----
 for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
-	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh; do
+	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
+	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then
