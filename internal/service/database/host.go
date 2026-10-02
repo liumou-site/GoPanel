@@ -31,6 +31,10 @@ var dbServiceTypes = map[string]string{
 }
 
 // HostServices 探测宿主机数据库服务与纳管状态（native + docker 两种形态）。
+//
+// 同一实例可能被多个清单条目命中（Debian 系 MariaDB 与 MySQL 共用一套
+// mysqld/mariadbd，且 mysql.service 是 mariadb.service 的软链），
+// 这类条目由 OwnerEntry 判定归属后跳过，避免一个实例在面板上出现两行。
 func (s *Service) HostServices() ([]*database.HostServiceView, error) {
 	existing, _, err := s.repo.List(&database.QueryRequest{Size: -1})
 	if err != nil {
@@ -38,13 +42,18 @@ func (s *Service) HostServices() ([]*database.HostServiceView, error) {
 	}
 	out := make([]*database.HostServiceView, 0, len(servicemgrsvc.DatabaseEntries()))
 	for _, name := range servicemgrsvc.DatabaseEntries() {
-		out = append(out, s.hostServiceView(name, existing))
+		// 状态只探测一次：归属判定与视图组装共用，避免重复 systemctl / 列容器
+		st := servicemgrsvc.Svc.StatusWithSelection(name, ``)
+		if owner := servicemgrsvc.Svc.OwnerEntry(name, st); owner != `` && owner != name {
+			continue
+		}
+		out = append(out, s.hostServiceView(name, st, existing))
 	}
 	return out, nil
 }
 
-// hostServiceView 组装单个服务的探测结果。
-func (s *Service) hostServiceView(name string, existing []*database.Database) *database.HostServiceView {
+// hostServiceView 组装单个服务的探测结果（st 为已探测状态，可为 nil）。
+func (s *Service) hostServiceView(name string, st *servicemgrdata.Status, existing []*database.Database) *database.HostServiceView {
 	view := &database.HostServiceView{
 		Service: name,
 		DBType:  dbServiceTypes[name],
@@ -54,7 +63,6 @@ func (s *Service) hostServiceView(name string, existing []*database.Database) *d
 			view.Port = entry.Ports[0]
 		}
 	}
-	st := servicemgrsvc.Svc.StatusWithSelection(name, ``)
 	if st != nil {
 		view.Installed = st.Installed
 		view.Running = st.Running
@@ -65,8 +73,10 @@ func (s *Service) hostServiceView(name string, existing []*database.Database) *d
 			view.Unit = st.Container.Name
 		}
 	}
-	// 端口监听探测（native 形态下最能说明服务可用）
-	if view.Port > 0 && portListening(view.Port) {
+	// 端口监听探测（native 形态下最能说明服务可用）。
+	// 只在服务确实安装时才算：端口可能被别的服务占用（容器里的 Valkey 就占着
+	// Redis 的 6379），未安装的条目跟着显示「监听」会让同一个实例出现两行。
+	if serviceListening(view.Installed, view.Port, portListening) {
 		view.Listening = true
 	}
 	// 已纳管判定：native 看 From=host；docker 看 From=local 且 Address=容器名
@@ -185,6 +195,15 @@ func (s *Service) containerServiceProbe(dbType, containerName string) *Container
 		}
 	}
 	return nil
+}
+
+// serviceListening 端口监听是否可作为该服务「可用」的依据。
+//
+// 未安装的服务一律不算：端口开着只说明「有人监听这个端口」，
+// 可能是同端口的另一个服务（Docker 里的 Valkey 监听 6379，Redis 条目本身
+// 并未安装），据此显示可用会把一个实例说成两个数据库。
+func serviceListening(installed bool, port int, probe func(int) bool) bool {
+	return installed && port > 0 && probe(port)
 }
 
 // portListening 探测本机端口是否有进程监听（短超时 TCP 拨号）。
