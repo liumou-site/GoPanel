@@ -33,6 +33,9 @@ var ErrInvalidRuleID = errors.New(`规则标识缺失`)
 // ErrNoSavedRules 未找到可加载的已保存规则（开启 / 重启防火墙依赖它）
 var ErrNoSavedRules = errors.New(`未找到可用的已保存规则（需 iptables-persistent / iptables-services，且此前保存过规则）`)
 
+// ErrPersistFailed 规则已下发但未能写入持久化配置（重启后会丢失）
+var ErrPersistFailed = errors.New(`规则已生效，但写入持久化配置失败（缺 iptables-persistent / iptables-services），重启后会丢失`)
+
 // runExec 实际执行命令。
 //
 // 抽成包级变量是给启停 / 改规则这类写操作留测试缝：断言下发的命令、

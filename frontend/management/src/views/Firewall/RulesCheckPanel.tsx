@@ -74,6 +74,11 @@ export default function RulesCheckPanel({ backend, disabled }: Props) {
   };
 
   const issues = result?.issues || [];
+  // Docker 自动规则（DOCKER 链 / 网桥 / Docker 网段）后端已跳过体检，
+  // 这里说明跳过了多少条，避免「共检查 N 条」与规则列表条数对不上引起误解
+  const skippedText = result?.skipped_docker
+    ? `，已跳过 ${result.skipped_docker} 条 Docker 自动规则`
+    : "";
 
   return (
     <div>
@@ -94,7 +99,7 @@ export default function RulesCheckPanel({ backend, disabled }: Props) {
           type="success"
           showIcon
           className="fw-check-alert"
-          message={`未发现问题（共检查 ${result.total} 条规则）`}
+          message={`未发现问题（共检查 ${result.total} 条规则${skippedText}）`}
         />
       )}
       {result && !result.healthy && (
@@ -102,7 +107,7 @@ export default function RulesCheckPanel({ backend, disabled }: Props) {
           type="warning"
           showIcon
           className="fw-check-alert"
-          message={`发现 ${issues.length} 类问题（共检查 ${result.total} 条规则）`}
+          message={`发现 ${issues.length} 类问题（共检查 ${result.total} 条规则${skippedText}）`}
         />
       )}
       {result ? (

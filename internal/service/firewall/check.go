@@ -116,10 +116,16 @@ func portRange(port string) (int, int, bool) {
 }
 
 // CheckRules 对规则列表做体检。
+//
+// Docker 自动配置的规则先剔除再体检：它们是 Docker 自己维护的（随容器增删），
+// 判成「宽放行 / 重复」只会干扰用户处理自己真正该改的规则；剔除条数回给前端说明。
 func (s *FirewallService) CheckRules(backend string, req *RuleQuery) (*firewalldata.RuleCheckResult, error) {
 	rules, err := s.ListRules(backend, req)
 	if err != nil {
 		return nil, err
 	}
-	return CheckRules(rules), nil
+	kept, skipped := excludeDockerRules(rules)
+	result := CheckRules(kept)
+	result.SkippedDocker = skipped
+	return result, nil
 }

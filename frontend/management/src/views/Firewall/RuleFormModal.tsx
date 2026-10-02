@@ -31,7 +31,7 @@ export default function RuleFormModal({
   onCancel,
   onSuccess,
 }: Props) {
-  const [form] = Form.useForm<FirewallRuleForm & { permanent?: boolean }>();
+  const [form] = Form.useForm<FirewallRuleForm>();
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -126,12 +126,15 @@ export default function RuleFormModal({
         </Form.Item>
         <Form.Item
           name="permanent"
-          label="永久生效"
+          label="持久化规则"
           valuePropName="checked"
           initialValue
-          tooltip="写入永久配置，重启后依然生效（各实现默认均为永久规则）"
+          tooltip="默认持久化：下发规则后同步写入持久化配置，重启后依然生效。关闭则规则只在当前运行期有效（重启后失效）；firewalld / ufw 的规则写入即持久，关闭此项对其无效"
         >
-          <Switch defaultChecked />
+          <Switch
+            checkedChildren="重启后仍生效"
+            unCheckedChildren="仅本次运行"
+          />
         </Form.Item>
       </Form>
     </Modal>

@@ -15,6 +15,8 @@ export interface FirewallRuleForm {
   dest?: string;
   /** 上行参数：区域（firewalld zone），可选 */
   zone?: string;
+  /** 上行参数：是否持久化（缺省 true；传 false = 仅本次运行，重启后失效） */
+  permanent?: boolean;
   /** 上行参数：备注，可选 */
   remark?: string;
 }

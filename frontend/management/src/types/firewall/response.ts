@@ -116,8 +116,10 @@ export interface FirewallRuleIssue {
 export interface FirewallRuleCheckResult {
   /** 下行数据：是否未发现问题 */
   healthy: boolean;
-  /** 下行数据：参与体检的规则条数 */
+  /** 下行数据：参与体检的规则条数（不含已跳过的 Docker 规则） */
   total: number;
+  /** 下行数据：因属于 Docker 自动配置而跳过体检的规则条数 */
+  skipped_docker?: number;
   /** 下行数据：问题列表 */
   issues?: FirewallRuleIssue[] | null;
 }

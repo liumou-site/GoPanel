@@ -124,10 +124,10 @@ func (h *Handler) RuleCheck(c *gin.Context) {
 	response.OK(c, result)
 }
 
-// RuleAdd 新增规则（action=allow/deny/reject，统一写永久规则）。
+// RuleAdd 新增规则（action=allow/deny/reject）。
 //
 // @Summary 新增防火墙规则
-// @Description 新增一条防火墙规则（放行/拒绝指定来源与端口）
+// @Description 新增一条防火墙规则（放行/拒绝指定来源与端口）；permanent 缺省 true，传 false 表示仅本次运行、重启后失效
 // @Tags firewall
 // @Accept json
 // @Produce json
@@ -145,7 +145,8 @@ func (h *Handler) RuleAdd(c *gin.Context) {
 	opt.Dest = strings.TrimSpace(opt.Dest)
 	opt.Zone = strings.TrimSpace(opt.Zone)
 	opt.Remark = strings.TrimSpace(opt.Remark)
-	opt.Permanent = true
+	// permanent 不在这里写死：缺省（未传）由 service 按「默认持久化」处理，
+	// 只有用户显式关掉开关时才传 false
 	switch err := h.svc.AddRule(strings.TrimSpace(c.Query("backend")), opt); {
 	case err == nil:
 		response.OK(c, nil)

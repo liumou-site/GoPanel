@@ -5,17 +5,30 @@ import (
 	"fmt"
 
 	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"go.uber.org/zap"
 )
 
 // Add 新增规则：ufw allow/deny/reject [proto] [port] [from src] [to dest]
+//
+// ufw 的规则一经写入即进入 /etc/ufw 下的配置，本身没有「仅本次运行」的概念，
+// 因此用户关掉持久化开关时只能按持久规则写入，这里显式告警避免静默忽略。
 func (b *ufwBackend) Add(opt *CreateRuleOption) error {
 	args, err := ufwAddArgs(opt)
 	if err != nil {
 		return err
 	}
+	if !opt.Persist() {
+		logger.Warn(`ufw 不支持仅本次运行的规则，已按持久规则写入`,
+			zap.String(`port`, opt.Port), zap.String(`source`, opt.Source))
+	}
 	full := append([]string{`--force`}, args...)
-	_, err = b.runner.Output(`ufw`, full...)
-	return err
+	if _, err := b.runner.RunLogged(`新增 ufw 规则`, `ufw`, full...); err != nil {
+		return err
+	}
+	return nil
 }
 
 // ufwAddArgs 组装 ufw 新增规则参数

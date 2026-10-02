@@ -5,8 +5,16 @@ import (
 	"strings"
 
 	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"go.uber.org/zap"
 )
 
+// Add 新增规则（nft add rule）。
+//
+// nft 只有运行期规则：面板暂未代写 /etc/nftables.conf，因此请求持久化时
+// 显式告警，避免用户以为规则已经能扛过重启。
 func (b *nftablesBackend) Add(opt *CreateRuleOption) error {
 	table := opt.Zone
 	if table == `` {
@@ -18,8 +26,15 @@ func (b *nftablesBackend) Add(opt *CreateRuleOption) error {
 	if opt.Remark != `` {
 		args = append(args, `comment`, quoteNft(opt.Remark))
 	}
-	_, err := b.runner.Output(`nft`, args...)
-	return err
+	if _, err := b.runner.RunLogged(`新增 nftables 规则`, `nft`, args...); err != nil {
+		return err
+	}
+	if opt.Persist() {
+		logger.Warn(`nftables 规则仅在运行期生效，面板未代写 /etc/nftables.conf`,
+			zap.String(`port`, opt.Port), zap.String(`source`, opt.Source),
+			zap.String(`hint`, `如需开机生效请执行 nft list ruleset > /etc/nftables.conf`))
+	}
+	return nil
 }
 
 // splitNftTable 拆分 "filter/input" 形式的表/链标识

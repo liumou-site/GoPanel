@@ -3,9 +3,10 @@ package firewall
 
 // RuleCheckResult 防火墙规则体检结果（GET /firewall/rules/check）。
 type RuleCheckResult struct {
-	Healthy bool         `json:"healthy"` // 是否未发现任何问题
-	Total   int          `json:"total"`   // 参与体检的规则条数
-	Issues  []*RuleIssue `json:"issues"`  // 问题列表（空表示未发现问题）
+	Healthy       bool         `json:"healthy"`        // 是否未发现任何问题
+	Total         int          `json:"total"`          // 参与体检的规则条数（不含已剔除的 Docker 规则）
+	SkippedDocker int          `json:"skipped_docker"` // 因属于 Docker 自动配置而跳过体检的规则条数
+	Issues        []*RuleIssue `json:"issues"`         // 问题列表（空表示未发现问题）
 }
 
 // RuleIssue 单条规则问题。

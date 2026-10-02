@@ -76,6 +76,14 @@ type CreateRuleOption struct {
 	Source    string `json:"source"`    // 源 IP（CIDR）
 	Dest      string `json:"dest"`      // 目标 IP（CIDR）
 	Zone      string `json:"zone"`      // 区域/链（如 public）
-	Permanent bool   `json:"permanent"` // 是否持久化（重启后生效）
+	Permanent *bool  `json:"permanent"` // 是否持久化（nil = 未指定，按默认持久化处理）
 	Remark    string `json:"remark"`    // 备注
+}
+
+// Persist 规则是否写入持久化配置。
+//
+// 用指针是为了区分「未传」与「显式传 false」：面板默认持久化（重启后仍在），
+// 用户关掉开关时才传 false，此时规则只在当前运行期生效。
+func (o *CreateRuleOption) Persist() bool {
+	return o == nil || o.Permanent == nil || *o.Permanent
 }

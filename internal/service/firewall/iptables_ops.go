@@ -4,8 +4,13 @@
 //   - 关闭防火墙：只清运行期规则 + 默认策略改 ACCEPT，**不动**已保存的规则，
 //     否则「重新开启」恢复不出任何规则；
 //   - 开启 / 重启：把已保存的规则加载回运行期；
-//   - 新增 / 删除规则：目前只作用于运行期（handler 传的 Permanent 未在此落地），
-//     即通过面板加的规则重启后会丢，属已知待补项。
+//   - 新增规则：由调用方选择，默认持久化——下发运行期规则后立刻保存；
+//     用户显式选「仅本次运行」时只下发运行期规则；
+//   - 删除规则：删除后尽力保存一次，否则被删的规则会随持久化配置在重启后回来；
+//     保存失败只告警（运行时确实已删除，报错会误导成「删除失败」）；
+//   - 关闭防火墙：只清运行期规则 + 默认策略改 ACCEPT，**不动**已保存的规则，
+//     否则「重新开启」恢复不出任何规则；
+//   - 开启 / 重启：把已保存的规则加载回运行期。
 package firewall
 
 import (
@@ -16,9 +21,14 @@ import (
 	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"go.uber.org/zap"
 )
 
-// Add 追加规则到 INPUT / OUTPUT 链（filter 表）
+// Add 追加规则到 INPUT / OUTPUT 链（filter 表）。
+//
+// 持久化由调用方选择（opt.Persist()）：默认持久化——写完立刻把当前运行期规则
+// 存进持久化配置，重启后仍在；用户显式选择「仅本次运行」时只下发运行期规则。
 func (b *iptablesBackend) Add(opt *CreateRuleOption) error {
 	chain := `INPUT`
 	if Direction(opt.Direction) == DirectionOut {
@@ -28,8 +38,33 @@ func (b *iptablesBackend) Add(opt *CreateRuleOption) error {
 	if args == nil {
 		return ErrInvalidInput
 	}
-	_, err := b.runner.Output(`iptables`, args...)
-	return err
+	if _, err := b.runner.RunLogged(`新增 iptables 规则`, `iptables`, args...); err != nil {
+		return err
+	}
+	if !opt.Persist() {
+		logger.Info(`新增 iptables 规则（仅本次运行，未写持久化配置）`,
+			zap.String(`port`, opt.Port), zap.String(`source`, opt.Source))
+		return nil
+	}
+	return b.persistRules()
+}
+
+// persistRules 把当前运行期规则写入持久化配置（依次尝试各持久化工具，末位兜底落盘）
+func (b *iptablesBackend) persistRules() error {
+	for _, cmd := range [][]string{
+		{`netfilter-persistent`, `save`},
+		{`service`, `iptables`, `save`},
+	} {
+		if _, err := b.runner.RunLogged(`保存 iptables 规则`, cmd[0], cmd[1:]...); err == nil {
+			return nil
+		}
+	}
+	const saveFallback = `mkdir -p /etc/iptables && iptables-save > /etc/iptables/rules.v4`
+	if _, err := b.runner.RunLogged(`保存 iptables 规则（写入 /etc/iptables/rules.v4）`,
+		`sh`, `-c`, saveFallback); err == nil {
+		return nil
+	}
+	return ErrPersistFailed
 }
 
 // buildIptablesArgs 组装 iptables 追加规则参数
@@ -65,14 +100,24 @@ func iptablesTarget(action string) string {
 	}
 }
 
-// Remove 按表 + 链 + 序号删除规则
+// Remove 按表 + 链 + 序号删除规则，并尽力把删除结果同步进持久化配置。
+//
+// 若只删运行期，规则会随持久化配置在下次重启后回来——用户看到的是「删了又出现」。
+// 保存失败只告警：运行时确实已经删除，此时报错会被误读成「删除失败」。
 func (b *iptablesBackend) Remove(rule *firewalldata.Rule) error {
 	table, chain, number, ok := splitIptablesID(rule)
 	if !ok || number <= 0 {
 		return ErrInvalidRuleID
 	}
-	_, err := b.runner.Output(`iptables`, `-t`, table, `-D`, chain, strconv.Itoa(number))
-	return err
+	if _, err := b.runner.RunLogged(`删除 iptables 规则`,
+		`iptables`, `-t`, table, `-D`, chain, strconv.Itoa(number)); err != nil {
+		return err
+	}
+	if err := b.persistRules(); err != nil {
+		logger.Warn(`删除规则已生效，但持久化配置同步失败（重启后该规则可能重新出现）`,
+			zap.String(`id`, rule.ID), zap.Error(err))
+	}
+	return nil
 }
 
 // splitIptablesID 从规则标识解析表/链/序号（`表|链|序号`）。

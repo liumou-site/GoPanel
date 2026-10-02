@@ -5,6 +5,10 @@ import (
 	"strings"
 
 	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"go.uber.org/zap"
 )
 
 // firewalldBackend firewalld 实现（RHEL / CentOS / Rocky / Alma / openEuler / Fedora）
@@ -80,6 +84,9 @@ func (b *firewalldBackend) List(q *RuleQuery) ([]*firewalldata.Rule, error) {
 }
 
 // Add 新增规则
+//
+// firewalld 规则一律以 --permanent 写入后 reload，本身没有「仅本次运行」的形态；
+// 用户关掉持久化开关时只能按持久规则写入，这里显式告警避免静默忽略。
 func (b *firewalldBackend) Add(opt *CreateRuleOption) error {
 	zone := opt.Zone
 	if zone == `` {
@@ -91,6 +98,10 @@ func (b *firewalldBackend) Add(opt *CreateRuleOption) error {
 	args, err := b.addArgs(zone, opt)
 	if err != nil {
 		return err
+	}
+	if !opt.Persist() {
+		logger.Warn(`firewalld 不支持仅本次运行的规则，已按持久规则写入`,
+			zap.String(`zone`, zone), zap.String(`port`, opt.Port))
 	}
 	// 永久规则落盘后 reload 生效；reload 失败时补写运行时规则
 	if _, err = b.runner.Output(b.cmd, args...); err != nil {
