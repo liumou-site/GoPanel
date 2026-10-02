@@ -165,9 +165,14 @@ file  = "apps/example.toml"
   系统另外注入 `${STORE_APP_IDENT}`、`${STORE_APP_NAME}`、`${STORE_APP_VERSION}`
   以及 `${CHANNEL}`、`${CHANNEL_LABEL}`、`${CHANNEL_IMAGE}`。
   未声明的变量会被渲染成空字符串（不会中断安装，但会埋下隐患）。
-- **数据库关联**：需要 MySQL / MariaDB 的应用（WordPress、Nextcloud 等）不要让用户手填
-  连接信息——声明 `[database]` 段（`types` + 默认库名 `name`），安装时用户选择已有实例，
-  面板自动创建库与随机账密。**必须关联**的应用（没有内置存储，连不上就起不来）
+- **数据库关联**：需要数据库的应用（WordPress、Nextcloud 等）不要让用户手填
+  连接信息——声明 `[database]` 段（`types` + 默认库名 `name`），安装时用户选择已有实例。
+  `types` 支持 `mysql` / `mariadb` / `postgresql` / `redis` / `valkey`
+  （mariadb 归 mysql 组、valkey 归 redis 组，同组互相兼容；缺省 mysql+mariadb）。
+  **SQL 类实例**（mysql/mariadb/postgresql）安装时面板自动创建库与随机账密；
+  **Redis/valkey 实例**没有独立的库与账号概念，不建任何资源，应用直接使用实例的
+  访问密码连接，面板仅注入 host / port / password 三个槽位变量（name/user 为空）。
+  **必须关联**的应用（没有内置存储，连不上就起不来）
   加 `required = true`；**自带内置存储**（如 SQLite）的应用保持缺省 `false`，
   安装表单会出现「使用外部数据库」勾选，用户按需启用。
   **应用镜像读取的环境变量名各不相同时**，用 `[database.env]` 把 host / port / name /
