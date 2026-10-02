@@ -37,6 +37,8 @@ export interface ServiceContainer {
   status: string;
   /** 是否 host 网络模式 */
   host_network: boolean;
+  /** 容器重启策略（always / unless-stopped / on-failure / no） */
+  restart_policy: string;
   mounts: ServiceMount[];
 }
 

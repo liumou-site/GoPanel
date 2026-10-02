@@ -11,13 +11,14 @@ const (
 
 // ContainerInfo 服务容器信息（服务以容器运行时返回）。
 type ContainerInfo struct {
-	ID          string      `json:"id"`           // 容器 ID
-	Name        string      `json:"name"`         // 容器名
-	Image       string      `json:"image"`        // 镜像名
-	State       string      `json:"state"`        // 容器状态（running/exited 等）
-	Status      string      `json:"status"`       // 人类可读状态描述
-	HostNetwork bool        `json:"host_network"` // 是否 host 网络模式
-	Mounts      []MountInfo `json:"mounts"`       // 挂载列表（含宿主机映射）
+	ID            string      `json:"id"`            // 容器 ID
+	Name          string      `json:"name"`          // 容器名
+	Image         string      `json:"image"`         // 镜像名
+	State         string      `json:"state"`         // 容器状态（running/exited 等）
+	Status        string      `json:"status"`        // 人类可读状态描述
+	HostNetwork   bool        `json:"host_network"`  // 是否 host 网络模式
+	RestartPolicy string      `json:"restart_policy"` // 容器重启策略（always/unless-stopped/on-failure/no）
+	Mounts        []MountInfo `json:"mounts"`        // 挂载列表（含宿主机映射）
 }
 
 // MountInfo 容器挂载项。

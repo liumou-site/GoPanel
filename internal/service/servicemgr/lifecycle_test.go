@@ -8,6 +8,7 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
+	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
 	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
 )
 
@@ -241,10 +242,10 @@ func TestStatusContainerReportsAutoStart(t *testing.T) {
 	s := newTestService(&execRecorder{}, true)
 	s.listFn = openrestyRunning
 
-	hookContainerRestartEnabled = func(id string) (bool, error) {
-		return true, nil
+	hookContainerRestartPolicy = func(id string) (string, error) {
+		return restartPolicyAlways, nil
 	}
-	t.Cleanup(func() { hookContainerRestartEnabled = nil })
+	t.Cleanup(func() { hookContainerRestartPolicy = nil })
 
 	st := s.Status(`openresty`)
 	if st == nil || !st.Enabled {
@@ -252,5 +253,36 @@ func TestStatusContainerReportsAutoStart(t *testing.T) {
 	}
 	if !st.Running {
 		t.Fatalf("运行中容器 Running 应为 true，实际 %+v", st)
+	}
+}
+
+// TestStatusContainerReportsRestartPolicy 容器状态按 restart 参数值展示：
+// statusFromContainer 应把重启策略原始值回填到 Container.RestartPolicy，
+// 并由其推导 Enabled（always / unless-stopped 视为自启）。
+func TestStatusContainerReportsRestartPolicy(t *testing.T) {
+	cases := []struct {
+		policy string
+		enabled bool
+	}{
+		{`always`, true},
+		{`unless-stopped`, true},
+		{`on-failure`, false},
+		{`no`, false},
+	}
+	for _, tc := range cases {
+		policy := tc.policy
+		hookContainerRestartPolicy = func(id string) (string, error) { return policy, nil }
+		cinfo := &servicemgrdata.ContainerInfo{ID: `orv1`, Name: `openresty`, State: `running`}
+		got := (&Service{}).statusFromContainer(
+			&servicemgrdata.Status{Name: `openresty`, Container: cinfo},
+			cinfo,
+		)
+		hookContainerRestartPolicy = nil
+		if got.Container.RestartPolicy != policy {
+			t.Errorf("policy=%s：RestartPolicy 应回填 %q，实际 %q", policy, policy, got.Container.RestartPolicy)
+		}
+		if got.Enabled != tc.enabled {
+			t.Errorf("policy=%s：Enabled 应为 %v，实际 %v", policy, tc.enabled, got.Enabled)
+		}
 	}
 }

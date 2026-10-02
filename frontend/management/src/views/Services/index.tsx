@@ -19,6 +19,7 @@ import ServiceConfig from "./ServiceConfig";
 import ServicesAlerts from "./ServicesAlerts";
 import {
   ServiceEnabledTag,
+  ServiceRestartPolicyTag,
   ServiceStateTag,
   formatVersion,
 } from "./ServiceStateTag";
@@ -76,7 +77,12 @@ export default function ManagerServices() {
                 <Space>
                   <span>{s.display_name}</span>
                   <ServiceStateTag status={s} />
-                  {s.installed && <ServiceEnabledTag enabled={s.enabled} />}
+                  {s.installed &&
+                    (s.run_mode === "docker" ? (
+                      <ServiceRestartPolicyTag status={s} />
+                    ) : (
+                      <ServiceEnabledTag enabled={s.enabled} />
+                    ))}
                   {s.version && <Tag>{formatVersion(s.version)}</Tag>}
                 </Space>
               }

@@ -192,8 +192,11 @@ func (s *Service) statusFromContainer(st *servicemgrdata.Status,
 	st.Running = cinfo.State == `running`
 	st.ActiveState = cinfo.State
 	st.Unit = cinfo.Name
-	if enabled, err := s.containerRestartEnabled(cinfo.ID); err == nil {
-		st.Enabled = enabled
+	// 暴露重启策略原始值（always / unless-stopped / on-failure / no），
+	// 前端按此展示容器服务的自启状态
+	if policy, err := s.containerRestartPolicy(cinfo.ID); err == nil {
+		cinfo.RestartPolicy = policy
+		st.Enabled = policy == restartPolicyAlways || policy == restartPolicyUnlessStopped
 	} else {
 		logger.Debug(`容器自启状态读取失败`,
 			zap.String(`service`, st.Name), zap.String(`container`, cinfo.ID), zap.Error(err))

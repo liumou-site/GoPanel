@@ -47,6 +47,15 @@ function containerItems(
     },
     { key: `image`, label: `镜像`, children: <code>{container.image}</code> },
     {
+      key: `restart_policy`,
+      label: `重启策略`,
+      children: (
+        <Tag color={container.restart_policy ? `processing` : `default`}>
+          {container.restart_policy || `未知`}
+        </Tag>
+      ),
+    },
+    {
       key: `state`,
       label: `容器状态`,
       children: (

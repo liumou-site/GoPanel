@@ -31,6 +31,7 @@ const (
 // 容器生命周期操作注入点（测试用；nil 时走真实 Docker Engine API）
 var (
 	hookContainerLifecycle      func(id, action string) error
+	hookContainerRestartPolicy  func(id string) (string, error)
 	hookContainerRestartEnabled func(id string) (bool, error)
 	hookContainerSetRestart     func(id string, enabled bool) error
 )
@@ -60,18 +61,30 @@ func (s *Service) containerLifecycle(id, action string) error {
 	return err
 }
 
+// containerRestartPolicy 容器当前重启策略（always/unless-stopped/on-failure/no）。
+// 策略即「开机自启 / 异常自恢复」的容器语义，状态页按此参数展示容器服务的自启态。
+func (s *Service) containerRestartPolicy(id string) (string, error) {
+	if hookContainerRestartPolicy != nil {
+		return hookContainerRestartPolicy(id)
+	}
+	info, err := s.inspectContainer(id)
+	if err != nil {
+		return ``, err
+	}
+	return string(info.HostConfig.RestartPolicy.Name), nil
+}
+
 // containerRestartEnabled 容器是否「开机自启」：重启策略为 always / unless-stopped
 // （Docker 服务随宿主开机拉起带重启策略的容器，策略即自启语义）
 func (s *Service) containerRestartEnabled(id string) (bool, error) {
 	if hookContainerRestartEnabled != nil {
 		return hookContainerRestartEnabled(id)
 	}
-	info, err := s.inspectContainer(id)
+	policy, err := s.containerRestartPolicy(id)
 	if err != nil {
 		return false, err
 	}
-	name := string(info.HostConfig.RestartPolicy.Name)
-	return name == restartPolicyAlways || name == restartPolicyUnlessStopped, nil
+	return policy == restartPolicyAlways || policy == restartPolicyUnlessStopped, nil
 }
 
 // containerSetRestart 设置容器自启策略（enable=always，disable=no）。
