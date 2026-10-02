@@ -12,17 +12,20 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
 	"cnb.cool/liumou.site/GoPanel/internal/response"
 	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
+	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
 )
 
-// IssueACME 云平台签发证书（ACME DNS-01）。
+// IssueACME 云平台签发证书（ACME DNS-01）——创建后台任务并立即返回任务 ID。
 //
 // @Summary ACME 自动签发证书
-// @Description 通过云平台 ACME（如 Let's Encrypt）自动签发证书
+// @Description 创建后台签发任务并立即返回 task_id；前端轮询 /tasks/{id} 查看步骤、进度与日志。
+// @Description DNS-01 需要等待 DNS 生效（可达数分钟），同步请求会被前端超时打断，故一律后台执行
 // @Tags certificate
 // @Accept json
 // @Produce json
 // @Param body body certificate.payload true "请求体"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 400 {object} response.Body "参数错误 / 证书名重复 / 同一证书已有任务在执行"
 // @Router /certificate/acme [post]
 func (h *Handler) IssueACME(c *gin.Context) {
 	in := &sslsvc.ACMEInput{}
@@ -37,52 +40,56 @@ func (h *Handler) IssueACME(c *gin.Context) {
 		_ = c.ShouldBindJSON(&raw)
 		in.Domains = splitDomains(raw.DomainsText)
 	}
-	view, err := h.svc.IssueACME(c.Request.Context(), in)
+	taskID, err := h.svc.IssueACMETask(in)
 	if err != nil {
 		switch {
+		case errors.Is(err, tasksvc.ErrTaskRunning):
+			response.BadRequest(c, err.Error())
 		case errors.Is(err, sslsvc.ErrNotFound), errors.Is(err, sslsvc.ErrDNSAccountRequired),
 			errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrConflict),
 			errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
 			response.BadRequest(c, acmeCertError(err))
 		default:
-			response.ServerError(c, "云平台签发失败: "+err.Error())
+			response.ServerError(c, "创建签发任务失败: "+err.Error())
 		}
 		return
 	}
-	response.OK(c, view)
+	response.OK(c, gin.H{"task_id": taskID})
 }
 
-// RenewACME 续期云平台证书。
+// RenewACME 续期云平台证书——创建后台任务并立即返回任务 ID。
 //
 // @Summary ACME 续签证书
-// @Description 按 ID 通过 ACME 续签证书
+// @Description 创建后台续期任务并立即返回 task_id；同一证书已有运行中任务时返回 400
 // @Tags certificate
 // @Produce json
 // @Param id path int true "证书ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
 // @Router /certificate/{id}/renew-acme [post]
 func (h *Handler) RenewACME(c *gin.Context) {
 	var req struct {
-		Domains string `json:"domains"` // 逗号分隔的证书域名（定位待续期证书）
+		Domains string `json:"domains"` // 逗号分隔的证书域名（变更覆盖域名时传入）
 	}
 	_ = c.ShouldBindJSON(&req)
 	id, ok := params.ID(c, "id")
 	if !ok {
 		return
 	}
-	view, err := h.svc.RenewACME(c.Request.Context(), id, splitDomains(req.Domains))
+	taskID, err := h.svc.RenewACMETask(id, splitDomains(req.Domains))
 	if err != nil {
 		switch {
+		case errors.Is(err, tasksvc.ErrTaskRunning):
+			response.BadRequest(c, err.Error())
 		case errors.Is(err, sslsvc.ErrNotFound):
 			response.NotFound(c, certError(err))
 		case errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
 			response.BadRequest(c, acmeCertError(err))
 		default:
-			response.ServerError(c, "续期失败: "+err.Error())
+			response.ServerError(c, "创建续期任务失败: "+err.Error())
 		}
 		return
 	}
-	response.OK(c, view)
+	response.OK(c, gin.H{"task_id": taskID})
 }
 
 // CADownload 下载私有 CA 根证书。

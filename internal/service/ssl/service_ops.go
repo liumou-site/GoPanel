@@ -79,6 +79,7 @@ func (s *Service) Renew(id uint, domains []string) (*certificatedata.SSLCertView
 	if err := certificateRepo.Update(m); err != nil {
 		return nil, err
 	}
+	s.reloadBoundSites(m)
 	logger.Info(`续期私有证书成功`,
 		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.Uint(`not_after`, m.NotAfter))
 	return s.Get(m.Id)

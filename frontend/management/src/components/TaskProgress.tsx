@@ -1,4 +1,9 @@
-/** 安装进度步：任务创建后轮询任务详情，实时展示步骤 / 进度条 / 日志输出 */
+/** 后台任务进度：轮询任务详情，展示状态 / 步骤 / 进度条 / 实时日志
+ *
+ * 任务中心的任务（应用安装、证书签发与续期等）共用本组件：
+ * 请求创建任务后立即返回 taskId，进度与日志都由任务行持久化，
+ * 因此关掉弹窗也能在「任务中心」继续查看，不依赖任何前端超时。
+ */
 import { useEffect, useRef, useState } from "react";
 import { Progress, Typography } from "antd";
 import {
@@ -10,33 +15,38 @@ import {
 import { getTaskDetail } from "@/api/task";
 import type { TaskItem } from "@/types/task/response";
 import { formatDateTime } from "@/utils/format";
-import "./install-progress.css";
+import "./task-progress.css";
 
 const { Text } = Typography;
 
+/** 轮询间隔（毫秒） */
 const POLL_INTERVAL = 2000;
 
-interface InstallProgressProps {
-  /** 后台任务 ID（apply 接口返回） */
+interface TaskProgressProps {
+  /** 后台任务 ID（创建任务的接口返回） */
   taskId: string;
   /** 任务成功回调（一次） */
   onSuccess: (task: TaskItem) => void;
   /** 任务失败 / 取消回调（一次） */
   onFail: (task: TaskItem) => void;
+  /** 业务名称，用于文案（如「安装」「签发证书」），默认「执行」 */
+  subject?: string;
+  /** 运行中的补充提示（默认引导去任务中心查看） */
+  runningHint?: string;
 }
 
 /** 状态图标与文案 */
-function statusView(status: string) {
+function statusView(status: string, subject: string, runningHint: string) {
   switch (status) {
     case "success":
       return {
         icon: <CheckCircleFilled style={{ color: "#52c41a" }} />,
-        text: "安装成功",
+        text: `${subject}成功`,
       };
     case "failed":
       return {
         icon: <CloseCircleFilled style={{ color: "#ff4d4f" }} />,
-        text: "安装失败",
+        text: `${subject}失败`,
       };
     case "canceled":
       return {
@@ -46,16 +56,18 @@ function statusView(status: string) {
     default:
       return {
         icon: <SyncOutlined spin style={{ color: "#1677ff" }} />,
-        text: "正在后台执行，可关闭抽屉稍后在「任务中心」查看",
+        text: runningHint,
       };
   }
 }
 
-export default function InstallProgress({
+export default function TaskProgress({
   taskId,
   onSuccess,
   onFail,
-}: InstallProgressProps) {
+  subject = "执行",
+  runningHint = "正在后台执行，可关闭本窗口稍后在「任务中心」查看",
+}: TaskProgressProps) {
   const [task, setTask] = useState<TaskItem | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
   const finishedRef = useRef(false);
@@ -112,16 +124,16 @@ export default function InstallProgress({
     }
   }, [task?.logs, task?.current_step]);
 
-  const view = statusView(task?.status ?? "running");
+  const view = statusView(task?.status ?? "running", subject, runningHint);
   const percent = task?.progress ?? 0;
 
   return (
-    <div className="install-progress">
-      <div className="install-progress-status">
+    <div className="task-progress">
+      <div className="task-progress-status">
         {view.icon}
         <span>{view.text}</span>
         {task && (
-          <Text type="secondary" className="install-progress-name">
+          <Text type="secondary" className="task-progress-name">
             {task.name}
           </Text>
         )}
@@ -137,18 +149,19 @@ export default function InstallProgress({
         }
       />
       {task?.current_step && (
-        <div className="install-progress-step">
-          当前步骤：{task.current_step}
-        </div>
+        <div className="task-progress-step">当前步骤：{task.current_step}</div>
+      )}
+      {task?.result && (
+        <div className="task-progress-result">{task.result}</div>
       )}
       {task?.error_msg && (
-        <div className="install-progress-error">{task.error_msg}</div>
+        <div className="task-progress-error">{task.error_msg}</div>
       )}
-      <pre ref={logRef} className="install-progress-logs">
-        {task?.logs || "正在启动安装任务…"}
+      <pre ref={logRef} className="task-progress-logs">
+        {task?.logs || "正在启动后台任务…"}
       </pre>
       {task?.status !== "running" && task?.updated && (
-        <Text type="secondary" className="install-progress-time">
+        <Text type="secondary" className="task-progress-time">
           完成时间：{formatDateTime(task.updated * 1000)}
         </Text>
       )}

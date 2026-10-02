@@ -11,7 +11,7 @@ import { Button, Drawer, Space, Steps } from "antd";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
-import InstallProgress from "./InstallProgress";
+import TaskProgress from "@/components/TaskProgress";
 import InstallComposeStep from "./InstallComposeStep";
 import InstallParamsStep from "./InstallParamsStep";
 
@@ -126,8 +126,9 @@ export default function InstallDrawer({
           </div>
           <div style={{ display: step === STEP_PROGRESS ? undefined : "none" }}>
             {taskId && (
-              <InstallProgress
+              <TaskProgress
                 taskId={taskId}
+                subject="安装"
                 onSuccess={handleTaskSuccess}
                 onFail={handleTaskFail}
               />

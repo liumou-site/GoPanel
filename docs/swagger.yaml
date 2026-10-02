@@ -1057,8 +1057,11 @@ definitions:
         items:
           $ref: '#/definitions/firewall.RuleIssue'
         type: array
+      skipped_docker:
+        description: 因属于 Docker 自动配置而跳过体检的规则条数
+        type: integer
       total:
-        description: 参与体检的规则条数
+        description: 参与体检的规则条数（不含已剔除的 Docker 规则）
         type: integer
     type: object
   firewall.RuleIssue:
@@ -1403,44 +1406,6 @@ definitions:
           $ref: '#/definitions/service.StoreMount'
         type: array
     type: object
-  service.StoreApplyResult:
-    properties:
-      applied_at:
-        description: 落盘时间（Unix 秒）
-        type: integer
-      compose:
-        description: 渲染后的编排文件内容
-        type: string
-      edited:
-        description: 编排文件是否被用户在向导中手工编辑
-        type: boolean
-      env_file:
-        description: 明文变量文件路径（统一规范落盘位置）
-        type: string
-      example:
-        description: 脱敏模板文件路径（.env.example）
-        type: string
-      executed:
-        description: 是否执行了启动（docker compose up -d）
-        type: boolean
-      ident:
-        description: 应用标识
-        type: string
-      logs:
-        description: 安装日志（挂载准备 + 启动输出）
-        type: string
-      vars:
-        description: 本次使用的变量（KEY=VALUE 列表）
-        items:
-          type: string
-        type: array
-      version:
-        description: 应用版本
-        type: string
-      work_dir:
-        description: 落盘工作目录
-        type: string
-    type: object
   service.StoreChannel:
     properties:
       default:
@@ -1510,16 +1475,16 @@ definitions:
         description: 实例名称
         type: string
       name:
-        description: 将创建的数据库名
+        description: 将创建的数据库名（Redis/valkey 关联为空）
         type: string
       port:
         description: 注入的端口（DB_PORT 或绑定变量）
         type: integer
       type:
-        description: 实例类型（mysql / mariadb）
+        description: 实例类型（mysql / mariadb / postgresql / redis）
         type: string
       username:
-        description: 将创建的数据库用户名
+        description: 将创建的数据库用户名（Redis/valkey 关联为空）
         type: string
     type: object
   service.StoreInstallPlan:
@@ -2868,7 +2833,7 @@ paths:
       - certificate
   /certificate/{id}/renew-acme:
     post:
-      description: 按 ID 通过 ACME 续签证书
+      description: 创建后台续期任务并立即返回 task_id；同一证书已有运行中任务时返回 400
       parameters:
       - description: 证书ID
         in: path
@@ -2879,7 +2844,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（data.task_id 为后台任务 ID）
           schema:
             $ref: '#/definitions/response.Body'
       summary: ACME 续签证书
@@ -2889,7 +2854,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: 通过云平台 ACME（如 Let's Encrypt）自动签发证书
+      description: |-
+        创建后台签发任务并立即返回 task_id；前端轮询 /tasks/{id} 查看步骤、进度与日志。
+        DNS-01 需要等待 DNS 生效（可达数分钟），同步请求会被前端超时打断，故一律后台执行
       parameters:
       - description: 请求体
         in: body
@@ -2901,7 +2868,11 @@ paths:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（data.task_id 为后台任务 ID）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误 / 证书名重复 / 同一证书已有任务在执行
           schema:
             $ref: '#/definitions/response.Body'
       summary: ACME 自动签发证书
@@ -3264,7 +3235,7 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
         "400":
-          description: 任务不存在或环境不支持
+          description: 任务不存在
           schema:
             $ref: '#/definitions/response.Body'
       summary: 删除定时任务
@@ -3289,7 +3260,7 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
         "400":
-          description: 参数错误或环境不支持
+          description: 参数错误
           schema:
             $ref: '#/definitions/response.Body'
       summary: 新增定时任务
@@ -3349,7 +3320,7 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
         "400":
-          description: 任务不存在或环境不支持
+          description: 任务不存在
           schema:
             $ref: '#/definitions/response.Body'
       summary: 启用/禁用定时任务
@@ -3357,8 +3328,7 @@ paths:
       - cron
   /cron/list:
     get:
-      description: 返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件；available
-        仅在非 Linux root 环境为 false
+      description: 返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件
       produces:
       - application/json
       responses:
@@ -4775,6 +4745,26 @@ paths:
         in: query
         name: direction
         type: string
+      - description: 动作 allow/deny/reject
+        in: query
+        name: action
+        type: string
+      - description: 协议 tcp/udp
+        in: query
+        name: protocol
+        type: string
+      - description: 端口（单端口/列表/范围均可命中）
+        in: query
+        name: port
+        type: string
+      - description: 来源地址（IP 或 CIDR 片段）
+        in: query
+        name: source
+        type: string
+      - description: 关键字（端口/IP/表链/备注/原始文本）
+        in: query
+        name: keyword
+        type: string
       produces:
       - application/json
       responses:
@@ -4795,7 +4785,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 新增一条防火墙规则（放行/拒绝指定来源与端口）
+      description: 新增一条防火墙规则（放行/拒绝指定来源与端口）；permanent 缺省 true，传 false 表示仅本次运行、重启后失效
       parameters:
       - description: 请求体
         in: body
@@ -4820,6 +4810,26 @@ paths:
       - description: 方向 in/out
         in: query
         name: direction
+        type: string
+      - description: 动作 allow/deny/reject
+        in: query
+        name: action
+        type: string
+      - description: 协议 tcp/udp
+        in: query
+        name: protocol
+        type: string
+      - description: 端口（单端口/列表/范围均可命中）
+        in: query
+        name: port
+        type: string
+      - description: 来源地址（IP 或 CIDR 片段）
+        in: query
+        name: source
+        type: string
+      - description: 关键字（端口/IP/表链/备注/原始文本）
+        in: query
+        name: keyword
         type: string
       produces:
       - application/json
@@ -6204,6 +6214,37 @@ paths:
       summary: 目录容量统计
       tags:
       - file
+  /manager/host-allowlist:
+    get:
+      description: 查询访问 URL 白名单开关与白名单主机列表（需登录）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 访问白名单配置
+      tags:
+      - host_allowlist
+    post:
+      consumes:
+      - application/json
+      description: 开启后仅白名单 Host 与回环地址可访问面板，其余来源返回 403
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存访问白名单
+      tags:
+      - host_allowlist
   /manager/safe_entry:
     get:
       description: 查询安全入口开关与当前随机路径（需登录）
@@ -7530,7 +7571,8 @@ paths:
       - store
   /store/apps/{id}/apply:
     post:
-      description: 按 ID 部署应用（异步执行，返回执行结果）
+      description: execute=true 时创建后台安装任务并立即返回 task_id（前端轮询 /tasks/{id} 获取进度与日志，无响应超时）；execute=false
+        仅返回安装计划
       parameters:
       - description: 应用ID
         in: path
@@ -7543,12 +7585,11 @@ paths:
         "200":
           description: 操作成功
           schema:
-            allOf:
-            - $ref: '#/definitions/response.Body'
-            - properties:
-                data:
-                  $ref: '#/definitions/service.StoreApplyResult'
-              type: object
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误 / 已有运行中的安装任务
+          schema:
+            $ref: '#/definitions/response.Body'
       summary: 部署应用
       tags:
       - store
@@ -7833,6 +7874,113 @@ paths:
       summary: 监听端口列表
       tags:
       - system
+  /tasks:
+    get:
+      description: 分页查询后台任务（不含日志正文，详情接口返回日志）
+      parameters:
+      - description: 任务分组（app / upgrade）
+        in: query
+        name: type
+        type: string
+      - description: 状态筛选（running / success / failed / canceled）
+        in: query
+        name: status
+        type: string
+      - description: 任务名关键字
+        in: query
+        name: keyword
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.ListEnvelope'
+      summary: 任务中心列表
+      tags:
+      - task
+  /tasks/{id}:
+    delete:
+      description: 删除已结束的任务记录（运行中不可删除）
+      parameters:
+      - description: 任务ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 删除任务记录
+      tags:
+      - task
+    get:
+      description: 按 ID 查询任务详情与过程日志（前端轮询此接口展示实时进度）
+      parameters:
+      - description: 任务ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 任务不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 任务详情
+      tags:
+      - task
+  /tasks/{id}/cancel:
+    post:
+      description: 取消运行中的任务（在步骤边界生效）
+      parameters:
+      - description: 任务ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 取消任务
+      tags:
+      - task
+  /tasks/running-count:
+    get:
+      description: 统计运行中的任务数（角标展示）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 运行中任务数
+      tags:
+      - task
   /upgrade/about:
     get:
       description: 返回程序版本、构建时间、发行包等构建期信息

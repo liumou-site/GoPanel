@@ -6,9 +6,9 @@ export type TaskStatus = "running" | "success" | "failed" | "canceled";
 export interface TaskItem {
   /** 任务 ID（UUID） */
   id: string;
-  /** 任务分组：app / upgrade */
+  /** 任务分组：app / upgrade / certificate */
   type: string;
-  /** 操作：install / upgrade / … */
+  /** 操作：install / upgrade / issue / renew / … */
   operate: string;
   /** 关联资源 ID */
   resource_id: number;
@@ -20,6 +20,8 @@ export interface TaskItem {
   current_step: string;
   /** 进度 0-100 */
   progress: number;
+  /** 成功摘要（如「证书 example.com 已生效，有效期至 2027-01-02」） */
+  result?: string;
   /** 失败原因 */
   error_msg: string;
   /** 过程日志（详情接口返回；列表为空） */

@@ -113,7 +113,10 @@ func publishTaskNotify(m *taskdata.Task) {
 	case taskdata.StatusSuccess:
 		level = `info`
 		title = fmt.Sprintf(`任务完成：%s`, m.Name)
-		content = `全部步骤执行成功`
+		content = m.Result
+		if content == `` {
+			content = `全部步骤执行成功`
+		}
 	case taskdata.StatusFailed:
 		level = `error`
 		title = fmt.Sprintf(`任务失败：%s`, m.Name)

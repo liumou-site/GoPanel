@@ -133,19 +133,26 @@ func (r *Repo) MarkRunningFailed(reason string) (int64, error) {
 	return res.RowsAffected, res.Error
 }
 
-// buildQueryOf 组装带条件的查询
+// buildQueryOf 组装带条件的查询。
+//
+// 必须先 Model(&Task{})：否则无条件查询时语句里没有表名，
+// Count 会以「Table not set」直接失败（任务列表不带筛选就打不开）。
 func (r *Repo) buildQueryOf(dbx *gorm.DB, query *taskdata.QueryRequest) *gorm.DB {
+	tx := dbx.Model(&taskdata.Task{})
+	if query == nil {
+		return tx
+	}
 	if query.Id != `` {
-		dbx = dbx.Where(`id = ?`, query.Id)
+		tx = tx.Where(`id = ?`, query.Id)
 	}
 	if query.Type != `` {
-		dbx = dbx.Where(`type = ?`, query.Type)
+		tx = tx.Where(`type = ?`, query.Type)
 	}
 	if taskdata.ValidStatus(query.Status) {
-		dbx = dbx.Where(`status = ?`, query.Status)
+		tx = tx.Where(`status = ?`, query.Status)
 	}
 	if query.Keyword != `` {
-		dbx = dbx.Where(`name LIKE ?`, `%`+query.Keyword+`%`)
+		tx = tx.Where(`name LIKE ?`, `%`+query.Keyword+`%`)
 	}
-	return dbx
+	return tx
 }

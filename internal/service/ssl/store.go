@@ -17,8 +17,8 @@ import (
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
 )
 
-// keyDir 私钥目录（相对当前工作目录）
-const keyDir = `data/ssl/keys`
+// keyDir 私钥目录（相对当前工作目录；测试可覆盖为临时目录）
+var keyDir = filepath.Join(`data`, `ssl`, `keys`)
 
 // KeyPath 私钥文件路径
 func KeyPath(id uint) string {

@@ -136,6 +136,20 @@ func (r *Repo) CountByCert(certID uint) (int64, error) {
 	return total, err
 }
 
+// ListByCert 列出引用指定证书的反向代理站点（证书续期成功后自动重载用）。
+func (r *Repo) ListByCert(certID uint) ([]*proxydata.ReverseProxy, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*proxydata.ReverseProxy{}
+	if err := dbx.Model(&proxydata.ReverseProxy{}).
+		Where(`ssl_cert_id = ?`, certID).Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // ListAll 返回全部代理（导出/端点冲突校验用，不分页）。
 func (r *Repo) ListAll() ([]*proxydata.ReverseProxy, error) {
 	dbx, err := store.GetDB()

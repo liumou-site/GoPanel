@@ -39,6 +39,7 @@ function StatusTag({ status }: { status: TaskStatus }) {
 const TYPE_NAMES: Record<string, string> = {
   app: "应用商店",
   upgrade: "面板升级",
+  certificate: "证书签发",
 };
 
 export default function ManagerTasks() {
@@ -155,10 +156,11 @@ export default function ManagerTasks() {
       ),
     },
     {
-      title: "失败原因",
+      title: "结果",
       dataIndex: "error_msg",
       ellipsis: true,
-      render: (v: string) => v || "-",
+      render: (v: string, record) =>
+        (record.status === "success" ? record.result : v) || "-",
     },
     {
       title: "创建时间",
@@ -265,6 +267,9 @@ export default function ManagerTasks() {
                 )}
                 {logTask.current_step && <Tag>{logTask.current_step}</Tag>}
               </Space>
+              {logTask.status === "success" && logTask.result && (
+                <div className="task-result">{logTask.result}</div>
+              )}
               {logTask.error_msg && (
                 <div className="task-error">{logTask.error_msg}</div>
               )}

@@ -73,10 +73,40 @@ type acmeIssuerClient interface {
 	Issue(ctx context.Context, req *acme.IssueRequest) (*acme.IssueResult, error)
 }
 
-// IssueACME 通过云平台（ACME 协议）签发证书。
+// IssueACME 通过云平台（ACME 协议）签发证书（同步实现）。
 //
 // 流程：校验入参 → 解析 CA 目录地址 → 解密 DNS 账号凭据 → DNS-01 签发 → 落库落盘。
+//
+// 注意：DNS-01 需要等待 DNS 生效，整条链路可达数分钟。**HTTP 入口不使用本方法**，
+// 而是走 IssueACMETask 创建后台任务（见 acme_task.go），避免前端请求超时打断；
+// 本方法保留给任务步骤与测试复用。
 func (s *Service) IssueACME(ctx context.Context, in *ACMEInput) (*certificatedata.SSLCertView, error) {
+	m, err := s.prepareACMEIssue(in)
+	if err != nil {
+		return nil, err
+	}
+	env, err := s.prepareACMEEnv(m)
+	if err != nil {
+		return nil, err
+	}
+	keyPEM, err := s.obtainACME(ctx, m, env, nil)
+	if err != nil {
+		// 尚未落库，失败信息无处回写（证书实体不存在），仅通过错误返回给调用方
+		return nil, err
+	}
+	if err := certificateRepo.Create(m); err != nil {
+		return nil, err
+	}
+	// 私钥以证书 Id 命名落盘，须在拿到主键后写入（数据库不存私钥）
+	setCertificateKey(m, keyPEM)
+	logger.Info(`云平台签发证书成功`,
+		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name),
+		zap.String(`ca`, m.CA), zap.String(`domains`, m.Domains))
+	return s.Get(m.Id)
+}
+
+// prepareACMEIssue 校验签发入参并构造证书模型（不落库）
+func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.CAEndpoint = strings.TrimSpace(in.CAEndpoint)
 	in.Email = strings.TrimSpace(in.Email)
@@ -113,24 +143,37 @@ func (s *Service) IssueACME(ctx context.Context, in *ACMEInput) (*certificatedat
 	if !certificatedata.ValidCertSource(m.Source) || !certificatedata.ValidCA(m.CA) && m.CAEndpoint == `` {
 		return nil, ErrInvalidInput
 	}
-	keyPEM, err := s.issueACMEInto(ctx, m)
+	return m, nil
+}
+
+// RenewACME 续期云平台证书（沿用原实体，域名变更时同步更新；同步实现）。
+//
+// 同 IssueACME：HTTP 入口走 RenewACMETask，本方法保留给任务步骤、自动续签调度与测试。
+func (s *Service) RenewACME(ctx context.Context, id uint, domains []string) (*certificatedata.SSLCertView, error) {
+	m, err := s.prepareACMERenew(id, domains)
 	if err != nil {
-		// 尚未落库，失败信息无处回写（证书实体不存在），仅通过错误返回给调用方
 		return nil, err
 	}
-	if err := certificateRepo.Create(m); err != nil {
+	env, err := s.prepareACMEEnv(m)
+	if err != nil {
 		return nil, err
 	}
-	// 私钥以证书 Id 命名落盘，须在拿到主键后写入（数据库不存私钥）
+	keyPEM, err := s.obtainACME(ctx, m, env, nil)
+	if err != nil {
+		return nil, err
+	}
 	setCertificateKey(m, keyPEM)
-	logger.Info(`云平台签发证书成功`,
-		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name),
-		zap.String(`ca`, m.CA), zap.String(`domains`, m.Domains))
+	if err := certificateRepo.Update(m); err != nil {
+		return nil, err
+	}
+	s.reloadBoundSites(m)
+	logger.Info(`云平台续期证书成功`,
+		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.Uint(`not_after`, m.NotAfter))
 	return s.Get(m.Id)
 }
 
-// RenewACME 续期云平台证书（沿用原实体，域名变更时同步更新）
-func (s *Service) RenewACME(ctx context.Context, id uint, domains []string) (*certificatedata.SSLCertView, error) {
+// prepareACMERenew 校验续期入参并取出证书模型（不落库）
+func (s *Service) prepareACMERenew(id uint, domains []string) (*certificatedata.Certificate, error) {
 	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{ID: &id})
 	if err != nil {
 		return nil, ErrNotFound
@@ -144,48 +187,60 @@ func (s *Service) RenewACME(ctx context.Context, id uint, domains []string) (*ce
 		}
 		m.Domains = certificatedata.NormalizeDomains(strings.Join(domains, `,`))
 	}
-	keyPEM, err := s.issueACMEInto(ctx, m)
-	if err != nil {
-		return nil, err
-	}
-	setCertificateKey(m, keyPEM)
-	if err := certificateRepo.Update(m); err != nil {
-		return nil, err
-	}
-	logger.Info(`云平台续期证书成功`,
-		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.Uint(`not_after`, m.NotAfter))
-	return s.Get(m.Id)
+	return m, nil
 }
 
-// issueACMEInto 执行签发并把结果写回模型（不落库，由调用方决定新增或更新）。
+// acmeIssueEnv 一次签发的执行环境（准备阶段产物）
+type acmeIssueEnv struct {
+	directory string            // CA 目录地址
+	cred      *acme.Credentials // DNS 账号凭据
+	client    acmeIssuerClient  // ACME 客户端
+}
+
+// prepareACMEEnv 解析 CA 目录地址、DNS 账号凭据并构建 ACME 客户端。
 //
-// 返回值为证书私钥 PEM：私钥不进入数据表，由调用方在拿到主键后写入
-// data/ssl/keys/<id>.key（0600）。失败时不落库，仅把失败原因回写到已存在的
-// 证书记录（LastError）便于前端展示与排障。
-func (s *Service) issueACMEInto(ctx context.Context, m *certificatedata.Certificate) (string, error) {
+// 三者都是本地操作（解密凭据 / 构造客户端），失败属于「配置不对」而不是
+// 「CA 慢」，由任务的第一步单独承担，便于前端把进度与原因分开看。
+func (s *Service) prepareACMEEnv(m *certificatedata.Certificate) (*acmeIssueEnv, error) {
 	directory, err := acme.ACMECAFromModel(m)
 	if err != nil {
-		return ``, fmt.Errorf(`%w`, ErrInvalidInput)
+		return nil, fmt.Errorf(`%w`, ErrInvalidInput)
 	}
 	cred, err := resolveDNSAccount(m.DNSAccountId)
 	if err != nil {
-		return ``, fmt.Errorf(`%w: %v`, ErrDNSAccountRequired, err)
+		return nil, fmt.Errorf(`%w: %v`, ErrDNSAccountRequired, err)
 	}
 	client, err := acmeIssuer(directory)
 	if err != nil {
-		return ``, err
+		return nil, err
 	}
-	result, err := client.Issue(ctx, &acme.IssueRequest{
+	return &acmeIssueEnv{directory: directory, cred: cred, client: client}, nil
+}
+
+// obtainACME 向 CA 申请证书并把结果写回模型（返回证书私钥 PEM，不落库）。
+//
+// progress 为分阶段进度回调（可为 nil）：ACME 全程的账号注册、DNS 记录写入、
+// 等待生效等阶段都会经由它上报，后台任务据此展示「签发到哪一步了」。
+func (s *Service) obtainACME(ctx context.Context, m *certificatedata.Certificate,
+	env *acmeIssueEnv, progress func(string)) (string, error) {
+	result, err := env.client.Issue(ctx, &acme.IssueRequest{
 		Domains:    m.DomainList(),
-		Directory:  directory,
+		Directory:  env.directory,
 		Email:      m.ACMEEmail,
 		KeyType:    m.KeyType,
-		DNSAccount: cred,
+		DNSAccount: env.cred,
+		Progress:   progress,
 	})
 	if err != nil {
 		s.recordIssueFailure(m, err)
 		return ``, err
 	}
+	applyACMEResult(m, result)
+	return result.KeyPEM, nil
+}
+
+// applyACMEResult 把 ACME 签发结果写回证书模型（不落库）
+func applyACMEResult(m *certificatedata.Certificate, result *acme.IssueResult) {
 	m.CertPEM = result.CertPEM
 	m.Source = certificatedata.CertSourceACME
 	m.Issuer = result.Issuer
@@ -195,7 +250,6 @@ func (s *Service) issueACMEInto(ctx context.Context, m *certificatedata.Certific
 	m.NotAfter = uint(result.NotAfter.Unix())
 	m.LastRenewed = uint(time.Now().Unix())
 	m.LastError = ``
-	return result.KeyPEM, nil
 }
 
 // recordIssueFailure 记录续期失败原因（仅针对已落库的证书，新签失败不产生脏数据）

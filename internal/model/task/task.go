@@ -20,6 +20,7 @@ type Task struct {
 	Status      string `gorm:"column:status;size:20;index" json:"status"`        // running / success / failed / canceled
 	CurrentStep string `gorm:"column:current_step;size:200" json:"current_step"` // 当前步骤名
 	Progress    int    `gorm:"column:progress" json:"progress"`                  // 进度 0-100（按步骤数折算）
+	Result      string `gorm:"column:result;size:500" json:"result"`             // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
 	ErrorMsg    string `gorm:"column:error_msg;size:500" json:"error_msg"`       // 失败原因
 	Logs        string `gorm:"column:logs;type:text" json:"logs,omitempty"`      // 任务日志（追加式）
 	Created     uint   `gorm:"column:created" json:"created"`                    // 创建时间（Unix 秒）
@@ -47,6 +48,8 @@ const (
 	TypeApp = `app`
 	// TypeUpgrade 面板升级
 	TypeUpgrade = `upgrade`
+	// TypeCertificate 证书签发/续期
+	TypeCertificate = `certificate`
 )
 
 // 任务操作（operate）
@@ -55,6 +58,10 @@ const (
 	OperateInstall = `install`
 	// OperateUpgrade 升级
 	OperateUpgrade = `upgrade`
+	// OperateIssue 签发
+	OperateIssue = `issue`
+	// OperateRenew 续期
+	OperateRenew = `renew`
 )
 
 // ValidStatus 校验状态筛选取值

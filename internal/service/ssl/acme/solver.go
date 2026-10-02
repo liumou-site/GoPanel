@@ -23,18 +23,33 @@ import (
 // dnsSolver 基于云平台 DNS 账号的 DNS-01 应答器
 type dnsSolver struct {
 	provider Provider // DNS 厂商适配器
+	// progress 阶段进度回调（可选）：写入/清理 TXT 记录、等待生效时汇报，
+	// 由后台任务写入任务日志
+	progress func(message string)
 	// created 记录本次已创建的 TXT 记录，供 CleanUp 清理
 	mu      sync.Mutex        // 保护 created 的互斥锁
 	created map[string]Record // 本次已创建的 TXT 记录（键为记录名）
 }
 
 // newDNSSolver 构建 DNS-01 应答器
-func newDNSSolver(cred *Credentials) (*dnsSolver, error) {
+func newDNSSolver(cred *Credentials, progress func(message string)) (*dnsSolver, error) {
 	provider, err := NewProvider(cred)
 	if err != nil {
 		return nil, err
 	}
-	return &dnsSolver{provider: provider, created: map[string]Record{}}, nil
+	return &dnsSolver{
+		provider: provider,
+		progress: progress,
+		created:  map[string]Record{},
+	}, nil
+}
+
+// report 安全地报告一次阶段进度
+func (s *dnsSolver) report(format string, args ...any) {
+	if s.progress == nil {
+		return
+	}
+	s.progress(fmt.Sprintf(format, args...))
 }
 
 // Present 写入 TXT 记录（记录名与校验值由 acmez 给出）
@@ -48,12 +63,15 @@ func (s *dnsSolver) Present(ctx context.Context, challenge acme.Challenge) error
 	s.mu.Lock()
 	s.created[name] = Record{ID: id, Name: name, Value: value}
 	s.mu.Unlock()
+	s.report(`已写入 DNS TXT 记录：%s`, name)
 	logger.Info(`ACME DNS-01 记录已写入`, zap.String(`name`, name))
 	return nil
 }
 
 // Wait 等待记录传播后再通知 CA 校验
 func (s *dnsSolver) Wait(ctx context.Context, _ acme.Challenge) error {
+	s.report(`等待 DNS 记录生效（最多 %d 秒）`,
+		int(challengeWaitInterval.Seconds())*challengeWaitAttempts)
 	return waitForTXT(ctx, challengeWaitInterval, challengeWaitAttempts)
 }
 
@@ -77,6 +95,7 @@ func (s *dnsSolver) CleanUp(ctx context.Context, challenge acme.Challenge) error
 			zap.String(`name`, name), zap.String(`error`, err.Error()))
 		return nil
 	}
+	s.report(`已清理 DNS TXT 记录：%s`, name)
 	logger.Info(`ACME DNS-01 记录已清理`, zap.String(`name`, name))
 	return nil
 }

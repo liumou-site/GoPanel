@@ -74,6 +74,34 @@ func TestProxyListByDeployTarget(t *testing.T) {
 	}
 }
 
+func TestProxyListByCert(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	for _, p := range []*proxydata.ReverseProxy{
+		{Name: "site-a", Domain: "a.example.com", SslCertId: 7, SslEnabled: "on"},
+		{Name: "site-b", Domain: "b.example.com", SslCertId: 7, SslEnabled: "on"},
+		{Name: "site-c", Domain: "c.example.com", SslCertId: 8, SslEnabled: "on"},
+		{Name: "site-d", Domain: "d.example.com"},
+	} {
+		if err := repo.Create(p); err != nil {
+			t.Fatalf("创建失败: %v", err)
+		}
+	}
+	rows, err := repo.ListByCert(7)
+	if err != nil {
+		t.Fatalf("按证书查询失败: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("应返回 2 个绑定站点，实际 %d", len(rows))
+	}
+	if rows[0].Name != "site-a" || rows[1].Name != "site-b" {
+		t.Fatalf("返回站点不符: %s, %s", rows[0].Name, rows[1].Name)
+	}
+	if rows, err := repo.ListByCert(99); err != nil || len(rows) != 0 {
+		t.Fatalf("未引用证书应返回空: %v %v", rows, err)
+	}
+}
+
 func TestProxyBind(t *testing.T) {
 	newTestEnv(t)
 	repo := New()

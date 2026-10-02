@@ -16,6 +16,11 @@
   word-break: break-all;
 }
 
+.task-result {
+  color: var(--text-1);
+  word-break: break-all;
+}
+
 .task-logs {
   margin: 0;
   padding: 12px;

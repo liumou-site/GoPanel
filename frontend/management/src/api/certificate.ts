@@ -51,16 +51,18 @@ export function getCertificateCAs() {
   });
 }
 
+/** 云平台签发：创建后台任务，返回任务 ID（前端轮询任务详情看步骤与进度） */
 export function issueACMECertificate(data: CertificateFormData) {
-  return request<CertificateItem>({
+  return request<{ task_id: string }>({
     url: "/certificate/acme",
     method: "POST",
     data,
   });
 }
 
+/** 云平台续期：创建后台任务，返回任务 ID（同一证书已有运行中任务时后端返回 400） */
 export function renewACMECertificate(id: number, domains?: string[]) {
-  return request<CertificateItem>({
+  return request<{ task_id: string }>({
     url: `/certificate/${id}/renew-acme`,
     method: "POST",
     data: { domains: domains?.join(",") },

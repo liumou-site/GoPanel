@@ -99,24 +99,32 @@ export function useCertificate() {
     [refresh, keyword, source],
   );
 
-  /** 签发新证书 / 更新已有证书 */
+  /**
+   * 签发新证书 / 更新已有证书。
+   *
+   * 返回值：云平台（ACME）签发改为后台任务，返回任务 ID 供页面展示进度弹窗；
+   * 私有 CA 自签与编辑是毫秒级操作，同步完成并返回 undefined。
+   */
   const submit = useCallback(
     async (
       editId: number | undefined,
       data: CertificateFormData & { source: string },
-    ) => {
+    ): Promise<string | undefined> => {
       if (editId) {
         await editCertificate(editId, data);
         message.success("证书已更新");
       } else if (data.source === "acme") {
-        await issueACMECertificate(data);
-        message.success("云平台签发成功");
+        // DNS-01 需等待 DNS 生效，同步请求必然被前端超时打断：交后台任务执行，
+        // 列表在任务成功回调里再刷新（此时证书才真正落库）
+        const res = await issueACMECertificate(data);
+        return res.task_id;
       } else {
         await issueCertificate(data);
         message.success("证书已签发");
       }
       await load();
       loadStatus();
+      return undefined;
     },
     [load, loadStatus],
   );

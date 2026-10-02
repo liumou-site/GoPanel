@@ -990,7 +990,7 @@ const docTemplate = `{
         },
         "/certificate/acme": {
             "post": {
-                "description": "通过云平台 ACME（如 Let's Encrypt）自动签发证书",
+                "description": "创建后台签发任务并立即返回 task_id；前端轮询 /tasks/{id} 查看步骤、进度与日志。\nDNS-01 需要等待 DNS 生效（可达数分钟），同步请求会被前端超时打断，故一律后台执行",
                 "consumes": [
                     "application/json"
                 ],
@@ -1014,7 +1014,13 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 证书名重复 / 同一证书已有任务在执行",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -1416,7 +1422,7 @@ const docTemplate = `{
         },
         "/certificate/{id}/renew-acme": {
             "post": {
-                "description": "按 ID 通过 ACME 续签证书",
+                "description": "创建后台续期任务并立即返回 task_id；同一证书已有运行中任务时返回 400",
                 "produces": [
                     "application/json"
                 ],
@@ -1435,7 +1441,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -1845,7 +1851,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "参数错误或环境不支持",
+                        "description": "参数错误",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -1878,7 +1884,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "任务不存在或环境不支持",
+                        "description": "任务不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -1924,7 +1930,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "任务不存在或环境不支持",
+                        "description": "任务不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -1934,7 +1940,7 @@ const docTemplate = `{
         },
         "/cron/list": {
             "get": {
-                "description": "返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件；available 仅在非 Linux root 环境为 false",
+                "description": "返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件",
                 "produces": [
                     "application/json"
                 ],
@@ -4073,6 +4079,36 @@ const docTemplate = `{
                         "description": "方向 in/out",
                         "name": "direction",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "动作 allow/deny/reject",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "协议 tcp/udp",
+                        "name": "protocol",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "端口（单端口/列表/范围均可命中）",
+                        "name": "port",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "来源地址（IP 或 CIDR 片段）",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键字（端口/IP/表链/备注/原始文本）",
+                        "name": "keyword",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -4100,7 +4136,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "新增一条防火墙规则（放行/拒绝指定来源与端口）",
+                "description": "新增一条防火墙规则（放行/拒绝指定来源与端口）；permanent 缺省 true，传 false 表示仅本次运行、重启后失效",
                 "consumes": [
                     "application/json"
                 ],
@@ -4179,6 +4215,36 @@ const docTemplate = `{
                         "type": "string",
                         "description": "方向 in/out",
                         "name": "direction",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "动作 allow/deny/reject",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "协议 tcp/udp",
+                        "name": "protocol",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "端口（单端口/列表/范围均可命中）",
+                        "name": "port",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "来源地址（IP 或 CIDR 片段）",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键字（端口/IP/表链/备注/原始文本）",
+                        "name": "keyword",
                         "in": "query"
                     }
                 ],
@@ -6294,6 +6360,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/host-allowlist": {
+            "get": {
+                "description": "查询访问 URL 白名单开关与白名单主机列表（需登录）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "host_allowlist"
+                ],
+                "summary": "访问白名单配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "开启后仅白名单 Host 与回环地址可访问面板，其余来源返回 403",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "host_allowlist"
+                ],
+                "summary": "保存访问白名单",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/safe_entry": {
             "get": {
                 "description": "查询安全入口开关与当前随机路径（需登录）",
@@ -8335,7 +8448,7 @@ const docTemplate = `{
         },
         "/store/apps/{id}/apply": {
             "post": {
-                "description": "按 ID 部署应用（异步执行，返回执行结果）",
+                "description": "execute=true 时创建后台安装任务并立即返回 task_id（前端轮询 /tasks/{id} 获取进度与日志，无响应超时）；execute=false 仅返回安装计划",
                 "produces": [
                     "application/json"
                 ],
@@ -8356,19 +8469,13 @@ const docTemplate = `{
                     "200": {
                         "description": "操作成功",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Body"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/service.StoreApplyResult"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 已有运行中的安装任务",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8814,6 +8921,169 @@ const docTemplate = `{
                         "description": "关键字过滤",
                         "name": "keyword",
                         "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks": {
+            "get": {
+                "description": "分页查询后台任务（不含日志正文，详情接口返回日志）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "任务中心列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务分组（app / upgrade）",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "状态筛选（running / success / failed / canceled）",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "任务名关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.ListEnvelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/running-count": {
+            "get": {
+                "description": "统计运行中的任务数（角标展示）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "运行中任务数",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}": {
+            "get": {
+                "description": "按 ID 查询任务详情与过程日志（前端轮询此接口展示实时进度）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "任务详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "任务不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除已结束的任务记录（运行中不可删除）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "删除任务记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/cancel": {
+            "post": {
+                "description": "取消运行中的任务（在步骤边界生效）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "取消任务",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -11061,8 +11331,12 @@ const docTemplate = `{
                         "$ref": "#/definitions/firewall.RuleIssue"
                     }
                 },
+                "skipped_docker": {
+                    "description": "因属于 Docker 自动配置而跳过体检的规则条数",
+                    "type": "integer"
+                },
                 "total": {
-                    "description": "参与体检的规则条数",
+                    "description": "参与体检的规则条数（不含已剔除的 Docker 规则）",
                     "type": "integer"
                 }
             }
@@ -11544,58 +11818,6 @@ const docTemplate = `{
                 }
             }
         },
-        "service.StoreApplyResult": {
-            "type": "object",
-            "properties": {
-                "applied_at": {
-                    "description": "落盘时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "compose": {
-                    "description": "渲染后的编排文件内容",
-                    "type": "string"
-                },
-                "edited": {
-                    "description": "编排文件是否被用户在向导中手工编辑",
-                    "type": "boolean"
-                },
-                "env_file": {
-                    "description": "明文变量文件路径（统一规范落盘位置）",
-                    "type": "string"
-                },
-                "example": {
-                    "description": "脱敏模板文件路径（.env.example）",
-                    "type": "string"
-                },
-                "executed": {
-                    "description": "是否执行了启动（docker compose up -d）",
-                    "type": "boolean"
-                },
-                "ident": {
-                    "description": "应用标识",
-                    "type": "string"
-                },
-                "logs": {
-                    "description": "安装日志（挂载准备 + 启动输出）",
-                    "type": "string"
-                },
-                "vars": {
-                    "description": "本次使用的变量（KEY=VALUE 列表）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "version": {
-                    "description": "应用版本",
-                    "type": "string"
-                },
-                "work_dir": {
-                    "description": "落盘工作目录",
-                    "type": "string"
-                }
-            }
-        },
         "service.StoreChannel": {
             "type": "object",
             "properties": {
@@ -11694,7 +11916,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "name": {
-                    "description": "将创建的数据库名",
+                    "description": "将创建的数据库名（Redis/valkey 关联为空）",
                     "type": "string"
                 },
                 "port": {
@@ -11702,11 +11924,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "type": {
-                    "description": "实例类型（mysql / mariadb）",
+                    "description": "实例类型（mysql / mariadb / postgresql / redis）",
                     "type": "string"
                 },
                 "username": {
-                    "description": "将创建的数据库用户名",
+                    "description": "将创建的数据库用户名（Redis/valkey 关联为空）",
                     "type": "string"
                 }
             }

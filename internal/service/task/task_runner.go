@@ -112,6 +112,20 @@ func (r *Runner) Logf(format string, args ...any) {
 	}
 }
 
+// SetResult 记录成功摘要（如「证书 example.com 有效期至 2027-01-02」）。
+//
+// 步骤里拿到对用户有意义的结论时调用：任务终态通知与前端进度页都会展示它，
+// 比统一的「全部步骤执行成功」更有信息量。
+func (r *Runner) SetResult(format string, args ...any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	text := fmt.Sprintf(format, args...)
+	if len(text) > 500 {
+		text = text[:500]
+	}
+	r.data.Result = text
+}
+
 // joinLogs 拼接日志缓冲
 func (r *Runner) joinLogs() string {
 	return strings.Join(r.logs, "\n")

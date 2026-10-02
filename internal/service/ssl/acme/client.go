@@ -61,6 +61,17 @@ type IssueRequest struct {
 	CacheDir string
 	// TermsAgreed 是否已同意 CA 服务条款（面板发起时默认同意）
 	TermsAgreed bool
+	// Progress 分阶段进度回调（可选）：每进入一个阶段回调一次，
+	// 由调用方（后台任务）写入任务日志，前端据此展示「签发到了哪一步」
+	Progress func(message string)
+}
+
+// report 安全地报告一次阶段进度（未提供回调时忽略）
+func (req *IssueRequest) report(format string, args ...any) {
+	if req == nil || req.Progress == nil {
+		return
+	}
+	req.Progress(fmt.Sprintf(format, args...))
 }
 
 // SanitizeNameForTest 测试辅助：目录地址转安全文件名
@@ -100,7 +111,7 @@ func NewClient(directory string) (*Client, error) {
 	}, nil
 }
 
-// Issue 走 DNS-01 完成签发
+// Issue 走 DNS-01 完成签发（每进入一个阶段通过 req.Progress 汇报一次进度）
 func (c *Client) Issue(ctx context.Context, req *IssueRequest) (*IssueResult, error) {
 	if err := validateRequest(req); err != nil {
 		return nil, err
@@ -108,17 +119,20 @@ func (c *Client) Issue(ctx context.Context, req *IssueRequest) (*IssueResult, er
 	ctx, cancel := context.WithTimeout(ctx, issueTimeout)
 	defer cancel()
 
+	req.report(`使用 CA 目录地址：%s`, c.dir)
 	account, err := c.loadOrRegisterAccount(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 
+	req.report(`生成证书私钥（RSA %s）`, keyTypeLabel(req.KeyType))
 	signer, err := newPrivateKey(req.KeyType)
 	if err != nil {
 		return nil, err
 	}
 
-	solver, err := newDNSSolver(req.DNSAccount)
+	req.report(`准备 DNS-01 验证所需云平台 DNS 账号`)
+	solver, err := newDNSSolver(req.DNSAccount, req.Progress)
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +142,7 @@ func (c *Client) Issue(ctx context.Context, req *IssueRequest) (*IssueResult, er
 	for _, san := range sans {
 		identifiers = append(identifiers, acme.Identifier{Type: `dns`, Value: san})
 	}
+	req.report(`向 CA 提交签发申请：%s`, strings.Join(sans, `, `))
 
 	c.client.ChallengeSolvers = map[string]acmez.Solver{
 		acme.ChallengeTypeDNS01: solver,
@@ -143,6 +158,7 @@ func (c *Client) Issue(ctx context.Context, req *IssueRequest) (*IssueResult, er
 	if len(certs) == 0 {
 		return nil, fmt.Errorf(`CA 未返回证书`)
 	}
+	req.report(`CA 已签发证书，正在解析证书链`)
 
 	chainPEM := buildChainPEM(certs)
 	leaf, err := parseLeaf(chainPEM)
@@ -153,6 +169,8 @@ func (c *Client) Issue(ctx context.Context, req *IssueRequest) (*IssueResult, er
 	if err != nil {
 		return nil, err
 	}
+	req.report(`证书解析完成：签发者 %s，有效期至 %s`,
+		leaf.Issuer.CommonName, leaf.NotAfter.Format(`2006-01-02`))
 	return &IssueResult{
 		CertPEM:     chainPEM,
 		KeyPEM:      keyPEM,
@@ -162,6 +180,14 @@ func (c *Client) Issue(ctx context.Context, req *IssueRequest) (*IssueResult, er
 		NotAfter:    leaf.NotAfter,
 		Certificate: leaf,
 	}, nil
+}
+
+// keyTypeLabel 密钥位数展示（空值按默认 2048 处理）
+func keyTypeLabel(keyType string) string {
+	if strings.TrimSpace(keyType) == `` {
+		return `2048`
+	}
+	return strings.TrimSpace(keyType)
 }
 
 // loadOrRegisterAccount 读取本地账号密钥，缺失时向 CA 注册新账号

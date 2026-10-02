@@ -187,6 +187,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	certificateH := certificatehandler.New(sslsvc.NewService())
 	certificateH.Register(authed.Group(`/certificate`))
 	sslsvc.StartRenewer()
+	// 证书续期成功后自动重载绑定站点：ssl 包反向依赖 proxy（proxy → webserver →
+	// configsync → ssl）会形成包循环，此处桥接注入实现（与 DNS 凭据校验桥接同模式）
+	sslsvc.ReloadSitesForCert = proxysvc.New().ReloadSitesByCert
 	// DNS 账号「测试连接」：注入 acme 适配层的凭据校验实现（dnsaccount 包
 	// 反向依赖 acme 会形成包循环，此处桥接）
 	dnsaccountsvc.RegisterCredentialVerifier(sslacme.VerifyFromAccount)
