@@ -1,4 +1,5 @@
 /** Redis 运行配置：timeout/maxclients/maxmemory + 改密 */
+import PasswordField from "@/components/PasswordField";
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -149,7 +150,7 @@ export default function RedisConf({ instance }: { instance: string }) {
             label="新密码"
             rules={[{ required: true, message: "请输入新密码" }]}
           >
-            <Input.Password />
+            <PasswordField />
           </Form.Item>
         </Form>
       </Modal>

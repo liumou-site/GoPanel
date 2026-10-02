@@ -1,4 +1,5 @@
 /** MongoDB 库级账号操作：绑定账号 / 改密 / 权限查看与修改 */
+import PasswordField from "@/components/PasswordField";
 import { reportError } from "@/utils/error";
 import {
   forwardRef,
@@ -145,7 +146,7 @@ const MongoUserOps = forwardRef<
             label="密码"
             rules={[{ required: true, message: "请输入密码" }]}
           >
-            <Input.Password />
+            <PasswordField />
           </Form.Item>
         )}
         {mode === "privileges" && (

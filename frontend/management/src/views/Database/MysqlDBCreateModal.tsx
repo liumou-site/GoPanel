@@ -1,4 +1,5 @@
 /** MySQL 建库弹窗：库名/字符集/排序规则 + 可选同时创建账号 */
+import PasswordField from "@/components/PasswordField";
 import { reportError } from "@/utils/error";
 import { useEffect, useRef, useState } from "react";
 import type { FormInstance } from "antd";
@@ -122,7 +123,7 @@ export default function MysqlDBCreateModal({
                   label="账号密码"
                   rules={[{ required: true, message: "请输入密码" }]}
                 >
-                  <Input.Password />
+                  <PasswordField />
                 </Form.Item>
                 <Form.Item name="permission" label="可访问主机">
                   <Input placeholder="% / localhost / IP" />

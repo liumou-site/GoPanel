@@ -3,11 +3,11 @@ import { message } from "antd";
 import type { FormInstance } from "antd";
 import { listDatabaseOptions } from "@/api/database";
 import { reportError } from "@/utils/error";
+import { randomSecret } from "@/utils/secret";
 import type { DatabaseOption } from "@/types/database/response";
 import {
   filterDatabaseInstances,
   randomDBUsername,
-  randomSecret,
 } from "@/views/Store/InstallDatabaseSection";
 
 interface LoadParams {

@@ -1,4 +1,5 @@
 /** MySQL 账号管理：列表 + 创建/改密/改主机/删除 */
+import PasswordField from "@/components/PasswordField";
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -205,7 +206,7 @@ export default function MysqlUsers({ instance }: { instance: string }) {
                 label="密码"
                 rules={[{ required: true, message: "请输入密码" }]}
               >
-                <Input.Password />
+                <PasswordField />
               </Form.Item>
               <Form.Item name="host" label="可访问主机">
                 <Input placeholder="% / localhost / IP" />
@@ -221,7 +222,7 @@ export default function MysqlUsers({ instance }: { instance: string }) {
               label="新密码"
               rules={[{ required: true, message: "请输入新密码" }]}
             >
-              <Input.Password />
+              <PasswordField />
             </Form.Item>
           )}
           {mode === "edit" && (

@@ -15,6 +15,7 @@ import {
 } from "antd";
 import { QuestionCircleOutlined } from "@ant-design/icons";
 import type { StoreOption } from "@/types/store/response";
+import PasswordField from "@/components/PasswordField";
 
 /** 表单值类型（动态参数统一以字符串提交给后端） */
 export type StoreFormValue = string | number | boolean | undefined;
@@ -80,9 +81,8 @@ function renderControl(
   switch (opt.type) {
     case "password":
       return (
-        <Input.Password
-          placeholder={opt.placeholder || "请输入"}
-          autoComplete="new-password"
+        <PasswordField
+          placeholder={opt.placeholder || "请输入，可点右侧按钮生成"}
         />
       );
     case "text":

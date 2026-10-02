@@ -8,12 +8,13 @@
  * 复用安装表单实例（字段名 db_use_external / db_instance_id / db_name /
  * db_username / db_password），由 useInstallDrawer 统一填充默认值与收集提交。
  */
-import { Alert, Button, Checkbox, Form, Input, Select, Space } from "antd";
-import { SyncOutlined } from "@ant-design/icons";
+import { Alert, Checkbox, Form, Input, Select } from "antd";
 import { Link } from "react-router-dom";
 import type { DatabaseOption } from "@/types/database/response";
 import type { StoreAppDatabase } from "@/types/store/response";
 import type { FormInstance } from "antd";
+import PasswordField from "@/components/PasswordField";
+import { randomSecret } from "@/utils/secret";
 
 /** 安装表单中数据库关联字段的键名（提交时从动态参数中拆出） */
 export const DATABASE_FIELD_KEYS = [
@@ -27,15 +28,6 @@ export const DATABASE_FIELD_KEYS = [
 const DB_NAME_PATTERN = /^[a-zA-Z0-9_]{1,64}$/;
 const DB_USER_PATTERN = /^[a-zA-Z0-9_]{1,32}$/;
 const DB_PASSWORD_PATTERN = /^[A-Za-z0-9]{8,64}$/;
-
-/** 生成随机密码（字母数字，规避编排文件 / .env / SQL 的转义问题） */
-export function randomSecret(len = 16): string {
-  const chars =
-    "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const buf = new Uint32Array(len);
-  crypto.getRandomValues(buf);
-  return Array.from(buf, (v) => chars[v % chars.length]).join("");
-}
 
 /** 生成随机数据库用户名：应用标识前缀（截断 8 位）+ 随机后缀，如 blog_a8f3k2 */
 export function randomDBUsername(ident: string): string {
@@ -186,31 +178,18 @@ export default function InstallDatabaseSection({
           >
             <Input placeholder="留空自动生成随机用户名" />
           </Form.Item>
-          <Form.Item label="数据库密码" style={{ marginBottom: 8 }}>
-            <Space.Compact style={{ width: "100%" }}>
-              <Form.Item
-                name="db_password"
-                noStyle
-                rules={[
-                  {
-                    pattern: DB_PASSWORD_PATTERN,
-                    message: "8-64 位，仅允许字母与数字",
-                  },
-                ]}
-              >
-                <Input.Password
-                  placeholder="留空自动生成随机密码"
-                  autoComplete="new-password"
-                />
-              </Form.Item>
-              <Button
-                icon={<SyncOutlined />}
-                title="重新生成随机密码"
-                onClick={() =>
-                  form.setFieldValue("db_password", randomSecret(16))
-                }
-              />
-            </Space.Compact>
+          <Form.Item
+            name="db_password"
+            label="数据库密码"
+            style={{ marginBottom: 8 }}
+            rules={[
+              {
+                pattern: DB_PASSWORD_PATTERN,
+                message: "8-64 位，仅允许字母与数字",
+              },
+            ]}
+          >
+            <PasswordField placeholder="留空自动生成随机密码" />
           </Form.Item>
         </>
       ) : null}

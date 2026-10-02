@@ -1,4 +1,5 @@
 /** PostgreSQL 用户管理：列表 + 创建/改密/超级用户/删除 */
+import PasswordField from "@/components/PasswordField";
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -211,7 +212,7 @@ export default function PgUsers({ instance }: { instance: string }) {
                 label="密码"
                 rules={[{ required: true, message: "请输入密码" }]}
               >
-                <Input.Password />
+                <PasswordField />
               </Form.Item>
               <Form.Item name="super_user" valuePropName="checked">
                 <Checkbox>超级用户</Checkbox>
@@ -227,7 +228,7 @@ export default function PgUsers({ instance }: { instance: string }) {
               label="新密码"
               rules={[{ required: true, message: "请输入新密码" }]}
             >
-              <Input.Password />
+              <PasswordField />
             </Form.Item>
           )}
         </Form>

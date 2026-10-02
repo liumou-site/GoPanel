@@ -1,4 +1,5 @@
 /** PostgreSQL 数据库列表：分页 + 建库（可选建用户）/ 删库 / 同步 */
+import PasswordField from "@/components/PasswordField";
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -217,7 +218,7 @@ export default function PgDBs({ instance }: { instance: string }) {
                     label="用户密码"
                     rules={[{ required: true, message: "请输入密码" }]}
                   >
-                    <Input.Password />
+                    <PasswordField />
                   </Form.Item>
                   <Form.Item name="super_user" valuePropName="checked">
                     <Checkbox>超级用户</Checkbox>

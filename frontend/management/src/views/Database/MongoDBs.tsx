@@ -1,4 +1,5 @@
 /** MongoDB 数据库列表：建库（绑定账号）/删库/绑定/改密/权限 */
+import PasswordField from "@/components/PasswordField";
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -234,7 +235,7 @@ export default function MongoDBs({ instance }: { instance: string }) {
             label="账号密码"
             rules={[{ required: true, message: "请输入密码" }]}
           >
-            <Input.Password />
+            <PasswordField />
           </Form.Item>
           <Form.Item name="permission" label="权限">
             <Select
