@@ -5,7 +5,7 @@ import type { StoreAppItem } from "@/types/store/response";
 import { formatRelativeTime } from "@/utils/format";
 import AppMetaLine from "./AppMetaLine";
 import {
-  storeArchLabel,
+  storeArchText,
   storeChannelColor,
   storeChannelLabel,
 } from "@/utils/storeChannel";
@@ -21,12 +21,8 @@ export default function AppCard({
 }) {
   const tags = (app.tags || "").split(",").filter(Boolean);
   const channels = (app.channels || "").split(",").filter(Boolean);
-  const archs = app.arch_list?.length
-    ? app.arch_list
-    : (app.arch || "").split(",").filter(Boolean);
   const channelLabel = app.channel_label || storeChannelLabel(app.channel);
-  const archText =
-    archs.length > 0 ? archs.map(storeArchLabel).join("、") : "不限";
+  const archText = storeArchText(app);
   const updatedText = formatRelativeTime(app.updated_at);
   return (
     <Card

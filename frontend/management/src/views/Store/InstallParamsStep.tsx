@@ -20,7 +20,11 @@ import type { StoreAppItem } from "@/types/store/response";
 import type { StoreChannel } from "@/types/store/response";
 import type { DatabaseOption } from "@/types/database/response";
 import { formatDate } from "@/utils/format";
-import { storeChannelColor, storeChannelLabel } from "@/utils/storeChannel";
+import {
+  storeArchText,
+  storeChannelColor,
+  storeChannelLabel,
+} from "@/utils/storeChannel";
 import DynamicOptionForm from "./DynamicOptionForm";
 import InstallDatabaseSection from "./InstallDatabaseSection";
 import { normalizeExternalURL } from "./storeLinks";
@@ -98,6 +102,12 @@ export default function InstallParamsStep({
       <Typography.Paragraph type="secondary">
         {detail.description || detail.summary}
       </Typography.Paragraph>
+      <Typography.Text
+        type="secondary"
+        style={{ display: "block", marginBottom: 16 }}
+      >
+        支持架构：{storeArchText(detail)}
+      </Typography.Text>
       {channelList.length > 0 ? (
         <>
           <div className="store-form-group">版本类型</div>

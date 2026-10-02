@@ -35,16 +35,33 @@ export function storeChannelColor(channel: string): string {
   );
 }
 
-/** 架构展示名（在 GOARCH 取值后补充别名，便于识别） */
-const ARCH_ALIASES: Record<string, string> = {
-  amd64: "x86_64",
-  arm64: "aarch64",
-  arm: "arm 32 位",
-  "386": "x86 32 位",
-};
+/** 支持架构的展示口径（应用卡片与安装向导共用） */
 
-/** 架构展示名（未知取值回退为原值） */
-export function storeArchLabel(arch: string): string {
-  const alias = ARCH_ALIASES[arch];
-  return alias ? `${arch}（${alias}）` : arch;
+/** 推导支持架构所需的最小字段（应用详情、卡片、已安装项通用） */
+export interface StoreArchSource {
+  /** 逗号分隔的架构（多个仓库口径不一时作为回退来源） */
+  arch?: string;
+  /** 后端归一后的架构列表（amd64 / arm64 …，空表示不限） */
+  arch_list?: string[];
+}
+
+/**
+ * 支持架构列表：优先取后端归一后的 arch_list，缺省时回退解析逗号分隔的 arch。
+ * 后端已把 x86_64 / aarch64 / armv7 等别名归一为 GOARCH 取值并去重。
+ */
+export function storeArchList(app: StoreArchSource): string[] {
+  const raw = app.arch_list?.length
+    ? app.arch_list
+    : (app.arch || "").split(",");
+  return [...new Set(raw.map((item) => item.trim()).filter(Boolean))];
+}
+
+/**
+ * 支持架构展示文案：直接用 GOARCH 取值（amd64 / arm64 …）以「、」连接。
+ * 不再追加 x86_64 / aarch64 等别名——同一架构两种写法徒增阅读负担，
+ * 且后端已统一归一为 GOARCH。未声明架构时返回「不限」。
+ */
+export function storeArchText(app: StoreArchSource): string {
+  const list = storeArchList(app);
+  return list.length > 0 ? list.join("、") : "不限";
 }
