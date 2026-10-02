@@ -12,13 +12,31 @@ import (
 	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
 )
 
-// parseNginxSites 解析 nginx 配置并返回全部站点。
+// nginxSnippet include 引入的配置片段（逻辑路径 + 内容）。
+type nginxSnippet struct {
+	path    string
+	content string
+}
+
+// nginxIncludeReader 按来源文件与 include 模式读取被引入的配置片段。
+// 模式串为配置里写的路径（容器内逻辑路径 / 宿主机路径，支持 glob）；
+// 无片段命中返回空切片，读取器自身不可用时应为 nil。
+type nginxIncludeReader func(sourceFile, pattern string) []nginxSnippet
+
+// parseNginxSites 解析 nginx 配置并返回全部站点（不跟随 include）。
 func parseNginxSites(content, source string) []servicemgrdata.SiteInfo {
+	return parseNginxSitesWithIncludes(content, source, nil)
+}
+
+// parseNginxSitesWithIncludes 解析 nginx 配置并返回全部站点；
+// read 非 nil 时跟随 server 块内的 include 片段（1Panel 等面板把反代
+// location 拆在站点目录的 *.conf 片段里，主配置只留 include 行）。
+func parseNginxSitesWithIncludes(content, source string, read nginxIncludeReader) []servicemgrdata.SiteInfo {
 	blocks := parseBlocks(content, false)
 	upstreams := collectUpstreams(blocks)
 	out := []servicemgrdata.SiteInfo{}
 	collectServers(blocks, func(srv *ngBlock) {
-		if site := nginxServerSite(srv, upstreams, source); site != nil {
+		if site := nginxServerSite(srv, upstreams, source, read); site != nil {
 			out = append(out, *site)
 		}
 	})
@@ -59,9 +77,9 @@ func collectServers(blocks []*ngBlock, fn func(*ngBlock)) {
 	}
 }
 
-// nginxServerSite 将一个 server 块提取为站点。
+// nginxServerSite 将一个 server 块提取为站点（read 非 nil 时合并 include 片段中的反代规则）。
 func nginxServerSite(srv *ngBlock, upstreams map[string][]string,
-	source string) *servicemgrdata.SiteInfo {
+	source string, read nginxIncludeReader) *servicemgrdata.SiteInfo {
 	site := &servicemgrdata.SiteInfo{
 		Source: source, Domains: []string{}, Listen: []string{},
 		Roots: []string{}, Upstreams: []string{},
@@ -87,10 +105,48 @@ func nginxServerSite(srv *ngBlock, upstreams map[string][]string,
 	for _, loc := range srv.blocks {
 		nginxLocation(loc, upstreams, site)
 	}
+	for _, snippet := range nginxServerSnippets(srv, source, read) {
+		// 片段里是 location 块（1Panel 格式）：复用 location 提取器合并后端与根目录
+		for _, block := range parseBlocks(snippet.content, false) {
+			if block.name == `location` {
+				nginxLocation(block, upstreams, site)
+			}
+		}
+	}
 	if len(site.Domains) == 0 {
 		site.Domains = []string{`(默认站点)`}
 	}
 	return site
+}
+
+// maxIncludeSnippets 单个 server 块最多读取的 include 片段文件数
+const maxIncludeSnippets = 20
+
+// nginxServerSnippets 读取 server 块 include 的片段文件（仅 *.conf glob 模式，
+// 与 1Panel 的反代片段布局一致；read 为 nil 或无命中返回空）。
+func nginxServerSnippets(srv *ngBlock, source string, read nginxIncludeReader) []nginxSnippet {
+	if read == nil {
+		return nil
+	}
+	out := []nginxSnippet{}
+	for _, line := range srv.lines {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[0] != `include` {
+			continue
+		}
+		pattern := strings.TrimSuffix(f[1], `;`)
+		pattern = strings.Trim(pattern, "\"'")
+		if !strings.HasSuffix(pattern, `*.conf`) {
+			continue // 仅跟随站点片段 glob，避免把主配置公共引入当站点规则
+		}
+		for _, snippet := range read(source, pattern) {
+			out = append(out, snippet)
+			if len(out) >= maxIncludeSnippets {
+				return out
+			}
+		}
+	}
+	return out
 }
 
 // nginxLocation 提取 location 块（含嵌套）中的站点根目录与代理后端。

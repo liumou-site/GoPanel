@@ -12,21 +12,21 @@ package sysinfo
 
 // Environment 宿主机运行环境信息
 type Environment struct {
-	OS          string `json:"os"`           // 操作系统名称（如 Ubuntu 22.04.3 LTS）
-	OSFamily    string `json:"os_family"`    // 发行版标识（如 ubuntu / centos / alpine）
-	Kernel      string `json:"kernel"`       // 内核版本
-	Arch        string `json:"arch"`         // CPU 架构（amd64 / arm64 ...）
-	CPUModel    string `json:"cpu_model"`    // CPU 型号
-	CPUCores    int    `json:"cpu_cores"`    // 逻辑核心数
-	Hostname    string `json:"hostname"`     // 主机名
-	DefaultIP   string `json:"default_ip"`   // 默认出口 IP（无外网时取首个非回环地址）
-	DefaultNIC  string `json:"default_nic"`  // 出口 IP 所在网卡
-	LocalIPs    []IP   `json:"local_ips"`    // 各网卡的 IPv4 地址
-	BootTime    int64  `json:"boot_time"`    // 开机时间（Unix 秒）
-	Uptime      int64  `json:"uptime"`       // 开机时长（秒）
-	StartTime   int64  `json:"start_time"`   // 面板进程启动时间（Unix 秒）
-	ProcUptime  int64  `json:"proc_uptime"`  // 面板运行时长（秒）
-	GoVersion   string `json:"go_version"`   // 运行时版本
+	OS         string `json:"os"`          // 操作系统名称（如 Ubuntu 22.04.3 LTS）
+	OSFamily   string `json:"os_family"`   // 发行版标识（如 ubuntu / centos / alpine）
+	Kernel     string `json:"kernel"`      // 内核版本
+	Arch       string `json:"arch"`        // CPU 架构（amd64 / arm64 ...）
+	CPUModel   string `json:"cpu_model"`   // CPU 型号
+	CPUCores   int    `json:"cpu_cores"`   // 逻辑核心数
+	Hostname   string `json:"hostname"`    // 主机名
+	DefaultIP  string `json:"default_ip"`  // 默认出口 IP（无外网时取首个非回环地址）
+	DefaultNIC string `json:"default_nic"` // 出口 IP 所在网卡
+	LocalIPs   []IP   `json:"local_ips"`   // 各网卡的 IPv4 地址
+	BootTime   int64  `json:"boot_time"`   // 开机时间（Unix 秒）
+	Uptime     int64  `json:"uptime"`      // 开机时长（秒）
+	StartTime  int64  `json:"start_time"`  // 面板进程启动时间（Unix 秒）
+	ProcUptime int64  `json:"proc_uptime"` // 面板运行时长（秒）
+	GoVersion  string `json:"go_version"`  // 运行时版本
 }
 
 // IP 网卡地址

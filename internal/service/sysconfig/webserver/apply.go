@@ -21,6 +21,7 @@ import (
 // ApplyResult 内部结果（含目标信息供上层组装视图）
 
 // ApplySite 渲染单个站点配置并落盘到目标服务（写入 → 检查失败回滚 → 重载）。
+// 1Panel 布局目标额外写出 sites/<主域名>/proxy/<站点>.conf 反代片段（先于主文件落盘）。
 func ApplySite(proxy *proxydata.ReverseProxy, targetKey string) (*proxyserverdata.ConfigApplyResult, error) {
 	target := ResolveTarget(targetKey)
 	if target == nil {
@@ -31,13 +32,12 @@ func ApplySite(proxy *proxydata.ReverseProxy, targetKey string) (*proxyserverdat
 			return nil, err
 		}
 	}
-	content, err := configsync.ConfigSyncSvc.RenderFor(proxy, target.Kind)
+	files, err := configsync.ConfigSyncSvc.RenderForTarget(proxy, renderTargetOf(target))
 	if err != nil {
 		return nil, fmt.Errorf(`生成站点配置失败: %w`, err)
 	}
-	fileName := configsync.ConfigFileName(proxy, target.Kind)
-	confFile := filepath.Join(target.ConfDir, fileName)
-	if err := writeWithCheckNoReload(target, confFile, content); err != nil {
+	confFile := files[len(files)-1].Path // 主文件约定在末位（片段在前）
+	if err := writeSiteFiles(target, files); err != nil {
 		return nil, err
 	}
 	if err := reloadTarget(target); err != nil {
@@ -45,7 +45,7 @@ func ApplySite(proxy *proxydata.ReverseProxy, targetKey string) (*proxyserverdat
 	}
 	logger.Info(`站点配置已落盘`,
 		zap.Uint(`proxy_id`, proxy.Id), zap.String(`proxy`, proxy.Name),
-		zap.String(`target`, target.TargetKey()), zap.String(`file`, confFile))
+		zap.String(`target`, target.TargetKey()), zap.String(`file`, confFile), zap.Int(`files`, len(files)))
 	return &proxyserverdata.ConfigApplyResult{
 		Target:   target.TargetKey(),
 		Kind:     target.Kind,
@@ -82,28 +82,34 @@ func ApplyAll(targetKey string) (*proxyserverdata.ConfigApplyAllResult, error) {
 			Kind:    target.Kind,
 			RunMode: target.RunMode,
 		}
-		content, err := configsync.ConfigSyncSvc.RenderFor(proxy, target.Kind)
+		files, err := configsync.ConfigSyncSvc.RenderForTarget(proxy, renderTargetOf(target))
 		if err != nil {
 			result.Failed++
 			result.Errors = append(result.Errors, proxy.Name+`: 渲染失败 `+err.Error())
 			result.Results = append(result.Results, item)
 			continue
 		}
-		confFile := filepath.Join(target.ConfDir, configsync.ConfigFileName(proxy, target.Kind))
-		if existing, rerr := os.ReadFile(confFile); rerr == nil && string(existing) == content {
+		confFile := files[len(files)-1].Path
+		item.ConfFile = confFile
+		unchanged := true
+		for _, file := range files {
+			if existing, rerr := os.ReadFile(file.Path); rerr != nil || string(existing) != file.Content {
+				unchanged = false
+				break
+			}
+		}
+		if unchanged {
 			result.Unchanged++
-			item.ConfFile = confFile
 			result.Results = append(result.Results, item)
 			continue
 		}
-		if err := writeWithCheckNoReload(target, confFile, content); err != nil {
+		if err := writeSiteFiles(target, files); err != nil {
 			result.Failed++
 			result.Errors = append(result.Errors, proxy.Name+`: `+err.Error())
 			result.Results = append(result.Results, item)
 			continue
 		}
 		result.Applied++
-		item.ConfFile = confFile
 		result.Results = append(result.Results, item)
 	}
 	// 存在写出的站点才做整体检查 + 重载
@@ -117,30 +123,6 @@ func ApplyAll(targetKey string) (*proxyserverdata.ConfigApplyAllResult, error) {
 		result.Reloaded = true
 	}
 	return result, nil
-}
-
-// RemoveSiteFile 删除站点落盘文件并重载目标服务（ConfFile 为空或目标不可用时静默跳过）。
-func RemoveSiteFile(confFile, targetKey string) {
-	if strings.TrimSpace(confFile) == `` {
-		return
-	}
-	if err := os.Remove(confFile); err != nil {
-		if !os.IsNotExist(err) {
-			logger.Warn(`删除站点配置文件失败`, zap.String(`file`, confFile), zap.Error(err))
-			return
-		}
-		return
-	}
-	target := ResolveTarget(targetKey)
-	if target == nil {
-		return
-	}
-	if err := reloadTarget(target); err != nil {
-		logger.Warn(`站点配置删除后重载失败`,
-			zap.String(`file`, confFile), zap.String(`target`, target.TargetKey()), zap.Error(err))
-		return
-	}
-	logger.Info(`站点配置文件已删除并重载服务`, zap.String(`file`, confFile), zap.String(`target`, target.TargetKey()))
 }
 
 // ReloadByKey 按目标键重载服务（站点文件被外部调整后的补充重载入口）。
@@ -192,25 +174,42 @@ func SetSiteEnabled(confFile, targetKey string, active bool) (string, error) {
 	return newPath, nil
 }
 
-// writeWithCheckNoReload 写出 + 语法检查（失败回滚），不重载。
-func writeWithCheckNoReload(target *Target, confFile, content string) error {
+// writeSiteFiles 写出站点的全部配置文件（片段在前、主文件在后）：逐文件备份 →
+// 全部写出 → 整体语法检查，未通过恢复全部备份 / 删除新文件（片段与主文件同生共死，
+// 保证不会留下 include 指向不存在片段或片段失去宿主主文件的中间态）。
+func writeSiteFiles(target *Target, files []configsync.SiteFile) error {
 	if !target.Writable {
 		return fmt.Errorf(`配置目录不可写: %s`, target.ConfDir)
 	}
-	if err := os.MkdirAll(target.ConfDir, 0o755); err != nil {
-		return fmt.Errorf(`创建配置目录失败: %w`, err)
+	type backup struct {
+		path string
+		data []byte
+		had  bool
 	}
-	backup, hadOld := readIfExists(confFile)
-	if err := os.WriteFile(confFile, []byte(content), 0o644); err != nil {
-		return fmt.Errorf(`写出配置文件失败: %w`, err)
+	backups := make([]backup, 0, len(files))
+	restore := func() {
+		for _, b := range backups {
+			if b.had {
+				_ = os.WriteFile(b.path, b.data, 0o644)
+			} else {
+				_ = os.Remove(b.path)
+			}
+		}
+	}
+	for _, file := range files {
+		if err := os.MkdirAll(filepath.Dir(file.Path), 0o755); err != nil {
+			restore()
+			return fmt.Errorf(`创建配置目录失败: %w`, err)
+		}
+		data, had := readIfExists(file.Path)
+		backups = append(backups, backup{path: file.Path, data: data, had: had})
+		if err := os.WriteFile(file.Path, []byte(file.Content), 0o644); err != nil {
+			restore()
+			return fmt.Errorf(`写出配置文件失败: %w`, err)
+		}
 	}
 	if err := checkTarget(target); err != nil {
-		// 回滚：恢复旧内容或删除新文件
-		if hadOld {
-			_ = os.WriteFile(confFile, backup, 0o644)
-		} else {
-			_ = os.Remove(confFile)
-		}
+		restore()
 		return err
 	}
 	return nil

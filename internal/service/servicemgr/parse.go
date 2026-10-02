@@ -7,7 +7,6 @@ package servicemgr
 // nginx 与 caddy 共用块树解析器，差异在各自的提取器中。
 
 import (
-	"os"
 	"strings"
 
 	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
@@ -120,8 +119,9 @@ func (s *Service) parseNativeSites(entry *servicemgrdata.Entry,
 	if entry.Name == `caddy` {
 		return parseCaddySites(content, source)
 	}
-	sites := parseNginxSites(content, source)
-	return append(sites, s.nativeFragments(cfg)...)
+	read := s.nativeIncludeReader(cfg)
+	sites := parseNginxSitesWithIncludes(content, source, read)
+	return append(sites, s.nativeFragments(cfg, read)...)
 }
 
 // parseDockerSites 容器模式：主配置 + 站点片段解析。
@@ -131,81 +131,9 @@ func (s *Service) parseDockerSites(entry *servicemgrdata.Entry,
 	if entry.Name == `caddy` {
 		return parseCaddySites(content, source)
 	}
-	sites := parseNginxSites(content, source)
-	return append(sites, s.dockerFragments(c, cfg)...)
-}
-
-// nativeMainContent 读取原生模式首个可用主配置。
-func (s *Service) nativeMainContent(cfg *servicemgrdata.ConfigInfo) (string, string) {
-	for _, f := range cfg.Files {
-		if !f.Available {
-			continue
-		}
-		data, err := os.ReadFile(s.hostReadablePath(f.Path))
-		if err == nil {
-			return string(data), f.Path
-		}
-	}
-	return ``, ``
-}
-
-// dockerMainContent 读取容器模式主配置（宿主机映射优先，Docker API 兜底）。
-func (s *Service) dockerMainContent(c *container.Summary,
-	cfg *servicemgrdata.ConfigInfo) (string, string) {
-	for _, f := range cfg.Files {
-		if f.HostPath != `` {
-			if data, err := os.ReadFile(s.hostReadablePath(f.HostPath)); err == nil {
-				return string(data), f.Path
-			}
-		}
-		if data, err := s.readViaDockerAPI(c.ID, f.Path); err == nil {
-			return string(data), f.Path
-		}
-	}
-	return ``, ``
-}
-
-// nativeFragments 读取原生模式站点目录片段并解析。
-func (s *Service) nativeFragments(cfg *servicemgrdata.ConfigInfo) []servicemgrdata.SiteInfo {
-	out := []servicemgrdata.SiteInfo{}
-	count := 0
-	for _, d := range cfg.SiteDirs {
-		for _, name := range d.Files {
-			if count >= maxSiteParseFiles {
-				return out
-			}
-			logical := d.Path + `/` + name
-			data, err := os.ReadFile(s.hostReadablePath(logical))
-			if err != nil {
-				continue
-			}
-			out = append(out, parseNginxSites(string(data), logical)...)
-			count++
-		}
-	}
-	return out
-}
-
-// dockerFragments 读取容器模式站点目录片段并解析。
-func (s *Service) dockerFragments(c *container.Summary,
-	cfg *servicemgrdata.ConfigInfo) []servicemgrdata.SiteInfo {
-	out := []servicemgrdata.SiteInfo{}
-	count := 0
-	for _, d := range cfg.SiteDirs {
-		for _, name := range d.Files {
-			if count >= maxSiteParseFiles {
-				return out
-			}
-			logical := d.Path + `/` + name
-			data, _, _, err := s.readDockerFile(c, logical)
-			if err != nil {
-				continue
-			}
-			out = append(out, parseNginxSites(string(data), logical)...)
-			count++
-		}
-	}
-	return out
+	read := s.dockerIncludeReader(c)
+	sites := parseNginxSitesWithIncludes(content, source, read)
+	return append(sites, s.dockerFragments(c, cfg, read)...)
 }
 
 // appendUnique 追加去重。

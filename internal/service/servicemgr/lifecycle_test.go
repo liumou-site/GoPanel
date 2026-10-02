@@ -261,7 +261,7 @@ func TestStatusContainerReportsAutoStart(t *testing.T) {
 // 并由其推导 Enabled（always / unless-stopped 视为自启）。
 func TestStatusContainerReportsRestartPolicy(t *testing.T) {
 	cases := []struct {
-		policy string
+		policy  string
 		enabled bool
 	}{
 		{`always`, true},

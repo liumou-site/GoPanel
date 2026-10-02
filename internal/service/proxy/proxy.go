@@ -6,7 +6,6 @@ package proxy
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
@@ -199,22 +198,20 @@ func (s *Service) Update(id uint, m *proxydata.ReverseProxy, binds []proxydata.B
 	if err := s.repo.Update(m); err != nil {
 		return err
 	}
-	// 站点改名导致文件名变化：清理旧文件并补充重载
-	if prev.ConfFile != `` && prev.ConfFile != res.ConfFile {
-		if rmErr := os.Remove(prev.ConfFile); rmErr != nil && !os.IsNotExist(rmErr) {
-			logger.Warn(`清理旧站点配置文件失败`, zap.String(`file`, prev.ConfFile), zap.Error(rmErr))
-		}
+	// 站点改名 / 改主域名导致文件名或片段路径变化：清理旧主文件与旧片段并补充重载
+	if websvcsrv.CleanupStaleSiteFiles(targetKey, prev, m) {
 		_ = websvcsrv.ReloadByKey(targetKey)
 	}
 	return nil
 }
 
 // Delete 删除反向代理（绑定关系同事务删除，不留孤儿绑定）。
-// 已落盘的站点配置文件一并删除并重载目标服务（失败仅记日志，不阻断删除）。
+// 已落盘的站点配置文件（含 1Panel 布局的反代片段）一并删除并重载目标服务
+// （失败仅记日志，不阻断删除）。
 func (s *Service) Delete(id uint) error {
 	if m, err := s.repo.GetBy(&proxydata.QueryRequest{ID: &id}); err == nil {
 		s.RemoveSiteAuthFile(m)
-		websvcsrv.RemoveSiteFile(m.ConfFile, m.DeployTarget)
+		websvcsrv.RemoveSiteFile(m.ConfFile, m.DeployTarget, m)
 	}
 	return s.repo.TxDelete(id)
 }
@@ -243,29 +240,4 @@ func (s *Service) View(id uint) (*proxydata.ReverseProxy, []*proxydata.UpstreamI
 		m.SslCertName = s.certNames([]uint{m.SslCertId})[m.SslCertId]
 	}
 	return m, items, nil
-}
-
-// validateSite 按网站类型校验必填字段。
-func validateSite(m *proxydata.ReverseProxy) error {
-	if m.Type != `` && !proxydata.ValidSiteType(m.Type) {
-		return berrors.ErrInvalidInput
-	}
-	switch m.Type {
-	case proxydata.SiteTypeStatic:
-		if len(strings.TrimSpace(m.SiteDir)) == 0 {
-			return berrors.ErrInvalidInput
-		}
-	case proxydata.SiteTypeTCP:
-		if m.ProxyProtocol != `tcp` && m.ProxyProtocol != `udp` {
-			return berrors.ErrInvalidInput
-		}
-		if len(strings.TrimSpace(m.ProxyTarget)) == 0 {
-			return berrors.ErrInvalidInput
-		}
-	case proxydata.SiteTypeSub:
-		if m.PathPrefix() == `/` {
-			return berrors.ErrInvalidInput
-		}
-	}
-	return nil
 }

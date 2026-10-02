@@ -117,3 +117,28 @@ func (s *Service) dialsByProxyIDs(proxyIDs []uint) (map[uint]string, error) {
 	}
 	return result, nil
 }
+
+// validateSite 按网站类型校验必填字段。
+func validateSite(m *proxydata.ReverseProxy) error {
+	if m.Type != `` && !proxydata.ValidSiteType(m.Type) {
+		return berrors.ErrInvalidInput
+	}
+	switch m.Type {
+	case proxydata.SiteTypeStatic:
+		if len(strings.TrimSpace(m.SiteDir)) == 0 {
+			return berrors.ErrInvalidInput
+		}
+	case proxydata.SiteTypeTCP:
+		if m.ProxyProtocol != `tcp` && m.ProxyProtocol != `udp` {
+			return berrors.ErrInvalidInput
+		}
+		if len(strings.TrimSpace(m.ProxyTarget)) == 0 {
+			return berrors.ErrInvalidInput
+		}
+	case proxydata.SiteTypeSub:
+		if m.PathPrefix() == `/` {
+			return berrors.ErrInvalidInput
+		}
+	}
+	return nil
+}

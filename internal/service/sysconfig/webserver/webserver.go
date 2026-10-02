@@ -39,11 +39,16 @@ type Target struct {
 	ContainerID string `json:"container_id"` // 容器 ID（docker）
 	LogicalDir  string `json:"logical_dir"`  // 容器内配置目录（docker；native 同 ConfDir）
 	ConfDir     string `json:"conf_dir"`     // 宿主机视角的站点配置目录（写入目标）
-	Installed   bool   `json:"installed"`    // 服务已安装
-	Running     bool   `json:"running"`      // 服务运行中
-	Writable    bool   `json:"writable"`     // 配置目录可写
-	Version     string `json:"version"`      // 服务版本（探测到时）
-	Warning     string `json:"warning"`      // 探测提示（如主配置缺 include）
+	// 1Panel 站点布局（conf.d 同级存在 sites 目录）：反代 location 拆为
+	// sites/<主域名>/proxy/*.conf 片段。SitesDir 宿主机视角（空=非该布局），
+	// SitesLogical 容器内逻辑路径（配置内 include 引用；native 同 SitesDir）。
+	PanelSitesDir     string `json:"panel_sites_dir"`
+	PanelSitesLogical string `json:"panel_sites_logical"`
+	Installed         bool   `json:"installed"` // 服务已安装
+	Running           bool   `json:"running"`   // 服务运行中
+	Writable          bool   `json:"writable"`  // 配置目录可写
+	Version           string `json:"version"`   // 服务版本（探测到时）
+	Warning           string `json:"warning"`   // 探测提示（如主配置缺 include）
 }
 
 // TargetKey 目标唯一键（kind + 运行形态 + 容器名）。
@@ -122,6 +127,8 @@ func nativeTarget(kind string) *Target {
 	if t.ConfDir != `` {
 		t.Writable = dirWritable(t.ConfDir)
 		t.Warning = nginxIncludeWarning(kind, t.ConfDir)
+		t.PanelSitesDir = detectPanelSitesDir(t.ConfDir)
+		t.PanelSitesLogical = t.PanelSitesDir
 	}
 	return t
 }
@@ -171,6 +178,10 @@ func dockerTargetWithSelection(kind, containerID string) *Target {
 	}
 	if t.ConfDir != `` {
 		t.Writable = dirWritable(t.ConfDir)
+		t.PanelSitesDir = detectPanelSitesDir(t.ConfDir)
+		if t.PanelSitesDir != `` && st.Container != nil {
+			t.PanelSitesLogical = hostToLogical(st.Container.Mounts, t.PanelSitesDir)
+		}
 	}
 	return t
 }

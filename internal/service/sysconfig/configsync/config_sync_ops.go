@@ -61,15 +61,15 @@ func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy) (string, 
 		if err != nil {
 			return ``, err
 		}
-		return s.renderWithDials(proxy, dials, `caddy`)
+		return s.renderWithDials(proxy, dials, NewRenderTarget(`caddy`))
 	}
-	return s.renderWithDials(proxy, nil, `caddy`)
+	return s.renderWithDials(proxy, nil, NewRenderTarget(`caddy`))
 }
 
 // RenderPreview 按提交的站点字段与上游绑定渲染配置（未落库站点的预览用）。
 // kind 为 nginx 时输出 nginx 配置，其余按 caddy 渲染。
 func (s *ConfigSyncService) RenderPreview(proxy *proxydata.ReverseProxy, binds []proxydata.BindItem, kind string) (string, error) {
-	return s.renderWithDials(proxy, s.dialsFromBinds(binds), kind)
+	return s.renderWithDials(proxy, s.dialsFromBinds(binds), NewRenderTarget(kind))
 }
 
 // dialsFromBinds 从提交的上游绑定解析 dial 列表（预览渲染用，失败时返回空）
@@ -95,24 +95,17 @@ func (s *ConfigSyncService) dialsFromBinds(binds []proxydata.BindItem) []string 
 }
 
 // renderWithDials 按服务类型与上游 dial 列表渲染站点配置（dials 供 reverse/sub 使用）。
-func (s *ConfigSyncService) renderWithDials(proxy *proxydata.ReverseProxy, dials []string, kind string) (string, error) {
-	if isNginxKind(kind) {
-		switch proxy.Type {
-		case proxydata.SiteTypeTCP:
-			return s.renderNginxStream(proxy), nil
-		case proxydata.SiteTypeStatic:
-			return s.renderNginxStaticSite(proxy, kind), nil
-		default:
-			return s.renderNginxReverseSite(proxy, dials, kind), nil
-		}
+func (s *ConfigSyncService) renderWithDials(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) (string, error) {
+	if isNginxKind(target.Kind) {
+		return s.renderNginxWithDials(proxy, dials, target)
 	}
 	switch proxy.Type {
 	case proxydata.SiteTypeStatic:
-		return s.renderStatic(proxy, kind), nil
+		return s.renderStatic(proxy, target.Kind), nil
 	case proxydata.SiteTypeTCP:
 		return s.renderLayer4(proxy), nil
 	default: // reverse / sub_site：子网站按「父域名 + 子路径」渲染，与反向代理共用 Caddy 站点块
-		return s.renderReverseSite(proxy, dials, kind)
+		return s.renderReverseSite(proxy, dials, target.Kind)
 	}
 }
 

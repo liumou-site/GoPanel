@@ -11,10 +11,16 @@ import (
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
 	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
 	"cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
 	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"go.uber.org/zap"
 )
 
 // servicemgrConfig 取目标服务的配置总览（native / docker 两形态）。
@@ -100,6 +106,24 @@ func siteTypeOf(site *servicemgrdata.SiteInfo) string {
 	return proxydata.SiteTypeStatic
 }
 
+// dialAddressHost 从 dial 地址提取 host（去掉端口部分；无端口原样返回）
+func dialAddressHost(dial string) string {
+	if i := strings.LastIndex(dial, `:`); i >= 0 {
+		return dial[:i]
+	}
+	return dial
+}
+
+// dialAddressPort 从 dial 地址提取端口（缺省 80）
+func dialAddressPort(dial string) int {
+	if i := strings.LastIndex(dial, `:`); i >= 0 && i < len(dial)-1 {
+		if port, err := strconv.Atoi(dial[i+1:]); err == nil {
+			return port
+		}
+	}
+	return 80
+}
+
 // siteFileName 配置文件去扩展名（含 .disabled 改名后缀）作为站点名。
 func siteFileName(hostPath string) string {
 	base := strings.TrimSuffix(filepath.Base(hostPath), `.disabled`)
@@ -147,3 +171,37 @@ func strPtr(v string) *string { return &v }
 
 // errorsIsNotFound 是否为记录不存在错误。
 func errorsIsNotFound(err error) bool { return errors.Is(err, berrors.ErrNotFound) }
+
+// scannedUpstream 按扫描到的后端 dial 列表构造上游组与节点
+// （节点名即 dial 地址，与本地配置导入链路同口径）。
+func scannedUpstream(name string, dials []string) (*upstreamdata.Upstream, []upstreamdata.Node) {
+	upstream := &upstreamdata.Upstream{Name: name, Protocol: `http`}
+	upstream.ApplyDefaults()
+	nodes := make([]upstreamdata.Node, 0, len(dials))
+	for _, dial := range dials {
+		nodes = append(nodes, upstreamdata.Node{
+			Name:    dial,
+			Address: dialAddressHost(dial),
+			Port:    dialAddressPort(dial),
+		})
+	}
+	return upstream, nodes
+}
+
+// ensureScannedUpstream 为已有扫描导入记录补建上游组、节点与绑定
+// （上游组与节点一个事务，绑定随后单独写入；失败返回错误由调用方记入扫描结果）。
+func (s *Service) ensureScannedUpstream(m *proxydata.ReverseProxy, dials []string) error {
+	upstream, nodes := scannedUpstream(m.Name, dials)
+	if err := s.up.TxCreate(upstream, nodes); err != nil {
+		return err
+	}
+	bind := &proxydata.UpstreamBind{ProxyId: m.Id, UpstreamId: upstream.Id}
+	bind.ApplyDefaults()
+	if err := s.bind.Create(bind); err != nil {
+		return err
+	}
+	upstreamrepo.NewUpstream().UpdateStatus(upstream.Id, `online`, 0)
+	logger.Info(`扫描导入站点补建上游组`,
+		zap.Uint(`proxy_id`, m.Id), zap.String(`name`, m.Name), zap.Int(`nodes`, len(nodes)))
+	return nil
+}

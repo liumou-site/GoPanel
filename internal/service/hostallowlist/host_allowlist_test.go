@@ -22,10 +22,10 @@ func TestNormalizeHost(t *testing.T) {
 		{`[::1]:12395`, `::1`, true},
 		{`::1`, `::1`, true},
 		{`*.xx.com`, `*.xx.com`, true},
-		{`a*.xx.com`, ``, false},   // 通配只允许整体前缀
-		{``, ``, false},            // 空
-		{`/`, ``, false},           // 只有路径
-		{`https:///`, ``, false},   // 协议后无主机
+		{`a*.xx.com`, ``, false}, // 通配只允许整体前缀
+		{``, ``, false},          // 空
+		{`/`, ``, false},         // 只有路径
+		{`https:///`, ``, false}, // 协议后无主机
 	}
 	for _, tc := range cases {
 		got, ok := NormalizeHost(tc.in)

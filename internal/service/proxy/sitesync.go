@@ -19,6 +19,7 @@ import (
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
 	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
 	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
 
 	"go.uber.org/zap"
@@ -132,7 +133,15 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 		if existing.Remark != scanRemark {
 			return nil
 		}
-		if refreshScannedFields(existing, site) {
+		changed := refreshScannedFields(existing, site)
+		// 旧版扫描把 1Panel 反代站导入为无上游的静态记录：解析修复后按磁盘补建
+		if count, cerr := s.bind.CountByProxy(existing.Id); cerr == nil && count == 0 && len(site.Upstreams) > 0 {
+			if uerr := s.ensureScannedUpstream(existing, site.Upstreams); uerr != nil {
+				return uerr
+			}
+			changed = true
+		}
+		if changed {
 			if err := s.repo.Update(existing); err != nil {
 				return err
 			}
@@ -152,7 +161,15 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 		Remark:       scanRemark,
 	}
 	m.ApplyDefaults()
-	if err := s.repo.Create(m); err != nil {
+	// 反代站点（1Panel 等面板把后端拆在 include 片段里，解析已合并）连上游组、
+	// 节点、绑定一并建档，纳管后 dial 与编辑可直接使用
+	if len(site.Upstreams) > 0 {
+		upstream, nodes := scannedUpstream(m.Name, site.Upstreams)
+		if err := s.repo.TxCreateWithUpstream(m, upstream, nodes); err != nil {
+			return err
+		}
+		upstreamrepo.NewUpstream().UpdateStatus(upstream.Id, `online`, 0)
+	} else if err := s.repo.Create(m); err != nil {
 		return err
 	}
 	result.Imported++

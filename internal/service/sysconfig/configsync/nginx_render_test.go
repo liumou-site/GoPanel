@@ -99,7 +99,7 @@ func TestRenderNginxSubSiteLocation(t *testing.T) {
 		Path:       "/blog",
 		ListenPort: 8080,
 		Status:     "enabled",
-	}, []string{"127.0.0.1:9001"}, "nginx")
+	}, []string{"127.0.0.1:9001"}, NewRenderTarget("nginx"))
 	for _, want := range []string{
 		"location /blog {",
 		"upstream blog_backend {",
@@ -122,7 +122,7 @@ func TestRenderNginxReverseLoadBalance(t *testing.T) {
 		ListenPort:  8080,
 		LoadBalance: "ip_hash",
 		Status:      "enabled",
-	}, []string{"10.0.0.1:8081", "10.0.0.2:8081"}, "nginx")
+	}, []string{"10.0.0.1:8081", "10.0.0.2:8081"}, NewRenderTarget("nginx"))
 	if !strings.Contains(out, "\tip_hash;\n") {
 		t.Errorf("ip_hash 策略应写入 upstream 块，输出:\n%s", out)
 	}

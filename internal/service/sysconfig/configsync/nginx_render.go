@@ -23,50 +23,9 @@ func isNginxKind(kind string) bool {
 	return false
 }
 
-// RenderFor 按服务类型渲染单个网站配置。
-// kind 为 nginx 系（nginx / openresty）时输出 nginx 配置，其余（含空）按 caddy 渲染（历史默认）。
-func (s *ConfigSyncService) RenderFor(proxy *proxydata.ReverseProxy, kind string) (string, error) {
-	if isNginxKind(kind) {
-		return s.renderNginx(proxy, kind)
-	}
-	return s.renderProxy(proxy)
-}
-
-// ConfigFileName 按服务类型返回建议的配置文件名称。
-func ConfigFileName(proxy *proxydata.ReverseProxy, kind string) string {
-	name := safeFileName(proxy.Name)
-	if isNginxKind(kind) {
-		return name + `.conf`
-	}
-	return name + `.caddyfile`
-}
-
-// renderNginx 按类型分派 nginx 渲染（kind 用于授权文件路径解析）。
-func (s *ConfigSyncService) renderNginx(proxy *proxydata.ReverseProxy, kind string) (string, error) {
-	switch proxy.Type {
-	case proxydata.SiteTypeTCP:
-		return s.renderNginxStream(proxy), nil
-	default: // reverse / static / sub_site 统一走 HTTP server 块
-		return s.renderNginxHTTP(proxy, kind)
-	}
-}
-
-// renderNginxHTTP 渲染 nginx HTTP server 块（反向代理 / 静态网站 / 子网站）。
-func (s *ConfigSyncService) renderNginxHTTP(proxy *proxydata.ReverseProxy, kind string) (string, error) {
-	// 反向代理 / 子网站：先取上游 dial（数据库绑定），再渲染 server 块
-	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
-		dials, err := s.proxyDials(proxy.Id)
-		if err != nil {
-			return ``, err
-		}
-		return s.renderNginxReverseSite(proxy, dials, kind), nil
-	}
-	return s.renderNginxStaticSite(proxy, kind), nil
-}
-
-// renderNginxReverseSite 渲染反向代理 / 子网站的 nginx 配置（upstream + server 块）。
-// dials 为空时回退本机端口监听，保证配置结构完整。
-func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy, dials []string, kind string) string {
+// renderNginxReverseSite 渲染反向代理 / 子网站的 nginx 配置（upstream + server 块，
+// location 内联——通用格式）。dials 为空时回退本机端口监听，保证配置结构完整。
+func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
 
@@ -113,7 +72,7 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	sb.WriteString("\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n")
 	sb.WriteString("\t}\n")
 	sb.WriteString(renderNginxSSLLines(proxy, ssl))
-	sb.WriteString(s.renderNginxAuthLines(kind, proxy, "\t"))
+	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString("}\n")
 	return sb.String()
@@ -152,7 +111,7 @@ func quoteNginxToken(v string) string {
 }
 
 // renderNginxStaticSite 渲染静态网站的 nginx server 块（root + index）。
-func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy, kind string) string {
+func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy, target RenderTarget) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
 
@@ -190,7 +149,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 		}
 	}
 	sb.WriteString(renderNginxSSLLines(proxy, ssl))
-	sb.WriteString(s.renderNginxAuthLines(kind, proxy, "\t"))
+	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString("}\n")
 	return sb.String()

@@ -1,5 +1,57 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-03（网站管理适配 1Panel 反向代理配置格式——扫描可辨反代后端，落盘同构互认）
+
+1. 需求：网站管理适配 1Panel 的反向代理配置格式（参考本机
+   /vdb/1panel/1panel/www/sites/harness.dev.liumou.site）。1Panel 把反代
+   location 拆在 sites/<主域名>/proxy/*.conf 片段里（标准代理头集合），
+   主配置 server 块只留 include 行——此前扫描纳管把 1Panel 反代站误判为
+   静态站且丢失后端地址，面板落盘格式也与 1Panel 布局不兼容。
+
+2. 扫描纳管修复（internal/service/servicemgr）：
+   - nginx 解析器新增 server 块 include 片段跟随（仅 *.conf glob 站点片段，
+     单 server 上限 20 个文件）：native 模式按宿主机路径 glob（相对模式以
+     来源文件目录为基准，未命中再按站点目录逻辑映射兜底）；docker 模式
+     容器内逻辑 glob 经挂载映射为宿主机路径读取，未挂载回退 Docker API
+     （列目录 + 匹配 + 逐个读）；片段内的 location 复用既有提取器合并
+     后端 / 根目录；
+   - 真机验证：1Panel openresty 容器挂载视图下，harness.dev.liumou.site
+     正确解析出反代后端 127.0.0.1:3080（此前为空）。
+
+3. 站点入库完善（internal/service/proxy/sitesync）：扫描导入的反代站点
+   连上游组、节点、绑定一并建档（TxCreateWithUpstream，节点名即 dial
+   地址，与本地配置导入同口径）；存量记录（旧版扫描误判为无上游静态站）
+   重扫时无绑定则补建上游组；主配置内嵌 server 块仍不纳管（保持既有约定）。
+
+4. 落盘适配 1Panel 布局（internal/service/sysconfig/configsync）：
+   - 新增 RenderTarget 落盘目标布局信息与 RenderForTarget 渲染入口：
+     目标 conf.d 同级存在 sites 目录（1Panel 站点布局，Target 新增
+     panel_sites_dir / panel_sites_logical 探测字段，docker 形态经挂载
+     反向映射出容器内逻辑路径）时，反向代理 / 子网站拆为两个文件——
+     主文件 conf.d/<站点>.conf（server 块 + include 引入片段）+ 片段
+     sites/<主域名>/proxy/<站点>.conf（location ^~ 路径 + 1Panel 标准
+     代理头：Host / X-Real-IP / X-Forwarded-For / REMOTE-HOST / WebSocket
+     升级头 / X-Forwarded-Proto / X-Forwarded-Port / http 1.1）；
+   - include 精确指向本站片段文件而非 *.conf 通配：面板接管已纳管站点
+     重写主文件时不会把 1Panel 既有同名路径片段一并引入造成 duplicate
+     location，同域名多个子站点也各自携带片段互不干扰；多后端时 upstream
+     组留在主文件（http 上下文）供片段 proxy_pass 引用，单后端直连；
+   - 静态站 root/index 仍内联主文件（与 1Panel 一致，无片段）；四层代理
+     不受影响；配置预览 / 导出维持通用格式（无落盘目录上下文）。
+
+5. 落盘流程（internal/service/sysconfig/webserver）：ApplySite / ApplyAll
+   改为多文件写出（片段在前主文件在后，保证 include 目标先就位）——逐文件
+   备份、整体一次 nginx -t 检查，未通过全部回滚（片段与主文件同生共死）；
+   删除站点同时清理反代片段并重载；站点改名 / 改主域名经
+   CleanupStaleSiteFiles 清理旧主文件与旧片段（1Panel 布局才派生片段路径）。
+
+6. 测试：servicemgr include 跟随（native / docker / 非站点 include 忽略）、
+   configsync 1Panel 渲染（主文件 include、片段标准代理头、多后端 upstream、
+   子网站路径前缀、静态站无片段、片段路径推导、无后端回退）、webserver
+   布局探测（sites 目录探测、挂载宿主机 → 逻辑路径反向映射、片段路径派生）
+   共 11 个新用例；go build / go vet / go test 全绿。
+
+
 ### 2026-10-02（任务中心上线：应用安装后台化 + 实时进度 + 通知接入）
 
 1. 需求：应用安装放到后台执行，前端展示实时进度且不受响应超时限制；

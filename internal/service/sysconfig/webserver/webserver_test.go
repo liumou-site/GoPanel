@@ -1,8 +1,15 @@
 package webserver
 
-// webserver_test.go 落盘目标键解析的纯逻辑单测。
+// webserver_test.go 落盘目标键解析与 1Panel 布局探测的纯逻辑单测。
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+)
 
 func TestParseKey(t *testing.T) {
 	cases := []struct {
@@ -33,5 +40,59 @@ func TestTargetKeyRoundTrip(t *testing.T) {
 	docker := &Target{Kind: KindOpenResty, RunMode: `docker`, Container: `openresty`}
 	if docker.TargetKey() != `openresty@docker:openresty` {
 		t.Fatalf("docker TargetKey = %q", docker.TargetKey())
+	}
+}
+
+func TestDetectPanelSitesDir(t *testing.T) {
+	base := t.TempDir()
+	confDir := filepath.Join(base, `conf.d`)
+	if err := os.MkdirAll(confDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 无 sites 目录：非 1Panel 布局
+	if got := detectPanelSitesDir(confDir); got != `` {
+		t.Errorf("无 sites 目录应返回空，得到 %q", got)
+	}
+	sites := filepath.Join(base, `sites`)
+	if err := os.MkdirAll(sites, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := detectPanelSitesDir(confDir); got != sites {
+		t.Errorf("应探测到 sites 目录 %q，得到 %q", sites, got)
+	}
+	if got := detectPanelSitesDir(``); got != `` {
+		t.Errorf("空配置目录应返回空，得到 %q", got)
+	}
+}
+
+func TestHostToLogical(t *testing.T) {
+	mounts := []servicemgrdata.MountInfo{
+		{Type: `bind`, Source: `/vdb/1panel/www`, Destination: `/www`},
+		{Type: `bind`, Source: `/vdb/1panel/www/conf.d`, Destination: `/usr/local/openresty/nginx/conf/conf.d`},
+	}
+	got := hostToLogical(mounts, `/vdb/1panel/www/sites/a.com/proxy`)
+	if got != `/www/sites/a.com/proxy` {
+		t.Errorf("宿主机路径应按最长前缀映射回逻辑路径，得到 %q", got)
+	}
+	if got := hostToLogical(mounts, `/etc/other`); got != `` {
+		t.Errorf("无挂载覆盖应返回空，得到 %q", got)
+	}
+}
+
+func TestPanelSnippetPathOf(t *testing.T) {
+	target := &Target{
+		Kind:              KindOpenResty,
+		ConfDir:           `/www/conf.d`,
+		PanelSitesDir:     `/vdb/1panel/www/sites`,
+		PanelSitesLogical: `/www/sites`,
+	}
+	proxy := &proxydata.ReverseProxy{Name: `harness`, Domain: `harness.dev.liumou.site`}
+	want := `/vdb/1panel/www/sites/harness.dev.liumou.site/proxy/harness.conf`
+	if got := panelSnippetPathOf(target, proxy); got != want {
+		t.Errorf("panelSnippetPathOf = %q，期望 %q", got, want)
+	}
+	// 非 1Panel 布局返回空
+	if got := panelSnippetPathOf(&Target{Kind: KindNginx, ConfDir: `/etc/nginx/conf.d`}, proxy); got != `` {
+		t.Errorf("非 1Panel 布局应返回空，得到 %q", got)
 	}
 }
