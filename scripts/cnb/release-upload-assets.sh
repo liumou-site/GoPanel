@@ -40,6 +40,15 @@ set -eu
 #    UPLOAD_NODE_IMAGE        node 镜像，默认同 NODE_IMAGE（image-env.sh）
 #    CNB_CLI_VERSION          @cnbcool/cnb-cli 版本，默认 latest
 #    UPLOAD_FORCE_CONTAINER=1 强制走容器（即便宿主机已有 node/cnb，仅排障用）
+#    RELEASE_NOTES            Release 描述正文；dev 线缺省取本次 push 的最后一条
+#                             提交信息（宿主机 git 取，容器内无 git 故在此解析后透传）
+#
+#  ── dev 描述 = 最后一次提交信息（2026-10-03）──────────────────
+#  此前 dev 覆盖式发布的描述只写一行 `build-date: <RFC3339>`：它是面板开发通道
+#  的机器可读判据（见 internal/service/upgrade/provider_meta.go），但对**看发布页
+#  的人**毫无信息量，面板「更新内容」里也只有这行时间戳。
+#  现在描述改为本次 push 的最后一条提交信息（人可读），构建时间仍然只走
+#  BUILD_DATE 附件（面板的第一判据，且上传后有回读自检），机器判据不受影响。
 # ============================================================
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -141,6 +150,42 @@ log "版本=${TAG} 仓库=${REPO} 产物目录=${DIST_DIR}"
 log "上传模式：$MODE（宿主机 node+cnb=$HAVE_HOST_TOOLS 容器引擎=$ENGINE_READY）"
 
 # ------------------------------------------------------------
+# 1.5 dev 描述：本次 push 的最后一条提交信息
+#     必须在**宿主机**解析：容器模式用的是 node:22-alpine，里面没有 git
+#     （同 site-build.sh 里 vitepress lastUpdated 那个坑），故在此取好再透传。
+#     取不到（无 git / 浅克隆里没有该提交）时留空，上传阶段只告警不失败。
+# ------------------------------------------------------------
+RELEASE_NOTES="${RELEASE_NOTES:-}"
+if [ "$TAG" = "dev" ] && [ -z "$RELEASE_NOTES" ]; then
+	NOTES_COMMIT="${CNB_COMMIT:-HEAD}"
+	NOTES_RAW=""
+	if command -v git >/dev/null 2>&1; then
+		NOTES_RAW="$(git -C "$ROOT_DIR" log -1 --no-color --format=%B "$NOTES_COMMIT" 2>/dev/null || true)"
+		if [ -z "$NOTES_RAW" ]; then
+			# 注入的 CNB_COMMIT 不在本地克隆里（浅克隆 / 强制推送），退回 HEAD
+			NOTES_RAW="$(git -C "$ROOT_DIR" log -1 --no-color --format=%B 2>/dev/null || true)"
+			NOTES_COMMIT="HEAD"
+		fi
+	else
+		log "⚠️ 宿主机没有 git，dev 描述取不到提交信息"
+	fi
+	if [ -n "$NOTES_RAW" ]; then
+		# 提交信息可能很长（AI 写的正文动辄上百行）：只取前 20 行并去掉尾部空行，
+		# 免得把发布页和面板「更新内容」撑成一大段；超长时补一行截断提示。
+		NOTES_LINES="$(printf '%s\n' "$NOTES_RAW" | awk 'END{print NR}')"
+		NOTES_HEAD="$(printf '%s\n' "$NOTES_RAW" | awk 'NR<=20' \
+			| awk '{l[NR]=$0} END{n=NR; while(n>0 && l[n] ~ /^[[:space:]]*$/) n--; for(i=1;i<=n;i++) print l[i]}')"
+		if [ "$NOTES_LINES" -gt 20 ]; then
+			RELEASE_NOTES="$NOTES_HEAD
+…（提交信息共 $NOTES_LINES 行，已截断，完整内容见提交 $NOTES_COMMIT）"
+		else
+			RELEASE_NOTES="$NOTES_HEAD"
+		fi
+		log "dev 描述取自提交 $NOTES_COMMIT：$(printf '%s' "$RELEASE_NOTES" | head -n 1)"
+	fi
+fi
+
+# ------------------------------------------------------------
 # 2. 上传逻辑：就地与容器跑**同一份**脚本
 #    ⚠️ 用带引号的 heredoc（<<'UPLOAD_EOF'）定义，内部 $-展开全部推迟到运行时，
 #       这样 `case`/`$1`/`$(...)` 都不必层层转义，只有一处真身好维护。
@@ -173,17 +218,21 @@ fi
 test -n "$RELEASE_ID" || { echo "无法获取 Release ID" >&2; exit 1; }
 echo "Release ID: $RELEASE_ID"
 
-# dev 覆盖式发布：把构建时间写进 Release 描述（build-date: <RFC3339>）。
-# 面板开发通道据此拿到发布方的**真实构建时间**与本机构建时间精确比较 ——
-# BUILD_DATE 附件（dist/BUILD_DATE）之外的第二通道：描述随 patch-release
-# 原子更新，不依赖附件上传链路。tag 发布线不写（避免覆盖正式发布说明）。
-if [ "$TAG" = "dev" ] && [ -f "$DIST_DIR/BUILD_DATE" ]; then
-	printf 'build-date: %s\n' "$(cat "$DIST_DIR/BUILD_DATE")" > /tmp/.gopanel-release-body
-	if cnb releases patch-release --repo "$REPO" --release-id "$RELEASE_ID" \
-		--body-file /tmp/.gopanel-release-body; then
-		echo "[release-upload] ✓ Release 描述已写入 build-date（面板判据主通道）"
+# dev 覆盖式发布：把 Release 描述写成「本次 push 的最后一条提交信息」
+# （RELEASE_NOTES 由宿主机解析后透传，容器内没有 git，见文件头说明）。
+# 描述随 patch-release 原子更新，每次 push 覆盖上一次；tag 发布线不写
+# （避免覆盖正式发布说明）。
+if [ "$TAG" = "dev" ]; then
+	if [ -n "$RELEASE_NOTES" ]; then
+		printf '%s\n' "$RELEASE_NOTES" > /tmp/.gopanel-release-body
+		if cnb releases patch-release --repo "$REPO" --release-id "$RELEASE_ID" \
+			--body-file /tmp/.gopanel-release-body; then
+			echo "[release-upload] ✓ Release 描述已写入提交信息"
+		else
+			echo "[release-upload] ⚠️ Release 描述写入失败，面板将退回附件上传时间判据" >&2
+		fi
 	else
-		echo "[release-upload] ⚠️ Release 描述写入失败，面板将退回附件上传时间判据" >&2
+		echo "[release-upload] ⚠️ 取不到提交信息，dev 描述留空（面板走 BUILD_DATE 附件判据）" >&2
 	fi
 fi
 
@@ -208,7 +257,7 @@ done
 echo "Release $TAG 附件上传完成"
 
 # ── 上传结果自检（dev 线）：BUILD_DATE 附件必须真实可达 ─────────────
-# 面板开发通道的新旧判断依赖它（Release 描述 build-date 之外的第一通道）。
+# 面板开发通道的新旧判断依赖它（构建时间的主判据，见 provider_meta.go）。
 # 此前出现过「构建脚本写了 dist/BUILD_DATE、发布页却 404」且流水线假绿，
 # 这里上传后立即回读校验，失败**判红**暴露给流水线，不再静默。
 if [ "$TAG" = "dev" ]; then
@@ -232,6 +281,8 @@ UPLOAD_EOF
 # CNB_TOKEN / CNB_WEB_ENDPOINT 是 cnb CLI 的鉴权与接入地址来源，必须一并传递。
 # 这些变量已在文件头 export（容器模式靠 -e 注入），就地模式直接沿用。
 export TAG REPO MAKE_LATEST PRERELEASE DIST_DIR
+# RELEASE_NOTES：dev 线的 Release 描述正文（宿主机解析好的提交信息）
+export RELEASE_NOTES
 export CNB_TOKEN="${CNB_TOKEN:-}"
 export CNB_WEB_ENDPOINT="${CNB_WEB_ENDPOINT:-}"
 export CNB_COMMIT="${CNB_COMMIT:-}"
@@ -263,6 +314,7 @@ npm install -g --no-audit --no-fund --registry '$NPM_REGISTRY' '@cnbcool/cnb-cli
 		-u "$(id -u):$(id -g)" \
 		-e HOME=/tmp \
 		-e TAG -e REPO -e MAKE_LATEST -e PRERELEASE -e DIST_DIR \
+		-e RELEASE_NOTES \
 		-e CNB_TOKEN -e CNB_WEB_ENDPOINT -e CNB_COMMIT \
 		-e NPM_REGISTRY="$NPM_REGISTRY" \
 		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \

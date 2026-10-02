@@ -116,8 +116,11 @@ const buildDateAssetName = `BUILD_DATE`
 const maxBuildDateBytes = 512
 
 // buildDateFromBody 从 Release 描述中解析构建时间。
-// dev 覆盖式发布把 `build-date: <RFC3339>` 写进描述（见 release-upload-assets.sh），
-// 是 BUILD_DATE 附件之外的第二通道：描述随 patch-release 原子更新，不依赖附件上传链路。
+//
+// 历史通道：2026-10-03 之前 dev 覆盖式发布会把 `build-date: <RFC3339>` 写进描述
+// （见 release-upload-assets.sh），后来描述改为展示最后一次 push 的提交信息，
+// 不再写时间行。解析逻辑保留：老版本面板发布过的 dev 版本仍是这个格式，
+// 附件通道取不到时它还能兜底（能解析出就照样按构建时间精确比较）。
 func buildDateFromBody(body string) (time.Time, bool) {
 	for _, line := range strings.Split(body, "\n") {
 		line = strings.TrimSpace(line)

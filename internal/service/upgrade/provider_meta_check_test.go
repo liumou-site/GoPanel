@@ -311,8 +311,10 @@ func TestFetchDevBuildDate(t *testing.T) {
 }
 
 // TestCheckDevUsesBodyBuildDate BUILD_DATE 附件缺失（真实线上发生过：上传链路
-// 停滞导致附件缺失）时，Release 描述的 build-date 行作为第二判据 —— 描述随
+// 停滞导致附件缺失）时，Release 描述的 build-date 行作为兜底判据 —— 描述随
 // patch-release 原子更新，不依赖附件上传链路。
+// （2026-10-03 起新发布的 dev 描述改展示提交信息、不再写该行，本用例守的是
+// 对老发布的兼容解析能力。）
 func TestCheckDevUsesBodyBuildDate(t *testing.T) {
 	uploadAt := "2026-10-01T12:53:47Z" // 附件上传完成（比构建晚 41 分钟）
 	buildAt := "2026-10-01T12:12:45Z"  // 发布方真实构建时间

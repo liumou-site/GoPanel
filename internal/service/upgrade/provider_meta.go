@@ -93,8 +93,8 @@ func buildDateAt(raw string) (BuildStamp, bool) {
 // 12:15:42 vs 12:12:45、13:12:42 vs 13:09:48）。此前用本机架构附件的时间，
 // 它可能是最后上传的（amd64 实测比构建晚 20~41 分钟），固定窗口压不住。
 //
-// 正解是 BUILD_DATE 附件 / Release 描述 build-date（发布方构建时间，
-// timeSourceBuildInfo），比较精确且无窗口；本窗口只在两路都取不到时兜底。
+// 正解是 BUILD_DATE 附件（发布方构建时间，timeSourceBuildInfo），
+// 比较精确且无窗口；本窗口只在附件取不到时兜底。
 // 窗口取 10 分钟（实测偏差的 3 倍余量）：差值落在窗口内视为同一构建，
 // 代价是窗口内的真实新构建会被暂时视为最新，待再下一次 push 后正常提示。
 const devPublishSkewWindow = 10 * time.Minute
@@ -159,8 +159,9 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 	}
 	// 发布方构建时间优先（双通道，任一命中即用，都是构建链路写入的
 	// 发布方**真实构建时间**，与本机构建时间同口径，可精确比较）：
-	//   1. BUILD_DATE 附件（随附件发布，下载解析）；
-	//   2. Release 描述的 build-date 行（随 patch-release 原子更新，更可靠）。
+	//   1. BUILD_DATE 附件（随附件发布，下载解析；主判据，上传后有回读自检）；
+	//   2. Release 描述的 build-date 行（2026-10-03 起描述改展示提交信息，
+	//      新发布不再写该行；此处仅为老发布的兼容兜底）。
 	// 两路都取不到（老构建 / 请求失败）时保持附件上传时间，比较退回判同窗口。
 	if buildAt, ok := fetchDevBuildDate(s.devDownloadURL(buildDateAssetName)); ok {
 		meta.Time = buildAt
