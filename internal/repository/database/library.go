@@ -143,6 +143,16 @@ func (r *PgRepo) Create(m *dbmodel.DatabasePostgresql) error {
 	return dbx.Create(m).Error
 }
 
+// Save 全量更新 PostgreSQL 库记录（按主键）。
+func (r *PgRepo) Save(m *dbmodel.DatabasePostgresql) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	m.Updated = uint(time.Now().Unix())
+	return dbx.Save(m).Error
+}
+
 // Delete 按主键删除 PostgreSQL 库记录。
 func (r *PgRepo) Delete(id uint) error {
 	dbx, err := store.GetDB()

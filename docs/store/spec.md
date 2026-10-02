@@ -284,15 +284,23 @@ protocol  = "tcp"                # 缺省 tcp
 
 ### 2.7 数据库关联（可选）
 
-需要数据库（MySQL / MariaDB）的应用可以声明 `[database]` 段：安装时用户从
-「数据库管理」中选择一个已有实例进行关联，面板在该实例上**同步创建数据库与
-专属账号**（用户名 / 密码默认随机生成，均可修改），并把连接信息按绑定的
-变量名写入 `.env`、渲染进 compose 模板。
+需要数据库的应用可以声明 `[database]` 段：安装时用户从「数据库管理」中选择
+一个已有实例进行关联，并把连接信息按绑定的变量名写入 `.env`、渲染进
+compose 模板。按实例类型分两种语义：
+
+- **MySQL / MariaDB / PostgreSQL**：面板在该实例上**同步创建数据库与专属
+  账号**（用户名 / 密码默认随机生成，均可修改）；
+- **Redis / valkey**：没有独立的库与账号概念，**不创建任何资源**——应用直接
+  使用实例自身的访问密码（requirepass）连接，面板仅注入地址 / 端口 / 密码
+  三个槽位的变量（`name` / `user` 槽位为空时不注入，避免覆盖镜像内合理缺省），
+  安装期确认实例连通，密码为空视为免密实例。
 
 ```toml
 [database]
-types    = ["mysql", "mariadb"]  # 可关联的实例类型，缺省两者都支持（两者视为同组兼容）
-name     = "wordpress"           # 默认数据库名，缺省取应用 ident；用户安装时可修改
+types    = ["mysql", "mariadb"]  # 可关联的实例类型：mysql / mariadb / postgresql / redis / valkey
+                                 # mariadb 归 mysql 组、valkey 与 redis 协议兼容归 redis 组（同组互相兼容）
+                                 # 缺省 ["mysql", "mariadb"]
+name     = "wordpress"           # 默认数据库名（仅 SQL 类），缺省取应用 ident；用户安装时可修改
 required = true                  # 是否必须关联；缺省 false（见下方「关联方式」）
 ```
 
@@ -344,9 +352,13 @@ services:
   「使用外部数据库」勾选，**默认不勾选**——不勾选时不注入任何数据库变量，
   应用回退内置存储，勾选后才创建库与账号并注入变量（无可用实例时先在
   「数据库管理」添加实例，或从商店安装数据库应用）；
-- **幂等创建**：`CREATE DATABASE IF NOT EXISTS` + `CREATE USER IF NOT EXISTS` +
-  密码同步 + `GRANT ALL PRIVILEGES ON \`库名\`.*`，重复安装 / 重新配置安全重跑；
-- **账号授权主机固定为 `%`**，库名 / 用户名仅允许字母数字下划线；
+- **幂等创建（SQL 类）**：MySQL/MariaDB 用 `CREATE DATABASE IF NOT EXISTS` +
+  `CREATE USER IF NOT EXISTS` + 密码同步 + `GRANT ALL PRIVILEGES ON \`库名\`.*`；
+  PostgreSQL 无 `IF NOT EXISTS` 形态，经 `pg_database` / `pg_roles` 系统表判存后
+  `CREATE DATABASE` / `CREATE USER`（已存在则 `ALTER USER` 同步密码）+
+  `GRANT ALL PRIVILEGES ON DATABASE`，重复安装 / 重新配置安全重跑；
+- **账号授权主机**：MySQL/MariaDB 固定为 `%`，PostgreSQL 账号无主机维度
+  （面板记录固定 localhost）；库名 / 用户名仅允许字母数字下划线，
   密码仅允许字母数字（8–64 位），由面板生成的随机值天然满足；
 - **注入地址**：远程实例取实例配置的地址；本机容器实例注入 `127.0.0.1:端口`
   （host 网络 / 端口映射场景均可连通；若应用容器使用自定义 bridge 网络且实例
@@ -354,8 +366,9 @@ services:
 - **保留变量**：声明 `[database]` 后，`[[options]]` 不允许再定义与注入变量同名的
   参数（默认 `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` 及
   `[database.env]` 绑定的名字，解析时拒绝）；
-- **面板登记**：创建的库与账号会登记到「数据库管理」（描述标记「商店应用关联创建」），
-  卸载应用**不会**删除已创建的库与账号，可随时在数据库管理中查看或清理。
+- **面板登记（SQL 类）**：创建的库与账号会登记到「数据库管理」（描述标记
+  「商店应用关联创建」），卸载应用**不会**删除已创建的库与账号，可随时在
+  数据库管理中查看或清理；Redis/valkey 关联不产生库 / 账号记录。
 
 ### 2.2 卡片上的展示规则
 

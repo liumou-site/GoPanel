@@ -1,5 +1,44 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-03（应用商店自动建库支持 PostgreSQL/Redis/valkey——按实例类型分语义关联）
+
+1. 需求：应用商店安装应用自动建库此前仅支持 MySQL/MariaDB（app.toml 的
+   [database] types 白名单与执行链路都只接了 MySQL），需要数据库类的
+   PostgreSQL/Redis/valkey 应用（如 n8n、各种缓存依赖型应用）无法声明
+   数据库关联，安装时只能手工建库建号。
+
+2. 声明层扩展（internal/service/store/store_database.go）：
+   - [database] types 放开 postgresql / redis / valkey（mariadb 归 mysql 组、
+     valkey 与 Redis 协议兼容归 redis 组，与实例归一化口径一致）；
+     types 缺省仍为 mysql+mariadb，已发布应用行为不变；mongodb 仍拒绝；
+   - 变量注入跳过空值槽位：为 Redis 关联铺路（无库/账号概念时 name/user
+     槽位为空，注入空串会覆盖应用镜像内的合理缺省值）。
+
+3. 执行层按实例类型分发（internal/service/store/store_apply.go、
+   store_database_install.go）：
+   - PostgreSQL：新增 StorePostgresqlEnsure（internal/service/database/
+     store_pg.go）——pg_database/pg_roles 系统表判存后幂等建库（PG 无
+     CREATE DATABASE IF NOT EXISTS）、建号/同步密码并 GRANT ALL PRIVILEGES
+     ON DATABASE，库/账号/授权记录同步登记面板（账号主机固定 localhost，
+     与 PG 模块既有口径一致）；本地容器模式新增 psql -tA 标量查询通道；
+     系统保留账号校验：PG 拒绝 postgres 与 pg_ 前缀（MySQL 沿用既有清单）；
+   - Redis/valkey：不建库不建号——应用直接使用实例自身的访问密码连接，
+     安装期读取实例运行状态确认连通（internal/service/database/
+     store_redis.go），仅注入 host/port/password 三槽位变量，免密实例
+     password 槽位同样留空不注入；
+   - 类型归一化（internal/model/database）：NormalizeType 新增 valkey→redis。
+
+4. 前端安装向导适配（frontend/management/src/views/Store）：
+   - databaseGroup 扩展 valkey→redis 分组过滤；声明仅含 redis/valkey 的应用
+     恒按 Redis 语义渲染，混合声明随所选实例类型切换；
+   - Redis 关联隐藏库名/用户名/密码字段，提示文案改为「使用实例访问密码连接」，
+     无实例引导文案补充 PostgreSQL/Redis；
+   - 编排确认页的关联概要按类型区分展示（Redis 不再出现「创建数据库与账号」
+     误导文案）。
+
+5. 文档与测试：docs/store/spec.md 2.7 节补全类型与两种关联语义说明；
+   store 包测试更新扩展类型解析 / 同组兼容 / 空槽位不注入用例。
+
 ### 2026-10-03（网站管理适配 1Panel 反向代理配置格式——扫描可辨反代后端，落盘同构互认）
 
 1. 需求：网站管理适配 1Panel 的反向代理配置格式（参考本机

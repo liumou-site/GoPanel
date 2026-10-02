@@ -10,6 +10,7 @@ import (
 	"time"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	databasemodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 	dbservice "cnb.cool/liumou.site/GoPanel/internal/service/database"
 	"go.uber.org/zap"
@@ -95,15 +96,33 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	return result, nil
 }
 
-// applyStoreDatabase 执行数据库关联创建（幂等）；dbRes 为 nil 时直接返回
+// applyStoreDatabase 执行数据库关联创建（幂等）；dbRes 为 nil 时直接返回。
+// 按实例类型分发：MySQL/MariaDB 与 PostgreSQL 建库建账号，Redis/valkey 仅确认连通。
 func (s *StoreService) applyStoreDatabase(dbRes *storeDatabaseResolve) (string, error) {
 	if dbRes == nil {
 		return ``, nil
 	}
-	if err := dbservice.Svc.StoreMySQLEnsure(dbRes.instance, dbRes.link.Name, dbRes.link.Username, dbRes.password); err != nil {
-		return fmt.Sprintf(`数据库关联失败（实例 %s / 库 %s）: %v`,
-			dbRes.link.InstanceName, dbRes.link.Name, err), err
+	switch databasemodel.NormalizeType(dbRes.instance.Type) {
+	case databasemodel.TypeRedis:
+		if err := dbservice.Svc.StoreRedisEnsure(dbRes.instance); err != nil {
+			return fmt.Sprintf(`Redis 实例连通确认失败（实例 %s）: %v`,
+				dbRes.link.InstanceName, err), err
+		}
+		return fmt.Sprintf(`Redis 实例关联成功：实例 %s（%s:%d）可达，应用使用实例访问密码连接，连接信息已注入编排与 .env`,
+			dbRes.link.InstanceName, dbRes.link.Host, dbRes.link.Port), nil
+	case databasemodel.TypePostgresql:
+		if err := dbservice.Svc.StorePostgresqlEnsure(dbRes.instance, dbRes.link.Name, dbRes.link.Username, dbRes.password); err != nil {
+			return fmt.Sprintf(`数据库关联失败（实例 %s / 库 %s）: %v`,
+				dbRes.link.InstanceName, dbRes.link.Name, err), err
+		}
+		return fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s`,
+			dbRes.link.InstanceName, dbRes.link.Name, dbRes.link.Username), nil
+	default:
+		if err := dbservice.Svc.StoreMySQLEnsure(dbRes.instance, dbRes.link.Name, dbRes.link.Username, dbRes.password); err != nil {
+			return fmt.Sprintf(`数据库关联失败（实例 %s / 库 %s）: %v`,
+				dbRes.link.InstanceName, dbRes.link.Name, err), err
+		}
+		return fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s@%%`,
+			dbRes.link.InstanceName, dbRes.link.Name, dbRes.link.Username), nil
 	}
-	return fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s@%%`,
-		dbRes.link.InstanceName, dbRes.link.Name, dbRes.link.Username), nil
 }

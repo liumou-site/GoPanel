@@ -125,7 +125,7 @@ ident = "app1"
 compose = "services: {}\n"
 
 [database]
-types = ["postgresql"]
+types = ["mongodb"]
 `,
 		`非法库名`: `
 schema = "gopanel.store/v1"
@@ -143,7 +143,7 @@ name = "my-db.bad"
 	}
 }
 
-// TestStoreTypeAllowed mariadb 与 mysql 归同组兼容
+// TestStoreTypeAllowed mariadb 与 mysql、valkey 与 redis 归同组兼容
 func TestStoreTypeAllowed(t *testing.T) {
 	if !storeTypeAllowed(`mariadb`, []string{`mysql`}) {
 		t.Error("mariadb 实例应可关联声明 mysql 的应用")
@@ -153,6 +153,15 @@ func TestStoreTypeAllowed(t *testing.T) {
 	}
 	if storeTypeAllowed(`postgresql`, []string{`mysql`, `mariadb`}) {
 		t.Error("postgresql 实例不应命中 mysql 组")
+	}
+	if !storeTypeAllowed(`redis`, []string{`valkey`}) {
+		t.Error("redis 实例应可关联声明 valkey 的应用（协议兼容同组）")
+	}
+	if !storeTypeAllowed(`redis`, []string{`redis`, `postgresql`}) {
+		t.Error("redis 实例应可关联声明 redis 的应用")
+	}
+	if storeTypeAllowed(`mysql`, []string{`redis`, `valkey`}) {
+		t.Error("mysql 实例不应命中 redis 组")
 	}
 }
 
@@ -203,4 +212,43 @@ func mustRandom(t *testing.T, n int) string {
 		t.Fatalf("生成随机串失败: %v", err)
 	}
 	return value
+}
+
+// TestParseStoreAppDatabaseExtendedTypes 扩展类型：postgresql / redis / valkey 合法（声明值保留原文）
+func TestParseStoreAppDatabaseExtendedTypes(t *testing.T) {
+	for _, typ := range []string{`postgresql`, `redis`, `valkey`} {
+		spec, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "app1"
+compose = "services: {}\n"
+
+[database]
+types = ["` + typ + `"]
+required = true
+`))
+		if err != nil {
+			t.Fatalf("types=%s 应解析通过: %v", typ, err)
+		}
+		if len(spec.Database.Types) != 1 || spec.Database.Types[0] != typ {
+			t.Errorf("types=%s 应原样保留，实际 %v", typ, spec.Database.Types)
+		}
+	}
+}
+
+// TestBuildStoreDatabaseVarsSkipsEmptySlots 值为空的槽位不注入：
+// Redis/valkey 关联没有库与账号概念，name / user（及免密实例的 password）为空
+func TestBuildStoreDatabaseVarsSkipsEmptySlots(t *testing.T) {
+	vars := buildStoreDatabaseVars(nil, map[string]string{
+		`host`: `127.0.0.1`, `port`: `6379`, `name`: ``, `user`: ``, `password`: ``,
+	})
+	if len(vars) != 2 || vars[`DB_HOST`] != `127.0.0.1` || vars[`DB_PORT`] != `6379` {
+		t.Errorf("空值槽位不应注入变量，实际 %v", vars)
+	}
+	// SQL 类库五槽均有值，全部注入
+	full := buildStoreDatabaseVars(nil, map[string]string{
+		`host`: `127.0.0.1`, `port`: `3306`, `name`: `blog`, `user`: `blog_u`, `password`: `p1`,
+	})
+	if len(full) != 5 {
+		t.Errorf("五槽有值时应全部注入，实际 %v", full)
+	}
 }

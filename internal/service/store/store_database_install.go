@@ -2,8 +2,9 @@
 // 随机账密生成与 DB_* 变量注入。声明层的解析与校验见 store_database.go。
 //
 // 应用在 app.toml 声明 [database]（types + 默认库名）后，安装表单强制从
-// 「数据库管理」选择一个匹配类型的已有实例；面板在该实例上幂等创建数据库
-// 与账号（账号/密码默认随机），并把连接信息按绑定的变量名注入 compose 与 .env。
+// 「数据库管理」选择一个匹配类型的已有实例；MySQL/MariaDB/PostgreSQL 实例
+// 幂等创建数据库与账号（账号/密码默认随机），Redis/valkey 实例复用实例自身
+// 访问密码（无库/账号概念）；连接信息按绑定的变量名注入 compose 与 .env。
 package service
 
 import (
@@ -30,12 +31,12 @@ type StoreApplyDatabase struct {
 type StoreDatabaseLink struct {
 	InstanceID   uint   `json:"instance_id"`   // 实例 ID
 	InstanceName string `json:"instance_name"` // 实例名称
-	Type         string `json:"type"`          // 实例类型（mysql / mariadb）
+	Type         string `json:"type"`          // 实例类型（mysql / mariadb / postgresql / redis）
 	From         string `json:"from"`          // 实例来源（local / remote）
 	Host         string `json:"host"`          // 注入的连接地址（DB_HOST 或绑定变量）
 	Port         uint   `json:"port"`          // 注入的端口（DB_PORT 或绑定变量）
-	Name         string `json:"name"`          // 将创建的数据库名
-	Username     string `json:"username"`      // 将创建的数据库用户名
+	Name         string `json:"name"`          // 将创建的数据库名（Redis/valkey 关联为空）
+	Username     string `json:"username"`      // 将创建的数据库用户名（Redis/valkey 关联为空）
 }
 
 // storeDatabaseResolve 安装期数据库关联解析结果（内部使用）
@@ -72,6 +73,33 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 		return nil, fmt.Errorf(`数据库实例 %s 的类型为 %s，该应用仅支持关联 %s`,
 			instance.Name, instance.Type, strings.Join(spec.Database.Types, ` / `))
 	}
+	// Redis/valkey 实例没有库与账号概念（逻辑库 0-15 不需要创建、ACL 不在面板
+	// 管理范围）：不建库不建号，应用直接用实例的访问密码（requirepass）连接，
+	// 因此仅注入 host / port / password 三个槽位
+	if databasemodel.NormalizeType(instance.Type) == databasemodel.TypeRedis {
+		password, err := dbservice.Svc.DecryptInstancePassword(instance)
+		if err != nil {
+			return nil, err
+		}
+		host := storeInstanceHost(instance)
+		return &storeDatabaseResolve{
+			instance: instance,
+			link: &StoreDatabaseLink{
+				InstanceID:   instance.Id,
+				InstanceName: instance.Name,
+				Type:         instance.Type,
+				From:         instance.From,
+				Host:         host,
+				Port:         instance.Port,
+			},
+			vars: buildStoreDatabaseVars(spec.Database, map[string]string{
+				`host`:     host,
+				`port`:     strconv.FormatUint(uint64(instance.Port), 10),
+				`password`: password,
+			}),
+			password: password,
+		}, nil
+	}
 	name := strings.TrimSpace(form.Name)
 	if name == `` {
 		name = StoreDatabaseDefaultName(spec)
@@ -88,8 +116,16 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 	if !storeDBUserPattern.MatchString(username) {
 		return nil, fmt.Errorf(`数据库用户名 %q 不合法（仅允许字母、数字、下划线，最长 32 字符）`, username)
 	}
-	if dbservice.IsMysqlSystemUser(username) {
-		return nil, fmt.Errorf(`数据库用户名 %s 为系统保留账号，请更换`, username)
+	switch databasemodel.NormalizeType(instance.Type) {
+	case databasemodel.TypeMySQL:
+		if dbservice.IsMysqlSystemUser(username) {
+			return nil, fmt.Errorf(`数据库用户名 %s 为系统保留账号，请更换`, username)
+		}
+	case databasemodel.TypePostgresql:
+		// postgres 为 PG 超级管理员，pg_ 前缀为系统角色保留
+		if strings.EqualFold(username, `postgres`) || strings.HasPrefix(strings.ToLower(username), `pg_`) {
+			return nil, fmt.Errorf(`数据库用户名 %s 为 PostgreSQL 系统保留账号，请更换`, username)
+		}
 	}
 	password := strings.TrimSpace(form.Password)
 	if password == `` {
@@ -100,11 +136,7 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 	if !storeDBPasswordPattern.MatchString(password) {
 		return nil, fmt.Errorf(`数据库密码不合法（8-64 位，仅允许字母与数字；限制字符集以规避编排文件与 .env 的转义问题）`)
 	}
-	host := instance.Address
-	if instance.From == databasemodel.FromLocal {
-		// 本机容器：应用无论 host 网络还是端口映射场景，经 127.0.0.1:端口 都可达
-		host = `127.0.0.1`
-	}
+	host := storeInstanceHost(instance)
 	link := &StoreDatabaseLink{
 		InstanceID:   instance.Id,
 		InstanceName: instance.Name,
@@ -128,6 +160,15 @@ func (s *StoreService) resolveStoreDatabase(spec *StoreAppSpec, form *StoreApply
 		}),
 		password: password,
 	}, nil
+}
+
+// storeInstanceHost 返回注入给应用的数据库连接地址：远程/host 实例取配置地址，
+// 本机容器实例注入 127.0.0.1（host 网络与端口映射场景均可达）
+func storeInstanceHost(instance *databasemodel.Database) string {
+	if instance.From == databasemodel.FromLocal {
+		return `127.0.0.1`
+	}
+	return instance.Address
 }
 
 // randomStoreSecret 生成 n 位字母数字随机串（crypto/rand）

@@ -60,11 +60,14 @@ func ValidType(v string) bool {
 	}
 }
 
-// NormalizeType 归一化数据库类型（mariadb 归 mysql 分组，缺省回退 mysql）。
+// NormalizeType 归一化数据库类型（mariadb 归 mysql 分组、valkey 与 Redis
+// 协议兼容归 redis 分组，未知值缺省回退 mysql）。
 func NormalizeType(v string) string {
 	switch strings.ToLower(v) {
 	case TypeMariaDB:
 		return TypeMySQL
+	case `valkey`:
+		return TypeRedis
 	case TypePostgresql:
 		return TypePostgresql
 	case TypeRedis:

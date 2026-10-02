@@ -33,7 +33,8 @@ var (
 )
 
 // normalizeStoreDatabase 规范化 [database] 声明；未声明返回 nil。
-// types 仅允许 mysql / mariadb（两者视为同组兼容），空缺省两者；
+// types 仅允许 mysql / mariadb / postgresql / redis / valkey
+// （mariadb 归 mysql 组、valkey 归 redis 组，同组实例互相兼容），空缺省 mysql/mariadb；
 // 声明了 name 时立即校验，空则由安装期取应用 ident。
 func normalizeStoreDatabase(raw *appDatabaseRaw, ident string) (*StoreDatabase, error) {
 	if raw == nil {
@@ -52,8 +53,8 @@ func normalizeStoreDatabase(raw *appDatabaseRaw, ident string) (*StoreDatabase, 
 		if t == `` || seen[t] {
 			continue
 		}
-		if t != databasemodel.TypeMySQL && t != databasemodel.TypeMariaDB {
-			return nil, fmt.Errorf(`[database] types 不支持的数据库类型 %q（仅允许 mysql / mariadb）`, t)
+		if !storeDatabaseTypeAllowed(t) {
+			return nil, fmt.Errorf(`[database] types 不支持的数据库类型 %q（仅允许 mysql / mariadb / postgresql / redis / valkey）`, t)
 		}
 		seen[t] = true
 		final = append(final, t)
@@ -141,10 +142,16 @@ func storeDatabaseVarNames(db *StoreDatabase) map[string]string {
 }
 
 // buildStoreDatabaseVars 把连接信息的值绑定到应用声明的变量名上
-// （values 的键为槽位名 host / port / name / user / password）
+// （values 的键为槽位名 host / port / name / user / password）。
+// 值为空的槽位不注入：SQL 类库五槽均有值；Redis/valkey 关联没有库与账号
+// 概念，name / user 槽位为空（免密实例的 password 亦为空），注入空串变量
+// 会覆盖应用镜像内的合理缺省值。
 func buildStoreDatabaseVars(db *StoreDatabase, values map[string]string) map[string]string {
 	vars := make(map[string]string, len(storeDatabaseEnvDefaults))
 	for slot, name := range storeDatabaseVarNames(db) {
+		if values[slot] == `` {
+			continue
+		}
 		vars[name] = values[slot]
 	}
 	return vars
@@ -166,8 +173,20 @@ func rejectStoreDatabaseOptionConflict(options []StoreOption, db *StoreDatabase)
 	return nil
 }
 
+// storeDatabaseTypeAllowed 校验 [database] types 取值（声明值保留原文，
+// 安装期经 NormalizeType 归组比较：mariadb↔mysql、valkey↔redis 互相兼容）
+func storeDatabaseTypeAllowed(t string) bool {
+	switch t {
+	case databasemodel.TypeMySQL, databasemodel.TypeMariaDB,
+		databasemodel.TypePostgresql, databasemodel.TypeRedis, `valkey`:
+		return true
+	default:
+		return false
+	}
+}
+
 // storeTypeAllowed 判断实例类型是否在应用声明的可关联类型内
-// （mariadb 与 mysql 归同组，声明任一即可关联两者）
+// （mariadb 与 mysql、valkey 与 redis 归同组，声明任一即可关联两者）
 func storeTypeAllowed(instanceType string, allowed []string) bool {
 	normalized := databasemodel.NormalizeType(instanceType)
 	for _, t := range allowed {

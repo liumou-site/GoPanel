@@ -84,9 +84,9 @@ export interface StoreChannel {
   default: boolean;
 }
 
-/** 数据库关联声明（app.toml 的 [database] 段）：安装时关联已有实例并自动建库建号 */
+/** 数据库关联声明（app.toml 的 [database] 段）：安装时关联已有实例；SQL 类自动建库建号，Redis/valkey 复用实例访问密码 */
 export interface StoreAppDatabase {
-  /** 可关联的实例类型（mysql / mariadb，视为同组兼容） */
+  /** 可关联的实例类型（mysql / mariadb / postgresql / redis / valkey；mariadb↔mysql、valkey↔redis 同组兼容） */
   types: string[];
   /** 默认数据库名（为空时前端回退到应用 ident） */
   name: string;

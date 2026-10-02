@@ -83,6 +83,15 @@ func (s *Service) Search(query *database.QueryRequest) ([]*database.DatabaseView
 	return views, total, nil
 }
 
+// DecryptInstancePassword 解密实例管理密码（明文仅用于后端连接与商店应用
+// 安装注入，不回传前端；免密实例返回空串）。
+func (s *Service) DecryptInstancePassword(item *database.Database) (string, error) {
+	if item == nil {
+		return ``, ErrNotFound
+	}
+	return decryptValue(item.Password)
+}
+
 // Options 按类型列出实例（下拉选项）。
 func (s *Service) Options(dbType string) ([]*database.DatabaseOption, error) {
 	rows, err := s.repo.ListAll(dbType)
