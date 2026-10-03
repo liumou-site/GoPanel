@@ -39,7 +39,7 @@ export default function LoginCaptchaField({
               height: 40,
               cursor: "pointer",
               borderRadius: 6,
-              border: "1px solid var(--motrix-border)",
+              border: "1px solid var(--glass-border)",
             }}
           />
         ) : (

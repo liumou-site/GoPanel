@@ -11,8 +11,6 @@ import (
 
 func TestResolveBaseURL(t *testing.T) {
 	// 显式传入优先，且缺协议时补 http://
-	t.Setenv(envHostBare, "")
-	t.Setenv(envPortBare, "")
 	t.Setenv(envBaseURL, "")
 	if got := resolveBaseURL(&config.Config{}, "https://panel.example.com"); got != "https://panel.example.com" {
 		t.Fatalf("显式站点地址被改写: %q", got)
@@ -32,38 +30,6 @@ func TestResolveBaseURL(t *testing.T) {
 	// 端口为 0（未加载配置）时回退默认端口
 	if got := resolveBaseURL(&config.Config{}, ""); !strings.HasSuffix(got, ":12395") {
 		t.Fatalf("端口缺省应回退 %d: %q", config.DefaultPort, got)
-	}
-}
-
-func TestFirstBareBaseEnv(t *testing.T) {
-	cases := []struct {
-		name string
-		host string
-		port string
-		want string
-	}{
-		{"都未设置", "", "", ""},
-		{"只有 host", "panel.example.com", "", "panel.example.com"},
-		{"只有 port", "", "8080", ":8080"},
-		{"host + port", "panel.example.com", "8080", "panel.example.com:8080"},
-		{"host 自带协议", "https://panel.example.com", "8080", "https://panel.example.com"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Setenv(envHostBare, c.host)
-			t.Setenv(envPortBare, c.port)
-			got := firstBareBaseEnv()
-			if c.name == "只有 port" {
-				// 主机名由运行环境决定，只校验端口后缀
-				if !strings.HasSuffix(got, ":8080") {
-					t.Fatalf("应带端口 8080: %q", got)
-				}
-				return
-			}
-			if got != c.want {
-				t.Fatalf("firstBareBaseEnv() = %q, want %q", got, c.want)
-			}
-		})
 	}
 }
 

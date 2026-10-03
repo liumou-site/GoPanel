@@ -33,7 +33,6 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
 
 环境变量（优先于同名命令行参数）:
   GOPANEL_CONFIG      配置文件路径，默认 /etc/gopanel/config.toml
-                      （兼容别名 GOPANEL_CONFIG_FILE；旧名 GOPANEL_CONF_DIR 按目录解析）
   GOPANEL_VERSION     置为 1 / true / yes / on 时等价 -version；
                       其余值（如 v5.4.0）用作「检查更新」的当前版本标记
   GOPANEL_PORT        管理后台监听端口，默认 12395，默认监听所有接口（0.0.0.0/::）
@@ -49,7 +48,7 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
   GOPANEL_ENTRY_RESET 置为 1 / true / yes / on 时等价 -sr（重置安全入口随机路径）
   GOPANEL_UPGRADE    置为 1 / true / yes / on 时等价 -upgrade（检查并下载）；
                       其余取值等价 -upgrade=<取值>（check / cancel / off）
-                      （兼容旧名 UPGRADE；GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）
+                      （GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）
   GOPANEL_RESET_PASSWORD 置为 1 / true / yes / on 时等价 -rp（重置为随机密码）；
                       其余取值等价 -rp=<取值>（纯密码或 用户名:密码）
   GOPANEL_BASE_URL    打印入口地址时使用的站点前缀，如 https://panel.example.com

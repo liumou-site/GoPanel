@@ -5,7 +5,7 @@
 
 .task-step {
   font-size: 12px;
-  color: var(--motrix-text-muted, #8c8c8c);
+  color: var(--text-2, #8c8c8c);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

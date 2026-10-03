@@ -123,19 +123,6 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 	}
 }
 
-// PurgeLegacyUninstalled 启动清理：删除旧版本遗留的「已卸载」状态记录
-// （旧版卸载只改状态，记录一直留在已安装列表；新版卸载直接删记录）。幂等可重复执行。
-func (s *StoreService) PurgeLegacyUninstalled() {
-	n, err := storeinstalledrepo.New().DeleteUninstalled()
-	if err != nil {
-		logger.Warn(`清理历史已卸载记录失败`, zap.Error(err))
-		return
-	}
-	if n > 0 {
-		logger.Info(`清理历史已卸载记录`, zap.Int64(`count`, n))
-	}
-}
-
 // repositorySetStoreInstalled 记录安装/升级结果
 func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operator string) error {
 	record := &storedata.Installed{

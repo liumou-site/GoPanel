@@ -113,12 +113,12 @@ export default function ComposeTab() {
                 marginBottom: 8,
                 borderRadius: 6,
                 cursor: "pointer",
-                border: `1px solid ${active ? "var(--motrix-primary)" : "var(--motrix-border)"}`,
+                border: `1px solid ${active ? "var(--accent)" : "var(--glass-border)"}`,
                 background: active ? "rgba(0,165,239,0.08)" : "transparent",
               }}
             >
               <div style={{ fontWeight: 600, marginBottom: 4 }}>{p.name}</div>
-              <div style={{ fontSize: 12, color: "var(--motrix-text-muted)" }}>
+              <div style={{ fontSize: 12, color: "var(--text-2)" }}>
                 {p.running_count}/{p.container_count} 容器
                 {p.created_at > 0 &&
                   ` · 更新于 ${formatRelativeTime(p.created_at)}`}

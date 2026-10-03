@@ -70,7 +70,7 @@ export default function ServiceConfigViewer({
         {data && (
           <div
             style={{
-              color: "var(--motrix-text-muted)",
+              color: "var(--text-2)",
               marginBottom: 12,
               fontSize: 12,
             }}
@@ -83,7 +83,7 @@ export default function ServiceConfigViewer({
           style={{
             maxHeight: "60vh",
             overflow: "auto",
-            background: "var(--motrix-bg)",
+            background: "var(--bg-base)",
             padding: 12,
             borderRadius: 6,
             fontSize: 12,

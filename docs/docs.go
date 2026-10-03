@@ -17,7 +17,7 @@ const docTemplate = `{
     "paths": {
         "/auth/captcha": {
             "get": {
-                "description": "生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID 在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（兼容旧调用方的图片地址）、image（base64 data URL，可直接渲染）",
+                "description": "生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID 在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（图片地址，image 缺失时的回退）、image（base64 data URL，可直接渲染）",
                 "produces": [
                     "application/json"
                 ],
@@ -13039,17 +13039,25 @@ const docTemplate = `{
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "登录后获取的 Token，格式：Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "5.2.11",
+	Host:             "localhost:12395",
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
+	Title:            "GoPanel API Documentation",
+	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

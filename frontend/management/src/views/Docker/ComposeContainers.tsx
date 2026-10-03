@@ -26,8 +26,7 @@ const stateColor = (state: string) =>
 
 /** 渲染资源使用率（保留两位小数） */
 function usageCell(stat?: DockerContainerStat) {
-  if (!stat)
-    return <span style={{ color: "var(--motrix-text-muted)" }}>-</span>;
+  if (!stat) return <span style={{ color: "var(--text-2)" }}>-</span>;
   return (
     <div style={{ fontSize: 12, lineHeight: 1.6 }}>
       <div>CPU: {stat.cpu.toFixed(2)}%</div>
@@ -117,7 +116,7 @@ export default function ComposeContainers({ project }: Props) {
         <div>
           <div>{v}</div>
           {r.service && (
-            <div style={{ fontSize: 12, color: "var(--motrix-text-muted)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-2)" }}>
               服务：{r.service}
             </div>
           )}

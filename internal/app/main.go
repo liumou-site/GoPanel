@@ -9,10 +9,9 @@
 //	gopanel -upgrade                    # 检查更新并下载升级包（重启后生效）
 //
 // 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
-//   - 环境变量优先：GOPANEL_CONFIG / GOPANEL_CONFIG_FILE（以及旧名
-//     GOPANEL_CONF_DIR）优先于命令行参数；GOPANEL_VERSION=1/true 等价于 -version。
+//   - 环境变量优先：GOPANEL_CONFIG 优先于命令行参数；GOPANEL_VERSION=1/true 等价于 -version。
 //   - 命令行只接受 -c / -config / -version：值必须用 `=` 传入（如 `-c=/etc/gopanel/config.toml`）。
-//     历史编排里的裸 `-c config/config.yaml` / `-p 12395` 等空格分隔写法会被忽略，
+//     空格分隔写法（裸 `-c config/config.yaml` / `-p 12395` 等）会被忽略，
 //     参数值随环境变量、配置文件与内置默认值决定，不会因未知 flag 直接退出。
 //   - 帮助信息仍可用：-h / --help / help。
 //
@@ -89,7 +88,7 @@ func Main() {
 
 // run 执行启动流程并返回退出码（让 defer 正常生效，也便于测试）。
 func run() int {
-	// ---------- 1. 规范化参数：兼容 -c / -config / -version 三种历史写法 ----------
+	// ---------- 1. 解析命令行参数（-c / -config / -version 等） ----------
 	opts := parseArgs(os.Args[1:])
 	if opts.help {
 		fmt.Fprint(os.Stdout, usageText)
@@ -109,19 +108,20 @@ func run() int {
 		// 本地裸构建（未注入 ldflags）的占位值 unknown 不输出。
 		// 构建时间以本地时区展示（括号保留原始 UTC 值），避免与面板
 		// 本地时间显示相差时区小时数被误读为「时间对不上」。
-		fmt.Println(bootstrap.Version())
+		// 版本输出走 stdout（非日志库）：脚本与容器按行读取。
+		fmt.Fprintln(os.Stdout, bootstrap.Version())
 		if c := bootstrap.Commit(); c != `` && c != `unknown` {
-			fmt.Println(`提交: ` + c)
+			fmt.Fprintln(os.Stdout, `提交: `+c)
 		}
 		if t := bootstrap.BuildTime(); t != `` && t != `unknown` {
 			if at, err := time.Parse(time.RFC3339, t); err == nil {
-				fmt.Println(`构建时间: ` + at.Local().Format(`2006-01-02 15:04:05 -0700`) + `（` + t + `）`)
+				fmt.Fprintln(os.Stdout, `构建时间: `+at.Local().Format(`2006-01-02 15:04:05 -0700`)+`（`+t+`）`)
 			} else {
-				fmt.Println(`构建时间: ` + t)
+				fmt.Fprintln(os.Stdout, `构建时间: `+t)
 			}
 		}
 		if p := bootstrap.Package(); p != `` {
-			fmt.Println(`发行包: ` + p)
+			fmt.Fprintln(os.Stdout, `发行包: `+p)
 		}
 		return 0
 	}
@@ -232,10 +232,6 @@ func run() int {
 
 	// ---------- 5. 中心商店仓库源预置（仅首次，用户删除后不再自动重建） ----------
 	// 建表后先本地落库、再后台同步内容：无外网时同步失败只记日志，不阻塞服务启动
-	// 回填唯一 KEY 先于同步：应用登记与安装目录都依赖 KEY（历史 URL 键数据一并迁移）
-	// 清理旧版遗留的「已卸载」状态记录：旧版卸载只改状态，记录会一直留在已安装列表
-	storeSvc.StoreSvc.PurgeLegacyUninstalled()
-	storeSvc.StoreSvc.BackfillStoreRepoKeys()
 	officialRepo := storeSvc.StoreSvc.EnsureOfficialRepo()
 	storeSvc.StoreSvc.SyncRepoAsync(officialRepo)
 

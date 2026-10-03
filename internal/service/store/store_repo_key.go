@@ -6,9 +6,8 @@
 //
 // KEY 的定义权在商店的 TOML 配置文件：仓库索引 index.toml 顶层声明
 // `key = "..."`（由商店作者定义，面板只读采用，前端不可修改）。
-// 索引未声明时按仓库地址自动生成兜底（同一地址恒定同一 KEY）。
-// 既有部署的仓库源没有 KEY：启动回填（BackfillStoreRepoKeys）生成并
-// 把历史上按「索引 URL」登记的应用与安装记录迁移到 KEY 下。
+// 索引未声明时按仓库地址自动生成兜底（同一地址恒定同一 KEY），
+// 新建仓库源时即生成；KEY 发生变化时登记随迁移（见 applyStoreIndexKey）。
 package service
 
 import (
@@ -98,58 +97,27 @@ func (s *StoreService) applyStoreIndexKey(repo *storedata.Repo, declared string)
 	}
 	logger.Info(`仓库唯一 KEY 已按索引声明更新`,
 		zap.Uint(`repo_id`, repo.Id), zap.String(`old`, old), zap.String(`key`, key))
-	// KEY 变更：旧键（含历史 URL 形态键）下的登记迁移到新键
-	s.migrateStoreRepoKeyLegacy(repo, old)
+	// KEY 变更：旧键下的登记迁移到新键
+	s.migrateRepoKeyRegistrations(repo, old)
 }
 
-// BackfillStoreRepoKeys 启动回填：为没有 KEY 的仓库源生成 KEY，并把历史上按
-// 「索引 URL」登记的应用与安装记录迁移到 KEY 下（幂等，可重复执行）。
-func (s *StoreService) BackfillStoreRepoKeys() {
-	rows, _, err := storereporepo.New().List(&storedata.RepoQueryRequest{Page: 1, Size: 1000})
-	if err != nil {
-		logger.Warn(`读取仓库源列表失败，跳过唯一 KEY 回填`, zap.Error(err))
-		return
-	}
-	for _, repo := range rows {
-		if strings.TrimSpace(repo.Key) == `` {
-			key, err := s.generateRepoKey(repo)
-			if err != nil {
-				logger.Warn(`生成仓库唯一 KEY 失败`,
-					zap.Uint(`repo_id`, repo.Id), zap.String(`name`, repo.Name), zap.Error(err))
-				continue
-			}
-			repo.Key = key
-			if err := storereporepo.New().Update(repo); err != nil {
-				logger.Warn(`写入仓库唯一 KEY 失败`,
-					zap.Uint(`repo_id`, repo.Id), zap.String(`key`, key), zap.Error(err))
-				continue
-			}
-			logger.Info(`已生成仓库唯一 KEY`, zap.String(`name`, repo.Name), zap.String(`key`, key))
-		}
-		s.migrateStoreRepoKeyLegacy(repo)
-	}
-}
-
-// migrateStoreRepoKeyLegacy 把该仓库源历史上按「索引 URL / 仓库地址 / 旧 KEY」
-// 登记的应用与安装记录迁移到当前 KEY 下（幂等；键相同或无匹配行时空操作）。
+// migrateRepoKeyRegistrations 把该仓库源在旧 KEY 下登记的应用与安装记录
+// 迁移到当前 KEY 下（幂等；键相同或无匹配行时空操作）。
 // UK 冲突（如两个旧键下存在同一应用标识）仅告警，不阻断同步。
-func (s *StoreService) migrateStoreRepoKeyLegacy(repo *storedata.Repo, extraOld ...string) {
+func (s *StoreService) migrateRepoKeyRegistrations(repo *storedata.Repo, old string) {
 	if strings.TrimSpace(repo.Key) == `` {
 		return
 	}
-	legacy := append([]string{repo.URL, repo.IndexURL(), repo.IndexURLRaw()}, extraOld...)
-	for _, old := range legacy {
-		old = strings.TrimSpace(old)
-		if old == `` || old == repo.Key {
-			continue
-		}
-		if err := storeapprepo.New().UpdateRepoKey(old, repo.Key); err != nil {
-			logger.Warn(`迁移应用记录的仓库键失败`,
-				zap.String(`old`, old), zap.String(`key`, repo.Key), zap.Error(err))
-		}
-		if err := storeinstalledrepo.New().UpdateRepoKey(old, repo.Key); err != nil {
-			logger.Warn(`迁移安装记录的仓库键失败`,
-				zap.String(`old`, old), zap.String(`key`, repo.Key), zap.Error(err))
-		}
+	old = strings.TrimSpace(old)
+	if old == `` || old == repo.Key {
+		return
+	}
+	if err := storeapprepo.New().UpdateRepoKey(old, repo.Key); err != nil {
+		logger.Warn(`迁移应用记录的仓库键失败`,
+			zap.String(`old`, old), zap.String(`key`, repo.Key), zap.Error(err))
+	}
+	if err := storeinstalledrepo.New().UpdateRepoKey(old, repo.Key); err != nil {
+		logger.Warn(`迁移安装记录的仓库键失败`,
+			zap.String(`old`, old), zap.String(`key`, repo.Key), zap.Error(err))
 	}
 }

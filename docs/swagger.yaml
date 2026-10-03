@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   bastion.ConnectRequest:
     properties:
@@ -2145,13 +2146,18 @@ definitions:
         description: 原密码（SM2 密文）
         type: string
     type: object
+host: localhost:12395
 info:
   contact: {}
+  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
+    表示成功，data 为业务数据）。
+  title: GoPanel API Documentation
+  version: 5.2.11
 paths:
   /auth/captcha:
     get:
       description: 生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID
-        在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（兼容旧调用方的图片地址）、image（base64
+        在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（图片地址，image 缺失时的回退）、image（base64
         data URL，可直接渲染）
       produces:
       - application/json
@@ -8715,4 +8721,13 @@ paths:
       summary: 修改当前用户密码
       tags:
       - user
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: 登录后获取的 Token，格式：Bearer {token}
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

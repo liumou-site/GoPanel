@@ -30,7 +30,7 @@
 }
 
 .cert-renew-hint {
-  color: var(--motrix-text-muted);
+  color: var(--text-2);
   font-size: 12px;
 }
 

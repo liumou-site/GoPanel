@@ -17,7 +17,7 @@ func (c *Config) Summary() string {
 // 用于容器首启排障——一眼看出「变量没传进来」还是「传了没生效」。
 var EnvKeys = []string{
 	"GOPANEL_ENV",
-	EnvConfigFile, EnvConfigFileAlt, EnvConfDir, EnvConfDirAlt,
+	EnvConfigFile,
 	"GOPANEL_PORT",
 	"GOPANEL_DB_TYPE", "GOPANEL_DB_HOST", "GOPANEL_DB_PORT",
 	"GOPANEL_DB_USER", "GOPANEL_DB_PASSWORD", "GOPANEL_DB_NAME",

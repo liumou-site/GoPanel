@@ -90,7 +90,7 @@ export default function ComposeEnvTab({ project }: Props) {
       <div
         style={{
           marginBottom: 8,
-          color: "var(--motrix-text-muted)",
+          color: "var(--text-2)",
           fontSize: 12,
         }}
       >

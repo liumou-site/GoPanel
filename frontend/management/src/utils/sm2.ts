@@ -7,8 +7,8 @@
  * 3. SM2 加密（C1C3C2 模式，即 cipherMode=1）
  * 4. 输出 hex 字符串
  *
- * 后端通过 codec.DefaultSM2DecryptHex 解密：hex 解码 → SM2 解密 → Base64 解码
- * 再通过 sessionguard.Unpack 校验 envKey（IP/UA/时间戳）
+ * 后端通过 internal/auth 的 SM2DecryptPassword 解密：hex 解码 → SM2 解密 → Base64 解码
+ * 并校验 envKey（UA 指纹 + 时间戳）
  */
 import { sm2 } from "sm-crypto";
 
@@ -16,7 +16,7 @@ import { sm2 } from "sm-crypto";
  * 使用 SM2 公钥加密登录密码
  * @param password 明文密码
  * @param publicKeyHex 后端返回的 SM2 公钥（PKIX hex 格式）
- * @param envKey 后端返回的环境密钥（MD5(IP|UA)+时间戳）
+ * @param envKey 后端返回的环境密钥（MD5(UA)+时间戳）
  * @returns SM2 加密后的 hex 密文
  */
 export function encryptPassword(

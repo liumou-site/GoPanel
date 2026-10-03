@@ -16,7 +16,6 @@ func TestParseArgs(t *testing.T) {
 		{"-c 短参数", []string{"-c=config/config.toml"}, cliOptions{config: "config/config.toml"}},
 		{"-config 长参数", []string{"-config=config/config.yaml"}, cliOptions{config: "config/config.yaml"}},
 		{"--config 双横线", []string{"--config=/etc/gopanel.toml"}, cliOptions{config: "/etc/gopanel.toml"}},
-		{"-conf 兼容名", []string{"-conf=a.toml"}, cliOptions{config: "a.toml"}},
 		{"值两侧空白剔除", []string{"-c=  /tmp/a.toml  "}, cliOptions{config: "/tmp/a.toml"}},
 		{"-version", []string{"-version"}, cliOptions{version: true}},
 		{"--version", []string{"--version"}, cliOptions{version: true}},

@@ -40,11 +40,11 @@ func (s *Service) serviceName() string {
 	if s.hasSystemd() {
 		return selectServiceUnit(cands,
 			func(unit string) (string, bool) {
-				out, _, err := s.run(`systemctl`, `show`, `-p`, `MainPID`, `--value`, unit+`.service`)
+				out, err := s.run(`systemctl`, `show`, `-p`, `MainPID`, `--value`, unit+`.service`)
 				return strings.TrimSpace(out), err == nil
 			},
 			func(unit string) bool {
-				out, _, err := s.run(`systemctl`, `is-enabled`, unit+`.service`)
+				out, err := s.run(`systemctl`, `is-enabled`, unit+`.service`)
 				return err == nil && strings.TrimSpace(out) == `enabled`
 			})
 	}

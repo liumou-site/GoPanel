@@ -189,7 +189,6 @@ func TestRunEntryEnabledAndReset(t *testing.T) {
 // 配置加载失败（非法 db.type）时不应 panic，也不需要非零退出码
 func TestRunEntryCommandConfigFailure(t *testing.T) {
 	t.Setenv(config.EnvConfigFile, "")
-	t.Setenv(config.EnvConfDir, "")
 	t.Setenv("DB_TYPE", "oracle")
 	t.Setenv("GOPANEL_DB_TYPE", "")
 	if code := runEntryCommand(filepath.Join(t.TempDir(), "missing.toml"), entryOptions{show: true}); code != 0 {

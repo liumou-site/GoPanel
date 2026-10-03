@@ -53,12 +53,12 @@ var _ = []string{
 	EnvDBMaxIdle, EnvDBMaxOpen, EnvDBConnectTimeout, EnvDBRetry, EnvDBRetryInterval,
 }
 
-// ---------- 裸名（不加 GOPANEL_ 前缀）兼容 ----------
+// ---------- 裸名（不加 GOPANEL_ 前缀）----------
 //
 // 1Panel / docker-compose 变量文件长期使用 DB_TYPE / DB_HOST / DB_PORT 这类裸名，
 // 编排里也按「GOPANEL_DB_TYPE=${DB_TYPE:-postgres}」成对转发。
 // 读取侧必须成对兼容：只认带前缀的名字，会让「变量面板里填了、代码没接」静默失效
-// （Issue #113 的现象）。键名由 deploy_contract_test.go 与编排自动比对。
+// （Issue #113 的现象）。接线契约由 config_env_test.go 覆盖。
 const (
 	// EnvDBTypeBare db.type 裸名
 	EnvDBTypeBare = "DB_TYPE"

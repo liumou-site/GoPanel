@@ -51,7 +51,7 @@ function buildColumns(
         value ? (
           <code>{value}</code>
         ) : (
-          <span style={{ color: "var(--motrix-text-muted)" }}>
+          <span style={{ color: "var(--text-2)" }}>
             未挂载（经 Docker API 读取）
           </span>
         ),
@@ -92,7 +92,7 @@ function SiteDir({
         <FolderOpenOutlined />
         <code>{dir.path}</code>
         {dir.host_path && (
-          <span style={{ color: "var(--motrix-text-muted)" }}>
+          <span style={{ color: "var(--text-2)" }}>
             → <code>{dir.host_path}</code>
           </span>
         )}
@@ -118,7 +118,7 @@ function SiteDir({
           </Button>
         ))}
         {(dir.files ?? []).length === 0 && (
-          <span style={{ color: "var(--motrix-text-muted)" }}>目录为空</span>
+          <span style={{ color: "var(--text-2)" }}>目录为空</span>
         )}
       </Space>
     </div>

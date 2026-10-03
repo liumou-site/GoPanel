@@ -73,44 +73,6 @@ func TestStoreInstalledLifecycle(t *testing.T) {
 	}
 }
 
-func TestStoreInstalledDeleteUninstalled(t *testing.T) {
-	newTestEnv(t)
-	repo := New()
-
-	// 旧版卸载遗留的三种状态记录：uninstalled 应被清理，其余保留
-	rows := []*storedata.Installed{
-		{Ident: "legacy-uninstalled", Version: "1.0.0", Status: "uninstalled"},
-		{Ident: "running", Version: "1.0.0", Status: "installed"},
-		{Ident: "broken", Version: "1.0.0", Status: "failed"},
-	}
-	for _, m := range rows {
-		if err := repo.Upsert(m); err != nil {
-			t.Fatalf("Upsert %s 失败: %v", m.Ident, err)
-		}
-	}
-
-	n, err := repo.DeleteUninstalled()
-	if err != nil || n != 1 {
-		t.Fatalf("DeleteUninstalled 应清理 1 条: n=%d err=%v", n, err)
-	}
-
-	// 幂等：再清理为 0 条
-	if n, err := repo.DeleteUninstalled(); err != nil || n != 0 {
-		t.Fatalf("重复清理应幂等: n=%d err=%v", n, err)
-	}
-
-	idents, err := repo.ListIdents()
-	if err != nil {
-		t.Fatalf("ListIdents 失败: %v", err)
-	}
-	if idents["legacy-uninstalled"] {
-		t.Fatal("uninstalled 记录应已删除")
-	}
-	if !idents["running"] || !idents["broken"] {
-		t.Fatalf("installed/failed 记录应保留: %v", idents)
-	}
-}
-
 func TestStoreInstalledKeywordFilter(t *testing.T) {
 	newTestEnv(t)
 	repo := New()

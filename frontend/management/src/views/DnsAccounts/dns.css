@@ -14,6 +14,6 @@
 
 /* 证书平台列：自定义 ACME 目录提示 */
 .dns-endpoint {
-  color: var(--motrix-text-muted);
+  color: var(--text-2);
   font-size: 12px;
 }

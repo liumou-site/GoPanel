@@ -89,7 +89,7 @@ export default function ProxyUpstreamBinder({
     <div
       style={{
         marginTop: 8,
-        borderTop: "1px solid var(--motrix-border)",
+        borderTop: "1px solid var(--glass-border)",
         paddingTop: 16,
       }}
     >

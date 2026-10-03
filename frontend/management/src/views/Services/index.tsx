@@ -36,7 +36,7 @@ function ContainerSelector({
 }) {
   return (
     <Space size={8} style={{ marginBottom: 12 }} wrap>
-      <span style={{ color: "var(--motrix-text-muted)" }}>目标容器：</span>
+      <span style={{ color: "var(--text-2)" }}>目标容器：</span>
       <Select
         size="small"
         style={{ minWidth: 260 }}
@@ -108,7 +108,7 @@ export default function ManagerServices() {
               )}
               <div
                 style={{
-                  color: "var(--motrix-text-muted)",
+                  color: "var(--text-2)",
                   marginBottom: 12,
                 }}
               >
@@ -130,9 +130,7 @@ export default function ManagerServices() {
         ))}
         {!services.loading && list.length === 0 && (
           <Card>
-            <div style={{ color: "var(--motrix-text-muted)" }}>
-              暂无可管理的服务
-            </div>
+            <div style={{ color: "var(--text-2)" }}>暂无可管理的服务</div>
           </Card>
         )}
       </Space>

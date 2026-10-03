@@ -23,7 +23,7 @@
 .pm-path {
   word-break: break-all;
   font-size: 12px;
-  color: var(--motrix-text);
+  color: var(--text-1);
 }
 
 .pm-cmdline {

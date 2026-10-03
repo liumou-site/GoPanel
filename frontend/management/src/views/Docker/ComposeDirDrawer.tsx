@@ -93,7 +93,7 @@ export default function ComposeDirDrawer({ open, project, onClose }: Props) {
         <span
           style={{
             cursor: "pointer",
-            color: row.is_dir ? "var(--motrix-primary)" : undefined,
+            color: row.is_dir ? "var(--accent)" : undefined,
           }}
         >
           {row.is_dir ? "📁 " : "📄 "}

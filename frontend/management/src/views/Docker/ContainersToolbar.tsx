@@ -108,7 +108,7 @@ export default function ContainersToolbar({
         onOk={handleExportAll}
         onCancel={() => setExportOpen(false)}
       >
-        <p style={{ marginBottom: 12, color: "var(--motrix-text-muted)" }}>
+        <p style={{ marginBottom: 12, color: "var(--text-2)" }}>
           导出全部容器为 ZIP 压缩包。由 compose 编排创建的容器会按项目导出
           **完整原始 yml**（含项目内全部服务与 .env，同项目只出现一次），
           其余容器逐份反推 compose YAML；包内附 README

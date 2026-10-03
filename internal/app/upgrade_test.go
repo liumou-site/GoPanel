@@ -111,7 +111,6 @@ func TestUpgradeOptionsForCLIWins(t *testing.T) {
 func TestUpgradeFromEnv(t *testing.T) {
 	// GOPANEL_UPGRADE=off → 只检查
 	t.Setenv(envUpgradeFlag, `off`)
-	t.Setenv(envUpgradeFlagAlt, ``)
 	t.Setenv(envUpgradeCheckFlag, ``)
 	opts, err := upgradeOptionsFor(cliOptions{})
 	if err != nil || opts.action != upgradeActionCheck {

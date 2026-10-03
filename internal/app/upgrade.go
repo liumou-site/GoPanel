@@ -31,10 +31,9 @@ import (
 	upgradesvc "cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
 )
 
-// 命令行升级相关的环境变量（bare 名为历史写法，一并兼容）
+// 命令行升级相关的环境变量
 const (
 	envUpgradeFlag      = "GOPANEL_UPGRADE"
-	envUpgradeFlagAlt   = "UPGRADE"
 	envUpgradeCheckFlag = "GOPANEL_UPGRADE_CHECK"
 )
 
@@ -80,10 +79,10 @@ func upgradeOptionsOf(value string) (upgradeOptions, error) {
 	return upgradeOptions{}, fmt.Errorf("无法识别的 -upgrade 取值 %q（可选：留空=检查并下载 / check=只检查 / cancel=取消待生效升级包）", value)
 }
 
-// upgradeFromEnv 读取环境变量入口（GOPANEL_UPGRADE / UPGRADE 取值，
+// upgradeFromEnv 读取环境变量入口（GOPANEL_UPGRADE 取值，
 // GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）。
 func upgradeFromEnv() (upgradeOptions, error) {
-	value := firstEnv(envUpgradeFlag, envUpgradeFlagAlt)
+	value := firstEnv(envUpgradeFlag)
 	switch {
 	case value != `` && !envBoolValue(value):
 		return upgradeOptionsOf(value)
@@ -131,14 +130,14 @@ func runUpgradeCommand(opts upgradeOptions) int {
 // runUpgradeCancel 取消待生效的升级包
 func runUpgradeCancel(svc *upgradesvc.Service) int {
 	if svc.ClearPending() {
-		fmt.Println("[升级] 已删除待替换的升级包，重启面板将继续运行当前版本")
-		fmt.Println("========== 升级状态 ==========")
-		fmt.Println("状态=cancelled")
-		fmt.Printf("当前版本=%s\n", svc.Config().Current)
+		fmt.Fprintln(os.Stdout, "[升级] 已删除待替换的升级包，重启面板将继续运行当前版本")
+		fmt.Fprintln(os.Stdout, "========== 升级状态 ==========")
+		fmt.Fprintln(os.Stdout, "状态=cancelled")
+		fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
 		return exitUpgradeLatest
 	}
-	fmt.Println("[升级] 没有待生效的升级包，无需取消")
-	fmt.Printf("当前版本=%s\n", svc.Config().Current)
+	fmt.Fprintln(os.Stdout, "[升级] 没有待生效的升级包，无需取消")
+	fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
 	return exitUpgradeLatest
 }
 
@@ -161,8 +160,8 @@ func upgradeExitCode(info upgradedata.Info, enqueued bool) int {
 // 先给人看的一行结论与推荐动作，再给脚本解析的 `键=值` 明细。
 func printUpgradeInfo(info upgradedata.Info, enqueued bool, err error) {
 	cfg := upgradesvc.UpgradeSvc.Config()
-	fmt.Println(upgradeHeadline(info, enqueued, err))
-	fmt.Println("========== 升级状态 ==========")
+	fmt.Fprintln(os.Stdout, upgradeHeadline(info, enqueued, err))
+	fmt.Fprintln(os.Stdout, "========== 升级状态 ==========")
 	printUpgradeKeyValues(info, cfg)
 }
 
@@ -189,31 +188,31 @@ func upgradeHeadline(info upgradedata.Info, enqueued bool, err error) string {
 
 // printUpgradeKeyValues 输出 `键=值` 明细（供脚本 grep / eval；顺序固定）
 func printUpgradeKeyValues(info upgradedata.Info, cfg upgradesvc.Config) {
-	fmt.Printf("当前版本=%s\n", info.CurrentVersion)
-	fmt.Printf("最新版本=%s\n", info.LatestVersion)
-	fmt.Printf("有新版本=%s\n", boolText(info.HasUpdate))
-	fmt.Printf("已被忽略=%s\n", boolText(info.Ignored))
-	fmt.Printf("更新通道=%s\n", info.Channel)
-	fmt.Printf("更新方式=%s\n", info.Method)
+	fmt.Fprintf(os.Stdout, "当前版本=%s\n", info.CurrentVersion)
+	fmt.Fprintf(os.Stdout, "最新版本=%s\n", info.LatestVersion)
+	fmt.Fprintf(os.Stdout, "有新版本=%s\n", boolText(info.HasUpdate))
+	fmt.Fprintf(os.Stdout, "已被忽略=%s\n", boolText(info.Ignored))
+	fmt.Fprintf(os.Stdout, "更新通道=%s\n", info.Channel)
+	fmt.Fprintf(os.Stdout, "更新方式=%s\n", info.Method)
 	if info.AssetName != `` {
-		fmt.Printf("附件名称=%s\n", info.AssetName)
+		fmt.Fprintf(os.Stdout, "附件名称=%s\n", info.AssetName)
 	}
 	if info.DownloadURL != `` {
-		fmt.Printf("下载地址=%s\n", info.DownloadURL)
+		fmt.Fprintf(os.Stdout, "下载地址=%s\n", info.DownloadURL)
 	}
 	if info.ReleaseURL != `` {
-		fmt.Printf("发布页面=%s\n", info.ReleaseURL)
+		fmt.Fprintf(os.Stdout, "发布页面=%s\n", info.ReleaseURL)
 	}
 	if info.CheckedAt > 0 {
-		fmt.Printf("检查时间=%s\n", formatUnixLocal(info.CheckedAt))
+		fmt.Fprintf(os.Stdout, "检查时间=%s\n", formatUnixLocal(info.CheckedAt))
 	}
 	if cfg.BuildCommit != `` {
-		fmt.Printf("当前提交=%s\n", cfg.BuildCommit)
+		fmt.Fprintf(os.Stdout, "当前提交=%s\n", cfg.BuildCommit)
 	}
 	if info.Method != upgradesvc.MethodBinary {
-		fmt.Println("提示=当前平台 / 部署方式不支持在线升级，请到发布页手动下载")
+		fmt.Fprintln(os.Stdout, "提示=当前平台 / 部署方式不支持在线升级，请到发布页手动下载")
 	}
-	fmt.Printf("提示=%s\n", info.Message)
+	fmt.Fprintf(os.Stdout, "提示=%s\n", info.Message)
 }
 
 // boolText bool → 中文真值文本

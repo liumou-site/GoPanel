@@ -53,12 +53,10 @@
 #    - Release 附件命名：GoPanel-linux-<arch>.tar.gz（包内同名裸二进制），
 #      同 tag 另附 SHA256SUMS 用于下载完整性校验；
 #    - 下载地址: <源>/-/releases/download/<tag>/<文件名>
-#    - 旧版本（压缩包之前发布、附件为裸二进制）自动回退下载，无 SHA256 可校验；
 #    - 安装后自动生成 /etc/gopanel/config.toml（默认 sqlite，无需外部数据库），
 #      数据文件写**绝对路径**（安装目录 data/gopanel.db），任意工作目录下
 #      执行主程序（含 gopanel -se 等排障命令）都能读到同一个库；
-#      旧版本装在安装目录 config/config.toml 的配置会被自动迁移到
-#      /etc/gopanel（原文件保留，其中的相对路径由主程序兜底重锚）；
+#      /etc 不可写时配置回退到安装目录 config/（主程序按「/etc 优先」解析）；
 #      data/ 存放 sqlite、证书、上传等运行期数据；
 #    - systemd 服务注册 / 卸载 / 启停由**主程序内置 glsm v2** 完成：
 #      ./GoPanel -install 注册 gopanel.service 并启动（开机自启），
@@ -319,7 +317,6 @@ if [ "$VERSION" = "latest" ]; then
 	fi
 fi
 PKG_URL="$(base_url)/${VERSION}/${PKG_NAME}"
-RAW_URL="$(base_url)/${VERSION}/${BIN_NAME}"
 SUMS_URL="$(base_url)/${VERSION}/${SUMS_NAME}"
 
 info "架构        : ${ARCH}（$(uname -m)）"
@@ -328,7 +325,6 @@ info "下载链接    : ${PKG_URL}"
 info "安装目录    : ${INSTALL_DIR}"
 if [ "$DRY_RUN" = "1" ]; then
 	info "[dry-run] 将执行：下载 ${PKG_NAME} → SHA256 校验 → 解压 → chmod +x ${TARGET}"
-	info "[dry-run] 旧版本回退链接（附件为裸二进制时）：${RAW_URL}"
 	info "[dry-run] 校验文件：${SUMS_URL}"
 	if [ "$DO_INSTALL" = "1" ]; then
 		info "[dry-run] 将调用 ${TARGET} -install（主程序 glsm 注册 systemd 服务并启动）"
@@ -354,71 +350,57 @@ download() { # download <url> <output>
 }
 
 info "开始下载…"
-MODE="pkg"
 if ! download "$PKG_URL" "$PKG_FILE"; then
-	# 压缩包不存在 ⇒ 该 tag 是「压缩之前」发布的，回退下载裸二进制附件
-	warn "压缩包不存在（${PKG_NAME}），回退下载旧格式裸二进制…"
-	MODE="raw"
-	if ! download "$RAW_URL" "$PKG_FILE"; then
-		error "下载失败：${PKG_URL}"
-		error "回退链接同样失败：${RAW_URL}"
-		error "请确认该版本已发布对应架构的二进制（发布流水线会上传 Release 附件）"
-		exit 1
-	fi
+	error "下载失败：${PKG_URL}"
+	error "请确认该版本已发布对应架构的二进制压缩包（发布流水线会上传 Release 附件）"
+	exit 1
 fi
 
-# SHA256 校验（仅压缩包模式；裸文件回退的旧 tag 可能无校验文件）
-if [ "$MODE" = "pkg" ]; then
-	if command -v sha256sum >/dev/null 2>&1 || command -v openssl >/dev/null 2>&1; then
-		SUMS_FILE="${WORK_DIR}/${SUMS_NAME}"
-		if download "$SUMS_URL" "$SUMS_FILE" 2>/dev/null; then
-			EXPECTED="$(awk -v n="$PKG_NAME" '$2 == n { print $1 }' "$SUMS_FILE" | head -1)"
-			if [ -z "$EXPECTED" ]; then
-				# SHA256SUMS 行序兼容：文件名可能带 ./ 前缀或缺失（平台差异）
-				EXPECTED="$(awk -v n="$PKG_NAME" '$2 == "./" n || $2 ~ /(^|\/)'"$PKG_NAME"'$/ { print $1 }' "$SUMS_FILE" | head -1)"
-			fi
-			if [ -n "$EXPECTED" ]; then
-				if command -v sha256sum >/dev/null 2>&1; then
-					ACTUAL="$(sha256sum "$PKG_FILE" | awk '{ print $1 }')"
-				else
-					ACTUAL="$(openssl dgst -sha256 -r "$PKG_FILE" | awk '{ print $1 }')"
-				fi
-				if [ "$ACTUAL" != "$EXPECTED" ]; then
-					error "SHA256 校验失败：期望 ${EXPECTED}，实际 ${ACTUAL}"
-					error "下载可能被篡改或损坏，已中止安装（可删除后重试）"
-					exit 1
-				fi
-				info "SHA256 校验通过（${ACTUAL:0:16}…）"
+# SHA256 校验
+if command -v sha256sum >/dev/null 2>&1 || command -v openssl >/dev/null 2>&1; then
+	SUMS_FILE="${WORK_DIR}/${SUMS_NAME}"
+	if download "$SUMS_URL" "$SUMS_FILE" 2>/dev/null; then
+		EXPECTED="$(awk -v n="$PKG_NAME" '$2 == n { print $1 }' "$SUMS_FILE" | head -1)"
+		if [ -z "$EXPECTED" ]; then
+			# SHA256SUMS 行序兼容：文件名可能带 ./ 前缀或缺失（平台差异）
+			EXPECTED="$(awk -v n="$PKG_NAME" '$2 == "./" n || $2 ~ /(^|\/)'"$PKG_NAME"'$/ { print $1 }' "$SUMS_FILE" | head -1)"
+		fi
+		if [ -n "$EXPECTED" ]; then
+			if command -v sha256sum >/dev/null 2>&1; then
+				ACTUAL="$(sha256sum "$PKG_FILE" | awk '{ print $1 }')"
 			else
-				warn "SHA256SUMS 中未找到 ${PKG_NAME} 条目，跳过校验"
+				ACTUAL="$(openssl dgst -sha256 -r "$PKG_FILE" | awk '{ print $1 }')"
 			fi
+			if [ "$ACTUAL" != "$EXPECTED" ]; then
+				error "SHA256 校验失败：期望 ${EXPECTED}，实际 ${ACTUAL}"
+				error "下载可能被篡改或损坏，已中止安装（可删除后重试）"
+				exit 1
+			fi
+			info "SHA256 校验通过（${ACTUAL:0:16}…）"
 		else
-			warn "SHA256SUMS 下载失败（该 tag 可能未附带），跳过校验"
+			warn "SHA256SUMS 中未找到 ${PKG_NAME} 条目，跳过校验"
 		fi
 	else
-		warn "缺少 sha256sum / openssl，跳过校验"
+		warn "SHA256SUMS 下载失败（该 tag 可能未附带），跳过校验"
 	fi
+else
+	warn "缺少 sha256sum / openssl，跳过校验"
 fi
 
-if [ "$MODE" = "pkg" ]; then
-	info "解压 ${PKG_NAME}…"
-	# ⚠️ 只解出包内的裸二进制：包顶层就是 GoPanel-linux-<arch>，不带目录前缀。
-	#    直接解到暂存目录，再作为整体 mv 到 TARGET。
-	if ! tar -xzf "$PKG_FILE" -C "$WORK_DIR"; then
-		error "解压失败：${PKG_FILE}（文件可能损坏，可删除后重试）"
-		exit 1
-	fi
-	EXTRACTED="${WORK_DIR}/${BIN_NAME}"
-	if [ ! -f "$EXTRACTED" ]; then
-		error "压缩包内未找到 ${BIN_NAME}（包内容与架构不匹配？）"
-		exit 1
-	fi
-	chmod +x "$EXTRACTED"
-	mv -f "$EXTRACTED" "$TARGET"
-else
-	chmod +x "$PKG_FILE"
-	mv -f "$PKG_FILE" "$TARGET"
+info "解压 ${PKG_NAME}…"
+# ⚠️ 只解出包内的裸二进制：包顶层就是 GoPanel-linux-<arch>，不带目录前缀。
+#    直接解到暂存目录，再作为整体 mv 到 TARGET。
+if ! tar -xzf "$PKG_FILE" -C "$WORK_DIR"; then
+	error "解压失败：${PKG_FILE}（文件可能损坏，可删除后重试）"
+	exit 1
 fi
+EXTRACTED="${WORK_DIR}/${BIN_NAME}"
+if [ ! -f "$EXTRACTED" ]; then
+	error "压缩包内未找到 ${BIN_NAME}（包内容与架构不匹配？）"
+	exit 1
+fi
+chmod +x "$EXTRACTED"
+mv -f "$EXTRACTED" "$TARGET"
 info "已安装：${TARGET}"
 
 # ---------- 5.5 初始化运行时目录与默认配置（默认 sqlite，无需外部数据库） ----------
@@ -428,23 +410,17 @@ info "已安装：${TARGET}"
 #     └── data/                   # 运行期数据（sqlite db、证书、上传等）
 # 配置文件（数据库等）：/etc/gopanel/config.toml（不存在则按 sqlite 默认生成，
 # sqlite 数据文件写绝对路径，不受工作目录影响；
-# /etc 不可写时回退安装目录 config/，主程序按「/etc/gopanel 优先、相对路径兼容」解析）
+# /etc 不可写时回退安装目录 config/，主程序按「/etc/gopanel 优先」解析）
 CFG_DIR="/etc/gopanel"
 CFG_FILE="${CFG_DIR}/config.toml"
-LEGACY_CFG_DIR="${INSTALL_DIR}/config"
-LEGACY_CFG_FILE="${LEGACY_CFG_DIR}/config.toml"
+FALLBACK_CFG_DIR="${INSTALL_DIR}/config"
 if ! mkdir -p "$CFG_DIR" 2>/dev/null; then
-    warn "无法创建 ${CFG_DIR}（需要 root），配置回退到安装目录：${LEGACY_CFG_DIR}"
-    CFG_DIR="$LEGACY_CFG_DIR"
-    CFG_FILE="$LEGACY_CFG_FILE"
+    warn "无法创建 ${CFG_DIR}（需要 root），配置回退到安装目录：${FALLBACK_CFG_DIR}"
+    mkdir -p "$FALLBACK_CFG_DIR"
+    CFG_DIR="$FALLBACK_CFG_DIR"
+    CFG_FILE="${CFG_DIR}/config.toml"
 fi
 mkdir -p "${INSTALL_DIR}/data"
-# 旧安装迁移：安装目录内已有配置而系统目录没有时复制过去（原文件保留不动）
-if [ "$CFG_FILE" != "$LEGACY_CFG_FILE" ] && [ ! -f "$CFG_FILE" ] && [ -f "$LEGACY_CFG_FILE" ]; then
-    if cp -p "$LEGACY_CFG_FILE" "$CFG_FILE" 2>/dev/null; then
-        info "已迁移旧配置：${LEGACY_CFG_FILE} → ${CFG_FILE}（原文件保留）"
-    fi
-fi
 if [ ! -f "$CFG_FILE" ]; then
 	# 数据文件写绝对路径：sqlite 的相对路径相对「工作目录」解析，
 	# systemd 服务有 WorkingDirectory 兜底，但手动在任意目录执行

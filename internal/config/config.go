@@ -3,16 +3,15 @@
 // 部署形态：
 //   - 容器：环境变量（GOPANEL_* / 无前缀 DB_*）优先，可无配置文件启动
 //   - 宿主机：/etc/gopanel/config.toml 为缺省配置源（TOML 格式），
-//     旧安装的 config/config.toml（相对工作目录）仍被兼容读取
+//     /etc 不可写时安装脚本回退到安装目录 config/config.toml（相对工作目录）
 //
 // 配置文件路径由入口解析（见 internal/app/cli.go）：
-// 环境变量 GOPANEL_CONFIG / GOPANEL_CONFIG_FILE 优先于命令行参数 -config，
-// 兼容旧名 GOPANEL_CONF_DIR（按目录拼接 config.toml）。
+// 环境变量 GOPANEL_CONFIG 优先于命令行参数 -config。
 //
 // 环境变量命名规则：GOPANEL_ + TOML 键名大写（`.` → `_`），例如
 // server.port → GOPANEL_SERVER_PORT、db.database → GOPANEL_DB_DATABASE。
 // 显式接线的变量清单见 env.go 与 bindings.go 的 applyEnvOverrides（含 GOPANEL_DB_NAME /
-// GOPANEL_DB_PORT / GOPANEL_PORT / GOPANEL_ENV 等历史别名与 1Panel 直填的裸名）。
+// GOPANEL_DB_PORT / GOPANEL_PORT / GOPANEL_ENV 等等价写法与 1Panel 直填的裸名）。
 //
 // 本包是移除 webcore 重构后的配置底座，解析统一使用 viper，不再引入 confl。
 //
@@ -32,19 +31,13 @@ const (
 	EtcConfigDir = "/etc/gopanel"
 	// EtcConfigFile 宿主机系统配置文件（缺省配置源；由 install.sh 在安装时生成）
 	EtcConfigFile = EtcConfigDir + "/config.toml"
-	// DefaultConfigFile 历史「相对工作目录」配置文件（旧安装与开发态的兼容回退：
-	// 仅当 /etc/gopanel/config.toml 不存在而该文件存在时使用）
+	// DefaultConfigFile 「相对工作目录」配置文件（开发态与 /etc 不可写的
+	// 安装目录形态：仅当 /etc/gopanel/config.toml 不存在而该文件存在时使用）
 	DefaultConfigFile = "config/config.toml"
 	// EnvPrefix 环境变量前缀，如 GOPANEL_SERVER_PORT、GOPANEL_DB_HOST
 	EnvPrefix = "GOPANEL"
 	// EnvConfigFile 指定配置文件路径的环境变量（优先于命令行参数 -config）
 	EnvConfigFile = "GOPANEL_CONFIG"
-	// EnvConfigFileAlt EnvConfigFile 的兼容别名
-	EnvConfigFileAlt = "GOPANEL_CONFIG_FILE"
-	// EnvConfDir 历史「配置目录」环境变量（兼容旧编排，按目录拼接 DefaultConfigFile）
-	EnvConfDir = "GOPANEL_CONF_DIR"
-	// EnvConfDirAlt EnvConfDir 的兼容别名
-	EnvConfDirAlt = "GOPANEL_CONFIG_DIR"
 	// EnvVersion 置为 1/true 时等价命令行 -version
 	EnvVersion = "GOPANEL_VERSION"
 	// EnvDBPath SQLite 数据文件路径（兼容别名，映射到 db.database）

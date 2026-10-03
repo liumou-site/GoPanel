@@ -26,7 +26,7 @@ func (s *Service) Restart(action string) error {
 		return fmt.Errorf(`%w: 不支持的操作 %s`, ErrInvalidInput, action)
 	}
 	for _, act := range actions {
-		if out, _, err := s.run(`systemctl`, act, unit); err != nil {
+		if out, err := s.run(`systemctl`, act, unit); err != nil {
 			lastErr = fmt.Errorf(`systemctl %s %s 失败: %s`, act, unit, firstNonEmpty(out, err.Error()))
 			continue
 		}

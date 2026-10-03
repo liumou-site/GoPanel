@@ -18,7 +18,7 @@ interface ServiceSitesProps {
 function renderValues(list: string[]) {
   const items = list ?? [];
   if (items.length === 0) {
-    return <span style={{ color: "var(--motrix-text-muted)" }}>-</span>;
+    return <span style={{ color: "var(--text-2)" }}>-</span>;
   }
   return (
     <Space direction="vertical" size={2}>

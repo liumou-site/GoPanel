@@ -27,7 +27,7 @@ export default function InstallProgress({
         style={{
           textAlign: "center",
           marginTop: 12,
-          color: "var(--motrix-text-muted)",
+          color: "var(--text-2)",
           fontSize: 12,
         }}
       >

@@ -83,7 +83,7 @@ func ensureCommandLink(realExe string) {
 		fmt.Fprintf(os.Stderr, "警告: 创建命令软链失败: %v（ExecStart 将使用真实路径）\n", err)
 		return
 	}
-	fmt.Printf("已创建命令软链：%s -> %s\n", commandLink, realExe)
+	fmt.Fprintf(os.Stdout, "已创建命令软链：%s -> %s\n", commandLink, realExe)
 }
 
 // serviceExecPath systemd ExecStart 使用的程序路径：
@@ -152,7 +152,7 @@ func serviceInstall() int {
 		return 1
 	}
 	if svc.IsServiceExist() {
-		fmt.Printf("检测到已有服务 %s.service，更新并重启…\n", serviceName)
+		fmt.Fprintf(os.Stdout, "检测到已有服务 %s.service，更新并重启…\n", serviceName)
 		if err := svc.RemoveService(); err != nil {
 			fmt.Fprintf(os.Stderr, "更新服务失败（清理旧服务）: %v\n", err)
 			return 1
@@ -162,14 +162,14 @@ func serviceInstall() int {
 		fmt.Fprintf(os.Stderr, "注册服务失败: %v\n", err)
 		return 1
 	}
-	fmt.Printf("已注册服务 %s.service（ExecStart=%s，工作目录 %s）\n", serviceName, serviceExecPath(realExe), svc.WorkingDir)
+	fmt.Fprintf(os.Stdout, "已注册服务 %s.service（ExecStart=%s，工作目录 %s）\n", serviceName, serviceExecPath(realExe), svc.WorkingDir)
 	if err := svc.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "启动服务失败（服务已注册，可稍后手动启动）: %v\n", err)
 		return 1
 	}
-	fmt.Println("服务已启动并设为开机自启")
-	fmt.Println("访问面板：http://<本机IP>:12395（首次访问按向导初始化管理员）")
-	fmt.Println("常用操作：gopanel -service status|restart | gopanel -uninstall")
+	fmt.Fprintln(os.Stdout, "服务已启动并设为开机自启")
+	fmt.Fprintln(os.Stdout, "访问面板：http://<本机IP>:12395（首次访问按向导初始化管理员）")
+	fmt.Fprintln(os.Stdout, "常用操作：gopanel -service status|restart | gopanel -uninstall")
 	return 0
 }
 
@@ -188,7 +188,7 @@ func serviceUninstall() int {
 		fmt.Fprintf(os.Stderr, "卸载服务失败: %v\n", err)
 		return 1
 	}
-	fmt.Printf("已卸载服务 %s.service（程序与数据目录未删除；命令软链 %s 保留）\n", serviceName, commandLink)
+	fmt.Fprintf(os.Stdout, "已卸载服务 %s.service（程序与数据目录未删除；命令软链 %s 保留）\n", serviceName, commandLink)
 	return 0
 }
 
@@ -220,25 +220,25 @@ func serviceAction(action string) int {
 			fmt.Fprintf(os.Stderr, "获取服务状态失败: %v\n", err)
 			return 1
 		}
-		fmt.Print(text)
+		fmt.Fprint(os.Stdout, text)
 	case "start":
 		if err := svc.Start(); err != nil {
 			fmt.Fprintf(os.Stderr, "启动服务失败: %v\n", err)
 			return 1
 		}
-		fmt.Println("服务已启动")
+		fmt.Fprintln(os.Stdout, "服务已启动")
 	case "stop":
 		if err := svc.Stop(); err != nil {
 			fmt.Fprintf(os.Stderr, "停止服务失败: %v\n", err)
 			return 1
 		}
-		fmt.Println("服务已停止")
+		fmt.Fprintln(os.Stdout, "服务已停止")
 	case "restart":
 		if err := svc.RestartService(); err != nil {
 			fmt.Fprintf(os.Stderr, "重启服务失败: %v\n", err)
 			return 1
 		}
-		fmt.Println("服务已重启")
+		fmt.Fprintln(os.Stdout, "服务已重启")
 	}
 	return 0
 }

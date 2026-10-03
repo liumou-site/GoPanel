@@ -76,7 +76,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // Captcha 图形验证码（新前端契约）。
 //
 // @Summary 获取验证码
-// @Description 生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID 在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（兼容旧调用方的图片地址）、image（base64 data URL，可直接渲染）
+// @Description 生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID 在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（图片地址，image 缺失时的回退）、image（base64 data URL，可直接渲染）
 // @Tags auth
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -119,7 +119,7 @@ func (h *Handler) SM2Key(c *gin.Context) {
 	}
 	response.OK(c, authdata.SM2KeyResponse{
 		PublicKey: pub,
-		EnvKey:    auth.SM2EnvKey(c.ClientIP(), c.GetHeader(`User-Agent`)),
+		EnvKey:    auth.SM2EnvKey(c.GetHeader(`User-Agent`)),
 	})
 }
 
@@ -164,7 +164,7 @@ func (h *Handler) Login(c *gin.Context) {
 		response.BadRequest(c, "验证码错误")
 		return
 	}
-	password, err := auth.SM2DecryptPassword(req.Pass, c.ClientIP(), c.GetHeader(`User-Agent`), time.Now())
+	password, err := auth.SM2DecryptPassword(req.Pass, c.GetHeader(`User-Agent`), time.Now())
 	if err != nil {
 		// 密文异常不区分细节（日志留痕即可），对外统一参数错误
 		c.Error(err)

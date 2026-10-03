@@ -1,7 +1,7 @@
 // cli.go 启动参数与配置文件路径解析。
 //
 // 独立成文件的原因：这些函数是「容器里配置不生效」类问题的第一现场——
-// 环境变量与命令行的优先级、配置目录写法、遗留裸参数的忽略规则都在这里，
+// 环境变量与命令行的优先级、未知参数的忽略规则都在这里，
 // 与 run() 的启动编排分开便于单测覆盖（见 main_test.go）。
 package app
 
@@ -50,7 +50,7 @@ func parseArgs(args []string) cliOptions {
 			opts.version = true
 			continue
 		case "-se", "--se":
-			// 裸 -se：打印安全访问入口 URL（历史 webcore 参数，语义保持一致）
+			// 裸 -se：打印安全访问入口 URL
 			opts.entry = true
 			continue
 		case "-sr", "--sr":
@@ -85,11 +85,11 @@ func parseArgs(args []string) cliOptions {
 		name := strings.TrimPrefix(strings.TrimPrefix(raw, "-"), "-")
 		key, value, found := strings.Cut(name, "=")
 		if !found {
-			// 空格分隔写法（含 webcore 遗留的裸 -c/-p/-host 等）不参与解析
+			// 空格分隔写法（裸 -c config.yaml / -p 12395 等）不参与解析
 			continue
 		}
 		switch key {
-		case "c", "config", "conf":
+		case "c", "config":
 			opts.config = strings.TrimSpace(value)
 		case "se", "entry":
 			// -se=URL 时 URL 兼作站点地址前缀，便于容器 / 反代场景打印可直接点击的地址
@@ -125,19 +125,17 @@ func parseArgs(args []string) cliOptions {
 }
 
 // resolveConfigFile 解析最终使用的配置文件路径：环境变量优先，其次命令行参数。
-// GOPANEL_CONFIG / GOPANEL_CONFIG_FILE 直接给出文件路径；
-// GOPANEL_CONF_DIR / GOPANEL_CONFIG_DIR 为历史「配置目录」写法，拼接为 <目录>/config.toml。
+// GOPANEL_CONFIG 直接给出文件路径；
 // 传目录（如 `-c config`）时自动补默认文件名，避免把目录当文件读取。
 // 显式路径都未给出时按「存在性」选择缺省配置源：
-// /etc/gopanel/config.toml 优先，旧安装的 config/config.toml 兼容回退；
-// 两者都不存在时仍指向 /etc/gopanel/config.toml（安装脚本生成配置的目标位置）。
+// /etc/gopanel/config.toml 优先，安装目录 config/config.toml 回退
+// （/etc 不可写的安装形态与开发态）；两者都不存在时仍指向
+// /etc/gopanel/config.toml（安装脚本生成配置的目标位置）。
 func resolveConfigFile(cliValue string) string {
 	path := strings.TrimSpace(cliValue)
 
-	if value := firstEnv(config.EnvConfigFile, config.EnvConfigFileAlt); value != "" {
+	if value := firstEnv(config.EnvConfigFile); value != "" {
 		path = value
-	} else if dir := firstEnv(config.EnvConfDir, config.EnvConfDirAlt); dir != "" {
-		path = filepath.Join(dir, filepath.Base(config.DefaultConfigFile))
 	}
 
 	if path == "" {
@@ -155,7 +153,7 @@ func resolveConfigFile(cliValue string) string {
 var configExistsProbe = configFileExists
 
 // pickDefaultConfigFile 在未显式指定配置时选择缺省配置源：
-// /etc/gopanel/config.toml 存在 → 用它；旧相对路径存在 → 兼容回退；
+// /etc/gopanel/config.toml 存在 → 用它；安装目录相对路径存在 → 回退；
 // 都不存在 → 指向 /etc/gopanel/config.toml（缺省目标位置）。
 func pickDefaultConfigFile(exists func(string) bool) string {
 	if exists(config.EtcConfigFile) {

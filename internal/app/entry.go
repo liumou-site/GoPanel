@@ -28,13 +28,11 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
-// 安全入口相关的环境变量（bare 名为编排里直填的历史写法，一并兼容）
+// 安全入口相关的环境变量
 const (
 	envEntry      = "GOPANEL_ENTRY"
 	envEntryReset = "GOPANEL_ENTRY_RESET"
 	envBaseURL    = "GOPANEL_BASE_URL"
-	envHostBare   = "HOST"
-	envPortBare   = "PORT"
 )
 
 // entryOptions 入口查询/重置的最终生效选项。
@@ -130,14 +128,11 @@ func safeEntryForCLI(reset bool) (safesvc.SafeEntryInfo, error) {
 }
 
 // resolveBaseURL 决定打印地址使用的前缀。
-// 优先显式传入（-se=URL / GOPANEL_BASE_URL），其次兼容编排直填的 HOST / PORT，
-// 最后按主机名与监听端口推断；域名 / 反代部署请以相对路径自行拼接。
+// 优先显式传入（-se=URL / GOPANEL_BASE_URL），否则按主机名与监听端口推断；
+// 域名 / 反代部署请以相对路径自行拼接。
 func resolveBaseURL(cfg *config.Config, explicit string) string {
 	if explicit != "" {
 		return withScheme(explicit)
-	}
-	if value := firstBareBaseEnv(); value != "" {
-		return withScheme(value)
 	}
 	port := config.DefaultPort
 	if cfg != nil && cfg.Server.Port > 0 {
@@ -153,23 +148,6 @@ func withScheme(value string) string {
 		return trimmed
 	}
 	return "http://" + trimmed
-}
-
-// firstBareBaseEnv 兼容编排里直填的 HOST / PORT 变量（如 HOST=panel.example.com PORT=8080）。
-func firstBareBaseEnv() string {
-	host := strings.TrimSpace(os.Getenv(envHostBare))
-	port := strings.TrimSpace(os.Getenv(envPortBare))
-	switch {
-	case host == "" && port == "":
-		return ""
-	case strings.HasPrefix(host, "http://") || strings.HasPrefix(host, "https://"):
-		return host
-	case host == "":
-		host = hostnameOrLoopback()
-	case port == "":
-		return host
-	}
-	return net.JoinHostPort(host, port)
 }
 
 // hostnameOrLoopback 本机主机名（不可用时回退 127.0.0.1）

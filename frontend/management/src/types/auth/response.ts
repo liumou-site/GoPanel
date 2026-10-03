@@ -29,7 +29,7 @@ export interface UserInfo {
  * - captchaID：验证码的唯一标识，登录时原样回传给后端校验
  * - captchaIdent：captchaID 在表单中使用的字段名（本项目为 captchaId），
  *   即登录请求体里的键名，供前端按字段名回传
- * - captchaURL：服务端生成的验证码图片地址（/captcha/<captchaID>.png），兼容旧调用方
+ * - captchaURL：服务端生成的验证码图片地址（/captcha/<captchaID>.png），image 缺失时的回退
  * - image：验证码图片的 base64 data URL（参考 dns-go 实现，默认类型验证码由服务端
  *   直接内嵌图片），存在时 <img> 直接渲染，无需再发起第二次图片请求
  */

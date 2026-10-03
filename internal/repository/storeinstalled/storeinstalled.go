@@ -59,17 +59,6 @@ func (r *Repo) Delete(id uint) error {
 	return dbx.Delete(&storedata.Installed{}, id).Error
 }
 
-// DeleteUninstalled 清理历史遗留的「已卸载」状态记录（旧版本卸载只改状态不删
-// 记录，记录会一直留在已安装列表；新版本卸载直接删记录）。返回清理条数。
-func (r *Repo) DeleteUninstalled() (int64, error) {
-	dbx, err := store.GetDB()
-	if err != nil {
-		return 0, err
-	}
-	tx := dbx.Where(`status = ?`, `uninstalled`).Delete(&storedata.Installed{})
-	return tx.RowsAffected, tx.Error
-}
-
 // GetBy 按查询条件取单条安装记录；未找到返回 berrors.ErrNotFound。
 func (r *Repo) GetBy(query *storedata.InstalledQueryRequest) (*storedata.Installed, error) {
 	dbx, err := store.GetDB()

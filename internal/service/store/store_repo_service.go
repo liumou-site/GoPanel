@@ -142,8 +142,6 @@ func (s *StoreService) SyncAll() (int, error) {
 
 // SyncRepo 同步单个仓库源（拉取索引 → 逐个应用 → 落库缓存）
 func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
-	// 历史数据迁移：把按索引 URL 登记的应用 / 安装记录挪到唯一 KEY 下（幂等）
-	s.migrateStoreRepoKeyLegacy(repo)
 	index, raw, err := s.loadStoreIndex(repo)
 	if err != nil {
 		s.recordSyncError(repo, err)
@@ -151,7 +149,7 @@ func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
 	}
 	// 索引（index.toml）声明的唯一 KEY 优先于自动生成（TOML 配置定义、面板只读）
 	s.applyStoreIndexKey(repo, index.Key)
-	// 兜底：启动回填失败等场景下 KEY 可能为空，同步前必须补齐（应用登记依赖它）
+	// 同步前 KEY 必须非空（应用登记与安装目录都依赖它），为空则按地址补齐
 	if strings.TrimSpace(repo.Key) == `` {
 		if keyErr := s.generateRepoKeyInto(repo); keyErr == nil {
 			if updErr := storereporepo.New().Update(repo); updErr != nil {

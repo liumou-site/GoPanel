@@ -83,9 +83,7 @@ function SectionDivider({ title }: { title: React.ReactNode }) {
 export default function ServiceConfig({ status }: ServiceConfigProps) {
   const cfg = status.config;
   if (!cfg) {
-    return (
-      <div style={{ color: "var(--motrix-text-muted)" }}>未获取到配置信息</div>
-    );
+    return <div style={{ color: "var(--text-2)" }}>未获取到配置信息</div>;
   }
   const docker = cfg.mode === `docker` && !!status.container;
   const sites = cfg.sites ?? [];

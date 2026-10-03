@@ -58,7 +58,7 @@ func (ReverseProxy) TableName() string { return `reverse_proxy` }
 
 // 网站类型取值
 const (
-	// SiteTypeReverse 反向代理（默认，兼容历史数据）
+	// SiteTypeReverse 反向代理（新建未指定类型时的默认值，见 ApplyDefaults）
 	SiteTypeReverse = `reverse`
 	// SiteTypeStatic 静态网站（文件托管）
 	SiteTypeStatic = `static`

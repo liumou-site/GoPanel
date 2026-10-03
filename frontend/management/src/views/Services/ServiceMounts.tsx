@@ -50,7 +50,7 @@ export default function ServiceMounts({ mounts }: ServiceMountsProps) {
   const list = mounts ?? [];
   if (list.length === 0) {
     return (
-      <div style={{ color: "var(--motrix-text-muted)" }}>
+      <div style={{ color: "var(--text-2)" }}>
         容器未声明挂载卷，配置仅存在于容器内部（将经 Docker API
         读取，无法直接从宿主机获取站点数据）
       </div>

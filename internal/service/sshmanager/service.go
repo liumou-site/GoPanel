@@ -55,18 +55,17 @@ func (s *Service) resolve(path string) string {
 	return path
 }
 
-// run 执行命令（本机直接执行）。返回合并后的标准输出与标准错误
-// （gcs 不区分两者）；stderr 参数保留以兼容既有调用方。
-func (s *Service) run(name string, args ...string) (string, string, error) {
+// run 执行命令（本机直接执行），返回标准输出（gcs 不区分标准错误）。
+func (s *Service) run(name string, args ...string) (string, error) {
 	timeout := s.Timeout
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
 	res := gcsexec.Run(int(timeout/time.Second), name, args...)
 	if res.Err != nil {
-		return res.Output, ``, res.Err
+		return ``, res.Err
 	}
-	return strings.TrimSpace(res.Output), ``, nil
+	return strings.TrimSpace(res.Output), nil
 }
 
 // ConfigPath 返回实际使用的 sshd_config 路径（目标环境视角）
@@ -121,7 +120,7 @@ func (s *Service) Status() *sshdata.Status {
 	if !st.Installed {
 		return st
 	}
-	if text, _, err := s.run(`sshd`, `-T`); err == nil && text != `` {
+	if text, err := s.run(`sshd`, `-T`); err == nil && text != `` {
 		// sshd -T 由服务端自校验配置，能成功说明 sshd 可用
 		if st.Port == `` {
 			for _, line := range strings.Split(text, "\n") {
@@ -132,17 +131,17 @@ func (s *Service) Status() *sshdata.Status {
 			}
 		}
 	}
-	if version, _, err := s.run(s.binPath(`sshd`), `-V`); err == nil || version != `` {
+	if version, err := s.run(s.binPath(`sshd`), `-V`); err == nil || version != `` {
 		st.Version = strings.TrimSpace(strings.TrimPrefix(version, `OpenSSH_`))
 	} else {
 		st.Version = strings.TrimSpace(version)
 	}
 	if s.hasSystemd() {
 		unit := st.ServiceName + `.service`
-		if out, _, err := s.run(`systemctl`, `is-active`, unit); err == nil && strings.TrimSpace(out) == `active` {
+		if out, err := s.run(`systemctl`, `is-active`, unit); err == nil && strings.TrimSpace(out) == `active` {
 			st.Running = true
 		}
-		if out, _, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && strings.TrimSpace(out) == `enabled` {
+		if out, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && strings.TrimSpace(out) == `enabled` {
 			st.Enabled = true
 		}
 	}
@@ -162,7 +161,7 @@ func (s *Service) binPath(name string) string {
 
 // firstListenPort 从 sshd -T 结果中读取端口（无 sshd 时的兜底）
 func (s *Service) firstListenPort() string {
-	out, _, err := s.run(s.binPath(`sshd`), `-T`)
+	out, err := s.run(s.binPath(`sshd`), `-T`)
 	if err != nil {
 		return ``
 	}

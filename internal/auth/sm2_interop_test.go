@@ -23,19 +23,19 @@ func TestSM2InteropWithSMCrypto(t *testing.T) {
 	}
 
 	pubHex := MustSM2PublicKeyHex()
-	ip, ua := `203.0.113.10`, `Mozilla/5.0 GoPanel-Interop`
+	ua := `Mozilla/5.0 GoPanel-Interop`
 	password := `Interop@2026!`
 
 	script := fmt.Sprintf(`
 const crypto = require("crypto");
 const { sm2 } = require(%q);
-const ip = %q, ua = %q;
-const envKey = crypto.createHash("md5").update(ip + "|" + ua).digest("hex") + "|" + Math.floor(Date.now()/1000);
+const ua = %q;
+const envKey = crypto.createHash("md5").update(ua).digest("hex") + "|" + Math.floor(Date.now()/1000);
 const payload = Buffer.from(JSON.stringify({p: %q, e: envKey, t: Date.now()}), "utf8").toString("base64");
 const pub = "04" + %q;
 const cipher = sm2.doEncrypt(payload, pub, 1);
 console.log(cipher);
-`, smCrypto, ip, ua, password, pubHex)
+`, smCrypto, ua, password, pubHex)
 
 	out, err := exec.Command(`node`, `-e`, script).Output()
 	if err != nil {
@@ -46,7 +46,7 @@ console.log(cipher);
 		t.Fatalf(`node 未输出密文`)
 	}
 
-	got, err := SM2DecryptPassword(cipherHex, ip, ua, time.Now())
+	got, err := SM2DecryptPassword(cipherHex, ua, time.Now())
 	if err != nil {
 		t.Fatalf(`sm-crypto 密文解密失败: %v`, err)
 	}

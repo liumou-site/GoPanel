@@ -117,8 +117,7 @@ const (
 // 登录时按请求方 UA 重算并校验，配合双重时间窗防止密文跨端重放。
 // 仅绑定 UA 不绑定 IP：NAT 出口轮换 / 双栈切换 / 反代语义变化会让
 // 精确 IP 校验必失配，造成持续性无法登录。
-func SM2EnvKey(ip, userAgent string) string {
-	_ = ip // 兼容既有调用方签名；IP 不再参与指纹
+func SM2EnvKey(userAgent string) string {
 	sum := md5.Sum([]byte(userAgent))
 	return hex.EncodeToString(sum[:]) + sm2EnvKeySep + fmt.Sprintf(`%d`, time.Now().Unix())
 }
@@ -131,7 +130,7 @@ type sm2Payload struct {
 }
 
 // SM2DecryptPassword 解密登录密码并校验环境密钥与时间窗。
-func SM2DecryptPassword(hexCipher, ip, userAgent string, now time.Time) (string, error) {
+func SM2DecryptPassword(hexCipher, userAgent string, now time.Time) (string, error) {
 	priv, err := sm2KeypairErr()
 	if err != nil {
 		return ``, err
@@ -156,10 +155,10 @@ func SM2DecryptPassword(hexCipher, ip, userAgent string, now time.Time) (string,
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return "", fmt.Errorf("载荷解析失败")
 	}
-	// 环境密钥格式为 MD5(IP|UA)|时间戳（与 SM2EnvKey 一致）：
+	// 环境密钥格式为 MD5(UA)|时间戳（与 SM2EnvKey 一致）：
 	// 比对指纹部分，并校验其时间戳与载荷 T 均未过期
 	fp, ts := sm2ParseEnvKey(p.E)
-	if fp != sm2EnvKeyFingerprint(ip, userAgent) {
+	if fp != sm2EnvKeyFingerprint(userAgent) {
 		return "", fmt.Errorf("环境密钥不匹配")
 	}
 	if ts > 0 && sm2Abs(now.Unix()-ts) > int64(sm2EnvKeyTTL.Seconds()) {
@@ -174,9 +173,8 @@ func SM2DecryptPassword(hexCipher, ip, userAgent string, now time.Time) (string,
 	return p.P, nil
 }
 
-// sm2EnvKeyFingerprint 计算环境密钥的 MD5(IP|UA) 部分（不含时间戳）。
-func sm2EnvKeyFingerprint(ip, userAgent string) string {
-	_ = ip // 与 SM2EnvKey 一致：指纹只含 UA
+// sm2EnvKeyFingerprint 计算环境密钥的 MD5(UA) 部分（不含时间戳）。
+func sm2EnvKeyFingerprint(userAgent string) string {
 	sum := md5.Sum([]byte(userAgent))
 	return hex.EncodeToString(sum[:])
 }
@@ -228,23 +226,4 @@ func sm2ParseEnvKey(envKey string) (string, int64) {
 		}
 	}
 	return envKey, 0
-}
-
-// MustSM2PublicKeyHex 测试辅助：获取 SM2 公钥，失败即 panic。
-// 生产路径请用返回 error 的 SM2PublicKeyHex。
-func MustSM2PublicKeyHex() string {
-	pub, err := SM2PublicKeyHex()
-	if err != nil {
-		panic(err)
-	}
-	return pub
-}
-
-// mustSM2Keypair 测试辅助：获取进程内 SM2 私钥，失败即 panic。
-func mustSM2Keypair() *sm2.PrivateKey {
-	priv, err := sm2KeypairErr()
-	if err != nil {
-		panic(err)
-	}
-	return priv
 }
