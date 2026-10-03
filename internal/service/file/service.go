@@ -32,12 +32,19 @@ func New() *Service { return &Service{} }
 const defaultTextMaxBytes = 1 << 20
 
 // Resolve 把相对子路径解析为绝对路径，并保证不越出文件管理根目录。
+//
+// 词法越界（../ 逃逸）由 SafeJoin 拦截；根目录内的符号链接把真实路径引到
+// 边界外的情形由 withinRoot 做二次校验（EvalSymlinks 后比较前缀）。
 func (s *Service) Resolve(sub string) (string, error) {
 	root := Root()
 	if root == `` {
 		return ``, fmt.Errorf(`文件管理根目录不可用`)
 	}
-	return filedata.SafeJoin(filepath.ToSlash(root), sub)
+	abs, err := filedata.SafeJoin(filepath.ToSlash(root), sub)
+	if err != nil {
+		return ``, err
+	}
+	return withinRoot(root, abs)
 }
 
 // Info 返回文件管理根目录信息（供前端展示边界与可用性）。

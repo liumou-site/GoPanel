@@ -66,6 +66,10 @@ type Config struct {
 	Sys Sys `mapstructure:"sys"`
 	// Log 日志配置（目录 / 单文件上限 / 级别；环境变量 GOPANEL_LOG_* 优先）
 	Log LogConfig `mapstructure:"log"`
+	// Terminal 主机终端访问管控配置（[terminal] 段；仅能经 shell 修改）
+	Terminal Terminal `mapstructure:"terminal"`
+	// FileManager 文件管理器边界配置（[filemanager] 段；仅能经 shell 修改）
+	FileManager FileManager `mapstructure:"filemanager"`
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
@@ -85,6 +89,25 @@ type Server struct {
 	// HTTPS 部署（外部反代终止 TLS）时应置 true，避免 Cookie 走明文；
 	// 默认 false（纯 HTTP/内网部署仍可用）。环境变量：GOPANEL_SERVER_COOKIE_SECURE。
 	CookieSecure bool `mapstructure:"cookie_secure"`
+}
+
+// Terminal 主机终端访问管控配置（config.toml [terminal] 段）。
+// 宿主机终端等价 root Shell，准入名单刻意不走数据库 / 网页端：
+// 只能登录宿主机 shell 修改配置文件并重启面板生效，网页端不提供修改入口。
+type Terminal struct {
+	// AllowIPs 允许访问宿主机终端的客户端 IP / CIDR 网段池（支持多个条目）：
+	// 单 IP（192.168.1.10、::1）或网段（10.0.0.0/8、fd00::/8）。
+	// 留空表示未授权任何来源 —— 终端拒绝所有访问（fail-closed）。
+	// 环境变量 GOPANEL_TERMINAL_ALLOW_IPS（逗号分隔）优先。
+	AllowIPs []string `mapstructure:"allow_ips"`
+}
+
+// FileManager 文件管理器边界配置（config.toml [filemanager] 段）。
+type FileManager struct {
+	// Root 文件管理根目录（边界）：所有浏览 / 读写路径都必须落在其下。
+	// 留空默认为 GoPanel 配置目录（config.toml 所在目录）；需要面向整个
+	// 文件系统时显式配置为 "/"。环境变量 GOPANEL_FILE_MANAGER_ROOT 优先。
+	Root string `mapstructure:"root"`
 }
 
 // Sys 系统配置

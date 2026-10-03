@@ -11,6 +11,7 @@ import (
 )
 
 // Extract 解压指定归档到目标目录（target 为空时解压到归档同级同名目录）。
+// 每个条目落盘前经配置文件写保护校验（见 archive_read.go / guard.go）。
 func (s *Service) Extract(relSource, target string) (*filedata.TargetResult, error) {
 	rel := filedata.CleanRel(relSource)
 	if rel == `` {

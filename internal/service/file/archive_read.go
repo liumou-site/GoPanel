@@ -57,6 +57,9 @@ func readZipArchive(archiveAbs, targetAbs string) error {
 		if file.Mode()&os.ModeSymlink != 0 {
 			continue // 跳过符号链接条目
 		}
+		if err := checkProtectedWrite(dest); err != nil {
+			return err
+		}
 		total += int64(file.UncompressedSize64)
 		if total > maxExtractBytes {
 			return fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
@@ -163,6 +166,9 @@ func untarBytes(data []byte, targetAbs string) error {
 			total += header.Size
 			if total > maxExtractBytes {
 				return fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
+			}
+			if err := checkProtectedWrite(dest); err != nil {
+				return err
 			}
 			if err := writeTarEntry(tr, dest, os.FileMode(header.Mode)); err != nil {
 				return err

@@ -12,6 +12,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import "../Bastion/terminal.css";
+import TerminalAccessAlert from "./TerminalAccessAlert";
 
 type TerminalState = "connecting" | "connected" | "closed" | "error";
 
@@ -149,6 +150,9 @@ export default function HostTerminal() {
       </header>
       {state === "error" && errorMsg && (
         <div className="bastion-terminal-error">{errorMsg}</div>
+      )}
+      {state === "error" && (
+        <TerminalAccessAlert style={{ margin: "0 16px 16px" }} />
       )}
       <div ref={containerRef} className="bastion-terminal-body" />
     </div>

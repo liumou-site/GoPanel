@@ -20,7 +20,7 @@ func (s *Service) Chmod(p filedata.ChmodParams) (*filedata.BatchResult, error) {
 	out := &filedata.BatchResult{Succeeded: []string{}, Failed: []string{}}
 	for _, item := range p.Paths {
 		rel := filedata.CleanRel(item)
-		abs, err := s.Resolve(rel)
+		abs, err := s.ResolveForWrite(rel)
 		if err != nil {
 			out.Failed = append(out.Failed, rel+`: `+err.Error())
 			continue

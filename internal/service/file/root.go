@@ -1,9 +1,14 @@
 // root.go 文件管理根目录解析：决定文件管理器可见的「边界」。
 //
-// 运行形态（二进制宿主机安装）：根目录为 `/`（或在配置中收窄）；
-// GOPANEL_FILE_MANAGER_ROOT 指定后优先，用于把面板限制在某一目录内。
+// 优先级（高 → 低）：
+//  1. 环境变量 GOPANEL_FILE_MANAGER_ROOT（运行期显式指定，用于隔离测试等场景）
+//  2. 配置文件 [filemanager] root（启动时经 Configure 注入）
+//  3. 缺省根目录 = GoPanel 配置目录（config.toml 所在目录，启动时经 Configure 注入）：
+//     文件管理默认只能访问面板自身配置目录，不能越界访问其他路径
+//  4. 全部缺省时回退当前工作目录（单元测试形态）
 //
-// 解析出的根目录是**边界**，所有请求路径都必须落在其下（见 Service.Resolve）。
+// 解析出的根目录是**边界**，所有请求路径都必须落在其下（见 Service.Resolve
+// 与 guard.go 的符号链接二次校验）。
 package file
 
 import (
@@ -20,9 +25,18 @@ const (
 )
 
 var (
-	rootOnce sync.Once
-	rootPath string
+	rootOnce       sync.Once
+	rootPath       string
+	configuredRoot string // 配置文件 [filemanager] root（启动时注入，可为空）
+	fallbackRoot   string // 缺省根目录（gopanel 配置目录，启动时注入，可为空）
 )
+
+// Configure 注入配置文件来源的根目录（启动时调用一次，随后 ResetRoot 使其生效）。
+func Configure(explicit, fallback string) {
+	configuredRoot = strings.TrimSpace(explicit)
+	fallbackRoot = strings.TrimSpace(fallback)
+	ResetRoot()
+}
 
 // Root 返回文件管理根目录（进程内解析一次后缓存）。
 func Root() string {
@@ -38,13 +52,18 @@ func ResetRoot() {
 	rootPath = ``
 }
 
-// detectRoot 按优先级解析根目录，返回绝对路径（解析失败回退当前工作目录）。
+// detectRoot 按优先级解析根目录，返回绝对路径。
 func detectRoot() string {
 	if custom := strings.TrimSpace(os.Getenv(EnvRoot)); custom != `` {
 		return absOf(custom)
 	}
-	// 二进制宿主机安装：文件管理面向本机根目录
-	return absOf(`/`)
+	if configuredRoot != `` {
+		return absOf(configuredRoot)
+	}
+	if fallbackRoot != `` {
+		return absOf(fallbackRoot)
+	}
+	return absOf(`.`)
 }
 
 // absOf 转为绝对路径（失败时原样返回，避免把可用路径变成空串）。

@@ -59,6 +59,10 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_LOG_FILE_LEVEL"}, "log.file_level"},
 	{[]string{"GOPANEL_LOG_OUTPUT"}, "log.output"},
 	{[]string{"GOPANEL_LOG_DIR"}, "log.dir"},
+	// 主机终端白名单（逗号分隔多值，viper 解码时按逗号切分为数组）与
+	// 文件管理根目录；两个键都只能在 shell 侧设置，网页端无修改入口
+	{[]string{"GOPANEL_TERMINAL_ALLOW_IPS"}, "terminal.allow_ips"},
+	{[]string{"GOPANEL_FILE_MANAGER_ROOT", "GOPANEL_FILEMANAGER_ROOT"}, "filemanager.root"},
 }
 
 // PoolEnvKeys 连接池与建连重试参数（store 层读取，GOPANEL_ 前缀与裸名成对）。

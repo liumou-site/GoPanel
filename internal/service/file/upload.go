@@ -50,7 +50,8 @@ func (s *Service) Upload(p UploadParams) (string, error) {
 		return ``, fmt.Errorf(`目标目录不存在: %s`, displayPath(dirRel))
 	}
 	rel := filedata.JoinRel(dirRel, strings.TrimSpace(p.Name))
-	abs, err := s.Resolve(rel)
+	// 目标文件命中面板配置文件（含同名上传覆盖 / 分片追加）时拦截
+	abs, err := s.ResolveForWrite(rel)
 	if err != nil {
 		return ``, err
 	}

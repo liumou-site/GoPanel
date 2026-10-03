@@ -19,7 +19,7 @@ func (s *Service) Rename(p filedata.TargetParams) (*filedata.TargetResult, error
 	if rel == `` {
 		return nil, fmt.Errorf(`根目录不能重命名`)
 	}
-	abs, err := s.Resolve(rel)
+	abs, err := s.ResolveForWrite(rel)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +27,7 @@ func (s *Service) Rename(p filedata.TargetParams) (*filedata.TargetResult, error
 		return nil, fmt.Errorf(`路径不存在: %v`, err)
 	}
 	next := filedata.JoinRel(filedata.ParentRel(rel), strings.TrimSpace(p.Name))
-	nextAbs, err := s.Resolve(next)
+	nextAbs, err := s.ResolveForWrite(next)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (s *Service) Delete(paths []string) (*filedata.BatchResult, error) {
 			out.Failed = append(out.Failed, `/: 不允许删除根目录`)
 			continue
 		}
-		abs, err := s.Resolve(rel)
+		abs, err := s.ResolveForWrite(rel)
 		if err != nil {
 			out.Failed = append(out.Failed, rel+`: `+err.Error())
 			continue
@@ -87,7 +87,13 @@ func (s *Service) transfer(p filedata.TransferParams, move bool) (*filedata.Batc
 	out := &filedata.BatchResult{Succeeded: []string{}, Failed: []string{}}
 	for _, item := range p.Paths {
 		srcRel := filedata.CleanRel(item)
-		reason := s.transferOne(srcRel, targetRel, targetAbs, p.Overwrite, move)
+		reason := s.transferOne(transferOneParams{
+			srcRel:    srcRel,
+			targetRel: targetRel,
+			targetAbs: targetAbs,
+			overwrite: p.Overwrite,
+			move:      move,
+		})
 		if reason == `` {
 			out.Succeeded = append(out.Succeeded, srcRel)
 			continue
@@ -97,35 +103,58 @@ func (s *Service) transfer(p filedata.TransferParams, move bool) (*filedata.Batc
 	return out, nil
 }
 
+// transferOneParams 单条目复制 / 移动的传参（函数之间调用使用）。
+type transferOneParams struct {
+	// srcRel 源相对路径
+	srcRel string
+	// targetRel 目标目录相对路径
+	targetRel string
+	// targetAbs 目标目录绝对路径
+	targetAbs string
+	// overwrite 目标已存在时是否覆盖
+	overwrite bool
+	// move true = 移动，false = 复制
+	move bool
+}
+
 // transferOne 处理单个条目，返回空串表示成功。
-func (s *Service) transferOne(srcRel, targetRel, targetAbs string, overwrite, move bool) string {
-	if srcRel == `` {
+func (s *Service) transferOne(p transferOneParams) string {
+	if p.srcRel == `` {
 		return `不允许操作根目录`
 	}
-	if srcRel == targetRel {
+	if p.srcRel == p.targetRel {
 		return `源与目标相同`
 	}
 	// 禁止把目录移动到自身子目录（会造成无限递归）
-	if strings.HasPrefix(targetRel, srcRel+`/`) {
+	if strings.HasPrefix(p.targetRel, p.srcRel+`/`) {
 		return `不能移动或复制到自身的子目录`
 	}
-	srcAbs, err := s.Resolve(srcRel)
+	srcAbs, err := s.Resolve(p.srcRel)
 	if err != nil {
 		return err.Error()
+	}
+	if p.move {
+		if reason := protectedWriteReason(srcAbs); reason != `` {
+			return reason
+		}
 	}
 	if _, err := os.Stat(srcAbs); err != nil {
 		return `源路径不存在`
 	}
-	dstAbs := filepath.Join(targetAbs, filepath.Base(srcAbs))
+	dstAbs := filepath.Join(p.targetAbs, filepath.Base(srcAbs))
+	// 覆盖写 / 移动落点命中配置文件（或其所在目录）时拦截
+	if reason := protectedWriteReason(dstAbs); reason != `` {
+		return reason
+	}
 	if _, err := os.Stat(dstAbs); err == nil {
-		if !overwrite {
+		if !p.overwrite {
 			return `目标已存在（未勾选覆盖）`
 		}
 		if err := os.RemoveAll(dstAbs); err != nil {
 			return err.Error()
 		}
 	}
-	if !move {
+	if !p.move {
 		return copyTree(srcAbs, dstAbs)
 	}
 	if err := os.Rename(srcAbs, dstAbs); err == nil {

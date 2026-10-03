@@ -48,6 +48,26 @@ debug = false         # true 时打印每条 SQL
 [db.options]
 charset = "utf8mb4"
 
+# ---------- 主机终端访问管控 ----------
+[terminal]
+# 允许打开宿主机终端（root Shell）的客户端 IP / 网段池（TOML 数组，支持多个条目）：
+#   - 单 IP：192.168.1.10、::1
+#   - CIDR 网段：10.0.0.0/8、fd00::/8
+# 只有名单内的来源可以打开终端；留空（如下）表示拒绝所有来源（fail-closed）。
+# 白名单只能登录宿主机 shell 修改本文件并重启面板生效 —— 网页端与文件管理
+# 均不可修改本文件。等价环境变量 GOPANEL_TERMINAL_ALLOW_IPS（逗号分隔）。
+# allow_ips = ["192.168.1.10", "10.0.0.0/8"]
+allow_ips = []
+
+# ---------- 文件管理边界 ----------
+[filemanager]
+# 文件管理根目录（边界）：所有浏览 / 读写路径都必须落在该目录内，不能越界
+# 访问（含符号链接逃逸）。留空默认为 GoPanel 配置目录（本文件所在目录）；
+# 需要面向整个文件系统时显式配置为 "/"。
+# 等价环境变量 GOPANEL_FILE_MANAGER_ROOT（优先级更高）。
+# root = "/etc/gopanel"
+root = ""
+
 # ---------- 系统 ----------
 [sys]
 env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_ENV / GOPANEL_SYS_ENV）

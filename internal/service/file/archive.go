@@ -32,7 +32,7 @@ func (s *Service) Compress(p filedata.CompressParams) (*filedata.TargetResult, e
 		return nil, err
 	}
 	archiveRel := filedata.JoinRel(targetRel, ensureArchiveExt(strings.TrimSpace(p.Name), format))
-	archiveAbs, err := s.Resolve(archiveRel)
+	archiveAbs, err := s.ResolveForWrite(archiveRel)
 	if err != nil {
 		return nil, err
 	}

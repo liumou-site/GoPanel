@@ -255,3 +255,19 @@ export interface SSHHostTerminalTicket {
   /** 票据过期时间（Unix 秒级时间戳） */
   expires_at: number;
 }
+
+/** 宿主机终端访问管控信息（GET /ssh/terminal_access） */
+export interface SSHTerminalAccess {
+  /** 当前客户端 IP */
+  client_ip: string;
+  /** 当前 IP 是否在白名单内 */
+  allowed: boolean;
+  /** 不在白名单时的提示 */
+  reason?: string;
+  /** 生效配置文件路径（白名单所在文件） */
+  config_file: string;
+  /** 当前白名单条目（shell 修改后重启生效） */
+  allow_ips: string[];
+  /** 是否已配置白名单（false = 终端拒绝所有访问） */
+  configured: boolean;
+}

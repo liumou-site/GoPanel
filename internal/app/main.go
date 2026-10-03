@@ -192,6 +192,13 @@ func run() int {
 	// 必须先于数据库初始化（db-init.log 首次打开）生效
 	applyLogConfig(cfg.Log)
 
+	// 宿主机终端 IP 白名单与文件管理根目录边界（配置文件驱动，仅 shell 可修改）：
+	// 注入失败（白名单条目非法）直接退出，避免带病运行
+	if err := applyAccessGuards(cfg); err != nil {
+		logger.Error(`访问管控配置非法`, zap.Error(err))
+		return 1
+	}
+
 	// 自检先于「数据库连接」输出：两条自检日志按顺序写进 db-init.log，
 	// 失败时阅读该文件即可看到最终生效的类型 / 主机 / 库名与全部环境变量取值
 	logStartupConfig(cfg)

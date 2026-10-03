@@ -1,7 +1,14 @@
 // validate.go 配置校验与默认值补齐。
 //
-// 职责：类型归一化 → 连接字段兜底 → 端口兜底。不读环境变量（环境变量接线见 bindings.go）。
+// 职责：类型归一化 → 连接字段兜底 → 端口兜底 → 访问管控条目校验。
+// 不读环境变量（环境变量接线见 bindings.go）。
 package config
+
+import (
+	"fmt"
+	"net"
+	"strings"
+)
 
 // Validate 校验关键配置项并补齐可推断的默认值。
 //
@@ -20,6 +27,29 @@ func (c *Config) Validate() error {
 	}
 	if c.DB.DatabaseFile != "" && c.DB.Database == "" {
 		c.DB.Database = c.DB.DatabaseFile
+	}
+	return validateTerminalAllowIPs(c.Terminal.AllowIPs)
+}
+
+// validateTerminalAllowIPs 校验宿主机终端白名单条目（单 IP 或 CIDR 网段）。
+//
+// 白名单只能经 shell 修改配置文件后重启生效，条目非法时直接拒绝启动
+// （fail-fast）：带病运行会把「写错一条网段」放大成「整份白名单失效」。
+func validateTerminalAllowIPs(entries []string) error {
+	for _, item := range entries {
+		entry := strings.TrimSpace(item)
+		if entry == "" {
+			return fmt.Errorf("terminal.allow_ips 存在空条目，请删除多余逗号或补全 IP / 网段")
+		}
+		if strings.Contains(entry, "/") {
+			if _, _, err := net.ParseCIDR(entry); err != nil {
+				return fmt.Errorf("terminal.allow_ips 条目 %q 不是合法网段（CIDR 写法，如 10.0.0.0/8）", item)
+			}
+			continue
+		}
+		if net.ParseIP(entry) == nil {
+			return fmt.Errorf("terminal.allow_ips 条目 %q 不是合法 IP 或网段（CIDR）", item)
+		}
 	}
 	return nil
 }

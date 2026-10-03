@@ -29,6 +29,7 @@ import type {
   SSHHostTerminalTicket,
   SSHRootLogin,
   SSHStatusResult,
+  SSHTerminalAccess,
   SSHWhitelist,
   SSHWhitelistMode,
 } from "@/types/ssh/response";
@@ -230,5 +231,13 @@ export function createHostTerminalTicket() {
   return request<SSHHostTerminalTicket>({
     url: "/ssh/terminal_ticket",
     method: "POST",
+  });
+}
+
+/** 查询宿主机终端访问管控信息（当前 IP 准入状态与 [terminal] allow_ips 生效名单） */
+export function fetchTerminalAccess() {
+  return request<SSHTerminalAccess>({
+    url: "/ssh/terminal_access",
+    method: "GET",
   });
 }

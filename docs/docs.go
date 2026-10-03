@@ -8275,7 +8275,7 @@ const docTemplate = `{
         },
         "/ssh/terminal": {
             "get": {
-                "description": "通过一次性票据建立 WebSocket 通道并桥接本机 PTY Shell（不依赖 SSH 服务）",
+                "description": "通过一次性票据建立 WebSocket 通道并桥接本机 PTY Shell（不依赖 SSH 服务；来源 IP 须在白名单内）",
                 "tags": [
                     "ssh"
                 ],
@@ -8307,13 +8307,39 @@ const docTemplate = `{
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    "403": {
+                        "description": "来源 IP 不在终端白名单内",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/ssh/terminal_access": {
+            "get": {
+                "description": "返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（终端页说明展示；白名单仅能经 shell 修改）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "宿主机终端访问白名单信息",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
                     }
                 }
             }
         },
         "/ssh/terminal_ticket": {
             "post": {
-                "description": "签发一次性 WebSocket 终端票据（60 秒有效；仅 Linux root 宿主机安装可用）",
+                "description": "签发一次性 WebSocket 终端票据（60 秒有效；仅 Linux root 宿主机安装可用；来源 IP 须在 [terminal] allow_ips 白名单内）",
                 "produces": [
                     "application/json"
                 ],
@@ -8330,6 +8356,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "当前环境不支持",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "403": {
+                        "description": "来源 IP 不在终端白名单内",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }

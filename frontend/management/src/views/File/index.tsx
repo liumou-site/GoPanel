@@ -22,6 +22,7 @@ import Dialogs from "./Dialogs";
 import { useFileDialogs } from "./dialog_state";
 import FileTable from "./components/FileTable";
 import FileToolbar from "./components/FileToolbar";
+import BoundaryAlert from "./components/BoundaryAlert";
 import PathBar from "./components/PathBar";
 import { buildDirOptions } from "./tree";
 import type { FileEntry } from "@/types/file";
@@ -148,6 +149,7 @@ export default function ManagerFile() {
   return (
     <div>
       <PageTitle title="文件管理" />
+      <BoundaryAlert />
       <Card
         size="small"
         title={

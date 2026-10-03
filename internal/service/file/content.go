@@ -57,7 +57,7 @@ func (s *Service) Read(p filedata.ReadParams) (*filedata.FileContentView, error)
 
 // Write 保存文本文件内容（文件不存在时创建，父目录需存在）。
 func (s *Service) Write(p filedata.WriteParams) (*filedata.TargetResult, error) {
-	abs, err := s.Resolve(p.Path)
+	abs, err := s.ResolveForWrite(p.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (s *Service) Write(p filedata.WriteParams) (*filedata.TargetResult, error) 
 
 // Mkdir 新建目录（父目录必须已存在）。
 func (s *Service) Mkdir(rel string) (*filedata.TargetResult, error) {
-	abs, err := s.Resolve(rel)
+	abs, err := s.ResolveForWrite(rel)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func (s *Service) Mkdir(rel string) (*filedata.TargetResult, error) {
 
 // Create 新建空文件（内容为空，已存在时报错）。
 func (s *Service) Create(rel string) (*filedata.TargetResult, error) {
-	abs, err := s.Resolve(rel)
+	abs, err := s.ResolveForWrite(rel)
 	if err != nil {
 		return nil, err
 	}
