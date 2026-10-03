@@ -111,7 +111,9 @@ sh scripts/cnb/dev-binary-build.sh       # 前端构建 → 交叉编译出 GoPa
 本地开发与宿主机部署零前置条件。
 
 SQLite 走纯 Go 驱动（`github.com/glebarez/sqlite`，不依赖 CGO），
-源码构建无需 `-tags db_sqlite`；官方镜像仍带该标签仅为兼容历史构建脚本。
+源码构建**不需要任何构建 tag**（全仓 grep 不到 `//go:build db_sqlite`）；
+CI 二进制构建原先默认带 `-tags db_sqlite`，该空开关已于 2026-10-03 移除
+（ISSUE #3：它换不来任何构建差异，却让「依赖预取」与「编译」的模块图不一致）。
 
 ### 完整文档
 
@@ -204,8 +206,8 @@ SQLite 走纯 Go 驱动（`github.com/glebarez/sqlite`，不依赖 CGO），
 	go build -o GoPanel ./.
 	```
 
-	CI 二进制构建（`scripts/cnb/build-binaries.sh`）仍带 `-tags db_sqlite`，
-	仅为兼容历史构建脚本，不影响源码构建的使用。
+	CI 二进制构建（`scripts/cnb/build-binaries.sh`）与源码构建口径一致，
+	不带任何构建 tag（原默认的 `db_sqlite` 是空开关，已于 2026-10-03 移除）。
 
 ## 前端架构（React SPA）
 

@@ -416,6 +416,51 @@ if grep -v '^[[:space:]]*#' scripts/cnb/build-binaries.sh | grep -qE 'go mod dow
 else
 	ok "build-binaries.sh 的 go mod download 未带 -mod（Go 1.26 兼容）"
 fi
+
+# ---- C.3 「依赖预取 = 编译口径」（2026-10-03，ISSUE #3 二轮）----
+#  用户观察：③「后端依赖安装」已单独跑过 go mod download，④「后端编译」日志里
+#  又出现一轮下载。根因是**两侧模块图口径不一致**：
+#    · 预取用本机 GOOS/GOARCH，编译用 linux/amd64|arm64|arm（节点是 arm64，
+#      amd64 与 arm/v7 两套配置从没被喂过）；
+#    · 编译带 -tags（当时默认 db_sqlite）、预取不带 → 模块集不同。
+#  下面的断言把「③ 的作用域必须覆盖 ④ 的全部构建配置」钉住，
+#  防止有人把它退回「裸跑一次 go mod download」——那会让 ① 的耗时白花、
+#  ④ 再走一次网络，且**不会有任何报错**（静默的性能回归）。
+if [ -f "$BB" ]; then
+	for pat in 'TARGET_PLATFORMS' 'prefetch_platforms' 'GOARM='; do
+		if grep -q -- "$pat" "$BB"; then
+			ok "build-binaries.sh 具备按目标平台预取的要素：$pat（ISSUE #3 二轮）"
+		else
+			bad "build-binaries.sh 缺少按目标平台预取的要素：$pat —— 依赖预取会回到「只喂本机平台」，编译阶段再次联网补下载"
+		fi
+	done
+	# 预取必须真的把 GOOS/GOARCH 传给 go mod download（而不是只定义了个变量没人用）
+	if grep -v '^[[:space:]]*#' "$BB" | grep -qE 'GOOS="\$_ed_os" GOARCH="\$_ed_arch"'; then
+		ok "build-binaries.sh 的依赖预取按平台逐套设 GOOS/GOARCH（与编译同源）"
+	else
+		bad "build-binaries.sh 的依赖预取未按平台设置 GOOS/GOARCH —— 模块图与编译不一致，④ 会再次下载"
+	fi
+	# 预取的 tag 必须与编译的 tag 同源（同一个 GO_BUILD_TAGS 变量）
+	if grep -q 'mod_download_flags' "$BB" && grep -q 'GO_BUILD_TAGS' "$BB"; then
+		ok "build-binaries.sh 的依赖预取复用 GO_BUILD_TAGS（两侧 tag 同源）"
+	else
+		bad "build-binaries.sh 的依赖预取未复用 GO_BUILD_TAGS —— tag 不一致会让模块集不同（ISSUE #3 二轮）"
+	fi
+	# 空 tag：全仓无 //go:build db_sqlite 时不得再把 db_sqlite 当默认值
+	if grep -rq --include='*.go' -- 'go:build db_sqlite' . 2>/dev/null; then
+		ok "源码中存在 //go:build db_sqlite（该 tag 是有效开关，保留默认值合理）"
+	elif grep -qE '^GO_BUILD_TAGS="\$\{GO_BUILD_TAGS:-db_sqlite\}"' "$BB"; then
+		bad "build-binaries.sh 仍把 db_sqlite 当默认 tag —— 全仓无 //go:build db_sqlite，它换不来任何构建差异，只制造「预取/编译作用域不一致」（ISSUE #3）"
+	else
+		ok "build-binaries.sh 不再默认 db_sqlite（空开关已移除，ISSUE #3）"
+	fi
+	# GOMODCACHE 必须与 GOPATH 一起透传进容器（否则 host / docker 两份缓存永不互见）
+	if grep -q '\-e GOMODCACHE=' "$BB"; then
+		ok "build-binaries.sh 容器模式透传 GOMODCACHE（host/docker 缓存同源，ISSUE #3）"
+	else
+		bad "build-binaries.sh 未透传 GOMODCACHE —— 容器内会退回容器临时层，与 host 模式的缓存永不互见"
+	fi
+fi
 if [ -f scripts/cnb/frontend-install.sh ]; then
 	ok "存在 scripts/cnb/frontend-install.sh（前端依赖安装独立入口，ISSUE #3）"
 	for pat in 'sha256sum' '.lock-hash' 'npm ci' 'DOCKER_BIN'; do

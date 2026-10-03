@@ -52,7 +52,11 @@
 #    BUILD_DATE           构建时间（ISO8601，缺省取当前 UTC）
 #    GIT_COMMIT           提交哈希（缺省取 CNB_COMMIT / git rev-parse）
 #    BINARY_DIST          产物目录（默认 dist/）
-#    GO_BUILD_TAGS        编译 tag（默认 db_sqlite）
+#    GO_BUILD_TAGS        编译 tag（**默认空**：全仓无 `//go:build db_sqlite`，
+#                         该 tag 是历史遗留的空开关；见变量处注释）
+#    TARGET_PLATFORMS     交叉编译目标平台（默认 "amd64 arm64 arm:7"，
+#                         依赖预取与编译**同源**，改一处即两侧同步）
+#    GOMODCACHE_DIR       两种模式统一的模块缓存目录（默认 <工作区>/.build-cache/gopath/pkg/mod）
 #    BINARY_MODE          强制工具链模式：host | docker（缺省自动判定）
 #
 #  ── 拆步开关（ISSUE #3：让「依赖安装 / 编译」在流水线里各自计时）────
@@ -64,7 +68,11 @@
 #                              go:embed 的嵌入目标，所以「跳过前端」=「复用已有页面」，
 #                              后端该编还是得编）。dev 线第 ② 步要的是「只编前端」，
 #                              靠的是下面的 BINARY_SKIP_BACKEND，不要用这个开关去凑。
-#    · BINARY_SKIP_DEPS=1      跳过 Go 依赖下载（依赖已由前一步下好）
+#    · BINARY_SKIP_DEPS=1      跳过 Go 依赖下载（依赖已由前一步**按同一口径**
+#                              —— 同样的 TARGET_PLATFORMS × GO_BUILD_TAGS —— 下好）。
+#                              ⚠️ 这条的成立前提是两侧作用域一致：预取按目标平台逐套
+#                              GOOS/GOARCH 铺过、tag 也一致。若只裸跑一次
+#                              `go mod download`，编译阶段仍会补下载（ISSUE #3 二轮）。
 #    · BINARY_SKIP_BACKEND=1   只做前端那一段，**不碰 Go**（不下载、不编译、不清 dist/）。
 #                              dev 线第 ② 步（前端编译）用；
 #    · BINARY_SKIP_COMPILE=1   只下 Go 依赖、不编译、不产出 dist/（＝「后端依赖安装」）。
@@ -127,7 +135,18 @@ if [ -z "$BUILD_CHANNEL" ]; then
 		*) BUILD_CHANNEL="stable" ;;
 	esac
 fi
-GO_BUILD_TAGS="${GO_BUILD_TAGS:-db_sqlite}"
+# 编译 tag（ISSUE #3）：**缺省为空** —— 全仓 grep 不到任何 `//go:build db_sqlite`，
+# 这个 tag 换不来任何构建差异（历史遗留的空开关）。留着它只有一个副作用：
+# 「依赖预取」与「编译」的 tag 不一致会让两侧的模块图不同 → 编译时再去补下载。
+# 需要历史口径时显式传：`GO_BUILD_TAGS=db_sqlite bash scripts/cnb/build-binaries.sh`。
+GO_BUILD_TAGS="${GO_BUILD_TAGS:-}"
+
+# 交叉编译的目标平台（ISSUE #3）：**唯一定义**，依赖预取与编译都从这里取。
+# ⚠️ 两处必须同源：预取的模块图 = 编译要用的模块图，否则「后端依赖安装」白做，
+#    编译阶段会再走一次网络（ISSUE #3 用户观察到的「又下了一遍」根因）。
+# 格式：<GOARCH>[:<GOARM>]，与 build_one 的调用一一对应。
+# 本机原生平台只是**附加**项，不放进这里 —— 见 ensure_go_mod_deps 的说明。
+TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64 arm:7}"
 
 MODULE="cnb.cool/liumou.site/GoPanel"
 # ldflags：版本 / 提交 / 时间 / 构建日期 / 发行包（与镜像内编译同口径）。
@@ -202,6 +221,22 @@ CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 GO_TMP_DIR="${GO_TMP_DIR:-$ROOT_DIR/.build-cache/gotmp}"
 GO_CACHE_DIR="${GO_CACHE_DIR:-$ROOT_DIR/.build-cache/gocache}"
 GO_PATH_DIR="${GO_PATH_DIR:-$ROOT_DIR/.build-cache/gopath}"
+# 模块缓存（ISSUE #3：host 与 docker 两种模式**必须同一个位置**）。
+#   · 历史：docker_env 只透传 GOPATH，而 mirror-env.sh 在宿主机 shell 里把
+#     GOMODCACHE 设成 \$HOME/go/pkg/mod。容器模式下两边恰好都落到
+#     \$GOPATH/pkg/mod（因为容器里没传 GOMODCACHE），所以「看着没事」；
+#     但 host 模式（本地 / 节点自带 go）用的是 \$HOME/go/pkg/mod，
+#     于是**本地跑的缓存与节点跑的缓存永远是两份**，
+#     「本地先下好、节点复用」这件事从来没发生过。
+#   · 现在两个模式统一取同一个值：默认落在工作区 .build-cache/gopath/pkg/mod，
+#     自托管节点上跨构建持久（与 GOCACHE 同源思路），
+#     本地与节点只要工作区路径一致就能互相复用。
+#  ⚠️ 容器里必须**显式 -e GOMODCACHE**：容器 POSIX 下 \$HOME 是 /tmp，
+#     不传就等于把缓存放回容器内临时层，构建完即丢。
+GOMODCACHE_DIR="${GOMODCACHE_DIR:-$GO_PATH_DIR/pkg/mod}"
+if [ -z "${GOMODCACHE:-}" ] || [ "$MODE" = "docker" ]; then
+	export GOMODCACHE="$GOMODCACHE_DIR"
+fi
 
 # 统一的容器入口：docker_env <image> <workdir-in-container> <cmd...>
 # 通过 sh -c 组合（容器内 alpine sh），环境变量在此注入（国内源）。
@@ -214,6 +249,7 @@ docker_env() {
 		-e HOME=/tmp \
 		-e GOCACHE="$GO_CACHE_DIR" \
 		-e GOPATH="$GO_PATH_DIR" \
+		-e GOMODCACHE="$GOMODCACHE" \
 		-e GOTMPDIR="$GO_TMP_DIR" \
 		-e GOPROXY="${GOPROXY:-${GOPROXY_MIRROR:-https://goproxy.cn,direct}}" \
 		-e GOSUMDB="${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.google.cn}}" \
@@ -229,35 +265,100 @@ docker_env() {
 
 # 确保上面那几个 go 目录在容器里存在（幂等）。
 # 用法：容器内命令前拼 `$ensure_go_dirs_cmd; <真正的命令>`。
-ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR'"
+ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMODCACHE'"
 
 # 容器内的 apk 源替换（幂等；只对 alpine 系镜像有意义）
 apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; then sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi'
 
 # ------------------------------------------------------------
 # Go 模块依赖下载（**独立一步**：ISSUE #3 要求「后端依赖安装」单独可见）
-#   · **必须放在清理 dist/ 之前**：它与「编译」是同一 stage 里的两件事，
-#     而且 dev 线第 ④ 步（BINARY_SKIP_DEPS=1）进来时绝不能把上一步的 dist/ 清掉；
-#   · **部署口径下这一步是「可观测性优先」而非「性能必需」**：host 模式（本地 /
-#     节点自带 go）下 GOMODCACHE 由 mirror-env.sh 设到 \$HOME/go/pkg/mod，这一遍
-#     下载与随后的编译**共用同一缓存**，是实打实的提速；容器模式下编译在
-#     golang 容器里自己下载（GOPATH=工作区内 .build-cache/gopath，容器间持久，
-#     见 docker_env 的 -e），故本步更多是「让依赖安装的耗时/失败单独可见」；
+#
+#  ── 为什么要按「目标平台 × 构建 tag」预取（ISSUE #3 二轮修复）────
+#  用户观察：③「后端依赖安装」已经单独下了依赖，④「后端编译」的日志里
+#  又出现一轮下载。根因**不是**有人把 go mod download 跑了两遍，而是
+#  **两侧的模块图口径不一致**：
+#    · Go 按「构建配置」解析模块图。裸跑 `go mod download` 默认用**本机**
+#      GOOS/GOARCH（节点是 linux/arm64），而编译用 GOOS=linux GOARCH=amd64 /
+#      arm64 / arm —— amd64 与 arm/v7 这两套配置从没被喂过；
+#    · 带 `-tags` 编译、预取不带 tags 时，被 tag 关掉的包的依赖不在预取
+#      的模块集里。
+#  本仓库 `modernc.org/sqlite` / `github.com/mattn/go-sqlite3` 这类依赖含大量
+#  per-arch 文件，换 arch 就要补下载 —— 于是 ④ 里出现「又下了一遍」。
+#  修法（推荐方案，ISSUE #3）：**让 ③ 的作用域覆盖 ④ 的全部构建配置**，
+#  用与编译**同源的** TARGET_PLATFORMS 逐平台预取：
+#    · `GOOS=… GOARCH=… GOARM=… go mod download`，三平台各一次，
+#      模块图与编译完全同源（比 `go mod download all` 精准，不多拉无关模块）；
+#    · tag 由同一个 GO_BUILD_TAGS 提供，两侧不可能漂移。
+#  ⚠️ 本机原生平台也跑一遍：`go build` 的构建列表里含**本机**目标（toolchain
+#     自身、go:embed 相关的宿主平台解析），漏掉它会留下一小撮「编译时才下」。
+#
+#  其他口径（别改）：
+#   · **必须放在清理 dist/ 之前**：dev 线第 ④ 步（BINARY_SKIP_DEPS=1）进来时
+#     绝不能把上一步的 dist/ 清掉；
 #   · **不要给 `go mod download` 加 `-mod`**：`-mod` 是 build/list 系的 flag，
 #     Go 1.26 的 `go mod download` 不认它（实测 `flag provided but not defined: -mod`，
 #     返回码 2）—— 依赖缺项时返回码非 0，由 set -e 如实暴露即可。
 # ------------------------------------------------------------
+
+# 把 TARGET_PLATFORMS（"amd64 arm64 arm:7"）转成 `GOOS/GOARCH[/GOARM]` 列表。
+# 末尾**追加本机原生平台**（去重）：编译的构建列表包含宿主平台，预取必须覆盖。
+prefetch_platforms() {
+	_pf_native="$(go env GOOS 2>/dev/null || echo linux)/$(go env GOARCH 2>/dev/null || echo arm64)"
+	_pf_out=""
+	for _pf in $TARGET_PLATFORMS; do
+		_pf_arch="${_pf%%:*}"
+		_pf_arm=""
+		case "$_pf" in *:*) _pf_arm="${_pf#*:}" ;; esac
+		_pf_item="linux/$_pf_arch"
+		[ -n "$_pf_arm" ] && _pf_item="$_pf_item/$_pf_arm"
+		case " $_pf_out " in *" $_pf_item "*) ;; *) _pf_out="${_pf_out:+$_pf_out }$_pf_item" ;; esac
+	done
+	case " $_pf_out " in *" $_pf_native "*) ;; *) _pf_out="${_pf_out:+$_pf_out }$_pf_native" ;; esac
+	printf '%s\n' "$_pf_out"
+}
+
+# `go mod download` 的可选 flag（-tags 只影响模块图裁剪，不会改变产物）
+mod_download_flags() {
+	# shellcheck disable=SC2086
+	printf '%s' "${GO_BUILD_TAGS:+-tags=$GO_BUILD_TAGS}"
+}
+
+# 容器内的预取命令：逐平台 GOOS/GOARCH[/GOARM] 跑 go mod download
+prefetch_cmd_container() {
+	_pc_cmd=""
+	for _pc_pf in $1; do
+		_pc_os="${_pc_pf%%/*}"
+		_pc_rest="${_pc_pf#*/}"
+		_pc_arch="${_pc_rest%%/*}"
+		_pc_arm=""
+		case "$_pc_rest" in */*) _pc_arm="${_pc_rest#*/}" ;; esac
+		_pc_cmd="$_pc_cmd GOOS='$_pc_os' GOARCH='$_pc_arch' GOARM='$_pc_arm' go mod download $2;"
+	done
+	printf '%s' "$_pc_cmd"
+}
+
 ensure_go_mod_deps() {
 	if [ "${BINARY_SKIP_DEPS:-0}" = "1" ]; then
-		log "跳过 Go 依赖下载（BINARY_SKIP_DEPS=1，依赖已由前一步装好）"
+		log "跳过 Go 依赖下载（BINARY_SKIP_DEPS=1，依赖已由前一步按同一口径装好）"
 		return 0
 	fi
-	log "下载 Go 依赖（go mod download → .build-cache/gopath）"
+	_ed_platforms="$(prefetch_platforms)"
+	_ed_flags="$(mod_download_flags)"
+	log "下载 Go 依赖（覆盖编译的全部构建配置：平台 [$_ed_platforms] tag [${GO_BUILD_TAGS:-无}]）"
 	if [ "$MODE" = "host" ]; then
-		go mod download
+		for _ed_pf in $_ed_platforms; do
+			_ed_os="${_ed_pf%%/*}"
+			_ed_rest="${_ed_pf#*/}"
+			_ed_arch="${_ed_rest%%/*}"
+			_ed_arm=""
+			case "$_ed_rest" in */*) _ed_arm="${_ed_rest#*/}" ;; esac
+			# shellcheck disable=SC2086
+			CGO_ENABLED=0 GOOS="$_ed_os" GOARCH="$_ed_arch" GOARM="$_ed_arm" \
+				go mod download $_ed_flags
+		done
 	else
 		docker_env "$GOLANG_IMAGE" /src \
-			sh -c "$apk_mirror_cmd; $ensure_go_dirs_cmd; go mod download"
+			sh -c "$apk_mirror_cmd; $ensure_go_dirs_cmd; $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags")"
 	fi
 }
 
