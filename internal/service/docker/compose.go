@@ -9,6 +9,7 @@ import (
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 )
@@ -24,6 +25,7 @@ type ComposeItem struct {
 	RunningCount   int      `json:"running_count"`   // 运行中容器数
 	ConfigFiles    []string `json:"config_files"`    // compose 配置文件路径列表
 	Services       []string `json:"services"`        // 包含的服务名列表
+	CreatedAt      int64    `json:"created_at"`      // 项目内最新容器的创建时间（Unix 秒；列表按此倒序）
 }
 
 // ListComposeProjects 按 compose label 分组列出所有编排项目。
@@ -39,27 +41,37 @@ func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
 		logger.Error(`查询容器列表失败`, zap.Error(err))
 		return nil, err
 	}
+	return accumulateComposeProjects(containers.Items), nil
+}
 
+// accumulateComposeProjects 按 compose label 把容器聚合成编排项目概览：
+// 项目 CreatedAt 取组内容器创建时间的最大值，输出按其倒序（最近更新 /
+// 重建过容器的项目排前面），时间相同的按项目名稳定排序。纯函数便于单测。
+func accumulateComposeProjects(items []container.Summary) []ComposeItem {
 	type accum struct {
-		item    ComposeItem         // 聚合中的项目概览
-		configs map[string]struct{} // 配置文件去重集合
+		item     ComposeItem         // 聚合中的项目概览
+		configs  map[string]struct{} // 配置文件去重集合
+		services map[string]struct{} // 服务名去重集合（重建容器可能同名多实例）
 	}
 	groups := map[string]*accum{}
-	for _, c := range containers.Items {
+	for _, c := range items {
 		project, ok := c.Labels[composeLabelProject]
 		if !ok || project == `` {
 			continue
 		}
 		g, exists := groups[project]
 		if !exists {
-			g = &accum{item: ComposeItem{Name: project}, configs: map[string]struct{}{}}
+			g = &accum{item: ComposeItem{Name: project}, configs: map[string]struct{}{}, services: map[string]struct{}{}}
 			groups[project] = g
 		}
 		g.item.ContainerCount++
+		if c.Created > g.item.CreatedAt {
+			g.item.CreatedAt = c.Created
+		}
 		if c.State == `running` {
 			g.item.RunningCount++
 		}
-		if cfg := c.Labels[`com.docker.compose.project.config_files`]; cfg != `` {
+		if cfg := c.Labels[composeLabelConfigFiles]; cfg != `` {
 			for _, f := range strings.Split(cfg, `,`) {
 				f = strings.TrimSpace(f)
 				if f != `` {
@@ -67,8 +79,11 @@ func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
 				}
 			}
 		}
-		if svc := c.Labels[`com.docker.compose.service`]; svc != `` {
-			g.item.Services = append(g.item.Services, svc)
+		if svc := c.Labels[composeLabelService]; svc != `` {
+			if _, dup := g.services[svc]; !dup {
+				g.services[svc] = struct{}{}
+				g.item.Services = append(g.item.Services, svc)
+			}
 		}
 	}
 
@@ -90,8 +105,15 @@ func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
 		sort.Strings(g.item.Services)
 		out = append(out, g.item)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out, nil
+	// 按项目内最新容器的创建时间倒序：最近更新（创建/重建过容器）的项目排在
+	// 前面；时间相同的按项目名稳定排序
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CreatedAt != out[j].CreatedAt {
+			return out[i].CreatedAt > out[j].CreatedAt
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }
 
 // ComposeProjectContainers 编排项目下的容器摘要。

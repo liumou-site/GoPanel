@@ -17,6 +17,7 @@ import {
   getDockerComposeProjects,
 } from "@/api/docker_compose";
 import type { DockerComposeItem } from "@/types/docker/response";
+import { formatRelativeTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
 import ComposeContainers from "./ComposeContainers";
 import ComposeDirDrawer from "./ComposeDirDrawer";
@@ -119,6 +120,8 @@ export default function ComposeTab() {
               <div style={{ fontWeight: 600, marginBottom: 4 }}>{p.name}</div>
               <div style={{ fontSize: 12, color: "var(--motrix-text-muted)" }}>
                 {p.running_count}/{p.container_count} 容器
+                {p.created_at > 0 &&
+                  ` · 更新于 ${formatRelativeTime(p.created_at)}`}
               </div>
               <Tag color={meta.color} style={{ marginTop: 6 }}>
                 {meta.label}（{p.running_count}/{p.container_count}）

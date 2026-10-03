@@ -121,6 +121,8 @@ export interface DockerComposeItem {
   config_files: string[];
   /** 下行数据：服务名列表 */
   services: string[];
+  /** 下行数据：项目内最新容器的创建时间（Unix 秒；列表按此倒序） */
+  created_at: number;
 }
 
 /** 容器资源使用率（百分比） */
