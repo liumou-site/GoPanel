@@ -64,7 +64,7 @@ export default function InstallComposeStep({
         showIcon
         style={{ marginBottom: 12 }}
         message="安装时按统一规范落盘：compose.yaml + 明文 .env"
-        description={`编排文件采用「变量覆盖默认值」写法（如 ${"${HTTP_PORT:-默认值}"}）：docker compose 启动时读取同目录 ${envFile || ".env"} 完成插值，安装后在 ${envFile || ".env"} 修改同名键即可覆盖默认值（改配置无需重装）；.env 缺失的键回退编排内嵌默认值。`}
+        description={`编排文件保留 ${"${VAR}"} 变量占位，您填写的实际值只写入同目录 ${envFile || ".env"}：docker compose 启动时自动读取 .env 完成插值，安装后修改 ${envFile || ".env"} 同名键即覆盖生效（改配置无需重装）；.env 缺失的键插值为空字符串。`}
       />
       {envContent ? (
         <Collapse

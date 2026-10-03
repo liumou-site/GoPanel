@@ -11,8 +11,9 @@ import (
 type ComposeSaveRequest struct {
 	Name    string `json:"name"`    // 编排项目名（唯一标识）
 	Content string `json:"content"` // compose YAML 文件完整内容
-	// Force 强制拉取新镜像并重建容器（无论配置是否有修改，保存后执行
-	// docker compose up -d --force-recreate --pull always 更新服务）。
+	// Force 强制拉取新镜像并重建容器：创建任务中心后台任务（逐镜像拉取 +
+	// docker compose up -d --force-recreate），立即返回 task_id 供前端
+	// 弹窗与任务中心轮询实时进度。
 	Force bool `json:"force"`
 }
 
@@ -22,11 +23,11 @@ type ComposeEnvSaveRequest struct {
 	Content string `json:"content"` // .env 文件文本内容（KEY=VALUE 格式，# 注释保留）
 }
 
-// ComposeSave 保存编排文件（YAML 校验通过后写回宿主机配置路径；
-// force 为 true 时额外执行 compose up --force-recreate --pull always 更新服务）。
+// ComposeSave 保存编排文件（YAML 校验通过后写回宿主机配置路径）。
+// force=true 时创建「更新编排」后台任务：逐镜像拉取进度可实时查看。
 //
 // @Summary 保存编排文件
-// @Description 校验并保存编排项目的 compose YAML 文件内容；force=true 时强制拉取新镜像并重建容器
+// @Description 校验并保存编排项目的 compose YAML 文件内容；force=true 时创建后台更新任务并返回 task_id
 // @Tags docker
 // @Produce json
 // @Param body body ComposeSaveRequest true "项目名与文件内容"
@@ -38,7 +39,17 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
-	view, err := h.svc.SaveComposeFile(req.Name, req.Content, req.Force)
+	if req.Force {
+		// 强制拉取更新：创建后台任务立即返回任务 ID（弹窗 / 任务中心轮询进度）
+		view, _, err := h.svc.SaveComposeFileTask(req.Name, req.Content)
+		if err != nil {
+			response.ServerError(c, "创建编排更新任务失败: "+err.Error())
+			return
+		}
+		response.OK(c, view)
+		return
+	}
+	view, err := h.svc.SaveComposeFile(req.Name, req.Content)
 	if err != nil {
 		response.ServerError(c, "保存编排文件失败: "+err.Error())
 		return

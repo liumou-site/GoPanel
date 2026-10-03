@@ -51,3 +51,13 @@ export interface StoreMountInput {
   /** 属组：数字 gid 或英文组名（空 = 缺省取 uid） */
   gid: string;
 }
+
+/** 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：按应用 [[ports]] 声明渲染 */
+export interface StoreApplyPortInput {
+  /** 宿主机端口（支持 ${VAR} 安装参数占位，如 ${HTTP_PORT}） */
+  host: string;
+  /** 协议 tcp / udp（空 = tcp） */
+  protocol: string;
+  /** 是否同步在系统防火墙放行该端口 */
+  open_firewall: boolean;
+}

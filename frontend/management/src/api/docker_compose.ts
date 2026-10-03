@@ -115,6 +115,8 @@ export interface DockerComposeFile {
   config_file: string;
   /** 下行数据：YAML 文件内容 */
   content: string;
+  /** 下行数据：force=true 时创建的后台更新任务 ID（弹窗 / 任务中心轮询进度用） */
+  task_id?: string;
 }
 
 export function getDockerComposeFile(name: string) {

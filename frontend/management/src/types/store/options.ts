@@ -74,6 +74,22 @@ export interface StorePort {
   type?: "http" | "https" | "tcp" | "udp";
 }
 
+/** 应用声明的特殊权限（app.toml 的 [permissions] 段）：安装向导展示风险提示并要求确认。
+ *  仅声明用途清单，实际能力由 compose 模板编写；ipam-go 等授权型应用需要 host 网络
+ *  读取宿主机网卡 / 机器标识、NET_RAW/NET_ADMIN 做 ARP 扫描、系统文件只读挂载。 */
+export interface StoreAppPermissions {
+  /** 使用 host 网络模式（端口直接监听宿主机，无端口映射语义） */
+  host_network: boolean;
+  /** 特权容器（privileged: true） */
+  privileged: boolean;
+  /** 附加内核能力（NET_RAW / NET_ADMIN 等） */
+  cap_add: string[];
+  /** 只读挂载的宿主机系统文件（如 /etc/machine-id、/sys/class/dmi/id/product_uuid） */
+  system_files: string[];
+  /** 权限用途说明（展示给用户） */
+  description: string;
+}
+
 /** 版本类型（渠道）定义：应用可声明多个渠道，安装时选择 */
 export interface StoreChannel {
   /** 渠道名（stable / beta / dev） */

@@ -196,22 +196,28 @@ type StoreApplyForm struct {
 	// Mounts 挂载配置：宿主机路径以 spec 默认值回填、允许修改；容器路径只读；支持新增
 	// 额外挂载并设置属主 / 属组（面板创建目录并 chown，创建目录使用 mkdir -p 语义）
 	Mounts []StoreApplyMount `json:"mounts"`
+	// Ports 安装端口与防火墙开放选项（按应用 [[ports]] 声明渲染，逐行选择是否放行）
+	Ports []StoreApplyPort `json:"ports"`
+	// PermissionsConfirmed 用户是否已确认应用声明的特殊权限（存在 [permissions] 声明时必填 true）
+	PermissionsConfirmed bool `json:"permissions_confirmed"`
 }
 
 // ToRequest 转换为内部安装请求
 func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
 	return &StoreApplyRequest{
-		Ident:           f.Ident,
-		Channel:         f.Channel,
-		Values:          f.Values,
-		Execute:         f.Execute,
-		AutoStart:       f.AutoStart,
-		InstalledBy:     f.InstalledBy,
-		ComposeOverride: f.Compose,
-		Databases:       f.Databases,
-		Database:        f.Database,
-		CustomOptions:   f.CustomOptions,
-		ExtraEnv:        f.ExtraEnv,
-		Mounts:          f.Mounts,
+		Ident:                f.Ident,
+		Channel:              f.Channel,
+		Values:               f.Values,
+		Execute:              f.Execute,
+		AutoStart:            f.AutoStart,
+		InstalledBy:          f.InstalledBy,
+		ComposeOverride:      f.Compose,
+		Databases:            f.Databases,
+		Database:             f.Database,
+		CustomOptions:        f.CustomOptions,
+		ExtraEnv:             f.ExtraEnv,
+		Mounts:               f.Mounts,
+		Ports:                f.Ports,
+		PermissionsConfirmed: f.PermissionsConfirmed,
 	}
 }

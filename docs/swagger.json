@@ -5126,7 +5126,7 @@
                 }
             },
             "put": {
-                "description": "校验并保存编排项目的 compose YAML 文件内容；force=true 时强制拉取新镜像并重建容器",
+                "description": "校验并保存编排项目的 compose YAML 文件内容；force=true 时创建后台更新任务并返回 task_id",
                 "produces": [
                     "application/json"
                 ],
@@ -8665,7 +8665,7 @@
         },
         "/store/installed/{id}/logs": {
             "get": {
-                "description": "按 ID 读取已安装应用的容器日志（docker compose logs，带服务名前缀）。",
+                "description": "按 ID 读取已安装应用的容器日志（docker compose logs，带服务名前缀），\n支持时间范围（since=all/24h/4h/1h/10m，默认 all）与时间戳（timestamps=1）筛选。",
                 "produces": [
                     "application/json"
                 ],
@@ -8685,6 +8685,18 @@
                         "type": "integer",
                         "description": "末尾行数（1-1000，默认 200）",
                         "name": "tail",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "时间范围：all / 24h / 4h / 1h / 10m（默认 all=全部）",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "是否显示时间戳（1=显示，默认不显示）",
+                        "name": "timestamps",
                         "in": "query"
                     }
                 ],
@@ -11132,7 +11144,7 @@
                     "type": "string"
                 },
                 "force": {
-                    "description": "Force 强制拉取新镜像并重建容器（无论配置是否有修改，保存后执行\ndocker compose up -d --force-recreate --pull always 更新服务）。",
+                    "description": "Force 强制拉取新镜像并重建容器：创建任务中心后台任务（逐镜像拉取 +\ndocker compose up -d --force-recreate），立即返回 task_id 供前端\n弹窗与任务中心轮询实时进度。",
                     "type": "boolean"
                 },
                 "name": {
@@ -11941,6 +11953,14 @@
                         "$ref": "#/definitions/service.StoreOption"
                     }
                 },
+                "permissions": {
+                    "description": "应用声明的特殊权限（安装向导展示风险提示并要求确认），可选",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StorePermissions"
+                        }
+                    ]
+                },
                 "ports": {
                     "description": "端口暴露建议",
                     "type": "array",
@@ -12055,6 +12075,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "user": {
+                    "description": "默认数据库用户名（空串表示安装时随机生成）",
+                    "type": "string"
                 }
             }
         },
@@ -12167,6 +12191,14 @@
                     "items": {
                         "$ref": "#/definitions/service.StoreMountPlan"
                     }
+                },
+                "permissions": {
+                    "description": "Permissions 应用声明的特殊权限（存在时安装向导应已要求用户确认）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StorePermissions"
+                        }
+                    ]
                 },
                 "vars": {
                     "description": "本次使用的变量",
@@ -12397,6 +12429,37 @@
                 "sync_errors": {
                     "description": "同步出错的仓库数量",
                     "type": "integer"
+                }
+            }
+        },
+        "service.StorePermissions": {
+            "type": "object",
+            "properties": {
+                "cap_add": {
+                    "description": "附加内核能力（NET_RAW / NET_ADMIN 等）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "description": "权限用途说明（展示给用户）",
+                    "type": "string"
+                },
+                "host_network": {
+                    "description": "使用 host 网络模式（端口直接监听宿主机，无端口映射语义）",
+                    "type": "boolean"
+                },
+                "privileged": {
+                    "description": "特权容器（privileged: true）",
+                    "type": "boolean"
+                },
+                "system_files": {
+                    "description": "只读挂载的宿主机系统文件（如 /etc/machine-id、/sys/class/dmi/id/product_uuid）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -12743,7 +12806,7 @@
                     "type": "string"
                 },
                 "run_state": {
-                    "description": "容器运行状态：running / stopped / missing / unknown",
+                    "description": "容器运行状态：running / starting / unhealthy / stopped / missing / unknown",
                     "type": "string"
                 },
                 "status": {

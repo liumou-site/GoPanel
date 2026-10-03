@@ -112,6 +112,32 @@ func (r *Runner) Logf(format string, args ...any) {
 	}
 }
 
+// ReplaceLog 原地改写包含 marker 的最近一条日志行（不存在则追加），
+// 用于镜像分层拉取进度：同一层 ID 的进度事件反复覆盖同一行，避免刷屏。
+// 节流落库策略与 Logf 一致。
+func (r *Runner) ReplaceLog(marker, format string, args ...any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	line := time.Now().Format(`15:04:05 `) + fmt.Sprintf(format, args...)
+	replaced := false
+	for i := len(r.logs) - 1; i >= 0; i-- {
+		if strings.Contains(r.logs[i], marker) {
+			r.logs[i] = line
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		r.logs = append(r.logs, line)
+		if len(r.logs) > maxLogLines {
+			r.logs = r.logs[len(r.logs)-maxLogLines:]
+		}
+	}
+	if time.Since(r.flush) >= logFlushInterval {
+		r.flushLocked()
+	}
+}
+
 // SetResult 记录成功摘要（如「证书 example.com 有效期至 2027-01-02」）。
 //
 // 步骤里拿到对用户有意义的结论时调用：任务终态通知与前端进度页都会展示它，
@@ -164,6 +190,11 @@ func (r *Runner) run() {
 		r.Logf(`▶ 开始：%s`, step.Name)
 		r.persist()
 		if err := step.Fn(r.ctx, r); err != nil {
+			if r.ctx.Err() != nil {
+				// 步骤因取消而中断（如镜像拉取被中途打断）→ 记为已取消而非失败
+				r.finish(taskdata.StatusCanceled, `任务已取消`)
+				return
+			}
 			r.finish(taskdata.StatusFailed, err.Error())
 			return
 		}

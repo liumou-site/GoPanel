@@ -140,9 +140,9 @@ func renderOneForVerify(name, srcDir, outRoot string, values *verifyValues) *ver
 	for _, key := range dbKeys {
 		vars[key] = dbVars[key]
 	}
-	// 与面板一致：以「变量覆盖默认值」方式渲染（${VAR:-默认值}），
-	// docker compose 启动时读取同目录 .env 完成插值，验证 .env 覆盖生效
-	compose := RenderStoreTemplateWithDefaults(spec.Compose, vars)
+	// 与面板一致：编排文件保留模板里的 ${VAR} 占位、不内联实际值，实际取值
+	// 只写入同目录 .env（compose up 时自动读取并插值，验证 .env 覆盖生效）
+	compose := spec.Compose
 	// 数据库注入后为编排文件补写 host-gateway 映射（面板行为：关联本机实例时）
 	if len(dbVars) > 0 {
 		mapped, mapErr := ensureStoreExtraHosts(compose)
@@ -162,13 +162,32 @@ func renderOneForVerify(name, srcDir, outRoot string, values *verifyValues) *ver
 			compose = injected
 		}
 	}
-	// 渲染完整性：残留 ${VAR} 说明模板引用了未声明变量（会渲染成空串埋雷）
-	for _, m := range verifyVarRe.FindAllString(compose, -1) {
-		res.Unresolved = append(res.Unresolved, m)
+	// 引用覆盖完整性：编排引用的 ${KEY} 必须是「已声明的安装参数 / 数据库关联
+	// 绑定槽位（含未绑定时的 DB_* 默认名）/ 内置变量（STORE_*、CHANNEL_*、DB_*）」
+	// 之一，否则是模板拼写错误或漏声明的信号（compose 插值时会变成空字符串）。
+	// 已声明但本次验证未提供取值（非必填参数、可选数据库关联）属正常情况：
+	// 对应键仍会随 .env 落盘或插值为空，与旧版「未定义变量渲染为空串」一致。
+	covered := make(map[string]bool, len(vars)+8)
+	for _, opt := range spec.Options {
+		covered[opt.Key] = true
 	}
-	// 镜像清单（预拉取用）
+	for _, group := range spec.Databases {
+		for _, name := range storeDatabaseVarNames(group) {
+			covered[name] = true
+		}
+	}
+	for key := range vars {
+		covered[key] = true
+	}
+	for _, m := range verifyVarRe.FindAllString(compose, -1) {
+		key := m[2 : len(m)-1] // 去掉 ${ 与 }
+		if !covered[key] {
+			res.Unresolved = append(res.Unresolved, `${`+key+`}`)
+		}
+	}
+	// 镜像清单（预拉取用）：先按 vars 把 ${VAR} 解析成实际镜像名
 	for _, m := range verifyImageLineRe.FindAllStringSubmatch(compose, -1) {
-		res.Images = append(res.Images, strings.TrimSpace(m[1]))
+		res.Images = append(res.Images, strings.TrimSpace(RenderStoreTemplate(m[1], vars)))
 	}
 	// 落盘：compose.yaml + .env + 挂载目录
 	workDir := filepath.Join(outRoot, spec.Ident)

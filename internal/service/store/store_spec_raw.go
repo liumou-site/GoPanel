@@ -28,7 +28,20 @@ type appFileRaw struct {
 	Arch         []string                     `toml:"arch"`         // 支持架构
 	Database     *appDatabaseRaw              `toml:"database"`     // 数据库关联声明（单组写法）
 	Databases    []appDatabaseRaw             `toml:"databases"`    // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
+	Permissions  *permissionRaw               `toml:"permissions"`  // 特殊权限声明（ipam-go 等：host 网络 / 能力 / 宿主机系统文件）
 	Meta         map[string]map[string]string `toml:"meta"`         // 扩展元数据
+}
+
+// permissionRaw 特殊权限声明原始结构：仅声明用途与清单，实际能力由 compose 模板
+// 编写（面板不在安装时改写编排）；安装向导据此展示风险提示并要求用户确认。
+// ipam-go 等授权型应用需要读取宿主机网卡 / 机器标识，需 host 网络与系统文件
+// 只读挂载；ARP 扫描 / 在线监测需要 NET_RAW / NET_ADMIN 能力。
+type permissionRaw struct {
+	HostNetwork bool     `toml:"host_network"` // 使用 host 网络模式
+	Privileged  bool     `toml:"privileged"`   // 特权容器
+	CapAdd      []string `toml:"cap_add"`      // 附加内核能力（如 NET_RAW / NET_ADMIN）
+	SystemFiles []string `toml:"system_files"` // 只读挂载的宿主机系统文件
+	Description string   `toml:"description"`  // 权限用途说明
 }
 
 // appDatabaseRaw 数据库关联声明原始结构：应用安装时需要面板在指定类型的

@@ -40,6 +40,10 @@ export default function InstallDrawer({
     mounts,
     mountRows,
     setMountRows,
+    portRows,
+    setPortRows,
+    permissionsConfirmed,
+    setPermissionsConfirmed,
     planDatabases,
     dbInstances,
     dbLoading,
@@ -67,6 +71,8 @@ export default function InstallDrawer({
     handleTaskSuccess,
     handleTaskFail,
   } = drawer;
+  /** 应用声明了特殊权限但尚未确认：预览 / 安装按钮禁用（后端同样强制校验） */
+  const permissionsBlocked = !!detail?.permissions && !permissionsConfirmed;
 
   return (
     <Drawer
@@ -78,13 +84,32 @@ export default function InstallDrawer({
       extra={
         <Space>
           {step === STEP_PROGRESS ? null : step === STEP_PARAMS ? (
-            <Button loading={planning} onClick={handlePreview}>
+            <Button
+              loading={planning}
+              disabled={permissionsBlocked}
+              title={
+                permissionsBlocked
+                  ? "需先阅读并勾选确认下方特殊权限"
+                  : undefined
+              }
+              onClick={handlePreview}
+            >
               预览编排并下一步
             </Button>
           ) : (
             <>
               <Button onClick={handleBackStep}>上一步</Button>
-              <Button type="primary" loading={executing} onClick={handleApply}>
+              <Button
+                type="primary"
+                loading={executing}
+                disabled={permissionsBlocked}
+                title={
+                  permissionsBlocked
+                    ? "需先阅读并勾选确认下方特殊权限"
+                    : undefined
+                }
+                onClick={handleApply}
+              >
                 开始安装
               </Button>
             </>
@@ -126,6 +151,11 @@ export default function InstallDrawer({
               onExtraEnvRowsChange={setExtraEnvRows}
               mountRows={mountRows}
               onMountRowsChange={setMountRows}
+              portRows={portRows}
+              onPortRowsChange={setPortRows}
+              permissions={detail.permissions}
+              permissionsConfirmed={permissionsConfirmed}
+              onPermissionsConfirmedChange={setPermissionsConfirmed}
             />
           </div>
           <div style={{ display: step === STEP_PROGRESS ? undefined : "none" }}>

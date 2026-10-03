@@ -131,6 +131,8 @@ type ComposeFileView struct {
 	Name       string `json:"name"`        // 项目名
 	ConfigFile string `json:"config_file"` // compose 配置文件路径
 	Content    string `json:"content"`     // YAML 文件内容
+	// TaskId 强制拉取镜像更新服务时创建的后台任务 ID（前端轮询进度弹窗用）
+	TaskId string `json:"task_id,omitempty"`
 }
 
 // GetComposeContainers 按 project label 过滤容器列表。

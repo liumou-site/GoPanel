@@ -19,8 +19,8 @@ func storeInstallPlan(spec *StoreAppSpec) []string {
 		return []string{`该应用未提供 compose 模板，安装后需在应用目录手工补充编排文件`}
 	}
 	return []string{
-		`写入 compose.yaml 与 .env（安装参数已渲染）`,
-		`docker compose -f compose.yaml up -d（勾选「安装后自动启动」时执行）`,
+		`写入 compose.yaml 与 .env（编排保留 ${VAR} 变量占位，实际值写入 .env）`,
+		`docker compose -f compose.yaml up -d（勾选「安装后自动启动」时执行；compose 自动读取同目录 .env 完成插值）`,
 	}
 }
 

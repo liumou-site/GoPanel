@@ -7,6 +7,7 @@ import type { ListResult } from "../common";
 export * from "./options";
 import type {
   StoreAppDatabase,
+  StoreAppPermissions,
   StoreChannel,
   StoreMount,
   StoreOption,
@@ -121,6 +122,8 @@ export interface StoreAppItem {
   volumes?: StoreMount[];
   /** 下行数据：端口声明，可选 */
   ports?: StorePort[];
+  /** 下行数据：特殊权限声明（host 网络 / 容器能力 / 系统文件挂载，安装时需确认），可选 */
+  permissions?: StoreAppPermissions;
   /** 下行数据：数据库关联声明列表（[database] / [[databases]]，存在时安装表单按组关联实例），可选 */
   databases?: StoreAppDatabase[];
   /** 下行数据：是否已安装 */
@@ -191,6 +194,8 @@ export interface StorePlanResult {
   mounts?: StorePlanMount[];
   /** 返回的编排文件是否为用户手工编辑内容 */
   edited: boolean;
+  /** 应用声明的特殊权限（[permissions] 段存在且需确认时返回） */
+  permissions?: StoreAppPermissions;
 }
 
 export interface StoreApplyResult {

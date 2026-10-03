@@ -1,0 +1,116 @@
+/**
+ * 编排更新进度弹窗（参考 1Panel 的任务进度弹窗）：
+ * 勾选「强制拉取新镜像」保存编排后，更新任务在后台执行，此弹窗轮询任务
+ * 详情展示逐镜像 / 逐层的实时拉取进度与重建容器输出。关闭弹窗不影响任务，
+ * 可随时在「任务中心」打开同一任务继续查看实时进度。
+ */
+import { useEffect, useRef, useState } from "react";
+import { Alert, Modal, Progress, Tag, Typography } from "antd";
+import { getTaskDetail } from "@/api/task";
+import type { TaskItem } from "@/types/task/response";
+import "./docker.css";
+
+interface Props {
+  /** 后台任务 ID（null 表示弹窗关闭） */
+  taskId: string | null;
+  /** 编排项目名（弹窗标题展示） */
+  project: string;
+  onClose: () => void;
+}
+
+/** 状态标签文案与颜色 */
+const STATUS_META: Record<string, { color: string; text: string }> = {
+  running: { color: "processing", text: "执行中" },
+  success: { color: "success", text: "成功" },
+  failed: { color: "error", text: "失败" },
+  canceled: { color: "default", text: "已取消" },
+};
+
+export default function ComposeUpdateModal({
+  taskId,
+  project,
+  onClose,
+}: Props) {
+  const [task, setTask] = useState<TaskItem | null>(null);
+  const logsRef = useRef<HTMLPreElement | null>(null);
+
+  // 轮询任务详情：执行中每 3 秒刷新，终态后停止
+  useEffect(() => {
+    setTask(null);
+    if (!taskId) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const detail = await getTaskDetail(taskId);
+        if (!cancelled) setTask(detail);
+      } catch {
+        // 忽略单次刷新失败
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [taskId]);
+
+  // 执行中日志自动滚动到底部（tail 效果）
+  useEffect(() => {
+    if (task?.status === "running" && logsRef.current) {
+      logsRef.current.scrollTop = logsRef.current.scrollHeight;
+    }
+  }, [task]);
+
+  const running = task?.status === "running";
+  const meta = (task && STATUS_META[task.status]) || null;
+  const progressStatus =
+    task?.status === "failed"
+      ? "exception"
+      : task?.status === "success"
+        ? "success"
+        : "active";
+
+  return (
+    <Modal
+      title={`更新编排：${project}`}
+      open={Boolean(taskId)}
+      onCancel={onClose}
+      width={760}
+      maskClosable={!running}
+      footer={null}
+      destroyOnHidden
+    >
+      {task ? (
+        <div className="compose-update-progress">
+          <div className="compose-update-status">
+            {meta && <Tag color={meta.color}>{meta.text}</Tag>}
+            {running && (
+              <Progress
+                percent={task.progress}
+                size="small"
+                status={progressStatus}
+                style={{ width: 240 }}
+              />
+            )}
+            {task.current_step && <Tag>{task.current_step}</Tag>}
+          </div>
+          {task.status === "success" && task.result && (
+            <Alert type="success" showIcon message={task.result} />
+          )}
+          {task.status === "failed" && task.error_msg && (
+            <Alert type="error" showIcon message={task.error_msg} />
+          )}
+          <pre ref={logsRef} className="compose-update-logs">
+            {task.logs || "暂无日志"}
+          </pre>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            任务在后台执行，关闭弹窗不影响任务；可随时在「任务中心」打开任务查看实时进度与结果。
+          </Typography.Text>
+        </div>
+      ) : (
+        <Typography.Text type="secondary">正在获取任务信息…</Typography.Text>
+      )}
+    </Modal>
+  );
+}

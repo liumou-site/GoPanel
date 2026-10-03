@@ -57,37 +57,41 @@ func (s *Service) composeConfigPath(project string) (string, error) {
 	return ``, nil
 }
 
-// SaveComposeFile 校验并保存编排项目的 compose YAML 文件。
-// 内容必须是合法的 YAML（避免写坏配置），写回宿主机挂载路径。
-// force 为 true 时，无论配置是否有修改，都会执行 docker compose up
-// --force-recreate --pull always：强制拉取新镜像并重建容器，达到更新服务的效果。
-func (s *Service) SaveComposeFile(project, content string, force bool) (*ComposeFileView, error) {
+// prepareComposeSave 校验编排内容并定位配置文件宿主机路径（写盘由调用方决定时机）。
+// 共用于同步保存（SaveComposeFile）与任务化强制更新（SaveComposeFileTask）。
+func (s *Service) prepareComposeSave(project, content string) (string, error) {
 	if strings.TrimSpace(project) == `` {
-		return nil, fmt.Errorf(`项目名不能为空`)
+		return ``, fmt.Errorf(`项目名不能为空`)
 	}
 	if len(content) > composeSaveMaxBytes {
-		return nil, fmt.Errorf(`编排文件过大（上限 %d 字节）`, composeSaveMaxBytes)
+		return ``, fmt.Errorf(`编排文件过大（上限 %d 字节）`, composeSaveMaxBytes)
 	}
 	configPath, err := s.composeConfigPath(project)
 	if err != nil {
-		return nil, err
+		return ``, err
 	}
 	if configPath == `` {
-		return nil, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
+		return ``, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
 	}
 	// YAML 合法性校验（解析失败则不落盘）
 	var raw interface{}
 	if err := yaml.Unmarshal([]byte(content), &raw); err != nil {
-		return nil, fmt.Errorf(`YAML 语法错误: %v`, err)
+		return ``, fmt.Errorf(`YAML 语法错误: %v`, err)
+	}
+	return configPath, nil
+}
+
+// SaveComposeFile 校验并保存编排项目的 compose YAML 文件。
+// 内容必须是合法的 YAML（避免写坏配置），写回宿主机挂载路径。
+// 需要强制拉取镜像并重建容器时走 SaveComposeFileTask 的任务化路径。
+func (s *Service) SaveComposeFile(project, content string) (*ComposeFileView, error) {
+	configPath, err := s.prepareComposeSave(project, content)
+	if err != nil {
+		return nil, err
 	}
 	// 二进制宿主机安装：label 中的路径即宿主机路径，直接写回
 	if err := os.WriteFile(configPath, []byte(content), 0o644); err != nil {
 		return nil, fmt.Errorf(`写入编排文件失败: %v`, err)
-	}
-	if force {
-		if err := newComposeRunner().up(configPath); err != nil {
-			return nil, fmt.Errorf(`编排文件已保存，更新服务失败: %v`, err)
-		}
 	}
 	return &ComposeFileView{Name: project, ConfigFile: configPath, Content: content}, nil
 }

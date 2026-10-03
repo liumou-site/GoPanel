@@ -31,21 +31,22 @@ type composeRunner struct{}
 // newComposeRunner 构建执行器（宿主机直接执行 docker 命令）。
 func newComposeRunner() *composeRunner { return &composeRunner{} }
 
-// up 执行 docker compose up -d --force-recreate --pull always：
-// 无论配置是否有修改，都会重新拉取镜像并重建容器，达到更新服务的效果。
-func (r *composeRunner) up(configPath string) error {
+// up 执行 docker compose up -d --force-recreate：强制重建容器使新配置与新镜像生效。
+// 镜像拉取由编排更新任务（compose_task.go）逐镜像完成并上报进度，此处不再
+// 带 --pull always 重复拉取。返回合并输出（成功时也交由任务日志展示）。
+func (r *composeRunner) up(configPath string) (string, error) {
 	bin, prefix, err := r.resolveBinary()
 	if err != nil {
-		return fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose），无法执行「更新服务」`)
+		return ``, fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose），无法执行「更新服务」`)
 	}
 	args := append(append([]string{}, prefix...),
 		`-f`, configPath,
-		`up`, `-d`, `--force-recreate`, `--pull`, `always`)
+		`up`, `-d`, `--force-recreate`)
 	out, err := r.run(composeUpTimeout, bin, args...)
 	if err != nil {
-		return fmt.Errorf(`更新服务失败: %v%s`, err, composeDetail(out))
+		return out, fmt.Errorf(`更新服务失败: %v%s`, err, composeDetail(out))
 	}
-	return nil
+	return out, nil
 }
 
 // resolveBinary 探测可用的 compose 命令：docker compose 插件优先，回退 docker-compose v1。

@@ -48,7 +48,8 @@ func TestBuildInstallPlanUsesUserCompose(t *testing.T) {
 	}
 }
 
-// TestBuildInstallPlanRendersWhenNoOverride 未编辑时仍按模板渲染
+// TestBuildInstallPlanRendersWhenNoOverride 未编辑时编排保留模板 ${VAR} 占位
+// （不内联实际值，取值在 .env；compose 启动时读取 .env 插值）
 func TestBuildInstallPlanRendersWhenNoOverride(t *testing.T) {
 	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: overrideSpecTOML}
 	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{
@@ -58,8 +59,14 @@ func TestBuildInstallPlanRendersWhenNoOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("生成安装计划失败: %v", err)
 	}
-	if !bytes.Contains([]byte(plan.Compose), []byte(`9090`)) {
-		t.Fatalf("未按参数渲染编排文件（渲染结果 %q）", plan.Compose)
+	if !bytes.Contains([]byte(plan.Compose), []byte(`${port}`)) {
+		t.Fatalf("编排文件应保留 ${port} 变量占位（实际值在 .env），实际 %q", plan.Compose)
+	}
+	if bytes.Contains([]byte(plan.Compose), []byte(`9090`)) {
+		t.Fatalf("编排文件不应内联实际值 9090，实际 %q", plan.Compose)
+	}
+	if !strings.Contains(plan.EnvContent, `port=9090`) {
+		t.Fatalf("实际值应写入 .env 预览，实际 %s", plan.EnvContent)
 	}
 	if plan.Edited {
 		t.Fatalf("未编辑时 edited 应为 false")

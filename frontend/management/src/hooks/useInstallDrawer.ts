@@ -13,6 +13,8 @@ import {
 import { useInstallExtras } from "./useInstallExtras";
 import { useInstallDatabase } from "./useInstallDatabase";
 import { useInstallMounts } from "./useInstallMounts";
+import { useInstallPermissions } from "./useInstallPermissions";
+import { useInstallPorts } from "./useInstallPorts";
 import { useInstallPlan } from "./useInstallPlan";
 import { useInstallTask } from "./useInstallTask";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "./installSteps";
@@ -40,7 +42,8 @@ export function useInstallDrawer(
     collectMounts,
     resetMounts,
   } = useInstallMounts();
-  /** 数据库关联：实例列表、按组收集提交、关联概要 */
+  const { portRows, setPortRows, loadPortDefaults, collectPorts, resetPorts } =
+    useInstallPorts();
   const installDb = useInstallDatabase(detail, form);
   const {
     planDatabases,
@@ -56,9 +59,9 @@ export function useInstallDrawer(
   const { taskId, setTaskId, handleTaskSuccess, handleTaskFail } =
     useInstallTask(onInstalled);
   const [autoStart, setAutoStart] = useState(true);
-  /** 选中的版本类型（渠道），缺省取应用缺省渠道 */
+  const { permissionsConfirmed, setPermissionsConfirmed } =
+    useInstallPermissions();
   const [channel, setChannel] = useState("");
-  /** 上次生成编排所用的参数签名；参数未变时再次「预览」不重新生成，保留手工编辑 */
   const lastPlanSignature = useRef("");
 
   /** 编排文件与计划状态：生成的 compose / 编辑态 / 环境变量 / 挂载计划 */
@@ -96,6 +99,9 @@ export function useInstallDrawer(
         form.setFieldsValue(buildInitialValues(data.options || []));
         // 挂载配置：宿主机路径 / 容器路径 / 属主属组以应用声明回填，用户可修改或新增
         loadMountDefaults(data.volumes);
+        // 端口与防火墙：以应用声明回填，防火墙默认放行；特殊权限确认每次重置
+        loadPortDefaults(data.ports);
+        setPermissionsConfirmed(false);
         // 应用声明了数据库需求：按组填充关联表单默认值并拉取可选实例
         if (data.databases && data.databases.length > 0) {
           loadDatabaseFormDefaults(data.ident, data.databases);
@@ -106,6 +112,7 @@ export function useInstallDrawer(
     setTaskId("");
     resetPlan();
     resetMounts();
+    resetPorts();
     resetDatabases();
     lastPlanSignature.current = "";
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,10 +123,9 @@ export function useInstallDrawer(
     [detail],
   );
 
-  /** 可选版本类型（渠道）；单渠道时也展示，便于确认将要安装的类型 */
   const channelList = useMemo(() => detail?.channel_list || [], [detail]);
 
-  /** 收集提交数据：动态参数键值 + 各组数据库关联（db_<i>_* 字段从参数中拆出） */
+  /** 收集提交数据：参数键值 + 数据库关联 + 端口 + 权限确认 */
   const collectSubmit = useCallback(async () => {
     const raw = normalizeSubmitValues(await form.validateFields());
     const values: Record<string, string> = {};
@@ -131,35 +137,49 @@ export function useInstallDrawer(
     return {
       values,
       mounts: collectMounts(),
+      ports: collectPorts(),
       databases: collectDatabases(raw),
       customOptions: customKeys,
       extraEnv: normalizeExtraEnv(),
+      permissionsConfirmed,
     };
-  }, [form, collectDatabases, customKeys, normalizeExtraEnv, collectMounts]);
+  }, [
+    form,
+    collectDatabases,
+    customKeys,
+    normalizeExtraEnv,
+    collectMounts,
+    collectPorts,
+    permissionsConfirmed,
+  ]);
 
-  /** 第 1 步「预览编排」/「下一步」：参数与上次一致时直接进入第 2 步（保留手工编辑），否则重新生成 */
   const handlePreview = useCallback(async () => {
     if (!detail) {
       return;
     }
     setPlanning(true);
     try {
-      const { values, databases, mounts, customOptions, extraEnv } =
-        await collectSubmit();
+      const submit = await collectSubmit();
       const signature = JSON.stringify({
-        values,
-        databases,
-        mounts,
+        values: submit.values,
+        databases: submit.databases,
+        mounts: submit.mounts,
+        ports: submit.ports,
         channel,
-        customOptions,
-        extraEnv,
+        customOptions: submit.customOptions,
+        extraEnv: submit.extraEnv,
       });
       if (generated && signature === lastPlanSignature.current) {
         setStep(STEP_COMPOSE);
         return;
       }
       lastPlanSignature.current = signature;
-      await refreshCompose(values, databases);
+      await refreshCompose(
+        submit.values,
+        submit.databases,
+        submit.ports,
+        permissionsConfirmed,
+      );
       setStep(STEP_COMPOSE);
     } catch (err) {
       message.error(reportError(err, "生成安装计划失败"));
@@ -169,9 +189,7 @@ export function useInstallDrawer(
   }, [detail, refreshCompose, collectSubmit, channel, generated]);
 
   /** 回到第 1 步：已填参数、渠道与编排内容（含手工编辑）全部保留，仅切换步骤 */
-  const handleBackStep = useCallback(() => {
-    setStep(STEP_PARAMS);
-  }, []);
+  const handleBackStep = useCallback(() => setStep(STEP_PARAMS), []);
 
   /** 第 2 步提交安装：内容为空时给出手工兜底提示 */
   const handleApply = useCallback(async () => {
@@ -184,7 +202,7 @@ export function useInstallDrawer(
     }
     setExecuting(true);
     try {
-      const { values, databases, mounts } = await collectSubmit();
+      const { values, databases, mounts, ports } = await collectSubmit();
       const override = isComposeUntouched(compose, generated)
         ? undefined
         : stripComposeNotice(compose);
@@ -198,9 +216,10 @@ export function useInstallDrawer(
         custom_options: customKeys,
         extra_env: normalizeExtraEnv(),
         mounts,
+        ports,
+        permissions_confirmed: permissionsConfirmed,
       });
-      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求，
-      // 前端切到进度步轮询任务详情（实时步骤 / 进度 / 日志）
+      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求
       if (result.task_id) {
         setTaskId(result.task_id);
         setStep(STEP_PROGRESS);
@@ -242,6 +261,10 @@ export function useInstallDrawer(
     mounts,
     mountRows,
     setMountRows,
+    portRows,
+    setPortRows,
+    permissionsConfirmed,
+    setPermissionsConfirmed,
     planDatabases,
     dbInstances,
     dbLoading,

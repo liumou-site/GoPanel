@@ -17,7 +17,7 @@ import {
 import type { FormInstance } from "antd";
 import { DeleteOutlined, LinkOutlined } from "@ant-design/icons";
 import type { StoreAppItem } from "@/types/store/response";
-import type { StoreChannel } from "@/types/store/response";
+import type { StoreAppPermissions, StoreChannel } from "@/types/store/response";
 import type { DatabaseOption } from "@/types/database/response";
 import { formatDate } from "@/utils/format";
 import {
@@ -28,6 +28,8 @@ import {
 import DynamicOptionForm from "./DynamicOptionForm";
 import InstallDatabaseSection from "./InstallDatabaseSection";
 import InstallMountSection, { type MountInputRow } from "./InstallMountSection";
+import InstallPermissionNotice from "./InstallPermissionNotice";
+import InstallPortSection, { type PortInputRow } from "./InstallPortSection";
 import { normalizeExternalURL } from "./storeLinks";
 
 interface InstallParamsStepProps {
@@ -63,6 +65,14 @@ interface InstallParamsStepProps {
   /** 挂载配置行（spec 默认值回填，宿主机路径可改、可新增） */
   mountRows: MountInputRow[];
   onMountRowsChange: (rows: MountInputRow[]) => void;
+  /** 端口与防火墙行（spec 默认值回填，宿主机端口可改，逐行开关防火墙） */
+  portRows: PortInputRow[];
+  onPortRowsChange: (rows: PortInputRow[]) => void;
+  /** 应用声明的特殊权限（存在时展示风险提示并要求确认） */
+  permissions?: StoreAppPermissions;
+  /** 特殊权限是否已确认 */
+  permissionsConfirmed: boolean;
+  onPermissionsConfirmedChange: (confirmed: boolean) => void;
 }
 
 export default function InstallParamsStep({
@@ -84,6 +94,11 @@ export default function InstallParamsStep({
   onExtraEnvRowsChange,
   mountRows,
   onMountRowsChange,
+  portRows,
+  onPortRowsChange,
+  permissions,
+  permissionsConfirmed,
+  onPermissionsConfirmedChange,
 }: InstallParamsStepProps) {
   return (
     <>
@@ -152,6 +167,14 @@ export default function InstallParamsStep({
           ident={detail.ident}
         />
       ) : null}
+      {permissions ? (
+        <InstallPermissionNotice
+          permissions={permissions}
+          confirmed={permissionsConfirmed}
+          onConfirmedChange={onPermissionsConfirmedChange}
+        />
+      ) : null}
+      <InstallPortSection rows={portRows} onChange={onPortRowsChange} />
       <InstallMountSection rows={mountRows} onChange={onMountRowsChange} />
       <div className="store-form-group">自定义环境变量</div>
       <Checkbox

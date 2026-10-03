@@ -115,15 +115,17 @@ func (h *Handler) AppPlan(c *gin.Context) {
 		return
 	}
 	req := (&storesvc.StoreApplyForm{
-		Ident:         app.Ident,
-		Channel:       form.Channel,
-		Values:        form.Values,
-		Compose:       form.Compose,
-		Databases:     form.Databases,
-		Database:      form.Database,
-		CustomOptions: form.CustomOptions,
-		ExtraEnv:      form.ExtraEnv,
-		Mounts:        form.Mounts,
+		Ident:                app.Ident,
+		Channel:              form.Channel,
+		Values:               form.Values,
+		Compose:              form.Compose,
+		Databases:            form.Databases,
+		Database:             form.Database,
+		CustomOptions:        form.CustomOptions,
+		ExtraEnv:             form.ExtraEnv,
+		Mounts:               form.Mounts,
+		Ports:                form.Ports,
+		PermissionsConfirmed: form.PermissionsConfirmed,
 	}).ToRequest()
 	plan, err := h.svc.BuildInstallPlan(app, req)
 	if err != nil {
@@ -154,18 +156,20 @@ func (h *Handler) AppApply(c *gin.Context) {
 		return
 	}
 	req := (&storesvc.StoreApplyForm{
-		Ident:         app.Ident,
-		Channel:       form.Channel,
-		Values:        form.Values,
-		Execute:       form.Execute,
-		AutoStart:     form.AutoStart,
-		InstalledBy:   c.Query("operator"),
-		Compose:       form.Compose,
-		Databases:     form.Databases,
-		Database:      form.Database,
-		CustomOptions: form.CustomOptions,
-		ExtraEnv:      form.ExtraEnv,
-		Mounts:        form.Mounts,
+		Ident:                app.Ident,
+		Channel:              form.Channel,
+		Values:               form.Values,
+		Execute:              form.Execute,
+		AutoStart:            form.AutoStart,
+		InstalledBy:          c.Query("operator"),
+		Compose:              form.Compose,
+		Databases:            form.Databases,
+		Database:             form.Database,
+		CustomOptions:        form.CustomOptions,
+		ExtraEnv:             form.ExtraEnv,
+		Mounts:               form.Mounts,
+		Ports:                form.Ports,
+		PermissionsConfirmed: form.PermissionsConfirmed,
 	}).ToRequest()
 	// 实际安装：改走任务中心，创建即返回，安装过程后台执行
 	if req.Execute {

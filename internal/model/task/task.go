@@ -50,6 +50,8 @@ const (
 	TypeUpgrade = `upgrade`
 	// TypeCertificate 证书签发/续期
 	TypeCertificate = `certificate`
+	// TypeDocker 容器管理（编排更新等）
+	TypeDocker = `docker`
 )
 
 // 任务操作（operate）
@@ -62,6 +64,8 @@ const (
 	OperateIssue = `issue`
 	// OperateRenew 续期
 	OperateRenew = `renew`
+	// OperateComposeUpdate 编排更新（强制拉取镜像 + 重建容器）
+	OperateComposeUpdate = `compose_update`
 )
 
 // ValidStatus 校验状态筛选取值

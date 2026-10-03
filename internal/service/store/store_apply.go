@@ -57,10 +57,13 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	}
 	// 挂载目录权限：按声明的 uid:gid（数字 ID 或英文名称）准备宿主机目录（容器内非 root 用户需要写权限）
 	mountLogs, mountWarnings := prepareStoreMountDirs(plan.Mounts)
+	// 同步开放防火墙端口（用户勾选）：先放行再启动容器，失败仅记日志不阻塞安装
+	firewallPorts := resolveStoreFirewallPorts(req.Ports, plan.Vars)
+	firewallLogs, _ := s.openStorePortsFirewall(firewallPorts)
 	// 数据库关联创建：先备好库与账号再启动容器（幂等；失败时不启动应用）
 	dbLogs, err := s.applyStoreDatabases(dbRes)
 	if err != nil {
-		result.Logs = joinStoreLogs(formatStoreMountLogs(mountLogs, mountWarnings), dbLogs)
+		result.Logs = joinStoreLogs(formatStoreMountLogs(mountLogs, mountWarnings), firewallLogs, dbLogs)
 		if recErr := repositorySetStoreInstalled(app.Id, result, req.InstalledBy); recErr != nil {
 			logger.Warn(`记录商店应用安装结果失败`, zap.String(`ident`, app.Ident), zap.Error(recErr))
 		}
@@ -72,7 +75,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		return result, err
 	}
 	startLogs, err := s.startStoreCompose(plan, req.AutoStart)
-	result.Logs = joinStoreLogs(formatStoreMountLogs(mountLogs, mountWarnings), dbLogs, startLogs)
+	result.Logs = joinStoreLogs(formatStoreMountLogs(mountLogs, mountWarnings), firewallLogs, dbLogs, startLogs)
 	result.Executed = req.AutoStart && plan.Compose != ``
 	if recErr := repositorySetStoreInstalled(app.Id, result, req.InstalledBy); recErr != nil {
 		logger.Warn(`记录商店应用安装结果失败`, zap.String(`ident`, app.Ident), zap.Error(recErr))

@@ -38,6 +38,18 @@ type StoreInstallPlan struct {
 	ExampleFile string `json:"example_file"` // 脱敏模板文件路径
 	// EnvWritten 本次真正写入 .env 的键（值未变化的不计入）
 	EnvWritten []string `json:"env_written"`
+
+	// Permissions 应用声明的特殊权限（存在时安装向导应已要求用户确认）
+	Permissions StorePermissions `json:"permissions,omitempty"`
+}
+
+// StoreApplyPort 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：
+// HOST 支持 ${VAR} 安装参数占位（如 ${HTTP_PORT}），实际取 .env 变量值放行；
+// Protocol 为 tcp / udp（空 = tcp）。
+type StoreApplyPort struct {
+	Host         string `json:"host"`          // 宿主机端口（支持 ${VAR}，如 ${HTTP_PORT}）
+	Protocol     string `json:"protocol"`      // 协议（tcp / udp，空 = tcp）
+	OpenFirewall bool   `json:"open_firewall"` // 是否同步在系统防火墙放行该端口
 }
 
 // databaseForms 返回请求提交的数据库关联条目：多组写法优先，
@@ -72,4 +84,10 @@ type StoreApplyRequest struct {
 	ExtraEnv []StoreEnvVar
 	// Mounts 用户在安装向导中确认的挂载配置（含 spec 默认值与新增项；空 = 按 spec 声明原样处理）
 	Mounts []StoreApplyMount
+	// Ports 安装端口与防火墙开放选项（参考 1Panel 的 allowPort 交互）：
+	// 按 app.toml [[ports]] 渲染，用户逐行选择是否同步在系统防火墙放行
+	Ports []StoreApplyPort
+	// PermissionsConfirmed 用户是否已确认应用声明的特殊权限
+	// （存在 [permissions] 声明时必须 true，否则拒绝安装）
+	PermissionsConfirmed bool
 }

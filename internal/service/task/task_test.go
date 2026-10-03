@@ -137,3 +137,31 @@ func TestTaskRecover(t *testing.T) {
 		t.Fatalf("恢复后状态错误: %s", m.Status)
 	}
 }
+
+// TestTaskCancelMidStep 步骤中途取消（如镜像拉取被打断）应记为已取消而非失败。
+func TestTaskCancelMidStep(t *testing.T) {
+	svc := newTestService(t)
+	started := make(chan struct{})
+	id, err := svc.Start(StartOptions{Type: taskdata.TypeDocker, Name: `更新编排 [cancel]`},
+		Step{Name: `可中断的长步骤`, Fn: func(ctx context.Context, r *Runner) error {
+			close(started)
+			<-ctx.Done()
+			return ctx.Err()
+		}},
+	)
+	if err != nil {
+		t.Fatalf("创建任务: %v", err)
+	}
+	<-started
+	if err := svc.Cancel(id); err != nil {
+		t.Fatalf("取消任务: %v", err)
+	}
+	waitFor(t, 3*time.Second, func() bool {
+		m, err := svc.Get(id)
+		return err == nil && m.IsTerminal()
+	})
+	m, _ := svc.Get(id)
+	if m.Status != taskdata.StatusCanceled {
+		t.Fatalf("步骤中途取消应记为 canceled: %s %s", m.Status, m.ErrorMsg)
+	}
+}

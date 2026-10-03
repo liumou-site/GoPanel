@@ -36,6 +36,11 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	if err := CheckStoreChannel(spec, req.Channel); err != nil {
 		return nil, err
 	}
+	// 特殊权限门禁：应用声明了 [permissions]（host 网络 / 容器能力 / 宿主机系统文件
+	// 挂载）时，安装前必须已在安装向导中阅读并确认，否则拒绝（dry-run 同样拦截）
+	if spec.Permissions.Visible() && !req.PermissionsConfirmed {
+		return nil, fmt.Errorf(`该应用声明了特殊权限（host 网络 / 容器能力 / 系统文件挂载），请阅读安装向导中的权限说明并确认后再继续`)
+	}
 	customSet := storeCustomSet(req.CustomOptions)
 	if err := CheckStoreRequired(spec, req.Values, customSet); err != nil {
 		return nil, err
@@ -62,10 +67,11 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		}
 		vars[item.Name] = item.Value
 	}
-	// 以「变量覆盖默认值」方式渲染：保留 ${VAR:-默认值}，docker compose 读取
-	// 同目录 .env 完成插值 —— 用户在 .env 修改同名键即可覆盖默认值（改配置
-	// 无需重装）；.env 缺失的键回退内嵌默认值（见 RenderStoreTemplateWithDefaults）。
-	compose := RenderStoreTemplateWithDefaults(spec.Compose, vars)
+	// 编排文件保留模板里的 ${VAR} 变量占位、不内联实际值：实际取值由同目录
+	// 明文 .env 承载（docker compose 启动时自动读取项目目录 .env 完成插值），
+	// 用户修改 .env 同名键即覆盖生效（改配置无需重装）。模板整体不做替换渲染，
+	// 见 store_variables.go 的 StoreComposeTemplate 说明。
+	compose := spec.Compose
 	// 安装向导第二步允许手工编辑编排文件：一旦用户改过，以用户内容为准（不再套用模板渲染）
 	edited := strings.TrimSpace(req.ComposeOverride) != ``
 	if edited {
@@ -146,6 +152,13 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 			compose = mapped
 		}
 	}
+	// 用户勾选了同步开放防火墙的端口：解析为数值条目（${VAR} 按 .env 变量表插值），
+	// 由安装执行的 ApplyStore 调 openStorePortsFirewall 放行（见 store_apply.go）
+	firewallPorts := resolveStoreFirewallPorts(req.Ports, vars)
+	if len(firewallPorts) > 0 {
+		warnings = append(warnings, `安装后将为以下端口放行系统防火墙：`+
+			storeFirewallPortsText(firewallPorts))
+	}
 	envContent, written := envfile.Merge(existing, vars)
 	plan := &StoreInstallPlan{
 		Ident:       app.Ident,
@@ -159,6 +172,7 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		EnvContent:  envContent,
 		ExampleFile: filepath.Join(workDir, envfile.ExampleFileName),
 		EnvWritten:  written,
+		Permissions: spec.Permissions,
 	}
 	for _, res := range dbRes {
 		plan.Databases = append(plan.Databases, *res.link)

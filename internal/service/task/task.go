@@ -29,18 +29,15 @@ var ErrTaskRunning = errors.New(`该资源已有正在执行的任务，请稍�
 // Service 任务中心服务
 type Service struct {
 	mu      sync.Mutex
-	cancels map[string]contextCancelFunc // 运行中任务的取消函数（任务 ID → cancel）
+	cancels map[string]func() // 运行中任务的取消函数（任务 ID → cancel）
 }
-
-// contextCancelFunc 取消函数别名
-type contextCancelFunc = func()
 
 // Svc 任务中心服务单例
 var Svc = NewService()
 
 // NewService 创建服务
 func NewService() *Service {
-	return &Service{cancels: map[string]contextCancelFunc{}}
+	return &Service{cancels: map[string]func(){}}
 }
 
 // Recover 启动恢复：面板重启后，遗留的运行中任务不可能再有执行者，
@@ -74,7 +71,8 @@ func (s *Service) Start(opt StartOptions, steps ...Step) (string, error) {
 	return s.launch(repo, opt, steps), nil
 }
 
-// Cancel 取消运行中的任务（在步骤边界生效；进行中的外部命令不受影响）
+// Cancel 取消运行中的任务（在步骤边界生效；编排更新任务的镜像拉取阶段
+// 会即时中断；进行中的外部命令不受影响）
 func (s *Service) Cancel(id string) error {
 	s.mu.Lock()
 	cancel, ok := s.cancels[id]
@@ -95,7 +93,7 @@ func (s *Service) Cancel(id string) error {
 }
 
 // registerCancel 注册取消函数（返回去注册函数）
-func (s *Service) registerCancel(id string, cancel contextCancelFunc) func() {
+func (s *Service) registerCancel(id string, cancel func()) func() {
 	s.mu.Lock()
 	s.cancels[id] = cancel
 	s.mu.Unlock()

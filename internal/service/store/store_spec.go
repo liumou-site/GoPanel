@@ -39,6 +39,7 @@ type StoreAppSpec struct {
 	Channels     []StoreChannel     // 版本渠道列表
 	Arch         []string           // 支持的 CPU 架构
 	Databases    []*StoreDatabase   // 数据库关联声明（按组；空表示无需数据库）
+	Permissions  StorePermissions   // 应用声明的特殊权限（安装时展示风险提示并要求确认）
 	Raw          []byte             // 原始 TOML 内容
 }
 
@@ -200,6 +201,7 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	if spec.Icon == `` && spec.Homepage != `` {
 		spec.Icon = faviconFromURL(spec.Homepage)
 	}
+	spec.Permissions = normalizeStorePermissions(raw.Permissions)
 	spec.UpdatedAt = parseStoreUpdated(spec.Updated)
 	return spec, nil
 }

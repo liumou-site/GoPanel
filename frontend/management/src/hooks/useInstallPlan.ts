@@ -12,6 +12,7 @@ import type {
 } from "@/types/store/response";
 import type {
   StoreApplyDatabaseInput,
+  StoreApplyPortInput,
   StoreEnvVarInput,
   StoreMountInput,
 } from "@/types/store/request";
@@ -43,6 +44,8 @@ export function useInstallPlan(
     async (
       values: Record<string, string>,
       databases?: StoreApplyDatabaseInput[],
+      ports?: StoreApplyPortInput[],
+      permissionsConfirmed?: boolean,
     ) => {
       if (!detail) {
         return false;
@@ -56,6 +59,8 @@ export function useInstallPlan(
         customKeys,
         normalizeExtraEnv(),
         collectMounts(),
+        ports,
+        permissionsConfirmed,
       );
       const text = withComposeNotice(
         result.compose ||

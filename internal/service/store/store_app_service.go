@@ -20,19 +20,20 @@ import (
 // StoreAppView 应用视图（应用元数据 + 参数定义 + 是否已安装）。
 // 字段的 json 标签与前端 src/api/store.ts 的 StoreAppItem 一一对应。
 type StoreAppView struct {
-	*storedata.App                  // 应用元数据（json 标签见 storedata.App）
-	Options          []StoreOption  `json:"options"`            // 动态参数定义
-	Volumes          []StoreMount   `json:"volumes"`            // 卷挂载建议
-	Ports            []StorePort    `json:"ports"`              // 端口暴露建议
-	Installed        bool           `json:"installed"`          // 是否已安装
-	SchemaOK         bool           `json:"schema_ok"`          // 描述文件的 schema 是否匹配
-	InstallPlan      []string       `json:"install_plan"`       // 安装动作预览（面板原生步骤，无脚本）
-	ProjectURL       string         `json:"project_url"`        // 展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）
-	ProjectAuthor    string         `json:"project_author"`     // 展示用作者 / 团队名称（取 app.toml 的 author）
-	ProjectAuthorURL string         `json:"project_author_url"` // 展示用作者 / 团队主页（认不出时为空串）
-	ChannelLabel     string         `json:"channel_label"`      // 缺省版本类型展示名（稳定版 / 测试版 / 开发版）
-	ChannelList      []StoreChannel `json:"channel_list"`       // 可选版本类型（安装时选择）
-	ArchList         []string       `json:"arch_list"`          // 支持的 CPU 架构（空表示不限）
+	*storedata.App                    // 应用元数据（json 标签见 storedata.App）
+	Options          []StoreOption    `json:"options"`            // 动态参数定义
+	Volumes          []StoreMount     `json:"volumes"`            // 卷挂载建议
+	Ports            []StorePort      `json:"ports"`              // 端口暴露建议
+	Permissions      StorePermissions `json:"permissions"`        // 应用声明的特殊权限（安装向导展示风险提示并要求确认），可选
+	Installed        bool             `json:"installed"`          // 是否已安装
+	SchemaOK         bool             `json:"schema_ok"`          // 描述文件的 schema 是否匹配
+	InstallPlan      []string         `json:"install_plan"`       // 安装动作预览（面板原生步骤，无脚本）
+	ProjectURL       string           `json:"project_url"`        // 展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）
+	ProjectAuthor    string           `json:"project_author"`     // 展示用作者 / 团队名称（取 app.toml 的 author）
+	ProjectAuthorURL string           `json:"project_author_url"` // 展示用作者 / 团队主页（认不出时为空串）
+	ChannelLabel     string           `json:"channel_label"`      // 缺省版本类型展示名（稳定版 / 测试版 / 开发版）
+	ChannelList      []StoreChannel   `json:"channel_list"`       // 可选版本类型（安装时选择）
+	ArchList         []string         `json:"arch_list"`          // 支持的 CPU 架构（空表示不限）
 	// Databases 数据库关联声明（按组；空表示该应用无需数据库；name 为空时默认取 ident）
 	Databases []*StoreDatabase `json:"databases,omitempty"`
 	// Upgradable 是否可升级（已安装且商店版本新于已安装版本）
@@ -243,5 +244,6 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		ChannelList:      spec.Channels,
 		ArchList:         spec.Arch,
 		Databases:        spec.Databases,
+		Permissions:      spec.Permissions,
 	}
 }

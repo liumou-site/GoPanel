@@ -40,6 +40,7 @@ const TYPE_NAMES: Record<string, string> = {
   app: "应用商店",
   upgrade: "面板升级",
   certificate: "证书签发",
+  docker: "容器管理",
 };
 
 export default function ManagerTasks() {

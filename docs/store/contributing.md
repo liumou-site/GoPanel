@@ -172,10 +172,19 @@ file  = "apps/example.toml"
 - **变量**：模板里用到的每个 `${VAR}` 都必须先在 `[[options]]` 声明；
   系统另外注入 `${STORE_APP_IDENT}`、`${STORE_APP_NAME}`、`${STORE_APP_VERSION}`
   以及 `${CHANNEL}`、`${CHANNEL_LABEL}`、`${CHANNEL_IMAGE}`。
-  未声明的变量会被渲染为空字符串（不会中断安装，但会埋下隐患）。
-  落盘时面板把每个 `${VAR}` 写成 `${VAR:-默认值}` 并配合同目录 `.env`：
-  用户在 `.env` 修改同名键即覆盖默认值（改配置无需重装），`.env` 缺失时
-  回退内嵌默认值。
+  落盘时编排文件**原样保留 `${VAR}` 占位**（不内联实际值），取值只写同目录
+  `.env`：docker compose 启动时自动读取 `.env` 插值，用户在 `.env` 修改同名键
+  即覆盖生效（改配置无需重装）；`.env` 缺失的键插值为空字符串。
+- **端口与防火墙**：模板里映射的宿主机端口务必在 `[[ports]]` 声明，且 `host`
+  直接写 compose 里对应的 `${VAR}`（如 `${HOST_PORT}`），同时给出容器端口与访问
+  类型 `type`（http / https / tcp / udp）。声明后安装向导会渲染端口行并支持逐行
+  勾选「同步开放防火墙」——安装时面板按 `.env` 实际值调用系统防火墙放行
+  （未启用 / 无权限自动跳过，不阻塞安装）；不声明则端口区为空、无法联动放行。
+- **特殊权限**：应用使用 `network_mode: host` / `privileged: true` /
+  `cap_add` / 只读挂载宿主系统文件的，**必须**声明 `[permissions]`——
+  `host_network` / `privileged` / `cap_add` / `system_files` 声明相应用途，
+  `description` 写风险提示文案。安装向导会展示风险确认卡片，用户**未确认时安装
+  被拒绝**（预览同样拦截）；实际权限授予以 compose 模板为准。
 - **数据库关联**：需要数据库的应用（WordPress、Nextcloud 等）不要让用户手填
   连接信息——声明 `[database]` 段（`types` + 默认库名 `name`，可选再加 `user`
   默认账号用户名，安装表单会预填这两个默认值），安装时用户选择已有实例；

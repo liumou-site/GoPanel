@@ -173,60 +173,17 @@ func RenderStoreTemplate(text string, vars map[string]string) string {
 	return sb.String()
 }
 
-// RenderStoreTemplateWithDefaults 以「变量覆盖默认值」方式渲染 ${VAR}：
-// 每个模板变量保留为 ${VAR:-默认值}，而不是内联成字面值。效果：
+// StoreComposeTemplate 说明（编排文件的变量处理约定）：
 //
-//   - docker compose 启动时会读取编排文件同目录的 .env 完成插值，
-//     用户在 .env 中修改同名键即覆盖内嵌默认值 —— 改配置无需重装；
-//   - .env 未定义（或为空）的键回退到内嵌默认值，避免缺 KEY 变成空串；
-//   - 手工往 .env 追加模板未声明的键同样生效（安装时不再把未知 ${VAR}
-//     固化成空字符串）。
+// 面板落盘的 compose.yaml 保留应用描述模板里的 ${VAR} 变量占位、不内联实际值；
+// 实际取值（安装参数、渠道镜像 CHANNEL_IMAGE、数据库注入 DB_*/CACHE_* 等）只
+// 写入同目录明文 .env。docker compose 创建/重建容器时自动读取项目目录 .env
+// 完成插值（shell 环境 > .env，与 compose 官方一致性相同）——用户修改 .env
+// 同名键即覆盖生效，改配置无需重装；.env 缺失的键插值为空字符串，行为与旧版
+// 「未定义变量渲染为空串」一致。
 //
-// 默认值里出现字面 $ 时以 $$ 转义（compose 插值规则）；默认值含 { } 时
-// 无法安全内嵌，退化为仅保留 ${VAR}（交由 .env 提供，缺失则为空串）。
-func RenderStoreTemplateWithDefaults(text string, vars map[string]string) string {
-	if !strings.Contains(text, `${`) {
-		return text
-	}
-	var sb strings.Builder
-	sb.Grow(len(text))
-	for i := 0; i < len(text); {
-		start := strings.Index(text[i:], `${`)
-		if start < 0 {
-			sb.WriteString(text[i:])
-			break
-		}
-		sb.WriteString(text[i : i+start])
-		rest := text[i+start+2:]
-		end := strings.Index(rest, `}`)
-		if end < 0 {
-			sb.WriteString(text[i+start:])
-			break
-		}
-		key := strings.TrimSpace(rest[:end])
-		if suffix := storeDefaultInterpSuffix(vars[key]); suffix == `` {
-			// 默认值含 { } 无法安全内嵌：退化为裸 ${VAR}（值由 .env 提供，缺失为空串）
-			sb.WriteString(`$` + `{` + key + `}`)
-		} else {
-			sb.WriteString(`$` + `{` + key + `:` + suffix + `}`)
-		}
-		i += start + 2 + end + 1
-	}
-	return sb.String()
-}
-
-// storeDefaultInterpSuffix 返回 compose 插值默认值段（`-默认值`）：
-// 值含 $ 时转义为 $$（compose 字面 $），含 { } 时无法安全内嵌返回空
-// （仅保留 ${VAR}，值由 .env 提供）。
-func storeDefaultInterpSuffix(value string) string {
-	if value == `` {
-		return `-`
-	}
-	if strings.ContainsAny(value, `{}`) {
-		return ``
-	}
-	return `-` + strings.ReplaceAll(value, `$`, `$$`)
-}
+// 因此安装链路上不再对模板做整体替换渲染；RenderStoreTemplate 仅用于局部取值
+// （健康检查端口、渠道镜像解析等），见 store_healthcheck_inject.go / store_channel.go。
 
 // CheckStoreRequired 检查应用声明的必填参数是否齐备（用于安装前校验）。
 // custom 为用户标记「自定义取值」的参数键集合（select 脱离枚举）。

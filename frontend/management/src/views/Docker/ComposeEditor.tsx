@@ -18,6 +18,7 @@ import {
 } from "@/api/docker_compose";
 import { reportError } from "@/utils/error";
 import ComposeEnvTab from "./ComposeEnvTab";
+import ComposeUpdateModal from "./ComposeUpdateModal";
 
 const textareaStyle: CSSProperties = {
   fontFamily: "Menlo, Consolas, 'Courier New', monospace",
@@ -37,6 +38,8 @@ export default function ComposeEditor({ project }: Props) {
   const [logsLoading, setLogsLoading] = useState(false);
   const [activeKey, setActiveKey] = useState("yaml");
   const [forcePull, setForcePull] = useState(false);
+  /** 强制拉取更新创建的后台任务 ID（非空时打开进度弹窗） */
+  const [updateTaskId, setUpdateTaskId] = useState<string | null>(null);
 
   const loadYaml = useCallback(async () => {
     if (!project) return;
@@ -83,14 +86,16 @@ export default function ComposeEditor({ project }: Props) {
       const saved = await saveDockerComposeFile(project, content, forcePull);
       setYaml(saved);
       setContent(saved?.content ?? "");
-      message.success(
-        forcePull
-          ? "编排文件已保存，服务已更新（已强制拉取新镜像）"
-          : "编排文件已保存",
-      );
+      if (forcePull && saved?.task_id) {
+        // 强制拉取更新已转为后台任务：立即返回任务 ID，弹窗展示实时拉取进度
+        setUpdateTaskId(saved.task_id);
+        message.info("已创建更新任务：镜像拉取在后台执行，弹窗可查看实时进度");
+      } else {
+        message.success("编排文件已保存");
+      }
     } catch (e) {
       message.error(
-        reportError(e, forcePull ? "保存并更新服务失败" : "保存编排文件失败"),
+        reportError(e, forcePull ? "创建编排更新任务失败" : "保存编排文件失败"),
       );
     } finally {
       setSaving(false);
@@ -124,7 +129,7 @@ export default function ComposeEditor({ project }: Props) {
                     {yaml?.config_file || "未找到编排配置文件"}
                   </span>
                   <span style={{ flex: 1 }} />
-                  <Tooltip title="勾选后无论配置是否有修改，保存时都会重新拉取镜像并重建容器（docker compose up -d --force-recreate --pull always）">
+                  <Tooltip title="勾选后保存会创建后台任务：先逐镜像拉取最新镜像（实时展示逐层进度），再执行 docker compose up -d --force-recreate 重建容器；任务在后台执行，可在弹窗或任务中心随时查看进度">
                     <Checkbox
                       checked={forcePull}
                       onChange={(e) => setForcePull(e.target.checked)}
@@ -180,6 +185,11 @@ export default function ComposeEditor({ project }: Props) {
             children: <ComposeEnvTab project={project} />,
           },
         ]}
+      />
+      <ComposeUpdateModal
+        taskId={updateTaskId}
+        project={project}
+        onClose={() => setUpdateTaskId(null)}
       />
     </div>
   );

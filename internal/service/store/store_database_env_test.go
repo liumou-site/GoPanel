@@ -179,10 +179,10 @@ func TestBuildInstallPlanOptionalDatabase(t *testing.T) {
 	if plan.Vars[`DB_HOST`] != `` || plan.Vars[`DB_NAME`] != `` {
 		t.Errorf("未关联时不应注入 DB_* 变量: %v", plan.Vars)
 	}
-	// 模板中的 ${DB_HOST} 保留为 ${DB_HOST:-}：compose 插值时 .env 缺键则空串
-	// （应用据此回退内置存储；用户在 .env 补键即可注入外部库）
-	if !strings.Contains(plan.Compose, `DNS_DB_HOST: "${DB_HOST:-}"`) {
-		t.Errorf("未关联时 DB 变量应渲染为 ${DB_HOST:-}:\n%s", plan.Compose)
+	// 模板中的 ${DB_HOST} 保留变量占位（不内联实际值）：未关联时 .env 无该键，
+	// docker compose 插值为空串（应用据此回退内置存储；用户在 .env 补键即可注入外部库）
+	if !strings.Contains(plan.Compose, `DNS_DB_HOST: "${DB_HOST}"`) {
+		t.Errorf("未关联时模板应保留 ${DB_HOST} 占位:\n%s", plan.Compose)
 	}
 }
 

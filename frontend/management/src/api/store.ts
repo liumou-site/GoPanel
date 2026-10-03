@@ -3,6 +3,7 @@
 import { request } from "@/api/client";
 import type {
   StoreApplyDatabaseInput,
+  StoreApplyPortInput,
   StoreEnvVarInput,
   StoreMountInput,
   StoreRepoFormData,
@@ -113,6 +114,10 @@ export function planStoreApp(
   extraEnv?: StoreEnvVarInput[],
   /** 上行参数：挂载配置（宿主机路径可改 / 新增，含属主属组；空 = 按应用声明处理） */
   mounts?: StoreMountInput[],
+  /** 上行参数：端口与防火墙开放选项（按应用 [[ports]] 声明渲染，逐行选择是否放行） */
+  ports?: StoreApplyPortInput[],
+  /** 上行参数：用户是否已确认应用声明的特殊权限（存在 [permissions] 声明时必填 true） */
+  permissionsConfirmed?: boolean,
 ) {
   return request<StorePlanResult>({
     url: `/store/apps/${id}/plan`,
@@ -125,6 +130,8 @@ export function planStoreApp(
       custom_options: customOptions,
       extra_env: extraEnv,
       mounts,
+      ports,
+      permissions_confirmed: permissionsConfirmed,
     },
   });
 }
@@ -150,6 +157,10 @@ export function applyStoreApp(
     extra_env?: StoreEnvVarInput[];
     /** 上行参数：挂载配置（宿主机路径可改 / 新增，含属主属组；空 = 按应用声明处理） */
     mounts?: StoreMountInput[];
+    /** 上行参数：端口与防火墙开放选项（按应用 [[ports]] 声明渲染，逐行选择是否放行） */
+    ports?: StoreApplyPortInput[];
+    /** 上行参数：用户是否已确认应用声明的特殊权限（存在 [permissions] 声明时必填 true） */
+    permissions_confirmed?: boolean;
   },
 ) {
   return request<StoreApplyResult>({
