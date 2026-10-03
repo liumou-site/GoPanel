@@ -106,7 +106,8 @@ SQLite 走纯 Go 驱动（`github.com/glebarez/sqlite`，不依赖 CGO），
 GOPANEL_DB_TYPE=sqlite GOPANEL_DB_PATH=config/gopanel.db ./GoPanel
 ```
 
-> 官方发布构建在编译时仍带 `-tags db_sqlite`，这是为了兼容历史构建脚本，不影响源码构建的使用。
+> 官方发布构建与源码构建口径一致，都不带任何构建 tag
+> （原默认的 `-tags db_sqlite` 是历史遗留的空开关，已于 2026-10-03 移除）。
 
 ## 交叉编译 / 自己出发布包
 
@@ -116,15 +117,15 @@ GOPANEL_DB_TYPE=sqlite GOPANEL_DB_PATH=config/gopanel.db ./GoPanel
 ```bash
 # amd64
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  go build -tags db_sqlite -ldflags "-s -w" -o GoPanel-linux-amd64 .
+  go build -ldflags "-s -w" -o GoPanel-linux-amd64 .
 
 # arm64
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
-  go build -tags db_sqlite -ldflags "-s -w" -o GoPanel-linux-arm64 .
+  go build -ldflags "-s -w" -o GoPanel-linux-arm64 .
 
 # armv7（32 位 arm 约定加 -softfloat 后缀）
 CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 \
-  go build -tags db_sqlite -ldflags "-s -w" -o GoPanel-linux-arm-softfloat .
+  go build -ldflags "-s -w" -o GoPanel-linux-arm-softfloat .
 ```
 
 想让「面板里的版本号 / 检查更新」显示正确，可以在构建期注入：
