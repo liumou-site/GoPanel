@@ -72,3 +72,9 @@ export interface LoginBgSaveParams {
   /** 上行参数：表单区域遮罩浓度（0-100） */
   mask: number;
 }
+
+/** 保存访问地址参数（系统设置 → 访问地址，留空表示清除） */
+export interface SaveAccessParams {
+  /** 访问地址：协议可缺省，如 http://192.168.1.10:12395 或 https://panel.example.com */
+  address: string;
+}

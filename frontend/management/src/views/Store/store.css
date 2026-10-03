@@ -85,6 +85,16 @@
   color: var(--motrix-text-muted);
 }
 
+/* 已安装卡片端口跳转链接：去下划线，悬停高亮 */
+.store-port-link {
+  text-decoration: none;
+}
+
+.store-port-link:hover .ant-tag {
+  border-color: var(--motrix-primary);
+  color: var(--motrix-primary);
+}
+
 /* 已安装应用：卡片网格（参考应用商店已安装页布局） */
 .store-installed-grid {
   display: grid;

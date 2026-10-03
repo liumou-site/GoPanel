@@ -6587,6 +6587,55 @@
                 }
             }
         },
+        "/manager/settings/access": {
+            "get": {
+                "description": "返回已保存的访问地址（用于已安装应用端口点击跳转的 URL 拼接）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "访问地址配置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "保存面板访问地址（协议 + 主机[:端口]，不允许带路径），留空表示清除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存访问地址",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.SaveAccessRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/apikey": {
             "get": {
                 "description": "返回总开关、全部 Key（含密钥明文，仅系统设置页使用）与当前请求来源 IP",
@@ -12394,6 +12443,15 @@
                 },
                 "url": {
                     "description": "URL source=url 时的图片地址（http/https 或站内绝对路径）",
+                    "type": "string"
+                }
+            }
+        },
+        "settings.SaveAccessRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address 访问地址（留空表示清除）",
                     "type": "string"
                 }
             }

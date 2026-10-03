@@ -1,5 +1,6 @@
 /** 系统设置 — Tab 容器（设置组按需扩展） */
 import { Tabs } from "antd";
+import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
 import DnsTab from "./DnsTab";
 import LoginBgTab from "./LoginBgTab";
@@ -8,6 +9,7 @@ export default function SettingsTabs() {
   return (
     <Tabs
       items={[
+        { key: "access", label: "访问地址", children: <AccessTab /> },
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },

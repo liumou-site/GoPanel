@@ -20,6 +20,7 @@ import {
   powerStoreInstalled,
   uninstallStoreApp,
 } from "@/api/store";
+import { getAccessSettings } from "@/api/access_settings";
 import type {
   StoreInstalledDetail,
   StoreInstalledItem,
@@ -45,6 +46,15 @@ export default function InstalledPanel({
   const [detail, setDetail] = useState<StoreInstalledDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [logsItem, setLogsItem] = useState<StoreInstalledItem | null>(null);
+  /** 系统设置中的访问地址：端口点击跳转的 URL 拼接基础（未配置时回退当前主机） */
+  const [accessAddress, setAccessAddress] = useState("");
+
+  // 进入页面时读取访问地址设置（失败不影响列表，仅打印日志，端口回退当前主机）
+  useEffect(() => {
+    getAccessSettings()
+      .then((data) => setAccessAddress(data.address))
+      .catch((err) => console.error("读取访问地址配置失败", err));
+  }, []);
 
   const load = useCallback(
     async (p = page, ps = pageSize, kw = keyword) => {
@@ -197,6 +207,7 @@ export default function InstalledPanel({
               <InstalledCard
                 key={item.id}
                 item={item}
+                accessAddress={accessAddress}
                 acting={acting[item.id] || ""}
                 onPower={handlePower}
                 onUninstall={confirmUninstall}

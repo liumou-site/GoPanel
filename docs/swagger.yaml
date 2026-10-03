@@ -1727,6 +1727,12 @@ definitions:
         description: URL source=url 时的图片地址（http/https 或站内绝对路径）
         type: string
     type: object
+  settings.SaveAccessRequest:
+    properties:
+      address:
+        description: Address 访问地址（留空表示清除）
+        type: string
+    type: object
   settings.SaveRequest:
     properties:
       enabled:
@@ -6408,6 +6414,38 @@ paths:
       summary: 读取服务配置文件
       tags:
       - services
+  /manager/settings/access:
+    get:
+      description: 返回已保存的访问地址（用于已安装应用端口点击跳转的 URL 拼接）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 访问地址配置查询
+      tags:
+      - settings
+    post:
+      description: 保存面板访问地址（协议 + 主机[:端口]，不允许带路径），留空表示清除
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.SaveAccessRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存访问地址
+      tags:
+      - settings
   /manager/settings/apikey:
     get:
       description: 返回总开关、全部 Key（含密钥明文，仅系统设置页使用）与当前请求来源 IP

@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { formatDuration } from "@/utils/format";
+import { buildPortAccessURL } from "@/utils/accessUrl";
 
 export type StorePowerAction = "start" | "stop" | "restart";
 
@@ -32,6 +33,7 @@ function runStateTag(state: StoreInstalledItem["run_state"]) {
 
 export default function InstalledCard({
   item,
+  accessAddress,
   acting,
   onPower,
   onUninstall,
@@ -39,6 +41,7 @@ export default function InstalledCard({
   onLogs,
 }: {
   item: StoreInstalledItem; /** 已安装应用数据（必填） */
+  accessAddress: string; /** 系统设置的访问地址（端口跳转 URL 拼接，空=回退当前主机） */
   acting: string; /** 进行中的操作（"" 表示空闲，否则为 start/stop/restart） */
   onPower: (item: StoreInstalledItem, action: StorePowerAction) => void; // 电源操作回调（必填）
   onUninstall: (item: StoreInstalledItem) => void; // 卸载回调（必填）
@@ -87,9 +90,23 @@ export default function InstalledCard({
       </div>
       <div className="store-installed-chips">
         {item.version ? <Tag>版本：{`v${item.version}`}</Tag> : null}
-        {ports.slice(0, 3).map((p) => (
-          <Tag key={p}>端口：{p}</Tag>
-        ))}
+        {ports.slice(0, 3).map((p) => {
+          const url = buildPortAccessURL(accessAddress, p);
+          return url ? (
+            <a
+              key={p}
+              className="store-port-link"
+              href={url}
+              target="_blank"
+              rel="noreferrer noopener"
+              title={`打开 ${url}`}
+            >
+              <Tag color="blue">端口：{p}</Tag>
+            </a>
+          ) : (
+            <Tag key={p}>端口：{p}</Tag>
+          );
+        })}
         {ports.length > 3 ? <Tag>+{ports.length - 3}</Tag> : null}
         {item.category ? <Tag>{item.category}</Tag> : null}
       </div>

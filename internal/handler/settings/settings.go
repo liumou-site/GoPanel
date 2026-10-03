@@ -1,6 +1,7 @@
 // Package settings 系统设置域 gin 路由处理。
 //
-// 路由挂在 /manager/settings（需登录），当前提供三个设置组：
+// 路由挂在 /manager/settings（需登录），当前提供四个设置组：
+//   - 访问地址：GET /access、POST /access（已安装应用端口跳转的 URL 拼接）
 //   - 自定义 DNS：GET /dns、POST /dns、POST /dns/revert、POST /dns/test
 //   - API 密钥：见 apikeys.go
 //   - 登录背景：见 login_bg.go（配置 / 上传图片 / 清除）
@@ -22,6 +23,8 @@ func New() *Handler { return &Handler{} }
 
 // Register 注册路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`/access`, h.AccessGet)
+	g.POST(`/access`, h.AccessSave)
 	g.GET(`/dns`, h.DnsState)
 	g.POST(`/dns`, h.DnsSaveAndApply)
 	g.POST(`/dns/revert`, h.DnsRevert)

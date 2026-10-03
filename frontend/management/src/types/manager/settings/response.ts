@@ -220,6 +220,14 @@ export interface DnsTestResponse {
   results: DnsTestResult[];
 }
 
+/** 访问地址设置（系统设置 → 访问地址，已安装应用端口跳转的 URL 拼接） */
+export interface AccessSettings {
+  /** 访问地址：协议 + 主机[:端口]，如 http://192.168.1.10:12395（留空=未配置） */
+  address: string;
+  /** 最近更新时间（Unix 秒，0=从未保存） */
+  updated_at: number;
+}
+
 /** 可在线编辑的配置文件条目 */
 export interface ConfigFileInfoItem {
   /** 下行数据：文件绝对路径 */
