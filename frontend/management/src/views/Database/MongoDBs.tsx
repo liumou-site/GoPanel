@@ -20,7 +20,7 @@ import {
   listMongoDBs,
 } from "@/api/database_nosql";
 import { syncDatabaseList } from "@/api/database";
-import type { MongodbDBView } from "@/types/database/response";
+import type { MongodbDBView } from "@/types/database/response_engines";
 import MongoUserOps, { type MongoUserOpsRef } from "./MongoUserOps";
 import BackupPanel from "./BackupPanel";
 

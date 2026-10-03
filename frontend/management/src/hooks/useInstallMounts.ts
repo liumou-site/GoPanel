@@ -5,7 +5,7 @@
  */
 import { useCallback, useState } from "react";
 import type { StoreMountInput } from "@/types/store/request";
-import type { StoreMount } from "@/types/store/response";
+import type { StoreMount } from "@/types/store/options";
 import type { MountInputRow } from "@/views/Store/InstallMountSection";
 
 export function useInstallMounts() {

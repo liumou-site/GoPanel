@@ -16,7 +16,7 @@ import {
   changeMongoPrivileges,
   getMongoPrivileges,
 } from "@/api/database_nosql";
-import type { MongodbDBView } from "@/types/database/response";
+import type { MongodbDBView } from "@/types/database/response_engines";
 
 export interface MongoUserOpsRef {
   open: (mode: "bind" | "password" | "privileges", db: MongodbDBView) => void;

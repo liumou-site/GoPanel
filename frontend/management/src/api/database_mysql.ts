@@ -11,15 +11,15 @@ import type {
   MysqlUserPassword,
   MysqlUserUpdate,
   MysqlVariablesUpdate,
-} from "@/types/database/request";
+} from "@/types/database/request_engines";
+import type { PagedData } from "@/types/database/response";
 import type {
   FormatCollation,
   MysqlDBView,
   MysqlStatus,
   MysqlUserView,
   MysqlVariables,
-  PagedData,
-} from "@/types/database/response";
+} from "@/types/database/response_engines";
 
 export function listMysqlDBs(params: {
   database: string;

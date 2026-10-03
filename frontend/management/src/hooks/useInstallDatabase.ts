@@ -2,11 +2,8 @@
 import { useCallback, useState } from "react";
 import type { FormInstance } from "antd";
 import type { DatabaseOption } from "@/types/database/response";
-import type {
-  StoreAppDatabase,
-  StoreAppItem,
-  StorePlanDatabase,
-} from "@/types/store/response";
+import type { StoreAppItem, StorePlanDatabase } from "@/types/store/response";
+import type { StoreAppDatabase } from "@/types/store/options";
 import type { StoreApplyDatabaseInput } from "@/types/store/request";
 import { loadDatabaseDefaults } from "./installDatabaseDefaults";
 import {

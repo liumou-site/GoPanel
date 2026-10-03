@@ -20,7 +20,10 @@ import {
   getMysqlVariables,
   updateMysqlVariables,
 } from "@/api/database_mysql";
-import type { MysqlStatus, MysqlVariables } from "@/types/database/response";
+import type {
+  MysqlStatus,
+  MysqlVariables,
+} from "@/types/database/response_engines";
 
 const VAR_EDITABLE: Record<string, { label: string; min?: number }> = {
   max_connections: { label: "最大连接数", min: 1 },

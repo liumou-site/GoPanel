@@ -17,7 +17,7 @@ import {
 import type { FormInstance } from "antd";
 import { DeleteOutlined, LinkOutlined } from "@ant-design/icons";
 import type { StoreAppItem } from "@/types/store/response";
-import type { StoreAppPermissions, StoreChannel } from "@/types/store/response";
+import type { StoreAppPermissions, StoreChannel } from "@/types/store/options";
 import type { DatabaseOption } from "@/types/database/response";
 import { formatDate } from "@/utils/format";
 import {

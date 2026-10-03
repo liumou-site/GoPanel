@@ -4,7 +4,6 @@
  */
 import type { ListResult } from "../common";
 
-export * from "./options";
 import type {
   StoreAppDatabase,
   StoreAppPermissions,

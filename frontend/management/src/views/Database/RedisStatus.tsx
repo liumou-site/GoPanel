@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Descriptions, Space, Spin, message } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { getRedisStatus } from "@/api/database_nosql";
-import type { RedisStatusView } from "@/types/database/response";
+import type { RedisStatusView } from "@/types/database/response_engines";
 
 const ITEM_ORDER: { key: keyof RedisStatusView; label: string }[] = [
   { key: "tcp_port", label: "端口" },

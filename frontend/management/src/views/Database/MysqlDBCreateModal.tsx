@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormInstance } from "antd";
 import { Form, Input, Modal, Select, Space, message } from "antd";
 import { createMysqlDB, getMysqlFormats } from "@/api/database_mysql";
-import type { FormatCollation } from "@/types/database/response";
+import type { FormatCollation } from "@/types/database/response_engines";
 
 export default function MysqlDBCreateModal({
   instance,

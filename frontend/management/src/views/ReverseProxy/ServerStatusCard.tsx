@@ -1,7 +1,7 @@
 /** 网站服务状态卡片（自 ReverseProxy/index.tsx 拆分） */
 import { Alert, Card, Select, Space, Tag } from "antd";
 import { SettingOutlined } from "@ant-design/icons";
-import type { ProxyServerStatusResult } from "@/types/manager/network/response";
+import type { ProxyServerStatusResult } from "@/types/manager/network/proxy";
 
 /** 服务类型展示映射 */
 const serverMeta: Record<string, { label: string; color: string }> = {

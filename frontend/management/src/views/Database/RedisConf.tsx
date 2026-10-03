@@ -19,7 +19,7 @@ import {
   getRedisConf,
   updateRedisConf,
 } from "@/api/database_nosql";
-import type { RedisConfView } from "@/types/database/response";
+import type { RedisConfView } from "@/types/database/response_engines";
 import BackupPanel from "./BackupPanel";
 
 export default function RedisConf({ instance }: { instance: string }) {

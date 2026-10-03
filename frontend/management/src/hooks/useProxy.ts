@@ -17,7 +17,7 @@ import type {
 import type {
   ProxyDetailResult,
   ProxyItem,
-} from "@/types/manager/network/response";
+} from "@/types/manager/network/proxy";
 import { reportError } from "@/utils/error";
 
 /** 列表筛选条件（名称/域名模糊匹配，类型/状态/落盘服务精确匹配） */

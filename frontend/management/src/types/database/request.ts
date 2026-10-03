@@ -103,7 +103,7 @@ export interface DBCheck {
 
 /** 备份请求 */
 export interface BackupCreate {
-  /** 上行参数：数据库实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：备份文件名，可选（缺省按时间生成） */
   name?: string;
@@ -111,12 +111,10 @@ export interface BackupCreate {
 
 /** 恢复请求 */
 export interface BackupRecover {
-  /** 上行参数：数据库实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：备份名，可选 */
   name?: string;
   /** 上行参数：待恢复的备份文件名 */
   file_name: string;
 }
-
-export * from "./request_engines";

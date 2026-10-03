@@ -13,7 +13,7 @@
 import { Alert, Checkbox, Form, Input, Select } from "antd";
 import { Link } from "react-router-dom";
 import type { DatabaseOption } from "@/types/database/response";
-import type { StoreAppDatabase } from "@/types/store/response";
+import type { StoreAppDatabase } from "@/types/store/options";
 import type { FormInstance } from "antd";
 import PasswordField from "@/components/PasswordField";
 import { randomSecret } from "@/utils/secret";

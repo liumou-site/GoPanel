@@ -4,7 +4,7 @@
  * 才允许继续安装（后端同样强制校验）。
  */
 import { Alert, Checkbox, Typography } from "antd";
-import type { StoreAppPermissions } from "@/types/store/response";
+import type { StoreAppPermissions } from "@/types/store/options";
 
 interface InstallPermissionNoticeProps {
   permissions: StoreAppPermissions;

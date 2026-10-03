@@ -17,7 +17,7 @@ import {
 import { PlusOutlined, ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import { createPgDB, deletePgDB, listPgDBs } from "@/api/database_nosql";
 import { syncDatabaseList } from "@/api/database";
-import type { PostgresqlDBView } from "@/types/database/response";
+import type { PostgresqlDBView } from "@/types/database/response_engines";
 import BackupPanel from "./BackupPanel";
 
 const ENCODINGS = ["UTF8", "UTF8MB4", "LATIN1", "SQL_ASCII"];

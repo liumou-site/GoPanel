@@ -15,7 +15,7 @@ import type {
   ProxyDetailResult,
   ProxyItem,
   ProxyServerStatusResult,
-} from "@/types/manager/network/response";
+} from "@/types/manager/network/proxy";
 import {
   getProxyServerStatus,
   scanProxySites,

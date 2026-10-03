@@ -10,11 +10,8 @@ import type {
   ProxyBindItem,
   ProxyFormData,
 } from "@/types/manager/network/request";
-import type {
-  ProxyItem,
-  UpstreamItem,
-  WebServerTarget,
-} from "@/types/manager/network/response";
+import type { UpstreamItem } from "@/types/manager/network/response";
+import type { ProxyItem, WebServerTarget } from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
 import type { BindRow } from "./ProxyUpstreamBinder";
 import ProxyFormFields from "./ProxyFormFields";

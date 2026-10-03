@@ -5,7 +5,7 @@ import { Button, Form, Input, Popconfirm, Space, Table, message } from "antd";
 import { PlusOutlined, ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import { deleteMysqlDB, listMysqlDBs } from "@/api/database_mysql";
 import { syncDatabaseList } from "@/api/database";
-import type { MysqlDBView } from "@/types/database/response";
+import type { MysqlDBView } from "@/types/database/response_engines";
 import BackupPanel from "./BackupPanel";
 import MysqlDBCreateModal from "./MysqlDBCreateModal";
 

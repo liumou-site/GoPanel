@@ -7,7 +7,7 @@ import {
   getRedisPersistence,
   updateRedisPersistence,
 } from "@/api/database_nosql";
-import type { RedisPersistenceView } from "@/types/database/response";
+import type { RedisPersistenceView } from "@/types/database/response_engines";
 
 export default function RedisPersistence({ instance }: { instance: string }) {
   const [data, setData] = useState<RedisPersistenceView | null>(null);

@@ -1,6 +1,6 @@
 /** 网站详情抽屉 */
 import { Descriptions, Drawer, Table, Tag } from "antd";
-import type { ProxyDetailResult } from "@/types/manager/network/response";
+import type { ProxyDetailResult } from "@/types/manager/network/proxy";
 import { formatDateTime } from "@/utils/format";
 import { siteTypeMap } from "./ProxyColumns";
 

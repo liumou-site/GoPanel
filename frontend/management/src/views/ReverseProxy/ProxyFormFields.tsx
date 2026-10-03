@@ -10,10 +10,8 @@ import {
 } from "antd";
 import type { FormInstance } from "antd";
 import type { ProxyFormData } from "@/types/manager/network/request";
-import type {
-  UpstreamItem,
-  WebServerTarget,
-} from "@/types/manager/network/response";
+import type { UpstreamItem } from "@/types/manager/network/response";
+import type { WebServerTarget } from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
 import ProxyUpstreamBinder, { type BindRow } from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";

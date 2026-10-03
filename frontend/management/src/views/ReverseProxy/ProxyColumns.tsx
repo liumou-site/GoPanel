@@ -2,7 +2,7 @@
 import { Button, Popconfirm, Space, Switch, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { DeleteOutlined, EditOutlined, EyeOutlined } from "@ant-design/icons";
-import type { ProxyItem } from "@/types/manager/network/response";
+import type { ProxyItem } from "@/types/manager/network/proxy";
 
 const lbMap: Record<string, string> = {
   round_robin: "轮询",

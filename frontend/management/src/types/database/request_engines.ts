@@ -3,9 +3,9 @@
 // ==================== MySQL ====================
 
 export interface MysqlDBCreate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：库名 */
   name: string;
-  /** 上行参数：新建数据库名 */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：字符集（如 utf8mb4） */
   format: string;
@@ -22,9 +22,9 @@ export interface MysqlDBCreate {
 }
 
 export interface MysqlDBDelete {
-  /** 上行参数：实例 ID */
+  /** 上行参数：记录 ID */
   id?: number;
-  /** 上行参数：实例 ID（同 id，兼容字段） */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：待删除的数据库名 */
   name: string;
@@ -33,7 +33,7 @@ export interface MysqlDBDelete {
 }
 
 export interface MysqlUserCreate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：新用户名 */
   username: string;
@@ -48,7 +48,7 @@ export interface MysqlUserCreate {
 }
 
 export interface MysqlUserUpdate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：待改用户名 */
   username: string;
@@ -61,7 +61,7 @@ export interface MysqlUserUpdate {
 }
 
 export interface MysqlUserPassword {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：用户名 */
   username: string;
@@ -72,7 +72,7 @@ export interface MysqlUserPassword {
 }
 
 export interface MysqlUserDelete {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：待删除用户名 */
   username: string;
@@ -81,7 +81,7 @@ export interface MysqlUserDelete {
 }
 
 export interface MysqlGrantCreate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：授权访问的数据库名 */
   db: string;
@@ -92,7 +92,7 @@ export interface MysqlGrantCreate {
 }
 
 export interface MysqlGrantDelete {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：解除授权的数据库名 */
   db: string;
@@ -110,7 +110,7 @@ export interface MysqlVariableItem {
 }
 
 export interface MysqlVariablesUpdate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：待更新的变量列表 */
   variables: MysqlVariableItem[];
@@ -119,9 +119,9 @@ export interface MysqlVariablesUpdate {
 // ==================== PostgreSQL ====================
 
 export interface PostgresqlDBCreate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：库名 */
   name: string;
-  /** 上行参数：新建数据库名 */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：模板/字符集，可选 */
   format?: string;
@@ -136,9 +136,9 @@ export interface PostgresqlDBCreate {
 }
 
 export interface PostgresqlDBDelete {
-  /** 上行参数：实例 ID */
+  /** 上行参数：记录 ID */
   id?: number;
-  /** 上行参数：实例 ID（同 id，兼容字段） */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：待删除的数据库名 */
   name: string;
@@ -147,7 +147,7 @@ export interface PostgresqlDBDelete {
 }
 
 export interface PostgresqlPrivileges {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：数据库名，可选 */
   name?: string;
@@ -162,14 +162,14 @@ export interface PostgresqlPrivileges {
 // ==================== Redis ====================
 
 export interface ChangeDBPassword {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：新密码 */
   value: string;
 }
 
 export interface RedisConfUpdate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：客户端空闲超时（timeout），可选 */
   timeout?: string;
@@ -180,7 +180,7 @@ export interface RedisConfUpdate {
 }
 
 export interface RedisPersistenceUpdate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：持久化模式（RDB/AOD 的 type），可选 */
   type?: string;
@@ -195,9 +195,9 @@ export interface RedisPersistenceUpdate {
 // ==================== MongoDB ====================
 
 export interface MongodbDBCreate {
-  /** 上行参数：实例 ID */
+  /** 上行参数：库名 */
   name: string;
-  /** 上行参数：新建数据库名 */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：管理员用户名 */
   username: string;
@@ -210,9 +210,9 @@ export interface MongodbDBCreate {
 }
 
 export interface MongodbDBDelete {
-  /** 上行参数：实例 ID */
+  /** 上行参数：记录 ID */
   id?: number;
-  /** 上行参数：实例 ID（同 id，兼容字段） */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：待删除的数据库名 */
   name: string;
@@ -221,7 +221,7 @@ export interface MongodbDBDelete {
 }
 
 export interface MongodbBind {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：数据库名 */
   name: string;
@@ -232,7 +232,7 @@ export interface MongodbBind {
 }
 
 export interface MongodbPassword {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：数据库名 */
   name: string;
@@ -243,7 +243,7 @@ export interface MongodbPassword {
 }
 
 export interface MongodbPrivileges {
-  /** 上行参数：实例 ID */
+  /** 上行参数：所属实例名称 */
   database: string;
   /** 上行参数：数据库名 */
   name: string;

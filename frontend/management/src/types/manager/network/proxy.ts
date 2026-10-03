@@ -1,7 +1,7 @@
 /**
  * proxy.ts 反向代理（网站管理）域的下行类型。
  *
- * 自 response.ts 拆分（文件行数限制），导入路径保持 response.ts re-export 兼容。
+ * 自 response.ts 拆分（文件行数限制），消费方直接从本文件导入。
  */
 import type { ListResult } from "../../common";
 

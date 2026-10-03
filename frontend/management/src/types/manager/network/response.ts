@@ -1,8 +1,5 @@
 import type { ListResult } from "../../common";
 
-// 反向代理（网站管理）域类型较多，拆分至 proxy.ts（此处 re-export 保持导入兼容）
-export * from "./proxy";
-
 export interface UpstreamItem {
   /** 下行数据：上游组ID */
   id: number;

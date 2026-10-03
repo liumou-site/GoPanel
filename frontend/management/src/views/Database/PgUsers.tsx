@@ -22,7 +22,7 @@ import {
   deletePgUser,
   listPgUsers,
 } from "@/api/database_nosql";
-import type { PostgresqlUserView } from "@/types/database/response";
+import type { PostgresqlUserView } from "@/types/database/response_engines";
 
 export default function PgUsers({ instance }: { instance: string }) {
   const [rows, setRows] = useState<PostgresqlUserView[]>([]);

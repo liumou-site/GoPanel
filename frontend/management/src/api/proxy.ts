@@ -13,7 +13,7 @@ import type {
   ProxyServerStatusResult,
   ProxySiteSyncResult,
   WebServerTarget,
-} from "@/types/manager/network/response";
+} from "@/types/manager/network/proxy";
 
 export function getProxyList(params: {
   /** 上行参数：页码，可选 */

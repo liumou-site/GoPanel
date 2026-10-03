@@ -15,16 +15,16 @@ import type {
   PostgresqlPrivileges,
   RedisConfUpdate,
   RedisPersistenceUpdate,
-} from "@/types/database/request";
+} from "@/types/database/request_engines";
+import type { PagedData } from "@/types/database/response";
 import type {
   MongodbDBView,
-  PagedData,
   PostgresqlDBView,
   PostgresqlUserView,
   RedisConfView,
   RedisPersistenceView,
   RedisStatusView,
-} from "@/types/database/response";
+} from "@/types/database/response_engines";
 
 // ==================== PostgreSQL ====================
 

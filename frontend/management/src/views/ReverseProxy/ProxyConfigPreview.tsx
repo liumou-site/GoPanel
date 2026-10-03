@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Button, Modal, Segmented, message } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { getProxyConfig } from "@/api/proxy";
-import type { ProxyItem } from "@/types/manager/network/response";
+import type { ProxyItem } from "@/types/manager/network/proxy";
 import { reportError } from "@/utils/error";
 
 interface ProxyConfigPreviewProps {

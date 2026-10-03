@@ -6,7 +6,7 @@
  */
 import { useCallback, useState } from "react";
 import type { StoreApplyPortInput } from "@/types/store/request";
-import type { StorePort } from "@/types/store/response";
+import type { StorePort } from "@/types/store/options";
 import type { PortInputRow } from "@/views/Store/InstallPortSection";
 
 export function useInstallPorts() {

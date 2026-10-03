@@ -20,7 +20,7 @@ import {
   listMysqlUsers,
   updateMysqlUser,
 } from "@/api/database_mysql";
-import type { MysqlUserView } from "@/types/database/response";
+import type { MysqlUserView } from "@/types/database/response_engines";
 
 export default function MysqlUsers({ instance }: { instance: string }) {
   const [rows, setRows] = useState<MysqlUserView[]>([]);

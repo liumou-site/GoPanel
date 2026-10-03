@@ -14,7 +14,7 @@ import {
   Tooltip,
 } from "antd";
 import { QuestionCircleOutlined } from "@ant-design/icons";
-import type { StoreOption } from "@/types/store/response";
+import type { StoreOption } from "@/types/store/options";
 import PasswordField from "@/components/PasswordField";
 
 /** 表单值类型（动态参数统一以字符串提交给后端） */

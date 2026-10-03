@@ -5,7 +5,7 @@ import { listDatabaseOptions } from "@/api/database";
 import { reportError } from "@/utils/error";
 import { randomSecret } from "@/utils/secret";
 import type { DatabaseOption } from "@/types/database/response";
-import type { StoreAppDatabase } from "@/types/store/response";
+import type { StoreAppDatabase } from "@/types/store/options";
 import {
   dbFieldKey,
   filterDatabaseInstances,
