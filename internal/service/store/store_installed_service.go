@@ -162,6 +162,9 @@ type StoreApplyForm struct {
 	CustomOptions []string `json:"custom_options"`
 	// ExtraEnv 自定义环境变量（并入 .env 与编排 environment）
 	ExtraEnv []StoreEnvVar `json:"extra_env"`
+	// Mounts 挂载配置：宿主机路径以 spec 默认值回填、允许修改；容器路径只读；支持新增
+	// 额外挂载并设置属主 / 属组（面板创建目录并 chown，创建目录使用 mkdir -p 语义）
+	Mounts []StoreApplyMount `json:"mounts"`
 }
 
 // ToRequest 转换为内部安装请求
@@ -178,5 +181,6 @@ func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
 		Database:        f.Database,
 		CustomOptions:   f.CustomOptions,
 		ExtraEnv:        f.ExtraEnv,
+		Mounts:          f.Mounts,
 	}
 }

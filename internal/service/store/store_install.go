@@ -64,13 +64,33 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	}
 	compose := RenderStoreTemplate(spec.Compose, vars)
 	// 安装向导第二步允许手工编辑编排文件：一旦用户改过，以用户内容为准（不再套用模板渲染）
-	if strings.TrimSpace(req.ComposeOverride) != `` {
+	edited := strings.TrimSpace(req.ComposeOverride) != ``
+	if edited {
 		compose = req.ComposeOverride
 	}
 	// 仓库键是完整 URL（含 ://），落盘前换算为安全目录段（冒号会破坏 Docker 卷规格）
 	workDir := storeAppWorkDirOf(s.storeWorkRoot(), app)
-	// 挂载目录权限：仅相对路径 + 声明了 uid 的挂载需要在安装前调整属主
-	mounts, skippedMounts := planStoreMounts(spec, workDir)
+	// 挂载配置：优先采用用户在安装向导中的确认结果（宿主机路径可改、可新增、可设属主/属组），
+	// 未提交任何挂载时回退到 spec [[volumes]] 声明
+	effectiveMounts, mountWarnings, err := effectiveStoreMounts(spec, req.Mounts)
+	if err != nil {
+		return nil, err
+	}
+	warnings = append(warnings, mountWarnings...)
+	// 用户提交了挂载配置且确实改动过（宿主机路径 / 条目集合变化）且未手工编辑
+	// 编排文件：把改写的挂载同步注入 compose volumes，保证「改了什么就挂载什么」；
+	// 解析失败降级为仅创建目录并给出告警
+	if !edited && len(req.Mounts) > 0 && storeMountsChanged(spec.Volumes, effectiveMounts) {
+		injected, injectErr := injectStoreVolumes(compose, effectiveMounts)
+		if injectErr != nil {
+			warnings = append(warnings, `挂载配置注入编排文件失败（`+injectErr.Error()+
+				`），宿主机目录仍会创建并调整属主，请检查编排文件 volumes`)
+		} else {
+			compose = injected
+		}
+	}
+	// 挂载目录权限：声明了属主 / 属组的挂载由面板在安装前创建目录（mkdir -p）并调整属主
+	mounts, skippedMounts := planStoreMounts(effectiveMounts, workDir)
 	warnings = append(warnings, skippedMounts...)
 	envPath := filepath.Join(workDir, envfile.FileName)
 	// 统一规范：.env 为明文合并落盘，手工添加的键与注释一律保留

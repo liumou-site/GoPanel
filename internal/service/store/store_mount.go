@@ -1,19 +1,29 @@
 // store_mount.go 挂载目录权限准备。
 //
-// 部分镜像以非 root 用户运行（例如 GoSpeedTest 的 uid 10001），而面板创建的宿主
-// 目录属主是面板进程用户，容器内进程会因无写权限而启动失败。应用可在 [[volumes]]
-// 中按目录声明 uid，安装前由面板：
-//   - 补齐缺失的宿主机目录；
-//   - 递归把目录及其内容属主调整为 uid:uid（含上一次安装留下的数据）。
+// 部分镜像以非 root 用户运行（例如 Vaultwarden 的 uid 10000、GoSpeedTest 的
+// uid 10001），而面板创建的宿主目录属主是面板进程用户，容器内进程会因无写
+// 权限而启动失败。应用可在 [[volumes]] 中按目录声明属主 / 属组，安装前由面板：
+//   - 以 mkdir -p 语义补齐缺失的宿主机目录（无需用户提前创建）；
+//   - 把目录属主调整为 uid:gid（含上一次安装留下的数据）。
 //
-// 仅处理相对路径挂载：绝对路径属于宿主机全局路径，不代为调整，只在计划中提示。
+// uid / gid 用字符串承载：既可以是数字 ID（如 "10001"），也可以是英文用户名 /
+// 组名（如 "www-data"）。英文名称会在面板所在宿主机解析为数字 ID——名称必须
+// 已存在，否则跳过并提示。声明只允许数字或英文（字母 / 数字 / 下划线 / 中划线，
+// 不含其他特殊符号），解析阶段已校验。
+//
+// 挂载来源两种：应用描述 [[volumes]] 声明，或安装向导中用户提交的挂载配置
+// （宿主机路径可改、可新增，见 store_apply_mounts.go）。相对路径基于应用工作
+// 目录递归调整属主；宿主机绝对路径（用户选择的外部目录）由面板创建但仅调整
+// 目录本身属主，不递归，避免误伤已存在的目录树。
 package service
 
 import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -31,39 +41,117 @@ const (
 type StoreMountPlan struct {
 	Host string `json:"host"` // 声明的挂载路径（原样展示）
 	Dir  string `json:"dir"`  // 实际处理的宿主机绝对路径
-	UID  int    `json:"uid"`  // 目标属主 uid
+	UID  string `json:"uid"`  // 声明的属主：数字 ID 或英文用户名（原样展示；空=不调整属主）
+	GID  string `json:"gid"`  // 声明的属组：数字 ID 或英文组名（原样展示；空=缺省取 uid）
+
+	// 已解析的数字 ID（执行时使用）：-1 表示该维度不调整（保留原值）
+	uid int
+	gid int
+	// abs 是否为宿主机绝对路径挂载：创建目录但只 chown 目录本身（不递归）
+	abs bool
 }
 
-// planStoreMounts 计算需要准备权限的挂载目录：仅取声明了 uid 的相对路径挂载，
-// 其余跳过并给出原因（绝对路径、越界路径）。
-func planStoreMounts(spec *StoreAppSpec, workDir string) ([]StoreMountPlan, []string) {
-	plans := make([]StoreMountPlan, 0, len(spec.Volumes))
+// planStoreMounts 计算需要准备权限的挂载目录：取声明了属主 / 属组的相对路径
+// （基于应用工作目录）与宿主机绝对路径，其余跳过并给出原因（未声明、越界路径、
+// 名称在本机不存在）。绝对路径同样由面板创建（mkdir -p）并调整属主。
+func planStoreMounts(mounts []StoreMount, workDir string) ([]StoreMountPlan, []string) {
+	plans := make([]StoreMountPlan, 0, len(mounts))
 	skipped := make([]string, 0)
-	for _, mount := range spec.Volumes {
-		if mount.UID <= 0 {
-			continue
+	for _, mount := range mounts {
+		uidRaw := strings.TrimSpace(mount.UID)
+		gidRaw := strings.TrimSpace(mount.GID)
+		if uidRaw == `` && gidRaw == `` {
+			continue // 未声明属主 / 属组：目录保留面板用户属主（容器以 root 运行等场景）
 		}
 		host := strings.TrimSpace(mount.Host)
 		if host == `` {
 			continue
 		}
-		if filepath.IsAbs(host) {
-			skipped = append(skipped, fmt.Sprintf(
-				`挂载 %s 是宿主机绝对路径，未自动调整属主（需要时请手动执行 chown -R %d:%d %s）`,
-				host, mount.UID, mount.UID, host))
+		abs := filepath.IsAbs(host)
+		dir := filepath.Clean(host)
+		if !abs {
+			dir = filepath.Clean(filepath.Join(workDir, host))
+			if rel, err := filepath.Rel(workDir, dir); err != nil || rel == `..` || strings.HasPrefix(rel, `..`+string(os.PathSeparator)) {
+				skipped = append(skipped, fmt.Sprintf(`挂载 %s 超出应用目录范围，已忽略`, host))
+				continue
+			}
+		}
+		uid, uidOK := resolveStoreOwnerID(uidRaw)
+		if !uidOK {
+			skipped = append(skipped, fmt.Sprintf(`挂载 %s 声明的属主 %q 无效或在本机不存在，已跳过属主调整`, host, uidRaw))
 			continue
 		}
-		dir := filepath.Clean(filepath.Join(workDir, host))
-		if rel, err := filepath.Rel(workDir, dir); err != nil || rel == `..` || strings.HasPrefix(rel, `..`+string(os.PathSeparator)) {
-			skipped = append(skipped, fmt.Sprintf(`挂载 %s 超出应用目录范围，已忽略`, host))
+		gid, gidOK := resolveStoreGroupID(gidRaw)
+		if !gidOK {
+			skipped = append(skipped, fmt.Sprintf(`挂载 %s 声明的属组 %q 无效或在本机不存在，已跳过属组调整`, host, gidRaw))
 			continue
 		}
-		plans = append(plans, StoreMountPlan{Host: host, Dir: dir, UID: mount.UID})
+		if gid < 0 && uid >= 0 {
+			gid = uid // 未声明属组时缺省取 uid（保持 uid:uid 行为）
+		}
+		plans = append(plans, StoreMountPlan{Host: host, Dir: dir, UID: uidRaw, GID: gidRaw, uid: uid, gid: gid, abs: abs})
 	}
 	return plans, skipped
 }
 
-// prepareStoreMountDirs 创建挂载目录并按 uid 调整属主。
+// resolveStoreOwnerID 把属主声明解析为数字 uid：纯数字返回自身，英文名称在
+// 面板所在宿主机按用户名解析。空串返回 (-1, true) 表示不调整属主。
+func resolveStoreOwnerID(raw string) (int, bool) {
+	if raw == `` {
+		return -1, true
+	}
+	if isStoreDigits(raw) {
+		id, err := strconv.Atoi(raw)
+		if err != nil {
+			return 0, false
+		}
+		return id, true
+	}
+	u, err := user.Lookup(raw)
+	if err != nil {
+		return 0, false
+	}
+	id, err := strconv.Atoi(u.Uid)
+	if err != nil {
+		return 0, false
+	}
+	return id, true
+}
+
+// resolveStoreGroupID 把属组声明解析为数字 gid：纯数字返回自身，英文名称在
+// 面板所在宿主机按组名解析。空串返回 (-1, true) 表示不调整属组。
+func resolveStoreGroupID(raw string) (int, bool) {
+	if raw == `` {
+		return -1, true
+	}
+	if isStoreDigits(raw) {
+		id, err := strconv.Atoi(raw)
+		if err != nil {
+			return 0, false
+		}
+		return id, true
+	}
+	g, err := user.LookupGroup(raw)
+	if err != nil {
+		return 0, false
+	}
+	id, err := strconv.Atoi(g.Gid)
+	if err != nil {
+		return 0, false
+	}
+	return id, true
+}
+
+// storeOwnerPair 展示「属主:属组」文本（属组缺省时与属主一致）
+func storeOwnerPair(uid, gid string) string {
+	if gid == `` {
+		return uid + `:` + uid
+	}
+	return uid + `:` + gid
+}
+
+// prepareStoreMountDirs 创建挂载目录并按 uid:gid 调整属主：相对路径递归调整
+// 目录及内容；宿主机绝对路径只调整目录本身，防止误伤已有目录树。
 // 返回处理日志与告警：权限调整失败不阻断安装（面板非 root 运行时给出可执行的手工命令）。
 func prepareStoreMountDirs(plans []StoreMountPlan) ([]string, []string) {
 	logs := make([]string, 0, len(plans))
@@ -73,13 +161,19 @@ func prepareStoreMountDirs(plans []StoreMountPlan) ([]string, []string) {
 			warnings = append(warnings, fmt.Sprintf(`准备挂载目录 %s 失败: %v`, plan.Host, err))
 			continue
 		}
-		if err := chownStoreMountTree(plan.Dir, plan.UID); err != nil {
+		var chownErr error
+		if plan.abs {
+			chownErr = chownStoreMountDir(plan.Dir, plan.uid, plan.gid)
+		} else {
+			chownErr = chownStoreMountTree(plan.Dir, plan.uid, plan.gid)
+		}
+		if chownErr != nil {
 			warnings = append(warnings, fmt.Sprintf(
-				`调整挂载目录 %s 属主为 %d:%d 失败: %v（面板需以 root 运行，或手动执行 chown -R %d:%d %s）`,
-				plan.Host, plan.UID, plan.UID, err, plan.UID, plan.UID, plan.Host))
+				`调整挂载目录 %s 属主为 %s 失败: %v（面板需以 root 运行，或手动执行 chown -R %s %s）`,
+				plan.Host, storeOwnerPair(plan.UID, plan.GID), chownErr, storeOwnerPair(plan.UID, plan.GID), plan.Host))
 			continue
 		}
-		logs = append(logs, fmt.Sprintf(`挂载目录 %s 属主已设为 %d:%d`, plan.Host, plan.UID, plan.UID))
+		logs = append(logs, fmt.Sprintf(`挂载目录 %s 属主已设为 %s`, plan.Host, storeOwnerPair(plan.UID, plan.GID)))
 	}
 	return logs, warnings
 }
@@ -94,17 +188,26 @@ func ensureStoreMountPath(path string) error {
 	return os.MkdirAll(path, storeMountDirPerm)
 }
 
-// chownStoreMountTree 递归调整挂载路径属主（目录含其内容，文件仅自身；符号链接不跟随）
-func chownStoreMountTree(dir string, uid int) error {
+// chownStoreMountTree 递归调整挂载路径属主（目录含其内容，文件仅自身；符号链接不跟随）。
+// uid / gid 传 -1 表示该维度保持原值不变（例如只声明了属组时保留原属主）。
+// 仅用于应用工作目录内的相对路径挂载。
+func chownStoreMountTree(dir string, uid, gid int) error {
 	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
-			return os.Lchown(path, uid, uid)
+			return os.Lchown(path, uid, gid)
 		}
-		return os.Chown(path, uid, uid)
+		return os.Chown(path, uid, gid)
 	})
+}
+
+// chownStoreMountDir 仅调整宿主机目录本身的属主（不递归）。
+// 用于用户选择的宿主机绝对路径挂载：目录可能指向已存在的系统路径，
+// 递归调整会误伤其中的既有文件，因此只改目录本身。
+func chownStoreMountDir(dir string, uid, gid int) error {
+	return os.Chown(dir, uid, gid)
 }
 
 // formatStoreMountLogs 汇总挂载目录处理结果（日志与告警一并回显到安装日志）

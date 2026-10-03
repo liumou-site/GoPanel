@@ -3,37 +3,31 @@ package service
 
 // appFileRaw app.toml 的原始映射结构（仅用于解析，随后规范化为 StoreAppSpec）
 type appFileRaw struct {
-	Schema      string   `toml:"schema"`      // 描述规范版本
-	Ident       string   `toml:"ident"`       // 应用标识
-	Name        string   `toml:"name"`        // 应用展示名
-	Version     string   `toml:"version"`     // 应用版本
-	Category    string   `toml:"category"`    // 应用分类
-	Icon        string   `toml:"icon"`        // 应用图标 URL
-	Homepage    string   `toml:"homepage"`    // 应用主页
-	Repository  string   `toml:"repository"`  // 源码仓库地址
-	License     string   `toml:"license"`     // 开源协议
-	Author      string   `toml:"author"`      // 作者 / 团队名
-	AuthorURL   string   `toml:"author_url"`  // 作者主页
-	Summary     string   `toml:"summary"`     // 一句话简介
-	Description string   `toml:"description"` // 详细描述
-	Tags        []string `toml:"tags"`        // 标签列表
-	Updated     string   `toml:"updated"`     // 最后更新日期文本
-	Compose     string   `toml:"compose"`     // docker-compose 模板
-	// Install / Uninstall / Upgrade 为已废弃字段：规范不允许应用携带任何脚本，
-	// 安装与卸载一律由面板原生执行（compose up / down）。保留解析字段仅用于
-	// 检测并拒绝携带脚本的应用描述（见 ParseStoreApp）。
-	Install   commandRaw                   `toml:"install"`   // 已废弃：不允许携带
-	Uninstall commandRaw                   `toml:"uninstall"` // 已废弃：不允许携带
-	Upgrade   commandRaw                   `toml:"upgrade"`   // 已废弃：不允许携带
-	Options   []optionRaw                  `toml:"options"`   // 安装参数
-	Volumes   []mountRaw                   `toml:"volumes"`   // 卷挂载
-	Ports     []portRaw                    `toml:"ports"`     // 端口暴露
-	Requires  []string                     `toml:"requires"`  // 依赖项
-	Channels  []channelRaw                 `toml:"channels"`  // 版本渠道
-	Arch      []string                     `toml:"arch"`      // 支持架构
-	Database  *appDatabaseRaw              `toml:"database"`  // 数据库关联声明（单组写法）
-	Databases []appDatabaseRaw             `toml:"databases"` // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
-	Meta      map[string]map[string]string `toml:"meta"`      // 扩展元数据
+	Schema      string                       `toml:"schema"`      // 描述规范版本
+	Ident       string                       `toml:"ident"`       // 应用标识
+	Name        string                       `toml:"name"`        // 应用展示名
+	Version     string                       `toml:"version"`     // 应用版本
+	Category    string                       `toml:"category"`    // 应用分类
+	Icon        string                       `toml:"icon"`        // 应用图标 URL
+	Homepage    string                       `toml:"homepage"`    // 应用主页
+	Repository  string                       `toml:"repository"`  // 源码仓库地址
+	License     string                       `toml:"license"`     // 开源协议
+	Author      string                       `toml:"author"`      // 作者 / 团队名
+	AuthorURL   string                       `toml:"author_url"`  // 作者主页
+	Summary     string                       `toml:"summary"`     // 一句话简介
+	Description string                       `toml:"description"` // 详细描述
+	Tags        []string                     `toml:"tags"`        // 标签列表
+	Updated     string                       `toml:"updated"`     // 最后更新日期文本
+	Compose     string                       `toml:"compose"`     // docker-compose 模板
+	Options     []optionRaw                  `toml:"options"`     // 安装参数
+	Volumes     []mountRaw                   `toml:"volumes"`     // 卷挂载
+	Ports       []portRaw                    `toml:"ports"`       // 端口暴露
+	Requires    []string                     `toml:"requires"`    // 依赖项
+	Channels    []channelRaw                 `toml:"channels"`    // 版本渠道
+	Arch        []string                     `toml:"arch"`        // 支持架构
+	Database    *appDatabaseRaw              `toml:"database"`    // 数据库关联声明（单组写法）
+	Databases   []appDatabaseRaw             `toml:"databases"`   // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
+	Meta        map[string]map[string]string `toml:"meta"`        // 扩展元数据
 }
 
 // appDatabaseRaw 数据库关联声明原始结构：应用安装时需要面板在指定类型的
@@ -64,14 +58,6 @@ type channelRaw struct {
 	Default     bool   `toml:"default"`     // 是否缺省渠道
 }
 
-// commandRaw 已废弃命令段原始结构（仅用于检测并拒绝携带脚本的应用描述）
-type commandRaw struct {
-	Script     string            `toml:"script"`      // 脚本内容
-	WorkingDir string            `toml:"working_dir"` // 工作目录
-	Env        map[string]string `toml:"env"`         // 额外环境变量
-	Timeout    int               `toml:"timeout"`     // 超时时间（秒）
-}
-
 // optionRaw 安装参数原始结构
 type optionRaw struct {
 	Name        string            `toml:"name"`         // 变量名
@@ -98,12 +84,20 @@ type optionChoiceRaw struct {
 	Label string `toml:"label"` // 展示名
 }
 
-// mountRaw 卷挂载原始结构
+// mountRaw 卷挂载原始结构。
+// UID / GID 用 any 承载是为了同时接受数字与字符串两种 TOML 字面量：
+//   - uid = 10001（整数）→ 规范化为 "10001"
+//   - uid = "www-data"（字符串）→ 原样保留
+//
+// 统一规范化为字符串后再做合法字符校验（见 validateStoreOwnerKey），执行前在
+// 面板所在宿主机解析为数字 ID。名称只允许英文字母、数字、下划线与中划线，
+// 禁止其他特殊符号，避免安全问题。
 type mountRaw struct {
 	Host      string `toml:"host"`      // 宿主机路径
 	Container string `toml:"container"` // 容器内路径
 	ReadOnly  bool   `toml:"read_only"` // 是否只读
-	UID       int    `toml:"uid"`       // 目标属主 uid
+	UID       any    `toml:"uid"`       // 目标属主：数字 uid 或英文用户名（空=不调整属主）
+	GID       any    `toml:"gid"`       // 目标属组：数字 gid 或英文组名（空=缺省取 uid）
 }
 
 // portRaw 端口原始结构

@@ -57,8 +57,10 @@ export interface StoreMount {
   container: string;
   /** 下行数据：是否只读挂载 */
   read_only: boolean;
-  /** 宿主机目录属主 uid（>0 时安装前会调整该目录属主） */
-  uid: number;
+  /** 宿主机目录属主：数字 uid 或英文用户名（空 = 不调整属主） */
+  uid: string;
+  /** 宿主机目录属组：数字 gid 或英文组名（空 = 缺省取 uid） */
+  gid: string;
 }
 
 export interface StorePort {

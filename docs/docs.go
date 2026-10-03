@@ -12195,6 +12195,10 @@ const docTemplate = `{
                     "description": "容器内路径",
                     "type": "string"
                 },
+                "gid": {
+                    "description": "目标属组：数字 gid 或英文组名（空=缺省取 uid）",
+                    "type": "string"
+                },
                 "host": {
                     "description": "宿主机路径",
                     "type": "string"
@@ -12204,8 +12208,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "uid": {
-                    "description": "目标属主 uid（0=不调整）",
-                    "type": "integer"
+                    "description": "目标属主：数字 uid 或英文用户名（空=不调整属主）",
+                    "type": "string"
                 }
             }
         },
@@ -12216,13 +12220,17 @@ const docTemplate = `{
                     "description": "实际处理的宿主机绝对路径",
                     "type": "string"
                 },
+                "gid": {
+                    "description": "声明的属组：数字 ID 或英文组名（原样展示；空=缺省取 uid）",
+                    "type": "string"
+                },
                 "host": {
                     "description": "声明的挂载路径（原样展示）",
                     "type": "string"
                 },
                 "uid": {
-                    "description": "目标属主 uid",
-                    "type": "integer"
+                    "description": "声明的属主：数字 ID 或英文用户名（原样展示；空=不调整属主）",
+                    "type": "string"
                 }
             }
         },

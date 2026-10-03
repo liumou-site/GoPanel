@@ -27,6 +27,7 @@ import {
 } from "@/utils/storeChannel";
 import DynamicOptionForm from "./DynamicOptionForm";
 import InstallDatabaseSection from "./InstallDatabaseSection";
+import InstallMountSection, { type MountInputRow } from "./InstallMountSection";
 import { normalizeExternalURL } from "./storeLinks";
 
 interface InstallParamsStepProps {
@@ -59,6 +60,9 @@ interface InstallParamsStepProps {
   onExtraEnvEnabledChange: (enabled: boolean) => void;
   extraEnvRows: { name: string; value: string }[];
   onExtraEnvRowsChange: (rows: { name: string; value: string }[]) => void;
+  /** 挂载配置行（spec 默认值回填，宿主机路径可改、可新增） */
+  mountRows: MountInputRow[];
+  onMountRowsChange: (rows: MountInputRow[]) => void;
 }
 
 export default function InstallParamsStep({
@@ -78,6 +82,8 @@ export default function InstallParamsStep({
   onExtraEnvEnabledChange,
   extraEnvRows,
   onExtraEnvRowsChange,
+  mountRows,
+  onMountRowsChange,
 }: InstallParamsStepProps) {
   return (
     <>
@@ -146,6 +152,7 @@ export default function InstallParamsStep({
           ident={detail.ident}
         />
       ) : null}
+      <InstallMountSection rows={mountRows} onChange={onMountRowsChange} />
       <div className="store-form-group">自定义环境变量</div>
       <Checkbox
         checked={extraEnvEnabled}

@@ -98,10 +98,10 @@ export default function InstallComposeStep({
       />
       {mounts.map((item) => (
         <Alert
-          key={`${item.host}-${item.uid}`}
+          key={`${item.host}-${item.uid}:${item.gid || item.uid}`}
           type="info"
           showIcon
-          message={`安装前会把挂载目录 ${item.host} 属主调整为 ${item.uid}:${item.uid}（容器内进程以该 uid 运行）`}
+          message={`安装前会把挂载目录 ${item.host} 属主调整为 ${item.uid}:${item.gid || item.uid}（容器内进程以该账号运行）`}
           style={{ marginBottom: 8 }}
         />
       ))}

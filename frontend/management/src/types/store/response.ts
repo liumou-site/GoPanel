@@ -154,14 +154,16 @@ export interface StoreOverview {
   arch: string;
 }
 
-/** 安装前需要准备权限的挂载目录（按声明 uid 调整宿主机目录属主） */
+/** 安装前需要准备权限的挂载目录（按声明 uid/gid 调整宿主机目录属主） */
 export interface StorePlanMount {
   /** 声明的挂载路径（原样展示） */
   host: string;
   /** 实际处理的宿主机绝对路径 */
   dir: string;
-  /** 目标属主 uid */
-  uid: number;
+  /** 目标属主：数字 uid 或英文用户名（原样展示） */
+  uid: string;
+  /** 目标属组：数字 gid 或英文组名（原样展示，空 = 缺省取 uid） */
+  gid: string;
 }
 
 export interface StorePlanResult {

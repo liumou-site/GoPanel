@@ -38,6 +38,8 @@ export default function InstallDrawer({
     setEditing,
     warnings,
     mounts,
+    mountRows,
+    setMountRows,
     planDatabases,
     dbInstances,
     dbLoading,
@@ -122,6 +124,8 @@ export default function InstallDrawer({
               onExtraEnvEnabledChange={setExtraEnvEnabled}
               extraEnvRows={extraEnvRows}
               onExtraEnvRowsChange={setExtraEnvRows}
+              mountRows={mountRows}
+              onMountRowsChange={setMountRows}
             />
           </div>
           <div style={{ display: step === STEP_PROGRESS ? undefined : "none" }}>

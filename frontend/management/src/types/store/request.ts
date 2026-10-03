@@ -34,3 +34,20 @@ export interface StoreEnvVarInput {
   /** 上行参数：变量值 */
   value: string;
 }
+
+/**
+ * 上行参数：挂载配置（每行一条）。
+ * 宿主机路径以应用声明的默认值回填、允许修改；容器路径由应用声明（只读展示）；
+ * 新建行需自行填写容器路径。属主 / 属组支持数字 ID 或英文名称（不含特殊符号），
+ * 面板会创建宿主机目录（mkdir -p）并调整属主。
+ */
+export interface StoreMountInput {
+  /** 宿主机路径（相对应用工作目录或绝对路径） */
+  host: string;
+  /** 容器内路径 */
+  container: string;
+  /** 属主：数字 uid 或英文用户名（空 = 不调整属主） */
+  uid: string;
+  /** 属组：数字 gid 或英文组名（空 = 缺省取 uid） */
+  gid: string;
+}

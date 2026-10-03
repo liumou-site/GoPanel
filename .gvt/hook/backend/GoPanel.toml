@@ -17,11 +17,11 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "0.27.0"
+gvt_version = "0.29.0"
 
-# 检查项执行顺序（按需增删可选值：format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count）
-# Check execution order (possible values: format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count)
-check_order = ["format", "line_count", "param_count", "struct_alias", "go_vet", "go_build", "staticcheck", "go_test", "go_nilaway"]
+# 检查项执行顺序（按需增删可选值：format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage）
+# Check execution order (possible values: format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage)
+check_order = ["format", "line_count", "param_count", "struct_alias", "go_vet", "go_build", "staticcheck", "go_test", "go_nilaway", "go_mod_tidy", "forbid_panic", "logging", "todo_fixme", "golangci_lint", "goimports", "gosec", "govulncheck", "import_blacklist", "test_coverage"]
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -157,8 +157,11 @@ command = "go"
 # Command arguments
 args = ["build", "./..."]
 
-# 入口由自动检测决定：仓库根有根包（go build -o GoPanel .），cmd/gopanel 为等价薄壳，
-# 因此不再写死 entries（留空即走 args 里的 go build ./... 全量编译）。
+[[go_build.entries]]
+name = "GoPanel"
+path = "."
+output = "GoPanel"
+extra_args = []
 
 [staticcheck]
 # Staticcheck 检查 / Staticcheck
@@ -192,5 +195,108 @@ enabled = true
 # 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
 # 示例 / Example:
 #   enabled = true
+# 是否启用 / Enabled
+enabled = false
+
+[go_mod_tidy]
+# go mod tidy 一致性检查 / go mod tidy consistency
+# go mod tidy 一致性检查：执行 go mod tidy 后比较 go.mod/go.sum 内容，
+# 内容变化说明依赖清单与源码不同步，检查会自动修复并阻断提交（提示重新暂存）。
+# Go mod tidy consistency: runs go mod tidy and compares go.mod/go.sum; changes block the commit for re-staging.
+# 默认启用；无需配置 command/args。
+# 示例 / Example:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = true
+
+[forbid_panic]
+# 禁止 panic 检查 / Forbid panic
+# 禁止 panic 检查：扫描业务 Go 代码，禁止直接调用 panic()（测试文件与注释行豁免）。
+# Forbid panic: scan business Go code for panic() calls (test files and comment lines exempt).
+# 默认启用；示例 / Example:
+#   enabled = true
+#   exclude_dirs = ["cmd/migrate"]
+# 是否启用 / Enabled
+enabled = true
+
+[logging]
+# 日志规范检查（禁止 fmt.Print 裸输出）/ Logging convention
+# 日志规范检查：禁止 fmt.Print / Printf / Println 裸输出，强制统一使用项目日志库（zap/logrus/slog）。
+# Logging convention: forbid fmt.Print / Printf / Println; use a unified logging library instead.
+# 默认启用；示例 / Example:
+#   enabled = true
+#   exclude_dirs = ["cmd/debug"]
+# 是否启用 / Enabled
+enabled = true
+
+[todo_fixme]
+# TODO/FIXME 遗留拦截 / TODO-FIXME block
+# TODO/FIXME 遗留拦截：阻止带 TODO/FIXME/XXX/HACK/BUG 注释的代码提交（仅匹配注释中的标记）。
+# TODO-FIXME block: reject commits carrying TODO/FIXME/XXX/HACK/BUG markers (comment markers only).
+# 默认启用；示例 / Example:
+#   enabled = true
+#   exclude_dirs = ["internal/legacy"]
+# 是否启用 / Enabled
+enabled = true
+
+[golangci_lint]
+# golangci-lint 聚合静态检查 / golangci-lint
+# golangci-lint 聚合静态检查：聚合 errcheck/ineffassign/gocyclo/revive 等 20+ 检查器；
+# 工具未安装时自动跳过。默认命令 golangci-lint run ./...。
+# golangci-lint: aggregated linter (errcheck/ineffassign/gocyclo/revive...); skipped if not installed.
+# 安装：go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+# 默认关闭，按需开启 / Disabled by default, enable as needed:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = false
+
+[goimports]
+# goimports 导入分组检查 / goimports
+# goimports 导入分组检查：列出未整理的 import 分组；auto_fix = true 时自动修复后阻断提交。
+# goimports: list unformatted import grouping; auto_fix=true auto-fixes then blocks the commit.
+# 工具未安装时自动跳过 / Skipped if not installed. 安装：go install golang.org/x/tools/cmd/goimports@latest
+# 默认关闭，按需开启 / Disabled by default, enable as needed:
+#   enabled = true
+#   auto_fix = true
+# 是否启用 / Enabled
+enabled = false
+
+[gosec]
+# gosec 安全扫描 / gosec security scan
+# gosec 安全扫描：检测 SQL 注入、XSS、硬编码凭据、弱密码学等安全风险；工具未安装时自动跳过。
+# gosec security scan: SQL injection, XSS, hardcoded credentials, weak crypto...; skipped if not installed.
+# 安装：go install github.com/securego/gosec/v2/cmd/gosec@latest
+# 默认关闭，按需开启 / Disabled by default, enable as needed:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = false
+
+[govulncheck]
+# govulncheck 依赖漏洞扫描 / govulncheck vulnerability scan
+# govulncheck 依赖漏洞扫描：扫描依赖中的已知安全漏洞；工具未安装时自动跳过。
+# govulncheck: scan dependencies for known vulnerabilities; skipped if not installed.
+# 安装：go install golang.org/x/vuln/cmd/govulncheck@latest
+# 扫描较慢，建议放 CI 或低频执行；默认关闭，按需开启 / Slow; recommended for CI; disabled by default:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = false
+
+[import_blacklist]
+# 导入黑名单检查 / Import blacklist
+# 导入黑名单检查：禁止引入指定依赖包（见下方 packages 列表）。
+# Import blacklist: forbid importing listed packages.
+# 默认关闭，按需开启 / Disabled by default, enable as needed:
+#   enabled = true
+#   packages = ["log", "errors"]
+# 是否启用 / Enabled
+enabled = false
+
+[test_coverage]
+# 单测覆盖检查 / Test coverage check
+# 单测覆盖检查：新增/变更的业务 .go 文件必须在同目录存在同名 _test.go（生成代码目录请配置 exclude_dirs）。
+# Test coverage: each changed business .go file must have a sibling <name>_test.go (exclude generated dirs).
+# 默认关闭（较严格），按需开启 / Disabled by default (strict), enable as needed:
+#   enabled = true
+#   exclude_dirs = ["docs/swagger", "mocks"]
 # 是否启用 / Enabled
 enabled = false

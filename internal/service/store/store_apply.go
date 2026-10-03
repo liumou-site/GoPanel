@@ -55,7 +55,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	if !req.Execute {
 		return result, nil
 	}
-	// 挂载目录权限：按声明的 uid 准备宿主机目录（容器内非 root 用户需要写权限）
+	// 挂载目录权限：按声明的 uid:gid（数字 ID 或英文名称）准备宿主机目录（容器内非 root 用户需要写权限）
 	mountLogs, mountWarnings := prepareStoreMountDirs(plan.Mounts)
 	// 数据库关联创建：先备好库与账号再启动容器（幂等；失败时不启动应用）
 	dbLogs, err := s.applyStoreDatabases(dbRes)

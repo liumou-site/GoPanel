@@ -8,7 +8,7 @@
 
 ## 核心约定
 
-1. **应用不允许携带脚本**：`app.toml` 中不得声明安装 / 卸载脚本
+1. **应用不允许携带脚本**：`install` / `uninstall` / `upgrade` 段已废弃并彻底移除，`app.toml` 中残留的脚本配置不会被面板解析执行
 2. **安装由面板原生执行**：编排文件与 `.env` 落盘后，面板执行 `docker compose up -d`
 3. **卸载由面板原生执行**：面板执行 `docker compose -f compose.yaml down`
    - 数据卷**默认保留**，勾选「删除数据卷」时追加 `-v`

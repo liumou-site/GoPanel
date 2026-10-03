@@ -21,7 +21,7 @@ framework = "react"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "0.27.0"
+gvt_version = "0.29.0"
 
 # 检查项执行顺序（按需增删可选值：line_count, format, lint, build, vue-types, ts-types, inline_styles_block, inline_styles_template, relative_imports, error_handling）
 # Check execution order (possible values: line_count, format, lint, build, vue-types, ts-types, inline_styles_block, inline_styles_template, relative_imports, error_handling)
@@ -33,12 +33,7 @@ package_manager = "npm"
 
 # 默认构建模式：dev（开发）/ test（测试）/ prod（生产），不设置则默认 dev
 # Default build mode: dev / test / prod, defaults to dev if unset
-# 取 prod：gvt docker 预构建镜像时，本模块的 build 步骤必须在 Go 交叉编译**之前**
-# 产出 frontend/management/dist —— 那是 go:embed 的直接目标
-# （frontend/embed.go 的 //go:embed all:management/dist）；同时必须与 CNB 多阶段构建
-# （docker/dev/Dockerfile.*、根目录 Dockerfile.* 的镜像内 npm run build）保持一致的生产产物
-# （dev 模式会产出 NODE_ENV=development 的包：包体更大且带 sourcemap，不适合发布镜像）。
-default_build_mode = "prod"
+default_build_mode = "dev"
 
 [line_count]
 # 单文件行数检查 / Line count check

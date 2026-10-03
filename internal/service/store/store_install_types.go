@@ -70,4 +70,6 @@ type StoreApplyRequest struct {
 	CustomOptions []string
 	// ExtraEnv 用户追加的自定义环境变量（并入 .env 与编排 environment）
 	ExtraEnv []StoreEnvVar
+	// Mounts 用户在安装向导中确认的挂载配置（含 spec 默认值与新增项；空 = 按 spec 声明原样处理）
+	Mounts []StoreApplyMount
 }

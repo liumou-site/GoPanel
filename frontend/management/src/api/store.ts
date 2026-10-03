@@ -4,6 +4,7 @@ import { request } from "@/api/client";
 import type {
   StoreApplyDatabaseInput,
   StoreEnvVarInput,
+  StoreMountInput,
   StoreRepoFormData,
 } from "@/types/store/request";
 import type {
@@ -110,6 +111,8 @@ export function planStoreApp(
   customOptions?: string[],
   /** 上行参数：自定义环境变量（并入 .env 与编排 environment） */
   extraEnv?: StoreEnvVarInput[],
+  /** 上行参数：挂载配置（宿主机路径可改 / 新增，含属主属组；空 = 按应用声明处理） */
+  mounts?: StoreMountInput[],
 ) {
   return request<StorePlanResult>({
     url: `/store/apps/${id}/plan`,
@@ -121,6 +124,7 @@ export function planStoreApp(
       databases,
       custom_options: customOptions,
       extra_env: extraEnv,
+      mounts,
     },
   });
 }
@@ -144,6 +148,8 @@ export function applyStoreApp(
     custom_options?: string[];
     /** 上行参数：自定义环境变量（并入 .env 与编排 environment） */
     extra_env?: StoreEnvVarInput[];
+    /** 上行参数：挂载配置（宿主机路径可改 / 新增，含属主属组；空 = 按应用声明处理） */
+    mounts?: StoreMountInput[];
   },
 ) {
   return request<StoreApplyResult>({

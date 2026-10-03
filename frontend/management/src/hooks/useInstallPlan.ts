@@ -1,0 +1,117 @@
+/**
+ * 安装向导第二步编排文件状态：生成的 compose / 编辑态 / 环境变量文件 /
+ * 挂载计划与解析后的数据库关联概要，以及按第一步参数重新生成编排
+ * （refreshCompose）——与步骤编排、安装提交解耦，收敛状态变更点。
+ */
+import { useCallback, useState } from "react";
+import { planStoreApp } from "@/api/store";
+import type {
+  StoreAppItem,
+  StorePlanDatabase,
+  StorePlanMount,
+} from "@/types/store/response";
+import type {
+  StoreApplyDatabaseInput,
+  StoreEnvVarInput,
+  StoreMountInput,
+} from "@/types/store/request";
+import { withComposeNotice } from "@/views/Store/installCompose";
+
+export function useInstallPlan(
+  detail: StoreAppItem | null,
+  channel: string,
+  customKeys: string[],
+  normalizeExtraEnv: () => StoreEnvVarInput[],
+  collectMounts: () => StoreMountInput[],
+  setPlanDatabases: (databases: StorePlanDatabase[]) => void,
+) {
+  /** 第二步展示的编排文件（首行说明 + 内容），编辑模式下即用户输入 */
+  const [compose, setCompose] = useState("");
+  /** 按第一步参数生成的编排文件，用于「是否已修改」判定与恢复 */
+  const [generated, setGenerated] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  /** 安装前会调整属主的挂载目录（plan 返回） */
+  const [mounts, setMounts] = useState<StorePlanMount[]>([]);
+  /** 统一规范下将落盘的明文变量文件（.env）路径与内容 */
+  const [envFile, setEnvFile] = useState("");
+  const [envExample, setEnvExample] = useState("");
+  const [envContent, setEnvContent] = useState("");
+
+  /** 按第一步参数重新生成编排文件（第二步的展示内容与提交内容都以此为准） */
+  const refreshCompose = useCallback(
+    async (
+      values: Record<string, string>,
+      databases?: StoreApplyDatabaseInput[],
+    ) => {
+      if (!detail) {
+        return false;
+      }
+      const result = await planStoreApp(
+        detail.id,
+        values,
+        channel,
+        undefined,
+        databases,
+        customKeys,
+        normalizeExtraEnv(),
+        collectMounts(),
+      );
+      const text = withComposeNotice(
+        result.compose ||
+          "# 该应用未提供 compose 模板，安装后可在此手工补充编排文件",
+      );
+      setGenerated(text);
+      setCompose(text);
+      setWarnings(result.warnings || []);
+      setMounts(result.mounts || []);
+      setPlanDatabases(result.databases ?? []);
+      setEnvFile(result.env_file || "");
+      setEnvExample(result.example_file || "");
+      setEnvContent(result.env_content || "");
+      setEditing(false);
+      return true;
+    },
+    [
+      detail,
+      channel,
+      customKeys,
+      normalizeExtraEnv,
+      collectMounts,
+      setPlanDatabases,
+    ],
+  );
+
+  /** 新开安装向导时重置全部计划相关状态 */
+  const resetPlan = useCallback(() => {
+    setCompose("");
+    setGenerated("");
+    setEditing(false);
+    setWarnings([]);
+    setMounts([]);
+    setEnvFile("");
+    setEnvExample("");
+    setEnvContent("");
+  }, []);
+
+  return {
+    compose,
+    setCompose,
+    generated,
+    setGenerated,
+    editing,
+    setEditing,
+    warnings,
+    setWarnings,
+    mounts,
+    setMounts,
+    envFile,
+    setEnvFile,
+    envExample,
+    setEnvExample,
+    envContent,
+    setEnvContent,
+    refreshCompose,
+    resetPlan,
+  };
+}

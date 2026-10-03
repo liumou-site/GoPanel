@@ -101,13 +101,15 @@ type StoreOptionChoice struct {
 }
 
 // StoreMount 卷挂载声明。
-// UID 用于声明宿主机目录的属主：大于 0 时，安装前会把该目录（递归）属主调整为 UID:UID，
-// 供镜像内以非 root 用户运行的进程读写；为 0 表示不做处理。
+// UID / GID 用字符串承载：既可以是数字 ID（如 "10001"），也可以是英文用户名 / 组名
+// （如 "www-data"）。声明后安装前会把宿主机目录（递归）属主调整为 uid:gid，
+// 供镜像内以非 root 用户运行的进程读写；两者都为空表示不处理。
 type StoreMount struct {
 	Host      string `json:"host"`      // 宿主机路径
 	Container string `json:"container"` // 容器内路径
 	ReadOnly  bool   `json:"read_only"` // 是否只读
-	UID       int    `json:"uid"`       // 目标属主 uid（0=不调整）
+	UID       string `json:"uid"`       // 目标属主：数字 uid 或英文用户名（空=不调整属主）
+	GID       string `json:"gid"`       // 目标属组：数字 gid 或英文组名（空=缺省取 uid）
 }
 
 // StorePort 建议的端口暴露
@@ -126,7 +128,8 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	if err := toml.Unmarshal(data, raw); err != nil {
 		return nil, fmt.Errorf(`解析应用描述失败: %w`, err)
 	}
-	if err := rejectStoreScripts(raw); err != nil {
+	volumes, err := normalizeMounts(raw.Volumes)
+	if err != nil {
 		return nil, err
 	}
 	spec := &StoreAppSpec{
@@ -146,7 +149,7 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		Tags:        raw.Tags,
 		Updated:     strings.TrimSpace(raw.Updated),
 		Compose:     strings.TrimSpace(raw.Compose),
-		Volumes:     normalizeMounts(raw.Volumes),
+		Volumes:     volumes,
 		Ports:       normalizePorts(raw.Ports),
 		Requires:    raw.Requires,
 		Raw:         data,
@@ -175,24 +178,4 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	}
 	spec.UpdatedAt = parseStoreUpdated(spec.Updated)
 	return spec, nil
-}
-
-// rejectStoreScripts 拒绝携带任何脚本的应用描述：install / uninstall / upgrade
-// 段已废弃（安装与卸载由面板统一执行），字段非空即视为非法，返回明确的错误信息。
-func rejectStoreScripts(raw *appFileRaw) error {
-	offending := make([]string, 0, 3)
-	for name, cmd := range map[string]commandRaw{
-		`install`:   raw.Install,
-		`uninstall`: raw.Uninstall,
-		`upgrade`:   raw.Upgrade,
-	} {
-		if cmd.Script != `` || cmd.WorkingDir != `` || len(cmd.Env) > 0 || cmd.Timeout != 0 {
-			offending = append(offending, name)
-		}
-	}
-	if len(offending) == 0 {
-		return nil
-	}
-	return fmt.Errorf(`应用描述不允许携带脚本（%s 段已废弃：安装与卸载由面板统一执行，请移除 script / working_dir / env / timeout）`,
-		strings.Join(offending, ` / `))
 }

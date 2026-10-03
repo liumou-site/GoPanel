@@ -81,7 +81,7 @@ label = "开发版"
 image = "${IMAGE}:nightly"
 
 # 安装 / 卸载由面板统一执行：应用描述不允许携带任何脚本
-#（install / uninstall / upgrade 段已废弃，解析时会被拒绝）
+#（install / uninstall / upgrade 段已废弃并彻底移除，残留配置不再解析执行）
 # 安装时勾选「自动启动」→ 面板执行 docker compose -f compose.yaml up -d
 # 卸载时 → 面板执行 docker compose down（数据卷默认保留，可勾选一并删除）
 
@@ -129,12 +129,15 @@ default  = "Asia/Shanghai"
 advanced = true
 
 # 建议的卷与端口（实际以 compose 模板为准）
-# uid：镜像内进程的运行用户（Dockerfile 里的 USER）。声明后安装前会补齐该目录
-#      并把属主递归调整为 uid:uid，容器内非 root 进程才能写入；0 / 缺省表示不处理。
+# uid / gid：镜像内进程的运行用户 / 组（Dockerfile 里的 USER）。声明后安装前会补齐
+#      该目录并把属主递归调整为 uid:gid，容器内非 root 进程才能写入；支持数字 ID
+#      或英文名称（如 uid = "www-data"，须在本机存在，名称不含特殊符号）；
+#      两者都缺省表示不处理。
 [[volumes]]
 host      = "./data"
 container = "/app/data"
 uid       = 10001
+gid       = 10001
 
 [[ports]]
 host      = "8080"
@@ -163,8 +166,9 @@ file  = "apps/example.toml"
 - **持久化**：统一用绑定挂载 `./data:/<容器内目录>`，
   面板卸载只 `down` 不删数据（不勾选「删除数据卷」时），重装即可还原。
 - **挂载属主**：镜像里写了 `USER <uid>`（非 root）时，必须在对应 `[[volumes]]` 声明
-  `uid`，否则面板创建的宿主机目录容器进程写不进去；官方数据库镜像（MySQL /
-  PostgreSQL / Redis 等）会自行处理数据目录属主，无需声明。
+`uid`（必要时再声明 `gid`），否则面板创建的宿主机目录容器进程写不进去；`uid` / `gid`
+既支持数字 ID 也支持英文名称（须在本机存在，且名称不含特殊符号）；官方数据库镜像
+（MySQL / PostgreSQL / Redis 等）会自行处理数据目录属主，无需声明。
 - **变量**：模板里用到的每个 `${VAR}` 都必须先在 `[[options]]` 声明；
   系统另外注入 `${STORE_APP_IDENT}`、`${STORE_APP_NAME}`、`${STORE_APP_VERSION}`
   以及 `${CHANNEL}`、`${CHANNEL_LABEL}`、`${CHANNEL_IMAGE}`。
