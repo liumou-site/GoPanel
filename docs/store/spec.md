@@ -278,14 +278,27 @@ uid       = 999                  # 属主：数字 UID 或英文用户名（空 
 gid       = 999                  # 属组：数字 GID 或英文组名（空 = 缺省取 uid）
 
 [[ports]]
-host      = "3306"
-container = "3306"
-protocol  = "tcp"                # 缺省 tcp
+host      = "8080"
+container = "80"
+protocol  = "tcp"                # 发布协议：tcp（缺省）/ udp
+type      = "http"               # 访问类型：http / https / tcp / udp（缺省 tcp）
+
+[[ports]]
+host      = "5353"
+container = "5353"
+protocol  = "udp"                # 协议为 udp 时 type 缺省按 udp 处理
 ```
 
 这两段用于界面展示与规划提示，实际以 `compose` 模板为准：
 
-- **端口段**仅作展示；
+- **端口段**仅作展示；其中 `type` 为**访问类型**，决定已安装列表里端口卡片的行为：
+  - `http` / `https`：Web 端口。已安装列表把端口渲染为可点击链接，拼接规则为
+    `http(s)://<面板访问地址>:<宿主端口>`（协议与访问地址无关，由 `type` 决定），
+    如 DBX、2FAuth 等管理界面；
+  - `tcp`：数据库等非 Web 端口（如 MySQL 3306），只展示不跳转；
+  - `udp`：DNS 等 UDP 服务端口（如 53），只展示不跳转；
+  - 缺省 / 未知取 `tcp`（不跳转，安全兜底）。协议为 `udp` 且未声明 `type` 时按
+    `udp` 处理。应用未覆盖到的实际发布端口同样按 `tcp` 处理。
 - **`uid` / `gid`**：镜像内进程若以非 root 用户运行（例如 `USER 10001`），
 面板创建的宿主机目录它无法写入。声明后，**安装前**面板会：
 1. 补齐缺失的挂载目录（`0755`）；

@@ -70,6 +70,8 @@ export interface StorePort {
   container: string;
   /** 下行数据：协议 tcp/udp */
   protocol: string;
+  /** 下行数据：访问类型 http/https（Web 端口，已安装列表拼接跳转 URL）/ tcp/udp（数据库、DNS 等非 Web 端口，不跳转），缺省 tcp */
+  type?: "http" | "https" | "tcp" | "udp";
 }
 
 /** 版本类型（渠道）定义：应用可声明多个渠道，安装时选择 */

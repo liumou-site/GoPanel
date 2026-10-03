@@ -43,6 +43,15 @@ func NewRepoViews(rows []*Repo) []*RepoView {
 	return views
 }
 
+// PortView 已发布宿主端口视图：端口号 + 访问类型。
+// Type 自应用描述 [[ports]] 按容器端口匹配取得：http / https（Web 端口，
+// 前端拼接跳转 URL）/ tcp / udp（数据库、DNS 等非 Web 端口，不拼接），
+// 未匹配缺省 tcp。
+type PortView struct {
+	Port int    `json:"port"` // 已发布的宿主端口
+	Type string `json:"type"` // 访问类型：http / https / tcp / udp
+}
+
 // InstalledView 已安装应用记录视图。
 type InstalledView struct {
 	Id          uint   `json:"id"`           // 主键ID
@@ -58,12 +67,12 @@ type InstalledView struct {
 	InstalledBy string `json:"installed_by"` // 执行人
 	InstalledAt uint   `json:"installed_at"` // 安装时间
 	// 以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）
-	Icon       string `json:"icon"`       // 应用图标（来自应用描述，认不出为空）
-	Category   string `json:"category"`   // 分类（来自应用描述）
-	Summary    string `json:"summary"`    // 简介（来自应用描述）
-	Upgradable bool   `json:"upgradable"` // 商店版本是否新于已安装版本
-	RunState   string `json:"run_state"`  // 容器运行状态：running / stopped / missing / unknown
-	Ports      []int  `json:"ports"`      // 已发布的宿主端口（升序去重）
+	Icon       string     `json:"icon"`       // 应用图标（来自应用描述，认不出为空）
+	Category   string     `json:"category"`   // 分类（来自应用描述）
+	Summary    string     `json:"summary"`    // 简介（来自应用描述）
+	Upgradable bool       `json:"upgradable"` // 商店版本是否新于已安装版本
+	RunState   string     `json:"run_state"`  // 容器运行状态：running / stopped / missing / unknown
+	Ports      []PortView `json:"ports"`      // 已发布宿主端口（升序去重，含访问类型）
 }
 
 // NewInstalledView 由实体构建已安装记录视图。

@@ -12,8 +12,8 @@ func TestParseStoreComposePs(t *testing.T) {
 	if state != `running` {
 		t.Fatalf("运行中应判定为 running: %s", state)
 	}
-	if len(ports) != 1 || ports[0] != 18080 {
-		t.Fatalf("端口应去重为 [18080]: %v", ports)
+	if len(ports) != 1 || ports[0].Published != 18080 || ports[0].Target != 80 {
+		t.Fatalf("端口应去重为 [{18080 80}]: %v", ports)
 	}
 
 	// 全部停止（exited）：仍能读到端口配置
@@ -24,7 +24,7 @@ func TestParseStoreComposePs(t *testing.T) {
 	if state != `stopped` {
 		t.Fatalf("全部退出应判定为 stopped: %s", state)
 	}
-	if len(ports) != 1 || ports[0] != 18080 {
+	if len(ports) != 1 || ports[0].Published != 18080 {
 		t.Fatalf("停止状态端口应保留: %v", ports)
 	}
 
@@ -34,7 +34,7 @@ func TestParseStoreComposePs(t *testing.T) {
 		t.Fatalf("空输出应判定为 stopped 无端口: %s %v", state, ports)
 	}
 
-	// 多端口乱序：升序排列；混入非法行忽略
+	// 多端口乱序：升序排列；混入非法行忽略；宿主端口与容器端口一一对应
 	multi := `{"Service":"a","State":"running","Publishers":[{"TargetPort":443,"PublishedPort":8443}]}
 not-json
 {"Service":"b","State":"running","Publishers":[{"TargetPort":80,"PublishedPort":8080},{"TargetPort":22,"PublishedPort":2222}]}
@@ -43,7 +43,97 @@ not-json
 	if state != `running` {
 		t.Fatalf("混合运行应判定为 running: %s", state)
 	}
-	if len(ports) != 3 || ports[0] != 2222 || ports[1] != 8080 || ports[2] != 8443 {
-		t.Fatalf("端口应升序 [2222 8080 8443]: %v", ports)
+	if len(ports) != 3 {
+		t.Fatalf("端口数应为 3: %v", ports)
+	}
+	want := []storeComposePort{{Published: 2222, Target: 22}, {Published: 8080, Target: 80}, {Published: 8443, Target: 443}}
+	for i := range want {
+		if ports[i] != want[i] {
+			t.Fatalf("端口应按宿主端口升序并携带容器端口，第 %d 项 %v != %v", i, ports[i], want[i])
+		}
+	}
+}
+
+func TestResolveStorePortViews(t *testing.T) {
+	// 规格声明：8080→http、8443→https、3306→tcp、5353→udp；未收录端口缺省 tcp
+	types := map[string]string{`80`: `http`, `443`: `https`, `3306`: `tcp`, `5353`: `udp`}
+	pubs := []storeComposePort{
+		{Published: 2222, Target: 22},   // 未收录 → tcp
+		{Published: 3306, Target: 3306}, // 数据库端口 → tcp
+		{Published: 5353, Target: 5353}, // DNS 端口（UDP）→ udp
+		{Published: 8080, Target: 80},   // Web 端口 → http
+		{Published: 8443, Target: 443},  // Web 端口 → https
+	}
+	views := resolveStorePortViews(pubs, types)
+	if len(views) != 5 {
+		t.Fatalf("应返回 5 个端口视图: %v", views)
+	}
+	want := []struct {
+		port int
+		typ  string
+	}{
+		{2222, `tcp`}, {3306, `tcp`}, {5353, `udp`}, {8080, `http`}, {8443, `https`},
+	}
+	for i, w := range want {
+		if views[i].Port != w.port || views[i].Type != w.typ {
+			t.Fatalf("第 %d 项应为 %+v，实际 %+v", i, w, views[i])
+		}
+	}
+	// 空映射：全部 tcp（安全兜底，不拼跳转 URL）
+	blank := resolveStorePortViews([]storeComposePort{{Published: 8080, Target: 80}}, nil)
+	if len(blank) != 1 || blank[0].Type != `tcp` {
+		t.Fatalf("无映射时应全部 tcp: %v", blank)
+	}
+}
+
+// TestNormalizePortsType [[ports]] 的 type 规范化：空 / 未知归为 tcp，
+// http / https / udp 保留；协议为 udp 且未声明类型时按 udp 处理
+func TestNormalizePortsType(t *testing.T) {
+	spec, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "demo"
+name = "Demo"
+compose = "services: {}\n"
+
+[[ports]]
+host      = "8080"
+container = "80"
+type      = "http"
+
+[[ports]]
+host      = "8443"
+container = "443"
+type      = "HTTPS"
+
+[[ports]]
+host      = "3306"
+container = "3306"
+
+[[ports]]
+host      = "9000"
+container = "9000"
+type      = "weird"
+
+[[ports]]
+host      = "5353"
+container = "5353"
+protocol  = "udp"
+
+[[ports]]
+host      = "8888"
+container = "8888"
+type      = "udp"
+`))
+	if err != nil {
+		t.Fatalf("解析应用描述失败: %v", err)
+	}
+	if len(spec.Ports) != 6 {
+		t.Fatalf("应解析出 6 个端口: %+v", spec.Ports)
+	}
+	want := []string{`http`, `https`, `tcp`, `tcp`, `udp`, `udp`}
+	for i, typ := range want {
+		if spec.Ports[i].Type != typ {
+			t.Fatalf("第 %d 个端口类型应为 %s，实际 %s（全量 %+v）", i, typ, spec.Ports[i].Type, spec.Ports)
+		}
 	}
 }

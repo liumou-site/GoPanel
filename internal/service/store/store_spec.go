@@ -112,11 +112,15 @@ type StoreMount struct {
 	GID       string `json:"gid"`       // 目标属组：数字 gid 或英文组名（空=缺省取 uid）
 }
 
-// StorePort 建议的端口暴露
+// StorePort 建议的端口暴露。
+// Type 为访问类型：http / https（Web 端口，已安装列表据此拼接跳转 URL）/
+// tcp / udp（数据库、DNS 等非 Web 端口，不拼接跳转 URL）；缺省 tcp，
+// 协议为 udp 且未声明类型时按 udp 处理。
 type StorePort struct {
 	Host      string `json:"host"`      // 宿主机端口
 	Container string `json:"container"` // 容器内端口
 	Protocol  string `json:"protocol"`  // 协议（tcp / udp）
+	Type      string `json:"type"`      // 访问类型：http / https / tcp / udp
 }
 
 // FileSchemaName 返回应用描述文件名的规范称谓

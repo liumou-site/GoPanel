@@ -56,13 +56,19 @@ type storeComposePsItem struct {
 	} `json:"Publishers"`
 }
 
+// storeComposePort compose ps 公布的端口对（宿主端口 → 目标容器端口）
+type storeComposePort struct {
+	Published int // 宿主端口
+	Target    int // 容器端口
+}
+
 // parseStoreComposePs 解析 compose ps 的 NDJSON 输出，返回运行状态与去重后的
-// 已发布宿主端口（升序）。运行中容器数 > 0 视为 running，否则 stopped；
-// 输出为空（容器尚未创建，如 compose down 后）也视为 stopped。
-func parseStoreComposePs(out string) (string, []int) {
+// 已发布宿主端口（含目标容器端口，升序）。运行中容器数 > 0 视为 running，
+// 否则 stopped；输出为空（容器尚未创建，如 compose down 后）也视为 stopped。
+func parseStoreComposePs(out string) (string, []storeComposePort) {
 	running, total := 0, 0
 	seen := map[int]bool{}
-	ports := []int{}
+	ports := []storeComposePort{}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
 		if line == `` {
@@ -79,20 +85,35 @@ func parseStoreComposePs(out string) (string, []int) {
 		for _, p := range item.Publishers {
 			if p.PublishedPort > 0 && !seen[p.PublishedPort] {
 				seen[p.PublishedPort] = true
-				ports = append(ports, p.PublishedPort)
+				ports = append(ports, storeComposePort{Published: p.PublishedPort, Target: p.TargetPort})
 			}
 		}
 	}
-	sort.Ints(ports)
+	sort.Slice(ports, func(i, j int) bool { return ports[i].Published < ports[j].Published })
 	if running > 0 {
 		return `running`, ports
 	}
 	return `stopped`, ports
 }
 
+// resolveStorePortViews 把公布的端口对转换为带访问类型的视图：按目标容器端口
+// 匹配应用描述 [[ports]] 声明的类型，未匹配（未声明或端口未收录）缺省 tcp。
+func resolveStorePortViews(pubs []storeComposePort, containerTypes map[string]string) []storedata.PortView {
+	out := make([]storedata.PortView, 0, len(pubs))
+	for _, pub := range pubs {
+		typ := containerTypes[strconv.Itoa(pub.Target)]
+		if typ != `http` && typ != `https` && typ != `udp` {
+			typ = `tcp`
+		}
+		out = append(out, storedata.PortView{Port: pub.Published, Type: typ})
+	}
+	return out
+}
+
 // probeStoreRuntime 探测单个应用运行状态：compose.yaml 缺失返回 missing，
 // compose 命令失败（docker 未装等）返回 unknown，否则 running / stopped + 端口。
-func probeStoreRuntime(workDir string) (string, []int) {
+// containerTypes 为该应用的「容器端口 → 访问类型」映射（来自应用描述 [[ports]]）。
+func probeStoreRuntime(workDir string, containerTypes map[string]string) (string, []storedata.PortView) {
 	if _, err := os.Stat(filepath.Join(workDir, `compose.yaml`)); err != nil {
 		return `missing`, nil
 	}
@@ -103,11 +124,59 @@ func probeStoreRuntime(workDir string) (string, []int) {
 			zap.String(`work_dir`, workDir), zap.Error(res.Err))
 		return `unknown`, nil
 	}
-	return parseStoreComposePs(res.Output)
+	state, pubs := parseStoreComposePs(res.Output)
+	return state, resolveStorePortViews(pubs, containerTypes)
 }
 
-// fillInstalledRuntime 并发填充各已安装应用的容器运行状态与端口
-func fillInstalledRuntime(views []*storedata.InstalledView) {
+// storePortTypeMaps 构建「仓库键/标识 → 容器端口→访问类型」映射，
+// 供已安装列表按容器端口匹配应用描述 [[ports]] 的访问类型（http / https / tcp）。
+// 读取或解析失败时返回 nil，调用方按全部 tcp 处理（数据库类端口不跳转，安全兜底）。
+func (s *StoreService) storePortTypeMaps() map[string]map[string]string {
+	apps, err := storeapprepo.New().List(&storedata.AppQueryRequest{})
+	if err != nil {
+		logger.Warn(`读取商店应用列表失败，端口访问类型回退 tcp`, zap.Error(err))
+		return nil
+	}
+	maps := make(map[string]map[string]string, len(apps))
+	for _, app := range apps {
+		spec, err := ParseStoreApp([]byte(app.Spec))
+		if err != nil {
+			continue
+		}
+		m := make(map[string]string, len(spec.Ports))
+		for _, p := range spec.Ports {
+			if p.Container == `` {
+				continue
+			}
+			// 同一容器端口可能多协议发布（如 443 同时暴露 https TCP 与
+			// QUIC UDP），按 https > http > udp > tcp 保留更有意义的类型
+			switch p.Type {
+			case `https`:
+				m[p.Container] = `https`
+			case `http`:
+				if m[p.Container] != `https` {
+					m[p.Container] = `http`
+				}
+			case `udp`:
+				if m[p.Container] != `https` && m[p.Container] != `http` {
+					m[p.Container] = `udp`
+				}
+			default:
+				if m[p.Container] == `` {
+					m[p.Container] = `tcp`
+				}
+			}
+		}
+		if len(m) > 0 {
+			maps[app.RepoKey+`/`+app.Ident] = m
+		}
+	}
+	return maps
+}
+
+// fillInstalledRuntime 并发填充各已安装应用的容器运行状态与端口。
+// typeMaps 为「仓库键/标识 → 容器端口→访问类型映射」（nil 时全部按 tcp 处理）。
+func fillInstalledRuntime(views []*storedata.InstalledView, typeMaps map[string]map[string]string) {
 	if len(views) == 0 {
 		return
 	}
@@ -119,7 +188,7 @@ func fillInstalledRuntime(views []*storedata.InstalledView) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			state, ports := probeStoreRuntime(v.WorkDir)
+			state, ports := probeStoreRuntime(v.WorkDir, typeMaps[v.RepoKey+`/`+v.Ident])
 			v.RunState = state
 			v.Ports = ports
 		}(view)

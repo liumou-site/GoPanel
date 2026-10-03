@@ -91,20 +91,28 @@ export default function InstalledCard({
       <div className="store-installed-chips">
         {item.version ? <Tag>版本：{`v${item.version}`}</Tag> : null}
         {ports.slice(0, 3).map((p) => {
-          const url = buildPortAccessURL(accessAddress, p);
+          const url = buildPortAccessURL(accessAddress, p.port, p.type);
+          // 非 Web 端口直接展示协议（TCP / UDP），Web 端口统一显示「端口：X」并被链接包裹
+          const label =
+            p.type === "udp"
+              ? `UDP：${p.port}`
+              : p.type === "tcp"
+                ? `TCP：${p.port}`
+                : `端口：${p.port}`;
           return url ? (
             <a
-              key={p}
+              key={p.port}
               className="store-port-link"
               href={url}
               target="_blank"
               rel="noreferrer noopener"
               title={`打开 ${url}`}
             >
-              <Tag color="blue">端口：{p}</Tag>
+              {/* http 蓝 / https 绿 */}
+              <Tag color={p.type === "https" ? "green" : "blue"}>{label}</Tag>
             </a>
           ) : (
-            <Tag key={p}>端口：{p}</Tag>
+            <Tag key={p.port}>{label}</Tag>
           );
         })}
         {ports.length > 3 ? <Tag>+{ports.length - 3}</Tag> : null}

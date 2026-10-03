@@ -26,7 +26,7 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 	}
 	views := storedata.NewInstalledViews(rows)
 	s.fillInstalledAppMeta(views)
-	fillInstalledRuntime(views)
+	fillInstalledRuntime(views, s.storePortTypeMaps())
 	return views, total, nil
 }
 

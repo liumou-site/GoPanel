@@ -1705,6 +1705,9 @@ definitions:
       protocol:
         description: 协议（tcp / udp）
         type: string
+      type:
+        description: 访问类型：http / https / tcp / udp
+        type: string
     type: object
   service.StoreUninstallResult:
     properties:
@@ -1938,9 +1941,9 @@ definitions:
         description: 安装日志
         type: string
       ports:
-        description: 已发布的宿主端口（升序去重）
+        description: 已发布宿主端口（升序去重，含访问类型）
         items:
-          type: integer
+          $ref: '#/definitions/store.PortView'
         type: array
       repo_key:
         description: 所属仓库键
@@ -1965,6 +1968,15 @@ definitions:
         type: string
       work_dir:
         description: 工作目录
+        type: string
+    type: object
+  store.PortView:
+    properties:
+      port:
+        description: 已发布的宿主端口
+        type: integer
+      type:
+        description: 访问类型：http / https / tcp / udp
         type: string
     type: object
   store.RepoView:

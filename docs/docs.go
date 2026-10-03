@@ -12425,6 +12425,10 @@ const docTemplate = `{
                 "protocol": {
                     "description": "协议（tcp / udp）",
                     "type": "string"
+                },
+                "type": {
+                    "description": "访问类型：http / https / tcp / udp",
+                    "type": "string"
                 }
             }
         },
@@ -12739,10 +12743,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "ports": {
-                    "description": "已发布的宿主端口（升序去重）",
+                    "description": "已发布宿主端口（升序去重，含访问类型）",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "$ref": "#/definitions/store.PortView"
                     }
                 },
                 "repo_key": {
@@ -12775,6 +12779,19 @@ const docTemplate = `{
                 },
                 "work_dir": {
                     "description": "工作目录",
+                    "type": "string"
+                }
+            }
+        },
+        "store.PortView": {
+            "type": "object",
+            "properties": {
+                "port": {
+                    "description": "已发布的宿主端口",
+                    "type": "integer"
+                },
+                "type": {
+                    "description": "访问类型：http / https / tcp / udp",
                     "type": "string"
                 }
             }

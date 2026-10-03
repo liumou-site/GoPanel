@@ -1,5 +1,37 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-03（已安装应用端口访问类型——TCP/UDP 不跳转，Web 端口按 http/https 拼接）
+
+1. 需求：端口跳转统一化后，数据库的 TCP 端口（MySQL 3306 等）与 DNS 的
+   UDP 端口（53 等）并无 Web 界面，不应渲染跳转链接；需要端口声明访问类型，
+   面板按类型正确拼接 URL。
+
+2. 商店规格（store_spec.go / store_spec_parse.go）：[[ports]] 新增 `type`
+   访问类型——`http` / `https`（Web 端口，已安装列表拼接跳转 URL）/
+   `tcp` / `udp`（数据库、DNS 等非 Web 端口，不跳转）。缺省 `tcp`；
+   协议声明为 `udp` 且未声明 `type` 时按 `udp` 处理；未知值归 `tcp`。
+
+3. 运行时端口类型（store_runtime.go）：compose ps 探测由「端口号列表」扩展为
+   「宿主机端口 + 容器端口」（TargetPort）对，按应用描述 [[ports]] 的容器
+   端口匹配访问类型，随已安装列表返回 `PortView{port, type}`；同一容器端口
+   多协议发布时按 `https > http > udp > tcp` 合并（如 Caddy 443 同时暴露
+   HTTPS 与 HTTP/3 QUIC）；未匹配到声明的端口缺省 `tcp`（安全兜底）。
+
+4. 前端（accessUrl.ts + InstalledCard.tsx）：按类型渲染——`http` 蓝色链接 /
+   `https` 绿色链接（`http(s)://<访问地址主机>:<端口>`，协议由类型决定、
+   与访问地址协议无关），`TCP` / `UDP` 端口渲染「TCP:X」「UDP:X」纯标签
+   不可点击。
+
+5. 商店仓库（GoPanelStore）：DBX 兼容加固主机 seccomp（socketpair 系统调用
+   被拒导致 tokio 信号初始化崩溃、启动即退出）——compose 放开
+   `seccomp:unconfined` 并补挂 `./backups:/app/backups`；全部应用 [[ports]]
+   补全 `type` 标注（数据库 / 缓存连接端口 `tcp`，管理界面 `http`，
+   OpenResty/Caddy 的 443 `https`，Caddy 443/udp 为 QUIC）。
+
+6. 测试：normalizePorts 类型规范化（http/https/udp 保留、未知归 tcp、
+   udp 协议缺省 udp）、resolveStorePortViews 类型匹配与 tcp 兜底；
+   swagger 重新生成。
+
 ### 2026-10-03（已安装应用端口点击跳转——系统设置支持配置访问地址）
 
 1. 需求：已安装应用卡片的端口此前只是只读标签，无法直接打开应用界面；需要

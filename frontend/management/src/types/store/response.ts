@@ -220,6 +220,14 @@ export interface StoreApplyResult {
   applied_at: number;
 }
 
+/** 已发布宿主端口（含访问类型） */
+export interface StoreInstalledPort {
+  /** 宿主端口 */
+  port: number;
+  /** 访问类型：http/https（Web 端口，可拼接跳转 URL）/ tcp/udp（数据库、DNS 等非 Web 端口，不跳转） */
+  type: "http" | "https" | "tcp" | "udp";
+}
+
 export interface StoreInstalledItem {
   /** 下行数据：记录ID */
   id: number;
@@ -255,8 +263,8 @@ export interface StoreInstalledItem {
   upgradable?: boolean;
   /** 下行数据：容器运行状态 running / stopped / missing / unknown */
   run_state: "running" | "stopped" | "missing" | "unknown" | string;
-  /** 下行数据：已发布的宿主端口（升序去重） */
-  ports?: number[];
+  /** 下行数据：已发布的宿主端口（升序去重，含访问类型） */
+  ports?: StoreInstalledPort[];
 }
 
 export type StoreInstalledListResult = ListResult<StoreInstalledItem>;

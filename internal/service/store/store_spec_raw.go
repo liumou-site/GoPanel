@@ -105,4 +105,5 @@ type portRaw struct {
 	Host      string `toml:"host"`      // 宿主机端口
 	Container string `toml:"container"` // 容器内端口
 	Protocol  string `toml:"protocol"`  // 协议
+	Type      string `toml:"type"`      // 访问类型：http / https / tcp / udp（缺省 tcp；协议为 udp 时缺省 udp）
 }

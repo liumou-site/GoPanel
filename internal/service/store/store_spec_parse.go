@@ -95,7 +95,7 @@ func normalizeMounts(raw []mountRaw) ([]StoreMount, error) {
 	return out, nil
 }
 
-// normalizePorts 规范化端口列表（协议缺省 tcp）
+// normalizePorts 规范化端口列表（协议缺省 tcp；访问类型缺省 tcp）
 func normalizePorts(raw []portRaw) []StorePort {
 	out := make([]StorePort, 0, len(raw))
 	for _, p := range raw {
@@ -107,7 +107,14 @@ func normalizePorts(raw []portRaw) []StorePort {
 		if proto == `` {
 			proto = `tcp`
 		}
-		out = append(out, StorePort{Host: strings.TrimSpace(p.Host), Container: container, Protocol: proto})
+		typ := strings.ToLower(strings.TrimSpace(p.Type))
+		if typ == `` && proto == `udp` {
+			typ = `udp` // UDP 发布端口（如 DNS）没有 Web 跳转语义
+		}
+		if typ != `http` && typ != `https` && typ != `udp` {
+			typ = `tcp`
+		}
+		out = append(out, StorePort{Host: strings.TrimSpace(p.Host), Container: container, Protocol: proto, Type: typ})
 	}
 	return out
 }
