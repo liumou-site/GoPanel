@@ -2,21 +2,21 @@
  * 编排项目编辑器：编排 YAML（保存）/ 编排日志 / 环境变量
  *
  * - 编排：可编辑 compose YAML，保存前后端会做 YAML 合法性校验并写回宿主机
- * - 日志：聚合项目下所有容器的日志（按容器分节）
+ * - 日志：实时流聚合项目下所有容器的日志（每行带 [容器名] 前缀，支持时间范围 / 行数 / 追踪）
  * - 环境变量：直接读写 compose 文件同目录下的 .env 文件（项目级），
  *   # 注释 + KEY=VALUE 一行一个（不使用 ${VAR:-default} 插值写法）
  */
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button, Checkbox, Input, Tabs, Tooltip, message } from "antd";
-import { ReloadOutlined, SaveOutlined } from "@ant-design/icons";
+import { SaveOutlined } from "@ant-design/icons";
 import {
   getDockerComposeFile,
-  getDockerComposeLogs,
   saveDockerComposeFile,
   type DockerComposeFile,
 } from "@/api/docker_compose";
 import { reportError } from "@/utils/error";
+import DockerLogViewer from "./DockerLogViewer";
 import ComposeEnvTab from "./ComposeEnvTab";
 import ComposeUpdateModal from "./ComposeUpdateModal";
 
@@ -34,8 +34,6 @@ export default function ComposeEditor({ project }: Props) {
   const [yaml, setYaml] = useState<DockerComposeFile | null>(null);
   const [content, setContent] = useState("");
   const [saving, setSaving] = useState(false);
-  const [logs, setLogs] = useState("");
-  const [logsLoading, setLogsLoading] = useState(false);
   const [activeKey, setActiveKey] = useState("yaml");
   const [forcePull, setForcePull] = useState(false);
   /** 强制拉取更新创建的后台任务 ID（非空时打开进度弹窗） */
@@ -54,29 +52,14 @@ export default function ComposeEditor({ project }: Props) {
     }
   }, [project]);
 
-  const loadLogs = useCallback(async () => {
-    if (!project) return;
-    setLogsLoading(true);
-    try {
-      const res = await getDockerComposeLogs(project, 200);
-      setLogs(res?.logs ?? "");
-    } catch (e) {
-      message.error(reportError(e, "读取编排日志失败"));
-    } finally {
-      setLogsLoading(false);
-    }
-  }, [project]);
-
   useEffect(() => {
     setYaml(null);
     setContent("");
-    setLogs("");
     loadYaml();
   }, [loadYaml]);
 
   const onTabChange = (key: string) => {
     setActiveKey(key);
-    if (key === "logs" && !logs) loadLogs();
   };
 
   const save = async () => {
@@ -161,23 +144,15 @@ export default function ComposeEditor({ project }: Props) {
           {
             key: "logs",
             label: "日志",
-            children: (
-              <div>
-                <div style={{ marginBottom: 8, textAlign: "right" }}>
-                  <Button
-                    size="small"
-                    icon={<ReloadOutlined />}
-                    loading={logsLoading}
-                    onClick={loadLogs}
-                  >
-                    刷新
-                  </Button>
-                </div>
-                <pre className="docker-log-viewer compose-log-viewer">
-                  {logs || "暂无日志"}
-                </pre>
-              </div>
-            ),
+            // 懒挂载：切到日志 Tab 才建立 WS 流连接
+            children:
+              activeKey === "logs" ? (
+                <DockerLogViewer
+                  type="compose"
+                  target={project}
+                  title={project}
+                />
+              ) : null,
           },
           {
             key: "env",

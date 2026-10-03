@@ -8,6 +8,9 @@ import type {
   DockerDaemonRestartResult,
   DockerImageImportResult,
   DockerImageItem,
+  DockerLogQuery,
+  DockerLogStreamTicket,
+  DockerLogsResult,
   DockerNetworkItem,
   DockerSystemInfo,
   DockerTerminalTicket,
@@ -111,11 +114,20 @@ export function dockerContainerAction(id: string, action: string) {
   });
 }
 
-export function getDockerContainerLogs(id: string, tail = 200) {
-  return request<{ logs: string }>({
+/** 容器日志（一次性拉取；实时追踪用 openDockerLogStream） */
+export function getDockerContainerLogs(id: string, opts: DockerLogQuery = {}) {
+  return request<DockerLogsResult>({
     url: "/manager/docker/container_logs",
     method: "GET",
-    params: { id, tail },
+    params: { id, ...opts },
+  });
+}
+
+/** 签发容器 / 编排日志流一次性票据（60 秒有效，WS 内可随时切换查询配置） */
+export function createDockerLogTicket() {
+  return request<DockerLogStreamTicket>({
+    url: "/manager/docker/logs_ticket",
+    method: "POST",
   });
 }
 

@@ -6,6 +6,7 @@ import type {
   DockerComposeFileView,
   DockerComposeItem,
   DockerComposeLogs,
+  DockerLogQuery,
 } from "@/types/docker/response";
 
 /** 编排项目列表 */
@@ -62,12 +63,12 @@ export function saveDockerComposeFile(
   });
 }
 
-/** 编排项目日志（按容器分节聚合） */
-export function getDockerComposeLogs(name: string, tail = 200) {
+/** 编排项目日志（一次性聚合；实时追踪用 openDockerLogStream） */
+export function getDockerComposeLogs(name: string, opts: DockerLogQuery = {}) {
   return request<DockerComposeLogs>({
     url: "/manager/docker/compose_logs",
     method: "GET",
-    params: { name, tail },
+    params: { name, ...opts },
   });
 }
 

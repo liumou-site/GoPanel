@@ -62,12 +62,15 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`compose_action`, h.ComposeAction)
 	g.GET(`container_stats`, h.ContainerStats)
 	g.POST(`terminal_ticket`, h.TerminalTicket)
+	// 容器 / 编排日志流：登录态签发票据，WS 凭票据连接（配置在 WS 内下发）
+	g.POST(`logs_ticket`, h.LogsTicket)
 	g.GET(`daemon_config`, h.DaemonConfigGet)
 	g.PUT(`daemon_config`, h.DaemonConfigUpdate)
 	g.POST(`daemon_restart`, h.DaemonRestart)
 }
 
-// RegisterPublic 注册免登录路由（容器 WebSocket 终端，一次性票据鉴权）。
+// RegisterPublic 注册免登录路由（容器 WebSocket 终端与日志流，一次性票据鉴权）。
 func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
 	g.GET(`terminal`, h.Terminal)
+	g.GET(`log_stream`, h.LogStream)
 }

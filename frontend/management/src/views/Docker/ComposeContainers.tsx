@@ -11,7 +11,6 @@ import {
 } from "@ant-design/icons";
 import {
   createDockerTerminalTicket,
-  getDockerContainerLogs,
   getDockerContainerStats,
 } from "@/api/docker";
 import {
@@ -20,6 +19,7 @@ import {
 } from "@/api/docker_compose";
 import type { DockerContainerStat } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
+import DockerLogViewer from "./DockerLogViewer";
 
 const stateColor = (state: string) =>
   state === "running" ? "green" : state === "exited" ? "default" : "orange";
@@ -44,7 +44,7 @@ export default function ComposeContainers({ project }: Props) {
   const [stats, setStats] = useState<Record<string, DockerContainerStat>>({});
   const [loading, setLoading] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
-  const [logText, setLogText] = useState("");
+  const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
   const [connecting, setConnecting] = useState("");
 
@@ -79,17 +79,11 @@ export default function ComposeContainers({ project }: Props) {
     load();
   }, [load]);
 
-  /** 容器日志（弹窗查看） */
-  const showLogs = async (r: DockerComposeContainer) => {
+  /** 容器日志（弹窗实时流查看） */
+  const showLogs = (r: DockerComposeContainer) => {
     setLogName(r.name);
+    setLogId(r.id || r.name);
     setLogOpen(true);
-    setLogText("");
-    try {
-      const res = await getDockerContainerLogs(r.id || r.name, 300);
-      setLogText(res.logs || "");
-    } catch (e) {
-      message.error(reportError(e, "读取日志失败"));
-    }
   };
 
   /** 容器终端（新标签页全屏） */
@@ -191,9 +185,9 @@ export default function ComposeContainers({ project }: Props) {
         open={logOpen}
         onCancel={() => setLogOpen(false)}
         footer={null}
-        width={860}
+        width={920}
       >
-        <pre className="docker-log-viewer">{logText}</pre>
+        <DockerLogViewer type="container" target={logId} title={logName} />
       </Modal>
     </div>
   );

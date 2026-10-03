@@ -2,9 +2,6 @@
 package docker
 
 import (
-	"io"
-	"strings"
-
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"github.com/moby/moby/client"
@@ -85,33 +82,4 @@ func (s *Service) Info() (*SystemInfo, error) {
 		out.Networks = len(nets.Items)
 	}
 	return out, nil
-}
-
-// maxLogBytes 单次读取日志的上限（避免超大日志把内存打满）。
-const maxLogBytes = 4 << 20
-
-// readLimited 读取最多 limit 字节。
-func readLimited(r io.Reader, limit int64) ([]byte, error) {
-	return io.ReadAll(io.LimitReader(r, limit))
-}
-
-// sanitizeLog 去除 Docker 多路复用日志帧头
-// （8 字节头：1B 流类型 + 3B 填充 + 4B 大端长度）。
-func sanitizeLog(raw []byte) string {
-	var sb strings.Builder
-	for i := 0; i < len(raw); {
-		if raw[i] <= 2 && i+8 <= len(raw) {
-			size := int(raw[i+4])<<24 | int(raw[i+5])<<16 | int(raw[i+6])<<8 | int(raw[i+7])
-			if i+8+size > len(raw) {
-				sb.Write(raw[i:])
-				break
-			}
-			sb.Write(raw[i+8 : i+8+size])
-			i += 8 + size
-			continue
-		}
-		sb.Write(raw[i:])
-		break
-	}
-	return sb.String()
 }

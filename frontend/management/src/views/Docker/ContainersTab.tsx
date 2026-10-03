@@ -1,12 +1,12 @@
 /** Docker 容器标签页：列表筛选 + 多选批量操作 + 更多下拉 */
 import { reportError } from "@/utils/error";
+import DockerLogViewer from "./DockerLogViewer";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Modal, Popconfirm, Space, Table, message } from "antd";
 import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import {
   dockerContainerAction,
   exportDockerContainer,
-  getDockerContainerLogs,
   getDockerContainers,
   type DockerExportResult,
 } from "@/api/docker";
@@ -23,7 +23,7 @@ export default function ContainersTab() {
   const [status, setStatus] = useState<string | undefined>();
   const [showAll, setShowAll] = useState(true);
   const [logOpen, setLogOpen] = useState(false);
-  const [logText, setLogText] = useState("");
+  const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
   const [selectedIds, setSelectedIds] = useState<React.Key[]>([]);
   // 导出预览（ISSUE #214）：先取回内容在弹窗里展示，复制 / 下载都由弹窗承接
@@ -122,15 +122,11 @@ export default function ContainersTab() {
     setExportError("");
   };
 
-  const showLogs = async (r: DockerContainerItem) => {
+  /** 容器日志（弹窗实时流查看） */
+  const showLogs = (r: DockerContainerItem) => {
     setLogName(r.name);
+    setLogId(r.id);
     setLogOpen(true);
-    try {
-      const res = await getDockerContainerLogs(r.id, 300);
-      setLogText(res.logs || "");
-    } catch (err) {
-      message.error(reportError(err, "读取日志失败"));
-    }
   };
 
   const columns = ContainersColumns({
@@ -199,9 +195,9 @@ export default function ContainersTab() {
         open={logOpen}
         onCancel={() => setLogOpen(false)}
         footer={null}
-        width={860}
+        width={920}
       >
-        <pre className="docker-log-viewer">{logText}</pre>
+        <DockerLogViewer type="container" target={logId} title={logName} />
       </Modal>
       {/* 导出预览弹窗：内容只读预览 + 一键复制 + 下载（ISSUE #214） */}
       <ContainerExportModal

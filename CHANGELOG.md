@@ -1,5 +1,34 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-04（容器 / 编排日志增强——实时追踪 + 时间范围 + 末尾行数，参考 1Panel）
+
+1. 需求：容器与编排日志原本只有一次性 JSON 拉取（固定 tail、无时间范围、无
+   实时刷新）。参考 1Panel 容器日志实现，补齐实时追踪、末尾行数、时间范围、
+   时间戳显示、关键字过滤与下载等能力。
+
+2. 后端日志核心（service/docker/logs.go）：查询参数统一为 LogQuery（type /
+   container / compose / tail / since / until / timestamps / follow），时间
+   预设对齐 1Panel（all / 24h / 4h / 1h / 10m，另支持 RFC3339 与 Unix 秒）；
+   Docker 多路复用流改用 stdcopy.StdCopy 拆帧（替换原手写 8 字节帧头启发式，
+   按 inspect 的 TTY 标志区分原始流）；编排日志逐行带 [容器名] 前缀（替换原
+   分节格式），follow 时多容器并发合流；REST 拉取上限提升到 8MB 并回传
+   truncated 标记。
+
+3. 后端 WS 日志流（service/docker/logstream.go + POST logs_ticket / GET
+   log_stream）：沿用容器终端的一次性票据方案（60 秒有效）；连接建立后由
+   客户端下发 JSON 配置持续推流（start / line / error / end 帧），同一连接
+   可随时切换配置（服务端停旧流起新流）；出站帧单 goroutine 串行写出，
+   ping/pong 保活，断连自动清理。
+
+4. 前端（views/Docker）：新增 DockerLogViewer 组件 + useLogStream hook，
+   容器列表、编排容器表格与编排日志 Tab 三处统一接入；工具栏提供获取模式、
+   末尾行数（全部/100/200/500/1000）、追踪开关、时间戳开关、关键字本地过滤、
+   下载（REST 按当前条件全量拉取存 .log）与连接状态标签；追踪时自动滚动
+   到底，上滚暂停跟随，本地仅保留最近 5000 行。
+
+5. 其他：REST container_logs / compose_logs 兼容原参数并新增 since / until /
+   timestamps；Swagger 同步再生成。
+
 ### 2026-10-04（主机终端 IP 白名单 + 文件管理边界收口——安全配置只经 shell 修改）
 
 1. 需求：宿主机终端等价 root Shell，其访问准入与面板配置文件必须独立于网页端

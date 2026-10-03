@@ -4,8 +4,6 @@ package docker
 import (
 	"errors"
 
-	dockerdata "cnb.cool/liumou.site/GoPanel/internal/model/docker"
-
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
@@ -81,14 +79,17 @@ func (h *Handler) ContainerAction(c *gin.Context) {
 	response.OK(c, nil)
 }
 
-// ContainerLogs 容器日志（tail 默认 200）。
+// ContainerLogs 容器日志（一次性拉取；实时追踪走 log_stream WebSocket）。
 //
 // @Summary 容器日志
-// @Description 返回指定容器的日志（支持 tail 行数）
+// @Description 返回指定容器的日志（支持末尾行数、时间范围与时间戳；truncated 表示因大小上限截断）
 // @Tags docker
 // @Produce json
 // @Param id query string true "容器ID或名称"
-// @Param tail query int false "返回末尾行数"
+// @Param tail query int false "返回末尾行数（0=全部，默认 200，上限 10000）"
+// @Param since query string false "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒"
+// @Param until query string false "截止时间：RFC3339 或 Unix 秒"
+// @Param timestamps query bool false "是否显示守护进程时间戳"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/docker/container_logs [get]
 func (h *Handler) ContainerLogs(c *gin.Context) {
@@ -97,13 +98,13 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 		response.BadRequest(c, "id 参数不能为空")
 		return
 	}
-	logs, err := h.svc.ContainerLogs(id, intQuery(c, "tail", 200))
+	view, err := h.svc.ContainerLogs(logQueryFromQuery(c, `container`, id))
 	if err != nil {
 		c.Error(err)
-		response.ServerError(c, "读取容器日志失败")
+		response.ServerError(c, "读取容器日志失败: "+err.Error())
 		return
 	}
-	response.OK(c, dockerdata.LogsResult{Logs: logs})
+	response.OK(c, view)
 }
 
 // Images 镜像列表。

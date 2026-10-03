@@ -124,3 +124,31 @@
 .dark .compose-update-logs {
   background: rgba(255, 255, 255, 0.06);
 }
+
+/* 日志流查看器（DockerLogViewer） */
+.docker-log-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.docker-log-stream {
+  height: 420px;
+  overflow: auto;
+}
+
+.docker-log-line {
+  min-height: 1.5em;
+}
+
+.docker-log-error {
+  margin-bottom: 8px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  color: #cf1322;
+  background: #fff1f0;
+  border: 1px solid #ffa39e;
+  font-size: 12px;
+}

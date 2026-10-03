@@ -28,11 +28,6 @@ type ComposeEnvView struct {
 	Example string `json:"example"`
 }
 
-// ComposeLogsView 编排项目日志聚合视图。
-type ComposeLogsView struct {
-	Logs string `json:"logs"` // 聚合后的日志文本（按容器分节）
-}
-
 // composeConfigPath 定位编排项目的 compose 配置文件路径（容器路径形式），
 // 未找到返回空串。
 func (s *Service) composeConfigPath(project string) (string, error) {
@@ -94,50 +89,6 @@ func (s *Service) SaveComposeFile(project, content string) (*ComposeFileView, er
 		return nil, fmt.Errorf(`写入编排文件失败: %v`, err)
 	}
 	return &ComposeFileView{Name: project, ConfigFile: configPath, Content: content}, nil
-}
-
-// ComposeLogs 聚合编排项目下所有容器的日志（每个容器取末尾 tail 行）。
-// 输出按容器分节，便于定位日志来源。
-func (s *Service) ComposeLogs(project string, tail int) (*ComposeLogsView, error) {
-	if tail <= 0 || tail > 500 {
-		tail = 200
-	}
-	ctx, cancel := withTimeout(actionTimeout)
-	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return nil, err
-	}
-	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
-	if err != nil {
-		return nil, err
-	}
-	var sb strings.Builder
-	for _, c := range containers.Items {
-		if c.Labels[composeLabelProject] != project {
-			continue
-		}
-		name := strings.TrimPrefix(c.Names[0], `/`)
-		reader, err := cli.ContainerLogs(ctx, c.ID, client.ContainerLogsOptions{
-			ShowStdout: true, ShowStderr: true, Tail: fmt.Sprintf(`%d`, tail),
-		})
-		if err != nil {
-			sb.WriteString(fmt.Sprintf(`[%s] 读取日志失败: %v`+"\n", name, err))
-			continue
-		}
-		raw, readErr := readLimited(reader, maxLogBytes)
-		reader.Close()
-		if readErr != nil {
-			sb.WriteString(fmt.Sprintf(`[%s] 读取日志失败: %v`+"\n", name, readErr))
-			continue
-		}
-		sb.WriteString(fmt.Sprintf(`===== %s =====`+"\n", name))
-		sb.WriteString(sanitizeLog(raw))
-		if !strings.HasSuffix(sb.String(), "\n") {
-			sb.WriteString("\n")
-		}
-	}
-	return &ComposeLogsView{Logs: sb.String()}, nil
 }
 
 // composeDirHost 返回编排项目所在目录的宿主机路径（compose 文件所在目录）。

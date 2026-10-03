@@ -57,14 +57,17 @@ func (h *Handler) ComposeSave(c *gin.Context) {
 	response.OK(c, view)
 }
 
-// ComposeLogs 编排项目日志（按容器分节聚合）。
+// ComposeLogs 编排项目日志（一次性聚合；实时追踪走 log_stream WebSocket）。
 //
 // @Summary 编排项目日志
-// @Description 返回编排项目下所有容器的日志（每个容器取末尾 tail 行）
+// @Description 聚合编排项目下所有容器的日志（每行带 [容器名] 前缀；支持末尾行数、时间范围与时间戳）
 // @Tags docker
 // @Produce json
 // @Param name query string true "项目名"
-// @Param tail query int false "每容器返回末尾行数（默认 200）"
+// @Param tail query int false "每容器返回末尾行数（0=全部，默认 200，上限 10000）"
+// @Param since query string false "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒"
+// @Param until query string false "截止时间：RFC3339 或 Unix 秒"
+// @Param timestamps query bool false "是否显示守护进程时间戳"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/docker/compose_logs [get]
 func (h *Handler) ComposeLogs(c *gin.Context) {
@@ -73,7 +76,7 @@ func (h *Handler) ComposeLogs(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
-	view, err := h.svc.ComposeLogs(name, intQuery(c, "tail", 200))
+	view, err := h.svc.ComposeLogs(logQueryFromQuery(c, `compose`, name))
 	if err != nil {
 		response.ServerError(c, "读取编排日志失败: "+err.Error())
 		return

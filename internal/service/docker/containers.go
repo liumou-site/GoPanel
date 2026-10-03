@@ -104,26 +104,3 @@ func (s *Service) ContainerAction(id, action string) error {
 	logger.Info(`容器操作成功`, zap.String(`id`, id), zap.String(`action`, action))
 	return nil
 }
-
-// ContainerLogs 读取容器日志（tail 为最后 N 行）。
-func (s *Service) ContainerLogs(id string, tail int) (string, error) {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return ``, err
-	}
-	reader, err := cli.ContainerLogs(ctx, id, client.ContainerLogsOptions{
-		ShowStdout: true, ShowStderr: true, Tail: fmt.Sprintf(`%d`, tail),
-	})
-	if err != nil {
-		logger.Error(`读取容器日志失败`, zap.String(`id`, id), zap.Error(err))
-		return ``, err
-	}
-	defer reader.Close()
-	raw, err := readLimited(reader, maxLogBytes)
-	if err != nil {
-		return ``, err
-	}
-	return sanitizeLog(raw), nil
-}
