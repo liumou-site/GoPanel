@@ -136,11 +136,21 @@ func normalizeStoreDatabase(raw *appDatabaseRaw, ident string) (*StoreDatabase, 
 	} else {
 		name = ``
 	}
+	// 默认用户名只有 SQL 类关联会用到：Redis/valkey 组没有账号概念
+	// （面板只注入 host / port / password），不校验也不保留。
+	user := strings.TrimSpace(raw.User)
+	if !redisOnly {
+		if user != `` && !storeDBUserPattern.MatchString(user) {
+			return nil, fmt.Errorf(`[database] user %q 不合法（仅允许字母、数字、下划线，最长 32 字符）`, raw.User)
+		}
+	} else {
+		user = ``
+	}
 	env, err := normalizeStoreDatabaseEnv(raw.Env)
 	if err != nil {
 		return nil, err
 	}
-	return &StoreDatabase{Types: final, Name: name, Required: raw.Required, Env: env}, nil
+	return &StoreDatabase{Types: final, Name: name, User: user, Required: raw.Required, Env: env}, nil
 }
 
 // normalizeStoreDatabaseEnv 规范化连接信息绑定的变量名：
@@ -203,4 +213,12 @@ func StoreDatabaseDefaultName(spec *StoreAppSpec, group *StoreDatabase) string {
 		return group.Name
 	}
 	return spec.Ident
+}
+
+// StoreDatabaseDefaultUser 返回关联账号的默认用户名：声明值 → 空（空表示安装时随机生成）
+func StoreDatabaseDefaultUser(group *StoreDatabase) string {
+	if group != nil {
+		return group.User
+	}
+	return ``
 }

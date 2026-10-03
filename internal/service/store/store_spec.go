@@ -50,6 +50,7 @@ type StoreAppSpec struct {
 type StoreDatabase struct {
 	Types    []string         `json:"types"`    // 可关联的实例类型（mysql / mariadb，视为同组兼容）
 	Name     string           `json:"name"`     // 默认数据库名（空串表示取应用 ident）
+	User     string           `json:"user"`     // 默认数据库用户名（空串表示安装时随机生成）
 	Required bool             `json:"required"` // 是否必须关联（false=可选，安装时勾选使用外部数据库才关联）
 	Env      StoreDatabaseEnv `json:"env"`      // 连接信息绑定的变量名（空槽位回退 DB_* 默认名）
 }

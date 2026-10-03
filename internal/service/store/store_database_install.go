@@ -135,8 +135,13 @@ func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, index int, gr
 	}
 	username := strings.TrimSpace(form.Username)
 	if username == `` {
-		if username, err = randomStoreDBUser(spec.Ident); err != nil {
-			return nil, err
+		// 应用在 [database] 声明了默认用户名时优先采用（如 ipam-go 固定 ipam），
+		// 未声明才随机生成；前端安装表单会按同一规则预填该默认值
+		username = StoreDatabaseDefaultUser(group)
+		if username == `` {
+			if username, err = randomStoreDBUser(spec.Ident); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if !storeDBUserPattern.MatchString(username) {

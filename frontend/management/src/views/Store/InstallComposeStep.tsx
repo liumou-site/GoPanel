@@ -35,7 +35,6 @@ export default function InstallComposeStep({
   warnings,
   databases,
   envFile,
-  envExample,
   envContent,
   saving,
   onChange,
@@ -65,9 +64,7 @@ export default function InstallComposeStep({
         showIcon
         style={{ marginBottom: 12 }}
         message="安装时按统一规范落盘：compose.yaml + 明文 .env"
-        description={`编排参数与变量都会明文写入 ${envFile || "编排文件同目录的 .env"}（编排文件同目录 = 项目根目录），并另存脱敏模板 ${
-          envExample || ".env.example"
-        }（仅键名，可随项目一起分发）。与手动添加的服务共用同一套 .env 规则：同名键覆盖，其余键与注释保留。`}
+        description={`编排文件采用「变量覆盖默认值」写法（如 ${"${HTTP_PORT:-默认值}"}）：docker compose 启动时读取同目录 ${envFile || ".env"} 完成插值，安装后在 ${envFile || ".env"} 修改同名键即可覆盖默认值（改配置无需重装）；.env 缺失的键回退编排内嵌默认值。`}
       />
       {envContent ? (
         <Collapse

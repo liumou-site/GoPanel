@@ -259,7 +259,7 @@ function DatabaseGroupFields({
                     message: "仅允许字母、数字、下划线，最长 32 字符",
                   },
                 ]}
-                initialValue={randomDBUsername(ident)}
+                initialValue={database.user || randomDBUsername(ident)}
               >
                 <Input placeholder="留空自动生成随机用户名" />
               </Form.Item>

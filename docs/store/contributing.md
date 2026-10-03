@@ -172,9 +172,13 @@ file  = "apps/example.toml"
 - **变量**：模板里用到的每个 `${VAR}` 都必须先在 `[[options]]` 声明；
   系统另外注入 `${STORE_APP_IDENT}`、`${STORE_APP_NAME}`、`${STORE_APP_VERSION}`
   以及 `${CHANNEL}`、`${CHANNEL_LABEL}`、`${CHANNEL_IMAGE}`。
-  未声明的变量会被渲染成空字符串（不会中断安装，但会埋下隐患）。
+  未声明的变量会被渲染为空字符串（不会中断安装，但会埋下隐患）。
+  落盘时面板把每个 `${VAR}` 写成 `${VAR:-默认值}` 并配合同目录 `.env`：
+  用户在 `.env` 修改同名键即覆盖默认值（改配置无需重装），`.env` 缺失时
+  回退内嵌默认值。
 - **数据库关联**：需要数据库的应用（WordPress、Nextcloud 等）不要让用户手填
-  连接信息——声明 `[database]` 段（`types` + 默认库名 `name`），安装时用户选择已有实例；
+  连接信息——声明 `[database]` 段（`types` + 默认库名 `name`，可选再加 `user`
+  默认账号用户名，安装表单会预填这两个默认值），安装时用户选择已有实例；
   需要同时关联多类实例（如堡垒机同时依赖 PostgreSQL 与 Redis）时改用多组写法
   `[[databases]]`，各组绑定互不冲突的变量名（默认名冲突会在解析时拒绝）。
   `types` 支持 `mysql` / `mariadb` / `postgresql` / `redis` / `valkey`

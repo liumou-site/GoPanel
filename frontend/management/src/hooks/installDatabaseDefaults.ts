@@ -31,7 +31,9 @@ export function loadDatabaseDefaults(p: LoadParams) {
   p.databases.forEach((database, index) => {
     fields[dbFieldKey(index, "use_external")] = database.required;
     fields[dbFieldKey(index, "name")] = database.name || p.ident;
-    fields[dbFieldKey(index, "username")] = randomDBUsername(p.ident);
+    // 应用声明的默认用户名优先（如 ipam-go），未声明才随机生成
+    fields[dbFieldKey(index, "username")] =
+      database.user || randomDBUsername(p.ident);
     fields[dbFieldKey(index, "password")] = randomSecret(16);
   });
   p.form.setFieldsValue(fields);

@@ -184,11 +184,25 @@ export function powerStoreInstalled(
   });
 }
 
-export function getStoreInstalledLogs(id: number, tail = 200) {
+/** 应用日志时间范围（docker compose logs --since，参考 1Panel 容器日志 fetch 选项） */
+export const STORE_LOG_SINCE_OPTIONS = [
+  { value: "all", label: "全部" },
+  { value: "24h", label: "最近 24 小时" },
+  { value: "4h", label: "最近 4 小时" },
+  { value: "1h", label: "最近 1 小时" },
+  { value: "10m", label: "最近 10 分钟" },
+];
+
+export function getStoreInstalledLogs(
+  id: number,
+  tail = 200,
+  since = "all",
+  timestamps = false,
+) {
   return request<{ logs: string }>({
     url: `/store/installed/${id}/logs`,
     method: "GET",
-    params: { tail },
+    params: { tail, since, timestamps: timestamps ? 1 : 0 },
   });
 }
 

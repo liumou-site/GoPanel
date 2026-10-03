@@ -62,7 +62,10 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		}
 		vars[item.Name] = item.Value
 	}
-	compose := RenderStoreTemplate(spec.Compose, vars)
+	// 以「变量覆盖默认值」方式渲染：保留 ${VAR:-默认值}，docker compose 读取
+	// 同目录 .env 完成插值 —— 用户在 .env 修改同名键即可覆盖默认值（改配置
+	// 无需重装）；.env 缺失的键回退内嵌默认值（见 RenderStoreTemplateWithDefaults）。
+	compose := RenderStoreTemplateWithDefaults(spec.Compose, vars)
 	// 安装向导第二步允许手工编辑编排文件：一旦用户改过，以用户内容为准（不再套用模板渲染）
 	edited := strings.TrimSpace(req.ComposeOverride) != ``
 	if edited {

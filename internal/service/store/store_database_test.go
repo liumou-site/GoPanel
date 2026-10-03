@@ -51,6 +51,67 @@ func TestParseStoreAppDatabase(t *testing.T) {
 	}
 }
 
+// TestParseStoreAppDatabaseUser [database] user 默认用户名：解析、Redis 组忽略、非法拒绝
+func TestParseStoreAppDatabaseUser(t *testing.T) {
+	// 声明 user：SQL 组解析生效，默认用户名供安装表单预填与安装期采用
+	spec, err := ParseStoreApp([]byte(dbSpecTOML + "user = \"blog_user\"\n"))
+	if err != nil {
+		t.Fatalf("声明默认用户名不应报错: %v", err)
+	}
+	if spec.Databases[0].User != `blog_user` {
+		t.Fatalf("默认用户名应为 blog_user，实际 %q", spec.Databases[0].User)
+	}
+	if StoreDatabaseDefaultUser(spec.Databases[0]) != `blog_user` {
+		t.Errorf("StoreDatabaseDefaultUser 应返回声明值 %q", StoreDatabaseDefaultUser(spec.Databases[0]))
+	}
+	// 未声明 user：返回空（前端/安装期随机生成）
+	spec3, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "nouser"
+compose = "services: {}\n"
+
+[database]
+types = ["mysql"]
+`))
+	if err != nil {
+		t.Fatalf("未声明 user 不应报错: %v", err)
+	}
+	if spec3.Databases[0].User != `` {
+		t.Fatalf("未声明 user 应为空，实际 %q", spec3.Databases[0].User)
+	}
+	// Redis/valkey 组没有账号概念：声明 user 被忽略（不校验、不保留）
+	spec4, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "cache"
+compose = "services: {}\n"
+
+[database]
+types = ["redis", "valkey"]
+user = "not_used"
+`))
+	if err != nil {
+		t.Fatalf("Redis 组声明 user 不应报错: %v", err)
+	}
+	if spec4.Databases[0].User != `` {
+		t.Fatalf("Redis 组 user 应被忽略，实际 %q", spec4.Databases[0].User)
+	}
+	// 非法 user（含连字符 / 超长）：拒绝
+	bad := []string{`blog-user`, `a-b`, `abcdefghijklmnopqrstuvwxyz1234567`}
+	for _, u := range bad {
+		if _, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "bad"
+compose = "services: {}\n"
+
+[database]
+types = ["mysql"]
+user = "` + u + `"
+`)); err == nil {
+			t.Errorf("非法默认用户名 %q 应被拒绝", u)
+		}
+	}
+}
+
 // TestParseStoreAppDatabaseDefaults 未声明 types/name 时的缺省行为
 func TestParseStoreAppDatabaseDefaults(t *testing.T) {
 	spec, err := ParseStoreApp([]byte(`

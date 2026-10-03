@@ -68,11 +68,14 @@ func (h *Handler) InstalledDetail(c *gin.Context) {
 // InstalledLogs 应用容器日志。
 //
 // @Summary 应用日志
-// @Description 按 ID 读取已安装应用的容器日志（docker compose logs，带服务名前缀）。
+// @Description 按 ID 读取已安装应用的容器日志（docker compose logs，带服务名前缀），
+// @Description 支持时间范围（since=all/24h/4h/1h/10m，默认 all）与时间戳（timestamps=1）筛选。
 // @Tags store
 // @Produce json
 // @Param id path int true "安装ID"
 // @Param tail query int false "末尾行数（1-1000，默认 200）"
+// @Param since query string false "时间范围：all / 24h / 4h / 1h / 10m（默认 all=全部）"
+// @Param timestamps query int false "是否显示时间戳（1=显示，默认不显示）"
 // @Success 200 {object} response.Body{data=storesvc.StoreLogsResult} "操作成功"
 // @Router /store/installed/{id}/logs [get]
 func (h *Handler) InstalledLogs(c *gin.Context) {
@@ -80,7 +83,7 @@ func (h *Handler) InstalledLogs(c *gin.Context) {
 	if !ok {
 		return
 	}
-	logs, err := h.svc.StoreLogs(id, atoi(c, "tail"))
+	logs, err := h.svc.StoreLogs(id, atoi(c, "tail"), c.Query("since"), atoi(c, "timestamps") == 1)
 	if err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrInvalidInput):

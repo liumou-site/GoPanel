@@ -169,6 +169,25 @@ services:
 | `${CHANNEL_IMAGE}` | 该版本类型声明的镜像（见 2.3） |
 
 > 未定义的变量渲染为空字符串，不会导致安装中断。
+>
+> **生成的编排文件采用「变量覆盖默认值」写法**：安装落盘时每个 `${VAR}`
+> 保留为 `${VAR:-默认值}`（而不是内联成字面值），并配合同目录的明文 `.env`（见
+> [环境变量统一规范](env-file.md)）：
+>
+> - docker compose 启动时自动读取编排文件同目录的 `.env` 完成插值，
+>   用户在 `.env` 中修改同名键即覆盖内嵌默认值 —— **改配置无需重装**；
+> - `.env` 未定义（或为空）的键回退到内嵌默认值，避免缺 KEY 变成空串；
+> - 手工向 `.env` 追加模板未引用的键同样进入容器（安装时不再把未知
+>   `${VAR}` 固化为空字符串）；`CHANNEL_IMAGE`、`DB_*` 等内置变量一并写入
+>   `.env`，默认值内嵌在编排里作为兜底。
+>
+> ```yaml
+> services:
+>   mysql:
+>     image: ${CHANNEL_IMAGE:-mysql:8.4}
+>     environment:
+>       MYSQL_ROOT_PASSWORD: "${ROOT_PASSWORD:-ChangeMe123}"
+> ```
 
 ### 2.3 版本类型（渠道）与支持架构
 
@@ -397,6 +416,7 @@ types    = ["mysql", "mariadb"]  # 可关联的实例类型：mysql / mariadb / 
                                  # mariadb 归 mysql 组、valkey 与 redis 协议兼容归 redis 组（同组互相兼容）
                                  # 缺省 ["mysql", "mariadb"]
 name     = "wordpress"           # 默认数据库名（仅 SQL 类），缺省取应用 ident；用户安装时可修改
+user     = "wp_user"             # 默认数据库用户名（仅 SQL 类，可选），缺省随机生成；用户安装时可修改
 required = true                  # 是否必须关联；缺省 false（见下方「关联方式」）
 ```
 

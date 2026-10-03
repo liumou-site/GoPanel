@@ -94,6 +94,8 @@ export interface StoreAppDatabase {
   types: string[];
   /** 默认数据库名（为空时前端回退到应用 ident） */
   name: string;
+  /** 默认数据库用户名（为空时随机生成，如 ipam-go 声明 user 后安装表单预填该值） */
+  user: string;
   /** 是否必须关联（false=可选：安装表单出现「使用外部数据库」勾选，默认使用应用内置存储） */
   required: boolean;
   /** 连接信息绑定的变量名（应用镜像读取的环境变量名各不相同时声明；空槽位回退 DB_* 默认名） */

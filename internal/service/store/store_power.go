@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 
@@ -24,6 +25,16 @@ const storeLogsTimeout = 30
 // storeLogsMaxBytes 日志接口返回上限（保留末尾，256KB）
 const storeLogsMaxBytes = 256 << 10
 
+// storeLogSinceOptions 日志时间范围筛选的白名单（docker compose logs --since 取值，
+// 参考 1Panel 容器日志的 fetch 选项）：all=不筛选，其余为 Go 时长格式
+var storeLogSinceOptions = map[string]string{
+	`all`: ``,
+	`24h`: `24h`,
+	`4h`:  `4h`,
+	`1h`:  `1h`,
+	`10m`: `10m`,
+}
+
 // storePowerActions 电源操作 → docker compose 子命令（start 用 up -d：
 // 容器被 down 掉后 start 无容器可启，up -d 可同时覆盖「重建并启动」场景）
 var storePowerActions = map[string][]string{
@@ -32,9 +43,10 @@ var storePowerActions = map[string][]string{
 	`restart`: {`restart`},
 }
 
-// StoreLogs 读取应用容器日志：docker compose logs --tail N --no-color，
-// 输出自带服务名前缀便于区分来源。与电源操作一致在工作目录执行。
-func (s *StoreService) StoreLogs(id uint, tail int) (string, error) {
+// StoreLogs 读取应用容器日志：docker compose logs --no-color [--since S]
+// [--timestamps] --tail N，输出自带服务名前缀便于区分来源。since 取值见
+// storeLogSinceOptions（all=全部），非白名单值回退 all；timestamps 追加时间戳列。
+func (s *StoreService) StoreLogs(id uint, tail int, since string, timestamps bool) (string, error) {
 	if tail <= 0 || tail > 1000 {
 		tail = 200
 	}
@@ -46,12 +58,20 @@ func (s *StoreService) StoreLogs(id uint, tail int) (string, error) {
 	if _, err := os.Stat(composePath); err != nil {
 		return ``, berrors.ErrInvalidInput
 	}
-	logs, err := runStoreCompose(storeLogsTimeout, installed.WorkDir,
-		`logs`, `--no-color`, `--tail`, strconv.Itoa(tail))
+	args := []string{`logs`, `--no-color`, `--tail`, strconv.Itoa(tail)}
+	if sinceValue, ok := storeLogSinceOptions[strings.TrimSpace(since)]; ok && sinceValue != `` {
+		args = append(args, `--since`, sinceValue)
+	}
+	if timestamps {
+		args = append(args, `--timestamps`)
+	}
+	logs, err := runStoreCompose(storeLogsTimeout, installed.WorkDir, args...)
 	if err != nil {
 		logger.Warn(`读取商店应用日志失败`,
 			zap.String(`ident`, installed.Ident),
 			zap.Int(`tail`, tail),
+			zap.String(`since`, since),
+			zap.Bool(`timestamps`, timestamps),
 			zap.Error(err),
 		)
 		return ``, composeErrWithOutput(err, logs)

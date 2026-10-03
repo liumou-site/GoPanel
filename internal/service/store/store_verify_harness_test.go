@@ -39,7 +39,7 @@ type verifyResult struct {
 	Warnings   []string `json:"warnings,omitempty"`
 }
 
-var verifyVarRe = regexp.MustCompile(`\$\{[^}]*\}`)
+var verifyVarRe = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*\}`)
 var verifyImageLineRe = regexp.MustCompile(`(?m)^\s*image:\s*(.+)$`)
 
 func TestStoreVerifyRender(t *testing.T) {
@@ -140,7 +140,9 @@ func renderOneForVerify(name, srcDir, outRoot string, values *verifyValues) *ver
 	for _, key := range dbKeys {
 		vars[key] = dbVars[key]
 	}
-	compose := RenderStoreTemplate(spec.Compose, vars)
+	// 与面板一致：以「变量覆盖默认值」方式渲染（${VAR:-默认值}），
+	// docker compose 启动时读取同目录 .env 完成插值，验证 .env 覆盖生效
+	compose := RenderStoreTemplateWithDefaults(spec.Compose, vars)
 	// 数据库注入后为编排文件补写 host-gateway 映射（面板行为：关联本机实例时）
 	if len(dbVars) > 0 {
 		mapped, mapErr := ensureStoreExtraHosts(compose)

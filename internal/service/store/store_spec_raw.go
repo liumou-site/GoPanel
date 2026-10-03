@@ -37,6 +37,7 @@ type appDatabaseRaw struct {
 	Types    []string           `toml:"types"`    // 可关联的实例类型（mysql / mariadb；空缺省两者都支持）
 	Type     string             `toml:"type"`     // 单值写法（等价于 types 单元素，便于简单声明）
 	Name     string             `toml:"name"`     // 默认数据库名（用户安装时可改；空则取应用 ident）
+	User     string             `toml:"user"`     // 默认数据库用户名（用户安装时可改；空则随机生成）
 	Required bool               `toml:"required"` // 是否必须关联（false=可选：安装表单勾选「使用外部数据库」后才关联）
 	Env      *appDatabaseEnvRaw `toml:"env"`      // 连接信息绑定的变量名（应用镜像读取的环境变量名各不相同时声明）
 }
