@@ -1,0 +1,230 @@
+// upgrade.go 命令行更新检查与升级（-upgrade）。
+//
+// 用法：
+//
+//	GoPanel -upgrade            # 检查更新并下载升级包（已最新则什么都不做）
+//	GoPanel -upgrade=check      # 只检查、不下载（=off / =dry-run 同义）
+//	GoPanel -upgrade=cancel     # 取消待生效的升级包，回到当前版本
+//
+// 存在意义：自动检查更新原本只在网页端实现（后台定时 + 升级页），
+// 容器 / 脚本 / 没有后台权限的运维无法从命令行完成同一件事。本文件是这条出口：
+// 先打印一行面向人的结论，再打印 `键=值` 明细供脚本解析（顺序固定），
+// 退出码区分四种结局：
+//
+//	0 已是最新
+//	10 已下载升级包（待重启生效）
+//	20 有新版本但未下载（只检查 / 需要手动下载 / 已被忽略）
+//	1 检查失败或下载失败（stderr 给出原因）
+//
+// 检查不需要数据库：升级配置全部来自环境变量与构建期注入（internal/service/upgrade），
+// 与 -version 同属「不依赖配置/数据库」的类别，因此放在配置加载分支之前。
+// 下载会写「程序同目录」的 GoPanel.update（升级链路的既有约定，见 service/upgrade）。
+package app
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+	upgradesvc "cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
+)
+
+// 命令行升级相关的环境变量（bare 名为历史写法，一并兼容）
+const (
+	envUpgradeFlag      = "GOPANEL_UPGRADE"
+	envUpgradeFlagAlt   = "UPGRADE"
+	envUpgradeCheckFlag = "GOPANEL_UPGRADE_CHECK"
+)
+
+// -upgrade 的三种动作
+const (
+	upgradeActionInstall = `install` // 检查 + 下载（缺省）
+	upgradeActionCheck   = `check`   // 只检查
+	upgradeActionCancel  = `cancel`  // 取消待生效的升级包
+)
+
+// 退出码（见文件头说明；10 / 20 是「正常但状态不同」，便于脚本分支）
+const (
+	exitUpgradeLatest   = 0
+	exitUpgradeFailed   = 1
+	exitUpgradeReady    = 10
+	exitUpgradeDeferred = 20
+)
+
+// upgradeOptions -upgrade 的最终生效选项
+type upgradeOptions struct {
+	action string // install / check / cancel
+}
+
+// upgradeNotRequested 未请求命令行升级时的取值（action 为空即不进入本分支）
+var upgradeNotRequested = upgradeOptions{action: ``}
+
+// upgradeOptionsOf 解析 -upgrade 的取值：
+//
+//	空 / on / true / yes / install → install（检查 + 下载）
+//	check / dry-run / no / off     → check（只检查）
+//	cancel / abort                 → cancel（取消待生效升级包）
+//
+// 值前面的横线一律忽略，因此 -upgrade=--check 这类写法也识别
+func upgradeOptionsOf(value string) (upgradeOptions, error) {
+	switch strings.ToLower(strings.TrimLeft(strings.TrimSpace(value), `-`)) {
+	case ``, `1`, `on`, `true`, `yes`, `y`, `enable`, `enabled`, `install`:
+		return upgradeOptions{action: upgradeActionInstall}, nil
+	case `0`, `off`, `false`, `no`, `n`, `check`, `dry-run`, `dryrun`, `test`:
+		return upgradeOptions{action: upgradeActionCheck}, nil
+	case `cancel`, `abort`, `clear`:
+		return upgradeOptions{action: upgradeActionCancel}, nil
+	}
+	return upgradeOptions{}, fmt.Errorf("无法识别的 -upgrade 取值 %q（可选：留空=检查并下载 / check=只检查 / cancel=取消待生效升级包）", value)
+}
+
+// upgradeFromEnv 读取环境变量入口（GOPANEL_UPGRADE / UPGRADE 取值，
+// GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）。
+func upgradeFromEnv() (upgradeOptions, error) {
+	value := firstEnv(envUpgradeFlag, envUpgradeFlagAlt)
+	switch {
+	case value != `` && !envBoolValue(value):
+		return upgradeOptionsOf(value)
+	case value != `` || envBool(envUpgradeCheckFlag):
+		// GOPANEL_UPGRADE=1 / on 或仅 GOPANEL_UPGRADE_CHECK=on：默认动作
+		if envBool(envUpgradeCheckFlag) {
+			return upgradeOptions{action: upgradeActionCheck}, nil
+		}
+		return upgradeOptions{action: upgradeActionInstall}, nil
+	}
+	return upgradeNotRequested, nil
+}
+
+// upgradeOptionsFor 合并命令行与环境变量来源（命令行优先：显式出现在
+// 命令行上时忽略环境变量）。未请求时返回 action 为空的选项。
+func upgradeOptionsFor(cli cliOptions) (upgradeOptions, error) {
+	if cli.upgradeSet {
+		return upgradeOptionsOf(cli.upgrade)
+	}
+	return upgradeFromEnv()
+}
+
+// runUpgradeCommand 执行命令行更新检查 / 升级，返回退出码。
+// 刻意不读配置文件、不连数据库：升级扫描的是**程序自身目录**的待替换文件，
+// 配置目录 / 数据库都与之无关（容器里没有配置文件也能查更新）。
+func runUpgradeCommand(opts upgradeOptions) int {
+	svc := upgradesvc.UpgradeSvc
+	if opts.action == upgradeActionCancel {
+		return runUpgradeCancel(svc)
+	}
+	info, enqueued, err := svc.CheckAndDownload()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[升级] 下载升级包失败: %v\n", err)
+		printUpgradeInfo(info, false, err)
+		return exitUpgradeFailed
+	}
+	if opts.action == upgradeActionCheck {
+		printUpgradeInfo(info, false, nil)
+		return upgradeExitCode(info, false)
+	}
+	printUpgradeInfo(info, enqueued, nil)
+	return upgradeExitCode(info, enqueued)
+}
+
+// runUpgradeCancel 取消待生效的升级包
+func runUpgradeCancel(svc *upgradesvc.Service) int {
+	if svc.ClearPending() {
+		fmt.Println("[升级] 已删除待替换的升级包，重启面板将继续运行当前版本")
+		fmt.Println("========== 升级状态 ==========")
+		fmt.Println("状态=cancelled")
+		fmt.Printf("当前版本=%s\n", svc.Config().Current)
+		return exitUpgradeLatest
+	}
+	fmt.Println("[升级] 没有待生效的升级包，无需取消")
+	fmt.Printf("当前版本=%s\n", svc.Config().Current)
+	return exitUpgradeLatest
+}
+
+// upgradeExitCode 按检查结果与是否已下载升级包给出退出码
+func upgradeExitCode(info upgradedata.Info, enqueued bool) int {
+	switch {
+	case enqueued:
+		return exitUpgradeReady
+	case info.HasUpdate:
+		// 只检查 / 无可用附件 / 版本被忽略：有新版本但没下载
+		return exitUpgradeDeferred
+	case info.LatestVersion == ``:
+		// 检查失败（接口不可达等）：如实报失败
+		return exitUpgradeFailed
+	}
+	return exitUpgradeLatest
+}
+
+// printUpgradeInfo 打印检查结果：
+// 先给人看的一行结论与推荐动作，再给脚本解析的 `键=值` 明细。
+func printUpgradeInfo(info upgradedata.Info, enqueued bool, err error) {
+	cfg := upgradesvc.UpgradeSvc.Config()
+	fmt.Println(upgradeHeadline(info, enqueued, err))
+	fmt.Println("========== 升级状态 ==========")
+	printUpgradeKeyValues(info, cfg)
+}
+
+// upgradeHeadline 结论行（面向人，脚本请读键值明细或退出码）
+func upgradeHeadline(info upgradedata.Info, enqueued bool, err error) string {
+	switch {
+	case err != nil:
+		return "[升级] 升级包下载失败，当前版本不受影响：" + err.Error()
+	case enqueued:
+		return "[升级] 升级包已下载完成（v" + info.LatestVersion + "）。" +
+			"重启面板即自动替换生效：gopanel -service restart"
+	case info.HasUpdate && info.Ignored:
+		return "[升级] 新版本 v" + info.LatestVersion + " 已被忽略，未下载。取消忽略：gopanel -upgrade"
+	case info.HasUpdate && info.DownloadURL == ``:
+		return "[升级] 发现新版本 v" + info.LatestVersion + "，但当前部署方式没有可用的发布附件，请到发布页手动下载"
+	case info.HasUpdate:
+		return "[升级] 发现新版本 v" + info.LatestVersion + "（本次只检查，未下载）"
+	case info.LatestVersion == ``:
+		return "[升级] 检查更新失败：" + info.Message
+	default:
+		return "[升级] 当前已是最新版本（v" + info.CurrentVersion + "）"
+	}
+}
+
+// printUpgradeKeyValues 输出 `键=值` 明细（供脚本 grep / eval；顺序固定）
+func printUpgradeKeyValues(info upgradedata.Info, cfg upgradesvc.Config) {
+	fmt.Printf("当前版本=%s\n", info.CurrentVersion)
+	fmt.Printf("最新版本=%s\n", info.LatestVersion)
+	fmt.Printf("有新版本=%s\n", boolText(info.HasUpdate))
+	fmt.Printf("已被忽略=%s\n", boolText(info.Ignored))
+	fmt.Printf("更新通道=%s\n", info.Channel)
+	fmt.Printf("更新方式=%s\n", info.Method)
+	if info.AssetName != `` {
+		fmt.Printf("附件名称=%s\n", info.AssetName)
+	}
+	if info.DownloadURL != `` {
+		fmt.Printf("下载地址=%s\n", info.DownloadURL)
+	}
+	if info.ReleaseURL != `` {
+		fmt.Printf("发布页面=%s\n", info.ReleaseURL)
+	}
+	if info.CheckedAt > 0 {
+		fmt.Printf("检查时间=%s\n", formatUnixLocal(info.CheckedAt))
+	}
+	if cfg.BuildCommit != `` {
+		fmt.Printf("当前提交=%s\n", cfg.BuildCommit)
+	}
+	if info.Method != upgradesvc.MethodBinary {
+		fmt.Println("提示=当前平台 / 部署方式不支持在线升级，请到发布页手动下载")
+	}
+	fmt.Printf("提示=%s\n", info.Message)
+}
+
+// boolText bool → 中文真值文本
+func boolText(value bool) string {
+	if value {
+		return `是`
+	}
+	return `否`
+}
+
+// formatUnixLocal unix 秒 → 本地时区可读时间
+func formatUnixLocal(seconds int64) string {
+	return time.Unix(seconds, 0).Format(`2006-01-02 15:04:05`)
+}

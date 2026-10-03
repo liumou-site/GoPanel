@@ -27,10 +27,12 @@ type cliOptions struct {
 	install      bool   // 注册 systemd 服务并启动（-install，基于 glsm）
 	uninstall    bool   // 卸载 systemd 服务（-uninstall）
 	serviceAct   string // 服务操作 status/start/stop/restart（-service <action>）
+	upgrade      string // 更新检查 / 升级（-upgrade[=check|cancel]，见 upgrade.go）
+	upgradeSet   bool   // 是否显式出现 -upgrade（区分「未用」与「裸 -upgrade」）
 }
 
 // parseArgs 解析命令行参数：接受 -c / -config / -version / -se / -sr / -rp /
-// -install / -uninstall / -service / -h / --help / help，值必须使用 `=` 传入
+// -install / -uninstall / -service / -upgrade / -h / --help / help，值必须使用 `=` 传入
 // （-service 例外：取下一个参数作为操作名）；其余参数（裸 -c config.yaml、
 // -p 12395、webcore 遗留参数等）一律忽略，避免未知 flag 让容器启动直接失败。
 func parseArgs(args []string) cliOptions {
@@ -74,6 +76,10 @@ func parseArgs(args []string) cliOptions {
 				opts.serviceAct = strings.TrimSpace(args[i])
 			}
 			continue
+		case "-upgrade", "--upgrade":
+			// 裸 -upgrade：默认动作（检查并下载升级包）
+			opts.upgradeSet = true
+			continue
 		}
 		// 统一去掉前缀横线后按 key=value 解析
 		name := strings.TrimPrefix(strings.TrimPrefix(raw, "-"), "-")
@@ -103,6 +109,10 @@ func parseArgs(args []string) cliOptions {
 			if v := strings.TrimSpace(value); v != "" && !envBoolValue(v) {
 				opts.resetPWValue = v
 			}
+		case "upgrade", "update":
+			// -upgrade[=check|cancel|off]：值可选，裸写法即默认动作
+			opts.upgradeSet = true
+			opts.upgrade = strings.TrimSpace(value)
 		case "version", "v":
 			opts.version = strings.TrimSpace(value) == "" || envBoolValue(value)
 		default:

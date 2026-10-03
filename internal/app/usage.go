@@ -17,6 +17,13 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
                      URL 可选，指定站点地址前缀，如 -se=https://panel.example.com
   -sr, -reset-entry[=URL]
                      重置安全入口随机路径并打印新入口 URL（旧地址立即失效）
+  -upgrade[=check|cancel]
+                     检查更新并下载升级包（缺省动作），重启面板后自动替换生效。
+                     不带值   检查 + 下载（升级包就绪后提示重启）
+                     =check   只检查、不下载（等价 -upgrade=off）
+                     =cancel  删除待生效的升级包，放弃本次升级
+                     输出为「键=值」明细，退出码: 0 已最新 / 10 已就绪 /
+                     20 有新版本未下载 / 1 检查或下载失败
   -rp, -reset-password[=<值>]
                      重置后台登录密码：不带值时把管理员（创始人）密码重置为
                      随机密码并打印；<值> 为新密码（重置创始人）或
@@ -40,6 +47,9 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
   GOPANEL_DB_DEBUG    SQL 调试日志 true / false
   GOPANEL_ENTRY       置为 1 / true / yes / on 时等价 -se（打印安全访问入口 URL）
   GOPANEL_ENTRY_RESET 置为 1 / true / yes / on 时等价 -sr（重置安全入口随机路径）
+  GOPANEL_UPGRADE    置为 1 / true / yes / on 时等价 -upgrade（检查并下载）；
+                      其余取值等价 -upgrade=<取值>（check / cancel / off）
+                      （兼容旧名 UPGRADE；GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）
   GOPANEL_RESET_PASSWORD 置为 1 / true / yes / on 时等价 -rp（重置为随机密码）；
                       其余取值等价 -rp=<取值>（纯密码或 用户名:密码）
   GOPANEL_BASE_URL    打印入口地址时使用的站点前缀，如 https://panel.example.com

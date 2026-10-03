@@ -6,6 +6,7 @@
 //	gopanel -c /etc/gopanel/config.toml # 指定配置文件
 //	gopanel -config x.toml              # 同上（长参数形式）
 //	gopanel -version                    # 输出版本
+//	gopanel -upgrade                    # 检查更新并下载升级包（重启后生效）
 //
 // 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
 //   - 环境变量优先：GOPANEL_CONFIG / GOPANEL_CONFIG_FILE（以及旧名
@@ -146,6 +147,18 @@ func run() int {
 		return runServiceCommand(opts)
 	}
 
+	// ---------- 4.4 更新检查 / 升级（-upgrade，命令行版「自动检查更新」） ----------
+	// 检查不需要数据库（升级配置全部来自环境变量与构建期注入），与 -version 同属
+	// 「不依赖配置 / 数据库」的命令；下载会写程序同目录的 GoPanel.update，由下次
+	// 启动的 ApplyPendingAndRestart 完成替换。放在服务管理之后、日志初始化之前：
+	// 本命令自带 stdout 报告，不要求主日志目录可写。
+	if upOpts, err := upgradeOptionsFor(opts); err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		return 1
+	} else if upOpts.action != `` {
+		return runUpgradeCommand(upOpts)
+	}
+
 	// 初始化主日志（环境变量驱动）；数据库连接与迁移日志双写主日志 + db-init.log
 	// 必须先于配置加载：配置读取失败也要能在日志与容器输出里看到完整原因与自检信息
 	logger.Init()
@@ -154,7 +167,7 @@ func run() int {
 	defer logger.SyncUpgrade()
 	defer logger.Sync()
 
-	// ---------- 4.4 应用待生效升级包（服务已安装 / 已运行环境的更新路径） ----------
+	// ---------- 4.5 应用待生效升级包（服务已安装 / 已运行环境的更新路径） ----------
 	// 只放在服务启动路径：-version / -install 等子命令不触发升级替换。
 	// 存在升级包时落盘替换并原地加载新程序映像（同 PID 自重启），
 	// 面板内重启与 systemctl restart 一次操作即完成升级；失败按旧版本继续。
