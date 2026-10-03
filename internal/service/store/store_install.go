@@ -68,6 +68,18 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	if edited {
 		compose = req.ComposeOverride
 	}
+	// 健康检查声明注入：渲染后按服务写入 healthcheck 段（模板自带的服务跳过），
+	// 运行状态探测据此感知容器健康，配合 depends_on 的 service_healthy 条件
+	// 实现「依赖服务健康后再启动」的多容器编排；手工编辑过的编排不再注入
+	if !edited && len(spec.HealthChecks) > 0 {
+		injected, hcWarnings, injectErr := injectStoreHealthChecks(compose, renderStoreHealthChecks(spec.HealthChecks, vars))
+		warnings = append(warnings, hcWarnings...)
+		if injectErr != nil {
+			warnings = append(warnings, `健康检查注入编排文件失败（`+injectErr.Error()+`），请检查编排文件语法`)
+		} else {
+			compose = injected
+		}
+	}
 	// 仓库键是完整 URL（含 ://），落盘前换算为安全目录段（冒号会破坏 Docker 卷规格）
 	workDir := storeAppWorkDirOf(s.storeWorkRoot(), app)
 	// 挂载配置：优先采用用户在安装向导中的确认结果（宿主机路径可改、可新增、可设属主/属组），

@@ -92,6 +92,37 @@ func (s *StoreService) RemoveInstalled(id uint) error {
 	return storeinstalledrepo.New().Delete(id)
 }
 
+// fillInstalledAppMeta 按应用描述补充图标 / 分类 / 简介与可升级标记（查不到时留空）
+func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
+	apps, err := storeapprepo.New().List(&storedata.AppQueryRequest{})
+	if err != nil {
+		logger.Warn(`读取商店应用列表失败，已安装列表缺少应用信息`, zap.Error(err))
+		return
+	}
+	// 优先按 仓库键+标识 精确匹配，退而按标识匹配（同标识多仓库时取第一个）
+	byRepoIdent := make(map[string]*storedata.App, len(apps))
+	byIdent := make(map[string]*storedata.App, len(apps))
+	for _, app := range apps {
+		byRepoIdent[app.RepoKey+`/`+app.Ident] = app
+		if _, exists := byIdent[app.Ident]; !exists {
+			byIdent[app.Ident] = app
+		}
+	}
+	for _, view := range views {
+		app := byRepoIdent[view.RepoKey+`/`+view.Ident]
+		if app == nil {
+			app = byIdent[view.Ident]
+		}
+		if app == nil {
+			continue
+		}
+		view.Icon = app.Icon
+		view.Category = app.Category
+		view.Summary = app.Summary
+		view.Upgradable = StoreVersionNewer(app.Version, view.Version)
+	}
+}
+
 // PurgeLegacyUninstalled 启动清理：删除旧版本遗留的「已卸载」状态记录
 // （旧版卸载只改状态，记录一直留在已安装列表；新版卸载直接删记录）。幂等可重复执行。
 func (s *StoreService) PurgeLegacyUninstalled() {

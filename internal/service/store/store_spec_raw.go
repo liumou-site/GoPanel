@@ -3,31 +3,32 @@ package service
 
 // appFileRaw app.toml 的原始映射结构（仅用于解析，随后规范化为 StoreAppSpec）
 type appFileRaw struct {
-	Schema      string                       `toml:"schema"`      // 描述规范版本
-	Ident       string                       `toml:"ident"`       // 应用标识
-	Name        string                       `toml:"name"`        // 应用展示名
-	Version     string                       `toml:"version"`     // 应用版本
-	Category    string                       `toml:"category"`    // 应用分类
-	Icon        string                       `toml:"icon"`        // 应用图标 URL
-	Homepage    string                       `toml:"homepage"`    // 应用主页
-	Repository  string                       `toml:"repository"`  // 源码仓库地址
-	License     string                       `toml:"license"`     // 开源协议
-	Author      string                       `toml:"author"`      // 作者 / 团队名
-	AuthorURL   string                       `toml:"author_url"`  // 作者主页
-	Summary     string                       `toml:"summary"`     // 一句话简介
-	Description string                       `toml:"description"` // 详细描述
-	Tags        []string                     `toml:"tags"`        // 标签列表
-	Updated     string                       `toml:"updated"`     // 最后更新日期文本
-	Compose     string                       `toml:"compose"`     // docker-compose 模板
-	Options     []optionRaw                  `toml:"options"`     // 安装参数
-	Volumes     []mountRaw                   `toml:"volumes"`     // 卷挂载
-	Ports       []portRaw                    `toml:"ports"`       // 端口暴露
-	Requires    []string                     `toml:"requires"`    // 依赖项
-	Channels    []channelRaw                 `toml:"channels"`    // 版本渠道
-	Arch        []string                     `toml:"arch"`        // 支持架构
-	Database    *appDatabaseRaw              `toml:"database"`    // 数据库关联声明（单组写法）
-	Databases   []appDatabaseRaw             `toml:"databases"`   // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
-	Meta        map[string]map[string]string `toml:"meta"`        // 扩展元数据
+	Schema       string                       `toml:"schema"`       // 描述规范版本
+	Ident        string                       `toml:"ident"`        // 应用标识
+	Name         string                       `toml:"name"`         // 应用展示名
+	Version      string                       `toml:"version"`      // 应用版本
+	Category     string                       `toml:"category"`     // 应用分类
+	Icon         string                       `toml:"icon"`         // 应用图标 URL
+	Homepage     string                       `toml:"homepage"`     // 应用主页
+	Repository   string                       `toml:"repository"`   // 源码仓库地址
+	License      string                       `toml:"license"`      // 开源协议
+	Author       string                       `toml:"author"`       // 作者 / 团队名
+	AuthorURL    string                       `toml:"author_url"`   // 作者主页
+	Summary      string                       `toml:"summary"`      // 一句话简介
+	Description  string                       `toml:"description"`  // 详细描述
+	Tags         []string                     `toml:"tags"`         // 标签列表
+	Updated      string                       `toml:"updated"`      // 最后更新日期文本
+	Compose      string                       `toml:"compose"`      // docker-compose 模板
+	Options      []optionRaw                  `toml:"options"`      // 安装参数
+	Volumes      []mountRaw                   `toml:"volumes"`      // 卷挂载
+	Ports        []portRaw                    `toml:"ports"`        // 端口暴露
+	HealthChecks []healthCheckRaw             `toml:"healthchecks"` // 健康检查声明（按服务）
+	Requires     []string                     `toml:"requires"`     // 依赖项
+	Channels     []channelRaw                 `toml:"channels"`     // 版本渠道
+	Arch         []string                     `toml:"arch"`         // 支持架构
+	Database     *appDatabaseRaw              `toml:"database"`     // 数据库关联声明（单组写法）
+	Databases    []appDatabaseRaw             `toml:"databases"`    // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
+	Meta         map[string]map[string]string `toml:"meta"`         // 扩展元数据
 }
 
 // appDatabaseRaw 数据库关联声明原始结构：应用安装时需要面板在指定类型的
@@ -106,4 +107,19 @@ type portRaw struct {
 	Container string `toml:"container"` // 容器内端口
 	Protocol  string `toml:"protocol"`  // 协议
 	Type      string `toml:"type"`      // 访问类型：http / https / tcp / udp（缺省 tcp；协议为 udp 时缺省 udp）
+}
+
+// healthCheckRaw 健康检查原始结构：按服务声明，安装时注入编排的 healthcheck
+// 段（服务已自带时跳过并告警），运行时状态判定感知容器健康。
+type healthCheckRaw struct {
+	Service     string `toml:"service"`      // 服务名（compose services 键，必填）
+	Type        string `toml:"type"`         // http / cmd（缺省 http）
+	Port        any    `toml:"port"`         // http：容器内探测端口（支持 ${VAR} 安装参数）
+	Path        string `toml:"path"`         // http：探测路径（缺省 /health）
+	Host        string `toml:"host"`         // http：探测地址（缺省 127.0.0.1）
+	Command     string `toml:"command"`      // cmd：完整探测命令（在容器内执行）
+	Interval    int    `toml:"interval"`     // 检查间隔秒（缺省 30）
+	Timeout     int    `toml:"timeout"`      // 单次超时秒（缺省 10）
+	Retries     int    `toml:"retries"`      // 判定不健康所需失败次数（缺省 3）
+	StartPeriod int    `toml:"start_period"` // 启动宽限期秒（缺省 0）
 }

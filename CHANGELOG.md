@@ -1,5 +1,41 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-03（应用健康检查支持——描述声明 [[healthchecks]] 注入编排 + 运行状态感知健康）
+
+1. 需求：多容器应用需要「前端等后端健康后再启动」的编排顺序，已安装列表
+   也应展示比「进程存在」更准确的健康状态；应用描述新增可选
+   `[[healthchecks]]` 声明，面板安装时注入编排、运行时感知健康。
+
+2. 描述规范（docs/store/spec.md 2.7）：`[[healthchecks]]` 按服务声明
+   http（port/path/host，端口支持 `${VAR}` 安装参数）或 cmd（容器内命令）
+   探测，interval/timeout/retries/start_period 缺省 30/10/3/0；同一服务
+   重复声明取第一条，无效声明（服务缺名、http 缺端口、cmd 缺命令、类型
+   未知）解析阶段丢弃不影响安装。
+
+3. 安装时注入（store_healthcheck_inject.go）：编排模板渲染后把声明写入
+   对应服务的 healthcheck 段——http 自动生成 wget 优先、curl 回退的探测
+   命令（busybox/alpine 镜像即可用），cmd 原样执行；模板已自带 healthcheck
+   的服务跳过并告警（模板优先）；手工编辑过的编排不注入；服务不存在等
+   异常以告警呈现不阻断安装。
+
+4. 运行状态感知（store_runtime.go）：compose ps 读取容器 Health——
+   running（全部健康或未声明）/ starting（健康检查尚在宽限）/ unhealthy
+   （任一容器不健康）；前端状态标签新增「启动中」（橙）与「健康异常」
+   （红），starting/unhealthy 时电源操作按已启动处理（容器实际在运行）。
+
+5. 数据库名合法化（store_database.go）：Redis/valkey-only 的关联组不再
+   校验/回退库名（Redis 无库概念）；SQL 关联的默认库名由应用标识合法化
+   生成（非法字符替换为下划线、截断 64 位），ident 含连字符（如
+   ipam-go）不再导致整份描述解析失败。
+
+6. 启动验证 harness（store_verify_harness_test.go，go test -tags
+   storeverify）：复用面板安装链路把应用 compose.yaml/.env 渲染落盘到
+   指定目录（不执行 docker compose），供驱动脚本批量启动验证商店应用。
+
+7. 测试：健康检查解析缺省/越界回退、注入（模板优先/服务缺失/http 端口
+   ${VAR} 渲染后校验/wget-curl 命令形态）、compose ps Health 状态判定、
+   Redis-only 库名回退跳过与默认库名合法化用例。
+
 ### 2026-10-03（已安装应用端口访问类型——TCP/UDP 不跳转，Web 端口按 http/https 拼接）
 
 1. 需求：端口跳转统一化后，数据库的 TCP 端口（MySQL 3306 等）与 DNS 的

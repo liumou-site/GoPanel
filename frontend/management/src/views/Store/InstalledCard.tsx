@@ -17,11 +17,15 @@ import { buildPortAccessURL } from "@/utils/accessUrl";
 
 export type StorePowerAction = "start" | "stop" | "restart";
 
-/** 运行状态 → 状态标签 */
+/** 运行状态 → 状态标签（starting / unhealthy 由健康检查探测得出） */
 function runStateTag(state: StoreInstalledItem["run_state"]) {
   switch (state) {
     case "running":
       return <Tag color="green">已启动</Tag>;
+    case "starting":
+      return <Tag color="orange">启动中</Tag>;
+    case "unhealthy":
+      return <Tag color="red">健康异常</Tag>;
     case "stopped":
       return <Tag>已停止</Tag>;
     case "missing":
@@ -49,7 +53,11 @@ export default function InstalledCard({
   onLogs: (item: StoreInstalledItem) => void; // 日志回调（必填）
 }) {
   const [iconBroken, setIconBroken] = useState(false);
-  const running = item.run_state === "running";
+  // starting / unhealthy 时容器仍在运行：电源操作按已启动处理
+  const running =
+    item.run_state === "running" ||
+    item.run_state === "starting" ||
+    item.run_state === "unhealthy";
   const operable = item.run_state !== "missing";
   const ports = item.ports || [];
   return (

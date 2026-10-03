@@ -95,6 +95,89 @@ func normalizeMounts(raw []mountRaw) ([]StoreMount, error) {
 	return out, nil
 }
 
+// storeHealthCheckDefaults 健康检查缺省节奏（秒）
+const (
+	storeHCDefaultInterval = 30
+	storeHCDefaultTimeout  = 10
+	storeHCDefaultRetries  = 3
+)
+
+// normalizeStoreHealthChecks 规范化健康检查声明：服务名必填；http 需要端口，
+// cmd 需要命令，二者其一；节奏取值落在 1-3600 / 1-60 / 1-30 区间（越界回退缺省）。
+// 端口允许 ${VAR} 形式的安装参数引用（渲染后再校验数值），此处只做非空校验。
+func normalizeStoreHealthChecks(raw []healthCheckRaw) []StoreHealthCheck {
+	out := make([]StoreHealthCheck, 0, len(raw))
+	seen := map[string]bool{}
+	for _, item := range raw {
+		service := strings.TrimSpace(item.Service)
+		if service == `` || seen[service] {
+			continue
+		}
+		typ := strings.ToLower(strings.TrimSpace(item.Type))
+		if typ == `` {
+			typ = `http`
+		}
+		port := strings.TrimSpace(storeOwnerKeyOfAny(item.Port))
+		hc := StoreHealthCheck{
+			Service:     service,
+			Type:        typ,
+			Port:        port,
+			Path:        strings.TrimSpace(item.Path),
+			Host:        strings.TrimSpace(item.Host),
+			Command:     strings.TrimSpace(item.Command),
+			Interval:    clampStoreHCSeconds(item.Interval, 1, 3600, storeHCDefaultInterval),
+			Timeout:     clampStoreHCSeconds(item.Timeout, 1, 60, storeHCDefaultTimeout),
+			Retries:     clampStoreHCSeconds(item.Retries, 1, 30, storeHCDefaultRetries),
+			StartPeriod: clampStoreHCSeconds(item.StartPeriod, 0, 3600, 0),
+		}
+		switch typ {
+		case `cmd`:
+			if hc.Command == `` {
+				continue // cmd 缺命令：声明无效，丢弃
+			}
+		case `http`:
+			if hc.Port == `` {
+				continue // http 缺端口：声明无效，丢弃
+			}
+		default:
+			continue // 未知类型：丢弃
+		}
+		seen[service] = true
+		out = append(out, hc)
+	}
+	return out
+}
+
+// clampStoreHCSeconds 把秒数约束到 [min, max]，0 或越界回退缺省（def 0 表示允许 0）
+func clampStoreHCSeconds(value, min, max, def int) int {
+	if value <= 0 {
+		return def
+	}
+	if value < min {
+		return min
+	}
+	if value > max {
+		return max
+	}
+	return value
+}
+
+// storeOwnerKeyOfAny 把 TOML 解码出的端口值（整数 / 字符串 / ${VAR} 文本）规范化为字符串
+func storeOwnerKeyOfAny(v any) string {
+	switch t := v.(type) {
+	case nil:
+		return ``
+	case string:
+		return t
+	case int64:
+		return strconv.FormatInt(t, 10)
+	case int:
+		return strconv.Itoa(t)
+	default:
+		return fmt.Sprintf(`%v`, t)
+	}
+}
+
 // normalizePorts 规范化端口列表（协议缺省 tcp；访问类型缺省 tcp）
 func normalizePorts(raw []portRaw) []StorePort {
 	out := make([]StorePort, 0, len(raw))

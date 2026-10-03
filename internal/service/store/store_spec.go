@@ -14,31 +14,32 @@ const StoreSpecSchema = `gopanel.store/v1`
 // 应用作者只需提供一份 app.toml，安装参数由 Options 声明，
 // 前端据此自动渲染表单，无需为每个应用单独适配。
 type StoreAppSpec struct {
-	Schema      string           // 描述规范版本
-	Ident       string           // 应用标识（唯一）
-	Name        string           // 应用展示名
-	Version     string           // 应用版本
-	Category    string           // 应用分类
-	Icon        string           // 应用图标 URL
-	Homepage    string           // 应用主页
-	Repository  string           // 源码仓库地址
-	License     string           // 开源协议
-	Author      string           // 作者 / 团队名
-	AuthorURL   string           // 作者主页
-	Summary     string           // 一句话简介
-	Description string           // 详细描述
-	Tags        []string         // 标签列表
-	Updated     string           // 描述中声明的最后更新日期（可读文本，如 2026-09-23）
-	UpdatedAt   uint             // 已解析的最后更新时间（Unix 秒；0 表示描述未声明或不可解析）
-	Compose     string           // docker-compose 模板内容
-	Options     []StoreOption    // 安装参数定义
-	Volumes     []StoreMount     // 卷挂载声明
-	Ports       []StorePort      // 端口暴露建议
-	Requires    []string         // 依赖项
-	Channels    []StoreChannel   // 版本渠道列表
-	Arch        []string         // 支持的 CPU 架构
-	Databases   []*StoreDatabase // 数据库关联声明（按组；空表示无需数据库）
-	Raw         []byte           // 原始 TOML 内容
+	Schema       string             // 描述规范版本
+	Ident        string             // 应用标识（唯一）
+	Name         string             // 应用展示名
+	Version      string             // 应用版本
+	Category     string             // 应用分类
+	Icon         string             // 应用图标 URL
+	Homepage     string             // 应用主页
+	Repository   string             // 源码仓库地址
+	License      string             // 开源协议
+	Author       string             // 作者 / 团队名
+	AuthorURL    string             // 作者主页
+	Summary      string             // 一句话简介
+	Description  string             // 详细描述
+	Tags         []string           // 标签列表
+	Updated      string             // 描述中声明的最后更新日期（可读文本，如 2026-09-23）
+	UpdatedAt    uint               // 已解析的最后更新时间（Unix 秒；0 表示描述未声明或不可解析）
+	Compose      string             // docker-compose 模板内容
+	Options      []StoreOption      // 安装参数定义
+	Volumes      []StoreMount       // 卷挂载声明
+	Ports        []StorePort        // 端口暴露建议
+	HealthChecks []StoreHealthCheck // 健康检查声明（按服务；空表示由编排自带为准）
+	Requires     []string           // 依赖项
+	Channels     []StoreChannel     // 版本渠道列表
+	Arch         []string           // 支持的 CPU 架构
+	Databases    []*StoreDatabase   // 数据库关联声明（按组；空表示无需数据库）
+	Raw          []byte             // 原始 TOML 内容
 }
 
 // StoreDatabase 应用声明安装时可关联的数据库。
@@ -123,6 +124,23 @@ type StorePort struct {
 	Type      string `json:"type"`      // 访问类型：http / https / tcp / udp
 }
 
+// StoreHealthCheck 单个服务的健康检查声明。安装时注入编排文件对应服务的
+// healthcheck 段（服务已自带 healthcheck 时跳过并告警）；compose 运行状态
+// 探测会读取容器 Health，配合模板内 depends_on 的 service_healthy 条件即可
+// 实现「前端等后端健康后再启动」的多容器依赖编排。
+type StoreHealthCheck struct {
+	Service     string `json:"service"`      // 服务名（compose services 键）
+	Type        string `json:"type"`         // http / cmd
+	Port        string `json:"port"`         // http：容器内探测端口（支持 ${VAR} 安装参数）
+	Path        string `json:"path"`         // http：探测路径（空 = /health）
+	Host        string `json:"host"`         // http：探测地址（空 = 127.0.0.1）
+	Command     string `json:"command"`      // cmd：完整探测命令（在容器内执行）
+	Interval    int    `json:"interval"`     // 检查间隔秒（0 = 缺省 30）
+	Timeout     int    `json:"timeout"`      // 单次超时秒（0 = 缺省 10）
+	Retries     int    `json:"retries"`      // 判定不健康所需失败次数（0 = 缺省 3）
+	StartPeriod int    `json:"start_period"` // 启动宽限期秒（0 = 不设宽限）
+}
+
 // FileSchemaName 返回应用描述文件名的规范称谓
 func FileSchemaName() string { return `app.toml` }
 
@@ -137,26 +155,27 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		return nil, err
 	}
 	spec := &StoreAppSpec{
-		Schema:      strings.TrimSpace(raw.Schema),
-		Ident:       strings.TrimSpace(raw.Ident),
-		Name:        strings.TrimSpace(raw.Name),
-		Version:     strings.TrimSpace(raw.Version),
-		Category:    normalizeStoreCategory(raw.Category),
-		Icon:        strings.TrimSpace(raw.Icon),
-		Homepage:    strings.TrimSpace(raw.Homepage),
-		Repository:  strings.TrimSpace(raw.Repository),
-		License:     strings.TrimSpace(raw.License),
-		Author:      strings.TrimSpace(raw.Author),
-		AuthorURL:   strings.TrimSpace(raw.AuthorURL),
-		Summary:     strings.TrimSpace(raw.Summary),
-		Description: strings.TrimSpace(raw.Description),
-		Tags:        raw.Tags,
-		Updated:     strings.TrimSpace(raw.Updated),
-		Compose:     strings.TrimSpace(raw.Compose),
-		Volumes:     volumes,
-		Ports:       normalizePorts(raw.Ports),
-		Requires:    raw.Requires,
-		Raw:         data,
+		Schema:       strings.TrimSpace(raw.Schema),
+		Ident:        strings.TrimSpace(raw.Ident),
+		Name:         strings.TrimSpace(raw.Name),
+		Version:      strings.TrimSpace(raw.Version),
+		Category:     normalizeStoreCategory(raw.Category),
+		Icon:         strings.TrimSpace(raw.Icon),
+		Homepage:     strings.TrimSpace(raw.Homepage),
+		Repository:   strings.TrimSpace(raw.Repository),
+		License:      strings.TrimSpace(raw.License),
+		Author:       strings.TrimSpace(raw.Author),
+		AuthorURL:    strings.TrimSpace(raw.AuthorURL),
+		Summary:      strings.TrimSpace(raw.Summary),
+		Description:  strings.TrimSpace(raw.Description),
+		Tags:         raw.Tags,
+		Updated:      strings.TrimSpace(raw.Updated),
+		Compose:      strings.TrimSpace(raw.Compose),
+		Volumes:      volumes,
+		Ports:        normalizePorts(raw.Ports),
+		HealthChecks: normalizeStoreHealthChecks(raw.HealthChecks),
+		Requires:     raw.Requires,
+		Raw:          data,
 	}
 	spec.Options = normalizeOptions(raw.Options)
 	spec.Channels = normalizeStoreChannels(raw.Channels)

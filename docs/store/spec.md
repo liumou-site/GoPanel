@@ -314,7 +314,48 @@ protocol  = "udp"                # 协议为 udp 时 type 缺省按 udp 处理
 告警与手工命令，不阻断安装。仅处理**相对路径**挂载，宿主机绝对路径只做提示。
 官方 MySQL / PostgreSQL / Redis 等镜像会自行处理数据目录属主，无需声明。
 
-### 2.7 数据库关联（可选）
+### 2.7 健康检查（可选）
+
+```toml
+[[healthchecks]]
+service      = "backend"           # 服务名（compose services 键，必填）
+type         = "http"              # http / cmd（缺省 http）
+port         = "${BACKEND_PORT}"   # http：容器内探测端口，支持安装参数
+path         = "/health"           # http：探测路径（缺省 /health）
+host         = "127.0.0.1"         # http：探测地址（缺省 127.0.0.1）
+# command    = "wget -q -O /dev/null http://127.0.0.1:12389/health"
+                                    # cmd：完整探测命令（在容器内执行）
+interval     = 30                  # 检查间隔秒（缺省 30）
+timeout      = 10                  # 单次超时秒（缺省 10）
+retries      = 3                   # 判定不健康所需失败次数（缺省 3）
+start_period = 60                  # 启动宽限期秒（缺省 0）
+```
+
+声明的作用（安装时与运行时两段）：
+
+- **安装时注入**：面板把声明写入编排文件对应服务的 `healthcheck` 段
+  （`type=http` 自动生成 wget/curl 双回退探测命令；`type=cmd` 原样执行声明命令）。
+  服务在编排里已自带 `healthcheck` 时跳过注入并告警（模板优先）；
+- **运行时状态感知**：已安装列表的运行状态会读取容器健康结果——
+  `running`（全部健康或未声明健康检查）/ `starting`（健康检查尚在启动宽限）/
+  `unhealthy`（任一容器不健康）；
+- **多容器依赖编排**：配合编排模板里的 `depends_on` 健康条件，可实现
+  「依赖服务健康后再启动」的启动顺序：
+
+  ```yaml
+  frontend:
+    depends_on:
+      backend:
+        condition: service_healthy
+  ```
+
+  面板执行的 `docker compose up -d` 会等待 `backend` 健康后再创建 `frontend`。
+
+声明字段支持 `${VAR}` 安装参数（如 `port = "${BACKEND_PORT}"`）；同一服务重复
+声明取第一条；服务不存在、`http` 缺端口、`cmd` 缺命令或类型未知的声明在解析
+阶段被丢弃，不影响安装。
+
+### 2.8 数据库关联（可选）
 
 需要数据库的应用可以声明 `[database]` 段：安装时用户从「数据库管理」中选择
 一个已有实例进行关联，并把连接信息按绑定的变量名写入 `.env`、渲染进

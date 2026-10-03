@@ -71,7 +71,7 @@ type InstalledView struct {
 	Category   string     `json:"category"`   // 分类（来自应用描述）
 	Summary    string     `json:"summary"`    // 简介（来自应用描述）
 	Upgradable bool       `json:"upgradable"` // 商店版本是否新于已安装版本
-	RunState   string     `json:"run_state"`  // 容器运行状态：running / stopped / missing / unknown
+	RunState   string     `json:"run_state"`  // 容器运行状态：running / starting / unhealthy / stopped / missing / unknown
 	Ports      []PortView `json:"ports"`      // 已发布宿主端口（升序去重，含访问类型）
 }
 

@@ -189,7 +189,12 @@ file  = "apps/example.toml"
   user / password 分别绑定到实际变量名（如 `name = "IPAM_GO_DB_NAM"`），
   面板把「变量名 = 值」写入 `.env`；未绑定的槽位回退默认名
   `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD`。
-  详见 [规范 · 数据库关联](spec.md#27-数据库关联可选)；
+- **健康检查与多容器依赖**：需要展示「启动中 / 健康异常」状态或实现
+  「前端等后端健康后再启动」时，声明 `[[healthchecks]]`（按服务给出
+  http / cmd 探测），面板安装时注入编排、运行时感知健康；模板内配合
+  `depends_on: { 服务名: { condition: service_healthy } }` 声明依赖顺序。
+  详见 [规范 · 健康检查](spec.md#27-健康检查可选)；
+  详见 [规范 · 数据库关联](spec.md#28-数据库关联可选)；
   注意声明后 `[[options]]` 不允许再定义与这些注入变量同名的参数。
 - **版本类型（渠道）**：可声明多个渠道并在安装时选择，镜像建议写在渠道的
   `image` 里、模板中统一用 `${CHANNEL_IMAGE}` 引用；渠道名只接受
