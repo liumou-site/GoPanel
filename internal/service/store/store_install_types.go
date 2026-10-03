@@ -39,8 +39,8 @@ type StoreInstallPlan struct {
 	// EnvWritten 本次真正写入 .env 的键（值未变化的不计入）
 	EnvWritten []string `json:"env_written"`
 
-	// Permissions 应用声明的特殊权限（存在时安装向导应已要求用户确认）
-	Permissions StorePermissions `json:"permissions,omitempty"`
+	// Permissions 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
+	Permissions *StorePermissions `json:"permissions,omitempty"`
 }
 
 // StoreApplyPort 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：

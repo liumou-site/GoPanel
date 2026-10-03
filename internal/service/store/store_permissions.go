@@ -21,8 +21,9 @@ type StorePermissions struct {
 }
 
 // normalizeStorePermissions 规范化特殊权限声明：剔除空能力/系统文件、去重排序。
+// 列表字段始终初始化为空切片（JSON 为 [] 而非 null）。
 func normalizeStorePermissions(raw *permissionRaw) StorePermissions {
-	perm := StorePermissions{}
+	perm := StorePermissions{CapAdd: []string{}, SystemFiles: []string{}}
 	if raw == nil {
 		return perm
 	}
@@ -34,7 +35,8 @@ func normalizeStorePermissions(raw *permissionRaw) StorePermissions {
 	return perm
 }
 
-// storeCleanStringList 去空、去重并排序的字符串列表
+// storeCleanStringList 去空、去重并排序的字符串列表（空时返回空切片而非 nil，
+// JSON 序列化为 [] 而非 null，前端可直接读取 .length）
 func storeCleanStringList(items []string) []string {
 	set := map[string]bool{}
 	out := []string{}
@@ -53,4 +55,13 @@ func storeCleanStringList(items []string) []string {
 // Visible 是否存在需要用户确认的特殊权限声明
 func (p StorePermissions) Visible() bool {
 	return p.HostNetwork || p.Privileged || len(p.CapAdd) > 0 || len(p.SystemFiles) > 0
+}
+
+// Ptr JSON 下行用：存在需确认的权限时返回指针，否则返回 nil（配合 omitempty
+// 整体省略 permissions 字段；值类型会恒输出空对象，前端会误判为已声明特殊权限）
+func (p StorePermissions) Ptr() *StorePermissions {
+	if !p.Visible() {
+		return nil
+	}
+	return &p
 }

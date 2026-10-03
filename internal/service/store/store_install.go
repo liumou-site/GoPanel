@@ -172,7 +172,7 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		EnvContent:  envContent,
 		ExampleFile: filepath.Join(workDir, envfile.ExampleFileName),
 		EnvWritten:  written,
-		Permissions: spec.Permissions,
+		Permissions: spec.Permissions.Ptr(),
 	}
 	for _, res := range dbRes {
 		plan.Databases = append(plan.Databases, *res.link)

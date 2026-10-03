@@ -82,10 +82,10 @@ export interface StoreAppPermissions {
   host_network: boolean;
   /** 特权容器（privileged: true） */
   privileged: boolean;
-  /** 附加内核能力（NET_RAW / NET_ADMIN 等） */
-  cap_add: string[];
+  /** 附加内核能力（NET_RAW / NET_ADMIN 等）；后端保证非空权限声明下也为 [] 而非 null */
+  cap_add?: string[];
   /** 只读挂载的宿主机系统文件（如 /etc/machine-id、/sys/class/dmi/id/product_uuid） */
-  system_files: string[];
+  system_files?: string[];
   /** 权限用途说明（展示给用户） */
   description: string;
 }

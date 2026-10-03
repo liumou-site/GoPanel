@@ -1364,7 +1364,7 @@ definitions:
       permissions:
         allOf:
         - $ref: '#/definitions/service.StorePermissions'
-        description: 应用声明的特殊权限（安装向导展示风险提示并要求确认），可选
+        description: 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
       ports:
         description: 端口暴露建议
         items:
@@ -1536,7 +1536,7 @@ definitions:
       permissions:
         allOf:
         - $ref: '#/definitions/service.StorePermissions'
-        description: Permissions 应用声明的特殊权限（存在时安装向导应已要求用户确认）
+        description: Permissions 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
       vars:
         additionalProperties:
           type: string

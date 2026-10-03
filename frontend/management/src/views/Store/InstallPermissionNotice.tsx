@@ -17,6 +17,9 @@ export default function InstallPermissionNotice({
   confirmed,
   onConfirmedChange,
 }: InstallPermissionNoticeProps) {
+  // 列表字段按可选处理（旧后端可能返回 null），避免渲染期读取 null.length
+  const capAdd = permissions.cap_add || [];
+  const systemFiles = permissions.system_files || [];
   return (
     <>
       <div className="store-form-group">特殊权限</div>
@@ -43,13 +46,13 @@ export default function InstallPermissionNotice({
             {permissions.privileged ? (
               <span>• 特权容器：容器可访问宿主机全部设备与内核能力；</span>
             ) : null}
-            {permissions.cap_add.length > 0 ? (
-              <span>• 附加内核能力：{permissions.cap_add.join("、")}；</span>
+            {capAdd.length > 0 ? (
+              <span>• 附加内核能力：{capAdd.join("、")}；</span>
             ) : null}
-            {permissions.system_files.length > 0 ? (
+            {systemFiles.length > 0 ? (
               <span>
                 • 只读挂载宿主机系统文件：
-                {permissions.system_files.join("、")}；
+                {systemFiles.join("、")}；
               </span>
             ) : null}
             {permissions.description ? (
