@@ -30,11 +30,16 @@
 #    bash scripts/install.sh -service restart  # 重启服务
 #    bash scripts/install.sh --check           # 检查已安装状态
 #    bash scripts/install.sh --dry-run         # 只打印将执行的命令
+#    bash scripts/install.sh -upgrade          # 检查更新并下载升级包（由安装目录里的主程序执行）
+#    bash scripts/install.sh -upgrade=check    # 只检查、不下载
+#    bash scripts/install.sh -upgrade=cancel   # 取消待生效的升级包
 #
 #  参数:
 #    -install            下载安装后调用主程序注册 systemd 服务（开机自启）并启动
 #    -uninstall          调用主程序卸载 systemd 服务（unit 文件一并删除；不删安装目录）
 #    -service <action>   调用主程序执行服务操作：status / start / stop / restart
+#    -upgrade[=取值]     调用已安装主程序检查更新；`-upgrade=check` 只检查、
+#                        `-upgrade=cancel` 取消待生效升级包，不带值时检查并下载
 #    --check             检查已安装状态（版本 + 服务 + 端口），不安装
 #    -v, --version <tag> 指定版本；默认 latest（自动解析仓库最新正式 tag，
 #                        仓库尚无 v* tag 时需显式指定，如 -v dev）
@@ -121,7 +126,7 @@ usage() {
 	if [ -r "$0" ]; then
 		sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
 	else
-		echo "GoPanel 安装脚本：bash scripts/install.sh -install | -uninstall | -service <status|start|stop|restart> | --check | -h"
+		echo "GoPanel 安装脚本：bash scripts/install.sh -install | -uninstall | -service <status|start|stop|restart> | -upgrade[=check|cancel] | --check | -h"
 	fi
 	exit 0
 }

@@ -82,6 +82,8 @@
 | `GOPANEL_UPGRADE_DISABLED` | 置 `on` 关闭更新检查 |
 | `GOPANEL_UPGRADE_CHANNEL` | 更新通道 `stable` / `dev`（优先级：面板内已保存的选择 > 本变量 > 构建期注入的版本类型 > 稳定版） |
 | `GOPANEL_UPGRADE_INTERVAL` | `6h` | 自动检查更新周期（Go duration，如 `30m` / `6h`）；`0` / `off` 关闭。发现新版本 / 新构建推送站内消息（同一版本只通知一次，标记持久化在配置目录） |
+| `GOPANEL_UPGRADE` | — | 置 `1` / `on` 等价 `-upgrade`（检查并下载升级包）；其余取值等价 `-upgrade=<取值>`（`check` 只检查 / `cancel` 取消待生效升级包），兼容旧名 `UPGRADE` |
+| `GOPANEL_UPGRADE_CHECK` | — | 置 `on` 等价 `-upgrade=check`（只检查、不下载） |
 
 ## 相关
 
