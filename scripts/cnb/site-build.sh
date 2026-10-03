@@ -99,8 +99,13 @@ if command -v git >/dev/null 2>&1; then
 else
 	echo ">>> [官网构建] 容器内无 git（VitePress lastUpdated 已关闭，构建不依赖 git）"
 fi
+# 步骤级计时（ISSUE #3）：装依赖 vs 构建，快慢是两种优化方向
+_t0=$(date +%s)
 npm ci --no-audit --no-fund
+echo ">>> 官网依赖安装用时 $(( $(date +%s) - _t0 ))s"
+_t1=$(date +%s)
 npm run build
+echo ">>> 官网编译用时 $(( $(date +%s) - _t1 ))s"
 echo ">>> 官网构建完成：$(find .vitepress/dist -type f | wc -l) 个文件"
 '
 
@@ -125,8 +130,12 @@ else
 	echo ">>> [官网构建] 就地执行（node $(node -v)），npm 源：$NPM_REGISTRY"
 	cd "$SITE_DIR"
 	# 就地对执行时用 npm 参数确保源生效（容器场景 npmrc 可能指向官方源）
+	_t0=$(date +%s)
 	npm ci --no-audit --no-fund --registry="$NPM_REGISTRY"
+	echo ">>> 官网依赖安装用时 $(( $(date +%s) - _t0 ))s"
+	_t1=$(date +%s)
 	npm run build
+	echo ">>> 官网编译用时 $(( $(date +%s) - _t1 ))s"
 	echo ">>> 官网构建完成：$(find .vitepress/dist -type f | wc -l) 个文件"
 fi
 

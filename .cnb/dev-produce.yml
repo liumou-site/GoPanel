@@ -105,34 +105,104 @@
   - ".cnb/**"
 
 # ============================================================
-#  dev 二进制构建 + 发布（ISSUE #238）
+#  dev 二进制构建 + 发布（ISSUE #238；2026-10-03 ISSUE #3 起拆明细步骤）
 #
 #  与官网线并行：master push 时用**原生交叉编译**构建三架构二进制
 #  （go 的 GOOS/GOARCH，不用 buildx / QEMU，ISSUE #238），
 #  发布到 Release `dev` 版本（每次覆盖同名附件）。
 #  （2026-09-30 起这是 dev 线**唯一**的代码产物。）
 #
-#  · 构建 & 发布放在**同一个 stage**：两者共享 dist/ 产物，
-#    拆两个 stage 时若 ifModify 命中不一致（构建被跳过、发布照跑），
-#    会出现「dist 为空 → 上传阶段判红」的假失败。合并后语义一致。
-#  · ifModify 口径：二进制 go:embed 嵌入前端 dist，
-#    故 Go 源码 / frontend/** / 构建配置任一变动都要重建。
-#  · 版本号固定 dev（见 scripts/cnb/dev-binary-build.sh 的 BUILD_VERSION），
-#    与 Release `dev` 标签对应。
+#  ── ISSUE #3：为什么要拆成 5 个 stage ────────────────────────
+#  用户诉求（原文）：二进制流水线看不到每个主要步骤的耗时，无法针对性优化。
+#  原先「构建 + 发布」挤在一个 stage，平台只报一个总时长；现在拆成：
+#    ① 前端依赖安装    scripts/cnb/frontend-install.sh（npm ci）
+#    ② 前端编译        build-binaries.sh（SKIP_BACKEND=1）
+#                      → frontend/management/dist（go:embed 的嵌入目标）
+#    ③ 后端依赖安装    build-binaries.sh（SKIP_FRONTEND=1 SKIP_COMPILE=1）→ 仅 go mod download
+#    ④ 后端编译        build-binaries.sh（SKIP_FRONTEND=1 SKIP_DEPS=1）→ dist/ 三架构二进制
+#    ⑤ 上传 Release    dev-binary-publish.sh（dist/ 来自 ④）
+#  ②③④ 三个开关的组合都是「少做已经做过的事、绝不少做该做的事」：
+#    · ②只做前端段（前端依赖 ①做过；Go 与它无关，整段跳过）；
+#    · ③只下 Go 依赖（SKIP_COMPILE 是「只装依赖」而非「跳过编译」的语义，见脚本注释）；
+#    · ④跳过依赖下载（③做过）但**必须真的编译**（绝不能带 SKIP_COMPILE）。
+#    ⚠️ 把 SKIP_COMPILE 误加到 ④ 上，会得到一次「全绿但 dist/ 为空」的流水线，
+#       随后 ⑤ 上传阶段判红 —— 本文件里每处都写了该给什么、为什么。
+#  于是「该优化哪一步」在构建页面上直接可读，不用翻日志算时间。
+#
+#  ── 三条必须守住的口径（改这里之前先读）─────────────────────
+#  1. **跨 stage 传递靠同一 job 的工作区**：CNB 同一 job 的多个 stage 共享
+#     工作目录，故 ①的 node_modules、②的 frontend/management/dist、④的 dist/
+#     对后续 stage 天然可见，无需 cache/artifact 机制。
+#  2. **所有步骤挂同一份 ifModify（.paths-binary）**：它们是一条链
+#     （②吃①的产物、⑤吃④的产物），命中条件必须**同生共死** ——
+#     否则会出现本仓库踩过的「构建被 skip、上传照跑 → dist 为空判红」的假失败
+#     （同 .site-deploy-cnb 那段注释的教训）。Pipeline 级 ifModify 同源。
+#  3. **每步都额外包一层 scripts/cnb/stage-time.sh**：平台给的 stage 耗时是
+#     粗粒度；`[t] ✔ <名称> 用时 …` 让「某一步内部还有几件事」也能被 grep 到，
+#     并且**失败时也打印已耗时**（失败步骤的耗时同样有价值）。
+#  ⚠️ 不要在本 job 里声明 services / docker.image（自托管节点 Prepare 必红，
+#     ISSUE #144/#145；详见本文件头部「执行环境」）。
+#  ⚠️ 版本号固定 dev（见 scripts/cnb/dev-binary-build.sh 的 BUILD_VERSION），
+#     与 Release `dev` 标签对应。
 # ============================================================
-.dev-build-binary-cnb: &dev-build-binary-cnb
-  name: build-and-publish-binary
-  # 路径集见本文件 .paths-binary（Pipeline 级同源引用）
+.dev-build-frontend-install-cnb: &dev-build-frontend-install-cnb
+  name: 前端依赖安装
   ifModify: !reference [.paths-binary]
   script: |
     set -e
-    # 国内镜像加速：npm / Go / apk 全部走国内源（脚本内会再次 source 兜底）
+    # 国内镜像加速：npm 全部走国内源（脚本内会再次 source 兜底）
     . scripts/cnb/mirror-env.sh
-    # 构建三架构二进制到 dist/（原生交叉编译：go GOOS/GOARCH，
-    # 不用 buildx / QEMU；实现见 scripts/cnb/build-binaries.sh）
-    bash scripts/cnb/dev-binary-build.sh
-    # 发布到 Release `dev`（每次覆盖同名附件，不新增版本）
-    bash scripts/cnb/dev-binary-publish.sh
+    # npm ci（package-lock 哈希一致时自动跳过，不会白等）
+    bash scripts/cnb/stage-time.sh "前端依赖安装（npm ci）" bash scripts/cnb/frontend-install.sh
+
+# 前端编译：复用上一步的 node_modules，只跑 vite build
+.dev-build-frontend-compile-cnb: &dev-build-frontend-compile-cnb
+  name: 前端编译
+  ifModify: !reference [.paths-binary]
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    # 产物 frontend/management/dist = go:embed 的嵌入目标
+    # BINARY_SKIP_BACKEND=1 ⇒ 只做前端段：不下载 Go 依赖、不跑 go build、
+    # 不碰 dist/（Go 三段由 ③④ 负责）。这样这一步的耗时就是**纯前端编译**，
+    # 不会被几分钟的 Go 依赖下载混进来。
+    # ⚠️ 不要改用 BINARY_SKIP_FRONTEND=1：那个开关只跳前端，Go 段照跑，
+    #    实测会把整条二进制线干完，耗时全糊在「前端编译」名下（ISSUE #3 本地复现）。
+    bash scripts/cnb/stage-time.sh "前端编译（Vite 构建）" \
+      env BINARY_SKIP_BACKEND=1 bash scripts/cnb/build-binaries.sh
+
+# 后端依赖下载：只跑 go mod download，让「拉依赖」这一步的耗时在流水线上可见
+.dev-build-backend-deps-cnb: &dev-build-backend-deps-cnb
+  name: 后端依赖安装
+  ifModify: !reference [.paths-binary]
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    bash scripts/cnb/stage-time.sh "后端依赖安装（go mod download）" \
+      env BINARY_SKIP_FRONTEND=1 BINARY_SKIP_COMPILE=1 bash scripts/cnb/build-binaries.sh
+
+# 后端交叉编译：三架构产出 dist/（go GOOS/GOARCH，零 QEMU / buildx）
+.dev-build-backend-compile-cnb: &dev-build-backend-compile-cnb
+  name: 后端编译
+  ifModify: !reference [.paths-binary]
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    # ⚠️ 只 skip 前端与「依赖下载」：依赖已由上一个 stage 装好，
+    #    本步要做的正是**编译**（给 SKIP_COMPILE 会静默不产出 dist/，绝不加）
+    bash scripts/cnb/stage-time.sh "后端交叉编译与打包" \
+      env BINARY_SKIP_FRONTEND=1 BINARY_SKIP_DEPS=1 bash scripts/cnb/build-binaries.sh
+
+# 上传 Release：**独立 stage**（产物 dist/ 来自上一步）
+# ⚠️ 它必须与构建命中同一条件：否则会出现「构建被 skip、上传照跑」的假失败
+#    （本仓库历史上踩过，见下方 .site-deploy-cnb 的注释）。
+.dev-publish-binary-cnb: &dev-publish-binary-cnb
+  name: 上传二进制
+  ifModify: !reference [.paths-binary]
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    bash scripts/cnb/stage-time.sh "上传 Release 附件（dev）" bash scripts/cnb/dev-binary-publish.sh
 
 # 官网构建片段（VitePress → .vitepress/dist）
 # 被 .cnb/dev.yml 的 website 并行流水线单独挂载
@@ -152,7 +222,8 @@
     # 国内镜像加速（npm 走国内源）
     . scripts/cnb/mirror-env.sh
     # 模式自适应：有节点 docker 就 docker run node 借工具链，容器模式就地执行
-    bash scripts/cnb/site-build.sh
+    # 计时（ISSUE #3）：官网线同样要能看出「装依赖 + 构建」各占多久
+    bash scripts/cnb/stage-time.sh "官网构建（VitePress）" bash scripts/cnb/site-build.sh
 
 # 官网部署片段（腾讯云 EdgeOne Pages / Makers）
 # 依赖上一步的产物目录，凭据来自 job 的 imports（EDGEONE_API_TOKEN）
@@ -174,4 +245,5 @@
   script: |
     set -e
     . scripts/cnb/mirror-env.sh
-    bash scripts/cnb/site-deploy.sh
+    # 计时（ISSUE #3）：部署是对外可见的副作用，耗时同样要可见
+    bash scripts/cnb/stage-time.sh "官网部署（EdgeOne Pages）" bash scripts/cnb/site-deploy.sh

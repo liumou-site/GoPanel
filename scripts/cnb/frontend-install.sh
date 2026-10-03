@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# ============================================================
+#  管理端前端依赖安装（独立计时步骤：dev 二进制线的「前端依赖安装」）
+#
+#  只为**独立计时**而存在：把 build-binaries.sh 里原先与编译糅在一起的
+#  `npm ci` 单独跑成一步，流水线日志里就能看到「装依赖」和「编译」各自多久
+#  （ISSUE #3 用户诉求：拆分明细步骤看耗时，便于针对性优化）。
+#
+#  ── 跳过条件（与编译脚本的前端口径完全一致）────────────────
+#  依赖已是最新时**不做任何事直接返回 0**：
+#    · frontend/management/node_modules 存在，
+#    · 且 node_modules/.lock-hash 等于 package-lock.json 的 sha256。
+#  这样「依赖没变的日常 push」不会白等数分钟 npm ci（原逻辑就有的优化，
+#  拆分时保留；编译步骤则靠 BINARY_SKIP_FRONTEND=1 直接吃已有产物）。
+#
+#  ── 可用环境变量 ────────────────────────────────────────────
+#    FRONTEND_DIR          前端目录（默认 frontend/management）
+#    BINARY_INSTALL_MODE   host | docker（同 build-binaries.sh 的 BINARY_MODE）
+#    NODE_IMAGE            容器模式下借用的 node 镜像（默认 node:22-alpine）
+#    NPM_REGISTRY          npm 源（默认 registry.npmmirror.com）
+#  ⚠️ 与 build-binaries.sh 的 MODE 判定保持一致：宿主机只有同时具备
+#     go 与 node 才算「就地执行」，否则借节点 docker 跑工具链容器。
+# ============================================================
+set -eu
+
+ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT_DIR"
+
+# 国内镜像加速（npm；脚本内会再次 source 兜底）
+if [ -f "$ROOT_DIR/scripts/cnb/mirror-env.sh" ]; then
+	CNB_MIRROR_QUIET=1
+	export CNB_MIRROR_QUIET
+	# shellcheck disable=SC1091
+	. "$ROOT_DIR/scripts/cnb/mirror-env.sh"
+fi
+if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
+	CNB_IMAGE_QUIET=1
+	export CNB_IMAGE_QUIET
+	# shellcheck disable=SC1091
+	. "$ROOT_DIR/scripts/cnb/image-env.sh"
+fi
+
+FRONTEND_DIR="${FRONTEND_DIR:-frontend/management}"
+NODE_IMAGE="${NODE_IMAGE:-node:22-alpine}"
+NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
+
+log() { printf '\033[32m[cnb-frontend-install]\033[0m %s\n' "$*"; }
+die() {
+	printf '\033[31m[cnb-frontend-install]\033[0m %s\n' "$*" >&2
+	exit 1
+}
+
+[ -f "$FRONTEND_DIR/package-lock.json" ] || die "缺少 $FRONTEND_DIR/package-lock.json（npm ci 必需）"
+
+# ------------------------------------------------------------
+# 1. 依赖是否已最新 → 直接跳过
+# ------------------------------------------------------------
+_lock_hash="$(sha256sum "$FRONTEND_DIR/package-lock.json" | cut -d' ' -f1)"
+_lock_mark="$FRONTEND_DIR/node_modules/.lock-hash"
+if [ -d "$FRONTEND_DIR/node_modules" ] && [ -f "$_lock_mark" ] \
+	&& [ "$(cat "$_lock_mark" 2>/dev/null)" = "$_lock_hash" ]; then
+	log "依赖未变化（package-lock 哈希一致），跳过 npm ci"
+	exit 0
+fi
+
+# ------------------------------------------------------------
+# 2. 工具链来源判定（口径同 build-binaries.sh）
+# ------------------------------------------------------------
+HAVE_HOST_GO=0
+command -v go >/dev/null 2>&1 && HAVE_HOST_GO=1
+HAVE_HOST_NODE=0
+if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then HAVE_HOST_NODE=1; fi
+
+DOCKER_BIN="${DOCKER:-}"
+if [ -z "$DOCKER_BIN" ]; then
+	if [ -x /usr/bin/docker ]; then
+		DOCKER_BIN=/usr/bin/docker
+	elif command -v docker >/dev/null 2>&1; then
+		DOCKER_BIN="$(command -v docker)"
+	fi
+fi
+DOCKER_READY=0
+if [ -n "$DOCKER_BIN" ] && "$DOCKER_BIN" info >/dev/null 2>&1; then DOCKER_READY=1; fi
+
+MODE="${BINARY_INSTALL_MODE:-}"
+if [ -z "$MODE" ]; then
+	if [ "$HAVE_HOST_GO" = "1" ] && [ "$HAVE_HOST_NODE" = "1" ]; then
+		MODE="host"
+	elif [ "$DOCKER_READY" = "1" ]; then
+		MODE="docker"
+	else
+		MODE="host" # 让下面走到缺工具链的明确报错
+	fi
+fi
+log "工具链模式：$MODE（宿主机 go=$HAVE_HOST_GO node=$HAVE_HOST_NODE docker=$DOCKER_READY）"
+
+CONTAINER_UID="$(id -u 2>/dev/null || echo 0)"
+CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
+apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; then sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi'
+
+# npm ci：与 build-binaries.sh 同一串参数（超时 / 重试 / 写 lock 标记）
+NPM_CI_CMD="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_lock_hash > node_modules/.lock-hash"
+
+if [ "$MODE" = "host" ]; then
+	if [ "$HAVE_HOST_NODE" != "1" ]; then
+		die "宿主机缺少 node/npm，且没有可用的 docker 引擎 —— 无法安装前端依赖。
+      · node：$([ "$HAVE_HOST_NODE" = 1 ] && echo 有 || echo 缺)
+      · docker：${DOCKER_BIN:-未找到}
+      dev 线（自托管节点）节点自带 docker 即可；release 线 job 自带 node。"
+	fi
+	log "就地执行 npm ci（$(node -v)）"
+	(
+		cd "$FRONTEND_DIR"
+		sh -c "$NPM_CI_CMD"
+	)
+else
+	[ "$DOCKER_READY" = "1" ] || die "选择的 docker 模式但引擎不可用（docker info 失败）：${DOCKER_BIN:-未找到}"
+	log "借节点 docker 执行 npm ci（镜像 $NODE_IMAGE）"
+	"$DOCKER_BIN" run --rm \
+		-u "$CONTAINER_UID:$CONTAINER_GID" \
+		-e HOME=/tmp \
+		-e NPM_CONFIG_REGISTRY="$NPM_REGISTRY" \
+		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
+		-v "$ROOT_DIR:/src" \
+		-w "/src/$FRONTEND_DIR" \
+		"$NODE_IMAGE" sh -c "$apk_mirror_cmd; $NPM_CI_CMD"
+fi
+
+log "前端依赖安装完成（$FRONTEND_DIR/node_modules）"

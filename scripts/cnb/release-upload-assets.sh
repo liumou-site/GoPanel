@@ -236,9 +236,12 @@ if [ "$TAG" = "dev" ]; then
 	fi
 fi
 
+# 逐个附件的上传耗时（ISSUE #3）：.tar.gz 合计数十 MB，附件一多就能看出
+# 「上传」这一步值不值得优化（例如减小压缩体积 / 少传附件）。
 find "$DIST_DIR" -type f | while read -r file; do
 	NAME="$(basename "$file")"
 	SIZE="$(stat -c %s "$file")"
+	_asset_t0="$(date +%s 2>/dev/null || echo 0)"
 	echo "上传 $NAME ($SIZE bytes)"
 	UP="$(cnb releases post-release-asset-upload-url --repo "$REPO" \
 		--release-id "$RELEASE_ID" --asset-name "$NAME" --size "$SIZE" \
@@ -253,6 +256,7 @@ find "$DIST_DIR" -type f | while read -r file; do
 	APATH="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/([^/]+)/(.*)#\2#')"
 	cnb releases post-release-asset-upload-confirmation --repo "$REPO" \
 		--release-id "$RELEASE_ID" --upload-token "$TOKEN" --asset-path "$APATH" --ttl 0
+	echo "  ↑ $NAME 上传完成，用时 $(( $(date +%s 2>/dev/null || echo 0) - _asset_t0 ))s"
 done
 echo "Release $TAG 附件上传完成"
 

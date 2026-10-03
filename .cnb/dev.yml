@@ -95,8 +95,23 @@ master:
           script: |
             set -e
             bash scripts/cnb/prepare-diag.sh
-        # 构建三架构二进制并发布到 Release `dev`（每次覆盖）
-        - !reference [.dev-build-binary-cnb]
+        # ── ISSUE #3：二进制构建按明细步骤拆 stage（各自独立计时）──
+        # 下面 5 步是一条链，产物靠**同一 job 的工作区**传递：
+        #   ①前端依赖安装 → ②前端编译 → ③后端依赖安装 → ④后端编译 → ⑤上传
+        # 每步内部再包 scripts/cnb/stage-time.sh，日志里可按
+        # `[t] ✔ <步骤名> 用时 …` 直接读耗时（含失败步骤的已耗时）。
+        # ⚠️ 五步必须挂**同一份** ifModify（.paths-binary，Pipeline 级同源）：
+        #    它们是同生共死的一条链，命中条件漂移会造成「构建 skip、上传照跑」假失败。
+        # ① 前端依赖安装（npm ci；package-lock 哈希一致时自动跳过）
+        - !reference [.dev-build-frontend-install-cnb]
+        # ② 前端编译（Vite → frontend/management/dist，go:embed 的嵌入目标）
+        - !reference [.dev-build-frontend-compile-cnb]
+        # ③ 后端依赖安装（go mod download，让拉依赖的耗时单独可见）
+        - !reference [.dev-build-backend-deps-cnb]
+        # ④ 后端编译（三架构交叉编译 → dist/）
+        - !reference [.dev-build-backend-compile-cnb]
+        # ⑤ 上传 Release `dev`（每次覆盖同名附件）
+        - !reference [.dev-publish-binary-cnb]
 
     # ── 流水线 ②：官网（VitePress）构建 + 部署到腾讯云 EdgeOne ──
     #  参考实现：https://cnb.cool/liumou_site/dns-go（.cnb/dev.yml 的「官网」线）。
