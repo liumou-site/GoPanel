@@ -252,3 +252,62 @@ func TestBuildStoreDatabaseVarsSkipsEmptySlots(t *testing.T) {
 		t.Errorf("五槽有值时应全部注入，实际 %v", full)
 	}
 }
+
+// TestParseStoreAppDatabaseNameFallback 连字符标识的库名回退：
+// Redis 组不使用库名（ident 含连字符不应导致解析失败）；
+// SQL 组未声明 name 时回退 ident 并把非法字符替换为下划线
+func TestParseStoreAppDatabaseNameFallback(t *testing.T) {
+	// 形态同 ipam-go：SQL 组有 name，Redis 组无 name，ident 含连字符
+	spec, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "ipam-go"
+compose = "services: {}\n"
+
+[[databases]]
+types = ["mysql", "mariadb"]
+name = "ipam"
+required = true
+
+[[databases]]
+types = ["redis", "valkey"]
+required = false
+
+[databases.env]
+host = "CACHE_HOST"
+port = "CACHE_PORT"
+password = "CACHE_PASSWORD"
+`))
+	if err != nil {
+		t.Fatalf("Redis 组不应因 ident 连字符解析失败: %v", err)
+	}
+	if spec.Databases[1].Name != `` {
+		t.Errorf("Redis 组库名应为空（不使用），实际 %q", spec.Databases[1].Name)
+	}
+	// SQL 组未声明 name：回退 ident 并合法化（连字符 → 下划线）
+	spec2, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "my-app"
+
+[database]
+types = ["postgresql"]
+required = true
+`))
+	if err != nil {
+		t.Fatalf("SQL 组库名回退应解析通过: %v", err)
+	}
+	if spec2.Databases[0].Name != `my_app` {
+		t.Errorf("SQL 组库名应合法化为 my_app，实际 %q", spec2.Databases[0].Name)
+	}
+	// Redis-only 组显式声明非法 name 同样不校验（库名不参与 Redis 关联）
+	if _, err := ParseStoreApp([]byte(`
+schema = "gopanel.store/v1"
+ident = "app1"
+
+[database]
+types = ["redis"]
+name = "bad-name!"
+required = true
+`)); err != nil {
+		t.Fatalf("Redis 组显式 name 不应校验: %v", err)
+	}
+}
