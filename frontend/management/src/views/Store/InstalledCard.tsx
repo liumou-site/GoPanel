@@ -4,6 +4,7 @@ import {
   AppstoreOutlined,
   DeleteOutlined,
   EyeOutlined,
+  FileTextOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
@@ -35,12 +36,14 @@ export default function InstalledCard({
   onPower,
   onUninstall,
   onDetail,
+  onLogs,
 }: {
   item: StoreInstalledItem; /** 已安装应用数据（必填） */
   acting: string; /** 进行中的操作（"" 表示空闲，否则为 start/stop/restart） */
   onPower: (item: StoreInstalledItem, action: StorePowerAction) => void; // 电源操作回调（必填）
   onUninstall: (item: StoreInstalledItem) => void; // 卸载回调（必填）
   onDetail: (item: StoreInstalledItem) => void; // 详情回调（必填）
+  onLogs: (item: StoreInstalledItem) => void; // 日志回调（必填）
 }) {
   const [iconBroken, setIconBroken] = useState(false);
   const running = item.run_state === "running";
@@ -69,6 +72,16 @@ export default function InstalledCard({
             {runStateTag(item.run_state)}
             {item.status === "failed" ? <Tag color="red">异常</Tag> : null}
             {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
+            {/* 快捷入口：容器日志（与参考效果图的标签后小图标行一致） */}
+            <Tooltip title="日志">
+              <Button
+                type="text"
+                size="small"
+                icon={<FileTextOutlined />}
+                aria-label="日志"
+                onClick={() => onLogs(item)}
+              />
+            </Tooltip>
           </span>
         </div>
       </div>

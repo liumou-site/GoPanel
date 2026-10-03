@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -29,6 +30,12 @@ const storeProbeTimeout = 15
 
 // storeProbeWorkers 运行状态并发探测的 worker 数（避免容器多时 docker CLI 齐发）
 const storeProbeWorkers = 4
+
+// storeLogsTimeout 应用日志读取超时（秒）；日志只读末尾 N 行，取短超时即可
+const storeLogsTimeout = 30
+
+// storeLogsMaxBytes 日志接口返回上限（保留末尾，256KB）
+const storeLogsMaxBytes = 256 << 10
 
 // storePowerActions 电源操作 → docker compose 子命令（start 用 up -d：
 // 容器被 down 掉后 start 无容器可启，up -d 可同时覆盖「重建并启动」场景）
@@ -149,6 +156,37 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		view.Summary = app.Summary
 		view.Upgradable = StoreVersionNewer(app.Version, view.Version)
 	}
+}
+
+// StoreLogs 读取应用容器日志：docker compose logs --tail N --no-color，
+// 输出自带服务名前缀便于区分来源。与电源操作一致在工作目录执行。
+func (s *StoreService) StoreLogs(id uint, tail int) (string, error) {
+	if tail <= 0 || tail > 1000 {
+		tail = 200
+	}
+	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
+	if err != nil {
+		return ``, err
+	}
+	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
+	if _, err := os.Stat(composePath); err != nil {
+		return ``, berrors.ErrInvalidInput
+	}
+	logs, err := runStoreCompose(storeLogsTimeout, installed.WorkDir,
+		`logs`, `--no-color`, `--tail`, strconv.Itoa(tail))
+	if err != nil {
+		logger.Warn(`读取商店应用日志失败`,
+			zap.String(`ident`, installed.Ident),
+			zap.Int(`tail`, tail),
+			zap.Error(err),
+		)
+		return ``, composeErrWithOutput(err, logs)
+	}
+	// 超长只保留末尾（报错与近期日志通常在尾部）
+	if len(logs) > storeLogsMaxBytes {
+		logs = `…（日志过长，仅显示末尾）` + logs[len(logs)-storeLogsMaxBytes:]
+	}
+	return logs, nil
 }
 
 // PowerStore 电源操作：start=up -d（启动 / 重建并启动）、stop=停止、restart=重启。

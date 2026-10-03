@@ -65,6 +65,36 @@ func (h *Handler) InstalledDetail(c *gin.Context) {
 	response.OK(c, detail)
 }
 
+// InstalledLogs 应用容器日志。
+//
+// @Summary 应用日志
+// @Description 按 ID 读取已安装应用的容器日志（docker compose logs，带服务名前缀）。
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Param tail query int false "末尾行数（1-1000，默认 200）"
+// @Success 200 {object} response.Body{data=storesvc.StoreLogsResult} "操作成功"
+// @Router /store/installed/{id}/logs [get]
+func (h *Handler) InstalledLogs(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	logs, err := h.svc.StoreLogs(id, atoi(c, "tail"))
+	if err != nil {
+		switch {
+		case errors.Is(err, berrors.ErrInvalidInput):
+			response.BadRequest(c, "该应用缺少编排文件，无法读取日志")
+		case errors.Is(err, berrors.ErrNotFound):
+			response.NotFound(c, "安装记录不存在")
+		default:
+			response.Error(c, 500, err.Error())
+		}
+		return
+	}
+	response.OK(c, storesvc.StoreLogsResult{Logs: logs})
+}
+
 // InstalledPower 启动 / 停止 / 重启已安装应用。
 //
 // @Summary 已安装应用电源操作

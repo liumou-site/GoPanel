@@ -1562,6 +1562,12 @@ definitions:
           用于换算成文件管理路径 / 判断目录位置）
         type: string
     type: object
+  service.StoreLogsResult:
+    properties:
+      logs:
+        description: 容器日志（docker compose logs 输出，带服务名前缀）
+        type: string
+    type: object
   service.StoreMount:
     properties:
       container:
@@ -7702,6 +7708,34 @@ paths:
                   $ref: '#/definitions/service.StoreInstalledDetail'
               type: object
       summary: 已安装应用详情
+      tags:
+      - store
+  /store/installed/{id}/logs:
+    get:
+      description: 按 ID 读取已安装应用的容器日志（docker compose logs，带服务名前缀）。
+      parameters:
+      - description: 安装ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 末尾行数（1-1000，默认 200）
+        in: query
+        name: tail
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.StoreLogsResult'
+              type: object
+      summary: 应用日志
       tags:
       - store
   /store/installed/{id}/power:

@@ -14,6 +14,11 @@ type StoreUninstallResult struct {
 	Logs string `json:"logs"` // 卸载执行输出（docker compose down 输出或动作预览）
 }
 
+// StoreLogsResult 应用日志的返回数据
+type StoreLogsResult struct {
+	Logs string `json:"logs"` // 容器日志（docker compose logs 输出，带服务名前缀）
+}
+
 // StoreApplyResult 安装/升级请求的返回数据。
 // 与安装执行结果（StoreInstallResult）字段一致，但 spec 字段不参与输出，
 // 保证前端 StoreApplyResult 定义不多字段、不少字段。

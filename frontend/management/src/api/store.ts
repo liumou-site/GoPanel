@@ -178,6 +178,14 @@ export function powerStoreInstalled(
   });
 }
 
+export function getStoreInstalledLogs(id: number, tail = 200) {
+  return request<{ logs: string }>({
+    url: `/store/installed/${id}/logs`,
+    method: "GET",
+    params: { tail },
+  });
+}
+
 export function getStoreInstalledDetail(id: number) {
   return request<StoreInstalledDetail>({
     url: `/store/installed/${id}`,

@@ -8614,6 +8614,53 @@
                 }
             }
         },
+        "/store/installed/{id}/logs": {
+            "get": {
+                "description": "按 ID 读取已安装应用的容器日志（docker compose logs，带服务名前缀）。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "应用日志",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "末尾行数（1-1000，默认 200）",
+                        "name": "tail",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.StoreLogsResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/store/installed/{id}/power": {
             "post": {
                 "description": "按 ID 对已安装应用执行电源操作：面板原生执行 docker compose。\nstart=up -d（启动或重建并启动）、stop=停止、restart=重启。",
@@ -12117,6 +12164,15 @@
                 },
                 "work_dir_abs": {
                     "description": "WorkDirAbs 工作目录的绝对路径（record.work_dir 为相对路径，\n用于换算成文件管理路径 / 判断目录位置）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreLogsResult": {
+            "type": "object",
+            "properties": {
+                "logs": {
+                    "description": "容器日志（docker compose logs 输出，带服务名前缀）",
                     "type": "string"
                 }
             }

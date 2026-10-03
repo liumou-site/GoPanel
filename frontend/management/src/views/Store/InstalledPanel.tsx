@@ -26,6 +26,7 @@ import type {
 } from "@/types/store/response";
 import InstalledCard, { type StorePowerAction } from "./InstalledCard";
 import InstalledDetailModal from "./InstalledDetailModal";
+import InstalledLogsModal from "./InstalledLogsModal";
 
 export default function InstalledPanel({
   refreshKey,
@@ -43,6 +44,7 @@ export default function InstalledPanel({
   const [acting, setActing] = useState<Record<number, string>>({});
   const [detail, setDetail] = useState<StoreInstalledDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [logsItem, setLogsItem] = useState<StoreInstalledItem | null>(null);
 
   const load = useCallback(
     async (p = page, ps = pageSize, kw = keyword) => {
@@ -199,6 +201,7 @@ export default function InstalledPanel({
                 onPower={handlePower}
                 onUninstall={confirmUninstall}
                 onDetail={handleDetail}
+                onLogs={setLogsItem}
               />
             ))}
           </div>
@@ -226,6 +229,7 @@ export default function InstalledPanel({
         onClose={() => setDetail(null)}
         onDelete={handleDelete}
       />
+      <InstalledLogsModal item={logsItem} onClose={() => setLogsItem(null)} />
     </>
   );
 }
