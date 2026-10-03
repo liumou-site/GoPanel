@@ -123,6 +123,7 @@ func (h *Handler) AppPlan(c *gin.Context) {
 		Database:      form.Database,
 		CustomOptions: form.CustomOptions,
 		ExtraEnv:      form.ExtraEnv,
+		Mounts:        form.Mounts,
 	}).ToRequest()
 	plan, err := h.svc.BuildInstallPlan(app, req)
 	if err != nil {
@@ -164,6 +165,7 @@ func (h *Handler) AppApply(c *gin.Context) {
 		Database:      form.Database,
 		CustomOptions: form.CustomOptions,
 		ExtraEnv:      form.ExtraEnv,
+		Mounts:        form.Mounts,
 	}).ToRequest()
 	// 实际安装：改走任务中心，创建即返回，安装过程后台执行
 	if req.Execute {
