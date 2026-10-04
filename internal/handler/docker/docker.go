@@ -4,9 +4,11 @@
 //
 //	GET  /manager/docker/info             系统信息
 //	GET  /manager/docker/containers       容器列表
+//	GET  /manager/docker/container_detail 容器详情
 //	POST /manager/docker/container_action 容器操作
 //	GET  /manager/docker/container_logs   容器日志
 //	GET  /manager/docker/images           镜像列表
+//	GET  /manager/docker/image_detail     镜像详情
 //	POST /manager/docker/image_import     导入镜像归档
 //	POST /manager/docker/image_remove     删除镜像
 //	GET  /manager/docker/networks         网络列表
@@ -38,11 +40,13 @@ func New(svc *dockersvc.Service) *Handler {
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`info`, h.Info)
 	g.GET(`containers`, h.Containers)
+	g.GET(`container_detail`, h.ContainerDetail)
 	g.POST(`container_action`, h.ContainerAction)
 	g.GET(`container_logs`, h.ContainerLogs)
 	g.GET(`container_export`, h.ContainerExport)
 	g.GET(`container_export_all`, h.ContainerExportAll)
 	g.GET(`images`, h.Images)
+	g.GET(`image_detail`, h.ImageDetail)
 	g.POST(`image_import`, h.ImageImport)
 	g.POST(`image_remove`, h.ImageRemove)
 	g.GET(`image_clean`, h.ImageClean)

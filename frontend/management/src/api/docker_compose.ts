@@ -5,9 +5,8 @@ import type {
   DockerComposeEnv,
   DockerComposeFileView,
   DockerComposeItem,
-  DockerComposeLogs,
-  DockerLogQuery,
 } from "@/types/docker/response";
+import type { DockerComposeLogs, DockerLogQuery } from "@/types/docker/logs";
 
 /** 编排项目列表 */
 export function getDockerComposeProjects() {

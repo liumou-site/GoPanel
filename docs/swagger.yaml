@@ -5526,6 +5526,25 @@ paths:
       summary: 编排项目日志
       tags:
       - docker
+  /manager/docker/container_detail:
+    get:
+      description: 返回指定容器的运行态与配置明细（状态、镜像、端口、挂载、网络、环境变量等）
+      parameters:
+      - description: 容器ID或名称
+        in: query
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 容器详情
+      tags:
+      - docker
   /manager/docker/container_action:
     post:
       description: 对容器执行 start/stop/restart/pause/unpause/remove 操作
@@ -5748,6 +5767,25 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 批量清理镜像
+      tags:
+      - docker
+  /manager/docker/image_detail:
+    get:
+      description: 返回指定镜像的配置明细（标签、摘要、大小、架构、环境变量、暴露端口等）
+      parameters:
+      - description: 镜像ID或标签
+        in: query
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 镜像详情
       tags:
       - docker
   /manager/docker/image_import:

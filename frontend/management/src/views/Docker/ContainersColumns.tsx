@@ -1,17 +1,13 @@
 import type { ColumnsType } from "antd/es/table";
 import { Button, Dropdown, Space, Tag, Tooltip } from "antd";
-import { DownOutlined, DownloadOutlined } from "@ant-design/icons";
+import {
+  DownOutlined,
+  DownloadOutlined,
+  ProfileOutlined,
+} from "@ant-design/icons";
 import type { DockerContainerItem } from "@/types/docker/response";
 import { formatDateTime } from "@/utils/format";
-
-const stateColor = (state: string) =>
-  state === "running"
-    ? "green"
-    : state === "paused"
-      ? "orange"
-      : state === "exited"
-        ? "red"
-        : "default";
+import { stateColor } from "./detailShared";
 
 /** 长文本省略展示，悬停 Tooltip 查看完整内容 */
 const shortText = (v: string, max = 32) =>
@@ -25,14 +21,22 @@ export function ContainersColumns(opts: {
   onAction: (id: string, action: string) => void;
   onLogs: (r: DockerContainerItem) => void;
   onExport: (r: DockerContainerItem) => void;
+  onView: (r: DockerContainerItem) => void;
 }): ColumnsType<DockerContainerItem> {
-  const { onAction, onLogs, onExport } = opts;
+  const { onAction, onLogs, onExport, onView } = opts;
   const columns: ColumnsType<DockerContainerItem> = [
     {
       title: "名称",
       dataIndex: "name",
       key: "name",
-      render: (v: string) => <Tooltip title={v}>{shortText(v)}</Tooltip>,
+      // 名称改为可点链接：点击直接打开容器详情（ISSUE #11）
+      render: (v: string, r) => (
+        <Tooltip title="点击查看容器详情">
+          <Button type="link" size="small" onClick={() => onView(r)}>
+            {shortText(v)}
+          </Button>
+        </Tooltip>
+      ),
     },
     {
       title: "镜像",
@@ -89,6 +93,12 @@ export function ContainersColumns(opts: {
           onClick: () => onAction(r.id, "restart"),
         });
         menuItems.push({ type: "divider" as const });
+        menuItems.push({
+          key: "detail",
+          icon: <ProfileOutlined />,
+          label: "详情",
+          onClick: () => onView(r),
+        });
         menuItems.push({
           key: "export",
           icon: <DownloadOutlined />,

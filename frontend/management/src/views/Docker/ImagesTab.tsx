@@ -1,17 +1,22 @@
-/** Docker 镜像标签页：列表筛选 + 上传导入 + 清理 + 删除 */
+/** Docker 镜像标签页：列表筛选 + 上传导入 + 清理 + 删除 + 详情 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Input, Popconfirm, Space, Table, message } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Button, Input, Space, Table, message } from "antd";
 import {
   CloudUploadOutlined,
   ClearOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
-import { getDockerImages, removeDockerImage } from "@/api/docker";
+import {
+  getDockerImageDetail,
+  getDockerImages,
+  removeDockerImage,
+} from "@/api/docker";
+import type { DockerImageDetail } from "@/types/docker/detail";
 import type { DockerImageItem } from "@/types/docker/response";
-import { formatDateTime } from "@/utils/format";
+import { ImagesColumns } from "./ImagesColumns";
+import ImageDetailDrawer from "./ImageDetailDrawer";
 import CleanImagesModal from "./CleanImagesModal";
 import UploadImageModal from "./UploadImageModal";
 import "./docker.css";
@@ -22,6 +27,10 @@ export default function ImagesTab() {
   const [name, setName] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
+  // 镜像详情抽屉（ISSUE #11）：点击标签按需 inspect 单个镜像
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detail, setDetail] = useState<DockerImageDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = useCallback(
     async (n = name) => {
@@ -52,41 +61,23 @@ export default function ImagesTab() {
     }
   };
 
-  const columns: ColumnsType<DockerImageItem> = [
-    {
-      title: "标签",
-      dataIndex: "tags",
-      key: "tags",
-      render: (v?: string[]) => (v && v.length > 0 ? v.join(", ") : "-"),
-      ellipsis: true,
-    },
-    {
-      title: "大小",
-      dataIndex: "size_bytes",
-      key: "size_bytes",
-      render: (v: number) => `${(v / 1024 / 1024).toFixed(1)} MB`,
-    },
-    {
-      title: "创建时间",
-      dataIndex: "created",
-      key: "created",
-      render: (v: number) => formatDateTime(v * 1000),
-    },
-    {
-      title: "操作",
-      key: "actions",
-      render: (_, r) => (
-        <Popconfirm
-          title="确认删除该镜像？"
-          onConfirm={() => removeImage(r.id)}
-        >
-          <Button size="small" danger>
-            删除
-          </Button>
-        </Popconfirm>
-      ),
-    },
-  ];
+  /** 打开镜像详情抽屉（失败时关闭并提示原因） */
+  const showDetail = async (r: DockerImageItem) => {
+    setDetailOpen(true);
+    setDetail(null);
+    setDetailLoading(true);
+    try {
+      // 优先用标签查询（可读性好），无标签时退回镜像 ID
+      setDetail(await getDockerImageDetail(r.tags?.[0] || r.id));
+    } catch (err) {
+      message.error(reportError(err, "加载镜像详情失败"));
+      setDetailOpen(false);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const columns = ImagesColumns({ onView: showDetail, onRemove: removeImage });
 
   return (
     <div>
@@ -124,6 +115,12 @@ export default function ImagesTab() {
         columns={columns}
         dataSource={rows}
         size="small"
+      />
+      <ImageDetailDrawer
+        open={detailOpen}
+        detail={detail}
+        loading={detailLoading}
+        onClose={() => setDetailOpen(false)}
       />
       <UploadImageModal
         open={importOpen}
