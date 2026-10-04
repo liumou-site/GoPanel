@@ -17,13 +17,15 @@ import (
 
 // injectStoreVolumes 把挂载配置注入编排文件各服务的 volumes。
 // 幂等：已存在的容器路径被改写，新增路径追加一次；同一容器路径只出现一次。
+// 挂载声明的只读标记一并生效：匹配条目补写 ro / read_only（已有的只读后缀保留），
+// 新增条目按声明生成。
 func injectStoreVolumes(composeText string, mounts []StoreMount) (string, error) {
-	byContainer := make(map[string]string, len(mounts)) // 容器路径 → 宿主机路径
+	byContainer := make(map[string]StoreMount, len(mounts)) // 容器路径 → 挂载声明
 	for _, m := range mounts {
 		container := strings.TrimSpace(m.Container)
 		host := strings.TrimSpace(m.Host)
 		if container != `` && host != `` {
-			byContainer[container] = host
+			byContainer[container] = m
 		}
 	}
 	if len(byContainer) == 0 {
@@ -51,15 +53,18 @@ func injectStoreVolumes(composeText string, mounts []StoreMount) (string, error)
 			switch vol := entry.(type) {
 			case string:
 				if _, container, flags, found := storeShortVolume(vol); found {
-					if newHost, hit := byContainer[container]; hit {
-						vols[i] = storeVolumeEntry(newHost, container, flags)
+					if base, hit := byContainer[container]; hit {
+						vols[i] = storeVolumeEntry(base.Host, container, storeVolumeFlags(flags, base.ReadOnly))
 					}
 				}
 			case map[string]any:
 				container, _ := vol[`target`].(string)
-				if newHost, hit := byContainer[strings.TrimSpace(container)]; hit {
+				if base, hit := byContainer[strings.TrimSpace(container)]; hit {
 					vol[`type`] = `bind`
-					vol[`source`] = newHost
+					vol[`source`] = base.Host
+					if base.ReadOnly {
+						vol[`read_only`] = true
+					}
 				}
 			}
 		}
@@ -105,7 +110,7 @@ func injectStoreVolumes(composeText string, mounts []StoreMount) (string, error)
 		if _, exists := existing[container]; exists {
 			continue
 		}
-		vols = append(vols, storeVolumeEntry(host, container, ``))
+		vols = append(vols, storeVolumeEntry(host, container, storeVolumeFlags(``, m.ReadOnly)))
 		existing[container] = struct{}{}
 		added = true
 	}
@@ -143,13 +148,34 @@ func storeShortVolume(entry string) (host, container, flags string, ok bool) {
 	return host, container, flags, true
 }
 
+// storeVolumeFlags 在卷条目选项后缀上落实只读声明：声明只读且后缀尚未包含 ro
+// 时追加（空后缀补成 ro）；未声明只读时原样保留——模板自带 ro 表示作者显式
+// 声明只读，注入不做剥离。
+func storeVolumeFlags(flags string, readOnly bool) string {
+	if !readOnly {
+		return flags
+	}
+	for _, f := range strings.Split(flags, `,`) {
+		if strings.TrimSpace(f) == `ro` {
+			return flags
+		}
+	}
+	if flags == `` {
+		return `ro`
+	}
+	return flags + `,ro`
+}
+
 // storeVolumeEntry 生成挂载条目：宿主机路径含冒号时用长语法（短语法会产生歧义），
-// 否则用 "host:container[:flags]" 短语法；选项后缀如 ro 一并保留。
+// 否则用 "host:container[:flags]" 短语法；选项后缀（如 ro）一并保留。
 func storeVolumeEntry(host, container, flags string) any {
 	if strings.Contains(host, `:`) {
 		entry := map[string]any{`type`: `bind`, `source`: host, `target`: container}
-		if flags == `ro` {
-			entry[`read_only`] = true
+		for _, f := range strings.Split(flags, `,`) {
+			if strings.TrimSpace(f) == `ro` {
+				entry[`read_only`] = true
+				break
+			}
 		}
 		return entry
 	}

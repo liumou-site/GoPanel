@@ -50,6 +50,8 @@ export interface StoreMountInput {
   uid: string;
   /** 属组：数字 gid 或英文组名（空 = 缺省取 uid） */
   gid: string;
+  /** 是否只读挂载（缺省沿用应用声明的 read_only，默认可读写） */
+  read_only?: boolean;
 }
 
 /** 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：按应用 [[ports]] 声明渲染 */

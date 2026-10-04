@@ -20,6 +20,7 @@ type StoreApplyMount struct {
 	Container string `json:"container"` // 容器内路径（spec 默认项只读展示，作为匹配键）
 	UID       string `json:"uid"`       // 属主：数字 ID 或英文用户名（空=不调整属主）
 	GID       string `json:"gid"`       // 属组：数字 ID 或英文组名（空=缺省取 uid）
+	ReadOnly  *bool  `json:"read_only"` // 是否只读挂载：nil = 沿用 spec 声明（缺省可读写）
 }
 
 // effectiveStoreMounts 汇总本次安装实际生效的挂载配置：
@@ -55,34 +56,52 @@ func effectiveStoreMounts(spec *StoreAppSpec, submitted []StoreApplyMount) ([]St
 		if err := validateStoreOwnerKey(`卷挂载 `+host+` 的 gid`, gid); err != nil {
 			return nil, nil, err
 		}
-		// spec 默认项若未填属主 / 属组则沿用 spec 声明（前端默认已回填，此处兜底）
-		if uid == `` && gid == `` {
-			if base, ok := specByContainer[container]; ok {
+		// spec 默认项若未填属主 / 属组则沿用 spec 声明（前端默认已回填，此处兜底）；
+		// 只读标记同理：用户未显式指定（nil）时沿用 spec 的 read_only 声明
+		readOnly := false
+		if base, ok := specByContainer[container]; ok {
+			readOnly = base.ReadOnly
+			if uid == `` && gid == `` {
 				uid, gid = base.UID, base.GID
 			}
 		}
-		out = append(out, StoreMount{Host: host, Container: container, UID: uid, GID: gid})
+		if item.ReadOnly != nil {
+			readOnly = *item.ReadOnly
+		}
+		out = append(out, StoreMount{Host: host, Container: container, ReadOnly: readOnly, UID: uid, GID: gid})
 	}
 	return out, warnings, nil
 }
 
-// storeMountsChanged 判断生效挂载与 spec 声明是否不同：任一宿主机路径不同、
-// 或条目集合（按容器路径比对）不一致都视为已改动。仅用于决定是否需要
-// 重写 compose volumes——未改动时保持模板渲染结果原样，避免无谓的 YAML 重排。
+// storeMountsChanged 判断生效挂载与 spec 声明是否不同：任一宿主机路径 / 只读
+// 标记不同、或条目集合（按容器路径比对）不一致都视为已改动。仅用于决定是否
+// 需要重写 compose volumes——未改动时保持模板渲染结果原样，避免无谓的 YAML 重排。
 func storeMountsChanged(specMounts, effective []StoreMount) bool {
 	if len(specMounts) != len(effective) {
 		return true
 	}
-	byContainer := make(map[string]string, len(effective))
+	byContainer := make(map[string]StoreMount, len(effective))
 	for _, m := range effective {
 		container := strings.TrimSpace(m.Container)
 		if container != `` {
-			byContainer[container] = strings.TrimSpace(m.Host)
+			byContainer[container] = m
 		}
 	}
 	for _, m := range specMounts {
-		host, ok := byContainer[strings.TrimSpace(m.Container)]
-		if !ok || host != strings.TrimSpace(m.Host) {
+		base, ok := byContainer[strings.TrimSpace(m.Container)]
+		if !ok || strings.TrimSpace(base.Host) != strings.TrimSpace(m.Host) || base.ReadOnly != m.ReadOnly {
+			return true
+		}
+	}
+	return false
+}
+
+// storeMountsReadOnly 生效挂载中是否存在只读声明：spec 声明了只读时，即使
+// 宿主机路径与模板一致（storeMountsChanged 为 false）也要注入编排文件，
+// 把对应卷条目改写为只读，保证「声明了什么就挂载成什么」。
+func storeMountsReadOnly(mounts []StoreMount) bool {
+	for _, m := range mounts {
+		if m.ReadOnly {
 			return true
 		}
 	}

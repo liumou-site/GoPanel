@@ -98,10 +98,11 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		return nil, err
 	}
 	warnings = append(warnings, mountWarnings...)
-	// 用户提交了挂载配置且确实改动过（宿主机路径 / 条目集合变化）且未手工编辑
-	// 编排文件：把改写的挂载同步注入 compose volumes，保证「改了什么就挂载什么」；
+	// 用户提交的挂载与 spec 声明有出入（宿主机路径 / 只读标记 / 条目集合），
+	// 或生效挂载中存在只读声明（需要把模板卷条目改写为只读）且未手工编辑
+	// 编排文件：把挂载配置同步注入 compose volumes，保证「改了什么就挂载什么」；
 	// 解析失败降级为仅创建目录并给出告警
-	if !edited && len(req.Mounts) > 0 && storeMountsChanged(spec.Volumes, effectiveMounts) {
+	if !edited && (storeMountsChanged(spec.Volumes, effectiveMounts) || storeMountsReadOnly(effectiveMounts)) {
 		injected, injectErr := injectStoreVolumes(compose, effectiveMounts)
 		if injectErr != nil {
 			warnings = append(warnings, `挂载配置注入编排文件失败（`+injectErr.Error()+

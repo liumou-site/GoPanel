@@ -2,10 +2,11 @@
  * 安装向导第 1 步的「挂载配置」：
  *  - 宿主机路径以应用声明的默认值回填，允许用户修改；
  *  - 容器内路径由应用声明，只读展示；
- *  - 支持新增额外挂载（容器路径自行填写），并可逐行设置属主 / 属组；
- *  - 面板会以 mkdir -p 语义创建宿主机目录并调整属主（无需提前创建）。
+ *  - 支持新增额外挂载（容器路径自行填写），并可逐行设置属主 / 属组 / 只读；
+ *  - 面板会以 mkdir -p 语义创建宿主机目录并调整属主（无需提前创建），
+ *    只读挂载会同步改写编排文件对应卷条目（容器内不可写）。
  */
-import { Button, Input, Space, Tooltip, Typography } from "antd";
+import { Button, Checkbox, Input, Space, Tooltip, Typography } from "antd";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 
 /** 挂载配置行（fromSpec=true 表示来自应用 [[volumes]] 声明，容器路径只读） */
@@ -14,6 +15,7 @@ export interface MountInputRow {
   container: string;
   uid: string;
   gid: string;
+  read_only: boolean;
   fromSpec: boolean;
 }
 
@@ -40,8 +42,8 @@ export default function InstallMountSection({
         style={{ display: "block", marginBottom: 8 }}
       >
         宿主机路径默认取应用声明，可修改；容器内路径由应用声明（只读）。可新增
-        额外挂载并设置属主 / 属组（数字 ID 或英文名称，不含特殊符号）；面板会
-        创建宿主机目录（mkdir -p）并按 uid:gid 调整属主，无需提前创建。
+        额外挂载并设置属主 / 属组（数字 ID 或英文名称，不含特殊符号）与只读；
+        面板会创建宿主机目录（mkdir -p）并按 uid:gid 调整属主，无需提前创建。
       </Typography.Text>
       {rows.length === 0 ? (
         <Typography.Text
@@ -91,6 +93,14 @@ export default function InstallMountSection({
               onChange={(e) => update(idx, { gid: e.target.value })}
             />
           </Tooltip>
+          <Tooltip title="只读挂载：容器内不可写（缺省可读写，需显式勾选开启）">
+            <Checkbox
+              checked={row.read_only}
+              onChange={(e) => update(idx, { read_only: e.target.checked })}
+            >
+              只读
+            </Checkbox>
+          </Tooltip>
           {!row.fromSpec ? (
             <Button
               size="small"
@@ -109,7 +119,14 @@ export default function InstallMountSection({
         onClick={() =>
           onChange([
             ...rows,
-            { host: "", container: "", uid: "", gid: "", fromSpec: false },
+            {
+              host: "",
+              container: "",
+              uid: "",
+              gid: "",
+              read_only: false,
+              fromSpec: false,
+            },
           ])
         }
       >

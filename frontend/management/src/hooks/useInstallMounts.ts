@@ -11,7 +11,7 @@ import type { MountInputRow } from "@/views/Store/InstallMountSection";
 export function useInstallMounts() {
   const [mountRows, setMountRows] = useState<MountInputRow[]>([]);
 
-  /** 用应用声明的挂载回填默认行（宿主机路径 / 容器路径 / 属主属组） */
+  /** 用应用声明的挂载回填默认行（宿主机路径 / 容器路径 / 属主属组 / 只读标记） */
   const loadMountDefaults = useCallback((volumes?: StoreMount[]) => {
     setMountRows(
       (volumes || []).map((v) => ({
@@ -19,6 +19,7 @@ export function useInstallMounts() {
         container: v.container,
         uid: v.uid || "",
         gid: v.gid || "",
+        read_only: !!v.read_only,
         fromSpec: true,
       })),
     );
@@ -33,6 +34,7 @@ export function useInstallMounts() {
         container: r.container.trim(),
         uid: r.uid.trim(),
         gid: r.gid.trim(),
+        read_only: r.read_only,
       }));
   }, [mountRows]);
 
