@@ -127,7 +127,13 @@ export function useInstallDrawer(
 
   /** 收集提交数据：参数键值 + 数据库关联 + 端口 + 权限确认 */
   const collectSubmit = useCallback(async () => {
-    const raw = normalizeSubmitValues(await form.validateFields());
+    // validateFields 只返回已注册字段；port 类型参数的输入控件统一在
+    // 「端口与防火墙」区（值经 setFieldValue 写入 store），此处用
+    // getFieldsValue(true) 补齐未注册键，避免 .env 漏写端口变量
+    const raw = normalizeSubmitValues({
+      ...form.getFieldsValue(true),
+      ...(await form.validateFields()),
+    });
     const values: Record<string, string> = {};
     for (const [key, value] of Object.entries(raw)) {
       if (!isDatabaseFieldKey(key)) {

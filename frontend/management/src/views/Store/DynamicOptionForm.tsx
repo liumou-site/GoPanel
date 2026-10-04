@@ -135,11 +135,13 @@ function renderControl(
   }
 }
 
-/** 参数分组（默认归入「基础参数」） */
+/** 参数分组（默认归入「基础参数」）。
+ * port 类型参数不在此渲染：端口统一在「端口与防火墙」区编辑（值写回同一
+ * form 键，编排模板中 ${VAR} 引用保持联动），避免同一端口出现两处输入。 */
 export function groupOptions(options: StoreOption[], advanced: boolean) {
   const groups = new Map<string, StoreOption[]>();
   for (const opt of options) {
-    if (!!opt.advanced !== advanced) {
+    if (opt.type === "port" || !!opt.advanced !== advanced) {
       continue;
     }
     const name = opt.group || (advanced ? "高级参数" : "基础参数");
@@ -187,7 +189,6 @@ export default function DynamicOptionForm({
               rules={[
                 { required: opt.required, message: `${opt.label}不能为空` },
               ]}
-              extra={opt.key !== opt.name ? `变量：${opt.key}` : undefined}
             >
               {renderControl(opt, customKeys, onToggleCustom)}
             </Form.Item>

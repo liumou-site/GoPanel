@@ -1,8 +1,8 @@
 /**
  * 安装向导端口与防火墙开放状态逻辑（参考 1Panel 安装表单的 allowPort）：
- *  行数据以应用 [[ports]] 声明回填，宿主机端口可编辑（支持 ${VAR} 安装参数占位，
- *  如 ${HTTP_PORT}，后端按 .env 变量表求值）；每行一个「同步开放防火墙」开关；
- *  提交时过滤宿主机端口为空的行。
+ *  行数据以应用 [[ports]] 声明回填，宿主机端口统一在此编辑（界面显示参数
+ *  当前值，${VAR} 引用的写回逻辑见 InstallPortSection）；每行一个「同步开放
+ *  防火墙」开关；提交时过滤宿主机端口为空的行。
  */
 import { useCallback, useState } from "react";
 import type { StoreApplyPortInput } from "@/types/store/request";

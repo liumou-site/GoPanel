@@ -174,7 +174,12 @@ export default function InstallParamsStep({
           onConfirmedChange={onPermissionsConfirmedChange}
         />
       ) : null}
-      <InstallPortSection rows={portRows} onChange={onPortRowsChange} />
+      <InstallPortSection
+        rows={portRows}
+        onChange={onPortRowsChange}
+        form={form}
+        options={detail.options || []}
+      />
       <InstallMountSection rows={mountRows} onChange={onMountRowsChange} />
       <div className="store-form-group">自定义环境变量</div>
       <Checkbox
