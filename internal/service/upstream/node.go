@@ -38,6 +38,12 @@ func (s *Service) NodeCreate(in *upstreamdata.NodeInput) (string, error) {
 	if err := s.node.Create(m); err != nil {
 		return ``, err
 	}
+	// 创建后立即异步探活并落库（不等 60s 后台巡检）；来源用于链路日志关联
+	source := `手动新增`
+	if in.AppIdent != `` {
+		source = `应用 ` + in.AppIdent
+	}
+	s.CheckNodeAsync(m.Uuid, source)
 	return m.Uuid, nil
 }
 

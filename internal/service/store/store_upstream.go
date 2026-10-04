@@ -58,7 +58,7 @@ func (s *StoreService) ensureAppUpstreams(ident string, ports []StoreApplyPort, 
 			continue
 		}
 		if nodeCreated {
-			logs = append(logs, fmt.Sprintf(`已创建后端节点 %s（127.0.0.1:%s，来源应用 %s）`, name, hostPort, ident))
+			logs = append(logs, fmt.Sprintf(`已创建后端节点 %s（127.0.0.1:%s，来源应用 %s），在线状态检测已在后台启动`, name, hostPort, ident))
 		} else {
 			logs = append(logs, fmt.Sprintf(`后端节点 %s 已存在，直接复用`, name))
 		}
