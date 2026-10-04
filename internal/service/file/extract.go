@@ -13,7 +13,7 @@ import (
 // Extract 解压指定归档到目标目录（target 为空时解压到归档同级同名目录）。
 // 每个条目落盘前经配置文件写保护校验（见 archive_read.go / guard.go）。
 func (s *Service) Extract(relSource, target string) (*filedata.TargetResult, error) {
-	rel := filedata.CleanRel(relSource)
+	rel := filedata.NormalizePath(relSource)
 	if rel == `` {
 		return nil, fmt.Errorf(`请指定压缩包路径`)
 	}
@@ -28,7 +28,7 @@ func (s *Service) Extract(relSource, target string) (*filedata.TargetResult, err
 	if info.IsDir() {
 		return nil, fmt.Errorf(`%s 是目录，不是压缩包`, displayPath(rel))
 	}
-	targetRel := filedata.CleanRel(target)
+	targetRel := filedata.NormalizePath(target)
 	if targetRel == `` {
 		targetRel = defaultExtractTarget(rel)
 	}
@@ -44,7 +44,7 @@ func (s *Service) Extract(relSource, target string) (*filedata.TargetResult, err
 
 // defaultExtractTarget 默认解压目录：归档同级的「去掉扩展名」目录。
 func defaultExtractTarget(rel string) string {
-	parent := filedata.ParentRel(rel)
+	parent := filedata.ParentPath(rel)
 	name := filepath.Base(rel)
 	for _, suffix := range []string{`.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tgz`, `.tar`, `.zip`} {
 		if strings.HasSuffix(strings.ToLower(name), suffix) {
@@ -55,5 +55,5 @@ func defaultExtractTarget(rel string) string {
 	if name == `` {
 		name = `extract`
 	}
-	return filedata.JoinRel(parent, name)
+	return filedata.JoinPath(parent, name)
 }

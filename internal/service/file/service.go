@@ -31,14 +31,19 @@ func New() *Service { return &Service{} }
 // 文本文件读取的默认上限（1MB）：超过则截断，避免把大文件读进内存。
 const defaultTextMaxBytes = 1 << 20
 
-// Resolve 把相对子路径解析为绝对路径，并保证不越出文件管理根目录。
+// Resolve 把子路径解析为绝对路径，并保证不越出白名单边界。
 //
-// 词法越界（../ 逃逸）由 SafeJoin 拦截；根目录内的符号链接把真实路径引到
-// 边界外的情形由 withinRoot 做二次校验（EvalSymlinks 后比较前缀）。
+// 相对路径相对主根解释（与历史行为一致）；绝对路径（附加白名单目录形态）
+// 必须落在主根或任一附加白名单目录之内。词法越界（../ 逃逸）由 SafeJoin /
+// 前缀检查拦截；符号链接把真实路径引到边界外的情形由 withinRoot 做二次
+// 校验（EvalSymlinks 后比较前缀）。
 func (s *Service) Resolve(sub string) (string, error) {
 	root := Root()
 	if root == `` {
 		return ``, fmt.Errorf(`文件管理根目录不可用`)
+	}
+	if filedata.IsAbsPath(sub) {
+		return resolveWithinRoots(filedata.NormalizePath(sub), Roots())
 	}
 	abs, err := filedata.SafeJoin(filepath.ToSlash(root), sub)
 	if err != nil {
@@ -47,47 +52,79 @@ func (s *Service) Resolve(sub string) (string, error) {
 	return withinRoot(root, abs)
 }
 
-// Info 返回文件管理根目录信息（供前端展示边界与可用性）。
+// resolveWithinRoots 校验绝对路径落在任一白名单目录内并做符号链接二次校验。
+func resolveWithinRoots(abs string, roots []string) (string, error) {
+	for _, root := range roots {
+		if lexicallyWithin(root, abs) {
+			return withinRoot(root, abs)
+		}
+	}
+	return ``, fmt.Errorf(`非法路径: 不允许访问白名单目录之外`)
+}
+
+// Info 返回文件管理边界信息（供前端展示与多白名单目录切换）。
+// roots 为主根与全部附加白名单目录（前端路径栏首项下拉数据源）。
 func (s *Service) Info() (map[string]any, error) {
 	root := Root()
 	info, err := os.Stat(root)
 	if err != nil {
 		return nil, fmt.Errorf(`文件管理根目录不可访问: %v`, err)
 	}
+	roots := make([]map[string]string, 0, 2)
+	for _, r := range Roots() {
+		entry := map[string]string{"path": r, "name": filepath.Base(r)}
+		if st, statErr := os.Stat(r); statErr == nil {
+			entry["name"] = st.Name()
+		}
+		roots = append(roots, entry)
+	}
 	return map[string]any{
 		"root":     root,
 		"name":     info.Name(),
 		"readonly": !writable(root),
+		"roots":    roots,
 	}, nil
 }
 
-// Locate 把任意绝对路径反向翻译为「相对文件管理根目录」的子路径。
+// Locate 把任意绝对路径反向翻译为文件管理可接受的子路径。
 //
-// 用于 Docker 编排管理页跳转到文件管理并定位到编排目录：
-// 路径不在根目录之下时返回错误，前端据此提示「该目录不在文件管理范围内」。
+// 主根内的路径返回相对形态（历史行为）；附加白名单目录内的路径返回绝对
+// 形态（Resolve 支持绝对路径，前端透传即可）。用于应用市场 / Docker 编排
+// 管理页跳转到文件管理并定位目录：路径不在任何白名单目录之下时返回错误，
+// 前端据此提示「该目录不在文件管理范围内」。
 func (s *Service) Locate(abs string) (string, error) {
 	abs = strings.TrimSpace(abs)
 	if abs == `` {
 		return ``, fmt.Errorf(`路径不能为空`)
 	}
-	root := filedata.NormalizeRoot(filepath.ToSlash(Root()))
+	// 主根内 → 相对路径；附加白名单目录内 → 绝对路径透传
 	target := filepath.ToSlash(abs)
 	if !filepath.IsAbs(filepath.FromSlash(target)) {
 		target = filepath.ToSlash(absOf(target))
 	}
 	// path.Clean 已归一化尾斜杠："/etc/" → "/etc"，且 "/" 不会被置空
 	target = filepath.ToSlash(filepath.Clean(filepath.FromSlash(target)))
-	if target == root {
-		return ``, nil
+	for _, r := range Roots() {
+		root := filedata.NormalizeRoot(r)
+		prefix := root + `/`
+		if root == `/` {
+			prefix = `/`
+		}
+		if target == root {
+			// 主根本身返回空串（相对语义的根）；附加根返回绝对路径
+			if r == Root() {
+				return ``, nil
+			}
+			return target, nil
+		}
+		if strings.HasPrefix(target, prefix) {
+			if r == Root() {
+				return strings.TrimPrefix(target, prefix), nil
+			}
+			return target, nil
+		}
 	}
-	prefix := root + `/`
-	if root == `/` {
-		prefix = `/`
-	}
-	if !strings.HasPrefix(target, prefix) {
-		return ``, fmt.Errorf(`该目录不在文件管理范围内`)
-	}
-	return strings.TrimPrefix(target, prefix), nil
+	return ``, fmt.Errorf(`该目录不在文件管理范围内`)
 }
 
 // writable 判断当前用户对路径是否有写权限（不存在或不可写返回 false）。
@@ -174,7 +211,7 @@ func isArchiveFile(name string) bool {
 
 // entryOf 组装目录项（含类型/权限/可编辑判定）。
 func entryOf(parent, name string, info os.FileInfo) filedata.Entry {
-	rel := filedata.JoinRel(parent, name)
+	rel := filedata.JoinPath(parent, name)
 	mode := info.Mode()
 	return filedata.Entry{
 		Name:       name,

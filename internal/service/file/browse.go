@@ -30,11 +30,11 @@ func (s *Service) List(p filedata.ListParams) (*filedata.DirView, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`读取目录失败: %v`, err)
 	}
-	rel := filedata.CleanRel(p.Path)
+	rel := filedata.NormalizePath(p.Path)
 	view := &filedata.DirView{
 		Path:       rel,
 		AbsPath:    dir,
-		Parent:     filedata.ParentRel(rel),
+		Parent:     filedata.ParentPath(rel),
 		Name:       filedata.BaseName(rel),
 		Root:       Root(),
 		Entries:    make([]filedata.Entry, 0, len(items)),
@@ -108,10 +108,14 @@ func compareEntry(left, right filedata.Entry, sortBy string) bool {
 	return strings.ToLower(left.Name) < strings.ToLower(right.Name)
 }
 
-// displayPath 展示用路径（根目录显示 /）。
+// displayPath 展示用路径（主根显示 /；绝对形态原样显示）。
 func displayPath(rel string) string {
-	if filedata.CleanRel(rel) == `` {
+	normalized := filedata.NormalizePath(rel)
+	if normalized == `` || normalized == `/` {
 		return `/`
 	}
-	return `/` + filedata.CleanRel(rel)
+	if filedata.IsAbsPath(normalized) {
+		return normalized
+	}
+	return `/` + normalized
 }

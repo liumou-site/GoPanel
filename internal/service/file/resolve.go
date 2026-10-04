@@ -17,7 +17,7 @@ type Resolved struct {
 
 // ResolveFile 解析「必须是普通文件」的相对路径（下载接口使用）。
 func (s *Service) ResolveFile(rel string) (string, error) {
-	clean := filedata.CleanRel(rel)
+	clean := filedata.NormalizePath(rel)
 	if clean == `` {
 		return ``, fmt.Errorf(`请指定文件路径`)
 	}
@@ -39,7 +39,7 @@ func (s *Service) ResolveFile(rel string) (string, error) {
 func (s *Service) ResolveMany(paths []string) ([]Resolved, error) {
 	out := make([]Resolved, 0, len(paths))
 	for _, item := range paths {
-		clean := filedata.CleanRel(item)
+		clean := filedata.NormalizePath(item)
 		abs, err := s.Resolve(clean)
 		if err != nil {
 			return nil, err

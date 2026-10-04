@@ -15,7 +15,7 @@ func (s *Service) Rename(p filedata.TargetParams) (*filedata.TargetResult, error
 	if err := validateName(p.Name); err != nil {
 		return nil, err
 	}
-	rel := filedata.CleanRel(p.Path)
+	rel := filedata.NormalizePath(p.Path)
 	if rel == `` {
 		return nil, fmt.Errorf(`根目录不能重命名`)
 	}
@@ -26,7 +26,7 @@ func (s *Service) Rename(p filedata.TargetParams) (*filedata.TargetResult, error
 	if _, err := os.Stat(abs); err != nil {
 		return nil, fmt.Errorf(`路径不存在: %v`, err)
 	}
-	next := filedata.JoinRel(filedata.ParentRel(rel), strings.TrimSpace(p.Name))
+	next := filedata.JoinPath(filedata.ParentPath(rel), strings.TrimSpace(p.Name))
 	nextAbs, err := s.ResolveForWrite(next)
 	if err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func (s *Service) Rename(p filedata.TargetParams) (*filedata.TargetResult, error
 func (s *Service) Delete(paths []string) (*filedata.BatchResult, error) {
 	out := &filedata.BatchResult{Succeeded: []string{}, Failed: []string{}}
 	for _, item := range paths {
-		rel := filedata.CleanRel(item)
+		rel := filedata.NormalizePath(item)
 		if rel == `` {
 			out.Failed = append(out.Failed, `/: 不允许删除根目录`)
 			continue
@@ -75,7 +75,7 @@ func (s *Service) Move(p filedata.TransferParams) (*filedata.BatchResult, error)
 
 // transfer 复制 / 移动的公共实现（move=true 时移动）。
 func (s *Service) transfer(p filedata.TransferParams, move bool) (*filedata.BatchResult, error) {
-	targetRel := filedata.CleanRel(p.Target)
+	targetRel := filedata.NormalizePath(p.Target)
 	targetAbs, err := s.Resolve(targetRel)
 	if err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func (s *Service) transfer(p filedata.TransferParams, move bool) (*filedata.Batc
 	}
 	out := &filedata.BatchResult{Succeeded: []string{}, Failed: []string{}}
 	for _, item := range p.Paths {
-		srcRel := filedata.CleanRel(item)
+		srcRel := filedata.NormalizePath(item)
 		reason := s.transferOne(transferOneParams{
 			srcRel:    srcRel,
 			targetRel: targetRel,

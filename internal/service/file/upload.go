@@ -41,7 +41,7 @@ func (s *Service) Upload(p UploadParams) (string, error) {
 	if p.Size > maxUploadBytes {
 		return ``, fmt.Errorf(`文件过大（上限 %d GB）`, maxUploadBytes>>30)
 	}
-	dirRel := filedata.CleanRel(p.Dir)
+	dirRel := filedata.NormalizePath(p.Dir)
 	dirAbs, err := s.Resolve(dirRel)
 	if err != nil {
 		return ``, err
@@ -49,7 +49,7 @@ func (s *Service) Upload(p UploadParams) (string, error) {
 	if info, err := os.Stat(dirAbs); err != nil || !info.IsDir() {
 		return ``, fmt.Errorf(`目标目录不存在: %s`, displayPath(dirRel))
 	}
-	rel := filedata.JoinRel(dirRel, strings.TrimSpace(p.Name))
+	rel := filedata.JoinPath(dirRel, strings.TrimSpace(p.Name))
 	// 目标文件命中面板配置文件（含同名上传覆盖 / 分片追加）时拦截
 	abs, err := s.ResolveForWrite(rel)
 	if err != nil {

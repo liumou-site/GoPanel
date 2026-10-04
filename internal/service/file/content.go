@@ -42,7 +42,7 @@ func (s *Service) Read(p filedata.ReadParams) (*filedata.FileContentView, error)
 		data = data[:limit]
 		truncated = true
 	}
-	rel := filedata.CleanRel(p.Path)
+	rel := filedata.NormalizePath(p.Path)
 	return &filedata.FileContentView{
 		Path:      rel,
 		AbsPath:   abs,
@@ -61,7 +61,7 @@ func (s *Service) Write(p filedata.WriteParams) (*filedata.TargetResult, error) 
 	if err != nil {
 		return nil, err
 	}
-	if filedata.CleanRel(p.Path) == `` {
+	if filedata.NormalizePath(p.Path) == `` {
 		return nil, fmt.Errorf(`请指定文件名`)
 	}
 	if existing, statErr := os.Stat(abs); statErr == nil && existing.IsDir() {
@@ -76,7 +76,7 @@ func (s *Service) Write(p filedata.WriteParams) (*filedata.TargetResult, error) 
 	if err := os.WriteFile(abs, []byte(p.Content), 0o644); err != nil {
 		return nil, fmt.Errorf(`写入文件失败: %v`, err)
 	}
-	return &filedata.TargetResult{Path: filedata.CleanRel(p.Path), Name: filepath.Base(abs)}, nil
+	return &filedata.TargetResult{Path: filedata.NormalizePath(p.Path), Name: filepath.Base(abs)}, nil
 }
 
 // Mkdir 新建目录（父目录必须已存在）。
@@ -85,7 +85,7 @@ func (s *Service) Mkdir(rel string) (*filedata.TargetResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	clean := filedata.CleanRel(rel)
+	clean := filedata.NormalizePath(rel)
 	if clean == `` {
 		return nil, fmt.Errorf(`请指定目录名`)
 	}
@@ -107,7 +107,7 @@ func (s *Service) Create(rel string) (*filedata.TargetResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	clean := filedata.CleanRel(rel)
+	clean := filedata.NormalizePath(rel)
 	if clean == `` {
 		return nil, fmt.Errorf(`请指定文件名`)
 	}

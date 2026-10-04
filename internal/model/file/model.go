@@ -121,13 +121,68 @@ func ParentRel(sub string) string {
 	return sub[:idx]
 }
 
-// BaseName 取相对路径的最后一段（根目录返回根目录名）。
+// BaseName 取路径的最后一段（根目录返回根目录名；形态保持）。
 func BaseName(sub string) string {
-	sub = CleanRel(sub)
-	if sub == `` {
+	sub = NormalizePath(sub)
+	if sub == `` || sub == `/` {
 		return `/`
 	}
 	return path.Base(sub)
+}
+
+// 形态保持的路径工具：文件管理支持多个白名单根目录，主根内的路径用相对
+// 形态（与历史行为一致），附加白名单目录（如商店应用持久化目录）内的路径
+// 用绝对形态透传。以下函数与 CleanRel / JoinRel / ParentRel 一一对应，
+// 区别在于绝对路径原样保留而不是剥掉前缀。
+
+// IsAbsPath 子路径是否为绝对形态（以 / 开头；反斜杠已归一）。
+func IsAbsPath(sub string) bool {
+	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
+	return strings.HasPrefix(sub, `/`)
+}
+
+// NormalizePath 规范化子路径并保留形态：绝对路径 Clean 后原样返回
+// （保留 / 前缀），相对路径走 CleanRel（去掉前导 / 与末尾 /）。
+func NormalizePath(sub string) string {
+	sub = strings.TrimSpace(strings.ReplaceAll(sub, `\`, `/`))
+	if strings.HasPrefix(sub, `/`) {
+		cleaned := path.Clean(sub)
+		if cleaned == `/` {
+			return `/`
+		}
+		return cleaned
+	}
+	return CleanRel(sub)
+}
+
+// JoinPath 形态保持的拼接：parent 为绝对形态时结果保持绝对，否则同 JoinRel。
+func JoinPath(parent, name string) string {
+	name = strings.TrimSpace(strings.ReplaceAll(name, `\`, `/`))
+	name = strings.TrimSuffix(path.Clean(`/`+name), `/`)
+	name = strings.TrimPrefix(name, `/`)
+	if name == `` {
+		return NormalizePath(parent)
+	}
+	if IsAbsPath(parent) {
+		return path.Clean(NormalizePath(parent) + `/` + name)
+	}
+	return JoinRel(parent, name)
+}
+
+// ParentPath 形态保持的上级路径（根的上级仍为自身；绝对形态用 path.Dir）。
+func ParentPath(sub string) string {
+	sub = NormalizePath(sub)
+	if !IsAbsPath(sub) {
+		return ParentRel(sub)
+	}
+	if sub == `/` {
+		return `/`
+	}
+	parent := path.Dir(sub)
+	if parent == `.` {
+		return `/`
+	}
+	return parent
 }
 
 // SafeJoin 把相对子路径拼到 root 之下，越界（../ 逃逸）时返回错误。

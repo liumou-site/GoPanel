@@ -155,6 +155,7 @@ export default function ManagerFile() {
         title={
           <PathBar
             root={fm.root?.root ?? ""}
+            roots={fm.dir?.roots ?? fm.root?.roots ?? []}
             path={fm.nav.path}
             readonly={fm.root?.readonly ?? false}
             onJump={fm.jump}

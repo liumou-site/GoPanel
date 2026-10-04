@@ -34,6 +34,9 @@ func applyAccessGuards(cfg *config.Config) error {
 	// 文件管理缺省边界 = 面板工作目录（见 service/file/root.go），
 	// 这里只注入配置文件显式指定的根目录
 	filesvc.Configure(cfg.FileManager.Root)
+	// 商店应用安装持久化目录为强制白名单：无论主根如何收窄（如指向系统级
+	// 中间件配置目录），应用市场「跳转文件管理」始终可达，无需显式配置
+	filesvc.SetExtraRoots(filepath.Join(`data`, `store`))
 	filesvc.ProtectFile(protected)
 	return nil
 }

@@ -116,6 +116,21 @@ func isProtectedInside(abs string) bool {
 	return strings.HasPrefix(base, resolved+string(filepath.Separator))
 }
 
+// lexicallyWithin 词法前缀检查：abs 是否落在 root 之内（含等于 root）。
+// 不解析符号链接，供多白名单目录的快速归属判断。
+func lexicallyWithin(root, abs string) bool {
+	base := filepath.Clean(root)
+	target := filepath.Clean(abs)
+	if samePath(target, base) {
+		return true
+	}
+	prefix := base + string(filepath.Separator)
+	if base == string(filepath.Separator) {
+		prefix = string(filepath.Separator)
+	}
+	return strings.HasPrefix(target, prefix)
+}
+
 // withinRoot 符号链接边界二次校验：目标真实路径必须仍落在根目录内。
 // root 与目标分别解析符号链接后比较前缀，两侧口径一致。
 func withinRoot(root, abs string) (string, error) {

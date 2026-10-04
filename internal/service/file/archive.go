@@ -27,18 +27,18 @@ func (s *Service) Compress(p filedata.CompressParams) (*filedata.TargetResult, e
 	if !filedata.IsSupportedArchive(format) {
 		return nil, fmt.Errorf(`不支持的压缩格式: %s`, p.Format)
 	}
-	targetRel := filedata.CleanRel(p.Target)
+	targetRel := filedata.NormalizePath(p.Target)
 	if _, err := s.Resolve(targetRel); err != nil {
 		return nil, err
 	}
-	archiveRel := filedata.JoinRel(targetRel, ensureArchiveExt(strings.TrimSpace(p.Name), format))
+	archiveRel := filedata.JoinPath(targetRel, ensureArchiveExt(strings.TrimSpace(p.Name), format))
 	archiveAbs, err := s.ResolveForWrite(archiveRel)
 	if err != nil {
 		return nil, err
 	}
 	sources := make([]archiveSource, 0, len(p.Paths))
 	for _, item := range p.Paths {
-		rel := filedata.CleanRel(item)
+		rel := filedata.NormalizePath(item)
 		if rel == `` {
 			return nil, fmt.Errorf(`不允许压缩根目录`)
 		}

@@ -41,6 +41,8 @@ export interface FileDirView {
   name: string;
   /** 下行数据：文件管理根目录 */
   root: string;
+  /** 下行数据：全部白名单目录（主根 + 附加；主根内路径为相对形态，附加目录内为绝对形态） */
+  roots?: FileRootEntry[];
   /** 下行数据：条目总数 */
   total: number;
   /** 下行数据：目录数 */
@@ -77,6 +79,14 @@ export interface FileContentView {
   encoding: string;
 }
 
+/** 白名单目录条目（主根与附加白名单目录，路径栏切换数据源） */
+export interface FileRootEntry {
+  /** 目录绝对路径（主根在前） */
+  path: string;
+  /** 展示名（目录名） */
+  name: string;
+}
+
 /** 文件管理根目录信息 */
 export interface FileRootInfo {
   /** 下行数据：根目录路径 */
@@ -85,6 +95,8 @@ export interface FileRootInfo {
   name: string;
   /** 下行数据：是否只读 */
   readonly: boolean;
+  /** 下行数据：全部白名单目录（主根 + 附加，如商店应用持久化目录） */
+  roots?: FileRootEntry[];
 }
 
 /** 容量统计结果 */
