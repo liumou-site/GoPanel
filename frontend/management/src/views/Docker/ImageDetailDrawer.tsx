@@ -1,7 +1,7 @@
 /** 镜像详情抽屉：标识 / 配置 / 暴露端口 / 声明的卷 / 环境变量 */
-import { Descriptions, Drawer, Empty, Space, Table, Tag, Typography } from "antd";
+import { Descriptions, Drawer, Empty, Space, Table, Typography } from "antd";
 import type { DockerImageDetail } from "@/types/docker/detail";
-import { detailTime, formatBytes } from "./detailShared";
+import { StringList, detailTime, formatBytes } from "./detailShared";
 
 const { Text } = Typography;
 
@@ -99,7 +99,10 @@ export default function ImageDetailDrawer({
           <div>
             <h4>环境变量（{detail.env.length}）</h4>
             {detail.env.length === 0 ? (
-              <Empty description="无环境变量" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty
+                description="无环境变量"
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+              />
             ) : (
               detail.env.map((item) => (
                 <div key={item}>
@@ -112,7 +115,10 @@ export default function ImageDetailDrawer({
           <div>
             <h4>标签（{detail.labels.length}）</h4>
             {detail.labels.length === 0 ? (
-              <Empty description="无标签" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty
+                description="无标签"
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+              />
             ) : (
               <Table
                 rowKey="k"
@@ -127,40 +133,5 @@ export default function ImageDetailDrawer({
         </Space>
       )}
     </Drawer>
-  );
-}
-
-/** 字符串列表展示（空态友好；copyable 时提供复制；asTag 时用 Tag 呈现） */
-function StringList(props: {
-  title: string;
-  items: string[];
-  empty: string;
-  copyable?: boolean;
-  asTag?: boolean;
-}) {
-  const { title, items, empty, copyable, asTag } = props;
-  return (
-    <div>
-      <h4>
-        {title}（{items.length}）
-      </h4>
-      {items.length === 0 ? (
-        <Empty description={empty} image={Empty.PRESENTED_IMAGE_SIMPLE} />
-      ) : (
-        items.map((item) =>
-          asTag ? (
-            <Tag key={item} style={{ marginBottom: 4 }}>
-              {item}
-            </Tag>
-          ) : (
-            <div key={item}>
-              <Text code copyable={copyable}>
-                {item}
-              </Text>
-            </div>
-          ),
-        )
-      )}
-    </div>
   );
 }

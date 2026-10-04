@@ -4,6 +4,8 @@ import { request, requestBlobWithHeaders } from "@/api/client";
 import type {
   DockerContainerDetail,
   DockerImageDetail,
+  DockerNetworkDetail,
+  DockerVolumeDetail,
 } from "@/types/docker/detail";
 import type {
   DockerLogQuery,
@@ -194,6 +196,24 @@ export function getDockerVolumes() {
   return request<DockerVolumeItem[]>({
     url: "/manager/docker/volumes",
     method: "GET",
+  });
+}
+
+/** 网络详情（列表点击名称后展开详情抽屉） */
+export function getDockerNetworkDetail(id: string) {
+  return request<DockerNetworkDetail>({
+    url: "/manager/docker/network_detail",
+    method: "GET",
+    params: { id },
+  });
+}
+
+/** 卷详情（列表点击名称后展开详情抽屉） */
+export function getDockerVolumeDetail(name: string) {
+  return request<DockerVolumeDetail>({
+    url: "/manager/docker/volume_detail",
+    method: "GET",
+    params: { name },
   });
 }
 
