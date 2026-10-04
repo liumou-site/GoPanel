@@ -7,10 +7,13 @@ import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import {
   dockerContainerAction,
   exportDockerContainer,
+  getDockerContainerDetail,
   getDockerContainers,
   type DockerExportResult,
 } from "@/api/docker";
+import type { DockerContainerDetail } from "@/types/docker/detail";
 import type { DockerContainerItem } from "@/types/docker/response";
+import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import ContainersToolbar from "./ContainersToolbar";
 import { ContainersColumns } from "./ContainersColumns";
 import ContainerExportModal from "./ContainerExportModal";
@@ -26,6 +29,10 @@ export default function ContainersTab() {
   const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
   const [selectedIds, setSelectedIds] = useState<React.Key[]>([]);
+  // 容器详情抽屉（ISSUE #11）：点击名称按需 inspect 单个容器
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detail, setDetail] = useState<DockerContainerDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   // 导出预览（ISSUE #214）：先取回内容在弹窗里展示，复制 / 下载都由弹窗承接
   const [exportTarget, setExportTarget] = useState<DockerContainerItem | null>(
     null,
@@ -129,10 +136,26 @@ export default function ContainersTab() {
     setLogOpen(true);
   };
 
+  /** 打开容器详情抽屉（失败时保留弹窗并提示原因） */
+  const showDetail = async (r: DockerContainerItem) => {
+    setDetailOpen(true);
+    setDetail(null);
+    setDetailLoading(true);
+    try {
+      setDetail(await getDockerContainerDetail(r.id));
+    } catch (err) {
+      message.error(reportError(err, "加载容器详情失败"));
+      setDetailOpen(false);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const columns = ContainersColumns({
     onAction: act,
     onLogs: showLogs,
     onExport: exportOne,
+    onView: showDetail,
   });
   return (
     <div>
@@ -199,6 +222,13 @@ export default function ContainersTab() {
       >
         <DockerLogViewer type="container" target={logId} title={logName} />
       </Modal>
+      {/* 容器详情抽屉（ISSUE #11：列表点击名称展开） */}
+      <ContainerDetailDrawer
+        open={detailOpen}
+        detail={detail}
+        loading={detailLoading}
+        onClose={() => setDetailOpen(false)}
+      />
       {/* 导出预览弹窗：内容只读预览 + 一键复制 + 下载（ISSUE #214） */}
       <ContainerExportModal
         name={exportTarget?.name ?? ""}

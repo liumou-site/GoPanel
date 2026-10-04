@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { createDockerLogTicket } from "@/api/docker";
-import type { DockerLogFrame, DockerLogQuery } from "@/types/docker/response";
+import type { DockerLogFrame, DockerLogQuery } from "@/types/docker/logs";
 
 /** 本地保留的最大行数（超出丢弃最早的行） */
 const MAX_LINES = 5000;

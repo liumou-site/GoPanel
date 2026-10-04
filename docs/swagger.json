@@ -5105,6 +5105,35 @@
                 }
             }
         },
+        "/manager/docker/container_detail": {
+            "get": {
+                "description": "返回指定容器的运行态与配置明细（状态、镜像、端口、挂载、网络、环境变量等）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "容器详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/container_action": {
             "post": {
                 "description": "对容器执行 start/stop/restart/pause/unpause/remove 操作",
@@ -5435,6 +5464,35 @@
                         "schema": {
                             "$ref": "#/definitions/docker.CleanRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/image_detail": {
+            "get": {
+                "description": "返回指定镜像的配置明细（标签、摘要、大小、架构、环境变量、暴露端口等）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "镜像详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像ID或标签",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
                     }
                 ],
                 "responses": {

@@ -20,9 +20,10 @@ import {
 import type { DockerContainerStat } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
 import DockerLogViewer from "./DockerLogViewer";
-
-const stateColor = (state: string) =>
-  state === "running" ? "green" : state === "exited" ? "default" : "orange";
+import ContainerDetailDrawer from "./ContainerDetailDrawer";
+import { stateColor } from "./detailShared";
+import type { DockerContainerDetail } from "@/types/docker/detail";
+import { getDockerContainerDetail } from "@/api/docker";
 
 /** 渲染资源使用率（保留两位小数） */
 function usageCell(stat?: DockerContainerStat) {
@@ -47,6 +48,10 @@ export default function ComposeContainers({ project }: Props) {
   const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
   const [connecting, setConnecting] = useState("");
+  // 容器详情抽屉（ISSUE #11）：编排容器列表点击名称同样可查详情
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detail, setDetail] = useState<DockerContainerDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!project) return;
@@ -101,14 +106,32 @@ export default function ComposeContainers({ project }: Props) {
     }
   };
 
+  /** 打开容器详情抽屉（失败时关闭并提示原因） */
+  const showDetail = async (r: DockerComposeContainer) => {
+    setDetailOpen(true);
+    setDetail(null);
+    setDetailLoading(true);
+    try {
+      setDetail(await getDockerContainerDetail(r.id || r.name));
+    } catch (e) {
+      message.error(reportError(e, "加载容器详情失败"));
+      setDetailOpen(false);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const columns: ColumnsType<DockerComposeContainer> = [
     {
       title: "名称",
       dataIndex: "name",
       key: "name",
+      // 名称改为可点链接：点击直接打开容器详情（ISSUE #11）
       render: (v: string, r) => (
         <div>
-          <div>{v}</div>
+          <Button type="link" size="small" onClick={() => showDetail(r)}>
+            {v}
+          </Button>
           {r.service && (
             <div style={{ fontSize: 12, color: "var(--text-2)" }}>
               服务：{r.service}
@@ -189,6 +212,13 @@ export default function ComposeContainers({ project }: Props) {
       >
         <DockerLogViewer type="container" target={logId} title={logName} />
       </Modal>
+      {/* 容器详情抽屉（ISSUE #11：编排容器点击名称展开） */}
+      <ContainerDetailDrawer
+        open={detailOpen}
+        detail={detail}
+        loading={detailLoading}
+        onClose={() => setDetailOpen(false)}
+      />
     </div>
   );
 }

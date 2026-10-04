@@ -2,15 +2,21 @@
 
 import { request, requestBlobWithHeaders } from "@/api/client";
 import type {
+  DockerContainerDetail,
+  DockerImageDetail,
+} from "@/types/docker/detail";
+import type {
+  DockerLogQuery,
+  DockerLogStreamTicket,
+  DockerLogsResult,
+} from "@/types/docker/logs";
+import type {
   DockerContainerItem,
   DockerContainerStat,
   DockerDaemonConfig,
   DockerDaemonRestartResult,
   DockerImageImportResult,
   DockerImageItem,
-  DockerLogQuery,
-  DockerLogStreamTicket,
-  DockerLogsResult,
   DockerNetworkItem,
   DockerSystemInfo,
   DockerTerminalTicket,
@@ -103,6 +109,24 @@ export function getDockerContainers(params: {
     url: "/manager/docker/containers",
     method: "GET",
     params,
+  });
+}
+
+/** 容器详情（列表点击名称后展开详情抽屉） */
+export function getDockerContainerDetail(id: string) {
+  return request<DockerContainerDetail>({
+    url: "/manager/docker/container_detail",
+    method: "GET",
+    params: { id },
+  });
+}
+
+/** 镜像详情（列表点击标签后展开详情抽屉） */
+export function getDockerImageDetail(id: string) {
+  return request<DockerImageDetail>({
+    url: "/manager/docker/image_detail",
+    method: "GET",
+    params: { id },
   });
 }
 
