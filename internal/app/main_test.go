@@ -42,3 +42,56 @@ func TestParseArgs(t *testing.T) {
 		})
 	}
 }
+
+// 裸词子命令（不带横线）必须与 -xxx 形式等价。
+//
+// 回归背景：`gopanel uninstall` 曾因裸词没有 `=` 而落进「未找到等号」分支
+// 被静默忽略，进程继续走完整启动流程（连库 + 迁移 + 监听端口），
+// 最终报出与卸载毫无关系的 `bind: address already in use`。
+// 这组用例锁死「裸词子命令必须被识别」这一行为。
+func TestParseArgsBareSubcommands(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want cliOptions
+	}{
+		{"uninstall", []string{"uninstall"}, cliOptions{uninstall: true}},
+		{"install", []string{"install"}, cliOptions{install: true}},
+		{"status", []string{"status"}, cliOptions{serviceAct: "status"}},
+		{"start", []string{"start"}, cliOptions{serviceAct: "start"}},
+		{"stop", []string{"stop"}, cliOptions{serviceAct: "stop"}},
+		{"restart", []string{"restart"}, cliOptions{serviceAct: "restart"}},
+		{"service status", []string{"service", "status"}, cliOptions{serviceAct: "status"}},
+		{"version", []string{"version"}, cliOptions{version: true}},
+		{"upgrade", []string{"upgrade"}, cliOptions{upgradeSet: true}},
+		{"entry", []string{"entry"}, cliOptions{entry: true}},
+		{"reset-entry", []string{"reset-entry"}, cliOptions{reset: true}},
+		{"reset-password", []string{"reset-password"}, cliOptions{resetPW: true}},
+		{"-service 缺动作名标记非法", []string{"-service"}, cliOptions{serviceInvalid: true}},
+		{"裸词 service 缺动作名同样标记非法", []string{"service"}, cliOptions{serviceInvalid: true}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := parseArgs(c.args); got != c.want {
+				t.Fatalf("parseArgs(%q) = %+v, want %+v", c.args, got, c.want)
+			}
+		})
+	}
+}
+
+// 服务管理命令一旦被识别，run() 必须在配置加载与数据库初始化之前返回：
+// 卸载时面板往往正在运行（端口被占），若顺序颠倒就会以
+// `bind: address already in use` 失败而根本走不到卸载逻辑。
+func TestServiceCommandRecognizedBeforeStartup(t *testing.T) {
+	for _, args := range [][]string{
+		{"uninstall"},
+		{"-uninstall"},
+		{"status"},
+		{"-service", "restart"},
+	} {
+		opts := parseArgs(args)
+		if !(opts.install || opts.uninstall || opts.serviceAct != "" || opts.serviceInvalid) {
+			t.Fatalf("parseArgs(%q) 未命中服务管理分支: %+v", args, opts)
+		}
+	}
+}

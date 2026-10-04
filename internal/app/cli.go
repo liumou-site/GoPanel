@@ -27,14 +27,50 @@ type cliOptions struct {
 	install      bool   // 注册 systemd 服务并启动（-install，基于 glsm）
 	uninstall    bool   // 卸载 systemd 服务（-uninstall）
 	serviceAct   string // 服务操作 status/start/stop/restart（-service <action>）
-	upgrade      string // 更新检查 / 升级（-upgrade[=check|cancel]，见 upgrade.go）
-	upgradeSet   bool   // 是否显式出现 -upgrade（区分「未用」与「裸 -upgrade」）
+	// serviceInvalid -service 缺少操作名：必须报错退出，
+	// 静默忽略会让本命令退化成「启动服务」（默认行为），与调用方预期完全相反
+	serviceInvalid bool
+	upgrade        string // 更新检查 / 升级（-upgrade[=check|cancel]，见 upgrade.go）
+	upgradeSet     bool   // 是否显式出现 -upgrade（区分「未用」与「裸 -upgrade」）
+}
+
+// bareSubcommands 裸词子命令 → 与 -xxx 形式等价的解析动作。
+//
+// 存在的意义：运维习惯写子命令风格（`gopanel uninstall`、`gopanel status`），
+// 而历史实现只认带横线的写法。裸词没有 `=`，会落进 key=value 解析的
+// 「未找到等号」分支被静默忽略——命令等于没执行，进程继续走完整启动流程
+// （连库 + 迁移 + 监听端口），最终报出与「卸载」毫无关系的
+// `bind: address already in use`，排障方向被完全带偏。
+//
+// 只收录「本身就是完整动词」的单词；`help` 在 parseArgs 的 switch 里单列。
+var bareSubcommands = map[string]func(*cliOptions){
+	`version`:        func(o *cliOptions) { o.version = true },
+	`upgrade`:        func(o *cliOptions) { o.upgradeSet = true },
+	`se`:             func(o *cliOptions) { o.entry = true },
+	`entry`:          func(o *cliOptions) { o.entry = true },
+	`sr`:             func(o *cliOptions) { o.reset = true },
+	`reset-entry`:    func(o *cliOptions) { o.reset = true },
+	`rp`:             func(o *cliOptions) { o.resetPW = true },
+	`reset-password`: func(o *cliOptions) { o.resetPW = true },
+	`install`:        func(o *cliOptions) { o.install = true },
+	`uninstall`:      func(o *cliOptions) { o.uninstall = true },
+	`status`:         func(o *cliOptions) { o.serviceAct = `status` },
+	`start`:          func(o *cliOptions) { o.serviceAct = `start` },
+	`stop`:           func(o *cliOptions) { o.serviceAct = `stop` },
+	`restart`:        func(o *cliOptions) { o.serviceAct = `restart` },
 }
 
 // parseArgs 解析命令行参数：接受 -c / -config / -version / -se / -sr / -rp /
-// -install / -uninstall / -service / -upgrade / -h / --help / help，值必须使用 `=` 传入
-// （-service 例外：取下一个参数作为操作名）；其余参数（裸 -c config.yaml、
-// -p 12395、webcore 遗留参数等）一律忽略，避免未知 flag 让容器启动直接失败。
+// -install / -uninstall / -service / -upgrade / -h / --help / help，
+// 同时接受等价的裸词子命令（uninstall / status / restart / version / upgrade 等，
+// 见 bareSubcommands）；带值的选项值必须使用 `=` 传入
+// （-service 与裸词 service 例外：取下一个参数作为操作名）；
+// 其余参数（裸 -c config.yaml、-p 12395、webcore 遗留参数等）一律忽略，
+// 避免未知 flag 让容器启动直接失败。
+//
+// 未知裸词（如拼错的 `unintall`）会明确提示而不是静默丢弃：
+// 静默忽略会让「卸载」这类命令退化成启动服务，退出码仍是 0，
+// 调用方无从察觉自己没有卸载。
 func parseArgs(args []string) cliOptions {
 	var opts cliOptions
 	for i := 0; i < len(args); i++ {
@@ -69,11 +105,15 @@ func parseArgs(args []string) cliOptions {
 			// 卸载 systemd 服务（停止 + 禁用 + 删除 unit）
 			opts.uninstall = true
 			continue
-		case "-service", "--service":
-			// 服务操作：-service status|start|stop|restart（取下一个参数）
+		case "-service", "--service", "service":
+			// 服务操作：status|start|stop|restart（取下一个参数）
+			// 缺参数时标记 serviceInvalid：不能默默继续启动流程
 			if i+1 < len(args) {
 				i++
 				opts.serviceAct = strings.TrimSpace(args[i])
+			}
+			if opts.serviceAct == "" {
+				opts.serviceInvalid = true
 			}
 			continue
 		case "-upgrade", "--upgrade":
@@ -81,11 +121,23 @@ func parseArgs(args []string) cliOptions {
 			opts.upgradeSet = true
 			continue
 		}
+		// 裸词子命令：与 -xxx 等价（uninstall / status / restart / version…）
+		if apply, ok := bareSubcommands[raw]; ok {
+			apply(&opts)
+			continue
+		}
 		// 统一去掉前缀横线后按 key=value 解析
 		name := strings.TrimPrefix(strings.TrimPrefix(raw, "-"), "-")
 		key, value, found := strings.Cut(name, "=")
 		if !found {
-			// 空格分隔写法（裸 -c config.yaml / -p 12395 等）不参与解析
+			// 空格分隔写法（裸 -c config.yaml / -p 12395 等）不参与解析。
+			// 无横线的裸词若「看起来像命令」则必须提示：静默丢弃会让
+			// `unintall`（拼错的 uninstall）退化成按默认方式启动服务，退出码仍是 0。
+			// 含数字 / 点 / 斜杠的裸词按历史值处理（-p 12395、-host 0.0.0.0、
+			// 目录路径等），只静默忽略，避免容器启动被无谓告警刷屏。
+			if looksLikeCommand(raw) {
+				fmt.Fprintf(os.Stderr, "无法识别的命令或参数: %s（提示: 子命令支持 install / uninstall / status / start / stop / restart / version / upgrade / help；带值选项请用 -key=value）\n", raw)
+			}
 			continue
 		}
 		switch key {
@@ -217,6 +269,24 @@ func anchorSQLitePath(cfg *config.Config) {
 		return
 	}
 	cfg.DB.Database = filepath.Join(dir, path)
+}
+
+// looksLikeCommand 判断一个无横线裸词是否「像一条命令 / 选项名」：
+// 只含字母与内部横线（uninstall、reset-entry）。
+// 含数字、点、斜杠、等号的一律按历史遗留值看待（12395、0.0.0.0、/opt/gopanel），
+// 静默忽略即可——容器里这类参数很常见，不该为它们刷告警。
+func looksLikeCommand(token string) bool {
+	if token == "" || strings.HasPrefix(token, "-") {
+		return false
+	}
+	for _, r := range token {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '-':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // firstEnv 返回第一个非空环境变量的值。

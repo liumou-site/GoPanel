@@ -7,12 +7,16 @@
 //	gopanel -config x.toml              # 同上（长参数形式）
 //	gopanel -version                    # 输出版本
 //	gopanel -upgrade                    # 检查更新并下载升级包（重启后生效）
+//	gopanel uninstall                   # 卸载系统服务（等价 -uninstall，子命令写法）
 //
 // 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
 //   - 环境变量优先：GOPANEL_CONFIG 优先于命令行参数；GOPANEL_VERSION=1/true 等价于 -version。
 //   - 命令行只接受 -c / -config / -version：值必须用 `=` 传入（如 `-c=/etc/gopanel/config.toml`）。
 //     空格分隔写法（裸 `-c config/config.yaml` / `-p 12395` 等）会被忽略，
 //     参数值随环境变量、配置文件与内置默认值决定，不会因未知 flag 直接退出。
+//   - 服务管理类命令支持省略横线的子命令写法（`gopanel uninstall`、`gopanel status`），
+//     与 `-uninstall` / `-service status` 等价；无法识别的裸词会明确提示，
+//     不会静默退化成「按默认方式启动服务」。
 //   - 帮助信息仍可用：-h / --help / help。
 //
 // 本文件是启动编排的唯一实现（run / args / selfcheck 同包）。
@@ -141,9 +145,12 @@ func run() int {
 	}
 
 	// ---------- 4.3 系统服务管理（-install / -uninstall / -service，基于 glsm） ----------
-	// 注册/卸载/启停 gopanel.service：不读配置、不连数据库、不初始化日志，
-	// 在任何环境都能给出明确结果（非 Linux root 时明确报错）
-	if opts.install || opts.uninstall || opts.serviceAct != "" {
+	// 注册/卸载/启停 gopanel.service：不读配置、不连数据库、不初始化主日志，
+	// 在任何环境都能给出明确结果（非 Linux root 时明确报错）。
+	// 位置同样关键：排在 logger.Init 与配置加载之前——配置损坏、数据库不可达、
+	// 端口已被占用时恰恰最需要卸载/启停能力，不能被启动链路的前置条件绑死。
+	// 每一步的结构化日志由 service.log 承接（主 logger 此刻尚未就绪）。
+	if opts.install || opts.uninstall || opts.serviceAct != "" || opts.serviceInvalid {
 		return runServiceCommand(opts)
 	}
 

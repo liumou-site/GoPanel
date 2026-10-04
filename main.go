@@ -13,6 +13,9 @@
 //   - 命令行只接受 -c / -config / -version：值必须用 `=` 传入（如 `-c=config/config.toml`）。
 //     旧编排里的裸 `-c config/config.yaml` / `-p 12395` 等空格分隔写法会被忽略，
 //     参数值随环境变量、配置文件与内置默认值决定，不会因未知 flag 直接退出容器。
+//   - 服务管理类命令支持省略横线的子命令写法（`gopanel uninstall`、`gopanel status`），
+//     与 `-uninstall` / `-service status` 等价；无法识别的裸词会明确提示，
+//     不会静默退化成「按默认方式启动服务」。
 //   - 帮助信息仍可用：-h / --help / help。
 //
 // 本文件只做两件事：解析入口参数、把前端 SPA 交给 internal/app 启动编排。

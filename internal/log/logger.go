@@ -90,6 +90,7 @@ func Init() {
 	ResetUpgrade()     // upgrade.log 追加语义：仅丢弃旧句柄，重开时仍指向同路径新写入器
 	ResetInstall()     // install.log 追加语义：同 upgrade.log
 	ResetSSHGuardian() // ssh-guardian.log 追加语义：同 upgrade.log
+	ResetService()     // service.log 追加语义：同 upgrade.log
 	lastMode = parseOutput(os.Getenv(EnvLogOutput))
 	Logger = newLogger(lastMode)
 	zap.ReplaceGlobals(Logger)
@@ -109,12 +110,13 @@ func SetOutput(mode string) {
 }
 
 // Reload 按「当前输出模式 + 日志目录 + 文件上限」重建全部输出：
-// 主日志重建、专用日志（db-init / upgrade / install）重开。配置文件加载后调用。
+// 主日志重建、专用日志（db-init / upgrade / install / service）重开。配置文件加载后调用。
 func Reload() {
 	ResetDBInit()
 	ResetUpgrade()
 	ResetInstall()
 	ResetSSHGuardian()
+	ResetService()
 	// 目录变化后主文件路径可能变化：先关旧目标再重建主 logger
 	if rotatingFile != nil {
 		closeFileWriterTarget(rotatingFile.Path())
