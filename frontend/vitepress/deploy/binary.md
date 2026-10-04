@@ -1,6 +1,7 @@
 # 一键脚本安装（二进制）
 
-适合没有 Docker、希望用 systemd 常驻的服务器。
+面板唯一推荐的生产安装方式：下载单一可执行文件，自动注册 systemd 服务，
+开机自启、常驻运行，开箱即用。
 
 脚本负责：**判断 CPU 架构 → 拼接 Release 压缩包下载链接 → 下载并 SHA256 校验 → 解压安装 → 生成默认配置（sqlite） → 创建 `/usr/bin/gopanel` 命令软链**；
 `-install` 时调用主程序内置的 glsm v2 注册 systemd 服务（unit 写入 `/etc/systemd/system/gopanel.service` 并 `enable --now`），
