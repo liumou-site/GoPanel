@@ -121,3 +121,24 @@ func (r *BindRepo) CountByProxyIds(proxyIDs []uint) (map[uint]int64, error) {
 	}
 	return result, nil
 }
+
+// ListByUpstreamIds 批量查询绑定到指定上游的反向代理（上游 → 站点反查，
+// 已安装应用展示代理访问地址用）。
+func (r *BindRepo) ListByUpstreamIds(upstreamIDs []uint) (map[uint][]*proxydata.UpstreamBind, error) {
+	result := map[uint][]*proxydata.UpstreamBind{}
+	if len(upstreamIDs) == 0 {
+		return result, nil
+	}
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*proxydata.UpstreamBind{}
+	if err := dbx.Where(`upstream_id IN ?`, upstreamIDs).Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.UpstreamId] = append(result[row.UpstreamId], row)
+	}
+	return result, nil
+}

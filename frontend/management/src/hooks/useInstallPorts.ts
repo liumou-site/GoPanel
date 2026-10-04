@@ -21,6 +21,7 @@ export function useInstallPorts() {
         protocol: p.protocol || "tcp",
         type: p.type || "tcp",
         openFirewall: true,
+        createUpstream: false,
         fromSpec: true,
       })),
     );
@@ -34,6 +35,7 @@ export function useInstallPorts() {
         host: r.host.trim(),
         protocol: r.protocol.trim() || "tcp",
         open_firewall: r.openFirewall,
+        create_upstream: r.createUpstream,
       }));
   }, [portRows]);
 

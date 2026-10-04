@@ -11,11 +11,12 @@ type QueryRequest struct {
 	Online   *string `json:"online" form:"online"`     // 是否在线
 
 	// 扩展查询字段
-	IDs      []uint `json:"-" form:"-"`                 // 批量主键查询（避免逐条查询）
-	LikeName string `json:"like_name" form:"like_name"` // 名称模糊匹配
-	LikeNode string `json:"like_node" form:"like_node"` // 后端节点地址/名称模糊匹配
-	Page     int    `json:"page" form:"page"`           // 页
-	Size     int    `json:"size" form:"size"`           // 大小
+	IDs      []uint  `json:"-" form:"-"`                 // 批量主键查询（避免逐条查询）
+	AppIdent *string `json:"-" form:"-"`                 // 来源应用标识（商店应用自动创建的上游）
+	LikeName string  `json:"like_name" form:"like_name"` // 名称模糊匹配
+	LikeNode string  `json:"like_node" form:"like_node"` // 后端节点地址/名称模糊匹配
+	Page     int     `json:"page" form:"page"`           // 页
+	Size     int     `json:"size" form:"size"`           // 大小
 }
 
 // Normalize 规范化分页参数（size<0 表示不分页）

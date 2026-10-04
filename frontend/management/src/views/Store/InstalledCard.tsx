@@ -100,6 +100,21 @@ export default function InstalledCard({
       </div>
       <div className="store-installed-chips">
         {item.version ? <Tag>版本：{`v${item.version}`}</Tag> : null}
+        {(item.proxy_urls || []).slice(0, 2).map((url) => (
+          <a
+            key={url}
+            className="store-port-link"
+            href={url}
+            target="_blank"
+            rel="noreferrer noopener"
+            title={`通过反向代理打开 ${url}`}
+          >
+            {/* 域名访问（反向代理绑定）：https 绿 / http 蓝 */}
+            <Tag color={url.startsWith("https://") ? "green" : "blue"}>
+              {url.replace(/^https?:\/\//, "")}
+            </Tag>
+          </a>
+        ))}
         {ports.slice(0, 3).map((p) => {
           const url = buildPortAccessURL(accessAddress, p.port, p.type);
           // 非 Web 端口直接展示协议（TCP / UDP），Web 端口统一显示「端口：X」并被链接包裹

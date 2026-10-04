@@ -32,7 +32,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		return nil, err
 	}
 	// 数据库关联：整次安装只解析一次，保证计划渲染与实际创建的随机账密一致
-	dbRes, err := s.resolveStoreDatabases(spec, req.databaseForms())
+	dbRes, err := s.resolveStoreDatabases(spec, req.Databases)
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +93,9 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	// 数据库类应用（mysql/mariadb/postgresql/redis/valkey）安装成功后自动注册为
 	// 数据库实例（幂等，已存在跳过；失败仅记日志不影响安装结果）
 	maybeRegisterStoreDBInstance(app.Ident, app.Version, plan.Vars)
+	// 用户勾选「添加到上游」的端口自动创建上游资产并关联应用（幂等，已存在跳过；
+	// 失败仅记日志不影响安装结果），反向代理即可直接绑定该应用后端
+	s.ensureAppUpstreams(app.Ident, req.Ports, plan.Vars)
 	logger.Info(`商店应用安装完成`, zap.String(`ident`, app.Ident), zap.String(`version`, app.Version))
 	return result, nil
 }

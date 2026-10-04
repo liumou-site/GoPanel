@@ -74,6 +74,9 @@ type InstalledView struct {
 	Upgradable bool       `json:"upgradable"` // 商店版本是否新于已安装版本
 	RunState   string     `json:"run_state"`  // 容器运行状态：running / starting / unhealthy / stopped / missing / unknown
 	Ports      []PortView `json:"ports"`      // 已发布宿主端口（升序去重，含访问类型）
+	// ProxyURLs 反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，
+	// SSL 启用为 https；与端口直连访问方式并存）
+	ProxyURLs []string `json:"proxy_urls"`
 }
 
 // NewInstalledView 由实体构建已安装记录视图。

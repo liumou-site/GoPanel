@@ -31,6 +31,7 @@ type Upstream struct {
 	Remark      string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                 // 备注
 	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                       // 创建时间（Unix 秒）
 	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                       // 更新时间（Unix 秒）
+	AppIdent    string `gorm:"column:app_ident;size:120;index" json:"app_ident" xml:"app_ident"`  // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
 }
 
 // TableName 表名

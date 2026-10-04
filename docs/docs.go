@@ -12998,6 +12998,13 @@ const docTemplate = `{
                         "$ref": "#/definitions/store.PortView"
                     }
                 },
+                "proxy_urls": {
+                    "description": "ProxyURLs 反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，\nSSL 启用为 https；与端口直连访问方式并存）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "repo_key": {
                     "description": "所属仓库键",
                     "type": "string"
@@ -13158,6 +13165,10 @@ const docTemplate = `{
         "upstream.Upstream": {
             "type": "object",
             "properties": {
+                "app_ident": {
+                    "description": "来源应用标识（商店应用端口自动创建时写入；空=手工创建）",
+                    "type": "string"
+                },
                 "created": {
                     "description": "创建时间（Unix 秒）",
                     "type": "integer"

@@ -277,7 +277,8 @@ export interface StoreInstalledItem {
     | "unknown"
     | string;
   /** 下行数据：已发布的宿主端口（升序去重，含访问类型） */
-  ports?: StoreInstalledPort[];
+  ports?: StoreInstalledPort[]; /** 下行数据：反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，SSL 启用为 https） */
+  proxy_urls: string[];
 }
 
 export type StoreInstalledListResult = ListResult<StoreInstalledItem>;

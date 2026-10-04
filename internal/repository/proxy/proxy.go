@@ -89,6 +89,26 @@ func (r *Repo) List(query *proxydata.QueryRequest) ([]*proxydata.ReverseProxy, i
 	return rows, total, nil
 }
 
+// ListByIDs 按主键批量查询反向代理（已安装应用关联展示用，键为站点 ID）。
+func (r *Repo) ListByIDs(ids []uint) (map[uint]*proxydata.ReverseProxy, error) {
+	result := map[uint]*proxydata.ReverseProxy{}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*proxydata.ReverseProxy{}
+	if err := dbx.Where(`id IN ?`, ids).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.Id] = row
+	}
+	return result, nil
+}
+
 // Count 按查询条件统计。
 func (r *Repo) Count(query *proxydata.QueryRequest) (int64, error) {
 	dbx, err := store.GetDB()

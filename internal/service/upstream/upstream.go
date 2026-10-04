@@ -76,6 +76,12 @@ func (s *Service) List(req *upstreamdata.QueryRequest) ([]ListItem, int64, error
 	return result, total, nil
 }
 
+// CountByName 按名称统计上游是否存在（自动创建幂等判断用）。
+func (s *Service) CountByName(name string) (bool, error) {
+	total, err := s.up.Count(&upstreamdata.QueryRequest{Name: &name})
+	return total > 0, err
+}
+
 // ListEnabled 返回所有启用的上游及其节点（下拉选择用），不分页。
 func (s *Service) ListEnabled() ([]WithNodes, error) {
 	statusEnabled := `enabled`

@@ -47,21 +47,10 @@ type StoreInstallPlan struct {
 // HOST 支持 ${VAR} 安装参数占位（如 ${HTTP_PORT}），实际取 .env 变量值放行；
 // Protocol 为 tcp / udp（空 = tcp）。
 type StoreApplyPort struct {
-	Host         string `json:"host"`          // 宿主机端口（支持 ${VAR}，如 ${HTTP_PORT}）
-	Protocol     string `json:"protocol"`      // 协议（tcp / udp，空 = tcp）
-	OpenFirewall bool   `json:"open_firewall"` // 是否同步在系统防火墙放行该端口
-}
-
-// databaseForms 返回请求提交的数据库关联条目：多组写法优先，
-// 单组旧字段视为第 0 组的输入（两种写法同传时以多组为准）
-func (r *StoreApplyRequest) databaseForms() []StoreApplyDatabase {
-	if len(r.Databases) > 0 {
-		return r.Databases
-	}
-	if r.Database != nil {
-		return []StoreApplyDatabase{*r.Database}
-	}
-	return nil
+	Host           string `json:"host"`            // 宿主机端口（支持 ${VAR}，如 ${HTTP_PORT}）
+	Protocol       string `json:"protocol"`        // 协议（tcp / udp，空 = tcp）
+	OpenFirewall   bool   `json:"open_firewall"`   // 是否同步在系统防火墙放行该端口
+	CreateUpstream bool   `json:"create_upstream"` // 是否自动创建上游资产并关联应用（勾选后反向代理可直接绑定该后端）
 }
 
 // StoreApplyRequest 安装/升级请求（由 handler 组装，避免 service 依赖 HTTP 层）
@@ -76,8 +65,6 @@ type StoreApplyRequest struct {
 	ComposeOverride string
 	// Databases 数据库关联信息（按声明组下标对应，见 StoreApplyDatabase.Index）
 	Databases []StoreApplyDatabase
-	// Database 单组写法的关联信息（兼容保留：Databases 为空时视为第 0 组的输入）
-	Database *StoreApplyDatabase
 	// CustomOptions 用户标记为「自定义取值」的参数键（select 类型脱离枚举自由输入，如自定义版本标签 5.7）
 	CustomOptions []string
 	// ExtraEnv 用户追加的自定义环境变量（并入 .env 与编排 environment）

@@ -75,7 +75,7 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 		if err := CheckStoreRequired(spec, tc.req.Values, storeCustomSet(tc.req.CustomOptions)); err != nil {
 			return err
 		}
-		dbRes, err := s.resolveStoreDatabases(spec, tc.req.databaseForms())
+		dbRes, err := s.resolveStoreDatabases(spec, tc.req.Databases)
 		if err != nil {
 			return err
 		}

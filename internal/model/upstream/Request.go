@@ -14,6 +14,7 @@ type SaveInput struct {
 	HealthPath  string `json:"health_path"`  // 健康检查路径
 	Status      string `json:"status"`       // 状态（enabled/disabled）
 	Remark      string `json:"remark"`       // 备注
+	AppIdent    string `json:"app_ident"`    // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
 	Nodes       []Node `json:"nodes"`        // 后端节点列表
 }
 
@@ -23,6 +24,6 @@ func (in *SaveInput) ToUpstream() *Upstream {
 		Name: in.Name, Protocol: in.Protocol, Weight: in.Weight,
 		MaxFails: in.MaxFails, FailTimeout: in.FailTimeout,
 		HealthCheck: in.HealthCheck, HealthPath: in.HealthPath,
-		Status: in.Status, Remark: in.Remark,
+		Status: in.Status, Remark: in.Remark, AppIdent: in.AppIdent,
 	}
 }

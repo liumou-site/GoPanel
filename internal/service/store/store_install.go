@@ -20,7 +20,7 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 		return nil, err
 	}
 	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）
-	dbRes, err := s.resolveStoreDatabases(spec, req.databaseForms())
+	dbRes, err := s.resolveStoreDatabases(spec, req.Databases)
 	if err != nil {
 		return nil, err
 	}

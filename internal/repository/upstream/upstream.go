@@ -99,6 +99,19 @@ func (r *UpstreamRepo) List(query *upstreamdata.QueryRequest) ([]*upstreamdata.U
 	return rows, total, nil
 }
 
+// ListByAppIdents 按来源应用标识批量查询上游（已安装应用关联展示用）。
+func (r *UpstreamRepo) ListByAppIdents(idents []string) ([]*upstreamdata.Upstream, int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, 0, err
+	}
+	rows := []*upstreamdata.Upstream{}
+	if err := dbx.Where(`app_ident IN ?`, idents).Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	return rows, int64(len(rows)), nil
+}
+
 // Count 按查询条件统计。
 func (r *UpstreamRepo) Count(query *upstreamdata.QueryRequest) (int64, error) {
 	dbx, err := store.GetDB()
@@ -133,6 +146,9 @@ func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB 
 	}
 	if len(query.IDs) > 0 {
 		db = db.Where(`id IN ?`, query.IDs)
+	}
+	if query.AppIdent != nil && *query.AppIdent != `` {
+		db = db.Where(`app_ident = ?`, *query.AppIdent)
 	}
 	if query.LikeName != `` {
 		db = db.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
