@@ -111,7 +111,8 @@ func buildLoopInfo() (*sshguardlib.Info, error) {
 // 同库 Start 语义），随后按间隔调度 RunOnce，由面板持有生命周期。
 func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{}) {
 	defer close(done)
-	tick(info)
+	failStreak := 0
+	tick(info, &failStreak)
 	appendLoopLog(fmt.Sprintf(`监控循环已启动（间隔 %d 秒，源配置 %s）`, info.Interval, info.Source))
 	ticker := time.NewTicker(time.Duration(info.Interval) * time.Second)
 	defer ticker.Stop()
@@ -121,7 +122,7 @@ func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{})
 			appendLoopLog(`监控循环已停止`)
 			return
 		case <-ticker.C:
-			tick(info)
+			tick(info, &failStreak)
 		}
 	}
 }
@@ -129,14 +130,22 @@ func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{})
 // tick 单次完整监控周期：调用库 RunOnce（备份→检查→恢复）。
 // 周期失败仅记日志（含面板环形缓冲），不中断监控循环；同时累计监控周期数，
 // 周期开始前检出 SSH 异常、结束时已恢复正常则累计一次成功恢复。
-func tick(info *sshguardlib.Info) {
+// failStreak 由调用方维护连续失败计数：首次失败输出完整错误，持续失败时
+// 在消息中带上计数（同一错误逐周期刷屏时仍能看出已持续多久）。
+func tick(info *sshguardlib.Info, failStreak *int) {
 	abnormal := !sshListening(info) // 只读预检（建连即断，无副作用）
 	if err := info.RunOnce(); err != nil {
+		*failStreak++
 		statRecordCheck()
-		appendLoopLog(`监控周期失败: ` + err.Error())
-		logger.SSHGuardianWarn(`SSH 守护监控周期失败`, zap.Error(err))
+		msg := err.Error()
+		if *failStreak > 1 {
+			msg = fmt.Sprintf(`%s（连续第 %d 个周期失败）`, msg, *failStreak)
+		}
+		appendLoopLog(`监控周期失败: ` + msg)
+		logger.SSHGuardianWarn(`SSH 守护监控周期失败`, zap.Int(`连续失败周期数`, *failStreak), zap.Error(err))
 		return
 	}
+	*failStreak = 0
 	statRecordCheck()
 	if abnormal {
 		statRecordRecover()

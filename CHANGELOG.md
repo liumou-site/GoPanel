@@ -1,5 +1,28 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-04（SSH 守护修复——源路径自愈，消除「source path not found: /etc/ssh」周期性报错）
+
+1. 需求：守护监控每周期报「源路径无效: source path not found: /etc/ssh」——
+   面板把配置目录 /etc/ssh 传给上游，上游 v1.5.6 InitConfig 用宽松校验放行，
+   而运行期严格校验要求编译安装四文件布局，/etc/ssh 永远不通过，导致每
+   180 秒失败一次。修改上游 ssh-guardian（v1.5.7）并升级面板依赖。
+
+2. 上游自愈（ssh-guardian v1.5.7）：CheckSourcePath 改为指针接收者并支持
+   四级自愈——合法前缀 → 回退常见安装前缀 → 软链反推（/etc/ssh 软链到
+   <前缀>/etc 的形态反推前缀）→ 配置目录形态自动切换系统默认安装模式；
+   RunOnce 备份阶段重构为 prepareBackup（自愈切换模式后走默认备份分支），
+   applyMode 统一装配 Dst；InitConfig 编译分支改严格自愈校验（根因修复）；
+   Start 守护循环弹性化（周期失败记日志继续，不再退出进程）；
+   CheckSSHListening 去掉每周期固定 3 秒等待（改为重启后按需等待）。
+
+3. 面板适配：升级 gitee.com/liumou_site/ssh-guardian v1.5.6 → v1.5.7，存量
+   配置（source_config=/etc/ssh）无需人工修改即自动恢复；监控循环增加连续
+   失败计数（首次失败输出完整错误，持续失败带「连续第 N 个周期失败」）。
+
+4. 测试：上游新增 model/path_heal_test.go（自愈四级路径 + applyMode），
+   test/path_test.go 重写为密封用例（原用例在装有 /usr/local/openssh 的
+   机器上必然失败）；面板 sshguard 全量测试通过。
+
 ### 2026-10-04（容器 / 编排日志增强——实时追踪 + 时间范围 + 末尾行数，参考 1Panel）
 
 1. 需求：容器与编排日志原本只有一次性 JSON 拉取（固定 tail、无时间范围、无
