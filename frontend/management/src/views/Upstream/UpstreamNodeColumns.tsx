@@ -62,7 +62,6 @@ export function UpstreamNodeColumns(
   options: UpstreamNodeColumnsOptions,
 ): ColumnsType<UpstreamNodeItem> {
   return [
-    { title: "ID", dataIndex: "id", width: 70 },
     { title: "名称", dataIndex: "name", width: 160 },
     {
       title: "地址",

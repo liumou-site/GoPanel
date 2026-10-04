@@ -189,3 +189,7 @@ a {
 .ant-table-wrapper .ant-table-container {
   background: transparent;
 }
+/* 行点击可查看详情的表格（如网站管理），整行给出手型光标 */
+.ant-table-wrapper .row-clickable {
+  cursor: pointer;
+}

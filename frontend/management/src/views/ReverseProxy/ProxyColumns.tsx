@@ -1,7 +1,7 @@
 /** 网站管理列表表格列定义 */
 import { Button, Popconfirm, Space, Switch, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { DeleteOutlined, EditOutlined, EyeOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import type { ProxyItem } from "@/types/manager/network/proxy";
 
 const lbMap: Record<string, string> = {
@@ -19,7 +19,6 @@ export const siteTypeMap: Record<string, { label: string; color: string }> = {
 };
 
 interface ReverseProxyColumnsProps {
-  onView: (record: ProxyItem) => void; /** 查看详情回调（必填） */
   onEdit: (record: ProxyItem) => void; /** 编辑回调（必填） */
   onDelete: (record: ProxyItem) => void; /** 删除回调（必填） */
   onPreview: (record: ProxyItem) => void; /** 配置预览回调（必填） */
@@ -30,14 +29,12 @@ interface ReverseProxyColumnsProps {
 }
 
 export function getReverseProxyColumns({
-  onView,
   onEdit,
   onDelete,
   onPreview,
   onToggle,
 }: ReverseProxyColumnsProps): ColumnsType<ProxyItem> {
   return [
-    { title: "ID", dataIndex: "id", width: 70 },
     { title: "名称", dataIndex: "name", width: 140 },
     {
       title: "类型",
@@ -93,28 +90,24 @@ export function getReverseProxyColumns({
               active ? "已启用，点击停用（配置改名下线）" : "已停用，点击启用"
             }
           >
-            <Switch
-              size="small"
-              checked={active}
-              onChange={(checked) => onToggle(record, checked)}
-            />
+            {/* 阻断行点击，避免启停时误弹详情 */}
+            <span onClick={(e) => e.stopPropagation()}>
+              <Switch
+                size="small"
+                checked={active}
+                onChange={(checked) => onToggle(record, checked)}
+              />
+            </span>
           </Tooltip>
         );
       },
     },
     {
       title: "操作",
-      width: 250,
+      width: 200,
       render: (_, record) => (
-        <Space size={4}>
-          <Button
-            type="link"
-            size="small"
-            icon={<EyeOutlined />}
-            onClick={() => onView(record)}
-          >
-            查看
-          </Button>
+        // 阻断行点击，避免操作按钮触发详情弹窗
+        <Space size={4} onClick={(e) => e.stopPropagation()}>
           <Button type="link" size="small" onClick={() => onPreview(record)}>
             预览
           </Button>

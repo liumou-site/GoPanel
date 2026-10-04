@@ -169,8 +169,9 @@ export default function ManagerReverseProxy() {
         <Table<ProxyItem>
           rowKey="uuid"
           loading={proxy.loading}
+          rowClassName={() => "row-clickable"}
+          onRow={(record) => ({ onClick: () => handleView(record) })}
           columns={ProxyColumns({
-            onView: handleView,
             onEdit: handleEdit,
             onDelete: proxy.remove,
             onPreview: handlePreview,
