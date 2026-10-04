@@ -134,3 +134,114 @@ func (s *Service) ImageDetail(ref string) (*ImageDetail, error) {
 func joinSlice(parts []string) string {
 	return strings.TrimSpace(strings.Join(parts, ` `))
 }
+
+// NetworkSubnet 网络 IPAM 子网配置。
+type NetworkSubnet struct {
+	Subnet  string `json:"subnet"`   // 子网（CIDR）
+	IPRange string `json:"ip_range"` // 可分配地址范围（CIDR，未设置时为空）
+	Gateway string `json:"gateway"`  // 网关地址（未设置时为空）
+}
+
+// NetworkContainer 网络上的容器端点（attach 明细）。
+type NetworkContainer struct {
+	Name        string `json:"name"`         // 容器名
+	ID          string `json:"id"`           // 容器 ID（inspect 的 map 键）
+	EndpointID  string `json:"endpoint_id"`  // 端点 ID
+	IPv4Address string `json:"ipv4_address"` // IPv4 地址（CIDR，未分配时为空）
+	IPv6Address string `json:"ipv6_address"` // IPv6 地址（CIDR，未分配时为空）
+	MacAddress  string `json:"mac_address"`  // MAC 地址
+}
+
+// NetworkSubnetStatus 子网的地址分配运行时状态。
+type NetworkSubnetStatus struct {
+	Subnet              string `json:"subnet"`                // 子网（CIDR）
+	IPsInUse            uint64 `json:"ips_in_use"`            // 已占用地址数
+	DynamicIPsAvailable uint64 `json:"dynamic_ips_available"` // 剩余可动态分配地址数
+}
+
+// NetworkDetail 网络详情视图。
+type NetworkDetail struct {
+	ID         string `json:"id"`          // 网络 ID
+	Name       string `json:"name"`        // 网络名
+	Driver     string `json:"driver"`      // 网络驱动（bridge/overlay 等）
+	Scope      string `json:"scope"`       // 作用域（local/swarm）
+	Created    string `json:"created"`     // 创建时间（RFC3339）
+	IPv4       bool   `json:"ipv4"`        // 是否启用 IPv4
+	IPv6       bool   `json:"ipv6"`        // 是否启用 IPv6
+	Internal   bool   `json:"internal"`    // 是否仅允许内部互联
+	Attachable bool   `json:"attachable"`  // 是否允许手动 attach（swarm）
+	Ingress    bool   `json:"ingress"`     // 是否为 swarm 路由网格入口网络
+	ConfigOnly bool   `json:"config_only"` // 是否为「仅配置」网络
+	ConfigFrom string `json:"config_from"` // 配置来源网络（仅配置网络有值）
+
+	IPAMDriver  string                `json:"ipam_driver"`  // IPAM 驱动
+	Subnets     []NetworkSubnet       `json:"subnets"`      // 子网配置
+	IPAMOptions []string              `json:"ipam_options"` // IPAM 驱动选项（KEY=VALUE）
+	Options     []string              `json:"options"`      // 网络驱动选项（KEY=VALUE）
+	Labels      []string              `json:"labels"`       // 标签（KEY=VALUE）
+	Containers  []NetworkContainer    `json:"containers"`   // 已连接的容器
+	SubnetStats []NetworkSubnetStatus `json:"subnet_stats"` // 子网地址分配状态
+}
+
+// NetworkDetail 读取单个网络详情（ref 可为 ID 或名称）。
+func (s *Service) NetworkDetail(ref string) (*NetworkDetail, error) {
+	ctx, cancel := withTimeout(queryTimeout)
+	defer cancel()
+	cli, err := s.Client()
+	if err != nil {
+		return nil, err
+	}
+	res, err := cli.NetworkInspect(ctx, ref, client.NetworkInspectOptions{})
+	if err != nil {
+		logger.Error(`查询网络详情失败`, zap.String(`ref`, ref), zap.Error(err))
+		return nil, err
+	}
+	return buildNetworkDetail(&res.Network), nil
+}
+
+// VolumeUsage 卷用量（来自 system df：仅统计真实用量，不触发额外扫描）。
+type VolumeUsage struct {
+	RefCount int64 `json:"ref_count"` // 引用该卷的容器数（-1 表示不可用）
+	Size     int64 `json:"size"`      // 占用空间（字节，-1 表示驱动不支持）
+}
+
+// VolumeDetail 卷详情视图。
+type VolumeDetail struct {
+	Name       string   `json:"name"`       // 卷名
+	Driver     string   `json:"driver"`     // 卷驱动
+	Scope      string   `json:"scope"`      // 作用域（local/global）
+	Mountpoint string   `json:"mountpoint"` // 宿主机挂载点
+	CreatedAt  string   `json:"created_at"` // 创建时间（RFC3339，未提供时为空）
+	Labels     []string `json:"labels"`     // 标签（KEY=VALUE）
+	Options    []string `json:"options"`    // 驱动选项（KEY=VALUE）
+	Status     []string `json:"status"`     // 驱动回报的底层状态（KEY=VALUE）
+
+	RefCount int64 `json:"ref_count"` // 引用容器数（未统计时为 -1）
+	Size     int64 `json:"size"`      // 占用空间（字节，未统计时为 -1）
+}
+
+// VolumeDetail 读取单个卷详情（ref 为卷名）。
+//
+// 用量（引用数 / 占用空间）在 inspect 结果里**没有**，只能从 `system df` 取；
+// 该接口成本较高，因此**失败不阻断详情**：用量失败只让两个数值停在 -1，
+// 卷的标识与配置照常返回（列表页点开不能因为一条统计就把整个抽屉打空）。
+func (s *Service) VolumeDetail(ref string) (*VolumeDetail, error) {
+	ctx, cancel := withTimeout(queryTimeout)
+	defer cancel()
+	cli, err := s.Client()
+	if err != nil {
+		return nil, err
+	}
+	res, err := cli.VolumeInspect(ctx, ref, client.VolumeInspectOptions{})
+	if err != nil {
+		logger.Error(`查询卷详情失败`, zap.String(`ref`, ref), zap.Error(err))
+		return nil, err
+	}
+	detail := buildVolumeDetail(&res.Volume)
+	if usage, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true, Verbose: true}); err != nil {
+		logger.Warn(`查询卷用量失败（详情照常返回）`, zap.String(`ref`, ref), zap.Error(err))
+	} else {
+		applyVolumeUsage(detail, usage.Volumes.Items)
+	}
+	return detail, nil
+}

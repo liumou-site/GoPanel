@@ -1,5 +1,5 @@
 /** 容器详情抽屉：状态 / 配置 / 端口 / 挂载 / 网络 / 环境变量 */
-import { Descriptions, Drawer, Empty, Space, Table, Tag, Typography } from "antd";
+import { Descriptions, Drawer, Empty, Space, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type {
   DockerContainerDetail,
@@ -7,7 +7,7 @@ import type {
   DockerContainerNetwork,
   DockerContainerPort,
 } from "@/types/docker/detail";
-import { detailTime, stateColor } from "./detailShared";
+import { DetailTable, detailTime, stateColor } from "./detailShared";
 
 const { Text } = Typography;
 
@@ -45,14 +45,23 @@ const mountColumns: ColumnsType<DockerContainerMount> = [
     title: "权限",
     dataIndex: "rw",
     width: 80,
-    render: (v: boolean, r) => <Tag>{v ? "读写" : "只读"}{r.mode ? "" : ""}</Tag>,
+    render: (v: boolean, r) => (
+      <Tag>
+        {v ? "读写" : "只读"}
+        {r.mode ? "" : ""}
+      </Tag>
+    ),
   },
 ];
 
 /** 网络端点表格列 */
 const networkColumns: ColumnsType<DockerContainerNetwork> = [
   { title: "网络", dataIndex: "name" },
-  { title: "IP 地址", dataIndex: "ip_address", render: (v: string) => v || "-" },
+  {
+    title: "IP 地址",
+    dataIndex: "ip_address",
+    render: (v: string) => v || "-",
+  },
   { title: "网关", dataIndex: "gateway", render: (v: string) => v || "-" },
   { title: "MAC", dataIndex: "mac_address", render: (v: string) => v || "-" },
 ];
@@ -144,7 +153,9 @@ export default function ContainerDetailDrawer({
             title="端口映射"
             rows={detail.ports}
             columns={portColumns}
-            rowKey={(r) => `${r.ip}:${r.public_port}-${r.private_port}/${r.type}`}
+            rowKey={(r) =>
+              `${r.ip}:${r.public_port}-${r.private_port}/${r.type}`
+            }
             empty="无端口映射"
           />
           <DetailTable
@@ -165,7 +176,10 @@ export default function ContainerDetailDrawer({
           <div>
             <h4>环境变量（{detail.env.length}）</h4>
             {detail.env.length === 0 ? (
-              <Empty description="无环境变量" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty
+                description="无环境变量"
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+              />
             ) : (
               detail.env.map((item) => (
                 <div key={item}>
@@ -177,31 +191,5 @@ export default function ContainerDetailDrawer({
         </Space>
       )}
     </Drawer>
-  );
-}
-
-/** 详情内嵌小表（统一空态与紧凑样式） */
-function DetailTable<T extends object>(props: {
-  title: string;
-  rows: T[];
-  columns: ColumnsType<T>;
-  rowKey: (r: T) => string;
-  empty: string;
-}) {
-  const { title, rows, columns, rowKey, empty } = props;
-  return (
-    <div>
-      <h4>
-        {title}（{rows.length}）
-      </h4>
-      <Table<T>
-        rowKey={rowKey}
-        size="small"
-        pagination={false}
-        dataSource={rows}
-        columns={columns}
-        locale={{ emptyText: empty }}
-      />
-    </div>
   );
 }

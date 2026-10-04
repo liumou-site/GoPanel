@@ -5526,6 +5526,19 @@ paths:
       summary: 编排项目日志
       tags:
       - docker
+  /manager/docker/container_action:
+    post:
+      description: 对容器执行 start/stop/restart/pause/unpause/remove 操作
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 容器操作
+      tags:
+      - docker
   /manager/docker/container_detail:
     get:
       description: 返回指定容器的运行态与配置明细（状态、镜像、端口、挂载、网络、环境变量等）
@@ -5543,19 +5556,6 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 容器详情
-      tags:
-      - docker
-  /manager/docker/container_action:
-    post:
-      description: 对容器执行 start/stop/restart/pause/unpause/remove 操作
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 容器操作
       tags:
       - docker
   /manager/docker/container_export:
@@ -5870,6 +5870,25 @@ paths:
       summary: 签发容器日志流票据
       tags:
       - docker
+  /manager/docker/network_detail:
+    get:
+      description: 返回指定网络的配置与运行态明细（驱动、作用域、IPAM 子网、驱动选项、标签、已连接容器与子网分配状态）
+      parameters:
+      - description: 网络ID或名称
+        in: query
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 网络详情
+      tags:
+      - docker
   /manager/docker/networks:
     get:
       description: 返回 Docker 网络列表
@@ -5926,6 +5945,25 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 签发容器终端票据
+      tags:
+      - docker
+  /manager/docker/volume_detail:
+    get:
+      description: 返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数与占用空间）
+      parameters:
+      - description: 卷名
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 卷详情
       tags:
       - docker
   /manager/docker/volumes:

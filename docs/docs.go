@@ -5116,6 +5116,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/container_action": {
+            "post": {
+                "description": "对容器执行 start/stop/restart/pause/unpause/remove 操作",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "容器操作",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/container_detail": {
             "get": {
                 "description": "返回指定容器的运行态与配置明细（状态、镜像、端口、挂载、网络、环境变量等）",
@@ -5135,26 +5155,6 @@ const docTemplate = `{
                         "required": true
                     }
                 ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_action": {
-            "post": {
-                "description": "对容器执行 start/stop/restart/pause/unpause/remove 操作",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器操作",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -5642,6 +5642,35 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/network_detail": {
+            "get": {
+                "description": "返回指定网络的配置与运行态明细（驱动、作用域、IPAM 子网、驱动选项、标签、已连接容器与子网分配状态）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "网络详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/networks": {
             "get": {
                 "description": "返回 Docker 网络列表",
@@ -5719,6 +5748,35 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/docker.TerminalTicketRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/volume_detail": {
+            "get": {
+                "description": "返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数与占用空间）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "卷详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "卷名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
                     }
                 ],
                 "responses": {

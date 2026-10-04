@@ -26,6 +26,11 @@
   min-width: 320px;
 }
 
+/* 网络详情：子网分配状态紧贴子网配置表（两张表语义相连） */
+.docker-subnet-stats {
+  margin-top: 8px;
+}
+
 .docker-info-stats {
   margin-bottom: 16px;
 }

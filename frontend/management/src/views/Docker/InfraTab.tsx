@@ -1,61 +1,127 @@
-/** Docker 网络与卷标签页 */
-import { useEffect, useState } from "react";
-import { Card, Table } from "antd";
-import type { ColumnsType } from "antd/es/table";
-import { getDockerNetworks, getDockerVolumes } from "@/api/docker";
+/** Docker 网络与卷标签页：列表 + 点击名称展开详情抽屉 */
+import { reportError } from "@/utils/error";
+import { useCallback, useEffect, useState } from "react";
+import { Button, Card, Space, Table, message } from "antd";
+import { ReloadOutlined } from "@ant-design/icons";
+import {
+  getDockerNetworkDetail,
+  getDockerNetworks,
+  getDockerVolumeDetail,
+  getDockerVolumes,
+} from "@/api/docker";
+import type {
+  DockerNetworkDetail,
+  DockerVolumeDetail,
+} from "@/types/docker/detail";
 import type {
   DockerNetworkItem,
   DockerVolumeItem,
 } from "@/types/docker/response";
+import { NetworkColumns, VolumeColumns } from "./InfraColumns";
+import NetworkDetailDrawer from "./NetworkDetailDrawer";
+import VolumeDetailDrawer from "./VolumeDetailDrawer";
 import "./docker.css";
 
 export default function InfraTab() {
   const [networks, setNetworks] = useState<DockerNetworkItem[]>([]);
   const [volumes, setVolumes] = useState<DockerVolumeItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  // 网络 / 卷详情抽屉（ISSUE #11）：点击名称按需 inspect 单个对象
+  const [netDetail, setNetDetail] = useState<DockerNetworkDetail | null>(null);
+  const [netOpen, setNetOpen] = useState(false);
+  const [volDetail, setVolDetail] = useState<DockerVolumeDetail | null>(null);
+  const [volOpen, setVolOpen] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
 
-  useEffect(() => {
-    getDockerNetworks()
-      .then(setNetworks)
-      .catch(() => setNetworks([]));
-    getDockerVolumes()
-      .then(setVolumes)
-      .catch(() => setVolumes([]));
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [nets, vols] = await Promise.all([
+        getDockerNetworks(),
+        getDockerVolumes(),
+      ]);
+      setNetworks(nets);
+      setVolumes(vols);
+    } catch (err) {
+      message.error(reportError(err, "加载网络与卷失败"));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const netCols: ColumnsType<DockerNetworkItem> = [
-    { title: "名称", dataIndex: "name", key: "name" },
-    { title: "驱动", dataIndex: "driver", key: "driver" },
-    { title: "范围", dataIndex: "scope", key: "scope" },
-  ];
-  const volCols: ColumnsType<DockerVolumeItem> = [
-    { title: "名称", dataIndex: "name", key: "name" },
-    { title: "驱动", dataIndex: "driver", key: "driver" },
-    {
-      title: "挂载点",
-      dataIndex: "mountpoint",
-      key: "mountpoint",
-      ellipsis: true,
-    },
-  ];
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  /** 打开网络详情抽屉（失败时关闭并提示原因） */
+  const showNetwork = async (r: DockerNetworkItem) => {
+    setNetOpen(true);
+    setNetDetail(null);
+    setDetailLoading(true);
+    try {
+      setNetDetail(await getDockerNetworkDetail(r.id));
+    } catch (err) {
+      message.error(reportError(err, "加载网络详情失败"));
+      setNetOpen(false);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  /** 打开卷详情抽屉（失败时关闭并提示原因） */
+  const showVolume = async (r: DockerVolumeItem) => {
+    setVolOpen(true);
+    setVolDetail(null);
+    setDetailLoading(true);
+    try {
+      setVolDetail(await getDockerVolumeDetail(r.name));
+    } catch (err) {
+      message.error(reportError(err, "加载卷详情失败"));
+      setVolOpen(false);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   return (
-    <div className="docker-infra-row">
-      <Card title="网络" className="docker-infra-card" size="small">
-        <Table
-          rowKey="id"
-          columns={netCols}
-          dataSource={networks}
-          size="small"
-        />
-      </Card>
-      <Card title="卷" className="docker-infra-card" size="small">
-        <Table
-          rowKey="name"
-          columns={volCols}
-          dataSource={volumes}
-          size="small"
-        />
-      </Card>
+    <div>
+      <Space className="docker-filter-bar">
+        <Button icon={<ReloadOutlined />} onClick={load}>
+          刷新
+        </Button>
+      </Space>
+      <div className="docker-infra-row">
+        <Card title="网络" className="docker-infra-card" size="small">
+          <Table
+            rowKey="id"
+            columns={NetworkColumns({ onView: showNetwork })}
+            dataSource={networks}
+            loading={loading}
+            size="small"
+          />
+        </Card>
+        <Card title="卷" className="docker-infra-card" size="small">
+          <Table
+            rowKey="name"
+            columns={VolumeColumns({ onView: showVolume })}
+            dataSource={volumes}
+            loading={loading}
+            size="small"
+          />
+        </Card>
+      </div>
+      <NetworkDetailDrawer
+        open={netOpen}
+        detail={netDetail}
+        loading={detailLoading}
+        onClose={() => setNetOpen(false)}
+      />
+      <VolumeDetailDrawer
+        open={volOpen}
+        detail={volDetail}
+        loading={detailLoading}
+        onClose={() => setVolOpen(false)}
+      />
     </div>
   );
 }

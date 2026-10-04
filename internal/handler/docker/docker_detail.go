@@ -54,3 +54,51 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 	}
 	response.OK(c, detail)
 }
+
+// NetworkDetail 网络详情。
+//
+// @Summary 网络详情
+// @Description 返回指定网络的配置与运行态明细（驱动、作用域、IPAM 子网、驱动选项、标签、已连接容器与子网分配状态）
+// @Tags docker
+// @Produce json
+// @Param id query string true "网络ID或名称"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/network_detail [get]
+func (h *Handler) NetworkDetail(c *gin.Context) {
+	ref := c.Query(`id`)
+	if ref == `` {
+		response.BadRequest(c, "id 参数不能为空")
+		return
+	}
+	detail, err := h.svc.NetworkDetail(ref)
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "读取网络详情失败: "+err.Error())
+		return
+	}
+	response.OK(c, detail)
+}
+
+// VolumeDetail 卷详情。
+//
+// @Summary 卷详情
+// @Description 返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数与占用空间）
+// @Tags docker
+// @Produce json
+// @Param name query string true "卷名"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/volume_detail [get]
+func (h *Handler) VolumeDetail(c *gin.Context) {
+	ref := c.Query(`name`)
+	if ref == `` {
+		response.BadRequest(c, "name 参数不能为空")
+		return
+	}
+	detail, err := h.svc.VolumeDetail(ref)
+	if err != nil {
+		c.Error(err)
+		response.ServerError(c, "读取卷详情失败: "+err.Error())
+		return
+	}
+	response.OK(c, detail)
+}
