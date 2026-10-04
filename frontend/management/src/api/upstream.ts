@@ -157,8 +157,10 @@ export interface UpstreamImportResult {
   total: number;
   /** 成功创建的组数 */
   created: number;
-  /** 跳过数（同名上游已存在） */
+  /** 跳过数（同名上游已存在，仅上游导入会 >0） */
   skipped: number;
+  /** 被回灌更新的节点数（同名节点按文件内容覆盖） */
+  updated: number;
   /** 失败明细（CSV 行号 + 原因） */
   failed: { row: number; reason: string }[];
 }

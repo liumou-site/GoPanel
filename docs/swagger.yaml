@@ -1,4 +1,70 @@
 definitions:
+  assetpack.Package:
+    properties:
+      assets:
+        additionalProperties:
+          items:
+            format: int32
+            type: integer
+          type: array
+        description: 分区：表名 → 资产记录 JSON 数组
+        type: object
+      exported_at:
+        description: 导出时间（Unix 秒）
+        type: integer
+      kind:
+        description: 固定为 gopanel-asset-package
+        type: string
+      version:
+        description: 格式版本
+        type: integer
+    type: object
+  assetpack.Report:
+    properties:
+      issues:
+        description: 引用缺失
+        items:
+          $ref: '#/definitions/assetpack.ValidationIssue'
+        type: array
+      ok:
+        description: 校验是否通过
+        type: boolean
+      sections:
+        description: 各分区统计
+        items:
+          $ref: '#/definitions/assetpack.SectionStat'
+        type: array
+    type: object
+  assetpack.SectionStat:
+    properties:
+      created:
+        description: 新增数
+        type: integer
+      key:
+        description: 分区键（表名）
+        type: string
+      skipped:
+        description: 跳过数（不覆盖且已存在）
+        type: integer
+      total:
+        description: 包内记录数
+        type: integer
+      updated:
+        description: 更新数
+        type: integer
+    type: object
+  assetpack.ValidationIssue:
+    properties:
+      field:
+        description: 引用字段
+        type: string
+      section:
+        description: 发现问题的分区
+        type: string
+      uuid:
+        description: 缺失的被引用 UUID
+        type: string
+    type: object
   bastion.ConnectRequest:
     properties:
       passphrase:
@@ -22,9 +88,6 @@ definitions:
       host:
         description: 主机记录
         type: string
-      id:
-        description: ID
-        type: integer
       name:
         description: 名称
         type: string
@@ -43,6 +106,9 @@ definitions:
       username:
         description: 用户名
         type: string
+      uuid:
+        description: 主机UUID
+        type: string
     type: object
   certificate.payload:
     properties:
@@ -58,9 +124,9 @@ definitions:
       ca_endpoint:
         description: CA API 端点
         type: string
-      dns_account_id:
-        description: DNS 解析账号 ID（ACME 验证用）
-        type: integer
+      dns_account_uuid:
+        description: DNS 解析账号 UUID（ACME 验证用）
+        type: string
       domains:
         description: 域名列表
         items:
@@ -176,8 +242,8 @@ definitions:
     type: object
   database.BackupCreate:
     properties:
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       name:
         description: Name 库名（PG/MySQL 需要；Redis/MongoDB 可空=整实例）
@@ -185,11 +251,11 @@ definitions:
     type: object
   database.BackupRecover:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       file_name:
         description: FileName 备份文件名（不含路径）
+        type: string
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       name:
         description: Name 库名
@@ -197,8 +263,8 @@ definitions:
     type: object
   database.ChangeDBPassword:
     properties:
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       value:
         description: Value 新密码
@@ -311,9 +377,6 @@ definitions:
       description:
         description: Description 描述
         type: string
-      id:
-        description: Id 实例 ID
-        type: integer
       initial_db:
         description: InitialDB 初始库
         type: string
@@ -343,6 +406,9 @@ definitions:
         type: string
       username:
         description: Username 管理账号
+        type: string
+      uuid:
+        description: Uuid 实例 UUID
         type: string
       version:
         description: Version 版本
@@ -381,26 +447,23 @@ definitions:
     type: object
   database.MongodbBind:
     properties:
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       name:
         description: Name 库名
         type: string
-      password:
-        description: Password 密码
-        type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 被绑定账号UUID
         type: string
     type: object
   database.MongodbDBCreate:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       description:
         description: Description 描述
+        type: string
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       name:
         description: Name 库名
@@ -412,28 +475,28 @@ definitions:
         description: Permission 权限（dbOwner/read/readWrite/userAdmin）
         type: string
       username:
-        description: Username 绑定的账号
+        description: Username 同时创建的账号（可空）
         type: string
     type: object
   database.MongodbDBDelete:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       force_delete:
         description: ForceDelete 强制删除
         type: boolean
-      id:
-        description: Id 记录 ID
-        type: integer
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
+        type: string
       name:
         description: Name 库名
+        type: string
+      uuid:
+        description: Uuid 记录 UUID
         type: string
     type: object
   database.MongodbPassword:
     properties:
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       name:
         description: Name 库名
@@ -441,14 +504,14 @@ definitions:
       password:
         description: Password 新密码
         type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 账号UUID
         type: string
     type: object
   database.MongodbPrivileges:
     properties:
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       name:
         description: Name 库名
@@ -456,8 +519,8 @@ definitions:
       permission:
         description: Permission 权限（dbOwner/read/readWrite/userAdmin）
         type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 账号UUID
         type: string
     type: object
   database.MysqlDBCreate:
@@ -465,14 +528,14 @@ definitions:
       collation:
         description: Collation 排序规则
         type: string
-      database:
-        description: Database 所属实例名称
-        type: string
       description:
         description: Description 描述
         type: string
       format:
         description: Format 字符集（utf8mb4 等）
+        type: string
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       name:
         description: Name 库名
@@ -489,54 +552,45 @@ definitions:
     type: object
   database.MysqlDBDelete:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       force_delete:
         description: ForceDelete 强制删除（忽略关联检查）
         type: boolean
-      id:
-        description: Id 记录 ID
-        type: integer
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
+        type: string
       name:
         description: Name 库名
+        type: string
+      uuid:
+        description: Uuid 记录 UUID
         type: string
     type: object
   database.MysqlGrantCreate:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       db:
         description: Db 被授权的库名
         type: string
-      host:
-        description: Host 主机
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 被授权账号UUID
         type: string
     type: object
   database.MysqlGrantDelete:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       db:
         description: Db 库名
         type: string
-      host:
-        description: Host 主机
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 被授权账号UUID
         type: string
     type: object
   database.MysqlUserCreate:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       dbs:
         description: Dbs 初始授权的库列表（可空）
         items:
@@ -548,6 +602,9 @@ definitions:
       host:
         description: Host 授权主机（%/localhost/IP）
         type: string
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
+        type: string
       password:
         description: Password 密码
         type: string
@@ -557,53 +614,35 @@ definitions:
     type: object
   database.MysqlUserDelete:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
-      host:
-        description: Host 主机
-        type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 账号UUID
         type: string
     type: object
   database.MysqlUserPassword:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
-      host:
-        description: Host 主机
-        type: string
       password:
         description: Password 新密码
         type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 账号UUID
         type: string
     type: object
   database.MysqlUserUpdate:
     properties:
-      database:
-        description: Database 所属实例名称
-        type: string
       description:
         description: Description 描述
-        type: string
-      host:
-        description: Host 当前主机
         type: string
       new_host:
         description: NewHost 新主机
         type: string
-      username:
-        description: Username 用户名
+      user_uuid:
+        description: UserUuid 被更新账号UUID
         type: string
     type: object
   database.MysqlVariablesUpdate:
     properties:
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       variables:
         description: Variables 参数键值对列表
@@ -611,67 +650,10 @@ definitions:
           $ref: '#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem'
         type: array
     type: object
-  database.PostgresqlDBCreate:
-    properties:
-      database:
-        description: Database 所属实例名称
-        type: string
-      description:
-        description: Description 描述
-        type: string
-      format:
-        description: Format 编码（UTF8 等）
-        type: string
-      name:
-        description: Name 库名
-        type: string
-      password:
-        description: Password 账号密码
-        type: string
-      super_user:
-        description: SuperUser 账号是否超级用户
-        type: boolean
-      username:
-        description: Username 同时创建的账号（可空）
-        type: string
-    type: object
-  database.PostgresqlDBDelete:
-    properties:
-      database:
-        description: Database 所属实例名称
-        type: string
-      force_delete:
-        description: ForceDelete 强制删除
-        type: boolean
-      id:
-        description: Id 记录 ID
-        type: integer
-      name:
-        description: Name 库名
-        type: string
-    type: object
-  database.PostgresqlPrivileges:
-    properties:
-      database:
-        description: Database 所属实例名称
-        type: string
-      description:
-        description: Description 描述
-        type: string
-      name:
-        description: Name 库名
-        type: string
-      super_user:
-        description: SuperUser 是否超级用户
-        type: boolean
-      username:
-        description: Username 用户名
-        type: string
-    type: object
   database.RedisConfUpdate:
     properties:
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       maxclients:
         description: Maxclients 最大客户端连接数
@@ -691,8 +673,8 @@ definitions:
       appendonly:
         description: Appendonly 是否开启 AOF（yes/no）
         type: string
-      database:
-        description: Database 所属实例名称
+      instance_uuid:
+        description: InstanceUuid 所属实例UUID
         type: string
       save:
         description: Save RDB 快照规则（如 "900 1 300 10"）
@@ -712,14 +694,14 @@ definitions:
       api_token:
         description: API Token（留空沿用原值）
         type: string
-      id:
-        description: 待测试账号 ID（可选；为 0 时测试表单凭据）
-        type: integer
       provider:
-        description: DNS 厂商标识（ID 为 0 时必填）
+        description: DNS 厂商标识（Uuid 为空时必填）
         type: string
       region:
         description: 地域（留空沿用原值）
+        type: string
+      uuid:
+        description: 待测试账号 UUID（可选；为空时测试表单凭据）
         type: string
     type: object
   dnslink.RecordAddRequest:
@@ -1123,9 +1105,9 @@ definitions:
       backup:
         description: 备份路径
         type: string
-      upstream_id:
-        description: 上游ID
-        type: integer
+      upstream_uuid:
+        description: 上游UUID
+        type: string
       weight:
         description: 权重
         type: integer
@@ -1187,9 +1169,9 @@ definitions:
       name:
         description: 名称
         type: string
-      parent_id:
+      parent_uuid:
         description: '---- 子网站（type=sub_site）----'
-        type: integer
+        type: string
       path:
         description: 路径
         type: string
@@ -1208,11 +1190,11 @@ definitions:
       site_dir:
         description: '---- 静态网站（type=static）----'
         type: string
-      ssl_cert_id:
-        description: 引用托管证书（ssl_certificate.id），0=未引用
-        type: integer
       ssl_cert_name:
         description: 引用证书名称（列表/详情展示用，不落库）
+        type: string
+      ssl_cert_uuid:
+        description: 引用托管证书（ssl_certificate.uuid），空=未引用
         type: string
       ssl_enabled:
         description: 是否启用SSL（on/off）
@@ -1231,6 +1213,9 @@ definitions:
         items:
           $ref: '#/definitions/proxy.BindItem'
         type: array
+      uuid:
+        description: 全局标识（UUIDv7）
+        type: string
     type: object
   proxy.toggleRequest:
     properties:
@@ -1477,11 +1462,11 @@ definitions:
       host:
         description: 注入的连接地址（DB_HOST 或绑定变量）
         type: string
-      instance_id:
-        description: 实例 ID
-        type: integer
       instance_name:
         description: 实例名称
+        type: string
+      instance_uuid:
+        description: 实例 UUID
         type: string
       name:
         description: 将创建的数据库名（Redis/valkey 关联为空）
@@ -2067,9 +2052,9 @@ definitions:
       backup:
         description: 是否备用节点（on/off）
         type: string
-      node_id:
-        description: 节点资源ID
-        type: integer
+      node_uuid:
+        description: 节点资源UUID
+        type: string
       weight:
         description: 权重（0 落库时取默认 1）
         type: integer
@@ -2177,6 +2162,9 @@ definitions:
       updated:
         description: 更新时间（Unix 秒）
         type: integer
+      uuid:
+        description: 全局标识（UUIDv7）
+        type: string
       weight:
         description: 默认权重（新建绑定的初始权重）
         type: integer
@@ -2193,6 +2181,71 @@ definitions:
 info:
   contact: {}
 paths:
+  /assetpack/export:
+    get:
+      description: 导出全部资产（含 uuid 引用）为 JSON 资产包，默认下载文件
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/assetpack.Package'
+      summary: 导出资产包
+      tags:
+      - assetpack
+  /assetpack/import:
+    post:
+      consumes:
+      - application/json
+      description: 引用校验通过后按 uuid 幂等 upsert；overwrite=true 时更新已存在记录
+      parameters:
+      - description: uuid 冲突时更新
+        in: query
+        name: overwrite
+        type: boolean
+      - description: 仅校验不落库
+        in: query
+        name: dry_run
+        type: boolean
+      - description: 资产包
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/assetpack.Package'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/assetpack.Report'
+      summary: 导入资产包
+      tags:
+      - assetpack
+  /assetpack/validate:
+    post:
+      consumes:
+      - application/json
+      description: 校验被引用 uuid 是否在包内或库内
+      parameters:
+      - description: 资产包
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/assetpack.Package'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/assetpack.Report'
+      summary: 校验资产包
+      tags:
+      - assetpack
   /auth/captcha:
     get:
       description: 生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID
@@ -4280,188 +4333,6 @@ paths:
       summary: 数据库实例下拉选项
       tags:
       - database
-  /database/postgresql/db:
-    post:
-      consumes:
-      - application/json
-      description: 在实例上创建数据库（可选同时建用户并授权）
-      parameters:
-      - description: 建库请求
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/database.PostgresqlDBCreate'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 创建 PostgreSQL 数据库
-      tags:
-      - database-postgresql
-  /database/postgresql/db/delete:
-    post:
-      consumes:
-      - application/json
-      description: 删除实例上的数据库及面板记录
-      parameters:
-      - description: 删库请求
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/database.PostgresqlDBDelete'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 删除 PostgreSQL 数据库
-      tags:
-      - database-postgresql
-  /database/postgresql/dbs:
-    get:
-      description: 分页查询实例内的数据库记录
-      parameters:
-      - description: 实例名称
-        in: query
-        name: database
-        required: true
-        type: string
-      - description: 库名关键字
-        in: query
-        name: keyword
-        type: string
-      - description: 页码
-        in: query
-        name: page
-        type: integer
-      - description: 每页数量
-        in: query
-        name: size
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.ListEnvelope'
-      summary: PostgreSQL 数据库列表
-      tags:
-      - database-postgresql
-  /database/postgresql/privileges:
-    post:
-      consumes:
-      - application/json
-      description: 变更用户超级用户权限
-      parameters:
-      - description: 权限变更请求
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/database.PostgresqlPrivileges'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 变更 PostgreSQL 用户权限
-      tags:
-      - database-postgresql
-  /database/postgresql/user:
-    post:
-      consumes:
-      - application/json
-      description: 创建用户（可选超级用户）
-      parameters:
-      - description: 建用户请求
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/database.PostgresqlDBCreate'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 创建 PostgreSQL 用户
-      tags:
-      - database-postgresql
-  /database/postgresql/user/delete:
-    post:
-      consumes:
-      - application/json
-      description: 删除用户及面板记录
-      parameters:
-      - description: 删用户请求
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/database.MysqlUserDelete'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 删除 PostgreSQL 用户
-      tags:
-      - database-postgresql
-  /database/postgresql/user/password:
-    post:
-      consumes:
-      - application/json
-      description: 修改用户密码并同步面板密文
-      parameters:
-      - description: 改密请求
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/database.MysqlUserPassword'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 修改 PostgreSQL 用户密码
-      tags:
-      - database-postgresql
-  /database/postgresql/users:
-    get:
-      description: 列出实例内全部用户
-      parameters:
-      - description: 实例名称
-        in: query
-        name: database
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: PostgreSQL 用户列表
-      tags:
-      - database-postgresql
   /database/recover:
     post:
       consumes:
@@ -8818,53 +8689,6 @@ paths:
       summary: 新增后端节点
       tags:
       - upstream
-  /upstream/nodes/export:
-    get:
-      description: 导出全部后端节点资源为 CSV（含绑定上游数与在线状态；这两列导入时忽略）
-      produces:
-      - text/csv
-      responses:
-        "200":
-          description: CSV 附件下载
-          schema:
-            type: string
-      summary: 导出后端节点
-      tags:
-      - upstream
-  /upstream/nodes/import:
-    post:
-      consumes:
-      - multipart/form-data
-      description: 上传按模板填写的 CSV 批量创建后端节点资源；同名节点已存在时跳过，返回创建/跳过/失败统计
-      parameters:
-      - type: file
-        description: '按模板填写的 CSV 文件'
-        name: file
-        in: formData
-        required: True
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功（data 为导入统计）
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 导入后端节点
-      tags:
-      - upstream
-  /upstream/nodes/import_template:
-    get:
-      description: 下载 CSV 导入模板（表头 + 示例行，说明状态取值与留空默认规则）
-      produces:
-      - text/csv
-      responses:
-        "200":
-          description: CSV 附件下载
-          schema:
-            type: string
-      summary: 下载后端节点导入模板
-      tags:
-      - upstream
   /upstream/nodes/{nodeID}:
     delete:
       description: 按节点 ID 删除节点资源（被上游绑定时拒绝删除）
@@ -8935,6 +8759,53 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 检测单个后端节点
+      tags:
+      - upstream
+  /upstream/nodes/export:
+    get:
+      description: 导出全部后端节点资源为 CSV（仅人工维护字段；在线状态等自动检测值不入表）
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV 附件下载
+          schema:
+            type: string
+      summary: 导出后端节点
+      tags:
+      - upstream
+  /upstream/nodes/import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 上传按模板填写的 CSV 回灌后端节点资源；同名节点已存在时按文件内容覆盖更新（保持既有绑定），返回创建/更新/失败统计
+      parameters:
+      - description: 按模板填写的 CSV 文件
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为导入统计）
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导入后端节点
+      tags:
+      - upstream
+  /upstream/nodes/import_template:
+    get:
+      description: 下载 CSV 导入模板（表头 + 示例行，说明状态取值与留空默认规则）
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV 附件下载
+          schema:
+            type: string
+      summary: 下载后端节点导入模板
       tags:
       - upstream
   /upstream/scan:

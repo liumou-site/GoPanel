@@ -15,6 +15,106 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/assetpack/export": {
+            "get": {
+                "description": "导出全部资产（含 uuid 引用）为 JSON 资产包，默认下载文件",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assetpack"
+                ],
+                "summary": "导出资产包",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/assetpack.Package"
+                        }
+                    }
+                }
+            }
+        },
+        "/assetpack/import": {
+            "post": {
+                "description": "引用校验通过后按 uuid 幂等 upsert；overwrite=true 时更新已存在记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assetpack"
+                ],
+                "summary": "导入资产包",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "uuid 冲突时更新",
+                        "name": "overwrite",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "仅校验不落库",
+                        "name": "dry_run",
+                        "in": "query"
+                    },
+                    {
+                        "description": "资产包",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/assetpack.Package"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/assetpack.Report"
+                        }
+                    }
+                }
+            }
+        },
+        "/assetpack/validate": {
+            "post": {
+                "description": "校验被引用 uuid 是否在包内或库内",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assetpack"
+                ],
+                "summary": "校验资产包",
+                "parameters": [
+                    {
+                        "description": "资产包",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/assetpack.Package"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/assetpack.Report"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/captcha": {
             "get": {
                 "description": "生成全新的验证码ID并返回验证码信息。响应 data：captchaID（按 captchaIdent 字段名回传）、captchaIdent（ID 在表单中的字段名）、captchaName（验证码输入框字段名）、captchaType（类型）、captchaURL（图片地址，image 缺失时的回退）、image（base64 data URL，可直接渲染）",
@@ -3062,286 +3162,6 @@ const docTemplate = `{
                         "description": "数据库类型(mysql/postgresql/redis/mongodb，空=全部)",
                         "name": "type",
                         "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/db": {
-            "post": {
-                "description": "在实例上创建数据库（可选同时建用户并授权）",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "创建 PostgreSQL 数据库",
-                "parameters": [
-                    {
-                        "description": "建库请求",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/database.PostgresqlDBCreate"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/db/delete": {
-            "post": {
-                "description": "删除实例上的数据库及面板记录",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "删除 PostgreSQL 数据库",
-                "parameters": [
-                    {
-                        "description": "删库请求",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/database.PostgresqlDBDelete"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/dbs": {
-            "get": {
-                "description": "分页查询实例内的数据库记录",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "PostgreSQL 数据库列表",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "实例名称",
-                        "name": "database",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "库名关键字",
-                        "name": "keyword",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "页码",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每页数量",
-                        "name": "size",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.ListEnvelope"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/privileges": {
-            "post": {
-                "description": "变更用户超级用户权限",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "变更 PostgreSQL 用户权限",
-                "parameters": [
-                    {
-                        "description": "权限变更请求",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/database.PostgresqlPrivileges"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/user": {
-            "post": {
-                "description": "创建用户（可选超级用户）",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "创建 PostgreSQL 用户",
-                "parameters": [
-                    {
-                        "description": "建用户请求",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/database.PostgresqlDBCreate"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/user/delete": {
-            "post": {
-                "description": "删除用户及面板记录",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "删除 PostgreSQL 用户",
-                "parameters": [
-                    {
-                        "description": "删用户请求",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/database.MysqlUserDelete"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/user/password": {
-            "post": {
-                "description": "修改用户密码并同步面板密文",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "修改 PostgreSQL 用户密码",
-                "parameters": [
-                    {
-                        "description": "改密请求",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/database.MysqlUserPassword"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/postgresql/users": {
-            "get": {
-                "description": "列出实例内全部用户",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database-postgresql"
-                ],
-                "summary": "PostgreSQL 用户列表",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "实例名称",
-                        "name": "database",
-                        "in": "query",
-                        "required": true
                     }
                 ],
                 "responses": {
@@ -10025,7 +9845,7 @@ const docTemplate = `{
         },
         "/upstream/nodes/export": {
             "get": {
-                "description": "导出全部后端节点资源为 CSV（含绑定上游数与在线状态；这两列导入时忽略）",
+                "description": "导出全部后端节点资源为 CSV（仅人工维护字段；在线状态等自动检测值不入表）",
                 "produces": [
                     "text/csv"
                 ],
@@ -10045,7 +9865,7 @@ const docTemplate = `{
         },
         "/upstream/nodes/import": {
             "post": {
-                "description": "上传按模板填写的 CSV 批量创建后端节点资源；同名节点已存在时跳过，返回创建/跳过/失败统计",
+                "description": "上传按模板填写的 CSV 回灌后端节点资源；同名节点已存在时按文件内容覆盖更新（保持既有绑定），返回创建/更新/失败统计",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -10446,6 +10266,99 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "assetpack.Package": {
+            "type": "object",
+            "properties": {
+                "assets": {
+                    "description": "分区：表名 → 资产记录 JSON 数组",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                },
+                "exported_at": {
+                    "description": "导出时间（Unix 秒）",
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "固定为 gopanel-asset-package",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "格式版本",
+                    "type": "integer"
+                }
+            }
+        },
+        "assetpack.Report": {
+            "type": "object",
+            "properties": {
+                "issues": {
+                    "description": "引用缺失",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/assetpack.ValidationIssue"
+                    }
+                },
+                "ok": {
+                    "description": "校验是否通过",
+                    "type": "boolean"
+                },
+                "sections": {
+                    "description": "各分区统计",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/assetpack.SectionStat"
+                    }
+                }
+            }
+        },
+        "assetpack.SectionStat": {
+            "type": "object",
+            "properties": {
+                "created": {
+                    "description": "新增数",
+                    "type": "integer"
+                },
+                "key": {
+                    "description": "分区键（表名）",
+                    "type": "string"
+                },
+                "skipped": {
+                    "description": "跳过数（不覆盖且已存在）",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "包内记录数",
+                    "type": "integer"
+                },
+                "updated": {
+                    "description": "更新数",
+                    "type": "integer"
+                }
+            }
+        },
+        "assetpack.ValidationIssue": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "description": "引用字段",
+                    "type": "string"
+                },
+                "section": {
+                    "description": "发现问题的分区",
+                    "type": "string"
+                },
+                "uuid": {
+                    "description": "缺失的被引用 UUID",
+                    "type": "string"
+                }
+            }
+        },
         "bastion.ConnectRequest": {
             "type": "object",
             "properties": {
@@ -10478,10 +10391,6 @@ const docTemplate = `{
                     "description": "主机记录",
                     "type": "string"
                 },
-                "id": {
-                    "description": "ID",
-                    "type": "integer"
-                },
                 "name": {
                     "description": "名称",
                     "type": "string"
@@ -10505,6 +10414,10 @@ const docTemplate = `{
                 "username": {
                     "description": "用户名",
                     "type": "string"
+                },
+                "uuid": {
+                    "description": "主机UUID",
+                    "type": "string"
                 }
             }
         },
@@ -10527,9 +10440,9 @@ const docTemplate = `{
                     "description": "CA API 端点",
                     "type": "string"
                 },
-                "dns_account_id": {
-                    "description": "DNS 解析账号 ID（ACME 验证用）",
-                    "type": "integer"
+                "dns_account_uuid": {
+                    "description": "DNS 解析账号 UUID（ACME 验证用）",
+                    "type": "string"
                 },
                 "domains": {
                     "description": "域名列表",
@@ -10689,8 +10602,8 @@ const docTemplate = `{
         "database.BackupCreate": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "name": {
@@ -10702,12 +10615,12 @@ const docTemplate = `{
         "database.BackupRecover": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "file_name": {
                     "description": "FileName 备份文件名（不含路径）",
+                    "type": "string"
+                },
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "name": {
@@ -10719,8 +10632,8 @@ const docTemplate = `{
         "database.ChangeDBPassword": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "value": {
@@ -10874,10 +10787,6 @@ const docTemplate = `{
                     "description": "Description 描述",
                     "type": "string"
                 },
-                "id": {
-                    "description": "Id 实例 ID",
-                    "type": "integer"
-                },
                 "initial_db": {
                     "description": "InitialDB 初始库",
                     "type": "string"
@@ -10916,6 +10825,10 @@ const docTemplate = `{
                 },
                 "username": {
                     "description": "Username 管理账号",
+                    "type": "string"
+                },
+                "uuid": {
+                    "description": "Uuid 实例 UUID",
                     "type": "string"
                 },
                 "version": {
@@ -10969,20 +10882,16 @@ const docTemplate = `{
         "database.MongodbBind": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "name": {
                     "description": "Name 库名",
                     "type": "string"
                 },
-                "password": {
-                    "description": "Password 密码",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 被绑定账号UUID",
                     "type": "string"
                 }
             }
@@ -10990,12 +10899,12 @@ const docTemplate = `{
         "database.MongodbDBCreate": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "description": {
                     "description": "Description 描述",
+                    "type": "string"
+                },
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "name": {
@@ -11011,7 +10920,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "username": {
-                    "description": "Username 绑定的账号",
+                    "description": "Username 同时创建的账号（可空）",
                     "type": "string"
                 }
             }
@@ -11019,20 +10928,20 @@ const docTemplate = `{
         "database.MongodbDBDelete": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "force_delete": {
                     "description": "ForceDelete 强制删除",
                     "type": "boolean"
                 },
-                "id": {
-                    "description": "Id 记录 ID",
-                    "type": "integer"
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
+                    "type": "string"
                 },
                 "name": {
                     "description": "Name 库名",
+                    "type": "string"
+                },
+                "uuid": {
+                    "description": "Uuid 记录 UUID",
                     "type": "string"
                 }
             }
@@ -11040,8 +10949,8 @@ const docTemplate = `{
         "database.MongodbPassword": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "name": {
@@ -11052,8 +10961,8 @@ const docTemplate = `{
                     "description": "Password 新密码",
                     "type": "string"
                 },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 账号UUID",
                     "type": "string"
                 }
             }
@@ -11061,8 +10970,8 @@ const docTemplate = `{
         "database.MongodbPrivileges": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "name": {
@@ -11073,8 +10982,8 @@ const docTemplate = `{
                     "description": "Permission 权限（dbOwner/read/readWrite/userAdmin）",
                     "type": "string"
                 },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 账号UUID",
                     "type": "string"
                 }
             }
@@ -11086,16 +10995,16 @@ const docTemplate = `{
                     "description": "Collation 排序规则",
                     "type": "string"
                 },
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "description": {
                     "description": "Description 描述",
                     "type": "string"
                 },
                 "format": {
                     "description": "Format 字符集（utf8mb4 等）",
+                    "type": "string"
+                },
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "name": {
@@ -11119,20 +11028,20 @@ const docTemplate = `{
         "database.MysqlDBDelete": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "force_delete": {
                     "description": "ForceDelete 强制删除（忽略关联检查）",
                     "type": "boolean"
                 },
-                "id": {
-                    "description": "Id 记录 ID",
-                    "type": "integer"
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
+                    "type": "string"
                 },
                 "name": {
                     "description": "Name 库名",
+                    "type": "string"
+                },
+                "uuid": {
+                    "description": "Uuid 记录 UUID",
                     "type": "string"
                 }
             }
@@ -11140,20 +11049,16 @@ const docTemplate = `{
         "database.MysqlGrantCreate": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "db": {
                     "description": "Db 被授权的库名",
                     "type": "string"
                 },
-                "host": {
-                    "description": "Host 主机",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 被授权账号UUID",
                     "type": "string"
                 }
             }
@@ -11161,20 +11066,16 @@ const docTemplate = `{
         "database.MysqlGrantDelete": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "db": {
                     "description": "Db 库名",
                     "type": "string"
                 },
-                "host": {
-                    "description": "Host 主机",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 被授权账号UUID",
                     "type": "string"
                 }
             }
@@ -11182,10 +11083,6 @@ const docTemplate = `{
         "database.MysqlUserCreate": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "dbs": {
                     "description": "Dbs 初始授权的库列表（可空）",
                     "type": "array",
@@ -11201,6 +11098,10 @@ const docTemplate = `{
                     "description": "Host 授权主机（%/localhost/IP）",
                     "type": "string"
                 },
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
+                    "type": "string"
+                },
                 "password": {
                     "description": "Password 密码",
                     "type": "string"
@@ -11214,16 +11115,8 @@ const docTemplate = `{
         "database.MysqlUserDelete": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 主机",
-                    "type": "string"
-                },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 账号UUID",
                     "type": "string"
                 }
             }
@@ -11231,20 +11124,12 @@ const docTemplate = `{
         "database.MysqlUserPassword": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 主机",
-                    "type": "string"
-                },
                 "password": {
                     "description": "Password 新密码",
                     "type": "string"
                 },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 账号UUID",
                     "type": "string"
                 }
             }
@@ -11252,24 +11137,16 @@ const docTemplate = `{
         "database.MysqlUserUpdate": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
                 "description": {
                     "description": "Description 描述",
-                    "type": "string"
-                },
-                "host": {
-                    "description": "Host 当前主机",
                     "type": "string"
                 },
                 "new_host": {
                     "description": "NewHost 新主机",
                     "type": "string"
                 },
-                "username": {
-                    "description": "Username 用户名",
+                "user_uuid": {
+                    "description": "UserUuid 被更新账号UUID",
                     "type": "string"
                 }
             }
@@ -11277,8 +11154,8 @@ const docTemplate = `{
         "database.MysqlVariablesUpdate": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "variables": {
@@ -11290,90 +11167,11 @@ const docTemplate = `{
                 }
             }
         },
-        "database.PostgresqlDBCreate": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "format": {
-                    "description": "Format 编码（UTF8 等）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password 账号密码",
-                    "type": "string"
-                },
-                "super_user": {
-                    "description": "SuperUser 账号是否超级用户",
-                    "type": "boolean"
-                },
-                "username": {
-                    "description": "Username 同时创建的账号（可空）",
-                    "type": "string"
-                }
-            }
-        },
-        "database.PostgresqlDBDelete": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "force_delete": {
-                    "description": "ForceDelete 强制删除",
-                    "type": "boolean"
-                },
-                "id": {
-                    "description": "Id 记录 ID",
-                    "type": "integer"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                }
-            }
-        },
-        "database.PostgresqlPrivileges": {
-            "type": "object",
-            "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
-                    "type": "string"
-                },
-                "description": {
-                    "description": "Description 描述",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "Name 库名",
-                    "type": "string"
-                },
-                "super_user": {
-                    "description": "SuperUser 是否超级用户",
-                    "type": "boolean"
-                },
-                "username": {
-                    "description": "Username 用户名",
-                    "type": "string"
-                }
-            }
-        },
         "database.RedisConfUpdate": {
             "type": "object",
             "properties": {
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "maxclients": {
@@ -11401,8 +11199,8 @@ const docTemplate = `{
                     "description": "Appendonly 是否开启 AOF（yes/no）",
                     "type": "string"
                 },
-                "database": {
-                    "description": "Database 所属实例名称",
+                "instance_uuid": {
+                    "description": "InstanceUuid 所属实例UUID",
                     "type": "string"
                 },
                 "save": {
@@ -11430,16 +11228,16 @@ const docTemplate = `{
                     "description": "API Token（留空沿用原值）",
                     "type": "string"
                 },
-                "id": {
-                    "description": "待测试账号 ID（可选；为 0 时测试表单凭据）",
-                    "type": "integer"
-                },
                 "provider": {
-                    "description": "DNS 厂商标识（ID 为 0 时必填）",
+                    "description": "DNS 厂商标识（Uuid 为空时必填）",
                     "type": "string"
                 },
                 "region": {
                     "description": "地域（留空沿用原值）",
+                    "type": "string"
+                },
+                "uuid": {
+                    "description": "待测试账号 UUID（可选；为空时测试表单凭据）",
                     "type": "string"
                 }
             }
@@ -12001,9 +11799,9 @@ const docTemplate = `{
                     "description": "备份路径",
                     "type": "string"
                 },
-                "upstream_id": {
-                    "description": "上游ID",
-                    "type": "integer"
+                "upstream_uuid": {
+                    "description": "上游UUID",
+                    "type": "string"
                 },
                 "weight": {
                     "description": "权重",
@@ -12089,9 +11887,9 @@ const docTemplate = `{
                     "description": "名称",
                     "type": "string"
                 },
-                "parent_id": {
+                "parent_uuid": {
                     "description": "---- 子网站（type=sub_site）----",
-                    "type": "integer"
+                    "type": "string"
                 },
                 "path": {
                     "description": "路径",
@@ -12117,12 +11915,12 @@ const docTemplate = `{
                     "description": "---- 静态网站（type=static）----",
                     "type": "string"
                 },
-                "ssl_cert_id": {
-                    "description": "引用托管证书（ssl_certificate.id），0=未引用",
-                    "type": "integer"
-                },
                 "ssl_cert_name": {
                     "description": "引用证书名称（列表/详情展示用，不落库）",
+                    "type": "string"
+                },
+                "ssl_cert_uuid": {
+                    "description": "引用托管证书（ssl_certificate.uuid），空=未引用",
                     "type": "string"
                 },
                 "ssl_enabled": {
@@ -12147,6 +11945,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/proxy.BindItem"
                     }
+                },
+                "uuid": {
+                    "description": "全局标识（UUIDv7）",
+                    "type": "string"
                 }
             }
         },
@@ -12497,12 +12299,12 @@ const docTemplate = `{
                     "description": "注入的连接地址（DB_HOST 或绑定变量）",
                     "type": "string"
                 },
-                "instance_id": {
-                    "description": "实例 ID",
-                    "type": "integer"
-                },
                 "instance_name": {
                     "description": "实例名称",
+                    "type": "string"
+                },
+                "instance_uuid": {
+                    "description": "实例 UUID",
                     "type": "string"
                 },
                 "name": {
@@ -13298,9 +13100,9 @@ const docTemplate = `{
                     "description": "是否备用节点（on/off）",
                     "type": "string"
                 },
-                "node_id": {
-                    "description": "节点资源ID",
-                    "type": "integer"
+                "node_uuid": {
+                    "description": "节点资源UUID",
+                    "type": "string"
                 },
                 "weight": {
                     "description": "权重（0 落库时取默认 1）",
@@ -13447,6 +13249,10 @@ const docTemplate = `{
                 "updated": {
                     "description": "更新时间（Unix 秒）",
                     "type": "integer"
+                },
+                "uuid": {
+                    "description": "全局标识（UUIDv7）",
+                    "type": "string"
                 },
                 "weight": {
                     "description": "默认权重（新建绑定的初始权重）",

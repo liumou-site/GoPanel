@@ -22,11 +22,12 @@ type ImportFailedRow struct {
 	Reason string `json:"reason"` // 失败原因
 }
 
-// ImportResult 上游批量导入结果。
+// ImportResult 上游/后端节点批量导入结果。
 type ImportResult struct {
-	Total   int               `json:"total"`   // 文件中的上游组数
-	Created int               `json:"created"` // 成功创建的组数
-	Skipped int               `json:"skipped"` // 跳过数（同名上游已存在）
+	Total   int               `json:"total"`   // 文件中的记录数（上游为组数，节点为节点数）
+	Created int               `json:"created"` // 成功创建数
+	Skipped int               `json:"skipped"` // 跳过数（同名已存在；仅上游导入使用）
+	Updated int               `json:"updated"` // 覆盖更新数（同名已存在按文件内容回灌；仅节点导入使用）
 	Failed  []ImportFailedRow `json:"failed"`  // 失败明细（行号 + 原因）
 }
 
