@@ -1,5 +1,6 @@
 // upstream_node_transfer_api_test.go 后端节点导入导出的端到端闭环：
-// 导出 CSV → 原样回灌（同名跳过）→ 新增行导入成功 → 坏行只记失败明细（附行号）。
+// 导出 CSV（不含自动检测列）→ 原样回灌（同名覆盖）→ 新增行导入成功 →
+// 改名/新增混合回灌 → 坏行只记失败明细（附行号）。
 package server_test
 
 import (
@@ -26,6 +27,7 @@ type nodeImportStat struct {
 	Total   int `json:"total"`
 	Created int `json:"created"`
 	Skipped int `json:"skipped"`
+	Updated int `json:"updated"`
 	Failed  []struct {
 		Row    int    `json:"row"`
 		Reason string `json:"reason"`
@@ -81,21 +83,36 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 	if len(records) != 3 {
 		t.Fatalf("导出应含表头 + 2 行，实际 %d 行: %v", len(records), records)
 	}
-	if records[0][0] != "节点名称" || len(records[0]) != 8 {
+	if records[0][0] != "节点名称" || len(records[0]) != 6 {
 		t.Fatalf("导出表头异常: %v", records[0])
 	}
+	// 表头不得出现自动检测/派生列（在线状态、绑定上游数、最近检测时间等）
+	for _, h := range records[0] {
+		if strings.Contains(h, "在线") || strings.Contains(h, "绑定") || strings.Contains(h, "检测") {
+			t.Fatalf("导出表头不应含自动检测列 %q: %v", h, records[0])
+		}
+	}
 
-	// 原样回灌：两行同名 → 全部跳过，不新增
+	// 原样回灌：两行同名 → 全部覆盖更新，不新增
 	result := importNodes(t, s.Engine, cookie, mustCSV(t, records))
-	if result.Total != 2 || result.Created != 0 || result.Skipped != 2 || len(result.Failed) != 0 {
-		t.Fatalf("原样回灌应全部跳过，实际 %+v", result)
+	if result.Total != 2 || result.Created != 0 || result.Updated != 2 || len(result.Failed) != 0 {
+		t.Fatalf("原样回灌应全部覆盖更新，实际 %+v", result)
+	}
+	// 回灌把第一行改成新地址：确认覆盖真的落库（不是跳过）
+	edited := [][]string{records[0], {"t-node-1", "10.0.0.9", "9090", "disabled", "改过", ""}}
+	result = importNodes(t, s.Engine, cookie, mustCSV(t, edited))
+	if result.Total != 1 || result.Updated != 1 || len(result.Failed) != 0 {
+		t.Fatalf("改名回灌应 1 行覆盖更新，实际 %+v", result)
+	}
+	if rec := nodeTransferRequest(t, s.Engine, cookie, http.MethodGet, "/api/upstream/nodes?like_name=t-node-1", nil, ``); !strings.Contains(rec.Body.String(), `10.0.0.9`) {
+		t.Fatalf("覆盖更新未落库: %s", rec.Body.String())
 	}
 
 	// 新增一行 + 一行坏数据（端口越界）：成功 1、失败 1（指向 CSV 第 3 行）
 	rows := [][]string{
 		records[0],
-		{"t-node-3", "10.0.0.3", "8082", "disabled", "导入新增", "", "", ""},
-		{"t-node-4", "10.0.0.4", "70000", "enabled", "", "", "", ""},
+		{"t-node-3", "10.0.0.3", "8082", "disabled", "导入新增", ""},
+		{"t-node-4", "10.0.0.4", "70000", "enabled", "", ""},
 	}
 	result = importNodes(t, s.Engine, cookie, mustCSV(t, rows))
 	if result.Total != 2 || result.Created != 1 || result.Skipped != 0 || len(result.Failed) != 1 {

@@ -1,7 +1,8 @@
 // upstream_node_transfer.go 后端节点批量导入 / 导出与导入模板下载。
 //
 // 与上游导入导出（upstream_transfer.go）同一份 CSV 口径：UTF-8 BOM，
-// Excel/WPS 可直接打开编辑；导出文件可原样回灌作为备份恢复手段。
+// Excel/WPS 可直接打开编辑；导出只含人工维护字段（自动检测/派生值如在线
+// 状态、绑定上游数不进表），导出文件可原样回灌作为备份恢复手段。
 package upstream
 
 import (
@@ -16,7 +17,7 @@ import (
 // NodeExport 导出全部后端节点（CSV 附件）。
 //
 // @Summary 导出后端节点
-// @Description 导出全部后端节点资源为 CSV（含绑定上游数与在线状态；这两列导入时忽略）
+// @Description 导出全部后端节点资源为 CSV（仅人工维护字段；在线状态等自动检测值不入表）
 // @Tags upstream
 // @Produce text/csv
 // @Success 200 {string} string "CSV 附件下载"
@@ -43,10 +44,10 @@ func (h *Handler) NodeImportTemplate(c *gin.Context) {
 	writeCSV(c, `gopanel-upstream-node-import-template.csv`, upsvc.NodeImportTemplateRows())
 }
 
-// NodeImport 批量导入后端节点（上传 CSV，同名节点跳过）。
+// NodeImport 批量导入后端节点（上传 CSV，同名节点按文件内容覆盖）。
 //
 // @Summary 导入后端节点
-// @Description 上传按模板填写的 CSV 批量创建后端节点资源；同名节点已存在时跳过，返回创建/跳过/失败统计
+// @Description 上传按模板填写的 CSV 回灌后端节点资源；同名节点已存在时按文件内容覆盖更新（保持既有绑定），返回创建/更新/失败统计
 // @Tags upstream
 // @Accept multipart/form-data
 // @Produce json

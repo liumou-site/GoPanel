@@ -39,6 +39,7 @@ func (in *SaveInput) ToUpstream() *Upstream {
 
 // NodeInput 后端节点资源新增/编辑入参。
 type NodeInput struct {
+	Uuid     string `json:"-"`         // 节点 UUID（导入回灌时记下被覆盖的既有节点，供重复行识别；不对外提交）
 	Name     string `json:"name"`      // 节点名称（唯一）
 	Address  string `json:"address"`   // 节点地址（IP 或域名）
 	Port     int    `json:"port"`      // 节点端口

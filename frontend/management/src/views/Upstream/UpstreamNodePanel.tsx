@@ -2,7 +2,9 @@
  * 后端节点资源管理面板：全局基础资产列表（表格 + 新增/编辑/删除/检测 + 导入导出）。
  * 节点独立于上游存在，可被多个上游绑定复用；权重不在节点上配置，
  * 由上游的绑定关系决定（见 UpstreamForm）。
- * 导入导出沿用上游的 CSV 口径：导出文件可原样回灌，作为备份与跨环境迁移手段。
+ * 导入导出沿用上游的 CSV 口径：导出只含人工维护字段（自动检测/派生值
+ * 如在线状态、绑定上游数不进表），导出文件可原样回灌——同名节点按文件内容
+ * 覆盖，作为备份恢复与跨环境迁移手段。
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -156,7 +158,7 @@ export default function UpstreamNodePanel() {
 
   /** 导入结果展示：全成功只提示一句，有失败行时列出逐行原因 */
   const showImportResult = (result: UpstreamImportResult) => {
-    const summary = `共 ${result.total} 个节点：新增 ${result.created} 个，跳过 ${result.skipped} 个（同名已存在），失败 ${result.failed.length} 行`;
+    const summary = `共 ${result.total} 个节点：新增 ${result.created} 个，覆盖更新 ${result.updated} 个（同名按文件内容回灌），失败 ${result.failed.length} 行`;
     if (result.failed.length === 0) {
       message.success(summary);
       return;
@@ -179,12 +181,13 @@ export default function UpstreamNodePanel() {
     });
   };
 
-  /** 导入 CSV（模板格式；同名节点已存在时跳过） */
+  /** 导入 CSV（模板格式；同名节点按文件内容覆盖更新） */
   const handleImport = async (file: File) => {
     setImporting(true);
     try {
       showImportResult(await importUpstreamNodes(file));
-      load(1, pageSize, keyword);
+      // 覆盖更新不改变总数，刷新当前页即可（关键字/页码保持不变）
+      load(page, pageSize, keyword);
     } catch (err) {
       message.error(reportError(err, "导入失败"));
     } finally {
