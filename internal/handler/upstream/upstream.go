@@ -33,6 +33,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(``, h.Add)
 	g.GET(`/all`, h.All)
 	g.GET(`/scan`, h.Scan)
+	// 批量导入 / 导出与导入模板（CSV）
+	g.GET(`/export`, h.Export)
+	g.GET(`/import_template`, h.ImportTemplate)
+	g.POST(`/import`, h.Import)
 	g.POST(`/check`, h.CheckAll)
 	g.POST(`/:id/check`, h.Check)
 	g.GET(`/:id`, h.Get)

@@ -1,6 +1,6 @@
 /** 上游资产 API，对应后端 /upstream REST 路由 */
 
-import { request } from "@/api/client";
+import { request, requestBlob } from "@/api/client";
 import type { UpstreamSubmitData } from "@/types/manager/network/request";
 import type {
   UpstreamCheckResult,
@@ -113,5 +113,59 @@ export function deleteUpstreamNode(id: number) {
   return request<void>({
     url: `/upstream/nodes/${id}`,
     method: "DELETE",
+  });
+}
+
+/** 上游导入结果统计 */
+export interface UpstreamImportResult {
+  /** 文件中的上游组数 */
+  total: number;
+  /** 成功创建的组数 */
+  created: number;
+  /** 跳过数（同名上游已存在） */
+  skipped: number;
+  /** 失败明细（CSV 行号 + 原因） */
+  failed: { row: number; reason: string }[];
+}
+
+/** 下载 CSV 附件的通用处理（触发浏览器保存） */
+function saveCSV(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** 导出全部上游为 CSV（浏览器直接下载） */
+export async function exportUpstreams() {
+  const blob = await requestBlob({
+    url: "/upstream/export",
+    method: "GET",
+    responseType: "blob",
+  });
+  saveCSV(blob, "gopanel-upstreams.csv");
+}
+
+/** 下载导入模板 CSV（浏览器直接下载） */
+export async function downloadUpstreamTemplate() {
+  const blob = await requestBlob({
+    url: "/upstream/import_template",
+    method: "GET",
+    responseType: "blob",
+  });
+  saveCSV(blob, "gopanel-upstream-import-template.csv");
+}
+
+/** 批量导入上游（上传按模板填写的 CSV） */
+export function importUpstreams(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return request<UpstreamImportResult>({
+    url: "/upstream/import",
+    method: "POST",
+    data: formData,
+    requestOptions: { joinTime: false },
   });
 }

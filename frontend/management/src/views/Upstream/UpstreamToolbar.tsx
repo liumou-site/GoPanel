@@ -1,7 +1,12 @@
-/** 上游列表筛选栏：名称 / 状态 / 在线状态 / 协议 / 后端节点 */
+/** 上游列表筛选栏：名称 / 状态 / 在线状态 / 协议 / 后端节点 + 导入 / 导出 */
 
-import { Button, Card, Input, Select, Space } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
+import { Button, Card, Input, Select, Space, Upload } from "antd";
+import {
+  DownloadOutlined,
+  ExportOutlined,
+  ImportOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import type { UpstreamFilters } from "@/hooks/useUpstream";
 
 interface UpstreamToolbarProps {
@@ -9,6 +14,10 @@ interface UpstreamToolbarProps {
   onChange: (filters: UpstreamFilters) => void; /** 筛选条件变更回调（必填） */
   onSearch: () => void; /** 点击搜索按钮回调（必填） */
   onReset: () => void; /** 点击重置按钮回调（必填） */
+  onImport: (file: File) => void; /** 导入 CSV 回调（必填） */
+  onExport: () => void; /** 导出 CSV 回调（必填） */
+  onTemplate: () => void; /** 下载导入模板回调（必填） */
+  importing: boolean; /** 导入进行中（必填） */
 }
 
 export default function UpstreamToolbar({
@@ -16,6 +25,10 @@ export default function UpstreamToolbar({
   onChange,
   onSearch,
   onReset,
+  onImport,
+  onExport,
+  onTemplate,
+  importing,
 }: UpstreamToolbarProps) {
   const set = (patch: Partial<UpstreamFilters>) =>
     onChange({ ...filters, ...patch });
@@ -77,6 +90,22 @@ export default function UpstreamToolbar({
           搜索
         </Button>
         <Button onClick={onReset}>重置</Button>
+        <Upload
+          accept=".csv"
+          showUploadList={false}
+          maxCount={1}
+          customRequest={({ file }) => onImport(file as File)}
+        >
+          <Button icon={<ImportOutlined />} loading={importing}>
+            导入
+          </Button>
+        </Upload>
+        <Button icon={<ExportOutlined />} onClick={onExport}>
+          导出
+        </Button>
+        <Button icon={<DownloadOutlined />} onClick={onTemplate}>
+          模板
+        </Button>
       </Space>
     </Card>
   );
