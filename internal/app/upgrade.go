@@ -2,9 +2,10 @@
 //
 // 用法：
 //
-//	GoPanel -upgrade            # 检查更新并下载升级包（已最新则什么都不做）
-//	GoPanel -upgrade=check      # 只检查、不下载（=off / =dry-run 同义）
-//	GoPanel -upgrade=cancel     # 取消待生效的升级包，回到当前版本
+//	GoPanel -upgrade              # 检查更新并下载升级包（已最新则什么都不做）
+//	GoPanel -upgrade=check        # 只检查、不下载（=off / =dry-run 同义）
+//	GoPanel -upgrade=unignore     # 取消忽略版本后检查并下载（忽略了新版本时用）
+//	GoPanel -upgrade=cancel       # 取消待生效的升级包，回到当前版本
 //
 // 存在意义：自动检查更新原本只在网页端实现（后台定时 + 升级页），
 // 容器 / 脚本 / 没有后台权限的运维无法从命令行完成同一件事。本文件是这条出口：
@@ -37,11 +38,12 @@ const (
 	envUpgradeCheckFlag = "GOPANEL_UPGRADE_CHECK"
 )
 
-// -upgrade 的三种动作
+// -upgrade 的四种动作
 const (
-	upgradeActionInstall = `install` // 检查 + 下载（缺省）
-	upgradeActionCheck   = `check`   // 只检查
-	upgradeActionCancel  = `cancel`  // 取消待生效的升级包
+	upgradeActionInstall  = `install`  // 检查 + 下载（缺省）
+	upgradeActionCheck    = `check`    // 只检查
+	upgradeActionCancel   = `cancel`   // 取消待生效的升级包
+	upgradeActionUnignore = `unignore` // 取消忽略版本后检查 + 下载
 )
 
 // 退出码（见文件头说明；10 / 20 是「正常但状态不同」，便于脚本分支）
@@ -64,6 +66,7 @@ var upgradeNotRequested = upgradeOptions{action: ``}
 //
 //	空 / on / true / yes / install → install（检查 + 下载）
 //	check / dry-run / no / off     → check（只检查）
+//	unignore                       → unignore（取消忽略后检查 + 下载）
 //	cancel / abort                 → cancel（取消待生效升级包）
 //
 // 值前面的横线一律忽略，因此 -upgrade=--check 这类写法也识别
@@ -73,10 +76,12 @@ func upgradeOptionsOf(value string) (upgradeOptions, error) {
 		return upgradeOptions{action: upgradeActionInstall}, nil
 	case `0`, `off`, `false`, `no`, `n`, `check`, `dry-run`, `dryrun`, `test`:
 		return upgradeOptions{action: upgradeActionCheck}, nil
+	case `unignore`, `unignored`, `ignore-clear`:
+		return upgradeOptions{action: upgradeActionUnignore}, nil
 	case `cancel`, `abort`, `clear`:
 		return upgradeOptions{action: upgradeActionCancel}, nil
 	}
-	return upgradeOptions{}, fmt.Errorf("无法识别的 -upgrade 取值 %q（可选：留空=检查并下载 / check=只检查 / cancel=取消待生效升级包）", value)
+	return upgradeOptions{}, fmt.Errorf("无法识别的 -upgrade 取值 %q（可选：留空=检查并下载 / check=只检查 / unignore=取消忽略并升级 / cancel=取消待生效升级包）", value)
 }
 
 // upgradeFromEnv 读取环境变量入口（GOPANEL_UPGRADE 取值，
@@ -110,21 +115,52 @@ func upgradeOptionsFor(cli cliOptions) (upgradeOptions, error) {
 // 配置目录 / 数据库都与之无关（容器里没有配置文件也能查更新）。
 func runUpgradeCommand(opts upgradeOptions) int {
 	svc := upgradesvc.UpgradeSvc
-	if opts.action == upgradeActionCancel {
+	switch opts.action {
+	case upgradeActionCancel:
 		return runUpgradeCancel(svc)
+	case upgradeActionUnignore:
+		return runUpgradeUnignore(svc)
+	case upgradeActionCheck:
+		return runUpgradeCheck(svc)
 	}
+	return runUpgradeInstall(svc)
+}
+
+// runUpgradeCheck 只检查更新，不下载升级包
+func runUpgradeCheck(svc *upgradesvc.Service) int {
+	info := svc.Check()
+	printUpgradeInfo(info, false, nil)
+	return upgradeExitCode(info, false)
+}
+
+// runUpgradeInstall 检查 + 下载升级包（install 与 unignore 共用的主流程）
+func runUpgradeInstall(svc *upgradesvc.Service) int {
 	info, enqueued, err := svc.CheckAndDownload()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[升级] 下载升级包失败: %v\n", err)
 		printUpgradeInfo(info, false, err)
 		return exitUpgradeFailed
 	}
-	if opts.action == upgradeActionCheck {
-		printUpgradeInfo(info, false, nil)
-		return upgradeExitCode(info, false)
-	}
 	printUpgradeInfo(info, enqueued, nil)
 	return upgradeExitCode(info, enqueued)
+}
+
+// runUpgradeUnignore 取消忽略全部被忽略的版本，随后走检查 + 下载主流程。
+// 忽略记录为空时与普通升级等价（幂等）。忽略清单是配置目录里的
+// upgrade_ignore.json，与数据库无关，命令行可直接清除。
+func runUpgradeUnignore(svc *upgradesvc.Service) int {
+	cleared := svc.IgnoredVersions()
+	if err := svc.ClearIgnoreVersion(``); err != nil {
+		fmt.Fprintf(os.Stderr, "[升级] 取消忽略失败: %v\n", err)
+		return exitUpgradeFailed
+	}
+	if len(cleared) > 0 {
+		fmt.Fprintf(os.Stdout, "[升级] 已取消忽略 %d 个版本：%s，继续检查更新\n",
+			len(cleared), strings.Join(cleared, `、`))
+	} else {
+		fmt.Fprintln(os.Stdout, "[升级] 当前没有被忽略的版本，继续检查更新")
+	}
+	return runUpgradeInstall(svc)
 }
 
 // runUpgradeCancel 取消待生效的升级包
@@ -174,7 +210,7 @@ func upgradeHeadline(info upgradedata.Info, enqueued bool, err error) string {
 		return "[升级] 升级包已下载完成（v" + info.LatestVersion + "）。" +
 			"重启面板即自动替换生效：gopanel -service restart"
 	case info.HasUpdate && info.Ignored:
-		return "[升级] 新版本 v" + info.LatestVersion + " 已被忽略，未下载。取消忽略：gopanel -upgrade"
+		return "[升级] 新版本 v" + info.LatestVersion + " 已被忽略，未下载。取消忽略并升级：gopanel -upgrade=unignore"
 	case info.HasUpdate && info.DownloadURL == ``:
 		return "[升级] 发现新版本 v" + info.LatestVersion + "，但当前部署方式没有可用的发布附件，请到发布页手动下载"
 	case info.HasUpdate:

@@ -168,7 +168,7 @@ func (s *Service) Check() upgradedata.Info {
 	// 便于前端展示「取消忽略」入口（但不弹窗打扰）
 	if s.ignore.isIgnored(latest) {
 		info.Ignored = true
-		info.Message = `新版本 v` + latest + ` 已被忽略（可在更新弹窗中取消忽略）`
+		info.Message = `新版本 v` + latest + ` 已被忽略（更新弹窗或命令行 gopanel -upgrade=unignore 可取消忽略）`
 		return info
 	}
 	info.Message = s.updateMessage(latest, info.Method, info.AssetName)

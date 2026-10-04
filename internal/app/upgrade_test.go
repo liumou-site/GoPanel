@@ -68,6 +68,9 @@ func TestUpgradeOptionsOf(t *testing.T) {
 		{`cancel`, upgradeActionCancel},
 		{`--cancel`, upgradeActionCancel},
 		{`abort`, upgradeActionCancel},
+		{`unignore`, upgradeActionUnignore},
+		{`--unignore`, upgradeActionUnignore},
+		{`UNIGNORE`, upgradeActionUnignore},
 		{`  CHECK  `, upgradeActionCheck},
 	}
 	for _, tc := range cases {
@@ -87,7 +90,7 @@ func TestUpgradeOptionsOfInvalid(t *testing.T) {
 		t.Fatal("非法取值应报错")
 	}
 	// 报错文案要给出可选值，否则用户不知道能填什么
-	for _, hint := range []string{`check`, `cancel`} {
+	for _, hint := range []string{`check`, `cancel`, `unignore`} {
 		if !strings.Contains(err.Error(), hint) {
 			t.Fatalf("报错文案应提示可选值 %s，实际 %q", hint, err.Error())
 		}
@@ -153,5 +156,19 @@ func TestUpgradeExitCode(t *testing.T) {
 	failed.LatestVersion = ``
 	if got := upgradeExitCode(failed, false); got != exitUpgradeFailed {
 		t.Fatalf("检查失败应返回 1，实际 %d", got)
+	}
+}
+
+// 被忽略版本的结论行必须给出**可用**的取消忽略命令（回归：
+// 曾提示「gopanel -upgrade」，但该命令并无取消忽略动作，形成死循环）。
+func TestUpgradeHeadlineIgnoredHintsWorkingCommand(t *testing.T) {
+	info := upgradeInfoFixture(true, `https://example.com/pkg.tar.gz`)
+	info.Ignored = true
+	headline := upgradeHeadline(info, false, nil)
+	if !strings.Contains(headline, `-upgrade=unignore`) {
+		t.Fatalf("忽略版本的提示应指向 -upgrade=unignore，实际 %q", headline)
+	}
+	if strings.Contains(headline, "取消忽略：gopanel -upgrade") {
+		t.Fatalf("不应再提示无效命令，实际 %q", headline)
 	}
 }

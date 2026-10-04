@@ -205,7 +205,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 	// 开发通道的「版本」恒为 dev：忽略即忽略整条开发通道的更新提醒
 	if s.ignore.isIgnored(devReleaseTag) {
 		info.Ignored = true
-		info.Message = `开发通道新构建（` + stamp + `）已被忽略（可在更新弹窗中取消忽略）`
+		info.Message = `开发通道新构建（` + stamp + `）已被忽略（更新弹窗或命令行 gopanel -upgrade=unignore 可取消忽略）`
 		s.setDevDownloadURL(&info, assetName)
 		return info
 	}
