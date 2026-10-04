@@ -21,6 +21,7 @@ import type {
   StoreInstalledItem,
 } from "@/types/store/response";
 import { formatDateTime } from "@/utils/format";
+import CopyButton from "@/components/CopyButton";
 import { normalizeExternalURL } from "./storeLinks";
 import { openWorkDirInFileManager } from "./workDirJump";
 
@@ -94,7 +95,25 @@ export default function InstalledDetailModal({
           </Descriptions.Item>
         </Descriptions>
       )}
-      <h4 style={{ marginTop: 16 }}>编排文件（compose.yaml）</h4>
+      <div
+        style={{
+          marginTop: 16,
+          marginBottom: 8,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <h4 style={{ margin: 0 }}>编排文件（compose.yaml）</h4>
+        {!detail?.missing && (
+          <CopyButton
+            size="small"
+            label="YAML"
+            getText={() => detail?.compose || ""}
+            disabled={!detail?.compose}
+          />
+        )}
+      </div>
       {detail?.missing ? (
         <Alert
           type="warning"

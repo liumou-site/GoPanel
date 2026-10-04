@@ -10,6 +10,7 @@ import { ReloadOutlined, SaveOutlined } from "@ant-design/icons";
 import { readFileContent, saveFileContent } from "@/api/file";
 import { formatBytes, formatDateTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
+import CopyButton from "@/components/CopyButton";
 import type { FileEntry } from "@/types/file";
 
 interface Props {
@@ -83,6 +84,11 @@ export default function FileContentModal({
       width={860}
       footer={
         <Space>
+          <CopyButton
+            label="文件内容"
+            getText={() => content}
+            disabled={!content || loading}
+          />
           <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
             重新加载
           </Button>

@@ -16,6 +16,7 @@ import {
   type DockerComposeFile,
 } from "@/api/docker_compose";
 import { reportError } from "@/utils/error";
+import CopyButton from "@/components/CopyButton";
 import DockerLogViewer from "./DockerLogViewer";
 import ComposeEnvTab from "./ComposeEnvTab";
 import ComposeUpdateModal from "./ComposeUpdateModal";
@@ -112,6 +113,12 @@ export default function ComposeEditor({ project }: Props) {
                     {yaml?.config_file || "未找到编排配置文件"}
                   </span>
                   <span style={{ flex: 1 }} />
+                  <CopyButton
+                    size="small"
+                    label="YAML"
+                    getText={() => content}
+                    disabled={!content}
+                  />
                   <Tooltip title="勾选后保存会创建后台任务：先逐镜像拉取最新镜像（实时展示逐层进度），再执行 docker compose up -d --force-recreate 重建容器；任务在后台执行，可在弹窗或任务中心随时查看进度">
                     <Checkbox
                       checked={forcePull}

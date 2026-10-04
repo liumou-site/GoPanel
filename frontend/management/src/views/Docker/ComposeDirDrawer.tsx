@@ -17,6 +17,7 @@ import type {
   DockerComposeDirEntry,
 } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
+import CopyButton from "@/components/CopyButton";
 
 interface Props {
   open: boolean; /** 抽屉是否打开（必填） */
@@ -168,7 +169,14 @@ export default function ComposeDirDrawer({ open, project, onClose }: Props) {
         title={viewer?.path}
         open={!!viewer}
         onCancel={() => setViewer(null)}
-        footer={null}
+        footer={
+          <CopyButton
+            size="small"
+            label="文件内容"
+            getText={() => viewer?.content || ""}
+            disabled={!viewer?.content}
+          />
+        }
         width={720}
       >
         <pre
