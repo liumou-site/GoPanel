@@ -1,5 +1,5 @@
 /** 网站详情抽屉 */
-import { Descriptions, Drawer, Table, Tag } from "antd";
+import { Descriptions, Drawer, Table, Tag, Typography } from "antd";
 import type { ProxyDetailResult } from "@/types/manager/network/proxy";
 import { formatDateTime } from "@/utils/format";
 import { siteTypeMap } from "./ProxyColumns";
@@ -58,38 +58,37 @@ export default function ProxyDetail({
             </Descriptions.Item>
           </Descriptions>
           <div style={{ marginTop: 16, fontWeight: 500, marginBottom: 8 }}>
-            已绑定上游（{detail.upstreams?.length || 0}）
+            绑定上游
           </div>
-          <Table
-            rowKey="uuid"
-            size="small"
-            pagination={false}
-            dataSource={detail.upstreams || []}
-            columns={[
-              { title: "名称", dataIndex: "name" },
-              {
-                title: "后端节点",
-                render: (_, r) => <code>{r.dial || "-"}</code>,
-              },
-              { title: "权重", dataIndex: "weight", width: 70 },
-              {
-                title: "备用",
-                dataIndex: "backup",
-                width: 70,
-                render: (v: string) => (v === "on" ? "是" : "否"),
-              },
-              {
-                title: "在线",
-                dataIndex: "online",
-                width: 70,
-                render: (v: string) => (
-                  <Tag color={v === "on" ? "green" : "red"}>
-                    {v === "on" ? "在线" : "离线"}
-                  </Tag>
-                ),
-              },
-            ]}
-          />
+          {!detail.upstream ? (
+            <Typography.Text type="secondary">
+              未绑定上游（转发回退本机端口）
+            </Typography.Text>
+          ) : (
+            <Table
+              rowKey="uuid"
+              size="small"
+              pagination={false}
+              dataSource={[detail.upstream]}
+              columns={[
+                { title: "名称", dataIndex: "name" },
+                {
+                  title: "后端节点",
+                  render: (_, r) => <code>{r.dial || "-"}</code>,
+                },
+                {
+                  title: "在线",
+                  dataIndex: "online",
+                  width: 70,
+                  render: (v: string) => (
+                    <Tag color={v === "on" ? "green" : "red"}>
+                      {v === "on" ? "在线" : "离线"}
+                    </Tag>
+                  ),
+                },
+              ]}
+            />
+          )}
         </>
       )}
     </Drawer>

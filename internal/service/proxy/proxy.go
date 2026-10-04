@@ -22,17 +22,15 @@ import (
 	"go.uber.org/zap"
 )
 
-// ListItem 列表项：代理基本信息 + 绑定上游数 + dial 汇总。
+// ListItem 列表项：代理基本信息 + 绑定上游的 dial 汇总。
 type ListItem struct {
-	proxydata.ReverseProxy        // 内嵌反向代理基础字段
-	UpstreamCount          int64  `json:"upstream_count"` // 绑定的上游数量
-	Dial                   string `json:"dial"`           // 关联上游的 dial 地址汇总
+	proxydata.ReverseProxy        // 内嵌反向代理基础字段（含 upstream_uuid 单上游绑定）
+	Dial                   string `json:"dial"` // 关联上游的 dial 地址汇总
 }
 
 // Service 反向代理服务。
 type Service struct {
 	repo  *proxy.Repo            // 反向代理主表仓储
-	bind  *proxy.BindRepo        // 上游绑定关系仓储
 	cert  *certificate.Repo      // 证书仓储（校验证书引用）
 	up    *upstream.UpstreamRepo // 上游节点仓储
 	upsvc *upsvc.Service         // 上游服务（批量查询 dial 详情）
@@ -42,14 +40,13 @@ type Service struct {
 func New() *Service {
 	return &Service{
 		repo:  proxy.New(),
-		bind:  proxy.NewBind(),
 		cert:  certificate.New(),
 		up:    upstream.NewUpstream(),
 		upsvc: upsvc.New(),
 	}
 }
 
-// List 分页查询反向代理（绑定数与 dial 批量带出，避免 N+1）。
+// List 分页查询反向代理（绑定上游的 dial 批量带出，避免 N+1）。
 func (s *Service) List(req *proxydata.QueryRequest) ([]ListItem, int64, error) {
 	rows, total, err := s.repo.List(req)
 	if err != nil {
@@ -68,10 +65,6 @@ func (s *Service) List(req *proxydata.QueryRequest) ([]ListItem, int64, error) {
 		}
 	}
 	certNames := s.certNames(certUuids)
-	counts, err := s.bind.CountByProxyUuids(proxyUuids)
-	if err != nil {
-		return nil, 0, err
-	}
 	dialMap, err := s.dialsByProxyUuids(proxyUuids)
 	if err != nil {
 		return nil, 0, err
@@ -79,9 +72,8 @@ func (s *Service) List(req *proxydata.QueryRequest) ([]ListItem, int64, error) {
 	for _, row := range rows {
 		row.SslCertName = certNames[row.SslCertUuid]
 		result = append(result, ListItem{
-			ReverseProxy:  *row,
-			UpstreamCount: counts[row.Uuid],
-			Dial:          dialMap[row.Uuid],
+			ReverseProxy: *row,
+			Dial:         dialMap[row.Uuid],
 		})
 	}
 	return result, total, nil
@@ -104,10 +96,12 @@ func defaultTargetKey() string {
 	return firstInstalled
 }
 
-// Create 新增网站（反向代理/静态网站/子网站/TCP-UDP 代理）并保存上游绑定（同一事务）。
-// 库与磁盘同步：创建成功后立即渲染写出目标服务并重载（建站即生效），
-// 写盘失败回滚建站记录——数据库不保留没有配置文件的站点。
-func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) error {
+// Create 新增网站（反向代理/静态网站/子网站/TCP-UDP 代理）。
+// 反向代理/子网站经 upstream_uuid 至多绑定一个上游组（与 nginx proxy_pass
+// 单目标语义对齐，多后端由上游组内的节点绑定承载）；库与磁盘同步：创建成功后
+// 立即渲染写出目标服务并重载（建站即生效），写盘失败回滚建站记录——
+// 数据库不保留没有配置文件的站点。
+func (s *Service) Create(m *proxydata.ReverseProxy) error {
 	if len(strings.TrimSpace(m.Name)) == 0 {
 		return berrors.ErrInvalidInput
 	}
@@ -121,10 +115,13 @@ func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) 
 	if err := s.checkCertRef(m); err != nil {
 		return err
 	}
+	if err := s.checkUpstreamRef(m); err != nil {
+		return err
+	}
 	if err := s.checkEndpointConflict(m, ``); err != nil {
 		return err
 	}
-	if err := s.repo.TxCreate(m, binds); err != nil {
+	if err := s.repo.Create(m); err != nil {
 		return err
 	}
 	if !diskApply {
@@ -146,10 +143,10 @@ func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) 
 	return s.repo.Update(m)
 }
 
-// Update 编辑网站并重建上游绑定（同一事务），随后按同步模型即时重写站点配置并重载。
+// Update 编辑网站（上游绑定即 upstream_uuid 单值字段），随后按同步模型即时重写站点配置并重载。
 // 目标沿用已落盘记录（DeployTarget 不由编辑表单修改）；遗留草稿（从未写盘）支持
 // 补选目标首次写出。站点改名时清理旧命名文件，避免残留生效配置。
-func (s *Service) Update(uuid string, m *proxydata.ReverseProxy, binds []proxydata.BindItem) error {
+func (s *Service) Update(uuid string, m *proxydata.ReverseProxy) error {
 	prev, err := s.repo.GetBy(&proxydata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return err
@@ -161,11 +158,15 @@ func (s *Service) Update(uuid string, m *proxydata.ReverseProxy, binds []proxyda
 		return err
 	}
 	m.ApplyDefaults()
+	m.Id = prev.Id
 	m.Uuid = uuid
 	if err := s.PrepareAuthUsers(m, prev); err != nil {
 		return err
 	}
 	if err := s.checkCertRef(m); err != nil {
+		return err
+	}
+	if err := s.checkUpstreamRef(m); err != nil {
 		return err
 	}
 	if err := s.checkEndpointConflict(m, uuid); err != nil {
@@ -180,7 +181,7 @@ func (s *Service) Update(uuid string, m *proxydata.ReverseProxy, binds []proxyda
 	}
 	m.ConfFile = prev.ConfFile
 	m.DeployTarget = targetKey
-	if err := s.repo.TxUpdate(uuid, m, binds); err != nil {
+	if err := s.repo.Update(m); err != nil {
 		return err
 	}
 	if err := s.SyncSiteAuthFile(m); err != nil {
@@ -221,23 +222,19 @@ func (s *Service) RemoveSiteAuthFile(m *proxydata.ReverseProxy) {
 	configsyncsvc.ConfigSyncSvc.RemoveSiteAuthFile(m)
 }
 
-// View 查看网站详情（含绑定的上游列表及在线状态）。
-func (s *Service) View(uuid string) (*proxydata.ReverseProxy, []*proxydata.UpstreamItem, error) {
+// View 查看网站详情（含绑定的单个上游项及在线状态）。
+func (s *Service) View(uuid string) (*proxydata.ReverseProxy, *proxydata.UpstreamItem, error) {
 	m, err := s.repo.GetBy(&proxydata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return nil, nil, err
 	}
 	m.AuthUserNames = authUserNames(m)
-	binds, err := s.bind.ListByProxy(uuid)
-	if err != nil {
-		return nil, nil, err
-	}
-	items, err := s.UpstreamViews(binds)
+	upstream, err := s.UpstreamView(m.UpstreamUuid)
 	if err != nil {
 		return nil, nil, err
 	}
 	if m.SslCertUuid != `` {
 		m.SslCertName = s.certNames([]string{m.SslCertUuid})[m.SslCertUuid]
 	}
-	return m, items, nil
+	return m, upstream, nil
 }

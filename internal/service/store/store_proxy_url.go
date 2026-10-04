@@ -17,7 +17,7 @@ import (
 )
 
 // fillInstalledProxyURLs 批量填充已安装视图的代理访问地址（按应用标识关联：
-// app_ident → 上游 → 绑定 → 反向代理站点；URL 去重，容量上限 5 防御异常数据）。
+// app_ident → 上游 → 反向代理站点（单上游直挂）；URL 去重，容量上限 5 防御异常数据）。
 func fillInstalledProxyURLs(views []*storedata.InstalledView) {
 	idents := make([]string, 0, len(views))
 	byIdent := map[string][]*storedata.InstalledView{}
@@ -32,7 +32,7 @@ func fillInstalledProxyURLs(views []*storedata.InstalledView) {
 		return
 	}
 
-	upRepo, bindRepo, proxyRepo := upstreamrepo.NewUpstream(), proxyrepo.NewBind(), proxyrepo.New()
+	upRepo, proxyRepo := upstreamrepo.NewUpstream(), proxyrepo.New()
 	// 应用 → 上游
 	upstreams, _, err := upRepo.ListByAppIdents(idents)
 	if err != nil {
@@ -47,46 +47,29 @@ func fillInstalledProxyURLs(views []*storedata.InstalledView) {
 		uuidsByApp[up.Uuid] = up.AppIdent
 		upUuids = append(upUuids, up.Uuid)
 	}
-	// 上游 → 绑定
-	binds, err := bindRepo.ListByUpstreamUuids(upUuids)
+	// 上游 → 站点（单上游模型：站点行自带 upstream_uuid）
+	sites, err := proxyRepo.ListByUpstreamUuids(upUuids)
 	if err != nil {
 		return
 	}
-	proxyUuids := make([]string, 0, len(binds))
-	seenProxy := map[string]bool{}
-	for _, list := range binds {
-		for _, b := range list {
-			if !seenProxy[b.ProxyUuid] {
-				seenProxy[b.ProxyUuid] = true
-				proxyUuids = append(proxyUuids, b.ProxyUuid)
-			}
-		}
-	}
-	if len(proxyUuids) == 0 {
-		return
-	}
-	// 绑定 → 站点
-	sites, err := proxyRepo.ListByUuids(proxyUuids)
-	if err != nil {
-		return
-	}
-	// 应用标识 → 访问 URL（上游归并到应用，URL 去重）
+	// 应用标识 → 访问 URL（URL 去重）
 	urlsByApp := map[string][]string{}
 	seenURL := map[string]bool{}
-	for upUuid, appIdent := range uuidsByApp {
-		for _, b := range binds[upUuid] {
-			site := sites[b.ProxyUuid]
-			if site == nil || site.Type != proxydata.SiteTypeReverse {
-				continue
-			}
-			url := proxyAccessURL(site)
-			if url == `` || seenURL[appIdent+"|"+url] {
-				continue
-			}
-			seenURL[appIdent+"|"+url] = true
-			if len(urlsByApp[appIdent]) < 5 {
-				urlsByApp[appIdent] = append(urlsByApp[appIdent], url)
-			}
+	for _, site := range sites {
+		if site.Type != proxydata.SiteTypeReverse {
+			continue
+		}
+		appIdent := uuidsByApp[site.UpstreamUuid]
+		if appIdent == `` {
+			continue
+		}
+		url := proxyAccessURL(site)
+		if url == `` || seenURL[appIdent+"|"+url] {
+			continue
+		}
+		seenURL[appIdent+"|"+url] = true
+		if len(urlsByApp[appIdent]) < 5 {
+			urlsByApp[appIdent] = append(urlsByApp[appIdent], url)
 		}
 	}
 	for ident, urls := range urlsByApp {

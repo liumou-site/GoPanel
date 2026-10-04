@@ -6,7 +6,6 @@ package upstream
 import (
 	"time"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
 	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 
 	"gorm.io/gorm"
@@ -41,19 +40,17 @@ func (r *UpstreamRepo) TxUpdate(uuid string, m *upstreamdata.Upstream, binds []u
 	})
 }
 
-// TxDelete 在同一事务内删除上游（绑定、上游本体），返回解除的绑定数。
-// 绑定的节点是全局资源，不随上游删除。
+// TxDelete 在同一事务内删除上游（解除节点绑定、删上游本体），返回解除的节点绑定数。
+// 绑定的节点是全局资源，不随上游删除；引用该上游的站点（proxy.upstream_uuid）
+// 由站点侧按孤儿引用处理（转发回退本机端口）。
 func (r *UpstreamRepo) TxDelete(uuid string) (int64, error) {
 	var unbound int64
 	err := store.WithTx(func(tx *gorm.DB) error {
-		res := tx.Where(`upstream_uuid = ?`, uuid).Delete(&proxydata.UpstreamBind{})
+		res := tx.Where(`upstream_uuid = ?`, uuid).Delete(&upstreamdata.NodeBind{})
 		if res.Error != nil {
 			return res.Error
 		}
 		unbound = res.RowsAffected
-		if err := tx.Where(`upstream_uuid = ?`, uuid).Delete(&upstreamdata.NodeBind{}).Error; err != nil {
-			return err
-		}
 		return tx.Where(`uuid = ?`, uuid).Delete(&upstreamdata.Upstream{}).Error
 	})
 	return unbound, err

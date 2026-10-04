@@ -7,32 +7,22 @@ import (
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
 
-	proxyrepo "cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
 	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
 )
 
-// proxyDials 取代理绑定上游的 dial 汇总（统一出口，无兼容回退分支）
-func (s *ConfigSyncService) proxyDials(proxyUuid string) ([]string, error) {
-	binds, err := proxyrepo.NewBind().ListByProxy(proxyUuid)
-	if err != nil {
-		return nil, err
-	}
-	if len(binds) == 0 {
+// proxyDials 取代理绑定上游的 dial 汇总（统一出口，无兼容回退分支）。
+// 单上游模型：站点行自带 upstream_uuid，未绑定时返回空（渲染回退本机端口）。
+func (s *ConfigSyncService) proxyDials(proxy *proxydata.ReverseProxy) ([]string, error) {
+	if proxy.UpstreamUuid == `` {
 		return []string{}, nil
 	}
-	uuids := make([]string, 0, len(binds))
-	for _, b := range binds {
-		uuids = append(uuids, b.UpstreamUuid)
-	}
-	dialMap, err := upsvc.New().DialDetails(uuids)
+	dialMap, err := upsvc.New().DialDetails([]string{proxy.UpstreamUuid})
 	if err != nil {
 		return nil, err
 	}
 	dials := []string{}
-	for _, b := range binds {
-		if detail, ok := dialMap[b.UpstreamUuid]; ok {
-			dials = append(dials, detail.Dials...)
-		}
+	if detail, ok := dialMap[proxy.UpstreamUuid]; ok {
+		dials = append(dials, detail.Dials...)
 	}
 	return dials, nil
 }

@@ -83,7 +83,7 @@ func TestProxyAPI(t *testing.T) {
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "px1", "domain": "a.example.com", "listen_port": 8080,
-			"upstreams": []map[string]any{{"upstream_uuid": upID, "weight": 1}},
+			"upstream_uuid": upID,
 		})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
@@ -120,7 +120,7 @@ func TestProxyAPI(t *testing.T) {
 		}
 	}
 
-	// 列表带绑定数与 dial
+	// 列表带绑定上游与 dial
 	{
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: "/api/proxy?page=1&size=10", cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
@@ -130,22 +130,21 @@ func TestProxyAPI(t *testing.T) {
 			Data struct {
 				Total int64 `json:"total"`
 				Rows  []struct {
-					Name          string `json:"name"`
-					UpstreamCount int64  `json:"upstream_count"`
-					Dial          string `json:"dial"`
+					Name         string `json:"name"`
+					UpstreamUuid string `json:"upstream_uuid"`
+					Dial         string `json:"dial"`
 				} `json:"list"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
 		total, rowCount := r.Data.Total, len(r.Data.Rows)
-		var upCount int64
-		var dial string
+		var upUuid, dial string
 		if rowCount > 0 {
-			upCount, dial = r.Data.Rows[0].UpstreamCount, r.Data.Rows[0].Dial
+			upUuid, dial = r.Data.Rows[0].UpstreamUuid, r.Data.Rows[0].Dial
 		}
-		if total != 1 || rowCount != 1 || upCount != 1 {
-			t.Fatalf("列表应 1 条且绑定数 1，实际 total=%d rows=%d up=%d body=%s",
-				total, rowCount, upCount, rec.Body.String())
+		if total != 1 || rowCount != 1 || upUuid != upID {
+			t.Fatalf("列表应 1 条且直挂上游，实际 total=%d rows=%d up=%q body=%s",
+				total, rowCount, upUuid, rec.Body.String())
 		}
 		if dial == "" {
 			t.Fatalf("列表 dial 不应为空")
@@ -160,24 +159,23 @@ func TestProxyAPI(t *testing.T) {
 		}
 		var r struct {
 			Data struct {
-				Upstreams []struct {
-					Uuid   string `json:"uuid"`
-					Name   string `json:"name"`
-					Weight int    `json:"weight"`
-				} `json:"upstreams"`
+				Upstream *struct {
+					Uuid string `json:"uuid"`
+					Name string `json:"name"`
+				} `json:"upstream"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		if len(r.Data.Upstreams) != 1 || r.Data.Upstreams[0].Name != "up1" {
-			t.Fatalf("详情上游视图应 1 条 up1，实际 %+v", r.Data.Upstreams)
+		if r.Data.Upstream == nil || r.Data.Upstream.Name != "up1" {
+			t.Fatalf("详情上游视图应为 up1，实际 %+v", r.Data.Upstream)
 		}
 	}
 
-	// 更新代理（改名 + 保留绑定）
+	// 更新代理（改名 + 直挂上游）
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "px1b", "domain": "a.example.com", "listen_port": 8080,
-			"upstreams": []map[string]any{{"upstream_uuid": upID, "weight": 2}},
+			"upstream_uuid": upID,
 		})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: fmt.Sprintf("/api/proxy/%s", proxyID), cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {

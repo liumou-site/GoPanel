@@ -1,10 +1,7 @@
 /** 反向代理 API，对应后端 /proxy REST 路由 */
 
 import { request } from "@/api/client";
-import type {
-  ProxyBindItem,
-  ProxyFormData,
-} from "@/types/manager/network/request";
+import type { ProxyFormData } from "@/types/manager/network/request";
 import type {
   ProxyConfigPreview,
   ProxyDetailResult,
@@ -73,11 +70,8 @@ export function getProxyConfig(uuid: string, type: string) {
   });
 }
 
-/** 按提交的站点字段与上游绑定预览配置（未落库，表单预览步骤用） */
-export function previewProxyConfig(
-  payload: ProxyFormData & { upstreams?: ProxyBindItem[] },
-  type: string,
-) {
+/** 按提交的站点字段预览配置（未落库，表单预览步骤用；站点经 upstream_uuid 直挂上游） */
+export function previewProxyConfig(payload: ProxyFormData, type: string) {
   return request<ProxyConfigPreview>({
     url: "/proxy/preview",
     method: "POST",
@@ -86,9 +80,7 @@ export function previewProxyConfig(
   });
 }
 
-export function addProxy(
-  data: ProxyFormData & { upstreams?: ProxyBindItem[] },
-) {
+export function addProxy(data: ProxyFormData) {
   return request<{ uuid: string }>({
     url: "/proxy",
     method: "POST",
@@ -96,10 +88,7 @@ export function addProxy(
   });
 }
 
-export function editProxy(
-  uuid: string,
-  data: ProxyFormData & { upstreams?: ProxyBindItem[] },
-) {
+export function editProxy(uuid: string, data: ProxyFormData) {
   return request<void>({
     url: `/proxy/${uuid}`,
     method: "PUT",

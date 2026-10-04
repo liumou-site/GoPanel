@@ -51,7 +51,8 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 	})
 }
 
-// Preview 按提交的站点字段与上游绑定渲染配置（未落库，供新增/编辑表单预览）。
+// Preview 按提交的站点字段渲染配置（未落库，供新增/编辑表单预览；
+// 站点经 upstream_uuid 直挂单个上游组）。
 //
 // @Summary 网站配置预览（表单）
 // @Description 按指定服务类型渲染未落库的站点配置，用于新增/编辑表单的预览步骤
@@ -59,7 +60,7 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param type query string false "服务类型：nginx / caddy（默认 caddy）"
-// @Param body body proxy.payload true "站点字段与上游绑定"
+// @Param body body proxy.payload true "站点字段（含 upstream_uuid）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /proxy/preview [post]
 func (h *Handler) Preview(c *gin.Context) {
@@ -70,7 +71,7 @@ func (h *Handler) Preview(c *gin.Context) {
 	}
 	p.ApplyDefaults()
 	kind := c.Query("type")
-	content, err := configsync.ConfigSyncSvc.RenderPreview(&p.ReverseProxy, p.Upstreams, kind)
+	content, err := configsync.ConfigSyncSvc.RenderPreview(&p.ReverseProxy, kind)
 	if err != nil {
 		c.Error(err)
 		response.ServerError(c, "生成网站配置失败")

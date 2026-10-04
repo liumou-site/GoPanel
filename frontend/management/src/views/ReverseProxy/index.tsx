@@ -7,10 +7,7 @@ import {
   SyncOutlined,
 } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
-import type {
-  ProxyBindItem,
-  ProxyFormData,
-} from "@/types/manager/network/request";
+import type { ProxyFormData } from "@/types/manager/network/request";
 import type {
   ProxyDetailResult,
   ProxyItem,
@@ -35,7 +32,6 @@ export default function ManagerReverseProxy() {
   const proxy = useProxy();
   const [formOpen, setFormOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<ProxyItem | null>(null);
-  const [editBinds, setEditBinds] = useState<ProxyBindItem[]>([]);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<ProxyDetailResult | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -54,13 +50,11 @@ export default function ManagerReverseProxy() {
 
   const handleCreate = () => {
     setEditRecord(null);
-    setEditBinds([]);
     setFormOpen(true);
   };
 
-  const handleEdit = async (record: ProxyItem) => {
+  const handleEdit = (record: ProxyItem) => {
     setEditRecord(record);
-    setEditBinds(await proxy.loadBinds(record));
     setFormOpen(true);
   };
 
@@ -76,12 +70,9 @@ export default function ManagerReverseProxy() {
     setPreviewOpen(true);
   };
 
-  const handleSubmit = async (
-    formData: ProxyFormData,
-    binds: ProxyBindItem[],
-  ) => {
+  const handleSubmit = async (formData: ProxyFormData) => {
     try {
-      await proxy.submit(editRecord?.uuid, formData, binds);
+      await proxy.submit(editRecord?.uuid, formData);
       setFormOpen(false);
     } catch (err) {
       message.error(reportError(err, "操作失败"));
@@ -191,7 +182,6 @@ export default function ManagerReverseProxy() {
       <ProxyForm
         open={formOpen}
         record={editRecord}
-        initialBinds={editBinds}
         defaultType={defaultServer}
         onCancel={() => setFormOpen(false)}
         onSubmit={handleSubmit}

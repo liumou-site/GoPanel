@@ -53,7 +53,6 @@ func migrateModels() []tabler {
 		&upstreamdata.Node{},
 		&upstreamdata.NodeBind{},
 		&proxydata.ReverseProxy{},
-		&proxydata.UpstreamBind{},
 		&hostnodedata.HostNode{},
 		&bastiondata.Host{},
 		&bastiondata.HostGroup{},

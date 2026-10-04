@@ -3,21 +3,16 @@ import { useState } from "react";
 import { Button, message, Segmented } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { previewProxyConfig } from "@/api/proxy";
-import type {
-  ProxyBindItem,
-  ProxyFormData,
-} from "@/types/manager/network/request";
+import type { ProxyFormData } from "@/types/manager/network/request";
 import { reportError } from "@/utils/error";
 
 interface Props {
   formValuesRef: React.MutableRefObject<ProxyFormData | null>; /** 表单值 ref（必填） */
-  bindsRef: React.MutableRefObject<ProxyBindItem[]>; /** 上游绑定 ref（必填） */
   defaultType: string; /** 默认服务类型（必填） */
 }
 
 export default function ProxyPreviewStep({
   formValuesRef,
-  bindsRef,
   defaultType,
 }: Props) {
   const [previewType, setPreviewType] = useState(
@@ -34,10 +29,7 @@ export default function ProxyPreviewStep({
     if (!values) return;
     setPreviewLoading(true);
     try {
-      const res = await previewProxyConfig(
-        { ...values, upstreams: bindsRef.current },
-        type,
-      );
+      const res = await previewProxyConfig({ ...values }, type);
       setPreview({ content: res.content || "", filename: res.filename || "" });
     } catch (err) {
       message.error(reportError(err, "生成配置预览失败"));

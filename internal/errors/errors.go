@@ -15,4 +15,6 @@ var (
 	ErrInvalidInput = errors.New("入参不合法")
 	// ErrDomainConflict 域名端点冲突：同域名 + 同监听端口 + 同路径已存在代理。
 	ErrDomainConflict = errors.New("域名端点已存在")
+	// ErrUpstreamNotFound 站点绑定的上游组不存在（单上游模型：upstream_uuid 引用校验失败）。
+	ErrUpstreamNotFound = errors.New("绑定的上游不存在")
 )

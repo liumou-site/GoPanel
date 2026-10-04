@@ -7,7 +7,6 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 	proxyrepo "cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
 	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
-	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
 
 	"go.uber.org/zap"
 )
@@ -57,7 +56,7 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy) (string, error) {
 	// 反向代理 / 子网站需要上游 dial；静态网站与四层代理不绑定上游
 	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
-		dials, err := s.proxyDials(proxy.Uuid)
+		dials, err := s.proxyDials(proxy)
 		if err != nil {
 			return ``, err
 		}
@@ -66,32 +65,14 @@ func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy) (string, 
 	return s.renderWithDials(proxy, nil, NewRenderTarget(`caddy`))
 }
 
-// RenderPreview 按提交的站点字段与上游绑定渲染配置（未落库站点的预览用）。
-// kind 为 nginx 时输出 nginx 配置，其余按 caddy 渲染。
-func (s *ConfigSyncService) RenderPreview(proxy *proxydata.ReverseProxy, binds []proxydata.BindItem, kind string) (string, error) {
-	return s.renderWithDials(proxy, s.dialsFromBinds(binds), NewRenderTarget(kind))
-}
-
-// dialsFromBinds 从提交的上游绑定解析 dial 列表（预览渲染用，失败时返回空）
-func (s *ConfigSyncService) dialsFromBinds(binds []proxydata.BindItem) []string {
-	if len(binds) == 0 {
-		return nil
-	}
-	uuids := make([]string, 0, len(binds))
-	for _, b := range binds {
-		uuids = append(uuids, b.UpstreamUuid)
-	}
-	dialMap, err := upsvc.New().DialDetails(uuids)
+// RenderPreview 按提交的站点字段渲染配置（未落库站点的预览用；
+// 站点经 upstream_uuid 直挂单个上游组）。kind 为 nginx 时输出 nginx 配置，其余按 caddy 渲染。
+func (s *ConfigSyncService) RenderPreview(proxy *proxydata.ReverseProxy, kind string) (string, error) {
+	dials, err := s.proxyDials(proxy)
 	if err != nil {
-		return nil
+		return ``, err
 	}
-	dials := []string{}
-	for _, b := range binds {
-		if detail, ok := dialMap[b.UpstreamUuid]; ok {
-			dials = append(dials, detail.Dials...)
-		}
-	}
-	return dials
+	return s.renderWithDials(proxy, dials, NewRenderTarget(kind))
 }
 
 // renderWithDials 按服务类型与上游 dial 列表渲染站点配置（dials 供 reverse/sub 使用）。

@@ -24,6 +24,8 @@ export interface ProxyItem {
   protocol: string;
   /** 下行数据：负载均衡策略 */
   load_balance: string;
+  /** 绑定的上游组UUID（单上游；空 = 未绑定，转发回退本机端口） */
+  upstream_uuid?: string;
   /** 下行数据：是否启用 SSL */
   ssl_enabled: string;
   /** 引用的托管证书 UUID（空 表示不引用，走 Caddy 内置自签） */
@@ -46,8 +48,6 @@ export interface ProxyItem {
   created: number;
   /** 下行数据：更新时间（Unix 秒） */
   updated: number;
-  /** 下行数据：绑定上游组数，可选 */
-  upstream_count?: number;
   /** 绑定的上游节点 dial 汇总（host:port，空格分隔） */
   dial?: string;
   /** 静态网站：站点根目录 */
@@ -71,8 +71,8 @@ export type ProxyListResult = ListResult<ProxyItem>;
 export interface ProxyDetailResult {
   /** 下行数据：站点详情 */
   proxy: ProxyItem;
-  /** 下行数据：绑定的上游列表 */
-  upstreams: Array<{
+  /** 下行数据：绑定的上游组（空 = 未绑定） */
+  upstream?: {
     /** 上游组UUID */
     uuid: string;
     /** 上游组名 */
@@ -81,15 +81,9 @@ export interface ProxyDetailResult {
     protocol: string;
     /** 在线状态 */
     online: string;
-    /** 权重 */
-    weight: number;
-    /** 是否备用节点 */
-    backup: string;
-    /** 绑定关系ID */
-    bind_id: number;
     /** 节点 dial 汇总（host:port，空格分隔） */
     dial: string;
-  }>;
+  } | null;
 }
 
 /** 单个网站服务（nginx / openresty / caddy）的安装运行状态 */

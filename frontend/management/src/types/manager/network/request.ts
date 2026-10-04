@@ -29,15 +29,6 @@ export type UpstreamSubmitData = UpstreamFormData & {
   bindings?: UpstreamNodeBinding[];
 };
 
-export interface ProxyBindItem {
-  /** 上行参数：绑定的上游组UUID */
-  upstream_uuid: string;
-  /** 上行参数：权重 */
-  weight: number;
-  /** 上行参数：是否备用节点 */
-  backup: string;
-}
-
 export interface ProxyFormData {
   /** 上行参数：站点名 */
   name: string;
@@ -53,6 +44,8 @@ export interface ProxyFormData {
   protocol?: string;
   /** 上行参数：负载均衡策略，可选 */
   load_balance?: string;
+  /** 上行参数：绑定的上游组UUID（单上游；空/未选 = 不绑定，转发回退本机端口） */
+  upstream_uuid?: string;
   /** 上行参数：是否启用 SSL，可选 */
   ssl_enabled?: string;
   /** 上行参数：引用证书UUID，可选 */

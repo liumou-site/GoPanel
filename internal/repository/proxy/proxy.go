@@ -170,6 +170,23 @@ func (r *Repo) ListByCert(certUuid string) ([]*proxydata.ReverseProxy, error) {
 	return rows, nil
 }
 
+// ListByUpstreamUuids 列出绑定指定上游组的反向代理站点（应用访问地址关联用）。
+func (r *Repo) ListByUpstreamUuids(upstreamUuids []string) ([]*proxydata.ReverseProxy, error) {
+	rows := []*proxydata.ReverseProxy{}
+	if len(upstreamUuids) == 0 {
+		return rows, nil
+	}
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	if err := dbx.Model(&proxydata.ReverseProxy{}).
+		Where(`upstream_uuid IN ?`, upstreamUuids).Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // ListAll 返回全部代理（导出/端点冲突校验用，不分页）。
 func (r *Repo) ListAll() ([]*proxydata.ReverseProxy, error) {
 	dbx, err := store.GetDB()

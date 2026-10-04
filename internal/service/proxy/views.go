@@ -1,4 +1,4 @@
-// 反向代理详情视图：绑定的上游列表（含节点 dial 汇总）。
+// 反向代理详情视图：绑定的单个上游项（含节点 dial 汇总）。
 package proxy
 
 import (
@@ -7,45 +7,32 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
-// UpstreamViews 生成代理详情用的上游视图（含绑定信息与节点 dial 汇总）。
-func (s *Service) UpstreamViews(binds []*proxydata.UpstreamBind) ([]*proxydata.UpstreamItem, error) {
-	items := make([]*proxydata.UpstreamItem, 0, len(binds))
-	if len(binds) == 0 {
-		return items, nil
+// UpstreamView 生成代理详情用的上游视图（节点 dial 汇总）。
+// 未绑定或上游已被删除时返回 nil（详情展示按未绑定处理）。
+func (s *Service) UpstreamView(upstreamUuid string) (*proxydata.UpstreamItem, error) {
+	if upstreamUuid == `` {
+		return nil, nil
 	}
-	uuids := make([]string, 0, len(binds))
-	for _, b := range binds {
-		uuids = append(uuids, b.UpstreamUuid)
-	}
-	updated, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: uuids, Size: -1})
+	rows, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: []string{upstreamUuid}, Size: -1})
 	if err != nil {
 		return nil, err
 	}
-	upstreams := map[string]*upstreamdata.Upstream{}
-	for _, up := range updated {
-		upstreams[up.Uuid] = up
+	if len(rows) == 0 {
+		return nil, nil // 上游已被删除：孤儿引用按未绑定展示
 	}
-	details, err := s.upsvc.DialDetails(uuids)
+	up := rows[0]
+	item := &proxydata.UpstreamItem{
+		Uuid:     up.Uuid,
+		Name:     up.Name,
+		Protocol: up.Protocol,
+		Online:   up.Online,
+	}
+	details, err := s.upsvc.DialDetails([]string{up.Uuid})
 	if err != nil {
 		return nil, err
 	}
-	for _, b := range binds {
-		up, ok := upstreams[b.UpstreamUuid]
-		if !ok {
-			continue // 上游已被删除：跳过孤儿绑定
-		}
-		item := &proxydata.UpstreamItem{
-			Uuid:     up.Uuid,
-			Name:     up.Name,
-			Protocol: up.Protocol,
-			Online:   up.Online,
-			Weight:   b.Weight,
-			Backup:   b.Backup,
-		}
-		if detail := details[b.UpstreamUuid]; detail != nil {
-			item.Dial = util.JoinDials(detail.Dials)
-		}
-		items = append(items, item)
+	if detail := details[up.Uuid]; detail != nil {
+		item.Dial = util.JoinDials(detail.Dials)
 	}
-	return items, nil
+	return item, nil
 }

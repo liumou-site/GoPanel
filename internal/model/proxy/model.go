@@ -1,7 +1,8 @@
 // model.go 反向代理域的落库实体、领域方法说明。
 //
-// 代理通过 UpstreamBind 与上游（负载均衡组）多对多绑定，
-// 绑定项携带权重与备用标记；站点可引用托管证书（ssl_cert_uuid）。
+// 代理经 upstream_uuid 至多绑定一个上游（负载均衡组，与 nginx proxy_pass
+// 单目标语义对齐；多后端由上游组内的节点绑定承载）；
+// 站点可引用托管证书（ssl_cert_uuid）。
 package proxy
 
 import (
@@ -12,22 +13,23 @@ import (
 
 // ReverseProxy 网站（反向代理 / 静态网站 / 子网站 / TCP-UDP 代理）。
 type ReverseProxy struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
-	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
-	Name        string `gorm:"column:name" json:"name" xml:"name"`                                          // 名称
-	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                                  // 网站类型：reverse/static/sub_site/tcp_udp
-	ListenPort  int    `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`                     // 监听端口
-	Domain      string `gorm:"column:domain" json:"domain" xml:"domain"`                                    // 检测域名
-	Path        string `gorm:"column:path" json:"path" xml:"path"`                                          // 路径
-	Protocol    string `gorm:"column:protocol" json:"protocol" xml:"protocol"`                              // 协议（tcp/udp/all）
-	LoadBalance string `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"`                  // 负载均衡策略
-	SslEnabled  string `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`                     // 是否启用SSL（on/off）
-	SslCertUuid string `gorm:"column:ssl_cert_uuid;size:36;index" json:"ssl_cert_uuid" xml:"ssl_cert_uuid"` // 引用托管证书（ssl_certificate.uuid），空=未引用
-	SslCertName string `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                                  // 引用证书名称（列表/详情展示用，不落库）
-	Status      string `gorm:"column:status" json:"status" xml:"status"`                                    // 状态
-	Remark      string `gorm:"column:remark" json:"remark" xml:"remark"`                                    // 备注
-	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
+	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
+	Name         string `gorm:"column:name" json:"name" xml:"name"`                                          // 名称
+	Type         string `gorm:"column:type;size:20" json:"type" xml:"type"`                                  // 网站类型：reverse/static/sub_site/tcp_udp
+	ListenPort   int    `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`                     // 监听端口
+	Domain       string `gorm:"column:domain" json:"domain" xml:"domain"`                                    // 检测域名
+	Path         string `gorm:"column:path" json:"path" xml:"path"`                                          // 路径
+	Protocol     string `gorm:"column:protocol" json:"protocol" xml:"protocol"`                              // 协议（tcp/udp/all）
+	LoadBalance  string `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"`                  // 负载均衡策略
+	UpstreamUuid string `gorm:"column:upstream_uuid;size:36;index" json:"upstream_uuid" xml:"upstream_uuid"` // 绑定的上游组UUID（负载均衡组，空=未绑定，转发回退本机端口；多后端由组内节点承载）
+	SslEnabled   string `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`                     // 是否启用SSL（on/off）
+	SslCertUuid  string `gorm:"column:ssl_cert_uuid;size:36;index" json:"ssl_cert_uuid" xml:"ssl_cert_uuid"` // 引用托管证书（ssl_certificate.uuid），空=未引用
+	SslCertName  string `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                                  // 引用证书名称（列表/详情展示用，不落库）
+	Status       string `gorm:"column:status" json:"status" xml:"status"`                                    // 状态
+	Remark       string `gorm:"column:remark" json:"remark" xml:"remark"`                                    // 备注
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
+	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
 
 	// ---- 静态网站（type=static）----
 	SiteDir    string `gorm:"column:site_dir;size:255" json:"site_dir" xml:"site_dir"`          // 站点根目录（如 /www/wwwroot/example）
@@ -204,28 +206,5 @@ func sortStrings(items []string) {
 		for j := i; j > 0 && items[j] < items[j-1]; j-- {
 			items[j], items[j-1] = items[j-1], items[j]
 		}
-	}
-}
-
-// UpstreamBind 反向代理与上游的绑定关系
-type UpstreamBind struct {
-	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                                         // 主键ID
-	ProxyUuid    string `gorm:"column:proxy_uuid;size:36;index;uniqueIndex:idx_proxy_upstream_pair" json:"proxy_uuid" xml:"proxy_uuid"`          // 代理UUID
-	UpstreamUuid string `gorm:"column:upstream_uuid;size:36;index;uniqueIndex:idx_proxy_upstream_pair" json:"upstream_uuid" xml:"upstream_uuid"` // 上游UUID
-	Weight       int    `gorm:"column:weight" json:"weight" xml:"weight"`                                                                        // 权重
-	Backup       string `gorm:"column:backup" json:"backup" xml:"backup"`                                                                        // 备份路径
-	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                                                     // 创建时间（Unix 秒）
-}
-
-// TableName 表名（webx-top/db collection）
-func (UpstreamBind) TableName() string { return `proxy_upstream_bind` }
-
-// ApplyDefaults 新建绑定时的业务默认值规范化
-func (m *UpstreamBind) ApplyDefaults() {
-	if m.Weight == 0 {
-		m.Weight = 1
-	}
-	if len(m.Backup) == 0 {
-		m.Backup = `off`
 	}
 }

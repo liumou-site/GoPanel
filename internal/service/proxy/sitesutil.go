@@ -207,8 +207,9 @@ func scannedUpstream(name string, dials []string) (*upstreamdata.Upstream, []ups
 	return upstream, binds, nil
 }
 
-// ensureScannedUpstream 为已有扫描导入记录补建上游组、节点绑定与代理绑定
-// （上游组与节点绑定一个事务，代理绑定随后单独写入；失败返回错误由调用方记入扫描结果）。
+// ensureScannedUpstream 为已有扫描导入记录补建上游组与节点绑定，站点经
+// upstream_uuid 直挂该上游组（上游组与节点绑定一个事务，站点随后单独更新；
+// 失败返回错误由调用方记入扫描结果）。
 func (s *Service) ensureScannedUpstream(m *proxydata.ReverseProxy, dials []string) error {
 	upstream, binds, err := scannedUpstream(m.Name, dials)
 	if err != nil {
@@ -217,9 +218,8 @@ func (s *Service) ensureScannedUpstream(m *proxydata.ReverseProxy, dials []strin
 	if err := s.up.TxCreate(upstream, binds); err != nil {
 		return err
 	}
-	bind := &proxydata.UpstreamBind{ProxyUuid: m.Uuid, UpstreamUuid: upstream.Uuid}
-	bind.ApplyDefaults()
-	if err := s.bind.Create(bind); err != nil {
+	m.UpstreamUuid = upstream.Uuid
+	if err := s.repo.Update(m); err != nil {
 		return err
 	}
 	upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)

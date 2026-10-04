@@ -20,7 +20,6 @@ const (
 	SectionUpstream         = `upstream`
 	SectionUpstreamNodeBind = `upstream_node_bind`
 	SectionReverseProxy     = `reverse_proxy`
-	SectionProxyBind        = `proxy_upstream_bind`
 	SectionHostGroup        = `ssh_host_group`
 	SectionHost             = `ssh_host`
 	SectionDatabase         = `db_database`

@@ -136,7 +136,7 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 		}
 		changed := refreshScannedFields(existing, site)
 		// 旧版扫描把 1Panel 反代站导入为无上游的静态记录：解析修复后按磁盘补建
-		if count, cerr := s.bind.CountByProxy(existing.Uuid); cerr == nil && count == 0 && len(site.Upstreams) > 0 {
+		if existing.UpstreamUuid == `` && len(site.Upstreams) > 0 {
 			if uerr := s.ensureScannedUpstream(existing, site.Upstreams); uerr != nil {
 				return uerr
 			}

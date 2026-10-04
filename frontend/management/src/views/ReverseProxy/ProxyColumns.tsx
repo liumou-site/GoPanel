@@ -61,10 +61,11 @@ export function getReverseProxyColumns({
       render: (v: string) => lbMap[v] || v,
     },
     {
-      title: "已绑定上游",
-      dataIndex: "upstream_count",
+      title: "上游",
+      dataIndex: "upstream_uuid",
       width: 90,
-      render: (v: number) => <Tag color="blue">{v || 0}</Tag>,
+      render: (v: string) =>
+        v ? <Tag color="blue">已绑定</Tag> : <Tag>未绑定</Tag>,
     },
     {
       title: "SSL 证书",

@@ -1,28 +1,31 @@
-// 反向代理校验与批量汇总：证书引用、端点冲突、dial 汇总。
+// 反向代理校验与批量汇总：证书引用、上游引用、端点冲突、dial 汇总。
 package proxy
 
 import (
-	"encoding/json"
 	"errors"
 	"strings"
 
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
-// ParseBinds 解析前端提交的绑定 JSON。
-func ParseBinds(raw string) ([]proxydata.BindItem, error) {
-	if len(strings.TrimSpace(raw)) == 0 {
-		return nil, nil
+// checkUpstreamRef 校验绑定的上游组存在（空表示未绑定，转发回退本机端口）。
+func (s *Service) checkUpstreamRef(m *proxydata.ReverseProxy) error {
+	if m.UpstreamUuid == `` {
+		return nil
 	}
-	var items []proxydata.BindItem
-	if err := json.Unmarshal([]byte(raw), &items); err != nil {
-		return nil, err
+	rows, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: []string{m.UpstreamUuid}, Size: -1})
+	if err != nil {
+		return err
 	}
-	return items, nil
+	if len(rows) == 0 {
+		return berrors.ErrUpstreamNotFound
+	}
+	return nil
 }
 
 // checkCertRef 校验引用的托管证书是否存在（空表示不引用）。
@@ -84,22 +87,20 @@ func (s *Service) checkEndpointConflict(m *proxydata.ReverseProxy, excludeUuid s
 	return nil
 }
 
-// dialsByProxyUuids 批量汇总多个代理关联的上游 dial（一次绑定查询 + 一次节点查询）。
+// dialsByProxyUuids 批量汇总多个代理绑定上游的 dial（一次站点查询 + 一次批量 dial）。
+// 单上游模型：站点行自带 upstream_uuid，聚合时按上游 UUID 去重查询。
 func (s *Service) dialsByProxyUuids(proxyUuids []string) (map[string]string, error) {
 	result := map[string]string{}
-	bindMap, err := s.bind.ListByProxyUuids(proxyUuids)
+	proxies, err := s.repo.ListByUuids(proxyUuids)
 	if err != nil {
 		return result, err
 	}
 	upstreamUuids := make([]string, 0, len(proxyUuids))
 	seen := map[string]bool{}
-	for _, binds := range bindMap {
-		for _, b := range binds {
-			if seen[b.UpstreamUuid] {
-				continue
-			}
-			seen[b.UpstreamUuid] = true
-			upstreamUuids = append(upstreamUuids, b.UpstreamUuid)
+	for _, p := range proxies {
+		if p.UpstreamUuid != `` && !seen[p.UpstreamUuid] {
+			seen[p.UpstreamUuid] = true
+			upstreamUuids = append(upstreamUuids, p.UpstreamUuid)
 		}
 	}
 	dials, err := s.upsvc.DialDetails(upstreamUuids)
@@ -108,8 +109,8 @@ func (s *Service) dialsByProxyUuids(proxyUuids []string) (map[string]string, err
 	}
 	for _, proxyUuid := range proxyUuids {
 		all := []string{}
-		for _, b := range bindMap[proxyUuid] {
-			if detail, ok := dials[b.UpstreamUuid]; ok {
+		if p := proxies[proxyUuid]; p != nil {
+			if detail, ok := dials[p.UpstreamUuid]; ok {
 				all = append(all, detail.Dials...)
 			}
 		}

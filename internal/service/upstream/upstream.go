@@ -12,7 +12,6 @@ import (
 	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 
 	"cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
 	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
 	"cnb.cool/liumou.site/GoPanel/internal/util"
 
@@ -37,10 +36,9 @@ type WithNodes struct {
 
 // Service 上游资产服务。
 type Service struct {
-	up    *upstreamrepo.UpstreamRepo // 上游主表仓储
-	node  *upstreamrepo.NodeRepo     // 节点资源仓储
-	bind  *upstreamrepo.NodeBindRepo // 上游↔节点绑定仓储
-	pbind *proxy.BindRepo            // 代理绑定关系仓储
+	up   *upstreamrepo.UpstreamRepo // 上游主表仓储
+	node *upstreamrepo.NodeRepo     // 节点资源仓储
+	bind *upstreamrepo.NodeBindRepo // 上游↔节点绑定仓储
 
 	healthOnce sync.Once    // 后台巡检启动守卫（仅启动一次）
 	sweepOnce  *atomic.Bool // 巡检进行中标记（上一轮未结束则跳过本轮）
@@ -49,7 +47,7 @@ type Service struct {
 // New 创建上游服务。
 func New() *Service {
 	return &Service{up: upstreamrepo.NewUpstream(), node: upstreamrepo.NewNode(),
-		bind: upstreamrepo.NewNodeBind(), pbind: proxy.NewBind()}
+		bind: upstreamrepo.NewNodeBind()}
 }
 
 // List 分页查询上游（支持名称模糊筛选），并批量带出节点数与 dial。

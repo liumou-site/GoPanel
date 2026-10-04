@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 
 	"cnb.cool/liumou.site/GoPanel/internal/config"
+	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
@@ -104,32 +106,65 @@ func TestProxyListByCert(t *testing.T) {
 	}
 }
 
-func TestProxyBind(t *testing.T) {
+func TestProxyUpstreamRef(t *testing.T) {
 	newTestEnv(t)
 	repo := New()
-	bind := NewBind()
 
-	p := &proxydata.ReverseProxy{Name: "web", Domain: "example.com"}
-	_ = repo.Create(p)
+	// 站点经 upstream_uuid 直挂上游组：一站点至多一个上游，可多站点复用同组
 	up1 := "0192d3e4-0000-7000-8000-000000000001"
 	up2 := "0192d3e4-0000-7000-8000-000000000002"
-	for _, upUuid := range []string{up1, up2} {
-		if err := bind.Create(&proxydata.UpstreamBind{ProxyUuid: p.Uuid, UpstreamUuid: upUuid}); err != nil {
-			t.Fatalf("创建绑定失败: %v", err)
+	for _, p := range []*proxydata.ReverseProxy{
+		{Name: "web-a", Domain: "a.example.com", UpstreamUuid: up1},
+		{Name: "web-b", Domain: "b.example.com", UpstreamUuid: up1},
+		{Name: "web-c", Domain: "c.example.com", UpstreamUuid: up2},
+		{Name: "web-d", Domain: "d.example.com"},
+	} {
+		if err := repo.Create(p); err != nil {
+			t.Fatalf("创建失败: %v", err)
 		}
 	}
-	if n, err := bind.CountByProxy(p.Uuid); err != nil || n != 2 {
-		t.Fatalf("绑定数异常: n=%d err=%v", n, err)
+	rows, err := repo.ListByUpstreamUuids([]string{up1, up2})
+	if err != nil {
+		t.Fatalf("按上游查询失败: %v", err)
 	}
-	grouped, err := bind.ListByProxyUuids([]string{p.Uuid})
-	if err != nil || len(grouped[p.Uuid]) != 2 {
-		t.Fatalf("批量查询异常: len=%d err=%v", len(grouped[p.Uuid]), err)
+	if len(rows) != 3 {
+		t.Fatalf("应返回 3 个绑定站点，实际 %d", len(rows))
 	}
-	counts, err := bind.CountByProxyUuids([]string{p.Uuid})
-	if err != nil || counts[p.Uuid] != 2 {
-		t.Fatalf("批量统计异常: %v", err)
+	if rows[0].Name != "web-a" || rows[1].Name != "web-b" || rows[2].Name != "web-c" {
+		t.Fatalf("返回站点不符: %s, %s, %s", rows[0].Name, rows[1].Name, rows[2].Name)
 	}
-	if n, err := bind.DeleteByUpstream(up1); err != nil || n != 1 {
-		t.Fatalf("删除绑定异常: n=%d err=%v", n, err)
+	if empty, err := repo.ListByUpstreamUuids(nil); err != nil || len(empty) != 0 {
+		t.Fatalf("空上游集合应返回空: %v %v", empty, err)
+	}
+}
+
+func TestTxCreateWithUpstream(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+
+	// 导入链路：站点 + 上游组 + 节点绑定同一事务落库，站点直挂上游
+	m := &proxydata.ReverseProxy{Name: "imported", Domain: "import.example.com", ListenPort: 8080}
+	upstream := &upstreamdata.Upstream{Name: "imported", Protocol: `http`}
+	upstream.ApplyDefaults()
+	nodes := []upstreamdata.Node{{Name: "10.0.0.1:80", Address: "10.0.0.1", Port: 80}}
+	if err := repo.TxCreateWithUpstream(m, upstream, nodes); err != nil {
+		t.Fatalf("事务建档失败: %v", err)
+	}
+	if m.UpstreamUuid == "" || m.UpstreamUuid != upstream.Uuid {
+		t.Fatalf("站点应直挂上游组: %q", m.UpstreamUuid)
+	}
+	bindMap, err := upstreamrepo.NewNodeBind().ListByUpstreamUuids([]string{upstream.Uuid})
+	if err != nil || len(bindMap[upstream.Uuid]) != 1 {
+		t.Fatalf("上游节点绑定异常: %v %v", bindMap, err)
+	}
+
+	// 无上游的静态站点：不建上游组，upstream_uuid 留空
+	staticSite := &proxydata.ReverseProxy{Name: "plain", Type: "static", SiteDir: "/www/wwwroot/plain"}
+	if err := repo.TxCreateWithUpstream(staticSite, nil, nil); err != nil {
+		t.Fatalf("静态站点事务建档失败: %v", err)
+	}
+	got, err := repo.GetBy(&proxydata.QueryRequest{Uuid: staticSite.Uuid})
+	if err != nil || got.UpstreamUuid != "" {
+		t.Fatalf("静态站点不应绑定上游: %v %q", err, got.UpstreamUuid)
 	}
 }

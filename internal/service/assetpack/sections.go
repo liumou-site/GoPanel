@@ -51,12 +51,9 @@ func sections() []section {
 		}, idCols: []string{`upstream_uuid`, `node_uuid`}, idFields: []string{`UpstreamUuid`, `NodeUuid`}},
 		{key: assetpack.SectionReverseProxy, seed: func() interface{} { return &[]*proxy.ReverseProxy{} }, refs: []refSpec{
 			{`SslCertUuid`, assetpack.SectionCertificate},
+			{`UpstreamUuid`, assetpack.SectionUpstream},
 			{`ParentUuid`, assetpack.SectionReverseProxy},
 		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionProxyBind, seed: func() interface{} { return &[]*proxy.UpstreamBind{} }, refs: []refSpec{
-			{`ProxyUuid`, assetpack.SectionReverseProxy},
-			{`UpstreamUuid`, assetpack.SectionUpstream},
-		}, idCols: []string{`proxy_uuid`, `upstream_uuid`}, idFields: []string{`ProxyUuid`, `UpstreamUuid`}},
 		{key: assetpack.SectionHostGroup, seed: func() interface{} { return &[]*bastion.HostGroup{} }, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
 		{key: assetpack.SectionHost, seed: func() interface{} { return &[]*bastion.Host{} }, refs: []refSpec{
 			{`GroupUuid`, assetpack.SectionHostGroup},

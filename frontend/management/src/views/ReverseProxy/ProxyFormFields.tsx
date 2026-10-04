@@ -13,7 +13,7 @@ import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
 import type { WebServerTarget } from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
-import ProxyUpstreamBinder, { type BindRow } from "./ProxyUpstreamBinder";
+import ProxyUpstreamBinder from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";
 
 /** 网站类型选项 */
@@ -29,8 +29,6 @@ interface ProxyFormFieldsProps {
   upstreamList: UpstreamItem[]; /** 可选上游列表（必填） */
   dnsOptions: string[]; /** dns-go 解析记录域名列表（必填） */
   certOptions: CertificateItem[]; /** 可选证书列表（必填） */
-  bindRows: BindRow[]; /** 已绑定的上游行数据（必填） */
-  setBindRows: (rows: BindRow[]) => void; /** 绑定行数据更新回调（必填） */
   siteType: string; /** 当前选中的网站类型（必填） */
   isHttpSite: boolean; /** 是否为 HTTP 类站点（必填） */
   needUpstream: boolean; /** 是否需要绑定上游（必填） */
@@ -43,8 +41,6 @@ export default function ProxyFormFields({
   upstreamList,
   dnsOptions,
   certOptions,
-  bindRows,
-  setBindRows,
   siteType,
   isHttpSite,
   needUpstream,
@@ -260,11 +256,14 @@ export default function ProxyFormFields({
         <Input.TextArea rows={2} placeholder="可选备注" />
       </Form.Item>
       {needUpstream && (
-        <ProxyUpstreamBinder
-          upstreamList={upstreamList}
-          value={bindRows}
-          onChange={setBindRows}
-        />
+        <Form.Item
+          label="上游绑定"
+          name="upstream_uuid"
+          preserve={false}
+          tooltip="一个网站只绑定一个上游组（与 nginx proxy_pass 单目标语义一致）；多后端节点与权重在「上游管理」的组内节点绑定中配置"
+        >
+          <ProxyUpstreamBinder upstreamList={upstreamList} />
+        </Form.Item>
       )}
     </Form>
   );

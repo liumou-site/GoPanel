@@ -6,14 +6,10 @@ import { getUpstreamAll } from "@/api/upstream";
 import { getDNSList } from "@/api/dns";
 import type { DNSRecord } from "@/types/dns/response";
 import { getCertificateOptions } from "@/api/certificate";
-import type {
-  ProxyBindItem,
-  ProxyFormData,
-} from "@/types/manager/network/request";
+import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
 import type { ProxyItem, WebServerTarget } from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
-import type { BindRow } from "./ProxyUpstreamBinder";
 import ProxyFormFields from "./ProxyFormFields";
 import ProxyPreviewStep from "./ProxyPreviewStep";
 import { reportError } from "@/utils/error";
@@ -21,20 +17,15 @@ import { reportError } from "@/utils/error";
 interface ProxyFormProps {
   open: boolean; /** 弹窗是否打开（必填） */
   record?: ProxyItem | null; /** 编辑时的网站记录（可选，新增时为 null） */
-  initialBinds?: ProxyBindItem[]; /** 编辑时已绑定的上游列表（可选） */
   /** 默认服务类型（nginx / caddy），作为配置预览的初始类型 */
   defaultType: string;
   onCancel: () => void; /** 取消回调（必填） */
-  onSubmit: (
-    data: ProxyFormData,
-    binds: ProxyBindItem[],
-  ) => Promise<void>; /** 提交回调（必填） */
+  onSubmit: (data: ProxyFormData) => Promise<void>; /** 提交回调（必填） */
 }
 
 export default function ProxyForm({
   open,
   record,
-  initialBinds,
   defaultType,
   onCancel,
   onSubmit,
@@ -43,13 +34,11 @@ export default function ProxyForm({
   const [upstreamList, setUpstreamList] = useState<UpstreamItem[]>([]);
   const [dnsOptions, setDnsOptions] = useState<string[]>([]);
   const [certOptions, setCertOptions] = useState<CertificateItem[]>([]);
-  const [bindRows, setBindRows] = useState<BindRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [targets, setTargets] = useState<WebServerTarget[]>([]);
   // 向导：0 = 信息填写，1 = 配置预览
   const [step, setStep] = useState(0);
   const formValuesRef = useRef<ProxyFormData | null>(null);
-  const bindsRef = useRef<ProxyBindItem[]>([]);
   const isEdit = !!record?.uuid;
   const siteType = Form.useWatch("type", form) || "reverse";
 
@@ -86,6 +75,7 @@ export default function ProxyForm({
         path: record?.path || "/",
         protocol: record?.protocol || "http",
         load_balance: record?.load_balance || "round_robin",
+        upstream_uuid: record?.upstream_uuid || undefined,
         ssl_enabled: record?.ssl_enabled || "off",
         ssl_cert_uuid: record?.ssl_cert_uuid || undefined,
         status: record?.status || "enabled",
@@ -107,23 +97,8 @@ export default function ProxyForm({
       // 回到向导第一步并清空预览（仅打开弹窗时重置，不受上游列表加载影响）
       setStep(0);
       formValuesRef.current = null;
-      bindsRef.current = [];
     }
   }, [open, record, form, defaultType]);
-
-  // 编辑态上游绑定回填：上游列表就绪后映射一次，不重置向导步骤
-  useEffect(() => {
-    if (!open || !initialBinds || initialBinds.length === 0) {
-      setBindRows([]);
-      return;
-    }
-    setBindRows(
-      initialBinds.map((b) => {
-        const up = upstreamList.find((u) => u.uuid === b.upstream_uuid);
-        return { ...b, name: up?.name, dial: up?.dial };
-      }),
-    );
-  }, [open, initialBinds, upstreamList]);
 
   // 切换类型时清空不相关字段，避免残留脏数据
   useEffect(() => {
@@ -135,7 +110,7 @@ export default function ProxyForm({
       next.protocol = "http";
       next.ssl_enabled = "off";
       next.ssl_cert_uuid = undefined;
-      setBindRows([]);
+      next.upstream_uuid = undefined;
     }
     if (siteType !== "static") {
       next.site_dir = "";
@@ -147,26 +122,16 @@ export default function ProxyForm({
     }
     if (siteType === "static") {
       next.load_balance = "round_robin";
-      setBindRows([]);
+      next.upstream_uuid = undefined;
     }
     form.setFieldsValue(next);
   }, [siteType, open, form]);
-
-  const buildBinds = (): ProxyBindItem[] =>
-    needUpstream
-      ? bindRows.map((r) => ({
-          upstream_uuid: r.upstream_uuid,
-          weight: r.weight,
-          backup: r.backup,
-        }))
-      : [];
 
   /** 第一步 → 第二步：校验通过后保存表单值并加载配置预览 */
   const goPreview = async () => {
     try {
       const values = await form.validateFields();
       formValuesRef.current = values;
-      bindsRef.current = buildBinds();
       setStep(1);
     } catch {
       // 校验失败停留在信息步骤
@@ -186,7 +151,7 @@ export default function ProxyForm({
           password: u.password || "",
         })),
       } as ProxyFormData;
-      await onSubmit(payload, bindsRef.current);
+      await onSubmit(payload);
     } finally {
       setSubmitting(false);
     }
@@ -236,8 +201,6 @@ export default function ProxyForm({
           upstreamList={upstreamList}
           dnsOptions={dnsOptions}
           certOptions={certOptions}
-          bindRows={bindRows}
-          setBindRows={setBindRows}
           siteType={siteType}
           isHttpSite={isHttpSite}
           needUpstream={needUpstream}
@@ -248,7 +211,6 @@ export default function ProxyForm({
       {step === 1 && (
         <ProxyPreviewStep
           formValuesRef={formValuesRef}
-          bindsRef={bindsRef}
           defaultType={defaultType}
         />
       )}

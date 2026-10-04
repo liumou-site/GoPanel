@@ -1,4 +1,4 @@
-/** 反向代理数据逻辑：列表 / 分页 / 搜索筛选 / 增删改 / 编辑态上游绑定 */
+/** 反向代理数据逻辑：列表 / 分页 / 搜索筛选 / 增删改 */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
@@ -10,10 +10,7 @@ import {
   getProxyList,
   toggleProxySite,
 } from "@/api/proxy";
-import type {
-  ProxyBindItem,
-  ProxyFormData,
-} from "@/types/manager/network/request";
+import type { ProxyFormData } from "@/types/manager/network/request";
 import type {
   ProxyDetailResult,
   ProxyItem,
@@ -95,23 +92,6 @@ export function useProxy() {
     [load],
   );
 
-  /** 拉取编辑态需要的上游绑定；失败时按无绑定处理，不阻断编辑 */
-  const loadBinds = useCallback(
-    async (record: ProxyItem): Promise<ProxyBindItem[]> => {
-      try {
-        const res = await getProxyDetail(record.uuid);
-        return (res.upstreams || []).map((u) => ({
-          upstream_uuid: u.uuid,
-          weight: u.weight,
-          backup: u.backup,
-        }));
-      } catch {
-        return [];
-      }
-    },
-    [],
-  );
-
   /** 拉取代理详情（查看抽屉） */
   const loadDetail = useCallback(
     async (record: ProxyItem): Promise<ProxyDetailResult | null> => {
@@ -125,19 +105,14 @@ export function useProxy() {
     [],
   );
 
-  /** 新增 / 编辑：editUuid 为空表示新增 */
+  /** 新增 / 编辑：editUuid 为空表示新增（上游绑定即表单的 upstream_uuid 字段） */
   const submit = useCallback(
-    async (
-      editUuid: string | undefined,
-      formData: ProxyFormData,
-      binds: ProxyBindItem[],
-    ) => {
-      const payload = { ...formData, upstreams: binds };
+    async (editUuid: string | undefined, formData: ProxyFormData) => {
       if (editUuid) {
-        await editProxy(editUuid, payload);
+        await editProxy(editUuid, formData);
         message.success("编辑成功");
       } else {
-        await addProxy(payload);
+        await addProxy(formData);
         message.success("新增成功");
       }
       load();
@@ -183,7 +158,6 @@ export function useProxy() {
     search,
     reset,
     changePage,
-    loadBinds,
     loadDetail,
     submit,
     toggle,

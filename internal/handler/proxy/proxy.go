@@ -45,10 +45,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.DELETE(`/:id`, h.Delete)
 }
 
-// payload 新增/编辑反向代理请求体（代理字段 + 绑定数组）。
+// payload 新增/编辑反向代理请求体（代理字段内含 upstream_uuid 单上游绑定）。
 type payload struct {
-	proxydata.ReverseProxy                          // 内嵌反向代理配置（名称/域名/监听端口/路径等）
-	Upstreams              []proxydata.BindItem     `json:"upstreams"`  // 上游节点绑定列表（节点地址/权重/优先级）
+	proxydata.ReverseProxy                          // 内嵌反向代理配置（名称/域名/监听端口/路径/上游绑定等）
 	AuthUsers              []proxydata.SiteAuthUser `json:"auth_users"` // 授权用户行（密码明文，落库前由服务端加密；编辑留空表示沿用原密码）
 }
 
@@ -119,7 +118,7 @@ func (h *Handler) Add(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if err := h.svc.Create(&p.ReverseProxy, p.Upstreams); err != nil {
+	if err := h.svc.Create(&p.ReverseProxy); err != nil {
 		proxyError(c, err, "新增反向代理失败")
 		return
 	}
@@ -152,7 +151,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if err := h.svc.Update(uuid, &p.ReverseProxy, p.Upstreams); err != nil {
+	if err := h.svc.Update(uuid, &p.ReverseProxy); err != nil {
 		proxyError(c, err, "更新反向代理失败")
 		return
 	}
@@ -197,7 +196,7 @@ func (h *Handler) View(c *gin.Context) {
 	if !ok {
 		return
 	}
-	m, upstreams, err := h.svc.View(uuid)
+	m, upstream, err := h.svc.View(uuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "反向代理不存在")
@@ -206,7 +205,7 @@ func (h *Handler) View(c *gin.Context) {
 		response.ServerError(c, "查询反向代理详情失败")
 		return
 	}
-	response.OK(c, proxydata.ViewResult{Proxy: m, Upstreams: upstreams})
+	response.OK(c, proxydata.ViewResult{Proxy: m, Upstream: upstream})
 }
 
 func strPtr(s string) *string { return &s }
@@ -222,6 +221,8 @@ func proxyError(c *gin.Context, err error, fallback string) {
 		response.BadRequest(c, "代理名称已存在")
 	case errors.Is(err, berrors.ErrDomainConflict):
 		response.BadRequest(c, "该域名与监听端口的路径已存在代理")
+	case errors.Is(err, berrors.ErrUpstreamNotFound):
+		response.BadRequest(c, "绑定的上游不存在")
 	default:
 		c.Error(err) // 未归类错误记录原始原因，避免 500 无从排查
 		response.ServerError(c, fallback)
