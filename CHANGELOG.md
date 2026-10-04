@@ -1,5 +1,23 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-04（文件管理默认范围改为站点中间件配置目录 + 组件主题适配）
+
+1. 文件管理默认根目录：留空时由「面板配置目录」改为「站点 Web 服务配置目录」
+   ——面板托管的 nginx / OpenResty / Caddy（含原生与容器形态）中，首个运行中
+   且可写的已安装服务的配置目录（与建站默认落盘目标同口径），方便直接在网页
+   文件管理中查看和修改 Caddyfile、*.conf 等站点配置文件；未检测到中间件时
+   回退面板配置目录。中间件目录在首次访问文件管理时懒解析（避免启动期探测
+   Docker / systemd 拖慢启动），解析一次后缓存；[filemanager] root 与
+   GOPANEL_FILE_MANAGER_ROOT 仍可显式覆盖，config.toml 写保护不受影响。
+
+2. 主题适配：宿主机终端白名单说明的 TOML 示例代码块由硬编码浅色背景改为
+   玻璃设计令牌（--glass-bg-strong / --glass-border / --text-1），随明暗主题
+   切换，修复暗色主题下白底刺眼；Docker 日志流错误提示横幅补充暗色主题
+   覆盖样式（半透明危险色表面）。
+
+3. 文案：文件管理页边界说明与 config.toml.sample [filemanager] 段同步新的
+   默认范围说明。
+
 ### 2026-10-04（SSH 守护修复——源路径自愈，消除「source path not found: /etc/ssh」周期性报错）
 
 1. 需求：守护监控每周期报「源路径无效: source path not found: /etc/ssh」——

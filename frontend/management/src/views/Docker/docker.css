@@ -152,3 +152,11 @@
   border: 1px solid #ffa39e;
   font-size: 12px;
 }
+
+/* 暗色主题：错误提示改用半透明危险色表面（随 data-theme 切换） */
+[data-theme="dark"] .docker-log-error,
+.dark .docker-log-error {
+  color: #ff7875;
+  background: rgba(255, 69, 58, 0.12);
+  border-color: rgba(255, 69, 58, 0.35);
+}

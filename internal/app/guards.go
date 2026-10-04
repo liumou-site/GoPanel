@@ -13,6 +13,7 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/config"
 	filesvc "cnb.cool/liumou.site/GoPanel/internal/service/file"
 	sshs "cnb.cool/liumou.site/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
 )
 
 // applyAccessGuards 注入终端白名单与文件管理边界（config.Load 之后调用一次）。
@@ -21,19 +22,37 @@ func applyAccessGuards(cfg *config.Config) error {
 	if configFile == `` {
 		configFile = config.EtcConfigFile
 	}
-	defaultRoot := config.EtcConfigDir
+	panelConfigDir := config.EtcConfigDir
 	protected := ``
 	if cfg.ConfigFound {
 		if abs, err := filepath.Abs(configFile); err == nil {
 			configFile = abs
 		}
-		defaultRoot = filepath.Dir(configFile)
+		panelConfigDir = filepath.Dir(configFile)
 		protected = configFile
 	}
 	if err := sshs.SetTerminalAllowList(cfg.Terminal.AllowIPs, configFile); err != nil {
 		return err
 	}
-	filesvc.Configure(cfg.FileManager.Root, defaultRoot)
+	filesvc.Configure(cfg.FileManager.Root, panelConfigDir)
+	// 缺省根目录 = 站点 Web 服务配置目录（懒解析）：面板托管的 nginx /
+	// OpenResty / Caddy 中首个运行中且可写的已安装服务，与建站默认落盘目标
+	// 同口径；无命中回退面板配置目录。
+	filesvc.SetDefaultRootProvider(func() string {
+		firstInstalled := ``
+		for _, t := range webserver.Targets() {
+			if !t.Installed || t.ConfDir == `` {
+				continue
+			}
+			if t.Running && t.Writable {
+				return t.ConfDir
+			}
+			if firstInstalled == `` {
+				firstInstalled = t.ConfDir
+			}
+		}
+		return firstInstalled
+	})
 	filesvc.ProtectFile(protected)
 	return nil
 }

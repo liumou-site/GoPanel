@@ -67,7 +67,10 @@ export default function TerminalAccessAlert({
             style={{
               margin: "0 0 8px",
               padding: "8px 12px",
-              background: "#f6f6f6",
+              // 玻璃表面色随主题（data-theme）明暗切换，避免暗色主题下白底刺眼
+              background: "var(--glass-bg-strong)",
+              border: "1px solid var(--glass-border)",
+              color: "var(--text-1)",
               borderRadius: 6,
               fontSize: 12,
             }}

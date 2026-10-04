@@ -29,7 +29,7 @@ func setupGuard(t *testing.T) (svc *Service, root, cfgPath string) {
 	return New(), dir, cfgPath
 }
 
-// 根目录优先级：环境变量 > 配置注入的显式值 > 缺省值 > 工作目录。
+// 根目录优先级：环境变量 > 配置注入的显式值 > 站点中间件目录（懒解析）> 面板配置目录 > 工作目录。
 func TestRootPriority(t *testing.T) {
 	fallback := t.TempDir()
 	explicit := t.TempDir()
@@ -41,6 +41,25 @@ func TestRootPriority(t *testing.T) {
 	ResetRoot()
 	if got := Root(); got != filepath.Clean(fallback) {
 		t.Errorf("环境变量未优先: Root() = %q", got)
+	}
+}
+
+// 未配置显式根目录时优先取站点中间件配置目录（provider 命中），
+// provider 返回空串时回退面板配置目录。
+func TestRootProviderPriority(t *testing.T) {
+	fallback := t.TempDir()
+	middlewareDir := t.TempDir()
+	Configure(``, fallback)
+	SetDefaultRootProvider(func() string { return middlewareDir })
+	t.Cleanup(func() { SetDefaultRootProvider(nil) })
+	ResetRoot()
+	if got := Root(); got != filepath.Clean(middlewareDir) {
+		t.Errorf("中间件目录未优先: Root() = %q, want %q", got, filepath.Clean(middlewareDir))
+	}
+	SetDefaultRootProvider(func() string { return `` })
+	ResetRoot()
+	if got := Root(); got != filepath.Clean(fallback) {
+		t.Errorf("provider 为空时应回退面板配置目录: Root() = %q, want %q", got, filepath.Clean(fallback))
 	}
 }
 
