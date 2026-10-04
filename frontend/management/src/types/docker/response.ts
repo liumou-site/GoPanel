@@ -119,6 +119,8 @@ export interface DockerComposeItem {
   running_count: number;
   /** 下行数据：配置文件路径列表 */
   config_files: string[];
+  /** 是否面板管理的编排（配置文件在面板工作目录内）：删除时可勾选一并删除编排目录 */
+  is_managed: boolean;
   /** 下行数据：服务名列表 */
   services: string[];
   /** 下行数据：项目内最新容器的创建时间（Unix 秒；列表按此倒序） */

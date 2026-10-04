@@ -26,6 +26,15 @@ export function dockerComposeAction(name: string, action: string) {
   });
 }
 
+/** 删除编排：清理容器并删除编排文件；面板管理的编排可勾选删除编排目录 */
+export function deleteDockerCompose(name: string, removeDir = false) {
+  return request<void>({
+    url: "/manager/docker/compose_delete",
+    method: "POST",
+    params: { name, remove_dir: removeDir ? 1 : 0 },
+  });
+}
+
 /** 编排项目下的容器 */
 export interface DockerComposeContainer {
   /** 下行数据：容器名 */

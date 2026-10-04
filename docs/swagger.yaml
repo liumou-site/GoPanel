@@ -5425,6 +5425,29 @@ paths:
       summary: 编排项目容器
       tags:
       - docker
+  /manager/docker/compose_delete:
+    post:
+      description: 停止并删除项目下所有容器（等效 docker compose stop + rm），随后删除编排配置文件；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内，默认不删除）
+      parameters:
+      - description: 项目名
+        in: query
+        name: name
+        required: true
+        type: string
+      - description: 1=同时删除编排目录（仅面板管理的编排，默认 0）
+        in: query
+        name: remove_dir
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 删除编排
+      tags:
+      - docker
   /manager/docker/compose_dir:
     get:
       description: 列出编排项目目录（compose 文件所在目录）下的文件与子目录，sub 为相对子路径
@@ -7983,6 +8006,10 @@ paths:
       - description: 1=同时删除 compose 声明的数据卷，0=保留（默认）
         in: query
         name: delete_volumes
+        type: integer
+      - description: 1=卸载后删除应用安装目录（含数据，目录须在面板工作目录内，默认 0）
+        in: query
+        name: remove_dir
         type: integer
       produces:
       - application/json

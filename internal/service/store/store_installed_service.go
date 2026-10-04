@@ -13,6 +13,7 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 	storeapprepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeapp"
 	storeinstalledrepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 
 	"go.uber.org/zap"
 )
@@ -37,10 +38,12 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 // UninstallStore 卸载应用：由面板原生执行 docker compose down（停止并删除容器，
 // 不执行应用脚本——规范已禁止脚本）。deleteVolumes 为 true 时追加 -v，
 // 一并删除 compose 声明的数据卷；默认保留数据卷（重装可还原）。
+// removeDir 为 true 时卸载成功后删除应用安装目录（含编排文件与数据，
+// 目录必须位于面板工作目录内，服务端强制校验）；默认保留目录。
 // 卸载成功后删除安装记录（已卸载的应用不再出现在已安装列表，重装会重新建档）；
 // 失败时记录状态置为 failed，留在列表里供重试或手工删除记录。
 // execute 为 false 时只返回将执行的动作预览。
-func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes bool) (string, error) {
+func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes, removeDir bool) (string, error) {
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
 	if err != nil {
 		return ``, err
@@ -55,6 +58,9 @@ func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes bool) (str
 			preview += `，并删除 compose 声明的数据卷）`
 		} else {
 			preview += `，数据卷保留）`
+		}
+		if removeDir {
+			preview += `，并删除应用安装目录（含数据，不可恢复）`
 		}
 		return preview, nil
 	}
@@ -75,6 +81,21 @@ func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes bool) (str
 			zap.Error(err),
 		)
 		return logs, composeErrWithOutput(err, logs)
+	}
+	if removeDir {
+		// 应用目录删除：目录必须位于面板工作目录内（服务端强制校验），
+		// 删除失败仅记日志——容器已清理、安装记录已删除，目录可手工清理
+		if !util.WithinPanelWorkDir(installed.WorkDir) {
+			logger.Warn(`应用目录不在面板工作目录内，跳过目录删除`,
+				zap.String(`ident`, installed.Ident), zap.String(`work_dir`, installed.WorkDir))
+			logs = joinStoreLogs(logs, fmt.Sprintf(`应用目录 %s 不在面板工作目录内，已保留`, installed.WorkDir))
+		} else if err := os.RemoveAll(installed.WorkDir); err != nil {
+			logger.Warn(`应用目录删除失败`,
+				zap.String(`ident`, installed.Ident), zap.String(`work_dir`, installed.WorkDir), zap.Error(err))
+			logs = joinStoreLogs(logs, fmt.Sprintf(`应用目录删除失败：%v（可手工清理 %s）`, err, installed.WorkDir))
+		} else {
+			logs = joinStoreLogs(logs, fmt.Sprintf(`已删除应用目录 %s`, installed.WorkDir))
+		}
 	}
 	if err := storeinstalledrepo.New().Delete(id); err != nil {
 		logger.Warn(`卸载成功但删除安装记录失败`,

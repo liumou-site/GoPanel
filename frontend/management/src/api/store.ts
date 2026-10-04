@@ -228,6 +228,7 @@ export function uninstallStoreApp(
   id: number,
   execute: boolean,
   deleteVolumes = false,
+  removeDir = false,
 ) {
   return request<{ logs: string }>({
     url: `/store/installed/${id}/uninstall`,
@@ -235,6 +236,7 @@ export function uninstallStoreApp(
     params: {
       execute: execute ? 1 : 0,
       delete_volumes: deleteVolumes ? 1 : 0,
+      remove_dir: removeDir ? 1 : 0,
     },
   });
 }

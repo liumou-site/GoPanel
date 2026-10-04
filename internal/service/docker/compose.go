@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
@@ -26,6 +27,9 @@ type ComposeItem struct {
 	ConfigFiles    []string `json:"config_files"`    // compose 配置文件路径列表
 	Services       []string `json:"services"`        // 包含的服务名列表
 	CreatedAt      int64    `json:"created_at"`      // 项目内最新容器的创建时间（Unix 秒；列表按此倒序）
+	// IsManaged 是否面板管理的编排（配置文件位于面板工作目录内，如商店应用
+	// 安装目录）：删除时允许勾选一并删除编排目录；外部编排只清理容器与配置文件
+	IsManaged bool `json:"is_managed"`
 }
 
 // ListComposeProjects 按 compose label 分组列出所有编排项目。
@@ -41,7 +45,16 @@ func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
 		logger.Error(`查询容器列表失败`, zap.Error(err))
 		return nil, err
 	}
-	return accumulateComposeProjects(containers.Items), nil
+	items := accumulateComposeProjects(containers.Items)
+	for i := range items {
+		for _, cfg := range items[i].ConfigFiles {
+			if util.WithinPanelWorkDir(cfg) {
+				items[i].IsManaged = true
+				break
+			}
+		}
+	}
+	return items, nil
 }
 
 // accumulateComposeProjects 按 compose label 把容器聚合成编排项目概览：

@@ -60,6 +60,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`compose_dir_host`, h.ComposeDirHost)
 	g.GET(`compose_file_read`, h.ComposeFileRead)
 	g.POST(`compose_action`, h.ComposeAction)
+	g.POST(`compose_delete`, h.ComposeDelete)
 	g.GET(`container_stats`, h.ContainerStats)
 	g.POST(`terminal_ticket`, h.TerminalTicket)
 	// 容器 / 编排日志流：登录态签发票据，WS 凭票据连接（配置在 WS 内下发）

@@ -140,6 +140,7 @@ func (h *Handler) InstalledPower(c *gin.Context) {
 // @Param id path int true "安装ID"
 // @Param execute query int false "1=真正执行卸载，0=仅返回动作预览"
 // @Param delete_volumes query int false "1=同时删除 compose 声明的数据卷，0=保留（默认）"
+// @Param remove_dir query int false "1=卸载后删除应用安装目录（含数据，目录须在面板工作目录内，默认 0）"
 // @Success 200 {object} response.Body{data=storesvc.StoreUninstallResult} "操作成功"
 // @Router /store/installed/{id}/uninstall [post]
 func (h *Handler) InstalledUninstall(c *gin.Context) {
@@ -149,7 +150,8 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 	}
 	execute := atoi(c, "execute") == 1
 	deleteVolumes := atoi(c, "delete_volumes") == 1
-	logs, err := h.svc.UninstallStore(id, execute, deleteVolumes)
+	removeDir := atoi(c, "remove_dir") == 1
+	logs, err := h.svc.UninstallStore(id, execute, deleteVolumes, removeDir)
 	if err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrInvalidInput):

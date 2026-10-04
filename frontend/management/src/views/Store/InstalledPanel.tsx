@@ -81,11 +81,13 @@ export default function InstalledPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey]);
 
-  /** 面板原生卸载：停止并删除容器；数据卷默认保留，可勾选一并删除（compose 声明的卷） */
+  /** 面板原生卸载：停止并删除容器；数据卷与应用目录默认保留，可勾选一并删除 */
   const deleteVolumesRef = useRef(false);
+  const removeDirRef = useRef(false);
 
   const confirmUninstall = (record: StoreInstalledItem) => {
     deleteVolumesRef.current = false;
+    removeDirRef.current = false;
     Modal.confirm({
       title: `确认卸载「${record.app_name || record.ident}」？`,
       icon: <StopOutlined />,
@@ -95,7 +97,7 @@ export default function InstalledPanel({
             面板将停止并删除该应用的容器（docker compose
             down），安装记录一并删除。
           </p>
-          <p>数据卷默认保留，重装即可还原数据。</p>
+          <p>数据卷与应用目录默认保留，重装即可还原数据。</p>
           <Checkbox
             defaultChecked={false}
             onChange={(e) => {
@@ -104,21 +106,31 @@ export default function InstalledPanel({
           >
             同时删除 compose 声明的数据卷
           </Checkbox>
+          <Checkbox
+            defaultChecked={false}
+            onChange={(e) => {
+              removeDirRef.current = e.target.checked;
+            }}
+          >
+            同时删除应用目录（含编排文件与数据，不可恢复）
+          </Checkbox>
         </div>
       ),
       okText: "确认卸载",
       okButtonProps: { danger: true },
       cancelText: "取消",
-      onOk: () => handleUninstall(record, deleteVolumesRef.current),
+      onOk: () =>
+        handleUninstall(record, deleteVolumesRef.current, removeDirRef.current),
     });
   };
 
   const handleUninstall = async (
     record: StoreInstalledItem,
     deleteVolumes: boolean,
+    removeDir: boolean,
   ) => {
     try {
-      await uninstallStoreApp(record.id, true, deleteVolumes);
+      await uninstallStoreApp(record.id, true, deleteVolumes, removeDir);
       message.success("卸载完成");
       load();
       onChanged();
