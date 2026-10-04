@@ -19,7 +19,7 @@ export interface PortInputRow {
   protocol: string;
   type: string;
   openFirewall: boolean;
-  /** 勾选后安装时自动创建上游资产并关联应用（仅 Web 端口可勾选） */
+  /** 勾选后安装时自动创建后端节点资源与同名上游并绑定（仅 Web 端口可勾选） */
   createUpstream: boolean;
   fromSpec: boolean;
 }
@@ -94,7 +94,7 @@ export default function InstallPortSection({
       >
         宿主机端口默认取应用声明的默认值，可修改；勾选「开放防火墙」后，安装时面板会在系统防火墙放行该端口，未启用防火墙
         / 无权限时自动跳过，不影响安装。Web
-        端口可勾选「添加到上游」：安装后自动创建上游资产，反向代理可直接绑定该应用后端。
+        端口可勾选「创建节点与上游」：安装成功后自动创建后端节点资源与同名上游并绑定，反向代理可直接绑定该上游访问应用。
       </Typography.Text>
       {rows.length === 0 ? (
         <Typography.Text
@@ -142,9 +142,9 @@ export default function InstallPortSection({
             />
           </span>
           {(row.type === "http" || row.type === "https") && (
-            <Tooltip title="安装时自动创建上游资产并关联应用，反向代理可直接绑定该后端">
+            <Tooltip title="安装成功后自动创建后端节点资源与同名上游并绑定，反向代理可直接绑定该上游">
               <span style={{ fontSize: 12 }}>
-                添加到上游
+                创建节点与上游
                 <Switch
                   size="small"
                   style={{ marginLeft: 4 }}

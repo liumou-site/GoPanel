@@ -155,7 +155,10 @@ func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB 
 	}
 	if query.LikeNode != `` {
 		like := `%` + query.LikeNode + `%`
-		db = db.Where(`id IN (SELECT upstream_id FROM upstream_node WHERE name LIKE ? OR address LIKE ?)`, like, like)
+		// 节点是全局资源：经绑定关系（upstream_node_bind）反查引用该节点的上游
+		db = db.Where(`id IN (SELECT b.upstream_id FROM upstream_node_bind b
+			JOIN upstream_node n ON n.id = b.node_id
+			WHERE n.name LIKE ? OR n.address LIKE ?)`, like, like)
 	}
 	return db
 }

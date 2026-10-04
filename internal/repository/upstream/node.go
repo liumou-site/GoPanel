@@ -12,7 +12,7 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
-// NodeRepo 上游后端节点数据访问。
+// NodeRepo 后端节点资源数据访问（全局基础资产，与上游经绑定关系关联）。
 type NodeRepo struct{}
 
 // NewNode 创建节点仓储。
@@ -74,6 +74,11 @@ func (r *NodeRepo) GetBy(query *upstreamdata.NodeQueryRequest) (*upstreamdata.No
 	return m, nil
 }
 
+// GetByAddressPort 按地址与端口取节点（导入/自动创建复用判断用）。
+func (r *NodeRepo) GetByAddressPort(address string, port int) (*upstreamdata.Node, error) {
+	return r.GetBy(&upstreamdata.NodeQueryRequest{Address: &address, Port: &port})
+}
+
 // List 分页查询节点（Size<0 不分页）。
 func (r *NodeRepo) List(query *upstreamdata.NodeQueryRequest) ([]*upstreamdata.Node, int64, error) {
 	dbx, err := store.GetDB()
@@ -95,10 +100,10 @@ func (r *NodeRepo) List(query *upstreamdata.NodeQueryRequest) ([]*upstreamdata.N
 	return rows, total, nil
 }
 
-// ListByUpstreamIds 批量查询多个上游的节点（一次查询，避免逐上游 N+1）。
-func (r *NodeRepo) ListByUpstreamIds(upstreamIds []uint) (map[uint][]*upstreamdata.Node, error) {
-	result := map[uint][]*upstreamdata.Node{}
-	if len(upstreamIds) == 0 {
+// ListByIds 批量取节点（key 为主键；一次查询供绑定关系解析用）。
+func (r *NodeRepo) ListByIds(ids []uint) (map[uint]*upstreamdata.Node, error) {
+	result := map[uint]*upstreamdata.Node{}
+	if len(ids) == 0 {
 		return result, nil
 	}
 	dbx, err := store.GetDB()
@@ -106,12 +111,11 @@ func (r *NodeRepo) ListByUpstreamIds(upstreamIds []uint) (map[uint][]*upstreamda
 		return nil, err
 	}
 	rows := []*upstreamdata.Node{}
-	if err := dbx.Model(&upstreamdata.Node{}).
-		Where(`upstream_id IN ?`, upstreamIds).Order(`id ASC`).Find(&rows).Error; err != nil {
+	if err := dbx.Where(`id IN ?`, ids).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
-		result[row.UpstreamId] = append(result[row.UpstreamId], row)
+		result[row.Id] = row
 	}
 	return result, nil
 }
@@ -125,8 +129,11 @@ func buildNodeQuery(db *gorm.DB, query *upstreamdata.NodeQueryRequest) *gorm.DB 
 	if query.ID != nil {
 		db = db.Where(`id = ?`, *query.ID)
 	}
-	if query.UpstreamID != nil {
-		db = db.Where(`upstream_id = ?`, *query.UpstreamID)
+	if query.Address != nil {
+		db = db.Where(`address = ?`, *query.Address)
+	}
+	if query.Port != nil {
+		db = db.Where(`port = ?`, *query.Port)
 	}
 	if query.Status != nil && *query.Status != `` {
 		db = db.Where(`status = ?`, *query.Status)
@@ -137,11 +144,14 @@ func buildNodeQuery(db *gorm.DB, query *upstreamdata.NodeQueryRequest) *gorm.DB 
 	if query.Name != nil && *query.Name != `` {
 		db = db.Where(`name = ?`, *query.Name)
 	}
+	if query.LikeName != `` {
+		db = db.Where(`name LIKE ?`, `%`+query.LikeName+`%`)
+	}
 	if query.LikeAddress != `` {
 		db = db.Where(`address LIKE ?`, `%`+query.LikeAddress+`%`)
 	}
-	if len(query.UpstreamIDs) > 0 {
-		db = db.Where(`upstream_id IN ?`, query.UpstreamIDs)
+	if query.AppIdent != nil && *query.AppIdent != `` {
+		db = db.Where(`app_ident = ?`, *query.AppIdent)
 	}
 	return db
 }

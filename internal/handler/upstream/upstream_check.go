@@ -59,3 +59,31 @@ func (h *Handler) Check(c *gin.Context) {
 	}
 	response.OK(c, result)
 }
+
+// NodeCheck 单节点针对性检测（节点管理页行内按钮）。
+//
+// @Summary 检测单个后端节点
+// @Description 对指定节点资源做 TCP 拨测并落库在线状态，返回探测结果
+// @Tags upstream
+// @Produce json
+// @Param nodeID path int true "节点ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 404 {object} response.Body "节点不存在"
+// @Router /upstream/nodes/{nodeID}/check [post]
+func (h *Handler) NodeCheck(c *gin.Context) {
+	id, ok := params.ID(c, "nodeID")
+	if !ok {
+		return
+	}
+	result, err := h.svc.CheckNode(id)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "节点不存在")
+			return
+		}
+		c.Error(err)
+		response.ServerError(c, "检测节点失败")
+		return
+	}
+	response.OK(c, result)
+}

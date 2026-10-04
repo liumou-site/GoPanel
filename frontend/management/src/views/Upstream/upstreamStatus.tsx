@@ -1,11 +1,10 @@
 /** 上游列表的在线状态 / 启停状态渲染 */
 
 import { Tag, Tooltip } from "antd";
-import type { UpstreamItem } from "@/types/manager/network/response";
 import { formatDateTime } from "@/utils/format";
 
-/** 在线状态标签（悬停显示最后检查时间） */
-export function renderOnline(v: string, record: UpstreamItem) {
+/** 在线状态标签（悬停显示最后检查时间；上游与节点资源通用） */
+export function renderOnline(v: string, record: { last_check_at?: number }) {
   return (
     <Tooltip
       title={

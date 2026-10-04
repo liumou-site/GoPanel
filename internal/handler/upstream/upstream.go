@@ -42,8 +42,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`/:id`, h.Get)
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
-	g.GET(`/:id/nodes`, h.NodeIndex)
-	g.POST(`/:id/nodes`, h.NodeAdd)
+	// 后端节点资源（全局资产，上游经绑定关系引用）
+	g.GET(`/nodes`, h.NodeList)
+	g.POST(`/nodes`, h.NodeAdd)
+	g.POST(`/nodes/:nodeID/check`, h.NodeCheck)
 	g.PUT(`/nodes/:nodeID`, h.NodeEdit)
 	g.DELETE(`/nodes/:nodeID`, h.NodeDelete)
 }

@@ -69,7 +69,7 @@ export function UpstreamColumns(
     { title: "名称", dataIndex: "name", width: 140 },
     { title: "后端节点", width: 240, render: renderNodes },
     { title: "协议", dataIndex: "protocol", width: 80 },
-    { title: "组权重", dataIndex: "weight", width: 70 },
+    { title: "默认权重", dataIndex: "weight", width: 80 },
     {
       title: "在线状态",
       dataIndex: "online",

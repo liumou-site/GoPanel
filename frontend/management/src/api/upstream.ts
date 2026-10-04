@@ -7,8 +7,15 @@ import type {
   UpstreamHealthSummary,
   UpstreamItem,
   UpstreamListResult,
+  UpstreamNodeBindingView,
+  UpstreamNodeCheckResult,
   UpstreamNodeItem,
 } from "@/types/manager/network/response";
+
+/** 后端节点资源列表结果 */
+export type UpstreamNodeListResult = UpstreamListResult & {
+  list: UpstreamNodeItem[];
+};
 
 export function getUpstreamList(params: {
   page?: number;
@@ -77,31 +84,47 @@ export function checkUpstream(id: number) {
   });
 }
 
-export function getUpstreamNodeList(
-  upstreamId: number,
-  params?: {
-    /** 上行参数：页码，可选 */
-    page?: number;
-    /** 上行参数：每页条数，可选 */
-    size?: number;
-  },
-) {
-  return request<UpstreamListResult & { list: UpstreamNodeItem[] }>({
-    url: `/upstream/${upstreamId}/nodes`,
+/** 上游详情（含绑定的后端节点视图：节点字段 + 绑定权重/备用） */
+export function getUpstreamDetail(id: number) {
+  return request<UpstreamItem & { nodes?: UpstreamNodeBindingView[] }>({
+    url: `/upstream/${id}`,
+    method: "GET",
+  });
+}
+
+/** 后端节点资源分页列表（全局资产，独立于上游） */
+export function getUpstreamNodeList(params?: {
+  /** 上行参数：页码，可选 */
+  page?: number;
+  /** 上行参数：每页条数，可选 */
+  size?: number;
+  /** 上行参数：名称模糊匹配，可选 */
+  like_name?: string;
+  /** 上行参数：地址模糊匹配，可选 */
+  address?: string;
+  /** 上行参数：状态（enabled/disabled），可选 */
+  status?: string;
+  /** 上行参数：在线状态（on/off），可选 */
+  online?: string;
+}) {
+  return request<UpstreamNodeListResult>({
+    url: "/upstream/nodes",
     method: "GET",
     params,
   });
 }
 
-export function addUpstreamNode(upstreamId: number, data: UpstreamNodeItem) {
+/** 新增后端节点资源 */
+export function addUpstreamNode(data: Omit<UpstreamNodeItem, "id">) {
   return request<{ id: number }>({
-    url: `/upstream/${upstreamId}/nodes`,
+    url: "/upstream/nodes",
     method: "POST",
     data,
   });
 }
 
-export function editUpstreamNode(id: number, data: UpstreamNodeItem) {
+/** 编辑后端节点资源（所有绑定该节点的上游同步生效） */
+export function editUpstreamNode(id: number, data: Omit<UpstreamNodeItem, "id">) {
   return request<void>({
     url: `/upstream/nodes/${id}`,
     method: "PUT",
@@ -109,10 +132,19 @@ export function editUpstreamNode(id: number, data: UpstreamNodeItem) {
   });
 }
 
+/** 删除后端节点资源（被上游绑定时后端拒绝） */
 export function deleteUpstreamNode(id: number) {
   return request<void>({
     url: `/upstream/nodes/${id}`,
     method: "DELETE",
+  });
+}
+
+/** 单节点针对性检测：TCP 拨测并落库在线状态 */
+export function checkUpstreamNode(id: number) {
+  return request<UpstreamNodeCheckResult>({
+    url: `/upstream/nodes/${id}/check`,
+    method: "POST",
   });
 }
 

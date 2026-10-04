@@ -1,8 +1,10 @@
 // model.go 上游域的落库实体与领域方法。
 //
-// 后端节点是唯一事实来源：所有节点统一存放在 Node 中，
-// 组上不再保留 address/port 这类「单节点兼容字段」，
-// 因此「上游 → dial 列表」只有一种表达方式。
+// 后端节点是全局基础资源：节点独立于上游存在（upstream_node），
+// 上游经绑定关系（upstream_node_bind）引用节点，权重与备用节点在
+// 绑定上配置——同一节点可被多个上游以不同权重复用（与代理↔上游的
+// proxy_upstream_bind 同一范式）。因此「上游 → dial 列表」只有一种
+// 表达方式：绑定 → 节点资源 → Dial()。
 package upstream
 
 import (
@@ -13,14 +15,13 @@ import (
 
 // Upstream 上游资产（负载均衡组）。
 //
-// 后端节点是唯一事实来源：所有节点统一存放在 Node 中，
-// 组上不再保留 address/port 这类"单节点兼容字段"，
-// 因此"上游 → dial 列表"只有一种表达方式。
+// 后端节点是全局基础资源：组上不再保存任何节点明细（地址/端口/权重），
+// 转发目标完全由绑定关系决定；Weight 仅为新建绑定的默认权重。
 type Upstream struct {
 	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                           // 主键ID
 	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                       // 上游组名称
 	Protocol    string `gorm:"column:protocol;size:10" json:"protocol" xml:"protocol"`            // 后端协议（http/https/grpc/tcp）
-	Weight      int    `gorm:"column:weight" json:"weight" xml:"weight"`                          // 默认权重
+	Weight      int    `gorm:"column:weight" json:"weight" xml:"weight"`                          // 默认权重（新建绑定的初始权重）
 	MaxFails    int    `gorm:"column:max_fails" json:"max_fails" xml:"max_fails"`                 // 最大失败次数
 	FailTimeout int    `gorm:"column:fail_timeout" json:"fail_timeout" xml:"fail_timeout"`        // 失败超时时间（秒）
 	HealthCheck string `gorm:"column:health_check;size:5" json:"health_check" xml:"health_check"` // 是否启用健康检查（on/off）
@@ -65,47 +66,60 @@ func (m *Upstream) ApplyDefaults() {
 	}
 }
 
-// Node 上游后端节点。
-// 一个上游（负载均衡组）可包含多个节点，扫描器按节点做健康检查。
+// Node 后端节点（全局基础资源）。
+//
+// 节点独立于上游存在，仅描述转发目标（地址 + 端口）与探活状态；
+// 权重与备用节点不在节点上配置（由上游的绑定关系决定），失败参数
+// 沿用所属上游组配置。同一节点可被多个上游绑定复用。
 type Node struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                       // 主键ID
-	UpstreamId  uint   `gorm:"column:upstream_id;index" json:"upstream_id" xml:"upstream_id"` // 所属上游组ID
-	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                   // 节点名称
-	Address     string `gorm:"column:address;size:100" json:"address" xml:"address"`          // 节点地址（IP 或域名）
-	Port        int    `gorm:"column:port" json:"port" xml:"port"`                            // 节点端口
-	Weight      int    `gorm:"column:weight" json:"weight" xml:"weight"`                      // 权重
-	MaxFails    int    `gorm:"column:max_fails" json:"max_fails" xml:"max_fails"`             // 最大失败次数
-	FailTimeout int    `gorm:"column:fail_timeout" json:"fail_timeout" xml:"fail_timeout"`    // 失败超时时间（秒）
-	Backup      string `gorm:"column:backup;size:5" json:"backup" xml:"backup"`               // 是否备用节点（on/off）
-	Status      string `gorm:"column:status;size:10" json:"status" xml:"status"`              // 状态（enabled/disabled）
-	Online      string `gorm:"column:online;size:5" json:"online" xml:"online"`               // 在线状态（on/off/unknown）
-	LastCheckAt uint   `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"` // 最近健康检查时间（Unix 秒）
-	Created     uint   `gorm:"column:created" json:"-" xml:"-"`                               // 创建时间（json:- 不输出）
-	Updated     uint   `gorm:"column:updated" json:"-" xml:"-"`                               // 更新时间（json:- 不输出）
+	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                          // 主键ID
+	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                      // 节点名称（唯一）
+	Address     string `gorm:"column:address;size:100" json:"address" xml:"address"`             // 节点地址（IP 或域名，支持 unix:/变量形式）
+	Port        int    `gorm:"column:port" json:"port" xml:"port"`                               // 节点端口
+	Remark      string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                // 备注
+	AppIdent    string `gorm:"column:app_ident;size:120;index" json:"app_ident" xml:"app_ident"` // 来源应用标识（商店应用端口自动创建时写入；空=手工创建）
+	Status      string `gorm:"column:status;size:10" json:"status" xml:"status"`                 // 状态（enabled/disabled，禁用后所有绑定它的上游不参与转发）
+	Online      string `gorm:"column:online;size:5" json:"online" xml:"online"`                  // 在线状态（on/off/unknown）
+	LastCheckAt uint   `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"`    // 最近健康检查时间（Unix 秒）
+	Created     uint   `gorm:"column:created" json:"-" xml:"-"`                                  // 创建时间（json:- 不输出）
+	Updated     uint   `gorm:"column:updated" json:"-" xml:"-"`                                  // 更新时间（json:- 不输出）
 }
 
-// TableName 表名
+// TableName 表名（历史表复用：遗留的 upstream_id/weight 等列由迁移收尾，不再读写）
 func (Node) TableName() string { return `upstream_node` }
 
 // ApplyDefaults 新建节点时的业务默认值规范化
 func (m *Node) ApplyDefaults() {
-	if m.Weight == 0 {
-		m.Weight = 1
-	}
-	if m.MaxFails == 0 {
-		m.MaxFails = 3
-	}
-	if m.FailTimeout == 0 {
-		m.FailTimeout = 10
-	}
-	if len(m.Backup) == 0 {
-		m.Backup = `off`
-	}
 	if len(m.Status) == 0 {
 		m.Status = `enabled`
 	}
 	if len(m.Online) == 0 {
 		m.Online = `off`
+	}
+}
+
+// NodeBind 上游与后端节点的绑定关系。
+// 权重与备用节点在绑定上配置（同一节点在不同上游中可有不同权重）；
+// 上游编辑以「整体重建绑定」语义提交。
+type NodeBind struct {
+	Id         uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                       // 主键ID
+	UpstreamId uint   `gorm:"column:upstream_id;index" json:"upstream_id" xml:"upstream_id"` // 所属上游组ID
+	NodeId     uint   `gorm:"column:node_id;index" json:"node_id" xml:"node_id"`             // 节点资源ID
+	Weight     int    `gorm:"column:weight" json:"weight" xml:"weight"`                      // 权重
+	Backup     string `gorm:"column:backup;size:5" json:"backup" xml:"backup"`               // 是否备用节点（on/off）
+	Created    uint   `gorm:"column:created" json:"created" xml:"created"`                   // 创建时间（Unix 秒）
+}
+
+// TableName 表名
+func (NodeBind) TableName() string { return `upstream_node_bind` }
+
+// ApplyDefaults 新建绑定时的业务默认值规范化
+func (m *NodeBind) ApplyDefaults() {
+	if m.Weight == 0 {
+		m.Weight = 1
+	}
+	if len(m.Backup) == 0 {
+		m.Backup = `off`
 	}
 }
 

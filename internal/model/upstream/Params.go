@@ -29,15 +29,17 @@ func (q *QueryRequest) Normalize() {
 	}
 }
 
-// NodeQueryRequest 上游节点查询参数
+// NodeQueryRequest 后端节点资源查询参数
 type NodeQueryRequest struct {
-	UpstreamID  *uint   `json:"upstream_id" form:"upstream_id"`   // 上游ID
 	ID          *uint   `json:"id" form:"id"`                     // ID
-	Name        *string `json:"name" form:"name"`                 // 名称
+	Name        *string `json:"name" form:"name"`                 // 名称（精确）
+	Address     *string `json:"-" form:"-"`                       // 地址（精确，导入复用判断用）
+	Port        *int    `json:"-" form:"-"`                       // 端口（精确，导入复用判断用）
 	Status      *string `json:"status" form:"status"`             // 状态
 	Online      *string `json:"online" form:"online"`             // 是否在线
+	AppIdent    *string `json:"-" form:"-"`                       // 来源应用标识（商店应用自动创建的节点）
+	LikeName    string  `json:"like_name" form:"like_name"`       // 名称模糊匹配
 	LikeAddress string  `json:"like_address" form:"like_address"` // 节点地址模糊匹配
-	UpstreamIDs []uint  `json:"-" form:"-"`                       // 批量查询多个上游的节点（避免逐上游查询）
 	Page        int     `json:"page" form:"page"`                 // 页
 	Size        int     `json:"size" form:"size"`                 // 大小
 }

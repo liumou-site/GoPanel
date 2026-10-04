@@ -1,6 +1,6 @@
-/** 上游资产管理列表 */
+/** 上游资产管理列表（上游负载均衡组 + 后端节点资源两个页签） */
 import { useState } from "react";
-import { Button, Card, Space, Table, message, Modal } from "antd";
+import { Button, Card, Space, Table, message, Modal, Tabs } from "antd";
 import { PlusOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import type { UpstreamItem } from "@/types/manager/network/response";
@@ -15,6 +15,7 @@ import { useUpstream, type UpstreamSubmitData } from "@/hooks/useUpstream";
 import { UpstreamColumns } from "./UpstreamColumns";
 import UpstreamToolbar from "./UpstreamToolbar";
 import UpstreamForm from "./UpstreamForm";
+import UpstreamNodePanel from "./UpstreamNodePanel";
 
 export default function ManagerUpstream() {
   const upstream = useUpstream();
@@ -111,43 +112,67 @@ export default function ManagerUpstream() {
             >
               全量检测
             </Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-              新增上游
-            </Button>
           </Space>
         }
       />
-      <UpstreamToolbar
-        filters={upstream.filters}
-        onChange={upstream.setFilters}
-        onSearch={upstream.search}
-        onReset={upstream.reset}
-        onImport={handleImport}
-        onExport={handleExport}
-        onTemplate={handleTemplate}
-        importing={importing}
+      <Tabs
+        defaultActiveKey="upstreams"
+        items={[
+          {
+            key: "upstreams",
+            label: "上游",
+            children: (
+              <>
+                <UpstreamToolbar
+                  filters={upstream.filters}
+                  onChange={upstream.setFilters}
+                  onSearch={upstream.search}
+                  onReset={upstream.reset}
+                  onImport={handleImport}
+                  onExport={handleExport}
+                  onTemplate={handleTemplate}
+                  importing={importing}
+                />
+                <Card>
+                  <div style={{ marginBottom: 12 }}>
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={handleAdd}
+                    >
+                      新增上游
+                    </Button>
+                  </div>
+                  <Table<UpstreamItem>
+                    rowKey="id"
+                    loading={upstream.loading}
+                    columns={UpstreamColumns({
+                      onEdit: handleEdit,
+                      onDelete: upstream.remove,
+                      onCheck: upstream.checkOne,
+                      checkingId: upstream.checkingId,
+                    })}
+                    dataSource={upstream.data}
+                    pagination={{
+                      current: upstream.page,
+                      pageSize: upstream.pageSize,
+                      total: upstream.total,
+                      showSizeChanger: true,
+                      showTotal: (t) => `共 ${t} 条`,
+                      onChange: upstream.changePage,
+                    }}
+                  />
+                </Card>
+              </>
+            ),
+          },
+          {
+            key: "nodes",
+            label: "后端节点",
+            children: <UpstreamNodePanel />,
+          },
+        ]}
       />
-      <Card>
-        <Table<UpstreamItem>
-          rowKey="id"
-          loading={upstream.loading}
-          columns={UpstreamColumns({
-            onEdit: handleEdit,
-            onDelete: upstream.remove,
-            onCheck: upstream.checkOne,
-            checkingId: upstream.checkingId,
-          })}
-          dataSource={upstream.data}
-          pagination={{
-            current: upstream.page,
-            pageSize: upstream.pageSize,
-            total: upstream.total,
-            showSizeChanger: true,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: upstream.changePage,
-          }}
-        />
-      </Card>
       <UpstreamForm
         open={formOpen}
         record={editRecord}

@@ -1,17 +1,8 @@
 {
-    "schemes": [
-        "http",
-        "https"
-    ],
     "swagger": "2.0",
     "info": {
-        "description": "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
-        "title": "GoPanel API Documentation",
-        "contact": {},
-        "version": "5.2.11"
+        "contact": {}
     },
-    "host": "localhost:12395",
-    "basePath": "/",
     "paths": {
         "/auth/captcha": {
             "get": {
@@ -4986,7 +4977,7 @@
         },
         "/manager/docker/compose_delete": {
             "post": {
-                "description": "停止并删除项目下所有容器（等效 docker compose stop + rm），随后删除编排配置文件；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内，默认不删除）",
+                "description": "停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）",
                 "produces": [
                     "application/json"
                 ],
@@ -5004,7 +4995,13 @@
                     },
                     {
                         "type": "integer",
-                        "description": "1=同时删除编排目录（仅面板管理的编排，默认 0）",
+                        "description": "1=同时删除编排配置文件（外部编排默认 0 保留）",
+                        "name": "remove_files",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=同时删除编排目录（仅面板管理的编排）",
                         "name": "remove_dir",
                         "in": "query"
                     }
@@ -9925,9 +9922,65 @@
                 }
             }
         },
-        "/upstream/nodes/{nodeID}": {
-            "put": {
-                "description": "按节点 ID 更新上游节点",
+        "/upstream/nodes": {
+            "get": {
+                "description": "分页查询后端节点资源（全局资产，可被多个上游绑定复用）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "后端节点列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点名称模糊匹配",
+                        "name": "like_name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "节点地址模糊匹配",
+                        "name": "address",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "状态(enabled/disabled)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "在线状态(on/off)",
+                        "name": "online",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.ListEnvelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "创建后端节点资源（名称唯一、地址必填；创建后可在上游中绑定）",
                 "consumes": [
                     "application/json"
                 ],
@@ -9937,7 +9990,41 @@
                 "tags": [
                     "upstream"
                 ],
-                "summary": "编辑上游节点",
+                "summary": "新增后端节点",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/upstream.NodeInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/upstream/nodes/{nodeID}": {
+            "put": {
+                "description": "按节点 ID 更新节点资源（所有绑定该节点的上游同步生效）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "编辑后端节点",
                 "parameters": [
                     {
                         "type": "integer",
@@ -9952,7 +10039,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/upstream.Node"
+                            "$ref": "#/definitions/upstream.NodeInput"
                         }
                     }
                 ],
@@ -9966,14 +10053,14 @@
                 }
             },
             "delete": {
-                "description": "按节点 ID 删除上游节点",
+                "description": "按节点 ID 删除节点资源（被上游绑定时拒绝删除）",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "upstream"
                 ],
-                "summary": "删除上游节点",
+                "summary": "删除后端节点",
                 "parameters": [
                     {
                         "type": "integer",
@@ -9986,6 +10073,47 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "节点已被上游绑定",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/upstream/nodes/{nodeID}/check": {
+            "post": {
+                "description": "对指定节点资源做 TCP 拨测并落库在线状态，返回探测结果",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "检测单个后端节点",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "节点ID",
+                        "name": "nodeID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "节点不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -10054,7 +10182,7 @@
                 }
             },
             "put": {
-                "description": "按 ID 更新上游配置",
+                "description": "按 ID 更新上游配置（bindings 为整体重建的节点绑定列表）",
                 "consumes": [
                     "application/json"
                 ],
@@ -10079,7 +10207,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/upstream.Upstream"
+                            "$ref": "#/definitions/upstream.SaveInput"
                         }
                     }
                 ],
@@ -10093,7 +10221,7 @@
                 }
             },
             "delete": {
-                "description": "按 ID 删除上游配置",
+                "description": "按 ID 删除上游配置（绑定的后端节点是全局资源，不随删除）",
                 "produces": [
                     "application/json"
                 ],
@@ -10148,74 +10276,6 @@
                     },
                     "404": {
                         "description": "上游不存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/upstream/{id}/nodes": {
-            "get": {
-                "description": "查询指定上游下的节点列表",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "upstream"
-                ],
-                "summary": "上游节点列表",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上游ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "为指定上游新增节点",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "upstream"
-                ],
-                "summary": "新增上游节点",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上游ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/upstream.Node"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -13148,55 +13208,100 @@
                 }
             }
         },
-        "upstream.Node": {
+        "upstream.NodeBindInput": {
+            "type": "object",
+            "properties": {
+                "backup": {
+                    "description": "是否备用节点（on/off）",
+                    "type": "string"
+                },
+                "node_id": {
+                    "description": "节点资源ID",
+                    "type": "integer"
+                },
+                "weight": {
+                    "description": "权重（0 落库时取默认 1）",
+                    "type": "integer"
+                }
+            }
+        },
+        "upstream.NodeInput": {
             "type": "object",
             "properties": {
                 "address": {
                     "description": "节点地址（IP 或域名）",
                     "type": "string"
                 },
-                "backup": {
-                    "description": "是否备用节点（on/off）",
+                "app_ident": {
+                    "description": "来源应用标识（自动创建时写入，一般不由前端提交）",
                     "type": "string"
-                },
-                "fail_timeout": {
-                    "description": "失败超时时间（秒）",
-                    "type": "integer"
-                },
-                "id": {
-                    "description": "主键ID",
-                    "type": "integer"
-                },
-                "last_check_at": {
-                    "description": "最近健康检查时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "max_fails": {
-                    "description": "最大失败次数",
-                    "type": "integer"
                 },
                 "name": {
-                    "description": "节点名称",
-                    "type": "string"
-                },
-                "online": {
-                    "description": "在线状态（on/off/unknown）",
+                    "description": "节点名称（唯一）",
                     "type": "string"
                 },
                 "port": {
                     "description": "节点端口",
                     "type": "integer"
                 },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "状态（enabled/disabled）",
+                    "type": "string"
+                }
+            }
+        },
+        "upstream.SaveInput": {
+            "type": "object",
+            "properties": {
+                "app_ident": {
+                    "description": "来源应用标识（商店应用端口自动创建时写入；空=手工创建）",
+                    "type": "string"
+                },
+                "bindings": {
+                    "description": "绑定的后端节点（权重/备用在绑定上配置）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/upstream.NodeBindInput"
+                    }
+                },
+                "fail_timeout": {
+                    "description": "失败超时时间（秒）",
+                    "type": "integer"
+                },
+                "health_check": {
+                    "description": "是否启用健康检查（on/off）",
+                    "type": "string"
+                },
+                "health_path": {
+                    "description": "健康检查路径",
+                    "type": "string"
+                },
+                "max_fails": {
+                    "description": "最大失败次数",
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "上游组名称",
+                    "type": "string"
+                },
+                "protocol": {
+                    "description": "后端协议（http/https/grpc/tcp）",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
                 "status": {
                     "description": "状态（enabled/disabled）",
                     "type": "string"
                 },
-                "upstream_id": {
-                    "description": "所属上游组ID",
-                    "type": "integer"
-                },
                 "weight": {
-                    "description": "权重",
+                    "description": "默认权重（新建绑定的初始权重）",
                     "type": "integer"
                 }
             }
@@ -13261,7 +13366,7 @@
                     "type": "integer"
                 },
                 "weight": {
-                    "description": "默认权重",
+                    "description": "默认权重（新建绑定的初始权重）",
                     "type": "integer"
                 }
             }
@@ -13278,14 +13383,6 @@
                     "type": "string"
                 }
             }
-        }
-    },
-    "securityDefinitions": {
-        "BearerAuth": {
-            "description": "登录后获取的 Token，格式：Bearer {token}",
-            "type": "apiKey",
-            "name": "Authorization",
-            "in": "header"
         }
     }
 }

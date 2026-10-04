@@ -43,8 +43,10 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
 		{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
 		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},
+		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
 		{Name: `关联数据库`, Fn: s.taskStepDatabase(tc)},
 		{Name: `启动容器`, Fn: s.taskStepStart(tc)},
+		{Name: `创建后端节点与上游`, Fn: s.taskStepUpstream(tc)},
 		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 	}
 	id, err := tasksvc.Svc.Start(tasksvc.StartOptions{
@@ -116,6 +118,24 @@ func (s *StoreService) taskStepMounts(tc *storeTaskContext) tasksvc.StepFunc {
 	}
 }
 
+// taskStepFirewall 按用户勾选放行系统防火墙端口（与同步路径同口径：
+// 失败仅记日志不阻塞安装；未勾选任何端口时输出跳过说明便于排查）。
+func (s *StoreService) taskStepFirewall(tc *storeTaskContext) tasksvc.StepFunc {
+	return func(ctx context.Context, r *tasksvc.Runner) error {
+		ports := resolveStoreFirewallPorts(tc.req.Ports, tc.plan.Vars)
+		if len(ports) == 0 {
+			r.Logf(`未勾选需要放行的防火墙端口，跳过`)
+			return nil
+		}
+		r.Logf(`将放行防火墙端口：%s`, storeFirewallPortsText(ports))
+		logs, _ := s.openStorePortsFirewall(ports)
+		for _, line := range splitStoreLogLines(logs) {
+			r.Logf(`%s`, line)
+		}
+		return nil
+	}
+}
+
 // taskStepDatabase 创建关联的数据库与账号（失败时不启动容器）。
 // 与同步路径共用 applyStoreDatabases：按组与实例类型分发
 // （MySQL/MariaDB/PostgreSQL 建库建账号，Redis/valkey 仅确认连通）。
@@ -150,6 +170,22 @@ func (s *StoreService) taskStepStart(tc *storeTaskContext) tasksvc.StepFunc {
 	}
 }
 
+// taskStepUpstream 为勾选「创建节点与上游」的端口创建后端节点资源与上游
+// 资产（幂等，失败仅记日志不影响安装结果）；逐端口结果写入任务日志。
+func (s *StoreService) taskStepUpstream(tc *storeTaskContext) tasksvc.StepFunc {
+	return func(ctx context.Context, r *tasksvc.Runner) error {
+		logs := s.ensureAppUpstreams(tc.app.Ident, tc.req.Ports, tc.plan.Vars)
+		if len(logs) == 0 {
+			r.Logf(`未勾选「创建节点与上游」的端口，跳过`)
+			return nil
+		}
+		for _, line := range logs {
+			r.Logf(`%s`, line)
+		}
+		return nil
+	}
+}
+
 // taskStepRegister 写安装记录并按需自动注册数据库实例
 func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
@@ -170,6 +206,8 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			return err
 		}
 		maybeRegisterStoreDBInstance(tc.app.Ident, tc.app.Version, tc.plan.Vars)
+		// 成功摘要随任务终态推送通知与进度页展示（比统一文案更有信息量）
+		r.SetResult(`%s %s 安装成功`, tc.app.Ident, tc.app.Version)
 		logger.Info(`商店应用安装完成（任务中心）`,
 			zap.String(`ident`, tc.app.Ident), zap.String(`version`, tc.app.Version))
 		return nil

@@ -44,14 +44,28 @@ func TestProxyAPI(t *testing.T) {
 
 	cookie := proxyLogin(t, s.Engine)
 
-	// 建上游（带节点，用于验证 dial 汇总）
+	// 建后端节点资源 + 上游（绑定该节点，用于验证 dial 汇总）
 	var upID uint
 	{
+		nodeBody, _ := json.Marshal(map[string]any{"name": "node-up1", "address": "10.0.0.1", "port": 8088})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream/nodes", cookie: cookie, body: nodeBody})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("建节点应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+		var node struct {
+			Data struct {
+				ID uint `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &node)
+		if node.Data.ID == 0 {
+			t.Fatalf("建节点未返回 id: %s", rec.Body.String())
+		}
 		body, _ := json.Marshal(map[string]any{
-			"name": "up1", "protocol": "http", "status": "on",
-			"nodes": []map[string]any{{"address": "10.0.0.1", "port": 8088, "weight": 1, "status": "on"}},
+			"name": "up1", "protocol": "http", "status": "enabled",
+			"bindings": []map[string]any{{"node_id": node.Data.ID, "weight": 1}},
 		})
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream", cookie: cookie, body: body})
+		rec = proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream", cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("建上游应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}

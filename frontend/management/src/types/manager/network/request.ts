@@ -1,4 +1,7 @@
-import type { UpstreamNodeItem } from "./response";
+import type { UpstreamNodeBinding } from "./response";
+
+export type { UpstreamNodeBinding };
+
 export interface UpstreamFormData {
   /** 上行参数：上游组名 */
   name: string;
@@ -20,10 +23,10 @@ export interface UpstreamFormData {
   remark?: string;
 }
 
-/** 上游提交数据（含节点列表） */
+/** 上游提交数据（含节点绑定列表；节点是全局资源，权重/备用在绑定上配置） */
 export type UpstreamSubmitData = UpstreamFormData & {
-  /** 上行参数：后端节点列表，可选 */
-  nodes?: UpstreamNodeItem[];
+  /** 上行参数：绑定的后端节点列表（node_id + 权重 + 备用），可选 */
+  bindings?: UpstreamNodeBinding[];
 };
 
 export interface ProxyBindItem {

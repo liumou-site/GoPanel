@@ -55,8 +55,8 @@ func csvParse(text string) ([][]string, error) {
 // 组字段沿用：后续行组字段留空时节点归入上一组。
 func TestParseImportGroupInheritance(t *testing.T) {
 	records := parseCSVText(t, strings.Join([]string{
-		`web,http,1,3,10,off,/,enabled,,node1,10.0.0.1,8080,1,3,10,off,enabled`,
-		`,,,,,,,, ,node2,10.0.0.2,8080,1,3,10,off,enabled`,
+		`web,http,1,3,10,off,/,enabled,,node1,10.0.0.1,8080,1,off,enabled`,
+		`,,,,,,,, ,node2,10.0.0.2,8080,1,off,enabled`,
 	}, "\n"))
 	if len(records) != 1 {
 		t.Fatalf("组数 = %d, want 1", len(records))
@@ -69,8 +69,8 @@ func TestParseImportGroupInheritance(t *testing.T) {
 // 多组解析与默认值兜底（协议/健康检查/状态留空走默认）。
 func TestParseImportDefaults(t *testing.T) {
 	records := parseCSVText(t, strings.Join([]string{
-		`a,,,,,,, ,,n1,10.0.0.1,80,,,,,,`,
-		`b,tcp,,,,,,, ,n2,10.0.0.2,81,,,,,,`,
+		`a,,,,,,, ,,n1,10.0.0.1,80,,,`,
+		`b,tcp,,,,,,, ,n2,10.0.0.2,81,,,`,
 	}, "\n"))
 	if len(records) != 2 {
 		t.Fatalf("组数 = %d, want 2", len(records))
@@ -83,10 +83,10 @@ func TestParseImportDefaults(t *testing.T) {
 // 非法值进入失败明细：坏协议、空名称、空地址。
 func TestParseImportFailures(t *testing.T) {
 	text := strings.Join([]string{
-		`ok,http,,,,,,, ,n1,10.0.0.1,80,1,3,10,off,enabled`,
-		`bad,ftp,,,,,,, ,n2,10.0.0.2,81,1,3,10,off,enabled`,
-		`,http,,,,,,, ,n3,10.0.0.3,82,1,3,10,off,enabled`,
-		`third,grpc,,,,,,, ,n4,10.0.0.4,83,1,3,10,off,enabled`,
+		`ok,http,,,,,,, ,n1,10.0.0.1,80,1,off,enabled`,
+		`bad,ftp,,,,,,, ,n2,10.0.0.2,81,1,off,enabled`,
+		`,http,,,,,,, ,n3,10.0.0.3,82,1,off,enabled`,
+		`third,grpc,,,,,,, ,n4,10.0.0.4,83,1,off,enabled`,
 	}, "\n")
 	inputs, result := parseImportRecords(csvDataLines(t, text))
 	if len(inputs) != 2 || inputs[0].Name != `ok` || inputs[1].Name != `third` {
@@ -131,8 +131,8 @@ func TestImportTemplateRows(t *testing.T) {
 func TestExportNodelessGroupShape(t *testing.T) {
 	// 直接校验导出行组装逻辑不触发（依赖 DB 的完整导出在 handler 层覆盖）；
 	// 这里只锁定模板与表头的一致性
-	if len(transferHeaders) != 17 {
-		t.Fatalf("表头列数 = %d, want 17", len(transferHeaders))
+	if len(transferHeaders) != 15 {
+		t.Fatalf("表头列数 = %d, want 15", len(transferHeaders))
 	}
 	var _ upstreamdata.ImportResult
 }

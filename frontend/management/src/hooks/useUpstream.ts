@@ -10,15 +10,15 @@ import {
   checkUpstream,
   checkUpstreamAll,
 } from "@/api/upstream";
-import type { UpstreamFormData } from "@/types/manager/network/request";
 import type {
-  UpstreamItem,
-  UpstreamNodeItem,
-} from "@/types/manager/network/response";
+  UpstreamFormData,
+  UpstreamNodeBinding,
+} from "@/types/manager/network/request";
+import type { UpstreamItem } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
 
 export type UpstreamSubmitData = UpstreamFormData & {
-  nodes: UpstreamNodeItem[]; /** 上游关联的后端节点列表 */
+  bindings: UpstreamNodeBinding[]; /** 绑定的后端节点（node_id + 权重 + 备用） */
 };
 
 /** 上游列表筛选条件（名称/后端节点模糊匹配，状态/在线/协议精确匹配） */

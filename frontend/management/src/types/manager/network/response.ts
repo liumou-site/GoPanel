@@ -83,32 +83,46 @@ export interface UpstreamHealthSummary {
   offline: number;
 }
 
-/** 上游后端节点（负载均衡多节点） */
+/** 后端节点（全局基础资源，独立于上游存在，可被多个上游绑定复用） */
 export interface UpstreamNodeItem {
-  /** 下行数据：节点ID，可选 */
-  id?: number;
-  /** 下行数据：所属上游组ID，可选 */
-  upstream_id?: number;
-  /** 下行数据：节点名，可选 */
-  name?: string;
-  /** 下行数据：节点地址 */
+  /** 下行数据：节点ID */
+  id: number;
+  /** 下行数据：节点名称（唯一） */
+  name: string;
+  /** 下行数据：节点地址（IP 或域名） */
   address: string;
   /** 下行数据：节点端口 */
   port: number;
-  /** 下行数据：权重，可选 */
-  weight?: number;
-  /** 下行数据：最大失败次数，可选 */
-  max_fails?: number;
-  /** 下行数据：失败超时时间（秒），可选 */
-  fail_timeout?: number;
-  /** 下行数据：是否备用节点，可选 */
-  backup?: string;
-  /** 下行数据：启用状态，可选 */
+  /** 下行数据：备注，可选 */
+  remark?: string;
+  /** 下行数据：来源应用标识（商店安装自动创建时写入），可选 */
+  app_ident?: string;
+  /** 下行数据：启用状态（enabled/disabled），可选 */
   status?: string;
-  /** 下行数据：在线状态，可选 */
+  /** 下行数据：在线状态（on/off/unknown），可选 */
   online?: string;
   /** 下行数据：最近一次检测时间（Unix 秒），可选 */
   last_check_at?: number;
+  /** 下行数据：创建时间（Unix 秒），可选 */
+  created?: number;
+}
+
+/** 上游与后端节点的绑定项（权重/备用在绑定上配置） */
+export interface UpstreamNodeBinding {
+  /** 上行参数：节点资源ID */
+  node_id: number;
+  /** 上行参数：权重（0 落库取默认 1） */
+  weight: number;
+  /** 上行参数：是否备用节点（on/off） */
+  backup: string;
+}
+
+/** 上游详情中的绑定节点视图（节点资源字段 + 该绑定的权重/备用；node_id 即 id） */
+export interface UpstreamNodeBindingView extends UpstreamNodeItem {
+  /** 下行数据：该绑定的权重 */
+  weight: number;
+  /** 下行数据：是否备用节点（on/off） */
+  backup: string;
 }
 
 export interface IpWhitelistItem {

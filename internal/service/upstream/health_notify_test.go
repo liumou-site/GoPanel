@@ -13,7 +13,7 @@ func preUp(online string, lastCheckAt uint) *upstreamdata.Upstream {
 }
 
 func preNode(id uint, online string, lastCheckAt uint) *upstreamdata.Node {
-	return &upstreamdata.Node{Id: id, UpstreamId: 1, Name: `node`, Address: `127.0.0.1`, Port: int(id), Status: `enabled`, Online: online, LastCheckAt: lastCheckAt}
+	return &upstreamdata.Node{Id: id, Name: `node`, Address: `127.0.0.1`, Port: int(id), Status: `enabled`, Online: online, LastCheckAt: lastCheckAt}
 }
 
 func checkNode(id uint, online, errMsg string) NodeCheckResult {

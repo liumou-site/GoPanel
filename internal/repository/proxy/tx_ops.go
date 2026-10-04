@@ -3,6 +3,7 @@
 package proxy
 
 import (
+	"errors"
 	"time"
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
@@ -36,8 +37,10 @@ func (r *Repo) TxUpdate(id uint, m *proxydata.ReverseProxy, binds []proxydata.Bi
 	})
 }
 
-// TxCreateWithUpstream 站点与上游组（含节点、绑定关系）同一事务写入
+// TxCreateWithUpstream 站点与上游组（含节点资源与绑定关系）同一事务写入
 // （本地配置导入链路使用：解析出的站点与后端节点原子落库）。
+// nodes 为解析出的后端明细（名称/地址/端口）：节点按地址+端口复用已有
+// 资源（无则创建），上游与节点间写入 upstream_node_bind 绑定。
 func (r *Repo) TxCreateWithUpstream(m *proxydata.ReverseProxy, upstream *upstreamdata.Upstream,
 	nodes []upstreamdata.Node) error {
 	return store.WithTx(func(tx *gorm.DB) error {
@@ -53,8 +56,23 @@ func (r *Repo) TxCreateWithUpstream(m *proxydata.ReverseProxy, upstream *upstrea
 			return err
 		}
 		for i := range nodes {
-			nodes[i].UpstreamId = upstream.Id
-			if err := tx.Create(&nodes[i]).Error; err != nil {
+			node := nodes[i]
+			node.Id = 0
+			node.ApplyDefaults()
+			existing := &upstreamdata.Node{}
+			err := tx.Where(`address = ? AND port = ?`, node.Address, node.Port).First(existing).Error
+			if err != nil {
+				if !errors.Is(err, gorm.ErrRecordNotFound) {
+					return err
+				}
+				if err := tx.Create(&node).Error; err != nil {
+					return err
+				}
+				existing = &node
+			}
+			bind := upstreamdata.NodeBind{UpstreamId: upstream.Id, NodeId: existing.Id}
+			bind.ApplyDefaults()
+			if err := tx.Create(&bind).Error; err != nil {
 				return err
 			}
 		}

@@ -19,6 +19,7 @@ import (
 
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
 	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
 	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
 
@@ -164,8 +165,9 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 	// 反代站点（1Panel 等面板把后端拆在 include 片段里，解析已合并）连上游组、
 	// 节点、绑定一并建档，纳管后 dial 与编辑可直接使用
 	if len(site.Upstreams) > 0 {
-		upstream, nodes := scannedUpstream(m.Name, site.Upstreams)
-		if err := s.repo.TxCreateWithUpstream(m, upstream, nodes); err != nil {
+		upstream := &upstreamdata.Upstream{Name: m.Name, Protocol: `http`}
+		upstream.ApplyDefaults()
+		if err := s.repo.TxCreateWithUpstream(m, upstream, scannedUpstreamNodes(site.Upstreams)); err != nil {
 			return err
 		}
 		upstreamrepo.NewUpstream().UpdateStatus(upstream.Id, `online`, 0)

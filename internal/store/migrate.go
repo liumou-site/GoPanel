@@ -42,6 +42,11 @@ func Migrate(db *gorm.DB) error {
 		logger.DBInit(`数据库迁移完成`, zap.String(`table`, m.TableName()))
 	}
 	logger.DBInitEnd(`数据库迁移全部完成`, zap.Int(`tables`, len(models)))
+	// 一次性数据迁移：旧版 upstream_node（节点挂在上游下）→ 节点资源 + 绑定关系
+	if err := migrateLegacyUpstreamNodes(db); err != nil {
+		logger.DBInitError(`上游节点绑定数据迁移失败`, zap.Error(err))
+		return err
+	}
 	return nil
 }
 
@@ -51,6 +56,7 @@ func migrateModels() []tabler {
 		// 自有业务表
 		&upstreamdata.Upstream{},
 		&upstreamdata.Node{},
+		&upstreamdata.NodeBind{},
 		&proxydata.ReverseProxy{},
 		&proxydata.UpstreamBind{},
 		&hostnodedata.HostNode{},

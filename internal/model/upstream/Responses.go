@@ -29,3 +29,10 @@ type ImportResult struct {
 	Skipped int               `json:"skipped"` // 跳过数（同名上游已存在）
 	Failed  []ImportFailedRow `json:"failed"`  // 失败明细（行号 + 原因）
 }
+
+// NodeView 上游详情中的节点视图：节点资源字段 + 该绑定的权重/备用配置。
+type NodeView struct {
+	Node
+	Weight int    `json:"weight"` // 绑定权重
+	Backup string `json:"backup"` // 是否备用节点（on/off）
+}
