@@ -173,6 +173,38 @@ function saveCSV(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+/** 导出全部后端节点为 CSV（浏览器直接下载） */
+export async function exportUpstreamNodes() {
+  const blob = await requestBlob({
+    url: "/upstream/nodes/export",
+    method: "GET",
+    responseType: "blob",
+  });
+  saveCSV(blob, "gopanel-upstream-nodes.csv");
+}
+
+/** 下载后端节点导入模板 CSV（浏览器直接下载） */
+export async function downloadUpstreamNodeTemplate() {
+  const blob = await requestBlob({
+    url: "/upstream/nodes/import_template",
+    method: "GET",
+    responseType: "blob",
+  });
+  saveCSV(blob, "gopanel-upstream-node-import-template.csv");
+}
+
+/** 批量导入后端节点（上传按模板填写的 CSV） */
+export function importUpstreamNodes(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return request<UpstreamImportResult>({
+    url: "/upstream/nodes/import",
+    method: "POST",
+    data: formData,
+    requestOptions: { joinTime: false },
+  });
+}
+
 /** 导出全部上游为 CSV（浏览器直接下载） */
 export async function exportUpstreams() {
   const blob = await requestBlob({

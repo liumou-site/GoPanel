@@ -8818,6 +8818,53 @@ paths:
       summary: 新增后端节点
       tags:
       - upstream
+  /upstream/nodes/export:
+    get:
+      description: 导出全部后端节点资源为 CSV（含绑定上游数与在线状态；这两列导入时忽略）
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV 附件下载
+          schema:
+            type: string
+      summary: 导出后端节点
+      tags:
+      - upstream
+  /upstream/nodes/import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 上传按模板填写的 CSV 批量创建后端节点资源；同名节点已存在时跳过，返回创建/跳过/失败统计
+      parameters:
+      - type: file
+        description: '按模板填写的 CSV 文件'
+        name: file
+        in: formData
+        required: True
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为导入统计）
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导入后端节点
+      tags:
+      - upstream
+  /upstream/nodes/import_template:
+    get:
+      description: 下载 CSV 导入模板（表头 + 示例行，说明状态取值与留空默认规则）
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV 附件下载
+          schema:
+            type: string
+      summary: 下载后端节点导入模板
+      tags:
+      - upstream
   /upstream/nodes/{nodeID}:
     delete:
       description: 按节点 ID 删除节点资源（被上游绑定时拒绝删除）

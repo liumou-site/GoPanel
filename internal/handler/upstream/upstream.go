@@ -45,6 +45,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	// 后端节点资源（全局资产，上游经绑定关系引用）
 	g.GET(`/nodes`, h.NodeList)
 	g.POST(`/nodes`, h.NodeAdd)
+	// 节点批量导入 / 导出与导入模板（CSV）；须在 /nodes/:nodeID 之前注册
+	g.GET(`/nodes/export`, h.NodeExport)
+	g.GET(`/nodes/import_template`, h.NodeImportTemplate)
+	g.POST(`/nodes/import`, h.NodeImport)
 	g.POST(`/nodes/:nodeID/check`, h.NodeCheck)
 	g.PUT(`/nodes/:nodeID`, h.NodeEdit)
 	g.DELETE(`/nodes/:nodeID`, h.NodeDelete)

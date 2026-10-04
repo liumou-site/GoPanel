@@ -10023,6 +10023,78 @@ const docTemplate = `{
                 }
             }
         },
+        "/upstream/nodes/export": {
+            "get": {
+                "description": "导出全部后端节点资源为 CSV（含绑定上游数与在线状态；这两列导入时忽略）",
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "导出后端节点",
+                "responses": {
+                    "200": {
+                        "description": "CSV 附件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/upstream/nodes/import": {
+            "post": {
+                "description": "上传按模板填写的 CSV 批量创建后端节点资源；同名节点已存在时跳过，返回创建/跳过/失败统计",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "导入后端节点",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "按模板填写的 CSV 文件",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为导入统计）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/upstream/nodes/import_template": {
+            "get": {
+                "description": "下载 CSV 导入模板（表头 + 示例行，说明状态取值与留空默认规则）",
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "upstream"
+                ],
+                "summary": "下载后端节点导入模板",
+                "responses": {
+                    "200": {
+                        "description": "CSV 附件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/upstream/nodes/{nodeID}": {
             "put": {
                 "description": "按节点 ID 更新节点资源（所有绑定该节点的上游同步生效）",
