@@ -14,6 +14,7 @@ import (
 
 	"cnb.cool/liumou.site/GoPanel/internal/auth"
 	"cnb.cool/liumou.site/GoPanel/internal/config"
+	assetpackhandler "cnb.cool/liumou.site/GoPanel/internal/handler/assetpack"
 	authhandler "cnb.cool/liumou.site/GoPanel/internal/handler/auth"
 	backuphandler "cnb.cool/liumou.site/GoPanel/internal/handler/backup"
 	bastionhandler "cnb.cool/liumou.site/GoPanel/internal/handler/bastion"
@@ -52,6 +53,7 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/middleware"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
 	"cnb.cool/liumou.site/GoPanel/internal/requestid"
+	assetpacksvc "cnb.cool/liumou.site/GoPanel/internal/service/assetpack"
 	authsvc "cnb.cool/liumou.site/GoPanel/internal/service/auth"
 	bastionsvc "cnb.cool/liumou.site/GoPanel/internal/service/bastion"
 	dashboardsvc "cnb.cool/liumou.site/GoPanel/internal/service/dashboard"
@@ -247,6 +249,8 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	settingshandler.New().Register(authed.Group(`/manager/settings`))
 	// 数据库管理（新前端 manager/database 页面依赖：实例/库/账号/授权/备份恢复）
 	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
+	// 资产包导入导出（JSON，引用校验 + 按 uuid 幂等 upsert）
+	assetpackhandler.New(assetpacksvc.New()).Register(authed.Group(`/assetpack`))
 
 	e.GET("/healthz", healthz)
 	e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))

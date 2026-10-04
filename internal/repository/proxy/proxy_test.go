@@ -34,7 +34,7 @@ func TestProxyCRUD(t *testing.T) {
 	if err := repo.Create(p); err != nil {
 		t.Fatalf("创建失败: %v", err)
 	}
-	got, err := repo.GetBy(&proxydata.QueryRequest{ID: &p.Id})
+	got, err := repo.GetBy(&proxydata.QueryRequest{Uuid: p.Uuid})
 	if err != nil || got.Name != "web" {
 		t.Fatalf("查询异常: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestProxyCRUD(t *testing.T) {
 	if err != nil || total != 1 || len(rows) != 1 {
 		t.Fatalf("列表异常: rows=%d total=%d err=%v", len(rows), total, err)
 	}
-	if err := repo.Delete(&proxydata.QueryRequest{ID: &p.Id}); err != nil {
+	if err := repo.Delete(&proxydata.QueryRequest{Uuid: p.Uuid}); err != nil {
 		t.Fatalf("删除失败: %v", err)
 	}
 }
@@ -77,17 +77,19 @@ func TestProxyListByDeployTarget(t *testing.T) {
 func TestProxyListByCert(t *testing.T) {
 	newTestEnv(t)
 	repo := New()
+	cert7 := "0192d3e4-0000-7000-8000-000000000007"
+	cert8 := "0192d3e4-0000-7000-8000-000000000008"
 	for _, p := range []*proxydata.ReverseProxy{
-		{Name: "site-a", Domain: "a.example.com", SslCertId: 7, SslEnabled: "on"},
-		{Name: "site-b", Domain: "b.example.com", SslCertId: 7, SslEnabled: "on"},
-		{Name: "site-c", Domain: "c.example.com", SslCertId: 8, SslEnabled: "on"},
+		{Name: "site-a", Domain: "a.example.com", SslCertUuid: cert7, SslEnabled: "on"},
+		{Name: "site-b", Domain: "b.example.com", SslCertUuid: cert7, SslEnabled: "on"},
+		{Name: "site-c", Domain: "c.example.com", SslCertUuid: cert8, SslEnabled: "on"},
 		{Name: "site-d", Domain: "d.example.com"},
 	} {
 		if err := repo.Create(p); err != nil {
 			t.Fatalf("创建失败: %v", err)
 		}
 	}
-	rows, err := repo.ListByCert(7)
+	rows, err := repo.ListByCert(cert7)
 	if err != nil {
 		t.Fatalf("按证书查询失败: %v", err)
 	}
@@ -97,7 +99,7 @@ func TestProxyListByCert(t *testing.T) {
 	if rows[0].Name != "site-a" || rows[1].Name != "site-b" {
 		t.Fatalf("返回站点不符: %s, %s", rows[0].Name, rows[1].Name)
 	}
-	if rows, err := repo.ListByCert(99); err != nil || len(rows) != 0 {
+	if rows, err := repo.ListByCert("0192d3e4-0000-7000-8000-000000000099"); err != nil || len(rows) != 0 {
 		t.Fatalf("未引用证书应返回空: %v %v", rows, err)
 	}
 }
@@ -109,23 +111,25 @@ func TestProxyBind(t *testing.T) {
 
 	p := &proxydata.ReverseProxy{Name: "web", Domain: "example.com"}
 	_ = repo.Create(p)
-	for _, uid := range []uint{1, 2} {
-		if err := bind.Create(&proxydata.UpstreamBind{ProxyId: p.Id, UpstreamId: uid}); err != nil {
+	up1 := "0192d3e4-0000-7000-8000-000000000001"
+	up2 := "0192d3e4-0000-7000-8000-000000000002"
+	for _, upUuid := range []string{up1, up2} {
+		if err := bind.Create(&proxydata.UpstreamBind{ProxyUuid: p.Uuid, UpstreamUuid: upUuid}); err != nil {
 			t.Fatalf("创建绑定失败: %v", err)
 		}
 	}
-	if n, err := bind.CountByProxy(p.Id); err != nil || n != 2 {
+	if n, err := bind.CountByProxy(p.Uuid); err != nil || n != 2 {
 		t.Fatalf("绑定数异常: n=%d err=%v", n, err)
 	}
-	grouped, err := bind.ListByProxyIds([]uint{p.Id})
-	if err != nil || len(grouped[p.Id]) != 2 {
-		t.Fatalf("批量查询异常: len=%d err=%v", len(grouped[p.Id]), err)
+	grouped, err := bind.ListByProxyUuids([]string{p.Uuid})
+	if err != nil || len(grouped[p.Uuid]) != 2 {
+		t.Fatalf("批量查询异常: len=%d err=%v", len(grouped[p.Uuid]), err)
 	}
-	counts, err := bind.CountByProxyIds([]uint{p.Id})
-	if err != nil || counts[p.Id] != 2 {
+	counts, err := bind.CountByProxyUuids([]string{p.Uuid})
+	if err != nil || counts[p.Uuid] != 2 {
 		t.Fatalf("批量统计异常: %v", err)
 	}
-	if n, err := bind.DeleteByUpstream(1); err != nil || n != 1 {
+	if n, err := bind.DeleteByUpstream(up1); err != nil || n != 1 {
 		t.Fatalf("删除绑定异常: n=%d err=%v", n, err)
 	}
 }

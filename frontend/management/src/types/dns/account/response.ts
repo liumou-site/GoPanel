@@ -16,6 +16,8 @@ export interface CertProviderItem {
 export interface DNSAccountItem {
   /** 下行数据：账号ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：账号备注名 */
   name: string;
   /** 下行数据：DNS 服务商标识 */

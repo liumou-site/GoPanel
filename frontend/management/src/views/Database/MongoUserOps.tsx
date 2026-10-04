@@ -61,13 +61,14 @@ const MongoUserOps = forwardRef<
       form.resetFields();
       setCurPerm("");
       aliveRef.current = true;
-      if (m === "bind" || m === "password") {
-        write({ username: d.username });
+      // 改密/权限直接定位到库当前绑定的账号；绑定模式由用户指定账号
+      if (m === "password" || m === "privileges") {
+        write({ user_uuid: d.user_uuid });
       }
       // 先把值写好再挂载弹窗，新挂载的 Field 直接读到目标值
       setOpen(true);
-      if (m === "privileges" && d.username) {
-        getMongoPrivileges(instance, d.name, d.username)
+      if (m === "privileges" && d.user_uuid) {
+        getMongoPrivileges(instance, d.name, d.user_uuid)
           .then((r) => {
             if (!aliveRef.current) return;
             setCurPerm(r.permission);
@@ -84,23 +85,22 @@ const MongoUserOps = forwardRef<
       setSaving(true);
       if (mode === "bind") {
         await bindMongoUser({
-          database: instance,
+          instance_uuid: instance,
           name: db!.name,
-          username: v.username,
-          password: v.password,
+          user_uuid: v.user_uuid,
         });
       } else if (mode === "password") {
         await changeMongoPassword({
-          database: instance,
+          instance_uuid: instance,
           name: db!.name,
-          username: v.username,
+          user_uuid: db!.user_uuid,
           password: v.password,
         });
       } else {
         await changeMongoPrivileges({
-          database: instance,
+          instance_uuid: instance,
           name: db!.name,
-          username: v.username,
+          user_uuid: db!.user_uuid,
           permission: v.permission,
         });
       }
@@ -133,18 +133,24 @@ const MongoUserOps = forwardRef<
       forceRender={false}
     >
       <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
-        <Form.Item
-          name="username"
-          label="用户名"
-          rules={[{ required: true, message: "请输入用户名" }]}
-        >
-          <Input disabled={mode === "privileges"} />
-        </Form.Item>
-        {mode !== "privileges" && (
+        {mode === "bind" ? (
+          <Form.Item
+            name="user_uuid"
+            label="账号 UUID"
+            rules={[{ required: true, message: "请输入要绑定的账号 UUID" }]}
+          >
+            <Input placeholder="选择或粘贴已存在的账号 UUID" />
+          </Form.Item>
+        ) : (
+          <Form.Item name="user_uuid" label="账号 UUID">
+            <Input disabled />
+          </Form.Item>
+        )}
+        {mode === "password" && (
           <Form.Item
             name="password"
-            label="密码"
-            rules={[{ required: true, message: "请输入密码" }]}
+            label="新密码"
+            rules={[{ required: true, message: "请输入新密码" }]}
           >
             <PasswordField />
           </Form.Item>

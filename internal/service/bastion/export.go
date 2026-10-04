@@ -79,8 +79,8 @@ func exportRows(opts *ExportOptions) ([]*bastiondata.Host, error) {
 		Keyword: opts.Keyword,
 		Size:    -1, // 负值表示不分页
 	}
-	if opts.Group != `` {
-		query.Group = &opts.Group
+	if opts.GroupUuid != `` {
+		query.GroupUuid = opts.GroupUuid
 	}
 	if opts.Status != `` {
 		query.Status = &opts.Status

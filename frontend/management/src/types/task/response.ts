@@ -10,8 +10,8 @@ export interface TaskItem {
   type: string;
   /** 操作：install / upgrade / issue / renew / … */
   operate: string;
-  /** 关联资源 ID */
-  resource_id: number;
+  /** 关联资源 UUID */
+  resource_uuid: string;
   /** 显示名，如「安装 [nginx]」 */
   name: string;
   /** 状态：running / success / failed / canceled */

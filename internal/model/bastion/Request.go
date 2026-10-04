@@ -5,11 +5,11 @@ import "strings"
 
 // FormCheckRequest 表单连通性检测请求（保存前实测，不落库、不回写状态）。
 //
-// 新增模式（ID 为 0）直接使用表单凭据拨号；
-// 编辑模式（ID 非零）且凭据字段留空时，回退使用已托管凭据检测（需通过安全码门禁），
+// 新增模式（Uuid 为空）直接使用表单凭据拨号；
+// 编辑模式（Uuid 非空）且凭据字段留空时，回退使用已托管凭据检测（需通过安全码门禁），
 // 地址/端口/用户名/认证方式仍以表单填写为准，便于改完立即验证。
 type FormCheckRequest struct {
-	ID         uint   `json:"id"`          // ID
+	Uuid       string `json:"uuid"`        // 主机UUID
 	Name       string `json:"name"`        // 名称
 	Host       string `json:"host"`        // 主机记录
 	Port       int    `json:"port"`        // 端口或端口范围

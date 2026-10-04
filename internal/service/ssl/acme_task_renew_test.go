@@ -22,14 +22,14 @@ func TestRenewACMETaskRejectsRunning(t *testing.T) {
 	row := &certificatedata.Certificate{
 		Name: `renew-cert`, Domains: `d.example.com`,
 		Source: certificatedata.CertSourceACME, CA: `letsencrypt`,
-		DNSAccountId: 1, KeyType: `2048`,
+		DNSAccountUuid: `0192d3e4-0000-7000-8000-000000000001`, KeyType: `2048`,
 	}
 	row.ApplyDefaults()
 	if err := certificateRepo.Create(row); err != nil {
 		t.Fatalf(`准备证书数据失败: %v`, err)
 	}
 
-	first, err := svc.RenewACMETask(row.Id, nil)
+	first, err := svc.RenewACMETask(row.Uuid, nil)
 	if err != nil {
 		t.Fatalf(`首个续期任务应创建成功: %v`, err)
 	}
@@ -38,7 +38,7 @@ func TestRenewACMETaskRejectsRunning(t *testing.T) {
 	for stub.calls == 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if _, err := svc.RenewACMETask(row.Id, nil); !errors.Is(err, tasksvc.ErrTaskRunning) {
+	if _, err := svc.RenewACMETask(row.Uuid, nil); !errors.Is(err, tasksvc.ErrTaskRunning) {
 		t.Fatalf(`同证书并发续期应被拒绝: %v`, err)
 	}
 	close(block)

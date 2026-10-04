@@ -12,7 +12,7 @@ func normalizeInput(in *HostInput) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Host = strings.TrimSpace(in.Host)
 	in.Username = strings.TrimSpace(in.Username)
-	in.Group = strings.TrimSpace(in.Group)
+	in.GroupUuid = strings.TrimSpace(in.GroupUuid)
 	in.Remark = strings.TrimSpace(in.Remark)
 	in.AuthType = strings.ToLower(strings.TrimSpace(in.AuthType))
 	if in.Port == 0 {
@@ -40,7 +40,7 @@ func buildModel(in *HostInput, old *bastiondata.Host) (*bastiondata.Host, error)
 		Username:           in.Username,
 		AuthType:           in.AuthType,
 		RememberCredential: &remember,
-		Group:              in.Group,
+		GroupUuid:          in.GroupUuid,
 		Remark:             in.Remark,
 	}
 	if !remember {

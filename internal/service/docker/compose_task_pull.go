@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"strings"
 
 	"github.com/containerd/errdefs"
@@ -148,15 +147,6 @@ func collectComposeImages(services map[string]composeServiceImage) []string {
 		images = append(images, image)
 	}
 	return images
-}
-
-// composeTaskResourceID 编排项目名 → 任务资源 ID（防重入粒度）。
-// HasRunningByResource 按任务分组（type=docker）过滤，哈希碰撞仅影响
-// 同类型任务且概率可忽略。
-func composeTaskResourceID(project string) uint {
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(project))
-	return uint(h.Sum32())
 }
 
 // splitLogLines 把命令输出按行拆开（去空行，最多保留 40 行防刷屏）

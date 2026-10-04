@@ -41,41 +41,41 @@ func fillInstalledProxyURLs(views []*storedata.InstalledView) {
 	if len(upstreams) == 0 {
 		return
 	}
-	idsByApp := map[uint]string{} // 上游 ID → 应用标识
-	upIDs := make([]uint, 0, len(upstreams))
+	uuidsByApp := map[string]string{} // 上游 uuid → 应用标识
+	upUuids := make([]string, 0, len(upstreams))
 	for _, up := range upstreams {
-		idsByApp[up.Id] = up.AppIdent
-		upIDs = append(upIDs, up.Id)
+		uuidsByApp[up.Uuid] = up.AppIdent
+		upUuids = append(upUuids, up.Uuid)
 	}
 	// 上游 → 绑定
-	binds, err := bindRepo.ListByUpstreamIds(upIDs)
+	binds, err := bindRepo.ListByUpstreamUuids(upUuids)
 	if err != nil {
 		return
 	}
-	proxyIDs := make([]uint, 0, len(binds))
-	seenProxy := map[uint]bool{}
+	proxyUuids := make([]string, 0, len(binds))
+	seenProxy := map[string]bool{}
 	for _, list := range binds {
 		for _, b := range list {
-			if !seenProxy[b.ProxyId] {
-				seenProxy[b.ProxyId] = true
-				proxyIDs = append(proxyIDs, b.ProxyId)
+			if !seenProxy[b.ProxyUuid] {
+				seenProxy[b.ProxyUuid] = true
+				proxyUuids = append(proxyUuids, b.ProxyUuid)
 			}
 		}
 	}
-	if len(proxyIDs) == 0 {
+	if len(proxyUuids) == 0 {
 		return
 	}
 	// 绑定 → 站点
-	sites, err := proxyRepo.ListByIDs(proxyIDs)
+	sites, err := proxyRepo.ListByUuids(proxyUuids)
 	if err != nil {
 		return
 	}
 	// 应用标识 → 访问 URL（上游归并到应用，URL 去重）
 	urlsByApp := map[string][]string{}
 	seenURL := map[string]bool{}
-	for upID, appIdent := range idsByApp {
-		for _, b := range binds[upID] {
-			site := sites[b.ProxyId]
+	for upUuid, appIdent := range uuidsByApp {
+		for _, b := range binds[upUuid] {
+			site := sites[b.ProxyUuid]
 			if site == nil || site.Type != proxydata.SiteTypeReverse {
 				continue
 			}

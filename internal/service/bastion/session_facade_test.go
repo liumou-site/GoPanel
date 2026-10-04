@@ -72,7 +72,7 @@ func TestStartSessionRecorderDegradesWhenStoreFails(t *testing.T) {
 	SetReplayStore(failingReplayStore{})
 	t.Cleanup(func() { SetReplayStore(orig) })
 
-	live := NewLiveSession("degrade-1", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("degrade-1", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	startSessionRecorder(live, 24, 80)
 	if live.Recorder() != nil {
 		t.Fatal("录制存储不可用时不应绑定录制器")

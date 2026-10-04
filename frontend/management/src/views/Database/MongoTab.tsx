@@ -16,7 +16,7 @@ export default function MongoTab() {
 
   const effective = useMemo(
     () =>
-      mongoOptions.some((o) => o.name === selected) ? selected : undefined,
+      mongoOptions.some((o) => o.uuid === selected) ? selected : undefined,
     [mongoOptions, selected],
   );
 
@@ -30,7 +30,7 @@ export default function MongoTab() {
           value={effective}
           onChange={setSelected}
           options={mongoOptions.map((o) => ({
-            value: o.name,
+            value: o.uuid,
             label: `${o.name} (${o.address}:${o.port})`,
           }))}
         />
@@ -45,7 +45,10 @@ export default function MongoTab() {
         )}
       </Space>
       {effective ? (
-        <MongoDBs instance={effective} />
+        <MongoDBs
+          instance={effective}
+          instanceName={selectedOption?.name ?? ""}
+        />
       ) : (
         <div style={{ color: "#999", padding: 24 }}>
           请先在上方选择或新建一个 MongoDB 实例。

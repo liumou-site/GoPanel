@@ -43,13 +43,13 @@ func (h *Handler) registerMysql(g *gin.RouterGroup) {
 // @Router /database/mysql/dbs [get]
 func (h *Handler) MysqlDBs(c *gin.Context) {
 	query := &database.MysqlQueryRequest{
-		Database: c.Query("database"),
-		Keyword:  c.Query("keyword"),
-		Page:     atoi(c, "page"),
-		Size:     atoi(c, "size"),
+		InstanceUuid: c.Query("instance_uuid"),
+		Keyword:      c.Query("keyword"),
+		Page:         atoi(c, "page"),
+		Size:         atoi(c, "size"),
 	}
-	if query.Database == `` {
-		response.BadRequest(c, "实例名称不能为空")
+	if query.InstanceUuid == `` {
+		response.BadRequest(c, "实例UUID不能为空")
 		return
 	}
 	rows, total, err := h.svc.LoadMysqlDBs(query)

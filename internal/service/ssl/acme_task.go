@@ -58,18 +58,18 @@ func (s *Service) IssueACMETask(in *ACMEInput) (string, error) {
 
 // RenewACMETask 创建 ACME 续期任务并立即返回任务 ID。
 //
-// ResourceId 用证书 ID：同一证书已有运行中的续期任务时直接返回 ErrTaskRunning（防重入）。
-func (s *Service) RenewACMETask(id uint, domains []string) (string, error) {
-	m, err := s.prepareACMERenew(id, domains)
+// ResourceUuid 用证书 UUID：同一证书已有运行中的续期任务时直接返回 ErrTaskRunning（防重入）。
+func (s *Service) RenewACMETask(uuid string, domains []string) (string, error) {
+	m, err := s.prepareACMERenew(uuid, domains)
 	if err != nil {
 		return ``, err
 	}
 	tc := &acmeTaskContext{model: m, isNew: false}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
-		Type:       taskdata.TypeCertificate,
-		Operate:    taskdata.OperateRenew,
-		Name:       fmt.Sprintf(`续期证书 [%s]`, strings.Join(m.DomainList(), `, `)),
-		ResourceId: m.Id,
+		Type:         taskdata.TypeCertificate,
+		Operate:      taskdata.OperateRenew,
+		Name:         fmt.Sprintf(`续期证书 [%s]`, strings.Join(m.DomainList(), `, `)),
+		ResourceUuid: m.Uuid,
 	}, s.acmeTaskSteps(tc)...)
 }
 

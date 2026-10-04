@@ -182,11 +182,11 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	req.Id = id
+	req.Uuid = uuid
 	view, err := h.svc.Update(&req)
 	if err != nil {
 		response.ServerError(c, "更新实例失败："+err.Error())
@@ -207,11 +207,11 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	req := &database.DatabaseDelete{Id: id, ForceDelete: c.Query("force") == "true"}
+	req := &database.DatabaseDelete{Uuid: uuid, ForceDelete: c.Query("force") == "true"}
 	if err := h.svc.Delete(req); err != nil {
 		if errors.Is(err, dbservice.ErrNotFound) {
 			response.NotFound(c, "实例不存在")

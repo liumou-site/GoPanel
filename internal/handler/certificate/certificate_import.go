@@ -65,11 +65,11 @@ func (h *Handler) Import(c *gin.Context) {
 // @Failure 404 {object} response.Body "证书不存在"
 // @Router /certificate/{id}/export [get]
 func (h *Handler) Export(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	certPEM, keyPEM, err := h.svc.KeyPair(id)
+	certPEM, keyPEM, err := h.svc.KeyPair(uuid)
 	if err != nil {
 		response.NotFound(c, certError(err))
 		return

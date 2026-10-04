@@ -9,9 +9,9 @@ import (
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 )
 
-// loadByID 按主键读取证书
-func loadByID(id uint) (*certificatedata.Certificate, error) {
-	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{ID: &id})
+// loadByUuid 按全局标识读取证书
+func loadByUuid(uuid string) (*certificatedata.Certificate, error) {
+	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return nil, ErrNotFound

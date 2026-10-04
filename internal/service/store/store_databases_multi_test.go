@@ -129,7 +129,7 @@ func TestResolveStoreDatabasesRequiredMulti(t *testing.T) {
 		t.Fatal("required 多组均未关联应报错")
 	}
 	// 只提交第 0 组：第 1 组 required 未关联应报错（组下标匹配）
-	res, err := (&StoreService{}).resolveStoreDatabases(spec, []StoreApplyDatabase{{Index: 0, InstanceID: 1}})
+	res, err := (&StoreService{}).resolveStoreDatabases(spec, []StoreApplyDatabase{{Index: 0, InstanceUuid: "0192d3e4-0000-7000-8000-000000000001"}})
 	if err == nil {
 		t.Fatalf("第 1 组 required 未关联应报错，实际 %v", res)
 	}

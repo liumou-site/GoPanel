@@ -34,7 +34,7 @@ func TestCertificate(t *testing.T) {
 	if err := repo.Create(c); err != nil {
 		t.Fatalf("创建失败: %v", err)
 	}
-	got, err := repo.GetBy(&certificatedata.QueryRequest{ID: &c.Id})
+	got, err := repo.GetBy(&certificatedata.QueryRequest{Uuid: c.Uuid})
 	if err != nil || got.Name != "example.com" {
 		t.Fatalf("查询异常: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestCertificate(t *testing.T) {
 	if err != nil || len(all) != 1 {
 		t.Fatalf("ListAll 异常: len=%d err=%v", len(all), err)
 	}
-	if err := repo.Delete(c.Id); err != nil {
+	if err := repo.DeleteByUuid(c.Uuid); err != nil {
 		t.Fatalf("删除失败: %v", err)
 	}
 }

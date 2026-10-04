@@ -18,7 +18,7 @@ export default function MysqlTab() {
 
   const effective = useMemo(
     () =>
-      mysqlOptions.some((o) => o.name === selected) ? selected : undefined,
+      mysqlOptions.some((o) => o.uuid === selected) ? selected : undefined,
     [mysqlOptions, selected],
   );
 
@@ -32,7 +32,7 @@ export default function MysqlTab() {
           value={effective}
           onChange={setSelected}
           options={mysqlOptions.map((o) => ({
-            value: o.name,
+            value: o.uuid,
             label: `${o.name} (${o.address}:${o.port})`,
           }))}
         />
@@ -52,7 +52,12 @@ export default function MysqlTab() {
             {
               key: "dbs",
               label: "数据库",
-              children: <MysqlDBs instance={effective} />,
+              children: (
+                <MysqlDBs
+                  instance={effective}
+                  instanceName={selectedOption?.name ?? ""}
+                />
+              ),
             },
             {
               key: "users",

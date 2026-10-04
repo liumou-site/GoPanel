@@ -21,16 +21,16 @@ import (
 
 // StoreApplyDatabase 安装时提交的数据库关联信息
 type StoreApplyDatabase struct {
-	Index      int    `json:"index"`       // 声明组下标（[[databases]] 多组时区分关联条目；单组缺省 0）
-	InstanceID uint   `json:"instance_id"` // 数据库实例 ID（db_database.id）
-	Name       string `json:"name"`        // 数据库名（空则取应用声明的默认库名）
-	Username   string `json:"username"`    // 数据库用户名（空则随机生成）
-	Password   string `json:"password"`    // 数据库密码（空则随机生成）
+	Index        int    `json:"index"`         // 声明组下标（[[databases]] 多组时区分关联条目；单组缺省 0）
+	InstanceUuid string `json:"instance_uuid"` // 数据库实例 UUID
+	Name         string `json:"name"`          // 数据库名（空则取应用声明的默认库名）
+	Username     string `json:"username"`      // 数据库用户名（空则随机生成）
+	Password     string `json:"password"`      // 数据库密码（空则随机生成）
 }
 
 // StoreDatabaseLink 安装计划中展示的数据库关联概要（不回传密码，密码在 vars/.env 中）
 type StoreDatabaseLink struct {
-	InstanceID   uint   `json:"instance_id"`   // 实例 ID
+	InstanceUuid string `json:"instance_uuid"` // 实例 UUID
 	InstanceName string `json:"instance_name"` // 实例名称
 	Type         string `json:"type"`          // 实例类型（mysql / mariadb / postgresql / redis）
 	From         string `json:"from"`          // 实例来源（local / remote）
@@ -60,7 +60,7 @@ func (s *StoreService) resolveStoreDatabases(spec *StoreAppSpec, forms []StoreAp
 	for i, group := range spec.Databases {
 		var form *StoreApplyDatabase
 		for j := range forms {
-			if forms[j].Index == i && forms[j].InstanceID != 0 {
+			if forms[j].Index == i && forms[j].InstanceUuid != `` {
 				form = &forms[j]
 				break
 			}
@@ -81,14 +81,14 @@ func (s *StoreService) resolveStoreDatabases(spec *StoreAppSpec, forms []StoreAp
 
 // resolveOneStoreDatabase 解析单组关联：未选实例时按 required 语义处理。
 func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, index int, group *StoreDatabase, form *StoreApplyDatabase) (*storeDatabaseResolve, error) {
-	if form == nil || form.InstanceID == 0 {
+	if form == nil || form.InstanceUuid == `` {
 		if group.Required {
 			return nil, fmt.Errorf(`该应用需要关联数据库（%s），请选择「数据库管理」中的已有实例`,
 				strings.Join(group.Types, ` / `))
 		}
 		return nil, nil
 	}
-	instance, err := dbservice.Svc.GetByID(form.InstanceID)
+	instance, err := dbservice.Svc.GetByUuid(form.InstanceUuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return nil, fmt.Errorf(`数据库实例不存在或已被删除，请重新选择`)
@@ -111,7 +111,7 @@ func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, index int, gr
 		return &storeDatabaseResolve{
 			instance: instance,
 			link: &StoreDatabaseLink{
-				InstanceID:   instance.Id,
+				InstanceUuid: instance.Uuid,
 				InstanceName: instance.Name,
 				Type:         instance.Type,
 				From:         instance.From,
@@ -169,7 +169,7 @@ func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, index int, gr
 	}
 	host := storeInstanceHost(instance)
 	link := &StoreDatabaseLink{
-		InstanceID:   instance.Id,
+		InstanceUuid: instance.Uuid,
 		InstanceName: instance.Name,
 		Type:         instance.Type,
 		From:         instance.From,

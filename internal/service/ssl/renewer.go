@@ -118,7 +118,7 @@ func (r *Renewer) shouldRenew(m *certificatedata.Certificate, nodes []int) bool 
 	if m.AutoRenew != `on` {
 		return false
 	}
-	if m.DNSAccountId == 0 {
+	if m.DNSAccountUuid == `` {
 		return false
 	}
 	// 命中任一节点即视为到期窗口内（节点为到期前天数，取最大值即可）
@@ -150,14 +150,14 @@ func (r *Renewer) shouldRenew(m *certificatedata.Certificate, nodes []int) bool 
 func (r *Renewer) renewOne(m *certificatedata.Certificate) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), renewOnceTimeout)
 	defer cancel()
-	if _, err := r.service.RenewACME(ctx, m.Id, nil); err != nil {
+	if _, err := r.service.RenewACME(ctx, m.Uuid, nil); err != nil {
 		logger.Warn(`自动续签证书失败`,
-			zap.Uint(`id`, m.Id), zap.String(`name`, m.Name),
+			zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name),
 			zap.Int(`remaining_days`, m.ExpiringIn()), zap.String(`error`, err.Error()))
 		return false
 	}
 	logger.Info(`自动续签证书成功`,
-		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name))
+		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name))
 	return true
 }
 

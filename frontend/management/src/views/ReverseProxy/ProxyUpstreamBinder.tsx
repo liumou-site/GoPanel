@@ -22,18 +22,18 @@ export default function ProxyUpstreamBinder({
   value,
   onChange,
 }: ProxyUpstreamBinderProps) {
-  const [selectedIds, setSelectedIds] = useState<number[]>(
-    value.map((r) => r.upstream_id),
+  const [selectedUuids, setSelectedUuids] = useState<string[]>(
+    value.map((r) => r.upstream_uuid),
   );
 
-  const handleSelectChange = (ids: number[]) => {
-    setSelectedIds(ids);
-    const newRows: BindRow[] = ids.map((id) => {
-      const existing = value.find((r) => r.upstream_id === id);
-      const up = upstreamList.find((u) => u.id === id);
+  const handleSelectChange = (uuids: string[]) => {
+    setSelectedUuids(uuids);
+    const newRows: BindRow[] = uuids.map((uuid) => {
+      const existing = value.find((r) => r.upstream_uuid === uuid);
+      const up = upstreamList.find((u) => u.uuid === uuid);
       return (
         existing || {
-          upstream_id: id,
+          upstream_uuid: uuid,
           weight: up?.weight || 1,
           backup: "off",
           name: up?.name,
@@ -44,9 +44,9 @@ export default function ProxyUpstreamBinder({
     onChange(newRows);
   };
 
-  const updateRow = (id: number, field: keyof BindRow, val: unknown) => {
+  const updateRow = (uuid: string, field: keyof BindRow, val: unknown) => {
     onChange(
-      value.map((r) => (r.upstream_id === id ? { ...r, [field]: val } : r)),
+      value.map((r) => (r.upstream_uuid === uuid ? { ...r, [field]: val } : r)),
     );
   };
 
@@ -66,7 +66,7 @@ export default function ProxyUpstreamBinder({
           max={100}
           value={r.weight}
           size="small"
-          onChange={(v) => updateRow(r.upstream_id, "weight", v || 1)}
+          onChange={(v) => updateRow(r.upstream_uuid, "weight", v || 1)}
         />
       ),
     },
@@ -78,7 +78,7 @@ export default function ProxyUpstreamBinder({
           size="small"
           checked={r.backup === "on"}
           onChange={(checked) =>
-            updateRow(r.upstream_id, "backup", checked ? "on" : "off")
+            updateRow(r.upstream_uuid, "backup", checked ? "on" : "off")
           }
         />
       ),
@@ -95,22 +95,22 @@ export default function ProxyUpstreamBinder({
     >
       <Space style={{ marginBottom: 8 }}>
         <span style={{ fontWeight: 500 }}>上游绑定</span>
-        <Tag color="blue">{selectedIds.length} 个</Tag>
+        <Tag color="blue">{selectedUuids.length} 个</Tag>
       </Space>
       <Select
         mode="multiple"
         placeholder="从已启用的上游中选择"
-        value={selectedIds}
+        value={selectedUuids}
         onChange={handleSelectChange}
         options={upstreamList.map((u) => ({
-          value: u.id,
+          value: u.uuid,
           label: u.dial ? `${u.name} (${u.dial})` : u.name,
         }))}
         style={{ width: "100%", marginBottom: 12 }}
       />
       {value.length > 0 && (
         <Table<BindRow>
-          rowKey="upstream_id"
+          rowKey="upstream_uuid"
           columns={columns}
           dataSource={value}
           pagination={false}

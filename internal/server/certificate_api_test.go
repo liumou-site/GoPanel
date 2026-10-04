@@ -39,7 +39,7 @@ func TestCertificateAPI(t *testing.T) {
 	s := server.New(&config.Config{Server: config.Server{Port: 0}, DB: config.DB{Type: "sqlite"}, Sys: config.Sys{Env: "test"}})
 	cookie := proxyLogin(t, s.Engine)
 
-	var certID uint
+	var certID string
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "cert1", "domains": []string{"panel.example.com"}, "key_type": "2048",
@@ -50,12 +50,12 @@ func TestCertificateAPI(t *testing.T) {
 		}
 		var r struct {
 			Data struct {
-				Id   uint   `json:"id"`
+				Uuid string `json:"uuid"`
 				Name string `json:"name"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		certID = r.Data.Id
+		certID = r.Data.Uuid
 		if r.Data.Name != "cert1" {
 			t.Fatalf("证书名称不符: %+v", r.Data)
 		}
@@ -96,11 +96,11 @@ func TestCertificateAPI(t *testing.T) {
 	}
 
 	// 引用校验：建代理引用该证书 → 删除证书应 400
-	var proxyID uint
+	var proxyID string
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "pxc", "domain": "panel.example.com", "listen_port": 9090,
-			"ssl_enabled": "on", "ssl_cert_id": certID,
+			"ssl_enabled": "on", "ssl_cert_uuid": certID,
 		})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
@@ -108,13 +108,13 @@ func TestCertificateAPI(t *testing.T) {
 		}
 		var r struct {
 			Data struct {
-				Id uint `json:"id"`
+				Uuid string `json:"uuid"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		proxyID = r.Data.Id
+		proxyID = r.Data.Uuid
 
-		rec = proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/certificate/" + itoa(int(certID)), cookie: cookie, body: nil})
+		rec = proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/certificate/" + certID, cookie: cookie, body: nil})
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("被引用删除应 400，实际 %d: %s", rec.Code, rec.Body.String())
 		}
@@ -125,7 +125,7 @@ func TestCertificateAPI(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{
 			"name": "cert1b", "domains": []string{"panel.example.com", "www.example.com"},
 		})
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: "/api/certificate/" + itoa(int(certID)), cookie: cookie, body: body})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: "/api/certificate/" + certID, cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("更新应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
@@ -133,7 +133,7 @@ func TestCertificateAPI(t *testing.T) {
 
 	// 续期
 	{
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/certificate/" + itoa(int(certID)) + "/renew", cookie: cookie, body: nil})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/certificate/" + certID + "/renew", cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("续期应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
@@ -141,11 +141,11 @@ func TestCertificateAPI(t *testing.T) {
 
 	// 先删代理再删证书
 	{
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/proxy/" + itoa(int(proxyID)), cookie: cookie, body: nil})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/proxy/" + proxyID, cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("删代理应 200，实际 %d", rec.Code)
 		}
-		rec = proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/certificate/" + itoa(int(certID)), cookie: cookie, body: nil})
+		rec = proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/certificate/" + certID, cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("删证书应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
@@ -164,7 +164,7 @@ func TestCertificateAPI(t *testing.T) {
 
 	// 证书下载（删除后 404）
 	{
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: "/api/certificate/" + itoa(int(certID)) + "/download", cookie: cookie, body: nil})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: "/api/certificate/" + certID + "/download", cookie: cookie, body: nil})
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("已删除证书下载应 404，实际 %d", rec.Code)
 		}

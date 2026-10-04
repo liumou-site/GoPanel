@@ -43,13 +43,13 @@ func (r *Repo) Update(m *certificatedata.Certificate) error {
 	return dbx.Save(m).Error
 }
 
-// Delete 按主键删除证书。
-func (r *Repo) Delete(id uint) error {
+// DeleteByUuid 按全局标识删除证书。
+func (r *Repo) DeleteByUuid(uuid string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Where(`id = ?`, id).Delete(&certificatedata.Certificate{}).Error
+	return dbx.Where(`uuid = ?`, uuid).Delete(&certificatedata.Certificate{}).Error
 }
 
 // GetBy 按查询条件取单条证书；未找到返回 berrors.ErrNotFound。
@@ -131,6 +131,9 @@ func buildCertificateQuery(db *gorm.DB, query *certificatedata.QueryRequest) *go
 	tx := db.Model(&certificatedata.Certificate{})
 	if query == nil {
 		return tx
+	}
+	if query.Uuid != `` {
+		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)

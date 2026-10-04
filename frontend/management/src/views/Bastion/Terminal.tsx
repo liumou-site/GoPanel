@@ -15,7 +15,7 @@ import "./terminal.css";
 type TerminalState = "connecting" | "connected" | "closed" | "error";
 
 export default function BastionTerminal() {
-  const { id } = useParams<{ id: string }>();
+  const { uuid } = useParams<{ uuid: string }>();
   const [searchParams] = useSearchParams();
   const ticket = searchParams.get("ticket") || "";
   const name = searchParams.get("name") || "";
@@ -25,7 +25,7 @@ export default function BastionTerminal() {
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!ticket || !id || !container) {
+    if (!ticket || !uuid || !container) {
       setState("error");
       setErrorMsg(
         ticket
@@ -126,10 +126,10 @@ export default function BastionTerminal() {
       term.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, ticket]);
+  }, [uuid, ticket]);
   // state 仅用于渲染，不参与连接生命周期
 
-  const title = name ? `${name}（SSH 终端）` : `SSH 终端 #${id ?? ""}`;
+  const title = name ? `${name}（SSH 终端）` : `SSH 终端 #${uuid ?? ""}`;
 
   return (
     <div className="bastion-terminal-page">

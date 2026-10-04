@@ -24,16 +24,16 @@ export interface BastionHostFormData {
   private_key?: string;
   /** 上行参数：私钥口令，可选 */
   passphrase?: string;
-  /** 上行参数：分组名，可选 */
-  group?: string;
+  /** 上行参数：所属分组 UUID，可选 */
+  group_uuid?: string;
   /** 上行参数：备注，可选 */
   remark?: string;
 }
 
-/** 表单连通性检测入参（保存前实测；编辑时携带 id 表示可回退托管凭据） */
+/** 表单连通性检测入参（保存前实测；编辑时携带 uuid 表示可回退托管凭据） */
 export interface BastionHostFormCheckPayload extends BastionHostFormData {
-  /** 上行参数：主机ID（编辑时携带），可选 */
-  id?: number;
+  /** 上行参数：主机 UUID（编辑时携带），可选 */
+  uuid?: string;
 }
 
 /** 发起连接时临时输入的凭据（主机未托管凭据时必填，不落库） */
@@ -54,8 +54,8 @@ export interface BastionImportOptions {
   format?: BastionImportFormat;
   /** 上行参数：分组归属策略，可选 */
   group_mode?: BastionImportGroupMode;
-  /** 上行参数：导入后统一分组名，可选 */
-  group?: string;
+  /** 上行参数：导入后统一归入的分组 UUID，可选 */
+  group_uuid?: string;
   /** 上行参数：统一登录用户名，可选 */
   username?: string;
   /** 上行参数：统一认证方式，可选（空串=自动） */
@@ -79,7 +79,7 @@ export interface BastionExportOptions {
   /** 与列表筛选一致：名称/地址/用户关键字 */
   keyword?: string;
   /** 上行参数：按分组筛选，可选 */
-  group?: string;
+  group_uuid?: string;
   /** 上行参数：按状态筛选，可选 */
   status?: string;
   /** 是否导出密码明文（需安全码） */

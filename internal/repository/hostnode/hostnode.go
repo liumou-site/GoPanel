@@ -55,7 +55,7 @@ func (r *Repo) UpdateStatus(p *hostnodedata.StatusUpdate) error {
 	if err != nil {
 		return err
 	}
-	return dbx.Model(&hostnodedata.HostNode{}).Where(`id = ?`, p.ID).Updates(map[string]interface{}{
+	return dbx.Model(&hostnodedata.HostNode{}).Where(`uuid = ?`, p.Uuid).Updates(map[string]interface{}{
 		`status`:        p.Status,
 		`version`:       p.Version,
 		`os`:            p.OS,
@@ -127,8 +127,8 @@ func buildHostNodeQuery(db *gorm.DB, query *hostnodedata.QueryRequest) *gorm.DB 
 	if query == nil {
 		return tx
 	}
-	if query.ID != nil {
-		tx = tx.Where(`id = ?`, *query.ID)
+	if query.Uuid != nil && *query.Uuid != `` {
+		tx = tx.Where(`uuid = ?`, *query.Uuid)
 	}
 	if query.Name != nil && *query.Name != `` {
 		tx = tx.Where(`name = ?`, *query.Name)

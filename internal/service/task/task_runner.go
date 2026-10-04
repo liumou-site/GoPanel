@@ -35,10 +35,10 @@ type Step struct {
 
 // StartOptions 任务创建参数
 type StartOptions struct {
-	Type       string // 分组（taskdata.TypeApp 等）
-	Operate    string // 操作（taskdata.OperateInstall 等）
-	Name       string // 显示名，如「安装 [nginx]」
-	ResourceId uint   // 关联资源 ID（防重入粒度，0 表示不防重入）
+	Type         string // 分组（taskdata.TypeApp 等）
+	Operate      string // 操作（taskdata.OperateInstall 等）
+	Name         string // 显示名，如「安装 [nginx]」
+	ResourceUuid string // 关联资源 UUID（防重入粒度，空表示不防重入）
 }
 
 // Runner 任务执行器
@@ -63,7 +63,7 @@ type taskRepoInterface interface {
 	List(query *taskdata.QueryRequest) ([]*taskdata.Task, int64, error)
 	Delete(id string) error
 	CountRunning() (int64, error)
-	HasRunningByResource(typ string, resourceID uint) (bool, error)
+	HasRunningByResource(typ string, resourceUuid string) (bool, error)
 	MarkRunningFailed(reason string) (int64, error)
 }
 
@@ -76,12 +76,12 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 	id := uuid.NewString()
 	r := &Runner{
 		data: taskdata.Task{
-			Id:         id,
-			Type:       opt.Type,
-			Operate:    opt.Operate,
-			ResourceId: opt.ResourceId,
-			Name:       opt.Name,
-			Status:     taskdata.StatusRunning,
+			Id:           id,
+			Type:         opt.Type,
+			Operate:      opt.Operate,
+			ResourceUuid: opt.ResourceUuid,
+			Name:         opt.Name,
+			Status:       taskdata.StatusRunning,
 		},
 		steps:  steps,
 		ctx:    ctx,

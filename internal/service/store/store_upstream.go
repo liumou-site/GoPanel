@@ -46,7 +46,10 @@ func (s *StoreService) ensureAppUpstreams(ident string, ports []StoreApplyPort, 
 			continue
 		}
 		name := fmt.Sprintf(`%s-%s`, ident, hostPort)
-		nodeId, nodeCreated, err := svc.EnsureNode(name, `127.0.0.1`, port, ident, `商店应用自动创建（端口 `+hostPort+`）`, `enabled`)
+		nodeUuid, nodeCreated, err := svc.EnsureNode(&upstreamdata.EnsureNodeParams{
+			Name: name, Address: `127.0.0.1`, Port: port, AppIdent: ident,
+			Remark: `商店应用自动创建（端口 ` + hostPort + `）`, Status: `enabled`,
+		})
 		if err != nil {
 			line := fmt.Sprintf(`后端节点 %s 创建失败：%v`, name, err)
 			logs = append(logs, line)
@@ -77,8 +80,8 @@ func (s *StoreService) ensureAppUpstreams(ident string, ports []StoreApplyPort, 
 			Remark:   `商店应用自动创建（端口 ` + hostPort + `）`,
 			AppIdent: ident,
 			Bindings: []upstreamdata.NodeBindInput{{
-				NodeId: nodeId,
-				Weight: 1,
+				NodeUuid: nodeUuid,
+				Weight:   1,
 			}},
 		})
 		if err != nil {
@@ -90,7 +93,7 @@ func (s *StoreService) ensureAppUpstreams(ident string, ports []StoreApplyPort, 
 		}
 		logs = append(logs, fmt.Sprintf(`已创建上游 %s 并绑定后端节点（127.0.0.1:%s），反向代理可直接绑定该上游`, name, hostPort))
 		logger.Info(`商店应用端口已自动创建节点与上游资产`,
-			zap.String(`ident`, ident), zap.String(`name`, name), zap.Int(`port`, port), zap.Uint(`node_id`, nodeId))
+			zap.String(`ident`, ident), zap.String(`name`, name), zap.Int(`port`, port), zap.String(`node_uuid`, nodeUuid))
 	}
 	return logs
 }

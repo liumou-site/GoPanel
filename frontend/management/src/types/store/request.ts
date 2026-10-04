@@ -17,8 +17,8 @@ export interface StoreRepoFormData {
 export interface StoreApplyDatabaseInput {
   /** 声明组下标（[[databases]] 多组时区分条目；单组缺省 0） */
   index: number;
-  /** 数据库实例 ID（db_database.id） */
-  instance_id: number;
+  /** 数据库实例 UUID（db_database.uuid） */
+  instance_uuid: string;
   /** 数据库名（空串时后端取应用声明的默认库名） */
   name: string;
   /** 数据库用户名（空串时后端随机生成） */

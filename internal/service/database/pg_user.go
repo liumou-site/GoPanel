@@ -6,8 +6,8 @@ import (
 )
 
 // ListPgUsers 列出实例内全部用户。
-func (s *Service) ListPgUsers(databaseName string) ([]*database.PostgresqlUserView, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) ListPgUsers(instanceUuid string) ([]*database.PostgresqlUserView, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -19,7 +19,7 @@ func (s *Service) ListPgUsers(databaseName string) ([]*database.PostgresqlUserVi
 	if err != nil {
 		return nil, err
 	}
-	metas, err := s.user.List(item.Type, item.Name, ``)
+	metas, err := s.user.List(item.Type, item.Uuid, ``)
 	if err != nil {
 		return nil, err
 	}
@@ -31,6 +31,7 @@ func (s *Service) ListPgUsers(databaseName string) ([]*database.PostgresqlUserVi
 	for _, u := range users {
 		view := &database.PostgresqlUserView{Username: u.Username, SuperUser: u.SuperUser}
 		if meta, ok := metaMap[u.Username]; ok {
+			view.Uuid = meta.Uuid
 			view.Description = meta.Description
 		}
 		views = append(views, view)
@@ -39,8 +40,8 @@ func (s *Service) ListPgUsers(databaseName string) ([]*database.PostgresqlUserVi
 }
 
 // CreatePgUser 创建 PostgreSQL 用户。
-func (s *Service) CreatePgUser(databaseName, username, password string, superUser bool) error {
-	item, err := s.Get(databaseName)
+func (s *Service) CreatePgUser(req *database.PostgresqlUserCreate) error {
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -48,25 +49,29 @@ func (s *Service) CreatePgUser(databaseName, username, password string, superUse
 	if err != nil {
 		return err
 	}
-	if err := executor.CreateUserOnly(username, password); err != nil {
+	if err := executor.CreateUserOnly(req.Username, req.Password); err != nil {
 		return err
 	}
-	if superUser {
-		if err := executor.ChangePrivileges(username, true); err != nil {
+	if req.SuperUser {
+		if err := executor.ChangePrivileges(req.Username, true); err != nil {
 			return err
 		}
 	}
-	enc, _ := encryptValue(password)
+	enc, _ := encryptValue(req.Password)
 	user := &database.DatabaseUser{
-		Type: item.Type, Database: item.Name, Username: username,
+		Type: item.Type, InstanceUuid: item.Uuid, Username: req.Username,
 		Host: `localhost`, Password: enc,
 	}
 	return s.user.Save(user)
 }
 
 // ChangePgUserPassword 修改 PostgreSQL 用户密码。
-func (s *Service) ChangePgUserPassword(databaseName, username, password string) error {
-	item, err := s.Get(databaseName)
+func (s *Service) ChangePgUserPassword(req *database.PostgresqlUserPassword) error {
+	meta, err := s.user.GetByUuid(req.UserUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	item, err := s.GetByUuid(meta.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -74,23 +79,20 @@ func (s *Service) ChangePgUserPassword(databaseName, username, password string) 
 	if err != nil {
 		return err
 	}
-	if err := executor.ChangePassword(username, password); err != nil {
+	if err := executor.ChangePassword(meta.Username, req.Password); err != nil {
 		return err
 	}
-	enc, _ := encryptValue(password)
-	if meta, err := s.user.GetBy(item.Type, item.Name, username, `localhost`); err == nil {
-		return s.user.UpdatePassword(meta.Id, enc, ``)
-	}
-	user := &database.DatabaseUser{
-		Type: item.Type, Database: item.Name, Username: username,
-		Host: `localhost`, Password: enc,
-	}
-	return s.user.Save(user)
+	enc, _ := encryptValue(req.Password)
+	return s.user.UpdatePassword(meta.Uuid, enc, ``)
 }
 
 // ChangePgUserPrivileges 变更 PostgreSQL 用户超级权限。
 func (s *Service) ChangePgUserPrivileges(req *database.PostgresqlPrivileges) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	meta, err := s.user.GetByUuid(req.UserUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -98,19 +100,19 @@ func (s *Service) ChangePgUserPrivileges(req *database.PostgresqlPrivileges) err
 	if err != nil {
 		return err
 	}
-	if err := executor.ChangePrivileges(req.Username, req.SuperUser); err != nil {
+	if err := executor.ChangePrivileges(meta.Username, req.SuperUser); err != nil {
 		return err
 	}
-	if meta, err := s.user.GetBy(item.Type, item.Name, req.Username, `localhost`); err == nil {
-		meta.Description = req.Description
-		return s.user.UpdatePassword(meta.Id, meta.Password, req.Description)
-	}
-	return nil
+	return s.user.UpdatePassword(meta.Uuid, meta.Password, req.Description)
 }
 
 // DeletePgUser 删除 PostgreSQL 用户。
-func (s *Service) DeletePgUser(databaseName, username string) error {
-	item, err := s.Get(databaseName)
+func (s *Service) DeletePgUser(req *database.PostgresqlUserDelete) error {
+	meta, err := s.user.GetByUuid(req.UserUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	item, err := s.GetByUuid(meta.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -118,11 +120,11 @@ func (s *Service) DeletePgUser(databaseName, username string) error {
 	if err != nil {
 		return err
 	}
-	if err := executor.DropUser(username); err != nil {
+	if err := executor.DropUser(meta.Username); err != nil {
 		return err
 	}
-	if meta, err := s.user.GetBy(item.Type, item.Name, username, `localhost`); err == nil {
-		_ = s.user.Delete(meta.Id)
+	if err := s.user.Delete(meta.Uuid); err != nil {
+		return err
 	}
-	return nil
+	return s.grant.DeleteByUser(item.Type, item.Uuid, meta.Uuid)
 }

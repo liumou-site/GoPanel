@@ -58,13 +58,13 @@ export function useInstallDatabase(
           continue;
         }
         if (
-          parsed.field === "instance_id" &&
+          parsed.field === "instance_uuid" &&
           (group.required ||
             raw[dbFieldKey(parsed.index, "use_external")] === "true")
         ) {
           databases.push({
             index: parsed.index,
-            instance_id: Number(value),
+            instance_uuid: value,
             name: raw[dbFieldKey(parsed.index, "name")] ?? "",
             username: raw[dbFieldKey(parsed.index, "username")] ?? "",
             password: raw[dbFieldKey(parsed.index, "password")] ?? "",

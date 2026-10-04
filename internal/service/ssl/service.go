@@ -1,6 +1,6 @@
 // service.go 证书服务：列表 / 详情 / 自签签发 / 续期 / 删除 / 私有 CA 导出。
 //
-// 证书与站点解耦：站点通过 ssl_cert_id 引用证书，删除证书前会检查引用，
+// 证书与站点解耦：站点通过 ssl_cert_uuid 引用证书，删除证书前会检查引用，
 // 被引用的证书不允许直接删除，避免站点渲染出「引用了不存在的证书」。
 package ssl
 
@@ -31,17 +31,17 @@ func NewService() *Service { return &Service{} }
 
 // Input 证书提交入参
 type Input struct {
-	Name         string   `json:"name"`           // 证书名称
-	Domains      []string `json:"domains"`        // 域名列表
-	KeyType      string   `json:"key_type"`       // 密钥类型（RSA / ECDSA）
-	Source       string   `json:"source"`         // 证书来源：手工导入 / 私有 CA / ACME
-	AutoRenew    string   `json:"auto_renew"`     // 自动续签开关：on / off
-	ExpireYears  int      `json:"expire_years"`   // 自签证书有效期（年）
-	Remark       string   `json:"remark"`         // 备注
-	CA           string   `json:"ca"`             // 使用的 CA 标识（如 zeroSSL / buypass）
-	CAEndpoint   string   `json:"ca_endpoint"`    // CA API 端点
-	DNSAccountId uint     `json:"dns_account_id"` // DNS 解析账号 ID（ACME 验证用）
-	ACMEEmail    string   `json:"acme_email"`     // ACME 注册邮箱
+	Name           string   `json:"name"`             // 证书名称
+	Domains        []string `json:"domains"`          // 域名列表
+	KeyType        string   `json:"key_type"`         // 密钥类型（RSA / ECDSA）
+	Source         string   `json:"source"`           // 证书来源：手工导入 / 私有 CA / ACME
+	AutoRenew      string   `json:"auto_renew"`       // 自动续签开关：on / off
+	ExpireYears    int      `json:"expire_years"`     // 自签证书有效期（年）
+	Remark         string   `json:"remark"`           // 备注
+	CA             string   `json:"ca"`               // 使用的 CA 标识（如 zeroSSL / buypass）
+	CAEndpoint     string   `json:"ca_endpoint"`      // CA API 端点
+	DNSAccountUuid string   `json:"dns_account_uuid"` // DNS 解析账号 UUID（ACME 验证用）
+	ACMEEmail      string   `json:"acme_email"`       // ACME 注册邮箱
 }
 
 // StatusView 证书概览
@@ -78,6 +78,7 @@ func NewView(m *certificatedata.Certificate) *certificatedata.SSLCertView {
 	}
 	return &certificatedata.SSLCertView{
 		Id:             m.Id,
+		Uuid:           m.Uuid,
 		Name:           m.Name,
 		Domains:        m.DomainList(),
 		Source:         m.Source,
@@ -98,11 +99,11 @@ func NewView(m *certificatedata.Certificate) *certificatedata.SSLCertView {
 		CA:             m.CA,
 		CAName:         certificatedata.CAName(m.CA),
 		CAEndpoint:     m.CAEndpoint,
-		DNSAccountId:   m.DNSAccountId,
+		DNSAccountUuid: m.DNSAccountUuid,
 		ACMEEmail:      m.ACMEEmail,
 		LastRenewed:    m.LastRenewed,
 		LastError:      m.LastError,
-		AutoRenewable:  m.Source == certificatedata.CertSourceACME && m.AutoRenew == `on` && m.DNSAccountId > 0,
+		AutoRenewable:  m.Source == certificatedata.CertSourceACME && m.AutoRenew == `on` && m.DNSAccountUuid != ``,
 		RenewNodeLabel: RenewNodeLabel(),
 	}
 }

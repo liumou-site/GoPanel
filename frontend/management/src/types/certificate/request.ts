@@ -15,8 +15,8 @@ export interface CertificateFormData {
   ca?: string;
   /** 上行参数：自定义 ACME CA 目录地址，可选 */
   ca_endpoint?: string;
-  /** 上行参数：DNS-01 验证所用云 DNS 账号ID，可选 */
-  dns_account_id?: number;
+  /** 上行参数：DNS-01 验证所用云 DNS 账号UUID，可选 */
+  dns_account_uuid?: string;
   /** 上行参数：ACME 账号邮箱，可选 */
   acme_email?: string;
 }

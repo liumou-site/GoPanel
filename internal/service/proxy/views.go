@@ -13,37 +13,36 @@ func (s *Service) UpstreamViews(binds []*proxydata.UpstreamBind) ([]*proxydata.U
 	if len(binds) == 0 {
 		return items, nil
 	}
-	ids := make([]uint, 0, len(binds))
+	uuids := make([]string, 0, len(binds))
 	for _, b := range binds {
-		ids = append(ids, b.UpstreamId)
+		uuids = append(uuids, b.UpstreamUuid)
 	}
-	updated, _, err := s.up.List(&upstreamdata.QueryRequest{IDs: ids, Size: -1})
+	updated, _, err := s.up.List(&upstreamdata.QueryRequest{Uuids: uuids, Size: -1})
 	if err != nil {
 		return nil, err
 	}
-	upstreams := map[uint]*upstreamdata.Upstream{}
+	upstreams := map[string]*upstreamdata.Upstream{}
 	for _, up := range updated {
-		upstreams[up.Id] = up
+		upstreams[up.Uuid] = up
 	}
-	details, err := s.upsvc.DialDetails(ids)
+	details, err := s.upsvc.DialDetails(uuids)
 	if err != nil {
 		return nil, err
 	}
 	for _, b := range binds {
-		up, ok := upstreams[b.UpstreamId]
+		up, ok := upstreams[b.UpstreamUuid]
 		if !ok {
 			continue // 上游已被删除：跳过孤儿绑定
 		}
 		item := &proxydata.UpstreamItem{
-			Id:       up.Id,
+			Uuid:     up.Uuid,
 			Name:     up.Name,
 			Protocol: up.Protocol,
 			Online:   up.Online,
 			Weight:   b.Weight,
 			Backup:   b.Backup,
-			BindId:   b.Id,
 		}
-		if detail := details[b.UpstreamId]; detail != nil {
+		if detail := details[b.UpstreamUuid]; detail != nil {
 			item.Dial = util.JoinDials(detail.Dials)
 		}
 		items = append(items, item)

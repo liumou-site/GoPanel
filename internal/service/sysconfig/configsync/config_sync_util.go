@@ -12,25 +12,25 @@ import (
 )
 
 // proxyDials 取代理绑定上游的 dial 汇总（统一出口，无兼容回退分支）
-func (s *ConfigSyncService) proxyDials(proxyId uint) ([]string, error) {
-	binds, err := proxyrepo.NewBind().ListByProxy(proxyId)
+func (s *ConfigSyncService) proxyDials(proxyUuid string) ([]string, error) {
+	binds, err := proxyrepo.NewBind().ListByProxy(proxyUuid)
 	if err != nil {
 		return nil, err
 	}
 	if len(binds) == 0 {
 		return []string{}, nil
 	}
-	ids := make([]uint, 0, len(binds))
+	uuids := make([]string, 0, len(binds))
 	for _, b := range binds {
-		ids = append(ids, b.UpstreamId)
+		uuids = append(uuids, b.UpstreamUuid)
 	}
-	dialMap, err := upsvc.New().DialDetails(ids)
+	dialMap, err := upsvc.New().DialDetails(uuids)
 	if err != nil {
 		return nil, err
 	}
 	dials := []string{}
 	for _, b := range binds {
-		if detail, ok := dialMap[b.UpstreamId]; ok {
+		if detail, ok := dialMap[b.UpstreamUuid]; ok {
 			dials = append(dials, detail.Dials...)
 		}
 	}

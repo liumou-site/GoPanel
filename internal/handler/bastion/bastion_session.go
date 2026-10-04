@@ -55,9 +55,8 @@ func (h *Handler) SessionIndex(c *gin.Context) {
 		Page:     atoi(c, `page`),
 		Size:     atoi(c, `size`),
 	}
-	if hostID := atoi(c, `host_id`); hostID > 0 {
-		id := uint(hostID)
-		req.HostId = &id
+	if hostUuid := strings.TrimSpace(c.Query(`host_uuid`)); hostUuid != `` {
+		req.HostUuid = hostUuid
 	}
 	req.Normalize()
 	rows, total, err := bastion.BastionSessionList(req)

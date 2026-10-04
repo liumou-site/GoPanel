@@ -9,7 +9,13 @@ import type { MysqlDBView } from "@/types/database/response_engines";
 import BackupPanel from "./BackupPanel";
 import MysqlDBCreateModal from "./MysqlDBCreateModal";
 
-export default function MysqlDBs({ instance }: { instance: string }) {
+export default function MysqlDBs({
+  instance,
+  instanceName,
+}: {
+  instance: string;
+  instanceName: string;
+}) {
   const [rows, setRows] = useState<MysqlDBView[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -24,7 +30,7 @@ export default function MysqlDBs({ instance }: { instance: string }) {
     setLoading(true);
     try {
       const data = await listMysqlDBs({
-        database: instance,
+        instance_uuid: instance,
         keyword,
         page,
         size,
@@ -50,8 +56,8 @@ export default function MysqlDBs({ instance }: { instance: string }) {
   const del = async (r: MysqlDBView) => {
     try {
       await deleteMysqlDB({
-        id: r.id,
-        database: instance,
+        uuid: r.uuid,
+        instance_uuid: instance,
         name: r.name,
         force_delete: true,
       });
@@ -116,7 +122,7 @@ export default function MysqlDBs({ instance }: { instance: string }) {
         <Button icon={<ReloadOutlined />} onClick={load}>
           刷新
         </Button>
-        <BackupPanel type="mysql" instance={instance} />
+        <BackupPanel type="mysql" uuid={instance} instanceName={instanceName} />
         <Button
           type="primary"
           icon={<PlusOutlined />}
@@ -126,7 +132,7 @@ export default function MysqlDBs({ instance }: { instance: string }) {
         </Button>
       </Space>
       <Table
-        rowKey="id"
+        rowKey="uuid"
         loading={loading}
         columns={columns}
         dataSource={rows}

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"strconv"
 	"testing"
 
 	"cnb.cool/liumou.site/GoPanel/internal/config"
@@ -47,7 +46,7 @@ func TestHostNodeAPI(t *testing.T) {
 	}))
 	t.Cleanup(agent.Close)
 
-	var nodeID uint
+	var nodeID string
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "node1", "address": agent.URL, "token": "tok-1",
@@ -58,11 +57,11 @@ func TestHostNodeAPI(t *testing.T) {
 		}
 		var r struct {
 			Data struct {
-				Id uint `json:"id"`
+				Uuid string `json:"uuid"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		nodeID = r.Data.Id
+		nodeID = r.Data.Uuid
 	}
 
 	// 重名冲突
@@ -95,7 +94,7 @@ func TestHostNodeAPI(t *testing.T) {
 
 	// 探测：应在线并回写版本
 	{
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode/" + itoa(int(nodeID)) + "/check", cookie: cookie, body: nil})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode/" + nodeID + "/check", cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("探测应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
@@ -113,12 +112,12 @@ func TestHostNodeAPI(t *testing.T) {
 	// 更新：令牌留空应保留原令牌
 	{
 		body, _ := json.Marshal(map[string]any{"name": "node1b", "address": agent.URL})
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: "/api/hostnode/" + itoa(int(nodeID)), cookie: cookie, body: body})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: "/api/hostnode/" + nodeID, cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("更新应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
 		// 更新后用原令牌探测仍应 online（证明令牌保留）
-		rec2 := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode/" + itoa(int(nodeID)) + "/check", cookie: cookie, body: nil})
+		rec2 := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode/" + nodeID + "/check", cookie: cookie, body: nil})
 		if rec2.Code != http.StatusOK {
 			t.Fatalf("更新后探测应 200，实际 %d", rec2.Code)
 		}
@@ -126,11 +125,9 @@ func TestHostNodeAPI(t *testing.T) {
 
 	// 删除
 	{
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/hostnode/" + itoa(int(nodeID)), cookie: cookie, body: nil})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: "/api/hostnode/" + nodeID, cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("删除应 200，实际 %d", rec.Code)
 		}
 	}
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }

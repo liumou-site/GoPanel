@@ -45,7 +45,7 @@ export default function CertificateAcmeFields({
       )}
       <Form.Item
         label="云平台 DNS 账号"
-        name="dns_account_id"
+        name="dns_account_uuid"
         rules={[{ required: true, message: "请选择 DNS-01 验证使用的账号" }]}
         tooltip="用该账号自动写入 _acme-challenge TXT 记录完成域名所有权验证"
       >
@@ -53,7 +53,7 @@ export default function CertificateAcmeFields({
           getPopupContainer={() => document.body}
           placeholder="选择已在 DNS 页配置的云平台账号"
           options={accounts.map((a) => ({
-            value: a.id,
+            value: a.uuid,
             label: `${a.name}（${a.provider_name}）`,
           }))}
           notFoundContent="暂无 DNS 账号，请先到 DNS 页配置"

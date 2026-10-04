@@ -5,6 +5,8 @@ package database
 type QueryRequest struct {
 	// Id 精确主键（内部查询用）
 	Id uint `json:"id" form:"id"`
+	// Uuid 精确全局标识（关联/外部查询用）
+	Uuid string `json:"uuid" form:"uuid"`
 	// Page 页码（从 1 起）
 	Page int `json:"page" form:"page"`
 	// Size 每页条数
@@ -27,16 +29,16 @@ type MysqlQueryRequest struct {
 	Size int `json:"size" form:"size"`
 	// Keyword 库名模糊关键字
 	Keyword string `json:"keyword" form:"keyword"`
-	// Database 所属 MySQL 实例名称（必填）
-	Database string `json:"database" form:"database"`
+	// InstanceUuid 所属实例UUID（必填）
+	InstanceUuid string `json:"instance_uuid" form:"instance_uuid"`
 }
 
 // UserQueryRequest 数据库账号查询条件。
 type UserQueryRequest struct {
 	// Type 数据库类型
 	Type string `json:"type"`
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Keyword 用户名/主机模糊关键字
 	Keyword string `json:"keyword"`
 }
@@ -49,8 +51,8 @@ type PgQueryRequest struct {
 	Size int `json:"size" form:"size"`
 	// Keyword 库名模糊关键字
 	Keyword string `json:"keyword" form:"keyword"`
-	// Database 所属 PostgreSQL 实例名称（必填）
-	Database string `json:"database" form:"database"`
+	// InstanceUuid 所属 PostgreSQL 实例UUID（必填）
+	InstanceUuid string `json:"instance_uuid" form:"instance_uuid"`
 }
 
 // MongoQueryRequest MongoDB 数据库记录分页查询条件。
@@ -61,6 +63,22 @@ type MongoQueryRequest struct {
 	Size int `json:"size" form:"size"`
 	// Keyword 库名模糊关键字
 	Keyword string `json:"keyword" form:"keyword"`
-	// Database 所属 MongoDB 实例名称（必填）
-	Database string `json:"database" form:"database"`
+	// InstanceUuid 所属 MongoDB 实例UUID（必填）
+	InstanceUuid string `json:"instance_uuid" form:"instance_uuid"`
+}
+
+// EnsureUserParams ensureUserRecord 幂等 upsert 账号记录所需的内部参数。
+type EnsureUserParams struct {
+	// Type 数据库类型
+	Type string
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string
+	// Username 账号名
+	Username string
+	// Host 主机（PostgreSQL 无主机维度时固定 localhost）
+	Host string
+	// PasswordEnc 加密后的密码
+	PasswordEnc string
+	// Description 描述
+	Description string
 }

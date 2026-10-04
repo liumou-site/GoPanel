@@ -4,6 +4,7 @@ package certificate
 // QueryRequest 证书列表查询参数
 type QueryRequest struct {
 	ID      *uint   `json:"id" form:"id"`           // ID
+	Uuid    string  `json:"uuid" form:"uuid"`       // 全局标识
 	Name    *string `json:"name" form:"name"`       // 名称
 	Source  *string `json:"source" form:"source"`   // 来源
 	Keyword string  `json:"keyword" form:"keyword"` // 名称 / 域名 模糊匹配

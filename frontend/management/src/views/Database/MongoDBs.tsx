@@ -26,7 +26,13 @@ import BackupPanel from "./BackupPanel";
 
 const PERMISSIONS = ["dbOwner", "readWrite", "read", "userAdmin"];
 
-export default function MongoDBs({ instance }: { instance: string }) {
+export default function MongoDBs({
+  instance,
+  instanceName,
+}: {
+  instance: string;
+  instanceName: string;
+}) {
   const [rows, setRows] = useState<MongodbDBView[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -47,7 +53,7 @@ export default function MongoDBs({ instance }: { instance: string }) {
     setLoading(true);
     try {
       const data = await listMongoDBs({
-        database: instance,
+        instance_uuid: instance,
         keyword,
         page,
         size,
@@ -79,7 +85,7 @@ export default function MongoDBs({ instance }: { instance: string }) {
     try {
       const v = await form.validateFields();
       setSaving(true);
-      await createMongoDB({ ...v, database: instance });
+      await createMongoDB({ ...v, instance_uuid: instance });
       message.success("建库成功");
       closeModal();
       load();
@@ -94,8 +100,8 @@ export default function MongoDBs({ instance }: { instance: string }) {
   const del = async (r: MongodbDBView) => {
     try {
       await deleteMongoDB({
-        id: r.id,
-        database: instance,
+        uuid: r.uuid,
+        instance_uuid: instance,
         name: r.name,
         force_delete: true,
       });
@@ -109,7 +115,7 @@ export default function MongoDBs({ instance }: { instance: string }) {
 
   const columns = [
     { title: "库名", dataIndex: "name", render: (v: string) => <b>{v}</b> },
-    { title: "绑定账号", dataIndex: "username", width: 160 },
+    { title: "绑定账号", dataIndex: "user_uuid", width: 160 },
     { title: "描述", dataIndex: "description", ellipsis: true },
     {
       title: "操作",
@@ -174,7 +180,11 @@ export default function MongoDBs({ instance }: { instance: string }) {
         <Button icon={<ReloadOutlined />} onClick={load}>
           刷新
         </Button>
-        <BackupPanel type="mongodb" instance={instance} />
+        <BackupPanel
+          type="mongodb"
+          uuid={instance}
+          instanceName={instanceName}
+        />
         <Button
           type="primary"
           icon={<PlusOutlined />}
@@ -189,7 +199,7 @@ export default function MongoDBs({ instance }: { instance: string }) {
         </Button>
       </Space>
       <Table
-        rowKey="id"
+        rowKey="uuid"
         loading={loading}
         columns={columns}
         dataSource={rows}
@@ -207,7 +217,7 @@ export default function MongoDBs({ instance }: { instance: string }) {
         }}
       />
       <Modal
-        title={`新建数据库 - ${instance}`}
+        title={`新建数据库 - ${instanceName}`}
         open={open}
         onCancel={closeModal}
         onOk={submit}

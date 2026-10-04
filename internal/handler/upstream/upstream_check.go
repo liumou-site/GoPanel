@@ -43,11 +43,11 @@ func (h *Handler) CheckAll(c *gin.Context) {
 // @Failure 404 {object} response.Body "上游不存在"
 // @Router /upstream/{id}/check [post]
 func (h *Handler) Check(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	result, err := h.svc.CheckUpstream(id)
+	result, err := h.svc.CheckUpstream(uuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "上游不存在")
@@ -71,11 +71,11 @@ func (h *Handler) Check(c *gin.Context) {
 // @Failure 404 {object} response.Body "节点不存在"
 // @Router /upstream/nodes/{nodeID}/check [post]
 func (h *Handler) NodeCheck(c *gin.Context) {
-	id, ok := params.ID(c, "nodeID")
+	uuid, ok := params.Uuid(c, "nodeID")
 	if !ok {
 		return
 	}
-	result, err := h.svc.CheckNode(id)
+	result, err := h.svc.CheckNode(uuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "节点不存在")

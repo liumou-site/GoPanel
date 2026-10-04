@@ -1,6 +1,6 @@
 // store.go 证书私钥的持久化。
 //
-// 私钥不在数据表中明文存储，而是写入 data/ssl/keys/<id>.key（0600），
+// 私钥不在数据表中明文存储，而是写入 data/ssl/keys/<uuid>.key（0600），
 // 与证书元数据分离：
 //   - 数据库导出/备份时不会带出私钥；
 //   - 私钥文件权限限制为 0600，仅面板进程可读。
@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
 )
@@ -21,8 +20,8 @@ import (
 var keyDir = filepath.Join(`data`, `ssl`, `keys`)
 
 // KeyPath 私钥文件路径
-func KeyPath(id uint) string {
-	return filepath.Join(keyDir, strconv.FormatUint(uint64(id), 10)+`.key`)
+func KeyPath(uuid string) string {
+	return filepath.Join(keyDir, uuid+`.key`)
 }
 
 // setCertificateKey 写入证书私钥（0600）
@@ -30,15 +29,15 @@ func setCertificateKey(m *certificatedata.Certificate, keyPEM string) {
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
 		return
 	}
-	_ = writeFile(KeyPath(m.Id), []byte(keyPEM), 0o600)
+	_ = writeFile(KeyPath(m.Uuid), []byte(keyPEM), 0o600)
 }
 
 // certificateKeyOf 读取证书私钥
 func certificateKeyOf(m *certificatedata.Certificate) string {
-	if m.Id == 0 {
+	if m.Uuid == `` {
 		return ``
 	}
-	data, err := os.ReadFile(KeyPath(m.Id))
+	data, err := os.ReadFile(KeyPath(m.Uuid))
 	if err != nil {
 		return ``
 	}
@@ -63,8 +62,8 @@ func ensureKeyPair(m *certificatedata.Certificate) error {
 }
 
 // SiteFiles 证书文件与私钥文件的绝对路径（供 Caddyfile 引用）
-func SiteFiles(id uint) (certFile, keyFile string, err error) {
-	m, err := loadByID(id)
+func SiteFiles(uuid string) (certFile, keyFile string, err error) {
+	m, err := loadByUuid(uuid)
 	if err != nil {
 		return ``, ``, err
 	}
@@ -77,41 +76,41 @@ func SiteFiles(id uint) (certFile, keyFile string, err error) {
 	if _, err := ensureKeyFile(m); err != nil {
 		return ``, ``, err
 	}
-	return CertPath(m.Id), KeyPath(m.Id), nil
+	return CertPath(m.Uuid), KeyPath(m.Uuid), nil
 }
 
 // WriteSiteFiles 把证书与私钥写成文件并返回路径（幂等）
-func WriteSiteFiles(id uint) (certFile, keyFile string, err error) {
-	m, err := loadByID(id)
+func WriteSiteFiles(uuid string) (certFile, keyFile string, err error) {
+	m, err := loadByUuid(uuid)
 	if err != nil {
 		return ``, ``, err
 	}
 	if err := ensureKeyPair(m); err != nil {
 		return ``, ``, err
 	}
-	if err := os.MkdirAll(filepath.Dir(CertPath(m.Id)), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(CertPath(m.Uuid)), 0o755); err != nil {
 		return ``, ``, err
 	}
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
 		return ``, ``, err
 	}
-	if err := writeFile(CertPath(m.Id), []byte(m.CertPEM), 0o644); err != nil {
+	if err := writeFile(CertPath(m.Uuid), []byte(m.CertPEM), 0o644); err != nil {
 		return ``, ``, err
 	}
-	if err := writeFile(KeyPath(m.Id), []byte(certificateKeyOf(m)), 0o600); err != nil {
+	if err := writeFile(KeyPath(m.Uuid), []byte(certificateKeyOf(m)), 0o600); err != nil {
 		return ``, ``, err
 	}
-	return CertPath(m.Id), KeyPath(m.Id), nil
+	return CertPath(m.Uuid), KeyPath(m.Uuid), nil
 }
 
-// CertPath 证书文件路径（data/ssl/certs/<id>.crt）
-func CertPath(id uint) string {
-	return filepath.Join(`data/ssl/certs`, strconv.FormatUint(uint64(id), 10)+`.crt`)
+// CertPath 证书文件路径（data/ssl/certs/<uuid>.crt）
+func CertPath(uuid string) string {
+	return filepath.Join(`data/ssl/certs`, uuid+`.crt`)
 }
 
 // ensureCertFile 确保证书文件已写出
 func ensureCertFile(m *certificatedata.Certificate) (string, error) {
-	path := CertPath(m.Id)
+	path := CertPath(m.Uuid)
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
@@ -126,7 +125,7 @@ func ensureCertFile(m *certificatedata.Certificate) (string, error) {
 
 // ensureKeyFile 确保私钥文件已写出
 func ensureKeyFile(m *certificatedata.Certificate) (string, error) {
-	path := KeyPath(m.Id)
+	path := KeyPath(m.Uuid)
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}

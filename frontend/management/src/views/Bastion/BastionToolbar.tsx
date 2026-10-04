@@ -60,7 +60,7 @@ export default function BastionToolbar({
         style={{ width: 180 }}
         value={groupFilter}
         onChange={onGroupChange}
-        options={groups.map((g) => ({ value: g.name, label: g.name }))}
+        options={groups.map((g) => ({ value: g.uuid, label: g.name }))}
       />
       <Select
         allowClear

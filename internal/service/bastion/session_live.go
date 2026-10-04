@@ -20,7 +20,7 @@ type Monitor struct {
 // LiveSession 一次进行中的 SSH 会话。
 type LiveSession struct {
 	SessionID string    // 会话唯一编号
-	HostID    uint      // 受管主机 ID
+	HostUuid  string    // 受管主机 UUID
 	HostName  string    // 主机显示名称
 	HostAddr  string    // 主机连接地址
 	Account   string    // 面板登录账号
@@ -52,7 +52,7 @@ func NewLiveSession(sessionID string, in *SessionOpenInput) *LiveSession {
 		Protocol:  bastiondata.ProtocolSSH,
 	}
 	if in != nil {
-		s.HostID = in.HostID
+		s.HostUuid = in.HostUuid
 		s.HostName = in.HostName
 		s.HostAddr = in.HostAddr
 		s.Account = in.Account

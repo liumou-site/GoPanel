@@ -29,7 +29,7 @@ import type {
 // ==================== PostgreSQL ====================
 
 export function listPgDBs(params: {
-  database: string;
+  instance_uuid: string;
   keyword?: string;
   page?: number;
   size?: number;
@@ -57,11 +57,11 @@ export function deletePgDB(data: PostgresqlDBDelete) {
   });
 }
 
-export function listPgUsers(database: string) {
+export function listPgUsers(instanceUuid: string) {
   return request<PostgresqlUserView[]>({
     url: "/manager/database/postgresql/users",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
@@ -99,11 +99,11 @@ export function changePgPrivileges(data: PostgresqlPrivileges) {
 
 // ==================== Redis ====================
 
-export function getRedisConf(database: string) {
+export function getRedisConf(instanceUuid: string) {
   return request<RedisConfView>({
     url: "/manager/database/redis/conf",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
@@ -115,11 +115,11 @@ export function updateRedisConf(data: RedisConfUpdate) {
   });
 }
 
-export function getRedisStatus(database: string) {
+export function getRedisStatus(instanceUuid: string) {
   return request<RedisStatusView>({
     url: "/manager/database/redis/status",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
@@ -131,11 +131,11 @@ export function changeRedisPassword(data: ChangeDBPassword) {
   });
 }
 
-export function getRedisPersistence(database: string) {
+export function getRedisPersistence(instanceUuid: string) {
   return request<RedisPersistenceView>({
     url: "/manager/database/redis/persistence",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
@@ -150,7 +150,7 @@ export function updateRedisPersistence(data: RedisPersistenceUpdate) {
 // ==================== MongoDB ====================
 
 export function listMongoDBs(params: {
-  database: string;
+  instance_uuid: string;
   keyword?: string;
   page?: number;
   size?: number;
@@ -203,13 +203,13 @@ export function changeMongoPrivileges(data: MongodbPrivileges) {
 }
 
 export function getMongoPrivileges(
-  database: string,
+  instanceUuid: string,
   name: string,
-  username: string,
+  userUuid: string,
 ) {
   return request<{ permission: string }>({
     url: "/manager/database/mongodb/privileges",
     method: "GET",
-    params: { database, name, username },
+    params: { instance_uuid: instanceUuid, name, user_uuid: userUuid },
   });
 }

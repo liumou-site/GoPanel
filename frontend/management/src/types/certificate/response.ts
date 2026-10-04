@@ -3,6 +3,8 @@ import type { ListResult } from "../common";
 export interface CertificateItem {
   /** 下行数据：证书ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：证书备注名 */
   name: string;
   /** 下行数据：绑定域名列表 */
@@ -48,7 +50,7 @@ export interface CertificateItem {
   /** 自定义 ACME 目录地址 */
   ca_endpoint: string;
   /** DNS-01 验证使用的云平台 DNS 账号 */
-  dns_account_id: number;
+  dns_account_uuid: string;
   /** ACME 账号邮箱 */
   acme_email: string;
   /** 最近一次自动续期时间（Unix 秒） */

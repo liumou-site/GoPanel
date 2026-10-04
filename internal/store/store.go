@@ -48,6 +48,9 @@ func Open(cfg config.DB) (*gorm.DB, error) {
 	if err := applyPool(db); err != nil {
 		return nil, err
 	}
+	if err := registerUUIDCallback(db); err != nil {
+		return nil, err
+	}
 	return db, nil
 }
 

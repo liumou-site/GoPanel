@@ -55,21 +55,21 @@ func TestUpstreamAPI(t *testing.T) {
 		s.Engine.ServeHTTP(rec, req)
 		return rec
 	}
-	idOf := func(rec *httptest.ResponseRecorder) uint {
+	uuidOf := func(rec *httptest.ResponseRecorder) string {
 		var created struct {
 			Data struct {
-				ID uint `json:"id"`
+				Uuid string `json:"uuid"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &created)
-		return created.Data.ID
+		return created.Data.Uuid
 	}
 
 	// 创建两个后端节点资源
-	nodeA := idOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-a","address":"127.0.0.1","port":8080}`)))
-	nodeB := idOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-b","address":"127.0.0.1","port":8081}`)))
-	if nodeA == 0 || nodeB == 0 {
-		t.Fatalf("创建节点应返回 id")
+	nodeA := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-a","address":"127.0.0.1","port":8080}`)))
+	nodeB := uuidOf(do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-b","address":"127.0.0.1","port":8081}`)))
+	if nodeA == "" || nodeB == "" {
+		t.Fatalf("创建节点应返回 uuid")
 	}
 	// 重名节点应 400
 	if rec := do(http.MethodPost, "/api/upstream/nodes", []byte(`{"name":"node-a","address":"127.0.0.2","port":80}`)); rec.Code != http.StatusBadRequest {
@@ -77,14 +77,14 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 
 	// 创建上游（绑定两个节点）
-	createBody := []byte(fmt.Sprintf(`{"name":"demo","protocol":"http","bindings":[{"node_id":%d,"weight":1},{"node_id":%d,"weight":2}]}`, nodeA, nodeB))
+	createBody := []byte(fmt.Sprintf(`{"name":"demo","protocol":"http","bindings":[{"node_uuid":"%s","weight":1},{"node_uuid":"%s","weight":2}]}`, nodeA, nodeB))
 	rec := do(http.MethodPost, "/api/upstream", createBody)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("创建上游应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
-	id := idOf(rec)
-	if id == 0 {
-		t.Fatalf("未返回 id: %s", rec.Body.String())
+	id := uuidOf(rec)
+	if id == "" {
+		t.Fatalf("未返回 uuid: %s", rec.Body.String())
 	}
 
 	// 重名冲突
@@ -113,7 +113,7 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 
 	// 详情（含绑定节点视图）
-	rec = do(http.MethodGet, fmt.Sprintf("/api/upstream/%d", id), nil)
+	rec = do(http.MethodGet, fmt.Sprintf("/api/upstream/%s", id), nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("详情应 200，实际 %d", rec.Code)
 	}
@@ -128,14 +128,14 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 
 	// 不存在
-	rec = do(http.MethodGet, "/api/upstream/99999", nil)
+	rec = do(http.MethodGet, "/api/upstream/0192d3e4-0000-7000-8000-000000000099", nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("不存在应 404，实际 %d", rec.Code)
 	}
 
 	// 更新（改名 + 单节点绑定）
-	updateBody := []byte(fmt.Sprintf(`{"name":"demo2","protocol":"http","bindings":[{"node_id":%d,"weight":1}]}`, nodeB))
-	rec = do(http.MethodPut, fmt.Sprintf("/api/upstream/%d", id), updateBody)
+	updateBody := []byte(fmt.Sprintf(`{"name":"demo2","protocol":"http","bindings":[{"node_uuid":"%s","weight":1}]}`, nodeB))
+	rec = do(http.MethodPut, fmt.Sprintf("/api/upstream/%s", id), updateBody)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("更新应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
@@ -155,7 +155,7 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 
 	// 删除
-	rec = do(http.MethodDelete, fmt.Sprintf("/api/upstream/%d", id), nil)
+	rec = do(http.MethodDelete, fmt.Sprintf("/api/upstream/%s", id), nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("删除应 200，实际 %d", rec.Code)
 	}
@@ -165,8 +165,8 @@ func TestUpstreamAPI(t *testing.T) {
 		t.Fatalf("删除后列表应为空，实际 %d", list.Data.Total)
 	}
 
-	// 节点仍被 nodeA 绑定（上游已删 → 绑定解除，两个节点均可删除）
-	rec = do(http.MethodDelete, fmt.Sprintf("/api/upstream/nodes/%d", nodeA), nil)
+	// 上游已删 → 绑定解除，节点可删除
+	rec = do(http.MethodDelete, fmt.Sprintf("/api/upstream/nodes/%s", nodeA), nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("解绑后删节点应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}

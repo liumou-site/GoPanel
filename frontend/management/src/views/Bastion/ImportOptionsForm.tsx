@@ -12,7 +12,7 @@ import type { BastionGroup } from "@/types/bastion/response";
 export interface ImportOptionsFormValues {
   format: BastionImportFormat; /** 导入文件解析格式 */
   group_mode: BastionImportGroupMode; /** 分组策略 */
-  group: string; /** 统一归入的分组名 */
+  group_uuid: string; /** 统一归入的分组 UUID */
   username: string; /** 统一登录用户名 */
   auth_type: "" | "password" | "key"; /** 统一认证方式（空=不提供） */
   password: string; /** 统一登录密码 */
@@ -26,7 +26,7 @@ export interface ImportOptionsFormValues {
 export const EMPTY_FORM: ImportOptionsFormValues = {
   format: "auto",
   group_mode: "keep",
-  group: "",
+  group_uuid: "",
   username: "",
   auth_type: "",
   password: "",
@@ -112,14 +112,12 @@ export default function ImportOptionsForm({
         />
       </Form.Item>
       {groupMode === "overwrite" && (
-        <Form.Item label="归入分组" name="group">
+        <Form.Item label="归入分组" name="group_uuid">
           <Select
             allowClear
             showSearch
-            mode="tags"
-            maxCount={1}
-            placeholder="输入或选择分组"
-            options={groups.map((g) => ({ value: g.name, label: g.name }))}
+            placeholder="选择归入的分组"
+            options={groups.map((g) => ({ value: g.uuid, label: g.name }))}
           />
         </Form.Item>
       )}

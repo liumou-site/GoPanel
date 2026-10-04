@@ -6,13 +6,14 @@ import {
   EditOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
-import type { BastionHost } from "@/types/bastion/response";
+import type { BastionHost, BastionGroup } from "@/types/bastion/response";
 import { formatDateTime } from "@/utils/format";
 import "./bastion.css";
 
 interface ColumnHandlers {
-  checkingId: number | null; /** 正在检测的主机 ID（用于 loading 状态） */
-  connectingId: number | null; /** 正在连接的主机 ID（用于 loading 状态） */
+  checkingUuid: string | null; /** 正在检测的主机 UUID（用于 loading） */
+  connectingUuid: string | null; /** 正在连接的主机 UUID（用于 loading） */
+  groups: BastionGroup[]; /** 分组列表（用于把 group_uuid 解析为名称） */
   onConnect: (r: BastionHost) => void; /** 连接主机回调 */
   onCheck: (r: BastionHost) => void; /** 检测主机连通性回调 */
   onEdit: (r: BastionHost) => void; /** 编辑主机回调 */
@@ -26,6 +27,8 @@ const STATUS_MAP: Record<string, { color: string; text: string }> = {
 };
 
 export function BastionColumns(h: ColumnHandlers): ColumnsType<BastionHost> {
+  const groupNameOf = (uuid: string) =>
+    h.groups.find((g) => g.uuid === uuid)?.name;
   return [
     {
       title: "名称",
@@ -34,7 +37,7 @@ export function BastionColumns(h: ColumnHandlers): ColumnsType<BastionHost> {
       render: (v: string, r) => (
         <>
           <div>{v}</div>
-          {r.group && <Tag color="blue">{r.group}</Tag>}
+          {r.group_uuid && <Tag color="blue">{groupNameOf(r.group_uuid)}</Tag>}
         </>
       ),
     },
@@ -110,7 +113,7 @@ export function BastionColumns(h: ColumnHandlers): ColumnsType<BastionHost> {
             type="primary"
             ghost
             icon={<ApiOutlined />}
-            loading={h.connectingId === r.id}
+            loading={h.connectingUuid === r.uuid}
             onClick={() => h.onConnect(r)}
           >
             连接
@@ -118,7 +121,7 @@ export function BastionColumns(h: ColumnHandlers): ColumnsType<BastionHost> {
           <Button
             size="small"
             icon={<ThunderboltOutlined />}
-            loading={h.checkingId === r.id}
+            loading={h.checkingUuid === r.uuid}
             onClick={() => h.onCheck(r)}
           >
             检测

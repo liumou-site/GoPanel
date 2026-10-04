@@ -22,7 +22,13 @@ import {
 import type { RedisConfView } from "@/types/database/response_engines";
 import BackupPanel from "./BackupPanel";
 
-export default function RedisConf({ instance }: { instance: string }) {
+export default function RedisConf({
+  instance,
+  instanceName,
+}: {
+  instance: string;
+  instanceName: string;
+}) {
   const [conf, setConf] = useState<RedisConfView | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -57,7 +63,7 @@ export default function RedisConf({ instance }: { instance: string }) {
       const v = await form.validateFields();
       setSaving(true);
       await updateRedisConf({
-        database: instance,
+        instance_uuid: instance,
         timeout: v.timeout != null ? String(v.timeout) : undefined,
         maxclients: v.maxclients != null ? String(v.maxclients) : undefined,
         maxmemory: v.maxmemory,
@@ -76,7 +82,10 @@ export default function RedisConf({ instance }: { instance: string }) {
     try {
       const v = await pwForm.validateFields();
       setPwSaving(true);
-      await changeRedisPassword({ database: instance, value: v.password });
+      await changeRedisPassword({
+        instance_uuid: instance,
+        value: v.password,
+      });
       message.success("密码已修改，实例重启后生效");
       setPwOpen(false);
       pwForm.resetFields();
@@ -99,7 +108,7 @@ export default function RedisConf({ instance }: { instance: string }) {
         <Button type="primary" loading={saving} onClick={save}>
           保存配置
         </Button>
-        <BackupPanel type="redis" instance={instance} />
+        <BackupPanel type="redis" uuid={instance} instanceName={instanceName} />
         <Button onClick={() => setPwOpen(true)}>修改密码</Button>
       </Space>
       {conf && (
@@ -136,7 +145,7 @@ export default function RedisConf({ instance }: { instance: string }) {
         </Form.Item>
       </Form>
       <Modal
-        title={`修改密码 - ${instance}`}
+        title={`修改密码 - ${instanceName}`}
         open={pwOpen}
         onCancel={() => setPwOpen(false)}
         onOk={changePw}

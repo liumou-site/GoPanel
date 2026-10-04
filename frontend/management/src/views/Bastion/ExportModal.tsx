@@ -30,7 +30,7 @@ import "./bastion.css";
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
   /** 当前列表筛选条件，导出时沿用 */
-  filters: { keyword?: string; group?: string };
+  filters: { keyword?: string; group_uuid?: string };
   onCancel: () => void; /** 取消/关闭回调（必填） */
 }
 
@@ -75,7 +75,7 @@ export default function ExportModal({ open, filters, onCancel }: Props) {
       const res = await exportBastionHosts({
         format: values.format,
         keyword: filters.keyword,
-        group: filters.group,
+        group_uuid: filters.group_uuid,
         include_password: values.include_credentials && values.include_password,
         include_private_key:
           values.include_credentials && values.include_private_key,
@@ -125,7 +125,7 @@ export default function ExportModal({ open, filters, onCancel }: Props) {
         type="info"
         showIcon
         message={
-          filters.keyword || filters.group
+          filters.keyword || filters.group_uuid
             ? "将导出当前筛选范围内的主机（与列表中可见的筛选条件一致）"
             : "将导出全部受管主机"
         }

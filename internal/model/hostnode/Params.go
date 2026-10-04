@@ -3,7 +3,7 @@ package hostnode
 
 // QueryRequest 节点查询参数
 type QueryRequest struct {
-	ID     *uint   `json:"id" form:"id"`         // ID
+	Uuid   *string `json:"uuid" form:"uuid"`     // UUID
 	Name   *string `json:"name" form:"name"`     // 名称
 	Status *string `json:"status" form:"status"` // 状态
 
@@ -24,7 +24,7 @@ func (q *QueryRequest) Normalize() {
 
 // StatusUpdate 节点状态回写参数（repository.UpdateStatus 使用）
 type StatusUpdate struct {
-	ID          uint   // ID
+	Uuid        string // UUID
 	Status      string // online / offline
 	Version     string // 版本
 	OS          string // OS

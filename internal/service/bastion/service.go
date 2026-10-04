@@ -40,8 +40,8 @@ func (s *Service) Groups() ([]string, error) {
 }
 
 // Get 查询单台主机（视图，不含凭据）
-func (s *Service) Get(id uint) (*HostView, error) {
-	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{ID: &id})
+func (s *Service) Get(uuid string) (*HostView, error) {
+	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if err == berrors.ErrNotFound {
 			return nil, ErrNotFound
@@ -110,8 +110,8 @@ func (s *Service) Create(in *HostInput) (*HostView, error) {
 }
 
 // Update 编辑主机；凭据字段留空表示沿用原值
-func (s *Service) Update(id uint, in *HostInput) (*HostView, error) {
-	old, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{ID: &id})
+func (s *Service) Update(uuid string, in *HostInput) (*HostView, error) {
+	old, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if err == berrors.ErrNotFound {
 			return nil, ErrNotFound
@@ -137,35 +137,36 @@ func (s *Service) Update(id uint, in *HostInput) (*HostView, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.Id = id
+	m.Id = old.Id
+	m.Uuid = uuid
 	if err := sshhrepo.New().Update(m); err != nil {
-		logger.Error(`更新 SSH 主机失败`, zap.Uint(`id`, id), zap.Error(err))
+		logger.Error(`更新 SSH 主机失败`, zap.String(`uuid`, uuid), zap.Error(err))
 		return nil, err
 	}
-	logger.Info(`更新 SSH 主机成功`, zap.Uint(`id`, id), zap.String(`name`, m.Name))
+	logger.Info(`更新 SSH 主机成功`, zap.String(`uuid`, uuid), zap.String(`name`, m.Name))
 	return NewHostView(m), nil
 }
 
 // Delete 删除主机
-func (s *Service) Delete(id uint) error {
-	if _, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{ID: &id}); err != nil {
+func (s *Service) Delete(uuid string) error {
+	if _, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: uuid}); err != nil {
 		if err == berrors.ErrNotFound {
 			return ErrNotFound
 		}
 		return err
 	}
-	if err := sshhrepo.New().Delete(&bastiondata.QueryRequest{ID: &id}); err != nil {
-		logger.Error(`删除 SSH 主机失败`, zap.Uint(`id`, id), zap.Error(err))
+	if err := sshhrepo.New().Delete(&bastiondata.QueryRequest{Uuid: uuid}); err != nil {
+		logger.Error(`删除 SSH 主机失败`, zap.String(`uuid`, uuid), zap.Error(err))
 		return err
 	}
-	logger.Info(`删除 SSH 主机成功`, zap.Uint(`id`, id))
+	logger.Info(`删除 SSH 主机成功`, zap.String(`uuid`, uuid))
 	return nil
 }
 
 // Check 使用托管凭据检测指定主机连通性并回写状态。
 // 主机未托管凭据（「连接时输入」或导入后缺凭据）时无法自动检测，返回 ErrCredentialMissing。
-func (s *Service) Check(id uint) (*CheckResult, error) {
-	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{ID: &id})
+func (s *Service) Check(uuid string) (*CheckResult, error) {
+	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if err == berrors.ErrNotFound {
 			return nil, ErrNotFound
@@ -177,19 +178,19 @@ func (s *Service) Check(id uint) (*CheckResult, error) {
 	}
 	cred, err := DecryptHostCredentials(m)
 	if err != nil {
-		_ = sshhrepo.New().UpdateStatus(id, `offline`, err.Error())
+		_ = sshhrepo.New().UpdateStatus(uuid, `offline`, err.Error())
 		return nil, err
 	}
 	result, err := CheckConnectivity(cred)
 	if err != nil {
 		msg := err.Error()
-		_ = sshhrepo.New().UpdateStatus(id, `offline`, msg)
+		_ = sshhrepo.New().UpdateStatus(uuid, `offline`, msg)
 		logger.Warn(`SSH 主机连通性检测失败`,
-			zap.Uint(`id`, id), zap.String(`name`, m.Name), zap.String(`host`, m.Host), zap.Error(err))
+			zap.String(`uuid`, uuid), zap.String(`name`, m.Name), zap.String(`host`, m.Host), zap.Error(err))
 		return &CheckResult{Status: `offline`, Message: msg}, nil
 	}
-	_ = sshhrepo.New().UpdateStatus(id, `online`, ``)
-	logger.Info(`SSH 主机在线`, zap.Uint(`id`, id), zap.String(`name`, m.Name))
+	_ = sshhrepo.New().UpdateStatus(uuid, `online`, ``)
+	logger.Info(`SSH 主机在线`, zap.String(`uuid`, uuid), zap.String(`name`, m.Name))
 	return result, nil
 }
 
@@ -207,7 +208,7 @@ func (s *Service) CheckAll() {
 		if !m.HasCredential() {
 			continue
 		}
-		_, _ = s.Check(m.Id)
+		_, _ = s.Check(m.Uuid)
 	}
 }
 

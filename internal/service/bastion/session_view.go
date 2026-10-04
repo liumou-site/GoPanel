@@ -8,7 +8,7 @@ import (
 // SessionView 会话记录视图。
 type SessionView struct {
 	SessionId  string `json:"session_id"`  // 会话唯一编号（32 位十六进制）
-	HostId     uint   `json:"host_id"`     // 受管主机 ID
+	HostUuid   string `json:"host_uuid"`   // 受管主机 UUID
 	HostName   string `json:"host_name"`   // 主机显示名称
 	HostAddr   string `json:"host_addr"`   // 主机连接地址
 	Account    string `json:"account"`     // 面板登录账号
@@ -35,7 +35,7 @@ func NewSessionView(m *bastiondata.Session) *SessionView {
 	}
 	return &SessionView{
 		SessionId:  m.SessionId,
-		HostId:     m.HostId,
+		HostUuid:   m.HostUuid,
 		HostName:   m.HostName,
 		HostAddr:   m.HostAddr,
 		Account:    m.Account,
@@ -70,7 +70,7 @@ func NewLiveSessionView(live *LiveSession) *SessionView {
 	}
 	return &SessionView{
 		SessionId: live.SessionID,
-		HostId:    live.HostID,
+		HostUuid:  live.HostUuid,
 		HostName:  live.HostName,
 		HostAddr:  live.HostAddr,
 		Account:   live.Account,

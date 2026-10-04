@@ -23,15 +23,15 @@ func (s *Service) List(query *certificatedata.QueryRequest) ([]*certificatedata.
 	views := make([]*certificatedata.SSLCertView, 0, len(rows))
 	for _, row := range rows {
 		view := NewView(row)
-		view.BoundCount = bound[row.Id]
+		view.BoundCount = bound[row.Uuid]
 		views = append(views, view)
 	}
 	return views, total, nil
 }
 
 // Get 查询单张证书
-func (s *Service) Get(id uint) (*certificatedata.SSLCertView, error) {
-	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{ID: &id})
+func (s *Service) Get(uuid string) (*certificatedata.SSLCertView, error) {
+	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return nil, ErrNotFound
@@ -43,7 +43,7 @@ func (s *Service) Get(id uint) (*certificatedata.SSLCertView, error) {
 	if err != nil {
 		return nil, err
 	}
-	view.BoundCount = bound[m.Id]
+	view.BoundCount = bound[m.Uuid]
 	return view, nil
 }
 
@@ -86,7 +86,7 @@ func (s *Service) Status() (*StatusView, error) {
 		default:
 			view.Internal++
 		}
-		if row.Source == certificatedata.CertSourceACME && row.AutoRenew == `on` && row.DNSAccountId > 0 {
+		if row.Source == certificatedata.CertSourceACME && row.AutoRenew == `on` && row.DNSAccountUuid != `` {
 			view.AutoRenewable++
 		}
 		if row.LastError != `` {

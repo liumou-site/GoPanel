@@ -27,12 +27,11 @@ interface Props {
   onCreate: (name: string) => Promise<void>; /** 创建新分组回调（必填） */
   onRename: (
     id: number,
-    oldName: string,
     newName: string,
   ) => Promise<void>; /** 重命名分组回调（必填） */
   onDelete: (
     id: number,
-    name: string,
+    uuid: string,
   ) => Promise<void>; /** 删除分组回调（必填） */
 }
 
@@ -87,8 +86,7 @@ export default function GroupManager({
     }
     setEditing(true);
     try {
-      const oldName = groups.find((g) => g.id === editId)?.name ?? "";
-      await onRename(editId, oldName, value);
+      await onRename(editId, value);
       setEditId(null);
       setEditName("");
     } catch {
@@ -138,7 +136,7 @@ export default function GroupManager({
             okText="删除"
             cancelText="取消"
             okButtonProps={{ danger: true }}
-            onConfirm={() => onDelete(record.id, record.name)}
+            onConfirm={() => onDelete(record.id, record.uuid)}
           >
             <Button type="text" size="small" danger icon={<DeleteOutlined />}>
               删除
@@ -209,7 +207,7 @@ export default function GroupManager({
       ) : null}
 
       <Table
-        rowKey="id"
+        rowKey="uuid"
         size="small"
         loading={loading}
         columns={columns}

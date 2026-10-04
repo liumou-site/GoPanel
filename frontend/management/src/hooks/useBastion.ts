@@ -33,8 +33,8 @@ export function useBastion() {
   const [keyword, setKeyword] = useState("");
   const [groupFilter, setGroupFilter] = useState<string | undefined>();
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
-  const [checkingId, setCheckingId] = useState<number | null>(null);
-  const [connectingId, setConnectingId] = useState<number | null>(null);
+  const [checkingUuid, setCheckingUuid] = useState<string | null>(null);
+  const [connectingUuid, setConnectingUuid] = useState<string | null>(null);
 
   const load = useCallback(
     async (
@@ -51,7 +51,7 @@ export function useBastion() {
             page: p,
             size: ps,
             keyword: kw,
-            group: g,
+            group_uuid: g,
             status: st,
           }),
           getBastionStatus(),
@@ -90,23 +90,22 @@ export function useBastion() {
     [load, loadGroups],
   );
 
-  /** 重命名分组；若当前正按该分组筛选则同步更新筛选值 */
+  /** 重命名分组；重命名不改变 uuid，筛选无需调整 */
   const renameGroup = useCallback(
-    async (id: number, oldName: string, newName: string) => {
+    async (id: number, newName: string) => {
       await editBastionGroup(id, newName);
       message.success("分组重命名成功");
-      if (groupFilter === oldName) setGroupFilter(newName);
       await Promise.all([loadGroups(), load()]);
     },
-    [load, loadGroups, groupFilter],
+    [load, loadGroups],
   );
 
   /** 删除分组；若当前正按该分组筛选则清除筛选 */
   const removeGroup = useCallback(
-    async (id: number, name: string) => {
+    async (id: number, uuid: string) => {
       await deleteBastionGroup(id);
       message.success("分组删除成功");
-      if (groupFilter === name) setGroupFilter(undefined);
+      if (groupFilter === uuid) setGroupFilter(undefined);
       await Promise.all([loadGroups(), load()]);
     },
     [load, loadGroups, groupFilter],
@@ -132,11 +131,11 @@ export function useBastion() {
     [load, keyword, groupFilter, statusFilter],
   );
 
-  /** 新增 / 编辑主机；editId 为空表示新增 */
+  /** 新增 / 编辑主机；editUuid 为空表示新增 */
   const submit = useCallback(
-    async (editId: number | undefined, values: BastionHostFormData) => {
-      if (editId) {
-        await editBastion(editId, values);
+    async (editUuid: string | undefined, values: BastionHostFormData) => {
+      if (editUuid) {
+        await editBastion(editUuid, values);
         message.success("编辑成功");
       } else {
         await addBastion(values);
@@ -150,7 +149,7 @@ export function useBastion() {
   const remove = useCallback(
     async (record: BastionHost) => {
       try {
-        await deleteBastion(record.id);
+        await deleteBastion(record.uuid);
         message.success("删除成功");
         load();
       } catch (err) {
@@ -163,9 +162,9 @@ export function useBastion() {
   /** 连通性检测：使用托管凭据实际拨号，回写在线状态 */
   const check = useCallback(
     async (record: BastionHost) => {
-      setCheckingId(record.id);
+      setCheckingUuid(record.uuid);
       try {
-        const res = await checkBastionHost(record.id);
+        const res = await checkBastionHost(record.uuid);
         if (res.status === "online") {
           message.success(`连接成功：${res.message}`);
         } else {
@@ -175,7 +174,7 @@ export function useBastion() {
       } catch (err) {
         message.error(reportError(err, "检测失败"));
       } finally {
-        setCheckingId(null);
+        setCheckingUuid(null);
       }
     },
     [load],
@@ -184,16 +183,16 @@ export function useBastion() {
   /** 发起连接：取一次性票据后在新标签页打开 Web 终端 */
   const connect = useCallback(
     async (record: BastionHost, payload?: BastionConnectPayload) => {
-      setConnectingId(record.id);
+      setConnectingUuid(record.uuid);
       try {
-        const ticket = await connectBastionHost(record.id, payload);
+        const ticket = await connectBastionHost(record.uuid, payload);
         const base = import.meta.env.BASE_URL || "/";
-        const url = `${location.origin}${base}#/bastion/terminal/${record.id}?ticket=${encodeURIComponent(ticket.ticket)}&name=${encodeURIComponent(ticket.name || record.name)}`;
+        const url = `${location.origin}${base}#/bastion/terminal/${record.uuid}?ticket=${encodeURIComponent(ticket.ticket)}&name=${encodeURIComponent(ticket.name || record.name)}`;
         window.open(url, "_blank", "noopener");
       } catch (err) {
         message.error(reportError(err, "发起连接失败"));
       } finally {
-        setConnectingId(null);
+        setConnectingUuid(null);
       }
     },
     [],
@@ -225,8 +224,8 @@ export function useBastion() {
     keyword,
     groupFilter,
     statusFilter,
-    checkingId,
-    connectingId,
+    checkingUuid,
+    connectingUuid,
     setKeyword,
     setGroupFilter,
     setStatusFilter,

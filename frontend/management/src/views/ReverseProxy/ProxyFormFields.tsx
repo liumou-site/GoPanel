@@ -218,14 +218,14 @@ export default function ProxyFormFields({
           </Form.Item>
           <Form.Item
             label="引用托管证书"
-            name="ssl_cert_id"
+            name="ssl_cert_uuid"
             tooltip="在「SSL 证书」页签发自签证书后在此引用；不引用时 Caddy 使用内置 CA 自签（浏览器会提示不受信任）"
           >
             <Select
               allowClear
               placeholder="不引用（使用 Caddy 内置自签）"
               options={certOptions.map((c) => ({
-                value: c.id,
+                value: c.uuid,
                 label: `${c.name}（${(c.domains || []).join(", ")}）${
                   c.expired ? " · 已过期" : ""
                 }`,

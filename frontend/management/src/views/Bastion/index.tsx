@@ -42,7 +42,7 @@ export default function ManagerBastion() {
 
   const handleSubmit = async (values: BastionHostFormData) => {
     try {
-      await bastion.submit(editRecord?.id, values);
+      await bastion.submit(editRecord?.uuid, values);
       setFormOpen(false);
     } catch (err) {
       message.error(reportError(err, "操作失败"));
@@ -112,11 +112,12 @@ export default function ManagerBastion() {
         onManageGroups={() => setGroupOpen(true)}
       />
       <Table
-        rowKey="id"
+        rowKey="uuid"
         loading={bastion.loading}
         columns={BastionColumns({
-          checkingId: bastion.checkingId,
-          connectingId: bastion.connectingId,
+          checkingUuid: bastion.checkingUuid,
+          connectingUuid: bastion.connectingUuid,
+          groups: bastion.groups,
           onConnect: (record) => gateThen(record, "connect"),
           onCheck: (record) => gateThen(record, "check"),
           onEdit: (record) => {
@@ -144,7 +145,10 @@ export default function ManagerBastion() {
       />
       <ExportModal
         open={exportOpen}
-        filters={{ keyword: bastion.keyword, group: bastion.groupFilter }}
+        filters={{
+          keyword: bastion.keyword,
+          group_uuid: bastion.groupFilter,
+        }}
         onCancel={() => setExportOpen(false)}
       />
       <GroupManager
@@ -158,7 +162,7 @@ export default function ManagerBastion() {
       />
       <HostForm
         open={formOpen}
-        isEdit={!!editRecord?.id}
+        isEdit={!!editRecord?.uuid}
         record={editRecord}
         groups={bastion.groups}
         onCancel={() => setFormOpen(false)}

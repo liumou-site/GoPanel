@@ -131,11 +131,11 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	view, err := h.svc.Update(id, in)
+	view, err := h.svc.Update(uuid, in)
 	if err != nil {
 		switch {
 		case errors.Is(err, dnsaccount.ErrInvalidInput),
@@ -162,11 +162,11 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /dnsaccount/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	if err := h.svc.Delete(id); err != nil {
+	if err := h.svc.Delete(uuid); err != nil {
 		if errors.Is(err, dnsaccount.ErrNotFound) {
 			response.NotFound(c, dnsAccountError(err))
 			return

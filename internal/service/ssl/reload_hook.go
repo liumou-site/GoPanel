@@ -18,21 +18,21 @@ import (
 
 // ReloadSitesForCert 续期成功后重载绑定该证书的站点。
 // 返回已重载站点数与失败明细；nil 表示未注入实现（测试环境 / 未装配），调用方静默跳过。
-var ReloadSitesForCert func(certID uint, certName string) (reloaded int, failures []string)
+var ReloadSitesForCert func(certUuid, certName string) (reloaded int, failures []string)
 
 // reloadBoundSites 调用续期重载钩子并记录日志，返回重载数与失败明细。
 func (s *Service) reloadBoundSites(m *certificatedata.Certificate) (int, []string) {
 	if ReloadSitesForCert == nil {
 		return 0, nil
 	}
-	reloaded, failures := ReloadSitesForCert(m.Id, m.Name)
+	reloaded, failures := ReloadSitesForCert(m.Uuid, m.Name)
 	if reloaded > 0 {
 		logger.Info(`续期证书绑定站点已自动重载`,
-			zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.Int(`reloaded`, reloaded))
+			zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name), zap.Int(`reloaded`, reloaded))
 	}
 	for _, f := range failures {
 		logger.Warn(`续期证书绑定站点重载失败`,
-			zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.String(`detail`, f))
+			zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name), zap.String(`detail`, f))
 	}
 	return reloaded, failures
 }

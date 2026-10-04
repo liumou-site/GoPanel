@@ -37,19 +37,19 @@ func (h *Handler) Containers(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/sync/{type} [post]
 func (h *Handler) Sync(c *gin.Context) {
-	instance := c.Query("database")
-	if instance == `` {
-		response.BadRequest(c, "实例名称不能为空")
+	instanceUuid := c.Query("instance_uuid")
+	if instanceUuid == `` {
+		response.BadRequest(c, "实例UUID不能为空")
 		return
 	}
 	var err error
 	switch c.Param("type") {
 	case "mysql", "mariadb":
-		err = h.svc.SyncMysqlFromRemote(instance)
+		err = h.svc.SyncMysqlFromRemote(instanceUuid)
 	case "postgresql":
-		err = h.svc.SyncPgFromRemote(instance)
+		err = h.svc.SyncPgFromRemote(instanceUuid)
 	case "mongodb":
-		err = h.svc.SyncMongoFromRemote(instance)
+		err = h.svc.SyncMongoFromRemote(instanceUuid)
 	default:
 		response.BadRequest(c, "不支持的数据库类型")
 		return

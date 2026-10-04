@@ -50,7 +50,7 @@ export default function ProxyForm({
   const [step, setStep] = useState(0);
   const formValuesRef = useRef<ProxyFormData | null>(null);
   const bindsRef = useRef<ProxyBindItem[]>([]);
-  const isEdit = !!record?.id;
+  const isEdit = !!record?.uuid;
   const siteType = Form.useWatch("type", form) || "reverse";
 
   // HTTP 站点（反向代理/静态/子网站）才需要域名与 SSL；四层代理直接按端口监听
@@ -87,7 +87,7 @@ export default function ProxyForm({
         protocol: record?.protocol || "http",
         load_balance: record?.load_balance || "round_robin",
         ssl_enabled: record?.ssl_enabled || "off",
-        ssl_cert_id: record?.ssl_cert_id || undefined,
+        ssl_cert_uuid: record?.ssl_cert_uuid || undefined,
         status: record?.status || "enabled",
         remark: record?.remark || "",
         extra_config: record?.extra_config || "",
@@ -101,7 +101,7 @@ export default function ProxyForm({
         index_files: record?.index_files || "index.html,index.htm",
         proxy_protocol: record?.proxy_protocol || "tcp",
         proxy_target: record?.proxy_target || "",
-        parent_id: record?.parent_id || undefined,
+        parent_uuid: record?.parent_uuid || undefined,
         deploy_target: record?.deploy_target || undefined,
       });
       // 回到向导第一步并清空预览（仅打开弹窗时重置，不受上游列表加载影响）
@@ -119,7 +119,7 @@ export default function ProxyForm({
     }
     setBindRows(
       initialBinds.map((b) => {
-        const up = upstreamList.find((u) => u.id === b.upstream_id);
+        const up = upstreamList.find((u) => u.uuid === b.upstream_uuid);
         return { ...b, name: up?.name, dial: up?.dial };
       }),
     );
@@ -134,7 +134,7 @@ export default function ProxyForm({
       next.path = "/";
       next.protocol = "http";
       next.ssl_enabled = "off";
-      next.ssl_cert_id = undefined;
+      next.ssl_cert_uuid = undefined;
       setBindRows([]);
     }
     if (siteType !== "static") {
@@ -155,7 +155,7 @@ export default function ProxyForm({
   const buildBinds = (): ProxyBindItem[] =>
     needUpstream
       ? bindRows.map((r) => ({
-          upstream_id: r.upstream_id,
+          upstream_uuid: r.upstream_uuid,
           weight: r.weight,
           backup: r.backup,
         }))

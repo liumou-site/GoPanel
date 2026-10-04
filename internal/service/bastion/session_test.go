@@ -35,7 +35,7 @@ func newBastionTestDB(t *testing.T) {
 func openTestSession(t *testing.T, svc *SessionService) *LiveSession {
 	t.Helper()
 	live, err := svc.Open(&SessionOpenInput{
-		HostID:   3,
+		HostUuid: "0192d3e4-0000-7000-8000-000000000003",
 		HostName: "web-1",
 		HostAddr: "10.0.0.1:22",
 		Account:  "root",
@@ -86,7 +86,7 @@ func TestSessionOpenRejectsInvalidInput(t *testing.T) {
 	if _, err := svc.Open(nil); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("空入参应返回 ErrInvalidInput: %v", err)
 	}
-	if _, err := svc.Open(&SessionOpenInput{HostID: 0}); !errors.Is(err, ErrInvalidInput) {
+	if _, err := svc.Open(&SessionOpenInput{HostUuid: ""}); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("缺少主机应返回 ErrInvalidInput: %v", err)
 	}
 }

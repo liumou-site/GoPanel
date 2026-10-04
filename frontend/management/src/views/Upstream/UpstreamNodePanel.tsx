@@ -4,29 +4,8 @@
  * 由上游的绑定关系决定（见 UpstreamForm）。
  */
 import { useCallback, useEffect, useState } from "react";
-import {
-  Button,
-  Card,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Tooltip,
-  message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
-import {
-  ApiOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-} from "@ant-design/icons";
+import { Button, Card, Form, Input, Space, Table, message } from "antd";
+import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
   addUpstreamNode,
   checkUpstreamNode,
@@ -36,24 +15,10 @@ import {
 } from "@/api/upstream";
 import type { UpstreamNodeItem } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
-import { renderOnline, renderStatus } from "./upstreamStatus";
-
-/** 节点新增/编辑表单值 */
-interface NodeFormValue {
-  name: string;
-  address: string;
-  port: number;
-  status: string;
-  remark?: string;
-}
-
-const emptyNodeForm: NodeFormValue = {
-  name: "",
-  address: "",
-  port: 80,
-  status: "enabled",
-  remark: "",
-};
+import { UpstreamNodeColumns } from "./UpstreamNodeColumns";
+import UpstreamNodeFormModal from "./UpstreamNodeFormModal";
+import { emptyNodeForm } from "./upstreamNodeForm";
+import type { NodeFormValue } from "./upstreamNodeForm";
 
 export default function UpstreamNodePanel() {
   const [data, setData] = useState<UpstreamNodeItem[]>([]);
@@ -64,7 +29,7 @@ export default function UpstreamNodePanel() {
   const [loading, setLoading] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<UpstreamNodeItem | null>(null);
-  const [checkingId, setCheckingId] = useState<number | null>(null);
+  const [checkingUuid, setCheckingUuid] = useState<string | null>(null);
   const [form] = Form.useForm<NodeFormValue>();
 
   const load = useCallback(
@@ -120,8 +85,8 @@ export default function UpstreamNodePanel() {
   const handleSubmit = async () => {
     const values = await form.validateFields();
     try {
-      if (editing?.id) {
-        await editUpstreamNode(editing.id, values);
+      if (editing?.uuid) {
+        await editUpstreamNode(editing.uuid, values);
         message.success("编辑成功");
       } else {
         await addUpstreamNode(values);
@@ -136,7 +101,7 @@ export default function UpstreamNodePanel() {
 
   const handleDelete = async (record: UpstreamNodeItem) => {
     try {
-      await deleteUpstreamNode(record.id);
+      await deleteUpstreamNode(record.uuid);
       message.success("删除成功");
       load();
     } catch (err) {
@@ -145,98 +110,38 @@ export default function UpstreamNodePanel() {
   };
 
   const handleCheck = async (record: UpstreamNodeItem) => {
-    setCheckingId(record.id);
+    setCheckingUuid(record.uuid);
     try {
-      const result = await checkUpstreamNode(record.id);
+      const result = await checkUpstreamNode(record.uuid);
       if (result.online === "on") {
         message.success(`${record.name}：在线（${result.latency}ms）`);
       } else if (result.online === "off") {
-        message.warning(`${record.name}：离线${result.error ? `（${result.error}）` : ""}`);
+        message.warning(
+          `${record.name}：离线${result.error ? `（${result.error}）` : ""}`,
+        );
       } else {
-        message.info(`${record.name}：未探测${result.error ? `（${result.error}）` : ""}`);
+        message.info(
+          `${record.name}：未探测${result.error ? `（${result.error}）` : ""}`,
+        );
       }
       load();
     } catch (err) {
       message.error(reportError(err, "检测失败"));
     } finally {
-      setCheckingId(null);
+      setCheckingUuid(null);
     }
   };
 
-  const columns: ColumnsType<UpstreamNodeItem> = [
-    { title: "ID", dataIndex: "id", width: 70 },
-    { title: "名称", dataIndex: "name", width: 160 },
-    {
-      title: "地址",
-      width: 220,
-      render: (_, r) => (
-        <code>
-          {r.address}:{r.port}
-        </code>
-      ),
-    },
-    {
-      title: "在线状态",
-      dataIndex: "online",
-      width: 100,
-      render: renderOnline,
-    },
-    { title: "状态", dataIndex: "status", width: 80, render: renderStatus },
-    {
-      title: "来源应用",
-      dataIndex: "app_ident",
-      width: 150,
-      render: (v) =>
-        v ? (
-          <Tooltip title="商店应用安装时自动创建">
-            <Tag color="blue">{v}</Tag>
-          </Tooltip>
-        ) : (
-          <Tag>手工</Tag>
-        ),
-    },
-    { title: "备注", dataIndex: "remark", ellipsis: true },
-    {
-      title: "操作",
-      width: 210,
-      render: (_, record) => (
-        <Space size={4}>
-          <Button
-            type="link"
-            size="small"
-            icon={<ApiOutlined />}
-            loading={checkingId === record.id}
-            onClick={() => handleCheck(record)}
-          >
-            检测
-          </Button>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => openEdit(record)}
-          >
-            编辑
-          </Button>
-          <Popconfirm
-            title="确定删除该节点吗？（被上游绑定时将拒绝删除）"
-            onConfirm={() => handleDelete(record)}
-          >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
+  const columns = UpstreamNodeColumns({
+    checkingUuid,
+    onCheck: handleCheck,
+    onEdit: openEdit,
+    onDelete: handleDelete,
+  });
 
   return (
     <>
-      <Card
-        style={{ marginBottom: 16 }}
-        styles={{ body: { padding: 12 } }}
-      >
+      <Card style={{ marginBottom: 16 }} styles={{ body: { padding: 12 } }}>
         <Space wrap>
           <Input
             allowClear
@@ -268,7 +173,7 @@ export default function UpstreamNodePanel() {
           </Button>
         </div>
         <Table<UpstreamNodeItem>
-          rowKey="id"
+          rowKey="uuid"
           loading={loading}
           columns={columns}
           dataSource={data}
@@ -286,48 +191,13 @@ export default function UpstreamNodePanel() {
           }}
         />
       </Card>
-      <Modal
-        title={editing?.id ? "编辑后端节点" : "新增后端节点"}
+      <UpstreamNodeFormModal
         open={formOpen}
-        onOk={handleSubmit}
+        editing={editing}
+        form={form}
+        onSubmit={handleSubmit}
         onCancel={() => setFormOpen(false)}
-        destroyOnClose
-      >
-        <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
-          <Form.Item
-            label="节点名称"
-            name="name"
-            rules={[{ required: true, message: "请输入节点名称" }]}
-          >
-            <Input placeholder="如：app-web-8080" />
-          </Form.Item>
-          <Form.Item
-            label="地址"
-            name="address"
-            rules={[{ required: true, message: "请输入节点地址" }]}
-          >
-            <Input placeholder="IP 或域名，如 127.0.0.1" />
-          </Form.Item>
-          <Form.Item
-            label="端口"
-            name="port"
-            rules={[{ required: true, message: "请输入端口" }]}
-          >
-            <InputNumber min={1} max={65535} style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item label="状态" name="status">
-            <Select
-              options={[
-                { value: "enabled", label: "启用" },
-                { value: "disabled", label: "禁用" },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item label="备注" name="remark">
-            <Input.TextArea rows={2} placeholder="可选备注" />
-          </Form.Item>
-        </Form>
-      </Modal>
+      />
     </>
   );
 }

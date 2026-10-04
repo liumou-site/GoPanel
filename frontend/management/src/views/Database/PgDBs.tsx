@@ -22,7 +22,13 @@ import BackupPanel from "./BackupPanel";
 
 const ENCODINGS = ["UTF8", "UTF8MB4", "LATIN1", "SQL_ASCII"];
 
-export default function PgDBs({ instance }: { instance: string }) {
+export default function PgDBs({
+  instance,
+  instanceName,
+}: {
+  instance: string;
+  instanceName: string;
+}) {
   const [rows, setRows] = useState<PostgresqlDBView[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -38,7 +44,12 @@ export default function PgDBs({ instance }: { instance: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await listPgDBs({ database: instance, keyword, page, size });
+      const data = await listPgDBs({
+        instance_uuid: instance,
+        keyword,
+        page,
+        size,
+      });
       setRows(data.list);
       setTotal(data.total);
     } catch (err) {
@@ -66,7 +77,7 @@ export default function PgDBs({ instance }: { instance: string }) {
     try {
       const v = await form.validateFields();
       setSaving(true);
-      await createPgDB({ ...v, database: instance });
+      await createPgDB({ ...v, instance_uuid: instance });
       message.success("建库成功");
       closeModal();
       load();
@@ -81,8 +92,8 @@ export default function PgDBs({ instance }: { instance: string }) {
   const del = async (r: PostgresqlDBView) => {
     try {
       await deletePgDB({
-        id: r.id,
-        database: instance,
+        uuid: r.uuid,
+        instance_uuid: instance,
         name: r.name,
         force_delete: true,
       });
@@ -97,7 +108,7 @@ export default function PgDBs({ instance }: { instance: string }) {
   const columns = [
     { title: "库名", dataIndex: "name", render: (v: string) => <b>{v}</b> },
     { title: "编码", dataIndex: "format", width: 100 },
-    { title: "绑定账号", dataIndex: "username", width: 150 },
+    { title: "绑定账号", dataIndex: "user_uuid", width: 150 },
     {
       title: "超级用户",
       dataIndex: "super_user",
@@ -151,7 +162,11 @@ export default function PgDBs({ instance }: { instance: string }) {
         <Button icon={<ReloadOutlined />} onClick={load}>
           刷新
         </Button>
-        <BackupPanel type="postgresql" instance={instance} />
+        <BackupPanel
+          type="postgresql"
+          uuid={instance}
+          instanceName={instanceName}
+        />
         <Button
           type="primary"
           icon={<PlusOutlined />}
@@ -166,7 +181,7 @@ export default function PgDBs({ instance }: { instance: string }) {
         </Button>
       </Space>
       <Table
-        rowKey="id"
+        rowKey="uuid"
         loading={loading}
         columns={columns}
         dataSource={rows}
@@ -184,7 +199,7 @@ export default function PgDBs({ instance }: { instance: string }) {
         }}
       />
       <Modal
-        title={`新建数据库 - ${instance}`}
+        title={`新建数据库 - ${instanceName}`}
         open={open}
         onCancel={closeModal}
         onOk={submit}

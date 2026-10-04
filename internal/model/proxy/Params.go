@@ -4,6 +4,7 @@ package proxy
 // QueryRequest 反向代理列表查询参数
 type QueryRequest struct {
 	ID     *uint   `json:"id" form:"id"`         // ID
+	Uuid   string  `json:"uuid" form:"uuid"`     // 全局标识
 	Name   *string `json:"name" form:"name"`     // 名称
 	Type   *string `json:"type" form:"type"`     // 密钥类型
 	Status *string `json:"status" form:"status"` // 状态

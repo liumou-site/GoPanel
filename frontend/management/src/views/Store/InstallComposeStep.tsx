@@ -47,7 +47,7 @@ export default function InstallComposeStep({
     <>
       {(databases || []).map((item, index) => (
         <Alert
-          key={`${item.instance_id}-${index}`}
+          key={`${item.instance_uuid}-${index}`}
           type="success"
           showIcon
           style={{ marginBottom: 12 }}

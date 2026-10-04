@@ -17,33 +17,38 @@ func (s *Service) Get(name string) (*database.Database, error) {
 	return s.repo.GetByName(name)
 }
 
-// Delete 删除实例（级联清理库记录/账号/授权）。
-func (s *Service) Delete(req *database.DatabaseDelete) error {
-	item, err := s.repo.GetBy(&database.QueryRequest{Id: req.Id})
-	if err != nil || item.Id == 0 {
-		return ErrNotFound
-	}
-	return s.deleteByID(item, req.ForceDelete)
+// GetByUuid 按全局标识取实例。
+func (s *Service) GetByUuid(uuid string) (*database.Database, error) {
+	return s.repo.GetByUuid(uuid)
 }
 
-// deleteByID 按主键删除并级联清理关联数据。
-func (s *Service) deleteByID(item *database.Database, force bool) error {
+// Delete 删除实例（级联清理库记录/账号/授权）。
+func (s *Service) Delete(req *database.DatabaseDelete) error {
+	item, err := s.repo.GetBy(&database.QueryRequest{Uuid: req.Uuid})
+	if err != nil || item.Uuid == `` {
+		return ErrNotFound
+	}
+	return s.deleteByInstance(item, req.ForceDelete)
+}
+
+// deleteByInstance 按实例UUID删除并级联清理关联数据。
+func (s *Service) deleteByInstance(item *database.Database, force bool) error {
 	typ := database.NormalizeType(item.Type)
-	// 级联清理：库记录 / 账号 / 授权
+	// 级联清理：库记录 / 账号 / 授权（全部按实例 uuid）
 	cleanup := func() error {
-		if err := s.user.DeleteByDatabase(typ, item.Name); err != nil {
+		if err := s.user.DeleteByInstance(typ, item.Uuid); err != nil {
 			return err
 		}
-		if err := s.grant.DeleteByDatabase(typ, item.Name); err != nil {
+		if err := s.grant.DeleteByInstance(typ, item.Uuid); err != nil {
 			return err
 		}
 		switch typ {
 		case database.TypeMySQL:
-			return s.mysql.DeleteByNames(item.Name)
+			return s.mysql.DeleteByInstance(item.Uuid)
 		case database.TypePostgresql:
-			return s.pg.DeleteByNames(item.Name)
+			return s.pg.DeleteByInstance(item.Uuid)
 		case database.TypeMongodb:
-			return s.mongo.DeleteByNames(item.Name)
+			return s.mongo.DeleteByInstance(item.Uuid)
 		default:
 			return nil
 		}
@@ -51,7 +56,7 @@ func (s *Service) deleteByID(item *database.Database, force bool) error {
 	if err := cleanup(); err != nil && !force {
 		return err
 	}
-	if err := s.repo.Delete(item.Id); err != nil && !force {
+	if err := s.repo.Delete(item.Uuid); err != nil && !force {
 		return err
 	}
 	return nil
@@ -124,6 +129,7 @@ func (s *Service) BackupDelete(dbType, instance, fileName string) error {
 func toDatabaseView(m *database.Database) *database.DatabaseView {
 	return &database.DatabaseView{
 		Id:          m.Id,
+		Uuid:        m.Uuid,
 		Name:        m.Name,
 		Type:        m.Type,
 		From:        m.From,

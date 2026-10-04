@@ -123,7 +123,7 @@ func (h *Handler) Add(c *gin.Context) {
 		proxyError(c, err, "新增反向代理失败")
 		return
 	}
-	response.OK(c, proxydata.CreateResult{ID: p.Id})
+	response.OK(c, proxydata.CreateResult{Uuid: p.Uuid})
 }
 
 // Edit 编辑反向代理。
@@ -139,7 +139,7 @@ func (h *Handler) Add(c *gin.Context) {
 // @Failure 400 {object} response.Body "参数错误"
 // @Router /proxy/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
@@ -152,7 +152,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if err := h.svc.Update(id, &p.ReverseProxy, p.Upstreams); err != nil {
+	if err := h.svc.Update(uuid, &p.ReverseProxy, p.Upstreams); err != nil {
 		proxyError(c, err, "更新反向代理失败")
 		return
 	}
@@ -170,11 +170,11 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Failure 400 {object} response.Body "参数错误"
 // @Router /proxy/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	if err := h.svc.Delete(id); err != nil {
+	if err := h.svc.Delete(uuid); err != nil {
 		response.ServerError(c, "删除反向代理失败")
 		return
 	}
@@ -193,11 +193,11 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Failure 404 {object} response.Body "代理不存在"
 // @Router /proxy/{id} [get]
 func (h *Handler) View(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	m, upstreams, err := h.svc.View(id)
+	m, upstreams, err := h.svc.View(uuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "反向代理不存在")

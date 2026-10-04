@@ -25,7 +25,7 @@ func TestIssueMonitorTicketRequiresOnlineSession(t *testing.T) {
 
 func TestMonitorTicketIsSingleUse(t *testing.T) {
 	resetOnline(t)
-	onlineSessions.Add(NewLiveSession("s1", &SessionOpenInput{HostID: 1}))
+	onlineSessions.Add(NewLiveSession("s1", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"}))
 
 	token, expires, err := IssueMonitorTicket("s1")
 	if err != nil {
@@ -55,7 +55,7 @@ func TestMonitorTicketIsSingleUse(t *testing.T) {
 
 func TestMonitorTicketExpires(t *testing.T) {
 	resetOnline(t)
-	onlineSessions.Add(NewLiveSession("s2", &SessionOpenInput{HostID: 1}))
+	onlineSessions.Add(NewLiveSession("s2", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"}))
 
 	monitorTicketMu.Lock()
 	monitorTickets["expired-token"] = monitorTicket{SessionID: "s2", Expires: time.Now().Add(-time.Second)}
@@ -68,7 +68,7 @@ func TestMonitorTicketExpires(t *testing.T) {
 
 func TestBastionMonitorTicketView(t *testing.T) {
 	resetOnline(t)
-	onlineSessions.Add(NewLiveSession("s3", &SessionOpenInput{HostID: 1}))
+	onlineSessions.Add(NewLiveSession("s3", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"}))
 
 	view, err := BastionMonitorTicket("s3")
 	if err != nil {
@@ -84,7 +84,7 @@ func TestBastionMonitorTicketView(t *testing.T) {
 
 func TestIssueMonitorTicketPurgesExpired(t *testing.T) {
 	resetOnline(t)
-	onlineSessions.Add(NewLiveSession("s4", &SessionOpenInput{HostID: 1}))
+	onlineSessions.Add(NewLiveSession("s4", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"}))
 
 	monitorTicketMu.Lock()
 	monitorTickets["stale"] = monitorTicket{SessionID: "s4", Expires: time.Now().Add(-time.Minute)}

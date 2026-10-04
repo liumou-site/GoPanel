@@ -11,12 +11,12 @@ import (
 
 func TestNormalizeInput(t *testing.T) {
 	in := &HostInput{
-		Name:     "  node1 ",
-		Host:     " 10.0.0.1 ",
-		Username: " root ",
-		Group:    " web ",
-		Remark:   " 备注 ",
-		AuthType: " PASSWORD ",
+		Name:      "  node1 ",
+		Host:      " 10.0.0.1 ",
+		Username:  " root ",
+		GroupUuid: " web ",
+		Remark:    " 备注 ",
+		AuthType:  " PASSWORD ",
 	}
 	normalizeInput(in)
 	if in.Name != "node1" || in.Host != "10.0.0.1" || in.Username != "root" {

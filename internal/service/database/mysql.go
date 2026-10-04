@@ -115,6 +115,11 @@ func splitHosts(permission string) []string {
 	return res
 }
 
+// firstHost 取主机列表的首个主机（空则回退 %）。
+func firstHost(permission string) string {
+	return splitHosts(permission)[0]
+}
+
 // userIdentity 生成 'user'@'host' 标识（转义单引号）。
 func userIdentity(username, host string) string {
 	u := strings.ReplaceAll(username, `'`, `''`)

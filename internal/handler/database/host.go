@@ -76,7 +76,7 @@ func (h *Handler) AdoptHost(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/{id}/service [post]
 func (h *Handler) InstanceServiceAction(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
@@ -85,7 +85,7 @@ func (h *Handler) InstanceServiceAction(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	view, err := h.svc.InstanceServiceAction(id, req.Action)
+	view, err := h.svc.InstanceServiceAction(uuid, req.Action)
 	if err != nil {
 		switch {
 		case errors.Is(err, dbservice.ErrNotFound), errors.Is(err, berrors.ErrNotFound):

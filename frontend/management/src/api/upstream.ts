@@ -46,24 +46,24 @@ export function getUpstreamAll() {
 }
 
 export function addUpstream(data: UpstreamSubmitData) {
-  return request<{ id: number }>({
+  return request<{ uuid: string }>({
     url: "/upstream",
     method: "POST",
     data,
   });
 }
 
-export function editUpstream(id: number, data: UpstreamSubmitData) {
+export function editUpstream(uuid: string, data: UpstreamSubmitData) {
   return request<void>({
-    url: `/upstream/${id}`,
+    url: `/upstream/${uuid}`,
     method: "PUT",
     data,
   });
 }
 
-export function deleteUpstream(id: number) {
+export function deleteUpstream(uuid: string) {
   return request<{ unbound: number }>({
-    url: `/upstream/${id}`,
+    url: `/upstream/${uuid}`,
     method: "DELETE",
   });
 }
@@ -77,17 +77,17 @@ export function checkUpstreamAll() {
 }
 
 /** 单组针对性检测：探测指定上游的全部启用节点，返回逐节点结果 */
-export function checkUpstream(id: number) {
+export function checkUpstream(uuid: string) {
   return request<UpstreamCheckResult>({
-    url: `/upstream/${id}/check`,
+    url: `/upstream/${uuid}/check`,
     method: "POST",
   });
 }
 
 /** 上游详情（含绑定的后端节点视图：节点字段 + 绑定权重/备用） */
-export function getUpstreamDetail(id: number) {
+export function getUpstreamDetail(uuid: string) {
   return request<UpstreamItem & { nodes?: UpstreamNodeBindingView[] }>({
-    url: `/upstream/${id}`,
+    url: `/upstream/${uuid}`,
     method: "GET",
   });
 }
@@ -115,8 +115,8 @@ export function getUpstreamNodeList(params?: {
 }
 
 /** 新增后端节点资源 */
-export function addUpstreamNode(data: Omit<UpstreamNodeItem, "id">) {
-  return request<{ id: number }>({
+export function addUpstreamNode(data: Omit<UpstreamNodeItem, "id" | "uuid">) {
+  return request<{ uuid: string }>({
     url: "/upstream/nodes",
     method: "POST",
     data,
@@ -124,26 +124,29 @@ export function addUpstreamNode(data: Omit<UpstreamNodeItem, "id">) {
 }
 
 /** 编辑后端节点资源（所有绑定该节点的上游同步生效） */
-export function editUpstreamNode(id: number, data: Omit<UpstreamNodeItem, "id">) {
+export function editUpstreamNode(
+  uuid: string,
+  data: Omit<UpstreamNodeItem, "id" | "uuid">,
+) {
   return request<void>({
-    url: `/upstream/nodes/${id}`,
+    url: `/upstream/nodes/${uuid}`,
     method: "PUT",
     data,
   });
 }
 
 /** 删除后端节点资源（被上游绑定时后端拒绝） */
-export function deleteUpstreamNode(id: number) {
+export function deleteUpstreamNode(uuid: string) {
   return request<void>({
-    url: `/upstream/nodes/${id}`,
+    url: `/upstream/nodes/${uuid}`,
     method: "DELETE",
   });
 }
 
 /** 单节点针对性检测：TCP 拨测并落库在线状态 */
-export function checkUpstreamNode(id: number) {
+export function checkUpstreamNode(uuid: string) {
   return request<UpstreamNodeCheckResult>({
-    url: `/upstream/nodes/${id}/check`,
+    url: `/upstream/nodes/${uuid}/check`,
     method: "POST",
   });
 }

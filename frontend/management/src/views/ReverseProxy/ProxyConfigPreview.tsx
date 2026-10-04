@@ -31,14 +31,14 @@ export default function ProxyConfigPreview({
     if (open && record) {
       const initial = defaultType === "caddy" ? "caddy" : "nginx";
       setType(initial);
-      loadConfig(record.id, initial);
+      loadConfig(record.uuid, initial);
     }
   }, [open, record, defaultType]);
 
-  const loadConfig = async (id: number, kind: string) => {
+  const loadConfig = async (uuid: string, kind: string) => {
     setLoading(true);
     try {
-      const res = await getProxyConfig(id, kind);
+      const res = await getProxyConfig(uuid, kind);
       setContent(res.content || "");
       setFilename(res.filename || `${kind}.conf`);
     } catch (err) {
@@ -51,7 +51,7 @@ export default function ProxyConfigPreview({
   const handleTypeChange = (value: string | number) => {
     const kind = String(value);
     setType(kind);
-    if (record) loadConfig(record.id, kind);
+    if (record) loadConfig(record.uuid, kind);
   };
 
   const handleDownload = () => {

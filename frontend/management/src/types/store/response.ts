@@ -15,8 +15,8 @@ import type {
 
 /** 安装计划中的数据库关联概要（不回传密码，密码在 vars/.env 中） */
 export interface StorePlanDatabase {
-  /** 数据库实例 ID */
-  instance_id: number;
+  /** 数据库实例 UUID */
+  instance_uuid: string;
   /** 实例名称 */
   instance_name: string;
   /** 实例类型（mysql / mariadb） */

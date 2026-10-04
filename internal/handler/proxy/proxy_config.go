@@ -24,11 +24,11 @@ import (
 // @Success 200 {object} response.Body "操作成功"
 // @Router /proxy/{id}/config [get]
 func (h *Handler) PreviewConfig(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	m, _, err := h.svc.View(id)
+	m, _, err := h.svc.View(uuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "反向代理不存在")

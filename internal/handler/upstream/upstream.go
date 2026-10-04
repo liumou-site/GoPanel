@@ -128,11 +128,11 @@ func (h *Handler) Scan(c *gin.Context) {
 // @Failure 404 {object} response.Body "上游不存在"
 // @Router /upstream/{id} [get]
 func (h *Handler) Get(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	up, err := h.svc.Get(id)
+	up, err := h.svc.Get(uuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "上游不存在")
@@ -160,7 +160,7 @@ func (h *Handler) Add(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	id, err := h.svc.Create(&payload)
+	uuid, err := h.svc.Create(&payload)
 	if err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrInvalidInput):
@@ -172,5 +172,5 @@ func (h *Handler) Add(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, upstreamdata.CreateResult{ID: id})
+	response.OK(c, upstreamdata.CreateResult{Uuid: uuid})
 }

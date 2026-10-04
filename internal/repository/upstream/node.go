@@ -49,12 +49,12 @@ func (r *NodeRepo) Delete(query *upstreamdata.NodeQueryRequest) error {
 }
 
 // UpdateStatus 更新节点在线状态字段。
-func (r *NodeRepo) UpdateStatus(id uint, online string, lastCheckAt uint) error {
+func (r *NodeRepo) UpdateStatus(uuid, online string, lastCheckAt uint) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Model(&upstreamdata.Node{}).Where(`id = ?`, id).
+	return dbx.Model(&upstreamdata.Node{}).Where(`uuid = ?`, uuid).
 		Updates(map[string]interface{}{`online`: online, `last_check_at`: lastCheckAt}).Error
 }
 
@@ -100,10 +100,10 @@ func (r *NodeRepo) List(query *upstreamdata.NodeQueryRequest) ([]*upstreamdata.N
 	return rows, total, nil
 }
 
-// ListByIds 批量取节点（key 为主键；一次查询供绑定关系解析用）。
-func (r *NodeRepo) ListByIds(ids []uint) (map[uint]*upstreamdata.Node, error) {
-	result := map[uint]*upstreamdata.Node{}
-	if len(ids) == 0 {
+// ListByUuids 批量取节点（key 为uuid；一次查询供绑定关系解析用）。
+func (r *NodeRepo) ListByUuids(uuids []string) (map[string]*upstreamdata.Node, error) {
+	result := map[string]*upstreamdata.Node{}
+	if len(uuids) == 0 {
 		return result, nil
 	}
 	dbx, err := store.GetDB()
@@ -111,11 +111,11 @@ func (r *NodeRepo) ListByIds(ids []uint) (map[uint]*upstreamdata.Node, error) {
 		return nil, err
 	}
 	rows := []*upstreamdata.Node{}
-	if err := dbx.Where(`id IN ?`, ids).Find(&rows).Error; err != nil {
+	if err := dbx.Where(`uuid IN ?`, uuids).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
-		result[row.Id] = row
+		result[row.Uuid] = row
 	}
 	return result, nil
 }
@@ -126,6 +126,12 @@ func buildNodeQuery(db *gorm.DB, query *upstreamdata.NodeQueryRequest) *gorm.DB 
 		query = &upstreamdata.NodeQueryRequest{}
 	}
 	db = db.Model(&upstreamdata.Node{})
+	if query.Uuid != `` {
+		db = db.Where(`uuid = ?`, query.Uuid)
+	}
+	if len(query.Uuids) > 0 {
+		db = db.Where(`uuid IN ?`, query.Uuids)
+	}
 	if query.ID != nil {
 		db = db.Where(`id = ?`, *query.ID)
 	}

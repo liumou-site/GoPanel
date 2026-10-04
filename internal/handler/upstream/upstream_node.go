@@ -27,7 +27,7 @@ import (
 // @Success 200 {object} response.Body "操作成功"
 // @Router /upstream/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
@@ -36,7 +36,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if err := h.svc.Update(id, &payload); err != nil {
+	if err := h.svc.Update(uuid, &payload); err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "上游不存在")
@@ -62,11 +62,11 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /upstream/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	unbound, err := h.svc.Delete(id)
+	unbound, err := h.svc.Delete(uuid)
 	if err != nil {
 		c.Error(err)
 		response.ServerError(c, "删除上游失败")
@@ -124,7 +124,7 @@ func (h *Handler) NodeAdd(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	id, err := h.svc.NodeCreate(&payload)
+	uuid, err := h.svc.NodeCreate(&payload)
 	if err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrInvalidInput):
@@ -136,7 +136,7 @@ func (h *Handler) NodeAdd(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, upstreamdata.NodeCreateResult{ID: id})
+	response.OK(c, upstreamdata.NodeCreateResult{Uuid: uuid})
 }
 
 // NodeEdit 编辑后端节点资源。
@@ -151,7 +151,7 @@ func (h *Handler) NodeAdd(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /upstream/nodes/{nodeID} [put]
 func (h *Handler) NodeEdit(c *gin.Context) {
-	id, ok := params.ID(c, "nodeID")
+	uuid, ok := params.Uuid(c, "nodeID")
 	if !ok {
 		return
 	}
@@ -160,7 +160,7 @@ func (h *Handler) NodeEdit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if err := h.svc.NodeUpdate(id, &payload); err != nil {
+	if err := h.svc.NodeUpdate(uuid, &payload); err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "节点不存在")
@@ -187,11 +187,11 @@ func (h *Handler) NodeEdit(c *gin.Context) {
 // @Failure 400 {object} response.Body "节点已被上游绑定"
 // @Router /upstream/nodes/{nodeID} [delete]
 func (h *Handler) NodeDelete(c *gin.Context) {
-	id, ok := params.ID(c, "nodeID")
+	uuid, ok := params.Uuid(c, "nodeID")
 	if !ok {
 		return
 	}
-	if err := h.svc.NodeDelete(id); err != nil {
+	if err := h.svc.NodeDelete(uuid); err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "节点不存在")

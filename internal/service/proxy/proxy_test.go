@@ -7,7 +7,7 @@ import (
 // 反向代理：绑定行解析为 JSON 数组（纯函数）。
 
 func TestParseBinds(t *testing.T) {
-	raw := `[{"upstream_id":1,"weight":2},{"upstream_id":2,"weight":1}]`
+	raw := `[{"upstream_uuid":"0192d3e4-0000-7000-8000-000000000001","weight":2},{"upstream_uuid":"0192d3e4-0000-7000-8000-000000000002","weight":1}]`
 	binds, err := ParseBinds(raw)
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
@@ -15,7 +15,7 @@ func TestParseBinds(t *testing.T) {
 	if len(binds) != 2 {
 		t.Fatalf("应解析 2 条绑定，实际 %d", len(binds))
 	}
-	if binds[0].UpstreamId != 1 || binds[0].Weight != 2 {
+	if binds[0].UpstreamUuid != "0192d3e4-0000-7000-8000-000000000001" || binds[0].Weight != 2 {
 		t.Fatalf("首条绑定解析错误: %+v", binds[0])
 	}
 }

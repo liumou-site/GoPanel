@@ -72,7 +72,7 @@ func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, 
 
 // Update 更新实例（密码/证书留空沿用原值）。
 func (s *Service) Update(req *database.DatabaseUpdate) (*database.DatabaseView, error) {
-	item, err := s.repo.GetBy(&database.QueryRequest{Id: req.Id})
+	item, err := s.repo.GetBy(&database.QueryRequest{Uuid: req.Uuid})
 	if err != nil {
 		return nil, ErrNotFound
 	}

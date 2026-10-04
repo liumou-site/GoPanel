@@ -56,7 +56,7 @@ export default function ImportModal({ open, groups, onCancel, onDone }: Props) {
       const res = await importBastionHosts(raw, {
         format: values.format,
         group_mode: values.group_mode,
-        group: values.group,
+        group_uuid: values.group_uuid,
         username: values.username,
         auth_type: values.auth_type || "",
         password: values.auth_type === "password" ? values.password : "",

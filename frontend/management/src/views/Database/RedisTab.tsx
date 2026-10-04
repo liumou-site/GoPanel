@@ -18,7 +18,7 @@ export default function RedisTab() {
 
   const effective = useMemo(
     () =>
-      redisOptions.some((o) => o.name === selected) ? selected : undefined,
+      redisOptions.some((o) => o.uuid === selected) ? selected : undefined,
     [redisOptions, selected],
   );
 
@@ -32,7 +32,7 @@ export default function RedisTab() {
           value={effective}
           onChange={setSelected}
           options={redisOptions.map((o) => ({
-            value: o.name,
+            value: o.uuid,
             label: `${o.name} (${o.address}:${o.port})`,
           }))}
         />
@@ -57,7 +57,12 @@ export default function RedisTab() {
             {
               key: "conf",
               label: "运行配置",
-              children: <RedisConf instance={effective} />,
+              children: (
+                <RedisConf
+                  instance={effective}
+                  instanceName={selectedOption?.name ?? ""}
+                />
+              ),
             },
             {
               key: "persistence",

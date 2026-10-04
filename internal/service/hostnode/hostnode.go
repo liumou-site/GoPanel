@@ -47,8 +47,8 @@ func (s *Service) List(query *hostnodedata.QueryRequest) ([]*hostnodedata.View, 
 }
 
 // Get 查询单个节点视图（不含令牌）。
-func (s *Service) Get(id uint) (*hostnodedata.View, error) {
-	m, err := s.loadEntity(id)
+func (s *Service) Get(uuid string) (*hostnodedata.View, error) {
+	m, err := s.loadEntity(uuid)
 	if err != nil {
 		return nil, err
 	}
@@ -56,37 +56,37 @@ func (s *Service) Get(id uint) (*hostnodedata.View, error) {
 }
 
 // loadEntity 取实体（含令牌密文，仅内部使用：探测/推送/编辑回填）。
-func (s *Service) loadEntity(id uint) (*hostnodedata.HostNode, error) {
-	return s.repo.GetBy(&hostnodedata.QueryRequest{ID: &id})
+func (s *Service) loadEntity(uuid string) (*hostnodedata.HostNode, error) {
+	return s.repo.GetBy(&hostnodedata.QueryRequest{Uuid: &uuid})
 }
 
 // Create 新增节点（名称唯一性校验；令牌加密落库）。
-func (s *Service) Create(in *hostnodedata.CreateInput) (uint, error) {
+func (s *Service) Create(in *hostnodedata.CreateInput) (string, error) {
 	if in.Name == `` || in.Address == `` || in.Token == `` {
-		return 0, berrors.ErrInvalidInput
+		return ``, berrors.ErrInvalidInput
 	}
 	exists, err := s.repo.Count(&hostnodedata.QueryRequest{Name: &in.Name})
 	if err != nil {
-		return 0, err
+		return ``, err
 	}
 	if exists > 0 {
-		return 0, berrors.ErrConflict
+		return ``, berrors.ErrConflict
 	}
 	token, err := EncryptToken(in.Token)
 	if err != nil {
-		return 0, err
+		return ``, err
 	}
 	m := &hostnodedata.HostNode{Name: in.Name, Address: in.Address, Token: token, Remark: in.Remark}
 	m.ApplyDefaults()
 	if err := s.repo.Create(m); err != nil {
-		return 0, err
+		return ``, err
 	}
-	return m.Id, nil
+	return m.Uuid, nil
 }
 
 // Update 编辑节点（令牌留空表示保持不变；非空则重新加密）。
-func (s *Service) Update(id uint, in *hostnodedata.UpdateInput) error {
-	old, err := s.repo.GetBy(&hostnodedata.QueryRequest{ID: &id})
+func (s *Service) Update(uuid string, in *hostnodedata.UpdateInput) error {
+	old, err := s.repo.GetBy(&hostnodedata.QueryRequest{Uuid: &uuid})
 	if err != nil {
 		return err
 	}
@@ -96,14 +96,14 @@ func (s *Service) Update(id uint, in *hostnodedata.UpdateInput) error {
 			return err
 		}
 	}
-	m := &hostnodedata.HostNode{Id: id, Name: in.Name, Address: in.Address, Token: token, Remark: in.Remark}
+	m := &hostnodedata.HostNode{Id: old.Id, Uuid: uuid, Name: in.Name, Address: in.Address, Token: token, Remark: in.Remark}
 	m.ApplyDefaults()
 	return s.repo.Update(m)
 }
 
 // Delete 删除节点。
-func (s *Service) Delete(id uint) error {
-	return s.repo.Delete(&hostnodedata.QueryRequest{ID: &id})
+func (s *Service) Delete(uuid string) error {
+	return s.repo.Delete(&hostnodedata.QueryRequest{Uuid: &uuid})
 }
 
 // agentStatusResponse 节点 /agent/status 响应体。
@@ -113,9 +113,9 @@ type agentStatusResponse struct {
 	Arch    string `json:"arch"`    // 节点系统架构
 }
 
-// Check 按 ID 探测节点状态（在线监控；令牌在服务内解密）。
-func (s *Service) Check(id uint) error {
-	node, err := s.loadEntity(id)
+// Check 按 uuid 探测节点状态（在线监控；令牌在服务内解密）。
+func (s *Service) Check(uuid string) error {
+	node, err := s.loadEntity(uuid)
 	if err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func (s *Service) CheckAll() {
 
 // markStatus 回写节点状态与最近探测时间。
 func (s *Service) markStatus(node *hostnodedata.HostNode, update hostnodedata.StatusUpdate) error {
-	update.ID = node.Id
+	update.Uuid = node.Uuid
 	update.LastCheckAt = uint(time.Now().Unix())
 	return s.repo.UpdateStatus(&update)
 }
@@ -190,9 +190,9 @@ type AgentConfigPush struct {
 	Content string `json:"content"` // 配置内容
 }
 
-// PushConfig 按 ID 向节点推送配置文件（令牌在服务内解密）。
-func (s *Service) PushConfig(id uint, push AgentConfigPush) error {
-	node, err := s.loadEntity(id)
+// PushConfig 按 uuid 向节点推送配置文件（令牌在服务内解密）。
+func (s *Service) PushConfig(uuid string, push AgentConfigPush) error {
+	node, err := s.loadEntity(uuid)
 	if err != nil {
 		return err
 	}

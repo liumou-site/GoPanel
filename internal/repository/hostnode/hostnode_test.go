@@ -34,10 +34,10 @@ func TestHostNode(t *testing.T) {
 	if err := repo.Create(n); err != nil {
 		t.Fatalf("创建失败: %v", err)
 	}
-	if err := repo.UpdateStatus(&hostnodedata.StatusUpdate{ID: n.Id, Status: "online", Version: "1.0", OS: "linux", Arch: "amd64", LastCheckAt: 1}); err != nil {
+	if err := repo.UpdateStatus(&hostnodedata.StatusUpdate{Uuid: n.Uuid, Status: "online", Version: "1.0", OS: "linux", Arch: "amd64", LastCheckAt: 1}); err != nil {
 		t.Fatalf("更新状态失败: %v", err)
 	}
-	got, err := repo.GetBy(&hostnodedata.QueryRequest{ID: &n.Id})
+	got, err := repo.GetBy(&hostnodedata.QueryRequest{Uuid: &n.Uuid})
 	if err != nil || got.Status != "online" || got.Version != "1.0" {
 		t.Fatalf("状态未更新: %+v err=%v", got, err)
 	}

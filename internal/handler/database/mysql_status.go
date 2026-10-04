@@ -22,7 +22,7 @@ import (
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/mysql/status [get]
 func (h *Handler) MysqlStatus(c *gin.Context) {
-	status, err := h.svc.LoadMysqlStatus(c.Query("database"))
+	status, err := h.svc.LoadMysqlStatus(c.Query("instance_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询状态失败："+err.Error())
 		return
@@ -40,7 +40,7 @@ func (h *Handler) MysqlStatus(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/mysql/variables [get]
 func (h *Handler) MysqlVariables(c *gin.Context) {
-	rows, err := h.svc.LoadMysqlVariables(c.Query("database"))
+	rows, err := h.svc.LoadMysqlVariables(c.Query("instance_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询参数失败："+err.Error())
 		return
@@ -81,7 +81,7 @@ func (h *Handler) MysqlVariablesUpdate(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/mysql/formats [get]
 func (h *Handler) MysqlFormats(c *gin.Context) {
-	rows, err := h.svc.LoadMysqlFormatOptions(c.Query("database"))
+	rows, err := h.svc.LoadMysqlFormatOptions(c.Query("instance_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询字符集失败："+err.Error())
 		return
@@ -99,7 +99,7 @@ func (h *Handler) MysqlFormats(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/mysql/remote-access [get]
 func (h *Handler) MysqlRemoteAccess(c *gin.Context) {
-	enabled, err := h.svc.LoadMysqlRemoteAccess(c.Query("database"))
+	enabled, err := h.svc.LoadMysqlRemoteAccess(c.Query("instance_uuid"))
 	if err != nil {
 		if errors.Is(err, dbservice.ErrNotFound) {
 			response.NotFound(c, "实例不存在")

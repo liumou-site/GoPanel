@@ -41,8 +41,8 @@ export interface DatabaseCreate {
 
 /** 更新实例（密码/证书留空沿用原值） */
 export interface DatabaseUpdate {
-  /** 上行参数：实例 ID */
-  id: number;
+  /** 上行参数：实例 UUID */
+  uuid: string;
   /** 上行参数：数据库类型 */
   type?: DatabaseType;
   /** 上行参数：版本 */
@@ -103,16 +103,16 @@ export interface DBCheck {
 
 /** 备份请求 */
 export interface BackupCreate {
-  /** 上行参数：所属实例名称 */
-  database: string;
+  /** 上行参数：所属实例 UUID */
+  instance_uuid: string;
   /** 上行参数：备份文件名，可选（缺省按时间生成） */
   name?: string;
 }
 
 /** 恢复请求 */
 export interface BackupRecover {
-  /** 上行参数：所属实例名称 */
-  database: string;
+  /** 上行参数：所属实例 UUID */
+  instance_uuid: string;
   /** 上行参数：备份名，可选 */
   name?: string;
   /** 上行参数：待恢复的备份文件名 */

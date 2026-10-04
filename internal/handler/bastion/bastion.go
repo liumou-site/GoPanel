@@ -81,14 +81,14 @@ func (h *Handler) Status(c *gin.Context) {
 // @Success 200 {object} response.ListEnvelope "操作成功"
 // @Router /bastion/hosts [get]
 func (h *Handler) HostIndex(c *gin.Context) {
-	group := c.Query("group")
+	groupUuid := c.Query("group_uuid")
 	status := c.Query("status")
 	req := &bastiondata.QueryRequest{
-		Group:   &group,
-		Status:  &status,
-		Keyword: strings.TrimSpace(c.Query("keyword")),
-		Page:    atoi(c, "page"),
-		Size:    atoi(c, "size"),
+		GroupUuid: groupUuid,
+		Status:    &status,
+		Keyword:   strings.TrimSpace(c.Query("keyword")),
+		Page:      atoi(c, "page"),
+		Size:      atoi(c, "size"),
 	}
 	req.Normalize()
 	rows, total, err := bastion.BastionHostList(req)
@@ -142,11 +142,11 @@ func (h *Handler) HostEdit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	view, err := bastion.BastionHostUpdate(id, in)
+	view, err := bastion.BastionHostUpdate(uuid, in)
 	switch {
 	case err == nil:
 		response.OK(c, view)
@@ -171,11 +171,11 @@ func (h *Handler) HostEdit(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /bastion/hosts/{id} [delete]
 func (h *Handler) HostDelete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	if err := bastion.BastionHostDelete(id); err != nil {
+	if err := bastion.BastionHostDelete(uuid); err != nil {
 		if errors.Is(err, bastion.ErrNotFound) {
 			response.NotFound(c, bastionError(err))
 			return
@@ -199,11 +199,11 @@ func (h *Handler) HostCheck(c *gin.Context) {
 	if !h.requireGate(c) {
 		return
 	}
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	result, err := bastion.BastionHostCheck(id)
+	result, err := bastion.BastionHostCheck(uuid)
 	if err != nil {
 		if errors.Is(err, bastion.ErrNotFound) {
 			response.NotFound(c, bastionError(err))

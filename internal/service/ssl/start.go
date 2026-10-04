@@ -10,8 +10,8 @@ import (
 //
 // ssl 包不直接依赖 dnsaccount 包（避免包循环），由本层负责桥接。
 func StartRenewer() {
-	RegisterDNSAccountResolver(func(id uint) (*acme.Credentials, error) {
-		cred, err := dnsaccount.NewService().Resolve(id)
+	RegisterDNSAccountResolver(func(uuid string) (*acme.Credentials, error) {
+		cred, err := dnsaccount.NewService().Resolve(uuid)
 		if err != nil {
 			return nil, err
 		}

@@ -3,7 +3,7 @@
  *
  * 对应后端 /bastion/* 路由（REST 风格）：
  * - 概览：GET /bastion/status
- * - 主机：GET/POST /bastion/hosts，PUT/DELETE /bastion/hosts/:id，POST /bastion/hosts/:id/check
+ * - 主机：GET/POST /bastion/hosts，PUT/DELETE /bastion/hosts/:uuid，POST /bastion/hosts/:uuid/check
  * - 分组：GET /bastion/groups
  * - 安全码：GET /bastion/security，POST /bastion/security/{verify,set,toggle}
  *
@@ -37,8 +37,8 @@ export function getBastionStatus() {
 export function getBastionList(params: {
   /** 上行参数：名称/地址/用户关键字，可选 */
   keyword?: string;
-  /** 上行参数：按分组筛选，可选 */
-  group?: string;
+  /** 上行参数：按分组 UUID 筛选，可选 */
+  group_uuid?: string;
   /** 上行参数：按状态筛选，可选 */
   status?: string;
   /** 上行参数：页码，可选 */
@@ -61,24 +61,24 @@ export function addBastion(data: BastionHostFormData) {
   });
 }
 
-export function editBastion(id: number, data: BastionHostFormData) {
+export function editBastion(uuid: string, data: BastionHostFormData) {
   return request<BastionHost>({
-    url: `/bastion/hosts/${id}`,
+    url: `/bastion/hosts/${uuid}`,
     method: "PUT",
     data,
   });
 }
 
-export function deleteBastion(id: number) {
+export function deleteBastion(uuid: string) {
   return request<void>({
-    url: `/bastion/hosts/${id}`,
+    url: `/bastion/hosts/${uuid}`,
     method: "DELETE",
   });
 }
 
-export function checkBastionHost(id: number) {
+export function checkBastionHost(uuid: string) {
   return request<BastionCheckResult>({
-    url: `/bastion/hosts/${id}/check`,
+    url: `/bastion/hosts/${uuid}/check`,
     method: "POST",
   });
 }
@@ -102,11 +102,11 @@ export function checkBastionHostForm(data: BastionHostFormCheckPayload) {
  * 主机未托管凭据时，需在 payload 中携带本次连接临时输入的凭据（不落库）。
  */
 export function connectBastionHost(
-  id: number,
+  uuid: string,
   payload?: BastionConnectPayload,
 ) {
   return request<BastionConnectTicket>({
-    url: `/bastion/hosts/${id}/connect`,
+    url: `/bastion/hosts/${uuid}/connect`,
     method: "POST",
     data: payload ?? {},
   });

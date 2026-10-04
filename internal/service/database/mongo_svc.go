@@ -45,8 +45,8 @@ func (s *Service) LoadMongoDBs(query *database.MongoQueryRequest) ([]*database.M
 	views := make([]*database.MongodbDBView, 0, len(rows))
 	for _, r := range rows {
 		views = append(views, &database.MongodbDBView{
-			Id: r.Id, Name: r.Name, From: r.From, MongoName: r.MongodbName,
-			Username: r.Username, IsDelete: r.IsDelete, Description: r.Description,
+			Id: r.Id, Uuid: r.Uuid, Name: r.Name, From: r.From, InstanceUuid: r.InstanceUuid,
+			UserUuid: r.UserUuid, IsDelete: r.IsDelete, Description: r.Description,
 			Created: r.Created,
 		})
 	}
@@ -55,7 +55,7 @@ func (s *Service) LoadMongoDBs(query *database.MongoQueryRequest) ([]*database.M
 
 // CreateMongoDB 创建 MongoDB 数据库并绑定账号。
 func (s *Service) CreateMongoDB(req *database.MongodbDBCreate) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -70,21 +70,37 @@ func (s *Service) CreateMongoDB(req *database.MongodbDBCreate) error {
 	if err := client.CreateDatabase(req.Name); err != nil {
 		return err
 	}
-	if err := client.CreateUser(req.Name, req.Username, req.Password, req.Permission); err != nil {
-		_ = client.DropDatabase(req.Name)
-		return err
+	userUuid := ``
+	if req.Username != `` {
+		if err := client.CreateUser(req.Name, req.Username, req.Password, req.Permission); err != nil {
+			_ = client.DropDatabase(req.Name)
+			return err
+		}
+		enc, _ := encryptValue(req.Password)
+		user := &database.DatabaseUser{
+			Type: item.Type, InstanceUuid: item.Uuid, Username: req.Username,
+			Host: `localhost`, Password: enc, Description: req.Description,
+		}
+		if err := s.user.Save(user); err != nil {
+			return err
+		}
+		saved, err := s.user.GetBy(item.Type, item.Uuid, req.Username, `localhost`)
+		if err != nil {
+			return err
+		}
+		userUuid = saved.Uuid
 	}
 	enc, _ := encryptValue(req.Password)
 	record := &database.DatabaseMongodb{
-		Name: req.Name, From: item.From, MongodbName: item.Name,
-		Username: req.Username, Password: enc, Description: req.Description,
+		Name: req.Name, From: item.From, InstanceUuid: item.Uuid,
+		UserUuid: userUuid, Password: enc, Description: req.Description,
 	}
 	return s.mongo.Create(record)
 }
 
 // DeleteMongoDB 删除 MongoDB 数据库。
 func (s *Service) DeleteMongoDB(req *database.MongodbDBDelete) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -96,19 +112,17 @@ func (s *Service) DeleteMongoDB(req *database.MongodbDBDelete) error {
 	if err := client.DropDatabase(req.Name); err != nil && !req.ForceDelete {
 		return err
 	}
-	if req.Id != 0 {
-		if err := s.mongo.Delete(req.Id); err != nil && !req.ForceDelete {
+	if req.Uuid != `` {
+		if err := s.mongo.Delete(req.Uuid); err != nil && !req.ForceDelete {
 			return err
 		}
-	} else if err := s.mongo.DeleteByNames(item.Name); err != nil {
-		return err
 	}
-	return nil
+	return s.grant.DeleteByInstance(database.NormalizeType(item.Type), item.Uuid)
 }
 
 // SyncMongoFromRemote 同步实例内全部库到本地记录。
-func (s *Service) SyncMongoFromRemote(databaseName string) error {
-	item, err := s.Get(databaseName)
+func (s *Service) SyncMongoFromRemote(instanceUuid string) error {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -121,7 +135,7 @@ func (s *Service) SyncMongoFromRemote(databaseName string) error {
 	if err != nil {
 		return err
 	}
-	existing, err := s.mongo.ListAll(item.Name)
+	existing, err := s.mongo.ListAll(item.Uuid)
 	if err != nil {
 		return err
 	}
@@ -134,7 +148,7 @@ func (s *Service) SyncMongoFromRemote(databaseName string) error {
 			continue
 		}
 		record := &database.DatabaseMongodb{
-			Name: name, From: item.From, MongodbName: item.Name,
+			Name: name, From: item.From, InstanceUuid: item.Uuid,
 		}
 		if err := s.mongo.Create(record); err != nil {
 			return err
@@ -143,41 +157,51 @@ func (s *Service) SyncMongoFromRemote(databaseName string) error {
 	return nil
 }
 
-// UpdateMongoDBDescription 更新库描述。
-func (s *Service) UpdateMongoDBDescription(id uint, desc string) error {
-	return s.mongo.UpdateDescription(id, desc)
+// UpdateMongoDBDescription 按 uuid 更新库描述。
+func (s *Service) UpdateMongoDBDescription(uuid, desc string) error {
+	return s.mongo.UpdateDescription(uuid, desc)
 }
 
-// BindMongoUser 绑定账号到 MongoDB 库（建用户并授权）。
+// BindMongoUser 绑定已有账号到 MongoDB 库（账号按 uuid 解析出用户名密码）。
 func (s *Service) BindMongoUser(req *database.MongodbBind) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
+	}
+	meta, err := s.user.GetByUuid(req.UserUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	pass, err := decryptValue(meta.Password)
+	if err != nil {
+		return err
 	}
 	client, err := mongoExecFrom(item)
 	if err != nil {
 		return err
 	}
 	defer client.cli.Disconnect(nil)
-	if err := client.CreateUser(req.Name, req.Username, req.Password, `readWrite`); err != nil {
+	if err := client.CreateUser(req.Name, meta.Username, pass, `readWrite`); err != nil {
 		return err
 	}
-	enc, _ := encryptValue(req.Password)
-	record, err := s.mongo.GetByName(item.Name, req.Name)
-	if err == nil {
-		return s.mongo.UpdateAccount(record.Id, req.Username, enc)
+	record, err := s.mongo.GetByInstance(item.Uuid, req.Name)
+	if err != nil {
+		_ = s.mongo.Create(&database.DatabaseMongodb{
+			Name: req.Name, From: item.From, InstanceUuid: item.Uuid,
+			UserUuid: req.UserUuid, Password: meta.Password,
+		})
+		return nil
 	}
-	// 记录不存在则补建
-	_ = s.mongo.Create(&database.DatabaseMongodb{
-		Name: req.Name, From: item.From, MongodbName: item.Name,
-		Username: req.Username, Password: enc,
-	})
-	return nil
+	return s.mongo.UpdateAccount(record.Uuid, req.UserUuid, meta.Password)
 }
 
 // ChangeMongoPassword 修改 MongoDB 账号密码。
 func (s *Service) ChangeMongoPassword(req *database.MongodbPassword) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	meta, err := s.user.GetByUuid(req.UserUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -186,19 +210,20 @@ func (s *Service) ChangeMongoPassword(req *database.MongodbPassword) error {
 		return err
 	}
 	defer client.cli.Disconnect(nil)
-	if err := client.ChangePassword(req.Name, req.Username, req.Password); err != nil {
+	if err := client.ChangePassword(req.Name, meta.Username, req.Password); err != nil {
 		return err
 	}
 	enc, _ := encryptValue(req.Password)
-	if record, err := s.mongo.GetByName(item.Name, req.Name); err == nil {
-		return s.mongo.UpdateAccount(record.Id, req.Username, enc)
-	}
-	return nil
+	return s.user.UpdatePassword(meta.Uuid, enc, ``)
 }
 
 // ChangeMongoPrivileges 变更 MongoDB 账号权限。
 func (s *Service) ChangeMongoPrivileges(req *database.MongodbPrivileges) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	meta, err := s.user.GetByUuid(req.UserUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -207,12 +232,16 @@ func (s *Service) ChangeMongoPrivileges(req *database.MongodbPrivileges) error {
 		return err
 	}
 	defer client.cli.Disconnect(nil)
-	return client.ChangePrivileges(req.Name, req.Username, req.Permission)
+	return client.ChangePrivileges(req.Name, meta.Username, req.Permission)
 }
 
-// LoadMongoPrivileges 读取 MongoDB 账号权限。
-func (s *Service) LoadMongoPrivileges(databaseName, name, username string) (string, error) {
-	item, err := s.Get(databaseName)
+// LoadMongoPrivileges 读取 MongoDB 账号权限（账号按 uuid 解析）。
+func (s *Service) LoadMongoPrivileges(instanceUuid, dbName, userUuid string) (string, error) {
+	item, err := s.GetByUuid(instanceUuid)
+	if err != nil {
+		return ``, ErrNotFound
+	}
+	meta, err := s.user.GetByUuid(userUuid)
 	if err != nil {
 		return ``, ErrNotFound
 	}
@@ -221,5 +250,5 @@ func (s *Service) LoadMongoPrivileges(databaseName, name, username string) (stri
 		return ``, err
 	}
 	defer client.cli.Disconnect(nil)
-	return client.LoadUserPrivileges(name, username)
+	return client.LoadUserPrivileges(dbName, meta.Username)
 }

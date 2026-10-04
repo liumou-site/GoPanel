@@ -6,8 +6,8 @@ import (
 )
 
 // ListMysqlUsers 列出实例内全部账号。
-func (s *Service) ListMysqlUsers(databaseName string) ([]*database.MysqlUserView, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) ListMysqlUsers(instanceUuid string) ([]*database.MysqlUserView, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -19,8 +19,8 @@ func (s *Service) ListMysqlUsers(databaseName string) ([]*database.MysqlUserView
 	if err != nil {
 		return nil, err
 	}
-	// 合并本地描述信息
-	metas, err := s.user.List(item.Type, item.Name, ``)
+	// 合并本地描述信息（按 username@host 映射本地账号 uuid）
+	metas, err := s.user.List(item.Type, item.Uuid, ``)
 	if err != nil {
 		return nil, err
 	}
@@ -32,6 +32,7 @@ func (s *Service) ListMysqlUsers(databaseName string) ([]*database.MysqlUserView
 	for _, u := range users {
 		view := &database.MysqlUserView{Username: u.Username, Host: u.Host}
 		if meta, ok := metaMap[u.Username+`@`+u.Host]; ok {
+			view.Uuid = meta.Uuid
 			view.Description = meta.Description
 			view.IsDelete = meta.IsDelete
 		}
@@ -40,9 +41,9 @@ func (s *Service) ListMysqlUsers(databaseName string) ([]*database.MysqlUserView
 	return views, nil
 }
 
-// ListMysqlGrants 列出实例内全部授权。
-func (s *Service) ListMysqlGrants(databaseName string) ([]*database.MysqlGrantView, error) {
-	item, err := s.Get(databaseName)
+// ListMysqlGrants 列出实例内全部授权（按用户 uuid 关联）。
+func (s *Service) ListMysqlGrants(instanceUuid string) ([]*database.MysqlGrantView, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -54,10 +55,19 @@ func (s *Service) ListMysqlGrants(databaseName string) ([]*database.MysqlGrantVi
 	if err != nil {
 		return nil, err
 	}
+	// 用本地账号记录把 username@host 映射为账号 uuid
+	metas, err := s.user.List(item.Type, item.Uuid, ``)
+	if err != nil {
+		return nil, err
+	}
+	metaMap := map[string]string{}
+	for _, m := range metas {
+		metaMap[m.Username+`@`+m.Host] = m.Uuid
+	}
 	views := make([]*database.MysqlGrantView, 0, len(grants))
 	for _, g := range grants {
 		views = append(views, &database.MysqlGrantView{
-			Database: g.Database, Username: g.Username, Host: g.Host,
+			DBName: g.Database, UserUuid: metaMap[g.Username+`@`+g.Host],
 		})
 	}
 	return views, nil
@@ -65,7 +75,7 @@ func (s *Service) ListMysqlGrants(databaseName string) ([]*database.MysqlGrantVi
 
 // CreateMysqlUser 创建账号并授权初始库。
 func (s *Service) CreateMysqlUser(req *database.MysqlUserCreate) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -79,24 +89,35 @@ func (s *Service) CreateMysqlUser(req *database.MysqlUserCreate) error {
 	if err := executor.CreateUserOnly(req.Username, req.Host, req.Password); err != nil {
 		return err
 	}
+	enc, _ := encryptValue(req.Password)
+	userUuid, err := s.ensureUserRecord(&database.EnsureUserParams{
+		Type: item.Type, InstanceUuid: item.Uuid,
+		Username: req.Username, Host: req.Host, PasswordEnc: enc, Description: req.Description,
+	})
+	if err != nil {
+		return err
+	}
 	for _, dbName := range req.Dbs {
 		if err := executor.GrantUser(dbName, req.Username, req.Host); err != nil {
 			return err
 		}
 		record := &database.DatabaseGrant{
-			Type: item.Type, Database: item.Name, DBName: dbName,
-			Username: req.Username, Host: req.Host,
+			Type: item.Type, InstanceUuid: item.Uuid, DBName: dbName, UserUuid: userUuid,
 		}
 		if err := s.grant.Create(record); err != nil {
 			return err
 		}
 	}
-	return saveMysqlUserCreds(item.Type, item.Name, req.Username, req.Host, req.Password, req.Description)
+	return nil
 }
 
 // UpdateMysqlUser 修改账号主机与描述。
 func (s *Service) UpdateMysqlUser(req *database.MysqlUserUpdate) error {
-	item, err := s.Get(req.Database)
+	meta, err := s.user.GetByUuid(req.UserUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	item, err := s.GetByUuid(meta.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -104,38 +125,25 @@ func (s *Service) UpdateMysqlUser(req *database.MysqlUserUpdate) error {
 	if err != nil {
 		return err
 	}
-	if err := executor.RenameUser(req.Username, req.Host, req.NewHost); err != nil {
+	if err := executor.RenameUser(meta.Username, meta.Host, req.NewHost); err != nil {
 		return err
 	}
-	// 迁移本地账号记录与授权记录
-	if meta, err := s.user.GetBy(item.Type, item.Name, req.Username, req.Host); err == nil {
-		meta.Host = req.NewHost
-		if req.Description != `` {
-			meta.Description = req.Description
-		}
-		_ = s.user.Delete(meta.Id)
-		meta.Id = 0
-		meta.Created = 0
-		if err := s.user.Save(meta); err != nil {
-			return err
-		}
+	// 迁移本地账号记录（删旧建新，保留 uuid 需另行更新）
+	meta.Host = req.NewHost
+	if req.Description != `` {
+		meta.Description = req.Description
 	}
-	if grants, err := s.grant.ListByUser(item.Type, item.Name, req.Username, req.Host); err == nil {
-		for _, g := range grants {
-			_ = s.grant.Delete(item.Type, item.Name, g.DBName, g.Username, g.Host)
-			ng := &database.DatabaseGrant{
-				Type: g.Type, Database: g.Database, DBName: g.DBName,
-				Username: g.Username, Host: req.NewHost,
-			}
-			_ = s.grant.Create(ng)
-		}
-	}
-	return nil
+	meta.Id = 0
+	return s.user.Save(meta)
 }
 
 // ChangeMysqlUserPassword 修改账号密码。
 func (s *Service) ChangeMysqlUserPassword(req *database.MysqlUserPassword) error {
-	item, err := s.Get(req.Database)
+	meta, err := s.user.GetByUuid(req.UserUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	item, err := s.GetByUuid(meta.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -143,20 +151,20 @@ func (s *Service) ChangeMysqlUserPassword(req *database.MysqlUserPassword) error
 	if err != nil {
 		return err
 	}
-	if err := executor.ChangePassword(req.Username, req.Host, req.Password); err != nil {
+	if err := executor.ChangePassword(meta.Username, meta.Host, req.Password); err != nil {
 		return err
 	}
 	enc, _ := encryptValue(req.Password)
-	if meta, err := s.user.GetBy(item.Type, item.Name, req.Username, req.Host); err == nil {
-		return s.user.UpdatePassword(meta.Id, enc, ``)
-	}
-	// 无本地记录时补建（记录密码元数据）
-	return saveMysqlUserCreds(item.Type, item.Name, req.Username, req.Host, req.Password, ``)
+	return s.user.UpdatePassword(meta.Uuid, enc, ``)
 }
 
 // DeleteMysqlUser 删除账号。
 func (s *Service) DeleteMysqlUser(req *database.MysqlUserDelete) error {
-	item, err := s.Get(req.Database)
+	meta, err := s.user.GetByUuid(req.UserUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	item, err := s.GetByUuid(meta.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -164,23 +172,23 @@ func (s *Service) DeleteMysqlUser(req *database.MysqlUserDelete) error {
 	if err != nil {
 		return err
 	}
-	if err := executor.DropUser(req.Username, req.Host); err != nil {
+	if err := executor.DropUser(meta.Username, meta.Host); err != nil {
 		return err
 	}
-	if meta, err := s.user.GetBy(item.Type, item.Name, req.Username, req.Host); err == nil {
-		_ = s.user.Delete(meta.Id)
+	// 清理本地账号与授权记录
+	if err := s.user.Delete(meta.Uuid); err != nil {
+		return err
 	}
-	if grants, err := s.grant.ListByUser(item.Type, item.Name, req.Username, req.Host); err == nil {
-		for _, g := range grants {
-			_ = s.grant.Delete(item.Type, item.Name, g.DBName, g.Username, g.Host)
-		}
-	}
-	return nil
+	return s.grant.DeleteByUser(item.Type, item.Uuid, meta.Uuid)
 }
 
 // GrantMysqlUser 授权账号访问库。
 func (s *Service) GrantMysqlUser(req *database.MysqlGrantCreate) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	meta, err := s.user.GetByUuid(req.UserUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -188,19 +196,22 @@ func (s *Service) GrantMysqlUser(req *database.MysqlGrantCreate) error {
 	if err != nil {
 		return err
 	}
-	if err := executor.GrantUser(req.Db, req.Username, req.Host); err != nil {
+	if err := executor.GrantUser(req.Db, meta.Username, meta.Host); err != nil {
 		return err
 	}
 	record := &database.DatabaseGrant{
-		Type: item.Type, Database: item.Name, DBName: req.Db,
-		Username: req.Username, Host: req.Host,
+		Type: item.Type, InstanceUuid: item.Uuid, DBName: req.Db, UserUuid: req.UserUuid,
 	}
 	return s.grant.Create(record)
 }
 
 // RevokeMysqlGrant 回收账号对库的授权。
 func (s *Service) RevokeMysqlGrant(req *database.MysqlGrantDelete) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
+	if err != nil {
+		return ErrNotFound
+	}
+	meta, err := s.user.GetByUuid(req.UserUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -208,15 +219,16 @@ func (s *Service) RevokeMysqlGrant(req *database.MysqlGrantDelete) error {
 	if err != nil {
 		return err
 	}
-	if err := executor.RevokeGrant(req.Db, req.Username, req.Host); err != nil {
+	if err := executor.RevokeGrant(req.Db, meta.Username, meta.Host); err != nil {
 		return err
 	}
-	return s.grant.Delete(item.Type, item.Name, req.Db, req.Username, req.Host)
+	// 删除本地授权记录（按实例 + 库 + 用户 uuid）
+	return s.grant.DeleteByOne(item.Type, item.Uuid, req.Db, req.UserUuid)
 }
 
 // ListMysqlGrantSummary 按库聚合授权账号（前端授权面板）。
-func (s *Service) ListMysqlGrantSummary(databaseName string, dbNames []string) ([]*database.MysqlGrantSummary, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) ListMysqlGrantSummary(instanceUuid string, dbNames []string) ([]*database.MysqlGrantSummary, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}

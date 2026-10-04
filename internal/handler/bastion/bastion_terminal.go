@@ -30,7 +30,7 @@ func (h *Handler) HostCheckInput(c *gin.Context) {
 		return
 	}
 	// 回退使用托管凭据（编辑模式留空凭据）属于凭据类操作，需通过安全码门禁
-	if req.ID > 0 && !req.HasCredential() && !h.requireGate(c) {
+	if req.Uuid != `` && !req.HasCredential() && !h.requireGate(c) {
 		return
 	}
 	result, err := bastion.BastionHostCheckInput(req)
@@ -71,11 +71,11 @@ func (h *Handler) HostConnect(c *gin.Context) {
 			return
 		}
 	}
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	view, err := bastion.BastionHostConnectTicket(id, req, bastion.ConnectMeta{
+	view, err := bastion.BastionHostConnectTicket(uuid, req, bastion.ConnectMeta{
 		Username: c.GetString(middleware.CtxUserID),
 		ClientIP: c.ClientIP(),
 	})

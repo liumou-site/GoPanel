@@ -53,12 +53,12 @@ func (r *UpstreamRepo) Delete(query *upstreamdata.QueryRequest) error {
 }
 
 // UpdateStatus 更新上游在线状态字段。
-func (r *UpstreamRepo) UpdateStatus(id uint, online string, lastCheckAt uint) error {
+func (r *UpstreamRepo) UpdateStatus(uuid, online string, lastCheckAt uint) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Model(&upstreamdata.Upstream{}).Where(`id = ?`, id).
+	return dbx.Model(&upstreamdata.Upstream{}).Where(`uuid = ?`, uuid).
 		Updates(map[string]interface{}{`online`: online, `last_check_at`: lastCheckAt}).Error
 }
 
@@ -129,6 +129,9 @@ func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB 
 	if query == nil {
 		return db
 	}
+	if query.Uuid != `` {
+		db = db.Where(`uuid = ?`, query.Uuid)
+	}
 	if query.ID != nil {
 		db = db.Where(`id = ?`, *query.ID)
 	}
@@ -144,8 +147,8 @@ func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB 
 	if query.Protocol != nil && *query.Protocol != `` {
 		db = db.Where(`protocol = ?`, *query.Protocol)
 	}
-	if len(query.IDs) > 0 {
-		db = db.Where(`id IN ?`, query.IDs)
+	if len(query.Uuids) > 0 {
+		db = db.Where(`uuid IN ?`, query.Uuids)
 	}
 	if query.AppIdent != nil && *query.AppIdent != `` {
 		db = db.Where(`app_ident = ?`, *query.AppIdent)
@@ -156,8 +159,8 @@ func buildUpstreamQuery(db *gorm.DB, query *upstreamdata.QueryRequest) *gorm.DB 
 	if query.LikeNode != `` {
 		like := `%` + query.LikeNode + `%`
 		// 节点是全局资源：经绑定关系（upstream_node_bind）反查引用该节点的上游
-		db = db.Where(`id IN (SELECT b.upstream_id FROM upstream_node_bind b
-			JOIN upstream_node n ON n.id = b.node_id
+		db = db.Where(`uuid IN (SELECT b.upstream_uuid FROM upstream_node_bind b
+			JOIN upstream_node n ON n.uuid = b.node_uuid
 			WHERE n.name LIKE ? OR n.address LIKE ?)`, like, like)
 	}
 	return db

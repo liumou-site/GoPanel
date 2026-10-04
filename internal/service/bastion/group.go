@@ -1,9 +1,9 @@
 // group.go 堡垒机分组管理业务。
 //
-// 分组为独立实体（支持空分组），主机通过 group_name 关联：
+// 分组为独立实体（支持空分组），主机通过 group_uuid 关联：
 //   - 创建：名称唯一校验后落库；
-//   - 重命名：级联更新组内主机的 group_name；
-//   - 删除：级联清空组内主机分组（主机本身不受影响）；
+//   - 重命名：主机按 uuid 关联，改名无需级联；
+//   - 删除：清空组内主机的分组引用（主机本身不受影响）；
 //   - 列表：返回分组及其主机数。
 package bastion
 
@@ -51,10 +51,10 @@ func (s *Service) GroupCreate(name string) (*bastiondata.GroupItem, error) {
 		logger.Error(`创建堡垒机分组失败`, zap.String(`name`, name), zap.Error(err))
 		return nil, err
 	}
-	return &bastiondata.GroupItem{Id: m.Id, Name: m.Name}, nil
+	return &bastiondata.GroupItem{Id: m.Id, Uuid: m.Uuid, Name: m.Name}, nil
 }
 
-// GroupRename 重命名分组（级联更新组内主机）
+// GroupRename 重命名分组（主机按 uuid 关联，无需级联）
 func (s *Service) GroupRename(id uint, newName string) (*bastiondata.GroupItem, error) {
 	newName = strings.TrimSpace(newName)
 	if newName == `` || len([]rune(newName)) > 100 {

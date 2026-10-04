@@ -83,9 +83,9 @@ func (h *Handler) Add(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	switch id, err := h.svc.Create(in); {
+	switch uuid, err := h.svc.Create(in); {
 	case err == nil:
-		response.OK(c, hostnodedata.CreateResult{ID: id})
+		response.OK(c, hostnodedata.CreateResult{Uuid: uuid})
 	case errors.Is(err, berrors.ErrInvalidInput):
 		response.BadRequest(c, "名称、地址与令牌均不能为空")
 	case errors.Is(err, berrors.ErrConflict):
@@ -107,7 +107,7 @@ func (h *Handler) Add(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /hostnode/{id} [put]
 func (h *Handler) Edit(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
@@ -116,7 +116,7 @@ func (h *Handler) Edit(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if err := h.svc.Update(id, in); err != nil {
+	if err := h.svc.Update(uuid, in); err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "节点不存在")
 			return
@@ -139,11 +139,11 @@ func (h *Handler) Edit(c *gin.Context) {
 // @Failure 404 {object} response.Body "节点不存在"
 // @Router /hostnode/{id} [get]
 func (h *Handler) Get(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	node, err := h.svc.Get(id)
+	node, err := h.svc.Get(uuid)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "节点不存在")
@@ -165,11 +165,11 @@ func (h *Handler) Get(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /hostnode/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	if err := h.svc.Delete(id); err != nil {
+	if err := h.svc.Delete(uuid); err != nil {
 		response.ServerError(c, "删除主机节点失败")
 		return
 	}
@@ -186,11 +186,11 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /hostnode/{id}/check [post]
 func (h *Handler) Check(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	if err := h.svc.Check(id); err != nil {
+	if err := h.svc.Check(uuid); err != nil {
 		response.OK(c, hostnodedata.StatusResult{Status: "offline"})
 		return
 	}
@@ -212,11 +212,11 @@ func (h *Handler) Push(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	if err := h.svc.PushConfig(id, push); err != nil {
+	if err := h.svc.PushConfig(uuid, push); err != nil {
 		response.Error(c, 502, err.Error())
 		return
 	}

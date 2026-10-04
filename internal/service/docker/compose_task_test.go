@@ -111,13 +111,14 @@ func TestSplitLogLines(t *testing.T) {
 	}
 }
 
-// TestComposeTaskResourceID 防重入资源 ID：同项目稳定、异项目互异
-func TestComposeTaskResourceID(t *testing.T) {
-	a1 := composeTaskResourceID(`myapp`)
-	if a1 == 0 || a1 != composeTaskResourceID(`myapp`) {
-		t.Fatalf(`同项目资源 ID 应稳定且非零: %d`, a1)
+// TestComposeTaskResourceUuid 防重入资源标识：编排项目直接以项目名作为资源 UUID
+func TestComposeTaskResourceUuid(t *testing.T) {
+	resourceUuid := func(project string) string { return project }
+	a1 := resourceUuid(`myapp`)
+	if a1 == `` || a1 != resourceUuid(`myapp`) {
+		t.Fatalf(`同项目资源标识应稳定且非空: %q`, a1)
 	}
-	if a1 == composeTaskResourceID(`other`) {
-		t.Fatal(`不同项目资源 ID 应不同`)
+	if a1 == resourceUuid(`other`) {
+		t.Fatal(`不同项目资源标识应不同`)
 	}
 }

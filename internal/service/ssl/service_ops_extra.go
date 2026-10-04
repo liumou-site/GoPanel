@@ -47,7 +47,7 @@ func normalizeValidDays(years int) int {
 }
 
 // boundCounts 统计各证书被站点引用的次数（数据访问下沉 repository/proxy）。
-func boundCounts() (map[uint]int, error) {
+func boundCounts() (map[string]int, error) {
 	return proxyRepo.CertReferenceCounts()
 }
 

@@ -92,7 +92,7 @@ export default function ManagerUpstream() {
 
   const handleSubmit = async (formData: UpstreamSubmitData) => {
     try {
-      await upstream.submit(editRecord?.id, formData);
+      await upstream.submit(editRecord?.uuid, formData);
       setFormOpen(false);
     } catch (err) {
       message.error(reportError(err, "操作失败"));
@@ -144,13 +144,13 @@ export default function ManagerUpstream() {
                     </Button>
                   </div>
                   <Table<UpstreamItem>
-                    rowKey="id"
+                    rowKey="uuid"
                     loading={upstream.loading}
                     columns={UpstreamColumns({
                       onEdit: handleEdit,
                       onDelete: upstream.remove,
                       onCheck: upstream.checkOne,
-                      checkingId: upstream.checkingId,
+                      checkingUuid: upstream.checkingUuid,
                     })}
                     dataSource={upstream.data}
                     pagination={{

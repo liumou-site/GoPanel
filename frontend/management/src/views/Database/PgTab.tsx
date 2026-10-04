@@ -16,7 +16,7 @@ export default function PgTab() {
   );
 
   const effective = useMemo(
-    () => (pgOptions.some((o) => o.name === selected) ? selected : undefined),
+    () => (pgOptions.some((o) => o.uuid === selected) ? selected : undefined),
     [pgOptions, selected],
   );
 
@@ -30,7 +30,7 @@ export default function PgTab() {
           value={effective}
           onChange={setSelected}
           options={pgOptions.map((o) => ({
-            value: o.name,
+            value: o.uuid,
             label: `${o.name} (${o.address}:${o.port})`,
           }))}
         />
@@ -50,7 +50,12 @@ export default function PgTab() {
             {
               key: "dbs",
               label: "数据库",
-              children: <PgDBs instance={effective} />,
+              children: (
+                <PgDBs
+                  instance={effective}
+                  instanceName={selectedOption?.name ?? ""}
+                />
+              ),
             },
             {
               key: "users",

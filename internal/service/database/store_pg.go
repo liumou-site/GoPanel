@@ -113,50 +113,41 @@ func (s *Service) recordStorePostgresql(instance *database.Database, dbName, use
 	if err != nil {
 		return err
 	}
+	// 账号记录：幂等 upsert，取回账号 uuid（PG 账号无主机维度，固定 localhost）
+	userUuid, err := s.ensureUserRecord(&database.EnsureUserParams{
+		Type: instance.Type, InstanceUuid: instance.Uuid,
+		Username: username, Host: `localhost`, PasswordEnc: enc, Description: desc,
+	})
+	if err != nil {
+		return err
+	}
 	// 库记录：不存在则创建，已存在则同步账号与密码
-	record, err := s.pg.GetByName(instance.Name, dbName)
+	record, err := s.pg.GetByInstance(instance.Uuid, dbName)
 	if err != nil {
 		if !errors.Is(err, berrors.ErrNotFound) {
 			return err
 		}
 		record = &database.DatabasePostgresql{
-			Name: dbName, From: instance.From, PostgresqlName: instance.Name,
-			Format: `UTF8`, Username: username, Password: enc, Description: desc,
+			Name: dbName, From: instance.From, InstanceUuid: instance.Uuid,
+			Format: `UTF8`, UserUuid: userUuid, Password: enc, Description: desc,
 		}
 		if err := s.pg.Create(record); err != nil {
 			return err
 		}
 	} else {
-		record.Username = username
+		record.UserUuid = userUuid
 		record.Password = enc
 		if err := s.pg.Save(record); err != nil {
 			return err
 		}
 	}
-	// 账号记录：不存在则补建，已存在则同步密码（PG 账号无主机维度，固定 localhost）
-	if meta, err := s.user.GetBy(instance.Type, instance.Name, username, `localhost`); err == nil {
-		if err := s.user.UpdatePassword(meta.Id, enc, ``); err != nil {
-			return err
-		}
-	} else if errors.Is(err, berrors.ErrNotFound) {
-		user := &database.DatabaseUser{
-			Type: instance.Type, Database: instance.Name, Username: username,
-			Host: `localhost`, Password: enc, Description: desc,
-		}
-		if err := s.user.Create(user); err != nil {
-			return err
-		}
-	} else {
-		return err
-	}
-	// 授权记录：缺失时补登
-	if _, err := s.grant.GetBy(instance.Type, instance.Name, dbName, username, `localhost`); err != nil {
+	// 授权记录：缺失时补登（按 uuid 关联）
+	if _, err := s.grant.GetBy(instance.Type, instance.Uuid, dbName, userUuid); err != nil {
 		if !errors.Is(err, berrors.ErrNotFound) {
 			return err
 		}
 		grant := &database.DatabaseGrant{
-			Type: instance.Type, Database: instance.Name, DBName: dbName,
-			Username: username, Host: `localhost`,
+			Type: instance.Type, InstanceUuid: instance.Uuid, DBName: dbName, UserUuid: userUuid,
 		}
 		if err := s.grant.Create(grant); err != nil {
 			return err

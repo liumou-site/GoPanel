@@ -4,6 +4,7 @@ package dnsaccount
 // QueryRequest 账号列表查询参数
 type QueryRequest struct {
 	ID       *uint   `json:"id" form:"id"`             // ID
+	Uuid     string  `json:"uuid" form:"uuid"`         // 全局标识
 	Name     *string `json:"name" form:"name"`         // 名称
 	Provider *string `json:"provider" form:"provider"` // 提供商
 	Enabled  *string `json:"enabled" form:"enabled"`   // 启用

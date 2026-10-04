@@ -40,9 +40,9 @@ export function getProxyList(params: {
   });
 }
 
-export function getProxyDetail(id: number) {
+export function getProxyDetail(uuid: string) {
   return request<ProxyDetailResult>({
-    url: `/proxy/${id}`,
+    url: `/proxy/${uuid}`,
     method: "GET",
   });
 }
@@ -65,9 +65,9 @@ export function setProxyServerDefault(server: string) {
 }
 
 /** 按类型获取网站配置（预览/导出） */
-export function getProxyConfig(id: number, type: string) {
+export function getProxyConfig(uuid: string, type: string) {
   return request<ProxyConfigPreview>({
-    url: `/proxy/${id}/config`,
+    url: `/proxy/${uuid}/config`,
     method: "GET",
     params: { type },
   });
@@ -89,7 +89,7 @@ export function previewProxyConfig(
 export function addProxy(
   data: ProxyFormData & { upstreams?: ProxyBindItem[] },
 ) {
-  return request<{ id: number }>({
+  return request<{ uuid: string }>({
     url: "/proxy",
     method: "POST",
     data,
@@ -97,19 +97,19 @@ export function addProxy(
 }
 
 export function editProxy(
-  id: number,
+  uuid: string,
   data: ProxyFormData & { upstreams?: ProxyBindItem[] },
 ) {
   return request<void>({
-    url: `/proxy/${id}`,
+    url: `/proxy/${uuid}`,
     method: "PUT",
     data,
   });
 }
 
-export function deleteProxy(id: number) {
+export function deleteProxy(uuid: string) {
   return request<void>({
-    url: `/proxy/${id}`,
+    url: `/proxy/${uuid}`,
     method: "DELETE",
   });
 }
@@ -131,9 +131,9 @@ export function scanProxySites() {
 }
 
 /** 启用 / 停用站点（停用 = 配置文件改名 .disabled 并重载） */
-export function toggleProxySite(id: number, active: boolean) {
+export function toggleProxySite(uuid: string, active: boolean) {
   return request<ProxyItem>({
-    url: `/proxy/${id}/toggle`,
+    url: `/proxy/${uuid}/toggle`,
     method: "POST",
     data: { active },
   });

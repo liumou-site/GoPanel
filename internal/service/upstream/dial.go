@@ -17,25 +17,25 @@ type DialDetail struct {
 }
 
 // DialDetails 批量计算多个上游的 dial 汇总（两次查询：绑定 + 节点）。
-func (s *Service) DialDetails(upstreamIDs []uint) (map[uint]*DialDetail, error) {
-	result := map[uint]*DialDetail{}
-	if len(upstreamIDs) == 0 {
+func (s *Service) DialDetails(upstreamUuids []string) (map[string]*DialDetail, error) {
+	result := map[string]*DialDetail{}
+	if len(upstreamUuids) == 0 {
 		return result, nil
 	}
-	bindMap, err := s.bind.ListByUpstreamIds(upstreamIDs)
+	bindMap, err := s.bind.ListByUpstreamUuids(upstreamUuids)
 	if err != nil {
 		return nil, err
 	}
-	return s.assembleDials(upstreamIDs, bindMap)
+	return s.assembleDials(upstreamUuids, bindMap)
 }
 
-// DialJoined 批量返回上游 dial 拼接字符串（key 为上游 ID）。
-func (s *Service) DialJoined(upstreamIDs []uint) (map[uint]string, error) {
-	details, err := s.DialDetails(upstreamIDs)
+// DialJoined 批量返回上游 dial 拼接字符串（key 为上游 UUID）。
+func (s *Service) DialJoined(upstreamUuids []string) (map[string]string, error) {
+	details, err := s.DialDetails(upstreamUuids)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uint]string, len(details))
+	out := make(map[string]string, len(details))
 	for id, d := range details {
 		out[id] = util.JoinDials(d.Dials)
 	}
@@ -43,12 +43,12 @@ func (s *Service) DialJoined(upstreamIDs []uint) (map[uint]string, error) {
 }
 
 // nodeViews 上游绑定的节点视图（节点字段 + 绑定权重/备用）。
-func (s *Service) nodeViews(upstreamID uint) ([]upstreamdata.NodeView, error) {
-	bindMap, err := s.bind.ListByUpstreamIds([]uint{upstreamID})
+func (s *Service) nodeViews(upstreamUuid string) ([]upstreamdata.NodeView, error) {
+	bindMap, err := s.bind.ListByUpstreamUuids([]string{upstreamUuid})
 	if err != nil {
 		return nil, err
 	}
-	detail, err := s.assembleView(bindMap[upstreamID])
+	detail, err := s.assembleView(bindMap[upstreamUuid])
 	if err != nil {
 		return nil, err
 	}
@@ -56,22 +56,22 @@ func (s *Service) nodeViews(upstreamID uint) ([]upstreamdata.NodeView, error) {
 }
 
 // assembleDials 由绑定关系批量装配各上游的 dial 汇总。
-func (s *Service) assembleDials(upstreamIDs []uint, bindMap map[uint][]*upstreamdata.NodeBind) (map[uint]*DialDetail, error) {
-	nodeIds := make([]uint, 0, len(bindMap)*2)
+func (s *Service) assembleDials(upstreamUuids []string, bindMap map[string][]*upstreamdata.NodeBind) (map[string]*DialDetail, error) {
+	nodeUuids := make([]string, 0, len(bindMap)*2)
 	for _, binds := range bindMap {
 		for _, b := range binds {
-			nodeIds = append(nodeIds, b.NodeId)
+			nodeUuids = append(nodeUuids, b.NodeUuid)
 		}
 	}
-	nodeMap, err := s.node.ListByIds(nodeIds)
+	nodeMap, err := s.node.ListByUuids(nodeUuids)
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[uint]*DialDetail, len(upstreamIDs))
-	for _, id := range upstreamIDs {
+	result := make(map[string]*DialDetail, len(upstreamUuids))
+	for _, uuid := range upstreamUuids {
 		detail := &DialDetail{Online: `off`}
-		for _, b := range bindMap[id] {
-			node, ok := nodeMap[b.NodeId]
+		for _, b := range bindMap[uuid] {
+			node, ok := nodeMap[b.NodeUuid]
 			if !ok {
 				continue // 节点已被删除：孤儿绑定跳过
 			}
@@ -86,7 +86,7 @@ func (s *Service) assembleDials(upstreamIDs []uint, bindMap map[uint][]*upstream
 				detail.Online = `on`
 			}
 		}
-		result[id] = detail
+		result[uuid] = detail
 	}
 	return result, nil
 }
@@ -96,17 +96,17 @@ func (s *Service) assembleView(binds []*upstreamdata.NodeBind) ([]upstreamdata.N
 	if len(binds) == 0 {
 		return []upstreamdata.NodeView{}, nil
 	}
-	nodeIds := make([]uint, 0, len(binds))
+	nodeUuids := make([]string, 0, len(binds))
 	for _, b := range binds {
-		nodeIds = append(nodeIds, b.NodeId)
+		nodeUuids = append(nodeUuids, b.NodeUuid)
 	}
-	nodeMap, err := s.node.ListByIds(nodeIds)
+	nodeMap, err := s.node.ListByUuids(nodeUuids)
 	if err != nil {
 		return nil, err
 	}
 	views := make([]upstreamdata.NodeView, 0, len(binds))
 	for _, b := range binds {
-		node, ok := nodeMap[b.NodeId]
+		node, ok := nodeMap[b.NodeUuid]
 		if !ok {
 			continue // 节点已被删除：孤儿绑定跳过
 		}

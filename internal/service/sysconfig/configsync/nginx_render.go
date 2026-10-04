@@ -79,18 +79,18 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 }
 
 // renderNginxSSLLines 渲染 SSL 证书指令。
-// 引用托管证书（ssl_cert_id）时写出真实的 ssl_certificate / ssl_certificate_key
+// 引用托管证书（ssl_cert_uuid）时写出真实的 ssl_certificate / ssl_certificate_key
 // 文件路径（与 Caddy 渲染的 tlsLine 同源，文件由 ssl 服务幂等写出）；
 // 未引用证书但启用 SSL 时输出注释占位，提示用户替换实际路径。
 func renderNginxSSLLines(proxy *proxydata.ReverseProxy, ssl bool) string {
 	if !ssl {
 		return ``
 	}
-	if proxy.SslCertId > 0 {
-		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertId)
+	if proxy.SslCertUuid != `` {
+		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertUuid)
 		if err != nil {
 			logger.Error(`引用证书不可用，输出注释占位`,
-				zap.Uint(`proxy_id`, proxy.Id), zap.Uint(`cert_id`, proxy.SslCertId), zap.Error(err))
+				zap.String(`proxy_uuid`, proxy.Uuid), zap.String(`cert_uuid`, proxy.SslCertUuid), zap.Error(err))
 		} else {
 			return fmt.Sprintf("\tssl_certificate     %s;\n\tssl_certificate_key %s;\n",
 				quoteNginxToken(certFile), quoteNginxToken(keyFile))

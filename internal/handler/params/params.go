@@ -29,6 +29,20 @@ func ID(c *gin.Context, name string) (uint, bool) {
 	return uint(n), true
 }
 
+// Uuid 解析路由/查询参数中的 UUID 字符串。
+// 缺失或为空时写入 400 响应并返回 false（资源标识必填）。
+func Uuid(c *gin.Context, name string) (string, bool) {
+	raw := c.Param(name)
+	if raw == `` {
+		raw = c.Query(name)
+	}
+	if raw == `` {
+		response.BadRequest(c, `参数错误：`+name+` 不能为空`)
+		return ``, false
+	}
+	return raw, true
+}
+
 // Int 解析查询参数为 int（缺失或非法返回 defaultValue，不报错）。
 // 用于 page / size 这类「非法即回退默认值」的分页参数。
 func Int(c *gin.Context, name string, defaultValue int) int {

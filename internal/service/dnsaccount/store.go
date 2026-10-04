@@ -106,8 +106,8 @@ type Credentials struct {
 }
 
 // Resolve 取指定账号的解密凭据（凭据用于下游调用，调用方禁止打印明文）
-func (s *Service) Resolve(id uint) (*Credentials, error) {
-	m, err := s.load(id)
+func (s *Service) Resolve(uuid string) (*Credentials, error) {
+	m, err := s.load(uuid)
 	if err != nil {
 		return nil, err
 	}

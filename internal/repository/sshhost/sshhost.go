@@ -1,7 +1,7 @@
 // Package sshhost 堡垒机 SSH 主机仓储。
 //
 // 迁移自 backend/repository/sshhost_repository.go：
-// DB 经 store.GetDB 获取，查询条件与旧行为一致。
+// DB 经 store.GetDB 获取，查询条件按 uuid 关联。
 package sshhost
 
 import (
@@ -43,13 +43,13 @@ func (r *Repo) Update(m *bastiondata.Host) error {
 	return dbx.Save(m).Error
 }
 
-// UpdateStatus 更新连通性状态（状态、最近检测时间与失败原因）。
-func (r *Repo) UpdateStatus(id uint, status, lastErr string) error {
+// UpdateStatus 按uuid更新连通性状态（状态、最近检测时间与失败原因）。
+func (r *Repo) UpdateStatus(uuid, status, lastErr string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Model(&bastiondata.Host{}).Where(`id = ?`, id).Updates(map[string]interface{}{
+	return dbx.Model(&bastiondata.Host{}).Where(`uuid = ?`, uuid).Updates(map[string]interface{}{
 		`status`:        status,
 		`last_check_at`: uint(time.Now().Unix()),
 		`last_error`:    lastErr,
@@ -113,7 +113,7 @@ func (r *Repo) List(query *bastiondata.QueryRequest) ([]*bastiondata.Host, int64
 	return rows, total, nil
 }
 
-// Groups 返回已使用的分组列表（供前端下拉）。
+// Groups 返回主机已使用的分组UUID列表（去重，供概览）。
 func (r *Repo) Groups() ([]string, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
@@ -121,12 +121,12 @@ func (r *Repo) Groups() ([]string, error) {
 	}
 	groups := []string{}
 	err = dbx.Model(&bastiondata.Host{}).
-		Distinct().Where(`group_name <> ''`).Order(`group_name ASC`).
-		Pluck(`group_name`, &groups).Error
+		Distinct().Where(`group_uuid <> ''`).Order(`group_uuid ASC`).
+		Pluck(`group_uuid`, &groups).Error
 	return groups, err
 }
 
-// GroupList 返回分组列表（含各分组主机数）。
+// GroupList 返回分组列表（含各分组主机数，按 uuid 关联）。
 func (r *Repo) GroupList() ([]*bastiondata.GroupItem, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
@@ -134,9 +134,9 @@ func (r *Repo) GroupList() ([]*bastiondata.GroupItem, error) {
 	}
 	rows := []*bastiondata.GroupItem{}
 	err = dbx.Model(&bastiondata.HostGroup{}).
-		Select(`ssh_host_group.id, ssh_host_group.name, COUNT(ssh_host.id) AS count`).
-		Joins(`LEFT JOIN ssh_host ON ssh_host.group_name = ssh_host_group.name`).
-		Group(`ssh_host_group.id, ssh_host_group.name`).
+		Select(`ssh_host_group.id, ssh_host_group.uuid, ssh_host_group.name, COUNT(ssh_host.id) AS count`).
+		Joins(`LEFT JOIN ssh_host ON ssh_host.group_uuid = ssh_host_group.uuid`).
+		Group(`ssh_host_group.id, ssh_host_group.uuid, ssh_host_group.name`).
 		Order(`ssh_host_group.name ASC`).
 		Scan(&rows).Error
 	if rows == nil {
@@ -159,29 +159,18 @@ func (r *Repo) GroupCreate(name string) (*bastiondata.HostGroup, error) {
 	return m, nil
 }
 
-// GroupRename 重命名分组并级联更新组内主机。
+// GroupRename 重命名分组（主机按 uuid 关联，改名不再需要级联主机）。
 func (r *Repo) GroupRename(id uint, newName string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	g := &bastiondata.HostGroup{}
-	if err := dbx.First(g, id).Error; err != nil {
-		return err
-	}
-	return dbx.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&bastiondata.Host{}).
-			Where(`group_name = ?`, g.Name).
-			Update(`group_name`, newName).Error; err != nil {
-			return err
-		}
-		return tx.Model(&bastiondata.HostGroup{}).
-			Where(`id = ?`, id).
-			Updates(map[string]interface{}{`name`: newName, `updated`: uint(time.Now().Unix())}).Error
-	})
+	return dbx.Model(&bastiondata.HostGroup{}).
+		Where(`id = ?`, id).
+		Updates(map[string]interface{}{`name`: newName, `updated`: uint(time.Now().Unix())}).Error
 }
 
-// GroupDelete 删除分组并清空组内主机分组。
+// GroupDelete 删除分组并清空组内主机的分组引用（按 uuid）。
 func (r *Repo) GroupDelete(id uint) error {
 	dbx, err := store.GetDB()
 	if err != nil {
@@ -193,8 +182,8 @@ func (r *Repo) GroupDelete(id uint) error {
 	}
 	return dbx.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&bastiondata.Host{}).
-			Where(`group_name = ?`, g.Name).
-			Update(`group_name`, ``).Error; err != nil {
+			Where(`group_uuid = ?`, g.Uuid).
+			Update(`group_uuid`, ``).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&bastiondata.HostGroup{}, id).Error
@@ -217,20 +206,36 @@ func (r *Repo) GroupFindByName(name string) (*bastiondata.HostGroup, error) {
 	return g, nil
 }
 
+// GroupFindByUuid 按全局标识查询分组；未找到返回 berrors.ErrNotFound。
+func (r *Repo) GroupFindByUuid(uuid string) (*bastiondata.HostGroup, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	g := &bastiondata.HostGroup{}
+	if err := dbx.Where(`uuid = ?`, uuid).First(g).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, berrors.ErrNotFound
+		}
+		return nil, err
+	}
+	return g, nil
+}
+
 // buildSshHostQuery 构造主机查询条件。
 func buildSshHostQuery(db *gorm.DB, query *bastiondata.QueryRequest) *gorm.DB {
 	tx := db.Model(&bastiondata.Host{})
 	if query == nil {
 		return tx
 	}
-	if query.ID != nil {
-		tx = tx.Where(`id = ?`, *query.ID)
+	if query.Uuid != `` {
+		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.Name != nil && *query.Name != `` {
 		tx = tx.Where(`name = ?`, *query.Name)
 	}
-	if query.Group != nil && *query.Group != `` {
-		tx = tx.Where(`group_name = ?`, *query.Group)
+	if query.GroupUuid != `` {
+		tx = tx.Where(`group_uuid = ?`, query.GroupUuid)
 	}
 	if query.Status != nil && *query.Status != `` {
 		tx = tx.Where(`status = ?`, *query.Status)

@@ -14,8 +14,8 @@ import (
 	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
 	"cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
-	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
 	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
+	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 
@@ -195,11 +195,14 @@ func scannedUpstream(name string, dials []string) (*upstreamdata.Upstream, []ups
 	svc := upsvc.New()
 	binds := make([]upstreamdata.NodeBind, 0, len(dials))
 	for _, dial := range dials {
-		nodeId, _, err := svc.EnsureNode(dial, dialAddressHost(dial), dialAddressPort(dial), ``, `站点扫描导入创建`, `enabled`)
+		nodeUuid, _, err := svc.EnsureNode(&upstreamdata.EnsureNodeParams{
+			Name: dial, Address: dialAddressHost(dial), Port: dialAddressPort(dial),
+			Remark: `站点扫描导入创建`, Status: `enabled`,
+		})
 		if err != nil {
 			return nil, nil, err
 		}
-		binds = append(binds, upstreamdata.NodeBind{NodeId: nodeId})
+		binds = append(binds, upstreamdata.NodeBind{NodeUuid: nodeUuid})
 	}
 	return upstream, binds, nil
 }
@@ -214,13 +217,13 @@ func (s *Service) ensureScannedUpstream(m *proxydata.ReverseProxy, dials []strin
 	if err := s.up.TxCreate(upstream, binds); err != nil {
 		return err
 	}
-	bind := &proxydata.UpstreamBind{ProxyId: m.Id, UpstreamId: upstream.Id}
+	bind := &proxydata.UpstreamBind{ProxyUuid: m.Uuid, UpstreamUuid: upstream.Uuid}
 	bind.ApplyDefaults()
 	if err := s.bind.Create(bind); err != nil {
 		return err
 	}
-	upstreamrepo.NewUpstream().UpdateStatus(upstream.Id, `online`, 0)
+	upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
 	logger.Info(`扫描导入站点补建上游组`,
-		zap.Uint(`proxy_id`, m.Id), zap.String(`name`, m.Name), zap.Int(`nodes`, len(binds)))
+		zap.String(`proxy_uuid`, m.Uuid), zap.String(`name`, m.Name), zap.Int(`nodes`, len(binds)))
 	return nil
 }

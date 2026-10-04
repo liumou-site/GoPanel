@@ -11,6 +11,8 @@ export type DatabaseFrom = "local" | "host" | "remote";
 export interface DatabaseView {
   /** 下行数据：实例 ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：实例名称 */
   name: string;
   /** 下行数据：数据库类型 */
@@ -49,6 +51,8 @@ export interface DatabaseView {
 export interface DatabaseOption {
   /** 下行数据：实例 ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：数据库类型 */
   type: DatabaseType;
   /** 下行数据：来源（local / remote） */
@@ -105,8 +109,8 @@ export interface HostServiceView {
   listening: boolean;
   /** 下行数据：是否已纳管 */
   adopted: boolean;
-  /** 下行数据：已纳管的实例 ID（未纳管为 0） */
-  instance_id: number;
+  /** 下行数据：已纳管的实例 UUID（未纳管为空串） */
+  instance_uuid: string;
 }
 
 /** 宿主机服务纳管请求 */

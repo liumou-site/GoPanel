@@ -31,16 +31,16 @@ func TestReloadHookInvokedOnRenew(t *testing.T) {
 	oldHook := ReloadSitesForCert
 	defer func() { ReloadSitesForCert = oldHook }()
 
-	var called []uint
-	ReloadSitesForCert = func(certID uint, certName string) (int, []string) {
-		called = append(called, certID)
+	var called []string
+	ReloadSitesForCert = func(certUuid string, certName string) (int, []string) {
+		called = append(called, certUuid)
 		return 0, nil
 	}
 
 	row := &certificatedata.Certificate{
 		Name: `reload-hook-cert`, Domains: `e.example.com`,
 		Source: certificatedata.CertSourceACME, CA: `letsencrypt`,
-		DNSAccountId: 1, KeyType: `2048`,
+		DNSAccountUuid: `0192d3e4-0000-7000-8000-000000000001`, KeyType: `2048`,
 	}
 	row.ApplyDefaults()
 	if err := certificateRepo.Create(row); err != nil {
@@ -48,22 +48,22 @@ func TestReloadHookInvokedOnRenew(t *testing.T) {
 	}
 
 	// 同步续期路径（自动续签调度器复用）
-	if _, err := svc.RenewACME(context.Background(), row.Id, nil); err != nil {
+	if _, err := svc.RenewACME(context.Background(), row.Uuid, nil); err != nil {
 		t.Fatalf(`同步续期失败: %v`, err)
 	}
-	if len(called) != 1 || called[0] != row.Id {
-		t.Fatalf(`同步续期后应调用一次重载钩子（证书 %d），得到 %v`, row.Id, called)
+	if len(called) != 1 || called[0] != row.Uuid {
+		t.Fatalf(`同步续期后应调用一次重载钩子（证书 %s），得到 %v`, row.Uuid, called)
 	}
 
 	// 任务化续期路径（HTTP 续期按钮走这里）
-	taskID, err := svc.RenewACMETask(row.Id, nil)
+	taskID, err := svc.RenewACMETask(row.Uuid, nil)
 	if err != nil {
 		t.Fatalf(`创建续期任务失败: %v`, err)
 	}
 	if m := waitTask(t, taskID); m.Status != taskdata.StatusSuccess {
 		t.Fatalf(`续期任务应成功: %s / %s`, m.Status, m.ErrorMsg)
 	}
-	if len(called) != 2 || called[1] != row.Id {
+	if len(called) != 2 || called[1] != row.Uuid {
 		t.Fatalf(`任务化续期后应再调用一次重载钩子，得到 %v`, called)
 	}
 
@@ -74,10 +74,10 @@ func TestReloadHookInvokedOnRenew(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`签发私有证书失败: %v`, err)
 	}
-	if _, err := svc.Renew(internalView.Id, nil); err != nil {
+	if _, err := svc.Renew(internalView.Uuid, nil); err != nil {
 		t.Fatalf(`私有证书续期失败: %v`, err)
 	}
-	if len(called) != 3 || called[2] != internalView.Id {
+	if len(called) != 3 || called[2] != internalView.Uuid {
 		t.Fatalf(`私有证书续期后应再调用一次重载钩子，得到 %v`, called)
 	}
 
@@ -86,7 +86,7 @@ func TestReloadHookInvokedOnRenew(t *testing.T) {
 	acmeIssuer = func(string) (acmeIssuerClient, error) {
 		return &stubACMEIssuer{err: errors.New(`CA 拒绝续期`)}, nil
 	}
-	if _, err := svc.RenewACME(context.Background(), row.Id, nil); err == nil {
+	if _, err := svc.RenewACME(context.Background(), row.Uuid, nil); err == nil {
 		t.Fatalf(`桩失败下续期应报错`)
 	}
 	if len(called) != before {

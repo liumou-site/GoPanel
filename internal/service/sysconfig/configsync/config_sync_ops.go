@@ -42,7 +42,7 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 		return err
 	}
 	if upstream != nil {
-		upstreamrepo.NewUpstream().UpdateStatus(upstream.Id, `online`, 0)
+		upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
 	}
 	logger.Info(`导入站点成功`,
 		zap.String(`name`, site.Name), zap.String(`domain`, site.Domain),
@@ -57,7 +57,7 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 func (s *ConfigSyncService) renderProxy(proxy *proxydata.ReverseProxy) (string, error) {
 	// 反向代理 / 子网站需要上游 dial；静态网站与四层代理不绑定上游
 	if proxy.Type == proxydata.SiteTypeReverse || proxy.Type == proxydata.SiteTypeSub {
-		dials, err := s.proxyDials(proxy.Id)
+		dials, err := s.proxyDials(proxy.Uuid)
 		if err != nil {
 			return ``, err
 		}
@@ -77,17 +77,17 @@ func (s *ConfigSyncService) dialsFromBinds(binds []proxydata.BindItem) []string 
 	if len(binds) == 0 {
 		return nil
 	}
-	ids := make([]uint, 0, len(binds))
+	uuids := make([]string, 0, len(binds))
 	for _, b := range binds {
-		ids = append(ids, b.UpstreamId)
+		uuids = append(uuids, b.UpstreamUuid)
 	}
-	dialMap, err := upsvc.New().DialDetails(ids)
+	dialMap, err := upsvc.New().DialDetails(uuids)
 	if err != nil {
 		return nil
 	}
 	dials := []string{}
 	for _, b := range binds {
-		if detail, ok := dialMap[b.UpstreamId]; ok {
+		if detail, ok := dialMap[b.UpstreamUuid]; ok {
 			dials = append(dials, detail.Dials...)
 		}
 	}

@@ -1,7 +1,7 @@
 // model.go 反向代理域的落库实体、领域方法说明。
 //
 // 代理通过 UpstreamBind 与上游（负载均衡组）多对多绑定，
-// 绑定项携带权重与备用标记；站点可引用托管证书（ssl_cert_id）。
+// 绑定项携带权重与备用标记；站点可引用托管证书（ssl_cert_uuid）。
 package proxy
 
 import (
@@ -12,21 +12,22 @@ import (
 
 // ReverseProxy 网站（反向代理 / 静态网站 / 子网站 / TCP-UDP 代理）。
 type ReverseProxy struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                    // 主键ID
-	Name        string `gorm:"column:name" json:"name" xml:"name"`                         // 名称
-	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                 // 网站类型：reverse/static/sub_site/tcp_udp
-	ListenPort  int    `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`    // 监听端口
-	Domain      string `gorm:"column:domain" json:"domain" xml:"domain"`                   // 检测域名
-	Path        string `gorm:"column:path" json:"path" xml:"path"`                         // 路径
-	Protocol    string `gorm:"column:protocol" json:"protocol" xml:"protocol"`             // 协议（tcp/udp/all）
-	LoadBalance string `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"` // 负载均衡策略
-	SslEnabled  string `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`    // 是否启用SSL（on/off）
-	SslCertId   uint   `gorm:"column:ssl_cert_id" json:"ssl_cert_id" xml:"ssl_cert_id"`    // 引用托管证书（ssl_certificate.id），0=未引用
-	SslCertName string `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                 // 引用证书名称（列表/详情展示用，不落库）
-	Status      string `gorm:"column:status" json:"status" xml:"status"`                   // 状态
-	Remark      string `gorm:"column:remark" json:"remark" xml:"remark"`                   // 备注
-	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                // 更新时间（Unix 秒）
+	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
+	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
+	Name        string `gorm:"column:name" json:"name" xml:"name"`                                          // 名称
+	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                                  // 网站类型：reverse/static/sub_site/tcp_udp
+	ListenPort  int    `gorm:"column:listen_port" json:"listen_port" xml:"listen_port"`                     // 监听端口
+	Domain      string `gorm:"column:domain" json:"domain" xml:"domain"`                                    // 检测域名
+	Path        string `gorm:"column:path" json:"path" xml:"path"`                                          // 路径
+	Protocol    string `gorm:"column:protocol" json:"protocol" xml:"protocol"`                              // 协议（tcp/udp/all）
+	LoadBalance string `gorm:"column:load_balance" json:"load_balance" xml:"load_balance"`                  // 负载均衡策略
+	SslEnabled  string `gorm:"column:ssl_enabled" json:"ssl_enabled" xml:"ssl_enabled"`                     // 是否启用SSL（on/off）
+	SslCertUuid string `gorm:"column:ssl_cert_uuid;size:36;index" json:"ssl_cert_uuid" xml:"ssl_cert_uuid"` // 引用托管证书（ssl_certificate.uuid），空=未引用
+	SslCertName string `gorm:"-" json:"ssl_cert_name" xml:"ssl_cert_name"`                                  // 引用证书名称（列表/详情展示用，不落库）
+	Status      string `gorm:"column:status" json:"status" xml:"status"`                                    // 状态
+	Remark      string `gorm:"column:remark" json:"remark" xml:"remark"`                                    // 备注
+	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
+	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
 
 	// ---- 静态网站（type=static）----
 	SiteDir    string `gorm:"column:site_dir;size:255" json:"site_dir" xml:"site_dir"`          // 站点根目录（如 /www/wwwroot/example）
@@ -37,7 +38,7 @@ type ReverseProxy struct {
 	ProxyTarget   string `gorm:"column:proxy_target;size:255" json:"proxy_target" xml:"proxy_target"`      // 转发目标 host:port（如 127.0.0.1:3306）
 
 	// ---- 子网站（type=sub_site）----
-	ParentId uint `gorm:"column:parent_id" json:"parent_id" xml:"parent_id"` // 父站点 ID（预留关联，当前按域名+路径渲染）
+	ParentUuid string `gorm:"column:parent_uuid;size:36;index" json:"parent_uuid" xml:"parent_uuid"` // 父站点 UUID（预留关联，当前按域名+路径渲染）
 
 	// ---- 高级配置 ----
 	ExtraConfig string `gorm:"column:extra_config;type:text" json:"extra_config" xml:"extra_config"` // 高级配置片段：逐行追加进站点块（nginx 系为 server/stream 块内指令，caddy 为站点块内指令），可用于 WebSocket 头、缓存、限流、OpenResty Lua 等
@@ -208,12 +209,12 @@ func sortStrings(items []string) {
 
 // UpstreamBind 反向代理与上游的绑定关系
 type UpstreamBind struct {
-	Id         uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                 // 主键ID
-	ProxyId    uint   `gorm:"column:proxy_id" json:"proxy_id" xml:"proxy_id"`          // 代理ID
-	UpstreamId uint   `gorm:"column:upstream_id" json:"upstream_id" xml:"upstream_id"` // 上游ID
-	Weight     int    `gorm:"column:weight" json:"weight" xml:"weight"`                // 权重
-	Backup     string `gorm:"column:backup" json:"backup" xml:"backup"`                // 备份路径
-	Created    uint   `gorm:"column:created" json:"created" xml:"created"`             // 创建时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                                         // 主键ID
+	ProxyUuid    string `gorm:"column:proxy_uuid;size:36;index;uniqueIndex:idx_proxy_upstream_pair" json:"proxy_uuid" xml:"proxy_uuid"`          // 代理UUID
+	UpstreamUuid string `gorm:"column:upstream_uuid;size:36;index;uniqueIndex:idx_proxy_upstream_pair" json:"upstream_uuid" xml:"upstream_uuid"` // 上游UUID
+	Weight       int    `gorm:"column:weight" json:"weight" xml:"weight"`                                                                        // 权重
+	Backup       string `gorm:"column:backup" json:"backup" xml:"backup"`                                                                        // 备份路径
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                                                     // 创建时间（Unix 秒）
 }
 
 // TableName 表名（webx-top/db collection）

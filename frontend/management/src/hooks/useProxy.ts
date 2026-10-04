@@ -99,9 +99,9 @@ export function useProxy() {
   const loadBinds = useCallback(
     async (record: ProxyItem): Promise<ProxyBindItem[]> => {
       try {
-        const res = await getProxyDetail(record.id);
+        const res = await getProxyDetail(record.uuid);
         return (res.upstreams || []).map((u) => ({
-          upstream_id: u.id,
+          upstream_uuid: u.uuid,
           weight: u.weight,
           backup: u.backup,
         }));
@@ -116,7 +116,7 @@ export function useProxy() {
   const loadDetail = useCallback(
     async (record: ProxyItem): Promise<ProxyDetailResult | null> => {
       try {
-        return await getProxyDetail(record.id);
+        return await getProxyDetail(record.uuid);
       } catch (err) {
         message.error(reportError(err, "加载详情失败"));
         return null;
@@ -125,16 +125,16 @@ export function useProxy() {
     [],
   );
 
-  /** 新增 / 编辑：editId 为空表示新增 */
+  /** 新增 / 编辑：editUuid 为空表示新增 */
   const submit = useCallback(
     async (
-      editId: number | undefined,
+      editUuid: string | undefined,
       formData: ProxyFormData,
       binds: ProxyBindItem[],
     ) => {
       const payload = { ...formData, upstreams: binds };
-      if (editId) {
-        await editProxy(editId, payload);
+      if (editUuid) {
+        await editProxy(editUuid, payload);
         message.success("编辑成功");
       } else {
         await addProxy(payload);
@@ -149,7 +149,7 @@ export function useProxy() {
   const toggle = useCallback(
     async (record: ProxyItem, active: boolean) => {
       try {
-        await toggleProxySite(record.id, active);
+        await toggleProxySite(record.uuid, active);
         message.success(active ? "站点已启用" : "站点已停用");
         load();
       } catch (err) {
@@ -162,7 +162,7 @@ export function useProxy() {
   const remove = useCallback(
     async (record: ProxyItem) => {
       try {
-        await deleteProxy(record.id);
+        await deleteProxy(record.uuid);
         message.success("删除成功");
         load();
       } catch (err) {

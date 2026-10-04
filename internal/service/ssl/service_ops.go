@@ -49,14 +49,14 @@ func (s *Service) Issue(in *Input) (*certificatedata.SSLCertView, error) {
 		return nil, err
 	}
 	logger.Info(`签发私有证书成功`,
-		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name),
+		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name),
 		zap.String(`domains`, m.Domains), zap.String(`serial`, m.Serial))
-	return s.Get(m.Id)
+	return s.Get(m.Uuid)
 }
 
 // Renew 续期：沿用原序列号重新签发，覆盖域名与有效期按当前配置刷新
-func (s *Service) Renew(id uint, domains []string) (*certificatedata.SSLCertView, error) {
-	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{ID: &id})
+func (s *Service) Renew(uuid string, domains []string) (*certificatedata.SSLCertView, error) {
+	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return nil, ErrNotFound
@@ -65,7 +65,7 @@ func (s *Service) Renew(id uint, domains []string) (*certificatedata.SSLCertView
 	}
 	if m.Source == certificatedata.CertSourceACME {
 		// 云平台证书走 ACME 续期（DNS-01）
-		return s.RenewACME(context.Background(), id, domains)
+		return s.RenewACME(context.Background(), m.Uuid, domains)
 	}
 	if m.Source != certificatedata.CertSourceInternal {
 		return nil, fmt.Errorf(`%w: 手工导入的证书不支持面板续期`, ErrInvalidInput)
@@ -81,13 +81,13 @@ func (s *Service) Renew(id uint, domains []string) (*certificatedata.SSLCertView
 	}
 	s.reloadBoundSites(m)
 	logger.Info(`续期私有证书成功`,
-		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.Uint(`not_after`, m.NotAfter))
-	return s.Get(m.Id)
+		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name), zap.Uint(`not_after`, m.NotAfter))
+	return s.Get(m.Uuid)
 }
 
 // Update 更新证书元信息（名称、域名、备注、自动续期开关），可选重新签发
-func (s *Service) Update(id uint, in *Input) (*certificatedata.SSLCertView, error) {
-	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{ID: &id})
+func (s *Service) Update(uuid string, in *Input) (*certificatedata.SSLCertView, error) {
+	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return nil, ErrNotFound
@@ -118,8 +118,8 @@ func (s *Service) Update(id uint, in *Input) (*certificatedata.SSLCertView, erro
 		}
 		m.CAEndpoint = strings.TrimSpace(in.CAEndpoint)
 		m.ACMEEmail = strings.TrimSpace(in.ACMEEmail)
-		if in.DNSAccountId > 0 {
-			m.DNSAccountId = in.DNSAccountId
+		if in.DNSAccountUuid != `` {
+			m.DNSAccountUuid = in.DNSAccountUuid
 		}
 	}
 	changedDomains := false
@@ -137,34 +137,34 @@ func (s *Service) Update(id uint, in *Input) (*certificatedata.SSLCertView, erro
 	if err := certificateRepo.Update(m); err != nil {
 		return nil, err
 	}
-	return s.Get(m.Id)
+	return s.Get(m.Uuid)
 }
 
 // Delete 删除证书（被站点引用时拒绝）
-func (s *Service) Delete(id uint) error {
-	if _, err := certificateRepo.GetBy(&certificatedata.QueryRequest{ID: &id}); err != nil {
+func (s *Service) Delete(uuid string) error {
+	if _, err := certificateRepo.GetBy(&certificatedata.QueryRequest{Uuid: uuid}); err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return ErrNotFound
 		}
 		return err
 	}
-	used, err := proxyRepo.CountByCert(id)
+	used, err := proxyRepo.CountByCert(uuid)
 	if err != nil {
 		return err
 	}
 	if used > 0 {
 		return ErrInUse
 	}
-	if err := certificateRepo.Delete(id); err != nil {
+	if err := certificateRepo.DeleteByUuid(uuid); err != nil {
 		return err
 	}
-	logger.Info(`删除证书成功`, zap.Uint(`id`, id))
+	logger.Info(`删除证书成功`, zap.String(`uuid`, uuid))
 	return nil
 }
 
 // KeyPair 取证书的证书链与私钥 PEM（删除/更新前会重新签发，私钥按需从库读取）
-func (s *Service) KeyPair(id uint) (certPEM, keyPEM string, err error) {
-	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{ID: &id})
+func (s *Service) KeyPair(uuid string) (certPEM, keyPEM string, err error) {
+	m, err := certificateRepo.GetBy(&certificatedata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return ``, ``, ErrNotFound

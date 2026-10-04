@@ -62,16 +62,16 @@ func (s *Service) List(req *upstreamdata.QueryRequest) ([]ListItem, int64, error
 	if len(rows) == 0 {
 		return result, total, nil
 	}
-	ids := make([]uint, 0, len(rows))
+	uuids := make([]string, 0, len(rows))
 	for _, row := range rows {
-		ids = append(ids, row.Id)
+		uuids = append(uuids, row.Uuid)
 	}
-	dialMap, err := s.DialDetails(ids)
+	dialMap, err := s.DialDetails(uuids)
 	if err != nil {
 		return nil, 0, err
 	}
 	for _, row := range rows {
-		detail := dialMap[row.Id]
+		detail := dialMap[row.Uuid]
 		item := ListItem{Upstream: *row}
 		if detail != nil {
 			item.NodeCount = len(detail.Nodes)
@@ -95,17 +95,17 @@ func (s *Service) ListEnabled() ([]WithNodes, error) {
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]uint, 0, len(rows))
+	uuids := make([]string, 0, len(rows))
 	for _, row := range rows {
-		ids = append(ids, row.Id)
+		uuids = append(uuids, row.Uuid)
 	}
-	dialMap, err := s.DialDetails(ids)
+	dialMap, err := s.DialDetails(uuids)
 	if err != nil {
 		return nil, err
 	}
 	result := make([]WithNodes, 0, len(rows))
 	for _, row := range rows {
-		detail := dialMap[row.Id]
+		detail := dialMap[row.Uuid]
 		item := WithNodes{Upstream: *row}
 		if detail != nil {
 			item.Dial = util.JoinDials(detail.Dials)
@@ -116,12 +116,12 @@ func (s *Service) ListEnabled() ([]WithNodes, error) {
 }
 
 // Get 查询单个上游（含绑定节点视图与 dial 汇总）。
-func (s *Service) Get(id uint) (*WithNodes, error) {
-	up, err := s.up.GetBy(&upstreamdata.QueryRequest{ID: &id})
+func (s *Service) Get(uuid string) (*WithNodes, error) {
+	up, err := s.up.GetBy(&upstreamdata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return nil, err
 	}
-	nodes, err := s.nodeViews(id)
+	nodes, err := s.nodeViews(uuid)
 	if err != nil {
 		return nil, err
 	}
@@ -134,33 +134,33 @@ func (s *Service) Get(id uint) (*WithNodes, error) {
 	return &WithNodes{Upstream: *up, Nodes: nodes, Dial: util.JoinDials(dials)}, nil
 }
 
-// Create 新增上游（名称唯一性校验）并写入节点绑定，同一事务完成；返回新上游 ID。
-func (s *Service) Create(in *upstreamdata.SaveInput) (uint, error) {
+// Create 新增上游（名称唯一性校验）并写入节点绑定，同一事务完成；返回新上游 UUID。
+func (s *Service) Create(in *upstreamdata.SaveInput) (string, error) {
 	if len(strings.TrimSpace(in.Name)) == 0 {
-		return 0, errors.ErrInvalidInput
+		return ``, errors.ErrInvalidInput
 	}
 	binds, err := s.resolveBindings(in.Bindings)
 	if err != nil {
-		return 0, err
+		return ``, err
 	}
 	exists, err := s.up.Count(&upstreamdata.QueryRequest{Name: &in.Name})
 	if err != nil {
-		return 0, err
+		return ``, err
 	}
 	if exists > 0 {
-		return 0, errors.ErrConflict
+		return ``, errors.ErrConflict
 	}
 	m := in.ToUpstream()
 	m.ApplyDefaults()
 	if err := s.up.TxCreate(m, binds); err != nil {
-		return 0, err
+		return ``, err
 	}
-	return m.Id, nil
+	return m.Uuid, nil
 }
 
 // Update 编辑上游并重建节点绑定列表（同一事务）。
-func (s *Service) Update(id uint, in *upstreamdata.SaveInput) error {
-	old, err := s.up.GetBy(&upstreamdata.QueryRequest{ID: &id})
+func (s *Service) Update(uuid string, in *upstreamdata.SaveInput) error {
+	old, err := s.up.GetBy(&upstreamdata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return err
 	}
@@ -180,13 +180,13 @@ func (s *Service) Update(id uint, in *upstreamdata.SaveInput) error {
 	}
 	m := in.ToUpstream()
 	m.ApplyDefaults()
-	return s.up.TxUpdate(id, m, binds)
+	return s.up.TxUpdate(uuid, m, binds)
 }
 
 // Delete 删除上游（代理绑定、节点绑定、上游同事务删除），返回解除的代理绑定数。
 // 绑定的节点是全局资源，不随上游删除。
-func (s *Service) Delete(id uint) (int64, error) {
-	return s.up.TxDelete(id)
+func (s *Service) Delete(uuid string) (int64, error) {
+	return s.up.TxDelete(uuid)
 }
 
 // resolveBindings 校验并展开节点绑定提交：节点必填且存在、不可重复，
@@ -196,28 +196,28 @@ func (s *Service) resolveBindings(in []upstreamdata.NodeBindInput) ([]upstreamda
 		logger.Warn(`上游节点绑定校验失败`, zap.String(`reason`, `至少绑定一个后端节点`))
 		return nil, errors.ErrInvalidInput
 	}
-	seen := map[uint]bool{}
-	ids := make([]uint, 0, len(in))
+	seen := map[string]bool{}
+	uuids := make([]string, 0, len(in))
 	for _, item := range in {
-		if item.NodeId == 0 || seen[item.NodeId] {
-			logger.Warn(`上游节点绑定校验失败`, zap.Uint(`node_id`, item.NodeId), zap.String(`reason`, `绑定无效或重复`))
+		if item.NodeUuid == `` || seen[item.NodeUuid] {
+			logger.Warn(`上游节点绑定校验失败`, zap.String(`node_uuid`, item.NodeUuid), zap.String(`reason`, `绑定无效或重复`))
 			return nil, errors.ErrInvalidInput
 		}
-		seen[item.NodeId] = true
-		ids = append(ids, item.NodeId)
+		seen[item.NodeUuid] = true
+		uuids = append(uuids, item.NodeUuid)
 	}
-	nodes, err := s.node.ListByIds(ids)
+	nodes, err := s.node.ListByUuids(uuids)
 	if err != nil {
 		return nil, err
 	}
 	binds := make([]upstreamdata.NodeBind, 0, len(in))
 	for _, item := range in {
-		if _, ok := nodes[item.NodeId]; !ok {
-			logger.Warn(`上游节点绑定校验失败`, zap.Uint(`node_id`, item.NodeId), zap.String(`reason`, `节点不存在`))
+		if _, ok := nodes[item.NodeUuid]; !ok {
+			logger.Warn(`上游节点绑定校验失败`, zap.String(`node_uuid`, item.NodeUuid), zap.String(`reason`, `节点不存在`))
 			return nil, errors.ErrInvalidInput
 		}
 		binds = append(binds, upstreamdata.NodeBind{
-			NodeId: item.NodeId, Weight: item.Weight, Backup: item.Backup,
+			NodeUuid: item.NodeUuid, Weight: item.Weight, Backup: item.Backup,
 		})
 	}
 	return binds, nil

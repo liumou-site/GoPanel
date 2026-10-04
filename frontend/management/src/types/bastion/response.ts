@@ -10,6 +10,8 @@ export type BastionHostStatus = "online" | "offline" | "unknown";
 export interface BastionHost {
   /** 下行数据：主机ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：备注名 */
   name: string;
   /** 下行数据：主机地址 */
@@ -22,8 +24,8 @@ export interface BastionHost {
   auth_type: BastionAuthType;
   /** 是否记住（加密托管）登录凭据；false 表示连接时手动输入 */
   remember_credential: boolean;
-  /** 下行数据：分组名 */
-  group: string;
+  /** 下行数据：所属分组 UUID */
+  group_uuid: string;
   /** 下行数据：备注 */
   remark: string;
   /** 下行数据：连通状态 online/offline/unknown */
@@ -50,6 +52,8 @@ export type BastionHostListResult = ListResult<BastionHost>;
 export interface BastionGroup {
   /** 下行数据：分组ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：分组名 */
   name: string;
   /** 下行数据：分组内主机数 */
@@ -136,8 +140,8 @@ export interface BastionImportResult {
   skipped: number;
   /** 下行数据：失败数 */
   failed: number;
-  /** 下行数据：应用到的分组名 */
-  group: string;
+  /** 下行数据：归入的分组 UUID */
+  group_uuid: string;
   /** 下行数据：逐台结果明细 */
   items: BastionImportItem[];
   /** 下行数据：非致命告警列表 */

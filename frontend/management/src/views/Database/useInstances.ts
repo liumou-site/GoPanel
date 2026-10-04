@@ -22,8 +22,8 @@ export function useInstances(type?: DatabaseType) {
       setOptions(rows);
       // 选中项失效时自动回退到第一个
       setSelected((cur) => {
-        if (cur && rows.some((r) => r.name === cur)) return cur;
-        return rows.length > 0 ? rows[0].name : undefined;
+        if (cur && rows.some((r) => r.uuid === cur)) return cur;
+        return rows.length > 0 ? rows[0].uuid : undefined;
       });
     } catch (err) {
       // 接口失败时记录完整错误（含 request_id），页面下拉框保持空态不崩溃
@@ -38,7 +38,7 @@ export function useInstances(type?: DatabaseType) {
   }, [reload]);
 
   const selectedOption = useMemo(
-    () => options.find((o) => o.name === selected),
+    () => options.find((o) => o.uuid === selected),
     [options, selected],
   );
 

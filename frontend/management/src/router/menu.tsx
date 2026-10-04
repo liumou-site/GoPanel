@@ -69,6 +69,7 @@ export const menuTree: MenuNode[] = [
     title: "系统管理",
     children: [
       { path: "/manager/tasks", title: "任务中心" },
+      { path: "/manager/assetpack", title: "资产包" },
       { path: "/manager/settings", title: "系统设置" },
       { path: "/manager/upgrade", title: "软件升级" },
       { path: "/manager/about", title: "关于系统" },

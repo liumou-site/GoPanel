@@ -25,13 +25,13 @@ export interface UpstreamFormData {
 
 /** 上游提交数据（含节点绑定列表；节点是全局资源，权重/备用在绑定上配置） */
 export type UpstreamSubmitData = UpstreamFormData & {
-  /** 上行参数：绑定的后端节点列表（node_id + 权重 + 备用），可选 */
+  /** 上行参数：绑定的后端节点列表（node_uuid + 权重 + 备用），可选 */
   bindings?: UpstreamNodeBinding[];
 };
 
 export interface ProxyBindItem {
-  /** 上行参数：绑定的上游组ID */
-  upstream_id: number;
+  /** 上行参数：绑定的上游组UUID */
+  upstream_uuid: string;
   /** 上行参数：权重 */
   weight: number;
   /** 上行参数：是否备用节点 */
@@ -55,8 +55,8 @@ export interface ProxyFormData {
   load_balance?: string;
   /** 上行参数：是否启用 SSL，可选 */
   ssl_enabled?: string;
-  /** 上行参数：引用证书ID，可选 */
-  ssl_cert_id?: number;
+  /** 上行参数：引用证书UUID，可选 */
+  ssl_cert_uuid?: string;
   /** 上行参数：启用状态，可选 */
   status?: string;
   /** 上行参数：备注，可选 */
@@ -77,8 +77,8 @@ export interface ProxyFormData {
   auth_realm?: string;
   /** 授权用户列表（表单态为行数组，提交前由表单序列化为 JSON 字符串） */
   auth_users?: { username: string; password?: string }[];
-  /** 子网站：父站点 ID */
-  parent_id?: number;
+  /** 子网站：父站点 UUID */
+  parent_uuid?: string;
   /** 部署目标服务键（如 caddy@native）；新增必选，编辑时后端沿用原目标 */
   deploy_target?: string;
 }

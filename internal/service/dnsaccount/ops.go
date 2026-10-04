@@ -27,8 +27,8 @@ func (s *Service) List(query *dnsaccountdata.QueryRequest) ([]*View, int64, erro
 }
 
 // Get 查询单个账号
-func (s *Service) Get(id uint) (*View, error) {
-	m, err := s.load(id)
+func (s *Service) Get(uuid string) (*View, error) {
+	m, err := s.load(uuid)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (s *Service) Create(in *Input) (*View, error) {
 		return nil, err
 	}
 	logger.Info(`新增 DNS 账号成功`,
-		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name), zap.String(`provider`, m.Provider))
+		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name), zap.String(`provider`, m.Provider))
 	return NewView(m), nil
 }
 
 // Update 编辑账号（凭据留空表示沿用原值）
-func (s *Service) Update(id uint, in *Input) (*View, error) {
-	old, err := s.load(id)
+func (s *Service) Update(uuid string, in *Input) (*View, error) {
+	old, err := s.load(uuid)
 	if err != nil {
 		return nil, err
 	}
@@ -91,32 +91,33 @@ func (s *Service) Update(id uint, in *Input) (*View, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.Id = id
+	m.Id = old.Id
+	m.Uuid = uuid
 	m.Created = old.Created
 	if err := dnsaccountRepo.Update(m); err != nil {
-		logger.Error(`更新 DNS 账号失败`, zap.Uint(`id`, id), zap.Error(err))
+		logger.Error(`更新 DNS 账号失败`, zap.String(`uuid`, uuid), zap.Error(err))
 		return nil, err
 	}
 	logger.Info(`更新 DNS 账号成功`,
-		zap.Uint(`id`, id), zap.String(`name`, m.Name), zap.String(`provider`, m.Provider))
+		zap.String(`uuid`, uuid), zap.String(`name`, m.Name), zap.String(`provider`, m.Provider))
 	return NewView(m), nil
 }
 
 // Delete 删除账号
-func (s *Service) Delete(id uint) error {
-	if _, err := s.load(id); err != nil {
+func (s *Service) Delete(uuid string) error {
+	if _, err := s.load(uuid); err != nil {
 		return err
 	}
-	if err := dnsaccountRepo.Delete(id); err != nil {
+	if err := dnsaccountRepo.DeleteByUuid(uuid); err != nil {
 		return err
 	}
-	logger.Info(`删除 DNS 账号成功`, zap.Uint(`id`, id))
+	logger.Info(`删除 DNS 账号成功`, zap.String(`uuid`, uuid))
 	return nil
 }
 
 // load 读取账号并把「未找到」翻译为服务层错误
-func (s *Service) load(id uint) (*dnsaccountdata.Account, error) {
-	m, err := dnsaccountRepo.GetBy(&dnsaccountdata.QueryRequest{ID: &id})
+func (s *Service) load(uuid string) (*dnsaccountdata.Account, error) {
+	m, err := dnsaccountRepo.GetBy(&dnsaccountdata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return nil, ErrNotFound

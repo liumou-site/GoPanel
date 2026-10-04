@@ -22,13 +22,13 @@ func (s *Service) Nodes(req *upstreamdata.NodeQueryRequest) ([]*upstreamdata.Nod
 	return s.node.List(req)
 }
 
-// NodeCreate 新增后端节点资源（名称唯一、地址必填），返回新节点 ID。
-func (s *Service) NodeCreate(in *upstreamdata.NodeInput) (uint, error) {
+// NodeCreate 新增后端节点资源（名称唯一、地址必填），返回新节点 UUID。
+func (s *Service) NodeCreate(in *upstreamdata.NodeInput) (string, error) {
 	if err := validateNodeInput(in); err != nil {
-		return 0, err
+		return ``, err
 	}
-	if err := s.checkNodeNameUnique(in.Name, 0); err != nil {
-		return 0, err
+	if err := s.checkNodeNameUnique(in.Name, ``); err != nil {
+		return ``, err
 	}
 	m := &upstreamdata.Node{
 		Name: in.Name, Address: in.Address, Port: in.Port,
@@ -36,44 +36,45 @@ func (s *Service) NodeCreate(in *upstreamdata.NodeInput) (uint, error) {
 	}
 	m.ApplyDefaults()
 	if err := s.node.Create(m); err != nil {
-		return 0, err
+		return ``, err
 	}
-	return m.Id, nil
+	return m.Uuid, nil
 }
 
 // NodeUpdate 编辑后端节点资源（名称唯一性排除自身）。
-func (s *Service) NodeUpdate(id uint, in *upstreamdata.NodeInput) error {
-	if _, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{ID: &id}); err != nil {
+func (s *Service) NodeUpdate(uuid string, in *upstreamdata.NodeInput) error {
+	old, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{Uuid: uuid})
+	if err != nil {
 		return err
 	}
 	if err := validateNodeInput(in); err != nil {
 		return err
 	}
-	if err := s.checkNodeNameUnique(in.Name, id); err != nil {
+	if err := s.checkNodeNameUnique(in.Name, uuid); err != nil {
 		return err
 	}
 	m := &upstreamdata.Node{
-		Id: id, Name: in.Name, Address: in.Address, Port: in.Port,
+		Id: old.Id, Uuid: uuid, Name: in.Name, Address: in.Address, Port: in.Port,
 		Remark: in.Remark, AppIdent: in.AppIdent, Status: in.Status,
 	}
 	return s.node.Update(m)
 }
 
 // NodeDelete 删除后端节点资源；被上游绑定的节点拒绝删除（防止上游配置被静默改写）。
-func (s *Service) NodeDelete(id uint) error {
-	if _, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{ID: &id}); err != nil {
+func (s *Service) NodeDelete(uuid string) error {
+	if _, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{Uuid: uuid}); err != nil {
 		return err
 	}
-	counts, err := s.bind.CountByNodeIds([]uint{id})
+	counts, err := s.bind.CountByNodeUuids([]string{uuid})
 	if err != nil {
 		return err
 	}
-	if n := counts[id]; n > 0 {
+	if n := counts[uuid]; n > 0 {
 		logger.Warn(`后端节点删除被拒绝（存在上游绑定）`,
-			zap.Uint(`node_id`, id), zap.Int64(`upstreams`, n))
+			zap.String(`node_uuid`, uuid), zap.Int64(`upstreams`, n))
 		return berrors.ErrConflict
 	}
-	return s.node.Delete(&upstreamdata.NodeQueryRequest{ID: &id})
+	return s.node.Delete(&upstreamdata.NodeQueryRequest{Uuid: uuid})
 }
 
 // NodeCountByName 按名称统计节点是否存在（自动创建幂等判断用）。
@@ -90,34 +91,34 @@ func (s *Service) NodeCountByName(name string) (bool, error) {
 
 // EnsureNode 按名称幂等获取或创建节点资源（商店安装/导入链路用）：
 // 名称已存在时直接复用；否则按地址+端口复用同后端的既有节点，无匹配才新建。
-// status 为新建节点的初始状态（空取默认 enabled）。返回节点 ID 与是否本次新建。
-func (s *Service) EnsureNode(name, address string, port int, appIdent, remark, status string) (uint, bool, error) {
-	if existing, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{Name: &name}); err == nil {
-		return existing.Id, false, nil
+// status 为新建节点的初始状态（空取默认 enabled）。返回节点 UUID 与是否本次新建。
+func (s *Service) EnsureNode(p *upstreamdata.EnsureNodeParams) (string, bool, error) {
+	if existing, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{Name: &p.Name}); err == nil {
+		return existing.Uuid, false, nil
 	} else if !errors.Is(err, berrors.ErrNotFound) {
-		return 0, false, err
+		return ``, false, err
 	}
-	if existing, err := s.node.GetByAddressPort(address, port); err == nil {
-		return existing.Id, false, nil
+	if existing, err := s.node.GetByAddressPort(p.Address, p.Port); err == nil {
+		return existing.Uuid, false, nil
 	} else if !errors.Is(err, berrors.ErrNotFound) {
-		return 0, false, err
+		return ``, false, err
 	}
 	in := &upstreamdata.NodeInput{
-		Name: name, Address: address, Port: port,
-		AppIdent: appIdent, Remark: remark, Status: status,
+		Name: p.Name, Address: p.Address, Port: p.Port,
+		AppIdent: p.AppIdent, Remark: p.Remark, Status: p.Status,
 	}
-	id, err := s.NodeCreate(in)
+	uuid, err := s.NodeCreate(in)
 	if err != nil {
-		return 0, false, err
+		return ``, false, err
 	}
 	logger.Info(`后端节点资源已创建`,
-		zap.String(`name`, name), zap.String(`address`, address), zap.Int(`port`, port),
-		zap.String(`app_ident`, appIdent))
-	return id, true, nil
+		zap.String(`name`, p.Name), zap.String(`address`, p.Address), zap.Int(`port`, p.Port),
+		zap.String(`app_ident`, p.AppIdent))
+	return uuid, true, nil
 }
 
-// checkNodeNameUnique 名称唯一性校验（excludeId 为编辑时排除自身）。
-func (s *Service) checkNodeNameUnique(name string, excludeId uint) error {
+// checkNodeNameUnique 名称唯一性校验（excludeUuid 为编辑时排除自身）。
+func (s *Service) checkNodeNameUnique(name, excludeUuid string) error {
 	existing, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{Name: &name})
 	if err != nil {
 		if err == berrors.ErrNotFound {
@@ -125,7 +126,7 @@ func (s *Service) checkNodeNameUnique(name string, excludeId uint) error {
 		}
 		return err
 	}
-	if existing.Id != excludeId {
+	if existing.Uuid != excludeUuid {
 		return berrors.ErrConflict
 	}
 	return nil

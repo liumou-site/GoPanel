@@ -6,6 +6,7 @@ import "time"
 // DatabaseView 数据库实例视图（密码不回传明文）。
 type DatabaseView struct {
 	Id          uint   `json:"id"`           // 主键ID
+	Uuid        string `json:"uuid"`         // 全局标识
 	Name        string `json:"name"`         // 实例名称
 	Type        string `json:"type"`         // 数据库类型
 	From        string `json:"from"`         // 来源（local=本机容器 host=宿主机安装 remote=远程）
@@ -26,7 +27,7 @@ type DatabaseView struct {
 
 // DatabaseOption 数据库实例下拉选项（库/账号管理页选择实例）。
 type DatabaseOption struct {
-	Id       uint   `json:"id"`       // 主键ID
+	Uuid     string `json:"uuid"`     // 全局标识
 	Type     string `json:"type"`     // 数据库类型
 	From     string `json:"from"`     // 来源
 	Name     string `json:"name"`     // 实例名称
@@ -38,22 +39,24 @@ type DatabaseOption struct {
 
 // MysqlDBView MySQL 数据库记录视图。
 type MysqlDBView struct {
-	Id          uint      `json:"id"`          // 主键ID
-	CreatedAt   time.Time `json:"created_at"`  // 创建时间
-	Name        string    `json:"name"`        // 库名
-	From        string    `json:"from"`        // 来源
-	MysqlName   string    `json:"mysql_name"`  // 所属实例
-	Format      string    `json:"format"`      // 字符集
-	Collation   string    `json:"collation"`   // 排序规则
-	Username    string    `json:"username"`    // 绑定账号
-	Permission  string    `json:"permission"`  // 可访问主机
-	IsDelete    bool      `json:"is_delete"`   // 已删除标记
-	Description string    `json:"description"` // 描述
-	Created     uint      `json:"created"`     // 创建时间戳
+	Id           uint      `json:"id"`            // 主键ID
+	Uuid         string    `json:"uuid"`          // 全局标识
+	CreatedAt    time.Time `json:"created_at"`    // 创建时间
+	Name         string    `json:"name"`          // 库名
+	From         string    `json:"from"`          // 来源
+	InstanceUuid string    `json:"instance_uuid"` // 所属实例UUID
+	Format       string    `json:"format"`        // 字符集
+	Collation    string    `json:"collation"`     // 排序规则
+	UserUuid     string    `json:"user_uuid"`     // 绑定账号UUID
+	Permission   string    `json:"permission"`    // 可访问主机
+	IsDelete     bool      `json:"is_delete"`     // 已删除标记
+	Description  string    `json:"description"`   // 描述
+	Created      uint      `json:"created"`       // 创建时间戳
 }
 
 // MysqlUserView MySQL 账号视图。
 type MysqlUserView struct {
+	Uuid        string `json:"uuid"`        // 全局标识
 	Username    string `json:"username"`    // 用户名
 	Host        string `json:"host"`        // 主机
 	Password    string `json:"password"`    // 密码（仅新建/改密回显，列表为空）
@@ -63,15 +66,14 @@ type MysqlUserView struct {
 
 // MysqlGrantView MySQL 授权视图。
 type MysqlGrantView struct {
-	Database string `json:"database"` // 被授权库名
-	Username string `json:"username"` // 用户名
-	Host     string `json:"host"`     // 主机
+	DBName   string `json:"db_name"`   // 被授权库名
+	UserUuid string `json:"user_uuid"` // 被授权账号UUID
 }
 
 // MysqlGrantSummary 按库聚合的授权账号列表。
 type MysqlGrantSummary struct {
 	DbName string   `json:"db_name"` // 库名
-	Users  []string `json:"users"`   // 已授权账号（user@host）
+	Users  []string `json:"users"`   // 已授权账号UUID列表
 }
 
 // FormatCollation 字符集/排序规则选项。
@@ -105,26 +107,28 @@ type MysqlVariables struct {
 	ReadBufferSize   string `json:"read_buffer_size"`        // 读缓冲区
 	ThreadCacheSize  string `json:"thread_cache_size"`       // 线程缓存
 	TmpTableSize     string `json:"tmp_table_size"`          // 临时表大小
-	KeyBufferSize    string `json:"key_buffer_size"`         // MyISAM 键缓冲区
+	KeyBufferSize    string `json:"key_buffer_size"`         // 我的ISAM 键缓冲区
 }
 
 // PostgresqlDBView PostgreSQL 数据库记录视图。
 type PostgresqlDBView struct {
-	Id          uint      `json:"id"`          // 主键ID
-	CreatedAt   time.Time `json:"created_at"`  // 创建时间
-	Name        string    `json:"name"`        // 库名
-	From        string    `json:"from"`        // 来源
-	PgName      string    `json:"pg_name"`     // 所属实例
-	Format      string    `json:"format"`      // 编码
-	Username    string    `json:"username"`    // 绑定账号
-	SuperUser   bool      `json:"super_user"`  // 是否超级用户
-	IsDelete    bool      `json:"is_delete"`   // 已删除标记
-	Description string    `json:"description"` // 描述
-	Created     uint      `json:"created"`     // 创建时间戳
+	Id           uint      `json:"id"`            // 主键ID
+	Uuid         string    `json:"uuid"`          // 全局标识
+	CreatedAt    time.Time `json:"created_at"`    // 创建时间
+	Name         string    `json:"name"`          // 库名
+	From         string    `json:"from"`          // 来源
+	InstanceUuid string    `json:"instance_uuid"` // 所属实例UUID
+	Format       string    `json:"format"`        // 编码
+	UserUuid     string    `json:"user_uuid"`     // 绑定账号UUID
+	SuperUser    bool      `json:"super_user"`    // 是否超级用户
+	IsDelete     bool      `json:"is_delete"`     // 已删除标记
+	Description  string    `json:"description"`   // 描述
+	Created      uint      `json:"created"`       // 创建时间戳
 }
 
 // PostgresqlUserView PostgreSQL 账号视图。
 type PostgresqlUserView struct {
+	Uuid        string `json:"uuid"`        // 全局标识
 	Username    string `json:"username"`    // 用户名
 	SuperUser   bool   `json:"super_user"`  // 是否超级用户
 	Description string `json:"description"` // 描述
@@ -166,19 +170,21 @@ type RedisPersistenceView struct {
 
 // MongodbDBView MongoDB 数据库记录视图。
 type MongodbDBView struct {
-	Id          uint      `json:"id"`          // 主键ID
-	CreatedAt   time.Time `json:"created_at"`  // 创建时间
-	Name        string    `json:"name"`        // 库名
-	From        string    `json:"from"`        // 来源
-	MongoName   string    `json:"mongo_name"`  // 所属实例
-	Username    string    `json:"username"`    // 绑定账号
-	IsDelete    bool      `json:"is_delete"`   // 已删除标记
-	Description string    `json:"description"` // 描述
-	Created     uint      `json:"created"`     // 创建时间戳
+	Id           uint      `json:"id"`            // 主键ID
+	Uuid         string    `json:"uuid"`          // 全局标识
+	CreatedAt    time.Time `json:"created_at"`    // 创建时间
+	Name         string    `json:"name"`          // 库名
+	From         string    `json:"from"`          // 来源
+	InstanceUuid string    `json:"instance_uuid"` // 所属实例UUID
+	UserUuid     string    `json:"user_uuid"`     // 绑定账号UUID
+	IsDelete     bool      `json:"is_delete"`     // 已删除标记
+	Description  string    `json:"description"`   // 描述
+	Created      uint      `json:"created"`       // 创建时间戳
 }
 
 // MongodbPrivilegesView MongoDB 账号权限视图。
 type MongodbPrivilegesView struct {
+	Uuid       string `json:"uuid"`       // 全局标识
 	Username   string `json:"username"`   // 用户名
 	Permission string `json:"permission"` // 权限
 }
@@ -206,17 +212,17 @@ type ContainerInfo struct {
 
 // HostServiceView 宿主机数据库服务探测结果（纳管入口数据）。
 type HostServiceView struct {
-	Service    string `json:"service"`     // 服务清单名（mysql/mariadb/postgresql/redis/valkey/mongodb）
-	DBType     string `json:"db_type"`     // 建议的数据库类型（valkey 归入 redis）
-	Installed  bool   `json:"installed"`   // 本机是否已安装
-	Running    bool   `json:"running"`     // 是否运行中
-	RunMode    string `json:"run_mode"`    // native=宿主机 systemd / docker=容器
-	Unit       string `json:"unit"`        // systemd unit 名（native 模式）
-	Version    string `json:"version"`     // 检测到的版本
-	Port       int    `json:"port"`        // 建议端口（清单候选值）
-	Listening  bool   `json:"listening"`   // 端口是否在本机监听
-	Adopted    bool   `json:"adopted"`     // 是否已纳管（存在对应实例）
-	InstanceID uint   `json:"instance_id"` // 已纳管的实例 ID（未纳管为 0）
+	Service      string `json:"service"`       // 服务清单名（mysql/mariadb/postgresql/redis/valkey/mongodb）
+	DBType       string `json:"db_type"`       // 建议的数据库类型（valkey 归入 redis）
+	Installed    bool   `json:"installed"`     // 本机是否已安装
+	Running      bool   `json:"running"`       // 是否运行中
+	RunMode      string `json:"run_mode"`      // native=宿主机 systemd / docker=容器
+	Unit         string `json:"unit"`          // systemd unit 名（native 模式）
+	Version      string `json:"version"`       // 检测到的版本
+	Port         int    `json:"port"`          // 建议端口（清单候选值）
+	Listening    bool   `json:"listening"`     // 端口是否在本机监听
+	Adopted      bool   `json:"adopted"`       // 是否已纳管（存在对应实例）
+	InstanceUuid string `json:"instance_uuid"` // 已纳管的实例 UUID（未纳管为空）
 }
 
 // HostServiceActionView 宿主机服务操作结果。

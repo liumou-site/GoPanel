@@ -17,7 +17,10 @@ import type { BackupFileView, DatabaseType } from "@/types/database/response";
 
 export interface BackupPanelProps {
   type: DatabaseType;
-  instance: string;
+  /** 实例 UUID（备份/恢复接口定位实例） */
+  uuid: string;
+  /** 实例名称（备份目录按实例名归档） */
+  instanceName: string;
   /** 库名（MySQL/PG 建议传入；Redis/MongoDB 可空=整实例） */
   name?: string;
   trigger?: React.ReactNode;
@@ -34,7 +37,8 @@ function fmtSize(bytes: number): string {
 
 export default function BackupPanel({
   type,
-  instance,
+  uuid,
+  instanceName,
   name,
   trigger,
 }: BackupPanelProps) {
@@ -51,14 +55,14 @@ export default function BackupPanel({
     if (!aliveRef.current) return;
     setLoading(true);
     try {
-      const rows = await listBackups(type, instance);
+      const rows = await listBackups(type, instanceName);
       if (aliveRef.current) setRows(rows);
     } catch (err) {
       message.error(reportError(err, "加载备份列表失败"));
     } finally {
       if (aliveRef.current) setLoading(false);
     }
-  }, [type, instance]);
+  }, [type, instanceName]);
 
   const close = () => {
     aliveRef.current = false;
@@ -73,7 +77,7 @@ export default function BackupPanel({
     setBacking(true);
     try {
       const r = await createBackup({
-        database: instance,
+        instance_uuid: uuid,
         name: backName || undefined,
       });
       message.success(`备份完成：${r.file_name}`);
@@ -89,7 +93,7 @@ export default function BackupPanel({
     if (!target) return;
     try {
       await recoverDatabase({
-        database: instance,
+        instance_uuid: uuid,
         name: backName || undefined,
         file_name: target.file_name,
       });
@@ -102,7 +106,7 @@ export default function BackupPanel({
 
   const del = async (f: BackupFileView) => {
     try {
-      await deleteBackup(type, instance, f.file_name);
+      await deleteBackup(type, instanceName, f.file_name);
       message.success("备份文件已删除");
       load();
     } catch (err) {
@@ -157,7 +161,7 @@ export default function BackupPanel({
         {trigger ?? <Button>备份恢复</Button>}
       </span>
       <Modal
-        title={`备份与恢复 - ${instance}`}
+        title={`备份与恢复 - ${instanceName}`}
         open={open}
         onCancel={close}
         footer={null}

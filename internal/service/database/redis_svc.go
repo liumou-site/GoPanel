@@ -29,8 +29,8 @@ func redisExecFrom(item *database.Database) (*redisExec, error) {
 }
 
 // LoadRedisConf 读取 Redis 关键配置。
-func (s *Service) LoadRedisConf(databaseName string) (*database.RedisConfView, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) LoadRedisConf(instanceUuid string) (*database.RedisConfView, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -56,7 +56,7 @@ func (s *Service) LoadRedisConf(databaseName string) (*database.RedisConfView, e
 
 // UpdateRedisConf 更新 Redis 运行配置。
 func (s *Service) UpdateRedisConf(req *database.RedisConfUpdate) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -83,8 +83,8 @@ func (s *Service) UpdateRedisConf(req *database.RedisConfUpdate) error {
 }
 
 // LoadRedisStatus 读取 Redis 运行状态。
-func (s *Service) LoadRedisStatus(databaseName string) (*database.RedisStatusView, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) LoadRedisStatus(instanceUuid string) (*database.RedisStatusView, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -115,7 +115,7 @@ func (s *Service) LoadRedisStatus(databaseName string) (*database.RedisStatusVie
 
 // ChangeRedisPassword 修改 Redis 密码。
 func (s *Service) ChangeRedisPassword(req *database.ChangeDBPassword) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -132,8 +132,8 @@ func (s *Service) ChangeRedisPassword(req *database.ChangeDBPassword) error {
 }
 
 // LoadRedisPersistence 读取持久化配置。
-func (s *Service) LoadRedisPersistence(databaseName string) (*database.RedisPersistenceView, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) LoadRedisPersistence(instanceUuid string) (*database.RedisPersistenceView, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -154,7 +154,7 @@ func (s *Service) LoadRedisPersistence(databaseName string) (*database.RedisPers
 
 // UpdateRedisPersistence 更新持久化配置。
 func (s *Service) UpdateRedisPersistence(req *database.RedisPersistenceUpdate) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}

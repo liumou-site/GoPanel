@@ -61,8 +61,8 @@ func (s *Service) Start(opt StartOptions, steps ...Step) (string, error) {
 		return ``, errors.New(`任务至少需要一个步骤`)
 	}
 	repo := taskRepo()
-	if opt.ResourceId > 0 {
-		if running, err := repo.HasRunningByResource(opt.Type, opt.ResourceId); err != nil {
+	if opt.ResourceUuid != `` {
+		if running, err := repo.HasRunningByResource(opt.Type, opt.ResourceUuid); err != nil {
 			return ``, err
 		} else if running {
 			return ``, ErrTaskRunning

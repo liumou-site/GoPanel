@@ -49,7 +49,7 @@ const EMPTY: BastionHostFormData = {
   password: "",
   private_key: "",
   passphrase: "",
-  group: "",
+  group_uuid: "",
   remark: "",
 };
 
@@ -79,7 +79,7 @@ export default function HostForm({
         username: record.username,
         auth_type: record.auth_type,
         remember_credential: record.remember_credential !== false,
-        group: record.group || "",
+        group_uuid: record.group_uuid || "",
         remark: record.remark || "",
         password: "",
         private_key: "",
@@ -95,7 +95,7 @@ export default function HostForm({
     await onSubmit(values);
   };
 
-  /** 保存前实测连通性：新增用表单凭据；编辑凭据留空时回退已托管凭据（后端按 id 判定） */
+  /** 保存前实测连通性：新增用表单凭据；编辑凭据留空时回退已托管凭据（后端按 uuid 判定） */
   const handleCheck = async () => {
     let values: BastionHostFormData;
     try {
@@ -107,7 +107,7 @@ export default function HostForm({
     try {
       const res = await checkBastionHostForm({
         ...values,
-        id: isEdit && record?.id ? record.id : undefined,
+        uuid: isEdit && record?.uuid ? record.uuid : undefined,
       });
       if (res.status === "online") {
         message.success(`连接成功：${res.message}`);
@@ -209,14 +209,12 @@ export default function HostForm({
           rememberOn={rememberOn}
           isEdit={isEdit}
         />
-        <Form.Item label="分组" name="group">
+        <Form.Item label="分组" name="group_uuid">
           <Select
             allowClear
             showSearch
             placeholder="可选，用于归类"
-            options={groups.map((g) => ({ value: g.name, label: g.name }))}
-            mode="tags"
-            maxCount={1}
+            options={groups.map((g) => ({ value: g.uuid, label: g.name }))}
           />
         </Form.Item>
         <Form.Item label="备注" name="remark">

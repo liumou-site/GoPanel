@@ -122,7 +122,7 @@ func newSSLTestEnv(t *testing.T, stub *stubACMEIssuer) {
 
 	oldIssuer, oldResolver, oldKeyDir := acmeIssuer, dnsAccountResolver, keyDir
 	acmeIssuer = func(string) (acmeIssuerClient, error) { return stub, nil }
-	RegisterDNSAccountResolver(func(uint) (*acme.Credentials, error) {
+	RegisterDNSAccountResolver(func(string) (*acme.Credentials, error) {
 		return &acme.Credentials{Provider: `stub`, AccessKey: `ak`, AccessSecret: `sk`}, nil
 	})
 	keyDir = t.TempDir()
@@ -157,7 +157,7 @@ func TestIssueACMETaskSuccess(t *testing.T) {
 
 	taskID, err := NewService().IssueACMETask(&ACMEInput{
 		Name: `unit-test-cert`, Domains: []string{`a.example.com`},
-		CA: `letsencrypt`, DNSAccountId: 1, KeyType: `2048`,
+		CA: `letsencrypt`, DNSAccountUuid: `0192d3e4-0000-7000-8000-000000000001`, KeyType: `2048`,
 	})
 	if err != nil {
 		t.Fatalf(`创建签发任务失败: %v`, err)
@@ -205,8 +205,8 @@ func TestIssueACMETaskSuccess(t *testing.T) {
 	if row.NotAfter == 0 || row.Issuer != `stub-ca` {
 		t.Fatalf(`证书有效期/签发者未写回: %d %s`, row.NotAfter, row.Issuer)
 	}
-	if _, err := os.Stat(KeyPath(row.Id)); err != nil {
-		t.Fatalf(`私钥文件应已写入 %s: %v`, KeyPath(row.Id), err)
+	if _, err := os.Stat(KeyPath(row.Uuid)); err != nil {
+		t.Fatalf(`私钥文件应已写入 %s: %v`, KeyPath(row.Uuid), err)
 	}
 }
 
@@ -217,7 +217,7 @@ func TestIssueACMETaskFailureKeepsNoDirtyData(t *testing.T) {
 
 	taskID, err := NewService().IssueACMETask(&ACMEInput{
 		Name: `failed-cert`, Domains: []string{`b.example.com`},
-		CA: `letsencrypt`, DNSAccountId: 1, KeyType: `2048`,
+		CA: `letsencrypt`, DNSAccountUuid: `0192d3e4-0000-7000-8000-000000000001`, KeyType: `2048`,
 	})
 	if err != nil {
 		t.Fatalf(`创建任务本身应成功: %v`, err)
@@ -239,7 +239,7 @@ func TestIssueACMETaskRejectsBadInput(t *testing.T) {
 	if _, err := svc.IssueACMETask(&ACMEInput{Name: `no-dns`, Domains: []string{`c.example.com`}}); !errors.Is(err, ErrDNSAccountRequired) {
 		t.Fatalf(`缺少 DNS 账号应同步报错: %v`, err)
 	}
-	if _, err := svc.IssueACMETask(&ACMEInput{Name: `ip-cert`, Domains: []string{`10.0.0.1`}, DNSAccountId: 1}); !errors.Is(err, ErrInvalidDomainsForACME) {
+	if _, err := svc.IssueACMETask(&ACMEInput{Name: `ip-cert`, Domains: []string{`10.0.0.1`}, DNSAccountUuid: `0192d3e4-0000-7000-8000-000000000001`}); !errors.Is(err, ErrInvalidDomainsForACME) {
 		t.Fatalf(`IP 应同步报错: %v`, err)
 	}
 	if list, _, err := tasksvc.Svc.List(&taskdata.QueryRequest{Size: 10}); err != nil || len(list) != 0 {

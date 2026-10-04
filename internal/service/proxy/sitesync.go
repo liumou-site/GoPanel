@@ -136,7 +136,7 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 		}
 		changed := refreshScannedFields(existing, site)
 		// 旧版扫描把 1Panel 反代站导入为无上游的静态记录：解析修复后按磁盘补建
-		if count, cerr := s.bind.CountByProxy(existing.Id); cerr == nil && count == 0 && len(site.Upstreams) > 0 {
+		if count, cerr := s.bind.CountByProxy(existing.Uuid); cerr == nil && count == 0 && len(site.Upstreams) > 0 {
 			if uerr := s.ensureScannedUpstream(existing, site.Upstreams); uerr != nil {
 				return uerr
 			}
@@ -170,7 +170,7 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 		if err := s.repo.TxCreateWithUpstream(m, upstream, scannedUpstreamNodes(site.Upstreams)); err != nil {
 			return err
 		}
-		upstreamrepo.NewUpstream().UpdateStatus(upstream.Id, `online`, 0)
+		upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
 	} else if err := s.repo.Create(m); err != nil {
 		return err
 	}
@@ -193,20 +193,20 @@ func (s *Service) removeMissingSites(target *websvcsrv.Target,
 		if _, err := os.Stat(row.ConfFile); err == nil {
 			continue // 文件仍在（如扫描未覆盖的片段文件），保留
 		}
-		if err := s.repo.Delete(&proxydata.QueryRequest{ID: &row.Id}); err != nil {
+		if err := s.repo.Delete(&proxydata.QueryRequest{Uuid: row.Uuid}); err != nil {
 			result.Errors = append(result.Errors, target.Key+`: 清理 `+row.Name+` 失败: `+err.Error())
 			continue
 		}
 		logger.Info(`站点配置文件已消失，移除记录`,
-			zap.Uint(`proxy_id`, row.Id), zap.String(`name`, row.Name), zap.String(`file`, row.ConfFile))
+			zap.String(`proxy_uuid`, row.Uuid), zap.String(`name`, row.Name), zap.String(`file`, row.ConfFile))
 		result.Removed++
 	}
 }
 
 // Toggle 启用 / 停用站点：改配置文件名（.disabled）+ 检查重载 + 回写库状态。
 // 遗留草稿（从未写盘、conf_file 为空）仅翻库状态。
-func (s *Service) Toggle(id uint, active bool) (*proxydata.ReverseProxy, error) {
-	m, err := s.repo.GetBy(&proxydata.QueryRequest{ID: &id})
+func (s *Service) Toggle(uuid string, active bool) (*proxydata.ReverseProxy, error) {
+	m, err := s.repo.GetBy(&proxydata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return nil, err
 	}

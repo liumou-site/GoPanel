@@ -10,7 +10,7 @@ interface UpstreamColumnsOptions {
   onEdit: (record: UpstreamItem) => void; /** 编辑回调（必填） */
   onDelete: (record: UpstreamItem) => void; /** 删除回调（必填） */
   onCheck: (record: UpstreamItem) => void; /** 单组健康检测回调（必填） */
-  checkingId: number | null; /** 正在检测的上游ID（行内按钮 loading） */
+  checkingUuid: string | null; /** 正在检测的上游UUID（行内按钮 loading） */
 }
 
 /** 展示节点 dial 汇总与节点数（组上已无单节点兼容字段） */
@@ -36,7 +36,7 @@ function renderActions(
         type="link"
         size="small"
         icon={<ApiOutlined />}
-        loading={options.checkingId === record.id}
+        loading={options.checkingUuid === record.uuid}
         onClick={() => options.onCheck(record)}
       >
         检测

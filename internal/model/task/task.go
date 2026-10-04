@@ -12,19 +12,19 @@ import (
 
 // Task 后台任务实体（任务中心）
 type Task struct {
-	Id          string `gorm:"primaryKey;column:id;size:40" json:"id"`           // 任务 ID（UUID）
-	Type        string `gorm:"column:type;size:30;index" json:"type"`            // 任务分组：app / upgrade
-	Operate     string `gorm:"column:operate;size:30" json:"operate"`            // 操作：install / uninstall / upgrade / check
-	ResourceId  uint   `gorm:"column:resource_id" json:"resource_id"`            // 关联资源 ID（如商店应用 ID）
-	Name        string `gorm:"column:name;size:120" json:"name"`                 // 显示名，如「安装 [nginx]」
-	Status      string `gorm:"column:status;size:20;index" json:"status"`        // running / success / failed / canceled
-	CurrentStep string `gorm:"column:current_step;size:200" json:"current_step"` // 当前步骤名
-	Progress    int    `gorm:"column:progress" json:"progress"`                  // 进度 0-100（按步骤数折算）
-	Result      string `gorm:"column:result;size:500" json:"result"`             // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
-	ErrorMsg    string `gorm:"column:error_msg;size:500" json:"error_msg"`       // 失败原因
-	Logs        string `gorm:"column:logs;type:text" json:"logs,omitempty"`      // 任务日志（追加式）
-	Created     uint   `gorm:"column:created" json:"created"`                    // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated"`                    // 最近更新（Unix 秒）
+	Id           string `gorm:"primaryKey;column:id;size:40" json:"id"`                  // 任务 ID（UUID）
+	Type         string `gorm:"column:type;size:30;index" json:"type"`                   // 任务分组：app / upgrade
+	Operate      string `gorm:"column:operate;size:30" json:"operate"`                   // 操作：install / uninstall / upgrade / check
+	ResourceUuid string `gorm:"column:resource_uuid;size:36;index" json:"resource_uuid"` // 关联资源 UUID（如证书 uuid）
+	Name         string `gorm:"column:name;size:120" json:"name"`                        // 显示名，如「安装 [nginx]」
+	Status       string `gorm:"column:status;size:20;index" json:"status"`               // running / success / failed / canceled
+	CurrentStep  string `gorm:"column:current_step;size:200" json:"current_step"`        // 当前步骤名
+	Progress     int    `gorm:"column:progress" json:"progress"`                         // 进度 0-100（按步骤数折算）
+	Result       string `gorm:"column:result;size:500" json:"result"`                    // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
+	ErrorMsg     string `gorm:"column:error_msg;size:500" json:"error_msg"`              // 失败原因
+	Logs         string `gorm:"column:logs;type:text" json:"logs,omitempty"`             // 任务日志（追加式）
+	Created      uint   `gorm:"column:created" json:"created"`                           // 创建时间（Unix 秒）
+	Updated      uint   `gorm:"column:updated" json:"updated"`                           // 最近更新（Unix 秒）
 }
 
 // TableName 表名

@@ -43,13 +43,13 @@ func (r *Repo) Update(m *dnsaccountdata.Account) error {
 	return dbx.Save(m).Error
 }
 
-// Delete 按主键删除账号。
-func (r *Repo) Delete(id uint) error {
+// DeleteByUuid 按全局标识删除账号。
+func (r *Repo) DeleteByUuid(uuid string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Where(`id = ?`, id).Delete(&dnsaccountdata.Account{}).Error
+	return dbx.Where(`uuid = ?`, uuid).Delete(&dnsaccountdata.Account{}).Error
 }
 
 // GetBy 按查询条件取单条账号；未找到返回 berrors.ErrNotFound。
@@ -117,6 +117,9 @@ func buildDNSAccountQuery(db *gorm.DB, query *dnsaccountdata.QueryRequest) *gorm
 	tx := db.Model(&dnsaccountdata.Account{})
 	if query == nil {
 		return tx
+	}
+	if query.Uuid != `` {
+		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)

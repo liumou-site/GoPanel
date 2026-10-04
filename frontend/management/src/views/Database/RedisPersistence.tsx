@@ -43,14 +43,14 @@ export default function RedisPersistence({ instance }: { instance: string }) {
       setSaving(true);
       if (mode === "aof") {
         await updateRedisPersistence({
-          database: instance,
+          instance_uuid: instance,
           type: "aof",
           appendonly: v.appendonly ? "yes" : "no",
           appendfsync: v.appendfsync,
         });
       } else {
         await updateRedisPersistence({
-          database: instance,
+          instance_uuid: instance,
           type: "rdb",
           save: v.save,
         });

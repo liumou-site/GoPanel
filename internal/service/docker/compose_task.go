@@ -45,11 +45,10 @@ func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView
 	}
 	tc := &composeTaskContext{project: project, content: content, configPath: configPath}
 	id, err := tasksvc.Svc.Start(tasksvc.StartOptions{
-		Type:    taskdata.TypeDocker,
-		Operate: taskdata.OperateComposeUpdate,
-		Name:    fmt.Sprintf(`更新编排 [%s]`, project),
-		// 编排项目没有数字主键，取项目名哈希做防重入粒度
-		ResourceId: composeTaskResourceID(project),
+		Type:         taskdata.TypeDocker,
+		Operate:      taskdata.OperateComposeUpdate,
+		Name:         fmt.Sprintf(`更新编排 [%s]`, project),
+		ResourceUuid: project, // 编排项目按项目名唯一，直接作为防重入粒度
 	},
 		tasksvc.Step{Name: `写入编排文件`, Fn: taskStepWriteCompose(tc)},
 		tasksvc.Step{Name: `解析镜像清单`, Fn: taskStepResolveImages(tc)},

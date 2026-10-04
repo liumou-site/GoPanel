@@ -12,6 +12,7 @@ type ConnectTicket struct {
 // GroupItem 堡垒机分组视图（含主机数）。
 type GroupItem struct {
 	Id    uint   `json:"id"`    // 主键ID
+	Uuid  string `json:"uuid"`  // 全局标识
 	Name  string `json:"name"`  // 名称
 	Count int64  `json:"count"` // 数量
 }

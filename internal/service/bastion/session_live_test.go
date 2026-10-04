@@ -10,8 +10,8 @@ import (
 )
 
 func TestLiveSessionDefaults(t *testing.T) {
-	live := NewLiveSession("sid-1", &SessionOpenInput{HostID: 9, HostName: "web", Username: "admin"})
-	if live.SessionID != "sid-1" || live.HostID != 9 || live.HostName != "web" {
+	live := NewLiveSession("sid-1", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000009", HostName: "web", Username: "admin"})
+	if live.SessionID != "sid-1" || live.HostUuid != "0192d3e4-0000-7000-8000-000000000009" || live.HostName != "web" {
 		t.Fatalf("会话字段未填充: %+v", live)
 	}
 	if live.Protocol != bastiondata.ProtocolSSH {
@@ -24,13 +24,13 @@ func TestLiveSessionDefaults(t *testing.T) {
 		t.Fatalf("初始旁观人数应为 0: %d", live.MonitorCount())
 	}
 	// 空入参不应 panic
-	if NewLiveSession("sid-2", nil).HostID != 0 {
+	if NewLiveSession("sid-2", nil).HostUuid != "" {
 		t.Fatal("空入参应得到零值会话")
 	}
 }
 
 func TestLiveSessionSizeAndIdle(t *testing.T) {
-	live := NewLiveSession("sid", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("sid", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	live.InitSize(120, 40)
 	if cols, rows := live.Size(); cols != 120 || rows != 40 {
 		t.Fatalf("初始尺寸未记录: %dx%d", cols, rows)
@@ -53,7 +53,7 @@ func TestLiveSessionSizeAndIdle(t *testing.T) {
 }
 
 func TestLiveSessionMonitorFanout(t *testing.T) {
-	live := NewLiveSession("sid", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("sid", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	var mu sync.Mutex
 	var got []string
 	remove := live.AddMonitor("k1", func(b []byte) error {
@@ -99,7 +99,7 @@ func TestLiveSessionMonitorFanout(t *testing.T) {
 }
 
 func TestLiveSessionCloseIsIdempotent(t *testing.T) {
-	live := NewLiveSession("sid", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("sid", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	if live.CloseReason() != `` {
 		t.Fatalf("未关闭时结束方式应为空: %q", live.CloseReason())
 	}
@@ -114,7 +114,7 @@ func TestLiveSessionCloseIsIdempotent(t *testing.T) {
 		t.Fatal("关闭后通道应立即可读")
 	}
 	// 空原因回落到 self
-	other := NewLiveSession("sid2", &SessionOpenInput{HostID: 1})
+	other := NewLiveSession("sid2", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	other.Close(``)
 	if other.CloseReason() != bastiondata.CloseBySelf {
 		t.Fatalf("空原因应回落 self: %q", other.CloseReason())
@@ -123,8 +123,8 @@ func TestLiveSessionCloseIsIdempotent(t *testing.T) {
 
 func TestSessionRegistry(t *testing.T) {
 	reg := NewSessionRegistry()
-	a := NewLiveSession("a", &SessionOpenInput{HostID: 1})
-	b := NewLiveSession("b", &SessionOpenInput{HostID: 2})
+	a := NewLiveSession("a", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
+	b := NewLiveSession("b", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000002"})
 	b.StartedAt = a.StartedAt.Add(time.Second)
 	reg.Add(a)
 	reg.Add(b)

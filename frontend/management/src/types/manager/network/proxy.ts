@@ -8,6 +8,8 @@ import type { ListResult } from "../../common";
 export interface ProxyItem {
   /** 下行数据：站点ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：站点名 */
   name: string;
   /** 网站类型：reverse/static/sub_site/tcp_udp */
@@ -24,8 +26,8 @@ export interface ProxyItem {
   load_balance: string;
   /** 下行数据：是否启用 SSL */
   ssl_enabled: string;
-  /** 引用的托管证书 ID（0 表示不引用，走 Caddy 内置自签） */
-  ssl_cert_id?: number;
+  /** 引用的托管证书 UUID（空 表示不引用，走 Caddy 内置自签） */
+  ssl_cert_uuid?: string;
   /** 引用证书名称（后端回填，只读） */
   ssl_cert_name?: string;
   /** 下行数据：启用状态 */
@@ -56,8 +58,8 @@ export interface ProxyItem {
   proxy_protocol?: string;
   /** TCP/UDP 代理：转发目标 host:port */
   proxy_target?: string;
-  /** 子网站：父站点 ID */
-  parent_id?: number;
+  /** 子网站：父站点 UUID */
+  parent_uuid?: string;
   /** 下行数据：最近一次落盘的配置文件（宿主机路径，空=未落盘） */
   conf_file?: string;
   /** 下行数据：落盘目标键（如 nginx@native / openresty@docker:openresty） */
@@ -71,8 +73,8 @@ export interface ProxyDetailResult {
   proxy: ProxyItem;
   /** 下行数据：绑定的上游列表 */
   upstreams: Array<{
-    /** 上游组ID */
-    id: number;
+    /** 上游组UUID */
+    uuid: string;
     /** 上游组名 */
     name: string;
     /** 协议 */
@@ -159,8 +161,8 @@ export interface WebServerTarget {
 
 /** 单个站点落盘结果 */
 export interface ProxyApplyResult {
-  /** 下行数据：站点 ID */
-  proxy_id: number;
+  /** 下行数据：站点 UUID */
+  proxy_uuid: string;
   /** 下行数据：目标键 */
   target: string;
   /** 下行数据：服务类型 */

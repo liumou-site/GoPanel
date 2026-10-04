@@ -6,8 +6,8 @@ import (
 )
 
 // LoadMysqlStatus 加载运行状态。
-func (s *Service) LoadMysqlStatus(databaseName string) (*database.MysqlStatus, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) LoadMysqlStatus(instanceUuid string) (*database.MysqlStatus, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -33,8 +33,8 @@ func (s *Service) LoadMysqlStatus(databaseName string) (*database.MysqlStatus, e
 }
 
 // LoadMysqlVariables 加载运行参数。
-func (s *Service) LoadMysqlVariables(databaseName string) (*database.MysqlVariables, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) LoadMysqlVariables(instanceUuid string) (*database.MysqlVariables, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -63,7 +63,7 @@ func (s *Service) LoadMysqlVariables(databaseName string) (*database.MysqlVariab
 
 // UpdateMysqlVariables 更新运行参数。
 func (s *Service) UpdateMysqlVariables(req *database.MysqlVariablesUpdate) error {
-	item, err := s.Get(req.Database)
+	item, err := s.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -79,8 +79,8 @@ func (s *Service) UpdateMysqlVariables(req *database.MysqlVariablesUpdate) error
 }
 
 // LoadMysqlFormatOptions 加载字符集/排序规则选项。
-func (s *Service) LoadMysqlFormatOptions(databaseName string) ([]FormatCollationOption, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) LoadMysqlFormatOptions(instanceUuid string) ([]FormatCollationOption, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return nil, ErrNotFound
 	}
@@ -92,8 +92,8 @@ func (s *Service) LoadMysqlFormatOptions(databaseName string) ([]FormatCollation
 }
 
 // LoadMysqlRemoteAccess 查询 root 远程访问状态。
-func (s *Service) LoadMysqlRemoteAccess(databaseName string) (bool, error) {
-	item, err := s.Get(databaseName)
+func (s *Service) LoadMysqlRemoteAccess(instanceUuid string) (bool, error) {
+	item, err := s.GetByUuid(instanceUuid)
 	if err != nil {
 		return false, ErrNotFound
 	}

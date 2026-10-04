@@ -21,7 +21,7 @@ import (
 
 // Recover 从备份文件恢复。
 func (b *BackupService) Recover(req *database.BackupRecover) error {
-	item, err := b.svc.Get(req.Database)
+	item, err := b.svc.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ErrNotFound
 	}
@@ -95,7 +95,7 @@ func (b *BackupService) ensureDB(item *database.Database, dbName, pass string) e
 	if err != nil {
 		return err
 	}
-	if _, err := b.svc.mysql.GetByName(item.Name, dbName); err != nil {
+	if _, err := b.svc.mysql.GetByInstance(item.Uuid, dbName); err != nil {
 		_ = executor.CreateDatabase(dbName, `utf8mb4`, `utf8mb4_general_ci`)
 	}
 	return nil

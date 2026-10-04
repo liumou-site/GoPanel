@@ -60,7 +60,7 @@ func instanceDir(dbType, instance string) string {
 
 // Create 执行备份。
 func (b *BackupService) Create(req *database.BackupCreate) (string, error) {
-	item, err := b.svc.Get(req.Database)
+	item, err := b.svc.GetByUuid(req.InstanceUuid)
 	if err != nil {
 		return ``, ErrNotFound
 	}

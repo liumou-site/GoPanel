@@ -34,13 +34,13 @@ func (h *Handler) registerMongodb(g *gin.RouterGroup) {
 // @Router /database/mongodb/dbs [get]
 func (h *Handler) MongoDBs(c *gin.Context) {
 	query := &database.MongoQueryRequest{
-		Database: c.Query("database"),
-		Keyword:  c.Query("keyword"),
-		Page:     atoi(c, "page"),
-		Size:     atoi(c, "size"),
+		InstanceUuid: c.Query("instance_uuid"),
+		Keyword:      c.Query("keyword"),
+		Page:         atoi(c, "page"),
+		Size:         atoi(c, "size"),
 	}
-	if query.Database == `` {
-		response.BadRequest(c, "实例名称不能为空")
+	if query.InstanceUuid == `` {
+		response.BadRequest(c, "实例UUID不能为空")
 		return
 	}
 	rows, total, err := h.svc.LoadMongoDBs(query)
@@ -178,7 +178,7 @@ func (h *Handler) MongoPrivileges(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/mongodb/privileges [get]
 func (h *Handler) MongoPrivilegesLoad(c *gin.Context) {
-	perm, err := h.svc.LoadMongoPrivileges(c.Query("database"), c.Query("name"), c.Query("username"))
+	perm, err := h.svc.LoadMongoPrivileges(c.Query("instance_uuid"), c.Query("name"), c.Query("user_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询权限失败："+err.Error())
 		return

@@ -105,14 +105,14 @@ func (r *Repo) CountRunning() (int64, error) {
 }
 
 // HasRunningByResource 同一资源是否存在运行中的任务（防重入）
-func (r *Repo) HasRunningByResource(typ string, resourceID uint) (bool, error) {
+func (r *Repo) HasRunningByResource(typ string, resourceUuid string) (bool, error) {
 	dbx, err := r.db()
 	if err != nil {
 		return false, err
 	}
 	var count int64
 	err = dbx.Model(&taskdata.Task{}).
-		Where(`type = ? AND resource_id = ? AND status = ?`, typ, resourceID, taskdata.StatusRunning).
+		Where(`type = ? AND resource_uuid = ? AND status = ?`, typ, resourceUuid, taskdata.StatusRunning).
 		Count(&count).Error
 	return count > 0, err
 }

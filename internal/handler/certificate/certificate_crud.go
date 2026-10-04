@@ -25,11 +25,11 @@ import (
 // @Failure 404 {object} response.Body "证书不存在"
 // @Router /certificate/{id} [get]
 func (h *Handler) View(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	view, err := h.svc.Get(id)
+	view, err := h.svc.Get(uuid)
 	if err != nil {
 		response.NotFound(c, certError(err))
 		return
@@ -88,11 +88,11 @@ func (h *Handler) Edit(c *gin.Context) {
 	if len(p.Domains) == 0 && p.DomainsText != `` {
 		p.Domains = splitDomains(p.DomainsText)
 	}
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	view, err := h.svc.Update(id, p.Input)
+	view, err := h.svc.Update(uuid, p.Input)
 	if err != nil {
 		switch {
 		case errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrConflict):
@@ -121,11 +121,11 @@ func (h *Handler) Renew(c *gin.Context) {
 		Domains string `json:"domains"` // 逗号分隔的证书域名（定位待手动续期证书）
 	}
 	_ = c.ShouldBindJSON(&req)
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	view, err := h.svc.Renew(id, splitDomains(req.Domains))
+	view, err := h.svc.Renew(uuid, splitDomains(req.Domains))
 	if err != nil {
 		switch {
 		case errors.Is(err, sslsvc.ErrNotFound):
@@ -150,11 +150,11 @@ func (h *Handler) Renew(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /certificate/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	if err := h.svc.Delete(id); err != nil {
+	if err := h.svc.Delete(uuid); err != nil {
 		switch {
 		case errors.Is(err, sslsvc.ErrInUse), errors.Is(err, sslsvc.ErrInvalidInput):
 			response.BadRequest(c, certError(err))
@@ -178,11 +178,11 @@ func (h *Handler) Delete(c *gin.Context) {
 // @Success 200 {object} string "操作成功"
 // @Router /certificate/{id}/download [get]
 func (h *Handler) Download(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	certPEM, _, err := h.svc.KeyPair(id)
+	certPEM, _, err := h.svc.KeyPair(uuid)
 	if err != nil {
 		response.NotFound(c, certError(err))
 		return

@@ -44,13 +44,13 @@ func (r *Repo) Update(m *dbmodel.Database) error {
 	return dbx.Save(m).Error
 }
 
-// Delete 按主键删除实例。
-func (r *Repo) Delete(id uint) error {
+// Delete 按uuid删除实例。
+func (r *Repo) Delete(uuid string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Where(`id = ?`, id).Delete(&dbmodel.Database{}).Error
+	return dbx.Where(`uuid = ?`, uuid).Delete(&dbmodel.Database{}).Error
 }
 
 // GetBy 按查询条件取单条实例；未找到返回 berrors.ErrNotFound。
@@ -67,6 +67,11 @@ func (r *Repo) GetBy(query *dbmodel.QueryRequest) (*dbmodel.Database, error) {
 		return nil, err
 	}
 	return m, nil
+}
+
+// GetByUuid 按实例UUID取单条。
+func (r *Repo) GetByUuid(uuid string) (*dbmodel.Database, error) {
+	return r.GetBy(&dbmodel.QueryRequest{Uuid: uuid})
 }
 
 // GetByName 按实例名称取单条。
@@ -120,6 +125,9 @@ func buildDatabaseQuery(db *gorm.DB, query *dbmodel.QueryRequest) *gorm.DB {
 	}
 	if query.Id != 0 {
 		tx = tx.Where(`id = ?`, query.Id)
+	}
+	if query.Uuid != `` {
+		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.Type != `` {
 		tx = tx.Where(`type = ?`, query.Type)

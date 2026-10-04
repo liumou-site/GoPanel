@@ -54,7 +54,7 @@ type toggleRequest struct {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /proxy/{id}/toggle [post]
 func (h *Handler) Toggle(c *gin.Context) {
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
@@ -63,7 +63,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 		response.BadRequest(c, "参数错误：active 必填（true=启用 / false=停用）")
 		return
 	}
-	m, err := h.svc.Toggle(id, *req.Active)
+	m, err := h.svc.Toggle(uuid, *req.Active)
 	if err != nil {
 		response.BadRequest(c, "切换站点状态失败："+err.Error())
 		return

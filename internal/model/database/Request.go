@@ -41,8 +41,8 @@ type DatabaseCreate struct {
 
 // DatabaseUpdate 编辑数据库实例（密码留空沿用原值）。
 type DatabaseUpdate struct {
-	// Id 实例 ID
-	Id uint `json:"id"`
+	// Uuid 实例 UUID
+	Uuid string `json:"uuid"`
 	// Type 数据库类型
 	Type string `json:"type"`
 	// Version 版本
@@ -77,8 +77,8 @@ type DatabaseUpdate struct {
 
 // DatabaseDelete 删除数据库实例。
 type DatabaseDelete struct {
-	// Id 实例 ID
-	Id uint `json:"id"`
+	// Uuid 实例 UUID
+	Uuid string `json:"uuid"`
 	// ForceDelete 强制删除（忽略关联检查）
 	ForceDelete bool `json:"force_delete"`
 }
@@ -113,16 +113,16 @@ type DBCheck struct {
 
 // BackupCreate 执行数据库备份。
 type BackupCreate struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Name 库名（PG/MySQL 需要；Redis/MongoDB 可空=整实例）
 	Name string `json:"name"`
 }
 
 // BackupRecover 从备份文件恢复。
 type BackupRecover struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Name 库名
 	Name string `json:"name"`
 	// FileName 备份文件名（不含路径）

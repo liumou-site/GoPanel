@@ -27,8 +27,8 @@ export function importBastionHosts(
   if (options.group_mode) {
     formData.append("group_mode", options.group_mode);
   }
-  if (options.group) {
-    formData.append("group", options.group);
+  if (options.group_uuid) {
+    formData.append("group_uuid", options.group_uuid);
   }
   if (options.username) {
     formData.append("username", options.username);
@@ -62,7 +62,7 @@ function bastionExportParams(options: BastionExportOptions) {
   return {
     format: options.format || "ssh_config",
     keyword: options.keyword || "",
-    group: options.group || "",
+    group_uuid: options.group_uuid || "",
     status: options.status || "",
     include_password: options.include_password ? "Y" : "N",
     include_private_key: options.include_private_key ? "Y" : "N",

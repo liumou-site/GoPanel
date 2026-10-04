@@ -82,6 +82,7 @@ func NormalizeType(v string) string {
 // Database 数据库实例（连接配置）。
 type Database struct {
 	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                             // 主键ID
+	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`              // 全局标识（UUIDv7）
 	Name        string `gorm:"column:name;size:100;uniqueIndex" json:"name" xml:"name"`             // 实例名称（唯一）
 	Type        string `gorm:"column:type;size:30" json:"type" xml:"type"`                          // 数据库类型（mysql/mariadb/postgresql/redis/mongodb）
 	From        string `gorm:"column:from;size:10" json:"from" xml:"from"`                          // 来源（local=本机容器 host=宿主机安装 remote=远程）
@@ -137,31 +138,32 @@ func (m *Database) ApplyDefaults() {
 
 // DatabaseUser 数据库账号（实例 + 库 + 用户名 + 主机 四元唯一）。
 type DatabaseUser struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                        // 主键ID
-	Type        string `gorm:"column:type;size:30;uniqueIndex:uk_db_user" json:"type" xml:"type"`              // 数据库类型
-	Database    string `gorm:"column:database;size:100;uniqueIndex:uk_db_user" json:"database" xml:"database"` // 所属实例名称
-	Username    string `gorm:"column:username;size:100;uniqueIndex:uk_db_user" json:"username" xml:"username"` // 用户名
-	Host        string `gorm:"column:host;size:100;uniqueIndex:uk_db_user" json:"host" xml:"host"`             // 主机（MySQL 为授权主机 %/localhost/IP；PG/Redis/MongoDB 固定 localhost）
-	Password    string `gorm:"column:password;size:1024" json:"-" xml:"-"`                                     // 密码（密文）
-	Description string `gorm:"column:description;size:500" json:"description" xml:"description"`               // 描述
-	IsDelete    bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                              // 已删除标记（保留元数据痕迹）
-	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                                    // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                    // 更新时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                      // 主键ID
+	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                                       // 全局标识（UUIDv7）
+	Type         string `gorm:"column:type;size:30;uniqueIndex:uk_db_user" json:"type" xml:"type"`                            // 数据库类型
+	InstanceUuid string `gorm:"column:instance_uuid;size:36;uniqueIndex:uk_db_user" json:"instance_uuid" xml:"instance_uuid"` // 所属实例UUID
+	Username     string `gorm:"column:username;size:100;uniqueIndex:uk_db_user" json:"username" xml:"username"`               // 用户名
+	Host         string `gorm:"column:host;size:100;uniqueIndex:uk_db_user" json:"host" xml:"host"`                           // 主机（MySQL 为授权主机 %/localhost/IP；PG/Redis/MongoDB 固定 localhost）
+	Password     string `gorm:"column:password;size:1024" json:"-" xml:"-"`                                                   // 密码（密文）
+	Description  string `gorm:"column:description;size:500" json:"description" xml:"description"`                             // 描述
+	IsDelete     bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                                            // 已删除标记（保留元数据痕迹）
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                                  // 创建时间（Unix 秒）
+	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                                  // 更新时间（Unix 秒）
 }
 
 // TableName 表名
 func (DatabaseUser) TableName() string { return `db_database_user` }
 
-// DatabaseGrant 账号授权记录（MySQL 场景：某库对某用户@主机授权）。
+// DatabaseGrant 账号授权记录（MySQL 场景：某库对某用户授权）。
 type DatabaseGrant struct {
-	Id       uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                         // 主键ID
-	Type     string `gorm:"column:type;size:30;uniqueIndex:uk_db_grant" json:"type" xml:"type"`              // 数据库类型
-	Database string `gorm:"column:database;size:100;uniqueIndex:uk_db_grant" json:"database" xml:"database"` // 所属实例名称
-	DBName   string `gorm:"column:db_name;size:100;uniqueIndex:uk_db_grant" json:"db_name" xml:"db_name"`    // 被授权的库名
-	Username string `gorm:"column:username;size:100;uniqueIndex:uk_db_grant" json:"username" xml:"username"` // 用户名
-	Host     string `gorm:"column:host;size:100;uniqueIndex:uk_db_grant" json:"host" xml:"host"`             // 主机
-	Created  uint   `gorm:"column:created" json:"created" xml:"created"`                                     // 创建时间（Unix 秒）
-	Updated  uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                     // 更新时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                       // 主键ID
+	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                                        // 全局标识（UUIDv7）
+	Type         string `gorm:"column:type;size:30;uniqueIndex:uk_db_grant" json:"type" xml:"type"`                            // 数据库类型
+	InstanceUuid string `gorm:"column:instance_uuid;size:36;uniqueIndex:uk_db_grant" json:"instance_uuid" xml:"instance_uuid"` // 所属实例UUID
+	DBName       string `gorm:"column:db_name;size:100;uniqueIndex:uk_db_grant" json:"db_name" xml:"db_name"`                  // 被授权的库名
+	UserUuid     string `gorm:"column:user_uuid;size:36;uniqueIndex:uk_db_grant" json:"user_uuid" xml:"user_uuid"`             // 被授权账号UUID
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                                   // 创建时间（Unix 秒）
+	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                                   // 更新时间（Unix 秒）
 }
 
 // TableName 表名
@@ -169,19 +171,20 @@ func (DatabaseGrant) TableName() string { return `db_database_grant` }
 
 // DatabaseMysql MySQL/MariaDB 实例内的数据库记录。
 type DatabaseMysql struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                          // 主键ID
-	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                      // 库名
-	From        string `gorm:"column:from;size:10" json:"from" xml:"from"`                       // 来源（local/remote）
-	MysqlName   string `gorm:"column:mysql_name;size:100" json:"mysql_name" xml:"mysql_name"`    // 所属 MySQL 实例名称
-	Format      string `gorm:"column:format;size:50" json:"format" xml:"format"`                 // 字符集（utf8mb4 等）
-	Collation   string `gorm:"column:collation;size:50" json:"collation" xml:"collation"`        // 排序规则
-	Username    string `gorm:"column:username;size:100" json:"username" xml:"username"`          // 绑定的账号
-	Password    string `gorm:"column:password;size:1024" json:"-" xml:"-"`                       // 账号密码（密文）
-	Permission  string `gorm:"column:permission;size:100" json:"permission" xml:"permission"`    // 可访问主机（% / localhost / 逗号分隔）
-	IsDelete    bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                // 已删除标记
-	Description string `gorm:"column:description;size:500" json:"description" xml:"description"` // 描述
-	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                      // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                      // 更新时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
+	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
+	Name         string `gorm:"column:name;size:100" json:"name" xml:"name"`                                 // 库名
+	From         string `gorm:"column:from;size:10" json:"from" xml:"from"`                                  // 来源（local/remote）
+	InstanceUuid string `gorm:"column:instance_uuid;size:36;index" json:"instance_uuid" xml:"instance_uuid"` // 所属实例UUID
+	Format       string `gorm:"column:format;size:50" json:"format" xml:"format"`                            // 字符集（utf8mb4 等）
+	Collation    string `gorm:"column:collation;size:50" json:"collation" xml:"collation"`                   // 排序规则
+	UserUuid     string `gorm:"column:user_uuid;size:36;index" json:"user_uuid" xml:"user_uuid"`             // 绑定账号UUID
+	Password     string `gorm:"column:password;size:1024" json:"-" xml:"-"`                                  // 绑定账号密码（密文）
+	Permission   string `gorm:"column:permission;size:100" json:"permission" xml:"permission"`               // 可访问主机（% / localhost / 逗号分隔）
+	IsDelete     bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                           // 已删除标记
+	Description  string `gorm:"column:description;size:500" json:"description" xml:"description"`            // 描述
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
+	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
 }
 
 // TableName 表名
@@ -189,18 +192,19 @@ func (DatabaseMysql) TableName() string { return `db_database_mysql` }
 
 // DatabasePostgresql PostgreSQL 实例内的数据库记录。
 type DatabasePostgresql struct {
-	Id             uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                      // 主键ID
-	Name           string `gorm:"column:name;size:100" json:"name" xml:"name"`                                  // 库名
-	From           string `gorm:"column:from;size:10" json:"from" xml:"from"`                                   // 来源（local/remote）
-	PostgresqlName string `gorm:"column:postgresql_name;size:100" json:"postgresql_name" xml:"postgresql_name"` // 所属 PostgreSQL 实例名称
-	Format         string `gorm:"column:format;size:50" json:"format" xml:"format"`                             // 模板/编码（utf8 等）
-	Username       string `gorm:"column:username;size:100" json:"username" xml:"username"`                      // 绑定的账号
-	Password       string `gorm:"column:password;size:1024" json:"-" xml:"-"`                                   // 账号密码（密文）
-	SuperUser      bool   `gorm:"column:super_user" json:"super_user" xml:"super_user"`                         // 是否超级用户
-	IsDelete       bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                            // 已删除标记
-	Description    string `gorm:"column:description;size:500" json:"description" xml:"description"`             // 描述
-	Created        uint   `gorm:"column:created" json:"created" xml:"created"`                                  // 创建时间（Unix 秒）
-	Updated        uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                  // 更新时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
+	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
+	Name         string `gorm:"column:name;size:100" json:"name" xml:"name"`                                 // 库名
+	From         string `gorm:"column:from;size:10" json:"from" xml:"from"`                                  // 来源（local/remote）
+	InstanceUuid string `gorm:"column:instance_uuid;size:36;index" json:"instance_uuid" xml:"instance_uuid"` // 所属实例UUID
+	Format       string `gorm:"column:format;size:50" json:"format" xml:"format"`                            // 模板/编码（utf8 等）
+	UserUuid     string `gorm:"column:user_uuid;size:36;index" json:"user_uuid" xml:"user_uuid"`             // 绑定账号UUID
+	Password     string `gorm:"column:password;size:1024" json:"-" xml:"-"`                                  // 绑定账号密码（密文）
+	SuperUser    bool   `gorm:"column:super_user" json:"super_user" xml:"super_user"`                        // 是否超级用户
+	IsDelete     bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                           // 已删除标记
+	Description  string `gorm:"column:description;size:500" json:"description" xml:"description"`            // 描述
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
+	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
 }
 
 // TableName 表名
@@ -208,16 +212,17 @@ func (DatabasePostgresql) TableName() string { return `db_database_postgresql` }
 
 // DatabaseMongodb MongoDB 实例内的数据库记录。
 type DatabaseMongodb struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                             // 主键ID
-	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                         // 库名
-	From        string `gorm:"column:from;size:10" json:"from" xml:"from"`                          // 来源（local/remote）
-	MongodbName string `gorm:"column:mongodb_name;size:100" json:"mongodb_name" xml:"mongodb_name"` // 所属 MongoDB 实例名称
-	Username    string `gorm:"column:username;size:100" json:"username" xml:"username"`             // 绑定的账号
-	Password    string `gorm:"column:password;size:1024" json:"-" xml:"-"`                          // 账号密码（密文）
-	IsDelete    bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                   // 已删除标记
-	Description string `gorm:"column:description;size:500" json:"description" xml:"description"`    // 描述
-	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                         // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                         // 更新时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                     // 主键ID
+	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                      // 全局标识（UUIDv7）
+	Name         string `gorm:"column:name;size:100" json:"name" xml:"name"`                                 // 库名
+	From         string `gorm:"column:from;size:10" json:"from" xml:"from"`                                  // 来源（local/remote）
+	InstanceUuid string `gorm:"column:instance_uuid;size:36;index" json:"instance_uuid" xml:"instance_uuid"` // 所属实例UUID
+	UserUuid     string `gorm:"column:user_uuid;size:36;index" json:"user_uuid" xml:"user_uuid"`             // 绑定账号UUID
+	Password     string `gorm:"column:password;size:1024" json:"-" xml:"-"`                                  // 绑定账号密码（密文）
+	IsDelete     bool   `gorm:"column:is_delete" json:"is_delete" xml:"is_delete"`                           // 已删除标记
+	Description  string `gorm:"column:description;size:500" json:"description" xml:"description"`            // 描述
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                 // 创建时间（Unix 秒）
+	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                 // 更新时间（Unix 秒）
 }
 
 // TableName 表名

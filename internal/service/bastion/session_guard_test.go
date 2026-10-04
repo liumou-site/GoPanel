@@ -21,7 +21,7 @@ func shrinkIdle(t *testing.T, timeout time.Duration) {
 
 func TestGuardIdleClosesIdleSession(t *testing.T) {
 	shrinkIdle(t, 20*time.Millisecond)
-	live := NewLiveSession("idle-1", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("idle-1", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	stop := make(chan struct{})
 	defer close(stop)
 	go guardIdle(live, stop)
@@ -38,7 +38,7 @@ func TestGuardIdleClosesIdleSession(t *testing.T) {
 
 func TestGuardIdleDisabledWhenTimeoutZero(t *testing.T) {
 	shrinkIdle(t, 0)
-	live := NewLiveSession("idle-2", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("idle-2", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	stop := make(chan struct{})
 	defer close(stop)
 	go guardIdle(live, stop)
@@ -53,7 +53,7 @@ func TestGuardIdleDisabledWhenTimeoutZero(t *testing.T) {
 
 func TestGuardIdleStopsOnSignal(t *testing.T) {
 	shrinkIdle(t, time.Hour)
-	live := NewLiveSession("idle-3", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("idle-3", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	stop := make(chan struct{})
 	go guardIdle(live, stop)
 	close(stop)
@@ -68,7 +68,7 @@ func TestGuardIdleStopsOnSignal(t *testing.T) {
 
 func TestGuardIdleExitsWhenSessionClosed(t *testing.T) {
 	shrinkIdle(t, time.Hour)
-	live := NewLiveSession("idle-4", &SessionOpenInput{HostID: 1})
+	live := NewLiveSession("idle-4", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001"})
 	done := make(chan struct{})
 	go func() {
 		guardIdle(live, make(chan struct{}))
@@ -101,7 +101,7 @@ func TestSetIdleTimeoutNormalizesNegative(t *testing.T) {
 }
 
 func TestStartSessionRecorderBindsRecorder(t *testing.T) {
-	live := NewLiveSession("rec-1", &SessionOpenInput{HostID: 1, Account: "root"})
+	live := NewLiveSession("rec-1", &SessionOpenInput{HostUuid: "0192d3e4-0000-7000-8000-000000000001", Account: "root"})
 	startSessionRecorder(live, 24, 80)
 	rec := live.Recorder()
 	if rec == nil {

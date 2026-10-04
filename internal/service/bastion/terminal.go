@@ -36,7 +36,7 @@ const (
 
 // connectTicket 票据内容
 type connectTicket struct {
-	HostID     uint         // 目标受管主机 ID
+	HostUuid   string       // 目标受管主机 UUID
 	Expires    time.Time    // 过期时刻
 	Credential *Credentials // 非空表示连接时临时输入的凭据（不读托管凭据）
 	Meta       ConnectMeta  // 会话元信息（操作者与来源 IP），随票据带入会话记录
@@ -55,7 +55,7 @@ var (
 
 // IssueConnectTicket 为指定主机签发一次性连接票据，返回票据与过期时间（Unix 秒）。
 // cred 非空时随票据保存连接时临时输入的凭据；meta 用于填充会话记录。
-func IssueConnectTicket(hostID uint, cred *Credentials, meta ConnectMeta) (string, int64, error) {
+func IssueConnectTicket(hostUuid string, cred *Credentials, meta ConnectMeta) (string, int64, error) {
 	buf := make([]byte, connectTicketBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return ``, 0, err
@@ -63,7 +63,7 @@ func IssueConnectTicket(hostID uint, cred *Credentials, meta ConnectMeta) (strin
 	token := hex.EncodeToString(buf)
 	expires := time.Now().Add(connectTicketTTL)
 	ticketMu.Lock()
-	connectTickets[token] = connectTicket{HostID: hostID, Expires: expires, Credential: cred, Meta: meta}
+	connectTickets[token] = connectTicket{HostUuid: hostUuid, Expires: expires, Credential: cred, Meta: meta}
 	// 顺带清理过期票据，避免长期运行下的内存增长
 	now := time.Now()
 	for k, t := range connectTickets {
@@ -75,11 +75,11 @@ func IssueConnectTicket(hostID uint, cred *Credentials, meta ConnectMeta) (strin
 	return token, expires.Unix(), nil
 }
 
-// ConsumeConnectTicket 核销票据（单次有效），返回目标主机 ID、临时凭据（可能为 nil）与会话元信息
-func ConsumeConnectTicket(token string) (uint, *Credentials, ConnectMeta, error) {
+// ConsumeConnectTicket 核销票据（单次有效），返回目标主机 UUID、临时凭据（可能为 nil）与会话元信息
+func ConsumeConnectTicket(token string) (string, *Credentials, ConnectMeta, error) {
 	token = strings.TrimSpace(token)
 	if token == `` {
-		return 0, nil, ConnectMeta{}, ErrTicketInvalid
+		return ``, nil, ConnectMeta{}, ErrTicketInvalid
 	}
 	ticketMu.Lock()
 	t, ok := connectTickets[token]
@@ -88,12 +88,12 @@ func ConsumeConnectTicket(token string) (uint, *Credentials, ConnectMeta, error)
 	}
 	ticketMu.Unlock()
 	if !ok {
-		return 0, nil, ConnectMeta{}, ErrTicketInvalid
+		return ``, nil, ConnectMeta{}, ErrTicketInvalid
 	}
 	if time.Now().After(t.Expires) {
-		return 0, nil, ConnectMeta{}, ErrTicketExpired
+		return ``, nil, ConnectMeta{}, ErrTicketExpired
 	}
-	return t.HostID, t.Credential, t.Meta, nil
+	return t.HostUuid, t.Credential, t.Meta, nil
 }
 
 // BastionHostConnectTicket 校验主机可连接后签发连接票据。
@@ -101,8 +101,8 @@ func ConsumeConnectTicket(token string) (uint, *Credentials, ConnectMeta, error)
 //   - 主机已托管凭据：直接签发，忽略 req 中的字段；
 //   - 主机未托管凭据（配置为「不记住」或缺凭据）：必须在 req 中临时输入
 //     密码 / 私钥，校验通过后凭据随票据保存，不落库。
-func BastionHostConnectTicket(id uint, req *bastiondata.ConnectRequest, meta ConnectMeta) (*bastiondata.ConnectTicket, error) {
-	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{ID: &id})
+func BastionHostConnectTicket(hostUuid string, req *bastiondata.ConnectRequest, meta ConnectMeta) (*bastiondata.ConnectTicket, error) {
+	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: hostUuid})
 	if err != nil {
 		if err == berrors.ErrNotFound {
 			return nil, ErrNotFound
@@ -116,11 +116,11 @@ func BastionHostConnectTicket(id uint, req *bastiondata.ConnectRequest, meta Con
 			return nil, err
 		}
 	}
-	token, expires, err := IssueConnectTicket(id, cred, meta)
+	token, expires, err := IssueConnectTicket(hostUuid, cred, meta)
 	if err != nil {
 		return nil, err
 	}
-	logger.Info(`签发堡垒机连接票据`, zap.Uint(`id`, id), zap.String(`name`, m.Name),
+	logger.Info(`签发堡垒机连接票据`, zap.String(`uuid`, hostUuid), zap.String(`name`, m.Name),
 		zap.Bool(`temporary_credential`, cred != nil))
 	return &bastiondata.ConnectTicket{Ticket: token, Name: m.Name, ExpiresAt: expires}, nil
 }
@@ -150,8 +150,8 @@ func connectCredentialFromRequest(m *bastiondata.Host, req *bastiondata.ConnectR
 }
 
 // BastionHostCredentials 读取主机并解密托管凭据（供终端连接使用，禁止外传）
-func BastionHostCredentials(id uint) (*Credentials, error) {
-	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{ID: &id})
+func BastionHostCredentials(hostUuid string) (*Credentials, error) {
+	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: hostUuid})
 	if err != nil {
 		if err == berrors.ErrNotFound {
 			return nil, ErrNotFound
@@ -163,8 +163,8 @@ func BastionHostCredentials(id uint) (*Credentials, error) {
 
 // BastionHostTerminalContext 一次查库同时给出「连接凭据」与「会话展示信息」，
 // 供终端建立流程使用（避免重复查库）。凭据仅在本进程内存中使用，禁止外传。
-func BastionHostTerminalContext(id uint, meta ConnectMeta) (*Credentials, *SessionOpenInput, error) {
-	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{ID: &id})
+func BastionHostTerminalContext(hostUuid string, meta ConnectMeta) (*Credentials, *SessionOpenInput, error) {
+	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: hostUuid})
 	if err != nil {
 		if err == berrors.ErrNotFound {
 			return nil, nil, ErrNotFound
@@ -176,7 +176,7 @@ func BastionHostTerminalContext(id uint, meta ConnectMeta) (*Credentials, *Sessi
 		return nil, nil, err
 	}
 	in := &SessionOpenInput{
-		HostID:   m.Id,
+		HostUuid: m.Uuid,
 		HostName: m.Name,
 		HostAddr: address(m.Host, m.Port),
 		Account:  cred.Username,

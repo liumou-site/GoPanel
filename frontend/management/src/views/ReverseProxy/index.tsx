@@ -81,7 +81,7 @@ export default function ManagerReverseProxy() {
     binds: ProxyBindItem[],
   ) => {
     try {
-      await proxy.submit(editRecord?.id, formData, binds);
+      await proxy.submit(editRecord?.uuid, formData, binds);
       setFormOpen(false);
     } catch (err) {
       message.error(reportError(err, "操作失败"));
@@ -167,7 +167,7 @@ export default function ManagerReverseProxy() {
       />
       <Card>
         <Table<ProxyItem>
-          rowKey="id"
+          rowKey="uuid"
           loading={proxy.loading}
           columns={ProxyColumns({
             onView: handleView,

@@ -13,10 +13,7 @@ import {
   message,
 } from "antd";
 import { DeleteOutlined } from "@ant-design/icons";
-import {
-  getUpstreamDetail,
-  getUpstreamNodeList,
-} from "@/api/upstream";
+import { getUpstreamDetail, getUpstreamNodeList } from "@/api/upstream";
 import type { UpstreamFormData } from "@/types/manager/network/request";
 import type {
   UpstreamItem,
@@ -35,7 +32,7 @@ interface UpstreamFormProps {
   ) => Promise<void>;
 }
 
-/** 绑定编辑行（节点 ID + 该绑定的权重/备用） */
+/** 绑定编辑行（节点 UUID + 该绑定的权重/备用） */
 interface BindingRow extends UpstreamNodeBinding {}
 
 export default function UpstreamForm({
@@ -66,12 +63,12 @@ export default function UpstreamForm({
     getUpstreamNodeList({ page: 1, size: 500 })
       .then((res) => setNodes(res.list || []))
       .catch((e) => message.error(reportError(e, "加载后端节点失败")));
-    if (record?.id) {
-      getUpstreamDetail(record.id)
+    if (record?.uuid) {
+      getUpstreamDetail(record.uuid)
         .then((detail) => {
           setBindings(
             (detail.nodes || []).map((n) => ({
-              node_id: n.id,
+              node_uuid: n.uuid,
               weight: n.weight || 1,
               backup: n.backup || "off",
             })),
@@ -94,18 +91,22 @@ export default function UpstreamForm({
     await onSubmit({ ...values, bindings });
   };
 
-  /** 已绑定的节点 ID 集合（下拉去重） */
-  const boundIds = new Set(bindings.map((b) => b.node_id));
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  /** 已绑定的节点 UUID 集合（下拉去重） */
+  const boundIds = new Set(bindings.map((b) => b.node_uuid));
+  const nodeMap = new Map(nodes.map((n) => [n.uuid, n]));
 
-  const changeBindings = (ids: number[]) => {
+  const changeBindings = (uuids: string[]) => {
     // Select 变更：保留已选绑定（编辑权重），新选的以默认权重追加
-    const existing = bindings.filter((b) => ids.includes(b.node_id));
-    const added = ids
-      .filter((id) => !boundIds.has(id))
-      .map((id) => ({ node_id: id, weight: defaultWeight, backup: "off" }));
-    const kept = ids
-      .map((id) => existing.find((b) => b.node_id === id))
+    const existing = bindings.filter((b) => uuids.includes(b.node_uuid));
+    const added = uuids
+      .filter((uuid) => !boundIds.has(uuid))
+      .map((uuid) => ({
+        node_uuid: uuid,
+        weight: defaultWeight,
+        backup: "off",
+      }));
+    const kept = uuids
+      .map((uuid) => existing.find((b) => b.node_uuid === uuid))
       .filter((b): b is BindingRow => !!b);
     setBindings([...kept, ...added]);
   };
@@ -187,27 +188,30 @@ export default function UpstreamForm({
         mode="multiple"
         style={{ width: "100%", marginBottom: 12 }}
         placeholder="选择要绑定的后端节点（节点是全局资源，可被多个上游复用）"
-        value={bindings.map((b) => b.node_id)}
+        value={bindings.map((b) => b.node_uuid)}
         onChange={changeBindings}
         optionFilterProp="label"
         options={nodes.map((n) => ({
-          value: n.id,
+          value: n.uuid,
           label: `${n.name}（${n.address}:${n.port}）`,
           disabled: false,
         }))}
       />
       {bindings.map((b, idx) => {
-        const node = nodeMap.get(b.node_id);
+        const node = nodeMap.get(b.node_uuid);
         return (
           <Space
-            key={b.node_id}
+            key={b.node_uuid}
             style={{ display: "flex", marginBottom: 8 }}
             wrap
           >
             <span style={{ minWidth: 220, display: "inline-block" }}>
-              {node ? node.name : `节点 #${b.node_id}`}
+              {node ? node.name : `节点 ${b.node_uuid}`}
               {node ? (
-                <Tag style={{ marginLeft: 6 }} color={node.online === "on" ? "green" : "default"}>
+                <Tag
+                  style={{ marginLeft: 6 }}
+                  color={node.online === "on" ? "green" : "default"}
+                >
                   {node.address}:{node.port}
                 </Tag>
               ) : null}
@@ -233,9 +237,7 @@ export default function UpstreamForm({
               size="small"
               danger
               icon={<DeleteOutlined />}
-              onClick={() =>
-                setBindings(bindings.filter((_, i) => i !== idx))
-              }
+              onClick={() => setBindings(bindings.filter((_, i) => i !== idx))}
             />
           </Space>
         );

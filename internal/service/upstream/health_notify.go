@@ -37,16 +37,16 @@ func buildUpstreamAlert(up *upstreamdata.Upstream, result *UpstreamCheckResult, 
 	if up.LastCheckAt == 0 {
 		return upstreamAlert{}
 	}
-	pre := make(map[uint]*upstreamdata.Node, len(nodes))
+	pre := make(map[string]*upstreamdata.Node, len(nodes))
 	for _, node := range nodes {
-		pre[node.Id] = node
+		pre[node.Uuid] = node
 	}
 	var offline, recovered []string
 	for _, check := range result.Nodes {
 		if check.Online == `` {
 			continue // 跳过未探测的节点（地址形式不支持等）
 		}
-		node := pre[check.NodeID]
+		node := pre[check.NodeUuid]
 		if node == nil || node.LastCheckAt == 0 || node.Online == check.Online {
 			continue
 		}

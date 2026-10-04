@@ -29,8 +29,8 @@ func RegisterCredentialVerifier(fn func(ctx context.Context, cred *Credentials) 
 
 // TestInput 测试连接入参（凭据字段留空表示沿用已保存的值）
 type TestInput struct {
-	ID           uint   `json:"id"`            // 待测试账号 ID（可选；为 0 时测试表单凭据）
-	Provider     string `json:"provider"`      // DNS 厂商标识（ID 为 0 时必填）
+	Uuid         string `json:"uuid"`          // 待测试账号 UUID（可选；为空时测试表单凭据）
+	Provider     string `json:"provider"`      // DNS 厂商标识（Uuid 为空时必填）
 	AccessKey    string `json:"access_key"`    // 访问密钥 ID（留空沿用原值）
 	AccessSecret string `json:"access_secret"` // 访问密钥 Secret（留空沿用原值）
 	APIToken     string `json:"api_token"`     // API Token（留空沿用原值）
@@ -78,8 +78,8 @@ func (s *Service) resolveTestCredentials(in *TestInput) (*Credentials, error) {
 		provider, accessKey, region string
 		accessSecret, apiToken      string
 	)
-	if in.ID > 0 {
-		m, err := s.load(in.ID)
+	if in.Uuid != `` {
+		m, err := s.load(in.Uuid)
 		if err != nil {
 			return nil, err
 		}

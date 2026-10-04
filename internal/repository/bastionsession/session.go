@@ -143,8 +143,8 @@ func buildSessionQuery(db *gorm.DB, query *bastiondata.SessionQuery) *gorm.DB {
 	if query.SessionId != `` {
 		tx = tx.Where(`session_id = ?`, query.SessionId)
 	}
-	if query.HostId != nil {
-		tx = tx.Where(`host_id = ?`, *query.HostId)
+	if query.HostUuid != `` {
+		tx = tx.Where(`host_uuid = ?`, query.HostUuid)
 	}
 	if query.Username != `` {
 		tx = tx.Where(`username = ?`, query.Username)

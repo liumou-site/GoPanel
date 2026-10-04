@@ -74,9 +74,9 @@ func (s *Service) Import(in *ImportInput) (*certificatedata.SSLCertView, error) 
 	}
 	setCertificateKey(m, keyPEM)
 	logger.Info(`导入证书成功`,
-		zap.Uint(`id`, m.Id), zap.String(`name`, m.Name),
+		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name),
 		zap.String(`domains`, m.Domains), zap.String(`issuer`, m.Issuer))
-	return s.Get(m.Id)
+	return s.Get(m.Uuid)
 }
 
 // splitKeyPairPEM 从粘贴文本中拆出证书链与私钥，并校验二者匹配。

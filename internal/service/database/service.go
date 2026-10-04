@@ -101,7 +101,7 @@ func (s *Service) Options(dbType string) ([]*database.DatabaseOption, error) {
 	options := make([]*database.DatabaseOption, 0, len(rows))
 	for _, r := range rows {
 		options = append(options, &database.DatabaseOption{
-			Id:       r.Id,
+			Uuid:     r.Uuid,
 			Type:     r.Type,
 			From:     r.From,
 			Name:     r.Name,

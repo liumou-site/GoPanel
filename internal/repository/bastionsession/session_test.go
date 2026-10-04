@@ -28,11 +28,11 @@ func newTestEnv(t *testing.T) {
 }
 
 // seed 写入一条在线会话
-func seed(t *testing.T, id string, hostID uint, startAt uint) *bastiondata.Session {
+func seed(t *testing.T, id string, hostUuid string, startAt uint) *bastiondata.Session {
 	t.Helper()
 	m := &bastiondata.Session{
 		SessionId: id,
-		HostId:    hostID,
+		HostUuid:  hostUuid,
 		HostName:  "web-" + id,
 		HostAddr:  "10.0.0.1:22",
 		Account:   "root",
@@ -53,7 +53,7 @@ func seed(t *testing.T, id string, hostID uint, startAt uint) *bastiondata.Sessi
 func TestSessionCreateAndFinish(t *testing.T) {
 	newTestEnv(t)
 	repo := New()
-	seed(t, "sess-1", 7, 1000)
+	seed(t, "sess-1", "0192d3e4-0000-7000-8000-000000000007", 1000)
 
 	online, err := repo.CountOnline()
 	if err != nil || online != 1 {
@@ -99,12 +99,11 @@ func TestSessionCreateAndFinish(t *testing.T) {
 func TestSessionListFilter(t *testing.T) {
 	newTestEnv(t)
 	repo := New()
-	seed(t, "a1", 1, 1000)
-	seed(t, "b2", 2, 2000)
-	seed(t, "c3", 1, 3000)
+	seed(t, "a1", "0192d3e4-0000-7000-8000-000000000001", 1000)
+	seed(t, "b2", "0192d3e4-0000-7000-8000-000000000002", 2000)
+	seed(t, "c3", "0192d3e4-0000-7000-8000-000000000001", 3000)
 
-	hostID := uint(1)
-	rows, total, err := repo.List(&bastiondata.SessionQuery{HostId: &hostID, Page: 1, Size: 10})
+	rows, total, err := repo.List(&bastiondata.SessionQuery{HostUuid: "0192d3e4-0000-7000-8000-000000000001", Page: 1, Size: 10})
 	if err != nil || total != 2 || len(rows) != 2 {
 		t.Fatalf("按主机过滤异常: rows=%d total=%d err=%v", len(rows), total, err)
 	}
@@ -127,8 +126,8 @@ func TestSessionListFilter(t *testing.T) {
 func TestSessionCloseAllOnline(t *testing.T) {
 	newTestEnv(t)
 	repo := New()
-	seed(t, "x1", 1, 1000)
-	seed(t, "x2", 2, 1100)
+	seed(t, "x1", "0192d3e4-0000-7000-8000-000000000001", 1000)
+	seed(t, "x2", "0192d3e4-0000-7000-8000-000000000002", 1100)
 
 	affected, err := repo.CloseAllOnline(bastiondata.CloseByError, "服务重启")
 	if err != nil || affected != 2 {

@@ -33,7 +33,7 @@ const sessionErrMsgMax = 500
 
 // SessionOpenInput 会话建立入参（由终端流程组装，不含任何凭据）。
 type SessionOpenInput struct {
-	HostID   uint   // 受管主机 ID
+	HostUuid string // 受管主机 UUID
 	HostName string // 主机显示名称
 	HostAddr string // 主机连接地址
 	Account  string // 面板登录账号
@@ -50,7 +50,7 @@ func NewSessionService() *SessionService { return &SessionService{} }
 
 // Open 建立会话：生成会话号 → 落库（online）→ 注册到内存注册表。
 func (s *SessionService) Open(in *SessionOpenInput) (*LiveSession, error) {
-	if in == nil || in.HostID == 0 {
+	if in == nil || in.HostUuid == `` {
 		return nil, ErrInvalidInput
 	}
 	sessionID, err := newSessionID()
@@ -60,7 +60,7 @@ func (s *SessionService) Open(in *SessionOpenInput) (*LiveSession, error) {
 	live := NewLiveSession(sessionID, in)
 	m := &bastiondata.Session{
 		SessionId: sessionID,
-		HostId:    in.HostID,
+		HostUuid:  in.HostUuid,
 		HostName:  in.HostName,
 		HostAddr:  in.HostAddr,
 		Account:   in.Account,
@@ -72,12 +72,12 @@ func (s *SessionService) Open(in *SessionOpenInput) (*LiveSession, error) {
 	}
 	if err := sesrepo.New().Create(m); err != nil {
 		logger.Error(`登记堡垒机会话失败`,
-			zap.Uint(`host_id`, in.HostID), zap.String(`username`, in.Username), zap.Error(err))
+			zap.String(`host_uuid`, in.HostUuid), zap.String(`username`, in.Username), zap.Error(err))
 		return nil, err
 	}
 	onlineSessions.Add(live)
 	logger.Info(`堡垒机会话已建立`,
-		zap.String(`session_id`, sessionID), zap.Uint(`host_id`, in.HostID),
+		zap.String(`session_id`, sessionID), zap.String(`host_uuid`, in.HostUuid),
 		zap.String(`host`, in.HostAddr), zap.String(`username`, in.Username))
 	return live, nil
 }

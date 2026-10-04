@@ -7,7 +7,7 @@
  * required=false：先勾选「使用外部数据库」才展开关联字段，不勾选时
  * 应用使用自身内置存储（如 SQLite），不注入任何数据库变量。
  *
- * 复用安装表单实例（字段名 db_<组下标>_<字段>，如 db_0_instance_id），
+ * 复用安装表单实例（字段名 db_<组下标>_<字段>，如 db_0_instance_uuid），
  * 由 useInstallDrawer 统一填充默认值与收集提交。
  */
 import { Alert, Checkbox, Form, Input, Select } from "antd";
@@ -24,7 +24,7 @@ const DB_PASSWORD_PATTERN = /^[A-Za-z0-9]{8,64}$/;
 
 /** 数据库关联字段的字段名（db_<组下标>_<字段>，提交时从动态参数中拆出） */
 const DATABASE_FIELD_RE =
-  /^db_(\d+)_(use_external|instance_id|name|username|password)$/;
+  /^db_(\d+)_(use_external|instance_uuid|name|username|password)$/;
 
 /** 组内字段名（安装表单以 db_<下标>_<字段> 命名，多组并存互不冲突） */
 export function dbFieldKey(index: number, field: string): string {
@@ -153,8 +153,8 @@ function DatabaseGroupFields({
   // 所选实例是否为 Redis/valkey：没有库与账号概念，应用以实例访问密码连接，
   // 隐藏库名 / 用户名 / 密码字段（应用仅声明 redis/valkey 时恒为真；
   // 混合声明时未选定实例则先按 SQL 类处理，选定后随实例类型切换）
-  const selectedId = Form.useWatch(dbFieldKey(index, "instance_id"), form);
-  const selected = matched.find((item) => item.id === selectedId);
+  const selectedUuid = Form.useWatch(dbFieldKey(index, "instance_uuid"), form);
+  const selected = matched.find((item) => item.uuid === selectedUuid);
   const onlyRedis =
     database.types.length > 0 &&
     database.types.every((t) => databaseGroup(t) === "redis");
@@ -222,7 +222,7 @@ function DatabaseGroupFields({
       {linked ? (
         <>
           <Form.Item
-            name={dbFieldKey(index, "instance_id")}
+            name={dbFieldKey(index, "instance_uuid")}
             label="数据库实例"
             rules={[{ required: true, message: "请选择要关联的数据库实例" }]}
           >
@@ -230,7 +230,7 @@ function DatabaseGroupFields({
               loading={loading}
               placeholder="选择「数据库管理」中的已有实例"
               options={matched.map((item) => ({
-                value: item.id,
+                value: item.uuid,
                 label: instanceLabel(item),
               }))}
             />

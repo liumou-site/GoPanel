@@ -71,11 +71,11 @@ func (h *Handler) RenewACME(c *gin.Context) {
 		Domains string `json:"domains"` // 逗号分隔的证书域名（变更覆盖域名时传入）
 	}
 	_ = c.ShouldBindJSON(&req)
-	id, ok := params.ID(c, "id")
+	uuid, ok := params.Uuid(c, "id")
 	if !ok {
 		return
 	}
-	taskID, err := h.svc.RenewACMETask(id, splitDomains(req.Domains))
+	taskID, err := h.svc.RenewACMETask(uuid, splitDomains(req.Domains))
 	if err != nil {
 		switch {
 		case errors.Is(err, tasksvc.ErrTaskRunning):

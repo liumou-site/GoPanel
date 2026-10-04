@@ -3,12 +3,12 @@ package upstream
 
 // CreateResult 新增上游响应。
 type CreateResult struct {
-	ID uint `json:"id"` // ID
+	Uuid string `json:"uuid"` // UUID
 }
 
 // NodeCreateResult 新增上游节点响应。
 type NodeCreateResult struct {
-	ID uint `json:"id"` // ID
+	Uuid string `json:"uuid"` // UUID
 }
 
 // DeleteResult 删除上游响应（返回被解绑的下游数量）。

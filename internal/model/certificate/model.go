@@ -2,7 +2,7 @@
 //
 // 设计要点：
 //   - 证书与站点解耦：证书独立成实体，可被多个反向代理站点复用（站点经
-//     ssl_cert_id 引用），避免「一站点一份证书、续期要逐个站点改」的问题；
+//     ssl_cert_uuid 引用），避免「一站点一份证书、续期要逐个站点改」的问题；
 //   - 支持两种来源：自有私有 CA 签发（内置生成）与外购/上级 CA 签发（手工粘贴）；
 //   - 不落私钥：仅保存证书链的元数据（域名、序列号、指纹、有效期），
 //     私钥与证书 PEM 由面板私有 CA 按需签发/读取，避免明文密钥入库。
@@ -16,6 +16,7 @@ import (
 // Certificate 托管 SSL 证书实体。
 type Certificate struct {
 	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                          // 主键ID
+	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`           // 全局标识（UUIDv7）
 	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                      // 证书名称（唯一，作为导出文件名）
 	Domains     string `gorm:"column:domains;size:500" json:"domains" xml:"domains"`             // 覆盖域名（逗号分隔）
 	Source      string `gorm:"column:source;size:20" json:"source" xml:"source"`                 // internal=面板私有 CA 签发 manual=手工导入
@@ -28,15 +29,15 @@ type Certificate struct {
 	CertPEM     string `gorm:"column:cert_pem;type:text" json:"cert_pem" xml:"cert_pem"`         // 证书链 PEM
 	AutoRenew   string `gorm:"column:auto_renew;size:10" json:"auto_renew" xml:"auto_renew"`     // 是否允许一键续期（on/off）
 	// 以下为 ACME（Let's Encrypt 等 CA）自动签发相关字段
-	CA           string `gorm:"column:ca;size:30" json:"ca" xml:"ca"`                             // ACME CA 标识（letsencrypt/zerossl/...，见 CAs）
-	CAEndpoint   string `gorm:"column:ca_endpoint;size:255" json:"ca_endpoint" xml:"ca_endpoint"` // 自定义 ACME 目录地址（为空时按 CA 标识取默认值）
-	DNSAccountId uint   `gorm:"column:dns_account_id" json:"dns_account_id" xml:"dns_account_id"` // 引用 dns_account.id（DNS-01 验证凭据）
-	ACMEEmail    string `gorm:"column:acme_email;size:120" json:"acme_email" xml:"acme_email"`    // ACME 账号邮箱（可选）
-	LastRenewed  uint   `gorm:"column:last_renewed" json:"last_renewed" xml:"last_renewed"`       // 最近一次自动续期时间（Unix 秒）
-	LastError    string `gorm:"column:last_error;size:500" json:"last_error" xml:"last_error"`    // 最近一次签发/续期失败原因（成功时清空）
-	Remark       string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                // 备注
-	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                      // 创建时间（Unix 秒）
-	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                      // 更新时间（Unix 秒）
+	CA             string `gorm:"column:ca;size:30" json:"ca" xml:"ca"`                                                 // ACME CA 标识（letsencrypt/zerossl/...，见 CAs）
+	CAEndpoint     string `gorm:"column:ca_endpoint;size:255" json:"ca_endpoint" xml:"ca_endpoint"`                     // 自定义 ACME 目录地址（为空时按 CA 标识取默认值）
+	DNSAccountUuid string `gorm:"column:dns_account_uuid;size:36;index" json:"dns_account_uuid" xml:"dns_account_uuid"` // 引用 dns_account.uuid（DNS-01 验证凭据）
+	ACMEEmail      string `gorm:"column:acme_email;size:120" json:"acme_email" xml:"acme_email"`                        // ACME 账号邮箱（可选）
+	LastRenewed    uint   `gorm:"column:last_renewed" json:"last_renewed" xml:"last_renewed"`                           // 最近一次自动续期时间（Unix 秒）
+	LastError      string `gorm:"column:last_error;size:500" json:"last_error" xml:"last_error"`                        // 最近一次签发/续期失败原因（成功时清空）
+	Remark         string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                                    // 备注
+	Created        uint   `gorm:"column:created" json:"created" xml:"created"`                                          // 创建时间（Unix 秒）
+	Updated        uint   `gorm:"column:updated" json:"updated" xml:"updated"`                                          // 更新时间（Unix 秒）
 
 	// KeyPEM 仅用于签发过程中的内存传递，不落库（私钥由面板按 0600 落盘保管）
 	KeyPEM string `gorm:"-" json:"-" xml:"-"`

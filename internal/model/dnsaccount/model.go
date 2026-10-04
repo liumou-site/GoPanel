@@ -24,6 +24,7 @@ import "strings"
 //   - 留空表示沿用上次保存的值，实现「不改凭据即可保存其他字段」。
 type Account struct {
 	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                // 主键ID
+	Uuid         string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                 // 全局标识（UUIDv7）
 	Name         string `gorm:"column:name;size:100" json:"name" xml:"name"`                            // 账号名称（唯一）
 	Provider     string `gorm:"column:provider;size:30" json:"provider" xml:"provider"`                 // DNS 厂商：alidns/dnspod/cloudflare/huaweicloud/namesilo
 	CertProvider string `gorm:"column:cert_provider;size:30" json:"cert_provider" xml:"cert_provider"`  // 证书平台：acme（ACME 标准协议，默认）/ 各云厂商证书服务

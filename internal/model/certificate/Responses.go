@@ -4,6 +4,7 @@ package certificate
 // SSLCertView 证书视图（不含私钥；附带使用状态）。
 type SSLCertView struct {
 	Id          uint     `json:"id"`          // 主键ID
+	Uuid        string   `json:"uuid"`        // 全局标识
 	Name        string   `json:"name"`        // 名称
 	Domains     []string `json:"domains"`     // 覆盖域名（逗号分隔）
 	Source      string   `json:"source"`      // 来源
@@ -26,7 +27,7 @@ type SSLCertView struct {
 	CA             string `json:"ca"`               // ACME CA 标识
 	CAName         string `json:"ca_name"`          // CA名称
 	CAEndpoint     string `json:"ca_endpoint"`      // ACME 目录地址
-	DNSAccountId   uint   `json:"dns_account_id"`   // DNS 账号ID
+	DNSAccountUuid string `json:"dns_account_uuid"` // DNS 账号UUID
 	ACMEEmail      string `json:"acme_email"`       // ACME 账号邮箱
 	LastRenewed    uint   `json:"last_renewed"`     // 最近续期时间（Unix 秒）
 	LastError      string `json:"last_error"`       // 最近错误信息

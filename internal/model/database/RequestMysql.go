@@ -5,8 +5,8 @@ package database
 type MysqlDBCreate struct {
 	// Name 库名
 	Name string `json:"name"`
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Format 字符集（utf8mb4 等）
 	Format string `json:"format"`
 	// Collation 排序规则
@@ -23,10 +23,10 @@ type MysqlDBCreate struct {
 
 // MysqlDBDelete 删除 MySQL/MariaDB 数据库。
 type MysqlDBDelete struct {
-	// Id 记录 ID
-	Id uint `json:"id"`
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// Uuid 记录 UUID
+	Uuid string `json:"uuid"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Name 库名
 	Name string `json:"name"`
 	// ForceDelete 强制删除（忽略关联检查）
@@ -35,8 +35,8 @@ type MysqlDBDelete struct {
 
 // MysqlUserCreate 创建 MySQL 账号。
 type MysqlUserCreate struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Username 用户名
 	Username string `json:"username"`
 	// Password 密码
@@ -51,12 +51,8 @@ type MysqlUserCreate struct {
 
 // MysqlUserUpdate 更新 MySQL 账号（改主机/描述）。
 type MysqlUserUpdate struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
-	// Username 用户名
-	Username string `json:"username"`
-	// Host 当前主机
-	Host string `json:"host"`
+	// UserUuid 被更新账号UUID
+	UserUuid string `json:"user_uuid"`
 	// NewHost 新主机
 	NewHost string `json:"new_host"`
 	// Description 描述
@@ -65,54 +61,42 @@ type MysqlUserUpdate struct {
 
 // MysqlUserPassword 修改 MySQL 账号密码。
 type MysqlUserPassword struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
-	// Username 用户名
-	Username string `json:"username"`
-	// Host 主机
-	Host string `json:"host"`
+	// UserUuid 账号UUID
+	UserUuid string `json:"user_uuid"`
 	// Password 新密码
 	Password string `json:"password"`
 }
 
 // MysqlUserDelete 删除 MySQL 账号。
 type MysqlUserDelete struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
-	// Username 用户名
-	Username string `json:"username"`
-	// Host 主机
-	Host string `json:"host"`
+	// UserUuid 账号UUID
+	UserUuid string `json:"user_uuid"`
 }
 
 // MysqlGrantCreate 授权 MySQL 账号访问某库。
 type MysqlGrantCreate struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Db 被授权的库名
 	Db string `json:"db"`
-	// Username 用户名
-	Username string `json:"username"`
-	// Host 主机
-	Host string `json:"host"`
+	// UserUuid 被授权账号UUID
+	UserUuid string `json:"user_uuid"`
 }
 
 // MysqlGrantDelete 回收 MySQL 账号对某库的授权。
 type MysqlGrantDelete struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Db 库名
 	Db string `json:"db"`
-	// Username 用户名
-	Username string `json:"username"`
-	// Host 主机
-	Host string `json:"host"`
+	// UserUuid 被授权账号UUID
+	UserUuid string `json:"user_uuid"`
 }
 
 // MysqlVariablesUpdate 更新 MySQL 运行时参数。
 type MysqlVariablesUpdate struct {
-	// Database 所属实例名称
-	Database string `json:"database"`
+	// InstanceUuid 所属实例UUID
+	InstanceUuid string `json:"instance_uuid"`
 	// Variables 参数键值对列表
 	Variables []MysqlVariableItem `json:"variables"`
 }

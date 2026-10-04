@@ -93,16 +93,16 @@ func (s *ConfigSyncService) renderLayer4(proxy *proxydata.ReverseProxy) string {
 }
 
 // tlsLine 生成站点的 tls 指令行，三档优先级：
-//  1. 引用托管证书（ssl_cert_id）：把证书链与私钥写成文件后引用文件路径
+//  1. 引用托管证书（ssl_cert_uuid）：把证书链与私钥写成文件后引用文件路径
 //     （避免把多行 PEM 塞进 Caddyfile，也便于 Caddy 热加载）；
 //  2. 未引用托管证书但已启用 SSL：走 Caddy 内置 CA 自签（tls internal）；
 //  3. 其余情况不输出 tls。
 func (s *ConfigSyncService) tlsLine(proxy *proxydata.ReverseProxy) string {
-	if proxy.SslCertId > 0 {
-		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertId)
+	if proxy.SslCertUuid != `` {
+		certFile, keyFile, err := sslsvc.WriteSiteFiles(proxy.SslCertUuid)
 		if err != nil {
 			logger.Error(`引用证书不可用，回退 Caddy 内置自签`,
-				zap.Uint(`proxy_id`, proxy.Id), zap.Uint(`cert_id`, proxy.SslCertId), zap.Error(err))
+				zap.String(`proxy_uuid`, proxy.Uuid), zap.String(`cert_uuid`, proxy.SslCertUuid), zap.Error(err))
 			return "\ttls internal\n"
 		}
 		return fmt.Sprintf("\ttls %s %s\n", quoteCaddyToken(certFile), quoteCaddyToken(keyFile))

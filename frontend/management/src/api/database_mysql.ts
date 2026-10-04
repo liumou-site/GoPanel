@@ -22,7 +22,7 @@ import type {
 } from "@/types/database/response_engines";
 
 export function listMysqlDBs(params: {
-  database: string;
+  instance_uuid: string;
   keyword?: string;
   page?: number;
   size?: number;
@@ -50,11 +50,11 @@ export function deleteMysqlDB(data: MysqlDBDelete) {
   });
 }
 
-export function listMysqlUsers(database: string) {
+export function listMysqlUsers(instanceUuid: string) {
   return request<MysqlUserView[]>({
     url: "/manager/database/mysql/users",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
@@ -106,19 +106,19 @@ export function revokeMysqlGrant(data: MysqlGrantDelete) {
   });
 }
 
-export function getMysqlStatus(database: string) {
+export function getMysqlStatus(instanceUuid: string) {
   return request<MysqlStatus>({
     url: "/manager/database/mysql/status",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
-export function getMysqlVariables(database: string) {
+export function getMysqlVariables(instanceUuid: string) {
   return request<MysqlVariables>({
     url: "/manager/database/mysql/variables",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
@@ -130,18 +130,18 @@ export function updateMysqlVariables(data: MysqlVariablesUpdate) {
   });
 }
 
-export function getMysqlFormats(database: string) {
+export function getMysqlFormats(instanceUuid: string) {
   return request<FormatCollation[]>({
     url: "/manager/database/mysql/formats",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
-export function getMysqlRemoteAccess(database: string) {
+export function getMysqlRemoteAccess(instanceUuid: string) {
   return request<{ enabled: boolean }>({
     url: "/manager/database/mysql/remote-access",
     method: "GET",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }

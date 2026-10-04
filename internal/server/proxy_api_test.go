@@ -45,7 +45,7 @@ func TestProxyAPI(t *testing.T) {
 	cookie := proxyLogin(t, s.Engine)
 
 	// 建后端节点资源 + 上游（绑定该节点，用于验证 dial 汇总）
-	var upID uint
+	var upID string
 	{
 		nodeBody, _ := json.Marshal(map[string]any{"name": "node-up1", "address": "10.0.0.1", "port": 8088})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream/nodes", cookie: cookie, body: nodeBody})
@@ -54,16 +54,16 @@ func TestProxyAPI(t *testing.T) {
 		}
 		var node struct {
 			Data struct {
-				ID uint `json:"id"`
+				Uuid string `json:"uuid"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &node)
-		if node.Data.ID == 0 {
-			t.Fatalf("建节点未返回 id: %s", rec.Body.String())
+		if node.Data.Uuid == "" {
+			t.Fatalf("建节点未返回 uuid: %s", rec.Body.String())
 		}
 		body, _ := json.Marshal(map[string]any{
 			"name": "up1", "protocol": "http", "status": "enabled",
-			"bindings": []map[string]any{{"node_id": node.Data.ID, "weight": 1}},
+			"bindings": []map[string]any{{"node_uuid": node.Data.Uuid, "weight": 1}},
 		})
 		rec = proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/upstream", cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
@@ -71,19 +71,19 @@ func TestProxyAPI(t *testing.T) {
 		}
 		var r struct {
 			Data struct {
-				Id uint `json:"id"`
+				Uuid string `json:"uuid"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		upID = r.Data.Id
+		upID = r.Data.Uuid
 	}
 
 	// 建代理
-	var proxyID uint
+	var proxyID string
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "px1", "domain": "a.example.com", "listen_port": 8080,
-			"upstreams": []map[string]any{{"upstream_id": upID, "weight": 1}},
+			"upstreams": []map[string]any{{"upstream_uuid": upID, "weight": 1}},
 		})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/proxy", cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
@@ -91,11 +91,11 @@ func TestProxyAPI(t *testing.T) {
 		}
 		var r struct {
 			Data struct {
-				Id uint `json:"id"`
+				Uuid string `json:"uuid"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		proxyID = r.Data.Id
+		proxyID = r.Data.Uuid
 	}
 
 	// 同端点冲突（同域名同端口）
@@ -154,14 +154,14 @@ func TestProxyAPI(t *testing.T) {
 
 	// 详情带上游视图
 	{
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: fmt.Sprintf("/api/proxy/%d", proxyID), cookie: cookie, body: nil})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: fmt.Sprintf("/api/proxy/%s", proxyID), cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("详情应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
 		var r struct {
 			Data struct {
 				Upstreams []struct {
-					Id     uint   `json:"id"`
+					Uuid   string `json:"uuid"`
 					Name   string `json:"name"`
 					Weight int    `json:"weight"`
 				} `json:"upstreams"`
@@ -177,9 +177,9 @@ func TestProxyAPI(t *testing.T) {
 	{
 		body, _ := json.Marshal(map[string]any{
 			"name": "px1b", "domain": "a.example.com", "listen_port": 8080,
-			"upstreams": []map[string]any{{"upstream_id": upID, "weight": 2}},
+			"upstreams": []map[string]any{{"upstream_uuid": upID, "weight": 2}},
 		})
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: fmt.Sprintf("/api/proxy/%d", proxyID), cookie: cookie, body: body})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: fmt.Sprintf("/api/proxy/%s", proxyID), cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("更新应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
@@ -187,7 +187,7 @@ func TestProxyAPI(t *testing.T) {
 
 	// 删除
 	{
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: fmt.Sprintf("/api/proxy/%d", proxyID), cookie: cookie, body: nil})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodDelete, path: fmt.Sprintf("/api/proxy/%s", proxyID), cookie: cookie, body: nil})
 		if rec.Code != http.StatusOK {
 			t.Fatalf("删除应 200，实际 %d", rec.Code)
 		}

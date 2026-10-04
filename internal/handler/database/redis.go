@@ -29,7 +29,7 @@ func (h *Handler) registerRedis(g *gin.RouterGroup) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/redis/conf [get]
 func (h *Handler) RedisConf(c *gin.Context) {
-	view, err := h.svc.LoadRedisConf(c.Query("database"))
+	view, err := h.svc.LoadRedisConf(c.Query("instance_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询配置失败："+err.Error())
 		return
@@ -70,7 +70,7 @@ func (h *Handler) RedisConfUpdate(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/redis/status [get]
 func (h *Handler) RedisStatus(c *gin.Context) {
-	view, err := h.svc.LoadRedisStatus(c.Query("database"))
+	view, err := h.svc.LoadRedisStatus(c.Query("instance_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询状态失败："+err.Error())
 		return
@@ -111,7 +111,7 @@ func (h *Handler) RedisPassword(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/redis/persistence [get]
 func (h *Handler) RedisPersistence(c *gin.Context) {
-	view, err := h.svc.LoadRedisPersistence(c.Query("database"))
+	view, err := h.svc.LoadRedisPersistence(c.Query("instance_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询持久化配置失败："+err.Error())
 		return

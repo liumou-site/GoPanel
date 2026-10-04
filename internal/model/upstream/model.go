@@ -19,6 +19,7 @@ import (
 // 转发目标完全由绑定关系决定；Weight 仅为新建绑定的默认权重。
 type Upstream struct {
 	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                           // 主键ID
+	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`            // 全局标识（UUIDv7）
 	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                       // 上游组名称
 	Protocol    string `gorm:"column:protocol;size:10" json:"protocol" xml:"protocol"`            // 后端协议（http/https/grpc/tcp）
 	Weight      int    `gorm:"column:weight" json:"weight" xml:"weight"`                          // 默认权重（新建绑定的初始权重）
@@ -73,6 +74,7 @@ func (m *Upstream) ApplyDefaults() {
 // 沿用所属上游组配置。同一节点可被多个上游绑定复用。
 type Node struct {
 	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                          // 主键ID
+	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`           // 全局标识（UUIDv7）
 	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                      // 节点名称（唯一）
 	Address     string `gorm:"column:address;size:100" json:"address" xml:"address"`             // 节点地址（IP 或域名，支持 unix:/变量形式）
 	Port        int    `gorm:"column:port" json:"port" xml:"port"`                               // 节点端口
@@ -85,7 +87,7 @@ type Node struct {
 	Updated     uint   `gorm:"column:updated" json:"-" xml:"-"`                                  // 更新时间（json:- 不输出）
 }
 
-// TableName 表名（历史表复用：遗留的 upstream_id/weight 等列由迁移收尾，不再读写）
+// TableName 表名
 func (Node) TableName() string { return `upstream_node` }
 
 // ApplyDefaults 新建节点时的业务默认值规范化
@@ -102,12 +104,12 @@ func (m *Node) ApplyDefaults() {
 // 权重与备用节点在绑定上配置（同一节点在不同上游中可有不同权重）；
 // 上游编辑以「整体重建绑定」语义提交。
 type NodeBind struct {
-	Id         uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                       // 主键ID
-	UpstreamId uint   `gorm:"column:upstream_id;index" json:"upstream_id" xml:"upstream_id"` // 所属上游组ID
-	NodeId     uint   `gorm:"column:node_id;index" json:"node_id" xml:"node_id"`             // 节点资源ID
-	Weight     int    `gorm:"column:weight" json:"weight" xml:"weight"`                      // 权重
-	Backup     string `gorm:"column:backup;size:5" json:"backup" xml:"backup"`               // 是否备用节点（on/off）
-	Created    uint   `gorm:"column:created" json:"created" xml:"created"`                   // 创建时间（Unix 秒）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                                        // 主键ID
+	UpstreamUuid string `gorm:"column:upstream_uuid;size:36;index;uniqueIndex:idx_upstream_node_pair" json:"upstream_uuid" xml:"upstream_uuid"` // 所属上游组UUID
+	NodeUuid     string `gorm:"column:node_uuid;size:36;index;uniqueIndex:idx_upstream_node_pair" json:"node_uuid" xml:"node_uuid"`             // 节点资源UUID
+	Weight       int    `gorm:"column:weight" json:"weight" xml:"weight"`                                                                       // 权重
+	Backup       string `gorm:"column:backup;size:5" json:"backup" xml:"backup"`                                                                // 是否备用节点（on/off）
+	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                                                                    // 创建时间（Unix 秒）
 }
 
 // TableName 表名

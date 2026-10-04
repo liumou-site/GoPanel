@@ -49,7 +49,7 @@ export default function CertificateForm({
       remark: record?.remark || "",
       ca: record?.ca || "letsencrypt",
       ca_endpoint: record?.ca_endpoint || "",
-      dns_account_id: record?.dns_account_id || undefined,
+      dns_account_uuid: record?.dns_account_uuid || undefined,
       acme_email: record?.acme_email || "",
     });
   }, [open, record, form]);

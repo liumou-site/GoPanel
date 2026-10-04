@@ -54,12 +54,10 @@ export default function PgUsers({ instance }: { instance: string }) {
       const v = await form.validateFields();
       setSaving(true);
       if (mode === "create") {
-        await createPgUser({ ...v, database: instance });
+        await createPgUser({ ...v, instance_uuid: instance });
       } else if (target) {
         await changePgUserPassword({
-          database: instance,
-          username: target.username,
-          host: "localhost",
+          user_uuid: target.uuid,
           password: v.password,
         });
       }
@@ -82,8 +80,8 @@ export default function PgUsers({ instance }: { instance: string }) {
   const toggleSuper = async (r: PostgresqlUserView, superUser: boolean) => {
     try {
       await changePgPrivileges({
-        database: instance,
-        username: r.username,
+        instance_uuid: instance,
+        user_uuid: r.uuid,
         super_user: superUser,
         description: r.description,
       });
@@ -97,9 +95,7 @@ export default function PgUsers({ instance }: { instance: string }) {
   const del = async (r: PostgresqlUserView) => {
     try {
       await deletePgUser({
-        database: instance,
-        username: r.username,
-        host: "localhost",
+        user_uuid: r.uuid,
       });
       message.success("删除成功");
       load();
@@ -177,7 +173,7 @@ export default function PgUsers({ instance }: { instance: string }) {
         </Button>
       </Space>
       <Table
-        rowKey="username"
+        rowKey="uuid"
         loading={loading}
         columns={columns}
         dataSource={rows}
@@ -186,9 +182,7 @@ export default function PgUsers({ instance }: { instance: string }) {
       />
       <Modal
         title={
-          mode === "create"
-            ? `新建用户 - ${instance}`
-            : `修改密码 - ${target?.username}`
+          mode === "create" ? "新建用户" : `修改密码 - ${target?.username}`
         }
         open={mode !== null}
         onCancel={closeModal}

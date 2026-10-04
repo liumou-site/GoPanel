@@ -36,9 +36,9 @@ func ValidExportFormat(v ExportFormat) bool {
 type ExportOptions struct {
 	Format ExportFormat `json:"format" form:"format"` // 导出格式，默认 ssh_config
 
-	Keyword string `json:"keyword" form:"keyword"` // 名称/地址/用户 关键字（与列表筛选一致）
-	Group   string `json:"group" form:"group"`     // 分组
-	Status  string `json:"status" form:"status"`   // 状态 online/offline/unknown
+	Keyword   string `json:"keyword" form:"keyword"`       // 名称/地址/用户 关键字（与列表筛选一致）
+	GroupUuid string `json:"group_uuid" form:"group_uuid"` // 分组UUID
+	Status    string `json:"status" form:"status"`         // 状态 online/offline/unknown
 
 	IncludePassword   bool `json:"include_password" form:"include_password"`       // 导出密码（明文）
 	IncludePrivateKey bool `json:"include_private_key" form:"include_private_key"` // 导出私钥（明文）
@@ -53,7 +53,7 @@ func (o *ExportOptions) Normalize() {
 		o.Format = ExportFormatSSHConfig
 	}
 	o.Keyword = strings.TrimSpace(o.Keyword)
-	o.Group = strings.TrimSpace(o.Group)
+	o.GroupUuid = strings.TrimSpace(o.GroupUuid)
 	o.Status = strings.ToLower(strings.TrimSpace(o.Status))
 	o.SecurityCode = strings.TrimSpace(o.SecurityCode)
 }

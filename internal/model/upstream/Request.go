@@ -7,9 +7,9 @@ package upstream
 // 后端节点是全局基础资源，上游只提交「引用哪个节点 + 该绑定的权重/备用」，
 // 不再内联节点地址/端口（节点明细在节点资源上维护）。
 type NodeBindInput struct {
-	NodeId uint   `json:"node_id"` // 节点资源ID
-	Weight int    `json:"weight"`  // 权重（0 落库时取默认 1）
-	Backup string `json:"backup"`  // 是否备用节点（on/off）
+	NodeUuid string `json:"node_uuid"` // 节点资源UUID
+	Weight   int    `json:"weight"`    // 权重（0 落库时取默认 1）
+	Backup   string `json:"backup"`    // 是否备用节点（on/off）
 }
 
 // SaveInput 上游新增/编辑入参（节点绑定数组随上游一并提交）。

@@ -61,7 +61,7 @@ export default function ProxyDetail({
             已绑定上游（{detail.upstreams?.length || 0}）
           </div>
           <Table
-            rowKey="id"
+            rowKey="uuid"
             size="small"
             pagination={false}
             dataSource={detail.upstreams || []}

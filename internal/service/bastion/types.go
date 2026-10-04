@@ -65,7 +65,7 @@ type HostInput struct {
 	Password   string `json:"password" form:"password"`       // 仅新增或修改时传入；编辑留空表示沿用原值
 	PrivateKey string `json:"private_key" form:"private_key"` // 同上
 	Passphrase string `json:"passphrase" form:"passphrase"`   // 同上
-	Group      string `json:"group" form:"group"`             // 所属分组名称
+	GroupUuid  string `json:"group_uuid" form:"group_uuid"`   // 所属分组UUID
 	Remark     string `json:"remark" form:"remark"`           // 备注说明
 
 	// RememberCredential 是否托管（记住）登录凭据：
@@ -100,12 +100,13 @@ func (in *HostInput) Validate() error {
 // HostView 主机对外视图（剔除凭据，仅暴露「是否已配置」）
 type HostView struct {
 	Id                 uint   `json:"id"`                  // 主键 ID
+	Uuid               string `json:"uuid"`                // 全局标识
 	Name               string `json:"name"`                // 主机显示名称
 	Host               string `json:"host"`                // 主机地址（IP 或域名）
 	Port               int    `json:"port"`                // SSH 端口
 	Username           string `json:"username"`            // 登录用户名
 	AuthType           string `json:"auth_type"`           // 认证方式 password / key
-	Group              string `json:"group"`               // 所属分组
+	GroupUuid          string `json:"group_uuid"`          // 所属分组UUID
 	Remark             string `json:"remark"`              // 备注
 	Status             string `json:"status"`              // 连通状态：online / offline / 空（未检测）
 	LastCheckAt        uint   `json:"last_check_at"`       // 最近一次连通性检测时间戳（秒）
@@ -125,12 +126,13 @@ func NewHostView(m *bastiondata.Host) *HostView {
 	}
 	return &HostView{
 		Id:                 m.Id,
+		Uuid:               m.Uuid,
 		Name:               m.Name,
 		Host:               m.Host,
 		Port:               m.Port,
 		Username:           m.Username,
 		AuthType:           m.AuthType,
-		Group:              m.Group,
+		GroupUuid:          m.GroupUuid,
 		Remark:             m.Remark,
 		Status:             m.Status,
 		LastCheckAt:        m.LastCheckAt,

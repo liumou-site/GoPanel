@@ -31,27 +31,27 @@ func BastionHostCreate(in *HostInput) (*HostView, error) {
 }
 
 // BastionHostUpdate 编辑受管主机
-func BastionHostUpdate(id uint, in *HostInput) (*HostView, error) {
-	view, err := BastionSvc.Update(id, in)
+func BastionHostUpdate(uuid string, in *HostInput) (*HostView, error) {
+	view, err := BastionSvc.Update(uuid, in)
 	if err != nil {
 		return nil, err
 	}
-	logger.Info(`更新堡垒机主机成功`, zap.Uint(`id`, id), zap.String(`name`, view.Name))
+	logger.Info(`更新堡垒机主机成功`, zap.String(`uuid`, uuid), zap.String(`name`, view.Name))
 	return view, nil
 }
 
 // BastionHostDelete 删除受管主机
-func BastionHostDelete(id uint) error {
-	if err := BastionSvc.Delete(id); err != nil {
+func BastionHostDelete(uuid string) error {
+	if err := BastionSvc.Delete(uuid); err != nil {
 		return err
 	}
-	logger.Info(`删除堡垒机主机成功`, zap.Uint(`id`, id))
+	logger.Info(`删除堡垒机主机成功`, zap.String(`uuid`, uuid))
 	return nil
 }
 
 // BastionHostCheck 检测受管主机连通性
-func BastionHostCheck(id uint) (*CheckResult, error) {
-	return BastionSvc.Check(id)
+func BastionHostCheck(uuid string) (*CheckResult, error) {
+	return BastionSvc.Check(uuid)
 }
 
 // BastionHostImport 解析上传的主机清单并批量导入受管主机

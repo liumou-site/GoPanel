@@ -33,7 +33,7 @@ func (h *Handler) Export(c *gin.Context) {
 	opts := &bastion.ExportOptions{
 		Format:            bastion.ExportFormat(strings.ToLower(c.Query("format"))),
 		Keyword:           c.Query("keyword"),
-		Group:             c.Query("group"),
+		GroupUuid:         c.Query("group_uuid"),
 		Status:            c.Query("status"),
 		IncludePassword:   formBool(c, "include_password"),
 		IncludePrivateKey: formBool(c, "include_private_key"),
@@ -160,7 +160,7 @@ func importOptions(c *gin.Context) (*bastion.ImportOptions, error) {
 	opts := &bastion.ImportOptions{
 		Format:        bastion.ImportFormat(strings.ToLower(formValue(c, `format`))),
 		GroupMode:     bastion.ImportGroupMode(strings.ToLower(formValue(c, `group_mode`))),
-		Group:         formValue(c, `group`),
+		GroupUuid:     formValue(c, `group_uuid`),
 		Username:      formValue(c, `username`),
 		AuthType:      strings.ToLower(formValue(c, `auth_type`)),
 		Password:      formValue(c, `password`),

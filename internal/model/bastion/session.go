@@ -38,7 +38,7 @@ const (
 type Session struct {
 	Id         uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                  // 主键ID
 	SessionId  string `gorm:"column:session_id;size:64;uniqueIndex" json:"session_id" xml:"session_id"` // 会话唯一标识（随机 hex）
-	HostId     uint   `gorm:"column:host_id;index" json:"host_id" xml:"host_id"`                        // 目标主机 ID
+	HostUuid   string `gorm:"column:host_uuid;size:36;index" json:"host_uuid" xml:"host_uuid"`          // 目标主机 UUID
 	HostName   string `gorm:"column:host_name;size:100" json:"host_name" xml:"host_name"`               // 目标主机名称（冗余，便于主机删除后仍可读）
 	HostAddr   string `gorm:"column:host_addr;size:255" json:"host_addr" xml:"host_addr"`               // 目标地址 host:port
 	Account    string `gorm:"column:account;size:100" json:"account" xml:"account"`                     // 目标机登录账号
@@ -73,7 +73,7 @@ func (m *Session) IsOnline() bool { return m.Status == SessionStatusOnline }
 // SessionQuery 会话记录查询参数
 type SessionQuery struct {
 	SessionId string `json:"session_id" form:"session_id"` // 会话ID
-	HostId    *uint  `json:"host_id" form:"host_id"`       // 主机ID
+	HostUuid  string `json:"host_uuid" form:"host_uuid"`   // 主机UUID
 	Username  string `json:"username" form:"username"`     // 用户名
 	Status    string `json:"status" form:"status"`         // 状态
 	Keyword   string `json:"keyword" form:"keyword"`       // 主机名 / 地址 / 账号 / 操作者 模糊匹配

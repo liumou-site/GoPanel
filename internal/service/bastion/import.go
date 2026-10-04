@@ -78,8 +78,10 @@ func (s *Service) Import(content string, opts *ImportOptions) (*ImportResult, er
 	result := &ImportResult{
 		Format: format,
 		Total:  len(rows),
-		Group:  importGroupOf(opts),
 		Items:  make([]*ImportResultItem, 0, len(rows)),
+	}
+	if opts.GroupMode == ImportGroupOverwrite {
+		result.GroupUuid = opts.GroupUuid
 	}
 	if !importHasCredential(opts) {
 		result.Warnings = append(result.Warnings,
@@ -137,9 +139,15 @@ func importOne(row *ImportedHost, opts *ImportOptions, seen map[string]bool) *Im
 	}
 	seen[row.Name] = true
 
+	groupUuid, err := resolveImportGroupUuid(row, opts)
+	if err != nil {
+		item.Action = importActionFailed
+		item.Message = `解析分组失败`
+		return item
+	}
 	in := &HostInput{
 		Name: row.Name, Host: row.Host, Port: row.Port, Username: row.Username,
-		AuthType: row.AuthType, Group: row.Group, Remark: row.Remark,
+		AuthType: row.AuthType, GroupUuid: groupUuid, Remark: row.Remark,
 	}
 	if in.AuthType == `` {
 		in.AuthType = bastiondata.AuthPassword
@@ -187,8 +195,8 @@ func importExisting(item *ImportResultItem, old *bastiondata.Host, in *HostInput
 		item.Message = `同名主机地址与用户一致，无需更新`
 		return item
 	}
-	id := old.Id
-	if _, err := (&Service{}).Update(id, in); err != nil {
+	uuid := old.Uuid
+	if _, err := (&Service{}).Update(uuid, in); err != nil {
 		item.Action = importActionFailed
 		item.Message = importErrorMessage(err)
 		return item
@@ -224,10 +232,17 @@ func importHasCredential(opts *ImportOptions) bool {
 	return false
 }
 
-// importGroupOf 按分组策略给出本次导入统一使用的分组
-func importGroupOf(opts *ImportOptions) string {
-	if opts.GroupMode == ImportGroupOverwrite {
-		return opts.Group
+// resolveImportGroupUuid 解析本次导入主机最终归入的分组UUID。
+//   - overwrite：统一使用 opts.GroupUuid（前端已选定）；
+//   - ignore  ：一律无分组；
+//   - keep    ：按清单解析到的分组名 find-or-create 取 uuid。
+func resolveImportGroupUuid(row *ImportedHost, opts *ImportOptions) (string, error) {
+	switch opts.GroupMode {
+	case ImportGroupOverwrite:
+		return opts.GroupUuid, nil
+	case ImportGroupIgnore:
+		return ``, nil
+	default:
+		return ensureGroupUuidByName(row.Group)
 	}
-	return ``
 }

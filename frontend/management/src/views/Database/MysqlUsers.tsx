@@ -56,12 +56,11 @@ export default function MysqlUsers({ instance }: { instance: string }) {
     form.resetFields();
     aliveRef.current = true;
     if (m === "create") {
-      form.setFieldsValue({ database: instance, host: "%" });
+      form.setFieldsValue({ instance_uuid: instance, host: "%" });
     } else if (row) {
       form.setFieldsValue({
-        database: instance,
-        username: row.username,
-        host: row.host,
+        new_host: row.host,
+        description: row.description,
       });
     }
   };
@@ -79,16 +78,12 @@ export default function MysqlUsers({ instance }: { instance: string }) {
         await createMysqlUser(v);
       } else if (mode === "password") {
         await changeMysqlUserPassword({
-          database: instance,
-          username: target!.username,
-          host: target!.host,
+          user_uuid: target!.uuid,
           password: v.password,
         });
       } else if (target) {
         await updateMysqlUser({
-          database: instance,
-          username: target.username,
-          host: target.host,
+          user_uuid: target.uuid,
           new_host: v.new_host || target.host,
           description: v.description,
         });
@@ -107,9 +102,7 @@ export default function MysqlUsers({ instance }: { instance: string }) {
   const del = async (r: MysqlUserView) => {
     try {
       await deleteMysqlUser({
-        database: instance,
-        username: r.username,
-        host: r.host,
+        user_uuid: r.uuid,
       });
       message.success("删除成功");
       load();
@@ -152,7 +145,7 @@ export default function MysqlUsers({ instance }: { instance: string }) {
 
   const modalTitle =
     mode === "create"
-      ? `新建账号 - ${instance}`
+      ? "新建账号"
       : mode === "password"
         ? `修改密码 - ${target?.username}@${target?.host}`
         : `编辑账号 - ${target?.username}@${target?.host}`;
@@ -172,7 +165,7 @@ export default function MysqlUsers({ instance }: { instance: string }) {
         </Button>
       </Space>
       <Table
-        rowKey={(r) => `${r.username}@${r.host}`}
+        rowKey="uuid"
         loading={loading}
         columns={columns}
         dataSource={rows}
@@ -189,7 +182,7 @@ export default function MysqlUsers({ instance }: { instance: string }) {
         forceRender={false}
       >
         <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
-          <Form.Item name="database" hidden>
+          <Form.Item name="instance_uuid" hidden>
             <Input />
           </Form.Item>
           {mode === "create" && (

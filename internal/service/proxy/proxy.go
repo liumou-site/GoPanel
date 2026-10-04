@@ -59,29 +59,29 @@ func (s *Service) List(req *proxydata.QueryRequest) ([]ListItem, int64, error) {
 	if len(rows) == 0 {
 		return result, total, nil
 	}
-	proxyIDs := make([]uint, 0, len(rows))
-	certIDs := make([]uint, 0, len(rows))
+	proxyUuids := make([]string, 0, len(rows))
+	certUuids := make([]string, 0, len(rows))
 	for _, row := range rows {
-		proxyIDs = append(proxyIDs, row.Id)
-		if row.SslCertId > 0 {
-			certIDs = append(certIDs, row.SslCertId)
+		proxyUuids = append(proxyUuids, row.Uuid)
+		if row.SslCertUuid != `` {
+			certUuids = append(certUuids, row.SslCertUuid)
 		}
 	}
-	certNames := s.certNames(certIDs)
-	counts, err := s.bind.CountByProxyIds(proxyIDs)
+	certNames := s.certNames(certUuids)
+	counts, err := s.bind.CountByProxyUuids(proxyUuids)
 	if err != nil {
 		return nil, 0, err
 	}
-	dialMap, err := s.dialsByProxyIDs(proxyIDs)
+	dialMap, err := s.dialsByProxyUuids(proxyUuids)
 	if err != nil {
 		return nil, 0, err
 	}
 	for _, row := range rows {
-		row.SslCertName = certNames[row.SslCertId]
+		row.SslCertName = certNames[row.SslCertUuid]
 		result = append(result, ListItem{
 			ReverseProxy:  *row,
-			UpstreamCount: counts[row.Id],
-			Dial:          dialMap[row.Id],
+			UpstreamCount: counts[row.Uuid],
+			Dial:          dialMap[row.Uuid],
 		})
 	}
 	return result, total, nil
@@ -121,7 +121,7 @@ func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) 
 	if err := s.checkCertRef(m); err != nil {
 		return err
 	}
-	if err := s.checkEndpointConflict(m, 0); err != nil {
+	if err := s.checkEndpointConflict(m, ``); err != nil {
 		return err
 	}
 	if err := s.repo.TxCreate(m, binds); err != nil {
@@ -136,8 +136,8 @@ func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) 
 	}
 	res, err := websvcsrv.ApplySite(m, targetKey)
 	if err != nil {
-		if derr := s.repo.TxDelete(m.Id); derr != nil {
-			logger.Warn(`回滚建站记录失败`, zap.Uint(`proxy_id`, m.Id), zap.Error(derr))
+		if derr := s.repo.TxDelete(m.Uuid); derr != nil {
+			logger.Warn(`回滚建站记录失败`, zap.String(`proxy_uuid`, m.Uuid), zap.Error(derr))
 		}
 		return fmt.Errorf(`站点配置写盘失败，已撤销建站: %w`, err)
 	}
@@ -149,8 +149,8 @@ func (s *Service) Create(m *proxydata.ReverseProxy, binds []proxydata.BindItem) 
 // Update 编辑网站并重建上游绑定（同一事务），随后按同步模型即时重写站点配置并重载。
 // 目标沿用已落盘记录（DeployTarget 不由编辑表单修改）；遗留草稿（从未写盘）支持
 // 补选目标首次写出。站点改名时清理旧命名文件，避免残留生效配置。
-func (s *Service) Update(id uint, m *proxydata.ReverseProxy, binds []proxydata.BindItem) error {
-	prev, err := s.repo.GetBy(&proxydata.QueryRequest{ID: &id})
+func (s *Service) Update(uuid string, m *proxydata.ReverseProxy, binds []proxydata.BindItem) error {
+	prev, err := s.repo.GetBy(&proxydata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return err
 	}
@@ -161,14 +161,14 @@ func (s *Service) Update(id uint, m *proxydata.ReverseProxy, binds []proxydata.B
 		return err
 	}
 	m.ApplyDefaults()
-	m.Id = id
+	m.Uuid = uuid
 	if err := s.PrepareAuthUsers(m, prev); err != nil {
 		return err
 	}
 	if err := s.checkCertRef(m); err != nil {
 		return err
 	}
-	if err := s.checkEndpointConflict(m, id); err != nil {
+	if err := s.checkEndpointConflict(m, uuid); err != nil {
 		return err
 	}
 	targetKey := prev.DeployTarget
@@ -180,11 +180,11 @@ func (s *Service) Update(id uint, m *proxydata.ReverseProxy, binds []proxydata.B
 	}
 	m.ConfFile = prev.ConfFile
 	m.DeployTarget = targetKey
-	if err := s.repo.TxUpdate(id, m, binds); err != nil {
+	if err := s.repo.TxUpdate(uuid, m, binds); err != nil {
 		return err
 	}
 	if err := s.SyncSiteAuthFile(m); err != nil {
-		logger.Warn(`同步站点授权文件失败`, zap.Uint(`proxy_id`, m.Id), zap.Error(err))
+		logger.Warn(`同步站点授权文件失败`, zap.String(`proxy_uuid`, m.Uuid), zap.Error(err))
 	}
 	if !diskApply {
 		return nil // 测试环境：不写真实 Web 服务配置
@@ -208,12 +208,12 @@ func (s *Service) Update(id uint, m *proxydata.ReverseProxy, binds []proxydata.B
 // Delete 删除反向代理（绑定关系同事务删除，不留孤儿绑定）。
 // 已落盘的站点配置文件（含 1Panel 布局的反代片段）一并删除并重载目标服务
 // （失败仅记日志，不阻断删除）。
-func (s *Service) Delete(id uint) error {
-	if m, err := s.repo.GetBy(&proxydata.QueryRequest{ID: &id}); err == nil {
+func (s *Service) Delete(uuid string) error {
+	if m, err := s.repo.GetBy(&proxydata.QueryRequest{Uuid: uuid}); err == nil {
 		s.RemoveSiteAuthFile(m)
 		websvcsrv.RemoveSiteFile(m.ConfFile, m.DeployTarget, m)
 	}
-	return s.repo.TxDelete(id)
+	return s.repo.TxDelete(uuid)
 }
 
 // RemoveSiteAuthFile 清理站点的授权访问文件（删除站点时调用）。
@@ -222,13 +222,13 @@ func (s *Service) RemoveSiteAuthFile(m *proxydata.ReverseProxy) {
 }
 
 // View 查看网站详情（含绑定的上游列表及在线状态）。
-func (s *Service) View(id uint) (*proxydata.ReverseProxy, []*proxydata.UpstreamItem, error) {
-	m, err := s.repo.GetBy(&proxydata.QueryRequest{ID: &id})
+func (s *Service) View(uuid string) (*proxydata.ReverseProxy, []*proxydata.UpstreamItem, error) {
+	m, err := s.repo.GetBy(&proxydata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return nil, nil, err
 	}
 	m.AuthUserNames = authUserNames(m)
-	binds, err := s.bind.ListByProxy(id)
+	binds, err := s.bind.ListByProxy(uuid)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -236,8 +236,8 @@ func (s *Service) View(id uint) (*proxydata.ReverseProxy, []*proxydata.UpstreamI
 	if err != nil {
 		return nil, nil, err
 	}
-	if m.SslCertId > 0 {
-		m.SslCertName = s.certNames([]uint{m.SslCertId})[m.SslCertId]
+	if m.SslCertUuid != `` {
+		m.SslCertName = s.certNames([]string{m.SslCertUuid})[m.SslCertUuid]
 	}
 	return m, items, nil
 }

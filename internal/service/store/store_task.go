@@ -50,10 +50,10 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 	}
 	id, err := tasksvc.Svc.Start(tasksvc.StartOptions{
-		Type:       taskdata.TypeApp,
-		Operate:    taskdata.OperateInstall,
-		Name:       fmt.Sprintf(`安装 [%s]`, app.Ident),
-		ResourceId: app.Id,
+		Type:         taskdata.TypeApp,
+		Operate:      taskdata.OperateInstall,
+		Name:         fmt.Sprintf(`安装 [%s]`, app.Ident),
+		ResourceUuid: app.Ident,
 	}, steps...)
 	if err != nil {
 		return ``, err

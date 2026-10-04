@@ -42,7 +42,7 @@ export default function InstancesTab() {
   const [type, setType] = useState<string | undefined>();
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
-  const [syncingId, setSyncingId] = useState<number | null>(null);
+  const [syncingUuid, setSyncingUuid] = useState<string | null>(null);
   // 弹窗句柄用 ref 持有：回调 ref 每次渲染传入新函数会导致句柄被反复重置
   const formRef = useRef<InstanceFormModalRef | null>(null);
   // 实例弹窗的表单实例由页面创建并传入（规范：Form 弹窗不自建 form）
@@ -80,7 +80,7 @@ export default function InstancesTab() {
 
   const del = async (row: DatabaseView, force: boolean) => {
     try {
-      await deleteDatabase(row.id, force);
+      await deleteDatabase(row.uuid, force);
       message.success("删除成功");
       if (rows.length === 1 && page > 1) setPage(page - 1);
       load();
@@ -90,14 +90,14 @@ export default function InstancesTab() {
   };
 
   const sync = async (row: DatabaseView) => {
-    setSyncingId(row.id);
+    setSyncingUuid(row.uuid);
     try {
-      await syncDatabaseList(row.type as DatabaseType, row.name);
+      await syncDatabaseList(row.type as DatabaseType, row.uuid);
       message.success("同步完成，已合并实例内数据库记录");
     } catch (err) {
       message.error(reportError(err, "同步失败"));
     } finally {
-      setSyncingId(null);
+      setSyncingUuid(null);
     }
   };
 
@@ -154,7 +154,7 @@ export default function InstancesTab() {
               <Button
                 size="small"
                 icon={<SyncOutlined />}
-                loading={syncingId === r.id}
+                loading={syncingUuid === r.uuid}
                 onClick={() => sync(r)}
               >
                 同步
@@ -230,7 +230,7 @@ export default function InstancesTab() {
         </div>
       )}
       <Table
-        rowKey="id"
+        rowKey="uuid"
         loading={loading}
         columns={columns}
         dataSource={rows}

@@ -107,10 +107,10 @@ export default function HostServicePanel({
     row: HostServiceView,
     action: "restart" | "reload",
   ) => {
-    if (!row.instance_id) return;
+    if (!row.instance_uuid) return;
     setActing(row.service + action);
     try {
-      await instanceServiceAction(row.instance_id, action);
+      await instanceServiceAction(row.instance_uuid, action);
       message.success(
         `${SERVICE_LABEL[row.service] ?? row.service} ${action} 完成`,
       );
@@ -198,7 +198,7 @@ export default function HostServicePanel({
               纳管
             </Button>
           )}
-          {r.adopted && r.run_mode !== "docker" && r.instance_id > 0 && (
+          {r.adopted && r.run_mode !== "docker" && r.instance_uuid && (
             <>
               <Button
                 size="small"

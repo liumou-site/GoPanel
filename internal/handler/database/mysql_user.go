@@ -19,7 +19,7 @@ import (
 // @Success 200 {object} response.Body "操作成功"
 // @Router /database/mysql/users [get]
 func (h *Handler) MysqlUsers(c *gin.Context) {
-	rows, err := h.svc.ListMysqlUsers(c.Query("database"))
+	rows, err := h.svc.ListMysqlUsers(c.Query("instance_uuid"))
 	if err != nil {
 		response.ServerError(c, "查询账号失败："+err.Error())
 		return

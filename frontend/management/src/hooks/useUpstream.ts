@@ -18,7 +18,7 @@ import type { UpstreamItem } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
 
 export type UpstreamSubmitData = UpstreamFormData & {
-  bindings: UpstreamNodeBinding[]; /** 绑定的后端节点（node_id + 权重 + 备用） */
+  bindings: UpstreamNodeBinding[]; /** 绑定的后端节点（node_uuid + 权重 + 备用） */
 };
 
 /** 上游列表筛选条件（名称/后端节点模糊匹配，状态/在线/协议精确匹配） */
@@ -46,7 +46,7 @@ export function useUpstream() {
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState<UpstreamFilters>(emptyUpstreamFilters);
   const [checking, setChecking] = useState(false);
-  const [checkingId, setCheckingId] = useState<number | null>(null);
+  const [checkingUuid, setCheckingUuid] = useState<string | null>(null);
 
   const load = useCallback(
     async (p = page, ps = pageSize, f = filters) => {
@@ -99,11 +99,11 @@ export function useUpstream() {
     [load],
   );
 
-  /** 新增 / 编辑：editId 为空表示新增 */
+  /** 新增 / 编辑：editUuid 为空表示新增 */
   const submit = useCallback(
-    async (editId: number | undefined, formData: UpstreamSubmitData) => {
-      if (editId) {
-        await editUpstream(editId, formData);
+    async (editUuid: string | undefined, formData: UpstreamSubmitData) => {
+      if (editUuid) {
+        await editUpstream(editUuid, formData);
         message.success("编辑成功");
       } else {
         await addUpstream(formData);
@@ -117,7 +117,7 @@ export function useUpstream() {
   const remove = useCallback(
     async (record: UpstreamItem) => {
       try {
-        const res = await deleteUpstream(record.id);
+        const res = await deleteUpstream(record.uuid);
         if (res.unbound > 0) {
           message.success(`删除成功，已解除 ${res.unbound} 个绑定`);
         } else {
@@ -148,9 +148,9 @@ export function useUpstream() {
 
   const checkOne = useCallback(
     async (record: UpstreamItem) => {
-      setCheckingId(record.id);
+      setCheckingUuid(record.uuid);
       try {
-        const result = await checkUpstream(record.id);
+        const result = await checkUpstream(record.uuid);
         const nodes = result.nodes || [];
         const online = nodes.filter((n) => n.online === "on").length;
         const skipped = nodes.filter((n) => !n.online).length;
@@ -167,7 +167,7 @@ export function useUpstream() {
       } catch (err) {
         message.error(reportError(err, "检测失败"));
       } finally {
-        setCheckingId(null);
+        setCheckingUuid(null);
       }
     },
     [load],
@@ -181,7 +181,7 @@ export function useUpstream() {
     total,
     filters,
     checking,
-    checkingId,
+    checkingUuid,
     setFilters,
     search,
     reset,

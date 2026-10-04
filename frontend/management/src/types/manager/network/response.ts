@@ -3,6 +3,8 @@ import type { ListResult } from "../../common";
 export interface UpstreamItem {
   /** 下行数据：上游组ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：上游组名 */
   name: string;
   /** 下行数据：协议 */
@@ -47,8 +49,8 @@ export type UpstreamListResult = ListResult<UpstreamItem>;
 
 /** 单节点健康检测结果（online 为空表示跳过未探测、保留原状态） */
 export interface UpstreamNodeCheckResult {
-  /** 下行数据：节点ID */
-  node_id: number;
+  /** 下行数据：节点UUID */
+  node_uuid: string;
   /** 下行数据：节点名称 */
   name: string;
   /** 下行数据：探测地址 */
@@ -63,8 +65,8 @@ export interface UpstreamNodeCheckResult {
 
 /** 单上游健康检测结果 */
 export interface UpstreamCheckResult {
-  /** 下行数据：上游组ID */
-  upstream_id: number;
+  /** 下行数据：上游组UUID */
+  upstream_uuid: string;
   /** 下行数据：上游名称 */
   name: string;
   /** 下行数据：整体在线状态（on=任一启用节点在线） */
@@ -87,6 +89,8 @@ export interface UpstreamHealthSummary {
 export interface UpstreamNodeItem {
   /** 下行数据：节点ID */
   id: number;
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：节点名称（唯一） */
   name: string;
   /** 下行数据：节点地址（IP 或域名） */
@@ -109,15 +113,15 @@ export interface UpstreamNodeItem {
 
 /** 上游与后端节点的绑定项（权重/备用在绑定上配置） */
 export interface UpstreamNodeBinding {
-  /** 上行参数：节点资源ID */
-  node_id: number;
+  /** 上行参数：节点资源UUID */
+  node_uuid: string;
   /** 上行参数：权重（0 落库取默认 1） */
   weight: number;
   /** 上行参数：是否备用节点（on/off） */
   backup: string;
 }
 
-/** 上游详情中的绑定节点视图（节点资源字段 + 该绑定的权重/备用；node_id 即 id） */
+/** 上游详情中的绑定节点视图（节点资源字段 + 该绑定的权重/备用；uuid 即标识） */
 export interface UpstreamNodeBindingView extends UpstreamNodeItem {
   /** 下行数据：该绑定的权重 */
   weight: number;

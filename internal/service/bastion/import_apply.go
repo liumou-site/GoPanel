@@ -52,11 +52,12 @@ func applyImportCredential(row *ImportedHost, opts *ImportOptions) {
 	}
 }
 
-// applyImportGroup 按分组策略设置分组
+// applyImportGroup 按分组策略处理清单分组（row.Group 始终是外部文件里的分组名）
 func applyImportGroup(row *ImportedHost, opts *ImportOptions) {
 	switch opts.GroupMode {
 	case ImportGroupOverwrite:
-		row.Group = opts.Group
+		// 统一归入 opts.GroupUuid，清单里的分组名不再使用
+		row.Group = ``
 	case ImportGroupIgnore:
 		row.Group = ``
 	}

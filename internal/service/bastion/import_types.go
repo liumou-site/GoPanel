@@ -59,7 +59,7 @@ func ValidImportGroupMode(v ImportGroupMode) bool {
 type ImportOptions struct {
 	Format    ImportFormat    `json:"format" form:"format"`         // 解析格式，默认 auto
 	GroupMode ImportGroupMode `json:"group_mode" form:"group_mode"` // 分组策略，默认 keep
-	Group     string          `json:"group" form:"group"`           // 归入分组（策略为 overwrite 时生效）
+	GroupUuid string          `json:"group_uuid" form:"group_uuid"` // 归入分组UUID（策略为 overwrite 时生效）
 
 	Username   string `json:"username" form:"username"`       // 统一登录用户（覆盖清单中的用户）
 	AuthType   string `json:"auth_type" form:"auth_type"`     // 统一认证方式（password / key / 空=清单默认）
@@ -94,7 +94,7 @@ func (o *ImportOptions) Normalize() {
 	if o.GroupMode == `` {
 		o.GroupMode = ImportGroupKeep
 	}
-	o.Group = strings.TrimSpace(o.Group)
+	o.GroupUuid = strings.TrimSpace(o.GroupUuid)
 	o.Username = strings.TrimSpace(o.Username)
 	o.AuthType = strings.ToLower(strings.TrimSpace(o.AuthType))
 	o.Remark = strings.TrimSpace(o.Remark)
@@ -129,15 +129,16 @@ func (e *ImportParseError) Error() string {
 
 // ImportResult 导入结果（返回给前端）
 type ImportResult struct {
-	Format   ImportFormat        `json:"format"`   // 实际使用的格式
-	Total    int                 `json:"total"`    // 清单中解析出的主机总数
-	Created  int                 `json:"created"`  // 成功新增数量
-	Updated  int                 `json:"updated"`  // 覆盖更新数量（策略为覆盖时）
-	Skipped  int                 `json:"skipped"`  // 跳过数量（重复 / 无效）
-	Failed   int                 `json:"failed"`   // 失败数量
-	Group    string              `json:"group"`    // 实际归入的分组
-	Items    []*ImportResultItem `json:"items"`    // 逐条处理结果
-	Warnings []string            `json:"warnings"` // 整体告警（如统一凭据缺失）
+	Format    ImportFormat        `json:"format"`     // 实际使用的格式
+	Total     int                 `json:"total"`      // 清单中解析出的主机总数
+	Created   int                 `json:"created"`    // 成功新增数量
+	Updated   int                 `json:"updated"`    // 覆盖更新数量（策略为覆盖时）
+	Skipped   int                 `json:"skipped"`    // 跳过数量（重复 / 无效）
+	Failed    int                 `json:"failed"`     // 失败数量
+	Group     string              `json:"group"`      // 实际归入的分组（名，兼容展示）
+	GroupUuid string              `json:"group_uuid"` // 实际归入的分组UUID
+	Items     []*ImportResultItem `json:"items"`      // 逐条处理结果
+	Warnings  []string            `json:"warnings"`   // 整体告警（如统一凭据缺失）
 }
 
 // ImportResultItem 单台主机的导入结果

@@ -4,61 +4,81 @@ import type { DatabaseFrom } from "./response";
 // ==================== MySQL ====================
 
 export interface MysqlDBView {
-  /** 下行数据：记录 ID */
+  /** 下行数据：主键 ID */
   id: number;
-  /** 下行数据：实例名称 */
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
+  /** 下行数据：创建时间（ISO 时间） */
+  created_at: string;
+  /** 下行数据：库名 */
   name: string;
   /** 下行数据：来源（local / remote） */
   from: DatabaseFrom;
-  /** 下行数据：MySQL 内的数据库名 */
-  mysql_name: string;
+  /** 下行数据：所属实例 UUID */
+  instance_uuid: string;
   /** 下行数据：字符集 */
   format: string;
   /** 下行数据：排序规则 */
   collation: string;
-  /** 下行数据：属主用户名 */
-  username: string;
-  /** 下行数据：用户权限 */
+  /** 下行数据：绑定账号 UUID */
+  user_uuid: string;
+  /** 下行数据：可访问主机 */
   permission: string;
-  /** 下行数据：是否已被删除（软删除标记） */
+  /** 下行数据：已删除标记 */
   is_delete: boolean;
   /** 下行数据：描述 */
   description: string;
-  /** 下行数据：创建时间（Unix 秒） */
+  /** 下行数据：创建时间戳 */
   created: number;
 }
 
 export interface MysqlUserView {
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：用户名 */
   username: string;
-  /** 下行数据：允许访问的主机 */
+  /** 下行数据：主机 */
   host: string;
-  /** 下行数据：密码占位（不回传明文） */
+  /** 下行数据：密码（仅新建/改密回显，列表为空） */
   password: string;
   /** 下行数据：描述 */
   description: string;
-  /** 下行数据：是否已被删除（软删除标记） */
+  /** 下行数据：已删除标记 */
   is_delete: boolean;
 }
 
+export interface MysqlGrantView {
+  /** 下行数据：被授权库名 */
+  db_name: string;
+  /** 下行数据：被授权账号 UUID */
+  user_uuid: string;
+}
+
+export interface MysqlGrantSummary {
+  /** 下行数据：库名 */
+  db_name: string;
+  /** 下行数据：已授权账号 UUID 列表 */
+  users: string[];
+}
+
 export interface MysqlStatus {
-  /** 下行数据：已运行时长 */
+  /** 下行数据：运行时长（秒） */
   uptime: string;
-  /** 下行数据：当前连接线程数 */
+  /** 下行数据：当前连接数 */
   threads_connected: string;
   /** 下行数据：历史最大连接数 */
   max_used_connections: string;
-  /** 下行数据：已处理请求数（Questions） */
+  /** 下行数据：累计请求数 */
   questions: string;
   /** 下行数据：累计接收字节 */
   bytes_received: string;
   /** 下行数据：累计发送字节 */
   bytes_sent: string;
-  /** 下行数据：慢查询次数 */
+  /** 下行数据：慢查询数 */
   slow_queries: string;
-  /** 下行数据：InnoDB 缓冲池磁盘读取次数 */
+  /** 下行数据：InnoDB 缓冲池读取次数 */
   innodb_buffer_pool_reads: string;
-  /** 下行数据：InnoDB 缓冲池读请求次数 */
+  /** 下行数据：InnoDB 缓冲池命中请求 */
   innodb_buffer_pool_read_requests: string;
 }
 
@@ -71,19 +91,19 @@ export interface MysqlVariables {
   slow_query_log: string;
   /** 下行数据：慢查询阈值（秒） */
   long_query_time: string;
-  /** 下行数据：空闲连接超时（秒） */
+  /** 下行数据：连接空闲超时 */
   wait_timeout: string;
   /** 下行数据：排序缓冲区大小 */
   sort_buffer_size: string;
   /** 下行数据：连接缓冲区大小 */
   join_buffer_size: string;
-  /** 下行数据：顺序读缓冲区大小 */
+  /** 下行数据：读缓冲区大小 */
   read_buffer_size: string;
   /** 下行数据：线程缓存大小 */
   thread_cache_size: string;
   /** 下行数据：临时表大小 */
   tmp_table_size: string;
-  /** 下行数据：MyISAM 键缓冲区大小 */
+  /** 下行数据：键缓冲区大小 */
   key_buffer_size: string;
 }
 
@@ -97,29 +117,35 @@ export interface FormatCollation {
 // ==================== PostgreSQL ====================
 
 export interface PostgresqlDBView {
-  /** 下行数据：记录 ID */
+  /** 下行数据：主键 ID */
   id: number;
-  /** 下行数据：实例名称 */
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
+  /** 下行数据：创建时间（ISO 时间） */
+  created_at: string;
+  /** 下行数据：库名 */
   name: string;
   /** 下行数据：来源（local / remote） */
   from: DatabaseFrom;
-  /** 下行数据：PostgreSQL 内的数据库名 */
-  pg_name: string;
-  /** 下行数据：模板/字符集 */
+  /** 下行数据：所属实例 UUID */
+  instance_uuid: string;
+  /** 下行数据：编码 */
   format: string;
-  /** 下行数据：属主用户名 */
-  username: string;
+  /** 下行数据：绑定账号 UUID */
+  user_uuid: string;
   /** 下行数据：是否超级用户 */
   super_user: boolean;
-  /** 下行数据：是否已被删除（软删除标记） */
+  /** 下行数据：已删除标记 */
   is_delete: boolean;
   /** 下行数据：描述 */
   description: string;
-  /** 下行数据：创建时间（Unix 秒） */
+  /** 下行数据：创建时间戳 */
   created: number;
 }
 
 export interface PostgresqlUserView {
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
   /** 下行数据：用户名 */
   username: string;
   /** 下行数据：是否超级用户 */
@@ -133,73 +159,86 @@ export interface PostgresqlUserView {
 export interface RedisConfView {
   /** 下行数据：实例名称 */
   name: string;
-  /** 下行数据：监听端口 */
+  /** 下行数据：端口 */
   port: number;
   /** 下行数据：容器名 */
   container_name: string;
-  /** 下行数据：客户端空闲超时（timeout） */
+  /** 下行数据：连接超时 */
   timeout: string;
-  /** 下行数据：最大连接数（maxclients） */
+  /** 下行数据：最大客户端数 */
   maxclients: string;
-  /** 下行数据：访问密码（requirepass） */
+  /** 下行数据：密码开关（yes/no） */
   requirepass: string;
-  /** 下行数据：最大内存（maxmemory） */
+  /** 下行数据：最大内存 */
   maxmemory: string;
 }
 
 export interface RedisStatusView {
-  /** 下行数据：监听端口 */
+  /** 下行数据：端口 */
   tcp_port: string;
-  /** 下行数据：已运行天数 */
+  /** 下行数据：运行天数 */
   uptime_in_days: string;
   /** 下行数据：当前连接客户端数 */
   connected_clients: string;
   /** 下行数据：已用内存 */
   used_memory: string;
-  /** 下行数据：物理内存占用 */
+  /** 下行数据：RSS 内存 */
   used_memory_rss: string;
-  /** 下行数据：内存使用峰值 */
+  /** 下行数据：历史峰值内存 */
   used_memory_peak: string;
   /** 下行数据：内存碎片率 */
   mem_fragmentation_ratio: string;
-  /** 下行数据：累计连接次数 */
+  /** 下行数据：累计连接 */
   total_connections_received: string;
-  /** 下行数据：累计执行命令数 */
+  /** 下行数据：累计命令 */
   total_commands_processed: string;
   /** 下行数据：每秒 OPS */
   instantaneous_ops_per_sec: string;
-  /** 下行数据：缓存命中次数 */
+  /** 下行数据：键命中 */
   keyspace_hits: string;
-  /** 下行数据：缓存未命中次数 */
+  /** 下行数据：键未命中 */
   keyspace_misses: string;
 }
 
 export interface RedisPersistenceView {
-  /** 下行数据：AOF 开关（appendonly） */
+  /** 下行数据：是否开启 AOF */
   appendonly: string;
-  /** 下行数据：AOF 刷盘策略（appendfsync） */
+  /** 下行数据：AOF 同步策略 */
   appendfsync: string;
-  /** 下行数据：RDB 保存策略（save） */
+  /** 下行数据：RDB 快照规则 */
   save: string;
 }
 
 // ==================== MongoDB ====================
 
 export interface MongodbDBView {
-  /** 下行数据：记录 ID */
+  /** 下行数据：主键 ID */
   id: number;
-  /** 下行数据：实例名称 */
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
+  /** 下行数据：创建时间（ISO 时间） */
+  created_at: string;
+  /** 下行数据：库名 */
   name: string;
   /** 下行数据：来源（local / remote） */
   from: DatabaseFrom;
-  /** 下行数据：MongoDB 内的数据库名 */
-  mongo_name: string;
-  /** 下行数据：用户名 */
-  username: string;
-  /** 下行数据：是否已被删除（软删除标记） */
+  /** 下行数据：所属实例 UUID */
+  instance_uuid: string;
+  /** 下行数据：绑定账号 UUID */
+  user_uuid: string;
+  /** 下行数据：已删除标记 */
   is_delete: boolean;
   /** 下行数据：描述 */
   description: string;
-  /** 下行数据：创建时间（Unix 秒） */
+  /** 下行数据：创建时间戳 */
   created: number;
+}
+
+export interface MongodbPrivilegesView {
+  /** 下行数据：全局唯一标识（UUIDv7） */
+  uuid: string;
+  /** 下行数据：用户名 */
+  username: string;
+  /** 下行数据：权限 */
+  permission: string;
 }

@@ -86,10 +86,10 @@ func (s *Service) hostServiceView(name string, st *servicemgrdata.Status, existi
 		}
 		switch {
 		case view.RunMode == servicemgrdata.ModeNative && item.From == database.FromHost:
-			view.Adopted, view.InstanceID = true, item.Id
+			view.Adopted, view.InstanceUuid = true, item.Uuid
 		case view.RunMode == servicemgrdata.ModeDocker && item.From == database.FromLocal &&
 			item.Address == view.Unit:
-			view.Adopted, view.InstanceID = true, item.Id
+			view.Adopted, view.InstanceUuid = true, item.Uuid
 		}
 		if view.Adopted {
 			break
@@ -168,8 +168,8 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 }
 
 // InstanceServiceAction 对实例绑定的宿主机服务执行 systemd 操作（host 来源）。
-func (s *Service) InstanceServiceAction(id uint, action string) (*database.HostServiceActionView, error) {
-	item, err := s.repo.GetBy(&database.QueryRequest{Id: id})
+func (s *Service) InstanceServiceAction(uuid, action string) (*database.HostServiceActionView, error) {
+	item, err := s.repo.GetBy(&database.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return nil, ErrNotFound
 	}

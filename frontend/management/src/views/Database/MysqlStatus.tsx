@@ -75,7 +75,7 @@ export default function MysqlStatusPanel({ instance }: { instance: string }) {
       const values = await form.validateFields();
       setSaving(true);
       await updateMysqlVariables({
-        database: instance,
+        instance_uuid: instance,
         variables: Object.entries(values).map(([param, value]) => ({
           param,
           value: String(value),

@@ -3,7 +3,7 @@ package hostnode
 
 // CreateResult 新增主机节点响应。
 type CreateResult struct {
-	ID uint `json:"id"` // ID
+	Uuid string `json:"uuid"` // UUID
 }
 
 // StatusResult 主机节点在线状态响应。
@@ -14,7 +14,7 @@ type StatusResult struct {
 // View 主机节点视图（不含令牌明文）。
 // 凭据字段不参与响应：仅以 HasToken 告知调用方「是否已配置」。
 type View struct {
-	Id          uint   `json:"id"`            // 主键ID
+	Uuid        string `json:"uuid"`          // 全局标识
 	Name        string `json:"name"`          // 名称
 	Address     string `json:"address"`       // 形如 http://10.0.0.2:12395
 	Status      string `json:"status"`        // online / offline / unknown
@@ -34,7 +34,7 @@ func NewView(m *HostNode) *View {
 		return nil
 	}
 	return &View{
-		Id:          m.Id,
+		Uuid:        m.Uuid,
 		Name:        m.Name,
 		Address:     m.Address,
 		Status:      m.Status,

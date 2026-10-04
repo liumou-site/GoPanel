@@ -90,9 +90,9 @@ func (r *Repo) List(query *proxydata.QueryRequest) ([]*proxydata.ReverseProxy, i
 }
 
 // ListByIDs 按主键批量查询反向代理（已安装应用关联展示用，键为站点 ID）。
-func (r *Repo) ListByIDs(ids []uint) (map[uint]*proxydata.ReverseProxy, error) {
-	result := map[uint]*proxydata.ReverseProxy{}
-	if len(ids) == 0 {
+func (r *Repo) ListByUuids(uuids []string) (map[string]*proxydata.ReverseProxy, error) {
+	result := map[string]*proxydata.ReverseProxy{}
+	if len(uuids) == 0 {
 		return result, nil
 	}
 	dbx, err := store.GetDB()
@@ -100,11 +100,11 @@ func (r *Repo) ListByIDs(ids []uint) (map[uint]*proxydata.ReverseProxy, error) {
 		return nil, err
 	}
 	rows := []*proxydata.ReverseProxy{}
-	if err := dbx.Where(`id IN ?`, ids).Find(&rows).Error; err != nil {
+	if err := dbx.Where(`uuid IN ?`, uuids).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
-		result[row.Id] = row
+		result[row.Uuid] = row
 	}
 	return result, nil
 }
@@ -120,51 +120,51 @@ func (r *Repo) Count(query *proxydata.QueryRequest) (int64, error) {
 	return total, err
 }
 
-// CertReferenceCounts 统计各证书被站点引用的次数（证书 ID → 次数，未引用的不在结果中）。
-func (r *Repo) CertReferenceCounts() (map[uint]int, error) {
+// CertReferenceCounts 统计各证书被站点引用的次数（证书 UUID → 次数，未引用的不在结果中）。
+func (r *Repo) CertReferenceCounts() (map[string]int, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return nil, err
 	}
 	var rows []struct {
-		CertId uint // 证书 ID
-		Total  int  // 被引用次数
+		CertUuid string // 证书 UUID
+		Total    int    // 被引用次数
 	}
 	err = dbx.Model(&proxydata.ReverseProxy{}).
-		Select(`ssl_cert_id AS cert_id, COUNT(*) AS total`).
-		Where(`ssl_cert_id > 0`).
-		Group(`ssl_cert_id`).Scan(&rows).Error
+		Select(`ssl_cert_uuid AS cert_uuid, COUNT(*) AS total`).
+		Where(`ssl_cert_uuid <> ''`).
+		Group(`ssl_cert_uuid`).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
-	counts := make(map[uint]int, len(rows))
+	counts := make(map[string]int, len(rows))
 	for _, row := range rows {
-		counts[row.CertId] = row.Total
+		counts[row.CertUuid] = row.Total
 	}
 	return counts, nil
 }
 
 // CountByCert 统计引用指定证书的代理数量（删除证书前的引用校验）。
-func (r *Repo) CountByCert(certID uint) (int64, error) {
+func (r *Repo) CountByCert(certUuid string) (int64, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return 0, err
 	}
 	var total int64
 	err = dbx.Model(&proxydata.ReverseProxy{}).
-		Where(`ssl_cert_id = ?`, certID).Count(&total).Error
+		Where(`ssl_cert_uuid = ?`, certUuid).Count(&total).Error
 	return total, err
 }
 
 // ListByCert 列出引用指定证书的反向代理站点（证书续期成功后自动重载用）。
-func (r *Repo) ListByCert(certID uint) ([]*proxydata.ReverseProxy, error) {
+func (r *Repo) ListByCert(certUuid string) ([]*proxydata.ReverseProxy, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return nil, err
 	}
 	rows := []*proxydata.ReverseProxy{}
 	if err := dbx.Model(&proxydata.ReverseProxy{}).
-		Where(`ssl_cert_id = ?`, certID).Order(`id ASC`).Find(&rows).Error; err != nil {
+		Where(`ssl_cert_uuid = ?`, certUuid).Order(`id ASC`).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	return rows, nil
@@ -188,6 +188,9 @@ func buildProxyQuery(db *gorm.DB, query *proxydata.QueryRequest) *gorm.DB {
 	tx := db.Model(&proxydata.ReverseProxy{})
 	if query == nil {
 		return tx
+	}
+	if query.Uuid != `` {
+		tx = tx.Where(`uuid = ?`, query.Uuid)
 	}
 	if query.ID != nil {
 		tx = tx.Where(`id = ?`, *query.ID)

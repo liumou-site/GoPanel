@@ -31,13 +31,14 @@ type exportEntry struct {
 
 // newExportEntry 由数据模型构建导出素材，按选项解密所需凭据
 func newExportEntry(row *bastiondata.Host, opts *ExportOptions) *exportEntry {
+	groupName, _ := groupNameByUuid(row.GroupUuid)
 	entry := &exportEntry{
 		Name:     exportDisplayName(row),
 		Host:     strings.TrimSpace(row.Host),
 		Port:     row.Port,
 		Username: strings.TrimSpace(row.Username),
 		AuthType: row.AuthType,
-		Group:    strings.TrimSpace(row.Group),
+		Group:    groupName,
 		Remark:   strings.TrimSpace(row.Remark),
 	}
 	if opts.CredentialFree() {

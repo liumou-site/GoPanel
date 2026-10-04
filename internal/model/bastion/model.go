@@ -14,10 +14,11 @@ import "strings"
 
 // HostGroup 堡垒机主机分组。
 //
-// 分组是独立实体（支持空分组与统一管理），主机通过 group_name 关联；
-// 重命名 / 删除分组时由服务层级联更新 host 表的 group_name。
+// 分组是独立实体（支持空分组与统一管理），主机通过 group_uuid 关联；
+// 重命名 / 删除分组时由服务层级联更新 host 表的 group_uuid。
 type HostGroup struct {
 	Id      uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                 // 主键ID
+	Uuid    string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`  // 全局标识（UUIDv7）
 	Name    string `gorm:"column:name;size:100;uniqueIndex" json:"name" xml:"name"` // 分组名称（唯一）
 	Created uint   `gorm:"column:created" json:"created" xml:"created"`             // 创建时间（Unix 秒）
 	Updated uint   `gorm:"column:updated" json:"updated" xml:"updated"`             // 更新时间（Unix 秒）
@@ -44,6 +45,7 @@ func (HostGroup) TableName() string { return `ssh_host_group` }
 //   - 配合「安全码」门禁（model.Security），校验通过后才允许发起连接。
 type Host struct {
 	Id                 uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                                      // 主键ID
+	Uuid               string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`                                       // 全局标识（UUIDv7）
 	Name               string `gorm:"column:name;size:100" json:"name" xml:"name"`                                                  // 主机名称（唯一）
 	Host               string `gorm:"column:host;size:255" json:"host" xml:"host"`                                                  // 主机地址（IP 或域名）
 	Port               int    `gorm:"column:port" json:"port" xml:"port"`                                                           // SSH 端口，默认 22
@@ -53,7 +55,7 @@ type Host struct {
 	Password           string `gorm:"column:password;size:1024" json:"-" xml:"-"`                                                   // 登录密码（密文）
 	PrivateKey         string `gorm:"column:private_key;type:text" json:"-" xml:"-"`                                                // 私钥内容（密文）
 	Passphrase         string `gorm:"column:passphrase;size:1024" json:"-" xml:"-"`                                                 // 私钥口令（密文，可选）
-	Group              string `gorm:"column:group_name;size:100" json:"group" xml:"group"`                                          // 分组（便于批量管理）
+	GroupUuid          string `gorm:"column:group_uuid;size:36;index:idx_ssh_host_group_fk" json:"group_uuid" xml:"group_uuid"`     // 所属分组UUID（空=未分组）
 	Remark             string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                                            // 备注
 	Status             string `gorm:"column:status;size:20" json:"status" xml:"status"`                                             // online / offline / unknown
 	LastCheckAt        uint   `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"`                                // 最近连通性检测时间
@@ -93,7 +95,7 @@ func (m *Host) ApplyDefaults() {
 	m.Name = strings.TrimSpace(m.Name)
 	m.Host = strings.TrimSpace(m.Host)
 	m.Username = strings.TrimSpace(m.Username)
-	m.Group = strings.TrimSpace(m.Group)
+	m.GroupUuid = strings.TrimSpace(m.GroupUuid)
 	if m.Port <= 0 || m.Port > 65535 {
 		m.Port = 22
 	}

@@ -47,20 +47,20 @@ const (
 
 // NodeCheckResult 单节点检测结果（Online 为空表示未探测、保留原状态）。
 type NodeCheckResult struct {
-	NodeID  uint   `json:"node_id"`         // 节点ID
-	Name    string `json:"name"`            // 节点名称
-	Dial    string `json:"dial"`            // 探测地址
-	Online  string `json:"online"`          // on/off（空=跳过未探测）
-	Latency int    `json:"latency"`         // 耗时（毫秒，失败为 0）
-	Error   string `json:"error,omitempty"` // 失败/跳过原因
+	NodeUuid string `json:"node_uuid"`       // 节点UUID
+	Name     string `json:"name"`            // 节点名称
+	Dial     string `json:"dial"`            // 探测地址
+	Online   string `json:"online"`          // on/off（空=跳过未探测）
+	Latency  int    `json:"latency"`         // 耗时（毫秒，失败为 0）
+	Error    string `json:"error,omitempty"` // 失败/跳过原因
 }
 
 // UpstreamCheckResult 单上游检测结果。
 type UpstreamCheckResult struct {
-	UpstreamID uint              `json:"upstream_id"` // 上游ID
-	Name       string            `json:"name"`        // 上游名称
-	Online     string            `json:"online"`      // 整体在线状态（on/off）
-	Nodes      []NodeCheckResult `json:"nodes"`       // 逐节点结果
+	UpstreamUuid string            `json:"upstream_uuid"` // 上游UUID
+	Name         string            `json:"name"`          // 上游名称
+	Online       string            `json:"online"`        // 整体在线状态（on/off）
+	Nodes        []NodeCheckResult `json:"nodes"`         // 逐节点结果
 }
 
 // HealthSummary 全量检测汇总。
@@ -73,7 +73,7 @@ type HealthSummary struct {
 // probeNode 探测单个节点（纯函数，并发安全）。返回值的 Online 为空表示跳过。
 // 探测超时取上游组 FailTimeout（节点资源不配置失败参数）。
 func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResult {
-	result := NodeCheckResult{NodeID: node.Id, Name: node.Name, Dial: node.Dial()}
+	result := NodeCheckResult{NodeUuid: node.Uuid, Name: node.Name, Dial: node.Dial()}
 	dial := strings.TrimSpace(node.Dial())
 	if dial == `` {
 		result.Error = `地址为空`
@@ -86,7 +86,7 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 	timeout := probeTimeout(up.FailTimeout)
 	if up.Protocol == `http` || up.Protocol == `https` {
 		if up.HealthCheck == `on` {
-			return probeHTTP(up, node, dial, timeout, result)
+			return probeHTTP(up, dial, timeout, result)
 		}
 	}
 	start := time.Now()
@@ -102,7 +102,7 @@ func probeNode(up *upstreamdata.Upstream, node *upstreamdata.Node) NodeCheckResu
 }
 
 // probeHTTP 拨通 TCP 后按健康路径发 HTTP 请求（HealthCheck=on 的 http/https 上游）。
-func probeHTTP(up *upstreamdata.Upstream, node *upstreamdata.Node, dial string, timeout time.Duration, result NodeCheckResult) NodeCheckResult {
+func probeHTTP(up *upstreamdata.Upstream, dial string, timeout time.Duration, result NodeCheckResult) NodeCheckResult {
 	scheme := `http`
 	if up.Protocol == `https` {
 		scheme = `https`
@@ -170,12 +170,12 @@ func shortErr(err error) string {
 
 // CheckUpstream 检测单个上游：并发探测全部启用节点并落库（跳过的节点保留原状态），
 // 整体在线 = 任一启用节点在线。
-func (s *Service) CheckUpstream(id uint) (*UpstreamCheckResult, error) {
-	up, err := s.up.GetBy(&upstreamdata.QueryRequest{ID: &id})
+func (s *Service) CheckUpstream(uuid string) (*UpstreamCheckResult, error) {
+	up, err := s.up.GetBy(&upstreamdata.QueryRequest{Uuid: uuid})
 	if err != nil {
 		return nil, err
 	}
-	nodes, err := s.enabledNodes(id)
+	nodes, err := s.enabledNodes(uuid)
 	if err != nil {
 		return nil, err
 	}
@@ -184,36 +184,36 @@ func (s *Service) CheckUpstream(id uint) (*UpstreamCheckResult, error) {
 
 // CheckNode 检测单个节点资源（节点管理页行内按钮）：TCP 拨测（HTTP 健康路径
 // 依赖上游组配置，单节点检测不携带），结果落库到节点自身。
-func (s *Service) CheckNode(id uint) (*NodeCheckResult, error) {
-	node, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{ID: &id})
+func (s *Service) CheckNode(uuid string) (*NodeCheckResult, error) {
+	node, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{Uuid: uuid})
 	if err != nil {
 		return nil, err
 	}
 	probe := &upstreamdata.Upstream{Protocol: `http`, FailTimeout: defaultFailTimeout}
 	result := probeNode(probe, node)
 	if result.Online != `` {
-		_ = s.node.UpdateStatus(node.Id, result.Online, uint(time.Now().Unix()))
+		_ = s.node.UpdateStatus(node.Uuid, result.Online, uint(time.Now().Unix()))
 	}
 	return &result, nil
 }
 
 // enabledNodes 取上游绑定的全部启用节点（探活与转发同口径，按绑定顺序）。
-func (s *Service) enabledNodes(upstreamID uint) ([]*upstreamdata.Node, error) {
-	bindMap, err := s.bind.ListByUpstreamIds([]uint{upstreamID})
+func (s *Service) enabledNodes(upstreamUuid string) ([]*upstreamdata.Node, error) {
+	bindMap, err := s.bind.ListByUpstreamUuids([]string{upstreamUuid})
 	if err != nil {
 		return nil, err
 	}
-	nodeIds := make([]uint, 0, len(bindMap[upstreamID]))
-	for _, b := range bindMap[upstreamID] {
-		nodeIds = append(nodeIds, b.NodeId)
+	nodeUuids := make([]string, 0, len(bindMap[upstreamUuid]))
+	for _, b := range bindMap[upstreamUuid] {
+		nodeUuids = append(nodeUuids, b.NodeUuid)
 	}
-	nodeMap, err := s.node.ListByIds(nodeIds)
+	nodeMap, err := s.node.ListByUuids(nodeUuids)
 	if err != nil {
 		return nil, err
 	}
-	nodes := make([]*upstreamdata.Node, 0, len(nodeIds))
-	for _, b := range bindMap[upstreamID] {
-		if node, ok := nodeMap[b.NodeId]; ok && node.Status == `enabled` {
+	nodes := make([]*upstreamdata.Node, 0, len(nodeUuids))
+	for _, b := range bindMap[upstreamUuid] {
+		if node, ok := nodeMap[b.NodeUuid]; ok && node.Status == `enabled` {
 			nodes = append(nodes, node)
 		}
 	}
@@ -222,7 +222,7 @@ func (s *Service) enabledNodes(upstreamID uint) ([]*upstreamdata.Node, error) {
 
 // checkUpstreamNodes 并发探测并落库（CheckUpstream 与全量检测共用）。
 func (s *Service) checkUpstreamNodes(up *upstreamdata.Upstream, nodes []*upstreamdata.Node) *UpstreamCheckResult {
-	result := &UpstreamCheckResult{UpstreamID: up.Id, Name: up.Name, Online: `off`}
+	result := &UpstreamCheckResult{UpstreamUuid: up.Uuid, Name: up.Name, Online: `off`}
 	now := uint(time.Now().Unix())
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -235,7 +235,7 @@ func (s *Service) checkUpstreamNodes(up *upstreamdata.Upstream, nodes []*upstrea
 			defer wg.Done()
 			check := probeNode(up, node)
 			if check.Online != `` {
-				_ = s.node.UpdateStatus(node.Id, check.Online, now)
+				_ = s.node.UpdateStatus(node.Uuid, check.Online, now)
 			}
 			mu.Lock()
 			defer mu.Unlock()
@@ -246,7 +246,7 @@ func (s *Service) checkUpstreamNodes(up *upstreamdata.Upstream, nodes []*upstrea
 		}(node)
 	}
 	wg.Wait()
-	_ = s.up.UpdateStatus(up.Id, result.Online, now)
+	_ = s.up.UpdateStatus(up.Uuid, result.Online, now)
 	// 状态有变化时发布站内通知（异常 error/warn、恢复 info；持续不变不打扰）
 	notifyUpstreamHealth(up, result, nodes)
 	return result
@@ -268,9 +268,9 @@ func (s *Service) CheckAll() (*HealthSummary, error) {
 		sem <- struct{}{}
 		go func(up *upstreamdata.Upstream) {
 			defer func() { <-sem; wg.Done() }()
-			nodes, nodeErr := s.enabledNodes(up.Id)
+			nodes, nodeErr := s.enabledNodes(up.Uuid)
 			if nodeErr != nil {
-				logger.Warn(`上游健康检测读取节点失败`, zap.Uint(`id`, up.Id), zap.Error(nodeErr))
+				logger.Warn(`上游健康检测读取节点失败`, zap.String(`uuid`, up.Uuid), zap.Error(nodeErr))
 				return
 			}
 			check := s.checkUpstreamNodes(up, nodes)

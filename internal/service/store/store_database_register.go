@@ -73,5 +73,5 @@ func maybeRegisterStoreDBInstance(ident string, version string, vars map[string]
 		return
 	}
 	logger.Info(`商店应用已自动注册数据库实例`,
-		zap.String(`ident`, ident), zap.Uint(`instance_id`, view.Id), zap.String(`instance`, name))
+		zap.String(`ident`, ident), zap.String(`instance_uuid`, view.Uuid), zap.String(`instance`, name))
 }

@@ -65,16 +65,16 @@ export function createDatabase(data: DatabaseCreate) {
 /** 更新实例 */
 export function updateDatabase(data: DatabaseUpdate) {
   return request<DatabaseView>({
-    url: `/manager/database/${data.id}`,
+    url: `/manager/database/${data.uuid}`,
     method: "PUT",
     data,
   });
 }
 
 /** 删除实例（force 忽略关联检查） */
-export function deleteDatabase(id: number, force = false) {
+export function deleteDatabase(uuid: string, force = false) {
   return request<void>({
-    url: `/manager/database/${id}`,
+    url: `/manager/database/${uuid}`,
     method: "DELETE",
     params: force ? { force: "true" } : undefined,
   });
@@ -90,11 +90,11 @@ export function detectDatabaseContainers(type: DatabaseType) {
 }
 
 /** 同步实例内实际数据库到面板记录 */
-export function syncDatabaseList(type: DatabaseType, database: string) {
+export function syncDatabaseList(type: DatabaseType, instanceUuid: string) {
   return request<void>({
     url: `/manager/database/sync/${type}`,
     method: "POST",
-    params: { database },
+    params: { instance_uuid: instanceUuid },
   });
 }
 
@@ -119,11 +119,11 @@ export function adoptHostService(data: HostAdopt) {
 
 /** 对实例绑定的宿主机服务执行 systemd 操作 */
 export function instanceServiceAction(
-  id: number,
+  uuid: string,
   action: "start" | "stop" | "restart" | "reload" | "enable" | "disable",
 ) {
   return request<{ unit: string; action: string }>({
-    url: `/manager/database/${id}/service`,
+    url: `/manager/database/${uuid}/service`,
     method: "POST",
     data: { action },
   });

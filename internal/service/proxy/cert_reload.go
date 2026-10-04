@@ -19,8 +19,8 @@ import (
 //
 // 过滤规则：仅处理状态启用、已落盘目标且实际启用 SSL 的站点。停用站点配置文件
 // 名带 .disabled，若被重新渲染会按原名写出而意外复活，必须跳过。
-func (s *Service) ReloadSitesByCert(certID uint, certName string) (int, []string) {
-	rows, err := s.repo.ListByCert(certID)
+func (s *Service) ReloadSitesByCert(certUuid, certName string) (int, []string) {
+	rows, err := s.repo.ListByCert(certUuid)
 	if err != nil {
 		return 0, []string{fmt.Sprintf(`读取绑定证书 %s 的站点失败: %v`, certName, err)}
 	}
@@ -36,14 +36,14 @@ func (s *Service) ReloadSitesByCert(certID uint, certName string) (int, []string
 		if _, err := websvcsrv.ApplySite(m, m.DeployTarget); err != nil {
 			failures = append(failures, fmt.Sprintf(`站点 [%s] 应用配置失败: %v`, m.Name, err))
 			logger.Warn(`证书续期后重载站点失败`,
-				zap.Uint(`cert_id`, certID), zap.Uint(`proxy_id`, m.Id),
+				zap.String(`cert_uuid`, certUuid), zap.String(`proxy_uuid`, m.Uuid),
 				zap.String(`name`, m.Name), zap.Error(err))
 			continue
 		}
 		reloaded++
 		logger.Info(`证书续期后站点已自动重载`,
-			zap.Uint(`cert_id`, certID), zap.String(`cert`, certName),
-			zap.Uint(`proxy_id`, m.Id), zap.String(`name`, m.Name))
+			zap.String(`cert_uuid`, certUuid), zap.String(`cert`, certName),
+			zap.String(`proxy_uuid`, m.Uuid), zap.String(`name`, m.Name))
 	}
 	return reloaded, failures
 }

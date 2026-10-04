@@ -10,7 +10,7 @@ import (
 func TestNewSessionViewMapping(t *testing.T) {
 	m := &bastiondata.Session{
 		SessionId:  "s1",
-		HostId:     5,
+		HostUuid:   "0192d3e4-0000-7000-8000-000000000005",
 		HostName:   "web",
 		HostAddr:   "10.0.0.1:22",
 		Account:    "root",
@@ -65,7 +65,7 @@ func TestNewSessionViewsBatch(t *testing.T) {
 
 func TestNewLiveSessionViewMapping(t *testing.T) {
 	live := NewLiveSession("live-1", &SessionOpenInput{
-		HostID: 3, HostName: "web", HostAddr: "10.0.0.1:22", Account: "root", Username: "admin",
+		HostUuid: "0192d3e4-0000-7000-8000-000000000003", HostName: "web", HostAddr: "10.0.0.1:22", Account: "root", Username: "admin",
 	})
 	live.AddMonitor("k", func([]byte) error { return nil })
 	view := NewLiveSessionView(live)

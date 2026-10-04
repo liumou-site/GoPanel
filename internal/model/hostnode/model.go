@@ -15,6 +15,7 @@ const (
 // HostNode 多主机节点（表 host_node）。
 type HostNode struct {
 	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                       // 主键ID
+	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`        // 全局标识（UUIDv7）
 	Name        string `gorm:"column:name;size:100" json:"name" xml:"name"`                   // 名称
 	Address     string `gorm:"column:address;size:255" json:"address" xml:"address"`          // 形如 http://10.0.0.2:12395
 	Token       string `gorm:"column:token;size:128" json:"token" xml:"token"`                // 节点令牌（主节点下发，随 /agent/* 的 X-Node-Token 头校验）

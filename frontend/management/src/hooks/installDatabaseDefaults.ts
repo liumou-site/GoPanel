@@ -43,13 +43,13 @@ export function loadDatabaseDefaults(p: LoadParams) {
       p.onInstances(rows || []);
       // 缺省选中每组第一个可用实例（用户尚未手动选择时）
       p.databases.forEach((database, index) => {
-        const key = dbFieldKey(index, "instance_id");
+        const key = dbFieldKey(index, "instance_uuid");
         if (p.form.getFieldValue(key)) {
           return;
         }
         const matched = filterDatabaseInstances(database.types, rows || []);
         if (matched.length > 0) {
-          p.form.setFieldValue(key, matched[0].id);
+          p.form.setFieldValue(key, matched[0].uuid);
         }
       });
     })

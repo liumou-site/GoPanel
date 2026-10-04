@@ -13,7 +13,7 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
-// ParseBinds 解析前端提交的绑定 JSON（与既有 API 契约兼容）。
+// ParseBinds 解析前端提交的绑定 JSON。
 func ParseBinds(raw string) ([]proxydata.BindItem, error) {
 	if len(strings.TrimSpace(raw)) == 0 {
 		return nil, nil
@@ -25,12 +25,12 @@ func ParseBinds(raw string) ([]proxydata.BindItem, error) {
 	return items, nil
 }
 
-// checkCertRef 校验引用的托管证书是否存在（0 表示不引用）。
+// checkCertRef 校验引用的托管证书是否存在（空表示不引用）。
 func (s *Service) checkCertRef(m *proxydata.ReverseProxy) error {
-	if m.SslCertId == 0 {
+	if m.SslCertUuid == `` {
 		return nil
 	}
-	_, err := s.cert.GetBy(&certificatedata.QueryRequest{ID: &m.SslCertId})
+	_, err := s.cert.GetBy(&certificatedata.QueryRequest{Uuid: m.SslCertUuid})
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			return berrors.ErrInvalidInput
@@ -40,30 +40,30 @@ func (s *Service) checkCertRef(m *proxydata.ReverseProxy) error {
 	return nil
 }
 
-// certNames 批量取证书名称（id → name）。
-func (s *Service) certNames(ids []uint) map[uint]string {
-	result := map[uint]string{}
+// certNames 批量取证书名称（uuid → name）。
+func (s *Service) certNames(uuids []string) map[string]string {
+	result := map[string]string{}
 	rows, err := s.cert.ListAll()
 	if err != nil {
 		return result
 	}
-	want := make(map[uint]bool, len(ids))
-	for _, id := range ids {
-		if id > 0 {
-			want[id] = true
+	want := make(map[string]bool, len(uuids))
+	for _, u := range uuids {
+		if u != `` {
+			want[u] = true
 		}
 	}
 	for _, row := range rows {
-		if want[row.Id] {
-			result[row.Id] = row.Name
+		if want[row.Uuid] {
+			result[row.Uuid] = row.Name
 		}
 	}
 	return result
 }
 
 // checkEndpointConflict 校验「名称」与「域名 + 监听端口 + 路径」不可重复。
-// excludeID 为编辑场景下需排除的自身主键。
-func (s *Service) checkEndpointConflict(m *proxydata.ReverseProxy, excludeID uint) error {
+// excludeUuid 为编辑场景下需排除的自身标识。
+func (s *Service) checkEndpointConflict(m *proxydata.ReverseProxy, excludeUuid string) error {
 	key := m.ProxyEndpointKey()
 	nameKey := strings.TrimSpace(m.Name)
 	rows, err := s.repo.ListAll()
@@ -71,7 +71,7 @@ func (s *Service) checkEndpointConflict(m *proxydata.ReverseProxy, excludeID uin
 		return err
 	}
 	for _, row := range rows {
-		if row.Id == excludeID {
+		if row.Uuid == excludeUuid {
 			continue
 		}
 		if strings.TrimSpace(row.Name) == nameKey {
@@ -84,36 +84,36 @@ func (s *Service) checkEndpointConflict(m *proxydata.ReverseProxy, excludeID uin
 	return nil
 }
 
-// dialsByProxyIDs 批量汇总多个代理关联的上游 dial（一次绑定查询 + 一次节点查询）。
-func (s *Service) dialsByProxyIDs(proxyIDs []uint) (map[uint]string, error) {
-	result := map[uint]string{}
-	bindMap, err := s.bind.ListByProxyIds(proxyIDs)
+// dialsByProxyUuids 批量汇总多个代理关联的上游 dial（一次绑定查询 + 一次节点查询）。
+func (s *Service) dialsByProxyUuids(proxyUuids []string) (map[string]string, error) {
+	result := map[string]string{}
+	bindMap, err := s.bind.ListByProxyUuids(proxyUuids)
 	if err != nil {
 		return result, err
 	}
-	upstreamIDs := make([]uint, 0, len(proxyIDs))
-	seen := map[uint]bool{}
+	upstreamUuids := make([]string, 0, len(proxyUuids))
+	seen := map[string]bool{}
 	for _, binds := range bindMap {
 		for _, b := range binds {
-			if seen[b.UpstreamId] {
+			if seen[b.UpstreamUuid] {
 				continue
 			}
-			seen[b.UpstreamId] = true
-			upstreamIDs = append(upstreamIDs, b.UpstreamId)
+			seen[b.UpstreamUuid] = true
+			upstreamUuids = append(upstreamUuids, b.UpstreamUuid)
 		}
 	}
-	dials, err := s.upsvc.DialDetails(upstreamIDs)
+	dials, err := s.upsvc.DialDetails(upstreamUuids)
 	if err != nil {
 		return result, err
 	}
-	for _, proxyID := range proxyIDs {
+	for _, proxyUuid := range proxyUuids {
 		all := []string{}
-		for _, b := range bindMap[proxyID] {
-			if detail, ok := dials[b.UpstreamId]; ok {
+		for _, b := range bindMap[proxyUuid] {
+			if detail, ok := dials[b.UpstreamUuid]; ok {
 				all = append(all, detail.Dials...)
 			}
 		}
-		result[proxyID] = util.JoinDials(all)
+		result[proxyUuid] = util.JoinDials(all)
 	}
 	return result, nil
 }

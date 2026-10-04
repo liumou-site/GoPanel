@@ -30,16 +30,17 @@ func (r *UserRepo) Create(m *dbmodel.DatabaseUser) error {
 	return dbx.Create(m).Error
 }
 
-// Save 按四元组 upsert 账号（创建或更新密码/描述）。
+// Save 按自然键（type+instance+username+host）upsert 账号（创建或更新密码/描述）。
 func (r *UserRepo) Save(m *dbmodel.DatabaseUser) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
 	m.Updated = uint(time.Now().Unix())
-	existing, err := r.GetBy(dbTypeOf(m), m.Database, m.Username, m.Host)
+	existing, err := r.GetBy(dbTypeOf(m), m.InstanceUuid, m.Username, m.Host)
 	if err == nil {
 		m.Id = existing.Id
+		m.Uuid = existing.Uuid
 		m.Created = existing.Created
 	}
 	if m.Id == 0 {
@@ -51,14 +52,30 @@ func (r *UserRepo) Save(m *dbmodel.DatabaseUser) error {
 }
 
 // GetBy 按类型 + 实例 + 用户名 + 主机取账号。
-func (r *UserRepo) GetBy(dbType, database, username, host string) (*dbmodel.DatabaseUser, error) {
+func (r *UserRepo) GetBy(dbType, instanceUuid, username, host string) (*dbmodel.DatabaseUser, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return nil, err
 	}
 	m := &dbmodel.DatabaseUser{}
-	if err := dbx.Where(`type = ? AND database = ? AND username = ? AND host = ?`,
-		dbType, database, username, host).First(m).Error; err != nil {
+	if err := dbx.Where(`type = ? AND instance_uuid = ? AND username = ? AND host = ?`,
+		dbType, instanceUuid, username, host).First(m).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, berrors.ErrNotFound
+		}
+		return nil, err
+	}
+	return m, nil
+}
+
+// GetByUuid 按全局标识取账号。
+func (r *UserRepo) GetByUuid(uuid string) (*dbmodel.DatabaseUser, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	m := &dbmodel.DatabaseUser{}
+	if err := dbx.Where(`uuid = ?`, uuid).First(m).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, berrors.ErrNotFound
 		}
@@ -68,12 +85,12 @@ func (r *UserRepo) GetBy(dbType, database, username, host string) (*dbmodel.Data
 }
 
 // List 按类型 + 实例列出账号。
-func (r *UserRepo) List(dbType, database, keyword string) ([]*dbmodel.DatabaseUser, error) {
+func (r *UserRepo) List(dbType, instanceUuid, keyword string) ([]*dbmodel.DatabaseUser, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return nil, err
 	}
-	db := dbx.Model(&dbmodel.DatabaseUser{}).Where(`type = ? AND database = ?`, dbType, database)
+	db := dbx.Model(&dbmodel.DatabaseUser{}).Where(`type = ? AND instance_uuid = ?`, dbType, instanceUuid)
 	if keyword != `` {
 		db = db.Where(`username LIKE ? OR host LIKE ?`, `%`+keyword+`%`, `%`+keyword+`%`)
 	}
@@ -84,8 +101,8 @@ func (r *UserRepo) List(dbType, database, keyword string) ([]*dbmodel.DatabaseUs
 	return rows, nil
 }
 
-// UpdatePassword 更新账号密码与描述。
-func (r *UserRepo) UpdatePassword(id uint, password, description string) error {
+// UpdatePassword 按uuid更新账号密码与描述。
+func (r *UserRepo) UpdatePassword(uuid, password, description string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
@@ -94,25 +111,25 @@ func (r *UserRepo) UpdatePassword(id uint, password, description string) error {
 	if description != `` {
 		up[`description`] = description
 	}
-	return dbx.Model(&dbmodel.DatabaseUser{}).Where(`id = ?`, id).Updates(up).Error
+	return dbx.Model(&dbmodel.DatabaseUser{}).Where(`uuid = ?`, uuid).Updates(up).Error
 }
 
-// Delete 按主键删除账号（物理删除）。
-func (r *UserRepo) Delete(id uint) error {
+// Delete 按uuid删除账号（物理删除）。
+func (r *UserRepo) Delete(uuid string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Where(`id = ?`, id).Delete(&dbmodel.DatabaseUser{}).Error
+	return dbx.Where(`uuid = ?`, uuid).Delete(&dbmodel.DatabaseUser{}).Error
 }
 
-// DeleteByDatabase 按实例名删除全部账号（删除实例时清理）。
-func (r *UserRepo) DeleteByDatabase(dbType, database string) error {
+// DeleteByInstance 按实例UUID删除全部账号（删除实例时清理）。
+func (r *UserRepo) DeleteByInstance(dbType, instanceUuid string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Where(`type = ? AND database = ?`, dbType, database).
+	return dbx.Where(`type = ? AND instance_uuid = ?`, dbType, instanceUuid).
 		Delete(&dbmodel.DatabaseUser{}).Error
 }
 
@@ -141,15 +158,15 @@ func (r *GrantRepo) Create(m *dbmodel.DatabaseGrant) error {
 	return dbx.Create(m).Error
 }
 
-// GetBy 按五元组取授权记录。
-func (r *GrantRepo) GetBy(dbType, database, dbName, username, host string) (*dbmodel.DatabaseGrant, error) {
+// GetBy 按实例 + 库 + 用户取授权记录。
+func (r *GrantRepo) GetBy(dbType, instanceUuid, dbName, userUuid string) (*dbmodel.DatabaseGrant, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return nil, err
 	}
 	m := &dbmodel.DatabaseGrant{}
-	if err := dbx.Where(`type = ? AND database = ? AND db_name = ? AND username = ? AND host = ?`,
-		dbType, database, dbName, username, host).First(m).Error; err != nil {
+	if err := dbx.Where(`type = ? AND instance_uuid = ? AND db_name = ? AND user_uuid = ?`,
+		dbType, instanceUuid, dbName, userUuid).First(m).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, berrors.ErrNotFound
 		}
@@ -159,12 +176,12 @@ func (r *GrantRepo) GetBy(dbType, database, dbName, username, host string) (*dbm
 }
 
 // List 按实例 + 库名列出授权记录。
-func (r *GrantRepo) List(dbType, database, dbName string) ([]*dbmodel.DatabaseGrant, error) {
+func (r *GrantRepo) List(dbType, instanceUuid, dbName string) ([]*dbmodel.DatabaseGrant, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return nil, err
 	}
-	db := dbx.Model(&dbmodel.DatabaseGrant{}).Where(`type = ? AND database = ?`, dbType, database)
+	db := dbx.Model(&dbmodel.DatabaseGrant{}).Where(`type = ? AND instance_uuid = ?`, dbType, instanceUuid)
 	if dbName != `` {
 		db = db.Where(`db_name = ?`, dbName)
 	}
@@ -175,36 +192,56 @@ func (r *GrantRepo) List(dbType, database, dbName string) ([]*dbmodel.DatabaseGr
 	return rows, nil
 }
 
-// ListByUser 按实例 + 用户 + 主机列出授权记录。
-func (r *GrantRepo) ListByUser(dbType, database, username, host string) ([]*dbmodel.DatabaseGrant, error) {
+// ListByUser 按实例 + 用户列出授权记录。
+func (r *GrantRepo) ListByUser(dbType, instanceUuid, userUuid string) ([]*dbmodel.DatabaseGrant, error) {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return nil, err
 	}
 	rows := []*dbmodel.DatabaseGrant{}
-	if err := dbx.Where(`type = ? AND database = ? AND username = ? AND host = ?`,
-		dbType, database, username, host).Order(`db_name ASC`).Find(&rows).Error; err != nil {
+	if err := dbx.Where(`type = ? AND instance_uuid = ? AND user_uuid = ?`,
+		dbType, instanceUuid, userUuid).Order(`db_name ASC`).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	return rows, nil
 }
 
-// Delete 按五元组删除授权记录。
-func (r *GrantRepo) Delete(dbType, database, dbName, username, host string) error {
+// Delete 按实例 + 库 + 用户删除授权记录。
+func (r *GrantRepo) Delete(dbType, instanceUuid, dbName, userUuid string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Where(`type = ? AND database = ? AND db_name = ? AND username = ? AND host = ?`,
-		dbType, database, dbName, username, host).Delete(&dbmodel.DatabaseGrant{}).Error
+	return dbx.Where(`type = ? AND instance_uuid = ? AND db_name = ? AND user_uuid = ?`,
+		dbType, instanceUuid, dbName, userUuid).Delete(&dbmodel.DatabaseGrant{}).Error
 }
 
-// DeleteByDatabase 按实例名删除全部授权记录（删除实例时清理）。
-func (r *GrantRepo) DeleteByDatabase(dbType, database string) error {
+// DeleteByInstance 按实例UUID删除全部授权记录（删除实例时清理）。
+func (r *GrantRepo) DeleteByInstance(dbType, instanceUuid string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Where(`type = ? AND database = ?`, dbType, database).
+	return dbx.Where(`type = ? AND instance_uuid = ?`, dbType, instanceUuid).
 		Delete(&dbmodel.DatabaseGrant{}).Error
+}
+
+// DeleteByUser 按实例UUID + 用户UUID删除该用户全部授权（删除账号时清理）。
+func (r *GrantRepo) DeleteByUser(dbType, instanceUuid, userUuid string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Where(`type = ? AND instance_uuid = ? AND user_uuid = ?`,
+		dbType, instanceUuid, userUuid).Delete(&dbmodel.DatabaseGrant{}).Error
+}
+
+// DeleteByOne 删除单条授权（实例 + 库 + 用户 UUID）。
+func (r *GrantRepo) DeleteByOne(dbType, instanceUuid, dbName, userUuid string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Where(`type = ? AND instance_uuid = ? AND db_name = ? AND user_uuid = ?`,
+		dbType, instanceUuid, dbName, userUuid).Delete(&dbmodel.DatabaseGrant{}).Error
 }

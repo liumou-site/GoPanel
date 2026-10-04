@@ -67,6 +67,7 @@ const ManagerSettings = lazy(() => import("@/views/Settings"));
 const ManagerTasks = lazy(() => import("@/views/Tasks"));
 const ManagerUpstream = lazy(() => import("@/views/Upstream"));
 const ManagerReverseProxy = lazy(() => import("@/views/ReverseProxy"));
+const ManagerAssetPack = lazy(() => import("@/views/AssetPack"));
 
 // ==================== 验证码展示页（后端 /auth/captcha 提供图片） ====================
 const CaptchaDefault = lazy(() => import("@/views/Captcha/CaptchaDefault"));
@@ -103,7 +104,7 @@ export default function AppRouter() {
       element: <SetupEntry>{lazyEl(Setup)}</SetupEntry>,
     },
     { path: "/captcha", element: lazyEl(CaptchaDefault) },
-    { path: "/bastion/terminal/:id", element: lazyEl(BastionTerminal) },
+    { path: "/bastion/terminal/:uuid", element: lazyEl(BastionTerminal) },
     { path: "/docker/terminal/:id", element: lazyEl(DockerTerminal) },
     { path: "/ssh/terminal", element: lazyEl(HostTerminal) },
     { path: "/error/403", element: lazyEl(Error403) },
@@ -135,6 +136,7 @@ export default function AppRouter() {
         { path: "manager/docker", element: lazyEl(ManagerDocker) },
         { path: "manager/database", element: lazyEl(ManagerDatabase) },
         { path: "manager/file", element: lazyEl(ManagerFile) },
+        { path: "manager/assetpack", element: lazyEl(ManagerAssetPack) },
 
         // 安全
         { path: "manager/safe_entry", element: lazyEl(ManagerSafeEntry) },
