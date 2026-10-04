@@ -11,6 +11,7 @@ type appFileRaw struct {
 	Icon         string                       `toml:"icon"`         // 应用图标 URL
 	Homepage     string                       `toml:"homepage"`     // 应用主页
 	Repository   string                       `toml:"repository"`   // 源码仓库地址
+	OpenSource   bool                         `toml:"open_source"`  // 是否开源应用（true 时 repository 必填，面板据此自动拉取版本 tag）
 	License      string                       `toml:"license"`      // 开源协议
 	Author       string                       `toml:"author"`       // 作者 / 团队名
 	AuthorURL    string                       `toml:"author_url"`   // 作者主页

@@ -207,6 +207,7 @@ func (s *StoreService) specToModel(repo *storedata.Repo, repoKey string, spec *S
 		Icon:        spec.Icon,
 		Homepage:    spec.Homepage,
 		Repository:  spec.Repository,
+		OpenSource:  storeOnOff(spec.OpenSource),
 		License:     spec.License,
 		Author:      spec.Author,
 		AuthorURL:   spec.AuthorURL,
@@ -221,6 +222,30 @@ func (s *StoreService) specToModel(repo *storedata.Repo, repoKey string, spec *S
 		Spec:        string(spec.Raw),
 		File:        file,
 	}
+}
+
+// storeOnOff 布尔值转 on/off 存储形态（App.OpenSource 用）
+func storeOnOff(v bool) string {
+	if v {
+		return `on`
+	}
+	return `off`
+}
+
+// AppRepoTags 拉取开源应用的项目 tag 版本列表（实时请求，最新在前；不落库）。
+// 仅对声明开源（open_source = on）且附了项目地址的应用生效。
+func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
+	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
+	if err != nil {
+		return nil, err
+	}
+	if app.OpenSource != `on` {
+		return nil, fmt.Errorf("%w: 该应用未声明为开源（open_source）", berrors.ErrInvalidInput)
+	}
+	if strings.TrimSpace(app.Repository) == `` {
+		return nil, fmt.Errorf("%w: 该应用未提供项目地址（repository）", berrors.ErrInvalidInput)
+	}
+	return FetchStoreRepoTags(app.Repository)
 }
 
 // toView 组装前端视图

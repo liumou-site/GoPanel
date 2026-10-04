@@ -81,6 +81,8 @@ export interface StoreAppItem {
   homepage: string;
   /** 下行数据：源码仓库地址 */
   repository: string;
+  /** 是否开源应用（on/off；on 时 repository 必填，面板据此自动拉取版本 tag） */
+  open_source?: string;
   /** 下行数据：开源协议 */
   license: string;
   /** 下行数据：作者 */
@@ -224,75 +226,29 @@ export interface StoreApplyResult {
   applied_at: number;
 }
 
-/** 已发布宿主端口（含访问类型） */
-export interface StoreInstalledPort {
-  /** 宿主端口 */
-  port: number;
-  /** 访问类型：http/https（Web 端口，可拼接跳转 URL）/ tcp/udp（数据库、DNS 等非 Web 端口，不跳转） */
-  type: "http" | "https" | "tcp" | "udp";
+/** 开源仓库的一个版本 tag */
+export interface StoreRepoTag {
+  /** tag 名（如 v1.2.3） */
+  name: string;
+  /** 指向的提交（平台未提供时为空） */
+  sha?: string;
+  /** 提交时间（RFC3339，平台未提供时为空） */
+  date?: string;
 }
 
-export interface StoreInstalledItem {
-  /** 下行数据：记录ID */
-  id: number;
-  /** 下行数据：应用标识 */
-  ident: string;
-  /** 下行数据：应用名 */
-  app_name: string;
-  /** 下行数据：版本号 */
-  version: string;
-  /** 下行数据：所属仓库标识 */
-  repo_key: string;
-  /** 下行数据：工作目录（相对面板工作目录） */
-  work_dir: string;
-  /** 下行数据：工作目录绝对路径（由后端换算） */
-  work_dir_abs: string;
-  /** 下行数据：.env 文件路径 */
-  env_file: string;
-  /** 下行数据：变量列表（文本） */
-  vars: string;
-  /** 下行数据：安装状态 */
-  status: string;
-  /** 下行数据：安装日志 */
-  logs: string;
-  /** 下行数据：安装人 */
-  installed_by: string;
-  /** 下行数据：安装时间（Unix 秒） */
-  installed_at: number;
-  /** 下行数据：应用图标地址（来自应用描述，认不出为空） */
-  icon?: string;
-  /** 下行数据：分类（来自应用描述） */
-  category?: string;
-  /** 下行数据：简介（来自应用描述） */
-  summary?: string;
-  /** 下行数据：商店版本是否新于已安装版本 */
-  upgradable?: boolean;
-  /** 下行数据：容器运行状态 running / starting / unhealthy / stopped / missing / unknown */
-  run_state:
-    | "running"
-    | "starting"
-    | "unhealthy"
-    | "stopped"
-    | "missing"
-    | "unknown"
-    | string;
-  /** 下行数据：已发布的宿主端口（升序去重，含访问类型） */
-  ports?: StoreInstalledPort[]; /** 下行数据：反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，SSL 启用为 https） */
-  proxy_urls: string[];
+/** 开源项目版本 tag 列表（最新在前） */
+export interface StoreRepoTagsResult {
+  /** 项目地址（应用描述的 repository） */
+  repo_url: string;
+  /** 平台标识（github / gitee / cnb） */
+  platform: string;
+  /** tag 列表（最新在前，上限 50 条） */
+  tags: StoreRepoTag[];
 }
 
-export type StoreInstalledListResult = ListResult<StoreInstalledItem>;
-
-/** 安装记录详情（含渲染后的编排文件内容） */
-export interface StoreInstalledDetail {
-  /** 下行数据：安装记录 */
-  record: StoreInstalledItem;
-  /** 下行数据：compose 编排内容 */
-  compose: string;
-  /** 编排文件缺失（工作目录中不存在 compose.yaml） */
-  missing: boolean;
-  /** 工作目录的绝对路径（record.work_dir 为相对路径，由后端换算） */
-  work_dir_abs: string;
-  /** 应用描述文件在仓库中的地址（认不出时为空串） */
-  repo_raw_url: string;
-}
+export type {
+  StoreInstalledPort,
+  StoreInstalledItem,
+  StoreInstalledListResult,
+  StoreInstalledDetail,
+} from "./response_installed";

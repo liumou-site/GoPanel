@@ -1,5 +1,30 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-05（应用商店开源应用——版本 tag 自动拉取，适配 GitHub / Gitee / CNB）
+
+1. 需求：开源项目应用的版本列表此前靠应用描述手工维护，上游发新版后商店描述容易滞后。
+   现按应用声明的项目地址自动拉取版本 tag 组成「版本列表」，并适配 GitHub / Gitee / CNB
+   三个平台。
+
+2. 应用注册规范（app.toml）新增 `open_source` 元数据字段（缺省 `false`）：
+   - 声明 `open_source = true` 时 `repository` **必填**，且必须是 GitHub（github.com）、
+     Gitee（gitee.com）、CNB（cnb.cool）三平台之一的项目地址——支持带/不带协议、
+     带 `.git` 后缀、CNB 多级 namespace 与 `/-/tree/<分支>` 等页面地址；
+     不满足时描述文件无法通过同步校验，同步日志提示作者修正；
+   - 规范文档 docs/store/spec.md（2.1 元数据）同步更新。
+
+3. 后端新增 `GET /api/store/apps/:id/tags`：按平台实时拉取 tag 并统一为
+   `{name, sha, date}` 列表，版本形 tag（v 前缀 + 数字开头）按版本从新到旧排序
+   （复用商店版本比较器），流动标签（dev / latest）保持原顺序靠后，上限 50 条。
+   平台适配：GitHub `api.github.com/repos/<owner>/<repo>/tags`、
+   Gitee `gitee.com/api/v5/repos/<owner>/<repo>/tags`（均匿名可读）、
+   CNB 站点侧 `cnb.cool/<slug>/-/git/tags`（accept: application/json，匿名可读；
+   OpenAPI 需令牌故不采用）。未声明开源或缺少项目地址时返回 400 并说明原因。
+
+4. 前端：安装向导第 1 步对开源应用自动展示「开源版本」区块（tag 列表实时加载，
+   标注「商店版本」对应项，失败降级为提示不阻断安装）；应用卡片为开源应用增加
+   「开源」标识。数据模型 `store_app` 新增 `open_source` 列（on/off）。
+
 ### 2026-10-05（网络 / 命名卷详情页——点击名称展开详情抽屉，ISSUE #11）
 
 1. 需求：网络与卷列表此前只有名称 / 驱动 / 范围三列，看不到子网、连着哪些容器、

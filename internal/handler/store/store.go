@@ -31,6 +31,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`overview`, h.Overview)
 	g.GET(`apps`, h.Apps)
 	g.GET(`apps/:id`, h.AppDetail)
+	g.GET(`apps/:id/tags`, h.AppTags)
 	g.POST(`apps/:id/plan`, h.AppPlan)
 	g.POST(`apps/:id/apply`, h.AppApply)
 	g.GET(`installed`, h.Installed)

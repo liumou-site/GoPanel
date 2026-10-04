@@ -95,6 +95,7 @@ type App struct {
 	Icon        string `gorm:"column:icon;size:500" json:"icon" xml:"icon"`                                       // 图标
 	Homepage    string `gorm:"column:homepage;size:500" json:"homepage" xml:"homepage"`                           // 主页
 	Repository  string `gorm:"column:repository;size:500" json:"repository" xml:"repository"`                     // 仓库
+	OpenSource  string `gorm:"column:open_source;size:3" json:"open_source" xml:"open_source"`                    // 是否开源应用（on/off；on 时 repository 必填，面板据此自动拉取版本 tag）
 	License     string `gorm:"column:license;size:50" json:"license" xml:"license"`                               // 协议
 	Author      string `gorm:"column:author;size:120" json:"author" xml:"author"`                                 // 作者
 	AuthorURL   string `gorm:"column:author_url;size:500" json:"author_url" xml:"author_url"`                     // 作者 / 团队主页（可选，卡片上可点击）

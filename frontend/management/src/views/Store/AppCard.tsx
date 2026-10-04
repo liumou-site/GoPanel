@@ -69,6 +69,7 @@ export default function AppCard({
       <Space size={4} wrap>
         <Tag color="blue">{app.category}</Tag>
         {app.version ? <Tag>v{app.version}</Tag> : null}
+        {app.open_source === "on" ? <Tag color="geekblue">开源</Tag> : null}
         <Tag color={storeChannelColor(app.channel)}>
           {channelLabel}
           {channels.length > 1 ? ` · ${channels.length} 档` : ""}

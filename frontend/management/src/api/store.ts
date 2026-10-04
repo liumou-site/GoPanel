@@ -17,6 +17,7 @@ import type {
   StoreOverview,
   StorePlanResult,
   StoreRepoListResult,
+  StoreRepoTagsResult,
 } from "@/types/store/response";
 
 export function getStoreOverview() {
@@ -96,6 +97,14 @@ export function getStoreApps(params: {
 export function getStoreAppDetail(id: number) {
   return request<StoreAppItem>({
     url: `/store/apps/${id}`,
+    method: "GET",
+  });
+}
+
+/** 拉取开源应用的项目版本 tag 列表（GitHub / Gitee / CNB，最新在前） */
+export function getStoreAppTags(id: number) {
+  return request<StoreRepoTagsResult>({
+    url: `/store/apps/${id}/tags`,
     method: "GET",
   });
 }

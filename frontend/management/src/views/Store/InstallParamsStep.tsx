@@ -30,6 +30,7 @@ import InstallDatabaseSection from "./InstallDatabaseSection";
 import InstallMountSection, { type MountInputRow } from "./InstallMountSection";
 import InstallPermissionNotice from "./InstallPermissionNotice";
 import InstallPortSection, { type PortInputRow } from "./InstallPortSection";
+import StoreRepoTags from "./StoreRepoTags";
 import { normalizeExternalURL } from "./storeLinks";
 
 interface InstallParamsStepProps {
@@ -152,6 +153,7 @@ export default function InstallParamsStep({
           </Radio.Group>
         </>
       ) : null}
+      <StoreRepoTags detail={detail} />
       <DynamicOptionForm
         options={detail.options || []}
         form={form}

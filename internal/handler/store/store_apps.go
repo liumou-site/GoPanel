@@ -95,6 +95,38 @@ func (h *Handler) AppDetail(c *gin.Context) {
 	response.OK(c, detail)
 }
 
+// AppTags 拉取开源应用的项目版本 tag 列表。
+//
+// @Summary 开源应用版本列表
+// @Description 按应用描述的项目地址实时拉取版本 tag（GitHub / Gitee / CNB，最新在前）；未声明开源或缺少项目地址时返回 400
+// @Tags store
+// @Produce json
+// @Param id path int true "应用ID"
+// @Success 200 {object} response.Body{data=storesvc.StoreRepoTagsResult} "操作成功"
+// @Failure 400 {object} response.Body "未声明开源 / 项目地址不受支持"
+// @Router /store/apps/{id}/tags [get]
+func (h *Handler) AppTags(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	result, err := h.svc.AppRepoTags(id)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "应用不存在")
+			return
+		}
+		if errors.Is(err, berrors.ErrInvalidInput) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		c.Error(err)
+		response.ServerError(c, "拉取版本列表失败")
+		return
+	}
+	response.OK(c, result)
+}
+
 // AppPlan 预演安装计划（dry-run）。
 //
 // @Summary 应用部署计划

@@ -112,6 +112,7 @@ category   = "数据库"            # 缺省归入「其他」
 icon       = "https://..."        # 缺省时按 homepage 推导 favicon
 homepage   = "https://www.mysql.com"
 repository = "https://hub.docker.com/_/mysql"
+open_source = false                       # 是否开源应用（缺省 false，见下方说明）
 license    = "GPL-2.0"
 author     = "Oracle"            # 作者 / 团队名称，卡片与安装向导都会展示
 author_url = "https://www.oracle.com"  # 作者 / 团队主页（可选，卡片上作者名可点击）
@@ -137,6 +138,17 @@ updated    = "2026-09-22"        # 应用最后更新时间（可读日期，见
 >    cnb 的 `/-/git/raw` 不返回该响应头）；
 > 2. 索引文件的修改时间（同上）；
 > 3. 本次同步时刻。
+
+> `open_source` 声明应用是否为**开源项目**（缺省 `false`）：
+>
+> - 声明 `open_source = true` 时，`repository` **必须**填写，且必须是
+>   **GitHub（github.com）、Gitee（gitee.com）、CNB（cnb.cool）** 三平台之一的
+>   项目地址（支持带/不带协议、带 `.git` 后缀、CNB 多级 namespace 与
+>   `/-/tree/<分支>` 等页面地址），否则描述文件无法通过同步校验；
+>   开源且地址不受支持 / 缺失时，面板会拒绝该描述并提示作者修正；
+> - 满足上述条件后，面板会按平台自动拉取项目的 **tag 版本列表**（实时、最新在前，
+>   上限 50 条），安装向导中展示「开源版本」，无需在描述里手工维护版本清单；
+> - 非开源应用（闭源 / 仅 Docker Hub 分发等）保持缺省 `false` 即可，不受影响。
 
 ### 2.2 编排模板
 

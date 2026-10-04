@@ -22,6 +22,7 @@ type StoreAppSpec struct {
 	Icon         string             // 应用图标 URL
 	Homepage     string             // 应用主页
 	Repository   string             // 源码仓库地址
+	OpenSource   bool               // 是否开源应用（true 时 Repository 必填且须为 GitHub/Gitee/CNB 地址，面板据此自动拉取版本 tag）
 	License      string             // 开源协议
 	Author       string             // 作者 / 团队名
 	AuthorURL    string             // 作者主页
@@ -165,6 +166,7 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		Icon:         strings.TrimSpace(raw.Icon),
 		Homepage:     strings.TrimSpace(raw.Homepage),
 		Repository:   strings.TrimSpace(raw.Repository),
+		OpenSource:   raw.OpenSource,
 		License:      strings.TrimSpace(raw.License),
 		Author:       strings.TrimSpace(raw.Author),
 		AuthorURL:    strings.TrimSpace(raw.AuthorURL),
@@ -203,5 +205,11 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	}
 	spec.Permissions = normalizeStorePermissions(raw.Permissions)
 	spec.UpdatedAt = parseStoreUpdated(spec.Updated)
+	if spec.OpenSource {
+		// 开源应用必须附上可识别的项目地址，否则面板无法自动获取版本 tag
+		if _, err := parseStoreRepoTarget(spec.Repository); err != nil {
+			return nil, fmt.Errorf(`开源应用（open_source = true）必须填写 repository 项目地址: %w`, err)
+		}
+	}
 	return spec, nil
 }
