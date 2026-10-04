@@ -65,11 +65,12 @@ func (s *Service) ComposeAction(project, action string) error {
 }
 
 // ComposeDelete 删除编排项目：容器清理（等效 docker compose stop + rm：
-// 运行中容器先停止、全部容器强制删除）→ 删除编排配置文件（compose yml；
-// 外部编排仅删除文件本身，不动目录内其他文件）→ 可选删除编排目录
-// （removeDir 仅对面板管理的编排生效：目录必须位于面板工作目录内，
-// 服务端强制校验，防止误删任意外部目录）。
-func (s *Service) ComposeDelete(project string, removeDir bool) error {
+// 运行中容器先停止、全部容器强制删除，总是执行）。
+// removeFiles 为 true 时删除编排配置文件（compose yml；仅删除文件本身，
+// 不动目录内其他文件）——面板管理的编排默认删除，外部编排默认保留；
+// removeDir 为 true 时删除编排目录（仅对面板管理的编排生效：目录必须位于
+// 面板工作目录内，服务端强制校验，防止误删任意外部目录）。
+func (s *Service) ComposeDelete(project string, removeFiles, removeDir bool) error {
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
 	cli, err := s.Client()
@@ -115,18 +116,21 @@ func (s *Service) ComposeDelete(project string, removeDir bool) error {
 	if count == 0 {
 		return fmt.Errorf(`编排项目 %s 不存在或已无容器`, project)
 	}
-	// 删除编排配置文件本身（外部编排目录内的其他文件一律不动）
-	removed := make([]string, 0, len(configs))
-	for f := range configs {
-		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
-			logger.Error(`编排配置文件删除失败`,
-				zap.String(`project`, project), zap.String(`file`, f), zap.Error(err))
-			return err
+	// 删除编排配置文件本身（勾选时；外部编排目录内的其他文件一律不动）
+	if removeFiles {
+		removed := make([]string, 0, len(configs))
+		for f := range configs {
+			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+				logger.Error(`编排配置文件删除失败`,
+					zap.String(`project`, project), zap.String(`file`, f), zap.Error(err))
+				return err
+			}
+			removed = append(removed, f)
 		}
-		removed = append(removed, f)
+		logger.Info(`编排配置文件已删除`,
+			zap.String(`project`, project), zap.Strings(`configs`, removed))
 	}
-	logger.Info(`编排容器与配置文件已清理`,
-		zap.String(`project`, project), zap.Int(`containers`, count), zap.Strings(`configs`, removed))
+	logger.Info(`编排容器已清理`, zap.String(`project`, project), zap.Int(`containers`, count))
 	if !removeDir {
 		return nil
 	}

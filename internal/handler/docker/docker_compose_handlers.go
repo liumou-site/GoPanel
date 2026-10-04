@@ -87,11 +87,12 @@ func (h *Handler) ComposeLogs(c *gin.Context) {
 // ComposeDelete 删除编排项目（容器清理 + 删除编排文件，可选删除编排目录）。
 //
 // @Summary 删除编排
-// @Description 停止并删除项目下所有容器（等效 docker compose stop + rm），随后删除编排配置文件；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内，默认不删除）
+// @Description 停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）
 // @Tags docker
 // @Produce json
 // @Param name query string true "项目名"
-// @Param remove_dir query int false "1=同时删除编排目录（仅面板管理的编排，默认 0）"
+// @Param remove_files query int false "1=同时删除编排配置文件（外部编排默认 0 保留）"
+// @Param remove_dir query int false "1=同时删除编排目录（仅面板管理的编排）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/docker/compose_delete [post]
 func (h *Handler) ComposeDelete(c *gin.Context) {
@@ -100,8 +101,9 @@ func (h *Handler) ComposeDelete(c *gin.Context) {
 		response.BadRequest(c, "name 参数不能为空")
 		return
 	}
+	removeFiles := c.Query("remove_files") == `1`
 	removeDir := c.Query("remove_dir") == `1`
-	if err := h.svc.ComposeDelete(name, removeDir); err != nil {
+	if err := h.svc.ComposeDelete(name, removeFiles, removeDir); err != nil {
 		response.ServerError(c, "删除编排失败: "+err.Error())
 		return
 	}

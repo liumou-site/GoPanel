@@ -5,17 +5,8 @@
  * - 顶部：容器表格（名称 / 状态 / 资源使用率 / 终端与日志快捷操作，不展示镜像地址）
  * - 底部：编排 YAML 编辑（保存）/ 编排日志 / 环境变量
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Button,
-  Card,
-  Checkbox,
-  Empty,
-  Modal,
-  Space,
-  Tag,
-  message,
-} from "antd";
+import { useCallback, useEffect, useState } from "react";
+import { Button, Card, Empty, Space, Tag, message } from "antd";
 import {
   DeleteOutlined,
   FolderOpenOutlined,
@@ -23,7 +14,6 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons";
 import {
-  deleteDockerCompose,
   dockerComposeAction,
   getDockerComposeProjects,
 } from "@/api/docker_compose";
@@ -31,6 +21,7 @@ import type { DockerComposeItem } from "@/types/docker/response";
 import { formatRelativeTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
 import ComposeContainers from "./ComposeContainers";
+import { confirmComposeDelete } from "./composeDelete";
 import ComposeDirDrawer from "./ComposeDirDrawer";
 import ComposeEditor from "./ComposeEditor";
 import { useComposeFileJump } from "./useComposeFileJump";
@@ -81,57 +72,6 @@ export default function ComposeTab() {
     } finally {
       setActing("");
     }
-  };
-
-  /** 删除编排：清理容器 + 删除编排文件；面板管理的编排可勾选删除编排目录 */
-  const removeDirRef = useRef(false);
-  const confirmDelete = (project: DockerComposeItem) => {
-    removeDirRef.current = false;
-    Modal.confirm({
-      title: `确认删除编排「${project.name}」？`,
-      icon: <DeleteOutlined />,
-      content: (
-        <div>
-          <p>
-            面板将停止并删除该项目下所有容器（等效 docker compose stop +
-            rm），并删除编排配置文件。
-          </p>
-          {project.is_managed ? (
-            <>
-              <p>该编排由面板管理，可一并删除编排目录（含数据，不可恢复）。</p>
-              <Checkbox
-                defaultChecked={false}
-                onChange={(e) => {
-                  removeDirRef.current = e.target.checked;
-                }}
-              >
-                同时删除编排目录
-              </Checkbox>
-            </>
-          ) : (
-            <p>
-              该编排为外部导入，仅删除容器与编排文件，目录内其他文件保持不变。
-            </p>
-          )}
-        </div>
-      ),
-      okText: "确认删除",
-      okButtonProps: { danger: true },
-      cancelText: "取消",
-      onOk: async () => {
-        setActing(project.name + "delete");
-        try {
-          await deleteDockerCompose(project.name, removeDirRef.current);
-          message.success("编排已删除");
-          setSelected("");
-          loadProjects();
-        } catch (e) {
-          message.error(reportError(e, "删除编排失败"));
-        } finally {
-          setActing("");
-        }
-      },
-    });
   };
 
   const current = projects.find((p) => p.name === selected);
@@ -250,8 +190,12 @@ export default function ComposeTab() {
                 size="small"
                 danger
                 icon={<DeleteOutlined />}
-                loading={acting === current.name + "delete"}
-                onClick={() => confirmDelete(current)}
+                onClick={() =>
+                  confirmComposeDelete(current, () => {
+                    setSelected("");
+                    loadProjects();
+                  })
+                }
               >
                 删除
               </Button>
