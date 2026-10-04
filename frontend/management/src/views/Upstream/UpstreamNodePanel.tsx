@@ -1,18 +1,39 @@
 /**
- * 后端节点资源管理面板：全局基础资产列表（表格 + 新增/编辑/删除/检测）。
+ * 后端节点资源管理面板：全局基础资产列表（表格 + 新增/编辑/删除/检测 + 导入导出）。
  * 节点独立于上游存在，可被多个上游绑定复用；权重不在节点上配置，
  * 由上游的绑定关系决定（见 UpstreamForm）。
+ * 导入导出沿用上游的 CSV 口径：导出文件可原样回灌，作为备份与跨环境迁移手段。
  */
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Form, Input, Space, Table, message } from "antd";
-import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import {
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Space,
+  Table,
+  Upload,
+  message,
+} from "antd";
+import {
+  DownloadOutlined,
+  ExportOutlined,
+  ImportOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
 import {
   addUpstreamNode,
   checkUpstreamNode,
   deleteUpstreamNode,
+  downloadUpstreamNodeTemplate,
   editUpstreamNode,
+  exportUpstreamNodes,
   getUpstreamNodeList,
+  importUpstreamNodes,
 } from "@/api/upstream";
+import type { UpstreamImportResult } from "@/api/upstream";
 import type { UpstreamNodeItem } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
 import { UpstreamNodeColumns } from "./UpstreamNodeColumns";
@@ -30,6 +51,7 @@ export default function UpstreamNodePanel() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<UpstreamNodeItem | null>(null);
   const [checkingUuid, setCheckingUuid] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const [form] = Form.useForm<NodeFormValue>();
 
   const load = useCallback(
@@ -132,6 +154,62 @@ export default function UpstreamNodePanel() {
     }
   };
 
+  /** 导入结果展示：全成功只提示一句，有失败行时列出逐行原因 */
+  const showImportResult = (result: UpstreamImportResult) => {
+    const summary = `共 ${result.total} 个节点：新增 ${result.created} 个，跳过 ${result.skipped} 个（同名已存在），失败 ${result.failed.length} 行`;
+    if (result.failed.length === 0) {
+      message.success(summary);
+      return;
+    }
+    Modal.warning({
+      title: "导入完成（部分失败）",
+      width: 560,
+      content: (
+        <div>
+          <p>{summary}</p>
+          <ul style={{ maxHeight: 220, overflow: "auto", paddingLeft: 18 }}>
+            {result.failed.map((f) => (
+              <li key={`${f.row}-${f.reason}`}>
+                第 {f.row} 行：{f.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ),
+    });
+  };
+
+  /** 导入 CSV（模板格式；同名节点已存在时跳过） */
+  const handleImport = async (file: File) => {
+    setImporting(true);
+    try {
+      showImportResult(await importUpstreamNodes(file));
+      load(1, pageSize, keyword);
+    } catch (err) {
+      message.error(reportError(err, "导入失败"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  /** 导出全部后端节点为 CSV */
+  const handleExport = async () => {
+    try {
+      await exportUpstreamNodes();
+    } catch (err) {
+      message.error(reportError(err, "导出失败"));
+    }
+  };
+
+  /** 下载导入模板 */
+  const handleTemplate = async () => {
+    try {
+      await downloadUpstreamNodeTemplate();
+    } catch (err) {
+      message.error(reportError(err, "下载模板失败"));
+    }
+  };
+
   const columns = UpstreamNodeColumns({
     checkingUuid,
     onCheck: handleCheck,
@@ -167,11 +245,27 @@ export default function UpstreamNodePanel() {
         </Space>
       </Card>
       <Card>
-        <div style={{ marginBottom: 12 }}>
+        <Space style={{ marginBottom: 12 }} wrap>
           <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>
             新增节点
           </Button>
-        </div>
+          <Upload
+            accept=".csv"
+            showUploadList={false}
+            maxCount={1}
+            customRequest={({ file }) => handleImport(file as File)}
+          >
+            <Button icon={<ImportOutlined />} loading={importing}>
+              导入
+            </Button>
+          </Upload>
+          <Button icon={<ExportOutlined />} onClick={handleExport}>
+            导出
+          </Button>
+          <Button icon={<DownloadOutlined />} onClick={handleTemplate}>
+            模板
+          </Button>
+        </Space>
         <Table<UpstreamNodeItem>
           rowKey="uuid"
           loading={loading}
