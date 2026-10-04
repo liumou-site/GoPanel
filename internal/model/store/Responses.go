@@ -59,7 +59,8 @@ type InstalledView struct {
 	Ident       string `json:"ident"`        // 应用标识
 	RepoKey     string `json:"repo_key"`     // 所属仓库键
 	Version     string `json:"version"`      // 版本
-	WorkDir     string `json:"work_dir"`     // 工作目录
+	WorkDir     string `json:"work_dir"`     // 工作目录（相对面板工作目录）
+	WorkDirAbs  string `json:"work_dir_abs"` // 工作目录绝对路径（service 层换算）
 	EnvFile     string `json:"env_file"`     // 变量文件
 	Vars        string `json:"vars"`         // 变量（KEY=VALUE 换行分隔）
 	Status      string `json:"status"`       // 安装状态

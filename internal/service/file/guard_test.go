@@ -20,46 +20,33 @@ func setupGuard(t *testing.T) (svc *Service, root, cfgPath string) {
 	if err := os.WriteFile(cfgPath, []byte(`[server]`), 0o644); err != nil {
 		t.Fatalf("写入配置文件失败: %v", err)
 	}
-	Configure(``, dir)
+	Configure(dir)
 	ProtectFile(cfgPath)
 	t.Cleanup(func() {
 		ProtectFile(``)
-		Configure(``, ``)
+		Configure(dir)
 	})
 	return New(), dir, cfgPath
 }
 
-// 根目录优先级：环境变量 > 配置注入的显式值 > 站点中间件目录（懒解析）> 面板配置目录 > 工作目录。
+// 根目录优先级：环境变量 > 配置注入的显式值 > 面板工作目录。
 func TestRootPriority(t *testing.T) {
-	fallback := t.TempDir()
 	explicit := t.TempDir()
-	Configure(explicit, fallback)
+	Configure(explicit)
 	if got := Root(); got != filepath.Clean(explicit) {
 		t.Errorf("显式配置未生效: Root() = %q", got)
 	}
-	t.Setenv(EnvRoot, fallback)
+	// 环境变量优先于显式配置
+	other := t.TempDir()
+	t.Setenv(EnvRoot, other)
 	ResetRoot()
-	if got := Root(); got != filepath.Clean(fallback) {
+	if got := Root(); got != filepath.Clean(other) {
 		t.Errorf("环境变量未优先: Root() = %q", got)
 	}
-}
-
-// 未配置显式根目录时优先取站点中间件配置目录（provider 命中），
-// provider 返回空串时回退面板配置目录。
-func TestRootProviderPriority(t *testing.T) {
-	fallback := t.TempDir()
-	middlewareDir := t.TempDir()
-	Configure(``, fallback)
-	SetDefaultRootProvider(func() string { return middlewareDir })
-	t.Cleanup(func() { SetDefaultRootProvider(nil) })
+	// 全部缺省 = 面板工作目录
 	ResetRoot()
-	if got := Root(); got != filepath.Clean(middlewareDir) {
-		t.Errorf("中间件目录未优先: Root() = %q, want %q", got, filepath.Clean(middlewareDir))
-	}
-	SetDefaultRootProvider(func() string { return `` })
-	ResetRoot()
-	if got := Root(); got != filepath.Clean(fallback) {
-		t.Errorf("provider 为空时应回退面板配置目录: Root() = %q, want %q", got, filepath.Clean(fallback))
+	if got := Root(); got == `` || !filepath.IsAbs(got) {
+		t.Errorf("缺省根目录应为绝对路径的工作目录: Root() = %q", got)
 	}
 }
 
@@ -142,11 +129,11 @@ func TestExtractBlockedOverProtectedConfig(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte(`[server]`), 0o644); err != nil {
 		t.Fatalf("写入配置文件失败: %v", err)
 	}
-	Configure(``, dir)
+	Configure(dir)
 	ProtectFile(cfgPath)
 	t.Cleanup(func() {
 		ProtectFile(``)
-		Configure(``, ``)
+		Configure(dir)
 	})
 	svc := New()
 	zipPath := filepath.Join(dir, `evil.zip`)

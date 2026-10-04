@@ -10,22 +10,19 @@ import {
   Tag,
   Tooltip,
   Typography,
-  message,
 } from "antd";
 import {
   DeleteOutlined,
   ExportOutlined,
   FolderOpenOutlined,
 } from "@ant-design/icons";
-import { useState } from "react";
 import type {
   StoreInstalledDetail,
   StoreInstalledItem,
 } from "@/types/store/response";
-import { locateFile } from "@/api/file";
 import { formatDateTime } from "@/utils/format";
-import { reportError } from "@/utils/error";
 import { normalizeExternalURL } from "./storeLinks";
+import { openWorkDirInFileManager } from "./workDirJump";
 
 interface Props {
   detail: StoreInstalledDetail | null; /** 已安装应用详情（必填，null 表示未加载） */
@@ -42,42 +39,9 @@ export default function InstalledDetailModal({
   onClose,
   onDelete,
 }: Props) {
-  const [locating, setLocating] = useState(false);
   const stackURL = normalizeExternalURL(detail?.repo_raw_url || "");
   /** 工作目录绝对路径优先，缺省退回相对路径（老记录未补字段时也能点） */
   const workDir = detail?.work_dir_abs || detail?.record?.work_dir || "";
-
-  /**
-   * 跳转文件管理并定位到该应用的工作目录（绝对路径交给后端换算）。
-   *
-   * 工作目录可能落在文件管理根目录之外（如面板数据目录与磁盘根不同），此时
-   * 后端返回 400「越界」。这属于预期情况而非故障：改为给出可复制的绝对路径 +
-   * 根目录说明，而不是只弹一句报错。
-   */
-  const openWorkDir = async () => {
-    if (!workDir) {
-      message.warning("该安装记录没有工作目录信息");
-      return;
-    }
-    setLocating(true);
-    try {
-      const { path } = await locateFile(workDir);
-      const query = path ? `?path=${encodeURIComponent(path)}` : "";
-      window.open(
-        `${import.meta.env.BASE_URL}#/manager/file${query}`,
-        "_blank",
-        "noopener",
-      );
-    } catch (e) {
-      const detail = reportError(e, "跳转文件管理失败");
-      message.warning(
-        `该目录不在文件管理范围内，可在服务器上直接访问：${workDir}（${detail}）`,
-        8,
-      );
-    } finally {
-      setLocating(false);
-    }
-  };
 
   return (
     <Modal
@@ -120,8 +84,7 @@ export default function InstalledDetailModal({
                     size="small"
                     type="link"
                     icon={<FolderOpenOutlined />}
-                    loading={locating}
-                    onClick={openWorkDir}
+                    onClick={() => openWorkDirInFileManager(workDir)}
                   >
                     打开目录
                   </Button>
@@ -146,8 +109,7 @@ export default function InstalledDetailModal({
                 <Button
                   size="small"
                   icon={<FolderOpenOutlined />}
-                  loading={locating}
-                  onClick={openWorkDir}
+                  onClick={() => openWorkDirInFileManager(workDir)}
                 >
                   打开工作目录
                 </Button>

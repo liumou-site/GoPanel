@@ -1,10 +1,11 @@
 /**
  * 文件管理边界说明
  *
- * 文件管理默认访问站点 Web 服务（NGINX / OpenResty / Caddy）的配置目录，
- * 未检测到中间件时回退 GoPanel 自身配置目录；不能越界访问其他路径（含符号
- * 链接逃逸）。面板配置文件本身受写保护，仅能登录宿主机 shell 修改
- * （config.toml [filemanager] root 可调整边界）。
+ * 文件管理默认访问面板工作目录（安装目录）：涵盖已安装应用（data/store）、
+ * 面板托管的中间件配置（data/caddy 等）与面板自身配置；不能越界访问其他
+ * 路径（含符号链接逃逸）。系统级安装的中间件配置目录（如 /etc/caddy）可经
+ * config.toml [filemanager] root 放开。面板配置文件本身受写保护，仅能登录
+ * 宿主机 shell 修改。
  */
 import { Alert } from "antd";
 
@@ -17,11 +18,10 @@ export default function BoundaryAlert() {
       message="文件管理范围与配置文件保护"
       description={
         <>
-          默认仅能访问站点 Web 服务（NGINX / OpenResty /
-          Caddy）的配置目录，可直接查看和修改 Caddyfile、*.conf
-          等站点配置文件（路径见上方路径栏）；未检测到中间件时回退 GoPanel
-          自身配置目录，不能越界访问其他路径。如需调整范围，登录宿主机 shell
-          修改配置文件 [filemanager] root 并重启面板。面板配置文件 config.toml
+          默认仅能访问面板工作目录（安装目录，路径见上方路径栏）：涵盖已安装应用（data/store）、面板托管的中间件配置（data/caddy
+          等）与面板自身配置，不能越界访问其他路径。系统级安装的中间件配置目录（如
+          /etc/caddy）可在宿主机 shell 修改配置文件 [filemanager] root
+          放开并重启面板。面板配置文件 config.toml
           受写保护：不能经文件管理或网页端修改，仅可在宿主机 shell
           中编辑（主机终端白名单等安全参数都在其中）。
         </>

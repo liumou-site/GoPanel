@@ -1,5 +1,7 @@
 /** 已安装应用卡片：图标 + 运行状态 + 版本/端口标签 + 已安装时长 + 电源/卸载操作 */
 import { Button, Tag, Tooltip } from "antd";
+import { FolderOpenOutlined } from "@ant-design/icons";
+import { openWorkDirInFileManager } from "./workDirJump";
 import {
   AppstoreOutlined,
   DeleteOutlined,
@@ -130,8 +132,17 @@ export default function InstalledCard({
         已安装：{formatDuration(item.installed_at)}
       </div>
       <div className="store-installed-dir">
-        <Tooltip title={item.work_dir}>
-          <span>{item.work_dir}</span>
+        <Tooltip title="在文件管理中打开该目录">
+          <span
+            className="store-installed-dir-link"
+            onClick={() =>
+              openWorkDirInFileManager(item.work_dir_abs || item.work_dir)
+            }
+          >
+            <FolderOpenOutlined />
+            {/* 绝对路径优先展示；老数据未补字段时退回相对路径 */}
+            {item.work_dir_abs || item.work_dir}
+          </span>
         </Tooltip>
       </div>
       <div className="store-installed-actions">

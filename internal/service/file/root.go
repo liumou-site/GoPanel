@@ -2,12 +2,11 @@
 //
 // 优先级（高 → 低）：
 //  1. 环境变量 GOPANEL_FILE_MANAGER_ROOT（运行期显式指定，用于隔离测试等场景）
-//  2. 配置文件 [filemanager] root（启动时经 Configure 注入）
-//  3. 站点 Web 服务配置目录（首次访问时经 DefaultRootProvider 懒解析：面板托管
-//     的 nginx / OpenResty / Caddy 中，首个运行中且可写的已安装服务的配置目录），
-//     便于直接在文件管理中查看和修改站点配置文件（Caddyfile / *.conf 等）
-//  4. 面板配置目录（config.toml 所在目录，启动时经 Configure 注入，兜底）
-//  5. 全部缺省时回退当前工作目录（单元测试形态）
+//  2. 配置文件 [filemanager] root（启动时经 Configure 注入；系统级安装的
+//     nginx / Caddy 等中间件配置目录如 /etc/caddy 可在此显式放开）
+//  3. 面板工作目录（安装目录）：涵盖已安装应用（data/store/...）、面板托管的
+//     中间件配置（data/caddy 等）与面板自身配置（config/config.toml），
+//     应用市场「跳转文件管理」依赖该边界
 //
 // 解析出的根目录是**边界**，所有请求路径都必须落在其下（见 Service.Resolve
 // 与 guard.go 的符号链接二次校验）；进程内解析一次后缓存。
@@ -30,24 +29,11 @@ var (
 	rootOnce       sync.Once
 	rootPath       string
 	configuredRoot string // 配置文件 [filemanager] root（启动时注入，可为空）
-	fallbackRoot   string // 面板配置目录兜底（启动时注入，可为空）
-	// defaultRootProvider 站点 Web 服务配置目录的懒解析函数（启动时注入）。
-	// 懒解析的原因：中间件探测依赖 Docker / systemd 状态，启动即解析会拖慢
-	// 面板启动且容器尚未拉起时会探测落空；首次访问文件管理时解析一次并缓存。
-	defaultRootProvider func() string
 )
 
 // Configure 注入配置文件来源的根目录（启动时调用一次，随后 ResetRoot 使其生效）。
-func Configure(explicit, fallback string) {
+func Configure(explicit string) {
 	configuredRoot = strings.TrimSpace(explicit)
-	fallbackRoot = strings.TrimSpace(fallback)
-	ResetRoot()
-}
-
-// SetDefaultRootProvider 注入站点 Web 服务配置目录的懒解析函数
-// （启动时调用一次；返回空串时回退面板配置目录）。
-func SetDefaultRootProvider(provider func() string) {
-	defaultRootProvider = provider
 	ResetRoot()
 }
 
@@ -73,14 +59,7 @@ func detectRoot() string {
 	if configuredRoot != `` {
 		return absOf(configuredRoot)
 	}
-	if defaultRootProvider != nil {
-		if dir := strings.TrimSpace(defaultRootProvider()); dir != `` {
-			return absOf(dir)
-		}
-	}
-	if fallbackRoot != `` {
-		return absOf(fallbackRoot)
-	}
+	// 缺省 = 面板工作目录（安装目录）：应用目录与面板托管配置都在其内
 	return absOf(`.`)
 }
 

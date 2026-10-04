@@ -243,8 +243,10 @@ export interface StoreInstalledItem {
   version: string;
   /** 下行数据：所属仓库标识 */
   repo_key: string;
-  /** 下行数据：工作目录 */
+  /** 下行数据：工作目录（相对面板工作目录） */
   work_dir: string;
+  /** 下行数据：工作目录绝对路径（由后端换算） */
+  work_dir_abs: string;
   /** 下行数据：.env 文件路径 */
   env_file: string;
   /** 下行数据：变量列表（文本） */

@@ -183,6 +183,23 @@
   white-space: nowrap;
 }
 
+.store-installed-dir-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--accent);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.store-installed-dir-link:hover {
+  text-decoration: underline;
+}
+
 .store-installed-actions {
   margin-top: 12px;
   padding-top: 10px;
