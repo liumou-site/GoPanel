@@ -252,7 +252,7 @@ docker_env() {
 		-e GOMODCACHE="$GOMODCACHE" \
 		-e GOTMPDIR="$GO_TMP_DIR" \
 		-e GOPROXY="${GOPROXY:-${GOPROXY_MIRROR:-https://goproxy.cn,direct}}" \
-		-e GOSUMDB="${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.google.cn}}" \
+		-e GOSUMDB="${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}}" \
 		-e GOTOOLCHAIN=local \
 		-e GOTELEMETRY=off \
 		-e GOFLAGS="${GOFLAGS:-}" \
