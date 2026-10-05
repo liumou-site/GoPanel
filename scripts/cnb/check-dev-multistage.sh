@@ -494,6 +494,99 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "gvt-hook-check.sh 缺工具链时可能静默跳过 —— 门禁会变成假绿"
 	fi
+	# ⑤.7 检查工具必须真的装上（ISSUE #29）：
+	#    golangci_lint / goimports / gosec / govulncheck 在 .gvt 配置里是启用的，
+	#    但 gvt 找不到二进制时**静默跳过**并打印「跳过：xx 未安装」——
+	#    于是 18 项检查「全部通过」里有 4 项根本没跑。这条断言钉住
+	#    「跑检查前先把工具装上」，防止有人把这段优化掉，静默退回假绿。
+	GVT_TOOLS=scripts/cnb/gvt-tools.sh
+	if [ -f "$GVT_TOOLS" ]; then
+		ok "存在检查工具安装脚本 $GVT_TOOLS（ISSUE #29）"
+	else
+		bad "缺少 $GVT_TOOLS —— gvt 的 4 项工具检查会退回「未安装即跳过」的假绿"
+	fi
+	if [ -f "$GVT_TOOLS" ]; then
+		# 四个工具的 go install 目标包路径；写错包名会得到费解的
+		# 「不是 main package」报错，所以在这里钉住模块路径（含 v2 后缀）。
+		for pat in 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint@' \
+			'golang.org/x/tools/cmd/goimports@' \
+			'github.com/securego/gosec/v2/cmd/gosec@' \
+			'golang.org/x/vuln/cmd/govulncheck@'; do
+			if grep -qF -- "$pat" "$GVT_TOOLS"; then
+				ok "gvt-tools.sh 覆盖工具包：$pat"
+			else
+				bad "gvt-tools.sh 缺少工具包：$pat —— 对应的检查会被跳过（ISSUE #29）"
+			fi
+		done
+		# 版本必须钉死，不能 @latest：镜像要可复现，且构建节点未必通外网。
+		if grep -v '^[[:space:]]*#' "$GVT_TOOLS" | grep -q '@latest'; then
+			bad "gvt-tools.sh 用 @latest 装工具 —— 版本不可复现（今天是绿的，明天未必）"
+		else
+			ok "gvt-tools.sh 工具版本钉死（不跟 @latest）"
+		fi
+		# 静态二进制：同一份文件要被 golang / node 两种 alpine 容器共用
+		if grep -qF 'CGO_ENABLED=0 go install' "$GVT_TOOLS"; then
+			ok "gvt-tools.sh 用 CGO_ENABLED=0 装（静态二进制，两种容器共用）"
+		else
+			bad "gvt-tools.sh 未强制 CGO_ENABLED=0 —— 动态链接的产物换容器就起不来"
+		fi
+		# 装不上必须报错：那正是 ISSUE #29 要修的「静默降级为不检查」
+		if grep -q '缺工具会被 gvt 静默跳过' "$GVT_TOOLS"; then
+			ok "gvt-tools.sh 装不上时明确报错（不静默降级为不检查）"
+		else
+			bad "gvt-tools.sh 装不上可能静默放过 —— 门禁又变成假绿（ISSUE #29）"
+		fi
+	fi
+	# 调用侧：gvt-hook-check.sh 必须在跑 `gvt hook` 之前调用它
+	if [ -f "$GVT_CHECK" ]; then
+		if grep -qF 'scripts/cnb/gvt-tools.sh' "$GVT_CHECK"; then
+			ok "gvt-hook-check.sh 在跑检查前安装检查工具（ISSUE #29）"
+		else
+			bad "gvt-hook-check.sh 未调用 gvt-tools.sh —— 工具没人装，4 项检查继续被跳过"
+		fi
+		# gvt 与工具必须同目录：分叉则工具落在 PATH 外，四项又退回跳过
+		if grep -qF 'GVT_TOOL_DIR' "$GVT_CHECK"; then
+			ok "gvt-hook-check.sh 用统一的 GVT_TOOL_DIR（gvt 与工具同目录、同 PATH）"
+		else
+			bad "gvt-hook-check.sh 没有统一的工具目录 —— PATH 对不上就会有工具却用不上"
+		fi
+		if grep -qF -- '-e PATH="$GVT_TOOL_DIR:' "$GVT_CHECK"; then
+			ok "gvt-hook-check.sh 把工具目录注入容器 PATH（容器内也找得到工具）"
+		else
+			bad "gvt-hook-check.sh 未把工具目录注入容器 PATH —— 容器里装了也用不上"
+		fi
+	fi
+	# ⑥.5 golangci-lint 配置必须是 v2 格式（ISSUE #29）：
+	#    CI 装的是 v2（脚本里钉的版本），v2 缺 `version: "2"` 时直接
+	#    `unsupported version of the configuration` 判红 —— 「工具装上了、
+	#    配置不认」，比工具没装更难定位（后者至少会打印一句「已跳过」）。
+	if [ -f .golangci.yml ]; then
+		if grep -qE '^version:[[:space:]]*"?2"?' .golangci.yml; then
+			ok ".golangci.yml 声明 version: \"2\"（golangci-lint v2 强制字段）"
+		else
+			bad ".golangci.yml 缺 version: \"2\" —— v2 会以「不支持的配置版本」判红（ISSUE #29）"
+		fi
+		# v2 把这两处改了名，旧的 v1 写法在 v2 里是未知字段（配置校验直接失败）
+		if grep -qE '^[[:space:]]*linters-settings:' .golangci.yml; then
+			bad ".golangci.yml 仍用 v1 的 linters-settings —— v2 要写成 linters.settings"
+		else
+			ok ".golangci.yml 未用已废弃的 v1 顶层 linters-settings"
+		fi
+		if grep -qE '^[[:space:]]*exclude-rules:' .golangci.yml; then
+			bad ".golangci.yml 仍用 v1 的 issues.exclude-rules —— v2 要写成 linters.exclusions.rules"
+		else
+			ok ".golangci.yml 未用已废弃的 v1 issues.exclude-rules"
+		fi
+		# 反向红线：v2 的 depguard 规则格式与 v1 一致，但顶层若被错改成
+		# `linters.depguard`（v2 正式名是 linters.settings.depguard）就失效了。
+		if grep -qE '^[[:space:]]*settings:[[:space:]]*$' .golangci.yml && grep -qE '^[[:space:]]*depguard:' .golangci.yml; then
+			ok ".golangci.yml 的 depguard 规则挂在 linters.settings 下（v2 形态）"
+		else
+			bad ".golangci.yml 的 depguard 规则位置不对 —— v2 下会被忽略，反向依赖门禁静默失效"
+		fi
+	else
+		bad "缺少 .golangci.yml —— golangci_lint 检查会用默认集跑，funlen/depguard 口径全丢"
+	fi
 	# ⑦ 不得退回「shell 逐项重放」：TOML 解析器 + 逐项 grep 的实现痕迹应已消失
 	if grep -qF 'toml_lookup' "$GVT_CHECK" || grep -qF 'gvt_enabled' "$GVT_CHECK"; then
 		bad "gvt-hook-check.sh 仍在 shell 里解析 .gvt 配置并逐项执行 —— 应交给 gvt 本体（-m）"
@@ -671,7 +764,7 @@ for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
-	scripts/cnb/gvt-hook-check.sh; do
+	scripts/cnb/gvt-hook-check.sh scripts/cnb/gvt-tools.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then

@@ -300,6 +300,11 @@
 #       原因见 scripts/cnb/gvt-hook-check.sh 头部 —— 后端 dir="." 时 gvt
 #       派生的模块名是**检出目录名**（CI 里叫 workspace），文件名不匹配会
 #       静默解析失败，极难定位。
+#     · **检查工具也由脚本自带**（ISSUE #29）：golangci_lint / goimports /
+#       gosec / govulncheck 在 .gvt 配置里是启用的，但 gvt 找不到二进制会
+#       **静默跳过**并打印「跳过：xx 未安装」—— 开关开着却不检查，比红更难
+#       发现。故跑检查前先由 scripts/cnb/gvt-tools.sh 把它们装上（镜像自带
+#       优先，`go install` 兜底，版本钉死在脚本里），与 gvt 同目录、同 PATH。
 #
 #  ── 上一版（PR #15）为什么被换掉 ────────────────────────────
 #   上一版把 .gvt 配置读进 shell、用 grep/go **逐项重放**了一遍检查。
@@ -326,6 +331,7 @@
 #     （${TMPDIR:-/tmp}/gvt-hook-cache）：后端模块 dir="."，`-m` 会走遍全仓
 #     且只认 gvt 硬编码的跳过目录（不读 .gitignore），缓存落在仓内会被
 #     当成源码扫描 —— gofmt / 行数 / TODO 检查必红（本地已实测复现）。
+#     gvt 本体与各检查工具共用该目录下的 tools/（同一个 PATH 出口）。
 #
 #  ── 计时 ────────────────────────────────────────────────────
 #  包一层 scripts/cnb/stage-time.sh：规范检查整体耗时在构建页面上直接可读，
