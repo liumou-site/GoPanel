@@ -417,13 +417,17 @@ else
 	ok "build-binaries.sh 的 go mod download 未带 -mod（Go 1.26 兼容）"
 fi
 
-# ---- C.2.1 gvt 规范检查线门禁（2026-10-05，ISSUE #14）----
-#  诉求：push 要触发**独立的**规范检查，口径照 .gvt 钩子配置，且不影响构建发布。
-#  这一节钉住三件事，防的都是「看起来还在、其实已经失效」的静默退化：
+# ---- C.2.1 gvt 规范检查线门禁（2026-10-05，ISSUE #14；当日订正为直接调 gvt）----
+#  诉求：「push 触发独立的规范检查……不要影响构建发布，作为平行任务实现」
+#        + 订正：「要直接调用 gvt 且使用 -m 语义，如果前端变更就检查前端，
+#                 如果后端变动就检查后端」。
+#  这一节钉住四件事，防的都是「看起来还在、其实已经失效」的静默退化：
 #    · 平行性：gvt-hook 必须是 dev.yml 里**并列的一条流水线**，
 #      而不是被塞回 ①/② 的 stages（塞回去 = 一红就 skipped，正是诉求要避免的）；
-#    · 口径同源：检查项必须由脚本读 .gvt 配置，不允许在 YAML/脚本里硬编码阈值
-#      （硬编码就会与 .gvt 漂移，本地过、CI 红，或反过来）；
+#    · 直接调 gvt：必须真的执行 `gvt hook -m`，且 gvt 由 go install 获得；
+#      不得退回「把 .gvt 配置读进 shell 逐项重放」那种 CI 里养第二套口径的做法；
+#    · 模块标识稳定：后端必须是 `-m backend`（配置文件须叫 backend.toml），
+#      不得依赖随检出目录名漂移的模块名（曾实测：CI 里叫 workspace，静默解析失败）；
 #    · 不阻断交付：这条线的判红不得影响 ①② 的状态（由平台并行语义保证，
 #      这里断言「没有把它写进 ①② 的 stages」）。
 GVT_CHECK=scripts/cnb/gvt-hook-check.sh
@@ -433,43 +437,59 @@ else
 	bad "缺少 $GVT_CHECK —— push 线的规范检查失去实现（ISSUE #14 回归）"
 fi
 if [ -f "$GVT_CHECK" ]; then
-	# 检查项必须从 .gvt 配置读取，而不是写死
-	for pat in '.gvt/hook.toml' '.gvt/hook/backend/GoPanel.toml' 		'.gvt/hook/frontend/frontend-management.toml' 'gvt_enabled' 'changed_files'; do
+	# ① 必须直接调用 gvt 本体的 `-m`（订正诉求的落点）
+	if grep -qF "'\$GVT_BIN' hook -m" "$GVT_CHECK" || grep -qF 'hook -m' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 直接调用 gvt 的 \`hook -m\`（订正诉求：-m 语义）"
+	else
+		bad "gvt-hook-check.sh 没有调用 \`gvt hook -m\` —— 退回逐项重放就不是「直接调用 gvt」了"
+	fi
+	# ② gvt 必须由 go install 获得（版本来自 .gvt 配置，不硬编码）
+	for pat in 'go install' 'gvt_version' 'GVT_MODULE_VERSION' 'cnb.cool/liumou_site/gvt/cmd/gvt'; do
 		if grep -qF -- "$pat" "$GVT_CHECK"; then
-			ok "gvt-hook-check.sh 依赖 $pat"
+			ok "gvt-hook-check.sh 依赖 $pat（gvt 由 go install 获得，版本取自 .gvt 配置）"
 		else
-			bad "gvt-hook-check.sh 缺少 $pat —— 检查口径会与 .gvt 配置脱钩"
+			bad "gvt-hook-check.sh 缺少 $pat —— gvt 的取得方式或版本来源不明确"
 		fi
 	done
-	# 范围必须是「本次改动文件」，不得退回全仓（全仓 = 存量代码天天空判红）。
-	# ⚠️ 判定口径：允许 `git ls-files` 作为**拿不到构建基线时的最后兜底**
-	#    （首次构建 / 单提交仓库），但必须与 `git diff` 同行（即退化路径）；
-	#    独立的枚举循环才是「退回全仓」的形态，那种用法一概判红。
-	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep 'git ls-files' | grep -qv 'git diff'; then
-		bad "gvt-hook-check.sh 把 git ls-files 用作独立的范围枚举 —— 会把存量代码判红（gvt 本地只看暂存文件）"
+	# ③ 后端标识必须用稳定写法 `backend`，且后端配置文件名必须是 backend.toml。
+	#    ⚠️ 这是实测踩过的坑：后端 dir="." 时 gvt 派生的模块名是检出目录基名
+	#    （CI=workspace、本地=仓库名），文件名不匹配则 ResolveModuleTOMLPath
+	#    直接报错，gvt 只打一行「检查失败」并 exit 1，看不出是模块没找到。
+	if grep -qF 'BACKEND_ID="backend"' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 后端标识用稳定的 \`backend\`（不随检出目录名漂移）"
 	else
-		ok "gvt-hook-check.sh 的范围来自 git diff（git ls-files 仅作拿不到基线时的退化兜底）"
+		bad "gvt-hook-check.sh 后端标识不是 \`backend\` —— 会随检出目录名漂移，CI 静默失败"
 	fi
-	# 键的 **section 归属** 必须在（曾经踩过：只看键名、不看它属于哪个 [section]，
-	# 于是顶层 `enabled = true`（模块总开关）被当成了 [go_vet] 的 enabled，
-	# 同时把 [go_vet] 的也算在它头上 —— 全部检查项被误判为「未启用」，门禁假绿）。
-	if grep -qF 'sec == sec_want' "$GVT_CHECK"; then
-		ok "gvt-hook-check.sh 的 TOML 读取带 section 归属判定（顶层 enabled 不会串到 [go_vet]）"
+	if [ -f .gvt/hook/backend/backend.toml ]; then
+		ok "后端钩子配置名为 backend.toml（命中 gvt 内置模块分支，标识恒为 backend）"
 	else
-		bad "gvt-hook-check.sh 的 TOML 读取缺少 section 归属判定 —— 同名键会互相串，检查项会被误判未启用（假绿）"
+		bad "缺少 .gvt/hook/backend/backend.toml —— \`-m backend\` 解析不到（gvt 会静默失败）"
 	fi
-	# 本仓库门禁跑在多种 awk 上：不得依赖区间量词 {n,m}（实测部分 awk 不认，
-	# 正则会静默永不匹配 —— 比报错更难查）。
-	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '/[^/]*\{[0-9]+,[0-9]*\}'; then
-		bad "gvt-hook-check.sh 的正则用了区间量词 {n,m} —— 部分 awk 不支持会静默不匹配"
+	# ④ 前端标识必须用目录路径 frontend/management（同样与检出目录名无关）
+	if grep -qF 'FRONTEND_ID="frontend/management"' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 前端标识用目录路径 frontend/management"
 	else
-		ok "gvt-hook-check.sh 的正则未用区间量词（跨 awk 实现安全）"
+		bad "gvt-hook-check.sh 前端标识不是目录路径 —— 可能随文件名漂移"
 	fi
-	# 不许静默跳过：缺工具链必须明确报错
-	if grep -q '本门禁\*\*不装工具\*\*，也不静默跳过' "$GVT_CHECK"; then
+	# ⑤ 缓存必须落在仓库之外：后端模块 dir="."，`-m` 会 filepath.Walk 全仓，
+	#    且只认 gvt 硬编码的跳过目录（不读 .gitignore）—— 缓存在仓内会被当源码扫。
+	#    只看**非注释行**：注释里提到 .build-cache 是在解释「为什么不能用它」。
+	if grep -qF 'GVT_HOOK_CACHE_BASE' "$GVT_CHECK" && 		! grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF '.build-cache'; then
+		ok "gvt-hook-check.sh 的缓存落在仓库之外（避免 -m 全仓扫描把 module cache 当源码）"
+	else
+		bad "gvt-hook-check.sh 可能把缓存放在仓内 —— gofmt/行数/TODO 检查会扫到依赖源码，必红"
+	fi
+	# ⑥ 不许静默跳过：缺工具链必须明确报错
+	if grep -q '不静默跳过' "$GVT_CHECK"; then
 		ok "gvt-hook-check.sh 缺工具链时明确报错（不静默假绿）"
 	else
 		bad "gvt-hook-check.sh 缺工具链时可能静默跳过 —— 门禁会变成假绿"
+	fi
+	# ⑦ 不得退回「shell 逐项重放」：TOML 解析器 + 逐项 grep 的实现痕迹应已消失
+	if grep -qF 'toml_lookup' "$GVT_CHECK" || grep -qF 'gvt_enabled' "$GVT_CHECK"; then
+		bad "gvt-hook-check.sh 仍在 shell 里解析 .gvt 配置并逐项执行 —— 应交给 gvt 本体（-m）"
+	else
+		ok "gvt-hook-check.sh 不再在 shell 里复写门禁（检查交回 gvt 本体）"
 	fi
 fi
 # stage 片段必须在 dev-produce.yml 定义，并挂 .paths-gvt-hook
