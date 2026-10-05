@@ -11,6 +11,8 @@
 //	GET  /manager/docker/image_detail     镜像详情
 //	POST /manager/docker/image_import     导入镜像归档
 //	POST /manager/docker/image_remove     删除镜像
+//	GET  /manager/docker/image_update_check 镜像更新检测（本地与远端摘要对比）
+//	POST /manager/docker/image_update     拉取镜像更新（后台任务）
 //	GET  /manager/docker/networks         网络列表
 //	GET  /manager/docker/volumes          卷列表
 //	GET  /manager/docker/infra_clean      网络 / 卷清理候选（kind=network|volume）
@@ -51,6 +53,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`image_detail`, h.ImageDetail)
 	g.POST(`image_import`, h.ImageImport)
 	g.POST(`image_remove`, h.ImageRemove)
+	g.GET(`image_update_check`, h.ImageUpdateCheck)
+	g.POST(`image_update`, h.ImageUpdate)
 	g.GET(`image_clean`, h.ImageClean)
 	g.POST(`image_clean`, h.ImageCleanSubmit)
 	g.GET(`networks`, h.Networks)

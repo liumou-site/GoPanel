@@ -66,6 +66,8 @@ const (
 	OperateRenew = `renew`
 	// OperateComposeUpdate 编排更新（强制拉取镜像 + 重建容器）
 	OperateComposeUpdate = `compose_update`
+	// OperateImageUpdate 镜像更新（拉取远程最新镜像）
+	OperateImageUpdate = `image_update`
 )
 
 // ValidStatus 校验状态筛选取值

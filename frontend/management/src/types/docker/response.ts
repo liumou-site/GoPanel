@@ -26,6 +26,22 @@ export interface DockerImageItem {
   created: number;
 }
 
+/** 镜像更新检测结果（本地与远端 manifest 摘要对比） */
+export interface DockerImageUpdateCheck {
+  /** 下行数据：镜像ID */
+  id: string;
+  /** 下行数据：检测引用（本地首个有效标签，无标签为空） */
+  ref: string;
+  /** 下行数据：远端摘要与本地不一致（可更新） */
+  has_update: boolean;
+  /** 下行数据：本地 manifest 摘要（sha256:…） */
+  local_digest: string;
+  /** 下行数据：远端 manifest 摘要（sha256:…） */
+  remote_digest: string;
+  /** 下行数据：无法检测 / 检测失败原因（检测成功时为空） */
+  reason: string;
+}
+
 /** 可清理镜像候选 */
 export interface DockerImageCleanItem {
   /** 下行数据：镜像ID */

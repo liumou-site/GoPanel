@@ -1,16 +1,60 @@
 /** Docker 镜像表格列定义（自 ImagesTab.tsx 拆分） */
-import { Button, Popconfirm, Tooltip } from "antd";
+import { Button, Popconfirm, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import type { DockerImageItem } from "@/types/docker/response";
+import type {
+  DockerImageItem,
+  DockerImageUpdateCheck,
+} from "@/types/docker/response";
 import { formatDateTime } from "@/utils/format";
 import { formatBytes } from "./detailShared";
+
+/** 摘要缩写（sha256:… 取前 12 位） */
+function shortDigest(digest: string | undefined): string {
+  if (!digest) return "-";
+  return digest.replace(/^sha256:/, "").slice(0, 12);
+}
+
+/** 更新状态标签：未检测 / 已是最新 / 可更新 / 检测失败 */
+function UpdateStatusCell({ check }: { check?: DockerImageUpdateCheck }) {
+  if (!check) {
+    return (
+      <Tooltip title="点击工具栏「检查更新」与远端仓库对比">
+        <span style={{ color: "var(--text-3, #999)" }}>未检测</span>
+      </Tooltip>
+    );
+  }
+  if (check.reason) {
+    return (
+      <Tooltip title={check.reason}>
+        <Tag color="default">检测失败</Tag>
+      </Tooltip>
+    );
+  }
+  if (check.has_update) {
+    return (
+      <Tooltip
+        title={`远端有新版本：本地 ${shortDigest(check.local_digest)} → 远端 ${shortDigest(check.remote_digest)}`}
+      >
+        <Tag color="orange">可更新</Tag>
+      </Tooltip>
+    );
+  }
+  return (
+    <Tooltip title={`与远端一致（${shortDigest(check.local_digest)}）`}>
+      <Tag color="green">已是最新</Tag>
+    </Tooltip>
+  );
+}
 
 /** Docker 镜像表格列（点击标签查看镜像详情，ISSUE #11） */
 export function ImagesColumns(opts: {
   onView: (r: DockerImageItem) => void;
   onRemove: (id: string) => void;
+  onUpdate: (r: DockerImageItem) => void;
+  /** 更新检测结果（镜像 ID → 检测条目，未检测时缺省） */
+  updates?: Record<string, DockerImageUpdateCheck>;
 }): ColumnsType<DockerImageItem> {
-  const { onView, onRemove } = opts;
+  const { onView, onRemove, onUpdate, updates } = opts;
   return [
     {
       title: "标签",
@@ -54,14 +98,38 @@ export function ImagesColumns(opts: {
       render: (v: number) => formatDateTime(v * 1000),
     },
     {
+      title: "更新",
+      key: "update",
+      width: 96,
+      render: (_, r) => <UpdateStatusCell check={updates?.[r.id]} />,
+    },
+    {
       title: "操作",
       key: "actions",
+      width: 150,
       render: (_, r) => (
-        <Popconfirm title="确认删除该镜像？" onConfirm={() => onRemove(r.id)}>
-          <Button size="small" danger>
-            删除
-          </Button>
-        </Popconfirm>
+        <>
+          <Tooltip
+            title={
+              r.tags?.length
+                ? "拉取远程最新版本（后台任务，逐层进度实时展示）"
+                : "无标签镜像无法从仓库拉取"
+            }
+          >
+            <Button
+              size="small"
+              disabled={!r.tags?.length}
+              onClick={() => onUpdate(r)}
+            >
+              更新
+            </Button>
+          </Tooltip>
+          <Popconfirm title="确认删除该镜像？" onConfirm={() => onRemove(r.id)}>
+            <Button size="small" danger style={{ marginLeft: 8 }}>
+              删除
+            </Button>
+          </Popconfirm>
+        </>
       ),
     },
   ];

@@ -19,7 +19,7 @@ import { reportError } from "@/utils/error";
 import CopyButton from "@/components/CopyButton";
 import DockerLogViewer from "./DockerLogViewer";
 import ComposeEnvTab from "./ComposeEnvTab";
-import ComposeUpdateModal from "./ComposeUpdateModal";
+import TaskProgressModal from "./TaskProgressModal";
 
 const textareaStyle: CSSProperties = {
   fontFamily: "Menlo, Consolas, 'Courier New', monospace",
@@ -168,9 +168,9 @@ export default function ComposeEditor({ project }: Props) {
           },
         ]}
       />
-      <ComposeUpdateModal
+      <TaskProgressModal
         taskId={updateTaskId}
-        project={project}
+        title={`更新编排：${project}`}
         onClose={() => setUpdateTaskId(null)}
       />
     </div>

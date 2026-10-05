@@ -1,7 +1,7 @@
 /**
- * 编排更新进度弹窗（参考 1Panel 的任务进度弹窗）：
- * 勾选「强制拉取新镜像」保存编排后，更新任务在后台执行，此弹窗轮询任务
- * 详情展示逐镜像 / 逐层的实时拉取进度与重建容器输出。关闭弹窗不影响任务，
+ * 后台任务进度弹窗（参考 1Panel 的任务进度弹窗）：
+ * Docker 域各类后台任务（编排更新 / 镜像拉取更新等）通用——任务在后台执行，
+ * 此弹窗轮询任务详情展示步骤、进度与实时日志。关闭弹窗不影响任务，
  * 可随时在「任务中心」打开同一任务继续查看实时进度。
  */
 import { useEffect, useRef, useState } from "react";
@@ -13,8 +13,8 @@ import "./docker.css";
 interface Props {
   /** 后台任务 ID（null 表示弹窗关闭） */
   taskId: string | null;
-  /** 编排项目名（弹窗标题展示） */
-  project: string;
+  /** 弹窗标题（如「更新编排：demo」「更新镜像：nginx:1.27」） */
+  title: string;
   onClose: () => void;
 }
 
@@ -26,11 +26,7 @@ const STATUS_META: Record<string, { color: string; text: string }> = {
   canceled: { color: "default", text: "已取消" },
 };
 
-export default function ComposeUpdateModal({
-  taskId,
-  project,
-  onClose,
-}: Props) {
+export default function TaskProgressModal({ taskId, title, onClose }: Props) {
   const [task, setTask] = useState<TaskItem | null>(null);
   const logsRef = useRef<HTMLPreElement | null>(null);
 
@@ -73,7 +69,7 @@ export default function ComposeUpdateModal({
 
   return (
     <Modal
-      title={`更新编排：${project}`}
+      title={title}
       open={Boolean(taskId)}
       onCancel={onClose}
       width={760}

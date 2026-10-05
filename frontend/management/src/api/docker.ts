@@ -19,6 +19,7 @@ import type {
   DockerDaemonRestartResult,
   DockerImageImportResult,
   DockerImageItem,
+  DockerImageUpdateCheck,
   DockerNetworkItem,
   DockerSystemInfo,
   DockerTerminalTicket,
@@ -180,6 +181,25 @@ export function importDockerImage(file: File) {
 export function removeDockerImage(id: string) {
   return request<void>({
     url: "/manager/docker/image_remove",
+    method: "POST",
+    params: { id },
+  });
+}
+
+/** 镜像更新检测（id 缺省时检测全部带标签镜像；远端逐镜像查询给足超时） */
+export function checkDockerImageUpdates(id?: string) {
+  return request<DockerImageUpdateCheck[]>({
+    url: "/manager/docker/image_update_check",
+    method: "GET",
+    params: id ? { id } : undefined,
+    timeout: 90000,
+  });
+}
+
+/** 拉取镜像更新（创建后台任务，返回 task_id 供弹窗 / 任务中心轮询） */
+export function updateDockerImage(id: string) {
+  return request<{ task_id: string }>({
+    url: "/manager/docker/image_update",
     method: "POST",
     params: { id },
   });

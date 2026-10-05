@@ -1,4 +1,4 @@
-/** Docker 镜像标签页：列表筛选 + 上传导入 + 清理 + 删除 + 详情 */
+/** Docker 镜像标签页：列表筛选 + 上传导入 + 清理 + 删除 + 更新检测/拉取 + 详情 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Space, Table, message } from "antd";
@@ -7,18 +7,25 @@ import {
   ClearOutlined,
   ReloadOutlined,
   SearchOutlined,
+  SyncOutlined,
 } from "@ant-design/icons";
 import {
+  checkDockerImageUpdates,
   getDockerImageDetail,
   getDockerImages,
   removeDockerImage,
+  updateDockerImage,
 } from "@/api/docker";
 import type { DockerImageDetail } from "@/types/docker/detail";
-import type { DockerImageItem } from "@/types/docker/response";
+import type {
+  DockerImageItem,
+  DockerImageUpdateCheck,
+} from "@/types/docker/response";
 import { ImagesColumns } from "./ImagesColumns";
 import ImageDetailDrawer from "./ImageDetailDrawer";
 import CleanImagesModal from "./CleanImagesModal";
 import UploadImageModal from "./UploadImageModal";
+import TaskProgressModal from "./TaskProgressModal";
 import "./docker.css";
 
 export default function ImagesTab() {
@@ -27,6 +34,13 @@ export default function ImagesTab() {
   const [name, setName] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
+  // 更新检测结果（镜像 ID → 检测条目）与正在进行的拉取任务
+  const [updates, setUpdates] = useState<
+    Record<string, DockerImageUpdateCheck>
+  >({});
+  const [checking, setChecking] = useState(false);
+  const [updateTaskId, setUpdateTaskId] = useState<string | null>(null);
+  const [updateTitle, setUpdateTitle] = useState("");
   // 镜像详情抽屉（ISSUE #11）：点击标签按需 inspect 单个镜像
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<DockerImageDetail | null>(null);
@@ -61,6 +75,48 @@ export default function ImagesTab() {
     }
   };
 
+  /** 与远端仓库对比全部带标签镜像的摘要（单个失败不阻断，原因落在条目里） */
+  const checkUpdates = async () => {
+    setChecking(true);
+    try {
+      const results = await checkDockerImageUpdates();
+      setUpdates(Object.fromEntries(results.map((r) => [r.id, r])));
+      const outdated = results.filter((r) => r.has_update).length;
+      const failed = results.filter((r) => r.reason).length;
+      if (outdated > 0) {
+        message.warning(
+          `检测完成：${outdated} 个镜像可更新` +
+            (failed > 0 ? `，${failed} 个检测失败` : ""),
+        );
+      } else {
+        message.success(
+          "所有镜像均已是最新" + (failed > 0 ? `（${failed} 个检测失败）` : ""),
+        );
+      }
+    } catch (err) {
+      message.error(reportError(err, "检查更新失败"));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  /** 拉取镜像更新：创建后台任务并弹窗展示逐层进度 */
+  const startUpdate = async (r: DockerImageItem) => {
+    try {
+      const { task_id } = await updateDockerImage(r.id);
+      // 旧的检测结果已失效（拉取后镜像可能已是最新），移除待任务完成后重查
+      setUpdates((prev) => {
+        const next = { ...prev };
+        delete next[r.id];
+        return next;
+      });
+      setUpdateTitle(`更新镜像：${r.tags?.[0] || r.id}`);
+      setUpdateTaskId(task_id);
+    } catch (err) {
+      message.error(reportError(err, "创建镜像更新任务失败"));
+    }
+  };
+
   /** 打开镜像详情抽屉（失败时关闭并提示原因） */
   const showDetail = async (r: DockerImageItem) => {
     setDetailOpen(true);
@@ -77,7 +133,12 @@ export default function ImagesTab() {
     }
   };
 
-  const columns = ImagesColumns({ onView: showDetail, onRemove: removeImage });
+  const columns = ImagesColumns({
+    onView: showDetail,
+    onRemove: removeImage,
+    onUpdate: startUpdate,
+    updates,
+  });
 
   return (
     <div>
@@ -97,6 +158,13 @@ export default function ImagesTab() {
           onClick={() => setImportOpen(true)}
         >
           上传镜像
+        </Button>
+        <Button
+          icon={<SyncOutlined />}
+          loading={checking}
+          onClick={checkUpdates}
+        >
+          检查更新
         </Button>
         <Button
           danger
@@ -134,6 +202,14 @@ export default function ImagesTab() {
         open={cleanOpen}
         onCancel={() => setCleanOpen(false)}
         onDone={() => load()}
+      />
+      <TaskProgressModal
+        taskId={updateTaskId}
+        title={updateTitle}
+        onClose={() => {
+          setUpdateTaskId(null);
+          load(); // 拉取完成后镜像 ID / 创建时间可能已变化
+        }}
       />
     </div>
   );
