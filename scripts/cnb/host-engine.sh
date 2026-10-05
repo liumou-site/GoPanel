@@ -41,6 +41,12 @@
 #        _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
 #        "$@" run --rm --entrypoint= "$IMG" sh -c '...'
 #      （`set --` 只影响当前层，包成函数带不出来 —— 见 sourced-guard.sh 说明）
+#    ⚠️ **反向的坑（ISSUE #38 实测）**：也不要包成 `engine() { set -- ...; "$@"; }`。
+#       `set --` 在函数内改的是**该函数自己的**位置参数，会把调用方传进来的
+#       `run --rm -v ...` 整批覆盖 —— 于是实际执行的是**裸引擎**：docker 打一屏
+#       usage、返回 0，调用方判「✅ 通过」，检查一项没跑却全绿。
+#       需要复用就包**子 shell**（`( set -- $GATE_ENGINE_SET; "$@" run ... )`），
+#       绝不能包普通函数。
 #
 #  可选环境变量：
 #    GATE_ENGINE             显式指定引擎（跳过自动探测；指定即「我确认它能用」，

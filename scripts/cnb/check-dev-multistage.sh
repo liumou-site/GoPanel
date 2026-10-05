@@ -377,6 +377,34 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		ok "gvt-hook-check.sh 不再在 shell 里复写门禁（检查交回 gvt 本体）"
 	fi
+	# ⑧ 引擎调用必须**真的把应用参数传下去**（行为断言，不是 grep 文本）
+	#    ISSUE #38 回归现场：把 `set -- $GATE_ENGINE_SET; "$@"` 包进函数后，
+	#    `set --` 会覆盖掉调用方参数 → 实际执行的是**裸 `docker`**，
+	#    docker 打一屏 usage 且返回 0 → 脚本判「✅ 通过」。
+	#    症状：gvt 规范检查 stage 从 62s 掉到 311ms、日志里两屏 docker --help，
+	#    而构建整体仍显示 success —— 典型的**假绿**，普通过文本断言看不见。
+	#    做法：抽出 run_module 定义，换上假引擎（echo）与假 log，喂一个探针参数，
+	#    实跑一遍，断言探针参数确实出现在实参里（缺失 = 被 `set --` 吃掉 = 判红）。
+	if _gvt_body="$(sed -n '/^run_module()/,/^}/p' "$GVT_CHECK")" && [ -n "$_gvt_body" ]; then
+		_gvt_probe_file="$(mktemp)"
+		{
+			printf '%s\n' \
+				'GATE_ENGINE_SET="/usr/bin/echo"' \
+				'log() { :; }' \
+				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-probe'
+			printf '%s\n' "$_gvt_body"
+			printf '%s\n' 'run_module backend PROBE_IMAGE_9377'
+		} >"$_gvt_probe_file"
+		_gvt_probe_out="$(CDPATH= cd /tmp && sh "$_gvt_probe_file" 2>&1 || true)"
+		rm -f "$_gvt_probe_file"
+		if printf '%s' "$_gvt_probe_out" | grep -q 'PROBE_IMAGE_9377'; then
+			ok "gvt-hook-check.sh 的引擎调用真的把 run 参数传下去了（set -- 未吞参，ISSUE #38）"
+		else
+			bad "gvt-hook-check.sh 的引擎调用没把参数传下去 —— 实际执行的是裸引擎（docker 打 usage 并返回 0 = 假绿）"
+		fi
+	else
+		bad "check-dev-multistage.sh 找不到 gvt-hook-check.sh 的 run_module —— 无法验证引擎调用姿势"
+	fi
 fi
 
 # stage 片段必须在 dev-produce.yml 定义，并挂 .paths-gvt-hook
