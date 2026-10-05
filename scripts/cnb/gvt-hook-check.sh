@@ -75,6 +75,8 @@
 #    GVT_HOOK_CACHE_BASE    缓存根目录（默认 ${TMPDIR:-/tmp}/gvt-hook-cache）
 #                           ⚠️ 必须在**仓库之外**：后端模块 dir="."，`-m` 会走遍
 #                              全仓且不认 .gitignore —— 缓存落在仓内会被当成源码扫描
+#                           docker 模式下该目录会**整体挂进容器**（见 engines_run），
+#                           否则容器内写出的 gvt 二进制随 --rm 一起消失
 #    GVT_BIN_DIR            gvt 安装目录（默认 $GVT_HOOK_CACHE_BASE/gvt）
 #    GO_TMP_DIR / GO_CACHE_DIR / GO_PATH_DIR / GOMODCACHE_DIR
 #                           可单独覆盖（默认都在 $GVT_HOOK_CACHE_BASE 下）
@@ -250,6 +252,16 @@ GO_PATH_DIR="${GO_PATH_DIR:-$GVT_HOOK_CACHE_BASE/gopath}"
 GOMODCACHE_DIR="${GOMODCACHE_DIR:-$GO_PATH_DIR/pkg/mod}"
 export GOMODCACHE="$GOMODCACHE_DIR"
 
+# ⚠️ 缓存根不能落在仓库内 —— 两个后果都很难查：
+#   1) 语义上：后端 dir="."，`gvt hook -m` 走遍全仓且不读 .gitignore，
+#      会把 GOMODCACHE 里几万个第三方 .go 当成模块源码（gofmt / 行数 / TODO 必红）；
+#   2) 挂载上：docker 模式会把缓存根**整块** bind 进容器，而仓库自身也已
+#      `-v "$PWD:$PWD"` 挂进去 —— 两个挂载点嵌套，行为依实现而定，不该赌。
+# 这里显式拦下（用 -- 前缀比较，避免把 /tmp/x 误判成 /tmp/x-repo 的前缀）。
+case "$GVT_HOOK_CACHE_BASE/" in
+	"$ROOT_DIR"/* | "$ROOT_DIR/"*) die "缓存根必须位于仓库之外：$GVT_HOOK_CACHE_BASE（仓库根 $ROOT_DIR）" ;;
+esac
+
 CONTAINER_UID="$(id -u 2>/dev/null || echo 0)"
 CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 
@@ -302,6 +314,10 @@ engines_run() {
 		log "[dry-run][$MODE] ($_img) cd $_dir && sh -c <$_cmd>"
 		return 0
 	fi
+	# 目录必须**在宿主机侧**先建好（host 模式就地写、docker 模式挂进容器写）。
+	#  ⚠️ docker 模式下 $GVT_HOOK_CACHE_BASE 会整体挂进容器；若宿主机不存在该目录，
+	#     docker 会以 root 自动创建它，随后容器以 -u $CONTAINER_UID 写入时可能
+	#     因属主/权限不符而失败 —— 所以在这里以当前用户身份建，属主天然正确。
 	mkdir -p "$GO_TMP_DIR" "$GO_CACHE_DIR" "$GO_PATH_DIR" "$GOMODCACHE" "$GVT_BIN_DIR"
 	if [ "$MODE" = "host" ]; then
 		(
@@ -337,6 +353,7 @@ engines_run() {
 		-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
 		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
 		-v "$PWD:$PWD" \
+		-v "$GVT_HOOK_CACHE_BASE:$GVT_HOOK_CACHE_BASE" \
 		-w "$PWD/$_dir" \
 		"$_img" sh -c "$_cmd"
 }
@@ -372,10 +389,19 @@ else
 	log "安装 gvt ${GVT_VERSION} → $GVT_BIN"
 	# GOBIN 显式指定：docker 模式由 run 的 -e 注入，host 模式没有那一层，
 	# 必须在命令里自己带上（否则 go install 会落进 $GOPATH/bin，找不到产物）。
+	# 容器内**自带收尾断言**：go install 成功却把产物写到别处（GOBIN/PATH 未生效）
+	#  历史上出现过，且表现是「宿主机一句『未找到』、拿不到任何线索」。
+	#  这里在容器里就断言产物存在，失败时把 go env 一并打出来，一次定位。
 	INSTALL_CMD="set -e
 $apk_mirror_cmd
 mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMODCACHE' '$GVT_BIN_DIR'
-GOBIN='$GVT_BIN_DIR' CGO_ENABLED=0 go install '${GVT_PKG}@${GVT_MODULE_VERSION}'"
+GOBIN='$GVT_BIN_DIR' CGO_ENABLED=0 go install '${GVT_PKG}@${GVT_MODULE_VERSION}'
+if [ ! -x '${GVT_BIN_DIR}/gvt' ]; then
+	echo '[gvt-hook] ❌ 容器内 go install 后未找到产物' >&2
+	go env GOBIN GOPATH GOCACHE >&2 || true
+	ls -la '$GVT_BIN_DIR' >&2 || true
+	exit 1
+fi"
 	engines_run "$GOLANG_IMAGE" "." "$INSTALL_CMD" || die "gvt 安装失败（$GVT_PKG@$GVT_MODULE_VERSION）"
 	if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 		log "[dry-run] 跳过 gvt 存在性检查（未真装）"

@@ -479,6 +479,15 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "gvt-hook-check.sh 可能把缓存放在仓内 —— gofmt/行数/TODO 检查会扫到依赖源码，必红"
 	fi
+	# ⑤.5 缓存根必须**挂进容器**（2026-10-05 修复，构建 cnb-kkg-1k463rkgt-003）：
+	#    docker 模式只挂了 "$PWD:$PWD"，而缓存根在仓外 —— 容器内 go install 写出的
+	#    gvt 二进制随 --rm 一起消失，宿主机再检查必然「未找到」。注入 PATH（PR #24）
+	#    治不了这个病：产物压根不在宿主机上。必须显式 bind 缓存根。
+	if grep -qF -- '-v "$GVT_HOOK_CACHE_BASE:$GVT_HOOK_CACHE_BASE"' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 把缓存根挂进容器（gvt 二进制才能从容器落到宿主机）"
+	else
+		bad "gvt-hook-check.sh 未挂载缓存根 —— 容器内 go install 的产物会随 --rm 消失，必然判红"
+	fi
 	# ⑥ 不许静默跳过：缺工具链必须明确报错
 	if grep -q '不静默跳过' "$GVT_CHECK"; then
 		ok "gvt-hook-check.sh 缺工具链时明确报错（不静默假绿）"
