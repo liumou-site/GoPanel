@@ -71,7 +71,8 @@ fi
 #          Get "https://sum.golang.google.cn/lookup/golang.org/x/vuln@v1.8.0":
 #          dial tcp 180.163.151.171:443: i/o timeout
 #    golangci-lint / goimports / gosec 都装完了，只有 govulncheck 卡在校验，
-#    于是 gvt-tools.sh 汇总判红、整条 gvt-hook 流水线失败。
+#    于是检查环境装配失败、整条 gvt-hook 流水线判红。
+#    （2026-10-06 ISSUE #38 起该装配由 gvt 官方检查镜像承担，坑的性质不变。）
 #    根因是它把校验交给**另一个域名**：那个域名是国内 CDN、按网络解析到不同 IP，
 #    节点侧命中哪个 IP 全凭运气 —— Go 的校验通道成了单点，与 GOPROXY 是否可用无关。
 #

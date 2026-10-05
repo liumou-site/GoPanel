@@ -6,7 +6,7 @@
 #   - depguard：禁止新架构反向依赖与 webcore 生态
 #
 # ── 为什么是 v2 格式（ISSUE #29）──────────────────────────────
-#  CI 装的 golangci-lint 是 **v2**（scripts/cnb/gvt-tools.sh 钉的版本），
+#  CI 用的 golangci-lint 是 **v2**（由 gvt 官方检查镜像提供，版本随镜像固定），
 #  v2 要求配置里必须有 `version: "2"`，缺了直接
 #  `unsupported version of the configuration: ""` 判红 —— 即「工具装上了、
 #  配置不认」，比工具没装更难定位（后者至少会打印一句「已跳过」）。

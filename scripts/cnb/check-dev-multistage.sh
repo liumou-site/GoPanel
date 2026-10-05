@@ -60,168 +60,41 @@ else
 	bad ".cnb/checks.yml 未调用 cnb_resolve_engine"
 fi
 
-# ---- B. 门禁工具链镜像 docker/dev/Dockerfile.lint ----
+# ---- B. 门禁执行环境（ISSUE #38：直接用 gvt 官方检查镜像）----
+#  历史上这里是 docker/dev/Dockerfile.lint 自建工具链的多阶段断言（7.9~7.13）。
+#  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-backend / check-frontend），
+#  自定义工具链镜像与那套构建已删除，断言随之改为「真的在用官方镜像」。
 if [ -f docker/dev/Dockerfile.lint ]; then
-	ok "存在门禁工具链镜像 docker/dev/Dockerfile.lint（#163）"
-	grep -q 'ARG GOLANG_IMAGE=' docker/dev/Dockerfile.lint \
-		&& ok "Dockerfile.lint 走 ARG GOLANG_IMAGE（与 .images-cn.build 同源）" \
-		|| bad "Dockerfile.lint 未声明 ARG GOLANG_IMAGE（地址不可由 --build-arg 覆盖）"
-	grep -q 'go mod download' docker/dev/Dockerfile.lint \
-		&& ok "Dockerfile.lint 预取 Go 依赖（门禁零额外下载）" \
-		|| bad "Dockerfile.lint 未预取 Go 依赖（门禁每次都要重新下载）"
-	grep -q 'pnpm install' docker/dev/Dockerfile.lint \
-		&& ok "Dockerfile.lint 预装前端依赖（供 lint-frontend 复用）" \
-		|| bad "Dockerfile.lint 未预装前端依赖（门禁每次都要重新下载）"
-	# 7.9 工具链镜像不得依赖 npm（回归构建 cnb-q6s-1k2t2njd3）：
-	#   golang:*-alpine 里没有 npm，任何 `npm install -g pnpm` 都会以 exit 127 失败。
-	if grep -v '^[[:space:]]*#' docker/dev/Dockerfile.lint | grep -qE '(^|[^a-zA-Z0-9_/.-])npm[[:space:]]+install'; then
-		bad "Dockerfile.lint 可执行行依赖 npm —— 基础镜像是 golang:*-alpine，没有 npm（cnb-q6s-1k2t2njd3 红因）"
-	else
-		ok "Dockerfile.lint 可执行行不使用 npm（golang 镜像无 npm，#163 回归已修）"
-	fi
-	grep -v '^[[:space:]]*#' docker/dev/Dockerfile.lint | grep -q 'apk add' \
-		&& ok "Dockerfile.lint 用 apk 安装 pnpm（独立 alpine 阶段）" \
-		|| bad "Dockerfile.lint 未用 apk 安装 pnpm（应走独立 alpine 阶段）"
-	# 7.10 apk 不得写死包版本（回归构建 cnb-338-1k2u43apv）
-	_pkgs_pin="$(grep -v '^[[:space:]]*#' docker/dev/Dockerfile.lint |
-		grep -oE 'apk add[^;|&]*[A-Za-z0-9_.+-]+@[0-9][A-Za-z0-9_.-]*' || true)"
-	if [ -n "$_pkgs_pin" ]; then
-		bad "Dockerfile.lint 的 apk 安装写死了包版本（apk 侧版本号 = alpine 仓库版本，非 npm 版本；cnb-338 红因）：$(printf '%s' "$_pkgs_pin" | tr '\n' ' ')"
-	else
-		ok "Dockerfile.lint 的 apk 安装未写死包版本（cnb-338 回归已修）"
-	fi
-	# 7.11 pnpm 阶段必须用「自带 pnpm 包」的 alpine（回归 cnb-iog-1k2u79k4r）
-	if grep -qE '^[[:space:]]*ARG[[:space:]]+PNPM_IMAGE=' docker/dev/Dockerfile.lint; then
-		ok "Dockerfile.lint 为 pnpm 阶段单列 ARG PNPM_IMAGE（与运行时底包解耦）"
-	else
-		bad "Dockerfile.lint 未单列 ARG PNPM_IMAGE —— pnpm 阶段会跟着 ALPINE_IMAGE=3.20 走，而 3.20 没有 pnpm 包（cnb-iog-1k2u79k4r 红因）"
-	fi
-	grep -qE '^[[:space:]]*FROM[[:space:]]+\$\{PNPM_IMAGE\}[[:space:]]+AS[[:space:]]+pnpm' docker/dev/Dockerfile.lint \
-		&& ok "Dockerfile.lint 的 pnpm 阶段 FROM \${PNPM_IMAGE}" \
-		|| bad "Dockerfile.lint 的 pnpm 阶段未使用 \${PNPM_IMAGE}（应独立于 ALPINE_IMAGE）"
-	_pnpm_img="$(sed -n 's/^[[:space:]]*ARG[[:space:]]\+PNPM_IMAGE=[[:space:]]*//p' docker/dev/Dockerfile.lint | head -1)"
-	case "$_pnpm_img" in
-	*3.2[1-9]* | *3.[3-9]* | *:latest | '')
-		# alpine 3.21+ / 未钉版本：仓库里有 pnpm 包
-		ok "Dockerfile.lint 的 PNPM_IMAGE 指向含 pnpm 包的 alpine：${_pnpm_img:-<空>}"
-		;;
-	*)
-		bad "Dockerfile.lint 的 PNPM_IMAGE=$_pnpm_img —— 该 alpine 仓库没有 pnpm 包（3.20 及以下必然失败，cnb-iog-1k2u79k4r 红因）"
-		;;
-	esac
-	grep -qE '^[[:space:]]*ARG[[:space:]]+APK_COMMUNITY_MIRROR=https?://' docker/dev/Dockerfile.lint \
-		&& ok "Dockerfile.lint 的兜底 community 源是完整 URL（ARG APK_COMMUNITY_MIRROR，不做路径拼接）" \
-		|| bad "Dockerfile.lint 的兜底 community 源不是完整 URL —— 用主机名拼 /alpine/vX.Y/community 会因镜像布局不同而失效（cnb-iog-1k2u79k4r 红因之二）"
-	if grep -v '^[[:space:]]*#' docker/dev/Dockerfile.lint | grep -qE '\$\{[A-Z_]+\}/alpine/v[0-9]'; then
-		bad "Dockerfile.lint 可执行行仍在用「主机名 + /alpine/vX.Y」拼接 apk 源（变量展开会退化成空/错地址）"
-	else
-		ok "Dockerfile.lint 可执行行无「主机名 + 路径」拼接的 apk 源"
-	fi
-	# .cnb/checks.yml 必须把这两项 --build-arg 真的传下去（Dockerfile 默认值只是兜底）
-	grep -q 'build-arg "PNPM_IMAGE=' .cnb/checks.yml \
-		&& ok ".cnb/checks.yml 会传 --build-arg PNPM_IMAGE（工具链镜像 pnpm 阶段来源可控）" \
-		|| bad ".cnb/checks.yml 未传 --build-arg PNPM_IMAGE —— 只能吃 Dockerfile 默认值，排障时无法覆盖"
-	grep -q 'build-arg "APK_COMMUNITY_MIRROR=' .cnb/checks.yml \
-		&& ok ".cnb/checks.yml 会传 --build-arg APK_COMMUNITY_MIRROR（兜底源可换）" \
-		|| bad ".cnb/checks.yml 未传 --build-arg APK_COMMUNITY_MIRROR —— 兜底源写死在 Dockerfile 里，换镜像时无法覆盖"
-	if grep -v '^[[:space:]]*#' docker/dev/Dockerfile.lint | grep -q 'PNPM_MIRROR'; then
-		bad "Dockerfile.lint 仍引用已废弃的 PNPM_MIRROR（apk 源由 ALPINE_MIRROR + APK_COMMUNITY_MIRROR 决定）"
-	else
-		ok "Dockerfile.lint 无废弃 PNPM_MIRROR 残留"
-	fi
-	if grep -q 'build-arg "PNPM_MIRROR=' .cnb/checks.yml; then
-		bad ".cnb/checks.yml 仍在传废弃的 --build-arg PNPM_MIRROR（该 ARG 已从 Dockerfile.lint 移除）"
-	else
-		ok ".cnb/checks.yml 不再传废弃的 PNPM_MIRROR"
-	fi
-	grep -q 'COPY --from=pnpm' docker/dev/Dockerfile.lint \
-		&& ok "Dockerfile.lint 跨阶段拷贝 pnpm（COPY --from=pnpm）" \
-		|| bad "Dockerfile.lint 未跨阶段拷贝 pnpm 二进制"
-	# 7.12 apk 装出来的 pnpm 不在 /usr/local（回归构建 cnb-bug-1k2ugh4n3，2026-09-20）
-	if grep -qE '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/usr/bin/' docker/dev/Dockerfile.lint; then
-		ok "Dockerfile.lint 跨阶段拷贝 /usr/bin 下的入口（node + pnpm/pnpx，cnb-bug-1k2ugh4n3）"
-	else
-		bad "Dockerfile.lint 未 COPY --from=pnpm /usr/bin/... —— apk 的 pnpm/node 入口都在 /usr/bin，只搬 /usr/local 会得到空的 pnpm（cnb-bug-1k2ugh4n3 红因）"
-	fi
-	if grep -E '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/usr/bin/' docker/dev/Dockerfile.lint |
-		grep -qE '/usr/bin/(npm|npx)([[:space:]]|$)'; then
-		bad "Dockerfile.lint 的 COPY 列了 /usr/bin/npm 或 /usr/bin/npx —— nodejs 包不含它们（独立 npm 包），COPY 会因源不存在直接判红"
-	else
-		ok "Dockerfile.lint 的 COPY 未列不存在的 npm/npx（nodejs 包只提供 /usr/bin/node）"
-	fi
-	for _want in '/usr/bin/node' '/usr/bin/pnpm'; do
-		if grep -E '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/usr/bin/' docker/dev/Dockerfile.lint |
-			grep -q -- "$_want"; then
-			ok "Dockerfile.lint 的 COPY 含 $_want"
-		else
-			bad "Dockerfile.lint 的 COPY 缺少 $_want —— 少了它最终阶段仍不可用（cnb-bug-1k2ugh4n3）"
-		fi
-	done
-	if grep -qE '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/usr/share/node_modules' docker/dev/Dockerfile.lint; then
-		ok "Dockerfile.lint 跨阶段拷贝 /usr/share/node_modules（pnpm 真实 payload，cnb-bug-1k2ugh4n3）"
-	else
-		bad "Dockerfile.lint 未 COPY --from=pnpm /usr/share/node_modules —— /usr/bin/pnpm 是指向该目录的符号链接，缺了它就是断链（cnb-bug-1k2ugh4n3 红因）"
-	fi
-	# 7.13 node 的动态库必须一起搬（回归构建 cnb-508-1k2va5pe9，2026-09-20）
-	if grep -qE '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/usr/lib([[:space:]]|$)' docker/dev/Dockerfile.lint; then
-		ok "Dockerfile.lint 跨阶段拷贝 /usr/lib（node 依赖的 so 主目录，cnb-508-1k2va5pe9）"
-	else
-		bad "Dockerfile.lint 未 COPY --from=pnpm /usr/lib —— node 动态链接依赖 libada/libnghttp2/libicu/libstdc++ 等 so，不搬必 exit 127（cnb-508-1k2va5pe9 红因）"
-	fi
-	if grep -E '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/usr/lib/lib' docker/dev/Dockerfile.lint | grep -q '\.so'; then
-		bad "Dockerfile.lint 逐个列举了 /usr/lib/lib*.so —— node 的 so 依赖有 18 条且会随 alpine 变化，必然再次断链，应整体 COPY /usr/lib"
-	else
-		ok "Dockerfile.lint 未逐个列举 so 文件（整体平移 /usr/lib）"
-	fi
-	if grep -qE '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/lib([[:space:]]|$)' docker/dev/Dockerfile.lint; then
-		bad "Dockerfile.lint 拷贝了 /lib —— alpine 3.x 共享库都在 /usr/lib，/lib 只有 musl 加载器，覆盖它会危及 golang 工具链"
-	else
-		ok "Dockerfile.lint 未拷贝 /lib（musl 加载器由最终阶段的 golang:*-alpine 提供）"
-	fi
-	if grep -qE '^[[:space:]]*COPY[[:space:]]+--from=pnpm[[:space:]]+/usr/local' docker/dev/Dockerfile.lint; then
-		bad "Dockerfile.lint 仍有 COPY --from=pnpm /usr/local —— apk 不用该前缀，搬的是空目录（cnb-bug-1k2ugh4n3 红因），应删除"
-	else
-		ok "Dockerfile.lint 已移除误导性的 COPY --from=pnpm /usr/local（apk 不用该前缀）"
-	fi
-	# 镜像末尾必须有构建期硬断言：node/pnpm 可用（pnpm.cjs 需要 node 解释器 + 完整动态库）
-	_lint_run_blocks="$(awk '
-		/^[[:space:]]*RUN[[:space:]]/ {
-			blk=$0
-			if (blk ~ /\\$/) {
-				while (1) {
-					if ((getline nxt) <= 0) break
-					if (nxt ~ /^[[:space:]]*#/) continue
-					blk = blk " " nxt
-					if (nxt !~ /\\$/) break
-				}
-			}
-			print blk
-			next
-		}
-	' docker/dev/Dockerfile.lint || true)"
-	if printf '%s\n' "$_lint_run_blocks" | grep -q 'pnpm.cjs --version'; then
-		ok "Dockerfile.lint 断言 pnpm 可用（node 直跑 pnpm.cjs，绕过 alpine 坏 shim；路径口径再变会在镜像构建期暴露）"
-	else
-		bad "Dockerfile.lint 未在构建期断言 pnpm 可用 —— 路径口径变了只会到门禁运行期才炸（cnb-bug-1k2ugh4n3）"
-	fi
-	if printf '%s\n' "$_lint_run_blocks" | grep -q 'node --version'; then
-		ok "Dockerfile.lint 断言 node 可用（pnpm.cjs 依赖 node 解释器）"
-	else
-		bad "Dockerfile.lint 未在构建期断言 node 可用 —— pnpm.cjs 的 shebang 需要 node"
-	fi
-	if grep -q 'ldd' docker/dev/Dockerfile.lint; then
-		ok "Dockerfile.lint 用 ldd 检查 node 动态库完整性（缺库时报出具体缺哪个，cnb-508-1k2va5pe9）"
-	else
-		bad "Dockerfile.lint 未用 ldd 检查动态库 —— 缺库时错误信息离现场较远（cnb-508-1k2va5pe9）"
-	fi
-	_cnt_lint_from="$(grep -cE '^[[:space:]]*FROM[[:space:]]' docker/dev/Dockerfile.lint || true)"
-	if [ "$_cnt_lint_from" -ge 2 ]; then
-		ok "Dockerfile.lint 为多阶段（FROM × $_cnt_lint_from）"
-	else
-		bad "Dockerfile.lint 单阶段（FROM × $_cnt_lint_from）—— pnpm 阶段应独立"
-	fi
+	bad "docker/dev/Dockerfile.lint 仍存在 —— 门禁已改用 gvt 官方检查镜像（ISSUE #38），旧工具链应删除"
 else
-	bad "缺少 docker/dev/Dockerfile.lint —— 门禁无法在无 go/node 的 job 里跑（#163）"
+	ok "门禁工具链镜像已删除（docker/dev/Dockerfile.lint），改用 gvt 官方检查镜像"
+fi
+for pat in 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
+	if grep -qF -- "$pat" .cnb/checks.yml; then
+		ok ".cnb/checks.yml 引用 $pat（工具链由官方检查镜像提供）"
+	else
+		bad ".cnb/checks.yml 缺少 $pat —— 门禁工具链来源不明确（ISSUE #38）"
+	fi
+done
+# 反向红线：门禁不得再自建工具链镜像（docker build 出 lint 工具链、传 PNPM_IMAGE 等）
+if grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -qE 'Dockerfile\.lint|PNPM_IMAGE|APK_COMMUNITY_MIRROR'; then
+	bad ".cnb/checks.yml 仍在自建工具链镜像（Dockerfile.lint / PNPM_IMAGE / APK_COMMUNITY_MIRROR）—— 应改用官方镜像"
+else
+	ok ".cnb/checks.yml 不再自建工具链镜像（不再 build Dockerfile.lint）"
+fi
+# 镜像地址唯一取值来源：.cnb/env.yml 的 .images-cn.build 与 image-env.sh 同源
+for f in .cnb/env.yml scripts/cnb/image-env.sh; do
+	if grep -qF 'check-backend' "$f" && grep -qF 'check-frontend' "$f"; then
+		ok "$f 声明了检查镜像地址（唯一取值来源）"
+	else
+		bad "$f 缺少检查镜像地址 —— 门禁与脚本可能各写一份，迟早漂移"
+	fi
+done
+# 跑自定义命令必须覆盖 ENTRYPOINT（镜像 ENTRYPOINT 是 gvt-check，会吃掉 sh）
+if grep -qF -- '--entrypoint=' .cnb/checks.yml; then
+	ok ".cnb/checks.yml 用 --entrypoint= 覆盖镜像 ENTRYPOINT（否则 sh 被吞，Cannot find module）"
+else
+	bad ".cnb/checks.yml 未覆盖镜像 ENTRYPOINT —— 自定义命令会被 gvt-check 吃掉"
 fi
 
 # ---- C. dev 线落点与二进制构建（ISSUE #238 / #258）----
@@ -417,19 +290,22 @@ else
 	ok "build-binaries.sh 的 go mod download 未带 -mod（Go 1.26 兼容）"
 fi
 
-# ---- C.2.1 gvt 规范检查线门禁（2026-10-05，ISSUE #14；当日订正为直接调 gvt）----
+# ---- C.2.1 gvt 规范检查线门禁（2026-10-05 ISSUE #14；2026-10-06 ISSUE #38 改用官方镜像）----
 #  诉求：「push 触发独立的规范检查……不要影响构建发布，作为平行任务实现」
 #        + 订正：「要直接调用 gvt 且使用 -m 语义，如果前端变更就检查前端，
-#                 如果后端变动就检查后端」。
+#                 如果后端变动就检查后端」
+#        + 简化：「gvt 项目已有检查镜像，CI 直接用镜像实现，简化环境判断」。
 #  这一节钉住四件事，防的都是「看起来还在、其实已经失效」的静默退化：
 #    · 平行性：gvt-hook 必须是 dev.yml 里**并列的一条流水线**，
 #      而不是被塞回 ①/② 的 stages（塞回去 = 一红就 skipped，正是诉求要避免的）；
-#    · 直接调 gvt：必须真的执行 `gvt hook -m`，且 gvt 由 go install 获得；
+#    · 直接调 gvt：必须真的对检查镜像执行 `hook -m <模块>`，
 #      不得退回「把 .gvt 配置读进 shell 逐项重放」那种 CI 里养第二套口径的做法；
+#    · 环境判断已简化（ISSUE #38）：工具链由 **gvt 官方检查镜像**自带，
+#      CI 侧**不得**再自建工具链（go install gvt、装四项检查工具、逐容器借
+#      go/node、手工拼缓存目录…）—— 那些环境判断应随镜像一起消失；
+#      但仍必须**明确报错**（拿不到引擎/镜像不静默跳过、不产假绿）；
 #    · 模块标识稳定：后端必须是 `-m backend`（配置文件须叫 backend.toml），
-#      不得依赖随检出目录名漂移的模块名（曾实测：CI 里叫 workspace，静默解析失败）；
-#    · 不阻断交付：这条线的判红不得影响 ①② 的状态（由平台并行语义保证，
-#      这里断言「没有把它写进 ①② 的 stages」）。
+#      不得依赖随检出目录名漂移的模块名（曾实测：CI 里叫 workspace，静默解析失败）。
 GVT_CHECK=scripts/cnb/gvt-hook-check.sh
 if [ -f "$GVT_CHECK" ]; then
 	ok "存在 gvt 规范检查脚本 $GVT_CHECK（ISSUE #14）"
@@ -437,24 +313,33 @@ else
 	bad "缺少 $GVT_CHECK —— push 线的规范检查失去实现（ISSUE #14 回归）"
 fi
 if [ -f "$GVT_CHECK" ]; then
-	# ① 必须直接调用 gvt 本体的 `-m`（订正诉求的落点）
-	if grep -qF "'\$GVT_BIN' hook -m" "$GVT_CHECK" || grep -qF 'hook -m' "$GVT_CHECK"; then
+	# ① 必须直接调用 gvt 本体的 `hook -m`（订正诉求的落点）
+	if grep -qF 'hook -m' "$GVT_CHECK"; then
 		ok "gvt-hook-check.sh 直接调用 gvt 的 \`hook -m\`（订正诉求：-m 语义）"
 	else
 		bad "gvt-hook-check.sh 没有调用 \`gvt hook -m\` —— 退回逐项重放就不是「直接调用 gvt」了"
 	fi
-	# ② gvt 必须由 go install 获得（版本来自 .gvt 配置，不硬编码）
-	for pat in 'go install' 'gvt_version' 'GVT_MODULE_VERSION' 'cnb.cool/liumou_site/gvt/cmd/gvt'; do
+	# ② 必须用 gvt 官方检查镜像（ISSUE #38：不再自建工具链）
+	for pat in 'check-backend' 'check-frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 		if grep -qF -- "$pat" "$GVT_CHECK"; then
-			ok "gvt-hook-check.sh 依赖 $pat（gvt 由 go install 获得，版本取自 .gvt 配置）"
+			ok "gvt-hook-check.sh 引用 $pat（检查环境由官方镜像提供）"
 		else
-			bad "gvt-hook-check.sh 缺少 $pat —— gvt 的取得方式或版本来源不明确"
+			bad "gvt-hook-check.sh 缺少 $pat —— 检查镜像地址/来源不明确（ISSUE #38）"
 		fi
 	done
-	# ③ 后端标识必须用稳定写法 `backend`，且后端配置文件名必须是 backend.toml。
+	# ②.5 反向红线：不得再自建工具链（ISSUE #38 明确删掉的那套环境判断）
+	#      · go install 出 gvt / 装检查工具 → 交给镜像；
+	#      · GVT_TOOL_DIR / GVT_HOOK_CACHE_BASE / GVT_MODULE_VERSION → 随自建方案删除；
+	#      · 调 gvt-tools.sh → 镜像已装好工具，无需 CI 再装。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'go install|gvt-tools\.sh|GVT_TOOL_DIR|GVT_HOOK_CACHE_BASE|GVT_MODULE_VERSION'; then
+		bad "gvt-hook-check.sh 仍在自建工具链（go install / gvt-tools / 缓存目录）—— 应交给官方镜像（ISSUE #38）"
+	else
+		ok "gvt-hook-check.sh 不再自建工具链（工具链由检查镜像自带）"
+	fi
+	# ③ 后端标识必须用稳定的 `backend`（配置文件 backend.toml），
 	#    ⚠️ 这是实测踩过的坑：后端 dir="." 时 gvt 派生的模块名是检出目录基名
-	#    （CI=workspace、本地=仓库名），文件名不匹配则 ResolveModuleTOMLPath
-	#    直接报错，gvt 只打一行「检查失败」并 exit 1，看不出是模块没找到。
+	#    （CI 里叫 workspace）；文件名不匹配则 ResolveModuleTOMLPath 返回错误，
+	#    gvt 只打一行「检查失败」并 exit 1，看不出是模块没找到。
 	if grep -qF 'BACKEND_ID="backend"' "$GVT_CHECK"; then
 		ok "gvt-hook-check.sh 后端标识用稳定的 \`backend\`（不随检出目录名漂移）"
 	else
@@ -471,191 +356,20 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "gvt-hook-check.sh 前端标识不是目录路径 —— 可能随文件名漂移"
 	fi
-	# ⑤ 缓存必须落在仓库之外：后端模块 dir="."，`-m` 会 filepath.Walk 全仓，
-	#    且只认 gvt 硬编码的跳过目录（不读 .gitignore）—— 缓存在仓内会被当源码扫。
-	#    只看**非注释行**：注释里提到 .build-cache 是在解释「为什么不能用它」。
-	if grep -qF 'GVT_HOOK_CACHE_BASE' "$GVT_CHECK" && 		! grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF '.build-cache'; then
-		ok "gvt-hook-check.sh 的缓存落在仓库之外（避免 -m 全仓扫描把 module cache 当源码）"
-	else
-		bad "gvt-hook-check.sh 可能把缓存放在仓内 —— gofmt/行数/TODO 检查会扫到依赖源码，必红"
+	# ⑤ 缓存（若保留）必须落在仓库之外：后端模块 dir="."，`gvt hook -m` 会
+	#    filepath.Walk 全仓且不读 .gitignore —— 缓存在仓内会被当源码扫，必红。
+	if grep -qF 'GVT_CHECK_CACHE_DIR' "$GVT_CHECK"; then
+		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF 'GVT_CHECK_CACHE_DIR/'; then
+			ok "gvt-hook-check.sh 的缓存目录做了「在仓库之外」校验"
+		else
+			bad "gvt-hook-check.sh 的缓存目录未校验是否在仓外 —— 依赖源码会被当源码扫，必红"
+		fi
 	fi
-	# ⑤.5 缓存根必须**挂进容器**（2026-10-05 修复，构建 cnb-kkg-1k463rkgt-003）：
-	#    docker 模式只挂了 "$PWD:$PWD"，而缓存根在仓外 —— 容器内 go install 写出的
-	#    gvt 二进制随 --rm 一起消失，宿主机再检查必然「未找到」。注入 PATH（PR #24）
-	#    治不了这个病：产物压根不在宿主机上。必须显式 bind 缓存根。
-	if grep -qF -- '-v "$GVT_HOOK_CACHE_BASE:$GVT_HOOK_CACHE_BASE"' "$GVT_CHECK"; then
-		ok "gvt-hook-check.sh 把缓存根挂进容器（gvt 二进制才能从容器落到宿主机）"
-	else
-		bad "gvt-hook-check.sh 未挂载缓存根 —— 容器内 go install 的产物会随 --rm 消失，必然判红"
-	fi
-	# ⑥ 不许静默跳过：缺工具链必须明确报错
+	# ⑥ 不许静默跳过：缺引擎 / 镜像必须明确报错
 	if grep -q '不静默跳过' "$GVT_CHECK"; then
-		ok "gvt-hook-check.sh 缺工具链时明确报错（不静默假绿）"
+		ok "gvt-hook-check.sh 缺引擎时明确报错（不静默假绿）"
 	else
-		bad "gvt-hook-check.sh 缺工具链时可能静默跳过 —— 门禁会变成假绿"
-	fi
-	# ⑤.7 检查工具必须真的装上（ISSUE #29）：
-	#    golangci_lint / goimports / gosec / govulncheck 在 .gvt 配置里是启用的，
-	#    但 gvt 找不到二进制时**静默跳过**并打印「跳过：xx 未安装」——
-	#    于是 18 项检查「全部通过」里有 4 项根本没跑。这条断言钉住
-	#    「跑检查前先把工具装上」，防止有人把这段优化掉，静默退回假绿。
-	GVT_TOOLS=scripts/cnb/gvt-tools.sh
-	if [ -f "$GVT_TOOLS" ]; then
-		ok "存在检查工具安装脚本 $GVT_TOOLS（ISSUE #29）"
-	else
-		bad "缺少 $GVT_TOOLS —— gvt 的 4 项工具检查会退回「未安装即跳过」的假绿"
-	fi
-	if [ -f "$GVT_TOOLS" ]; then
-		# 四个工具的 go install 目标包路径；写错包名会得到费解的
-		# 「不是 main package」报错，所以在这里钉住模块路径（含 v2 后缀）。
-		for pat in 'github.com/golangci/golangci-lint/v2/cmd/golangci-lint@' \
-			'golang.org/x/tools/cmd/goimports@' \
-			'github.com/securego/gosec/v2/cmd/gosec@' \
-			'golang.org/x/vuln/cmd/govulncheck@'; do
-			if grep -qF -- "$pat" "$GVT_TOOLS"; then
-				ok "gvt-tools.sh 覆盖工具包：$pat"
-			else
-				bad "gvt-tools.sh 缺少工具包：$pat —— 对应的检查会被跳过（ISSUE #29）"
-			fi
-		done
-		# 版本必须钉死，不能 @latest：镜像要可复现，且构建节点未必通外网。
-		if grep -v '^[[:space:]]*#' "$GVT_TOOLS" | grep -q '@latest'; then
-			bad "gvt-tools.sh 用 @latest 装工具 —— 版本不可复现（今天是绿的，明天未必）"
-		else
-			ok "gvt-tools.sh 工具版本钉死（不跟 @latest）"
-		fi
-		# 静态二进制：同一份文件要被 golang / node 两种 alpine 容器共用
-		# ⚠️ 判定放宽到「同一行里同时有 CGO_ENABLED=0 与 go install」：
-		#    2026-10-06 起该行还前置注入了 GOSUMDB（见 ⑤.8），字面串已不再连续。
-		#    这里要钉的是「装的时候关了 CGO」，不是环境变量的排列顺序。
-		if grep -v '^[[:space:]]*#' "$GVT_TOOLS" | grep -qE 'CGO_ENABLED=0.*go install'; then
-			ok "gvt-tools.sh 用 CGO_ENABLED=0 装（静态二进制，两种容器共用）"
-		else
-			bad "gvt-tools.sh 未强制 CGO_ENABLED=0 —— 动态链接的产物换容器就起不来"
-		fi
-		# 装不上必须报错：那正是 ISSUE #29 要修的「静默降级为不检查」
-		if grep -q '缺工具会被 gvt 静默跳过' "$GVT_TOOLS"; then
-			ok "gvt-tools.sh 装不上时明确报错（不静默降级为不检查）"
-		else
-			bad "gvt-tools.sh 装不上可能静默放过 —— 门禁又变成假绿（ISSUE #29）"
-		fi
-	fi
-	# ⑤.8 安装时的校验库必须指到与 GOPROXY 同源的地址（回归构建 cnb-q54-1k46c8d7v）：
-	#    现场：三个工具都装成了，最后一个 govulncheck 卡在
-	#      verifying module: ... Get "https://sum.golang.google.cn/lookup/...": i/o timeout
-	#    根因是 mirror-env.sh 把 GOSUMDB 指到了 sum.golang.google.cn 这个**单点**域名，
-	#    IP 一不通，所有 go 下载立刻全挂；而 GOPROXY 是逗号列表（goproxy.cn,direct）
-	#    还有回退。故安装动作必须显式把校验库指到 goproxy.cn 的 sumdb 反代：
-	#      · 不许把 GOSUMDB 留成裸域名（就是本次红因）；
-	#      · 不许用 GONOSUMDB / GOFLAGS=-mod=mod / GONOSUMCHECK 关掉校验
-	#        —— 那是「把门禁关掉换绿灯」，比红更坏。
-	if grep -qF 'GVT_TOOLS_GOSUMDB' "$GVT_TOOLS"; then
-		ok "gvt-tools.sh 有 GVT_TOOLS_GOSUMDB（安装时的校验库可覆盖）"
-	else
-		bad "gvt-tools.sh 缺 GVT_TOOLS_GOSUMDB —— 校验库又被绑死在单点域名上（cnb-q54-1k46c8d7v 回归）"
-	fi
-	if grep -qF 'https://goproxy.cn/sumdb/sum.golang.org' "$GVT_TOOLS"; then
-		ok "gvt-tools.sh 的校验库指到 goproxy.cn 的 sumdb 反代（与 GOPROXY 主源同源）"
-	else
-		bad "gvt-tools.sh 的校验库不是 goproxy.cn 反代 —— sum.golang.google.cn 不通即整条红"
-	fi
-	# ⚠️ 拆成两条 `grep -qF`（判断「这两个字面串在不在文件里」），
-	#    不用 `grep -v '^#' 文件 | grep -E '...'` 这种管线 —— 后者要求两个串在**同一行**，
-	#    而 GOSUMDB 注入在 go install 那一行，注释里的字面串又会被 `-v '^#'` 影响，
-	#    写法一改断言就误红（本次改 GOSUMDB 值时就踩到）。断言要钉语义，别钉排版。
-	if grep -qF 'GOSUMDB="$GVT_TOOLS_GOSUMDB"' "$GVT_TOOLS" \
-		&& grep -qF 'go install "$_pkg"' "$GVT_TOOLS"; then
-		ok "gvt-tools.sh 在 go install 上显式注入 GOSUMDB（不受调用方环境漂移影响）"
-	else
-		bad "gvt-tools.sh 的 go install 未显式注入 GOSUMDB —— 沿用调用方的单点域名，仍会红"
-	fi
-	# ⑤.9 GOSUMDB 的**语法**必须是 `<name> <url>`（空格分隔），不能是 `name+url`
-	#    （回归构建 cnb-1nc-1k46hps6p，2026-10-06）：
-	#    现场：`verifying module: invalid GOSUMDB: malformed verifier id`
-	#    —— 不联网就失败，跟源通不通无关：Go 用 `strings.Fields` 按空白切分，
-	#    `+` 不切，整串成了一个 field，note.NewVerifier 认不出 → 报错。
-	#    ⚠️ ⑤.8 的几条断言**只查「子串在不在」**，`name+url` 一样能全过：
-	#       含 GVT_TOOLS_GOSUMDB ✅ / 含 goproxy.cn URL ✅ / 引用加了引号 ✅
-	#       —— 门禁看不见这个新病。所以这里**真去解析取值**，钉住语义：
-	#       ① 取值不含 `+`（官方只认空白分隔）；
-	#       ② 去掉 `<name>` 后剩的 URL 以 https:// 开头（⑤.8 已覆盖「带 URL」）。
-	if grep -E '^GVT_TOOLS_GOSUMDB=.*\+' "$GVT_TOOLS"; then
-		bad "gvt-tools.sh 的 GOSUMDB 用了 '+' 分隔（应为空格）—— Go 只按空白切分，会报 malformed verifier id（cnb-1nc-1k46hps6p）"
-	else
-		ok "gvt-tools.sh 的 GOSUMDB 未用 '+' 分隔（符合 Go 的 <name> <url> 语法）"
-	fi
-	# 取值必须能从注释里被解析出来，且形如 `<name> <url>`
-	if _gosumdb_line="$(grep -E '^GVT_TOOLS_GOSUMDB=' "$GVT_TOOLS" | head -1)"; then
-		# 提取 ${GVT_TOOLS_GOSUMDB:-<默认值>} 里的默认值。
-		# ⚠️ 末位那个 `}` 是 `${...}` 的闭合符号、不是取值的一部分：
-		#    先剥掉结尾的引号与 `}`，再去掉包裹的引号。
-		_default="${_gosumdb_line#*:-}"
-		_default="${_default%\"}"
-		_default="${_default%\}}"
-		_default="${_default%\"}"
-		set -- $_default
-		if [ "$#" -eq 2 ] && [ "$1" = "sum.golang.org" ] && [ "${2#https://}" != "$2" ]; then
-			ok "gvt-tools.sh 的 GOSUMDB 默认值合法（sum.golang.org https://goproxy.cn/...）"
-		else
-			bad "gvt-tools.sh 的 GOSUMDB 默认值不合法：'$_default'（须为 'sum.golang.org <https://...>' 两段）"
-		fi
-	else
-		bad "gvt-tools.sh 未见形如 'GVT_TOOLS_GOSUMDB=...' 的赋值行"
-	fi
-	if grep -v '^[[:space:]]*#' "$GVT_TOOLS" | grep -qE 'GONOSUMDB|GONOSUMCHECK|GOSUMDB=off|GOFLAGS=.*-insecure'; then
-		bad "gvt-tools.sh 关掉了校验库 —— 「关掉门禁换绿灯」，供应链校验不得省略"
-	else
-		ok "gvt-tools.sh 未关闭校验（只换入口，不降级为不校验）"
-	fi
-	# 调用侧：gvt-hook-check.sh 必须在跑 `gvt hook` 之前调用它
-	if [ -f "$GVT_CHECK" ]; then
-		if grep -qF 'scripts/cnb/gvt-tools.sh' "$GVT_CHECK"; then
-			ok "gvt-hook-check.sh 在跑检查前安装检查工具（ISSUE #29）"
-		else
-			bad "gvt-hook-check.sh 未调用 gvt-tools.sh —— 工具没人装，4 项检查继续被跳过"
-		fi
-		# gvt 与工具必须同目录：分叉则工具落在 PATH 外，四项又退回跳过
-		if grep -qF 'GVT_TOOL_DIR' "$GVT_CHECK"; then
-			ok "gvt-hook-check.sh 用统一的 GVT_TOOL_DIR（gvt 与工具同目录、同 PATH）"
-		else
-			bad "gvt-hook-check.sh 没有统一的工具目录 —— PATH 对不上就会有工具却用不上"
-		fi
-		if grep -qF -- '-e PATH="$GVT_TOOL_DIR:' "$GVT_CHECK"; then
-			ok "gvt-hook-check.sh 把工具目录注入容器 PATH（容器内也找得到工具）"
-		else
-			bad "gvt-hook-check.sh 未把工具目录注入容器 PATH —— 容器里装了也用不上"
-		fi
-	fi
-	# ⑥.5 golangci-lint 配置必须是 v2 格式（ISSUE #29）：
-	#    CI 装的是 v2（脚本里钉的版本），v2 缺 `version: "2"` 时直接
-	#    `unsupported version of the configuration` 判红 —— 「工具装上了、
-	#    配置不认」，比工具没装更难定位（后者至少会打印一句「已跳过」）。
-	if [ -f .golangci.yml ]; then
-		if grep -qE '^version:[[:space:]]*"?2"?' .golangci.yml; then
-			ok ".golangci.yml 声明 version: \"2\"（golangci-lint v2 强制字段）"
-		else
-			bad ".golangci.yml 缺 version: \"2\" —— v2 会以「不支持的配置版本」判红（ISSUE #29）"
-		fi
-		# v2 把这两处改了名，旧的 v1 写法在 v2 里是未知字段（配置校验直接失败）
-		if grep -qE '^[[:space:]]*linters-settings:' .golangci.yml; then
-			bad ".golangci.yml 仍用 v1 的 linters-settings —— v2 要写成 linters.settings"
-		else
-			ok ".golangci.yml 未用已废弃的 v1 顶层 linters-settings"
-		fi
-		if grep -qE '^[[:space:]]*exclude-rules:' .golangci.yml; then
-			bad ".golangci.yml 仍用 v1 的 issues.exclude-rules —— v2 要写成 linters.exclusions.rules"
-		else
-			ok ".golangci.yml 未用已废弃的 v1 issues.exclude-rules"
-		fi
-		# 反向红线：v2 的 depguard 规则格式与 v1 一致，但顶层若被错改成
-		# `linters.depguard`（v2 正式名是 linters.settings.depguard）就失效了。
-		if grep -qE '^[[:space:]]*settings:[[:space:]]*$' .golangci.yml && grep -qE '^[[:space:]]*depguard:' .golangci.yml; then
-			ok ".golangci.yml 的 depguard 规则挂在 linters.settings 下（v2 形态）"
-		else
-			bad ".golangci.yml 的 depguard 规则位置不对 —— v2 下会被忽略，反向依赖门禁静默失效"
-		fi
-	else
-		bad "缺少 .golangci.yml —— golangci_lint 检查会用默认集跑，funlen/depguard 口径全丢"
+		bad "gvt-hook-check.sh 缺引擎时可能静默跳过 —— 门禁会变成假绿"
 	fi
 	# ⑦ 不得退回「shell 逐项重放」：TOML 解析器 + 逐项 grep 的实现痕迹应已消失
 	if grep -qF 'toml_lookup' "$GVT_CHECK" || grep -qF 'gvt_enabled' "$GVT_CHECK"; then
@@ -664,6 +378,7 @@ if [ -f "$GVT_CHECK" ]; then
 		ok "gvt-hook-check.sh 不再在 shell 里复写门禁（检查交回 gvt 本体）"
 	fi
 fi
+
 # stage 片段必须在 dev-produce.yml 定义，并挂 .paths-gvt-hook
 if grep -q '^\.gvt-hook-check-cnb:' .cnb/dev-produce.yml; then
 	ok ".cnb/dev-produce.yml 定义了 .gvt-hook-check-cnb"
@@ -847,7 +562,7 @@ for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
-	scripts/cnb/gvt-hook-check.sh scripts/cnb/gvt-tools.sh; do
+	scripts/cnb/gvt-hook-check.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then

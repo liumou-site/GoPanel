@@ -1,124 +1,60 @@
 # ============================================================
 #  工程门禁检查（lint / 类型检查）
 #
-#  被两处引用（2026-09-20 起 dev 不再挂门禁 —— push 只构建二进制与官网）：
-#    · .cnb/pr.yml         pull_request     PR 门禁
+#  被两处引用：
 #    · .cnb/release.yml    tag_push        发版前
+#    · .cnb/pr.yml         pull_request     （已停用，文件保留）
+#  dev（master push）不挂本文件 —— push 线的规范检查由独立的 gvt-hook
+#  平行流水线承担（见 .cnb/dev.yml / scripts/cnb/gvt-hook-check.sh）。
 #
-#  ── 执行环境：容器（docker.image）或 docker run 包裹 ──────────
-#  PR / release 走平台构建机，job 声明 `docker.image` + `services: [docker]`，
-#  门禁直接在容器里跑（`go` / `node` 由镜像与 stage 内 npm 提供）。
+#  ── 执行环境：直接用 gvt 官方检查镜像（ISSUE #38）────────────
+#  两条门禁都改成「挂源码、跑镜像」：
+#    · lint-check    → docker.cnb.cool/liumou_site/gvt/check-backend
+#    · lint-frontend → docker.cnb.cool/liumou_site/gvt/check-frontend
+#  镜像内自带 go / node 工具链与 gvt，CI 侧不再自建工具链（原先的
+#  docker/dev/Dockerfile.lint + 引擎探测 + 容器内执行那一整套已删除）。
+#  文档：https://docs.gvt.liumou.site/docker/check-images
 #
-#  （历史：dev 线（master push）曾在自托管节点上挂门禁，job **不声明**
-#    `services` / `docker.image`（CNB 官方文档《构建节点》：自定义 Runner 默认
-#    不开启 Docker 能力、脚本直接运行在宿主机上），节点上没有本机 go / node，
-#    docker 是**节点自己的 docker**，门禁走「用 docker 跑工具链容器」的路径
-#    （工具链镜像自带 go / node，节点不需要这些）。2026-09-20 起 dev 线改为
-#    只构建二进制与官网，不再引用本文件；该节点直连口径由
-#    scripts/cnb/host-engine.sh 保留，PR / release 平台机仍可用。）
+#  跑在**平台构建机**上：job 已声明 `services: [docker]`（release.yml），
+#  平台注入 dind，stage 内直接用 docker CLI 跑镜像。
 #
-#  ── ISSUE #163：引擎解析统一收敛到 scripts/cnb/host-engine.sh ──
-#  旧实现写死了「容器内 CLI + /var/run/docker.sock」形态，在 dev 上**必然落空**
-#  （构建 cnb-vd8-1k2qop3m9：lint-check 231ms 判红
-#   `未找到 go，也未找到可用的 docker / podman / nerdctl（需 socket 可达）`，
-#   后续 stage 全部 skipped）。现在解析顺序（2026-09-19 起为节点直连）：
-#    1. `GATE_ENGINE` 显式指定（排障用）；
-#    2. 硬编码 /usr/bin/docker → /usr/local/bin/docker（不看 PATH）；
-#    3. PATH 上的 docker → podman → nerdctl。
-#  两条都没有仍**明确报错**（不静默放行）。解析与还原姿势见
-#  scripts/cnb/host-engine.sh（含「为什么必须内联 set --」的说明）。
-#  ⚠️ 历史：dev 侧曾因「自托管节点不声明 services / 拿不到引擎」长期判红
-#    （ISSUE #130/#132 的 dind 白名单、#134/#138/#142 的无 CLI、#151 的 nsenter），
-#    最终按官方文档《构建节点》确认为「脚本直跑宿主机、直接用节点 docker」。
+#  ⚠️ 运行时两条纪律（历史踩坑，别回退）：
+#    · 命令一律用 `sh`（alpine 镜像里只有 busybox sh，没有 bash）；
+#    · 跑自定义命令必须 `--entrypoint=` 覆盖镜像 ENTRYPOINT（gvt-check /
+#      docker-entrypoint 会把 `sh` 吃掉，报 Cannot find module）。
+#    · 挂载点用 $PWD：容器 env 的 PWD 与镜像默认 WORKDIR 不一致时 docker 会
+#      忽略 `-w`，把要跑的命令整个吞掉。
+#    · 引擎必须 `info` 探活通过才采用（CLI 存在 / socket 文件存在 ≠ 能干活），
+#      探活失败**明确报错**（不静默放行）。
 #
-#  ⚠️ 工具链镜像：**全部用公网官方简名**（golang:1.26-alpine / node:22-alpine）。
-#    历史：2026-09 曾把脚本侧 `docker|podman run` 的镜像改到组织私有 Harbor
-#    （harbor.liumou.site/arm64/ 下同名镜像），理由是节点拉 docker.io 不稳定。
-#    但 harbor.liumou.site 是 **10.x 内网地址**，PR / release 的**平台构建机不在该网段**，
-#    实测 `dial tcp 10.18.24.245:443: i/o timeout`（PR #162 门禁 lint-frontend 返回码 125）。
-#    故改回公网官方简名：`docker.image`（YAML 静态字段，变量在引用前不能展开）与脚本侧
-#    `docker run` 现在**同一个地址**，也就没有了「两处不一致」的风险。
-#
-#  ⚠️ 该结构**只在门禁里**是合适的（ISSUE #134；dev 构建侧见 ISSUE #144）。
-#   门禁用 `ifModify` 只在改动相关文件时才触发（见 stage 的 ifModify），
-#   没有 docker 时跳过不会常态发生；但**不能**把「静默跳过」复制到
-#   dev 的二进制构建阶段（那是 dev 流水线的唯一代码产出，静默跳过 = 假绿）。
-#
-#  ⚠️ 运行时：**门禁不得调用 `node`，也不得假设 `bash` 存在**（PR #162）。
-#    · 平台 job 可能是 node 系镜像，`command -v node` 命中并不代表「这里是普通 shell」：
-#      job 若没有 docker（socket 未挂载）而门禁又进了「容器内执行」分支，
-#      命令会被镜像 ENTRYPOINT（`node -c` / `docker-entrypoint.sh`）吃掉，
-#      日志表现是 `Cannot find module '/app/bash'` / `ReferenceError: ...`；
-#    · node 包裹容器同理：`node:22-alpine` 自带 ENTRYPOINT，必须 `--entrypoint=` 覆盖，
-#      且镜像内**没有 bash**（只有 busybox sh）。
-#    因此 lint-frontend 的判定顺序是「引擎优先、本机 node 兜底」，解释器一律 `sh`；
-#    引擎必须 `info` 探活通过才采用（CLI 存在 / socket 文件存在 ≠ 能干活）。
-#
-#  所有下载动作之前先 `. scripts/cnb/mirror-env.sh` 注入国内镜像加速。
+#  所有下载动作之前先 `. scripts/cnb/mirror-env.sh` 注入国内镜像加速；
+#  镜像地址唯一取值来源为 .cnb/env.yml 的 .images-cn.build（image-env.sh 同源）。
 #
 #  以 `.` 开头的 key 不会被识别为分支名，仅作 !reference 引用源。
 # ============================================================
 
 # ------------------------------------------------------------
-# 单文件行数 / go vet 门禁
+# 单文件行数 / go vet 门禁（lint-check）
 #
-#  ── ISSUE #163 修正：引擎解析改走「自托管节点也用得上」的路径 ──
-#  旧实现要求「本机 go」或「容器内 CLI + /var/run/docker.sock」，
-#  而 dev 线的 job 落在自托管节点上（官方形态：脚本直跑宿主机）：
-#  **没有本机 go**，但**有节点自己的 docker**。旧探测写死了「容器内」形态，
-#  于是 dev 上必然判红：
-#     未找到 go，也未找到可用的 docker / podman / nerdctl（需 socket 可达）
-#  → lint-check 是 stages 的第一个，231ms 判红后整条流水线 skipped
-#    （构建 cnb-vd8-1k2qop3m9，ISSUE #163）。
-#  修复：引擎解析交给 scripts/cnb/host-engine.sh —— 节点直连
-#  （2026-09-19 起已删除「优先宿主机 nsenter」分支）：硬编码 /usr/bin/docker
-#  优先 → PATH，配 socket 判定与 `info` 真探活；都没有仍明确报错（不静默假绿）。
+#  ── 环境：直接用 gvt 官方检查镜像（ISSUE #38）──────────────
+#  这条门禁需要 go 工具链（go vet + go run ./tool/checkline）。过去 CI 里
+#  自建了一套工具链（docker/dev/Dockerfile.lint + 引擎探测 + 容器内执行），
+#  几百行都在「在没有 go 的环境里造 go」。
+#  现在改为直接用 gvt 官方的 **check-backend** 检查镜像：
+#    docker.cnb.cool/liumou_site/gvt/check-backend:latest
+#  镜像内自带 go 工具链与 gvt，挂源码即可跑 —— CI 侧不再有第二套工具链口径。
+#  文档：https://docs.gvt.liumou.site/docker/check-images
 #
-#  ⚠️ 工具链镜像不是 `golang:1.26-alpine`，而是本仓库自建的
-#     **docker/dev/Dockerfile.lint**：门禁要跑 `go vet` + `go mod download`
-#     （本仓库依赖较多，官方镜像每次都全量下载不现实），
-#     镜像里预置 pnpm 与「任务域」所需的前端依赖，避免门禁依赖网络。
-#     ⚠️ 该镜像的基础镜像是 golang:*-alpine，**没有 npm**，因此 pnpm 由镜像内
-#        「独立 alpine 阶段 + apk 安装 + COPY --from=pnpm」提供；
-#        构建命令不得再依赖 `npm install -g pnpm`（回归构建 cnb-q6s-1k2t2njd3：
-#        该写法报 `/bin/sh: npm: not found`，exit 127，工具链镜像建不出来，
-#        后续 stage 全 skipped）。守护断言见 scripts/cnb/check-dev-multistage.sh。
-#     ⚠️ pnpm 阶段的 alpine **必须自带 pnpm 包**：alpine 3.20 没有该包（3.21 起才有），
-#        所以该阶段用独立的 PNPM_IMAGE（默认 alpine:3.21）+ APK_COMMUNITY_MIRROR
-#        （完整 URL），**刻意不与 ALPINE_IMAGE 同源**。构建 cnb-iog-1k2u79k4r 的
-#        lint-check 判红根因就是这两项没传、Dockerfile 兜底源又指向 v3.20。
-#     ⚠️ apk 装的 pnpm **不在 /usr/local**（回归构建 cnb-bug-1k2ugh4n3，2026-09-20）：
-#        工具链镜像的 pnpm 阶段用 apk 装 pnpm，但跨阶段只搬了 `/usr/local`，
-#        而 alpine 的 pnpm 包把入口放在 **/usr/bin**（符号链接）、payload 放在
-#        **/usr/share/node_modules**，`/usr/local` 是空的 → 最终阶段
-#        `RUN pnpm install` 报 `/bin/sh: pnpm: not found`（exit 127）
-#        → 工具链镜像构建失败 → lint-check 红、后续 stage 全 skipped。
-#        修复：COPY 补齐 `/usr/bin/{node,npm,npx,pnpm,pnpx}` 与
-#        `/usr/share/node_modules`（node 必须一起搬，pnpm.cjs 的 shebang 是
-#        `#!/usr/bin/env node`），并在镜像末尾加 `node --version && pnpm --version`
-#        构建期硬断言。守护断言见 scripts/cnb/check-dev-multistage.sh（7.12）。
-#     ⚠️ 只搬 node/pnpm 二进制还**不够**，**动态库必须一起搬**（回归构建
-#        cnb-508-1k2va5pe9，2026-09-20）：alpine 的 node 是动态链接的，依赖
-#        libada / libsimdjson / libnghttp2 / libicu*.so.74 / libstdc++ / libgcc_s
-#        等 18 条 so（见 nodejs .apk 的 .PKGINFO depend）。这些库由 pnpm 阶段的
-#        `apk add pnpm`（连带 nodejs 依赖）装进 **/usr/lib**，而 COPY 只搬了
-#        /usr/bin 与 /usr/share/node_modules，最终阶段执行 `pnpm install` 时
-#        node 根本起不来：
-#            Error loading shared library libada.so.2: No such file or directory (needed by /usr/bin/node)
-#            Error relocating /usr/bin/node: nghttp2_submit_trailer: symbol not found
-#            ERROR: failed to solve: ... exit code: 127
-#        → 工具链镜像建不出来 → lint-check 红 → 后续 stage 全 skipped。
-#        修复：`COPY --from=pnpm /usr/lib /usr/lib`（整体平移，alpine 3.x 是
-#        merged-usr 布局，共享库全在 /usr/lib；/lib 只有 musl 加载器，不搬）。
-#        ⚠️ 不要逐个列举 .so：依赖会随 alpine 升级变化，必然再次断链。
-#        断言：镜像末尾真的跑 `node --version` + `ldd node` 查缺库（只 test -e
-#        查不出「文件在但动态库缺失」）。守护断言见
-#        scripts/cnb/check-dev-multistage.sh（7.13）。
-#     ⚠️ `frontend/management/dist` 有**入库占位文件**（index.html，见 frontend/embed.go 注释），
-#        因此 `go vet ./frontend/...` 不需要先构建前端 —— 这是本门禁不需要跑 vite 的前提；
-#        占位文件被删掉后 vet/build 会以
-#        `pattern all:management/dist: no matching files found` 报错（属代码问题，不是环境问题）。
-#        internal/handler/frontend 已不含 go:embed，只依赖 gin，无需任何产物即可 vet。
+#  ⚠️ 镜像全程由 **平台容器** 执行：release 线的 job 已声明
+#     `services: [docker]`（dind），stage 内直接用平台注入的 docker CLI。
+#     自托管节点（dev 线）**不再挂这条 stage** —— dev 的规范检查由
+#     独立的 gvt-hook 平行流水线承担（见 .cnb/dev.yml），
+#     它自己会用节点自带的 docker 跑检查镜像（scripts/cnb/gvt-hook-check.sh）。
+#
+#  ⚠️ `frontend/management/dist` 有**入库占位文件**（index.html，见 frontend/embed.go 注释），
+#     因此 `go vet ./frontend/...` 不需要先构建前端 —— 这是本门禁不需要跑 vite 的前提；
+#     占位文件被删掉后 vet/build 会以
+#     `pattern all:management/dist: no matching files found` 报错（属代码问题，不是环境问题）。
 # ------------------------------------------------------------
 .lint-check-cnb:
   name: lint-check
@@ -130,126 +66,56 @@
     - .golangci.yml
   script: |
     set -e
-    # 致命错误诊断（2026-09-19）：所有 fatal 出口都打印执行环境落点，省去
-    # 「日志里没有 hostname，还要问运维才知道落在哪台节点」这一步。
-    #   hostname 是首要判据；容器里 hostname 往往是容器 ID，故附 /etc/hostname、
-    #   /.dockerenv 标志与 PID 1 进程一起看。
-    cnb_fatal() { # cnb_fatal <退出码>
-      _cf_rc="${1:-1}"
-      echo "[lint-check] 致命错误（退出码 $_cf_rc）—— 执行环境落点：" >&2
-      echo "[lint-check]   hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>')" >&2
-      echo "[lint-check]   /etc/hostname=$(cat /etc/hostname 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2
-      exit "$_cf_rc"
-    }
     # 国内镜像加速：go mod download / go vet 拉依赖走 goproxy.cn（必须在 go 命令之前）
     . scripts/cnb/mirror-env.sh
-    # 覆盖唯一入口（根包 .）、全部 internal 包，以及自研门禁工具本身
-    #  （tool/checkline 行数门禁 + tool/depsactive 依赖活跃度体检；
-    #   两者都是仓库内源码，必须一起 vet —— 漏掉就会出现
-    #   「门禁工具自己编译不过、却把业务代码判红」的假失败）
-    #  ⚠️ 行数上限**显式传参**，不依赖 tool/checkline 的默认值（ISSUE #251）：
-    #    2026-09-30 口径由 250 放宽到 300（与 .golangci.yml 的 funlen.lines 同源），
-    #    这里写死一份是为了让「门禁口径」在流水线里可见，改口径时两处一起改。
-    #  ⚠️ `go run ./tool/checkline` 与 `go vet ./tool/...` 的目录**必须存在**：
-    #    2026-10-01 构建 cnb-toa-1k3r2rnll 判红就是这里 —— 上一提交（cccd10d）
-    #    删除 cmd/gopanel 时同步收敛了 vet 范围，但 tool/checkline、tool/depsactive
-    #    在本仓库从未提交过（tool/ 目录缺失），`stat ... directory not found` 直接
-    #    让 lint-check 以返回码 1 结束。现已补齐这两个工具并加单测钉住行为。
-    LINT_CMD='go version; go vet ./internal/... ./ ./tool/checkline/ ./tool/depsactive/; go run ./tool/checkline --max-lines 300 . internal'
-    # 工具链容器镜像：公网官方简名（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
+    # 工具链容器镜像：gvt 官方 check-backend（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
     . scripts/cnb/image-env.sh
-    # 引擎解析：节点直连 docker（dev=节点自身 docker；PR/release=平台 dind，ISSUE #163）
+    # 引擎解析：平台构建机由 services: [docker] 注入 dind（scripts/cnb/host-engine.sh 兼容节点直连）
     . scripts/cnb/host-engine.sh
-    if command -v go >/dev/null 2>&1; then
-      # PR / release 的 job 容器（docker.image: golang:1.26）内直接执行
-      echo "[lint-check] 容器内执行：$(go version)，PWD=$PWD"
-      bash -c "$LINT_CMD"
-      exit 0
-    fi
-    echo "[lint-check] 本机无 go → 用 docker 跑工具链容器（引擎由 host-engine.sh 解析：节点直连）"
-    if ! cnb_resolve_engine; then
-      echo "[lint-check] 无可用 docker 引擎（本机 docker/podman/nerdctl 均不可用或无 socket）—— 无法执行 lint-check" >&2
-      echo "[lint-check] 自检：scripts/cnb/prepare-diag.sh 会打印节点侧与 job 内的引擎事实（dev 线在同次构建的 prepare-diag stage）" >&2
-      cnb_fatal 1
-    fi
+    cnb_resolve_engine || {
+      echo "[lint-check] 无可用 docker 引擎（release 线应由 services: [docker] 提供 dind）" >&2
+      exit 1
+    }
     echo "[lint-check] 引擎：$GATE_ENGINE_DESC"
-    # ⚠️ 引擎前缀是「换行分隔位参序列」（本场景下就是单个可执行文件路径；
-    #    保留该形式是为与共享工具约定一致，且可安全承载空值 ENTRYPOINT），
-    #    必须用内联片段还原（`set --` 只影响当前 shell，不能包成函数）。
-    #    见 scripts/cnb/sourced-guard.sh 的说明（PR #162 踩过三种错误写法）。
+    # 覆盖根包、全部 internal 包，以及自研门禁工具本身（tool/checkline 行数门禁 +
+    # tool/depsactive 依赖活跃度体检）——漏掉就会出现「门禁工具自己编译不过、
+    # 却把业务代码判红」的假失败。
+    #  ⚠️ 行数上限**显式传参**（ISSUE #251）：2026-09-30 口径 250 → 300
+    #    （与 .golangci.yml 的 funlen.lines 同源），写死一份让「门禁口径」在流水线里可见。
+    LINT_CMD='go version; go vet ./internal/... ./ ./tool/checkline/ ./tool/depsactive/; go run ./tool/checkline --max-lines 300 . internal'
+    # 引擎前缀是换行分隔位参序列，必须内联还原（`set --` 只影响当前 shell）
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    "$@" info >/dev/null 2>&1 || { echo "[lint-check] 引擎 $GATE_ENGINE_DESC 存在但 info 失败" >&2; cnb_fatal 1; }
-    # ── 工具链镜像：build 一次，之后命中 docker 层缓存（含 pnpm + 依赖层）──
-    LINT_TAG="gopanel-lint-toolchain:${GATE_ENGINE_KIND:-local}"
-    # 最小构建上下文：只放镜像需要的清单文件。
-    # ⚠️ 不要用仓库根做上下文：会把 .git 与全仓源码发给 dockerd（数 GB，每轮都发）。
-    LINT_CTX="$(mktemp -d)"
-    LINT_IMAGE_SRC_DIR="$(mktemp -d)"
-    trap 'rm -rf "$LINT_CTX" "$LINT_IMAGE_SRC_DIR"' EXIT INT TERM
-    cp docker/dev/Dockerfile.lint "$LINT_CTX/Dockerfile"
-    cp go.mod go.sum "$LINT_CTX/"
-    cp frontend/management/package.json frontend/management/package-lock.json "$LINT_CTX/"
-    _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    echo "[lint-check] 构建工具链镜像：$LINT_TAG（首次较慢，之后复用）"
-    #  --build-arg：镜像地址与国内源。
-    # ⚠️ 这里**不再传 PNPM_VERSION**：apk 包名 `pnpm` 的版本号属 alpine 仓库口径
-    #    （9.x/10.x），写 `pnpm@12.1.0` 会以 exit 99 让工具链镜像构建失败（cnb-338）。
-    # ⚠️ 必须传 **PNPM_IMAGE / APK_COMMUNITY_MIRROR**（构建 cnb-iog-1k2u79k4r 的回归根因）：
-    #    · pnpm 阶段的 alpine 必须**自带 pnpm 包**（3.21 起才有，3.20 没有）；
-    #      它是独立 ARG，**刻意不与 ALPINE_IMAGE（运行时底包 3.20）同源**；
-    #    · 兜底 community 源必须是**完整 URL**（含 alpine 版本号），
-    #      不能再让 Dockerfile 用「主机名 + /alpine/vX.Y/community」去猜路径。
-    #    ⚠️ 换 PNPM_IMAGE 时必须同步 APK_COMMUNITY_MIRROR 的版本号（两者要同一 alpine 版本）。
-    "$@" build -t "$LINT_TAG" \
-      --build-arg "GOLANG_IMAGE=${GOLANG_IMAGE:-golang:1.26-alpine}" \
-      --build-arg "ALPINE_IMAGE=${ALPINE_IMAGE:-alpine:3.20}" \
-      --build-arg "PNPM_IMAGE=${PNPM_IMAGE:-alpine:3.21}" \
-      --build-arg "APK_COMMUNITY_MIRROR=${APK_COMMUNITY_MIRROR:-https://${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}/alpine/v3.21/community}" \
-      --build-arg "NPM_REGISTRY=${NPM_REGISTRY:-https://registry.npmmirror.com}" \
-      --build-arg "ALPINE_MIRROR=${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
-      --build-arg "GOPROXY=${GOPROXY:-https://goproxy.cn,direct}" \
-      --build-arg "GOSUMDB=${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
-      "$LINT_CTX" || { echo "[lint-check] 工具链镜像构建失败（见上方 docker 输出）" >&2; cnb_fatal 1; }
-    # 源码树：用 `git archive HEAD` 导出 → 天然不含被 .gitignore 忽略的目录
-    # （避免把本机的 node_modules / 构建残留带进容器，门禁结果与「干净检出」一致）
-    git archive HEAD | tar -x -C "$LINT_IMAGE_SRC_DIR"
-    # 执行门禁：源码树 /app（只读语义）+ 可写 GOCACHE；依赖由镜像预取（GOMODCACHE=/go/pkg/mod）
-    GO_CACHE="$(mktemp -d)"
-    trap 'rm -rf "$LINT_CTX" "$LINT_IMAGE_SRC_DIR" "$GO_CACHE"' EXIT INT TERM
-    echo "[lint-check] 执行门禁：$GATE_ENGINE_DESC run $LINT_TAG（go vet + checkline）"
+    "$@" info >/dev/null 2>&1 || { echo "[lint-check] 引擎 $GATE_ENGINE_DESC 存在但 info 失败" >&2; exit 1; }
+    # 镜像 ENTRYPOINT 是 gvt-check，这里要跑的是自定义命令 → --entrypoint= 覆盖
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
     set -- "$@" run --rm --entrypoint= \
-      -v "$LINT_IMAGE_SRC_DIR":/app -w /app -v "$GO_CACHE":/tmp/gocache \
-      -e GOPROXY="$GOPROXY" -e GOSUMDB="$GOSUMDB" -e GOTOOLCHAIN=local -e GOTELEMETRY=off \
-      -e GOCACHE=/tmp/gocache -e GOMODCACHE=/go/pkg/mod -e GOPATH=/go -e CI=true \
-      "$LINT_TAG" sh -c "$LINT_CMD"
-    # ⚠️ set -e 下必须 `VAR="$(cmd)" || rc=$?`：否则 cmd 非 0 会立刻以该返回码退出，
-    #    后面的 printf / 诊断全是死代码（PR #162 的失败形态之一）。
+      -v "$PWD:$PWD" -w "$PWD" \
+      -e GOPROXY="$GOPROXY" -e GOSUMDB="$GOSUMDB" -e GOTOOLCHAIN=local -e CI=true \
+      "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
+      sh -c "$LINT_CMD"
     _run_rc=0
     _run_out="$("$@" 2>&1)" || _run_rc=$?
     printf '%s\n' "$_run_out"
     if [ "$_run_rc" != "0" ]; then
       echo "[lint-check] 门禁未通过（返回码 $_run_rc）—— 见上方输出" >&2
-      cnb_fatal "$_run_rc"
+      exit "$_run_rc"
     fi
 
 # ------------------------------------------------------------
-# 前端类型检查 + lint 门禁
+# 前端类型检查 + lint 门禁（lint-frontend）
 #
-# 说明（pnpm 版本口径，2026-09-20 收敛）：
-#   本 stage 的 pnpm 版本以 `npm install -g pnpm@12.1.0` 为准（npm registry 确有该版本）；
-#   ⚠️ 该版本号**只在这里是权威口径** —— 工具链镜像 docker/dev/Dockerfile.lint 侧
-#      装的是 alpine 仓库里的 pnpm 包（apk 侧没有 12.1.0，详见该文件说明），
-#      两者不必一致：dev / release 的前端构建走 `npm ci`，node_modules 由
-#      package-lock.json 的 lockfileVersion 决定，与 pnpm 大版本无关。
+#  ── 环境：直接用 gvt 官方检查镜像（ISSUE #38）──────────────
+#  这条门禁需要 node 工具链（pnpm typecheck + pnpm lint）。过去 CI 里
+#  在节点上探测 node、`npm install -g pnpm`、npm ci… 一堆环境判断。
+#  现在改为直接用 gvt 官方的 **check-frontend** 检查镜像：
+#    docker.cnb.cool/liumou_site/gvt/check-frontend:latest
+#  镜像内自带 node + pnpm + oxlint/prettier 与 gvt，挂源码即可跑。
 #
-#  ⚠️ 判定顺序「引擎优先、本机 node 兜底」（PR #162）：不要用 `command -v node`
-#     当分支条件（平台 job 可能是 node 系镜像，必然命中却跑不通）。
-#     ISSUE #163：引擎解析同样改走 scripts/cnb/host-engine.sh（节点直连 docker），
-#     否则 dev 线（自托管节点上没有本机 node）会因拿不到 docker 而判红。
-#  ⚠️ 包裹容器必须 `--entrypoint=`：node:22-alpine 的 ENTRYPOINT 是
-#     docker-entrypoint.sh，会把 `sh` 补成 `node sh` → Cannot find module。
-#     解释器一律 `sh`（alpine 里只有 busybox sh，没有 bash）。
+#  ⚠️ 镜像 ENTRYPOINT 是 gvt-check，要跑自定义命令必须 `--entrypoint=` 覆盖，
+#     否则它会把 `sh` 补成 `node sh` → Cannot find module。解释器一律 `sh`
+#     （alpine 里只有 busybox sh，没有 bash）。
+#  ⚠️ 挂载点用 $PWD：容器 env 的 PWD 与镜像默认 WORKDIR 不一致时 docker 会忽略
+#     `-w`，把要跑的命令整个吞掉。
 # ------------------------------------------------------------
 .lint-frontend-cnb:
   name: lint-frontend
@@ -257,82 +123,40 @@
     - frontend/management/**
   script: |
     set -e
-    # 致命错误诊断（2026-09-19）：同 lint-check —— fatal 出口打印执行环境落点，
-    #   hostname 为首要判据，并附容器标志与 PID 1（容器里 hostname 常是容器 ID）。
-    cnb_fatal() { # cnb_fatal <退出码>
-      _cf_rc="${1:-1}"
-      echo "[lint-frontend] 致命错误（退出码 $_cf_rc）—— 执行环境落点：" >&2
-      echo "[lint-frontend]   hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>')" >&2
-      echo "[lint-frontend]   /etc/hostname=$(cat /etc/hostname 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2
-      exit "$_cf_rc"
-    }
-    # 国内镜像加速：npm install -g pnpm / pnpm install 走 npmmirror（必须在 npm 之前）
+    # 国内镜像加速：pnpm install 走 npmmirror（必须在 npm 之前）
     . scripts/cnb/mirror-env.sh
-    # 工具链容器镜像：公网官方简名（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
+    # 工具链容器镜像：gvt 官方 check-frontend（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
     . scripts/cnb/image-env.sh
-    # 引擎解析：节点直连 docker（自托管节点用节点自身 docker；PR/release 用 dind）
     . scripts/cnb/host-engine.sh
-    # pnpm 版本（npm 侧唯一权威口径）：12.1.0 在 npm registry 上真实存在，
-    #   与 docker/dev/Dockerfile.lint 的 apk 包版本无关（见该文件说明）
-    # ⚠️ npm / pnpm 都必须显式带注册源（ISSUE #204）：
-    #   仅靠 ENV 传入的 npm_config_registry 会在容器启动路径变化、
-    #   或容器内已有 .npmrc 时被**静默忽略**，依赖转而直连 registry.npmjs.org；
-    #   这里三处同源：env 注入（-e）+ 命令侧 --registry / --config.registry。
+    cnb_resolve_engine || {
+      echo "[lint-frontend] 无可用 docker 引擎（release 线应由 services: [docker] 提供 dind）" >&2
+      exit 1
+    }
+    echo "[lint-frontend] 引擎：$GATE_ENGINE_DESC"
+    _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
+    "$@" info >/dev/null 2>&1 || { echo "[lint-frontend] 引擎 $GATE_ENGINE_DESC 存在但 info 失败" >&2; exit 1; }
+    # 依赖安装与检查都在镜像内：npm / pnpm 走国内源（ISSUE #204：显式带注册源，
+    # 仅靠 ENV 传入可能被容器内已有 .npmrc 静默忽略）。
     LINT_CMD='set -e
       cd frontend/management
       export CI=true
-      npm install -g pnpm@12.1.0 --registry="${NPM_REGISTRY:-https://registry.npmmirror.com}" --silent
       pnpm install --frozen-lockfile --config.confirmModulesPurge=false \
         --config.registry="${NPM_REGISTRY:-https://registry.npmmirror.com}"
       pnpm typecheck
       pnpm lint'
-    if cnb_resolve_engine; then
-      echo "[lint-frontend] 引擎：$GATE_ENGINE_DESC"
-      # ⚠️ 同 lint-check：前缀必须内联还原（含裸 `--` 与空 ENTRYPOINT）。
-      # ⚠️ 挂载点用 $PWD：容器 env 里的 PWD 与镜像默认 WORKDIR 不一致时
-      #    docker 会忽略 `-w` 并保留镜像 ENTRYPOINT/CMD，把要跑的命令整个吞掉。
-      _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-      "$@" info >/dev/null 2>&1 || { echo "[lint-frontend] 引擎 $GATE_ENGINE_DESC 存在但 info 失败" >&2; cnb_fatal 1; }
-      LINT_IMAGE="${NODE_IMAGE:-node:22-alpine}"
-      _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-      set -- "$@" run --rm --entrypoint= -v "$PWD":$PWD -w $PWD \
-        -e CI=true -e npm_config_registry="${npm_config_registry:-}" -e NPM_REGISTRY="${NPM_REGISTRY:-}" \
-        "$LINT_IMAGE" sh -c "$LINT_CMD"
-      _run_rc=0
-      _run_out="$("$@" 2>&1)" || _run_rc=$?
-      printf '%s\n' "$_run_out"
-      if [ "$_run_rc" != "0" ]; then
-        echo "[lint-frontend] 前端门禁未通过（返回码 $_run_rc）—— 见上方输出" >&2
-        cnb_fatal "$_run_rc"
-      fi
-      exit 0
+    _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
+    set -- "$@" run --rm --entrypoint= -v "$PWD":$PWD -w $PWD \
+      -e CI=true -e NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
+      -e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
+      "${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}" \
+      sh -c "$LINT_CMD"
+    _run_rc=0
+    _run_out="$("$@" 2>&1)" || _run_rc=$?
+    printf '%s\n' "$_run_out"
+    if [ "$_run_rc" != "0" ]; then
+      echo "[lint-frontend] 前端门禁未通过（返回码 $_run_rc）—— 见上方输出" >&2
+      exit "$_run_rc"
     fi
-    echo "[lint-frontend] 无可用容器引擎 → 回退本机 node"
-    # ⚠️ 不要用 `bash`：可能不存在
-    NODE_BIN=""
-    for _c in /usr/bin/node /usr/local/bin/node; do
-      [ -x "$_c" ] && NODE_BIN="$_c" && break
-    done
-    [ -n "$NODE_BIN" ] || NODE_BIN="$(command -v node || true)"
-    [ -n "$NODE_BIN" ] || { echo "无可用容器引擎，本机也没有 node —— 无法执行 lint-frontend；节点环境见 scripts/cnb/prepare-diag.sh 输出" >&2; cnb_fatal 1; }
-    echo "[lint-frontend] 无容器引擎 → 用本机 node 执行：$NODE_BIN（$("$NODE_BIN" --version)）"
-    cd frontend/management
-    export CI=true
-    # 同上：本机回退路径也必须显式带注册源（ISSUE #204）
-    _npm_registry="${NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
-    if command -v pnpm >/dev/null 2>&1; then
-      pnpm install --frozen-lockfile --config.confirmModulesPurge=false \
-        --config.registry="$_npm_registry"
-    elif command -v npm >/dev/null 2>&1; then
-      npm install -g pnpm@12.1.0 --registry="$_npm_registry" --silent
-      pnpm install --frozen-lockfile --config.confirmModulesPurge=false \
-        --config.registry="$_npm_registry"
-    else
-      echo "本机既无引擎也无 pnpm/npm —— 无法安装依赖执行 lint-frontend" >&2
-      cnb_fatal 1
-    fi
-    pnpm typecheck
-    pnpm lint
 
 # ------------------------------------------------------------
 .check-dev-multistage-cnb:
@@ -367,9 +191,9 @@
     bash scripts/cnb/check-posix-sh.sh || { echo "[check-posix-sh] 门禁失败 —— 落点：hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2; exit 1; }
 
 # ------------------------------------------------------------
-# Dockerfile 基础镜像 ARG 作用域门禁（2026-09-18，回归构建 cnb-v32-1k2q0ru2l）
-#   ⚠️ 2026-09-30：产品 Dockerfile 已随「移除镜像制作」删除，仅剩门禁工具链
-#      docker/dev/Dockerfile.lint；本门禁仍守护它的 FROM 前 ARG 声明。
+#  ⚠️ 2026-10-06（ISSUE #38）：工具链 Dockerfile 已删除（门禁改用 gvt 官方检查镜像），
+#      仓库内暂无 Dockerfile —— 脚本会识别「无对象」并直接通过，待后续新增
+#      Dockerfile 时本门禁自动恢复生效。
 #
 # 为什么要单列一条：多阶段 Dockerfile 里第 2 个及以后的
 #   `ARG xxx_IMAGE=...` 写在中间 stage 内，**不进入全局作用域**，
@@ -391,8 +215,8 @@
 
 # ------------------------------------------------------------
 # Dockerfile 国内镜像加速覆盖门禁
-#   ⚠️ 2026-09-30：产品 Dockerfile 已删除，仅剩门禁工具链 docker/dev/Dockerfile.lint；
-#      本门禁仍守护它的 apk / npm / go 加速覆盖。
+#  ⚠️ 2026-10-06（ISSUE #38）：工具链 Dockerfile 已删除，仓库内暂无 Dockerfile ——
+#      脚本会识别「无对象」并直接通过，待后续新增 Dockerfile 时自动恢复生效。
 #
 # 为什么要单列一条：apk 系统源 / npm registry / go GOPROXY 的加速配置
 #   是「构建能不能跑通」的前置条件，但**漏配不会在静态检查里报错** ——

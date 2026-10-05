@@ -64,7 +64,8 @@
   > 的 `funlen.lines` 同源；CI 侧在 `.cnb/checks.yml` 的 `LINT_CMD` 显式传 `--max-lines 300`。
 - [x] `gofmt -l .` / `goimports -l .` 无输出
 - [ ] `golangci-lint run` 通过（v2.14.0）—— **存量 114 项待处理**
-  > ISSUE #29 起 CI 会真跑（`scripts/cnb/gvt-tools.sh` 装工具），不再是「未安装即跳过」。
+  > ISSUE #29 起 CI 会真跑，不再是「未安装即跳过」；2026-10-06（ISSUE #38）起
+  > 由 gvt 官方检查镜像（check-backend / check-frontend）自带工具链。
   > 首次真跑的结果：errcheck 50 / unused 30 / staticcheck 22 / funlen 10 / govet 2。
   > 清单见该 Issue 的评论，逐项修完之前这条为未勾选。
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
