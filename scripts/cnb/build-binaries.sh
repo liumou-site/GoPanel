@@ -123,7 +123,10 @@ GIT_COMMIT="${GIT_COMMIT:-${CNB_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo
 BUILD_VERSION="${BUILD_VERSION:-${CNB_BRANCH:-dev}}"
 BINARY_DIST="${BINARY_DIST:-dist}"
 
-# 版本类型（更新通道）：dev 线（BUILD_VERSION=dev）注入 dev，tag 发布线注入 stable。
+# 版本类型（更新通道）：按版本号形态推导——发布标签（1.2.3 / v1.2.3，
+# 数字或 v+数字开头）注入 stable；分支名（master / dev / feature/*）一律
+# 注入 dev。此前按「BUILD_VERSION 精确等于 dev」判断，而流水线传入的是
+# 分支名（master），导致开发分支构建被误标为 stable（2026-10-06 修正）。
 # 面板以它为内置默认更新通道（dev 构建自动跟开发通道，面板内手动切换仍优先）；
 # 显式传入 BUILD_CHANNEL 可覆盖推导。
 # ⚠️ 必须在 BUILD_VERSION 默认值确定之后推导（直接跑本脚本时 BUILD_VERSION
@@ -131,8 +134,8 @@ BINARY_DIST="${BINARY_DIST:-dist}"
 BUILD_CHANNEL="${BUILD_CHANNEL:-}"
 if [ -z "$BUILD_CHANNEL" ]; then
 	case "$BUILD_VERSION" in
-		dev) BUILD_CHANNEL="dev" ;;
-		*) BUILD_CHANNEL="stable" ;;
+		[0-9]*|v[0-9]*) BUILD_CHANNEL="stable" ;;
+		*) BUILD_CHANNEL="dev" ;;
 	esac
 fi
 # 编译 tag（ISSUE #3）：**缺省为空** —— 全仓 grep 不到任何 `//go:build db_sqlite`，

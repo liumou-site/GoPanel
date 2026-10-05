@@ -41,9 +41,6 @@ export default function ManagerAbout() {
     };
   }, []);
 
-  const methodLabel = (m?: string) =>
-    ({ binary: "二进制替换", manual: "手动升级" })[m || ""] || "--";
-
   /** 版本号展示：正式版补 v 前缀（发布标签不带 v 时），开发版恒定 dev */
   const versionText = (info: AboutInfo): string => {
     if (!info.version) return "--";
@@ -85,7 +82,6 @@ export default function ManagerAbout() {
           label: "构建时间",
           children: info.build_date || "--",
         },
-        { key: "package", label: "发行包", children: info.package || "--" },
         { key: "go", label: "Go 版本", children: info.go_version || "--" },
         {
           key: "os",
@@ -93,11 +89,6 @@ export default function ManagerAbout() {
           children: `${info.os || "--"} / ${info.arch || "--"}`,
         },
         { key: "author", label: "作者", children: info.author || "--" },
-        {
-          key: "method",
-          label: "更新方式",
-          children: methodLabel(info.upgrade_method),
-        },
         {
           key: "target",
           label: "安装路径",
