@@ -36,13 +36,22 @@ func jobID(c *gin.Context) string {
 // List 定时任务列表。
 //
 // @Summary 定时任务列表
-// @Description 返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件
+// @Description 返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件；支持来源类型 / 执行用户 / 启用状态 / 关键字组合筛选
 // @Tags cron
 // @Produce json
+// @Param type query string false "来源类型：user / system / cron_d，留空为全部"
+// @Param user query string false "执行用户精确匹配（如 root），留空为全部"
+// @Param enabled query string false "状态筛选：true=已启用 / false=已禁用，留空为全部"
+// @Param keyword query string false "关键字筛选：命令 / 备注 / 调度表达式 / 来源文件"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /cron/list [get]
 func (h *Handler) List(c *gin.Context) {
-	response.OK(c, crontabsvc.Svc.List())
+	response.OK(c, crontabsvc.Svc.List(&crontabsvc.CronQuery{
+		Keyword: strings.TrimSpace(c.Query("keyword")),
+		Type:    strings.TrimSpace(c.Query("type")),
+		User:    strings.TrimSpace(c.Query("user")),
+		Enabled: strings.TrimSpace(c.Query("enabled")),
+	}))
 }
 
 // Create 新增定时任务。

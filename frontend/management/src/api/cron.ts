@@ -22,8 +22,15 @@ export interface CronJobPayload {
   enabled?: boolean;
 }
 
-export function getCronList() {
-  return request<CronListResult>({ url: "/cron/list", method: "GET" });
+export function getCronList(
+  params: {
+    type?: string;
+    user?: string;
+    enabled?: string;
+    keyword?: string;
+  } = {},
+) {
+  return request<CronListResult>({ url: "/cron/list", method: "GET", params });
 }
 
 export function createCronJob(data: CronJobPayload) {

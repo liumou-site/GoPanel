@@ -55,8 +55,9 @@ func Sources() []*CronSource {
 	return sources
 }
 
-// List 列出全部定时任务（环境变量行跳过，普通注释行作为紧邻任务的备注）
-func (s *Service) List() *CronListResult {
+// List 列出定时任务（环境变量行跳过，普通注释行作为紧邻任务的备注）；
+// 支持来源类型 / 执行用户 / 启用状态 / 关键字组合筛选，条件为空时返回全量
+func (s *Service) List(q *CronQuery) *CronListResult {
 	result := &CronListResult{Jobs: []*CronJob{}, Sources: []*CronSource{}}
 	result.Sources = Sources()
 	for _, source := range result.Sources {
@@ -65,6 +66,7 @@ func (s *Service) List() *CronListResult {
 		}
 		result.Jobs = append(result.Jobs, parseSourceFile(source)...)
 	}
+	result.Jobs = filterJobs(result.Jobs, q)
 	result.Total = len(result.Jobs)
 	return result
 }

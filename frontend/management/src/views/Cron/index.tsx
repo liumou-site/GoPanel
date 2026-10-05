@@ -2,32 +2,16 @@
  * 系统定时任务管理页
  *
  * 管理范围：用户 crontab（/var/spool/cron*）、/etc/crontab、/etc/cron.d/*。
- * 支持新增、编辑、启用/禁用（行首注释）与删除。
+ * 支持来源类型 / 执行用户 / 启用状态 / 关键字组合筛选，以及新增、编辑、
+ * 启用/禁用（行首注释）与删除。
  */
 import { useCallback, useEffect, useState } from "react";
 import PageTitle from "@/components/PageTitle";
-import {
-  Button,
-  Card,
-  Empty,
-  Form,
-  Popconfirm,
-  Space,
-  Switch,
-  Table,
-  Tag,
-  Tooltip,
-  Typography,
-  message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Button, Card, Empty, Form, Table, message } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
 import JobFormModal, { type JobFormValues } from "./JobFormModal";
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-} from "@ant-design/icons";
+import CronFilters, { type CronFiltersValue } from "./CronFilters";
+import { cronColumns } from "./CronColumns";
 import {
   createCronJob,
   deleteCronJob,
@@ -45,24 +29,53 @@ export default function ManagerCron() {
   > | null>(null);
   const [loading, setLoading] = useState(false);
   const [toggling, setToggling] = useState("");
+  const [filters, setFilters] = useState<CronFiltersValue>({});
+  // 执行用户下拉选项：历史加载中出现过的用户做并集，筛选后不缩水
+  const [userOptions, setUserOptions] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CronJob | null>(null);
   const [form] = Form.useForm<JobFormValues>();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setResult(await getCronList());
-    } catch (err) {
-      message.error(reportError(err, "读取定时任务列表失败"));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (override?: CronFiltersValue) => {
+      const query = { ...filters, ...override };
+      setLoading(true);
+      try {
+        const data = await getCronList({
+          type: query.type,
+          user: query.user,
+          enabled: query.enabled,
+          keyword: query.keyword,
+        });
+        setResult(data);
+        const users = data.jobs.map((j) => j.user).filter(Boolean);
+        setUserOptions((prev) =>
+          Array.from(new Set([...prev, ...users])).sort(),
+        );
+      } catch (err) {
+        message.error(reportError(err, "读取定时任务列表失败"));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [filters],
+  );
 
   useEffect(() => {
     load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Select 类条件即改即查；关键字由查询按钮触发 */
+  const changeFilter = useCallback(
+    (patch: CronFiltersValue, immediate = true) => {
+      setFilters((prev) => ({ ...prev, ...patch }));
+      if (immediate) {
+        load(patch);
+      }
+    },
+    [load],
+  );
 
   const openCreate = () => {
     setEditing(null);
@@ -142,102 +155,12 @@ export default function ManagerCron() {
     }
   };
 
-  const columns: ColumnsType<CronJob> = [
-    {
-      title: "来源",
-      dataIndex: "source",
-      width: 220,
-      render: (value: string, record) => (
-        <Tooltip title={value}>
-          <Tag color={record.type === "user" ? "blue" : "purple"}>
-            {record.type === "user"
-              ? "用户"
-              : record.type === "system"
-                ? "系统"
-                : "cron.d"}
-          </Tag>
-          <Typography.Text className="pm-mono" style={{ fontSize: 12 }}>
-            {record.type === "user"
-              ? `crontab: ${record.user}`
-              : value.replace("/etc/", "")}
-          </Typography.Text>
-        </Tooltip>
-      ),
-    },
-    {
-      title: "执行用户",
-      dataIndex: "user",
-      width: 110,
-    },
-    {
-      title: "调度表达式",
-      dataIndex: "schedule",
-      width: 150,
-      render: (value: string) => (
-        <Typography.Text className="pm-mono" copyable>
-          {value}
-        </Typography.Text>
-      ),
-    },
-    {
-      title: "命令",
-      dataIndex: "command",
-      ellipsis: true,
-      render: (value: string) => (
-        <Typography.Text className="pm-mono" style={{ fontSize: 12 }}>
-          {value}
-        </Typography.Text>
-      ),
-    },
-    {
-      title: "备注",
-      dataIndex: "remark",
-      width: 160,
-      ellipsis: true,
-      render: (value: string) => value || "-",
-    },
-    {
-      title: "状态",
-      dataIndex: "enabled",
-      width: 90,
-      render: (enabled: boolean, record) => (
-        <Switch
-          size="small"
-          checked={enabled}
-          checkedChildren="启用"
-          unCheckedChildren="禁用"
-          loading={toggling === record.id}
-          onChange={(checked) => toggle(record, checked)}
-        />
-      ),
-    },
-    {
-      title: "操作",
-      key: "action",
-      width: 150,
-      render: (_: unknown, record) => (
-        <Space size={0}>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => openEdit(record)}
-          >
-            编辑
-          </Button>
-          <Popconfirm
-            title="删除该定时任务？"
-            description="整行移除，删除后不可恢复"
-            onConfirm={() => remove(record)}
-          >
-            <Button type="link" danger size="small" icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
+  const columns = cronColumns({
+    toggling,
+    onEdit: openEdit,
+    onToggle: toggle,
+    onDelete: remove,
+  });
 
   return (
     <div>
@@ -245,17 +168,21 @@ export default function ManagerCron() {
         title="定时任务"
         subTitle="管理系统定时任务（用户 crontab / /etc/crontab / /etc/cron.d）"
         extra={
-          <Space size={8}>
-            <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
-              刷新
-            </Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              新增任务
-            </Button>
-          </Space>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            新增任务
+          </Button>
         }
       />
       <Card size="small">
+        <CronFilters
+          value={filters}
+          userOptions={userOptions}
+          loading={loading}
+          onFilterChange={(patch) => changeFilter(patch)}
+          onKeywordChange={(v) => changeFilter({ keyword: v }, false)}
+          onSearch={() => load()}
+          onRefresh={() => load()}
+        />
         <Table<CronJob>
           rowKey="id"
           size="small"
