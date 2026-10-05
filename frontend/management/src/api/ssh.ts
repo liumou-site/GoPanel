@@ -15,6 +15,7 @@
 import { request } from "@/api/client";
 import type {
   SSHCreatePrivateKeyParams,
+  SSHImportPrivateKeyParams,
   SSHWhitelistEntry,
 } from "@/types/ssh/request";
 import type {
@@ -112,6 +113,15 @@ export function getSSHPrivateKeys(user = "root") {
 export function createSSHPrivateKey(data: SSHCreatePrivateKeyParams) {
   return request<SSHPrivateKeyCreateResult>({
     url: "/ssh/private-keys",
+    method: "POST",
+    data,
+  });
+}
+
+/** 导入已有私钥（手动粘贴 / 文件上传共用；未加密私钥自动派生公钥与指纹） */
+export function importSSHPrivateKey(data: SSHImportPrivateKeyParams) {
+  return request<SSHPrivateKeyCreateResult>({
+    url: "/ssh/private-keys/import",
     method: "POST",
     data,
   });

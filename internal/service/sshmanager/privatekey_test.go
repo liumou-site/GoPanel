@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+
+	"golang.org/x/crypto/ssh"
 )
 
 // newTestService 构造以临时目录为 resolveRoot 的 Service，
@@ -217,5 +219,93 @@ func TestPubKeyComment(t *testing.T) {
 		if got := pubKeyComment(c.pub); got != c.want {
 			t.Errorf(`pubKeyComment(%q) = %q, want %q`, c.pub, got, c.want)
 		}
+	}
+}
+
+// TestCreatePrivateKeyWithPassphrase 口令生成：私钥为 OpenSSH 加密格式，可用口令解出
+func TestCreatePrivateKeyWithPassphrase(t *testing.T) {
+	if runtime.GOOS != `linux` {
+		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
+	}
+	s := newTestService(t)
+	item, gen, err := s.CreatePrivateKey(CreatePrivateKeyParams{
+		User: `root`, Name: `enc-key`, Kind: sshdata.KeyTypeEd25519,
+		Comment: `panel`, Passphrase: `secret123`,
+	})
+	if err != nil {
+		t.Fatalf(`口令创建失败: %v`, err)
+	}
+	if !strings.Contains(gen.PrivateKey, `BEGIN OPENSSH PRIVATE KEY`) {
+		t.Fatalf(`口令私钥应为 OpenSSH 格式: %s`, gen.PrivateKey[:60])
+	}
+	if _, _, _, err := s.GetPrivateKey(`root`, item.Name); err != nil {
+		t.Fatalf(`读取私钥失败: %v`, err)
+	}
+	if !item.Encrypted {
+		t.Fatal(`档案应标记为已加密`)
+	}
+	// 口令可解出原始私钥
+	if _, err := ssh.ParseRawPrivateKeyWithPassphrase([]byte(gen.PrivateKey), []byte(`secret123`)); err != nil {
+		t.Fatalf(`口令解密失败: %v`, err)
+	}
+}
+
+// TestImportPrivateKeyDerivesPub 导入未加密私钥：自动派生公钥并写入 .pub
+func TestImportPrivateKeyDerivesPub(t *testing.T) {
+	if runtime.GOOS != `linux` {
+		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
+	}
+	s := newTestService(t)
+	gen, err := GenerateKeyPair(sshdata.KeyTypeEd25519, 0, ``, ``)
+	if err != nil {
+		t.Fatalf(`生成失败: %v`, err)
+	}
+	item, imported, err := s.ImportPrivateKey(ImportPrivateKeyParams{
+		User: `root`, Name: `imported-key`, PrivateKey: gen.PrivateKey, Comment: `from-panel`,
+	})
+	if err != nil {
+		t.Fatalf(`导入失败: %v`, err)
+	}
+	if item.Name != `imported-key` || imported.PublicKey == `` || imported.Fingerprint == `` {
+		t.Fatalf(`导入结果不完整: item=%+v key=%+v`, item, imported)
+	}
+	if !strings.Contains(imported.PublicKey, `from-panel`) {
+		t.Fatalf(`派生公钥应带备注: %s`, imported.PublicKey)
+	}
+	pubOnDisk, err := os.ReadFile(filepath.Join(s.resolveRoot, `root`, `.ssh`, `imported-key.pub`))
+	if err != nil || !strings.Contains(string(pubOnDisk), `ssh-ed25519`) {
+		t.Fatalf(`.pub 未落盘或内容异常: %v`, err)
+	}
+}
+
+// TestImportPrivateKeyEncrypted 带口令私钥导入：无法离线解析，原样保存（可附公钥）
+func TestImportPrivateKeyEncrypted(t *testing.T) {
+	if runtime.GOOS != `linux` {
+		t.Skipf("依赖 Linux 系统用户，%s 平台跳过", runtime.GOOS)
+	}
+	s := newTestService(t)
+	gen, err := GenerateKeyPair(sshdata.KeyTypeEd25519, 0, ``, `pwd`)
+	if err != nil {
+		t.Fatalf(`生成失败: %v`, err)
+	}
+	item, _, err := s.ImportPrivateKey(ImportPrivateKeyParams{
+		User: `root`, Name: `enc-import`, PrivateKey: gen.PrivateKey, PublicKey: gen.PublicKey,
+	})
+	if err != nil {
+		t.Fatalf(`加密私钥导入失败: %v`, err)
+	}
+	if !item.Encrypted || !item.HasPub {
+		t.Fatalf(`档案应已加密且含公钥: %+v`, item)
+	}
+}
+
+// TestImportPrivateKeyInvalid 非法内容应拒绝
+func TestImportPrivateKeyInvalid(t *testing.T) {
+	s := newTestService(t)
+	if _, _, err := s.ImportPrivateKey(ImportPrivateKeyParams{User: `root`, Name: `bad`, PrivateKey: `not a key`}); err == nil {
+		t.Fatal(`非 PEM 内容应被拒绝`)
+	}
+	if _, _, err := s.ImportPrivateKey(ImportPrivateKeyParams{User: `root`, Name: `dup`, PrivateKey: `x`}); err == nil {
+		t.Fatal(`空内容应被拒绝`)
 	}
 }

@@ -48,7 +48,7 @@ func (h *Handler) PrivateKeyIndex(c *gin.Context) {
 // PrivateKeyCreate 生成密钥对并把私钥落盘到目标用户 ~/.ssh/<name>。
 //
 // @Summary 创建 SSH 私钥
-// @Description 在线生成密钥对并保存私钥（目录 700、文件 600、属主与目标用户一致）。可选同时把公钥写入 authorized_keys；私钥内容仅在本次响应中完整返回
+// @Description 在线生成密钥对并保存私钥（目录 700、文件 600、属主与目标用户一致）。可选设置口令（OpenSSH 加密格式落盘）、同时把公钥写入 authorized_keys；私钥内容仅在本次响应中完整返回
 // @Tags ssh
 // @Accept json
 // @Produce json
@@ -73,6 +73,7 @@ func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 		Kind:       kind,
 		Bits:       req.Bits,
 		Comment:    strings.TrimSpace(req.Comment),
+		Passphrase: req.Passphrase,
 		InstallPub: req.InstallPublicKey,
 	})
 	if err != nil {
@@ -81,6 +82,42 @@ func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 			return
 		}
 		response.ServerError(c, "创建私钥失败: "+sshError(err))
+		return
+	}
+	response.OK(c, sshdata.PrivateKeyCreateResult{Key: key, Item: item})
+}
+
+// PrivateKeyImport 导入已有私钥（手动粘贴 / 文件上传共用入口）。
+//
+// @Summary 导入 SSH 私钥
+// @Description 把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/<name>。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys
+// @Tags ssh
+// @Accept json
+// @Produce json
+// @Param body body sshdata.ImportPrivateKeyRequest true "导入参数"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误、私钥内容无法识别或名称冲突"
+// @Router /ssh/private-keys/import [post]
+func (h *Handler) PrivateKeyImport(c *gin.Context) {
+	var req sshdata.ImportPrivateKeyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	item, key, err := sshs.SSHImportPrivateKey(sshs.SSHImportPrivateKeyParams{
+		User:       strings.TrimSpace(req.User),
+		Name:       strings.TrimSpace(req.Name),
+		PrivateKey: req.PrivateKey,
+		PublicKey:  req.PublicKey,
+		Comment:    strings.TrimSpace(req.Comment),
+		InstallPub: req.InstallPublicKey,
+	})
+	if err != nil {
+		if errors.Is(err, sshmanager.ErrInvalidInput) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.ServerError(c, "导入私钥失败: "+sshError(err))
 		return
 	}
 	response.OK(c, sshdata.PrivateKeyCreateResult{Key: key, Item: item})

@@ -8474,7 +8474,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "在线生成密钥对并保存私钥（目录 700、文件 600、属主与目标用户一致）。可选同时把公钥写入 authorized_keys；私钥内容仅在本次响应中完整返回",
+                "description": "在线生成密钥对并保存私钥（目录 700、文件 600、属主与目标用户一致）。可选设置口令（OpenSSH 加密格式落盘）、同时把公钥写入 authorized_keys；私钥内容仅在本次响应中完整返回",
                 "consumes": [
                     "application/json"
                 ],
@@ -8505,6 +8505,46 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "参数错误或私钥名已存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/ssh/private-keys/import": {
+            "post": {
+                "description": "把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/\u003cname\u003e。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "导入 SSH 私钥",
+                "parameters": [
+                    {
+                        "description": "导入参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ssh.ImportPrivateKeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误、私钥内容无法识别或名称冲突",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -13349,6 +13389,10 @@ const docTemplate = `{
                     "description": "私钥文件名（留空自动命名 id_\u003ctype\u003e）",
                     "type": "string"
                 },
+                "passphrase": {
+                    "description": "私钥口令（留空不加密；非空按 OpenSSH 加密格式落盘）",
+                    "type": "string"
+                },
                 "type": {
                     "description": "ed25519 / rsa / ecdsa（默认 ed25519）",
                     "type": "string"
@@ -13365,6 +13409,35 @@ const docTemplate = `{
                 "interval": {
                     "description": "检测间隔（秒），\u003c=0 时取默认值 180",
                     "type": "integer"
+                }
+            }
+        },
+        "ssh.ImportPrivateKeyRequest": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "description": "备注（写入派生公钥尾部）",
+                    "type": "string"
+                },
+                "install_public_key": {
+                    "description": "导入后同步把公钥追加进 authorized_keys",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "私钥文件名（留空自动命名 id_imported）",
+                    "type": "string"
+                },
+                "private_key": {
+                    "description": "私钥 PEM 文本（必填）",
+                    "type": "string"
+                },
+                "public_key": {
+                    "description": "可选公钥文本（未提供且私钥未加密时自动派生）",
+                    "type": "string"
+                },
+                "user": {
+                    "description": "目标用户（默认 root）",
+                    "type": "string"
                 }
             }
         },

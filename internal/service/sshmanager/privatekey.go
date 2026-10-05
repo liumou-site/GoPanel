@@ -110,6 +110,7 @@ type CreatePrivateKeyParams struct {
 	Kind       sshdata.KeyType // 密钥算法类型
 	Bits       int             // 密钥位数（0 = 按算法默认值）
 	Comment    string          // 公钥注释
+	Passphrase string          // 私钥口令（空 = 不加密；非空按 OpenSSH 加密格式落盘）
 	InstallPub bool            // 同步把公钥写入 authorized_keys
 }
 

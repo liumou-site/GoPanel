@@ -37,6 +37,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.DELETE(`keys/:id`, h.KeyDelete)
 	g.GET(`private-keys`, h.PrivateKeyIndex)
 	g.POST(`private-keys`, h.PrivateKeyCreate)
+	g.POST(`private-keys/import`, h.PrivateKeyImport)
 	g.GET(`private-keys/:name`, h.PrivateKeyDetail)
 	g.DELETE(`private-keys/:name`, h.PrivateKeyDelete)
 	g.GET(`guardian`, h.GuardianStatus)

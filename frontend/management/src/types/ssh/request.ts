@@ -17,6 +17,23 @@ export interface SSHCreatePrivateKeyParams {
   bits?: number;
   /** 上行参数：公钥注释 */
   comment?: string;
+  /** 上行参数：私钥口令（留空不加密；非空按 OpenSSH 加密格式落盘） */
+  passphrase?: string;
   /** 创建后同步把公钥写入 authorized_keys */
+  install_public_key?: boolean;
+}
+
+export interface SSHImportPrivateKeyParams {
+  /** 上行参数：目标用户（默认 root） */
+  user?: string;
+  /** 私钥文件名（前端必填，留空自动命名 id_imported） */
+  name?: string;
+  /** 上行参数：私钥 PEM 文本（必填） */
+  private_key: string;
+  /** 上行参数：可选公钥文本（未提供且私钥未加密时自动派生） */
+  public_key?: string;
+  /** 上行参数：备注（写入派生公钥尾部） */
+  comment?: string;
+  /** 导入后同步把公钥写入 authorized_keys */
   install_public_key?: boolean;
 }

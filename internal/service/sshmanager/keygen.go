@@ -17,8 +17,9 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// GenerateKeyPair 生成密钥对（私钥为 OpenSSH 格式 PEM，可直接保存使用）
-func GenerateKeyPair(kind sshdata.KeyType, bits int, comment string) (*sshdata.GeneratedKey, error) {
+// GenerateKeyPair 生成密钥对（私钥为 OpenSSH 格式 PEM，可直接保存使用）。
+// passphrase 非空时私钥以 OpenSSH 加密格式（bcrypt KDF）输出。
+func GenerateKeyPair(kind sshdata.KeyType, bits int, comment, passphrase string) (*sshdata.GeneratedKey, error) {
 	if !kind.Valid() {
 		return nil, fmt.Errorf(`%w: 不支持的密钥类型 %s`, ErrInvalidInput, kind)
 	}
@@ -60,9 +61,21 @@ func GenerateKeyPair(kind sshdata.KeyType, bits int, comment string) (*sshdata.G
 	if err != nil {
 		return nil, fmt.Errorf(`生成密钥失败: %w`, err)
 	}
-	privatePEM, err := marshalPrivateKey(privateKey, kind)
-	if err != nil {
-		return nil, err
+	var privatePEM string
+	if passphrase != `` {
+		// 口令加密必须用 OpenSSH 专有格式（bcrypt KDF）：
+		// OpenSSH 客户端不识别加密的 PKCS#8 / PKCS#1 PEM
+		block, mErr := ssh.MarshalPrivateKeyWithPassphrase(privateKey, comment, []byte(passphrase))
+		if mErr != nil {
+			return nil, fmt.Errorf(`加密编码私钥失败: %w`, mErr)
+		}
+		privatePEM = string(pem.EncodeToMemory(block))
+	} else {
+		var mErr error
+		privatePEM, mErr = marshalPrivateKey(privateKey, kind)
+		if mErr != nil {
+			return nil, mErr
+		}
 	}
 	sshPub, err := ssh.NewPublicKey(publicOf(privateKey))
 	if err != nil {

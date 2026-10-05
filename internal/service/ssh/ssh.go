@@ -95,6 +95,7 @@ type SSHCreatePrivateKeyParams struct {
 	Kind       sshdata.KeyType // 密钥算法类型
 	Bits       int             // 密钥位数
 	Comment    string          // 公钥注释
+	Passphrase string          // 私钥口令（空 = 不加密）
 	InstallPub bool            // 同步把公钥写入 authorized_keys
 }
 
@@ -106,6 +107,7 @@ func SSHCreatePrivateKey(p SSHCreatePrivateKeyParams) (*sshdata.PrivateKey, *ssh
 		Kind:       p.Kind,
 		Bits:       p.Bits,
 		Comment:    p.Comment,
+		Passphrase: p.Passphrase,
 		InstallPub: p.InstallPub,
 	})
 	if err != nil {
@@ -114,6 +116,36 @@ func SSHCreatePrivateKey(p SSHCreatePrivateKeyParams) (*sshdata.PrivateKey, *ssh
 	logger.Info(`创建 SSH 私钥成功`,
 		zap.String(`user`, p.User), zap.String(`name`, item.Name),
 		zap.String(`type`, string(key.Type)), zap.String(`fingerprint`, key.Fingerprint),
+		zap.Bool(`install_public_key`, p.InstallPub))
+	return item, key, nil
+}
+
+// SSHImportPrivateKeyParams 导入私钥请求参数。
+type SSHImportPrivateKeyParams struct {
+	User       string // 目标用户（默认 root）
+	Name       string // 私钥文件名（空 = 自动命名 id_imported）
+	PrivateKey string // 私钥 PEM 文本
+	PublicKey  string // 可选公钥文本（未提供且私钥未加密时自动派生）
+	Comment    string // 可选备注
+	InstallPub bool   // 同步把公钥写入 authorized_keys
+}
+
+// SSHImportPrivateKey 导入已有私钥（手动粘贴 / 文件上传共用）。
+func SSHImportPrivateKey(p SSHImportPrivateKeyParams) (*sshdata.PrivateKey, *sshdata.GeneratedKey, error) {
+	item, key, err := SSHManagerSvc.ImportPrivateKey(sshmanager.ImportPrivateKeyParams{
+		User:       p.User,
+		Name:       p.Name,
+		PrivateKey: p.PrivateKey,
+		PublicKey:  p.PublicKey,
+		Comment:    p.Comment,
+		InstallPub: p.InstallPub,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.Info(`导入 SSH 私钥成功`,
+		zap.String(`user`, p.User), zap.String(`name`, item.Name),
+		zap.Bool(`has_public_key`, key.PublicKey != ``),
 		zap.Bool(`install_public_key`, p.InstallPub))
 	return item, key, nil
 }

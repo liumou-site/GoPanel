@@ -37,7 +37,18 @@ type CreatePrivateKeyRequest struct {
 	Type             string `json:"type"`               // ed25519 / rsa / ecdsa（默认 ed25519）
 	Bits             int    `json:"bits"`               // RSA 2048~8192、ECDSA 256/384/521
 	Comment          string `json:"comment"`            // 公钥注释
+	Passphrase       string `json:"passphrase"`         // 私钥口令（留空不加密；非空按 OpenSSH 加密格式落盘）
 	InstallPublicKey bool   `json:"install_public_key"` // 创建后同步把公钥追加进 authorized_keys
+}
+
+// ImportPrivateKeyRequest 导入私钥请求体（POST /ssh/private-keys/import）。
+type ImportPrivateKeyRequest struct {
+	User             string `json:"user"`               // 目标用户（默认 root）
+	Name             string `json:"name"`               // 私钥文件名（留空自动命名 id_imported）
+	PrivateKey       string `json:"private_key"`        // 私钥 PEM 文本（必填）
+	PublicKey        string `json:"public_key"`         // 可选公钥文本（未提供且私钥未加密时自动派生）
+	Comment          string `json:"comment"`            // 备注（写入派生公钥尾部）
+	InstallPublicKey bool   `json:"install_public_key"` // 导入后同步把公钥追加进 authorized_keys
 }
 
 // GuardianEnableRequest 开启 SSH 守护请求体（POST /ssh/guardian/enable）。

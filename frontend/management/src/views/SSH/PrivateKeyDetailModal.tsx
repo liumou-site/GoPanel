@@ -1,5 +1,5 @@
 /**
- * 私钥详情弹窗：两列密钥信息（名称 / 加密方式 / 指纹 / 口令 / 公钥 / 私钥），
+ * 私钥详情弹窗：两列密钥信息（密码 / 公钥 / 私钥，默认不展示内容），
  * 公钥与私钥各带复制、下载按钮。从 PrivateKeysTab.tsx 拆出（单文件 ≤ 300 行门禁，ISSUE #41）。
  */
 import type { ReactNode } from "react";
@@ -8,11 +8,6 @@ import { CopyOutlined, DownloadOutlined } from "@ant-design/icons";
 import type { SSHPrivateKeyDetailResult } from "@/types/ssh/response";
 import { copyToClipboard } from "@/utils/clipboard";
 import { downloadBlob } from "@/utils/format";
-
-/** 算法展示名：ssh-ed25519 → ed25519 */
-function keyKind(type: string): string {
-  return type.replace(/^ssh-/, "");
-}
 
 interface Props {
   detail: SSHPrivateKeyDetailResult | null;
@@ -86,12 +81,6 @@ export default function PrivateKeyDetailModal({ detail, onClose }: Props) {
       {detail && (
         <table className="ssh-keyinfo-table">
           <tbody>
-            {renderRow("名称", detail.item.name)}
-            {renderRow(
-              "加密方式",
-              <Tag color="blue">{keyKind(detail.item.type)}</Tag>,
-            )}
-            {renderRow("指纹", detail.item.fingerprint || "-")}
             {renderRow(
               "密码",
               detail.item.encrypted ? (
