@@ -44,7 +44,7 @@ func (s *Service) ImportPrivateKey(p ImportPrivateKeyParams) (*sshdata.PrivateKe
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.persistKeyPair(home, name, gen.PrivateKey, gen.PublicKey, uid, gid); err != nil {
+	if err := s.persistKeyPair(sshdata.PersistKeyPairParams{Home: home, Name: name, Priv: gen.PrivateKey, Pub: gen.PublicKey, UID: uid, GID: gid}); err != nil {
 		return nil, nil, err
 	}
 	if p.InstallPub && gen.PublicKey != `` {
@@ -98,15 +98,15 @@ func buildImportedKey(priv, pub, comment string) (*sshdata.GeneratedKey, error) 
 }
 
 // persistKeyPair 私钥 + 公钥原子落盘（私钥 600，公钥 644，属主与目标用户一致）。
-func (s *Service) persistKeyPair(home, name, priv, pub string, uid, gid int) error {
-	dir := s.sshDirOf(home)
-	if err := saveKeyFile(saveKeyFileParams{Path: filepath.Join(dir, name), Data: []byte(priv), Mode: keyFileMode, UID: uid, GID: gid}); err != nil {
+func (s *Service) persistKeyPair(p sshdata.PersistKeyPairParams) error {
+	dir := s.sshDirOf(p.Home)
+	if err := saveKeyFile(saveKeyFileParams{Path: filepath.Join(dir, p.Name), Data: []byte(p.Priv), Mode: keyFileMode, UID: p.UID, GID: p.GID}); err != nil {
 		return err
 	}
-	if pub == `` {
+	if p.Pub == `` {
 		return nil
 	}
-	return saveKeyFile(saveKeyFileParams{Path: filepath.Join(dir, name+`.pub`), Data: []byte(pub + "\n"), Mode: os.FileMode(0o644), UID: uid, GID: gid})
+	return saveKeyFile(saveKeyFileParams{Path: filepath.Join(dir, p.Name+`.pub`), Data: []byte(p.Pub + "\n"), Mode: os.FileMode(0o644), UID: p.UID, GID: p.GID})
 }
 
 // appendAuthorizedKey 把公钥追加进目标用户 authorized_keys。

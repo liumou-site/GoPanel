@@ -12,3 +12,13 @@ type LoginQuery struct {
 	Page    int       // 页
 	Size    int       // 大小
 }
+
+// PersistKeyPairParams 私钥 + 公钥落盘参数（atomic 写入，私钥 600 / 公钥 644）。
+type PersistKeyPairParams struct {
+	Home string // 目标用户家目录
+	Name string // 私钥文件名
+	Priv string // 私钥 PEM 文本
+	Pub  string // 公钥文本（空则仅写私钥）
+	UID  int    // 属主 uid（<0 跳过 chown）
+	GID  int    // 属主 gid（<0 跳过 chown）
+}

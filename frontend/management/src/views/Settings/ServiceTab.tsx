@@ -47,7 +47,12 @@ export default function ServiceTab() {
           message="重启面板"
           description="原地重启面板进程（PID 不变，无需 systemd 介入）；重启期间面板短暂不可用，进行中的后台任务会被中断；如有待生效的升级包将顺带生效。"
         />
-        <Button danger type="primary" icon={<RedoOutlined />} onClick={() => setOpen(true)}>
+        <Button
+          danger
+          type="primary"
+          icon={<RedoOutlined />}
+          onClick={() => setOpen(true)}
+        >
           重启面板
         </Button>
       </Space>

@@ -1,6 +1,14 @@
 /** 关于系统：展示项目信息（版本类型 / 版本号 / 构建环境 / 发行信息） */
 import { useEffect, useState } from "react";
-import { Alert, Card, Descriptions, Space, Tag, Typography, message } from "antd";
+import {
+  Alert,
+  Card,
+  Descriptions,
+  Space,
+  Tag,
+  Typography,
+  message,
+} from "antd";
 import { GithubOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import { getAboutInfo } from "@/api/upgrade";
