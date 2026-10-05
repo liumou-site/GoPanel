@@ -8,38 +8,18 @@ import {
   useState,
 } from "react";
 import type { FormInstance, InputRef } from "antd";
-import {
-  Button,
-  Checkbox,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  message,
-} from "antd";
+import { Button, Form, Input, Modal, Select, Space, message } from "antd";
 import { checkDatabase, createDatabase, updateDatabase } from "@/api/database";
 import type { DatabaseType, DatabaseView } from "@/types/database/response";
+import ConnAddressFields from "./ConnAddressFields";
+import ConnCredentialFields from "./ConnCredentialFields";
 import ContainerDetect from "./ContainerDetect";
-
-/** 区分「校验失败」（错误已标注在字段上）与接口异常 */
-function isValidateFailed(err: unknown): boolean {
-  return Boolean((err as { errorFields?: unknown })?.errorFields);
-}
+import { TYPE_OPTIONS, isValidateFailed } from "./instanceFormShared";
 
 export interface InstanceFormModalRef {
   open: (row?: DatabaseView) => void;
   focusName: () => void;
 }
-
-const TYPE_OPTIONS = [
-  { value: "mysql", label: "MySQL" },
-  { value: "mariadb", label: "MariaDB" },
-  { value: "postgresql", label: "PostgreSQL" },
-  { value: "redis", label: "Redis" },
-  { value: "mongodb", label: "MongoDB" },
-];
 
 const InstanceFormModal = forwardRef<
   InstanceFormModalRef,
@@ -228,86 +208,8 @@ const InstanceFormModal = forwardRef<
             ) : null
           }
         </Form.Item>
-        <Space size={16} style={{ display: "flex" }} wrap>
-          <Form.Item
-            name="address"
-            label="地址 / 容器名"
-            rules={[{ required: true, message: "请输入地址" }]}
-            style={{ width: 300 }}
-          >
-            <Input placeholder="远程 IP/域名 或 本机容器名" />
-          </Form.Item>
-          <Form.Item
-            name="port"
-            label="端口"
-            rules={[{ required: true }]}
-            style={{ width: 120 }}
-          >
-            <InputNumber min={1} max={65535} style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item name="version" label="版本" style={{ width: 140 }}>
-            <Input placeholder="展示用，可空" />
-          </Form.Item>
-        </Space>
-        <Space size={16} style={{ display: "flex" }} wrap>
-          <Form.Item
-            name="initial_db"
-            label="初始库"
-            style={{ width: 200 }}
-            extra="PG 默认 postgres，MongoDB 默认 admin"
-          >
-            <Input />
-          </Form.Item>
-          <Form.Item
-            name="username"
-            label="管理账号"
-            rules={[{ required: true, message: "请输入账号" }]}
-            style={{ width: 200 }}
-          >
-            <Input />
-          </Form.Item>
-          <Form.Item
-            name="password"
-            label={editing ? "管理密码（留空沿用）" : "管理密码"}
-            rules={[
-              ({ getFieldValue }) => ({
-                validator: (_, value) =>
-                  !value && getFieldValue("from") === "remote" && !editing
-                    ? Promise.reject(new Error("请输入密码"))
-                    : Promise.resolve(),
-              }),
-            ]}
-            style={{ width: 200 }}
-            extra="宿主机/容器免密部署可留空"
-          >
-            <Input.Password />
-          </Form.Item>
-          <Form.Item name="timeout" label="超时(秒)" style={{ width: 120 }}>
-            <InputNumber min={1} max={300} style={{ width: "100%" }} />
-          </Form.Item>
-        </Space>
-        <Space size={16}>
-          <Form.Item name="ssl" valuePropName="checked">
-            <Checkbox>启用 TLS</Checkbox>
-          </Form.Item>
-          <Form.Item name="skip_verify" valuePropName="checked">
-            <Checkbox>跳过证书校验</Checkbox>
-          </Form.Item>
-        </Space>
-        <Form.Item noStyle shouldUpdate>
-          {({ getFieldValue }) =>
-            getFieldValue("from") === "host" ? (
-              <Form.Item
-                name="service_unit"
-                label="systemd 服务"
-                style={{ width: 300 }}
-                extra="如 mariadb.service / redis-server.service，用于启停与重载（可空）"
-              >
-                <Input placeholder="自动填写常可留空" />
-              </Form.Item>
-            ) : null
-          }
-        </Form.Item>
+        <ConnAddressFields />
+        <ConnCredentialFields editing={!!editing} />
         <Form.Item name="description" label="描述">
           <Input.TextArea rows={2} />
         </Form.Item>

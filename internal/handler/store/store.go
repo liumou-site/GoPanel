@@ -39,7 +39,6 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`installed/:id/logs`, h.InstalledLogs)
 	g.POST(`installed/:id/power`, h.InstalledPower)
 	g.POST(`installed/:id/uninstall`, h.InstalledUninstall)
-	g.DELETE(`installed/:id`, h.InstalledDelete)
 }
 
 // atoi 解析分页查询参数（非法输入回退 0，由 QueryRequest.Normalize 兜默认值）。

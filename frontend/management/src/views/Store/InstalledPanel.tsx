@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Empty, Input, Pagination, Space, Spin, message } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import {
-  deleteStoreInstalled,
   getStoreInstalled,
   getStoreInstalledDetail,
   powerStoreInstalled,
@@ -112,19 +111,6 @@ export default function InstalledPanel({
     }
   };
 
-  /** 删除安装记录（不卸载容器，仅清理误装 / 残留记录） */
-  const handleDelete = async (record: StoreInstalledItem) => {
-    try {
-      await deleteStoreInstalled(record.id);
-      message.success("记录已删除");
-      setDetail(null);
-      load();
-      onChanged();
-    } catch (err) {
-      message.error(reportError(err, "删除记录失败"));
-    }
-  };
-
   return (
     <>
       <div className="store-toolbar">
@@ -187,7 +173,6 @@ export default function InstalledPanel({
         detail={detail}
         loading={detailLoading}
         onClose={() => setDetail(null)}
-        onDelete={handleDelete}
       />
       <InstalledLogsModal item={logsItem} onClose={() => setLogsItem(null)} />
       <UninstallModal

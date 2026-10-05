@@ -1,4 +1,4 @@
-// 已安装应用：列表 / 详情 / 卸载 / 删除记录。
+// 已安装应用：列表 / 详情 / 卸载。
 package store
 
 import (
@@ -177,29 +177,4 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 		return
 	}
 	response.OK(c, res)
-}
-
-// InstalledDelete 删除安装记录。
-//
-// @Summary 删除安装记录
-// @Description 按 ID 删除安装记录（不执行卸载）
-// @Tags store
-// @Produce json
-// @Param id path int true "安装ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /store/installed/{id} [delete]
-func (h *Handler) InstalledDelete(c *gin.Context) {
-	id, ok := params.ID(c, "id")
-	if !ok {
-		return
-	}
-	if err := h.svc.RemoveInstalled(id); err != nil {
-		if errors.Is(err, berrors.ErrNotFound) {
-			response.NotFound(c, "安装记录不存在")
-			return
-		}
-		response.ServerError(c, "删除安装记录失败")
-		return
-	}
-	response.OK(c, nil)
 }

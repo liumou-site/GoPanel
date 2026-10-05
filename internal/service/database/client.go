@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -51,6 +52,11 @@ func DefaultPort(dbType string) uint {
 }
 
 // DSN 拼装远程连接 DSN（mysql/pg），带超时与 TLS 配置。
+//
+// 地址以 / 开头按 unix socket 连接：Debian 系 MariaDB 的 root@localhost
+// 默认使用 unix_socket 认证插件（按对端进程凭据免密，仅 socket 通道生效，
+// TCP 一律退回密码认证报 1698），面板以 root 运行时经 socket 可直接免密纳管；
+// PostgreSQL 的 libpq 同样支持 host=socket目录。
 func (i DBInfo) DSN() (string, error) {
 	port := i.Port
 	if port == 0 {
@@ -61,8 +67,13 @@ func (i DBInfo) DSN() (string, error) {
 		cfg := mysql.NewConfig()
 		cfg.User = i.Username
 		cfg.Passwd = i.Password
-		cfg.Net = `tcp`
-		cfg.Addr = fmt.Sprintf(`%s:%d`, i.Address, port)
+		if strings.HasPrefix(i.Address, `/`) {
+			cfg.Net = `unix`
+			cfg.Addr = i.Address
+		} else {
+			cfg.Net = `tcp`
+			cfg.Addr = fmt.Sprintf(`%s:%d`, i.Address, port)
+		}
 		cfg.Timeout = time.Duration(i.Timeout) * time.Second
 		cfg.ReadTimeout = 30 * time.Second
 		cfg.ParseTime = true

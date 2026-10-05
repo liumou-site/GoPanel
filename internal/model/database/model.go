@@ -87,7 +87,7 @@ type Database struct {
 	Type        string `gorm:"column:type;size:30" json:"type" xml:"type"`                          // 数据库类型（mysql/mariadb/postgresql/redis/mongodb）
 	From        string `gorm:"column:from;size:10" json:"from" xml:"from"`                          // 来源（local=本机容器 host=宿主机安装 remote=远程）
 	Version     string `gorm:"column:version;size:30" json:"version" xml:"version"`                 // 版本（远程连接时展示用，可为空）
-	Address     string `gorm:"column:address;size:255" json:"address" xml:"address"`                // 地址（远程 IP/域名，或 local 时容器名；host 固定 127.0.0.1）
+	Address     string `gorm:"column:address;size:255" json:"address" xml:"address"`                // 地址（远程 IP/域名，或 local 时容器名；host 固定 127.0.0.1，以 / 开头按 unix socket 连接）
 	Port        uint   `gorm:"column:port" json:"port" xml:"port"`                                  // 端口
 	InitialDB   string `gorm:"column:initial_db;size:100" json:"initial_db" xml:"initial_db"`       // 初始库（PG 的 postgres / MongoDB 的 admin）
 	Username    string `gorm:"column:username;size:100" json:"username" xml:"username"`             // 管理账号

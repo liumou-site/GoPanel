@@ -120,9 +120,7 @@ func (s *StoreService) RemoveInstalled(id uint) error {
 		return err
 	}
 	return storeinstalledrepo.New().Delete(id)
-}
-
-// fillInstalledAppMeta 按应用描述补充图标 / 分类 / 简介与可升级标记（查不到时留空）
+} // fillInstalledAppMeta 按应用描述补充图标 / 分类 / 简介与可升级标记（查不到时留空）
 func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 	apps, err := storeapprepo.New().List(&storedata.AppQueryRequest{})
 	if err != nil {

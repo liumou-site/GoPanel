@@ -4,22 +4,14 @@ import {
   Button,
   Descriptions,
   Modal,
-  Popconfirm,
   Space,
   Spin,
   Tag,
   Tooltip,
   Typography,
 } from "antd";
-import {
-  DeleteOutlined,
-  ExportOutlined,
-  FolderOpenOutlined,
-} from "@ant-design/icons";
-import type {
-  StoreInstalledDetail,
-  StoreInstalledItem,
-} from "@/types/store/response";
+import { ExportOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import type { StoreInstalledDetail } from "@/types/store/response";
 import { formatDateTime } from "@/utils/format";
 import CopyButton from "@/components/CopyButton";
 import { normalizeExternalURL } from "./storeLinks";
@@ -29,16 +21,12 @@ interface Props {
   detail: StoreInstalledDetail | null; /** 已安装应用详情（必填，null 表示未加载） */
   loading: boolean; /** 加载中状态（必填） */
   onClose: () => void; /** 关闭弹窗回调（必填） */
-  onDelete?: (
-    record: StoreInstalledItem,
-  ) => void; /** 删除安装记录回调（可选） */
 }
 
 export default function InstalledDetailModal({
   detail,
   loading,
   onClose,
-  onDelete,
 }: Props) {
   const stackURL = normalizeExternalURL(detail?.repo_raw_url || "");
   /** 工作目录绝对路径优先，缺省退回相对路径（老记录未补字段时也能点） */
@@ -162,18 +150,6 @@ export default function InstalledDetailModal({
           {detail?.compose || ""}
         </pre>
       )}
-      {detail?.record && onDelete ? (
-        <div style={{ marginTop: 16, textAlign: "right" }}>
-          <Popconfirm
-            title="仅删除安装记录，不影响已运行的容器"
-            onConfirm={() => onDelete(detail.record)}
-          >
-            <Button danger icon={<DeleteOutlined />} size="small">
-              删除安装记录
-            </Button>
-          </Popconfirm>
-        </div>
-      ) : null}
     </Modal>
   );
 }

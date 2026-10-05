@@ -253,10 +253,3 @@ export function uninstallStoreApp(
     },
   });
 }
-
-export function deleteStoreInstalled(id: number) {
-  return request<void>({
-    url: `/store/installed/${id}`,
-    method: "DELETE",
-  });
-}
