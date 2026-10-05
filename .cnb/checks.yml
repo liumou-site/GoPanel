@@ -208,7 +208,7 @@
       --build-arg "NPM_REGISTRY=${NPM_REGISTRY:-https://registry.npmmirror.com}" \
       --build-arg "ALPINE_MIRROR=${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
       --build-arg "GOPROXY=${GOPROXY:-https://goproxy.cn,direct}" \
-      --build-arg "GOSUMDB=${GOSUMDB:-sum.golang.google.cn}" \
+      --build-arg "GOSUMDB=${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
       "$LINT_CTX" || { echo "[lint-check] 工具链镜像构建失败（见上方 docker 输出）" >&2; cnb_fatal 1; }
     # 源码树：用 `git archive HEAD` 导出 → 天然不含被 .gitignore 忽略的目录
     # （避免把本机的 node_modules / 构建残留带进容器，门禁结果与「干净检出」一致）

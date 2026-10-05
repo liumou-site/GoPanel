@@ -61,10 +61,31 @@ fi
 # npm：淘宝 npmmirror（与 frontend/management/package-lock.json 中
 #      "resolved": "https://registry.npmmirror.com/..." 完全一致，锁定可复现）
 : "${NPM_REGISTRY:=https://registry.npmmirror.com}"
-# Go：七牛 goproxy.cn（国内最稳，支持 GOSUMDB 校验）
+# Go：七牛 goproxy.cn（国内最稳，同时提供 sumdb 校验代理）
 : "${GOPROXY_MIRROR:=https://goproxy.cn,direct}"
-# GOSUMDB 走官方 sum.golang.org 常被墙，改用 goproxy.cn 的校验代理
-: "${GOSUMDB_MIRROR:=sum.golang.google.cn}"
+# GOSUMDB：**必须把校验请求也指到 goproxy.cn**，不要只写主机名。
+#
+# ⚠️ 2026-10-05（ISSUE #35）：原值为 `sum.golang.google.cn`（只写主机名），
+#    在构建节点上解析到 180.163.151.171 后握手超时：
+#      go: golang.org/x/vuln/cmd/govulncheck@v1.8.0: verifying module:
+#          Get "https://sum.golang.google.cn/lookup/golang.org/x/vuln@v1.8.0":
+#          dial tcp 180.163.151.171:443: i/o timeout
+#    golangci-lint / goimports / gosec 都装完了，只有 govulncheck 卡在校验，
+#    于是 gvt-tools.sh 汇总判红、整条 gvt-hook 流水线失败。
+#    根因是它把校验交给**另一个域名**：那个域名是国内 CDN、按网络解析到不同 IP，
+#    节点侧命中哪个 IP 全凭运气 —— Go 的校验通道成了单点，与 GOPROXY 是否可用无关。
+#
+# 写法说明（Go 规范，`go help environment` / `go help goproxy`）：
+#     GOSUMDB 的值可以是 `<dbname>` 或 `<dbname> <url>`。
+#     只写主机名时，Go 会去 `https://<主机名>/` 自己找校验库；
+#     带上 URL 时，**校验请求走这个 URL**，`dbname` 仅用于签名校验的身份比对。
+#   故：`sum.golang.org https://goproxy.cn/sumdb/sum.golang.org`
+#     · dbname 必须是 `sum.golang.org`：sumdb 的路径名固定，写
+#       `sum.golang.google.cn` 实测返回 404（`/sumdb/sum.golang.google.cn/...`）；
+#     · URL 复用 goproxy.cn —— 与 GOPROXY **同一个主机、同一条已验证通道**，
+#       校验不再走第二个域名的 DNS 抽奖。
+#     离线/镜像源自带缓存时也可叠 `direct` 兜底：URL 可写成逗号分隔的多个候选。
+: "${GOSUMDB_MIRROR:=sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}"
 # Alpine apk：清华源（alpine 容器内 apk add 加速）
 # ⚠️ 2026-10-05（ISSUE #29）：原用 mirrors.ustc.edu.cn，因该源对 alpine 的
 #    APKINDEX 返回 403（`WARNING: fetching .../APKINDEX.tar.gz: HTTP 403`），

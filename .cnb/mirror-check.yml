@@ -27,4 +27,13 @@
     if command -v curl >/dev/null 2>&1; then
       curl -fsS -o /dev/null -m 10 -w 'npmmirror HTTP %{http_code}\n' "${NPM_REGISTRY}/" || echo "警告：npmmirror 探测失败"
       curl -fsS -o /dev/null -m 10 -w 'goproxy   HTTP %{http_code}\n' "https://goproxy.cn/" || echo "警告：goproxy.cn 探测失败"
+      # 校验库（sumdb）单独探一次（ISSUE #35）：GOPROXY 通不代表校验通道通。
+      # 日志里把**实际探测的 URL** 打出来，避免只看「goproxy 200」就以为万事大吉。
+      _sumdb_url="$(printf '%s' "${GOSUMDB:-}" | awk '{print $2}')"
+      if [ -n "$_sumdb_url" ]; then
+        curl -fsS -o /dev/null -m 10 -w "sumdb     HTTP %{http_code}\n" "${_sumdb_url}/supported" \
+          || echo "警告：sumdb 校验库探测失败（$_sumdb_url）—— go 下载会在 verify 阶段超时"
+      else
+        echo "警告：GOSUMDB 未带校验 URL（${GOSUMDB:-<未设置>}）—— 校验会走第二个域名的 DNS，可能单独超时（ISSUE #35）"
+      fi
     fi

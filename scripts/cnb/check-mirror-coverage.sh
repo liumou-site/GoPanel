@@ -139,7 +139,10 @@ fix_hint() { # fix_hint <类型>
        RUN printf "registry=%s\\nfetch-timeout=600000\\nfetch-retries=5\\n" "${NPM_REGISTRY}" >> /root/.npmrc
        —— 覆盖 npm 子进程、以及镜像内其它读 .npmrc 的工具' ;;
 	GO) echo '     修复：本 stage 内声明 ARG GOPROXY=https://goproxy.cn,direct 与
-       ARG GOSUMDB=sum.golang.google.cn，并 ENV GOPROXY / GOSUMDB（必须在 go build 之前）' ;;
+       ARG GOSUMDB="sum.golang.org https://goproxy.cn/sumdb/sum.golang.org"，
+       并 ENV GOPROXY / GOSUMDB（必须在 go build 之前）
+       ⚠️ GOSUMDB 必须带 URL（不要只写主机名），否则校验会走第二个域名的 DNS，
+          与 GOPROXY 是否可用无关地单独超时（ISSUE #35）' ;;
 	APT) echo '     修复：本 stage 内、任何 apt-get 之前替换 /etc/apt/sources.list（如 mirrors.ustc.edu.cn），
        或改用 alpine 底座 + ALPINE_MIRROR' ;;
 	PIP) echo '     修复：pip install 加 `-i ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}`' ;;
@@ -210,6 +213,63 @@ if [ -f .cnb/checks.yml ]; then
 	fi
 else
 	warn '.cnb/checks.yml 不存在，跳过宿主机侧镜像源顺序断言'
+fi
+
+# ------------------------------------------------------------
+#  GOSUMDB 必须带校验 URL（ISSUE #35，2026-10-05）
+#
+#  为什么单列一条（这是一次真实构建失败的根因，不是洁癖）：
+#    Go 的模块校验库地址有两种写法：
+#      · 只写主机名 —— Go 去那个域名自寻校验库；
+#      · `<dbname> <url>` —— 校验请求走给定 URL。
+#    历史上只写了主机名 `sum.golang.google.cn`。那个域名是国内 CDN，按网络
+#    解析到不同 IP，构建节点恰好吃到 180.163.151.171，握手超时：
+#        verifying module: Get "https://sum.golang.google.cn/lookup/...":
+#            dial tcp 180.163.151.171:443: i/o timeout
+#    govulncheck 装不上 → gvt-tools.sh 汇总判红 → 整条 gvt-hook 流水线失败。
+#    要害是「校验通道成了与 GOPROXY 无关的单点」：GOPROXY 明明通，校验照样挂。
+#
+#  规则：唯一的**取值来源**是 scripts/cnb/mirror-env.sh 的 GOSUMDB_MIRROR，
+#    它必须带 URL；其余文件只做「透传 / 引用」，因此本检查只看两件事：
+#      ① 仓库里**不得再出现**只写主机名的旧值 sum.golang.google.cn；
+#      ② mirror-env.sh 的 GOSUMDB_MIRROR 默认值里必须有 https:// URL。
+#    这样既钉住根因，又不靠 grep 猜各处千奇百怪的赋值写法。
+# ------------------------------------------------------------
+_gosumdb_src='scripts/cnb/mirror-env.sh'
+
+# ① 旧值（只写主机名）不得回潮 —— 全仓扫（排除 .git 与本文档自身的举例）
+if grep -rn 'sum\.golang\.google\.cn' . \
+	--exclude-dir=.git --exclude-dir=node_modules \
+	--exclude=CHANGELOG.md --exclude=check-mirror-coverage.sh 2>/dev/null | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | grep -q .; then
+	bad '仓库出现旧值 sum.golang.google.cn（只写主机名的 GOSUMDB）—— 校验会走第二个域名，可能单独超时'
+	grep -rn 'sum\.golang\.google\.cn' . \
+		--exclude-dir=.git --exclude-dir=node_modules \
+		--exclude=CHANGELOG.md --exclude=check-mirror-coverage.sh 2>/dev/null | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | sed 's/^/     /' >&2
+	cat >&2 <<'HINT'
+     修复：GOSUMDB 写成 `<dbname> <url>`，URL 复用 GOPROXY 的主机：
+       GOSUMDB="sum.golang.org https://goproxy.cn/sumdb/sum.golang.org"
+HINT
+	fail=1
+else
+	ok '仓库无旧的 GOSUMDB 主机名写法（sum.golang.google.cn）'
+fi
+
+# ② 唯一取值来源必须带 URL
+if [ -f "$_gosumdb_src" ]; then
+	_line="$(grep -nE 'GOSUMDB_MIRROR[[:space:]]*:=' "$_gosumdb_src" | head -1 || true)"
+	if [ -z "$_line" ]; then
+		bad "$_gosumdb_src 未定义 GOSUMDB_MIRROR（唯一取值来源缺失）"
+		fail=1
+	elif printf '%s' "$_line" | grep -qE 'https?://'; then
+		ok "$_gosumdb_src: GOSUMDB_MIRROR 带校验 URL（校验与 GOPROXY 同主机）"
+	else
+		bad "$_gosumdb_src: GOSUMDB_MIRROR 只有主机名，未指定校验 URL"
+		printf '     %s\n' "$_line" >&2
+		fail=1
+	fi
+else
+	bad "缺少 $_gosumdb_src（GOSUMDB 唯一取值来源）"
+	fail=1
 fi
 
 if [ "$fail" -eq 0 ]; then
