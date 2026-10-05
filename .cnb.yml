@@ -12,13 +12,16 @@
 #    .cnb/checks.yml         工程门禁 stage（go vet/行数 + 前端 typecheck/lint）
 #    .cnb/mirror-check.yml   国内镜像源自检 stage（打印生效地址 + 连通性探测）
 #    .cnb/dev.yml             master push → ARM64 自托管机（节点直连）
-#                             两条并行流水线：一条二进制线（三架构二进制 → Release
-#                             `dev`，每次覆盖，ISSUE #238）+ 一条官网线（VitePress
-#                             → EdgeOne）
+#                             三条并行流水线：
+#                              ① dev-binary 三架构二进制 → Release `dev`
+#                                 （每次覆盖，ISSUE #238）
+#                              ② website    VitePress 官网 → EdgeOne
+#                              ③ gvt-hook   规范检查（按 .gvt/hook/ 配置逐项重放，
+#                                 ISSUE #14；与①②并列，判红不拦住构建发布）
 #    .cnb/dev-produce.yml     dev 各构建 stage 片段（二进制**明细步骤**片段 ×5 +
-#                             官网构建 / 部署片段）；ISSUE #3 起二进制线按
-#                             前端依赖/前端编译/后端依赖/后端编译/上传 拆开，
-#                             每步各自计时，见该文件头部
+#                             官网构建 / 部署片段 + gvt 规范检查片段）；ISSUE #3 起
+#                             二进制线按 前端依赖/前端编译/后端依赖/后端编译/上传
+#                             拆开，每步各自计时，见该文件头部
 #    .cnb/pr.yml              pull_request → 只跑门禁（**已停用**，未 include）
 #    .cnb/release.yml         tag_push → 三架构二进制发版 + Release 附件
 #    .cnb/release-stages.yml  release 各构建 stage 片段（被 release.yml 引用）
@@ -26,7 +29,7 @@
 #  ── 触发分流 ────────────────────────────────────────────────
 #  本仓库（liumou_site/GoPanel）按触发条件分流：
 #
-#    · master push → 两条并行流水线，全部落根组织 **ARM64 自托管构建机**
+#    · master push → 三条并行流水线，全部落根组织 **ARM64 自托管构建机**
 #                    （runner.namespace: group + tags: [linux, arm64, 96C512G]）：
 #                    ① dev-binary 用**原生交叉编译**构建三架构二进制（go 的
 #                          GOOS/GOARCH，不用 buildx / QEMU，ISSUE #238），发布到
@@ -37,6 +40,13 @@
 #                          **腾讯云 EdgeOne Pages**（项目名 gopanel-website，
 #                          凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供；
 #                          参考实现见 https://cnb.cool/liumou_site/dns-go）。
+#                    ③ gvt-hook 规范检查（ISSUE #14）：按 .gvt/hook/ 的钩子
+#                          配置逐项重放（而非硬编码检查项），范围 = 本次 push
+#                          改动的文件（同本地 gvt「只查暂存文件」的语义）。
+#                          **它是独立平行任务**：与①②并列、各自独立状态，
+#                          判红不会让二进制构建与官网部署 skipped —— 这正是
+#                          「不影响构建发布」的落点（对照 2026-09-20 之前把
+#                          门禁串在 stages 首位、一红就整条线 skipped 的旧写法）。
 #                    **二进制线按明细步骤拆 stage（ISSUE #3）**：前端依赖安装 /
 #                    前端编译 / 后端依赖安装 / 后端编译 / 上传 Release 各自一个
 #                    stage，每步再包 scripts/cnb/stage-time.sh —— 构建页面上就能
@@ -53,16 +63,20 @@
 #                    **制作/推送任何 Docker 镜像**（2026-09-30 起移除镜像制作，
 #                    仅剩二进制交付），docker 仅作为「借 go / node 工具链」的
 #                    载体（见 scripts/cnb/build-binaries.sh 的 MODE=docker 分支）。
-#                    **push 只构建二进制 + 官网**：不再挂工程门禁
-#                    （lint/check 系列），门禁由 pr / release 线承担；
+#                    **push 的规范检查是独立平行线（③）**：不再把
+#                    lint/check 系列串在交付链上（2026-09-20 的教训 ——
+#                    串在 stages 首位时门禁一红，二进制与官网全 skipped）；
+#                    现在由 ③ 单独承载，检查项照 .gvt/hook/ 配置走。
 #                    产物为 Release `dev` 附件（见 ①）。
 #                    **检测变动构建（ISSUE #258，2026-09-30 升级为两级）**：
 #                    每条并行流水线都有 **Pipeline 级 ifModify**（路径集
 #                    .paths-* 定义在 .cnb/dev-produce.yml，Stage 级同源引用）——
 #                    未命中的流水线**整条不启动**，不 clone、不占节点；
 #                    替代 ISSUE #138 的「一律重新构建」。
-#                    例：只改 Go → 二进制重建，官网不启动；
-#                        只改官网源码/根文档 → 只有 website（构建 + 部署）启动。
+#                    例：只改 Go → 二进制重建 + 规范检查，官网不启动；
+#                        只改官网源码/根文档 → 只有 website（构建 + 部署）启动；
+#                        只改 .gvt 钩子配置 → 只有 gvt-hook 规范检查启动
+#                        （门禁口径变了，最该自检）。
 #                    路径集覆盖不足会造成「改了代码却不构建」的假绿，
 #                    新增产物依赖的路径必须同步补进对应 .paths-*。
 #    · pull_request → **已停用**（2026-09-22，ISSUE #195）：.cnb/pr.yml 不再被 include，
@@ -128,8 +142,10 @@ include:
   # release 各构建 stage 片段
   - .cnb/release-stages.yml
   # dev 构建 stage 片段（被 .cnb/dev.yml 引用；ISSUE #138：重新接入）
+  # 含 .gvt-hook-check-cnb 与 .paths-gvt-hook（ISSUE #14 的规范检查）
   - .cnb/dev-produce.yml
   # 触发线（2026-09-22，ISSUE #195：pr 线已停用，仅注释引用、文件保留）
+  # dev.yml 现含三条并行流水线：dev-binary / website / gvt-hook（ISSUE #14）
   - .cnb/dev.yml
   # - .cnb/pr.yml   # 已停用：PR 门禁改由人工/上下文决定是否恢复，见 .cnb/pr.yml 头部
   - .cnb/release.yml
