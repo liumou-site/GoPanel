@@ -18,8 +18,9 @@ type ImageItem struct {
 	Created   int64    `json:"created"`    // 创建时间戳（秒）
 }
 
-// ListImages 查询镜像列表（name 为标签关键字）。
-func (s *Service) ListImages(name string) ([]ImageItem, error) {
+// ListImages 查询镜像列表（name 为标签关键字；dangling 为 true/false 时分别
+// 只保留未打标签的悬空镜像 / 已打标签镜像，其余值不过滤）。
+func (s *Service) ListImages(name, dangling string) ([]ImageItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
 	cli, err := s.Client()
@@ -37,6 +38,9 @@ func (s *Service) ListImages(name string) ([]ImageItem, error) {
 		if name != `` && !matchImageName(item.Tags, name) {
 			continue
 		}
+		if !matchImageDangling(item.Tags, dangling) {
+			continue
+		}
 		items = append(items, item)
 	}
 	return items, nil
@@ -51,6 +55,18 @@ func matchImageName(tags []string, name string) bool {
 		}
 	}
 	return false
+}
+
+// matchImageDangling 悬空镜像筛选：无 RepoTags 即悬空。
+// dangling=true 只保留悬空，false 只保留已打标签，其余不过滤。
+func matchImageDangling(tags []string, dangling string) bool {
+	switch strings.ToLower(strings.TrimSpace(dangling)) {
+	case `true`:
+		return len(tags) == 0
+	case `false`:
+		return len(tags) > 0
+	}
+	return true
 }
 
 // RemoveImage 删除镜像（force 为 true 时强制删除）。

@@ -40,6 +40,7 @@ export default function InstancesTab() {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [type, setType] = useState<string | undefined>();
+  const [from, setFrom] = useState<string | undefined>();
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const [syncingUuid, setSyncingUuid] = useState<string | null>(null);
@@ -56,11 +57,12 @@ export default function InstancesTab() {
     console.info("[GoPanel][Database] 加载实例列表", {
       keyword,
       type,
+      from,
       page,
       size,
     });
     try {
-      const data = await listDatabases({ keyword, type, page, size });
+      const data = await listDatabases({ keyword, type, from, page, size });
       console.info("[GoPanel][Database] 实例列表加载完成", {
         total: data.total,
         rows: data.list.length,
@@ -72,7 +74,7 @@ export default function InstancesTab() {
     } finally {
       setLoading(false);
     }
-  }, [keyword, type, page, size]);
+  }, [keyword, type, from, page, size]);
 
   useEffect(() => {
     load();
@@ -205,6 +207,21 @@ export default function InstancesTab() {
             { value: "postgresql", label: "PostgreSQL" },
             { value: "redis", label: "Redis" },
             { value: "mongodb", label: "MongoDB" },
+          ]}
+        />
+        <Select
+          allowClear
+          placeholder="实例来源"
+          style={{ width: 130 }}
+          value={from}
+          onChange={(v) => {
+            setFrom(v);
+            setPage(1);
+          }}
+          options={[
+            { value: "local", label: "本机容器" },
+            { value: "host", label: "宿主机" },
+            { value: "remote", label: "远程实例" },
           ]}
         />
         <Button icon={<ReloadOutlined />} onClick={load}>

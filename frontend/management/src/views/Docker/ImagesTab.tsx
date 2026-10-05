@@ -1,7 +1,7 @@
 /** Docker 镜像标签页：列表筛选 + 上传导入 + 清理 + 删除 + 更新检测/拉取 + 详情 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Input, Space, Table, message } from "antd";
+import { Button, Input, Select, Space, Table, message } from "antd";
 import {
   CloudUploadOutlined,
   ClearOutlined,
@@ -32,6 +32,8 @@ export default function ImagesTab() {
   const [rows, setRows] = useState<DockerImageItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
+  // 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签 / 空=全部
+  const [dangling, setDangling] = useState<string>("");
   const [importOpen, setImportOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   // 更新检测结果（镜像 ID → 检测条目）与正在进行的拉取任务
@@ -47,17 +49,17 @@ export default function ImagesTab() {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const load = useCallback(
-    async (n = name) => {
+    async (n = name, d = dangling) => {
       setLoading(true);
       try {
-        setRows(await getDockerImages({ name: n }));
+        setRows(await getDockerImages({ name: n, dangling: d || undefined }));
       } catch (err) {
         message.error(reportError(err, "加载镜像失败"));
       } finally {
         setLoading(false);
       }
     },
-    [name],
+    [name, dangling],
   );
 
   useEffect(() => {
@@ -150,6 +152,19 @@ export default function ImagesTab() {
           onChange={(e) => setName(e.target.value)}
           onPressEnter={() => load()}
           style={{ width: 240 }}
+        />
+        <Select
+          value={dangling}
+          style={{ width: 140 }}
+          onChange={(v) => {
+            setDangling(v);
+            load(name, v);
+          }}
+          options={[
+            { value: "", label: "全部镜像" },
+            { value: "true", label: "悬空镜像" },
+            { value: "false", label: "已打标签" },
+          ]}
         />
         <Button onClick={() => load()}>查询</Button>
         <Button

@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import {
+  AutoComplete,
   Button,
   Empty,
   Popconfirm,
@@ -40,29 +41,49 @@ export default function KeysTab({ env, onRefreshEnv }: Props) {
   const [loading, setLoading] = useState(false);
   const [toggling, setToggling] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  // 目标用户的 authorized_keys（后端按用户读取，默认 root；可输入任意用户名）
+  const [user, setUser] = useState("root");
+  const [userDraft, setUserDraft] = useState("root");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await getSSHKeys("root");
-      setList(res.list || []);
-      setPath(res.path || "");
-    } catch (err) {
-      message.error(reportError(err, "读取公钥列表失败"));
-      setList([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (u = user) => {
+      setLoading(true);
+      try {
+        const res = await getSSHKeys(u);
+        setList(res.list || []);
+        setPath(res.path || "");
+      } catch (err) {
+        message.error(reportError(err, "读取公钥列表失败"));
+        setList([]);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user],
+  );
 
   useEffect(() => {
     load();
-  }, [load]);
+    // 仅首屏加载一次；切换用户由 commitUser 显式触发，避免重复请求
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** 提交目标用户并重新加载（输入草稿与已提交值不同才触发） */
+  const commitUser = (value: string) => {
+    const name = value.trim();
+    if (name === "" || name === user) {
+      setUserDraft(user);
+      return;
+    }
+    setUser(name);
+    setUserDraft(name);
+    load(name);
+  };
 
   const toggle = async (record: SSHKey, disabled: boolean) => {
     setToggling(record.id);
     try {
-      await toggleSSHKey("root", record.id, disabled);
+      await toggleSSHKey(user, record.id, disabled);
       message.success(disabled ? "已禁用该公钥" : "已启用该公钥");
       load();
       onRefreshEnv?.();
@@ -75,7 +96,7 @@ export default function KeysTab({ env, onRefreshEnv }: Props) {
 
   const remove = async (record: SSHKey) => {
     try {
-      await deleteSSHKey("root", record.id);
+      await deleteSSHKey(user, record.id);
       message.success("公钥已删除");
       load();
     } catch (err) {
@@ -159,7 +180,20 @@ export default function KeysTab({ env, onRefreshEnv }: Props) {
   return (
     <div>
       <Space className="ssh-toolbar" wrap>
-        <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
+        <AutoComplete
+          value={userDraft}
+          style={{ width: 160 }}
+          placeholder="目标用户"
+          options={[{ value: "root", label: "root" }]}
+          onChange={setUserDraft}
+          onSelect={commitUser}
+          onBlur={() => commitUser(userDraft)}
+        />
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={() => load()}
+          loading={loading}
+        >
           刷新
         </Button>
         <Button

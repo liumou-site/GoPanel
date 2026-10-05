@@ -159,7 +159,11 @@ export function createDockerLogTicket() {
   });
 }
 
-export function getDockerImages(params: { name?: string }) {
+export function getDockerImages(params: {
+  name?: string;
+  /** 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，缺省为全部 */
+  dangling?: string;
+}) {
   return request<DockerImageItem[]>({
     url: "/manager/docker/images",
     method: "GET",

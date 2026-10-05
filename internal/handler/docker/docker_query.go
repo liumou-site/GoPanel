@@ -110,13 +110,15 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 // Images 镜像列表。
 //
 // @Summary 镜像列表
-// @Description 返回镜像列表（含标签、大小与创建时间）
+// @Description 返回镜像列表（含标签、大小与创建时间）；支持标签关键字与悬空镜像（未打标签）筛选
 // @Tags docker
 // @Produce json
+// @Param name query string false "标签关键字，留空为全部"
+// @Param dangling query string false "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/docker/images [get]
 func (h *Handler) Images(c *gin.Context) {
-	rows, err := h.svc.ListImages(c.Query("name"))
+	rows, err := h.svc.ListImages(c.Query("name"), c.Query("dangling"))
 	if err != nil {
 		c.Error(err)
 		response.ServerError(c, "查询镜像列表失败")

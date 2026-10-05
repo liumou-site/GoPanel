@@ -18,35 +18,16 @@ import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import { cancelTask, deleteTask, getTaskDetail, getTaskList } from "@/api/task";
 import type { TaskItem, TaskStatus } from "@/types/task/response";
+import { StatusTag, TYPE_NAMES } from "./TaskTags";
 import { reportError } from "@/utils/error";
 import { formatDateTime } from "@/utils/format";
 import "./tasks.css";
-
-/** 状态标签 */
-const STATUS_META: Record<TaskStatus, { color: string; text: string }> = {
-  running: { color: "processing", text: "执行中" },
-  success: { color: "success", text: "成功" },
-  failed: { color: "error", text: "失败" },
-  canceled: { color: "default", text: "已取消" },
-};
-
-function StatusTag({ status }: { status: TaskStatus }) {
-  const meta = STATUS_META[status] ?? { color: "default", text: status };
-  return <Tag color={meta.color}>{meta.text}</Tag>;
-}
-
-/** 类型展示名 */
-const TYPE_NAMES: Record<string, string> = {
-  app: "应用商店",
-  upgrade: "面板升级",
-  certificate: "证书签发",
-  docker: "容器管理",
-};
 
 export default function ManagerTasks() {
   const [rows, setRows] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<string | undefined>();
+  const [type, setType] = useState<string | undefined>();
   const [keyword, setKeyword] = useState("");
   const [logTask, setLogTask] = useState<TaskItem | null>(null);
   const [logVisible, setLogVisible] = useState(false);
@@ -58,6 +39,7 @@ export default function ManagerTasks() {
     setLoading(true);
     try {
       const res = await getTaskList({
+        type,
         status,
         keyword: keyword || undefined,
         page: 1,
@@ -69,7 +51,7 @@ export default function ManagerTasks() {
     } finally {
       setLoading(false);
     }
-  }, [status, keyword]);
+  }, [type, status, keyword]);
 
   useEffect(() => {
     load();
@@ -221,6 +203,17 @@ export default function ManagerTasks() {
             onPressEnter={load}
             style={{ width: 220 }}
             allowClear
+          />
+          <Select
+            placeholder="类型"
+            value={type}
+            onChange={setType}
+            style={{ width: 130 }}
+            allowClear
+            options={Object.entries(TYPE_NAMES).map(([value, label]) => ({
+              value,
+              label,
+            }))}
           />
           <Select
             placeholder="状态"
