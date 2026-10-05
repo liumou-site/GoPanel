@@ -1,18 +1,11 @@
 /** 网站信息填写表单（自 ProxyForm.tsx 拆分）：按网站类型条件渲染 */
-import {
-  AutoComplete,
-  Form,
-  Input,
-  InputNumber,
-  Radio,
-  Select,
-  Switch,
-} from "antd";
+import { Form, Input, InputNumber, Radio, Select, Switch } from "antd";
 import type { FormInstance } from "antd";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
 import type { WebServerTarget } from "@/types/manager/network/proxy";
 import type { CertificateItem } from "@/types/certificate/response";
+import ProxyDomainField from "./ProxyDomainField";
 import ProxyUpstreamBinder from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";
 
@@ -28,7 +21,6 @@ interface ProxyFormFieldsProps {
   form: FormInstance<ProxyFormData>; /** 父组件传入的表单实例（必填） */
   upstreamList: UpstreamItem[]; /** 已加载的上游（首页，必填） */
   upstreamTotal: number; /** 上游总数（绑定选择器按它决定下拉还是弹窗搜索，必填） */
-  dnsOptions: string[]; /** dns-go 解析记录域名列表（必填） */
   certOptions: CertificateItem[]; /** 可选证书列表（必填） */
   siteType: string; /** 当前选中的网站类型（必填） */
   isHttpSite: boolean; /** 是否为 HTTP 类站点（必填） */
@@ -41,7 +33,6 @@ export default function ProxyFormFields({
   form,
   upstreamList,
   upstreamTotal,
-  dnsOptions,
   certOptions,
   siteType,
   isHttpSite,
@@ -108,21 +99,7 @@ export default function ProxyFormFields({
           >
             <InputNumber min={1} max={65535} style={{ width: "100%" }} />
           </Form.Item>
-          <Form.Item
-            label="绑定域名（可从 dns-go 解析记录选择）"
-            name="domain"
-            style={{ flex: 1 }}
-          >
-            <AutoComplete
-              placeholder="如：example.com，支持从 dns-go 记录选择"
-              options={dnsOptions.map((d) => ({ value: d }))}
-              filterOption={(input, option) =>
-                (option?.value ?? "")
-                  .toLowerCase()
-                  .includes(input.toLowerCase())
-              }
-            />
-          </Form.Item>
+          <ProxyDomainField form={form} />
         </div>
       )}
       {siteType === "tcp_udp" && (

@@ -4,8 +4,6 @@ import { Button, Form, Modal, Steps, message } from "antd";
 import { getProxyTargets } from "@/api/proxy";
 import { getUpstreamList } from "@/api/upstream";
 import { UPSTREAM_DIRECT_LIMIT } from "./ProxyUpstreamBinder";
-import { getDNSList } from "@/api/dns";
-import type { DNSRecordItem } from "@/types/dns/response";
 import { getCertificateOptions } from "@/api/certificate";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
@@ -34,7 +32,6 @@ export default function ProxyForm({
   const [form] = Form.useForm<ProxyFormData>();
   const [upstreamList, setUpstreamList] = useState<UpstreamItem[]>([]);
   const [upstreamTotal, setUpstreamTotal] = useState(0);
-  const [dnsOptions, setDnsOptions] = useState<string[]>([]);
   const [certOptions, setCertOptions] = useState<CertificateItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [targets, setTargets] = useState<WebServerTarget[]>([]);
@@ -63,14 +60,6 @@ export default function ProxyForm({
           setUpstreamTotal(res.total || 0);
         })
         .catch((e) => message.error(reportError(e, "加载上游列表")));
-      // 联动 dns-go：拉取解析记录供域名快速选择
-      getDNSList({ page: 1, page_size: 100 })
-        .then((res) =>
-          setDnsOptions(
-            (res.list || []).map((r: DNSRecordItem) => r.full_domain || ""),
-          ),
-        )
-        .catch(() => setDnsOptions([]));
       // 托管证书列表：站点可直接引用，避免手工粘贴 PEM
       getCertificateOptions()
         .then((res) => setCertOptions(res.list || []))
@@ -208,7 +197,6 @@ export default function ProxyForm({
           form={form}
           upstreamList={upstreamList}
           upstreamTotal={upstreamTotal}
-          dnsOptions={dnsOptions}
           certOptions={certOptions}
           siteType={siteType}
           isHttpSite={isHttpSite}
