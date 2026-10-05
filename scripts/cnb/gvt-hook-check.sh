@@ -462,11 +462,22 @@ else
 	log "---- 安装 gvt 检查工具（golangci-lint / goimports / gosec / govulncheck）----"
 	# 容器侧断言：gvt-tools.sh 用 `command -v` 判定「装好了没」，
 	# 而它自己也要在 PATH 上被找到，故两侧都靠这份 PATH 串起来。
+	#
+	#  ⚠️ 用 `sh` 而不是 `bash` 调用 gvt-tools.sh —— alpine 系镜像**不装 bash**
+	#    （只有 busybox ash，`sh` 指向它）。2026-10-05 构建 cnb-k5r-1k46bt0dm-003
+	#    即因此判红：gvt 本体装完，接着只打印一行
+	#      sh: bash: not found
+	#    就 die「检查工具安装失败」——报错里连脚本名都没有，像是「脚本坏了」，
+	#    实际是解释器不存在。
+	#    host 模式同理：宿主机是否装 bash 不由本门禁决定，而 gvt-tools.sh 自身
+	#    是 POSIX sh 语法（受 check-posix-sh.sh 门禁约束，scripts/cnb/*.sh 全量
+	#    过 `sh -n`），用 sh 跑与用 bash 跑等价且更少假设。
+	#    上面 gvt 本体安装（INSTALL_CMD）同理不再经 sh -c 里的 bash。
 	TOOLS_CMD="set -e
 $apk_mirror_cmd
 export PATH='$GVT_TOOL_DIR:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 export GVT_TOOL_DIR='$GVT_TOOL_DIR'
-bash '$ROOT_DIR/scripts/cnb/gvt-tools.sh'"
+sh '$ROOT_DIR/scripts/cnb/gvt-tools.sh'"
 	engines_run "$GOLANG_IMAGE" "." "$TOOLS_CMD" || die "检查工具安装失败（scripts/cnb/gvt-tools.sh）"
 fi
 
