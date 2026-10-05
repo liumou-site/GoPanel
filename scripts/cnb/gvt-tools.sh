@@ -29,8 +29,35 @@
 #    scripts/cnb/gvt-hook-check.sh（CI 的 gvt 规范检查流水线）
 #  该脚本负责「在哪个容器里跑、PATH 怎么给」，本脚本只管「怎么装、装到哪」。
 #
+#  ── ⚠️ 安装时的校验库：不能依赖 sum.golang.google.cn（回归 cnb-q54-1k46c8d7v）──
+#  2026-10-06 构建 cnb-q54-1k46c8d7v 判红现场（gvt 规范检查线，最后的收尾工步）：
+#    go: golang.org/x/vuln/cmd/govulncheck@v1.8.0: golang.org/x/vuln@v1.8.0:
+#      verifying module: golang.org/x/vuln@v1.8.0:
+#      Get "https://sum.golang.google.cn/lookup/golang.org/x/vuln@v1.8.0":
+#        dial tcp 180.163.151.171:443: i/o timeout
+#  三个工具（golangci-lint / goimports / gosec）都装成了，卡在**最后一个**
+#  govulncheck 上，于是 92s 的成果全丢、整条流水线判红。
+#
+#  为什么会走 sum.golang.google.cn：mirror-env.sh 把 GOSUMDB 指到了
+#  sum.golang.google.cn（本意是绕开被墙的 sum.golang.org）—— 这是**单点**，
+#  它的 IP 一旦不通，所有 go 下载立刻全挂。而 GOPROXY 是**多级逗号列表**
+#  （goproxy.cn,direct），主源故障时还能回退，两者抗故障能力不对等。
+#
+#  修复：安装时**显式把校验库指到 goproxy.cn**（与 GOPROXY 主源同一个站，
+#  由七牛同时提供模块与校验，国内可达性最好）。go 的默认行为是
+#  `GOSUMDB=<name> <GOSUMDB 的 URL>`，把 GOSUMDB 写成完整的 `name+url`
+#  形式即可换掉那个死掉的域名：
+#    GOSUMDB="sum.golang.google.cn+https://goproxy.cn/sumdb/sum.golang.org"
+#  （`+`／空格两种写法 go 都接受；这里用 `+`，免得值里出现空格、
+#    在 docker -e / printf 传递、以及「变量忘了加引号」时被拆成两个词）
+#  ⚠️ 仅覆盖**本脚本的安装动作**：gvt 跑检查时的环境由 gvt-hook-check.sh
+#     的 -e GOSUMDB 决定，那是另一层口径，本脚本不动它。
+#  ⚠️ 这是「备用地址」而非「关闭校验」：GONOSUMDB / GOFLAGS=-mod=mod 之类
+#     会顺手把供应链校验一起关掉，本项目不接受（门禁的意义就在于此）。
+#
 #  ── 可覆盖的环境变量 ────────────────────────────────────────
 #    GVT_TOOLS=        逗号分隔，只装其中几个（排障用）
+#    GVT_TOOLS_GOSUMDB    覆盖安装时用的校验库（默认见上方，指到 GOPROXY 主源）
 #    GVT_TOOL_DIR      gvt 与各检查工具共用的安装目录（必须已在 PATH 上）
 #    GVT_TOOL_*_VERSION  覆盖单个工具的版本（见下方默认值）
 #    GVT_TOOLS_DRY_RUN=1  只打印将执行的命令
@@ -65,6 +92,15 @@ GOSEC_VERSION="${GVT_TOOL_GOSEC_VERSION:-v2.29.0}"
 GOVULNCHECK_VERSION="${GVT_TOOL_GOVULNCHECK_VERSION:-v1.8.0}"
 
 TOOL_NAMES="golangci-lint goimports gosec govulncheck"
+
+# 安装时用的校验库：`<name> <url>` 两段式。
+#  · name 用回 sum.golang.google.cn，是为了**校验策略不变**（还是那台 sumdb 的
+#    签名密钥，只是换个可达的入口去取记录）；
+#  · url 指到 goproxy.cn 的 sumdb 反代 —— 与 GOPROXY 主源同一个站，
+#    国内可达性最好，且不再依赖 sum.golang.google.cn 那个单点 IP。
+#  排障时可覆盖：GVT_TOOLS_GOSUMDB="sum.golang.org"（回到官方库）等。
+GVT_TOOLS_GOSUMDB="${GVT_TOOLS_GOSUMDB:-sum.golang.google.cn+https://goproxy.cn/sumdb/sum.golang.org}"
+export GVT_TOOLS_GOSUMDB
 
 pkg_of() {
 	case "$1" in
@@ -112,7 +148,10 @@ for _t in $TOOL_NAMES; do
 		continue
 	fi
 	log "---- 安装 $_t（$_pkg）----"
-	if GOBIN="$GVT_TOOL_DIR" CGO_ENABLED=0 go install "$_pkg"; then
+	# 校验库显式指到 GOPROXY 的主源（goproxy.cn）：sum.golang.google.cn 单点
+	# 不可达时（cnb-q54-1k46c8d7v）会让「校验已下好的包」变成致命错误，
+	# 哪怕模块本身早就从 goproxy.cn 拉完了。见文件头「安装时的校验库」。
+	if GOBIN="$GVT_TOOL_DIR" CGO_ENABLED=0 GOSUMDB="$GVT_TOOLS_GOSUMDB" go install "$_pkg"; then
 		if installed "$_t"; then
 			INSTALLED_LIST="$INSTALLED_LIST $_t"
 			log "✅ $_t 就绪（$GVT_TOOL_DIR/$_t）"
@@ -123,6 +162,12 @@ for _t in $TOOL_NAMES; do
 	else
 		FAILED_LIST="$FAILED_LIST $_t"
 		warn "$_t 安装失败（$_pkg）"
+		# 网络类失败（校验库/代理超时）与「代码问题」的处置完全不同：
+		# 前者重试或换源即可，后者得改包名/版本。这里把生效中的源打出来，
+		# 省掉一轮「到底走的哪个源」的猜测（cnb-q54-1k46c8d7v 现场就只有
+		# 一句 dial tcp ... i/o timeout，看不出是 sumdb 还是 proxy）。
+		warn "  当前源：GOPROXY=${GOPROXY:-<未设置>} GOSUMDB=${GOSUMDB:-<未设置>}"
+		warn "  本次安装用：GOSUMDB=$GVT_TOOLS_GOSUMDB（可用同名变量覆盖）"
 	fi
 done
 
