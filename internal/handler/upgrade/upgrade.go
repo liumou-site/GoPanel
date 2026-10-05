@@ -41,6 +41,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`rollback`, h.Rollback)
 	g.GET(`about`, h.About)
 	g.POST(`restart`, h.Restart)
+	g.POST(`service_restart`, h.ServiceRestart)
 }
 
 // Check 检测是否有新版本可用。

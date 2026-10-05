@@ -4,6 +4,7 @@ import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
 import DnsTab from "./DnsTab";
 import LoginBgTab from "./LoginBgTab";
+import ServiceTab from "./ServiceTab";
 
 export default function SettingsTabs() {
   return (
@@ -13,6 +14,7 @@ export default function SettingsTabs() {
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },
+        { key: "service", label: "服务管理", children: <ServiceTab /> },
       ]}
     />
   );

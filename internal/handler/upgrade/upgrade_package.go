@@ -137,3 +137,35 @@ func (h *Handler) Restart(c *gin.Context) {
 		LoginURL: safeEntryLoginURL(),
 	})
 }
+
+// ServiceRestart 重启面板服务（无需待生效升级包，系统设置入口）。
+//
+// @Summary 重启面板
+// @Description 原地重启面板进程（exec 自身，PID 不变；如有待生效升级包会顺带生效）。
+// @Description 二次确认：confirm 参数必须为「重启」，防止误触。
+// @Tags upgrade
+// @Produce json
+// @Param confirm query string true "二次确认信息，必须为「重启」"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "确认信息不符或当前平台不支持自重启"
+// @Router /upgrade/service_restart [post]
+func (h *Handler) ServiceRestart(c *gin.Context) {
+	if strings.TrimSpace(c.Query("confirm")) != `重启` {
+		response.BadRequest(c, "二次确认信息不符，请输入「重启」")
+		return
+	}
+	if !h.svc.Restartable() {
+		response.BadRequest(c, "当前平台不支持面板内自重启，请在命令行 / systemd 中重启服务")
+		return
+	}
+	// 延迟到响应写出后再重启，避免请求方拿到连接错误
+	go func() {
+		time.Sleep(1200 * time.Millisecond)
+		upgrade.RestartProcess()
+	}()
+	response.OK(c, upgradedata.RestartResponse{
+		Restart:  true,
+		Message:  "面板即将重启，期间页面数据可能短暂不可用",
+		LoginURL: safeEntryLoginURL(),
+	})
+}

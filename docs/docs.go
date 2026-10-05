@@ -10013,6 +10013,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/upgrade/service_restart": {
+            "post": {
+                "description": "原地重启面板进程（exec 自身，PID 不变；如有待生效升级包会顺带生效）。\n二次确认：confirm 参数必须为「重启」，防止误触。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upgrade"
+                ],
+                "summary": "重启面板",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "二次确认信息，必须为「重启」",
+                        "name": "confirm",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "确认信息不符或当前平台不支持自重启",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/upgrade/unignore": {
             "post": {
                 "description": "取消对指定版本的忽略",

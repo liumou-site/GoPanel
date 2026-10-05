@@ -74,6 +74,15 @@ export function restartUpgrade() {
   });
 }
 
+/** 重启面板服务（系统设置入口；无需待生效升级包，confirm 必须为「重启」作二次确认） */
+export function restartPanelService() {
+  return request<{ restart: boolean; message: string; login_url?: string }>({
+    url: "/upgrade/service_restart",
+    method: "POST",
+    params: { confirm: "重启" },
+  });
+}
+
 export function getUpgradeProgress() {
   return request<UpgradeProgressResult>({
     url: "/upgrade/progress",
