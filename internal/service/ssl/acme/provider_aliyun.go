@@ -148,3 +148,67 @@ func (p *aliyunProvider) DeleteTXT(ctx context.Context, record Record) error {
 
 // 确保实现 Provider 接口（编译期校验）
 var _ Provider = (*aliyunProvider)(nil)
+
+// ListDomains 账号下域名列表（分页聚合，最多 20 页）
+func (p *aliyunProvider) ListDomains(ctx context.Context) ([]string, error) {
+	const pageSize = int64(100)
+	out := []string{}
+	for page := int64(1); page <= 20; page++ {
+		resp, err := p.client.DescribeDomains(
+			(&alidns.DescribeDomainsRequest{}).SetPageNumber(page).SetPageSize(pageSize))
+		if err != nil {
+			return nil, aliErr(err)
+		}
+		if resp.Body == nil || resp.Body.Domains == nil {
+			break
+		}
+		for _, item := range resp.Body.Domains.Domain {
+			if zone := strings.TrimSuffix(strings.ToLower(tea.StringValue(item.DomainName)), `.`); zone != `` {
+				out = append(out, zone)
+			}
+		}
+		if len(resp.Body.Domains.Domain) < int(pageSize) {
+			break
+		}
+	}
+	return out, nil
+}
+
+// ListRecords 域名下解析记录（全类型，内存按主机记录模糊过滤；最多 50 页）
+func (p *aliyunProvider) ListRecords(
+	ctx context.Context, domain, hostKeyword string,
+) ([]DomainRecord, error) {
+	out := []DomainRecord{}
+	for page := int64(1); page <= 50; page++ {
+		resp, err := p.client.DescribeDomainRecords(
+			(&alidns.DescribeDomainRecordsRequest{}).
+				SetDomainName(domain).SetPageNumber(page).SetPageSize(100))
+		if err != nil {
+			return nil, aliErr(err)
+		}
+		if resp.Body == nil || resp.Body.DomainRecords == nil {
+			break
+		}
+		for _, item := range resp.Body.DomainRecords.Record {
+			rr := tea.StringValue(item.RR)
+			if !rrMatches(rr, hostKeyword) {
+				continue
+			}
+			out = append(out, DomainRecord{
+				ID:     tea.StringValue(item.RecordId),
+				Host:   rr,
+				Type:   tea.StringValue(item.Type),
+				Value:  tea.StringValue(item.Value),
+				TTL:    int(tea.Int64Value(item.TTL)),
+				Status: rrStatus(tea.StringValue(item.Status)),
+			})
+		}
+		if len(resp.Body.DomainRecords.Record) < 100 {
+			break
+		}
+	}
+	return out, nil
+}
+
+// 确保实现 RecordSource 接口（编译期校验）
+var _ RecordSource = (*aliyunProvider)(nil)

@@ -110,7 +110,10 @@ func TestTaskRunFailed(t *testing.T) {
 		m, err := svc.Get(id)
 		return err == nil && m.IsTerminal()
 	})
-	m, _ := svc.Get(id)
+	m, err := svc.Get(id)
+	if err != nil {
+		t.Fatalf("读取任务失败: %v", err)
+	}
 	if m.Status != taskdata.StatusFailed || !strings.Contains(m.ErrorMsg, `boom`) {
 		t.Fatalf("终态错误: %s %q", m.Status, m.ErrorMsg)
 	}
@@ -132,7 +135,10 @@ func TestTaskRecover(t *testing.T) {
 	if err != nil || count != 1 {
 		t.Fatalf("恢复应置失败 1 个任务: %d %v", count, err)
 	}
-	m, _ := svc.Get(id)
+	m, err := svc.Get(id)
+	if err != nil {
+		t.Fatalf("读取任务失败: %v", err)
+	}
 	if m.Status != taskdata.StatusFailed {
 		t.Fatalf("恢复后状态错误: %s", m.Status)
 	}
@@ -160,7 +166,10 @@ func TestTaskCancelMidStep(t *testing.T) {
 		m, err := svc.Get(id)
 		return err == nil && m.IsTerminal()
 	})
-	m, _ := svc.Get(id)
+	m, err := svc.Get(id)
+	if err != nil {
+		t.Fatalf("读取任务失败: %v", err)
+	}
 	if m.Status != taskdata.StatusCanceled {
 		t.Fatalf("步骤中途取消应记为 canceled: %s %s", m.Status, m.ErrorMsg)
 	}

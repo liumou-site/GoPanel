@@ -35,7 +35,11 @@ type namesiloResponse struct {
 			Type     string `xml:"type"`      // 记录类型
 			Host     string `xml:"host"`      // 主机记录
 			Value    string `xml:"value"`     // 记录值
+			TTL      int    `xml:"ttl"`       // TTL（秒）
 		} `xml:"resource_record"` // 记录列表（查询时返回）
+		Domains struct {
+			Domain []string `xml:"domain"` // 域名列表（listDomains 时返回）
+		} `xml:"domains"` // 域名集合
 	} `xml:"reply"` // 响应主体
 }
 
@@ -168,3 +172,38 @@ func (p *namesiloProvider) call(ctx context.Context, action string, params map[s
 
 // 确保实现 Provider 接口
 var _ Provider = (*namesiloProvider)(nil)
+
+// ListDomains 账号下域名列表
+func (p *namesiloProvider) ListDomains(ctx context.Context) ([]string, error) {
+	resp, err := p.call(ctx, `listDomains`, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	out = append(out, resp.Reply.Domains.Domain...)
+	return out, nil
+}
+
+// ListRecords 域名下解析记录（内存按主机记录模糊过滤）
+func (p *namesiloProvider) ListRecords(
+	ctx context.Context, domain, hostKeyword string,
+) ([]DomainRecord, error) {
+	resp, err := p.call(ctx, `dnsListRecords`, map[string]string{`domain`: domain})
+	if err != nil {
+		return nil, err
+	}
+	out := []DomainRecord{}
+	for _, item := range resp.Reply.ResourceRecord {
+		if !rrMatches(item.Host, hostKeyword) {
+			continue
+		}
+		out = append(out, DomainRecord{
+			ID: item.RecordID, Host: item.Host, Type: strings.ToUpper(item.Type),
+			Value: item.Value, TTL: item.TTL,
+		})
+	}
+	return out, nil
+}
+
+// 确保实现 RecordSource 接口（编译期校验）
+var _ RecordSource = (*namesiloProvider)(nil)

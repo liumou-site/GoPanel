@@ -172,3 +172,80 @@ func hStr(v string) *string { return &v }
 
 // 确保实现 Provider 接口（编译期校验）
 var _ Provider = (*huaweiProvider)(nil)
+
+// ListDomains 账号下公网 Zone 列表（单次最多 500）
+func (p *huaweiProvider) ListDomains(ctx context.Context) ([]string, error) {
+	resp, err := p.client.ListPublicZones(&model.ListPublicZonesRequest{Limit: hI32(500)})
+	if err != nil {
+		return nil, hErr(err)
+	}
+	out := []string{}
+	if resp.Zones == nil {
+		return out, nil
+	}
+	for _, zone := range *resp.Zones {
+		if zone.Name == nil {
+			continue
+		}
+		if name := strings.TrimSuffix(strings.ToLower(*zone.Name), `.`); name != `` {
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
+// ListRecords Zone 下记录集（全类型；记录集可能含多值，逐值展开一条记录）
+func (p *huaweiProvider) ListRecords(
+	ctx context.Context, domain, hostKeyword string,
+) ([]DomainRecord, error) {
+	zoneID, err := p.resolveZone(ctx, domain)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := p.client.ListRecordSetsByZone(&model.ListRecordSetsByZoneRequest{
+		ZoneId: zoneID,
+		Limit:  hI32(500),
+	})
+	if err != nil {
+		return nil, hErr(err)
+	}
+	out := []DomainRecord{}
+	if resp.Recordsets == nil {
+		return out, nil
+	}
+	for _, item := range *resp.Recordsets {
+		if item.Id == nil || item.Name == nil || item.Type == nil {
+			continue
+		}
+		rr := stripZoneSuffix(*item.Name, domain)
+		if !rrMatches(rr, hostKeyword) {
+			continue
+		}
+		values := []string{``}
+		if item.Records != nil {
+			values = *item.Records
+		}
+		for _, v := range values {
+			ttl := 0
+			if item.Ttl != nil {
+				ttl = int(*item.Ttl)
+			}
+			out = append(out, DomainRecord{
+				ID: *item.Id, Host: rr, Type: *item.Type,
+				Value: v, TTL: ttl, Status: rrStatus(hStrVal(item.Status)),
+			})
+		}
+	}
+	return out, nil
+}
+
+// hStrVal 华为 SDK 响应字符串字段取值（nil 安全）
+func hStrVal(v *string) string {
+	if v == nil {
+		return ``
+	}
+	return *v
+}
+
+// 确保实现 RecordSource 接口（编译期校验）
+var _ RecordSource = (*huaweiProvider)(nil)

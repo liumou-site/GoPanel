@@ -4,8 +4,6 @@
 //   - 鉴权：请求头 X-API-Key（dns-go middleware.handleApiKeyAuth；
 //     API Key 由 dns-go「API Key 管理」签发，摘要落库，支持 IP 白名单与启停）；
 //   - 灵活查询：GET {base}/api/domain/records/flexible（page/page_size/host/types[]/host_fuzzy）
-//   - 新增记录：POST {base}/api/domain/record（domain_id/host/type/value/ttl/status/remark）
-//   - 更新记录：PUT {base}/api/domain/record/:id（字段可选，value/ttl 为主）
 //   - 响应信封：{success, code, message, data}（pkg.Response）
 //
 // 配置（环境变量，与 upgrade 模块同模式，不进 config.toml）：
@@ -110,42 +108,17 @@ func (s *Service) Records(host, recordType string, page, pageSize int) ([]*dnsli
 	return records, list.Total, nil
 }
 
-// AddRecord 新增解析记录（校验规则由 dns-go 侧执行，错误消息原样透出）。
-func (s *Service) AddRecord(req dnslinkdata.RecordAddRequest) error {
+// Ping 探测 dns-go 联动是否可用：调用一次列记录接口（page_size=1），
+// 可达且鉴权通过即视为正常（服务不可达 / 密钥失效都会在此暴露）。
+func (s *Service) Ping() error {
 	if !s.Configured() {
-		return fmt.Errorf(`dns-go 联动未配置`)
+		return fmt.Errorf(`dns-go 未配置（GOPANEL_DNSGO_BASE_URL / GOPANEL_DNSGO_API_KEY）`)
 	}
-	if req.DomainID == 0 {
-		return fmt.Errorf(`域名 ID 不能为空`)
+	var list dnslinkdata.RecordList
+	if err := s.call(http.MethodGet, `/api/domain/records/flexible?page=1&page_size=1`, nil, &list); err != nil {
+		return err
 	}
-	if req.TTL < 1 {
-		req.TTL = 600
-	}
-	if req.Status == `` {
-		req.Status = `active`
-	}
-	req.Host = strings.TrimSpace(req.Host)
-	req.Type = strings.ToUpper(strings.TrimSpace(req.Type))
-	req.Value = strings.TrimSpace(req.Value)
-	return s.call(http.MethodPost, `/api/domain/record`, req, nil)
-}
-
-// EditRecord 更新解析记录的记录值与 TTL（dns-go 更新接口字段均可选，仅覆盖显式传入项）。
-func (s *Service) EditRecord(id uint, value string, ttl int) error {
-	if !s.Configured() {
-		return fmt.Errorf(`dns-go 联动未配置`)
-	}
-	if id == 0 {
-		return fmt.Errorf(`解析记录 ID 不能为空`)
-	}
-	body := dnslinkdata.RecordEditRequest{}
-	if value = strings.TrimSpace(value); value != `` {
-		body.Value = value
-	}
-	if ttl > 0 {
-		body.TTL = ttl
-	}
-	return s.call(http.MethodPut, fmt.Sprintf(`/api/domain/record/%d`, id), body, nil)
+	return nil
 }
 
 // call 调用 dns-go API：携带 X-API-Key，解析统一信封；

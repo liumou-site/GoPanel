@@ -54,6 +54,7 @@ type Input struct {
 // View 账号视图（不含明文凭据）
 type View struct {
 	Id               uint   `json:"id"`                 // 主键 ID
+	Uuid             string `json:"uuid"`               // 全局标识（UUIDv7）
 	Name             string `json:"name"`               // 账号名称
 	Provider         string `json:"provider"`           // DNS 厂商标识
 	ProviderName     string `json:"provider_name"`      // 厂商显示名
@@ -90,6 +91,7 @@ func NewView(m *dnsaccountdata.Account) *View {
 	}
 	return &View{
 		Id:               m.Id,
+		Uuid:             m.Uuid,
 		Name:             m.Name,
 		Provider:         m.Provider,
 		ProviderName:     dnsaccountdata.ProviderName(m.Provider),
