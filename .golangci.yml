@@ -5,43 +5,59 @@
 #     上限口径与 tool/checkline 同源（2026-09-30，ISSUE #251：250 → 300）
 #   - depguard：禁止新架构反向依赖与 webcore 生态
 #
-# 依赖 golangci-lint v1.59+（depguard rules 新版格式）。
+# ── 为什么是 v2 格式（ISSUE #29）──────────────────────────────
+#  CI 装的 golangci-lint 是 **v2**（scripts/cnb/gvt-tools.sh 钉的版本），
+#  v2 要求配置里必须有 `version: "2"`，缺了直接
+#  `unsupported version of the configuration: ""` 判红 —— 即「工具装上了、
+#  配置不认」，比工具没装更难定位（后者至少会打印一句「已跳过」）。
+#
+#  v2 相对旧的 v1 写法有几处硬性改名，改回 v1 形状会立刻报错：
+#    · 顶层加 `version: "2"`；
+#    · `linters-settings` → `linters.settings`；
+#    · `issues.exclude-rules` → `linters.exclusions.rules`；
+#    · 默认启用的检查器**不再需要**出现在 `enable` 里 ——
+#      v2 默认集是 errcheck / govet / ineffassign / staticcheck / unused，
+#      是 v1 默认集（另含 gosimple / stylecheck）的子集，后两者已并入
+#      staticcheck。旧配置显式 enable 的前三项因此删去：写一份就等于再造
+#      一份要与工具默认值对齐的口径，将来默认集变了也不会有人想起这里。
+#
+#  ⚠️ funcorder 在 v2 里进入了默认集，它会按「构造函数 → 方法」的次序挑错，
+#     本仓库暂未按该次序组织代码；这是 v2 的行为变化而非本文件能关掉的开关
+#     （要关得显式 `disable: [funcorder]`，等于把默认集又抄一遍）。
+#     ISSUE #29 里已把这件事与其余存量问题一并交回人工。
+version: "2"
+
 run:
   timeout: 5m
   tests: false
 
 linters:
   enable:
-    - govet
-    - staticcheck
-    - errcheck
     - funlen
     - depguard
-
-linters-settings:
-  funlen:
-    lines: 300
-    statements: 60
-    ignore-comments: true
-  depguard:
+  settings:
+    funlen:
+      lines: 300
+      statements: 60
+      ignore-comments: true
+    depguard:
+      rules:
+        main:
+          files:
+            - "internal/**/*.go"
+            - "cmd/**/*.go"
+            - "plugins/**/*.go"
+          deny:
+            - pkg: "github.com/coscms/webcore"
+              desc: "重构目标：新架构禁止依赖 webcore"
+            - pkg: "github.com/webx-top/echo"
+              desc: "HTTP 统一使用 gin"
+            - pkg: "github.com/webx-top/db"
+              desc: "数据层统一使用 GORM"
+            - pkg: "github.com/admpub/confl"
+              desc: "配置统一使用 viper"
+  exclusions:
     rules:
-      main:
-        files:
-          - "internal/**/*.go"
-          - "cmd/**/*.go"
-          - "plugins/**/*.go"
-        deny:
-          - pkg: "github.com/coscms/webcore"
-            desc: "重构目标：新架构禁止依赖 webcore"
-          - pkg: "github.com/webx-top/echo"
-            desc: "HTTP 统一使用 gin"
-          - pkg: "github.com/webx-top/db"
-            desc: "数据层统一使用 GORM"
-          - pkg: "github.com/admpub/confl"
-            desc: "配置统一使用 viper"
-
-issues:
-  exclude-rules:
-    - path: "_test\\.go"
-      linters:
-        - funlen
+      - path: "_test\\.go"
+        linters:
+          - funlen

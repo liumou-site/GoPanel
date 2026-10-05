@@ -47,10 +47,18 @@
 #  gvt 是 Go 工具（cmd/gvt，模块路径 cnb.cool/liumou_site/gvt）。
 #  版本**不在这里硬编码**，而是读 `.gvt/hook/**/*.toml` 的 `gvt_version`
 #  —— 那是配置文件的生成版本，也是唯一与配置匹配的版本（单一事实来源）。
-#  用 GOBIN 装到 $GVT_BIN_DIR（默认在**仓库之外**的 $GVT_HOOK_CACHE_BASE 下，
+#  用 GOBIN 装到 $GVT_TOOL_DIR（默认在**仓库之外**的 $GVT_HOOK_CACHE_BASE 下，
 #  自托管节点上跨构建持久，装一次复用；⚠️ 不能放仓内，原因见下方缓存说明）。
 #  ⚠️ 装出来的二进制必须**静态**（CGO_ENABLED=0）：它要在 golang 与 node
 #     两种 alpine 容器里共用同一个文件，动态链接必然翻车。
+#
+#  ── 检查工具：与 gvt **同一个目录**（ISSUE #29）────────────────
+#  gvt 的 golangci_lint / goimports / gosec / govulncheck 四项靠 PATH 找工具，
+#  找不到就打印「跳过：xx 未安装」（开关是开的，跳过等于不检查）。本脚本在
+#  跑检查前调 scripts/cnb/gvt-tools.sh 把它们装进 $GVT_TOOL_DIR —— 与 gvt
+#  同一个目录、同一份 PATH，于是「装了 gvt」就等于「检查工具也齐了」。
+#  ⚠️ 因此**不能**再单独改 gvt 的安装目录：两者路径一旦分叉，工具就在 PATH 外，
+#     四项又会静默退回跳过。
 #
 #  ── 检查范围：模块级全量（`-m` 的固有语义）─────────────────
 #  `gvt hook -m` 会扫描**模块目录下的全部代码文件**，与本地 `gvt hook -a`
@@ -84,7 +92,8 @@
 #                              全仓且不认 .gitignore —— 缓存落在仓内会被当成源码扫描
 #                           docker 模式下该目录会**整体挂进容器**（见 engines_run），
 #                           否则容器内写出的 gvt 二进制随 --rm 一起消失
-#    GVT_BIN_DIR            gvt 安装目录（默认 $GVT_HOOK_CACHE_BASE/gvt）
+#    GVT_TOOL_DIR           gvt 与各检查工具共用的安装目录
+#                           （默认 $GVT_HOOK_CACHE_BASE/tools）
 #    GO_TMP_DIR / GO_CACHE_DIR / GO_PATH_DIR / GOMODCACHE_DIR
 #                           可单独覆盖（默认都在 $GVT_HOOK_CACHE_BASE 下）
 #
@@ -252,7 +261,11 @@ log "gvt 版本：$GVT_MODULE_VERSION（取自 .gvt 配置的 gvt_version=$GVT_V
 #     `go: creating work dir: stat ...: no such file or directory` 退出，
 #     故每次执行前都 mkdir -p。
 GVT_HOOK_CACHE_BASE="${GVT_HOOK_CACHE_BASE:-${TMPDIR:-/tmp}/gvt-hook-cache}"
-GVT_BIN_DIR="${GVT_BIN_DIR:-$GVT_HOOK_CACHE_BASE/gvt}"
+#  工具安装目录：gvt 本体与 golangci-lint / goimports / gosec / govulncheck
+#  共用一个目录，宿主机的 [gvt 安装] 与容器内的 go install 都落到这里。
+#  ⚠️ 它必须同时在**容器 PATH 上**（engines_run 的 -e PATH）：容器内
+#     `go install` 产物、以及 gvt 要调用的检查工具，都靠 PATH 找得到。
+GVT_TOOL_DIR="${GVT_TOOL_DIR:-$GVT_HOOK_CACHE_BASE/tools}"
 GO_TMP_DIR="${GO_TMP_DIR:-$GVT_HOOK_CACHE_BASE/gotmp}"
 GO_CACHE_DIR="${GO_CACHE_DIR:-$GVT_HOOK_CACHE_BASE/gocache}"
 GO_PATH_DIR="${GO_PATH_DIR:-$GVT_HOOK_CACHE_BASE/gopath}"
@@ -325,7 +338,7 @@ engines_run() {
 	#  ⚠️ docker 模式下 $GVT_HOOK_CACHE_BASE 会整体挂进容器；若宿主机不存在该目录，
 	#     docker 会以 root 自动创建它，随后容器以 -u $CONTAINER_UID 写入时可能
 	#     因属主/权限不符而失败 —— 所以在这里以当前用户身份建，属主天然正确。
-	mkdir -p "$GO_TMP_DIR" "$GO_CACHE_DIR" "$GO_PATH_DIR" "$GOMODCACHE" "$GVT_BIN_DIR"
+	mkdir -p "$GO_TMP_DIR" "$GO_CACHE_DIR" "$GO_PATH_DIR" "$GOMODCACHE" "$GVT_TOOL_DIR"
 	if [ "$MODE" = "host" ]; then
 		(
 			cd "$ROOT_DIR/$_dir" || exit 1
@@ -343,13 +356,13 @@ engines_run() {
 	"$@" run --rm \
 		-u "$CONTAINER_UID:$CONTAINER_GID" \
 		-e HOME=/tmp \
-		-e PATH="$GVT_BIN_DIR:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+		-e PATH="$GVT_TOOL_DIR:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
 		-e GOCACHE="$GO_CACHE_DIR" \
 		-e GOPATH="$GO_PATH_DIR" \
 		-e GOMODCACHE="$GOMODCACHE" \
 		-e GOTMPDIR="$GO_TMP_DIR" \
 		-e GOFLAGS="${GOFLAGS:-}" \
-		-e GOBIN="$GVT_BIN_DIR" \
+		-e GOBIN="$GVT_TOOL_DIR" \
 		-e GOPROXY="${GOPROXY:-${GOPROXY_MIRROR:-https://goproxy.cn,direct}}" \
 		-e GOSUMDB="${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.google.cn}}" \
 		-e GOTOOLCHAIN=local \
@@ -372,16 +385,16 @@ apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; 
 # 1. 安装 / 复用 gvt
 #
 #  已装且版本一致 → 直接复用（自托管节点上跨构建持久，省一次编译）。
-#  版本不一致 / 未装 → go install 到 GVT_BIN_DIR（CGO_ENABLED=0 → 静态）。
+#  版本不一致 / 未装 → go install 到 $GVT_TOOL_DIR（CGO_ENABLED=0 → 静态）。
 #  ⚠️ 用 `go install pkg@version`（不是 go get）：不碰本仓库 go.mod。
-#  ⚠️ 容器侧**必须注入 PATH**（含 $GVT_BIN_DIR）：golang:*-alpine 的默认 PATH
+#  ⚠️ 容器侧**必须注入 PATH**（含 $GVT_TOOL_DIR）：golang:*-alpine 的默认 PATH
 #     里没有 $GOBIN（镜像默认 GOPATH=/go → $GOPATH/bin），`go install` 在
 #     GOBIN 解析后写到哪里取决于镜像内的环境，仅 `-e GOBIN=` 不足以保证
 #     产物落在我们检查的位置。2026-10-05 构建 cnb-tn5-1k460rpp5-003 即因此
 #     判红：日志停在「安装 gvt」与「未找到可执行文件」之间，go install 的
 #     输出被 `|| die` 吞掉。注入 PATH 让「装」与「找」用同一个目录。
 # ------------------------------------------------------------
-GVT_BIN="$GVT_BIN_DIR/gvt"
+GVT_BIN="$GVT_TOOL_DIR/gvt"
 GVT_PKG="cnb.cool/liumou_site/gvt/cmd/gvt"
 gvt_installed_version() {
 	[ -x "$GVT_BIN" ] || return 0
@@ -401,12 +414,12 @@ else
 	#  这里在容器里就断言产物存在，失败时把 go env 一并打出来，一次定位。
 	INSTALL_CMD="set -e
 $apk_mirror_cmd
-mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMODCACHE' '$GVT_BIN_DIR'
-GOBIN='$GVT_BIN_DIR' CGO_ENABLED=0 go install '${GVT_PKG}@${GVT_MODULE_VERSION}'
-if [ ! -x '${GVT_BIN_DIR}/gvt' ]; then
+mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMODCACHE' '$GVT_TOOL_DIR'
+GOBIN='$GVT_TOOL_DIR' CGO_ENABLED=0 go install '${GVT_PKG}@${GVT_MODULE_VERSION}'
+if [ ! -x '${GVT_TOOL_DIR}/gvt' ]; then
 	echo '[gvt-hook] ❌ 容器内 go install 后未找到产物' >&2
 	go env GOBIN GOPATH GOCACHE >&2 || true
-	ls -la '$GVT_BIN_DIR' >&2 || true
+	ls -la '$GVT_TOOL_DIR' >&2 || true
 	exit 1
 fi"
 	engines_run "$GOLANG_IMAGE" "." "$INSTALL_CMD" || die "gvt 安装失败（$GVT_PKG@$GVT_MODULE_VERSION）"
@@ -416,14 +429,45 @@ fi"
 		# 找不到产物时把「附近有什么」一并打出来：安装落到别处是历史上踩过的坑
 		# （GOBIN 未生效），只报一句「未找到」会让人再花一轮去猜路径。
 		if [ ! -x "$GVT_BIN" ]; then
-			warn "目录 $GVT_BIN_DIR 内容："
-			ls -la "$GVT_BIN_DIR" 2>&1 | sed 's/^/[gvt-hook]   /' >&2 || true
+			warn "目录 $GVT_TOOL_DIR 内容："
+			ls -la "$GVT_TOOL_DIR" 2>&1 | sed 's/^/[gvt-hook]   /' >&2 || true
 			die "gvt 安装后未在 $GVT_BIN 找到可执行文件"
 		fi
 	fi
 	INSTALLED="$(gvt_installed_version || true)"
 	[ -n "$INSTALLED" ] || warn "gvt 已安装但读取版本失败（继续执行）"
 	log "gvt 就绪：$GVT_BIN（$INSTALLED）"
+fi
+
+# ------------------------------------------------------------
+# 1.5 安装 gvt 的检查工具（ISSUE #29：把「跳过」变成「真跑」）
+#
+#  为什么必须装：.gvt/hook/backend/backend.toml 里 golangci_lint / goimports /
+#  gosec / govulncheck 的 enabled 都是 true，但 gvt 找不到二进制时会**静默
+#  跳过**并打印「跳过：xx 未安装」。于是流水线全绿、4 项检查从没跑过 ——
+#  比红更难发现（对比 ISSUE #29 的构建日志：18 项「全部通过」里有 4 项是跳过的）。
+#
+#  「工具从哪来」在 gvt-tools.sh 里说清了（镜像自带优先，go install 兜底，
+#  版本钉死）；这里只负责给它**同一个目录与同一份 PATH** —— 正是 gvt 找工具
+#  的那一份，所以「gvt 装好了」就等于「检查工具也齐了」。
+#
+#  ⚠️ gvt 本体也在这个目录（$GVT_TOOL_DIR），运行期是 $GVT_BIN —— 两者不许分叉。
+#  为什么独立成脚本而不是内联：它需要在有 go 的那一侧执行（host 就地 /
+#  docker 借 golang 容器），逻辑与「谁提供 go」耦合，内联进 YAML 会把它
+#  和流水线语法绑死；交给 engines_run 则天然复用同一套模式判定。
+# ------------------------------------------------------------
+if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
+	log "[dry-run] 跳过检查工具安装（scripts/cnb/gvt-tools.sh）"
+else
+	log "---- 安装 gvt 检查工具（golangci-lint / goimports / gosec / govulncheck）----"
+	# 容器侧断言：gvt-tools.sh 用 `command -v` 判定「装好了没」，
+	# 而它自己也要在 PATH 上被找到，故两侧都靠这份 PATH 串起来。
+	TOOLS_CMD="set -e
+$apk_mirror_cmd
+export PATH='$GVT_TOOL_DIR:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+export GVT_TOOL_DIR='$GVT_TOOL_DIR'
+bash '$ROOT_DIR/scripts/cnb/gvt-tools.sh'"
+	engines_run "$GOLANG_IMAGE" "." "$TOOLS_CMD" || die "检查工具安装失败（scripts/cnb/gvt-tools.sh）"
 fi
 
 # ------------------------------------------------------------

@@ -62,6 +62,17 @@
 - [x] `go run ./tool/checkline --max-lines 300 . internal` 通过（≤300 行）
   > 口径变更（2026-09-30，ISSUE #251）：单文件上限由 250 放宽到 300，与 `.golangci.yml`
   > 的 `funlen.lines` 同源；CI 侧在 `.cnb/checks.yml` 的 `LINT_CMD` 显式传 `--max-lines 300`。
+- [x] `gofmt -l .` / `goimports -l .` 无输出
+- [ ] `golangci-lint run` 通过（v2.14.0）—— **存量 114 项待处理**
+  > ISSUE #29 起 CI 会真跑（`scripts/cnb/gvt-tools.sh` 装工具），不再是「未安装即跳过」。
+  > 首次真跑的结果：errcheck 50 / unused 30 / staticcheck 22 / funlen 10 / govet 2。
+  > 清单见该 Issue 的评论，逐项修完之前这条为未勾选。
+- [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
+  > 规则分布：G115 116 / G304 75 / G104 53 / G301 28 / G306 21 / G302 11 / G101 9 / 其余。
+  > G101 需人工确认是否是误报（多为配置结构体字段名命中凭据模式）。
+- [x] `govulncheck ./...` 通过
+  > 前提是**构建用 Go 不带已知漏洞**：go1.26.3 下 11 条 stdlib 漏洞可达，换 go1.26.8 后为 0。
+  > 另 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧 `mongo-driver`）属依赖清理项。
 - [x] `go test ./...` 全部通过
 - [x] 依赖活跃度：全部为近半年活跃主流库（gin/gorm/viper/scs/casbin 等）
 - [x] webcore 生态零残留：`go list -m all` 无 coscms/webx-top/admpub/nging
