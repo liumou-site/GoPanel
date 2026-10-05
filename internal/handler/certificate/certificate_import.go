@@ -54,14 +54,18 @@ func (h *Handler) Import(c *gin.Context) {
 	response.OK(c, view)
 }
 
-// Export 导出证书与私钥（合并 PEM，可直接再导入本面板或 Nginx 等使用）。
+// Export 导出证书（format=pem 合并 PEM（默认）/ zip 分离文件压缩包 / pfx PKCS#12）。
 //
 // @Summary 导出证书
-// @Description 按 ID 导出证书与私钥（合并 PEM：证书链在前、私钥在后）
+// @Description 按 ID 导出证书与私钥：pem=证书链+私钥合并（默认）；zip=cert.pem+key.pem 压缩包；
+// @Description pfx=PKCS#12（需 password 参数设置打开密码）。缺少可用私钥时返回 400 并透传原因。
 // @Tags certificate
 // @Produce json
 // @Param id path int true "证书ID"
+// @Param format query string false "导出格式：pem（默认）/ zip / pfx"
+// @Param password query string false "PFX 打开密码（format=pfx 时必填）"
 // @Success 200 {object} string "操作成功"
+// @Failure 400 {object} response.Body "参数错误（缺私钥 / 缺密码 / 格式不支持）"
 // @Failure 404 {object} response.Body "证书不存在"
 // @Router /certificate/{id}/export [get]
 func (h *Handler) Export(c *gin.Context) {
@@ -69,17 +73,24 @@ func (h *Handler) Export(c *gin.Context) {
 	if !ok {
 		return
 	}
-	certPEM, keyPEM, err := h.svc.KeyPair(uuid)
+	format := strings.TrimSpace(c.Query(`format`))
+	if format == `` {
+		format = sslsvc.ExportPEM
+	}
+	data, ext, err := h.svc.Export(uuid, format, c.Query(`password`))
 	if err != nil {
-		response.NotFound(c, certError(err))
+		respondCertError(c, err)
 		return
 	}
-	var b strings.Builder
-	b.WriteString(strings.TrimRight(certPEM, "\n"))
-	b.WriteString("\n")
-	b.WriteString(keyPEM)
-	c.Header(`Content-Disposition`, `attachment; filename="`+pemFileName(c)+`.pem"`)
-	c.Data(200, `application/x-pem-file`, []byte(b.String()))
+	mime := `application/x-pem-file`
+	switch ext {
+	case `zip`:
+		mime = `application/zip`
+	case `pfx`:
+		mime = `application/x-pkcs12`
+	}
+	c.Header(`Content-Disposition`, `attachment; filename="`+pemFileName(c)+`.`+ext+`"`)
+	c.Data(200, mime, data)
 }
 
 // pemFileName 由证书名称推导安全的下载文件名（非法字符替换为下划线）

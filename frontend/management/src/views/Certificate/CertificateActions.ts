@@ -6,6 +6,7 @@ import {
   exportCertificate,
   renewACMECertificate,
   renewCertificate,
+  type CertificateExportFormat,
 } from "@/api/certificate";
 import type { CertificateItem } from "@/types/certificate/response";
 import { reportError } from "@/utils/error";
@@ -56,11 +57,15 @@ export async function removeCert(record: CertificateItem, after: AfterChange) {
   }
 }
 
-/** 导出证书与私钥（合并 PEM，可再导入本面板或供 Nginx 等使用） */
-export async function exportCert(record: CertificateItem) {
+/** 导出证书：pem=合并 PEM / zip=分离文件压缩包 / pfx=PKCS#12（需密码），按格式命名下载 */
+export async function exportCert(
+  record: CertificateItem,
+  format: CertificateExportFormat,
+  password?: string,
+) {
   try {
-    const blob = await exportCertificate(record.id);
-    downloadBlob(blob, `${record.name}.pem`);
+    const blob = await exportCertificate(record.id, format, password);
+    downloadBlob(blob, `${record.name}.${format}`);
   } catch (err) {
     message.error(reportError(err, "导出证书失败"));
   }

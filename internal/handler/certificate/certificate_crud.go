@@ -184,7 +184,7 @@ func (h *Handler) Download(c *gin.Context) {
 	}
 	certPEM, _, err := h.svc.KeyPair(uuid)
 	if err != nil {
-		response.NotFound(c, certError(err))
+		respondCertError(c, err)
 		return
 	}
 	c.Header(`Content-Disposition`, `attachment; filename="gopanel-cert.crt"`)

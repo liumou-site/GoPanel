@@ -40,6 +40,7 @@ require (
 	github.com/huaweicloud/huaweicloud-sdk-go-v3 v0.1.217
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.131
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dnspod v1.3.131
+	software.sslmate.com/src/go-pkcs12 v0.7.3
 )
 
 require (

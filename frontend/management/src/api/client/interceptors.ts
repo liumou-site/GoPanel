@@ -73,7 +73,7 @@ function handleSuccess(response: AxiosResponse) {
   return res as never;
 }
 
-function handleError(error: AxiosError) {
+async function handleError(error: AxiosError) {
   // 网络/HTTP 错误：控制台打印完整请求与响应详情，提示文案取 axios/后端原始信息
   console.error("[GoPanel] 请求失败", error, {
     url: error.config?.url,
@@ -93,15 +93,34 @@ function handleError(error: AxiosError) {
   if (status === 401) {
     handleUnauthorized();
   }
+  // blob 错误体：导出/下载类接口报错时响应是 JSON 信封的 Blob，
+  // 需解析出 message，否则只能显示 axios 通用文案（如 status code 404）
+  const blobMsg = await blobErrorMessage(error.response?.data);
   // 追踪 ID 优先取服务端响应头回传值，其次信封体的 request_id
   const serverRid = getServerRequestID(error);
   const body = error.response?.data as
     { message?: string; request_id?: string } | undefined;
   const msg = withRequestID(
-    body?.message || error.message,
+    blobMsg || body?.message || error.message,
     serverRid || body?.request_id,
   );
   return Promise.reject(new Error(msg));
+}
+
+/** 从 Blob 形式的 JSON 错误信封中解析提示文案（非 JSON 返回 undefined） */
+async function blobErrorMessage(data: unknown): Promise<string | undefined> {
+  if (!(data instanceof Blob)) {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(await data.text()) as {
+      message?: string;
+      request_id?: string;
+    };
+    return parsed.message || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

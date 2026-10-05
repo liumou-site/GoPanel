@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
+	"cnb.cool/liumou.site/GoPanel/internal/response"
 	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
 )
 
@@ -25,6 +26,20 @@ func certError(err error) string {
 		return `参数不合法（名称与至少一个域名必填，密钥位数支持 2048/3072/4096）`
 	}
 	return err.Error()
+}
+
+// respondCertError 导出/下载类接口的错误映射：
+// 404=证书不存在；400=缺私钥等参数问题（透传服务层具体原因，如
+// 「手工导入的证书缺少可用私钥，请重新导入」）；其余 500。
+func respondCertError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, sslsvc.ErrNotFound):
+		response.NotFound(c, `证书不存在，请刷新后重试`)
+	case errors.Is(err, sslsvc.ErrInvalidInput):
+		response.BadRequest(c, err.Error())
+	default:
+		response.ServerError(c, err.Error())
+	}
 }
 
 // splitDomains 拆分逗号/空白分隔的域名输入。

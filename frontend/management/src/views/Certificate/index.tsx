@@ -10,6 +10,7 @@ import { reportError } from "@/utils/error";
 import { useCertificate } from "@/hooks/useCertificate";
 import { renewCert, removeCert, exportCert } from "./CertificateActions";
 import { CertificateColumns } from "./CertificateColumns";
+import CertificateExportModal from "./CertificateExportModal";
 import CertificateForm from "./CertificateForm";
 import CertificateImportForm from "./CertificateImportForm";
 import CertificateStats from "./CertificateStats";
@@ -34,6 +35,7 @@ export default function ManagerCertificate() {
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<CertificateItem | null>(null);
+  const [exportItem, setExportItem] = useState<CertificateItem | null>(null);
   const [task, setTask] = useState<TaskModalState | null>(null);
 
   const handleSubmit = async (data: Parameters<typeof cert.submit>[1]) => {
@@ -131,7 +133,7 @@ export default function ManagerCertificate() {
                 }),
               ),
             onDelete: (record) => removeCert(record, afterRowChange),
-            onExport: exportCert,
+            onExport: setExportItem,
           })}
           dataSource={cert.rows}
           size="small"
@@ -149,6 +151,14 @@ export default function ManagerCertificate() {
         open={importOpen}
         onCancel={() => setImportOpen(false)}
         onSubmit={handleImport}
+      />
+      <CertificateExportModal
+        open={!!exportItem}
+        record={exportItem}
+        onClose={() => setExportItem(null)}
+        onExport={(record, format, password) =>
+          exportCert(record, format, password)
+        }
       />
       <CertificateForm
         open={formOpen}

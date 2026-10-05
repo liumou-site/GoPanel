@@ -156,11 +156,19 @@ export function importCertificate(data: CertificateImportFormData) {
   });
 }
 
-/** 导出证书与私钥（合并 PEM：证书链在前、私钥在后） */
-export function exportCertificate(id: number) {
+/** 证书导出格式：pem=证书链+私钥合并 / zip=分离文件压缩包 / pfx=PKCS#12 */
+export type CertificateExportFormat = "pem" | "zip" | "pfx";
+
+/** 导出证书（format 缺省为 pem 合并 PEM；pfx 需提供打开密码） */
+export function exportCertificate(
+  id: number,
+  format: CertificateExportFormat = "pem",
+  password?: string,
+) {
   return requestBlob({
     url: `/certificate/${id}/export`,
     method: "GET",
     responseType: "blob",
+    params: { format, password: password || undefined },
   });
 }

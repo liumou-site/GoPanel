@@ -29,7 +29,7 @@ interface CertificateColumnsProps {
   onDelete: (record: CertificateItem) => void; /** 删除回调（必填） */
   onExport: (
     record: CertificateItem,
-  ) => void; /** 导出回调（必填，证书+私钥合并 PEM） */
+  ) => void; /** 导出回调（必填，打开导出弹窗选择格式） */
 }
 
 /** 来源标签：私有 CA / 云平台 / 手工导入 */
