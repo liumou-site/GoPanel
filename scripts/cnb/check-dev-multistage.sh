@@ -417,6 +417,118 @@ else
 	ok "build-binaries.sh 的 go mod download 未带 -mod（Go 1.26 兼容）"
 fi
 
+# ---- C.2.1 gvt 规范检查线门禁（2026-10-05，ISSUE #14）----
+#  诉求：push 要触发**独立的**规范检查，口径照 .gvt 钩子配置，且不影响构建发布。
+#  这一节钉住三件事，防的都是「看起来还在、其实已经失效」的静默退化：
+#    · 平行性：gvt-hook 必须是 dev.yml 里**并列的一条流水线**，
+#      而不是被塞回 ①/② 的 stages（塞回去 = 一红就 skipped，正是诉求要避免的）；
+#    · 口径同源：检查项必须由脚本读 .gvt 配置，不允许在 YAML/脚本里硬编码阈值
+#      （硬编码就会与 .gvt 漂移，本地过、CI 红，或反过来）；
+#    · 不阻断交付：这条线的判红不得影响 ①② 的状态（由平台并行语义保证，
+#      这里断言「没有把它写进 ①② 的 stages」）。
+GVT_CHECK=scripts/cnb/gvt-hook-check.sh
+if [ -f "$GVT_CHECK" ]; then
+	ok "存在 gvt 规范检查脚本 $GVT_CHECK（ISSUE #14）"
+else
+	bad "缺少 $GVT_CHECK —— push 线的规范检查失去实现（ISSUE #14 回归）"
+fi
+if [ -f "$GVT_CHECK" ]; then
+	# 检查项必须从 .gvt 配置读取，而不是写死
+	for pat in '.gvt/hook.toml' '.gvt/hook/backend/GoPanel.toml' 		'.gvt/hook/frontend/frontend-management.toml' 'gvt_enabled' 'changed_files'; do
+		if grep -qF -- "$pat" "$GVT_CHECK"; then
+			ok "gvt-hook-check.sh 依赖 $pat"
+		else
+			bad "gvt-hook-check.sh 缺少 $pat —— 检查口径会与 .gvt 配置脱钩"
+		fi
+	done
+	# 范围必须是「本次改动文件」，不得退回全仓（全仓 = 存量代码天天空判红）。
+	# ⚠️ 判定口径：允许 `git ls-files` 作为**拿不到构建基线时的最后兜底**
+	#    （首次构建 / 单提交仓库），但必须与 `git diff` 同行（即退化路径）；
+	#    独立的枚举循环才是「退回全仓」的形态，那种用法一概判红。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep 'git ls-files' | grep -qv 'git diff'; then
+		bad "gvt-hook-check.sh 把 git ls-files 用作独立的范围枚举 —— 会把存量代码判红（gvt 本地只看暂存文件）"
+	else
+		ok "gvt-hook-check.sh 的范围来自 git diff（git ls-files 仅作拿不到基线时的退化兜底）"
+	fi
+	# 键的 **section 归属** 必须在（曾经踩过：只看键名、不看它属于哪个 [section]，
+	# 于是顶层 `enabled = true`（模块总开关）被当成了 [go_vet] 的 enabled，
+	# 同时把 [go_vet] 的也算在它头上 —— 全部检查项被误判为「未启用」，门禁假绿）。
+	if grep -qF 'sec == sec_want' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 的 TOML 读取带 section 归属判定（顶层 enabled 不会串到 [go_vet]）"
+	else
+		bad "gvt-hook-check.sh 的 TOML 读取缺少 section 归属判定 —— 同名键会互相串，检查项会被误判未启用（假绿）"
+	fi
+	# 本仓库门禁跑在多种 awk 上：不得依赖区间量词 {n,m}（实测部分 awk 不认，
+	# 正则会静默永不匹配 —— 比报错更难查）。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '/[^/]*\{[0-9]+,[0-9]*\}'; then
+		bad "gvt-hook-check.sh 的正则用了区间量词 {n,m} —— 部分 awk 不支持会静默不匹配"
+	else
+		ok "gvt-hook-check.sh 的正则未用区间量词（跨 awk 实现安全）"
+	fi
+	# 不许静默跳过：缺工具链必须明确报错
+	if grep -q '本门禁\*\*不装工具\*\*，也不静默跳过' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 缺工具链时明确报错（不静默假绿）"
+	else
+		bad "gvt-hook-check.sh 缺工具链时可能静默跳过 —— 门禁会变成假绿"
+	fi
+fi
+# stage 片段必须在 dev-produce.yml 定义，并挂 .paths-gvt-hook
+if grep -q '^\.gvt-hook-check-cnb:' .cnb/dev-produce.yml; then
+	ok ".cnb/dev-produce.yml 定义了 .gvt-hook-check-cnb"
+else
+	bad ".cnb/dev-produce.yml 缺少 .gvt-hook-check-cnb —— 流水线没有 stage 可挂"
+fi
+if grep -q '^\.paths-gvt-hook:' .cnb/dev-produce.yml; then
+	ok ".cnb/dev-produce.yml 定义了 .paths-gvt-hook（Pipeline 级与 Stage 级同源）"
+else
+	bad ".cnb/dev-produce.yml 缺少 .paths-gvt-hook —— 无法做变动过滤，且两级口径会漂移"
+fi
+_gvt_blk="$(awk '/^\.gvt-hook-check-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.gvt-hook-check-cnb:/)exit} f' .cnb/dev-produce.yml)"
+if printf '%s' "$_gvt_blk" | grep -q 'ifModify: !reference \[.paths-gvt-hook\]'; then
+	ok ".gvt-hook-check-cnb 挂了 .paths-gvt-hook（与 Pipeline 级同源）"
+else
+	bad ".gvt-hook-check-cnb 未挂 .paths-gvt-hook —— 流水线启动但 stage 全 skip 的迷惑状态"
+fi
+if printf '%s' "$_gvt_blk" | grep -q 'stage-time.sh'; then
+	ok ".gvt-hook-check-cnb 用 stage-time.sh 计时（耗时在构建页面上可读）"
+else
+	bad ".gvt-hook-check-cnb 未用 stage-time.sh —— 规范检查耗时不可见"
+fi
+# 平行性：必须是 dev.yml 里独立的一条流水线
+if grep -qE '^[[:space:]]*-[[:space:]]*name:[[:space:]]*gvt-hook[[:space:]]*$' .cnb/dev.yml; then
+	ok ".cnb/dev.yml 把 gvt-hook 声明为独立流水线（ISSUE #14 的「平行任务」落点）"
+else
+	bad ".cnb/dev.yml 未把 gvt-hook 声明为独立流水线 —— 规范检查会失去平行性"
+fi
+if grep -qF '!reference [.gvt-hook-check-cnb]' .cnb/dev.yml; then
+	ok ".cnb/dev.yml 挂载了 .gvt-hook-check-cnb"
+else
+	bad ".cnb/dev.yml 未挂载 .gvt-hook-check-cnb（片段定义了却没人引用）"
+fi
+# 反向红线：规范检查不得被塞进 ①② 的 stages（塞回去 = 判红就 skipped 交付链）
+for _bin in .dev-build-frontend-install-cnb .dev-build-frontend-compile-cnb \
+	.dev-build-backend-deps-cnb .dev-build-backend-compile-cnb .dev-publish-binary-cnb \
+	.site-build-cnb .site-deploy-cnb; do
+	# 段提取：从**键行本身**（`^<key>:`）开始，到下一个顶层键（行首非空白）为止。
+	# ⚠️ 两个坑都要避：起点不能靠 index 在注释里误命中；终点必须真的截断，
+	#    否则会把后面所有片段都吞进来（gvt 片段就在文件末尾）。
+	# 终点判据有两条：下一个顶层键（行首非空白），或下一条片段的分隔注释
+	# （`# ====` 开头的横幅）—— 片段之间普遍夹着横幅注释，只看顶层键会把
+	# 最后一条片段一路吞到文件末尾，误报「混入」。
+	_blk="$(awk -v k="^$_bin:" '
+		$0 ~ k { f=1; print; next }
+		f && /^#[[:space:]]*==/ { exit }
+		f && /^[^[:space:]#]/ { exit }
+		f { print }
+	' .cnb/dev-produce.yml)"
+	if grep -qF "!reference [$_bin]" .cnb/dev.yml && \
+		printf '%s' "$_blk" | grep -q 'gvt-hook-check'; then
+		bad "$_bin 里混入了 gvt 规范检查 —— 会让规范检查重新变成交付链的前置门禁"
+	else
+		ok "$_bin 未混入 gvt 规范检查（交付链与规范检查解耦）"
+	fi
+done
+
 # ---- C.3 「依赖预取 = 编译口径」（2026-10-03，ISSUE #3 二轮）----
 #  用户观察：③「后端依赖安装」已单独跑过 go mod download，④「后端编译」日志里
 #  又出现一轮下载。根因是**两侧模块图口径不一致**：
@@ -529,7 +641,8 @@ done
 for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
-	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh; do
+	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
+	scripts/cnb/gvt-hook-check.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then
