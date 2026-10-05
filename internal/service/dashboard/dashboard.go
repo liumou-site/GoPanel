@@ -7,8 +7,8 @@ package dashboard
 
 import (
 	dashboarddata "cnb.cool/liumou.site/GoPanel/internal/model/dashboard"
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
 
 	"cnb.cool/liumou.site/GoPanel/internal/repository/certificate"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/database"

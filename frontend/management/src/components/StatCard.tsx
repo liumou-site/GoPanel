@@ -40,9 +40,7 @@ export default function StatCard({
             prefix={prefix}
             suffix={suffix}
           />
-          {sub && (
-            <div style={{ fontSize: 12, marginTop: -4 }}>{sub}</div>
-          )}
+          {sub && <div style={{ fontSize: 12, marginTop: -4 }}>{sub}</div>}
         </div>
       </div>
     </Card>

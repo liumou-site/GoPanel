@@ -39,13 +39,9 @@ interface StatCardItem {
 }
 
 /** 状态分布片段（带色小字） */
-const StatusPart = ({
-  text,
-  color,
-}: {
-  text: string;
-  color: string;
-}) => <span style={{ color }}>{text}</span>;
+const StatusPart = ({ text, color }: { text: string; color: string }) => (
+  <span style={{ color }}>{text}</span>
+);
 
 /** 非零状态片段拼接（全零返回 undefined，不渲染 sub 行） */
 function joinStatusParts(
@@ -166,7 +162,9 @@ function buildStatCards(summary: DashboardSummary): StatCardItem[] {
           text: `未检测 ${summary.dns_accounts - summary.dns_accounts_ok - summary.dns_accounts_fail}`,
           color: "var(--text-3)",
           count:
-            summary.dns_accounts - summary.dns_accounts_ok - summary.dns_accounts_fail,
+            summary.dns_accounts -
+            summary.dns_accounts_ok -
+            summary.dns_accounts_fail,
         },
       ]),
     },
