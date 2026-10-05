@@ -31,7 +31,7 @@ features:
     details: 站点配置存库按需渲染 nginx / Caddy 并即时落盘，负载均衡与上游健康检查，HTTPS 证书一键签发
   - icon: 🔐
     title: SSL 证书中心
-    details: 面板私有 CA 签发通配符证书，云平台 ACME + DNS-01 自动签发与续签，证书导入导出
+    details: 面板私有 CA 签发通配符证书；云平台签发双通道 —— 云厂商自有接口（网络最稳）+ ACME 标准协议，自动签发与续签
   - icon: 🖥️
     title: 服务器运维
     details: 服务器信息与实时性能、端口监控、防火墙、SSH 管理与守护、堡垒机、Web 终端

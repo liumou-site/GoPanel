@@ -62,7 +62,7 @@ const (
 	CertProviderCustom = `custom_acme`
 )
 
-// CertProviderItem 证书平台元信息
+// CertProviderItem 证书平台（签发渠道）元信息
 type CertProviderItem struct {
 	Value      string `json:"value"`       // 档位
 	Label      string `json:"label"`       // 展示名
@@ -71,14 +71,75 @@ type CertProviderItem struct {
 	Desc       string `json:"desc"`        // 描述
 }
 
-// CertProviders 证书平台列表
+// CertProviders 证书平台（签发渠道）列表。
+//
+// 每个厂商账号只会绑定其中一种：默认 `acme`（标准协议，靠本账号的 DNS 凭据
+// 完成 DNS-01 验证，CA 由证书上的 CA 决定）；若绑定某厂商自有证书服务，
+// 则该账号只能用于该厂商的证书签发通道 —— 签发由厂商后端完成，跨厂商一律拒绝。
 var CertProviders = []*CertProviderItem{
-	{Value: CertProviderACME, Label: `ACME 标准协议`, SupportDNS: true, Desc: `按证书上的 CA 目录发起 DNS-01 签发，可指向任意兼容 ACME 的服务`},
-	{Value: CertProviderAliyun, Label: `阿里云数字证书`, SupportDNS: true, Desc: `通过阿里云 DNS 凭据完成 DNS-01 验证后换取证书`},
-	{Value: CertProviderTencent, Label: `腾讯云 SSL 证书`, SupportDNS: true, Desc: `通过 DNSPod 凭据完成 DNS-01 验证后换取证书`},
-	{Value: CertProviderHuawei, Label: `华为云 SSL 证书`, SupportDNS: true, Desc: `通过华为云 DNS 凭据完成 DNS-01 验证后换取证书`},
-	{Value: CertProviderVolcengine, Label: `火山引擎证书中心`, SupportDNS: true, Desc: `通过 DNS 凭据完成 DNS-01 验证后换取证书`},
+	{Value: CertProviderACME, Label: `ACME 标准协议`, SupportDNS: true, Desc: `按证书上的 CA 发起 DNS-01 签发，可用 Let's Encrypt / ZeroSSL / Google 官方接口或自建网关`},
+	{Value: CertProviderAliyun, Label: `阿里云数字证书`, SupportDNS: false, Desc: `调用阿里云 CAS 自有接口签发（域名解析在同一账号下时自动校验），只能配阿里云账号`},
+	{Value: CertProviderTencent, Label: `腾讯云 SSL 证书`, SupportDNS: false, Desc: `调用腾讯云 SSL 自有接口签发（DNSPod 托管的域名自动校验），只能配腾讯云账号`},
+	{Value: CertProviderHuawei, Label: `华为云 SSL 证书`, SupportDNS: false, Desc: `调用华为云 CCM 自有接口签发，只能配华为云账号`},
+	{Value: CertProviderVolcengine, Label: `火山引擎证书中心`, SupportDNS: false, Desc: `火山引擎证书中心（暂未开放签发）`},
 	{Value: CertProviderCustom, Label: `自定义 ACME 网关`, SupportDNS: true, Desc: `自建或代理的 ACME 目录地址，用于打通内网到 CA 的链路`},
+}
+
+// CertProviderItemByValue 按取值取证书平台元信息（未命中返回 nil）
+func CertProviderItemByValue(v string) *CertProviderItem {
+	for _, item := range CertProviders {
+		if item.Value == v {
+			return item
+		}
+	}
+	return nil
+}
+
+// ProviderCertChannels 该厂商可用的证书渠道（自有证书服务 + 通用通道）。
+//
+// Cloudflare / NameSilo 只有 DNS 服务、没有自有 CA，因此只返回通用通道；
+// 其余厂商返回「自有证书服务优先、ACME 兜底」两项，前端据此过滤下拉。
+func ProviderCertChannels(provider string) []string {
+	own := ``
+	switch provider {
+	case ProviderAliyun:
+		own = CertProviderAliyun
+	case ProviderDNSPod:
+		own = CertProviderTencent
+	case ProviderHuaweiCloud:
+		own = CertProviderHuawei
+	}
+	if own == `` {
+		return []string{CertProviderACME, CertProviderCustom}
+	}
+	return []string{own, CertProviderACME, CertProviderCustom}
+}
+
+// CertChannelAllowed 该校验证书渠道是否可用于该厂商账号
+//
+// 「不能使用其他云厂商的方式」在这里落地：厂商专属渠道只认自家账号，
+// 通用通道（ACME / 自定义网关）对所有厂商开放。
+func CertChannelAllowed(provider, channel string) bool {
+	for _, allowed := range ProviderCertChannels(provider) {
+		if allowed == channel {
+			return true
+		}
+	}
+	return false
+}
+
+// DefaultCertChannel 该厂商账号的默认证书渠道（有自有证书服务时默认走它）
+func DefaultCertChannel(provider string) string {
+	switch provider {
+	case ProviderAliyun:
+		return CertProviderAliyun
+	case ProviderDNSPod:
+		return CertProviderTencent
+	case ProviderHuaweiCloud:
+		return CertProviderHuawei
+	default:
+		return CertProviderACME
+	}
 }
 
 // ValidCertProvider 校验证书平台取值
