@@ -174,7 +174,7 @@ export interface DockerComposeItem {
   created_at: number;
 }
 
-/** 容器资源使用率（百分比） */
+/** 容器资源使用率（百分比 + 悬浮详情原始计数） */
 export interface DockerContainerStat {
   /** 下行数据：容器ID */
   id: string;
@@ -182,6 +182,28 @@ export interface DockerContainerStat {
   cpu: number;
   /** 下行数据：内存使用率（%） */
   mem: number;
+  /** 下行数据：容器累计 CPU 时间（纳秒） */
+  cpu_total_usage: number;
+  /** 下行数据：系统累计 CPU 时间（纳秒） */
+  system_cpu: number;
+  /** 下行数据：在线核心数 */
+  cores: number;
+  /** 下行数据：内存使用（字节） */
+  mem_usage: number;
+  /** 下行数据：缓存使用（字节） */
+  mem_cache: number;
+  /** 下行数据：内存限额（字节） */
+  mem_limit: number;
+}
+
+/** 容器磁盘占用（按需查询） */
+export interface DockerContainerSize {
+  /** 下行数据：容器ID */
+  id: string;
+  /** 下行数据：可写层大小（字节） */
+  size_rw: number;
+  /** 下行数据：含只读镜像层的总大小（字节） */
+  size_rootfs: number;
 }
 
 /** 编排项目 .env 环境变量视图（项目级，直接读写同目录 .env 文件） */

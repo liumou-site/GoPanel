@@ -5722,9 +5722,30 @@ paths:
       summary: 容器日志
       tags:
       - docker
+  /manager/docker/container_size:
+    get:
+      description: 按需返回容器可写层与含只读层的总大小（inspect with size，守护进程侧统计较慢，勿高频调用）
+      parameters:
+      - description: 容器ID或名称
+        in: query
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 容器磁盘占用
+      tags:
+      - docker
   /manager/docker/container_stats:
     get:
-      description: 批量返回容器的 CPU 与内存使用率（docker stats 同口径）
+      description: |-
+        批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：
+        累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额
       parameters:
       - collectionFormat: csv
         description: 容器ID或名称（可重复或逗号分隔）

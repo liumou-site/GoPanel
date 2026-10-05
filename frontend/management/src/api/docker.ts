@@ -15,6 +15,7 @@ import type {
 import type {
   DockerContainerItem,
   DockerContainerStat,
+  DockerContainerSize,
   DockerDaemonConfig,
   DockerDaemonRestartResult,
   DockerImageImportResult,
@@ -269,6 +270,15 @@ export function getDockerContainerStats(ids: string[]) {
     url: "/manager/docker/container_stats",
     method: "GET",
     params: { id: ids.join(",") },
+  });
+}
+
+/** 容器磁盘占用（按需查询，守护进程侧统计较慢，勿高频调用） */
+export function getDockerContainerSize(id: string) {
+  return request<DockerContainerSize>({
+    url: "/manager/docker/container_size",
+    method: "GET",
+    params: { id },
   });
 }
 

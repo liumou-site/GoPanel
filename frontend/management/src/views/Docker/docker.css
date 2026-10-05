@@ -165,3 +165,29 @@
   background: rgba(255, 69, 58, 0.12);
   border-color: rgba(255, 69, 58, 0.35);
 }
+
+/* 容器资源使用率悬浮详情（对齐 1Panel：三列两格明细 + 底部获取大小入口） */
+.container-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.container-usage-cell {
+  border: 1px solid var(--glass-border, rgba(140, 140, 140, 0.3));
+  margin: 0 -1px -1px 0;
+  padding: 8px 12px;
+  min-width: 108px;
+}
+
+.container-usage-label {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.container-usage-value {
+  font-size: 13px;
+  word-break: break-all;
+}

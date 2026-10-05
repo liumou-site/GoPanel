@@ -5379,9 +5379,38 @@
                 }
             }
         },
+        "/manager/docker/container_size": {
+            "get": {
+                "description": "按需返回容器可写层与含只读层的总大小（inspect with size，守护进程侧统计较慢，勿高频调用）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "容器磁盘占用",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/container_stats": {
             "get": {
-                "description": "批量返回容器的 CPU 与内存使用率（docker stats 同口径）",
+                "description": "批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：\n累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额",
                 "produces": [
                     "application/json"
                 ],

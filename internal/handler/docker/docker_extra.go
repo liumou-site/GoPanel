@@ -26,7 +26,8 @@ type TerminalTicket struct {
 // ContainerStats 容器资源使用率（CPU/内存百分比）。
 //
 // @Summary 容器资源使用率
-// @Description 批量返回容器的 CPU 与内存使用率（docker stats 同口径）
+// @Description 批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：
+// @Description 累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额
 // @Tags docker
 // @Produce json
 // @Param id query []string true "容器ID或名称（可重复或逗号分隔）"
@@ -44,6 +45,29 @@ func (h *Handler) ContainerStats(c *gin.Context) {
 		return
 	}
 	response.OK(c, rows)
+}
+
+// ContainerSize 容器磁盘占用（按需查询）。
+//
+// @Summary 容器磁盘占用
+// @Description 按需返回容器可写层与含只读层的总大小（inspect with size，守护进程侧统计较慢，勿高频调用）
+// @Tags docker
+// @Produce json
+// @Param id query string true "容器ID或名称"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/container_size [get]
+func (h *Handler) ContainerSize(c *gin.Context) {
+	id := strings.TrimSpace(c.Query("id"))
+	if id == `` {
+		response.BadRequest(c, "id 参数不能为空")
+		return
+	}
+	size, err := h.svc.ContainerSize(id)
+	if err != nil {
+		response.ServerError(c, "查询容器磁盘占用失败: "+err.Error())
+		return
+	}
+	response.OK(c, size)
 }
 
 // splitIDs 展开查询参数中的容器 ID（支持重复 key 与逗号分隔两种写法）。

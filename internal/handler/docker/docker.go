@@ -19,6 +19,8 @@
 //	POST /manager/docker/infra_clean      批量清理网络 / 卷
 //	GET  /manager/docker/container_export     容器配置导出（单容器 compose YAML）
 //	GET  /manager/docker/container_export_all 容器配置全量导出（ZIP）
+//	GET  /manager/docker/container_stats      容器资源使用率（百分比 + 详情计数）
+//	GET  /manager/docker/container_size       容器磁盘占用（按需）
 package docker
 
 import (
@@ -76,6 +78,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`compose_action`, h.ComposeAction)
 	g.POST(`compose_delete`, h.ComposeDelete)
 	g.GET(`container_stats`, h.ContainerStats)
+	g.GET(`container_size`, h.ContainerSize)
 	g.POST(`terminal_ticket`, h.TerminalTicket)
 	// 容器 / 编排日志流：登录态签发票据，WS 凭票据连接（配置在 WS 内下发）
 	g.POST(`logs_ticket`, h.LogsTicket)
