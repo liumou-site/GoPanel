@@ -201,3 +201,21 @@ func TestPrivateKeyListSkipsForeignFiles(t *testing.T) {
 		t.Fatalf("非私钥文件不应出现在列表: %+v", list)
 	}
 }
+
+// TestPubKeyComment 从公钥文本取备注字段：三段式取第三段起、可含空格；缺备注返回空
+func TestPubKeyComment(t *testing.T) {
+	cases := []struct {
+		pub  string
+		want string
+	}{
+		{`ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... root@panel`, `root@panel`},
+		{`ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... GoPanel Terminal`, `GoPanel Terminal`},
+		{`ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...`, ``},
+		{``, ``},
+	}
+	for _, c := range cases {
+		if got := pubKeyComment(c.pub); got != c.want {
+			t.Errorf(`pubKeyComment(%q) = %q, want %q`, c.pub, got, c.want)
+		}
+	}
+}

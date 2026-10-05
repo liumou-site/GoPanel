@@ -125,6 +125,7 @@ type PrivateKey struct {
 	Name        string `json:"name"`        // 文件名（不含目录）
 	Type        string `json:"type"`        // 算法类型 ssh-ed25519 / ssh-rsa ...（无法解析时为 PEM 块类型）
 	Fingerprint string `json:"fingerprint"` // SHA256 指纹（加密私钥且无同名 .pub 时为空）
+	Comment     string `json:"comment"`     // 描述（取自同名公钥的备注字段，创建时填写）
 	Encrypted   bool   `json:"encrypted"`   // 私钥是否设置口令
 	HasPub      bool   `json:"has_pub"`     // 是否存在同名 .pub 公钥文件
 	Size        int64  `json:"size"`        // 文件大小（字节）

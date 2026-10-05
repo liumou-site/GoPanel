@@ -173,6 +173,8 @@ export interface SSHPrivateKey {
   type: string;
   /** 下行数据：SHA256 指纹 */
   fingerprint: string;
+  /** 下行数据：描述（取自同名公钥的备注字段，创建时填写） */
+  comment: string;
   /** 下行数据：私钥是否设置口令 */
   encrypted: boolean;
   /** 下行数据：是否存在同名 .pub 公钥文件 */

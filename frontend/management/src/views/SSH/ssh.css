@@ -41,3 +41,32 @@
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+/* 密钥信息弹窗（对齐 1Panel 两列布局：标签列着色，内容列右侧操作按钮） */
+.ssh-keyinfo-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ssh-keyinfo-table td {
+  border: 1px solid var(--glass-border, rgba(5, 5, 5, 0.15));
+  padding: 10px 14px;
+  vertical-align: middle;
+}
+
+.ssh-keyinfo-label {
+  width: 110px;
+  text-align: center;
+  font-weight: 600;
+  background: var(--glass-bg-strong, rgba(0, 0, 0, 0.03));
+  white-space: nowrap;
+}
+
+.ssh-keyinfo-value {
+  word-break: break-all;
+}
+
+[data-theme="dark"] .ssh-keyinfo-label,
+.dark .ssh-keyinfo-label {
+  background: rgba(255, 255, 255, 0.06);
+}

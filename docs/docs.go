@@ -1150,14 +1150,22 @@ const docTemplate = `{
         },
         "/certificate/cas": {
             "get": {
-                "description": "返回面板内所有私有 CA",
+                "description": "返回可选的证书签发通道；provider 非空时只返回该厂商自有证书服务与官方 CA",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "certificate"
                 ],
-                "summary": "私有 CA 列表",
+                "summary": "CA 列表（可按厂商过滤）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "DNS 账号厂商（alidns/dnspod/cloudflare/huaweicloud/namesilo）",
+                        "name": "provider",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -2078,7 +2086,7 @@ const docTemplate = `{
         },
         "/dashboard/summary": {
             "get": {
-                "description": "返回面板实际业务资源数量（反向代理、SSL 证书、上游组、主机节点、堡垒机主机、DNS 账号、已安装应用）",
+                "description": "返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、\n堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 容器/镜像）。\nDocker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。",
                 "produces": [
                     "application/json"
                 ],
@@ -4690,81 +4698,23 @@ const docTemplate = `{
                 }
             }
         },
-        "/manager/dns/record_add": {
-            "post": {
-                "description": "经 API Key 联动 dns-go 新增解析记录（domain_id 为 dns-go 内的域名 ID）",
-                "consumes": [
-                    "application/json"
-                ],
+        "/manager/dns/record-domains": {
+            "get": {
+                "description": "列出 DNS 账号在云厂商侧的域名（zone），供解析记录查询选择",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "dns"
                 ],
-                "summary": "新增 DNS 解析记录",
+                "summary": "云平台账号域名列表",
                 "parameters": [
                     {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dnslink.RecordAddRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数错误 / 联动未配置",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "502": {
-                        "description": "dns-go 服务调用失败",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/dns/record_edit": {
-            "post": {
-                "description": "经 API Key 联动 dns-go 更新解析记录的记录值与 TTL",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "dns"
-                ],
-                "summary": "更新 DNS 解析记录",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "记录 ID",
-                        "name": "id",
+                        "type": "string",
+                        "description": "DNS 账号 UUID",
+                        "name": "account",
                         "in": "query",
                         "required": true
-                    },
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dnslink.RecordEditRequest"
-                        }
                     }
                 ],
                 "responses": {
@@ -4775,13 +4725,13 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "参数错误 / 联动未配置",
+                        "description": "参数错误",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
                     },
                     "502": {
-                        "description": "dns-go 服务调用失败",
+                        "description": "云厂商接口调用失败",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -4791,15 +4741,33 @@ const docTemplate = `{
         },
         "/manager/dns/records": {
             "get": {
-                "description": "经 API Key 联动 dns-go 查询域名解析记录（host 模糊匹配、类型过滤、分页）；未配置联动时返回空列表",
+                "description": "source=dnsgo（默认）：经 API Key 联动 dns-go 查询（host 模糊 / 类型过滤 / 分页）；\nsource=account：查询云平台账号域名下的解析记录（account + domain 必填，\nhost 内存模糊过滤、type 内存精确过滤、分页内存切片）。",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "dns"
                 ],
-                "summary": "DNS 解析记录列表",
+                "summary": "DNS 解析记录列表（只读）",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "数据源：dnsgo（默认）/ account",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "DNS 账号 UUID（source=account 时必填）",
+                        "name": "account",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "域名（source=account 时必填）",
+                        "name": "domain",
+                        "in": "query"
+                    },
                     {
                         "type": "string",
                         "description": "主机记录（模糊匹配）",
@@ -4832,8 +4800,34 @@ const docTemplate = `{
                             "$ref": "#/definitions/response.Body"
                         }
                     },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
                     "502": {
-                        "description": "dns-go 服务调用失败",
+                        "description": "上游服务调用失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/dns/sources": {
+            "get": {
+                "description": "聚合 dns-go 联动与已启用云平台账号：逐一真实探测，仅 OK=true 的源可查询",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dns"
+                ],
+                "summary": "DNS 解析记录数据源列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -5676,6 +5670,63 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/image_update": {
+            "post": {
+                "description": "创建「拉取镜像最新版本」后台任务并立即返回 task_id；完成后对比前后镜像 ID 并统计待重建容器。无标签镜像无法拉取",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "拉取镜像更新",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像 ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/image_update_check": {
+            "get": {
+                "description": "查询远端仓库当前摘要并与本地对比；id 缺省时检测全部带标签镜像。单个镜像失败不阻断整体，失败原因写入该条目 reason",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "镜像更新检测",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像 ID（缺省时检测全部带标签镜像）",
+                        "name": "id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为检测结果数组）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/images": {
             "get": {
                 "description": "返回镜像列表（含标签、大小与创建时间）",
@@ -5706,6 +5757,67 @@ const docTemplate = `{
                     "docker"
                 ],
                 "summary": "Docker 概览",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/infra_clean": {
+            "get": {
+                "description": "返回未被容器使用的网络或卷（kind 为 network / volume）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "网络卷清理候选",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "network 或 volume",
+                        "name": "kind",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "按标识列表批量删除未使用的网络或卷",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "批量清理网络卷",
+                "parameters": [
+                    {
+                        "description": "清理类型与标识列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.InfraCleanRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -9091,7 +9203,7 @@ const docTemplate = `{
         },
         "/store/installed/{id}/uninstall": {
             "post": {
-                "description": "按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。\n勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。\n级联清理（默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 后端节点）：\ncleanup_sites 删除关联网站、cleanup_upstreams 删除关联上游\n（仍绑未删网站的自动保留）、cleanup_nodes 删除关联后端节点\n（仍被上游占用的自动保留）。execute=0 时返回动作预览与关联资源清单。",
+                "description": "按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。\n勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。\n勾选 delete_images 时 down 后删除 compose 声明的镜像（config 读取清单\n后逐个 docker rmi，仍被其他容器使用的自动保留），默认保留镜像。\n级联清理（默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 后端节点）：\ncleanup_sites 删除关联网站、cleanup_upstreams 删除关联上游\n（仍绑未删网站的自动保留）、cleanup_nodes 删除关联后端节点\n（仍被上游占用的自动保留）。execute=0 时返回动作预览与关联资源清单。",
                 "produces": [
                     "application/json"
                 ],
@@ -9117,6 +9229,12 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "1=同时删除 compose 声明的数据卷，0=保留（默认）",
                         "name": "delete_volumes",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=同时删除 compose 声明的镜像（仍被其他容器使用的自动保留），0=保留（默认）",
+                        "name": "delete_images",
                         "in": "query"
                     },
                     {
@@ -11593,52 +11711,6 @@ const docTemplate = `{
                 }
             }
         },
-        "dnslink.RecordAddRequest": {
-            "type": "object",
-            "properties": {
-                "domain_id": {
-                    "description": "域名ID",
-                    "type": "integer"
-                },
-                "host": {
-                    "description": "主机记录",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "状态",
-                    "type": "string"
-                },
-                "ttl": {
-                    "description": "TTL（秒）",
-                    "type": "integer"
-                },
-                "type": {
-                    "description": "密钥类型",
-                    "type": "string"
-                },
-                "value": {
-                    "description": "档位",
-                    "type": "string"
-                }
-            }
-        },
-        "dnslink.RecordEditRequest": {
-            "type": "object",
-            "properties": {
-                "ttl": {
-                    "description": "TTL（秒）",
-                    "type": "integer"
-                },
-                "value": {
-                    "description": "档位",
-                    "type": "string"
-                }
-            }
-        },
         "docker.CleanRequest": {
             "type": "object",
             "properties": {
@@ -11714,6 +11786,22 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "docker.InfraCleanRequest": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "description": "待删除标识：网络为 ID，卷为名称",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kind": {
+                    "description": "network 或 volume",
+                    "type": "string"
                 }
             }
         },
@@ -13666,17 +13754,25 @@ const docTemplate = `{
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "登录后获取的 Token，格式：Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "5.2.11",
+	Host:             "localhost:12395",
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
+	Title:            "GoPanel API Documentation",
+	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

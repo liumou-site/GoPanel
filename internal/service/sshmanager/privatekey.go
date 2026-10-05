@@ -69,12 +69,29 @@ func (s *Service) statPrivateKey(home, name string) (*sshdata.PrivateKey, error)
 		Name:        name,
 		Type:        keyType,
 		Fingerprint: fingerprint,
+		Comment:     pubKeyComment(pubText),
 		Encrypted:   encrypted,
 		HasPub:      pubText != ``,
 		Size:        info.Size(),
 		Updated:     info.ModTime().Unix(),
 		Path:        filepath.Join(home, sshDirName, name),
 	}, nil
+}
+
+// pubKeyComment 从公钥文本（`type base64 comment…` 格式）取备注字段；
+// 无备注或格式不符返回空。
+func pubKeyComment(pubText string) string {
+	pubText = strings.TrimSpace(pubText)
+	if pubText == `` {
+		return ``
+	}
+	// 备注是第三个字段起的所有内容（可含空格），按行首条解析
+	line := strings.SplitN(pubText, "\n", 2)[0]
+	parts := strings.SplitN(line, ` `, 3)
+	if len(parts) < 3 {
+		return ``
+	}
+	return strings.TrimSpace(parts[2])
 }
 
 // readPubText 读取同名 .pub 公钥内容（不存在或读取失败返回空）

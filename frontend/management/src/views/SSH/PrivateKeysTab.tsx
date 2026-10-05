@@ -1,12 +1,16 @@
 /**
- * SSH 私钥管理标签页
+ * SSH 私钥管理标签页（交互对齐 1Panel 密钥管理）
  *
  * 管理目标用户（默认 root）~/.ssh 下的私钥文件：
- * 查看指纹与加密状态、创建（生成并落盘）、查看/下载私钥内容、删除。
+ * 顶部提示生效用户；工具栏创建 / 同步 / 批量删除；勾选多行删除；
+ * 「详情」弹窗按 密码 / 公钥 / 私钥 三行展示，公私钥支持复制与下载。
  */
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import {
+  Alert,
   Button,
+  Dropdown,
   Empty,
   Modal,
   Popconfirm,
@@ -18,11 +22,13 @@ import {
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
+  CopyOutlined,
   DeleteOutlined,
   DownloadOutlined,
-  EyeOutlined,
+  InfoCircleOutlined,
+  MoreOutlined,
   PlusOutlined,
-  ReloadOutlined,
+  SyncOutlined,
 } from "@ant-design/icons";
 import {
   deleteSSHPrivateKey,
@@ -35,7 +41,7 @@ import type {
   SSHPrivateKeyDetailResult,
 } from "@/types/ssh/response";
 import { copyToClipboard } from "@/utils/clipboard";
-import { downloadBlob, formatBytes, formatDateTime } from "@/utils/format";
+import { downloadBlob, formatDateTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
 import CreatePrivateKeyModal from "./CreatePrivateKeyModal";
 import "./ssh.css";
@@ -44,10 +50,16 @@ interface Props {
   env: SSHEnvironment | null;
 }
 
+/** 算法展示名：ssh-ed25519 → ed25519 */
+function keyKind(type: string): string {
+  return type.replace(/^ssh-/, "");
+}
+
 export default function PrivateKeysTab({ env }: Props) {
   const [list, setList] = useState<SSHPrivateKey[]>([]);
   const [home, setHome] = useState("");
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<SSHPrivateKeyDetailResult | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -58,6 +70,7 @@ export default function PrivateKeysTab({ env }: Props) {
       const res = await getSSHPrivateKeys("root");
       setList(res.list || []);
       setHome(res.home || "");
+      setSelected([]);
     } catch (err) {
       message.error(reportError(err, "读取私钥列表失败"));
       setList([]);
@@ -106,25 +119,54 @@ export default function PrivateKeysTab({ env }: Props) {
     }
   };
 
+  /** 批量删除勾选的私钥（逐个调用，失败不阻断其余） */
+  const removeSelected = async () => {
+    let ok = 0;
+    let failed = 0;
+    for (const name of selected) {
+      try {
+        await deleteSSHPrivateKey(name);
+        ok++;
+      } catch {
+        failed++;
+      }
+    }
+    if (failed > 0) {
+      message.warning(`已删除 ${ok} 个，${failed} 个删除失败`);
+    } else {
+      message.success(`已删除 ${ok} 个私钥`);
+    }
+    load();
+  };
+
+  const downloadKey = (d: SSHPrivateKeyDetailResult, pub: boolean) => {
+    const name = d.item.name + (pub ? ".pub" : ``);
+    download(pub ? d.public_key : d.private_key, name);
+  };
+
   const columns: ColumnsType<SSHPrivateKey> = [
     {
       title: "名称",
       dataIndex: "name",
-      width: 200,
       render: (value: string) => (
         <Typography.Text className="ssh-mono">{value}</Typography.Text>
       ),
     },
     {
-      title: "算法",
+      title: "加密方式",
       dataIndex: "type",
-      width: 150,
-      render: (value: string) => <Tag color="blue">{value}</Tag>,
+      width: 120,
+      render: (value: string) => <Tag color="blue">{keyKind(value)}</Tag>,
+    },
+    {
+      title: "描述",
+      dataIndex: "comment",
+      render: (value: string) => value || "-",
     },
     {
       title: "指纹",
       dataIndex: "fingerprint",
-      width: 300,
+      width: 260,
       render: (value: string) =>
         value ? (
           <Typography.Text className="ssh-mono" copyable>
@@ -135,39 +177,67 @@ export default function PrivateKeysTab({ env }: Props) {
         ),
     },
     {
-      title: "口令加密",
+      title: "口令",
       dataIndex: "encrypted",
       width: 90,
       render: (value: boolean) =>
         value ? <Tag color="orange">已加密</Tag> : <Tag>否</Tag>,
     },
     {
-      title: "大小",
-      dataIndex: "size",
-      width: 90,
-      render: (value: number) => formatBytes(value),
-    },
-    {
       title: "更新时间",
       dataIndex: "updated",
-      width: 170,
+      width: 160,
       render: (value: number) => formatDateTime(value),
     },
     {
       title: "操作",
       key: "action",
-      width: 160,
+      width: 170,
       render: (_: unknown, record) => (
         <Space size={0}>
           <Button
             type="link"
             size="small"
-            icon={<EyeOutlined />}
             loading={detailLoading}
             onClick={() => openDetail(record)}
           >
-            查看私钥
+            详情
           </Button>
+          <Dropdown
+            menu={{
+              items: [
+                {
+                  key: "download_private",
+                  icon: <DownloadOutlined />,
+                  onClick: async () => {
+                    try {
+                      const d = await getSSHPrivateKey(record.name);
+                      downloadKey(d, false);
+                    } catch (err) {
+                      message.error(reportError(err, "读取私钥失败"));
+                    }
+                  },
+                },
+                {
+                  key: "download_public",
+                  icon: <DownloadOutlined />,
+                  disabled: !record.has_pub,
+                  onClick: async () => {
+                    try {
+                      const d = await getSSHPrivateKey(record.name);
+                      downloadKey(d, true);
+                    } catch (err) {
+                      message.error(reportError(err, "读取公钥失败"));
+                    }
+                  },
+                },
+              ],
+            }}
+          >
+            <Button type="link" size="small" icon={<MoreOutlined />}>
+              更多
+            </Button>
+          </Dropdown>
           <Popconfirm
             title="删除该私钥？"
             description={`将删除 ${record.name} 及同名公钥；删除前请确认已备份或不再使用`}
@@ -189,25 +259,76 @@ export default function PrivateKeysTab({ env }: Props) {
     },
   ];
 
+  /** 详情弹窗的标签 / 内容行（对齐 1Panel 的密钥信息两列布局） */
+  const renderRow = (label: string, content: ReactNode) => (
+    <tr key={label}>
+      <td className="ssh-keyinfo-label">{label}</td>
+      <td className="ssh-keyinfo-value">{content}</td>
+    </tr>
+  );
+
+  const actionButtons = (pub: boolean, disabled: boolean) => (
+    <Space size={4}>
+      <Button
+        size="small"
+        icon={<CopyOutlined />}
+        disabled={disabled}
+        onClick={async () => {
+          if (!detail) return;
+          await copy(
+            pub ? detail.public_key : detail.private_key,
+            pub ? "公钥" : "私钥",
+          );
+        }}
+      >
+        复制
+      </Button>
+      <Button
+        size="small"
+        icon={<DownloadOutlined />}
+        disabled={disabled}
+        onClick={() => detail && downloadKey(detail, pub)}
+      >
+        下载
+      </Button>
+    </Space>
+  );
+
   return (
     <div>
+      <Alert
+        type="info"
+        showIcon
+        icon={<InfoCircleOutlined />}
+        message={`当前密钥信息仅对用户 root 生效${home ? `（${home}/.ssh）` : ""}`}
+        style={{ marginBottom: 12 }}
+      />
       <Space className="ssh-toolbar" wrap>
-        <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
-          刷新
-        </Button>
         <Button
           type="primary"
           icon={<PlusOutlined />}
           disabled={!env?.can_manage}
           onClick={() => setCreateOpen(true)}
         >
-          创建私钥
+          创建
         </Button>
-        {home && (
-          <Typography.Text type="secondary" className="ssh-mono">
-            {home}/.ssh
-          </Typography.Text>
-        )}
+        <Button icon={<SyncOutlined />} onClick={load} loading={loading}>
+          同步
+        </Button>
+        <Popconfirm
+          title={`删除选中的 ${selected.length} 个私钥？`}
+          description="将连同同名公钥一并删除，删除后不可恢复"
+          onConfirm={removeSelected}
+          disabled={selected.length === 0 || !env?.can_manage}
+        >
+          <Button
+            danger
+            icon={<DeleteOutlined />}
+            disabled={selected.length === 0 || !env?.can_manage}
+          >
+            删除
+          </Button>
+        </Popconfirm>
       </Space>
       <Table<SSHPrivateKey>
         rowKey="name"
@@ -216,9 +337,14 @@ export default function PrivateKeysTab({ env }: Props) {
         columns={columns}
         dataSource={list}
         pagination={false}
+        rowSelection={{
+          selectedRowKeys: selected,
+          onChange: (keys) => setSelected(keys as string[]),
+          getCheckboxProps: () => ({ disabled: !env?.can_manage }),
+        }}
         locale={{
           emptyText: (
-            <Empty description="暂无私钥，点击「创建私钥」在线生成并保存" />
+            <Empty description="暂无私钥，点击「创建」在线生成并保存" />
           ),
         }}
       />
@@ -229,38 +355,32 @@ export default function PrivateKeysTab({ env }: Props) {
       />
       <Modal
         open={detail !== null || detailLoading}
-        title={`私钥 ${detail?.item.name ?? ""}`}
-        width={720}
-        footer={null}
+        title={`密钥信息${detail ? `：${detail.item.name}` : ""}`}
+        width={640}
+        footer={<Button onClick={() => setDetail(null)}>取消</Button>}
         onCancel={() => setDetail(null)}
       >
         {detail && (
-          <>
-            <Typography.Text strong>私钥</Typography.Text>
-            <div className="ssh-key-block">{detail.private_key}</div>
-            <Space style={{ margin: "8px 0 16px" }}>
-              <Button
-                size="small"
-                icon={<EyeOutlined />}
-                onClick={() => copy(detail.private_key, "私钥")}
-              >
-                复制私钥
-              </Button>
-              <Button
-                size="small"
-                icon={<DownloadOutlined />}
-                onClick={() => download(detail.private_key, detail.item.name)}
-              >
-                下载私钥
-              </Button>
-            </Space>
-            {detail.public_key && (
-              <>
-                <Typography.Text strong>公钥</Typography.Text>
-                <div className="ssh-key-block">{detail.public_key}</div>
-              </>
-            )}
-          </>
+          <table className="ssh-keyinfo-table">
+            <tbody>
+              {renderRow("名称", detail.item.name)}
+              {renderRow(
+                "加密方式",
+                <Tag color="blue">{keyKind(detail.item.type)}</Tag>,
+              )}
+              {renderRow("指纹", detail.item.fingerprint || "-")}
+              {renderRow(
+                "密码",
+                detail.item.encrypted ? (
+                  <Tag color="orange">已设置口令（面板不保存口令）</Tag>
+                ) : (
+                  "-"
+                ),
+              )}
+              {renderRow("公钥", actionButtons(true, !detail.public_key))}
+              {renderRow("私钥", actionButtons(false, false))}
+            </tbody>
+          </table>
         )}
       </Modal>
     </div>

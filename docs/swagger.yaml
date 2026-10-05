@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   assetpack.Package:
     properties:
@@ -704,39 +705,6 @@ definitions:
         description: 待测试账号 UUID（可选；为空时测试表单凭据）
         type: string
     type: object
-  dnslink.RecordAddRequest:
-    properties:
-      domain_id:
-        description: 域名ID
-        type: integer
-      host:
-        description: 主机记录
-        type: string
-      remark:
-        description: 备注
-        type: string
-      status:
-        description: 状态
-        type: string
-      ttl:
-        description: TTL（秒）
-        type: integer
-      type:
-        description: 密钥类型
-        type: string
-      value:
-        description: 档位
-        type: string
-    type: object
-  dnslink.RecordEditRequest:
-    properties:
-      ttl:
-        description: TTL（秒）
-        type: integer
-      value:
-        description: 档位
-        type: string
-    type: object
   docker.CleanRequest:
     properties:
       ids:
@@ -794,6 +762,17 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  docker.InfraCleanRequest:
+    properties:
+      ids:
+        description: 待删除标识：网络为 ID，卷为名称
+        items:
+          type: string
+        type: array
+      kind:
+        description: network 或 volume
+        type: string
     type: object
   docker.TerminalTicketRequest:
     properties:
@@ -2208,8 +2187,13 @@ definitions:
         description: 原密码（SM2 密文）
         type: string
     type: object
+host: localhost:12395
 info:
   contact: {}
+  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
+    表示成功，data 为业务数据）。
+  title: GoPanel API Documentation
+  version: 5.2.11
 paths:
   /assetpack/export:
     get:
@@ -3124,7 +3108,12 @@ paths:
       - certificate
   /certificate/cas:
     get:
-      description: 返回面板内所有私有 CA
+      description: 返回可选的证书签发通道；provider 非空时只返回该厂商自有证书服务与官方 CA
+      parameters:
+      - description: DNS 账号厂商（alidns/dnspod/cloudflare/huaweicloud/namesilo）
+        in: query
+        name: provider
+        type: string
       produces:
       - application/json
       responses:
@@ -3132,7 +3121,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 私有 CA 列表
+      summary: CA 列表（可按厂商过滤）
       tags:
       - certificate
   /certificate/import:
@@ -3572,7 +3561,10 @@ paths:
       - cron
   /dashboard/summary:
     get:
-      description: 返回面板实际业务资源数量（反向代理、SSL 证书、上游组、主机节点、堡垒机主机、DNS 账号、已安装应用）
+      description: |-
+        返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、
+        堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 容器/镜像）。
+        Docker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。
       produces:
       - application/json
       responses:
@@ -5278,53 +5270,15 @@ paths:
       summary: dns-go 联动配置概览
       tags:
       - dns
-  /manager/dns/record_add:
-    post:
-      consumes:
-      - application/json
-      description: 经 API Key 联动 dns-go 新增解析记录（domain_id 为 dns-go 内的域名 ID）
+  /manager/dns/record-domains:
+    get:
+      description: 列出 DNS 账号在云厂商侧的域名（zone），供解析记录查询选择
       parameters:
-      - description: 请求体
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/dnslink.RecordAddRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-        "400":
-          description: 参数错误 / 联动未配置
-          schema:
-            $ref: '#/definitions/response.Body'
-        "502":
-          description: dns-go 服务调用失败
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 新增 DNS 解析记录
-      tags:
-      - dns
-  /manager/dns/record_edit:
-    post:
-      consumes:
-      - application/json
-      description: 经 API Key 联动 dns-go 更新解析记录的记录值与 TTL
-      parameters:
-      - description: 记录 ID
+      - description: DNS 账号 UUID
         in: query
-        name: id
+        name: account
         required: true
-        type: integer
-      - description: 请求体
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/dnslink.RecordEditRequest'
+        type: string
       produces:
       - application/json
       responses:
@@ -5333,20 +5287,35 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
         "400":
-          description: 参数错误 / 联动未配置
+          description: 参数错误
           schema:
             $ref: '#/definitions/response.Body'
         "502":
-          description: dns-go 服务调用失败
+          description: 云厂商接口调用失败
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 更新 DNS 解析记录
+      summary: 云平台账号域名列表
       tags:
       - dns
   /manager/dns/records:
     get:
-      description: 经 API Key 联动 dns-go 查询域名解析记录（host 模糊匹配、类型过滤、分页）；未配置联动时返回空列表
+      description: |-
+        source=dnsgo（默认）：经 API Key 联动 dns-go 查询（host 模糊 / 类型过滤 / 分页）；
+        source=account：查询云平台账号域名下的解析记录（account + domain 必填，
+        host 内存模糊过滤、type 内存精确过滤、分页内存切片）。
       parameters:
+      - description: 数据源：dnsgo（默认）/ account
+        in: query
+        name: source
+        type: string
+      - description: DNS 账号 UUID（source=account 时必填）
+        in: query
+        name: account
+        type: string
+      - description: 域名（source=account 时必填）
+        in: query
+        name: domain
+        type: string
       - description: 主机记录（模糊匹配）
         in: query
         name: host
@@ -5370,11 +5339,28 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-        "502":
-          description: dns-go 服务调用失败
+        "400":
+          description: 参数错误
           schema:
             $ref: '#/definitions/response.Body'
-      summary: DNS 解析记录列表
+        "502":
+          description: 上游服务调用失败
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: DNS 解析记录列表（只读）
+      tags:
+      - dns
+  /manager/dns/sources:
+    get:
+      description: 聚合 dns-go 联动与已启用云平台账号：逐一真实探测，仅 OK=true 的源可查询
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: DNS 解析记录数据源列表
       tags:
       - dns
   /manager/docker/compose:
@@ -5925,6 +5911,43 @@ paths:
       summary: 删除镜像
       tags:
       - docker
+  /manager/docker/image_update:
+    post:
+      description: 创建「拉取镜像最新版本」后台任务并立即返回 task_id；完成后对比前后镜像 ID 并统计待重建容器。无标签镜像无法拉取
+      parameters:
+      - description: 镜像 ID
+        in: query
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data.task_id 为后台任务 ID）
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 拉取镜像更新
+      tags:
+      - docker
+  /manager/docker/image_update_check:
+    get:
+      description: 查询远端仓库当前摘要并与本地对比；id 缺省时检测全部带标签镜像。单个镜像失败不阻断整体，失败原因写入该条目 reason
+      parameters:
+      - description: 镜像 ID（缺省时检测全部带标签镜像）
+        in: query
+        name: id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为检测结果数组）
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 镜像更新检测
+      tags:
+      - docker
   /manager/docker/images:
     get:
       description: 返回镜像列表（含标签、大小与创建时间）
@@ -5949,6 +5972,46 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: Docker 概览
+      tags:
+      - docker
+  /manager/docker/infra_clean:
+    get:
+      description: 返回未被容器使用的网络或卷（kind 为 network / volume）
+      parameters:
+      - description: network 或 volume
+        in: query
+        name: kind
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 网络卷清理候选
+      tags:
+      - docker
+    post:
+      consumes:
+      - application/json
+      description: 按标识列表批量删除未使用的网络或卷
+      parameters:
+      - description: 清理类型与标识列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/docker.InfraCleanRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 批量清理网络卷
       tags:
       - docker
   /manager/docker/log_stream:
@@ -8143,6 +8206,8 @@ paths:
       description: |-
         按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。
         勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。
+        勾选 delete_images 时 down 后删除 compose 声明的镜像（config 读取清单
+        后逐个 docker rmi，仍被其他容器使用的自动保留），默认保留镜像。
         级联清理（默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 后端节点）：
         cleanup_sites 删除关联网站、cleanup_upstreams 删除关联上游
         （仍绑未删网站的自动保留）、cleanup_nodes 删除关联后端节点
@@ -8160,6 +8225,10 @@ paths:
       - description: 1=同时删除 compose 声明的数据卷，0=保留（默认）
         in: query
         name: delete_volumes
+        type: integer
+      - description: 1=同时删除 compose 声明的镜像（仍被其他容器使用的自动保留），0=保留（默认）
+        in: query
+        name: delete_images
         type: integer
       - description: 1=卸载后删除应用安装目录（含数据，目录须在面板工作目录内，默认 0）
         in: query
@@ -9139,4 +9208,13 @@ paths:
       summary: 修改当前用户密码
       tags:
       - user
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: 登录后获取的 Token，格式：Bearer {token}
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"
