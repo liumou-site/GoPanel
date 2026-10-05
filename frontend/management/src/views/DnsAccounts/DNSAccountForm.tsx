@@ -1,7 +1,16 @@
 /** DNS 账号新增/编辑表单 Modal（按厂商动态渲染字段，支持保存前测试连接） */
 import { useEffect, useState } from "react";
-import { Alert, Button, Form, Input, message, Modal, Select } from "antd";
-import { ApiOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  Button,
+  Form,
+  Input,
+  message,
+  Modal,
+  Select,
+  Typography,
+} from "antd";
+import { ApiOutlined, ExportOutlined } from "@ant-design/icons";
 import { testDNSAccount } from "@/api/dns_account";
 import type {
   CertProviderItem,
@@ -157,6 +166,23 @@ export default function DNSAccountForm({
             />
           </Form.Item>
         </div>
+
+        {current?.docs_url && (
+          <Typography.Link
+            href={current.docs_url}
+            target="_blank"
+            rel="noreferrer noopener"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              marginBottom: 12,
+            }}
+          >
+            查看 {current.label} 官方接入说明（如何获取凭据）
+            <ExportOutlined />
+          </Typography.Link>
+        )}
 
         {current?.need_access_key && (
           <Form.Item

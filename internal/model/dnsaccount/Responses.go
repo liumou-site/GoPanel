@@ -13,6 +13,7 @@ type ProviderView struct {
 	SecretHint    string `json:"secret_hint"`     // Secret提示
 	TokenHint     string `json:"token_hint"`      // Token提示
 	RegionHint    string `json:"region_hint"`     // 地域提示
+	DocsURL       string `json:"docs_url"`        // 官方接入说明页（如何获取凭据），空表示无
 }
 
 // ProvidersResult DNS 服务商列表响应（GET /dnsaccount/providers）。

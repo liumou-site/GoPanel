@@ -87,4 +87,6 @@ export interface DNSProviderItem {
   token_hint: string;
   /** 下行数据：地域输入提示 */
   region_hint: string;
+  /** 下行数据：官方接入说明页（如何获取凭据），空表示无 */
+  docs_url: string;
 }
