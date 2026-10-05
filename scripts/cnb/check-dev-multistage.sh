@@ -525,7 +525,10 @@ if [ -f "$GVT_CHECK" ]; then
 			ok "gvt-tools.sh 工具版本钉死（不跟 @latest）"
 		fi
 		# 静态二进制：同一份文件要被 golang / node 两种 alpine 容器共用
-		if grep -qF 'CGO_ENABLED=0 go install' "$GVT_TOOLS"; then
+		# ⚠️ 判定放宽到「同一行里同时有 CGO_ENABLED=0 与 go install」：
+		#    2026-10-06 起该行还前置注入了 GOSUMDB（见 ⑤.8），字面串已不再连续。
+		#    这里要钉的是「装的时候关了 CGO」，不是环境变量的排列顺序。
+		if grep -v '^[[:space:]]*#' "$GVT_TOOLS" | grep -qE 'CGO_ENABLED=0.*go install'; then
 			ok "gvt-tools.sh 用 CGO_ENABLED=0 装（静态二进制，两种容器共用）"
 		else
 			bad "gvt-tools.sh 未强制 CGO_ENABLED=0 —— 动态链接的产物换容器就起不来"
@@ -536,6 +539,40 @@ if [ -f "$GVT_CHECK" ]; then
 		else
 			bad "gvt-tools.sh 装不上可能静默放过 —— 门禁又变成假绿（ISSUE #29）"
 		fi
+	fi
+	# ⑤.8 安装时的校验库必须指到与 GOPROXY 同源的地址（回归构建 cnb-q54-1k46c8d7v）：
+	#    现场：三个工具都装成了，最后一个 govulncheck 卡在
+	#      verifying module: ... Get "https://sum.golang.google.cn/lookup/...": i/o timeout
+	#    根因是 mirror-env.sh 把 GOSUMDB 指到了 sum.golang.google.cn 这个**单点**域名，
+	#    IP 一不通，所有 go 下载立刻全挂；而 GOPROXY 是逗号列表（goproxy.cn,direct）
+	#    还有回退。故安装动作必须显式把校验库指到 goproxy.cn 的 sumdb 反代：
+	#      · 不许把 GOSUMDB 留成裸域名（就是本次红因）；
+	#      · 不许用 GONOSUMDB / GOFLAGS=-mod=mod / GONOSUMCHECK 关掉校验
+	#        —— 那是「把门禁关掉换绿灯」，比红更坏。
+	if grep -qF 'GVT_TOOLS_GOSUMDB' "$GVT_TOOLS"; then
+		ok "gvt-tools.sh 有 GVT_TOOLS_GOSUMDB（安装时的校验库可覆盖）"
+	else
+		bad "gvt-tools.sh 缺 GVT_TOOLS_GOSUMDB —— 校验库又被绑死在单点域名上（cnb-q54-1k46c8d7v 回归）"
+	fi
+	if grep -qF 'https://goproxy.cn/sumdb/sum.golang.org' "$GVT_TOOLS"; then
+		ok "gvt-tools.sh 的校验库指到 goproxy.cn 的 sumdb 反代（与 GOPROXY 主源同源）"
+	else
+		bad "gvt-tools.sh 的校验库不是 goproxy.cn 反代 —— sum.golang.google.cn 不通即整条红"
+	fi
+	# ⚠️ 拆成两条 `grep -qF`（判断「这两个字面串在不在文件里」），
+	#    不用 `grep -v '^#' 文件 | grep -E '...'` 这种管线 —— 后者要求两个串在**同一行**，
+	#    而 GOSUMDB 注入在 go install 那一行，注释里的字面串又会被 `-v '^#'` 影响，
+	#    写法一改断言就误红（本次改 GOSUMDB 值时就踩到）。断言要钉语义，别钉排版。
+	if grep -qF 'GOSUMDB="$GVT_TOOLS_GOSUMDB"' "$GVT_TOOLS" \
+		&& grep -qF 'go install "$_pkg"' "$GVT_TOOLS"; then
+		ok "gvt-tools.sh 在 go install 上显式注入 GOSUMDB（不受调用方环境漂移影响）"
+	else
+		bad "gvt-tools.sh 的 go install 未显式注入 GOSUMDB —— 沿用调用方的单点域名，仍会红"
+	fi
+	if grep -v '^[[:space:]]*#' "$GVT_TOOLS" | grep -qE 'GONOSUMDB|GONOSUMCHECK|GOSUMDB=off|GOFLAGS=.*-insecure'; then
+		bad "gvt-tools.sh 关掉了校验库 —— 「关掉门禁换绿灯」，供应链校验不得省略"
+	else
+		ok "gvt-tools.sh 未关闭校验（只换入口，不降级为不校验）"
 	fi
 	# 调用侧：gvt-hook-check.sh 必须在跑 `gvt hook` 之前调用它
 	if [ -f "$GVT_CHECK" ]; then
@@ -708,18 +745,31 @@ else
 	bad "缺少 scripts/cnb/frontend-install.sh —— 「前端依赖安装」没有独立入口（ISSUE #3 回归）"
 fi
 
-# install.sh：必须下载压缩包 + 解压 + 保留旧版裸文件回退
+# install.sh：必须下载压缩包 + 解压（只认压缩包，不做裸文件回退）
+#
+#  ⚠️ 2026-10-06 订正（构建 cnb-q54-1k46c8d7v 排查时发现）：原断言里有
+#     `RAW_URL`（旧格式裸二进制回退链接），但那条回退已在 2026-10-04 的
+#     「彻底清理历史兼容技术债」提交（632545d）里**按用户要求删除** ——
+#     `install.sh` 现在只认 `GoPanel-linux-<arch>.tar.gz`，下载失败就明确报错。
+#     于是本断言与代码口径相反：谁跑谁红。这里改成钉**现役形态**——
+#     压缩包三要素齐全，且**不得**再把裸文件回退偷偷加回来
+#     （开发阶段不留向后兼容；真加回来了应该先在 ISSUE 里定夺，而不是顺手过 CI）。
 INSTALL_SH=scripts/install.sh
 if [ -f "$INSTALL_SH" ]; then
-	for pat in 'PKG_NAME=' '.tar.gz' 'tar -xzf' 'RAW_URL' '回退'; do
+	for pat in 'PKG_NAME=' '.tar.gz' 'tar -xzf'; do
 		if grep -q -- "$pat" "$INSTALL_SH"; then
 			ok "install.sh 具备压缩包下载/解压要素：$pat（ISSUE #238）"
 		else
 			bad "install.sh 缺少压缩包下载/解压要素：$pat —— 用户会下到压缩包却当裸二进制执行（ISSUE #238）"
 		fi
 	done
+	if grep -qF 'RAW_URL' "$INSTALL_SH"; then
+		bad "install.sh 又出现了 RAW_URL（裸文件回退）—— 与「不留向后兼容」的口径相反"
+	else
+		ok "install.sh 不再有裸文件回退（只认压缩包，失败即明确报错）"
+	fi
 	if grep -q 'EXTRACTED=' "$INSTALL_SH"; then
-		ok "install.sh 有解压后的产物变量（EXTRACTED），与裸文件回退分支区分"
+		ok "install.sh 有解压后的产物变量（EXTRACTED），解压产物与目标路径可核对"
 	else
 		bad "install.sh 缺少解压产物变量 —— 压缩包与裸文件两条路径没有区分"
 	fi
