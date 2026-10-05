@@ -16,12 +16,14 @@ import (
 	"time"
 
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 
 	"cnb.cool/liumou.site/GoPanel/internal/config"
 	notifysvc "cnb.cool/liumou.site/GoPanel/internal/service/notify"
 	store "cnb.cool/liumou.site/GoPanel/internal/store"
 
+	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
 	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
 )
@@ -121,13 +123,28 @@ func newSSLTestEnv(t *testing.T, stub *stubACMEIssuer) {
 	})
 
 	oldIssuer, oldResolver, oldKeyDir := acmeIssuer, dnsAccountResolver, keyDir
+	oldLoader, oldManaged := dnsAccountLoader, dnsManagedAccountResolver
 	acmeIssuer = func(string) (acmeIssuerClient, error) { return stub, nil }
 	RegisterDNSAccountResolver(func(string) (*acme.Credentials, error) {
 		return &acme.Credentials{Provider: `stub`, AccessKey: `ak`, AccessSecret: `sk`}, nil
 	})
+	// 渠道配对校验读账号元信息：测试里统一给一个未绑定厂商渠道的账号，
+	// 于是官方 CA / 自定义网关这类「谁都能用」的组合一路畅通
+	RegisterDNSAccountLoader(func(string) (*dnsaccountdata.Account, error) {
+		return &dnsaccountdata.Account{
+			Name: `stub-account`, Provider: dnsaccountdata.ProviderAliyun,
+			CertProvider: dnsaccountdata.CertProviderACME,
+		}, nil
+	})
+	RegisterDNSManagedAccountResolver(func(string) (*dnsaccount.Credentials, error) {
+		return &dnsaccount.Credentials{
+			Provider: dnsaccountdata.ProviderAliyun, AccessKey: `ak`, AccessSecret: `sk`,
+		}, nil
+	})
 	keyDir = t.TempDir()
 	t.Cleanup(func() {
 		acmeIssuer, dnsAccountResolver, keyDir = oldIssuer, oldResolver, oldKeyDir
+		dnsAccountLoader, dnsManagedAccountResolver = oldLoader, oldManaged
 	})
 }
 

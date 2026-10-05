@@ -1,5 +1,39 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-05（SSL 证书——云厂商自有接口签发，厂商不串台；官方 CA 保持通用）
+
+1. 需求（ISSUE #18）：证书申请要支持走**云平台自身的申请接口**。直连证书机构
+   在部分网络环境下异常概率高（境外 CA 超时 / 拦截 / DNS 污染），走厂商自有
+   接口能把这层不确定性去掉。配套约束：**按所选厂商默认走该厂商的接口，不得
+   借用其他云厂商的方式**；但官方 CA 的官方接口（Let's Encrypt / ZeroSSL /
+   Google）仍然可选。
+
+2. 新增 `internal/service/ssl/certprovider` 适配层，接入三家云厂商证书服务
+   官方 SDK：阿里云 CAS（`CreateCertificateRequest` + `DescribeCertificateState`）、
+   腾讯云 SSL（`ApplyCertificate` + `DescribeCertificateDetail`，`DNS_AUTO`）、
+   华为云 CCM/SCM（`ApplyCertificate` + `ShowCertificate` + `ExportCertificate`）。
+   域名校验与签发都由厂商后端完成，面板只提交订单并轮询，**不写 TXT、不等 DNS 生效**。
+
+3. 证书签发链路按 CA 分流（`acme_env.go`）：CA 是云厂商专属通道时构造厂商客户端、
+   不经 CA 目录；其余 CA（官方 CA / 自定义网关）仍走 ACME 标准协议 + DNS-01。
+   `obtainACME` 内部分流，任务步骤、自动续签、并发防重入等既有能力两条通道共用。
+
+4. 「厂商不串台」双端校验：
+   - 账号侧（`dnsaccount`）：证书渠道按厂商收敛，别家云厂商的渠道不进入可选集合，
+     未填时按厂商给默认值（有自有证书服务的厂商默认走自家接口）；
+   - 证书侧（`ssl`）：签发/续期前置校验「CA ↔ 账号渠道 ↔ 账号厂商」三者一致，
+     不匹配直接返回配置错误，不会把注定失败的请求发到厂商接口。
+
+5. 前端联动：证书表单先选 DNS 账号，CA 候选随之收敛（官方 CA 始终可选，别家厂商
+   通道不出现），当前 CA 失配时自动切到该账号的默认渠道；DNS 账号表单的证书渠道
+   下拉同样随厂商过滤，选中厂商自有接口时给出「由厂商完成校验与签发」的说明。
+
+6. 接口调整：`GET /certificate/cas` 支持 `provider` 参数按厂商过滤；
+   `GET /dnsaccount/providers` 返回各厂商可绑定的证书渠道与默认渠道。
+
+7. 官网与 README 同步介绍该优势（`guide/certificate`、`guide/dns`、`guide/features`、
+   首页特性与 README 证书 / DNS 两节）。
+
 ### 2026-10-05（网络 / 数据卷清理——未使用资源一键筛选，支持多选批量删除，ISSUE #16）
 
 1. 需求：镜像已有「未标签 / 未使用」两种候选的批量清理，而网络与卷只能在列表里
@@ -24,6 +58,7 @@
    （按 `kind` 切换标题、说明、列与确认文案），InfraTab 工具栏加「清理网络」
    「清理卷」两个入口，清理完成自动刷新列表；类型与请求函数并入既有的
    `types/docker/response.ts` 与 `api/docker_clean.ts`，不新建平行文件。
+
 
 ### 2026-10-05（YAML / 文件内容展示——快捷复制按钮，HTTP 环境可用）
 

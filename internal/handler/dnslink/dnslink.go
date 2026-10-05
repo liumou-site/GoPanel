@@ -1,19 +1,17 @@
 // Package dnslink dns-go 联动域 gin 路由处理。
 //
 // 路由注册在 /manager/dns 组（需登录），与前端 frontend/management/src/api/dns.ts
-// 一一对应（路径保持旧契约不变，实现改为经 API Key 调用外部 dns-go 服务）：
+// 一一对应：
 //
-//	GET  config       联动配置概览（地址 / 是否可用 / 密钥打码）
-//	GET  records      解析记录列表（host 模糊 / type 过滤 / 分页）
-//	POST record_add   新增解析记录（body: domain_id/host/type/value/ttl/status/remark）
-//	POST record_edit  更新解析记录（query id + body: value/ttl）
+//	GET sources        解析记录数据源列表（dns-go 探测 + 云账号并发校验，带状态与原因）
+//	GET config         dns-go 联动配置概览（地址 / 是否可用 / 密钥打码）
+//	GET records        解析记录列表（source=dnsgo 默认 / source=account + account + domain）
+//	GET record-domains 云平台账号下的域名列表（source=account 查询记录前先选域名）
 //
-// 未配置联动（GOPANEL_DNSGO_BASE_URL / GOPANEL_DNSGO_API_KEY 缺失）时：
-// 列表返回空集（页面有「未配置」提示兜底），写操作返回 400 并给出配置指引。
+// 记录只读：不提供任何新增 / 编辑 / 删除入口（面板侧统一只读）。
 package dnslink
 
 import (
-	"strconv"
 	"strings"
 
 	dnslinkdata "cnb.cool/liumou.site/GoPanel/internal/model/dnslink"
@@ -22,25 +20,41 @@ import (
 
 	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
 	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liumou.site/GoPanel/internal/service/dnslink"
 )
 
 // Handler dns-go 联动域路由处理器。
 type Handler struct {
-	svc *dnslink.Service // dns-go 联动业务服务（经 API Key 调用外部 dns-go）
+	svc      *dnslink.Service    // dns-go 联动业务服务（经 API Key 调用外部 dns-go）
+	accounts *dnsaccount.Service // DNS 账号服务（云平台数据源）
 }
 
 // New 创建联动处理器。
-func New() *Handler {
-	return &Handler{svc: dnslink.New()}
+func New(accounts *dnsaccount.Service) *Handler {
+	return &Handler{svc: dnslink.New(), accounts: accounts}
 }
 
 // Register 注册路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`sources`, h.Sources)
 	g.GET(`config`, h.Config)
 	g.GET(`records`, h.Records)
-	g.POST(`record_add`, h.RecordAdd)
-	g.POST(`record_edit`, h.RecordEdit)
+	g.GET(`record-domains`, h.RecordDomains)
+}
+
+// Sources 解析记录数据源列表。
+//
+// @Summary DNS 解析记录数据源列表
+// @Description 聚合 dns-go 联动与已启用云平台账号：逐一真实探测，仅 OK=true 的源可查询
+// @Tags dns
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/dns/sources [get]
+func (h *Handler) Sources(c *gin.Context) {
+	response.OK(c, dnslinkdata.SourcesResult{
+		List: dnslink.Sources(c.Request.Context(), h.accounts),
+	})
 }
 
 // Config 联动配置概览。
@@ -60,111 +74,140 @@ func (h *Handler) Config(c *gin.Context) {
 	})
 }
 
-// Records 解析记录列表。
+// Records 解析记录列表（按数据源分发）。
 //
-// @Summary DNS 解析记录列表
-// @Description 经 API Key 联动 dns-go 查询域名解析记录（host 模糊匹配、类型过滤、分页）；未配置联动时返回空列表
+// @Summary DNS 解析记录列表（只读）
+// @Description source=dnsgo（默认）：经 API Key 联动 dns-go 查询（host 模糊 / 类型过滤 / 分页）；
+// @Description source=account：查询云平台账号域名下的解析记录（account + domain 必填，
+// @Description host 内存模糊过滤、type 内存精确过滤、分页内存切片）。
 // @Tags dns
 // @Produce json
+// @Param source query string false "数据源：dnsgo（默认）/ account"
+// @Param account query string false "DNS 账号 UUID（source=account 时必填）"
+// @Param domain query string false "域名（source=account 时必填）"
 // @Param host query string false "主机记录（模糊匹配）"
 // @Param type query string false "记录类型 A/AAAA/CNAME/MX/TXT/NS/SRV/PTR"
 // @Param page query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 200 {object} response.Body "操作成功"
-// @Failure 502 {object} response.Body "dns-go 服务调用失败"
+// @Failure 400 {object} response.Body "参数错误"
+// @Failure 502 {object} response.Body "上游服务调用失败"
 // @Router /manager/dns/records [get]
 func (h *Handler) Records(c *gin.Context) {
-	page := params.Int(c, "page", 0)
-	pageSize := params.Int(c, "page_size", 0)
-	if pageSize <= 0 {
-		pageSize = 20
+	query := dnslinkdata.RecordQuery{
+		Source:   c.Query(`source`),
+		Account:  c.Query(`account`),
+		Domain:   c.Query(`domain`),
+		Host:     c.Query(`host`),
+		Type:     c.Query(`type`),
+		Page:     params.Int(c, "page", 1),
+		PageSize: params.Int(c, "page_size", 20),
 	}
-	records, total, err := h.svc.Records(c.Query("host"), c.Query("type"), page, pageSize)
+	if query.Page < 1 {
+		query.Page = 1
+	}
+	if query.PageSize < 1 {
+		query.PageSize = 20
+	}
+	if query.Source == `account` {
+		h.accountRecords(c, query)
+		return
+	}
+	h.dnsgoRecords(c, query)
+}
+
+// dnsgoRecords dns-go 源：透传 host 模糊 / 类型 / 分页，映射为统一视图
+func (h *Handler) dnsgoRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
+	records, total, err := h.svc.Records(query.Host, query.Type, query.Page, query.PageSize)
 	if err != nil {
-		// 未配置联动时返回空列表（页面按 configured 提示引导配置），其余错误透出
+		// 未配置联动时返回空列表（页面按数据源状态提示引导），其余错误透出
 		if strings.Contains(err.Error(), `未配置`) {
-			response.OK(c, dnslinkdata.RecordListResult{List: []*dnslinkdata.Record{}, Total: 0, Page: page, Size: pageSize})
+			response.OK(c, dnslinkdata.RecordPage{List: []dnslinkdata.RecordView{}, Page: query.Page, Size: query.PageSize})
 			return
 		}
 		response.Error(c, 502, err.Error())
 		return
 	}
-	response.OK(c, dnslinkdata.RecordListResult{List: records, Total: total, Page: page, Size: pageSize})
+	list := make([]dnslinkdata.RecordView, 0, len(records))
+	for _, item := range records {
+		if item == nil {
+			continue
+		}
+		list = append(list, dnslinkdata.RecordView{
+			Domain:     item.DomainName,
+			FullDomain: item.FullDomain,
+			Host:       item.Host,
+			Type:       item.Type,
+			Value:      item.Value,
+			TTL:        item.TTL,
+			Status:     item.Status,
+			Remark:     item.Remark,
+		})
+	}
+	response.OK(c, dnslinkdata.RecordPage{List: list, Total: total, Page: query.Page, Size: query.PageSize})
 }
 
-// RecordAdd 新增解析记录。
-//
-// @Summary 新增 DNS 解析记录
-// @Description 经 API Key 联动 dns-go 新增解析记录（domain_id 为 dns-go 内的域名 ID）
-// @Tags dns
-// @Accept json
-// @Produce json
-// @Param body body dnslinkdata.RecordAddRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 联动未配置"
-// @Failure 502 {object} response.Body "dns-go 服务调用失败"
-// @Router /manager/dns/record_add [post]
-func (h *Handler) RecordAdd(c *gin.Context) {
-	var req dnslinkdata.RecordAddRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "参数错误")
+// accountRecords 云平台源：账号 + 域名必填，类型内存过滤，分页内存切片
+func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
+	if query.Account == `` || query.Domain == `` {
+		response.BadRequest(c, `云平台数据源需同时指定账号（account）与域名（domain）`)
 		return
 	}
-	if req.DomainID == 0 {
-		response.BadRequest(c, "域名 ID（domain_id）不能为空")
-		return
-	}
-	if req.Host == `` || req.Type == `` || req.Value == `` {
-		response.BadRequest(c, "主机记录、记录类型与记录值均不能为空")
-		return
-	}
-	if err := h.svc.AddRecord(req); err != nil {
-		response.Error(c, dnsErrorStatus(err), err.Error())
-		return
-	}
-	response.OK(c, dnslinkdata.OKResult{OK: true})
-}
-
-// RecordEdit 更新解析记录。
-//
-// @Summary 更新 DNS 解析记录
-// @Description 经 API Key 联动 dns-go 更新解析记录的记录值与 TTL
-// @Tags dns
-// @Accept json
-// @Produce json
-// @Param id query int true "记录 ID"
-// @Param body body dnslinkdata.RecordEditRequest true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误 / 联动未配置"
-// @Failure 502 {object} response.Body "dns-go 服务调用失败"
-// @Router /manager/dns/record_edit [post]
-func (h *Handler) RecordEdit(c *gin.Context) {
-	id, ok := params.ID(c, "id")
-	if !ok {
-		return
-	}
-	var req dnslinkdata.RecordEditRequest
-	_ = c.ShouldBindJSON(&req)
-	if err := h.svc.EditRecord(id, req.Value, req.TTL); err != nil {
-		response.Error(c, dnsErrorStatus(err), err.Error())
-		return
-	}
-	response.OK(c, dnslinkdata.OKResult{OK: true})
-}
-
-// dnsErrorStatus 错误 → HTTP 状态码：联动未配置属参数/配置问题（400），其余视为上游失败（502）。
-func dnsErrorStatus(err error) int {
-	if strings.Contains(err.Error(), `未配置`) {
-		return 400
-	}
-	return 502
-}
-
-// atoi 解析十进制整数（非法输入返回 0）。
-func atoi(s string) int {
-	n, err := strconv.Atoi(strings.TrimSpace(s))
+	records, err := h.accounts.ListRecords(c.Request.Context(), query.Account, query.Domain, query.Host)
 	if err != nil {
-		return 0
+		response.Error(c, 502, err.Error())
+		return
 	}
-	return n
+	filtered := make([]dnsaccount.DNSRecordItem, 0, len(records))
+	for _, item := range records {
+		if query.Type != `` && !strings.EqualFold(item.Type, query.Type) {
+			continue
+		}
+		filtered = append(filtered, item)
+	}
+	total := len(filtered)
+	start := (query.Page - 1) * query.PageSize
+	if start > total {
+		start = total
+	}
+	end := start + query.PageSize
+	if end > total {
+		end = total
+	}
+	list := make([]dnslinkdata.RecordView, 0, end-start)
+	for _, item := range filtered[start:end] {
+		list = append(list, dnslinkdata.RecordView{
+			ID: item.ID, Domain: query.Domain, Host: item.Host, Type: item.Type,
+			Value: item.Value, TTL: item.TTL, Status: item.Status, Remark: item.Remark,
+		})
+	}
+	response.OK(c, dnslinkdata.RecordPage{List: list, Total: int64(total), Page: query.Page, Size: query.PageSize})
+}
+
+// RecordDomains 云平台账号下的域名列表。
+//
+// @Summary 云平台账号域名列表
+// @Description 列出 DNS 账号在云厂商侧的域名（zone），供解析记录查询选择
+// @Tags dns
+// @Produce json
+// @Param account query string true "DNS 账号 UUID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "参数错误"
+// @Failure 502 {object} response.Body "云厂商接口调用失败"
+// @Router /manager/dns/record-domains [get]
+func (h *Handler) RecordDomains(c *gin.Context) {
+	uuid := c.Query(`account`)
+	if uuid == `` {
+		response.BadRequest(c, `缺少 account 参数`)
+		return
+	}
+	domains, err := h.accounts.ListDomains(c.Request.Context(), uuid)
+	if err != nil {
+		response.Error(c, 502, err.Error())
+		return
+	}
+	if domains == nil {
+		domains = []string{}
+	}
+	response.OK(c, dnslinkdata.DomainListResult{Domains: domains})
 }

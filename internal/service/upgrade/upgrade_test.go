@@ -181,8 +181,14 @@ func TestRollbackSwap(t *testing.T) {
 		t.Fatalf("回滚失败: %v", err)
 	}
 	// 当前位置应已是备份内容，备份位置应是原程序
-	gotTarget, _ := os.ReadFile(target)
-	gotBackup, _ := os.ReadFile(backup)
+	gotTarget, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("读取目标文件失败: %v", err)
+	}
+	gotBackup, err := os.ReadFile(backup)
+	if err != nil {
+		t.Fatalf("读取备份文件失败: %v", err)
+	}
 	if gotTarget[4] != 0x41 {
 		t.Fatal("回滚后当前程序应为备份版本")
 	}

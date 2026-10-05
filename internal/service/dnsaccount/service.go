@@ -54,6 +54,7 @@ type Input struct {
 // View 账号视图（不含明文凭据）
 type View struct {
 	Id               uint   `json:"id"`                 // 主键 ID
+	Uuid             string `json:"uuid"`               // 全局标识（UUIDv7，前端按 uuid 调接口）
 	Name             string `json:"name"`               // 账号名称
 	Provider         string `json:"provider"`           // DNS 厂商标识
 	ProviderName     string `json:"provider_name"`      // 厂商显示名
@@ -68,12 +69,25 @@ type View struct {
 	HasToken         bool   `json:"has_token"`          // 是否已保存 APIToken
 	SecretMask       string `json:"secret_mask"`        // AccessSecret 脱敏预览
 	TokenMask        string `json:"token_mask"`         // APIToken 脱敏预览
+	ConnStatus       string `json:"conn_status"`        // 连接状态：unknown/ok/fail
+	ConnStatusName   string `json:"conn_status_name"`   // 连接状态展示名
+	ConnMessage      string `json:"conn_message"`       // 最近一次检测结果描述
+	ConnLatency      int64  `json:"conn_latency"`       // 最近一次检测耗时（毫秒）
+	ConnChecked      uint   `json:"conn_checked"`       // 最近一次检测时间戳（秒，0 表示从未检测）
 	Created          uint   `json:"created"`            // 创建时间戳（秒）
 	Updated          uint   `json:"updated"`            // 更新时间戳（秒）
 }
 
 // CertProviders 全部支持的证书平台
 func CertProviders() []*dnsaccountdata.CertProviderItem { return dnsaccountdata.CertProviders }
+
+// initConnStatus 连接状态为空时回退「未检测」
+func initConnStatus(v string) string {
+	if v == `` {
+		return dnsaccountdata.ConnStatusUnknown
+	}
+	return v
+}
 
 // initCertProvider 证书平台为空时回退标准 ACME
 func initCertProvider(v string) string {
@@ -90,6 +104,7 @@ func NewView(m *dnsaccountdata.Account) *View {
 	}
 	return &View{
 		Id:               m.Id,
+		Uuid:             m.Uuid,
 		Name:             m.Name,
 		Provider:         m.Provider,
 		ProviderName:     dnsaccountdata.ProviderName(m.Provider),
@@ -104,6 +119,11 @@ func NewView(m *dnsaccountdata.Account) *View {
 		HasToken:         m.APIToken != ``,
 		SecretMask:       MaskTail(m.AccessSecret, 0),
 		TokenMask:        MaskTail(m.APIToken, 4),
+		ConnStatus:       initConnStatus(m.ConnStatus),
+		ConnStatusName:   dnsaccountdata.ConnStatusName(m.ConnStatus),
+		ConnMessage:      m.ConnMessage,
+		ConnLatency:      m.ConnLatency,
+		ConnChecked:      m.ConnChecked,
 		Created:          m.Created,
 		Updated:          m.Updated,
 	}
@@ -115,36 +135,46 @@ func Providers() []*dnsaccountdata.ProviderView {
 		{
 			Value: dnsaccountdata.ProviderAliyun, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderAliyun),
 			NeedAccessKey: true, NeedSecret: true,
-			AccessKeyHint: `AccessKey ID，如 LTAI5t****`,
-			SecretHint:    `AccessKey Secret，仅用于 DNS 记录管理与 DNS-01 验证`,
-			DocsURL:       `https://help.aliyun.com/zh/ram/user-guide/create-an-accesskey`,
+			AccessKeyHint:      `AccessKey ID，如 LTAI5t****`,
+			SecretHint:         `AccessKey Secret，仅用于 DNS 记录管理与 DNS-01 验证`,
+			DocsURL:            `https://help.aliyun.com/zh/ram/user-guide/create-an-accesskey`,
+			CertChannels:       dnsaccountdata.ProviderCertChannels(dnsaccountdata.ProviderAliyun),
+			DefaultCertChannel: dnsaccountdata.DefaultCertChannel(dnsaccountdata.ProviderAliyun),
 		},
 		{
 			Value: dnsaccountdata.ProviderDNSPod, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderDNSPod),
 			NeedAccessKey: true, NeedSecret: true,
-			AccessKeyHint: `腾讯云 SecretId（AKID 开头）或 DNSPod Token 的 ID`,
-			SecretHint:    `腾讯云 SecretKey 或 DNSPod Token`,
-			DocsURL:       `https://cloud.tencent.com/document/product/598/37140`,
+			AccessKeyHint:      `腾讯云 SecretId（AKID 开头）或 DNSPod Token 的 ID`,
+			SecretHint:         `腾讯云 SecretKey 或 DNSPod Token`,
+			DocsURL:            `https://cloud.tencent.com/document/product/598/37140`,
+			CertChannels:       dnsaccountdata.ProviderCertChannels(dnsaccountdata.ProviderDNSPod),
+			DefaultCertChannel: dnsaccountdata.DefaultCertChannel(dnsaccountdata.ProviderDNSPod),
 		},
 		{
 			Value: dnsaccountdata.ProviderCloudflare, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderCloudflare),
-			NeedToken: true,
-			TokenHint: `API Token（需具备 Zone:DNS:Edit 权限），或 Global API Key`,
-			DocsURL:   `https://developers.cloudflare.com/fundamentals/api/get-started/create-token/`,
+			NeedToken:          true,
+			TokenHint:          `API Token（需具备 Zone:DNS:Edit 权限），或 Global API Key`,
+			DocsURL:            `https://developers.cloudflare.com/fundamentals/api/get-started/create-token/`,
+			CertChannels:       dnsaccountdata.ProviderCertChannels(dnsaccountdata.ProviderCloudflare),
+			DefaultCertChannel: dnsaccountdata.DefaultCertChannel(dnsaccountdata.ProviderCloudflare),
 		},
 		{
 			Value: dnsaccountdata.ProviderHuaweiCloud, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderHuaweiCloud),
 			NeedAccessKey: true, NeedSecret: true, NeedRegion: true,
-			AccessKeyHint: `AK（访问密钥 ID）`,
-			SecretHint:    `SK（访问密钥）`,
-			RegionHint:    `如 cn-north-4，留空使用默认地区`,
-			DocsURL:       `https://support.huaweicloud.com/devg-apisign/api-sign-provide-aksk.html`,
+			AccessKeyHint:      `AK（访问密钥 ID）`,
+			SecretHint:         `SK（访问密钥）`,
+			RegionHint:         `如 cn-north-4，留空使用默认地区`,
+			DocsURL:            `https://support.huaweicloud.com/devg-apisign/api-sign-provide-aksk.html`,
+			CertChannels:       dnsaccountdata.ProviderCertChannels(dnsaccountdata.ProviderHuaweiCloud),
+			DefaultCertChannel: dnsaccountdata.DefaultCertChannel(dnsaccountdata.ProviderHuaweiCloud),
 		},
 		{
 			Value: dnsaccountdata.ProviderNamesilo, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderNamesilo),
-			NeedToken: true,
-			TokenHint: `NameSilo API Key`,
-			DocsURL:   `https://www.namesilo.com/api_reference.php`,
+			NeedToken:          true,
+			TokenHint:          `NameSilo API Key`,
+			DocsURL:            `https://www.namesilo.com/api_reference.php`,
+			CertChannels:       dnsaccountdata.ProviderCertChannels(dnsaccountdata.ProviderNamesilo),
+			DefaultCertChannel: dnsaccountdata.DefaultCertChannel(dnsaccountdata.ProviderNamesilo),
 		},
 	}
 }

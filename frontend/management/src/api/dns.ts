@@ -1,43 +1,49 @@
-/** dns-go 域名解析记录联动 API */
+/** DNS 解析记录 API（数据源 / 记录只读查询 / 域名列表 / dns-go 联动配置） */
 
 import { request } from "@/api/client";
-import type { DNSRecordFormData } from "@/types/dns/request";
-import type { DNSConfigInfo, DNSRecordListResult } from "@/types/dns/response";
+import type {
+  DNSConfigInfo,
+  DNSRecordPage,
+  DNSRecordSource,
+} from "@/types/dns/response";
 
+/** 解析记录数据源列表（含状态与异常原因；仅 ok=true 的源可查询） */
+export function getDNSSources() {
+  return request<{ list: DNSRecordSource[] }>({
+    url: "/manager/dns/sources",
+    method: "GET",
+  });
+}
+
+/** 解析记录只读列表（source 缺省为 dnsgo；account 源需同时传 account + domain） */
 export function getDNSList(params: {
-  /** 上行参数：主机记录名筛选，可选 */
+  source?: "dnsgo" | "account";
+  /** DNS 账号 UUID（source=account 时必填） */
+  account?: string;
+  /** 域名（source=account 时必填） */
+  domain?: string;
   host?: string;
-  /** 上行参数：记录类型筛选，可选 */
   type?: string;
-  /** 上行参数：页码，可选 */
   page?: number;
-  /** 上行参数：每页条数，可选 */
   page_size?: number;
 }) {
-  return request<DNSRecordListResult>({
+  return request<DNSRecordPage>({
     url: "/manager/dns/records",
     method: "GET",
     params,
   });
 }
 
-export function addDNS(data: DNSRecordFormData) {
-  return request<{ id: number }>({
-    url: "/manager/dns/record_add",
-    method: "POST",
-    data,
+/** 云平台账号下的域名列表（账号源查询记录前选择） */
+export function getDNSRecordDomains(account: string) {
+  return request<{ domains: string[] }>({
+    url: "/manager/dns/record-domains",
+    method: "GET",
+    params: { account },
   });
 }
 
-export function editDNS(id: number, data: DNSRecordFormData) {
-  return request<void>({
-    url: "/manager/dns/record_edit",
-    method: "POST",
-    params: { id },
-    data,
-  });
-}
-
+/** dns-go 联动配置概览 */
 export function getDNSConfig() {
   return request<DNSConfigInfo>({
     url: "/manager/dns/config",

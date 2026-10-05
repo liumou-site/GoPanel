@@ -115,6 +115,11 @@ func (s *Service) Delete(uuid string) error {
 	return nil
 }
 
+// LoadAccount 读取账号实体（供跨包做「渠道 ↔ 厂商」配对校验，不含明文凭据）
+func (s *Service) LoadAccount(uuid string) (*dnsaccountdata.Account, error) {
+	return s.load(uuid)
+}
+
 // load 读取账号并把「未找到」翻译为服务层错误
 func (s *Service) load(uuid string) (*dnsaccountdata.Account, error) {
 	m, err := dnsaccountRepo.GetBy(&dnsaccountdata.QueryRequest{Uuid: uuid})

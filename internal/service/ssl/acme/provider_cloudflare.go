@@ -119,3 +119,62 @@ func (p *cloudflareProvider) DeleteTXT(ctx context.Context, record Record) error
 
 // 确保实现 Provider 接口（编译期校验）
 var _ Provider = (*cloudflareProvider)(nil)
+
+// ListDomains 账号下 Zone 列表（分页聚合，最多 20 页）
+func (p *cloudflareProvider) ListDomains(ctx context.Context) ([]string, error) {
+	out := []string{}
+	for page := 1; page <= 20; page++ {
+		r, err := p.api.ListZonesContext(ctx,
+			cloudflare.WithZoneFilters(``, ``, ``),
+			cloudflare.WithPagination(cloudflare.PaginationOptions{Page: page, PerPage: 50}))
+		if err != nil {
+			return nil, err
+		}
+		for _, zone := range r.Result {
+			if name := strings.TrimSuffix(strings.ToLower(zone.Name), `.`); name != `` {
+				out = append(out, name)
+			}
+		}
+		if len(r.Result) < 50 {
+			break
+		}
+	}
+	return out, nil
+}
+
+// ListRecords Zone 下解析记录（全类型，内存按主机记录模糊过滤；最多 20 页）
+func (p *cloudflareProvider) ListRecords(
+	ctx context.Context, domain, hostKeyword string,
+) ([]DomainRecord, error) {
+	zoneID, err := p.resolveZone(ctx, domain)
+	if err != nil {
+		return nil, err
+	}
+	out := []DomainRecord{}
+	for page := 1; page <= 20; page++ {
+		params := cloudflare.ListDNSRecordsParams{}
+		params.PerPage = 100
+		params.Page = page
+		records, _, err := p.api.ListDNSRecords(ctx, cloudflare.ZoneIdentifier(zoneID), params)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range records {
+			rr := stripZoneSuffix(item.Name, domain)
+			if !rrMatches(rr, hostKeyword) {
+				continue
+			}
+			out = append(out, DomainRecord{
+				ID: item.ID, Host: rr, Type: item.Type,
+				Value: item.Content, TTL: item.TTL,
+			})
+		}
+		if len(records) < 100 {
+			break
+		}
+	}
+	return out, nil
+}
+
+// 确保实现 RecordSource 接口（编译期校验）
+var _ RecordSource = (*cloudflareProvider)(nil)

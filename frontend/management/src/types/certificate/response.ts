@@ -68,10 +68,12 @@ export interface ACMECAItem {
   value: string;
   /** 下行数据：CA 展示名 */
   label: string;
-  /** 下行数据：CA 目录地址 */
+  /** 下行数据：CA 目录地址（ACME 标准协议通道使用） */
   endpoint: string;
   /** 下行数据：说明文案 */
   desc: string;
+  /** 下行数据：该 CA 必须使用的 DNS 账号厂商，空表示官方 CA（任意厂商账号可用） */
+  provider: string;
 }
 
 export interface RenewNodeStatus {

@@ -1,9 +1,15 @@
-// acme_issue.go 云平台（ACME 协议）证书的签发与续期。
+// acme_issue.go 云平台证书的签发与续期（两条通道共用一套入口）。
 //
 // 与私有 CA 签发（ca.go）的区别：
-//   - 证书由外部 CA 签发，私钥仍由面板生成并托管（0600 落盘）；
-//   - 需指定「CA 目录地址 + 云平台 DNS 账号」，通过 DNS-01 完成域名所有权验证；
+//   - 证书由外部 CA 或云厂商证书服务签发，私钥仍由面板托管（0600 落盘）；
+//   - 必须绑定一个云平台 DNS 账号：标准 ACME 通道用它做 DNS-01 验证，
+//     云厂商通道用它调厂商自有证书接口；
 //   - 续期不改变证书实体与站点引用关系，续期一次全部引用站点生效。
+//
+// 通道选择（见 prepareACMEEnv）：
+//   - CA 是云厂商专属（aliyun_cas / tencent_ssl / huawei_ccm）→ 调该厂商证书接口，
+//     其 DNS 记录与校验由厂商后端完成，面板不写 TXT；
+//   - 其余 CA（Let's Encrypt / ZeroSSL / Google / 自定义网关）→ 标准 ACME 协议 + DNS-01。
 package ssl
 
 import (
@@ -14,10 +20,13 @@ import (
 	"time"
 
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
+	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
+	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/certprovider"
 
 	"go.uber.org/zap"
 )
@@ -25,9 +34,17 @@ import (
 // dnsAccountResolver DNS 账号凭据解析（由 service 包注入，避免包循环依赖）
 var dnsAccountResolver func(uuid string) (*acme.Credentials, error)
 
+// dnsAccountLoader 托管账号加载（校验渠道配对时需要渠道与厂商字段）
+var dnsAccountLoader func(uuid string) (*dnsaccountdata.Account, error)
+
 // RegisterDNSAccountResolver 注入 DNS 账号凭据解析实现（应用启动时调用一次）
 func RegisterDNSAccountResolver(fn func(uuid string) (*acme.Credentials, error)) {
 	dnsAccountResolver = fn
+}
+
+// RegisterDNSAccountLoader 注入托管账号加载实现（应用启动时调用一次）
+func RegisterDNSAccountLoader(fn func(uuid string) (*dnsaccountdata.Account, error)) {
+	dnsAccountLoader = fn
 }
 
 // resolveDNSAccount 解析 DNS 账号凭据
@@ -36,6 +53,43 @@ func resolveDNSAccount(uuid string) (*acme.Credentials, error) {
 		return nil, ErrDNSAccountRequired
 	}
 	return dnsAccountResolver(uuid)
+}
+
+// dnsManagedAccountResolver 托管账号凭据解析（返回解密后的完整凭据）
+var dnsManagedAccountResolver func(uuid string) (*dnsaccount.Credentials, error)
+
+// RegisterDNSManagedAccountResolver 注入托管账号凭据解析实现（应用启动时调用一次）
+func RegisterDNSManagedAccountResolver(fn func(uuid string) (*dnsaccount.Credentials, error)) {
+	dnsManagedAccountResolver = fn
+}
+
+// resolveManagedAccount 解析托管账号的解密凭据（云厂商通道调厂商接口用）
+func resolveManagedAccount(uuid string) (*dnsaccount.Credentials, error) {
+	if dnsManagedAccountResolver == nil {
+		return nil, ErrDNSAccountRequired
+	}
+	return dnsManagedAccountResolver(uuid)
+}
+
+// loadDNSAccount 读取托管账号（校验渠道配对用）
+func loadDNSAccount(uuid string) (*dnsaccountdata.Account, error) {
+	if dnsAccountLoader == nil {
+		return nil, ErrDNSAccountRequired
+	}
+	return dnsAccountLoader(uuid)
+}
+
+// validateCAChannel 校验「证书所选 CA」与「所用账号绑定的渠道」是否配对。
+//
+// 用户的硬要求：选了某家云厂商就必须走该厂商自己的申请接口，不得借用别家的方式；
+// 官方 CA（Let's Encrypt / ZeroSSL / Google）例外 —— 走标准 ACME 协议，任何账号都能用。
+// 这里前置拦截，避免把「跨厂商调用」这种注定失败的请求发出去。
+func validateCAChannel(ca, accountUUID string) error {
+	account, err := loadDNSAccount(accountUUID)
+	if err != nil {
+		return fmt.Errorf(`%w: %v`, ErrDNSAccountRequired, err)
+	}
+	return certprovider.ValidateChannel(ca, account)
 }
 
 // ACMEInput 云平台签发入参
@@ -140,10 +194,18 @@ func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate,
 		Remark:         in.Remark,
 	}
 	m.ApplyDefaults()
-	if !certificatedata.ValidCertSource(m.Source) || !certificatedata.ValidCA(m.CA) && m.CAEndpoint == `` {
+	if !validCAChoice(m.CA, m.CAEndpoint) {
 		return nil, ErrInvalidInput
 	}
+	if err := validateCAChannel(m.CA, m.DNSAccountUuid); err != nil {
+		return nil, err
+	}
 	return m, nil
+}
+
+// validCAChoice 校验 CA 选择：内置 CA（含云厂商专属通道）或自定义目录地址二选一
+func validCAChoice(ca, endpoint string) bool {
+	return certificatedata.ValidCA(ca) || strings.TrimSpace(endpoint) != ``
 }
 
 // RenewACME 续期云平台证书（沿用原实体，域名变更时同步更新；同步实现）。
@@ -187,56 +249,35 @@ func (s *Service) prepareACMERenew(uuid string, domains []string) (*certificated
 		}
 		m.Domains = certificatedata.NormalizeDomains(strings.Join(domains, `,`))
 	}
+	if err := validateCAChannel(m.CA, m.DNSAccountUuid); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
-// acmeIssueEnv 一次签发的执行环境（准备阶段产物）
-type acmeIssueEnv struct {
-	directory string            // CA 目录地址
-	cred      *acme.Credentials // DNS 账号凭据
-	client    acmeIssuerClient  // ACME 客户端
+// applyProviderResult 把云厂商签发结果写回证书模型（不落库）
+func applyProviderResult(m *certificatedata.Certificate, result *certprovider.IssueResult) {
+	m.CertPEM = result.CertPEM
+	m.Source = certificatedata.CertSourceACME
+	m.Issuer = result.Issuer
+	m.Serial = result.Serial
+	applyLeafMeta(m, result.CertPEM, result.NotAfter)
 }
 
-// prepareACMEEnv 解析 CA 目录地址、DNS 账号凭据并构建 ACME 客户端。
-//
-// 三者都是本地操作（解密凭据 / 构造客户端），失败属于「配置不对」而不是
-// 「CA 慢」，由任务的第一步单独承担，便于前端把进度与原因分开看。
-func (s *Service) prepareACMEEnv(m *certificatedata.Certificate) (*acmeIssueEnv, error) {
-	directory, err := acme.ACMECAFromModel(m)
+// applyLeafMeta 由证书链补齐指纹与有效期（厂商返回的到期时间仅作兜底）
+func applyLeafMeta(m *certificatedata.Certificate, chainPEM string, fallbackNotAfter int64) {
+	leaf, err := parseCertificate([]byte(chainPEM))
 	if err != nil {
-		return nil, fmt.Errorf(`%w`, ErrInvalidInput)
+		m.NotAfter = uint(fallbackNotAfter)
+		m.LastRenewed = uint(time.Now().Unix())
+		m.LastError = ``
+		return
 	}
-	cred, err := resolveDNSAccount(m.DNSAccountUuid)
-	if err != nil {
-		return nil, fmt.Errorf(`%w: %v`, ErrDNSAccountRequired, err)
-	}
-	client, err := acmeIssuer(directory)
-	if err != nil {
-		return nil, err
-	}
-	return &acmeIssueEnv{directory: directory, cred: cred, client: client}, nil
-}
-
-// obtainACME 向 CA 申请证书并把结果写回模型（返回证书私钥 PEM，不落库）。
-//
-// progress 为分阶段进度回调（可为 nil）：ACME 全程的账号注册、DNS 记录写入、
-// 等待生效等阶段都会经由它上报，后台任务据此展示「签发到哪一步了」。
-func (s *Service) obtainACME(ctx context.Context, m *certificatedata.Certificate,
-	env *acmeIssueEnv, progress func(string)) (string, error) {
-	result, err := env.client.Issue(ctx, &acme.IssueRequest{
-		Domains:    m.DomainList(),
-		Directory:  env.directory,
-		Email:      m.ACMEEmail,
-		KeyType:    m.KeyType,
-		DNSAccount: env.cred,
-		Progress:   progress,
-	})
-	if err != nil {
-		s.recordIssueFailure(m, err)
-		return ``, err
-	}
-	applyACMEResult(m, result)
-	return result.KeyPEM, nil
+	m.Fingerprint = Fingerprint(leaf)
+	m.NotBefore = uint(leaf.NotBefore.Unix())
+	m.NotAfter = uint(leaf.NotAfter.Unix())
+	m.LastRenewed = uint(time.Now().Unix())
+	m.LastError = ``
 }
 
 // applyACMEResult 把 ACME 签发结果写回证书模型（不落库）
@@ -250,28 +291,4 @@ func applyACMEResult(m *certificatedata.Certificate, result *acme.IssueResult) {
 	m.NotAfter = uint(result.NotAfter.Unix())
 	m.LastRenewed = uint(time.Now().Unix())
 	m.LastError = ``
-}
-
-// recordIssueFailure 记录续期失败原因（仅针对已落库的证书，新签失败不产生脏数据）
-func (s *Service) recordIssueFailure(m *certificatedata.Certificate, cause error) {
-	if m.Uuid == `` {
-		return
-	}
-	m.LastError = cause.Error()
-	if len(m.LastError) > 500 {
-		m.LastError = m.LastError[:500]
-	}
-	if err := certificateRepo.Update(m); err != nil {
-		logger.Warn(`记录证书续期失败原因失败`, zap.String(`uuid`, m.Uuid), zap.Error(err))
-	}
-}
-
-// rejectNonDomainInputs 拒绝 IP（ACME 只签发 DNS 标识）
-func rejectNonDomainInputs(domains []string) error {
-	for _, domain := range domains {
-		if len(parseIPs([]string{domain})) > 0 {
-			return fmt.Errorf(`%w: %s`, ErrInvalidDomainsForACME, domain)
-		}
-	}
-	return nil
 }

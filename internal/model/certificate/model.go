@@ -80,68 +80,6 @@ func (m *Certificate) ApplyDefaults() {
 	}
 }
 
-// ACME CA 标识（托管证书可通过任一 CA 的 ACME 服务签发）
-const (
-	// LetsEncrypt Let's Encrypt（生产环境，需服务端可访问 CA 目录）
-	LetsEncrypt = `letsencrypt`
-	// LetsEncryptStaging Let's Encrypt 测试环境（不受速率限制，用于联调）
-	LetsEncryptStaging = `letsencrypt_staging`
-	// ZeroSSL ZeroSSL
-	ZeroSSL = `zerossl`
-	// Google Google Trust Services
-	Google = `google`
-	// Custom 自定义 ACME 目录地址（国内厂商 / 自建 / 内网代理网关）
-	Custom = `custom`
-)
-
-// CAs 内置 CA 列表（顺序即前端下拉展示顺序）
-//
-// 说明：本列表只提供「目录地址」维度的内置常量，实际签发请求由服务层发起。
-// 若面板所在网络无法直连境外 CA（Let's Encrypt 等），可在证书上把 CA 选为
-// custom 并填写国内厂商或自建 ACME 网关的目录地址，全程走该网关完成签发。
-// CA ACME 服务端元信息。
-type CA struct {
-	Value    string `json:"value"`    // 档位
-	Label    string `json:"label"`    // 展示名
-	Endpoint string `json:"endpoint"` // CA目录地址
-	Desc     string `json:"desc"`     // 描述
-}
-
-var CAs = []*CA{
-	{Value: LetsEncrypt, Label: `Let's Encrypt`, Endpoint: `https://acme-v02.api.letsencrypt.org/directory`, Desc: `免费证书，需服务器可访问 CA 目录`},
-	{Value: LetsEncryptStaging, Label: `Let's Encrypt Staging`, Endpoint: `https://acme-staging-v02.api.letsencrypt.org/directory`, Desc: `测试环境，无速率限制，签出的证书不受信任`},
-	{Value: ZeroSSL, Label: `ZeroSSL`, Endpoint: `https://acme.zerossl.com/v2/DV90`, Desc: `免费 DV 证书`},
-	{Value: Google, Label: `Google Trust Services`, Endpoint: `https://dv.acme-v02.api.pki.goog/directory`, Desc: `免费 DV 证书`},
-	{Value: Custom, Label: `自定义 ACME 目录`, Endpoint: ``, Desc: `填写自建/代理 ACME 服务的目录地址，避免直连境外 CA`},
-}
-
-// CAEndpoint 返回 CA 标识对应的 ACME 目录地址（未命中返回空串）
-func CAEndpoint(ca string) string {
-	ca = strings.TrimSpace(ca)
-	for _, item := range CAs {
-		if item.Value == ca {
-			return item.Endpoint
-		}
-	}
-	return ``
-}
-
-// CAName CA 展示名（未知值回退原值）
-func CAName(ca string) string {
-	ca = strings.TrimSpace(ca)
-	for _, item := range CAs {
-		if item.Value == ca {
-			return item.Label
-		}
-	}
-	return ca
-}
-
-// ValidCA 校验 CA 标识
-func ValidCA(ca string) bool {
-	return CAEndpoint(ca) != `` || ca == Custom
-}
-
 // DomainList 证书覆盖域名的切片形式
 func (m *Certificate) DomainList() []string {
 	if strings.TrimSpace(m.Domains) == `` {

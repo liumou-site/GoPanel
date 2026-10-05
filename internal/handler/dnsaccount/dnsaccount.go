@@ -30,8 +30,12 @@ func New(svc *dnsaccount.Service) *Handler {
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(``, h.Index)
 	g.GET(`providers`, h.Providers)
+	g.GET(`conn/settings`, h.ConnSettings)
 	g.POST(``, h.Add)
 	g.POST(`test`, h.Test)
+	g.POST(`conn/check/:id`, h.CheckOne)
+	g.POST(`conn/check`, h.CheckAll)
+	g.PUT(`conn/settings`, h.ConnSettingsSave)
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
 }

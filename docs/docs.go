@@ -1458,7 +1458,7 @@ const docTemplate = `{
         },
         "/certificate/{id}/export": {
             "get": {
-                "description": "按 ID 导出证书与私钥（合并 PEM：证书链在前、私钥在后）",
+                "description": "按 ID 导出证书与私钥：pem=证书链+私钥合并（默认）；zip=cert.pem+key.pem 压缩包；\npfx=PKCS#12（需 password 参数设置打开密码）。缺少可用私钥时返回 400 并透传原因。",
                 "produces": [
                     "application/json"
                 ],
@@ -1473,6 +1473,18 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "导出格式：pem（默认）/ zip / pfx",
+                        "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "PFX 打开密码（format=pfx 时必填）",
+                        "name": "password",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1480,6 +1492,12 @@ const docTemplate = `{
                         "description": "操作成功",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误（缺私钥 / 缺密码 / 格式不支持）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     },
                     "404": {
@@ -3610,6 +3628,108 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/dnsaccount/conn/check": {
+            "post": {
+                "description": "逐个检测全部账号的连通性，结果批量回写连接状态",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dnsaccount"
+                ],
+                "summary": "检测全部 DNS 账号连接",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/dnsaccount/conn/check/{id}": {
+            "post": {
+                "description": "对指定账号发起一次只读探测，结果回写连接状态供列表展示",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dnsaccount"
+                ],
+                "summary": "检测 DNS 账号连接",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "账号ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "账号不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/dnsaccount/conn/settings": {
+            "get": {
+                "description": "返回后台定时检测的开关与周期",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dnsaccount"
+                ],
+                "summary": "DNS 账号连接检测设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "更新后台定时检测的开关与周期（周期 5~1440 分钟）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dnsaccount"
+                ],
+                "summary": "保存 DNS 账号连接检测设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -7069,7 +7189,7 @@ const docTemplate = `{
         },
         "/notify/messages": {
             "get": {
-                "description": "返回发布顺序倒序的消息列表与未读数（since 之后的消息；limit 缺省返回缓冲内全部）",
+                "description": "分页筛选（通知中心）或按 since 增量拉取；返回倒序列表、未读总数与筛选总数",
                 "produces": [
                     "application/json"
                 ],
@@ -7080,13 +7200,37 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "只返回 ID 大于该值的消息",
+                        "description": "页码（传入该参数即走通知中心分页模式）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 20，最大 100）",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "级别筛选 info / warn / error",
+                        "name": "level",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "已读筛选 unread / read（空为全部）",
+                        "name": "read",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "增量模式：只返回 ID 大于该值的消息",
                         "name": "since",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "条数上限（\u003c=0 不限）",
+                        "description": "增量模式：条数上限（\u003c=0 不限）",
                         "name": "limit",
                         "in": "query"
                     }
@@ -7094,6 +7238,12 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "查询成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "500": {
+                        "description": "查询失败",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -7118,8 +7268,8 @@ const docTemplate = `{
                             "$ref": "#/definitions/response.Body"
                         }
                     },
-                    "400": {
-                        "description": "参数错误",
+                    "500": {
+                        "description": "操作失败",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -7140,6 +7290,53 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "查询成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/notify/{id}": {
+            "delete": {
+                "description": "通知中心删除单条历史消息",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notify"
+                ],
+                "summary": "删除站内消息",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "消息 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "删除成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "消息不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "500": {
+                        "description": "删除失败",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -7403,7 +7600,7 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "description": "站点字段与上游绑定",
+                        "description": "站点字段（含 upstream_uuid）",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -8662,6 +8859,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/store/apps/{id}/tags": {
+            "get": {
+                "description": "按应用描述的项目地址实时拉取版本 tag（GitHub / Gitee / CNB，最新在前）；未声明开源或缺少项目地址时返回 400",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "开源应用版本列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "应用ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.StoreRepoTagsResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "未声明开源 / 项目地址不受支持",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/store/installed": {
             "get": {
                 "description": "返回已安装应用列表",
@@ -8733,33 +8977,6 @@ const docTemplate = `{
                                     }
                                 }
                             ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "按 ID 删除安装记录（不执行卸载）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "store"
-                ],
-                "summary": "删除安装记录",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "安装ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -8874,7 +9091,7 @@ const docTemplate = `{
         },
         "/store/installed/{id}/uninstall": {
             "post": {
-                "description": "按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。\n勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。",
+                "description": "按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。\n勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。\n级联清理（默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 后端节点）：\ncleanup_sites 删除关联网站、cleanup_upstreams 删除关联上游\n（仍绑未删网站的自动保留）、cleanup_nodes 删除关联后端节点\n（仍被上游占用的自动保留）。execute=0 时返回动作预览与关联资源清单。",
                 "produces": [
                     "application/json"
                 ],
@@ -8892,7 +9109,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "1=真正执行卸载，0=仅返回动作预览",
+                        "description": "1=真正执行卸载，0=仅返回动作预览与关联资源清单",
                         "name": "execute",
                         "in": "query"
                     },
@@ -8906,6 +9123,24 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "1=卸载后删除应用安装目录（含数据，目录须在面板工作目录内，默认 0）",
                         "name": "remove_dir",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=级联删除关联网站（默认 0）",
+                        "name": "cleanup_sites",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=级联删除关联上游（默认 0）",
+                        "name": "cleanup_upstreams",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=级联删除关联后端节点（默认 0）",
+                        "name": "cleanup_nodes",
                         "in": "query"
                     }
                 ],
@@ -11908,23 +12143,6 @@ const docTemplate = `{
                 }
             }
         },
-        "proxy.BindItem": {
-            "type": "object",
-            "properties": {
-                "backup": {
-                    "description": "备份路径",
-                    "type": "string"
-                },
-                "upstream_uuid": {
-                    "description": "上游UUID",
-                    "type": "string"
-                },
-                "weight": {
-                    "description": "权重",
-                    "type": "integer"
-                }
-            }
-        },
         "proxy.SiteAuthUser": {
             "type": "object",
             "properties": {
@@ -12055,12 +12273,9 @@ const docTemplate = `{
                     "description": "更新时间（Unix 秒）",
                     "type": "integer"
                 },
-                "upstreams": {
-                    "description": "上游节点绑定列表（节点地址/权重/优先级）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/proxy.BindItem"
-                    }
+                "upstream_uuid": {
+                    "description": "绑定的上游组UUID（负载均衡组，空=未绑定，转发回退本机端口；多后端由组内节点承载）",
+                    "type": "string"
                 },
                 "uuid": {
                     "description": "全局标识（UUIDv7）",
@@ -12241,6 +12456,10 @@ const docTemplate = `{
                 },
                 "name": {
                     "description": "名称",
+                    "type": "string"
+                },
+                "open_source": {
+                    "description": "是否开源应用（on/off；on 时 repository 必填，面板据此自动拉取版本 tag）",
                     "type": "string"
                 },
                 "options": {
@@ -12781,12 +13000,70 @@ const docTemplate = `{
                 }
             }
         },
+        "service.StoreRepoTag": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "description": "提交时间（RFC3339，平台未提供时为空）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "tag 名（如 v1.2.3）",
+                    "type": "string"
+                },
+                "sha": {
+                    "description": "指向的提交（平台未提供时为空）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreRepoTagsResult": {
+            "type": "object",
+            "properties": {
+                "platform": {
+                    "description": "平台标识（github / gitee / cnb）",
+                    "type": "string"
+                },
+                "repo_url": {
+                    "description": "项目地址（应用描述的 repository）",
+                    "type": "string"
+                },
+                "tags": {
+                    "description": "tag 列表（最新在前，上限 storeTagLimit）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreRepoTag"
+                    }
+                }
+            }
+        },
         "service.StoreUninstallResult": {
             "type": "object",
             "properties": {
                 "logs": {
                     "description": "卸载执行输出（docker compose down 输出或动作预览）",
                     "type": "string"
+                },
+                "nodes": {
+                    "description": "app_ident 匹配的关联后端节点",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "sites": {
+                    "description": "关联资源名称清单（仅预览时返回，供卸载对话框展示级联勾选项与数量）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "upstreams": {
+                    "description": "app_ident 匹配的关联上游",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -13160,7 +13437,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "app_count": {
-                    "description": "最近同步应用数量",
+                    "description": "当前应用数量（列表实时统计，统计失败回退同步快照）",
                     "type": "integer"
                 },
                 "branch": {
