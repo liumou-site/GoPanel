@@ -2,7 +2,8 @@
 //
 // 通过 Docker Engine API 操作本机 Docker（默认 /var/run/docker.sock，
 // 可由 DOCKER_HOST 环境变量覆盖）。现有能力：系统信息、容器/镜像/网络/卷查询、
-// 容器生命周期操作、容器日志读取，以及「容器配置导出为 compose YAML」。
+// 容器生命周期操作、容器日志读取、「容器配置导出为 compose YAML」，
+// 以及镜像 / 网络 / 卷的未使用资源清理。
 package docker
 
 import (

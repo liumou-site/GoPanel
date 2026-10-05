@@ -1,8 +1,8 @@
-/** Docker 网络与卷标签页：列表 + 点击名称展开详情抽屉 */
+/** Docker 网络与卷标签页：列表 + 点击名称展开详情抽屉 + 未使用资源清理 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Space, Table, message } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
+import { ClearOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
   getDockerNetworkDetail,
   getDockerNetworks,
@@ -14,12 +14,14 @@ import type {
   DockerVolumeDetail,
 } from "@/types/docker/detail";
 import type {
+  DockerInfraCleanKind as InfraCleanKind,
   DockerNetworkItem,
   DockerVolumeItem,
 } from "@/types/docker/response";
 import { NetworkColumns, VolumeColumns } from "./InfraColumns";
 import NetworkDetailDrawer from "./NetworkDetailDrawer";
 import VolumeDetailDrawer from "./VolumeDetailDrawer";
+import CleanInfraModal from "./CleanInfraModals";
 import "./docker.css";
 
 export default function InfraTab() {
@@ -32,6 +34,8 @@ export default function InfraTab() {
   const [volDetail, setVolDetail] = useState<DockerVolumeDetail | null>(null);
   const [volOpen, setVolOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  // 清理弹窗（ISSUE #16）：网络 / 卷各自独立，null 表示未打开
+  const [cleanKind, setCleanKind] = useState<InfraCleanKind | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -86,6 +90,20 @@ export default function InfraTab() {
   return (
     <div>
       <Space className="docker-filter-bar">
+        <Button
+          danger
+          icon={<ClearOutlined />}
+          onClick={() => setCleanKind("network")}
+        >
+          清理网络
+        </Button>
+        <Button
+          danger
+          icon={<ClearOutlined />}
+          onClick={() => setCleanKind("volume")}
+        >
+          清理卷
+        </Button>
         <Button icon={<ReloadOutlined />} onClick={load}>
           刷新
         </Button>
@@ -121,6 +139,12 @@ export default function InfraTab() {
         detail={volDetail}
         loading={detailLoading}
         onClose={() => setVolOpen(false)}
+      />
+      <CleanInfraModal
+        open={cleanKind !== null}
+        kind={cleanKind ?? "network"}
+        onCancel={() => setCleanKind(null)}
+        onDone={load}
       />
     </div>
   );
