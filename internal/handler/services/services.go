@@ -3,13 +3,17 @@
 // REST 风格：
 //   - GET  /api/manager/services            服务总览（环境信息 + 全部服务状态）
 //   - GET  /api/manager/services/:name/config?path=  按需读取配置文件内容
+//   - GET  /api/manager/services/fail2ban/jails      Fail2ban 封禁概览
+//   - POST /api/manager/services/install             服务在线安装（后台任务）
 //   - POST /api/manager/services/:name/:action  服务生命周期操作（白名单校验）
 package services
 
 import (
 	"errors"
+	"strings"
 
 	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
 
 	"github.com/gin-gonic/gin"
 
@@ -30,13 +34,15 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(``, h.Index)
 	g.GET(`:name`, h.Show)
 	g.GET(`:name/config`, h.Config)
+	g.GET(`:name/jails`, h.Fail2banJails)
+	g.POST(`install`, h.Install)
 	g.POST(`:name/:action`, h.Action)
 }
 
 // Index 服务总览：环境信息 + 清单内全部服务状态。
 //
 // @Summary 服务管理总览
-// @Description 返回执行环境信息与清单内全部 systemd 服务状态（安装/运行/自启/版本）
+// @Description 返回执行环境信息与清单内全部服务状态（仅宿主机直接安装的服务，安装/运行/自启/版本）；容器实例由 Docker 模块管理
 // @Tags services
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -45,23 +51,82 @@ func (h *Handler) Index(c *gin.Context) {
 	response.OK(c, servicemgr.Svc.Snapshot())
 }
 
-// Show 单服务状态查询（多容器实例时支持按容器 ID 选中）。
+// Show 单服务状态查询（仅宿主机直接安装形态）。
 //
 // @Summary 查询单个服务状态
-// @Description 返回指定服务的状态/挂载/配置数据；query container 可选容器 ID（多实例手动选择）
+// @Description 返回指定服务的状态与配置数据（仅宿主机原生安装形态，容器实例请前往容器管理）
 // @Tags services
 // @Produce json
-// @Param name path string true "服务名（nginx / openresty / caddy）"
-// @Param container query string false "选中的容器 ID（缺省按默认选择：host 网络运行中优先）"
+// @Param name path string true "服务名（nginx / openresty / caddy / fail2ban）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/services/{name} [get]
 func (h *Handler) Show(c *gin.Context) {
-	st := servicemgr.Svc.StatusWithSelection(c.Param(`name`), c.Query(`container`))
+	st := servicemgr.Svc.Status(c.Param(`name`))
 	if st == nil {
 		response.NotFound(c, serviceError(servicemgr.ErrNotFound))
 		return
 	}
 	response.OK(c, st)
+}
+
+// Install 创建宿主机服务在线安装任务（glpm 探测包管理器，安装输出经任务日志实时回传）。
+//
+// @Summary 在线安装服务
+// @Description 支持的服务：caddy / nginx / fail2ban；创建后台安装任务并返回任务 ID（弹窗轮询任务详情展示安装输出）
+// @Tags services
+// @Accept json
+// @Produce json
+// @Param body body servicemgr.InstallRequest true "安装参数（服务名）"
+// @Success 200 {object} response.Body "操作成功（返回 task_id）"
+// @Failure 400 {object} response.Body "服务不支持在线安装 / 已安装 / 参数错误"
+// @Failure 409 {object} response.Body "环境不满足（非 root）"
+// @Router /manager/services/install [post]
+func (h *Handler) Install(c *gin.Context) {
+	var req servicemgrdata.InstallRequest
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Name) == `` {
+		response.BadRequest(c, "参数错误：需要服务名（name）")
+		return
+	}
+	taskID, err := servicemgr.Svc.InstallTask(strings.TrimSpace(req.Name))
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": taskID})
+	case errors.Is(err, servicemgr.ErrNotFound),
+		errors.Is(err, servicemgr.ErrInvalidInput):
+		response.BadRequest(c, serviceError(err))
+	case errors.Is(err, servicemgr.ErrNotAvailable),
+		errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, serviceError(err))
+	default:
+		response.ServerError(c, "创建安装任务失败: "+err.Error())
+	}
+}
+
+// Fail2banJails 查询 Fail2ban 全部 jail 的封禁概览。
+//
+// @Summary Fail2ban 封禁概览
+// @Description 返回各 jail 的当前/累计封禁数与封禁 IP 清单（fail2ban-client status 解析）
+// @Tags services
+// @Produce json
+// @Param name path string true "服务名（固定 fail2ban）"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "仅支持 fail2ban"
+// @Failure 404 {object} response.Body "Fail2ban 未安装"
+// @Router /manager/services/{name}/jails [get]
+func (h *Handler) Fail2banJails(c *gin.Context) {
+	if c.Param(`name`) != `fail2ban` {
+		response.BadRequest(c, "封禁概览仅支持 fail2ban 服务")
+		return
+	}
+	overview, err := servicemgr.Svc.Fail2banOverview()
+	switch {
+	case err == nil:
+		response.OK(c, overview)
+	case errors.Is(err, servicemgr.ErrNotFound):
+		response.NotFound(c, serviceError(err))
+	default:
+		response.ServerError(c, "读取 Fail2ban 封禁概览失败: "+err.Error())
+	}
 }
 
 // Config 按需读取配置文件内容。

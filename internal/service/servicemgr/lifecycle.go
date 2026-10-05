@@ -1,6 +1,9 @@
 package servicemgr
 
 // lifecycle.go 服务生命周期操作（systemd 全量管理操作，白名单校验）。
+//
+// 仅面向宿主机直接安装的服务：容器形态实例的生命周期（启停 / 重启策略）
+// 由 Docker 模块管理，本模块不再路由到容器操作。
 
 import (
 	"fmt"
@@ -8,7 +11,6 @@ import (
 
 	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
 
-	"github.com/moby/moby/api/types/container"
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
@@ -42,18 +44,12 @@ func (s *Service) ActionByUnit(unit, action string) error {
 	return fmt.Errorf(`%w: unit %s 不在管理清单内`, ErrNotFound, unit)
 }
 
-// actionOf 对清单条目执行白名单校验后的生命周期操作。
-//
-// 运行形态路由：服务以 Docker 容器运行时走容器操作（systemd 单元不存在，
-// systemctl 必然失败——线上实测 openresty 容器误走 systemctl enable 判红），
-// 否则走 systemd（reload 失败回退 restart）。
+// actionOf 对清单条目执行白名单校验后的生命周期操作（systemd 路径，
+// reload 失败回退 restart）。容器形态服务不在本模块管理范围内。
 func (s *Service) actionOf(entry *servicemgrdata.Entry, action string) error {
 	action = strings.TrimSpace(action)
 	if !entry.ValidAction(action) {
 		return fmt.Errorf(`%w: 不支持的操作 %s（仅支持 %s）`, ErrInvalidInput, action, strings.Join(SupportedActions, `/`))
-	}
-	if c := s.actionTargetContainer(entry); c != nil {
-		return s.containerActionOf(entry, c, action)
 	}
 	if !s.hasSystemd() {
 		return ErrNotAvailable
@@ -80,50 +76,6 @@ func (s *Service) actionOf(entry *servicemgrdata.Entry, action string) error {
 		return nil
 	}
 	return lastErr
-}
-
-// actionTargetContainer 服务当前应接管生命周期操作的容器
-// （判定口径与 detectConfig 一致：本机已有原生安装时仅运行中的容器算容器形态）
-func (s *Service) actionTargetContainer(entry *servicemgrdata.Entry) *container.Summary {
-	items := s.listAllContainers()
-	matched := selectContainer(matchContainers(items, entry.ImageHints), ``)
-	if matched == nil {
-		return nil
-	}
-	preferNative := s.binPath(entry.Binaries) != `` || s.resolveUnit(entry.Units) != ``
-	if matched.State != `running` && preferNative {
-		return nil
-	}
-	return matched
-}
-
-// containerActionOf 容器形态操作映射：
-//
-//	start / stop / restart → 容器生命周期
-//	reload                 → restart（容器无热重载语义）
-//	enable / disable       → 重启策略 always / no（即容器语义的「开机自启」）
-func (s *Service) containerActionOf(entry *servicemgrdata.Entry, c *container.Summary, action string) error {
-	switch action {
-	case `reload`:
-		action = `restart`
-	case `enable`, `disable`:
-		logContainerAction(entry.Name, c.ID, action)
-		if err := s.containerSetRestart(c.ID, action == `enable`); err != nil {
-			logger.Error(`服务生命周期操作失败（容器）`,
-				zap.String(`service`, entry.Name), zap.String(`container`, c.ID),
-				zap.String(`action`, action), zap.Error(err))
-			return fmt.Errorf(`容器重启策略设置失败: %w`, err)
-		}
-		return nil
-	}
-	logContainerAction(entry.Name, c.ID, action)
-	if err := s.containerLifecycle(c.ID, action); err != nil {
-		logger.Error(`服务生命周期操作失败（容器）`,
-			zap.String(`service`, entry.Name), zap.String(`container`, c.ID),
-			zap.String(`action`, action), zap.Error(err))
-		return fmt.Errorf(`容器 %s 失败: %w`, action, err)
-	}
-	return nil
 }
 
 // firstNonEmpty 返回首个非空字符串

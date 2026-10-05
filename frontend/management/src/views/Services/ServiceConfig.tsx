@@ -1,14 +1,13 @@
 /**
  * 单个服务的配置区块
  *
- * 组合：运行方式（原生 / Docker 容器）、容器信息、挂载目录映射、
- * 配置文件清单与站点数据表。
+ * 展示运行方式（原生 systemd）、配置文件清单与站点数据表。
+ * 服务管理页仅面向宿主机安装形态；容器挂载映射随容器管理移除。
  */
 
 import { Descriptions, Divider, Tag } from "antd";
 import type { DescriptionsProps } from "antd";
 import type { ServiceStatus } from "@/types/services/response";
-import ServiceMounts from "./ServiceMounts";
 import ServiceConfigFiles from "./ServiceConfigFiles";
 import ServiceSites from "./ServiceSites";
 
@@ -19,53 +18,6 @@ interface ServiceConfigProps {
 
 /** 描述项列表（非空，便于展开运算） */
 type DescItems = NonNullable<DescriptionsProps["items"]>;
-
-/** 运行方式描述项 */
-function modeItem(docker: boolean): DescItems {
-  return [
-    {
-      key: `mode`,
-      label: `运行方式`,
-      children: docker ? (
-        <Tag color="blue">Docker 容器</Tag>
-      ) : (
-        <Tag>原生 systemd</Tag>
-      ),
-    },
-  ];
-}
-
-/** 容器信息描述项 */
-function containerItems(
-  container: NonNullable<ServiceStatus["container"]>,
-): DescItems {
-  return [
-    {
-      key: `container`,
-      label: `容器`,
-      children: <code>{container.name}</code>,
-    },
-    { key: `image`, label: `镜像`, children: <code>{container.image}</code> },
-    {
-      key: `restart_policy`,
-      label: `重启策略`,
-      children: (
-        <Tag color={container.restart_policy ? `processing` : `default`}>
-          {container.restart_policy || `未知`}
-        </Tag>
-      ),
-    },
-    {
-      key: `state`,
-      label: `容器状态`,
-      children: (
-        <Tag color={container.state === `running` ? `green` : `default`}>
-          {container.state}
-        </Tag>
-      ),
-    },
-  ];
-}
 
 /** 带标题的分隔线（标题靠左、无左外边距） */
 function SectionDivider({ title }: { title: React.ReactNode }) {
@@ -85,21 +37,17 @@ export default function ServiceConfig({ status }: ServiceConfigProps) {
   if (!cfg) {
     return <div style={{ color: "var(--text-2)" }}>未获取到配置信息</div>;
   }
-  const docker = cfg.mode === `docker` && !!status.container;
   const sites = cfg.sites ?? [];
-  const items: DescItems = [...modeItem(docker)];
-  if (docker && status.container) {
-    items.push(...containerItems(status.container));
-  }
+  const items: DescItems = [
+    {
+      key: `mode`,
+      label: `运行方式`,
+      children: <Tag>原生 systemd</Tag>,
+    },
+  ];
   return (
     <div>
       <Descriptions size="small" column={2} items={items} />
-      {docker && status.container && (
-        <>
-          <SectionDivider title="挂载目录映射（宿主机实际目录）" />
-          <ServiceMounts mounts={status.container.mounts} />
-        </>
-      )}
       <SectionDivider title="配置文件" />
       <ServiceConfigFiles
         serviceName={status.name}

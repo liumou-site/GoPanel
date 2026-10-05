@@ -52,6 +52,8 @@ const (
 	TypeCertificate = `certificate`
 	// TypeDocker 容器管理（编排更新等）
 	TypeDocker = `docker`
+	// TypeService 系统服务（宿主机服务在线安装等）
+	TypeService = `service`
 )
 
 // 任务操作（operate）
@@ -68,6 +70,8 @@ const (
 	OperateComposeUpdate = `compose_update`
 	// OperateImageUpdate 镜像更新（拉取远程最新镜像）
 	OperateImageUpdate = `image_update`
+	// OperateServiceInstall 宿主机服务在线安装
+	OperateServiceInstall = `service_install`
 )
 
 // ValidStatus 校验状态筛选取值

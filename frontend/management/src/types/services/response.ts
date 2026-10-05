@@ -158,3 +158,31 @@ export interface ServiceFileContent {
   content: string;
   truncated: boolean;
 }
+
+/** Fail2ban 单个 jail 的封禁概览 */
+export interface Fail2banJail {
+  /** 下行数据：jail 名称 */
+  name: string;
+  /** 下行数据：当前封禁数 */
+  currently_banned: number;
+  /** 下行数据：累计封禁数 */
+  total_banned: number;
+  /** 下行数据：当前封禁的 IP 清单 */
+  banned_ips: string[];
+  /** 下行数据：监控的日志文件 */
+  file_list: string[];
+}
+
+/** Fail2ban 封禁概览 */
+export interface Fail2banOverview {
+  /** 下行数据：当前封禁总数 */
+  total_banned: number;
+  /** 下行数据：各 jail 封禁详情 */
+  jails: Fail2banJail[];
+}
+
+/** 服务在线安装任务创建结果 */
+export interface ServiceInstallResult {
+  /** 下行数据：后台任务 ID（弹窗轮询进度） */
+  task_id: string;
+}

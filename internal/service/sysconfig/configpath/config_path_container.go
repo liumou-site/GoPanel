@@ -84,10 +84,10 @@ func resetContainerProbeCache() {
 }
 
 // probeContainerDirs 实际探测：服务为容器形态时把容器内约定路径映射为宿主机路径。
-// 运行方式判定完全复用 servicemgr（运行中的匹配容器优先，本机已装时已停止容器不算），
-// 保证「站点设置」与「服务管理」看到的是同一个服务实例。
+// 运行方式判定复用 servicemgr 的容器感知口径（运行中的匹配容器优先，
+// 本机已装时已停止容器不算）。
 func probeContainerDirs(kind string) *containerProbe {
-	st := servicemgr.Svc.Status(kind)
+	st := servicemgr.Svc.StatusWithSelection(kind, ``)
 	if st == nil || st.RunMode != servicemgrdata.ModeDocker || st.Config == nil || st.Container == nil {
 		return nil
 	}

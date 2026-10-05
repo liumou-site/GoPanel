@@ -68,7 +68,7 @@ require (
 	filippo.io/bigmod v0.1.0 // indirect
 	gitee.com/liumou_site/gbm v1.1.7 // indirect
 	gitee.com/liumou_site/gf v1.3.6 // indirect
-	gitee.com/liumou_site/glpm v1.5.0 // indirect
+	gitee.com/liumou_site/glpm v1.5.0
 	gitee.com/liumou_site/glsm/v2 v2.0.2
 	gitee.com/liumou_site/logger v1.3.0 // indirect
 	github.com/AndreasBriese/bbloom v0.0.0-20190825152654-46b345b51c96 // indirect

@@ -9,9 +9,11 @@
 
 import { request } from "@/api/client";
 import type {
+  Fail2banOverview,
   ServiceAction,
   ServiceActionResult,
   ServiceFileContent,
+  ServiceInstallResult,
   ServiceSnapshot,
   ServiceStatus,
 } from "@/types/services/response";
@@ -24,12 +26,11 @@ export function getServices() {
   });
 }
 
-/** 单服务状态查询（多实例时按 container 指定目标容器，缺省走默认选择） */
-export function getService(name: string, container?: string) {
+/** 单服务状态查询（仅宿主机原生安装形态） */
+export function getService(name: string) {
   return request<ServiceStatus>({
     url: `/manager/services/${name}`,
     method: "GET",
-    params: container ? { container } : undefined,
   });
 }
 
@@ -51,5 +52,22 @@ export function serviceAction(name: string, action: ServiceAction) {
   return request<ServiceActionResult>({
     url: `/manager/services/${name}/${action}`,
     method: "POST",
+  });
+}
+
+/** 在线安装服务（glpm 探测包管理器，创建后台安装任务返回任务 ID） */
+export function installService(name: string) {
+  return request<ServiceInstallResult>({
+    url: "/manager/services/install",
+    method: "POST",
+    data: { name },
+  });
+}
+
+/** Fail2ban 封禁概览（各 jail 当前/累计封禁数与 IP 清单） */
+export function getFail2banOverview() {
+  return request<Fail2banOverview>({
+    url: "/manager/services/fail2ban/jails",
+    method: "GET",
   });
 }

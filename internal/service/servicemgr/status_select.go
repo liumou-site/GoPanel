@@ -1,10 +1,13 @@
 package servicemgr
 
-// status_select.go 单服务状态查询（多容器实例按 ID 选中目标容器）。
+// status_select.go 单服务状态查询的两种口径。
+//
+// 服务管理页（Status）仅管理宿主机直接安装的服务；
+// webserver / proxy 等按容器实例读取配置的场景走容器感知口径（StatusWithSelection）。
 
 import servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
 
-// StatusWithSelection 查询单个服务状态（不在清单内返回 nil）。
+// StatusWithSelection 容器感知口径查询单个服务状态（不在清单内返回 nil）。
 // containerID 指定多实例场景下手动选中的目标容器；
 // 空 ID 或未命中回退默认选择：host 网络运行中 > host 网络 > 运行中 > 首个候选。
 func (s *Service) StatusWithSelection(name, containerID string) *servicemgrdata.Status {

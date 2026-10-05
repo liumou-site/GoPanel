@@ -49,3 +49,23 @@ type ContainerCandidate struct {
 	Status      string `json:"status"`       // 人类可读状态描述
 	HostNetwork bool   `json:"host_network"` // 是否 host 网络模式
 }
+
+// Fail2banJail 单个 jail 的封禁概览（fail2ban-client status <jail> 解析）。
+type Fail2banJail struct {
+	Name            string   `json:"name"`             // jail 名称
+	CurrentlyBanned int      `json:"currently_banned"` // 当前封禁数
+	TotalBanned     int      `json:"total_banned"`     // 累计封禁数
+	BannedIPs       []string `json:"banned_ips"`       // 当前封禁的 IP 清单
+	FileList        []string `json:"file_list"`        // 监控的日志文件
+}
+
+// Fail2banOverview Fail2ban 封禁概览（GET /manager/services/fail2ban/jails）。
+type Fail2banOverview struct {
+	TotalBanned int            `json:"total_banned"` // 当前封禁总数
+	Jails       []Fail2banJail `json:"jails"`        // 各 jail 封禁详情
+}
+
+// InstallRequest 服务在线安装请求体（POST /manager/services/install）。
+type InstallRequest struct {
+	Name string `json:"name"` // 服务名（caddy / nginx / fail2ban）
+}

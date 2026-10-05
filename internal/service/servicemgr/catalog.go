@@ -146,6 +146,20 @@ var catalog = []*servicemgrdata.Entry{
 		ImageHints: []string{`mongo`},
 		Ports:      []int{27017},
 	},
+	{
+		Name:        `fail2ban`,
+		DisplayName: `Fail2ban`,
+		Description: `入侵防御：扫描日志并封禁暴力破解 IP（宿主机安装）`,
+		Units:       []string{`fail2ban.service`},
+		Binaries:    []string{`/usr/bin/fail2ban-client`, `/usr/local/bin/fail2ban-client`},
+		VersionArgs: []string{`--version`},
+		ConfigFiles: []servicemgrdata.ConfigFileSpec{
+			{Path: `/etc/fail2ban/jail.local`, Description: `Fail2ban 本地配置（覆盖 jail.conf 默认值）`},
+			{Path: `/etc/fail2ban/jail.conf`, Description: `Fail2ban 默认配置（只读参考）`},
+		},
+		SiteDirs:   []string{},
+		ImageHints: []string{},
+	},
 }
 
 // Catalog 返回服务清单（只读副本，防外部篡改）

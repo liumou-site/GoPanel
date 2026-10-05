@@ -139,17 +139,22 @@ func (s *Service) Environment() *servicemgrdata.Environment {
 	return info
 }
 
-// Status 查询单个服务状态（默认容器选择：host 网络运行中优先；不在清单内返回 nil）
+// Status 查询单个服务状态（仅宿主机原生安装形态；不在清单内返回 nil）
 func (s *Service) Status(name string) *servicemgrdata.Status {
-	return s.StatusWithSelection(name, ``)
+	entry := findEntry(name)
+	if entry == nil {
+		return nil
+	}
+	return s.nativeStatusOfEntry(entry)
 }
 
-// ListStatus 批量查询清单内全部服务状态（容器列表只查一次）
+// ListStatus 批量查询清单内全部服务状态。
+// 服务管理页仅管理宿主机直接安装的服务（systemd / 裸二进制），
+// 容器形态实例交给 Docker 模块管理，这里不做容器探测。
 func (s *Service) ListStatus() []*servicemgrdata.Status {
-	items := s.listAllContainers()
 	list := make([]*servicemgrdata.Status, 0, len(catalog))
 	for _, entry := range catalog {
-		list = append(list, s.statusOf(entry, items, ``))
+		list = append(list, s.nativeStatusOfEntry(entry))
 	}
 	return list
 }
@@ -159,7 +164,23 @@ func (s *Service) Snapshot() *servicemgrdata.Snapshot {
 	return &servicemgrdata.Snapshot{Environment: s.Environment(), Services: s.ListStatus()}
 }
 
-// statusOf 探测单个清单条目的状态（preferredID 指定多实例选中的目标容器）
+// nativeStatusOfEntry 构建单条目的宿主机原生形态状态（版本 + systemd 状态）。
+// 页面口径与跨模块的容器感知口径（statusOf）分离：前者只看本机安装，
+// 后者供 webserver / proxy 等模块按容器实例读取配置时复用。
+func (s *Service) nativeStatusOfEntry(entry *servicemgrdata.Entry) *servicemgrdata.Status {
+	st := &servicemgrdata.Status{
+		Name:        entry.Name,
+		DisplayName: entry.DisplayName,
+		Description: entry.Description,
+		ActiveState: `unknown`,
+		RunMode:     servicemgrdata.ModeNative,
+		Config:      s.nativeConfig(entry),
+	}
+	return s.nativeStatusOf(st, entry, s.binPath(entry.Binaries), s.resolveUnit(entry.Units))
+}
+
+// statusOf 探测单个清单条目的状态（preferredID 指定多实例选中的目标容器）。
+// 容器感知口径：本机无原生安装时，匹配到的容器实例视为服务的实际运行形态。
 func (s *Service) statusOf(entry *servicemgrdata.Entry,
 	items []container.Summary, preferredID string) *servicemgrdata.Status {
 	st := &servicemgrdata.Status{

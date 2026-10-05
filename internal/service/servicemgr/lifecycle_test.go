@@ -163,81 +163,9 @@ func openrestyRunning() []container.Summary {
 	return []container.Summary{containerSummary(`orv1`, `1panel/openresty:1.31.1`, `running`)}
 }
 
-// TestActionDockerServiceRoutesToContainer 容器形态服务的生命周期操作必须走
-// Docker（systemctl enable openresty.service 对容器服务必然判红——线上实测）。
-func TestActionDockerServiceRoutesToContainer(t *testing.T) {
-	r := &execRecorder{}
-	s := newTestService(r, true)
-	s.listFn = openrestyRunning
-
-	var gotID, gotAction string
-	hookContainerLifecycle = func(id, action string) error {
-		gotID, gotAction = id, action
-		return nil
-	}
-	hookContainerSetRestart = func(id string, enabled bool) error { return nil }
-	t.Cleanup(func() {
-		hookContainerLifecycle = nil
-		hookContainerSetRestart = nil
-	})
-
-	// restart → 容器重启，systemd 零调用
-	if err := s.Action(`openresty`, `restart`); err != nil {
-		t.Fatalf("容器服务 restart 应走容器: %v", err)
-	}
-	if gotID != `orv1` || gotAction != `restart` {
-		t.Fatalf("应调用容器重启，实际 id=%s action=%s", gotID, gotAction)
-	}
-	if len(r.calls) != 0 {
-		t.Fatalf("容器服务不得触碰 systemctl，实际 %v", r.calls)
-	}
-
-	// reload → 容器语义等价 restart（容器无热重载）
-	if err := s.Action(`openresty`, `reload`); err != nil {
-		t.Fatalf("容器服务 reload 应映射 restart: %v", err)
-	}
-	if gotAction != `restart` {
-		t.Fatalf("reload 应映射为 restart，实际 %s", gotAction)
-	}
-}
-
-// TestActionDockerEnableDisableMapsToRestartPolicy enable / disable 映射为
-// 容器重启策略（always / no）——容器「开机自启」的语义
-func TestActionDockerEnableDisableMapsToRestartPolicy(t *testing.T) {
-	r := &execRecorder{}
-	s := newTestService(r, true)
-	s.listFn = openrestyRunning
-
-	type policyCall struct {
-		id      string
-		enabled bool
-	}
-	var calls []policyCall
-	hookContainerSetRestart = func(id string, enabled bool) error {
-		calls = append(calls, policyCall{id, enabled})
-		return nil
-	}
-	t.Cleanup(func() { hookContainerSetRestart = nil })
-
-	if err := s.Action(`openresty`, `enable`); err != nil {
-		t.Fatalf("enable 应设置重启策略: %v", err)
-	}
-	if len(calls) != 1 || !calls[0].enabled {
-		t.Fatalf("enable 应置 always，实际 %+v", calls)
-	}
-	if err := s.Action(`openresty`, `disable`); err != nil {
-		t.Fatalf("disable 应设置重启策略: %v", err)
-	}
-	if len(calls) != 2 || calls[1].enabled {
-		t.Fatalf("disable 应置 no，实际 %+v", calls)
-	}
-	if len(r.calls) != 0 {
-		t.Fatalf("enable/disable 不得触碰 systemctl，实际 %v", r.calls)
-	}
-}
-
 // TestStatusContainerReportsAutoStart 容器服务的 Enabled 来自重启策略
-// （此前恒为 false，容器实际自启却显示「未配置开机自启」——线上实测）
+// （此前恒为 false，容器实际自启却显示「未配置开机自启」——线上实测）。
+// 容器感知口径走 StatusWithSelection（服务管理页的 Status 仅探测宿主机安装）。
 func TestStatusContainerReportsAutoStart(t *testing.T) {
 	s := newTestService(&execRecorder{}, true)
 	s.listFn = openrestyRunning
@@ -247,7 +175,7 @@ func TestStatusContainerReportsAutoStart(t *testing.T) {
 	}
 	t.Cleanup(func() { hookContainerRestartPolicy = nil })
 
-	st := s.Status(`openresty`)
+	st := s.StatusWithSelection(`openresty`, ``)
 	if st == nil || !st.Enabled {
 		t.Fatalf("重启策略 always 的容器应显示已配置开机自启，实际 %+v", st)
 	}

@@ -1,132 +1,67 @@
 /**
- * 服务管理（主机管理）
+ * 服务管理（宿主机）
  *
- * 集中查看与管理 NGINX / OpenResty / Caddy 与数据库服务：
+ * 仅管理宿主机直接安装的服务（systemd / 裸二进制）：
  *  - 状态查看：是否安装、运行状态、开机自启、版本号（对应 GET /manager/services）
- *  - 生命周期操作：启动 / 停止 / 重启 / 重载 / 开机自启开关
- *    （对应 POST /manager/services/:name/:action，操作前二次确认）
- *  - 配置查看：运行方式、容器挂载的宿主机目录映射、配置文件内容、站点数据
- *  - 多容器实例：同服务存在多个容器时手动选择目标容器（默认 host 网络运行中优先）
- *  - 未安装且无容器的服务不展示，避免满屏「未检测到服务」
+ *  - 生命周期操作：启动 / 停止 / 重启 / 重载 / 开机自启开关（操作前二次确认）
+ *  - 配置查看：配置文件内容与站点数据
+ *  - 在线安装：caddy / nginx / fail2ban 经系统包管理器直装，弹窗实时展示安装输出
+ *  - Fail2ban 封禁概览：各 jail 的封禁数与 IP 清单
+ * 容器实例的管理在 Docker 模块完成，本页不再展示容器形态服务。
  */
-import { Button, Card, Select, Space, Tag } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
+import { useState } from "react";
+import { Card, Space } from "antd";
 import PageTitle from "@/components/PageTitle";
-import type { ServiceContainerCandidate } from "@/types/services/response";
 import { useServices } from "@/hooks/useServices";
-import ServiceActions from "./ServiceActions";
-import ServiceConfig from "./ServiceConfig";
+import { ServiceAction } from "@/types/services/response";
 import ServicesAlerts from "./ServicesAlerts";
-import {
-  ServiceEnabledTag,
-  ServiceRestartPolicyTag,
-  ServiceStateTag,
-  formatVersion,
-} from "./ServiceStateTag";
+import ServiceCard from "./ServiceCard";
+import Fail2banJailsModal from "./Fail2banJailsModal";
+import InstallTaskModal from "./InstallTaskModal";
 
-/** 多容器实例选择器（候选 > 1 时渲染；选项标注 host 网络/非运行状态） */
-function ContainerSelector({
-  selected,
-  containers,
-  onSelect,
-}: {
-  selected: string;
-  containers: ServiceContainerCandidate[];
-  onSelect: (containerID: string) => void;
-}) {
-  return (
-    <Space size={8} style={{ marginBottom: 12 }} wrap>
-      <span style={{ color: "var(--text-2)" }}>目标容器：</span>
-      <Select
-        size="small"
-        style={{ minWidth: 260 }}
-        value={selected}
-        onChange={(value: string) => onSelect(value)}
-        options={(containers ?? []).map((c) => ({
-          value: c.id,
-          label: (
-            <Space size={6}>
-              <span>{c.name}</span>
-              {c.host_network && <Tag color="green">host 网络</Tag>}
-              {c.state !== "running" && <Tag>{c.state}</Tag>}
-            </Space>
-          ),
-        }))}
-      />
-    </Space>
-  );
-}
+/** 支持在线安装的服务（未安装时也展示卡片，提供安装入口） */
+const INSTALLABLE = new Set(["caddy", "nginx", "fail2ban"]);
 
 export default function ManagerServices() {
   const services = useServices();
-  const list = (services.snapshot?.services ?? [])
-    .map((s) => services.overrides[s.name] ?? s)
-    // 未安装且无容器候选的服务不展示（清单内其余条目对用户是噪音）
-    .filter((s) => s.installed || (s.containers ?? []).length > 0);
+  // 宿主机原生安装的服务；支持在线安装的服务未安装时也展示（提供安装按钮）
+  const list = (services.snapshot?.services ?? []).filter(
+    (s) => s.installed || INSTALLABLE.has(s.name),
+  );
+  // 在线安装任务弹窗（taskId 非空时打开）与 Fail2ban 封禁概览弹窗
+  const [installTask, setInstallTask] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [jailsOpen, setJailsOpen] = useState(false);
+
+  const startInstall = async (name: string) => {
+    const taskId = await services.install(name);
+    if (taskId) {
+      setInstallTask({ id: taskId, name });
+    }
+  };
 
   return (
     <div>
-      <PageTitle title="服务管理" />
+      <PageTitle
+        title="服务管理"
+        subTitle="仅管理宿主机直接安装的服务；容器实例请前往容器管理"
+      />
       <ServicesAlerts env={services.snapshot?.environment} />
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
         {list.map((s) => (
-          <Card key={s.name}>
-            <Card
-              size="small"
-              title={
-                <Space>
-                  <span>{s.display_name}</span>
-                  <ServiceStateTag status={s} />
-                  {s.installed &&
-                    (s.run_mode === "docker" ? (
-                      <ServiceRestartPolicyTag status={s} />
-                    ) : (
-                      <ServiceEnabledTag enabled={s.enabled} />
-                    ))}
-                  {s.version && <Tag>{formatVersion(s.version)}</Tag>}
-                </Space>
-              }
-              extra={
-                <Button
-                  size="small"
-                  icon={<ReloadOutlined />}
-                  loading={services.loading}
-                  onClick={services.refresh}
-                >
-                  刷新
-                </Button>
-              }
-            >
-              {(s.containers ?? []).length > 1 && (
-                <ContainerSelector
-                  selected={s.selected_container}
-                  containers={s.containers}
-                  onSelect={(containerID) =>
-                    services.selectContainer(s.name, containerID)
-                  }
-                />
-              )}
-              <div
-                style={{
-                  color: "var(--text-2)",
-                  marginBottom: 12,
-                }}
-              >
-                {s.description}
-                {s.installed
-                  ? ` · ${s.run_mode === "docker" ? "容器" : "单元"}：${s.unit}`
-                  : " · 未检测到服务"}
-              </div>
-              <ServiceActions
-                status={s}
-                busy={services.busyName === s.name}
-                onRun={(action, label) => services.run(s.name, action, label)}
-              />
-            </Card>
-            <div style={{ marginTop: 16 }}>
-              <ServiceConfig status={s} />
-            </div>
-          </Card>
+          <ServiceCard
+            key={s.name}
+            status={s}
+            busy={services.busyName === s.name}
+            installing={services.installing === s.name}
+            onRun={(action: ServiceAction, label: string) =>
+              services.run(s.name, action, label)
+            }
+            onInstall={() => startInstall(s.name)}
+            onShowJails={() => setJailsOpen(true)}
+          />
         ))}
         {!services.loading && list.length === 0 && (
           <Card>
@@ -134,6 +69,15 @@ export default function ManagerServices() {
           </Card>
         )}
       </Space>
+      <InstallTaskModal
+        task={installTask}
+        onDone={services.refresh}
+        onClose={() => setInstallTask(null)}
+      />
+      <Fail2banJailsModal
+        open={jailsOpen}
+        onClose={() => setJailsOpen(false)}
+      />
     </div>
   );
 }
