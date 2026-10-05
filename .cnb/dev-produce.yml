@@ -6,7 +6,7 @@
 #    dev-binary         → stages: [prepare-diag, 二进制明细步骤 ×5]
 #    website            → stages: [prepare-diag, !reference [.site-build-cnb], !reference [.site-deploy-cnb]]
 #    gvt-hook           → stages: [prepare-diag, !reference [.gvt-hook-check-cnb]]
-#                         （ISSUE #14：规范检查按 .gvt/hook/ 配置逐项重放，
+#                         （ISSUE #14：直接 `gvt hook -m` 按变更模块检查，
 #                          独立平行任务 —— 判红不拦住上面两条的构建与发布）
 #  一条流水线只产出一类结果 ⇒ 各产物互不等待，
 #  整体墙钟 ≈ 最慢的那条。
@@ -102,12 +102,12 @@
 #   · 规则本身（.gvt/** 与钩子安装配置）：改了配置 = 门禁口径变了，最该跑一次；
 #   · 后端：Go 源码 + 依赖清单（line_count / forbid_panic / logging /
 #     todo_fixme 的检查对象，也是 go vet/build/test 的输入）；
-#   · 前端：frontend/management/**（ts-types / lint / format / build 的输入）；
+#   · 前端：frontend/management/**（lint / format / ts-types / build 的输入）；
 #   · 构建逻辑：scripts/cnb/** 与 .cnb/**（全局触发项，与 .paths-* 的既有约定一致）。
 #
-# ⚠️ 真正的「查哪些文件」由脚本按**本次 push 的改动文件**算
-#    （scripts/cnb/gvt-hook-check.sh 的 changed_files），与 gvt 本地
-#    「只查暂存文件」同口径。这里只是让未命中的 push 整条流水线不启动。
+# ⚠️ 本次改动**只用来决定跑哪些模块**（scripts/cnb/gvt-hook-check.sh 的
+#    detect_modules）；检查范围由 `gvt hook -m` 按模块目录定（全量扫描）。
+#    这里只是让未命中的 push 整条流水线不启动。
 # ⚠️ 覆盖不足 = 改了代码门禁却没跑（假绿），新增检查项依赖的路径必须同步补进来。
 .paths-gvt-hook:
   - ".gvt/**"
@@ -286,12 +286,31 @@
 #   里 ISSUE #163 的注释）。因此它与那两条**并列**：
 #   各自独立的工作区与状态，谁红都不影响另外两条。
 #
+#  ── 怎么跑的：**直接调 gvt 本体** `gvt hook -m <模块>`（2026-10-05 订正）──
+#   用户订正诉求：「要直接调用 gvt 且使用 -m 语义，如果前端变更就检查前端，
+#   如果后端变动就检查后端」。于是：
+#     · 脚本 `go install` 出 gvt（版本读 .gvt 配置的 gvt_version，不硬编码），
+#       再按**本次变更命中的模块**逐个跑 `gvt hook -m`；
+#     · 检查项 / 阈值 / 顺序**全部由 gvt 读 .gvt/hook/ 决定**，本仓库不再
+#       用 shell 复写一遍门禁 —— 没有第二份口径，gvt 升级也自动跟上；
+#     · `-m` 的语义是「对指定模块**全量**检查」（不依赖 git 状态），
+#       所以检查面就是模块目录，不再按「本次改动文件」裁剪。
+#     · 模块标识必须稳定：后端用 `-m backend`（配置须叫
+#       `.gvt/hook/backend/backend.toml`）、前端用 `-m frontend/management`。
+#       原因见 scripts/cnb/gvt-hook-check.sh 头部 —— 后端 dir="." 时 gvt
+#       派生的模块名是**检出目录名**（CI 里叫 workspace），文件名不匹配会
+#       静默解析失败，极难定位。
+#
+#  ── 上一版（PR #15）为什么被换掉 ────────────────────────────
+#   上一版把 .gvt 配置读进 shell、用 grep/go **逐项重放**了一遍检查。
+#   那等于在 CI 里维护第二套门禁实现：gvt 升级、检查项语义变化
+#   （auto_fix / bound_hooks / 后缀规则）都得手动跟，迟早漂移。
+#   现在只留「装工具 + 挑模块 + 借工具链容器」，检查本身交给 gvt。
+#
 #  ── 与 .cnb/checks.yml 的 lint-check 什么关系 ────────────────
 #   两者刻意保留重叠，但口径不同、不互相替代：
 #     · lint-check        → go vet + 单文件行数工具（tool/checkline），范围固定
-#     · gvt 规范检查（本段）→ **按 .gvt/hook/ 的实际配置**逐项重放，
-#                            检查项随 .gvt 配置走（改配置即改门禁），
-#                            范围 = 本次 push 改动的文件（同 gvt 本地语义）
+#     · gvt 规范检查（本段）→ `gvt hook -m`，检查项随 .gvt 配置走
 #   lint-check 此前只在 PR / release 线跑（PR 线已停用，于是实际上只剩发版），
 #   本 stage 把它缺的那份「push 也要有规范检查」补上，且不占用发版时机。
 #
@@ -300,8 +319,13 @@
 #  直接跑在宿主机上，声明 services 会在 Prepare 阶段以返回码 125 失败，
 #  ISSUE #144/#145 实测）。节点上没有 go / node 也没关系 ——
 #  scripts/cnb/gvt-hook-check.sh 会用**节点自带的 docker** 跑
-#  golang / node 容器借工具链（与 build-binaries.sh 同一套自适应逻辑）。
+#  golang / node 容器借工具链（与 build-binaries.sh 同一套自适应逻辑）：
+#  后端模块（go 检查）用 GOLANG_IMAGE，前端模块（lint/build）用 NODE_IMAGE。
 #  ⚠️ 缺引擎时脚本**明确报错**，不静默跳过（本项目一律如此）。
+#  ⚠️ gvt 安装与 Go 构建缓存的默认落点是**仓库之外**
+#     （${TMPDIR:-/tmp}/gvt-hook-cache）：后端模块 dir="."，`-m` 会走遍全仓
+#     且只认 gvt 硬编码的跳过目录（不读 .gitignore），缓存落在仓内会被
+#     当成源码扫描 —— gofmt / 行数 / TODO 检查必红（本地已实测复现）。
 #
 #  ── 计时 ────────────────────────────────────────────────────
 #  包一层 scripts/cnb/stage-time.sh：规范检查整体耗时在构建页面上直接可读，
@@ -317,4 +341,4 @@
     set -e
     # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
     . scripts/cnb/mirror-env.sh
-    bash scripts/cnb/stage-time.sh "gvt 规范检查（按 .gvt/hook/ 配置）" bash scripts/cnb/gvt-hook-check.sh
+    bash scripts/cnb/stage-time.sh "gvt 规范检查（gvt hook -m 按变更模块）" bash scripts/cnb/gvt-hook-check.sh

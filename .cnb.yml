@@ -16,7 +16,7 @@
 #                              ① dev-binary 三架构二进制 → Release `dev`
 #                                 （每次覆盖，ISSUE #238）
 #                              ② website    VitePress 官网 → EdgeOne
-#                              ③ gvt-hook   规范检查（按 .gvt/hook/ 配置逐项重放，
+#                              ③ gvt-hook   规范检查（直接 `gvt hook -m` 按变更模块，
 #                                 ISSUE #14；与①②并列，判红不拦住构建发布）
 #    .cnb/dev-produce.yml     dev 各构建 stage 片段（二进制**明细步骤**片段 ×5 +
 #                             官网构建 / 部署片段 + gvt 规范检查片段）；ISSUE #3 起
@@ -40,9 +40,13 @@
 #                          **腾讯云 EdgeOne Pages**（项目名 gopanel-website，
 #                          凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供；
 #                          参考实现见 https://cnb.cool/liumou_site/dns-go）。
-#                    ③ gvt-hook 规范检查（ISSUE #14）：按 .gvt/hook/ 的钩子
-#                          配置逐项重放（而非硬编码检查项），范围 = 本次 push
-#                          改动的文件（同本地 gvt「只查暂存文件」的语义）。
+#                    ③ gvt-hook 规范检查（ISSUE #14）：脚本 `go install` 出 gvt
+#                          （版本读 .gvt 配置的 gvt_version），再按**本次变更
+#                          命中的模块**跑 `gvt hook -m`——前端变了查前端
+#                          （-m frontend/management）、后端变了查后端（-m backend）。
+#                          检查项/阈值全由 gvt 读 .gvt/hook/ 决定，本仓库不再
+#                          用 shell 复写门禁（2026-10-05 用户订正为「直接调用
+#                          gvt 且使用 -m 语义」）。
 #                          **它是独立平行任务**：与①②并列、各自独立状态，
 #                          判红不会让二进制构建与官网部署 skipped —— 这正是
 #                          「不影响构建发布」的落点（对照 2026-09-20 之前把
