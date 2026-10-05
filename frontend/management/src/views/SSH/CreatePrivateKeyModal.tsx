@@ -23,7 +23,11 @@ import {
   Upload,
   message,
 } from "antd";
-import { CopyOutlined, DownloadOutlined, UploadOutlined } from "@ant-design/icons";
+import {
+  CopyOutlined,
+  DownloadOutlined,
+  UploadOutlined,
+} from "@ant-design/icons";
 import { createSSHPrivateKey, importSSHPrivateKey } from "@/api/ssh";
 import type { SSHPrivateKeyCreateResult } from "@/types/ssh/response";
 import { copyToClipboard } from "@/utils/clipboard";
@@ -167,7 +171,9 @@ export default function CreatePrivateKeyModal({
       }
       onSuccess();
     } catch (err) {
-      message.error(reportError(err, mode === "generate" ? "创建私钥失败" : "导入私钥失败"));
+      message.error(
+        reportError(err, mode === "generate" ? "创建私钥失败" : "导入私钥失败"),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -195,27 +201,25 @@ export default function CreatePrivateKeyModal({
       width={720}
       onCancel={close}
       footer={
-        created ? (
-          [
-            <Button key="close" type="primary" onClick={close}>
-              关闭
-            </Button>,
-          ]
-        ) : (
-          [
-            <Button key="cancel" onClick={close}>
-              取消
-            </Button>,
-            <Button
-              key="ok"
-              type="primary"
-              loading={submitting}
-              onClick={submit}
-            >
-              确认
-            </Button>,
-          ]
-        )
+        created
+          ? [
+              <Button key="close" type="primary" onClick={close}>
+                关闭
+              </Button>,
+            ]
+          : [
+              <Button key="cancel" onClick={close}>
+                取消
+              </Button>,
+              <Button
+                key="ok"
+                type="primary"
+                loading={submitting}
+                onClick={submit}
+              >
+                确认
+              </Button>,
+            ]
       }
     >
       {created ? (
@@ -254,7 +258,10 @@ export default function CreatePrivateKeyModal({
                       size="small"
                       icon={<DownloadOutlined />}
                       onClick={() =>
-                        download(created.key.public_key, `${created.item.name}.pub`)
+                        download(
+                          created.key.public_key,
+                          `${created.item.name}.pub`,
+                        )
                       }
                     >
                       下载

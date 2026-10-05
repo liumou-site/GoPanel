@@ -32,7 +32,7 @@ func (s *Service) CreatePrivateKey(p CreatePrivateKeyParams) (*sshdata.PrivateKe
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.persistKeyPair(home, name, gen.PrivateKey, gen.PublicKey, uid, gid); err != nil {
+	if err := s.persistKeyPair(sshdata.PersistKeyPairParams{Home: home, Name: name, Priv: gen.PrivateKey, Pub: gen.PublicKey, UID: uid, GID: gid}); err != nil {
 		return nil, nil, err
 	}
 	if installPub {
