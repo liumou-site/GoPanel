@@ -312,7 +312,13 @@ else
 	#   ③ 装 cnb CLI（零依赖单文件 bundle，用 npmmirror 更快）。
 	#   sed/find/stat/id 等由 busybox 提供，无需额外安装。
 	CONTAINER_PREP="if [ -n \"\${ALPINE_MIRROR:-}\" ] && [ -f /etc/apk/repositories ]; then sed -i \"s|dl-cdn.alpinelinux.org|\${ALPINE_MIRROR}|g\" /etc/apk/repositories; fi
-apk add --no-cache --quiet curl >&2
+# 装 curl：先试镜像源，失败再回退官方源（镜像站偶发 403/404 时不让整条上传陪葬，
+# 见 ISSUE #29 —— 旧写法只跑一次 apk add，镜像 403 时静默跳过，直到上传那步
+# 才以 \`sh: curl: not found\` / 退出码 127 暴露，根因被埋在最下面）。
+apk add --no-cache --quiet curl >&2 \
+  || apk add --no-cache --quiet --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main curl >&2 \
+  || { echo '[release-upload] ❌ 容器内装 curl 失败（镜像源与官方源都不可用）' >&2; exit 1; }
+command -v curl >/dev/null 2>&1 || { echo '[release-upload] ❌ 容器内没有 curl，无法上传 Release 附件' >&2; exit 1; }
 npm install -g --no-audit --no-fund --registry '$NPM_REGISTRY' '@cnbcool/cnb-cli@$CNB_CLI_VERSION' >&2"
 	"$ENGINE_BIN" run --rm \
 		-u "$(id -u):$(id -g)" \
@@ -321,7 +327,7 @@ npm install -g --no-audit --no-fund --registry '$NPM_REGISTRY' '@cnbcool/cnb-cli
 		-e RELEASE_NOTES \
 		-e CNB_TOKEN -e CNB_WEB_ENDPOINT -e CNB_COMMIT \
 		-e NPM_REGISTRY="$NPM_REGISTRY" \
-		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
+		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-v "$ROOT_DIR:/work" -w /work \
 		"$NODE_IMAGE" sh -c "$CONTAINER_PREP
 $UPLOAD_SCRIPT"

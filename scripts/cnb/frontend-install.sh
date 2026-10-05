@@ -120,7 +120,7 @@ else
 		-u "$CONTAINER_UID:$CONTAINER_GID" \
 		-e HOME=/tmp \
 		-e NPM_CONFIG_REGISTRY="$NPM_REGISTRY" \
-		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
+		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-v "$ROOT_DIR:/src" \
 		-w "/src/$FRONTEND_DIR" \
 		"$NODE_IMAGE" sh -c "$apk_mirror_cmd; $NPM_CI_CMD"

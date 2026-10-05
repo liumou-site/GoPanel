@@ -65,8 +65,12 @@ fi
 : "${GOPROXY_MIRROR:=https://goproxy.cn,direct}"
 # GOSUMDB 走官方 sum.golang.org 常被墙，改用 goproxy.cn 的校验代理
 : "${GOSUMDB_MIRROR:=sum.golang.google.cn}"
-# Alpine apk：中科大源（alpine 容器内 apk add 加速）
-: "${ALPINE_MIRROR:=mirrors.ustc.edu.cn}"
+# Alpine apk：清华源（alpine 容器内 apk add 加速）
+# ⚠️ 2026-10-05（ISSUE #29）：原用 mirrors.ustc.edu.cn，因该源对 alpine 的
+#    APKINDEX 返回 403（`WARNING: fetching .../APKINDEX.tar.gz: HTTP 403`），
+#    导致容器内 `apk add curl` 失败、上传 Release 附件时报 `curl: not found`（退出码 127）。
+#    改用清华大学镜像源（实测 200）。换源时务必确认目标源对 alpine 目录可用。
+: "${ALPINE_MIRROR:=mirrors.tuna.tsinghua.edu.cn}"
 # PyPI：清华源（gvt / 脚本中如有 pip 安装）
 : "${PIP_INDEX_MIRROR:=https://pypi.tuna.tsinghua.edu.cn/simple}"
 

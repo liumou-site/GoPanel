@@ -204,9 +204,9 @@
       --build-arg "GOLANG_IMAGE=${GOLANG_IMAGE:-golang:1.26-alpine}" \
       --build-arg "ALPINE_IMAGE=${ALPINE_IMAGE:-alpine:3.20}" \
       --build-arg "PNPM_IMAGE=${PNPM_IMAGE:-alpine:3.21}" \
-      --build-arg "APK_COMMUNITY_MIRROR=${APK_COMMUNITY_MIRROR:-https://${ALPINE_MIRROR:-mirrors.ustc.edu.cn}/alpine/v3.21/community}" \
+      --build-arg "APK_COMMUNITY_MIRROR=${APK_COMMUNITY_MIRROR:-https://${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}/alpine/v3.21/community}" \
       --build-arg "NPM_REGISTRY=${NPM_REGISTRY:-https://registry.npmmirror.com}" \
-      --build-arg "ALPINE_MIRROR=${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
+      --build-arg "ALPINE_MIRROR=${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
       --build-arg "GOPROXY=${GOPROXY:-https://goproxy.cn,direct}" \
       --build-arg "GOSUMDB=${GOSUMDB:-sum.golang.google.cn}" \
       "$LINT_CTX" || { echo "[lint-check] 工具链镜像构建失败（见上方 docker 输出）" >&2; cnb_fatal 1; }

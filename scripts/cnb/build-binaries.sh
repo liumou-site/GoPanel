@@ -257,7 +257,7 @@ docker_env() {
 		-e GOTELEMETRY=off \
 		-e GOFLAGS="${GOFLAGS:-}" \
 		-e NPM_CONFIG_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
-		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
+		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-v "$ROOT_DIR:/src" \
 		-w "$docker_env_wd" \
 		"$docker_env_image" "$@"

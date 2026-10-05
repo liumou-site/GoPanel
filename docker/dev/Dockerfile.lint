@@ -139,10 +139,10 @@ ARG PNPM_IMAGE=alpine:3.21
 # ------------------------------------------------------------
 FROM ${PNPM_IMAGE} AS pnpm
 ARG NPM_REGISTRY=https://registry.npmmirror.com
-ARG ALPINE_MIRROR=mirrors.ustc.edu.cn
+ARG ALPINE_MIRROR=mirrors.tuna.tsinghua.edu.cn
 # 兜底 community 源：**完整 URL**（含 alpine 版本号），不做主机名 + 路径拼接
 # 默认值对应 PNPM_IMAGE 的 alpine 版本（3.21）；换 PNPM_IMAGE 时要同步这里。
-ARG APK_COMMUNITY_MIRROR=https://mirrors.ustc.edu.cn/alpine/v3.21/community
+ARG APK_COMMUNITY_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/community
 RUN set -eux; \
     if [ -n "${ALPINE_MIRROR}" ]; then \
       sed -i "s#dl-cdn.alpinelinux.org#${ALPINE_MIRROR}#g" /etc/apk/repositories; \
@@ -169,7 +169,7 @@ FROM ${GOLANG_IMAGE}
 
 # 国内镜像加速：npm registry 与 apk 源（与其余 Dockerfile 同口径）
 ARG NPM_REGISTRY=https://registry.npmmirror.com
-ARG ALPINE_MIRROR=mirrors.ustc.edu.cn
+ARG ALPINE_MIRROR=mirrors.tuna.tsinghua.edu.cn
 # Go module 代理：go mod download 必须显式走国内源（与 Dockerfile.backend 同口径），
 # 否则工具链镜像构建时依赖拉取走官方 proxy.golang.org，国内网络下极易超时
 ARG GOPROXY=https://goproxy.cn,direct
