@@ -320,10 +320,12 @@ engines_run() {
 	"$@" run --rm \
 		-u "$CONTAINER_UID:$CONTAINER_GID" \
 		-e HOME=/tmp \
+		-e PATH="$GVT_BIN_DIR:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
 		-e GOCACHE="$GO_CACHE_DIR" \
 		-e GOPATH="$GO_PATH_DIR" \
 		-e GOMODCACHE="$GOMODCACHE" \
 		-e GOTMPDIR="$GO_TMP_DIR" \
+		-e GOFLAGS="${GOFLAGS:-}" \
 		-e GOBIN="$GVT_BIN_DIR" \
 		-e GOPROXY="${GOPROXY:-${GOPROXY_MIRROR:-https://goproxy.cn,direct}}" \
 		-e GOSUMDB="${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.google.cn}}" \
@@ -348,6 +350,12 @@ apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; 
 #  已装且版本一致 → 直接复用（自托管节点上跨构建持久，省一次编译）。
 #  版本不一致 / 未装 → go install 到 GVT_BIN_DIR（CGO_ENABLED=0 → 静态）。
 #  ⚠️ 用 `go install pkg@version`（不是 go get）：不碰本仓库 go.mod。
+#  ⚠️ 容器侧**必须注入 PATH**（含 $GVT_BIN_DIR）：golang:*-alpine 的默认 PATH
+#     里没有 $GOBIN（镜像默认 GOPATH=/go → $GOPATH/bin），`go install` 在
+#     GOBIN 解析后写到哪里取决于镜像内的环境，仅 `-e GOBIN=` 不足以保证
+#     产物落在我们检查的位置。2026-10-05 构建 cnb-tn5-1k460rpp5-003 即因此
+#     判红：日志停在「安装 gvt」与「未找到可执行文件」之间，go install 的
+#     输出被 `|| die` 吞掉。注入 PATH 让「装」与「找」用同一个目录。
 # ------------------------------------------------------------
 GVT_BIN="$GVT_BIN_DIR/gvt"
 GVT_PKG="cnb.cool/liumou_site/gvt/cmd/gvt"
@@ -372,7 +380,13 @@ GOBIN='$GVT_BIN_DIR' CGO_ENABLED=0 go install '${GVT_PKG}@${GVT_MODULE_VERSION}'
 	if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 		log "[dry-run] 跳过 gvt 存在性检查（未真装）"
 	else
-		[ -x "$GVT_BIN" ] || die "gvt 安装后未在 $GVT_BIN 找到可执行文件"
+		# 找不到产物时把「附近有什么」一并打出来：安装落到别处是历史上踩过的坑
+		# （GOBIN 未生效），只报一句「未找到」会让人再花一轮去猜路径。
+		if [ ! -x "$GVT_BIN" ]; then
+			warn "目录 $GVT_BIN_DIR 内容："
+			ls -la "$GVT_BIN_DIR" 2>&1 | sed 's/^/[gvt-hook]   /' >&2 || true
+			die "gvt 安装后未在 $GVT_BIN 找到可执行文件"
+		fi
 	fi
 	INSTALLED="$(gvt_installed_version || true)"
 	[ -n "$INSTALLED" ] || warn "gvt 已安装但读取版本失败（继续执行）"
