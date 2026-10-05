@@ -39,10 +39,13 @@ type ListeningPort struct {
 	RuleID     string `json:"rule_id"`     // 命中的规则标识（便于排障）
 }
 
-// Query 端口查询条件
+// Query 端口查询条件（多条件 AND 组合，字段留空表示不限制）
 type Query struct {
 	Protocol string `json:"protocol"` // 协议筛选：tcp / udp / 空=全部
-	Keyword  string `json:"keyword"`  // 关键字筛选：端口 / 地址 / 进程名 / 路径
+	Keyword  string `json:"keyword"`  // 关键字筛选：端口 / 地址 / 进程名 / 路径 / 用户
+	Expose   string `json:"expose"`   // 暴露筛选：exposed=对外暴露 / local=仅本机 / 空=全部
+	Firewall string `json:"firewall"` // 防火墙筛选：ok=已放行 / unprotected=未放行 / allowed / denied / unknown / disabled / none / 空=全部
+	User     string `json:"user"`     // 用户筛选：进程所属用户精确匹配（如 root）；unowned=未关联进程 / 空=全部
 }
 
 // Summary 汇总信息

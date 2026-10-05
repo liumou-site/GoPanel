@@ -30,12 +30,12 @@ export default function ManagerPort() {
       <PortSummary summary={port.data?.summary} loading={port.loading} />
       <Card size="small" className="pm-list-card">
         <PortFilters
-          protocol={port.protocol}
-          keyword={port.keyword}
+          value={port.filters}
+          userOptions={port.userOptions}
           loading={port.loading}
-          onProtocolChange={port.changeProtocol}
-          onKeywordChange={port.setKeyword}
-          onSearch={() => port.load(port.protocol, port.keyword)}
+          onFilterChange={(patch) => port.changeFilter(patch)}
+          onKeywordChange={(v) => port.changeFilter({ keyword: v }, false)}
+          onSearch={() => port.load()}
           onRefresh={() => port.load()}
         />
         <Table<ListeningPort>

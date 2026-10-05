@@ -5,14 +5,17 @@ import (
 	"strings"
 )
 
-// Filter 按条件过滤端口列表
+// Filter 按条件过滤端口列表（多条件 AND 组合，字段留空表示不限制）
 func Filter(list []*ListeningPort, q *Query) []*ListeningPort {
 	if q == nil {
 		return list
 	}
 	protocol := strings.ToLower(strings.TrimSpace(q.Protocol))
 	keyword := strings.ToLower(strings.TrimSpace(q.Keyword))
-	if protocol == `` && keyword == `` {
+	expose := strings.ToLower(strings.TrimSpace(q.Expose))
+	firewall := strings.ToLower(strings.TrimSpace(q.Firewall))
+	user := strings.TrimSpace(q.User)
+	if protocol == `` && keyword == `` && expose == `` && firewall == `` && user == `` {
 		return list
 	}
 	out := make([]*ListeningPort, 0, len(list))
@@ -23,12 +26,54 @@ func Filter(list []*ListeningPort, q *Query) []*ListeningPort {
 		if protocol != `` && strings.ToLower(item.Protocol) != protocol {
 			continue
 		}
+		if expose != `` && !matchExpose(item, expose) {
+			continue
+		}
+		if firewall != `` && !matchFirewall(item, firewall) {
+			continue
+		}
+		if user != `` && !matchUser(item, user) {
+			continue
+		}
 		if keyword != `` && !matchKeyword(item, keyword) {
 			continue
 		}
 		out = append(out, item)
 	}
 	return out
+}
+
+// matchExpose 暴露筛选：exposed=对外暴露（0.0.0.0 / ::）/ local=仅本机
+func matchExpose(item *ListeningPort, expose string) bool {
+	switch expose {
+	case `exposed`:
+		return item.Expose
+	case `local`:
+		return !item.Expose
+	}
+	return true
+}
+
+// matchFirewall 放行状态筛选：ok / unprotected 为聚合值（是否已放行），
+// 其余按具体状态精确匹配（allowed / denied / unknown / disabled / none）
+func matchFirewall(item *ListeningPort, firewall string) bool {
+	switch firewall {
+	case `ok`:
+		return item.FirewallOK
+	case `unprotected`:
+		return !item.FirewallOK
+	case fwAllowed, fwDenied, fwUnknown, fwDisabled, fwNone:
+		return item.Firewall == firewall
+	}
+	return true
+}
+
+// matchUser 用户筛选：unowned=未关联到进程，其余按用户名精确匹配（忽略大小写）
+func matchUser(item *ListeningPort, user string) bool {
+	if strings.EqualFold(user, `unowned`) {
+		return item.PID == 0
+	}
+	return strings.EqualFold(item.User, user)
 }
 
 // matchKeyword 关键字匹配（端口 / 地址 / 协议 / 进程名 / 路径 / 用户）

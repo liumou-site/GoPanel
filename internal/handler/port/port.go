@@ -34,10 +34,13 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // List 监听端口列表（含防火墙放行状态）。
 //
 // @Summary 主机监听端口列表
-// @Description 返回主机上处于监听状态的端口及其关联信息（端口号、协议、监听地址、进程号、进程路径），并标注该端口在防火墙中是否已放行；支持按协议与关键字筛选
+// @Description 返回主机上处于监听状态的端口及其关联信息（端口号、协议、监听地址、进程号、进程路径），并标注该端口在防火墙中是否已放行；支持协议 / 暴露 / 防火墙放行 / 用户 / 关键字多条件组合筛选
 // @Tags port
 // @Produce json
 // @Param protocol query string false "协议筛选 tcp/udp，留空为全部"
+// @Param expose query string false "暴露筛选：exposed=对外暴露 / local=仅本机，留空为全部"
+// @Param firewall query string false "防火墙筛选：ok=已放行 / unprotected=未放行 / allowed / denied / unknown / disabled / none，留空为全部"
+// @Param user query string false "进程所属用户精确匹配（如 root）；unowned=未关联进程，留空为全部"
 // @Param keyword query string false "关键字筛选：端口 / 监听地址 / 进程名 / 进程路径 / 用户"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /port/list [get]
@@ -45,6 +48,9 @@ func (h *Handler) List(c *gin.Context) {
 	query := &port.Query{
 		Protocol: strings.TrimSpace(c.Query("protocol")),
 		Keyword:  strings.TrimSpace(c.Query("keyword")),
+		Expose:   strings.TrimSpace(c.Query("expose")),
+		Firewall: strings.TrimSpace(c.Query("firewall")),
+		User:     strings.TrimSpace(c.Query("user")),
 	}
 	response.OK(c, h.svc.List(query))
 }

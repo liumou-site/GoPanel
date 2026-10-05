@@ -8,7 +8,13 @@ import type {
 } from "@/types/port/response";
 
 export function getPortList(
-  params: { protocol?: string; keyword?: string } = {},
+  params: {
+    protocol?: string;
+    keyword?: string;
+    expose?: string;
+    firewall?: string;
+    user?: string;
+  } = {},
 ) {
   return request<PortListResult>({
     url: "/port/list",

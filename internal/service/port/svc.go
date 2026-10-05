@@ -50,7 +50,6 @@ type PortListResult struct {
 func (s *PortService) List(q *Query) *PortListResult {
 	all := s.collector.Collect()
 	result := &PortListResult{
-		Summary:   Summarize(all),
 		CollectOK: true,
 	}
 	if len(all) == 0 {
@@ -79,6 +78,8 @@ func (s *PortService) List(q *Query) *PortListResult {
 	}
 	annotateFirewall(all, fwStatus, fwRules)
 
+	// 汇总必须放在放行状态标注之后，否则已放行 / 暴露未放行恒为 0
+	result.Summary = Summarize(all)
 	filtered := Filter(all, q)
 	result.List = filtered
 	result.Total = len(filtered)
