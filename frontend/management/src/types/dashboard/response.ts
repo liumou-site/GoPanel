@@ -49,12 +49,20 @@ export interface DashboardSummary {
   upstreams: number;
   /** 后端节点数量（upstream_node） */
   backend_nodes: number;
+  /** 后端节点在线数（online=on） */
+  backend_nodes_online: number;
+  /** 后端节点离线数（总数 - 在线，off / unknown 计入） */
+  backend_nodes_offline: number;
   /** 主机节点数量 */
   host_nodes: number;
   /** 堡垒机主机数量 */
   ssh_hosts: number;
   /** DNS 账号数量 */
   dns_accounts: number;
+  /** 连接检测正常的 DNS 账号数（unknown=未检测不计入） */
+  dns_accounts_ok: number;
+  /** 连接检测失败的 DNS 账号数 */
+  dns_accounts_fail: number;
   /** 数据库实例数量 */
   databases: number;
   /** 已安装应用数量 */

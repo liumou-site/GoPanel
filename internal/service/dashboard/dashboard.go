@@ -7,6 +7,8 @@ package dashboard
 
 import (
 	dashboarddata "cnb.cool/liumou.site/GoPanel/internal/model/dashboard"
+	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
 
 	"cnb.cool/liumou.site/GoPanel/internal/repository/certificate"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/database"
@@ -53,6 +55,12 @@ func (s *Service) Summary() (*dashboarddata.Summary, error) {
 	if out.BackendNodes, err = upstream.NewNode().Count(nil); err != nil {
 		return nil, err
 	}
+	// 在线 = online=on；离线 = 总数 - 在线（off / unknown 一并计入，保证与总数守恒）
+	on := `on`
+	if out.BackendNodesOnline, err = upstream.NewNode().Count(&upstreamdata.NodeQueryRequest{Online: &on}); err != nil {
+		return nil, err
+	}
+	out.BackendNodesOffline = out.BackendNodes - out.BackendNodesOnline
 	if out.HostNodes, err = hostnode.New().Count(nil); err != nil {
 		return nil, err
 	}
@@ -60,6 +68,9 @@ func (s *Service) Summary() (*dashboarddata.Summary, error) {
 		return nil, err
 	}
 	if out.DNSAccounts, err = dnsaccount.New().Count(nil); err != nil {
+		return nil, err
+	}
+	if out.DNSAccountsOK, out.DNSAccountsFail, err = dnsAccountStatusCount(); err != nil {
 		return nil, err
 	}
 	if out.Databases, err = database.New().Count(nil); err != nil {
@@ -83,4 +94,16 @@ func (s *Service) fillDockerStats(out *dashboarddata.Summary) {
 	out.DockerContainers = int64(counts.Containers)
 	out.DockerRunning = int64(counts.ContainersRunning)
 	out.DockerImages = int64(counts.Images)
+}
+
+// dnsAccountStatusCount DNS 账号连接检测正常 / 失败计数（unknown=未检测不计入）。
+func dnsAccountStatusCount() (ok, fail int64, err error) {
+	stOK, stFail := dnsaccountdata.ConnStatusOK, dnsaccountdata.ConnStatusFail
+	if ok, err = dnsaccount.New().Count(&dnsaccountdata.QueryRequest{ConnStatus: &stOK}); err != nil {
+		return 0, 0, err
+	}
+	if fail, err = dnsaccount.New().Count(&dnsaccountdata.QueryRequest{ConnStatus: &stFail}); err != nil {
+		return 0, 0, err
+	}
+	return ok, fail, nil
 }

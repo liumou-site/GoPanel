@@ -8,9 +8,11 @@ type QueryRequest struct {
 	Name     *string `json:"name" form:"name"`         // 名称
 	Provider *string `json:"provider" form:"provider"` // 提供商
 	Enabled  *string `json:"enabled" form:"enabled"`   // 启用
-	Keyword  string  `json:"keyword" form:"keyword"`   // 关键字
-	Page     int     `json:"page" form:"page"`         // 页
-	Size     int     `json:"size" form:"size"`         // 大小
+	// ConnStatus 连接状态过滤（unknown / ok / fail，见 model 常量）
+	ConnStatus *string `json:"conn_status" form:"conn_status"`
+	Keyword    string  `json:"keyword" form:"keyword"` // 关键字
+	Page       int     `json:"page" form:"page"`       // 页
+	Size       int     `json:"size" form:"size"`       // 大小
 }
 
 // ConnStatusParams 连接状态回写参数（单条 UPDATE，避免覆盖凭据等字段）

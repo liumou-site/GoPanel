@@ -35,6 +35,36 @@ interface StatCardItem {
   icon: ReactNode; /** 卡片图标 */
   color: string; /** 图标颜色 */
   suffix?: ReactNode; /** 数值后缀（容器卡片展示运行/总数） */
+  sub?: ReactNode; /** 数值下方状态分布行（如「在线 5 · 离线 2」） */
+}
+
+/** 状态分布片段（带色小字） */
+const StatusPart = ({
+  text,
+  color,
+}: {
+  text: string;
+  color: string;
+}) => <span style={{ color }}>{text}</span>;
+
+/** 非零状态片段拼接（全零返回 undefined，不渲染 sub 行） */
+function joinStatusParts(
+  parts: { text: string; color: string; count: number }[],
+): ReactNode {
+  const active = parts.filter((p) => p.count > 0);
+  if (active.length === 0) return undefined;
+  return (
+    <>
+      {active.map((p, i) => (
+        <span key={p.text}>
+          {i > 0 && (
+            <span style={{ color: "var(--text-3)", margin: "0 6px" }}>·</span>
+          )}
+          <StatusPart text={p.text} color={p.color} />
+        </span>
+      ))}
+    </>
+  );
 }
 
 /** 首页统计卡片：按面板实际业务资源渲染 */
@@ -70,6 +100,18 @@ function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       value: summary.backend_nodes,
       icon: <ApartmentOutlined />,
       color: "#9254de",
+      sub: joinStatusParts([
+        {
+          text: `在线 ${summary.backend_nodes_online}`,
+          color: "#52c41a",
+          count: summary.backend_nodes_online,
+        },
+        {
+          text: `离线 ${summary.backend_nodes_offline}`,
+          color: "#ff4d4f",
+          count: summary.backend_nodes_offline,
+        },
+      ]),
     },
     {
       title: "数据库实例",
@@ -109,6 +151,24 @@ function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       value: summary.dns_accounts,
       icon: <GlobalOutlined />,
       color: "#eb2f96",
+      sub: joinStatusParts([
+        {
+          text: `正常 ${summary.dns_accounts_ok}`,
+          color: "#52c41a",
+          count: summary.dns_accounts_ok,
+        },
+        {
+          text: `异常 ${summary.dns_accounts_fail}`,
+          color: "#ff4d4f",
+          count: summary.dns_accounts_fail,
+        },
+        {
+          text: `未检测 ${summary.dns_accounts - summary.dns_accounts_ok - summary.dns_accounts_fail}`,
+          color: "var(--text-3)",
+          count:
+            summary.dns_accounts - summary.dns_accounts_ok - summary.dns_accounts_fail,
+        },
+      ]),
     },
     {
       title: "已安装应用",

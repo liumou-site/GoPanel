@@ -12,11 +12,17 @@ type Summary struct {
 	ExpiredCertificates int64 `json:"expired_certificates"` // 已过期 SSL 证书数量
 	Upstreams           int64 `json:"upstreams"`            // 上游组数量
 	BackendNodes        int64 `json:"backend_nodes"`        // 后端节点数量（upstream_node）
-	HostNodes           int64 `json:"host_nodes"`           // 主机节点数量
-	SSHHosts            int64 `json:"ssh_hosts"`            // 堡垒机主机数量
-	DNSAccounts         int64 `json:"dns_accounts"`         // DNS 账号数量
-	Databases           int64 `json:"databases"`            // 数据库实例数量（db_database）
-	InstalledApps       int64 `json:"installed_apps"`       // 已安装应用数量
+	// BackendNodesOnline / Offline 后端节点在线 / 离线数（unknown 计入离线）
+	BackendNodesOnline  int64 `json:"backend_nodes_online"`
+	BackendNodesOffline int64 `json:"backend_nodes_offline"`
+	HostNodes           int64 `json:"host_nodes"`   // 主机节点数量
+	SSHHosts            int64 `json:"ssh_hosts"`    // 堡垒机主机数量
+	DNSAccounts         int64 `json:"dns_accounts"` // DNS 账号数量
+	// DNSAccountsOK / Fail 连接检测正常 / 失败数（unknown=未检测不计入）
+	DNSAccountsOK   int64 `json:"dns_accounts_ok"`
+	DNSAccountsFail int64 `json:"dns_accounts_fail"`
+	Databases       int64 `json:"databases"`      // 数据库实例数量（db_database）
+	InstalledApps   int64 `json:"installed_apps"` // 已安装应用数量
 
 	// Docker 资源（引擎未安装 / 不可达时 Available=false，数值保持 0）
 	DockerAvailable  bool  `json:"docker_available"`  // Docker 引擎是否可用

@@ -168,6 +168,9 @@ func buildDNSAccountQuery(db *gorm.DB, query *dnsaccountdata.QueryRequest) *gorm
 	if query.Enabled != nil && *query.Enabled != `` {
 		tx = tx.Where(`enabled = ?`, *query.Enabled)
 	}
+	if query.ConnStatus != nil && *query.ConnStatus != `` {
+		tx = tx.Where(`conn_status = ?`, *query.ConnStatus)
+	}
 	if query.Keyword != `` {
 		like := `%` + query.Keyword + `%`
 		tx = tx.Where(`name LIKE ? OR access_key LIKE ?`, like, like)

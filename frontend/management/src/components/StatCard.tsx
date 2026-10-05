@@ -8,6 +8,7 @@ interface StatCardProps {
   color?: string; /** 图标颜色（可选，默认主题色） */
   prefix?: ReactNode; /** 数值前缀单位（可选） */
   suffix?: ReactNode; /** 数值后缀单位（可选，如容器「运行/总数」的总数部分） */
+  sub?: ReactNode; /** 数值下方补充行（可选，展示状态分布如「在线 5 · 离线 2」） */
 }
 
 export default function StatCard({
@@ -17,6 +18,7 @@ export default function StatCard({
   color,
   prefix,
   suffix,
+  sub,
 }: StatCardProps) {
   return (
     <Card hoverable className="gpt-stat-card">
@@ -38,6 +40,9 @@ export default function StatCard({
             prefix={prefix}
             suffix={suffix}
           />
+          {sub && (
+            <div style={{ fontSize: 12, marginTop: -4 }}>{sub}</div>
+          )}
         </div>
       </div>
     </Card>
