@@ -88,7 +88,7 @@ func TestSPAContentType(t *testing.T) {
 
 // TestSPACachePolicy 入口不缓存、带哈希产物强缓存。
 //
-// 回归点：入口若被浏览器缓存，升级后仍会去请求已被替换掉的 assets/xxx-hash.js，
+// 回归点：入口若被浏览器缓存，升级后仍会去请求已被替换掉的 assets/<名>-hash.js，
 // 表现为整页「静态资源加载失败」、样式表 MIME 被拒、懒加载路由 404。
 func TestSPACachePolicy(t *testing.T) {
 	e := newEngine(testAssets)

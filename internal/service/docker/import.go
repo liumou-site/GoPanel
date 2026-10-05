@@ -74,7 +74,7 @@ func supportedArchive(filename string) bool {
 	return false
 }
 
-// parseLoadedImages 从引擎输出中解析「Loaded image: xxx」行。
+// parseLoadedImages 从引擎输出中解析「Loaded image: <名>」行。
 func parseLoadedImages(output string) []string {
 	loaded := []string{}
 	seen := map[string]bool{}

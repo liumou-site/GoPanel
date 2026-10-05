@@ -4,13 +4,11 @@ package bastion
 import (
 	"encoding/json"
 	"io"
-	"net/http"
 	"time"
 
 	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
 
 	"github.com/gorilla/websocket"
-	"golang.org/x/crypto/ssh"
 )
 
 // sessionCloseState 会话结束状态（泵协程写、调用方收尾读，均在主协程收敛）。
@@ -25,16 +23,16 @@ func (s *sessionCloseState) mark(by, errMsg string) {
 }
 
 // runTerminalPumps 启动各向泵并在首选事件到达时收敛，返回前关闭 stdin 促使远端 Shell 退出。
-func runTerminalPumps(r *http.Request, ws *websocket.Conn, session *ssh.Session,
-	stdin io.WriteCloser, stdout io.Reader, live *LiveSession, closed *sessionCloseState) {
-
-	wsw := newWSWriter(ws)
+func runTerminalPumps(p *terminalPumpParams) {
+	wsw := newWSWriter(p.WS)
 	sshClosed := make(chan error, 2)
-	go pumpSSHOutput(wsw, stdout, live, sshClosed)
-	go func() { sshClosed <- session.Wait() }()
+	go pumpSSHOutput(wsw, p.Stdout, p.Live, sshClosed)
+	go func() { sshClosed <- p.Session.Wait() }()
 
 	wsDone := make(chan struct{})
-	go pumpWSInput(ws, stdin, session, live, wsDone)
+	go pumpWSInput(&wsInputParams{
+		WS: p.WS, Stdin: p.Stdin, Session: p.Session, Live: p.Live, Done: wsDone,
+	})
 
 	pingDone := make(chan struct{})
 	go pumpWSPing(wsw, pingDone)
@@ -42,17 +40,17 @@ func runTerminalPumps(r *http.Request, ws *websocket.Conn, session *ssh.Session,
 
 	select {
 	case <-wsDone:
-		closed.mark(bastiondata.CloseBySelf, ``)
+		p.Closed.mark(bastiondata.CloseBySelf, ``)
 	case <-sshClosed:
-		closed.mark(bastiondata.CloseBySelf, ``)
-	case <-live.Closed():
+		p.Closed.mark(bastiondata.CloseBySelf, ``)
+	case <-p.Live.Closed():
 		// 管理员强制下线 / 空闲超时
-		closed.mark(live.CloseReason(), ``)
-	case <-r.Context().Done():
-		closed.mark(bastiondata.CloseBySelf, ``)
+		p.Closed.mark(p.Live.CloseReason(), ``)
+	case <-p.Req.Context().Done():
+		p.Closed.mark(bastiondata.CloseBySelf, ``)
 	}
 	// 关闭 stdin 促使远端 Shell 收到 EOF 退出，连带释放 SSH 连接
-	_ = stdin.Close()
+	_ = p.Stdin.Close()
 }
 
 // pumpSSHOutput SSH 输出 → 录制 + 旁观 + 浏览器。
@@ -76,30 +74,29 @@ func pumpSSHOutput(wsw *wsWriter, stdout io.Reader, live *LiveSession, sshClosed
 }
 
 // pumpWSInput 浏览器输入 → SSH stdin；文本帧为 resize 控制消息，二进制帧为键盘输入。
-func pumpWSInput(ws *websocket.Conn, stdin io.WriteCloser, session *ssh.Session,
-	live *LiveSession, done chan<- struct{}) {
-	defer close(done)
-	ws.SetReadLimit(wsMaxMessage)
-	_ = ws.SetReadDeadline(time.Now().Add(wsPongWait))
-	ws.SetPongHandler(func(string) error {
-		return ws.SetReadDeadline(time.Now().Add(wsPongWait))
+func pumpWSInput(p *wsInputParams) {
+	defer close(p.Done)
+	p.WS.SetReadLimit(wsMaxMessage)
+	_ = p.WS.SetReadDeadline(time.Now().Add(wsPongWait))
+	p.WS.SetPongHandler(func(string) error {
+		return p.WS.SetReadDeadline(time.Now().Add(wsPongWait))
 	})
 	for {
-		msgType, data, err := ws.ReadMessage()
+		msgType, data, err := p.WS.ReadMessage()
 		if err != nil {
 			return
 		}
-		live.Touch()
+		p.Live.Touch()
 		if msgType == websocket.TextMessage {
 			var rm resizeMessage
 			if json.Unmarshal(data, &rm) == nil && rm.Type == `resize` &&
 				validTerminalSize(rm.Cols, rm.Rows) {
-				_ = session.WindowChange(rm.Rows, rm.Cols)
-				live.Resize(rm.Cols, rm.Rows)
+				_ = p.Session.WindowChange(rm.Rows, rm.Cols)
+				p.Live.Resize(rm.Cols, rm.Rows)
 				continue
 			}
 		}
-		if _, err := stdin.Write(data); err != nil {
+		if _, err := p.Stdin.Write(data); err != nil {
 			return
 		}
 	}

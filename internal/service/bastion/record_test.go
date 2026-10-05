@@ -24,7 +24,7 @@ func castLines(t *testing.T, raw string) []string {
 
 func TestSessionRecorderWritesAsciinemaV2(t *testing.T) {
 	buf := &bytes.Buffer{}
-	rec, err := NewSessionRecorder(nopWriteCloser{buf}, "2026-09-22/abc.cast", 120, 40, "root@web")
+	rec, err := NewSessionRecorder(&recorderParams{Writer: nopWriteCloser{buf}, Path: "2026-09-22/abc.cast", Cols: 120, Rows: 40, Title: "root@web"})
 	if err != nil {
 		t.Fatalf("创建录制器失败: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestSessionRecorderWritesAsciinemaV2(t *testing.T) {
 
 func TestSessionRecorderCloseIsIdempotent(t *testing.T) {
 	buf := &bytes.Buffer{}
-	rec, err := NewSessionRecorder(nopWriteCloser{buf}, "p", 80, 24, "")
+	rec, err := NewSessionRecorder(&recorderParams{Writer: nopWriteCloser{buf}, Path: "p", Cols: 80, Rows: 24})
 	if err != nil {
 		t.Fatalf("创建录制器失败: %v", err)
 	}
@@ -91,12 +91,12 @@ func TestSessionRecorderCloseIsIdempotent(t *testing.T) {
 
 func TestSessionRecorderNilAndDefaults(t *testing.T) {
 	// 空写入器应报错
-	if _, err := NewSessionRecorder(nil, "p", 80, 24, ""); err == nil {
+	if _, err := NewSessionRecorder(&recorderParams{Path: "p", Cols: 80, Rows: 24}); err == nil {
 		t.Fatal("空写入器应创建失败")
 	}
 	// 非法尺寸回落到 80x24
 	buf := &bytes.Buffer{}
-	rec, err := NewSessionRecorder(nopWriteCloser{buf}, "p", 0, -1, "")
+	rec, err := NewSessionRecorder(&recorderParams{Writer: nopWriteCloser{buf}, Path: "p", Cols: 0, Rows: -1})
 	if err != nil {
 		t.Fatalf("创建录制器失败: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestSessionRecorderNilAndDefaults(t *testing.T) {
 
 func TestSessionRecorderConcurrentWrite(t *testing.T) {
 	buf := &bytes.Buffer{}
-	rec, err := NewSessionRecorder(nopWriteCloser{buf}, "p", 80, 24, "")
+	rec, err := NewSessionRecorder(&recorderParams{Writer: nopWriteCloser{buf}, Path: "p", Cols: 80, Rows: 24})
 	if err != nil {
 		t.Fatalf("创建录制器失败: %v", err)
 	}

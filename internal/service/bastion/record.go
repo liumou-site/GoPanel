@@ -40,19 +40,32 @@ type SessionRecorder struct {
 	closed bool          // 是否已关闭（关闭后不再写入）
 }
 
+// recorderParams 创建录制器所需的入参。
+//
+// 聚成结构体而非散参数：gvt 门禁限制单函数最多 4 个参数，而录制器的
+// 「写入器 + 路径 + 尺寸 + 标题」四项缺一不可，其中 cols/rows/title 都是
+// 描述同一份文件头的元信息，拆开反而更容易在调用点接错顺序。
+type recorderParams struct {
+	Writer io.WriteCloser // 底层写入器（由 ReplayStore 提供）
+	Path   string         // 录制文件相对路径（仅用于回传记录）
+	Cols   int            // 终端列数
+	Rows   int            // 终端行数
+	Title  string         // 录制标题（通常为登录账号）
+}
+
 // NewSessionRecorder 创建录制器并写入文件头。
-// path 为录制文件相对路径（由 ReplayStore 提供），仅用于回传记录。
-func NewSessionRecorder(w io.WriteCloser, path string, cols, rows int, title string) (*SessionRecorder, error) {
-	if w == nil {
+func NewSessionRecorder(p *recorderParams) (*SessionRecorder, error) {
+	if p == nil || p.Writer == nil {
 		return nil, fmt.Errorf(`录制写入器为空`)
 	}
+	cols, rows := p.Cols, p.Rows
 	if cols <= 0 || rows <= 0 {
 		cols, rows = 80, 24
 	}
 	r := &SessionRecorder{
-		w:      bufio.NewWriterSize(w, 16*1024),
-		closer: w,
-		path:   path,
+		w:      bufio.NewWriterSize(p.Writer, 16*1024),
+		closer: p.Writer,
+		path:   p.Path,
 		start:  time.Now(),
 	}
 	header := castHeader{
@@ -60,7 +73,7 @@ func NewSessionRecorder(w io.WriteCloser, path string, cols, rows int, title str
 		Width:     cols,
 		Height:    rows,
 		Timestamp: r.start.Unix(),
-		Title:     title,
+		Title:     p.Title,
 		Env: map[string]string{
 			`SHELL`: `/bin/bash`,
 			`TERM`:  terminalType,
@@ -68,11 +81,11 @@ func NewSessionRecorder(w io.WriteCloser, path string, cols, rows int, title str
 	}
 	line, err := json.Marshal(header)
 	if err != nil {
-		_ = w.Close()
+		_ = p.Writer.Close()
 		return nil, err
 	}
 	if _, err := r.writeLine(append(line, '\n')); err != nil {
-		_ = w.Close()
+		_ = p.Writer.Close()
 		return nil, err
 	}
 	return r, nil

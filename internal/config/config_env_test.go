@@ -55,7 +55,7 @@ func TestEnvDBPathBareCompat(t *testing.T) {
 
 // TestEnvDBPathIgnoredForNetworkDB postgres/mysql 形态下 DB_PATH 不参与库名绑定：
 // 编排/1Panel 模板把 DB_PATH 无条件转发进容器（仅 sqlite 有效），
-// 不能让它覆盖 DB_NAME，导致 database=xxx.db 的连接失败。
+// 不能让它覆盖 DB_NAME，导致 database=<库名>.db 的连接失败。
 func TestEnvDBPathIgnoredForNetworkDB(t *testing.T) {
 	t.Setenv("GOPANEL_DB_TYPE", "postgres")
 	t.Setenv(EnvDBName, "gopanel")

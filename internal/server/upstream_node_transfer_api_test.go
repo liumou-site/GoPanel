@@ -59,13 +59,13 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 		`{"name":"t-node-1","address":"10.0.0.1","port":8080,"remark":"r1"}`,
 		`{"name":"t-node-2","address":"10.0.0.2","port":8081}`,
 	} {
-		if rec := nodeTransferRequest(t, s.Engine, cookie, http.MethodPost, "/api/upstream/nodes", []byte(body), "application/json"); rec.Code != http.StatusOK {
+		if rec := nodeTransferRequest(&nodeTransferRequestParams{t: t, engine: s.Engine, cookie: cookie, method: http.MethodPost, path: "/api/upstream/nodes", body: []byte(body), contentType: "application/json"}); rec.Code != http.StatusOK {
 			t.Fatalf("创建节点应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
 	}
 
 	// 导出：应为 CSV 附件（BOM + 表头 + 2 行数据）
-	rec := nodeTransferRequest(t, s.Engine, cookie, http.MethodGet, "/api/upstream/nodes/export", nil, ``)
+	rec := nodeTransferRequest(&nodeTransferRequestParams{t: t, engine: s.Engine, cookie: cookie, method: http.MethodGet, path: "/api/upstream/nodes/export"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("导出应 200，实际 %d", rec.Code)
 	}
@@ -104,7 +104,7 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 	if result.Total != 1 || result.Updated != 1 || len(result.Failed) != 0 {
 		t.Fatalf("改名回灌应 1 行覆盖更新，实际 %+v", result)
 	}
-	if rec := nodeTransferRequest(t, s.Engine, cookie, http.MethodGet, "/api/upstream/nodes?like_name=t-node-1", nil, ``); !strings.Contains(rec.Body.String(), `10.0.0.9`) {
+	if rec := nodeTransferRequest(&nodeTransferRequestParams{t: t, engine: s.Engine, cookie: cookie, method: http.MethodGet, path: "/api/upstream/nodes?like_name=t-node-1"}); !strings.Contains(rec.Body.String(), `10.0.0.9`) {
 		t.Fatalf("覆盖更新未落库: %s", rec.Body.String())
 	}
 
@@ -123,12 +123,12 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 	}
 
 	// 模板下载可用
-	if rec := nodeTransferRequest(t, s.Engine, cookie, http.MethodGet, "/api/upstream/nodes/import_template", nil, ``); rec.Code != http.StatusOK {
+	if rec := nodeTransferRequest(&nodeTransferRequestParams{t: t, engine: s.Engine, cookie: cookie, method: http.MethodGet, path: "/api/upstream/nodes/import_template"}); rec.Code != http.StatusOK {
 		t.Fatalf("模板下载应 200，实际 %d", rec.Code)
 	}
 
 	// 最终节点数 = 原有 2 + 新增 1
-	rec = nodeTransferRequest(t, s.Engine, cookie, http.MethodGet, "/api/upstream/nodes?page=1&size=10", nil, ``)
+	rec = nodeTransferRequest(&nodeTransferRequestParams{t: t, engine: s.Engine, cookie: cookie, method: http.MethodGet, path: "/api/upstream/nodes?page=1&size=10"})
 	var listed struct {
 		Data struct {
 			Total int64 `json:"total"`
@@ -140,16 +140,27 @@ func TestUpstreamNodeTransferAPI(t *testing.T) {
 	}
 }
 
+// nodeTransferRequestParams nodeTransferRequest 入参。
+type nodeTransferRequestParams struct {
+	t           *testing.T  // 测试实例
+	engine      *gin.Engine // 被测路由引擎
+	cookie      string      // 登录会话 Cookie
+	method      string      // 请求方法
+	path        string      // 请求路径（含查询串）
+	body        []byte      // 请求体（nil 表示无）
+	contentType string      // Content-Type（空表示不设置）
+}
+
 // nodeTransferRequest 带会话 cookie 发起请求（contentType 为空则不设置）。
-func nodeTransferRequest(t *testing.T, engine *gin.Engine, cookie, method, path string, body []byte, contentType string) *httptest.ResponseRecorder {
-	t.Helper()
-	req := httptest.NewRequest(method, path, bytes.NewReader(body))
-	if contentType != `` {
-		req.Header.Set("Content-Type", contentType)
+func nodeTransferRequest(p *nodeTransferRequestParams) *httptest.ResponseRecorder {
+	p.t.Helper()
+	req := httptest.NewRequest(p.method, p.path, bytes.NewReader(p.body))
+	if p.contentType != `` {
+		req.Header.Set("Content-Type", p.contentType)
 	}
-	req.Header.Set("Cookie", cookie)
+	req.Header.Set("Cookie", p.cookie)
 	rec := httptest.NewRecorder()
-	engine.ServeHTTP(rec, req)
+	p.engine.ServeHTTP(rec, req)
 	return rec
 }
 

@@ -47,7 +47,7 @@ func writeMongoConfigFile(username, password, host string, port uint) (string, e
 
 // removeInContainer 删除容器内临时文件（尽力而为，失败仅影响残留清理）。
 func removeInContainer(container, path string) {
-	_, _, _ = execInContainer(context.Background(), container, []string{`rm`, `-f`, path}, nil)
+	_, _, _ = execInContainer(context.Background(), &execParams{Container: container, Cmd: []string{`rm`, `-f`, path}})
 }
 
 // gzipBytes 进程内 gzip 压缩（本地容器 dump 输出使用）。

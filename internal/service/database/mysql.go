@@ -47,7 +47,7 @@ func (e *mysqlExec) ExecSQL(sqlText string, timeout uint) error {
 	cmd := []string{`mysql`, `-uroot`, `-e`, sqlText}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
 	defer cancel()
-	out, code, err := execInContainer(ctx, e.container, cmd, []string{`MYSQL_PWD=` + e.password})
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`MYSQL_PWD=` + e.password}})
 	if err != nil {
 		return err
 	}

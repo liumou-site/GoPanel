@@ -147,7 +147,7 @@ func (e *redisExec) execCli(args []string) (string, int, error) {
 	if e.password != `` {
 		env = append(env, `REDISCLI_AUTH=`+e.password)
 	}
-	return execInContainer(ctx, e.container, cmd, env)
+	return execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: env})
 }
 
 // 常见状态键名。

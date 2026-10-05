@@ -12,6 +12,8 @@ import {
 } from "antd";
 import { ApiOutlined, ExportOutlined } from "@ant-design/icons";
 import { testDNSAccount } from "@/api/dns_account";
+import DNSAccountCredFields from "./DNSAccountCredFields";
+import DNSAccountCertChannel from "./DNSAccountCertChannel";
 import type {
   CertProviderItem,
   DNSProviderItem,
@@ -202,80 +204,17 @@ export default function DNSAccountForm({
           </Typography.Link>
         )}
 
-        {current?.need_access_key && (
-          <Form.Item
-            label="AccessKey / ID"
-            name="access_key"
-            tooltip="凭据不回传明文；编辑时留空表示沿用已保存的值"
-          >
-            <Input
-              placeholder={
-                isEdit && record?.access_key_mask
-                  ? `已保存：${record.access_key_mask}（留空不修改）`
-                  : current.access_key_hint
-              }
-            />
-          </Form.Item>
-        )}
-        {current?.need_secret && (
-          <Form.Item
-            label="AccessKey Secret"
-            name="access_secret"
-            tooltip="留空表示沿用已保存的密钥；密钥以密文存储，接口不回传明文"
-          >
-            <Input.Password placeholder={current.secret_hint} />
-          </Form.Item>
-        )}
-        {current?.need_token && (
-          <Form.Item
-            label="API Token"
-            name="api_token"
-            tooltip="留空表示沿用已保存的令牌；令牌以密文存储"
-          >
-            <Input.Password placeholder={current.token_hint} />
-          </Form.Item>
-        )}
-        {current?.need_region && (
-          <Form.Item label="地域" name="region">
-            <Input placeholder={current.region_hint} />
-          </Form.Item>
-        )}
+        <DNSAccountCredFields
+          provider={current}
+          isEdit={isEdit}
+          accessKeyMask={record?.access_key_mask}
+        />
 
-        {certChannels.length > 0 && (
-          <>
-            <Form.Item
-              label="证书签发渠道"
-              name="cert_provider"
-              tooltip="该账号用于证书签发时走的通道：云厂商自有接口由厂商完成校验与签发，网络更稳；ACME 标准协议则按证书上的 CA 目录签发"
-            >
-              <Select
-                value={certProvider}
-                onChange={(v) => setCertProvider(v)}
-                options={certChannels.map((p) => ({
-                  value: p.value,
-                  label: p.label,
-                }))}
-              />
-            </Form.Item>
-            {certProvider === "custom_acme" && (
-              <Form.Item
-                label="ACME 目录地址"
-                name="cert_endpoint"
-                tooltip="自建或代理 ACME 网关的目录地址，避免直连境外 CA"
-              >
-                <Input placeholder="https://your-acme-gateway/directory" />
-              </Form.Item>
-            )}
-            {certProvider !== "acme" && certProvider !== "custom_acme" && (
-              <Alert
-                type="success"
-                showIcon
-                style={{ marginBottom: 12 }}
-                message="该账号将走厂商自有证书接口：由厂商后端完成域名校验与签发，不经公网 CA，国内网络下申请异常概率大幅降低"
-              />
-            )}
-          </>
-        )}
+        <DNSAccountCertChannel
+          certProviders={certChannels}
+          certProvider={certProvider}
+          onChange={setCertProvider}
+        />
 
         <Form.Item label="状态" name="enabled">
           <Select

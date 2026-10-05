@@ -71,8 +71,8 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 			return err
 		}
 		defer stdin.Close()
-		out, code, err := execInContainerStdin(context.Background(), item.Address,
-			[]string{`mysql`, `-uroot`, target}, []string{`MYSQL_PWD=` + pass}, stdin)
+		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address,
+			Cmd: []string{`mysql`, `-uroot`, target}, Env: []string{`MYSQL_PWD=` + pass}, Stdin: stdin})
 		if err != nil {
 			return err
 		}
@@ -117,8 +117,8 @@ func (b *BackupService) recoverPg(item *database.Database, dbName, file string) 
 			return err
 		}
 		defer stdin.Close()
-		out, code, err := execInContainerStdin(context.Background(), item.Address,
-			[]string{`psql`, `-U`, `postgres`, `-d`, target}, []string{`PGPASSWORD=` + pass}, stdin)
+		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address,
+			Cmd: []string{`psql`, `-U`, `postgres`, `-d`, target}, Env: []string{`PGPASSWORD=` + pass}, Stdin: stdin})
 		if err != nil {
 			return err
 		}
@@ -184,7 +184,7 @@ func (b *BackupService) recoverMongo(item *database.Database, dbName, file strin
 			return err
 		}
 		defer stdin.Close()
-		out, code, err := execInContainerStdin(context.Background(), item.Address, args, nil, stdin)
+		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address, Cmd: args, Stdin: stdin})
 		if err != nil {
 			return err
 		}

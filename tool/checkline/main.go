@@ -111,7 +111,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "checkline: 已检查 %d 个文件，未通过\n", checked)
 		os.Exit(1)
 	}
-	fmt.Printf("checkline: 已检查 %d 个文件，全部 ≤ %d 行\n", checked, *maxLines)
+	fmt.Fprintf(os.Stdout, "checkline: 已检查 %d 个文件，全部 ≤ %d 行\n", checked, *maxLines)
 }
 
 // generatedRe 匹配 Go 官方约定的生成代码标记：

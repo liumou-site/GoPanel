@@ -8,7 +8,7 @@
 //   - 密码：bcrypt（cost=12），见 password.go
 //   - OAuth2：golang.org/x/oauth2
 //
-// TODO(阶段1)：实现登录流程、会话中间件与 RBAC 接入。
+// 待办（阶段1）：实现登录流程、会话中间件与 RBAC 接入。
 package auth
 
 // Authenticator 认证接口（阶段 1 实现）。

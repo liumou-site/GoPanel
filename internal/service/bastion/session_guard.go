@@ -49,7 +49,9 @@ func startSessionRecorder(live *LiveSession, rows, cols int) {
 			zap.String(`session_id`, live.SessionID), zap.Error(err))
 		return
 	}
-	rec, err := NewSessionRecorder(w, rel, cols, rows, live.Account)
+	rec, err := NewSessionRecorder(&recorderParams{
+		Writer: w, Path: rel, Cols: cols, Rows: rows, Title: live.Account,
+	})
 	if err != nil {
 		_ = w.Close()
 		logger.Warn(`初始化会话录制器失败，本次会话不录制`,

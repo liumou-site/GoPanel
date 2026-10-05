@@ -34,7 +34,7 @@ func (e *pgExec) ExecSQL(sqlText string, timeout uint) error {
 	cmd := []string{`psql`, `-U`, `postgres`, `-c`, sqlText}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
 	defer cancel()
-	out, code, err := execInContainer(ctx, e.container, cmd, []string{`PGPASSWORD=` + e.password})
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
 	if err != nil {
 		return err
 	}
