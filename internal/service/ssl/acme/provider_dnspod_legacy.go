@@ -27,9 +27,12 @@ type dnspodResponse struct {
 		Value string      `json:"value"` // 记录值
 	} `json:"record"` // 单条记录（创建时返回）
 	Records []struct {
-		Id    json.Number `json:"id"`    // 记录 ID
-		Name  string      `json:"name"`  // 主机记录
-		Value string      `json:"value"` // 记录值
+		Id     json.Number `json:"id"`     // 记录 ID
+		Name   string      `json:"name"`   // 主机记录
+		Type   string      `json:"type"`   // 记录类型
+		Value  string      `json:"value"`  // 记录值
+		TTL    json.Number `json:"ttl"`    // TTL（秒）
+		Status string      `json:"status"` // 状态（enable / pause）
 	} `json:"records"` // 记录列表（查询时返回）
 }
 

@@ -21,7 +21,7 @@ gvt_version = "0.29.0"
 
 # 检查项执行顺序（按需增删可选值：format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage）
 # Check execution order (possible values: format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage)
-check_order = ["format", "line_count", "param_count", "struct_alias", "go_vet", "go_build", "staticcheck", "go_test", "go_nilaway", "go_mod_tidy", "forbid_panic", "logging", "todo_fixme", "golangci_lint", "goimports", "gosec", "govulncheck", "import_blacklist", "test_coverage"]
+check_order = ["format", "line_count", "param_count", "struct_alias", "go_vet", "go_build", "staticcheck", "go_test", "go_mod_tidy", "forbid_panic", "logging", "todo_fixme", "golangci_lint", "goimports", "gosec", "govulncheck", "import_blacklist", "test_coverage"]
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -196,7 +196,7 @@ enabled = true
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled =true
 
 [go_mod_tidy]
 # go mod tidy 一致性检查 / go mod tidy consistency
@@ -248,7 +248,7 @@ enabled = true
 # 默认关闭，按需开启 / Disabled by default, enable as needed:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [goimports]
 # goimports 导入分组检查 / goimports
@@ -259,7 +259,7 @@ enabled = false
 #   enabled = true
 #   auto_fix = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [gosec]
 # gosec 安全扫描 / gosec security scan
@@ -269,7 +269,7 @@ enabled = false
 # 默认关闭，按需开启 / Disabled by default, enable as needed:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [govulncheck]
 # govulncheck 依赖漏洞扫描 / govulncheck vulnerability scan
@@ -279,7 +279,7 @@ enabled = false
 # 扫描较慢，建议放 CI 或低频执行；默认关闭，按需开启 / Slow; recommended for CI; disabled by default:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [import_blacklist]
 # 导入黑名单检查 / Import blacklist

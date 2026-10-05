@@ -5,7 +5,7 @@ import { getProxyTargets } from "@/api/proxy";
 import { getUpstreamList } from "@/api/upstream";
 import { UPSTREAM_DIRECT_LIMIT } from "./ProxyUpstreamBinder";
 import { getDNSList } from "@/api/dns";
-import type { DNSRecord } from "@/types/dns/response";
+import type { DNSRecordItem } from "@/types/dns/response";
 import { getCertificateOptions } from "@/api/certificate";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type { UpstreamItem } from "@/types/manager/network/response";
@@ -66,7 +66,9 @@ export default function ProxyForm({
       // 联动 dns-go：拉取解析记录供域名快速选择
       getDNSList({ page: 1, page_size: 100 })
         .then((res) =>
-          setDnsOptions((res.list || []).map((r: DNSRecord) => r.full_domain)),
+          setDnsOptions(
+            (res.list || []).map((r: DNSRecordItem) => r.full_domain || ""),
+          ),
         )
         .catch(() => setDnsOptions([]));
       // 托管证书列表：站点可直接引用，避免手工粘贴 PEM

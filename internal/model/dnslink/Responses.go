@@ -20,3 +20,44 @@ type RecordListResult struct {
 type OKResult struct {
 	OK bool `json:"ok"` // 是否正常
 }
+
+// RecordView 统一解析记录视图（dns-go 与云平台账号源共用）。
+type RecordView struct {
+	ID         string `json:"id"`                    // 源侧记录 ID
+	Domain     string `json:"domain,omitempty"`      // 主域名（云平台源）
+	FullDomain string `json:"full_domain,omitempty"` // 完整域名（dns-go 源）
+	Host       string `json:"host"`                  // 主机记录（@ 为根）
+	Type       string `json:"type"`                  // 记录类型
+	Value      string `json:"value"`                 // 记录值
+	TTL        int    `json:"ttl"`                   // TTL（秒）
+	Status     string `json:"status,omitempty"`      // 启用 / 暂停 / active…
+	Remark     string `json:"remark,omitempty"`      // 备注
+}
+
+// RecordPage 统一解析记录列表响应。
+type RecordPage struct {
+	List  []RecordView `json:"list"`  // 列表
+	Total int64        `json:"total"` // 总计
+	Page  int          `json:"page"`  // 页
+	Size  int          `json:"size"`  // 每页数量
+}
+
+// DomainListResult 云平台账号下域名列表响应（GET /manager/dns/record-domains）。
+type DomainListResult struct {
+	Domains []string `json:"domains"` // 域名列表
+}
+
+// RecordSource 解析记录数据源状态（GET /manager/dns/sources 返回项）。
+type RecordSource struct {
+	Kind     string `json:"kind"`               // dnsgo / account
+	ID       string `json:"id"`                 // dnsgo 固定 dnsgo；account 为账号 UUID
+	Name     string `json:"name"`               // 展示名
+	Provider string `json:"provider,omitempty"` // 云厂商标识（account 源）
+	OK       bool   `json:"ok"`                 // 状态是否正常（仅 OK 的源可查询）
+	Message  string `json:"message,omitempty"`  // 异常原因（ok=false 时）
+}
+
+// SourcesResult 解析记录数据源列表响应（GET /manager/dns/sources）。
+type SourcesResult struct {
+	List []RecordSource `json:"list"` // 候选数据源（含异常项与原因；仅 OK=true 可查询）
+}
