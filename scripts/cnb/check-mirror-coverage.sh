@@ -238,16 +238,31 @@ fi
 _gosumdb_src='scripts/cnb/mirror-env.sh'
 
 # ① 旧值（只写主机名）不得回潮 —— 全仓扫（排除 .git 与本文档自身的举例）
-if grep -rn 'sum\.golang\.google\.cn' . \
-	--exclude-dir=.git --exclude-dir=node_modules \
-	--exclude=CHANGELOG.md --exclude=check-mirror-coverage.sh 2>/dev/null | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | grep -q .; then
-	bad '仓库出现旧值 sum.golang.google.cn（只写主机名的 GOSUMDB）—— 校验会走第二个域名，可能单独超时'
+#
+#  ⚠️ 只认「当成取值在用的那一行」，不能见到域名就判红（2026-10-06）：
+#     上游的 ⑤.8/⑤.9 断言与各种排障提示里，会**引用**这个域名作为反例
+#     （`bad "... sum.golang.google.cn 不通即整条红"`、注释里的 `举例：`），
+#     早期的裸 grep 于是把「提醒别人的话」判成了「自己又犯错」——
+#     红灯指向一行说明文字，真正的坏值反而被淹没。
+#     故收窄为：行里出现 `sum.golang.google.cn`，且该行是**赋值或 -e/--build-arg
+#     传入**（含 GOSUMDB/GOPROXY/SUMDB 等变量名或用等号赋值），才算回潮。
+#     注释行本就排除；纯粹出现在引号文本里的引用不再误伤。
+_scan_old_gosumdb() {
 	grep -rn 'sum\.golang\.google\.cn' . \
 		--exclude-dir=.git --exclude-dir=node_modules \
-		--exclude=CHANGELOG.md --exclude=check-mirror-coverage.sh 2>/dev/null | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | sed 's/^/     /' >&2
+		--exclude=CHANGELOG.md --exclude=check-mirror-coverage.sh 2>/dev/null \
+		| grep -v '^[^:]*:[0-9]*:[[:space:]]*#' \
+		| grep -E 'GOSUMDB[[:space:]]*=|--build-arg[[:space:]]+GOSUMDB|^[^:]*:[0-9]*:[[:space:]]*[A-Za-z_]*SUMDB[A-Za-z_]*[[:space:]]*='
+}
+
+if _scan_old_gosumdb | grep -q .; then
+	bad '仓库出现旧值 sum.golang.google.cn（只写主机名的 GOSUMDB）—— 校验会走第二个域名，可能单独超时'
+	_scan_old_gosumdb | sed 's/^/     /' >&2
 	cat >&2 <<'HINT'
      修复：GOSUMDB 写成 `<dbname> <url>`，URL 复用 GOPROXY 的主机：
        GOSUMDB="sum.golang.org https://goproxy.cn/sumdb/sum.golang.org"
+     ⚠️ 分隔符必须是**空格**：写 `name+url` 会报
+       `invalid GOSUMDB: malformed verifier id`（Go 只按空白切分，见 cnb-1nc-1k46hps6p）
 HINT
 	fail=1
 else
