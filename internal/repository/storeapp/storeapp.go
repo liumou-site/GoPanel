@@ -149,6 +149,34 @@ func (r *Repo) Count() (int64, error) {
 	return total, err
 }
 
+// CountByRepoKeys 按仓库 KEY 统计应用数量（无应用的 KEY 不在返回 map 中）。
+func (r *Repo) CountByRepoKeys(keys []string) (map[string]int64, error) {
+	out := map[string]int64{}
+	if len(keys) == 0 {
+		return out, nil
+	}
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []struct {
+		RepoKey string
+		Count   int64
+	}{}
+	err = dbx.Model(&storedata.App{}).
+		Select(`repo_key`, `COUNT(*) AS count`).
+		Where(`repo_key IN ?`, keys).
+		Group(`repo_key`).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range rows {
+		out[item.RepoKey] = item.Count
+	}
+	return out, nil
+}
+
 // buildStoreAppQuery 构建应用查询条件。
 func buildStoreAppQuery(db *gorm.DB, query *storedata.AppQueryRequest) *gorm.DB {
 	tx := db.Model(&storedata.App{})

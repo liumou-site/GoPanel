@@ -51,6 +51,12 @@ export function RepoColumns({
       ),
     },
     {
+      title: "应用数量",
+      dataIndex: "app_count",
+      width: 90,
+      render: (value: number) => value ?? 0,
+    },
+    {
       title: "最近同步",
       dataIndex: "last_sync_at",
       width: 190,

@@ -17,7 +17,7 @@ type RepoView struct {
 	Enabled       string `json:"enabled"`         // 1=启用 0=停用
 	Official      string `json:"official"`        // 1=中心商店
 	Priority      int    `json:"priority"`        // 排序
-	AppCount      uint   `json:"app_count"`       // 最近同步应用数量
+	AppCount      uint   `json:"app_count"`       // 当前应用数量（列表实时统计，统计失败回退同步快照）
 	LastSyncAt    uint   `json:"last_sync_at"`    // 最近同步时间
 	LastSyncError string `json:"last_sync_error"` // 同步错误
 }

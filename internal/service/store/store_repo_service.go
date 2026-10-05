@@ -23,14 +23,34 @@ var StoreSvc = &StoreService{}
 
 // ---- 仓库源管理 ----
 
-// ListRepos 分页查询仓库源（出参为视图，不暴露实体内部字段）
+// ListRepos 分页查询仓库源（出参为视图，不暴露实体内部字段；应用数量为实时统计）
 func (s *StoreService) ListRepos(query *storedata.RepoQueryRequest) ([]*storedata.RepoView, int64, error) {
 	query.Normalize()
 	rows, total, err := storereporepo.New().List(query)
 	if err != nil {
 		return nil, 0, err
 	}
-	return storedata.NewRepoViews(rows), total, nil
+	views := storedata.NewRepoViews(rows)
+	s.fillRepoAppCounts(views)
+	return views, total, nil
+}
+
+// fillRepoAppCounts 以 store_app 实时统计覆盖同步快照：
+// 仓库 KEY 改名清理应用、同步失败期间的应用增删都会让快照漂移。
+// 统计失败时保留快照兜底（仅记日志，不影响列表）。
+func (s *StoreService) fillRepoAppCounts(views []*storedata.RepoView) {
+	keys := make([]string, 0, len(views))
+	for _, v := range views {
+		keys = append(keys, v.Key)
+	}
+	counts, err := storeapprepo.New().CountByRepoKeys(keys)
+	if err != nil {
+		logger.Warn(`统计仓库应用数量失败，列表回退同步快照`, zap.Error(err))
+		return
+	}
+	for _, v := range views {
+		v.AppCount = uint(counts[v.Key])
+	}
 }
 
 // CreateRepo 新增仓库源并立即同步其内容
