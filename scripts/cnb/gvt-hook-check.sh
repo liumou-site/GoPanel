@@ -67,6 +67,13 @@
 #    引擎探测复用门禁侧既有的 scripts/cnb/host-engine.sh（cnb_resolve_engine），
 #    不另造一套：探不到引擎时**明确报错**，绝不静默跳过、不产假绿。
 #
+#  ── 前端模块先装依赖（ISSUE #29）────────────────────────────
+#    前端检查项（prettier / oxlint / tsc / vite）都从**模块目录的 node_modules**
+#    取工具，而本流水线是独立平行任务、与 dev-binary 的「前端依赖安装」stage
+#    不共享工作区。故跑 `gvt hook -m frontend/*` 前先 `npm ci`（按 package-lock，
+#    依赖未变时按 .lock-hash 跳过）。不装就会以「格式化检查失败」的形式报错，
+#    看着像代码问题、实则是环境缺依赖。
+#
 #  ── 可覆盖的环境变量 ────────────────────────────────────────
 #    GVT_CHECK_MODE          强制工具链模式：host | docker（缺省自动判定）
 #    GVT_CHECK_DRY_RUN=1     只打印将执行的命令，不真跑（本地排障）
@@ -351,7 +358,7 @@ engines_run() {
 		-e CI=true \
 		-e NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
 		-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
-		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.ustc.edu.cn}" \
+		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-v "$PWD:$PWD" \
 		-v "$GVT_HOOK_CACHE_BASE:$GVT_HOOK_CACHE_BASE" \
 		-w "$PWD/$_dir" \
@@ -430,6 +437,48 @@ fi
 FAIL_MODULES=""
 OK_MODULES=""
 
+# ------------------------------------------------------------
+# 前端模块前置：装依赖（node_modules）
+#
+#  ⚠️ 为什么必须装（ISSUE #29）：
+#    `gvt hook -m frontend/<x>` 的检查项要真实跑 npm 工具（prettier / oxlint /
+#    tsc / vite），它们靠 `npx --no-install` 从**模块目录的 node_modules** 取。
+#    本流水线是独立平行任务，与 dev-binary 的「前端依赖安装」stage **不共享
+#    工作区**，因此这里不装依赖时，prettier 直接「no such package」失败——
+#    表现为 `frontend/management - 格式化检查失败`，看起来像代码没格式化，
+#    实则是环境缺依赖（实测 871ms 即失败，真·格式问题不会这么快）。
+#    注意：即便 `gvt` 只读配置、check_order 里 format 排最后，gvt 仍会跑全部
+#    检查项，缺依赖时第一个需要 node_modules 的项就红，整模块判失败。
+#
+#  装法与 dev 线同源：npm ci（按 package-lock）+ 写 .lock-hash 标记，
+#  依赖未变（哈希一致）时跳过，避免每次 push 重复等几分钟。
+# ------------------------------------------------------------
+prepare_frontend_deps() {
+	_id="$1"
+	_toml="$2"
+	_img="$3"
+	# dir 从模块配置读（与 gvt 口径一致：前端模块的 dir 就是模块目录）
+	_dir="$(sed -n 's/^[[:space:]]*dir[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$_toml" | head -1)"
+	[ -n "$_dir" ] || die "无法从 $_toml 解析 dir（前端依赖安装需要模块目录）"
+	_lock="$_dir/package-lock.json"
+	[ -f "$_lock" ] || die "缺少 $_lock（前端依赖安装需要 package-lock.json）"
+	_lock_hash="$(sha256sum "$_lock" | cut -d' ' -f1)"
+	_mark="$_dir/node_modules/.lock-hash"
+	if [ -d "$_dir/node_modules" ] && [ -f "$_mark" ] \
+		&& [ "$(cat "$_mark" 2>/dev/null)" = "$_lock_hash" ]; then
+		log "前端依赖未变化（package-lock 哈希一致），跳过 npm ci"
+		return 0
+	fi
+	log "---- 安装前端依赖 $_dir（npm ci，$_img）----"
+	_install_cmd="set -e
+$apk_mirror_cmd
+cd '$ROOT_DIR/$_dir'
+npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5
+printf '%s' '$_lock_hash' > node_modules/.lock-hash"
+	engines_run "$_img" "." "$_install_cmd" || die "前端依赖安装失败（$_dir，npm ci）"
+	log "✅ 前端依赖就绪（$_dir/node_modules）"
+}
+
 run_module() {
 	_id="$1"
 	_img="$2"
@@ -458,7 +507,12 @@ cd '$ROOT_DIR'
 for _id in $MODULES; do
 	case "$_id" in
 	backend) run_module "$_id" "$GOLANG_IMAGE" ;;
-	frontend/*) run_module "$_id" "$NODE_IMAGE" ;;
+	frontend/*)
+		# 前端模块先装依赖：gvt 的 prettier/oxlint/tsc 都靠模块内 node_modules，
+		# 不装必红且报错像「代码没格式化」（见 prepare_frontend_deps 注释）。
+		prepare_frontend_deps "$_id" "$FRONTEND_TOML" "$NODE_IMAGE"
+		run_module "$_id" "$NODE_IMAGE"
+		;;
 	*) die "未知模块类型：$_id（预期 backend 或 frontend/*，见 .gvt/hook/ 目录结构）" ;;
 	esac
 done

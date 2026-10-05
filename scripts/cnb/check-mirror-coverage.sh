@@ -128,7 +128,7 @@ scan_file() { # scan_file <文件>
 fix_hint() { # fix_hint <类型>
 	case "$1" in
 	APK) echo '     修复：本 stage 内、任何 apk add/update 之前加
-       ARG ALPINE_MIRROR=mirrors.ustc.edu.cn
+       ARG ALPINE_MIRROR=mirrors.tuna.tsinghua.edu.cn
        RUN if [ -n "${ALPINE_MIRROR}" ]; then sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi' ;;
 	NPM) echo '     修复：本 stage 内声明 ARG NPM_REGISTRY=https://registry.npmmirror.com
        并 ENV npm_config_registry=${NPM_REGISTRY}（必须在 npm ci 之前）' ;;
