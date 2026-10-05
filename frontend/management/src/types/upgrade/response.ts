@@ -92,8 +92,16 @@ export interface UpgradeProgressResult {
 export interface AboutInfo {
   /** 下行数据：产品名 */
   name: string;
-  /** 下行数据：版本号 */
+  /** 下行数据：版本号（开发版恒定 dev；正式版为发布标签） */
   version: string;
+  /** 下行数据：版本类型标识（dev=开发版 / stable=正式版） */
+  channel: string;
+  /** 下行数据：版本类型中文标签（开发版 / 稳定版） */
+  channel_label: string;
+  /** 下行数据：构建提交哈希（未注入为空） */
+  commit: string;
+  /** 下行数据：构建日期（未注入为空） */
+  build_date: string;
   /** 下行数据：包名 */
   package: string;
   /** 下行数据：Go 版本 */

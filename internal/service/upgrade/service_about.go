@@ -12,9 +12,20 @@ import (
 func (s *Service) About() upgradedata.AboutInfo {
 	s.init()
 	cfg := s.cfg
+	// 版本类型与版本号分离展示：开发版的版本号恒定为 dev。
+	// 构建线注入的可能是分支名（仅作内部标识）；开发通道比较新旧靠构建日期，
+	// 版本号不参与比较，展示层收敛为固定值避免误导。
+	version := cfg.Current
+	if cfg.BuildChannel == ChannelDev {
+		version = ChannelDev
+	}
 	return upgradedata.AboutInfo{
 		Name:          `GoPanel`,
-		Version:       cfg.Current,
+		Version:       version,
+		Channel:       cfg.BuildChannel,
+		ChannelLabel:  ChannelLabel(cfg.BuildChannel),
+		Commit:        cfg.BuildCommit,
+		BuildDate:     cfg.BuildDate,
 		Package:       packageName(),
 		GoVersion:     goVersion(),
 		OS:            cfg.GOOS,

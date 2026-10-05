@@ -76,16 +76,22 @@ type RestartResponse struct {
 
 // AboutInfo 「关于」信息。
 type AboutInfo struct {
-	Name          string `json:"name"`           // 名称
-	Version       string `json:"version"`        // 版本
-	Package       string `json:"package"`        // 包
-	GoVersion     string `json:"go_version"`     // Go版本
-	OS            string `json:"os"`             // OS
-	Arch          string `json:"arch"`           // Arch
-	Author        string `json:"author"`         // 作者
-	RepoURL       string `json:"repo_url"`       // 仓库URL
-	ReleaseURL    string `json:"release_url"`    // 发布URL
-	UpgradeMethod string `json:"upgrade_method"` // binary / manual（部署形态为二进制宿主机安装）
+	Name    string `json:"name"`    // 名称
+	Version string `json:"version"` // 版本号（开发版恒定 dev；正式版为发布标签）
+	// Channel 版本类型（构建期注入的更新通道）：dev（开发版）/ stable（正式版）
+	Channel      string `json:"channel"`
+	ChannelLabel string `json:"channel_label"` // 版本类型中文标签（开发版 / 稳定版）
+	Commit       string `json:"commit"`        // 构建提交哈希（未注入为空）
+	BuildDate    string `json:"build_date"`    // 构建日期（未注入为空）
+	Package      string `json:"package"`       // 包
+	GoVersion    string `json:"go_version"`    // Go版本
+	OS           string `json:"os"`            // OS
+	Arch         string `json:"arch"`          // Arch
+	Author       string `json:"author"`        // 作者
+	RepoURL      string `json:"repo_url"`      // 仓库URL
+	ReleaseURL   string `json:"release_url"`   // 发布URL
+	// UpgradeMethod binary / manual（部署形态为二进制宿主机安装）
+	UpgradeMethod string `json:"upgrade_method"` // 更新方式
 	TargetPath    string `json:"target_path"`    // 二进制模式下的程序路径
 	Restartable   bool   `json:"restartable"`    // 是否会「替换二进制 + 自动重启」
 }

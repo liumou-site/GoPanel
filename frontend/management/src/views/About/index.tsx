@@ -1,11 +1,17 @@
-/** 关于系统：展示项目信息（版本 / 构建环境 / 发行信息） */
+/** 关于系统：展示项目信息（版本类型 / 版本号 / 构建环境 / 发行信息） */
 import { useEffect, useState } from "react";
-import { Alert, Card, Descriptions, Space, Typography, message } from "antd";
+import { Alert, Card, Descriptions, Space, Tag, Typography, message } from "antd";
 import { GithubOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import { getAboutInfo } from "@/api/upgrade";
 import type { AboutInfo } from "@/types/upgrade/response";
 import { reportError } from "@/utils/error";
+
+/** 版本类型中文标签（后端 channel_label 缺省时兜底） */
+const channelLabel = (info: AboutInfo): string => {
+  if (info.channel_label) return info.channel_label;
+  return info.channel === "dev" ? "开发版" : "正式版";
+};
 
 export default function ManagerAbout() {
   const [info, setInfo] = useState<AboutInfo | null>(null);
@@ -30,9 +36,47 @@ export default function ManagerAbout() {
   const methodLabel = (m?: string) =>
     ({ binary: "二进制替换", manual: "手动升级" })[m || ""] || "--";
 
+  /** 版本号展示：正式版补 v 前缀（发布标签不带 v 时），开发版恒定 dev */
+  const versionText = (info: AboutInfo): string => {
+    if (!info.version) return "--";
+    if (info.version === "dev" || info.version.startsWith("v")) {
+      return info.version;
+    }
+    return `v${info.version}`;
+  };
+
   const items = info
     ? [
-        { key: "version", label: "版本", children: info.version || "--" },
+        {
+          key: "channel",
+          label: "版本类型",
+          children: (
+            <Tag color={info.channel === "dev" ? "orange" : "green"}>
+              {channelLabel(info)}
+            </Tag>
+          ),
+        },
+        {
+          key: "version",
+          label: "版本号",
+          children: versionText(info),
+        },
+        {
+          key: "commit",
+          label: "构建提交",
+          children: info.commit ? (
+            <Typography.Text copyable={{ text: info.commit }}>
+              {info.commit.slice(0, 8)}
+            </Typography.Text>
+          ) : (
+            "--"
+          ),
+        },
+        {
+          key: "build_date",
+          label: "构建时间",
+          children: info.build_date || "--",
+        },
         { key: "package", label: "发行包", children: info.package || "--" },
         { key: "go", label: "Go 版本", children: info.go_version || "--" },
         {
@@ -68,7 +112,7 @@ export default function ManagerAbout() {
                 type="info"
                 showIcon
                 icon={<InfoCircleOutlined />}
-                message={`当前版本 v${info.version || "--"}`}
+                message={`当前版本：${channelLabel(info)} ${versionText(info)}`}
                 description={
                   info.restartable
                     ? "面板支持在线升级，可在「软件升级」中检查并应用新版本。"
