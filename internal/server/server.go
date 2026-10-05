@@ -216,7 +216,11 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	storehandler.New(storeSvc.StoreSvc).Register(authed.Group(`/store`))
 	firewallhandler.New(firewallsvc.FirewallSvc).Register(authed.Group(`/firewall`))
 	porthandler.New(portsvc.PortSvc).Register(authed.Group(`/port`))
-	sysinfohandler.New(sysinfosvc.SysInfoSvc).Register(authed.Group(`/system`))
+	// 宿主机运行信息（含实时指标 WebSocket 流：浏览器 WS 无法携带 Authorization 头，
+	// 由一次性票据鉴权；WS 路由仍置于 EntranceGuard 之后维持安全入口约束）
+	sysinfoH := sysinfohandler.New(sysinfosvc.SysInfoSvc)
+	sysinfoH.Register(authed.Group(`/system`))
+	sysinfoH.RegisterPublic(api.Group(`/system`))
 	// 全量数据导出/导入（data/ + config/config.toml 打包 ZIP，跨机迁移/恢复）
 	backuphandler.New().Register(authed.Group(`/backup`))
 	upgradehandler.New(upgradesvc.UpgradeSvc).Register(authed.Group(`/upgrade`))

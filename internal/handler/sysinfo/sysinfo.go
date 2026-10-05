@@ -29,6 +29,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`metrics`, h.Metrics)
 	g.GET(`overview`, h.Overview)
 	g.GET(`ports`, h.Ports)
+	// 实时指标流票据：登录态签发，前端凭票据连接免登录的 metrics_stream
+	g.POST(`metrics_ticket`, h.MetricsTicket)
 }
 
 // Environment 运行环境信息。
