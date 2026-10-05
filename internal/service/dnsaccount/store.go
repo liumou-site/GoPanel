@@ -20,8 +20,11 @@ func normalizeInput(in *Input) {
 	in.Remark = strings.TrimSpace(in.Remark)
 	in.CertProvider = strings.ToLower(strings.TrimSpace(in.CertProvider))
 	in.CertEndpoint = strings.TrimSpace(in.CertEndpoint)
-	if !dnsaccountdata.ValidCertProvider(in.CertProvider) {
-		in.CertProvider = dnsaccountdata.CertProviderACME
+	// 证书渠道按厂商收敛：没填就按厂商给默认值（有自有证书服务的厂商默认走自家接口）；
+	// 填了但不属于该厂商可选集合的，一律落回通用通道，避免出现
+	// 「阿里云账号绑着腾讯云证书渠道」这种注定签不出来的组合。
+	if in.CertProvider == `` || !dnsaccountdata.CertChannelAllowed(in.Provider, in.CertProvider) {
+		in.CertProvider = dnsaccountdata.DefaultCertChannel(in.Provider)
 	}
 	if in.Enabled != `on` && in.Enabled != `off` {
 		in.Enabled = `on`

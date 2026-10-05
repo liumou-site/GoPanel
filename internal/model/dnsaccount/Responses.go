@@ -14,6 +14,10 @@ type ProviderView struct {
 	TokenHint     string `json:"token_hint"`      // Token提示
 	RegionHint    string `json:"region_hint"`     // 地域提示
 	DocsURL       string `json:"docs_url"`        // 官方接入说明页（如何获取凭据），空表示无
+	// CertChannels 该厂商可绑定的证书渠道（自有证书服务在前，ACME 兜底）
+	CertChannels []string `json:"cert_channels"` // 可绑定的证书渠道
+	// DefaultCertChannel 默认证书渠道：有自有证书服务的厂商默认走自家接口
+	DefaultCertChannel string `json:"default_cert_channel"` // 默认证书渠道
 }
 
 // ProvidersResult DNS 服务商列表响应（GET /dnsaccount/providers）。

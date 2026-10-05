@@ -34,12 +34,14 @@ export default function CertificateForm({
   const [cas, setCas] = useState<ACMECAItem[]>([]);
   const [accounts, setAccounts] = useState<DNSAccountItem[]>([]);
   const [ca, setCa] = useState<string>("letsencrypt");
+  const [accountUuid, setAccountUuid] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
     const initialSource = record?.source || "internal";
     setSource(initialSource);
     setCa(record?.ca || "letsencrypt");
+    setAccountUuid(record?.dns_account_uuid || undefined);
     form.setFieldsValue({
       name: record?.name || "",
       domains: record?.domains || [],
@@ -62,6 +64,28 @@ export default function CertificateForm({
       .then((res) => setAccounts(res.list || []))
       .catch(() => setAccounts([]));
   }, []);
+
+  /**
+   * 账号变更时把 CA 收敛到合法候选：
+   * 官方 CA 始终可用；云厂商通道只在该账号属于对应厂商时保留，
+   * 当前选中的 CA 变成非法就自动切到该账号的默认渠道。
+   */
+  const handleAccountChange = (uuid: string) => {
+    setAccountUuid(uuid);
+    const account = accounts.find((a) => a.uuid === uuid);
+    if (!account) return;
+    const legal = cas.filter(
+      (c) => !c.provider || c.provider === account.cert_provider,
+    );
+    if (!legal.some((c) => c.value === ca)) {
+      const next = legal[0];
+      if (next) {
+        setCa(next.value);
+        form.setFieldValue("ca", next.value);
+        form.setFieldValue("ca_endpoint", "");
+      }
+    }
+  };
 
   const handleOk = async () => {
     const values = await form.validateFields();
@@ -162,7 +186,9 @@ export default function CertificateForm({
             cas={cas}
             accounts={accounts}
             ca={ca}
+            accountUuid={accountUuid}
             onCAChange={setCa}
+            onAccountChange={handleAccountChange}
           />
         )}
 

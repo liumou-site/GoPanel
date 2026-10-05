@@ -99,6 +99,10 @@ export interface DNSProviderItem {
   region_hint: string;
   /** 下行数据：官方接入说明页（如何获取凭据），空表示无 */
   docs_url: string;
+  /** 下行数据：该厂商可绑定的证书渠道（自有证书服务在前，ACME 兜底） */
+  cert_channels: string[];
+  /** 下行数据：默认证书渠道（有自有证书服务的厂商默认走自家接口） */
+  default_cert_channel: string;
 }
 
 /** 下行数据：单个账号连接检测结果 */

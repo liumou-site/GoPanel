@@ -110,15 +110,24 @@ func (h *Handler) CADownload(c *gin.Context) {
 	c.Data(200, `application/x-pem-file`, pem)
 }
 
-// CAs 支持的 ACME CA 列表。
+// CAs 支持的 CA（签发通道）列表。
 //
-// @Summary 私有 CA 列表
-// @Description 返回面板内所有私有 CA
+// provider 参数用于按厂商过滤：选阿里云账号时只回阿里云自有证书服务 + 官方 CA，
+// 别家云厂商的通道不会出现在候选里 —— 从源头杜绝「选 A 家接口、用 B 家凭据」。
+//
+// @Summary CA 列表（可按厂商过滤）
+// @Description 返回可选的证书签发通道；provider 非空时只返回该厂商自有证书服务与官方 CA
 // @Tags certificate
 // @Produce json
+// @Param provider query string false "DNS 账号厂商（alidns/dnspod/cloudflare/huaweicloud/namesilo）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /certificate/cas [get]
 func (h *Handler) CAs(c *gin.Context) {
+	if provider := strings.TrimSpace(c.Query(`provider`)); provider != `` {
+		list := certificatedata.CAsForProvider(provider)
+		response.OK(c, certificatedata.CAListResult{List: list, Total: len(list)})
+		return
+	}
 	response.OK(c, certificatedata.CAListResult{List: certificatedata.CAs, Total: len(certificatedata.CAs)})
 }
 

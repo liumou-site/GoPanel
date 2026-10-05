@@ -74,6 +74,11 @@ export default function DNSAccountForm({
   }, [open, record, providers, form]);
 
   const current = providers.find((p) => p.value === provider);
+  // 证书渠道随厂商收敛：别家云厂商的通道不出现（后端也会再挡一次）
+  const channelValues = current?.cert_channels || [];
+  const certChannels = certProviders.filter(
+    (p) => channelValues.length === 0 || channelValues.includes(p.value),
+  );
 
   const handleOk = async () => {
     const values = await form.validateFields();
@@ -167,7 +172,15 @@ export default function DNSAccountForm({
                 value: p.value,
                 label: p.label,
               }))}
-              onChange={(v) => setProvider(v)}
+              onChange={(v) => {
+                setProvider(v);
+                // 换厂商就把证书渠道落到该厂商的默认值，避免留下非法组合
+                const next = providers.find((p) => p.value === v);
+                const fallback = next?.default_cert_channel || "acme";
+                setCertProvider(fallback);
+                form.setFieldValue("cert_provider", fallback);
+                form.setFieldValue("cert_endpoint", "");
+              }}
             />
           </Form.Item>
         </div>
@@ -228,17 +241,17 @@ export default function DNSAccountForm({
           </Form.Item>
         )}
 
-        {certProviders.length > 0 && (
+        {certChannels.length > 0 && (
           <>
             <Form.Item
-              label="证书平台"
+              label="证书签发渠道"
               name="cert_provider"
-              tooltip="该账号用于证书自动签发时的渠道：默认走标准 ACME 协议，也可指定云厂商证书服务"
+              tooltip="该账号用于证书签发时走的通道：云厂商自有接口由厂商完成校验与签发，网络更稳；ACME 标准协议则按证书上的 CA 目录签发"
             >
               <Select
                 value={certProvider}
                 onChange={(v) => setCertProvider(v)}
-                options={certProviders.map((p) => ({
+                options={certChannels.map((p) => ({
                   value: p.value,
                   label: p.label,
                 }))}
@@ -252,6 +265,14 @@ export default function DNSAccountForm({
               >
                 <Input placeholder="https://your-acme-gateway/directory" />
               </Form.Item>
+            )}
+            {certProvider !== "acme" && certProvider !== "custom_acme" && (
+              <Alert
+                type="success"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message="该账号将走厂商自有证书接口：由厂商后端完成域名校验与签发，不经公网 CA，国内网络下申请异常概率大幅降低"
+              />
             )}
           </>
         )}
