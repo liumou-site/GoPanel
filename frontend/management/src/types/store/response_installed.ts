@@ -73,3 +73,23 @@ export interface StoreInstalledDetail {
   /** 应用描述文件在仓库中的地址（认不出时为空串） */
   repo_raw_url: string;
 }
+
+/** 卸载动作预览 / 执行结果（关联资源清单仅预览时返回，供卸载对话框展示） */
+export interface StoreUninstallResult {
+  logs: string;
+  /** 直挂应用上游的关联网站名 */
+  sites?: string[];
+  /** app_ident 匹配的关联上游名 */
+  upstreams?: string[];
+  /** app_ident 匹配的关联后端节点名 */
+  nodes?: string[];
+}
+
+/** 卸载清理选项（级联依赖方向：网站 → 上游 → 后端节点） */
+export interface StoreUninstallOptions {
+  deleteVolumes?: boolean;
+  removeDir?: boolean;
+  cleanupSites?: boolean;
+  cleanupUpstreams?: boolean;
+  cleanupNodes?: boolean;
+}

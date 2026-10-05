@@ -1,0 +1,195 @@
+/** 卸载确认对话框：预览动作 + 级联勾选关联资源（网站 → 上游 → 后端节点） */
+import { useEffect, useState } from "react";
+import { Checkbox, Modal, Spin, Typography, message } from "antd";
+import { uninstallStoreApp } from "@/api/store";
+import type { StoreInstalledItem } from "@/types/store/response";
+import { reportError } from "@/utils/error";
+
+interface UninstallModalProps {
+  open: boolean;
+  record: StoreInstalledItem | null;
+  onClose: () => void;
+  /** 卸载成功后回调（刷新列表与统计） */
+  onSuccess: () => void;
+}
+
+/** 关联资源名清单（预览接口返回；空清单表示无关联，对应勾选框禁用） */
+interface RelatedNames {
+  sites: string[];
+  upstreams: string[];
+  nodes: string[];
+}
+
+const EMPTY_RELATED: RelatedNames = { sites: [], upstreams: [], nodes: [] };
+
+export default function UninstallModal({
+  open,
+  record,
+  onClose,
+  onSuccess,
+}: UninstallModalProps) {
+  const [loading, setLoading] = useState(false);
+  const [preview, setPreview] = useState("");
+  const [related, setRelated] = useState<RelatedNames>(EMPTY_RELATED);
+  const [deleteVolumes, setDeleteVolumes] = useState(false);
+  const [removeDir, setRemoveDir] = useState(false);
+  const [cleanupSites, setCleanupSites] = useState(false);
+  const [cleanupUpstreams, setCleanupUpstreams] = useState(false);
+  const [cleanupNodes, setCleanupNodes] = useState(false);
+
+  // 打开时拉取动作预览与关联资源清单（execute=0 无副作用），并重置勾选
+  useEffect(() => {
+    if (!open || !record) {
+      return;
+    }
+    setPreview("");
+    setRelated(EMPTY_RELATED);
+    setDeleteVolumes(false);
+    setRemoveDir(false);
+    setCleanupSites(false);
+    setCleanupUpstreams(false);
+    setCleanupNodes(false);
+    setLoading(true);
+    uninstallStoreApp(record.id, false)
+      .then((res) => {
+        setPreview(res.logs);
+        setRelated({
+          sites: res.sites || [],
+          upstreams: res.upstreams || [],
+          nodes: res.nodes || [],
+        });
+      })
+      .catch((err) => message.error(reportError(err, "读取卸载预览失败")))
+      .finally(() => setLoading(false));
+  }, [open, record]);
+
+  const handleOk = async () => {
+    if (!record) {
+      return;
+    }
+    setLoading(true);
+    try {
+      await uninstallStoreApp(record.id, true, {
+        deleteVolumes,
+        removeDir,
+        cleanupSites,
+        cleanupUpstreams,
+        cleanupNodes,
+      });
+      message.success("卸载完成");
+      onClose();
+      onSuccess();
+    } catch (err) {
+      message.error(reportError(err, "卸载失败"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 级联可用性：勾了网站才能勾上游，勾了上游才能勾后端节点（与清理顺序一致）
+  const hasSites = related.sites.length > 0;
+  const hasUpstreams = related.upstreams.length > 0;
+  const hasNodes = related.nodes.length > 0;
+  const sitesReady = cleanupSites && hasSites;
+
+  /** 关联资源名清单（勾选后展开，次要文字随主题切换） */
+  const renderNames = (names: string[]) =>
+    names.length > 0 ? (
+      <Typography.Text
+        type="secondary"
+        style={{ fontSize: 12, marginLeft: 24, display: "block" }}
+      >
+        {names.join("、")}
+      </Typography.Text>
+    ) : null;
+
+  return (
+    <Modal
+      title={`卸载「${record?.app_name || record?.ident || ""}」`}
+      open={open}
+      onCancel={onClose}
+      onOk={handleOk}
+      okText="确认卸载"
+      cancelText="取消"
+      okButtonProps={{ danger: true }}
+      confirmLoading={loading}
+      destroyOnHidden
+      width={520}
+    >
+      <Spin spinning={loading}>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          面板将停止并删除该应用的容器（docker compose
+          down），安装记录一并删除；数据卷与应用目录默认保留。
+        </Typography.Paragraph>
+        {preview && (
+          <pre
+            style={{
+              whiteSpace: "pre-wrap",
+              margin: 0,
+              marginBottom: 12,
+              padding: 12,
+              maxHeight: 180,
+              overflow: "auto",
+              fontSize: 12,
+              borderRadius: 8,
+              // 动作预览使用玻璃表面色，随主题明暗切换（不硬编码色值）
+              background: "var(--glass-bg-strong)",
+            }}
+          >
+            {preview}
+          </pre>
+        )}
+        <div style={{ display: "grid", gap: 8 }}>
+          <Checkbox
+            checked={deleteVolumes}
+            onChange={(e) => setDeleteVolumes(e.target.checked)}
+          >
+            同时删除 compose 声明的数据卷
+          </Checkbox>
+          <Checkbox
+            checked={removeDir}
+            onChange={(e) => setRemoveDir(e.target.checked)}
+          >
+            同时删除应用目录（含编排文件与数据，不可恢复）
+          </Checkbox>
+          <Checkbox
+            checked={cleanupSites}
+            disabled={!hasSites}
+            onChange={(e) => {
+              setCleanupSites(e.target.checked);
+              if (!e.target.checked) {
+                setCleanupUpstreams(false);
+              }
+            }}
+          >
+            删除关联网站（{hasSites ? `${related.sites.length} 个` : "无关联"}）
+          </Checkbox>
+          {cleanupSites && renderNames(related.sites)}
+          <Checkbox
+            checked={cleanupUpstreams}
+            disabled={!sitesReady || !hasUpstreams}
+            onChange={(e) => {
+              setCleanupUpstreams(e.target.checked);
+              if (!e.target.checked) {
+                setCleanupNodes(false);
+              }
+            }}
+          >
+            删除关联上游（
+            {hasUpstreams ? `${related.upstreams.length} 个` : "无关联"}）
+          </Checkbox>
+          {cleanupUpstreams && renderNames(related.upstreams)}
+          <Checkbox
+            checked={cleanupNodes}
+            disabled={!cleanupUpstreams || !hasNodes}
+            onChange={(e) => setCleanupNodes(e.target.checked)}
+          >
+            删除关联后端节点（
+            {hasNodes ? `${related.nodes.length} 个` : "无关联"}）
+          </Checkbox>
+          {cleanupNodes && renderNames(related.nodes)}
+        </div>
+      </Spin>
+    </Modal>
+  );
+}

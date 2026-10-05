@@ -36,43 +36,44 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 }
 
 // UninstallStore 卸载应用：由面板原生执行 docker compose down（停止并删除容器，
-// 不执行应用脚本——规范已禁止脚本）。deleteVolumes 为 true 时追加 -v，
+// 不执行应用脚本——规范已禁止脚本）。DeleteVolumes 为 true 时追加 -v，
 // 一并删除 compose 声明的数据卷；默认保留数据卷（重装可还原）。
-// removeDir 为 true 时卸载成功后删除应用安装目录（含编排文件与数据，
+// RemoveDir 为 true 时卸载成功后删除应用安装目录（含编排文件与数据，
 // 目录必须位于面板工作目录内，服务端强制校验）；默认保留目录。
+// 级联清理（均默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 节点）：
+// CleanupSites 删除关联网站、CleanupUpstreams 删除关联上游（仍绑未删网站的
+// 自动保留）、CleanupNodes 删除关联后端节点（仍被上游占用的自动保留）。
 // 卸载成功后删除安装记录（已卸载的应用不再出现在已安装列表，重装会重新建档）；
 // 失败时记录状态置为 failed，留在列表里供重试或手工删除记录。
-// execute 为 false 时只返回将执行的动作预览。
-func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes, removeDir bool) (string, error) {
-	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
+// Execute 为 false 时只返回动作预览与关联资源清单（供卸载对话框展示）。
+func (s *StoreService) UninstallStore(p *storedata.UninstallParams) (*StoreUninstallResult, error) {
+	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &p.ID})
 	if err != nil {
-		return ``, err
+		return nil, err
 	}
 	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
 	if _, err := os.Stat(composePath); err != nil {
-		return ``, berrors.ErrInvalidInput
+		return nil, berrors.ErrInvalidInput
 	}
-	if !execute {
-		preview := fmt.Sprintf(`面板将执行：docker compose -f compose.yaml down（停止并删除容器`)
-		if deleteVolumes {
-			preview += `，并删除 compose 声明的数据卷）`
-		} else {
-			preview += `，数据卷保留）`
-		}
-		if removeDir {
-			preview += `，并删除应用安装目录（含数据，不可恢复）`
-		}
-		return preview, nil
+	rel := gatherStoreUninstallRelated(installed.Ident)
+	res := &StoreUninstallResult{
+		Sites:     rel.siteNames(),
+		Upstreams: rel.upstreamNames(),
+		Nodes:     rel.nodeNames(),
+	}
+	if !p.Execute {
+		res.Logs = previewStoreUninstall(p, rel)
+		return res, nil
 	}
 	args := []string{`down`}
-	if deleteVolumes {
+	if p.DeleteVolumes {
 		args = append(args, `-v`)
 	}
 	logs, err := runStoreCompose(storeComposeTimeout, installed.WorkDir, args...)
 	if err != nil {
 		logs = joinStoreLogs(logs)
-		if statusErr := storeinstalledrepo.New().UpdateStatus(id, `failed`, logs); statusErr != nil {
-			logger.Warn(`写入卸载失败状态失败`, zap.Uint(`id`, id), zap.String(`ident`, installed.Ident), zap.Error(statusErr))
+		if statusErr := storeinstalledrepo.New().UpdateStatus(p.ID, `failed`, logs); statusErr != nil {
+			logger.Warn(`写入卸载失败状态失败`, zap.Uint(`id`, p.ID), zap.String(`ident`, installed.Ident), zap.Error(statusErr))
 		}
 		logger.Error(`卸载商店应用失败`,
 			zap.String(`ident`, installed.Ident),
@@ -80,9 +81,12 @@ func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes, removeDir
 			zap.String(`output`, truncateStoreOutput(logs)),
 			zap.Error(err),
 		)
-		return logs, composeErrWithOutput(err, logs)
+		res.Logs = logs
+		return res, composeErrWithOutput(err, logs)
 	}
-	if removeDir {
+	// 级联清理关联网站 / 上游 / 后端节点（按依赖顺序，单项失败不阻断）
+	logs = joinStoreLogs(append([]string{logs}, cleanupStoreRelated(installed.Ident, p, rel)...)...)
+	if p.RemoveDir {
 		// 应用目录删除：目录必须位于面板工作目录内（服务端强制校验），
 		// 删除失败仅记日志——容器已清理、安装记录已删除，目录可手工清理
 		if !util.WithinPanelWorkDir(installed.WorkDir) {
@@ -97,16 +101,17 @@ func (s *StoreService) UninstallStore(id uint, execute, deleteVolumes, removeDir
 			logs = joinStoreLogs(logs, fmt.Sprintf(`已删除应用目录 %s`, installed.WorkDir))
 		}
 	}
-	if err := storeinstalledrepo.New().Delete(id); err != nil {
+	if err := storeinstalledrepo.New().Delete(p.ID); err != nil {
 		logger.Warn(`卸载成功但删除安装记录失败`,
-			zap.Uint(`id`, id), zap.String(`ident`, installed.Ident), zap.Error(err))
+			zap.Uint(`id`, p.ID), zap.String(`ident`, installed.Ident), zap.Error(err))
 	}
 	logger.Info(`卸载商店应用成功`,
 		zap.String(`ident`, installed.Ident),
 		zap.String(`work_dir`, installed.WorkDir),
 		zap.String(`output`, truncateStoreOutput(logs)),
 	)
-	return logs, nil
+	res.Logs = logs
+	return res, nil
 }
 
 // RemoveInstalled 删除安装记录（不清理磁盘文件）

@@ -18,6 +18,8 @@ import type {
   StorePlanResult,
   StoreRepoListResult,
   StoreRepoTagsResult,
+  StoreUninstallOptions,
+  StoreUninstallResult,
 } from "@/types/store/response";
 
 export function getStoreOverview() {
@@ -236,16 +238,18 @@ export function getStoreInstalledDetail(id: number) {
 export function uninstallStoreApp(
   id: number,
   execute: boolean,
-  deleteVolumes = false,
-  removeDir = false,
+  opts: StoreUninstallOptions = {},
 ) {
-  return request<{ logs: string }>({
+  return request<StoreUninstallResult>({
     url: `/store/installed/${id}/uninstall`,
     method: "POST",
     params: {
       execute: execute ? 1 : 0,
-      delete_volumes: deleteVolumes ? 1 : 0,
-      remove_dir: removeDir ? 1 : 0,
+      delete_volumes: opts.deleteVolumes ? 1 : 0,
+      remove_dir: opts.removeDir ? 1 : 0,
+      cleanup_sites: opts.cleanupSites ? 1 : 0,
+      cleanup_upstreams: opts.cleanupUpstreams ? 1 : 0,
+      cleanup_nodes: opts.cleanupNodes ? 1 : 0,
     },
   });
 }

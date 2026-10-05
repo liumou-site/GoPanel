@@ -12,6 +12,10 @@ type StoreSyncResult struct {
 // StoreUninstallResult 卸载应用的返回数据
 type StoreUninstallResult struct {
 	Logs string `json:"logs"` // 卸载执行输出（docker compose down 输出或动作预览）
+	// 关联资源名称清单（仅预览时返回，供卸载对话框展示级联勾选项与数量）
+	Sites     []string `json:"sites,omitempty"`     // 直挂应用上游的关联网站
+	Upstreams []string `json:"upstreams,omitempty"` // app_ident 匹配的关联上游
+	Nodes     []string `json:"nodes,omitempty"`     // app_ident 匹配的关联后端节点
 }
 
 // StoreLogsResult 应用日志的返回数据

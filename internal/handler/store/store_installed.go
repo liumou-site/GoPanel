@@ -135,12 +135,19 @@ func (h *Handler) InstalledPower(c *gin.Context) {
 // @Summary 卸载应用
 // @Description 按 ID 卸载已安装应用：面板原生执行 docker compose down（停止并删除容器）。
 // @Description 勾选 delete_volumes 时追加 -v 删除 compose 声明的数据卷，默认保留。
+// @Description 级联清理（默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 后端节点）：
+// @Description cleanup_sites 删除关联网站、cleanup_upstreams 删除关联上游
+// @Description （仍绑未删网站的自动保留）、cleanup_nodes 删除关联后端节点
+// @Description （仍被上游占用的自动保留）。execute=0 时返回动作预览与关联资源清单。
 // @Tags store
 // @Produce json
 // @Param id path int true "安装ID"
-// @Param execute query int false "1=真正执行卸载，0=仅返回动作预览"
+// @Param execute query int false "1=真正执行卸载，0=仅返回动作预览与关联资源清单"
 // @Param delete_volumes query int false "1=同时删除 compose 声明的数据卷，0=保留（默认）"
 // @Param remove_dir query int false "1=卸载后删除应用安装目录（含数据，目录须在面板工作目录内，默认 0）"
+// @Param cleanup_sites query int false "1=级联删除关联网站（默认 0）"
+// @Param cleanup_upstreams query int false "1=级联删除关联上游（默认 0）"
+// @Param cleanup_nodes query int false "1=级联删除关联后端节点（默认 0）"
 // @Success 200 {object} response.Body{data=storesvc.StoreUninstallResult} "操作成功"
 // @Router /store/installed/{id}/uninstall [post]
 func (h *Handler) InstalledUninstall(c *gin.Context) {
@@ -148,10 +155,16 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 	if !ok {
 		return
 	}
-	execute := atoi(c, "execute") == 1
-	deleteVolumes := atoi(c, "delete_volumes") == 1
-	removeDir := atoi(c, "remove_dir") == 1
-	logs, err := h.svc.UninstallStore(id, execute, deleteVolumes, removeDir)
+	p := &storedata.UninstallParams{
+		ID:               uint(id),
+		Execute:          atoi(c, "execute") == 1,
+		DeleteVolumes:    atoi(c, "delete_volumes") == 1,
+		RemoveDir:        atoi(c, "remove_dir") == 1,
+		CleanupSites:     atoi(c, "cleanup_sites") == 1,
+		CleanupUpstreams: atoi(c, "cleanup_upstreams") == 1,
+		CleanupNodes:     atoi(c, "cleanup_nodes") == 1,
+	}
+	res, err := h.svc.UninstallStore(p)
 	if err != nil {
 		switch {
 		case errors.Is(err, berrors.ErrInvalidInput):
@@ -163,7 +176,7 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 		}
 		return
 	}
-	response.OK(c, storesvc.StoreUninstallResult{Logs: logs})
+	response.OK(c, res)
 }
 
 // InstalledDelete 删除安装记录。

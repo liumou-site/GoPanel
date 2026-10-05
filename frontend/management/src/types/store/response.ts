@@ -251,4 +251,6 @@ export type {
   StoreInstalledItem,
   StoreInstalledListResult,
   StoreInstalledDetail,
+  StoreUninstallResult,
+  StoreUninstallOptions,
 } from "./response_installed";
