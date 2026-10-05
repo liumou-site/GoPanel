@@ -34,6 +34,35 @@ type SystemInfo struct {
 	BuildCacheSize int64 `json:"build_cache_size"` // 构建缓存磁盘占用
 }
 
+// ResourceCounts Docker 资源计数（首页统计用）。
+type ResourceCounts struct {
+	Containers        int // 容器总数
+	ContainersRunning int // 运行中容器数
+	Images            int // 镜像数量
+}
+
+// Counts 查询容器 / 镜像资源计数：仅一次引擎 Info 调用直出计数，
+// 不触发 system df 磁盘扫描（首页每次加载都会取，保持轻量）。
+func (s *Service) Counts() (*ResourceCounts, error) {
+	ctx, cancel := withTimeout(queryTimeout)
+	defer cancel()
+	cli, err := s.Client()
+	if err != nil {
+		return nil, err
+	}
+	engine, err := cli.Info(ctx, client.InfoOptions{})
+	if err != nil {
+		logger.Error(`查询 Docker 资源计数失败`, zap.Error(err))
+		return nil, err
+	}
+	ei := engine.Info
+	return &ResourceCounts{
+		Containers:        ei.Containers,
+		ContainersRunning: ei.ContainersRunning,
+		Images:            ei.Images,
+	}, nil
+}
+
 // Info 查询 Docker 引擎版本、系统架构与资源统计（含磁盘占用）。
 func (s *Service) Info() (*SystemInfo, error) {
 	ctx, cancel := withTimeout(queryTimeout)

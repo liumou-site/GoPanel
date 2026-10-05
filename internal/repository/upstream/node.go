@@ -79,6 +79,17 @@ func (r *NodeRepo) GetByAddressPort(address string, port int) (*upstreamdata.Nod
 	return r.GetBy(&upstreamdata.NodeQueryRequest{Address: &address, Port: &port})
 }
 
+// Count 统计节点数量（query 为空时全量）。
+func (r *NodeRepo) Count(query *upstreamdata.NodeQueryRequest) (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = buildNodeQuery(dbx, query).Count(&total).Error
+	return total, err
+}
+
 // List 分页查询节点（Size<0 不分页）。
 func (r *NodeRepo) List(query *upstreamdata.NodeQueryRequest) ([]*upstreamdata.Node, int64, error) {
 	dbx, err := store.GetDB()

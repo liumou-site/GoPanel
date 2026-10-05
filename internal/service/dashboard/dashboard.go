@@ -1,19 +1,27 @@
 // Package dashboard 首页仪表盘统计服务。
 //
-// 统计面板实际业务资源数量（反向代理、SSL 证书、上游组、主机节点、
-// 堡垒机主机、DNS 账号、已安装应用），供首页统计卡片展示。
+// 统计面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、
+// 主机节点、堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 资源），
+// 供首页统计卡片展示。
 package dashboard
 
 import (
 	dashboarddata "cnb.cool/liumou.site/GoPanel/internal/model/dashboard"
 
 	"cnb.cool/liumou.site/GoPanel/internal/repository/certificate"
+	"cnb.cool/liumou.site/GoPanel/internal/repository/database"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/dnsaccount"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/hostnode"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/sshhost"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
+
+	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+
+	"go.uber.org/zap"
 )
 
 // Service 首页仪表盘统计服务。
@@ -24,7 +32,9 @@ func New() *Service { return &Service{} }
 
 // Summary 统计首页各业务资源数量。
 //
-// 任一资源统计失败即整体返回错误，避免首页展示误导性数据。
+// 数据库资源任一统计失败即整体返回错误，避免首页展示误导性数据；
+// Docker 引擎未安装或不可达时单独降级（Available=false，数值为 0），
+// 不阻断其余统计——Docker 是可选能力，首页不应因它整体报错。
 func (s *Service) Summary() (*dashboarddata.Summary, error) {
 	out := &dashboarddata.Summary{}
 	var err error
@@ -40,6 +50,9 @@ func (s *Service) Summary() (*dashboarddata.Summary, error) {
 	if out.Upstreams, err = upstream.NewUpstream().Count(nil); err != nil {
 		return nil, err
 	}
+	if out.BackendNodes, err = upstream.NewNode().Count(nil); err != nil {
+		return nil, err
+	}
 	if out.HostNodes, err = hostnode.New().Count(nil); err != nil {
 		return nil, err
 	}
@@ -49,8 +62,25 @@ func (s *Service) Summary() (*dashboarddata.Summary, error) {
 	if out.DNSAccounts, err = dnsaccount.New().Count(nil); err != nil {
 		return nil, err
 	}
+	if out.Databases, err = database.New().Count(nil); err != nil {
+		return nil, err
+	}
 	if out.InstalledApps, err = storeinstalled.New().Count(nil); err != nil {
 		return nil, err
 	}
+	s.fillDockerStats(out)
 	return out, nil
+}
+
+// fillDockerStats 补充 Docker 容器 / 镜像统计；引擎不可用时置 Available=false。
+func (s *Service) fillDockerStats(out *dashboarddata.Summary) {
+	counts, err := dockersvc.Svc.Counts()
+	if err != nil {
+		logger.Warn(`查询 Docker 资源统计失败，首页 Docker 数据置零`, zap.Error(err))
+		return
+	}
+	out.DockerAvailable = true
+	out.DockerContainers = int64(counts.Containers)
+	out.DockerRunning = int64(counts.ContainersRunning)
+	out.DockerImages = int64(counts.Images)
 }

@@ -100,6 +100,17 @@ func (r *Repo) List(query *dbmodel.QueryRequest) ([]*dbmodel.Database, int64, er
 	return rows, total, nil
 }
 
+// Count 统计数据库实例数量（query 为空时全量）。
+func (r *Repo) Count(query *dbmodel.QueryRequest) (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = buildDatabaseQuery(dbx, query).Count(&total).Error
+	return total, err
+}
+
 // ListAll 按类型列出全部实例（下拉选项用）。
 func (r *Repo) ListAll(dbType string) ([]*dbmodel.Database, error) {
 	dbx, err := store.GetDB()

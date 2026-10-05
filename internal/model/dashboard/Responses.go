@@ -1,7 +1,8 @@
 // Package dashboard 首页仪表盘统计域。
 //
 // 首页按面板实际业务资源展示统计数据（反向代理、SSL 证书、上游组、
-// 主机节点、堡垒机主机、DNS 账号、已安装应用），替代旧版的用户数/任务数。
+// 后端节点、主机节点、堡垒机主机、DNS 账号、数据库实例、已安装应用、
+// Docker 容器 / 镜像），替代旧版的用户数/任务数。
 package dashboard
 
 // Summary 首页资源统计（对应 GET /dashboard/summary）。
@@ -10,8 +11,16 @@ type Summary struct {
 	Certificates        int64 `json:"certificates"`         // SSL 证书数量
 	ExpiredCertificates int64 `json:"expired_certificates"` // 已过期 SSL 证书数量
 	Upstreams           int64 `json:"upstreams"`            // 上游组数量
+	BackendNodes        int64 `json:"backend_nodes"`        // 后端节点数量（upstream_node）
 	HostNodes           int64 `json:"host_nodes"`           // 主机节点数量
 	SSHHosts            int64 `json:"ssh_hosts"`            // 堡垒机主机数量
 	DNSAccounts         int64 `json:"dns_accounts"`         // DNS 账号数量
+	Databases           int64 `json:"databases"`            // 数据库实例数量（db_database）
 	InstalledApps       int64 `json:"installed_apps"`       // 已安装应用数量
+
+	// Docker 资源（引擎未安装 / 不可达时 Available=false，数值保持 0）
+	DockerAvailable  bool  `json:"docker_available"`  // Docker 引擎是否可用
+	DockerContainers int64 `json:"docker_containers"` // 容器总数
+	DockerRunning    int64 `json:"docker_running"`    // 运行中容器数
+	DockerImages     int64 `json:"docker_images"`     // 镜像数量
 }

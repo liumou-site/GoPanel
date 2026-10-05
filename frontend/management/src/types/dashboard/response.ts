@@ -47,14 +47,26 @@ export interface DashboardSummary {
   expired_certificates: number;
   /** 上游组数量 */
   upstreams: number;
+  /** 后端节点数量（upstream_node） */
+  backend_nodes: number;
   /** 主机节点数量 */
   host_nodes: number;
   /** 堡垒机主机数量 */
   ssh_hosts: number;
   /** DNS 账号数量 */
   dns_accounts: number;
+  /** 数据库实例数量 */
+  databases: number;
   /** 已安装应用数量 */
   installed_apps: number;
+  /** Docker 引擎是否可用（不可用时 Docker 数值为 0） */
+  docker_available: boolean;
+  /** Docker 容器总数 */
+  docker_containers: number;
+  /** Docker 运行中容器数 */
+  docker_running: number;
+  /** Docker 镜像数量 */
+  docker_images: number;
 }
 
 /** 首页聚合数据（资源统计 + 版本/授权信息） */

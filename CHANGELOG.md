@@ -1,5 +1,26 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-06（首页——资源统计补齐：后端节点 / 数据库实例 / Docker 容器与镜像）
+
+1. 需求：首页统计卡片只有反向代理、证书、上游组、主机节点、堡垒机主机、
+   DNS 账号、已安装应用 7 类，面板里实际管理的后端节点（upstream_node）、
+   数据库实例（db_database）、Docker 资源都没有呈现，资源全景缺一块。
+
+2. `GET /dashboard/summary` 补充 4 组统计：后端节点（`backend_nodes`）、
+   数据库实例（`databases`）、Docker 容器（总数 `docker_containers` +
+   运行中 `docker_running`）与 Docker 镜像（`docker_images`）。为此给
+   后端节点与数据库实例两个仓储补了 `Count` 方法（此前只有 List）。
+
+3. Docker 统计走引擎 Info 直出计数（新增轻量 `docker.Svc.Counts()`，仅一次
+   Info 调用，不触发 system df 磁盘扫描——首页每次加载都取，保持轻量），
+   **单独降级不阻断**：引擎未安装或不可达时 `docker_available=false`、
+   数值置 0，其余数据库资源统计照常返回——Docker 是可选能力，首页不应
+   因它整体报错；其余资源任一统计失败仍整体报错。
+
+4. 前端首页卡片从 8 个扩到 12 个（自适应网格自动换行）；「Docker 容器」卡片
+   展示「运行数 / 总数」（StatCard 新增 suffix 支持）；Docker 不可用时两张
+   Docker 卡片显示「-」。
+
 ### 2026-10-06（应用商店——卸载支持勾选删除镜像，默认不勾选）
 
 1. 需求：卸载应用只停删容器，镜像留在本地；重装快但要手工清理才不占空间。

@@ -26,7 +26,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // Summary 首页资源统计。
 //
 // @Summary 首页资源统计
-// @Description 返回面板实际业务资源数量（反向代理、SSL 证书、上游组、主机节点、堡垒机主机、DNS 账号、已安装应用）
+// @Description 返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、
+// @Description 堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 容器/镜像）。
+// @Description Docker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。
 // @Tags dashboard
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"

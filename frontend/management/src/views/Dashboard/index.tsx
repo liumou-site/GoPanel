@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, Card, Col, Row, Space, Typography } from "antd";
 import {
+  ApartmentOutlined,
   AppstoreOutlined,
   CloudDownloadOutlined,
   CloudServerOutlined,
   ClusterOutlined,
+  CodeSandboxOutlined,
+  DatabaseOutlined,
   DesktopOutlined,
+  DeploymentUnitOutlined,
   GlobalOutlined,
   SafetyCertificateOutlined,
   SwapOutlined,
@@ -27,13 +31,15 @@ import UpgradeModal from "./UpgradeModal";
 
 interface StatCardItem {
   title: string; /** 卡片标题 */
-  value: number; /** 统计数值 */
+  value: number | string; /** 统计数值（Docker 不可用时展示 "-"） */
   icon: ReactNode; /** 卡片图标 */
   color: string; /** 图标颜色 */
+  suffix?: ReactNode; /** 数值后缀（容器卡片展示运行/总数） */
 }
 
 /** 首页统计卡片：按面板实际业务资源渲染 */
 function buildStatCards(summary: DashboardSummary): StatCardItem[] {
+  const dockerUp = summary.docker_available;
   return [
     {
       title: "反向代理",
@@ -58,6 +64,33 @@ function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       value: summary.upstreams,
       icon: <ClusterOutlined />,
       color: "#722ed1",
+    },
+    {
+      title: "后端节点",
+      value: summary.backend_nodes,
+      icon: <ApartmentOutlined />,
+      color: "#9254de",
+    },
+    {
+      title: "数据库实例",
+      value: summary.databases,
+      icon: <DatabaseOutlined />,
+      color: "#2f54eb",
+    },
+    {
+      title: "Docker 容器",
+      value: dockerUp ? summary.docker_running : "-",
+      suffix: dockerUp ? (
+        <span style={{ fontSize: 14 }}>/ {summary.docker_containers}</span>
+      ) : undefined,
+      icon: <DeploymentUnitOutlined />,
+      color: "#08979c",
+    },
+    {
+      title: "Docker 镜像",
+      value: dockerUp ? summary.docker_images : "-",
+      icon: <CodeSandboxOutlined />,
+      color: "#d48806",
     },
     {
       title: "主机节点",
