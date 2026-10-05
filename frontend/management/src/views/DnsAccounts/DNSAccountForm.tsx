@@ -26,7 +26,11 @@ interface DNSAccountFormProps {
   providers: DNSProviderItem[]; /** 可选 DNS 厂商列表（必填） */
   certProviders?: CertProviderItem[]; /** 可选证书平台列表（可选） */
   record?:
-    | (DNSAccountFormData & { id?: number; access_key_mask?: string })
+    | (DNSAccountFormData & {
+        id?: number;
+        uuid?: string;
+        access_key_mask?: string;
+      })
     | null; /** 编辑时的账号记录（可选；access_key_mask 用于占位提示） */
   onCancel: () => void; /** 取消回调（必填） */
   onSubmit: (data: DNSAccountFormData) => Promise<void>; /** 提交回调（必填） */
@@ -92,8 +96,9 @@ export default function DNSAccountForm({
     }
     setTesting(true);
     try {
+      // 已保存账号按 uuid 传入，后端凭此取已保存凭据（传 id 会因找不到账号被判参数不合法）
       const res = await testDNSAccount({
-        id: record?.id,
+        uuid: record?.uuid,
         provider: values.provider,
         access_key: values.access_key || "",
         access_secret: values.access_secret || "",

@@ -198,6 +198,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	// DNS 账号「测试连接」：注入 acme 适配层的凭据校验实现（dnsaccount 包
 	// 反向依赖 acme 会形成包循环，此处桥接）
 	dnsaccountsvc.RegisterCredentialVerifier(sslacme.VerifyFromAccount)
+	// DNS 账号连接状态后台定时检测：复用同一凭据校验实现，
+	// 开关与周期由「DNS 账号」页保存（KV system.dns_conn_check），默认关闭
+	dnsaccountsvc.GlobalConnScheduler.Start()
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
 	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
 	tasksvc.Svc.Recover()

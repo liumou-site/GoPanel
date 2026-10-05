@@ -17,3 +17,10 @@
   color: var(--text-2);
   font-size: 12px;
 }
+
+/* 定时检测设置：说明文案 */
+.dns-conn-tip {
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}

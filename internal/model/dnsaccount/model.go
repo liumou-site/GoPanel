@@ -35,8 +35,38 @@ type Account struct {
 	Region       string `gorm:"column:region;size:60" json:"region" xml:"region"`                       // 地域（华为云等需要）
 	Remark       string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`                      // 备注
 	Enabled      string `gorm:"column:enabled;size:10" json:"enabled" xml:"enabled"`                    // on=启用 off=停用
-	Created      uint   `gorm:"column:created" json:"created" xml:"created"`                            // 创建时间（Unix 秒）
-	Updated      uint   `gorm:"column:updated" json:"updated" xml:"updated"`                            // 更新时间（Unix 秒）
+	// 连接状态（由「测试连接」或后台定时检测回写，列表直接展示）
+	ConnStatus  string `gorm:"column:conn_status;size:20" json:"conn_status" xml:"conn_status"`     // unknown=未检测 ok=连通 fail=失败
+	ConnMessage string `gorm:"column:conn_message;size:500" json:"conn_message" xml:"conn_message"` // 最近一次检测结果描述（失败时为厂商错误摘要）
+	ConnLatency int64  `gorm:"column:conn_latency" json:"conn_latency" xml:"conn_latency"`          // 最近一次检测耗时（毫秒）
+	ConnChecked uint   `gorm:"column:conn_checked" json:"conn_checked" xml:"conn_checked"`          // 最近一次检测时间（Unix 秒，0 表示从未检测）
+	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                         // 创建时间（Unix 秒）
+	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                         // 更新时间（Unix 秒）
+}
+
+// 连接状态取值（dns_account.conn_status）
+const (
+	// ConnStatusUnknown 尚未检测
+	ConnStatusUnknown = `unknown`
+	// ConnStatusOK 连接正常
+	ConnStatusOK = `ok`
+	// ConnStatusFail 连接失败
+	ConnStatusFail = `fail`
+)
+
+// ConnStatusNames 连接状态展示名
+var ConnStatusNames = map[string]string{
+	ConnStatusUnknown: `未检测`,
+	ConnStatusOK:      `正常`,
+	ConnStatusFail:    `异常`,
+}
+
+// ConnStatusName 连接状态展示名（未知取值回退「未检测」）
+func ConnStatusName(v string) string {
+	if name, ok := ConnStatusNames[v]; ok {
+		return name
+	}
+	return ConnStatusNames[ConnStatusUnknown]
 }
 
 // TableName 表名
@@ -159,5 +189,8 @@ func (m *Account) ApplyDefaults() {
 	}
 	if m.CertProvider == `` {
 		m.CertProvider = CertProviderACME
+	}
+	if m.ConnStatus == `` {
+		m.ConnStatus = ConnStatusUnknown
 	}
 }

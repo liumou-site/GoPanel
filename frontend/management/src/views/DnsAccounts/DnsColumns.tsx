@@ -2,13 +2,21 @@ import type { ColumnsType } from "antd/es/table";
 import { Button, Popconfirm, Space, Tag, Tooltip } from "antd";
 import { ApiOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import type { DNSAccountItem } from "@/types/dns/account/response";
+import { formatCheckedAt } from "./conn";
+
+/** 连接状态标签配色 */
+const connColors: Record<string, string> = {
+  ok: "success",
+  fail: "error",
+  unknown: "default",
+};
 
 /** DNS 账号表格列定义（自 index.tsx 拆分） */
 export function DnsColumns(opts: {
   onEdit: (record: DNSAccountItem) => void; /** 编辑账号回调 */
   onDelete: (record: DNSAccountItem) => void; /** 删除账号回调 */
   onCheck: (record: DNSAccountItem) => void; /** 连通性检测回调 */
-  checkingId: number | null; /** 正在检测的账号 ID（行内按钮 loading） */
+  checkingId: string | null; /** 正在检测的账号 UUID（行内按钮 loading） */
 }): ColumnsType<DNSAccountItem> {
   const { onEdit, onDelete, onCheck, checkingId } = opts;
   const columns: ColumnsType<DNSAccountItem> = [
@@ -66,6 +74,26 @@ export function DnsColumns(opts: {
       ),
     },
     {
+      title: "连接",
+      dataIndex: "conn_status",
+      width: 150,
+      render: (v: string, record) => (
+        <Space direction="vertical" size={0}>
+          <Tooltip title={record.conn_message || "尚未发起连接检测"}>
+            <Tag color={connColors[v] || "default"}>
+              {record.conn_status_name || "未检测"}
+            </Tag>
+          </Tooltip>
+          <span className="dns-endpoint">
+            {formatCheckedAt(record.conn_checked)}
+            {record.conn_checked && record.conn_latency >= 0
+              ? ` · ${record.conn_latency}ms`
+              : ""}
+          </span>
+        </Space>
+      ),
+    },
+    {
       title: "操作",
       width: 200,
       render: (_, record) => (
@@ -74,7 +102,7 @@ export function DnsColumns(opts: {
             type="link"
             size="small"
             icon={<ApiOutlined />}
-            loading={checkingId === record.id}
+            loading={checkingId === record.uuid}
             onClick={() => onCheck(record)}
           >
             检测

@@ -3,6 +3,7 @@ import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Input, Select, Space, Table, message } from "antd";
 import {
+  ApiOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -10,11 +11,12 @@ import {
 import PageTitle from "@/components/PageTitle";
 import {
   addDNSAccount,
+  checkAllDNSAccounts,
+  checkDNSAccount,
   deleteDNSAccount,
   editDNSAccount,
   getDNSAccountList,
   getDNSProviders,
-  testDNSAccount,
 } from "@/api/dns_account";
 import type {
   CertProviderItem,
@@ -23,6 +25,7 @@ import type {
 } from "@/types/dns/account/response";
 import type { DNSAccountFormData } from "@/types/dns/account/request";
 import DNSAccountForm from "./DNSAccountForm";
+import DNSConnSettings from "./DNSConnSettings";
 import { DnsColumns } from "./DnsColumns";
 import "./dns.css";
 
@@ -33,12 +36,20 @@ export default function DnsAccounts() {
   const [loading, setLoading] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<
-    (DNSAccountFormData & { id: number }) | null
+    | (DNSAccountFormData & {
+        id: number;
+        uuid: string;
+        access_key_mask?: string;
+        secret_mask?: string;
+        token_mask?: string;
+      })
+    | null
   >(null);
   const [keyword, setKeyword] = useState("");
   const [enabled, setEnabled] = useState<string | undefined>();
   const [provider, setProvider] = useState<string | undefined>();
-  const [checkingId, setCheckingId] = useState<number | null>(null);
+  const [checkingUuid, setCheckingUuid] = useState<string | null>(null);
+  const [checkingAll, setCheckingAll] = useState(false);
 
   const load = useCallback(
     async (kw = keyword, en = enabled, pv = provider) => {
@@ -109,40 +120,68 @@ export default function DnsAccounts() {
     }
   };
 
-  /** 对已保存账号直接发起连通性检测（凭据由后端按 ID 取已保存值） */
+  /** 检测单个账号连接（结果由后端回写，刷新列表即可看到状态与检测时间） */
   const handleCheck = async (record: DNSAccountItem) => {
-    setCheckingId(record.id);
+    setCheckingUuid(record.uuid);
     try {
-      const res = await testDNSAccount({ id: record.id });
+      const res = await checkDNSAccount(record.uuid);
       if (res.ok) {
         message.success(
-          `${res.provider} 连接成功（耗时 ${res.latency_ms} ms）`,
+          `${record.provider_name} 连接成功（耗时 ${res.latency_ms} ms）`,
         );
       } else {
         message.error(res.message || "连接失败，请检查凭据");
       }
+      load();
     } catch (err) {
       message.error(reportError(err, "检测失败"));
     } finally {
-      setCheckingId(null);
+      setCheckingUuid(null);
+    }
+  };
+
+  /** 检测全部账号连接（逐个探测后批量回写状态） */
+  const handleCheckAll = async () => {
+    setCheckingAll(true);
+    try {
+      const res = await checkAllDNSAccounts();
+      if (res.fail > 0) {
+        message.warning(
+          `检测完成：${res.total} 个账号，正常 ${res.ok} 个，异常 ${res.fail} 个`,
+        );
+      } else {
+        message.success(`检测完成：${res.total} 个账号全部正常`);
+      }
+      load();
+    } catch (err) {
+      message.error(reportError(err, "全部检测失败"));
+    } finally {
+      setCheckingAll(false);
     }
   };
 
   const columns = DnsColumns({
     onEdit: (record: DNSAccountItem) => {
+      // 自动带入账号资源信息（凭据不下发明文，仅带脱敏预览与证书渠道）
       setEditRecord({
         id: record.id,
+        uuid: record.uuid,
         name: record.name,
         provider: record.provider,
         region: record.region,
         remark: record.remark,
         enabled: record.enabled,
+        cert_provider: record.cert_provider,
+        cert_endpoint: record.cert_endpoint,
+        access_key_mask: record.access_key_mask,
+        secret_mask: record.secret_mask,
+        token_mask: record.token_mask,
       });
       setFormOpen(true);
     },
     onDelete: handleDelete,
     onCheck: handleCheck,
-    checkingId,
+    checkingId: checkingUuid,
   });
 
   return (
@@ -184,11 +223,19 @@ export default function DnsAccounts() {
           <Button onClick={reset}>重置</Button>
         </Space>
       </Card>
+      <DNSConnSettings onSaved={() => load()} />
       <Card
         size="small"
         title="云平台 DNS 账号"
         extra={
           <Space>
+            <Button
+              icon={<ApiOutlined />}
+              loading={checkingAll}
+              onClick={handleCheckAll}
+            >
+              全部检测
+            </Button>
             <Button icon={<ReloadOutlined />} onClick={() => load()}>
               刷新
             </Button>
