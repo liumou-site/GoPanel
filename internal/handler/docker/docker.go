@@ -13,6 +13,8 @@
 //	POST /manager/docker/image_remove     删除镜像
 //	GET  /manager/docker/networks         网络列表
 //	GET  /manager/docker/volumes          卷列表
+//	GET  /manager/docker/infra_clean      网络 / 卷清理候选（kind=network|volume）
+//	POST /manager/docker/infra_clean      批量清理网络 / 卷
 //	GET  /manager/docker/container_export     容器配置导出（单容器 compose YAML）
 //	GET  /manager/docker/container_export_all 容器配置全量导出（ZIP）
 package docker
@@ -55,6 +57,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`network_detail`, h.NetworkDetail)
 	g.GET(`volumes`, h.Volumes)
 	g.GET(`volume_detail`, h.VolumeDetail)
+	g.GET(`infra_clean`, h.InfraClean)
+	g.POST(`infra_clean`, h.InfraCleanSubmit)
 	g.GET(`compose`, h.Composes)
 	g.GET(`compose_containers`, h.ComposeContainers)
 	g.GET(`compose_file`, h.ComposeFile)

@@ -48,6 +48,37 @@ export interface DockerImageCleanResult {
   errors: string[];
 }
 
+/** 网络 / 卷清理对象类型 */
+export type DockerInfraCleanKind = "network" | "volume";
+
+/** 可清理网络 / 卷候选 */
+export interface DockerInfraCleanItem {
+  /** 下行数据：删除标识（网络为 ID，卷为名称） */
+  id: string;
+  /** 下行数据：名称 */
+  name: string;
+  /** 下行数据：驱动类型 */
+  driver: string;
+  /** 下行数据：作用域（local/swarm/global） */
+  scope: string;
+  /** 下行数据：创建时间（Unix 秒） */
+  created: number;
+  /** 下行数据：磁盘占用（字节，卷可用，未知为 -1） */
+  size_bytes: number;
+  /** 下行数据：宿主机挂载点（仅卷） */
+  mountpoint: string;
+}
+
+/** 批量清理网络 / 卷结果 */
+export interface DockerInfraCleanResult {
+  /** 下行数据：成功删除数 */
+  deleted: number;
+  /** 下行数据：失败数 */
+  failed: number;
+  /** 下行数据：失败错误列表 */
+  errors: string[];
+}
+
 export interface DockerNetworkItem {
   /** 下行数据：网络ID */
   id: string;
