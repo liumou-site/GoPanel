@@ -3,6 +3,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,9 @@ import (
 
 // storeComposeTimeout 面板原生执行 compose 的默认超时（秒）
 const storeComposeTimeout = 600
+
+// storeImageRemoveTimeout 单镜像 docker rmi 超时（秒）
+const storeImageRemoveTimeout = 120
 
 // storeInstallPlan 应用安装动作预览（展示给前端的原生步骤，不再有脚本）
 func storeInstallPlan(spec *StoreAppSpec) []string {
@@ -45,6 +49,70 @@ func runStoreCompose(timeout int, workDir string, args ...string) (string, error
 		return out, res.Err
 	}
 	return out, nil
+}
+
+// storeComposeImages 读取 compose 声明的镜像清单（config --format json，
+// 同目录 .env 插值已由 compose 解析）。镜像为空、含未解析变量占位的条目跳过。
+func storeComposeImages(workDir string) ([]string, error) {
+	out, err := runStoreCompose(storeComposeTimeout, workDir, `config`, `--format`, `json`)
+	if err != nil {
+		return nil, err
+	}
+	return parseStoreComposeImages(out)
+}
+
+// parseStoreComposeImages 从 docker compose config --format json 的输出提取
+// 镜像清单并去重（空镜像 / 未解析 ${VAR} 占位跳过）
+func parseStoreComposeImages(out string) ([]string, error) {
+	var cfg struct {
+		Services map[string]struct {
+			Image string `json:"image"`
+		} `json:"services"`
+	}
+	if err := json.Unmarshal([]byte(out), &cfg); err != nil {
+		return nil, fmt.Errorf(`config 输出解析失败: %v`, err)
+	}
+	images := make([]string, 0, len(cfg.Services))
+	seen := map[string]bool{}
+	for _, svc := range cfg.Services {
+		image := strings.TrimSpace(svc.Image)
+		if image == `` || strings.Contains(image, `${`) || seen[image] {
+			continue
+		}
+		seen[image] = true
+		images = append(images, image)
+	}
+	return images, nil
+}
+
+// removeStoreImages 删除 compose 声明的镜像（卸载勾选项）：容器已由 down 删除，
+// 逐个 docker rmi（不带 -f），仍被其他容器使用的镜像删除失败即自动保留。
+// 单镜像失败不阻断整体，返回追加到卸载日志的说明行。
+func removeStoreImages(workDir string) string {
+	refs, err := storeComposeImages(workDir)
+	if err != nil {
+		return fmt.Sprintf(`读取 compose 镜像清单失败，跳过镜像删除：%v`, err)
+	}
+	if len(refs) == 0 {
+		return `compose 未声明任何镜像，跳过镜像删除`
+	}
+	removed, kept := make([]string, 0, len(refs)), make([]string, 0, len(refs))
+	for _, ref := range refs {
+		res := gcsexec.Run(storeImageRemoveTimeout, `docker`, `rmi`, ref)
+		if res.Err != nil {
+			kept = append(kept, ref)
+			continue
+		}
+		removed = append(removed, ref)
+	}
+	line := fmt.Sprintf(`镜像已删除 %d/%d 个`, len(removed), len(refs))
+	if len(removed) > 0 {
+		line += `：` + strings.Join(removed, `、`)
+	}
+	if len(kept) > 0 {
+		line += fmt.Sprintf(`（%s 仍被其他容器使用或删除失败，已保留）`, strings.Join(kept, `、`))
+	}
+	return line
 }
 
 // composeErrWithOutput 把命令输出附加到错误信息（截断，避免撑爆接口响应）

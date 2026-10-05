@@ -32,6 +32,7 @@ export default function UninstallModal({
   const [preview, setPreview] = useState("");
   const [related, setRelated] = useState<RelatedNames>(EMPTY_RELATED);
   const [deleteVolumes, setDeleteVolumes] = useState(false);
+  const [deleteImages, setDeleteImages] = useState(false);
   const [removeDir, setRemoveDir] = useState(false);
   const [cleanupSites, setCleanupSites] = useState(false);
   const [cleanupUpstreams, setCleanupUpstreams] = useState(false);
@@ -45,6 +46,7 @@ export default function UninstallModal({
     setPreview("");
     setRelated(EMPTY_RELATED);
     setDeleteVolumes(false);
+    setDeleteImages(false);
     setRemoveDir(false);
     setCleanupSites(false);
     setCleanupUpstreams(false);
@@ -71,6 +73,7 @@ export default function UninstallModal({
     try {
       await uninstallStoreApp(record.id, true, {
         deleteVolumes,
+        deleteImages,
         removeDir,
         cleanupSites,
         cleanupUpstreams,
@@ -145,6 +148,12 @@ export default function UninstallModal({
             onChange={(e) => setDeleteVolumes(e.target.checked)}
           >
             同时删除 compose 声明的数据卷
+          </Checkbox>
+          <Checkbox
+            checked={deleteImages}
+            onChange={(e) => setDeleteImages(e.target.checked)}
+          >
+            同时删除应用镜像（仍被其他应用使用时自动保留，重装需重新拉取）
           </Checkbox>
           <Checkbox
             checked={removeDir}

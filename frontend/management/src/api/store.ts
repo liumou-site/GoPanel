@@ -246,6 +246,7 @@ export function uninstallStoreApp(
     params: {
       execute: execute ? 1 : 0,
       delete_volumes: opts.deleteVolumes ? 1 : 0,
+      delete_images: opts.deleteImages ? 1 : 0,
       remove_dir: opts.removeDir ? 1 : 0,
       cleanup_sites: opts.cleanupSites ? 1 : 0,
       cleanup_upstreams: opts.cleanupUpstreams ? 1 : 0,

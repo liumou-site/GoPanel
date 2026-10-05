@@ -88,6 +88,7 @@ export interface StoreUninstallResult {
 /** 卸载清理选项（级联依赖方向：网站 → 上游 → 后端节点） */
 export interface StoreUninstallOptions {
   deleteVolumes?: boolean;
+  deleteImages?: boolean;
   removeDir?: boolean;
   cleanupSites?: boolean;
   cleanupUpstreams?: boolean;

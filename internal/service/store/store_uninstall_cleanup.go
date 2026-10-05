@@ -107,6 +107,9 @@ func previewStoreUninstall(p *storedata.UninstallParams, rel *storeUninstallRela
 	} else {
 		preview += `，数据卷保留）`
 	}
+	if p.DeleteImages {
+		preview += "\n并删除 compose 声明的镜像（仍被其他容器使用的自动保留，重装需重新拉取）"
+	}
 	if p.RemoveDir {
 		preview += "\n并删除应用安装目录（含编排文件与数据，不可恢复）"
 	}

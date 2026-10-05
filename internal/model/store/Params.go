@@ -94,6 +94,7 @@ type UninstallParams struct {
 	ID               uint // 安装记录 ID
 	Execute          bool // true=执行卸载，false=仅返回动作预览与关联资源清单
 	DeleteVolumes    bool // 同时删除 compose 声明的数据卷（默认保留，重装可还原）
+	DeleteImages     bool // 同时删除 compose 声明的镜像（仍被其他容器使用的自动保留，默认保留镜像）
 	RemoveDir        bool // 同时删除应用安装目录（须在面板工作目录内，服务端强制校验）
 	CleanupSites     bool // 级联删除关联网站（直挂应用上游的站点）
 	CleanupUpstreams bool // 级联删除关联上游（app_ident 匹配；仍绑有未删网站的自动保留）

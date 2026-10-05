@@ -38,6 +38,8 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 // UninstallStore 卸载应用：由面板原生执行 docker compose down（停止并删除容器，
 // 不执行应用脚本——规范已禁止脚本）。DeleteVolumes 为 true 时追加 -v，
 // 一并删除 compose 声明的数据卷；默认保留数据卷（重装可还原）。
+// DeleteImages 为 true 时 down 后删除 compose 声明的镜像（config 读取清单后
+// 逐个 docker rmi，仍被其他容器使用的自动保留）；默认保留镜像。
 // RemoveDir 为 true 时卸载成功后删除应用安装目录（含编排文件与数据，
 // 目录必须位于面板工作目录内，服务端强制校验）；默认保留目录。
 // 级联清理（均默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 节点）：
@@ -86,6 +88,9 @@ func (s *StoreService) UninstallStore(p *storedata.UninstallParams) (*StoreUnins
 	}
 	// 级联清理关联网站 / 上游 / 后端节点（按依赖顺序，单项失败不阻断）
 	logs = joinStoreLogs(append([]string{logs}, cleanupStoreRelated(installed.Ident, p, rel)...)...)
+	if p.DeleteImages {
+		logs = joinStoreLogs(logs, removeStoreImages(installed.WorkDir))
+	}
 	if p.RemoveDir {
 		// 应用目录删除：目录必须位于面板工作目录内（服务端强制校验），
 		// 删除失败仅记日志——容器已清理、安装记录已删除，目录可手工清理
