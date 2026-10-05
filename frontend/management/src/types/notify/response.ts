@@ -2,6 +2,9 @@
 
 export type NotifyLevel = "info" | "warn" | "error";
 
+/** 已读筛选取值（空为全部） */
+export type NotifyReadFilter = "" | "unread" | "read";
+
 /** 一条站内消息 */
 export interface NotifyMessage {
   id: number;
@@ -28,4 +31,17 @@ export interface NotifyUnreadResult {
 export interface NotifyReadResult {
   marked: number;
   unread: number;
+}
+
+/** DELETE /notify/:id 响应 */
+export interface NotifyDeleteResult {
+  deleted: number;
+}
+
+/** 通知中心列表查询参数（GET /notify/messages 分页模式） */
+export interface NotifyQuery {
+  page?: number;
+  size?: number;
+  level?: NotifyLevel | "";
+  read?: NotifyReadFilter;
 }

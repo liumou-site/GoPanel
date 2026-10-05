@@ -11,6 +11,7 @@ import (
 	hostnodedata "cnb.cool/liumou.site/GoPanel/internal/model/hostnode"
 	kvdata "cnb.cool/liumou.site/GoPanel/internal/model/kv"
 	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
+	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
@@ -59,6 +60,7 @@ func migrateModels() []tabler {
 		&bastiondata.Session{},
 		&kvdata.KV{},
 		&taskdata.Task{},
+		&notifydata.Message{},
 		&storedata.Repo{},
 		&storedata.App{},
 		&storedata.Installed{},

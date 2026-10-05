@@ -1,4 +1,4 @@
-/** 顶栏消息通知铃铛：未读角标轮询 + 消息抽屉（列表 / 全部已读） */
+/** 顶栏消息通知铃铛：未读角标轮询 + 未读抽屉（仅未读、最多 5 条，历史进通知中心） */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Badge,
@@ -6,29 +6,27 @@ import {
   Drawer,
   Empty,
   List,
-  Tag,
   Tooltip,
   Typography,
+  message,
 } from "antd";
-import { BellOutlined } from "@ant-design/icons";
+import { BellOutlined, CheckOutlined, RightOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import {
   getNotifyUnread,
   listNotifyMessages,
   markNotifyRead,
 } from "@/api/notify";
-import type { NotifyLevel, NotifyMessage } from "@/types/notify/response";
+import type { NotifyMessage } from "@/types/notify/response";
 import { reportError } from "@/utils/error";
+import { NotifyLevelTag } from "@/utils/notify";
 
 /** 未读角标轮询间隔 */
 const UNREAD_POLL_MS = 60_000;
 
-/** 级别展示配置（角标颜色 / 标签） */
-const LEVEL_META: Record<NotifyLevel, { color: string; label: string }> = {
-  info: { color: "processing", label: "信息" },
-  warn: { color: "warning", label: "警告" },
-  error: { color: "error", label: "错误" },
-};
+/** 抽屉最多展示的未读条数（更多去通知中心） */
+const MAX_UNREAD_SHOWN = 5;
 
 /** 时间展示：当天显示时分秒，否则带日期 */
 function formatTime(unix: number): string {
@@ -39,6 +37,7 @@ function formatTime(unix: number): string {
 }
 
 export default function NotifyBell() {
+  const navigate = useNavigate();
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -52,22 +51,23 @@ export default function NotifyBell() {
       .catch(() => undefined);
   }, []);
 
-  /** 打开抽屉时拉取消息列表并全部标记已读（未读角标同步清零） */
-  const openDrawer = useCallback(() => {
-    setOpen(true);
+  /** 拉取未读列表（只取未读、最多 5 条） */
+  const loadUnread = useCallback(() => {
     setLoading(true);
-    listNotifyMessages()
+    listNotifyMessages({ page: 1, size: MAX_UNREAD_SHOWN, read: "unread" })
       .then((r) => {
         setMessages(r.list);
-        if (r.unread > 0) {
-          markNotifyRead(0)
-            .then(() => setUnread(0))
-            .catch(() => undefined);
-        }
+        setUnread(r.unread);
       })
-      .catch((e) => reportError(e, "获取消息失败"))
+      .catch((e) => reportError(e, "获取未读通知失败"))
       .finally(() => setLoading(false));
   }, []);
+
+  /** 打开抽屉刷新未读；不自动已读，已读动作显式进行（通知中心统一纳管） */
+  const openDrawer = useCallback(() => {
+    setOpen(true);
+    loadUnread();
+  }, [loadUnread]);
 
   /** 挂载后轮询未读数 */
   useEffect(() => {
@@ -79,6 +79,28 @@ export default function NotifyBell() {
       }
     };
   }, [refreshUnread]);
+
+  /** 标记单条已读：从列表移除并同步角标 */
+  const handleRead = async (m: NotifyMessage) => {
+    try {
+      const res = await markNotifyRead(m.id);
+      setMessages((prev) => prev.filter((it) => it.id !== m.id));
+      setUnread(res.unread);
+    } catch (err) {
+      message.error(reportError(err, "标记已读失败"));
+    }
+  };
+
+  /** 全部已读（清空抽屉与角标） */
+  const handleReadAll = async () => {
+    try {
+      const res = await markNotifyRead(0);
+      setMessages([]);
+      setUnread(res.unread);
+    } catch (err) {
+      message.error(reportError(err, "全部已读失败"));
+    }
+  };
 
   return (
     <>
@@ -95,48 +117,52 @@ export default function NotifyBell() {
         </button>
       </Tooltip>
       <Drawer
-        title="消息通知"
+        title="未读通知"
         width={380}
         open={open}
         onClose={() => setOpen(false)}
         extra={
+          <Button size="small" onClick={handleReadAll} disabled={unread === 0}>
+            全部已读
+          </Button>
+        }
+        footer={
           <Button
-            size="small"
-            onClick={async () => {
-              await markNotifyRead(0).catch(() => undefined);
-              setMessages((prev) => prev.map((m) => ({ ...m, read: true })));
-              setUnread(0);
+            type="link"
+            block
+            onClick={() => {
+              setOpen(false);
+              navigate("/manager/notify-center");
             }}
           >
-            全部已读
+            进入通知中心查看全部 <RightOutlined />
           </Button>
         }
       >
         <List
           loading={loading}
           dataSource={messages}
-          locale={{ emptyText: <Empty description="暂无消息" /> }}
+          locale={{ emptyText: <Empty description="暂无未读通知" /> }}
           renderItem={(m) => (
-            <List.Item>
+            <List.Item
+              actions={[
+                <Tooltip title="标为已读" key="read">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<CheckOutlined />}
+                    onClick={() => handleRead(m)}
+                  />
+                </Tooltip>,
+              ]}
+            >
               <List.Item.Meta
-                avatar={
-                  <Tag color={LEVEL_META[m.level]?.color ?? "processing"}>
-                    {LEVEL_META[m.level]?.label ?? "信息"}
-                  </Tag>
-                }
-                title={
-                  <Typography.Text
-                    strong={!m.read}
-                    type={m.read ? "secondary" : undefined}
-                  >
-                    {m.title}
-                  </Typography.Text>
-                }
+                avatar={<NotifyLevelTag level={m.level} />}
+                title={<Typography.Text strong>{m.title}</Typography.Text>}
                 description={
                   <>
                     {m.content && (
                       <Typography.Paragraph
-                        type={m.read ? "secondary" : undefined}
                         style={{ marginBottom: 4, whiteSpace: "pre-wrap" }}
                       >
                         {m.content}
@@ -151,6 +177,14 @@ export default function NotifyBell() {
             </List.Item>
           )}
         />
+        {unread > MAX_UNREAD_SHOWN && (
+          <Typography.Text
+            type="secondary"
+            style={{ fontSize: 12, display: "block", textAlign: "center" }}
+          >
+            仅显示最新 {MAX_UNREAD_SHOWN} 条未读，其余请在通知中心查看
+          </Typography.Text>
+        )}
       </Drawer>
     </>
   );

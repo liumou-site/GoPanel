@@ -85,10 +85,16 @@ export default function ManagerTasks() {
     return () => clearInterval(timer);
   }, [rows, load]);
 
-  // 日志抽屉：运行中任务 3 秒轮询刷新
+  // 日志抽屉：打开即拉详情（列表接口不含日志正文），运行中任务再由下方轮询刷新
   const openLogs = useCallback((task: TaskItem) => {
     setLogTask(task);
     setLogVisible(true);
+    if (!task.id) {
+      return;
+    }
+    getTaskDetail(task.id)
+      .then((detail) => setLogTask(detail))
+      .catch(() => undefined);
   }, []);
   useEffect(() => {
     clearInterval(logTimerRef.current);

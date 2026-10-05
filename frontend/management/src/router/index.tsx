@@ -65,6 +65,7 @@ const ManagerServices = lazy(() => import("@/views/Services"));
 const ManagerAbout = lazy(() => import("@/views/About"));
 const ManagerSettings = lazy(() => import("@/views/Settings"));
 const ManagerTasks = lazy(() => import("@/views/Tasks"));
+const ManagerNotifyCenter = lazy(() => import("@/views/NotifyCenter"));
 const ManagerUpstream = lazy(() => import("@/views/Upstream"));
 const ManagerReverseProxy = lazy(() => import("@/views/ReverseProxy"));
 const ManagerAssetPack = lazy(() => import("@/views/AssetPack"));
@@ -158,6 +159,7 @@ export default function AppRouter() {
 
         // 系统
         { path: "manager/tasks", element: lazyEl(ManagerTasks) },
+        { path: "manager/notify-center", element: lazyEl(ManagerNotifyCenter) },
         { path: "manager/settings", element: lazyEl(ManagerSettings) },
         { path: "manager/upgrade", element: lazyEl(ManagerUpgrade) },
         { path: "manager/about", element: lazyEl(ManagerAbout) },

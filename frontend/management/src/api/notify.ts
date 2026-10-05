@@ -1,18 +1,20 @@
-/** 站内消息通知 API（GET /notify/messages、GET /notify/unread、POST /notify/read） */
+/** 站内消息通知 API（/notify/messages、/notify/unread、/notify/read、/notify/:id） */
 
 import { request } from "@/api/client";
 import type {
+  NotifyDeleteResult,
   NotifyListResult,
+  NotifyQuery,
   NotifyReadResult,
   NotifyUnreadResult,
 } from "@/types/notify/response";
 
-/** 消息列表（since 之后发布的消息，倒序；limit<=0 不限） */
-export function listNotifyMessages(since = 0, limit = 0) {
+/** 消息列表（分页模式：通知中心与铃铛共用；level/read 可选筛选） */
+export function listNotifyMessages(query: NotifyQuery = {}) {
   return request<NotifyListResult>({
     url: "/notify/messages",
     method: "GET",
-    params: { since, limit },
+    params: query,
   });
 }
 
@@ -30,5 +32,13 @@ export function markNotifyRead(id = 0) {
     url: "/notify/read",
     method: "POST",
     data: { id },
+  });
+}
+
+/** 删除单条消息（通知中心） */
+export function deleteNotifyMessage(id: number) {
+  return request<NotifyDeleteResult>({
+    url: `/notify/${id}`,
+    method: "DELETE",
   });
 }

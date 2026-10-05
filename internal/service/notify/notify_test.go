@@ -1,6 +1,8 @@
 package notify
 
-// notify_test.go 站内消息服务的发布 / 列表 / 未读 / 已读与环形丢弃语义。
+// notify_test.go 站内消息服务的发布 / 列表 / 未读 / 已读与内存兜底语义。
+//
+// 测试环境数据库未初始化，服务全部走内存兜底缓冲路径（与落库路径同语义）。
 
 import (
 	"strings"
@@ -46,16 +48,19 @@ func TestMarkRead(t *testing.T) {
 	svc.Publish(notifydata.LevelInfo, `b`, ``)
 
 	// 单条已读
-	res := svc.MarkRead(m1.ID)
+	res, err := svc.MarkRead(m1.ID)
+	if err != nil {
+		t.Fatalf("标记已读不应报错：%v", err)
+	}
 	if res.Marked != 1 || res.Unread != 1 {
 		t.Fatalf("单条已读应 marked=1 unread=1，实际 %+v", res)
 	}
 	// 重复标记不计数
-	if res := svc.MarkRead(m1.ID); res.Marked != 0 {
+	if res, _ := svc.MarkRead(m1.ID); res.Marked != 0 {
 		t.Fatalf("重复标记不应计数，实际 %+v", res)
 	}
 	// 全部已读
-	if res := svc.MarkRead(0); res.Marked != 1 || res.Unread != 0 {
+	if res, _ := svc.MarkRead(0); res.Marked != 1 || res.Unread != 0 {
 		t.Fatalf("全部已读应处理剩余 1 条，实际 %+v", res)
 	}
 	if svc.UnreadCount() != 0 {
@@ -81,5 +86,43 @@ func TestRingBufferDropsOldest(t *testing.T) {
 	oldest := list.List[len(list.List)-1]
 	if oldest.ID != 11 {
 		t.Fatalf("最旧保留条目 ID 应为 11，实际 %d", oldest.ID)
+	}
+}
+
+func TestPageAndDelete(t *testing.T) {
+	svc := NewService()
+	keep := svc.Publish(notifydata.LevelWarn, `w1`, ``)
+	svc.Publish(notifydata.LevelError, `e1`, ``)
+	read := svc.Publish(notifydata.LevelInfo, `i1`, ``)
+	if _, err := svc.MarkRead(read.ID); err != nil {
+		t.Fatalf("预置已读失败：%v", err)
+	}
+
+	// 已读筛选
+	paged, err := svc.Page(&notifydata.QueryRequest{Read: notifydata.ReadFilterRead})
+	if err != nil {
+		t.Fatalf("分页查询不应报错：%v", err)
+	}
+	if paged.Total != 1 || len(paged.List) != 1 || paged.List[0].ID != read.ID {
+		t.Fatalf("read=read 应只含 i1，实际 %+v", paged)
+	}
+	// 级别筛选（分页默认页大小 20，全部命中）
+	if paged, _ = svc.Page(&notifydata.QueryRequest{Level: notifydata.LevelWarn}); paged.Total != 1 {
+		t.Fatalf("level=warn 应只含 w1，实际 %+v", paged)
+	}
+	// 未读分页截断：size=1 取最新一条未读（e1）
+	paged, _ = svc.Page(&notifydata.QueryRequest{Read: notifydata.ReadFilterUnread, Page: 1, Size: 1})
+	if len(paged.List) != 1 || paged.List[0].Title != `e1` || paged.Unread != 2 {
+		t.Fatalf("size=1 应取最新未读 e1 且未读总数 2，实际 %+v", paged)
+	}
+
+	// 删除存在的消息
+	del, err := svc.Delete(keep.ID)
+	if err != nil || del.Deleted != 1 {
+		t.Fatalf("删除应成功 1 条，实际 %+v err=%v", del, err)
+	}
+	// 删除不存在的消息
+	if _, err = svc.Delete(keep.ID); err == nil {
+		t.Fatal("删除不存在的消息应报错")
 	}
 }
