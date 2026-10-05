@@ -1,12 +1,14 @@
 package dnsaccount
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
 	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
 
 	"cnb.cool/liumou.site/GoPanel/internal/config"
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
 
@@ -52,3 +54,37 @@ func TestDNSAccount(t *testing.T) {
 }
 
 func strPtr(v string) *string { return &v }
+
+// 连接状态回写与全量列举（后台定时检测依赖）。
+func TestUpdateConnStatusAndListAll(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	a := &dnsaccountdata.Account{Name: "conn-1", Provider: "alidns", AccessKey: "ak", AccessSecret: "sk", Enabled: "on"}
+	if err := repo.Create(a); err != nil {
+		t.Fatalf("创建失败: %v", err)
+	}
+	if err := repo.UpdateConnStatus(&dnsaccountdata.ConnStatusParams{
+		Uuid: a.Uuid, Status: dnsaccountdata.ConnStatusOK, Message: "连接成功", Latency: 12, Checked: 1700000000,
+	}); err != nil {
+		t.Fatalf("回写状态失败: %v", err)
+	}
+	got, err := repo.GetBy(&dnsaccountdata.QueryRequest{Uuid: a.Uuid})
+	if err != nil {
+		t.Fatalf("查询失败: %v", err)
+	}
+	if got.ConnStatus != dnsaccountdata.ConnStatusOK || got.ConnMessage != "连接成功" || got.ConnLatency != 12 || got.ConnChecked != 1700000000 {
+		t.Fatalf("状态未正确落库: %+v", got)
+	}
+	if got.AccessSecret != "sk" {
+		t.Fatalf("回写状态不应覆盖凭据: %q", got.AccessSecret)
+	}
+	rows, err := repo.ListAll()
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("ListAll 异常: len=%d err=%v", len(rows), err)
+	}
+	if err := repo.UpdateConnStatus(&dnsaccountdata.ConnStatusParams{
+		Uuid: "not-exist", Status: dnsaccountdata.ConnStatusFail,
+	}); !errors.Is(err, berrors.ErrNotFound) {
+		t.Fatalf("未知账号应返回 ErrNotFound: %v", err)
+	}
+}

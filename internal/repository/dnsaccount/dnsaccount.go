@@ -100,6 +100,41 @@ func (r *Repo) Count(query *dnsaccountdata.QueryRequest) (int64, error) {
 	return total, err
 }
 
+// UpdateConnStatus 回写连接状态（只更新状态相关列，避免覆盖凭据与其它字段）。
+func (r *Repo) UpdateConnStatus(p *dnsaccountdata.ConnStatusParams) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	res := dbx.Model(&dnsaccountdata.Account{}).Where(`uuid = ?`, p.Uuid).Updates(map[string]interface{}{
+		`conn_status`:  p.Status,
+		`conn_message`: p.Message,
+		`conn_latency`: p.Latency,
+		`conn_checked`: p.Checked,
+		`updated`:      time.Now().Unix(),
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return berrors.ErrNotFound
+	}
+	return nil
+}
+
+// ListAll 列出全部账号（后台定时检测与「全部检测」使用）。
+func (r *Repo) ListAll() ([]*dnsaccountdata.Account, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*dnsaccountdata.Account{}
+	if err := dbx.Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // CountEnabled 启用状态的账号数量（按厂商）。
 func (r *Repo) CountEnabled(provider string) (int64, error) {
 	dbx, err := store.GetDB()
