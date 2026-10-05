@@ -1,14 +1,38 @@
 /** 时间与容量格式化（仪表盘宿主机信息专用） */
 
-/** 秒数格式化为「x 天 x 小时 / x 小时 x 分 / x 分」 */
+/**
+ * 把后端下发的时长基数换算为「当前」时长：基数 + 自适应基准到现在的秒数。
+ *
+ * 开机时长 / 面板运行时长是时间派生值，后端只在采集时刻给出快照；
+ * 前端拿到后按本地时钟走秒，即可做到秒级平滑递增，不必依赖推送频率。
+ *
+ * @param baseSeconds 采集时刻的时长（秒）
+ * @param sampledAt   采集时刻（Unix 毫秒），作为自适应基准
+ * @param nowMs       当前时刻（Unix 毫秒）
+ */
+export function liveDuration(
+  baseSeconds: number | undefined,
+  sampledAt: number | undefined,
+  nowMs: number,
+): number | undefined {
+  if (baseSeconds === undefined || baseSeconds === null) return undefined;
+  if (!sampledAt) return baseSeconds;
+  const drift = Math.max(0, Math.floor((nowMs - sampledAt) / 1000));
+  return baseSeconds + drift;
+}
+
+/** 秒数格式化为「x 天 x 小时 / x 小时 x 分 / x 分 x 秒」 */
 export function formatDuration(seconds?: number): string {
   if (!seconds || seconds <= 0) return "-";
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
   if (days > 0) return `${days} 天 ${hours} 小时`;
   if (hours > 0) return `${hours} 小时 ${minutes} 分`;
-  return `${minutes} 分`;
+  // 一小时内展示到秒：运行时长本身是秒级派生值，走秒才看得出「实时」
+  if (minutes > 0) return `${minutes} 分 ${secs} 秒`;
+  return `${secs} 秒`;
 }
 
 /** 字节格式化（大数值取整，小数值保留一位小数） */

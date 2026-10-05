@@ -104,7 +104,7 @@ export interface HostMetrics {
   processes: number;
   /** 下行数据：温度（CPU / 磁盘 / 内存，硬件不支持时 available=false） */
   temps: TempsMetric;
-  /** 下行数据：采集时间（Unix 秒） */
+  /** 下行数据：采集时间（Unix 毫秒） */
   collected_at: number;
   /** 下行数据：采集告警列表 */
   warnings: string[];

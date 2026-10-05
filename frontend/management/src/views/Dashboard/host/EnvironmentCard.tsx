@@ -1,12 +1,15 @@
 /** 宿主机运行环境卡片：操作系统、CPU 型号、主机名、默认 IP 等 */
 import { Card, Col, Row, Tooltip } from "antd";
+import { useTicker } from "@/hooks/useTicker";
 import type { HostEnvironment } from "@/types/system/response";
 import InfoItem from "./InfoItem";
-import { formatDuration, formatUnixTime } from "./duration";
+import { formatDuration, formatUnixTime, liveDuration } from "./duration";
 
 interface Props {
   env?: HostEnvironment | null; /** 主机环境信息（可选） */
   loading?: boolean; /** 加载中状态（可选） */
+  /** 环境信息采集时刻（Unix 毫秒），用于按本地时钟推算当前时长 */
+  sampledAt?: number;
 }
 
 /** 各网卡 IPv4 列表的悬浮文本 */
@@ -15,8 +18,12 @@ function localIPTip(env?: HostEnvironment | null): string | undefined {
   return env.local_ips.map((i) => `${i.nic}: ${i.address}`).join("\n");
 }
 
-export default function EnvironmentCard({ env, loading }: Props) {
+export default function EnvironmentCard({ env, loading, sampledAt }: Props) {
   const tip = localIPTip(env);
+  // 每秒重渲染一次，配合 liveDuration 让两个时长字段本地走秒
+  const now = useTicker(1000);
+  const uptime = liveDuration(env?.uptime, sampledAt, now);
+  const procUptime = liveDuration(env?.proc_uptime, sampledAt, now);
   return (
     <Card title="运行环境" loading={loading} size="small">
       <Row gutter={[8, 0]}>
@@ -40,13 +47,10 @@ export default function EnvironmentCard({ env, loading }: Props) {
           <InfoItem label="出口网卡" value={env?.default_nic} />
           <InfoItem
             label="开机时长"
-            value={formatDuration(env?.uptime)}
+            value={formatDuration(uptime)}
             tip={formatUnixTime(env?.boot_time)}
           />
-          <InfoItem
-            label="面板运行时长"
-            value={formatDuration(env?.proc_uptime)}
-          />
+          <InfoItem label="面板运行时长" value={formatDuration(procUptime)} />
         </Col>
       </Row>
       {env?.go_version ? (
