@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Form, Modal, Steps, message } from "antd";
 import { getProxyTargets } from "@/api/proxy";
-import { getUpstreamAll } from "@/api/upstream";
+import { getUpstreamList } from "@/api/upstream";
+import { UPSTREAM_DIRECT_LIMIT } from "./ProxyUpstreamBinder";
 import { getDNSList } from "@/api/dns";
 import type { DNSRecord } from "@/types/dns/response";
 import { getCertificateOptions } from "@/api/certificate";
@@ -32,6 +33,7 @@ export default function ProxyForm({
 }: ProxyFormProps) {
   const [form] = Form.useForm<ProxyFormData>();
   const [upstreamList, setUpstreamList] = useState<UpstreamItem[]>([]);
+  const [upstreamTotal, setUpstreamTotal] = useState(0);
   const [dnsOptions, setDnsOptions] = useState<string[]>([]);
   const [certOptions, setCertOptions] = useState<CertificateItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -54,8 +56,12 @@ export default function ProxyForm({
       getProxyTargets()
         .then((list) => setTargets(list.filter((t) => t.installed)))
         .catch(() => setTargets([]));
-      getUpstreamAll()
-        .then((list) => setUpstreamList(list || []))
+      // 上游只拉首页：数量 ≤ 上限时即全量（下拉模糊搜索），超过时选择器走弹窗服务端搜索
+      getUpstreamList({ page: 1, size: UPSTREAM_DIRECT_LIMIT })
+        .then((res) => {
+          setUpstreamList(res.list || []);
+          setUpstreamTotal(res.total || 0);
+        })
         .catch((e) => message.error(reportError(e, "加载上游列表")));
       // 联动 dns-go：拉取解析记录供域名快速选择
       getDNSList({ page: 1, page_size: 100 })
@@ -199,6 +205,7 @@ export default function ProxyForm({
         <ProxyFormFields
           form={form}
           upstreamList={upstreamList}
+          upstreamTotal={upstreamTotal}
           dnsOptions={dnsOptions}
           certOptions={certOptions}
           siteType={siteType}

@@ -26,7 +26,8 @@ const TYPE_OPTIONS = [
 
 interface ProxyFormFieldsProps {
   form: FormInstance<ProxyFormData>; /** 父组件传入的表单实例（必填） */
-  upstreamList: UpstreamItem[]; /** 可选上游列表（必填） */
+  upstreamList: UpstreamItem[]; /** 已加载的上游（首页，必填） */
+  upstreamTotal: number; /** 上游总数（绑定选择器按它决定下拉还是弹窗搜索，必填） */
   dnsOptions: string[]; /** dns-go 解析记录域名列表（必填） */
   certOptions: CertificateItem[]; /** 可选证书列表（必填） */
   siteType: string; /** 当前选中的网站类型（必填） */
@@ -39,6 +40,7 @@ interface ProxyFormFieldsProps {
 export default function ProxyFormFields({
   form,
   upstreamList,
+  upstreamTotal,
   dnsOptions,
   certOptions,
   siteType,
@@ -262,7 +264,10 @@ export default function ProxyFormFields({
           preserve={false}
           tooltip="一个网站只绑定一个上游组（与 nginx proxy_pass 单目标语义一致）；多后端节点与权重在「上游管理」的组内节点绑定中配置"
         >
-          <ProxyUpstreamBinder upstreamList={upstreamList} />
+          <ProxyUpstreamBinder
+            upstreamList={upstreamList}
+            total={upstreamTotal}
+          />
         </Form.Item>
       )}
     </Form>
