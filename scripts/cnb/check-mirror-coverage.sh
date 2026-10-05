@@ -45,10 +45,10 @@
 #        dl.google.com）—— 注释与 sed 的替换目标不算。
 #
 #  ── 另外：Dockerfile 隐式引用的宿主机侧下载 ──────────────────────────
-#  工具链镜像（docker/dev/Dockerfile.lint）的构建上下文**不包含**仓库根，
-#  它由 .cnb/checks.yml 临时拼出；其中 `pnpm install` 的源由
-#  `. scripts/cnb/mirror-env.sh` + `--build-arg NPM_REGISTRY` 提供，
-#  本脚本同时断言 .cnb/checks.yml 里 npm/pnpm 之前确实 sourced 了 mirror-env.sh。
+#  历史上工具链镜像（docker/dev/Dockerfile.lint）的构建上下文不含仓库根，
+#  由 .cnb/checks.yml 临时拼出。2026-10-06（ISSUE #38）起门禁改用 gvt 官方
+#  检查镜像，该自建工具链已删除 —— 仓库内暂无 Dockerfile，本脚本识别「无对象」
+#  后直接通过；`mirror-env.sh` 的接入断言（下方）仍对 .cnb/checks.yml 生效。
 #
 #  用法：bash scripts/cnb/check-mirror-coverage.sh
 #  退出码：0 = 全部覆盖；1 = 存在缺失（打印文件名 + 行号）
@@ -71,9 +71,12 @@ FILES=$(
 		-not -path './.git/*' -not -path '*/node_modules/*' -not -path './store/*' \
 		| sort
 )
+#  2026-10-06（ISSUE #38）：门禁改用 gvt 官方检查镜像后，仓库内已无任何
+#  Dockerfile（自建工具链镜像 docker/dev/Dockerfile.lint 已删除）。
+#  没有 Dockerfile 就没有「构建期下载加速」可查 —— 打印说明后通过。
 [ -n "$FILES" ] || {
-	bad '未找到任何 Dockerfile'
-	exit 1
+	ok '仓库内无 Dockerfile（改用 gvt 官方检查镜像，工具链 Dockerfile 已删除）'
+	exit 0
 }
 
 # ------------------------------------------------------------
@@ -195,10 +198,10 @@ for f in $FILES; do
 done
 
 # ------------------------------------------------------------
-#  宿主机侧：Dockerfile 构建上下文的 npm/pnpm 源（ISSUE #204）
-#  工具链镜像（docker/dev/Dockerfile.lint）的上下文由 .cnb/checks.yml 临时拼装，
-#  其中 `pnpm install` 的源只来自 mirror-env.sh 与 --build-arg NPM_REGISTRY，
-#  所以这里断言：checks.yml 里出现 npm/pnpm 安装动作时，必须先 sourced mirror-env.sh。
+#  宿主机侧：.cnb/checks.yml 里的 npm/pnpm 安装源（ISSUE #204）
+#  checks.yml 的 stage 内会 npm ci / pnpm install（lint-frontend；门禁改用
+#  gvt 官方镜像后仍在镜像内跑 npm ci），源只来自 mirror-env.sh 与显式
+#  --registry，所以这里断言：出现 npm/pnpm 安装动作时，必须先 sourced mirror-env.sh。
 # ------------------------------------------------------------
 if [ -f .cnb/checks.yml ]; then
 	_ck_first_npm="$(grep -nE '^[[:space:]]*(npm|pnpm)[[:space:]]+(ci|install)' .cnb/checks.yml | head -1 | cut -d: -f1 || true)"
@@ -226,7 +229,8 @@ fi
 #    解析到不同 IP，构建节点恰好吃到 180.163.151.171，握手超时：
 #        verifying module: Get "https://sum.golang.google.cn/lookup/...":
 #            dial tcp 180.163.151.171:443: i/o timeout
-#    govulncheck 装不上 → gvt-tools.sh 汇总判红 → 整条 gvt-hook 流水线失败。
+#    govulncheck 装不上 → 检查环境装配失败 → 整条 gvt-hook 流水线失败。
+#    （2026-10-06 ISSUE #38 起工具链由 gvt 官方检查镜像提供，此坑对镜像构建同样成立。）
 #    要害是「校验通道成了与 GOPROXY 无关的单点」：GOPROXY 明明通，校验照样挂。
 #
 #  规则：唯一的**取值来源**是 scripts/cnb/mirror-env.sh 的 GOSUMDB_MIRROR，

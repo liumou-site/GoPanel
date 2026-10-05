@@ -62,7 +62,13 @@ fi
 : "${GOLANG_IMAGE:=golang:1.26-alpine}"
 : "${ALPINE_IMAGE:=alpine:3.20}"   # ISSUE #159：Harbor 侧该 tag 不存在（not found）
 
+# gvt 官方的代码检查环境镜像（多架构）。CI 的规范检查直接用它们，
+# 不再自建工具链环境（ISSUE #38）。地址与 .cnb/env.yml 的 .images-cn.build 同源。
+: "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-backend:latest}"
+: "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
+
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
+export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
 
 # ---------- 生成 --build-arg 串（需按空白分词展开，故用普通字符串）----------
 IMAGE_ARGS=""
@@ -75,6 +81,8 @@ print_images() {
   echo "[image-env] node    = ${NODE_IMAGE:-<官方>}"
   echo "[image-env] golang  = ${GOLANG_IMAGE:-<官方>}"
   echo "[image-env] alpine  = ${ALPINE_IMAGE:-<官方>}"
+  echo "[image-env] gvt-check-backend  = ${GVT_CHECK_BACKEND_IMAGE:-<官方>}"
+  echo "[image-env] gvt-check-frontend = ${GVT_CHECK_FRONTEND_IMAGE:-<官方>}"
 }
 
 if [ "${1:-}" = "--print" ]; then

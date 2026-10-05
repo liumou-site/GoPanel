@@ -286,57 +286,56 @@
 #   里 ISSUE #163 的注释）。因此它与那两条**并列**：
 #   各自独立的工作区与状态，谁红都不影响另外两条。
 #
-#  ── 怎么跑的：**直接调 gvt 本体** `gvt hook -m <模块>`（2026-10-05 订正）──
+#  ── 怎么跑的：直接用 gvt 官方检查镜像（ISSUE #38）──────────
 #   用户订正诉求：「要直接调用 gvt 且使用 -m 语义，如果前端变更就检查前端，
-#   如果后端变动就检查后端」。于是：
-#     · 脚本 `go install` 出 gvt（版本读 .gvt 配置的 gvt_version，不硬编码），
-#       再按**本次变更命中的模块**逐个跑 `gvt hook -m`；
+#   如果后端变动就检查后端」；ISSUE #38 进一步要求「用已有镜像实现，简化环境判断」。
+#   于是：
+#     · 按**本次变更命中的模块**挑镜像，把仓库挂到镜像里跑 `hook -m <模块>`：
+#         后端 → docker.cnb.cool/liumou_site/gvt/check-backend
+#         前端 → docker.cnb.cool/liumou_site/gvt/check-frontend
 #     · 检查项 / 阈值 / 顺序**全部由 gvt 读 .gvt/hook/ 决定**，本仓库不再
 #       用 shell 复写一遍门禁 —— 没有第二份口径，gvt 升级也自动跟上；
 #     · `-m` 的语义是「对指定模块**全量**检查」（不依赖 git 状态），
 #       所以检查面就是模块目录，不再按「本次改动文件」裁剪。
+#     · 工具链**由镜像自带**（go / node / gvt / golangci-lint / oxlint…）：
+#       过去 CI 里自建的那套（go install gvt、装四项检查工具、逐容器借
+#       go/node、手工拼缓存目录）已删除 —— 环境判断从「探测 + 拼装」
+#       退化为「镜像自带」。
 #     · 模块标识必须稳定：后端用 `-m backend`（配置须叫
 #       `.gvt/hook/backend/backend.toml`）、前端用 `-m frontend/management`。
 #       原因见 scripts/cnb/gvt-hook-check.sh 头部 —— 后端 dir="." 时 gvt
 #       派生的模块名是**检出目录名**（CI 里叫 workspace），文件名不匹配会
 #       静默解析失败，极难定位。
-#     · **检查工具也由脚本自带**（ISSUE #29）：golangci_lint / goimports /
-#       gosec / govulncheck 在 .gvt 配置里是启用的，但 gvt 找不到二进制会
-#       **静默跳过**并打印「跳过：xx 未安装」—— 开关开着却不检查，比红更难
-#       发现。故跑检查前先由 scripts/cnb/gvt-tools.sh 把它们装上（镜像自带
-#       优先，`go install` 兜底，版本钉死在脚本里），与 gvt 同目录、同 PATH。
 #
 #  ── 上一版（PR #15）为什么被换掉 ────────────────────────────
 #   上一版把 .gvt 配置读进 shell、用 grep/go **逐项重放**了一遍检查。
 #   那等于在 CI 里维护第二套门禁实现：gvt 升级、检查项语义变化
 #   （auto_fix / bound_hooks / 后缀规则）都得手动跟，迟早漂移。
-#   现在只留「装工具 + 挑模块 + 借工具链容器」，检查本身交给 gvt。
+#   现在只留「挑模块 + 跑镜像」，检查本身交给 gvt。
 #
 #  ── 与 .cnb/checks.yml 的 lint-check 什么关系 ────────────────
 #   两者刻意保留重叠，但口径不同、不互相替代：
 #     · lint-check        → go vet + 单文件行数工具（tool/checkline），范围固定
 #     · gvt 规范检查（本段）→ `gvt hook -m`，检查项随 .gvt 配置走
-#   lint-check 此前只在 PR / release 线跑（PR 线已停用，于是实际上只剩发版），
-#   本 stage 把它缺的那份「push 也要有规范检查」补上，且不占用发版时机。
+#   lint-check 只在 release 线跑；本 stage 补上「push 也要有规范检查」，
+#   且不占用发版时机。
 #
 #  ── 执行环境：自托管节点直连，同 dev 线其余流水线 ────────────
 #   job **不声明** services / docker.image（官方形态：自定义 Runner 的脚本
 #  直接跑在宿主机上，声明 services 会在 Prepare 阶段以返回码 125 失败，
-#  ISSUE #144/#145 实测）。节点上没有 go / node 也没关系 ——
-#  scripts/cnb/gvt-hook-check.sh 会用**节点自带的 docker** 跑
-#  golang / node 容器借工具链（与 build-binaries.sh 同一套自适应逻辑）：
-#  后端模块（go 检查）用 GOLANG_IMAGE，前端模块（lint/build）用 NODE_IMAGE。
-#  ⚠️ 缺引擎时脚本**明确报错**，不静默跳过（本项目一律如此）。
-#  ⚠️ gvt 安装与 Go 构建缓存的默认落点是**仓库之外**
-#     （${TMPDIR:-/tmp}/gvt-hook-cache）：后端模块 dir="."，`-m` 会走遍全仓
-#     且只认 gvt 硬编码的跳过目录（不读 .gitignore），缓存落在仓内会被
-#     当成源码扫描 —— gofmt / 行数 / TODO 检查必红（本地已实测复现）。
-#     gvt 本体与各检查工具共用该目录下的 tools/（同一个 PATH 出口）。
+#  ISSUE #144/#145 实测）。检查镜像是一个 docker 镜像，脚本会解析**节点自带的
+#  docker** 来跑它（scripts/cnb/host-engine.sh）；缺引擎时**明确报错**，
+#  不静默跳过（本项目一律如此）。
+#  ⚠️ 缓存目录默认落在**仓库之外**（${TMPDIR:-/tmp}/gvt-check-cache）：
+#     后端模块 dir="."，`-m` 会走遍全仓且只认 gvt 硬编码的跳过目录
+#     （不读 .gitignore），缓存落在仓内会被当成源码扫描 —— gofmt / 行数 /
+#     TODO 检查必红（本地已实测复现）。
 #
 #  ── 计时 ────────────────────────────────────────────────────
 #  包一层 scripts/cnb/stage-time.sh：规范检查整体耗时在构建页面上直接可读，
 #  与二进制线各明细步骤的计时口径一致。
 # ============================================================
+
 .gvt-hook-check-cnb: &gvt-hook-check-cnb
   name: gvt 规范检查
   # 路径集同源：Pipeline 级 ifModify 也引用同一份 .paths-gvt-hook

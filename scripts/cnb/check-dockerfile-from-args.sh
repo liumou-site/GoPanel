@@ -44,9 +44,12 @@ FILES=$(
 		-not -path './.git/*' -not -path '*/node_modules/*' -not -path './store/*' \
 		| sort
 )
+#  2026-10-06（ISSUE #38）：门禁改用 gvt 官方检查镜像后，仓库内已无任何
+#  Dockerfile（自建工具链镜像 docker/dev/Dockerfile.lint 已删除）。
+#  没有 Dockerfile 就没有 ARG 作用域可查 —— 直接通过（不是 skip，是「无对象」）。
 [ -n "$FILES" ] || {
-	bad '未找到任何 Dockerfile'
-	exit 1
+	ok '仓库内无 Dockerfile（改用 gvt 官方检查镜像，工具链 Dockerfile 已删除）'
+	exit 0
 }
 
 for f in $FILES; do

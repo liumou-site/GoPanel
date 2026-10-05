@@ -3,8 +3,9 @@
 #  门禁侧的「docker 引擎」解析
 #
 #  ── 为什么需要 ──────────────────────────────────────────────
-#  .cnb/checks.yml 的 lint-check / lint-frontend 需要跑工具链容器
-#  （docker/dev/Dockerfile.lint 与 node:22-alpine），因此需要一个可用的 docker。
+#  .cnb/checks.yml 的 lint-check / lint-frontend 以及 dev 线的 gvt 规范检查
+#  都要跑容器（gvt 官方检查镜像 check-backend / check-frontend），因此需要一个
+#  可用的 docker。
 #    · PR / release 线跑在平台构建机上，job 自带 dind（Pipeline 级
 #      `services: [docker]` 注入 daemon + CLI），docker 直接可用；
 #    · dev 线（master push）跑在自托管节点上，按 CNB 官方文档《构建节点》：
