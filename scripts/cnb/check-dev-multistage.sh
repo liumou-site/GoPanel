@@ -569,6 +569,39 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "gvt-tools.sh 的 go install 未显式注入 GOSUMDB —— 沿用调用方的单点域名，仍会红"
 	fi
+	# ⑤.9 GOSUMDB 的**语法**必须是 `<name> <url>`（空格分隔），不能是 `name+url`
+	#    （回归构建 cnb-1nc-1k46hps6p，2026-10-06）：
+	#    现场：`verifying module: invalid GOSUMDB: malformed verifier id`
+	#    —— 不联网就失败，跟源通不通无关：Go 用 `strings.Fields` 按空白切分，
+	#    `+` 不切，整串成了一个 field，note.NewVerifier 认不出 → 报错。
+	#    ⚠️ ⑤.8 的几条断言**只查「子串在不在」**，`name+url` 一样能全过：
+	#       含 GVT_TOOLS_GOSUMDB ✅ / 含 goproxy.cn URL ✅ / 引用加了引号 ✅
+	#       —— 门禁看不见这个新病。所以这里**真去解析取值**，钉住语义：
+	#       ① 取值不含 `+`（官方只认空白分隔）；
+	#       ② 去掉 `<name>` 后剩的 URL 以 https:// 开头（⑤.8 已覆盖「带 URL」）。
+	if grep -E '^GVT_TOOLS_GOSUMDB=.*\+' "$GVT_TOOLS"; then
+		bad "gvt-tools.sh 的 GOSUMDB 用了 '+' 分隔（应为空格）—— Go 只按空白切分，会报 malformed verifier id（cnb-1nc-1k46hps6p）"
+	else
+		ok "gvt-tools.sh 的 GOSUMDB 未用 '+' 分隔（符合 Go 的 <name> <url> 语法）"
+	fi
+	# 取值必须能从注释里被解析出来，且形如 `<name> <url>`
+	if _gosumdb_line="$(grep -E '^GVT_TOOLS_GOSUMDB=' "$GVT_TOOLS" | head -1)"; then
+		# 提取 ${GVT_TOOLS_GOSUMDB:-<默认值>} 里的默认值。
+		# ⚠️ 末位那个 `}` 是 `${...}` 的闭合符号、不是取值的一部分：
+		#    先剥掉结尾的引号与 `}`，再去掉包裹的引号。
+		_default="${_gosumdb_line#*:-}"
+		_default="${_default%\"}"
+		_default="${_default%\}}"
+		_default="${_default%\"}"
+		set -- $_default
+		if [ "$#" -eq 2 ] && [ "$1" = "sum.golang.org" ] && [ "${2#https://}" != "$2" ]; then
+			ok "gvt-tools.sh 的 GOSUMDB 默认值合法（sum.golang.org https://goproxy.cn/...）"
+		else
+			bad "gvt-tools.sh 的 GOSUMDB 默认值不合法：'$_default'（须为 'sum.golang.org <https://...>' 两段）"
+		fi
+	else
+		bad "gvt-tools.sh 未见形如 'GVT_TOOLS_GOSUMDB=...' 的赋值行"
+	fi
 	if grep -v '^[[:space:]]*#' "$GVT_TOOLS" | grep -qE 'GONOSUMDB|GONOSUMCHECK|GOSUMDB=off|GOFLAGS=.*-insecure'; then
 		bad "gvt-tools.sh 关掉了校验库 —— 「关掉门禁换绿灯」，供应链校验不得省略"
 	else

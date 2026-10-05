@@ -29,18 +29,34 @@ export BUILD_DATE
 
 # 镜像内 / 容器内 npm ci / go mod download / apk add 走国内源
 # （build-binaries 借 docker 工具链容器时经 -e 注入；值为空的项不传）
+#
+# ⚠️ 这里拼的是「给 shell 再词法切分」的字符串，值里含空格就会被拆开：
+#   GOSUMDB_MIRROR="sum.golang.org https://goproxy.cn/sumdb/sum.golang.org"
+#   → `--build-arg GOSUMDB=sum.golang.org https://goproxy.cn/...`（3 个词）
+#     第 3 个词没有 `--build-arg` 前缀，docker build 会当成 **构建上下文路径**。
+#   故含空格的值必须整体加引号：`--build-arg GOSUMDB="<值>"`。
+#   引号进不了最终 argv（被调用方的 shell 吃掉），docker 收到的仍是
+#   `GOSUMDB=sum.golang.org https://...` 这一个 argv。
+# ⚠️ 当前无消费方（.cnb/release.yml 不再用它），保留仅为兼容旧调用；
+#    新增使用处务必 `eval` 或改用数组，别再靠裸词法切分。
+_quote_arg() {
+  case "$1" in
+  *" "*) printf '%s' "\"$1\"" ;;
+  *) printf '%s' "$1" ;;
+  esac
+}
 MIRROR_ARGS=""
 if [ -n "${NPM_REGISTRY:-}" ]; then
-  MIRROR_ARGS="$MIRROR_ARGS --build-arg NPM_REGISTRY=$NPM_REGISTRY"
+  MIRROR_ARGS="$MIRROR_ARGS --build-arg NPM_REGISTRY=$(_quote_arg "$NPM_REGISTRY")"
 fi
 if [ -n "${GOPROXY_MIRROR:-}" ]; then
-  MIRROR_ARGS="$MIRROR_ARGS --build-arg GOPROXY=$GOPROXY_MIRROR"
+  MIRROR_ARGS="$MIRROR_ARGS --build-arg GOPROXY=$(_quote_arg "$GOPROXY_MIRROR")"
 fi
 if [ -n "${GOSUMDB_MIRROR:-}" ]; then
-  MIRROR_ARGS="$MIRROR_ARGS --build-arg GOSUMDB=$GOSUMDB_MIRROR"
+  MIRROR_ARGS="$MIRROR_ARGS --build-arg GOSUMDB=$(_quote_arg "$GOSUMDB_MIRROR")"
 fi
 if [ -n "${ALPINE_MIRROR:-}" ]; then
-  MIRROR_ARGS="$MIRROR_ARGS --build-arg ALPINE_MIRROR=$ALPINE_MIRROR"
+  MIRROR_ARGS="$MIRROR_ARGS --build-arg ALPINE_MIRROR=$(_quote_arg "$ALPINE_MIRROR")"
 fi
 export MIRROR_ARGS
 

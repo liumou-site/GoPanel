@@ -45,11 +45,35 @@
 #
 #  修复：安装时**显式把校验库指到 goproxy.cn**（与 GOPROXY 主源同一个站，
 #  由七牛同时提供模块与校验，国内可达性最好）。go 的默认行为是
-#  `GOSUMDB=<name> <GOSUMDB 的 URL>`，把 GOSUMDB 写成完整的 `name+url`
+#  `GOSUMDB=<name> <GOSUMDB 的 URL>`，把 GOSUMDB 写成完整的 `name <url>`
 #  形式即可换掉那个死掉的域名：
+#    GOSUMDB="sum.golang.org https://goproxy.cn/sumdb/sum.golang.org"
+#
+#  ── ⚠️⚠️ 分隔符必须是**空格**，不能用 `+`（回归 cnb-1nc-1k46hps6p）──
+#  2026-10-06 构建 cnb-1nc-1k46hps6p 判红现场（还是 gvt 规范检查线）：
+#    go: golang.org/x/vuln/cmd/govulncheck@v1.8.0: golang.org/x/vuln@v1.8.0:
+#      verifying module: invalid GOSUMDB: malformed verifier id
+#  「网络问题」变成了「语法问题」——上一版修复为了「值里不出现空格、免得
+#  docker -e / 少加引号时被拆成两个词」，自作主张把分隔符写成 `+`：
 #    GOSUMDB="sum.golang.google.cn+https://goproxy.cn/sumdb/sum.golang.org"
-#  （`+`／空格两种写法 go 都接受；这里用 `+`，免得值里出现空格、
-#    在 docker -e / printf 传递、以及「变量忘了加引号」时被拆成两个词）
+#  但 Go 根本不认 `+` 作分隔符。看 cmd/go/internal/modfetch/sumdb.go：
+#    gosumdb := cfg.GOSUMDB
+#    key := strings.Fields(gosumdb)        // ← 只按**空白**切分
+#    if k := knownGOSUMDB[key[0]]; k != "" { key[0] = k }
+#    vkey, err := note.NewVerifier(key[0]) // ← key[0] 得是合法 verifier key
+#  整串被当成**一个** field（`Fields` 按空白切，`+` 不切），于是
+#  key[0] = "sum.golang.google.cn+https://goproxy.cn/..."，
+#  既不在 knownGOSUMDB 里，也不是 verifier key → NewVerifier 报
+#  `malformed verifier id`。**不联网就会失败**，跟源通不通完全无关。
+#
+#  结论：官方只认 `<name> <url>`（空白分隔）这一种两段式。
+#  dbname 还必须写成 `sum.golang.org`（即 knownGOSUMDB 的键）：写
+#  `sum.golang.google.cn` 虽然也命中别名映射（Go 源码里对此有专门特判），
+#  但 alias 会被改写成 `sum.golang.org https://sum.golang.google.cn` ——
+#  把 URL 又指回那个会超时的域名，等于白改。故 name 直接用 `sum.golang.org`，
+#  校验请求走 goproxy.cn（与 mirror-env.sh 的 GOSUMDB_MIRROR 完全同值）。
+#  ⚠️ 值里含空格，故引用处**必须加引号**：`GOSUMDB="$GVT_TOOLS_GOSUMDB"`，
+#     以及 docker 侧 `-e GOSUMDB="$GOSUMDB"`。本仓各处均已用双引号。
 #  ⚠️ 仅覆盖**本脚本的安装动作**：gvt 跑检查时的环境由 gvt-hook-check.sh
 #     的 -e GOSUMDB 决定，那是另一层口径，本脚本不动它。
 #  ⚠️ 这是「备用地址」而非「关闭校验」：GONOSUMDB / GOFLAGS=-mod=mod 之类
@@ -93,13 +117,17 @@ GOVULNCHECK_VERSION="${GVT_TOOL_GOVULNCHECK_VERSION:-v1.8.0}"
 
 TOOL_NAMES="golangci-lint goimports gosec govulncheck"
 
-# 安装时用的校验库：`<name> <url>` 两段式。
-#  · name 用回 sum.golang.google.cn，是为了**校验策略不变**（还是那台 sumdb 的
-#    签名密钥，只是换个可达的入口去取记录）；
+# 安装时用的校验库：`<name> <url>` 两段式，**空格分隔**（不是 `+`）。
+#  · name 用 `sum.golang.org`：它是 knownGOSUMDB 的键，签名身份即官方 sumdb
+#    （校验策略不变，只是换个可达的入口去取记录）。**不能写
+#    `sum.golang.google.cn`** —— 那是别名，Go 会把它改写成
+#    `sum.golang.org https://sum.golang.google.cn`，URL 又被指回会超时的域名；
 #  · url 指到 goproxy.cn 的 sumdb 反代 —— 与 GOPROXY 主源同一个站，
 #    国内可达性最好，且不再依赖 sum.golang.google.cn 那个单点 IP。
 #  排障时可覆盖：GVT_TOOLS_GOSUMDB="sum.golang.org"（回到官方库）等。
-GVT_TOOLS_GOSUMDB="${GVT_TOOLS_GOSUMDB:-sum.golang.google.cn+https://goproxy.cn/sumdb/sum.golang.org}"
+#  ⚠️ 覆盖时同样必须是 `<name> <url>` 或裸 `<name>`：写成 `name+url` 会
+#     直接报 `invalid GOSUMDB: malformed verifier id`（见文件头 cnb-1nc-1k46hps6p）。
+GVT_TOOLS_GOSUMDB="${GVT_TOOLS_GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}"
 export GVT_TOOLS_GOSUMDB
 
 pkg_of() {
