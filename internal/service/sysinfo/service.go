@@ -42,14 +42,23 @@ const cacheTTL = 2 * time.Second
 // portsCacheTTL 端口列表缓存时长（采集需遍历 /proc 下全部进程，开销高于指标类数据）
 const portsCacheTTL = 5 * time.Second
 
-// Environment 返回宿主机运行环境信息（进程生命周期内基本不变，永久缓存）
+// Environment 返回宿主机运行环境信息。
+// 静态字段（发行版 / CPU / 主机名 / 网卡等）进程生命周期内永久缓存；
+// 开机时长与面板运行时长是时间派生值，每次访问现算——此前的实现把
+// 两者一并冻结在首次请求时刻，面板运行时长恒显示「0 分」（2026-10-06 修正）。
+// 返回缓存的结构体拷贝，避免向调用方暴露会被并发改写的共享指针。
 func (s *Service) Environment() *Environment {
 	s.envMu.Lock()
 	defer s.envMu.Unlock()
 	if s.environment == nil {
 		s.environment = s.collectEnvironment()
 	}
-	return s.environment
+	env := *s.environment
+	if env.BootTime > 0 {
+		env.Uptime = int64(time.Since(time.Unix(env.BootTime, 0)).Seconds())
+	}
+	env.ProcUptime = int64(time.Since(processStart).Seconds())
+	return &env
 }
 
 // Metrics 返回实时性能指标（带短时缓存）
