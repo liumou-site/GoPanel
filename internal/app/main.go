@@ -256,6 +256,16 @@ func run() int {
 
 	// 默认监听所有接口：:port 等价于绑定 0.0.0.0 与 ::（宿主机所有网卡均可访问）。
 	// 如需仅本机访问，可结合宿主机防火墙规则限制 12395 端口的来源网段。
+	// ---------- 5.8 写入 PID 文件（Linux 标准 /run/gopanel.pid，与 unit PIDFile= 同路径）----------
+	// 写在 HTTP 服务启动之前：只有常驻服务进程持有 PID 文件，
+	// -version / -install 等子命令不产生；失败仅告警不阻断启动
+	if pidPath, err := AcquirePIDFile(); err != nil {
+		logger.Warn(`PID 文件写入失败（不影响功能）`, zap.Error(err))
+	} else {
+		defer ReleasePIDFile() // 优雅退出（systemctl stop / 容器 stop）时清除
+		logger.Info(`PID 文件已写入`, zap.String(`path`, pidPath), zap.Int(`pid`, os.Getpid()))
+	}
+
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)
 	// SPA 资源：嵌入产物（入口经 SetAssets 注入），磁盘 spaAssetsDir 存在时叠加为优先读取
 	// （本地源码运行改完前端立即生效，见 server.WithAssetsDir）。

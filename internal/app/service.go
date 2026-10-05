@@ -119,7 +119,10 @@ func serviceExecPath(realExe string) string {
 }
 
 // newService 构造 glsm 服务实例：ExecStart=命令软链（见 serviceExecPath），
-// WorkingDir=二进制真实所在目录。
+// WorkingDir=二进制真实所在目录，PIDFile=标准运行时 PID 文件
+// （/run/gopanel.pid，进程启动时自写、优雅退出时清除，见 pidfile.go；
+// Type=simple 下 systemd 不依赖它追踪主进程，声明是为给监控 / 运维脚本
+// 提供标准定位入口，路径与进程实际写入保持一致）。
 // root 下密码传空串（glsm 直接用 systemctl，不经过 sudo 认证）。
 func newService() (*glsm.Service, error) {
 	exe, err := realBinaryPath()
@@ -133,6 +136,7 @@ func newService() (*glsm.Service, error) {
 	svc.WorkingDir = filepath.Dir(exe)
 	svc.After = []string{"network-online.target"}
 	svc.LimitNOFILE = 65535
+	svc.PIDFile = pidFilePrimary
 	return svc, nil
 }
 
