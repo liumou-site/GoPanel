@@ -33,7 +33,7 @@ var staticExts = map[string]bool{
 // 缓存策略：入口 HTML 与「带内容哈希的产物」必须区别对待。
 //
 // 浏览器若缓存了 index.html，升级后面板会继续按旧清单去请求
-// assets/xxx-<旧 hash>.js|css——这些文件已被新构建替换掉，于是整页报
+// assets/<名>-<旧 hash>.js|css——这些文件已被新构建替换掉，于是整页报
 // 「静态资源加载失败」、样式表因 MIME 不符被拒、懒加载路由直接 404。
 // 所以：入口不缓存，产物强缓存。
 const (

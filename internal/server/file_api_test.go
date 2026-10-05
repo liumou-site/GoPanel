@@ -36,8 +36,8 @@ func TestFileAPISmoke(t *testing.T) {
 	}
 
 	// 新建目录 + 新建文件
-	postJSON(t, e, cookie, base+"/mkdir", map[string]any{"path": "conf"})
-	postJSON(t, e, cookie, base+"/create", map[string]any{"path": "conf/app.conf"})
+	postJSON(&postJSONParams{t: t, e: e, cookie: cookie, path: base + "/mkdir", payload: map[string]any{"path": "conf"}})
+	postJSON(&postJSONParams{t: t, e: e, cookie: cookie, path: base + "/create", payload: map[string]any{"path": "conf/app.conf"}})
 
 	// 保存内容 → 读取回验
 	body, _ := json.Marshal(map[string]any{"path": "conf/app.conf", "content": "key=1"})
@@ -66,7 +66,7 @@ func TestFileAPISmoke(t *testing.T) {
 	}
 
 	// 重命名 → 容量统计 → 定位
-	postJSON(t, e, cookie, base+"/rename", map[string]any{"path": "conf/app.conf", "name": "app.yml"})
+	postJSON(&postJSONParams{t: t, e: e, cookie: cookie, path: base + "/rename", payload: map[string]any{"path": "conf/app.conf", "name": "app.yml"}})
 	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: base + "/usage?path=conf", cookie: cookie, body: nil})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("usage 应 200，实际 %d: %s", rec.Code, rec.Body.String())
@@ -81,32 +81,41 @@ func TestFileAPISmoke(t *testing.T) {
 	}
 
 	// 压缩 → 解压
-	postJSON(t, e, cookie, base+"/compress", map[string]any{
+	postJSON(&postJSONParams{t: t, e: e, cookie: cookie, path: base + "/compress", payload: map[string]any{
 		"paths": []string{"conf"}, "name": "conf", "format": "zip", "target": "",
-	})
+	}})
 	if _, err := os.Stat(filepath.Join(root, "conf.zip")); err != nil {
 		t.Fatalf("压缩包未生成: %v", err)
 	}
-	postJSON(t, e, cookie, base+"/extract", map[string]any{"path": "conf.zip", "target": "out"})
+	postJSON(&postJSONParams{t: t, e: e, cookie: cookie, path: base + "/extract", payload: map[string]any{"path": "conf.zip", "target": "out"}})
 	if _, err := os.Stat(filepath.Join(root, "out", "conf", "app.yml")); err != nil {
 		t.Fatalf("解压结果缺失: %v", err)
 	}
 
 	// 权限 → 删除
-	postJSON(t, e, cookie, base+"/chmod", map[string]any{"paths": []string{"out"}, "mode": "700"})
-	rec = postJSON(t, e, cookie, base+"/delete", map[string]any{"paths": []string{"out", "conf.zip"}})
+	postJSON(&postJSONParams{t: t, e: e, cookie: cookie, path: base + "/chmod", payload: map[string]any{"paths": []string{"out"}, "mode": "700"}})
+	rec = postJSON(&postJSONParams{t: t, e: e, cookie: cookie, path: base + "/delete", payload: map[string]any{"paths": []string{"out", "conf.zip"}}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("delete 应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
+// postJSONParams postJSON 入参。
+type postJSONParams struct {
+	t       *testing.T   // 测试实例
+	e       http.Handler // 被测处理器
+	cookie  string       // 登录会话 Cookie
+	path    string       // 请求路径（含查询串）
+	payload any          // 请求体（JSON 序列化）
+}
+
 // postJSON 发送 JSON POST 并断言 200。
-func postJSON(t *testing.T, e http.Handler, cookie, path string, payload any) *httptest.ResponseRecorder {
-	t.Helper()
-	body, _ := json.Marshal(payload)
-	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: path, cookie: cookie, body: body})
+func postJSON(p *postJSONParams) *httptest.ResponseRecorder {
+	p.t.Helper()
+	body, _ := json.Marshal(p.payload)
+	rec := proxyDo(&proxyDoParams{t: p.t, e: p.e, method: http.MethodPost, path: p.path, cookie: p.cookie, body: body})
 	if rec.Code != http.StatusOK {
-		t.Fatalf("POST %s 应 200，实际 %d: %s", path, rec.Code, rec.Body.String())
+		p.t.Fatalf("POST %s 应 200，实际 %d: %s", p.path, rec.Code, rec.Body.String())
 	}
 	return rec
 }

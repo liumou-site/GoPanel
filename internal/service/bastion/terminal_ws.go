@@ -102,7 +102,9 @@ func ServeSSHTerminal(w http.ResponseWriter, r *http.Request) error {
 	defer close(idleStop)
 	go guardIdle(live, idleStop)
 
-	runTerminalPumps(r, ws, session, stdin, stdout, live, closed)
+	runTerminalPumps(&terminalPumpParams{
+		Req: r, WS: ws, Session: session, Stdin: stdin, Stdout: stdout, Live: live, Closed: closed,
+	})
 	return nil
 }
 

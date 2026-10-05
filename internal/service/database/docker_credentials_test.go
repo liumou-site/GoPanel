@@ -51,12 +51,12 @@ func TestCredFromEnv(t *testing.T) {
 }
 
 func TestCredFromArgsRedis(t *testing.T) {
-	// --requirepass xxx 形式
+	// --requirepass <值> 形式
 	got := credFromArgs(`redis`, []string{`redis-server`, `--requirepass`, `abc`})
 	if got.Password != `abc` {
 		t.Fatalf("redis requirepass 参数解析不符: %+v", got)
 	}
-	// --requirepass=xxx 形式
+	// --requirepass=<值> 形式
 	got = credFromArgs(`redis`, []string{`redis-server`, `--requirepass=xyz`})
 	if got.Password != `xyz` {
 		t.Fatalf("redis requirepass= 解析不符: %+v", got)

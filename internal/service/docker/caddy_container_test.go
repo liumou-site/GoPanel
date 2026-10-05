@@ -8,8 +8,18 @@ import (
 	"github.com/moby/moby/api/types/container"
 )
 
+// sumContainerParams sumContainer 入参（容器列表项的构造要素）。
+type sumContainerParams struct {
+	id      string            // 容器 ID
+	name    string            // 容器名（不带前导斜杠）
+	image   string            // 镜像名
+	labels  map[string]string // 容器标签（nil 表示无）
+	project string            // compose project（非空时自动打标签）
+}
+
 // sumContainer 构造容器列表项；project 非空时自动打 compose project 标签。
-func sumContainer(id, name, image string, labels map[string]string, project string) container.Summary {
+func sumContainer(p *sumContainerParams) container.Summary {
+	id, name, image, labels, project := p.id, p.name, p.image, p.labels, p.project
 	if project != `` {
 		if labels == nil {
 			labels = map[string]string{}
@@ -31,9 +41,9 @@ func caddyLabel() map[string]string { return map[string]string{roleLabelKey: rol
 func TestPickCaddyExplicit(t *testing.T) {
 	t.Setenv(envExplicitCaddy, `prod-caddy-1`)
 	items := []container.Summary{
-		sumContainer(`c1`, `test-caddy-1`, `caddy:2.11.4`, caddyLabel(), `test`),
-		sumContainer(`c2`, `prod-caddy-1`, `caddy:2.11.4`, caddyLabel(), `prod`),
-		sumContainer(`c3`, `prod-gopanel-1`, `docker.cnb.cool/liumou_site/gopanel/backend:latest`, nil, `prod`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `test-caddy-1`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `test`}),
+		sumContainer(&sumContainerParams{id: `c2`, name: `prod-caddy-1`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `prod`}),
+		sumContainer(&sumContainerParams{id: `c3`, name: `prod-gopanel-1`, image: `docker.cnb.cool/liumou_site/gopanel/backend:latest`, labels: nil, project: `prod`}),
 	}
 	got, err := pickCaddy(items, `test`)
 	if err != nil {
@@ -51,7 +61,7 @@ func TestPickCaddyExplicit(t *testing.T) {
 func TestPickCaddyExplicitNotFound(t *testing.T) {
 	t.Setenv(envExplicitCaddy, `no-such-container`)
 	items := []container.Summary{
-		sumContainer(`c1`, `test-caddy-1`, `caddy:2.11.4`, caddyLabel(), `test`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `test-caddy-1`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `test`}),
 	}
 	if _, err := pickCaddy(items, `test`); err == nil {
 		t.Fatal(`精确指定不存在的容器应报错，实际未报错`)
@@ -63,8 +73,8 @@ func TestPickCaddyExplicitNotFound(t *testing.T) {
 func TestPickCaddyByLabel(t *testing.T) {
 	t.Setenv(envExplicitCaddy, ``)
 	items := []container.Summary{
-		sumContainer(`c1`, `gopanel-caddy-1`, `caddy:2.11.4`, caddyLabel(), `gopanel`),
-		sumContainer(`c2`, `gopanel-backend-1`, `docker.cnb.cool/liumou_site/gopanel/backend:latest`, nil, `gopanel`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `gopanel-caddy-1`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `gopanel`}),
+		sumContainer(&sumContainerParams{id: `c2`, name: `gopanel-backend-1`, image: `docker.cnb.cool/liumou_site/gopanel/backend:latest`, labels: nil, project: `gopanel`}),
 	}
 	got, err := pickCaddy(items, `gopanel`)
 	if err != nil {
@@ -78,8 +88,8 @@ func TestPickCaddyByLabel(t *testing.T) {
 func TestPickCaddyByLabelAmbiguous(t *testing.T) {
 	t.Setenv(envExplicitCaddy, ``)
 	items := []container.Summary{
-		sumContainer(`c1`, `gopanel-caddy-1`, `caddy:2.11.4`, caddyLabel(), `gopanel`),
-		sumContainer(`c2`, `gopanel-caddy-2`, `caddy:2.11.4`, caddyLabel(), `gopanel`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `gopanel-caddy-1`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `gopanel`}),
+		sumContainer(&sumContainerParams{id: `c2`, name: `gopanel-caddy-2`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `gopanel`}),
 	}
 	if _, err := pickCaddy(items, `gopanel`); err == nil {
 		t.Fatal(`同 project 多个角色标签容器应报歧义，实际未报错`)
@@ -90,8 +100,8 @@ func TestPickCaddyByImageFallback(t *testing.T) {
 	t.Setenv(envExplicitCaddy, ``)
 	// 老编排未打角色标签：project 内唯一 caddy 镜像 → 镜像回退
 	items := []container.Summary{
-		sumContainer(`c1`, `gopanel-caddy-1`, `caddy:2-alpine`, nil, `gopanel`),
-		sumContainer(`c2`, `gopanel-backend-1`, `docker.cnb.cool/liumou_site/gopanel/backend:latest`, nil, `gopanel`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `gopanel-caddy-1`, image: `caddy:2-alpine`, labels: nil, project: `gopanel`}),
+		sumContainer(&sumContainerParams{id: `c2`, name: `gopanel-backend-1`, image: `docker.cnb.cool/liumou_site/gopanel/backend:latest`, labels: nil, project: `gopanel`}),
 	}
 	got, err := pickCaddy(items, `gopanel`)
 	if err != nil {
@@ -105,8 +115,8 @@ func TestPickCaddyByImageFallback(t *testing.T) {
 func TestPickCaddyByImageAmbiguous(t *testing.T) {
 	t.Setenv(envExplicitCaddy, ``)
 	items := []container.Summary{
-		sumContainer(`c1`, `gopanel-caddy-1`, `caddy:2.11.4`, nil, `gopanel`),
-		sumContainer(`c2`, `other-caddy-1`, `caddy:2-alpine`, nil, `gopanel`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `gopanel-caddy-1`, image: `caddy:2.11.4`, labels: nil, project: `gopanel`}),
+		sumContainer(&sumContainerParams{id: `c2`, name: `other-caddy-1`, image: `caddy:2-alpine`, labels: nil, project: `gopanel`}),
 	}
 	if _, err := pickCaddy(items, `gopanel`); err == nil {
 		t.Fatal(`同 project 多个 caddy 镜像容器应报歧义，实际未报错`)
@@ -117,8 +127,8 @@ func TestPickCaddyProjectIsolation(t *testing.T) {
 	t.Setenv(envExplicitCaddy, ``)
 	// 其它 project 的 caddy 容器不得串到本 project
 	items := []container.Summary{
-		sumContainer(`c1`, `test-caddy-1`, `caddy:2.11.4`, caddyLabel(), `test`),
-		sumContainer(`c2`, `prod-caddy-1`, `caddy:2.11.4`, caddyLabel(), `prod`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `test-caddy-1`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `test`}),
+		sumContainer(&sumContainerParams{id: `c2`, name: `prod-caddy-1`, image: `caddy:2.11.4`, labels: caddyLabel(), project: `prod`}),
 	}
 	if _, err := pickCaddy(items, `prod`); err != nil {
 		t.Fatalf(`project 过滤后应命中 prod 的 caddy: %v`, err)
@@ -132,7 +142,7 @@ func TestPickCaddyProjectIsolation(t *testing.T) {
 func TestPickCaddyNotFount(t *testing.T) {
 	t.Setenv(envExplicitCaddy, ``)
 	items := []container.Summary{
-		sumContainer(`c1`, `gopanel-backend-1`, `docker.cnb.cool/liumou_site/gopanel/backend:latest`, nil, `gopanel`),
+		sumContainer(&sumContainerParams{id: `c1`, name: `gopanel-backend-1`, image: `docker.cnb.cool/liumou_site/gopanel/backend:latest`, labels: nil, project: `gopanel`}),
 	}
 	if _, err := pickCaddy(items, `gopanel`); err == nil {
 		t.Fatal(`project 内无 caddy 应报未找到，实际未报错`)

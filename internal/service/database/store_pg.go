@@ -37,7 +37,7 @@ func (e *pgExec) QueryScalar(query string) (string, error) {
 	cmd := []string{`psql`, `-U`, `postgres`, `-tA`, `-c`, query}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
 	defer cancel()
-	out, code, err := execInContainer(ctx, e.container, cmd, []string{`PGPASSWORD=` + e.password})
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
 	if err != nil {
 		return ``, err
 	}

@@ -6,5 +6,5 @@
 //     list.go / detail.go / form.go / action.go；
 //   - 只做参数解析、调用 service、输出响应，不写业务规则。
 //
-// TODO(阶段3)：从旧 application/handler 按域迁移。
+// 待办（阶段3）：从旧 application/handler 按域迁移。
 package handler

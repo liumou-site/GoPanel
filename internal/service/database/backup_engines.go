@@ -28,7 +28,7 @@ func (b *BackupService) backupMysql(item *database.Database, dbName, fileBase st
 	}
 	if item.From == database.FromLocal {
 		// argv 直传容器（不经 sh -c），密码经环境变量；压缩在进程内完成
-		out, code, err := execInContainer(context.Background(), item.Address, args, []string{`MYSQL_PWD=` + pass})
+		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args, Env: []string{`MYSQL_PWD=` + pass}})
 		if err != nil {
 			return ``, err
 		}
@@ -64,7 +64,7 @@ func (b *BackupService) backupPg(item *database.Database, dbName, fileBase strin
 		args = append(args, `--all-databases`)
 	}
 	if item.From == database.FromLocal {
-		out, code, err := execInContainer(context.Background(), item.Address, args, []string{`PGPASSWORD=` + pass})
+		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args, Env: []string{`PGPASSWORD=` + pass}})
 		if err != nil {
 			return ``, err
 		}
@@ -104,8 +104,8 @@ func (b *BackupService) backupRedis(item *database.Database, fileBase string) (s
 		return ``, err
 	}
 	// 触发一次 SAVE（忽略持久化规则差异）
-	if _, code, err := execInContainer(context.Background(), item.Address,
-		[]string{`redis-cli`, `--no-auth-warning`, `SAVE`}, []string{`REDISCLI_AUTH=` + pass}); err != nil || code != 0 {
+	if _, code, err := execInContainer(context.Background(), &execParams{Container: item.Address,
+		Cmd: []string{`redis-cli`, `--no-auth-warning`, `SAVE`}, Env: []string{`REDISCLI_AUTH=` + pass}}); err != nil || code != 0 {
 		return ``, fmt.Errorf(`Redis SAVE 失败: %v`, err)
 	}
 	conf, err := executor.Config(`dir`, `dbfilename`)
@@ -144,7 +144,7 @@ func (b *BackupService) backupMongo(item *database.Database, dbName, fileBase st
 		}
 		defer removeInContainer(item.Address, cfgPath)
 		args = append(args, `--config`, cfgPath)
-		out, code, err := execInContainer(context.Background(), item.Address, args, nil)
+		out, code, err := execInContainer(context.Background(), &execParams{Container: item.Address, Cmd: args})
 		if err != nil {
 			return ``, err
 		}

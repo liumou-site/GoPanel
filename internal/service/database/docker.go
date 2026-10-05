@@ -48,23 +48,35 @@ func containerExecAttachConfig() client.ExecAttachOptions {
 	return client.ExecAttachOptions{TTY: false}
 }
 
-// execInContainer 在本机容器内执行命令并返回合并输出与退出码。
-// 用于 local 模式数据库的 SQL/命令执行与备份恢复。env 为可选环境变量
-// （如 MYSQL_PWD，避免密码出现在进程命令行）。
-func execInContainer(ctx context.Context, container string, cmd []string, env []string) (string, int, error) {
-	return execInContainerStdin(ctx, container, cmd, env, nil)
+// execParams 容器内命令执行的入参。
+//
+// 聚成结构体而非散参数：gvt 门禁限制单函数最多 4 个参数，而执行一次命令
+// 天然需要「连哪儿 + 跑什么 + 环境变量 + 喂什么」四要素再加 ctx，
+// 且 container/cmd/env/stdin 类型各异却语义相邻，拆散更易在调用点接错。
+type execParams struct {
+	Container string    // 目标容器名或 ID
+	Cmd       []string  // 容器内执行的 argv（不经 shell 拼接）
+	Env       []string  // 可选环境变量（如 MYSQL_PWD，避免密码出现在进程命令行）
+	Stdin     io.Reader // 可选标准输入（备份恢复的 SQL/归档流；nil 表示不喂入）
 }
 
-// execInContainerStdin 与 execInContainer 相同，额外把 stdin 送入容器内进程。
+// execInContainer 在本机容器内执行命令并返回合并输出与退出码。
+// 用于 local 模式数据库的 SQL/命令执行与备份恢复。
+func execInContainer(ctx context.Context, p *execParams) (string, int, error) {
+	return execInContainerStdin(ctx, p)
+}
+
+// execInContainerStdin 执行命令并把 p.Stdin（非 nil 时）送入容器内进程。
 // 备份恢复用它把解压后的 SQL/归档直接喂给 mysql/psql/mongorestore，
 // 无需落盘临时文件、也不经 sh -c 拼接命令（无 shell 注入面）。
-func execInContainerStdin(ctx context.Context, container string, cmd []string, env []string, stdin io.Reader) (string, int, error) {
+func execInContainerStdin(ctx context.Context, p *execParams) (string, int, error) {
+	container, stdin := p.Container, p.Stdin
 	dcli, err := newDockerClient()
 	if err != nil {
 		return ``, -1, err
 	}
 	defer dcli.Close()
-	opts := containerExecConfig(cmd, env)
+	opts := containerExecConfig(p.Cmd, p.Env)
 	opts.AttachStdin = stdin != nil
 	execID, err := dcli.ExecCreate(ctx, container, opts)
 	if err != nil {
