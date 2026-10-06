@@ -1,5 +1,35 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-06（重构——`server.New` 的路由装配抽离为 `routes.go`）
+
+1. 起因：ISSUE #46 落地 WS 推送时，`internal/server/server.go` 的 `New`
+   本就超过 `funlen` 的 60 语句上限（改前 86、改后 88），是仓库既有基线，
+   当时没顺手动。本次按 PR #47 里挂出的那个尾巴把这段抽出去。
+
+2. 改动（纯搬迁，不改行为）：把「按域注册业务路由」整段（约 124 行）从
+   `New` 移到新增的 `internal/server/routes.go`，落成包内函数
+   `registerRoutes(e, cfg, s) func()`。它返回前端兜底路由的注册函数，
+   由 `New` 在最后执行 —— gin 只有一条 `NoRoute`，晚挂覆盖早挂，
+   集中到调用方才能看清「SPA 兜底必须最后」这条约束。
+   `New` 只留引擎创建、信任代理、全局中间件链与收尾，95 行。
+
+3. 顺带收起一处易踩的空转：搬迁过程中一度把 `/healthz` 一起挪进
+   `registerRoutes`，而 `New` 仍在原地注册同名路由，触发 gin
+   `handlers are already registered for path '/healthz'` 直接 panic
+   （`internal/server` 包测试捕获）。已确认 `/healthz` 属引擎级探活、
+   不归业务域，留在 `New`；基线复现亦已核对为「改动引入」而非既有问题。
+
+4. 文件头注释补齐分工表（server.go / routes.go / frontend_assets.go /
+   server_run.go 各管一段），`routes.go` 写清三条挂载链的安全语义差异
+   （`api` 经 EntranceGuard、`authed` 经 AuthRequired、免登录分支的
+   一次性票据仍在 `api` 组下）。
+
+5. 验证：搬迁段与原文逐行比对一致（仅首行注释措辞调整）。
+   `go build ./...`、`go vet`、`gofmt -l` 通过；
+   `go test ./internal/server/ ./internal/handler/sysinfo/ ./internal/service/sysinfo/` 通过；
+   `tool/checkline internal/server/` 全部 ≤ 300 行。
+
+
 ### 2026-10-06（修复——gvt 规范检查「假绿」：引擎被包成函数后 `set --` 吞掉了全部参数）
 
 1. 现象：ISSUE #38 改完（PR #45 用 gvt 官方检查镜像替代自建工具链）后，
