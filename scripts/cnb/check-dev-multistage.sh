@@ -405,6 +405,107 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "check-dev-multistage.sh 找不到 gvt-hook-check.sh 的 run_module —— 无法验证引擎调用姿势"
 	fi
+	# ⑨ 每次检查前必须**强制拉取镜像**（ISSUE #51）
+	#    用户诉求原文：「gvt 检查要每次先强制拉取镜像」——镜像在远端更新后，
+	#    docker run 默认只认本地旧层，检查结论会与 gvt 当前版本脱节。
+	#    同样做**行为断言**（文本断言看不出 pull 有没有真的把镜像名传下去）：
+	#    抽出 pull_image 定义、换假引擎实跑，断言 `pull <镜像>` 确实到了引擎；
+	#    再断言拉取失败时不静默放行（die）。
+	if _pull_body="$(sed -n '/^pull_image()/,/^}/p' "$GVT_CHECK")" && [ -n "$_pull_body" ]; then
+		_pull_probe="$(mktemp)"
+		{
+			printf '%s\n' \
+				'GATE_ENGINE_SET="/usr/bin/echo"' \
+				'log() { :; }' \
+				'PULLED_IMAGES=""'
+			printf '%s\n' "$_pull_body"
+			printf '%s\n' 'pull_image PULL_PROBE_5150'
+		} >"$_pull_probe"
+		_pull_out="$(CDPATH= cd /tmp && sh "$_pull_probe" 2>&1 || true)"
+		rm -f "$_pull_probe"
+		if printf '%s' "$_pull_out" | grep -q 'pull PULL_PROBE_5150'; then
+			ok "gvt-hook-check.sh 的 pull_image 真的把镜像名传给了引擎（ISSUE #51）"
+		else
+			bad "gvt-hook-check.sh 的 pull_image 没把镜像名传下去 —— 实际执行的是裸引擎（拉取形同虚设）"
+		fi
+		# pull 失败必须 die（不静默放行、不降级用旧镜像）
+		if printf '%s' "$_pull_body" | grep -q '|| die'; then
+			ok "gvt-hook-check.sh 拉取失败即 die（不静默放行）"
+		else
+			bad "gvt-hook-check.sh 拉取失败未 die —— 会拿节点上的旧镜像继续检查（假绿风险）"
+		fi
+	else
+		bad "check-dev-multistage.sh 找不到 gvt-hook-check.sh 的 pull_image —— 无法验证强制拉取"
+	fi
+	# ⑨.1 「强制拉取」必须在**调用链上真的发生**，而不只是定义了函数 / 写了注释。
+	#   上面 ⑨ 只证明 pull_image 自己能干活；这里证明主循环**真的会调它**——
+	#   把调用点删掉（函数还在、注释还在）是最容易发生的静默退化。
+	#   做法：在假引擎下完整跑一遍脚本（dry-run 只打印不执行，跑不到调用点，
+	#   故用真跑 + 假引擎），断言输出里既有 `pull <镜像>`、又有 `hook -m <模块>`。
+	#  探针要喂三块：pull_image、run_module、以及主循环本体。
+	_run_body="$(sed -n '/^run_module()/,/^}/p' "$GVT_CHECK")"
+	#  主循环段按**行号**切（不做正则匹配）：这一段里含 printf 的 \n 转义与
+	#  方括号，交给 awk 的 printf 会被解释掉、交给 sed 地址范围会报
+	#  `Invalid range end` —— 先定位起止行号，再按行号取值最稳。
+	_e2e_from="$(grep -n '^FAIL_MODULES=""' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	# 终点的 `exit 1` 是**缩进**的（在汇总的 if 里），故匹配不可锚定行首；
+	# 从起点之后找第一条 `exit 1` 行。
+	#  ⚠️ 用 [[:space:]] 而不是 \s：mawk / busybox awk 不认 \s（实测返回空）。
+	_e2e_to="$(awk -v from="$((_e2e_from))" 'NR > from && /^[[:space:]]*exit 1[[:space:]]*$/ { print NR; exit }' "$GVT_CHECK")"
+	if [ -n "$_e2e_from" ] && [ -n "$_e2e_to" ] && [ "$_e2e_to" -gt "$_e2e_from" ]; then
+		_e2e_body="$(sed -n "${_e2e_from},${_e2e_to}p" "$GVT_CHECK")"
+	fi
+	if [ -n "${_e2e_body:-}" ]; then
+		_e2e_file="$(mktemp)"
+		{
+			printf '%s\n' \
+				'GATE_ENGINE_SET="/usr/bin/echo"' \
+				'GATE_ENGINE_DESC="probe-engine"' \
+				'log() { :; }' \
+				'die() { printf "die: %s\\n" "$*" >&2; exit 1; }' \
+				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-e2e' \
+				'mkdir -p "$GVT_CHECK_CACHE_DIR/go"' \
+				'ROOT_DIR=/tmp' \
+				'PULLED_IMAGES=""'
+			printf '%s\n' "$_pull_body"
+			printf '%s\n' "$_run_body"
+			printf '%s\n' \
+				'MODULES="backend"' \
+				'BACKEND_IMAGE="E2E_IMG_PROBE_9911"' \
+				'FRONTEND_IMAGE="E2E_IMG_PROBE_9911"'
+			printf '%s\n' "$_e2e_body"
+		} >"$_e2e_file"
+		_e2e_out="$(CDPATH= cd /tmp && sh "$_e2e_file" 2>&1 || true)"
+		rm -f "$_e2e_file"
+		if printf '%s' "$_e2e_out" | grep -q 'pull E2E_IMG_PROBE_9911' &&
+			printf '%s' "$_e2e_out" | grep -q 'run --rm --pull=always' &&
+			printf '%s' "$_e2e_out" | grep -q 'hook -m backend'; then
+			ok "gvt-hook-check.sh 主循环真的先 pull 再 run --pull=always（ISSUE #51 落在调用链上）"
+		else
+			bad "gvt-hook-check.sh 主循环没有先 pull 就 run —— 强制拉取只停在函数定义/注释里（静默退化）"
+		fi
+	else
+		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的模块循环 —— 无法验证强制拉取落在调用链上"
+	fi
+	# 反向红线：不得再把镜像内 gvt 工具链目录挂进来「跨构建复用」
+	#   镜像入口的逻辑是「工具装不上就报错」，挂进来的目录一旦与新镜像自带布局
+	#   不一致，宿主机直跑节点上就直接判红（构建 cnb-g3b-1k4987997 现场）。
+	#   ⚠️ 只看**代码行**（剥掉注释）：头部解释性注释里提到过 gvtcache 不算违规。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF 'gvtcache'; then
+		bad "gvt-hook-check.sh 仍把镜像内 gvt 工具链缓存挂进来 —— 会与镜像自带布局冲突并判红（ISSUE #51）"
+	else
+		ok "gvt-hook-check.sh 不再挂镜像内 gvt 工具链缓存（环境完全由镜像决定）"
+	fi
+fi
+# .cnb/checks.yml 的两条门禁同样要先拉镜像（ISSUE #51）
+#  ⚠️ 只数**代码行**：注释里写了 --pull=always 不算数（这正是本门禁
+#     自己踩过的假绿 —— 改注释就能骗过文本断言）。
+_ck_pull_code="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -c -- '--pull=always' || true)"
+_ck_pull_calls="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -c '"[$]@" pull ' || true)"
+if [ "$_ck_pull_code" -ge 2 ] && [ "$_ck_pull_calls" -ge 2 ]; then
+	ok ".cnb/checks.yml 的两条门禁都先显式 pull 且 run 带 --pull=always（ISSUE #51）"
+else
+	bad ".cnb/checks.yml 有门禁未显式拉镜像（显式 pull 代码行 $_ck_pull_calls 处、run --pull=always 代码行 $_ck_pull_code 处，各应 ≥2）—— 发版门禁会拿本地旧镜像跑（ISSUE #51）"
 fi
 
 # stage 片段必须在 dev-produce.yml 定义，并挂 .paths-gvt-hook

@@ -44,7 +44,26 @@
 #    GVT_CHECK_IMAGE_BACKEND / GVT_CHECK_IMAGE_FRONTEND
 #                            覆盖镜像地址（默认见 .cnb/env.yml 的 .images-cn.build）
 #    GVT_CHECK_DRY_RUN=1     只打印将执行的命令，不真跑（本地排障）
-#    GVT_CHECK_CACHE_DIR     工具链缓存目录（挂到 /root/.cache 与 /go，跨构建复用）
+#    GVT_CHECK_IMAGE_PULL=0  跳过强制拉取（改用节点已有镜像；排障用，日常别关）
+#
+#  ── 每次先强制拉取镜像（2026-10-06，ISSUE #51）──────────────
+#  「gvt 镜像已经更新了」——而 docker run 默认只认**本地已有**的镜像：
+#  镜像在远端更新后，不显式 pull 的节点会一直用旧层，检查结论与 gvt 当前版本脱节
+#  （用户诉求原文：**gvt 检查要每次先强制拉取镜像**）。
+#  因此每次检查前都 `pull` 一遍，并额外用 `--pull=always` 兜底 run：
+#    · `pull` 显式执行 → 拉取过程有独立日志与失败退出码，排障时一眼可见，不用猜；
+#    · `--pull=always`  → 即使有人把 run 换成别的形态，也不会回落到旧层；
+#    · 失败即判红（**不降级用本地镜像**）：门禁宁可红，也不拿旧镜像给一个假绿。
+#
+#  ── 不再挂载 gvt 工具链缓存（2026-10-06，ISSUE #51）──────────
+#  历史做法是把 `${TMPDIR}/gvt-check-cache/gvtcache` 挂到镜像内 /root/.cache/gvt，
+#  让镜像里的工具安装步骤跨构建复用。但镜像入口的逻辑是「工具装不上就报错」：
+#     [gvt-check] 错误：gvt 未安装成功，可设置 GVT_TOOLS_FORCE=1 重试
+#  挂进来的目录一旦与**新镜像**自带的工具布局不一致（版本升级换了路径 / 目录残留），
+#  宿主机直跑节点上就直接判红（构建 cnb-g3b-1k4987997 现场）。
+#  既然每次都拉最新镜像，镜像本身就自带工具，这层缓存只剩「和镜像抢目录」的风险：
+#  改为**不挂缓存**，检查环境完全由镜像决定（少一层变量，失败也少一个怀疑对象）。
+#  ⚠️ 只挂 /go（Go 模块缓存）：它是下载加速，且不参与镜像内的工具安装判定。
 #
 #  ⚠️ 不装工具链、不静默跳过：拿不到镜像/引擎就**明确报错**（门禁不产假绿）。
 # ============================================================
@@ -193,14 +212,51 @@ if [ -n "${CNB_TOKEN:-}" ]; then
 		log "⚠️  制品库登录失败（继续尝试公开拉取）"
 fi
 
-# 工具链缓存：跨构建复用镜像内的 gvt 与各检查工具安装结果。
+# Go 模块缓存：跨构建复用镜像内下载的依赖（纯加速，不参与工具安装判定）。
 #  ⚠️ 默认落在**仓库之外**（系统临时目录）：后端模块 dir="."，`gvt hook -m`
 #     会走遍全仓且不读 .gitignore，缓存在仓内会被当成源码扫描（gofmt/行数必红）。
 GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_DIR:-${TMPDIR:-/tmp}/gvt-check-cache}"
 case "$GVT_CHECK_CACHE_DIR/" in
 "$ROOT_DIR"/*) die "缓存目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
 esac
-mkdir -p "$GVT_CHECK_CACHE_DIR/go" "$GVT_CHECK_CACHE_DIR/gvtcache"
+mkdir -p "$GVT_CHECK_CACHE_DIR/go"
+
+# ------------------------------------------------------------
+# 每次检查前**强制拉取镜像**（ISSUE #51）
+#
+#  · 显式 `pull`（而不是只靠 run 时的隐式拉取）：拉取过程在日志里独立可见，
+#    网络/制品库问题在这里就亮出来，不必等 gvt 的间接报错；
+#  · 失败即 die：**不降级用节点上的旧镜像** —— 旧镜像的 gvt 与 .gvt 配置口径
+#    可能已经错位，用它的检查结论等于假绿（门禁宁可红）；
+#  · 同一模块只拉一次：多模块时避免重复拉取（去重集合见下）。
+# ------------------------------------------------------------
+PULLED_IMAGES=""
+pull_image() {
+	_img="$1"
+	case " $PULLED_IMAGES " in
+	*" $_img "*) return 0 ;;
+	esac
+	if [ "${GVT_CHECK_IMAGE_PULL:-1}" != "1" ]; then
+		log "⚠️  跳过镜像拉取（GVT_CHECK_IMAGE_PULL=0，使用节点已有镜像）：$_img"
+		PULLED_IMAGES="$PULLED_IMAGES $_img"
+		return 0
+	fi
+	log "拉取检查镜像（强制刷新到远端最新）：$_img"
+	(
+		_old_ifs="$IFS"
+		IFS='
+'
+		# shellcheck disable=SC2086
+		set -- $GATE_ENGINE_SET
+		IFS="$_old_ifs"
+		"$@" pull "$_img"
+	) || die "拉取检查镜像失败：$_img
+       · 制品库登录是否成功（见上方「登录 CNB 制品库」日志）；
+       · 镜像地址是否存在 / 可访问（.cnb/env.yml 的 .images-cn.build）；
+       · 网络与鉴权问题由运维处理 —— 门禁**不降级**用节点上的旧镜像，
+         那会让检查结论与 gvt 当前版本脱节（ISSUE #51）。"
+	PULLED_IMAGES="$PULLED_IMAGES $_img"
+}
 
 # ------------------------------------------------------------
 # 跑一个模块：把仓库挂到 /workspace，参数透传给镜像内的 gvt
@@ -211,7 +267,8 @@ mkdir -p "$GVT_CHECK_CACHE_DIR/go" "$GVT_CHECK_CACHE_DIR/gvtcache"
 #    避免 docker 忽略 -w 后保留镜像 CMD 把要跑的命令吞掉（历史踩坑）；
 #  · 同时把 WORKSPACE 指到挂载点：镜像入口据此定位项目根（读 .gvt/check.env
 #    的 gvt 版本、跑 gvt hook），否则它会去默认的 /workspace 找、落空；
-#  · 缓存挂到镜像内的 /go（GOMODCACHE）与 /root/.cache/gvt，跨构建复用。
+#  · 只把 Go 模块缓存挂到镜像内的 /go（GOMODCACHE）加速依赖下载；
+#    gvt 工具链**不挂缓存**，完全由镜像自带（ISSUE #51，见头部说明）。
 # ------------------------------------------------------------
 run_module() {
 	_id="$1"
@@ -224,10 +281,11 @@ run_module() {
 		# shellcheck disable=SC2086
 		set -- $GATE_ENGINE_SET
 		IFS="$_old_ifs"
-		"$@" run --rm \
+		# --pull=always：即使镜像层已在本地，也让引擎回去问一次远端
+		#   （与上方 pull_image 双保险；pull_image 负责把失败显式暴露出来）
+		"$@" run --rm --pull=always \
 			-v "$PWD:$PWD" -w "$PWD" \
 			-v "$GVT_CHECK_CACHE_DIR/go:/go" \
-			-v "$GVT_CHECK_CACHE_DIR/gvtcache:/root/.cache/gvt" \
 			-e WORKSPACE="$PWD" \
 			-e CI=true \
 			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
@@ -250,11 +308,14 @@ for _id in $MODULES; do
 	*) die "未知模块类型：$_id（预期 backend 或 frontend/*，见 .gvt/hook/ 目录结构）" ;;
 	esac
 	if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
+		log "[dry-run] $GATE_ENGINE_DESC pull $_img"
 		log "[dry-run] $GATE_ENGINE_DESC run ... $_img hook -m $_id"
 		OK_MODULES="$OK_MODULES $_id"
 		continue
 	fi
 	_rc=0
+	# 每次检查前强制拉取镜像（ISSUE #51）：失败即 die，不落回旧镜像
+	pull_image "$_img" || exit 1
 	run_module "$_id" "$_img" || _rc=$?
 	if [ "$_rc" = "0" ]; then
 		OK_MODULES="$OK_MODULES $_id"
@@ -277,7 +338,8 @@ if [ -n "$FAIL_MODULES" ]; then
 	printf '[gvt-hook] ❌ 未通过模块：%s\n' "${FAIL_MODULES# }"
 	printf '[gvt-hook] 本地复现（与 CI 同一条命令）：\n'
 	for _id in $FAIL_MODULES; do
-		printf '[gvt-hook]     docker run --rm -v "$PWD":$PWD -w $PWD <check-镜像> hook -m %s\n' "$_id"
+		printf '[gvt-hook]     docker pull <check-镜像>\n'
+		printf '[gvt-hook]     docker run --rm --pull=always -v "$PWD":$PWD -w $PWD <check-镜像> hook -m %s\n' "$_id"
 	done
 	exit 1
 fi
