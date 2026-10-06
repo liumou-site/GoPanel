@@ -1,4 +1,4 @@
-/** 卸载确认对话框：预览动作 + 级联勾选关联资源（网站 → 上游 → 后端节点） */
+/** 卸载确认对话框：预览动作 + 级联勾选关联资源（网站 → 上游 → 后端节点；无网站绑定时从上游起勾） */
 import { useEffect, useState } from "react";
 import { Checkbox, Modal, Spin, Typography, message } from "antd";
 import { uninstallStoreApp } from "@/api/store";
@@ -89,11 +89,13 @@ export default function UninstallModal({
     }
   };
 
-  // 级联可用性：勾了网站才能勾上游，勾了上游才能勾后端节点（与清理顺序一致）
+  // 级联可用性：有网站绑定时勾了网站才能勾上游；网站无绑定时起点下沉到
+  // 上游（上游可独立勾选），勾了上游才能勾后端节点（与清理顺序一致）
   const hasSites = related.sites.length > 0;
   const hasUpstreams = related.upstreams.length > 0;
   const hasNodes = related.nodes.length > 0;
   const sitesReady = cleanupSites && hasSites;
+  const upstreamsReady = hasUpstreams && (sitesReady || !hasSites);
 
   /** 关联资源名清单（勾选后展开，次要文字随主题切换） */
   const renderNames = (names: string[]) =>
@@ -176,7 +178,7 @@ export default function UninstallModal({
           {cleanupSites && renderNames(related.sites)}
           <Checkbox
             checked={cleanupUpstreams}
-            disabled={!sitesReady || !hasUpstreams}
+            disabled={!upstreamsReady}
             onChange={(e) => {
               setCleanupUpstreams(e.target.checked);
               if (!e.target.checked) {
