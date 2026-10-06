@@ -18,6 +18,10 @@
 #  跑在**平台构建机**上：job 已声明 `services: [docker]`（release.yml），
 #  平台注入 dind，stage 内直接用 docker CLI 跑镜像。
 #
+#  ⚠️ 每次运行前先 `pull` 检查镜像（ISSUE #51）：镜像在远端更新后，本地旧层
+#    不会被自动刷新 —— 不拉就可能拿旧 gvt 做检查，结论与当前版本脱节。
+#    拉取失败**明确判红**，不降级用节点上的旧镜像。
+#
 #  ⚠️ 运行时两条纪律（历史踩坑，别回退）：
 #    · 命令一律用 `sh`（alpine 镜像里只有 busybox sh，没有 bash）；
 #    · 跑自定义命令必须 `--entrypoint=` 覆盖镜像 ENTRYPOINT（gvt-check /
@@ -86,9 +90,15 @@
     # 引擎前缀是换行分隔位参序列，必须内联还原（`set --` 只影响当前 shell）
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
     "$@" info >/dev/null 2>&1 || { echo "[lint-check] 引擎 $GATE_ENGINE_DESC 存在但 info 失败" >&2; exit 1; }
+    # 每次先强制拉取检查镜像（ISSUE #51）：镜像在远端更新后，本地旧层不会被
+    # 自动刷新，检查结论会与 gvt 当前版本脱节。显式 pull 让拉取过程可见，
+    # 失败即判红 —— 门禁不降级用旧镜像。后面 run 再带 --pull=always 兜底。
+    _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
+    "$@" pull "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
+      || { echo "[lint-check] 拉取检查镜像失败（见上方输出）" >&2; exit 1; }
     # 镜像 ENTRYPOINT 是 gvt-check，这里要跑的是自定义命令 → --entrypoint= 覆盖
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    set -- "$@" run --rm --entrypoint= \
+    set -- "$@" run --rm --pull=always --entrypoint= \
       -v "$PWD:$PWD" -w "$PWD" \
       -e GOPROXY="$GOPROXY" -e GOSUMDB="$GOSUMDB" -e GOTOOLCHAIN=local -e CI=true \
       "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
@@ -144,8 +154,12 @@
         --config.registry="${NPM_REGISTRY:-https://registry.npmmirror.com}"
       pnpm typecheck
       pnpm lint'
+    # 每次先强制拉取检查镜像（ISSUE #51，理由同 lint-check）
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    set -- "$@" run --rm --entrypoint= -v "$PWD":$PWD -w $PWD \
+    "$@" pull "${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}" \
+      || { echo "[lint-frontend] 拉取检查镜像失败（见上方输出）" >&2; exit 1; }
+    _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
+    set -- "$@" run --rm --pull=always --entrypoint= -v "$PWD":$PWD -w $PWD \
       -e CI=true -e NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
       -e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
       "${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}" \
