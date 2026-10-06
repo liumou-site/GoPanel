@@ -97,6 +97,10 @@ func TestContainerDetectWinsOverHost(t *testing.T) {
 // servicemgr 统一裁决（本机已有原生安装时原生优先，否则按容器）——
 // 这里注入已停止容器，断言探测候选与 servicemgr 的运行方式判定一致，
 // 保证「站点设置」与「服务管理」看到的是同一个实例。
+//
+// 判定口径必须用 StatusWithSelection（容器感知）：probeContainerDirs 走的正是它。
+// 误用 Status()（nativeStatusOfEntry，RunMode 恒为 ModeNative）会得到本机原生形态，
+// 与容器候选天然矛盾——CI 上无 systemd 时该断言必挂。
 func TestContainerProbeStoppedFollowsMode(t *testing.T) {
 	base := t.TempDir()
 	siteDir := filepath.Join(base, `www`, `conf.d`)
@@ -112,7 +116,7 @@ func TestContainerProbeStoppedFollowsMode(t *testing.T) {
 			mount(siteDir, `/usr/local/openresty/nginx/conf/conf.d`),
 		},
 	}})
-	st := servicemgr.Svc.Status(ServerKindOpenResty)
+	st := servicemgr.Svc.StatusWithSelection(ServerKindOpenResty, ``)
 	cands := containerDirCandidates(ServerKindOpenResty, PathKindConfig)
 	inContainer := st != nil && st.RunMode == servicemgrdata.ModeDocker
 	if inContainer && len(cands) == 0 {
