@@ -160,24 +160,36 @@ cnb_resolve_engine >/dev/null 2>&1 || die "无可用容器引擎（docker/podman
       门禁**不装工具链**、也不静默跳过。"
 log "容器引擎：$GATE_ENGINE_DESC"
 
-# 引擎是换行分隔的位参序列，还原成本层位置参数（`set --` 只影响当前层，
-# 不能包成函数带出去，见 scripts/cnb/sourced-guard.sh 说明）
-engine() {
-	_old_ifs="$IFS"
-	IFS='
-'
-	# shellcheck disable=SC2086
-	set -- $GATE_ENGINE_SET
-	IFS="$_old_ifs"
-	"$@"
-}
+# 引擎是换行分隔的位参序列，展开与调用必须在**同一层**完成。
+#
+# ⚠️ 不要包成 `engine() { set -- ...; "$@"; }` 这种函数 —— `set --` 改的是
+#    **当前函数的**位置参数，它会把调用方传进来的参数（`run --rm -v ...`）
+#    整批覆盖掉，于是实际执行的是**裸 `docker`**：docker 打一屏 usage、返回 0，
+#    脚本据此判「✅ 通过」—— 检查一项没跑，却给出全绿（ISSUE #38 现场：
+#    gvt 规范检查 stage 从 62s 掉到 311ms，日志里两屏 docker --help）。
+#    这与 scripts/cnb/sourced-guard.sh 警告的是同一个坑的另一面。
+#
+# 因此用**子 shell**：`set --` 只污染子 shell，调用方位置参数原封不动，
+# 业务参数在 `"$@"` 之后追加（顺序：引擎前缀 → 应用参数）。
+#
+# 本文件里两处用到引擎，都按上面的姿势内联展开（不在函数里 `set --`）：
+#   · 制品库登录（下方）—— 直接在同一层展开；
+#   · run_module（下方）—— 包一层子 shell，隔离 `set --` 的影响范围。
 
 # 登录 CNB 制品库（镜像在其上）：有 CNB_TOKEN 就登，没有则走公开拉取。
 # 密码用 --password-stdin，避免 token 出现在进程列表 / 日志里。
 if [ -n "${CNB_TOKEN:-}" ]; then
 	log "登录 CNB 制品库 ${CNB_DOCKER_REGISTRY:-docker.cnb.cool}"
-	printf '%s' "$CNB_TOKEN" | engine login "${CNB_DOCKER_REGISTRY:-docker.cnb.cool}" \
-		-u "${CNB_TOKEN_USER_NAME:-cnb}" --password-stdin >/dev/null 2>&1 ||
+	(
+		_old_ifs="$IFS"
+		IFS='
+'
+		# shellcheck disable=SC2086
+		set -- $GATE_ENGINE_SET
+		IFS="$_old_ifs"
+		printf '%s' "$CNB_TOKEN" | "$@" login "${CNB_DOCKER_REGISTRY:-docker.cnb.cool}" \
+			-u "${CNB_TOKEN_USER_NAME:-cnb}" --password-stdin
+	) >/dev/null 2>&1 ||
 		log "⚠️  制品库登录失败（继续尝试公开拉取）"
 fi
 
@@ -205,19 +217,27 @@ run_module() {
 	_id="$1"
 	_img="$2"
 	log "---- gvt hook -m $_id（$_img）----"
-	engine run --rm \
-		-v "$PWD:$PWD" -w "$PWD" \
-		-v "$GVT_CHECK_CACHE_DIR/go:/go" \
-		-v "$GVT_CHECK_CACHE_DIR/gvtcache:/root/.cache/gvt" \
-		-e WORKSPACE="$PWD" \
-		-e CI=true \
-		-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
-		-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
-		-e NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
-		-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
-		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
-		"$_img" \
-		hook -m "$_id"
+	(
+		_old_ifs="$IFS"
+		IFS='
+'
+		# shellcheck disable=SC2086
+		set -- $GATE_ENGINE_SET
+		IFS="$_old_ifs"
+		"$@" run --rm \
+			-v "$PWD:$PWD" -w "$PWD" \
+			-v "$GVT_CHECK_CACHE_DIR/go:/go" \
+			-v "$GVT_CHECK_CACHE_DIR/gvtcache:/root/.cache/gvt" \
+			-e WORKSPACE="$PWD" \
+			-e CI=true \
+			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
+			-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
+			-e NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
+			-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
+			-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
+			"$_img" \
+			hook -m "$_id"
+	)
 }
 
 FAIL_MODULES=""
