@@ -11,6 +11,7 @@ import {
   DeleteOutlined,
   FolderOpenOutlined,
   FolderOutlined,
+  PlusOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 import {
@@ -21,9 +22,11 @@ import type { DockerComposeItem } from "@/types/docker/response";
 import { formatRelativeTime } from "@/utils/format";
 import { reportError } from "@/utils/error";
 import ComposeContainers from "./ComposeContainers";
+import ComposeCreateModal from "./ComposeCreateModal";
 import { confirmComposeDelete } from "./composeDelete";
 import ComposeDirDrawer from "./ComposeDirDrawer";
 import ComposeEditor from "./ComposeEditor";
+import TaskProgressModal from "./TaskProgressModal";
 import { useComposeFileJump } from "./useComposeFileJump";
 
 const statusMeta: Record<string, { color: string; label: string }> = {
@@ -38,6 +41,12 @@ export default function ComposeTab() {
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState("");
   const [dirOpen, setDirOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  // 创建任务进度弹窗（任务 ID 非空时打开；关闭后刷新并选中新项目）
+  const [createTask, setCreateTask] = useState<{
+    name: string;
+    taskId: string;
+  } | null>(null);
   const jumpToFileManager = useComposeFileJump();
 
   const loadProjects = useCallback(async () => {
@@ -89,12 +98,22 @@ export default function ComposeTab() {
         }}
         title="编排项目"
         extra={
-          <Button
-            size="small"
-            icon={<ReloadOutlined />}
-            onClick={loadProjects}
-            loading={loading}
-          />
+          <Space size={4}>
+            <Button
+              size="small"
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => setCreateOpen(true)}
+            >
+              新建
+            </Button>
+            <Button
+              size="small"
+              icon={<ReloadOutlined />}
+              onClick={loadProjects}
+              loading={loading}
+            />
+          </Space>
         }
       >
         {projects.length === 0 && !loading && (
@@ -219,6 +238,24 @@ export default function ComposeTab() {
           onClose={() => setDirOpen(false)}
         />
       )}
+      <ComposeCreateModal
+        open={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onCreated={(name, taskId) => {
+          setCreateOpen(false);
+          setCreateTask({ name, taskId });
+        }}
+      />
+      <TaskProgressModal
+        taskId={createTask?.taskId ?? null}
+        title={createTask ? `创建编排：${createTask.name}` : ""}
+        onClose={() => {
+          const name = createTask?.name;
+          setCreateTask(null);
+          loadProjects();
+          if (name) setSelected(name);
+        }}
+      />
     </div>
   );
 }

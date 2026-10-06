@@ -33,6 +33,8 @@ type ComposeItem struct {
 }
 
 // ListComposeProjects 按 compose label 分组列出所有编排项目。
+// 自定义编排（面板 data/compose 目录内）即使当前没有容器（启动失败 /
+// 容器已删除）也一并列出，保证可见可编辑。
 func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
@@ -54,6 +56,18 @@ func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
 			}
 		}
 	}
+	// 磁盘扫描补充「有编排文件但无容器」的自定义编排
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		seen[item.Name] = struct{}{}
+	}
+	items = append(items, scanCustomComposeProjects(seen)...)
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].CreatedAt != items[j].CreatedAt {
+			return items[i].CreatedAt > items[j].CreatedAt
+		}
+		return items[i].Name < items[j].Name
+	})
 	return items, nil
 }
 

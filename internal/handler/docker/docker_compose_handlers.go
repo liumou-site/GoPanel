@@ -1,10 +1,14 @@
-// docker_compose_handlers.go 编排项目增强接口：文件保存 / 日志 / 环境变量 / 目录浏览。
+// docker_compose_handlers.go 编排项目增强接口：创建 / 文件保存 / 日志 / 环境变量 / 目录浏览。
 package docker
 
 import (
+	"errors"
+	"strings"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou.site/GoPanel/internal/response"
+	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
 )
 
 // ComposeSaveRequest 保存编排文件请求。
@@ -21,6 +25,44 @@ type ComposeSaveRequest struct {
 type ComposeEnvSaveRequest struct {
 	Name    string `json:"name"`    // 编排项目名
 	Content string `json:"content"` // .env 文件文本内容（KEY=VALUE 格式，# 注释保留）
+}
+
+// ComposeCreateRequest 创建自定义编排请求。
+type ComposeCreateRequest struct {
+	Name    string `json:"name"`    // 编排项目名（小写字母数字开头，即目录名）
+	Content string `json:"content"` // compose YAML 文件完整内容
+}
+
+// ComposeCreate 创建自定义编排（参考 1Panel 的编辑器创建）：校验通过后
+// 创建后台任务——建目录写入编排文件 → 解析镜像清单 → 逐镜像拉取（实时
+// 进度）→ docker compose up -d，立即返回 task_id 供弹窗与任务中心轮询。
+// 编排文件落盘于面板工作目录 data/compose/<项目名>/docker-compose.yml。
+//
+// @Summary 创建自定义编排
+// @Description 校验项目名与 YAML 后创建后台任务（写文件 + 拉取镜像 + 启动服务），返回 task_id
+// @Tags docker
+// @Accept json
+// @Produce json
+// @Param body body ComposeCreateRequest true "项目名与编排内容"
+// @Success 200 {object} response.Body "操作成功（返回 task_id）"
+// @Failure 400 {object} response.Body "项目名不合法 / 重名 / YAML 语法错误"
+// @Failure 409 {object} response.Body "同名编排任务进行中"
+// @Router /manager/docker/compose_create [post]
+func (h *Handler) ComposeCreate(c *gin.Context) {
+	var req ComposeCreateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "参数错误: "+err.Error())
+		return
+	}
+	taskID, err := h.svc.CreateCompose(req.Name, req.Content)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"name": strings.TrimSpace(req.Name), "task_id": taskID})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "同名编排任务正在进行中，请稍后再试")
+	default:
+		response.BadRequest(c, "创建编排失败: "+err.Error())
+	}
 }
 
 // ComposeSave 保存编排文件（YAML 校验通过后写回宿主机配置路径）。

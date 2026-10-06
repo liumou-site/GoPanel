@@ -16,6 +16,15 @@ export function getDockerComposeProjects() {
   });
 }
 
+/** 创建自定义编排：校验后创建后台任务（写文件 + 拉取镜像 + 启动服务），返回任务 ID */
+export function createDockerCompose(data: { name: string; content: string }) {
+  return request<{ name: string; task_id: string }>({
+    url: "/manager/docker/compose_create",
+    method: "POST",
+    data,
+  });
+}
+
 /** 编排操作（start/stop/down） */
 export function dockerComposeAction(name: string, action: string) {
   return request<void>({

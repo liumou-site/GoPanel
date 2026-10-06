@@ -29,7 +29,9 @@ type ComposeEnvView struct {
 }
 
 // composeConfigPath 定位编排项目的 compose 配置文件路径（容器路径形式），
-// 未找到返回空串。
+// 未找到返回空串。自定义编排（面板 data/compose 目录）当前没有容器时
+// 容器 label 缺失，回退按约定路径解析，保证文件编辑 / 环境变量 / 目录
+// 浏览对「已创建未启动」的项目同样可用。
 func (s *Service) composeConfigPath(project string) (string, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
@@ -48,6 +50,9 @@ func (s *Service) composeConfigPath(project string) (string, error) {
 		if cfg := c.Labels[`com.docker.compose.project.config_files`]; cfg != `` {
 			return strings.TrimSpace(strings.Split(cfg, `,`)[0]), nil
 		}
+	}
+	if file := composeCustomFile(composeCustomDir(project)); file != `` {
+		return file, nil
 	}
 	return ``, nil
 }

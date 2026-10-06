@@ -66,6 +66,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`infra_clean`, h.InfraClean)
 	g.POST(`infra_clean`, h.InfraCleanSubmit)
 	g.GET(`compose`, h.Composes)
+	g.POST(`compose_create`, h.ComposeCreate)
 	g.GET(`compose_containers`, h.ComposeContainers)
 	g.GET(`compose_file`, h.ComposeFile)
 	g.PUT(`compose_file`, h.ComposeSave)

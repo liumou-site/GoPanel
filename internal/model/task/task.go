@@ -68,6 +68,8 @@ const (
 	OperateRenew = `renew`
 	// OperateComposeUpdate 编排更新（强制拉取镜像 + 重建容器）
 	OperateComposeUpdate = `compose_update`
+	// OperateComposeCreate 创建编排（写文件 + 拉取镜像 + 启动服务）
+	OperateComposeCreate = `compose_create`
 	// OperateImageUpdate 镜像更新（拉取远程最新镜像）
 	OperateImageUpdate = `image_update`
 	// OperateServiceInstall 宿主机服务在线安装
