@@ -12,7 +12,7 @@ func TestVersionBuildsFromLdflagsOrEnv(t *testing.T) {
 	t.Setenv(EnvCommit, "")
 	t.Setenv(EnvBuildTime, "")
 	t.Setenv(EnvPackage, "")
-	if got := Version(); got != "0.10.0" {
+	if got := Version(); got != "0.10.1" {
 		t.Fatalf("默认版本 = %q, want 0.8.0", got)
 	}
 	if got := Package(); got != "free" {
@@ -59,7 +59,7 @@ func TestDefaultsWhenNothingInjected(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	t.Setenv("GOPANEL_DB_PASSWORD", "")
-	if got := Version(); got != "0.10.0" {
+	if got := Version(); got != "0.10.1" {
 		t.Fatalf("默认版本 = %q, want 0.8.0", got)
 	}
 	if got := Commit(); got != "unknown" {
