@@ -146,7 +146,8 @@ func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
 		case `postgresql`:
 			matched = strings.Contains(image, `postgres`)
 		case `redis`:
-			matched = strings.Contains(image, `redis`)
+			// Valkey 与 Redis 协议兼容，商店 valkey 应用注册为 redis 类型
+			matched = strings.Contains(image, `redis`) || strings.Contains(image, `valkey`)
 		case `mongodb`:
 			matched = strings.Contains(image, `mongo`)
 		}
