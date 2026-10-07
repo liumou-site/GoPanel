@@ -47,9 +47,7 @@ export function removeDockerRegistry(id: number): Promise<null> {
 }
 
 /** 连通性检测（认证仓库走 daemon /auth，匿名仓库探测 /v2/；结果写回条目） */
-export function checkDockerRegistry(
-  id: number,
-): Promise<DockerRegistryItem> {
+export function checkDockerRegistry(id: number): Promise<DockerRegistryItem> {
   return request<DockerRegistryItem>({
     url: "/manager/docker/registry_check",
     method: "POST",

@@ -85,7 +85,9 @@ export default function RegistryEditModal({
       }
       onDone();
     } catch (err) {
-      message.error(reportError(err, editing ? "更新镜像仓库失败" : "添加镜像仓库失败"));
+      message.error(
+        reportError(err, editing ? "更新镜像仓库失败" : "添加镜像仓库失败"),
+      );
     }
   };
 
@@ -119,7 +121,8 @@ export default function RegistryEditModal({
           ]}
           extra={
             <Typography.Text type="secondary">
-              拉取时镜像名形如 <Typography.Text code>{`<地址>/nginx`}</Typography.Text>
+              拉取时镜像名形如{" "}
+              <Typography.Text code>{`<地址>/nginx`}</Typography.Text>
             </Typography.Text>
           }
         >
