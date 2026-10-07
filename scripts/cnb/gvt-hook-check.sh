@@ -55,6 +55,22 @@
 #    · `--pull=always`  → 即使有人把 run 换成别的形态，也不会回落到旧层；
 #    · 失败即判红（**不降级用本地镜像**）：门禁宁可红，也不拿旧镜像给一个假绿。
 #
+#  ── 前端模块先装依赖（ISSUE #29 / 本次回归）─────────────────
+#  前端检查项（prettier / oxlint / tsc / vite build）都要真实跑 npm 工具，
+#  而 `npx --no-install` 是从**模块目录的 node_modules** 取工具的。
+#  check-frontend 镜像自带的是**工具链本体**，不是本项目的依赖树 ——
+#  干净检出下没有 frontend/management/node_modules，第一个用到依赖的检查项
+#  就会红，表现为：
+#      vite.config.ts (2:18) UNRESOLVED_IMPORT Could not resolve '@vitejs/plugin-react'
+#      Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'vite' imported from vite.config.ts
+#      ✗ frontend/management - 构建检查失败
+#  看着像代码/配置写错了，实则是环境缺依赖。
+#  ⚠️ 本流水线是**独立平行任务**，与 dev-binary 的「前端依赖安装」stage
+#     不共享工作区，所以依赖必须在这里自己装（ISSUE #29 的老结论；
+#     65a376f 改用官方镜像时把这步一起删了，于是回归 —— 勿再删）。
+#  装法与 dev 线同源：借节点 docker 跑 node 镜像做 `npm ci`，
+#  package-lock 哈希一致（node_modules/.lock-hash）时跳过，避免重复等几分钟。
+#
 #  ── 不再挂载 gvt 工具链缓存（2026-10-06，ISSUE #51）──────────
 #  历史做法是把 `${TMPDIR}/gvt-check-cache/gvtcache` 挂到镜像内 /root/.cache/gvt，
 #  让镜像里的工具安装步骤跨构建复用。但镜像入口的逻辑是「工具装不上就报错」：
@@ -298,6 +314,64 @@ run_module() {
 	)
 }
 
+# ------------------------------------------------------------
+# 前端模块前置：装依赖（node_modules）
+#
+#  为什么必须装：见头部「前端模块先装依赖」。gvt 的 prettier / oxlint / tsc /
+#  vite build 都靠 `npx --no-install` 从模块目录的 node_modules 取工具，
+#  装了才不会把「环境缺依赖」误报成「代码没格式化 / 构建失败」。
+#  跳过条件与 dev 线完全一致：node_modules 在，且 .lock-hash == package-lock sha256。
+# ------------------------------------------------------------
+FRONTEND_DIR_DEFAULT="frontend/management"
+
+# 从模块 toml 读 dir（与 gvt 口径一致：前端模块的 dir 就是模块目录）
+module_dir() {
+	sed -n 's/^[[:space:]]*dir[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$1" | head -1
+}
+
+prepare_frontend_deps() {
+	_dir="$1"
+	[ -n "$_dir" ] || _dir="$FRONTEND_DIR_DEFAULT"
+	[ -f "$_dir/package-lock.json" ] || die "缺少 $_dir/package-lock.json（npm ci 必需）"
+
+	_lock_hash="$(sha256sum "$_dir/package-lock.json" | cut -d' ' -f1)"
+	_lock_mark="$_dir/node_modules/.lock-hash"
+	if [ -d "$_dir/node_modules" ] && [ -f "$_lock_mark" ] &&
+		[ "$(cat "$_lock_mark" 2>/dev/null || true)" = "$_lock_hash" ]; then
+		log "前端依赖未变化（package-lock 哈希一致），跳过 npm ci：$_dir"
+		return 0
+	fi
+
+	log "---- 安装前端依赖 $_dir（npm ci，node 镜像借 docker）----"
+	_uid="$(id -u 2>/dev/null || echo 0)"
+	_gid="$(id -g 2>/dev/null || echo 0)"
+	_apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; then sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi'
+	_npm_ci="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_lock_hash > node_modules/.lock-hash"
+	(
+		_old_ifs="$IFS"
+		IFS='
+'
+		# shellcheck disable=SC2086
+		set -- $GATE_ENGINE_SET
+		IFS="$_old_ifs"
+		# --pull=always 与 run_module 同口径；NODE_IMAGE 见 scripts/cnb/image-env.sh
+		"$@" run --rm --pull=always \
+			-u "$_uid:$_gid" \
+			-e HOME=/tmp \
+			-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
+			-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
+			-v "$ROOT_DIR:/src" \
+			-w "/src/$_dir" \
+			"${NODE_IMAGE:-node:22-alpine}" \
+			sh -c "$_apk_mirror_cmd; $_npm_ci"
+	) || die "前端依赖安装失败（$_dir，npm ci）
+       · 依赖装不上时前端检查必然红，且报错长得像代码问题（UNRESOLVED_IMPORT /
+         ERR_MODULE_NOT_FOUND）—— 先看这里的 npm 输出，别去改 vite.config；
+       · 源地址：NPM_REGISTRY=${NPM_REGISTRY:-https://registry.npmmirror.com}
+         与 frontend/management/package-lock.json 的 resolved 保持一致。"
+	log "✅ 前端依赖就绪（$_dir/node_modules）"
+}
+
 FAIL_MODULES=""
 OK_MODULES=""
 
@@ -308,12 +382,20 @@ for _id in $MODULES; do
 	*) die "未知模块类型：$_id（预期 backend 或 frontend/*，见 .gvt/hook/ 目录结构）" ;;
 	esac
 	if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
+		case "$_id" in
+		frontend/*) log "[dry-run] $GATE_ENGINE_DESC run ... node 镜像 npm ci（前端依赖）" ;;
+		esac
 		log "[dry-run] $GATE_ENGINE_DESC pull $_img"
 		log "[dry-run] $GATE_ENGINE_DESC run ... $_img hook -m $_id"
 		OK_MODULES="$OK_MODULES $_id"
 		continue
 	fi
 	_rc=0
+	# 前端模块先备好依赖：检查项要真实跑 prettier/oxlint/tsc/vite，
+	# 干净检出下没有 node_modules（见 prepare_frontend_deps 头部说明）。
+	case "$_id" in
+	frontend/*) prepare_frontend_deps "$(module_dir "$FRONTEND_TOML")" ;;
+	esac
 	# 每次检查前强制拉取镜像（ISSUE #51）：失败即 die，不落回旧镜像
 	pull_image "$_img" || exit 1
 	run_module "$_id" "$_img" || _rc=$?
