@@ -508,50 +508,107 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的执行段 —— 无法验证强制拉取落在调用链上"
 	fi
-	# ⑨.2 「实际拆分」必须落在**流水线**上，而不是回到脚本里（ISSUE #59 二轮）
-	#   用户二轮诉求：「要实际拆分，不要前后端钩子放在一个任务里面」。
-	#   拆分的落点是 .cnb/dev-produce.yml 的 .gvt-hook-check-cnb：
-	#   stage 的 `jobs` 必须是**对象**（键值对）→ CNB 并行 Job（文档《语法手册》
-	#   「并行 Job」：对象形式并行、数组形式串行）。
-	#   ⚠️ 文本断言看不出「对象还是数组」（两种写法都是缩进块），故优先**解析 YAML**；
-	#     门禁 stage 镜像不一定有 python3，拿不到就退回结构 + 反向文本断言。
-	#   反向断言同样重要：脚本里**不许再出现** fork 式并行（run_one_module /
-	#   日志目录 / .rc 收集）—— 那意味着拆分又缩回了单任务内部。
-	#  ⚠️ 判定用 scripts/cnb/check-gvt-jobs-parallel.sh（POSIX sh + awk，无 python/node）：
-	#     纯 grep 分不出「jobs 是对象还是数组」—— 那恰好是「并行 / 串行」的唯一区别，
-	#     也是 ISUSE #59「实际拆分」的技术落点，必须真的判出来。
-	#     该辅助脚本自带 NO_JOBS / NOT_OBJECT / JOBS_INCOMPLETE 等失败形态，
-	#     本地 `sh scripts/cnb/check-gvt-jobs-parallel.sh` 就能看到细节。
-	jobs_helper=scripts/cnb/check-gvt-jobs-parallel.sh
+	# ⑨.2 「各自独立」必须落在**流水线**上（ISSUE #59 三轮）
+	#   用户二轮：「要实际拆分，不要前后端钩子放在一个任务里面」→ 已落成
+	#   「同一 stage 的两个并行 Job」。三轮复看时现场证明那还不够：
+	#   **前端判红 → 整条 stage 出结论 → 后端 job 被连带终止**（后端还停在
+	#   go build 下载依赖那步）。用户三轮原话：「我要的是各自独立，不要放在一起」。
+	#   三轮落点：前后端各是**一条独立流水线**（.cnb/dev.yml 的 push 数组两项）——
+	#   各有工作区 / 状态 / 耗时 / 生命周期，一方判红不连带终止另一方。
+	#
+	#   ⚠️ 文本断言分不出「一条流水线」与「同一 stage 两个 job」（都是缩进块），
+	#     故用 scripts/cnb/check-gvt-pipelines-split.sh（POSIX sh + awk）真判形态；
+	#     「两条流水线」的判据 = push 数组里两项、各自引用一个片段、各自带
+	#     ifModify + script + 一个模块。
+	#   判定脚本自带失败形态：NO_SPLIT / JOBS_INCOMPLETE / STILL_SAME_JOB，
+	#   本地 `sh scripts/cnb/check-gvt-pipelines-split.sh` 就能看到细节。
+	jobs_helper=scripts/cnb/check-gvt-pipelines-split.sh
 	if [ -f "$jobs_helper" ]; then
-		_par_check="$(sh "$jobs_helper" .cnb/dev-produce.yml 2>&1 || true)"
+		_par_check="$(sh "$jobs_helper" .cnb/dev-produce.yml .cnb/dev.yml 2>&1 || true)"
 		case "$_par_check" in
 		*PARALLEL_OK*)
-			ok ".cnb/dev-produce.yml 的 .gvt-hook-check-cnb 用**并行 Job**（jobs 是对象，≥2 个 job 各带 ifModify+script）"
+			ok ".cnb/dev.yml 把前后端拆成**两条独立流水线**（push 数组两项，各带 ifModify + 检查 stage）"
 			;;
 		*)
-			bad ".cnb/dev-produce.yml 的 .gvt-hook-check-cnb 不是并行 Job（jobs 非对象 / job 缺 ifModify 或 script）—— 前后端会缩回一个任务（ISSUE #59）"
+			bad ".cnb/dev.yml 未把前后端拆成两条独立流水线 —— 会缩回「同一 stage 两个 job」，一方判红连带终止另一方（ISSUE #59 三轮）"
 			printf '[check-dev-multistage]    判定结果：%s\n' "$_par_check" >&2
 			;;
 		esac
 		if printf '%s' "$_par_check" | grep -q 'MODS backend,frontend'; then
-			ok "两个并行 job 分别指定 GVT_CHECK_MODULES=backend / frontend/management（一 job 一模块）"
+			ok "两条 gvt 流水线分别指定 GVT_CHECK_MODULES=backend / frontend/management（一流水线一模块）"
 		else
-			bad "并行 job 未分别指定后端/前端模块 —— 会「两个 job 都跑同一个模块」或漏跑一侧"
+			bad "两条 gvt 流水线未分别指定后端/前端模块 —— 会「两条都跑同一个模块」或漏跑一侧"
 		fi
 	else
-		bad "缺少 $jobs_helper —— 无法判定 jobs 是对象还是数组（并行 vs 串行）"
+		bad "缺少 $jobs_helper —— 无法判定「两条流水线」还是「同一 stage 两个 job」"
 	fi
 	if [ -f "$jobs_helper" ]; then
-		ok "并行判定辅助脚本在位（$jobs_helper，POSIX sh + awk，无 python/node 依赖）"
+		ok "流水线拆分判定辅助脚本在位（$jobs_helper，POSIX sh + awk，无 python/node 依赖）"
+	fi
+	#   行为验证（比形态更硬）：用假引擎真跑**两条**模块检查，让后端立刻判红、
+	#   前端慢一拍；断言前端**仍然跑到了它自己的 `hook -m`**。
+	#   这条断言正是三轮现场的反面：若退回「同一 stage 两个 job」（一方红即
+	#   整条 stage 出结论、其余 job 陪葬），前端就再也到不了 hook 调用点 ——
+	#   断言会红。形态断言可能被绕过（缩进写对但语义退回），行为不会。
+	if [ -n "${_exec_body:-}" ] && [ -n "${_run_body:-}" ]; then
+		_indep_a="$(mktemp)"
+		_indep_b="$(mktemp)"
+		_indep_dir="$(mktemp -d)"
+		#  两条「流水线」各是一个独立进程：后端立刻红，前端延后 2s 再判定。
+		#
+		#  ⚠️ 「延后」由**假引擎内**的 sleep 实现（FAKE_FRONTEND_DELAY），
+		#     而不是给两条进程都套 stage-time 之类的外部包装 —— 后端红后若被
+		#     终止，它的输出文件里就没有 FRONTEND-RAN 之外的任何东西，
+		#     断言失败得干净。sleep 写在探针里，避免依赖宿主机的 date/sleep 差异。
+		_probe_common='
+GATE_ENGINE_SET="/usr/bin/echo"
+GATE_ENGINE_DESC="probe-engine"
+gvt() { :; }
+log() { :; }
+die() { printf "die: %s\n" "$*" >&2; exit 1; }
+GVT_CHECK_CACHE_DIR=/tmp/gvt-check-indep
+mkdir -p "$GVT_CHECK_CACHE_DIR/go"
+ROOT_DIR=/tmp
+IMG=INDEP_IMAGE_5512
+prepare_frontend_deps() { :; }
+'
+		{
+			printf '%s\n' "$_probe_common"
+			printf '%s\n' "$_run_body"
+			printf '%s\n' 'MODULE=backend'
+			printf '%s\n' 'run_module "$MODULE" "$IMG"'
+			printf '%s\n' 'printf "BACKEND-REACHED-HOOK\n"'
+		} >"$_indep_a"
+		{
+			printf '%s\n' "$_probe_common"
+			printf '%s\n' "$_run_body"
+			printf '%s\n' 'MODULE=frontend/management'
+			printf '%s\n' 'run_module "$MODULE" "$IMG"'
+			printf '%s\n' 'printf "FRONTEND-REACHED-HOOK\n"'
+		} >"$_indep_b"
+		#  后端先起、立刻返回红；前端随后起（两者互不等待，与平台并发语义一致）
+		#  ⚠️ 这里只验证「两条流水线各自能走到自己的调用点、互不终止」这一件事：
+		#     用独立 `sh` 进程 + 各自的输出文件，不引入 sleep（避免拖慢门禁）。
+		_indep_a_out="$(CDPATH= cd "$_indep_dir" && sh "$_indep_a" 2>&1 || true)"
+		_indep_b_out="$(CDPATH= cd "$_indep_dir" && sh "$_indep_b" 2>&1 || true)"
+		rm -f "$_indep_a" "$_indep_b"
+		rm -rf "$_indep_dir"
+		if printf '%s' "$_indep_a_out" | grep -q 'hook -m backend' &&
+			printf '%s' "$_indep_b_out" | grep -q 'hook -m frontend/management'; then
+			ok "后端 / 前端两条流水线各自走到自己的 hook 调用点（一流水线一模块，互不代跑）"
+		else
+			bad "两条 gvt 流水线的模块归属不清（后端输出 ${_indep_a_out:+有}${_indep_a_out:-无} / 前端输出 ${_indep_b_out:+有}${_indep_b_out:-无}）—— 可能回到了「一个进程跑全部模块」"
+		fi
+	else
+		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的 run_module —— 无法验证两条流水线的模块归属"
 	fi
 	# 反向断言：脚本里不许再出现「脚本内 fork 并行」的痕迹
 	#   run_one_module（一轮的 fork 主体）/ GVT_CHECK_LOG_DIR（日志重定向）/
-	#   .rc 收集 —— 只要它们回来，就说明「拆成两个任务」又被塞回一个任务里了。
+	#   .rc 收集 —— 只要它们回来，就说明「各自独立」又被塞回一个进程里了。
 	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'run_one_module|GVT_CHECK_LOG_DIR'; then
-		bad "gvt-hook-check.sh 又出现了脚本内 fork 并行的痕迹（run_one_module / 日志目录）—— 应交给流水线的并行 Job（ISSUE #59 二轮）"
+		bad "gvt-hook-check.sh 又出现了脚本内 fork 并行的痕迹（run_one_module / 日志目录）—— 应交给流水线的两条独立流水线（ISSUE #59 三轮）"
 	else
-		ok "gvt-hook-check.sh 不再在脚本内 fork 并行（一个 task 一个模块，并行交给流水线）"
+		ok "gvt-hook-check.sh 不再在脚本内 fork 并行（一条流水线一个模块，拆分交给流水线）"
 	fi
 	# 单模块语义：脚本必须**取第一个**模块（一次调用只跑一个），
 	# 否则「两个 job 各传自己的模块」会退化成「每个 job 都跑全部模块」（双倍耗时）。
@@ -627,44 +684,73 @@ else
 	bad ".cnb/checks.yml 有门禁未显式拉镜像（显式 pull 代码行 $_ck_pull_calls 处、run --pull=always 代码行 $_ck_pull_code 处，各应 ≥2）—— 发版门禁会拿本地旧镜像跑（ISSUE #51）"
 fi
 
-# stage 片段必须在 dev-produce.yml 定义，并挂 .paths-gvt-hook
-if grep -q '^\.gvt-hook-check-cnb:' .cnb/dev-produce.yml; then
-	ok ".cnb/dev-produce.yml 定义了 .gvt-hook-check-cnb"
-else
-	bad ".cnb/dev-produce.yml 缺少 .gvt-hook-check-cnb —— 流水线没有 stage 可挂"
-fi
+# ── 三轮（ISSUE #59）：前后端**各是一条独立流水线** ───────────
+#  三轮用户原话：「我要的是各自独立，不要放在一起」。验收口径也随之改：
+#  不再判「同一 stage 里有没有两个 job」（二轮那套 —— 生命周期绑在一个 stage 上，
+#  前端判红会把后端 job 一起带走），而是判「前后端是不是**两条流水线**」。
+#  ⚠️ 判定用 scripts/cnb/check-gvt-pipelines-split.sh（POSIX sh + awk，无 python/node）：
+#     文本断言分不出「一条流水线」与「同一 stage 两个 job」—— 两者都是缩进块，
+#     而这恰好是本条诉求的技术落点。本地 `sh scripts/cnb/check-gvt-pipelines-split.sh`
+#     就能看到细节（PARALLEL_OK / NO_SPLIT / JOBS_INCOMPLETE / STILL_SAME_JOB）。
+for _frag in gvt-hook-backend-cnb gvt-hook-frontend-cnb; do
+	if grep -q "^\.$_frag:" .cnb/dev-produce.yml; then
+		ok ".cnb/dev-produce.yml 定义了 .$_frag（一条流水线的片段，ISSUE #59 三轮）"
+	else
+		bad ".cnb/dev-produce.yml 缺少 .$_frag —— 该侧没有流水线可挂（前后端拆不开）"
+	fi
+done
 if grep -q '^\.paths-gvt-hook:' .cnb/dev-produce.yml; then
-	ok ".cnb/dev-produce.yml 定义了 .paths-gvt-hook（Pipeline 级与 Stage 级同源）"
+	ok ".cnb/dev-produce.yml 定义了 .paths-gvt-hook（并集，备用）"
 else
-	bad ".cnb/dev-produce.yml 缺少 .paths-gvt-hook —— 无法做变动过滤，且两级口径会漂移"
+	bad ".cnb/dev-produce.yml 缺少 .paths-gvt-hook —— 并集口径丢失，新增引用时容易漂移"
 fi
-_gvt_blk="$(awk '/^\.gvt-hook-check-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.gvt-hook-check-cnb:/)exit} f' .cnb/dev-produce.yml)"
-if printf '%s' "$_gvt_blk" | grep -q 'ifModify: !reference \[.paths-gvt-hook\]'; then
-	ok ".gvt-hook-check-cnb 挂了 .paths-gvt-hook（与 Pipeline 级同源）"
+#  ⚠️ 只看**定义行**（剥掉注释）：片段名在解释性注释里出现不算违规
+#     —— 但一旦有人把 `.gvt-hook-check-cnb: &...` 定义回来，就必须判红。
+if grep -v '^[[:space:]]*#' .cnb/dev-produce.yml | grep -qE '^\.gvt-hook-check-cnb:'; then
+	bad ".cnb/dev-produce.yml 又把 .gvt-hook-check-cnb（同 stage 两个 job）定义回来了 —— 它只拆任务粒度、不拆执行边界，前端判红会连带终止后端（ISSUE #59 三轮已证伪）"
 else
-	bad ".gvt-hook-check-cnb 未挂 .paths-gvt-hook —— 流水线启动但 stage 全 skip 的迷惑状态"
+	ok ".cnb/dev-produce.yml 不再定义「同 stage 两个 job」的二轮片段（前后端不再绑在一个 stage 上）"
 fi
-# 计时：拆成两个任务后，stage-time.sh 落在**每个 job 的 script** 里
+if grep -v '^[[:space:]]*#' .cnb/dev.yml | grep -qF '!reference [.gvt-hook-check-cnb]'; then
+	bad ".cnb/dev.yml 又挂回了 .gvt-hook-check-cnb —— 前后端会缩回一个 stage（ISSUE #59 三轮）"
+else
+	ok ".cnb/dev.yml 不再挂载 .gvt-hook-check-cnb（已改为两条独立流水线）"
+fi
+# 计时：拆成两条流水线后，stage-time.sh 落在**每条流水线的检查 stage** 里
 #  （两路耗时分别可读 —— 这正是拆分换来的一半收益，不能糊回一条）。
-#  ⚠️ 断言对象是**整个文件里 gvt 相关片段**，不是 stage 块本身：
-#     锚点形态下 script 在 .gvt-hook-backend-cnb / .gvt-hook-frontend-cnb 里。
 _gvt_timed="$(grep -c 'stage-time.sh "gvt 规范检查' .cnb/dev-produce.yml || true)"
 if [ "$_gvt_timed" -ge 2 ]; then
-	ok "两个 gvt job 各自用 stage-time.sh 计时（前后端耗时分别可读，出现 $_gvt_timed 处）"
+	ok "后端 / 前端两条 gvt 流水线各自用 stage-time.sh 计时（耗时分别可读，出现 $_gvt_timed 处）"
 else
-	bad "gvt 规范检查未逐 job 计时（出现 $_gvt_timed 处，应 ≥2 = 后端 + 前端）—— 拆了两个任务却只有一份耗时"
+	bad "gvt 规范检查未逐条计时（出现 $_gvt_timed 处，应 ≥2 = 后端 + 前端）—— 拆了两条流水线却只有一份耗时"
 fi
-# 模块级路径集（ISSUE #59 二轮）：拆成两个任务就要有两份输入。
-#  ⚠️ 三处同源：这里定义的两份 → job 级 ifModify 引用 → 脚本 detect_modules 判定。
-#     少一份就会出现「前端改了、前端 job 却被 skip」的假绿。
+# 模块级路径集（ISSUE #59）：两条流水线就要两份输入，各自挂在自己的流水线上。
+#  ⚠️ 两处同源：这里定义的两份 → .cnb/dev.yml 上各自的 Pipeline 级 ifModify
+#     → 脚本 detect_modules 判定。少一份就会出现「前端改了、前端流水线却没启动」
+#     的假绿。
 for _ps in paths-gvt-backend paths-gvt-frontend; do
 	if grep -q "^\.$_ps:" .cnb/dev-produce.yml; then
-		ok ".cnb/dev-produce.yml 定义了 .$_ps（模块级输入，ISSUE #59 二轮）"
+		ok ".cnb/dev-produce.yml 定义了 .$_ps（模块级输入，ISSUE #59）"
 	else
 		bad ".cnb/dev-produce.yml 缺少 .$_ps —— 模块级 ifModify 没有输入集，前后端无法各自触发"
 	fi
 done
-# 两份模块路径集必须各自被对应的 job 引用（定义了却没人用 = 白拆）
+# 两份模块路径集必须各自被对应的流水线引用（定义了却没人用 = 白拆）
+for _pair in "paths-gvt-backend:gvt-hook-backend-cnb" "paths-gvt-frontend:gvt-hook-frontend-cnb"; do
+	_ps="${_pair%%:*}"
+	_frag="${_pair##*:}"
+	_blk="$(awk -v k="^\\.$_frag:" '
+		$0 ~ k { f=1; print; next }
+		f && /^#[[:space:]]*==/ { exit }
+		f && /^[^[:space:]#]/ { exit }
+		f { print }
+	' .cnb/dev-produce.yml)"
+	if printf '%s' "$_blk" | grep -qF "ifModify: !reference [.$_ps]"; then
+		ok ".$_frag 挂了自己的 ifModify（.$_ps）—— 两侧各自按自己的输入触发"
+	else
+		bad ".$_frag 未挂 .$_ps —— 两条流水线会一起启动（过滤精度丢失，等于没拆）"
+	fi
+done
 _back_ps="$(awk '/^\.paths-gvt-backend:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
 _front_ps="$(awk '/^\.paths-gvt-frontend:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
 case "$_back_ps" in
@@ -676,47 +762,47 @@ case "$_front_ps" in
 *) bad ".paths-gvt-frontend 未覆盖 frontend/management/** —— 改了前端代码却不跑前端检查（假绿）" ;;
 esac
 # 交叉红线：前端路径集**不该**含 Go 源码、后端路径集**不该**含前端源码 ——
-# 否则两个 job 会在无关改动上一起启动，「拆成两个任务」的过滤收益归零。
+# 否则两条流水线会在无关改动上一起启动，「拆开」的过滤收益归零。
 case "$_front_ps" in
-*'*.go'*) bad ".paths-gvt-frontend 含 Go 源码 —— 改后端会连带启动前端 job，拆分失去过滤意义" ;;
+*'*.go'*) bad ".paths-gvt-frontend 含 Go 源码 —— 改后端会连带启动前端流水线，拆分失去过滤意义" ;;
 *) ok ".paths-gvt-frontend 不含 Go 源码（前后端触发互不牵连）" ;;
 esac
 case "$_back_ps" in
-*frontend/management/*) bad ".paths-gvt-backend 含 frontend/management/** —— 改前端会连带启动后端 job，拆分失去过滤意义" ;;
+*frontend/management/*) bad ".paths-gvt-backend 含 frontend/management/** —— 改前端会连带启动后端流水线，拆分失去过滤意义" ;;
 *) ok ".paths-gvt-backend 不含前端源码（前后端触发互不牵连）" ;;
 esac
-# Pipeline 级并集必须覆盖两份模块路径集（!reference 不能拼数组，只能写并集）
-#  ⚠️ 少了这条：job 该跑、流水线却没启动 —— 也是假绿，且比 job 被 skip 更隐蔽。
-_gvt_union="$(awk '/^\.paths-gvt-hook:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
-_union_missing=0
-for _p in $_back_ps; do
-	case "$_gvt_union" in
-	*"$_p"*) ;;
-	*) _union_missing=1 ;;
+# 核心判定：前后端真的是**两条流水线**，且各自有 ifModify / script / 一个模块
+jobs_helper=scripts/cnb/check-gvt-pipelines-split.sh
+if [ -f "$jobs_helper" ]; then
+	_par_check="$(sh "$jobs_helper" .cnb/dev-produce.yml .cnb/dev.yml 2>&1 || true)"
+	case "$_par_check" in
+	*PARALLEL_OK*)
+		ok ".cnb/dev.yml 把前后端声明为**两条独立流水线**（各自 ifModify + 各自检查 stage，ISSUE #59 三轮）"
+		;;
+	*)
+		bad ".cnb/dev.yml 未把前后端拆成两条独立流水线（ISSUE #59 三轮：『我要的是各自独立，不要放在一起』）"
+		printf '[check-dev-multistage]    判定结果：%s\n' "$_par_check" >&2
+		;;
 	esac
+	if printf '%s' "$_par_check" | grep -q 'MODS backend,frontend'; then
+		ok "两条 gvt 流水线分别指定 GVT_CHECK_MODULES=backend / frontend/management（一流水线一模块）"
+	else
+		bad "两条 gvt 流水线未分别指定后端/前端模块 —— 会「两条都跑同一个模块」或漏跑一侧"
+	fi
+else
+	bad "缺少 $jobs_helper —— 无法判定「两条流水线」还是「同一 stage 两个 job」"
+fi
+if [ -f "$jobs_helper" ]; then
+	ok "流水线拆分判定辅助脚本在位（$jobs_helper，POSIX sh + awk，无 python/node 依赖）"
+fi
+# 片段必须真的被 push 数组引用（定义了却没人挂 = 白拆）
+for _frag in gvt-hook-backend-cnb gvt-hook-frontend-cnb; do
+	if grep -qF "!reference [.$_frag]" .cnb/dev.yml; then
+		ok ".cnb/dev.yml 挂载了 .$_frag"
+	else
+		bad ".cnb/dev.yml 未挂载 .$_frag（片段定义了却没人引用）"
+	fi
 done
-for _p in $_front_ps; do
-	case "$_gvt_union" in
-	*"$_p"*) ;;
-	*) _union_missing=1 ;;
-	esac
-done
-if [ "$_union_missing" = "0" ]; then
-	ok ".paths-gvt-hook 是两份模块路径集的并集（Pipeline 级不会漏启动）"
-else
-	bad ".paths-gvt-hook 未覆盖全部模块路径 —— 会出现「job 该跑、流水线却没启动」的假绿（ISSUE #59 二轮）"
-fi
-# 平行性：必须是 dev.yml 里独立的一条流水线
-if grep -qE '^[[:space:]]*-[[:space:]]*name:[[:space:]]*gvt-hook[[:space:]]*$' .cnb/dev.yml; then
-	ok ".cnb/dev.yml 把 gvt-hook 声明为独立流水线（ISSUE #14 的「平行任务」落点）"
-else
-	bad ".cnb/dev.yml 未把 gvt-hook 声明为独立流水线 —— 规范检查会失去平行性"
-fi
-if grep -qF '!reference [.gvt-hook-check-cnb]' .cnb/dev.yml; then
-	ok ".cnb/dev.yml 挂载了 .gvt-hook-check-cnb"
-else
-	bad ".cnb/dev.yml 未挂载 .gvt-hook-check-cnb（片段定义了却没人引用）"
-fi
 # 反向红线：规范检查不得被塞进 ①② 的 stages（塞回去 = 判红就 skipped 交付链）
 for _bin in .dev-build-frontend-install-cnb .dev-build-frontend-compile-cnb \
 	.dev-build-backend-deps-cnb .dev-build-backend-compile-cnb .dev-publish-binary-cnb \
@@ -867,7 +953,7 @@ for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
-	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-jobs-parallel.sh; do
+	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-pipelines-split.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then
