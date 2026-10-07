@@ -496,6 +496,39 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		ok "gvt-hook-check.sh 不再挂镜像内 gvt 工具链缓存（环境完全由镜像决定）"
 	fi
+	# ⑩ 前端模块必须**先装依赖**再跑检查（ISSUE #29 的回归点）
+	#    检查镜像自带的是工具链，不是本项目的 node_modules；干净检出下
+	#    `npx --no-install vite build` 会 ERR_MODULE_NOT_FOUND 判红，
+	#    报错长得像代码问题（UNRESOLVED_IMPORT / 找不到 vite），极易误诊。
+	#    65a376f 改用官方镜像时把这步删了 → 2026-10-07 构建 cnb-0lf-1k4an57f1 回归。
+	#    断言：函数存在 + 主循环真的会为 frontend/* 调它 + 调用点在 run 之前。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '^prepare_frontend_deps\(\)'; then
+		ok "gvt-hook-check.sh 定义 prepare_frontend_deps（前端检查前装依赖，ISSUE #29）"
+	else
+		bad "gvt-hook-check.sh 缺少 prepare_frontend_deps —— 前端检查会在干净检出上因缺 node_modules 判红（ISSUE #29 回归）"
+	fi
+	# 调用必须在主循环里、且不能带 frontend/* 前缀以外的分支判断错位
+	_loop_body="$(sed -n "${_e2e_from:-1},\$p" "$GVT_CHECK" | sed -n '1,/^done/p')"
+	if printf '%s' "$_loop_body" | grep -q 'prepare_frontend_deps'; then
+		ok "gvt-hook-check.sh 主循环真的会为前端模块装依赖（落在调用链上）"
+	else
+		bad "gvt-hook-check.sh 主循环没调 prepare_frontend_deps —— 装了函数却不用（静默退化）"
+	fi
+	# 依赖安装必须发生在跑检查镜像**之前**（顺序错了等于白装）
+	_prep_line="$(grep -n 'prepare_frontend_deps "' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	_run_line="$(grep -n 'run_module "\$_id" "\$_img"' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	if [ -n "$_prep_line" ] && [ -n "$_run_line" ] && [ "$_prep_line" -lt "$_run_line" ]; then
+		ok "gvt-hook-check.sh 先装前端依赖再跑检查（顺序正确）"
+	else
+		bad "gvt-hook-check.sh 装依赖与跑检查的顺序不对（装依赖行 ${_prep_line:-无}，跑检查行 ${_run_line:-无}）—— 先跑检查会拿到空 node_modules"
+	fi
+	# 前端依赖的跳过标记必须与 dev 线同源（.lock-hash + package-lock sha256）
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF '.lock-hash' &&
+		grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF 'package-lock.json'; then
+		ok "gvt-hook-check.sh 前端依赖按 package-lock 哈希跳过（与 dev 线同源）"
+	else
+		bad "gvt-hook-check.sh 前端依赖未按 .lock-hash 跳过 —— 每次 push 都全量 npm ci，白等数分钟"
+	fi
 fi
 # .cnb/checks.yml 的两条门禁同样要先拉镜像（ISSUE #51）
 #  ⚠️ 只数**代码行**：注释里写了 --pull=always 不算数（这正是本门禁
