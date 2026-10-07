@@ -115,7 +115,7 @@ export default function RegistryEditModal({
           rules={[
             { required: true, message: "请输入仓库地址" },
             {
-              pattern: /^[a-zA-Z0-9.\-\[\]:]+$/,
+              pattern: /^[a-zA-Z0-9.[\]:-]+$/,
               message: "只填 host[:port]，不含路径、账号与协议前缀",
             },
           ]}

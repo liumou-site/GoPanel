@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Form, Input, message, Modal } from "antd";
-import { commitDockerContainer, renameDockerContainer } from "@/api/docker";
+import {
+  commitDockerContainer,
+  renameDockerContainer,
+} from "@/api/docker_container";
 import type { DockerContainerItem } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
 

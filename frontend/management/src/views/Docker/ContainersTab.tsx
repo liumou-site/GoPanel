@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Modal, Popconfirm, Space, Table, message } from "antd";
 import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import {
-  dockerContainerAction,
   exportDockerContainer,
   getDockerContainerDetail,
   getDockerContainers,
   type DockerExportResult,
 } from "@/api/docker";
+import { dockerContainerAction } from "@/api/docker_container";
 import type { DockerContainerDetail } from "@/types/docker/detail";
 import type { DockerContainerItem } from "@/types/docker/response";
 import ContainerDetailDrawer from "./ContainerDetailDrawer";
@@ -62,8 +62,6 @@ export default function ContainersTab() {
   const [commitTarget, setCommitTarget] = useState<DockerContainerItem | null>(
     null,
   );
-  // 清理停止的容器
-  const [cleanOpen, setCleanOpen] = useState(false);
 
   const load = useCallback(
     async (n = name) => {

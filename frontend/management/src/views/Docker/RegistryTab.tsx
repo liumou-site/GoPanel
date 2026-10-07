@@ -204,6 +204,16 @@ export default function RegistryTab() {
         pagination={false}
         locale={{ emptyText: "尚未添加镜像仓库；私有镜像拉取可先在此托管凭据" }}
       />
+      {/* 新增 / 编辑仓库弹窗：target=null 为新增 */}
+      <RegistryEditModal
+        open={editOpen}
+        target={target}
+        onCancel={() => setEditOpen(false)}
+        onDone={() => {
+          setEditOpen(false);
+          load();
+        }}
+      />
     </Card>
   );
 }
