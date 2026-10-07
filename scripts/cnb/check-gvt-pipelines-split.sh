@@ -1,0 +1,123 @@
+#!/usr/bin/env sh
+# ============================================================
+#  门禁辅助：断言 gvt 规范检查**前后端各是一条独立流水线**
+#
+#  为什么单独一个脚本：文本断言分不出「一条流水线」还是「一个 stage 里的
+#  两个 job」—— 两者在 YAML 里都是缩进块。而这恰好就是 ISSUE #59
+#  「各自独立、不要放在一起」的技术落点，必须真的判出来。
+#  放单独文件的另一个好处：本地跑一次就能看清结论。
+#
+#  ⚠️ 只用 POSIX sh + awk，**不引入 python / node / jq**：
+#     本门禁所在 stage 镜像（golang:1.26）不一定有它们，硬依赖会以
+#     「找不到命令」判红（ISSUE #155 的回归点）。
+#
+#  ── 判定四件事（全部通过才 PARALLEL_OK）─────────────────────
+#    ① push 数组里有两条引用 gvt 后/前端片段的项（各自 = 一条流水线）；
+#    ② 这两条片段**各自**有 ifModify（各自按自己的输入触发）；
+#    ③ 两条片段**各自**有 script（不是只声明了 name 就完事）；
+#    ④ 两条片段的 script 分别指定 GVT_CHECK_MODULES=backend /
+#       frontend/management（一条流水线只跑一个模块）。
+#  另判一条**反向红线**（由调用方检查，见 check-dev-multistage.sh）：
+#  `.gvt-hook-check-cnb`（二轮那套「同一 stage 两个 job」）不得复活 ——
+#  它只拆了任务粒度、没拆执行边界，现场已证伪（前端判红连带终止后端 job）。
+#
+#  输出（供调用方 grep）：
+#     PARALLEL_OK
+#     JOBS gvt-backend,gvt-frontend          ← 引用到的片段名
+#     MODS backend,frontend
+#   失败形态：NO_SPLIT / JOBS_INCOMPLETE / STILL_SAME_JOB
+#
+#  退出码恒为 0：结论由 stdout 表达，避免「脚本挂了」与「断言不通过」混淆。
+# ============================================================
+set -eu
+
+#  参数：$1 = 片段定义所在文件（dev-produce.yml，主输入）
+#        $2 = 流水线声明所在文件（dev.yml，用 getline 读它的行号）
+FILE="${1:-.cnb/dev-produce.yml}"
+DEV="${2:-.cnb/dev.yml}"
+
+awk -v file="$FILE" -v dev="$DEV" '
+	# ── 第一趟：把 dev-produce.yml 全文收进来，便于按片段名回看 ──────
+	{ lines[NR] = $0 }
+
+	END {
+		# ── ① 从 dev.yml 收集「引用 gvt 片段」的项 ────────────────
+		#  判据：一行形如 `- !reference [.gvt-hook-xxx-cnb]`（缩进 + 短横线）。
+		#  这类项 = 一条独立流水线（文档《配置文件》正文：「一个事件下可包含
+		#  多条 pipeline……多条 pipeline 会并发执行」）。
+		ntop = 0
+		while ((getline line < dev) > 0) {
+			ntop++
+			devlines[ntop] = line
+			if (line ~ /^[[:space:]]*-[[:space:]]*!reference[[:space:]]*\[\.gvt-hook-[a-z-]+-cnb\][[:space:]]*$/) {
+				v = line
+				sub(/.*\[\./, "", v)  # 去掉前缀（含 `- !reference [.`）
+				sub(/\].*/, "", v)    # 去掉 `]` 及之后
+				gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+				nref++
+				refname[nref] = v
+				refline[nref] = ntop
+			}
+		}
+		close(dev)
+
+		if (nref < 2) {
+			printf "NO_SPLIT refs=%d（push 数组里引用 gvt 片段的项不足 2 条）\n", nref
+			exit 0
+		}
+		if (nref > 2) {
+			printf "NO_SPLIT refs=%d（多于 2 条——gvt 拆分只该有后端 / 前端两条）\n", nref
+			exit 0
+		}
+
+		# ── ② 按片段名扫 dev-produce.yml，判 ifModify / script / 模块 ──
+		complete = 1
+		for (i = 1; i <= nref; i++) {
+			key = refname[i]
+			start = 0
+			for (r = 1; r <= NR; r++) {
+				if (lines[r] ~ "^\\." key ":[[:space:]]*&") { start = r; break }
+				if (lines[r] ~ "^\\." key ":[[:space:]]*$") { start = r; break }
+			}
+			if (!start) { complete = 0; continue }
+			for (r = start + 1; r <= NR; r++) {
+				if (lines[r] ~ /^[^[:space:]#]/) break
+				if (lines[r] ~ /^[[:space:]]*ifModify:/) has_if[i] = 1
+				if (lines[r] ~ /^[[:space:]]*script:/) has_script[i] = 1
+				if (lines[r] ~ /GVT_CHECK_MODULES=backend/) mod_backend = 1
+				if (lines[r] ~ /GVT_CHECK_MODULES=frontend\/management/) mod_frontend = 1
+			}
+			if (!has_if[i] || !has_script[i]) complete = 0
+		}
+
+		if (!complete) {
+			printf "JOBS_INCOMPLETE missing=ifModify/script\n"
+			exit 0
+		}
+		if (!mod_backend || !mod_frontend) {
+			printf "JOBS_INCOMPLETE missing=GVT_CHECK_MODULES（后端/前端各需一处）\n"
+			exit 0
+		}
+
+		# ── ③ 反向红线：两条引用之间不得夹着别的字段行 ────────────
+		#  夹了字段行 = 这两项其实挂在**同一条 pipeline** 的字段下（多为误粘），
+		#  那就不是「两条独立流水线」，一方判红仍会连带另一方。
+		#  只允许：空行、注释行、数组项自带的行（`-` 开头）。
+		#  ⚠️ 行号来自 dev.yml，必须用 devlines[] 索引
+		#     （拿 lines[] 索引是另一个文件的行号，会误判 —— 已踩过）。
+		for (r = refline[1] + 1; r < refline[2]; r++) {
+			l = devlines[r]
+			if (l ~ /^[[:space:]]*$/) continue
+			if (l ~ /^[[:space:]]*#/) continue
+			if (l ~ /^[[:space:]]*-/) continue
+			printf "STILL_SAME_JOB dev.yml:%d 两条 gvt 引用之间夹了字段行：%s\n", r, l
+			exit 0
+		}
+
+		print "PARALLEL_OK"
+		printf "JOBS "
+		for (i = 1; i <= nref; i++) printf "%s%s", (i > 1 ? "," : ""), refname[i]
+		printf "\n"
+		printf "MODS backend,frontend\n"
+	}
+' "$FILE"

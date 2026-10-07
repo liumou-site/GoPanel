@@ -2,14 +2,15 @@
 #  dev 构建片段（master push 使用；定义与接入都在这里）
 #
 #  ── 并发接入（2026-09-20，参考 NNIPMS 的并发模型）────────────
-#  master push 在 .cnb/dev.yml 声明**三条并行流水线**，每条只挂自己的片段：
+#  master push 在 .cnb/dev.yml 声明**四条并行流水线**，每条只挂自己的片段：
 #    dev-binary         → stages: [prepare-diag, 二进制明细步骤 ×5]
 #    website            → stages: [prepare-diag, !reference [.site-build-cnb], !reference [.site-deploy-cnb]]
-#    gvt-hook           → stages: [prepare-diag, !reference [.gvt-hook-check-cnb]]
+#    gvt-backend        → !reference [.gvt-hook-backend-cnb]（自含 prepare-diag + 后端检查 stage）
+#    gvt-frontend       → !reference [.gvt-hook-frontend-cnb]（自含 prepare-diag + 前端检查 stage）
 #                         （ISSUE #14：直接 `gvt hook -m` 按变更模块检查，
 #                          独立平行任务 —— 判红不拦住上面两条的构建与发布；
-#                          ISSUE #59 二轮：该 stage 内再用**并行 Job** 把
-#                          前后端**拆成两个独立任务**，见下方片段注释）
+#                          ISSUE #59 三轮：后两条又**彼此拆开成两条流水线**，
+#                          一方判红不连带终止另一方，见下方片段注释）
 #  一条流水线只产出一类结果 ⇒ 各产物互不等待，
 #  整体墙钟 ≈ 最慢的那条。
 #  （2026-09-30 起移除 Docker 镜像制作：原四条镜像片段与四个镜像路径集
@@ -102,17 +103,16 @@
 #
 # ── 为什么拆成两份 ────────────────────────────────────────────
 #  用户二轮诉求：「要实际拆分，不要前后端钩子放在一个任务里面」。
-#  一份路径集只能喂一个 Pipeline 级 ifModify，无法表达「后端 job 与前端 job
-#  各按自己的输入触发」；而**并行 Job 的 ifModify 必须是 job 自己的**，
-#  否则前端改了后端也跟着跑。故按模块拆开。
+#  一份路径集只能喂一条流水线的 ifModify，无法表达「后端与前端各按自己的
+#  输入触发」；两条流水线各挂自己那份，前端改了就不会连带启动后端那条。
 #
 # ── 粗筛口径 = 「改动是否可能触发该模块的某个检查项」───────
 #  规则本身（.gvt/** 等）与构建逻辑（scripts/cnb/** / .cnb/**）是**两侧共同**
 #  的触发项 —— YAML 不能拼接数组、!reference 只能整块引用，所以两份里都显式写上。
-#  ⚠️ 这两份路径集同时被 **Pipeline 级 ifModify**（.cnb/dev.yml，整条流水线
-#     启不启动）与 **Job 级 ifModify**（下方 .gvt-hook-check-cnb 的两个 job）
-#     引用，且必须与 scripts/cnb/gvt-hook-check.sh 的 detect_modules **同源**
-#     ——三处口径漂移会出现「打印说该查前端、实际前端 job 被 skip」。
+#  ⚠️ 这两份路径集被**各自的流水线**引用（.cnb/dev.yml 的 gvt-backend /
+#     gvt-frontend 两项，整条流水线启不启动都靠它），且必须与
+#     scripts/cnb/gvt-hook-check.sh 的 detect_modules **同源**
+#     ——两处口径漂移会出现「打印说该查前端、实际前端流水线整条没启动」。
 #
 # ⚠️ 覆盖不足 = 改了代码门禁却没跑（假绿），新增检查项依赖的路径必须同步补进来。
 
@@ -138,12 +138,13 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
-# 「规范检查」整条流水线的输入 = 后端 ∪ 前端（Pipeline 级 ifModify 用）
-#  ⚠️ Pipeline 级 ifModify 不能引用两份路径集（!reference 只支持整块、不支持
-#     数组拼接），所以这里给出并集。两侧任一命中 → 流水线启动，
-#     再由 job 级 ifModify 决定具体跑哪个 job。
-#     **改 .paths-gvt-backend / .paths-gvt-frontend 时必须同步这里**，
-#     否则会出现「job 该跑、流水线却没启动」的假绿。
+# 「规范检查」的**并集**输入 = 后端 ∪ 前端
+#  ⚠️ 三轮把前后端拆成**两条流水线**后，两条流水线各挂自己那份
+#     （见上方 .gvt-hook-* 片段的 ifModify），本并集**不再是任何 ifModify 的
+#     输入** —— 保留它是为了「想知道『规范检查整体对哪些改动敏感』」时有
+#     一份单一真相，且新增引用时不容易漏。
+#  ⚠️ 不要把它挂回某条流水线：挂了就等于「前端改了也启动后端那条」，
+#     过滤精度直接归零（拆分换来的一半收益就在这）。
 .paths-gvt-hook:
   - ".gvt/**"
   - ".githooks/**"
@@ -342,42 +343,59 @@
 #       派生的模块名是**检出目录名**（CI 里叫 workspace），文件名不匹配会
 #       静默解析失败，极难定位。
 #
-#  ── 前后端**实际拆成两个任务**（2026-10-07，ISSUE #59 二轮订正）──
-#  用户诉求演进：
-#    一轮：「目前的 CICD 是逐一使用 gvt 的 -m 指定项目串行检查，需要改为
-#          前后端并行检查」→ 当时把并行做进了**脚本内部**：单进程里 fork 出
-#          两个子进程 + wait 汇总。墙钟确实降到 max(后端, 前端)，但流水线上
-#          **仍然只有一个 task** —— 红/绿只有一格，两路的耗时也糊在一起，
-#          看不到「后端几分钟、前端几分钟」。
-#    二轮：「要实际拆分，不要前后端钩子放在一个任务里面」。
+#  ── 三轮订正：**两条独立流水线**（2026-10-07，ISSUE #59 三轮）────────
+#  用户三轮现场（构建 cnb-20g-1k4bh4l24 / cnb-gdd-1k4bh4c43）：
+#    「目前还是没有实现并行，导致前端检查到问题完成检查之后就终止了，
+#      后端都没有进入检查，我要的是各自独立，不要放在一起」。
 #
-#  所以现在改成 **CNB 的「并行 Job」**（文档《语法手册》「并行 Job」：
-#  stage 的 `jobs` 写成**对象**时，这组 job 并行执行；写成数组则串行）：
+#  ── 二轮错在哪（先诊断，再改）────────────────────────────────
+#  二轮把前后端写进**同一个 stage 的 `jobs` 对象**，以为「对象 = 并行」就万事大吉。
+#  实测证据（上面那次构建的 Runner 日志）：
+#    · 两个 job 确实同时起跑了（日志按作业前缀交替：`[前端规范检查]…` / `[后端规范检查]…`）；
+#    · 但**9 分半后再也没有任何 `[后端规范检查]` 的行** —— 后端停在
+#      `go build .`（下载依赖那一步），一直挂到前端 49s 判红；
+#    · `get-build-stage` 的 stage duration = 49667ms，恰好等于前端那条的结束时刻
+#      （49.4s）——即**前端一红，整条 stage 立刻被判死**，后端被连带终止。
+#  结论：同 stage 的并行 Job 只是「同时起跑」，**生命周期仍绑在同一个 stage 上**。
+#  stage 一出结论（任一 job 失败），其余 job 一起陪葬 —— 这正是用户要的那句
+#  「不要放在一起」。任务粒度拆到了，**执行边界没拆**。
 #
-#      - name: gvt 规范检查
-#        jobs:
-#          后端规范检查:              # ← 一个独立 task
+#  ── 本轮怎么改：拆成两条**独立流水线** ───────────────────────
+#  用平台原生的「多条并行流水线」（文档《配置文件》正文：
+#    「一个事件下可包含多条 pipeline，支持数组（推荐）和对象两种写法，
+#      **多条 pipeline 会并发执行**」）：
+#
+#      master:
+#        push:
+#          - name: gvt-backend     # ← 一条流水线
 #            ifModify: !reference [.paths-gvt-backend]
-#            script: GVT_CHECK_MODULES=backend bash scripts/cnb/gvt-hook-check.sh
-#          前端规范检查:              # ← 另一个独立 task，与后端同时起跑
+#            stages: [prepare-diag, 后端规范检查]
+#          - name: gvt-frontend    # ← 另一条流水线
 #            ifModify: !reference [.paths-gvt-frontend]
-#            script: GVT_CHECK_MODULES=frontend/management bash scripts/cnb/gvt-hook-check.sh
+#            stages: [prepare-diag, 前端规范检查]
 #
-#  收益（这才是「拆分」二字换来的东西）：
-#    · **各一格状态**：后端红、前端绿在构建页面上分别可见，一眼定位是谁的问题；
-#    · **各一份耗时**：两个 job 各自计时，优化时知道该盯哪一侧；
-#    · **各一份 ifModify**：只改前端 → 前端 job 跑、后端 job 直接 skip
-#      （不再需要脚本里的「变更检测挑模块」来省时间）；
-#    · **各一个独立工作目录**：多租户不再靠「日志重定向 + 回放」避免交叉。
-#  ⚠️ 并行只是**同一 stage 内**两个 job 的关系；与 dev.yml 的三条并行
-#     **流水线**（二进制 / 官网 / 规范检查）是两层不同的并行，别混。
+#  这才是「各自独立」：**各是 pipeline** —— 各自的工作区、各自的状态格、
+#  各自的耗时、各自的生命周期。后端判红不会让前端那条 pipeline 消失，反之亦然；
+#  构建页面上是两条并列的流水线，而不是一条流水线里的两个作业格。
+#  ⚠️ 两条流水线必须在**同一个 `push` 数组**里声明（同一事件 → 并发执行），
+#     不是同一数组里的两条 stage（那是串行），也不是同一 stage 的两个 job
+#     （那正是二轮，边界仍绑在一起）。
 #
-#  ── 脚本随之回到「单模块单进程」─────────────────────────────
-#  一次调用只跑一个模块（GVT_CHECK_MODULES 指定，取第一个），退出码即结论。
-#  fork / wait / .rc 收集 / 日志回放那套复杂度**整体删除** ——
-#  「一个 task 一个模块」让它们失去了存在理由（见 gvt-hook-check.sh 头部）。
-#  ⚠️ 不指定 GVT_CHECK_MODULES 时脚本只做**变更检测并打印**，不执行检查：
-#     本地排障用（想知道「这次 push 会查什么」），CI 永远显式指定模块。
+#  ── 三个层级的边界，别记混（本仓库三层都用到，各管一件事）──
+#    · 并行流水线（本文件 / .cnb/dev.yml 的 push 数组）
+#        → 互不等待；**「各自独立、不放在一起」落在这里**
+#    · 「多条并行流水线」（.cnb/dev.yml 的 dev-binary / website / gvt-*）
+#        → 不同产物之间互不等待（ISSUE #14：规范检查不拦住构建发布）
+#    · 一条流水线内的 stage（数组）
+#        → 顺序执行；本文件的两条 gvt 流水线都只有「自检 + 一个检查 stage」两步
+#  ⚠️ 别再退回「脚本内 fork」（一轮）或「同 stage 两个 job」（二轮）：
+#     前者只有一个 task，后者生命周期绑在一个 stage 上 —— 都被现场证伪过。
+#
+#  ── 脚本仍是「单模块单进程」──────────────────────────────────
+#  一次调用只跑一个模块（`GVT_CHECK_MODULES` 指定，取第一个），退出码即结论。
+#  fork / wait / .rc 收集 / 日志回放那套复杂度早已删除，本轮**不动脚本**：
+#  拆分全部落在流水线声明上，脚本只是被两条流水线各调一次
+#  （见 scripts/cnb/gvt-hook-check.sh 头部）。
 #
 #  ── 上一版（PR #15）为什么被换掉 ────────────────────────────
 #   上一版把 .gvt 配置读进 shell、用 grep/go **逐项重放**了一遍检查。
@@ -393,7 +411,7 @@
 #   且不占用发版时机。
 #
 #  ── 执行环境：自托管节点直连，同 dev 线其余流水线 ────────────
-#  job **不声明** services / docker.image（官方形态：自定义 Runner 的脚本
+#  流水线**不声明** services / docker.image（官方形态：自定义 Runner 的脚本
 #  直接跑在宿主机上，声明 services 会在 Prepare 阶段以返回码 125 失败，
 #  ISSUE #144/#145 实测）。检查镜像是一个 docker 镜像，脚本会解析**节点自带的
 #  docker** 来跑它（scripts/cnb/host-engine.sh）；缺引擎时**明确报错**，
@@ -404,47 +422,62 @@
 #     TODO 检查必红（本地已实测复现）。
 #
 #  ── 计时 ────────────────────────────────────────────────────
-#  每个 job 各包一层 scripts/cnb/stage-time.sh：两路耗时分别可读
-#  （这正是「拆成两个任务」换来的一半收益，别把它糊回一条）。
+#  每条流水线的检查 stage 各包一层 scripts/cnb/stage-time.sh：两路耗时分别可读
+#  （「拆开」换来的一半收益就是这个，别把它糊回一条）。
 # ============================================================
 
-# ── 后端规范检查（独立 task，与前端 job 并行）─────────────────
+# ── 后端规范检查（独立流水线，与前端那条并发）─────────────────
 .gvt-hook-backend-cnb: &gvt-hook-backend-cnb
-  name: 后端规范检查
-  # job 级 ifModify：只改前端时**本 job 直接 skip**（不是脚本空跑一遍）
-  #  ⚠️ 路径集与 Pipeline 级 .paths-gvt-hook 同源（并集关系），
-  #     与 gvt-hook-check.sh 的 detect_modules 也同源 —— 改一处要同步三处
+  name: gvt-backend
+  # 流水线级 ifModify：只改前端时**本流水线整条不启动**（不 clone、不占节点）
+  #  ⚠️ 路径集必须与 detect_modules 同源（scripts/cnb/gvt-hook-check.sh），
+  #     改一处要同步另一处
   ifModify: !reference [.paths-gvt-backend]
-  script: |
-    set -e
-    # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
-    . scripts/cnb/mirror-env.sh
-    # GVT_CHECK_MODULES 指定**一个**模块 —— 一次调用 = 一个任务 = 一格状态
-    export GVT_CHECK_MODULES=backend
-    bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend）" bash scripts/cnb/gvt-hook-check.sh
+  stages:
+    # 构建环境自检（纯诊断、恒 exit 0）—— 与 ①② 同款，排障时一眼可见节点事实
+    - name: prepare-diag
+      script: |
+        set -e
+        bash scripts/cnb/prepare-diag.sh
+    # GVT_CHECK_MODULES 指定**一个**模块 —— 一条流水线 = 一个模块 = 一格状态
+    - name: 后端规范检查
+      script: |
+        set -e
+        # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
+        . scripts/cnb/mirror-env.sh
+        export GVT_CHECK_MODULES=backend
+        bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend）" bash scripts/cnb/gvt-hook-check.sh
 
-# ── 前端规范检查（独立 task，与后端 job 并行）─────────────────
-#  ⚠️ 前端 job 自己装 npm 依赖（npm ci），在后端 job 之外独立发生 ——
-#     后端不必等前端装依赖，这正是拆成两个任务的直接收益之一
+# ── 前端规范检查（独立流水线，与后端那条并发）─────────────────
+#  ⚠️ 前端流水线自己装 npm 依赖（npm ci），在后端流水线之外独立发生 ——
+#     后端不必等前端装依赖，这正是拆成两条流水线的直接收益之一
 #     （ISSUE #29：干净检出下没有 node_modules，前端检查必红）。
 .gvt-hook-frontend-cnb: &gvt-hook-frontend-cnb
-  name: 前端规范检查
+  name: gvt-frontend
   ifModify: !reference [.paths-gvt-frontend]
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    export GVT_CHECK_MODULES=frontend/management
-    bash scripts/cnb/stage-time.sh "gvt 规范检查（前端 frontend/management）" bash scripts/cnb/gvt-hook-check.sh
+  stages:
+    - name: prepare-diag
+      script: |
+        set -e
+        bash scripts/cnb/prepare-diag.sh
+    - name: 前端规范检查
+      script: |
+        set -e
+        . scripts/cnb/mirror-env.sh
+        export GVT_CHECK_MODULES=frontend/management
+        bash scripts/cnb/stage-time.sh "gvt 规范检查（前端 frontend/management）" bash scripts/cnb/gvt-hook-check.sh
 
-# ── 规范检查 stage：两个 job 并行（jobs 写成**对象**）──────────
-#  挂载方式：.cnb/dev.yml 里 `- !reference [.gvt-hook-check-cnb]`。
-#  ⚠️ 这里的 `jobs` 必须是**对象**（键值对）才会并行；写成数组就退回串行
-#     （文档《语法手册》「并行 Job」）。整段拆分的意义全在这一个缩进上。
-#  ⚠️ stage 级 ifModify 也挂 .paths-gvt-hook：流水线启动后本 stage 才有得判
-#     （Pipeline 级同源，见 .cnb/dev.yml）。
-.gvt-hook-check-cnb: &gvt-hook-check-cnb
-  name: gvt 规范检查
-  ifModify: !reference [.paths-gvt-hook]
-  jobs:
-    后端规范检查: *gvt-hook-backend-cnb
-    前端规范检查: *gvt-hook-frontend-cnb
+# ============================================================
+#  ⚠️ 文件末尾的显式分节标记，请勿删除
+#   两条 gvt 流水线片段（.gvt-hook-backend-cnb / .gvt-hook-frontend-cnb）
+#   定义在上面；本标记让「按片段名提取块」的静态检查（见
+#   scripts/cnb/check-dev-multistage.sh 的块提取）有明确终点，
+#   不会一路吞到 EOF 后把下一个片段的字段算进来。
+#
+#   本轮（ISSUE #59 三轮）要点回顾：
+#     · 前后端各是**一条独立流水线**（.cnb/dev.yml 的 push 数组两项），
+#       不再是「同一 stage 的两个并行 Job」—— 后者生命周期绑在同一 stage 上，
+#       一方判红会连带终止另一方（现场：后端停在 go build，从未进入检查）。
+#     · 检查脚本 scripts/cnb/gvt-hook-check.sh 仍是「单模块单进程」，
+#       本轮不动它：拆分全落在流水线声明上。
+# ============================================================

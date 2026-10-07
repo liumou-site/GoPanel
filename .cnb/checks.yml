@@ -4,8 +4,9 @@
 #  被两处引用：
 #    · .cnb/release.yml    tag_push        发版前
 #    · .cnb/pr.yml         pull_request     （已停用，文件保留）
-#  dev（master push）不挂本文件 —— push 线的规范检查由独立的 gvt-hook
-#  平行流水线承担（见 .cnb/dev.yml / scripts/cnb/gvt-hook-check.sh）。
+#  dev（master push）不挂本文件 —— push 线的规范检查由独立的 gvt-backend /
+#  gvt-frontend 两条平行流水线承担（前后端各自一条，见 .cnb/dev.yml 底部 ③④
+#  与 scripts/cnb/gvt-hook-check.sh）。
 #
 #  ── 执行环境：直接用 gvt 官方检查镜像（ISSUE #38）────────────
 #  两条门禁都改成「挂源码、跑镜像」：

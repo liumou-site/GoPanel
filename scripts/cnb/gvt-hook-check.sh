@@ -34,18 +34,22 @@
 #  用户诉求演进：
 #    一轮：「目前的 CICD 是逐一使用 gvt 的 -m 指定项目串行检查，需要改为
 #          前后端并行检查」→ 当时把并行做进了**脚本内部**（fork 子进程 + wait）。
-#    二轮：「要实际拆分，不要前后端钩子放在一个任务里面」→ 进程级并发不算
-#          「拆分」：流水线上仍然只有**一个** task，红/绿只有一格，耗时也糊在
-#          一起。要的是**任务级**的拆分。
+#    二轮：「要实际拆分，不要前后端钩子放在一个任务里面」→ 改成同一 stage 的
+#          **两个并行 Job**（`jobs` 写成对象）。但现场证明只拆了任务粒度、
+#          **没拆执行边界**：前端 49s 判红 → 整条 stage 出结论 → 后端 job 被
+#          连带终止（还停在 go build 下载依赖那步）。用户二轮复看时说的正是
+#          「前端检查完就终止了，后端都没进入检查」。
+#    三轮：「我要的是各自独立，不要放在一起」→ 前后端各是**一条独立流水线**
+#          （`.cnb/dev.yml` 的 push 数组两项），各有工作区 / 状态 / 耗时 /
+#          生命周期，一方判红不连带终止另一方。
 #
-#  因此本脚本回到「**单模块、单进程**」的简单形态：
+#  因此本脚本一直是「**单模块、单进程**」的简单形态，三轮也没动它：
 #    · 入参 / GVT_CHECK_MODULES 指定**一个**模块，脚本只跑它，退出码即结论；
-#    · 不再 fork、不再收集 .rc、不再回放日志 —— 一个 task 一个模块，
+#    · 不再 fork、不再收集 .rc、不再回放日志 —— 一条流水线一个模块，
 #      日志天然不交叉，退出码天然不外丢，那套复杂度整体消失。
-#  并行改由流水线承载：`.cnb/dev-produce.yml` 的 .gvt-hook-check-cnb 用
-#  **并行 Job**（stage 的 `jobs` 写成对象）声明 backend / frontend 两个任务，
-#  各自一个 ifModify、各自一格状态、各自一份耗时 —— 这才是「实际拆分」。
-#  参见 https://docs.cnb.cool/zh/build/grammar.html#并行-job
+#  并行/拆分的落点全在**流水线声明**上（.cnb/dev-produce.yml 的
+#  .gvt-hook-backend-cnb / .gvt-hook-frontend-cnb），不在本脚本里。
+#  参见 https://docs.cnb.cool/zh/build/configuration.html（多条 pipeline 并发）
 #
 #  ⚠️ 不指定模块时进入**变更检测模式**：只打印本次命中哪些模块，不执行检查
 #     （本地排障用：想知道「这次 push 会查什么」而不想真跑镜像）。
@@ -85,8 +89,8 @@
 #      Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'vite' imported from vite.config.ts
 #      ✗ frontend/management - 构建检查失败
 #  看着像代码/配置写错了，实则是环境缺依赖。
-#  ⚠️ 前端 job 与后端 job 是**并行 Job**（同一 stage 的 `jobs` 对象），
-#     平台为每个 job 各自准备检出，依赖必须在前端 job 自己装
+#  ⚠️ 前端流水线与后端流水线是**两条独立流水线**（各自的工作区），
+#     平台为每条流水线各自准备检出，依赖必须在前端那条自己装
 #     （ISSUE #29 的老结论；65a376f 改用官方镜像时把这步一起删了，
 #     于是回归 —— 勿再删）。
 #  装法与 dev 线同源：借节点 docker 跑 node 镜像做 `npm ci`，
@@ -221,10 +225,11 @@ else
 		exit 0
 	fi
 	# 变更检测模式：只打印结论，不执行检查。
-	# 每个模块由流水线上**各自一个 job** 承载（并行 Job，见 .cnb/dev-produce.yml），
-	# 所以这里不再自己挑一个跑 —— 想知道结论就去构建页面看那两个 job。
+	# 每个模块由**各自一条流水线**承载（gvt-backend / gvt-frontend，
+	# 见 .cnb/dev.yml），所以这里不再自己挑一个跑 ——
+	# 想知道结论就去构建页面看那两条流水线。
 	log "本次变更命中模块：${HITS# }（后端=$HIT_BACKEND 前端=$HIT_FRONTEND 全局触发=$GLOBAL_HIT）"
-	log "各模块由流水线的并行 job 分别执行（backend / frontend 各一格状态）——"
+	log "各模块由各自一条流水线执行（gvt-backend / gvt-frontend，各一格状态）——"
 	log "本脚本不指定 GVT_CHECK_MODULES 时只做变更检测，不执行检查。"
 	printf '[gvt-hook] 本地复现（任选其一）：\n'
 	for _id in $HITS; do
@@ -435,9 +440,10 @@ prepare_frontend_deps() {
 # 执行（单模块、单进程 —— 本脚本的全部职责）
 #   ①（仅前端）装依赖 → ②强制拉镜像 → ③跑检查镜像 → ④如实返回退出码
 #
-#  ⚠️ 本脚本**不做并行**（ISSUE #59 二轮订正）：一次调用只跑一个模块，
-#     并行由流水线的**并行 Job**承载（.cnb/dev-produce.yml 的
-#     .gvt-hook-check-cnb 把 jobs 写成对象 → 每个模块一个独立 task）。
+#  ⚠️ 本脚本**不做并行/拆分**（ISSUE #59 三轮）：一次调用只跑一个模块，
+#     拆分由**两条独立流水线**承载（.cnb/dev-produce.yml 的
+#     .gvt-hook-backend-cnb / .gvt-hook-frontend-cnb，挂在 .cnb/dev.yml
+#     的 push 数组两项上 → 各是 pipeline，互不连带终止）。
 #     所以这里没有 fork / wait / 日志回放 / 退出码收集 —— 那些复杂度整体消失。
 # ------------------------------------------------------------
 case "$MODULE" in
