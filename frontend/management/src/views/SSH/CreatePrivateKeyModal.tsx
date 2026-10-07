@@ -6,33 +6,21 @@
  * 名称保存为 ~/.ssh/ 下的文件名（系统本身可命名，名称即文件名）；
  * 描述写入公钥 comment，在列表「描述」列回显。
  * 自动生成的私钥内容仅在本次响应中完整返回，提醒立即备份。
+ *
+ * 结果面板 / 表单字段拆到同目录 CreatePrivateKeyResult / CreatePrivateKeyFields
+ * （单文件 ≤ 300 行门禁）。
  */
 import { useState } from "react";
-import {
-  Alert,
-  Button,
-  Form,
-  Input,
-  Modal,
-  Radio,
-  Select,
-  Space,
-  Switch,
-  Tag,
-  Typography,
-  Upload,
-  message,
-} from "antd";
-import {
-  CopyOutlined,
-  DownloadOutlined,
-  UploadOutlined,
-} from "@ant-design/icons";
+import { Button, Form, Input, Modal, Radio, Switch, message } from "antd";
 import { createSSHPrivateKey, importSSHPrivateKey } from "@/api/ssh";
 import type { SSHPrivateKeyCreateResult } from "@/types/ssh/response";
 import { copyToClipboard } from "@/utils/clipboard";
 import { downloadBlob } from "@/utils/format";
 import { reportError } from "@/utils/error";
+import CreatePrivateKeyResult from "./CreatePrivateKeyResult";
+import CreatePrivateKeyFields, {
+  type CreateMode,
+} from "./CreatePrivateKeyFields";
 import "./ssh.css";
 
 export interface CreatePrivateKeyForm {
@@ -42,26 +30,6 @@ export interface CreatePrivateKeyForm {
   passphrase?: string;
   comment?: string;
   install_public_key: boolean;
-}
-
-const typeOptions = [
-  { value: "ed25519", label: "ED25519（推荐）" },
-  { value: "rsa", label: "RSA" },
-  { value: "ecdsa", label: "ECDSA" },
-];
-
-const rsaBits = [2048, 3072, 4096, 8192].map((v) => ({ value: v, label: v }));
-const ecdsaBits = [256, 384, 521].map((v) => ({ value: v, label: v }));
-
-/** 随机口令（浏览器 CSPRNG，20 位字母数字） */
-function randomPassphrase(): string {
-  const arr = new Uint8Array(24);
-  crypto.getRandomValues(arr);
-  return (
-    btoa(String.fromCharCode(...arr))
-      .replace(/[^a-zA-Z0-9]/g, "")
-      .slice(0, 20) || "gopanel-rand-key"
-  );
 }
 
 /** 已选文件摘要（名称 + 大小） */
@@ -74,8 +42,6 @@ interface Props {
   onCancel: () => void;
   onSuccess: () => void;
 }
-
-type CreateMode = "generate" | "paste" | "upload";
 
 export default function CreatePrivateKeyModal({
   open,
@@ -125,15 +91,17 @@ export default function CreatePrivateKeyModal({
     downloadBlob(new Blob([text], { type: "text/plain" }), filename);
   };
 
-  const readFileText = async (
-    file: File,
-    setter: (v: string) => void,
-    nameSetter: (v: string) => void,
-  ) => {
+  /** 读取上传文件写入私钥 / 公钥内容，并记录文件名摘要 */
+  const readFileText = async (file: File, target: "priv" | "pub") => {
     try {
       const text = await file.text();
-      setter(text);
-      nameSetter(fileInfo(file));
+      if (target === "priv") {
+        setPrivText(text);
+        setPrivFile(fileInfo(file));
+      } else {
+        setPubText(text);
+        setPubFile(fileInfo(file));
+      }
     } catch (err) {
       message.error(reportError(err, "读取文件失败"));
     }
@@ -179,21 +147,6 @@ export default function CreatePrivateKeyModal({
     }
   };
 
-  const bitsOptions = type === "rsa" ? rsaBits : ecdsaBits;
-
-  /** 文件上传方式的已选状态展示 */
-  const pickedFile = (name: string, clear: () => void) =>
-    name ? (
-      <Space size={4}>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {name}
-        </Typography.Text>
-        <Button type="link" size="small" onClick={clear}>
-          清除
-        </Button>
-      </Space>
-    ) : null;
-
   return (
     <Modal
       open={open}
@@ -223,78 +176,12 @@ export default function CreatePrivateKeyModal({
       }
     >
       {created ? (
-        <>
-          <Alert
-            type="success"
-            showIcon
-            className="ssh-alert"
-            message="私钥已保存"
-            description={`私钥已保存到 ${created.item.path}，默认不展示密钥内容，可通过复制 / 下载按钮备份；请务必备份一份到本地。`}
-          />
-          <table className="ssh-keyinfo-table">
-            <tbody>
-              <tr>
-                <td className="ssh-keyinfo-label">密码</td>
-                <td className="ssh-keyinfo-value">
-                  {createdPass ? (
-                    <Tag color="orange">已设置口令（请妥善保存口令）</Tag>
-                  ) : (
-                    "-"
-                  )}
-                </td>
-              </tr>
-              <tr>
-                <td className="ssh-keyinfo-label">公钥</td>
-                <td className="ssh-keyinfo-value">
-                  <Space size={4}>
-                    <Button
-                      size="small"
-                      icon={<CopyOutlined />}
-                      onClick={() => copy(created.key.public_key, "公钥")}
-                    >
-                      复制
-                    </Button>
-                    <Button
-                      size="small"
-                      icon={<DownloadOutlined />}
-                      onClick={() =>
-                        download(
-                          created.key.public_key,
-                          `${created.item.name}.pub`,
-                        )
-                      }
-                    >
-                      下载
-                    </Button>
-                  </Space>
-                </td>
-              </tr>
-              <tr>
-                <td className="ssh-keyinfo-label">私钥</td>
-                <td className="ssh-keyinfo-value">
-                  <Space size={4}>
-                    <Button
-                      size="small"
-                      icon={<CopyOutlined />}
-                      onClick={() => copy(created.key.private_key, "私钥")}
-                    >
-                      复制
-                    </Button>
-                    <Button
-                      size="small"
-                      icon={<DownloadOutlined />}
-                      onClick={() =>
-                        download(created.key.private_key, created.item.name)
-                      }
-                    >
-                      下载
-                    </Button>
-                  </Space>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </>
+        <CreatePrivateKeyResult
+          created={created}
+          createdPass={createdPass}
+          onCopy={copy}
+          onDownload={download}
+        />
       ) : (
         <Form
           form={form}
@@ -316,46 +203,6 @@ export default function CreatePrivateKeyModal({
           >
             <Input placeholder="例如 id_ed25519_panel" style={{ width: 320 }} />
           </Form.Item>
-          {mode === "generate" && (
-            <Space wrap size={16}>
-              <Form.Item name="type" label="加密方式" required>
-                <Select options={typeOptions} style={{ width: 200 }} />
-              </Form.Item>
-              {(type === "rsa" || type === "ecdsa") && (
-                <Form.Item
-                  name="bits"
-                  label="长度"
-                  tooltip="RSA 支持 2048~8192，ECDSA 支持 256/384/521"
-                >
-                  <Select
-                    options={bitsOptions}
-                    placeholder="默认"
-                    style={{ width: 120 }}
-                    allowClear
-                  />
-                </Form.Item>
-              )}
-              <Form.Item
-                name="passphrase"
-                label="密码"
-                tooltip="私钥口令：使用私钥时需输入；留空则不加密"
-              >
-                <Input.Password
-                  placeholder="留空则不加密"
-                  style={{ width: 220 }}
-                  autoComplete="new-password"
-                />
-              </Form.Item>
-              <Button
-                style={{ marginTop: 32 }}
-                onClick={() =>
-                  form.setFieldValue("passphrase", randomPassphrase())
-                }
-              >
-                随机密码
-              </Button>
-            </Space>
-          )}
           <Form.Item label="创建方式">
             <Radio.Group
               value={mode}
@@ -366,68 +213,26 @@ export default function CreatePrivateKeyModal({
               <Radio.Button value="upload">文件上传</Radio.Button>
             </Radio.Group>
           </Form.Item>
-          {mode === "paste" && (
-            <>
-              <Form.Item
-                required
-                label="私钥内容"
-                validateStatus={privText.trim() ? "success" : undefined}
-              >
-                <Input.TextArea
-                  rows={6}
-                  value={privText}
-                  onChange={(e) => setPrivText(e.target.value)}
-                  placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
-                  className="ssh-mono"
-                />
-              </Form.Item>
-              <Form.Item label="公钥内容（可选，未提供时自动从私钥派生）">
-                <Input.TextArea
-                  rows={2}
-                  value={pubText}
-                  onChange={(e) => setPubText(e.target.value)}
-                  placeholder="ssh-ed25519 AAAA... 备注"
-                  className="ssh-mono"
-                />
-              </Form.Item>
-            </>
-          )}
-          {mode === "upload" && (
-            <Space wrap size={16} align="start">
-              <Form.Item label="私钥文件" required>
-                <Upload
-                  showUploadList={false}
-                  beforeUpload={(file) =>
-                    readFileText(file, setPrivText, setPrivFile)
-                  }
-                >
-                  <Button icon={<UploadOutlined />}>选择私钥文件</Button>
-                </Upload>
-              </Form.Item>
-              <Form.Item label="公钥文件（可选）">
-                <Upload
-                  showUploadList={false}
-                  beforeUpload={(file) =>
-                    readFileText(file, setPubText, setPubFile)
-                  }
-                >
-                  <Button icon={<UploadOutlined />}>选择公钥文件</Button>
-                </Upload>
-              </Form.Item>
-            </Space>
-          )}
-          {mode === "upload" && (
-            <>
-              {pickedFile(privFile, () => {
-                setPrivFile("");
-                setPrivText("");
-              })}
-              {pickedFile(pubFile, () => {
-                setPubFile("");
-                setPubText("");
-              })}
-            </>
-          )}
+          <CreatePrivateKeyFields
+            form={form}
+            mode={mode}
+            type={type}
+            privText={privText}
+            setPrivText={setPrivText}
+            pubText={pubText}
+            setPubText={setPubText}
+            privFile={privFile}
+            pubFile={pubFile}
+            onClearPrivFile={() => {
+              setPrivFile("");
+              setPrivText("");
+            }}
+            onClearPubFile={() => {
+              setPubFile("");
+              setPubText("");
+            }}
+            onPickFile={readFileText}
+          />
           <Form.Item name="comment" label="描述">
             <Input placeholder="例如 面板终端专用" style={{ width: "100%" }} />
           </Form.Item>
