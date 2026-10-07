@@ -433,6 +433,25 @@
   #  ⚠️ 路径集必须与 detect_modules 同源（scripts/cnb/gvt-hook-check.sh），
   #     改一处要同步另一处
   ifModify: !reference [.paths-gvt-backend]
+  # runner / env 口径：与 ① 二进制线**完全一致**（2026-10-08 ISSUE #63 补回）
+  #  ⚠️ 这一段是必需的，不是装饰：dev 线靠它落到**根组织 ARM64 自托管节点**上，
+  #     而节点自带 docker 正是「脚本用 docker 跑 gvt 检查镜像」的前提。
+  #     759b07c（拆成两条独立流水线）时把 runner / env 一起漏掉了 ——
+  #     片段只剩 name / ifModify / stages，于是平台回落到**默认构建机**
+  #     （容器模式、amd64、镜像 cnbcool/default-build-env、useDocker=true），
+  #     那里没有 docker.sock、也没有 dind（本线按自托管形态刻意不声明
+  #     `services: [docker]`），gvt-hook-check.sh 的引擎探测必然落空：
+  #       [gvt-hook] ❌ 无可用容器引擎（docker/podman/nerdctl 均不可用）
+  #     两条流水线各在 ~0.2s 判红（构建 cnb-86k-1k4bi4u40 现场）。
+  #     头部注释当时仍写着「runner / env / docker 口径与 ① 一致」—— 注释没改、
+  #     代码丢了，这类漂移只能靠门禁断言兜住（见 check-gvt-pipelines-split.sh）。
+  runner:
+    namespace: group
+    tags:
+      - linux
+      - arm64
+      - 96C512G
+  env: !reference [.env-cn, dev]
   stages:
     # 构建环境自检（纯诊断、恒 exit 0）—— 与 ①② 同款，排障时一眼可见节点事实
     - name: prepare-diag
@@ -455,6 +474,25 @@
 .gvt-hook-frontend-cnb: &gvt-hook-frontend-cnb
   name: gvt-frontend
   ifModify: !reference [.paths-gvt-frontend]
+  # runner / env 口径：与 ① 二进制线**完全一致**（2026-10-08 ISSUE #63 补回）
+  #  ⚠️ 这一段是必需的，不是装饰：dev 线靠它落到**根组织 ARM64 自托管节点**上，
+  #     而节点自带 docker 正是「脚本用 docker 跑 gvt 检查镜像」的前提。
+  #     759b07c（拆成两条独立流水线）时把 runner / env 一起漏掉了 ——
+  #     片段只剩 name / ifModify / stages，于是平台回落到**默认构建机**
+  #     （容器模式、amd64、镜像 cnbcool/default-build-env、useDocker=true），
+  #     那里没有 docker.sock、也没有 dind（本线按自托管形态刻意不声明
+  #     `services: [docker]`），gvt-hook-check.sh 的引擎探测必然落空：
+  #       [gvt-hook] ❌ 无可用容器引擎（docker/podman/nerdctl 均不可用）
+  #     两条流水线各在 ~0.2s 判红（构建 cnb-86k-1k4bi4u40 现场）。
+  #     头部注释当时仍写着「runner / env / docker 口径与 ① 一致」—— 注释没改、
+  #     代码丢了，这类漂移只能靠门禁断言兜住（见 check-gvt-pipelines-split.sh）。
+  runner:
+    namespace: group
+    tags:
+      - linux
+      - arm64
+      - 96C512G
+  env: !reference [.env-cn, dev]
   stages:
     - name: prepare-diag
       script: |

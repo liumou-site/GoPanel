@@ -11,12 +11,32 @@
 #     本门禁所在 stage 镜像（golang:1.26）不一定有它们，硬依赖会以
 #     「找不到命令」判红（ISSUE #155 的回归点）。
 #
-#  ── 判定四件事（全部通过才 PARALLEL_OK）─────────────────────
+#  ── 判定五件事（全部通过才 PARALLEL_OK）─────────────────────
 #    ① push 数组里有两条引用 gvt 后/前端片段的项（各自 = 一条流水线）；
 #    ② 这两条片段**各自**有 ifModify（各自按自己的输入触发）；
 #    ③ 两条片段**各自**有 script（不是只声明了 name 就完事）；
 #    ④ 两条片段的 script 分别指定 GVT_CHECK_MODULES=backend /
-#       frontend/management（一条流水线只跑一个模块）。
+#       frontend/management（一条流水线只跑一个模块）；
+#    ⑤ 两条片段**各自**声明了 `runner:` 与 `env:`（ISSUE #63 补上）。
+#
+#  ── 为什么 ⑤ 是必需的（ISSUE #63 现场）──────────────────────
+#  这两条流水线的检查方式不是「就地跑 gvt」，而是**用 docker 跑 gvt 官方检查镜像**
+#  （scripts/cnb/gvt-hook-check.sh + host-engine.sh）。它成立的前提是「任务落在
+#  自带 docker 的节点上」—— 即 dev 线的 `runner: {namespace: group, tags: ...}`
+#  把它派到根组织 ARM64 自托管节点。
+#  759b07c 拆成两条流水线时把 `runner` / `env` 一起漏掉了：片段只剩
+#  name / ifModify / stages，平台于是回落到**默认构建机**（容器模式、amd64、
+#  镜像 cnbcool/default-build-env、useDocker=true）。那里没有 docker.sock，
+#  本线又按自托管形态刻意不声明 `services: [docker]`（没有 dind），
+#  引擎探测必然落空，两条流水线各在 ~0.2s 判红：
+#      [gvt-hook] ❌ 无可用容器引擎（docker/podman/nerdctl 均不可用）
+#  构建 cnb-86k-1k4bi4u40 现场：gvt-backend / gvt-frontend 双双 error，
+#  selfHosted=false、labels ARCH=amd64。
+#  ⚠️ 这类「注释还写着口径一致、代码已把字段丢掉」的漂移，肉眼 review 极难发现
+#     （头部注释当时确实仍写着「runner / env / docker 口径与 ① 二进制线完全一致」），
+#     所以必须由门禁断言钉住 —— 判据是**代码里的字段**，不是注释里的承诺。
+#  ⚠️ 这里只断言「声明了 runner 与 env」，不断言具体 tags：
+#     tags 的取值属于节点的运维事实，写死会让换节点时门禁无语义地判红。
 #  另判一条**反向红线**（由调用方检查，见 check-dev-multistage.sh）：
 #  `.gvt-hook-check-cnb`（二轮那套「同一 stage 两个 job」）不得复活 ——
 #  它只拆了任务粒度、没拆执行边界，现场已证伪（前端判红连带终止后端 job）。
@@ -25,7 +45,7 @@
 #     PARALLEL_OK
 #     JOBS gvt-backend,gvt-frontend          ← 引用到的片段名
 #     MODS backend,frontend
-#   失败形态：NO_SPLIT / JOBS_INCOMPLETE / STILL_SAME_JOB
+#   失败形态：NO_SPLIT / JOBS_INCOMPLETE / STILL_SAME_JOB / RUNNER_MISSING
 #
 #  退出码恒为 0：结论由 stdout 表达，避免「脚本挂了」与「断言不通过」混淆。
 # ============================================================
@@ -80,14 +100,24 @@ awk -v file="$FILE" -v dev="$DEV" '
 				if (lines[r] ~ "^\\." key ":[[:space:]]*$") { start = r; break }
 			}
 			if (!start) { complete = 0; continue }
+			# 片段块 = 从 key 行到下一个顶层 key（行首非空白且非注释）为止。
+			# ⚠️ 不能只收「到第一个 script: 为止」：runner / env 与 stages 是
+			#    同级字段，若把收集范围截在 stages 之前，就永远看不到 runner ——
+			#    那正是 ISSUE #63 要判的东西。
 			for (r = start + 1; r <= NR; r++) {
+				# 顶层 key 行 = 下一个片段 / 下一个顶层字段 → 本片段结束
 				if (lines[r] ~ /^[^[:space:]#]/) break
+				# 缩进 2 空格的字段行（name / ifModify / runner / env / stages …）
+				# 是本片段自身的字段；更深缩进属于它们的子项。
+				if (lines[r] ~ /^  runner:[[:space:]]*$/) has_runner[i] = 1
+				if (lines[r] ~ /^  env:/) has_env[i] = 1
 				if (lines[r] ~ /^[[:space:]]*ifModify:/) has_if[i] = 1
 				if (lines[r] ~ /^[[:space:]]*script:/) has_script[i] = 1
 				if (lines[r] ~ /GVT_CHECK_MODULES=backend/) mod_backend = 1
 				if (lines[r] ~ /GVT_CHECK_MODULES=frontend\/management/) mod_frontend = 1
 			}
 			if (!has_if[i] || !has_script[i]) complete = 0
+			if (!has_runner[i] || !has_env[i]) missing_runner[i] = 1
 		}
 
 		if (!complete) {
@@ -96,6 +126,19 @@ awk -v file="$FILE" -v dev="$DEV" '
 		}
 		if (!mod_backend || !mod_frontend) {
 			printf "JOBS_INCOMPLETE missing=GVT_CHECK_MODULES（后端/前端各需一处）\n"
+			exit 0
+		}
+
+		# ── ④ 两条片段必须各自声明 runner / env（ISSUE #63）──────────
+		#  缺 runner = 回落到默认构建机（容器模式）→ 没有 docker → 检查镜像跑不起来。
+		#  这是**判红**项，不是提醒：缺了它这条流水线必然失败，只是失败在
+		#  「无可用容器引擎」那句上，看起来像环境问题而非配置问题。
+		rn = ""
+		for (i = 1; i <= nref; i++) {
+			if (missing_runner[i]) rn = rn (rn == "" ? "" : ",") refname[i]
+		}
+		if (rn != "") {
+			printf "RUNNER_MISSING %s\n", rn
 			exit 0
 		}
 
