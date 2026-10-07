@@ -7,7 +7,8 @@
 #    website            → stages: [prepare-diag, !reference [.site-build-cnb], !reference [.site-deploy-cnb]]
 #    gvt-hook           → stages: [prepare-diag, !reference [.gvt-hook-check-cnb]]
 #                         （ISSUE #14：直接 `gvt hook -m` 按变更模块检查，
-#                          独立平行任务 —— 判红不拦住上面两条的构建与发布）
+#                          独立平行任务 —— 判红不拦住上面两条的构建与发布；
+#                          ISSUE #59：命中的模块**前后端并行**跑，见下方片段注释）
 #  一条流水线只产出一类结果 ⇒ 各产物互不等待，
 #  整体墙钟 ≈ 最慢的那条。
 #  （2026-09-30 起移除 Docker 镜像制作：原四条镜像片段与四个镜像路径集
@@ -108,6 +109,8 @@
 # ⚠️ 本次改动**只用来决定跑哪些模块**（scripts/cnb/gvt-hook-check.sh 的
 #    detect_modules）；检查范围由 `gvt hook -m` 按模块目录定（全量扫描）。
 #    这里只是让未命中的 push 整条流水线不启动。
+# ⚠️ 命中多个模块时（改了 Go 又改了前端，或 .gvt/脚本等全局触发项），
+#    **各模块在脚本内并行跑**（ISSUE #59）：墙钟 ≈ max(后端, 前端) 而非两者之和。
 # ⚠️ 覆盖不足 = 改了代码门禁却没跑（假绿），新增检查项依赖的路径必须同步补进来。
 .paths-gvt-hook:
   - ".gvt/**"
@@ -307,6 +310,23 @@
 #       派生的模块名是**检出目录名**（CI 里叫 workspace），文件名不匹配会
 #       静默解析失败，极难定位。
 #
+#  ── 命中的模块**前后端并行**（2026-10-07，ISSUE #59）──────────
+#   用户诉求：「目前的 CICD 是逐一使用 gvt 的 -m 指定项目串行检查，需要改为
+#   前后端并行检查，而不是在一个任务里 -m 依次指定项目串行实现」。
+#   上一版是**单进程串行**：`for _id in $MODULES; do pull; run hook -m $_id; done`
+#   —— 后端跑完才跑前端，总墙钟 = 后端 + 前端（两块各要几分钟，等待纯属浪费）。
+#   现在：**每个模块一个后台子进程、同时起跑，最后 wait 汇总**，
+#   墙钟从 T(后端)+T(前端) 降到 max(T(后端), T(前端))。
+#   落点全部在 scripts/cnb/gvt-hook-check.sh 里（本 YAML 只是「挂载 + 计时」）：
+#     · 每模块输出写各自的日志文件，wait 后**按模块成块回放**（并行时不交叉）；
+#     · 每模块退出码落 <模块>.rc，主进程统一收齐 —— 任一模块红则整体红，
+#       且**一个红不牵连另一个**（不用 wait -n 提前返回，一次看全结论）；
+#     · 只有前端那条线需要 npm ci，且必须在它自己的 `docker run` 之前（ISSUE #29）。
+#   ⚠️ 并行只落在「模块」粒度：模块内部仍交给 `gvt hook -m` 按 check_order 走，
+#      CI 里不再拆一层（否则又成了在 CI 里养第二套口径）。
+#   ⚠️ 本 stage 的 YAML 不变（仍是「一条 stage 跑脚本」）：并行是脚本内的进程级并发，
+#      与 dev.yml 的三条并行**流水线**不是一回事 —— 后者是跨产物并行。
+#
 #  ── 上一版（PR #15）为什么被换掉 ────────────────────────────
 #   上一版把 .gvt 配置读进 shell、用 grep/go **逐项重放**了一遍检查。
 #   那等于在 CI 里维护第二套门禁实现：gvt 升级、检查项语义变化
@@ -346,4 +366,5 @@
     set -e
     # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
     . scripts/cnb/mirror-env.sh
-    bash scripts/cnb/stage-time.sh "gvt 规范检查（gvt hook -m 按变更模块）" bash scripts/cnb/gvt-hook-check.sh
+    # 名称里点明「前后端并行」：构建页面上这一条 stage 的耗时即两路的 max
+    bash scripts/cnb/stage-time.sh "gvt 规范检查（gvt hook -m 按变更模块，前后端并行）" bash scripts/cnb/gvt-hook-check.sh
