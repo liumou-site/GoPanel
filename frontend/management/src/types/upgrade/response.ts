@@ -92,7 +92,7 @@ export interface UpgradeProgressResult {
 export interface AboutInfo {
   /** 下行数据：产品名 */
   name: string;
-  /** 下行数据：版本号（开发版恒定 dev；正式版为发布标签） */
+  /** 下行数据：版本号（开发版为 gvt 版本集合的实际版本；正式版为发布标签） */
   version: string;
   /** 下行数据：版本类型标识（dev=开发版 / stable=正式版） */
   channel: string;

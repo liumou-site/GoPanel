@@ -2066,7 +2066,7 @@ const docTemplate = `{
         },
         "/cron/list": {
             "get": {
-                "description": "返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件",
+                "description": "返回用户 crontab、/etc/crontab 与 /etc/cron.d 下的全部定时任务及可管理的来源文件；支持来源类型 / 执行用户 / 启用状态 / 关键字组合筛选",
                 "produces": [
                     "application/json"
                 ],
@@ -2074,6 +2074,32 @@ const docTemplate = `{
                     "cron"
                 ],
                 "summary": "定时任务列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "来源类型：user / system / cron_d，留空为全部",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "执行用户精确匹配（如 root），留空为全部",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "状态筛选：true=已启用 / false=已禁用，留空为全部",
+                        "name": "enabled",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键字筛选：命令 / 备注 / 调度表达式 / 来源文件",
+                        "name": "keyword",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -4920,6 +4946,52 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/compose_create": {
+            "post": {
+                "description": "校验项目名与 YAML 后创建后台任务（写文件 + 拉取镜像 + 启动服务），返回 task_id",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "创建自定义编排",
+                "parameters": [
+                    {
+                        "description": "项目名与编排内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.ComposeCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "项目名不合法 / 重名 / YAML 语法错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同名编排任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/compose_delete": {
             "post": {
                 "description": "停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）",
@@ -5758,7 +5830,7 @@ const docTemplate = `{
         },
         "/manager/docker/images": {
             "get": {
-                "description": "返回镜像列表（含标签、大小与创建时间）",
+                "description": "返回镜像列表（含标签、大小与创建时间）；支持标签关键字与悬空镜像（未打标签）筛选",
                 "produces": [
                     "application/json"
                 ],
@@ -5766,6 +5838,20 @@ const docTemplate = `{
                     "docker"
                 ],
                 "summary": "镜像列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "标签关键字，留空为全部",
+                        "name": "name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部",
+                        "name": "dangling",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -6787,7 +6873,7 @@ const docTemplate = `{
         },
         "/manager/services": {
             "get": {
-                "description": "返回执行环境信息与清单内全部 systemd 服务状态（安装/运行/自启/版本）",
+                "description": "返回执行环境信息与清单内全部服务状态（仅宿主机直接安装的服务，安装/运行/自启/版本）；容器实例由 Docker 模块管理",
                 "produces": [
                     "application/json"
                 ],
@@ -6805,9 +6891,55 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/services/install": {
+            "post": {
+                "description": "支持的服务：caddy / nginx / fail2ban；创建后台安装任务并返回任务 ID（弹窗轮询任务详情展示安装输出）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "services"
+                ],
+                "summary": "在线安装服务",
+                "parameters": [
+                    {
+                        "description": "安装参数（服务名）",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/servicemgr.InstallRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "服务不支持在线安装 / 已安装 / 参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "环境不满足（非 root）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/services/{name}": {
             "get": {
-                "description": "返回指定服务的状态/挂载/配置数据；query container 可选容器 ID（多实例手动选择）",
+                "description": "返回指定服务的状态与配置数据（仅宿主机原生安装形态，容器实例请前往容器管理）",
                 "produces": [
                     "application/json"
                 ],
@@ -6818,16 +6950,10 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "服务名（nginx / openresty / caddy）",
+                        "description": "服务名（nginx / openresty / caddy / fail2ban）",
                         "name": "name",
                         "in": "path",
                         "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "选中的容器 ID（缺省按默认选择：host 网络运行中优先）",
-                        "name": "container",
-                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6875,6 +7001,47 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/services/{name}/jails": {
+            "get": {
+                "description": "返回各 jail 的当前/累计封禁数与封禁 IP 清单（fail2ban-client status 解析）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "services"
+                ],
+                "summary": "Fail2ban 封禁概览",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "服务名（固定 fail2ban）",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "仅支持 fail2ban",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "Fail2ban 未安装",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -7534,7 +7701,7 @@ const docTemplate = `{
         },
         "/port/list": {
             "get": {
-                "description": "返回主机上处于监听状态的端口及其关联信息（端口号、协议、监听地址、进程号、进程路径），并标注该端口在防火墙中是否已放行；支持按协议与关键字筛选",
+                "description": "返回主机上处于监听状态的端口及其关联信息（端口号、协议、监听地址、进程号、进程路径），并标注该端口在防火墙中是否已放行；支持协议 / 暴露 / 防火墙放行 / 用户 / 关键字多条件组合筛选",
                 "produces": [
                     "application/json"
                 ],
@@ -7547,6 +7714,24 @@ const docTemplate = `{
                         "type": "string",
                         "description": "协议筛选 tcp/udp，留空为全部",
                         "name": "protocol",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "暴露筛选：exposed=对外暴露 / local=仅本机，留空为全部",
+                        "name": "expose",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "防火墙筛选：ok=已放行 / unprotected=未放行 / allowed / denied / unknown / disabled / none，留空为全部",
+                        "name": "firewall",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "进程所属用户精确匹配（如 root）；unowned=未关联进程，留空为全部",
+                        "name": "user",
                         "in": "query"
                     },
                     {
@@ -9544,6 +9729,58 @@ const docTemplate = `{
                     "system"
                 ],
                 "summary": "实时性能指标",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/metrics_stream": {
+            "get": {
+                "description": "通过一次性票据建立 WebSocket 通道，服务端按间隔推送实时性能指标（首个帧立即下发）",
+                "tags": [
+                    "system"
+                ],
+                "summary": "宿主机 WebSocket 实时指标流",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "一次性连接票据",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "101": {
+                        "description": "切换为 WebSocket",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "票据无效或已过期",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/metrics_ticket": {
+            "post": {
+                "description": "签发一次性 WebSocket 实时指标票据（60 秒有效）；WS 凭票据连接后服务端按间隔推送指标",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "签发实时指标流票据",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -11827,6 +12064,19 @@ const docTemplate = `{
                 }
             }
         },
+        "docker.ComposeCreateRequest": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "description": "compose YAML 文件完整内容",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "编排项目名（小写字母数字开头，即目录名）",
+                    "type": "string"
+                }
+            }
+        },
         "docker.ComposeEnvSaveRequest": {
             "type": "object",
             "properties": {
@@ -13256,6 +13506,15 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "servicemgr.InstallRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "服务名（caddy / nginx / fail2ban）",
+                    "type": "string"
                 }
             }
         },

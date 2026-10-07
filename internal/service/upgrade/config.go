@@ -30,7 +30,10 @@ const (
 // 构建期版本号由构建脚本 ldflags -X 写入 internal/bootstrap.Build）
 type buildInfo struct {
 	version string // 版本号（本地/调试构建为 dev，发布时被 ldflags 覆盖为 tag 名）
-	pkg     string // 发行包标识（free / pro）
+	// baseVersion gvt 版本集合锚点维护的实际版本号（不受 ldflags / 环境变量注入
+	// 影响，随代码版本提升而变化）；开发构建的版本号展示用
+	baseVersion string
+	pkg         string // 发行包标识（free / pro）
 	// buildDate 构建日期（RFC3339 或 YYYY-MM-DD），开发通道按时间判断用
 	buildDate string
 	// channel 版本类型（更新通道）：dev 构建默认跟开发通道，tag 构建默认稳定通道
@@ -44,11 +47,14 @@ var build = buildInfo{version: `dev`, pkg: `free`, channel: ChannelStable}
 
 // BuildMeta 构建期标识集合（SetBuildInfo 的入参，由 internal/bootstrap 组装）
 type BuildMeta struct {
-	Version   string // 版本号（tag 名；dev 通道恒为 dev）
-	Package   string // 发行包标识 free / pro
-	BuildDate string // 构建日期（RFC3339 或 YYYY-MM-DD）
-	Channel   string // 版本类型（更新通道）dev / stable
-	Commit    string // 构建提交哈希（unknown 视为未注入）
+	Version string // 版本号（tag 名；dev 通道恒为 dev）
+	// BaseVersion gvt 版本集合锚点维护的实际版本号（如 0.10.1）；
+	// 开发构建的版本号展示用（注入版本是分支名，不具版本语义）
+	BaseVersion string
+	Package     string // 发行包标识 free / pro
+	BuildDate   string // 构建日期（RFC3339 或 YYYY-MM-DD）
+	Channel     string // 版本类型（更新通道）dev / stable
+	Commit      string // 构建提交哈希（unknown 视为未注入）
 }
 
 // SetBuildInfo 注入构建期标识（由 internal/bootstrap 在启动最早期调用；
@@ -56,6 +62,9 @@ type BuildMeta struct {
 func SetBuildInfo(meta BuildMeta) {
 	if v := Normalize(meta.Version); v != `` {
 		build.version = v
+	}
+	if v := strings.TrimSpace(meta.BaseVersion); v != `` {
+		build.baseVersion = v
 	}
 	if p := strings.ToLower(strings.TrimSpace(meta.Package)); p != `` {
 		build.pkg = p
@@ -88,8 +97,10 @@ type Config struct {
 	Disabled     bool   // 通过 GOPANEL_UPGRADE_DISABLED=on 关闭更新检查
 	DownloadBase string // 覆盖附件下载地址前缀（私有制品库/镜像站场景）
 	Current      string // 当前版本号
-	GOOS         string // 运行平台（用于决定更新方式）
-	GOARCH       string // 运行架构（用于拼接附件名）
+	// BaseVersion gvt 版本集合锚点维护的实际版本号（未注入为空串）
+	BaseVersion string
+	GOOS        string // 运行平台（用于决定更新方式）
+	GOARCH      string // 运行架构（用于拼接附件名）
 	// BuildDate 当前运行版本的构建日期（开发通道按发布时间判断新构建的基准，
 	// 取不到时为空串，届时明确提示「无法判断」）
 	BuildDate string
@@ -111,6 +122,8 @@ func LoadConfig() Config {
 		Disabled:     isEnabled(os.Getenv(envDisabled)),
 		DownloadBase: strings.TrimRight(strings.TrimSpace(os.Getenv(envDownloadBase)), `/`),
 		Current:      currentVersion(),
+		// BaseVersion gvt 版本集合锚点的实际版本号（开发构建展示用，可为空）
+		BaseVersion:  build.baseVersion,
 		BuildDate:    currentBuildDate(),
 		BuildChannel: build.channel,
 		BuildCommit:  build.commit,

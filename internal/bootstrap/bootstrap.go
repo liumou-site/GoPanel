@@ -76,12 +76,20 @@ const (
 // 环境变量优先于构建期注入值，便于容器内不重新编译即可调整显示版本。
 func Apply() {
 	upgrade.SetBuildInfo(upgrade.BuildMeta{
-		Version:   Version(),
-		Package:   Package(),
-		BuildDate: BuildDate(),
-		Channel:   Channel(),
-		Commit:    Commit(),
+		Version:     Version(),
+		BaseVersion: BaseVersion(),
+		Package:     Package(),
+		BuildDate:   BuildDate(),
+		Channel:     Channel(),
+		Commit:      Commit(),
 	})
+}
+
+// BaseVersion gvt 版本集合锚点维护的实际版本号（build.Version，随代码版本
+// 提升而变化，不受 ldflags / 环境变量注入影响）。开发构建展示用：
+// 注入的版本号是分支名或 dev，锚点才是代码的真实版本（如 0.10.1）。
+func BaseVersion() string {
+	return build.Version
 }
 
 // Snapshot 返回构建期信息快照（供自检日志与程序信息使用）。

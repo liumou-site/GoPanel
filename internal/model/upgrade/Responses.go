@@ -77,7 +77,7 @@ type RestartResponse struct {
 // AboutInfo 「关于」信息。
 type AboutInfo struct {
 	Name    string `json:"name"`    // 名称
-	Version string `json:"version"` // 版本号（开发版恒定 dev；正式版为发布标签）
+	Version string `json:"version"` // 版本号（开发版为 gvt 版本集合的实际版本；正式版为发布标签）
 	// Channel 版本类型（构建期注入的更新通道）：dev（开发版）/ stable（正式版）
 	Channel      string `json:"channel"`
 	ChannelLabel string `json:"channel_label"` // 版本类型中文标签（开发版 / 稳定版）

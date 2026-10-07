@@ -12,12 +12,17 @@ import (
 func (s *Service) About() upgradedata.AboutInfo {
 	s.init()
 	cfg := s.cfg
-	// 版本类型与版本号分离展示：开发版的版本号恒定为 dev。
-	// 构建线注入的可能是分支名（仅作内部标识）；开发通道比较新旧靠构建日期，
-	// 版本号不参与比较，展示层收敛为固定值避免误导。
+	// 版本类型与版本号分离展示：开发版的版本号取 gvt 版本集合锚点的实际版本
+	// （如 0.10.1）——构建线注入的是分支名或 dev，不具版本语义；锚点未注入时
+	// 兜底恒定 dev。开发通道比较新旧靠构建日期，版本号不参与比较。
+	// 正式版的版本号仍是发布标签（与升级比较口径一致）。
 	version := cfg.Current
 	if cfg.BuildChannel == ChannelDev {
-		version = ChannelDev
+		if cfg.BaseVersion != `` {
+			version = cfg.BaseVersion
+		} else {
+			version = ChannelDev
+		}
 	}
 	return upgradedata.AboutInfo{
 		Name:          `GoPanel`,
