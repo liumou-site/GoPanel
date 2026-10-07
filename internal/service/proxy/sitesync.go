@@ -170,7 +170,7 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 		if err := s.repo.TxCreateWithUpstream(m, upstream, scannedUpstreamNodes(site.Upstreams)); err != nil {
 			return err
 		}
-		upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
+		_ = upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
 	} else if err := s.repo.Create(m); err != nil {
 		return err
 	}

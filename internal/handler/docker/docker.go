@@ -11,6 +11,11 @@
 //	GET  /manager/docker/image_detail     镜像详情
 //	POST /manager/docker/image_import     导入镜像归档
 //	POST /manager/docker/image_remove     删除镜像
+//	GET  /manager/docker/registry         镜像仓库列表
+//	POST /manager/docker/registry         新增镜像仓库
+//	POST /manager/docker/registry_update  编辑镜像仓库
+//	POST /manager/docker/registry_remove  删除镜像仓库
+//	POST /manager/docker/registry_check   镜像仓库连通性检测
 //	GET  /manager/docker/image_update_check 镜像更新检测（本地与远端摘要对比）
 //	POST /manager/docker/image_update     拉取镜像更新（后台任务）
 //	GET  /manager/docker/networks         网络列表
@@ -48,6 +53,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`containers`, h.Containers)
 	g.GET(`container_detail`, h.ContainerDetail)
 	g.POST(`container_action`, h.ContainerAction)
+	g.POST(`container_create`, h.ContainerCreate)
+	g.POST(`container_rename`, h.ContainerRename)
+	g.POST(`container_commit`, h.ContainerCommit)
 	g.GET(`container_logs`, h.ContainerLogs)
 	g.GET(`container_export`, h.ContainerExport)
 	g.GET(`container_export_all`, h.ContainerExportAll)
@@ -55,6 +63,11 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`image_detail`, h.ImageDetail)
 	g.POST(`image_import`, h.ImageImport)
 	g.POST(`image_remove`, h.ImageRemove)
+	g.GET(`registry`, h.RegistryList)
+	g.POST(`registry`, h.RegistryCreate)
+	g.POST(`registry_update`, h.RegistryUpdate)
+	g.POST(`registry_remove`, h.RegistryRemove)
+	g.POST(`registry_check`, h.RegistryCheck)
 	g.GET(`image_update_check`, h.ImageUpdateCheck)
 	g.POST(`image_update`, h.ImageUpdate)
 	g.GET(`image_clean`, h.ImageClean)

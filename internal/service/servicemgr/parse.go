@@ -69,22 +69,22 @@ func tokenizeConf(content string, newlineSemicolon bool) []string {
 	i, n := 0, len(content)
 	for i < n {
 		c := content[i]
-		switch {
-		case c == ' ' || c == '\t' || c == '\r':
+		switch c {
+		case ' ', '\t', '\r':
 			i++
-		case c == '\n':
+		case '\n':
 			if newlineSemicolon {
 				out = append(out, `;`)
 			}
 			i++
-		case c == '#':
+		case '#':
 			for i < n && content[i] != '\n' {
 				i++
 			}
-		case c == '{' || c == '}' || c == ';':
+		case '{', '}', ';':
 			out = append(out, string(c))
 			i++
-		case c == '"' || c == '\'':
+		case '"', '\'':
 			q := c
 			i++
 			start := i

@@ -126,13 +126,13 @@ func manifest(result *FullExportResult) string {
 	var sb strings.Builder
 	sb.WriteString("# GoPanel 容器配置导出\n\n")
 	sb.WriteString("导出时间：" + result.GeneratedAt.Format(`2006-01-02 15:04:05`) + "\n\n")
-	sb.WriteString(fmt.Sprintf("共 %d 个容器。\n\n", result.Count))
+	fmt.Fprintf(&sb, "共 %d 个容器。\n\n", result.Count)
 	if len(result.Projects) > 0 {
 		sb.WriteString("## 编排项目（原始 yml，未改写）\n\n")
 		sb.WriteString("以下项目下的容器由 compose 编排创建，已导出**完整原始编排文件**（含项目内全部服务），" +
 			"而非逐容器反推；同项目容器只出现一次。\n\n")
 		for _, p := range result.Projects {
-			sb.WriteString(fmt.Sprintf("- `%s`（%d 个容器）\n", p.Project, p.Count))
+			fmt.Fprintf(&sb, "- `%s`（%d 个容器）\n", p.Project, p.Count)
 		}
 		sb.WriteString("\n```bash\ncd compose/<项目名> && docker compose up -d\n```\n\n")
 	}

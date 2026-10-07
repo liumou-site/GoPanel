@@ -64,7 +64,6 @@ func (s *Service) CheckImagesUpdate(ids []string) ([]ImageUpdateCheck, error) {
 	pickID := len(ids) > 0
 	type target struct {
 		id, tag string
-		latest  bool // 已从列表摘要直接判定最新（远端摘要与本地一致）
 	}
 	targets := make([]target, 0, len(result.Items))
 	for _, img := range result.Items {

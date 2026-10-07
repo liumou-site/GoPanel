@@ -141,7 +141,7 @@ func (s *Service) checkEntity(node *hostnodedata.HostNode) error {
 	if err != nil {
 		return s.markStatus(node, hostnodedata.StatusUpdate{Status: `offline`})
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return err
@@ -215,7 +215,7 @@ func (s *Service) PushConfig(uuid string, push AgentConfigPush) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf(`节点返回 HTTP %d`, resp.StatusCode)
 	}

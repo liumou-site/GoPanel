@@ -171,7 +171,7 @@ func firstExecFromMaps(path string) string {
 	if err != nil {
 		return ``
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
@@ -218,7 +218,7 @@ func (c *Collector) userNames() map[string]string {
 	if err != nil {
 		return result
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		line := scanner.Text()

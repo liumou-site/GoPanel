@@ -1,4 +1,4 @@
-// infra_clean.go 网络 / 卷清理：未使用候选筛选与批量删除。
+// infra_clean.go 网络 / 卷 / 停止容器清理：候选筛选与批量删除。
 package docker
 
 import (
@@ -13,8 +13,9 @@ import (
 
 // 清理对象类型。
 const (
-	CleanKindNetwork = "network" // 网络
-	CleanKindVolume  = "volume"  // 卷
+	CleanKindContainer = "container" // 停止的容器
+	CleanKindNetwork   = "network"   // 网络
+	CleanKindVolume    = "volume"    // 卷
 )
 
 // predefineNetworks Docker 自带网络，系统占用不可清理。
@@ -24,15 +25,17 @@ var predefineNetworks = map[string]bool{
 	"none":   true,
 }
 
-// CleanInfraItem 未使用网络 / 卷候选。
+// CleanInfraItem 未使用网络 / 卷 / 停止容器候选。
 type CleanInfraItem struct {
-	ID         string `json:"id"`         // 删除标识：网络用 ID，卷用名称
-	Name       string `json:"name"`       // 名称
-	Driver     string `json:"driver"`     // 驱动
-	Scope      string `json:"scope"`      // 作用域（local / swarm / global）
-	Created    int64  `json:"created"`    // 创建时间戳（秒）
-	SizeBytes  int64  `json:"size_bytes"` // 磁盘占用（字节；卷由 system df 补齐，未知为 -1）
-	Mountpoint string `json:"mountpoint"` // 宿主机挂载点（仅卷）
+	ID         string `json:"id"`                   // 删除标识：容器/网络用 ID，卷用名称
+	Name       string `json:"name"`                 // 名称
+	Driver     string `json:"driver"`               // 驱动（容器为空）
+	Scope      string `json:"scope"`                // 作用域（local / swarm / global；容器为空）
+	Created    int64  `json:"created"`              // 创建时间戳（秒）
+	SizeBytes  int64  `json:"size_bytes"`           // 磁盘占用（字节；卷由 system df 补齐，未知为 -1）
+	Mountpoint string `json:"mountpoint,omitempty"` // 宿主机挂载点（仅卷）
+	Image      string `json:"image,omitempty"`      // 镜像（仅容器）
+	Status     string `json:"status,omitempty"`     // 容器状态（仅容器，exited / created / dead）
 }
 
 // InfraCleanResult 网络 / 卷批量清理结果。
@@ -42,7 +45,7 @@ type InfraCleanResult struct {
 	Errors  []string `json:"errors"`  // 逐条失败原因
 }
 
-// ListCleanInfra 查询未使用网络 / 卷候选（kind 见 CleanKind 常量）。
+// ListCleanInfra 查询清理候选（kind 见 CleanKind 常量）。
 func (s *Service) ListCleanInfra(kind string) ([]CleanInfraItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
@@ -50,8 +53,11 @@ func (s *Service) ListCleanInfra(kind string) ([]CleanInfraItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	if kind == CleanKindVolume {
+	switch kind {
+	case CleanKindVolume:
 		return listCleanVolumes(ctx, cli)
+	case CleanKindContainer:
+		return listCleanContainers(ctx, cli)
 	}
 	return listCleanNetworks(ctx, cli)
 }
@@ -70,7 +76,8 @@ func (s *Service) CleanInfra(kind string, ids []string) (InfraCleanResult, error
 	return res, nil
 }
 
-// RemoveInfra 删除单个网络或卷（网络按 ID，卷按名称）。
+// RemoveInfra 删除单个网络 / 卷 / 停止容器（容器/网络按 ID，卷按名称）。
+// 容器不带 force：运行中 / 暂停中的容器由引擎拒绝，避免误删在用容器。
 func (s *Service) RemoveInfra(kind, id string) error {
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
@@ -86,12 +93,45 @@ func (s *Service) RemoveInfra(kind, id string) error {
 		logger.Info(`删除卷成功`, zap.String(`name`, id))
 		return nil
 	}
+	if kind == CleanKindContainer {
+		if _, err := cli.ContainerRemove(ctx, id, client.ContainerRemoveOptions{}); err != nil {
+			logger.Error(`删除容器失败`, zap.String(`id`, id), zap.Error(err))
+			return err
+		}
+		logger.Info(`删除容器成功`, zap.String(`id`, id))
+		return nil
+	}
 	if _, err := cli.NetworkRemove(ctx, id, client.NetworkRemoveOptions{}); err != nil {
 		logger.Error(`删除网络失败`, zap.String(`id`, id), zap.Error(err))
 		return err
 	}
 	logger.Info(`删除网络成功`, zap.String(`id`, id))
 	return nil
+}
+
+// listCleanContainers 返回非运行状态的容器候选（exited / created / dead；
+// 运行与暂停中的容器不列入，与引擎 ContainersPrune 的「仅停止容器」口径一致）。
+func listCleanContainers(ctx context.Context, cli *client.Client) ([]CleanInfraItem, error) {
+	result, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
+	if err != nil {
+		logger.Error(`查询容器列表失败`, zap.Error(err))
+		return nil, err
+	}
+	items := make([]CleanInfraItem, 0, len(result.Items))
+	for i := range result.Items {
+		c := &result.Items[i]
+		if c.State == `running` || c.State == `paused` || c.State == `restarting` {
+			continue
+		}
+		items = append(items, CleanInfraItem{
+			ID:      c.ID,
+			Name:    strings.TrimPrefix(c.Names[0], `/`),
+			Created: c.Created,
+			Image:   c.Image,
+			Status:  string(c.State),
+		})
+	}
+	return items, nil
 }
 
 // listCleanNetworks 返回未被任何容器使用的自定义网络：删除接口自带占用检查，

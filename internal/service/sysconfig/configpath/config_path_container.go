@@ -77,7 +77,7 @@ func cachedContainerProbe(kind string) *containerProbe {
 }
 
 // resetContainerProbeCache 清空容器探测缓存（配置变更 / 单测注入后调用）
-func resetContainerProbeCache() {
+func resetContainerProbeCache() { //nolint:unused // 仅供单元测试使用
 	containerProbeCache.Lock()
 	containerProbeCache.entries = map[string]containerProbeEntry{}
 	containerProbeCache.Unlock()

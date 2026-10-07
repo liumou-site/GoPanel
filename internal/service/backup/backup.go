@@ -143,16 +143,16 @@ func ImportZip(r io.Reader) error {
 		}
 		out, err := os.OpenFile(clean, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 		if err != nil {
-			rc.Close()
+			_ = rc.Close()
 			return fmt.Errorf(`写入文件失败: %v`, err)
 		}
 		if _, err := io.Copy(out, io.LimitReader(rc, ImportMaxBytes)); err != nil {
-			out.Close()
-			rc.Close()
+			_ = out.Close()
+			_ = rc.Close()
 			return fmt.Errorf(`解压写入失败: %v`, err)
 		}
-		out.Close()
-		rc.Close()
+		_ = out.Close()
+		_ = rc.Close()
 	}
 	return nil
 }

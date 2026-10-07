@@ -129,11 +129,3 @@ func withAccessScheme(value string) string {
 	}
 	return `http://` + trimmed
 }
-
-// 测试辅助：清空访问地址缓存（与登录背景测试同构）。
-func resetAccessCache() {
-	accessMu.Lock()
-	accessCache = nil
-	accessLoaded = false
-	accessMu.Unlock()
-}

@@ -44,17 +44,17 @@ func safeEntryLoginURL() string {
 func (h *Handler) Upload(c *gin.Context) {
 	fileHeader, err := c.FormFile(`file`)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "请选择要上传的升级包文件")
 		return
 	}
 	file, err := fileHeader.Open()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "读取上传文件失败")
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	checksum, err := readUploadChecksum(c)
 	if err != nil {
 		response.BadRequest(c, err.Error())
@@ -89,7 +89,7 @@ func readUploadChecksum(c *gin.Context) (upgrade.UploadChecksum, error) {
 	if err != nil {
 		return upgrade.UploadChecksum{}, fmt.Errorf(`读取校验和文件失败: %w`, err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	// 摘要文件本身很小，限长读取避免被超大文件拖垮内存
 	body, err := io.ReadAll(io.LimitReader(file, maxChecksumFileSize))
 	if err != nil {
@@ -129,7 +129,7 @@ func (h *Handler) Restart(c *gin.Context) {
 	// 延迟到响应写出后再重启，避免请求方拿到连接错误
 	go func() {
 		time.Sleep(1200 * time.Millisecond)
-		upgrade.RestartProcess()
+		_ = upgrade.RestartProcess()
 	}()
 	response.OK(c, upgradedata.RestartResponse{
 		Restart:  true,
@@ -161,7 +161,7 @@ func (h *Handler) ServiceRestart(c *gin.Context) {
 	// 延迟到响应写出后再重启，避免请求方拿到连接错误
 	go func() {
 		time.Sleep(1200 * time.Millisecond)
-		upgrade.RestartProcess()
+		_ = upgrade.RestartProcess()
 	}()
 	response.OK(c, upgradedata.RestartResponse{
 		Restart:  true,

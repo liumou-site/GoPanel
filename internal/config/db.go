@@ -34,12 +34,6 @@ func NormalizeDBType(t string) (string, error) {
 	}
 }
 
-// defaultPorts 各数据库类型的默认端口（Host 未带端口时补全）
-var defaultPorts = map[string]int{
-	DriverMySQL:    3306,
-	DriverPostgres: 5432,
-}
-
 // DB 数据库配置
 type DB struct {
 	// Type 数据库类型：mysql / mariadb / postgres / sqlite（空值默认 sqlite）

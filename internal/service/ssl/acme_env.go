@@ -10,7 +10,6 @@ import (
 
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
 	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/certprovider"
 )
@@ -24,12 +23,11 @@ var providerSigner = certprovider.NewSigner
 //   - 云厂商通道：provider 非空、directory 为空，签发不经过 CA 目录；
 //   - 标准 ACME 通道：directory + client，DNS 记录由面板写入并等生效。
 type acmeIssueEnv struct {
-	ca        string                  // 本环境对应的 CA 标识（日志与排障用）
-	directory string                  // CA 目录地址（标准 ACME 通道）
-	cred      *acme.Credentials       // DNS 账号凭据（标准 ACME 通道的 DNS-01）
-	account   *dnsaccount.Credentials // 托管账号凭据（云厂商通道调厂商接口用）
-	client    acmeIssuerClient        // ACME 客户端（标准 ACME 通道）
-	provider  certprovider.Signer     // 云厂商证书服务客户端（云厂商通道）
+	ca        string              // 本环境对应的 CA 标识（日志与排障用）
+	directory string              // CA 目录地址（标准 ACME 通道）
+	cred      *acme.Credentials   // DNS 账号凭据（标准 ACME 通道的 DNS-01）
+	client    acmeIssuerClient    // ACME 客户端（标准 ACME 通道）
+	provider  certprovider.Signer // 云厂商证书服务客户端（云厂商通道）
 }
 
 // prepareACMEEnv 按证书所选 CA 准备执行环境。

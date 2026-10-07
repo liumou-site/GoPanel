@@ -133,7 +133,7 @@ func (h *Handler) readPackage(c *gin.Context) (*assetpack.Package, error) {
 // readRaw 读取请求原始字节，支持上传文件字段 file 与原生 JSON 请求体。
 func (h *Handler) readRaw(c *gin.Context) ([]byte, error) {
 	if file, _, err := c.Request.FormFile(`file`); err == nil {
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 		return io.ReadAll(io.LimitReader(file, maxPackageSize))
 	}
 	body := io.LimitReader(c.Request.Body, maxPackageSize)

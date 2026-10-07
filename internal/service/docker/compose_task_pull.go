@@ -26,7 +26,7 @@ func pullImageWithProgress(ctx context.Context, cli *client.Client, image string
 	if err != nil {
 		return err
 	}
-	defer resp.Close()
+	defer func() { _ = resp.Close() }()
 	for msg, err := range resp.JSONMessages(ctx) {
 		if err != nil {
 			return err

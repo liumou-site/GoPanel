@@ -35,7 +35,7 @@ func (b *fwdIptables) Ensured() bool {
 
 // Ensure 幂等初始化专用链与跳转。
 func (b *fwdIptables) Ensure() error {
-	b.runner.Run(`iptables`, `-t`, `nat`, `-N`, fwdIptChain) // 已存在报错忽略
+	_, _ = b.runner.Run(`iptables`, `-t`, `nat`, `-N`, fwdIptChain) // 已存在报错忽略
 	if err := b.ensureJump(`PREROUTING`); err != nil {
 		return err
 	}

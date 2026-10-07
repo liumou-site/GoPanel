@@ -84,7 +84,7 @@ func (h *Handler) Export(c *gin.Context) {
 func (h *Handler) Import(c *gin.Context) {
 	opts, err := importOptions(c)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "导入参数不合法（格式或认证方式不受支持）")
 		return
 	}
@@ -185,7 +185,7 @@ func importContentFromRequest(c *gin.Context) (string, error) {
 	if err != nil {
 		return ``, fmt.Errorf(`请选择要导入的清单文件`)
 	}
-	defer fileSrc.Close()
+	defer func() { _ = fileSrc.Close() }()
 	name := strings.ToLower(fileHdr.Filename)
 	if ext := importExtension(name); ext != `` && !isImportExtension(ext) {
 		return ``, fmt.Errorf(`不支持的文件类型 %s，请上传 ssh_config 或 txt/csv 清单`, ext)

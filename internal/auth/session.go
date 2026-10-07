@@ -57,5 +57,5 @@ func (m *SessionManager) GetUserID(r *http.Request) string {
 
 // DestroyUser 清除登录态（登出）。
 func (m *SessionManager) DestroyUser(r *http.Request) {
-	m.Destroy(r.Context())
+	_ = m.Destroy(r.Context())
 }

@@ -144,7 +144,7 @@ func (s *Service) call(method, path string, body any, out any) error {
 	if err != nil {
 		return fmt.Errorf(`请求 dns-go 服务失败: %w`, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return fmt.Errorf(`读取 dns-go 响应失败: %w`, err)

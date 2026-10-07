@@ -78,7 +78,7 @@ func (c *Collector) parseTable(table netTable, owners map[string]*inodeOwner) []
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	out := make([]*ListeningPort, 0, 32)
 	scanner := bufio.NewScanner(f)

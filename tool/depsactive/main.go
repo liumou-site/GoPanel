@@ -68,15 +68,15 @@ func main() {
 
 	sort.Slice(stale, func(i, j int) bool { return stale[i].module < stale[j].module })
 
-	fmt.Fprintf(os.Stdout, "depsactive: %s 直接依赖 %d 个，其中 %d 个可由伪版本判定日期（阈值 %d 天）\n",
+	_, _ = fmt.Fprintf(os.Stdout, "depsactive: %s 直接依赖 %d 个，其中 %d 个可由伪版本判定日期（阈值 %d 天）\n",
 		*goModPath, direct, dated, *maxAge)
 	if len(stale) == 0 {
-		fmt.Fprintln(os.Stdout, "depsactive: 无需复核")
+		_, _ = fmt.Fprintln(os.Stdout, "depsactive: 无需复核")
 		return
 	}
-	fmt.Fprintf(os.Stdout, "depsactive: %d 个直接依赖超过 %d 天未更新，请人工复核：\n", len(stale), *maxAge)
+	_, _ = fmt.Fprintf(os.Stdout, "depsactive: %d 个直接依赖超过 %d 天未更新，请人工复核：\n", len(stale), *maxAge)
 	for _, d := range stale {
-		fmt.Fprintf(os.Stdout, "  %s %s（%s）\n", d.module, d.version, d.commitTime.Format("2006-01-02"))
+		_, _ = fmt.Fprintf(os.Stdout, "  %s %s（%s）\n", d.module, d.version, d.commitTime.Format("2006-01-02"))
 	}
 }
 
@@ -86,7 +86,7 @@ func parseGoMod(path string) ([]dep, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	var (
 		deps    []dep

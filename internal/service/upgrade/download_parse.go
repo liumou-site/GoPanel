@@ -32,7 +32,7 @@ func isGzip(path string) bool {
 	if err != nil {
 		return false
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	header := make([]byte, 2)
 	if _, err := io.ReadFull(file, header); err != nil {
 		return false
@@ -50,12 +50,12 @@ func extractPackage(pkgPath, assetName string) (string, error) {
 	if err != nil {
 		return ``, fmt.Errorf(`打开升级包失败: %w`, err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	gz, err := gzip.NewReader(file)
 	if err != nil {
 		return ``, fmt.Errorf(`升级包不是有效的 gzip 流: %w`, err)
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	want := strings.TrimSuffix(assetName, packageSuffix)
 	dir := filepath.Dir(pkgPath)
 	reader := tar.NewReader(gz)
@@ -107,9 +107,11 @@ func copyEntry(dir string, header *tar.Header, reader io.Reader) (string, error)
 	return tmpPath, nil
 }
 
-// isRegularFile 判断归档条目是否为普通文件（含 tar 的旧式 '\0' 写法）
+// isRegularFile 判断归档条目是否为普通文件。
+// 旧式 '\0' 条目由 tar.Reader 在 Next 时归一化为 TypeReg（名字以 / 结尾归为目录），
+// 见 archive/tar/reader.go，故无需再比较已废弃的 TypeRegA。
 func isRegularFile(header *tar.Header) bool {
-	return header.Typeflag == tar.TypeReg || header.Typeflag == tar.TypeRegA
+	return header.Typeflag == tar.TypeReg
 }
 
 // verifyDownloaded 裸二进制完整性校验：体积达到下限且文件头为 ELF，
@@ -128,7 +130,7 @@ func verifyDownloaded(path string, size int64) error {
 	if err != nil {
 		return fmt.Errorf(`读取升级包失败: %w`, err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	header := make([]byte, 4)
 	if _, err := io.ReadFull(file, header); err != nil {
 		return fmt.Errorf(`读取升级包文件头失败: %w`, err)

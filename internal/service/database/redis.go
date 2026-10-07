@@ -7,7 +7,6 @@ package database
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -181,12 +180,4 @@ func PickStatus(info map[string]string) map[string]string {
 		}
 	}
 	return out
-}
-
-// fmtRedisPort 端口格式化（INFO 中 tcp_port 已是字符串）。
-func fmtRedisPort(port int64) string {
-	if port == 0 {
-		return ``
-	}
-	return fmt.Sprintf(`%d`, port)
 }

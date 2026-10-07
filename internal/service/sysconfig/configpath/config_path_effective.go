@@ -75,11 +75,12 @@ func EffectivePaths() configpathdata.Paths {
 			ConfigDetected: configCandidate.AutoDetect,
 			HTMLDetected:   htmlCandidate.AutoDetect,
 		}
-		if serverKind == ServerKindNginx {
+		switch serverKind {
+		case ServerKindNginx:
 			paths.Nginx = service
-		} else if serverKind == ServerKindOpenResty {
+		case ServerKindOpenResty:
 			paths.OpenResty = service
-		} else {
+		default:
 			paths.Caddy = service
 		}
 		paths.Detail[configCandidate.Key] = configCandidate

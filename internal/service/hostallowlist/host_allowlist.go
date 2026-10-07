@@ -40,11 +40,10 @@ type Config struct {
 }
 
 var (
-	mu        sync.RWMutex
-	cache     Config
-	loaded    bool
-	loadOnce  sync.Once
-	loadError error // 最近一次加载错误（诊断用）
+	mu       sync.RWMutex
+	cache    Config
+	loaded   bool
+	loadOnce sync.Once
 )
 
 // ExemptPrefixes 白名单放行前缀：仅健康检查（无敏感信息，供负载均衡与
@@ -82,7 +81,6 @@ func (s *Service) IsLoaded() bool {
 func (s *Service) Reload() {
 	cfg, err := loadConfig()
 	if err != nil {
-		loadError = err
 		log.Warn("host_allowlist 加载失败（数据库可能尚未连接）", zap.Error(err))
 		return
 	}

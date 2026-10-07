@@ -74,6 +74,8 @@ const (
 	OperateImageUpdate = `image_update`
 	// OperateServiceInstall 宿主机服务在线安装
 	OperateServiceInstall = `service_install`
+	// OperateContainerCreate 创建容器（镜像检查/拉取 + 创建 + 启动）
+	OperateContainerCreate = `container_create`
 )
 
 // ValidStatus 校验状态筛选取值

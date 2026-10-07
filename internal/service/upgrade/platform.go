@@ -96,6 +96,3 @@ func ConfigDir() string {
 
 // goVersion 运行时 Go 版本
 func goVersion() string { return runtime.Version() }
-
-// builtVersion 构建期注入的版本号（测试与日志用）
-func builtVersion() string { return build.version }

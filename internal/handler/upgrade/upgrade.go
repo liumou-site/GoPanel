@@ -166,7 +166,7 @@ func (h *Handler) Rollback(c *gin.Context) {
 	// 延迟到响应写出后再重启，避免请求方拿到连接错误
 	go func() {
 		time.Sleep(1200 * time.Millisecond)
-		upgrade.RestartProcess()
+		_ = upgrade.RestartProcess()
 	}()
 	response.OK(c, upgradedata.RestartResponse{
 		Restart:  true,

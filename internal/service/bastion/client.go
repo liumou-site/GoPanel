@@ -93,7 +93,7 @@ func CheckConnectivity(cred *Credentials) (*CheckResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer cancel()
@@ -101,7 +101,7 @@ func CheckConnectivity(cred *Credentials) (*CheckResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`%w: 建立会话失败: %v`, ErrDialFailed, err)
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 
 	done := make(chan struct{})
 	var out []byte

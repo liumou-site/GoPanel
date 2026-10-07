@@ -61,7 +61,7 @@ func SetKeyFile(path string) {
 }
 
 // resetKeys 清空密钥缓存，模拟进程重启（仅供测试使用）。
-func resetKeys() {
+func resetKeys() { //nolint:unused // 仅供单元测试使用
 	keyMu.Lock()
 	keysInit = false
 	keys = map[string]string{}

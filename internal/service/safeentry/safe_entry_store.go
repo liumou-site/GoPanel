@@ -7,7 +7,6 @@ package safeentry
 import (
 	"encoding/json"
 	"sync"
-	"time"
 
 	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
 )
@@ -29,8 +28,6 @@ var (
 	safeEntryCache  *safeEntryData
 	safeEntryLoaded bool
 )
-
-func unixNow() uint { return uint(time.Now().Unix()) }
 
 // loadSafeEntryData 从 KV 读取安全入口配置；数据库未就绪时返回错误
 // （全局中间件在安装向导阶段会被调用，必须允许数据库尚未连接）。

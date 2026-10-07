@@ -14,7 +14,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
 
@@ -142,18 +141,6 @@ func waitForTXT(ctx context.Context, interval time.Duration, attempts int) error
 // normalizeTXTValue ACME 校验值可能被厂商 API 自动加引号 / 截断，统一去引号比较
 func normalizeTXTValue(v string) string {
 	return strings.Trim(strings.TrimSpace(v), `"`)
-}
-
-// endpointURL 拼接 API 地址并在需要时追加查询参数
-func endpointURL(base string, params map[string]string) string {
-	if len(params) == 0 {
-		return base
-	}
-	q := url.Values{}
-	for k, v := range params {
-		q.Set(k, v)
-	}
-	return base + `?` + q.Encode()
 }
 
 // userAgent 无官方 SDK 的最小 REST 实现统一 UA，便于厂商侧排障

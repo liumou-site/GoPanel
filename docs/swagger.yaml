@@ -1,4 +1,3 @@
-basePath: /
 definitions:
   assetpack.Package:
     properties:
@@ -746,6 +745,143 @@ definitions:
         description: 编排项目名（唯一标识）
         type: string
     type: object
+  docker.ContainerCommitRequest:
+    properties:
+      author:
+        description: 作者（可选）
+        type: string
+      comment:
+        description: 提交说明（可选）
+        type: string
+      id:
+        description: 容器 ID 或名称
+        type: string
+      repo:
+        description: 镜像仓库名（可含 registry 前缀）
+        type: string
+      tag:
+        description: 标签（缺省 latest）
+        type: string
+    type: object
+  docker.ContainerCreateInput:
+    properties:
+      aliases:
+        description: 网络内别名
+        items:
+          type: string
+        type: array
+      auto_remove:
+        type: boolean
+      cmd:
+        description: 容器命令（空回落镜像默认）
+        items:
+          type: string
+        type: array
+      cpu_shares:
+        description: 相对权重（默认 1024，0 = 默认）
+        type: integer
+      entrypoint:
+        description: 入口（空回落镜像默认）
+        items:
+          type: string
+        type: array
+      env:
+        description: 环境变量
+        items:
+          $ref: '#/definitions/docker.ContainerCreateKV'
+        type: array
+      extra_hosts:
+        description: 额外 hosts（host → ip）
+        items:
+          $ref: '#/definitions/docker.ContainerCreateKV'
+        type: array
+      force_pull:
+        description: 创建前强制拉取最新镜像
+        type: boolean
+      hostname:
+        description: 容器主机名
+        type: string
+      image:
+        description: 镜像（必填）
+        type: string
+      labels:
+        description: 标签
+        items:
+          $ref: '#/definitions/docker.ContainerCreateKV'
+        type: array
+      memory_mb:
+        description: 内存上限 MB（0 = 不限）
+        type: number
+      mounts:
+        description: 存储挂载
+        items:
+          $ref: '#/definitions/docker.ContainerCreateMount'
+        type: array
+      name:
+        description: 容器名（必填，唯一）
+        type: string
+      nano_cpus:
+        description: CPU 核数上限（0 = 不限）
+        type: number
+      network:
+        description: 加入的网络（空 = Docker 默认 bridge）
+        type: string
+      open_stdin:
+        type: boolean
+      ports:
+        description: 端口映射（publish_all 时忽略）
+        items:
+          $ref: '#/definitions/docker.ContainerCreatePort'
+        type: array
+      privileged:
+        type: boolean
+      publish_all:
+        description: 暴露全部镜像声明端口（随机宿主端口）
+        type: boolean
+      restart:
+        description: no / always / on-failure / unless-stopped
+        type: string
+      tty:
+        type: boolean
+      user:
+        type: string
+      working_dir:
+        type: string
+    type: object
+  docker.ContainerCreateKV:
+    properties:
+      key:
+        type: string
+      value:
+        type: string
+    type: object
+  docker.ContainerCreateMount:
+    properties:
+      container_path:
+        description: 容器内路径（必填）
+        type: string
+      host_path:
+        description: 宿主路径 / 命名卷（必填）
+        type: string
+      mode:
+        description: ro / rw / 空
+        type: string
+    type: object
+  docker.ContainerCreatePort:
+    properties:
+      container_port:
+        description: 容器端口（必填，数字）
+        type: string
+      host_ip:
+        description: 绑定的宿主 IP（可空=全部网卡）
+        type: string
+      host_port:
+        description: 宿主端口（可空=随机）
+        type: string
+      protocol:
+        description: tcp / udp（默认 tcp）
+        type: string
+    type: object
   docker.DaemonConfig:
     properties:
       cgroup-driver:
@@ -775,12 +911,12 @@ definitions:
   docker.InfraCleanRequest:
     properties:
       ids:
-        description: 待删除标识：网络为 ID，卷为名称
+        description: 待删除标识：容器/网络为 ID，卷为名称
         items:
           type: string
         type: array
       kind:
-        description: network 或 volume
+        description: container / network / volume
         type: string
     type: object
   docker.TerminalTicketRequest:
@@ -2226,13 +2362,8 @@ definitions:
         description: 原密码（SM2 密文）
         type: string
     type: object
-host: localhost:12395
 info:
   contact: {}
-  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
-    表示成功，data 为业务数据）。
-  title: GoPanel API Documentation
-  version: 5.2.11
 paths:
   /assetpack/export:
     get:
@@ -5723,6 +5854,62 @@ paths:
       summary: 容器操作
       tags:
       - docker
+  /manager/docker/container_commit:
+    post:
+      consumes:
+      - application/json
+      description: 把容器当前文件系统状态提交为新镜像，返回镜像 ID；大容器耗时较长
+      parameters:
+      - description: 容器 ID 与目标镜像名
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/docker.ContainerCommitRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 返回 {image_id}
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数缺失
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 提交容器为镜像
+      tags:
+      - docker
+  /manager/docker/container_create:
+    post:
+      consumes:
+      - application/json
+      description: 校验入参后创建后台任务（镜像检查或拉取 → 创建容器 → 启动），返回 task_id
+      parameters:
+      - description: 容器配置
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/docker.ContainerCreateInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 返回 {name, task_id}
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数不合法 / 容器已存在
+          schema:
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 同名容器任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 创建容器
+      tags:
+      - docker
   /manager/docker/container_detail:
     get:
       description: 返回指定容器的运行态与配置明细（状态、镜像、端口、挂载、网络、环境变量等）
@@ -5807,6 +5994,34 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 容器日志
+      tags:
+      - docker
+  /manager/docker/container_rename:
+    post:
+      description: 校验新名称合法性与占用后执行引擎改名；运行中的容器同样支持
+      parameters:
+      - description: 容器 ID 或名称
+        in: query
+        name: id
+        required: true
+        type: string
+      - description: 新容器名（字母数字开头，仅含字母数字 _ . -）
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 名称为空 / 不合法 / 已被占用
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 重命名容器
       tags:
       - docker
   /manager/docker/container_size:
@@ -6093,9 +6308,10 @@ paths:
       - docker
   /manager/docker/infra_clean:
     get:
-      description: 返回未被容器使用的网络或卷（kind 为 network / volume）
+      description: 返回清理候选：kind=container 为停止的容器（exited/created/dead），network 为未使用网络，volume
+        为未使用卷
       parameters:
-      - description: network 或 volume
+      - description: container / network / volume
         in: query
         name: kind
         required: true
@@ -6107,13 +6323,13 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 网络卷清理候选
+      summary: 清理候选查询
       tags:
       - docker
     post:
       consumes:
       - application/json
-      description: 按标识列表批量删除未使用的网络或卷
+      description: 按标识列表批量删除停止的容器 / 未使用的网络或卷（容器不带 force，运行中会被引擎拒绝）
       parameters:
       - description: 清理类型与标识列表
         in: body
@@ -6128,7 +6344,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 批量清理网络卷
+      summary: 批量清理资源
       tags:
       - docker
   /manager/docker/log_stream:
@@ -8091,8 +8307,8 @@ paths:
       - ssh
   /ssh/terminal_access:
     get:
-      description: 返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（终端页说明展示；白名单仅能经 shell
-        修改）
+      description: '返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（0.0.0.0 / :: 等任意来源条目被忽略并在
+        ignored_ips 中告知；白名单仅能经 shell 修改）'
       produces:
       - application/json
       responses:
@@ -9479,13 +9695,4 @@ paths:
       summary: 修改当前用户密码
       tags:
       - user
-schemes:
-- http
-- https
-securityDefinitions:
-  BearerAuth:
-    description: 登录后获取的 Token，格式：Bearer {token}
-    in: header
-    name: Authorization
-    type: apiKey
 swagger: "2.0"

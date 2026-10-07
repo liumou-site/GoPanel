@@ -248,11 +248,6 @@ func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
 	return FetchStoreRepoTags(app.Repository)
 }
 
-// toView 组装前端视图
-func (s *StoreService) toView(app *storedata.App, spec *StoreAppSpec) *StoreAppView {
-	return s.toViewWithRepo(app, spec, nil)
-}
-
 // toViewWithRepo 组装前端视图：额外派生「项目地址 / 作者」（依赖应用所属仓库源）
 func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, repo *storedata.Repo) *StoreAppView {
 	return &StoreAppView{

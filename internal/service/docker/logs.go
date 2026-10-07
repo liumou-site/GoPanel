@@ -172,7 +172,7 @@ func (s *Service) streamOne(ctx context.Context, p streamParams, t logTarget) er
 	if err != nil {
 		return fmt.Errorf(`打开容器 %s 日志失败: %v`, t.Name, err)
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	sp := scanParams{container: t.Name, prefix: p.prefix, sink: p.sink}
 	if tty {
@@ -184,7 +184,7 @@ func (s *Service) streamOne(ctx context.Context, p streamParams, t logTarget) er
 		_, copyErr := stdcopy.StdCopy(pw, pw, reader)
 		pw.CloseWithError(copyErr)
 	}()
-	defer pr.Close()
+	defer func() { _ = pr.Close() }()
 	return scanLogLines(ctx, pr, sp)
 }
 

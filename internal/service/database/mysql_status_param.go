@@ -3,7 +3,6 @@ package database
 
 import (
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 )
@@ -146,13 +145,4 @@ type MysqlGrantItem struct {
 type MysqlVariableItem struct {
 	Param string // 参数名
 	Value string // 参数值
-}
-
-// stripMysqlWarnings 去除 mysql 客户端常见告警行。
-var stripMysqlWarnings = regexp.MustCompile(`(?m)^mysql: \[Warning\].*$\n?`)
-
-// cleanMysqlOutput 清理容器模式输出中的告警与空行。
-func cleanMysqlOutput(out string) string {
-	out = stripMysqlWarnings.ReplaceAllString(out, ``)
-	return strings.TrimSpace(out)
 }

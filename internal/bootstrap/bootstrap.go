@@ -56,7 +56,7 @@ var (
 
 // defaults 编译期引用 build 结构体，确保 gvt 版本锚点不会被当作死代码移除；
 // 同时约定「注入变量默认值 == build 结构体字段值」这一不变量（由单测守卫）。
-var defaults = build
+var defaults = build //nolint:unused // gvt 版本锚点的编译期引用，防止链接器裁剪（单测守卫该不变量）
 
 // 环境变量：构建期信息可在运行期被显式覆盖（容器/编排按需调整）
 const (

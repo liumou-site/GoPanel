@@ -2,3 +2,4 @@
 export * from "./response";
 export * from "./detail";
 export * from "./logs";
+export * from "./registry";

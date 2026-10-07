@@ -88,21 +88,21 @@ func (c *sshdConfig) save() error {
 		return fmt.Errorf(`%w: %v`, ErrPermission, err)
 	}
 	if _, err := f.WriteString(c.render()); err != nil {
-		f.Close()
-		os.Remove(tmp)
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`写入 %s 失败: %w`, c.Path, err)
 	}
 	if err := f.Sync(); err != nil {
-		f.Close()
-		os.Remove(tmp)
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`同步 %s 失败: %w`, c.Path, err)
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`关闭 %s 失败: %w`, c.Path, err)
 	}
 	if err := os.Rename(tmp, c.Path); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`替换 %s 失败: %w`, c.Path, err)
 	}
 	return nil

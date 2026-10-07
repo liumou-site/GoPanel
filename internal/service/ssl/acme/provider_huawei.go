@@ -33,9 +33,15 @@ func newHuaweiProvider(cred *Credentials) (*huaweiProvider, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`华为云 DNS 地域 %q 不受支持: %w`, regionID, err)
 	}
-	auth := basic.NewCredentialsBuilder().WithAk(cred.AccessKey).WithSk(cred.AccessSecret).Build()
-	client := dns.NewDnsClient(dns.DnsClientBuilder().WithRegion(region).WithCredential(auth).Build())
-	return &huaweiProvider{client: client}, nil
+	auth, err := basic.NewCredentialsBuilder().WithAk(cred.AccessKey).WithSk(cred.AccessSecret).SafeBuild()
+	if err != nil {
+		return nil, fmt.Errorf(`华为云 DNS 凭据构建失败: %w`, err)
+	}
+	hcClient, err := dns.DnsClientBuilder().WithRegion(region).WithCredential(auth).SafeBuild()
+	if err != nil {
+		return nil, fmt.Errorf(`华为云 DNS 客户端构建失败: %w`, err)
+	}
+	return &huaweiProvider{client: dns.NewDnsClient(hcClient)}, nil
 }
 
 // verify 连通性校验：查询账号下的公网 Zone 列表（只读）

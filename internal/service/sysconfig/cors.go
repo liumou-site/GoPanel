@@ -15,14 +15,11 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
-	"time"
 
 	corsdata "cnb.cool/liumou.site/GoPanel/internal/model/cors"
 
 	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
 )
-
-func unixNow() uint { return uint(time.Now().Unix()) }
 
 const (
 	corsKVKey  = `system.cors`

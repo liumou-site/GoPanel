@@ -76,7 +76,7 @@ func (s *ConfigSyncService) renderNginxAuthLines(kind string, proxy *proxydata.R
 		realm = `Authorized`
 	}
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("%sauth_basic %q;\n", indent, realm))
+	fmt.Fprintf(&sb, "%sauth_basic %q;\n", indent, realm)
 	sb.WriteString(indent + `auth_basic_user_file ` + path + ";\n")
 	return sb.String()
 }
@@ -97,7 +97,7 @@ func (s *ConfigSyncService) renderCaddyAuthLines(proxy *proxydata.ReverseProxy, 
 		if err != nil {
 			continue
 		}
-		sb.WriteString(fmt.Sprintf("%s\t%s %s\n", indent, quoteCaddyToken(u.Username), string(hash)))
+		fmt.Fprintf(&sb, "%s\t%s %s\n", indent, quoteCaddyToken(u.Username), string(hash))
 	}
 	sb.WriteString(indent + "}\n")
 	return sb.String()

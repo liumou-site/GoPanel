@@ -24,7 +24,7 @@ type nginxSnippet struct {
 type nginxIncludeReader func(sourceFile, pattern string) []nginxSnippet
 
 // parseNginxSites 解析 nginx 配置并返回全部站点（不跟随 include）。
-func parseNginxSites(content, source string) []servicemgrdata.SiteInfo {
+func parseNginxSites(content, source string) []servicemgrdata.SiteInfo { //nolint:unused // 仅供单元测试使用
 	return parseNginxSitesWithIncludes(content, source, nil)
 }
 

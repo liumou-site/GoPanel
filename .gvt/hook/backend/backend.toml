@@ -21,7 +21,7 @@ gvt_version = "0.29.0"
 
 # 检查项执行顺序（按需增删可选值：format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage）
 # Check execution order (possible values: format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage)
-check_order = ["format", "line_count", "param_count", "struct_alias", "go_vet", "go_build", "staticcheck", "go_test", "go_mod_tidy", "forbid_panic", "logging", "todo_fixme", "golangci_lint", "goimports", "gosec", "govulncheck", "import_blacklist", "test_coverage"]
+check_order = ["format", "line_count", "param_count", "struct_alias", "go_vet", "go_build", "staticcheck", "go_test", "go_mod_tidy", "forbid_panic", "logging", "todo_fixme", "golangci_lint", "goimports", "gosec", "govulncheck", "import_blacklist", "test_coverage", "go_nilaway"]
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -188,16 +188,6 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 是否启用 / Enabled
 enabled = true
 
-[go_nilaway]
-# NilAway 空指针检查 / NilAway nil analysis
-# NilAway 空指针检查：运行 nilaway 检测潜在的空指针解引用风险；工具未安装时自动跳过。
-# NilAway: run nilaway to detect potential nil dereferences (skipped automatically if tool not installed).
-# 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
-# 示例 / Example:
-#   enabled = true
-# 是否启用 / Enabled
-enabled =true
-
 [go_mod_tidy]
 # go mod tidy 一致性检查 / go mod tidy consistency
 # go mod tidy 一致性检查：执行 go mod tidy 后比较 go.mod/go.sum 内容，
@@ -289,7 +279,7 @@ enabled = true
 #   enabled = true
 #   packages = ["log", "errors"]
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [test_coverage]
 # 单测覆盖检查 / Test coverage check
@@ -300,3 +290,13 @@ enabled = false
 #   exclude_dirs = ["docs/swagger", "mocks"]
 # 是否启用 / Enabled
 enabled = false
+
+[go_nilaway]
+# NilAway 空指针检查 / NilAway nil analysis
+# NilAway 空指针检查：运行 nilaway 检测潜在的空指针解引用风险；工具未安装时自动跳过。
+# NilAway: run nilaway to detect potential nil dereferences (skipped automatically if tool not installed).
+# 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
+# 示例 / Example:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = true

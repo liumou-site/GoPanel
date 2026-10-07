@@ -50,7 +50,7 @@ func (w *RotatingFileWriter) open() error {
 	}
 	info, err := f.Stat()
 	if err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	w.file = f
@@ -82,7 +82,7 @@ func (w *RotatingFileWriter) Write(p []byte) (int, error) {
 
 func (w *RotatingFileWriter) rotate() error {
 	if w.file != nil {
-		w.file.Close()
+		_ = w.file.Close()
 		w.file = nil
 	}
 	if err := os.Rename(w.path, w.backupPath()); err != nil {

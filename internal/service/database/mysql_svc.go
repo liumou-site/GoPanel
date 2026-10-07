@@ -2,11 +2,7 @@
 package database
 
 import (
-	"errors"
-
 	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
-
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 )
 
 // mysqlExecFrom 从实例记录构造 MySQL 执行器（remote 直连 / local 容器）。
@@ -174,16 +170,4 @@ func (s *Service) SyncMysqlFromRemote(instanceUuid string) error {
 // UpdateMysqlDBDescription 按 uuid 更新库描述。
 func (s *Service) UpdateMysqlDBDescription(uuid, desc string) error {
 	return s.mysql.UpdateDescription(uuid, desc)
-}
-
-// getMysqlRecord 按实例 uuid + 库名取库记录（错误映射）。
-func (s *Service) getMysqlRecord(instanceUuid, name string) (*database.DatabaseMysql, error) {
-	record, err := s.mysql.GetByInstance(instanceUuid, name)
-	if err != nil {
-		if errors.Is(err, berrors.ErrNotFound) {
-			return nil, ErrNotFound
-		}
-		return nil, err
-	}
-	return record, nil
 }

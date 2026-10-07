@@ -32,7 +32,7 @@ import (
 func (h *Handler) Upload(c *gin.Context) {
 	header, err := c.FormFile(`file`)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "请选择要上传的文件")
 		return
 	}
@@ -45,7 +45,7 @@ func (h *Handler) Upload(c *gin.Context) {
 		response.ServerError(c, "读取上传内容失败: "+err.Error())
 		return
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	rel, err := h.svc.Upload(filesvc.UploadParams{
 		Dir:       c.PostForm(`dir`),
 		Name:      name,
@@ -113,7 +113,7 @@ func (h *Handler) DownloadArchive(c *gin.Context) {
 	}
 	items, err := h.svc.ResolveMany(paths)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, err.Error())
 		return
 	}
@@ -123,7 +123,7 @@ func (h *Handler) DownloadArchive(c *gin.Context) {
 	c.Status(200)
 	if err := h.svc.WriteArchive(c.Writer, items); err != nil {
 		// 响应头已发出，只能记录并终止；客户端侧表现为下载提前结束
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "打包下载失败")
 	}
 }

@@ -2,13 +2,10 @@
 package docker
 
 import (
-	"errors"
-
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
 	"cnb.cool/liumou.site/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
 )
 
 // intQuery 读取整型查询参数（非法或缺失返回 def）。
@@ -182,9 +179,4 @@ func (h *Handler) Volumes(c *gin.Context) {
 		return
 	}
 	response.OK(c, rows)
-}
-
-// isNotFound 判断 service 层错误是否为「无数据」。
-func isNotFound(err error) bool {
-	return errors.Is(err, dockersvc.ErrNoContainers)
 }

@@ -222,7 +222,7 @@ func (s *Service) ensureScannedUpstream(m *proxydata.ReverseProxy, dials []strin
 	if err := s.repo.Update(m); err != nil {
 		return err
 	}
-	upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
+	_ = upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
 	logger.Info(`扫描导入站点补建上游组`,
 		zap.String(`proxy_uuid`, m.Uuid), zap.String(`name`, m.Name), zap.Int(`nodes`, len(binds)))
 	return nil

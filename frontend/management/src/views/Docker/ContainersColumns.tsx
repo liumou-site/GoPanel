@@ -1,5 +1,6 @@
 import type { ColumnsType } from "antd/es/table";
 import { Button, Dropdown, Space, Tag, Tooltip } from "antd";
+import { EditOutlined, SaveOutlined } from "@ant-design/icons";
 import {
   DownOutlined,
   DownloadOutlined,
@@ -22,8 +23,10 @@ export function ContainersColumns(opts: {
   onLogs: (r: DockerContainerItem) => void;
   onExport: (r: DockerContainerItem) => void;
   onView: (r: DockerContainerItem) => void;
+  onRename: (r: DockerContainerItem) => void;
+  onCommit: (r: DockerContainerItem) => void;
 }): ColumnsType<DockerContainerItem> {
-  const { onAction, onLogs, onExport, onView } = opts;
+  const { onAction, onLogs, onExport, onView, onRename, onCommit } = opts;
   const columns: ColumnsType<DockerContainerItem> = [
     {
       title: "名称",
@@ -98,6 +101,18 @@ export function ContainersColumns(opts: {
           icon: <ProfileOutlined />,
           label: "详情",
           onClick: () => onView(r),
+        });
+        menuItems.push({
+          key: "rename",
+          icon: <EditOutlined />,
+          label: "重命名",
+          onClick: () => onRename(r),
+        });
+        menuItems.push({
+          key: "commit",
+          icon: <SaveOutlined />,
+          label: "提交为镜像",
+          onClick: () => onCommit(r),
         });
         menuItems.push({
           key: "export",

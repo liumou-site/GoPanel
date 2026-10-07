@@ -197,7 +197,7 @@ func wrapStoreList(items []string) string {
 }
 
 // unwrapStoreList 解析「,a,b,」形式的列表（兼容不带前后逗号的旧写法）
-func unwrapStoreList(value string) []string {
+func unwrapStoreList(value string) []string { //nolint:unused // 仅供单元测试使用
 	trimmed := strings.Trim(strings.TrimSpace(value), `,`)
 	if trimmed == `` {
 		return nil

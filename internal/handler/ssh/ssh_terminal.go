@@ -87,19 +87,20 @@ func (h *Handler) Terminal(c *gin.Context) {
 // TerminalAccess 返回终端访问管控信息（当前 IP 准入状态 / 白名单条目 / 配置文件路径）。
 //
 // @Summary 宿主机终端访问白名单信息
-// @Description 返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（终端页说明展示；白名单仅能经 shell 修改）
+// @Description 返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（0.0.0.0 / :: 等任意来源条目被忽略并在 ignored_ips 中告知；白名单仅能经 shell 修改）
 // @Tags ssh
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
 // @Router /ssh/terminal_access [get]
 func (h *Handler) TerminalAccess(c *gin.Context) {
 	clientIP := c.ClientIP()
-	entries, configFile := sshs.TerminalAllowSnapshot()
+	entries, ignored, configFile := sshs.TerminalAllowSnapshot()
 	info := sshdata.TerminalAccessInfo{
 		ClientIP:   clientIP,
 		Allowed:    sshs.TerminalIPAllowed(clientIP),
 		ConfigFile: configFile,
 		AllowIPs:   entries,
+		IgnoredIPs: ignored,
 		Configured: len(entries) > 0,
 	}
 	if !info.Allowed {

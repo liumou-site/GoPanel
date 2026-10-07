@@ -294,3 +294,28 @@ export function createDockerTerminalTicket(container: string) {
     data: { container },
   });
 }
+
+/** 重命名容器（新名称重复或非法时后端拒绝） */
+export function renameDockerContainer(id: string, name: string) {
+  return request<{ name: string }>({
+    url: "/manager/docker/container_rename",
+    method: "POST",
+    params: { id, name },
+  });
+}
+
+/** 提交容器为镜像（等效 docker commit，大容器耗时较长） */
+export function commitDockerContainer(data: {
+  id: string;
+  repo: string;
+  tag?: string;
+  author?: string;
+  comment?: string;
+}) {
+  return request<{ image_id: string }>({
+    url: "/manager/docker/container_commit",
+    method: "POST",
+    data,
+    timeout: 320000,
+  });
+}

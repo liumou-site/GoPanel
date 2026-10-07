@@ -45,11 +45,16 @@ func newHuaweiCCM(cred *Credentials) (*huaweiCCM, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`华为云证书服务地域 %q 不受支持: %w`, regionID, err)
 	}
-	auth := basic.NewCredentialsBuilder().
-		WithAk(cred.AccessKey).WithSk(cred.AccessSecret).Build()
-	client := scm.NewScmClient(
-		scm.ScmClientBuilder().WithRegion(region).WithCredential(auth).Build())
-	return &huaweiCCM{client: client}, nil
+	auth, err := basic.NewCredentialsBuilder().
+		WithAk(cred.AccessKey).WithSk(cred.AccessSecret).SafeBuild()
+	if err != nil {
+		return nil, fmt.Errorf(`华为云证书服务凭据构建失败: %w`, err)
+	}
+	hcClient, err := scm.ScmClientBuilder().WithRegion(region).WithCredential(auth).SafeBuild()
+	if err != nil {
+		return nil, fmt.Errorf(`华为云证书服务客户端构建失败: %w`, err)
+	}
+	return &huaweiCCM{client: scm.NewScmClient(hcClient)}, nil
 }
 
 // Name 厂商展示名

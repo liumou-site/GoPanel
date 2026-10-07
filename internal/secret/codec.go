@@ -31,6 +31,8 @@ const (
 	ContextDNSAccountCredential = `gopanel.credential.credential.v1`
 	// ContextDatabaseCredential 数据库管理凭据（实例密码 / 库账号密码 / TLS 证书）
 	ContextDatabaseCredential = `gopanel.database.credential.v1`
+	// ContextRegistryCredential Docker 镜像仓库登录密码
+	ContextRegistryCredential = `gopanel.registry.credential.v1`
 	// ContextHostNodeToken 多主机节点令牌（主节点下发，随 /agent/* 的 X-Node-Token 头校验）
 	ContextHostNodeToken = `gopanel.hostnode.token.v1`
 	// ContextProxyAuthUser 站点授权访问用户密码（HTTP Basic Auth，渲染 htpasswd / basic_auth 时解密）

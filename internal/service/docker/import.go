@@ -51,7 +51,7 @@ func (s *Service) ImportImage(ctx context.Context, reader io.Reader, filename st
 		logger.Error(`导入镜像归档失败`, zap.String(`file`, filename), zap.Error(err))
 		return nil, err
 	}
-	defer res.Close()
+	defer func() { _ = res.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(res, 1<<20))
 	if err != nil {
 		return nil, err

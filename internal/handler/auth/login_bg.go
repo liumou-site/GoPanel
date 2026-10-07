@@ -7,7 +7,6 @@ package auth
 import (
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -62,8 +61,5 @@ func (h *Handler) LoginBgImage(c *gin.Context) {
 	c.Header(`ETag`, etag)
 	c.Header(`Cache-Control`, `public, max-age=300`)
 	c.Header(`X-Content-Type-Options`, `nosniff`)
-	if modTime.IsZero() {
-		modTime = time.Now()
-	}
 	c.Data(http.StatusOK, contentType, data)
 }

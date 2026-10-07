@@ -112,3 +112,63 @@ func TestSetTerminalAllowListInvalidEntry(t *testing.T) {
 		t.Error("注入失败后不应残留任何规则")
 	}
 }
+
+// 任意来源条目（0.0.0.0、:: 及对应 /0 网段）被忽略，其余条目正常生效；
+// 快照应区分生效条目与被忽略条目。
+func TestTerminalAllowListIgnoresAnySource(t *testing.T) {
+	if err := SetTerminalAllowList(
+		[]string{`0.0.0.0`, `::`, `0.0.0.0/0`, `::/0`, ` 192.168.1.10 `, `10.0.0.0/8`}, `config.toml`,
+	); err != nil {
+		t.Fatalf("注入白名单失败: %v", err)
+	}
+	defer func() {
+		_ = SetTerminalAllowList(nil, ``)
+	}()
+	if !TerminalIPAllowed(`192.168.1.10`) || !TerminalIPAllowed(`10.1.2.3`) {
+		t.Error("合法条目应正常生效")
+	}
+	// 任意来源条目不得放行任何外部来源
+	for _, ip := range []string{`8.8.8.8`, `2001:db8::1`, `203.0.113.5`} {
+		if TerminalIPAllowed(ip) {
+			t.Errorf("忽略 0.0.0.0 后 IP %q 不应放行", ip)
+		}
+	}
+	entries, ignored, _ := TerminalAllowSnapshot()
+	wantEffective := []string{`192.168.1.10`, `10.0.0.0/8`}
+	if len(entries) != len(wantEffective) {
+		t.Fatalf("生效条目 = %v, want %v", entries, wantEffective)
+	}
+	for i, want := range wantEffective {
+		if entries[i] != want {
+			t.Errorf("生效条目[%d] = %q, want %q", i, entries[i], want)
+		}
+	}
+	if len(ignored) != 4 {
+		t.Errorf("被忽略条目 = %v, want 4 条", ignored)
+	}
+}
+
+// 名单只写了任意来源条目时按 fail-closed 拒绝所有来源，拒绝提示应说明条目已被忽略。
+func TestTerminalAllowListOnlyAnySourceDeniesAll(t *testing.T) {
+	if err := SetTerminalAllowList([]string{`0.0.0.0/0`}, `/etc/gopanel/config.toml`); err != nil {
+		t.Fatalf("注入白名单失败: %v", err)
+	}
+	defer func() {
+		_ = SetTerminalAllowList(nil, ``)
+	}()
+	for _, ip := range []string{`8.8.8.8`, `192.168.1.10`} {
+		if TerminalIPAllowed(ip) {
+			t.Errorf("仅配置 0.0.0.0/0 时 IP %q 不应放行", ip)
+		}
+	}
+	_, ignored, _ := TerminalAllowSnapshot()
+	if len(ignored) != 1 || ignored[0] != `0.0.0.0/0` {
+		t.Errorf("被忽略条目 = %v, want [0.0.0.0/0]", ignored)
+	}
+	reason := TerminalDenyReason(`8.8.8.8`)
+	for _, want := range []string{`0.0.0.0/0`, `忽略`, `具体 IP 或网段`} {
+		if !strings.Contains(reason, want) {
+			t.Errorf("拒绝提示缺少 %q: %s", want, reason)
+		}
+	}
+}

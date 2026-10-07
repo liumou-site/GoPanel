@@ -43,7 +43,7 @@ func Unquote(value string) string {
 		return value
 	}
 	first, last := value[0], value[len(value)-1]
-	if !(first == last && (first == '"' || first == '\'')) {
+	if first != last || (first != '"' && first != '\'') {
 		return value
 	}
 	inner := value[1 : len(value)-1]

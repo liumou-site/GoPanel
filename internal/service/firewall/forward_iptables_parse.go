@@ -79,7 +79,7 @@ func (b *fwdIptables) removeMainByRaw(f *firewalldata.PortForward) {
 	if f.Raw == `` || !strings.HasPrefix(f.Raw, `-A `) {
 		return
 	}
-	b.runner.Run(`sh`, `-c`, `iptables -t nat `+strings.Replace(f.Raw, `-A`, `-D`, 1))
+	_, _ = b.runner.Run(`sh`, `-c`, `iptables -t nat `+strings.Replace(f.Raw, `-A`, `-D`, 1))
 }
 
 // removeCompanion 删除 POSTROUTING masquerade 与 FORWARD 放行规则（缺失忽略）。
@@ -87,10 +87,10 @@ func (b *fwdIptables) removeCompanion(f *firewalldata.PortForward, comment strin
 	masq := []string{`-t`, `nat`, `-D`, `POSTROUTING`, `-d`, f.DstIP, `-p`, f.Protocol,
 		`--dport`, f.DstPort, `-m`, `comment`, `--comment`, comment, `-j`, `MASQUERADE`}
 	if res, _ := b.runner.Run(`iptables`, masq...); res.ExitCode != 0 {
-		b.runner.Run(`iptables`, masq[:8]...) // 兜底：不带 comment（前缀不足以定位，仅尝试）
+		_, _ = b.runner.Run(`iptables`, masq[:8]...) // 兜底：不带 comment（前缀不足以定位，仅尝试）
 	}
-	b.runner.Run(`iptables`, `-D`, `FORWARD`, `-d`, f.DstIP, `-p`, f.Protocol, `--dport`, f.DstPort, `-j`, `ACCEPT`)
-	b.runner.Run(`iptables`, `-D`, `FORWARD`, `-s`, f.DstIP, `-p`, f.Protocol, `--sport`, f.DstPort, `-j`, `ACCEPT`)
+	_, _ = b.runner.Run(`iptables`, `-D`, `FORWARD`, `-d`, f.DstIP, `-p`, f.Protocol, `--dport`, f.DstPort, `-j`, `ACCEPT`)
+	_, _ = b.runner.Run(`iptables`, `-D`, `FORWARD`, `-s`, f.DstIP, `-p`, f.Protocol, `--sport`, f.DstPort, `-j`, `ACCEPT`)
 }
 
 // Persist 持久化 nat/filter 规则（重启不丢失）。

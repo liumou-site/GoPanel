@@ -54,16 +54,13 @@ func sm2KeypairErr() (*sm2.PrivateKey, error) {
 }
 
 // loadOrGenerateSM2Key 从 data/sm2.key 加载私钥；缺失或损坏时重新生成。
-// 私钥只保存标量 D，公钥由曲线基点乘法恢复（sm2.PrivateKey 语义）。
+// 私钥只保存标量 D，公钥由 NewPrivateKeyFromInt 内部按曲线基点乘法恢复
+// （SM2 曲线无标准库坐标读写 API，禁止手工拼装公钥）。
 func loadOrGenerateSM2Key() (*sm2.PrivateKey, error) {
 	if raw, err := os.ReadFile(sm2KeyFile); err == nil {
 		d := new(big.Int)
 		if _, ok := d.SetString(strings.TrimSpace(string(raw)), 16); ok && d.Sign() > 0 {
-			priv := new(sm2.PrivateKey)
-			priv.D = d
-			priv.PublicKey.Curve = sm2.P256()
-			priv.PublicKey.X, priv.PublicKey.Y = priv.PublicKey.Curve.ScalarBaseMult(d.Bytes())
-			if priv.PublicKey.X != nil && priv.PublicKey.Y != nil {
+			if priv, privErr := sm2.NewPrivateKeyFromInt(d); privErr == nil {
 				return priv, nil
 			}
 		}
@@ -97,7 +94,7 @@ func SM2PublicKeyHex() (string, error) {
 	if err != nil {
 		return ``, err
 	}
-	return sm2Pad32(priv.PublicKey.X) + sm2Pad32(priv.PublicKey.Y), nil
+	return sm2Pad32(priv.PublicKey.X) + sm2Pad32(priv.PublicKey.Y), nil //nolint:staticcheck // SM2 曲线无标准库/SDK 坐标读取替代 API，前端依赖原始 X||Y 十六进制
 }
 
 // sm2Pad32 大整数转 32 字节定长十六进制。
@@ -212,7 +209,7 @@ func sm2DecryptWithCandidates(priv *sm2.PrivateKey, raw []byte) ([]byte, error) 
 }
 
 // sm2EnvKeyTimestamp 从环境密钥中提取时间戳（供测试/诊断使用）。
-func sm2EnvKeyTimestamp(envKey string) int64 {
+func sm2EnvKeyTimestamp(envKey string) int64 { //nolint:unused // 仅供单元测试使用
 	_, ts := sm2ParseEnvKey(envKey)
 	return ts
 }

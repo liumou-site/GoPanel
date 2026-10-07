@@ -4,12 +4,14 @@ import { Button, Input, Modal, Select, Space, message } from "antd";
 import {
   DownloadOutlined,
   FileZipOutlined,
+  PlusCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
 import { reportError } from "@/utils/error";
 import { downloadBlob } from "@/utils/format";
 import { exportAllDockerContainers } from "@/api/docker";
+import CleanInfraModal from "./CleanInfraModals";
 
 /** 容器状态选项（docker state 语义） */
 const CONTAINER_STATES = [
@@ -31,6 +33,7 @@ interface Props {
   onRefresh: () => void; /** 点击刷新按钮回调（必填） */
   showAll: boolean; /** 是否显示全部容器（必填） */
   onToggleAll: () => void; /** 切换显示全部/仅运行中回调（必填） */
+  onCreate: () => void; /** 打开创建容器弹窗回调（必填） */
 }
 
 /** 生成带时间戳的导出文件名 */
@@ -49,9 +52,11 @@ export default function ContainersToolbar({
   onRefresh,
   showAll,
   onToggleAll,
+  onCreate,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [cleanOpen, setCleanOpen] = useState(false);
 
   const handleExportAll = async () => {
     setExporting(true);
@@ -92,6 +97,16 @@ export default function ContainersToolbar({
       <Button icon={<ReloadOutlined />} onClick={onRefresh}>
         刷新
       </Button>
+      <Button type="primary" icon={<PlusCircleOutlined />} onClick={onCreate}>
+        创建容器
+      </Button>
+      <Button
+        danger
+        onClick={() => setCleanOpen(true)}
+        title="批量清理非运行状态的容器"
+      >
+        清理容器
+      </Button>
       <Button
         icon={<FileZipOutlined />}
         onClick={() => setExportOpen(true)}
@@ -118,6 +133,12 @@ export default function ContainersToolbar({
       <span className="docker-export-hint">
         <DownloadOutlined /> 表格行内「导出 YAML」先预览内容，可一键复制或下载
       </span>
+      <CleanInfraModal
+        open={cleanOpen}
+        kind="container"
+        onCancel={() => setCleanOpen(false)}
+        onDone={onRefresh}
+      />
     </Space>
   );
 }

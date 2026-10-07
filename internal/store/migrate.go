@@ -13,6 +13,7 @@ import (
 	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
 	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
 	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	registrydata "cnb.cool/liumou.site/GoPanel/internal/model/registry"
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
@@ -55,6 +56,7 @@ func migrateModels() []tabler {
 		&upstreamdata.NodeBind{},
 		&proxydata.ReverseProxy{},
 		&hostnodedata.HostNode{},
+		&registrydata.Registry{},
 		&bastiondata.Host{},
 		&bastiondata.HostGroup{},
 		&bastiondata.Session{},

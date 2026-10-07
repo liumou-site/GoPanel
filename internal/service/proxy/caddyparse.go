@@ -139,18 +139,12 @@ func siteInfoFromBlock(b *caddyfile.ServerBlock, file string) (servicemgrdata.Si
 
 // mergeSiteInfo 合并同一片段文件内的多个站点块（域名 / 后端并集，端口与根目录取先到）。
 func mergeSiteInfo(dst *servicemgrdata.SiteInfo, src *servicemgrdata.SiteInfo) {
-	for _, d := range src.Domains {
-		dst.Domains = append(dst.Domains, d)
-	}
+	dst.Domains = append(dst.Domains, src.Domains...)
 	if len(dst.Listen) == 0 {
 		dst.Listen = src.Listen
 	}
-	for _, r := range src.Roots {
-		dst.Roots = append(dst.Roots, r)
-	}
-	for _, u := range src.Upstreams {
-		dst.Upstreams = append(dst.Upstreams, u)
-	}
+	dst.Roots = append(dst.Roots, src.Roots...)
+	dst.Upstreams = append(dst.Upstreams, src.Upstreams...)
 }
 
 // parseCaddyKey 解析站点地址（[scheme://]host[:port][/path]）→ 主机与端口。

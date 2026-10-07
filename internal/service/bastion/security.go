@@ -179,7 +179,7 @@ func CheckSecurityCode(code string) bool {
 }
 
 // setSecurityForTest 直接写入内存缓存（仅测试使用，避免依赖数据库）
-func setSecurityForTest(data *securityPersist) {
+func setSecurityForTest(data *securityPersist) { //nolint:unused // 仅供单元测试使用
 	securityMu.Lock()
 	securityCache = data
 	securityLoaded = true

@@ -1,4 +1,4 @@
-// 网络 / 卷清理接口。
+// 网络 / 卷 / 停止容器清理接口。
 package docker
 
 import (
@@ -8,13 +8,13 @@ import (
 	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
 )
 
-// InfraClean 未使用网络 / 卷候选查询。
+// InfraClean 清理候选查询（容器 / 网络 / 卷）。
 //
-// @Summary 网络卷清理候选
-// @Description 返回未被容器使用的网络或卷（kind 为 network / volume）
+// @Summary 清理候选查询
+// @Description 返回清理候选：kind=container 为停止的容器（exited/created/dead），network 为未使用网络，volume 为未使用卷
 // @Tags docker
 // @Produce json
-// @Param kind query string true "network 或 volume"
+// @Param kind query string true "container / network / volume"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/docker/infra_clean [get]
 func (h *Handler) InfraClean(c *gin.Context) {
@@ -32,16 +32,16 @@ func (h *Handler) InfraClean(c *gin.Context) {
 	response.OK(c, rows)
 }
 
-// InfraCleanRequest 网络 / 卷批量清理请求体。
+// InfraCleanRequest 批量清理请求体。
 type InfraCleanRequest struct {
-	Kind string   `json:"kind"` // network 或 volume
-	IDs  []string `json:"ids"`  // 待删除标识：网络为 ID，卷为名称
+	Kind string   `json:"kind"` // container / network / volume
+	IDs  []string `json:"ids"`  // 待删除标识：容器/网络为 ID，卷为名称
 }
 
 // InfraCleanSubmit 批量清理网络 / 卷。
 //
-// @Summary 批量清理网络卷
-// @Description 按标识列表批量删除未使用的网络或卷
+// @Summary 批量清理资源
+// @Description 按标识列表批量删除停止的容器 / 未使用的网络或卷（容器不带 force，运行中会被引擎拒绝）
 // @Tags docker
 // @Accept json
 // @Produce json
@@ -73,5 +73,9 @@ func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 
 // isCleanKind 校验清理对象类型。
 func isCleanKind(kind string) bool {
-	return kind == dockersvc.CleanKindNetwork || kind == dockersvc.CleanKindVolume
+	switch kind {
+	case dockersvc.CleanKindContainer, dockersvc.CleanKindNetwork, dockersvc.CleanKindVolume:
+		return true
+	}
+	return false
 }

@@ -208,7 +208,7 @@ func (c *sshdConfig) firstPort() string {
 }
 
 // userNames 解析可用系统账号（AllowUsers / DenyUsers 中出现过的用户名）
-func (c *sshdConfig) userNames(keyword string) []string {
+func (c *sshdConfig) userNames(keyword string) []string { //nolint:unused // 仅供单元测试使用
 	var out []string
 	seen := map[string]bool{}
 	for _, d := range c.findAll(keyword) {

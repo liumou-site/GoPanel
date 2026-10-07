@@ -32,7 +32,7 @@ func registerUUIDCallback(db *gorm.DB) error {
 // fillUUID 对单条或批量目标填充 uuid。
 func fillUUID(dest interface{}) {
 	rv := reflect.ValueOf(dest)
-	if rv.Kind() == reflect.Ptr {
+	if rv.Kind() == reflect.Pointer {
 		rv = rv.Elem()
 	}
 	switch rv.Kind() {
@@ -41,7 +41,7 @@ func fillUUID(dest interface{}) {
 	case reflect.Slice:
 		for i := 0; i < rv.Len(); i++ {
 			elem := rv.Index(i)
-			if elem.Kind() == reflect.Ptr {
+			if elem.Kind() == reflect.Pointer {
 				elem = elem.Elem()
 			}
 			if elem.Kind() == reflect.Struct {

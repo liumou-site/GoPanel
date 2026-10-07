@@ -2,8 +2,9 @@
  * 宿主机终端访问白名单说明
  *
  * 展示当前生效的配置文件路径、[terminal] allow_ips 名单与当前客户端 IP 的
- * 准入状态；白名单只能登录宿主机 shell 修改配置文件并重启面板生效，
- * 网页端与文件管理均不提供修改入口。接口不可达时降级为静态说明。
+ * 准入状态；0.0.0.0 / :: 等任意来源条目已被服务端忽略，接口返回时以
+ * ignored_ips 告知并在此给出警告。白名单只能登录宿主机 shell 修改配置文件
+ * 并重启面板生效，网页端与文件管理均不提供修改入口。接口不可达时降级为静态说明。
  */
 import { useEffect, useState } from "react";
 import { Alert, Space, Tag, Typography } from "antd";
@@ -63,6 +64,13 @@ export default function TerminalAccessAlert({
               </Tag>
             )}
           </Typography.Paragraph>
+          {info?.ignored_ips?.length ? (
+            <Typography.Paragraph type="warning" style={{ marginBottom: 8 }}>
+              已忽略条目 {info.ignored_ips.join("、")}
+              ：0.0.0.0 / :: 表示任意来源，不允许加入终端白名单，请改为具体 IP
+              或网段。
+            </Typography.Paragraph>
+          ) : null}
           <pre
             style={{
               margin: "0 0 8px",

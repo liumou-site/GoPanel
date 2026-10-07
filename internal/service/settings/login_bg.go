@@ -187,7 +187,7 @@ func setLoginBgCache(cfg *settingsdata.LoginBgSettings) {
 }
 
 // resetLoginBgCache 清空内存缓存（测试隔离用：KV 在无数据库时读不到写入的值）。
-func resetLoginBgCache() {
+func resetLoginBgCache() { //nolint:unused // 仅供单元测试使用
 	loginBgMu.Lock()
 	loginBgCache = nil
 	loginBgLoaded = false

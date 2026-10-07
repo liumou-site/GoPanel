@@ -64,7 +64,7 @@ func (s *Service) listAllContainers() []container.Summary {
 			zap.String(`docker_host`, s.dockerHost()), zap.Error(err))
 		return nil
 	}
-	defer cli.Close()
+	defer func() { _ = cli.Close() }()
 	res, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		logger.Warn(`Docker 容器列表查询失败，服务容器探测降级为原生模式`,
@@ -149,13 +149,13 @@ func (s *Service) readViaDockerAPI(containerID, logicalPath string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	defer cli.Close()
+	defer func() { _ = cli.Close() }()
 	res, err := cli.CopyFromContainer(ctx, containerID,
 		client.CopyFromContainerOptions{SourcePath: logicalPath})
 	if err != nil {
 		return nil, err
 	}
-	defer res.Content.Close()
+	defer func() { _ = res.Content.Close() }()
 	return extractRegularFile(res.Content)
 }
 
@@ -167,13 +167,13 @@ func (s *Service) listViaDockerAPI(containerID, dir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer cli.Close()
+	defer func() { _ = cli.Close() }()
 	res, err := cli.CopyFromContainer(ctx, containerID,
 		client.CopyFromContainerOptions{SourcePath: dir})
 	if err != nil {
 		return nil, err
 	}
-	defer res.Content.Close()
+	defer func() { _ = res.Content.Close() }()
 	return listTarConfNames(res.Content)
 }
 

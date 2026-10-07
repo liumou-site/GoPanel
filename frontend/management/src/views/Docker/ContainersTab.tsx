@@ -17,6 +17,12 @@ import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import ContainersToolbar from "./ContainersToolbar";
 import { ContainersColumns } from "./ContainersColumns";
 import ContainerExportModal from "./ContainerExportModal";
+import ContainerCreateModal from "./ContainerCreateModal";
+import {
+  ContainerCommitModal,
+  ContainerRenameModal,
+} from "./ContainerMoreModals";
+import TaskProgressModal from "./TaskProgressModal";
 import "./docker.css";
 
 export default function ContainersTab() {
@@ -43,6 +49,21 @@ export default function ContainersTab() {
   const [exportContent, setExportContent] = useState("");
   const [exportLoading, setExportLoading] = useState(false);
   const [exportError, setExportError] = useState("");
+  // 创建容器：弹窗 → 后台任务（镜像拉取 + 创建 + 启动），进度弹窗轮询
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createTask, setCreateTask] = useState<{
+    name: string;
+    taskId: string;
+  } | null>(null);
+  // 「更多」操作：重命名 / 提交为镜像（弹窗目标容器）
+  const [renameTarget, setRenameTarget] = useState<DockerContainerItem | null>(
+    null,
+  );
+  const [commitTarget, setCommitTarget] = useState<DockerContainerItem | null>(
+    null,
+  );
+  // 清理停止的容器
+  const [cleanOpen, setCleanOpen] = useState(false);
 
   const load = useCallback(
     async (n = name) => {
@@ -156,6 +177,8 @@ export default function ContainersTab() {
     onLogs: showLogs,
     onExport: exportOne,
     onView: showDetail,
+    onRename: setRenameTarget,
+    onCommit: setCommitTarget,
   });
   return (
     <div>
@@ -168,6 +191,7 @@ export default function ContainersTab() {
         onRefresh={() => load()}
         showAll={showAll}
         onToggleAll={() => setShowAll(!showAll)}
+        onCreate={() => setCreateOpen(true)}
       />
       <Table
         rowKey="id"
@@ -238,6 +262,32 @@ export default function ContainersTab() {
         error={exportError}
         onReload={() => exportTarget && loadExport(exportTarget)}
         onClose={closeExport}
+      />
+      <ContainerCreateModal
+        open={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onCreated={(name, taskId) => {
+          setCreateOpen(false);
+          setCreateTask({ name, taskId });
+        }}
+      />
+      <TaskProgressModal
+        taskId={createTask?.taskId ?? null}
+        title={createTask ? `创建容器：${createTask.name}` : ""}
+        onClose={() => {
+          setCreateTask(null);
+          load();
+        }}
+      />
+      <ContainerRenameModal
+        target={renameTarget}
+        onClose={() => setRenameTarget(null)}
+        onDone={() => load()}
+      />
+      <ContainerCommitModal
+        target={commitTarget}
+        onClose={() => setCommitTarget(null)}
+        onDone={() => load()}
       />
     </div>
   );

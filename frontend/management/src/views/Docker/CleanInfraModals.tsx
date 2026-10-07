@@ -1,4 +1,4 @@
-/** Docker 网络 / 卷清理弹窗：候选筛选 + 多选批量清理（对齐镜像清理交互） */
+/** Docker 容器 / 网络 / 卷清理弹窗：候选筛选 + 多选批量清理（对齐镜像清理交互） */
 import { useEffect, useState } from "react";
 import { Alert, Modal, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -38,7 +38,8 @@ export default function CleanInfraModal({
   const [cleaning, setCleaning] = useState(false);
 
   const isVolume = kind === "volume";
-  const label = isVolume ? "卷" : "网络";
+  const isContainer = kind === "container";
+  const label = isContainer ? "停止的容器" : isVolume ? "卷" : "网络";
 
   const load = async (k: DockerInfraCleanKind) => {
     setLoading(true);
@@ -87,9 +88,18 @@ export default function CleanInfraModal({
 
   const columns: ColumnsType<DockerInfraCleanItem> = [
     { title: "名称", dataIndex: "name", key: "name", ellipsis: true },
-    { title: "驱动", dataIndex: "driver", key: "driver", width: 100 },
-    { title: "范围", dataIndex: "scope", key: "scope", width: 90 },
   ];
+  if (isContainer) {
+    columns.push(
+      { title: "镜像", dataIndex: "image", key: "image", ellipsis: true },
+      { title: "状态", dataIndex: "status", key: "status", width: 90 },
+    );
+  } else {
+    columns.push(
+      { title: "驱动", dataIndex: "driver", key: "driver", width: 100 },
+      { title: "范围", dataIndex: "scope", key: "scope", width: 90 },
+    );
+  }
   if (isVolume) {
     columns.push({
       title: "大小",
@@ -124,9 +134,11 @@ export default function CleanInfraModal({
         type="info"
         showIcon
         message={
-          isVolume
-            ? "清理未被任何容器引用的数据卷，卷内数据会一并删除"
-            : "清理未接入任何容器的自定义网络（bridge/host/none 等内置网络已自动排除）"
+          isContainer
+            ? "清理非运行状态的容器（exited / created / dead），运行中与暂停中的容器不会出现也不会被删除"
+            : isVolume
+              ? "清理未被任何容器引用的数据卷，卷内数据会一并删除"
+              : "清理未接入任何容器的自定义网络（bridge/host/none 等内置网络已自动排除）"
         }
         description={
           loading

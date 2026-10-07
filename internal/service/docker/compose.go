@@ -117,10 +117,10 @@ func accumulateComposeProjects(items []container.Summary) []ComposeItem {
 	out := make([]ComposeItem, 0, len(groups))
 	for _, g := range groups {
 		// 状态判定
-		switch {
-		case g.item.RunningCount == 0:
+		switch g.item.RunningCount {
+		case 0:
 			g.item.Status = `stopped`
-		case g.item.RunningCount == g.item.ContainerCount:
+		case g.item.ContainerCount:
 			g.item.Status = `running`
 		default:
 			g.item.Status = `partial`

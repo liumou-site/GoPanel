@@ -75,7 +75,7 @@ func (h *Handler) Index(c *gin.Context) {
 	}
 	rows, total, err := h.svc.List(query)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询证书列表失败")
 		return
 	}
@@ -93,7 +93,7 @@ func (h *Handler) Index(c *gin.Context) {
 func (h *Handler) Status(c *gin.Context) {
 	view, err := h.svc.Status()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取证书概览失败")
 		return
 	}
@@ -111,7 +111,7 @@ func (h *Handler) Status(c *gin.Context) {
 func (h *Handler) Options(c *gin.Context) {
 	rows, err := h.svc.Options()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取证书列表失败")
 		return
 	}

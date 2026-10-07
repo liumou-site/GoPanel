@@ -18,18 +18,6 @@ type ParsedSite struct {
 	Upstream []string // 后端节点地址（host:port）
 }
 
-// siteAddress 拼装写回配置文件的站点地址（域名 + 非默认端口）
-func (s ParsedSite) siteAddress(port int) string {
-	domain := s.Domain
-	if domain == `` {
-		domain = `localhost`
-	}
-	if port > 0 && port != 80 && port != 443 {
-		return domain + `:` + strconv.Itoa(port)
-	}
-	return domain
-}
-
 // siteName 统一的站点命名规则：
 // 域名 + 非根路径；域名缺省时回退监听端口（:port），两者都没有时回退 localhost。
 // nginx / caddy1 / caddy2 三套解析器共用，避免"同配置不同站点名"导致重复导出。

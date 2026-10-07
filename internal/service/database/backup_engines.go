@@ -106,7 +106,7 @@ func (b *BackupService) backupRedis(item *database.Database, fileBase string) (s
 	// 触发一次 SAVE（忽略持久化规则差异）
 	if _, code, err := execInContainer(context.Background(), &execParams{Container: item.Address,
 		Cmd: []string{`redis-cli`, `--no-auth-warning`, `SAVE`}, Env: []string{`REDISCLI_AUTH=` + pass}}); err != nil || code != 0 {
-		return ``, fmt.Errorf(`Redis SAVE 失败: %v`, err)
+		return ``, fmt.Errorf(`执行 Redis SAVE 失败: %v`, err)
 	}
 	conf, err := executor.Config(`dir`, `dbfilename`)
 	if err != nil {

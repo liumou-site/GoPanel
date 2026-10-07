@@ -152,23 +152,3 @@ func firstEnvValue(keys []string) string {
 	}
 	return ""
 }
-
-// firstEnvInt 返回第一个可解析为正整数的环境变量取值。
-// 供 retryPolicy 使用：重试次数接受 GOPANEL_DB_RETRY / DB_RETRY 两种写法。
-func firstEnvInt(keys ...string) (int, bool) {
-	return config.FirstEnvInt(keys...)
-}
-
-// firstEnvDuration 返回第一个可解析为时长的环境变量取值（如 3s / 500ms）。
-func firstEnvDuration(keys ...string) (time.Duration, bool) {
-	for _, key := range keys {
-		value := strings.TrimSpace(os.Getenv(key))
-		if value == "" {
-			continue
-		}
-		if d, err := time.ParseDuration(value); err == nil && d > 0 {
-			return d, true
-		}
-	}
-	return 0, false
-}

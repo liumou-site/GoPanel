@@ -85,7 +85,7 @@ func (h *Handler) LoginBgUpload(c *gin.Context) {
 		response.BadRequest(c, `读取上传文件失败`)
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	result, err := settingssvc.SaveLoginBgImage(fileHeader.Filename, file)
 	if err != nil {
 		response.BadRequest(c, err.Error())

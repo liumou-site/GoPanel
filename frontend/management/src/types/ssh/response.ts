@@ -270,6 +270,8 @@ export interface SSHTerminalAccess {
   config_file: string;
   /** 当前白名单条目（shell 修改后重启生效） */
   allow_ips: string[];
+  /** 已忽略条目（0.0.0.0 / :: 等任意来源写法，等价放行所有来源） */
+  ignored_ips?: string[];
   /** 是否已配置白名单（false = 终端拒绝所有访问） */
   configured: boolean;
 }

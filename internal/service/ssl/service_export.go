@@ -104,7 +104,7 @@ func pfxBundle(certPEM, keyPEM, password string) ([]byte, string, error) {
 	if err != nil {
 		return nil, ``, err
 	}
-	data, err := pkcs12.Encode(rand.Reader, key, leaf, chain, password)
+	data, err := pkcs12.LegacyRC2.WithRand(rand.Reader).Encode(key, leaf, chain, password)
 	if err != nil {
 		return nil, ``, err
 	}

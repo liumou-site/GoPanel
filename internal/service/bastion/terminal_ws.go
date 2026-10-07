@@ -55,13 +55,13 @@ func ServeSSHTerminal(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	session, err := client.NewSession()
 	if err != nil {
 		return err
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 
 	rows, cols := ptySizeFromQuery(r)
 	if err := requestPTY(session, rows, cols); err != nil {
@@ -96,7 +96,7 @@ func ServeSSHTerminal(w http.ResponseWriter, r *http.Request) error {
 		closed.mark(bastiondata.CloseBySelf, ``)
 		return nil // Upgrade 已自行写入 HTTP 错误响应
 	}
-	defer ws.Close()
+	defer func() { _ = ws.Close() }()
 
 	idleStop := make(chan struct{})
 	defer close(idleStop)
