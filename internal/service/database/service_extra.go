@@ -92,7 +92,7 @@ func verifyLocalContainer(name string) error {
 	if err != nil {
 		return err
 	}
-	defer dcli.Close()
+	defer func() { _ = dcli.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	info, err := dcli.ContainerInspect(ctx, name, client.ContainerInspectOptions{})

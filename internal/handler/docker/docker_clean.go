@@ -25,7 +25,7 @@ func (h *Handler) ImageClean(c *gin.Context) {
 	}
 	rows, err := h.svc.ListCleanImages(mode)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询可清理镜像失败")
 		return
 	}
@@ -59,7 +59,7 @@ func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 	}
 	res, err := h.svc.CleanImages(p.IDs)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "清理镜像失败")
 		return
 	}

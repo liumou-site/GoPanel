@@ -205,7 +205,7 @@ func writeResolvConf(path string, lines []string) error {
 		content += "\n"
 	}
 	tmp := path + `.gopanel.tmp`
-	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(tmp, []byte(content), 0o600); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {

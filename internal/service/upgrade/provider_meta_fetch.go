@@ -123,7 +123,7 @@ func fetchDevBuildDate(assetURL string) (time.Time, bool) {
 	if err != nil {
 		return time.Time{}, false
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return time.Time{}, false
 	}

@@ -41,7 +41,7 @@ func (s *Service) ContainerExecTimeouted(nameOrID string, cmd []string, timeout 
 	if err != nil {
 		return ``, -1, err
 	}
-	defer cli.Close()
+	defer func() { _ = cli.Close() }()
 	execID, err := cli.ExecCreate(ctx, nameOrID, client.ExecCreateOptions{
 		AttachStdout: true,
 		AttachStderr: true,

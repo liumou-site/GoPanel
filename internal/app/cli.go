@@ -75,52 +75,9 @@ func parseArgs(args []string) cliOptions {
 		if raw == "" {
 			continue
 		}
-		switch raw {
-		case "help", "-h", "--help", "-help":
-			opts.help = true
-			continue
-		case "-version", "--version", "-v", "--v":
-			opts.version = true
-			continue
-		case "-se", "--se":
-			// 裸 -se：打印安全访问入口 URL
-			opts.entry = true
-			continue
-		case "-sr", "--sr":
-			// 裸 -sr：重置安全入口随机路径并打印新入口
-			opts.reset = true
-			continue
-		case "-rp", "--rp":
-			// 裸 -rp：管理员（创始人）密码重置为随机值并打印
-			opts.resetPW = true
-			continue
-		case "-install", "--install":
-			// 注册 systemd 服务（gopanel.service）并启动（仅 Linux root + systemd）
-			opts.install = true
-			continue
-		case "-uninstall", "--uninstall":
-			// 卸载 systemd 服务（停止 + 禁用 + 删除 unit）
-			opts.uninstall = true
-			continue
-		case "-service", "--service", "service":
-			// 服务操作：status|start|stop|restart（取下一个参数）
-			// 缺参数时标记 serviceInvalid：不能默默继续启动流程
-			if i+1 < len(args) {
-				i++
-				opts.serviceAct = strings.TrimSpace(args[i])
-			}
-			if opts.serviceAct == "" {
-				opts.serviceInvalid = true
-			}
-			continue
-		case "-upgrade", "--upgrade":
-			// 裸 -upgrade：默认动作（检查并下载升级包）
-			opts.upgradeSet = true
-			continue
-		}
-		// 裸词子命令：与 -键名 等价（uninstall / status / restart / version…）
-		if apply, ok := bareSubcommands[raw]; ok {
-			apply(&opts)
+		// 裸标志 / 裸词子命令先处理；service 需吞掉下一个参数，故单独判定
+		if consumed, handled := applyBareFlag(raw, args, i, &opts); handled {
+			i += consumed
 			continue
 		}
 		// 统一去掉前缀横线后按 key=value 解析
@@ -213,4 +170,60 @@ func envBoolValue(value string) bool {
 		return true
 	}
 	return false
+}
+
+// applyBareFlag 处理裸标志（-se / -rp / -install…）与裸词子命令。
+// 返回本次额外消耗的参数个数（-service 取下一个参数作为操作名时为 1），
+// 以及是否已被处理。
+func applyBareFlag(raw string, args []string, i int, opts *cliOptions) (int, bool) {
+	switch raw {
+	case "help", "-h", "--help", "-help":
+		opts.help = true
+		return 0, true
+	case "-version", "--version", "-v", "--v":
+		opts.version = true
+		return 0, true
+	case "-se", "--se":
+		// 裸 -se：打印安全访问入口 URL
+		opts.entry = true
+		return 0, true
+	case "-sr", "--sr":
+		// 裸 -sr：重置安全入口随机路径并打印新入口
+		opts.reset = true
+		return 0, true
+	case "-rp", "--rp":
+		// 裸 -rp：管理员（创始人）密码重置为随机值并打印
+		opts.resetPW = true
+		return 0, true
+	case "-install", "--install":
+		// 注册 systemd 服务（gopanel.service）并启动（仅 Linux root + systemd）
+		opts.install = true
+		return 0, true
+	case "-uninstall", "--uninstall":
+		// 卸载 systemd 服务（停止 + 禁用 + 删除 unit）
+		opts.uninstall = true
+		return 0, true
+	case "-service", "--service", "service":
+		// 服务操作：status|start|stop|restart（取下一个参数）
+		// 缺参数时标记 serviceInvalid：不能默默继续启动流程
+		consumed := 0
+		if i+1 < len(args) {
+			consumed = 1
+			opts.serviceAct = strings.TrimSpace(args[i+1])
+		}
+		if opts.serviceAct == "" {
+			opts.serviceInvalid = true
+		}
+		return consumed, true
+	case "-upgrade", "--upgrade":
+		// 裸 -upgrade：默认动作（检查并下载升级包）
+		opts.upgradeSet = true
+		return 0, true
+	}
+	// 裸词子命令：与 -键名 等价（uninstall / status / restart / version…）
+	if apply, ok := bareSubcommands[raw]; ok {
+		apply(opts)
+		return 0, true
+	}
+	return 0, false
 }

@@ -16,6 +16,8 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Issue 用面板私有 CA 签发新证书（私钥一并落库托管）。
@@ -193,8 +195,8 @@ func signInto(m *certificatedata.Certificate, serialHex string, validDays int) e
 	m.Issuer = cert.Issuer.CommonName
 	m.Serial = strings.ToLower(cert.SerialNumber.Text(16))
 	m.Fingerprint = Fingerprint(cert)
-	m.NotBefore = uint(cert.NotBefore.Unix())
-	m.NotAfter = uint(cert.NotAfter.Unix())
+	m.NotBefore = util.ToUint(cert.NotBefore.Unix())
+	m.NotAfter = util.ToUint(cert.NotAfter.Unix())
 	return nil
 }
 

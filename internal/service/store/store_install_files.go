@@ -16,12 +16,12 @@ import (
 // writePlanFiles 把渲染结果写入应用工作目录（compose.yaml + .env + .env.example）。
 // .env 按统一规范明文落盘：已有条目不丢，同名键就地覆盖（值未变化则原样保留）。
 func (s *StoreService) writePlanFiles(plan *StoreInstallPlan, workDir string) error {
-	if err := os.MkdirAll(workDir, 0o755); err != nil {
+	if err := os.MkdirAll(workDir, 0o750); err != nil {
 		return fmt.Errorf(`创建应用目录失败: %w`, err)
 	}
 	if plan.Compose != `` {
 		file := filepath.Join(workDir, `compose.yaml`)
-		if err := os.WriteFile(file, []byte(plan.Compose), 0o644); err != nil {
+		if err := os.WriteFile(file, []byte(plan.Compose), 0o600); err != nil {
 			return fmt.Errorf(`写入编排文件失败: %w`, err)
 		}
 	}

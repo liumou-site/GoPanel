@@ -22,6 +22,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/repository/hostnode"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // agentTimeout 单次探测/推送超时。
@@ -179,7 +181,7 @@ func (s *Service) CheckAll() {
 // markStatus 回写节点状态与最近探测时间。
 func (s *Service) markStatus(node *hostnodedata.HostNode, update hostnodedata.StatusUpdate) error {
 	update.Uuid = node.Uuid
-	update.LastCheckAt = uint(time.Now().Unix())
+	update.LastCheckAt = util.ToUint(time.Now().Unix())
 	return s.repo.UpdateStatus(&update)
 }
 

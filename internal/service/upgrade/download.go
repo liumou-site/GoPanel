@@ -133,7 +133,7 @@ func (s *Service) download(url, target string) (*DownloadResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(pkgPath)
+	defer func() { _ = os.Remove(pkgPath) }()
 	// 发布方提供 SHA256SUMS 时比对**附件本体**（压缩包），与构建脚本对归档算摘要的
 	// 口径一致，防止传输损坏或源被篡改。
 	// verified=false 只在「发布方未提供汇总文件」时出现；取不到或条目缺失都算失败，
@@ -152,9 +152,10 @@ func (s *Service) download(url, target string) (*DownloadResult, error) {
 		return nil, err
 	}
 	if err := os.Rename(binaryPath, target); err != nil {
-		os.Remove(binaryPath)
+		_ = os.Remove(binaryPath)
 		return nil, fmt.Errorf(`保存升级包失败: %w`, err)
 	}
+	// #nosec G302 -- target 是面板自身的可执行文件，必须保留可执行位
 	_ = os.Chmod(target, 0o755)
 	// Size 取落盘后的裸二进制体积（与压缩包下载字节数不同）
 	size := int64(0)

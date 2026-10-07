@@ -41,7 +41,9 @@ func (s *ConfigSyncService) importSite(site ParsedSite) error {
 		return err
 	}
 	if upstream != nil {
-		upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
+		if err := upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0); err != nil {
+			logger.Warn(`更新上游状态失败`, zap.Error(err))
+		}
 	}
 	logger.Info(`导入站点成功`,
 		zap.String(`name`, site.Name), zap.String(`domain`, site.Domain),

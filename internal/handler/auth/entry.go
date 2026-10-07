@@ -31,7 +31,7 @@ func (h *Handler) Entry(c *gin.Context) {
 	installed, err := h.setup.Installed()
 	if err != nil {
 		// 数据库异常时按「未安装」处理（常见于全新库），由安装向导给出明确错误
-		c.Error(err)
+		_ = c.Error(err)
 		installed = false
 	}
 	dbType := strings.ToLower(strings.TrimSpace(h.cfg.DB.Type))

@@ -60,7 +60,7 @@ func (h *Handler) Index(c *gin.Context) {
 	req.Normalize()
 	rows, total, err := h.svc.List(req)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询主机节点失败")
 		return
 	}

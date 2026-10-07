@@ -17,7 +17,7 @@ func (s *Service) fetchPackage(client *http.Client, url, target, version string)
 	if err != nil {
 		return ``, fmt.Errorf(`下载失败: %w`, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return ``, fmt.Errorf(`发布服务器返回 HTTP %d`, resp.StatusCode)
 	}
@@ -29,17 +29,17 @@ func (s *Service) fetchPackage(client *http.Client, url, target, version string)
 	_, copyErr := s.copyWithProgress(tmp, resp.Body, resp.ContentLength, version)
 	closeErr := tmp.Close()
 	if copyErr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, copyErr
 	}
 	if closeErr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`写入临时文件失败: %w`, closeErr)
 	}
 	// 附件本体是压缩包：此处只认 gzip 魔数，
 	// 体积下限与 ELF 校验留给解包后的裸二进制（verifyDownloaded）
 	if !isGzip(tmpPath) {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`下载内容不是有效的升级包（.tar.gz），已拒绝`)
 	}
 	return tmpPath, nil

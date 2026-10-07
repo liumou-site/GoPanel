@@ -88,7 +88,7 @@ func WriteSiteFiles(uuid string) (certFile, keyFile string, err error) {
 	if err := ensureKeyPair(m); err != nil {
 		return ``, ``, err
 	}
-	if err := os.MkdirAll(filepath.Dir(CertPath(m.Uuid)), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(CertPath(m.Uuid)), 0o750); err != nil {
 		return ``, ``, err
 	}
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
@@ -114,7 +114,7 @@ func ensureCertFile(m *certificatedata.Certificate) (string, error) {
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return ``, err
 	}
 	if err := writeFile(path, []byte(m.CertPEM), 0o644); err != nil {

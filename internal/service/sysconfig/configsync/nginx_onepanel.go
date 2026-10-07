@@ -20,7 +20,7 @@ import (
 // 组仍需定义在 http 上下文（主文件内），供片段 proxy_pass 引用。
 func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 
 	port := proxy.ListenPort
 	if port <= 0 {
@@ -30,7 +30,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 		group := safeFileName(proxy.Name) + `_backend`
 		sb.WriteString("upstream " + group + " {\n")
 		for _, dial := range dials {
-			sb.WriteString(fmt.Sprintf("\tserver %s;\n", dial))
+			fmt.Fprintf(&sb, "\tserver %s;\n", dial)
 		}
 		switch proxy.LoadBalance {
 		case `ip_hash`:
@@ -44,12 +44,12 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 	ssl := proxy.SslEnabled == `on` || proxy.Protocol == `https`
 	sb.WriteString("server {\n")
 	if ssl {
-		sb.WriteString(fmt.Sprintf("\tlisten %d ssl;\n", port))
+		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
 	} else {
-		sb.WriteString(fmt.Sprintf("\tlisten %d;\n", port))
+		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
 	if d := strings.TrimSpace(proxy.Domain); d != `` {
-		sb.WriteString(fmt.Sprintf("\tserver_name %s;\n", d))
+		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
@@ -60,7 +60,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 	// 已纳管站点重写主文件时，不会把 1Panel 既有同名路径片段一并引入造成
 	// duplicate location；同域名多个子站点也可各自携带片段互不干扰
 	include := path.Join(target.SitesRoot(), panelSiteName(proxy), `proxy`, safeFileName(proxy.Name)+`.conf`)
-	sb.WriteString(fmt.Sprintf("\tinclude %s;\n", quoteNginxToken(include)))
+	fmt.Fprintf(&sb, "\tinclude %s;\n", quoteNginxToken(include))
 	sb.WriteString("}\n")
 	return sb.String()
 }
@@ -71,9 +71,9 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 func renderNginxPanelSnippet(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) string {
 	pass := nginxPanelProxyPass(proxy, dials)
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
-	sb.WriteString(fmt.Sprintf("location ^~ %s {\n", proxy.PathPrefix()))
-	sb.WriteString(fmt.Sprintf("\tproxy_pass %s;\n", pass))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
+	fmt.Fprintf(&sb, "location ^~ %s {\n", proxy.PathPrefix())
+	fmt.Fprintf(&sb, "\tproxy_pass %s;\n", pass)
 	sb.WriteString("\tproxy_set_header Host $host;\n")
 	sb.WriteString("\tproxy_set_header X-Real-IP $remote_addr;\n")
 	sb.WriteString("\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n")

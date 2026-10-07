@@ -14,6 +14,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo SSL 证书数据访问。
@@ -29,7 +31,7 @@ func (r *Repo) Create(m *certificatedata.Certificate) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 
@@ -39,7 +41,7 @@ func (r *Repo) Update(m *certificatedata.Certificate) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 
@@ -121,7 +123,7 @@ func (r *Repo) CountExpired() (int64, error) {
 	}
 	var total int64
 	err = dbx.Model(&certificatedata.Certificate{}).
-		Where(`not_after > 0 AND not_after <= ?`, uint(time.Now().Unix())).
+		Where(`not_after > 0 AND not_after <= ?`, util.ToUint(time.Now().Unix())).
 		Count(&total).Error
 	return total, err
 }

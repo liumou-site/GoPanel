@@ -11,6 +11,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // MongoRepo MongoDB 库记录数据访问。
@@ -26,7 +28,7 @@ func (r *MongoRepo) Create(m *dbmodel.DatabaseMongodb) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 

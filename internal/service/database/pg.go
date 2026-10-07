@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // pgExec PostgreSQL 命令执行器。
@@ -24,7 +26,7 @@ type pgExec struct {
 // ExecSQL 执行一条 SQL（远程直连 / 容器内 psql）。
 func (e *pgExec) ExecSQL(sqlText string, timeout uint) error {
 	if e.db != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 		defer cancel()
 		if _, err := e.db.ExecContext(ctx, sqlText); err != nil {
 			return err
@@ -32,7 +34,7 @@ func (e *pgExec) ExecSQL(sqlText string, timeout uint) error {
 		return nil
 	}
 	cmd := []string{`psql`, `-U`, `postgres`, `-c`, sqlText}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 	defer cancel()
 	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
 	if err != nil {
@@ -55,7 +57,7 @@ func (e *pgExec) QueryRows(query string, args ...interface{}) ([][]string, error
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	cols, err := rows.Columns()
 	if err != nil {
 		return nil, err

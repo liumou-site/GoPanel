@@ -13,7 +13,7 @@
 package auth
 
 import (
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- 仅作 UA 绑定指纹（防跨端重放），非口令/签名摘要
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -111,6 +111,10 @@ const (
 )
 
 // SM2EnvKey 生成环境密钥：MD5(UA) 十六进制 + 时间戳。
+//
+// #nosec G401 -- MD5 在此只把 UA 压成定长短指纹用于「同一浏览器」绑定，
+// 不承担抗碰撞职责（碰撞得到的是同 UA 指纹，等价于直接用对方的 UA；
+// 而重放仍被双重 10 分钟时间窗拦住）。
 // 登录时按请求方 UA 重算并校验，配合双重时间窗防止密文跨端重放。
 // 仅绑定 UA 不绑定 IP：NAT 出口轮换 / 双栈切换 / 反代语义变化会让
 // 精确 IP 校验必失配，造成持续性无法登录。
@@ -171,6 +175,8 @@ func SM2DecryptPassword(hexCipher, userAgent string, now time.Time) (string, err
 }
 
 // sm2EnvKeyFingerprint 计算环境密钥的 MD5(UA) 部分（不含时间戳）。
+//
+// #nosec G401 -- 同 SM2EnvKey：UA 绑定指纹，非安全摘要。
 func sm2EnvKeyFingerprint(userAgent string) string {
 	sum := md5.Sum([]byte(userAgent))
 	return hex.EncodeToString(sum[:])

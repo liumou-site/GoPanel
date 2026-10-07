@@ -24,7 +24,7 @@ func (h *Handler) ContainerDetail(c *gin.Context) {
 	}
 	detail, err := h.svc.ContainerDetail(ref)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取容器详情失败: "+err.Error())
 		return
 	}
@@ -48,7 +48,7 @@ func (h *Handler) ImageDetail(c *gin.Context) {
 	}
 	detail, err := h.svc.ImageDetail(ref)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取镜像详情失败: "+err.Error())
 		return
 	}
@@ -72,7 +72,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 	}
 	detail, err := h.svc.NetworkDetail(ref)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取网络详情失败: "+err.Error())
 		return
 	}
@@ -96,7 +96,7 @@ func (h *Handler) VolumeDetail(c *gin.Context) {
 	}
 	detail, err := h.svc.VolumeDetail(ref)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取卷详情失败: "+err.Error())
 		return
 	}

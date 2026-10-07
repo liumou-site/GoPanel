@@ -149,7 +149,7 @@ func WriteExample(path string, kv map[string]string) (bool, error) {
 	for _, key := range keys {
 		sb.WriteString(key + "=\n")
 	}
-	if err := os.WriteFile(path, []byte(sb.String()), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(sb.String()), 0o600); err != nil {
 		return false, err
 	}
 	return true, nil

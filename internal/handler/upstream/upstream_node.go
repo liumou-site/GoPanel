@@ -68,7 +68,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	}
 	unbound, err := h.svc.Delete(uuid)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "删除上游失败")
 		return
 	}
@@ -101,7 +101,7 @@ func (h *Handler) NodeList(c *gin.Context) {
 	req.Normalize()
 	rows, total, err := h.svc.Nodes(req)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询后端节点失败")
 		return
 	}

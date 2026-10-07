@@ -12,7 +12,6 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"time"
 
 	proxyserverdata "cnb.cool/liumou.site/GoPanel/internal/model/proxyserver"
 	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
@@ -69,8 +68,6 @@ var (
 	cacheLoaded  bool
 	cacheDefault string // 自定义默认服务（空 = 未设置，走自动检测）
 )
-
-func unixNow() uint { return uint(time.Now().Unix()) }
 
 // Detect 检测 nginx / openresty / caddy 的安装与运行状态。
 func Detect() proxyserverdata.Status {

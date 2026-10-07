@@ -85,7 +85,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 func (h *Handler) Captcha(c *gin.Context) {
 	id, b64, err := h.captcha.Generate()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "验证码生成失败")
 		return
 	}
@@ -167,7 +167,7 @@ func (h *Handler) Login(c *gin.Context) {
 	password, err := auth.SM2DecryptPassword(req.Pass, c.GetHeader(`User-Agent`), time.Now())
 	if err != nil {
 		// 密文异常不区分细节（日志留痕即可），对外统一参数错误
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

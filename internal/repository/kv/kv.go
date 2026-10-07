@@ -91,7 +91,7 @@ func (r *Repo) Create(m *kvdata.KV) error {
 	if err != nil {
 		return err
 	}
-	now := uint(time.Now().Unix())
+	now := util.ToUint(time.Now().Unix())
 	if m.Created == 0 {
 		m.Created = now
 	}
@@ -105,7 +105,7 @@ func (r *Repo) Update(m *kvdata.KV) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Model(m).Updates(map[string]interface{}{
 		`key`:            m.Key,
 		`value`:          m.Value,

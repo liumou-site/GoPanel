@@ -18,6 +18,8 @@ import (
 	sesrepo "cnb.cool/liumou.site/GoPanel/internal/repository/bastionsession"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // 会话相关错误哨兵
@@ -68,7 +70,7 @@ func (s *SessionService) Open(in *SessionOpenInput) (*LiveSession, error) {
 		ClientIp:  in.ClientIP,
 		Protocol:  live.Protocol,
 		Status:    bastiondata.SessionStatusOnline,
-		StartAt:   uint(live.StartedAt.Unix()),
+		StartAt:   util.ToUint(live.StartedAt.Unix()),
 	}
 	if err := sesrepo.New().Create(m); err != nil {
 		logger.Error(`登记堡垒机会话失败`,
@@ -95,7 +97,7 @@ func (s *SessionService) Finish(sessionID, closeBy, errMsg string) error {
 		Status:    bastiondata.SessionStatusClosed,
 		CloseBy:   closeBy,
 		ErrMsg:    truncateText(errMsg, sessionErrMsgMax),
-		EndAt:     uint(time.Now().Unix()),
+		EndAt:     util.ToUint(time.Now().Unix()),
 	}
 	if live != nil {
 		if rec := live.Recorder(); rec != nil {

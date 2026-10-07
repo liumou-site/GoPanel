@@ -26,7 +26,7 @@ import (
 func (h *Handler) Overview(c *gin.Context) {
 	overview, err := h.svc.Overview()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取商店概览失败")
 		return
 	}
@@ -62,7 +62,7 @@ func (h *Handler) Apps(c *gin.Context) {
 	req.Normalize()
 	rows, err := h.svc.Apps(req)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询商店应用失败")
 		return
 	}
@@ -120,7 +120,7 @@ func (h *Handler) AppTags(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 			return
 		}
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "拉取版本列表失败")
 		return
 	}

@@ -171,7 +171,7 @@ func EnsureDir(dir string) error {
 	if strings.TrimSpace(dir) == `` {
 		return nil
 	}
-	return os.MkdirAll(dir, 0o755)
+	return os.MkdirAll(dir, 0o750)
 }
 
 // pathExists 判断路径是否存在（配置文件候选既可能是文件也可能是目录）

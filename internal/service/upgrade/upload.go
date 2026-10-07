@@ -47,7 +47,7 @@ func (s *Service) SaveUpload(src io.Reader, filename string, checksum UploadChec
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(pkgPath)
+	defer func() { _ = os.Remove(pkgPath) }()
 	// 附件名以调用方给的文件名为准；缺失时按本机架构推断（用户从 Release 页下载的名字）
 	assetName := resolveAssetName(filename, s.cfg.GOOS, s.cfg.GOARCH)
 	// 摘要比对针对**附件本体**（压缩包），与下载路径及构建脚本口径一致
@@ -61,9 +61,10 @@ func (s *Service) SaveUpload(src io.Reader, filename string, checksum UploadChec
 		return nil, err
 	}
 	if err := os.Rename(binaryPath, target); err != nil {
-		os.Remove(binaryPath)
+		_ = os.Remove(binaryPath)
 		return nil, fmt.Errorf(`保存升级包失败: %w`, err)
 	}
+	// #nosec G302 -- target 是面板自身的可执行文件，必须保留可执行位
 	_ = os.Chmod(target, 0o755)
 	s.mu.Lock()
 	s.pendingPath = target
@@ -132,17 +133,17 @@ func spoolUpload(src io.Reader, dir string) (string, error) {
 	_, copyErr := io.Copy(tmp, src)
 	closeErr := tmp.Close()
 	if copyErr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`保存上传内容失败: %w`, copyErr)
 	}
 	if closeErr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`写入临时文件失败: %w`, closeErr)
 	}
 	// 与在线下载同一准入：只认 gzip 魔数，
 	// 体积下限与 ELF 校验留给解包后的裸二进制（verifyDownloaded）
 	if !isGzip(tmpPath) {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`上传文件不是有效的升级包（需为 .tar.gz 压缩包）`)
 	}
 	return tmpPath, nil

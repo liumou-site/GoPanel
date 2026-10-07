@@ -18,6 +18,8 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 const (
@@ -138,7 +140,7 @@ func (r *Renewer) shouldRenew(m *certificatedata.Certificate, nodes []int) bool 
 	// 最小重试间隔基于「最近一次更新」而非「最近一次成功」：
 	// 续期失败时 Updated 也会刷新（失败原因回写），因此不会每个周期都重打 CA。
 	if m.Updated > 0 {
-		gap := time.Since(time.Unix(int64(m.Updated), 0))
+		gap := time.Since(time.Unix(util.ToInt64(m.Updated), 0))
 		if gap < renewMinGap {
 			return false
 		}

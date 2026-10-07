@@ -90,7 +90,7 @@ var defaultConfigDir = `/etc/gopanel`
 // 环境变量则让落点难以预测。目录创建失败时仍返回 /etc/gopanel，
 // 由后续写操作显式报错，问题可见。
 func ConfigDir() string {
-	_ = os.MkdirAll(defaultConfigDir, 0o755)
+	_ = os.MkdirAll(defaultConfigDir, 0o750)
 	return defaultConfigDir
 }
 

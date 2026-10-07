@@ -30,7 +30,7 @@ import (
 )
 
 // 重置密码相关的环境变量
-const envResetPassword = "GOPANEL_RESET_PASSWORD"
+const envResetPassword = "GOPANEL_RESET_PASSWORD" // #nosec G101 -- 环境变量名，非凭据值
 
 // pwAlphabet 随机密码字符集（去掉 0/O/1/l/I 等易混淆字符），
 // 同时含大小写字母与数字，天然满足「至少两类」的强度规则
@@ -125,8 +125,8 @@ func generateRandomPassword() (string, error) {
 func runPasswordCommand(confFile string, opts passwordOptions) int {
 	cfg, err := config.Load(confFile)
 	if err != nil {
-		fmt.Fprintf(os.Stdout, "无法读取配置（%s）：%v\n", confFile, err)
-		fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_CONFIG 或 /etc/gopanel/config.toml 的 db 段（db.type 可选 sqlite / mysql / mariadb / postgres，默认 sqlite）")
+		_, _ = fmt.Fprintf(os.Stdout, "无法读取配置（%s）：%v\n", confFile, err)
+		_, _ = fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_CONFIG 或 /etc/gopanel/config.toml 的 db 段（db.type 可选 sqlite / mysql / mariadb / postgres，默认 sqlite）")
 		return 0
 	}
 	// 相对 sqlite 路径按安装目录重锚：任意 cwd 执行都能读到服务的同一个库
@@ -143,9 +143,9 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 
 	db, err := store.Open(cfg.DB)
 	if err != nil {
-		fmt.Fprintf(os.Stdout, "无法重置密码：数据库连接失败（%v）\n", err)
-		fmt.Fprintf(os.Stdout, "数据库摘要: %s\n", cfg.DB.Summary())
-		fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_DB_* / DB_* 环境变量或 /etc/gopanel/config.toml 的 db 段后重试")
+		_, _ = fmt.Fprintf(os.Stdout, "无法重置密码：数据库连接失败（%v）\n", err)
+		_, _ = fmt.Fprintf(os.Stdout, "数据库摘要: %s\n", cfg.DB.Summary())
+		_, _ = fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_DB_* / DB_* 环境变量或 /etc/gopanel/config.toml 的 db 段后重试")
 		return 0
 	}
 	defer func() {
@@ -160,8 +160,8 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	repo := user.New()
 	target, err := resolveResetTarget(repo, username)
 	if err != nil {
-		fmt.Fprintf(os.Stdout, "无法重置密码：%v\n", err)
-		fmt.Fprintln(os.Stdout, "提示: 面板尚未安装（无任何用户）时请先完成安装向导")
+		_, _ = fmt.Fprintf(os.Stdout, "无法重置密码：%v\n", err)
+		_, _ = fmt.Fprintln(os.Stdout, "提示: 面板尚未安装（无任何用户）时请先完成安装向导")
 		return 0
 	}
 
@@ -169,28 +169,28 @@ func runPassword(cfg *config.Config, opts passwordOptions) int {
 	if password == "" {
 		password, err = generateRandomPassword()
 		if err != nil {
-			fmt.Fprintf(os.Stdout, "生成随机密码失败：%v\n", err)
+			_, _ = fmt.Fprintf(os.Stdout, "生成随机密码失败：%v\n", err)
 			return 0
 		}
 	}
 	// 与安装向导同一套强度规则，避免重置出一个连面板自己都不接受的密码
 	if err = setupsvc.New(repo).ValidatePassword(password); err != nil {
-		fmt.Fprintf(os.Stdout, "新密码不满足要求：%v\n", err)
-		fmt.Fprintln(os.Stdout, "要求: 8-64 位，至少包含字母、数字、符号中的两类")
+		_, _ = fmt.Fprintf(os.Stdout, "新密码不满足要求：%v\n", err)
+		_, _ = fmt.Fprintln(os.Stdout, "要求: 8-64 位，至少包含字母、数字、符号中的两类")
 		return 0
 	}
 	if err = repo.UpdatePassword(target, password); err != nil {
-		fmt.Fprintf(os.Stdout, "重置密码失败：%v\n", err)
+		_, _ = fmt.Fprintf(os.Stdout, "重置密码失败：%v\n", err)
 		return 0
 	}
 
-	fmt.Fprintln(os.Stdout, "后台密码已重置，请使用以下账号重新登录：")
-	fmt.Fprintf(os.Stdout, "用户名: %s\n", target.Username)
-	fmt.Fprintf(os.Stdout, "新密码: %s\n", password)
+	_, _ = fmt.Fprintln(os.Stdout, "后台密码已重置，请使用以下账号重新登录：")
+	_, _ = fmt.Fprintf(os.Stdout, "用户名: %s\n", target.Username)
+	_, _ = fmt.Fprintf(os.Stdout, "新密码: %s\n", password)
 	if target.Disabled == `Y` {
-		fmt.Fprintf(os.Stdout, "注意: 该账号当前处于禁用状态，请先在数据库中恢复或由其他管理员启用\n")
+		_, _ = fmt.Fprintf(os.Stdout, "注意: 该账号当前处于禁用状态，请先在数据库中恢复或由其他管理员启用\n")
 	}
-	fmt.Fprintln(os.Stdout, "提示: 请妥善保管新密码；登录地址与安全入口保持不变")
+	_, _ = fmt.Fprintln(os.Stdout, "提示: 请妥善保管新密码；登录地址与安全入口保持不变")
 	return 0
 }
 

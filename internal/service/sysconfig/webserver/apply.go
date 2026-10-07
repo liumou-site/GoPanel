@@ -72,7 +72,7 @@ func ApplyAll(targetKey string) (*proxyserverdata.ConfigApplyAllResult, error) {
 		return nil, err
 	}
 	result := &proxyserverdata.ConfigApplyAllResult{Target: target.TargetKey(), ConfDir: target.ConfDir}
-	if err := os.MkdirAll(target.ConfDir, 0o755); err != nil {
+	if err := os.MkdirAll(target.ConfDir, 0o750); err != nil {
 		return nil, fmt.Errorf(`创建配置目录失败: %w`, err)
 	}
 	for _, proxy := range proxies {
@@ -190,20 +190,20 @@ func writeSiteFiles(target *Target, files []configsync.SiteFile) error {
 	restore := func() {
 		for _, b := range backups {
 			if b.had {
-				_ = os.WriteFile(b.path, b.data, 0o644)
+				_ = os.WriteFile(b.path, b.data, 0o600)
 			} else {
 				_ = os.Remove(b.path)
 			}
 		}
 	}
 	for _, file := range files {
-		if err := os.MkdirAll(filepath.Dir(file.Path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(file.Path), 0o750); err != nil {
 			restore()
 			return fmt.Errorf(`创建配置目录失败: %w`, err)
 		}
 		data, had := readIfExists(file.Path)
 		backups = append(backups, backup{path: file.Path, data: data, had: had})
-		if err := os.WriteFile(file.Path, []byte(file.Content), 0o644); err != nil {
+		if err := os.WriteFile(file.Path, []byte(file.Content), 0o600); err != nil {
 			restore()
 			return fmt.Errorf(`写出配置文件失败: %w`, err)
 		}

@@ -8,6 +8,8 @@ package task
 import (
 	"strings"
 	"time"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Task 后台任务实体（任务中心）
@@ -99,5 +101,5 @@ func NormalizeLogs(s string) string {
 
 // CreatedAtText 创建时间文本（预留格式化能力）
 func (m *Task) CreatedAtText() string {
-	return time.Unix(int64(m.Created), 0).Format(`2006-01-02 15:04:05`)
+	return time.Unix(util.ToInt64(m.Created), 0).Format(`2006-01-02 15:04:05`)
 }

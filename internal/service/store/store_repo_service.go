@@ -13,6 +13,8 @@ import (
 	storereporepo "cnb.cool/liumou.site/GoPanel/internal/repository/storerepo"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // StoreService 应用商店业务逻辑（仓库源管理 + 内容同步 + 应用安装）
@@ -49,7 +51,7 @@ func (s *StoreService) fillRepoAppCounts(views []*storedata.RepoView) {
 		return
 	}
 	for _, v := range views {
-		v.AppCount = uint(counts[v.Key])
+		v.AppCount = util.ToUint(counts[v.Key])
 	}
 }
 
@@ -226,7 +228,7 @@ func (s *StoreService) syncRepoQuietly(repo *storedata.Repo) {
 
 // LastSyncTime 返回最近一次同步的 Unix 秒（供概览展示缺省值）
 func (s *StoreService) LastSyncTime() uint {
-	return uint(time.Now().Unix())
+	return util.ToUint(time.Now().Unix())
 }
 
 // recordSyncError 记录仓库同步失败原因（不阻断其它仓库）

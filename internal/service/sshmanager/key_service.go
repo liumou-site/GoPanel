@@ -69,7 +69,7 @@ func (s *Service) lookupHostUser(name string) (home string, uid, gid int, ok boo
 	if err != nil {
 		return ``, -1, -1, false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		fields := strings.Split(scanner.Text(), `:`)

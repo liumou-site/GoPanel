@@ -49,7 +49,7 @@ func (b *fwdNftables) Ensured() bool {
 
 // Ensure 幂等创建表与缺失的基础链。
 func (b *fwdNftables) Ensure() error {
-	b.runner.Run(`nft`, `create`, `table`, fwdNftFamily, fwdNftTable) // 已存在忽略
+	_, _ = b.runner.Run(`nft`, `create`, `table`, fwdNftFamily, fwdNftTable) // 已存在忽略
 	decls := map[string]string{
 		fwdNftPre:  `{ type nat hook prerouting priority -100 ; }`,
 		fwdNftOut:  `{ type nat hook output priority -100 ; }`,

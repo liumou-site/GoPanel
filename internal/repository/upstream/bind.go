@@ -8,6 +8,8 @@ import (
 	"gorm.io/gorm"
 
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // NodeBindRepo 上游与后端节点的绑定关系数据访问。
@@ -76,7 +78,7 @@ func (r *NodeBindRepo) TxReplace(tx *gorm.DB, upstreamUuid string, binds []upstr
 		bind.Id = 0
 		bind.UpstreamUuid = upstreamUuid
 		bind.ApplyDefaults()
-		bind.Created = uint(time.Now().Unix())
+		bind.Created = util.ToUint(time.Now().Unix())
 		if err := tx.Create(&bind).Error; err != nil {
 			return err
 		}

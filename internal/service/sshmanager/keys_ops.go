@@ -94,26 +94,26 @@ func (k *keysFile) Save(uid, gid int) error {
 		return fmt.Errorf(`%w: %v`, ErrPermission, err)
 	}
 	if _, err := f.WriteString(k.render()); err != nil {
-		f.Close()
-		os.Remove(tmp)
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`写入 %s 失败: %w`, k.Path, err)
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`关闭 %s 失败: %w`, k.Path, err)
 	}
 	if err := os.Chmod(tmp, keyFileMode); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`设置 %s 权限失败: %w`, k.Path, err)
 	}
 	if uid >= 0 || gid >= 0 {
 		if err := os.Chown(tmp, uid, gid); err != nil {
-			os.Remove(tmp)
+			_ = os.Remove(tmp)
 			return fmt.Errorf(`设置 %s 属主失败: %w`, k.Path, err)
 		}
 	}
 	if err := os.Rename(tmp, k.Path); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return fmt.Errorf(`替换 %s 失败: %w`, k.Path, err)
 	}
 	k.exists = true

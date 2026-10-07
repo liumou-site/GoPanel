@@ -157,7 +157,7 @@ func (b *BackupService) backupMongo(item *database.Database, dbName, fileBase st
 	if err != nil {
 		return ``, err
 	}
-	defer os.Remove(cfgFile)
+	defer func() { _ = os.Remove(cfgFile) }()
 	args = append(args, `--config`, cfgFile)
 	out, err := exec.Command(`mongodump`, args[1:]...).Output()
 	if err != nil {

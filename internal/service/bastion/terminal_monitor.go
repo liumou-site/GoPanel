@@ -27,7 +27,7 @@ func ServeSessionMonitor(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return nil // Upgrade 已自行写入 HTTP 错误响应
 	}
-	defer ws.Close()
+	defer func() { _ = ws.Close() }()
 
 	key, err := newSessionID()
 	if err != nil {

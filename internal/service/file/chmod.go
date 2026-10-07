@@ -56,6 +56,7 @@ func applyMode(path string, mode os.FileMode, recursive bool) error {
 		if childInfo.Mode()&os.ModeSymlink != 0 {
 			return nil // 不跟随符号链接，避免改到链接目标
 		}
+		// #nosec G122 -- 上一行已显式跳过符号链接条目，不跟随到目标目录之外
 		return os.Chmod(child, mode)
 	})
 }

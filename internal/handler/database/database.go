@@ -68,7 +68,7 @@ func (h *Handler) Options(c *gin.Context) {
 			zap.String(`type`, c.Query("type")),
 			zap.String(`request_id`, requestid.FromContext(c)),
 			zap.Error(err))
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询实例选项失败")
 		return
 	}
@@ -106,7 +106,7 @@ func (h *Handler) Index(c *gin.Context) {
 			zap.Int(`size`, query.Size),
 			zap.String(`request_id`, requestid.FromContext(c)),
 			zap.Error(err))
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询数据库实例失败")
 		return
 	}

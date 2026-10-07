@@ -11,6 +11,8 @@ import (
 	"gorm.io/gorm"
 
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // TxCreate 在同一事务内创建上游并写入节点绑定列表。
@@ -32,7 +34,7 @@ func (r *UpstreamRepo) TxUpdate(uuid string, m *upstreamdata.Upstream, binds []u
 		}
 		m.Id = old.Id
 		m.Uuid = uuid
-		m.Updated = uint(time.Now().Unix())
+		m.Updated = util.ToUint(time.Now().Unix())
 		if err := tx.Save(m).Error; err != nil {
 			return err
 		}
@@ -59,6 +61,6 @@ func (r *UpstreamRepo) TxDelete(uuid string) (int64, error) {
 // txCreate 事务内创建上游并回填主键。
 func txCreate(tx *gorm.DB, m *upstreamdata.Upstream) error {
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return tx.Create(m).Error
 }

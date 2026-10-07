@@ -209,7 +209,7 @@ func httpGetBytes(target string) ([]byte, time.Time, error) {
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf(`请求 %s 失败: %w`, target, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, time.Time{}, fmt.Errorf(`请求 %s 返回 HTTP %d`, target, resp.StatusCode)
 	}

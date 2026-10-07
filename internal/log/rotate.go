@@ -33,7 +33,7 @@ func NewRotatingFileWriter(path string, maxSize int64) (*RotatingFileWriter, err
 		maxSize = defaultRotateMaxSize
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
 	w := &RotatingFileWriter{path: path, maxSize: maxSize}
@@ -44,7 +44,7 @@ func NewRotatingFileWriter(path string, maxSize int64) (*RotatingFileWriter, err
 }
 
 func (w *RotatingFileWriter) open() error {
-	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}

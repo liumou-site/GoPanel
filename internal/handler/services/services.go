@@ -145,7 +145,7 @@ func (h *Handler) Config(c *gin.Context) {
 	path := c.Query(`path`)
 	out, err := servicemgr.Svc.ReadConfigFile(name, path, c.Query(`container`))
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		switch {
 		case errors.Is(err, servicemgr.ErrNotFound):
 			response.NotFound(c, serviceError(err))
@@ -173,7 +173,7 @@ func (h *Handler) Action(c *gin.Context) {
 	name := c.Param(`name`)
 	action := c.Param(`action`)
 	if err := servicemgr.Svc.Action(name, action); err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		switch {
 		case errors.Is(err, servicemgr.ErrInvalidInput):
 			response.BadRequest(c, serviceError(err))

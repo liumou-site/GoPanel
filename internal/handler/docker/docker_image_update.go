@@ -23,7 +23,7 @@ func (h *Handler) ImageUpdateCheck(c *gin.Context) {
 	}
 	rows, err := h.svc.CheckImagesUpdate(ids)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "镜像更新检测失败")
 		return
 	}

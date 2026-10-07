@@ -14,6 +14,8 @@ package service
 import (
 	"strings"
 	"time"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // storeUpdatedLayouts 支持的 updated 写法（按顺序尝试解析）
@@ -33,7 +35,7 @@ func parseStoreUpdated(value string) uint {
 	}
 	for _, layout := range storeUpdatedLayouts {
 		if parsed, err := time.ParseInLocation(layout, text, time.Local); err == nil {
-			return uint(parsed.Unix())
+			return util.ToUint(parsed.Unix())
 		}
 	}
 	return 0
@@ -50,7 +52,7 @@ func resolveStoreUpdatedAt(spec *StoreAppSpec, fileTime, indexTime, now time.Tim
 	if ts := unixOrZero(indexTime); ts > 0 {
 		return ts
 	}
-	return uint(now.Unix())
+	return util.ToUint(now.Unix())
 }
 
 // unixOrZero 零值时间返回 0，避免把零时间当成 1970 年写库
@@ -58,5 +60,5 @@ func unixOrZero(t time.Time) uint {
 	if t.IsZero() {
 		return 0
 	}
-	return uint(t.Unix())
+	return util.ToUint(t.Unix())
 }

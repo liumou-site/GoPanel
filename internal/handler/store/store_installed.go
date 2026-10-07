@@ -32,7 +32,7 @@ func (h *Handler) Installed(c *gin.Context) {
 	req.Normalize()
 	rows, total, err := h.svc.ListInstalled(req)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询已安装应用失败")
 		return
 	}

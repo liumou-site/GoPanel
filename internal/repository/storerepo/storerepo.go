@@ -15,6 +15,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 商店仓库源数据访问。
@@ -30,7 +32,7 @@ func (r *Repo) Create(m *storedata.Repo) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 
@@ -40,7 +42,7 @@ func (r *Repo) Update(m *storedata.Repo) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 
@@ -51,9 +53,9 @@ func (r *Repo) UpdateSyncState(id uint, count int, syncErr string) error {
 		return err
 	}
 	updates := map[string]interface{}{
-		`last_sync_at`:    uint(time.Now().Unix()),
+		`last_sync_at`:    util.ToUint(time.Now().Unix()),
 		`last_sync_error`: syncErr,
-		`updated`:         uint(time.Now().Unix()),
+		`updated`:         util.ToUint(time.Now().Unix()),
 	}
 	if syncErr == `` {
 		updates[`app_count`] = count

@@ -55,7 +55,7 @@ var (
 	terminalTicketUpgrader = websocket.Upgrader{
 		ReadBufferSize:  4096,
 		WriteBufferSize: 4096,
-		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // 票据一次性且 60s 过期
+		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
 	}
 )
 
@@ -122,22 +122,9 @@ func (s *Service) ServeDockerTerminal(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	rows, cols := terminalSizeFromQuery(r)
-	execID, err := cli.ExecCreate(ctx, containerID, client.ExecCreateOptions{
-		AttachStdin: true, AttachStdout: true, AttachStderr: true,
-		TTY:         true,
-		ConsoleSize: client.ConsoleSize{Height: rows, Width: cols},
-		Env:         []string{`TERM=xterm-256color`},
-		Cmd:         []string{`sh`},
-	})
+	execID, attach, err := startContainerExec(ctx, cli, containerID, client.ConsoleSize{Height: rows, Width: cols})
 	if err != nil {
-		return errors.New(`创建容器终端失败: ` + err.Error())
-	}
-	attach, err := cli.ExecAttach(ctx, execID.ID, client.ExecAttachOptions{
-		TTY:         true,
-		ConsoleSize: client.ConsoleSize{Height: rows, Width: cols},
-	})
-	if err != nil {
-		return errors.New(`连接容器终端失败: ` + err.Error())
+		return err
 	}
 	defer attach.Close()
 
@@ -145,68 +132,11 @@ func (s *Service) ServeDockerTerminal(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return nil // Upgrade 已自行写入 HTTP 错误响应
 	}
-	defer ws.Close()
+	defer func() { _ = ws.Close() }()
 
-	// exec stdout -> WS（二进制帧）
-	execClosed := make(chan error, 2)
-	go func() {
-		buf := make([]byte, 8192)
-		for {
-			n, readErr := attach.Reader.Read(buf)
-			if n > 0 {
-				_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
-				if werr := ws.WriteMessage(websocket.BinaryMessage, buf[:n]); werr != nil {
-					execClosed <- werr
-					return
-				}
-			}
-			if readErr != nil {
-				execClosed <- readErr
-				return
-			}
-		}
-	}()
-
-	// WS -> exec stdin；文本帧为 resize 控制消息，二进制帧为键盘输入
-	wsDone := make(chan struct{})
-	go func() {
-		defer close(wsDone)
-		ws.SetReadLimit(wsMaxMessage)
-		_ = ws.SetReadDeadline(time.Now().Add(wsPongWait))
-		ws.SetPongHandler(func(string) error {
-			return ws.SetReadDeadline(time.Now().Add(wsPongWait))
-		})
-		for {
-			msgType, data, err := ws.ReadMessage()
-			if err != nil {
-				return
-			}
-			if msgType == websocket.TextMessage {
-				var rm resizeMessage
-				if json.Unmarshal(data, &rm) == nil && rm.Type == `resize` &&
-					rm.Cols > 0 && rm.Cols <= 500 && rm.Rows > 0 && rm.Rows <= 500 {
-					_, _ = cli.ExecResize(ctx, execID.ID, client.ExecResizeOptions{
-						Height: uint(rm.Rows), Width: uint(rm.Cols),
-					})
-					continue
-				}
-			}
-			if _, err := attach.Conn.Write(data); err != nil {
-				return
-			}
-		}
-	}()
-	// 保活 ping
-	go func() {
-		ticker := time.NewTicker(wsPingPeriod)
-		defer ticker.Stop()
-		for range ticker.C {
-			_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
-			if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
-				return
-			}
-		}
-	}()
+	execClosed := pumpExecToWS(ws, attach)
+	wsDone := pumpWSToExec(ctx, terminalBridge{ws: ws, attach: attach, cli: cli, execID: execID.ID})
+	go keepAlivePing(ws)
 
 	select {
 	case <-wsDone:
@@ -226,4 +156,107 @@ func terminalSizeFromQuery(r *http.Request) (rows, cols uint) {
 		cols = uint(v)
 	}
 	return rows, cols
+}
+
+// startContainerExec 在容器内创建并 attach 一个 TTY shell。
+func startContainerExec(
+	ctx context.Context, cli *client.Client, containerID string, size client.ConsoleSize,
+) (client.ExecCreateResult, client.ExecAttachResult, error) {
+	var emptyCreate client.ExecCreateResult
+	var emptyAttach client.ExecAttachResult
+	execID, err := cli.ExecCreate(ctx, containerID, client.ExecCreateOptions{
+		AttachStdin: true, AttachStdout: true, AttachStderr: true,
+		TTY:         true,
+		ConsoleSize: size,
+		Env:         []string{`TERM=xterm-256color`},
+		Cmd:         []string{`sh`},
+	})
+	if err != nil {
+		return emptyCreate, emptyAttach, errors.New(`创建容器终端失败: ` + err.Error())
+	}
+	attach, err := cli.ExecAttach(ctx, execID.ID, client.ExecAttachOptions{
+		TTY:         true,
+		ConsoleSize: size,
+	})
+	if err != nil {
+		return emptyCreate, emptyAttach, errors.New(`连接容器终端失败: ` + err.Error())
+	}
+	return execID, attach, nil
+}
+
+// pumpExecToWS exec stdout -> WS（二进制帧）。
+func pumpExecToWS(ws *websocket.Conn, attach client.ExecAttachResult) chan error {
+	execClosed := make(chan error, 2)
+	go func() {
+		buf := make([]byte, 8192)
+		for {
+			n, readErr := attach.Reader.Read(buf)
+			if n > 0 {
+				_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
+				if werr := ws.WriteMessage(websocket.BinaryMessage, buf[:n]); werr != nil {
+					execClosed <- werr
+					return
+				}
+			}
+			if readErr != nil {
+				execClosed <- readErr
+				return
+			}
+		}
+	}()
+	return execClosed
+}
+
+// terminalBridge 容器终端双向泵所需的连接上下文。
+type terminalBridge struct {
+	ws     *websocket.Conn
+	attach client.ExecAttachResult
+	cli    *client.Client
+	execID string
+}
+
+// pumpWSToExec WS -> exec stdin；文本帧为 resize 控制消息，二进制帧为键盘输入。
+func pumpWSToExec(ctx context.Context, b terminalBridge) chan struct{} {
+	ws, attach := b.ws, b.attach
+	wsDone := make(chan struct{})
+	go func() {
+		defer close(wsDone)
+		ws.SetReadLimit(wsMaxMessage)
+		_ = ws.SetReadDeadline(time.Now().Add(wsPongWait))
+		ws.SetPongHandler(func(string) error {
+			return ws.SetReadDeadline(time.Now().Add(wsPongWait))
+		})
+		for {
+			msgType, data, err := ws.ReadMessage()
+			if err != nil {
+				return
+			}
+			if msgType == websocket.TextMessage {
+				var rm resizeMessage
+				if json.Unmarshal(data, &rm) == nil && rm.Type == `resize` &&
+					rm.Cols > 0 && rm.Cols <= 500 && rm.Rows > 0 && rm.Rows <= 500 {
+					_, _ = b.cli.ExecResize(ctx, b.execID, client.ExecResizeOptions{
+						Height: uint(rm.Rows), Width: uint(rm.Cols),
+					})
+					continue
+				}
+			}
+			if _, err := attach.Conn.Write(data); err != nil {
+				return
+			}
+		}
+	}()
+	return wsDone
+}
+
+// keepAlivePing 周期性发送 WS ping 保活。
+func keepAlivePing(ws *websocket.Conn) {
+	ticker := time.NewTicker(wsPingPeriod)
+	defer ticker.Stop()
+	for range ticker.C {
+		_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
+		if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
+			return
+		}
+	}
 }

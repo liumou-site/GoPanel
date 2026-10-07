@@ -41,55 +41,10 @@ func injectStoreVolumes(composeText string, mounts []StoreMount) (string, error)
 	}
 	// 第一遍：改写已有服务中匹配容器路径的卷条目
 	for _, raw := range services {
-		svc, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		vols, ok := svc[`volumes`].([]any)
-		if !ok {
-			continue
-		}
-		for i, entry := range vols {
-			switch vol := entry.(type) {
-			case string:
-				if _, container, flags, found := storeShortVolume(vol); found {
-					if base, hit := byContainer[container]; hit {
-						vols[i] = storeVolumeEntry(base.Host, container, storeVolumeFlags(flags, base.ReadOnly))
-					}
-				}
-			case map[string]any:
-				container, _ := vol[`target`].(string)
-				if base, hit := byContainer[strings.TrimSpace(container)]; hit {
-					vol[`type`] = `bind`
-					vol[`source`] = base.Host
-					if base.ReadOnly {
-						vol[`read_only`] = true
-					}
-				}
-			}
-		}
+		rewriteServiceVolumes(raw, byContainer)
 	}
 	// 收集全部服务已挂载的容器路径（去重）
-	existing := make(map[string]struct{})
-	for _, raw := range services {
-		svc, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		vols, _ := svc[`volumes`].([]any)
-		for _, entry := range vols {
-			switch vol := entry.(type) {
-			case string:
-				if _, container, _, found := storeShortVolume(vol); found {
-					existing[container] = struct{}{}
-				}
-			case map[string]any:
-				if container, ok := vol[`target`].(string); ok {
-					existing[strings.TrimSpace(container)] = struct{}{}
-				}
-			}
-		}
-	}
+	existing := collectMountedTargets(services)
 	// 第二遍：用户新增挂载（容器路径尚未出现）追加到第一个服务的 volumes
 	names := make([]string, 0, len(services))
 	for name := range services {
@@ -100,23 +55,7 @@ func injectStoreVolumes(composeText string, mounts []StoreMount) (string, error)
 	if !ok {
 		return composeText, nil
 	}
-	vols, _ := first[`volumes`].([]any)
-	added := false
-	for _, m := range mounts {
-		container, host := strings.TrimSpace(m.Container), strings.TrimSpace(m.Host)
-		if container == `` || host == `` {
-			continue
-		}
-		if _, exists := existing[container]; exists {
-			continue
-		}
-		vols = append(vols, storeVolumeEntry(host, container, storeVolumeFlags(``, m.ReadOnly)))
-		existing[container] = struct{}{}
-		added = true
-	}
-	if added {
-		first[`volumes`] = vols
-	}
+	appendMissingVolumes(first, mounts, existing)
 	out, err := yaml.Marshal(doc)
 	if err != nil {
 		return ``, err
@@ -183,4 +122,82 @@ func storeVolumeEntry(host, container, flags string) any {
 		return host + `:` + container + `:` + flags
 	}
 	return host + `:` + container
+}
+
+// rewriteServiceVolumes 改写单个服务中匹配容器路径的卷条目（短语法改 host，
+// 长语法改 source / read_only）。
+func rewriteServiceVolumes(raw any, byContainer map[string]StoreMount) {
+	svc, ok := raw.(map[string]any)
+	if !ok {
+		return
+	}
+	vols, ok := svc[`volumes`].([]any)
+	if !ok {
+		return
+	}
+	for i, entry := range vols {
+		switch vol := entry.(type) {
+		case string:
+			if _, container, flags, found := storeShortVolume(vol); found {
+				if base, hit := byContainer[container]; hit {
+					vols[i] = storeVolumeEntry(base.Host, container, storeVolumeFlags(flags, base.ReadOnly))
+				}
+			}
+		case map[string]any:
+			container, _ := vol[`target`].(string)
+			if base, hit := byContainer[strings.TrimSpace(container)]; hit {
+				vol[`type`] = `bind`
+				vol[`source`] = base.Host
+				if base.ReadOnly {
+					vol[`read_only`] = true
+				}
+			}
+		}
+	}
+}
+
+// collectMountedTargets 收集全部服务已挂载的容器路径（去重）。
+func collectMountedTargets(services map[string]any) map[string]struct{} {
+	existing := make(map[string]struct{})
+	for _, raw := range services {
+		svc, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		vols, _ := svc[`volumes`].([]any)
+		for _, entry := range vols {
+			switch vol := entry.(type) {
+			case string:
+				if _, container, _, found := storeShortVolume(vol); found {
+					existing[container] = struct{}{}
+				}
+			case map[string]any:
+				if container, ok := vol[`target`].(string); ok {
+					existing[strings.TrimSpace(container)] = struct{}{}
+				}
+			}
+		}
+	}
+	return existing
+}
+
+// appendMissingVolumes 把用户新增挂载（容器路径尚未出现）追加到第一个服务的 volumes。
+func appendMissingVolumes(first map[string]any, mounts []StoreMount, existing map[string]struct{}) {
+	vols, _ := first[`volumes`].([]any)
+	added := false
+	for _, m := range mounts {
+		container, host := strings.TrimSpace(m.Container), strings.TrimSpace(m.Host)
+		if container == `` || host == `` {
+			continue
+		}
+		if _, exists := existing[container]; exists {
+			continue
+		}
+		vols = append(vols, storeVolumeEntry(host, container, storeVolumeFlags(``, m.ReadOnly)))
+		existing[container] = struct{}{}
+		added = true
+	}
+	if added {
+		first[`volumes`] = vols
+	}
 }

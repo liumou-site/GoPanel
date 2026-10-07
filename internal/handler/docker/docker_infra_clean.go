@@ -25,7 +25,7 @@ func (h *Handler) InfraClean(c *gin.Context) {
 	}
 	rows, err := h.svc.ListCleanInfra(kind)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询可清理资源失败")
 		return
 	}
@@ -64,7 +64,7 @@ func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 	}
 	res, err := h.svc.CleanInfra(p.Kind, p.IDs)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "清理失败")
 		return
 	}

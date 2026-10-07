@@ -89,19 +89,19 @@ func copyEntry(dir string, header *tar.Header, reader io.Reader) (string, error)
 	written, copyErr := io.Copy(tmp, io.LimitReader(reader, maxUnpackSize+1))
 	closeErr := tmp.Close()
 	if copyErr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`解包失败: %w`, copyErr)
 	}
 	if closeErr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`写入解包文件失败: %w`, closeErr)
 	}
 	if written > maxUnpackSize {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`升级包内的 %s 体积超出上限，已拒绝`, filepath.Base(header.Name))
 	}
 	if err := verifyDownloaded(tmpPath, written); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return ``, fmt.Errorf(`升级包内的 %s 不是有效的 Linux 可执行文件: %w`, filepath.Base(header.Name), err)
 	}
 	return tmpPath, nil

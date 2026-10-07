@@ -36,7 +36,7 @@ type exportResult struct {
 func (s *ConfigSyncService) ExportToLocal() (*configsyncdata.Result, error) {
 	result := &configsyncdata.Result{}
 	dir := configpath.LocalConfigDir()
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
 	result.Targets = append(result.Targets, dir)
@@ -82,14 +82,14 @@ func (s *ConfigSyncService) exportProxy(dir string, proxy *proxydata.ReverseProx
 		}
 		if referenceContent(string(existing)) == referenceContent(content) {
 			// 忽略 status 指纹行后内容一致：仅状态变更，刷新文件保持与库一致
-			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				return &exportResult{FileName: fileName, Status: `error`, Error: err.Error()}
 			}
 			return &exportResult{FileName: fileName, Status: `created`, Content: content}
 		}
 		return &exportResult{FileName: fileName, Status: `skipped`}
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		logger.Error(`写出配置文件失败`, zap.String(`file`, fileName), zap.Error(err))
 		return &exportResult{FileName: fileName, Status: `error`, Error: err.Error()}
 	}

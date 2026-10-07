@@ -28,21 +28,21 @@ func MigrateCaddyEmbedded(target *Target, newMain string, fragments map[string]s
 		return 0, fmt.Errorf(`读取主 Caddyfile 失败: %w`, err)
 	}
 	restore := func() {
-		_ = os.WriteFile(mainFile, backup, 0o644)
+		_ = os.WriteFile(mainFile, backup, 0o600)
 		for name := range fragments {
 			_ = os.Remove(filepath.Join(target.ConfDir, name))
 		}
 	}
-	if err := os.MkdirAll(target.ConfDir, 0o755); err != nil {
+	if err := os.MkdirAll(target.ConfDir, 0o750); err != nil {
 		return 0, fmt.Errorf(`创建配置目录失败: %w`, err)
 	}
 	for name, content := range fragments {
-		if err := os.WriteFile(filepath.Join(target.ConfDir, name), []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(target.ConfDir, name), []byte(content), 0o600); err != nil {
 			restore()
 			return 0, fmt.Errorf(`写出站点片段 %s 失败: %w`, name, err)
 		}
 	}
-	if err := os.WriteFile(mainFile, []byte(newMain), 0o644); err != nil {
+	if err := os.WriteFile(mainFile, []byte(newMain), 0o600); err != nil {
 		restore()
 		return 0, fmt.Errorf(`写回主 Caddyfile 失败: %w`, err)
 	}
@@ -59,7 +59,7 @@ func MigrateCaddyEmbedded(target *Target, newMain string, fragments map[string]s
 		return 0, err
 	}
 	// 全部成功后落备份（迁移前原文），供人工比对 / 回退
-	_ = os.WriteFile(mainFile+caddyBackupSuffix, backup, 0o644)
+	_ = os.WriteFile(mainFile+caddyBackupSuffix, backup, 0o600)
 	return len(fragments), nil
 }
 

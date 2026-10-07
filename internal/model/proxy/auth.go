@@ -13,7 +13,9 @@ import (
 // SiteAuthUser 授权访问用户。
 type SiteAuthUser struct {
 	Username string `json:"username"` // 用户名
-	Password string `json:"password"` // 密码（落库前已加密；内存中临时持有明文用于哈希）
+	// 密码（落库前已加密；内存中临时持有明文用于哈希）
+	// #nosec G117 -- 命中 secret 关键字属误报：序列化前调用方已加密（见 EncodeAuthUsers）
+	Password string `json:"password"`
 }
 
 // ParseAuthUsers 解析 auth_users JSON（容错：空串/损坏数据返回空列表）
@@ -34,6 +36,7 @@ func EncodeAuthUsers(users []SiteAuthUser) (string, error) {
 	if len(users) == 0 {
 		return ``, nil
 	}
+	// #nosec G117 -- users 内的密码由调用方先加密（见函数注释），此处不落明文
 	data, err := json.Marshal(users)
 	if err != nil {
 		return ``, err

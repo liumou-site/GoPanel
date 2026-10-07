@@ -8,6 +8,8 @@
 // 会话记录只保存「谁、何时、连了哪台机、用了哪个账号」，不保存任何凭据。
 package bastion
 
+import "cnb.cool/liumou.site/GoPanel/internal/util"
+
 // 会话状态取值
 const (
 	// SessionStatusOnline 会话进行中
@@ -64,7 +66,7 @@ func (m *Session) Duration() int64 {
 	if m.StartAt == 0 || m.EndAt < m.StartAt {
 		return 0
 	}
-	return int64(m.EndAt - m.StartAt)
+	return util.ToInt64(m.EndAt - m.StartAt)
 }
 
 // IsOnline 会话是否仍在进行中

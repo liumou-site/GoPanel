@@ -33,13 +33,13 @@ type daemonRestartRequest struct {
 func (h *Handler) DaemonRestart(c *gin.Context) {
 	var req daemonRestartRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
 	elapsed, err := h.svc.RestartDaemon(req.Confirm)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		if errors.Is(err, dockersvc.ErrRestartConfirm) {
 			response.BadRequest(c, `请输入「确认重启」以确认操作`)
 			return

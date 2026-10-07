@@ -29,6 +29,8 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/certprovider"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // dnsAccountResolver DNS 账号凭据解析（由 service 包注入，避免包循环依赖）
@@ -268,15 +270,15 @@ func applyProviderResult(m *certificatedata.Certificate, result *certprovider.Is
 func applyLeafMeta(m *certificatedata.Certificate, chainPEM string, fallbackNotAfter int64) {
 	leaf, err := parseCertificate([]byte(chainPEM))
 	if err != nil {
-		m.NotAfter = uint(fallbackNotAfter)
-		m.LastRenewed = uint(time.Now().Unix())
+		m.NotAfter = util.ToUint(fallbackNotAfter)
+		m.LastRenewed = util.ToUint(time.Now().Unix())
 		m.LastError = ``
 		return
 	}
 	m.Fingerprint = Fingerprint(leaf)
-	m.NotBefore = uint(leaf.NotBefore.Unix())
-	m.NotAfter = uint(leaf.NotAfter.Unix())
-	m.LastRenewed = uint(time.Now().Unix())
+	m.NotBefore = util.ToUint(leaf.NotBefore.Unix())
+	m.NotAfter = util.ToUint(leaf.NotAfter.Unix())
+	m.LastRenewed = util.ToUint(time.Now().Unix())
 	m.LastError = ``
 }
 
@@ -287,8 +289,8 @@ func applyACMEResult(m *certificatedata.Certificate, result *acme.IssueResult) {
 	m.Issuer = result.Issuer
 	m.Serial = result.Serial
 	m.Fingerprint = Fingerprint(result.Certificate)
-	m.NotBefore = uint(result.NotBefore.Unix())
-	m.NotAfter = uint(result.NotAfter.Unix())
-	m.LastRenewed = uint(time.Now().Unix())
+	m.NotBefore = util.ToUint(result.NotBefore.Unix())
+	m.NotAfter = util.ToUint(result.NotAfter.Unix())
+	m.LastRenewed = util.ToUint(time.Now().Unix())
 	m.LastError = ``
 }

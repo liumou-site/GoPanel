@@ -149,6 +149,7 @@ func runStreamed(ctx context.Context, r taskLogger, argv ...string) error {
 		return fmt.Errorf(`命令为空`)
 	}
 	r.Logf(`▶ 执行：%s`, strings.Join(argv, ` `))
+	// #nosec G204 -- argv 来自本包内置的服务管理命令构造（非用户输入）
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	pr, pw, err := os.Pipe()
 	if err != nil {

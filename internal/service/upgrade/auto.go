@@ -177,10 +177,10 @@ func (s *Service) saveNotifiedState(state notifiedState) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(configDirFn(), 0o755); err != nil {
+	if err := os.MkdirAll(configDirFn(), 0o750); err != nil {
 		return err
 	}
-	return os.WriteFile(notifiedStatePath(), raw, 0o644)
+	return os.WriteFile(notifiedStatePath(), raw, 0o600)
 }
 
 // LastCheck 最近一次自动检查的结果（尚未执行过返回 nil）

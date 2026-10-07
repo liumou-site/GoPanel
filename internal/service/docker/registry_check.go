@@ -28,7 +28,7 @@ func (s *Service) CheckRegistry(id uint) (*RegistryItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	message := ``
+	var message string
 	if m.Auth {
 		password, derr := secret.Decrypt(m.Password, secret.ContextRegistryCredential)
 		switch {
@@ -57,7 +57,7 @@ func (s *Service) registryLogin(m *registrydata.Registry, password string) strin
 	if err != nil {
 		return `连接 Docker 引擎失败: ` + err.Error()
 	}
-	defer cli.Close()
+	defer func() { _ = cli.Close() }()
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
 	if _, err := cli.RegistryLogin(ctx, client.RegistryLoginOptions{
@@ -77,7 +77,7 @@ func registryPing(m *registrydata.Registry) string {
 	if err != nil {
 		return fmt.Sprintf(`探测失败（%s）: %v`, m.URL, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	// 2xx = 匿名可访问；401 = 端点可达但要求认证（匿名拉取可能受限）
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode/100 == 2 {
 		return ``

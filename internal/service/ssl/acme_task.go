@@ -21,6 +21,8 @@ import (
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 
 	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // acmeTaskContext 单次签发/续期任务在步骤间共享的数据（闭包持有，步骤串行无竞态）
@@ -36,7 +38,7 @@ func notAfterText(m *certificatedata.Certificate) string {
 	if m == nil || m.NotAfter == 0 {
 		return `未知`
 	}
-	return time.Unix(int64(m.NotAfter), 0).Format(`2006-01-02`)
+	return time.Unix(util.ToInt64(m.NotAfter), 0).Format(`2006-01-02`)
 }
 
 // IssueACMETask 创建 ACME 签发任务并立即返回任务 ID。

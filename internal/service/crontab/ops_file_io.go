@@ -44,7 +44,7 @@ func writeCrontab(path string, lines []string) error {
 	if err := os.WriteFile(tmp, []byte(content), spoolFileMode); err != nil {
 		return fmt.Errorf(`写入 %s 失败: %w`, path, err)
 	}
-	defer os.Remove(tmp)
+	defer func() { _ = os.Remove(tmp) }()
 	mode := systemFileMode
 	if spoolUserOf(path) != `` {
 		mode = spoolFileMode

@@ -52,7 +52,7 @@ func DBInitLogger() *zap.Logger {
 		return dbInitLogger
 	}
 	p := dbInitLogPath()
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		fmt.Fprintln(os.Stderr, `logger: 创建日志目录 `+filepath.Dir(p)+` 失败（`+err.Error()+`），数据库初始化日志仅终端输出`)
 		return nil
 	}

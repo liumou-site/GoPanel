@@ -72,7 +72,7 @@ func saveStream(abs string, p UploadParams) error {
 	default:
 		flags |= os.O_EXCL
 	}
-	out, err := os.OpenFile(abs, flags, 0o644)
+	out, err := os.OpenFile(abs, flags, 0o600)
 	if err != nil {
 		if os.IsExist(err) {
 			return fmt.Errorf(`%s 已存在（未勾选覆盖）`, filepath.Base(abs))

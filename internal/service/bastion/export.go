@@ -15,6 +15,8 @@ import (
 	sshhrepo "cnb.cool/liumou.site/GoPanel/internal/repository/sshhost"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // exportDefaultKeyDir 私钥随包导出时的目录名（包内相对路径）
@@ -172,7 +174,7 @@ func exportKeyFileContent(entry *exportEntry) []byte {
 // itoaSmall 小整数转字符串（仅用于文件重名后缀）
 func itoaSmall(v int) string {
 	if v < 10 {
-		return string(rune('0' + v))
+		return string(util.ToRune('0' + v))
 	}
 	buf := make([]byte, 0, 4)
 	for v > 0 {
@@ -193,7 +195,7 @@ const exportInventoryHeader = `# 由 GoPanel 堡垒机导出的主机清单
 `
 
 // exportNoCredentialWarning 未导出凭据时的统一提示
-const exportNoCredentialWarning = `未导出任何凭据：新环境使用前需逐台补充密码或私钥`
+const exportNoCredentialWarning = `未导出任何凭据：新环境使用前需逐台补充密码或私钥` // #nosec G101 -- 提示文案，非凭据
 
 // renderSSHConfig 渲染 OpenSSH 客户端配置（每台主机一个 Host 块）
 func renderSSHConfig(entries []*exportEntry) string {

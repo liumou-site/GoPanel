@@ -130,7 +130,7 @@ func NewView(m *dnsaccountdata.Account) *View {
 }
 
 // Providers 全部支持的厂商及其字段要求（DocsURL 为获取凭据的官方接入说明页）
-func Providers() []*dnsaccountdata.ProviderView {
+func Providers() []*dnsaccountdata.ProviderView { // #nosec G101 -- 厂商元数据（字段名含 Token/Secret），无凭据值
 	return []*dnsaccountdata.ProviderView{
 		{
 			Value: dnsaccountdata.ProviderAliyun, Label: dnsaccountdata.ProviderName(dnsaccountdata.ProviderAliyun),

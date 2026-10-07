@@ -11,6 +11,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // MysqlRepo MySQL 库记录数据访问。
@@ -26,7 +28,7 @@ func (r *MysqlRepo) Create(m *dbmodel.DatabaseMysql) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 
@@ -36,7 +38,7 @@ func (r *MysqlRepo) Save(m *dbmodel.DatabaseMysql) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 
@@ -139,7 +141,7 @@ func (r *PgRepo) Create(m *dbmodel.DatabasePostgresql) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 
@@ -149,7 +151,7 @@ func (r *PgRepo) Save(m *dbmodel.DatabasePostgresql) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 

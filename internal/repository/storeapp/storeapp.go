@@ -16,6 +16,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 商店应用数据访问。
@@ -31,7 +33,7 @@ func (r *Repo) Upsert(m *storedata.App) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	m.Updated = m.Created
 	m.SyncedAt = m.Created
 	return dbx.Clauses(clause.OnConflict{

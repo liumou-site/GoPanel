@@ -197,8 +197,10 @@ func chownStoreMountTree(dir string, uid, gid int) error {
 			return err
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
+			// #nosec G122 -- 符号链接走 Lchown（改链接自身而非目标），不构成 TOCTOU 逃逸
 			return os.Lchown(path, uid, gid)
 		}
+		// #nosec G122 -- 已排除符号链接条目，path 恒在 dir 子树内
 		return os.Chown(path, uid, gid)
 	})
 }

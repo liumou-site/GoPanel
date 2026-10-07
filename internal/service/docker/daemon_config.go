@@ -131,7 +131,7 @@ func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	if err != nil {
 		return fmt.Errorf(`序列化 daemon.json 失败: %w`, err)
 	}
-	if err := os.WriteFile(path, out, 0o644); err != nil {
+	if err := os.WriteFile(path, out, 0o600); err != nil {
 		logger.Error(`写入 daemon.json 失败`, zap.String(`path`, path), zap.Error(err))
 		return fmt.Errorf(`写入 daemon.json 失败: %w`, err)
 	}

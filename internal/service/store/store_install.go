@@ -29,44 +29,14 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 
 // buildInstallPlan 安装计划构建主体（dbRes 为已解析的数据库关联，可为空）
 func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*storeDatabaseResolve) (*StoreInstallPlan, error) {
-	// 安装门禁：主机架构不受支持 / 渠道非法时直接拒绝（dry-run 同样拦截）
-	if err := CheckStoreArch(spec); err != nil {
-		return nil, err
-	}
-	if err := CheckStoreChannel(spec, req.Channel); err != nil {
-		return nil, err
-	}
-	// 特殊权限门禁：应用声明了 [permissions]（host 网络 / 容器能力 / 宿主机系统文件
-	// 挂载）时，安装前必须已在安装向导中阅读并确认，否则拒绝（dry-run 同样拦截）
-	if spec.Permissions.Visible() && !req.PermissionsConfirmed {
-		return nil, fmt.Errorf(`该应用声明了特殊权限（host 网络 / 容器能力 / 系统文件挂载），请阅读安装向导中的权限说明并确认后再继续`)
-	}
-	customSet := storeCustomSet(req.CustomOptions)
-	if err := CheckStoreRequired(spec, req.Values, customSet); err != nil {
-		return nil, err
-	}
-	if err := ValidateStoreExtraEnv(req.ExtraEnv, spec.Options); err != nil {
+	if err := checkInstallGates(spec, req); err != nil {
 		return nil, err
 	}
 	warnings := []string{}
 	if spec.Compose == `` {
 		warnings = append(warnings, `该应用未提供 compose 模板，安装后需手动补充编排文件`)
 	}
-	vars, _ := BuildStoreVars(spec, req.Values, nil)
-	ApplyStoreChannelVars(spec, req.Channel, vars)
-	// 数据库关联变量并入渲染（DB_HOST / DB_PORT / ... 按各组绑定的变量名）
-	for _, res := range dbRes {
-		for key, value := range res.vars {
-			vars[key] = value
-		}
-	}
-	// 自定义环境变量并入变量表：随 .env 落盘，compose 模板亦可用 ${VAR} 引用
-	for _, item := range req.ExtraEnv {
-		if strings.TrimSpace(item.Name) == `` {
-			continue
-		}
-		vars[item.Name] = item.Value
-	}
+	vars := buildInstallVars(spec, req, dbRes)
 	// 编排文件保留模板里的 ${VAR} 变量占位、不内联实际值：实际取值由同目录
 	// 明文 .env 承载（docker compose 启动时自动读取项目目录 .env 完成插值），
 	// 用户修改 .env 同名键即覆盖生效（改配置无需重装）。模板整体不做替换渲染，
@@ -77,18 +47,8 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	if edited {
 		compose = req.ComposeOverride
 	}
-	// 健康检查声明注入：渲染后按服务写入 healthcheck 段（模板自带的服务跳过），
-	// 运行状态探测据此感知容器健康，配合 depends_on 的 service_healthy 条件
-	// 实现「依赖服务健康后再启动」的多容器编排；手工编辑过的编排不再注入
-	if !edited && len(spec.HealthChecks) > 0 {
-		injected, hcWarnings, injectErr := injectStoreHealthChecks(compose, renderStoreHealthChecks(spec.HealthChecks, vars))
-		warnings = append(warnings, hcWarnings...)
-		if injectErr != nil {
-			warnings = append(warnings, `健康检查注入编排文件失败（`+injectErr.Error()+`），请检查编排文件语法`)
-		} else {
-			compose = injected
-		}
-	}
+	// 健康检查声明注入：渲染后按服务写入 healthcheck 段（模板自带的服务跳过）
+	compose, warnings = applyHealthChecks(composeInject{compose: compose, spec: spec, vars: vars, edited: edited}, warnings)
 	// 仓库键是完整 URL（含 ://），落盘前换算为安全目录段（冒号会破坏 Docker 卷规格）
 	workDir := storeAppWorkDirOf(s.storeWorkRoot(), app)
 	// 挂载配置：优先采用用户在安装向导中的确认结果（宿主机路径可改、可新增、可设属主/属组），
@@ -103,13 +63,7 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	// 编排文件：把挂载配置同步注入 compose volumes，保证「改了什么就挂载什么」；
 	// 解析失败降级为仅创建目录并给出告警
 	if !edited && (storeMountsChanged(spec.Volumes, effectiveMounts) || storeMountsReadOnly(effectiveMounts)) {
-		injected, injectErr := injectStoreVolumes(compose, effectiveMounts)
-		if injectErr != nil {
-			warnings = append(warnings, `挂载配置注入编排文件失败（`+injectErr.Error()+
-				`），宿主机目录仍会创建并调整属主，请检查编排文件 volumes`)
-		} else {
-			compose = injected
-		}
+		compose, warnings = applyVolumeInjection(compose, effectiveMounts, warnings)
 	}
 	// 挂载目录权限：声明了属主 / 属组的挂载由面板在安装前创建目录（mkdir -p）并调整属主
 	mounts, skippedMounts := planStoreMounts(effectiveMounts, workDir)
@@ -132,27 +86,8 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 			extraEnv = append(extraEnv, StoreEnvVar{Name: key, Value: value})
 		}
 	}
-	// 自定义环境变量注入编排文件第一个服务的 environment（同名覆盖），
-	// 无需模板显式引用即可进入容器；YAML 解析失败时降级为仅写 .env
-	if len(extraEnv) > 0 {
-		injected, injectErr := injectExtraEnv(compose, extraEnv)
-		if injectErr != nil {
-			warnings = append(warnings, `自定义环境变量注入编排文件失败（`+injectErr.Error()+`），已仅写入 .env`)
-		} else {
-			compose = injected
-		}
-	}
-	// 关联本机容器 / 宿主机实例时连接地址为 host.docker.internal：
-	// 自动为编排文件补写 extra_hosts 的 host-gateway 映射（模板已声明的服务跳过）
-	if storeNeedsHostGateway(dbRes) {
-		mapped, mapErr := ensureStoreExtraHosts(compose)
-		if mapErr != nil {
-			warnings = append(warnings, `数据库连接映射注入失败（`+mapErr.Error()+
-				`），请手工为编排文件各服务添加 extra_hosts: ["`+storeDBGatewayMapping+`"]`)
-		} else {
-			compose = mapped
-		}
-	}
+	compose, warnings = applyExtraEnvInjection(compose, extraEnv, warnings)
+	compose, warnings = applyHostGatewayInjection(compose, dbRes, warnings)
 	// 用户勾选了同步开放防火墙的端口：解析为数值条目（${VAR} 按 .env 变量表插值），
 	// 由安装执行的 ApplyStore 调 openStorePortsFirewall 放行（见 store_apply.go）
 	firewallPorts := resolveStoreFirewallPorts(req.Ports, vars)
@@ -190,4 +125,108 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		}
 	}
 	return plan, nil
+}
+
+// checkInstallGates 安装门禁：架构 / 渠道 / 特殊权限 / 必填项 / 自定义环境变量。
+// dry-run 同样拦截（不创建任何资源，但口径一致）。
+func checkInstallGates(spec *StoreAppSpec, req *StoreApplyRequest) error {
+	if err := CheckStoreArch(spec); err != nil {
+		return err
+	}
+	if err := CheckStoreChannel(spec, req.Channel); err != nil {
+		return err
+	}
+	// 特殊权限门禁：应用声明了 [permissions]（host 网络 / 容器能力 / 宿主机系统文件
+	// 挂载）时，安装前必须已在安装向导中阅读并确认，否则拒绝
+	if spec.Permissions.Visible() && !req.PermissionsConfirmed {
+		return fmt.Errorf(`该应用声明了特殊权限（host 网络 / 容器能力 / 系统文件挂载），请阅读安装向导中的权限说明并确认后再继续`)
+	}
+	customSet := storeCustomSet(req.CustomOptions)
+	if err := CheckStoreRequired(spec, req.Values, customSet); err != nil {
+		return err
+	}
+	return ValidateStoreExtraEnv(req.ExtraEnv, spec.Options)
+}
+
+// buildInstallVars 构建安装变量表：模板变量 + 渠道覆盖 + 数据库关联 + 自定义环境变量。
+func buildInstallVars(spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*storeDatabaseResolve) map[string]string {
+	vars, _ := BuildStoreVars(spec, req.Values, nil)
+	ApplyStoreChannelVars(spec, req.Channel, vars)
+	// 数据库关联变量并入渲染（DB_HOST / DB_PORT / ... 按各组绑定的变量名）
+	for _, res := range dbRes {
+		for key, value := range res.vars {
+			vars[key] = value
+		}
+	}
+	// 自定义环境变量并入变量表：随 .env 落盘，compose 模板亦可用 ${VAR} 引用
+	for _, item := range req.ExtraEnv {
+		if strings.TrimSpace(item.Name) == `` {
+			continue
+		}
+		vars[item.Name] = item.Value
+	}
+	return vars
+}
+
+// applyHealthChecks 健康检查声明注入：渲染后按服务写入 healthcheck 段（模板自带的服务跳过），
+// 运行状态探测据此感知容器健康，配合 depends_on 的 service_healthy 条件实现
+// 「依赖服务健康后再启动」的多容器编排；手工编辑过的编排不再注入。
+func applyHealthChecks(in composeInject, warnings []string) (string, []string) {
+	if in.edited || len(in.spec.HealthChecks) == 0 {
+		return in.compose, warnings
+	}
+	injected, hcWarnings, err := injectStoreHealthChecks(in.compose, renderStoreHealthChecks(in.spec.HealthChecks, in.vars))
+	warnings = append(warnings, hcWarnings...)
+	if err != nil {
+		return in.compose, append(warnings, `健康检查注入编排文件失败（`+err.Error()+`），请检查编排文件语法`)
+	}
+	return injected, warnings
+}
+
+// applyVolumeInjection 把生效挂载注入编排文件 volumes，失败降级为仅创建目录并告警。
+func applyVolumeInjection(compose string, mounts []StoreMount, warnings []string) (string, []string) {
+	injected, err := injectStoreVolumes(compose, mounts)
+	if err != nil {
+		return compose, append(warnings, `挂载配置注入编排文件失败（`+err.Error()+
+			`），宿主机目录仍会创建并调整属主，请检查编排文件 volumes`)
+	}
+	return injected, warnings
+}
+
+// applyExtraEnvInjection 自定义环境变量注入编排文件第一个服务的 environment
+// （同名覆盖），无需模板显式引用即可进入容器；YAML 解析失败时降级为仅写 .env。
+func applyExtraEnvInjection(compose string, extraEnv []StoreEnvVar, warnings []string) (string, []string) {
+	if len(extraEnv) == 0 {
+		return compose, warnings
+	}
+	injected, err := injectExtraEnv(compose, extraEnv)
+	if err != nil {
+		return compose, append(warnings, `自定义环境变量注入编排文件失败（`+err.Error()+`），已仅写入 .env`)
+	}
+	return injected, warnings
+}
+
+// applyHostGatewayInjection 关联本机容器 / 宿主机实例时连接地址为
+// host.docker.internal：自动为编排文件补写 extra_hosts 的 host-gateway 映射
+// （模板已声明的服务跳过）。
+func applyHostGatewayInjection(
+	compose string, dbRes []*storeDatabaseResolve, warnings []string,
+) (string, []string) {
+	if !storeNeedsHostGateway(dbRes) {
+		return compose, warnings
+	}
+	mapped, err := ensureStoreExtraHosts(compose)
+	if err != nil {
+		return compose, append(warnings, `数据库连接映射注入失败（`+err.Error()+
+			`），请手工为编排文件各服务添加 extra_hosts: ["`+storeDBGatewayMapping+`"]`)
+	}
+	return mapped, warnings
+}
+
+// composeInject 编排文件注入步骤的公共入参（编排内容 + 应用声明 + 变量表 + 是否手工编辑）。
+type composeInject struct {
+	compose string
+	spec    *StoreAppSpec
+	vars    map[string]string
+	edited  bool
 }

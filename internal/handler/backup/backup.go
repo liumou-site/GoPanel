@@ -55,17 +55,17 @@ func (h *Handler) Export(c *gin.Context) {
 func (h *Handler) Import(c *gin.Context) {
 	fh, err := c.FormFile(`file`)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "请选择要导入的 ZIP 备份文件")
 		return
 	}
 	f, err := fh.Open()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "读取上传文件失败")
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := backup.ImportZip(f); err != nil {
 		response.BadRequest(c, err.Error())
 		return

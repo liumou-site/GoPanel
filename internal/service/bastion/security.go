@@ -10,6 +10,8 @@ import (
 
 	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
 	"cnb.cool/liumou.site/GoPanel/internal/secret"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // 安全码存储位置（沿用框架自带的 nging_kv 表，与安全入口/IP 白名单一致）
@@ -71,7 +73,7 @@ func saveSecurity(data *securityPersist) error {
 			Type:         securityKVType,
 			ChildKeyType: `json`,
 			Value:        string(raw),
-			Created:      uint(time.Now().Unix()),
+			Created:      util.ToUint(time.Now().Unix()),
 		})
 	}
 	if err != nil {

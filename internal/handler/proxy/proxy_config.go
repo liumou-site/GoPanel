@@ -40,7 +40,7 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 	kind := c.Query("type")
 	content, err := configsync.ConfigSyncSvc.RenderFor(m, kind)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "生成网站配置失败")
 		return
 	}
@@ -73,7 +73,7 @@ func (h *Handler) Preview(c *gin.Context) {
 	kind := c.Query("type")
 	content, err := configsync.ConfigSyncSvc.RenderPreview(&p.ReverseProxy, kind)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "生成网站配置失败")
 		return
 	}

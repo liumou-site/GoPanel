@@ -14,6 +14,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 会话记录数据访问。
@@ -28,7 +30,7 @@ func (r *Repo) Create(m *bastiondata.Session) error {
 	if err != nil {
 		return err
 	}
-	now := uint(time.Now().Unix())
+	now := util.ToUint(time.Now().Unix())
 	m.Id = 0
 	if m.Created == 0 {
 		m.Created = now
@@ -53,7 +55,7 @@ func (r *Repo) Finish(m *bastiondata.Session) error {
 		`end_at`:      m.EndAt,
 		`replay_path`: m.ReplayPath,
 		`replay_size`: m.ReplaySize,
-		`updated`:     uint(time.Now().Unix()),
+		`updated`:     util.ToUint(time.Now().Unix()),
 	}
 	res := dbx.Model(&bastiondata.Session{}).Where(`session_id = ?`, m.SessionId).Updates(updates)
 	if res.Error != nil {
@@ -71,7 +73,7 @@ func (r *Repo) CloseAllOnline(closeBy, errMsg string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	now := uint(time.Now().Unix())
+	now := util.ToUint(time.Now().Unix())
 	res := dbx.Model(&bastiondata.Session{}).
 		Where(`status = ?`, bastiondata.SessionStatusOnline).
 		Updates(map[string]interface{}{

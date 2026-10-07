@@ -31,7 +31,7 @@ func (h *Handler) RepoIndex(c *gin.Context) {
 	req.Normalize()
 	rows, total, err := h.svc.ListRepos(req)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询商店仓库失败")
 		return
 	}

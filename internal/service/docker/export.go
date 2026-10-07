@@ -9,6 +9,7 @@ package docker
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"fmt"
 	"time"
 
@@ -72,24 +73,7 @@ func (s *Service) ExportAllCompose() (*FullExportResult, error) {
 	}
 	result := &FullExportResult{GeneratedAt: time.Now()}
 	// 先按项目分组：来自同一 compose 项目的容器一起导出原文，避免逐容器重复。
-	groups := map[string][]*container.InspectResponse{}
-	order := []string{}
-	for i := range list.Items {
-		item := &list.Items[i]
-		name := containerName(item.Names, item.ID)
-		inspect, err := inspectContainer(ctx, cli, item.ID)
-		if err != nil {
-			result.Skipped = append(result.Skipped,
-				fmt.Sprintf(`%s（读取配置失败: %v）`, name, err))
-			logger.Error(`导出容器配置失败`, zap.String(`container`, name), zap.Error(err))
-			continue
-		}
-		key := projectGroupKey(inspect)
-		if _, ok := groups[key]; !ok {
-			order = append(order, key)
-		}
-		groups[key] = append(groups[key], inspect)
-	}
+	groups, order := groupContainersByProject(ctx, cli, list.Items, result)
 	if len(groups) == 0 {
 		return nil, ErrNoContainers
 	}
@@ -114,21 +98,8 @@ func (s *Service) ExportAllCompose() (*FullExportResult, error) {
 				`[project:%s] 原始编排文件不可读，项目内 %d 个容器已改为逐容器反推`,
 				src.Project, len(items)))
 		}
-		for _, inspect := range items {
-			exported, err := composeExportResult(inspect)
-			if err != nil {
-				result.Skipped = append(result.Skipped,
-					fmt.Sprintf(`%s（生成 compose 失败: %v）`, containerDisplayName(inspect), err))
-				continue
-			}
-			file := uniqueName(names, stripYAMLName(exported.FileName)) + `.yml`
-			if err := writeZipFile(zw, file, exported.Content); err != nil {
-				return nil, err
-			}
-			result.Count++
-			result.Files = append(result.Files, file)
-			result.Warnings = append(result.Warnings,
-				prefixWarnings(containerDisplayName(inspect), exported.Warnings)...)
+		if err := writePerContainerEntries(zw, items, names, result); err != nil {
+			return nil, err
 		}
 	}
 	if result.Count == 0 {
@@ -144,4 +115,55 @@ func (s *Service) ExportAllCompose() (*FullExportResult, error) {
 	logger.Info(`导出全部容器配置完成`,
 		zap.Int(`containers`, result.Count), zap.Int(`projects`, len(result.Projects)))
 	return result, nil
+}
+
+// groupContainersByProject 按 compose 项目分组容器：返回分组表与出现顺序。
+// 读取配置失败的容器记入 result.Skipped，不中断整体导出。
+func groupContainersByProject(
+	ctx context.Context, cli *client.Client,
+	items []container.Summary, result *FullExportResult,
+) (map[string][]*container.InspectResponse, []string) {
+	groups := map[string][]*container.InspectResponse{}
+	order := []string{}
+	for i := range items {
+		item := &items[i]
+		name := containerName(item.Names, item.ID)
+		inspect, err := inspectContainer(ctx, cli, item.ID)
+		if err != nil {
+			result.Skipped = append(result.Skipped,
+				fmt.Sprintf(`%s（读取配置失败: %v）`, name, err))
+			logger.Error(`导出容器配置失败`, zap.String(`container`, name), zap.Error(err))
+			continue
+		}
+		key := projectGroupKey(inspect)
+		if _, ok := groups[key]; !ok {
+			order = append(order, key)
+		}
+		groups[key] = append(groups[key], inspect)
+	}
+	return groups, order
+}
+
+// writePerContainerEntries 逐容器反推 compose 并写入 ZIP（非编排来源的兜底路径）。
+func writePerContainerEntries(
+	zw *zip.Writer, items []*container.InspectResponse,
+	names map[string]int, result *FullExportResult,
+) error {
+	for _, inspect := range items {
+		exported, err := composeExportResult(inspect)
+		if err != nil {
+			result.Skipped = append(result.Skipped,
+				fmt.Sprintf(`%s（生成 compose 失败: %v）`, containerDisplayName(inspect), err))
+			continue
+		}
+		file := uniqueName(names, stripYAMLName(exported.FileName)) + `.yml`
+		if err := writeZipFile(zw, file, exported.Content); err != nil {
+			return err
+		}
+		result.Count++
+		result.Files = append(result.Files, file)
+		result.Warnings = append(result.Warnings,
+			prefixWarnings(containerDisplayName(inspect), exported.Warnings)...)
+	}
+	return nil
 }
