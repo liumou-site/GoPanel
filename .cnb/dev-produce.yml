@@ -8,7 +8,8 @@
 #    gvt-hook           → stages: [prepare-diag, !reference [.gvt-hook-check-cnb]]
 #                         （ISSUE #14：直接 `gvt hook -m` 按变更模块检查，
 #                          独立平行任务 —— 判红不拦住上面两条的构建与发布；
-#                          ISSUE #59：命中的模块**前后端并行**跑，见下方片段注释）
+#                          ISSUE #59 二轮：该 stage 内再用**并行 Job** 把
+#                          前后端**拆成两个独立任务**，见下方片段注释）
 #  一条流水线只产出一类结果 ⇒ 各产物互不等待，
 #  整体墙钟 ≈ 最慢的那条。
 #  （2026-09-30 起移除 Docker 镜像制作：原四条镜像片段与四个镜像路径集
@@ -97,21 +98,52 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
-# gvt 规范检查输入（ISSUE #14）
+# gvt 规范检查输入（ISSUE #14；2026-10-07 ISSUE #59 二轮订正：拆成「后端 / 前端」两份）
 #
-# 粗筛口径 = 「改动是否可能触发 .gvt 里的某个检查项」：
-#   · 规则本身（.gvt/** 与钩子安装配置）：改了配置 = 门禁口径变了，最该跑一次；
-#   · 后端：Go 源码 + 依赖清单（line_count / forbid_panic / logging /
-#     todo_fixme 的检查对象，也是 go vet/build/test 的输入）；
-#   · 前端：frontend/management/**（lint / format / ts-types / build 的输入）；
-#   · 构建逻辑：scripts/cnb/** 与 .cnb/**（全局触发项，与 .paths-* 的既有约定一致）。
+# ── 为什么拆成两份 ────────────────────────────────────────────
+#  用户二轮诉求：「要实际拆分，不要前后端钩子放在一个任务里面」。
+#  一份路径集只能喂一个 Pipeline 级 ifModify，无法表达「后端 job 与前端 job
+#  各按自己的输入触发」；而**并行 Job 的 ifModify 必须是 job 自己的**，
+#  否则前端改了后端也跟着跑。故按模块拆开。
 #
-# ⚠️ 本次改动**只用来决定跑哪些模块**（scripts/cnb/gvt-hook-check.sh 的
-#    detect_modules）；检查范围由 `gvt hook -m` 按模块目录定（全量扫描）。
-#    这里只是让未命中的 push 整条流水线不启动。
-# ⚠️ 命中多个模块时（改了 Go 又改了前端，或 .gvt/脚本等全局触发项），
-#    **各模块在脚本内并行跑**（ISSUE #59）：墙钟 ≈ max(后端, 前端) 而非两者之和。
+# ── 粗筛口径 = 「改动是否可能触发该模块的某个检查项」───────
+#  规则本身（.gvt/** 等）与构建逻辑（scripts/cnb/** / .cnb/**）是**两侧共同**
+#  的触发项 —— YAML 不能拼接数组、!reference 只能整块引用，所以两份里都显式写上。
+#  ⚠️ 这两份路径集同时被 **Pipeline 级 ifModify**（.cnb/dev.yml，整条流水线
+#     启不启动）与 **Job 级 ifModify**（下方 .gvt-hook-check-cnb 的两个 job）
+#     引用，且必须与 scripts/cnb/gvt-hook-check.sh 的 detect_modules **同源**
+#     ——三处口径漂移会出现「打印说该查前端、实际前端 job 被 skip」。
+#
 # ⚠️ 覆盖不足 = 改了代码门禁却没跑（假绿），新增检查项依赖的路径必须同步补进来。
+
+# 后端模块输入：Go 源码 + 依赖清单 + 规则/构建逻辑（全局触发项）
+.paths-gvt-backend:
+  - ".gvt/**"
+  - ".githooks/**"
+  - ".pre-commit-config.yaml"
+  - "**/*.go"
+  - "*.go"
+  - "go.mod"
+  - "go.sum"
+  - "scripts/cnb/**"
+  - ".cnb/**"
+
+# 前端模块输入：管理端源码 + 规则/构建逻辑（全局触发项）
+#  ⚠️ frontend/vitepress/**（官网）不在内 —— 它不参与 gvt 模块检查。
+.paths-gvt-frontend:
+  - ".gvt/**"
+  - ".githooks/**"
+  - ".pre-commit-config.yaml"
+  - "frontend/management/**"
+  - "scripts/cnb/**"
+  - ".cnb/**"
+
+# 「规范检查」整条流水线的输入 = 后端 ∪ 前端（Pipeline 级 ifModify 用）
+#  ⚠️ Pipeline 级 ifModify 不能引用两份路径集（!reference 只支持整块、不支持
+#     数组拼接），所以这里给出并集。两侧任一命中 → 流水线启动，
+#     再由 job 级 ifModify 决定具体跑哪个 job。
+#     **改 .paths-gvt-backend / .paths-gvt-frontend 时必须同步这里**，
+#     否则会出现「job 该跑、流水线却没启动」的假绿。
 .paths-gvt-hook:
   - ".gvt/**"
   - ".githooks/**"
@@ -310,22 +342,42 @@
 #       派生的模块名是**检出目录名**（CI 里叫 workspace），文件名不匹配会
 #       静默解析失败，极难定位。
 #
-#  ── 命中的模块**前后端并行**（2026-10-07，ISSUE #59）──────────
-#   用户诉求：「目前的 CICD 是逐一使用 gvt 的 -m 指定项目串行检查，需要改为
-#   前后端并行检查，而不是在一个任务里 -m 依次指定项目串行实现」。
-#   上一版是**单进程串行**：`for _id in $MODULES; do pull; run hook -m $_id; done`
-#   —— 后端跑完才跑前端，总墙钟 = 后端 + 前端（两块各要几分钟，等待纯属浪费）。
-#   现在：**每个模块一个后台子进程、同时起跑，最后 wait 汇总**，
-#   墙钟从 T(后端)+T(前端) 降到 max(T(后端), T(前端))。
-#   落点全部在 scripts/cnb/gvt-hook-check.sh 里（本 YAML 只是「挂载 + 计时」）：
-#     · 每模块输出写各自的日志文件，wait 后**按模块成块回放**（并行时不交叉）；
-#     · 每模块退出码落 <模块>.rc，主进程统一收齐 —— 任一模块红则整体红，
-#       且**一个红不牵连另一个**（不用 wait -n 提前返回，一次看全结论）；
-#     · 只有前端那条线需要 npm ci，且必须在它自己的 `docker run` 之前（ISSUE #29）。
-#   ⚠️ 并行只落在「模块」粒度：模块内部仍交给 `gvt hook -m` 按 check_order 走，
-#      CI 里不再拆一层（否则又成了在 CI 里养第二套口径）。
-#   ⚠️ 本 stage 的 YAML 不变（仍是「一条 stage 跑脚本」）：并行是脚本内的进程级并发，
-#      与 dev.yml 的三条并行**流水线**不是一回事 —— 后者是跨产物并行。
+#  ── 前后端**实际拆成两个任务**（2026-10-07，ISSUE #59 二轮订正）──
+#  用户诉求演进：
+#    一轮：「目前的 CICD 是逐一使用 gvt 的 -m 指定项目串行检查，需要改为
+#          前后端并行检查」→ 当时把并行做进了**脚本内部**：单进程里 fork 出
+#          两个子进程 + wait 汇总。墙钟确实降到 max(后端, 前端)，但流水线上
+#          **仍然只有一个 task** —— 红/绿只有一格，两路的耗时也糊在一起，
+#          看不到「后端几分钟、前端几分钟」。
+#    二轮：「要实际拆分，不要前后端钩子放在一个任务里面」。
+#
+#  所以现在改成 **CNB 的「并行 Job」**（文档《语法手册》「并行 Job」：
+#  stage 的 `jobs` 写成**对象**时，这组 job 并行执行；写成数组则串行）：
+#
+#      - name: gvt 规范检查
+#        jobs:
+#          后端规范检查:              # ← 一个独立 task
+#            ifModify: !reference [.paths-gvt-backend]
+#            script: GVT_CHECK_MODULES=backend bash scripts/cnb/gvt-hook-check.sh
+#          前端规范检查:              # ← 另一个独立 task，与后端同时起跑
+#            ifModify: !reference [.paths-gvt-frontend]
+#            script: GVT_CHECK_MODULES=frontend/management bash scripts/cnb/gvt-hook-check.sh
+#
+#  收益（这才是「拆分」二字换来的东西）：
+#    · **各一格状态**：后端红、前端绿在构建页面上分别可见，一眼定位是谁的问题；
+#    · **各一份耗时**：两个 job 各自计时，优化时知道该盯哪一侧；
+#    · **各一份 ifModify**：只改前端 → 前端 job 跑、后端 job 直接 skip
+#      （不再需要脚本里的「变更检测挑模块」来省时间）；
+#    · **各一个独立工作目录**：多租户不再靠「日志重定向 + 回放」避免交叉。
+#  ⚠️ 并行只是**同一 stage 内**两个 job 的关系；与 dev.yml 的三条并行
+#     **流水线**（二进制 / 官网 / 规范检查）是两层不同的并行，别混。
+#
+#  ── 脚本随之回到「单模块单进程」─────────────────────────────
+#  一次调用只跑一个模块（GVT_CHECK_MODULES 指定，取第一个），退出码即结论。
+#  fork / wait / .rc 收集 / 日志回放那套复杂度**整体删除** ——
+#  「一个 task 一个模块」让它们失去了存在理由（见 gvt-hook-check.sh 头部）。
+#  ⚠️ 不指定 GVT_CHECK_MODULES 时脚本只做**变更检测并打印**，不执行检查：
+#     本地排障用（想知道「这次 push 会查什么」），CI 永远显式指定模块。
 #
 #  ── 上一版（PR #15）为什么被换掉 ────────────────────────────
 #   上一版把 .gvt 配置读进 shell、用 grep/go **逐项重放**了一遍检查。
@@ -337,11 +389,11 @@
 #   两者刻意保留重叠，但口径不同、不互相替代：
 #     · lint-check        → go vet + 单文件行数工具（tool/checkline），范围固定
 #     · gvt 规范检查（本段）→ `gvt hook -m`，检查项随 .gvt 配置走
-#   lint-check 只在 release 线跑；本 stage 补上「push 也要有规范检查」，
+#   lint-check 只在 release 线跑；本段补上「push 也要有规范检查」，
 #   且不占用发版时机。
 #
 #  ── 执行环境：自托管节点直连，同 dev 线其余流水线 ────────────
-#   job **不声明** services / docker.image（官方形态：自定义 Runner 的脚本
+#  job **不声明** services / docker.image（官方形态：自定义 Runner 的脚本
 #  直接跑在宿主机上，声明 services 会在 Prepare 阶段以返回码 125 失败，
 #  ISSUE #144/#145 实测）。检查镜像是一个 docker 镜像，脚本会解析**节点自带的
 #  docker** 来跑它（scripts/cnb/host-engine.sh）；缺引擎时**明确报错**，
@@ -352,19 +404,47 @@
 #     TODO 检查必红（本地已实测复现）。
 #
 #  ── 计时 ────────────────────────────────────────────────────
-#  包一层 scripts/cnb/stage-time.sh：规范检查整体耗时在构建页面上直接可读，
-#  与二进制线各明细步骤的计时口径一致。
+#  每个 job 各包一层 scripts/cnb/stage-time.sh：两路耗时分别可读
+#  （这正是「拆成两个任务」换来的一半收益，别把它糊回一条）。
 # ============================================================
 
-.gvt-hook-check-cnb: &gvt-hook-check-cnb
-  name: gvt 规范检查
-  # 路径集同源：Pipeline 级 ifModify 也引用同一份 .paths-gvt-hook
-  # ⚠️ 必须与 Pipeline 级一致，否则会出现「流水线启动、stage 全 skip」
-  #    的迷惑状态（本仓库在官网线上踩过同类问题，见 .site-deploy-cnb 注释）
-  ifModify: !reference [.paths-gvt-hook]
+# ── 后端规范检查（独立 task，与前端 job 并行）─────────────────
+.gvt-hook-backend-cnb: &gvt-hook-backend-cnb
+  name: 后端规范检查
+  # job 级 ifModify：只改前端时**本 job 直接 skip**（不是脚本空跑一遍）
+  #  ⚠️ 路径集与 Pipeline 级 .paths-gvt-hook 同源（并集关系），
+  #     与 gvt-hook-check.sh 的 detect_modules 也同源 —— 改一处要同步三处
+  ifModify: !reference [.paths-gvt-backend]
   script: |
     set -e
     # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
     . scripts/cnb/mirror-env.sh
-    # 名称里点明「前后端并行」：构建页面上这一条 stage 的耗时即两路的 max
-    bash scripts/cnb/stage-time.sh "gvt 规范检查（gvt hook -m 按变更模块，前后端并行）" bash scripts/cnb/gvt-hook-check.sh
+    # GVT_CHECK_MODULES 指定**一个**模块 —— 一次调用 = 一个任务 = 一格状态
+    export GVT_CHECK_MODULES=backend
+    bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend）" bash scripts/cnb/gvt-hook-check.sh
+
+# ── 前端规范检查（独立 task，与后端 job 并行）─────────────────
+#  ⚠️ 前端 job 自己装 npm 依赖（npm ci），在后端 job 之外独立发生 ——
+#     后端不必等前端装依赖，这正是拆成两个任务的直接收益之一
+#     （ISSUE #29：干净检出下没有 node_modules，前端检查必红）。
+.gvt-hook-frontend-cnb: &gvt-hook-frontend-cnb
+  name: 前端规范检查
+  ifModify: !reference [.paths-gvt-frontend]
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    export GVT_CHECK_MODULES=frontend/management
+    bash scripts/cnb/stage-time.sh "gvt 规范检查（前端 frontend/management）" bash scripts/cnb/gvt-hook-check.sh
+
+# ── 规范检查 stage：两个 job 并行（jobs 写成**对象**）──────────
+#  挂载方式：.cnb/dev.yml 里 `- !reference [.gvt-hook-check-cnb]`。
+#  ⚠️ 这里的 `jobs` 必须是**对象**（键值对）才会并行；写成数组就退回串行
+#     （文档《语法手册》「并行 Job」）。整段拆分的意义全在这一个缩进上。
+#  ⚠️ stage 级 ifModify 也挂 .paths-gvt-hook：流水线启动后本 stage 才有得判
+#     （Pipeline 级同源，见 .cnb/dev.yml）。
+.gvt-hook-check-cnb: &gvt-hook-check-cnb
+  name: gvt 规范检查
+  ifModify: !reference [.paths-gvt-hook]
+  jobs:
+    后端规范检查: *gvt-hook-backend-cnb
+    前端规范检查: *gvt-hook-frontend-cnb

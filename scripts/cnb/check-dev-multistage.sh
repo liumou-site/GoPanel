@@ -443,153 +443,129 @@ if [ -f "$GVT_CHECK" ]; then
 	#   做法：在假引擎下完整跑一遍脚本（dry-run 只打印不执行，跑不到调用点，
 	#   故用真跑 + 假引擎），断言输出里既有 `pull <镜像>`、又有 `hook -m <模块>`。
 	#
-	#   ⚠️ ISSUE #59 起 gvt-hook-check.sh 改成**前后端并行**：多模块分支会把每个
-	#     模块的输出重定向到 ${GVT_CHECK_LOG_DIR}/<模块>.log，不再直接写终端，
-	#     且汇总从 <模块>.rc 读退出码。因此探针不能只看 stdout —— 必须：
-	#       · 喂 MODULES="backend frontend/management" 走**并行分支**；
-	#       · 把 GVT_CHECK_LOG_DIR 指到临时目录；
-	#       · 跑完后从**两个模块的日志文件**里断言 pull / run --pull=always / hook -m。
-	#     只断言 stdout 会把「并行改造后拉取仍在调用链上」这件事漏掉（假绿）。
+	#   ⚠️ ISSUE #59 二轮起本脚本是**单模块单进程**（一次调用只跑一个模块，
+	#     由 GVT_CHECK_MODULES 指定）：并行由流水线的**并行 Job** 承载，
+	#     不再有 fork / 日志重定向 / .rc 收集。因此探针也简化：喂**一个**模块，
+	#     直接断言 stdout 里 pull 与 run 都在（单进程下日志就是终端本身）。
+	#     一轮的探针曾需要 GVT_CHECK_LOG_DIR 去捞两个模块的日志文件 ——
+	#     那套在「一个 task 一个模块」下已经不成立，留着会让门禁自己失真。
 	_run_body="$(sed -n '/^run_module()/,/^}/p' "$GVT_CHECK")"
-	#  并行单元（每个模块要做的全部事情）单独抽出来喂给探针：
-	#  run_one_module 是 ISSUE #59 之后真正被 fork 的主体。
-	_one_body="$(sed -n '/^run_one_module()/,/^}/p' "$GVT_CHECK")"
-	#  log_name 是一行式函数（`log_name() { ...; }`），不能用 `/^}/` 抽（那种
-	#  行尾 `; }` 会一路吞到文件末尾）—— 单独按行取定义行本身。
-	_lname_line="$(grep -n '^log_name() ' "$GVT_CHECK" | head -1 | cut -d: -f1)"
-	[ -n "$_lname_line" ] && _lname_body="$(sed -n "${_lname_line}p" "$GVT_CHECK")"
-	#  模块 → 镜像的映射是标准多行函数，照常抽（探针里模块->镜像必须能解析，
-	#  否则并行分支会在 module_image 处报 command not found、两路全被吞掉）。
 	_imgmap_body="$(sed -n '/^module_image()/,/^}/p' "$GVT_CHECK")"
-	#  主循环段按**行号**切（不做正则匹配）：这一段里含 printf 的 \n 转义与
-	#  方括号，交给 awk 的 printf 会被解释掉、交给 sed 地址范围会报
-	#  `Invalid range end` —— 先定位起止行号，再按行号取值最稳。
-	#  ⚠️ ISSUE #59 起起点不再是裸 `FAIL_MODULES=""`（汇总变量定义位置变了），
-	#     改为「并行分支的入口注释」到第一条顶层 `exit 1`，覆盖并行调度 + 汇总。
-	_e2e_from="$(grep -n '^FAIL_MODULES=""' "$GVT_CHECK" | head -1 | cut -d: -f1)"
-	# 终点的 `exit 1` 是**缩进**的（在汇总的 if 里），故匹配不可锚定行首；
-	# 从起点之后找第一条 `exit 1` 行。
-	#  ⚠️ 用 [[:space:]] 而不是 \s：mawk / busybox awk 不认 \s（实测返回空）。
-	_e2e_to="$(awk -v from="$((_e2e_from))" 'NR > from && /^[[:space:]]*exit 1[[:space:]]*$/ { print NR; exit }' "$GVT_CHECK")"
-	if [ -n "$_e2e_from" ] && [ -n "$_e2e_to" ] && [ "$_e2e_to" -gt "$_e2e_from" ]; then
-		_e2e_body="$(sed -n "${_e2e_from},${_e2e_to}p" "$GVT_CHECK")"
+	#  执行段 = 脚本尾部那段「装依赖 → 拉镜像 → 跑检查 → 透传退出码」。
+	#  起点取 `case "$MODULE" in` + `frontend/*) prepare_frontend_deps`（执行段本身），
+	#  **不**从 `IMG=` 起 —— 那之间夹着引擎解析（CI 里解析节点 docker），
+	#  探针里没有引擎、会把整段带崩，于是 pull / run 都抓不到（本地实测）。
+	#  ⚠️ 按**行号**切（不做正则范围）：这段里有 printf 的 \n 转义与双引号，
+	#     交给 awk 的 printf 会被解释掉、交给 sed 地址范围易报 Invalid range end。
+	#  起点回退一行：`frontend/*) prepare_frontend_deps` 是 case 的**分支行**，
+	#  单独切出来会缺 `case "$MODULE" in` 头 → 探针里 sh 直接语法错（本地实测）。
+	_exec_prep_line="$(grep -n '^frontend/\*) prepare_frontend_deps' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	_exec_from=$((_exec_prep_line - 1))
+	_exec_to="$(awk -v from="${_exec_from:-0}" 'NR > from && /^[[:space:]]*exit "\$_rc"[[:space:]]*$/ { print NR; exit }' "$GVT_CHECK")"
+	if [ -n "${_exec_from:-}" ] && [ -n "${_exec_to:-}" ] && [ "$_exec_to" -gt "$_exec_from" ]; then
+		_exec_body="$(sed -n "${_exec_from},${_exec_to}p" "$GVT_CHECK")"
 	fi
-	if [ -n "${_e2e_body:-}" ] && [ -n "${_one_body:-}" ]; then
-		_e2e_file="$(mktemp)"
-		_e2e_logdir="$(mktemp -d)"
+	if [ -n "${_exec_body:-}" ] && [ -n "${_run_body:-}" ]; then
+		#  单模块执行段：把引擎/依赖/镜像等依赖项换成假实现后实跑，
+		#  断言「先 pull 再 run --pull=always hook -m」，并比较两步行号。
+		_seq_file="$(mktemp)"
+		_seq_dir="$(mktemp -d)"
 		{
 			printf '%s\n' \
 				'GATE_ENGINE_SET="/usr/bin/echo"' \
 				'GATE_ENGINE_DESC="probe-engine"' \
 				'log() { :; }' \
 				'die() { printf "die: %s\\n" "$*" >&2; exit 1; }' \
-				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-e2e' \
+				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-seq' \
 				'mkdir -p "$GVT_CHECK_CACHE_DIR/go"' \
 				'ROOT_DIR=/tmp' \
-				'PULLED_IMAGES=""' \
-				"GVT_CHECK_LOG_DIR=\"$_e2e_logdir\"" \
-				'prepare_frontend_deps() { :; }' \
-				'BACKEND_TOML=/tmp/probe-backend.toml' \
-				'FRONTEND_TOML=/tmp/probe-frontend.toml' \
-				'module_dir() { printf "%s" "frontend/management"; }'
+				'MODULE=frontend/management' \
+				'FRONTEND_DIR=frontend/management' \
+				'IMG=SEQ_IMAGE_7301' \
+				'prepare_frontend_deps() { :; }'
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "$_run_body"
-			[ -n "${_lname_body:-}" ] && printf '%s\n' "$_lname_body"
-			[ -n "${_imgmap_body:-}" ] && printf '%s\n' "$_imgmap_body"
-			printf '%s\n' "$_one_body"
-			printf '%s\n' \
-				'MODULES="backend frontend/management"' \
-				'BACKEND_IMAGE="E2E_BACKEND_PROBE_9911"' \
-				'FRONTEND_IMAGE="E2E_FRONTEND_PROBE_9911"'
-			printf '%s\n' "$_e2e_body"
-		} >"$_e2e_file"
-		_e2e_out="$(CDPATH= cd /tmp && sh "$_e2e_file" 2>&1 || true)"
-		# 并行的两路输出在各自的日志文件里（不再进 stdout）—— 合并起来断言
-		_e2e_logs="$(cat "$_e2e_logdir"/*.log 2>/dev/null || true)"
-		rm -f "$_e2e_file"
-		rm -rf "$_e2e_logdir"
-		_e2e_all="$(printf '%s\n%s\n' "$_e2e_out" "$_e2e_logs")"
-		if printf '%s' "$_e2e_all" | grep -q 'pull E2E_BACKEND_PROBE_9911' &&
-			printf '%s' "$_e2e_all" | grep -q 'pull E2E_FRONTEND_PROBE_9911' &&
-			printf '%s' "$_e2e_all" | grep -q 'run --rm --pull=always' &&
-			printf '%s' "$_e2e_all" | grep -q 'hook -m backend' &&
-			printf '%s' "$_e2e_all" | grep -q 'hook -m frontend/management'; then
-			ok "gvt-hook-check.sh 并行两路都先 pull 再 run --pull=always（ISSUE #51 落在调用链上）"
+			printf '%s\n' "$_exec_body"
+		} >"$_seq_file"
+		_seq_out="$(CDPATH= cd "$_seq_dir" && sh "$_seq_file" 2>&1 || true)"
+		rm -f "$_seq_file"
+		rm -rf "$_seq_dir"
+		if printf '%s' "$_seq_out" | grep -q 'pull SEQ_IMAGE_7301' &&
+			printf '%s' "$_seq_out" | grep -q 'run --rm --pull=always' &&
+			printf '%s' "$_seq_out" | grep -q 'hook -m frontend/management'; then
+			ok "gvt-hook-check.sh 单模块执行链先 pull 再 run --pull=always hook -m（ISSUE #51 落在调用链上）"
 		else
-			bad "gvt-hook-check.sh 主循环没有先 pull 就 run —— 强制拉取只停在函数定义/注释里（静默退化）"
+			bad "gvt-hook-check.sh 执行链没有先 pull 就 run —— 强制拉取只停在函数定义/注释里（静默退化）"
+		fi
+		#  顺序断言：pull 行号必须早于 run 行号（两者都没抓到也已判红）
+		_seq_pull="$(printf '%s\n' "$_seq_out" | grep -n 'pull SEQ_IMAGE_7301' | head -1 | cut -d: -f1)"
+		_seq_run="$(printf '%s\n' "$_seq_out" | grep -n 'run --rm --pull=always' | head -1 | cut -d: -f1)"
+		if [ -n "${_seq_pull:-}" ] && [ -n "${_seq_run:-}" ] && [ "$_seq_pull" -lt "$_seq_run" ]; then
+			ok "gvt-hook-check.sh 先 pull 后 run（顺序正确：拉取失败在 run 之前就暴露）"
+		else
+			bad "gvt-hook-check.sh 的 pull / run 顺序不对（pull 行 ${_seq_pull:-无}，run 行 ${_seq_run:-无}）—— 先 run 会绕过显式拉取"
 		fi
 	else
-		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的模块循环 —— 无法验证强制拉取落在调用链上"
+		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的执行段 —— 无法验证强制拉取落在调用链上"
 	fi
-	# ⑨.2 前后端**并行**（ISSUE #59 的核心诉求，行为断言）
-	#   用户诉求：「逐一使用 gvt 的 -m 指定项目串行检查，需要改为前后端并行检查，
-	#   而不是在一个任务里 -m 依次指定项目串行实现」。
-	#   ⚠️ 文本断言看不出「并行还是串行」（两种写法里都有 `run_module` + `hook -m`），
-	#     所以这里用**行为断言**：给两路各塞一个 sleep，比较总墙钟。
-	#     并行 ⇒ 墙钟 ≈ max(两路) ；串行 ⇒ 墙钟 ≈ 两路之和。
-	#     每路 sleep 1s：并行约 1s、串行约 2s，判据取「< 2s 算并行」，
-	#     留足进程启动抖动余量（单次 fork + sh 解析开销远小于 1s）。
-	#   落点必须是**真实脚本的主循环**（抽 ⑨.1 抽过的那段 + run_one_module），
-	#   而不是另写一份「看起来并行」的参考实现 —— 否则改了脚本也照样绿。
-	if [ -n "${_e2e_body:-}" ] && [ -n "${_one_body:-}" ]; then
-		_par_sleep_body="$(printf 'sleep %s\n' '1')"
-		_par_file="$(mktemp)"
-		_par_logdir="$(mktemp -d)"
-		{
-			printf '%s\n' \
-				'GATE_ENGINE_SET="/usr/bin/true"' \
-				'GATE_ENGINE_DESC="probe-engine"' \
-				'log() { :; }' \
-				'die() { printf "die: %s\\n" "$*" >&2; exit 1; }' \
-				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-par' \
-				'mkdir -p "$GVT_CHECK_CACHE_DIR/go"' \
-				'ROOT_DIR=/tmp' \
-				'PULLED_IMAGES=""' \
-				"GVT_CHECK_LOG_DIR=\"$_par_logdir\"" \
-				'prepare_frontend_deps() { :; }' \
-				'BACKEND_TOML=/tmp/probe-backend.toml' \
-				'FRONTEND_TOML=/tmp/probe-frontend.toml' \
-				'module_dir() { printf "%s" "frontend/management"; }'
-			# 假 pull / run：**每个模块**睡 1s（run_module 内），模拟「两路各自
-			# 都要干一会活」。⚠️ sleep 只放 run_module、不放 pull_image：
-			# 两者在 run_one_module 里是**串行**的（先 pull 再 run），
-			# 若都给 sleep 则单模块自身就要 2s，并行与串行都是 2s、判据失效。
-			# 目标：单模块 1s ⇒ 并行 ≈ 1s、串行 ≈ 2s、判据 < 2s 能区分。
-			printf '%s\n' 'pull_image() { return 0; }'
-			printf '%s\n' 'run_module() { '"$_par_sleep_body"'; return 0; }'
-			[ -n "${_lname_body:-}" ] && printf '%s\n' "$_lname_body"
-			[ -n "${_imgmap_body:-}" ] && printf '%s\n' "$_imgmap_body"
-			printf '%s\n' "$_one_body"
-			printf '%s\n' \
-				'MODULES="backend frontend/management"' \
-				'BACKEND_IMAGE="PAR_BACKEND_5150"' \
-				'FRONTEND_IMAGE="PAR_FRONTEND_5150"'
-			printf '%s\n' "$_e2e_body"
-		} >"$_par_file"
-		_par_t0="$(date +%s 2>/dev/null || echo 0)"
-		( CDPATH= cd /tmp && sh "$_par_file" >/dev/null 2>&1 || true )
-		_par_t1="$(date +%s 2>/dev/null || echo 0)"
-		rm -f "$_par_file"
-		rm -rf "$_par_logdir"
-		_par_dt=$((_par_t1 - _par_t0))
-		if [ "$_par_dt" -lt 2 ]; then
-			ok "gvt-hook-check.sh 前后端真的并行（两路各 1s，墙钟 ${_par_dt}s ≈ max 而非 2s，ISSUE #59）"
+	# ⑨.2 「实际拆分」必须落在**流水线**上，而不是回到脚本里（ISSUE #59 二轮）
+	#   用户二轮诉求：「要实际拆分，不要前后端钩子放在一个任务里面」。
+	#   拆分的落点是 .cnb/dev-produce.yml 的 .gvt-hook-check-cnb：
+	#   stage 的 `jobs` 必须是**对象**（键值对）→ CNB 并行 Job（文档《语法手册》
+	#   「并行 Job」：对象形式并行、数组形式串行）。
+	#   ⚠️ 文本断言看不出「对象还是数组」（两种写法都是缩进块），故优先**解析 YAML**；
+	#     门禁 stage 镜像不一定有 python3，拿不到就退回结构 + 反向文本断言。
+	#   反向断言同样重要：脚本里**不许再出现** fork 式并行（run_one_module /
+	#   日志目录 / .rc 收集）—— 那意味着拆分又缩回了单任务内部。
+	#  ⚠️ 判定用 scripts/cnb/check-gvt-jobs-parallel.sh（POSIX sh + awk，无 python/node）：
+	#     纯 grep 分不出「jobs 是对象还是数组」—— 那恰好是「并行 / 串行」的唯一区别，
+	#     也是 ISUSE #59「实际拆分」的技术落点，必须真的判出来。
+	#     该辅助脚本自带 NO_JOBS / NOT_OBJECT / JOBS_INCOMPLETE 等失败形态，
+	#     本地 `sh scripts/cnb/check-gvt-jobs-parallel.sh` 就能看到细节。
+	jobs_helper=scripts/cnb/check-gvt-jobs-parallel.sh
+	if [ -f "$jobs_helper" ]; then
+		_par_check="$(sh "$jobs_helper" .cnb/dev-produce.yml 2>&1 || true)"
+		case "$_par_check" in
+		*PARALLEL_OK*)
+			ok ".cnb/dev-produce.yml 的 .gvt-hook-check-cnb 用**并行 Job**（jobs 是对象，≥2 个 job 各带 ifModify+script）"
+			;;
+		*)
+			bad ".cnb/dev-produce.yml 的 .gvt-hook-check-cnb 不是并行 Job（jobs 非对象 / job 缺 ifModify 或 script）—— 前后端会缩回一个任务（ISSUE #59）"
+			printf '[check-dev-multistage]    判定结果：%s\n' "$_par_check" >&2
+			;;
+		esac
+		if printf '%s' "$_par_check" | grep -q 'MODS backend,frontend'; then
+			ok "两个并行 job 分别指定 GVT_CHECK_MODULES=backend / frontend/management（一 job 一模块）"
 		else
-			bad "gvt-hook-check.sh 前后端仍是串行（两路各 1s，墙钟 ${_par_dt}s ≈ 两路之和）—— 未落到并行，ISSUE #59 回归"
+			bad "并行 job 未分别指定后端/前端模块 —— 会「两个 job 都跑同一个模块」或漏跑一侧"
 		fi
 	else
-		bad "check-dev-multistage.sh 抽不到主循环/并行单元 —— 无法验证前后端并行（ISSUE #59）"
+		bad "缺少 $jobs_helper —— 无法判定 jobs 是对象还是数组（并行 vs 串行）"
 	fi
-	# ⑨.3 并行不能吞掉失败：每个模块的退出码必须**逐模块收齐**
-	#   后台进程的失败不会自动成为脚本的失败（`cmd &` 的返回码被丢弃），
-	#   所以并行实现必须把 rc 落盘 / 收集，主进程统一读。
-	#   断言：并行分支里出现「写 .rc」与「读 .rc」两件事，且 wait 用到收集到的 PID。
-	_par_blk="$(sed -n "${_e2e_from:-1},\$p" "$GVT_CHECK" | sed -n '1,/^fi/p')"
-	if printf '%s' "$_par_blk" | grep -qE '\.rc' &&
-		printf '%s' "$_par_blk" | grep -qF 'wait '; then
-		ok "gvt-hook-check.sh 并行分支逐模块收退出码（wait + .rc），失败不会被吞（ISSUE #59）"
+	if [ -f "$jobs_helper" ]; then
+		ok "并行判定辅助脚本在位（$jobs_helper，POSIX sh + awk，无 python/node 依赖）"
+	fi
+	# 反向断言：脚本里不许再出现「脚本内 fork 并行」的痕迹
+	#   run_one_module（一轮的 fork 主体）/ GVT_CHECK_LOG_DIR（日志重定向）/
+	#   .rc 收集 —— 只要它们回来，就说明「拆成两个任务」又被塞回一个任务里了。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'run_one_module|GVT_CHECK_LOG_DIR'; then
+		bad "gvt-hook-check.sh 又出现了脚本内 fork 并行的痕迹（run_one_module / 日志目录）—— 应交给流水线的并行 Job（ISSUE #59 二轮）"
 	else
-		bad "gvt-hook-check.sh 并行分支未逐模块收退出码 —— 后台进程失败会被吞成假绿（ISSUE #59）"
+		ok "gvt-hook-check.sh 不再在脚本内 fork 并行（一个 task 一个模块，并行交给流水线）"
+	fi
+	# 单模块语义：脚本必须**取第一个**模块（一次调用只跑一个），
+	# 否则「两个 job 各传自己的模块」会退化成「每个 job 都跑全部模块」（双倍耗时）。
+	if grep -qF "tr ',' ' ' | awk" "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 只取第一个模块（GVT_CHECK_MODULES 单模块语义）"
+	else
+		bad "gvt-hook-check.sh 未做单模块截取 —— 两个 job 会各自跑完全部模块，拆分变成双倍重复"
+	fi
+	# 不指定模块时只做变更检测、不执行检查（本地排障；
+	# CI 由 YAML 显式传 GVT_CHECK_MODULES，两条路径各自明确）
+	if grep -qF '本地复现（任选其一）' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 不指定模块时只打印变更检测结论（本地排障路径明确）"
+	else
+		bad "gvt-hook-check.sh 不指定模块时行为不明确 —— 本地排障会意外触发真实检查"
 	fi
 	# 反向红线：不得再把镜像内 gvt 工具链目录挂进来「跨构建复用」
 	#   镜像入口的逻辑是「工具装不上就报错」，挂进来的目录一旦与新镜像自带布局
@@ -605,27 +581,27 @@ if [ -f "$GVT_CHECK" ]; then
 	#    `npx --no-install vite build` 会 ERR_MODULE_NOT_FOUND 判红，
 	#    报错长得像代码问题（UNRESOLVED_IMPORT / 找不到 vite），极易误诊。
 	#    65a376f 改用官方镜像时把这步删了 → 2026-10-07 构建 cnb-0lf-1k4an57f1 回归。
-	#    断言：函数存在 + **并行单元 run_one_module** 真的会为 frontend/* 调它
-	#    + 调用点在 run 之前。
-	#    ⚠️ ISSUE #59 起「装依赖」从主循环搬进了 run_one_module（每个模块的自有流程），
-	#       因此调用点断言的对象也换成这个函数体 —— 否则会误报「装了函数却不用」。
+	#    断言：函数存在 + **执行段**真的会为 frontend/* 调它 + 调用点在 run 之前。
+	#    ⚠️ ISSUE #59 二轮起脚本是单模块单进程，调用点在**执行段**
+	#       （`case "$MODULE" in frontend/*) prepare_frontend_deps ...`），
+	#       不再是「并行单元 run_one_module」—— 断言对象随之调整。
 	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '^prepare_frontend_deps\(\)'; then
 		ok "gvt-hook-check.sh 定义 prepare_frontend_deps（前端检查前装依赖，ISSUE #29）"
 	else
 		bad "gvt-hook-check.sh 缺少 prepare_frontend_deps —— 前端检查会在干净检出上因缺 node_modules 判红（ISSUE #29 回归）"
 	fi
-	# 调用必须在**并行单元**里（每个模块的自有流程），而不是散落在注释里
-	if printf '%s' "${_one_body:-}" | grep -q 'prepare_frontend_deps'; then
-		ok "gvt-hook-check.sh 并行单元真的会为前端模块装依赖（落在调用链上）"
+	# 调用必须在**执行段**里（前端模块的自有流程），而不是散落在注释里
+	if printf '%s' "${_exec_body:-}" | grep -q 'prepare_frontend_deps'; then
+		ok "gvt-hook-check.sh 执行段真的会为前端模块装依赖（落在调用链上）"
 	else
-		bad "gvt-hook-check.sh 并行单元没调 prepare_frontend_deps —— 装了函数却不用（静默退化）"
+		bad "gvt-hook-check.sh 执行段没调 prepare_frontend_deps —— 装了函数却不用（静默退化）"
 	fi
 	# 依赖安装必须发生在跑检查镜像**之前**（顺序错了等于白装）。
-	# ⚠️ 两处调用点都在 run_one_module 里，故在函数体内比行号：
+	# ⚠️ 三段都在执行段里，故在执行段文本内比行号：
 	#    prepare_frontend_deps 必须在 pull_image / run_module 之前。
-	_prep_line="$(printf '%s\n' "${_one_body:-}" | grep -n 'prepare_frontend_deps "' | head -1 | cut -d: -f1)"
-	_run_line="$(printf '%s\n' "${_one_body:-}" | grep -n 'run_module "\$_id" "\$_img"' | head -1 | cut -d: -f1)"
-	_pull_line="$(printf '%s\n' "${_one_body:-}" | grep -n 'pull_image "\$_img"' | head -1 | cut -d: -f1)"
+	_prep_line="$(printf '%s\n' "${_exec_body:-}" | grep -n 'prepare_frontend_deps "' | head -1 | cut -d: -f1)"
+	_run_line="$(printf '%s\n' "${_exec_body:-}" | grep -n 'run_module "\$MODULE"' | head -1 | cut -d: -f1)"
+	_pull_line="$(printf '%s\n' "${_exec_body:-}" | grep -n 'pull_image "\$IMG"' | head -1 | cut -d: -f1)"
 	if [ -n "$_prep_line" ] && [ -n "$_run_line" ] && [ -n "$_pull_line" ] &&
 		[ "$_prep_line" -lt "$_pull_line" ] && [ "$_pull_line" -lt "$_run_line" ]; then
 		ok "gvt-hook-check.sh 先装前端依赖、再拉镜像、最后跑检查（顺序正确）"
@@ -668,10 +644,67 @@ if printf '%s' "$_gvt_blk" | grep -q 'ifModify: !reference \[.paths-gvt-hook\]';
 else
 	bad ".gvt-hook-check-cnb 未挂 .paths-gvt-hook —— 流水线启动但 stage 全 skip 的迷惑状态"
 fi
-if printf '%s' "$_gvt_blk" | grep -q 'stage-time.sh'; then
-	ok ".gvt-hook-check-cnb 用 stage-time.sh 计时（耗时在构建页面上可读）"
+# 计时：拆成两个任务后，stage-time.sh 落在**每个 job 的 script** 里
+#  （两路耗时分别可读 —— 这正是拆分换来的一半收益，不能糊回一条）。
+#  ⚠️ 断言对象是**整个文件里 gvt 相关片段**，不是 stage 块本身：
+#     锚点形态下 script 在 .gvt-hook-backend-cnb / .gvt-hook-frontend-cnb 里。
+_gvt_timed="$(grep -c 'stage-time.sh "gvt 规范检查' .cnb/dev-produce.yml || true)"
+if [ "$_gvt_timed" -ge 2 ]; then
+	ok "两个 gvt job 各自用 stage-time.sh 计时（前后端耗时分别可读，出现 $_gvt_timed 处）"
 else
-	bad ".gvt-hook-check-cnb 未用 stage-time.sh —— 规范检查耗时不可见"
+	bad "gvt 规范检查未逐 job 计时（出现 $_gvt_timed 处，应 ≥2 = 后端 + 前端）—— 拆了两个任务却只有一份耗时"
+fi
+# 模块级路径集（ISSUE #59 二轮）：拆成两个任务就要有两份输入。
+#  ⚠️ 三处同源：这里定义的两份 → job 级 ifModify 引用 → 脚本 detect_modules 判定。
+#     少一份就会出现「前端改了、前端 job 却被 skip」的假绿。
+for _ps in paths-gvt-backend paths-gvt-frontend; do
+	if grep -q "^\.$_ps:" .cnb/dev-produce.yml; then
+		ok ".cnb/dev-produce.yml 定义了 .$_ps（模块级输入，ISSUE #59 二轮）"
+	else
+		bad ".cnb/dev-produce.yml 缺少 .$_ps —— 模块级 ifModify 没有输入集，前后端无法各自触发"
+	fi
+done
+# 两份模块路径集必须各自被对应的 job 引用（定义了却没人用 = 白拆）
+_back_ps="$(awk '/^\.paths-gvt-backend:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
+_front_ps="$(awk '/^\.paths-gvt-frontend:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
+case "$_back_ps" in
+*'*.go'*) ok ".paths-gvt-backend 覆盖 Go 源码（后端检查的真实输入）" ;;
+*) bad ".paths-gvt-backend 未覆盖 Go 源码 —— 改了后端代码却不跑后端检查（假绿）" ;;
+esac
+case "$_front_ps" in
+*frontend/management/*) ok ".paths-gvt-frontend 覆盖 frontend/management/**（前端检查的真实输入）" ;;
+*) bad ".paths-gvt-frontend 未覆盖 frontend/management/** —— 改了前端代码却不跑前端检查（假绿）" ;;
+esac
+# 交叉红线：前端路径集**不该**含 Go 源码、后端路径集**不该**含前端源码 ——
+# 否则两个 job 会在无关改动上一起启动，「拆成两个任务」的过滤收益归零。
+case "$_front_ps" in
+*'*.go'*) bad ".paths-gvt-frontend 含 Go 源码 —— 改后端会连带启动前端 job，拆分失去过滤意义" ;;
+*) ok ".paths-gvt-frontend 不含 Go 源码（前后端触发互不牵连）" ;;
+esac
+case "$_back_ps" in
+*frontend/management/*) bad ".paths-gvt-backend 含 frontend/management/** —— 改前端会连带启动后端 job，拆分失去过滤意义" ;;
+*) ok ".paths-gvt-backend 不含前端源码（前后端触发互不牵连）" ;;
+esac
+# Pipeline 级并集必须覆盖两份模块路径集（!reference 不能拼数组，只能写并集）
+#  ⚠️ 少了这条：job 该跑、流水线却没启动 —— 也是假绿，且比 job 被 skip 更隐蔽。
+_gvt_union="$(awk '/^\.paths-gvt-hook:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
+_union_missing=0
+for _p in $_back_ps; do
+	case "$_gvt_union" in
+	*"$_p"*) ;;
+	*) _union_missing=1 ;;
+	esac
+done
+for _p in $_front_ps; do
+	case "$_gvt_union" in
+	*"$_p"*) ;;
+	*) _union_missing=1 ;;
+	esac
+done
+if [ "$_union_missing" = "0" ]; then
+	ok ".paths-gvt-hook 是两份模块路径集的并集（Pipeline 级不会漏启动）"
+else
+	bad ".paths-gvt-hook 未覆盖全部模块路径 —— 会出现「job 该跑、流水线却没启动」的假绿（ISSUE #59 二轮）"
 fi
 # 平行性：必须是 dev.yml 里独立的一条流水线
 if grep -qE '^[[:space:]]*-[[:space:]]*name:[[:space:]]*gvt-hook[[:space:]]*$' .cnb/dev.yml; then
@@ -834,7 +867,7 @@ for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
-	scripts/cnb/gvt-hook-check.sh; do
+	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-jobs-parallel.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then
