@@ -81,6 +81,45 @@
 #  改为**不挂缓存**，检查环境完全由镜像决定（少一层变量，失败也少一个怀疑对象）。
 #  ⚠️ 只挂 /go（Go 模块缓存）：它是下载加速，且不参与镜像内的工具安装判定。
 #
+#  ── 前后端**并行**检查（2026-10-07，ISSUE #59）──────────────
+#  用户诉求：「目前的 CICD 是逐一使用 gvt 的 -m 指定项目串行检查，需要改为
+#  前后端并行检查，而不是在一个任务里 -m 依次指定项目串行实现」。
+#
+#  上一版（含本文件直到 #59 之前）是**单进程串行**：
+#    for _id in $MODULES; do
+#      # 前端先 npm ci，后端直接跑；然后 pull + docker run ... hook -m $_id
+#    done
+#  于是「后端 + 前端」两个模块**依次**跑：总墙钟 = 后端耗时 + 前端耗时。
+#  实测这两块各自都要几分钟（后端 go vet / staticcheck / golangci-lint /
+#  go_test，前端 npm ci + oxlint + tsc + vite build），串行的等待纯属浪费。
+#
+#  改成：**每个模块一个后台子进程，同时起跑，最后 wait 汇总**。
+#  收益直接落在墙钟上：串行 T(后端)+T(前端) → 并行 max(T(后端), T(前端))。
+#
+#  落点与纪律（并行最容易踩的坑都在这里）：
+#    · **日志不能交叉**：两个容器同时在跑，若都往 stdout 写，日志会交错成一团，
+#      失败时根本看不出哪一行属于谁。因此每个模块把输出写进**自己的日志文件**
+#      （${GVT_CHECK_LOG_DIR}/<模块>.log），主进程 wait 完后**按模块成块回放**，
+#      顺序固定、可读性与串行时一致（日志体量小，回放代价可忽略）。
+#    · **依赖安装只有前端需要**：npm ci 必须在**前端那条子进程内**、
+#      且在它的 `docker run` **之前**完成（ISSUE #29）。后端不碰它，
+#      两条线因此真正互不阻塞 —— 后端不必等前端的 npm ci。
+#    · **同一批镜像各自 pull**：后端/前端镜像不同（check-backend /
+#      check-frontend），在各自子进程里 pull，互不等待；pull_image 的
+#      幂等去重集合此时每进程一份，各自拉一个镜像，语义不变。
+#    · **退出码必须逐模块收齐**：后台进程的失败不会自动成为脚本的失败。
+#      每个子进程把自己的退出码写进 ${GVT_CHECK_LOG_DIR}/<模块>.rc，
+#      主进程 wait 后统一读 —— 任何一个模块红，整体就红（门禁不因为并行而漏判）。
+#    · **一个模块红不牵连另一个**：不用 `wait -n` 提前返回，让另一个跑完，
+#      这样一次 CI 就能看到全部结论（否则还要重跑一轮才知道前端红没红）。
+#    · **单模块时不 fork**：MODULES 只有一个（只改后端 / 只改前端）时，
+#      直接前台执行 —— 进程数不虚增，日志也不需要中转。
+#
+#  ⚠️ 不做「同模块内部再并行」：`gvt hook -m` 的检查项顺序由 .gvt 配置
+#     决定（check_order），在 CI 里再拆一层等于绕过 gvt 自己的编排（本仓库
+#     已因「在 CI 里养第二套口径」推翻过一版实现，见上）。并行只落在
+#     「模块」这个粒度 —— 正是用户诉求里的「前后端并行」。
+#
 #  ⚠️ 不装工具链、不静默跳过：拿不到镜像/引擎就**明确报错**（门禁不产假绿）。
 # ============================================================
 set -eu
@@ -372,44 +411,159 @@ prepare_frontend_deps() {
 	log "✅ 前端依赖就绪（$_dir/node_modules）"
 }
 
-FAIL_MODULES=""
-OK_MODULES=""
-
-for _id in $MODULES; do
-	case "$_id" in
-	backend) _img="$BACKEND_IMAGE" ;;
-	frontend/*) _img="$FRONTEND_IMAGE" ;;
-	*) die "未知模块类型：$_id（预期 backend 或 frontend/*，见 .gvt/hook/ 目录结构）" ;;
-	esac
-	if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
-		case "$_id" in
-		frontend/*) log "[dry-run] $GATE_ENGINE_DESC run ... node 镜像 npm ci（前端依赖）" ;;
-		esac
-		log "[dry-run] $GATE_ENGINE_DESC pull $_img"
-		log "[dry-run] $GATE_ENGINE_DESC run ... $_img hook -m $_id"
-		OK_MODULES="$OK_MODULES $_id"
-		continue
-	fi
+# ------------------------------------------------------------
+# 单模块执行（并行化的**单元**）
+#
+#  一个模块要做的全部事情，按顺序：
+#    ①（仅前端）装依赖 → ②强制拉镜像 → ③跑检查镜像 → ④把退出码落盘
+#
+#  ⚠️ 这个函数就是被 fork 出去的**子进程主体**，因此它的 stdout/stderr
+#     由调用方重定向到模块专属日志文件（并行时不能交叉写终端）。
+#     它自己不打印汇总，也不 exit 整个脚本 —— 退出码通过 .rc 文件回传，
+#     因为 `(...)&` 的子 shell 退出码在 `wait` 时只能拿到一个，
+#     而我们需要「模块名 → 退出码」的映射来做多模块汇总。
+run_one_module() {
+	_id="$1"
+	_img="$2"
 	_rc=0
-	# 前端模块先备好依赖：检查项要真实跑 prettier/oxlint/tsc/vite，
-	# 干净检出下没有 node_modules（见 prepare_frontend_deps 头部说明）。
+
+	# ① 前端模块先备好依赖（ISSUE #29）：检查项要真实跑 prettier/oxlint/tsc/vite，
+	#    干净检出下没有 node_modules，缺了会把「环境缺依赖」误报成「代码问题」。
 	case "$_id" in
-	frontend/*) prepare_frontend_deps "$(module_dir "$FRONTEND_TOML")" ;;
+	frontend/*) prepare_frontend_deps "$(module_dir "$FRONTEND_TOML")" || return $? ;;
 	esac
-	# 每次检查前强制拉取镜像（ISSUE #51）：失败即 die，不落回旧镜像
-	pull_image "$_img" || exit 1
+
+	# ② 每次检查前强制拉取镜像（ISSUE #51）：失败即非 0 返回，
+	#    本模块判红（调用方据此汇总）——**不降级用节点上的旧镜像**。
+	#    并行下标红只影响本模块，另一条线照常跑完。
+	pull_image "$_img" || return 1
+
+	# ③ 跑检查：`gvt hook -m <模块>`，检查项/阈值全由 .gvt 配置决定
 	run_module "$_id" "$_img" || _rc=$?
+
 	if [ "$_rc" = "0" ]; then
-		OK_MODULES="$OK_MODULES $_id"
 		log "✅ $_id 通过"
 	else
-		FAIL_MODULES="$FAIL_MODULES $_id"
 		printf '[gvt-hook] ❌ %s 未通过（退出码 %s）\n' "$_id" "$_rc" >&2
 		# gvt 把详细日志写 .gvtLog/（已 gitignore），失败时指路省一轮找日志
 		[ -f "$ROOT_DIR/.gvtLog/gvt-hook.log" ] &&
 			printf '[gvt-hook]    详情：.gvtLog/gvt-hook.log（项级摘要） / .gvtLog/gvt-err.log（原始输出）\n' >&2
 	fi
-done
+	return "$_rc"
+}
+
+# ------------------------------------------------------------
+# 并行调度：每模块一个子进程，同时起跑
+#
+#  · 日志落 ${GVT_CHECK_LOG_DIR}/<模块>.log（目录名里的 `/` 换成 `_`），
+#    wait 完后按模块成块回放 —— 并行时重定向到文件，避免两路输出交错；
+#  · 退出码落 <模块>.rc：后台进程的失败不会自动传播，必须显式收齐；
+#  · 单模块时**不起后台**（直接前台跑，日志就是终端本身）：
+#    只改后端或只改前端是最常见的场景，多一层 fork + 中转没有必要。
+# ------------------------------------------------------------
+GVT_CHECK_LOG_DIR="${GVT_CHECK_LOG_DIR:-${TMPDIR:-/tmp}/gvt-check-logs}"
+mkdir -p "$GVT_CHECK_LOG_DIR"
+
+# 模块名 → 日志/状态文件名（`/` 不能进文件名）
+log_name() { printf '%s' "$1" | tr '/' '_'; }
+
+# 模块 → 检查镜像（模块类型只有两类，映射集中一处，两条分支共用）
+module_image() {
+	case "$1" in
+	backend) printf '%s' "$BACKEND_IMAGE" ;;
+	frontend/*) printf '%s' "$FRONTEND_IMAGE" ;;
+	*) die "未知模块类型：$1（预期 backend 或 frontend/*，见 .gvt/hook/ 目录结构）" ;;
+	esac
+}
+
+FAIL_MODULES=""
+OK_MODULES=""
+
+# dry-run 只打印「将要做什么」，不真跑（本地排障用）
+dry_run_one() {
+	_id="$1"
+	_img="$2"
+	case "$_id" in
+	frontend/*) log "[dry-run] $GATE_ENGINE_DESC run ... node 镜像 npm ci（前端依赖）" ;;
+	esac
+	log "[dry-run] $GATE_ENGINE_DESC pull $_img"
+	log "[dry-run] $GATE_ENGINE_DESC run ... $_img hook -m $_id"
+}
+
+# 单模块（最常见的「只改后端 / 只改前端」）：**前台**直接跑，不起后台 ——
+# 进程数不虚增，日志就是终端本身，无需中转与回放。
+# ⚠️ 判据用 `wc -w` 数词数（POSIX sh 下没有数组，这是最稳的计数方式）。
+if [ "$(printf '%s' "$MODULES" | wc -w)" = "1" ]; then
+	_id="$MODULES"
+	_img="$(module_image "$_id")"
+	if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
+		dry_run_one "$_id" "$_img"
+		OK_MODULES="$OK_MODULES $_id"
+	else
+		_rc=0
+		run_one_module "$_id" "$_img" || _rc=$?
+		if [ "$_rc" = "0" ]; then
+			OK_MODULES="$OK_MODULES $_id"
+		else
+			FAIL_MODULES="$FAIL_MODULES $_id"
+		fi
+	fi
+else
+	# 多模块：**逐个 fork 出去、先全部起跑**（这就是「前后端并行」的落点），
+	# 跑完再统一 wait 汇总。每模块的 `模块:pid` 记进 _JOBS。
+	#
+	# ⚠️ 两条纪律，少一条就会静默出错：
+	#   · 输出必须各自落文件 —— 两路同时写终端会交错成乱码，失败时看不出谁红；
+	#   · 退出码必须各自落 .rc 文件 —— 后台进程的失败不会自动成为脚本的失败
+	#     （`cmd &` 的返回码被丢弃），不落盘就会把红吞成假绿。
+	log "并行检查模块：$MODULES（各自独立进程、互不等待）"
+	_JOBS=""
+	for _id in $MODULES; do
+		_img="$(module_image "$_id")"
+		if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
+			dry_run_one "$_id" "$_img"
+			OK_MODULES="$OK_MODULES $_id"
+			continue
+		fi
+		_ln="$(log_name "$_id")"
+		(
+			# 不作重复的 `---- gvt hook -m ... ----` 抬头：run_module 里已经打过，
+			# 这里再打一遍会在日志里出现两行连着一样的标题（实测观感很乱）。
+			# ⚠️ 子 shell 里 $$ 仍是父进程 PID，故用 $PPID 记「挂在哪个父任务下」；
+			# 真正的子进程 PID 由上层 `$!` 捕获并打在启动日志里（两者对照排障用）。
+			log "（模块子进程启动，父 PID $PPID）"
+			rc=0
+			run_one_module "$_id" "$_img" || rc=$?
+			printf '%s\n' "$rc" >"$GVT_CHECK_LOG_DIR/$_ln.rc"
+			exit "$rc"
+		) >"$GVT_CHECK_LOG_DIR/$_ln.log" 2>&1 &
+		_pid=$!
+		_JOBS="$_JOBS $_id:$_pid"
+		log "▶ $_id 已启动（PID $_pid，日志：$GVT_CHECK_LOG_DIR/$_ln.log）"
+	done
+
+	# 等**全部**子进程结束（不用 `wait -n` 提前返回）：一个模块判红时让另一个
+	# 跑完，一次 CI 就能看到全部结论，不必为另一半再跑一轮。
+	for _job in $_JOBS; do
+		_id="${_job%%:*}"
+		_ln="$(log_name "$_id")"
+		wait "${_job##*:}" || true
+		_rc="$(cat "$GVT_CHECK_LOG_DIR/$_ln.rc" 2>/dev/null || echo 1)"
+		# 成块回放本模块日志：多路并行也不会交错成乱码。
+		# ⚠️ 不加 `[gvt-hook] ` 前缀 —— 模块日志里 `log()` 已经打过，
+		#    叠加会变成 `[gvt-hook] [gvt-hook] ...`（本地实测）；用固定缩进
+		#    既区分「这是回放内容」，也能让原始 docker/gvt 输出对齐。
+		printf '\n[gvt-hook] ===== %s 输出（%s）=====\n' "$_id" "$GVT_CHECK_LOG_DIR/$_ln.log"
+		if [ -f "$GVT_CHECK_LOG_DIR/$_ln.log" ]; then
+			sed 's/^/  | /' "$GVT_CHECK_LOG_DIR/$_ln.log"
+		fi
+		if [ "$_rc" = "0" ]; then
+			OK_MODULES="$OK_MODULES $_id"
+		else
+			FAIL_MODULES="$FAIL_MODULES $_id"
+		fi
+	done
+fi
 
 # ------------------------------------------------------------
 # 汇总
