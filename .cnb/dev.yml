@@ -219,6 +219,12 @@ master:
     #  脚本直接跑在宿主机上）。节点上没有 go / node 也不需要 —— 检查镜像自带
     #  工具链，脚本用节点自带的 docker 跑它即可；探不到引擎时明确报错
     #  （不静默假绿，见 scripts/cnb/gvt-hook-check.sh）。
+    #  ⚠️ 这段话 759b07c 拆流水线时**只留了注释、丢了字段** —— 两条片段里
+    #     `runner` / `env` 被漏掉，于是回落到默认构建机（容器模式、amd64、
+    #     无 docker），双双判红（ISSUE #63，构建 cnb-86k-1k4bi4u40）。
+    #     2026-10-08 已在 .cnb/dev-produce.yml 的两条片段上补回，并加了
+    #     代码级门禁断言（scripts/cnb/check-gvt-pipelines-split.sh 的
+    #     RUNNER_MISSING）钉住 —— **口径写在注释里不算数，字段在位才算**。
     #  ⚠️ 不要声明 `services: [docker]`（自托管节点上 Prepare 必红，
     #     ISSUE #144/#145 实测）；也不要照抄 ② 官网线的 job 级 docker.image
     #     （那是它「模式自适应」的开关，本线不需要）。
