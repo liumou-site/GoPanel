@@ -11,8 +11,8 @@
 //
 // 卸载流程见 uninstall.go（独立成文件：本文件已接近 funlen 上限）。
 //
-// 安装成功后打印的「访问面板」地址见 printAccessURLs：遍历本机各网卡 IPv4
-// 逐个拼完整 URL（internal/netaddr），不再给 http://<本机IP>:12395 这种占位符。
+// 安装成功后打印的「访问面板」地址见 accessurl.go（独立成文件：本文件已接近
+// funlen / 行数上限，且「装完该访问哪个地址」与 systemd 服务管理是两回事）。
 //
 // 仅 Linux + systemd + root 环境可用；其他环境明确报错退出，
 // 不会静默降级为前台运行（前台运行请直接执行二进制，不带这些参数）。
@@ -26,18 +26,14 @@ package app
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 
 	"gitee.com/liumou_site/glsm/v2"
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	"cnb.cool/liumou.site/GoPanel/internal/netaddr"
 )
 
 // serviceName systemd 服务名（unit 文件名 = 服务名 + .service）。
@@ -145,44 +141,6 @@ func newService() (*glsm.Service, error) {
 	svc.LimitNOFILE = 65535
 	svc.PIDFile = pidFilePrimary
 	return svc, nil
-}
-
-// printAccessURLs 打印面板访问地址：遍历本机所有非回环网卡的 IPv4，
-// 逐个拼成可直接粘贴的完整 URL（多网卡机器不必再猜该用哪个 IP），
-// 回环地址单列一条（SSH 端口转发 / 本机反代场景用）。
-//
-// 站点地址（域名 / 反代部署）优先取 GOPANEL_BASE_URL / config.server.site_url：
-// 那种场景下网卡 IP 拼出来的地址一律不通，多列只会误导。
-//
-// 本函数在服务安装成功后调用，配置读取失败不算错误——按默认端口拼即可，
-// 网卡地址与端口无关，装完了就是能访问。
-func printAccessURLs(out io.Writer) {
-	_, _ = fmt.Fprintln(out, "访问面板（首次访问按向导初始化管理员）：")
-	for _, u := range netaddr.URLs(accessSiteURL(), accessPort()) {
-		_, _ = fmt.Fprintln(out, "  "+u)
-	}
-}
-
-// accessPort 面板监听端口：配置读不到时用内置默认端口（12395）。
-func accessPort() int {
-	cfg, err := config.Load(resolveConfigFile(""))
-	if err != nil || cfg == nil || cfg.Server.Port <= 0 {
-		return config.DefaultPort
-	}
-	return cfg.Server.Port
-}
-
-// accessSiteURL 显式配置的站点地址（域名 / 反代部署）：环境变量优先，其次配置文件。
-// 环境变量先取是为了不依赖配置文件是否可读——排障时经常只剩一个变量。
-func accessSiteURL() string {
-	if v := strings.TrimSpace(os.Getenv(envBaseURL)); v != "" {
-		return v
-	}
-	cfg, err := config.Load(resolveConfigFile(""))
-	if err != nil || cfg == nil {
-		return ""
-	}
-	return cfg.Server.SiteURL
 }
 
 // runServiceCommand 执行服务管理命令，返回进程退出码。
