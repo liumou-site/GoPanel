@@ -386,12 +386,17 @@ if [ -f "$GVT_CHECK" ]; then
 	#    做法：抽出 run_module 定义，换上假引擎（echo）与假 log，喂一个探针参数，
 	#    实跑一遍，断言探针参数确实出现在实参里（缺失 = 被 `set --` 吃掉 = 判红）。
 	if _gvt_body="$(sed -n '/^run_module()/,/^}/p' "$GVT_CHECK")" && [ -n "$_gvt_body" ]; then
+		#  run_module 依赖 replay_until_done（输出回放，ISSUE #76）——
+		#  只抽 run_module 会让探针跑不起来（replay_until_done: not found）。
+		_replay_body="$(sed -n '/^replay_until_done()/,/^}/p' "$GVT_CHECK")"
 		_gvt_probe_file="$(mktemp)"
 		{
 			printf '%s\n' \
 				'GATE_ENGINE_SET="/usr/bin/echo"' \
 				'log() { :; }' \
-				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-probe'
+				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-probe' \
+				'mkdir -p "$GVT_CHECK_CACHE_DIR"'
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_gvt_body"
 			printf '%s\n' 'run_module backend PROBE_IMAGE_9377'
 		} >"$_gvt_probe_file"
@@ -483,6 +488,7 @@ if [ -f "$GVT_CHECK" ]; then
 				'FRONTEND_DIR=frontend/management' \
 				'IMG=SEQ_IMAGE_7301' \
 				'prepare_frontend_deps() { :; }'
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' "$_exec_body"
@@ -491,7 +497,7 @@ if [ -f "$GVT_CHECK" ]; then
 		rm -f "$_seq_file"
 		rm -rf "$_seq_dir"
 		if printf '%s' "$_seq_out" | grep -q 'pull SEQ_IMAGE_7301' &&
-			printf '%s' "$_seq_out" | grep -q 'run --rm --pull=always' &&
+			printf '%s' "$_seq_out" | grep -q 'run --rm -t --pull=always' &&
 			printf '%s' "$_seq_out" | grep -q 'hook -m frontend/management'; then
 			ok "gvt-hook-check.sh 单模块执行链先 pull 再 run --pull=always hook -m（ISSUE #51 落在调用链上）"
 		else
@@ -499,7 +505,7 @@ if [ -f "$GVT_CHECK" ]; then
 		fi
 		#  顺序断言：pull 行号必须早于 run 行号（两者都没抓到也已判红）
 		_seq_pull="$(printf '%s\n' "$_seq_out" | grep -n 'pull SEQ_IMAGE_7301' | head -1 | cut -d: -f1)"
-		_seq_run="$(printf '%s\n' "$_seq_out" | grep -n 'run --rm --pull=always' | head -1 | cut -d: -f1)"
+		_seq_run="$(printf '%s\n' "$_seq_out" | grep -n 'run --rm -t --pull=always' | head -1 | cut -d: -f1)"
 		if [ -n "${_seq_pull:-}" ] && [ -n "${_seq_run:-}" ] && [ "$_seq_pull" -lt "$_seq_run" ]; then
 			ok "gvt-hook-check.sh 先 pull 后 run（顺序正确：拉取失败在 run 之前就暴露）"
 		else
@@ -574,6 +580,7 @@ prepare_frontend_deps() { :; }
 '
 		{
 			printf '%s\n' "$_probe_common"
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' 'MODULE=backend'
 			printf '%s\n' 'run_module "$MODULE" "$IMG"'
@@ -581,6 +588,7 @@ prepare_frontend_deps() { :; }
 		} >"$_indep_a"
 		{
 			printf '%s\n' "$_probe_common"
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' 'MODULE=frontend/management'
 			printf '%s\n' 'run_module "$MODULE" "$IMG"'

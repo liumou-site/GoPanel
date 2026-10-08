@@ -106,6 +106,21 @@
 #  改为**不挂缓存**，检查环境完全由镜像决定（少一层变量，失败也少一个怀疑对象）。
 #  ⚠️ 只挂 /go（Go 模块缓存）：它是下载加速，且不参与镜像内的工具安装判定。
 #
+#  ── 输出必须实时可见（2026-10-08，ISSUE #76 现场）────────────
+#  平台看门狗按「任务多久没有输出」判死。检查镜像里跑的是 golangci-lint 这类
+#  「先静默几分钟、最后一次性吐结论」的工具，而 `docker run` **默认没有 TTY**，
+#  容器里认为 stdout 是管道 → **块缓冲**（攒满 4KB/8KB 才吐一坨）。
+#  两头一叠，这几分钟里 CI 日志一个字都没有，进程被看门狗掐掉（返回码 -1 /
+#  signal 9），日志正好停在检查项标题那一行 —— 看起来像代码问题，实则是
+#  输出被吞（构建 cnb-noe-1k4cqpl4s / cnb-5m2-1k4bh2l6a：检查本身十几秒跑完，
+#  却分别挂了 10 分钟和 2 小时）。
+#  解法两条，都要：
+#    · `docker run -t` —— 让容器内认为 stdout 是终端，改**行缓冲**；
+#    · replay_until_done —— 输出落盘后由宿主机侧**实时回放**到 CI 日志。
+#  ⚠️ 回放**不能**写成 `cmd | tee`：POSIX sh 没有 `pipefail`，管道退出码是
+#     tee 的（恒 0），检查的真实失败会被吞成「全绿」—— 这是本仓库最忌讳的
+#     假绿（门禁宁可红）。故一律走**重定向 + wait**，退出码如实返回。
+#
 #  ⚠️ 不装工具链、不静默跳过：拿不到镜像/引擎就**明确报错**（门禁不产假绿）。
 # ============================================================
 set -eu
@@ -327,10 +342,79 @@ mkdir -p "$GVT_CHECK_CACHE_DIR/go"
 #  · 只把 Go 模块缓存挂到镜像内的 /go（GOMODCACHE）加速依赖下载；
 #    gvt 工具链**不挂缓存**，完全由镜像自带（ISSUE #51，见头部说明）。
 # ------------------------------------------------------------
+
+# ------------------------------------------------------------
+# 实时回放：把「静默期很长」的命令输出边跑边打进 CI 日志
+#
+#  ── 为什么必须这么做（两个坑，缺一个就出事故）────────────────
+#   ① 平台看门狗按「任务多久没有输出」判死（报错原文
+#      「任务超过(10m0s)没有任何输出而被强制关闭」，返回码 -1 / signal 9）。
+#      golangci-lint / npm ci 都是「静默跑几分钟、最后一次性吐结论」的工具：
+#      输出被管道或容器攒住时，这几分钟里 CI 日志一个字都没有，进程就被掐掉 ——
+#      日志正好停在检查项标题那一行，看起来像代码问题，实则是输出被吞
+#      （构建 cnb-noe-1k4cqpl4s / cnb-5m2-1k4bh2l6a 现场：检查本身十几秒跑完，
+#       却分别挂了 10 分钟和 2 小时）。
+#   ② POSIX sh 没有 `pipefail`，`cmd | tee file` 的退出码是 **tee** 的（恒 0）
+#      —— 真实失败被吞成「全绿」（本仓库最忌讳的假绿）。
+#      故先重定向到文件（退出码原样拿到），再轮询回放该文件。
+#
+#  ── 用法 ─────────────────────────────────────────────────────
+#    _rc=0
+#    ( set -- $GATE_ENGINE_SET; "$@" run ... ) >"$log" 2>&1 &
+#    _pid=$!
+#    replay_until_done "$log" "$_pid" || _rc=$?
+#    …
+#  即：调用方自己 `&` 起后台子 shell 并把 stdout/stderr 重定向到 $log，
+#  然后把 pid 交给本函数回放 —— 这样既不碰调用方的位置参数（`set --` 的坑），
+#  也不必把引擎命令塞进 `sh -c` 的嵌套引号里。
+#  ⚠️ 回放期间本函数会周期性 `sleep`，故它只适合「长时间静默」的调用点。
+# ------------------------------------------------------------
+replay_until_done() {
+	_rp_log="$1"
+	_rp_pid="$2"
+	_rp_played=0
+	while kill -0 "$_rp_pid" 2>/dev/null; do
+		if [ -s "$_rp_log" ]; then
+			_rp_total="$(wc -l <"$_rp_log" | tr -d '[:space:]')"
+			if [ "$_rp_total" -gt "$_rp_played" ]; then
+				sed -n "$((_rp_played + 1)),${_rp_total}p" "$_rp_log"
+				_rp_played="$_rp_total"
+			fi
+		fi
+		sleep 2
+	done
+
+	_rp_rc=0
+	wait "$_rp_pid" || _rp_rc=$?
+
+	# 收尾：补齐最后一轮没来得及回放的尾巴（失败结论行通常在这里）
+	if [ -s "$_rp_log" ]; then
+		_rp_total="$(wc -l <"$_rp_log" | tr -d '[:space:]')"
+		if [ "$_rp_total" -gt "$_rp_played" ]; then
+			sed -n "$((_rp_played + 1)),${_rp_total}p" "$_rp_log"
+		fi
+	fi
+	return "$_rp_rc"
+}
+
 run_module() {
 	_id="$1"
 	_img="$2"
 	log "---- gvt hook -m $_id（$_img）----"
+	# 模块标识可能带 `/`（frontend/management）—— 直接把 `-m` 的值拼进文件名
+	# 会去创建一个不存在的子目录（`gvt-check-frontend/management.log`），
+	# 重定向当场失败。把 `/` 换成 `-` 做一次扁平化，得到 gvt-check-frontend-management.log。
+	_log="$GVT_CHECK_CACHE_DIR/gvt-check-$(printf '%s' "$_id" | tr '/' '-').log"
+	: >"$_log"
+	# ⚠️ `-t` 不是「为了颜色好看」：它让容器内认为 stdout 是终端，从而**行缓冲**
+	#     而不是块缓冲（攒满 4KB/8KB 才吐一坨）。golangci-lint 这类「先静默几分钟、
+	#     最后一次性输出结论」的工具，不加 `-t` 时这几分钟里 CI 日志一个字都没有，
+	#     「10m 无输出」的看门狗直接掐进程（返回码 -1 / signal 9）。
+	#     容器内行缓冲 + replay_until_done 的落盘回放，两头都不攒输出。
+	# ⚠️ 不要改用 `cmd | tee`：POSIX sh 没有 pipefail，真实退出码会被 tee 吞掉
+	#     （门禁「必红」变「全绿」）。这里是**重定向**，退出码由 wait 如实取回。
+	# --pull=always：即使镜像层已在本地，也让引擎回去问一次远端
+	#   （与上方 pull_image 双保险；pull_image 负责把失败显式暴露出来）
 	(
 		_old_ifs="$IFS"
 		IFS='
@@ -338,9 +422,7 @@ run_module() {
 		# shellcheck disable=SC2086
 		set -- $GATE_ENGINE_SET
 		IFS="$_old_ifs"
-		# --pull=always：即使镜像层已在本地，也让引擎回去问一次远端
-		#   （与上方 pull_image 双保险；pull_image 负责把失败显式暴露出来）
-		"$@" run --rm --pull=always \
+		"$@" run --rm -t --pull=always \
 			-v "$PWD:$PWD" -w "$PWD" \
 			-v "$GVT_CHECK_CACHE_DIR/go:/go" \
 			-e WORKSPACE="$PWD" \
@@ -352,7 +434,13 @@ run_module() {
 			-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 			"$_img" \
 			hook -m "$_id"
-	)
+	) >"$_log" 2>&1 &
+	_rc=0
+	replay_until_done "$_log" "$!" || _rc=$?
+	if [ "$_rc" != "0" ]; then
+		log "❌ 原始输出已留存：$_log"
+	fi
+	return "$_rc"
 }
 
 # ------------------------------------------------------------
@@ -411,6 +499,11 @@ prepare_frontend_deps() {
 	_gid="$(id -g 2>/dev/null || echo 0)"
 	_apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; then sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi'
 	_npm_ci="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_lock_hash > node_modules/.lock-hash"
+	# 与 run_module 同口径：`-t` 行缓冲 + 落盘回放（npm ci 在「解析依赖树、
+	# 建立虚拟 store」阶段也常年静默几分钟，同样会撞上「10m 无输出」的看门狗）。
+	# ⚠️ 同样是**重定向**而不是 `| tee`（后者会吞掉 npm 的退出码，见 replay_until_done）。
+	_npm_log="$GVT_CHECK_CACHE_DIR/npm-ci-${_uid}-${_gid}.log"
+	: >"$_npm_log"
 	(
 		_old_ifs="$IFS"
 		IFS='
@@ -419,7 +512,7 @@ prepare_frontend_deps() {
 		set -- $GATE_ENGINE_SET
 		IFS="$_old_ifs"
 		# --pull=always 与 run_module 同口径；NODE_IMAGE 见 scripts/cnb/image-env.sh
-		"$@" run --rm --pull=always \
+		"$@" run --rm -t --pull=always \
 			-u "$_uid:$_gid" \
 			-e HOME=/tmp \
 			-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
@@ -428,9 +521,12 @@ prepare_frontend_deps() {
 			-w "/src/$_dir" \
 			"${NODE_IMAGE:-node:22-alpine}" \
 			sh -c "$_apk_mirror_cmd; $_npm_ci"
-	) || die "前端依赖安装失败（$_dir，npm ci）
+	) >"$_npm_log" 2>&1 &
+	_npm_rc=0
+	replay_until_done "$_npm_log" "$!" || _npm_rc=$?
+	[ "$_npm_rc" = "0" ] || die "前端依赖安装失败（$_dir，npm ci，原始输出：$_npm_log）
        · 依赖装不上时前端检查必然红，且报错长得像代码问题（UNRESOLVED_IMPORT /
-         ERR_MODULE_NOT_FOUND）—— 先看这里的 npm 输出，别去改 vite.config；
+         ERR_MODULE_NOT_FOUND）—— 先看上面的 npm 输出，别去改 vite.config；
        · 源地址：NPM_REGISTRY=${NPM_REGISTRY:-https://registry.npmmirror.com}
          与 frontend/management/package-lock.json 的 resolved 保持一致。"
 	log "✅ 前端依赖就绪（$_dir/node_modules）"
