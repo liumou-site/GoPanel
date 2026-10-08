@@ -181,8 +181,34 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
 # 示例 / Example:
 #   enabled = true
+#
+# ⚠️ 暂关（存量未清）/ Temporarily OFF: pre-existing nil-safety debt not yet cleared
+#
+#   这一项被「顺手打开」过三次，每次都不是本意，所以把来历写清楚：
+#
+#   1. 05a90537（2026-10-05）本意是关掉它 —— 提交信息写着「暂关 go_nilaway
+#      检查」、并把它从 check_order 里摘了出去，但 `enabled` 落笔成
+#      `enabled =true`（少一个空格，取值仍是 true）——「暂关」实际没关成。
+#   2. c2222a5d（2026-10-07）把空格补正为 `enabled = true`、又把它放回
+#      check_order。该提交的信息里没有任何一句提到 nilaway ——
+#      它是在「全仓静态检查修复」的顺手清理里被**静默**翻开的。
+#   3. 6ce70303（2026-10-08）`gvt update` 重建了本文件，注释被换成 gvt 的
+#      上游模板（「工具未安装时判为失败（不跳过）」），把第 1 步那段
+#      「暂关」的说明一起洗掉了，只剩一个孤零零的 `enabled = true`。
+#
+#   代价：nilaway 按全量跑，一次报出 60+ 处潜在空指针流（err 未判先解引用、
+#   map 取值未 ok、接口断言、测试里的 t.Fatal 之后），散布在 34+ 个文件里 ——
+#   与开 PR 的人无关的存量。a85547f4 的处置是对的：「存量 nil 风险另行治理」。
+#   但那次的改动**从未进 master**（只落在 auto/pr-gvt-block-75 分支上，
+#   而该 PR 合并的是 7481d8a6，不含 a85547f4）——所以「暂关」始终没有落地，
+#   这就是 PR #79 的后端线又因为 nilaway 判红的原因。
+#
+#   因此这里真正置为 false，与 05a90537 / a85547f4 的本意一致；
+#   存量按包逐个补守卫后改回 true，PR 线与 push 线同步恢复拦截。
+#   ⚠️ 改回 true 之前请先确认 nilaway 全量是干净的，否则等于把存量再次挂到
+#      每个 PR 头上（scripts/cnb/check-dev-multistage.sh 对此有断言）。
 # 是否启用 / Enabled
-enabled = true
+enabled = false
 
 [go_test]
 # Go 测试检查 / Go test

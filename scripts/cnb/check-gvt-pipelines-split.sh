@@ -55,8 +55,9 @@ set -eu
 #    · push 线：`sh $0 .cnb/dev-produce.yml .cnb/dev.yml`      → .gvt-hook-*-cnb
 #    · PR 线  ：`sh $0 .cnb/pr-produce.yml  .cnb.yml pr`       → .pr-gvt-*-cnb
 #  ISSUE #75 起 PR 线也要「前后端各一条独立流水线」，两条线的 YAML 形态相同、
-#  只有片段名前缀不同（`.gvt-hook-` / `.pr-gvt-`）与落点不同（自托管节点 /
-#  平台构建机）。与其复制一份判定逻辑（两份迟早漂移），不如把前缀参数化：
+#  只有片段名前缀不同（`.gvt-hook-` / `.pr-gvt-`）；**落点也已统一**
+#  （2026-10-09 起两线都是根组织自托管构建机）。与其复制一份判定逻辑
+#  （两份迟早漂移），不如把前缀参数化：
 #
 #  参数：$1 = 片段定义所在文件（片段文件，主输入）
 #        $2 = 流水线声明所在文件（触发线，用 getline 读它的行号）
@@ -66,10 +67,12 @@ set -eu
 #    · push 线（prefix=hook）：runner + env + ifModify + script 四项都要 ——
 #      缺 runner 会回落默认构建机（容器模式、无 docker → 检查镜像跑不起来）；
 #      缺 ifModify 会让「只改前端」时后端那条也启动（过滤精度丢失）；
-#    · PR 线（prefix=pr）：只要求 script。**刻意不挂 ifModify**（`hook -m` 是
-#      模块全量检查，按改动裁剪输入 = 放过旧问题），`runner` 也不需要
-#      （默认节点就是它要的平台构建机）；落点改由 check-dev-multistage.sh
-#      判「services: [docker] 必须在场」（平台线上才有 dind）。
+#    · PR 线（prefix=pr）：runner + script 两项要 ——
+#      2026-10-09 起 PR 线落点改为**与 push 线同一台组织构建机**，
+#      故 runner 同样是在场条件（缺了回落默认构建机、无 docker，必然判红）；
+#      仍**刻意不挂 ifModify**（`hook -m` 是模块全量检查，按改动裁剪输入
+#      = 放过旧问题），也**不需要 env 之外的平台线字段**。
+#      落点细节（namespace 取值、不得有 services）由 check-dev-multistage.sh 判。
 PREFIX="${3:-hook}"
 case "$PREFIX" in
 hook | pr) ;;
@@ -144,14 +147,16 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 			if (!has_if[i]) no_if[i] = 1
 			if (!has_script[i]) no_script[i] = 1
 			if (!has_if[i] || !has_script[i]) complete = 0
-			#  push 线：runner 与 env 都必须在场（ISSUE #63 的判红项）。
-			#  PR 线：只把「没有 env」记为提示（ENV_OPTIONAL），不判红。
+			#  两线都要求 runner 在场（ISSUE #63 的判红项）；PR 线自 2026-10-09
+			#  起落点也改到组织构建机，runner 同样是「能不能跑起来」的前提。
 			if (!has_runner[i]) missing_runner[i] = 1
+			#  env：push 线必须有；PR 线可省（.env-cn.pr 与 dev 同值，缺了不判红）。
 			if (!has_env[i] && prefix == "hook") missing_runner[i] = 1
 		}
 
-		#  缺失字段按线分档（严度见头部）：hook 线缺 ifModify/script 即判红；
-		#  pr 线只要求 script 在场。
+		#  缺失字段按线分档（严度见头部）：
+		#  · hook 线缺 ifModify 或 script 即判红；
+		#  · pr 线缺 script 即判红（ifModify 本就不该有 —— 见下方反向红线）。
 		if (prefix == "hook") {
 			if (!complete) {
 				printf "JOBS_INCOMPLETE missing=ifModify/script\n"
@@ -170,22 +175,18 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 			exit 0
 		}
 
-		# ── ④ 两条片段必须各自声明 runner / env（ISSUE #63）──────────
+		# ── ④ 两条片段必须各自声明 runner（ISSUE #63）──────────────
 		#  缺 runner = 回落到默认构建机（容器模式）→ 没有 docker → 检查镜像跑不起来。
 		#  这是**判红**项，不是提醒：缺了它这条流水线必然失败，只是失败在
 		#  「无可用容器引擎」那句上，看起来像环境问题而非配置问题。
-		#  push 线（prefix=hook）：runner 必须有 —— 缺了就回落默认构建机（无引擎）。
-		#  PR 线（prefix=pr）：**默认节点就是它要的平台构建机**，runner 不是成立条件；
-		#  落点由 `services: [docker]`（dind）保证，断言在 check-dev-multistage.sh 里。
-		if (prefix == "hook") {
-			rn = ""
-			for (i = 1; i <= nref; i++) {
-				if (missing_runner[i]) rn = rn (rn == "" ? "" : ",") refname[i]
-			}
-			if (rn != "") {
-				printf "RUNNER_MISSING %s\n", rn
-				exit 0
-			}
+		#  ⚠️ 2026-10-09 起**两线同档**：PR 线也落组织构建机，runner 同样在场条件。
+		rn = ""
+		for (i = 1; i <= nref; i++) {
+			if (missing_runner[i]) rn = rn (rn == "" ? "" : ",") refname[i]
+		}
+		if (rn != "") {
+			printf "RUNNER_MISSING %s\n", rn
+			exit 0
 		}
 
 		# ── ③ 反向红线：两条引用之间不得夹着别的字段行 ────────────

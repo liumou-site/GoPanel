@@ -14,10 +14,14 @@
 #    `docker run <gvt 官方检查镜像> hook -m <模块>`），
 #    检查项 / 阈值 / 顺序全部由 gvt 读 .gvt/hook/ 决定 ——
 #    PR 线与 push 线**同源**，不存在「PR 查一套、push 查另一套」的漂移。
-#    与 push 线唯一的差别是**落点**：
-#      · push 线 → 根组织 ARM64 自托管节点（自备 docker）；
-#      · PR 线   → **平台构建机**（job 级 `services: [docker]` 注入 dind）。
-#        PR 分支的外部贡献者碰不到自托管节点，也不该让 PR 占自有节点的资源。
+#    与 push 线**完全同口径**，包括**落点**：
+#      · push 线 → 根组织 ARM64 自托管节点（runner.namespace: group，自备 docker）；
+#      · PR 线   → 同上，**根组织 ARM64 自托管构建机**。
+#        PR 与 push 落在同一台组织构建机上：检查环境一致（同镜像 / 同引擎），
+#        结论不会因为「谁在跑」而漂移；也不再按平台构建机的核时计费。
+#        ⚠️ 因此 PR 线**不声明** `services: [docker]`：自托管节点上平台 Prepare
+#        会以 `-v <workspace>/:undefined` 起 dind 并在返回码 125 失败
+#        （ISSUE #144/#145 实测）。节点自带的 docker 就是检查镜像的引擎。
 #
 #  ── 两条流水线，不是一个 stage 的两个 job ───────────────────
 #    与 push 线完全同构（ISSUE #59 三轮的教训，别再退回）：
@@ -43,20 +47,31 @@
 #    `.cnb.yml` 的 pull_request 段引用本文件的片段。按平台文档《配置文件》，
 #    pull_request 支持**分支过滤**：下面的 `pull_request: branches: [master]`
 #    限定「以 master 为目标分支的 PR 才触发」—— 与 dev 线只跑 master push 对称。
-#    PR 线跑在平台构建机（云原生构建 CPU，按「节点规格 × 时长」计核时），
-#    所以能省则省：分支过滤 + 前后端各一条（互不等待，墙钟 ≈ 最慢那条）。
+#    ⚠️ 本仓库的触发段实际选的是**数组形态**（不做分支过滤），见 .cnb.yml 末尾；
+#       这一段描述的是平台能力，不要据此以为配置里已有 `branches: [master]`。
+#    PR 线与 push 线同落在**组织构建机**上（自有节点，不按平台核时计费），
+#    所以开销只剩「自有节点的占用时长」——前后端各一条（互不等待，
+#    墙钟 ≈ 最慢那条），与 push 线同构。
 # ============================================================
 
-# ── 后端规范检查（PR 线，平台构建机）─────────────────────────
+# ── 后端规范检查（PR 线，组织构建机）─────────────────────────
 .pr-gvt-backend-cnb: &pr-gvt-backend-cnb
   name: pr-gvt-backend
-  # 平台构建机：`services: [docker]` 注入 dind，检查镜像由它跑。
-  # ⚠️ 这一行只在本线合法 —— 自托管节点（dev 线）声明它会让平台 Prepare
-  #    以 `-v <workspace>/:undefined` 失败（返回码 125，ISSUE #144/#145）。
-  #    仓库的 PR 安全门禁（scripts/cnb/check-pr-branch-safeguards.sh 第 5 步）
-  #    也按这个口径断言：平台线上必须有它，自托管线上必须没有。
-  services:
-    - docker
+  # 落点：**根组织 ARM64 自托管构建机**（与 push 线一致）。
+  # ⚠️ 这一段是落到组织构建机的**唯一**开关，不是装饰：缺了它平台回落到默认
+  #    构建机（容器模式、amd64、无 docker.sock），gvt-hook-check.sh 的引擎探测
+  #    必然落空（`无可用容器引擎`），PR 一开就红（ISSUE #63 现场）。
+  # ⚠️ 不要声明 `services: [docker]`：自托管节点上平台 Prepare 会因
+  #    `-v <workspace>/:undefined` 失败（返回码 125，ISSUE #144/#145 实测）；
+  #    节点自带的 docker 就是检查镜像的引擎（脚本内 host-engine.sh 探活）。
+  #    ⚠️ 本仓库的 PR 安全门禁（scripts/cnb/check-pr-branch-safeguards.sh 第 5 步）
+  #       原先断言「平台线上必须有 services」，随本改动一并改口径 —— 见该脚本。
+  runner:
+    namespace: group
+    tags:
+      - linux
+      - arm64
+      - 96C512G
   env: !reference [.env-cn, pr]
   stages:
     # 构建环境自检（纯诊断、恒 exit 0）—— 与 push 线同款，排障时一眼可见节点事实
@@ -73,13 +88,19 @@
         export GVT_CHECK_MODULES=backend
         bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend，PR 拦截）" bash scripts/cnb/gvt-hook-check.sh
 
-# ── 前端规范检查（PR 线，平台构建机）─────────────────────────
+# ── 前端规范检查（PR 线，组织构建机）─────────────────────────
 #  ⚠️ 前端那条自己装 npm 依赖（npm ci，在 gvt-hook-check.sh 的
 #     prepare_frontend_deps 里）—— 与后端流水线互不等待，这也是拆两条的收益之一。
 .pr-gvt-frontend-cnb: &pr-gvt-frontend-cnb
   name: pr-gvt-frontend
-  services:
-    - docker
+  # 落点：**根组织 ARM64 自托管构建机**（与 push 线一致）——
+  # 与后端那条同一个口径，理由同上（含「不要声明 services」）。
+  runner:
+    namespace: group
+    tags:
+      - linux
+      - arm64
+      - 96C512G
   env: !reference [.env-cn, pr]
   stages:
     - name: prepare-diag
