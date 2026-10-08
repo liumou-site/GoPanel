@@ -6,9 +6,10 @@
 #  .cnb/checks.yml 的 lint-check / lint-frontend 以及 dev 线的 gvt 规范检查
 #  都要跑容器（gvt 官方检查镜像 check-backend / check-frontend），因此需要一个
 #  可用的 docker。
-#    · PR / release 线跑在平台构建机上，job 自带 dind（Pipeline 级
+#    · release 线跑在平台构建机上，job 自带 dind（Pipeline 级
 #      `services: [docker]` 注入 daemon + CLI），docker 直接可用；
-#    · dev 线（master push）跑在自托管节点上，按 CNB 官方文档《构建节点》：
+#    · PR 线（pull_request）与 dev 线（master push）都跑在**根组织自托管
+#      构建机**上（runner.namespace: group），按 CNB 官方文档《构建节点》：
 #      「自定义 Runner 默认不开启 Docker 能力，构建脚本直接运行在宿主机上」，
 #      因此 docker 就是**节点自己的 docker**，探测即可。
 #

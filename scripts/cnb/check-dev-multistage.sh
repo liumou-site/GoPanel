@@ -894,9 +894,14 @@ done
 #      任何流水线（看起来像「PR 变绿了」）；
 #    · 触发段丢失/错位：pull_request 段被删、被写成某个具体分支名
 #      （平台规则：pull_request 是**分支过滤器**，不是分支名）；
-#    · 落点退化：片段缺 `services: [docker]` → 平台构建机上没有 dind →
-#      gvt-hook-check.sh 的引擎探测必然落空（`无可用容器引擎`），
-#      PR 一开就红，看起来像代码问题。
+#    · 落点退化：片段缺 `runner.namespace: group` → 平台回落到**默认构建机**
+#      （容器模式、amd64、无 docker.sock）→ gvt-hook-check.sh 的引擎探测必然
+#      落空（`无可用容器引擎`），PR 一开就红，看起来像代码问题
+#      （ISSUE #63 在 push 线现场已证；PR 线同理）。
+#      ⚠️ 2026-10-09 起 PR 线落点改为**与 push 线同一台组织构建机**，
+#         判据随之从「必须有 services: [docker]」反转为「必须有 runner.namespace:
+#         group、且不得有 services: [docker]」（反方向会以返回码 125 挂掉，
+#         ISSUE #144/#145）。
 PR_ENTRY=".cnb.yml"
 PR_FRAG=".cnb/pr-produce.yml"
 ENC_PR="$(sed -n 's/^[[:space:]]*-[[:space:]]*\(.cnb\/pr\.yml\).*/\1/p' "$PR_ENTRY" | head -1)"
@@ -946,11 +951,34 @@ if [ -f "$PR_FRAG" ]; then
 else
 	bad "缺少 $PR_FRAG —— PR 线没有流水线片段（ISSUE #75 回归）"
 fi
-_pr_svc="$(grep -cE '^[[:space:]]*services:[[:space:]]*$' "$PR_FRAG" 2>/dev/null || true)"
-if [ "$_pr_svc" -ge 2 ]; then
-	ok "$PR_FRAG 两条流水线各自声明 services:（平台构建机 dind，出现 $_pr_svc 处）"
+# 落点：PR 线两条片段各自声明 runner.namespace: group（组织构建机），
+# 且**不得**声明 services: [docker]（自托管节点上 Prepare 必红，ISSUE #144/#145）。
+#  ⚠️ 只有片段的**顶层字段**才算数：注释里提到 services 是解释，不是配置。
+#     故所有 grep 都先滤掉注释行（`^[[:space:]]*#`）。
+_pr_svc="$(grep -v '^[[:space:]]*#' "$PR_FRAG" 2>/dev/null | grep -cE '^[[:space:]]*services:[[:space:]]*$' || true)"
+if [ "$_pr_svc" -ge 1 ]; then
+	bad "$PR_FRAG 声明了 services:（出现 $_pr_svc 处）—— PR 线已改落组织构建机，自托管节点上平台 Prepare 会以返回码 125 失败（ISSUE #144/#145）"
 else
-	bad "$PR_FRAG 有流水线缺 services:（出现 $_pr_svc 处，应 ≥2）—— 平台构建机上没有 dind，引擎探测必然落空（假失败）"
+	ok "$PR_FRAG 未声明 services:（组织构建机直连，引擎用节点自带的 docker）"
+fi
+_pr_ns="$(grep -v '^[[:space:]]*#' "$PR_FRAG" 2>/dev/null | grep -cE '^[[:space:]]*namespace:[[:space:]]*group[[:space:]]*$' || true)"
+if [ "$_pr_ns" -ge 2 ]; then
+	ok "$PR_FRAG 两条流水线各自声明 runner.namespace: group（组织构建机，出现 $_pr_ns 处）"
+else
+	bad "$PR_FRAG 有流水线缺 runner.namespace: group（出现 $_pr_ns 处，应 ≥2）—— 平台会回落到默认构建机（无 docker），引擎探测必然落空（假失败）"
+fi
+# 落点一致性：PR 线与 push 线的组织构建机必须是**同一台**（tags 完全一致）——
+# 否则「PR 绿、push 红」会重新出现（两侧环境不同，结论本就可能不同）。
+_pr_tags="$(grep -v '^[[:space:]]*#' "$PR_FRAG" 2>/dev/null |
+	awk '/^[[:space:]]*namespace:[[:space:]]*group/{f=1;next} f&&/^[[:space:]]*tags:[[:space:]]*$/{next} f&&/^[[:space:]]*[a-z_]+:/{f=0} f&&/^[[:space:]]*-[[:space:]]*[^[:space:]]+/{sub(/^[[:space:]]*-[[:space:]]*/,"");print}' |
+	sort -u | tr '\n' ',' )"
+_push_tags="$(grep -v '^[[:space:]]*#' .cnb/dev-produce.yml 2>/dev/null |
+	awk '/^[[:space:]]*namespace:[[:space:]]*group/{f=1;next} f&&/^[[:space:]]*tags:[[:space:]]*$/{next} f&&/^[[:space:]]*[a-z_]+:/{f=0} f&&/^[[:space:]]*-[[:space:]]*[^[:space:]]+/{sub(/^[[:space:]]*-[[:space:]]*/,"");print}' |
+	sort -u | tr '\n' ',' )"
+if [ -n "$_pr_tags" ] && [ "$_pr_tags" = "$_push_tags" ]; then
+	ok "PR 线与 push 线落在同一台组织构建机（runner.tags 一致：${_pr_tags%,}）"
+else
+	bad "PR 线与 push 线的 runner.tags 不一致（PR=${_pr_tags%,} / push=${_push_tags%,}）—— 两侧环境不同，检查结论会漂移"
 fi
 if grep -qF 'scripts/cnb/gvt-hook-check.sh' "$PR_FRAG"; then
 	ok "$PR_FRAG 复用 push 线的检查脚本 gvt-hook-check.sh（不新增第二套门禁实现）"

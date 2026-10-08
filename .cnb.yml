@@ -108,11 +108,14 @@
 #                       + gvt 官方检查镜像 + `hook -m <模块>`），不新增第二套门禁；
 #                     · 前后端各是**一条独立流水线**（.pr-gvt-backend /
 #                       .pr-gvt-frontend，与 push 线同构，ISSUE #59 三轮口径）；
-#                     · 落点是**平台构建机**（job 级 services: [docker] 注入 dind）：
-#                       PR 分支不可信、外部贡献者碰不到自托管节点，
-#                       也不该让 PR 占自有节点的资源；
+#                     · 落点是**根组织 ARM64 自托管构建机**（runner.namespace: group
+#                       + tags，与 push 线同一台）—— 检查环境与 push 线完全一致，
+#                       结论不因「谁在跑」而漂移；也不再按平台核时计费。
+#                       ⚠️ 故 PR 线**不声明** `services: [docker]`（自托管节点上
+#                       Prepare 必红，ISSUE #144/#145）：引擎用节点自带的 docker。
 #                     · 触发面：**数组形态**的 pull_request（每个 item 一条流水线），
-#                       不做分支过滤 —— 核时开销靠「前后端各一条 + 上游慎开 PR」控；
+#                       不做分支过滤 —— 开销是「占自有节点一段时长」，
+#                       靠「前后端各一条 + 上游慎开 PR」控；
 #                       要过滤时改对象形态 `pull_request: { master: [...] }`；
 #                     · 触发载体仍是 .cnb/pr.yml（已被 include，它自己是空的
 #                       `{}` 占位 —— 作用是给「PR 门禁强度」留一个受信载体，
@@ -155,9 +158,11 @@
 #       该脚本与 HOST_DOCKER_* 变量已删除；
 #     - 「缺引擎就用包管理器装」：宿主机直跑时等于污染构建节点，且装出的 dockerd
 #       起不来（无 NET_ADMIN / overlay 权限，ISSUE #144 实测）；已删除。
-#   · PR 门禁（lint）与 tag 发布仍走平台构建机：
-#       - PR 只需要跑 go vet / 前端 lint，平台构建机已具备 golang:1.26 / node:22 容器；
-#       - tag 发布构建三架构二进制（原生交叉编译，不需要 buildx / QEMU）。
+#   · PR 门禁（gvt 规范检查）与 push 线同落在**组织构建机**上：
+#       - PR 线挂 runner.namespace: group + tags，引擎用节点自带的 docker
+#         （不声明 services: [docker]，见 .cnb/pr-produce.yml）；
+#       - tag 发布仍走平台构建机 amd64 节点，构建三架构二进制
+#         （原生交叉编译，不需要 buildx / QEMU）。
 #
 #  ── 产物说明 ────────────────────────────────────────────────
 #    - binary: 三架构 Linux 二进制（linux-amd64 / linux-arm64 / linux-arm-softfloat，
@@ -199,14 +204,17 @@ include:
 # ============================================================
 #  pull_request 触发段（ISSUE #75：PR 拦截）
 #
-#  只对**以 master 为目标分支**的 PR 生效（平台支持的分支过滤，与 dev 线只跑
-#  master push 对称）；一个事件下两条独立流水线 —— 前后端各一格状态、
-#  各自耗时，一方判红不连带终止另一方。
+#  平台支持按目标分支过滤，但本仓库选的是**数组形态**（不做分支过滤）；
+#  一个事件下两条独立流水线 —— 前后端各一格状态、各自耗时，
+#  一方判红不连带终止另一方。两线都落在**根组织 ARM64 自托管构建机**上
+#  （与 push 线同口径，见 .cnb/pr-produce.yml）。
 #
 #  ⚠️ PR 事件取「预合并后」代码：PR 分支不是可信输入。带安全断言的只读检查
 #     （scripts/cnb/check-pr-branch-safeguards.sh）目前在 .cnb/pr.yml 的归档段里，
-#     尚未挂进任何 stage —— 要恢复它，加到 .cnb/pr-produce.yml 的某条流水线上即可
-#     （注意：那条断言要求平台线保留 `services: [docker]`，本线已满足）。
+#     尚未挂进任何 stage —— 要恢复它，加到 .cnb/pr-produce.yml 的某条流水线上即可。
+#     ⚠️ 该断言的「落点纪律」已随本改动改口径：PR 线**必须**声明
+#        runner.namespace: group 且**不得**声明 `services: [docker]`
+#        （原先要求平台线保留 services，那是旧落点）。
 #
 #  ⚠️ 不要给这两条片段加 ifModify：`hook -m` 是模块全量检查，
 #     裁剪输入 = 放过旧问题（假绿）。过滤精度由 push 线承担。
