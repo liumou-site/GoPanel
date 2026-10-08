@@ -57,7 +57,7 @@ var (
 	hostTermTicketUpgrader = websocket.Upgrader{
 		ReadBufferSize:  4096,
 		WriteBufferSize: 4096,
-		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // 票据一次性且 60s 过期
+		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
 	}
 )
 
@@ -145,15 +145,9 @@ func ServeHostTerminal(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(shell)
-	cmd.Env = append(os.Environ(), `TERM=xterm-256color`)
-	// 起始工作目录取面板用户 HOME（root 安装时即 /root），失败则跟随服务进程
-	if home, herr := os.UserHomeDir(); herr == nil && home != `` {
-		cmd.Dir = home
-	}
-	ptmx, err := pty.Start(cmd)
+	cmd, ptmx, err := startHostPTY(shell)
 	if err != nil {
-		return errors.New(`启动宿主机 Shell 失败: ` + err.Error())
+		return err
 	}
 	logger.Info(`宿主机终端连接建立`,
 		zap.String(`shell`, shell), zap.String(`remote`, r.RemoteAddr))
@@ -170,9 +164,49 @@ func ServeHostTerminal(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return nil // Upgrade 已自行写入 HTTP 错误响应
 	}
-	defer ws.Close()
+	defer func() { _ = ws.Close() }()
 
-	// PTY 输出 -> WS（二进制帧）
+	ptyClosed := pumpPTYToWS(ws, ptmx)
+	wsDone := pumpWSToPTY(ws, ptmx)
+	go keepAlivePing(ws)
+
+	select {
+	case <-wsDone:
+	case <-ptyClosed:
+	case <-r.Context().Done():
+	}
+	return nil
+}
+
+// hostTermSizeFromQuery 从查询参数解析初始终端尺寸（缺省 80x24，越界回落默认值）。
+func hostTermSizeFromQuery(r *http.Request) (rows, cols uint16) {
+	rows, cols = 24, 80
+	if v, err := strconv.Atoi(r.URL.Query().Get(`rows`)); err == nil && v >= 2 && v <= 500 {
+		rows = uint16(v)
+	}
+	if v, err := strconv.Atoi(r.URL.Query().Get(`cols`)); err == nil && v >= 2 && v <= 500 {
+		cols = uint16(v)
+	}
+	return rows, cols
+}
+
+// startHostPTY 启动宿主机 Shell 并返回命令与 PTY 主设备。
+func startHostPTY(shell string) (*exec.Cmd, *os.File, error) {
+	cmd := exec.Command(shell)
+	cmd.Env = append(os.Environ(), `TERM=xterm-256color`)
+	// 起始工作目录取面板用户 HOME（root 安装时即 /root），失败则跟随服务进程
+	if home, herr := os.UserHomeDir(); herr == nil && home != `` {
+		cmd.Dir = home
+	}
+	ptmx, err := pty.Start(cmd)
+	if err != nil {
+		return nil, nil, errors.New(`启动宿主机 Shell 失败: ` + err.Error())
+	}
+	return cmd, ptmx, nil
+}
+
+// pumpPTYToWS PTY 输出 -> WS（二进制帧）。
+func pumpPTYToWS(ws *websocket.Conn, ptmx *os.File) chan error {
 	ptyClosed := make(chan error, 2)
 	go func() {
 		buf := make([]byte, 8192)
@@ -191,8 +225,11 @@ func ServeHostTerminal(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}()
+	return ptyClosed
+}
 
-	// WS -> PTY 输入；文本帧为 resize 控制消息，二进制帧为键盘输入
+// pumpWSToPTY WS -> PTY 输入；文本帧为 resize 控制消息，二进制帧为键盘输入。
+func pumpWSToPTY(ws *websocket.Conn, ptmx *os.File) chan struct{} {
 	wsDone := make(chan struct{})
 	go func() {
 		defer close(wsDone)
@@ -219,34 +256,17 @@ func ServeHostTerminal(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}()
-	// 保活 ping
-	go func() {
-		ticker := time.NewTicker(hostTermPingPeriod)
-		defer ticker.Stop()
-		for range ticker.C {
-			_ = ws.SetWriteDeadline(time.Now().Add(hostTermWriteWait))
-			if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
-				return
-			}
-		}
-	}()
-
-	select {
-	case <-wsDone:
-	case <-ptyClosed:
-	case <-r.Context().Done():
-	}
-	return nil
+	return wsDone
 }
 
-// hostTermSizeFromQuery 从查询参数解析初始终端尺寸（缺省 80x24，越界回落默认值）。
-func hostTermSizeFromQuery(r *http.Request) (rows, cols uint16) {
-	rows, cols = 24, 80
-	if v, err := strconv.Atoi(r.URL.Query().Get(`rows`)); err == nil && v >= 2 && v <= 500 {
-		rows = uint16(v)
+// keepAlivePing 周期性发送 WS ping 保活。
+func keepAlivePing(ws *websocket.Conn) {
+	ticker := time.NewTicker(hostTermPingPeriod)
+	defer ticker.Stop()
+	for range ticker.C {
+		_ = ws.SetWriteDeadline(time.Now().Add(hostTermWriteWait))
+		if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
+			return
+		}
 	}
-	if v, err := strconv.Atoi(r.URL.Query().Get(`cols`)); err == nil && v >= 2 && v <= 500 {
-		cols = uint16(v)
-	}
-	return rows, cols
 }

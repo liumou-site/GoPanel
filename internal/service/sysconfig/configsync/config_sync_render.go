@@ -18,7 +18,7 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 	domain := proxy.DisplayDomain()
 	var sb strings.Builder
 	// 状态标记：导出文件自带 status 指纹，导入/导出可据此识别"仅状态变更"的文件
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString(domain + " {\n")
 	if proxy.SslEnabled == `on` || proxy.Protocol == `https` {
 		sb.WriteString(s.tlsLine(proxy))
@@ -27,7 +27,7 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 	policy := caddyLoadBalancePolicy(proxy.LoadBalance)
 	if proxy.PathPrefix() != `/` {
 		// 注意：Caddyfile 的 handle_path 参数本身即带通配（/api*），不要再补 *
-		sb.WriteString(fmt.Sprintf("\thandle_path %s {\n", proxy.PathPrefix()))
+		fmt.Fprintf(&sb, "\thandle_path %s {\n", proxy.PathPrefix())
 		sb.WriteString("\t\treverse_proxy " + dialList + policy + "\n")
 		sb.WriteString("\t}\n")
 	} else {
@@ -43,7 +43,7 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, kind string) string {
 	domain := proxy.DisplayDomain()
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString(domain + " {\n")
 	if proxy.SslEnabled == `on` || proxy.Protocol == `https` {
 		sb.WriteString(s.tlsLine(proxy))
@@ -52,7 +52,7 @@ func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, kind str
 	if root == `` {
 		root = `/www/wwwroot/` + proxy.Name
 	}
-	sb.WriteString(fmt.Sprintf("\troot * %s\n", quoteCaddyToken(root)))
+	fmt.Fprintf(&sb, "\troot * %s\n", quoteCaddyToken(root))
 	// 默认文档：file_server 原生按 index.html/index.htm 顺序查找；
 	// 面板自定义默认文档（逗号分隔）转换为 try_files 保证顺序。
 	if idx := strings.TrimSpace(proxy.IndexFiles); idx != `` {
@@ -65,7 +65,7 @@ func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, kind str
 		}
 		if len(ordered) > 0 {
 			try := strings.Join(ordered, ` `)
-			sb.WriteString(fmt.Sprintf("\ttry_files {path} %s\n", try))
+			fmt.Fprintf(&sb, "\ttry_files {path} %s\n", try)
 		}
 	}
 	sb.WriteString(s.renderCaddyAuthLines(proxy, "\t"))
@@ -81,11 +81,11 @@ func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, kind str
 // 部署镜像需编译含 layer4 的 Caddy，否则该站点配置无法加载。
 func (s *ConfigSyncService) renderLayer4(proxy *proxydata.ReverseProxy) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
-	sb.WriteString(fmt.Sprintf(":%d {\n", proxy.ListenPort))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
+	fmt.Fprintf(&sb, ":%d {\n", proxy.ListenPort)
 	sb.WriteString("\tlayer4 {\n")
-	sb.WriteString(fmt.Sprintf("\t\t@m proxy %s\n", proxy.ProxyProtocol))
-	sb.WriteString(fmt.Sprintf("\t\troute @m { proxy %s }\n", quoteCaddyToken(proxy.ProxyTarget)))
+	fmt.Fprintf(&sb, "\t\t@m proxy %s\n", proxy.ProxyProtocol)
+	fmt.Fprintf(&sb, "\t\troute @m { proxy %s }\n", quoteCaddyToken(proxy.ProxyTarget))
 	sb.WriteString("\t}\n")
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString("}\n")

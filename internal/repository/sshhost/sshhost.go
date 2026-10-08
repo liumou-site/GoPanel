@@ -14,6 +14,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo SSH 主机数据访问。
@@ -29,7 +31,7 @@ func (r *Repo) Create(m *bastiondata.Host) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 
@@ -39,7 +41,7 @@ func (r *Repo) Update(m *bastiondata.Host) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 
@@ -51,7 +53,7 @@ func (r *Repo) UpdateStatus(uuid, status, lastErr string) error {
 	}
 	return dbx.Model(&bastiondata.Host{}).Where(`uuid = ?`, uuid).Updates(map[string]interface{}{
 		`status`:        status,
-		`last_check_at`: uint(time.Now().Unix()),
+		`last_check_at`: util.ToUint(time.Now().Unix()),
 		`last_error`:    lastErr,
 	}).Error
 }
@@ -151,7 +153,7 @@ func (r *Repo) GroupCreate(name string) (*bastiondata.HostGroup, error) {
 	if err != nil {
 		return nil, err
 	}
-	now := uint(time.Now().Unix())
+	now := util.ToUint(time.Now().Unix())
 	m := &bastiondata.HostGroup{Name: name, Created: now, Updated: now}
 	if err := dbx.Create(m).Error; err != nil {
 		return nil, err
@@ -167,7 +169,7 @@ func (r *Repo) GroupRename(id uint, newName string) error {
 	}
 	return dbx.Model(&bastiondata.HostGroup{}).
 		Where(`id = ?`, id).
-		Updates(map[string]interface{}{`name`: newName, `updated`: uint(time.Now().Unix())}).Error
+		Updates(map[string]interface{}{`name`: newName, `updated`: util.ToUint(time.Now().Unix())}).Error
 }
 
 // GroupDelete 删除分组并清空组内主机的分组引用（按 uuid）。

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // 日志文件读取上限（尾部读取，避免整份读取超大日志）
@@ -182,15 +184,15 @@ func parseWtmp(content []byte) []*sshdata.LoginRecord {
 	var out []*sshdata.LoginRecord
 	for off := 0; off+wtmpRecordSize <= len(content); off += wtmpRecordSize {
 		rec := content[off : off+wtmpRecordSize]
-		utType := int32(binary.LittleEndian.Uint32(rec[0:4]))
+		utType := util.ToInt32FromUint32(binary.LittleEndian.Uint32(rec[0:4]))
 		if utType != utTypeUserProcess && utType != utTypeDeadProcess {
 			continue
 		}
-		pid := int32(binary.LittleEndian.Uint32(rec[4:8]))
+		pid := util.ToInt32FromUint32(binary.LittleEndian.Uint32(rec[4:8]))
 		tty := cString(rec[8:40])
 		user := cString(rec[44:76])
 		host := cString(rec[76:332])
-		sec := int32(binary.LittleEndian.Uint32(rec[340:344]))
+		sec := util.ToInt32FromUint32(binary.LittleEndian.Uint32(rec[340:344]))
 		if user == `` {
 			continue
 		}

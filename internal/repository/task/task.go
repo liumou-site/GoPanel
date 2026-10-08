@@ -11,6 +11,8 @@ import (
 	store "cnb.cool/liumou.site/GoPanel/internal/store"
 
 	"gorm.io/gorm"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 任务仓储
@@ -33,7 +35,7 @@ func (r *Repo) Create(m *taskdata.Task) error {
 	if err != nil {
 		return err
 	}
-	m.Created = uint(timeNow().Unix())
+	m.Created = util.ToUint(timeNow().Unix())
 	m.Updated = m.Created
 	return dbx.Create(m).Error
 }
@@ -44,7 +46,7 @@ func (r *Repo) Update(m *taskdata.Task) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(timeNow().Unix())
+	m.Updated = util.ToUint(timeNow().Unix())
 	return dbx.Save(m).Error
 }
 

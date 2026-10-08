@@ -118,7 +118,7 @@ func ensureCaddyImport(target *Target) error {
 	if strings.TrimSpace(target.ConfDir) == `` {
 		return errors.New(`caddy 配置目录未知，无法写入站点片段`)
 	}
-	if err := os.MkdirAll(target.ConfDir, 0o755); err != nil {
+	if err := os.MkdirAll(target.ConfDir, 0o750); err != nil {
 		return fmt.Errorf(`创建 caddy 配置目录失败: %w`, err)
 	}
 	mainFile := filepath.Join(target.ConfDir, `Caddyfile`)
@@ -126,18 +126,18 @@ func ensureCaddyImport(target *Target) error {
 	switch {
 	case os.IsNotExist(err):
 		content := "# 主 Caddyfile（GoPanel 生成）\nimport *.caddyfile\n"
-		if err := os.WriteFile(mainFile, []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(mainFile, []byte(content), 0o600); err != nil {
 			return fmt.Errorf(`生成主 Caddyfile 失败: %w`, err)
 		}
 	case err != nil:
 		return fmt.Errorf(`读取主 Caddyfile 失败: %w`, err)
 	case !caddyImportPattern.Match(existing):
 		// 只在缺失时追加，幂等且不改动用户既有站点
-		f, ferr := os.OpenFile(mainFile, os.O_APPEND|os.O_WRONLY, 0o644)
+		f, ferr := os.OpenFile(mainFile, os.O_APPEND|os.O_WRONLY, 0o600)
 		if ferr != nil {
 			return fmt.Errorf(`追加主 Caddyfile import 失败: %w`, ferr)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		if _, werr := f.WriteString("\n# 面板托管的站点片段（GoPanel 站点管理）\nimport *.caddyfile\n"); werr != nil {
 			return fmt.Errorf(`追加主 Caddyfile import 失败: %w`, werr)
 		}

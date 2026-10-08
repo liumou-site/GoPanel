@@ -16,6 +16,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 已安装应用数据访问。
@@ -31,7 +33,7 @@ func (r *Repo) Upsert(m *storedata.Installed) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	m.Updated = m.Created
 	return dbx.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: `ident`}},
@@ -47,7 +49,7 @@ func (r *Repo) UpdateStatus(id uint, status, logs string) error {
 		return err
 	}
 	return dbx.Model(&storedata.Installed{}).Where(`id = ?`, id).
-		Updates(map[string]interface{}{`status`: status, `logs`: logs, `updated`: uint(time.Now().Unix())}).Error
+		Updates(map[string]interface{}{`status`: status, `logs`: logs, `updated`: util.ToUint(time.Now().Unix())}).Error
 }
 
 // Delete 按 ID 删除安装记录。

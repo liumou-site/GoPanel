@@ -13,6 +13,8 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // ContainerStat 单容器资源使用率（百分比 + 悬浮详情原始计数）。
@@ -64,19 +66,19 @@ func sampleContainerStats(ctx context.Context, cli *client.Client, id string) Co
 	if err != nil {
 		return stat
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var stats container.StatsResponse
 	if err := json.NewDecoder(resp.Body).Decode(&stats); err != nil {
 		return stat
 	}
 	stat.CPU = cpuPercent(&stats)
 	stat.Mem = memPercent(&stats)
-	stat.CPUTotalUsage = int64(stats.CPUStats.CPUUsage.TotalUsage)
-	stat.SystemCPU = int64(stats.CPUStats.SystemUsage)
-	stat.Cores = int(stats.CPUStats.OnlineCPUs)
-	stat.MemUsage = int64(stats.MemoryStats.Usage)
+	stat.CPUTotalUsage = util.ToInt64FromUint64(stats.CPUStats.CPUUsage.TotalUsage)
+	stat.SystemCPU = util.ToInt64FromUint64(stats.CPUStats.SystemUsage)
+	stat.Cores = util.ToIntFromUint64(uint64(stats.CPUStats.OnlineCPUs))
+	stat.MemUsage = util.ToInt64FromUint64(stats.MemoryStats.Usage)
 	stat.MemCache = memCacheBytes(&stats)
-	stat.MemLimit = int64(stats.MemoryStats.Limit)
+	stat.MemLimit = util.ToInt64FromUint64(stats.MemoryStats.Limit)
 	return stat
 }
 
@@ -84,17 +86,17 @@ func sampleContainerStats(ctx context.Context, cli *client.Client, id string) Co
 // v2 无 cache 键时回退 inactive_file（页缓存回收口径）。
 func memCacheBytes(stats *container.StatsResponse) int64 {
 	if v, ok := stats.MemoryStats.Stats[`cache`]; ok {
-		return int64(v)
+		return util.ToInt64FromUint64(v)
 	}
-	return int64(stats.MemoryStats.Stats[`inactive_file`])
+	return util.ToInt64FromUint64(stats.MemoryStats.Stats[`inactive_file`])
 }
 
 // cpuPercent 由两份采样计算 CPU 使用率（%）。
 // 公式与 docker stats 一致：cpuDelta / systemDelta * 在线核心数 * 100。
 func cpuPercent(stats *container.StatsResponse) float64 {
 	cur, pre := stats.CPUStats, stats.PreCPUStats
-	cpuDelta := int64(cur.CPUUsage.TotalUsage) - int64(pre.CPUUsage.TotalUsage)
-	systemDelta := int64(cur.SystemUsage) - int64(pre.SystemUsage)
+	cpuDelta := util.ToInt64FromUint64(cur.CPUUsage.TotalUsage) - util.ToInt64FromUint64(pre.CPUUsage.TotalUsage)
+	systemDelta := util.ToInt64FromUint64(cur.SystemUsage) - util.ToInt64FromUint64(pre.SystemUsage)
 	if cpuDelta <= 0 || systemDelta <= 0 {
 		return 0
 	}

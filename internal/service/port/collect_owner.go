@@ -13,6 +13,8 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 func parseLocalAddress(raw, family string) (string, int, bool) {
@@ -49,10 +51,10 @@ func parseIPv4Hex(addrHex string) net.IP {
 		return nil
 	}
 	return net.IPv4(
-		byte(value),
-		byte(value>>8),
-		byte(value>>16),
-		byte(value>>24),
+		util.ToByte(value),
+		util.ToByte(value>>8),
+		util.ToByte(value>>16),
+		util.ToByte(value>>24),
 	)
 }
 
@@ -68,7 +70,7 @@ func parseIPv6Hex(addrHex string) net.IP {
 			return nil
 		}
 		bytes = append(bytes,
-			byte(value), byte(value>>8), byte(value>>16), byte(value>>24))
+			util.ToByte(value), util.ToByte(value>>8), util.ToByte(value>>16), util.ToByte(value>>24))
 	}
 	return net.IP(bytes)
 }

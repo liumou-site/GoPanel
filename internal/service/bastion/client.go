@@ -66,7 +66,8 @@ func sshClientConfig(cred *Credentials) (*ssh.ClientConfig, error) {
 		Auth: methods,
 		// 采用与 ssh CLI 一致的「首次信任」策略：不校验主机指纹。
 		// 堡垒机以「可达性与凭据有效性」为核心诉求，此处按需再扩展 known_hosts。
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // 由使用者按需替换
+		//nolint:gosec // 由使用者按需替换
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(), // #nosec G106 -- 由使用者按需替换
 		Timeout:         dialTimeout,
 	}, nil
 }

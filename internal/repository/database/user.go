@@ -11,6 +11,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // UserRepo 数据库账号数据访问。
@@ -26,7 +28,7 @@ func (r *UserRepo) Create(m *dbmodel.DatabaseUser) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 
@@ -36,7 +38,7 @@ func (r *UserRepo) Save(m *dbmodel.DatabaseUser) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	existing, err := r.GetBy(dbTypeOf(m), m.InstanceUuid, m.Username, m.Host)
 	if err == nil {
 		m.Id = existing.Id
@@ -45,7 +47,7 @@ func (r *UserRepo) Save(m *dbmodel.DatabaseUser) error {
 	}
 	if m.Id == 0 {
 		m.Id = 0
-		m.Created = uint(time.Now().Unix())
+		m.Created = util.ToUint(time.Now().Unix())
 		return dbx.Create(m).Error
 	}
 	return dbx.Save(m).Error
@@ -107,7 +109,7 @@ func (r *UserRepo) UpdatePassword(uuid, password, description string) error {
 	if err != nil {
 		return err
 	}
-	up := map[string]interface{}{`password`: password, `updated`: uint(time.Now().Unix())}
+	up := map[string]interface{}{`password`: password, `updated`: util.ToUint(time.Now().Unix())}
 	if description != `` {
 		up[`description`] = description
 	}
@@ -154,7 +156,7 @@ func (r *GrantRepo) Create(m *dbmodel.DatabaseGrant) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 

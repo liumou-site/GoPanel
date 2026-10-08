@@ -24,6 +24,9 @@ import (
 )
 
 // 各用途的密钥派生上下文（新增用途时在此登记，切勿复用既有值）
+//
+// #nosec G101 -- 这里全是「上下文标识串」（HKDF 的 info 参数与 KV 键前缀），
+// 不含任何凭据值；gosec 按 credential / token 字样命中，属误报。
 const (
 	// ContextBastionCredential 堡垒机主机凭据（密码 / 私钥 / 口令）
 	ContextBastionCredential = `gopanel.bastion.credential.v1`
@@ -34,7 +37,7 @@ const (
 	// ContextRegistryCredential Docker 镜像仓库登录密码
 	ContextRegistryCredential = `gopanel.registry.credential.v1`
 	// ContextHostNodeToken 多主机节点令牌（主节点下发，随 /agent/* 的 X-Node-Token 头校验）
-	ContextHostNodeToken = `gopanel.hostnode.token.v1`
+	ContextHostNodeToken = `gopanel.hostnode.token.v1` // #nosec G101 -- 加密上下文标识，非凭据
 	// ContextProxyAuthUser 站点授权访问用户密码（HTTP Basic Auth，渲染 htpasswd / basic_auth 时解密）
 	ContextProxyAuthUser = `gopanel.proxy.auth_user.v1`
 )

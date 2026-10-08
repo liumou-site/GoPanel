@@ -69,7 +69,7 @@ func RunScript(timeout int, script, dir string, env map[string]string) Result {
 	if err != nil {
 		return Result{Output: ``, ExitCode: -1, Err: err}
 	}
-	defer os.Remove(file)
+	defer func() { _ = os.Remove(file) }()
 	return Run(timeout, scriptShell(), file)
 }
 

@@ -74,8 +74,8 @@ func entryRequested(opts entryOptions) bool {
 func runEntryCommand(confFile string, opts entryOptions) int {
 	cfg, err := config.Load(confFile)
 	if err != nil {
-		fmt.Fprintf(os.Stdout, "无法读取配置（%s）：%v\n", confFile, err)
-		fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_CONFIG 或 /etc/gopanel/config.toml 的 db 段（db.type 可选 sqlite / mysql / mariadb / postgres，默认 sqlite）")
+		_, _ = fmt.Fprintf(os.Stdout, "无法读取配置（%s）：%v\n", confFile, err)
+		_, _ = fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_CONFIG 或 /etc/gopanel/config.toml 的 db 段（db.type 可选 sqlite / mysql / mariadb / postgres，默认 sqlite）")
 		return 0
 	}
 	// 相对 sqlite 路径按安装目录重锚：任意 cwd 执行都能读到服务的同一个库
@@ -92,9 +92,9 @@ func runEntry(cfg *config.Config, opts entryOptions) int {
 
 	db, err := store.Open(cfg.DB)
 	if err != nil {
-		fmt.Fprintf(os.Stdout, "无法读取安全入口：数据库连接失败（%v）\n", err)
-		fmt.Fprintf(os.Stdout, "数据库摘要: %s\n", cfg.DB.Summary())
-		fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_DB_* / DB_* 环境变量或 /etc/gopanel/config.toml 的 db 段后重试")
+		_, _ = fmt.Fprintf(os.Stdout, "无法读取安全入口：数据库连接失败（%v）\n", err)
+		_, _ = fmt.Fprintf(os.Stdout, "数据库摘要: %s\n", cfg.DB.Summary())
+		_, _ = fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_DB_* / DB_* 环境变量或 /etc/gopanel/config.toml 的 db 段后重试")
 		return 0
 	}
 	// 命令式工具用完即关：同一进程内多次调用（测试 / 容器 exec）不泄漏连接，
@@ -112,7 +112,7 @@ func runEntry(cfg *config.Config, opts entryOptions) int {
 	// 未安装 / 未迁移的库直接按「未启用」输出即可，不必写库也不该刷屏迁移日志。
 	info, err := safeEntryForCLI(opts.reset)
 	if err != nil {
-		fmt.Fprintf(os.Stdout, "无法读取安全入口：%v\n", err)
+		_, _ = fmt.Fprintf(os.Stdout, "无法读取安全入口：%v\n", err)
 		return 0
 	}
 	printEntry(os.Stdout, info, baseURL)
@@ -162,13 +162,13 @@ func hostnameOrLoopback() string {
 // 启用时给出完整登录地址 + 相对路径 + 入口基路径；未启用时给出普通登录地址。
 func printEntry(out io.Writer, info safesvc.SafeEntryInfo, baseURL string) {
 	if !info.Enabled || info.Path == "" {
-		fmt.Fprintln(out, "安全入口未启用：登录页为常规地址，直接访问端口根路径即可")
-		fmt.Fprintf(out, "登录地址: %s/login\n", baseURL)
+		_, _ = fmt.Fprintln(out, "安全入口未启用：登录页为常规地址，直接访问端口根路径即可")
+		_, _ = fmt.Fprintf(out, "登录地址: %s/login\n", baseURL)
 		return
 	}
-	fmt.Fprintln(out, "安全入口已启用，当前访问入口如下：")
-	fmt.Fprintf(out, "登录地址: %s/#%s\n", baseURL, info.LoginURL)
-	fmt.Fprintf(out, "相对路径: #%s\n", info.LoginURL)
-	fmt.Fprintf(out, "入口基路径: /%s\n", info.Path)
-	fmt.Fprintf(out, "提示: 域名 / 反向代理部署请以「相对路径」拼站地址（如 https://panel.example.com/#%s）\n", info.LoginURL)
+	_, _ = fmt.Fprintln(out, "安全入口已启用，当前访问入口如下：")
+	_, _ = fmt.Fprintf(out, "登录地址: %s/#%s\n", baseURL, info.LoginURL)
+	_, _ = fmt.Fprintf(out, "相对路径: #%s\n", info.LoginURL)
+	_, _ = fmt.Fprintf(out, "入口基路径: /%s\n", info.Path)
+	_, _ = fmt.Fprintf(out, "提示: 域名 / 反向代理部署请以「相对路径」拼站地址（如 https://panel.example.com/#%s）\n", info.LoginURL)
 }

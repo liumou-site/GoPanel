@@ -70,7 +70,7 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 		if err != nil {
 			return err
 		}
-		defer stdin.Close()
+		defer func() { _ = stdin.Close() }()
 		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address,
 			Cmd: []string{`mysql`, `-uroot`, target}, Env: []string{`MYSQL_PWD=` + pass}, Stdin: stdin})
 		if err != nil {
@@ -116,7 +116,7 @@ func (b *BackupService) recoverPg(item *database.Database, dbName, file string) 
 		if err != nil {
 			return err
 		}
-		defer stdin.Close()
+		defer func() { _ = stdin.Close() }()
 		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address,
 			Cmd: []string{`psql`, `-U`, `postgres`, `-d`, target}, Env: []string{`PGPASSWORD=` + pass}, Stdin: stdin})
 		if err != nil {
@@ -183,7 +183,7 @@ func (b *BackupService) recoverMongo(item *database.Database, dbName, file strin
 		if err != nil {
 			return err
 		}
-		defer stdin.Close()
+		defer func() { _ = stdin.Close() }()
 		out, code, err := execInContainerStdin(context.Background(), &execParams{Container: item.Address, Cmd: args, Stdin: stdin})
 		if err != nil {
 			return err
@@ -197,13 +197,13 @@ func (b *BackupService) recoverMongo(item *database.Database, dbName, file strin
 	if err != nil {
 		return err
 	}
-	defer os.Remove(cfgFile)
+	defer func() { _ = os.Remove(cfgFile) }()
 	args = append(args, `--config`, cfgFile)
 	stdin, err := openGzipFile(file)
 	if err != nil {
 		return err
 	}
-	defer stdin.Close()
+	defer func() { _ = stdin.Close() }()
 	cmd := exec.Command(`mongorestore`, args[1:]...)
 	cmd.Stdin = stdin
 	out, err := cmd.CombinedOutput()

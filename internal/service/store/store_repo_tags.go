@@ -221,7 +221,7 @@ func storeTagHTTPGet(target string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf(`接口返回 HTTP %d`, resp.StatusCode)
 	}

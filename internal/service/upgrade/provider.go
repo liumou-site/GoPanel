@@ -107,7 +107,7 @@ func fetchReleaseList(url, token string) ([]apiRelease, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`请求 Releases 接口失败: %w`, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return nil, fmt.Errorf(`读取 Releases 响应失败: %w`, err)

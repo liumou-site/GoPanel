@@ -69,7 +69,7 @@ var (
 	metricsTicketUpgrader = websocket.Upgrader{
 		ReadBufferSize:  2048,
 		WriteBufferSize: 8192,
-		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // 票据一次性且 60s 过期
+		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
 	}
 )
 

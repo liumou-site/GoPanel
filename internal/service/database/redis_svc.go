@@ -3,6 +3,8 @@ package database
 
 import (
 	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // redisExecFrom 从实例记录构造 Redis 执行器。
@@ -44,7 +46,7 @@ func (s *Service) LoadRedisConf(instanceUuid string) (*database.RedisConfView, e
 	}
 	view := &database.RedisConfView{
 		Name:          item.Name,
-		Port:          int64(item.Port),
+		Port:          util.ToInt64(uint(item.Port)),
 		ContainerName: item.Address,
 		Timeout:       conf[`timeout`],
 		Maxclients:    conf[`maxclients`],

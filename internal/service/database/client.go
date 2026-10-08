@@ -19,6 +19,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // DBInfo 数据库连接信息（远程模式）。
@@ -74,7 +76,7 @@ func (i DBInfo) DSN() (string, error) {
 			cfg.Net = `tcp`
 			cfg.Addr = fmt.Sprintf(`%s:%d`, i.Address, port)
 		}
-		cfg.Timeout = time.Duration(i.Timeout) * time.Second
+		cfg.Timeout = util.DurationSeconds(i.Timeout)
 		cfg.ReadTimeout = 30 * time.Second
 		cfg.ParseTime = true
 		if i.SSL {
@@ -115,7 +117,7 @@ func (i DBInfo) DSN() (string, error) {
 
 // buildTLS 从 PEM 构造 TLS 配置。
 func buildTLS(rootCert, clientCert, clientKey string, skipVerify bool) (*tls.Config, error) {
-	cfg := &tls.Config{InsecureSkipVerify: skipVerify} //nolint:gosec // 面板显式开关，默认校验证书
+	cfg := &tls.Config{InsecureSkipVerify: skipVerify} // #nosec G402 -- 面板显式开关，默认校验证书
 	if rootCert != `` {
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM([]byte(rootCert)) {

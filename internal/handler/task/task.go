@@ -75,7 +75,7 @@ func (h *Handler) List(c *gin.Context) {
 	query.ParsePage(c.Query("page"), c.Query("size"))
 	rows, total, err := h.svc.List(query)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询任务列表失败")
 		return
 	}
@@ -158,7 +158,7 @@ func (h *Handler) Delete(c *gin.Context) {
 func (h *Handler) RunningCount(c *gin.Context) {
 	count, err := h.svc.RunningCount()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询运行中任务数失败")
 		return
 	}

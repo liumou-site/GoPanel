@@ -27,7 +27,7 @@ func isNginxKind(kind string) bool {
 // location 内联——通用格式）。dials 为空时回退本机端口监听，保证配置结构完整。
 func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 
 	port := proxy.ListenPort
 	if port <= 0 {
@@ -39,7 +39,7 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	group := safeFileName(proxy.Name) + `_backend`
 	sb.WriteString("upstream " + group + " {\n")
 	for _, dial := range dials {
-		sb.WriteString(fmt.Sprintf("\tserver %s;\n", dial))
+		fmt.Fprintf(&sb, "\tserver %s;\n", dial)
 	}
 	switch proxy.LoadBalance {
 	case `ip_hash`:
@@ -52,12 +52,12 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	ssl := proxy.SslEnabled == `on` || proxy.Protocol == `https`
 	sb.WriteString("server {\n")
 	if ssl {
-		sb.WriteString(fmt.Sprintf("\tlisten %d ssl;\n", port))
+		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
 	} else {
-		sb.WriteString(fmt.Sprintf("\tlisten %d;\n", port))
+		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
 	if d := strings.TrimSpace(proxy.Domain); d != `` {
-		sb.WriteString(fmt.Sprintf("\tserver_name %s;\n", d))
+		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
@@ -65,8 +65,8 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	if loc == `` {
 		loc = `/`
 	}
-	sb.WriteString(fmt.Sprintf("\tlocation %s {\n", loc))
-	sb.WriteString(fmt.Sprintf("\t\tproxy_pass http://%s;\n", group))
+	fmt.Fprintf(&sb, "\tlocation %s {\n", loc)
+	fmt.Fprintf(&sb, "\t\tproxy_pass http://%s;\n", group)
 	sb.WriteString("\t\tproxy_set_header Host $host;\n")
 	sb.WriteString("\t\tproxy_set_header X-Real-IP $remote_addr;\n")
 	sb.WriteString("\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n")
@@ -113,7 +113,7 @@ func quoteNginxToken(v string) string {
 // renderNginxStaticSite 渲染静态网站的 nginx server 块（root + index）。
 func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy, target RenderTarget) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 
 	port := proxy.ListenPort
 	if port <= 0 {
@@ -122,12 +122,12 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	ssl := proxy.SslEnabled == `on` || proxy.Protocol == `https`
 	sb.WriteString("server {\n")
 	if ssl {
-		sb.WriteString(fmt.Sprintf("\tlisten %d ssl;\n", port))
+		fmt.Fprintf(&sb, "\tlisten %d ssl;\n", port)
 	} else {
-		sb.WriteString(fmt.Sprintf("\tlisten %d;\n", port))
+		fmt.Fprintf(&sb, "\tlisten %d;\n", port)
 	}
 	if d := strings.TrimSpace(proxy.Domain); d != `` {
-		sb.WriteString(fmt.Sprintf("\tserver_name %s;\n", d))
+		fmt.Fprintf(&sb, "\tserver_name %s;\n", d)
 	} else {
 		sb.WriteString("\tserver_name _;\n")
 	}
@@ -135,7 +135,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	if root == `` {
 		root = `/www/wwwroot/` + proxy.Name
 	}
-	sb.WriteString(fmt.Sprintf("\troot %s;\n", root))
+	fmt.Fprintf(&sb, "\troot %s;\n", root)
 	if idx := strings.TrimSpace(proxy.IndexFiles); idx != `` {
 		fields := strings.FieldsFunc(idx, func(r rune) bool { return r == ',' || r == ' ' })
 		ordered := make([]string, 0, len(fields))
@@ -145,7 +145,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 			}
 		}
 		if len(ordered) > 0 {
-			sb.WriteString(fmt.Sprintf("\tindex %s;\n", strings.Join(ordered, ` `)))
+			fmt.Fprintf(&sb, "\tindex %s;\n", strings.Join(ordered, ` `))
 		}
 	}
 	sb.WriteString(renderNginxSSLLines(proxy, ssl))
@@ -159,7 +159,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 // 需 nginx 编译时启用 --with-stream，并将文件放入 stream 生效目录。
 func (s *ConfigSyncService) renderNginxStream(proxy *proxydata.ReverseProxy) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("# status: %s\n", proxyStatusOf(proxy)))
+	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
 	sb.WriteString("# 四层代理：需 nginx 编译启用 --with-stream，且本文件需放入 stream 生效目录\n")
 	target := strings.TrimSpace(proxy.ProxyTarget)
 	if target == `` {
@@ -168,11 +168,11 @@ func (s *ConfigSyncService) renderNginxStream(proxy *proxydata.ReverseProxy) str
 	sb.WriteString("stream {\n")
 	sb.WriteString("\tserver {\n")
 	if proxy.ListenPort > 0 {
-		sb.WriteString(fmt.Sprintf("\t\tlisten %d %s;\n", proxy.ListenPort, proxy.ProxyProtocol))
+		fmt.Fprintf(&sb, "\t\tlisten %d %s;\n", proxy.ListenPort, proxy.ProxyProtocol)
 	} else {
-		sb.WriteString(fmt.Sprintf("\t\tlisten 1 %s;\n", proxy.ProxyProtocol))
+		fmt.Fprintf(&sb, "\t\tlisten 1 %s;\n", proxy.ProxyProtocol)
 	}
-	sb.WriteString(fmt.Sprintf("\t\tproxy_pass %s;\n", target))
+	fmt.Fprintf(&sb, "\t\tproxy_pass %s;\n", target)
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t\t"))
 	sb.WriteString("\t}\n")
 	sb.WriteString("}\n")

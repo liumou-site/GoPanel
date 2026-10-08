@@ -13,6 +13,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 镜像仓库数据访问。
@@ -28,7 +30,7 @@ func (r *Repo) Create(m *registrydata.Registry) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	m.Updated = m.Created
 	return dbx.Create(m).Error
 }
@@ -39,7 +41,7 @@ func (r *Repo) Update(m *registrydata.Registry) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 
@@ -52,7 +54,7 @@ func (r *Repo) UpdateStatus(id uint, status, message string) error {
 	return dbx.Model(&registrydata.Registry{}).Where(`id = ?`, id).Updates(map[string]interface{}{
 		`status`:  status,
 		`message`: message,
-		`updated`: uint(time.Now().Unix()),
+		`updated`: util.ToUint(time.Now().Unix()),
 	}).Error
 }
 

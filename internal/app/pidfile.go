@@ -44,7 +44,7 @@ func AcquirePIDFile() (string, error) {
 			logger.Warn(`PID 文件存在其他存活进程号（可能已有实例在运行）`,
 				zap.String(`path`, path), zap.Int(`pid`, stale))
 		}
-		if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
 			lastErr = err
 			continue
 		}

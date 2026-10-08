@@ -51,7 +51,7 @@ func serviceUninstall() int {
 		return 1
 	}
 	if !svc.IsServiceExist() {
-		fmt.Fprintf(os.Stdout, "服务 %s.service 未安装，无需卸载（已处于卸载状态）\n", serviceName)
+		_, _ = fmt.Fprintf(os.Stdout, "服务 %s.service 未安装，无需卸载（已处于卸载状态）\n", serviceName)
 		logger.ServiceInfo("服务未安装，跳过卸载",
 			zap.String("service", serviceName),
 			zap.String("reason", "unit 不存在"),
@@ -73,7 +73,7 @@ func serviceUninstall() int {
 	logger.ServiceInfo("服务已停止并删除 unit", zap.String("service", serviceName), zap.String("unit", serviceUnitPath))
 	warnUninstallResidue(svc)
 	removeCommandLink()
-	fmt.Fprintf(os.Stdout, "已卸载服务 %s.service（停止 + 禁用 + 删除 unit）\n", serviceName)
+	_, _ = fmt.Fprintf(os.Stdout, "已卸载服务 %s.service（停止 + 禁用 + 删除 unit）\n", serviceName)
 	printUninstallResidue()
 	logger.ServiceInfo("系统服务卸载完成", zap.String("service", serviceName))
 	return 0
@@ -124,7 +124,7 @@ func removeCommandLink() {
 		logger.ServiceWarn("删除命令软链失败", zap.String("link", commandLink), zap.Error(err))
 		return
 	}
-	fmt.Fprintf(os.Stdout, "已删除命令软链：%s\n", commandLink)
+	_, _ = fmt.Fprintf(os.Stdout, "已删除命令软链：%s\n", commandLink)
 	logger.ServiceInfo("已删除命令软链", zap.String("link", commandLink), zap.String("target", target))
 }
 
@@ -136,9 +136,9 @@ func printUninstallResidue() {
 	if dir == "" {
 		dir = "（安装目录未知）"
 	}
-	fmt.Fprintln(os.Stdout, "以下内容按设计保留（如需彻底删除请手动清理）：")
-	fmt.Fprintf(os.Stdout, "  程序与数据目录: %s\n", dir)
-	fmt.Fprintf(os.Stdout, "  配置文件:       %s\n", config.EtcConfigFile)
-	fmt.Fprintf(os.Stdout, "  日志目录:       %s（服务操作日志见 service.log）\n", logger.Dir())
-	fmt.Fprintln(os.Stdout, "提示: 彻底清除可执行 rm -rf <安装目录> /etc/gopanel，或 bash scripts/install.sh -uninstall --purge")
+	_, _ = fmt.Fprintln(os.Stdout, "以下内容按设计保留（如需彻底删除请手动清理）：")
+	_, _ = fmt.Fprintf(os.Stdout, "  程序与数据目录: %s\n", dir)
+	_, _ = fmt.Fprintf(os.Stdout, "  配置文件:       %s\n", config.EtcConfigFile)
+	_, _ = fmt.Fprintf(os.Stdout, "  日志目录:       %s（服务操作日志见 service.log）\n", logger.Dir())
+	_, _ = fmt.Fprintln(os.Stdout, "提示: 彻底清除可执行 rm -rf <安装目录> /etc/gopanel，或 bash scripts/install.sh -uninstall --purge")
 }

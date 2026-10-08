@@ -27,7 +27,7 @@ func intQuery(c *gin.Context, key string, def int) int {
 func (h *Handler) Info(c *gin.Context) {
 	info, err := h.svc.Info()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "连接 Docker 引擎失败")
 		return
 	}
@@ -48,7 +48,7 @@ func (h *Handler) Info(c *gin.Context) {
 func (h *Handler) Containers(c *gin.Context) {
 	rows, err := h.svc.ListContainers(c.Query("name"), c.Query("all") == `1`, c.Query("status"))
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询容器列表失败")
 		return
 	}
@@ -97,7 +97,7 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 	}
 	view, err := h.svc.ContainerLogs(logQueryFromQuery(c, `container`, id))
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取容器日志失败: "+err.Error())
 		return
 	}
@@ -117,7 +117,7 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 func (h *Handler) Images(c *gin.Context) {
 	rows, err := h.svc.ListImages(c.Query("name"), c.Query("dangling"))
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询镜像列表失败")
 		return
 	}
@@ -156,7 +156,7 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 func (h *Handler) Networks(c *gin.Context) {
 	rows, err := h.svc.ListNetworks()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询网络列表失败")
 		return
 	}
@@ -174,7 +174,7 @@ func (h *Handler) Networks(c *gin.Context) {
 func (h *Handler) Volumes(c *gin.Context) {
 	rows, err := h.svc.ListVolumes()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询卷列表失败")
 		return
 	}

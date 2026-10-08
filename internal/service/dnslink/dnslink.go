@@ -31,7 +31,7 @@ import (
 // 环境变量（统一 GOPANEL_ 前缀）
 const (
 	envBaseURL = `GOPANEL_DNSGO_BASE_URL`
-	envAPIKey  = `GOPANEL_DNSGO_API_KEY`
+	envAPIKey  = `GOPANEL_DNSGO_API_KEY` // #nosec G101 -- 环境变量名，非凭据值
 	// requestTimeout 单次请求超时（联动为内网/同机服务，短超时快速失败）
 	requestTimeout = 10 * time.Second
 )

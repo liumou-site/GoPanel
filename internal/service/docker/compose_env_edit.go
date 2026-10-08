@@ -37,7 +37,7 @@ func (s *Service) SaveComposeEnv(project, content string) (*ComposeEnvView, erro
 		return nil, err
 	}
 	envPath := envfile.ManualEnvPath(dir)
-	if err := os.WriteFile(envPath, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(envPath, []byte(content), 0o600); err != nil {
 		return nil, fmt.Errorf(`写入 .env 失败: %v`, err)
 	}
 	// 脱敏模板：从当前 .env 提取键名生成（已存在则不覆盖）

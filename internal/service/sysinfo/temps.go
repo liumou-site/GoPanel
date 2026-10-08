@@ -96,107 +96,131 @@ func (s *Service) collectTemps() *Temps {
 	return temps
 }
 
+// tempSensor hwmon / thermal_zone 扫描出的单个温度传感器。
+type tempSensor struct {
+	chip    string  // hwmon 芯片名（如 k10temp / nvme / jc42）
+	label   string  // tempX_label（无标签时取芯片名）
+	celsius float64 // 温度（摄氏度，由 sysfs 毫摄氏度值换算）
+	device  string  // 关联设备名（device 链接目标，nvme0 / sda）
+	isZone  bool    // 是否来自 thermal_zone
+}
+
 // collectHwmonTemps 扫描 hwmon 与 thermal zone，归类出 CPU / 内存 / 磁盘温度
 func collectHwmonTemps(hwmonDir, thermalDir string) *Temps {
-	type sensor struct {
-		chip    string  // hwmon 芯片名（如 k10temp / nvme / jc42）
-		label   string  // tempX_label（无标签时取芯片名）
-		celsius float64 // 温度（摄氏度，由 sysfs 毫摄氏度值换算）
-		device  string  // 关联设备名（device 链接目标，nvme0 / sda）
-		isZone  bool    // 是否来自 thermal_zone
-	}
-	var sensors []sensor
+	sensors := scanHwmonSensors(hwmonDir)
+	sensors = append(sensors, scanThermalZones(thermalDir)...)
 
+	temps := &Temps{
+		CPU:    pickCPUTemp(sensors),
+		Memory: pickMemoryTemps(sensors),
+		Disks:  pickDiskTemps(sensors),
+	}
+	sortDisks(temps.Disks)
+	temps.Available = temps.CPU != nil || len(temps.Memory) > 0 || len(temps.Disks) > 0
+	return temps
+}
+
+// scanHwmonSensors 扫描 hwmon 目录下的 tempX_input（毫摄氏度）。
+func scanHwmonSensors(hwmonDir string) []tempSensor {
 	entries, err := os.ReadDir(hwmonDir)
-	if err == nil {
-		for _, entry := range entries {
-			if !entry.IsDir() {
+	if err != nil {
+		return nil
+	}
+	var sensors []tempSensor
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		dir := filepath.Join(hwmonDir, entry.Name())
+		chip := strings.ToLower(readSysFile(filepath.Join(dir, `name`)))
+		device := deviceOf(dir)
+		for i := 1; i <= 16; i++ {
+			celsius, ok := readMillidegrees(filepath.Join(dir, `temp`+strconv.Itoa(i)+`_input`))
+			if !ok {
 				continue
 			}
-			dir := filepath.Join(hwmonDir, entry.Name())
-			chip := strings.ToLower(readSysFile(filepath.Join(dir, `name`)))
-			device := deviceOf(dir)
-			for i := 1; i <= 16; i++ {
-				raw := readSysFile(filepath.Join(dir, `temp`+strconv.Itoa(i)+`_input`))
-				if raw == `` {
-					continue
-				}
-				millidegrees, convErr := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-				if convErr != nil {
-					continue
-				}
-				label := readSysFile(filepath.Join(dir, `temp`+strconv.Itoa(i)+`_label`))
-				if label == `` {
-					label = chip
-				}
-				sensors = append(sensors, sensor{
-					chip:    chip,
-					label:   label,
-					celsius: float64(millidegrees) / 1000,
-					device:  device,
-				})
+			label := readSysFile(filepath.Join(dir, `temp`+strconv.Itoa(i)+`_label`))
+			if label == `` {
+				label = chip
 			}
+			sensors = append(sensors, tempSensor{chip: chip, label: label, celsius: celsius, device: device})
 		}
 	}
-	// thermal zone：temp 单位同样是毫摄氏度，type 即标签
-	zones, err := os.ReadDir(thermalDir)
-	if err == nil {
-		for _, entry := range zones {
-			if !entry.IsDir() {
-				continue
-			}
-			dir := filepath.Join(thermalDir, entry.Name())
-			raw := readSysFile(filepath.Join(dir, `temp`))
-			if raw == `` {
-				continue
-			}
-			millidegrees, convErr := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-			if convErr != nil {
-				continue
-			}
-			zoneType := readSysFile(filepath.Join(dir, `type`))
-			sensors = append(sensors, sensor{
-				chip:    strings.ToLower(zoneType),
-				label:   zoneType,
-				celsius: float64(millidegrees) / 1000,
-				isZone:  true,
-			})
-		}
-	}
+	return sensors
+}
 
-	temps := &Temps{}
-	// CPU：按关键字优先级取首个命中
+// scanThermalZones 扫描 thermal_zone 目录（temp 单位同样是毫摄氏度，type 即标签）。
+func scanThermalZones(thermalDir string) []tempSensor {
+	zones, err := os.ReadDir(thermalDir)
+	if err != nil {
+		return nil
+	}
+	var sensors []tempSensor
+	for _, entry := range zones {
+		if !entry.IsDir() {
+			continue
+		}
+		dir := filepath.Join(thermalDir, entry.Name())
+		celsius, ok := readMillidegrees(filepath.Join(dir, `temp`))
+		if !ok {
+			continue
+		}
+		zoneType := readSysFile(filepath.Join(dir, `type`))
+		sensors = append(sensors, tempSensor{
+			chip:    strings.ToLower(zoneType),
+			label:   zoneType,
+			celsius: celsius,
+			isZone:  true,
+		})
+	}
+	return sensors
+}
+
+// readMillidegrees 读取 sysfs 毫摄氏度文件并换算为摄氏度。
+func readMillidegrees(path string) (float64, bool) {
+	raw := readSysFile(path)
+	if raw == `` {
+		return 0, false
+	}
+	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return float64(value) / 1000, true
+}
+
+// pickCPUTemp 按关键字优先级取首个命中的 CPU 温度。
+func pickCPUTemp(sensors []tempSensor) *TempSensor {
 	for _, keyword := range cpuTempPriority {
 		for _, sn := range sensors {
 			if strings.Contains(strings.ToLower(sn.label), keyword) ||
 				(sn.label == sn.chip && strings.Contains(sn.chip, keyword)) {
-				temps.CPU = &TempSensor{Label: displayTempLabel(sn.label, sn.device), Celsius: sn.celsius}
-				break
+				return &TempSensor{Label: displayTempLabel(sn.label, sn.device), Celsius: sn.celsius}
 			}
-		}
-		if temps.CPU != nil {
-			break
 		}
 	}
-	// 内存：DIMM 传感器芯片或标签命中
+	return nil
+}
+
+// pickMemoryTemps 挑选内存（DIMM）温度：芯片或标签命中关键字。
+func pickMemoryTemps(sensors []tempSensor) []*TempSensor {
+	var out []*TempSensor
 	for _, sn := range sensors {
-		matched := false
-		for _, keyword := range memoryTempKeywords {
-			if strings.Contains(sn.chip, keyword) || strings.Contains(strings.ToLower(sn.label), keyword) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
+		if !matchAnyKeyword(sn, memoryTempKeywords) {
 			continue
 		}
 		// 避免把标签含 cpu 的传感器误归内存（关键字不重叠，双保险）
 		if strings.Contains(strings.ToLower(sn.label), `cpu`) {
 			continue
 		}
-		temps.Memory = append(temps.Memory, &TempSensor{Label: displayTempLabel(sn.label, sn.device), Celsius: sn.celsius})
+		out = append(out, &TempSensor{Label: displayTempLabel(sn.label, sn.device), Celsius: sn.celsius})
 	}
-	// 磁盘：nvme / drivetemp 芯片，取关联设备名
+	return out
+}
+
+// pickDiskTemps 挑选磁盘温度：nvme / drivetemp 芯片，取关联设备名。
+func pickDiskTemps(sensors []tempSensor) []*DiskTemp {
+	var out []*DiskTemp
 	for _, sn := range sensors {
 		if sn.chip != `nvme` && sn.chip != `drivetemp` {
 			continue
@@ -204,11 +228,19 @@ func collectHwmonTemps(hwmonDir, thermalDir string) *Temps {
 		if sn.device == `` {
 			continue
 		}
-		temps.Disks = append(temps.Disks, &DiskTemp{Device: sn.device, Celsius: sn.celsius, Source: `hwmon`})
+		out = append(out, &DiskTemp{Device: sn.device, Celsius: sn.celsius, Source: `hwmon`})
 	}
-	sortDisks(temps.Disks)
-	temps.Available = temps.CPU != nil || len(temps.Memory) > 0 || len(temps.Disks) > 0
-	return temps
+	return out
+}
+
+// matchAnyKeyword 判断传感器芯片名或标签是否命中任一关键字。
+func matchAnyKeyword(sn tempSensor, keywords []string) bool {
+	for _, keyword := range keywords {
+		if strings.Contains(sn.chip, keyword) || strings.Contains(strings.ToLower(sn.label), keyword) {
+			return true
+		}
+	}
+	return false
 }
 
 // displayTempLabel 组合展示标签（有设备名时附加以便区分多块盘）

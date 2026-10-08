@@ -43,7 +43,7 @@ func (s *Service) inspectContainer(id string) (container.InspectResponse, error)
 	if err != nil {
 		return container.InspectResponse{}, err
 	}
-	defer cli.Close()
+	defer func() { _ = cli.Close() }()
 	res, err := cli.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 	if err != nil {
 		return container.InspectResponse{}, err

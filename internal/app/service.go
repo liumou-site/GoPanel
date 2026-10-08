@@ -101,7 +101,7 @@ func ensureCommandLink(realExe string) {
 		fmt.Fprintf(os.Stderr, "警告: 创建命令软链失败: %v（ExecStart 将使用真实路径）\n", err)
 		return
 	}
-	fmt.Fprintf(os.Stdout, "已创建命令软链：%s -> %s\n", commandLink, realExe)
+	_, _ = fmt.Fprintf(os.Stdout, "已创建命令软链：%s -> %s\n", commandLink, realExe)
 }
 
 // serviceExecPath systemd ExecStart 使用的程序路径：
@@ -190,7 +190,7 @@ func serviceInstall() int {
 		return 1
 	}
 	if svc.IsServiceExist() {
-		fmt.Fprintf(os.Stdout, "检测到已有服务 %s.service，更新并重启…\n", serviceName)
+		_, _ = fmt.Fprintf(os.Stdout, "检测到已有服务 %s.service，更新并重启…\n", serviceName)
 		logger.ServiceInfo("检测到已存在的服务，先清理再重建", zap.String("service", serviceName))
 		if err := svc.RemoveService(); err != nil {
 			fmt.Fprintf(os.Stderr, "更新服务失败（清理旧服务）: %v\n", err)
@@ -204,7 +204,7 @@ func serviceInstall() int {
 		return 1
 	}
 	execPath := serviceExecPath(realExe)
-	fmt.Fprintf(os.Stdout, "已注册服务 %s.service（ExecStart=%s，工作目录 %s）\n", serviceName, execPath, svc.WorkingDir)
+	_, _ = fmt.Fprintf(os.Stdout, "已注册服务 %s.service（ExecStart=%s，工作目录 %s）\n", serviceName, execPath, svc.WorkingDir)
 	logger.ServiceInfo("服务 unit 已写入",
 		zap.String("service", serviceName),
 		zap.String("unit", serviceUnitPath),
@@ -216,9 +216,9 @@ func serviceInstall() int {
 		logger.ServiceError("服务已注册但启动失败", zap.Error(err))
 		return 1
 	}
-	fmt.Fprintln(os.Stdout, "服务已启动并设为开机自启")
-	fmt.Fprintln(os.Stdout, "访问面板：http://<本机IP>:12395（首次访问按向导初始化管理员）")
-	fmt.Fprintln(os.Stdout, "常用操作：gopanel -service status|restart | gopanel -uninstall")
+	_, _ = fmt.Fprintln(os.Stdout, "服务已启动并设为开机自启")
+	_, _ = fmt.Fprintln(os.Stdout, "访问面板：http://<本机IP>:12395（首次访问按向导初始化管理员）")
+	_, _ = fmt.Fprintln(os.Stdout, "常用操作：gopanel -service status|restart | gopanel -uninstall")
 	logger.ServiceInfo("系统服务安装完成", zap.String("service", serviceName), zap.String("exec_start", execPath))
 	return 0
 }
@@ -258,7 +258,7 @@ func serviceAction(action string) int {
 			logger.ServiceError("获取服务状态失败", zap.Error(err))
 			return 1
 		}
-		fmt.Fprint(os.Stdout, text)
+		_, _ = fmt.Fprint(os.Stdout, text)
 		logger.ServiceInfo("已获取服务状态", zap.String("service", serviceName))
 	case "start":
 		if err := svc.Start(); err != nil {
@@ -266,7 +266,7 @@ func serviceAction(action string) int {
 			logger.ServiceError("启动服务失败", zap.Error(err))
 			return 1
 		}
-		fmt.Fprintln(os.Stdout, "服务已启动")
+		_, _ = fmt.Fprintln(os.Stdout, "服务已启动")
 		logger.ServiceInfo("服务已启动", zap.String("service", serviceName))
 	case "stop":
 		if err := svc.Stop(); err != nil {
@@ -274,7 +274,7 @@ func serviceAction(action string) int {
 			logger.ServiceError("停止服务失败", zap.Error(err))
 			return 1
 		}
-		fmt.Fprintln(os.Stdout, "服务已停止")
+		_, _ = fmt.Fprintln(os.Stdout, "服务已停止")
 		logger.ServiceInfo("服务已停止", zap.String("service", serviceName))
 	case "restart":
 		if err := svc.RestartService(); err != nil {
@@ -282,7 +282,7 @@ func serviceAction(action string) int {
 			logger.ServiceError("重启服务失败", zap.Error(err))
 			return 1
 		}
-		fmt.Fprintln(os.Stdout, "服务已重启")
+		_, _ = fmt.Fprintln(os.Stdout, "服务已重启")
 		logger.ServiceInfo("服务已重启", zap.String("service", serviceName))
 	}
 	return 0

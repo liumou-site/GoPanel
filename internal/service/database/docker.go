@@ -75,7 +75,7 @@ func execInContainerStdin(ctx context.Context, p *execParams) (string, int, erro
 	if err != nil {
 		return ``, -1, err
 	}
-	defer dcli.Close()
+	defer func() { _ = dcli.Close() }()
 	opts := containerExecConfig(p.Cmd, p.Env)
 	opts.AttachStdin = stdin != nil
 	execID, err := dcli.ExecCreate(ctx, container, opts)
@@ -131,7 +131,7 @@ func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer dcli.Close()
+	defer func() { _ = dcli.Close() }()
 	containers, err := dcli.ContainerList(ctx, client.ContainerListOptions{All: false})
 	if err != nil {
 		return nil, errors.New(`容器列表获取失败: ` + err.Error())
@@ -240,7 +240,7 @@ func copyToContainer(container, dstPath string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	defer dcli.Close()
+	defer func() { _ = dcli.Close() }()
 	dir := dstPath
 	if idx := strings.LastIndex(dstPath, `/`); idx >= 0 {
 		dir = dstPath[:idx]
@@ -258,12 +258,12 @@ func copyFromContainer(container, path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer dcli.Close()
+	defer func() { _ = dcli.Close() }()
 	result, err := dcli.CopyFromContainer(context.Background(), container, client.CopyFromContainerOptions{SourcePath: path})
 	if err != nil {
 		return nil, err
 	}
-	defer result.Content.Close()
+	defer func() { _ = result.Content.Close() }()
 	// CopyFromContainer 返回 tar 归档，解析出单一文件内容
 	return extractTarFile(result.Content)
 }

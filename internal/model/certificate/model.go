@@ -11,6 +11,8 @@ package certificate
 import (
 	"strings"
 	"time"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Certificate 托管 SSL 证书实体。
@@ -119,7 +121,7 @@ func (m *Certificate) MatchesDomain(domain string) bool {
 
 // Expired 证书是否已过期
 func (m *Certificate) Expired() bool {
-	return m.NotAfter > 0 && m.NotAfter <= uint(time.Now().Unix())
+	return m.NotAfter > 0 && m.NotAfter <= util.ToUint(time.Now().Unix())
 }
 
 // ExpiringIn 距离到期剩余天数（已过期返回负数；未设置有效期返回 -1）
@@ -127,7 +129,7 @@ func (m *Certificate) ExpiringIn() int {
 	if m.NotAfter == 0 {
 		return -1
 	}
-	remaining := int64(m.NotAfter) - time.Now().Unix()
+	remaining := util.ToInt64(m.NotAfter) - time.Now().Unix()
 	return int(remaining / 86400)
 }
 

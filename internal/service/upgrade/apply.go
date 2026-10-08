@@ -114,6 +114,7 @@ func replaceBinary(target, newBinary string) error {
 		}
 		return fmt.Errorf(`替换程序失败: %w`, err)
 	}
+	// #nosec G302 -- target 是面板自身的可执行文件，必须保留可执行位
 	return os.Chmod(target, 0o755)
 }
 

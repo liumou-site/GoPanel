@@ -49,7 +49,7 @@ func (s *LocalReplayStore) Create(sessionID string, at time.Time) (io.WriteClose
 	}
 	day := at.Format(`2006-01-02`)
 	dir := filepath.Join(s.root, day)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, ``, err
 	}
 	full := filepath.Join(dir, name)

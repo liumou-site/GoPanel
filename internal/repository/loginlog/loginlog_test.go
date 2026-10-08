@@ -10,6 +10,8 @@ import (
 	"cnb.cool/liumou.site/GoPanel/internal/config"
 	"cnb.cool/liumou.site/GoPanel/internal/model/loginlog"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 func newTestEnv(t *testing.T) {
@@ -33,7 +35,7 @@ func TestLoginLogCRUD(t *testing.T) {
 	newTestEnv(t)
 	repo := New()
 
-	now := uint(time.Now().Unix())
+	now := util.ToUint(time.Now().Unix())
 	rows := []*ngingdata.LoginLog{
 		{OwnerType: "user", Username: "admin", Success: "Y", IpAddress: "10.0.0.1", Created: now - 3600},
 		{OwnerType: "user", Username: "admin", Success: "N", Failmsg: "密码错误", IpAddress: "10.0.0.2", Created: now},

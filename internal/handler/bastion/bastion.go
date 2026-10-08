@@ -61,7 +61,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 func (h *Handler) Status(c *gin.Context) {
 	view, err := bastion.BastionStatus()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取堡垒机概览失败")
 		return
 	}
@@ -93,7 +93,7 @@ func (h *Handler) HostIndex(c *gin.Context) {
 	req.Normalize()
 	rows, total, err := bastion.BastionHostList(req)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询主机列表失败")
 		return
 	}
@@ -230,7 +230,7 @@ func (h *Handler) HostCheck(c *gin.Context) {
 func (h *Handler) Groups(c *gin.Context) {
 	groups, err := bastion.BastionGroupList()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取分组失败")
 		return
 	}

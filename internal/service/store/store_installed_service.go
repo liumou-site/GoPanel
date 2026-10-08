@@ -168,7 +168,7 @@ func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operato
 		Status:      storeInstalledStatus(result),
 		Logs:        result.Logs,
 		InstalledBy: operator,
-		InstalledAt: uint(time.Now().Unix()),
+		InstalledAt: util.ToUint(time.Now().Unix()),
 	}
 	if app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &appID}); err == nil {
 		record.AppName = app.Name

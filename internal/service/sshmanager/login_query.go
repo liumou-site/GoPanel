@@ -29,7 +29,7 @@ func (s *Service) systemUsers() []string {
 	if err != nil {
 		return []string{`root`}
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		fields := strings.Split(scanner.Text(), `:`)

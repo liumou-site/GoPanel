@@ -15,6 +15,8 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // connCheckTimeout 单个账号连接检测超时
@@ -109,7 +111,7 @@ func (s *Service) collect(results []*CheckResult) *BatchResult {
 		}
 		out.Items = append(out.Items, res)
 	}
-	out.CheckedAt = uint(time.Now().Unix())
+	out.CheckedAt = util.ToUint(time.Now().Unix())
 	logger.Info(`DNS 账号连接检测完成`,
 		zap.Int(`total`, out.Total), zap.Int(`ok`, out.OK), zap.Int(`fail`, out.Fail))
 	return out
@@ -122,7 +124,7 @@ func (s *Service) checkAccount(ctx context.Context, m *dnsaccountdata.Account) *
 		Name:     m.Name,
 		Provider: m.Provider,
 		Message:  `连接成功`,
-		Checked:  uint(time.Now().Unix()),
+		Checked:  util.ToUint(time.Now().Unix()),
 	}
 	if m.Enabled != `on` {
 		res.Message = `账号已停用，未发起检测`

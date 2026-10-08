@@ -12,6 +12,8 @@ import (
 
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
 	dnspod "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dnspod/v20210323"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // ListDomains 账号下域名列表（按凭据类型分流）
@@ -183,7 +185,7 @@ func ttlOf(v *uint64) int {
 	if v == nil {
 		return 0
 	}
-	return int(*v)
+	return util.ToIntFromUint64(uint64(*v))
 }
 
 // strPtrVal 腾讯云字符串指针取值（nil 安全）

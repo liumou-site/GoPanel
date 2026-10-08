@@ -90,7 +90,7 @@ func (s *Service) SaveComposeFile(project, content string) (*ComposeFileView, er
 		return nil, err
 	}
 	// 二进制宿主机安装：label 中的路径即宿主机路径，直接写回
-	if err := os.WriteFile(configPath, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(configPath, []byte(content), 0o600); err != nil {
 		return nil, fmt.Errorf(`写入编排文件失败: %v`, err)
 	}
 	return &ComposeFileView{Name: project, ConfigFile: configPath, Content: content}, nil

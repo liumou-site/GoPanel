@@ -26,7 +26,7 @@ const maxImageArchiveBytes = 2 << 30
 func (h *Handler) ImageImport(c *gin.Context) {
 	file, err := c.FormFile(`file`)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "请选择要导入的镜像归档文件")
 		return
 	}
@@ -36,11 +36,11 @@ func (h *Handler) ImageImport(c *gin.Context) {
 	}
 	src, err := file.Open()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取上传文件失败")
 		return
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 	// 引擎侧解析镜像归档可能耗时（大镜像常见数分钟），单独放宽超时。
 	ctx, cancel := dockersvc.ImportContext()
 	defer cancel()

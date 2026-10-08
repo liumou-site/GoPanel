@@ -72,7 +72,7 @@ func (b *BackupService) Create(req *database.BackupCreate) (string, error) {
 	if req.Name != `` && req.Name != `*` && !safeName(req.Name) {
 		return ``, ErrInvalidInput
 	}
-	if err := os.MkdirAll(instanceDir(typ, item.Name), 0o755); err != nil {
+	if err := os.MkdirAll(instanceDir(typ, item.Name), 0o750); err != nil {
 		return ``, err
 	}
 	ts := time.Now().Format(`20060102_150405`)

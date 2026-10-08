@@ -126,34 +126,11 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	upstreamH.Register(authed.Group(`/upstream`))
 	proxyH := proxyhandler.New(proxysvc.New())
 	proxyH.Register(authed.Group(`/proxy`))
-	if cfg.Sys.Env == "test" {
-		// 测试环境关闭即时写盘：建站 / 启停不得触碰本机真实 Web 服务配置
-		proxysvc.SetDiskApply(false)
-	} else {
-		// 启动扫描同步：解析已安装 Web 服务的站点片段目录，外部创建的站点自动
-		// 入库纳管、配置文件已消失的记录清理（库与磁盘双向同步，后台执行不阻塞启动）
-		go proxysvc.New().SyncSitesSilently()
-		// SSH 守护随面板启动恢复：开关已开启时在面板进程内拉起监控循环
-		// （守护内置为面板功能模块，监控周期复用库 RunOnce，无独立 systemd 服务）
-		go sshguardsvc.Boot()
-	}
+	bootProxyStack(cfg)
 	hostnodeH := hostnodehandler.New(hostnodesvc.New())
 	hostnodeH.Register(authed.Group(`/hostnode`))
 	hostnodesvc.New().StartMonitor()
-	certificateH := certificatehandler.New(sslsvc.NewService())
-	certificateH.Register(authed.Group(`/certificate`))
-	sslsvc.StartRenewer()
-	// 证书续期成功后自动重载绑定站点：ssl 包反向依赖 proxy（proxy → webserver →
-	// configsync → ssl）会形成包循环，此处桥接注入实现（与 DNS 凭据校验桥接同模式）
-	sslsvc.ReloadSitesForCert = proxysvc.New().ReloadSitesByCert
-	// DNS 账号「测试连接」：注入 acme 适配层的凭据校验实现（dnsaccount 包
-	// 反向依赖 acme 会形成包循环，此处桥接）
-	dnsaccountsvc.RegisterCredentialVerifier(sslacme.VerifyFromAccount)
-	// DNS 解析记录（云平台源）：注入 acme 适配层的厂商记录列表器构建器（同上桥接模式）
-	dnsaccountsvc.RegisterRecordSourceFactory(sslacme.NewRecordSource)
-	// DNS 账号连接状态后台定时检测：复用同一凭据校验实现，
-	// 开关与周期由「DNS 账号」页保存（KV system.dns_conn_check），默认关闭
-	dnsaccountsvc.GlobalConnScheduler.Start()
+	registerCertAndDNSServices(authed)
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
 	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
 	tasksvc.Svc.Recover()
@@ -215,4 +192,39 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
 	}
+}
+
+// bootProxyStack 代理栈启动副作用：测试环境关闭即时写盘，其余环境拉起
+// 站点扫描同步与 SSH 守护后台循环（均不阻塞启动）。
+func bootProxyStack(cfg *config.Config) {
+	if cfg.Sys.Env == "test" {
+		// 测试环境关闭即时写盘：建站 / 启停不得触碰本机真实 Web 服务配置
+		proxysvc.SetDiskApply(false)
+		return
+	}
+	// 启动扫描同步：解析已安装 Web 服务的站点片段目录，外部创建的站点自动
+	// 入库纳管、配置文件已消失的记录清理（库与磁盘双向同步，后台执行不阻塞启动）
+	go proxysvc.New().SyncSitesSilently()
+	// SSH 守护随面板启动恢复：开关已开启时在面板进程内拉起监控循环
+	// （守护内置为面板功能模块，监控周期复用库 RunOnce，无独立 systemd 服务）
+	go sshguardsvc.Boot()
+}
+
+// registerCertAndDNSServices 装配证书与 DNS 相关域：
+// 证书续期 + 站点重载桥接、DNS 凭据校验/记录源桥接、连接状态定时检测。
+func registerCertAndDNSServices(authed *gin.RouterGroup) {
+	certificateH := certificatehandler.New(sslsvc.NewService())
+	certificateH.Register(authed.Group(`/certificate`))
+	sslsvc.StartRenewer()
+	// 证书续期成功后自动重载绑定站点：ssl 包反向依赖 proxy（proxy → webserver →
+	// configsync → ssl）会形成包循环，此处桥接注入实现（与 DNS 凭据校验桥接同模式）
+	sslsvc.ReloadSitesForCert = proxysvc.New().ReloadSitesByCert
+	// DNS 账号「测试连接」：注入 acme 适配层的凭据校验实现（dnsaccount 包
+	// 反向依赖 acme 会形成包循环，此处桥接）
+	dnsaccountsvc.RegisterCredentialVerifier(sslacme.VerifyFromAccount)
+	// DNS 解析记录（云平台源）：注入 acme 适配层的厂商记录列表器构建器（同上桥接模式）
+	dnsaccountsvc.RegisterRecordSourceFactory(sslacme.NewRecordSource)
+	// DNS 账号连接状态后台定时检测：复用同一凭据校验实现，
+	// 开关与周期由「DNS 账号」页保存（KV system.dns_conn_check），默认关闭
+	dnsaccountsvc.GlobalConnScheduler.Start()
 }

@@ -7,6 +7,8 @@ import (
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // List 分页查询证书
@@ -109,8 +111,8 @@ func (s *Service) Status() (*StatusView, error) {
 	}
 	if ca, err := EnsureCA(); err == nil {
 		view.CAReady = true
-		view.CANotBefore = uint(ca.cert.NotBefore.Unix())
-		view.CANotAfter = uint(ca.cert.NotAfter.Unix())
+		view.CANotBefore = util.ToUint(ca.cert.NotBefore.Unix())
+		view.CANotAfter = util.ToUint(ca.cert.NotAfter.Unix())
 	}
 	return view, nil
 }

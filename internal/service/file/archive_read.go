@@ -17,6 +17,8 @@ import (
 	"strings"
 
 	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // maxExtractBytes 单次解压的总字节上限（默认 8GB，防止解压炸弹写满磁盘）。
@@ -24,7 +26,7 @@ const maxExtractBytes = int64(8) << 30
 
 // readArchive 按格式解压到目标目录。
 func readArchive(format, archiveAbs, targetAbs string) error {
-	if err := os.MkdirAll(targetAbs, 0o755); err != nil {
+	if err := os.MkdirAll(targetAbs, 0o750); err != nil {
 		return err
 	}
 	switch filedata.NormalizeArchive(format) {
@@ -41,7 +43,7 @@ func readZipArchive(archiveAbs, targetAbs string) error {
 	if err != nil {
 		return err
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	var total int64
 	for _, file := range zr.File {
 		dest, err := safeExtractPath(targetAbs, file.Name)
@@ -60,7 +62,7 @@ func readZipArchive(archiveAbs, targetAbs string) error {
 		if err := checkProtectedWrite(dest); err != nil {
 			return err
 		}
-		total += int64(file.UncompressedSize64)
+		total += util.ToInt64FromUint64(file.UncompressedSize64)
 		if total > maxExtractBytes {
 			return fmt.Errorf(`解压内容超过上限（%d GB）`, maxExtractBytes>>30)
 		}
@@ -73,18 +75,20 @@ func readZipArchive(archiveAbs, targetAbs string) error {
 
 // writeZipEntry 写出单个 zip 条目（自动创建父目录）。
 func writeZipEntry(file *zip.File, dest string) error {
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
 		return err
 	}
 	rc, err := file.Open()
 	if err != nil {
 		return err
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, file.Mode().Perm()|0o600)
 	if err != nil {
 		return err
 	}
+	// #nosec G110 -- 解压总量已在调用方按 maxExtractBytes（默认 8GB）逐条累计拦截，
+	// 这里的 Copy 不会无限写入；gosec 看不到跨函数的累计校验。
 	if _, err := io.Copy(out, rc); err != nil {
 		_ = out.Close()
 		return err
@@ -98,7 +102,7 @@ func readTarArchive(format, archiveAbs, targetAbs string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	reader, closer := tarReadLayers(f, format)
 	defer closer()
 	ba, err := io.ReadAll(reader)
@@ -157,7 +161,7 @@ func untarBytes(data []byte, targetAbs string) error {
 		}
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(dest, os.FileMode(header.Mode)|0o700); err != nil {
+			if err := os.MkdirAll(dest, os.FileMode(util.ToUint32(int64(header.Mode)))|0o700); err != nil {
 				return err
 			}
 		case tar.TypeSymlink, tar.TypeLink:
@@ -170,7 +174,7 @@ func untarBytes(data []byte, targetAbs string) error {
 			if err := checkProtectedWrite(dest); err != nil {
 				return err
 			}
-			if err := writeTarEntry(tr, dest, os.FileMode(header.Mode)); err != nil {
+			if err := writeTarEntry(tr, dest, os.FileMode(util.ToUint32(int64(header.Mode)))); err != nil {
 				return err
 			}
 		default:
@@ -181,7 +185,7 @@ func untarBytes(data []byte, targetAbs string) error {
 
 // writeTarEntry 写出单个 tar 普通文件条目。
 func writeTarEntry(tr *tar.Reader, dest string, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
 		return err
 	}
 	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode.Perm()|0o600)

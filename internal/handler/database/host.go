@@ -33,7 +33,7 @@ func (h *Handler) registerHost(g *gin.RouterGroup) {
 func (h *Handler) HostServices(c *gin.Context) {
 	rows, err := h.svc.HostServices()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "探测宿主机数据库服务失败")
 		return
 	}

@@ -7,7 +7,7 @@
 package configsync
 
 import (
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- nginx htpasswd 的 {SHA} 格式就是 SHA-1，格式约束而非安全选择
 	"encoding/base64"
 	"fmt"
 	"os"
@@ -103,7 +103,11 @@ func (s *ConfigSyncService) renderCaddyAuthLines(proxy *proxydata.ReverseProxy, 
 	return sb.String()
 }
 
-// htpasswdLines nginx 系 htpasswd 文件内容（{SHA} 格式）
+// htpasswdLines nginx 系 htpasswd 文件内容（{SHA} 格式）。
+//
+// #nosec G401 -- 这里的 SHA-1 不是「我们选了弱哈希」，而是 nginx / openresty
+// 的 htpasswd 只认 {SHA}（= SHA-1）这种口令摘要格式。换 SHA-256 会导致
+// nginx 无法校验（口令全部失效），安全性由传输层与站点访问控制承担。
 func htpasswdLines(proxy *proxydata.ReverseProxy) []string {
 	users := siteAuthUsers(proxy)
 	lines := make([]string, 0, len(users))

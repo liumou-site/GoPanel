@@ -33,7 +33,7 @@ type resizeMessage struct {
 var wsUpgrader = websocket.Upgrader{
 	ReadBufferSize:  4096,
 	WriteBufferSize: 4096,
-	CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // 票据一次性且 60s 过期
+	CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
 }
 
 // ServeSSHTerminal 处理终端请求：核销票据 → 拨号 SSH → 登记会话 → 升级 WS → 泵接。

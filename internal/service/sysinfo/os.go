@@ -3,6 +3,8 @@ package sysinfo
 import (
 	"strings"
 	"time"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // osReleasePaths 发行版信息文件候选路径（非 Linux 或极简镜像下可能缺失）
@@ -62,7 +64,7 @@ func cpuModel() string {
 func bootTime() int64 {
 	for _, line := range readLines(`/proc/stat`) {
 		if value, ok := keyValue(line, `btime`); ok {
-			return int64(parseUint(value))
+			return util.ToInt64FromUint64(parseUint(value))
 		}
 	}
 	fields := splitFields(readText(`/proc/uptime`))

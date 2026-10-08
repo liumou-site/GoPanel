@@ -183,7 +183,7 @@ func hasBinaryContent(path string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	buf := make([]byte, 4096)
 	n, err := f.Read(buf)
 	if n <= 0 {

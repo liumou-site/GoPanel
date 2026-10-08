@@ -53,7 +53,7 @@ func (r *Repo) Add(m *ngingdata.LoginLog) error {
 		return err
 	}
 	if m.Created == 0 {
-		m.Created = uint(time.Now().Unix())
+		m.Created = util.ToUint(time.Now().Unix())
 	}
 	return dbx.Create(m).Error
 }

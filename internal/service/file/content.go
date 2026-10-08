@@ -73,7 +73,7 @@ func (s *Service) Write(p filedata.WriteParams) (*filedata.TargetResult, error) 
 	if _, err := os.Stat(filepath.Dir(abs)); err != nil {
 		return nil, fmt.Errorf(`上级目录不存在: %v`, err)
 	}
-	if err := os.WriteFile(abs, []byte(p.Content), 0o644); err != nil {
+	if err := os.WriteFile(abs, []byte(p.Content), 0o600); err != nil {
 		return nil, fmt.Errorf(`写入文件失败: %v`, err)
 	}
 	return &filedata.TargetResult{Path: filedata.NormalizePath(p.Path), Name: filepath.Base(abs)}, nil
@@ -95,7 +95,7 @@ func (s *Service) Mkdir(rel string) (*filedata.TargetResult, error) {
 	if _, err := os.Stat(filepath.Dir(abs)); err != nil {
 		return nil, fmt.Errorf(`上级目录不存在: %v`, err)
 	}
-	if err := os.Mkdir(abs, 0o755); err != nil {
+	if err := os.Mkdir(abs, 0o750); err != nil {
 		return nil, fmt.Errorf(`创建目录失败: %v`, err)
 	}
 	return &filedata.TargetResult{Path: clean, Name: filepath.Base(abs)}, nil
@@ -114,7 +114,7 @@ func (s *Service) Create(rel string) (*filedata.TargetResult, error) {
 	if _, err := os.Stat(abs); err == nil {
 		return nil, fmt.Errorf(`%s 已存在`, displayPath(clean))
 	}
-	f, err := os.OpenFile(abs, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(abs, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf(`创建文件失败: %v`, err)
 	}

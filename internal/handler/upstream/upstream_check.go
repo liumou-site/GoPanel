@@ -25,7 +25,7 @@ import (
 func (h *Handler) CheckAll(c *gin.Context) {
 	summary, err := h.svc.CheckAll()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "全量检测上游失败")
 		return
 	}
@@ -53,7 +53,7 @@ func (h *Handler) Check(c *gin.Context) {
 			response.NotFound(c, "上游不存在")
 			return
 		}
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "检测上游失败")
 		return
 	}
@@ -81,7 +81,7 @@ func (h *Handler) NodeCheck(c *gin.Context) {
 			response.NotFound(c, "节点不存在")
 			return
 		}
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "检测节点失败")
 		return
 	}

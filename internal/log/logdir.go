@@ -68,13 +68,13 @@ func resolveLogDir() string {
 	}
 	candidates = append(candidates, defaultLogDir)
 	for _, dir := range candidates {
-		if err := os.MkdirAll(dir, 0o755); err == nil {
+		if err := os.MkdirAll(dir, 0o750); err == nil {
 			return dir
 		}
 		fmt.Fprintln(os.Stderr, `logger: 日志目录 `+dir+` 不可用，尝试下一候选`)
 	}
 	fmt.Fprintln(os.Stderr, `logger: 全部日志目录候选不可用，回退 `+fallbackLogDir)
-	_ = os.MkdirAll(fallbackLogDir, 0o755)
+	_ = os.MkdirAll(fallbackLogDir, 0o750)
 	return fallbackLogDir
 }
 

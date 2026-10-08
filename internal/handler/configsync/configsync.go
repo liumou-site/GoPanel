@@ -48,7 +48,7 @@ func (h *Handler) Scan(c *gin.Context) {
 	k := kind(c)
 	files, err := h.svc.ScanLocalByKind(k)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "扫描本地配置目录失败")
 		return
 	}
@@ -95,7 +95,7 @@ func scanDirs(k string, paths configpathdata.Paths) map[string]string {
 func (h *Handler) ImportLocal(c *gin.Context) {
 	result, err := h.svc.ImportFromLocalByKind(kind(c))
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "本地配置导入失败")
 		return
 	}
@@ -113,7 +113,7 @@ func (h *Handler) ImportLocal(c *gin.Context) {
 func (h *Handler) ExportLocal(c *gin.Context) {
 	result, err := h.svc.ExportToLocal()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "配置导出到本地失败")
 		return
 	}

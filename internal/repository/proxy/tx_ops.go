@@ -12,6 +12,8 @@ import (
 	"gorm.io/gorm"
 
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // TxCreateWithUpstream 站点与上游组（含节点资源与绑定关系）同一事务写入
@@ -23,7 +25,7 @@ func (r *Repo) TxCreateWithUpstream(m *proxydata.ReverseProxy, upstream *upstrea
 	nodes []upstreamdata.Node) error {
 	return store.WithTx(func(tx *gorm.DB) error {
 		m.Id = 0
-		m.Created = uint(time.Now().Unix())
+		m.Created = util.ToUint(time.Now().Unix())
 		if upstream == nil {
 			return tx.Create(m).Error
 		}

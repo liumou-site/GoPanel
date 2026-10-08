@@ -43,12 +43,12 @@ func EnsureMainCaddyfile() {
 	if _, err := os.Stat(path); err == nil {
 		return // 已存在（含用户自定义）则不覆盖
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		logger.Warn(`创建 caddy 配置目录失败`, zap.Error(err))
 		return
 	}
 	content := mainCaddyfileContent()
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		logger.Warn(`生成主 Caddyfile 失败`, zap.String(`path`, path), zap.Error(err))
 		return
 	}

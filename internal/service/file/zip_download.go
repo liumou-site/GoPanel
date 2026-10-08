@@ -15,7 +15,7 @@ import (
 // 避免「一个坏文件导致整个下载中断」。
 func (s *Service) WriteArchive(w io.Writer, items []Resolved) error {
 	zw := zip.NewWriter(w)
-	defer zw.Close()
+	defer func() { _ = zw.Close() }()
 	var skipped []string
 	for _, item := range items {
 		if err := s.addToZip(zw, item.Abs, item.Rel); err != nil {
@@ -64,7 +64,7 @@ func (s *Service) addToZip(zw *zip.Writer, abs, entryName string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, err = io.Copy(writer, f)
 	return err
 }

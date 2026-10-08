@@ -14,6 +14,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 云平台 DNS 账号数据访问。
@@ -29,7 +31,7 @@ func (r *Repo) Create(m *dnsaccountdata.Account) error {
 		return err
 	}
 	m.Id = 0
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	return dbx.Create(m).Error
 }
 
@@ -39,7 +41,7 @@ func (r *Repo) Update(m *dnsaccountdata.Account) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 

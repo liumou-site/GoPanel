@@ -6,12 +6,9 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
-	"time"
 
 	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
 )
-
-func unixNow() uint { return uint(time.Now().Unix()) }
 
 // configPathData 自定义路径的持久化数据
 type configPathData struct {

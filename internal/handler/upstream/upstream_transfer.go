@@ -47,7 +47,7 @@ func writeCSV(c *gin.Context, filename string, rows [][]string) {
 func (h *Handler) Export(c *gin.Context) {
 	rows, err := h.svc.ExportRows()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "导出上游失败")
 		return
 	}
@@ -79,7 +79,7 @@ func (h *Handler) ImportTemplate(c *gin.Context) {
 func (h *Handler) Import(c *gin.Context) {
 	fh, err := c.FormFile(`file`)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "请选择要导入的 CSV 文件")
 		return
 	}
@@ -88,7 +88,7 @@ func (h *Handler) Import(c *gin.Context) {
 		response.ServerError(c, "读取上传文件失败: "+err.Error())
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if fh.Size > importMaxBytes {
 		response.BadRequest(c, "文件过大（上限 "+strconv.Itoa(importMaxBytes>>20)+" MB）")
 		return

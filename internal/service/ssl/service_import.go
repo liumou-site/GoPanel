@@ -24,6 +24,8 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // ImportInput 手工导入入参
@@ -58,8 +60,8 @@ func (s *Service) Import(in *ImportInput) (*certificatedata.SSLCertView, error) 
 		Issuer:      leaf.Issuer.CommonName,
 		Serial:      strings.ToLower(leaf.SerialNumber.Text(16)),
 		Fingerprint: Fingerprint(leaf),
-		NotBefore:   uint(leaf.NotBefore.Unix()),
-		NotAfter:    uint(leaf.NotAfter.Unix()),
+		NotBefore:   util.ToUint(leaf.NotBefore.Unix()),
+		NotAfter:    util.ToUint(leaf.NotAfter.Unix()),
 		KeyType:     keyTypeOfCert(leaf),
 		CertPEM:     certPEM,
 		// 手工证书无法由面板续期，自动续期固定关闭

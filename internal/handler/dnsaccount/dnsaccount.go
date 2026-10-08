@@ -67,7 +67,7 @@ func (h *Handler) Index(c *gin.Context) {
 	}
 	rows, total, err := h.svc.List(query)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询 DNS 账号失败")
 		return
 	}

@@ -10,6 +10,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // NodeRepo 后端节点资源数据访问（全局基础资产，与上游经绑定关系关联）。
@@ -24,7 +26,7 @@ func (r *NodeRepo) Create(m *upstreamdata.Node) error {
 	if err != nil {
 		return err
 	}
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	m.Id = 0
 	return dbx.Create(m).Error
 }
@@ -35,7 +37,7 @@ func (r *NodeRepo) Update(m *upstreamdata.Node) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 

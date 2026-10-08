@@ -91,7 +91,7 @@ func (h *Handler) Index(c *gin.Context) {
 	req.Normalize()
 	rows, total, err := h.svc.List(req)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询反向代理列表失败")
 		return
 	}
@@ -224,7 +224,7 @@ func proxyError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, berrors.ErrUpstreamNotFound):
 		response.BadRequest(c, "绑定的上游不存在")
 	default:
-		c.Error(err) // 未归类错误记录原始原因，避免 500 无从排查
+		_ = c.Error(err) // 未归类错误记录原始原因，避免 500 无从排查
 		response.ServerError(c, fallback)
 	}
 }

@@ -64,14 +64,14 @@ func (s *ignoreStore) save() error {
 	if file == `` {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		return err
 	}
 	raw, err := json.Marshal(s.versions())
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(file, raw, 0o644)
+	return os.WriteFile(file, raw, 0o600)
 }
 
 // versions 当前忽略的版本列表（已排序，便于展示与落盘）

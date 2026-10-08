@@ -3,7 +3,11 @@
 // disk_statfs.go 通过 /proc/mounts + syscall.Statfs 采集挂载点容量（Linux）。
 package sysinfo
 
-import "syscall"
+import (
+	"syscall"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
+)
 
 // diskQuery 磁盘容量查询依赖（便于单元测试注入桩实现）
 type diskQuery struct {
@@ -47,7 +51,7 @@ func statfsUsage(q *diskQuery, mount Disk) (Disk, bool) {
 		return Disk{}, false
 	}
 	// 块大小与块数相乘得到总容量（Bavail 为普通用户可用块数）
-	blockSize := uint64(buf.Bsize)
+	blockSize := util.ToUint64(buf.Bsize)
 	total := buf.Blocks * blockSize
 	if total == 0 {
 		return Disk{}, false

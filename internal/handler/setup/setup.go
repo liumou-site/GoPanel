@@ -91,7 +91,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 func (h *Handler) State(c *gin.Context) {
 	installed, err := h.svc.Installed()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "查询安装状态失败")
 		return
 	}

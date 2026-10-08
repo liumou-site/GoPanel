@@ -19,6 +19,7 @@ import (
 // gzipCommandOutput 执行命令并把其 stdout 经 gzip 压缩后返回。
 // env 追加到当前进程环境（用于传递密码等敏感值）。
 func gzipCommandOutput(name string, args, env []string) ([]byte, error) {
+	// #nosec G204 -- name/args 由本包按数据库类型固定拼装（见 dumpCommand），非用户直接输入
 	cmd := exec.Command(name, args...)
 	cmd.Env = append(os.Environ(), env...)
 
@@ -58,13 +59,14 @@ func gunzipCommandInput(file, name string, args, env []string) error {
 	if err != nil {
 		return err
 	}
-	defer raw.Close()
+	defer func() { _ = raw.Close() }()
 	gz, err := gzip.NewReader(raw)
 	if err != nil {
 		return fmt.Errorf(`读取备份文件失败（非 gzip 格式）: %w`, err)
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 
+	// #nosec G204 -- name/args 由本包按数据库类型固定拼装（见 restoreCommand），非用户直接输入
 	cmd := exec.Command(name, args...)
 	cmd.Env = append(os.Environ(), env...)
 	cmd.Stdin = gz

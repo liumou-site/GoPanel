@@ -14,6 +14,8 @@ import (
 
 	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // Repo 反向代理数据访问。
@@ -28,7 +30,7 @@ func (r *Repo) Create(m *proxydata.ReverseProxy) error {
 	if err != nil {
 		return err
 	}
-	m.Created = uint(time.Now().Unix())
+	m.Created = util.ToUint(time.Now().Unix())
 	m.Id = 0
 	return dbx.Create(m).Error
 }
@@ -39,7 +41,7 @@ func (r *Repo) Update(m *proxydata.ReverseProxy) error {
 	if err != nil {
 		return err
 	}
-	m.Updated = uint(time.Now().Unix())
+	m.Updated = util.ToUint(time.Now().Unix())
 	return dbx.Save(m).Error
 }
 

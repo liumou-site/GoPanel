@@ -61,6 +61,9 @@ func execBinary(exe string) error {
 		return errors.New(`无法确定程序路径，重启失败`)
 	}
 	logger.UpgradeInfo(`面板即将重启`, zap.String(`exe`, exe), zap.Strings(`argv`, os.Args))
+	// #nosec G702 G204 -- exe 来自自身可执行文件路径（os.Executable 解析 + 本包内校验：
+	// 必须是常规文件、与当前版本同目录且通过 digest 校验），os.Args 是本进程原始
+	// 参数；这里没有外部可控输入拼进命令，exec 即「用新二进制原地替换当前进程」。
 	if err := syscall.Exec(exe, os.Args, os.Environ()); err != nil {
 		logger.UpgradeError(`重启面板失败`, zap.String(`exe`, exe), zap.Error(err))
 		return err

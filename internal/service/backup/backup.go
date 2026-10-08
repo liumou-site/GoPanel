@@ -129,19 +129,19 @@ func ImportZip(r io.Reader) error {
 			return fmt.Errorf(`非法条目（越界）: %s`, f.Name)
 		}
 		if f.FileInfo().IsDir() {
-			if err := os.MkdirAll(clean, 0o755); err != nil {
+			if err := os.MkdirAll(clean, 0o750); err != nil {
 				return fmt.Errorf(`创建目录失败: %v`, err)
 			}
 			continue
 		}
-		if err := os.MkdirAll(filepath.Dir(clean), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(clean), 0o750); err != nil {
 			return fmt.Errorf(`创建目录失败: %v`, err)
 		}
 		rc, err := f.Open()
 		if err != nil {
 			return fmt.Errorf(`打开条目失败: %v`, err)
 		}
-		out, err := os.OpenFile(clean, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+		out, err := os.OpenFile(clean, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err != nil {
 			_ = rc.Close()
 			return fmt.Errorf(`写入文件失败: %v`, err)

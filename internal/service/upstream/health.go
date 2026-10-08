@@ -27,6 +27,8 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // enabledStatus 启用状态取值（与模型 Status 字段约定一致）
@@ -117,7 +119,7 @@ func probeHTTP(up *upstreamdata.Upstream, dial string, timeout time.Duration, re
 	client := &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // 后端多为自签名证书，探活不是安全边界
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // #nosec G402 -- 后端多为自签名证书，探活不是安全边界
 		},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -134,7 +136,7 @@ func probeHTTP(up *upstreamdata.Upstream, dial string, timeout time.Duration, re
 		result.Error = shortErr(err)
 		return result
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= http.StatusBadRequest {
 		result.Error = `HTTP ` + strconv.Itoa(resp.StatusCode)
 		return result
@@ -192,7 +194,7 @@ func (s *Service) CheckNode(uuid string) (*NodeCheckResult, error) {
 	probe := &upstreamdata.Upstream{Protocol: `http`, FailTimeout: defaultFailTimeout}
 	result := probeNode(probe, node)
 	if result.Online != `` {
-		_ = s.node.UpdateStatus(node.Uuid, result.Online, uint(time.Now().Unix()))
+		_ = s.node.UpdateStatus(node.Uuid, result.Online, util.ToUint(time.Now().Unix()))
 	}
 	return &result, nil
 }
@@ -223,7 +225,7 @@ func (s *Service) enabledNodes(upstreamUuid string) ([]*upstreamdata.Node, error
 // checkUpstreamNodes 并发探测并落库（CheckUpstream 与全量检测共用）。
 func (s *Service) checkUpstreamNodes(up *upstreamdata.Upstream, nodes []*upstreamdata.Node) *UpstreamCheckResult {
 	result := &UpstreamCheckResult{UpstreamUuid: up.Uuid, Name: up.Name, Online: `off`}
-	now := uint(time.Now().Unix())
+	now := util.ToUint(time.Now().Unix())
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	for _, node := range nodes {

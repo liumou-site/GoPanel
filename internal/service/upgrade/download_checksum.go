@@ -76,7 +76,7 @@ func fetchChecksumFile(client *http.Client, assetURL string) (checksumState, []b
 	if err != nil {
 		return checksumBroken, nil
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden {
 		return checksumAbsent, nil
 	}

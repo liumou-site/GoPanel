@@ -84,13 +84,13 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 	// 与登录一致的 SM2 解密（环境密钥绑定 UA，防跨端重放）
 	oldPass, err := auth.SM2DecryptPassword(req.OldPass, c.GetHeader(`User-Agent`), time.Now())
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}
 	newPass, err := auth.SM2DecryptPassword(req.NewPass, c.GetHeader(`User-Agent`), time.Now())
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}

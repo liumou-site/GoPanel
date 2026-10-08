@@ -217,7 +217,7 @@ func (s *ConfigSyncService) saveFileIn(p configsyncdata.ConfigFileSaveParams) (*
 		return nil, fmt.Errorf(`内容超过 %d MB，请使用文件管理器处理`, configFileMaxBytes>>20)
 	}
 	dir := filepath.Dir(abs)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf(`创建目录 %s 失败: %w`, dir, err)
 	}
 	result := &configsyncdata.ConfigFileSaveResult{Path: abs}

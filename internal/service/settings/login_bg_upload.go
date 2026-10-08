@@ -43,7 +43,7 @@ func SaveLoginBgImage(name string, src io.Reader) (*settingsdata.LoginBgUploadRe
 	if !strings.HasPrefix(contentType, `image/`) {
 		return nil, fmt.Errorf(`仅支持图片文件（识别到 %s）`, contentType)
 	}
-	if err = os.MkdirAll(loginBgDir(), 0o755); err != nil {
+	if err = os.MkdirAll(loginBgDir(), 0o750); err != nil {
 		return nil, fmt.Errorf(`创建背景图目录失败: %v`, err)
 	}
 	file := loginBgRandomName(name)
@@ -97,7 +97,7 @@ func sniffLoginBg(src io.Reader) ([]byte, io.Reader, error) {
 // writeLoginBgFile 先写临时文件再原子改名，避免中途失败留下半张图。
 func writeLoginBgFile(abs string, head []byte, stream io.Reader) error {
 	tmp := abs + `.tmp`
-	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf(`创建背景图文件失败: %v`, err)
 	}

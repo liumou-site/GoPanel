@@ -3,6 +3,8 @@ package bastion
 
 import (
 	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // SessionView 会话记录视图。
@@ -78,7 +80,7 @@ func NewLiveSessionView(live *LiveSession) *SessionView {
 		ClientIP:  live.ClientIP,
 		Protocol:  live.Protocol,
 		Status:    bastiondata.SessionStatusOnline,
-		StartAt:   uint(live.StartedAt.Unix()),
+		StartAt:   util.ToUint(live.StartedAt.Unix()),
 		Duration:  int64(live.Duration().Seconds()),
 		Online:    true,
 		Monitors:  live.MonitorCount(),

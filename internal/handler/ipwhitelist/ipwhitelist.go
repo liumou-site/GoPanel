@@ -44,7 +44,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 func (h *Handler) Index(c *gin.Context) {
 	entries, err := ipwhitelistsvc.LoadEntries()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "读取 IP 白名单失败")
 		return
 	}
@@ -69,12 +69,12 @@ func (h *Handler) Add(c *gin.Context) {
 		Remark string `json:"remark"` // 备注
 	}
 	if err := c.ShouldBindJSON(&form); err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
 	if err := ipwhitelistsvc.Add(form.IP, form.Remark); err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		switch {
 		case errors.Is(err, ipwhitelistsvc.ErrInvalidIP):
 			response.BadRequest(c, "无效的 IP 地址或 CIDR 段")
@@ -101,12 +101,12 @@ func (h *Handler) Delete(c *gin.Context) {
 		IP string `json:"ip"` // 待移除的 IP 或网段
 	}
 	if err := c.ShouldBindJSON(&form); err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
 	if err := ipwhitelistsvc.Remove(form.IP); err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		if errors.Is(err, ipwhitelistsvc.ErrEntryNotFound) {
 			response.NotFound(c, "该 IP 不在白名单中")
 			return

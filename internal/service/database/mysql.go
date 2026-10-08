@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // MySQL 系统账号（不允许面板操作）。
@@ -37,7 +39,7 @@ type mysqlExec struct {
 // ExecSQL 执行一条 SQL（远程直连 / 容器内 mysql 客户端）。
 func (e *mysqlExec) ExecSQL(sqlText string, timeout uint) error {
 	if e.db != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 		defer cancel()
 		if _, err := e.db.ExecContext(ctx, sqlText); err != nil {
 			return err
@@ -45,7 +47,7 @@ func (e *mysqlExec) ExecSQL(sqlText string, timeout uint) error {
 		return nil
 	}
 	cmd := []string{`mysql`, `-uroot`, `-e`, sqlText}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
 	defer cancel()
 	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`MYSQL_PWD=` + e.password}})
 	if err != nil {
@@ -68,7 +70,7 @@ func (e *mysqlExec) QueryRows(query string, args ...interface{}) ([][]string, er
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	cols, err := rows.Columns()
 	if err != nil {
 		return nil, err

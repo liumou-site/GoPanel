@@ -16,11 +16,11 @@ import (
 
 // writeArchive 按格式写出归档文件。
 func writeArchive(format, archiveAbs string, sources []archiveSource) error {
-	out, err := os.OpenFile(archiveAbs, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	out, err := os.OpenFile(archiveAbs, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	switch filedata.NormalizeArchive(format) {
 	case filedata.ArchiveZip:
 		return writeZip(out, sources)
@@ -77,7 +77,7 @@ func addZipEntry(zw *zip.Writer, abs, entryName string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, err = io.Copy(writer, f)
 	return err
 }
@@ -173,7 +173,7 @@ func addTarEntry(tw *tar.Writer, abs, entryName string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, err = io.Copy(tw, f)
 	return err
 }

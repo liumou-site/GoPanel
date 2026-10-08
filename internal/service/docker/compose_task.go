@@ -65,7 +65,7 @@ func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView
 // taskStepWriteCompose 写入编排文件（任务内落盘：防重入拒绝时不会误写文件）
 func taskStepWriteCompose(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if err := os.WriteFile(tc.configPath, []byte(tc.content), 0o644); err != nil {
+		if err := os.WriteFile(tc.configPath, []byte(tc.content), 0o600); err != nil {
 			return fmt.Errorf(`写入编排文件失败: %v`, err)
 		}
 		r.Logf(`编排文件已写入：%s`, tc.configPath)

@@ -25,7 +25,7 @@ import (
 func (h *Handler) NodeExport(c *gin.Context) {
 	rows, err := h.svc.NodeExportRows()
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.ServerError(c, "导出后端节点失败")
 		return
 	}
@@ -57,7 +57,7 @@ func (h *Handler) NodeImportTemplate(c *gin.Context) {
 func (h *Handler) NodeImport(c *gin.Context) {
 	fh, err := c.FormFile(`file`)
 	if err != nil {
-		c.Error(err)
+		_ = c.Error(err)
 		response.BadRequest(c, "请选择要导入的 CSV 文件")
 		return
 	}
@@ -66,7 +66,7 @@ func (h *Handler) NodeImport(c *gin.Context) {
 		response.ServerError(c, "读取上传文件失败: "+err.Error())
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if fh.Size > importMaxBytes {
 		response.BadRequest(c, "文件过大（上限 "+strconv.Itoa(importMaxBytes>>20)+" MB）")
 		return

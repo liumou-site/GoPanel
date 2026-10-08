@@ -2,6 +2,8 @@
 package database
 
 import (
+	"context"
+
 	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
 )
 
@@ -66,7 +68,7 @@ func (s *Service) CreateMongoDB(req *database.MongodbDBCreate) error {
 	if err != nil {
 		return err
 	}
-	defer client.cli.Disconnect(nil)
+	defer func() { _ = client.cli.Disconnect(context.Background()) }()
 	if err := client.CreateDatabase(req.Name); err != nil {
 		return err
 	}
@@ -108,7 +110,7 @@ func (s *Service) DeleteMongoDB(req *database.MongodbDBDelete) error {
 	if err != nil {
 		return err
 	}
-	defer client.cli.Disconnect(nil)
+	defer func() { _ = client.cli.Disconnect(context.Background()) }()
 	if err := client.DropDatabase(req.Name); err != nil && !req.ForceDelete {
 		return err
 	}
@@ -130,7 +132,7 @@ func (s *Service) SyncMongoFromRemote(instanceUuid string) error {
 	if err != nil {
 		return err
 	}
-	defer client.cli.Disconnect(nil)
+	defer func() { _ = client.cli.Disconnect(context.Background()) }()
 	dbs, err := client.ListDatabases()
 	if err != nil {
 		return err
@@ -180,7 +182,7 @@ func (s *Service) BindMongoUser(req *database.MongodbBind) error {
 	if err != nil {
 		return err
 	}
-	defer client.cli.Disconnect(nil)
+	defer func() { _ = client.cli.Disconnect(context.Background()) }()
 	if err := client.CreateUser(req.Name, meta.Username, pass, `readWrite`); err != nil {
 		return err
 	}
@@ -209,7 +211,7 @@ func (s *Service) ChangeMongoPassword(req *database.MongodbPassword) error {
 	if err != nil {
 		return err
 	}
-	defer client.cli.Disconnect(nil)
+	defer func() { _ = client.cli.Disconnect(context.Background()) }()
 	if err := client.ChangePassword(req.Name, meta.Username, req.Password); err != nil {
 		return err
 	}
@@ -231,7 +233,7 @@ func (s *Service) ChangeMongoPrivileges(req *database.MongodbPrivileges) error {
 	if err != nil {
 		return err
 	}
-	defer client.cli.Disconnect(nil)
+	defer func() { _ = client.cli.Disconnect(context.Background()) }()
 	return client.ChangePrivileges(req.Name, meta.Username, req.Permission)
 }
 
@@ -249,6 +251,6 @@ func (s *Service) LoadMongoPrivileges(instanceUuid, dbName, userUuid string) (st
 	if err != nil {
 		return ``, err
 	}
-	defer client.cli.Disconnect(nil)
+	defer func() { _ = client.cli.Disconnect(context.Background()) }()
 	return client.LoadUserPrivileges(dbName, meta.Username)
 }

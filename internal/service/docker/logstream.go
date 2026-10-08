@@ -50,7 +50,7 @@ var (
 	logStreamUpgrader = websocket.Upgrader{
 		ReadBufferSize:  4096,
 		WriteBufferSize: 4096,
-		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // 票据一次性且 60s 过期
+		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
 	}
 )
 
@@ -118,88 +118,10 @@ func (s *Service) ServeLogStream(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return nil // Upgrade 已自行写入 HTTP 错误响应
 	}
-	defer ws.Close()
+	defer func() { _ = ws.Close() }()
 
-	out := make(chan outFrame, 512)
-	writerFailed := make(chan struct{})
-	var failOnce sync.Once
-	fail := func() { failOnce.Do(func() { close(writerFailed) }) }
-
-	// 出站写泵：全部文本帧与 ping 由此 goroutine 串行写出
-	go func() {
-		for frame := range out {
-			_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
-			if err := ws.WriteMessage(frame.msgType, frame.payload); err != nil {
-				fail()
-				return
-			}
-		}
-	}()
-	// 保活 ping（走同一出站通道；pong 由读泵续期读超时）
-	pingStop := make(chan struct{})
-	go func() {
-		ticker := time.NewTicker(wsPingPeriod)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				select {
-				case out <- outFrame{msgType: websocket.PingMessage}:
-				case <-writerFailed:
-					return
-				case <-pingStop:
-					return
-				}
-			case <-pingStop:
-				return
-			}
-		}
-	}()
-
-	// send 推帧：慢消费者由写超时 / ctx 取消兜底，不丢帧也不永久阻塞
-	send := func(ctx context.Context, frame wsLogFrame) bool {
-		payload, err := json.Marshal(frame)
-		if err != nil {
-			return true
-		}
-		select {
-		case out <- outFrame{msgType: websocket.TextMessage, payload: payload}:
-			return true
-		case <-writerFailed:
-			return false
-		case <-ctx.Done():
-			return false
-		}
-	}
-
-	// 日志流管理：新配置替换旧流（cancel 旧 goroutine 再起新的）
-	var streamMu sync.Mutex
-	var streamCancel context.CancelFunc
-	var streamWG sync.WaitGroup
-	startStream := func(q dockerdata.LogQuery) {
-		streamMu.Lock()
-		if streamCancel != nil {
-			streamCancel()
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		streamCancel = cancel
-		streamWG.Add(1)
-		streamMu.Unlock()
-		go func() {
-			defer streamWG.Done()
-			defer cancel()
-			if !send(ctx, wsLogFrame{Event: logEventStart}) {
-				return
-			}
-			err := s.StreamLogs(ctx, q, func(l dockerdata.LogLine) {
-				send(ctx, wsLogFrame{Event: logEventLine, Data: l.Data, Container: l.Container})
-			})
-			if err != nil && ctx.Err() == nil {
-				send(ctx, wsLogFrame{Event: logEventError, Data: err.Error()})
-			}
-			send(ctx, wsLogFrame{Event: logEventEnd})
-		}()
-	}
+	pump := newLogStreamPump(ws)
+	defer pump.stop()
 
 	// 读泵：文本帧为日志配置 JSON；pong 续期读超时
 	readDone := make(chan struct{})
@@ -221,22 +143,123 @@ func (s *Service) ServeLogStream(w http.ResponseWriter, r *http.Request) error {
 			var q dockerdata.LogQuery
 			if json.Unmarshal(data, &q) != nil {
 				ctx := context.Background()
-				send(ctx, wsLogFrame{Event: logEventError, Data: `日志配置解析失败，请下发合法的 JSON 配置`})
+				pump.send(ctx, wsLogFrame{Event: logEventError, Data: `日志配置解析失败，请下发合法的 JSON 配置`})
 				continue
 			}
-			startStream(q)
+			pump.startStream(s, q)
 		}
 	}()
 
 	<-readDone
-	// 连接结束：停 ping → 停流 → 收尾后关闭出站通道（顺序保证无发送方残留）
-	close(pingStop)
-	streamMu.Lock()
-	if streamCancel != nil {
-		streamCancel()
-	}
-	streamMu.Unlock()
-	streamWG.Wait()
-	close(out)
 	return nil
+}
+
+// logStreamPump 日志流的出站泵与日志流生命周期（写泵 / 保活 / 换流 / 收尾）。
+type logStreamPump struct {
+	ws           *websocket.Conn
+	out          chan outFrame
+	writerFailed chan struct{}
+	failOnce     sync.Once
+	pingStop     chan struct{}
+
+	streamMu     sync.Mutex
+	streamCancel context.CancelFunc
+	streamWG     sync.WaitGroup
+}
+
+// newLogStreamPump 启动出站写泵与保活 ping（pong 由读泵续期读超时）。
+func newLogStreamPump(ws *websocket.Conn) *logStreamPump {
+	p := &logStreamPump{
+		ws:           ws,
+		out:          make(chan outFrame, 512),
+		writerFailed: make(chan struct{}),
+		pingStop:     make(chan struct{}),
+	}
+	// 出站写泵：全部文本帧与 ping 由此 goroutine 串行写出
+	go func() {
+		for frame := range p.out {
+			_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
+			if err := ws.WriteMessage(frame.msgType, frame.payload); err != nil {
+				p.fail()
+				return
+			}
+		}
+	}()
+	// 保活 ping（走同一出站通道；pong 由读泵续期读超时）
+	go func() {
+		ticker := time.NewTicker(wsPingPeriod)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				select {
+				case p.out <- outFrame{msgType: websocket.PingMessage}:
+				case <-p.writerFailed:
+					return
+				case <-p.pingStop:
+					return
+				}
+			case <-p.pingStop:
+				return
+			}
+		}
+	}()
+	return p
+}
+
+// fail 标记写泵已失败（仅一次）。
+func (p *logStreamPump) fail() { p.failOnce.Do(func() { close(p.writerFailed) }) }
+
+// send 推帧：慢消费者由写超时 / ctx 取消兜底，不丢帧也不永久阻塞。
+func (p *logStreamPump) send(ctx context.Context, frame wsLogFrame) bool {
+	payload, err := json.Marshal(frame)
+	if err != nil {
+		return true
+	}
+	select {
+	case p.out <- outFrame{msgType: websocket.TextMessage, payload: payload}:
+		return true
+	case <-p.writerFailed:
+		return false
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// startStream 日志流管理：新配置替换旧流（cancel 旧 goroutine 再起新的）。
+func (p *logStreamPump) startStream(s *Service, q dockerdata.LogQuery) {
+	p.streamMu.Lock()
+	if p.streamCancel != nil {
+		p.streamCancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	p.streamCancel = cancel
+	p.streamWG.Add(1)
+	p.streamMu.Unlock()
+	go func() {
+		defer p.streamWG.Done()
+		defer cancel()
+		if !p.send(ctx, wsLogFrame{Event: logEventStart}) {
+			return
+		}
+		err := s.StreamLogs(ctx, q, func(l dockerdata.LogLine) {
+			p.send(ctx, wsLogFrame{Event: logEventLine, Data: l.Data, Container: l.Container})
+		})
+		if err != nil && ctx.Err() == nil {
+			p.send(ctx, wsLogFrame{Event: logEventError, Data: err.Error()})
+		}
+		p.send(ctx, wsLogFrame{Event: logEventEnd})
+	}()
+}
+
+// stop 收尾：停 ping → 停流 → 关闭出站通道（顺序保证无发送方残留）。
+func (p *logStreamPump) stop() {
+	close(p.pingStop)
+	p.streamMu.Lock()
+	if p.streamCancel != nil {
+		p.streamCancel()
+	}
+	p.streamMu.Unlock()
+	p.streamWG.Wait()
+	close(p.out)
 }

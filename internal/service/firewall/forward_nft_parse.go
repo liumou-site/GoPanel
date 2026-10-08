@@ -84,7 +84,7 @@ func (b *fwdNftables) Remove(f *firewalldata.PortForward) error {
 			continue
 		}
 		handle := strings.TrimSpace(segmentAfter(line, `# handle `))
-		b.runner.Run(`nft`, `delete`, `rule`, fwdNftFamily, fwdNftTable, `handle`, handle)
+		_, _ = b.runner.Run(`nft`, `delete`, `rule`, fwdNftFamily, fwdNftTable, `handle`, handle)
 	}
 	return nil
 }

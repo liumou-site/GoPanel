@@ -21,6 +21,8 @@ import (
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // storeTaskContext 单次安装任务的步骤间共享数据（闭包持有，串行执行无竞态）
@@ -200,7 +202,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			Vars:      formatStoreVars(storeVariablesOf(tc.plan.Vars)),
 			Executed:  tc.req.AutoStart && tc.plan.Compose != ``,
 			Logs:      tc.mountLogs,
-			AppliedAt: uint(time.Now().Unix()),
+			AppliedAt: util.ToUint(time.Now().Unix()),
 		}
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {
 			return err

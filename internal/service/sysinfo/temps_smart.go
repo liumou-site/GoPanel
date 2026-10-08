@@ -70,6 +70,7 @@ func (s *Service) refreshSmartTemps() {
 func smartctlTemperature(bin, device string) (float64, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), smartctlTimeout)
 	defer cancel()
+	// #nosec G204 -- bin 为内置候选路径之一（smartctl/smartctl 的绝对路径），device 为 /dev/* 块设备
 	out, err := exec.CommandContext(ctx, bin, `-A`, device).Output()
 	if err != nil && len(out) == 0 {
 		return 0, false

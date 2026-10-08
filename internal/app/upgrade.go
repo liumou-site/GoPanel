@@ -155,10 +155,10 @@ func runUpgradeUnignore(svc *upgradesvc.Service) int {
 		return exitUpgradeFailed
 	}
 	if len(cleared) > 0 {
-		fmt.Fprintf(os.Stdout, "[升级] 已取消忽略 %d 个版本：%s，继续检查更新\n",
+		_, _ = fmt.Fprintf(os.Stdout, "[升级] 已取消忽略 %d 个版本：%s，继续检查更新\n",
 			len(cleared), strings.Join(cleared, `、`))
 	} else {
-		fmt.Fprintln(os.Stdout, "[升级] 当前没有被忽略的版本，继续检查更新")
+		_, _ = fmt.Fprintln(os.Stdout, "[升级] 当前没有被忽略的版本，继续检查更新")
 	}
 	return runUpgradeInstall(svc)
 }
@@ -166,14 +166,14 @@ func runUpgradeUnignore(svc *upgradesvc.Service) int {
 // runUpgradeCancel 取消待生效的升级包
 func runUpgradeCancel(svc *upgradesvc.Service) int {
 	if svc.ClearPending() {
-		fmt.Fprintln(os.Stdout, "[升级] 已删除待替换的升级包，重启面板将继续运行当前版本")
-		fmt.Fprintln(os.Stdout, "========== 升级状态 ==========")
-		fmt.Fprintln(os.Stdout, "状态=cancelled")
-		fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
+		_, _ = fmt.Fprintln(os.Stdout, "[升级] 已删除待替换的升级包，重启面板将继续运行当前版本")
+		_, _ = fmt.Fprintln(os.Stdout, "========== 升级状态 ==========")
+		_, _ = fmt.Fprintln(os.Stdout, "状态=cancelled")
+		_, _ = fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
 		return exitUpgradeLatest
 	}
-	fmt.Fprintln(os.Stdout, "[升级] 没有待生效的升级包，无需取消")
-	fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
+	_, _ = fmt.Fprintln(os.Stdout, "[升级] 没有待生效的升级包，无需取消")
+	_, _ = fmt.Fprintf(os.Stdout, "当前版本=%s\n", svc.Config().Current)
 	return exitUpgradeLatest
 }
 
@@ -196,8 +196,8 @@ func upgradeExitCode(info upgradedata.Info, enqueued bool) int {
 // 先给人看的一行结论与推荐动作，再给脚本解析的 `键=值` 明细。
 func printUpgradeInfo(info upgradedata.Info, enqueued bool, err error) {
 	cfg := upgradesvc.UpgradeSvc.Config()
-	fmt.Fprintln(os.Stdout, upgradeHeadline(info, enqueued, err))
-	fmt.Fprintln(os.Stdout, "========== 升级状态 ==========")
+	_, _ = fmt.Fprintln(os.Stdout, upgradeHeadline(info, enqueued, err))
+	_, _ = fmt.Fprintln(os.Stdout, "========== 升级状态 ==========")
 	printUpgradeKeyValues(info, cfg)
 }
 
@@ -224,31 +224,31 @@ func upgradeHeadline(info upgradedata.Info, enqueued bool, err error) string {
 
 // printUpgradeKeyValues 输出 `键=值` 明细（供脚本 grep / eval；顺序固定）
 func printUpgradeKeyValues(info upgradedata.Info, cfg upgradesvc.Config) {
-	fmt.Fprintf(os.Stdout, "当前版本=%s\n", info.CurrentVersion)
-	fmt.Fprintf(os.Stdout, "最新版本=%s\n", info.LatestVersion)
-	fmt.Fprintf(os.Stdout, "有新版本=%s\n", boolText(info.HasUpdate))
-	fmt.Fprintf(os.Stdout, "已被忽略=%s\n", boolText(info.Ignored))
-	fmt.Fprintf(os.Stdout, "更新通道=%s\n", info.Channel)
-	fmt.Fprintf(os.Stdout, "更新方式=%s\n", info.Method)
+	_, _ = fmt.Fprintf(os.Stdout, "当前版本=%s\n", info.CurrentVersion)
+	_, _ = fmt.Fprintf(os.Stdout, "最新版本=%s\n", info.LatestVersion)
+	_, _ = fmt.Fprintf(os.Stdout, "有新版本=%s\n", boolText(info.HasUpdate))
+	_, _ = fmt.Fprintf(os.Stdout, "已被忽略=%s\n", boolText(info.Ignored))
+	_, _ = fmt.Fprintf(os.Stdout, "更新通道=%s\n", info.Channel)
+	_, _ = fmt.Fprintf(os.Stdout, "更新方式=%s\n", info.Method)
 	if info.AssetName != `` {
-		fmt.Fprintf(os.Stdout, "附件名称=%s\n", info.AssetName)
+		_, _ = fmt.Fprintf(os.Stdout, "附件名称=%s\n", info.AssetName)
 	}
 	if info.DownloadURL != `` {
-		fmt.Fprintf(os.Stdout, "下载地址=%s\n", info.DownloadURL)
+		_, _ = fmt.Fprintf(os.Stdout, "下载地址=%s\n", info.DownloadURL)
 	}
 	if info.ReleaseURL != `` {
-		fmt.Fprintf(os.Stdout, "发布页面=%s\n", info.ReleaseURL)
+		_, _ = fmt.Fprintf(os.Stdout, "发布页面=%s\n", info.ReleaseURL)
 	}
 	if info.CheckedAt > 0 {
-		fmt.Fprintf(os.Stdout, "检查时间=%s\n", formatUnixLocal(info.CheckedAt))
+		_, _ = fmt.Fprintf(os.Stdout, "检查时间=%s\n", formatUnixLocal(info.CheckedAt))
 	}
 	if cfg.BuildCommit != `` {
-		fmt.Fprintf(os.Stdout, "当前提交=%s\n", cfg.BuildCommit)
+		_, _ = fmt.Fprintf(os.Stdout, "当前提交=%s\n", cfg.BuildCommit)
 	}
 	if info.Method != upgradesvc.MethodBinary {
-		fmt.Fprintln(os.Stdout, "提示=当前平台 / 部署方式不支持在线升级，请到发布页手动下载")
+		_, _ = fmt.Fprintln(os.Stdout, "提示=当前平台 / 部署方式不支持在线升级，请到发布页手动下载")
 	}
-	fmt.Fprintf(os.Stdout, "提示=%s\n", info.Message)
+	_, _ = fmt.Fprintf(os.Stdout, "提示=%s\n", info.Message)
 }
 
 // boolText bool → 中文真值文本

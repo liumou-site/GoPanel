@@ -137,14 +137,14 @@ func (s *channelStore) save() error {
 	if file == `` {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		return err
 	}
 	raw, err := json.Marshal(s.get())
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(file, raw, 0o644)
+	return os.WriteFile(file, raw, 0o600)
 }
 
 // Channel 当前更新通道（stable / dev）

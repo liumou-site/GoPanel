@@ -139,10 +139,10 @@ func (s *Service) CreateCompose(name, content string) (string, error) {
 // 防重入拒绝时不会误建目录）。
 func taskStepCreateComposeDir(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if err := os.MkdirAll(composeCustomDir(tc.project), 0o755); err != nil {
+		if err := os.MkdirAll(composeCustomDir(tc.project), 0o750); err != nil {
 			return fmt.Errorf(`创建编排目录失败: %v`, err)
 		}
-		if err := os.WriteFile(tc.configPath, []byte(tc.content), 0o644); err != nil {
+		if err := os.WriteFile(tc.configPath, []byte(tc.content), 0o600); err != nil {
 			return fmt.Errorf(`写入编排文件失败: %v`, err)
 		}
 		r.Logf(`编排文件已写入：%s`, tc.configPath)

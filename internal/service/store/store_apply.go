@@ -14,6 +14,8 @@ import (
 	databasemodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 	dbservice "cnb.cool/liumou.site/GoPanel/internal/service/database"
+
+	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
 
 // ApplyStore 安装/升级应用的 dry-run 预览：校验规格 → 渲染计划 → 返回结果。
@@ -51,7 +53,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		EnvFile:   plan.EnvFile,
 		Example:   plan.ExampleFile,
 		Vars:      formatStoreVars(values),
-		AppliedAt: uint(time.Now().Unix()),
+		AppliedAt: util.ToUint(time.Now().Unix()),
 	}, nil
 }
 
