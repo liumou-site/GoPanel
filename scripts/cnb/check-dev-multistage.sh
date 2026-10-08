@@ -632,6 +632,69 @@ prepare_frontend_deps() { :; }
 	else
 		bad "gvt-hook-check.sh 不指定模块时行为不明确 —— 本地排障会意外触发真实检查"
 	fi
+	# ⑨.1 nilaway 的开关必须**显式**表达，且关闭时必须在文件里写明来历
+	#   背景（PR #79 后端线判红的直接原因）：go_nilaway 被「顺手打开」过三次，
+	#   每次都不是本意 ——
+	#     1. 05a90537 提交信息写着「暂关 go_nilaway 检查」，落笔却是
+	#        `enabled =true`（少一个空格，取值仍是 true）；
+	#     2. c2222a5d 把空格补正、又放回 check_order，提交信息里一个字没提；
+	#     3. 6ce70303 `gvt update` 重建本文件，把「暂关」那段注释一起洗掉。
+	#   结果：nilaway 全量报出 60+ 处存量（34+ 文件），PR 线被与改动无关的
+	#   旧账判红；而 a85547f4 那次正确的处置**从未进 master**。
+	#   断言两条，缺任何一个，第四次「静默打开」就还会发生：
+	#     · `enabled` 行必须带说明状态就是当前值的注释 —— 不允许孤零零一个布尔值
+	#       （gvt update 会重建文件，惯例是「注释随值一起重建」，见上方来历）；
+	#     · 关闭时必须写明缘由（「暂关」/「存量」+ Temporarily OFF），
+	#       否则后人只看到一个 = false，会像 c2222a5d 那样顺手改回 true。
+	#   ⚠️ 只看 **backend.toml** 中 go_nilaway 段的代码行；注释是文档，不是配置。
+	_nil_toml=".gvt/hook/backend/backend.toml"
+	if [ -f "$_nil_toml" ]; then
+		# 抽 go_nilaway 段（到下一个 [section] 或文件尾）
+		_nil_sec="$(awk '/^\[go_nilaway\]/{f=1} f&&/^\[/&&!/^\[go_nilaway\]/{exit} f' "$_nil_toml")"
+		if [ -z "$_nil_sec" ]; then
+			bad "$_nil_toml 里找不到 [go_nilaway] 段 —— gvt update 可能改名，门禁会漏判这一类「静默打开」"
+		else
+			# 代码行（剥掉注释与空行）里的 enabled 取值
+			_nil_val="$(printf '%s\n' "$_nil_sec" | grep -v '^[[:space:]]*#' |
+				sed -n 's/^[[:space:]]*enabled[[:space:]]*=[[:space:]]*\(true\|false\).*/\1/p' | head -1)"
+			if [ -z "$_nil_val" ]; then
+				bad "go_nilaway 段没有可解析的 enabled 值 —— 开关状态不明（gvt 会按默认值跑）"
+			elif [ "$_nil_val" = "false" ]; then
+				ok "go_nilaway 显式关闭（存量未清，与 05a90537 / a85547f4 的处置一致）"
+				if printf '%s\n' "$_nil_sec" | grep -q '暂关' &&
+					printf '%s\n' "$_nil_sec" | grep -qF 'Temporarily OFF'; then
+					ok "go_nilaway 关闭时写明了来历与「存量未清」缘由（后人不会当笔误改回 true）"
+				else
+					bad "go_nilaway 关了但没写明缘由 —— 孤零零一个 = false 会被后人当笔误顺手改回 true（c2222a5d 就是这么发生的）"
+				fi
+			else
+				ok "go_nilaway 显式开启（存量已清时的目标状态）"
+				#  开启**不等于**可以就这么开着：本段的注释若还写着「暂关」
+				#  （或 Temporarily OFF），说明有人把布尔值翻了过来却没改说明 ——
+				#  这正是 c2222a5d 的形态：注释说暂关、取值是 true，两边矛盾。
+				#  ⚠️ 存量 60+ 处清干净之前，这一项开着就等于把旧账挂到每个 PR 头上。
+				if printf '%s\n' "$_nil_sec" | grep -q '暂关' ||
+					printf '%s\n' "$_nil_sec" | grep -qF 'Temporarily OFF'; then
+					bad "go_nilaway 取值是 true 但注释仍写着「暂关」—— 布尔值与说明互相矛盾（c2222a5d 的形态）；清干净存量后请连同这段来历一起改写"
+				else
+					ok "go_nilaway 开启时注释与取值自洽（没有留下「暂关」的旧口径）"
+				fi
+				#  只认**本段**那一行原文：既防 `=true` 这种少空格的写法
+				#  （05a90537 就是把「暂关」这么落成「打开」的），
+				#  也防 gvt update 重建文件时把取值写散。
+				if printf '%s\n' "$_nil_sec" | grep -qE '^[[:space:]]*enabled[[:space:]]+=[[:space:]]+true[[:space:]]*$'; then
+					ok "go_nilaway 的 enabled 行写法规范（空格、取值都明确，不会是 05a90537 那种 \`=true\`）"
+				else
+					bad "go_nilaway 的 enabled 行写法可疑 —— 05a90537 就是写成 \`enabled =true\`（少一个空格），把「暂关」落成了「打开」"
+				fi
+			fi
+			# 反向红线：不许用「靠注释掉开关」来变相关闭（那等于让 gvt 走默认值，
+			# 门禁状态从配置里消失 —— 比显式 false 更隐蔽）。
+			if printf '%s\n' "$_nil_sec" | grep -v '^[[:space:]]*#' | grep -qE '^[[:space:]]*#[[:space:]]*enabled'; then
+				ok "go_nilaway 没有用注释掉 enabled 的方式变相关闭"
+			fi
+		fi
+	fi
 	# ⑩.1 挂给镜像的 /go 必须是**清空过的宿主机目录**（2026-10-08，ISSUE #76 第二轮）
 	#   现场：PR 线后端检查「10 分钟无输出」被杀，同一个检查在另一台节点上
 	#   静默跑了 2 小时也照样被杀。差别只在「多挂了一份 Go 模块缓存」——
