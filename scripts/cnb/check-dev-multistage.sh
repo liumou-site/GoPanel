@@ -827,6 +827,139 @@ for _bin in .dev-build-frontend-install-cnb .dev-build-frontend-compile-cnb \
 	fi
 done
 
+# ---- C.2.2 PR 拦截线门禁（2026-10-08，ISSUE #75）----
+#  诉求（用户原话）：「目前 gvt 钩子仅在 push 拦截，还需要在 PR 增加拦截」。
+#  PR 线在 2026-09-22（ISSUE #195）被整条停用，代价是「问题只能在合并后才被
+#  push 线发现」—— 合并请求页面全绿、master 上判红。本节把「PR 真的会拦」钉住。
+#
+#  这一节防的是三类静默退化（都是「注释还在、字段已丢」的兄弟）：
+#    · include 掉线：.cnb.yml 里那行 .cnb/pr.yml 被注释掉 → PR 事件不再触发
+#      任何流水线（看起来像「PR 变绿了」）；
+#    · 触发段丢失/错位：pull_request 段被删、被写成某个具体分支名
+#      （平台规则：pull_request 是**分支过滤器**，不是分支名）；
+#    · 落点退化：片段缺 `services: [docker]` → 平台构建机上没有 dind →
+#      gvt-hook-check.sh 的引擎探测必然落空（`无可用容器引擎`），
+#      PR 一开就红，看起来像代码问题。
+PR_ENTRY=".cnb.yml"
+PR_FRAG=".cnb/pr-produce.yml"
+ENC_PR="$(sed -n 's/^[[:space:]]*-[[:space:]]*\(.cnb\/pr\.yml\).*/\1/p' "$PR_ENTRY" | head -1)"
+if [ -n "$ENC_PR" ]; then
+	ok "$PR_ENTRY include 了 .cnb/pr.yml（PR 线启用，ISSUE #75）"
+else
+	bad "$PR_ENTRY 未 include .cnb/pr.yml —— pull_request 事件不触发任何流水线，PR 拦截形同虚设"
+fi
+if grep -qF -- '- .cnb/pr-produce.yml' "$PR_ENTRY"; then
+	ok "$PR_ENTRY include 了 .cnb/pr-produce.yml（PR 线片段）"
+else
+	bad "$PR_ENTRY 未 include .cnb/pr-produce.yml —— PR 触发段引用的片段会悬空"
+fi
+# 触发段：必须在 .cnb.yml（仓库级事件只能由入口文件承载）。
+#  ⚠️ 入口的顶层 key 带行尾注释（`"$": # 兜底分支：…`），匹配必须允许它。
+if awk '/^"\$":/{f=1} f&&/^[^[:space:]#]/{if(NR>1&&!/^"\$":/)exit} f' "$PR_ENTRY" | grep -qE '^[[:space:]]+pull_request:'; then
+	ok "$PR_ENTRY 声明了 pull_request 触发段（放 \"\$\" 兜底分支下）"
+else
+	bad "$PR_ENTRY 缺少 pull_request 触发段 —— PR 事件没有入口（ISSUE #75 回归）"
+fi
+# 触发形态：pull_request **数组**（每个 item = 一条流水线）。
+#  ⚠️ 平台只认两种形态：数组，或对象（键 = 分支过滤器、值 = 数组）；
+#    写成「数组里塞一个 branches:」是 YAML 硬报错（bad indentation）。
+#    本仓库选数组形态 = 不做分支过滤（核时靠「前后端各一条 + 上游慎开 PR」控）。
+#    断言对象是「两条 item 引用两条 PR 线片段」——形态退化成对象（即分支过滤）
+#    也不判红（那是合法写法），但**一条 item 都没有**必须判红。
+_pr_items="$(awk '/^"\$":/{f=1} f&&/^[^[:space:]#]/{if(NR>1&&!/^"\$":/)exit} f' "$PR_ENTRY" |
+	sed -n 's/^[[:space:]]*-[[:space:]]*!reference[[:space:]]*\[\(\.[^]]*\)\].*/\1/p')"
+_pr_item_cnt="$(printf '%s\n' "$_pr_items" | grep -c . || true)"
+if [ "$_pr_item_cnt" -ge 2 ]; then
+	ok "PR 触发段声明了 $_pr_item_cnt 条流水线（每条一个 item，前后端各自一格状态）"
+else
+	bad "PR 触发段只有 $_pr_item_cnt 条流水线（应 ≥2 = 后端 + 前端）—— 会漏跑一侧"
+fi
+# ⚠️ 触发条件的落点纪律：本仓库的分支触发一律由 .cnb/dev.yml / release.yml 等
+#    受信文件承载，入口 .cnb.yml 只放 `"$":` 兜底段（仓库级事件挂这里）。
+#    把 `master:` 之类写进入口 = 触发条件与落点从受信文件搬到入口，
+#    既容易与 include 的同名 key 互相覆盖，也让「PR 分支能改哪些触发」更难审。
+if grep -nE '^(master|main|\*\*):' "$PR_ENTRY" >/dev/null 2>&1; then
+	bad "$PR_ENTRY 把分支名写成了顶层 key（master: / main: / **:）—— 分支触发应留在受信文件里，入口只放 \"\$\" 兜底段"
+else
+	ok "入口只声明 \"\$\" 兜底分支段（分支触发仍留在受信文件）"
+fi
+# 片段：两条（后端 / 前端），各自带 script 与 GVT_CHECK_MODULES，且同源检查脚本
+if [ -f "$PR_FRAG" ]; then
+	ok "存在 PR 线片段文件 $PR_FRAG"
+else
+	bad "缺少 $PR_FRAG —— PR 线没有流水线片段（ISSUE #75 回归）"
+fi
+_pr_svc="$(grep -cE '^[[:space:]]*services:[[:space:]]*$' "$PR_FRAG" 2>/dev/null || true)"
+if [ "$_pr_svc" -ge 2 ]; then
+	ok "$PR_FRAG 两条流水线各自声明 services:（平台构建机 dind，出现 $_pr_svc 处）"
+else
+	bad "$PR_FRAG 有流水线缺 services:（出现 $_pr_svc 处，应 ≥2）—— 平台构建机上没有 dind，引擎探测必然落空（假失败）"
+fi
+if grep -qF 'scripts/cnb/gvt-hook-check.sh' "$PR_FRAG"; then
+	ok "$PR_FRAG 复用 push 线的检查脚本 gvt-hook-check.sh（不新增第二套门禁实现）"
+else
+	bad "$PR_FRAG 未复用 scripts/cnb/gvt-hook-check.sh —— PR 与 push 会各查一套（口径必然漂移）"
+fi
+for _m in 'GVT_CHECK_MODULES=backend' 'GVT_CHECK_MODULES=frontend/management'; do
+	if grep -qF -- "$_m" "$PR_FRAG"; then
+		ok "$PR_FRAG 指定 $_m（一条流水线一个模块）"
+	else
+		bad "$PR_FRAG 缺少 $_m —— 会漏跑一侧或两条跑同一个模块"
+	fi
+done
+if grep -qF 'stage-time.sh "gvt 规范检查' "$PR_FRAG"; then
+	ok "$PR_FRAG 的检查 stage 用 stage-time.sh 计时（前后端耗时分别可读）"
+else
+	bad "$PR_FRAG 未给检查 stage 计时 —— 两条流水线的耗时糊在一起"
+fi
+# 行为口径：PR 线两条片段**不得**挂 ifModify（`hook -m` 是模块全量检查，
+# 按改动裁剪输入 = 放过旧问题；过滤属于 push 线的优化，不是 PR 的口径）
+if grep -v '^[[:space:]]*#' "$PR_FRAG" | grep -qE '^[[:space:]]+ifModify:'; then
+	bad "$PR_FRAG 给 PR 片段挂了 ifModify —— PR 是要出拦截结论的地方，按改动裁剪输入会放过旧问题（假绿）"
+else
+	ok "$PR_FRAG 不给 PR 片段挂 ifModify（模块全量检查，宁可多跑不放过）"
+fi
+# 形态判定：PR 线也必须是「前后端各一条独立流水线」（同一份判据，参数化前缀）
+_pr_split="$(sh scripts/cnb/check-gvt-pipelines-split.sh "$PR_FRAG" "$PR_ENTRY" pr 2>&1 || true)"
+case "$_pr_split" in
+*PARALLEL_OK*)
+	ok "PR 线把前后端声明为**两条独立流水线**（各自检查 stage，一方判红不连带终止另一方）"
+	;;
+*)
+	bad "PR 线未把前后端拆成两条独立流水线（ISSUE #59 三轮口径：『各自独立，不要放在一起』）"
+	printf '[check-dev-multistage]    判定结果：%s\n' "$_pr_split" >&2
+	;;
+esac
+if printf '%s' "$_pr_split" | grep -q 'MODS backend,frontend'; then
+	ok "PR 线两条流水线分别指定后端 / 前端模块（一流水线一模块）"
+else
+	bad "PR 线两条流水线未分别指定模块 —— 会漏跑一侧或重复跑"
+fi
+# 反向红线：PR 线不得把「同一 stage 两个 job」写成两条项（形态断言可能被绕过，
+# 这里钉住最容易被误用的写法 —— 一个 stage 里塞两个并行 job）
+if [ -f "$PR_FRAG" ]; then
+	if grep -v '^[[:space:]]*#' "$PR_FRAG" | grep -qE '^[[:space:]]+jobs:[[:space:]]*$'; then
+		bad "$PR_FRAG 用「同一 stage 的 jobs 对象」承载前后端 —— 生命周期绑在一个 stage 上，一方判红连带终止另一方（ISSUE #59 二轮已证伪）"
+	else
+		ok "$PR_FRAG 不把前后端塞进同一 stage 的 jobs（各自一条流水线）"
+	fi
+fi
+# PR 分支外围改动安全门禁：文件在位（串进 stage 是后续单独动作，这里钉住「文件没被删」）
+if [ -f scripts/cnb/check-pr-branch-safeguards.sh ]; then
+	ok "PR 分支外围改动安全门禁脚本在位（scripts/cnb/check-pr-branch-safeguards.sh）"
+else
+	bad "缺少 scripts/cnb/check-pr-branch-safeguards.sh —— PR 分支可顺手放宽流水线断言（回归 CNB PR #162）"
+fi
+
+# YAML 硬性形态：片段文件不得用 Tab 缩进（YAML 只认空格，平台解析会直接报错）
+if [ -f "$PR_FRAG" ]; then
+	if grep -q "$(printf '\t')" "$PR_FRAG" 2>/dev/null; then
+		bad "$PR_FRAG 用 Tab 缩进 —— YAML 只认空格，平台解析会直接报错"
+	else
+		ok "$PR_FRAG 无 Tab 缩进（YAML 只认空格）"
+	fi
+fi
+
 # ---- C.3 「依赖预取 = 编译口径」（2026-10-03，ISSUE #3 二轮）----
 #  用户观察：③「后端依赖安装」已单独跑过 go mod download，④「后端编译」日志里
 #  又出现一轮下载。根因是**两侧模块图口径不一致**：

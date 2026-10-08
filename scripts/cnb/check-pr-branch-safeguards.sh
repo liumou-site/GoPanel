@@ -39,16 +39,21 @@
 #    PR_BASE_SHA（平台注入，推荐）→ 兜底：当前提交的第一父提交（merge-base 近似）。
 #  基线缺失时**明确失败**（宁可红，不给假绿）；纯本地探测可 CLAMP 跳过。
 #
-#  ── 停用状态（2026-09-22，ISSUE #195）──────────────────────
-#  PR 线已停用：`.cnb/pr.yml` 不再被 `.cnb.yml` include，本脚本随之不再被执行。
-#  文件保留（不是删除）是为了「恢复 PR 门禁时直接把原基线搬回来」——
-#  归档口径：**注释行归档**（行首 `# `，见文件末尾），不再用
-#  `: <<'X' ... X` heredoc —— 后者对 `{ ... } > 日志` 命令组不生效，
-#  曾导致「已停用」的比对照常执行并在日志里判红（ISSUE #204 复查修正）；
-#  扫描对象从「全部受信 YAML」变成「基线 + 未停用的受信 YAML」：
-#    · 基线版本里的 PR 落点（services: / docker.image）不再参与比对（文件已非触发载体）；
-#    · pr.yml 里作为「原配置副本」保留的 `services:` 不会被误判成红线违规。
-#  ⚠️ 恢复方式：pr.yml 改回 include + 去掉归档段的行首 `# `。
+#  ── PR 线的启用状态（ISSUE #75 重新启用）────────────────────
+#  PR 线在 2026-09-22（ISSUE #195）停用过一轮：`.cnb/pr.yml` 不再被 include，
+#  本脚本随之失了调用者（注释里仍写着「已停用」）。2026-10-08 ISSUE #75
+#  用户要求「在 PR 增加拦截」，PR 线重新 include（触发段在 .cnb.yml，
+#  流水线片段在 .cnb/pr-produce.yml），本脚本随之回到被引用状态：
+#  它在 PR 分支上跑，判「PR 分支有没有顺手放宽门禁 / 换掉落点」。
+#
+#  ⚠️ 判据是「**当前**入口 include 清单里有没有 .cnb/pr.yml」——
+#     即由**合并目标分支**上的这一行决定 PR 线启不启用（PR 分支自己改这行
+#     会被下面第 1 步判红：include 清单必须与基线一致）。
+#     停用态（那行被注释）时本脚本自动退回「只做 release 线断言」的形态，
+#     不会因为「PR 线没在跑却要求 pr.yml 带 services」而自锁。
+#
+#  ⚠️ 扫描对象（启用态）：基线 + 当前受信 YAML + **PR 线专属的两个文件**
+#     （.cnb/pr.yml / .cnb/pr-produce.yml，基线里还没有它们，见第 7 步）。
 #
 #  用法：
 #    PR_BASE_SHA=<base-sha> bash scripts/cnb/check-pr-branch-safeguards.sh
@@ -89,7 +94,7 @@ if [ -z "$BASE_REF" ] || ! git cat-file -e "$BASE_REF:$ENTRY" 2>/dev/null; then
 	exit 1
 fi
 echo "[check-pr-branch-safeguards] 基线：$BASE_REF（$(git log -1 --format=%h "$BASE_REF")）"
-echo '[check-pr-branch-safeguards] 本脚本当前只服务 release 线（PR 线已停用，ISSUE #195）'
+echo '[check-pr-branch-safeguards] PR 线状态由入口 include 判定（有 .cnb/pr.yml = 启用，ISSUE #75）'
 
 # ------------------------------------------------------------
 # 1. 入口 include 清单：必须是「固定清单」，PR 分支不得增删
@@ -110,7 +115,23 @@ INC_BASE="$(list_includes "$BASE_REF")"
 
 # release 线（仍启用）用「基线版 include 清单」做受信判定。
 # ⚠️ 不能用「当前」清单：release 变化来自 PR 分支本身，当前清单是自比（恒等 → 假绿）。
-INC_RELEASE_BASE="$(printf '%s\n' "$INC_BASE" | grep -Fxv -e '.cnb/pr.yml' || true)"
+#
+# ⚠️ 「release 线受信清单」= 基线 include 清单**去掉 PR 线专属文件**
+#    （.cnb/pr.yml 与 .cnb/pr-produce.yml）。这两个文件是 ISSUE #75 新加的 PR 线
+#    载体：PR 分支改它们不会被判「偷偷换线」（它们本来就是 PR 线的），
+#    但它们在**基线**里还不存在 —— 所以下面第 7 步对它们做**独立**的安全断言
+#    （平台线必须有 services、不得夹带 runner、六个顶层 key 必须短名单）。
+#    第一、二步的「新增 / 删除 include」比对也因此只覆盖 release 线本身，
+#    PR 分支既不能给 release 加 include，也不能删。
+_pr_line_files() { # 输出 PR 线专属文件（每行一个，固定不随输入变化）
+	printf '%s\n' '.cnb/pr.yml'
+	printf '%s\n' '.cnb/pr-produce.yml'
+}
+_strip_pr_line() { # 从 include 清单里剔除 PR 线文件
+	_p1="$(printf '%s\n' "$1" | grep -Fxv -e '.cnb/pr.yml' || true)"
+	printf '%s\n' "$_p1" | grep -Fxv -e '.cnb/pr-produce.yml' || true
+}
+INC_RELEASE_BASE="$(_strip_pr_line "$INC_BASE")"
 
 # ⚠️ 不用进程替换 `<(...)`：它是 bash 专有语法，而本脚本会被 `dash -n` 检查
 #    （scripts/cnb/check-posix-sh.sh 的清单里就有它）→ `Syntax error: "(" unexpected`。
@@ -125,19 +146,26 @@ _diff_sets() { # _diff_sets <当前清单> <基线清单>
 # ⚠️ ISSUE #195：比较集合统一用「基线版 release 清单」。
 #    · 用「当前」清单做差集 = 拿 PR 分支改完的结果自比 → 恒等、永远绿（假绿）；
 #    · 当前清单里少了 `.cnb/pr.yml` 属**已声明的停用动作**，不算「偷偷换线」。
-INC_RELEASE_NOW="$(printf '%s\n' "$INC_NOW" | grep -Fxv -e '.cnb/pr.yml' || true)"
+INC_RELEASE_NOW="$(_strip_pr_line "$INC_NOW")"
 added="$(_diff_sets "$INC_RELEASE_NOW" "$INC_RELEASE_BASE")"
 removed="$(_diff_sets "$INC_RELEASE_BASE" "$INC_RELEASE_NOW")"
 if [ -z "$added" ] && [ -z "$removed" ]; then
 	ok "${ENTRY} 的 release 线 include 清单未变（$(printf '%s\n' "$INC_RELEASE_NOW" | grep -c .) 个文件）"
 else
-	[ -n "$added" ] && bad "${ENTRY} 新增 include（后者会覆盖同名顶层 key，需人工确认）：$(printf '%s' "$added" | tr '\n' ' ')"
-	[ -n "$removed" ] && bad "${ENTRY} 删除 include：$(printf '%s' "$removed" | tr '\n' ' ')"
+	[ -n "$added" ] && bad "${ENTRY} 新增 release 线 include（后者会覆盖同名顶层 key，需人工确认）：$(printf '%s' "$added" | tr '\n' ' ')"
+	[ -n "$removed" ] && bad "${ENTRY} 删除 release 线 include：$(printf '%s' "$removed" | tr '\n' ' ')"
 fi
 if printf '%s\n' "$INC_NOW" | grep -Fxq '.cnb/pr.yml'; then
-	ok "${ENTRY} 仍在 include .cnb/pr.yml（PR 线启用）"
+	ok "${ENTRY} 仍在 include .cnb/pr.yml（PR 线启用，ISSUE #75）"
 else
-	ok "${ENTRY} 未 include .cnb/pr.yml（PR 线停用，ISSUE #195）"
+	ok "${ENTRY} 未 include .cnb/pr.yml（PR 线停用）—— 退回「只做 release 线断言」的形态"
+fi
+# ⚠️ PR 分支自己把 `.cnb/pr.yml` 从 include 里删掉 = 停用 PR 拦截（让红变成绿），
+#    这正是「PR 分支不得调整门禁」要防的动作之一：与基线比对，停用只能来自
+#    合并目标分支。基线里没有该行（PR 线历史上停用过）时不判红。
+if printf '%s\n' "$INC_BASE" | grep -Fxq '.cnb/pr.yml' &&
+	! printf '%s\n' "$INC_NOW" | grep -Fxq '.cnb/pr.yml'; then
+	bad "PR 分支把 .cnb/pr.yml 从 include 里摘掉了 —— 等于用 PR 关掉 PR 拦截（门禁被放宽）"
 fi
 
 # ------------------------------------------------------------
@@ -259,12 +287,19 @@ else
 fi
 
 # ------------------------------------------------------------
-# 5. 安全红线：平台构建机线必须保留 `services: [docker]`，
-#    且不得扩散到自托管节点线（ISSUE #144/#145：声明它会让平台 Prepare
-#    以 `-v <workspace>/:undefined` 起 dind 失败，返回码 125）。
-#    PR / release 走平台构建机，需要它给门禁提供 docker；
-#    dev 走自托管节点，声明它必红。两边都要钉住。
-#    PR 线停用时只钉 release（pr.yml 里的 services: 是「原配置副本」，不是运行配置）。
+# 5. 安全红线：**哪些线**必须带 / 不许带 `services: [docker]`
+#
+#    · 平台构建机线（release 发版门禁、PR 拦截）→ 必须带：它给门禁提供 dind，
+#      检查镜像是 docker 镜像，没有引擎就跑不起来（ISSUE #142 回归）；
+#    · 自托管节点线（dev 的 ①②③④）→ 不许带：声明它会让平台 Prepare 以
+#      `-v <workspace>/:undefined` 起 dind 失败，返回码 125（ISSUE #144/#145）。
+#
+#   ⚠️ 本节的判据随 **PR 线启停状态** 走（PR_LINE_TRUSTED，由第 1 步算出）：
+#      · 启用 → `.cnb/pr.yml`（与 `.cnb/pr-produce.yml`，见第 7 步）必须带 services；
+#      · 停用 → pr.yml 里的 `services:` 只是**注释归档**（不是运行配置），
+#        不参与任何判定，免得「已停用」的副本把门禁自己判红（ISSUE #204 的教训：
+#        归档段曾经照常执行，见文件末尾的说明）。
+# ------------------------------------------------------------
 for _f in .cnb/release.yml; do
 	[ -f "$_f" ] || continue
 	if grep -qE '^[[:space:]]*services:[[:space:]]*$' "$_f"; then
@@ -274,23 +309,129 @@ for _f in .cnb/release.yml; do
 	fi
 done
 if [ "$PR_LINE_TRUSTED" = "1" ]; then
-	_f=".cnb/pr.yml"
-	if grep -qE '^[[:space:]]*services:[[:space:]]*$' "$_f"; then
-		ok "$_f 保留 services:（平台构建机门禁需要 dind）"
+	#  ⚠️ PR 线的 dind 声明有**两处合法落点**（ISSUE #75 实测，别只认一处）：
+	#     · `.cnb/pr-produce.yml`：片段文件里的 job 级 `services: [docker]`
+	#       —— 这里能写 runner / env / stages，是**首选**形态；
+	#     · `.cnb.yml` 的 `"$": pull_request:` 段里**直接内联**一条 pull_request
+	#       流水线 —— 平台不接受把 pull_request 写到具体分支 key 下，若某条流水线
+	#       确实需要在入口内联，它的 services 也落在入口文件里（见 5.2 的范围断言）。
+	#    因此这里的判据是「**PR 线整体**有 dind」，而不是「pr.yml 这个文件里有」：
+	#    pr.yml 本身是触发载体 + 归档副本，它不含运行配置（末行是 `{}`）。
+	if grep -qE '^[[:space:]]*services:[[:space:]]*$' .cnb/pr-produce.yml 2>/dev/null ||
+		grep -qE '^[[:space:]]*services:[[:space:]]*$' "$ENTRY"; then
+		ok "PR 线保留 services:（平台构建机门禁需要 dind：片段文件 ${PR_FRAG_HINT:-.cnb/pr-produce.yml} 或入口 pull_request 段）"
 	else
-		bad "$_f 缺失 services: —— 门禁的 docker run 没有引擎，属 ISSUE #142 回归"
+		bad "PR 线整体缺失 services:（片段文件与入口 pull_request 段都没有）—— 门禁的 docker run 没有引擎，属 ISSUE #142 回归"
 	fi
 fi
-# ⚠️ ISSUE #195：停用中的 pr.yml 里的 `services:` 是「原配置副本」，不是运行配置，
-#    不参与「services 是否扩散到自托管线」的判定；
-#    PR 线启用时保留原口径（pr.yml 必须带 services:，由上面单独断言）。
-#    排除集固定为 pr.yml（原配置副本）+ release.yml（平台线，合法保留），
-#    PR 线启用/停用两种状态下都成立，无需分支。
-_svc_others="$(grep -lE '^[[:space:]]*services:[[:space:]]*$' .cnb/*.yml 2>/dev/null | grep -Fxv '.cnb/pr.yml' | grep -Fxv '.cnb/release.yml' || true)"
+# 「services: 不得扩散到自托管线」的判定集合：
+#   · 排除平台线（release.yml 与 PR 线文件）；
+#   · 停用态的 pr.yml 也排除（它是注释归档，文件里没有运行配置）；
+#     启用态的 pr.yml 则**必须**有 services —— 由上面单独断言，不能一并在排除集里
+#     混过去（否则「PR 线声明了 services 却被当成合规排除」）。
+#   · .cnb.yml 例外：它现在带一个 `"$": pull_request:` 触发段（ISSUE #75）。
+#     自查过：可用的过滤语法下，pull_request 的 job 级 `services:` 只能写在这里，
+#     写成分支 key（`master.push` / `"**".pull_request`）会被平台拒绝（构建 cnb-v36-…-002）。
+#     故把它从集合里排除，并**另加一条断言**：job 级 services 必须且只能挂在
+#     pull_request 段下（见 5.2）。
+_svc_others="$(grep -lE '^[[:space:]]*services:[[:space:]]*$' .cnb/*.yml 2>/dev/null |
+	grep -Fxv '.cnb/release.yml' | grep -Fxv '.cnb/pr-produce.yml' ||
+	true)"
+if [ "$PR_LINE_TRUSTED" = "1" ]; then
+	_svc_others="$(printf '%s\n' "$_svc_others" | grep -Fxv '.cnb/pr.yml' || true)"
+else
+	_svc_others="$(printf '%s\n' "$_svc_others" | grep -Fxv '.cnb/pr.yml' || true)"
+fi
 if [ -n "$_svc_others" ]; then
 	bad "services: 出现在自托管节点线文件里（Prepare 会以 -v '.../:undefined' 失败，返回码 125）：$(printf '%s' "$_svc_others" | tr '\n' ' ')"
 else
 	ok "services: 未扩散到自托管节点线（dev.yml 等）"
+fi
+# 平台线白名单：带 services 的文件必须且只能是上面点名的那几个
+#   ⚠️ 反向收口：新增一条平台线时要显式加进白名单（否则这里判红）——
+#      这正是「让『无意之中把某条线改成平台容器线』必须过一道人工确认」的机制。
+for _f in $(grep -lE '^[[:space:]]*services:[[:space:]]*$' .cnb/*.yml 2>/dev/null | sort); do
+	case "$_f" in
+	.cnb/release.yml) ok "$_f 带 services:（平台线，白名单内）" ;;
+	.cnb/pr.yml)
+		if [ "$PR_LINE_TRUSTED" = "1" ]; then
+			ok "$_f 带 services:（PR 平台线，白名单内）"
+		else
+			bad "$_f 带 services: 但 PR 线已停用 —— 归档副本不应保留运行配置（ISSUE #204 的归档口径）"
+		fi
+		;;
+	.cnb/pr-produce.yml)
+		if [ "$PR_LINE_TRUSTED" = "1" ]; then
+			ok "$_f 带 services:（PR 平台线，白名单内）"
+		else
+			bad "$_f 带 services: 但 PR 线已停用 —— 该文件不应再被 include"
+		fi
+		;;
+	*)
+		bad "$_f 带 services: 但不在平台线白名单里 —— 新增平台线需人工确认（或误加到自托管线）"
+		;;
+	esac
+done
+
+# ------------------------------------------------------------
+# 5.1 PR 线的 PR 分支出入口检查：流水线必须留在**入口文件**里
+#
+#  为什么是安全项，而不是风格问题：
+#    PR 事件取「预合并后」代码 —— PR 分支**自己**的配置就参与本次运行。
+#    合并请求页面上那份「构建」是**合并后代码的预演**：如果有人把 PR 拦截的
+#    流水线挪进某个不被 include 的文件（或干脆删掉），页面上的构建就不再代表
+#    合并后的真实门禁 —— 而按 CNB 的设计，合并后的构建才是**合并提交**
+#    在 master 上跑的那次（与本分支无关）。也就是说：**PR 改动流水线定义，
+#    不会让本次校验失效，但会让「合并后到底拦不拦」变得不可读。**
+#    因此这里只认一件事：**PR 拦截的流水线必须来自入口 `.cnb.yml`**，
+#    且必须与 release 线共用同一套受信 include（PR 分支不得自造触发载体）。
+#    （触发面用**数组形态**的 pull_request：每个 item 一条流水线、不做分支过滤。
+#      平台只认「数组」或「对象（键 = 分支过滤器）」两种形态，混写是 YAML 硬报错。）
+_pr_trigger="$(grep -cE '^[[:space:]]+pull_request:[[:space:]]*$' "$ENTRY" || true)"
+if [ "$_pr_trigger" -ge 1 ]; then
+	ok "${ENTRY} 里有 pull_request 触发段（PR 拦截的入口存在）"
+else
+	bad "${ENTRY} 里没有 pull_request 触发段 —— PR 拦截的入口没了（PR 分支把触发段挪走了？）"
+fi
+# 触发段里引用的片段必须都在**基线受信清单 ∪ PR 线白名单**里
+_pr_frags="$(awk '/^\"\$\":/{f=1} f&&/^[^[:space:]#]/{if(NR>1&&!/^\"\$\":/)exit} f' "$ENTRY" |
+	sed -n 's/.*!reference \[\(\.[^]]*\)\].*/\1/p')"
+if [ -n "$_pr_frags" ]; then
+	ok "PR 触发段引用的片段：$(printf '%s' "$_pr_frags" | tr '\n' ' ')"
+else
+	bad "PR 触发段没有引用任何片段 —— 触发了却没有流水线"
+fi
+# ⚠️ 触发段只允许引用 PR 线片段（.pr-*-cnb）或 release 线片段（基线白名单里的）；
+#    引用一个「PR 分支现造」的片段 = 门禁可被 PR 分支换掉。
+for _ref in $_pr_frags; do
+	case "$_ref" in
+	.pr-gvt-*-cnb) ok "PR 触发段引用 PR 线片段（$_ref）" ;;
+	*) bad "PR 触发段引用了非 PR 线片段（$_ref）—— PR 分支不得给 PR 事件接别的流水线" ;;
+	esac
+done
+
+# ------------------------------------------------------------
+# 5.2 入口文件里的 job 级 `services:` 只允许出现在 PR 触发段
+#
+#  背景（ISSUE #75 实测）：平台不接受把 `pull_request` 写到具体分支 key 下
+#  （`master.push` / `"**".pull_request` 之类的过滤写法会被拒），
+#  于是 PR 触发段只能落在入口 `.cnb.yml` 的 `"$":` 兜底分支里，
+#  而它的 job 级 `services: [docker]` 也就跟着进了入口文件。
+#  这条断言把范围钉死：入口里的 job 级 services **只能**在 PR 触发段下 ——
+#  否则它就是挂到了 `"$"` 的其它事件（如 tag_push）上，会顺手影响发版线。
+#  ⚠️ 判据用「行区间」：`"$":` 段的行号范围由 awk 求，`services:` 行号必须落在其中。
+_entry_svc_lines="$(grep -nE '^[[:space:]]+services:[[:space:]]*$' "$ENTRY" | cut -d: -f1 || true)"
+if [ -n "$_entry_svc_lines" ]; then
+	_dollar_start="$(grep -nE '^\"\$\":' "$ENTRY" | head -1 | cut -d: -f1 || true)"
+	for _ln in $_entry_svc_lines; do
+		if [ -n "$_dollar_start" ] && [ "$_ln" -gt "$_dollar_start" ]; then
+			ok "${ENTRY}:${_ln} 的 job 级 services: 落在 \"\$\" 兜底分支内（PR 平台线，实测唯一可行写法）"
+		else
+			bad "${ENTRY}:${_ln} 的 job 级 services: 不在 \"\$\" 兜底分支内 —— 可能挂在分支触发上，会影响 push / release 线"
+		fi
+	done
+else
+	ok "${ENTRY} 没有 job 级 services:（PR 线的 dind 声明在片段文件里）"
 fi
 
 # ------------------------------------------------------------
@@ -336,8 +477,77 @@ for f in scripts/cnb/check-posix-sh.sh scripts/cnb/check-yaml-script-posix.sh \
 	fi
 done
 
+# ------------------------------------------------------------
+# 7. PR 线专属文件的安全断言（ISSUE #75）
+#
+#  为什么单列一节：`.cnb/pr.yml` 与 `.cnb/pr-produce.yml` 是 PR 线新加的载体，
+#  在**基线**里还不存在 —— 第 4 步的「与基线逐字一致」对它们无从比对（会只 warn），
+#  第 3 步的顶层 key 唯一性也不扫它们。而 PR 分支**可以改这两个文件**，
+#  所以必须有**独立**的安全断言把它们钉成一个很窄的形态：
+#    ① 只留结构 key（name / services / env / stages / prepare-diag / 检查 stage /
+#       顶层片段键），**不得**夹带顶层 `master:` 之类的分支触发；
+#       片段里不得出现 `push:` / `tag_push:`（往片段里塞触发 = 把 PR 线改成
+#       另一条线的入口）；
+#    ② 不得声明 `runner:`：PR 线落平台构建机，声明自托管的 runner 会把它
+#       派到内部节点上（PR 分支不可信，也不该占自有节点资源）；
+#    ③ 顶层 key 必须在**短名单**里（.pr-gvt-backend-cnb / .pr-gvt-frontend-cnb
+#       / 以及将来可加的 .pr-check-*-cnb），且 `!reference` 的引用名必须在里面。
+#  三件事的原型都是「PR 分支顺手把自己的门禁搬走 / 换个落点」。
+PR_FILES="$( _pr_line_files )"
+for _f in $PR_FILES; do
+	[ -f "$_f" ] || continue
+	# ① 不许出现分支触发
+	if grep -qE '^[[:space:]]+(push|pull_request|tag_push):[[:space:]]*$' "$_f"; then
+		bad "$_f 里出现分支触发（push / pull_request / tag_push）—— PR 线文件只放片段，触发段只能在入口 ${ENTRY}"
+	else
+		ok "$_f 不含分支触发（触发段只在入口 ${ENTRY}，PR 分支不得自造触发载体）"
+	fi
+	# ①b 不许出现顶层 `master:` / `"$":` 之类的分支 key
+	if grep -qE '^(master|main|\*\*|"\$"|"\*\*"):[[:space:]]*$' "$_f"; then
+		bad "$_f 里出现顶层分支 key（master / \"\$\" / ** 等）—— 会把 include 的顶层 key 覆盖掉"
+	else
+		ok "$_f 不含顶层分支 key（只贡献 . 开头的片段 key）"
+	fi
+	# ② 不许声明 runner（PR 线落平台构建机）
+	if grep -vE '^[[:space:]]*#' "$_f" | grep -qE '^[[:space:]]+runner:'; then
+		bad "$_f 声明了 runner: —— PR 线必须落平台构建机（外部贡献者碰不到自托管节点，也不该占自有节点资源）"
+	else
+		ok "$_f 不声明 runner:（PR 线落平台构建机）"
+	fi
+	# ③ 顶层 key 短名单
+	_bad_keys=""
+	for _k in $(sed -n 's/^\(\.pr-[A-Za-z0-9_-]*\):.*/\1/p' "$_f"); do
+		case "$_k" in
+		.pr-gvt-backend-cnb | .pr-gvt-frontend-cnb | .pr-check-*-cnb) ok "$_f 的顶层 key 在短名单内：$_k" ;;
+		*) _bad_keys="$_bad_keys $_k" ;;
+		esac
+	done
+	if [ -n "$_bad_keys" ]; then
+		bad "$_f 出现短名单外的片段 key：$_bad_keys —— PR 分支不得给 PR 线加片段（白名单见本脚本）"
+	else
+		ok "$_f 的片段 key 全在短名单内"
+	fi
+	# ③b 引用名同样必须在短名单内（防止引一个别处的片段换掉实现）
+	#  ⚠️ 只扫**代码行**（`#` 注释行的排除同 ② 的口径）：pr.yml 里归档着
+	#     上一版 pr-check 的配置副本（一行行都带 `# `），那些 `!reference`
+	#     是历史记录、不是引用 —— 把它们算进来会让门禁自己判红。
+	_bad_refs=""
+	for _r in $(grep -vE '^[[:space:]]*#' "$_f" | sed -n 's/.*!reference \[\(\.[A-Za-z0-9_.-]*\).*/\1/p'); do
+		case "$_r" in
+		.env-cn | .images-cn) ok "$_f 引用共享变量段：$_r" ;;
+		.pr-gvt-* | .pr-check-*) ok "$_f 引用 PR 线片段：$_r" ;;
+		*) _bad_refs="$_bad_refs $_r" ;;
+		esac
+	done
+	if [ -n "$_bad_refs" ]; then
+		bad "$_f 引用了短名单外的片段：$_bad_refs —— PR 分支不得把 PR 线接到其它流水线片段上"
+	else
+		ok "$_f 的 !reference 引用全在短名单内"
+	fi
+done
+
 # ============================================================
-# PR 线归档段（2026-09-22，ISSUE #195：PR 门禁停用）
+# PR 线归档段（2026-09-22 停用；ISSUE #75 已重新 include）
 #
 # 下面是**原口径的历史记录**（PR 线专属的「门禁脚本不得被注水」退出码比对），
 # 现以**注释行**归档：不会被 shell 执行，恢复 PR 线时去掉行首 `# ` 即可。

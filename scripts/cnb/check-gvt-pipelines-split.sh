@@ -51,12 +51,37 @@
 # ============================================================
 set -eu
 
-#  参数：$1 = 片段定义所在文件（dev-produce.yml，主输入）
-#        $2 = 流水线声明所在文件（dev.yml，用 getline 读它的行号）
+#  ── 两处调用（同一份判据，push 线与 PR 线各自断言）────────────
+#    · push 线：`sh $0 .cnb/dev-produce.yml .cnb/dev.yml`      → .gvt-hook-*-cnb
+#    · PR 线  ：`sh $0 .cnb/pr-produce.yml  .cnb.yml pr`       → .pr-gvt-*-cnb
+#  ISSUE #75 起 PR 线也要「前后端各一条独立流水线」，两条线的 YAML 形态相同、
+#  只有片段名前缀不同（`.gvt-hook-` / `.pr-gvt-`）与落点不同（自托管节点 /
+#  平台构建机）。与其复制一份判定逻辑（两份迟早漂移），不如把前缀参数化：
+#
+#  参数：$1 = 片段定义所在文件（片段文件，主输入）
+#        $2 = 流水线声明所在文件（触发线，用 getline 读它的行号）
+#        $3 = 片段名前缀：`hook`（默认，push 线）或 `pr`（PR 线）
+#
+#  该判据按线分档（同一份逻辑，两档严度）：
+#    · push 线（prefix=hook）：runner + env + ifModify + script 四项都要 ——
+#      缺 runner 会回落默认构建机（容器模式、无 docker → 检查镜像跑不起来）；
+#      缺 ifModify 会让「只改前端」时后端那条也启动（过滤精度丢失）；
+#    · PR 线（prefix=pr）：只要求 script。**刻意不挂 ifModify**（`hook -m` 是
+#      模块全量检查，按改动裁剪输入 = 放过旧问题），`runner` 也不需要
+#      （默认节点就是它要的平台构建机）；落点改由 check-dev-multistage.sh
+#      判「services: [docker] 必须在场」（平台线上才有 dind）。
+PREFIX="${3:-hook}"
+case "$PREFIX" in
+hook | pr) ;;
+*)
+	printf 'NO_SPLIT 未知的片段名前缀：%s（预期 hook 或 pr）\n' "$PREFIX"
+	exit 0
+	;;
+esac
 FILE="${1:-.cnb/dev-produce.yml}"
 DEV="${2:-.cnb/dev.yml}"
 
-awk -v file="$FILE" -v dev="$DEV" '
+awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 	# ── 第一趟：把 dev-produce.yml 全文收进来，便于按片段名回看 ──────
 	{ lines[NR] = $0 }
 
@@ -69,7 +94,7 @@ awk -v file="$FILE" -v dev="$DEV" '
 		while ((getline line < dev) > 0) {
 			ntop++
 			devlines[ntop] = line
-			if (line ~ /^[[:space:]]*-[[:space:]]*!reference[[:space:]]*\[\.gvt-hook-[a-z-]+-cnb\][[:space:]]*$/) {
+			if (line ~ "^[[:space:]]*-[[:space:]]*!reference[[:space:]]*\\[\\.(gvt-hook|pr-gvt)-[a-z-]+-cnb\\][[:space:]]*$") {
 				v = line
 				sub(/.*\[\./, "", v)  # 去掉前缀（含 `- !reference [.`）
 				sub(/\].*/, "", v)    # 去掉 `]` 及之后
@@ -82,7 +107,7 @@ awk -v file="$FILE" -v dev="$DEV" '
 		close(dev)
 
 		if (nref < 2) {
-			printf "NO_SPLIT refs=%d（push 数组里引用 gvt 片段的项不足 2 条）\n", nref
+			printf "NO_SPLIT refs=%d（%s 数组里引用 gvt 片段（.gvt-%s-* / .pr-%s-*）的项不足 2 条）\n", nref, dev, prefix, prefix
 			exit 0
 		}
 		if (nref > 2) {
@@ -116,13 +141,29 @@ awk -v file="$FILE" -v dev="$DEV" '
 				if (lines[r] ~ /GVT_CHECK_MODULES=backend/) mod_backend = 1
 				if (lines[r] ~ /GVT_CHECK_MODULES=frontend\/management/) mod_frontend = 1
 			}
+			if (!has_if[i]) no_if[i] = 1
+			if (!has_script[i]) no_script[i] = 1
 			if (!has_if[i] || !has_script[i]) complete = 0
-			if (!has_runner[i] || !has_env[i]) missing_runner[i] = 1
+			#  push 线：runner 与 env 都必须在场（ISSUE #63 的判红项）。
+			#  PR 线：只把「没有 env」记为提示（ENV_OPTIONAL），不判红。
+			if (!has_runner[i]) missing_runner[i] = 1
+			if (!has_env[i] && prefix == "hook") missing_runner[i] = 1
 		}
 
-		if (!complete) {
-			printf "JOBS_INCOMPLETE missing=ifModify/script\n"
-			exit 0
+		#  缺失字段按线分档（严度见头部）：hook 线缺 ifModify/script 即判红；
+		#  pr 线只要求 script 在场。
+		if (prefix == "hook") {
+			if (!complete) {
+				printf "JOBS_INCOMPLETE missing=ifModify/script\n"
+				exit 0
+			}
+		} else {
+			sc_missing = ""
+			for (i = 1; i <= nref; i++) if (no_script[i]) sc_missing = sc_missing (sc_missing == "" ? "" : ",") refname[i]
+			if (sc_missing != "") {
+				printf "JOBS_INCOMPLETE missing=script %s\n", sc_missing
+				exit 0
+			}
 		}
 		if (!mod_backend || !mod_frontend) {
 			printf "JOBS_INCOMPLETE missing=GVT_CHECK_MODULES（后端/前端各需一处）\n"
@@ -133,13 +174,18 @@ awk -v file="$FILE" -v dev="$DEV" '
 		#  缺 runner = 回落到默认构建机（容器模式）→ 没有 docker → 检查镜像跑不起来。
 		#  这是**判红**项，不是提醒：缺了它这条流水线必然失败，只是失败在
 		#  「无可用容器引擎」那句上，看起来像环境问题而非配置问题。
-		rn = ""
-		for (i = 1; i <= nref; i++) {
-			if (missing_runner[i]) rn = rn (rn == "" ? "" : ",") refname[i]
-		}
-		if (rn != "") {
-			printf "RUNNER_MISSING %s\n", rn
-			exit 0
+		#  push 线（prefix=hook）：runner 必须有 —— 缺了就回落默认构建机（无引擎）。
+		#  PR 线（prefix=pr）：**默认节点就是它要的平台构建机**，runner 不是成立条件；
+		#  落点由 `services: [docker]`（dind）保证，断言在 check-dev-multistage.sh 里。
+		if (prefix == "hook") {
+			rn = ""
+			for (i = 1; i <= nref; i++) {
+				if (missing_runner[i]) rn = rn (rn == "" ? "" : ",") refname[i]
+			}
+			if (rn != "") {
+				printf "RUNNER_MISSING %s\n", rn
+				exit 0
+			}
 		}
 
 		# ── ③ 反向红线：两条引用之间不得夹着别的字段行 ────────────

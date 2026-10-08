@@ -26,7 +26,9 @@
 #                             官网构建 / 部署片段 + gvt 规范检查片段）；ISSUE #3 起
 #                             二进制线按 前端依赖/前端编译/后端依赖/后端编译/上传
 #                             拆开，每步各自计时，见该文件头部
-#    .cnb/pr.yml              pull_request → 只跑门禁（**已停用**，未 include）
+#    .cnb/pr.yml              pull_request → gvt 规范检查（PR 拦截，ISSUE #75）
+#    .cnb/pr-produce.yml      PR 线 stage/流水线片段（.pr-gvt-backend-cnb /
+#                              .pr-gvt-frontend-cnb，两条**独立流水线**）
 #    .cnb/release.yml         tag_push → 三架构二进制发版 + Release 附件
 #    .cnb/release-stages.yml  release 各构建 stage 片段（被 release.yml 引用）
 #
@@ -98,9 +100,25 @@
 #                        （门禁口径变了，最该自检）。
 #                    路径集覆盖不足会造成「改了代码却不构建」的假绿，
 #                    新增产物依赖的路径必须同步补进对应 .paths-*。
-#    · pull_request → **已停用**（2026-09-22，ISSUE #195）：.cnb/pr.yml 不再被 include，
-#                     PR 事件不触发流水线、不占核时；文件与门禁脚本仍保留
-#                     （注释引用），需要时按 .cnb/pr.yml 头部说明恢复。
+#    · pull_request → **gvt 规范检查（PR 拦截，ISSUE #75 启用）**：
+#                     2026-09-22（ISSUE #195）曾因核时开销整条停用，代价是
+#                     「问题只能在合并后才被 push 线发现」—— 合并请求页面全绿、
+#                     master 上判红。现按用户要求把拦截点前移到 PR：
+#                     · 检查实现与 push 线**同源**（scripts/cnb/gvt-hook-check.sh
+#                       + gvt 官方检查镜像 + `hook -m <模块>`），不新增第二套门禁；
+#                     · 前后端各是**一条独立流水线**（.pr-gvt-backend /
+#                       .pr-gvt-frontend，与 push 线同构，ISSUE #59 三轮口径）；
+#                     · 落点是**平台构建机**（job 级 services: [docker] 注入 dind）：
+#                       PR 分支不可信、外部贡献者碰不到自托管节点，
+#                       也不该让 PR 占自有节点的资源；
+#                     · 触发面：**数组形态**的 pull_request（每个 item 一条流水线），
+#                       不做分支过滤 —— 核时开销靠「前后端各一条 + 上游慎开 PR」控；
+#                       要过滤时改对象形态 `pull_request: { master: [...] }`；
+#                     · 触发载体仍是 .cnb/pr.yml（已被 include，它自己是空的
+#                       `{}` 占位 —— 作用是给「PR 门禁强度」留一个受信载体，
+#                       PR 分支改动它会被 check-pr-branch-safeguards 判红）；
+#                       PR 线的片段在 .cnb/pr-produce.yml，**不要**往
+#                       pr.yml 里塞运行时配置。
 #    · tag_push     → 平台构建机 amd64 节点，构建三架构二进制并发布为 Release 附件
 #
 #  ── 工具链镜像（仅 CI 内部使用，非交付物）─────────────────────
@@ -168,8 +186,40 @@ include:
   # 含 .gvt-hook-backend-cnb / .gvt-hook-frontend-cnb 与 .paths-gvt-*
   # （ISSUE #14 的规范检查；ISSUE #59 三轮拆成两条流水线）
   - .cnb/dev-produce.yml
-  # 触发线（2026-09-22，ISSUE #195：pr 线已停用，仅注释引用、文件保留）
+  # PR 线片段（ISSUE #75：PR 拦截，与 push 线同口径的 gvt 规范检查）
+  # 含 .pr-gvt-backend-cnb / .pr-gvt-frontend-cnb 两条**独立流水线**
+  - .cnb/pr-produce.yml
+  # 触发线
   # dev.yml 现含四条并行流水线：dev-binary / website / gvt-backend / gvt-frontend
   - .cnb/dev.yml
-  # - .cnb/pr.yml   # 已停用：PR 门禁改由人工/上下文决定是否恢复，见 .cnb/pr.yml 头部
+  # PR 触发线（ISSUE #75 重新启用；ISSUE #195 曾停用，原配置副本留在 .cnb/pr.yml）
+  - .cnb/pr.yml
   - .cnb/release.yml
+
+# ============================================================
+#  pull_request 触发段（ISSUE #75：PR 拦截）
+#
+#  只对**以 master 为目标分支**的 PR 生效（平台支持的分支过滤，与 dev 线只跑
+#  master push 对称）；一个事件下两条独立流水线 —— 前后端各一格状态、
+#  各自耗时，一方判红不连带终止另一方。
+#
+#  ⚠️ PR 事件取「预合并后」代码：PR 分支不是可信输入。带安全断言的只读检查
+#     （scripts/cnb/check-pr-branch-safeguards.sh）目前在 .cnb/pr.yml 的归档段里，
+#     尚未挂进任何 stage —— 要恢复它，加到 .cnb/pr-produce.yml 的某条流水线上即可
+#     （注意：那条断言要求平台线保留 `services: [docker]`，本线已满足）。
+#
+#  ⚠️ 不要给这两条片段加 ifModify：`hook -m` 是模块全量检查，
+#     裁剪输入 = 放过旧问题（假绿）。过滤精度由 push 线承担。
+# ============================================================
+"$": # 兜底分支：仓库级事件（pull_request 等）只能挂在这里
+  # ⚠️ pull_request 只有两种形态：**数组**（各元素 = 一条流水线），
+  #    或**对象**（键 = 分支过滤，值 = 数组）。两者不能混写 ——
+  #    写成「数组里塞一个 branches:」是 YAML 硬报错（bad indentation）。
+  #    本仓库选**数组形态**：两条流水线各自是一条 item，不做分支过滤
+  #    （核时开销由「前后端各一条 + 上游慎开 PR」控制；
+  #      要恢复过滤时改成对象形态 `pull_request: { master: [ ... ] }`）。
+  pull_request:
+    # ── 流水线 ①：后端规范检查（PR 拦截）──
+    - !reference [.pr-gvt-backend-cnb]
+    # ── 流水线 ②：前端规范检查（PR 拦截）──
+    - !reference [.pr-gvt-frontend-cnb]

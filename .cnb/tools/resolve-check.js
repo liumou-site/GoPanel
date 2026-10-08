@@ -48,6 +48,25 @@ const includes = fs
   .filter((l) => /^-\s+\.cnb\/[\w.-]+\.ya?ml$/.test(l))
   .map((l) => l.replace(/^-\s+/, ''));
 
+// ⚠️ ISSUE #75：「分支兜底 key」是**合并语义**而非冲突 ——
+//   平台按事件合并多个文件里的同名分支 key（本仓库原本就靠这个：
+//   `.cnb/dev.yml` 的 `master:` 与 `.cnb/release.yml` 的 `"$":` 各管一类事件，
+//   合并后才是一棵完整的配置树）。因此 `$` / `**` 允许多文件出现；
+//   **其余顶层 key 仍然必须全局唯一**（片段 key、include 等 —— 重名就是
+//   后者静默覆盖前者，那才是本工具要抓的东西）。
+//   ⚠️ 别把这个豁免推广到具体分支名（master / main）：本仓库里它们目前也各写一份，
+//      但「多文件写同一个 master:」在合并语义下是**事件合并**，同样合法；
+//      故这里干脆只豁免 `$` / `**` 两个兜底 key —— 具体分支名若哪天重复出现，
+//      报出来让人看一眼反而更好（假阳性代价小，漏报代价是静默覆盖）。
+const MERGE_KEYS = ['$', '**'];
+const hasBranchKey = (k) => {
+  try {
+    return MERGE_KEYS.includes(JSON.parse(k));
+  } catch {
+    return MERGE_KEYS.includes(k);
+  }
+};
+
 const files = ['.cnb.yml', ...includes];
 const owner = new Map(); // 顶层 key -> 文件
 const allRefs = [];
@@ -62,6 +81,8 @@ for (const rel of files) {
   }
   const { topKeys, refs } = scan(abs);
   for (const k of topKeys) {
+    // 分支兜底 key 按「合并语义」处理：多个文件各写一份不是冲突（见下方说明）
+    if (hasBranchKey(k)) continue;
     if (owner.has(k)) {
       console.error(`❌ 顶层 key 冲突：「${k}」同时出现在 ${owner.get(k)} 与 ${rel}`);
       problems++;
@@ -72,16 +93,25 @@ for (const rel of files) {
   for (const r of refs) allRefs.push({ rel, r });
 }
 
+// ⚠️ ISSUE #75：「分支兜底 key」是**合并语义**而非冲突 ——
+//   平台按事件合并多个文件里的同名分支 key（本仓库原本就靠这个：
+//   `.cnb/dev.yml` 的 `master:` 与 `.cnb/release.yml` 的 `"$":` 各管一类事件，
+//   合并后才是一棵完整的配置树）。因此 `$` / `**` / 具体分支名这几个 key
+//   允许多文件出现；**其余顶层 key 仍然必须全局唯一**（片段 key、include 等，
+//   重名就是后者静默覆盖前者）。
+//   真正要防的是「同名**片段**被两份定义覆盖」，那条判据不受本豁免影响。
+// 引用可能指向分支兜底 key（如 `!reference ["$", ...]`），豁免后按「可合并」放行
+
 for (const { rel, r } of allRefs) {
   // 逐级命中即可（`.env-cn` 下文再取 `dev`）
-  if (!owner.has(r[0])) {
+  if (!owner.has(r[0]) && !hasBranchKey(r[0])) {
     console.error(`❌ 悬空引用：${rel} 引用 ${r.join('.')}，但找不到顶层 key「${r[0]}」`);
     problems++;
   }
 }
 
 if (problems === 0) {
-  console.log(`✅ include 解析自检通过：${files.length} 个文件、${allRefs.length} 处 !reference、无顶层 key 冲突`);
+  console.log(`✅ include 解析自检通过：${files.length} 个文件、${allRefs.length} 处 !reference、无顶层 key 冲突（分支兜底 key 按合并语义豁免）`);
 } else {
   process.exitCode = 1;
 }
