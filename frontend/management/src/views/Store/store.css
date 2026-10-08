@@ -209,3 +209,14 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* 应用名称可点（弹出应用信息） */
+.store-installed-name-link {
+  cursor: pointer;
+  color: var(--accent);
+  transition: color 0.2s;
+}
+
+.store-installed-name-link:hover {
+  text-decoration: underline;
+}

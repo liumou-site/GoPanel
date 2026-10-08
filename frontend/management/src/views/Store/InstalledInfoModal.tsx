@@ -1,0 +1,130 @@
+/**
+ * 已安装应用「应用信息」弹窗：点击卡片应用名称弹出。
+ * 展示应用自身的元数据（名称 / 标识 / 分类 / 简介 / 版本 / 运行状态 /
+ * 安装信息 / 工作目录），与「详情」按钮的安装记录详情（含编排文件）互补。
+ */
+import {
+  Button,
+  Descriptions,
+  Modal,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
+import { AppstoreOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import type { StoreInstalledItem } from "@/types/store/response";
+import { formatDateTime } from "@/utils/format";
+import { openWorkDirInFileManager } from "./workDirJump";
+
+interface Props {
+  /** 展示的应用（null 表示弹窗关闭） */
+  item: StoreInstalledItem | null;
+  onClose: () => void;
+}
+
+export default function InstalledInfoModal({ item, onClose }: Props) {
+  const workDir = item?.work_dir_abs || item?.work_dir || "";
+  return (
+    <Modal
+      open={!!item}
+      title="应用信息"
+      width={640}
+      footer={null}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      {item && (
+        <>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              marginBottom: 16,
+            }}
+          >
+            {item.icon ? (
+              <img
+                src={item.icon}
+                alt={item.app_name || item.ident}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 8,
+                  objectFit: "contain",
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 8,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "var(--glass-bg-strong)",
+                  fontSize: 22,
+                }}
+              >
+                <AppstoreOutlined />
+              </div>
+            )}
+            <Typography.Title level={4} style={{ margin: 0 }}>
+              {item.app_name || item.ident}
+            </Typography.Title>
+            {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
+          </div>
+          <Descriptions column={2} size="small" bordered>
+            <Descriptions.Item label="应用名称">
+              {item.app_name || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="应用标识">
+              <Typography.Text copyable={{ text: item.ident }}>
+                {item.ident}
+              </Typography.Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="分类">
+              {item.category || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="版本">
+              {item.version ? `v${item.version}` : "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="所属仓库">
+              {item.repo_key || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="安装时间">
+              {item.installed_at ? formatDateTime(item.installed_at) : "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="安装人" span={2}>
+              {item.installed_by || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label="工作目录" span={2}>
+              <Space size={8} wrap>
+                <Typography.Text copyable={{ text: workDir }}>
+                  {workDir || "-"}
+                </Typography.Text>
+                {workDir ? (
+                  <Tooltip title="在文件管理中打开该目录">
+                    <Button
+                      size="small"
+                      type="link"
+                      icon={<FolderOpenOutlined />}
+                      onClick={() => openWorkDirInFileManager(workDir)}
+                    >
+                      打开目录
+                    </Button>
+                  </Tooltip>
+                ) : null}
+              </Space>
+            </Descriptions.Item>
+            <Descriptions.Item label="简介" span={2}>
+              {item.summary || "-"}
+            </Descriptions.Item>
+          </Descriptions>
+        </>
+      )}
+    </Modal>
+  );
+}

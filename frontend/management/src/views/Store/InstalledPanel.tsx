@@ -15,6 +15,7 @@ import type {
 } from "@/types/store/response";
 import InstalledCard, { type StorePowerAction } from "./InstalledCard";
 import InstalledDetailModal from "./InstalledDetailModal";
+import InstalledInfoModal from "./InstalledInfoModal";
 import InstalledLogsModal from "./InstalledLogsModal";
 import UninstallModal from "./UninstallModal";
 
@@ -111,6 +112,9 @@ export default function InstalledPanel({
     }
   };
 
+  /** 应用信息弹窗（点击卡片应用名称，展示应用元数据） */
+  const [infoItem, setInfoItem] = useState<StoreInstalledItem | null>(null);
+
   return (
     <>
       <div className="store-toolbar">
@@ -148,6 +152,7 @@ export default function InstalledPanel({
                 onUninstall={setUninstallItem}
                 onDetail={handleDetail}
                 onLogs={setLogsItem}
+                onInfo={setInfoItem}
               />
             ))}
           </div>
@@ -174,6 +179,7 @@ export default function InstalledPanel({
         loading={detailLoading}
         onClose={() => setDetail(null)}
       />
+      <InstalledInfoModal item={infoItem} onClose={() => setInfoItem(null)} />
       <InstalledLogsModal item={logsItem} onClose={() => setLogsItem(null)} />
       <UninstallModal
         open={!!uninstallItem}
