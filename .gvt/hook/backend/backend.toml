@@ -17,11 +17,7 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "0.29.0"
-
-# 检查项执行顺序（按需增删可选值：format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage）
-# Check execution order (possible values: format, line_count, go_vet, go_build, staticcheck, go_nilaway, go_test, go_unparam, go_swagger, struct_alias, param_count, go_mod_tidy, forbid_panic, logging, todo_fixme, golangci_lint, goimports, gosec, govulncheck, import_blacklist, test_coverage)
-check_order = ["format", "line_count", "param_count", "struct_alias", "go_vet", "go_build", "staticcheck", "go_test", "go_mod_tidy", "forbid_panic", "logging", "todo_fixme", "golangci_lint", "goimports", "gosec", "govulncheck", "import_blacklist", "test_coverage", "go_nilaway"]
+gvt_version = "1.2.0"
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -177,6 +173,17 @@ enabled = true
 # Entry point packages (e.g. ./cmd/..., ./internal/..., ./pkg/...)
 entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 
+[go_nilaway]
+# NilAway 空指针检查 / NilAway nil analysis
+# NilAway 空指针检查：运行 nilaway 检测潜在的空指针解引用风险；工具未安装时判为失败（不跳过）。
+# 安装：go install go.uber.org/nilaway/cmd/nilaway@latest
+# NilAway: run nilaway to detect potential nil dereferences (skipped automatically if tool not installed).
+# 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
+# 示例 / Example:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = true
+
 [go_test]
 # Go 测试检查 / Go test
 # Go 测试检查：运行 go test 执行单元测试，失败阻断提交。
@@ -213,7 +220,12 @@ enabled = true
 # 日志规范检查（禁止 fmt.Print 裸输出）/ Logging convention
 # 日志规范检查：禁止 fmt.Print / Printf / Println 裸输出，强制统一使用项目日志库（zap/logrus/slog）。
 # Logging convention: forbid fmt.Print / Printf / Println; use a unified logging library instead.
-# 默认启用；示例 / Example:
+# 默认按项目性质分流：引入 web 框架（Gin/Echo/Fiber 等）的 HTTP 服务默认启用；
+# 未引入任何 web 框架的 CLI 工具/库默认关闭 —— 命令行程序用 stdout 输出结果属于本职。
+# Enabled by default for HTTP services (web framework imported); off for CLI tools/libraries,
+# whose normal output channel is stdout. Only the module's own source counts — web deps
+# inside template dirs (embeds/, templates/, testdata/) are ignored.
+# 示例 / Example:
 #   enabled = true
 #   exclude_dirs = ["cmd/debug"]
 # 是否启用 / Enabled
@@ -231,10 +243,15 @@ enabled = true
 
 [golangci_lint]
 # golangci-lint 聚合静态检查 / golangci-lint
-# golangci-lint 聚合静态检查：聚合 errcheck/ineffassign/gocyclo/revive 等 20+ 检查器；
-# 工具未安装时自动跳过。默认命令 golangci-lint run ./...。
-# golangci-lint: aggregated linter (errcheck/ineffassign/gocyclo/revive...); skipped if not installed.
-# 安装：go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+# golangci-lint 聚合静态检查：默认只跑 gvt 没有独立检查项的 linter
+# （errcheck / ineffassign / unused），即 `--default=none --enable=errcheck
+# --enable=ineffassign --enable=unused`。刻意不开 govet 与 staticcheck ——
+# 它们分别与 go_vet、staticcheck 两项重复，同一处缺陷会被报两遍。
+# 工具未安装时判为失败（不跳过）。
+# golangci-lint: runs only the linters gvt has no separate check for
+# (errcheck/ineffassign/unused); govet and staticcheck are excluded on purpose
+# because go_vet and staticcheck already cover them.
+# 安装：go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 # 默认关闭，按需开启 / Disabled by default, enable as needed:
 #   enabled = true
 # 是否启用 / Enabled
@@ -244,7 +261,7 @@ enabled = true
 # goimports 导入分组检查 / goimports
 # goimports 导入分组检查：列出未整理的 import 分组；auto_fix = true 时自动修复后阻断提交。
 # goimports: list unformatted import grouping; auto_fix=true auto-fixes then blocks the commit.
-# 工具未安装时自动跳过 / Skipped if not installed. 安装：go install golang.org/x/tools/cmd/goimports@latest
+# 工具未安装时判为失败 / Fails if not installed. 安装：go install golang.org/x/tools/cmd/goimports@latest
 # 默认关闭，按需开启 / Disabled by default, enable as needed:
 #   enabled = true
 #   auto_fix = true
@@ -253,7 +270,8 @@ enabled = true
 
 [gosec]
 # gosec 安全扫描 / gosec security scan
-# gosec 安全扫描：检测 SQL 注入、XSS、硬编码凭据、弱密码学等安全风险；工具未安装时自动跳过。
+# gosec 安全扫描：检测 SQL 注入、XSS、硬编码凭据、弱密码学等安全风险；工具未安装时判为失败（不跳过）。
+# 安装：go install github.com/securego/gosec/v2/cmd/gosec@latest
 # gosec security scan: SQL injection, XSS, hardcoded credentials, weak crypto...; skipped if not installed.
 # 安装：go install github.com/securego/gosec/v2/cmd/gosec@latest
 # 默认关闭，按需开启 / Disabled by default, enable as needed:
@@ -263,7 +281,9 @@ enabled = true
 
 [govulncheck]
 # govulncheck 依赖漏洞扫描 / govulncheck vulnerability scan
-# govulncheck 依赖漏洞扫描：扫描依赖中的已知安全漏洞；工具未安装时自动跳过。
+# govulncheck 依赖漏洞扫描：扫描依赖中的已知安全漏洞；工具未安装时判为失败（不跳过）。
+# 若报的是标准库漏洞，要升级的是 Go 工具链版本，不是 go.mod 依赖。
+# 安装：go install golang.org/x/vuln/cmd/govulncheck@latest
 # govulncheck: scan dependencies for known vulnerabilities; skipped if not installed.
 # 安装：go install golang.org/x/vuln/cmd/govulncheck@latest
 # 扫描较慢，建议放 CI 或低频执行；默认关闭，按需开启 / Slow; recommended for CI; disabled by default:
@@ -283,20 +303,20 @@ enabled = true
 
 [test_coverage]
 # 单测覆盖检查 / Test coverage check
-# 单测覆盖检查：新增/变更的业务 .go 文件必须在同目录存在同名 _test.go（生成代码目录请配置 exclude_dirs）。
-# Test coverage: each changed business .go file must have a sibling <name>_test.go (exclude generated dirs).
-# 默认关闭（较严格），按需开启 / Disabled by default (strict), enable as needed:
-#   enabled = true
-#   exclude_dirs = ["docs/swagger", "mocks"]
+# 单测覆盖检查：有可测逻辑的业务 .go 文件，其所在目录应存在 _test.go（同包任意测试文件都算）。
+# Test coverage: a business .go file with testable logic should have a _test.go in the same dir (any file in the package counts).
+# 已自动跳过：空文件 / 只有声明无函数 / package main 入口文件；豁免目录用 exclude_dirs。
+# Auto-skipped: empty files, declaration-only files, and package main entry files; use exclude_dirs for the rest.
+# 模板/生成物目录务必排除（如内嵌到新项目里的源码目录），它们不是本仓库的业务代码。
+# Template/generated dirs must be excluded — they are not this repo's business code.
+# 默认启用但不阻断（blocking = false）：它会如实列出缺口，但不拦提交 —— 这是刻意的。
+# Enabled but non-blocking by default: it reports gaps honestly without blocking the commit, on purpose.
+# 不要为了让这项变绿而新增空的 _test.go、只写 t.Log/恒真断言或复制源码当断言：
+# Do NOT silence it with empty _test.go files, t.Log-only bodies, tautological assertions, or copied source as assertions:
+# 那是伪造绿灯，比留着提示更有害。要减少它只有两条正路 —— 写真实测试，或把不适用目录加进 exclude_dirs。
+# faking a green light is worse than leaving the warnings. Only two honest paths: real tests, or exclude_dirs.
 # 是否启用 / Enabled
 enabled = false
-
-[go_nilaway]
-# NilAway 空指针检查 / NilAway nil analysis
-# NilAway 空指针检查：运行 nilaway 检测潜在的空指针解引用风险；工具未安装时自动跳过。
-# NilAway: run nilaway to detect potential nil dereferences (skipped automatically if tool not installed).
-# 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
-# 示例 / Example:
-#   enabled = true
-# 是否启用 / Enabled
-enabled = true
+# 该检查项失败时是否阻断提交（false = 只提示、不拦提交；默认 true）
+# Whether a failure of this check blocks the commit (false = advisory only; default true)
+blocking = false
