@@ -34,14 +34,14 @@ func safePathInDirs(dirs []string, target string) (string, error) {
 		if filepath.Clean(dir) == `.` || !filepath.IsAbs(dir) {
 			return ``, fmt.Errorf(`%w: 配置目录 %q 不是绝对路径`, ErrInvalidPath, dir)
 		}
-		// 相对路径按首个白名单目录解释；绝对路径须仍在白名单目录内
+		// 相对路径按白名单目录解释；绝对路径须换算成相对白名单目录的子路径
 		sub := cleaned
-		if !filepath.IsAbs(cleaned) {
-			sub = cleaned
-		} else if rel, relErr := filepath.Rel(dir, cleaned); relErr == nil {
+		if filepath.IsAbs(cleaned) {
+			rel, relErr := filepath.Rel(dir, cleaned)
+			if relErr != nil {
+				continue
+			}
 			sub = rel
-		} else {
-			continue
 		}
 		if abs, err := pathguard.ResolveParent(dir, sub); err == nil {
 			return abs, nil
