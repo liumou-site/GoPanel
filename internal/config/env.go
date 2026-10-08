@@ -22,6 +22,10 @@ const (
 	// EnvSysEnvAlias sys.env 的历史别名（运行模式 prod / dev）
 	EnvSysEnvAlias = "GOPANEL_ENV"
 
+	// EnvBaseURL server.site_url 的显式别名（面板对外访问地址，域名 / 反代部署）
+	// 与命令行 `-se=URL` / GOPANEL_ENTRY 同源：都表示「站点地址前缀」，
+	// 安装完成后打印访问地址时优先使用它（网卡 IP 拼出的地址在该场景不通）。
+	EnvBaseURL = "GOPANEL_BASE_URL"
 	// EnvDBName db.database 的历史别名（文档 / 编排 / 1Panel 模板长期使用）
 	EnvDBName = "GOPANEL_DB_NAME"
 	// EnvDBDatabase db.database 的自动映射名
@@ -48,7 +52,7 @@ const (
 // 环境变量别名在 applyEnvOverrides 中接线：applyEnvAliases 的键名写入顺序
 // 决定最终优先级，故此处刻意只做声明，不在此处读取。
 var _ = []string{
-	EnvServerPort, EnvSysEnv, EnvSysEnvAlias,
+	EnvServerPort, EnvSysEnv, EnvSysEnvAlias, EnvBaseURL,
 	EnvDBName, EnvDBDatabase, EnvDBPathBare, EnvDBPort, EnvDBDebug,
 	EnvDBMaxIdle, EnvDBMaxOpen, EnvDBConnectTimeout, EnvDBRetry, EnvDBRetryInterval,
 }

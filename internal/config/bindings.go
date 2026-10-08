@@ -30,6 +30,9 @@ var envBindings = []struct {
 	// GOPANEL_PORT / GOPANEL_ENV 为文档与编排长期使用的别名；别名优先
 	{[]string{EnvSysEnvAlias, EnvSysEnv}, "sys.env"},
 	{[]string{EnvPort, EnvServerPort}, "server.port"},
+	// 站点访问地址：域名 / 反代部署时安装完成后的打印地址取它，
+	// 不再用「网卡 IP + 端口」硬凑（那种地址在反代场景一律不通）
+	{[]string{EnvBaseURL}, "server.site_url"},
 	{[]string{"GOPANEL_DB_TYPE"}, "db.type"},
 	{[]string{"GOPANEL_DB_HOST"}, "db.host"},
 	{[]string{"GOPANEL_DB_PORT"}, "db.port"},

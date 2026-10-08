@@ -262,6 +262,7 @@ print_summary() {
 	bin_version="$("$TARGET" -version 2>/dev/null | head -n1)"
 	info "---------- 安装摘要 ----------"
 	info "版本       : ${bin_version:-<未知>}"
+	print_access_urls
 	info "安装目录   : ${INSTALL_DIR}"
 	info "配置目录   : ${CFG_DIR}（配置文件 ${CFG_FILE}）"
 	info "数据目录   : ${INSTALL_DIR}/data"
@@ -279,6 +280,63 @@ print_summary() {
 	else
 		info "命令软链   : 未创建"
 	fi
+}
+
+# panel_port 面板监听端口：配置文件 server.port 优先，缺失用内置默认值 12395。
+# 只认「独立一行、形如 port = 12395」的写法（install.sh 生成的就是这条），
+# 不做完整 TOML 解析——这里是安装脚本的最后一行输出，不该为它引入依赖。
+panel_port() {
+	local port
+	port="$(sed -n 's/^[[:space:]]*port[[:space:]]*=[[:space:]]*\([0-9]\{1,5\}\).*/\1/p' "$CFG_FILE" 2>/dev/null | head -n1)"
+	case "$port" in
+		''|*[!0-9]*) echo 12395 ;;
+		*) [ "$port" -ge 1 ] && [ "$port" -le 65535 ] && echo "$port" || echo 12395 ;;
+	esac
+}
+
+# site_url 显式站点地址（域名 / 反代部署）：GOPANEL_BASE_URL 环境变量优先，
+# 其次配置文件 server.site_url。反代场景下网卡 IP 拼出的地址一律不通，
+# 给出它们只会误导，故命中时只打印这一条。
+site_url() {
+	local site
+	site="${GOPANEL_BASE_URL:-}"
+	if [ -z "$site" ]; then
+		site="$(sed -n 's/^[[:space:]]*site_url[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$CFG_FILE" 2>/dev/null | head -n1 | tr -d '\r')"
+	fi
+	printf '%s' "$site"
+}
+
+# print_access_urls 打印面板访问地址：遍历本机所有非回环网卡的 IPv4，
+# 逐个拼成可直接粘贴的完整 URL（多网卡机器不必再猜该用哪个 IP），
+# 回环地址单列一条（SSH 端口转发 / 本机反代场景用）。
+#
+# 与主程序 -install 的输出同源、同一份逻辑（internal/netaddr）：
+# 脚本侧只在 print_summary 里为「未注册服务的前台运行 / --no-start」形态补齐。
+print_access_urls() {
+	local port site ip ips
+	port="$(panel_port)"
+	site="$(site_url)"
+	if [ -n "$site" ]; then
+		info "访问面板   : ${site}（首次访问按向导初始化管理员）"
+		return 0
+	fi
+	# 只看 IPv4：`ip -4` 在部分精简发行版上仍会输出 IPv6 行，再按形态过滤一次（排除 fe80:: 这类链路本地地址）
+	ips="$(ip -o -4 addr show 2>/dev/null \
+		| awk '{ split($4, a, "/"); if ($2 == "lo" || a[1] !~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/) next; print $2" "a[1] }' \
+		| sort -k1,1 -k2,2 | awk '{ print $2 }' | tr '\n' ' ')"
+	if [ -z "$ips" ]; then
+		# 无 ip 命令 / 无可用网卡：回环地址兜底，至少给出一条能粘贴的地址
+		info "访问面板   : http://127.0.0.1:${port}（首次访问按向导初始化管理员）"
+		return 0
+	fi
+	info "访问面板   :"
+	# ⚠️ 不要写成 `[ -n "$ip" ] && info ...` 的短路形式：
+	# 空行会让整条命令返回 1，在脚本的 set -e 下直接中断输出（安装其实已成功）。
+	for ip in $ips; do
+		info "  http://${ip}:${port}"
+	done
+	info "  http://127.0.0.1:${port}"
+	info "  （首次访问按向导初始化管理员；域名 / 反代部署请用 GOPANEL_BASE_URL 指定站点地址）"
 }
 if [ "$VERSION" = "latest" ]; then
 	# CNB Release 下载地址**不支持 latest 别名**（实测 /-/releases/download/latest/* 404），

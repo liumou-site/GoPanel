@@ -19,6 +19,9 @@
 [server]
 port = 12395          # 管理后台监听端口（等价 GOPANEL_PORT / GOPANEL_SERVER_PORT）
                       # 默认监听所有接口（0.0.0.0/::）；如需仅本机访问，由宿主机防火墙限制来源网段
+# site_url = ""        # 站点访问地址（域名 / 反向代理部署时的对外地址，如 https://panel.example.com）
+#                      # 仅用于安装完成后打印访问地址：该场景下用网卡 IP 拼出的地址一律不通
+#                      # 留空则逐个网卡 IP 拼 http://<ip>:<port>（等价 GOPANEL_BASE_URL）
 # log-level = "info"  # 日志级别 debug / info / warn / error（等价 GOPANEL_LOG_LEVEL）
 # log-output = "console,file"  # 日志输出目标（等价 GOPANEL_LOG_OUTPUT）
 
