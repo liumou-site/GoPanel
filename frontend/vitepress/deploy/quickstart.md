@@ -29,6 +29,8 @@ tar -xzf GoPanel.tar.gz
 1. **环境要求**：见 [环境要求](/deploy/requirements)
 2. **数据库**：**默认 SQLite**（零外部依赖，直接可安装）；也可选 MySQL 5.7+ / MariaDB / PostgreSQL 18+
 3. **端口**：默认 `12395`，可用环境变量 `GOPANEL_PORT` 或配置文件 `server.port` 修改
+4. **访问地址**：安装完成后脚本 / 主程序会按本机各网卡 IPv4 逐个打印完整 URL；
+   域名 / 反代部署用 `GOPANEL_BASE_URL` 指定站点地址（见 [一键脚本安装](/deploy/binary)）
 
 ## 下载地址
 

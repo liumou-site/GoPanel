@@ -51,7 +51,9 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
                       （GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）
   GOPANEL_RESET_PASSWORD 置为 1 / true / yes / on 时等价 -rp（重置为随机密码）；
                       其余取值等价 -rp=<取值>（纯密码或 用户名:密码）
-  GOPANEL_BASE_URL    打印入口地址时使用的站点前缀，如 https://panel.example.com
+  GOPANEL_BASE_URL    站点访问地址，如 https://panel.example.com（等价配置文件
+                      server.site_url）：-se 打印入口 URL 时用它作前缀；安装完成后
+                      打印访问地址时优先用它（域名 / 反代部署下网卡 IP 拼的地址不通）
   GOPANEL_LOG_LEVEL / GOPANEL_LOG_OUTPUT / GOPANEL_LOG_DIR   日志级别与输出
 
 配置文件（/etc/gopanel/config.toml）键: server.port / db.type / db.host / db.database / sys.env 等

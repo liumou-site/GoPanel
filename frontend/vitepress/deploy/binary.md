@@ -70,6 +70,35 @@ gopanel -rp                   # 重置后台密码
 - 已存在**同名非软链文件**时自动跳过，不覆盖
 - `-uninstall` 时若软链仍指向安装二进制则一并删除
 
+## 安装完成后的访问地址
+
+安装结束时（`-install` 与 `print_summary` 都会打印）会**遍历本机所有网卡的 IPv4**，
+逐个拼成可直接粘贴的完整 URL，回环地址单列一条：
+
+```
+[GoPanel] 访问面板   :
+[GoPanel]   http://10.0.0.2:12395
+[GoPanel]   http://172.17.0.1:12395
+[GoPanel]   http://127.0.0.1:12395
+```
+
+多网卡机器（云主机内网 + 公网弹性 IP、Docker 网桥、虚拟网卡）不必再猜该用哪个 IP，
+从上往下试即可；`127.0.0.1` 那条用于 SSH 端口转发或本机反向代理。
+
+**域名 / 反向代理部署**先指定站点地址，打印的就是它（此时网卡 IP 拼出的地址一律不通）：
+
+```bash
+# 配置文件
+[server]
+site_url = "https://panel.example.com"
+
+# 或环境变量（等价写法，与 -se=URL 同源）
+GOPANEL_BASE_URL=https://panel.example.com bash scripts/install.sh -install
+```
+
+> 端口取配置文件 `server.port`（默认 `12395`）；端口在面板里改过之后，
+> 重新执行 `install.sh --check` 或 `gopanel -se` 可重新打印当前入口地址。
+
 ## 下载文件名与架构
 
 下载地址形如 `https://cnb.cool/liumou_site/GoPanel/-/releases/download/<tag>/GoPanel-linux-<arch>.tar.gz`。

@@ -17,6 +17,7 @@
 | `GOPANEL_LOG_OUTPUT` | console + file | 日志输出目标 |
 | `GOPANEL_LOG_DIR` | `/var/log/gopanel` | 日志文件目录（主日志与 db-init / upgrade / install 专用日志所在；不可写自动回退 `data/logs`） |
 | `GOPANEL_SERVER_COOKIE_SECURE` | — | 置真值时 Cookie 只走 HTTPS（反代 HTTPS 场景建议开启） |
+| `GOPANEL_BASE_URL` | — | 站点访问地址（如 `https://panel.example.com`），等价配置文件 `server.site_url`；域名 / 反代部署时「安装完成后打印的访问地址」用它（那种场景下网卡 IP 拼出的地址一律不通），也用于 `-se` 打印入口 URL |
 
 ## 数据库
 

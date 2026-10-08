@@ -119,3 +119,22 @@ func TestEnvSysEnvAliases(t *testing.T) {
 		t.Fatalf("GOPANEL_SYS_ENV 未生效: %q", cfg.Sys.Env)
 	}
 }
+
+// TestEnvBaseURLToSiteURL GOPANEL_BASE_URL 落到 server.site_url：
+// 安装完成后打印访问地址时优先用它（域名 / 反代部署场景），
+// 不能只被 app 层的 -se 读取、配置侧读不到。
+func TestEnvBaseURLToSiteURL(t *testing.T) {
+	t.Setenv(EnvBaseURL, "https://panel.example.com")
+	t.Setenv(EnvPort, "18080")
+
+	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if cfg.Server.SiteURL != "https://panel.example.com" {
+		t.Fatalf("GOPANEL_BASE_URL 未落到 server.site_url: %q", cfg.Server.SiteURL)
+	}
+	if cfg.Server.Port != 18080 {
+		t.Fatalf("端口解析受影响: %d", cfg.Server.Port)
+	}
+}

@@ -81,6 +81,11 @@ type Config struct {
 type Server struct {
 	// Port 后端 API 监听端口（默认 12395，默认监听所有接口 0.0.0.0/::）
 	Port int `mapstructure:"port"`
+	// SiteURL 站点访问地址（域名 / 反向代理部署时的对外地址，如
+	// https://panel.example.com）。仅用于「安装完成后打印访问地址」——
+	// 该场景下用网卡 IP 拼出来的地址一律不通。留空按网卡 IP 逐个拼接。
+	// 环境变量：GOPANEL_BASE_URL（与 `-se=URL` 同源）。
+	SiteURL string `mapstructure:"site_url"`
 	// SiteHTTP 站点 HTTP 端口（前端静态站，0 表示不单独监听）
 	SiteHTTP int `mapstructure:"site_http_port"`
 	// SiteHTTPS 站点 HTTPS 端口（0 表示不单独监听）

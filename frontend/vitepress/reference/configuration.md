@@ -28,6 +28,8 @@ GOPANEL_CONFIG=/etc/gopanel/config.toml ./GoPanel
 # ---------- 服务 ----------
 [server]
 port = 12395                # 等价 GOPANEL_PORT / GOPANEL_SERVER_PORT
+site_url = ""               # 站点访问地址（域名 / 反代部署填 https://panel.example.com），
+                            # 仅用于「安装完成后打印访问地址」，等价 GOPANEL_BASE_URL
 
 # ---------- 数据库连接 ----------
 [db]
