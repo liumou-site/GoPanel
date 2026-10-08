@@ -439,8 +439,30 @@ run_module() {
 	replay_until_done "$_log" "$!" || _rc=$?
 	if [ "$_rc" != "0" ]; then
 		log "❌ 原始输出已留存：$_log"
+		# gvt 对**部分**检查项只在 CI 里打一行「完整 <工具> 输出：<路径>」，
+		# 明细本身留在容器内的 .gvtLog/ 下（gosec / nilaway 就是这类）——
+		# 容器一退出就没了，日志里只剩「检测到风险」四个字，等于没给线索。
+		# 这里把 .gvtLog 下的明细文件回放到 CI 日志（有就放、没有就跳过），
+		# 让「哪一行、什么规则」直接可读，省掉一轮本地同镜像复现。
+		_dump_gvtlog
 	fi
 	return "$_rc"
+}
+
+# 把 .gvtLog 下的明细文件回放到 CI 日志（只读、不判红）
+#   ⚠️ 末尾用 `|| true`：本函数是**附加信息**，读不到不能反过来改变检查结论。
+_dump_gvtlog() {
+	[ -d "$ROOT_DIR/.gvtLog" ] || return 0
+	for _f in \
+		"$ROOT_DIR/.gvtLog/root/gosec.log" \
+		"$ROOT_DIR/.gvtLog/root/nilaway.log" \
+		"$ROOT_DIR/.gvtLog/root/golangci-lint.log" \
+		"$ROOT_DIR/.gvtLog/root/govulncheck.log"; do
+		[ -s "$_f" ] || continue
+		log "---- 明细：${_f#"$ROOT_DIR"/} ----"
+		sed -n '1,200p' "$_f" || true
+	done
+	return 0
 }
 
 # ------------------------------------------------------------
