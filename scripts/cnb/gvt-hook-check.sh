@@ -460,7 +460,15 @@ _dump_gvtlog() {
 		"$ROOT_DIR/.gvtLog/root/govulncheck.log"; do
 		[ -s "$_f" ] || continue
 		log "---- 明细：${_f#"$ROOT_DIR"/} ----"
-		sed -n '1,200p' "$_f" || true
+		# ⚠️ 只取**尾部**：gosec 的日志绝大部分是 `Import directory` /
+		#    `Checking file` 这类进度噪声（几百上千行），真正的 findings
+		#    （`file.go:12: [G404] ...`）在最末尾 —— 从头 tail 会只看到进度。
+		sed -n '1,5p' "$_f" || true
+		_lines="$(wc -l <"$_f" | tr -d '[:space:]')"
+		if [ "$_lines" -gt 5 ]; then
+			log "（中间 $((_lines - 5)) 行进度输出已省略，这里是末尾 120 行）"
+			tail -n 120 "$_f" || true
+		fi
 	done
 	return 0
 }
