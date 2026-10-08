@@ -346,23 +346,29 @@ mkdir -p "$GVT_CHECK_CACHE_DIR/go"
 # ------------------------------------------------------------
 # 实时回放：把「静默期很长」的命令输出边跑边打进 CI 日志
 #
-#  ── 为什么必须这么做（两个坑，缺一个就出事故）────────────────
+#  ── 为什么必须这么做（三个坑，缺一个就出事故）────────────────
 #   ① 平台看门狗按「任务多久没有输出」判死（报错原文
 #      「任务超过(10m0s)没有任何输出而被强制关闭」，返回码 -1 / signal 9）。
-#      golangci-lint / npm ci 都是「静默跑几分钟、最后一次性吐结论」的工具：
-#      输出被管道或容器攒住时，这几分钟里 CI 日志一个字都没有，进程就被掐掉 ——
-#      日志正好停在检查项标题那一行，看起来像代码问题，实则是输出被吞
-#      （构建 cnb-noe-1k4cqpl4s / cnb-5m2-1k4bh2l6a 现场：检查本身十几秒跑完，
-#       却分别挂了 10 分钟和 2 小时）。
+#      两层缓冲叠起来就会撞上它：
+#        · `docker run` 默认没有 TTY → 容器内认为 stdout 是管道 → **块缓冲**
+#          （攒满 4KB/8KB 才吐一坨）—— 这是 **`-t`** 解决的（见 run_module）；
+#        · 工具**自己**也可能长时间不吐东西 —— nilaway / gosec 全量分析
+#          1000+ 文件时实测静默 10 分钟，日志文件同样不增长。
+#          这时没有输出可回放，只能**自己产出输出** —— 这是 **心跳**解决的。
+#      缺了心跳，会出现「回放在跑、文件不长、平台照杀」的迷惑状态
+#      （构建 cnb-rtc-1k4des7qe 现场：前 1.5 分钟正常，之后 10 分钟全静默，
+#       在第 11 分钟被 signal 9 掐掉）。
 #   ② POSIX sh 没有 `pipefail`，`cmd | tee file` 的退出码是 **tee** 的（恒 0）
 #      —— 真实失败被吞成「全绿」（本仓库最忌讳的假绿）。
 #      故先重定向到文件（退出码原样拿到），再轮询回放该文件。
+#   ③ 心跳只报「已运行多久」，**不伪造任何检查结论** —— 它不会让「必红」
+#      变绿，只是把「我还在跑」这个事实持续说出来。
 #
 #  ── 用法 ─────────────────────────────────────────────────────
 #    _rc=0
 #    ( set -- $GATE_ENGINE_SET; "$@" run ... ) >"$log" 2>&1 &
 #    _pid=$!
-#    replay_until_done "$log" "$_pid" || _rc=$?
+#    replay_until_done "$log" "$_pid" "<步骤名（心跳里显示）>" || _rc=$?
 #    …
 #  即：调用方自己 `&` 起后台子 shell 并把 stdout/stderr 重定向到 $log，
 #  然后把 pid 交给本函数回放 —— 这样既不碰调用方的位置参数（`set --` 的坑），
@@ -372,7 +378,9 @@ mkdir -p "$GVT_CHECK_CACHE_DIR/go"
 replay_until_done() {
 	_rp_log="$1"
 	_rp_pid="$2"
+	_rp_name="${3:-检查}"
 	_rp_played=0
+	_rp_ticks=0
 	while kill -0 "$_rp_pid" 2>/dev/null; do
 		if [ -s "$_rp_log" ]; then
 			_rp_total="$(wc -l <"$_rp_log" | tr -d '[:space:]')"
@@ -380,6 +388,18 @@ replay_until_done() {
 				sed -n "$((_rp_played + 1)),${_rp_total}p" "$_rp_log"
 				_rp_played="$_rp_total"
 			fi
+		fi
+		# 心跳：被跑的工具**本身**可能长时间一个字都不吐 —— nilaway / gosec
+		# 全量分析 1000+ 文件时实测静默 10 分钟，直到被平台看门狗掐掉
+		# （返回码 -1 / signal 9）。那种情况下日志文件也不增长，
+		# 单靠「回放增量」救不了：根本没有输出可放。
+		# 平台看的是「多久没有输出」，那就**自己产出输出**：每 ~30s 打一行
+		# 进度（已运行多久），把看门狗喂住。
+		# ⚠️ 只报「已运行时长」，不伪造任何检查结论 —— 这些行不会被当成
+		#    通过/失败来读，纯属「我还在跑」的证据。
+		_rp_ticks=$((_rp_ticks + 1))
+		if [ $((_rp_ticks % 15)) = 0 ]; then
+			printf '[gvt-hook] …仍在检查 %s（已 %ss，工具静默属正常）\n' "$_rp_name" "$((_rp_ticks * 2))"
 		fi
 		sleep 2
 	done
@@ -436,7 +456,7 @@ run_module() {
 			hook -m "$_id"
 	) >"$_log" 2>&1 &
 	_rc=0
-	replay_until_done "$_log" "$!" || _rc=$?
+	replay_until_done "$_log" "$!" "$_id" || _rc=$?
 	if [ "$_rc" != "0" ]; then
 		log "❌ 原始输出已留存：$_log"
 		# gvt 对**部分**检查项只在 CI 里打一行「完整 <工具> 输出：<路径>」，
@@ -553,7 +573,7 @@ prepare_frontend_deps() {
 			sh -c "$_apk_mirror_cmd; $_npm_ci"
 	) >"$_npm_log" 2>&1 &
 	_npm_rc=0
-	replay_until_done "$_npm_log" "$!" || _npm_rc=$?
+	replay_until_done "$_npm_log" "$!" "前端依赖安装" || _npm_rc=$?
 	[ "$_npm_rc" = "0" ] || die "前端依赖安装失败（$_dir，npm ci，原始输出：$_npm_log）
        · 依赖装不上时前端检查必然红，且报错长得像代码问题（UNRESOLVED_IMPORT /
          ERR_MODULE_NOT_FOUND）—— 先看上面的 npm 输出，别去改 vite.config；
