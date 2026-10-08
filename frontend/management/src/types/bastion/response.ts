@@ -1,5 +1,5 @@
 /** 认证方式 */
-import type { ListResult } from "../common";
+import type { ListResult } from "@/types/common";
 
 export type BastionAuthType = "password" | "key";
 

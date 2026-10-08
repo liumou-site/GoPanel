@@ -1,5 +1,5 @@
 /** store 已安装应用相关下行类型（自 response.ts 拆分，response.ts 再导出保持导入路径不变）。 */
-import type { ListResult } from "../common";
+import type { ListResult } from "@/types/common";
 
 /** 已发布宿主端口（含访问类型） */
 export interface StoreInstalledPort {

@@ -1,4 +1,4 @@
-import type { ListResult } from "../../common";
+import type { ListResult } from "@/types/common";
 
 export interface UpstreamItem {
   /** 下行数据：上游组ID */
