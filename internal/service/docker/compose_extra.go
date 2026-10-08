@@ -124,6 +124,7 @@ func (s *Service) ComposeEnv(project string) (*ComposeEnvView, error) {
 	}
 	envPath := envfile.ManualEnvPath(dir)
 	out := &ComposeEnvView{Name: project, Dir: dir, EnvPath: envPath, Example: envfile.ExampleFileName}
+	// #nosec G304 -- 路径为编排项目目录内的 .env 文件（envPath 由 compose 目录派生）
 	data, err := os.ReadFile(envPath)
 	if err != nil {
 		if os.IsNotExist(err) {

@@ -60,6 +60,7 @@ func (s *Service) addToZip(zw *zip.Writer, abs, entryName string) error {
 	if err != nil {
 		return err
 	}
+	// #nosec G304 -- 路径已经过 Resolve 白名单校验
 	f, err := os.Open(abs)
 	if err != nil {
 		return err

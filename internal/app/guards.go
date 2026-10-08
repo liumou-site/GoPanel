@@ -1,21 +1,26 @@
 // guards.go 启动期注入「仅配置文件可改」的访问管控。
 //
-// 宿主机终端 IP 白名单（[terminal] allow_ips）与文件管理根目录边界
-// （[filemanager] root）刻意不走数据库 / 网页端：宿主机终端等价 root Shell，
-// 其准入名单与文件管理边界必须只能由宿主机 shell 修改 —— 面板自身被攻破
-// 时也无法放宽限制。白名单条目非法时返回错误（config.Validate 已前置校验，
-// 此处为服务层解析的兜底）。
+// 三组管控刻意不走数据库 / 网页端：宿主机终端 IP 白名单（[terminal] allow_ips）、
+// 文件管理根目录边界（[filemanager] root）与服务端路径围栏白名单（[pathguard] dirs）。
+// 宿主机终端等价 root Shell，其准入名单与可读写目录边界必须只能由宿主机 shell
+// 修改 —— 面板自身被攻破时也无法放宽限制。白名单条目非法时返回错误
+// （config.Validate 已前置校验，此处为服务层解析的兜底）。
 package app
 
 import (
+	"os"
 	"path/filepath"
 
+	"go.uber.org/zap"
+
 	"cnb.cool/liumou.site/GoPanel/internal/config"
+	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	"cnb.cool/liumou.site/GoPanel/internal/pkg/pathguard"
 	filesvc "cnb.cool/liumou.site/GoPanel/internal/service/file"
 	sshs "cnb.cool/liumou.site/GoPanel/internal/service/ssh"
 )
 
-// applyAccessGuards 注入终端白名单与文件管理边界（config.Load 之后调用一次）。
+// applyAccessGuards 注入终端白名单、文件管理边界与路径围栏（config.Load 之后调用一次）。
 func applyAccessGuards(cfg *config.Config) error {
 	configFile := cfg.ConfigFile
 	if configFile == `` {
@@ -38,5 +43,54 @@ func applyAccessGuards(cfg *config.Config) error {
 	// 中间件配置目录），应用市场「跳转文件管理」始终可达，无需显式配置
 	filesvc.SetExtraRoots(filepath.Join(`data`, `store`))
 	filesvc.ProtectFile(protected)
+	applyPathGuard(cfg.PathGuard)
 	return nil
 }
+
+// applyPathGuard 注入服务端路径围栏：默认固定目录 + 配置追加目录。
+//
+// 默认目录全部相对「面板工作目录（可执行文件所在目录）」推导，因此对安装
+// 位置不敏感；系统配置目录（/etc、/proc 等）与面板数据目录一并登记，
+// 覆盖面板读取中间件配置、进程信息、自身资源的全部场景。
+func applyPathGuard(pg config.PathGuard) {
+	work := workDir()
+	entries := map[string]string{
+		pathguard.DirWork:   work,
+		pathguard.DirConfig: filepath.Join(work, `config`),
+		pathguard.DirData:   filepath.Join(work, `data`),
+		pathguard.DirLog:    logger.Dir(),
+		pathguard.DirSSL:    filepath.Join(work, `data`, `ssl`),
+		pathguard.DirSSH:    filepath.Join(work, `data`, `ssh`),
+		pathguard.DirVar:    filepath.Join(work, `data`, `var`),
+		pathguard.DirEtc:    `/etc`,
+		pathguard.DirProc:   `/proc`,
+		pathguard.DirSys:    `/sys`,
+		pathguard.DirRun:    `/run`,
+		pathguard.DirTmp:    tmpDir(),
+	}
+	for _, dir := range pg.Dirs {
+		entries[`custom:`+dir] = dir
+	}
+	pathguard.Configure(entries)
+	if len(pg.Dirs) > 0 {
+		logger.DBInit(`路径围栏追加白名单已生效`, zap.Strings(`dirs`, pg.Dirs))
+	}
+}
+
+// workDir 面板工作目录（安装目录）：可执行文件所在目录。
+// 可执行文件位置不可得时退回当前工作目录，保证围栏始终有确定的基准。
+func workDir() string {
+	if exe, err := os.Executable(); err == nil {
+		if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+			return filepath.Dir(resolved)
+		}
+		return filepath.Dir(exe)
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return wd
+	}
+	return `.`
+}
+
+// tmpDir 临时目录（os.TempDir 已含 TMPDIR 等环境变量语义）。
+func tmpDir() string { return os.TempDir() }

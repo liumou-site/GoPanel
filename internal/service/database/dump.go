@@ -55,6 +55,7 @@ func gzipCommandOutput(name string, args, env []string) ([]byte, error) {
 // gunzipCommandInput 解压 gzip 文件并把内容喂给命令 stdin（用于恢复）。
 // env 追加到当前进程环境（用于传递密码等敏感值）。
 func gunzipCommandInput(file, name string, args, env []string) error {
+	// #nosec G304 -- 路径为面板数据库备份目录内的转储文件
 	raw, err := os.Open(file)
 	if err != nil {
 		return err

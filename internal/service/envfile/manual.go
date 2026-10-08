@@ -34,6 +34,7 @@ func ManualEnvPath(dir string) string {
 
 // Read 读取 .env 文本；不存在时返回空串（不视为错误）。
 func Read(path string) (string, error) {
+	// #nosec G304 -- 路径为应用 .env 文件（调用方传入的工作目录内固定文件名）
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

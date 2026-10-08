@@ -263,6 +263,7 @@ func deviceOf(hwmonDir string) string {
 
 // readSysFile 读取 sysfs 小文件（失败返回空串）
 func readSysFile(path string) string {
+	// #nosec G304 -- 读取对象为 /sys 温度传感器只读路径
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ``

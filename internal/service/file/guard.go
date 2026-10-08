@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"cnb.cool/liumou.site/GoPanel/internal/pkg/pathguard"
 )
 
 // protectedConfig 受保护的面板配置文件（启动时经 ProtectFile 注入一次）。
@@ -117,65 +119,39 @@ func isProtectedInside(abs string) bool {
 }
 
 // lexicallyWithin 词法前缀检查：abs 是否落在 root 之内（含等于 root）。
-// 不解析符号链接，供多白名单目录的快速归属判断。
+// 不解析符号链接，供多白名单目录的快速归属判断；越界判定统一收口在 pathguard。
 func lexicallyWithin(root, abs string) bool {
-	base := filepath.Clean(root)
-	target := filepath.Clean(abs)
-	if samePath(target, base) {
-		return true
+	if !filepath.IsAbs(abs) {
+		return false
 	}
-	prefix := base + string(filepath.Separator)
-	if base == string(filepath.Separator) {
-		prefix = string(filepath.Separator)
+	sub, err := filepath.Rel(filepath.Clean(root), filepath.Clean(abs))
+	if err != nil {
+		return false
 	}
-	return strings.HasPrefix(target, prefix)
+	return sub != `..` && !strings.HasPrefix(sub, `..`+string(filepath.Separator))
 }
 
 // withinRoot 符号链接边界二次校验：目标真实路径必须仍落在根目录内。
-// root 与目标分别解析符号链接后比较前缀，两侧口径一致。
+// abs 已是绝对路径，故向 pathguard 传相对形态（避免二次拼接白名单根）。
 func withinRoot(root, abs string) (string, error) {
-	rootResolved, err := filepath.EvalSymlinks(root)
-	if err != nil || rootResolved == `` {
-		rootResolved = root
+	if _, err := pathguard.ResolveExisting(root, relTo(root, abs)); err != nil {
+		return ``, err
 	}
-	resolved, err := evalExisting(abs)
-	if err != nil || resolved == `` {
-		// 目标链路无法解析（断链 / 卷异常）时按词法结果放行，SafeJoin 已兜底
-		return abs, nil
+	return abs, nil
+}
+
+// relTo 把绝对路径换算为相对 root 的形态（root 之外时原样返回，交由围栏拒绝）。
+func relTo(root, abs string) string {
+	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(abs))
+	if err != nil {
+		return abs
 	}
-	if samePath(resolved, rootResolved) {
-		return abs, nil
-	}
-	prefix := rootResolved + string(filepath.Separator)
-	if rootResolved == string(filepath.Separator) {
-		prefix = string(filepath.Separator)
-	}
-	if strings.HasPrefix(resolved, prefix) {
-		return abs, nil
-	}
-	return ``, fmt.Errorf(`非法路径: 不允许访问根目录之外`)
+	return filepath.ToSlash(rel)
 }
 
 // evalExisting 解析路径中「已存在部分」的真实路径（不存在的尾段原样拼接）。
-// 用于目标尚不存在（新建 / 上传）时穿透其父目录链上的符号链接。
 func evalExisting(abs string) (string, error) {
-	path := abs
-	suffix := ``
-	for {
-		resolved, err := filepath.EvalSymlinks(path)
-		if err == nil {
-			if suffix == `` {
-				return resolved, nil
-			}
-			return filepath.Join(resolved, suffix), nil
-		}
-		parent := filepath.Dir(path)
-		if parent == path {
-			return ``, err
-		}
-		suffix = filepath.Join(filepath.Base(path), suffix)
-		path = parent
-	}
+	return pathguard.ResolveReal(abs)
 }
 
 // samePath 规范化后比较两个路径是否相同（大小写敏感，面向 Linux 生产环境）。

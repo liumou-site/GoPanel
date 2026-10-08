@@ -170,6 +170,7 @@ func LookPath(name string) string {
 // Windows 不通过权限位表达可执行性（.exe/.bat 等由扩展名决定），直接放行普通文件；
 // 其他平台要求具备执行权限位。
 func executableFile(path string) bool {
+	// #nosec G703 -- 路径来自本包内固定候选目录清单（PATH/常见安装位置）
 	info, err := os.Stat(path)
 	if err != nil || info.IsDir() {
 		return false

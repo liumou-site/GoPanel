@@ -89,6 +89,7 @@ func (k *keysFile) Save(uid, gid int) error {
 		_ = os.Chown(dir, uid, gid)
 	}
 	tmp := k.Path + `.gopanel.tmp`
+	// #nosec G304 -- 临时文件名派生自已校验的密钥路径（仅追加固定后缀）
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, keyFileMode)
 	if err != nil {
 		return fmt.Errorf(`%w: %v`, ErrPermission, err)

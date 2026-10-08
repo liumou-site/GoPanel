@@ -13,6 +13,7 @@ import (
 
 // readLines 读取 crontab 文件为行数组
 func readLines(path string) []string {
+	// #nosec G304 -- 路径为定时任务日志 / spool 文件（面板数据目录内）
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil
@@ -23,6 +24,7 @@ func readLines(path string) []string {
 // appendCrontab 追加内容并修正权限属主
 func appendCrontab(path, content string) error {
 	previous := ``
+	// #nosec G304 -- 路径为定时任务日志 / spool 文件（面板数据目录内）
 	if data, err := os.ReadFile(path); err == nil {
 		previous = string(data)
 	}
@@ -41,6 +43,7 @@ func writeCrontab(path string, lines []string) error {
 		content += "\n"
 	}
 	tmp := path + `.gopanel-tmp`
+	// #nosec G703 -- 临时名派生自面板数据目录路径（仅追加固定后缀）
 	if err := os.WriteFile(tmp, []byte(content), spoolFileMode); err != nil {
 		return fmt.Errorf(`写入 %s 失败: %w`, path, err)
 	}

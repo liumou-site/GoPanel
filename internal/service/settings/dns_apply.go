@@ -81,6 +81,7 @@ func revertResolvConf(path string) error {
 
 // readResolvConf 读取文件行；文件不存在时返回 exists=false。
 func readResolvConf(path string) ([]string, bool, error) {
+	// #nosec G304 -- 路径为系统 DNS 配置固定路径（/etc/resolv.conf）
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

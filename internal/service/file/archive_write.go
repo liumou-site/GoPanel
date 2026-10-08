@@ -16,6 +16,7 @@ import (
 
 // writeArchive 按格式写出归档文件。
 func writeArchive(format, archiveAbs string, sources []archiveSource) error {
+	// #nosec G304 -- 归档路径已经过 Resolve 白名单校验
 	out, err := os.OpenFile(archiveAbs, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -73,6 +74,7 @@ func addZipEntry(zw *zip.Writer, abs, entryName string) error {
 	if err != nil {
 		return err
 	}
+	// #nosec G304 -- 源路径已经过 Resolve 白名单校验
 	f, err := os.Open(abs)
 	if err != nil {
 		return err
@@ -169,6 +171,7 @@ func addTarEntry(tw *tar.Writer, abs, entryName string) error {
 		header.Linkname = link
 		return tw.WriteHeader(header)
 	}
+	// #nosec G304 -- 源路径已经过 Resolve 白名单校验
 	f, err := os.Open(abs)
 	if err != nil {
 		return err

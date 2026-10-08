@@ -70,6 +70,8 @@ type Config struct {
 	Terminal Terminal `mapstructure:"terminal"`
 	// FileManager 文件管理器边界配置（[filemanager] 段；仅能经 shell 修改）
 	FileManager FileManager `mapstructure:"filemanager"`
+	// PathGuard 服务端受控目录白名单追加项（[pathguard] 段；仅能经 shell 修改）
+	PathGuard PathGuard `mapstructure:"pathguard"`
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
@@ -115,6 +117,19 @@ type FileManager struct {
 	// 无中间件时回退 GoPanel 配置目录；需要面向整个文件系统时显式配置为 "/"。
 	// 环境变量 GOPANEL_FILE_MANAGER_ROOT 优先。
 	Root string `mapstructure:"root"`
+}
+
+// PathGuard 服务端路径围栏的追加白名单（config.toml [pathguard] 段）。
+//
+// 服务端（非文件管理器）读取文件时一律走受控目录白名单：面板配置目录、
+// 数据目录、托管中间件配置目录、系统配置目录等默认固定目录由启动时注入
+// （见 internal/pkg/pathguard），此处只用于**追加**自定义目录 ——
+// 例如把站点根目录放到 /srv/www，又需要面板侧读改。
+// 与 [filemanager]/[terminal] 同口径：只能登录宿主机 shell 改，网页端无入口。
+// 环境变量 GOPANEL_PATHGUARD_DIRS（逗号分隔，追加在配置文件之前）。
+type PathGuard struct {
+	// Dirs 追加白名单目录（TOML 数组，须为绝对路径；相对路径会被忽略并告警）
+	Dirs []string `mapstructure:"dirs"`
 }
 
 // Sys 系统配置

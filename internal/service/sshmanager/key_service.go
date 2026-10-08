@@ -65,6 +65,7 @@ func validUserName(name string) bool {
 // lookupHostUser 从目标环境的 /etc/passwd 读取用户信息
 func (s *Service) lookupHostUser(name string) (home string, uid, gid int, ok bool) {
 	path := s.resolve(`/etc/passwd`)
+	// #nosec G304 -- 路径为固定的 /etc/passwd（经服务内 resolve 解析）
 	f, err := os.Open(path)
 	if err != nil {
 		return ``, -1, -1, false

@@ -34,6 +34,7 @@ func Load(path string) (*Config, error) {
 	v.SetConfigFile(path)
 
 	cfg := &Config{ConfigFile: path}
+	// #nosec G304 -- 路径为启动参数 / 环境变量指定的配置文件路径
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil:

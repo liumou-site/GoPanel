@@ -83,6 +83,7 @@ func writeZipEntry(file *zip.File, dest string) error {
 		return err
 	}
 	defer func() { _ = rc.Close() }()
+	// #nosec G304 -- 目标路径已经过 Resolve 白名单校验，且在 destRoot 之内
 	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, file.Mode().Perm()|0o600)
 	if err != nil {
 		return err
@@ -98,6 +99,7 @@ func writeZipEntry(file *zip.File, dest string) error {
 
 // readTarArchive 解压 tar 归档（可带 gzip / bzip2 / xz 外层压缩）。
 func readTarArchive(format, archiveAbs, targetAbs string) error {
+	// #nosec G304 -- 归档路径已经过 Resolve 白名单校验
 	f, err := os.Open(archiveAbs)
 	if err != nil {
 		return err
@@ -188,6 +190,7 @@ func writeTarEntry(tr *tar.Reader, dest string, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
 		return err
 	}
+	// #nosec G304 -- 解压目标已经过 safeExtractTarget 校验，未越出根目录
 	out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode.Perm()|0o600)
 	if err != nil {
 		return err

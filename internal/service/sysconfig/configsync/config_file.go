@@ -176,6 +176,7 @@ func (s *ConfigSyncService) readFileIn(kind string, dirs []string, path string) 
 	if info.Size() > configFileMaxBytes {
 		return nil, fmt.Errorf(`文件超过 %d MB，请使用文件管理器处理`, configFileMaxBytes>>20)
 	}
+	// #nosec G304 -- 路径已经过 safePathInDirs 白名单校验
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		return nil, fmt.Errorf(`读取 %s 失败: %w`, path, err)
@@ -224,10 +225,12 @@ func (s *ConfigSyncService) saveFileIn(p configsyncdata.ConfigFileSaveParams) (*
 	// 备份原文件（新文件无备份）
 	if _, err := os.Stat(abs); err == nil {
 		backup := abs + backupSuffix + fmt.Sprint(os.Getpid())
+		// #nosec G304 -- 路径已经过 safePathInDirs 白名单校验
 		data, rerr := os.ReadFile(abs)
 		if rerr != nil {
 			return nil, fmt.Errorf(`读取原文件失败: %w`, rerr)
 		}
+		// #nosec G703 -- 备份名派生自已校验路径（仅追加固定后缀与 pid）
 		if werr := os.WriteFile(backup, data, configFileMode); werr != nil {
 			return nil, fmt.Errorf(`写备份文件失败: %w`, werr)
 		}

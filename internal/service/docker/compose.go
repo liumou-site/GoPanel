@@ -238,5 +238,6 @@ func readFileLimit(path string, max int64) ([]byte, error) {
 	if info.Size() > max {
 		return nil, fmt.Errorf("文件过大: %d 字节", info.Size())
 	}
+	// #nosec G304 -- 路径为编排项目目录内的固定 compose 文件名
 	return os.ReadFile(path)
 }

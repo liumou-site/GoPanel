@@ -41,6 +41,7 @@ func daemonJSONPath() string {
 // GetDaemonConfig 读取宿主机 Docker 守护进程配置。
 func (s *Service) GetDaemonConfig() (*DaemonConfig, error) {
 	path := daemonJSONPath()
+	// #nosec G304 -- 路径为固定的 daemon.json 常量路径
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -92,6 +93,7 @@ func (s *Service) GetDaemonConfig() (*DaemonConfig, error) {
 func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	path := daemonJSONPath()
 	// 读现有配置
+	// #nosec G304 -- 路径为固定的 daemon.json 常量路径
 	raw, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf(`读取 daemon.json 失败: %w`, err)

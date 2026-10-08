@@ -23,10 +23,12 @@ const caddyBackupSuffix = `.bak-sitesync`
 // 返回迁移写入的片段数。
 func MigrateCaddyEmbedded(target *Target, newMain string, fragments map[string]string) (int, error) {
 	mainFile := filepath.Join(target.ConfDir, CaddyMainName)
+	// #nosec G304 -- 路径为托管 Caddy 配置目录内的固定主配置名
 	backup, err := os.ReadFile(mainFile)
 	if err != nil {
 		return 0, fmt.Errorf(`读取主 Caddyfile 失败: %w`, err)
 	}
+	// #nosec G703 -- 路径为托管 Caddy 配置目录内的固定主配置名
 	restore := func() {
 		_ = os.WriteFile(mainFile, backup, 0o600)
 		for name := range fragments {
@@ -58,6 +60,7 @@ func MigrateCaddyEmbedded(target *Target, newMain string, fragments map[string]s
 	if err := reloadTarget(target); err != nil {
 		return 0, err
 	}
+	// #nosec G703 -- 备份名派生自托管 Caddy 主配置路径（仅追加固定后缀）
 	// 全部成功后落备份（迁移前原文），供人工比对 / 回退
 	_ = os.WriteFile(mainFile+caddyBackupSuffix, backup, 0o600)
 	return len(fragments), nil

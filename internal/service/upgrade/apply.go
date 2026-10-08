@@ -120,6 +120,7 @@ func replaceBinary(target, newBinary string) error {
 
 // sha256File 计算文件 SHA256（日志与结果展示用，失败返回空串）
 func sha256File(path string) string {
+	// #nosec G304 -- 校验对象为安装目录内的升级包 / 可执行文件自身
 	file, err := os.Open(path)
 	if err != nil {
 		return ``

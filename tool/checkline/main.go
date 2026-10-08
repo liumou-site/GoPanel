@@ -123,6 +123,7 @@ var generatedRe = regexp.MustCompile(`Code generated .* DO NOT EDIT\.?`)
 
 // isGenerated 判定文件是否为工具生成的代码（只看文件头 30 行，够命中标准标记）。
 func isGenerated(path string) (bool, error) {
+	// #nosec G304 -- 开发期检查工具，路径来自命令行参数
 	f, err := os.Open(path)
 	if err != nil {
 		return false, err
@@ -140,6 +141,7 @@ func isGenerated(path string) (bool, error) {
 
 // countLines 返回文件的物理行数（含最后一行无换行的场景）。
 func countLines(path string) (int, error) {
+	// #nosec G304 -- 开发期检查工具，路径来自命令行参数
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0, err

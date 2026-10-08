@@ -75,6 +75,7 @@ func (s *ConfigSyncService) exportProxy(dir string, proxy *proxydata.ReverseProx
 		logger.Warn(`生成代理配置失败`, zap.Uint(`id`, proxy.Id), zap.Error(err))
 		return &exportResult{FileName: fileName, Status: `error`, Error: err.Error()}
 	}
+	// #nosec G304 -- 路径为导出目标文件（由本包拼接的固定文件名）
 	existing, err := os.ReadFile(path)
 	if err == nil {
 		if string(existing) == content {

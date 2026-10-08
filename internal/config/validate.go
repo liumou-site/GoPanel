@@ -7,6 +7,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"path/filepath"
 	"strings"
 )
 
@@ -28,7 +29,38 @@ func (c *Config) Validate() error {
 	if c.DB.DatabaseFile != "" && c.DB.Database == "" {
 		c.DB.Database = c.DB.DatabaseFile
 	}
-	return validateTerminalAllowIPs(c.Terminal.AllowIPs)
+	if err := validateTerminalAllowIPs(c.Terminal.AllowIPs); err != nil {
+		return err
+	}
+	return validatePathGuardDirs(&c.PathGuard)
+}
+
+// validatePathGuardDirs 校验路径围栏追加白名单：必须是绝对路径，且不允许
+// 等于文件系统根 —— 追加一项 "/" 等于把整个围栏作废，属于明显误配，直接拒绝
+// 启动（与终端白名单同口径 fail-fast）。
+func validatePathGuardDirs(pg *PathGuard) error {
+	dirs := make([]string, 0, len(pg.Dirs))
+	seen := make(map[string]bool, len(pg.Dirs))
+	for _, item := range pg.Dirs {
+		entry := strings.TrimSpace(item)
+		if entry == "" {
+			return fmt.Errorf("pathguard.dirs 存在空条目，请删除多余逗号或补全目录")
+		}
+		if !filepath.IsAbs(entry) {
+			return fmt.Errorf("pathguard.dirs 条目 %q 不是绝对路径", item)
+		}
+		clean := filepath.Clean(entry)
+		if clean == string(filepath.Separator) {
+			return fmt.Errorf("pathguard.dirs 不允许配置为 %q（等于放开整个文件系统）", clean)
+		}
+		if seen[clean] {
+			continue
+		}
+		seen[clean] = true
+		dirs = append(dirs, clean)
+	}
+	pg.Dirs = dirs
+	return nil
 }
 
 // validateTerminalAllowIPs 校验宿主机终端白名单条目（单 IP 或 CIDR 网段）。

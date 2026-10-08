@@ -137,6 +137,7 @@ func (b *BackupService) recoverRedis(item *database.Database, file string) error
 	if item.From != database.FromLocal {
 		return fmt.Errorf(`远程 Redis 恢复暂不支持，请在本机容器实例上操作`)
 	}
+	// #nosec G304 -- 路径为面板数据库备份目录内的备份文件
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return err
@@ -231,6 +232,7 @@ func (g *gzipFile) Close() error {
 
 // openGzipFile 打开 gzip 备份文件并返回解压流（调用方负责 Close）。
 func openGzipFile(file string) (*gzipFile, error) {
+	// #nosec G304 -- 路径为面板数据库备份目录内的 gzip 备份文件
 	raw, err := os.Open(file)
 	if err != nil {
 		return nil, err

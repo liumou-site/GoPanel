@@ -68,6 +68,7 @@ func resolveLogDir() string {
 	}
 	candidates = append(candidates, defaultLogDir)
 	for _, dir := range candidates {
+		// #nosec G703 -- 路径来自固定候选目录清单（配置项 / /var/log/gopanel / data/logs）
 		if err := os.MkdirAll(dir, 0o750); err == nil {
 			return dir
 		}

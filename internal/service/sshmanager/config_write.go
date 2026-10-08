@@ -83,6 +83,7 @@ func (c *sshdConfig) render() string {
 // save 原子写回：先写临时文件再 rename，避免写入中断导致 sshd 配置损坏
 func (c *sshdConfig) save() error {
 	tmp := c.Path + `.gopanel.tmp`
+	// #nosec G304 -- 临时文件名派生自已校验的 sshd 配置路径（仅追加固定后缀）
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, c.Mode)
 	if err != nil {
 		return fmt.Errorf(`%w: %v`, ErrPermission, err)
@@ -110,11 +111,13 @@ func (c *sshdConfig) save() error {
 
 // backup 备份当前配置
 func (c *sshdConfig) backup() (string, error) {
+	// #nosec G304 -- 路径为受控 sshd 配置路径（服务内解析，非请求参数）
 	data, err := os.ReadFile(c.Path)
 	if err != nil {
 		return ``, err
 	}
 	target := c.Path + `.gopanel.bak`
+	// #nosec G703 -- 备份名派生自已校验的 sshd 配置路径（仅追加固定后缀）
 	if err := os.WriteFile(target, data, c.Mode); err != nil {
 		return ``, err
 	}

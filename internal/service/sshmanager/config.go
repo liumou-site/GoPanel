@@ -31,6 +31,7 @@ type directive struct {
 
 // loadSSHDConfig 读取并解析 sshd_config
 func loadSSHDConfig(path string) (*sshdConfig, error) {
+	// #nosec G304 -- 路径为受控 sshd 配置路径（服务内解析，非请求参数）
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

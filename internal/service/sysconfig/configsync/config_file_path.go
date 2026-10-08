@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"cnb.cool/liumou.site/GoPanel/internal/pkg/pathguard"
 	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
 	servicemgr "cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
 )
@@ -22,7 +23,8 @@ func safeConfigPath(kind, target string) (string, error) {
 }
 
 // safePathInDirs 校验目标路径必须落在目录白名单之一内，返回清洗后的绝对路径。
-// 防护：相对路径归一、目录逃逸拒绝、已存在文件的符号链接真实路径复核。
+// 防护（词法逃逸 + 符号链接逃逸）统一收口在 pathguard，本函数只负责
+// 「绝对形态归一 + 逐个白名单目录试解」这两件业务相关的事。
 func safePathInDirs(dirs []string, target string) (string, error) {
 	cleaned := filepath.Clean(strings.TrimSpace(target))
 	if cleaned == `` || cleaned == `.` {
@@ -32,36 +34,20 @@ func safePathInDirs(dirs []string, target string) (string, error) {
 		if filepath.Clean(dir) == `.` || !filepath.IsAbs(dir) {
 			return ``, fmt.Errorf(`%w: 配置目录 %q 不是绝对路径`, ErrInvalidPath, dir)
 		}
-		// 相对路径按首个白名单目录解析
+		// 相对路径按首个白名单目录解释；绝对路径须仍在白名单目录内
+		sub := cleaned
 		if !filepath.IsAbs(cleaned) {
-			cleaned = filepath.Join(dir, cleaned)
+			sub = cleaned
+		} else if rel, relErr := filepath.Rel(dir, cleaned); relErr == nil {
+			sub = rel
+		} else {
+			continue
 		}
-		// 逻辑路径校验：不允许 .. 逃逸出配置目录
-		rel, relErr := filepath.Rel(dir, cleaned)
-		if relErr == nil && rel != `..` && !strings.HasPrefix(rel, `..`+string(filepath.Separator)) {
-			// 物理路径校验：目录或文件本身是符号链接时，按真实路径复核
-			base := evalIfExist(dir)
-			resolved := evalIfExist(cleaned)
-			relResolved, relResolvedErr := filepath.Rel(base, resolved)
-			if relResolvedErr == nil && relResolved != `..` && !strings.HasPrefix(relResolved, `..`+string(filepath.Separator)) {
-				return cleaned, nil
-			}
+		if abs, err := pathguard.ResolveParent(dir, sub); err == nil {
+			return abs, nil
 		}
 	}
 	return ``, fmt.Errorf(`%w: %s 不在配置目录白名单内`, ErrInvalidPath, target)
-}
-
-// evalIfExist 对存在的路径做符号链接解析（不存在时原样返回）
-func evalIfExist(path string) string {
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		return resolved
-	}
-	// 目标文件尚不存在时解析其父目录（新建文件场景）
-	parent := filepath.Dir(path)
-	if resolved, err := filepath.EvalSymlinks(parent); err == nil {
-		return filepath.Join(resolved, filepath.Base(path))
-	}
-	return path
 }
 
 // atomicWriteFile 原子写文件（临时文件 + rename）

@@ -217,6 +217,7 @@ func writeSiteFiles(target *Target, files []configsync.SiteFile) error {
 
 // readIfExists 读取文件旧内容（不存在返回 hadOld=false）。
 func readIfExists(path string) (data []byte, hadOld bool) {
+	// #nosec G304 -- 路径为站点配置目录内由本包渲染（reload 前回滚）的目标文件
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, false

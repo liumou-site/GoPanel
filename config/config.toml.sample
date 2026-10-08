@@ -73,6 +73,15 @@ allow_ips = []
 # root = "/etc/caddy"
 root = ""
 
+# ---------- 服务端路径围栏 ----------
+[pathguard]
+# 服务端受控目录白名单的**追加项**：面板读改文件时一律走白名单 ——
+# 面板配置目录、数据目录、托管中间件配置目录、/etc、/proc、/sys 等默认固定目录
+# 无需配置；此段只用于追加自定义目录（如站点根目录放在 /srv/www 又需要面板读改）。
+# 条目须为绝对路径；配置 "/" 等于放开整个文件系统，会被拒绝启动。
+# 等价环境变量 GOPANEL_PATHGUARD_DIRS（逗号分隔，追加在配置文件之前）。
+# dirs = ["/srv/www", "/opt/apps"]
+
 # ---------- 系统 ----------
 [sys]
 env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_ENV / GOPANEL_SYS_ENV）

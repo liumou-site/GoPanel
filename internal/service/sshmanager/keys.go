@@ -39,6 +39,7 @@ func loadKeysFile(home string) (*keysFile, error) {
 	}
 	path := filepath.Join(home, sshDirName, `authorized_keys`)
 	kf := &keysFile{Path: path, EOL: "\n", Mode: keyFileMode}
+	// #nosec G304 -- 路径为按键名派生的 SSH 密钥文件（目录受控）
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil:

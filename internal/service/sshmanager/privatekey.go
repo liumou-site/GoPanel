@@ -56,6 +56,7 @@ func (s *Service) statPrivateKey(home, name string) (*sshdata.PrivateKey, error)
 	if err != nil {
 		return nil, err
 	}
+	// #nosec G304 -- 路径为按键名派生的 SSH 私钥文件（目录受控）
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		return nil, err
@@ -96,6 +97,7 @@ func pubKeyComment(pubText string) string {
 
 // readPubText 读取同名 .pub 公钥内容（不存在或读取失败返回空）
 func (s *Service) readPubText(home, name string) string {
+	// #nosec G304 -- 路径为按键名派生的 SSH 公钥文件（目录受控）
 	data, err := os.ReadFile(filepath.Join(s.sshDirOf(home), name+`.pub`))
 	if err != nil {
 		return ``
@@ -145,6 +147,7 @@ func (s *Service) GetPrivateKey(userName, name string) (*sshdata.PrivateKey, str
 	if item == nil {
 		return nil, ``, ``, fmt.Errorf(`%w: %s 不是私钥文件`, ErrInvalidInput, name)
 	}
+	// #nosec G304 -- 路径为按键名派生的 SSH 私钥文件（目录受控）
 	privData, err := os.ReadFile(filepath.Join(s.sshDirOf(home), name))
 	if err != nil {
 		return nil, ``, ``, err
@@ -164,6 +167,7 @@ func (s *Service) DeletePrivateKey(userName, name string) error {
 		return fmt.Errorf(`%w: 非法的私钥名称 %q`, ErrInvalidInput, name)
 	}
 	abs := filepath.Join(s.sshDirOf(home), name)
+	// #nosec G304 -- 路径为按键名派生的 SSH 私钥文件（目录受控）
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		if os.IsNotExist(err) {

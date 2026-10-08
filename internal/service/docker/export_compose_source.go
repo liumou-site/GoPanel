@@ -49,6 +49,7 @@ func readComposeSourceFile(path string, warnings *[]string) ([]byte, bool) {
 			`编排文件 %s 超过 %d MiB，已改为逐容器反推导出`, path, maxComposeFileBytes>>20))
 		return nil, false
 	}
+	// #nosec G304 -- 路径为编排项目目录内导出出的 compose 文件
 	data, err := os.ReadFile(path)
 	if err != nil {
 		logger.Error(`读取编排文件失败`, zap.String(`file`, path), zap.Error(err))
