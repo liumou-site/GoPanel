@@ -1,0 +1,94 @@
+# ============================================================
+#  PR 拦截（pull_request）—— 与 push 线同口径的 gvt 规范检查
+#
+#  ── 诉求（ISSUE #75）────────────────────────────────────────
+#    用户原话：「目前 gvt 钩子仅在 push 拦截，还需要在 PR 增加拦截」。
+#    push 线（master push）在 2026-10-05 ISSUE #14 起有了独立的规范检查
+#    流水线（gvt-backend / gvt-frontend，2026-10-07 ISSUE #59 三轮拆成两条
+#    并列流水线）—— 但 PR 线在 2026-09-22（ISSUE #195）被整条停用，
+#    于是**问题只能在合并之后才被 push 线发现**：合并请求页面全绿、
+#    master 上却判红。本条即把拦截点前移到 PR。
+#
+#  ── 口径：复用检查脚本，不新增第二套门禁 ────────────────────
+#    检查实现仍是 scripts/cnb/gvt-hook-check.sh（单模块单进程，
+#    `docker run <gvt 官方检查镜像> hook -m <模块>`），
+#    检查项 / 阈值 / 顺序全部由 gvt 读 .gvt/hook/ 决定 ——
+#    PR 线与 push 线**同源**，不存在「PR 查一套、push 查另一套」的漂移。
+#    与 push 线唯一的差别是**落点**：
+#      · push 线 → 根组织 ARM64 自托管节点（自备 docker）；
+#      · PR 线   → **平台构建机**（job 级 `services: [docker]` 注入 dind）。
+#        PR 分支的外部贡献者碰不到自托管节点，也不该让 PR 占自有节点的资源。
+#
+#  ── 两条流水线，不是一个 stage 的两个 job ───────────────────
+#    与 push 线完全同构（ISSUE #59 三轮的教训，别再退回）：
+#    前后端各是**一条独立流水线**（pull_request 数组两项）——
+#    各有工作区 / 状态 / 耗时 / 生命周期。同 stage 的两个 job 只是「同时起跑」，
+#    stage 一出结论（任一 job 失败）其余 job 一起陪葬，现场已证伪。
+#    例子：只改前端时 PR 页面上只有 gvt-frontend 一条流水线启动
+#    （后端那条被 ifModify 整条拦下，不 clone、不占构建机）。
+#
+#  ── 为什么两条都是 run-all 姿态 ─────────────────────────────
+#    `.gvt-hook-*-pr-cnb` **不带** `ifModify`：`gvt hook -m <模块>` 的语义是
+#    「对该模块**全量**检查」（不依赖 git 状态，见检查脚本头部），
+#    裁剪输入只会得到「本来就该发现的旧问题没被发现」的假绿。
+#    push 线的 ifModify（.paths-gvt-*）是**过滤精度**优化（少跑一条流水线），
+#    不是口径；PR 是要出拦截结论的地方，宁可多跑一条，不放过。
+#
+#  ── 独立文件（而不是继续用 .cnb/checks.yml）─────────────────
+#    .cnb/checks.yml 的服务对象是 **release 线**（tag_push 发版前的工程门禁，
+#    见该文件头部），PR 线的停用说明也写在 .cnb/pr.yml 头部。
+#    这里另起一个文件，PR 线**只**引用本文件，pr 线增删不影响发版门禁。
+#
+#  ── 触发面与开销 ────────────────────────────────────────────
+#    `.cnb.yml` 的 pull_request 段引用本文件的片段。按平台文档《配置文件》，
+#    pull_request 支持**分支过滤**：下面的 `pull_request: branches: [master]`
+#    限定「以 master 为目标分支的 PR 才触发」—— 与 dev 线只跑 master push 对称。
+#    PR 线跑在平台构建机（云原生构建 CPU，按「节点规格 × 时长」计核时），
+#    所以能省则省：分支过滤 + 前后端各一条（互不等待，墙钟 ≈ 最慢那条）。
+# ============================================================
+
+# ── 后端规范检查（PR 线，平台构建机）─────────────────────────
+.pr-gvt-backend-cnb: &pr-gvt-backend-cnb
+  name: pr-gvt-backend
+  # 平台构建机：`services: [docker]` 注入 dind，检查镜像由它跑。
+  # ⚠️ 这一行只在本线合法 —— 自托管节点（dev 线）声明它会让平台 Prepare
+  #    以 `-v <workspace>/:undefined` 失败（返回码 125，ISSUE #144/#145）。
+  #    仓库的 PR 安全门禁（scripts/cnb/check-pr-branch-safeguards.sh 第 5 步）
+  #    也按这个口径断言：平台线上必须有它，自托管线上必须没有。
+  services:
+    - docker
+  env: !reference [.env-cn, pr]
+  stages:
+    # 构建环境自检（纯诊断、恒 exit 0）—— 与 push 线同款，排障时一眼可见节点事实
+    - name: prepare-diag
+      script: |
+        set -e
+        bash scripts/cnb/prepare-diag.sh
+    # GVT_CHECK_MODULES 指定**一个**模块 —— 一条流水线 = 一个模块 = 一格状态
+    - name: 后端规范检查
+      script: |
+        set -e
+        # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
+        . scripts/cnb/mirror-env.sh
+        export GVT_CHECK_MODULES=backend
+        bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend，PR 拦截）" bash scripts/cnb/gvt-hook-check.sh
+
+# ── 前端规范检查（PR 线，平台构建机）─────────────────────────
+#  ⚠️ 前端那条自己装 npm 依赖（npm ci，在 gvt-hook-check.sh 的
+#     prepare_frontend_deps 里）—— 与后端流水线互不等待，这也是拆两条的收益之一。
+.pr-gvt-frontend-cnb: &pr-gvt-frontend-cnb
+  name: pr-gvt-frontend
+  services:
+    - docker
+  env: !reference [.env-cn, pr]
+  stages:
+    - name: prepare-diag
+      script: |
+        set -e
+        bash scripts/cnb/prepare-diag.sh
+    - name: 前端规范检查
+      script: |
+        set -e
+        . scripts/cnb/mirror-env.sh
+        export GVT_CHECK_MODULES=frontend/management
+        bash scripts/cnb/stage-time.sh "gvt 规范检查（前端 frontend/management，PR 拦截）" bash scripts/cnb/gvt-hook-check.sh

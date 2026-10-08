@@ -386,12 +386,17 @@ if [ -f "$GVT_CHECK" ]; then
 	#    做法：抽出 run_module 定义，换上假引擎（echo）与假 log，喂一个探针参数，
 	#    实跑一遍，断言探针参数确实出现在实参里（缺失 = 被 `set --` 吃掉 = 判红）。
 	if _gvt_body="$(sed -n '/^run_module()/,/^}/p' "$GVT_CHECK")" && [ -n "$_gvt_body" ]; then
+		#  run_module 依赖 replay_until_done（输出回放，ISSUE #76）——
+		#  只抽 run_module 会让探针跑不起来（replay_until_done: not found）。
+		_replay_body="$(sed -n '/^replay_until_done()/,/^}/p' "$GVT_CHECK")"
 		_gvt_probe_file="$(mktemp)"
 		{
 			printf '%s\n' \
 				'GATE_ENGINE_SET="/usr/bin/echo"' \
 				'log() { :; }' \
-				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-probe'
+				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-probe' \
+				'mkdir -p "$GVT_CHECK_CACHE_DIR"'
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_gvt_body"
 			printf '%s\n' 'run_module backend PROBE_IMAGE_9377'
 		} >"$_gvt_probe_file"
@@ -483,6 +488,7 @@ if [ -f "$GVT_CHECK" ]; then
 				'FRONTEND_DIR=frontend/management' \
 				'IMG=SEQ_IMAGE_7301' \
 				'prepare_frontend_deps() { :; }'
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' "$_exec_body"
@@ -491,7 +497,7 @@ if [ -f "$GVT_CHECK" ]; then
 		rm -f "$_seq_file"
 		rm -rf "$_seq_dir"
 		if printf '%s' "$_seq_out" | grep -q 'pull SEQ_IMAGE_7301' &&
-			printf '%s' "$_seq_out" | grep -q 'run --rm --pull=always' &&
+			printf '%s' "$_seq_out" | grep -q 'run --rm -t --pull=always' &&
 			printf '%s' "$_seq_out" | grep -q 'hook -m frontend/management'; then
 			ok "gvt-hook-check.sh 单模块执行链先 pull 再 run --pull=always hook -m（ISSUE #51 落在调用链上）"
 		else
@@ -499,7 +505,7 @@ if [ -f "$GVT_CHECK" ]; then
 		fi
 		#  顺序断言：pull 行号必须早于 run 行号（两者都没抓到也已判红）
 		_seq_pull="$(printf '%s\n' "$_seq_out" | grep -n 'pull SEQ_IMAGE_7301' | head -1 | cut -d: -f1)"
-		_seq_run="$(printf '%s\n' "$_seq_out" | grep -n 'run --rm --pull=always' | head -1 | cut -d: -f1)"
+		_seq_run="$(printf '%s\n' "$_seq_out" | grep -n 'run --rm -t --pull=always' | head -1 | cut -d: -f1)"
 		if [ -n "${_seq_pull:-}" ] && [ -n "${_seq_run:-}" ] && [ "$_seq_pull" -lt "$_seq_run" ]; then
 			ok "gvt-hook-check.sh 先 pull 后 run（顺序正确：拉取失败在 run 之前就暴露）"
 		else
@@ -574,6 +580,7 @@ prepare_frontend_deps() { :; }
 '
 		{
 			printf '%s\n' "$_probe_common"
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' 'MODULE=backend'
 			printf '%s\n' 'run_module "$MODULE" "$IMG"'
@@ -581,6 +588,7 @@ prepare_frontend_deps() { :; }
 		} >"$_indep_a"
 		{
 			printf '%s\n' "$_probe_common"
+			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' 'MODULE=frontend/management'
 			printf '%s\n' 'run_module "$MODULE" "$IMG"'
@@ -623,6 +631,55 @@ prepare_frontend_deps() { :; }
 		ok "gvt-hook-check.sh 不指定模块时只打印变更检测结论（本地排障路径明确）"
 	else
 		bad "gvt-hook-check.sh 不指定模块时行为不明确 —— 本地排障会意外触发真实检查"
+	fi
+	# ⑩.1 挂给镜像的 /go 必须是**清空过的宿主机目录**（2026-10-08，ISSUE #76 第二轮）
+	#   现场：PR 线后端检查「10 分钟无输出」被杀，同一个检查在另一台节点上
+	#   静默跑了 2 小时也照样被杀。差别只在「多挂了一份 Go 模块缓存」——
+	#   挂进来的是镜像自带的 /go：里面除了模块缓存，还留着 /go/src/<host>/<path>
+	#   之类的构建临时检出，后端模块 dir="." 会把它们当源码遍历；
+	#   同时 pkg/mod 的缓存不被 Go 认账 → 每个 GO 命令重新下载全部依赖。
+	#   做法：挂载点保留（遮住镜像里那份），宿主机侧目录每次清空。
+	#   断言三条，缺一个就会退回「穿过垃圾目录 + 反复下载」的慢路径：
+	#     · 有清空动作（find … -mindepth 1 -exec rm -rf）；
+	#     · 容器挂的是那个被清空的目录（-v "$GVT_GO_MOUNT:/go"）；
+	#     · 清空可关（GVT_CHECK_GO_MOUNT_CLEAN），排障时能退回旧行为。
+	if grep -qF 'GVT_GO_MOUNT' "$GVT_CHECK"; then
+		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'find[[:space:]]+"\$GVT_GO_MOUNT"[[:space:]]+-mindepth[[:space:]]+1[[:space:]]+-exec[[:space:]]+rm'; then
+			ok "gvt-hook-check.sh 每次检查前清空挂给镜像的 /go（源码树干净，ISSUE #76 第二轮）"
+		else
+			bad "gvt-hook-check.sh 未清空挂给镜像的 /go —— 镜像自带的 /go/src 构建垃圾会被当源码遍历，检查静默数分钟"
+		fi
+		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF -- '-v "$GVT_GO_MOUNT:/go"'; then
+			ok "gvt-hook-check.sh 把清空后的目录挂到镜像 /go（遮住镜像里那份被污染的 /go）"
+		else
+			bad "gvt-hook-check.sh 没有把清空后的目录挂到镜像 /go —— 容器里仍会看到镜像自带的 /go/src"
+		fi
+		if grep -qF 'GVT_CHECK_GO_MOUNT_CLEAN' "$GVT_CHECK"; then
+			ok "gvt-hook-check.sh 的清空动作可关（GVT_CHECK_GO_MOUNT_CLEAN，排障可退回旧行为）"
+		else
+			bad "gvt-hook-check.sh 的清空动作不可关 —— 排障时无法退回「复用缓存」形态"
+		fi
+	else
+		bad "gvt-hook-check.sh 缺少 GVT_GO_MOUNT —— /go 挂载点没有单一来源，ISSUE #76 第二轮会回归"
+	fi
+	# ⑩.2 静默期必须自己报出来（平台阈值 10 分钟，我们提前 2 分钟写日志）
+	#   实时回放保证「容器吐字就不会超时」，但容器一旦也不吐（镜像源挂住），
+	#   日志里就只剩平台那一行「任务超过(10m0s)没有任何输出而被强制关闭」，
+	#   连死在哪个检查项都看不出。断言：回放循环里有静默计时 + 超阈值打印。
+	if grep -qF 'REPLAY_SILENT_SEC' "$GVT_CHECK" && grep -qF 'REPLAY_WARN_SEC' "$GVT_CHECK" &&
+		grep -qF '没有新的检查输出' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 输出停滞超阈值时自报一行（把看门狗的判定时间提前写进日志）"
+	else
+		bad "gvt-hook-check.sh 没有静默期自报 —— 容器也不吐字时，日志只剩平台那句「无输出被强制关闭」"
+	fi
+	#  静默计时必须落在 replay_until_done 里（丢了就等于没写：函数还在、
+	#  但没人累计秒数） —— 而且停滞时**不能**把已回放行数往前推，
+	#  否则每轮都「有新输出」，警告永远不触发。
+	if printf '%s' "$_replay_body" | grep -qF 'REPLAY_SILENT_SEC=0' &&
+		printf '%s' "$_replay_body" | grep -qF 'REPLAY_SILENT_SEC=$((REPLAY_SILENT_SEC + 2))'; then
+		ok "gvt-hook-check.sh 的静默计时落在 replay_until_done 内（有输出清零、无输出累加）"
+	else
+		bad "gvt-hook-check.sh 的静默计时没落在 replay_until_done 内 —— 静默期永远算不出来"
 	fi
 	# 反向红线：不得再把镜像内 gvt 工具链目录挂进来「跨构建复用」
 	#   镜像入口的逻辑是「工具装不上就报错」，挂进来的目录一旦与新镜像自带布局
@@ -826,6 +883,139 @@ for _bin in .dev-build-frontend-install-cnb .dev-build-frontend-compile-cnb \
 		ok "$_bin 未混入 gvt 规范检查（交付链与规范检查解耦）"
 	fi
 done
+
+# ---- C.2.2 PR 拦截线门禁（2026-10-08，ISSUE #75）----
+#  诉求（用户原话）：「目前 gvt 钩子仅在 push 拦截，还需要在 PR 增加拦截」。
+#  PR 线在 2026-09-22（ISSUE #195）被整条停用，代价是「问题只能在合并后才被
+#  push 线发现」—— 合并请求页面全绿、master 上判红。本节把「PR 真的会拦」钉住。
+#
+#  这一节防的是三类静默退化（都是「注释还在、字段已丢」的兄弟）：
+#    · include 掉线：.cnb.yml 里那行 .cnb/pr.yml 被注释掉 → PR 事件不再触发
+#      任何流水线（看起来像「PR 变绿了」）；
+#    · 触发段丢失/错位：pull_request 段被删、被写成某个具体分支名
+#      （平台规则：pull_request 是**分支过滤器**，不是分支名）；
+#    · 落点退化：片段缺 `services: [docker]` → 平台构建机上没有 dind →
+#      gvt-hook-check.sh 的引擎探测必然落空（`无可用容器引擎`），
+#      PR 一开就红，看起来像代码问题。
+PR_ENTRY=".cnb.yml"
+PR_FRAG=".cnb/pr-produce.yml"
+ENC_PR="$(sed -n 's/^[[:space:]]*-[[:space:]]*\(.cnb\/pr\.yml\).*/\1/p' "$PR_ENTRY" | head -1)"
+if [ -n "$ENC_PR" ]; then
+	ok "$PR_ENTRY include 了 .cnb/pr.yml（PR 线启用，ISSUE #75）"
+else
+	bad "$PR_ENTRY 未 include .cnb/pr.yml —— pull_request 事件不触发任何流水线，PR 拦截形同虚设"
+fi
+if grep -qF -- '- .cnb/pr-produce.yml' "$PR_ENTRY"; then
+	ok "$PR_ENTRY include 了 .cnb/pr-produce.yml（PR 线片段）"
+else
+	bad "$PR_ENTRY 未 include .cnb/pr-produce.yml —— PR 触发段引用的片段会悬空"
+fi
+# 触发段：必须在 .cnb.yml（仓库级事件只能由入口文件承载）。
+#  ⚠️ 入口的顶层 key 带行尾注释（`"$": # 兜底分支：…`），匹配必须允许它。
+if awk '/^"\$":/{f=1} f&&/^[^[:space:]#]/{if(NR>1&&!/^"\$":/)exit} f' "$PR_ENTRY" | grep -qE '^[[:space:]]+pull_request:'; then
+	ok "$PR_ENTRY 声明了 pull_request 触发段（放 \"\$\" 兜底分支下）"
+else
+	bad "$PR_ENTRY 缺少 pull_request 触发段 —— PR 事件没有入口（ISSUE #75 回归）"
+fi
+# 触发形态：pull_request **数组**（每个 item = 一条流水线）。
+#  ⚠️ 平台只认两种形态：数组，或对象（键 = 分支过滤器、值 = 数组）；
+#    写成「数组里塞一个 branches:」是 YAML 硬报错（bad indentation）。
+#    本仓库选数组形态 = 不做分支过滤（核时靠「前后端各一条 + 上游慎开 PR」控）。
+#    断言对象是「两条 item 引用两条 PR 线片段」——形态退化成对象（即分支过滤）
+#    也不判红（那是合法写法），但**一条 item 都没有**必须判红。
+_pr_items="$(awk '/^"\$":/{f=1} f&&/^[^[:space:]#]/{if(NR>1&&!/^"\$":/)exit} f' "$PR_ENTRY" |
+	sed -n 's/^[[:space:]]*-[[:space:]]*!reference[[:space:]]*\[\(\.[^]]*\)\].*/\1/p')"
+_pr_item_cnt="$(printf '%s\n' "$_pr_items" | grep -c . || true)"
+if [ "$_pr_item_cnt" -ge 2 ]; then
+	ok "PR 触发段声明了 $_pr_item_cnt 条流水线（每条一个 item，前后端各自一格状态）"
+else
+	bad "PR 触发段只有 $_pr_item_cnt 条流水线（应 ≥2 = 后端 + 前端）—— 会漏跑一侧"
+fi
+# ⚠️ 触发条件的落点纪律：本仓库的分支触发一律由 .cnb/dev.yml / release.yml 等
+#    受信文件承载，入口 .cnb.yml 只放 `"$":` 兜底段（仓库级事件挂这里）。
+#    把 `master:` 之类写进入口 = 触发条件与落点从受信文件搬到入口，
+#    既容易与 include 的同名 key 互相覆盖，也让「PR 分支能改哪些触发」更难审。
+if grep -nE '^(master|main|\*\*):' "$PR_ENTRY" >/dev/null 2>&1; then
+	bad "$PR_ENTRY 把分支名写成了顶层 key（master: / main: / **:）—— 分支触发应留在受信文件里，入口只放 \"\$\" 兜底段"
+else
+	ok "入口只声明 \"\$\" 兜底分支段（分支触发仍留在受信文件）"
+fi
+# 片段：两条（后端 / 前端），各自带 script 与 GVT_CHECK_MODULES，且同源检查脚本
+if [ -f "$PR_FRAG" ]; then
+	ok "存在 PR 线片段文件 $PR_FRAG"
+else
+	bad "缺少 $PR_FRAG —— PR 线没有流水线片段（ISSUE #75 回归）"
+fi
+_pr_svc="$(grep -cE '^[[:space:]]*services:[[:space:]]*$' "$PR_FRAG" 2>/dev/null || true)"
+if [ "$_pr_svc" -ge 2 ]; then
+	ok "$PR_FRAG 两条流水线各自声明 services:（平台构建机 dind，出现 $_pr_svc 处）"
+else
+	bad "$PR_FRAG 有流水线缺 services:（出现 $_pr_svc 处，应 ≥2）—— 平台构建机上没有 dind，引擎探测必然落空（假失败）"
+fi
+if grep -qF 'scripts/cnb/gvt-hook-check.sh' "$PR_FRAG"; then
+	ok "$PR_FRAG 复用 push 线的检查脚本 gvt-hook-check.sh（不新增第二套门禁实现）"
+else
+	bad "$PR_FRAG 未复用 scripts/cnb/gvt-hook-check.sh —— PR 与 push 会各查一套（口径必然漂移）"
+fi
+for _m in 'GVT_CHECK_MODULES=backend' 'GVT_CHECK_MODULES=frontend/management'; do
+	if grep -qF -- "$_m" "$PR_FRAG"; then
+		ok "$PR_FRAG 指定 $_m（一条流水线一个模块）"
+	else
+		bad "$PR_FRAG 缺少 $_m —— 会漏跑一侧或两条跑同一个模块"
+	fi
+done
+if grep -qF 'stage-time.sh "gvt 规范检查' "$PR_FRAG"; then
+	ok "$PR_FRAG 的检查 stage 用 stage-time.sh 计时（前后端耗时分别可读）"
+else
+	bad "$PR_FRAG 未给检查 stage 计时 —— 两条流水线的耗时糊在一起"
+fi
+# 行为口径：PR 线两条片段**不得**挂 ifModify（`hook -m` 是模块全量检查，
+# 按改动裁剪输入 = 放过旧问题；过滤属于 push 线的优化，不是 PR 的口径）
+if grep -v '^[[:space:]]*#' "$PR_FRAG" | grep -qE '^[[:space:]]+ifModify:'; then
+	bad "$PR_FRAG 给 PR 片段挂了 ifModify —— PR 是要出拦截结论的地方，按改动裁剪输入会放过旧问题（假绿）"
+else
+	ok "$PR_FRAG 不给 PR 片段挂 ifModify（模块全量检查，宁可多跑不放过）"
+fi
+# 形态判定：PR 线也必须是「前后端各一条独立流水线」（同一份判据，参数化前缀）
+_pr_split="$(sh scripts/cnb/check-gvt-pipelines-split.sh "$PR_FRAG" "$PR_ENTRY" pr 2>&1 || true)"
+case "$_pr_split" in
+*PARALLEL_OK*)
+	ok "PR 线把前后端声明为**两条独立流水线**（各自检查 stage，一方判红不连带终止另一方）"
+	;;
+*)
+	bad "PR 线未把前后端拆成两条独立流水线（ISSUE #59 三轮口径：『各自独立，不要放在一起』）"
+	printf '[check-dev-multistage]    判定结果：%s\n' "$_pr_split" >&2
+	;;
+esac
+if printf '%s' "$_pr_split" | grep -q 'MODS backend,frontend'; then
+	ok "PR 线两条流水线分别指定后端 / 前端模块（一流水线一模块）"
+else
+	bad "PR 线两条流水线未分别指定模块 —— 会漏跑一侧或重复跑"
+fi
+# 反向红线：PR 线不得把「同一 stage 两个 job」写成两条项（形态断言可能被绕过，
+# 这里钉住最容易被误用的写法 —— 一个 stage 里塞两个并行 job）
+if [ -f "$PR_FRAG" ]; then
+	if grep -v '^[[:space:]]*#' "$PR_FRAG" | grep -qE '^[[:space:]]+jobs:[[:space:]]*$'; then
+		bad "$PR_FRAG 用「同一 stage 的 jobs 对象」承载前后端 —— 生命周期绑在一个 stage 上，一方判红连带终止另一方（ISSUE #59 二轮已证伪）"
+	else
+		ok "$PR_FRAG 不把前后端塞进同一 stage 的 jobs（各自一条流水线）"
+	fi
+fi
+# PR 分支外围改动安全门禁：文件在位（串进 stage 是后续单独动作，这里钉住「文件没被删」）
+if [ -f scripts/cnb/check-pr-branch-safeguards.sh ]; then
+	ok "PR 分支外围改动安全门禁脚本在位（scripts/cnb/check-pr-branch-safeguards.sh）"
+else
+	bad "缺少 scripts/cnb/check-pr-branch-safeguards.sh —— PR 分支可顺手放宽流水线断言（回归 CNB PR #162）"
+fi
+
+# YAML 硬性形态：片段文件不得用 Tab 缩进（YAML 只认空格，平台解析会直接报错）
+if [ -f "$PR_FRAG" ]; then
+	if grep -q "$(printf '\t')" "$PR_FRAG" 2>/dev/null; then
+		bad "$PR_FRAG 用 Tab 缩进 —— YAML 只认空格，平台解析会直接报错"
+	else
+		ok "$PR_FRAG 无 Tab 缩进（YAML 只认空格）"
+	fi
+fi
 
 # ---- C.3 「依赖预取 = 编译口径」（2026-10-03，ISSUE #3 二轮）----
 #  用户观察：③「后端依赖安装」已单独跑过 go mod download，④「后端编译」日志里
