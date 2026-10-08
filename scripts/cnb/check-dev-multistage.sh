@@ -632,6 +632,55 @@ prepare_frontend_deps() { :; }
 	else
 		bad "gvt-hook-check.sh 不指定模块时行为不明确 —— 本地排障会意外触发真实检查"
 	fi
+	# ⑩.1 挂给镜像的 /go 必须是**清空过的宿主机目录**（2026-10-08，ISSUE #76 第二轮）
+	#   现场：PR 线后端检查「10 分钟无输出」被杀，同一个检查在另一台节点上
+	#   静默跑了 2 小时也照样被杀。差别只在「多挂了一份 Go 模块缓存」——
+	#   挂进来的是镜像自带的 /go：里面除了模块缓存，还留着 /go/src/<host>/<path>
+	#   之类的构建临时检出，后端模块 dir="." 会把它们当源码遍历；
+	#   同时 pkg/mod 的缓存不被 Go 认账 → 每个 GO 命令重新下载全部依赖。
+	#   做法：挂载点保留（遮住镜像里那份），宿主机侧目录每次清空。
+	#   断言三条，缺一个就会退回「穿过垃圾目录 + 反复下载」的慢路径：
+	#     · 有清空动作（find … -mindepth 1 -exec rm -rf）；
+	#     · 容器挂的是那个被清空的目录（-v "$GVT_GO_MOUNT:/go"）；
+	#     · 清空可关（GVT_CHECK_GO_MOUNT_CLEAN），排障时能退回旧行为。
+	if grep -qF 'GVT_GO_MOUNT' "$GVT_CHECK"; then
+		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'find[[:space:]]+"\$GVT_GO_MOUNT"[[:space:]]+-mindepth[[:space:]]+1[[:space:]]+-exec[[:space:]]+rm'; then
+			ok "gvt-hook-check.sh 每次检查前清空挂给镜像的 /go（源码树干净，ISSUE #76 第二轮）"
+		else
+			bad "gvt-hook-check.sh 未清空挂给镜像的 /go —— 镜像自带的 /go/src 构建垃圾会被当源码遍历，检查静默数分钟"
+		fi
+		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF -- '-v "$GVT_GO_MOUNT:/go"'; then
+			ok "gvt-hook-check.sh 把清空后的目录挂到镜像 /go（遮住镜像里那份被污染的 /go）"
+		else
+			bad "gvt-hook-check.sh 没有把清空后的目录挂到镜像 /go —— 容器里仍会看到镜像自带的 /go/src"
+		fi
+		if grep -qF 'GVT_CHECK_GO_MOUNT_CLEAN' "$GVT_CHECK"; then
+			ok "gvt-hook-check.sh 的清空动作可关（GVT_CHECK_GO_MOUNT_CLEAN，排障可退回旧行为）"
+		else
+			bad "gvt-hook-check.sh 的清空动作不可关 —— 排障时无法退回「复用缓存」形态"
+		fi
+	else
+		bad "gvt-hook-check.sh 缺少 GVT_GO_MOUNT —— /go 挂载点没有单一来源，ISSUE #76 第二轮会回归"
+	fi
+	# ⑩.2 静默期必须自己报出来（平台阈值 10 分钟，我们提前 2 分钟写日志）
+	#   实时回放保证「容器吐字就不会超时」，但容器一旦也不吐（镜像源挂住），
+	#   日志里就只剩平台那一行「任务超过(10m0s)没有任何输出而被强制关闭」，
+	#   连死在哪个检查项都看不出。断言：回放循环里有静默计时 + 超阈值打印。
+	if grep -qF 'REPLAY_SILENT_SEC' "$GVT_CHECK" && grep -qF 'REPLAY_WARN_SEC' "$GVT_CHECK" &&
+		grep -qF '没有新的检查输出' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 输出停滞超阈值时自报一行（把看门狗的判定时间提前写进日志）"
+	else
+		bad "gvt-hook-check.sh 没有静默期自报 —— 容器也不吐字时，日志只剩平台那句「无输出被强制关闭」"
+	fi
+	#  静默计时必须落在 replay_until_done 里（丢了就等于没写：函数还在、
+	#  但没人累计秒数） —— 而且停滞时**不能**把已回放行数往前推，
+	#  否则每轮都「有新输出」，警告永远不触发。
+	if printf '%s' "$_replay_body" | grep -qF 'REPLAY_SILENT_SEC=0' &&
+		printf '%s' "$_replay_body" | grep -qF 'REPLAY_SILENT_SEC=$((REPLAY_SILENT_SEC + 2))'; then
+		ok "gvt-hook-check.sh 的静默计时落在 replay_until_done 内（有输出清零、无输出累加）"
+	else
+		bad "gvt-hook-check.sh 的静默计时没落在 replay_until_done 内 —— 静默期永远算不出来"
+	fi
 	# 反向红线：不得再把镜像内 gvt 工具链目录挂进来「跨构建复用」
 	#   镜像入口的逻辑是「工具装不上就报错」，挂进来的目录一旦与新镜像自带布局
 	#   不一致，宿主机直跑节点上就直接判红（构建 cnb-g3b-1k4987997 现场）。

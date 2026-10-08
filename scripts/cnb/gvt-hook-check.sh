@@ -104,8 +104,38 @@
 #  宿主机直跑节点上就直接判红（构建 cnb-g3b-1k4987997 现场）。
 #  既然每次都拉最新镜像，镜像本身就自带工具，这层缓存只剩「和镜像抢目录」的风险：
 #  改为**不挂缓存**，检查环境完全由镜像决定（少一层变量，失败也少一个怀疑对象）。
-#  ⚠️ 只挂 /go（Go 模块缓存）：它是下载加速，且不参与镜像内的工具安装判定。
+#  ⚠️ 现在**什么都不往镜像里挂**（连 /go 都不挂）：见下方「清空 /go」一节 ——
+#     那个挂载点曾经同时是「模块缓存」和「/workspace 污染源」，两条路都堵。
 #
+
+#  ── 清空宿主机的 /go 之后再挂进镜像（2026-10-08，ISSUE #76 第二轮）────
+#  上一轮给 `docker run` 加了 `-t`、又加了实时回放，构建 cnb-rtc-1k4des7qe
+#  依然「10 分钟无输出」被杀。把那次日志与**成功**的那次（2h 那次）逐项对齐，
+#  差别只有一处：**这次多挂了 Go 模块缓存**。深挖下去是两个坑叠在一起：
+#
+#  ① `-v "$GVT_CHECK_CACHE_DIR/go:/go"` 挂进来的**不只是**模块缓存。GOPATH
+#     的默认布局里 /go 根目录还站着 bin/ 与 src/：宿主机第一次把 /go 交给
+#     go/git 用时，它们会在里面建出 /go/src/<host>/<path>（git clone 的临时
+#     检出区）。检查镜像是 root、而我们 `-v` 挂的是宿主机目录，于是：
+#       · `go vet`/`go build`/`gopls` 在 /go/src 下**递归遍历源码树**；
+#       · gvt 的 `-m` 又会 filepath.Walk 整个挂载点。
+#     结果是每个 GO 命令都要先穿透 /go 下几千个文件 —— 静默期从十几秒涨到分钟级。
+#
+#  ② /go/pkg/mod 里的模块缓存与镜像自带 /go 的**归属/时区/权限**不一致时，
+#     Go 不认这份缓存，于是**每一个** GO 命令都重新下载全部依赖（日志里
+#     200 行 `go: downloading` 就是这么来的，且分布在前 10 个检查项里、
+#     由 replay 实时吐出来 —— 所以「一直在输出」也没能救回看门狗，
+#     真正掐死它的是两条输出之间的 10 分钟空档）。
+#
+#  做法：挂载点**保留**（遮住镜像内那份），但把宿主机侧目录**清空**，
+#  让容器里始终从零开始：
+#    · /go 空 → 源码树干净，GO 命令不再穿透垃圾；
+#    · 模块缓存本来就拿不到，索性不给它「半份缓存」的念想 —— 反正每次
+#      都要拉最新镜像，镜像自带的缓存才是干净可用的那份（见上一节）。
+#  代价：每个检查项可能各下载一次依赖。这正是「清空」换来的**确定性** ——
+#  比「有时用得上、有时用不上」的缓存更值得，且 `-t` + 实时回放保证过程可见。
+#  ⚠️ 只清空仓库之外的那个目录（上一条 die 已经保过底），**不要**写成
+#     `rm -rf /go` 之类对绝对路径动手的形态 —— 宿主机上真有 /go 时同样危险。
 #  ── 输出必须实时可见（2026-10-08，ISSUE #76 现场）────────────
 #  平台看门狗按「任务多久没有输出」判死。检查镜像里跑的是 golangci-lint 这类
 #  「先静默几分钟、最后一次性吐结论」的工具，而 `docker run` **默认没有 TTY**，
@@ -114,9 +144,13 @@
 #  signal 9），日志正好停在检查项标题那一行 —— 看起来像代码问题，实则是
 #  输出被吞（构建 cnb-noe-1k4cqpl4s / cnb-5m2-1k4bh2l6a：检查本身十几秒跑完，
 #  却分别挂了 10 分钟和 2 小时）。
-#  解法两条，都要：
+#  解法三条，缺一不可：
 #    · `docker run -t` —— 让容器内认为 stdout 是终端，改**行缓冲**；
-#    · replay_until_done —— 输出落盘后由宿主机侧**实时回放**到 CI 日志。
+#    · replay_until_done —— 输出落盘后由宿主机侧**实时回放**到 CI 日志；
+#    · 把宿主机的 /go **清空后**挂进镜像（见下）—— `-v <空目录>:/go`
+#      不是加速手段，而是**为了遮住镜像里那份被污染的 /go**（它会把 2000+
+#      个无关文件塞进源码树，让每一次 GO 命令都重复下载全部依赖，把 10 分钟
+#      的静默期坐实）。这一条单独看不像「输出」问题，实测却是耗时的主要来源。
 #  ⚠️ 回放**不能**写成 `cmd | tee`：POSIX sh 没有 `pipefail`，管道退出码是
 #     tee 的（恒 0），检查的真实失败会被吞成「全绿」—— 这是本仓库最忌讳的
 #     假绿（门禁宁可红）。故一律走**重定向 + wait**，退出码如实返回。
@@ -321,14 +355,27 @@ if [ -n "${CNB_TOKEN:-}" ]; then
 		log "⚠️  制品库登录失败（继续尝试公开拉取）"
 fi
 
-# Go 模块缓存：跨构建复用镜像内下载的依赖（纯加速，不参与工具安装判定）。
-#  ⚠️ 默认落在**仓库之外**（系统临时目录）：后端模块 dir="."，`gvt hook -m`
-#     会走遍全仓且不读 .gitignore，缓存在仓内会被当成源码扫描（gofmt/行数必红）。
+# 宿主机侧的工作目录（日志落盘 / 镜像挂载点都在这下面）。
+#  ⚠️ 必须落在**仓库之外**（系统临时目录）：后端模块 dir="."，`gvt hook -m`
+#     会走遍全仓且不读 .gitignore，这些文件落在仓内会被当成源码扫描
+#     （gofmt / 行数 / TODO 必红）。
 GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_DIR:-${TMPDIR:-/tmp}/gvt-check-cache}"
 case "$GVT_CHECK_CACHE_DIR/" in
-"$ROOT_DIR"/*) die "缓存目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
+"$ROOT_DIR"/*) die "工作目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
 esac
-mkdir -p "$GVT_CHECK_CACHE_DIR/go"
+mkdir -p "$GVT_CHECK_CACHE_DIR"
+
+# 挂载给镜像的 /go 是一个**空目录**（每次检查前清空）——
+#   · 不挂它，容器里就是镜像自带的那份 /go：里面除了干净的模块缓存，
+#     还留着 /go/src/<host>/<path> 这类构建临时检出 —— 后端模块 dir="."
+#     会把它当源码遍历，每个 GO 命令白等几分钟（ISSUE #76 第二轮现场）；
+#   · 挂了它但不挂缓存，等于告诉 Go「这里有缓存」却永远读不到，
+#     源码树也照样干净（见头部「清空宿主机的 /go 之后再挂进镜像」）。
+GVT_GO_MOUNT="$GVT_CHECK_CACHE_DIR/go"
+mkdir -p "$GVT_GO_MOUNT"
+if [ "${GVT_CHECK_GO_MOUNT_CLEAN:-1}" = "1" ]; then
+	find "$GVT_GO_MOUNT" -mindepth 1 -exec rm -rf {} + 2>/dev/null || true
+fi
 
 # ------------------------------------------------------------
 # 跑本模块：把仓库挂到 /workspace，参数透传给镜像内的 gvt
@@ -339,7 +386,8 @@ mkdir -p "$GVT_CHECK_CACHE_DIR/go"
 #    避免 docker 忽略 -w 后保留镜像 CMD 把要跑的命令吞掉（历史踩坑）；
 #  · 同时把 WORKSPACE 指到挂载点：镜像入口据此定位项目根（读 .gvt/check.env
 #    的 gvt 版本、跑 gvt hook），否则它会去默认的 /workspace 找、落空；
-#  · 只把 Go 模块缓存挂到镜像内的 /go（GOMODCACHE）加速依赖下载；
+#  · 把**空的**宿主机目录挂到镜像内的 /go（GOMODCACHE）—— 目的是遮住镜像
+#    自带的、已被构建垃圾污染的 /go，而不是「复用缓存」；
 #    gvt 工具链**不挂缓存**，完全由镜像自带（ISSUE #51，见头部说明）。
 # ------------------------------------------------------------
 
@@ -374,7 +422,18 @@ mkdir -p "$GVT_CHECK_CACHE_DIR/go"
 #  然后把 pid 交给本函数回放 —— 这样既不碰调用方的位置参数（`set --` 的坑），
 #  也不必把引擎命令塞进 `sh -c` 的嵌套引号里。
 #  ⚠️ 回放期间本函数会周期性 `sleep`，故它只适合「长时间静默」的调用点。
+#
+#  ── 顺带把「静默多久」也打出来（2026-10-08，ISSUE #76 第二轮）──────
+#  看门狗阈值是「10 分钟没有任何输出」。我们**实时回放**了容器输出，所以只要
+#  容器在吐字就不会超时；可一旦连它也不吐（镜像源挂住、网络无声超时），
+#  日志里就只剩平台那一行「任务超过(10m0s)没有任何输出而被强制关闭」——
+#  连「死在哪个检查项」都看不出来（cnb-rtc-1k4des7qe 现场：最后一个检查项
+#  是 `golangci-lint` 标题，实际卡在它之前的依赖下载里）。
+#  所以：输出停滞满 WARN_SEC 秒就自报一行「已经多久没有新输出」，
+#  把平台的判定时间**提前 2 分钟**写进日志 —— 定位靠这一行，不靠猜。
 # ------------------------------------------------------------
+REPLAY_SILENT_SEC=0
+REPLAY_WARN_SEC="${GVT_CHECK_SILENT_WARN_SEC:-480}"
 replay_until_done() {
 	_rp_log="$1"
 	_rp_pid="$2"
@@ -382,13 +441,6 @@ replay_until_done() {
 	_rp_played=0
 	_rp_ticks=0
 	while kill -0 "$_rp_pid" 2>/dev/null; do
-		if [ -s "$_rp_log" ]; then
-			_rp_total="$(wc -l <"$_rp_log" | tr -d '[:space:]')"
-			if [ "$_rp_total" -gt "$_rp_played" ]; then
-				sed -n "$((_rp_played + 1)),${_rp_total}p" "$_rp_log"
-				_rp_played="$_rp_total"
-			fi
-		fi
 		# 心跳：被跑的工具**本身**可能长时间一个字都不吐 —— nilaway / gosec
 		# 全量分析 1000+ 文件时实测静默 10 分钟，直到被平台看门狗掐掉
 		# （返回码 -1 / signal 9）。那种情况下日志文件也不增长，
@@ -397,7 +449,24 @@ replay_until_done() {
 		# 进度（已运行多久），把看门狗喂住。
 		# ⚠️ 只报「已运行时长」，不伪造任何检查结论 —— 这些行不会被当成
 		#    通过/失败来读，纯属「我还在跑」的证据。
+		# ⚠️ 心跳**不能**顶替「静默多久」这行自报：心跳证明「我们还在等」，
+		#    而那行说明「等的是什么、卡在哪个检查项」。两者是给不同的读者看的。
 		_rp_ticks=$((_rp_ticks + 1))
+		if [ -s "$_rp_log" ]; then
+			_rp_total="$(wc -l <"$_rp_log" | tr -d '[:space:]')"
+			if [ "$_rp_total" -gt "$_rp_played" ]; then
+				sed -n "$((_rp_played + 1)),${_rp_total}p" "$_rp_log"
+				_rp_played="$_rp_total"
+				REPLAY_SILENT_SEC=0
+			fi
+		fi
+		REPLAY_SILENT_SEC=$((REPLAY_SILENT_SEC + 2))
+		if [ "$REPLAY_SILENT_SEC" -ge "$REPLAY_WARN_SEC" ]; then
+			printf '[gvt-hook] ⏳ 已 %s 分 %s 秒没有新的检查输出（容器仍在运行）。\n' "$((REPLAY_SILENT_SEC / 60))" "$((REPLAY_SILENT_SEC % 60))"
+			printf '[gvt-hook]    平台阈值是「10 分钟无输出即强制关闭」，本行是为了把\n'
+			printf '[gvt-hook]    「死在哪个检查项」提前写进日志；同一命令可在本地复现。\n'
+			REPLAY_SILENT_SEC=0
+		fi
 		if [ $((_rp_ticks % 15)) = 0 ]; then
 			printf '[gvt-hook] …仍在检查 %s（已 %ss，工具静默属正常）\n' "$_rp_name" "$((_rp_ticks * 2))"
 		fi
@@ -444,7 +513,7 @@ run_module() {
 		IFS="$_old_ifs"
 		"$@" run --rm -t --pull=always \
 			-v "$PWD:$PWD" -w "$PWD" \
-			-v "$GVT_CHECK_CACHE_DIR/go:/go" \
+			-v "$GVT_GO_MOUNT:/go" \
 			-e WORKSPACE="$PWD" \
 			-e CI=true \
 			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
@@ -458,7 +527,11 @@ run_module() {
 	_rc=0
 	replay_until_done "$_log" "$!" "$_id" || _rc=$?
 	if [ "$_rc" != "0" ]; then
-		log "❌ 原始输出已留存：$_log"
+		log "❌ 原始输出已留存：$_log（退出码 $_rc）"
+		log "   · 退出码 -1 / 137：多半是「10 分钟无输出」被平台看门狗掐掉，"
+		log "     而不是检查真的报错 —— 对照上面最后一个检查项标题与最后一行输出，"
+		log "     那里就是它卡住的位置；"
+		log "   · 退出码 1 / 2：检查本身判红，明细见下面回放或 .gvtLog/ 目录。"
 		# gvt 对**部分**检查项只在 CI 里打一行「完整 <工具> 输出：<路径>」，
 		# 明细本身留在容器内的 .gvtLog/ 下（gosec / nilaway 就是这类）——
 		# 容器一退出就没了，日志里只剩「检测到风险」四个字，等于没给线索。
