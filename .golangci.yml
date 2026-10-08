@@ -25,10 +25,24 @@
 #     本仓库暂未按该次序组织代码；这是 v2 的行为变化而非本文件能关掉的开关
 #     （要关得显式 `disable: [funcorder]`，等于把默认集又抄一遍）。
 #     ISSUE #29 里已把这件事与其余存量问题一并交回人工。
+#
+#  ── 为什么 run.timeout 不是 5m（ISSUE #71）────────────────────
+#  CI 现场（构建 cnb-noe-1k4cqpl4s）：
+#    golangci-lint 打印 `0 issues.` 后跟
+#      level=error msg="Timeout exceeded: try increasing it by passing --timeout option"
+#    退出码非 0 → gvt 的 golangci_lint 检查项判红 → 后端规范检查 stage 失败。
+#  5m 是**全量**扫 ./...（本仓库 1000+ Go 文件）撑得住才怪：实跑远超 5m。
+#  超时对使用者是最难读的一类失败 —— 它长得像「代码有问题」，实际是
+#  「工具时间预算不够」，且在 CI 上表现为「等两小时后被判红」。
+#  这里给足时间（后端全量 ≠ 单包，超时值宁松勿紧）；真正的耗时优化
+#  （缓存 / 并发 / 缩小范围）另行处理，不靠把 timeout 调到刚够来「解决」。
+#  ⚠️ 别把它调回 5m 或更小：调小了 CI 必红，且报错还是同一句难读的超时。
+#  ⚠️ 也别指望「超时了就自动跳过」—— gvt 的门禁口径是失败即红，
+#     不静默降级（见 scripts/cnb/gvt-hook-check.sh 头部）。
 version: "2"
 
 run:
-  timeout: 5m
+  timeout: 30m
   tests: false
 
 linters:
