@@ -57,11 +57,13 @@ func copyDir(src, dst string, info os.FileInfo) error {
 
 // copyFile 复制普通文件（保留权限位）。
 func copyFile(src, dst string, info os.FileInfo) error {
+	// #nosec G304 -- src 已经过 Resolve 白名单校验
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = in.Close() }()
+	// #nosec G304 -- dst 已经过 ResolveForWrite 白名单与写保护校验
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode().Perm())
 	if err != nil {
 		return err

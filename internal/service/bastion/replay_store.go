@@ -53,6 +53,7 @@ func (s *LocalReplayStore) Create(sessionID string, at time.Time) (io.WriteClose
 		return nil, ``, err
 	}
 	full := filepath.Join(dir, name)
+	// #nosec G304 -- 路径为回放目录内按会话标识派生的文件名
 	f, err := os.OpenFile(full, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return nil, ``, err
@@ -66,6 +67,7 @@ func (s *LocalReplayStore) Open(rel string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
+	// #nosec G304 -- 路径已由 safeJoin 越界校验（回放目录内）
 	return os.Open(full)
 }
 

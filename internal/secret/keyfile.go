@@ -153,6 +153,7 @@ func loadOrCreateKeyFile(path string) (string, error) {
 	if p == `` {
 		return ``, fmt.Errorf(`凭据主密钥文件路径未配置`)
 	}
+	// #nosec G304 -- 路径为密钥文件（面板配置目录内固定文件名）
 	data, err := os.ReadFile(p)
 	if err == nil {
 		if m := strings.TrimSpace(string(data)); m != `` {

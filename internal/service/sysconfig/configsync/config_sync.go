@@ -144,6 +144,7 @@ func scanConfigDir(target *configsyncdata.Target) ([]*configsyncdata.LocalFile, 
 		if info, err := entry.Info(); err == nil {
 			item.SizeBytes = info.Size()
 		}
+		// #nosec G304 -- 路径已经过 safePathInDirs 白名单校验
 		content, err := os.ReadFile(path)
 		if err != nil {
 			item.Error = err.Error()
@@ -200,6 +201,7 @@ func (s *ConfigSyncService) importDir(target *configsyncdata.Target, result *con
 		if entry.IsDir() || !isCaddyfileName(entry.Name()) {
 			continue
 		}
+		// #nosec G304 -- 路径为已校验目录内枚举得到的条目名，拼接后仍在白名单内
 		content, err := os.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			logger.Warn(`读取本地配置文件失败`, zap.String(`file`, entry.Name()), zap.Error(err))

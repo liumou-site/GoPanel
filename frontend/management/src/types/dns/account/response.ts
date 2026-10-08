@@ -1,4 +1,4 @@
-import type { ListResult } from "../../common";
+import type { ListResult } from "@/types/common";
 
 export interface CertProviderItem {
   /** 下行数据：CA 选项值 */

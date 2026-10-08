@@ -1,5 +1,5 @@
 /** 防火墙运行状态 */
-import type { ListResult } from "../common";
+import type { ListResult } from "@/types/common";
 
 export interface FirewallStatus {
   /** 下行数据：后端实现标识 */

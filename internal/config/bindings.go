@@ -66,6 +66,8 @@ var envBindings = []struct {
 	// 文件管理根目录；两个键都只能在 shell 侧设置，网页端无修改入口
 	{[]string{"GOPANEL_TERMINAL_ALLOW_IPS"}, "terminal.allow_ips"},
 	{[]string{"GOPANEL_FILE_MANAGER_ROOT", "GOPANEL_FILEMANAGER_ROOT"}, "filemanager.root"},
+	// 服务端路径围栏的追加白名单（逗号分隔多值，与终端白名单同口径）
+	{[]string{"GOPANEL_PATHGUARD_DIRS"}, "pathguard.dirs"},
 }
 
 // PoolEnvKeys 连接池与建连重试参数（store 层读取，GOPANEL_ 前缀与裸名成对）。

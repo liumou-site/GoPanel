@@ -114,6 +114,7 @@ func processExe(base string) string {
 
 // processCommand 进程命令行（/proc/<pid>/cmdline，参数以 NUL 分隔）
 func processCommand(base string) string {
+	// #nosec G304 -- 读取对象为 /proc/<pid> 探测路径，pid 由系统枚举得到
 	raw, err := os.ReadFile(filepath.Join(base, `cmdline`))
 	if err != nil {
 		return ``

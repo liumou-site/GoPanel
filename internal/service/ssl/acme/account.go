@@ -39,6 +39,7 @@ func sanitizeName(v string) string {
 
 // loadAccountKey 读取 ECDSA 账号密钥
 func loadAccountKey(path string) (*ecdsa.PrivateKey, error) {
+	// #nosec G304 -- 路径为 ACME 账户密钥文件（证书存储目录内固定文件名）
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

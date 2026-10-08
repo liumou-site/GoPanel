@@ -97,6 +97,7 @@ func sniffLoginBg(src io.Reader) ([]byte, io.Reader, error) {
 // writeLoginBgFile 先写临时文件再原子改名，避免中途失败留下半张图。
 func writeLoginBgFile(abs string, head []byte, stream io.Reader) error {
 	tmp := abs + `.tmp`
+	// #nosec G304 -- 临时文件名派生自已校验的背景图路径（仅追加固定后缀）
 	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf(`创建背景图文件失败: %v`, err)
@@ -159,6 +160,7 @@ func OpenLoginBgImage() ([]byte, string, time.Time, error) {
 		return nil, ``, time.Time{}, fmt.Errorf(`尚未上传登录背景图`)
 	}
 	abs := loginBgFilePath(cfg.File)
+	// #nosec G304 -- 路径为登录背景图存储目录内由配置项派生的文件名
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		return nil, ``, time.Time{}, fmt.Errorf(`背景图不可读（文件可能已被删除）`)

@@ -33,6 +33,7 @@ func (s *Service) Read(p filedata.ReadParams) (*filedata.FileContentView, error)
 	if limit <= 0 {
 		limit = defaultTextMaxBytes
 	}
+	// #nosec G304 -- 路径已经过 Resolve 白名单校验
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		return nil, fmt.Errorf(`读取文件失败: %v`, err)
@@ -114,6 +115,7 @@ func (s *Service) Create(rel string) (*filedata.TargetResult, error) {
 	if _, err := os.Stat(abs); err == nil {
 		return nil, fmt.Errorf(`%s 已存在`, displayPath(clean))
 	}
+	// #nosec G304 -- 路径已经过 ResolveForWrite 白名单与写保护校验
 	f, err := os.OpenFile(abs, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf(`创建文件失败: %v`, err)

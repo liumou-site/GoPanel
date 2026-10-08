@@ -233,6 +233,7 @@ func siteDirPaths(dirs []servicemgrdata.ConfigDir) []string {
 // dirWritable 目录是否可写（探针文件创建后即删）。
 func dirWritable(dir string) bool {
 	probe := filepath.Join(dir, `.gopanel_write_probe`)
+	// #nosec G304,G703 -- 探针文件名固定，目录来自候选中立目录清单
 	f, err := os.OpenFile(probe, os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return false

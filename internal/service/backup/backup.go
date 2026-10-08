@@ -55,6 +55,7 @@ func ExportZip() ([]byte, error) {
 		if info.IsDir() {
 			return nil
 		}
+		// #nosec G304 -- 路径已经过 safeJoin 越界校验（备份目录内）
 		data, err := os.ReadFile(abs)
 		if err != nil {
 			return fmt.Errorf(`读取 %s 失败: %v`, rel, err)

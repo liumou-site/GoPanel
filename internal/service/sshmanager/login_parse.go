@@ -13,6 +13,7 @@ import (
 
 // tailFile 读取文件末尾 maxBytes 字节（截断首行避免半行）
 func tailFile(path string, maxBytes int64) ([]byte, error) {
+	// #nosec G304 -- 路径为受控日志路径（服务内解析的 auth.log 等）
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err

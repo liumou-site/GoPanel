@@ -3,7 +3,7 @@
  *
  * 自 response.ts 拆分（文件行数限制），消费方直接从本文件导入。
  */
-import type { ListResult } from "../../common";
+import type { ListResult } from "@/types/common";
 
 export interface ProxyItem {
   /** 下行数据：站点ID */

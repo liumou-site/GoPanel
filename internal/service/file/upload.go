@@ -72,6 +72,7 @@ func saveStream(abs string, p UploadParams) error {
 	default:
 		flags |= os.O_EXCL
 	}
+	// #nosec G304 -- 路径已经过 ResolveForWrite 白名单与写保护校验
 	out, err := os.OpenFile(abs, flags, 0o600)
 	if err != nil {
 		if os.IsExist(err) {

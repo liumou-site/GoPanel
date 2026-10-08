@@ -34,6 +34,7 @@ func caddyMainFile(target *websvcsrv.Target) string {
 func (s *Service) scanCaddyTarget(target *websvcsrv.Target,
 	result *SiteSyncResult) ([]servicemgrdata.SiteInfo, error) {
 	mainFile := caddyMainFile(target)
+	// #nosec G304 -- 路径为托管 Caddy 站点配置目录下的固定主配置名
 	content, err := os.ReadFile(mainFile)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -46,6 +47,7 @@ func (s *Service) scanCaddyTarget(target *websvcsrv.Target,
 	}
 
 	// 迁移后重新解析：站点块应全部来自片段文件
+	// #nosec G304 -- 路径为托管 Caddy 站点配置目录下的固定主配置名
 	content, err = os.ReadFile(mainFile)
 	if err != nil {
 		return nil, fmt.Errorf(`重读主 Caddyfile 失败: %w`, err)

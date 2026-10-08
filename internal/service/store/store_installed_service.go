@@ -188,6 +188,7 @@ func storeInstalledStatus(result *StoreInstallResult) string {
 // ReadInstalledCompose 读取已安装应用的编排文件内容（用于详情展示）
 func (s *StoreService) ReadInstalledCompose(workDir string) (string, error) {
 	file := filepath.Join(workDir, `compose.yaml`)
+	// #nosec G304 -- 路径为应用工作目录内的固定 compose 文件名
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return ``, err

@@ -82,6 +82,7 @@ func main() {
 
 // parseGoMod 解析 go.mod 的 require 段（含 require 块与单行 require）。
 func parseGoMod(path string) ([]dep, error) {
+	// #nosec G304 -- 开发期检查工具，路径来自命令行参数（go.mod）
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err

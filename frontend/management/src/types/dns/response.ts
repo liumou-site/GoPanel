@@ -1,4 +1,4 @@
-import type { ListResult } from "../common";
+import type { ListResult } from "@/types/common";
 
 /** 解析记录数据源类型 */
 export type DNSRecordSourceKind = "dnsgo" | "account";

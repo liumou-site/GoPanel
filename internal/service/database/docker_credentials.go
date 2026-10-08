@@ -122,6 +122,7 @@ func credFromArgs(dbType string, args []string) containerCredentials {
 // credFromPanelEnv 从挂载宿主机目录读取 1Panel .env。
 func credFromPanelEnv(dbType string, mounts []container.MountPoint) containerCredentials {
 	for _, path := range panelEnvCandidatePaths(mounts) {
+		// #nosec G304 -- 路径为候选清单内的固定容器内路径（panelEnvCandidatePaths）
 		data, err := os.ReadFile(path)
 		if err != nil {
 			continue

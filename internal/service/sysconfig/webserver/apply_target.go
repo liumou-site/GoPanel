@@ -122,6 +122,7 @@ func ensureCaddyImport(target *Target) error {
 		return fmt.Errorf(`创建 caddy 配置目录失败: %w`, err)
 	}
 	mainFile := filepath.Join(target.ConfDir, `Caddyfile`)
+	// #nosec G304 -- 路径为目标站点配置目录下的固定主配置名
 	existing, err := os.ReadFile(mainFile)
 	switch {
 	case os.IsNotExist(err):
@@ -133,6 +134,7 @@ func ensureCaddyImport(target *Target) error {
 		return fmt.Errorf(`读取主 Caddyfile 失败: %w`, err)
 	case !caddyImportPattern.Match(existing):
 		// 只在缺失时追加，幂等且不改动用户既有站点
+		// #nosec G304 -- 路径为目标站点配置目录下的固定主配置名
 		f, ferr := os.OpenFile(mainFile, os.O_APPEND|os.O_WRONLY, 0o600)
 		if ferr != nil {
 			return fmt.Errorf(`追加主 Caddyfile import 失败: %w`, ferr)

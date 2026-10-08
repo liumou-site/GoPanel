@@ -16,6 +16,7 @@ const commandTimeout = 3 * time.Second
 
 // readText 读取文本文件（失败返回空字符串，调用方按缺失处理）
 func readText(path string) string {
+	// #nosec G304 -- 读取对象为 /proc、/sys 只读探测路径，不含用户输入
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ``
@@ -25,6 +26,7 @@ func readText(path string) string {
 
 // readLines 按行读取文本文件（自动去除行首尾空白与空行）
 func readLines(path string) []string {
+	// #nosec G304 -- 读取对象为 /proc、/sys 只读探测路径，不含用户输入
 	f, err := os.Open(path)
 	if err != nil {
 		return nil

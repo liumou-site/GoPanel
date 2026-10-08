@@ -83,6 +83,7 @@ func readHostSnippets(glob string) ([]nginxSnippet, bool) {
 		if err != nil || info.IsDir() {
 			continue
 		}
+		// #nosec G304 -- match 来自本服务配置目录内 include 指令 glob 展开结果
 		data, err := os.ReadFile(match)
 		if err != nil {
 			continue

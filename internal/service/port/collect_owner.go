@@ -169,6 +169,7 @@ func (c *Collector) processInfo(pidName string, pid int, users map[string]string
 
 // firstExecFromMaps 从 maps 文件中提取首个可执行文件路径
 func firstExecFromMaps(path string) string {
+	// #nosec G304 -- 路径为 /proc/<pid> 探测路径（pid 由系统枚举得到）
 	f, err := os.Open(path)
 	if err != nil {
 		return ``

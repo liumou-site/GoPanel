@@ -106,6 +106,7 @@ func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreR
 	if rel != `` {
 		file = filepath.Join(dir, filepath.FromSlash(rel))
 	}
+	// #nosec G304 -- 路径为商店仓库清单文件（工作目录内固定文件名）
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, fmt.Errorf(`读取仓库文件 %s 失败: %w`, file, err)

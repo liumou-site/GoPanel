@@ -97,6 +97,7 @@ func (s *channelStore) load() {
 	if file == `` {
 		return
 	}
+	// #nosec G304 -- 通道状态文件名固定，目录来自 upgrade.ConfigDir（面板配置目录）
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		return

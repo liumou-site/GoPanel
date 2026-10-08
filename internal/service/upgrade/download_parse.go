@@ -28,6 +28,7 @@ const maxUnpackSize = 256 << 20
 
 // isGzip 按魔数判定目标文件是否为 gzip 流（不依赖扩展名，附件名可被镜像站改写）
 func isGzip(path string) bool {
+	// #nosec G304 -- 升级包路径来自下载落盘结果（安装目录内），非请求参数
 	file, err := os.Open(path)
 	if err != nil {
 		return false
@@ -46,6 +47,7 @@ func isGzip(path string) bool {
 // 发布产物就是如此打包的（见 scripts/cnb/build-binaries.sh），
 // 找不到就判失败 —— 宁可让用户重试，也不把不确定的内容落成升级包。
 func extractPackage(pkgPath, assetName string) (string, error) {
+	// #nosec G304 -- 升级包路径来自下载落盘结果（安装目录内），非请求参数
 	file, err := os.Open(pkgPath)
 	if err != nil {
 		return ``, fmt.Errorf(`打开升级包失败: %w`, err)
@@ -126,6 +128,7 @@ func verifyDownloaded(path string, size int64) error {
 	if size > 0 && size < minBinarySize {
 		return fmt.Errorf(`下载文件体积异常（%s），已拒绝作为升级包`, formatBytes(size))
 	}
+	// #nosec G304 -- 升级包路径来自下载落盘结果（安装目录内），非请求参数
 	file, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf(`读取升级包失败: %w`, err)

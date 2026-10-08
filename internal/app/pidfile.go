@@ -44,7 +44,7 @@ func AcquirePIDFile() (string, error) {
 			logger.Warn(`PID 文件存在其他存活进程号（可能已有实例在运行）`,
 				zap.String(`path`, path), zap.Int(`pid`, stale))
 		}
-		if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil { // #nosec G703 -- 路径为面板 pid 文件（安装目录 / 运行目录内固定文件名）
 			lastErr = err
 			continue
 		}
@@ -70,7 +70,7 @@ func ReleasePIDFile() {
 
 // readPID 读取 PID 文件内容（缺失或非法返回 0）。标准格式为单行数字。
 func readPID(path string) int {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304,G703 -- 路径为面板 pid 文件（安装目录 / 运行目录内固定文件名）
 	if err != nil {
 		return 0
 	}

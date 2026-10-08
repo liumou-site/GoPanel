@@ -179,6 +179,7 @@ var binaryExtensions = map[string]struct{}{
 
 // hasBinaryContent 读取文件头部，检测是否存在 NUL 字节（二进制文件特征）。
 func hasBinaryContent(path string) bool {
+	// #nosec G304 -- 路径已经过 Resolve 白名单校验
 	f, err := os.Open(path)
 	if err != nil {
 		return false

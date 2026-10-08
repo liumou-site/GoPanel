@@ -106,6 +106,7 @@ func (s *Service) ReadComposeFile(project, sub string) (*ReadComposeFileView, er
 	if info.Size() > composeSaveMaxBytes {
 		return nil, fmt.Errorf(`文件过大（上限 %d 字节）`, composeSaveMaxBytes)
 	}
+	// #nosec G304 -- 目标路径已经过 safeJoin 越界校验
 	data, err := os.ReadFile(target)
 	if err != nil {
 		return nil, fmt.Errorf(`读取文件失败: %v`, err)

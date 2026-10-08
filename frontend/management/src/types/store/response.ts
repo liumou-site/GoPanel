@@ -2,7 +2,7 @@
  * 商店应用接口响应类型（应用 / 仓库 / 安装计划 / 已安装记录）。
  * 安装参数相关类型见 ./options。
  */
-import type { ListResult } from "../common";
+import type { ListResult } from "@/types/common";
 
 import type {
   StoreAppDatabase,
