@@ -46,6 +46,19 @@ func ToUint64(v int64) uint64 {
 	return uint64(v)
 }
 
+// ToUint64FromSigned 把有符号整型（int32 / int64）转为 uint64，负数归零。
+//
+// 存在意义：syscall.Statfs_t.Bsize 在 64 位平台是 int64、在 32 位平台
+// （linux/arm、linux/386）是 int32 —— 直传 util.ToUint64 会在 32 位交叉编译时
+// 类型不匹配，写死 int64(...) 又会在 64 位平台触发 gosec G115。
+// 用类型参数一次覆盖两种位宽，源码同一处调用三架构通吃。
+func ToUint64FromSigned[T ~int32 | ~int64](v T) uint64 {
+	if v <= 0 {
+		return 0
+	}
+	return uint64(v)
+}
+
 // ToInt64 把 uint 转为 int64，超上限钳到 MaxInt64。
 func ToInt64(v uint) int64 {
 	if uint64(v) > math.MaxInt64 {

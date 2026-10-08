@@ -51,7 +51,9 @@ func statfsUsage(q *diskQuery, mount Disk) (Disk, bool) {
 		return Disk{}, false
 	}
 	// 块大小与块数相乘得到总容量（Bavail 为普通用户可用块数）
-	blockSize := util.ToUint64(buf.Bsize)
+	// ⚠️ Bsize 在 64 位平台是 int64、32 位平台（arm/386）是 int32，
+	//    用 ToUint64FromSigned 才能一次适配三条交叉编译线
+	blockSize := util.ToUint64FromSigned(buf.Bsize)
 	total := buf.Blocks * blockSize
 	if total == 0 {
 		return Disk{}, false
