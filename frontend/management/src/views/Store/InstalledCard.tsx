@@ -45,6 +45,7 @@ export default function InstalledCard({
   onUninstall,
   onDetail,
   onLogs,
+  onInfo,
 }: {
   item: StoreInstalledItem; /** 已安装应用数据（必填） */
   accessAddress: string; /** 系统设置的访问地址（端口跳转 URL 拼接，空=回退当前主机） */
@@ -53,6 +54,7 @@ export default function InstalledCard({
   onUninstall: (item: StoreInstalledItem) => void; // 卸载回调（必填）
   onDetail: (item: StoreInstalledItem) => void; // 详情回调（必填）
   onLogs: (item: StoreInstalledItem) => void; // 日志回调（必填）
+  onInfo: (item: StoreInstalledItem) => void; // 应用信息回调（点击应用名称，必填）
 }) {
   const [iconBroken, setIconBroken] = useState(false);
   // starting / unhealthy 时容器仍在运行：电源操作按已启动处理
@@ -78,9 +80,14 @@ export default function InstalledCard({
           </div>
         )}
         <div className="store-installed-title">
-          <span className="store-installed-name">
-            {item.app_name || item.ident}
-          </span>
+          <Tooltip title="点击查看应用信息">
+            <span
+              className="store-installed-name store-installed-name-link"
+              onClick={() => onInfo(item)}
+            >
+              {item.app_name || item.ident}
+            </span>
+          </Tooltip>
           <span className="store-installed-tags">
             {runStateTag(item.run_state)}
             {item.status === "failed" ? <Tag color="red">异常</Tag> : null}
