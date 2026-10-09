@@ -76,6 +76,9 @@
 #                            覆盖镜像地址（默认见 .cnb/env.yml 的 .images-cn.build）
 #    GVT_CHECK_DRY_RUN=1     只打印将执行的命令，不真跑（本地排障；不需要引擎）
 #    GVT_CHECK_IMAGE_PULL=0  跳过强制拉取（改用节点已有镜像；排障用，日常别关）
+#    GVT_CHECK_CACHE_DIR     覆盖工作目录（默认 ${TMPDIR:-/tmp}/gvt-check-cache/
+#                            **<检出指纹>** —— 目录名带指纹是为了让同节点的
+#                            并发流水线各用各的，见「工作目录」一节）
 #    GVT_SKIP_CHECKS         本次运行**关掉**的检查项（取值唯一来源 .cnb/env.yml，
 #                            本地直接跑时本脚本从该文件兜底读）——见下一节
 #
@@ -146,11 +149,11 @@
 #  宿主机直跑节点上就直接判红（构建 cnb-g3b-1k4987997 现场）。
 #  既然每次都拉最新镜像，镜像本身就自带工具，这层缓存只剩「和镜像抢目录」的风险：
 #  改为**不挂缓存**，检查环境完全由镜像决定（少一层变量，失败也少一个怀疑对象）。
-#  ⚠️ 现在**什么都不往镜像里挂**（连 /go 都不挂）：见下方「清空 /go」一节 ——
-#     那个挂载点曾经同时是「模块缓存」和「/workspace 污染源」，两条路都堵。
+#  ⚠️ 工具链缓存不挂；**模块缓存要挂**（见下方「/go」一节）——
+#     `-v <目录>:/go` 曾经同时是「模块缓存」和「/workspace 污染源」，两条路都堵。
 #
 
-#  ── 清空宿主机的 /go 之后再挂进镜像（2026-10-08，ISSUE #76 第二轮）────
+#  ── 挂给镜像的 /go：清掉构建垃圾，但模块缓存先预热（2026-10-08 / 2026-10-09）────
 #  上一轮给 `docker run` 加了 `-t`、又加了实时回放，构建 cnb-rtc-1k4des7qe
 #  依然「10 分钟无输出」被杀。把那次日志与**成功**的那次（2h 那次）逐项对齐，
 #  差别只有一处：**这次多挂了 Go 模块缓存**。深挖下去是两个坑叠在一起：
@@ -169,13 +172,15 @@
 #     由 replay 实时吐出来 —— 所以「一直在输出」也没能救回看门狗，
 #     真正掐死它的是两条输出之间的 10 分钟空档）。
 #
-#  做法：挂载点**保留**（遮住镜像内那份），但把宿主机侧目录**清空**，
-#  让容器里始终从零开始：
-#    · /go 空 → 源码树干净，GO 命令不再穿透垃圾；
-#    · 模块缓存本来就拿不到，索性不给它「半份缓存」的念想 —— 反正每次
-#      都要拉最新镜像，镜像自带的缓存才是干净可用的那份（见上一节）。
-#  代价：每个检查项可能各下载一次依赖。这正是「清空」换来的**确定性** ——
-#  比「有时用得上、有时用不上」的缓存更值得，且 `-t` + 实时回放保证过程可见。
+#  做法：挂载点**保留**（遮住镜像内那份），但把宿主机侧目录里的**构建垃圾清掉**，
+#  **模块缓存先预热好再挂**：
+#    · /go/src 不落垃圾 → 源码树干净，GO 命令不再穿透无关文件；
+#    · pkg/mod 先 `go mod download` 灌满 → golangci-lint 的类型检查有依赖可读，
+#      不必每个检查项各自重下一次。
+#  ⚠️ 「整个清空」是这一节在 2026-10-08 的写法，已被 PR #91 推翻：
+#     它把 GOMODCACHE 一起拔了，于是 golangci-lint 报
+#     `could not import …/gin@v1.12.0/auth.go: no such file or directory (typecheck)`，
+#     形状像代码问题。确定性的代价不该是「缓存空着」。
 #  ⚠️ 只清空仓库之外的那个目录（上一条 die 已经保过底），**不要**写成
 #     `rm -rf /go` 之类对绝对路径动手的形态 —— 宿主机上真有 /go 时同样危险。
 #  ── 输出必须实时可见（2026-10-08，ISSUE #76 现场）────────────
@@ -189,10 +194,13 @@
 #  解法三条，缺一不可：
 #    · `docker run -t` —— 让容器内认为 stdout 是终端，改**行缓冲**；
 #    · replay_until_done —— 输出落盘后由宿主机侧**实时回放**到 CI 日志；
-#    · 把宿主机的 /go **清空后**挂进镜像（见下）—— `-v <空目录>:/go`
-#      不是加速手段，而是**为了遮住镜像里那份被污染的 /go**（它会把 2000+
-#      个无关文件塞进源码树，让每一次 GO 命令都重复下载全部依赖，把 10 分钟
-#      的静默期坐实）。这一条单独看不像「输出」问题，实测却是耗时的主要来源。
+#    · 把宿主机的 /go 挂进镜像（见下）—— `-v <目录>:/go` 不是加速手段，
+#      而是**为了遮住镜像里那份被污染的 /go**（它会把 2000+ 个无关文件塞进
+#      源码树，让每一次 GO 命令都重复下载全部依赖，把 10 分钟的静默期坐实）。
+#      这一条单独看不像「输出」问题，实测却是耗时的主要来源。
+#      ⚠️ 2026-10-09（PR #91）修正：这份目录**不能整个清空** —— 模块缓存要
+#         先预热再挂，否则 golangci-lint 的类型检查会因 GOMODCACHE 空着而报
+#         「包不存在」。清的是 /go/src 那类构建垃圾，留的是 pkg/mod。
 #  ⚠️ 回放**不能**写成 `cmd | tee`：POSIX sh 没有 `pipefail`，管道退出码是
 #     tee 的（恒 0），检查的真实失败会被吞成「全绿」—— 这是本仓库最忌讳的
 #     假绿（门禁宁可红）。故一律走**重定向 + wait**，退出码如实返回。
@@ -509,22 +517,71 @@ fi
 #  ⚠️ 必须落在**仓库之外**（系统临时目录）：后端模块 dir="."，`gvt hook -m`
 #     会走遍全仓且不读 .gitignore，这些文件落在仓内会被当成源码扫描
 #     （gofmt / 行数 / TODO 必红）。
-GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_DIR:-${TMPDIR:-/tmp}/gvt-check-cache}"
+#
+#  ── 目录名带**本次检出**的指纹（2026-10-09，本次判红现场）──────────
+#  前后端是**两条并发流水线**，但同落组织构建机 —— 也就是**同一个 /tmp**。
+#  原先目录名是固定的 `gvt-check-cache`，两条流水线于是共用 `check-cfg`：
+#  前端先跑 `rm -rf check-cfg/.gvt` 再重建，后端同时也在往 `.gvt` 里解包 ——
+#  目录被对面删掉的一瞬间，解包侧 tar 就只剩一屏
+#      `tar: ./docker：无法 mkdir: 没有那个文件或目录`
+#  （构建 cnb-i92-1k4ftqbae-001 现场：后端只撑了 2.5s，日志里除了 tar 报错
+#   什么都没有，看起来像配置写错，实则是两条流水线在 /tmp 里抢同一份配置副本）。
+#  指纹取**检出路径**（平台给每条流水线各自准备检出，路径本就唯一：
+#  `...-001~xxxx/workspace` vs `...-002~yyyy/workspace`），哈希后做目录名后缀：
+#    · 两条流水线各用各的，互不触碰 —— 竞态从根上消失，不是加锁绕开；
+#    · 同一节点上重跑同一条流水线仍是同一个目录（指纹稳定，日志路径可预期）；
+#    · 不做 `mktemp -d`（每次路径都变，排障时「上一条的日志」再也找不到）。
+GVT_CHECK_CACHE_BASE="${TMPDIR:-/tmp}/gvt-check-cache"
+if [ -n "${GVT_CHECK_CACHE_DIR:-}" ]; then
+	: # 外部显式指定优先（本地排障，与 TMPDIR 同口径可覆盖）
+else
+	if command -v sha256sum >/dev/null 2>&1; then
+		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | sha256sum | cut -c1-8)"
+	else
+		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | cksum | awk '{print $1}')"
+	fi
+	GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_BASE}/${GVT_CHECK_CACHE_KEY}"
+fi
 case "$GVT_CHECK_CACHE_DIR/" in
 "$ROOT_DIR"/*) die "工作目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
 esac
 mkdir -p "$GVT_CHECK_CACHE_DIR"
 
-# 挂载给镜像的 /go 是一个**空目录**（每次检查前清空）——
-#   · 不挂它，容器里就是镜像自带的那份 /go：里面除了干净的模块缓存，
-#     还留着 /go/src/<host>/<path> 这类构建临时检出 —— 后端模块 dir="."
-#     会把它当源码遍历，每个 GO 命令白等几分钟（ISSUE #76 第二轮现场）；
-#   · 挂了它但不挂缓存，等于告诉 Go「这里有缓存」却永远读不到，
-#     源码树也照样干净（见头部「清空宿主机的 /go 之后再挂进镜像」）。
+# 挂给镜像的 /go：**清掉 /go/src 那类构建垃圾，但把模块缓存预热好再挂**。
+#
+#  ── 为什么不能只清空（2026-10-09 修）────────────────────────
+#  上一版把宿主机的 /go 挂载点**整个清空**后挂进容器。出发点是对的
+#  （遮住镜像里被构建垃圾污染的 /go/src），但代价是 GOMODCACHE 也一起空了：
+#    · 每个用到依赖的检查项都要从零 `go mod download`（CI 日志里几百行
+#      `go: downloading` 就是这么来的）；
+#    · 而 `golangci-lint` **不下载依赖**，它按 GOMODCACHE 做类型检查 ——
+#      缓存空着时它拿到的是「模块目录不存在」：
+#        internal/requestid/requestid.go:17:2: could not import github.com/gin-gonic/gin
+#            (/go/pkg/mod/github.com/gin-gonic/gin@v1.12.0/auth.go:1: no such file or directory) (typecheck)
+#        github.com/ugorji/go/codec: .../asm: chdir /go/pkg/mod/.../codec@v1.3.1: no such file or directory
+#        go vet / go build: FAIL ... [build failed]
+#      看起来像「代码引用了不存在的包」，实则是**缓存被我们自己拔空了**
+#      （PR #91 第一轮后端线现场；同一条线上一轮把它读成「源码树脏」）
+#
+#  ── 做法：一次预热，全程复用（确定性不变）──────────────────
+#  · 进镜像前用**检查镜像本身**跑一次 `go mod download`（借节点 docker），
+#    把依赖灌进 $GVT_GO_MOUNT/pkg/mod；
+#  · 再把这份**预热好的**目录挂进容器的 /go —— 各检查项共用一份完整缓存，
+#    golangci-lint 的类型检查自然有依赖可读；
+#  · `/go/src` 那类构建垃圾**不产生**（只 mkdir pkg/mod，且下载用的是
+#    容器内一次性的 GOPATH，不写宿主机的 /go/src）；
+#  · 预热失败即判红（模块下不全时后面必然红，且红的形状是「代码问题」，
+#    会把人引到错方向 —— 门禁宁可在这里响亮失败）。
+#  ⚠️ 预热**不做「有缓存就跳过」**：`go mod download` 本身幂等且会按 go.mod
+#     补齐缺的模块，跳过判断只会多一处会漂移的状态。
 GVT_GO_MOUNT="$GVT_CHECK_CACHE_DIR/go"
-mkdir -p "$GVT_GO_MOUNT"
+GVT_GO_MODCACHE="$GVT_GO_MOUNT/pkg/mod"
+mkdir -p "$GVT_GO_MODCACHE"
+# 清掉上一次留下的 /go/src（构建垃圾的落点）与 bin；pkg/mod 保留（预热成果）
 if [ "${GVT_CHECK_GO_MOUNT_CLEAN:-1}" = "1" ]; then
-	find "$GVT_GO_MOUNT" -mindepth 1 -exec rm -rf {} + 2>/dev/null || true
+	find "$GVT_GO_MOUNT" -mindepth 1 -maxdepth 1 \
+		! -name pkg -exec rm -rf {} + 2>/dev/null || true
+	mkdir -p "$GVT_GO_MODCACHE"
 fi
 
 # ------------------------------------------------------------
@@ -537,6 +594,12 @@ fi
 #  ⚠️ 后端模块配置固定叫 backend.toml（标识恒为 backend），前端与它同树，
 #     缺任何一个都在这里判红（判据见 check-dev-multistage.sh 的 ⑨.x）。
 # ------------------------------------------------------------
+# 第六轮（2026-10-09）**删掉了整个「配置副本」机制**：容器只挂仓库本身
+# （-v "$PWD:$PWD"），.gvt 用的就是工作区里那份 —— 没有副本目录、没有
+# 「盖住工作区 .gvt」的嵌套挂载，也就没有「副本挂哪 / 复制到第几层」这些口径。
+# 残留在 /tmp 里的历史副本目录（check-cfg/）不属于本次检出，**本脚本不碰**：
+# 它不会以任何方式盖住工作区的 .gvt，留着不影响检查结论（排障时可手工清）。
+# 于是「按检出指纹隔离缓存目录」只为 /go 模块缓存与各类落盘日志服务。
 _cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" # 工作区里的 .../.gvt
 [ -d "$_cfg_tree" ] || die "工作区里没有 .gvt 配置树：$_cfg_tree（后端标识依赖 .gvt/hook/backend/backend.toml）"
 [ -f "$_cfg_tree/hook/backend/backend.toml" ] ||
@@ -727,32 +790,84 @@ run_module() {
 
 # 把 .gvtLog 下的明细文件回放到 CI 日志（只读、不判红）
 #   ⚠️ 末尾用 `|| true`：本函数是**附加信息**，读不到不能反过来改变检查结论。
+#
+#  ── 为什么要在**两个根**下找 ────────
+#  gvt 把 .gvtLog/ 写在 **WORKSPACE** 下；WORKSPACE 恒为**工作区**（$PWD），
+#  所以根就是 $ROOT_DIR/.gvtLog。
+#  ⚠️ 第六轮删掉了「配置副本」机制（副本不再存在、也不再挂进容器），
+#     历史上还查过 `$GVT_CHECK_CFG_MOUNT/.gvtLog` 那份兜底 —— 现在没有第二个根，
+#     留着那段会让下一个读它的人去找一个永远不存在的目录。
+#  现场教训（2026-10-09）：日志落在 WORKSPACE 下，而回放只读了一个根，
+#  前端线判红时 CI 日志里一个字明细都没有，只剩「失败模块: frontend/management」。
+#  所以：定位不到就明说查过哪里，别再静默返回。
 _dump_gvtlog() {
-	[ -d "$ROOT_DIR/.gvtLog" ] || return 0
-	# 后端模块的 .gvtLog 落在 `.gvtLog/root/`（模块 dir="."），前端落在
-	# `.gvtLog/frontend-management/`（见 gvt 的模块名扁平化）—— 两处都覆盖，
-	# 免得只有后端线的明细可读、前端线又回到「只报一句『未通过』」。
-	for _f in \
-		"$ROOT_DIR/.gvtLog/root/gosec.log" \
-		"$ROOT_DIR/.gvtLog/root/nilaway.log" \
-		"$ROOT_DIR/.gvtLog/root/golangci-lint.log" \
-		"$ROOT_DIR/.gvtLog/root/govulncheck.log" \
-		"$ROOT_DIR/.gvtLog/frontend-management/build.log" \
-		"$ROOT_DIR/.gvtLog/frontend-management/ts-types.log" \
-		"$ROOT_DIR/.gvtLog/frontend-management/lint.log" \
-		"$ROOT_DIR/.gvtLog/frontend-management/format.log"; do
-		[ -s "$_f" ] || continue
-		log "---- 明细：${_f#"$ROOT_DIR"/} ----"
-		# ⚠️ 只取**尾部**：gosec 的日志绝大部分是 `Import directory` /
-		#    `Checking file` 这类进度噪声（几百上千行），真正的 findings
-		#    （`file.go:12: [G404] ...`）在最末尾 —— 从头 tail 会只看到进度。
-		sed -n '1,5p' "$_f" || true
-		_lines="$(wc -l <"$_f" | tr -d '[:space:]')"
-		if [ "$_lines" -gt 5 ]; then
-			log "（中间 $((_lines - 5)) 行进度输出已省略，这里是末尾 120 行）"
-			tail -n 120 "$_f" || true
-		fi
-	done
+	_dumped=0
+	_gvtlog_root=""
+	# ① 定位「.gvtLog 落在哪个根」：WORKSPACE 恒为工作区（$PWD），
+	#    gvt 于是把 .gvtLog/ 写在**工作区**下（= $ROOT_DIR/.gvtLog）。
+	[ -d "$ROOT_DIR/.gvtLog" ] && _gvtlog_root="$ROOT_DIR/.gvtLog"
+
+	# ② 项级摘要（gvt-hook.log）：判红时「哪一个检查项没过」就写在里面 ——
+	#    这是最该先给读者的一行，比任何工具明细都直接。
+	if [ -n "$_gvtlog_root" ] && [ -s "$_gvtlog_root/gvt-hook.log" ]; then
+		log "---- 项级摘要：gvt-hook.log（失败项在这里）----"
+		tail -n 80 "$_gvtlog_root/gvt-hook.log" || true
+		_dumped=1
+	fi
+
+	# ③ 工具明细：原样只挑已知的几份 —— 后端在 `.gvtLog/root/`（模块 dir="."），
+	#    前端在 `.gvtLog/frontend-management/`（模块名扁平化）。两边都放，
+	#    免得只有后端线的明细可读、前端线又回到「只报一句『未通过』」。
+	if [ -n "$_gvtlog_root" ]; then
+		for _f in \
+			"$_gvtlog_root/root/gosec.log" \
+			"$_gvtlog_root/root/nilaway.log" \
+			"$_gvtlog_root/root/golangci-lint.log" \
+			"$_gvtlog_root/root/govulncheck.log" \
+			"$_gvtlog_root/frontend-management/build.log" \
+			"$_gvtlog_root/frontend-management/ts-types.log" \
+			"$_gvtlog_root/frontend-management/lint.log" \
+			"$_gvtlog_root/frontend-management/format.log"; do
+			[ -s "$_f" ] || continue
+			log "---- 明细：${_f#"$_gvtlog_root"/} ----"
+			# ⚠️ 只取**尾部**：gosec 的日志绝大部分是 `Import directory` /
+			#    `Checking file` 这类进度噪声（几百上千行），真正的 findings
+			#    （`file.go:12: [G404] ...`）在最末尾 —— 从头 tail 会只看到进度。
+			sed -n '1,5p' "$_f" || true
+			_lines="$(wc -l <"$_f" | tr -d '[:space:]')"
+			if [ "$_lines" -gt 5 ]; then
+				log "（中间 $((_lines - 5)) 行进度输出已省略，这里是末尾 120 行）"
+				tail -n 120 "$_f" || true
+			fi
+			_dumped=1
+		done
+	fi
+
+	# ④ 模块自己的失败报告：`.gvtLog/<模块>/` 下是**前端线最该看的那份** ——
+	#    前端检查项（vite build / tsc / prettier…）的失败原文留在那里，
+	#    而 ② 的 gvt-hook.log 只给到「失败模块: frontend/management」这一行。
+	#    PR #97 前端线现场就是「② 有了、④ 没放」，日志里只有模块名，
+	#    仍然没法据此改代码。这里把每个模块目录下的文本报告按**尾部**放出来。
+	if [ -n "$_gvtlog_root" ]; then
+		for _d in "$_gvtlog_root"/*/; do
+			[ -d "$_d" ] || continue
+			case "$_d" in */check-trace/) continue ;; esac
+			_mod="${_d#"$_gvtlog_root"/}"
+			_mod="${_mod%/}"
+			for _f in "$_d"*.log "$_d"*.txt; do
+				[ -s "$_f" ] || continue
+				log "---- 模块报告：.gvtLog/$_mod/$(basename "$_f") ----"
+				tail -n 120 "$_f" || true
+				_dumped=1
+			done
+		done
+	fi
+
+	# ⑤ 兜底：上面一条都没命中时，把「没有明细可放」这件事说出来 ——
+	#    静默返回会让下一次排障又以为「脚本忘了回放」，白再找一轮。
+	if [ "$_dumped" = "0" ]; then
+		log "（未找到可回放的 .gvtLog 明细：已查 $ROOT_DIR/.gvtLog，含各模块子目录）"
+	fi
 	return 0
 }
 
@@ -846,8 +961,104 @@ prepare_frontend_deps() {
 }
 
 # ------------------------------------------------------------
+# 后端模块前置：把 Go 依赖预热进挂载给镜像的模块缓存
+#
+#  为什么必须做：见上方「挂给镜像的 /go」。`golangci-lint` 不下载依赖、只按
+#  GOMODCACHE 做类型检查；缓存空着时它会报「包不存在」（形状像代码问题），
+#  所以进镜像之前先把 go.mod 里的依赖下全。
+#
+#  借节点 docker 跑**检查镜像本身**：
+#    · 镜像里就是检查要用的那套工具链（当前 go1.27.1）—— 预热与检查口径同源，
+#      不会出现「下依赖的 Go 与检查的 Go 不是同一个版本」；
+#    · `go mod download` 只认 go.mod 的 go 指令，用**更旧**的 golang 镜像会直接
+#      以「go.mod requires go >= 1.27.1」失败（容器里 GOTOOLCHAIN=local，不会去
+#      下更高版本）；而 `golang:1.27-alpine` 这类 tag 是否存在只能靠构建时撞 ——
+#      不如用那个「因为要检查所以必然已拉取」的镜像，零新增依赖；
+#    · 镜像 ENTRYPOINT 是 gvt-check，故显式 `--entrypoint= sh -c`。
+#  工作目录挂**只读**（下载只需读 go.mod / go.sum），GOMODCACHE 指到宿主机
+#  的 $GVT_GO_MODCACHE（预热成果，随后挂进检查镜像）。
+#
+#  ⚠️ **不要给 `go mod download` 加 `-mod`**（含 `GOFLAGS=-mod=mod`）：
+#     `-mod` 是 build/list 系的 flag，`go mod download` 不认它，会以
+#     `flag provided but not defined: -mod` 失败；而 GOFLAGS 更狠 —— 它把
+#     `-mod=mod` 塞进**每一次** go 调用，报出来的却是
+#     `go.mod:N: unknown directive: #`（解析器把 GOFLAGS 里的东西一起吞了），
+#     读起来像「go.mod 写坏了」。当时本仓库 go.mod 里真有 `#` 说明行，
+#     于是这条错误特别像真的（PR #97 后端线现场）。那批 `#` 已在 PR #98 改成
+#     `//`，但这条红线与它是两件事：口径与 build-binaries.sh 一致，**不带 -mod**。
+#  ⚠️ 与 npm ci 一样走「落盘 + 回放」：`go mod download` 在国内源下也可能
+#     安静几分钟，直接跑会撞上「10m 无输出」的看门狗。
+#  ⚠️ 失败即 die：模块下不全时后面每条检查都会红，而红的形状是「代码问题」。
+# ------------------------------------------------------------
+prewarm_go_modcache() {
+	_img="$1"
+	[ -f "$ROOT_DIR/go.mod" ] || {
+		log "无 go.mod —— 跳过 Go 依赖预热"
+		return 0
+	}
+	log "---- 预热 Go 模块缓存（go mod download，用检查镜像 $_img）----"
+
+	# ── 为什么喂给 go 的是 go.mod 的**副本**而不是工作区那份 ──────
+	#  ① 历史原因（PR #97 现场）：本仓库的 go.mod 曾有 `#` 开头的说明行
+	#     （不是 go.mod 的合法注释，合法形态只有 `//`），裸 `go mod download`
+	#     会直接报 `go: errors parsing go.mod: go.mod:3: unknown directive: #`
+	#     —— 读起来像「go.mod 被写坏了」，实则只是注释形态。那批 `#` 已在
+	#     PR #98 一并改成 `//`（见 CHANGELOG 同日那条），所以**现在清洗这一步
+	#     是空转**；留着它是**防御性**的：一旦 `#` 行回来，预热不会先炸成
+	#     「go.mod 写坏了」那种误导性形状（清洗对合法内容零影响，逐行 grep 而已）。
+	#  ② 现役理由：预热**绝不在工作区里跑 go**（`go mod download` 会写
+	#     go.sum / 可能改 go.mod），一律喂副本 —— 工作区的 go.mod 一个字节不动。
+	#  只保留 `module` / `go` / `require` … 这些真指令所在的行，其余原样。
+	_stage="$GVT_CHECK_CACHE_DIR/go-mod-stage"
+	rm -rf "$_stage"
+	mkdir -p "$_stage"
+	cp "$ROOT_DIR/go.mod" "$_stage/go.mod"
+	[ -f "$ROOT_DIR/go.sum" ] && cp "$ROOT_DIR/go.sum" "$_stage/go.sum"
+	# `#` 行只在 go.mod / go.sum 里出现，删掉即可（不影响任何指令）
+	for _f in "$_stage/go.mod" "$_stage/go.sum"; do
+		[ -f "$_f" ] || continue
+		grep -v '^[[:space:]]*#' "$_f" >"$_f.clean" && mv "$_f.clean" "$_f"
+	done
+	# 依赖清单是「模块图」的输入：清洗后必须仍能读出 module 与 go 指令
+	grep -q '^module ' "$_stage/go.mod" ||
+		die "清洗后的 go.mod 读不到 module 指令：$_stage/go.mod —— 预热没有可用的输入"
+
+	_log="$GVT_CHECK_CACHE_DIR/go-mod-download.log"
+	: >"$_log"
+	(
+		_old_ifs="$IFS"
+		IFS='
+'
+		# shellcheck disable=SC2086
+		set -- $GATE_ENGINE_SET
+		IFS="$_old_ifs"
+		"$@" run --rm -t --pull=always --entrypoint= \
+			-e HOME=/tmp \
+			-e GOMODCACHE=/gomodcache \
+			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
+			-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
+			-v "$GVT_GO_MODCACHE:/gomodcache" \
+			-v "$_stage:/src:ro" \
+			-w /src \
+			"$_img" \
+			sh -c "go mod download"
+	) >"$_log" 2>&1 &
+	_go_rc=0
+	replay_until_done "$_log" "$!" "Go 依赖预热" || _go_rc=$?
+	[ "$_go_rc" = "0" ] || die "Go 依赖预热失败（go mod download，原始输出：$_log）
+      · 预热不全时 golangci-lint 会把「依赖缺失」报成「包不存在」（typecheck），
+        读起来像代码问题 —— 门禁不在这里降级放行；
+      · 输入是**清洗过 \`#\` 行的 go.mod 副本**（$_stage/go.mod，工作区未改动）；
+      · 源地址：GOPROXY=${GOPROXY:-https://goproxy.cn,direct}。"
+	log "✅ Go 模块缓存就绪（$GVT_GO_MODCACHE）"
+}
+
+# ------------------------------------------------------------
 # 执行（单模块、单进程 —— 本脚本的全部职责）
-#   ①（仅前端）装依赖 → ②强制拉镜像 → ③跑检查镜像 → ④如实返回退出码
+#   ①（仅前端）装依赖 → ②强制拉镜像 → ③（仅后端）预热 Go 模块缓存
+#   → ④跑检查镜像 → ⑤如实返回退出码
+#   ⚠️ 拉镜像排在预热之前：预热用的就是检查镜像本身，先拉一次后面直接复用
+#      （少一次 pull，且拉取失败在推进到检查之前就报出来）。
 #
 #  ⚠️ 本脚本**不做并行/拆分**（ISSUE #59 三轮）：一次调用只跑一个模块，
 #     拆分由**两条独立流水线**承载（.cnb/dev-produce.yml 的
@@ -859,7 +1070,12 @@ case "$MODULE" in
 frontend/*) prepare_frontend_deps "$FRONTEND_DIR" ;;
 esac
 
+# 镜像先拉：预热也用这个镜像（省一次 pull；且拉取失败要在这里就响亮报出来）
 pull_image "$IMG"
+
+case "$MODULE" in
+backend) prewarm_go_modcache "$IMG" ;;
+esac
 
 _rc=0
 run_module "$MODULE" "$IMG" || _rc=$?
