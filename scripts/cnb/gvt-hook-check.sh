@@ -76,6 +76,9 @@
 #                            覆盖镜像地址（默认见 .cnb/env.yml 的 .images-cn.build）
 #    GVT_CHECK_DRY_RUN=1     只打印将执行的命令，不真跑（本地排障；不需要引擎）
 #    GVT_CHECK_IMAGE_PULL=0  跳过强制拉取（改用节点已有镜像；排障用，日常别关）
+#    GVT_CHECK_CACHE_DIR     覆盖工作目录（默认 ${TMPDIR:-/tmp}/gvt-check-cache/
+#                            **<检出指纹>** —— 目录名带指纹是为了让同节点的
+#                            并发流水线各用各的，见「工作目录」一节）
 #    GVT_SKIP_CHECKS         本次运行**关掉**的检查项（取值唯一来源 .cnb/env.yml，
 #                            本地直接跑时本脚本从该文件兜底读）——见下一节
 #
@@ -528,7 +531,31 @@ fi
 #  ⚠️ 必须落在**仓库之外**（系统临时目录）：后端模块 dir="."，`gvt hook -m`
 #     会走遍全仓且不读 .gitignore，这些文件落在仓内会被当成源码扫描
 #     （gofmt / 行数 / TODO 必红）。
-GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_DIR:-${TMPDIR:-/tmp}/gvt-check-cache}"
+#
+#  ── 目录名带**本次检出**的指纹（2026-10-09，本次判红现场）──────────
+#  前后端是**两条并发流水线**，但同落组织构建机 —— 也就是**同一个 /tmp**。
+#  原先目录名是固定的 `gvt-check-cache`，两条流水线于是共用 `check-cfg`：
+#  前端先跑 `rm -rf check-cfg/.gvt` 再重建，后端同时也在往 `.gvt` 里解包 ——
+#  目录被对面删掉的一瞬间，解包侧 tar 就只剩一屏
+#      `tar: ./docker：无法 mkdir: 没有那个文件或目录`
+#  （构建 cnb-i92-1k4ftqbae-001 现场：后端只撑了 2.5s，日志里除了 tar 报错
+#   什么都没有，看起来像配置写错，实则是两条流水线在 /tmp 里抢同一份配置副本）。
+#  指纹取**检出路径**（平台给每条流水线各自准备检出，路径本就唯一：
+#  `...-001~xxxx/workspace` vs `...-002~yyyy/workspace`），哈希后做目录名后缀：
+#    · 两条流水线各用各的，互不触碰 —— 竞态从根上消失，不是加锁绕开；
+#    · 同一节点上重跑同一条流水线仍是同一个目录（指纹稳定，日志路径可预期）；
+#    · 不做 `mktemp -d`（每次路径都变，排障时「上一条的日志」再也找不到）。
+GVT_CHECK_CACHE_BASE="${TMPDIR:-/tmp}/gvt-check-cache"
+if [ -n "${GVT_CHECK_CACHE_DIR:-}" ]; then
+	: # 外部显式指定优先（本地排障，与 TMPDIR 同口径可覆盖）
+else
+	if command -v sha256sum >/dev/null 2>&1; then
+		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | sha256sum | cut -c1-8)"
+	else
+		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | cksum | awk '{print $1}')"
+	fi
+	GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_BASE}/${GVT_CHECK_CACHE_KEY}"
+fi
 case "$GVT_CHECK_CACHE_DIR/" in
 "$ROOT_DIR"/*) die "工作目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
 esac
@@ -557,15 +584,24 @@ fi
 # ------------------------------------------------------------
 GVT_CHECK_CFG_DIR="${GVT_CHECK_CACHE_DIR}/check-cfg"
 #  ⚠️ 挂载点与副本根**是同一个路径**（直接挂 $GVT_CHECK_CFG_DIR），
-#     `mkdir -p` 之前把**上一轮的残留**删掉：残留里可能有 `.gvt`**目录**，
-#     叠加容器以 root 写回的属主/只读位，会让下面那次复制半途而废
-#     （构建 cnb-i92-1k4ftqbae 现场：同一路径在新旧两侧都报 mkdir 失败）。
+#     `mkdir -p` 之前把**上一轮的残留**删掉。
+#  ── 「上一轮的残留」到底是什么（2026-10-09，勘误）──────────────
+#  容器以 root 挂载/写过这个目录，属主与只读位可能与宿主侧不一致；残留里
+#  还可能有 `.gvt` 目录，会让下面那次复制半途而废。
+#  ⚠️ 这里**只**处理「同一检出自己的上轮残留」，**不**是那条
+#     `tar: ./docker：无法 mkdir` 的根因 —— 那条是**两条并发流水线共用
+#     同一个固定目录**互相删（后端线只撑了 2.5s、日志里除 tar 报错什么都没有，
+#     构建 cnb-i92-1k4ftqbae-001 现场）。根因已由**目录名带检出指纹**解决
+#     （见上方 GVT_CHECK_CACHE_DIR 一节）；清残留只是同目录重跑时的卫生动作，
+#     两件事别混成一句「清掉就好了」—— 那会让下一个读它的人以为加了 rm -rf
+#     就能防住并发，于是把指纹那一段当成多余。
 #     真删不掉（权限）时明确报错，不带着脏状态往下跑。
 chmod -R u+rwX "$GVT_CHECK_CFG_DIR" 2>/dev/null || true
 rm -rf "$GVT_CHECK_CFG_DIR" 2>/dev/null || true
 if [ -e "$GVT_CHECK_CFG_DIR" ]; then
 	die "旧的检查配置副本清不掉：$GVT_CHECK_CFG_DIR
-      · 残留会与本次复制撞在同一路径（症状是 tar 连报「无法 mkdir / 无法 open」）；
+      · 本目录只属于**本次检出**（目录名带检出指纹），所以这里清不掉的只可能是
+        自己上一轮的残留，不会是别的流水线在用；
       · 它是容器（root）挂载过的目录，属主/权限可能不对，手工清一次即可：
         rm -rf $GVT_CHECK_CFG_DIR"
 fi
@@ -772,25 +808,62 @@ run_module() {
 
 # 把 .gvtLog 下的明细文件回放到 CI 日志（只读、不判红）
 #   ⚠️ 末尾用 `|| true`：本函数是**附加信息**，读不到不能反过来改变检查结论。
+#
+#  ── 为什么要在**两个根**下找（2026-10-09，本次判红现场）────────
+#  gvt 把 .gvtLog/ 写在 **WORKSPACE** 下，而我们为了「关掉的检查项」把 WORKSPACE
+#  指到了配置副本（`-e WORKSPACE=$GVT_CHECK_CFG_MOUNT_IN`，见 run_module）。
+#  于是日志落在**副本**里（宿主侧 = $GVT_CHECK_CFG_MOUNT/.gvtLog），
+#  而这里原先只读 $ROOT_DIR/.gvtLog —— 本轮前端线判红，CI 日志里却一个字
+#  明细都没有，只剩「失败模块: frontend/management」和一句指路
+#  （`各模块的失败报告与原始输出：/cnb-gvt-cfg/.gvtLog/<模块>/`，
+#   构建 cnb-i92-1k4ftqbae-002 现场：它指的就是副本那个根）。
+#  两个根都查，且**先查副本**（那才是本次真正的落点），再兜底仓内那份
+#  （旧形态 / 本地直跑时 gvt 会写回工作区）。
 _dump_gvtlog() {
-	[ -d "$ROOT_DIR/.gvtLog" ] || return 0
-	for _f in \
-		"$ROOT_DIR/.gvtLog/root/gosec.log" \
-		"$ROOT_DIR/.gvtLog/root/nilaway.log" \
-		"$ROOT_DIR/.gvtLog/root/golangci-lint.log" \
-		"$ROOT_DIR/.gvtLog/root/govulncheck.log"; do
-		[ -s "$_f" ] || continue
-		log "---- 明细：${_f#"$ROOT_DIR"/} ----"
-		# ⚠️ 只取**尾部**：gosec 的日志绝大部分是 `Import directory` /
-		#    `Checking file` 这类进度噪声（几百上千行），真正的 findings
-		#    （`file.go:12: [G404] ...`）在最末尾 —— 从头 tail 会只看到进度。
-		sed -n '1,5p' "$_f" || true
-		_lines="$(wc -l <"$_f" | tr -d '[:space:]')"
-		if [ "$_lines" -gt 5 ]; then
-			log "（中间 $((_lines - 5)) 行进度输出已省略，这里是末尾 120 行）"
-			tail -n 120 "$_f" || true
-		fi
+	_dumped=0
+	_gvtlog_root=""
+	for _cand in "$GVT_CHECK_CFG_MOUNT/.gvtLog" "$ROOT_DIR/.gvtLog"; do
+		[ -d "$_cand" ] || continue
+		_gvtlog_root="$_cand"
+		break
 	done
+
+	# ① 项级摘要（gvt-hook.log）：判红时「哪一个检查项没过」就写在里面 ——
+	#    这是最该先给读者的一行，比任何工具明细都直接。
+	if [ -n "$_gvtlog_root" ] && [ -s "$_gvtlog_root/gvt-hook.log" ]; then
+		log "---- 项级摘要：gvt-hook.log（失败项在这里）----"
+		tail -n 80 "$_gvtlog_root/gvt-hook.log" || true
+		_dumped=1
+	fi
+
+	# ② 工具明细：原样只挑已知的几份（gosec / nilaway / golangci-lint /
+	#    govulncheck），避免把 check-trace 之类的噪声整树倒进 CI 日志。
+	if [ -n "$_gvtlog_root" ]; then
+		for _f in \
+			"$_gvtlog_root/root/gosec.log" \
+			"$_gvtlog_root/root/nilaway.log" \
+			"$_gvtlog_root/root/golangci-lint.log" \
+			"$_gvtlog_root/root/govulncheck.log"; do
+			[ -s "$_f" ] || continue
+			log "---- 明细：${_f#"$_gvtlog_root"/} ----"
+			# ⚠️ 只取**尾部**：gosec 的日志绝大部分是 `Import directory` /
+			#    `Checking file` 这类进度噪声（几百上千行），真正的 findings
+			#    （`file.go:12: [G404] ...`）在最末尾 —— 从头 tail 会只看到进度。
+			sed -n '1,5p' "$_f" || true
+			_lines="$(wc -l <"$_f" | tr -d '[:space:]')"
+			if [ "$_lines" -gt 5 ]; then
+				log "（中间 $((_lines - 5)) 行进度输出已省略，这里是末尾 120 行）"
+				tail -n 120 "$_f" || true
+			fi
+			_dumped=1
+		done
+	fi
+
+	# ③ 兜底：上面一条都没命中时，把「没有明细可放」这件事说出来 ——
+	#    静默返回会让下一次排障又以为「脚本忘了回放」，白再找一轮。
+	if [ "$_dumped" = "0" ]; then
+		log "（未找到可回放的 .gvtLog 明细：已查 $GVT_CHECK_CFG_MOUNT/.gvtLog 与 $ROOT_DIR/.gvtLog）"
+	fi
 	return 0
 }
 
