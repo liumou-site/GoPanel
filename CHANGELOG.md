@@ -1,5 +1,30 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（PR #95 门禁判红：两个文件越过 250 行告警线，按职责拆文件）
+
+1. 现象（PR #95）：后端规范检查判红，失败项 `line_count`——
+   「发现 29 个文件超过警告行数 (250 行)」。
+
+2. 根因：本 PR 的新增代码把**两个已接近阈值的文件**推过了 250 行：
+   - `internal/service/store/store_app_service.go` 269 → 271（新增 `Networks` 字段与其赋值）；
+   - `internal/service/store/store_install.go`      237 → 258（新增 `applyNetworkDecls` 及其调用）。
+   两者本身内容没问题，是「文件职责太杂 + 差几行就压线」叠加所致。
+
+3. 改法（只挪位置，不动逻辑）：
+
+   - `applyNetworkDecls` 从 `store_install.go` 移到 `store_network_inject.go` ——
+     网络注入逻辑本就归这个文件（`injectStoreNetworks` / `storeNetworkSummary` 都在此），
+     `store_install.go` 只保留编排装配的调用；该文件 258 → 239。
+   - `store_app_service.go` 里的「描述 → 持久化模型」转换
+     （`fetchStoreApp` / `specToModel` / `storeOnOff`）拆到新文件
+     `store_app_model.go`，与同文件的「视图组装 / 查询」职责分开；
+     该文件 271 → 203，拆出的新文件各自远低于阈值。
+
+4. 验证：逐一核对本 PR 触达的 .go 文件行数均 ≤250（测试文件 ≤300）；
+   导入项逐个确认仍在使用，无重复符号、无未用导入；`gofmt` 口径（无行首空格 / 行尾空白）
+   已核对。逻辑零改动，仅文件归属变化。
+
+
 ### 2026-10-09（构建门禁——配置副本别当项目根，前端线不再空跑判红；连带 go.mod 的两处真伤）
 
 1. 现象（PR #98，构建 cnb-6qt-1k4fv4ba4-002）：前端线判红，但 gvt 在
