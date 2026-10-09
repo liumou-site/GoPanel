@@ -528,7 +528,29 @@ fi
 #  ⚠️ 必须落在**仓库之外**（系统临时目录）：后端模块 dir="."，`gvt hook -m`
 #     会走遍全仓且不读 .gitignore，这些文件落在仓内会被当成源码扫描
 #     （gofmt / 行数 / TODO 必红）。
-GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_DIR:-${TMPDIR:-/tmp}/gvt-check-cache}"
+#
+# ── 路径必须**每次构建/每个模块唯一**（2026-10-09，PR #95 现场）──────
+#  过去这里是一个固定路径（<tmp>/gvt-check-cache）：同一节点上**并发**的两次
+#  检查（同一构建的后端与前端就是两条独立流水线、可落在同一节点）会共用它。
+#  而脚本开头要 `rm -rf` 这个目录再重建 —— 于是 B 的清理会把 **A 正在挂载的
+#  `.gvt` 挂载源整个删掉**。容器侧表现为 readdir 一个「Lstat 还是目录、
+#  readdir 却报不存在」的 `.gvt`：
+#
+#      goimports -l .  →  readdirent .gvt: no such file or directory
+#
+#  这正是本仓库反复出现的那个 `format` 判红的真因（此前三次都记在「配置副本
+#  复制了几层」上，那三次是真 bug 但不是这一处）。症状随机（谁先清理谁赢）、
+#  报错完全不提「并发」，所以只能从「路径唯一」上根治，不能靠读报错定位。
+#  ⚠️ 不要退回固定路径：那是一个**跨构建竞态**，只在同节点并发时才现形，
+#     本地单跑永远复现不出来（这也是它反复「修好了又红」的原因）。
+#  取值来源：CNB_BUILD_ID（构建流水号，平台保证全局唯一）+ 模块标识；
+#  两者都拿不到时退化为本次进程号（同机并发仍有区分度）。
+GVT_CACHE_SCOPE="${CNB_BUILD_ID:-$$}"
+case "$MODULE" in
+"") : ;;
+*) GVT_CACHE_SCOPE="${GVT_CACHE_SCOPE}-$(printf '%s' "$MODULE" | tr '/' '-')" ;;
+esac
+GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_DIR:-${TMPDIR:-/tmp}/gvt-check-cache/${GVT_CACHE_SCOPE}}"
 case "$GVT_CHECK_CACHE_DIR/" in
 "$ROOT_DIR"/*) die "工作目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
 esac

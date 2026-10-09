@@ -1,5 +1,58 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（PR #95 门禁判红：`format` 的 `readdirent .gvt` —— 并发检查互删了对方的挂载源）
+
+1. 现象（PR #95，构建 cnb-qi0-1k4g1t8aj-001）：后端规范检查 `format` 判红，
+   报错原文：
+
+       goimports -l .  →  readdirent .gvt: no such file or directory
+
+   而**同一条命令**在同一构建里另跑过一次（`[9/21] goimports 导入分组检查`）
+   且**通过**——同命令、同 cwd，一次过、一次红，说明红的不在命令上。
+   `readdirent .gvt: no such file or directory` 是「`Lstat(.gvt)` 还是目录、
+   随后 `readdir` 却报不存在」的 TOCTOU 症状，即 **`.gvt` 这个挂载点在遍历
+   途中被从下面抽掉了**。
+
+2. 根因：检查用的宿主机工作目录是一个**全体构建共用的固定路径**
+   （`<tmp>/gvt-check-cache/check-cfg`），而脚本开头要 `rm -rf` 它再重建。
+   同一个构建的**后端与前端是两条独立流水线**（可落在同一节点），两者并发时：
+
+   - A（后端）复制 `.gvt` 并 `docker run -v .../check-cfg/.gvt:$PWD/.gvt`；
+   - B（前端）在**同一路径**上 `rm -rf` 再重建 → **把 A 正在挂载的
+     `.gvt` 挂载源整个删掉**；
+   - A 的容器 `goimports -l .` 走到 `.gvt` 时 readdir 落空 → 判红。
+
+   这正是本仓库反复出现的 `format` 判红真因。此前三次都记在「配置副本复制了
+   几层」上（那三次是**真 bug**，也各自修对了），但那一处已自洽；这次红的不是
+   它，而是「挂载源被同一个固定路径上的另一次构建删掉」。症状随机（谁先清理
+   谁赢）、报错完全不提「并发」，本地单跑永远复现不出来 —— 这也是它「修好了
+   又红」的原因。
+
+3. 改法（`scripts/cnb/gvt-hook-check.sh`，只动工作目录的作用域，不碰检查强度）：
+
+   - 工作目录根改为**按「构建 + 模块」唯一**：
+     `<tmp>/gvt-check-cache/${CNB_BUILD_ID}-${模块}`（`CNB_BUILD_ID` 是平台
+     保证全局唯一的构建流水号，模块标识里的 `/` 扁平化为 `-`）；
+   - 拿不到构建号时退化为**本次进程号**（`$$`），不退回到固定路径 ——
+     本地并发/离线跑同样不会互删；
+   - `GVT_CHECK_CACHE_DIR` 仍可整体覆盖（自检脚本与本机排障照旧）；
+   - 「必须落在仓库之外」的校验保留不动。
+
+4. 判据（`scripts/cnb/check-dev-multistage.sh` 新增 ⑤.1，**行为**断言）：
+
+   - 实跑脚本里那段作用域推导，断言「不同构建 / 不同模块 → 不同路径」——
+     文本断言在「推导写对了、结果还是固定值」时会放行，而这里要防的正是
+     「看起来做了隔离、其实没隔离」；
+   - 断言作用域推导里真的有进程号兜底（不退化为固定路径）；
+   - 负向验证：把默认路径改回固定值，⑤.1 立即判红（已实测）。
+
+5. 本地核对：`bash -n` / `dash -n`；`check-dev-multistage.sh`（含新增 ⑤.1）、
+   `check-posix-sh.sh` / `check-yaml-script-posix.sh` / `check-gvt-pipelines-split.sh` /
+   `check-mirror-coverage.sh` / `check-dockerfile-from-args.sh` / `sh-selftest.sh`
+   全绿；离机模拟「复制 → 改副本 → 挂载」端到端：容器内 `$PWD/.gvt/hook` 在位、
+   副本里被关掉的项落在挂载树内、无嵌套 `.gvt/.gvt`。
+
+
 ### 2026-10-09（PR #95 门禁判红：两个文件越过 250 行告警线，按职责拆文件）
 
 1. 现象（PR #95）：后端规范检查判红，失败项 `line_count`——

@@ -367,6 +367,46 @@ if [ -f "$GVT_CHECK" ]; then
 			bad "gvt-hook-check.sh 的缓存目录未校验是否在仓外 —— 依赖源码会被当源码扫，必红"
 		fi
 	fi
+	# ⑤.1 缓存/挂载源路径必须**每次构建、每个模块唯一**（2026-10-09，PR #95 现场）
+	#    除了「在仓外」，这条路径还不能是全体构建共用的固定值：同一节点上并发的
+	#    两次检查（同一构建的后端与前端就是两条独立流水线、可落同一节点）会共用它，
+	#    而脚本开头要 `rm -rf` 再重建 —— B 的清理把 A **正在挂载的 `.gvt` 挂载源**
+	#    删掉，容器侧表现为 readdir 一个「Lstat 是目录、readdir 却不存在」的 `.gvt`：
+	#        goimports -l .  →  readdirent .gvt: no such file or directory
+	#    症状随机、报错不提「并发」，本地单跑永不现形 —— 只能从「路径唯一」上钉住。
+	#    做法：抽出脚本里那段作用域推导实跑，断言「不同构建 / 不同模块 → 不同路径」，
+	#    并断言**退化**不会退回固定路径（拿不到构建号时也必须带上进程号）。
+	#    ⚠️ 这是**行为**断言而不是文本断言：文本断言在「推导写对了但结果还是固定值」
+	#    时会照样放行，而这里要防的正是「看起来做了隔离、其实没隔离」。
+	_scope_body="$(sed -n '/^GVT_CACHE_SCOPE=/,/^mkdir -p "\$GVT_CHECK_CACHE_DIR"/p' "$GVT_CHECK")"
+	if [ -n "$_scope_body" ]; then
+		_scope_probe="$(mktemp)"
+		{
+			printf '%s
+' 'TMPDIR=/tmp' 'ROOT_DIR=/__repo__'
+			printf '%s
+' "$_scope_body"
+			printf '%s
+' 'printf "%s\n" "$GVT_CHECK_CACHE_DIR"'
+		} >"$_scope_probe"
+		_scope_a_bk="$(CDPATH= cd /tmp && CNB_BUILD_ID=aa MODULE=backend sh "$_scope_probe" 2>/dev/null || true)"
+		_scope_a_fe="$(CDPATH= cd /tmp && CNB_BUILD_ID=aa MODULE=frontend/management sh "$_scope_probe" 2>/dev/null || true)"
+		_scope_b_bk="$(CDPATH= cd /tmp && CNB_BUILD_ID=bb MODULE=backend sh "$_scope_probe" 2>/dev/null || true)"
+		rm -f "$_scope_probe"
+		if [ -n "$_scope_a_bk" ] && [ "$_scope_a_bk" != "$_scope_a_fe" ] && [ "$_scope_a_bk" != "$_scope_b_bk" ]; then
+			ok "gvt-hook-check.sh 的缓存/挂载源路径按「构建 + 模块」唯一（并发检查不会互删挂载源）"
+		else
+			bad "gvt-hook-check.sh 的缓存/挂载源路径没有按「构建 + 模块」隔离（拿到的路径：backend=$_scope_a_bk frontend=$_scope_a_fe 另一次构建=$_scope_b_bk）—— 同节点并发检查会删掉对方正在挂载的 .gvt 源（readdirent .gvt 判红的真因）"
+		fi
+		# 拿不到构建号时必须退化为「进程号」而不是固定路径（否则离线/本地并发仍会撞）
+		if printf '%s' "$_scope_body" | grep -qF '$$'; then
+			ok "gvt-hook-check.sh 拿不到构建号时用进程号兜底（不退化为固定路径）"
+		else
+			bad "gvt-hook-check.sh 的作用域推导没有进程号兜底 —— 拿不到 CNB_BUILD_ID 时会退回固定路径，并发又互删挂载源"
+		fi
+	else
+		bad "check-dev-multistage.sh 找不到 gvt-hook-check.sh 的缓存路径作用域推导 —— 无法验证「路径唯一」"
+	fi
 	# ⑥ 不许静默跳过：缺引擎 / 镜像必须明确报错
 	if grep -q '不静默跳过' "$GVT_CHECK"; then
 		ok "gvt-hook-check.sh 缺引擎时明确报错（不静默假绿）"
