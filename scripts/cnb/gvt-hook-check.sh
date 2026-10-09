@@ -268,9 +268,21 @@ GVT_CHECK_CFG_DIR=""
 prepare_check_config() {
 	_src="$(module_toml_abs "$1")"
 	[ -f "$_src" ] || die "模块配置不存在：$_src（后端标识 $BACKEND_ID 依赖这个文件名）"
-	# ⚠️ 副本路径 = 挂载点 + **相对仓库根**的路径（$_src 是绝对路径，直接拼会
-	#    多出一层 $ROOT_DIR，副本落在挂载点之外 → 挂进去的还是原配置，静默失效）
-	_rel="${_src#"$ROOT_DIR"/}"
+	# ⚠️ 副本路径 = 挂载点 + **去掉 .gvt 之后**的路径。
+	#    · 挂载点是容器内的 $PWD/.gvt，挂载源是宿主机的 $GVT_CHECK_CFG_DIR ——
+	#      两者**逐字对齐**（下方 cp -R 的落点），所以副本根**就是 .gvt 的根**：
+	#      落进副本的路径不能再带前缀 `.gvt/`（判据见 check-dev-multistage.sh ⑨.4）。
+	#    · $_src 是绝对路径，直接用会多出一层 $ROOT_DIR，副本落在挂载点之外
+	#      → 挂进去的还是原配置，静默失效 —— 所以先去掉仓库根。
+	#      （仓库根与 `.gvt/` 两层都要去：只去一层等于把 `.gvt` 当成副本根的子目录，
+	#       容器内 `<ws>/.gvt` 就成了「套了一层 .gvt 的 .gvt」，hook/ 依旧缺席 ——
+	#       PR #98 修了整棵树的落点，这条推导漏修，于是同一处症状又红了一次。）
+	_rel="${_src#"$ROOT_DIR"/.gvt/}"
+	case "$_rel" in
+	"$_src" | /* | ../* | */../* | ..)
+		die "模块配置不在工作区的 .gvt/ 下，副本路径无从推导：$_src（工作区 .gvt 树 $_cfg_tree）"
+		;;
+	esac
 	_dst_toml="$GVT_CHECK_CFG_DIR/$_rel"
 	mkdir -p "$(dirname "$_dst_toml")"
 	_tmp="$(dirname "$_dst_toml")/.cfg.$$"
@@ -751,7 +763,7 @@ run_module() {
 		IFS="$_old_ifs"
 		"$@" run --rm -t --pull=always \
 			-v "$PWD:$PWD" -w "$PWD" \
-			-v "$GVT_CHECK_CFG_MOUNT/.gvt:$GVT_CHECK_CFG_MOUNT_IN" \
+			-v "$GVT_CHECK_CFG_MOUNT:$GVT_CHECK_CFG_MOUNT_IN" \
 			-v "$GVT_GO_MOUNT:/go" \
 			-e WORKSPACE="$PWD" \
 			-e CI=true \

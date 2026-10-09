@@ -724,7 +724,37 @@ prepare_frontend_deps() { :; }
 	else
 		bad "gvt-hook-check.sh 复制后断言的路径与落点不同源 —— 断言形同虚设（写错路径的复制照样放行）"
 	fi
+	#  ⑨.4 **落进副本**的模块配置路径，不能再带一层 `.gvt/`（2026-10-09，PR #99 现场）
+	#   机制：prepare_check_config 把模块 toml 写进副本，路径由「源文件绝对路径」推导 ——
+	#   `${_src#"$ROOT_DIR"/}` 只去掉了仓库根，副本里于是是 `<cfg>/.gvt/hook/<x>.toml`。
+	#   而副本根**就是 .gvt 的根**（同 ⑨.3），容器内 `<ws>/.gvt/hook` 依旧缺席：
+	#     · PR #98 只改了上面那条 `cp -R` 的落点（整棵树的落点），这条推导没动 ——
+	#       「树落对了、树里那份配置却写在套了一层 .gvt 的位置」，一处修一半。
+	#     · 症状与 ⑨.3 逐字相同（goimports 报 readdirent .gvt / go_mod_tidy 连带判红），
+	#       所以只钉住 ⑨.3 不够 —— 得把「落进副本的路径」也钉住。
+	if grep -qE '_rel="\$\{_src#"\$ROOT_DIR"/\.gvt/' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 的副本路径去掉了仓库根与 .gvt 两层（\$GVT_CHECK_CFG_DIR 就是 .gvt 的根）"
+	else
+		bad "gvt-hook-check.sh 推导副本路径时没去掉 .gvt 前缀（_rel 应形如 \"\${_src#\"\$ROOT_DIR\"/.gvt/}\"）—— 副本里会多出一层 .gvt，容器内 <ws>/.gvt/hook 缺席"
+	fi
+	#  整棵 .gvt 树的复制同样**只有一处**落点：两处落点会各自漂移（一处修对、另一处还是深一层）
+	if [ "$(grep -cE '^[[:space:]]*cp -R "\$_cfg_tree/\.' "$GVT_CHECK")" = "1" ]; then
+		ok "gvt-hook-check.sh 里 .gvt 树的复制只有一处（落点唯一）"
+	else
+		bad "gvt-hook-check.sh 里 .gvt 树的复制不是一处 —— 多处落点会各自漂移（一处修对、另一处还是深一层）"
+	fi
 
+	#  ⑨.5 挂载**源**也必须逐字对齐（`-v \"\$GVT_CHECK_CFG_MOUNT:\$GVT_CHECK_CFG_MOUNT_IN\"`）——
+	#   上面两条管的是「复制到哪」与「路径怎么算」，这条管「挂的是谁」。同一天同一个坑
+	#   的第三面（PR #99 现场）：`-v` 的源还写成 `\$GVT_CHECK_CFG_MOUNT/.gvt` 时，
+	#   即使复制落点已修对，挂进去的仍是那个**不存在的**子目录 —— 容器内 `<ws>/.gvt`
+	#   会变成空目录，hook/ 全缺席，症状与 ⑨.3 逐字相同。
+	#   三处口径必须同源：复制落点 == 挂载源 == 挂载源在容器内盖住的位置。
+	if grep -qF -- '-v "$GVT_CHECK_CFG_MOUNT:$GVT_CHECK_CFG_MOUNT_IN"' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 的配置挂载源是 \$GVT_CHECK_CFG_MOUNT（与复制落点同源，非 .gvt 子目录）"
+	else
+		bad "gvt-hook-check.sh 的配置挂载源不是 \$GVT_CHECK_CFG_MOUNT（形如 -v \"\$GVT_CHECK_CFG_MOUNT:\$GVT_CHECK_CFG_MOUNT_IN\"）—— 源指向 .gvt 子目录时容器内 <ws>/.gvt 是空的，hook 缺席"
+	fi
 	# ⑩.1 挂给镜像的 /go 必须是**清空过的宿主机目录**（2026-10-08，ISSUE #76 第二轮）
 	#   现场：PR 线后端检查「10 分钟无输出」被杀，同一个检查在另一台节点上
 	#   静默跑了 2 小时也照样被杀。差别只在「多挂了一份 Go 模块缓存」——
