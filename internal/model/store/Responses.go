@@ -8,13 +8,15 @@ type RepoCreateResult struct {
 
 // RepoView 仓库源视图（不含落库实体的内部时间戳）。
 type RepoView struct {
-	Id            uint   `json:"id"`              // 主键ID
-	Key           string `json:"key"`             // 唯一 KEY（应用登记与安装目录使用）
-	Name          string `json:"name"`            // 名称
-	URL           string `json:"url"`             // 仓库地址
-	Branch        string `json:"branch"`          // 远端分支
-	Description   string `json:"description"`     // 描述
-	Enabled       string `json:"enabled"`         // 1=启用 0=停用
+	Id          uint   `json:"id"`          // 主键ID
+	Key         string `json:"key"`         // 唯一 KEY（应用登记与安装目录使用）
+	Name        string `json:"name"`        // 名称
+	URL         string `json:"url"`         // 仓库地址
+	Branch      string `json:"branch"`      // 远端分支
+	Description string `json:"description"` // 描述
+	Enabled     string `json:"enabled"`     // 1=启用 0=停用
+	// Official 1=中心商店：官方应用在同步时会被补写默认自定义网络
+	//（见 service/store/store_network_official.go），网关按此判断是否注入网络策略
 	Official      string `json:"official"`        // 1=中心商店
 	Priority      int    `json:"priority"`        // 排序
 	AppCount      uint   `json:"app_count"`       // 当前应用数量（列表实时统计，统计失败回退同步快照）

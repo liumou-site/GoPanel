@@ -149,6 +149,9 @@ type networkRaw struct {
 	External bool   `toml:"external"`  // 是否外部已存在网络（true 时不创建、不改配置）
 	Service  string `toml:"service"`   // 分配固定 IP 的服务名（可空）
 	StaticIP string `toml:"static_ip"` // 该服务的固定 IPv4（须落在 subnet 内，可空）
+	// Official 由面板在同步官方商店时写入（应用描述里手写无意义，会被规范化
+	// 与校验丢弃重写）：标记该条声明是面板补写的，便于升级规范时替换。
+	Official bool `toml:"official"`
 }
 
 // healthCheckRaw 健康检查原始结构：按服务声明，安装时注入编排的 healthcheck

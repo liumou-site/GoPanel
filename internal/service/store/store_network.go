@@ -18,6 +18,9 @@ import (
 var storeNetworkNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 
 // StoreNetwork 应用声明的自定义网络。
+// Official 标记用于区分「官方商店应用由面板补写的声明」与「应用作者手写的
+// 声明」：前者在面板升级规范时会被替换为新模板，后者原样保留。它不参与
+// JSON 输出——前端只看到一份合并后的网络声明。
 type StoreNetwork struct {
 	Name     string `json:"name"`      // 网络名（compose networks 键，必填）
 	Driver   string `json:"driver"`    // 驱动（bridge / overlay，缺省 bridge）
@@ -26,6 +29,7 @@ type StoreNetwork struct {
 	External bool   `json:"external"`  // 是否为外部已存在网络（true 时不创建、不改配置）
 	Service  string `json:"service"`   // 分配固定 IP 的服务名（compose services 键，可空）
 	StaticIP string `json:"static_ip"` // 该服务的固定 IPv4（须落在 subnet 内，可空）
+	Official bool   `json:"-"`         // 是否由面板为官方商店应用补写（见类型说明）
 }
 
 // normalizeStoreNetworks 规范化并校验 [[networks]] 声明：
@@ -56,6 +60,7 @@ func normalizeStoreNetworks(raw []networkRaw) ([]StoreNetwork, error) {
 			External: item.External,
 			Service:  strings.TrimSpace(item.Service),
 			StaticIP: strings.TrimSpace(item.StaticIP),
+			Official: item.Official,
 		}
 		if err := validateStoreNetwork(&net); err != nil {
 			return nil, err
