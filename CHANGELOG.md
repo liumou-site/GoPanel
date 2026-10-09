@@ -1,5 +1,65 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（ISSUE #100：PR/PUSH 钩子改用 gvt 最新镜像，不再自己拼检查环境）
+
+gvt 侧（https://cnb.cool/liumou_site/gvt）本轮更新了**前端钩子**的用法，
+本仓库据此把 PR 与 PUSH 的规范检查接到最新镜像上，并删掉自己拼环境的那两步。
+
+**接法（检查环境完全由镜像决定）**
+
+- 镜像升到 **`check-{backend,frontend}:1.3.0`**（`.cnb/env.yml` 与
+  `scripts/cnb/image-env.sh` 两处同源），tag 仍**钉版本**，不用 `latest`。
+  地址仍取**腾讯云 CCR**（`ccr.ccs.tencentyun.com/gvt-check/...`，ISSUE #83）：
+  gvt canonical 的 CNB 制品库那份**拉取前必须 `docker login`**，而本仓库的
+  检查线不注入制品库凭据 —— 未登录时报的正是 `unauthorized to access package`
+  （issue #138）。CCR 上是同 tag 匿名可拉的复制品。
+  ⚠️ 本轮曾把地址改回 CNB 制品库，PR #101 的两条检查线各在 15s 内判红
+  （日志原文即上面那句 unauthorized），已回退。
+- gvt 1.3.0 里三件事由镜像 / gvt 自己做，本仓库**不再自己拼环境**：
+  - 前端依赖（`npm ci` / `pnpm install --frozen-lockfile` / `bun install`）
+    由 gvt 的「基础步骤」自己装；
+  - Node 由 vite+ 在**运行期**按被检查项目声明解析（不再是构建期常量）；
+  - 工作区不可写时入口脚本以 `sudo -n` 以 root 重跑（gvt issue #247）——
+    所以 `check-frontend` 默认用户是 `vp`（非 root）这件事，调用方不必知道。
+
+**脚本 `scripts/cnb/gvt-hook-check.sh`：删掉「拼环境」的两步**
+
+- 删 `prepare_frontend_deps`（借 node 镜像 `npm ci`，ISSUE #29 的旧结论）；
+- 删 `prewarm_go_modcache` + `GVT_GO_MOUNT`（借检查镜像预热 GOMODCACHE）；
+- 删连带的 `-v <目录>:/go` 挂载 —— 环境完全由镜像决定，少一层变量、少一个怀疑对象。
+- 保留并加强：模块 → 镜像映射、引擎解析（缺引擎明确报错）、强制拉镜像、
+  `-t` 行缓冲 + 实时回放 + 心跳（看门狗）、`.gvtLog` 明细回放、配置树在位断言。
+- 新增：**后端带 `GVT_TOOLS_ONLY=backend`**（由 `entry_env_args` 按模块自动加）——
+  仓库根有 `frontend/vitepress/package.json` 而 `check-backend` 镜像里没有 npm，
+  不带这个变量会在入口脚本那一步以「项目使用 npm…镜像内没有该命令」退出 1，
+  Go 检查一项都跑不到。前端**不设**（镜像自带 npm/node）。
+
+**govulncheck 开回来了（ISSUE #205 的阻塞点消失）**
+
+- 1.3.0 镜像内置的 Go 是 **1.27.2**（实测读镜像 config 的 `GOLANG_VERSION`），
+  正是那批**标准库**漏洞的修复版本 —— 当初关掉它的唯一理由不成立了。
+- 按当年写下的「四步开回来」逐条做完：镜像内置 go1.27.2 ✓ / 升两个
+  `GVT_CHECK_*_IMAGE` tag ✓ / `GVT_SKIP_CHECKS` 置空并把 `GVT_CHECK_MIN_GO`、
+  `GO_TOOLCHAIN_PATCH`、`go.mod` 的 go 指令一起挪到 1.27.2 ✓ /
+  `.gvt/hook/backend/backend.toml` 的 `[govulncheck]` 改回 `enabled = true` ✓。
+
+**release 线的 `lint-frontend` 补 `-u root`（ISSUE #100 的连带修正）**
+
+- 该门禁用 `--entrypoint=` 跑自定义命令，绕开了入口脚本的「按需以 root 重跑」；
+  而 `check-frontend` 默认用户是 `vp`，CI 检出目录归 root ——
+  `pnpm install` 写 `node_modules` 会以 EACCES 失败（报错里一个字不提「用户不对」）。
+  故显式加 `-u root`（判据与 gvt 文档一致：谁要往工作区写，就用谁）。
+
+**门禁同步**
+
+- `scripts/cnb/check-dev-multistage.sh`：⑩.1 段**反转** —— 从「清 /go 垃圾 + 排除 pkg」
+  改为断言「不再自己拼环境」（`prepare_frontend_deps` / `prewarm_go_modcache` /
+  `GVT_GO_MOUNT` 三者任一回来即判红），并新增「后端带 `GVT_TOOLS_ONLY=backend`、
+  前端不设」两条正面断言；C.2.1.1 的镜像地址样例、C.2.1.3 的「空清单」处理同步更新。
+- `docs/smoke-checklist.md`：govulncheck 条目从「当前在 CI 里被关掉」改写为
+  「已开回」，并保留「三条错误的处置方式」那几段（省一次重复踩）。
+
+
 ### 2026-10-09（合并 master 到 PR #97：删掉「配置副本」，只留下并发隔离与明细回放）
 
 本分支原本在**修「配置副本」**（工作目录按检出指纹隔离、判红时回放 `.gvtLog` 明细）。
