@@ -568,13 +568,36 @@ _cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" 
 #    ⚠️ 副本根与工作区**互不相干**（两个不同的挂载点），所以这不会让别的检查
 #       跑到副本上；同时 CONTEXT 显式指回工作区，免得 gvt 拿别处的路径去扫源码。
 GVT_CHECK_CFG_MOUNT_IN="/cnb-gvt-cfg"
-# 只重建 .gvt 子树（不动 .gvt 之外的任何东西 —— 原样保留 .gvt 的位置）
+# ── 副本必须**同时**给出 .gvt/ 与被检模块目录（2026-10-09 现场）──────────────
+#  只放 .gvt/ 是不够的：gvt 解析模块配置里的 `dir`（前端 "frontend/management"、
+#  后端 "."）时，基准同样是 **WORKSPACE**，而不是 CONTEXT。
+#  副本里只有 .gvt/ 时，`$WORKSPACE/frontend/management` 不存在 —— gvt 找不到
+#  模块目录，**一个检查项都不跑**就判「模块未通过」，CI 现场的表现是：
+#      模块: frontend/management → .gvt/hook/frontend/frontend-management.toml
+#      ⚠ 模块 frontend/management 未通过
+#  两行之间 0ms、没有任何检查项标题（prettier / oxlint / tsc 一个都没出现）。
+#  这不是「某项没过」，是「根本没开始查」—— 按「某项没过」去读会改错东西
+#  （代码本身 go test / tsc / oxlint / prettier 全绿）。
+#  所以副本要以**工作区为骨架**：除 .gvt/ 是真实副本（会被改 enabled）外，
+#  其余顶层条目**软链回工作区**。这样 `dir` 能解析到真实源码，
+#  而 .gvt/ 仍然只认副本（开关照样生效），源码也仍是工作区那份（不多挂一层）。
+#  ⚠️ 软链而不是复制：源码动辄上千文件，复制既慢又会让 gvt 扫到两份互不相干的
+#     副本；软链过后 WORKSPACE 与 CONTEXT 指向同一份源码，结论与本地一致。
+#  ⚠️ 只镜像**顶层**条目即可：gvt 用 dir 定位模块后，其下都是真实目录树。
 mkdir -p "$GVT_CHECK_CFG_MOUNT"
-rm -rf "$GVT_CHECK_CFG_MOUNT/.gvt"
+# 清掉上一次遗留的骨架（失败现场会保留副本，重跑时要重建，避免软链指向已删目标）
+find "$GVT_CHECK_CFG_MOUNT" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
 mkdir -p "$GVT_CHECK_CFG_MOUNT/.gvt"
 (cd "$_cfg_tree" && tar cf - .) | (cd "$GVT_CHECK_CFG_MOUNT/.gvt" && tar xf -) ||
 	die "复制 .gvt 配置失败：$_cfg_tree → $GVT_CHECK_CFG_MOUNT/.gvt"
-log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUNT_IN（gvt 从 WORKSPACE 读它，见本段注释）"
+# 顶层其余条目软链回工作区（跳过 .gvt：它是副本，不能链回去，否则开关失效）
+for _e in "$ROOT_DIR"/* "$ROOT_DIR"/.[!.]*; do
+	[ -e "$_e" ] || continue
+	_name="$(basename "$_e")"
+	[ "$_name" = ".gvt" ] && continue
+	ln -sfn "$_e" "$GVT_CHECK_CFG_MOUNT/$_name"
+done
+log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUNT_IN（.gvt 为真实副本，其余顶层条目软链回工作区；gvt 从 WORKSPACE 解析 .gvt 与模块 dir，见本段注释）"
 
 # ------------------------------------------------------------
 # 跑本模块：把仓库挂到 /workspace，参数透传给镜像内的 gvt
