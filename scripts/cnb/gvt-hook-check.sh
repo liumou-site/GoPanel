@@ -464,7 +464,7 @@ if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	frontend/*) log "[dry-run] run ... node 镜像 npm ci（前端依赖，目录 ${FRONTEND_DIR:-$FRONTEND_DIR_DEFAULT}）" ;;
 	esac
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>:<check-cfg> -e WORKSPACE=<check-cfg> -e CONTEXT=\"$PWD\" $IMG hook -m $MODULE"
+	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>/.gvt:$PWD/.gvt -e WORKSPACE=\"$PWD\" $IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
@@ -636,22 +636,27 @@ if [ -e "$GVT_CHECK_CFG_DIR" ]; then
         rm -rf $GVT_CHECK_CFG_DIR"
 fi
 mkdir -p "$GVT_CHECK_CFG_DIR"
-# 副本根与挂载点同路径 ⇒ gvt 的项目根（WORKSPACE）直接指这里。
-# ⚠️ 口径必须与 prepare_check_config 拼副本路径的方式一致：那里是
-#    「挂载点 + 相对仓库根的 .gvt 路径」，所以这里复制 `.gvt` 之后也要落到
-#    同一相对位置（cp -R 传入目录名即落在目标根下，两种 cp 实现一致）。
+# 副本根（本机路径）。⚠️ 口径必须与 prepare_check_config 拼副本路径的方式一致：
+# 那里是「副本根 + 相对仓库根的 .gvt 路径」，所以复制 `.gvt` 要落到同一相对位置。
 GVT_CHECK_CFG_MOUNT="$GVT_CHECK_CFG_DIR"
-GVT_CHECK_CFG_MOUNT_IN="$GVT_CHECK_CFG_MOUNT"
 _cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" # 工作区里的 .../.gvt
-# ⚠️ 副本挂在**镜像内的专属路径**，不挂回原路径：原路径已经由仓库那份挂载占用，
-#    docker 对同一个挂载点会直接报
-#    `Duplicate mount point: <workspace>`（返回码 125，第一轮 CI 现场）。
-#    于是靠 **WORKSPACE** 环境变量把 gvt 的「项目根」指到副本那次检出：
-#      · gvt 的**模块标识**（-m backend）与内置名解析不依赖 WORKSPACE，
-#        所以 -m 照旧可用；
-#      · 它要读的 .gvt/hook/... 由 WORKSPACE 解析 → 落到副本上（开关生效）。
-#    ⚠️ 副本根与工作区**互不相干**（两个不同的挂载点），所以这不会让别的检查
-#       跑到副本上；同时 CONTEXT 显式指回工作区，免得 gvt 拿别处的路径去扫源码。
+# ⚠️ 副本挂在**工作区里 .gvt 的位置**（$PWD/.gvt），把原配置**盖住**：
+#    docker 的 `Duplicate mount point` 只在两个 `-v` 目标**逐字相同**时报
+#    （返回码 125，第一轮 CI 现场的写法是把副本挂到 $PWD，与工作区那份撞了）。
+#    `$PWD/.gvt` 是工作区挂载点**下面的子路径**，属合法嵌套挂载，
+#    不撞工作区那份 `-v "$PWD:$PWD"`。
+#    ⚠️ **不要**把副本挂到镜像内的专属路径（如 /cnb-gvt-cfg）再把 WORKSPACE
+#       指过去：gvt 按 **WORKSPACE** 解析模块配置里的 `dir`
+#       （前端 "frontend/management"、后端 "."），那样等于把「项目根」搬到只
+#       装着 .gvt 的副本上 ——
+#         · 后端 `dir="."` → 副本里没有源码 → 打印「模块 . 未找到任何源文件，
+#           跳过检查」并**假绿通过**；
+#         · 前端 `dir="frontend/management"` → 副本里没有这个目录 → 模块
+#           未通过，**判红**。
+#       （2026-10-09 现场：同一处错挂的两个方向，前端判红、后端假绿。）
+#    因此 WORKSPACE 恒为**工作区**（$PWD）：模块 `dir` 解析到真实源码，
+#    .gvt 则由盖在上面的副本提供（停用清单在这里生效）。
+GVT_CHECK_CFG_MOUNT_IN="$PWD/.gvt"
 #  `cp -R` 而不是 `tar 两段管道`：职责就是「复制一棵配置树」，而 tar 在两段
 #  不同 cwd 之间按各自 cwd 解析条目名，任一目标缺失就报看似无关的
 #  「无法 mkdir / 无法 open」；cp 出错时说得出源与目标。
@@ -664,7 +669,7 @@ cp -R "$_cfg_tree/." "$GVT_CHECK_CFG_MOUNT/.gvt" ||
 	die "复制 .gvt 配置失败：$_cfg_tree/ → $GVT_CHECK_CFG_MOUNT/.gvt"
 [ -d "$GVT_CHECK_CFG_MOUNT/.gvt/hook" ] ||
 	die "复制 .gvt 配置后仍缺 hook/ 目录：$GVT_CHECK_CFG_MOUNT/.gvt/hook（复制不完整）"
-log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUNT_IN（gvt 从 WORKSPACE 读它，见本段注释）"
+log "检查配置副本：$GVT_CHECK_CFG_MOUNT/.gvt → 容器内 $GVT_CHECK_CFG_MOUNT_IN（盖住工作区那份 .gvt；WORKSPACE=$PWD，模块 dir 解析到真实源码）"
 
 # ------------------------------------------------------------
 # 跑本模块：把仓库挂到 /workspace，参数透传给镜像内的 gvt
@@ -673,8 +678,9 @@ log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUN
 #    `hook -m <模块>`，让 gvt 对该模块全量检查（不依赖 git 状态）；
 #  · 挂载用 $PWD（不是硬编码 /workspace）：镜像的 WORKDIR 与挂载点一致，
 #    避免 docker 忽略 -w 后保留镜像 CMD 把要跑的命令吞掉（历史踩坑）；
-#  · 同时把 WORKSPACE 指到挂载点：镜像入口据此定位项目根（读 .gvt/check.env
-#    的 gvt 版本、跑 gvt hook），否则它会去默认的 /workspace 找、落空；
+#  · WORKSPACE 恒指**工作区**（$PWD）：镜像入口与 gvt 据此定位项目根，
+#    模块 `dir` 也按它解析 —— 必须是**真实源码所在的工作区**，
+#    否则会解析到只装着 .gvt 的配置副本上（后端假绿 / 前端判红，见上段注释）；
 #  · 把**空的**宿主机目录挂到镜像内的 /go（GOMODCACHE）—— 目的是遮住镜像
 #    自带的、已被构建垃圾污染的 /go，而不是「复用缓存」；
 #    gvt 工具链**不挂缓存**，完全由镜像自带（ISSUE #51，见头部说明）。
@@ -805,10 +811,9 @@ run_module() {
 		IFS="$_old_ifs"
 		"$@" run --rm -t --pull=always \
 			-v "$PWD:$PWD" -w "$PWD" \
-			-v "$GVT_CHECK_CFG_MOUNT:$GVT_CHECK_CFG_MOUNT_IN" \
+			-v "$GVT_CHECK_CFG_MOUNT/.gvt:$GVT_CHECK_CFG_MOUNT_IN" \
 			-v "$GVT_GO_MOUNT:/go" \
-			-e WORKSPACE="$GVT_CHECK_CFG_MOUNT_IN" \
-			-e CONTEXT="$PWD" \
+			-e WORKSPACE="$PWD" \
 			-e CI=true \
 			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
 			-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
@@ -820,6 +825,19 @@ run_module() {
 	) >"$_log" 2>&1 &
 	_rc=0
 	replay_until_done "$_log" "$!" "$_id" || _rc=$?
+	# 「假绿」兜底：gvt 找不到模块源码时会**跳过检查并通过**，
+	#   原文 `模块 <dir> 未找到任何源文件，跳过检查` + `✓ 全部检查通过`。
+	#   那是「配置副本错挂成项目根」这类问题的典型症状（模块 dir 解析到只装着
+	#   .gvt 的副本上）—— 退出码是 0，门禁却一项没查。
+	#   这里把它翻成判红：门禁宁可红，也不给一个「什么都没查」的绿。
+	if grep -q '未找到任何源文件，跳过检查' "$_log" 2>/dev/null; then
+		log "❌ 模块 $_id 被判「未找到任何源文件，跳过检查」—— 这是假绿，不是通过："
+		log "   · gvt 按 WORKSPACE 解析模块的 dir，找不到源码时会跳过并要求 exit 0；"
+		log "   · 多半是检查副本挂到了项目根上（模块 dir 落到只装着 .gvt 的副本里），"
+		log "     见本脚本「检查配置副本」段的挂载注释；"
+		log "   · 修的是挂载，不是去改 gvt 的结论。"
+		return 1
+	fi
 	if [ "$_rc" != "0" ]; then
 		log "❌ 原始输出已留存：$_log（退出码 $_rc）"
 		log "   · 退出码 -1 / 137：多半是「10 分钟无输出」被平台看门狗掐掉，"
@@ -839,26 +857,26 @@ run_module() {
 # 把 .gvtLog 下的明细文件回放到 CI 日志（只读、不判红）
 #   ⚠️ 末尾用 `|| true`：本函数是**附加信息**，读不到不能反过来改变检查结论。
 #
-#  ── 为什么要在**两个根**下找（2026-10-09，本次判红现场）────────
-#  gvt 把 .gvtLog/ 写在 **WORKSPACE** 下，而我们为了「关掉的检查项」把 WORKSPACE
-#  指到了配置副本（`-e WORKSPACE=$GVT_CHECK_CFG_MOUNT_IN`，见 run_module）。
-#  于是日志落在**副本**里（宿主侧 = $GVT_CHECK_CFG_MOUNT/.gvtLog），
-#  而这里原先只读 $ROOT_DIR/.gvtLog —— 本轮前端线判红，CI 日志里却一个字
-#  明细都没有，只剩「失败模块: frontend/management」和一句指路
-#  （`各模块的失败报告与原始输出：/cnb-gvt-cfg/.gvtLog/<模块>/`，
-#   构建 cnb-i92-1k4ftqbae-002 现场：它指的就是副本那个根）。
-#  两个根都查，且**先查副本**（那才是本次真正的落点），再兜底仓内那份
-#  （旧形态 / 本地直跑时 gvt 会写回工作区）。
+#  ── 为什么要在**两个根**下找 ────────
+#  gvt 把 .gvtLog/ 写在 **WORKSPACE** 下。现在的 WORKSPACE 是**工作区**（$PWD），
+#  所以主路径是 $ROOT_DIR/.gvtLog；副本那份只在前一版「WORKSPACE 指到配置副本」
+#  时才会出现，一并查作兜底。
+#  现场教训（2026-10-09）：日志落在 WORKSPACE 下，而回放只读了一个根，
+#  前端线判红时 CI 日志里一个字明细都没有，只剩「失败模块: frontend/management」。
+#  两个根都查、都不命中就明说查过哪里，别再静默返回。
 _dump_gvtlog() {
 	_dumped=0
 	_gvtlog_root=""
-	for _cand in "$GVT_CHECK_CFG_MOUNT/.gvtLog" "$ROOT_DIR/.gvtLog"; do
+	# ① 先定位「.gvtLog 落在哪个根」——WORKSPACE 是工作区（$PWD），
+	#    gvt 于是把 .gvtLog/ 写在**工作区**下（= $ROOT_DIR/.gvtLog），这是主路径；
+	#    副本那份只在前一版「WORKSPACE 指向副本」时才会出现，作为兜底一起查。
+	for _cand in "$ROOT_DIR/.gvtLog" "$GVT_CHECK_CFG_MOUNT/.gvtLog"; do
 		[ -d "$_cand" ] || continue
 		_gvtlog_root="$_cand"
 		break
 	done
 
-	# ① 项级摘要（gvt-hook.log）：判红时「哪一个检查项没过」就写在里面 ——
+	# ② 项级摘要（gvt-hook.log）：判红时「哪一个检查项没过」就写在里面 ——
 	#    这是最该先给读者的一行，比任何工具明细都直接。
 	if [ -n "$_gvtlog_root" ] && [ -s "$_gvtlog_root/gvt-hook.log" ]; then
 		log "---- 项级摘要：gvt-hook.log（失败项在这里）----"
@@ -866,14 +884,19 @@ _dump_gvtlog() {
 		_dumped=1
 	fi
 
-	# ② 工具明细：原样只挑已知的几份（gosec / nilaway / golangci-lint /
-	#    govulncheck），避免把 check-trace 之类的噪声整树倒进 CI 日志。
+	# ③ 工具明细：原样只挑已知的几份 —— 后端在 `.gvtLog/root/`（模块 dir="."），
+	#    前端在 `.gvtLog/frontend-management/`（模块名扁平化）。两边都放，
+	#    免得只有后端线的明细可读、前端线又回到「只报一句『未通过』」。
 	if [ -n "$_gvtlog_root" ]; then
 		for _f in \
 			"$_gvtlog_root/root/gosec.log" \
 			"$_gvtlog_root/root/nilaway.log" \
 			"$_gvtlog_root/root/golangci-lint.log" \
-			"$_gvtlog_root/root/govulncheck.log"; do
+			"$_gvtlog_root/root/govulncheck.log" \
+			"$_gvtlog_root/frontend-management/build.log" \
+			"$_gvtlog_root/frontend-management/ts-types.log" \
+			"$_gvtlog_root/frontend-management/lint.log" \
+			"$_gvtlog_root/frontend-management/format.log"; do
 			[ -s "$_f" ] || continue
 			log "---- 明细：${_f#"$_gvtlog_root"/} ----"
 			# ⚠️ 只取**尾部**：gosec 的日志绝大部分是 `Import directory` /
@@ -889,10 +912,10 @@ _dump_gvtlog() {
 		done
 	fi
 
-	# ③ 模块自己的失败报告：`.gvtLog/<模块>/` 下是**前端线最该看的那份** ——
+	# ④ 模块自己的失败报告：`.gvtLog/<模块>/` 下是**前端线最该看的那份** ——
 	#    前端检查项（vite build / tsc / prettier…）的失败原文留在那里，
-	#    而 ① 的 gvt-hook.log 只给到「失败模块: frontend/management」这一行。
-	#    PR #97 前端线现场就是「① 有了、③ 没放」，日志里只有模块名，
+	#    而 ② 的 gvt-hook.log 只给到「失败模块: frontend/management」这一行。
+	#    PR #97 前端线现场就是「② 有了、④ 没放」，日志里只有模块名，
 	#    仍然没法据此改代码。这里把每个模块目录下的文本报告按**尾部**放出来。
 	if [ -n "$_gvtlog_root" ]; then
 		for _d in "$_gvtlog_root"/*/; do
@@ -909,10 +932,10 @@ _dump_gvtlog() {
 		done
 	fi
 
-	# ④ 兜底：上面一条都没命中时，把「没有明细可放」这件事说出来 ——
+	# ⑤ 兜底：上面一条都没命中时，把「没有明细可放」这件事说出来 ——
 	#    静默返回会让下一次排障又以为「脚本忘了回放」，白再找一轮。
 	if [ "$_dumped" = "0" ]; then
-		log "（未找到可回放的 .gvtLog 明细：已查 $GVT_CHECK_CFG_MOUNT/.gvtLog 与 $ROOT_DIR/.gvtLog，含各模块子目录）"
+		log "（未找到可回放的 .gvtLog 明细：已查 $ROOT_DIR/.gvtLog 与 $GVT_CHECK_CFG_MOUNT/.gvtLog，含各模块子目录）"
 	fi
 	return 0
 }

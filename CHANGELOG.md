@@ -1,5 +1,89 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（合并 master，解决 PR #97 与 #98 的冲突）
+
+1. `CHANGELOG.md`：两条 2026-10-09 的记录本来各写各的，冲突处直接**两条都留** ——
+   主分支那条（#98，副本别当项目根）在前，本分支这条（并发隔离 + 明细回放）在后，
+   并修正本分支记录里「WORKSPACE 已指到配置副本」的表述：合并后
+   `WORKSPACE` 恒为**工作区**，`.gvtLog` 主路径是 `$ROOT_DIR/.gvtLog`。
+
+2. `scripts/cnb/gvt-hook-check.sh` 的 `_dump_gvtlog`：HEAD 是「工作目录按检出隔离 +
+   两处根都查」，master 是「后端 root/ + 前端 frontend-management/ 明细都放」。
+   两版其实是同一件事的两半，合并成一个函数：
+   - 先定位日志根（工作区优先、副本兜底），再按 ①项级摘要 → ②工具明细
+     （后端 root/ 四份 + 前端 frontend-management/ 四份）→ ③模块报告 → ④兜底明说
+     的顺序回放；master 那段硬编码 `$ROOT_DIR` 的早退守卫去掉，改由根定位统一处理。
+   - 挂载口径沿用 master（副本盖 `$PWD/.gvt`、`WORKSPACE=$PWD`），
+     本分支只贡献「检出隔离目录」与「明细回放」。
+
+3. 自动合并无冲突的两处（`go.mod` 的 `#`→`//` 注释、`frontend/management/.prettierignore`）
+   保持 master 版本；`git diff origin/master` 对这两处为空，即与主分支逐字一致。
+
+4. 门禁复跑：`check-posix-sh` / `check-yaml-script-posix`（27 个块）、
+   `check-dev-multistage`（含工具链自检）、`check-gvt-pipelines-split` /
+   `check-mirror-coverage` / `check-dockerfile-from-args` 全绿；
+   dry-run 挂载表与 master 口径一致（`-v "$PWD":$PWD` + 副本盖 `$PWD/.gvt` +
+   `-e WORKSPACE=$PWD`）。
+
+### 2026-10-09（构建门禁——配置副本别当项目根，前端线不再空跑判红；连带 go.mod 的两处真伤）
+
+1. 现象（PR #98，构建 cnb-6qt-1k4fv4ba4-002）：前端线判红，但 gvt 在
+   `模块: frontend/management` 与 `⚠ 模块 frontend/management 未通过`
+   之间 **0ms**、**一个检查项标题都没有**（prettier / oxlint / tsc / build 全没出现）。
+   那不是「某项没过」，是「根本没开始查」—— 代码本身四项本地复验全绿。
+
+2. 根因：gvt 按 **WORKSPACE** 解析模块配置里的 `dir`（前端 `frontend/management`、
+   后端 `.`）。本分支为躲开 `Duplicate mount point`（rc 125）把配置副本挂到镜像内
+   专属路径，并让 WORKSPACE 一并指过去 —— 等于把「项目根」搬到**只装着 .gvt 的副本**上：
+
+   - 前端 `dir="frontend/management"` → 副本里没这个目录 → 模块未通过（判红）；
+   - 后端 `dir="."` → 副本里没有源码 → 「未找到任何源文件，跳过检查」+ 全绿（**假绿**）。
+
+   同一处错挂的两个方向。`cp -R` / 清残留那一版修的是「复制成不成」，
+   没碰「复制到哪」，所以症状照旧。
+
+3. 改法（`scripts/cnb/gvt-hook-check.sh`，只动挂载口径，不碰检查强度）：
+
+   - 副本改挂**工作区里 .gvt 的位置**（`$PWD/.gvt`）—— `$PWD` 的子路径，
+     属合法嵌套挂载，不与工作区那份 `-v "$PWD:$PWD"` 撞（dup mount 只在两个
+     `-v` 目标**逐字相同**时报）；保留上一版的 `cp -R` + 清残留 + 复制后断言，
+     只把落点改成副本内的 `.gvt`；
+   - `WORKSPACE` 恒为**工作区**（`$PWD`）：模块 `dir` 解析到真实源码，
+     `.gvt` 由盖在上面的副本提供（停用清单照旧生效）；去掉多余的 `CONTEXT`；
+   - dry-run 打印同步改口径。
+
+4. 顺手补两处「看不见」：
+
+   - **假绿兜底**：`run_module` 抓到 `未找到任何源文件，跳过检查` 即判红 ——
+     gvt 这种情况下退出码是 0，门禁却一项没查；宁可红，也不给绿。
+   - `_dump_gvtlog` 补前端模块明细（`.gvtLog/frontend-management/*.log`），
+     此前只有后端线的失败明细可读。
+
+5. 挂载一改对，后端线立刻把两条**真 bug** 暴露出来（此前被假绿盖住，
+   这是本 PR 的 CI 真正卡住的地方，故一并修）：
+
+   - `go.mod` 里 `d49f557f` 加的 `#` 注释行**不是合法的 modfile 语法**
+     （注释是 `//`）—— Go 一读就 `errors parsing go.mod: go.mod:3: unknown
+     directive: #`，把依赖包解析的 **7 项**（go_build / go_mod_tidy / go_vet /
+     go_test / staticcheck / golangci_lint / gosec）一起带红。改成 `//`，
+     注释内容一字未动。
+   - 修掉解析错误后只剩 `go_mod_tidy`：提交里的 go.mod 与 `go mod tidy` 的
+     产物不一致（一批**直接被 import** 的依赖仍挂在 `// indirect` 段）。
+     在 go1.27.1（与检查镜像内置同版）下跑 `go mod tidy` 提交其产物 ——
+     **依赖版本一个没动**（module@version 逐条比对相同）、go.sum 无变化、
+     二次 tidy 幂等（正是该检查项的判据）。
+
+6. 本地核对：`bash -n` / `dash -n`；`check-posix-sh.sh`（27 个 YAML script 块）、
+   `check-dev-multistage.sh`（含 C.2.1.2：go 指令仍与镜像内置 go1.27.1 一致）、
+   `check-mirror-coverage.sh` / `check-gvt-pipelines-split.sh` /
+   `check-dockerfile-from-args.sh` / `check-yaml-script-posix.sh` / `sh-selftest.sh`
+   全绿；前端四项同口径复验（prettier --check . / oxlint / tsc --noEmit /
+   vite build）全过；`go build ./...` / `go vet ./...` 通过；dry-run 打印与真实挂载一致。
+
+7. CI 实测（构建 cnb-225-1k4fvvnri）：后端 `检测到 1059 个文件变更` +
+   `✓ 全部检查通过！`（3m04s），前端 `检测到 516 个文件变更` +
+   `✓ 全部检查通过！`（43.5s）—— 两条流水线都是**真跑完的真绿**，不是空跑的假绿。
+
 ### 2026-10-09（构建门禁——修掉并发流水线抢同一份配置副本，以及判红时丢失的明细）
 
 上一轮（`afab4b8`）把后端线的 `tar: ./docker：无法 mkdir` 判成「root 残留没清干净」，
@@ -24,10 +108,12 @@
 
 2. **判红时「哪个检查项没过」必须看得见**：前端线判红，CI 日志里只有
    「失败模块: frontend/management」，一个字明细都没有 —— 因为
-   `gvt` 把 `.gvtLog/` 写在 **WORKSPACE** 下，而 WORKSPACE 已被指到配置副本，
-   脚本却仍在读工作区那份 `$ROOT_DIR/.gvtLog`（读了个空）。
-   现在**两个根都查**，并先回放**项级摘要** `gvt-hook.log`（判红时最该先看的一行），
-   再回放 gosec / nilaway / golangci-lint / govulncheck 的工具明细；
+   `gvt` 把 `.gvtLog/` 写在 **WORKSPACE** 下，而回放只读了其中一个根（读了个空）。
+   现在**两个根都查**（工作区那份为主：合并后 WORKSPACE 恒为工作区，
+   日志落在 `$ROOT_DIR/.gvtLog`；副本那份作兜底，兼容早先「WORKSPACE 指到副本」
+   的形态），并先回放**项级摘要** `gvt-hook.log`（判红时最该先看的一行），
+   再回放 gosec / nilaway / golangci-lint / govulncheck 的工具明细，
+   以及各模块目录下的文本报告；
    一条都没命中时**明说**查过哪两处，不再静默返回。
 
 ### 2026-10-09（构建门禁——先关掉 govulncheck，但关成一个**能开回来**的开关）

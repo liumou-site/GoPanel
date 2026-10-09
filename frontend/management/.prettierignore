@@ -1,2 +1,11 @@
 dist
 node_modules
+
+# gvt 的 [format] 检查跑的是 `npx prettier --check`（cwd = 模块目录，不给路径）
+# → prettier 自己递归整棵树，会把这几个「不是源码、也没按 prettier 排过版」的
+# 顶层文件一起算进去，于是检查项永远红（本地实测 20 个文件）。
+# 本项目的格式化口径见 package.json 的 format / format:check（只针对 src/**），
+# 这里把范围收敛回同一口径，避免「改代码的人被非源码文件挡住」。
+docs/
+index.html
+pnpm-lock.yaml
