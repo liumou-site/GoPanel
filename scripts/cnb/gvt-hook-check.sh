@@ -138,11 +138,11 @@
 #  宿主机直跑节点上就直接判红（构建 cnb-g3b-1k4987997 现场）。
 #  既然每次都拉最新镜像，镜像本身就自带工具，这层缓存只剩「和镜像抢目录」的风险：
 #  改为**不挂缓存**，检查环境完全由镜像决定（少一层变量，失败也少一个怀疑对象）。
-#  ⚠️ 现在**什么都不往镜像里挂**（连 /go 都不挂）：见下方「清空 /go」一节 ——
-#     那个挂载点曾经同时是「模块缓存」和「/workspace 污染源」，两条路都堵。
+#  ⚠️ 工具链缓存不挂；**模块缓存要挂**（见下方「/go」一节）——
+#     `-v <目录>:/go` 曾经同时是「模块缓存」和「/workspace 污染源」，两条路都堵。
 #
 
-#  ── 清空宿主机的 /go 之后再挂进镜像（2026-10-08，ISSUE #76 第二轮）────
+#  ── 挂给镜像的 /go：清掉构建垃圾，但模块缓存先预热（2026-10-08 / 2026-10-09）────
 #  上一轮给 `docker run` 加了 `-t`、又加了实时回放，构建 cnb-rtc-1k4des7qe
 #  依然「10 分钟无输出」被杀。把那次日志与**成功**的那次（2h 那次）逐项对齐，
 #  差别只有一处：**这次多挂了 Go 模块缓存**。深挖下去是两个坑叠在一起：
@@ -161,13 +161,15 @@
 #     由 replay 实时吐出来 —— 所以「一直在输出」也没能救回看门狗，
 #     真正掐死它的是两条输出之间的 10 分钟空档）。
 #
-#  做法：挂载点**保留**（遮住镜像内那份），但把宿主机侧目录**清空**，
-#  让容器里始终从零开始：
-#    · /go 空 → 源码树干净，GO 命令不再穿透垃圾；
-#    · 模块缓存本来就拿不到，索性不给它「半份缓存」的念想 —— 反正每次
-#      都要拉最新镜像，镜像自带的缓存才是干净可用的那份（见上一节）。
-#  代价：每个检查项可能各下载一次依赖。这正是「清空」换来的**确定性** ——
-#  比「有时用得上、有时用不上」的缓存更值得，且 `-t` + 实时回放保证过程可见。
+#  做法：挂载点**保留**（遮住镜像内那份），但把宿主机侧目录里的**构建垃圾清掉**，
+#  **模块缓存先预热好再挂**：
+#    · /go/src 不落垃圾 → 源码树干净，GO 命令不再穿透无关文件；
+#    · pkg/mod 先 `go mod download` 灌满 → golangci-lint 的类型检查有依赖可读，
+#      不必每个检查项各自重下一次。
+#  ⚠️ 「整个清空」是这一节在 2026-10-08 的写法，已被 PR #91 推翻：
+#     它把 GOMODCACHE 一起拔了，于是 golangci-lint 报
+#     `could not import …/gin@v1.12.0/auth.go: no such file or directory (typecheck)`，
+#     形状像代码问题。确定性的代价不该是「缓存空着」。
 #  ⚠️ 只清空仓库之外的那个目录（上一条 die 已经保过底），**不要**写成
 #     `rm -rf /go` 之类对绝对路径动手的形态 —— 宿主机上真有 /go 时同样危险。
 #  ── 输出必须实时可见（2026-10-08，ISSUE #76 现场）────────────
@@ -181,10 +183,13 @@
 #  解法三条，缺一不可：
 #    · `docker run -t` —— 让容器内认为 stdout 是终端，改**行缓冲**；
 #    · replay_until_done —— 输出落盘后由宿主机侧**实时回放**到 CI 日志；
-#    · 把宿主机的 /go **清空后**挂进镜像（见下）—— `-v <空目录>:/go`
-#      不是加速手段，而是**为了遮住镜像里那份被污染的 /go**（它会把 2000+
-#      个无关文件塞进源码树，让每一次 GO 命令都重复下载全部依赖，把 10 分钟
-#      的静默期坐实）。这一条单独看不像「输出」问题，实测却是耗时的主要来源。
+#    · 把宿主机的 /go 挂进镜像（见下）—— `-v <目录>:/go` 不是加速手段，
+#      而是**为了遮住镜像里那份被污染的 /go**（它会把 2000+ 个无关文件塞进
+#      源码树，让每一次 GO 命令都重复下载全部依赖，把 10 分钟的静默期坐实）。
+#      这一条单独看不像「输出」问题，实测却是耗时的主要来源。
+#      ⚠️ 2026-10-09（PR #91）修正：这份目录**不能整个清空** —— 模块缓存要
+#         先预热再挂，否则 golangci-lint 的类型检查会因 GOMODCACHE 空着而报
+#         「包不存在」。清的是 /go/src 那类构建垃圾，留的是 pkg/mod。
 #  ⚠️ 回放**不能**写成 `cmd | tee`：POSIX sh 没有 `pipefail`，管道退出码是
 #     tee 的（恒 0），检查的真实失败会被吞成「全绿」—— 这是本仓库最忌讳的
 #     假绿（门禁宁可红）。故一律走**重定向 + wait**，退出码如实返回。
@@ -561,16 +566,41 @@ case "$GVT_CHECK_CACHE_DIR/" in
 esac
 mkdir -p "$GVT_CHECK_CACHE_DIR"
 
-# 挂载给镜像的 /go 是一个**空目录**（每次检查前清空）——
-#   · 不挂它，容器里就是镜像自带的那份 /go：里面除了干净的模块缓存，
-#     还留着 /go/src/<host>/<path> 这类构建临时检出 —— 后端模块 dir="."
-#     会把它当源码遍历，每个 GO 命令白等几分钟（ISSUE #76 第二轮现场）；
-#   · 挂了它但不挂缓存，等于告诉 Go「这里有缓存」却永远读不到，
-#     源码树也照样干净（见头部「清空宿主机的 /go 之后再挂进镜像」）。
+# 挂给镜像的 /go：**清掉 /go/src 那类构建垃圾，但把模块缓存预热好再挂**。
+#
+#  ── 为什么不能只清空（2026-10-09 修）────────────────────────
+#  上一版把宿主机的 /go 挂载点**整个清空**后挂进容器。出发点是对的
+#  （遮住镜像里被构建垃圾污染的 /go/src），但代价是 GOMODCACHE 也一起空了：
+#    · 每个用到依赖的检查项都要从零 `go mod download`（CI 日志里几百行
+#      `go: downloading` 就是这么来的）；
+#    · 而 `golangci-lint` **不下载依赖**，它按 GOMODCACHE 做类型检查 ——
+#      缓存空着时它拿到的是「模块目录不存在」：
+#        internal/requestid/requestid.go:17:2: could not import github.com/gin-gonic/gin
+#            (/go/pkg/mod/github.com/gin-gonic/gin@v1.12.0/auth.go:1: no such file or directory) (typecheck)
+#        github.com/ugorji/go/codec: .../asm: chdir /go/pkg/mod/.../codec@v1.3.1: no such file or directory
+#        go vet / go build: FAIL ... [build failed]
+#      看起来像「代码引用了不存在的包」，实则是**缓存被我们自己拔空了**
+#      （PR #91 第一轮后端线现场；同一条线上一轮把它读成「源码树脏」）
+#
+#  ── 做法：一次预热，全程复用（确定性不变）──────────────────
+#  · 进镜像前用**检查镜像本身**跑一次 `go mod download`（借节点 docker），
+#    把依赖灌进 $GVT_GO_MOUNT/pkg/mod；
+#  · 再把这份**预热好的**目录挂进容器的 /go —— 各检查项共用一份完整缓存，
+#    golangci-lint 的类型检查自然有依赖可读；
+#  · `/go/src` 那类构建垃圾**不产生**（只 mkdir pkg/mod，且下载用的是
+#    容器内一次性的 GOPATH，不写宿主机的 /go/src）；
+#  · 预热失败即判红（模块下不全时后面必然红，且红的形状是「代码问题」，
+#    会把人引到错方向 —— 门禁宁可在这里响亮失败）。
+#  ⚠️ 预热**不做「有缓存就跳过」**：`go mod download` 本身幂等且会按 go.mod
+#     补齐缺的模块，跳过判断只会多一处会漂移的状态。
 GVT_GO_MOUNT="$GVT_CHECK_CACHE_DIR/go"
-mkdir -p "$GVT_GO_MOUNT"
+GVT_GO_MODCACHE="$GVT_GO_MOUNT/pkg/mod"
+mkdir -p "$GVT_GO_MODCACHE"
+# 清掉上一次留下的 /go/src（构建垃圾的落点）与 bin；pkg/mod 保留（预热成果）
 if [ "${GVT_CHECK_GO_MOUNT_CLEAN:-1}" = "1" ]; then
-	find "$GVT_GO_MOUNT" -mindepth 1 -exec rm -rf {} + 2>/dev/null || true
+	find "$GVT_GO_MOUNT" -mindepth 1 -maxdepth 1 \
+		! -name pkg -exec rm -rf {} + 2>/dev/null || true
+	mkdir -p "$GVT_GO_MODCACHE"
 fi
 
 # ------------------------------------------------------------
@@ -957,8 +987,69 @@ prepare_frontend_deps() {
 }
 
 # ------------------------------------------------------------
+# 后端模块前置：把 Go 依赖预热进挂载给镜像的模块缓存
+#
+#  为什么必须做：见上方「挂给镜像的 /go」。`golangci-lint` 不下载依赖、只按
+#  GOMODCACHE 做类型检查；缓存空着时它会报「包不存在」（形状像代码问题），
+#  所以进镜像之前先把 go.mod 里的依赖下全。
+#
+#  借节点 docker 跑**检查镜像本身**：
+#    · 镜像里就是检查要用的那套工具链（当前 go1.27.1）—— 预热与检查口径同源，
+#      不会出现「下依赖的 Go 与检查的 Go 不是同一个版本」；
+#    · `go mod download` 只认 go.mod 的 go 指令，用**更旧**的 golang 镜像会直接
+#      以「go.mod requires go >= 1.27.1」失败（容器里 GOTOOLCHAIN=local，不会去
+#      下更高版本）；而 `golang:1.27-alpine` 这类 tag 是否存在只能靠构建时撞 ——
+#      不如用那个「因为要检查所以必然已拉取」的镜像，零新增依赖；
+#    · 镜像 ENTRYPOINT 是 gvt-check，故显式 `--entrypoint= sh -c`。
+#  工作目录挂**只读**（下载只需读 go.mod / go.sum），GOMODCACHE 指到宿主机
+#  的 $GVT_GO_MODCACHE（预热成果，随后挂进检查镜像）。
+#  ⚠️ 与 npm ci 一样走「落盘 + 回放」：`go mod download` 在国内源下也可能
+#     安静几分钟，直接跑会撞上「10m 无输出」的看门狗。
+#  ⚠️ 失败即 die：模块下不全时后面每条检查都会红，而红的形状是「代码问题」。
+# ------------------------------------------------------------
+prewarm_go_modcache() {
+	_img="$1"
+	[ -f "$ROOT_DIR/go.mod" ] || {
+		log "无 go.mod —— 跳过 Go 依赖预热"
+		return 0
+	}
+	log "---- 预热 Go 模块缓存（go mod download，用检查镜像 $_img）----"
+	_log="$GVT_CHECK_CACHE_DIR/go-mod-download.log"
+	: >"$_log"
+	(
+		_old_ifs="$IFS"
+		IFS='
+'
+		# shellcheck disable=SC2086
+		set -- $GATE_ENGINE_SET
+		IFS="$_old_ifs"
+		"$@" run --rm -t --pull=always --entrypoint= \
+			-e HOME=/tmp \
+			-e GOMODCACHE=/gomodcache \
+			-e GOFLAGS=-mod=mod \
+			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
+			-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
+			-v "$GVT_GO_MODCACHE:/gomodcache" \
+			-v "$ROOT_DIR:/src:ro" \
+			-w /src \
+			"$_img" \
+			sh -c "go mod download all"
+	) >"$_log" 2>&1 &
+	_go_rc=0
+	replay_until_done "$_log" "$!" "Go 依赖预热" || _go_rc=$?
+	[ "$_go_rc" = "0" ] || die "Go 依赖预热失败（go mod download，原始输出：$_log）
+      · 预热不全时 golangci-lint 会把「依赖缺失」报成「包不存在」（typecheck），
+        读起来像代码问题 —— 门禁不在这里降级放行；
+      · 源地址：GOPROXY=${GOPROXY:-https://goproxy.cn,direct}。"
+	log "✅ Go 模块缓存就绪（$GVT_GO_MODCACHE）"
+}
+
+# ------------------------------------------------------------
 # 执行（单模块、单进程 —— 本脚本的全部职责）
-#   ①（仅前端）装依赖 → ②强制拉镜像 → ③跑检查镜像 → ④如实返回退出码
+#   ①（仅前端）装依赖 → ②强制拉镜像 → ③（仅后端）预热 Go 模块缓存
+#   → ④跑检查镜像 → ⑤如实返回退出码
+#   ⚠️ 拉镜像排在预热之前：预热用的就是检查镜像本身，先拉一次后面直接复用
+#      （少一次 pull，且拉取失败在推进到检查之前就报出来）。
 #
 #  ⚠️ 本脚本**不做并行/拆分**（ISSUE #59 三轮）：一次调用只跑一个模块，
 #     拆分由**两条独立流水线**承载（.cnb/dev-produce.yml 的
@@ -970,7 +1061,12 @@ case "$MODULE" in
 frontend/*) prepare_frontend_deps "$FRONTEND_DIR" ;;
 esac
 
+# 镜像先拉：预热也用这个镜像（省一次 pull；且拉取失败要在这里就响亮报出来）
 pull_image "$IMG"
+
+case "$MODULE" in
+backend) prewarm_go_modcache "$IMG" ;;
+esac
 
 _rc=0
 run_module "$MODULE" "$IMG" || _rc=$?

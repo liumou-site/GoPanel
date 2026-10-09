@@ -697,27 +697,33 @@ prepare_frontend_deps() { :; }
 			fi
 		fi
 	fi
-	# ⑩.1 挂给镜像的 /go 必须是**清空过的宿主机目录**（2026-10-08，ISSUE #76 第二轮）
-	#   现场：PR 线后端检查「10 分钟无输出」被杀，同一个检查在另一台节点上
-	#   静默跑了 2 小时也照样被杀。差别只在「多挂了一份 Go 模块缓存」——
-	#   挂进来的是镜像自带的 /go：里面除了模块缓存，还留着 /go/src/<host>/<path>
-	#   之类的构建临时检出，后端模块 dir="." 会把它们当源码遍历；
-	#   同时 pkg/mod 的缓存不被 Go 认账 → 每个 GO 命令重新下载全部依赖。
-	#   做法：挂载点保留（遮住镜像里那份），宿主机侧目录每次清空。
-	#   断言三条，缺一个就会退回「穿过垃圾目录 + 反复下载」的慢路径：
-	#     · 有清空动作（find … -mindepth 1 -exec rm -rf）；
-	#     · 容器挂的是那个被清空的目录（-v "$GVT_GO_MOUNT:/go"）；
-	#     · 清空可关（GVT_CHECK_GO_MOUNT_CLEAN），排障时能退回旧行为。
+	# ⑩.1 挂给镜像的 /go：**清掉构建垃圾，但不许把模块缓存也清空**（2026-10-09 修）
+	#   来历分两段，第二段推翻了第一段的「整个清空」：
+	#   ①（2026-10-08，ISSUE #76 第二轮）PR 线后端检查「10 分钟无输出」被杀，
+	#     差别只在「多挂了一份 Go 模块缓存」——挂进来的镜像自带 /go 里除了模块
+	#     缓存还留着 /go/src/<host>/<path> 的构建临时检出，后端 dir="." 会把它们
+	#     当源码遍历。当时的做法是**把宿主机侧目录整个清空**再挂。
+	#   ②（2026-10-09，PR #91 第一轮）「整个清空」把 GOMODCACHE 也拔了：
+	#     golangci-lint 不下载依赖、只按缓存做类型检查，于是报
+	#       could not import github.com/gin-gonic/gin (…@v1.12.0/auth.go:1: no such file or directory) (typecheck)
+	#     形状像「代码引用了不存在的包」，go vet / go build 也跟着 [build failed]。
+	#   现在的做法：**只清 /go/src 那类垃圾，pkg/mod 先预热再挂**。
+	#   断言四条，缺一个就会退回「穿过垃圾目录」或「缓存空着」的坏路径：
+	#     · 有清空动作，且清空是**排除 pkg** 的（find … -maxdepth 1 ! -name pkg）；
+	#     · 容器挂的是那个目录（-v "$GVT_GO_MOUNT:/go"）；
+	#     · 清空可关（GVT_CHECK_GO_MOUNT_CLEAN）；
+	#     · 后端进镜像前有 Go 依赖预热（prewarm_go_modcache）。
 	if grep -qF 'GVT_GO_MOUNT' "$GVT_CHECK"; then
-		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'find[[:space:]]+"\$GVT_GO_MOUNT"[[:space:]]+-mindepth[[:space:]]+1[[:space:]]+-exec[[:space:]]+rm'; then
-			ok "gvt-hook-check.sh 每次检查前清空挂给镜像的 /go（源码树干净，ISSUE #76 第二轮）"
+		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'find[[:space:]]+"\$GVT_GO_MOUNT"[[:space:]]+-mindepth[[:space:]]+1[[:space:]]+-maxdepth[[:space:]]+1' &&
+			grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '! -name pkg'; then
+			ok "gvt-hook-check.sh 每次检查前清掉挂给镜像的 /go 里的构建垃圾，但保留 pkg/mod（ISSUE #76 第二轮 + PR #91 修正）"
 		else
-			bad "gvt-hook-check.sh 未清空挂给镜像的 /go —— 镜像自带的 /go/src 构建垃圾会被当源码遍历，检查静默数分钟"
+			bad "gvt-hook-check.sh 的清空动作没有「排除 pkg」—— 整个清空会把 GOMODCACHE 一起拔掉，golangci-lint 会把「缓存空着」报成「包不存在」(typecheck)（PR #91 第一轮后端线现场）"
 		fi
 		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF -- '-v "$GVT_GO_MOUNT:/go"'; then
-			ok "gvt-hook-check.sh 把清空后的目录挂到镜像 /go（遮住镜像里那份被污染的 /go）"
+			ok "gvt-hook-check.sh 把该目录挂到镜像 /go（遮住镜像里那份被污染的 /go）"
 		else
-			bad "gvt-hook-check.sh 没有把清空后的目录挂到镜像 /go —— 容器里仍会看到镜像自带的 /go/src"
+			bad "gvt-hook-check.sh 没有把该目录挂到镜像 /go —— 容器里仍会看到镜像自带的 /go/src"
 		fi
 		if grep -qF 'GVT_CHECK_GO_MOUNT_CLEAN' "$GVT_CHECK"; then
 			ok "gvt-hook-check.sh 的清空动作可关（GVT_CHECK_GO_MOUNT_CLEAN，排障可退回旧行为）"
@@ -726,6 +732,26 @@ prepare_frontend_deps() { :; }
 		fi
 	else
 		bad "gvt-hook-check.sh 缺少 GVT_GO_MOUNT —— /go 挂载点没有单一来源，ISSUE #76 第二轮会回归"
+	fi
+	# ⑩.1.1 后端线的 Go 依赖预热（2026-10-09，PR #91 第一轮）
+	#   挂给镜像的 /go 现在「清垃圾、留缓存」，缓存靠这一步灌满。
+	#   没了它，pkg/mod 就是空的，检查退化成「每个检查项各自重下 + golangci-lint
+	#   报包不存在」。断言：有预热函数、只挂 backend、用**检查镜像本身**预热
+	#   （避免 golang:X-alpine 的 tag 存不存在只能靠构建时撞）。
+	if grep -q 'prewarm_go_modcache' "$GVT_CHECK"; then
+		ok "后端线在进镜像前预热 Go 模块缓存（golangci-lint 的类型检查有依赖可读）"
+	else
+		bad "$GVT_CHECK 没有预热 Go 模块缓存 —— 挂给镜像的 /go 一旦被清空，golangci-lint 会把「缓存空着」报成「包不存在」(typecheck)，go vet / go build 也跟着 [build failed]（PR #91 第一轮后端线现场）"
+	fi
+	if grep -qE '^backend\) prewarm_go_modcache "\$IMG" ;;' "$GVT_CHECK"; then
+		ok "预热只挂在后端模块上（前端不跑 go mod download）"
+	else
+		bad "$GVT_CHECK 的预热没有按模块收敛到 backend —— 前端线会白跑一次 go mod download（且没有 go.mod 时噪声更大）"
+	fi
+	if grep -qF 'sh -c "go mod download all"' "$GVT_CHECK"; then
+		ok "预热用检查镜像本身跑 go mod download（工具链与检查同源，零新增镜像 tag）"
+	else
+		bad "$GVT_CHECK 的预热没有用检查镜像本身 —— 换 golang:X-alpine 会引入「tag 存不存在只能靠构建时撞」的变量，且版本可能低于 go.mod 的 go 指令"
 	fi
 	# ⑩.2 静默期必须自己报出来（平台阈值 10 分钟，我们提前 2 分钟写日志）
 	#   实时回放保证「容器吐字就不会超时」，但容器一旦也不吐（镜像源挂住），
