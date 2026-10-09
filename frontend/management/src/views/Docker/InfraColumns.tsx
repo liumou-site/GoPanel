@@ -1,14 +1,16 @@
 /** Docker 网络 / 卷表格列定义（自 InfraTab.tsx 拆分） */
-import { Button, Tooltip } from "antd";
+import { Button, Popconfirm, Space, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type {
   DockerNetworkItem,
   DockerVolumeItem,
 } from "@/types/docker/response";
 
-/** Docker 网络表格列（点击名称查看网络详情，ISSUE #11） */
+/** Docker 网络表格列（点击名称查看详情，行内提供接入 / 删除） */
 export function NetworkColumns(opts: {
   onView: (r: DockerNetworkItem) => void;
+  onConnect: (r: DockerNetworkItem) => void;
+  onRemove: (r: DockerNetworkItem) => void;
 }): ColumnsType<DockerNetworkItem> {
   return [
     {
@@ -25,6 +27,30 @@ export function NetworkColumns(opts: {
     },
     { title: "驱动", dataIndex: "driver", key: "driver" },
     { title: "范围", dataIndex: "scope", key: "scope" },
+    {
+      title: "操作",
+      key: "action",
+      width: 150,
+      render: (_, r) => (
+        <Space size={0}>
+          <Button type="link" size="small" onClick={() => opts.onConnect(r)}>
+            接入容器
+          </Button>
+          <Popconfirm
+            title={`删除网络 ${r.name}？`}
+            description="被容器占用的网络无法删除"
+            okText="删除"
+            cancelText="取消"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => opts.onRemove(r)}
+          >
+            <Button type="link" size="small" danger>
+              删除
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
   ];
 }
 

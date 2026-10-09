@@ -1,5 +1,33 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（Docker 网络——从「只看清单」补到「可创建 / 可接入」）
+
+1. 需求：ISSUE #93。面板对 Docker 网络此前只有只读视图（清单 + 详情 + 清理
+   未使用网络），真要建网还得回命令行。本次补齐写操作，并放开 IPv6。
+
+2. 后端（`internal/service/docker/{network,network_spec}.go` + handler）：
+   - `POST network_create`：支持 `bridge/host/none/overlay/macvlan` 五种驱动，
+     IPv4 / IPv6 双栈各自独立开关，可指定子网与网关（`IPAM.Config` 各占一条），
+     以及驱动选项与标签；
+   - `POST network_remove`：按 ID / 名称删除（被容器占用时由引擎拒绝，不 force）；
+   - `POST network_connect` / `network_disconnect`：接入 / 断开容器，可指定
+     静态 IPv4 / IPv6 与网络别名；
+   - 入参组装全部落在纯函数（`buildNetworkCreateOptions` / `buildEndpointSettings`），
+     子网按地址族校验、掩成网络地址，网关须与子网同族且落在其内，由单测覆盖。
+
+3. IPv4 / IPv6 开关用 `*bool`：不传 `ipv4` 时按 Docker 默认启用 IPv4，不传
+   `ipv6` 时不启用 —— 用裸 bool 会把「未指定」和「显式关闭」压成同一个值，
+   前端取消勾选 IPv4 的意图就丢了。
+
+4. 前端（`views/Docker/`）：网络卡片新增「创建网络」按钮与行内「接入容器 /
+   删除」；创建弹窗按勾选动态展示 v4 / v6 子网表单；详情抽屉的已连接容器表
+   新增「断开」（force）；类型与 API 分别落在 `types/docker/network.ts` 与
+   `api/docker_network.ts`。
+
+5. 验证：`go test ./internal/service/docker/` 覆盖校验与组装（双栈 / 掩码 /
+   族不匹配 / 静态地址）；前端 `tsc --noEmit`、`oxlint`、`prettier --check` 全绿；
+   新增文件均 ≤ 300 行（`tool/checkline` 通过）。
+
 ### 2026-10-09（构建门禁——「`go 指令 == 镜像内置的补丁版」成为一个会自己开口的判据）
 
 1. 现状：PR #89 的后端线只剩 `govulncheck` 一项红，而**判据一直没人说清**。

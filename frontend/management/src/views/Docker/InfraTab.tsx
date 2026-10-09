@@ -2,14 +2,19 @@
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Space, Table, message } from "antd";
-import { ClearOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ClearOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
   getDockerNetworkDetail,
   getDockerNetworks,
   getDockerVolumeDetail,
   getDockerVolumes,
 } from "@/api/docker";
+import {
+  disconnectDockerNetwork,
+  removeDockerNetwork,
+} from "@/api/docker_network";
 import type {
+  DockerNetworkContainer,
   DockerNetworkDetail,
   DockerVolumeDetail,
 } from "@/types/docker/detail";
@@ -20,6 +25,8 @@ import type {
 } from "@/types/docker/response";
 import { NetworkColumns, VolumeColumns } from "./InfraColumns";
 import NetworkDetailDrawer from "./NetworkDetailDrawer";
+import NetworkCreateModal from "./NetworkCreateModal";
+import NetworkConnectModal from "./NetworkConnectModal";
 import VolumeDetailDrawer from "./VolumeDetailDrawer";
 import CleanInfraModal from "./CleanInfraModals";
 import "./docker.css";
@@ -36,6 +43,11 @@ export default function InfraTab() {
   const [detailLoading, setDetailLoading] = useState(false);
   // 清理弹窗（ISSUE #16）：网络 / 卷各自独立，null 表示未打开
   const [cleanKind, setCleanKind] = useState<InfraCleanKind | null>(null);
+  // 网络管理（ISSUE #93）：创建弹窗 / 接入容器弹窗（记录目标网络）
+  const [createOpen, setCreateOpen] = useState(false);
+  const [connectTarget, setConnectTarget] = useState<DockerNetworkItem | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -87,9 +99,40 @@ export default function InfraTab() {
     }
   };
 
+  /** 断开容器与网络（按当前网络 ID 定位，断开后重载详情） */
+  const disconnectContainer = async (container: DockerNetworkContainer) => {
+    if (!netDetail) return;
+    try {
+      await disconnectDockerNetwork(netDetail.id, container.id, true);
+      message.success(`容器 ${container.name || container.id} 已断开`);
+      setNetDetail(await getDockerNetworkDetail(netDetail.id));
+      load();
+    } catch (err) {
+      message.error(reportError(err, "断开网络失败"));
+    }
+  };
+
+  /** 删除网络（被容器占用时后端会拒绝，弹出原因） */
+  const removeNetwork = async (r: DockerNetworkItem) => {
+    try {
+      await removeDockerNetwork(r.id);
+      message.success(`网络 ${r.name} 已删除`);
+      load();
+    } catch (err) {
+      message.error(reportError(err, "删除网络失败"));
+    }
+  };
+
   return (
     <div>
       <Space className="docker-filter-bar">
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => setCreateOpen(true)}
+        >
+          创建网络
+        </Button>
         <Button
           danger
           icon={<ClearOutlined />}
@@ -112,7 +155,11 @@ export default function InfraTab() {
         <Card title="网络" className="docker-infra-card" size="small">
           <Table
             rowKey="id"
-            columns={NetworkColumns({ onView: showNetwork })}
+            columns={NetworkColumns({
+              onView: showNetwork,
+              onConnect: setConnectTarget,
+              onRemove: removeNetwork,
+            })}
             dataSource={networks}
             loading={loading}
             size="small"
@@ -133,6 +180,7 @@ export default function InfraTab() {
         detail={netDetail}
         loading={detailLoading}
         onClose={() => setNetOpen(false)}
+        onDisconnect={disconnectContainer}
       />
       <VolumeDetailDrawer
         open={volOpen}
@@ -145,6 +193,26 @@ export default function InfraTab() {
         kind={cleanKind ?? "network"}
         onCancel={() => setCleanKind(null)}
         onDone={load}
+      />
+      <NetworkCreateModal
+        open={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onCreated={load}
+      />
+      <NetworkConnectModal
+        open={connectTarget !== null}
+        networkId={connectTarget?.id ?? ""}
+        onCancel={() => setConnectTarget(null)}
+        onDone={() => {
+          // 连接后容器列表变化：抽屉开着时按当前网络 ID 重载详情
+          if (netOpen && netDetail) {
+            getDockerNetworkDetail(netDetail.id)
+              .then(setNetDetail)
+              .catch((err) =>
+                message.error(reportError(err, "刷新网络详情失败")),
+              );
+          }
+        }}
       />
     </div>
   );
