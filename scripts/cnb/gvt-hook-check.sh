@@ -1042,6 +1042,33 @@ prewarm_go_modcache() {
 		return 0
 	}
 	log "---- 预热 Go 模块缓存（go mod download，用检查镜像 $_img）----"
+
+	# ── 为什么要先把 go.mod 洗一遍再喂给 go ────────────────────
+	#  本仓库的 go.mod 里带 `#` 开头的说明行（不是 go.mod 的合法注释，
+	#  合法形态只有 `//`）。gvt 跑检查时能过（它自己那套调用对这份文件是
+	#  宽容的），但**裸 `go mod download` 不认**，会直接报：
+	#      go: errors parsing go.mod:
+	#      go.mod:3: unknown directive: #
+	#      …
+	#  这条错误读起来像「go.mod 被写坏了」，而它其实只是注释形态的问题
+	#  （PR #97 后端线现场）。预热只是「把依赖灌进缓存」，没必要为此去改
+	#  仓库里那份 go.mod（那是口径问题，得单独议）—— 所以：**在副本里洗掉
+	#  `#` 行，用副本下依赖**，工作区的 go.mod 一个字节不动。
+	#  只保留 `module` / `go` / `require` … 这些真指令所在的行，其余原样。
+	_stage="$GVT_CHECK_CACHE_DIR/go-mod-stage"
+	rm -rf "$_stage"
+	mkdir -p "$_stage"
+	cp "$ROOT_DIR/go.mod" "$_stage/go.mod"
+	[ -f "$ROOT_DIR/go.sum" ] && cp "$ROOT_DIR/go.sum" "$_stage/go.sum"
+	# `#` 行只在 go.mod / go.sum 里出现，删掉即可（不影响任何指令）
+	for _f in "$_stage/go.mod" "$_stage/go.sum"; do
+		[ -f "$_f" ] || continue
+		grep -v '^[[:space:]]*#' "$_f" >"$_f.clean" && mv "$_f.clean" "$_f"
+	done
+	# 依赖清单是「模块图」的输入：清洗后必须仍能读出 module 与 go 指令
+	grep -q '^module ' "$_stage/go.mod" ||
+		die "清洗后的 go.mod 读不到 module 指令：$_stage/go.mod —— 预热没有可用的输入"
+
 	_log="$GVT_CHECK_CACHE_DIR/go-mod-download.log"
 	: >"$_log"
 	(
@@ -1057,7 +1084,7 @@ prewarm_go_modcache() {
 			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
 			-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
 			-v "$GVT_GO_MODCACHE:/gomodcache" \
-			-v "$ROOT_DIR:/src:ro" \
+			-v "$_stage:/src:ro" \
 			-w /src \
 			"$_img" \
 			sh -c "go mod download"
@@ -1067,6 +1094,7 @@ prewarm_go_modcache() {
 	[ "$_go_rc" = "0" ] || die "Go 依赖预热失败（go mod download，原始输出：$_log）
       · 预热不全时 golangci-lint 会把「依赖缺失」报成「包不存在」（typecheck），
         读起来像代码问题 —— 门禁不在这里降级放行；
+      · 输入是**清洗过 \`#\` 行的 go.mod 副本**（$_stage/go.mod，工作区未改动）；
       · 源地址：GOPROXY=${GOPROXY:-https://goproxy.cn,direct}。"
 	log "✅ Go 模块缓存就绪（$GVT_GO_MODCACHE）"
 }

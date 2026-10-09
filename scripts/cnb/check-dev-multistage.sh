@@ -763,6 +763,18 @@ prepare_frontend_deps() { :; }
 	else
 		ok "预热没给 go mod download 带 -mod（与 build-binaries.sh 口径一致）"
 	fi
+	#  ⚠️ 预热喂给 go 的必须是**洗掉 `#` 行的副本**（2026-10-09，PR #97 现场）：
+	#    本仓库 go.mod 带 `#` 开头的说明行（go.mod 只认 `//` 注释），
+	#    gvt 自己那套调用能过，但裸 `go mod download` 会报
+	#    `go.mod:3: unknown directive: #` —— 读起来像 go.mod 被写坏了。
+	#    预热只是「把依赖灌进缓存」，不值得为它去改仓库里那份 go.mod，
+	#    所以断言「有清洗动作」且「工作区那份没被就地改写」。
+	if grep -qE 'grep -v .+' "$GVT_CHECK" &&
+		grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'go-mod-stage|go.mod.clean|\$_f.clean'; then
+		ok "预热前把 go.mod 洗成副本再喂给 go（\`#\` 说明行不会让 go mod download 报 unknown directive）"
+	else
+		bad "$GVT_CHECK 的预热直接吃工作区的 go.mod —— 本仓库 go.mod 带 \`#\` 说明行，裸 go mod download 会报 \`go.mod:N: unknown directive: #\`（像 go.mod 写坏了，实则注释形态；PR #97 后端线现场）"
+	fi
 	# ⑩.2 静默期必须自己报出来（平台阈值 10 分钟，我们提前 2 分钟写日志）
 	#   实时回放保证「容器吐字就不会超时」，但容器一旦也不吐（镜像源挂住），
 	#   日志里就只剩平台那一行「任务超过(10m0s)没有任何输出而被强制关闭」，
