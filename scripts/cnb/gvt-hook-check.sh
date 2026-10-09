@@ -456,7 +456,7 @@ if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	frontend/*) log "[dry-run] run ... node 镜像 npm ci（前端依赖，目录 ${FRONTEND_DIR:-$FRONTEND_DIR_DEFAULT}）" ;;
 	esac
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w $PWD $IMG hook -m $MODULE"
+	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>:$GVT_CHECK_CFG_MOUNT_IN -e WORKSPACE=$GVT_CHECK_CFG_MOUNT_IN -e CONTEXT=\"$PWD\" $IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
@@ -549,23 +549,32 @@ fi
 # ------------------------------------------------------------
 # 检查配置副本（GVT_SKIP_CHECKS 的落点）
 #
-#  · 只复制 .gvt/：容器要读的只有这份配置；挂整个仓库等于把 /workspace 再挂一遍；
-#  · 副本根保持为 .../x/.gvt/hook/...，且 .gvt/** 都是**非空文件**——镜像里
-#    /workspace 那个空目录挡不住它（docker 的匿名卷只覆盖空目录）；
+#  · 只复制 .gvt/：容器要读的只有这份配置，挂整个仓库等于把工作区再挂一遍；
+#  · 副本里必须**真的有文件**（.gvt/hook/**.toml）—— 只有空目录时镜像里的
+#    匿名卷会把挂载点盖住（docker 的匿名卷只覆盖空目录），配置就「挂了个寂寞」；
 #  · 只在**正常结束**时清理（见脚本尾部）：失败现场留着它，
 #    因为「到底关了哪几项」正是那一刻最需要看见的东西。
 # ------------------------------------------------------------
 GVT_CHECK_CFG_DIR="${GVT_CHECK_CACHE_DIR}/check-cfg"
 GVT_CHECK_CFG_MOUNT="$GVT_CHECK_CFG_DIR"
-_cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" # .../<x>/.gvt
-GVT_CHECK_CFG_WORKSPACE="$(dirname "$_cfg_tree")"                                # .../<x>
+_cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" # 工作区里的 .../.gvt
+# ⚠️ 副本挂在**镜像内的专属路径**，不挂回原路径：原路径已经由仓库那份挂载占用，
+#    docker 对同一个挂载点会直接报
+#    `Duplicate mount point: <workspace>`（返回码 125，第一轮 CI 现场）。
+#    于是靠 **WORKSPACE** 环境变量把 gvt 的「项目根」指到副本那次检出：
+#      · gvt 的**模块标识**（-m backend）与内置名解析不依赖 WORKSPACE，
+#        所以 -m 照旧可用；
+#      · 它要读的 .gvt/hook/... 由 WORKSPACE 解析 → 落到副本上（开关生效）。
+#    ⚠️ 副本根与工作区**互不相干**（两个不同的挂载点），所以这不会让别的检查
+#       跑到副本上；同时 CONTEXT 显式指回工作区，免得 gvt 拿别处的路径去扫源码。
+GVT_CHECK_CFG_MOUNT_IN="/cnb-gvt-cfg"
 # 只重建 .gvt 子树（不动 .gvt 之外的任何东西 —— 原样保留 .gvt 的位置）
 mkdir -p "$GVT_CHECK_CFG_MOUNT"
 rm -rf "$GVT_CHECK_CFG_MOUNT/.gvt"
 mkdir -p "$GVT_CHECK_CFG_MOUNT/.gvt"
 (cd "$_cfg_tree" && tar cf - .) | (cd "$GVT_CHECK_CFG_MOUNT/.gvt" && tar xf -) ||
 	die "复制 .gvt 配置失败：$_cfg_tree → $GVT_CHECK_CFG_MOUNT/.gvt"
-log "检查配置副本：$GVT_CHECK_CFG_MOUNT/.gvt → 容器内 $GVT_CHECK_CFG_WORKSPACE/.gvt（与工作区里的路径逐字一致）"
+log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUNT_IN（gvt 从 WORKSPACE 读它，见本段注释）"
 
 # ------------------------------------------------------------
 # 跑本模块：把仓库挂到 /workspace，参数透传给镜像内的 gvt
@@ -706,9 +715,10 @@ run_module() {
 		IFS="$_old_ifs"
 		"$@" run --rm -t --pull=always \
 			-v "$PWD:$PWD" -w "$PWD" \
-			-v "$GVT_CHECK_CFG_MOUNT:$GVT_CHECK_CFG_WORKSPACE" \
+			-v "$GVT_CHECK_CFG_MOUNT:$GVT_CHECK_CFG_MOUNT_IN" \
 			-v "$GVT_GO_MOUNT:/go" \
-			-e WORKSPACE="$PWD" \
+			-e WORKSPACE="$GVT_CHECK_CFG_MOUNT_IN" \
+			-e CONTEXT="$PWD" \
 			-e CI=true \
 			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
 			-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
