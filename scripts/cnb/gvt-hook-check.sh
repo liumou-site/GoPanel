@@ -889,10 +889,30 @@ _dump_gvtlog() {
 		done
 	fi
 
-	# ③ 兜底：上面一条都没命中时，把「没有明细可放」这件事说出来 ——
+	# ③ 模块自己的失败报告：`.gvtLog/<模块>/` 下是**前端线最该看的那份** ——
+	#    前端检查项（vite build / tsc / prettier…）的失败原文留在那里，
+	#    而 ① 的 gvt-hook.log 只给到「失败模块: frontend/management」这一行。
+	#    PR #97 前端线现场就是「① 有了、③ 没放」，日志里只有模块名，
+	#    仍然没法据此改代码。这里把每个模块目录下的文本报告按**尾部**放出来。
+	if [ -n "$_gvtlog_root" ]; then
+		for _d in "$_gvtlog_root"/*/; do
+			[ -d "$_d" ] || continue
+			case "$_d" in */check-trace/) continue ;; esac
+			_mod="${_d#"$_gvtlog_root"/}"
+			_mod="${_mod%/}"
+			for _f in "$_d"*.log "$_d"*.txt; do
+				[ -s "$_f" ] || continue
+				log "---- 模块报告：.gvtLog/$_mod/$(basename "$_f") ----"
+				tail -n 120 "$_f" || true
+				_dumped=1
+			done
+		done
+	fi
+
+	# ④ 兜底：上面一条都没命中时，把「没有明细可放」这件事说出来 ——
 	#    静默返回会让下一次排障又以为「脚本忘了回放」，白再找一轮。
 	if [ "$_dumped" = "0" ]; then
-		log "（未找到可回放的 .gvtLog 明细：已查 $GVT_CHECK_CFG_MOUNT/.gvtLog 与 $ROOT_DIR/.gvtLog）"
+		log "（未找到可回放的 .gvtLog 明细：已查 $GVT_CHECK_CFG_MOUNT/.gvtLog 与 $ROOT_DIR/.gvtLog，含各模块子目录）"
 	fi
 	return 0
 }
@@ -1003,6 +1023,14 @@ prepare_frontend_deps() {
 #    · 镜像 ENTRYPOINT 是 gvt-check，故显式 `--entrypoint= sh -c`。
 #  工作目录挂**只读**（下载只需读 go.mod / go.sum），GOMODCACHE 指到宿主机
 #  的 $GVT_GO_MODCACHE（预热成果，随后挂进检查镜像）。
+#
+#  ⚠️ **不要给 `go mod download` 加 `-mod`**（含 `GOFLAGS=-mod=mod`）：
+#     `-mod` 是 build/list 系的 flag，`go mod download` 不认它，会以
+#     `flag provided but not defined: -mod` 失败；而 GOFLAGS 更狠 —— 它把
+#     `-mod=mod` 塞进**每一次** go 调用，报出来的却是
+#     `go.mod:N: unknown directive: #`（解析器把 GOFLAGS 里的东西一起吞了），
+#     读起来像「go.mod 写坏了」。本仓库的 go.mod 里就有 `#` 开头的说明行，
+#     于是这条错误特别像真的。口径与 build-binaries.sh 一致：**不带 -mod**。
 #  ⚠️ 与 npm ci 一样走「落盘 + 回放」：`go mod download` 在国内源下也可能
 #     安静几分钟，直接跑会撞上「10m 无输出」的看门狗。
 #  ⚠️ 失败即 die：模块下不全时后面每条检查都会红，而红的形状是「代码问题」。
@@ -1026,14 +1054,13 @@ prewarm_go_modcache() {
 		"$@" run --rm -t --pull=always --entrypoint= \
 			-e HOME=/tmp \
 			-e GOMODCACHE=/gomodcache \
-			-e GOFLAGS=-mod=mod \
 			-e GOPROXY="${GOPROXY:-https://goproxy.cn,direct}" \
 			-e GOSUMDB="${GOSUMDB:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}" \
 			-v "$GVT_GO_MODCACHE:/gomodcache" \
 			-v "$ROOT_DIR:/src:ro" \
 			-w /src \
 			"$_img" \
-			sh -c "go mod download all"
+			sh -c "go mod download"
 	) >"$_log" 2>&1 &
 	_go_rc=0
 	replay_until_done "$_log" "$!" "Go 依赖预热" || _go_rc=$?

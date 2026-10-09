@@ -748,10 +748,20 @@ prepare_frontend_deps() { :; }
 	else
 		bad "$GVT_CHECK 的预热没有按模块收敛到 backend —— 前端线会白跑一次 go mod download（且没有 go.mod 时噪声更大）"
 	fi
-	if grep -qF 'sh -c "go mod download all"' "$GVT_CHECK"; then
+	if grep -qF 'sh -c "go mod download"' "$GVT_CHECK"; then
 		ok "预热用检查镜像本身跑 go mod download（工具链与检查同源，零新增镜像 tag）"
 	else
 		bad "$GVT_CHECK 的预热没有用检查镜像本身 —— 换 golang:X-alpine 会引入「tag 存不存在只能靠构建时撞」的变量，且版本可能低于 go.mod 的 go 指令"
+	fi
+	#  ⚠️ 预热不许带 -mod（2026-10-09，PR #97 现场）：`-mod` 是 build/list 系
+	#     flag，`go mod download` 不认；经 GOFLAGS 注入时更会以
+	#     `go.mod:N: unknown directive: #` 报出来 —— 像 go.mod 写坏了，
+	#     实则 GOFLAGS 被解析器一起吞了（本仓库 go.mod 里真有 `#` 说明行）。
+	#     口径与 build-binaries.sh 的 ensure_go_mod_deps 一致：**不带 -mod**。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'GOFLAGS=-mod|go mod download +-mod'; then
+		bad "$GVT_CHECK 的预热给 go mod download 带了 -mod（GOFLAGS=-mod 也算）—— 它不是 go mod download 的 flag，失败时报的是「go.mod 里 unknown directive」，看着像 go.mod 写坏了（PR #97 后端线现场）"
+	else
+		ok "预热没给 go mod download 带 -mod（与 build-binaries.sh 口径一致）"
 	fi
 	# ⑩.2 静默期必须自己报出来（平台阈值 10 分钟，我们提前 2 分钟写日志）
 	#   实时回放保证「容器吐字就不会超时」，但容器一旦也不吐（镜像源挂住），
