@@ -84,22 +84,33 @@
 #  （Fixed in go1.27.2），而检查镜像内置 go1.27.1 且 GOTOOLCHAIN=local ——
 #  升 go.mod 依赖一条都解不掉，却每天记在每个 PR 头上。
 #
-#  ⚠️ 「关闭」有两种做法，这里选的是**不产假绿**的那一种：
-#    · 不把 .gvt/hook/backend/backend.toml 的 `enabled` 改成 false。
-#      配置文件是**唯一事实源**，它必须如实写着 `enabled = true`；
-#      把「当前关了哪些项」写进配置文件，会让下一个读它的人以为
-#      「这一项本来就是通过的」——本仓库最忌讳的假绿。
-#    · 关闭发生在**运行期**：本脚本把 .gvt/ 整棵树复制一份到仓库外，
-#      在副本里把清单项的 `enabled` 置 false，再把副本挂回原路径
-#      （副本挂载点在**仓库之外**，路径里不含仓库名，所以镜像里的相对
-#      路径不会被改变）。
-#      **工作区一个字节都不动**，配置的可信度不受影响。
-#  于是「当前关了哪些项」有且只有一个事实源（.cnb/env.yml 的 GVT_SKIP_CHECKS），
-#  并且每次运行都会把「关了什么 / 为什么关 / 什么条件才能开回来」打进日志。
+#  ⚠️ **第六轮删掉了「配置副本」机制**（PR #96/#97/#98/#99 的累积）。
+#     前五轮都在修「怎么把 .gvt 复制一份挂回容器」：cp 还是 tar、副本挂哪、
+#     复制到第几层、有几处口径要一起改。第五轮修完，复制口径自洽，CI 仍红 ——
+#     红在 `format`：`goimports -l .` 报 `readdirent .gvt: no such file or directory`。
 #
-#  ⚠️ **严禁**第二种写法（就地改工作区）：
-#    · 直接 `sed -i` 改 .gvt/**，容器以 root 写入会留下清理不掉的 root 属主文件；
-#    · 中途失败时工作区停在「配置被改过」的状态 —— 而失败现场恰恰最需要可复现。
+#  真因与「复制深度」无关，是**副本机制本身**：把副本根挂到容器内的 `$PWD/.gvt`，
+#  而容器**还挂着** `-v "$PWD:$PWD"` —— `.gvt` 成了「挂载点套在挂载点里」。
+#  容器里往 `.gvt/` 下写任何东西都会穿过嵌套挂载落到宿主机；`.gvt` 被换成
+#  挂载点那一刻，宿主侧 `.gvt` 的真实变动（改名 / 解绑 / 重建）就足以让容器内
+#  那次 `readdirent .gvt` 失败。**只要拿挂载点去盖工作区里的 .gvt，这条红就
+#  消不掉。**
+#
+#  现在：`docker run` 只挂仓库本身，`.gvt` 就是工作区里那份 —— 没有「盖住」，
+#  也就没有副本深度、没有嵌套挂载、没有「几处口径要一起改」。
+#  能这样做的直接原因是 gvt 1.2.x 的 `-m` **尊重配置里的 `enabled = false`**。
+#
+#  ⚠️ 于是「关掉某项」只剩一种做法：**写进配置**
+#     （`.gvt/hook/backend/backend.toml` 的 `[govulncheck] enabled = false`）。
+#     配置即事实源：读配置的人看到的就是 gvt 实际会跳过的项，没有「另一处开关」。
+#     代价说清楚：这一项不再出现在检查结果里（`.gvtLog/gvt-hook.log` 只剩一行
+#     「跳过：检查项 govulncheck 已关闭（配置中 enabled = false）」），
+#     所以「本次关了哪些项」由本脚本每次运行打进 CI 日志，作为运行期回执。
+#     这仍是「如实记录」，不是假绿 —— 假绿指的是「明明没查却说查过了」。
+#
+#  ⚠️ **严禁**在运行期就地改工作区的 .gvt/**（sed -i）：容器以 root 写入会留下
+#     清理不掉的 root 属主文件；且中途失败时工作区停在「配置被改过」的状态 ——
+#     而失败现场恰恰最需要可复现。要改就改**提交进库**的那份配置。
 #
 #  ── 每次先强制拉取镜像（2026-10-06，ISSUE #51）──────────────
 #  「gvt 镜像已经更新了」——而 docker run 默认只认**本地已有**的镜像：
@@ -219,35 +230,53 @@ BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-ccr.ccs.ten
 FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/frontend:1.2.4}}"
 
 # ------------------------------------------------------------
-# 关掉的检查项（GVT_SKIP_CHECKS）—— 生成一份临时的 .gvt 配置给 gvt 用
+# 关掉的检查项（GVT_SKIP_CHECKS）—— 只做「清单校验 + 日志交代」
 #
-#  ── 要解决的是什么 ──────────────────────────────────────────
-#  govulncheck 报的是 **Go 标准库**漏洞（修复版本 go1.27.2，检查镜像内置
-#  go1.27.1）—— 本仓库改代码一条都解不掉，却每天记在每个 PR 头上。
-#  2026-10-09 用户拍板：**先关闭这项检查**。但「关闭」有两种做法，结果完全不同：
-#    · 把 .gvt/hook/backend/backend.toml 的 `enabled` 改成 false —— 这会让
-#      「后端全量检查」少一项，而配置里**看不出是被关掉还是本来就通过**；
-#      下一轮谁想开回来，也不知道要同时等什么条件。这就是假绿（本仓库最忌讳的）。
-#    · 配置保持 `enabled = true`（唯一事实源），关闭由**这里的开关**落在运行期，
-#      每次运行都把「关了什么、为什么关、什么条件才能开回来」打进日志。
-#  本脚本用后者：容器内拿不到「改配置」的能力（挂进去的 .gvt 是工作区里那份），
-#  所以做法是「把 .gvt 复制一份，在副本里改配置，再让副本挡在工作区那份前面」。
+#  ── 2026-10-09 第六轮：**不再生成配置副本** ─────────────────
+#  前面五轮（PR #96/#97/#98/#99）都在修「怎么把 .gvt 复制一份挂回容器」：
+#  用 cp 还是 tar、副本挂哪、复制到第几层、有几处口径要一起改。第五轮修完，
+#  复制那套口径已经自洽了（落点 == 挂载源 == 容器内盖住的位置），CI 仍然红，
+#  红在 `format`：
 #
-#  ── 为什么用复制而不是就地改 ────────────────────────────────
-#  就地改工作区有两条硬伤：容器以 root 写入会留下 root 属主的文件（后续步骤
-#  清不掉）；脚本中途失败会留下「配置被改过」的状态，而这正是最需要可复现的时刻。
-#  复制一份改副本，工作区一个字节都不动。
+#      [17/21] . - Go 格式化检查 (gofmt)
+#        → 在 <WS> 下执行：goimports -l .
+#        命令失败: goimports -l .
+#          readdirent .gvt: no such file or directory
 #
-#  ── 取值来源 ────────────────────────────────────────────────
+#  真因不在复制逻辑里，而在**副本机制本身**与 `-v $PWD:$PWD` 的相互作用：
+#    · 副本根挂到容器内的 `$PWD/.gvt`，容器**还有** `-v "$PWD:$PWD"`，
+#      于是 `.gvt` 成了「挂载点套在工作区挂载点里面」。容器里往 `.gvt/` 下
+#      写任何东西（Go 工具派生路径、临时文件），都会穿过这层嵌套挂载
+#      落到**宿主机**的工作区外侧；
+#    · `.gvt` 被换成挂载点那一刻，`$PWD/.gvt` 在宿主机上真实发生的事
+#      （改名 / 解绑 / 重建）就足以让容器里那次 `readdirent .gvt` 失败。
+#  也就是说：只要「拿一个挂载点盖住工作区里的 .gvt」，这条红就消不掉 ——
+#  它不是「复制深度」问题，是**设计**问题。
+#
+#  ── 现在怎么做 ──────────────────────────────────────────────
+#  `docker run` **只挂仓库本身**（`-v "$PWD:$PWD"`），`.gvt` 就是工作区里那份
+#  —— 没有任何「盖住」，也就没有嵌套挂载、没有副本深度、没有「几处口径要
+#  一起改」。能这样做的直接原因是 gvt 1.2.x 的 `-m` **尊重配置里的
+#  `enabled = false`**（`format` 必须保持 true：它是格式门禁的兜底）。
+#
+#  ── 「关掉某项」现在只剩一种做法：写进配置 ──────────────────
+#  `.gvt/hook/backend/backend.toml` 的 `[govulncheck] enabled = false`
+#  是**唯一**落点 —— 配置即事实源，读配置的人看到的就是 gvt 实际会跳过的。
+#  代价说清楚：这一项不再出现在检查结果里（`.gvtLog/gvt-hook.log` 只看得到
+#  「跳过：检查项 govulncheck 已关闭（配置中 enabled = false）」），
+#  所以「本次关了哪些项」由下面这段日志逐次打进 CI 输出，作为运行期回执。
+#  ⚠️ 别再退回「复制一份副本」：那条路已经走过五轮，症状永远指向代码
+#     （readdirent / go_mod_tidy / line_count），成本全花在找真因上。
+#
+#  ── 取值来源与一致性 ────────────────────────────────────────
 #  唯一取值来源是 .cnb/env.yml 的 .env-cn.dev / .env-cn.pr 里的 GVT_SKIP_CHECKS
-#  （随 Pipeline env 注入；本地直接跑时从该文件兜底读取，两边同源）——
-#  与镜像地址、Go 基线同一套「配置只写一处」的口径。
-#  它必须**逐字**等于下面这个停用清单，否则判红：这个开关动的是「检查强度」，
-#  不同步等于两处口径漂移，而没有哪一处会自己开口。
+#  （随 Pipeline env 注入；本地直接跑时从该文件兜底读取，两边同源）。
+#  它必须**逐字**等于下面这个停用清单，否则判红；并且必须与**配置里真的写了
+#  enabled = false 的项**一致 —— 两处各写一半，就是「口径漂移」。
 # ------------------------------------------------------------
 GVT_SKIP_CHECKS_EXPECTED="govulncheck"
 GVT_SKIP_WHY="本仓库改不动：报的是 Go 标准库漏洞（Fixed in 1.27.2），而检查镜像内置 go1.27.1、GOTOOLCHAIN=local"
-GVT_SKIP_UNBLOCK="gvt 侧发出内置 go1.27.2+ 工具链的检查镜像 → 升 .cnb/env.yml 的 GVT_CHECK_*_IMAGE tag 与 GVT_CHECK_MIN_GO / GO_TOOLCHAIN_PATCH → 把 GVT_SKIP_CHECKS 置空 → 摘掉 .gvt/hook/backend/backend.toml 与 go.mod 里的停用注释（判据写在注释里）"
+GVT_SKIP_UNBLOCK="gvt 侧发出内置 go1.27.2+ 工具链的检查镜像 → 升 .cnb/env.yml 的 GVT_CHECK_*_IMAGE tag 与 GVT_CHECK_MIN_GO / GO_TOOLCHAIN_PATCH → 把 GVT_SKIP_CHECKS 置空 → 把 .gvt/hook/backend/backend.toml 与 go.mod 的停用注释摘掉、并把 [govulncheck] 改回 enabled = true（判据写在注释里）"
 
 # 开关值：环境变量优先，其次从 .cnb/env.yml 兜底（本地直接跑时）
 if [ -z "${GVT_SKIP_CHECKS+x}" ] && [ -f "$ROOT_DIR/.cnb/env.yml" ]; then
@@ -258,70 +287,10 @@ if [ "$GVT_SKIP_CHECKS" != "$GVT_SKIP_CHECKS_EXPECTED" ]; then
 	die "GVT_SKIP_CHECKS 与停用清单不符（开关=\"${GVT_SKIP_CHECKS:-空}\" / 清单=$GVT_SKIP_CHECKS_EXPECTED）
       · 这个开关动的是「检查强度」：清单改了这里也必须改，否则「关了什么」没有唯一事实源；
       · 取值来源见 .cnb/env.yml 的 .env-cn.dev / .env-cn.pr（本地直接跑时本脚本从该文件兜底读）；
-      · 要把某项**开回来**，就把它从清单里去掉，并同时摘掉配置里的停用注释（别只改一处）。"
+      · 要把某项**开回来**，就把它从清单里去掉，并把配置里那一项改回 enabled = true（别只改一处）。"
 fi
-# 生成检查用的副本：把模块配置里的停用项 enabled 改 false，只挂副本进容器。
-#  · 副本落在仓库之外（同 GVT_CHECK_CACHE_DIR 的理由：仓内多出来的文件会被
-#    后端模块 dir="." 当源码遍历，gofmt / 行数 / TODO 必红）；
-#  · 副本的**路径**保持 .../x/.gvt/hook/...，与镜像内 WORKSPACE 的布局一致。
-GVT_CHECK_CFG_DIR=""
-prepare_check_config() {
-	_src="$(module_toml_abs "$1")"
-	[ -f "$_src" ] || die "模块配置不存在：$_src（后端标识 $BACKEND_ID 依赖这个文件名）"
-	# ⚠️ 副本路径 = 挂载点 + **去掉 .gvt 之后**的路径。
-	#    · 挂载点是容器内的 $PWD/.gvt，挂载源是宿主机的 $GVT_CHECK_CFG_DIR ——
-	#      两者**逐字对齐**（下方 cp -R 的落点），所以副本根**就是 .gvt 的根**：
-	#      落进副本的路径不能再带前缀 `.gvt/`（判据见 check-dev-multistage.sh ⑨.4）。
-	#    · $_src 是绝对路径，直接用会多出一层 $ROOT_DIR，副本落在挂载点之外
-	#      → 挂进去的还是原配置，静默失效 —— 所以先去掉仓库根。
-	#      （仓库根与 `.gvt/` 两层都要去：只去一层等于把 `.gvt` 当成副本根的子目录，
-	#       容器内 `<ws>/.gvt` 就成了「套了一层 .gvt 的 .gvt」，hook/ 依旧缺席 ——
-	#       PR #98 修了整棵树的落点，这条推导漏修，于是同一处症状又红了一次。）
-	_rel="${_src#"$ROOT_DIR"/.gvt/}"
-	case "$_rel" in
-	"$_src" | /* | ../* | */../* | ..)
-		die "模块配置不在工作区的 .gvt/ 下，副本路径无从推导：$_src（工作区 .gvt 树 $_cfg_tree）"
-		;;
-	esac
-	_dst_toml="$GVT_CHECK_CFG_DIR/$_rel"
-	mkdir -p "$(dirname "$_dst_toml")"
-	_tmp="$(dirname "$_dst_toml")/.cfg.$$"
-	# 本模块没有要关的项：原样复制（副本仍然要挂 —— 它挡的是镜像里那份被
-	# 构建垃圾污染的 .gvt，与关不关某项无关）。
-	[ -n "$SKIP_FOR_MODULE" ] || {
-		cp "$_src" "$_dst_toml"
-		log "检查配置：$1 无停用项，配置原样复制到副本（工作区未改动，副本 $_dst_toml）"
-		return 0
-	}
-	# 把清单里的项逐个处理：命中该段就把段内第一条 `enabled = true` 改成 false。
-	#  ⚠️ 不做正则拼接、也不给 `[` / `]` 加转义：`\[` 这类写法在 awk（mawk / busybox）
-	#     里会告警；用「行首 `[` + 段名精确匹配」的状态机最直白。
-	#  ⚠️ 断言的是「清单里的项**都**被改到了」：清单写了却一处没命中，说明清单与
-	#     配置不同源（该项已不在 / 已写过 false），那要响亮失败，不能静默放行。
-	awk -v skip_list="$(printf '%s' "$SKIP_FOR_MODULE" | tr ',' ' ')" '
-		BEGIN { want_n = split(skip_list, want, " ") }
-		substr($0, 1, 1) == "[" {
-			sec = substr($0, 2, index($0, "]") - 2)
-			inside = 0
-			for (i = 1; i <= want_n; i++) if (sec == want[i]) inside = 1
-		}
-		inside && !done_sec[sec] && $0 ~ /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*true/ {
-			print "enabled = false   # ← 由 GVT_SKIP_CHECKS（.cnb/env.yml）在运行期关闭；开回来见本节注释"
-			done_sec[sec] = 1
-			changed++
-			next
-		}
-		{ print }
-		END { if (changed != want_n) exit 3 }
-	' "$_src" >"$_tmp" || {
-		rm -f "$_tmp"
-		die "生成检查配置失败：$_src 里对不上停用清单 [$GVT_SKIP_CHECKS] 的 enabled = true
-      · 停用清单与配置不同源了 —— 先把两处对齐（配置写 enabled = true，清单写该项名）。"
-	}
-	mv "$_tmp" "$_dst_toml"
-	log "检查配置：$GVT_SKIP_CHECKS 已在副本里置为 enabled = false（工作区未改动，副本 $_dst_toml）"
-}
 
+# ------------------------------------------------------------
 # 模块标识 + 各自 toml（标识必须与检出目录名无关，见头部说明）
 BACKEND_ID="backend"
 BACKEND_TOML=".gvt/hook/backend/backend.toml"
@@ -468,7 +437,7 @@ if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	frontend/*) log "[dry-run] run ... node 镜像 npm ci（前端依赖，目录 ${FRONTEND_DIR:-$FRONTEND_DIR_DEFAULT}）" ;;
 	esac
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>/.gvt:$PWD/.gvt -e WORKSPACE=\"$PWD\" $IMG hook -m $MODULE"
+	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <empty-go>:/go -e WORKSPACE=\"$PWD\" $IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
@@ -559,69 +528,22 @@ if [ "${GVT_CHECK_GO_MOUNT_CLEAN:-1}" = "1" ]; then
 fi
 
 # ------------------------------------------------------------
-# 检查配置副本（GVT_SKIP_CHECKS 的落点）
+# .gvt 配置树自检（不再复制、不再挂载）
 #
-#  · 只复制 .gvt/：容器要读的只有这份配置，挂整个仓库等于把工作区再挂一遍；
-#  · 副本里必须**真的有文件**（.gvt/hook/**.toml）—— 只有空目录时镜像里的
-#    匿名卷会把挂载点盖住（docker 的匿名卷只覆盖空目录），配置就「挂了个寂寞」；
-#  · 只在**正常结束**时清理（见脚本尾部）：失败现场留着它，
-#    因为「到底关了哪几项」正是那一刻最需要看见的东西。
+#  2026-10-09 第六轮 **删掉了整个「配置副本」机制**（见头部「关掉的检查项」）：
+#  容器只挂仓库本身（`-v "$PWD:$PWD"`），`.gvt` 用的就是工作区里那份。
+#  这里只做「配置树在位」的响亮断言 —— 缺了/残了要在这里就报出来，
+#  而不是让 gvt 找不到模块后打一行「检查失败」就 exit 1。
+#  ⚠️ 后端模块配置固定叫 backend.toml（标识恒为 backend），前端与它同树，
+#     缺任何一个都在这里判红（判据见 check-dev-multistage.sh 的 ⑨.x）。
 # ------------------------------------------------------------
-GVT_CHECK_CFG_DIR="${GVT_CHECK_CACHE_DIR}/check-cfg"
-#  ⚠️ 挂载点与副本根**是同一个路径**（直接挂 $GVT_CHECK_CFG_DIR），
-#     `mkdir -p` 之前把**上一轮的残留**删掉：残留里可能有 `.gvt`**目录**，
-#     叠加容器以 root 写回的属主/只读位，会让下面那次复制半途而废
-#     （构建 cnb-i92-1k4ftqbae 现场：同一路径在新旧两侧都报 mkdir 失败）。
-#     真删不掉（权限）时明确报错，不带着脏状态往下跑。
-chmod -R u+rwX "$GVT_CHECK_CFG_DIR" 2>/dev/null || true
-rm -rf "$GVT_CHECK_CFG_DIR" 2>/dev/null || true
-if [ -e "$GVT_CHECK_CFG_DIR" ]; then
-	die "旧的检查配置副本清不掉：$GVT_CHECK_CFG_DIR
-      · 残留会与本次复制撞在同一路径（症状是 tar 连报「无法 mkdir / 无法 open」）；
-      · 它是容器（root）挂载过的目录，属主/权限可能不对，手工清一次即可：
-        rm -rf $GVT_CHECK_CFG_DIR"
-fi
-mkdir -p "$GVT_CHECK_CFG_DIR"
-# 副本根（本机路径）。⚠️ 口径必须与 prepare_check_config 拼副本路径的方式一致：
-# 那里是「副本根 + 相对仓库根的 .gvt 路径」，所以复制 `.gvt` 要落到同一相对位置。
-GVT_CHECK_CFG_MOUNT="$GVT_CHECK_CFG_DIR"
 _cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" # 工作区里的 .../.gvt
-# ⚠️ 副本挂在**工作区里 .gvt 的位置**（$PWD/.gvt），把原配置**盖住**：
-#    docker 的 `Duplicate mount point` 只在两个 `-v` 目标**逐字相同**时报
-#    （返回码 125，第一轮 CI 现场的写法是把副本挂到 $PWD，与工作区那份撞了）。
-#    `$PWD/.gvt` 是工作区挂载点**下面的子路径**，属合法嵌套挂载，
-#    不撞工作区那份 `-v "$PWD:$PWD"`。
-#    ⚠️ **不要**把副本挂到镜像内的专属路径（如 /cnb-gvt-cfg）再把 WORKSPACE
-#       指过去：gvt 按 **WORKSPACE** 解析模块配置里的 `dir`
-#       （前端 "frontend/management"、后端 "."），那样等于把「项目根」搬到只
-#       装着 .gvt 的副本上 ——
-#         · 后端 `dir="."` → 副本里没有源码 → 打印「模块 . 未找到任何源文件，
-#           跳过检查」并**假绿通过**；
-#         · 前端 `dir="frontend/management"` → 副本里没有这个目录 → 模块
-#           未通过，**判红**。
-#       （2026-10-09 现场：同一处错挂的两个方向，前端判红、后端假绿。）
-#    因此 WORKSPACE 恒为**工作区**（$PWD）：模块 `dir` 解析到真实源码，
-#    .gvt 则由盖在上面的副本提供（停用清单在这里生效）。
-GVT_CHECK_CFG_MOUNT_IN="$PWD/.gvt"
-#  `cp -R` 而不是 `tar 两段管道`：职责就是「复制一棵配置树」，而 tar 在两段
-#  不同 cwd 之间按各自 cwd 解析条目名，任一目标缺失就报看似无关的
-#  「无法 mkdir / 无法 open」；cp 出错时说得出源与目标。
-#  ⚠️ `$_cfg_tree` 带 `/.` 结尾（写全路径）—— 历史上这里吃过暗亏：
-#     路径被截断成 `.gvt/docker` 之类的尾部，症状同样是 mkdir 失败。
 [ -d "$_cfg_tree" ] || die "工作区里没有 .gvt 配置树：$_cfg_tree（后端标识依赖 .gvt/hook/backend/backend.toml）"
 [ -f "$_cfg_tree/hook/backend/backend.toml" ] ||
 	die "工作区的配置树不完整：$_cfg_tree/hook/backend/backend.toml 不存在"
-#  ⚠️ 落点是**副本根本身**，不是 `$GVT_CHECK_CFG_MOUNT/.gvt`：挂载源就是
-#     `$GVT_CHECK_CFG_MOUNT`，它挂到容器内的 `$PWD/.gvt`。多写一层 `.gvt`
-#     会让容器的 `<ws>/.gvt` 下长出 `.gvt/hook`，而真正的 `.gvt/hook` 缺席 ——
-#     症状是 goimports 遍历到 `.gvt` 时报
-#     `readdirent .gvt: no such file or directory`（构建 cnb-h66-1k4fvfqt1 现场），
-#     读起来像「.gvt 被删了」，实际是复制错了一层。
-cp -R "$_cfg_tree/." "$GVT_CHECK_CFG_MOUNT" ||
-	die "复制 .gvt 配置失败：$_cfg_tree/ → $GVT_CHECK_CFG_MOUNT"
-[ -d "$GVT_CHECK_CFG_MOUNT/hook" ] ||
-	die "复制 .gvt 配置后仍缺 hook/ 目录：$GVT_CHECK_CFG_MOUNT/hook（复制不完整）"
-log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUNT_IN（盖住工作区那份 .gvt；WORKSPACE=$PWD，模块 dir 解析到真实源码）"
+[ -d "$_cfg_tree/hook/frontend" ] ||
+	die "工作区的配置树不完整：$_cfg_tree/hook/frontend 不存在（前端模块配置与后端同树）"
+log "检查配置：直接使用工作区的 .gvt 配置树 $_cfg_tree（不做副本、不额外挂载）"
 
 # ------------------------------------------------------------
 # 跑本模块：把仓库挂到 /workspace，参数透传给镜像内的 gvt
@@ -737,9 +659,7 @@ run_module() {
 	_id="$1"
 	_img="$2"
 	log "---- gvt hook -m $_id（$_img）----"
-	# 先把本次要用的模块配置写成副本（GVT_SKIP_CHECKS 在这里落为 enabled = false），
-	# 再挂副本进容器 —— 工作区里的 .gvt 保持「唯一事实源」的样子，一个字节不改。
-	prepare_check_config "$_id"
+	# 配置**不改、不复制**：容器直接读工作区的 .gvt（见头部「关掉的检查项」）。
 	# 模块标识可能带 `/`（frontend/management）—— 直接把 `-m` 的值拼进文件名
 	# 会去创建一个不存在的子目录（`gvt-check-frontend/management.log`），
 	# 重定向当场失败。把 `/` 换成 `-` 做一次扁平化，得到 gvt-check-frontend-management.log。
@@ -763,7 +683,6 @@ run_module() {
 		IFS="$_old_ifs"
 		"$@" run --rm -t --pull=always \
 			-v "$PWD:$PWD" -w "$PWD" \
-			-v "$GVT_CHECK_CFG_MOUNT:$GVT_CHECK_CFG_MOUNT_IN" \
 			-v "$GVT_GO_MOUNT:/go" \
 			-e WORKSPACE="$PWD" \
 			-e CI=true \
@@ -779,14 +698,14 @@ run_module() {
 	replay_until_done "$_log" "$!" "$_id" || _rc=$?
 	# 「假绿」兜底：gvt 找不到模块源码时会**跳过检查并通过**，
 	#   原文 `模块 <dir> 未找到任何源文件，跳过检查` + `✓ 全部检查通过`。
-	#   那是「配置副本错挂成项目根」这类问题的典型症状（模块 dir 解析到只装着
-	#   .gvt 的副本上）—— 退出码是 0，门禁却一项没查。
+	#   那是「项目根指错了地方」这类问题的典型症状（模块 dir 解析到没有源码的
+	#   目录上）—— 退出码是 0，门禁却一项没查。
 	#   这里把它翻成判红：门禁宁可红，也不给一个「什么都没查」的绿。
 	if grep -q '未找到任何源文件，跳过检查' "$_log" 2>/dev/null; then
 		log "❌ 模块 $_id 被判「未找到任何源文件，跳过检查」—— 这是假绿，不是通过："
 		log "   · gvt 按 WORKSPACE 解析模块的 dir，找不到源码时会跳过并要求 exit 0；"
-		log "   · 多半是检查副本挂到了项目根上（模块 dir 落到只装着 .gvt 的副本里），"
-		log "     见本脚本「检查配置副本」段的挂载注释；"
+		log "   · 多半是 WORKSPACE / 挂载点指到了没有源码的目录（模块 dir 落空）；"
+		log "     见本脚本「跑本模块」段的挂载注释；"
 		log "   · 修的是挂载，不是去改 gvt 的结论。"
 		return 1
 	fi
@@ -946,19 +865,9 @@ _rc=0
 run_module "$MODULE" "$IMG" || _rc=$?
 
 if [ "$_rc" = "0" ]; then
-	# 正常结束：清掉检查配置副本（跑的时候要用，跑完就不必留着）
-	if [ -n "$GVT_CHECK_CFG_DIR" ] && [ -d "$GVT_CHECK_CFG_DIR" ]; then
-		rm -rf "$GVT_CHECK_CFG_DIR" 2>/dev/null || true
-	fi
 	printf '[gvt-hook] ✅ %s 检查通过\n' "$MODULE"
 	exit 0
 fi
-
-# 检查配置副本**故意不删**：它是「本次到底关了哪些检查项」的实况记录
-# （工作区的 .gvt/** 保持原样，见头部「关掉的检查项」一节）。
-# ⚠️ 副本在系统临时目录里（仓库之外），留着不会污染任何一次检查。
-[ -n "$GVT_CHECK_CFG_DIR" ] && [ -d "$GVT_CHECK_CFG_DIR" ] &&
-	printf '[gvt-hook]    本次生效的检查配置副本（看「哪些项被关掉」）：%s\n' "$GVT_CHECK_CFG_DIR" >&2
 
 printf '[gvt-hook] ❌ %s 未通过（退出码 %s）\n' "$MODULE" "$_rc" >&2
 # gvt 把详细日志写 .gvtLog/（已 gitignore），失败时指路省一轮找日志

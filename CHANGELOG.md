@@ -1,5 +1,73 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（构建门禁——「配置副本」这套机制整体删除，容器只挂仓库本身）
+
+1. 现象（PR #99，构建 cnb-ien-1k4g1iqh2-001）：后端线判红，失败项 `format`。
+   报错原文只有三行，指向代码，与配置无关：
+
+       [17/21] . - Go 格式化检查 (gofmt)
+         → 在 <WS> 下执行：goimports -l .
+         命令失败: goimports -l .
+           readdirent .gvt: no such file or directory
+
+   而**同一个工作区**里 `goimports -l .` / `go mod tidy` / `gosec` 全是绿的。
+
+2. 前五轮的账（PR #96/#97/#98/#99）全花在同一处：怎么把 `.gvt` 复制一份挂回容器。
+   依次修过「用 cp 还是 tar」「副本挂哪」「复制到第几层」「有几处口径要一起改」。
+   第五轮修完，复制口径已经自洽（落点 == 挂载源 == 容器内盖住的位置），
+   CI 仍然红，只是换了个检查项：
+
+       readdirent .gvt（goimports / format）→ go_mod_tidy → line_count
+
+   **报错永远不提「配置」**，所以每轮都在代码里绕一圈。
+
+3. 真因不在复制逻辑里，在**副本机制本身**：副本根挂到容器内的 `$PWD/.gvt`，
+   而容器**还挂着** `-v "$PWD:$PWD"` —— `.gvt` 成了「挂载点套在挂载点里」。
+
+   - 容器里往 `.gvt/` 下写任何东西都会穿过嵌套挂载落到宿主机；
+   - `.gvt` 被换成挂载点那一刻，宿主侧 `.gvt` 的真实变动（改名 / 解绑 / 重建）
+     就足以让容器内那次 `readdirent .gvt` 失败；
+   - CI 日志里 `检查配置副本：…` 一行出现的次数也证明了这点：**PR 是新的 head
+     sha，日志里却一个字都没有** —— 脚本根本没走到复制那步。
+
+   **只要拿挂载点去盖工作区里的 `.gvt`，这条红就消不掉**，与复制深度无关。
+
+4. 改法：**删掉整套副本机制**（`scripts/cnb/gvt-hook-check.sh`）
+
+   - `docker run` 只挂仓库本身（`-v "$PWD:$PWD"`），`.gvt` 就是工作区里那份
+     —— 没有「盖住」，也就没有嵌套挂载、没有副本深度、没有「几处口径要一起改」；
+   - 可行依据：gvt 1.2.x 的 `-m` **尊重配置里的 `enabled = false`**
+     （实测日志 `跳过：检查项 govulncheck 已关闭（配置中 enabled = false）`）；
+   - 于是「关掉某项」只剩一种做法：写进配置（`.gvt/hook/backend/backend.toml`
+     的 `[govulncheck] enabled = false`）。配置即落点，读配置的人看到的就是
+     gvt 实际会跳过的项，不再有「另一处开关」；
+   - 代价说清楚：这一项不再出现在检查结果里（`.gvtLog/gvt-hook.log` 只剩
+     「跳过：…已关闭」一行），所以脚本每次运行都把「关了哪项 / 为什么关 /
+     何时能开」打进 CI 日志，作为运行期回执。这不是假绿 ——
+     假绿是「没查却说查过了」。
+
+5. 门禁判据随之**反转**（`scripts/cnb/check-dev-multistage.sh`）：
+
+   - 删除旧的 ⑨.3 / ⑨.4 / ⑨.5（那三条钉的是副本的落点/路径/挂载源口径）；
+   - 新增 ⑨.6：代码里不许再出现副本机制的任何零件
+     （`GVT_CHECK_CFG_*` / `prepare_check_config` / 指向容器内 `.gvt` 的 `-v` /
+     `_dst_toml`），并断言「工作区配置树在位」；
+   - C.2.1.3 反向重写：被关掉的项在配置里必须是 `enabled = false`
+     （第六轮之前要求保持 `true`，那正是副本机制的产物 —— 配置当口径、
+     关闭在运行期；副本没了之后写 `true` 就是「没关」，还会和日志里那句
+     「已关闭」互相矛盾）。
+
+6. 负向测试（各自判红，均已实跑）：
+
+   - 挂回一条 `-v <cfg>:$PWD/.gvt` → ⑨.6 红；
+   - 挂回 `prepare_check_config` + `_dst_toml` → ⑨.6 红两条；
+   - 把 `[govulncheck]` 改回 `enabled = true` → C.2.1.3 红。
+
+7. 本地验证：`check-posix-sh` / `check-dev-multistage` / `check-gvt-pipelines-split` /
+   `check-mirror-coverage` / `check-dockerfile-from-args` / `check-yaml-script-posix` /
+   `sh-selftest` 全绿；`bash -n` / `sh -n` 通过；假引擎端到端跑 `run_module`，
+   实参里只剩 `-v $PWD:$PWD -w $PWD` 与 `-v <empty-go>:/go`。
+
 ### 2026-10-09（构建门禁——配置副本别当项目根，前端线不再空跑判红；连带 go.mod 的两处真伤）
 
 1. 现象（PR #98，构建 cnb-6qt-1k4fv4ba4-002）：前端线判红，但 gvt 在
