@@ -24,6 +24,7 @@ type appFileRaw struct {
 	Volumes      []mountRaw                   `toml:"volumes"`      // 卷挂载
 	Ports        []portRaw                    `toml:"ports"`        // 端口暴露
 	HealthChecks []healthCheckRaw             `toml:"healthchecks"` // 健康检查声明（按服务）
+	Networks     []networkRaw                 `toml:"networks"`     // 自定义网络声明
 	Requires     []string                     `toml:"requires"`     // 依赖项
 	Channels     []channelRaw                 `toml:"channels"`     // 版本渠道
 	Arch         []string                     `toml:"arch"`         // 支持架构
@@ -135,6 +136,19 @@ type portRaw struct {
 	Container string `toml:"container"` // 容器内端口
 	Protocol  string `toml:"protocol"`  // 协议
 	Type      string `toml:"type"`      // 访问类型：http / https / tcp / udp（缺省 tcp；协议为 udp 时缺省 udp）
+}
+
+// networkRaw 自定义网络声明原始结构（`[[networks]]`）。
+// 声明网络名 / 驱动 / 子网 / 网关，可选声明某服务的固定 IP；面板安装时把
+// 声明注入编排文件顶层 networks:，并把固定 IP 写入对应服务的 networks 段。
+type networkRaw struct {
+	Name     string `toml:"name"`      // 网络名（compose networks 键，必填）
+	Driver   string `toml:"driver"`    // 驱动（bridge / overlay，缺省 bridge）
+	Subnet   string `toml:"subnet"`    // IPAM 子网（CIDR，如 172.20.0.0/16）
+	Gateway  string `toml:"gateway"`   // 网关地址（可空）
+	External bool   `toml:"external"`  // 是否外部已存在网络（true 时不创建、不改配置）
+	Service  string `toml:"service"`   // 分配固定 IP 的服务名（可空）
+	StaticIP string `toml:"static_ip"` // 该服务的固定 IPv4（须落在 subnet 内，可空）
 }
 
 // healthCheckRaw 健康检查原始结构：按服务声明，安装时注入编排的 healthcheck

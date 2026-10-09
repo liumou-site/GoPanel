@@ -108,6 +108,8 @@ export interface DockerNetworkItem {
   driver: string;
   /** 下行数据：作用域（local/swarm） */
   scope: string;
+  /** 下行数据：IPAM 子网（CIDR 列表，空表示由 Docker 自动分配网段） */
+  subnets?: string[];
 }
 
 export interface DockerVolumeItem {

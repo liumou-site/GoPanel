@@ -24,6 +24,7 @@ type StoreAppView struct {
 	Options          []StoreOption     `json:"options"`               // 动态参数定义
 	Volumes          []StoreMount      `json:"volumes"`               // 卷挂载建议
 	Ports            []StorePort       `json:"ports"`                 // 端口暴露建议
+	Networks         []StoreNetwork    `json:"networks"`              // 自定义网络声明（含固定 IP）
 	Permissions      *StorePermissions `json:"permissions,omitempty"` // 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
 	Installed        bool              `json:"installed"`             // 是否已安装
 	SchemaOK         bool              `json:"schema_ok"`             // 描述文件的 schema 是否匹配
@@ -258,6 +259,7 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		Options:          spec.Options,
 		Volumes:          spec.Volumes,
 		Ports:            spec.Ports,
+		Networks:         spec.Networks,
 		SchemaOK:         spec.Schema == StoreSpecSchema,
 		InstallPlan:      storeInstallPlan(spec),
 		ChannelLabel:     DefaultStoreChannel(spec).Label,

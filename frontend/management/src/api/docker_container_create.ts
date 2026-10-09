@@ -35,7 +35,10 @@ export interface DockerCreateContainerInput {
   mounts?: DockerCreateMount[];
   env?: DockerCreateKV[];
   labels?: DockerCreateKV[];
+  /** 加入的网络名（留空使用 Docker 默认 bridge） */
   network?: string;
+  /** 固定 IPv4（仅在指定自定义网络时生效；须落在该网络子网内且未被占用） */
+  static_ip?: string;
   aliases?: string[];
   hostname?: string;
   extra_hosts?: DockerCreateKV[];

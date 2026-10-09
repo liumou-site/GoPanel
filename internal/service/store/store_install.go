@@ -49,6 +49,8 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	}
 	// 健康检查声明注入：渲染后按服务写入 healthcheck 段（模板自带的服务跳过）
 	compose, warnings = applyHealthChecks(composeInject{compose: compose, spec: spec, vars: vars, edited: edited}, warnings)
+	// 自定义网络声明注入：渲染后写顶层 networks 段，并把固定 IP 落到对应服务
+	compose, warnings = applyNetworkDecls(composeInject{compose: compose, spec: spec, vars: vars, edited: edited}, warnings)
 	// 仓库键是完整 URL（含 ://），落盘前换算为安全目录段（冒号会破坏 Docker 卷规格）
 	workDir := storeAppWorkDirOf(s.storeWorkRoot(), app)
 	// 挂载配置：优先采用用户在安装向导中的确认结果（宿主机路径可改、可新增、可设属主/属组），
@@ -185,6 +187,25 @@ func applyHealthChecks(in composeInject, warnings []string) (string, []string) {
 	if err != nil {
 		return in.compose, append(warnings, `健康检查注入编排文件失败（`+err.Error()+`），请检查编排文件语法`)
 	}
+	return injected, warnings
+}
+
+// applyNetworkDecls 自定义网络声明注入：渲染后写编排顶层 networks 段，并把
+// 声明的固定 IP 落到指定服务的 networks 段；模板已声明的同名网络跳过。
+// 手工编辑过的编排不再注入（用户内容优先）；YAML 解析失败时降级为告警，
+// 安装仍继续（网络交由用户自行在编排里声明）。
+func applyNetworkDecls(in composeInject, warnings []string) (string, []string) {
+	if in.edited || len(in.spec.Networks) == 0 {
+		return in.compose, warnings
+	}
+	nets := renderStoreNetworks(in.spec.Networks, in.vars)
+	injected, netWarnings, err := injectStoreNetworks(in.compose, nets)
+	warnings = append(warnings, netWarnings...)
+	if err != nil {
+		return in.compose, append(warnings, `自定义网络声明注入编排文件失败（`+err.Error()+
+			`），请在编排文件中手工声明 networks`)
+	}
+	warnings = append(warnings, `已按应用描述声明自定义网络：`+storeNetworkSummary(nets))
 	return injected, warnings
 }
 
