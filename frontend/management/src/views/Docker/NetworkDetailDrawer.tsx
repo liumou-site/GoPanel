@@ -1,5 +1,12 @@
 /** 网络详情抽屉：标识 / 开关 / IPAM 子网 / 驱动选项 / 已连接容器 */
-import { Descriptions, Drawer, Tag, Typography } from "antd";
+import {
+  Button,
+  Descriptions,
+  Drawer,
+  Popconfirm,
+  Tag,
+  Typography,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type {
   DockerNetworkContainer,
@@ -25,13 +32,46 @@ const subnetStatColumns: ColumnsType<DockerNetworkSubnetStatus> = [
   { title: "剩余可分配", dataIndex: "dynamic_ips_available", width: 120 },
 ];
 
-/** 容器端点表格列 */
-const containerColumns: ColumnsType<DockerNetworkContainer> = [
-  { title: "容器名", dataIndex: "name", render: (v: string) => v || "-" },
-  { title: "IPv4", dataIndex: "ipv4_address", render: (v: string) => v || "-" },
-  { title: "IPv6", dataIndex: "ipv6_address", render: (v: string) => v || "-" },
-  { title: "MAC", dataIndex: "mac_address", render: (v: string) => v || "-" },
-];
+/** 容器端点表格列（末列按需提供「断开」操作） */
+function containerColumns(
+  onDisconnect?: (c: DockerNetworkContainer) => void,
+): ColumnsType<DockerNetworkContainer> {
+  const cols: ColumnsType<DockerNetworkContainer> = [
+    { title: "容器名", dataIndex: "name", render: (v: string) => v || "-" },
+    {
+      title: "IPv4",
+      dataIndex: "ipv4_address",
+      render: (v: string) => v || "-",
+    },
+    {
+      title: "IPv6",
+      dataIndex: "ipv6_address",
+      render: (v: string) => v || "-",
+    },
+    { title: "MAC", dataIndex: "mac_address", render: (v: string) => v || "-" },
+  ];
+  if (onDisconnect) {
+    cols.push({
+      title: "操作",
+      key: "action",
+      width: 90,
+      render: (_, r) => (
+        <Popconfirm
+          title={`断开容器 ${r.name}？`}
+          okText="断开"
+          cancelText="取消"
+          okButtonProps={{ danger: true }}
+          onConfirm={() => onDisconnect(r)}
+        >
+          <Button type="link" size="small" danger>
+            断开
+          </Button>
+        </Popconfirm>
+      ),
+    });
+  }
+  return cols;
+}
 
 /** 开启态的开关项（关闭态不展示，避免噪声） */
 const switchTags = (d: DockerNetworkDetail): string[] => {
@@ -51,6 +91,9 @@ interface Props {
   detail: DockerNetworkDetail | null; /** 网络详情数据（必填，null 表示未加载） */
   loading: boolean; /** 详情加载中状态（必填） */
   onClose: () => void; /** 关闭抽屉回调（必填） */
+  onDisconnect?: (
+    c: DockerNetworkContainer,
+  ) => void; /** 断开容器回调（可选） */
 }
 
 export default function NetworkDetailDrawer({
@@ -58,6 +101,7 @@ export default function NetworkDetailDrawer({
   detail,
   loading,
   onClose,
+  onDisconnect,
 }: Props) {
   const tags = detail ? switchTags(detail) : [];
   return (
@@ -127,7 +171,7 @@ export default function NetworkDetailDrawer({
           <DetailTable
             title="已连接容器"
             rows={detail.containers}
-            columns={containerColumns}
+            columns={containerColumns(onDisconnect)}
             rowKey={(r) => r.id}
             empty="无容器连接"
           />

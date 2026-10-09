@@ -19,6 +19,10 @@
 //	GET  /manager/docker/image_update_check 镜像更新检测（本地与远端摘要对比）
 //	POST /manager/docker/image_update     拉取镜像更新（后台任务）
 //	GET  /manager/docker/networks         网络列表
+//	POST /manager/docker/network_create   创建网络（IPv4/IPv6 双栈）
+//	POST /manager/docker/network_remove   删除网络
+//	POST /manager/docker/network_connect  连接容器到网络
+//	POST /manager/docker/network_disconnect 断开容器与网络
 //	GET  /manager/docker/volumes          卷列表
 //	GET  /manager/docker/infra_clean      网络 / 卷清理候选（kind=network|volume）
 //	POST /manager/docker/infra_clean      批量清理网络 / 卷
@@ -74,6 +78,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`image_clean`, h.ImageCleanSubmit)
 	g.GET(`networks`, h.Networks)
 	g.GET(`network_detail`, h.NetworkDetail)
+	g.POST(`network_create`, h.NetworkCreate)
+	g.POST(`network_remove`, h.NetworkRemove)
+	g.POST(`network_connect`, h.NetworkConnect)
+	g.POST(`network_disconnect`, h.NetworkDisconnect)
 	g.GET(`volumes`, h.Volumes)
 	g.GET(`volume_detail`, h.VolumeDetail)
 	g.GET(`infra_clean`, h.InfraClean)

@@ -6117,6 +6117,93 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/network_connect": {
+            "post": {
+                "description": "把容器接入指定网络，可指定静态 IPv4 / IPv6 地址与网络别名",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "连接容器到网络",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "容器与端点配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.NetworkConnectInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 连接失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/network_create": {
+            "post": {
+                "description": "创建自定义网络，支持 IPv4 / IPv6 双栈与指定子网、网关、驱动选项、标签",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "创建网络",
+                "parameters": [
+                    {
+                        "description": "网络配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.NetworkCreateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {id, name, warning}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/network_detail": {
             "get": {
                 "description": "返回指定网络的配置与运行态明细（驱动、作用域、IPAM 子网、驱动选项、标签、已连接容器与子网分配状态）",
@@ -6146,6 +6233,89 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/network_disconnect": {
+            "post": {
+                "description": "把容器从指定网络断开，force=true 时强制断开（运行中容器也可断）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "断开容器与网络",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "container",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否强制断开（默认 false）",
+                        "name": "force",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 断开失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/network_remove": {
+            "post": {
+                "description": "按 ID 或名称删除网络（被容器占用时由引擎拒绝）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "删除网络",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "删除失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/networks": {
             "get": {
                 "description": "返回 Docker 网络列表",
@@ -6159,6 +6329,146 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/registry": {
+            "get": {
+                "description": "返回全部 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "镜像仓库列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "新增 Docker 镜像仓库（名称唯一；密码加密落库；地址只填 host[:port]）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "新增镜像仓库",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 名称重复",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/registry_check": {
+            "post": {
+                "description": "认证仓库经 daemon /auth 校验凭据，匿名仓库探测 /v2/ 端点；结果写回条目并返回",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "检测镜像仓库连通性",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为最新条目）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/registry_remove": {
+            "post": {
+                "description": "按主键删除镜像仓库条目（仅删除面板记录，不影响已登录凭据）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "删除镜像仓库",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/registry_update": {
+            "post": {
+                "description": "编辑镜像仓库（password 留空表示保持原密码不变；关闭认证时清除凭据）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "编辑镜像仓库",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 名称重复",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "仓库不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -8352,6 +8662,286 @@ const docTemplate = `{
                         }
                     }
                 ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/route/devices": {
+            "get": {
+                "description": "返回网卡名、UP 状态、已配置地址与是否为默认出口",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "网卡清单",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/route/list": {
+            "get": {
+                "description": "返回内核路由表（IPv4 / IPv6、全部表），含默认路由、直连路由与静态路由；可按地址族与表过滤",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "路由表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "地址族 ipv4/ipv6，留空为全部",
+                        "name": "family",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "路由表 main/local/自定义表名或表号，留空为全部",
+                        "name": "table",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/route/policies": {
+            "get": {
+                "description": "返回 ip rule 策略路由（优先级、源/目标条件、标记与查表）；内核自动生成的前缀抑制规则不展示",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "策略路由列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "地址族 ipv4/ipv6，留空为全部",
+                        "name": "family",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "新增一条 ip rule（按源/目标地址或防火墙标记选择路由表）；priority=0 时自动取一个空档",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "新增策略路由",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/route.PolicyCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "按优先级与条件删除一条 ip rule",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "删除策略路由",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/route.PolicyDeleteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/route/rules": {
+            "post": {
+                "description": "向主路由表或自定义表添加一条静态路由；persist=true 时同时写入系统配置（重启后保留）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "新增静态路由",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/route.CreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除一条静态路由；同目标多条路由时用网关 / 出口网卡精确匹配；persist=true 时同步清理系统配置",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "删除静态路由",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/route.DeleteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/route/status": {
+            "get": {
+                "description": "返回 iproute2 可用性、读写权限、内核转发与反向路径过滤开关、网卡清单",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "route"
+                ],
+                "summary": "路由管理状态",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -12480,6 +13070,85 @@ const docTemplate = `{
                 }
             }
         },
+        "docker.NetworkConnectInput": {
+            "type": "object",
+            "properties": {
+                "aliases": {
+                    "description": "网络内别名",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "container": {
+                    "description": "容器名或 ID（必填）",
+                    "type": "string"
+                },
+                "ipv4_address": {
+                    "description": "指定 IPv4（可空=自动分配）",
+                    "type": "string"
+                },
+                "ipv6_address": {
+                    "description": "指定 IPv6（可空=自动分配）",
+                    "type": "string"
+                }
+            }
+        },
+        "docker.NetworkCreateInput": {
+            "type": "object",
+            "properties": {
+                "driver": {
+                    "description": "驱动（默认 bridge）",
+                    "type": "string"
+                },
+                "internal": {
+                    "description": "是否仅允许内部互联",
+                    "type": "boolean"
+                },
+                "ipv4": {
+                    "description": "是否启用 IPv4（未传=按 Docker 默认，即启用）",
+                    "type": "boolean"
+                },
+                "ipv4_gateway": {
+                    "description": "IPv4 网关（可空）",
+                    "type": "string"
+                },
+                "ipv4_subnet": {
+                    "description": "IPv4 子网 CIDR（可空=自动分配）",
+                    "type": "string"
+                },
+                "ipv6": {
+                    "description": "是否启用 IPv6（未传=不启用）",
+                    "type": "boolean"
+                },
+                "ipv6_gateway": {
+                    "description": "IPv6 网关（可空）",
+                    "type": "string"
+                },
+                "ipv6_subnet": {
+                    "description": "IPv6 子网 CIDR（可空=自动分配）",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "标签（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/docker.ContainerCreateKV"
+                    }
+                },
+                "name": {
+                    "description": "网络名（必填，唯一）",
+                    "type": "string"
+                },
+                "options": {
+                    "description": "驱动选项（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/docker.ContainerCreateKV"
+                    }
+                }
+            }
+        },
         "docker.TerminalTicketRequest": {
             "type": "object",
             "properties": {
@@ -12910,7 +13579,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "password": {
-                    "description": "密码（落库前已加密；内存中临时持有明文用于哈希）",
+                    "description": "密码（落库前已加密；内存中临时持有明文用于哈希）\n#nosec G117 -- 命中 secret 关键字属误报：序列化前调用方已加密（见 EncodeAuthUsers）",
                     "type": "string"
                 },
                 "username": {
@@ -13126,6 +13795,142 @@ const docTemplate = `{
                 },
                 "message": {
                     "description": "Message 提示消息",
+                    "type": "string"
+                }
+            }
+        },
+        "route.CreateRequest": {
+            "type": "object",
+            "properties": {
+                "destination": {
+                    "description": "目标网段或主机地址（必填）",
+                    "type": "string"
+                },
+                "device": {
+                    "description": "出口网卡（与网关至少一项）",
+                    "type": "string"
+                },
+                "family": {
+                    "description": "地址族 ipv4 / ipv6，默认 ipv4",
+                    "type": "string"
+                },
+                "gateway": {
+                    "description": "下一跳网关（与网卡至少一项）",
+                    "type": "string"
+                },
+                "metric": {
+                    "description": "度量值，0 = 不设置",
+                    "type": "integer"
+                },
+                "on_link": {
+                    "description": "网关必须直连（目标网段与网关不同网段时用）",
+                    "type": "boolean"
+                },
+                "persist": {
+                    "description": "是否写入系统配置持久化（重启后保留）",
+                    "type": "boolean"
+                },
+                "remark": {
+                    "description": "备注（不落库，仅用于日志）",
+                    "type": "string"
+                },
+                "table": {
+                    "description": "目标表，默认 main",
+                    "type": "string"
+                }
+            }
+        },
+        "route.DeleteRequest": {
+            "type": "object",
+            "properties": {
+                "destination": {
+                    "description": "目标网段",
+                    "type": "string"
+                },
+                "device": {
+                    "description": "出口网卡（同上）",
+                    "type": "string"
+                },
+                "family": {
+                    "description": "地址族",
+                    "type": "string"
+                },
+                "gateway": {
+                    "description": "下一跳（同目标多条路由时用于精确定位）",
+                    "type": "string"
+                },
+                "persist": {
+                    "description": "是否顺带从系统配置中移除",
+                    "type": "boolean"
+                },
+                "table": {
+                    "description": "目标表",
+                    "type": "string"
+                }
+            }
+        },
+        "route.PolicyCreateRequest": {
+            "type": "object",
+            "properties": {
+                "family": {
+                    "description": "地址族",
+                    "type": "string"
+                },
+                "from": {
+                    "description": "源地址条件（CIDR 或 IP，留空表示不限）",
+                    "type": "string"
+                },
+                "fwmark": {
+                    "description": "防火墙标记条件（可选）",
+                    "type": "string"
+                },
+                "persist": {
+                    "description": "是否持久化",
+                    "type": "boolean"
+                },
+                "priority": {
+                    "description": "优先级（1~32765，0 = 自动取一个空档）",
+                    "type": "integer"
+                },
+                "table": {
+                    "description": "命中后查的表（默认 main）",
+                    "type": "string"
+                },
+                "to": {
+                    "description": "目标地址条件（留空表示不限）",
+                    "type": "string"
+                }
+            }
+        },
+        "route.PolicyDeleteRequest": {
+            "type": "object",
+            "properties": {
+                "family": {
+                    "description": "地址族",
+                    "type": "string"
+                },
+                "from": {
+                    "description": "源地址条件",
+                    "type": "string"
+                },
+                "fwmark": {
+                    "description": "防火墙标记条件",
+                    "type": "string"
+                },
+                "persist": {
+                    "description": "是否顺带从系统配置中移除",
+                    "type": "boolean"
+                },
+                "priority": {
+                    "description": "优先级",
+                    "type": "integer"
+                },
+                "table": {
+                    "description": "查的表",
+                    "type": "string"
+                },
+                "to": {
+                    "description": "目标地址条件",
                     "type": "string"
                 }
             }
@@ -13479,6 +14284,13 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "syncs": {
+                    "description": "安装时从容器补齐的宿主机路径（配置初始化）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreSyncOperation"
+                    }
+                },
                 "vars": {
                     "description": "本次使用的变量",
                     "type": "object",
@@ -13554,6 +14366,14 @@ const docTemplate = `{
                 },
                 "read_only": {
                     "description": "是否只读",
+                    "type": "boolean"
+                },
+                "sync_from": {
+                    "description": "SyncFrom 配置初始化：宿主机路径不存在时从容器内该路径补齐（空=不同步）；\n已存在的宿主机内容一律保留，见 store_sync.go。",
+                    "type": "string"
+                },
+                "sync_required": {
+                    "description": "SyncRequired 同步失败是否中断安装（缺省 false：仅告警，容器仍按现有配置启动）",
                     "type": "boolean"
                 },
                 "uid": {
@@ -13797,6 +14617,27 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/service.StoreRepoTag"
                     }
+                }
+            }
+        },
+        "service.StoreSyncOperation": {
+            "type": "object",
+            "properties": {
+                "dir": {
+                    "description": "宿主机实际目标路径（绝对路径）",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "宿主机挂载点（应用声明的路径，原样展示）",
+                    "type": "string"
+                },
+                "required": {
+                    "description": "同步失败是否中断安装",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "容器内源路径（应用声明的 [volumes.sync].from）",
+                    "type": "string"
                 }
             }
         },
