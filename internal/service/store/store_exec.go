@@ -22,10 +22,17 @@ func storeInstallPlan(spec *StoreAppSpec) []string {
 	if spec.Compose == `` {
 		return []string{`该应用未提供 compose 模板，安装后需在应用目录手工补充编排文件`}
 	}
-	return []string{
+	steps := []string{
 		`写入 compose.yaml 与 .env（编排保留 ${VAR} 变量占位，实际值写入 .env）`,
 		`docker compose -f compose.yaml up -d（勾选「安装后自动启动」时执行；compose 自动读取同目录 .env 完成插值）`,
 	}
+	// 声明了自定义网络的应用，把「会接入哪些服务」提前讲清楚：固定 IP 是
+	// 安装期才注入编排的，用户在预览里看不到，事后才发现地址与预期不符
+	if names := storeNetworkServiceNames(spec.Networks); len(names) > 0 {
+		steps = append(steps, `将声明的自定义网络接入服务：`+strings.Join(names, `、`)+
+			`（含固定 IP，写入编排 networks 段）`)
+	}
+	return steps
 }
 
 // runStoreCompose 在应用工作目录执行 docker compose 子命令（up / down 等）。
