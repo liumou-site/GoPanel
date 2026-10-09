@@ -697,6 +697,34 @@ prepare_frontend_deps() { :; }
 			fi
 		fi
 	fi
+	# ⑨.3 配置副本的**复制落点**必须与挂载源逐字对齐（2026-10-09，PR #98 现场）
+	#   机制：副本（<cache>/check-cfg）挂到容器内的 $PWD/.gvt，把工作区那份盖住，
+	#   停用清单才在容器里生效。挂载源就是**副本根**，所以复制必须落到副本根 ——
+	#   多写一层 `.gvt` 会让容器的 `<ws>/.gvt` 下长出 `.gvt/hook`，而真正的
+	#   `.gvt/hook` 缺席。症状极具误导性：
+	#     · goimports 遍历到 .gvt 时报 `readdirent .gvt: no such file or directory`
+	#       ——读起来像「.gvt 被谁删了」，其实是复制错了一层；
+	#     · 同一轮 go_mod_tidy 也判红（tidy 改了 go.mod 的 require 分块）。
+	#   两边都不提配置，排查会一路往代码上找。故把「落点 == 挂载源」钉成判据。
+	if _cp_line="$(grep -E '^[[:space:]]*cp -R "\$_cfg_tree/\." ' "$GVT_CHECK" | head -1)"; then
+		# 取行尾那个词（目标路径）；行以 `||` 收尾，且 `\${v##* }` 在 dash 下
+		# 遇到「行尾是空格」会切出空串，故用 awk 按字段取（两边都是 POSIX）。
+		_cp_dst="$(printf '%s\n' "$_cp_line" | awk '{ for (i = NF; i > 0; i--) if ($i != "||") { print $i; exit } }')"
+		if [ "$_cp_dst" = '"$GVT_CHECK_CFG_MOUNT"' ]; then
+			ok "gvt-hook-check.sh 的配置副本复制落点 == 挂载源（\$GVT_CHECK_CFG_MOUNT，多层 .gvt 会让容器读不到 hook）"
+		else
+			bad "gvt-hook-check.sh 把配置复制到「$_cp_dst」，而挂载源是 \$GVT_CHECK_CFG_MOUNT —— 落点比挂载源深一层时，容器内的 .gvt/hook 会缺席（goimports 报 readdirent .gvt: no such file or directory）"
+		fi
+	else
+		bad "gvt-hook-check.sh 里找不到 \`cp -R \"\$_cfg_tree/.\"\` 这一步 —— 配置副本的复制落点无从校验"
+	fi
+	#  同理：复制完必须断言 `<落点>/hook` 存在（历史写法断言的还是旧落点）
+	if grep -qE '\[ -d "\$GVT_CHECK_CFG_MOUNT/hook" \]' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 复制后断言的是 \$GVT_CHECK_CFG_MOUNT/hook（与落点同源）"
+	else
+		bad "gvt-hook-check.sh 复制后断言的路径与落点不同源 —— 断言形同虚设（写错路径的复制照样放行）"
+	fi
+
 	# ⑩.1 挂给镜像的 /go 必须是**清空过的宿主机目录**（2026-10-08，ISSUE #76 第二轮）
 	#   现场：PR 线后端检查「10 分钟无输出」被杀，同一个检查在另一台节点上
 	#   静默跑了 2 小时也照样被杀。差别只在「多挂了一份 Go 模块缓存」——

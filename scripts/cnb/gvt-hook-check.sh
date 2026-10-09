@@ -599,11 +599,17 @@ GVT_CHECK_CFG_MOUNT_IN="$PWD/.gvt"
 [ -d "$_cfg_tree" ] || die "工作区里没有 .gvt 配置树：$_cfg_tree（后端标识依赖 .gvt/hook/backend/backend.toml）"
 [ -f "$_cfg_tree/hook/backend/backend.toml" ] ||
 	die "工作区的配置树不完整：$_cfg_tree/hook/backend/backend.toml 不存在"
-cp -R "$_cfg_tree/." "$GVT_CHECK_CFG_MOUNT/.gvt" ||
-	die "复制 .gvt 配置失败：$_cfg_tree/ → $GVT_CHECK_CFG_MOUNT/.gvt"
-[ -d "$GVT_CHECK_CFG_MOUNT/.gvt/hook" ] ||
-	die "复制 .gvt 配置后仍缺 hook/ 目录：$GVT_CHECK_CFG_MOUNT/.gvt/hook（复制不完整）"
-log "检查配置副本：$GVT_CHECK_CFG_MOUNT/.gvt → 容器内 $GVT_CHECK_CFG_MOUNT_IN（盖住工作区那份 .gvt；WORKSPACE=$PWD，模块 dir 解析到真实源码）"
+#  ⚠️ 落点是**副本根本身**，不是 `$GVT_CHECK_CFG_MOUNT/.gvt`：挂载源就是
+#     `$GVT_CHECK_CFG_MOUNT`，它挂到容器内的 `$PWD/.gvt`。多写一层 `.gvt`
+#     会让容器的 `<ws>/.gvt` 下长出 `.gvt/hook`，而真正的 `.gvt/hook` 缺席 ——
+#     症状是 goimports 遍历到 `.gvt` 时报
+#     `readdirent .gvt: no such file or directory`（构建 cnb-h66-1k4fvfqt1 现场），
+#     读起来像「.gvt 被删了」，实际是复制错了一层。
+cp -R "$_cfg_tree/." "$GVT_CHECK_CFG_MOUNT" ||
+	die "复制 .gvt 配置失败：$_cfg_tree/ → $GVT_CHECK_CFG_MOUNT"
+[ -d "$GVT_CHECK_CFG_MOUNT/hook" ] ||
+	die "复制 .gvt 配置后仍缺 hook/ 目录：$GVT_CHECK_CFG_MOUNT/hook（复制不完整）"
+log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUNT_IN（盖住工作区那份 .gvt；WORKSPACE=$PWD，模块 dir 解析到真实源码）"
 
 # ------------------------------------------------------------
 # 跑本模块：把仓库挂到 /workspace，参数透传给镜像内的 gvt
