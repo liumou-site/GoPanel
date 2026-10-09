@@ -79,9 +79,11 @@ gvt hook -q                       # 安静模式（仅写日志，不输出到�
 > 把 `go` 指令往上提**不是修漏洞**，而是把「镜像里还没有的那一版工具链」声明成
 > 基线：声明越高，可达的标准库漏洞越多，且一条都修不掉（还会连累
 > staticcheck / gosec / golangci-lint：它们读不了更高版本写出的 export data）。
-> 本仓库的判据是 `go 指令 == 检查镜像内置的补丁版`，由
-> `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 节直接判红；
-> 两个数分别写在 `.cnb/env.yml` 的 `GO_TOOLCHAIN_PATCH`（镜像事实源）与 `go.mod`。
+> 本仓库的判据（2026-10-10，ISSUE #102 起）有两条，都由
+> `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 节判红：
+> `go 指令 ≤ 检查镜像内置的补丁版`（`go.mod` 高过 `.cnb/env.yml` 的
+> `GO_TOOLCHAIN_PATCH` 就是必红），且 `go 指令 == 依赖要求的最高版本`
+> （`go list -m all` 里最高的那个，不用人记）。
 > 镜像归 https://cnb.cool/liumou_site/gvt 出，发新补丁版的镜像后升 tag 即可
 > （详见 `docs/smoke-checklist.md` 的 govulncheck 条目）。
 
