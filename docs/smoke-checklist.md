@@ -75,6 +75,11 @@
   > 这条**不是本仓库能修的**：报的是 **Go 标准库**漏洞（os / net/http /
   > html/template / net/textproto / crypto/tls…），修复版本 **1.27.2**；
   > 当前钉的镜像内置 go1.27.1（镜像 `GOTOOLCHAIN=local`，不会去下别的工具链）。
+  > 口径是「**`go.mod` 的 go 指令 == 镜像内置的补丁版**」（现在是 `go 1.27.1`）：
+  > govulncheck 拿 go 指令去对每个漏洞的 `Fixed in`，所以**把 go 指令往上提**
+  > 不是修漏洞、而是把「镜像里没有的那一版工具链」声明成基线 —— 声明越高，
+  > 可达的标准库漏洞越多，且一条都修不掉。反过来（go 指令低于镜像）也一样红，
+  > 那等于放着镜像里已有的修复不要。两边都红，只有相等才过。
   > 升 `go.mod` 依赖一个都不管用 —— 要换的是**镜像里的 Go 补丁版**，
   > 镜像归 https://cnb.cool/liumou_site/gvt 出。
   >
@@ -88,7 +93,7 @@
   > net/http 1、os 1、html/template 2、net/http/internal/http2 1、
   > net/textproto 1…… 全列在 `.gvtLog/root/govulncheck.log`。
   >
-  > 试过的两条路都不通：
+  > 试过的三条路，前两条不解决、第三条是错的：
   > 1. 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto`
   >    （让容器就地拉 1.27.2 工具链）—— govulncheck 确实全绿，**但**镜像里的
   >    staticcheck / gosec / golangci-lint 是**用旧 Go 构建的**，读不了 go1.27 的
@@ -98,9 +103,17 @@
   >    `GVT_CHECK_*_IMAGE`）—— 这条解决的是「同一提交两次结论不同」，**不是**漏洞：
   >    1.2.4 内置的仍是 go1.27.1（实测 `go version`，不是抄发版说明）。
   >
+  > 3. **把 `go.mod` 的 go 指令往上提**（对齐漏洞的 `Fixed in`，让 govulncheck 变绿）——
+  >    **这条是错的，别再走**：go 指令是**声明**，不是工具链；提出去只会让
+  >    govulncheck 按更高的基线去判定，而越高的基线镜像越给不出，于是红得更彻底，
+  >    还会顺带把 staticcheck / gosec / golangci-lint 拖下水（见第 1 条）。
+  >    这条由 `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 节直接判红。
+  >
   > 结论：**等 gvt 侧发一个内置 go1.27.2（+ 同版本工具链）的检查镜像**。
   > 那一天的动作固定三步：把 `.cnb/env.yml` 的两个 tag 往上挪一档 →
-  > 把 `GVT_CHECK_MIN_GO` 挪到新基线 → 改本段这句话。本仓库代码不动。
+  > 把 `GVT_CHECK_MIN_GO` 与 `GO_TOOLCHAIN_PATCH` 挪到新基线 → 改本段这句话。
+  > 若新镜像的补丁版已够高，同一提交里把 `go.mod` 的 go 指令抬到同一档（否则
+  > 就还是「声明低于镜像」，C.2.1.2 判红）。**除此之外本仓库代码不动。**
   > 另：`golang.org/x/net` 已升到 v0.60.0，清掉 5 条可达的**模块**漏洞；
   > 还有 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧
   > `mongo-driver`）属依赖清理项。

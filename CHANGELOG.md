@@ -1,5 +1,34 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（构建门禁——「`go 指令 == 镜像内置的补丁版」成为一个会自己开口的判据）
+
+1. 现状：PR #89 的后端线只剩 `govulncheck` 一项红，而**判据一直没人说清**。
+   真正的因果是：govulncheck 拿 `go.mod` 的 `go` 指令去对每个漏洞的 `Fixed in`，
+   所以 `go` 指令是**声明**、不是工具链 —— 声明 `1.27.2` 就是宣布「我按 1.27.2 的
+   安全基线要求自己」，而钉住的检查镜像内置 go1.27.1，于是 13 条标准库漏洞
+   全被算成可达，且修复它们要的正是镜像里没有的那一版 —— 本仓库写代码一行都解不了。
+   反过来（`go` 指令低于镜像）也一样红：那等于放着镜像里已有的修复不要。
+
+2. 所以本轮的落点是**把判据写成判据本身**，而不是再写一段说明：
+
+   - `.cnb/env.yml` 新增 `GO_TOOLCHAIN_PATCH`（= 镜像 tag 内置的 Go 补丁版，
+     与 `GVT_CHECK_MIN_GO` 同源、同值）：镜像侧的事实源由此三处合一；
+   - `scripts/cnb/check-dev-multistage.sh` 新增 C.2.1.2 节，直接比对
+     `go.mod` 的 `go` 指令与 `GO_TOOLCHAIN_PATCH`，**相等才过**。
+     红了就一句话给出两个合法方向（对齐 go 指令 / 升镜像 tag），
+     并明确写上「**不要**只改 go 指令就提交」—— PR #89 上一轮正是这么做的，
+     代价是连 staticcheck / gosec / golangci-lint 一起判红（那三项读不了更高版本
+     写出的 export data），一进一退是净亏，却花了五轮才收敛。
+   - `docs/smoke-checklist.md` 的 govulncheck 条目补上这条口径，并把「试过的路」
+     从「两条不解决」改成「三条，前两条不解决、第三条是错的」；
+     `.opencode/skills/.../gvt-hook.md` 同步一句（下次读它的人不必从 PR 评论里考古）。
+
+3. 验证：`check-dev-multistage.sh` 当前**按设计判红**（`go 1.26.3` vs 镜像 `1.27.1`），
+   并做了三向反向验证 —— 现状（低于镜像）红、`1.27.2`（高于镜像）红、
+   `1.27.1`（相等）绿且整条门禁通过（退出码 0）。其余门禁
+   （`check-posix-sh` / `check-gvt-pipelines-split` / `check-mirror-coverage` /
+   `check-dockerfile-from-args` / `check-pr-branch-safeguards --local`）全绿。
+
 ### 2026-10-09（构建门禁——把 govulncheck 的「镜像工具链」从说明变成一个会自己开口的事实源）
 
 1. 现状：PR #89 的后端规范检查仍红在 `govulncheck`（13 条**标准库**漏洞，

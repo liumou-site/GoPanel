@@ -1018,6 +1018,35 @@ else
 	bad "缺少 $ENV_YML —— 检查镜像地址没有唯一取值来源"
 fi
 
+# ---- C.2.1.2 go.mod 声明的工具链补丁版必须等于镜像内置的（2026-10-09，ISSUE #205）----
+#  这一条把上面那套「事实源」接到**唯一能让 govulncheck 判红的变量**上。
+#
+#  根因形态（PR #89 实测，五轮才收敛）：govulncheck 比的不是「工具链新不新」，
+#  而是「go.mod 的 go 指令声明的补丁版 vs 每个漏洞的 Fixed in」——
+#  `go 1.27.2` 就是向 govulncheck 声明「我按 1.27.2 的安全基线要求自己」。
+#  于是只要 go 指令 > 镜像内置（1.27.1），13 条标准库漏洞全都被算成可达，
+#  而修复它们要的正是镜像里没有的那一版工具链 —— 本仓库改代码一条都解不掉，
+#  却每天记在这条 PR 头上（上一轮甚至去把 go 指令提到 1.27.2 想「修」它，
+#  结果连 staticcheck / gosec / golangci-lint 一起判红：那三项读不了更高
+#  版本写出的 export data，一进一退是净亏）。
+#  反过来（go 指令 < 镜像）也不对：等于放着镜像里已有的修复不要，白红。
+#
+#  所以判据只有一条：**go 指令 == 镜像内置**。数量取自 env.yml 的第三个数
+#  GO_TOOLCHAIN_PATCH（= GVT_CHECK_MIN_GO = 镜像 tag 内置的那个补丁版），
+#  三处同源，谁也不用记。
+_go_directive="$(sed -n 's/^go \([0-9][0-9.]*\).*/\1/p' go.mod | head -1)"
+_tc_patch="$(grep -E '^[[:space:]]*GO_TOOLCHAIN_PATCH:' "$ENV_YML" |
+	sed -n 's/^[^:]*:[[:space:]]*"\{0,1\}\([0-9][0-9.]*\)"\{0,1\}.*/\1/p' | head -1)"
+if [ -z "$_go_directive" ]; then
+	bad "go.mod 里读不到 Go 指令 —— govulncheck 的标准库判据（声明版本 vs 修复版本）没有输入"
+elif [ -z "$_tc_patch" ]; then
+	bad "$ENV_YML 缺 GO_TOOLCHAIN_PATCH —— 没人知道镜像内置的 Go 补丁版是多少，go 指令该写哪一档只能靠人记（PR #89 的返工起点）"
+elif [ "$_go_directive" = "$_tc_patch" ]; then
+	ok "go.mod 的 Go 指令与检查镜像内置的补丁版一致（go${_go_directive}）—— govulncheck 的标准库判据与检查环境对齐"
+else
+	bad "go.mod 的 Go 指令是 go${_go_directive}，而检查镜像内置 go${_tc_patch} —— 两者不等时 govulncheck 必然说事：声明高于镜像 = 标准库漏洞全算可达且本仓库改不动，声明低于镜像 = 放着镜像里已有的修复不要。对齐动作二选一：把 go 指令写回 go${_tc_patch}（对上检查环境），或让 gvt 侧发一个内置 go${_go_directive} 的检查镜像后升镜像 tag（**不要**只改 go 指令就提交）"
+fi
+
 # ---- C.2.2 PR 拦截线门禁（2026-10-08，ISSUE #75）----
 #  诉求（用户原话）：「目前 gvt 钩子仅在 push 拦截，还需要在 PR 增加拦截」。
 #  PR 线在 2026-09-22（ISSUE #195）被整条停用，代价是「问题只能在合并后才被
