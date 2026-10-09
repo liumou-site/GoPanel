@@ -41,6 +41,8 @@ export function useInstallPlan(
   const [envFile, setEnvFile] = useState("");
   const [envExample, setEnvExample] = useState("");
   const [envContent, setEnvContent] = useState("");
+  /** 本次计划的实际变量取值（含渠道镜像 CHANNEL_IMAGE 的最终展开值） */
+  const [vars, setVars] = useState<Record<string, string>>({});
 
   /** 按第一步参数重新生成编排文件（第二步的展示内容与提交内容都以此为准） */
   const refreshCompose = useCallback(
@@ -78,6 +80,7 @@ export function useInstallPlan(
       setEnvFile(result.env_file || "");
       setEnvExample(result.example_file || "");
       setEnvContent(result.env_content || "");
+      setVars(result.vars || {});
       setEditing(false);
       return true;
     },
@@ -102,6 +105,7 @@ export function useInstallPlan(
     setEnvFile("");
     setEnvExample("");
     setEnvContent("");
+    setVars({});
   }, []);
 
   return {
@@ -123,6 +127,7 @@ export function useInstallPlan(
     setEnvExample,
     envContent,
     setEnvContent,
+    vars,
     refreshCompose,
     resetPlan,
   };
