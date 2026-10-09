@@ -1,16 +1,16 @@
 module cnb.cool/liumou.site/GoPanel
 
-// ⚠️ this line must equal the Go patch version **built into the gvt check image**
-//    (i.e. .cnb/env.yml 的 GO_TOOLCHAIN_PATCH / GVT_CHECK_MIN_GO). govulncheck
-//    compares this directive against each vulnerability's `Fixed in`, so both
-//    「higher than the image」and「lower than the image」are red — only equal passes.
-//    判据：scripts/cnb/check-dev-multistage.sh 的 C.2.1.2（会判红，不用记）。
-//    1.27.2 = 检查镜像 docker.cnb.cool/liumou_site/gvt/check-backend:1.3.0
-//    内置的那一版（实测读镜像 config 的 GOLANG_VERSION）。这一版也正是
-//    govulncheck 那批标准库漏洞的修复版本，所以本项已开回（ISSUE #100）。
-//    ⚠️ 别用「把它往上提」去消 govulncheck 的红：那是**声明**不是工具链，提上去只会
-//       红得更彻底，还会拖垮 staticcheck / gosec / golangci-lint（见 docs/smoke-checklist.md）。
-go 1.27.2
+// ⚠️ 本行 = **依赖要求的最高版本**，不是「检查镜像内置的版本」。
+//    1.26.3 取自 gitee.com/liumou_site/ssh-guardian v1.5.7 的 go 指令 ——
+//    它是全量依赖（go list -m all）里最高的那一个，往上再提就是无谓地抬高
+//    编译门槛（ISSUE #102）。
+//    ⚠️ 它同时是 govulncheck 的标准库判据：govulncheck 拿本行去对每个漏洞的
+//       `Fixed in`，所以「提上去」不是修漏洞而是把镜像里没有的工具链声明成基线。
+//       判据见 scripts/cnb/check-dev-multistage.sh 的 C.2.1.2（会判红，不用记）。
+//    ⚠️ 本行与检查镜像内置的 Go（1.27.2，见 .cnb/env.yml 的 GO_TOOLCHAIN_PATCH）
+//       现在**故意不再相等** —— 镜像只用新工具链、不必为迁就它抬高声明；
+//       C.2.1.2 已改为「本行 ≤ 镜像内置」且「本行 = 依赖最高要求」。
+go 1.26.3
 
 exclude github.com/gomodule/redigo v2.0.0+incompatible
 

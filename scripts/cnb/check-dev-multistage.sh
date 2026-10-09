@@ -977,8 +977,10 @@ done
 #
 #  ⚠️ 与 gvt 发新镜像的联动（本仓库无需改代码的那一天）：
 #     把 .cnb/env.yml 的两个 tag 往上挪一档 → 本门禁会照出新的内置版本；
-#     若它 ≥ GVT_CHECK_MIN_GO，顺手把 GVT_CHECK_MIN_GO 也挪上去，
-#     smoke-checklist 那句同步改写即可。
+#     镜像内置的 Go 一旦 ≥ 当前 GVT_CHECK_MIN_GO，就把 GVT_CHECK_MIN_GO 与
+#     smoke-checklist 那句一起挪上去（这三处仍是同一个数）。
+#     ⚠️ 但**不要**再顺手去抬 go.mod 的 go 指令 —— ISSUE #102 起它只由
+#        「依赖要求的最高版本」决定（见 C.2.1.2），与镜像解绑了。
 ENV_YML=.cnb/env.yml
 SMOKE=docs/smoke-checklist.md
 if [ -f "$ENV_YML" ]; then
@@ -1025,33 +1027,67 @@ else
 	bad "缺少 $ENV_YML —— 检查镜像地址没有唯一取值来源"
 fi
 
-# ---- C.2.1.2 go.mod 声明的工具链补丁版必须等于镜像内置的（2026-10-09，ISSUE #205）----
-#  这一条把上面那套「事实源」接到**唯一能让 govulncheck 判红的变量**上。
+# ---- C.2.1.2 go 指令：等于依赖要求的最高版本，且不超过镜像内置（ISSUE #102）----
+#  本节的判据在 2026-10-10（ISSUE #102）由「go 指令 == 镜像内置」改成两条**上界**：
+#    · 上界一：**不得超过**检查镜像内置的 Go —— 镜像里没有的那一版工具链，
+#      声明出来只会让 govulncheck 把标准库漏洞全算成可达（PR #89 五轮的根因），
+#      还会连累 staticcheck / gosec / golangci-lint（读不了更高版本写出的 export data）。
+#    · 上界二：**不得超过**依赖要求的最高版本 —— 诉求是 ISSUE #102：
+#      「项目实际最高版本不到 1.27.2，按实际依赖最高版本降到符合的最低版本」。
+#      本仓库自己的代码用不到比依赖更高的语言版本，无谓抬高只是把编译门槛
+#      架在别人头上（谁想编译就得先有那一版工具链）。
 #
-#  根因形态（PR #89 实测，五轮才收敛）：govulncheck 比的不是「工具链新不新」，
-#  而是「go.mod 的 go 指令声明的补丁版 vs 每个漏洞的 Fixed in」——
-#  `go 1.27.2` 就是向 govulncheck 声明「我按 1.27.2 的安全基线要求自己」。
-#  于是只要 go 指令 > 镜像内置（1.27.1），13 条标准库漏洞全都被算成可达，
-#  而修复它们要的正是镜像里没有的那一版工具链 —— 本仓库改代码一条都解不掉，
-#  却每天记在这条 PR 头上（上一轮甚至去把 go 指令提到 1.27.2 想「修」它，
-#  结果连 staticcheck / gosec / golangci-lint 一起判红：那三项读不了更高
-#  版本写出的 export data，一进一退是净亏）。
-#  反过来（go 指令 < 镜像）也不对：等于放着镜像里已有的修复不要，白红。
+#  为什么不再要求「相等」：旧判据把 go 指令**绑死在检查镜像**上，
+#  于是「镜像升级」和「依赖要求」这两个毫不相干的数被强行拉平 ——
+#  镜像发新版就得跟着抬 go 指令（ISSUE #102 里那次就是这么来的）。
+#  现在两件事各归各：镜像只用新工具链（跑得动就够），go 指令只答「本项目的
+#  最低语言版本是多少」。两者由「不超过」连接，方向单一、不会互相绑架。
 #
-#  所以判据只有一条：**go 指令 == 镜像内置**。数量取自 env.yml 的第三个数
-#  GO_TOOLCHAIN_PATCH（= GVT_CHECK_MIN_GO = 镜像 tag 内置的那个补丁版），
-#  三处同源，谁也不用记。
+#  取值来源：依赖最高要求由 `go list -m all` 如实读出（不写死数字，
+#  依赖一升级这条判据自己会跟着动，不用人记）。
 _go_directive="$(sed -n 's/^go \([0-9][0-9.]*\).*/\1/p' go.mod | head -1)"
 _tc_patch="$(grep -E '^[[:space:]]*GO_TOOLCHAIN_PATCH:' "$ENV_YML" |
-	sed -n 's/^[^:]*:[[:space:]]*"\{0,1\}\([0-9][0-9.]*\)"\{0,1\}.*/\1/p' | head -1)"
+	sed -n 's/^[^:]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' | head -1)"
 if [ -z "$_go_directive" ]; then
-	bad "go.mod 里读不到 Go 指令 —— govulncheck 的标准库判据（声明版本 vs 修复版本）没有输入"
+	bad "go.mod 里读不到 Go 指令 —— govulncheck 的标准库判据（声明版本 vs 修复版本）没有输入，依赖门槛也无从校验"
 elif [ -z "$_tc_patch" ]; then
-	bad "$ENV_YML 缺 GO_TOOLCHAIN_PATCH —— 没人知道镜像内置的 Go 补丁版是多少，go 指令该写哪一档只能靠人记（PR #89 的返工起点）"
-elif [ "$_go_directive" = "$_tc_patch" ]; then
-	ok "go.mod 的 Go 指令与检查镜像内置的补丁版一致（go${_go_directive}）—— govulncheck 的标准库判据与检查环境对齐"
-else
-	bad "go.mod 的 Go 指令是 go${_go_directive}，而检查镜像内置 go${_tc_patch} —— 两者不等时 govulncheck 必然说事：声明高于镜像 = 标准库漏洞全算可达且本仓库改不动，声明低于镜像 = 放着镜像里已有的修复不要。对齐动作二选一：把 go 指令写回 go${_tc_patch}（对上检查环境），或让 gvt 侧发一个内置 go${_go_directive} 的检查镜像后升镜像 tag（**不要**只改 go 指令就提交）"
+	bad "$ENV_YML 缺 GO_TOOLCHAIN_PATCH —— 没人知道镜像内置的 Go 补丁版是多少，go 指令的上界只剩人记（PR #89 的返工起点）"
+fi
+
+# 依赖要求的最高版本：取 go list -m all 里各模块 .GoVersion 的最大值。
+# ⚠️ **必须排除主模块**（`not .Main`）：`go list -m all` 的第一行就是自己，
+#    而自己的 .GoVersion 正是 go.mod 里那一行 —— 不排除的话这条判据会自我满足
+#    （把 go 指令提到任意高度，上界就跟着涨，永远判绿）。这是本轮实现踩到的坑。
+# ⚠️ 依赖图读不出来时**不判红**，只打印跳过。两种情形都归这里：
+#    · 无网 / 缓存冷 —— 判红只会让离线的人红一条与代码无关的错；
+#    · go 指令**低于**依赖最高要求 —— `go list -m all` 会直接报
+#      「updates to go.mod needed」而拒绝解析。「低于」这种形态不用这条判据兜，
+#      Go 工具链自己在 `go build` 时就硬报 `requires go >= x.y.z`，
+#      门禁再红一遍是同一条错的第二份副本。
+_dep_max_go=""
+if _dep_go_list="$(go list -m -f '{{if and .GoVersion (not .Main)}}{{.GoVersion}}{{end}}' all 2>/dev/null)"; then
+	_dep_max_go="$(printf '%s\n' "$_dep_go_list" | grep -E '^[0-9]+\.[0-9]+' |
+		sort -rV | head -1)"
+fi
+
+if [ -n "$_go_directive" ] && [ -n "$_tc_patch" ]; then
+	# 上界一：不得超过镜像内置
+	if [ "$_go_directive" != "$_tc_patch" ] &&
+		[ "$(printf '%s\n%s\n' "$_go_directive" "$_tc_patch" | sort -rV | head -1)" = "$_go_directive" ]; then
+		bad "go.mod 的 Go 指令是 go${_go_directive}，高于检查镜像内置的 go${_tc_patch} —— 声明高于镜像时 govulncheck 把标准库漏洞全算可达且本仓库改不动（PR #89 五轮），staticcheck / gosec / golangci-lint 也会因 export data 版本判红。把 go 指令降到不高于 go${_tc_patch}"
+	else
+		ok "go.mod 的 Go 指令未超过检查镜像内置的 go${_tc_patch}（声明 go${_go_directive}）—— govulncheck 的判据不会指向镜像里没有的工具链"
+	fi
+	# 上界二：不得超过依赖要求（ISSUE #102）
+	if [ -z "$_dep_max_go" ]; then
+		printf '[check-dev-multistage] ⚠️ 跳过「go 指令 ≤ 依赖最高要求」—— 依赖图读不出来（go list -m all 无输出，通常是离线或缓存冷）\n'
+	elif [ "$_go_directive" = "$_dep_max_go" ]; then
+		ok "go.mod 的 Go 指令等于依赖要求的最高版本（go${_go_directive}）—— 既是能编译全量依赖的最低门槛，也没有无谓抬高（ISSUE #102）"
+	elif [ "$(printf '%s\n%s\n' "$_go_directive" "$_dep_max_go" | sort -rV | head -1)" = "$_go_directive" ]; then
+		bad "go.mod 的 Go 指令是 go${_go_directive}，高于依赖要求的最高版本 go${_dep_max_go} —— 全是无谓抬高编译门槛（ISSUE #102）。降回 go${_dep_max_go}"
+	else
+		bad "go.mod 的 Go 指令是 go${_go_directive}，低于依赖要求的最高版本 go${_dep_max_go} —— 编译会直接报「module requires go >= ${_dep_max_go}」。升到 go${_dep_max_go}"
+	fi
 fi
 
 # ---- C.2.1.3 关掉的检查项：唯一落点是配置本身（2026-10-09 第六轮）----

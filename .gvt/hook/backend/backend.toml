@@ -340,7 +340,9 @@ enabled = true
 #      （实测读镜像 config 的 GOLANG_VERSION），修复版本就在镜像里。
 #      按当时的「四步开回来」逐条做完：镜像内置 go1.27.2 ✓ / 升两个
 #      GVT_CHECK_*_IMAGE tag ✓ / GVT_SKIP_CHECKS 置空并同步 GVT_CHECK_MIN_GO /
-#      GO_TOOLCHAIN_PATCH / go.mod 的 go 指令到 1.27.2 ✓ / 本行改回 true ✓。
+#      GO_TOOLCHAIN_PATCH 到 1.27.2 ✓ / 本行改回 true ✓。
+#      （当时 go.mod 的 go 指令也跟着挪到了 1.27.2；2026-10-10 ISSUE #102
+#        起它改由「依赖要求的最高版本」决定，现为 go 1.26.3，不再与镜像对齐。）
 #    · 再关回去时（两处一起改，别只改一处）：把本行改成 false，**并**把
 #      `.cnb/env.yml` 的 GVT_SKIP_CHECKS 写成这一项的名字 ——
 #      scripts/cnb/check-dev-multistage.sh 的 C.2.1.3 逐字比对两处。
