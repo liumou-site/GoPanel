@@ -7,13 +7,20 @@
 #
 #  ── 镜像是什么 ─────────────────────────────────────────────
 #  gvt 项目（https://cnb.cool/liumou_site/gvt）把代码检查能力打包成两个
-#  **多架构**（linux/amd64 + linux/arm64）镜像，推送到 CNB 制品库：
-#    docker.cnb.cool/liumou_site/gvt/check-backend     Go 后端
-#    docker.cnb.cool/liumou_site/gvt/check-frontend    Vue / React 前端
+#  **多架构**（linux/amd64 + linux/arm64）镜像，发版时同步到腾讯云 CCR：
+#    ccr.ccs.tencentyun.com/gvt-check/backend     Go 后端
+#    ccr.ccs.tencentyun.com/gvt-check/frontend    Vue / React 前端
 #  镜像内已装好 go / node 工具链、gvt 本体与各检查工具（goimports /
 #  staticcheck / unparam / golangci-lint / oxlint / prettier…），入口脚本
 #  会把参数透传给 `gvt`。挂源码、传模块即可，宿主机什么都不用装。
 #  详见 https://docs.gvt.liumou.site/docker/check-images
+#
+#  ⚠️ **地址取 CCR，不取 CNB 制品库**（ISSUE #83）：gvt 侧 `check-*` 的
+#     canonical 位置是 CNB 制品库（`docker.cnb.cool/liumou_site/gvt/...`），
+#     但那份按**仓库**授权（issue #138 实测过 `unauthorized to access package`），
+#     换一个不是主组织的调用方就拉不动；CCR 上这份是发版时用
+#     `buildx imagetools create` 从 CNB 原样复制过去的，按命名空间授权、
+#     可匿名拉取。所以对外消费用 CCR，CNB 那份仍是构建侧的承诺。
 #
 #  ── 为什么改用它（ISSUE #38「简化环境判断」）────────────────
 #  旧实现（本文件的历史版本）在 CI 里**自建了一套工具链环境**：
@@ -183,8 +190,9 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 	. "$ROOT_DIR/scripts/cnb/image-env.sh"
 fi
 
-BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}}"
-FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}}"
+# 兜底地址与 .cnb/env.yml / scripts/cnb/image-env.sh 同源（腾讯云 CCR，ISSUE #83）。
+BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/backend:latest}}"
+FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/frontend:latest}}"
 
 # 模块标识 + 各自 toml（标识必须与检出目录名无关，见头部说明）
 BACKEND_ID="backend"
@@ -339,21 +347,38 @@ cnb_resolve_engine >/dev/null 2>&1 || die "无可用容器引擎（docker/podman
       门禁**不装工具链**、也不静默跳过。"
 log "容器引擎：$GATE_ENGINE_DESC"
 
-# 登录 CNB 制品库（镜像在其上）：有 CNB_TOKEN 就登，没有则走公开拉取。
-# 密码用 --password-stdin，避免 token 出现在进程列表 / 日志里。
-if [ -n "${CNB_TOKEN:-}" ]; then
-	log "登录 CNB 制品库 ${CNB_DOCKER_REGISTRY:-docker.cnb.cool}"
-	(
-		_old_ifs="$IFS"
-		IFS='
+# 登录镜像所在仓库（ISSUE #83 后是**腾讯云 CCR**，不再是 CNB 制品库）。
+#
+#  为什么还要留着登录这段：CCR 上的 gvt-check/* 现在能匿名拉（换仓库、
+#  换节点都不必带 CNB 的按仓库授权），但凭据一旦由 `imports` 注入就用它 ——
+#  公共镜像将来转私有、或走私有镜像源加速时，不必再改一遍脚本。
+#
+#  凭据名**不是猜的**：与 gvt 仓库同步 CCR 时用的是同一份密钥
+#  （secrets 的 tencent-registry.yml，key 逐字为 TENCENT_REGISTRY /
+#  TENCENT_USER / TENCENT_PASSWORD）。名字对不上时读到的是空值，
+#  这里**不静默**：有 token 没域名这种半截状态直接报错，因为它的症状
+#  （拉取 401）会被读成「网络问题」。
+#
+#  密码一律走 --password-stdin，避免 token 出现在进程列表 / 日志里。
+if [ -n "${TENCENT_REGISTRY:-}" ]; then
+	if [ -n "${TENCENT_USER:-}" ] && [ -n "${TENCENT_PASSWORD:-}" ]; then
+		log "登录镜像仓库 ${TENCENT_REGISTRY}"
+		(
+			_old_ifs="$IFS"
+			IFS='
 '
-		# shellcheck disable=SC2086
-		set -- $GATE_ENGINE_SET
-		IFS="$_old_ifs"
-		printf '%s' "$CNB_TOKEN" | "$@" login "${CNB_DOCKER_REGISTRY:-docker.cnb.cool}" \
-			-u "${CNB_TOKEN_USER_NAME:-cnb}" --password-stdin
-	) >/dev/null 2>&1 ||
-		log "⚠️  制品库登录失败（继续尝试公开拉取）"
+			# shellcheck disable=SC2086
+			set -- $GATE_ENGINE_SET
+			IFS="$_old_ifs"
+			printf '%s' "$TENCENT_PASSWORD" | "$@" login "$TENCENT_REGISTRY" \
+				-u "$TENCENT_USER" --password-stdin
+		) >/dev/null 2>&1 ||
+			log "⚠️  ${TENCENT_REGISTRY} 登录失败（继续尝试公开拉取）"
+	else
+		die "注入了 TENCENT_REGISTRY 却缺少 TENCENT_USER / TENCENT_PASSWORD
+      —— 三个变量是同一份密钥（secrets 的 tencent-registry.yml）的 key，
+         半截状态只会在拉取时变成 401，读起来像网络问题，故在此直接报错。"
+	fi
 fi
 
 # 宿主机侧的工作目录（日志落盘 / 镜像挂载点都在这下面）。

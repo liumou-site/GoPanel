@@ -132,8 +132,8 @@
 #        golang:1.26-alpine ← 原 harbor.liumou.site/arm64/golang，同上
 #        alpine:3.20        ← ISSUE #159：Harbor 的这个 tag 实际不存在，构建 not found
 #    · 代码检查镜像（2026-10-06 ISSUE #38）改为 gvt 官方检查镜像：
-#        docker.cnb.cool/liumou_site/gvt/check-backend  ← Go 后端
-#        docker.cnb.cool/liumou_site/gvt/check-frontend ← Vue/React 前端
+#        ccr.ccs.tencentyun.com/gvt-check/backend  ← Go 后端
+#        ccr.ccs.tencentyun.com/gvt-check/frontend ← Vue/React 前端
 #      多架构（amd64+arm64），自带 go/node 工具链与各检查工具。
 #    · 用途：lint-check / lint-frontend 与 dev 的 gvt 规范检查、
 #      build-binaries.sh 借 go / node 的容器（MODE=docker 分支）。
