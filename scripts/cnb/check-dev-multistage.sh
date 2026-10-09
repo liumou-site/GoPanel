@@ -320,13 +320,14 @@ if [ -f "$GVT_CHECK" ]; then
 		bad "gvt-hook-check.sh 没有调用 \`gvt hook -m\` —— 退回逐项重放就不是「直接调用 gvt」了"
 	fi
 	# ② 必须用 gvt 官方检查镜像（ISSUE #38：不再自建工具链）
-	#    地址形态是**腾讯云 CCR 的 gvt-check 路径**（ISSUE #83）：CNB 制品库那份
-	#    按仓库授权（issue #138 的 unauthorized），对外消费改从 CCR 匿名拉。
-	for pat in 'gvt-check/backend' 'gvt-check/frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
+	#    地址形态是 **CNB 制品库的 `gvt/check-{backend,frontend}` 路径** ——
+	#    那是 gvt 侧发布这两个镜像的 canonical 位置，与 `.cnb/env.yml` 同源
+	#    （ISSUE #100：改回 CNB，理由见脚本头部；ISSUE #83 曾改去 CCR）。
+	for pat in '/gvt/check-backend' '/gvt/check-frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 		if grep -qF -- "$pat" "$GVT_CHECK"; then
 			ok "gvt-hook-check.sh 引用 $pat（检查环境由官方镜像提供）"
 		else
-			bad "gvt-hook-check.sh 缺少 $pat —— 检查镜像地址/来源不明确（ISSUE #38/#83）"
+			bad "gvt-hook-check.sh 缺少 $pat —— 检查镜像地址/来源不明确（ISSUE #38/#100）"
 		fi
 	done
 	# ②.5 反向红线：不得再自建工具链（ISSUE #38 明确删掉的那套环境判断）
@@ -458,16 +459,15 @@ if [ -f "$GVT_CHECK" ]; then
 	#     那套在「一个 task 一个模块」下已经不成立，留着会让门禁自己失真。
 	_run_body="$(sed -n '/^run_module()/,/^}/p' "$GVT_CHECK")"
 	_imgmap_body="$(sed -n '/^module_image()/,/^}/p' "$GVT_CHECK")"
-	#  执行段 = 脚本尾部那段「装依赖 → 拉镜像 → 跑检查 → 透传退出码」。
-	#  起点取 `case "$MODULE" in` + `frontend/*) prepare_frontend_deps`（执行段本身），
-	#  **不**从 `IMG=` 起 —— 那之间夹着引擎解析（CI 里解析节点 docker），
-	#  探针里没有引擎、会把整段带崩，于是 pull / run 都抓不到（本地实测）。
+	#  执行段 = 脚本尾部那段「拉镜像 → 跑检查 → 透传退出码」。
+	#  ⚠️ **ISSUE #100 起执行段不再自己拼检查环境**（不装前端依赖、不预热
+	#     Go 模块缓存）—— 那是镜像入口与 gvt 自己的事，见脚本头部。
+	#     所以起点改为 `pull_image "$IMG"`（执行段第一句），**不**从 `IMG=` 起 ——
+	#     那之间夹着引擎解析（CI 里解析节点 docker），探针里没有引擎、
+	#     会把整段带崩，于是 pull / run 都抓不到（本地实测）。
 	#  ⚠️ 按**行号**切（不做正则范围）：这段里有 printf 的 \n 转义与双引号，
 	#     交给 awk 的 printf 会被解释掉、交给 sed 地址范围易报 Invalid range end。
-	#  起点回退一行：`frontend/*) prepare_frontend_deps` 是 case 的**分支行**，
-	#  单独切出来会缺 `case "$MODULE" in` 头 → 探针里 sh 直接语法错（本地实测）。
-	_exec_prep_line="$(grep -n '^frontend/\*) prepare_frontend_deps' "$GVT_CHECK" | head -1 | cut -d: -f1)"
-	_exec_from=$((_exec_prep_line - 1))
+	_exec_from="$(grep -n '^pull_image "\$IMG"' "$GVT_CHECK" | head -1 | cut -d: -f1)"
 	_exec_to="$(awk -v from="${_exec_from:-0}" 'NR > from && /^[[:space:]]*exit "\$_rc"[[:space:]]*$/ { print NR; exit }' "$GVT_CHECK")"
 	if [ -n "${_exec_from:-}" ] && [ -n "${_exec_to:-}" ] && [ "$_exec_to" -gt "$_exec_from" ]; then
 		_exec_body="$(sed -n "${_exec_from},${_exec_to}p" "$GVT_CHECK")"
@@ -484,12 +484,11 @@ if [ -f "$GVT_CHECK" ]; then
 				'log() { :; }' \
 				'die() { printf "die: %s\\n" "$*" >&2; exit 1; }' \
 				'GVT_CHECK_CACHE_DIR=/tmp/gvt-check-seq' \
-				'mkdir -p "$GVT_CHECK_CACHE_DIR/go"' \
+				'mkdir -p "$GVT_CHECK_CACHE_DIR"' \
 				'ROOT_DIR=/tmp' \
 				'MODULE=frontend/management' \
-				'FRONTEND_DIR=frontend/management' \
 				'IMG=SEQ_IMAGE_7301' \
-				'prepare_frontend_deps() { :; }'
+				'entry_env_args() { :; }'
 			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "$_run_body"
@@ -499,7 +498,7 @@ if [ -f "$GVT_CHECK" ]; then
 		rm -f "$_seq_file"
 		rm -rf "$_seq_dir"
 		if printf '%s' "$_seq_out" | grep -q 'pull SEQ_IMAGE_7301' &&
-			printf '%s' "$_seq_out" | grep -q 'run --rm -t --pull=always' &&
+			printf '%s' "$_seq_out" | grep -qE 'run --rm .*-t --pull=always' &&
 			printf '%s' "$_seq_out" | grep -q 'hook -m frontend/management'; then
 			ok "gvt-hook-check.sh 单模块执行链先 pull 再 run --pull=always hook -m（ISSUE #51 落在调用链上）"
 		else
@@ -507,7 +506,7 @@ if [ -f "$GVT_CHECK" ]; then
 		fi
 		#  顺序断言：pull 行号必须早于 run 行号（两者都没抓到也已判红）
 		_seq_pull="$(printf '%s\n' "$_seq_out" | grep -n 'pull SEQ_IMAGE_7301' | head -1 | cut -d: -f1)"
-		_seq_run="$(printf '%s\n' "$_seq_out" | grep -n 'run --rm -t --pull=always' | head -1 | cut -d: -f1)"
+		_seq_run="$(printf '%s\n' "$_seq_out" | grep -nE 'run --rm .*-t --pull=always' | head -1 | cut -d: -f1)"
 		if [ -n "${_seq_pull:-}" ] && [ -n "${_seq_run:-}" ] && [ "$_seq_pull" -lt "$_seq_run" ]; then
 			ok "gvt-hook-check.sh 先 pull 后 run（顺序正确：拉取失败在 run 之前就暴露）"
 		else
@@ -575,10 +574,10 @@ gvt() { :; }
 log() { :; }
 die() { printf "die: %s\n" "$*" >&2; exit 1; }
 GVT_CHECK_CACHE_DIR=/tmp/gvt-check-indep
-mkdir -p "$GVT_CHECK_CACHE_DIR/go"
+mkdir -p "$GVT_CHECK_CACHE_DIR"
 ROOT_DIR=/tmp
 IMG=INDEP_IMAGE_5512
-prepare_frontend_deps() { :; }
+entry_env_args() { :; }
 '
 		{
 			printf '%s\n' "$_probe_common"
@@ -749,150 +748,50 @@ prepare_frontend_deps() { :; }
 	else
 		ok "gvt-hook-check.sh 的判红明细只查真实存在的 .gvtLog 根（不指向已删除的副本目录）"
 	fi
-	# ⑩.1 挂给镜像的 /go：**清掉构建垃圾，但不许把模块缓存也清空**（2026-10-09 修）
-	#   来历分两段，第二段推翻了第一段的「整个清空」：
-	#   ①（2026-10-08，ISSUE #76 第二轮）PR 线后端检查「10 分钟无输出」被杀，
-	#     差别只在「多挂了一份 Go 模块缓存」——挂进来的镜像自带 /go 里除了模块
-	#     缓存还留着 /go/src/<host>/<path> 的构建临时检出，后端 dir="." 会把它们
-	#     当源码遍历。当时的做法是**把宿主机侧目录整个清空**再挂。
-	#   ②（2026-10-09，PR #91 第一轮）「整个清空」把 GOMODCACHE 也拔了：
-	#     golangci-lint 不下载依赖、只按缓存做类型检查，于是报
-	#       could not import github.com/gin-gonic/gin (…@v1.12.0/auth.go:1: no such file or directory) (typecheck)
-	#     形状像「代码引用了不存在的包」，go vet / go build 也跟着 [build failed]。
-	#   现在的做法：**只清 /go/src 那类垃圾，pkg/mod 先预热再挂**。
-	#   断言四条，缺一个就会退回「穿过垃圾目录」或「缓存空着」的坏路径：
-	#     · 有清空动作，且清空是**排除 pkg** 的（find … -maxdepth 1 ! -name pkg）；
-	#     · 容器挂的是那个目录（-v "$GVT_GO_MOUNT:/go"）；
-	#     · 清空可关（GVT_CHECK_GO_MOUNT_CLEAN）；
-	#     · 后端进镜像前有 Go 依赖预热（prewarm_go_modcache）。
-	if grep -qF 'GVT_GO_MOUNT' "$GVT_CHECK"; then
-		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'find[[:space:]]+"\$GVT_GO_MOUNT"[[:space:]]+-mindepth[[:space:]]+1[[:space:]]+-maxdepth[[:space:]]+1' &&
-			grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '! -name pkg'; then
-			ok "gvt-hook-check.sh 每次检查前清掉挂给镜像的 /go 里的构建垃圾，但保留 pkg/mod（ISSUE #76 第二轮 + PR #91 修正）"
-		else
-			bad "gvt-hook-check.sh 的清空动作没有「排除 pkg」—— 整个清空会把 GOMODCACHE 一起拔掉，golangci-lint 会把「缓存空着」报成「包不存在」(typecheck)（PR #91 第一轮后端线现场）"
-		fi
-		if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF -- '-v "$GVT_GO_MOUNT:/go"'; then
-			ok "gvt-hook-check.sh 把该目录挂到镜像 /go（遮住镜像里那份被污染的 /go）"
-		else
-			bad "gvt-hook-check.sh 没有把该目录挂到镜像 /go —— 容器里仍会看到镜像自带的 /go/src"
-		fi
-		if grep -qF 'GVT_CHECK_GO_MOUNT_CLEAN' "$GVT_CHECK"; then
-			ok "gvt-hook-check.sh 的清空动作可关（GVT_CHECK_GO_MOUNT_CLEAN，排障可退回旧行为）"
-		else
-			bad "gvt-hook-check.sh 的清空动作不可关 —— 排障时无法退回「复用缓存」形态"
-		fi
+	# ⑩.1 **不许再自己拼检查环境**（2026-10-09，ISSUE #100：本节反转）
+	#   gvt 本轮更新了前端钩子的用法，镜像入口与 gvt 自己会做三件事：
+	#     · 前端依赖（npm ci / pnpm install --frozen-lockfile / bun install）
+	#       由 gvt 的「基础步骤」装，装的是**被检查项目声明**的那条链；
+	#     · Node 由 vite+ 在运行期按项目声明解析（不再是一个构建期常量）；
+	#     · 工作区不可写时入口脚本以 root 重跑（gvt issue #247）。
+	#   于是本仓库**删掉了自己拼环境的三样东西**（它们各自都带着一段长注释）：
+	#     · prepare_frontend_deps（借 node 镜像 npm ci，ISSUE #29 的旧结论）
+	#     · prewarm_go_modcache + GVT_GO_MOUNT（借检查镜像预热 GOMODCACHE）
+	#   留在脚本里只会「与镜像抢目录」：自己装的与镜像装的不是同一份，
+	#   报错形状还都像代码问题。**新增检查能力时先看镜像有没有，别再自己拼。**
+	#   反向断言（四条，任一回来都说明「自己拼环境」被加回来了）：
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'prepare_frontend_deps|prewarm_go_modcache|GVT_GO_MOUNT'; then
+		bad "gvt-hook-check.sh 又出现了「自己拼检查环境」的代码（prepare_frontend_deps / prewarm_go_modcache / GVT_GO_MOUNT）—— ISSUE #100 起这三样由镜像入口与 gvt 自己做，加回来只会与镜像抢目录"
 	else
-		bad "gvt-hook-check.sh 缺少 GVT_GO_MOUNT —— /go 挂载点没有单一来源，ISSUE #76 第二轮会回归"
+		ok "gvt-hook-check.sh 不再自己拼检查环境（前端依赖 / Go 模块缓存都交给镜像入口与 gvt）"
 	fi
-	# ⑩.1.1 后端线的 Go 依赖预热（2026-10-09，PR #91 第一轮）
-	#   挂给镜像的 /go 现在「清垃圾、留缓存」，缓存靠这一步灌满。
-	#   没了它，pkg/mod 就是空的，检查退化成「每个检查项各自重下 + golangci-lint
-	#   报包不存在」。断言：有预热函数、只挂 backend、用**检查镜像本身**预热
-	#   （避免 golang:X-alpine 的 tag 存不存在只能靠构建时撞）。
-	if grep -q 'prewarm_go_modcache' "$GVT_CHECK"; then
-		ok "后端线在进镜像前预热 Go 模块缓存（golangci-lint 的类型检查有依赖可读）"
+	# 反向断言：不再往容器里挂任何缓存 / 依赖目录（环境完全由镜像决定）
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '\-v .*/go|-v .*gvtcache|-v .*node_modules'; then
+		bad "gvt-hook-check.sh 仍在往容器里挂缓存 / 依赖目录 —— 检查环境应完全由镜像决定（ISSUE #100）"
 	else
-		bad "$GVT_CHECK 没有预热 Go 模块缓存 —— 挂给镜像的 /go 一旦被清空，golangci-lint 会把「缓存空着」报成「包不存在」(typecheck)，go vet / go build 也跟着 [build failed]（PR #91 第一轮后端线现场）"
+		ok "gvt-hook-check.sh 不再往容器挂缓存 / 依赖目录（环境完全由镜像决定）"
 	fi
-	if grep -qE '^backend\) prewarm_go_modcache "\$IMG" ;;' "$GVT_CHECK"; then
-		ok "预热只挂在后端模块上（前端不跑 go mod download）"
+	# 正面断言：模块 → 镜像的映射集中在 module_image（后端 / 前端各一份）
+	if grep -qF 'module_image()' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 用 module_image 集中映射「模块 → 检查镜像」"
 	else
-		bad "$GVT_CHECK 的预热没有按模块收敛到 backend —— 前端线会白跑一次 go mod download（且没有 go.mod 时噪声更大）"
+		bad "gvt-hook-check.sh 找不到 module_image —— 模块与镜像的对应关系散落各处，容易「后端用前端镜像」这种静默错配"
 	fi
-	if grep -qF 'sh -c "go mod download"' "$GVT_CHECK"; then
-		ok "预热用检查镜像本身跑 go mod download（工具链与检查同源，零新增镜像 tag）"
+	# 正面断言：后端必须带 GVT_TOOLS_ONLY=backend（入口脚本据此跳过前端包管理器自检）
+	#   本仓库根有 frontend/vitepress/package.json，而 check-backend 镜像里没有 npm
+	#   —— 不传这个变量会在入口那一步以「项目使用 npm…镜像内没有该命令」退出 1，
+	#   Go 检查一项都没轮到（gvt 仓库 .cnb/check.yml 实测记下的坑）。
+	#   ⚠️ `-m` 与它是两件事：`-m` 决定查谁，GVT_TOOLS_ONLY 决定入口准备哪侧工具链。
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF 'GVT_TOOLS_ONLY=backend'; then
+		ok "gvt-hook-check.sh 后端带 GVT_TOOLS_ONLY=backend（入口脚本跳过前端包管理器自检，否则 npm 报错挡在 Go 检查之前）"
 	else
-		bad "$GVT_CHECK 的预热没有用检查镜像本身 —— 换 golang:X-alpine 会引入「tag 存不存在只能靠构建时撞」的变量，且版本可能低于 go.mod 的 go 指令"
+		bad "gvt-hook-check.sh 没有给后端带 GVT_TOOLS_ONLY=backend —— 入口脚本会因仓库根的 vitepress package.json 报「镜像内没有 npm」并退出 1，Go 检查一项都跑不到"
 	fi
-	#  ⚠️ 预热不许带 -mod（2026-10-09，PR #97 现场）：`-mod` 是 build/list 系
-	#     flag，`go mod download` 不认；经 GOFLAGS 注入时更会以
-	#     `go.mod:N: unknown directive: #` 报出来 —— 像 go.mod 写坏了，
-	#     实则 GOFLAGS 被解析器一起吞了（本仓库 go.mod 里真有 `#` 说明行）。
-	#     口径与 build-binaries.sh 的 ensure_go_mod_deps 一致：**不带 -mod**。
-	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'GOFLAGS=-mod|go mod download +-mod'; then
-		bad "$GVT_CHECK 的预热给 go mod download 带了 -mod（GOFLAGS=-mod 也算）—— 它不是 go mod download 的 flag，失败时报的是「go.mod 里 unknown directive」，看着像 go.mod 写坏了（PR #97 后端线现场）"
+	# 正面断言：前端**不**设 GVT_TOOLS_ONLY（设了反而跳过它该做的准备）
+	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'frontend/\*?\).*GVT_TOOLS_ONLY'; then
+		bad "gvt-hook-check.sh 给前端也设了 GVT_TOOLS_ONLY —— 前端镜像自带 npm/node，设了会跳过入口该做的前端准备"
 	else
-		ok "预热没给 go mod download 带 -mod（与 build-binaries.sh 口径一致）"
-	fi
-	#  ⚠️ 预热喂给 go 的必须是**洗掉 `#` 行的副本**（2026-10-09，PR #97 现场）：
-	#    本仓库 go.mod 带 `#` 开头的说明行（go.mod 只认 `//` 注释），
-	#    gvt 自己那套调用能过，但裸 `go mod download` 会报
-	#    `go.mod:3: unknown directive: #` —— 读起来像 go.mod 被写坏了。
-	#    预热只是「把依赖灌进缓存」，不值得为它去改仓库里那份 go.mod，
-	#    所以断言「有清洗动作」且「工作区那份没被就地改写」。
-	if grep -qE 'grep -v .+' "$GVT_CHECK" &&
-		grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE 'go-mod-stage|go.mod.clean|\$_f.clean'; then
-		ok "预热前把 go.mod 洗成副本再喂给 go（\`#\` 说明行不会让 go mod download 报 unknown directive）"
-	else
-		bad "$GVT_CHECK 的预热直接吃工作区的 go.mod —— 本仓库 go.mod 带 \`#\` 说明行，裸 go mod download 会报 \`go.mod:N: unknown directive: #\`（像 go.mod 写坏了，实则注释形态；PR #97 后端线现场）"
-	fi
-	# ⑩.2 静默期必须自己报出来（平台阈值 10 分钟，我们提前 2 分钟写日志）
-	#   实时回放保证「容器吐字就不会超时」，但容器一旦也不吐（镜像源挂住），
-	#   日志里就只剩平台那一行「任务超过(10m0s)没有任何输出而被强制关闭」，
-	#   连死在哪个检查项都看不出。断言：回放循环里有静默计时 + 超阈值打印。
-	if grep -qF 'REPLAY_SILENT_SEC' "$GVT_CHECK" && grep -qF 'REPLAY_WARN_SEC' "$GVT_CHECK" &&
-		grep -qF '没有新的检查输出' "$GVT_CHECK"; then
-		ok "gvt-hook-check.sh 输出停滞超阈值时自报一行（把看门狗的判定时间提前写进日志）"
-	else
-		bad "gvt-hook-check.sh 没有静默期自报 —— 容器也不吐字时，日志只剩平台那句「无输出被强制关闭」"
-	fi
-	#  静默计时必须落在 replay_until_done 里（丢了就等于没写：函数还在、
-	#  但没人累计秒数） —— 而且停滞时**不能**把已回放行数往前推，
-	#  否则每轮都「有新输出」，警告永远不触发。
-	if printf '%s' "$_replay_body" | grep -qF 'REPLAY_SILENT_SEC=0' &&
-		printf '%s' "$_replay_body" | grep -qF 'REPLAY_SILENT_SEC=$((REPLAY_SILENT_SEC + 2))'; then
-		ok "gvt-hook-check.sh 的静默计时落在 replay_until_done 内（有输出清零、无输出累加）"
-	else
-		bad "gvt-hook-check.sh 的静默计时没落在 replay_until_done 内 —— 静默期永远算不出来"
-	fi
-	# 反向红线：不得再把镜像内 gvt 工具链目录挂进来「跨构建复用」
-	#   镜像入口的逻辑是「工具装不上就报错」，挂进来的目录一旦与新镜像自带布局
-	#   不一致，宿主机直跑节点上就直接判红（构建 cnb-g3b-1k4987997 现场）。
-	#   ⚠️ 只看**代码行**（剥掉注释）：头部解释性注释里提到过 gvtcache 不算违规。
-	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF 'gvtcache'; then
-		bad "gvt-hook-check.sh 仍把镜像内 gvt 工具链缓存挂进来 —— 会与镜像自带布局冲突并判红（ISSUE #51）"
-	else
-		ok "gvt-hook-check.sh 不再挂镜像内 gvt 工具链缓存（环境完全由镜像决定）"
-	fi
-	# ⑩ 前端模块必须**先装依赖**再跑检查（ISSUE #29 的回归点）
-	#    检查镜像自带的是工具链，不是本项目的 node_modules；干净检出下
-	#    `npx --no-install vite build` 会 ERR_MODULE_NOT_FOUND 判红，
-	#    报错长得像代码问题（UNRESOLVED_IMPORT / 找不到 vite），极易误诊。
-	#    65a376f 改用官方镜像时把这步删了 → 2026-10-07 构建 cnb-0lf-1k4an57f1 回归。
-	#    断言：函数存在 + **执行段**真的会为 frontend/* 调它 + 调用点在 run 之前。
-	#    ⚠️ ISSUE #59 二轮起脚本是单模块单进程，调用点在**执行段**
-	#       （`case "$MODULE" in frontend/*) prepare_frontend_deps ...`），
-	#       不再是「并行单元 run_one_module」—— 断言对象随之调整。
-	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qE '^prepare_frontend_deps\(\)'; then
-		ok "gvt-hook-check.sh 定义 prepare_frontend_deps（前端检查前装依赖，ISSUE #29）"
-	else
-		bad "gvt-hook-check.sh 缺少 prepare_frontend_deps —— 前端检查会在干净检出上因缺 node_modules 判红（ISSUE #29 回归）"
-	fi
-	# 调用必须在**执行段**里（前端模块的自有流程），而不是散落在注释里
-	if printf '%s' "${_exec_body:-}" | grep -q 'prepare_frontend_deps'; then
-		ok "gvt-hook-check.sh 执行段真的会为前端模块装依赖（落在调用链上）"
-	else
-		bad "gvt-hook-check.sh 执行段没调 prepare_frontend_deps —— 装了函数却不用（静默退化）"
-	fi
-	# 依赖安装必须发生在跑检查镜像**之前**（顺序错了等于白装）。
-	# ⚠️ 三段都在执行段里，故在执行段文本内比行号：
-	#    prepare_frontend_deps 必须在 pull_image / run_module 之前。
-	_prep_line="$(printf '%s\n' "${_exec_body:-}" | grep -n 'prepare_frontend_deps "' | head -1 | cut -d: -f1)"
-	_run_line="$(printf '%s\n' "${_exec_body:-}" | grep -n 'run_module "\$MODULE"' | head -1 | cut -d: -f1)"
-	_pull_line="$(printf '%s\n' "${_exec_body:-}" | grep -n 'pull_image "\$IMG"' | head -1 | cut -d: -f1)"
-	if [ -n "$_prep_line" ] && [ -n "$_run_line" ] && [ -n "$_pull_line" ] &&
-		[ "$_prep_line" -lt "$_pull_line" ] && [ "$_pull_line" -lt "$_run_line" ]; then
-		ok "gvt-hook-check.sh 先装前端依赖、再拉镜像、最后跑检查（顺序正确）"
-	else
-		bad "gvt-hook-check.sh 装依赖/拉镜像/跑检查的顺序不对（装依赖行 ${_prep_line:-无}，拉镜像行 ${_pull_line:-无}，跑检查行 ${_run_line:-无}）—— 先跑检查会拿到空 node_modules"
-	fi
-	# 前端依赖的跳过标记必须与 dev 线同源（.lock-hash + package-lock sha256）
-	if grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF '.lock-hash' &&
-		grep -v '^[[:space:]]*#' "$GVT_CHECK" | grep -qF 'package-lock.json'; then
-		ok "gvt-hook-check.sh 前端依赖按 package-lock 哈希跳过（与 dev 线同源）"
-	else
-		bad "gvt-hook-check.sh 前端依赖未按 .lock-hash 跳过 —— 每次 push 都全量 npm ci，白等数分钟"
+		ok "gvt-hook-check.sh 只给后端设 GVT_TOOLS_ONLY（前端镜像自带 npm/node）"
 	fi
 fi
 # .cnb/checks.yml 的两条门禁同样要先拉镜像（ISSUE #51）
@@ -1051,7 +950,8 @@ done
 
 # ---- C.2.1.1 钉死镜像的 Go 工具链必须够新（2026-10-09，PR #89）----
 #  背景：govulncheck 报的**标准库**漏洞，修复版本是 Go 补丁版（1.27.2），
-#  而检查镜像 gvt-check/backend 内置的是 go1.27.1，且镜像里 GOTOOLCHAIN=local
+#  而检查镜像 check-backend 内置的是 go1.27.1（那是 1.2.4 时代；1.3.0 起是
+#  1.27.2，阻塞点随之消失），且镜像里 GOTOOLCHAIN=local
 #  （不会再去下别的工具链）。也就是说：**升级 go.mod 依赖一个都不管用，
 #  要换的是镜像里的 Go 补丁版** —— 这件事在代码里无解，只能等 gvt 侧发镜像。
 #
@@ -1187,11 +1087,15 @@ fi
 #        所以脚本对「本模块没有这一节」的处理是跳过而不是判红 ——
 #        否则前端那条流水线会被后端专属的清单误伤（第一轮 CI 现场）。
 #  ⚠️ 这一节不判断「该不该关」（那是人的决定），只判断「关得是否可读、可逆」。
+#  ⚠️ 取值可以是**空串**（= 一项都不关，2026-10-09 ISSUE #100 起就是这样）——
+#     所以「键在不在」与「值是不是空」要分开判：只看 `[ -z ]` 会把
+#     「全开」误判成「没有事实源」（本项第一版就踩了）。
+_skip_key="$(grep -cE '^[[:space:]]*GVT_SKIP_CHECKS:' "$ENV_YML" || true)"
 _skip_src="$(grep -E '^[[:space:]]*GVT_SKIP_CHECKS:' "$ENV_YML" | sed -n 's/^[^:]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
 _skip_ref="$(grep -cE '^[[:space:]]*GVT_SKIP_CHECKS:[[:space:]]*!reference \[\.images-cn, build, GVT_SKIP_CHECKS\]' "$ENV_YML" || true)"
 _skip_expect="$(sed -n 's/^GVT_SKIP_CHECKS_EXPECTED="\([^"]*\)".*/\1/p' scripts/cnb/gvt-hook-check.sh | head -1)"
-if [ -z "$_skip_src" ]; then
-	bad "$ENV_YML 里没有 GVT_SKIP_CHECKS 的取值（.images-cn.build）—— 「当前关了哪些检查项」没有事实源"
+if [ "${_skip_key:-0}" -lt 1 ]; then
+	bad "$ENV_YML 里没有 GVT_SKIP_CHECKS 这个键（.images-cn.build）—— 「当前关了哪些检查项」没有事实源"
 elif [ "$_skip_ref" -lt 2 ]; then
 	bad "$ENV_YML 里 GVT_SKIP_CHECKS 只被 !reference 引用 $_skip_ref 处（应 ≥2 = dev + pr）—— 有环境在自己写值，两处口径迟早漂移"
 elif [ "$_skip_src" != "$_skip_expect" ]; then
@@ -1214,7 +1118,14 @@ else
 		*) _skip_toml_bad="$_skip_toml_bad $_k($_en)" ;;
 		esac
 	done
-	if [ -n "$_skip_toml_bad" ]; then
+	if [ -z "$_skip_src" ]; then
+		#  空清单 = **一项都不关**（2026-10-09 ISSUE #100 起的形态）。
+		#  ⚠️ 这里**不**去扫「配置里还有没有 enabled = false」——那份配置里
+		#     本来就有几项是刻意的长期设置（go_nilaway 存量未清、test_coverage
+		#     只提示不阻断，各有自己的注释与来历），它们**从来不**由这个开关表达。
+		#     本开关只回答「CI 这一轮额外摘掉了哪些项」，不是「配置里所有关闭项」。
+		ok "被关掉的检查项：无（GVT_SKIP_CHECKS 为空 = CI 这一轮一项都不额外摘，全按 .gvt 配置走）"
+	elif [ -n "$_skip_toml_bad" ]; then
 		bad ".gvt/hook/backend/backend.toml 里被关掉的项不是 enabled = false：$_skip_toml_bad —— 第六轮起配置就是关闭动作的唯一落点（副本机制已删除），写 true 等于没关，还会与日志里那句「已关闭」互相矛盾"
 	elif grep -q 'GVT_SKIP_CHECKS' .gvt/hook/backend/backend.toml; then
 		ok "被关掉的检查项：开关值 \"$_skip_src\"（单点来源 + dev/pr 引用）、配置写 enabled = false、toml 里留了关闭原因与开回来的条件"

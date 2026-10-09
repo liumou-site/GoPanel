@@ -61,7 +61,7 @@ gvt hook -q                       # 安静模式（仅写日志，不输出到�
 > 但它们默认是**开**的（见 `.gvt/hook/backend/backend.toml`）。也就是说：工具不在
 > PATH 上时，这四项会打印一行「跳过：xx 未安装」然后流水线照样全绿 —— 开关开着
 > 却不检查（ISSUE #29）。**CI 侧改由 gvt 官方检查镜像
-> `ccr.ccs.tencentyun.com/gvt-check/backend` 自带这些工具**（2026-10-06，
+> `docker.cnb.cool/liumou_site/gvt/check-backend` 自带这些工具**（2026-10-06，
 > ISSUE #38），无需再手工装配。本地要跑齐这四项，自行装一遍：
 >
 > ```bash

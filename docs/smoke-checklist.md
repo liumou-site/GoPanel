@@ -65,55 +65,48 @@
 - [x] `gofmt -l .` / `goimports -l .` 无输出
 - [ ] `golangci-lint run` 通过（v2.14.0）—— **存量 114 项待处理**
   > ISSUE #29 起 CI 会真跑，不再是「未安装即跳过」；2026-10-06（ISSUE #38）起
-  > 由 gvt 官方检查镜像（check-backend / check-frontend）自带工具链。
+  > 由 gvt 官方检查镜像（check-backend / check-frontend，当前 **1.3.0**）自带工具链。
   > 首次真跑的结果：errcheck 50 / unused 30 / staticcheck 22 / funlen 10 / govet 2。
   > 清单见该 Issue 的评论，逐项修完之前这条为未勾选。
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
   > 规则分布：G115 116 / G304 75 / G104 53 / G301 28 / G306 21 / G302 11 / G101 9 / 其余。
   > G101 需人工确认是否是误报（多为配置结构体字段名命中凭据模式）。
-- [ ] `govulncheck ./...` —— **当前在 CI 里被关掉**（2026-10-09 用户拍板先关）
-  > 关闭的开关是 `.cnb/env.yml` 的 `GVT_SKIP_CHECKS`（当前值 `govulncheck`），
-  > 由 `scripts/cnb/gvt-hook-check.sh` 在运行期把该项从 .gvt 配置的**副本**里摘掉 ——
-  > **工作区的 `.gvt/hook/backend/backend.toml` 仍写着 `enabled = true`**，
-  > 那才是「检查项口径」的唯一事实源。关闭动作不落进配置文件，
-  > 否则下一个读它的人只会以为「这项本来通过」（假绿）。
-  > 每次 CI 都会打印本次关了哪项、为什么关、什么条件能开回来。
-  >
-  > 为什么关：报的是 **Go 标准库**漏洞（os / net/http / html/template /
-  > net/textproto / crypto/tls…），修复版本 **1.27.2**；而当前钉的镜像内置
-  > go1.27.1（镜像 `GOTOOLCHAIN=local`，不会去下别的工具链）——
+- [ ] `govulncheck ./...` —— **已开回**（2026-10-09，ISSUE #100）
+  > 原先是关的（2026-10-09 用户拍板先关，ISSUE #205），现在开回来了 ——
+  > 因为当时的**唯一**阻塞点已经消失。
+  > 当时为什么关：报的是 **Go 标准库**漏洞（os / net/http / html/template /
+  > net/textproto / crypto/tls…），修复版本 **1.27.2**；而当时钉的检查镜像
+  > （`check-backend:1.2.4`）内置 **go1.27.1**、`GOTOOLCHAIN=local` ——
   > **本仓库改代码一条都解不掉**，13 条全算可达，却每天记在每个 PR 头上
   > （ISSUE #205 / PR #89 五轮）。
   >
-  > 口径（这一条**仍然成立**，与开不开检查无关）：「`go.mod` 的 go 指令 ==
-  > 镜像内置的补丁版」（现在是 `go 1.27.1`）。govulncheck 拿 go 指令去对每个
+  > 现在为什么能开：ISSUE #100 把检查镜像升到 **1.3.0**，它内置的 Go 是
+  > **1.27.2**（实测读镜像 config 的 `GOLANG_VERSION`）—— 修复版本就在镜像里。
+  > 当时的「四步开回来」已逐条做完：
+  > 1. gvt 侧发了内置 go1.27.2 的检查镜像（1.3.0）✓（且 staticcheck v0.8.1 /
+  >    gosec / golangci-lint 都能读 go1.27 的 export data，不会重演旧的净亏）；
+  > 2. 升 `.cnb/env.yml` 的 `GVT_CHECK_BACKEND_IMAGE` / `GVT_CHECK_FRONTEND_IMAGE` 到 1.3.0 ✓；
+  > 3. `GVT_SKIP_CHECKS` 置空，`GVT_CHECK_MIN_GO` / `GO_TOOLCHAIN_PATCH` /
+  >    `go.mod` 的 go 指令一起挪到 1.27.2 ✓；
+  > 4. `.gvt/hook/backend/backend.toml` 的 `[govulncheck]` 改回 `enabled = true`，
+  >    并摘掉它与 `go.mod` 里的「已关闭」注释 ✓。
+  >
+  > 口径（这一条**一直成立**，与开不开无关）：「`go.mod` 的 go 指令 ==
+  > 镜像内置的补丁版」（现在是 `go 1.27.2`）。govulncheck 拿 go 指令去对每个
   > 漏洞的 `Fixed in`，所以**把 go 指令往上提**不是修漏洞、而是把「镜像里没有
   > 的那一版工具链」声明成基线 —— 声明越高，可达的标准库漏洞越多，且一条都
   > 修不掉。反过来（低于镜像）同样难看。升 `go.mod` 依赖一个都不管用 ——
   > 要换的是**镜像里的 Go 补丁版**，镜像归 https://cnb.cool/liumou_site/gvt 出。
   > 判据由 `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 判红，不用记。
   >
-  > ⚠️ 「当前钉的镜像内置 go1.27.1」这句话**不是给人读的，是给门禁读的**：
+  > ⚠️ 「当前钉的镜像内置 go1.27.2」这句话**不是给人读的，是给门禁读的**：
   > 该门禁会把它与 `.cnb/env.yml` 的 `GVT_CHECK_MIN_GO` 对照，两边不一致就判红。
   > 改口径必须三处一起动：镜像 tag（`.cnb/env.yml` 的 `GVT_CHECK_*_IMAGE`）、
   > 这句话、以及基线本身。
   >
-  > 现状（13 条，均可从本仓库代码可达）：min/max/syscall 各 1、crypto/tls 1、
-  > net/http 1、os 1、html/template 2、net/http/internal/http2 1、
-  > net/textproto 1…… 全列在 `.gvtLog/root/govulncheck.log`。
-  >
-  > ⚠️ **开回来的条件与动作**（四步一次做完，别只改一处）：
-  > 1. gvt 侧发一个内置 **go1.27.2+**（含同版本 staticcheck / gosec /
-  >    golangci-lint 工具链）的检查镜像 —— **前提是这三样能读新版本写出的
-  >    export data**，否则会重演下面第 1 条那笔净亏；
-  > 2. 升 `.cnb/env.yml` 的 `GVT_CHECK_BACKEND_IMAGE` / `GVT_CHECK_FRONTEND_IMAGE`；
-  > 3. 把 `GVT_SKIP_CHECKS` 置空，并把 `GVT_CHECK_MIN_GO` / `GO_TOOLCHAIN_PATCH` /
-  >    `go.mod` 的 go 指令一起挪到新补丁版（否则 C.2.1.2 判红）；
-  > 4. 删掉 `.gvt/hook/backend/backend.toml` 与 `go.mod` 里的「已关闭」注释。
-  >
   > 试过的三条路，前两条不解决、第三条是错的（记下来省一次重复踩）：
   > 1. 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto`
-  >    （让容器就地拉 1.27.2 工具链）—— govulncheck 确实全绿，**但**镜像里的
+  >    （让容器就地拉 1.27.2 工具链）—— govulncheck 确实全绿，**但**当时镜像里的
   >    staticcheck / gosec / golangci-lint 是**用旧 Go 构建的**，读不了 go1.27 的
   >    export data（`version 5 is greater than maximum supported version 4`），
   >    3 项原本通过的检查连带判红 —— 一进一退是净亏。
@@ -129,6 +122,9 @@
   > 另：`golang.org/x/net` 已升到 v0.60.0，清掉 5 条可达的**模块**漏洞；
   > 还有 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧
   > `mongodb`）属依赖清理项。
+  >
+  > ⚠️ 开回后**首次真跑**若仍有报错，先看是不是**模块**（非标准库）漏洞 ——
+  > 那类要升 `go.mod` 依赖，与本条无关；标准库那 13 条应随 1.3.0 镜像整体消失。
 
 - [x] `go test ./...` 全部通过
 - [x] 依赖活跃度：全部为近半年活跃主流库（gin/gorm/viper/scs/casbin 等）
