@@ -456,7 +456,7 @@ if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	frontend/*) log "[dry-run] run ... node 镜像 npm ci（前端依赖，目录 ${FRONTEND_DIR:-$FRONTEND_DIR_DEFAULT}）" ;;
 	esac
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>:/cnb-gvt-cfg -e WORKSPACE=/cnb-gvt-cfg -e CONTEXT=\"$PWD\" $IMG hook -m $MODULE"
+	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>:<check-cfg> -e WORKSPACE=<check-cfg> -e CONTEXT=\"$PWD\" $IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
@@ -556,7 +556,26 @@ fi
 #    因为「到底关了哪几项」正是那一刻最需要看见的东西。
 # ------------------------------------------------------------
 GVT_CHECK_CFG_DIR="${GVT_CHECK_CACHE_DIR}/check-cfg"
+#  ⚠️ 挂载点与副本根**是同一个路径**（直接挂 $GVT_CHECK_CFG_DIR），
+#     `mkdir -p` 之前把**上一轮的残留**删掉：残留里可能有 `.gvt`**目录**，
+#     叠加容器以 root 写回的属主/只读位，会让下面那次复制半途而废
+#     （构建 cnb-i92-1k4ftqbae 现场：同一路径在新旧两侧都报 mkdir 失败）。
+#     真删不掉（权限）时明确报错，不带着脏状态往下跑。
+chmod -R u+rwX "$GVT_CHECK_CFG_DIR" 2>/dev/null || true
+rm -rf "$GVT_CHECK_CFG_DIR" 2>/dev/null || true
+if [ -e "$GVT_CHECK_CFG_DIR" ]; then
+	die "旧的检查配置副本清不掉：$GVT_CHECK_CFG_DIR
+      · 残留会与本次复制撞在同一路径（症状是 tar 连报「无法 mkdir / 无法 open」）；
+      · 它是容器（root）挂载过的目录，属主/权限可能不对，手工清一次即可：
+        rm -rf $GVT_CHECK_CFG_DIR"
+fi
+mkdir -p "$GVT_CHECK_CFG_DIR"
+# 副本根与挂载点同路径 ⇒ gvt 的项目根（WORKSPACE）直接指这里。
+# ⚠️ 口径必须与 prepare_check_config 拼副本路径的方式一致：那里是
+#    「挂载点 + 相对仓库根的 .gvt 路径」，所以这里复制 `.gvt` 之后也要落到
+#    同一相对位置（cp -R 传入目录名即落在目标根下，两种 cp 实现一致）。
 GVT_CHECK_CFG_MOUNT="$GVT_CHECK_CFG_DIR"
+GVT_CHECK_CFG_MOUNT_IN="$GVT_CHECK_CFG_MOUNT"
 _cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" # 工作区里的 .../.gvt
 # ⚠️ 副本挂在**镜像内的专属路径**，不挂回原路径：原路径已经由仓库那份挂载占用，
 #    docker 对同一个挂载点会直接报
@@ -567,13 +586,18 @@ _cfg_tree="$(dirname "$(dirname "$(dirname "$(module_toml_abs "$MODULE")")")")" 
 #      · 它要读的 .gvt/hook/... 由 WORKSPACE 解析 → 落到副本上（开关生效）。
 #    ⚠️ 副本根与工作区**互不相干**（两个不同的挂载点），所以这不会让别的检查
 #       跑到副本上；同时 CONTEXT 显式指回工作区，免得 gvt 拿别处的路径去扫源码。
-GVT_CHECK_CFG_MOUNT_IN="/cnb-gvt-cfg"
-# 只重建 .gvt 子树（不动 .gvt 之外的任何东西 —— 原样保留 .gvt 的位置）
-mkdir -p "$GVT_CHECK_CFG_MOUNT"
-rm -rf "$GVT_CHECK_CFG_MOUNT/.gvt"
-mkdir -p "$GVT_CHECK_CFG_MOUNT/.gvt"
-(cd "$_cfg_tree" && tar cf - .) | (cd "$GVT_CHECK_CFG_MOUNT/.gvt" && tar xf -) ||
-	die "复制 .gvt 配置失败：$_cfg_tree → $GVT_CHECK_CFG_MOUNT/.gvt"
+#  `cp -R` 而不是 `tar 两段管道`：职责就是「复制一棵配置树」，而 tar 在两段
+#  不同 cwd 之间按各自 cwd 解析条目名，任一目标缺失就报看似无关的
+#  「无法 mkdir / 无法 open」；cp 出错时说得出源与目标。
+#  ⚠️ `$_cfg_tree` 带 `/.` 结尾（写全路径）—— 历史上这里吃过暗亏：
+#     路径被截断成 `.gvt/docker` 之类的尾部，症状同样是 mkdir 失败。
+[ -d "$_cfg_tree" ] || die "工作区里没有 .gvt 配置树：$_cfg_tree（后端标识依赖 .gvt/hook/backend/backend.toml）"
+[ -f "$_cfg_tree/hook/backend/backend.toml" ] ||
+	die "工作区的配置树不完整：$_cfg_tree/hook/backend/backend.toml 不存在"
+cp -R "$_cfg_tree/." "$GVT_CHECK_CFG_MOUNT/.gvt" ||
+	die "复制 .gvt 配置失败：$_cfg_tree/ → $GVT_CHECK_CFG_MOUNT/.gvt"
+[ -d "$GVT_CHECK_CFG_MOUNT/.gvt/hook" ] ||
+	die "复制 .gvt 配置后仍缺 hook/ 目录：$GVT_CHECK_CFG_MOUNT/.gvt/hook（复制不完整）"
 log "检查配置副本：$GVT_CHECK_CFG_MOUNT → 容器内 $GVT_CHECK_CFG_MOUNT_IN（gvt 从 WORKSPACE 读它，见本段注释）"
 
 # ------------------------------------------------------------
