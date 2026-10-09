@@ -3,6 +3,7 @@
 package docker
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -117,7 +118,7 @@ func TestBuildContainerSpec(t *testing.T) {
 	if err := validateContainerCreateInput(in); err != nil {
 		t.Fatalf("校验失败: %v", err)
 	}
-	config, hostConf, netConf, err := buildContainerSpec(in)
+	config, hostConf, netConf, err := buildContainerSpec(in, in.Network, netip.Addr{})
 	if err != nil {
 		t.Fatalf("组装配置失败: %v", err)
 	}
@@ -186,7 +187,7 @@ func TestBuildContainerSpecDefaults(t *testing.T) {
 	if err := validateContainerCreateInput(in); err != nil {
 		t.Fatalf("最小入参校验失败: %v", err)
 	}
-	config, hostConf, netConf, err := buildContainerSpec(in)
+	config, hostConf, netConf, err := buildContainerSpec(in, in.Network, netip.Addr{})
 	if err != nil {
 		t.Fatalf("组装失败: %v", err)
 	}
@@ -204,5 +205,37 @@ func TestBuildContainerSpecDefaults(t *testing.T) {
 	}
 	if config.Image != `nginx:1` {
 		t.Fatalf("镜像不符: %q", config.Image)
+	}
+}
+
+// TestBuildContainerSpecStaticIP 自定义网络 + 固定 IP：地址写入端点 IPAMConfig，
+// 未指定地址时 IPAMConfig 保持为空（交给 IPAM 动态分配）。
+func TestBuildContainerSpecStaticIP(t *testing.T) {
+	addr := netip.MustParseAddr(`172.20.0.9`)
+	in := &ContainerCreateInput{
+		Name: `web`, Image: `nginx:1`,
+		Network: `app-net`, StaticIP: `172.20.0.9`, Aliases: []string{`web`},
+	}
+	if err := validateContainerCreateInput(in); err != nil {
+		t.Fatalf("校验失败: %v", err)
+	}
+	_, hostConf, netConf, err := buildContainerSpec(in, in.Network, addr)
+	if err != nil {
+		t.Fatalf("组装失败: %v", err)
+	}
+	if string(hostConf.NetworkMode) != `app-net` {
+		t.Fatalf("NetworkMode 不符: %q", hostConf.NetworkMode)
+	}
+	ep := netConf.EndpointsConfig[`app-net`]
+	if ep == nil || ep.IPAMConfig == nil || ep.IPAMConfig.IPv4Address != addr {
+		t.Fatalf("固定 IP 未写入 IPAMConfig: %+v", ep)
+	}
+	// 不指定固定 IP：IPAMConfig 应为空
+	_, _, netConf2, err := buildContainerSpec(in, in.Network, netip.Addr{})
+	if err != nil {
+		t.Fatalf("组装失败: %v", err)
+	}
+	if ep2 := netConf2.EndpointsConfig[`app-net`]; ep2.IPAMConfig != nil {
+		t.Fatalf("未指定固定 IP 时不应有 IPAMConfig: %+v", ep2.IPAMConfig)
 	}
 }

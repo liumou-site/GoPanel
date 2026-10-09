@@ -1,11 +1,16 @@
 /**
  * 创建容器弹窗的高级选项区：端口映射 / 存储挂载（动态行）、环境变量与
- * 标签（每行一条 KEY=VALUE）、网络与命令（网络选择 / 额外 hosts / 命令 /
- * 入口 / 工作目录 / 用户 / 资源限制）。表单值统一存于父级的 Form 实例。
+ * 标签（每行一条 KEY=VALUE）、网络与命令（额外 hosts / 命令 / 入口 /
+ * 工作目录 / 用户 / 资源限制）。表单值统一存于父级的 Form 实例。
+ *
+ * 网络与固定 IP 的选择区（含 IPv4 校验）拆到 ContainerCreateNetwork.tsx。
  */
 import { Button, Form, Input, Select } from "antd";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
-import type { DockerNetworkItem } from "@/types/docker/response";
+import {
+  NetworkAndStaticIP,
+  type NetworkCommandProps,
+} from "./ContainerCreateNetwork";
 
 const PROTOCOL_OPTIONS = [
   { value: "tcp", label: "tcp" },
@@ -138,24 +143,12 @@ export function EnvLabelsFields() {
   );
 }
 
-interface NetworkCommandProps {
-  /** 本机 Docker 网络列表（供网络选择） */
-  networks: DockerNetworkItem[];
-}
-
-/** 网络与命令区：网络 / 别名 / 主机名 / 额外 hosts / 命令 / 入口 / 资源限制 */
+/** 网络与命令区：网络 / 固定 IP / 别名 / 主机名 / 额外 hosts / 命令 / 入口 / 资源限制 */
 export function NetworkCommandFields({ networks }: NetworkCommandProps) {
   return (
     <>
+      <NetworkAndStaticIP networks={networks} />
       <div className="docker-create-grid">
-        <Form.Item name="network" label="网络">
-          <Select
-            allowClear
-            showSearch
-            placeholder="默认 bridge"
-            options={networks.map((n) => ({ value: n.name, label: n.name }))}
-          />
-        </Form.Item>
         <Form.Item name="aliases_text" label="网络别名" extra="多个用逗号分隔">
           <Input placeholder="例如 web,api" />
         </Form.Item>

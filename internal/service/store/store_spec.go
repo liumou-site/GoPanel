@@ -36,6 +36,7 @@ type StoreAppSpec struct {
 	Volumes      []StoreMount       // 卷挂载声明
 	Ports        []StorePort        // 端口暴露建议
 	HealthChecks []StoreHealthCheck // 健康检查声明（按服务；空表示由编排自带为准）
+	Networks     []StoreNetwork     // 自定义网络声明（安装时注入编排顶层 networks）
 	Requires     []string           // 依赖项
 	Channels     []StoreChannel     // 版本渠道列表
 	Arch         []string           // 支持的 CPU 架构
@@ -186,6 +187,11 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		Requires:     raw.Requires,
 		Raw:          data,
 	}
+	networks, err := normalizeStoreNetworks(raw.Networks)
+	if err != nil {
+		return nil, err
+	}
+	spec.Networks = networks
 	spec.Options = normalizeOptions(raw.Options)
 	spec.Channels = normalizeStoreChannels(raw.Channels)
 	spec.Arch = normalizeStoreArch(raw.Arch)

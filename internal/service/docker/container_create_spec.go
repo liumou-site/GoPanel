@@ -1,7 +1,7 @@
 // container_create_spec.go 创建容器的入参校验与 Docker 配置组装（纯函数不触
 // Docker，映射关系由单测覆盖）。字段语义对齐 docker create CLI：
 // 端口 → PortBindings/ExposedPorts，挂载 → Binds（命名卷同语法），
-// 网络 → NetworkMode + EndpointsConfig（含别名），资源 → Resources，
+// 网络 → NetworkMode + EndpointsConfig（含别名与固定 IP），资源 → Resources，
 // 重启 → RestartPolicy（no = 不设置）。
 package docker
 
@@ -66,6 +66,7 @@ func normalizeContainerCreateInput(in *ContainerCreateInput) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Image = strings.TrimSpace(in.Image)
 	in.Network = strings.TrimSpace(in.Network)
+	in.StaticIP = strings.TrimSpace(in.StaticIP)
 	in.Hostname = strings.TrimSpace(in.Hostname)
 	in.User = strings.TrimSpace(in.User)
 	in.WorkingDir = strings.TrimSpace(in.WorkingDir)
@@ -100,7 +101,9 @@ func dropEmptyKV(list []ContainerCreateKV) []ContainerCreateKV {
 }
 
 // buildContainerSpec 组装 Docker 创建参数（Config / HostConfig / NetworkingConfig）。
-func buildContainerSpec(in *ContainerCreateInput) (
+// netName / staticIP 为已校验的自定义网络与固定 IPv4（空 / 零值表示不指定，
+// 静态地址写入 EndpointsConfig[netName].IPAMConfig.IPv4Address）。
+func buildContainerSpec(in *ContainerCreateInput, netName string, staticIP netip.Addr) (
 	*container.Config, *container.HostConfig, *network.NetworkingConfig, error,
 ) {
 	config := &container.Config{
@@ -155,16 +158,19 @@ func buildContainerSpec(in *ContainerCreateInput) (
 		hostConf.PortBindings[port] = append(hostConf.PortBindings[port], binding)
 		config.ExposedPorts[port] = struct{}{}
 	}
-	var netConf *network.NetworkingConfig
-	if in.Network != `` {
-		hostConf.NetworkMode = container.NetworkMode(in.Network)
-		netConf = &network.NetworkingConfig{
-			EndpointsConfig: map[string]*network.EndpointSettings{
-				in.Network: {Aliases: nonEmptyStrings(in.Aliases)},
-			},
-		}
+	netName = strings.TrimSpace(netName)
+	if netName == `` {
+		return config, hostConf, nil, nil
 	}
-	return config, hostConf, netConf, nil
+	hostConf.NetworkMode = container.NetworkMode(netName)
+	endpoint := &network.EndpointSettings{Aliases: nonEmptyStrings(in.Aliases)}
+	// 固定 IP：只有指定自定义网络时才有意义，地址由调用方 inspect 校验后传入
+	if staticIP.IsValid() {
+		endpoint.IPAMConfig = &network.EndpointIPAMConfig{IPv4Address: staticIP}
+	}
+	return config, hostConf, &network.NetworkingConfig{
+		EndpointsConfig: map[string]*network.EndpointSettings{netName: endpoint},
+	}, nil
 }
 
 // kvToDockerList 键值对转 Docker 列表形态（env 用 =、extraHosts 用 : 连接）。

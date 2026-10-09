@@ -329,6 +329,10 @@
 #     · 按**本次变更命中的模块**挑镜像，把仓库挂到镜像里跑 `hook -m <模块>`：
 #         后端 → ccr.ccs.tencentyun.com/gvt-check/backend
 #         前端 → ccr.ccs.tencentyun.com/gvt-check/frontend
+#       （ISSUE #100：tag 升到 1.3.0；镜像入口与 gvt 自己会装前端依赖、
+#        解析 Node —— 本仓库不再自己拼环境。地址仍取 CCR：CNB 制品库那份
+#        拉取前必须 docker login，本线不注入凭据，报 `unauthorized to access
+#        package`，issue #138）
 #     · 检查项 / 阈值 / 顺序**全部由 gvt 读 .gvt/hook/ 决定**，本仓库不再
 #       用 shell 复写一遍门禁 —— 没有第二份口径，gvt 升级也自动跟上；
 #     · `-m` 的语义是「对指定模块**全量**检查」（不依赖 git 状态），
@@ -468,9 +472,10 @@
         bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend）" bash scripts/cnb/gvt-hook-check.sh
 
 # ── 前端规范检查（独立流水线，与后端那条并发）─────────────────
-#  ⚠️ 前端流水线自己装 npm 依赖（npm ci），在后端流水线之外独立发生 ——
-#     后端不必等前端装依赖，这正是拆成两条流水线的直接收益之一
-#     （ISSUE #29：干净检出下没有 node_modules，前端检查必红）。
+#  ⚠️ ISSUE #100 起前端依赖由**镜像入口与 gvt 自己装**（不再在 CI 里 npm ci）——
+#     它与后端那条流水线并发，装依赖的时间也各算各的，这正是拆两条的收益之一。
+#     历史（ISSUE #29）曾是「前端流水线自己 npm ci」；现在装依赖的那步在镜像里，
+#     装的是被检查项目声明的那条链（npm / pnpm / bun 由 packageManager 决定）。
 .gvt-hook-frontend-cnb: &gvt-hook-frontend-cnb
   name: gvt-frontend
   ifModify: !reference [.paths-gvt-frontend]

@@ -6,6 +6,7 @@ import (
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
+	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 )
@@ -87,10 +88,11 @@ func (s *Service) RemoveImage(id string) error {
 
 // NetworkItem 网络列表项。
 type NetworkItem struct {
-	ID     string `json:"id"`     // 网络 ID
-	Name   string `json:"name"`   // 网络名
-	Driver string `json:"driver"` // 网络驱动（bridge/overlay）
-	Scope  string `json:"scope"`  // 网络作用域（local/swarm）
+	ID      string   `json:"id"`      // 网络 ID
+	Name    string   `json:"name"`    // 网络名
+	Driver  string   `json:"driver"`  // 网络驱动（bridge/overlay）
+	Scope   string   `json:"scope"`   // 网络作用域（local/swarm）
+	Subnets []string `json:"subnets"` // IPAM 子网（CIDR，空表示由 Docker 自动分配）
 }
 
 // ListNetworks 查询网络列表。
@@ -108,9 +110,23 @@ func (s *Service) ListNetworks() ([]NetworkItem, error) {
 	}
 	items := make([]NetworkItem, 0, len(result.Items))
 	for _, n := range result.Items {
-		items = append(items, NetworkItem{ID: n.ID, Name: n.Name, Driver: n.Driver, Scope: n.Scope})
+		items = append(items, NetworkItem{
+			ID: n.ID, Name: n.Name, Driver: n.Driver, Scope: n.Scope,
+			Subnets: networkSubnetTexts(n.IPAM.Config),
+		})
 	}
 	return items, nil
+}
+
+// networkSubnetTexts 提取网络的 IPAM 子网文本（供创建容器时提示可用网段）。
+func networkSubnetTexts(cfgs []network.IPAMConfig) []string {
+	out := make([]string, 0, len(cfgs))
+	for _, c := range cfgs {
+		if c.Subnet.IsValid() {
+			out = append(out, c.Subnet.String())
+		}
+	}
+	return out
 }
 
 // VolumeItem 卷列表项。

@@ -27,6 +27,291 @@
 5. 验证：`go test ./internal/service/docker/` 覆盖校验与组装（双栈 / 掩码 /
    族不匹配 / 静态地址）；前端 `tsc --noEmit`、`oxlint`、`prettier --check` 全绿；
    新增文件均 ≤ 300 行（`tool/checkline` 通过）。
+### 2026-10-09（ISSUE #100：PR/PUSH 钩子改用 gvt 最新镜像，不再自己拼检查环境）
+
+gvt 侧（https://cnb.cool/liumou_site/gvt）本轮更新了**前端钩子**的用法，
+本仓库据此把 PR 与 PUSH 的规范检查接到最新镜像上，并删掉自己拼环境的那两步。
+
+**接法（检查环境完全由镜像决定）**
+
+- 镜像升到 **`check-{backend,frontend}:1.3.0`**（`.cnb/env.yml` 与
+  `scripts/cnb/image-env.sh` 两处同源），tag 仍**钉版本**，不用 `latest`。
+  地址仍取**腾讯云 CCR**（`ccr.ccs.tencentyun.com/gvt-check/...`，ISSUE #83）：
+  gvt canonical 的 CNB 制品库那份**拉取前必须 `docker login`**，而本仓库的
+  检查线不注入制品库凭据 —— 未登录时报的正是 `unauthorized to access package`
+  （issue #138）。CCR 上是同 tag 匿名可拉的复制品。
+  ⚠️ 本轮曾把地址改回 CNB 制品库，PR #101 的两条检查线各在 15s 内判红
+  （日志原文即上面那句 unauthorized），已回退。
+- gvt 1.3.0 里三件事由镜像 / gvt 自己做，本仓库**不再自己拼环境**：
+  - 前端依赖（`npm ci` / `pnpm install --frozen-lockfile` / `bun install`）
+    由 gvt 的「基础步骤」自己装；
+  - Node 由 vite+ 在**运行期**按被检查项目声明解析（不再是构建期常量）；
+  - 工作区不可写时入口脚本以 `sudo -n` 以 root 重跑（gvt issue #247）——
+    所以 `check-frontend` 默认用户是 `vp`（非 root）这件事，调用方不必知道。
+
+**脚本 `scripts/cnb/gvt-hook-check.sh`：删掉「拼环境」的两步**
+
+- 删 `prepare_frontend_deps`（借 node 镜像 `npm ci`，ISSUE #29 的旧结论）；
+- 删 `prewarm_go_modcache` + `GVT_GO_MOUNT`（借检查镜像预热 GOMODCACHE）；
+- 删连带的 `-v <目录>:/go` 挂载 —— 环境完全由镜像决定，少一层变量、少一个怀疑对象。
+- 保留并加强：模块 → 镜像映射、引擎解析（缺引擎明确报错）、强制拉镜像、
+  `-t` 行缓冲 + 实时回放 + 心跳（看门狗）、`.gvtLog` 明细回放、配置树在位断言。
+- 新增：**后端带 `GVT_TOOLS_ONLY=backend`**（由 `entry_env_args` 按模块自动加）——
+  仓库根有 `frontend/vitepress/package.json` 而 `check-backend` 镜像里没有 npm，
+  不带这个变量会在入口脚本那一步以「项目使用 npm…镜像内没有该命令」退出 1，
+  Go 检查一项都跑不到。前端**不设**（镜像自带 npm/node）。
+
+**govulncheck 开回来了（ISSUE #205 的阻塞点消失）**
+
+- 1.3.0 镜像内置的 Go 是 **1.27.2**（实测读镜像 config 的 `GOLANG_VERSION`），
+  正是那批**标准库**漏洞的修复版本 —— 当初关掉它的唯一理由不成立了。
+- 按当年写下的「四步开回来」逐条做完：镜像内置 go1.27.2 ✓ / 升两个
+  `GVT_CHECK_*_IMAGE` tag ✓ / `GVT_SKIP_CHECKS` 置空并把 `GVT_CHECK_MIN_GO`、
+  `GO_TOOLCHAIN_PATCH`、`go.mod` 的 go 指令一起挪到 1.27.2 ✓ /
+  `.gvt/hook/backend/backend.toml` 的 `[govulncheck]` 改回 `enabled = true` ✓。
+
+**release 线的 `lint-frontend` 补 `-u root`（ISSUE #100 的连带修正）**
+
+- 该门禁用 `--entrypoint=` 跑自定义命令，绕开了入口脚本的「按需以 root 重跑」；
+  而 `check-frontend` 默认用户是 `vp`，CI 检出目录归 root ——
+  `pnpm install` 写 `node_modules` 会以 EACCES 失败（报错里一个字不提「用户不对」）。
+  故显式加 `-u root`（判据与 gvt 文档一致：谁要往工作区写，就用谁）。
+
+**门禁同步**
+
+- `scripts/cnb/check-dev-multistage.sh`：⑩.1 段**反转** —— 从「清 /go 垃圾 + 排除 pkg」
+  改为断言「不再自己拼环境」（`prepare_frontend_deps` / `prewarm_go_modcache` /
+  `GVT_GO_MOUNT` 三者任一回来即判红），并新增「后端带 `GVT_TOOLS_ONLY=backend`、
+  前端不设」两条正面断言；C.2.1.1 的镜像地址样例、C.2.1.3 的「空清单」处理同步更新。
+- `docs/smoke-checklist.md`：govulncheck 条目从「当前在 CI 里被关掉」改写为
+  「已开回」，并保留「三条错误的处置方式」那几段（省一次重复踩）。
+
+
+### 2026-10-09（合并 master 到 PR #97：删掉「配置副本」，只留下并发隔离与明细回放）
+
+本分支原本在**修「配置副本」**（工作目录按检出指纹隔离、判红时回放 `.gvtLog` 明细）。
+master 这一轮（PR #99）把整套副本机制**删掉**了 —— 结论比本分支更进一步：
+容器只挂仓库本身，`.gvt` 就是工作区里那份。冲突按「谁离事实更近」解：
+
+1. `scripts/cnb/gvt-hook-check.sh`：
+
+   - **本分支的「目录名带检出指纹」退出配置副本段**（副本没了，那段也就没了宿主）。
+     指纹继续服务于 `/go` 模块缓存与各类落盘日志（`GVT_CHECK_CACHE_DIR`）。
+     顺带说清：`/tmp` 里遗留的历史 `check-cfg/` **本脚本不碰** —— 它不会以任何方式
+     盖住工作区的 `.gvt`，留着不影响检查结论。
+   - **本分支的「判红明细回放」保留并与 master 合流**：`_dump_gvtlog` 只查一个根
+     —— `WORKSPACE` 恒为工作区（`$PWD`），日志就在 `$ROOT_DIR/.gvtLog`。
+     删掉「副本那份兜底」（`$GVT_CHECK_CFG_MOUNT/.gvtLog`）：副本已不存在，
+     留着会让人去找一个永远不存在的目录。回放顺序不变：
+     项级摘要 `gvt-hook.log` → 工具明细（后端 root/ 四份 + 前端 frontend-management/ 四份）
+     → 各模块文本报告 → 一条没命中就明说查过哪里。
+   - **本分支新加的后端 Go 缓存预热（`prewarm_go_modcache`）与 master 合并**，
+     并顺手校正两处**过期表述**（行为不变）：
+     · 预热喂给 go 的是 go.mod 副本 —— 现役理由是「不在工作区里跑 go」（不写回
+       go.sum / go.mod），代码里那步 `#` 行清洗现在**空转**，留作防御（`#` 行一旦
+       回来，预热不会先炸成「go.mod 写坏了」那种误导形状）；PR #98 已把那批 `#`
+       改成 `//`。
+     · 「不要给 `go mod download` 加 `-mod`」这条红线与 `#` 已无关，留着 ——
+       `-mod` 不是它的 flag，加了会以 `unknown directive: #` 的形状报出来。
+   - 不含副本机制的判据（⑩.1「清垃圾但保留 `pkg/mod`」/ ⑩.1.1「预热」）与本分支一致，
+     master 新增的 ⑨.6「不许再有配置副本」原样保留，并**补一条 ⑨.6⑤**：
+     回放逻辑不许再指向已删除的副本目录 —— 否则「副本还在不在」这件事又只剩一半。
+
+2. `CHANGELOG.md`：两条 2026-10-09 的记录都留 —— master 那条（整套副本删除）在前，
+   本分支这条（并发隔离 + 明细回放）在后；本文件头部另记一条本次合并的取舍。
+
+3. 自动合并无冲突的两处（`go.mod` 的 `#`→`//` 注释、`frontend/management/.prettierignore`）
+   保持 master 版本；`.cnb/env.yml` 与 `.gvt/hook/backend/backend.toml` 同样取 master
+   （「关闭动作的落点 = 配置本身」，见同日 master 那条）。
+
+4. 门禁复跑：`check-posix-sh` / `check-yaml-script-posix`（27 个块）、
+   `check-dev-multistage`、`check-gvt-pipelines-split` / `check-mirror-coverage` /
+   `check-dockerfile-from-args` 全绿；`sh -n` / `dash -n` 通过；
+   dry-run 挂载表与 master 一致：`-v "$PWD":$PWD -w "$PWD"` + `-v <empty-go>:/go`
+   + `-e WORKSPACE=$PWD`。
+
+### 2026-10-09（构建门禁——「配置副本」这套机制整体删除，容器只挂仓库本身）
+
+1. 现象（PR #99，构建 cnb-ien-1k4g1iqh2-001）：后端线判红，失败项 `format`。
+   报错原文只有三行，指向代码，与配置无关：
+
+       [17/21] . - Go 格式化检查 (gofmt)
+         → 在 <WS> 下执行：goimports -l .
+         命令失败: goimports -l .
+           readdirent .gvt: no such file or directory
+
+   而**同一个工作区**里 `goimports -l .` / `go mod tidy` / `gosec` 全是绿的。
+
+2. 前五轮的账（PR #96/#97/#98/#99）全花在同一处：怎么把 `.gvt` 复制一份挂回容器。
+   依次修过「用 cp 还是 tar」「副本挂哪」「复制到第几层」「有几处口径要一起改」。
+   第五轮修完，复制口径已经自洽（落点 == 挂载源 == 容器内盖住的位置），
+   CI 仍然红，只是换了个检查项：
+
+       readdirent .gvt（goimports / format）→ go_mod_tidy → line_count
+
+   **报错永远不提「配置」**，所以每轮都在代码里绕一圈。
+
+3. 真因不在复制逻辑里，在**副本机制本身**：副本根挂到容器内的 `$PWD/.gvt`，
+   而容器**还挂着** `-v "$PWD:$PWD"` —— `.gvt` 成了「挂载点套在挂载点里」。
+
+   - 容器里往 `.gvt/` 下写任何东西都会穿过嵌套挂载落到宿主机；
+   - `.gvt` 被换成挂载点那一刻，宿主侧 `.gvt` 的真实变动（改名 / 解绑 / 重建）
+     就足以让容器内那次 `readdirent .gvt` 失败；
+   - CI 日志里 `检查配置副本：…` 一行出现的次数也证明了这点：**PR 是新的 head
+     sha，日志里却一个字都没有** —— 脚本根本没走到复制那步。
+
+   **只要拿挂载点去盖工作区里的 `.gvt`，这条红就消不掉**，与复制深度无关。
+
+4. 改法：**删掉整套副本机制**（`scripts/cnb/gvt-hook-check.sh`）
+
+   - `docker run` 只挂仓库本身（`-v "$PWD:$PWD"`），`.gvt` 就是工作区里那份
+     —— 没有「盖住」，也就没有嵌套挂载、没有副本深度、没有「几处口径要一起改」；
+   - 可行依据：gvt 1.2.x 的 `-m` **尊重配置里的 `enabled = false`**
+     （实测日志 `跳过：检查项 govulncheck 已关闭（配置中 enabled = false）`）；
+   - 于是「关掉某项」只剩一种做法：写进配置（`.gvt/hook/backend/backend.toml`
+     的 `[govulncheck] enabled = false`）。配置即落点，读配置的人看到的就是
+     gvt 实际会跳过的项，不再有「另一处开关」；
+   - 代价说清楚：这一项不再出现在检查结果里（`.gvtLog/gvt-hook.log` 只剩
+     「跳过：…已关闭」一行），所以脚本每次运行都把「关了哪项 / 为什么关 /
+     何时能开」打进 CI 日志，作为运行期回执。这不是假绿 ——
+     假绿是「没查却说查过了」。
+
+5. 门禁判据随之**反转**（`scripts/cnb/check-dev-multistage.sh`）：
+
+   - 删除旧的 ⑨.3 / ⑨.4 / ⑨.5（那三条钉的是副本的落点/路径/挂载源口径）；
+   - 新增 ⑨.6：代码里不许再出现副本机制的任何零件
+     （`GVT_CHECK_CFG_*` / `prepare_check_config` / 指向容器内 `.gvt` 的 `-v` /
+     `_dst_toml`），并断言「工作区配置树在位」；
+   - C.2.1.3 反向重写：被关掉的项在配置里必须是 `enabled = false`
+     （第六轮之前要求保持 `true`，那正是副本机制的产物 —— 配置当口径、
+     关闭在运行期；副本没了之后写 `true` 就是「没关」，还会和日志里那句
+     「已关闭」互相矛盾）。
+
+6. 负向测试（各自判红，均已实跑）：
+
+   - 挂回一条 `-v <cfg>:$PWD/.gvt` → ⑨.6 红；
+   - 挂回 `prepare_check_config` + `_dst_toml` → ⑨.6 红两条；
+   - 把 `[govulncheck]` 改回 `enabled = true` → C.2.1.3 红。
+
+7. 本地验证：`check-posix-sh` / `check-dev-multistage` / `check-gvt-pipelines-split` /
+   `check-mirror-coverage` / `check-dockerfile-from-args` / `check-yaml-script-posix` /
+   `sh-selftest` 全绿；`bash -n` / `sh -n` 通过；假引擎端到端跑 `run_module`，
+   实参里只剩 `-v $PWD:$PWD -w $PWD` 与 `-v <empty-go>:/go`。
+### 2026-10-09（PR #95 门禁判红：两个文件越过 250 行告警线，按职责拆文件）
+
+1. 现象（PR #95）：后端规范检查判红，失败项 `line_count`——
+   「发现 29 个文件超过警告行数 (250 行)」。
+
+2. 根因：本 PR 的新增代码把**两个已接近阈值的文件**推过了 250 行：
+   - `internal/service/store/store_app_service.go` 269 → 271（新增 `Networks` 字段与其赋值）；
+   - `internal/service/store/store_install.go`      237 → 258（新增 `applyNetworkDecls` 及其调用）。
+   两者本身内容没问题，是「文件职责太杂 + 差几行就压线」叠加所致。
+
+3. 改法（只挪位置，不动逻辑）：
+
+   - `applyNetworkDecls` 从 `store_install.go` 移到 `store_network_inject.go` ——
+     网络注入逻辑本就归这个文件（`injectStoreNetworks` / `storeNetworkSummary` 都在此），
+     `store_install.go` 只保留编排装配的调用；该文件 258 → 239。
+   - `store_app_service.go` 里的「描述 → 持久化模型」转换
+     （`fetchStoreApp` / `specToModel` / `storeOnOff`）拆到新文件
+     `store_app_model.go`，与同文件的「视图组装 / 查询」职责分开；
+     该文件 271 → 203，拆出的新文件各自远低于阈值。
+
+4. 验证：逐一核对本 PR 触达的 .go 文件行数均 ≤250（测试文件 ≤300）；
+   导入项逐个确认仍在使用，无重复符号、无未用导入；`gofmt` 口径（无行首空格 / 行尾空白）
+   已核对。逻辑零改动，仅文件归属变化。
+
+### 2026-10-09（构建门禁——配置副本别当项目根，前端线不再空跑判红；连带 go.mod 的两处真伤）
+
+1. 现象（PR #98，构建 cnb-6qt-1k4fv4ba4-002）：前端线判红，但 gvt 在
+   `模块: frontend/management` 与 `⚠ 模块 frontend/management 未通过`
+   之间 **0ms**、**一个检查项标题都没有**（prettier / oxlint / tsc / build 全没出现）。
+   那不是「某项没过」，是「根本没开始查」—— 代码本身四项本地复验全绿。
+
+2. 根因：gvt 按 **WORKSPACE** 解析模块配置里的 `dir`（前端 `frontend/management`、
+   后端 `.`）。本分支为躲开 `Duplicate mount point`（rc 125）把配置副本挂到镜像内
+   专属路径，并让 WORKSPACE 一并指过去 —— 等于把「项目根」搬到**只装着 .gvt 的副本**上：
+
+   - 前端 `dir="frontend/management"` → 副本里没这个目录 → 模块未通过（判红）；
+   - 后端 `dir="."` → 副本里没有源码 → 「未找到任何源文件，跳过检查」+ 全绿（**假绿**）。
+
+   同一处错挂的两个方向。`cp -R` / 清残留那一版修的是「复制成不成」，
+   没碰「复制到哪」，所以症状照旧。
+
+3. 改法（`scripts/cnb/gvt-hook-check.sh`，只动挂载口径，不碰检查强度）：
+
+   - 副本改挂**工作区里 .gvt 的位置**（`$PWD/.gvt`）—— `$PWD` 的子路径，
+     属合法嵌套挂载，不与工作区那份 `-v "$PWD:$PWD"` 撞（dup mount 只在两个
+     `-v` 目标**逐字相同**时报）；保留上一版的 `cp -R` + 清残留 + 复制后断言，
+     只把落点改成副本内的 `.gvt`；
+   - `WORKSPACE` 恒为**工作区**（`$PWD`）：模块 `dir` 解析到真实源码，
+     `.gvt` 由盖在上面的副本提供（停用清单照旧生效）；去掉多余的 `CONTEXT`；
+   - dry-run 打印同步改口径。
+
+4. 顺手补两处「看不见」：
+
+   - **假绿兜底**：`run_module` 抓到 `未找到任何源文件，跳过检查` 即判红 ——
+     gvt 这种情况下退出码是 0，门禁却一项没查；宁可红，也不给绿。
+   - `_dump_gvtlog` 补前端模块明细（`.gvtLog/frontend-management/*.log`），
+     此前只有后端线的失败明细可读。
+
+5. 挂载一改对，后端线立刻把两条**真 bug** 暴露出来（此前被假绿盖住，
+   这是本 PR 的 CI 真正卡住的地方，故一并修）：
+
+   - `go.mod` 里 `d49f557f` 加的 `#` 注释行**不是合法的 modfile 语法**
+     （注释是 `//`）—— Go 一读就 `errors parsing go.mod: go.mod:3: unknown
+     directive: #`，把依赖包解析的 **7 项**（go_build / go_mod_tidy / go_vet /
+     go_test / staticcheck / golangci_lint / gosec）一起带红。改成 `//`，
+     注释内容一字未动。
+   - 修掉解析错误后只剩 `go_mod_tidy`：提交里的 go.mod 与 `go mod tidy` 的
+     产物不一致（一批**直接被 import** 的依赖仍挂在 `// indirect` 段）。
+     在 go1.27.1（与检查镜像内置同版）下跑 `go mod tidy` 提交其产物 ——
+     **依赖版本一个没动**（module@version 逐条比对相同）、go.sum 无变化、
+     二次 tidy 幂等（正是该检查项的判据）。
+
+6. 本地核对：`bash -n` / `dash -n`；`check-posix-sh.sh`（27 个 YAML script 块）、
+   `check-dev-multistage.sh`（含 C.2.1.2：go 指令仍与镜像内置 go1.27.1 一致）、
+   `check-mirror-coverage.sh` / `check-gvt-pipelines-split.sh` /
+   `check-dockerfile-from-args.sh` / `check-yaml-script-posix.sh` / `sh-selftest.sh`
+   全绿；前端四项同口径复验（prettier --check . / oxlint / tsc --noEmit /
+   vite build）全过；`go build ./...` / `go vet ./...` 通过；dry-run 打印与真实挂载一致。
+
+7. CI 实测（构建 cnb-225-1k4fvvnri）：后端 `检测到 1059 个文件变更` +
+   `✓ 全部检查通过！`（3m04s），前端 `检测到 516 个文件变更` +
+   `✓ 全部检查通过！`（43.5s）—— 两条流水线都是**真跑完的真绿**，不是空跑的假绿。
+
+### 2026-10-09（构建门禁——修掉并发流水线抢同一份配置副本，以及判红时丢失的明细）
+
+上一轮（`afab4b8`）把后端线的 `tar: ./docker：无法 mkdir` 判成「root 残留没清干净」，
+改用 `cp -R` 并加清残留。这个修法**没找到根因**，等于给症状换了个写法。
+
+1. **后端线的 `tar` 报错，根因是两条并发流水线在 `/tmp` 里抢同一份配置副本**：
+
+   - 前后端各是一条流水线，却同落组织构建机 —— 也就是**同一个 `/tmp`**；
+   - 配置副本目录原先写死成 `${TMPDIR}/gvt-check-cache/check-cfg`，
+     两条流水线于是共用它：前端 `rm -rf check-cfg/.gvt` 重建的同时，
+     后端正在往 `.gvt` 里解包 —— 目录被对面删掉的一瞬间，
+     解包侧只剩一屏 `tar: ./docker：无法 mkdir: 没有那个文件或目录`；
+   - 现场对得上：后端线只撑了 **2.5s**，日志里除 tar 报错什么都没有 ——
+     不像配置错，像**有人在同时动它**；
+   - 修法是把工作目录**按检出隔离**：`.../gvt-check-cache/<检出路径哈希前 8 位>`
+     （平台给每条流水线各自准备检出，路径本就唯一）。竞态从根上消失，
+     不是加锁绕开；同一条流水线重跑仍是同一个目录，日志路径可预期；
+     仍可用 `GVT_CHECK_CACHE_DIR` 覆盖（本地排障）。
+   - ⚠️ 「清上一轮残留」只是同目录重跑时的卫生动作，**不承担防并发** ——
+     这段在脚本注释里写清楚了，免得下一个读它的人以为加了 `rm -rf` 就够，
+     反把指纹那一段当成多余。
+
+2. **判红时「哪个检查项没过」必须看得见**：前端线判红，CI 日志里只有
+   「失败模块: frontend/management」，一个字明细都没有 —— 因为
+   `gvt` 把 `.gvtLog/` 写在 **WORKSPACE** 下，而回放只读了其中一个根（读了个空）。
+   现在**两个根都查**（工作区那份为主：合并后 WORKSPACE 恒为工作区，
+   日志落在 `$ROOT_DIR/.gvtLog`；副本那份作兜底，兼容早先「WORKSPACE 指到副本」
+   的形态），并先回放**项级摘要** `gvt-hook.log`（判红时最该先看的一行），
+   再回放 gosec / nilaway / golangci-lint / govulncheck 的工具明细，
+   以及各模块目录下的文本报告；
+   一条都没命中时**明说**查过哪两处，不再静默返回。
+
 ### 2026-10-09（构建门禁——先关掉 govulncheck，但关成一个**能开回来**的开关）
 
 1. 用户拍板：**先关闭 govulncheck 检查**。上一轮把判据写清之后，这项红已经能
@@ -102,6 +387,34 @@
 
 6. 测试：渠道镜像嵌套引用展开（含切换镜像源后跟随）、循环引用不死循环；
    `go test ./internal/service/store/` 通过，前端 typecheck / oxlint / prettier 全绿。
+
+### 2026-10-09（自定义网络——容器创建与商店描述都能钉住地址）
+
+1. 需求（ISSUE #92）：应用要能开自定义网络，开完之后在描述里设网络信息、
+   并给容器定一个固定 IP。落到面板就是两处：**手动创建容器**时能选网络填地址，
+   **应用商店**的 `app.toml` 能用声明描述网络与固定地址。
+
+2. 容器创建这条路（`internal/service/docker`）：入参补 `static_ip`，地址写进
+   `EndpointsConfig[网络].IPAMConfig.IPv4Address`（对齐 `docker run --ip`）。
+   固定 IP 的三个前提在**任务外**先拦一道，不等「创建容器失败」才暴露：
+   网络必须存在、驱动必须支持（仅 bridge / overlay）、地址必须在网络声明的
+   IPAM 子网内且未被占用。判定逻辑拆成纯函数（`staticIPv4InSubnets` /
+   `staticIPv4InUse` / `hasNetworkSubnet`），单测覆盖；网络列表顺带返回子网，
+   前端选单直接标出可用网段。
+
+3. 商店这条路（`internal/service/store`）：`app.toml` 新增 `[[networks]]`
+   声明（name / driver / subnet / gateway / external / service / static_ip），
+   安装时注入编排顶层 `networks:`，并把固定 IP 写进对应服务的
+   `networks.<名>.ipv4_address`（服务原本用短语法列网络时整表升级为长语法，
+   原有别名保留）。**模板优先**：编排里已声明同名网络时描述声明被忽略并告警。
+   解析阶段就校验「固定 IP 缺 service / 缺 subnet / 不在子网内 / 网关越界」，
+   不把错误留到安装时才炸——那时代价是半个装起来的应用。
+
+4. 两条路走同一套判定口径（网络存在、驱动白名单、地址归属），前端做轻校验把
+   错误提前（非法 IPv4 / 越界 / 驱动不支持 / 未选网络），服务端仍会复核。
+
+5. 文档：商店规范新增 2.8「自定义网络」（原 2.8~2.10 顺延为 2.9~2.11，
+   `contributing.md` 的锚点同步）；README 的容器管理一节补一条。
 
 ### 2026-10-09（构建门禁——「`go 指令 == 镜像内置的补丁版」成为一个会自己开口的判据）
 
