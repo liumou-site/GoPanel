@@ -102,7 +102,9 @@ func TestBuildNetworkCreateOptionsIPv6Validation(t *testing.T) {
 		{name: `IPv6 子网填成 IPv4`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `10.0.0.0/8`}},
 		{name: `IPv6 网关族不符`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `fd00::/64`, IPv6Gateway: `10.0.0.1`}},
 		{name: `IPv6 网关不在子网内`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `fd00::/64`, IPv6Gateway: `fd01::1`}},
-		{name: `IPv4 子网非法 CIDR`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0`}},
+		{name: `IPv4 子网不是地址`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0`}},
+		{name: `IPv4 子网段值越界`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `300.1.1.1`}},
+		{name: `IPv4 子网位宽越界`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0/33`}},
 		{name: `IPv4 网关族不符`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0/16`, IPv4Gateway: `fd00::1`}},
 		{name: `IPv4 网关不在子网内`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0/16`, IPv4Gateway: `172.31.0.1`}},
 	}
@@ -148,6 +150,27 @@ func TestBuildNetworkCreateOptionsSubnetDefaultBits(t *testing.T) {
 	}
 	if got := opts.IPAM.Config[1].Subnet.String(); got != `fd00:abcd::/64` {
 		t.Fatalf("IPv6 未补 /64: %s", got)
+	}
+}
+
+func TestBuildNetworkCreateOptionsSubnetDefaultBitsFamilyMismatch(t *testing.T) {
+	// 省略位宽时按传入的协议族补全，IPv6 栏填 IPv4 地址要拦下（不能因 /64 配不上
+	// IPv4 就退化成「子网不合法」——那会与「子网地址族不匹配」这条真正的理由混淆）
+	cases := []struct {
+		name string
+		in   *NetworkCreateInput
+	}{
+		{name: `IPv6 栏填 IPv4 且省略位宽`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `10.0.0.0`}},
+		{name: `IPv6 栏填带位宽的 IPv4`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `10.0.0.0/8`}},
+		{name: `IPv4 栏填省略位宽的 IPv6`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `fd00::`}},
+		{name: `IPv4 栏填带位宽的 IPv6`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `fd00::/64`}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := buildNetworkCreateOptions(tc.in); err == nil {
+				t.Fatalf("期望校验失败，实际通过")
+			}
+		})
 	}
 }
 
