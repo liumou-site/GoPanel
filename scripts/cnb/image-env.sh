@@ -74,8 +74,8 @@ fi
 # 本仓库不再自己拼 env（见 scripts/cnb/gvt-hook-check.sh 头部）。
 # tag 仍**钉版本**（不是 `latest`）：`latest` 会在远端发新镜像时**不改代码就改结论**
 # （同一提交上次绿、这次红）。与 .cnb/env.yml 同源，要升就两处一起改。
-: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:1.3.0}"
-: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:1.3.0}"
+: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:1.3.2}"
+: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:1.3.2}"
 
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
