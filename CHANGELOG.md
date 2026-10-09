@@ -110,7 +110,6 @@ master 这一轮（PR #99）把整套副本机制**删掉**了 —— 结论比�
    `check-mirror-coverage` / `check-dockerfile-from-args` / `check-yaml-script-posix` /
    `sh-selftest` 全绿；`bash -n` / `sh -n` 通过；假引擎端到端跑 `run_module`，
    实参里只剩 `-v $PWD:$PWD -w $PWD` 与 `-v <empty-go>:/go`。
-
 ### 2026-10-09（PR #95 门禁判红：两个文件越过 250 行告警线，按职责拆文件）
 
 1. 现象（PR #95）：后端规范检查判红，失败项 `line_count`——
