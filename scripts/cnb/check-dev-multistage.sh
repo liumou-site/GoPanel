@@ -1047,6 +1047,62 @@ else
 	bad "go.mod 的 Go 指令是 go${_go_directive}，而检查镜像内置 go${_tc_patch} —— 两者不等时 govulncheck 必然说事：声明高于镜像 = 标准库漏洞全算可达且本仓库改不动，声明低于镜像 = 放着镜像里已有的修复不要。对齐动作二选一：把 go 指令写回 go${_tc_patch}（对上检查环境），或让 gvt 侧发一个内置 go${_go_directive} 的检查镜像后升镜像 tag（**不要**只改 go 指令就提交）"
 fi
 
+# ---- C.2.1.3 关掉的检查项必须有唯一开关，且配置只写一处（2026-10-09）----
+#  上一节（C.2.1.2）把「go 指令 == 镜像内置补丁版」钉住之后，govulncheck 的标准库
+#  漏洞仍然在：那是**镜像的账**（Fixed in 1.27.2，镜像给不出那一版工具链）。
+#  2026-10-09 用户拍板：**先关掉这项检查**。本节的职责是让「关掉」这件事
+#  可读、可逆、且**不产生假绿** —— 一个「关闭」动作最容易演变成三种事故：
+#    ① 直接改 .gvt/hook/backend/backend.toml 的 enabled = false：
+#       配置是「检查项口径」的唯一事实源，写 false 之后没人分得清
+#       「这一项本来就是通过的」还是「被关掉了」——下一个读它的人拿到错的行动依据；
+#    ② 只在流水线里 sed 一把（就地改工作区）：容器以 root 写入会留下清不掉的
+#       root 属主文件，且中途失败时工作区停在「配置被改过」的状态；
+#    ③ 关了但没人记得为什么、开回来的条件是什么：这正是 ISSUE #205 被反复
+#       重新排查的形态（缺的不是说明，是一个会自己开口的事实源）。
+#  所以判据有三条，都是「两处口径必须互相对得上」：
+#  ① 开关只在一处：.cnb/env.yml 的 .images-cn.build 定义 GVT_SKIP_CHECKS，
+#     dev / pr 两个环境**引用**它（!reference），不自己写值 —— 写两份必然漂移；
+#  ② 开关逐字等于脚本里的停用清单（scripts/cnb/gvt-hook-check.sh 的
+#     GVT_SKIP_CHECKS_EXPECTED）：这个开关动的是「检查强度」，口径写散了
+#     就等于没人知道「当前到底关了哪些项」；
+#  ③ 配置与开关方向相反：被关掉的项在 .gvt 配置里必须仍是 `enabled = true`
+#     （配置是口径、开关是运行期动作），且该模块的 toml 里必须留着「已关闭 /
+#     怎么开回来」的注释 —— 否则下一个人只会看到一行 true 和一个空开关。
+#  ⚠️ 这一节不判断「该不该关」（那是人的决定），只判断「关得是否可读、可逆」。
+_skip_src="$(grep -E '^[[:space:]]*GVT_SKIP_CHECKS:' "$ENV_YML" | sed -n 's/^[^:]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+_skip_ref="$(grep -cE '^[[:space:]]*GVT_SKIP_CHECKS:[[:space:]]*!reference \[\.images-cn, build, GVT_SKIP_CHECKS\]' "$ENV_YML" || true)"
+_skip_expect="$(sed -n 's/^GVT_SKIP_CHECKS_EXPECTED="\([^"]*\)".*/\1/p' scripts/cnb/gvt-hook-check.sh | head -1)"
+if [ -z "$_skip_src" ]; then
+	bad "$ENV_YML 里没有 GVT_SKIP_CHECKS 的取值（.images-cn.build）—— 「当前关了哪些检查项」没有事实源"
+elif [ "$_skip_ref" -lt 2 ]; then
+	bad "$ENV_YML 里 GVT_SKIP_CHECKS 只被 !reference 引用 $_skip_ref 处（应 ≥2 = dev + pr）—— 有环境在自己写值，两处口径迟早漂移"
+elif [ "$_skip_src" != "$_skip_expect" ]; then
+	bad "$ENV_YML 的 GVT_SKIP_CHECKS=\"$_skip_src\" 与 gvt-hook-check.sh 的停用清单=\"$_skip_expect\" 不一致 —— 这个开关动的是「检查强度」，不同步等于「关了什么」没有唯一事实源"
+else
+	# ③ 被关掉的项：配置必须仍写 true（口径），且本模块 toml 留了「怎么开回来」的注释
+	_skip_toml_bad=""
+	for _k in $(printf '%s' "$_skip_src" | tr ',' ' '); do
+		[ -n "$_k" ] || continue
+		_en="$(awk -v k="[$_k]" '
+			index($0, k) == 1 { f = 1; next }
+			f && /^\[/ { f = 0 }
+			f && /^[[:space:]]*enabled[[:space:]]*=/ { gsub(/[[:space:]]/, ""); print; exit }
+		' .gvt/hook/backend/backend.toml)"
+		case "$_en" in
+		"enabled=true") : ;;
+		"") _skip_toml_bad="$_skip_toml_bad $_k(缺 [$_k] 段或 enabled 行)" ;;
+		*) _skip_toml_bad="$_skip_toml_bad $_k($_en)" ;;
+		esac
+	done
+	if [ -n "$_skip_toml_bad" ]; then
+		bad ".gvt/hook/backend/backend.toml 里被关掉的项不是 enabled = true：$_skip_toml_bad —— 配置是「检查项口径」的唯一事实源，写 false 之后没人分得清「本来通过」与「被关掉」（关闭动作属于 .cnb/env.yml 的 GVT_SKIP_CHECKS）"
+	elif grep -q 'GVT_SKIP_CHECKS' .gvt/hook/backend/backend.toml; then
+		ok "被关掉的检查项：开关值 \"$_skip_src\"（单点来源 + dev/pr 引用）、配置仍写 enabled = true、toml 里留了关闭原因与开回来的条件"
+	else
+		bad ".gvt/hook/backend/backend.toml 里没有一句提到 GVT_SKIP_CHECKS —— 被关掉的项没有「为什么关 / 怎么开回来」，下一个读到 enabled = true 的人只会以为它本来就通过（ISSUE #205 的返工起点）"
+	fi
+fi
+
 # ---- C.2.2 PR 拦截线门禁（2026-10-08，ISSUE #75）----
 #  诉求（用户原话）：「目前 gvt 钩子仅在 push 拦截，还需要在 PR 增加拦截」。
 #  PR 线在 2026-09-22（ISSUE #195）被整条停用，代价是「问题只能在合并后才被
