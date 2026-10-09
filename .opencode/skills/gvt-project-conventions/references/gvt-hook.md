@@ -74,6 +74,17 @@ gvt hook -q                       # 安静模式（仅写日志，不输出到�
 > ⚠️ golangci-lint 必须是 **v2**：`.golangci.yml` 用的是 v2 格式（`version: "2"` +
 > `linters.settings`），v1 载入会以「不支持的配置版本」判红。
 
+> ⚠️ **`govulncheck` 判标准库漏洞时，要动的是镜像、不是 `go.mod`。**
+> 它的判据是「`go.mod` 的 `go` 指令声明的补丁版 vs 每个漏洞的 `Fixed in`」——
+> 把 `go` 指令往上提**不是修漏洞**，而是把「镜像里还没有的那一版工具链」声明成
+> 基线：声明越高，可达的标准库漏洞越多，且一条都修不掉（还会连累
+> staticcheck / gosec / golangci-lint：它们读不了更高版本写出的 export data）。
+> 本仓库的判据是 `go 指令 == 检查镜像内置的补丁版`，由
+> `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 节直接判红；
+> 两个数分别写在 `.cnb/env.yml` 的 `GO_TOOLCHAIN_PATCH`（镜像事实源）与 `go.mod`。
+> 镜像归 https://cnb.cool/liumou_site/gvt 出，发新补丁版的镜像后升 tag 即可
+> （详见 `docs/smoke-checklist.md` 的 govulncheck 条目）。
+
 ### 前端 (Vue)
 
 | 检查项 | 说明 | 工具 |

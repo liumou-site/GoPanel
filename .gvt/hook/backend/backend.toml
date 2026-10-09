@@ -205,8 +205,16 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 #
 #   因此这里真正置为 false，与 05a90537 / a85547f4 的本意一致；
 #   存量按包逐个补守卫后改回 true，PR 线与 push 线同步恢复拦截。
-#   ⚠️ 改回 true 之前请先确认 nilaway 全量是干净的，否则等于把存量再次挂到
-#      每个 PR 头上（scripts/cnb/check-dev-multistage.sh 对此有断言）。
+#   4. 2026-10-09（PR #89）本段又重写了一次：原来说「存量 60+ 处、
+#      与开 PR 的人无关」，这句话本身没错，但**判断离了现场** ——
+#      PR #79 那次判红的实际原因不是存量数量，而是检查镜像里根本没装
+#      nilaway（`go install go.uber.org/nilaway/cmd/nilaway@latest` 走
+#      go1.27 模块路径，镜像里装不上），工具缺失按「失败」处理就成了
+#      「nilaway 判红」。所以「打开它」的前提是**镜像先带上工具**，
+#      与存量清不清是两件事，别把它们混成一句话。
+#   ⚠️ 改回 true 之前请先确认两件事：①检查镜像里真的能跑 nilaway；
+#      ②nilaway 全量是干净的。否则等于把存量再次挂到每个 PR 头上
+#      （scripts/cnb/check-dev-multistage.sh 对「显式开关 + 写明来历」有断言）。
 # 是否启用 / Enabled
 enabled = false
 

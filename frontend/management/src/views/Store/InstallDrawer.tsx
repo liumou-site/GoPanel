@@ -38,6 +38,7 @@ export default function InstallDrawer({
     setEditing,
     warnings,
     mounts,
+    syncs,
     mountRows,
     setMountRows,
     portRows,
@@ -174,6 +175,7 @@ export default function InstallDrawer({
               value={compose}
               editing={editing}
               mounts={mounts}
+              syncs={syncs}
               warnings={warnings}
               databases={planDatabases}
               envFile={envFile}

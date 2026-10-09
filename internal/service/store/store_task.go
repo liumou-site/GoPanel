@@ -34,6 +34,8 @@ type storeTaskContext struct {
 	dbRes []*storeDatabaseResolve
 	// mountLogs 挂载目录准备阶段的输出
 	mountLogs string
+	// syncLogs 配置初始化阶段的输出
+	syncLogs string
 }
 
 // ApplyStoreTask 创建安装任务并立即返回任务 ID（后台 goroutine 执行安装）。
@@ -47,6 +49,7 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},
 		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
 		{Name: `关联数据库`, Fn: s.taskStepDatabase(tc)},
+		{Name: `初始化配置文件`, Fn: s.taskStepInitFiles(tc)},
 		{Name: `启动容器`, Fn: s.taskStepStart(tc)},
 		{Name: `创建后端节点与上游`, Fn: s.taskStepUpstream(tc)},
 		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
@@ -155,6 +158,61 @@ func (s *StoreService) taskStepDatabase(tc *storeTaskContext) tasksvc.StepFunc {
 	}
 }
 
+// taskStepInitFiles 配置初始化：按 [volumes.sync] 声明先创建容器（不启动），
+// 再用 docker compose cp 把容器内的默认配置复制到宿主机缺失的路径。
+// 用户已有的文件不动；失败按声明的 require 决定中断或仅告警。
+func (s *StoreService) taskStepInitFiles(tc *storeTaskContext) tasksvc.StepFunc {
+	return func(ctx context.Context, r *tasksvc.Runner) error {
+		ops := tc.plan.Syncs
+		if len(ops) == 0 || tc.plan.Compose == `` {
+			r.Logf(`无需初始化配置文件（未声明同步或宿主机已有配置），跳过`)
+			return nil
+		}
+		created, err := s.ensureStoreContainerCreated(tc.plan)
+		if err != nil {
+			return err
+		}
+		if created {
+			r.Logf(`容器已创建但未启动（配置初始化需要容器存在），同步后由启动步骤拉起`)
+		} else {
+			r.Logf(`容器已存在，跳过创建`)
+		}
+		logs, warnings, err := applyStoreSyncs(workDirOfPlan(tc.plan), ops)
+		tc.syncLogs = formatStoreSyncLogs(splitStoreLogLines(logs), warnings)
+		for _, line := range splitStoreLogLines(tc.syncLogs) {
+			r.Logf(`%s`, line)
+		}
+		return err
+	}
+}
+
+// ensureStoreContainerCreated 确保容器已创建但未启动（docker compose create）。
+// 已有容器（重装 / 升级）时不再 create：配置初始化是「补缺失」，重建容器徒增
+// 启动与镜像等待时间，且 cp 对已存在的容器同样可用。
+// 返回本次是否真的执行了创建。
+func (s *StoreService) ensureStoreContainerCreated(plan *StoreInstallPlan) (bool, error) {
+	workDir := workDirOfPlan(plan)
+	running := storeComposeServiceRunning(workDir)
+	if running {
+		return false, nil
+	}
+	out, err := runStoreCompose(storeComposeTimeout, workDir, `create`)
+	if err != nil {
+		return false, composeErrWithOutput(fmt.Errorf(`创建容器失败（配置初始化需要容器存在）: %w`, err), out)
+	}
+	return true, nil
+}
+
+// storeComposeServiceRunning 应用是否已有容器存在（运行中或已停止）。
+// 查询失败按「存在」处理：宁可跳过 create（cp 仍会执行）也不要重复创建容器。
+func storeComposeServiceRunning(workDir string) bool {
+	out, err := runStoreCompose(storeComposeTimeout, workDir, `ps`, `-a`, `-q`)
+	if err != nil {
+		return true
+	}
+	return strings.TrimSpace(out) != ``
+}
+
 // taskStepStart docker compose up -d 启动容器（未勾选自动启动或无编排时跳过）
 func (s *StoreService) taskStepStart(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
@@ -201,7 +259,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			Example:   tc.plan.ExampleFile,
 			Vars:      formatStoreVars(storeVariablesOf(tc.plan.Vars)),
 			Executed:  tc.req.AutoStart && tc.plan.Compose != ``,
-			Logs:      tc.mountLogs,
+			Logs:      joinStoreLogs(tc.mountLogs, tc.syncLogs),
 			AppliedAt: util.ToUint(time.Now().Unix()),
 		}
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {

@@ -68,6 +68,10 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	// 挂载目录权限：声明了属主 / 属组的挂载由面板在安装前创建目录（mkdir -p）并调整属主
 	mounts, skippedMounts := planStoreMounts(effectiveMounts, workDir)
 	warnings = append(warnings, skippedMounts...)
+	// 配置初始化：声明了 [volumes.sync] 且宿主机缺失内容的挂载，安装时从容器补齐
+	// （容器创建后 docker compose cp，见 store_sync.go）。宿主机已有内容不覆盖。
+	syncs, syncNotes := planStoreSyncs(effectiveMounts, workDir, storeMountOverrides(req.Mounts))
+	warnings = append(warnings, syncNotes...)
 	envPath := filepath.Join(workDir, envfile.FileName)
 	// 统一规范：.env 为明文合并落盘，手工添加的键与注释一律保留
 	existing, err := envfile.Read(envPath)
@@ -104,6 +108,7 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		Vars:        vars,
 		Warnings:    warnings,
 		Mounts:      mounts,
+		Syncs:       syncs,
 		Edited:      strings.TrimSpace(req.ComposeOverride) != ``,
 		EnvContent:  envContent,
 		ExampleFile: filepath.Join(workDir, envfile.ExampleFileName),

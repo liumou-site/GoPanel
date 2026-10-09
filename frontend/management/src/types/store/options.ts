@@ -61,6 +61,10 @@ export interface StoreMount {
   uid: string;
   /** 宿主机目录属组：数字 gid 或英文组名（空 = 缺省取 uid） */
   gid: string;
+  /** 配置初始化：宿主机路径不存在时从容器内该路径补齐（空 = 不同步） */
+  sync_from: string;
+  /** 配置初始化失败是否中断安装（缺省 false：仅告警） */
+  sync_required: boolean;
 }
 
 export interface StorePort {

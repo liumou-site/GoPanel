@@ -16,21 +16,6 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// newTestService 构造以临时目录为 resolveRoot 的 Service，
-// 并写入 etc/passwd 使 targetUser("root") 解析到临时目录内的 /root。
-func newTestService(t *testing.T) *Service {
-	t.Helper()
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "etc"), 0o755); err != nil {
-		t.Fatalf("创建临时 etc 失败: %v", err)
-	}
-	passwd := "root:x:0:0:root:/root:/bin/bash\n"
-	if err := os.WriteFile(filepath.Join(root, "etc", "passwd"), []byte(passwd), 0o644); err != nil {
-		t.Fatalf("写入临时 passwd 失败: %v", err)
-	}
-	return &Service{resolveRoot: root, Timeout: defaultTimeout}
-}
-
 func TestValidPrivateKeyName(t *testing.T) {
 	valid := []string{`id_ed25519`, `id_rsa`, `my-key_1`, `a.b`, `PanelKey`}
 	for _, name := range valid {

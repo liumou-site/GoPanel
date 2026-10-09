@@ -109,11 +109,24 @@ type optionChoiceRaw struct {
 // 面板所在宿主机解析为数字 ID。名称只允许英文字母、数字、下划线与中划线，
 // 禁止其他特殊符号，避免安全问题。
 type mountRaw struct {
-	Host      string `toml:"host"`      // 宿主机路径
-	Container string `toml:"container"` // 容器内路径
-	ReadOnly  bool   `toml:"read_only"` // 是否只读
-	UID       any    `toml:"uid"`       // 目标属主：数字 uid 或英文用户名（空=不调整属主）
-	GID       any    `toml:"gid"`       // 目标属组：数字 gid 或英文组名（空=缺省取 uid）
+	Host      string   `toml:"host"`      // 宿主机路径
+	Container string   `toml:"container"` // 容器内路径
+	ReadOnly  bool     `toml:"read_only"` // 是否只读
+	UID       any      `toml:"uid"`       // 目标属主：数字 uid 或英文用户名（空=不调整属主）
+	GID       any      `toml:"gid"`       // 目标属组：数字 gid 或英文组名（空=缺省取 uid）
+	Sync      *syncRaw `toml:"sync"`      // 配置初始化：宿主机路径不存在时从容器补齐（空=不同步）
+}
+
+// syncRaw 配置初始化声明原始结构（`[volumes.sync]` 子表）：
+// 应用镜像自带一份可用的默认配置，安装时宿主机路径若不存在（首次安装 /
+// 用户挂载了空目录），面板从容器内指定路径取出这一份落到宿主机，
+// 避免「必须先手工创建配置文件容器才能启动」。
+// 已存在的宿主机文件一律不覆盖——用户改过的配置是用户资产。
+type syncRaw struct {
+	From     string `toml:"from"`     // 容器内源路径（文件或目录，必填）
+	Skip     bool   `toml:"skip"`     // 是否跳过同步（应用作者显式关闭）
+	Optional bool   `toml:"optional"` // 同步失败是否降级为告警（缺省 true：失败仅告警不中断安装）
+	Require  bool   `toml:"require"`  // 同步失败是否中断安装（与 optional 互斥，显式声明时优先）
 }
 
 // portRaw 端口原始结构

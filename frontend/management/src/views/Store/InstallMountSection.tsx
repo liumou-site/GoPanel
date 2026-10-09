@@ -43,7 +43,8 @@ export default function InstallMountSection({
       >
         宿主机路径默认取应用声明，可修改；容器内路径由应用声明（只读）。可新增
         额外挂载并设置属主 / 属组（数字 ID 或英文名称，不含特殊符号）与只读；
-        面板会创建宿主机目录（mkdir -p）并按 uid:gid 调整属主，无需提前创建。
+        面板会创建宿主机目录（mkdir -p）并按 uid:gid 调整属主；应用声明了配置
+        初始化的挂载，宿主机缺失时会自动从容器复制默认配置，无需提前创建文件。
       </Typography.Text>
       {rows.length === 0 ? (
         <Typography.Text

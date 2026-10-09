@@ -191,8 +191,8 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 fi
 
 # 兜底地址与 .cnb/env.yml / scripts/cnb/image-env.sh 同源（腾讯云 CCR，ISSUE #83）。
-BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/backend:latest}}"
-FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/frontend:latest}}"
+BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/backend:1.2.4}}"
+FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/frontend:1.2.4}}"
 
 # 模块标识 + 各自 toml（标识必须与检出目录名无关，见头部说明）
 BACKEND_ID="backend"

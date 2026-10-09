@@ -1,6 +1,6 @@
 module cnb.cool/liumou.site/GoPanel
 
-go 1.26.3
+go 1.27.1
 
 exclude github.com/gomodule/redigo v2.0.0+incompatible
 
@@ -287,7 +287,7 @@ require (
 	golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/mod v0.41.0 // indirect
-	golang.org/x/net v0.59.0 // indirect
+	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect

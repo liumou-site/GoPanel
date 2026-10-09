@@ -139,6 +139,16 @@ container = "/app/data"
 uid       = 10001
 gid       = 10001
 
+# 配置类挂载（nginx / caddy / prometheus 等）建议再声明 [volumes.sync]：
+# 宿主机路径不存在时，安装时由面板从容器里取出默认配置写进去，
+# 用户不必先手工创建文件；宿主机已有文件不覆盖。
+[[volumes]]
+host      = "./conf.d"
+container = "/etc/nginx/conf.d"
+
+[volumes.sync]
+from = "/etc/nginx/conf.d"   # 容器内源路径（文件或目录，绝对路径）
+
 [[ports]]
 host      = "8080"
 container = "8080"
@@ -165,6 +175,14 @@ file  = "apps/example.toml"
 - **容器名**：统一用 `${STORE_APP_IDENT}`，避免与应用标识脱节。
 - **持久化**：统一用绑定挂载 `./data:/<容器内目录>`，
   面板卸载只 `down` 不删数据（不勾选「删除数据卷」时），重装即可还原。
+- **配置初始化**：应用自带一份可用的默认配置（`/etc/nginx/conf.d`、`Caddyfile`、
+  规则文件等）时，在对应 `[[volumes]]` 声明 `[volumes.sync]`（`from` = 容器内源路径）。
+  安装时面板按「`docker compose create`（不启动）→ `docker compose cp` → `up -d`」
+  把默认配置落到宿主机缺失的路径，用户不必预先创建文件；宿主机已有内容一律不覆盖。
+  目录与单文件都支持：`from` 在容器路径之下时只取该文件（如挂载
+  `/etc/nginx/conf.d`、`from = "/etc/nginx/conf.d/default.conf"`）。
+  失败缺省只告警（容器按现有配置启动），配置是启动硬前提时再声明 `require = true`。
+  详见 [规范 · 配置初始化](spec.md#配置初始化-volumessync可选)。
 - **挂载属主**：镜像里写了 `USER <uid>`（非 root）时，必须在对应 `[[volumes]]` 声明
 `uid`（必要时再声明 `gid`），否则面板创建的宿主机目录容器进程写不进去；`uid` / `gid`
 既支持数字 ID 也支持英文名称（须在本机存在，且名称不含特殊符号）；官方数据库镜像

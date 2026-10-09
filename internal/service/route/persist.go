@@ -122,7 +122,9 @@ func readRouteFile(path string) ([]string, error) {
 	if !fileExists(dir) {
 		return nil, fmt.Errorf(`系统配置目录 %s 不存在，当前环境可能未使用 systemd-networkd，持久化未生效`, dir)
 	}
-	data, err := os.ReadFile(path)
+	// 路径由 routeFilePath 从内部常量（networkdDir + 归一化地址族）拼出，
+	// 不含外部输入，无遍历面（G304 例外）。
+	data, err := os.ReadFile(path) // #nosec G304 -- 路径由内部常量派生，无外部输入
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []string{routeHeader}, nil
@@ -136,14 +138,18 @@ func readRouteFile(path string) ([]string, error) {
 	return strings.Split(raw, "\n"), nil
 }
 
-// writeRouteFile 原子写回（临时文件 + rename，权限 0644）。
+// writeRouteFile 原子写回（临时文件 + rename）。
+//
+// 权限 0600 而非 0644：网络配置文件不该给同机其他用户可读的机会
+// （panel 自身以 root 运行，读取不受影响）。gosec G306 要求写入权限
+// 不高于 0600，这里就按 0600 落盘。
 func writeRouteFile(path string, lines []string) error {
 	content := strings.Join(lines, "\n")
 	if content != `` {
 		content += "\n"
 	}
 	tmp := path + `.gopanel.tmp`
-	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(tmp, []byte(content), 0o600); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {

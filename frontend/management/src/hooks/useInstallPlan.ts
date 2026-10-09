@@ -9,6 +9,7 @@ import type {
   StoreAppItem,
   StorePlanDatabase,
   StorePlanMount,
+  StorePlanSync,
 } from "@/types/store/response";
 import type {
   StoreApplyDatabaseInput,
@@ -34,6 +35,8 @@ export function useInstallPlan(
   const [warnings, setWarnings] = useState<string[]>([]);
   /** 安装前会调整属主的挂载目录（plan 返回） */
   const [mounts, setMounts] = useState<StorePlanMount[]>([]);
+  /** 安装时会从容器补齐的宿主机路径（配置初始化，plan 返回） */
+  const [syncs, setSyncs] = useState<StorePlanSync[]>([]);
   /** 统一规范下将落盘的明文变量文件（.env）路径与内容 */
   const [envFile, setEnvFile] = useState("");
   const [envExample, setEnvExample] = useState("");
@@ -70,6 +73,7 @@ export function useInstallPlan(
       setCompose(text);
       setWarnings(result.warnings || []);
       setMounts(result.mounts || []);
+      setSyncs(result.syncs || []);
       setPlanDatabases(result.databases ?? []);
       setEnvFile(result.env_file || "");
       setEnvExample(result.example_file || "");
@@ -94,6 +98,7 @@ export function useInstallPlan(
     setEditing(false);
     setWarnings([]);
     setMounts([]);
+    setSyncs([]);
     setEnvFile("");
     setEnvExample("");
     setEnvContent("");
@@ -110,6 +115,8 @@ export function useInstallPlan(
     setWarnings,
     mounts,
     setMounts,
+    syncs,
+    setSyncs,
     envFile,
     setEnvFile,
     envExample,
