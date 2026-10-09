@@ -129,13 +129,36 @@ func CheckStoreChannel(spec *StoreAppSpec, name string) error {
 }
 
 // ApplyStoreChannelVars 注入渠道内置变量并返回选中的渠道。
-// CHANNEL_IMAGE 会先用当前变量渲染，故渠道镜像可写成 ${APP_VERSION} 这类引用。
+// CHANNEL_IMAGE 会先用当前变量渲染，故渠道镜像可写成 ${DBX_IMAGE}、${TAG} 这类引用。
+//
+// 渲染**反复进行直到结果不再变化**（上限 storeChannelRenderRounds 轮）：
+// 被引用的变量值本身可能还含 ${} 占位（如 DBX_IMAGE 选的是加速源、
+// 又由另一个变量拼出 `reg/owner/name:${TAG}`），只展开一层会把
+// `${TAG}` 当字面量写进 .env —— compose 对 .env 的值不做二次插值，
+// 容器最终会拿带占位符的镜像名去拉取。多轮展开保证 CHANNEL_IMAGE
+// 落盘时是一条可直接使用的镜像地址。
 func ApplyStoreChannelVars(spec *StoreAppSpec, name string, vars map[string]string) StoreChannel {
 	channel := ResolveStoreChannel(spec, name)
 	vars[storeVarChannel] = channel.Name
 	vars[storeVarChannelLabel] = channel.Label
-	vars[storeVarChannelImage] = RenderStoreTemplate(channel.Image, vars)
+	vars[storeVarChannelImage] = renderStoreChannelImage(channel.Image, vars)
 	return channel
+}
+
+// storeChannelRenderRounds 渠道镜像的最大展开轮数（纯防御：变量间循环引用时停下）。
+const storeChannelRenderRounds = 8
+
+// renderStoreChannelImage 反复渲染渠道镜像模板直到结果稳定。
+func renderStoreChannelImage(template string, vars map[string]string) string {
+	rendered := template
+	for i := 0; i < storeChannelRenderRounds; i++ {
+		next := RenderStoreTemplate(rendered, vars)
+		if next == rendered {
+			break
+		}
+		rendered = next
+	}
+	return rendered
 }
 
 // storeArchAliases CPU 架构别名归一化（取值与 Go 运行时 GOARCH 对齐）

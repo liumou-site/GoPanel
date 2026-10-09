@@ -237,6 +237,32 @@ services:
 - `name` 只接受 `stable` / `beta` / `dev`，其他取值会被忽略；
 - 未标记 `default` 时取第一个渠道为缺省；
 - `image` 会先用安装参数渲染，因此可以写成 `${MYSQL_VERSION}` 这类引用；
+- **多平台分发镜像**：同一应用在多个 registry 分发（如上游 Docker Hub + CNB
+  加速源）时，把地址拆成 `[[options]]` 的「镜像源」下拉，再让渠道 `image`
+  引用它 —— 用户选哪个源，`CHANNEL_IMAGE` 就渲染成哪个地址：
+
+  ```toml
+  [[options]]
+  name    = "DBX_IMAGE"
+  label   = "镜像源"
+  type    = "select"
+  default = "t8y2/dbx"
+  options = [
+    { value = "t8y2/dbx", label = "官方源（Docker Hub）" },
+    { value = "docker.cnb.cool/dbxio.com/dbx", label = "国内加速（CNB）" },
+  ]
+
+  [[channels]]
+  name    = "stable"
+  image   = "${DBX_IMAGE}:${DBX_VERSION}"
+  default = true
+  ```
+
+- **展开是全量的**：`image` 里引用的变量若其值本身还含 `${...}`（如上例的
+  `DBX_VERSION` 又由别的变量拼出），面板会**反复展开直到结果不再变化**
+  （最多 8 轮，防变量间循环引用）。因为 docker compose 只对编排文件做一次
+  变量插值、**不会对 `.env` 里的值再插值**，`CHANNEL_IMAGE` 落盘时必须是
+  一条可直接使用的镜像地址，否则容器会拿带 `${...}` 的字面量去拉取；
 - 单渠道应用也建议显式声明，便于在应用市场展示版本类型标签。
 
 ### 2.4 安装 / 卸载行为（由面板统一执行，应用不携带脚本）

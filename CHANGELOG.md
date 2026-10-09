@@ -1,5 +1,139 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（构建门禁——配置副本别当项目根，前端线不再空跑判红；连带 go.mod 的两处真伤）
+
+1. 现象（PR #98，构建 cnb-6qt-1k4fv4ba4-002）：前端线判红，但 gvt 在
+   `模块: frontend/management` 与 `⚠ 模块 frontend/management 未通过`
+   之间 **0ms**、**一个检查项标题都没有**（prettier / oxlint / tsc / build 全没出现）。
+   那不是「某项没过」，是「根本没开始查」—— 代码本身四项本地复验全绿。
+
+2. 根因：gvt 按 **WORKSPACE** 解析模块配置里的 `dir`（前端 `frontend/management`、
+   后端 `.`）。本分支为躲开 `Duplicate mount point`（rc 125）把配置副本挂到镜像内
+   专属路径，并让 WORKSPACE 一并指过去 —— 等于把「项目根」搬到**只装着 .gvt 的副本**上：
+
+   - 前端 `dir="frontend/management"` → 副本里没这个目录 → 模块未通过（判红）；
+   - 后端 `dir="."` → 副本里没有源码 → 「未找到任何源文件，跳过检查」+ 全绿（**假绿**）。
+
+   同一处错挂的两个方向。`cp -R` / 清残留那一版修的是「复制成不成」，
+   没碰「复制到哪」，所以症状照旧。
+
+3. 改法（`scripts/cnb/gvt-hook-check.sh`，只动挂载口径，不碰检查强度）：
+
+   - 副本改挂**工作区里 .gvt 的位置**（`$PWD/.gvt`）—— `$PWD` 的子路径，
+     属合法嵌套挂载，不与工作区那份 `-v "$PWD:$PWD"` 撞（dup mount 只在两个
+     `-v` 目标**逐字相同**时报）；保留上一版的 `cp -R` + 清残留 + 复制后断言，
+     只把落点改成副本内的 `.gvt`；
+   - `WORKSPACE` 恒为**工作区**（`$PWD`）：模块 `dir` 解析到真实源码，
+     `.gvt` 由盖在上面的副本提供（停用清单照旧生效）；去掉多余的 `CONTEXT`；
+   - dry-run 打印同步改口径。
+
+4. 顺手补两处「看不见」：
+
+   - **假绿兜底**：`run_module` 抓到 `未找到任何源文件，跳过检查` 即判红 ——
+     gvt 这种情况下退出码是 0，门禁却一项没查；宁可红，也不给绿。
+   - `_dump_gvtlog` 补前端模块明细（`.gvtLog/frontend-management/*.log`），
+     此前只有后端线的失败明细可读。
+
+5. 挂载一改对，后端线立刻把两条**真 bug** 暴露出来（此前被假绿盖住，
+   这是本 PR 的 CI 真正卡住的地方，故一并修）：
+
+   - `go.mod` 里 `d49f557f` 加的 `#` 注释行**不是合法的 modfile 语法**
+     （注释是 `//`）—— Go 一读就 `errors parsing go.mod: go.mod:3: unknown
+     directive: #`，把依赖包解析的 **7 项**（go_build / go_mod_tidy / go_vet /
+     go_test / staticcheck / golangci_lint / gosec）一起带红。改成 `//`，
+     注释内容一字未动。
+   - 修掉解析错误后只剩 `go_mod_tidy`：提交里的 go.mod 与 `go mod tidy` 的
+     产物不一致（一批**直接被 import** 的依赖仍挂在 `// indirect` 段）。
+     在 go1.27.1（与检查镜像内置同版）下跑 `go mod tidy` 提交其产物 ——
+     **依赖版本一个没动**（module@version 逐条比对相同）、go.sum 无变化、
+     二次 tidy 幂等（正是该检查项的判据）。
+
+6. 本地核对：`bash -n` / `dash -n`；`check-posix-sh.sh`（27 个 YAML script 块）、
+   `check-dev-multistage.sh`（含 C.2.1.2：go 指令仍与镜像内置 go1.27.1 一致）、
+   `check-mirror-coverage.sh` / `check-gvt-pipelines-split.sh` /
+   `check-dockerfile-from-args.sh` / `check-yaml-script-posix.sh` / `sh-selftest.sh`
+   全绿；前端四项同口径复验（prettier --check . / oxlint / tsc --noEmit /
+   vite build）全过；`go build ./...` / `go vet ./...` 通过；dry-run 打印与真实挂载一致。
+
+7. CI 实测（构建 cnb-225-1k4fvvnri）：后端 `检测到 1059 个文件变更` +
+   `✓ 全部检查通过！`（3m04s），前端 `检测到 516 个文件变更` +
+   `✓ 全部检查通过！`（43.5s）—— 两条流水线都是**真跑完的真绿**，不是空跑的假绿。
+
+### 2026-10-09（构建门禁——先关掉 govulncheck，但关成一个**能开回来**的开关）
+
+1. 用户拍板：**先关闭 govulncheck 检查**。上一轮把判据写清之后，这项红已经能
+   一眼看出「不是本仓库的问题」（标准库漏洞 Fixed in 1.27.2，检查镜像内置
+   go1.27.1 且 `GOTOOLCHAIN=local`），但它仍然每天记在每个 PR 头上。
+   本轮把「关闭」落成一个开关，而不是一行 `enabled = false`。
+
+2. 关的方式（这条是重点，写错了就是假绿）：
+
+   - **不改** `.gvt/hook/backend/backend.toml`：那份配置是「检查项口径」的
+     唯一事实源，它继续写着 `enabled = true`。把「当前关了什么」写进配置文件，
+     下一个读它的人只会以为「这项本来就通过」——本仓库最忌讳的假绿。
+   - 关闭动作落在 `.cnb/env.yml` 的 **`GVT_SKIP_CHECKS`**（单点事实源，
+     `.env-cn.dev` / `.env-cn.pr` 用 `!reference` 引用，不各写一份）：
+     值 = 本次运行要从检查里摘掉的项，当前是 `govulncheck`。
+   - `scripts/cnb/gvt-hook-check.sh` 在**运行期**消费它：把 `.gvt/` 复制一份到
+     仓库外，在**副本**里把清单项的 `enabled` 置 false，再把副本挂回原路径
+     （`.../<x>/.gvt`，与工作区里的路径逐字一致）。**工作区一个字节都不动** ——
+     不在工作区里 sed（容器以 root 写入会留下清不掉的属主文件），也不在失败时
+     留下「配置被改过」的状态。
+   - 每次运行都在 CI 日志里打印三件事：**关了哪项 / 为什么关 / 什么条件能开回来**。
+
+3. 判据（`scripts/cnb/check-dev-multistage.sh` 新增 C.2.1.3 节，会判红）：
+   开关在 `env.yml` 里有取值且只被 `!reference` 引用（≥2 = dev + pr）；
+   开关值逐字等于 `gvt-hook-check.sh` 里的停用清单；被关掉的项在模块 toml 里
+   **仍是 `enabled = true`**，且 toml 里留着关闭原因与开回来的四步动作。
+   三条都是「两处口径必须互相对得上」——这个开关动的是「检查强度」，
+   口径写散了就等于没人知道当前到底关了哪些项。
+
+4. 开回来的条件（四步一次做完，别只改一处）：
+   ① gvt 侧发出内置 go1.27.2+（含同版本 staticcheck / gosec / golangci-lint，
+   前提是它们能读新版本写出的 export data）的检查镜像；
+   ② 升 `.cnb/env.yml` 的 `GVT_CHECK_BACKEND_IMAGE` / `GVT_CHECK_FRONTEND_IMAGE`；
+   ③ 把 `GVT_SKIP_CHECKS` 置空，并把 `GVT_CHECK_MIN_GO` / `GO_TOOLCHAIN_PATCH` /
+   `go.mod` 的 go 指令一起挪到新补丁版（否则 C.2.1.2 判红）；
+   ④ 删掉 `.gvt/hook/backend/backend.toml` 与 `go.mod` 里的「已关闭」注释。
+   这套动作写在三处（env.yml / 模块 toml / smoke-checklist），任一处都能照着做。
+
+5. 验证：
+   - `GVT_CHECK_MODULES=backend GVT_CHECK_DRY_RUN=1 bash scripts/cnb/gvt-hook-check.sh`
+     打印「关闭了检查项：govulncheck」及原因 / 开回来的条件；
+   - 同一逻辑的离机复现：副本里 `[govulncheck] enabled` 由 true 变 false、
+     其余 17 个 `enabled = true` 不受影响、工作区 `git status` 干净；
+   - `check-dev-multistage.sh` 全绿（含新增的 C.2.1.3 三条断言）；
+   - `check-posix-sh.sh`（含 27 个 YAML script 块 `dash -n`）/
+     `check-mirror-coverage.sh` / `check-dockerfile-from-args.sh` /
+     `check-pr-branch-safeguards.sh --local` / `check-gvt-pipelines-split.sh` /
+     `.cnb/tools/resolve-check.js` 全绿。
+### 2026-10-09（应用商店——渠道镜像引用全量展开，多平台镜像源选谁拉谁）
+
+1. 需求：ISSUE #90。部分应用在多个平台分发镜像（DBX 上游 Docker Hub + CNB 加速源），
+   面板支持「镜像源」下拉选择；但渠道 `image` 引用 `[[options]]` 变量时**只展开一层**，
+   若被引用的值本身还含 `${...}`（如 `DBX_VERSION` 由别的变量拼出），
+   `${TAG}` 这类占位符会当字面量写进 `.env`。
+
+2. 为什么必须展开干净：面板落盘的 compose.yaml 保留 `${VAR}` 占位、由同目录 `.env`
+   提供取值，而 **docker compose 只对编排文件做一次变量插值，不会对 `.env` 里的值
+   再插值**。`CHANNEL_IMAGE` 若残留占位符，容器会拿带 `${...}` 的镜像名去拉取
+   （拉取失败或落到默认 registry），用户看到的就是「选了加速源，实际还是原源」。
+
+3. 修复（`store_channel.go`）：`ApplyStoreChannelVars` 改为**反复渲染直到结果稳定**
+   （上限 8 轮），变量间循环引用时安全停下不空转；`CHANNEL_IMAGE` 落盘即为一条
+   可直接使用的镜像地址。
+
+4. 界面：安装向导第 2 步新增「实际拉取镜像」提示，直接展示展开后的
+   `CHANNEL_IMAGE`（可复制），不必翻 `.env` 猜；`useInstallPlan` 保存计划变量表
+   供第二步展示。
+
+5. 文档：`docs/store/spec.md` 的渠道要点补「多平台分发镜像」写法（镜像源下拉 +
+   版本下拉，渠道 image 引用两者）与「展开是全量的」约束说明；
+   `contributing.md` 同步补一条编写要点。商店侧无需改动，DBX 等既有描述照旧可用。
+
+6. 测试：渠道镜像嵌套引用展开（含切换镜像源后跟随）、循环引用不死循环；
+   `go test ./internal/service/store/` 通过，前端 typecheck / oxlint / prettier 全绿。
+
 ### 2026-10-09（自定义网络——容器创建与商店描述都能钉住地址）
 
 1. 需求（ISSUE #92）：应用要能开自定义网络，开完之后在描述里设网络信息、

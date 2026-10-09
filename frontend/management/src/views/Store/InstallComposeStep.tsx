@@ -25,6 +25,8 @@ interface Props {
   envExample: string;
   /** 统一规范下 .env 的最终明文内容（含已有条目与注释） */
   envContent: string;
+  /** 本次计划的变量取值（用于展示渠道镜像的最终地址） */
+  vars: Record<string, string>;
   saving: boolean; /** 保存中状态（必填） */
   onChange: (value: string) => void; /** 编排内容变更回调（必填） */
   onEditingChange: (editing: boolean) => void; /** 编辑模式切换回调（必填） */
@@ -42,6 +44,7 @@ export default function InstallComposeStep({
   databases,
   envFile,
   envContent,
+  vars,
   saving,
   onChange,
   onEditingChange,
@@ -65,6 +68,22 @@ export default function InstallComposeStep({
           }
         />
       ))}
+      {vars.CHANNEL_IMAGE ? (
+        <Alert
+          type="success"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={
+            <span>
+              实际拉取镜像：
+              <Typography.Text code copyable>
+                {vars.CHANNEL_IMAGE}
+              </Typography.Text>
+            </span>
+          }
+          description="该地址已按所选「版本类型」与「镜像源」参数渲染完成，写入 .env 的 CHANNEL_IMAGE；编排文件里的 ${CHANNEL_IMAGE} 由 docker compose 启动时插值。"
+        />
+      ) : null}
       <Alert
         type="info"
         showIcon
