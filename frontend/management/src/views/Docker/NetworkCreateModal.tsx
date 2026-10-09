@@ -4,6 +4,8 @@ import { Form, Input, Modal, Select, Switch, message } from "antd";
 import { createDockerNetwork } from "@/api/docker_network";
 import type { DockerNetworkCreateInput } from "@/types/docker/network";
 import { reportError } from "@/utils/error";
+import { gatewayForSubnet } from "@/utils/netSubnet";
+import { SubnetFields } from "./NetworkSubnetFields";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -33,6 +35,15 @@ const DRIVER_OPTIONS = [
   { value: "macvlan", label: "macvlan（物理网卡直连）" },
 ];
 
+/** 各协议的默认子网（IPv4 取 24 位小网，IPv6 取 ULA 私网段） */
+const DEFAULT_SUBNET = { ipv4: "172.30.0.0/24", ipv6: "fd00::/64" } as const;
+
+/** 默认子网对应的网关（网段内第一个地址，与 Docker 的取法一致） */
+const DEFAULT_GATEWAY = {
+  ipv4: gatewayForSubnet(DEFAULT_SUBNET.ipv4) ?? "",
+  ipv6: gatewayForSubnet(DEFAULT_SUBNET.ipv6) ?? "",
+};
+
 /** 每行一条 K=V 文本 → 键值对列表（忽略空行） */
 function parseKVText(
   text: string | undefined,
@@ -58,6 +69,19 @@ export default function NetworkCreateModal({
   const [submitting, setSubmitting] = useState(false);
   const ipv4 = Form.useWatch("ipv4", form);
   const ipv6 = Form.useWatch("ipv6", form);
+
+  /**
+   * 预填某协议的默认网段（子网 + 网关）。
+   *
+   * 多数人不知道 /24 与 IPv6 该填什么，空着让 Docker 猜反而更容易建出无法固定
+   * IP 的网络；这里按「开箱可用」填好，用户只改真正需要改的那部分。
+   */
+  const fillDefaultSubnet = (family: "ipv4" | "ipv6") => {
+    form.setFieldsValue({
+      [`${family}_subnet`]: DEFAULT_SUBNET[family],
+      [`${family}_gateway`]: DEFAULT_GATEWAY[family],
+    } as Partial<FormValues>);
+  };
 
   const submit = async () => {
     const v = await form.validateFields();
@@ -99,9 +123,11 @@ export default function NetworkCreateModal({
       destroyOnHidden
       maskClosable={false}
       afterOpenChange={(visible) => {
-        if (visible) {
-          form.resetFields();
-        }
+        if (!visible) return;
+        // 先清干净上一轮的值再预填默认网段：IPv4 默认勾选，开窗即填；
+        // IPv6 等用户勾上再填
+        form.resetFields();
+        fillDefaultSubnet("ipv4");
       }}
     >
       <Form
@@ -112,6 +138,8 @@ export default function NetworkCreateModal({
           internal: false,
           ipv4: true,
           ipv6: false,
+          ipv4_subnet: DEFAULT_SUBNET.ipv4,
+          ipv4_gateway: DEFAULT_GATEWAY.ipv4,
         }}
         preserve={false}
       >
@@ -135,10 +163,25 @@ export default function NetworkCreateModal({
         </div>
         <div className="docker-create-switches">
           <Form.Item name="ipv4" label="启用 IPv4" valuePropName="checked">
-            <Switch size="small" />
+            <Switch
+              size="small"
+              onChange={(checked) => {
+                if (checked) fillDefaultSubnet("ipv4");
+              }}
+            />
           </Form.Item>
-          <Form.Item name="ipv6" label="启用 IPv6" valuePropName="checked">
-            <Switch size="small" />
+          <Form.Item
+            name="ipv6"
+            label="启用 IPv6"
+            valuePropName="checked"
+            tooltip="需 Docker daemon 启用 IPv6，否则创建会失败"
+          >
+            <Switch
+              size="small"
+              onChange={(checked) => {
+                if (checked) fillDefaultSubnet("ipv6");
+              }}
+            />
           </Form.Item>
           <Form.Item
             name="internal"
@@ -150,40 +193,18 @@ export default function NetworkCreateModal({
           </Form.Item>
         </div>
         {ipv4 && (
-          <div className="docker-create-grid">
-            <Form.Item
-              name="ipv4_subnet"
-              label="IPv4 子网"
-              extra="留空由 Docker 自动分配"
-            >
-              <Input placeholder="172.30.0.0/16" allowClear />
-            </Form.Item>
-            <Form.Item
-              name="ipv4_gateway"
-              label="IPv4 网关"
-              extra="留空由 Docker 分配"
-            >
-              <Input placeholder="172.30.0.1" allowClear />
-            </Form.Item>
-          </div>
+          <SubnetFields
+            family="ipv4"
+            subnetName="ipv4_subnet"
+            gatewayName="ipv4_gateway"
+          />
         )}
         {ipv6 && (
-          <div className="docker-create-grid">
-            <Form.Item
-              name="ipv6_subnet"
-              label="IPv6 子网"
-              extra="留空由 Docker 自动分配；需 daemon 启用 IPv6"
-            >
-              <Input placeholder="fd00:abcd::/64" allowClear />
-            </Form.Item>
-            <Form.Item
-              name="ipv6_gateway"
-              label="IPv6 网关"
-              extra="留空由 Docker 分配"
-            >
-              <Input placeholder="fd00:abcd::1" allowClear />
-            </Form.Item>
-          </div>
+          <SubnetFields
+            family="ipv6"
+            subnetName="ipv6_subnet"
+            gatewayName="ipv6_gateway"
+          />
         )}
         <Form.Item
           name="options_text"

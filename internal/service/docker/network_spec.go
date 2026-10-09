@@ -115,9 +115,21 @@ func buildIPAM(in *NetworkCreateInput) (*network.IPAM, error) {
 	return &network.IPAM{Config: cfg}, nil
 }
 
+// defaultSubnetBits 子网省略前缀长度时的默认位宽：IPv4 取 24（一段小网），
+// IPv6 取 64（Docker 与各家云默认的整段）。前端也按同一口径预填。
+func defaultSubnetBits(wantV6 bool) int {
+	if wantV6 {
+		return 64
+	}
+	return 24
+}
+
 // parseSubnet 解析并校验子网 CIDR 与可选网关地址。
+//
+// 子网允许省略 `/前缀长度`（`172.30.0.0` 等价于 `172.30.0.0/24`）——命令行与
+// 面板里都有人这么填，Docker CLI 直接拒绝，这里补全比报错更省事。
 func parseSubnet(label, subnet, gateway string, wantV6 bool) (netip.Prefix, netip.Addr, error) {
-	prefix, err := netip.ParsePrefix(subnet)
+	prefix, err := netip.ParsePrefix(withDefaultBits(subnet, wantV6))
 	if err != nil {
 		return netip.Prefix{}, netip.Addr{}, fmt.Errorf(`%s 子网不合法: %s`, label, subnet)
 	}
@@ -138,6 +150,14 @@ func parseSubnet(label, subnet, gateway string, wantV6 bool) (netip.Prefix, neti
 		return netip.Prefix{}, netip.Addr{}, fmt.Errorf(`%s 网关不在子网内: %s`, label, gateway)
 	}
 	return prefix.Masked(), addr, nil
+}
+
+// withDefaultBits 给省略前缀长度的地址补上默认位宽；已带 `/` 的原样返回。
+func withDefaultBits(subnet string, wantV6 bool) string {
+	if strings.Contains(subnet, `/`) {
+		return subnet
+	}
+	return fmt.Sprintf(`%s/%d`, subnet, defaultSubnetBits(wantV6))
 }
 
 // buildEndpointSettings 组装连接容器的端点配置（静态地址与别名；全空时

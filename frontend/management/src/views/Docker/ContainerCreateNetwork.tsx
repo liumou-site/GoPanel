@@ -7,41 +7,11 @@
  */
 import { Form, Input, Select } from "antd";
 import type { DockerNetworkItem } from "@/types/docker/response";
+import { ipv4InCidr } from "@/utils/netCidr";
+import { isIPv4 } from "@/utils/netLiteral";
 
 /** 支持固定 IP 的网络驱动（与后端 containerNetworkDriversWithStaticIP 保持一致） */
 const STATIC_IP_DRIVERS = ["bridge", "overlay"];
-
-/** IPv4 字面量判定（四段 0-255，不校验网段归属） */
-function isIPv4(value: string): boolean {
-  const parts = value.trim().split(".");
-  if (parts.length !== 4) return false;
-  return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255);
-}
-
-/** IPv4 是否落在 CIDR 子网内（客户端轻校验，服务端仍会复核） */
-function ipv4InCidr(ip: string, cidr: string): boolean {
-  const [net, bitsRaw] = cidr.trim().split("/");
-  const bits = Number(bitsRaw);
-  if (
-    !isIPv4(ip) ||
-    !isIPv4(net) ||
-    !Number.isInteger(bits) ||
-    bits < 0 ||
-    bits > 32
-  ) {
-    return false;
-  }
-  const toInt = (v: string) =>
-    v.split(".").reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0;
-  // 32 位掩码在 JS 里需无符号右移，避免位移溢出
-  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
-  return (toInt(ip) & mask) === (toInt(net) & mask);
-}
-
-export interface NetworkCommandProps {
-  /** 本机 Docker 网络列表（供网络选择） */
-  networks: DockerNetworkItem[];
-}
 
 export interface NetworkCommandProps {
   /** 本机 Docker 网络列表（供网络选择） */

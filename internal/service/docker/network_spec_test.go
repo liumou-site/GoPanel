@@ -127,6 +127,42 @@ func TestBuildNetworkCreateOptionsSubnetMasked(t *testing.T) {
 	}
 }
 
+func TestBuildNetworkCreateOptionsSubnetDefaultBits(t *testing.T) {
+	// 省略前缀长度时按 IPv4 /24、IPv6 /64 补全（前端预填与此同口径）
+	in := &NetworkCreateInput{
+		Name:       `bare-net`,
+		IPv4:       boolPtr(true),
+		IPv4Subnet: `172.30.0.0`,
+		IPv6:       boolPtr(true),
+		IPv6Subnet: `fd00:abcd::`,
+	}
+	opts, err := buildNetworkCreateOptions(in)
+	if err != nil {
+		t.Fatalf("省略位宽应通过: %v", err)
+	}
+	if opts.IPAM == nil || len(opts.IPAM.Config) != 2 {
+		t.Fatalf("IPAM 应含两条子网配置: %+v", opts.IPAM)
+	}
+	if got := opts.IPAM.Config[0].Subnet.String(); got != `172.30.0.0/24` {
+		t.Fatalf("IPv4 未补 /24: %s", got)
+	}
+	if got := opts.IPAM.Config[1].Subnet.String(); got != `fd00:abcd::/64` {
+		t.Fatalf("IPv6 未补 /64: %s", got)
+	}
+}
+
+func TestBuildNetworkCreateOptionsSubnetDefaultBitsMasked(t *testing.T) {
+	// 省略位宽且填的是主机地址时，补位宽后仍要掩成网络地址
+	in := &NetworkCreateInput{Name: `bare-host`, IPv4: boolPtr(true), IPv4Subnet: `10.20.30.40`}
+	opts, err := buildNetworkCreateOptions(in)
+	if err != nil {
+		t.Fatalf("应通过: %v", err)
+	}
+	if got := opts.IPAM.Config[0].Subnet.String(); got != `10.20.30.0/24` {
+		t.Fatalf("未按 /24 掩码: %s", got)
+	}
+}
+
 func TestBuildNetworkCreateOptionsIPv4Disabled(t *testing.T) {
 	// 显式关闭 IPv4 时开关应为 false，IPv6 独立生效
 	off := false
