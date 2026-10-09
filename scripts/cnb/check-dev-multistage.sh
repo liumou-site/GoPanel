@@ -1065,6 +1065,10 @@ fi
 #  ② 开关逐字等于脚本里的停用清单（scripts/cnb/gvt-hook-check.sh 的
 #     GVT_SKIP_CHECKS_EXPECTED）：这个开关动的是「检查强度」，口径写散了
 #     就等于没人知道「当前到底关了哪些项」；
+#     ⚠️ 清单里的项是**按模块**生效的（govulncheck 只长在后端模块配置里），
+#        所以脚本对「本模块没有这一节」的处理是**跳过**而不是判红 ——
+#        否则前端那条流水线会被后端专属的清单误伤（第一轮 CI 现场：
+#        pr-gvt-frontend 报「找不到 [govulncheck] 段的 enabled = true」）。
 #  ③ 配置与开关方向相反：被关掉的项在 .gvt 配置里必须仍是 `enabled = true`
 #     （配置是口径、开关是运行期动作），且该模块的 toml 里必须留着「已关闭 /
 #     怎么开回来」的注释 —— 否则下一个人只会看到一行 true 和一个空开关。
@@ -1079,7 +1083,10 @@ elif [ "$_skip_ref" -lt 2 ]; then
 elif [ "$_skip_src" != "$_skip_expect" ]; then
 	bad "$ENV_YML 的 GVT_SKIP_CHECKS=\"$_skip_src\" 与 gvt-hook-check.sh 的停用清单=\"$_skip_expect\" 不一致 —— 这个开关动的是「检查强度」，不同步等于「关了什么」没有唯一事实源"
 else
-	# ③ 被关掉的项：配置必须仍写 true（口径），且本模块 toml 留了「怎么开回来」的注释
+	# ③ 被关掉的项：**后端模块配置**必须仍写 true（口径），且留着「怎么开回来」的注释
+	#    ⚠️ 判据落在后端（清单项长在那里）；前端模块没有这一节属正常，
+	#       所以下面对 .gvt/hook/backend/backend.toml 取「有该段」才校验：
+	#       少了那一段本身就是清单与配置不同源（会在这里判红）。
 	_skip_toml_bad=""
 	for _k in $(printf '%s' "$_skip_src" | tr ',' ' '); do
 		[ -n "$_k" ] || continue

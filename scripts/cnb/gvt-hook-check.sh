@@ -260,11 +260,6 @@ if [ "$GVT_SKIP_CHECKS" != "$GVT_SKIP_CHECKS_EXPECTED" ]; then
       · 取值来源见 .cnb/env.yml 的 .env-cn.dev / .env-cn.pr（本地直接跑时本脚本从该文件兜底读）；
       · 要把某项**开回来**，就把它从清单里去掉，并同时摘掉配置里的停用注释（别只改一处）。"
 fi
-log "⚠️  本次运行关闭了检查项：$GVT_SKIP_CHECKS（清单唯一来源 .cnb/env.yml 的 GVT_SKIP_CHECKS）"
-log "    为什么关：$GVT_SKIP_WHY"
-log "    何时能开：$GVT_SKIP_UNBLOCK"
-log "    开回来之前，这一项**不会**在 CI 里判红 —— 「它过了」这句话在当前形态下不成立。"
-
 # 生成检查用的副本：把模块配置里的停用项 enabled 改 false，只挂副本进容器。
 #  · 副本落在仓库之外（同 GVT_CHECK_CACHE_DIR 的理由：仓内多出来的文件会被
 #    后端模块 dir="." 当源码遍历，gofmt / 行数 / TODO 必红）；
@@ -279,19 +274,36 @@ prepare_check_config() {
 	_dst_toml="$GVT_CHECK_CFG_DIR/$_rel"
 	mkdir -p "$(dirname "$_dst_toml")"
 	_tmp="$(dirname "$_dst_toml")/.cfg.$$"
-	awk -v sec_re="^\[($(printf '%s' "$GVT_SKIP_CHECKS" | tr ',' '|'))\][[:space:]]*\$" '
-		$0 ~ sec_re { in_skip = 1; hit = 1; print; next }
-		/^\[/ { in_skip = 0 }
-		in_skip && /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*true/ {
+	# 本模块没有要关的项：原样复制（副本仍然要挂 —— 它挡的是镜像里那份被
+	# 构建垃圾污染的 .gvt，与关不关某项无关）。
+	[ -n "$SKIP_FOR_MODULE" ] || {
+		cp "$_src" "$_dst_toml"
+		log "检查配置：$1 无停用项，配置原样复制到副本（工作区未改动，副本 $_dst_toml）"
+		return 0
+	}
+	# 把清单里的项逐个处理：命中该段就把段内第一条 `enabled = true` 改成 false。
+	#  ⚠️ 不做正则拼接、也不给 `[` / `]` 加转义：`\[` 这类写法在 awk（mawk / busybox）
+	#     里会告警；用「行首 `[` + 段名精确匹配」的状态机最直白。
+	#  ⚠️ 断言的是「清单里的项**都**被改到了」：清单写了却一处没命中，说明清单与
+	#     配置不同源（该项已不在 / 已写过 false），那要响亮失败，不能静默放行。
+	awk -v skip_list="$(printf '%s' "$SKIP_FOR_MODULE" | tr ',' ' ')" '
+		BEGIN { want_n = split(skip_list, want, " ") }
+		substr($0, 1, 1) == "[" {
+			sec = substr($0, 2, index($0, "]") - 2)
+			inside = 0
+			for (i = 1; i <= want_n; i++) if (sec == want[i]) inside = 1
+		}
+		inside && !done_sec[sec] && $0 ~ /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*true/ {
 			print "enabled = false   # ← 由 GVT_SKIP_CHECKS（.cnb/env.yml）在运行期关闭；开回来见本节注释"
-			changed = 1
+			done_sec[sec] = 1
+			changed++
 			next
 		}
 		{ print }
-		END { if (!hit || !changed) exit 3 }
+		END { if (changed != want_n) exit 3 }
 	' "$_src" >"$_tmp" || {
 		rm -f "$_tmp"
-		die "生成检查配置失败：$_src 里找不到 [$GVT_SKIP_CHECKS] 段的 enabled = true
+		die "生成检查配置失败：$_src 里对不上停用清单 [$GVT_SKIP_CHECKS] 的 enabled = true
       · 停用清单与配置不同源了 —— 先把两处对齐（配置写 enabled = true，清单写该项名）。"
 	}
 	mv "$_tmp" "$_dst_toml"
@@ -420,6 +432,23 @@ FRONTEND_DIR=""
 case "$MODULE" in
 frontend/*) FRONTEND_DIR="$(module_dir "$FRONTEND_TOML")" ;;
 esac
+
+# 停用清单**只对后端生效**：清单里的项（govulncheck）只长在后端模块配置里，
+# 前端 `-m frontend/management` 的 toml 里没有这一节 —— 那不是「清单与配置
+# 不同源」，而是「本模块不适用」。两个模块各跑一条流水线，不该因为一处不适用
+# 就让另一条判红（前端那条第一次就是这么被误伤的）。清单本身仍然只是后端口径。
+SKIP_FOR_MODULE=""
+case "$MODULE" in
+backend) SKIP_FOR_MODULE="$GVT_SKIP_CHECKS" ;;
+*) SKIP_FOR_MODULE="" ;;
+esac
+
+if [ -n "$SKIP_FOR_MODULE" ]; then
+	log "⚠️  本次运行关闭了检查项：$SKIP_FOR_MODULE（清单唯一来源 .cnb/env.yml 的 GVT_SKIP_CHECKS，仅对 $MODULE 生效）"
+	log "    为什么关：$GVT_SKIP_WHY"
+	log "    何时能开：$GVT_SKIP_UNBLOCK"
+	log "    开回来之前，这一项**不会**在 CI 里判红 —— 「它过了」这句话在当前形态下不成立。"
+fi
 
 # dry-run 只打印「将要做什么」，不真跑（本地排障；此时可以没有容器引擎）
 if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
