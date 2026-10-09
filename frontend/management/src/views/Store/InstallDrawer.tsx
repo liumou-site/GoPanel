@@ -51,6 +51,7 @@ export default function InstallDrawer({
     envFile,
     envExample,
     envContent,
+    vars,
     planning,
     executing,
     autoStart,
@@ -181,6 +182,7 @@ export default function InstallDrawer({
               envFile={envFile}
               envExample={envExample}
               envContent={envContent}
+              vars={vars}
               saving={executing}
               onChange={setCompose}
               onEditingChange={setEditing}

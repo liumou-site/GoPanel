@@ -1,5 +1,13 @@
 module cnb.cool/liumou.site/GoPanel
 
+# ⚠️ this line must equal the Go patch version **built into the gvt check image**
+#    (i.e. .cnb/env.yml 的 GO_TOOLCHAIN_PATCH / GVT_CHECK_MIN_GO). govulncheck
+#    compares this directive against each vulnerability's `Fixed in`, so both
+#    「higher than the image」and「lower than the image」are red — only equal passes.
+#    判据：scripts/cnb/check-dev-multistage.sh 的 C.2.1.2（会判红，不用记）。
+#    1.27.1 = 检查镜像 gvt-check/backend:1.2.4 内置的那一版（实测 `go version`）。
+#    ⚠️ 别用「把它往上提」去消 govulncheck 的红：那是**声明**不是工具链，提上去只会
+#       红得更彻底，还会拖垮 staticcheck / gosec / golangci-lint（见 docs/smoke-checklist.md）。
 go 1.27.1
 
 exclude github.com/gomodule/redigo v2.0.0+incompatible
