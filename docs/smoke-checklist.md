@@ -71,16 +71,32 @@
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
   > 规则分布：G115 116 / G304 75 / G104 53 / G301 28 / G306 21 / G302 11 / G101 9 / 其余。
   > G101 需人工确认是否是误报（多为配置结构体字段名命中凭据模式）。
-- [ ] `govulncheck ./...` 通过 —— **被检查镜像卡住（2026-10-09）**
-  > 前提是**构建用 Go 不带已知漏洞**。检查镜像 `gvt-check/backend:latest` 内置的是
-  > **go1.27.1**，而 13 条标准库漏洞（os / net/http / html/template / net/textproto /
-  > crypto/tls…）的修复版本是 **1.27.2** —— 镜像里无解，升依赖一个都不管用。
-  > 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto` 实测可让
-  > govulncheck 全绿，**但**镜像里的 staticcheck / gosec / golangci-lint 用 go1.26
-  > 构建，读不了 go1.27 的 export data，3 项原本通过的检查会连带判红（净亏），
-  > 故暂不引入。**待 gvt 侧发新镜像（go1.27.2 工具链 + 同版本工具）后一次到位。**
-  > 本轮已把 `golang.org/x/net` 升到 v0.60.0，清掉 5 条可达的模块漏洞；
-  > 另 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧 `mongo-driver`）属依赖清理项。
+- [ ] `govulncheck ./...` 通过 —— **被检查镜像卡住（2026-10-09，PR #89）**
+  > 这条**不是本仓库能修的**：报的是 **Go 标准库**漏洞（os / net/http /
+  > html/template / net/textproto / crypto/tls…），修复版本 **1.27.2**；
+  > 而检查镜像里的工具链是 **go1.27.1**（镜像 `GOLANG_VERSION=1.27.1`、
+  > `GOTOOLCHAIN=local`）。升 `go.mod` 依赖一个都不管用 —— 要换的是**镜像里的
+  > Go 补丁版**，镜像归 https://cnb.cool/liumou_site/gvt 出。
+  >
+  > 现状（13 条，均可从本仓库代码可达）：min/max/syscall 各 1、crypto/tls 1、
+  > net/http 1、os 1、html/template 2、net/http/internal/http2 1、
+  > net/textproto 1…… 全列在 `.gvtLog/root/govulncheck.log`。
+  >
+  > 试过的两条路都不通：
+  > 1. 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto`
+  >    （让容器就地拉 1.27.2 工具链）—— govulncheck 确实全绿，**但**镜像里的
+  >    staticcheck / gosec / golangci-lint 是**用旧 Go 构建的**，读不了 go1.27 的
+  >    export data（`version 5 is greater than maximum supported version 4`），
+  >    3 项原本通过的检查连带判红 —— 一进一退是净亏。
+  > 2. **钉死镜像版本标签**（`latest` → `1.2.4`，见 `.cnb/env.yml` 的
+  >    `GVT_CHECK_*_IMAGE`）—— 这条解决的是「同一提交两次结论不同」，**不是**漏洞：
+  >    gvt 1.2.4 内置的仍是 go1.27.1。
+  >
+  > 结论：**等 gvt 侧发一个内置 go1.27.2（+ 同版本工具链）的检查镜像**，
+  > 那时把 `.cnb/env.yml` 的 tag 往上挪一档即可，本仓库无需改代码。
+  > 本轮已把 `golang.org/x/net` 升到 v0.60.0，清掉 5 条可达的**模块**漏洞；
+  > 另 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧
+  > `mongo-driver`）属依赖清理项。
 - [x] `go test ./...` 全部通过
 - [x] 依赖活跃度：全部为近半年活跃主流库（gin/gorm/viper/scs/casbin 等）
 - [x] webcore 生态零残留：`go list -m all` 无 coscms/webx-top/admpub/nging

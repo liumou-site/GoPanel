@@ -66,8 +66,10 @@ fi
 # 不再自建工具链环境（ISSUE #38）。地址与 .cnb/env.yml 的 .images-cn.build 同源。
 # ISSUE #83：改从**腾讯云 CCR** 拉（gvt 发版时由 release-push-ccr.sh 从 CNB 制品库
 # 原样复制过去），不再依赖 CNB 制品库的按仓库读权限（issue #138 的 unauthorized）。
-: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:latest}"
-: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:latest}"
+# 2026-10-09（PR #89）：tag 由 `latest` 改为钉版本 `1.2.4` —— `latest` 会在远端
+# 发新镜像时**不改代码就改结论**（同一提交上次绿、这次红）。与 .cnb/env.yml 同源。
+: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:1.2.4}"
+: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:1.2.4}"
 
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE

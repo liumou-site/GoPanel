@@ -1,5 +1,32 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（构建门禁——govulncheck 仍红的收尾：钉死检查镜像版本，并把「修不了」写到明处）
+
+1. 现状：PR #89 的 gvt 后端规范检查上一轮修掉了 `golangci_lint`（unused）与
+   `gosec`（G304/G306），但 `govulncheck` 仍红 —— 13 条**标准库**漏洞，修复版本
+   go1.27.2，而检查镜像里是 go1.27.1。这一项在**本仓库内改不动**（升依赖无效，
+   要换的是镜像里的 Go 补丁版），本轮把「为什么改不动、下一步谁改」写清楚。
+
+2. 检查镜像 tag 由 `latest` 改为钉版本 `1.2.4`（`.cnb/env.yml` 的
+   `GVT_CHECK_*_IMAGE`，`scripts/cnb/image-env.sh` / `.cnb/checks.yml` /
+   `scripts/cnb/gvt-hook-check.sh` 的兜底值同源）：`gvt-check/backend:latest` 是
+   浮动标签，远端一发新镜像，**同一份提交上一次绿、下一次红**，而流水线里没有
+   任何「口径变了」的痕迹 —— 这类红会一直被读成代码问题。钉住之后，「升检查工具」
+   是一次能看见的提交，与 `.gvt/hook/backend/backend.toml` 的 `gvt_version`
+   （同为 1.2.4）一次改齐。
+   ⚠️ 这条**不解决** govulncheck：1.2.4 内置的仍是 go1.27.1（实测 CCR 上
+   `latest` 与 `1.2.4` 两个 tag 指向同一 arm64 manifest 摘要）。
+
+3. 记录试过但不通的路（省下一次重复踩）：把 `go.mod` 的 go 指令提到 1.27.2、
+   再给检查容器 `-e GOTOOLCHAIN=auto` 让它在容器内拉 1.27.2 —— govulncheck
+   确实全绿，但镜像里的 staticcheck / gosec / golangci-lint 是**用旧 Go 构建的**，
+   读不了 go1.27 的 export data（`version 5 is greater than maximum supported
+   version 4`），3 项原本通过的检查连带判红。一进一退是净亏，故不引入。
+
+4. `docs/smoke-checklist.md` 的 govulncheck 条目改写成可执行的交接说明：
+   谁造成（gvt 侧检查镜像）、卡在哪（标准库补丁版）、怎么解（等 gvt 发内置
+   go1.27.2 的镜像后把 tag 往上挪一档，本仓库不改代码）。
+
 ### 2026-10-09（构建门禁——修掉 PR #89 的 unused / gosec，并记录 govulncheck 的镜像约束）
 
 1. 问题：PR #89 的 gvt 后端规范检查失败 3/21 项 —— `golangci_lint`（5 处 unused）、
