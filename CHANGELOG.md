@@ -1,5 +1,49 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（构建门禁——把 govulncheck 的「镜像工具链」从说明变成一个会自己开口的事实源）
+
+1. 现状：PR #89 的后端规范检查仍红在 `govulncheck`（13 条**标准库**漏洞，
+   修复版本 go1.27.2，而钉住的检查镜像内置 go1.27.1）。上一轮把「这不是本仓库
+   能修的」写进了 `docs/smoke-checklist.md` —— 但**能修的另外一半被漏掉了**：
+   库存在没有事实源，下一轮（包括这次）还得从头把同样的事再排查一遍。
+
+2. 因此本轮补的是**事实源**，不是又一段说明：
+
+   - `.cnb/env.yml` 新增 `GVT_CHECK_MIN_GO`（= 当前钉的镜像内置的 Go 版本，
+     1.2.4 实测 `go version` → 1.27.1，不是从 gvt 发版说明抄的）；
+   - `scripts/cnb/check-dev-multistage.sh` 新增一节门禁，把三件事钉在一起：
+     镜像 tag 必须**钉版本**（`latest` / `flexible` 直接判红 —— 浮动标签会让同一份
+     提交两次结论不同，而日志里没有「口径变了」的痕迹）、`GVT_CHECK_MIN_GO`
+     必须存在、`docs/smoke-checklist.md` 里那句「当前钉的镜像内置 goX.Y.Z」
+     必须与它逐字一致。三处口径漂移即判红，门禁平时输出一行
+     「镜像 = … / 基线 = go1.27.1」，谁再碰到 govulncheck 判红，先读这一行。
+   - `docs/smoke-checklist.md` 那句改成**带标记的原句**（给门禁读），并把
+     「换镜像 tag 时哪三处一起改」写成固定三步 —— 将来 gvt 发内置 1.27.2 的镜像，
+     本仓库的动作是改配置、不改代码。
+
+3. `.gvt/hook/backend/backend.toml` 的 `[go_nilaway]` 来历补了第 4 条：
+   原先写「存量 60+ 处、与开 PR 的人无关」—— 数量没错，但**原因说错了**。
+   那次判红的实际原因是**镜像里没装 nilaway**（`go install …nilaway@latest`
+   走 go1.27 模块路径，镜像里装不上），工具缺失按「失败」处理就成了「nilaway
+   判红」。所以「打开它」的前提是镜像先带上工具，与存量清不清是两件事
+   （注释里的断言（「暂关」+ `Temporarily OFF`）保持原样，门禁照旧通过）。
+
+4. `internal/service/sshmanager/privatekey_test.go` 311 行 > 300 行的**硬失败**
+   （真跑 `go run ./tool/checkline --max-lines 300 . internal` 复现，此前一直被
+   上一轮的 govulncheck 话题盖住）：按 gvt line_count 的口径 —— 测试文件
+   `test_max_lines = 500`，`checkline` 的 300 是全局口径 —— 把共用脚手架
+   `newTestService` 拆到 `privatekey_helper_test.go`，测试本体不动。
+   现在 `checkline` 报「已检查 2107 个文件，全部 ≤ 300 行」。
+
+5. 验证（本机 go1.27.2 原生跑，不借助检查镜像）：
+   `go run ./tool/checkline --max-lines 300 . internal` 全绿；
+   `go vet ./internal/service/sshmanager/`、`go test ./internal/service/sshmanager/` 通过；
+   `govulncheck ./...` 在 go1.27.2 下 **No vulnerabilities found**（0 条可达）——
+   证实「13 条红全部来自镜像的 1.27.1 工具链」，与本仓库代码无关；
+   `check-dev-multistage.sh` / `check-posix-sh.sh` / `check-gvt-pipelines-split.sh` /
+   `check-mirror-coverage.sh` / `check-pr-branch-safeguards.sh --local` 全绿，
+   并对新门禁做了两次反向验证（文档写错版本、tag 改成 latest 都能被判红）。
+
 ### 2026-10-09（构建门禁——govulncheck 仍红的收尾：钉死检查镜像版本，并把「修不了」写到明处）
 
 1. 现状：PR #89 的 gvt 后端规范检查上一轮修掉了 `golangci_lint`（unused）与

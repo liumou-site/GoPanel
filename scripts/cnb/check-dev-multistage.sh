@@ -949,6 +949,75 @@ for _bin in .dev-build-frontend-install-cnb .dev-build-frontend-compile-cnb \
 	fi
 done
 
+# ---- C.2.1.1 钉死镜像的 Go 工具链必须够新（2026-10-09，PR #89）----
+#  背景：govulncheck 报的**标准库**漏洞，修复版本是 Go 补丁版（1.27.2），
+#  而检查镜像 gvt-check/backend 内置的是 go1.27.1，且镜像里 GOTOOLCHAIN=local
+#  （不会再去下别的工具链）。也就是说：**升级 go.mod 依赖一个都不管用，
+#  要换的是镜像里的 Go 补丁版** —— 这件事在代码里无解，只能等 gvt 侧发镜像。
+#
+#  为什么值得单列一条门禁（而不是只写进文档）：
+#  这一项红了之后，历次处置都停留在「写清楚这不是本仓库能修的」，
+#  于是**同一件事被反复重新排查**（PR #89 上一轮就是这样把 govulncheck
+#  写进 smoke-checklist 的）。缺的不是说明，是**一个会自己开口的事实源**：
+#  当前钉的镜像 tag → 内置 Go 版本 → 是否达到仓库声明的最低安全基线。
+#  三者本文件里各写一份的话必然漂移，所以口径只有一处：
+#    · .cnb/env.yml 的 GVT_CHECK_*_IMAGE（镜像唯一取值来源）
+#    · .cnb/env.yml 的 GVT_CHECK_MIN_GO（镜像内置 Go 的最低允许版本）
+#    · docs/smoke-checklist.md 的一句 `当前钉的镜像内置 goX.Y.Z`
+#      （由本门禁与 env.yml 对照 —— 文档说错就判红）
+#  三者一致时，门禁输出一行「当前钉的镜像内置 Go = X，基线 = Y」，
+#  谁再碰到 govulncheck 判红，先读这一行就知道是不是同一个原因。
+#
+#  ⚠️ 与 gvt 发新镜像的联动（本仓库无需改代码的那一天）：
+#     把 .cnb/env.yml 的两个 tag 往上挪一档 → 本门禁会照出新的内置版本；
+#     若它 ≥ GVT_CHECK_MIN_GO，顺手把 GVT_CHECK_MIN_GO 也挪上去，
+#     smoke-checklist 那句同步改写即可。
+ENV_YML=.cnb/env.yml
+SMOKE=docs/smoke-checklist.md
+if [ -f "$ENV_YML" ]; then
+	# ① env.yml 里的取值必须齐（三个都缺不得）
+	_min_go="$(grep -E '^[[:space:]]*GVT_CHECK_MIN_GO:' "$ENV_YML" |
+		sed -n 's/^[^:]*:[[:space:]]*"\{0,1\}\([0-9][0-9.]*\)"\{0,1\}.*/\1/p' | head -1)"
+	_img_backend="$(grep -E '^[[:space:]]*GVT_CHECK_BACKEND_IMAGE:' "$ENV_YML" |
+		sed -n 's/^[^:]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+	if [ -n "$_min_go" ] && [ -n "$_img_backend" ]; then
+		ok "env.yml 给出了检查镜像与 Go 安全基线（镜像 $_img_backend / 基线 go$_min_go）"
+	else
+		bad "env.yml 缺 GVT_CHECK_MIN_GO 或 GVT_CHECK_BACKEND_IMAGE —— govulncheck 那类「卡在镜像工具链」的红没有事实源，只能靠人记住（基线 ${_min_go:-无} / 镜像 ${_img_backend:-无}）"
+	fi
+	# ② 镜像 tag 必须**钉死**，不能是 latest/flexible（浮动标签会让同一提交两次结论不同）
+	for _k in GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE; do
+		_v="$(grep -E "^[[:space:]]*${_k}:" "$ENV_YML" |
+			sed -n 's/^[^:]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+		case "$_v" in
+		"") bad "env.yml 缺 ${_k} —— 检查镜像地址没有唯一取值来源" ;;
+		*:latest | *:flexible)
+			bad "${_k} 用的是浮动标签（${_v##*:}）—— 远端一发新镜像，同一份提交的检查结论就变了，而日志里没有任何「口径变了」的痕迹（PR #89 的教训）"
+			;;
+		*) ok "${_k} 钉的是版本标签（${_v##*:}）" ;;
+		esac
+	done
+	# ③ 文档与 env.yml 必须说同一件事：smoke-checklist 里的
+	#    「当前钉的镜像内置 goX.Y.Z」要与基线对照。
+	#    ⚠️ 只认这一句的原文；文档改了口径而没同步基线，下一个读到它的人
+	#       会拿到错误的行动依据（这正是本条要防的）。
+	if [ -f "$SMOKE" ]; then
+		_doc_go="$(grep -o '当前钉的镜像内置 go[0-9][0-9.]*' "$SMOKE" | head -1 |
+			sed 's/.*go//')"
+		if [ -z "$_doc_go" ]; then
+			bad "$SMOKE 里没有「当前钉的镜像内置 goX.Y.Z」这句 —— govulncheck 条目失去了与镜像 tag 的对应关系（口径写散了）"
+		elif [ -n "$_min_go" ] && [ "$_doc_go" != "$_min_go" ]; then
+			bad "$SMOKE 说镜像内置 go$_doc_go，而 env.yml 的 GVT_CHECK_MIN_GO 是 go$_min_go —— 文档与配置对不上，读它的人会拿到错的行动依据"
+		else
+			ok "$SMOKE 与 env.yml 的镜像工具链口径一致（内置 go$_doc_go = 基线）"
+		fi
+	else
+		bad "缺少 $SMOKE —— govulncheck 之类「卡在镜像工具链」的红没有交接说明"
+	fi
+else
+	bad "缺少 $ENV_YML —— 检查镜像地址没有唯一取值来源"
+fi
+
 # ---- C.2.2 PR 拦截线门禁（2026-10-08，ISSUE #75）----
 #  诉求（用户原话）：「目前 gvt 钩子仅在 push 拦截，还需要在 PR 增加拦截」。
 #  PR 线在 2026-09-22（ISSUE #195）被整条停用，代价是「问题只能在合并后才被

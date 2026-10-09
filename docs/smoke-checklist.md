@@ -71,12 +71,18 @@
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
   > 规则分布：G115 116 / G304 75 / G104 53 / G301 28 / G306 21 / G302 11 / G101 9 / 其余。
   > G101 需人工确认是否是误报（多为配置结构体字段名命中凭据模式）。
-- [ ] `govulncheck ./...` 通过 —— **被检查镜像卡住（2026-10-09，PR #89）**
+- [ ] `govulncheck ./...` 通过 —— **卡在检查镜像的 Go 工具链（基线未达）**
   > 这条**不是本仓库能修的**：报的是 **Go 标准库**漏洞（os / net/http /
   > html/template / net/textproto / crypto/tls…），修复版本 **1.27.2**；
-  > 而检查镜像里的工具链是 **go1.27.1**（镜像 `GOLANG_VERSION=1.27.1`、
-  > `GOTOOLCHAIN=local`）。升 `go.mod` 依赖一个都不管用 —— 要换的是**镜像里的
-  > Go 补丁版**，镜像归 https://cnb.cool/liumou_site/gvt 出。
+  > 当前钉的镜像内置 go1.27.1（镜像 `GOTOOLCHAIN=local`，不会去下别的工具链）。
+  > 升 `go.mod` 依赖一个都不管用 —— 要换的是**镜像里的 Go 补丁版**，
+  > 镜像归 https://cnb.cool/liumou_site/gvt 出。
+  >
+  > ⚠️ 「当前钉的镜像内置 go1.27.1」这句话**不是给人读的，是给门禁读的**：
+  > `scripts/cnb/check-dev-multistage.sh` 会把它与 `.cnb/env.yml` 的
+  > `GVT_CHECK_MIN_GO` 对照，两边不一致就判红。上一轮只有说明、没有事实源，
+  > 结果是同一件事被从头重新排查一遍（PR #89）——现在改口径必须三处一起动：
+  > 镜像 tag（`.cnb/env.yml` 的 `GVT_CHECK_*_IMAGE`）、这句话、以及基线本身。
   >
   > 现状（13 条，均可从本仓库代码可达）：min/max/syscall 各 1、crypto/tls 1、
   > net/http 1、os 1、html/template 2、net/http/internal/http2 1、
@@ -90,12 +96,13 @@
   >    3 项原本通过的检查连带判红 —— 一进一退是净亏。
   > 2. **钉死镜像版本标签**（`latest` → `1.2.4`，见 `.cnb/env.yml` 的
   >    `GVT_CHECK_*_IMAGE`）—— 这条解决的是「同一提交两次结论不同」，**不是**漏洞：
-  >    gvt 1.2.4 内置的仍是 go1.27.1。
+  >    1.2.4 内置的仍是 go1.27.1（实测 `go version`，不是抄发版说明）。
   >
-  > 结论：**等 gvt 侧发一个内置 go1.27.2（+ 同版本工具链）的检查镜像**，
-  > 那时把 `.cnb/env.yml` 的 tag 往上挪一档即可，本仓库无需改代码。
-  > 本轮已把 `golang.org/x/net` 升到 v0.60.0，清掉 5 条可达的**模块**漏洞；
-  > 另 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧
+  > 结论：**等 gvt 侧发一个内置 go1.27.2（+ 同版本工具链）的检查镜像**。
+  > 那一天的动作固定三步：把 `.cnb/env.yml` 的两个 tag 往上挪一档 →
+  > 把 `GVT_CHECK_MIN_GO` 挪到新基线 → 改本段这句话。本仓库代码不动。
+  > 另：`golang.org/x/net` 已升到 v0.60.0，清掉 5 条可达的**模块**漏洞；
+  > 还有 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧
   > `mongo-driver`）属依赖清理项。
 - [x] `go test ./...` 全部通过
 - [x] 依赖活跃度：全部为近半年活跃主流库（gin/gorm/viper/scs/casbin 等）
