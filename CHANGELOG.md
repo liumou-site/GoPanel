@@ -23,9 +23,15 @@
      从「两条不解决」改成「三条，前两条不解决、第三条是错的」；
      `.opencode/skills/.../gvt-hook.md` 同步一句（下次读它的人不必从 PR 评论里考古）。
 
-3. 验证：`check-dev-multistage.sh` 当前**按设计判红**（`go 1.26.3` vs 镜像 `1.27.1`），
-   并做了三向反向验证 —— 现状（低于镜像）红、`1.27.2`（高于镜像）红、
-   `1.27.1`（相等）绿且整条门禁通过（退出码 0）。其余门禁
+3. 落地：`go.mod` 的 `go` 指令由 `1.26.3` 改为 **`1.27.1`**（= 检查镜像内置的
+   那一版，与 `GO_TOOLCHAIN_PATCH` 逐字相等）。这是「声明与检查环境对齐」，
+   不是把漏洞藏起来 —— govulncheck 的判定从此自洽，不再把「镜像里还没有
+   修复版」这件事报成「本仓库的代码问题」。13 条标准库漏洞仍在，要清掉只能等
+   gvt 侧发内置 1.27.2+ 的检查镜像，届时升 tag 与 go 指令一次改齐。
+
+4. 验证：`check-dev-multistage.sh` 三向反向验证 —— 低于镜像（`1.26.3`）红、
+   高于镜像（`1.27.2`）红、相等（`1.27.1`）绿且整条门禁通过（退出码 0）；
+   现状即相等那一档，门禁 196 项全绿。其余门禁
    （`check-posix-sh` / `check-gvt-pipelines-split` / `check-mirror-coverage` /
    `check-dockerfile-from-args` / `check-pr-branch-safeguards --local`）全绿。
 
@@ -125,7 +131,8 @@
    但镜像里的 staticcheck / gosec / golangci-lint 是**用 go1.26 构建的**，
    读不了 go1.27 的 export data（`version 5 is greater than maximum supported
    version 4`），于是 3 项原本通过的检查连带判红 —— 一进一退是净亏，
-   故本轮不引入，留待镜像同步升级后一次到位。
+   故本轮不引入，留待镜像同步升级后一次到位（`go` 指令已对齐到 1.27.1，
+   镜像升到 1.27.2+ 后两处一起抬）。
 
 6. 验证：`go build ./...` / `go vet ./...` / `go test ./...` 通过；
    `golangci-lint`（errcheck+ineffassign+unused）0 issues；`gosec ./...` 0 issues。

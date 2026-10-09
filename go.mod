@@ -1,6 +1,6 @@
 module cnb.cool/liumou.site/GoPanel
 
-go 1.26.3
+go 1.27.1
 
 exclude github.com/gomodule/redigo v2.0.0+incompatible
 
