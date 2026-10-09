@@ -456,7 +456,7 @@ if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	frontend/*) log "[dry-run] run ... node 镜像 npm ci（前端依赖，目录 ${FRONTEND_DIR:-$FRONTEND_DIR_DEFAULT}）" ;;
 	esac
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>:$GVT_CHECK_CFG_MOUNT_IN -e WORKSPACE=$GVT_CHECK_CFG_MOUNT_IN -e CONTEXT=\"$PWD\" $IMG hook -m $MODULE"
+	log "[dry-run] run --rm --pull=always -v \"$PWD\":$PWD -w \"$PWD\" -v <check-cfg>:/cnb-gvt-cfg -e WORKSPACE=/cnb-gvt-cfg -e CONTEXT=\"$PWD\" $IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
