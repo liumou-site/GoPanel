@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
 
@@ -24,6 +23,7 @@ type StoreAppView struct {
 	Options          []StoreOption     `json:"options"`               // 动态参数定义
 	Volumes          []StoreMount      `json:"volumes"`               // 卷挂载建议
 	Ports            []StorePort       `json:"ports"`                 // 端口暴露建议
+	Networks         []StoreNetwork    `json:"networks"`              // 自定义网络声明（含固定 IP）
 	Permissions      *StorePermissions `json:"permissions,omitempty"` // 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
 	Installed        bool              `json:"installed"`             // 是否已安装
 	SchemaOK         bool              `json:"schema_ok"`             // 描述文件的 schema 是否匹配
@@ -165,73 +165,6 @@ func (s *StoreService) Overview() (*StoreOverview, error) {
 	return overview, nil
 }
 
-// fetchStoreApp 拉取并解析索引中声明的一个应用
-func (s *StoreService) fetchStoreApp(repo *storedata.Repo, raw *StoreRaw, entry StoreEntry) (*StoreAppSpec, error) {
-	file := strings.TrimSpace(entry.File)
-	if file == `` {
-		file = entry.Ident + `.toml`
-	}
-	appRaw, err := s.fetchStoreFile(repo, file)
-	if err != nil {
-		return nil, err
-	}
-	spec, err := ParseStoreApp(appRaw.Data)
-	if err != nil {
-		return nil, err
-	}
-	if spec.Ident == `` {
-		spec.Ident = entry.Ident
-	}
-	if spec.Name == `` {
-		spec.Name = entry.Name
-	}
-	// 最后更新时间：描述里声明的 updated 优先，其次描述文件时间、索引文件时间、同步时刻
-	spec.UpdatedAt = resolveStoreUpdatedAt(spec, appRaw.ModTime, raw.ModTime, time.Now())
-	spec.Raw = appRaw.Data
-	return spec, nil
-}
-
-// specToModel 把解析后的应用描述转换为持久化模型
-func (s *StoreService) specToModel(repo *storedata.Repo, repoKey string, spec *StoreAppSpec, entry StoreEntry) *storedata.App {
-	file := strings.TrimSpace(entry.File)
-	if file == `` {
-		file = entry.Ident + `.toml`
-	}
-	return &storedata.App{
-		RepoKey:     repoKey,
-		LastAppURL:  strings.TrimSpace(entry.File),
-		Ident:       spec.Ident,
-		Name:        spec.Name,
-		Version:     spec.Version,
-		Category:    spec.Category,
-		Icon:        spec.Icon,
-		Homepage:    spec.Homepage,
-		Repository:  spec.Repository,
-		OpenSource:  storeOnOff(spec.OpenSource),
-		License:     spec.License,
-		Author:      spec.Author,
-		AuthorURL:   spec.AuthorURL,
-		Summary:     spec.Summary,
-		Description: spec.Description,
-		Tags:        strings.Join(spec.Tags, `,`),
-		Requires:    strings.Join(spec.Requires, `,`),
-		UpdatedAt:   spec.UpdatedAt,
-		Channel:     DefaultStoreChannel(spec).Name,
-		Channels:    wrapStoreList(storeChannelNames(spec.Channels)),
-		Arch:        wrapStoreList(spec.Arch),
-		Spec:        string(spec.Raw),
-		File:        file,
-	}
-}
-
-// storeOnOff 布尔值转 on/off 存储形态（App.OpenSource 用）
-func storeOnOff(v bool) string {
-	if v {
-		return `on`
-	}
-	return `off`
-}
-
 // AppRepoTags 拉取开源应用的项目 tag 版本列表（实时请求，最新在前；不落库）。
 // 仅对声明开源（open_source = on）且附了项目地址的应用生效。
 func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
@@ -258,6 +191,7 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		Options:          spec.Options,
 		Volumes:          spec.Volumes,
 		Ports:            spec.Ports,
+		Networks:         spec.Networks,
 		SchemaOK:         spec.Schema == StoreSpecSchema,
 		InstallPlan:      storeInstallPlan(spec),
 		ChannelLabel:     DefaultStoreChannel(spec).Label,

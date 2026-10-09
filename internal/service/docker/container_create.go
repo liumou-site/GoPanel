@@ -10,6 +10,7 @@ package docker
 import (
 	"context"
 	"fmt"
+	"net/netip"
 
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
@@ -59,6 +60,7 @@ type ContainerCreateInput struct {
 
 	Network    string              `json:"network"`     // 加入的网络（空 = Docker 默认 bridge）
 	Aliases    []string            `json:"aliases"`     // 网络内别名
+	StaticIP   string              `json:"static_ip"`   // 固定 IPv4（仅在指定自定义网络时生效）
 	Hostname   string              `json:"hostname"`    // 容器主机名
 	ExtraHosts []ContainerCreateKV `json:"extra_hosts"` // 额外 hosts（host → ip）
 
@@ -94,7 +96,13 @@ func (s *Service) CreateContainer(in *ContainerCreateInput) (string, error) {
 	if _, err := cli.ContainerInspect(ctx, in.Name, client.ContainerInspectOptions{}); err == nil {
 		return ``, fmt.Errorf(`容器 %s 已存在`, in.Name)
 	}
-	tc := &containerCreateContext{input: in}
+	// 自定义网络 + 固定 IP：静态地址依赖网络 inspect 校验（存在性 / 驱动 / 子网 /
+	// 占用），放在任务外先拦一道，避免任务跑完才报「创建容器失败」
+	netName, staticIP, err := s.resolveContainerNetwork(in.Network, in.StaticIP)
+	if err != nil {
+		return ``, err
+	}
+	tc := &containerCreateContext{input: in, staticIP: staticIP, network: netName}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeDocker,
 		Operate:      taskdata.OperateContainerCreate,
@@ -110,7 +118,9 @@ func (s *Service) CreateContainer(in *ContainerCreateInput) (string, error) {
 // containerCreateContext 创建容器任务的共享上下文。
 type containerCreateContext struct {
 	input       *ContainerCreateInput
-	containerID string // 创建成功后的容器 ID（启动失败时清理用）
+	containerID string     // 创建成功后的容器 ID（启动失败时清理用）
+	network     string     // 校验后的自定义网络名（空 = 默认 bridge）
+	staticIP    netip.Addr // 校验后的固定 IPv4（零值 = 不指定）
 }
 
 // taskStepCreateCheckImage 镜像检查：本地缺失或 force_pull 时拉取（本地已有
@@ -154,7 +164,7 @@ func taskStepCreateContainer(tc *containerCreateContext, s *Service) tasksvc.Ste
 			return err
 		}
 		defer func() { _ = cli.Close() }()
-		config, hostConf, netConf, err := buildContainerSpec(tc.input)
+		config, hostConf, netConf, err := buildContainerSpec(tc.input, tc.network, tc.staticIP)
 		if err != nil {
 			return err
 		}
@@ -178,6 +188,9 @@ func taskStepCreateContainer(tc *containerCreateContext, s *Service) tasksvc.Ste
 		tc.containerID = res.ID
 		for _, w := range res.Warnings {
 			r.Logf(`⚠ %s`, w)
+		}
+		if tc.staticIP.IsValid() {
+			r.Logf(`已加入网络 %s，固定 IP %s`, tc.network, tc.staticIP)
 		}
 		r.Logf(`容器已创建：%s`, shortID(res.ID))
 		return nil

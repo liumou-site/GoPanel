@@ -110,6 +110,29 @@ master 这一轮（PR #99）把整套副本机制**删掉**了 —— 结论比�
    `check-mirror-coverage` / `check-dockerfile-from-args` / `check-yaml-script-posix` /
    `sh-selftest` 全绿；`bash -n` / `sh -n` 通过；假引擎端到端跑 `run_module`，
    实参里只剩 `-v $PWD:$PWD -w $PWD` 与 `-v <empty-go>:/go`。
+### 2026-10-09（PR #95 门禁判红：两个文件越过 250 行告警线，按职责拆文件）
+
+1. 现象（PR #95）：后端规范检查判红，失败项 `line_count`——
+   「发现 29 个文件超过警告行数 (250 行)」。
+
+2. 根因：本 PR 的新增代码把**两个已接近阈值的文件**推过了 250 行：
+   - `internal/service/store/store_app_service.go` 269 → 271（新增 `Networks` 字段与其赋值）；
+   - `internal/service/store/store_install.go`      237 → 258（新增 `applyNetworkDecls` 及其调用）。
+   两者本身内容没问题，是「文件职责太杂 + 差几行就压线」叠加所致。
+
+3. 改法（只挪位置，不动逻辑）：
+
+   - `applyNetworkDecls` 从 `store_install.go` 移到 `store_network_inject.go` ——
+     网络注入逻辑本就归这个文件（`injectStoreNetworks` / `storeNetworkSummary` 都在此），
+     `store_install.go` 只保留编排装配的调用；该文件 258 → 239。
+   - `store_app_service.go` 里的「描述 → 持久化模型」转换
+     （`fetchStoreApp` / `specToModel` / `storeOnOff`）拆到新文件
+     `store_app_model.go`，与同文件的「视图组装 / 查询」职责分开；
+     该文件 271 → 203，拆出的新文件各自远低于阈值。
+
+4. 验证：逐一核对本 PR 触达的 .go 文件行数均 ≤250（测试文件 ≤300）；
+   导入项逐个确认仍在使用，无重复符号、无未用导入；`gofmt` 口径（无行首空格 / 行尾空白）
+   已核对。逻辑零改动，仅文件归属变化。
 
 ### 2026-10-09（构建门禁——配置副本别当项目根，前端线不再空跑判红；连带 go.mod 的两处真伤）
 
@@ -276,6 +299,34 @@ master 这一轮（PR #99）把整套副本机制**删掉**了 —— 结论比�
 
 6. 测试：渠道镜像嵌套引用展开（含切换镜像源后跟随）、循环引用不死循环；
    `go test ./internal/service/store/` 通过，前端 typecheck / oxlint / prettier 全绿。
+
+### 2026-10-09（自定义网络——容器创建与商店描述都能钉住地址）
+
+1. 需求（ISSUE #92）：应用要能开自定义网络，开完之后在描述里设网络信息、
+   并给容器定一个固定 IP。落到面板就是两处：**手动创建容器**时能选网络填地址，
+   **应用商店**的 `app.toml` 能用声明描述网络与固定地址。
+
+2. 容器创建这条路（`internal/service/docker`）：入参补 `static_ip`，地址写进
+   `EndpointsConfig[网络].IPAMConfig.IPv4Address`（对齐 `docker run --ip`）。
+   固定 IP 的三个前提在**任务外**先拦一道，不等「创建容器失败」才暴露：
+   网络必须存在、驱动必须支持（仅 bridge / overlay）、地址必须在网络声明的
+   IPAM 子网内且未被占用。判定逻辑拆成纯函数（`staticIPv4InSubnets` /
+   `staticIPv4InUse` / `hasNetworkSubnet`），单测覆盖；网络列表顺带返回子网，
+   前端选单直接标出可用网段。
+
+3. 商店这条路（`internal/service/store`）：`app.toml` 新增 `[[networks]]`
+   声明（name / driver / subnet / gateway / external / service / static_ip），
+   安装时注入编排顶层 `networks:`，并把固定 IP 写进对应服务的
+   `networks.<名>.ipv4_address`（服务原本用短语法列网络时整表升级为长语法，
+   原有别名保留）。**模板优先**：编排里已声明同名网络时描述声明被忽略并告警。
+   解析阶段就校验「固定 IP 缺 service / 缺 subnet / 不在子网内 / 网关越界」，
+   不把错误留到安装时才炸——那时代价是半个装起来的应用。
+
+4. 两条路走同一套判定口径（网络存在、驱动白名单、地址归属），前端做轻校验把
+   错误提前（非法 IPv4 / 越界 / 驱动不支持 / 未选网络），服务端仍会复核。
+
+5. 文档：商店规范新增 2.8「自定义网络」（原 2.8~2.10 顺延为 2.9~2.11，
+   `contributing.md` 的锚点同步）；README 的容器管理一节补一条。
 
 ### 2026-10-09（构建门禁——「`go 指令 == 镜像内置的补丁版」成为一个会自己开口的判据）
 

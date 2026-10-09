@@ -55,6 +55,7 @@ interface CreateFormValues {
   extra_hosts_text?: string;
   aliases_text?: string;
   network?: string;
+  static_ip?: string;
   hostname?: string;
   user?: string;
   cmd?: string;
@@ -139,6 +140,7 @@ export default function ContainerCreateModal({
         labels: parseKVText(v.labels_text, "="),
         extra_hosts: parseKVText(v.extra_hosts_text, ":"),
         network: v.network,
+        static_ip: v.static_ip,
         aliases: (v.aliases_text ?? "")
           .split(",")
           .map((s) => s.trim())

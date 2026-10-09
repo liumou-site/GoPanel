@@ -49,6 +49,8 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	}
 	// 健康检查声明注入：渲染后按服务写入 healthcheck 段（模板自带的服务跳过）
 	compose, warnings = applyHealthChecks(composeInject{compose: compose, spec: spec, vars: vars, edited: edited}, warnings)
+	// 自定义网络声明注入：渲染后写顶层 networks 段，并把固定 IP 落到对应服务
+	compose, warnings = applyNetworkDecls(composeInject{compose: compose, spec: spec, vars: vars, edited: edited}, warnings)
 	// 仓库键是完整 URL（含 ://），落盘前换算为安全目录段（冒号会破坏 Docker 卷规格）
 	workDir := storeAppWorkDirOf(s.storeWorkRoot(), app)
 	// 挂载配置：优先采用用户在安装向导中的确认结果（宿主机路径可改、可新增、可设属主/属组），
