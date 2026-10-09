@@ -1,5 +1,37 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（Docker 网络：默认值预填 + 地址格式实时校验）
+
+1. 需求：ISSUE #104。创建网络时子网 / 网关全靠手填，多数人既不知道该填什么
+   位宽，也不知道 IPv6 的格式；填错要等提交后由服务端报错，来回试成本高。
+   本次把「默认值」和「实时校验」都补上。
+
+2. 默认值（前端 `views/Docker/NetworkSubnetFields.tsx` + `NetworkCreateModal.tsx`）：
+   - IPv4 默认勾选时预填 `172.30.0.0/24` + 网关 `172.30.0.1`；
+   - 勾上 IPv6 时预填 `fd00::/64` + 网关 `fd00::1`（ULA 私网段，不用向运营商申请）；
+   - 改动子网时网关同步改成新网段内第一个可用地址 —— 与 Docker 自己分配网关
+     的取法一致。默认值写在 `initialValues` 里，不依赖 `afterOpenChange` 时序
+     （`destroyOnHidden` + `preserve=false` 时字段可能尚未挂载）。
+
+3. 实时校验（新增 `utils/netLiteral.ts` / `netCidr.ts` / `netSubnet.ts`）：
+   - 子网：位宽可省略（IPv4 按 24 / IPv6 按 64 补全），补全后地址与协议都必须合法；
+   - 网关：与子网同族、且落在网段内，否则即时标红；
+   - 接入容器的静态 IPv4 / IPv6 同样做了字面量校验。
+   三个工具文件按「字面量判定 → 掩码运算 → 子网语义」单向依赖拆开，各自都在
+   250 行以内；原先散在 `ContainerCreateNetwork.tsx` 里的 `isIPv4` / `ipv4InCidr`
+   改为复用同一份实现，避免第二套口径。
+
+4. 后端（`internal/service/docker/network_spec.go`）：子网允许省略 `/前缀长度`
+   （`172.30.0.0` 等价于 `172.30.0.0/24`），补全位宽后再掩成网络地址。Docker CLI
+   对这种写法直接报错，面板补全比报错更省事；位宽缺省值与前端同源（v4→24、v6→64）。
+   新增单测覆盖「补位宽」与「补位宽后再掩码」两条路径。
+
+5. 验证：浏览器实测开窗预填、勾 IPv6 预填、改子网网关随动、非法子网 / 族不匹配 /
+   网关越界均即时标红；前端 `tsc --noEmit`、`oxlint`、`prettier --check` 全绿；
+   子网工具函数 39 条断言全通过（`normalizeSubnet` / `gatewayForSubnet` /
+   `ipv4InCidr` / `ipv6InCidr` 等）。本机无 Go 工具链，后端按等价逻辑核过后提交，
+   由 CI 跑 `go test ./internal/service/docker/`。
+
 ### 2026-10-09（Docker 网络——从「只看清单」补到「可创建 / 可接入」）
 
 1. 需求：ISSUE #93。面板对 Docker 网络此前只有只读视图（清单 + 详情 + 清理

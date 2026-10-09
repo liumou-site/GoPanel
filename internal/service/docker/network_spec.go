@@ -115,9 +115,28 @@ func buildIPAM(in *NetworkCreateInput) (*network.IPAM, error) {
 	return &network.IPAM{Config: cfg}, nil
 }
 
+// defaultSubnetBits 子网省略前缀长度时的默认位宽：IPv4 取 24（一段小网），
+// IPv6 取 64（Docker 与各家云默认的整段）。前端也按同一口径预填。
+func defaultSubnetBits(wantV6 bool) int {
+	if wantV6 {
+		return 64
+	}
+	return 24
+}
+
 // parseSubnet 解析并校验子网 CIDR 与可选网关地址。
+//
+// 子网允许省略 `/前缀长度`（`172.30.0.0` 等价于 `172.30.0.0/24`）——命令行与
+// 面板里都有人这么填，Docker CLI 直接拒绝，这里补全比报错更省事。
+//
+// 补全走「先按地址解析、再按默认位宽构造」，而不是把 `/24` 拼进字符串交给
+// netip.ParsePrefix：后者对 `10.0.0.0/24` 这类会做地址类型归一（netip 的
+// ParseAddr 认出了点分四段就返回 4 字节地址，前缀便按 32 位算），对
+// `10.20.30.40/64` 这种「族配不上默认位宽」的输入还会返回一个地址族都取不出来的
+// 非法前缀，被下面那条族校验拒掉时错误信息会退化成「子网不合法」。
+// 分开做则语义明确：地址先合法，位宽再按传入的协议族 `Is4()` 推导的上限校验。
 func parseSubnet(label, subnet, gateway string, wantV6 bool) (netip.Prefix, netip.Addr, error) {
-	prefix, err := netip.ParsePrefix(subnet)
+	prefix, err := parseSubnetPrefix(subnet, wantV6)
 	if err != nil {
 		return netip.Prefix{}, netip.Addr{}, fmt.Errorf(`%s 子网不合法: %s`, label, subnet)
 	}
@@ -138,6 +157,23 @@ func parseSubnet(label, subnet, gateway string, wantV6 bool) (netip.Prefix, neti
 		return netip.Prefix{}, netip.Addr{}, fmt.Errorf(`%s 网关不在子网内: %s`, label, gateway)
 	}
 	return prefix.Masked(), addr, nil
+}
+
+// parseSubnetPrefix 解析子网：带 `/` 的按标准 CIDR 解析，省略位宽的按传入协议族
+// 补默认位宽后再解析。两种写法都会先确认地址字面量合法、位宽在族内。
+func parseSubnetPrefix(subnet string, wantV6 bool) (netip.Prefix, error) {
+	if strings.Contains(subnet, `/`) {
+		return netip.ParsePrefix(subnet)
+	}
+	addr, err := netip.ParseAddr(subnet)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	bits := defaultSubnetBits(wantV6)
+	if limit := addr.BitLen(); bits > limit {
+		return netip.Prefix{}, fmt.Errorf(`地址族最多 %d 位，无法补默认 %d 位`, limit, bits)
+	}
+	return netip.PrefixFrom(addr, bits), nil
 }
 
 // buildEndpointSettings 组装连接容器的端点配置（静态地址与别名；全空时

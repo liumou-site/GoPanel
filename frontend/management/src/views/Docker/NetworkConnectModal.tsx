@@ -5,6 +5,7 @@ import { connectDockerNetwork } from "@/api/docker_network";
 import { getDockerContainers } from "@/api/docker";
 import type { DockerContainerItem } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
+import { isIPv4, isIPv6 } from "@/utils/netLiteral";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -18,6 +19,17 @@ interface FormValues {
   ipv4_address?: string;
   ipv6_address?: string;
   aliases_text?: string;
+}
+
+/** 静态地址校验：留空即自动分配，填了则必须是所属协议的合法字面量 */
+function addressRule(family: "ipv4" | "ipv6") {
+  const label = family === "ipv6" ? "IPv6" : "IPv4";
+  const check = family === "ipv6" ? isIPv6 : isIPv4;
+  return (_rule: unknown, value: string | undefined) => {
+    const text = (value ?? "").trim();
+    if (!text || check(text)) return Promise.resolve();
+    return Promise.reject(new Error(`请输入合法的 ${label} 地址`));
+  };
 }
 
 export default function NetworkConnectModal({
@@ -98,11 +110,21 @@ export default function NetworkConnectModal({
           />
         </Form.Item>
         <div className="docker-create-grid">
-          <Form.Item name="ipv4_address" label="静态 IPv4" extra="留空自动分配">
-            <Input placeholder="172.30.0.5" allowClear />
+          <Form.Item
+            name="ipv4_address"
+            label="静态 IPv4"
+            extra="留空自动分配"
+            rules={[{ validator: addressRule("ipv4") }]}
+          >
+            <Input placeholder="172.30.0.5" allowClear className="pm-mono" />
           </Form.Item>
-          <Form.Item name="ipv6_address" label="静态 IPv6" extra="留空自动分配">
-            <Input placeholder="fd00:abcd::5" allowClear />
+          <Form.Item
+            name="ipv6_address"
+            label="静态 IPv6"
+            extra="留空自动分配；例 fd00::5"
+            rules={[{ validator: addressRule("ipv6") }]}
+          >
+            <Input placeholder="fd00::5" allowClear className="pm-mono" />
           </Form.Item>
         </div>
         <Form.Item name="aliases_text" label="网络别名" extra="英文逗号分隔">
