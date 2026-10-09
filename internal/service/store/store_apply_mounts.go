@@ -57,10 +57,11 @@ func effectiveStoreMounts(spec *StoreAppSpec, submitted []StoreApplyMount) ([]St
 			return nil, nil, err
 		}
 		// spec 默认项若未填属主 / 属组则沿用 spec 声明（前端默认已回填，此处兜底）；
-		// 只读标记同理：用户未显式指定（nil）时沿用 spec 的 read_only 声明
-		readOnly := false
+		// 只读标记与配置初始化同理：用户未显式指定时沿用 spec 声明
+		readOnly, syncFrom, syncRequired := false, ``, false
 		if base, ok := specByContainer[container]; ok {
 			readOnly = base.ReadOnly
+			syncFrom, syncRequired = base.SyncFrom, base.SyncRequired
 			if uid == `` && gid == `` {
 				uid, gid = base.UID, base.GID
 			}
@@ -68,9 +69,31 @@ func effectiveStoreMounts(spec *StoreAppSpec, submitted []StoreApplyMount) ([]St
 		if item.ReadOnly != nil {
 			readOnly = *item.ReadOnly
 		}
-		out = append(out, StoreMount{Host: host, Container: container, ReadOnly: readOnly, UID: uid, GID: gid})
+		// 同步声明由 spec 承载（安装向导不改同步行为，只改宿主机路径）：
+		// 回填 spec 基线，避免「改过宿主路径」导致配置初始化被静默取消
+		out = append(out, StoreMount{
+			Host: host, Container: container, ReadOnly: readOnly, UID: uid, GID: gid,
+			SyncFrom: syncFrom, SyncRequired: syncRequired,
+		})
 	}
 	return out, warnings, nil
+}
+
+// storeMountOverrides 用户提交的宿主机路径改写映射（容器路径 → 宿主机路径）：
+// 配置初始化要落在用户实际选定的位置，而不是 spec 里的默认值。
+func storeMountOverrides(submitted []StoreApplyMount) map[string]string {
+	if len(submitted) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(submitted))
+	for _, item := range submitted {
+		container, host := strings.TrimSpace(item.Container), strings.TrimSpace(item.Host)
+		if container == `` || host == `` {
+			continue
+		}
+		out[container] = host
+	}
+	return out
 }
 
 // storeMountsChanged 判断生效挂载与 spec 声明是否不同：任一宿主机路径 / 只读

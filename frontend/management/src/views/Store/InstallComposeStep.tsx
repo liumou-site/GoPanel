@@ -1,7 +1,11 @@
 /** 安装向导第二步：展示按第一步参数生成的 compose（yml），支持进入编辑模式手工调整 */
 import { Alert, Button, Collapse, Input, Space, Typography } from "antd";
 import { EditOutlined, ReloadOutlined, SaveOutlined } from "@ant-design/icons";
-import type { StorePlanDatabase, StorePlanMount } from "@/types/store/response";
+import type {
+  StorePlanDatabase,
+  StorePlanMount,
+  StorePlanSync,
+} from "@/types/store/response";
 import { COMPOSE_NOTICE, isComposeUntouched } from "./installCompose";
 
 interface Props {
@@ -11,6 +15,7 @@ interface Props {
   value: string;
   editing: boolean; /** 是否处于编辑模式（必填） */
   mounts: StorePlanMount[]; /** 挂载点列表（必填） */
+  syncs: StorePlanSync[]; /** 配置初始化列表（宿主机缺失时从容器补齐，必填） */
   warnings: string[]; /** 安装警告信息列表（必填） */
   /** 数据库关联概要（声明了关联且已选实例时返回，按组排列），可选 */
   databases?: StorePlanDatabase[] | null;
@@ -32,6 +37,7 @@ export default function InstallComposeStep({
   value,
   editing,
   mounts,
+  syncs,
   warnings,
   databases,
   envFile,
@@ -99,6 +105,16 @@ export default function InstallComposeStep({
           type="info"
           showIcon
           message={`安装前会把挂载目录 ${item.host} 属主调整为 ${item.uid}:${item.gid || item.uid}（容器内进程以该账号运行）`}
+          style={{ marginBottom: 8 }}
+        />
+      ))}
+      {syncs.map((item) => (
+        <Alert
+          key={`sync-${item.dir}-${item.source}`}
+          type="info"
+          showIcon
+          message={`宿主机 ${item.host} 不存在时会从容器 ${item.source} 复制过来（安装时自动完成）`}
+          description={`容器内该路径的应用默认配置会同步到宿主机 ${item.dir}；宿主机已有文件不覆盖，之后改配置直接改宿主机文件即可。${item.required ? "" : "同步失败仅告警，不阻断安装。"}`}
           style={{ marginBottom: 8 }}
         />
       ))}

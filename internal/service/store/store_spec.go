@@ -114,6 +114,11 @@ type StoreMount struct {
 	ReadOnly  bool   `json:"read_only"` // 是否只读
 	UID       string `json:"uid"`       // 目标属主：数字 uid 或英文用户名（空=不调整属主）
 	GID       string `json:"gid"`       // 目标属组：数字 gid 或英文组名（空=缺省取 uid）
+	// SyncFrom 配置初始化：宿主机路径不存在时从容器内该路径补齐（空=不同步）；
+	// 已存在的宿主机内容一律保留，见 store_sync.go。
+	SyncFrom string `json:"sync_from"`
+	// SyncRequired 同步失败是否中断安装（缺省 false：仅告警，容器仍按现有配置启动）
+	SyncRequired bool `json:"sync_required"`
 }
 
 // StorePort 建议的端口暴露。

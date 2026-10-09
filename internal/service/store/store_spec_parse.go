@@ -4,6 +4,7 @@ package service
 import (
 	"fmt"
 	"net/url"
+	pathpkg "path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -90,9 +91,61 @@ func normalizeMounts(raw []mountRaw) ([]StoreMount, error) {
 		if err := validateStoreOwnerKey(`卷挂载 `+host+` 的 gid`, gid); err != nil {
 			return nil, err
 		}
-		out = append(out, StoreMount{Host: host, Container: container, ReadOnly: m.ReadOnly, UID: uid, GID: gid})
+		syncFrom, syncRequired, err := normalizeMountSync(host, container, m.Sync)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, StoreMount{
+			Host: host, Container: container, ReadOnly: m.ReadOnly, UID: uid, GID: gid,
+			SyncFrom: syncFrom, SyncRequired: syncRequired,
+		})
 	}
 	return out, nil
+}
+
+// normalizeMountSync 规范化 `[volumes.sync]` 配置初始化声明：
+//   - 未声明 / skip = true → 不同步（返回空串）；
+//   - from 为空 → 解析报错（声明了同步却没说同步什么，是描述写错而非可忽略项）；
+//   - 容器内源路径必须能被宿主机挂载点容纳（源在容器路径下，或容器路径在源目录下），
+//     否则这条声明既不会生效也没法解释，直接拒绝；
+//   - require 与 optional 同时显式声明 true → 语义自相矛盾，拒绝。
+//
+// 返回「容器内源路径」与「同步失败是否中断安装」。
+func normalizeMountSync(host, container string, raw *syncRaw) (string, bool, error) {
+	if raw == nil || raw.Skip {
+		return ``, false, nil
+	}
+	from := strings.TrimSpace(raw.From)
+	if from == `` {
+		return ``, false, fmt.Errorf(`卷挂载 %s 声明了 [volumes.sync] 但缺少 from（容器内源路径）`, host)
+	}
+	if !strings.HasPrefix(from, `/`) {
+		return ``, false, fmt.Errorf(`卷挂载 %s 的 sync.from 必须是容器内绝对路径（当前 %q）`, host, from)
+	}
+	if !strings.HasPrefix(container, `/`) {
+		return ``, false, fmt.Errorf(`卷挂载 %s 的容器路径必须是绝对路径（当前 %q）`, host, container)
+	}
+	if !pathContains(container, from) && !pathContains(from, container) {
+		return ``, false, fmt.Errorf(
+			`卷挂载 %s 的 sync.from（%s）与容器路径（%s）没有包含关系，面板无法定位同步目标`, host, from, container)
+	}
+	if raw.Require && raw.Optional {
+		return ``, false, fmt.Errorf(`卷挂载 %s 的 [volumes.sync] require 与 optional 不能同时为 true`, host)
+	}
+	// 缺省「失败仅告警」：配置初始化是锦上添花，不该因为镜像临时不可用而让整个安装失败
+	return from, raw.Require, nil
+}
+
+// pathContains 判断 path 是否等于 base 或位于 base 之下（POSIX 语义，两侧先 Clean）。
+func pathContains(path, base string) bool {
+	path, base = pathpkg.Clean(path), pathpkg.Clean(base)
+	if path == base {
+		return true
+	}
+	if base == `/` {
+		return strings.HasPrefix(path, `/`)
+	}
+	return strings.HasPrefix(path, base+`/`)
 }
 
 // storeHealthCheckDefaults 健康检查缺省节奏（秒）

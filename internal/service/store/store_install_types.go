@@ -20,14 +20,15 @@ type StoreInstallResult struct {
 
 // StoreInstallPlan 安装计划（dry-run 时返回给前端预览）
 type StoreInstallPlan struct {
-	Ident    string            `json:"ident"`    // 应用标识
-	Version  string            `json:"version"`  // 应用版本
-	Compose  string            `json:"compose"`  // 渲染后的编排文件内容
-	EnvFile  string            `json:"env_file"` // 明文变量文件路径
-	Vars     map[string]string `json:"vars"`     // 本次使用的变量
-	Warnings []string          `json:"warnings"` // 安装前的警告提示
-	Mounts   []StoreMountPlan  `json:"mounts"`   // 安装前会准备权限的挂载目录
-	Edited   bool              `json:"edited"`   // 返回的编排文件是否为用户手工编辑内容
+	Ident    string               `json:"ident"`    // 应用标识
+	Version  string               `json:"version"`  // 应用版本
+	Compose  string               `json:"compose"`  // 渲染后的编排文件内容
+	EnvFile  string               `json:"env_file"` // 明文变量文件路径
+	Vars     map[string]string    `json:"vars"`     // 本次使用的变量
+	Warnings []string             `json:"warnings"` // 安装前的警告提示
+	Mounts   []StoreMountPlan     `json:"mounts"`   // 安装前会准备权限的挂载目录
+	Syncs    []StoreSyncOperation `json:"syncs"`    // 安装时从容器补齐的宿主机路径（配置初始化）
+	Edited   bool                 `json:"edited"`   // 返回的编排文件是否为用户手工编辑内容
 
 	// Databases 数据库关联概要（应用声明了数据库关联且用户选择了实例时返回）
 	Databases []StoreDatabaseLink `json:"databases,omitempty"`

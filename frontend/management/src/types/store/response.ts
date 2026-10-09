@@ -170,6 +170,18 @@ export interface StorePlanMount {
   gid: string;
 }
 
+/** 安装时从容器补齐的宿主机路径（配置初始化：宿主机原本不存在才复制） */
+export interface StorePlanSync {
+  /** 应用声明的宿主机挂载点（原样展示） */
+  host: string;
+  /** 宿主机实际目标路径 */
+  dir: string;
+  /** 容器内源路径（应用声明的 [volumes.sync].from） */
+  source: string;
+  /** 同步失败是否中断安装 */
+  required: boolean;
+}
+
 export interface StorePlanResult {
   /** 下行数据：应用标识 */
   ident: string;
@@ -193,6 +205,8 @@ export interface StorePlanResult {
   databases?: StorePlanDatabase[];
   /** 安装前会调整属主的挂载目录 */
   mounts?: StorePlanMount[];
+  /** 安装时会从容器补齐的宿主机路径（配置初始化，[volumes.sync] 声明且宿主机缺失） */
+  syncs?: StorePlanSync[];
   /** 返回的编排文件是否为用户手工编辑内容 */
   edited: boolean;
   /** 应用声明的特殊权限（[permissions] 段存在且需确认时返回） */
