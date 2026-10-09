@@ -102,7 +102,9 @@ func TestBuildNetworkCreateOptionsIPv6Validation(t *testing.T) {
 		{name: `IPv6 子网填成 IPv4`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `10.0.0.0/8`}},
 		{name: `IPv6 网关族不符`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `fd00::/64`, IPv6Gateway: `10.0.0.1`}},
 		{name: `IPv6 网关不在子网内`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `fd00::/64`, IPv6Gateway: `fd01::1`}},
-		{name: `IPv4 子网非法 CIDR`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0`}},
+		{name: `IPv4 子网不是地址`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0`}},
+		{name: `IPv4 子网段值越界`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `300.1.1.1`}},
+		{name: `IPv4 子网位宽越界`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0/33`}},
 		{name: `IPv4 网关族不符`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0/16`, IPv4Gateway: `fd00::1`}},
 		{name: `IPv4 网关不在子网内`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `172.30.0.0/16`, IPv4Gateway: `172.31.0.1`}},
 	}
@@ -124,6 +126,63 @@ func TestBuildNetworkCreateOptionsSubnetMasked(t *testing.T) {
 	}
 	if got := opts.IPAM.Config[0].Subnet.String(); got != `172.30.0.0/16` {
 		t.Fatalf("子网未掩码: %s", got)
+	}
+}
+
+func TestBuildNetworkCreateOptionsSubnetDefaultBits(t *testing.T) {
+	// 省略前缀长度时按 IPv4 /24、IPv6 /64 补全（前端预填与此同口径）
+	in := &NetworkCreateInput{
+		Name:       `bare-net`,
+		IPv4:       boolPtr(true),
+		IPv4Subnet: `172.30.0.0`,
+		IPv6:       boolPtr(true),
+		IPv6Subnet: `fd00:abcd::`,
+	}
+	opts, err := buildNetworkCreateOptions(in)
+	if err != nil {
+		t.Fatalf("省略位宽应通过: %v", err)
+	}
+	if opts.IPAM == nil || len(opts.IPAM.Config) != 2 {
+		t.Fatalf("IPAM 应含两条子网配置: %+v", opts.IPAM)
+	}
+	if got := opts.IPAM.Config[0].Subnet.String(); got != `172.30.0.0/24` {
+		t.Fatalf("IPv4 未补 /24: %s", got)
+	}
+	if got := opts.IPAM.Config[1].Subnet.String(); got != `fd00:abcd::/64` {
+		t.Fatalf("IPv6 未补 /64: %s", got)
+	}
+}
+
+func TestBuildNetworkCreateOptionsSubnetDefaultBitsFamilyMismatch(t *testing.T) {
+	// 省略位宽时按传入的协议族补全，IPv6 栏填 IPv4 地址要拦下（不能因 /64 配不上
+	// IPv4 就退化成「子网不合法」——那会与「子网地址族不匹配」这条真正的理由混淆）
+	cases := []struct {
+		name string
+		in   *NetworkCreateInput
+	}{
+		{name: `IPv6 栏填 IPv4 且省略位宽`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `10.0.0.0`}},
+		{name: `IPv6 栏填带位宽的 IPv4`, in: &NetworkCreateInput{Name: `n`, IPv6: boolPtr(true), IPv6Subnet: `10.0.0.0/8`}},
+		{name: `IPv4 栏填省略位宽的 IPv6`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `fd00::`}},
+		{name: `IPv4 栏填带位宽的 IPv6`, in: &NetworkCreateInput{Name: `n`, IPv4: boolPtr(true), IPv4Subnet: `fd00::/64`}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := buildNetworkCreateOptions(tc.in); err == nil {
+				t.Fatalf("期望校验失败，实际通过")
+			}
+		})
+	}
+}
+
+func TestBuildNetworkCreateOptionsSubnetDefaultBitsMasked(t *testing.T) {
+	// 省略位宽且填的是主机地址时，补位宽后仍要掩成网络地址
+	in := &NetworkCreateInput{Name: `bare-host`, IPv4: boolPtr(true), IPv4Subnet: `10.20.30.40`}
+	opts, err := buildNetworkCreateOptions(in)
+	if err != nil {
+		t.Fatalf("应通过: %v", err)
+	}
+	if got := opts.IPAM.Config[0].Subnet.String(); got != `10.20.30.0/24` {
+		t.Fatalf("未按 /24 掩码: %s", got)
 	}
 }
 
