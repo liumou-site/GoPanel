@@ -15,7 +15,8 @@
 #            （两条独立流水线，前后端各一格状态）
 #    实现：scripts/cnb/gvt-hook-check.sh → `docker run <gvt 官方检查镜像>
 #          hook -m <模块>`，与 push 线**同源**（检查项由 .gvt/hook/ 决定）。
-#          ISSUE #100 起镜像为 **1.3.0**（CNB 制品库地址），检查环境全部由
+#          ISSUE #100 起镜像为 **1.3.0**（CCR 地址；CNB 制品库那份需登录才能拉），
+#          检查环境全部由
 #          镜像决定：前端依赖与 Node 由镜像入口 / gvt / vite+ 自己处理，
 #          本仓库不再自己拼环境（详见 .cnb/pr-produce.yml 与脚本头部）。
 #    落点：**根组织 ARM64 自托管构建机**（runner.namespace: group）——

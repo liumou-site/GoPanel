@@ -30,16 +30,24 @@
 #
 #  ── 镜像是什么 ─────────────────────────────────────────────
 #  gvt 项目把代码检查能力打包成两个**多架构**（linux/amd64 + linux/arm64）镜像：
-#    docker.cnb.cool/liumou_site/gvt/check-backend     Go 后端
-#    docker.cnb.cool/liumou_site/gvt/check-frontend    Vue / React 前端
+#    ccr.ccs.tencentyun.com/gvt-check/backend     Go 后端
+#    ccr.ccs.tencentyun.com/gvt-check/frontend    Vue / React 前端
 #  镜像内已装好 go / node 工具链、gvt 本体与各检查工具（goimports /
 #  staticcheck / unparam / golangci-lint / oxlint / prettier…），入口脚本
 #  会把参数透传给 `gvt`。挂源码、传模块即可，宿主机什么都不用装。
 #  详见 https://docs.gvt.liumou.site/docker/check-images
 #
-#  ⚠️ **地址取 CNB 制品库**（`docker.cnb.cool/liumou_site/gvt/...`，ISSUE #83 曾
-#     改去腾讯云 CCR、后按 gvt 上游的结论改回）：这份是 gvt 侧发布的
-#     canonical 位置，与 `.cnb/env.yml` 的 `GVT_CHECK_*_IMAGE` 同源。
+#  ⚠️ **地址取腾讯云 CCR**（`ccr.ccs.tencentyun.com/gvt-check/...`，ISSUE #83）：
+#     gvt 侧 `check-*` 的 canonical 位置是 CNB 制品库
+#     （`docker.cnb.cool/liumou_site/gvt/...`），但那份**拉取前必须 docker login**
+#     （CNB 访问令牌、registry-package 读权限），未登录/凭据失效时按
+#     「匿名不放行」处理，报的正是 `unauthorized to access package`（issue #138）。
+#     CCR 上这份是发版时用 `buildx imagetools create` 从 CNB 原样复制过去的，
+#     同 tag、同平台（多架构），**可匿名拉取** —— 本仓库的检查线不注入制品库
+#     凭据，所以对外消费必须走 CCR。地址与 `.cnb/env.yml` 的
+#     `GVT_CHECK_*_IMAGE` 同源。
+#     ⚠️ 别再改回 CNB 地址：2026-10-09 ISSUE #100 改过一次，PR/PUSH 两条线
+#        当场 15s 双红（拒绝理由即上面那句 unauthorized），已回退。
 #
 #  ── 一次调用 = 一个模块 ─────────────────────────────────────
 #  前后端各是**一条独立流水线**（`.cnb/dev.yml` / `.cnb/pr-produce.yml` 的
@@ -156,8 +164,8 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 fi
 
 # 兜底地址与 .cnb/env.yml / scripts/cnb/image-env.sh 同源（CNB 制品库）。
-BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:1.3.0}}"
-FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:1.3.0}}"
+BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/backend:1.3.0}}"
+FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/frontend:1.3.0}}"
 
 # ------------------------------------------------------------
 # 关掉的检查项（GVT_SKIP_CHECKS）—— 只做「清单校验 + 日志交代」

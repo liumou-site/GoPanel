@@ -8,9 +8,13 @@ gvt 侧（https://cnb.cool/liumou_site/gvt）本轮更新了**前端钩子**的�
 **接法（检查环境完全由镜像决定）**
 
 - 镜像升到 **`check-{backend,frontend}:1.3.0`**（`.cnb/env.yml` 与
-  `scripts/cnb/image-env.sh` 两处同源；地址从腾讯云 CCR 改回 **CNB 制品库** ——
-  那是 gvt 侧发布的 canonical 位置，与 gvt 仓库 `.cnb/check.yml` 的 `CHECK_IMAGE`
-  逐字同源）。tag 仍**钉版本**，不用 `latest`。
+  `scripts/cnb/image-env.sh` 两处同源），tag 仍**钉版本**，不用 `latest`。
+  地址仍取**腾讯云 CCR**（`ccr.ccs.tencentyun.com/gvt-check/...`，ISSUE #83）：
+  gvt canonical 的 CNB 制品库那份**拉取前必须 `docker login`**，而本仓库的
+  检查线不注入制品库凭据 —— 未登录时报的正是 `unauthorized to access package`
+  （issue #138）。CCR 上是同 tag 匿名可拉的复制品。
+  ⚠️ 本轮曾把地址改回 CNB 制品库，PR #101 的两条检查线各在 15s 内判红
+  （日志原文即上面那句 unauthorized），已回退。
 - gvt 1.3.0 里三件事由镜像 / gvt 自己做，本仓库**不再自己拼环境**：
   - 前端依赖（`npm ci` / `pnpm install --frozen-lockfile` / `bun install`）
     由 gvt 的「基础步骤」自己装；

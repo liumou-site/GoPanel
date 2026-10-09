@@ -83,8 +83,13 @@ else
 	ok ".cnb/checks.yml 不再自建工具链镜像（不再 build Dockerfile.lint）"
 fi
 # 镜像地址唯一取值来源：.cnb/env.yml 的 .images-cn.build 与 image-env.sh 同源
+#  ⚠️ 判据按**仓库名 + 镜像名**分别匹配，不写死拼接后的字面量：
+#     `check-backend` 只在 CNB 地址（`gvt/check-backend`）里出现，
+#     CCR 地址是 `gvt-check/backend` —— 钉死前者会在换地址时误判成「没写地址」。
 for f in .cnb/env.yml scripts/cnb/image-env.sh; do
-	if grep -qF 'check-backend' "$f" && grep -qF 'check-frontend' "$f"; then
+	if grep -qF 'backend' "$f" && grep -qF 'frontend' "$f" &&
+		{ grep -qF 'gvt-check/backend' "$f" || grep -qF 'gvt/check-backend' "$f"; } &&
+		{ grep -qF 'gvt-check/frontend' "$f" || grep -qF 'gvt/check-frontend' "$f"; }; then
 		ok "$f 声明了检查镜像地址（唯一取值来源）"
 	else
 		bad "$f 缺少检查镜像地址 —— 门禁与脚本可能各写一份，迟早漂移"
@@ -320,14 +325,16 @@ if [ -f "$GVT_CHECK" ]; then
 		bad "gvt-hook-check.sh 没有调用 \`gvt hook -m\` —— 退回逐项重放就不是「直接调用 gvt」了"
 	fi
 	# ② 必须用 gvt 官方检查镜像（ISSUE #38：不再自建工具链）
-	#    地址形态是 **CNB 制品库的 `gvt/check-{backend,frontend}` 路径** ——
-	#    那是 gvt 侧发布这两个镜像的 canonical 位置，与 `.cnb/env.yml` 同源
-	#    （ISSUE #100：改回 CNB，理由见脚本头部；ISSUE #83 曾改去 CCR）。
-	for pat in '/gvt/check-backend' '/gvt/check-frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
+	#    地址形态是**腾讯云 CCR 的 `gvt-check/{backend,frontend}` 路径**（ISSUE #83）：
+	#    gvt canonical 的 CNB 制品库那份**拉取前必须 docker login**，本仓库检查线
+	#    不注入制品库凭据，未登录时报 `unauthorized to access package`（issue #138）；
+	#    CCR 是同 tag 可匿名拉的复制品，与 `.cnb/env.yml` 同源。
+	#    ⚠️ 别把判据改回 CNB 路径：ISSUE #100 曾这么改，PR/PUSH 两条线当场双红。
+	for pat in 'gvt-check/backend' 'gvt-check/frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 		if grep -qF -- "$pat" "$GVT_CHECK"; then
 			ok "gvt-hook-check.sh 引用 $pat（检查环境由官方镜像提供）"
 		else
-			bad "gvt-hook-check.sh 缺少 $pat —— 检查镜像地址/来源不明确（ISSUE #38/#100）"
+			bad "gvt-hook-check.sh 缺少 $pat —— 检查镜像地址/来源不明确（ISSUE #38/#83）"
 		fi
 	done
 	# ②.5 反向红线：不得再自建工具链（ISSUE #38 明确删掉的那套环境判断）

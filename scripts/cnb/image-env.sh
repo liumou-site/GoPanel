@@ -64,15 +64,18 @@ fi
 
 # gvt 官方的代码检查环境镜像（多架构）。CI 的规范检查直接用它们，
 # 不再自建工具链环境（ISSUE #38）。地址与 .cnb/env.yml 的 .images-cn.build 同源。
-# 地址取 **CNB 制品库**：那是 gvt 侧发布这两个镜像的 canonical 位置，
-# 与 `.cnb/env.yml` / gvt 仓库 `.cnb/check.yml` 的取值逐字一致。
+# 地址取 **腾讯云 CCR**（ISSUE #83）：gvt 侧发布这两个镜像的 canonical 位置是
+# CNB 制品库，但那份**拉取前必须 docker login**（CNB 访问令牌），本仓库检查线
+# 不注入制品库凭据 —— 报错即 `unauthorized to access package`（issue #138）。
+# CCR 上这份是同 tag 匿名可拉的复制品，故对外消费走 CCR。
+# ⚠️ 改回 CNB 地址会让 PR / PUSH 两条检查线秒红（2026-10-09 ISSUE #100 实测）。
 # 2026-10-09（ISSUE #100）：tag 升到 **1.3.0** —— gvt 本轮更新了前端钩子的用法
 # （vite+ 运行期解析 Node、入口脚本按需以 root 重跑），检查环境**完全由镜像决定**，
 # 本仓库不再自己拼 env（见 scripts/cnb/gvt-hook-check.sh 头部）。
 # tag 仍**钉版本**（不是 `latest`）：`latest` 会在远端发新镜像时**不改代码就改结论**
 # （同一提交上次绿、这次红）。与 .cnb/env.yml 同源，要升就两处一起改。
-: "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-backend:1.3.0}"
-: "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:1.3.0}"
+: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:1.3.0}"
+: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:1.3.0}"
 
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
