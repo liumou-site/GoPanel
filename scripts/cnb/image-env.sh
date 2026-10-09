@@ -64,8 +64,10 @@ fi
 
 # gvt 官方的代码检查环境镜像（多架构）。CI 的规范检查直接用它们，
 # 不再自建工具链环境（ISSUE #38）。地址与 .cnb/env.yml 的 .images-cn.build 同源。
-: "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-backend:latest}"
-: "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
+# ISSUE #83：改从**腾讯云 CCR** 拉（gvt 发版时由 release-push-ccr.sh 从 CNB 制品库
+# 原样复制过去），不再依赖 CNB 制品库的按仓库读权限（issue #138 的 unauthorized）。
+: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:latest}"
+: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:latest}"
 
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE

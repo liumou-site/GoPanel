@@ -327,8 +327,8 @@
 #   如果后端变动就检查后端」；ISSUE #38 进一步要求「用已有镜像实现，简化环境判断」。
 #   于是：
 #     · 按**本次变更命中的模块**挑镜像，把仓库挂到镜像里跑 `hook -m <模块>`：
-#         后端 → docker.cnb.cool/liumou_site/gvt/check-backend
-#         前端 → docker.cnb.cool/liumou_site/gvt/check-frontend
+#         后端 → ccr.ccs.tencentyun.com/gvt-check/backend
+#         前端 → ccr.ccs.tencentyun.com/gvt-check/frontend
 #     · 检查项 / 阈值 / 顺序**全部由 gvt 读 .gvt/hook/ 决定**，本仓库不再
 #       用 shell 复写一遍门禁 —— 没有第二份口径，gvt 升级也自动跟上；
 #     · `-m` 的语义是「对指定模块**全量**检查」（不依赖 git 状态），

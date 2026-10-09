@@ -320,11 +320,13 @@ if [ -f "$GVT_CHECK" ]; then
 		bad "gvt-hook-check.sh 没有调用 \`gvt hook -m\` —— 退回逐项重放就不是「直接调用 gvt」了"
 	fi
 	# ② 必须用 gvt 官方检查镜像（ISSUE #38：不再自建工具链）
-	for pat in 'check-backend' 'check-frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
+	#    地址形态是**腾讯云 CCR 的 gvt-check 路径**（ISSUE #83）：CNB 制品库那份
+	#    按仓库授权（issue #138 的 unauthorized），对外消费改从 CCR 匿名拉。
+	for pat in 'gvt-check/backend' 'gvt-check/frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 		if grep -qF -- "$pat" "$GVT_CHECK"; then
 			ok "gvt-hook-check.sh 引用 $pat（检查环境由官方镜像提供）"
 		else
-			bad "gvt-hook-check.sh 缺少 $pat —— 检查镜像地址/来源不明确（ISSUE #38）"
+			bad "gvt-hook-check.sh 缺少 $pat —— 检查镜像地址/来源不明确（ISSUE #38/#83）"
 		fi
 	done
 	# ②.5 反向红线：不得再自建工具链（ISSUE #38 明确删掉的那套环境判断）
