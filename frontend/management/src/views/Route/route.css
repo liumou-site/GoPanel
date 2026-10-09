@@ -1,0 +1,32 @@
+/* 系统路由管理页样式 */
+.rt-alert {
+  margin-bottom: 16px;
+}
+
+.rt-status-card {
+  margin-bottom: 16px;
+}
+
+.rt-list-card .ant-card-body {
+  padding: 16px 0 0;
+}
+
+/* Tabs 导航与内容左右留白（卡片 body 左右 padding 为 0） */
+.rt-list-card .ant-tabs-nav,
+.rt-list-card .ant-tabs-content-holder {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.rt-toolbar {
+  margin-bottom: 12px;
+}
+
+.rt-filter-bar {
+  margin-bottom: 12px;
+}
+
+.rt-muted {
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}

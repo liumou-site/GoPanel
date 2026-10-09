@@ -44,6 +44,7 @@ import (
 	notifyhandler "cnb.cool/liumou.site/GoPanel/internal/handler/notify"
 	porthandler "cnb.cool/liumou.site/GoPanel/internal/handler/port"
 	proxyhandler "cnb.cool/liumou.site/GoPanel/internal/handler/proxy"
+	routehandler "cnb.cool/liumou.site/GoPanel/internal/handler/route"
 	safeentryhandler "cnb.cool/liumou.site/GoPanel/internal/handler/safeentry"
 	serviceshandler "cnb.cool/liumou.site/GoPanel/internal/handler/services"
 	settingshandler "cnb.cool/liumou.site/GoPanel/internal/handler/settings"
@@ -69,6 +70,7 @@ import (
 	hostnodesvc "cnb.cool/liumou.site/GoPanel/internal/service/hostnode"
 	portsvc "cnb.cool/liumou.site/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou.site/GoPanel/internal/service/proxy"
+	routesvc "cnb.cool/liumou.site/GoPanel/internal/service/route"
 	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
 	sshguardsvc "cnb.cool/liumou.site/GoPanel/internal/service/sshguard"
 	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
@@ -145,6 +147,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	storehandler.New(storeSvc.StoreSvc).Register(authed.Group(`/store`))
 	firewallhandler.New(firewallsvc.FirewallSvc).Register(authed.Group(`/firewall`))
 	porthandler.New(portsvc.PortSvc).Register(authed.Group(`/port`))
+	// 系统路由管理（内核路由表 / 策略路由读写：默认网关、静态路由、按源选路）
+	routehandler.New(routesvc.Svc).Register(authed.Group(`/route`))
 	// 宿主机运行信息（含实时指标 WebSocket 流：浏览器 WS 无法携带 Authorization 头，
 	// 由一次性票据鉴权；WS 路由仍置于 EntranceGuard 之后维持安全入口约束）
 	sysinfoH := sysinfohandler.New(sysinfosvc.SysInfoSvc)
