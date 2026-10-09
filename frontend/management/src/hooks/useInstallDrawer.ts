@@ -77,6 +77,7 @@ export function useInstallDrawer(
     envFile,
     envExample,
     envContent,
+    vars,
     refreshCompose,
     resetPlan,
   } = useInstallPlan(
@@ -279,6 +280,7 @@ export function useInstallDrawer(
     envFile,
     envExample,
     envContent,
+    vars,
     planning,
     executing,
     autoStart,

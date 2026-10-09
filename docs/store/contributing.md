@@ -230,6 +230,11 @@ file  = "apps/example.toml"
 - **版本类型（渠道）**：可声明多个渠道并在安装时选择，镜像建议写在渠道的
   `image` 里、模板中统一用 `${CHANNEL_IMAGE}` 引用；渠道名只接受
   `stable` / `beta` / `dev`，未声明时视为单个「稳定版」。
+- **多平台镜像源**：同一镜像在多个 registry 分发（Docker Hub + CNB / CCR 加速）
+  时，写成「镜像源 select + 版本 select」两个参数，渠道 `image` 引用它们
+  （如 `image = "${DBX_IMAGE}:${DBX_VERSION}"`）。面板会把引用**全量展开**后
+  写入 `.env` 的 `CHANNEL_IMAGE`，安装向导第 2 步也会把最终镜像地址显示出来，
+  用户选哪个源就拉哪个源。
 - **支持架构**：多架构镜像（如官方 MySQL / Redis / PostgreSQL / DBX）建议显式写
   `arch = ["amd64", "arm64"]`；留空表示不限架构。当前主机架构不在列表内时，
   面板会拒绝安装，并可在应用市场按「仅支持本机架构」筛选。

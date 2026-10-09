@@ -322,6 +322,30 @@ enabled = true
 # 安装：go install golang.org/x/vuln/cmd/govulncheck@latest
 # 扫描较慢，建议放 CI 或低频执行；默认关闭，按需开启 / Slow; recommended for CI; disabled by default:
 #   enabled = true
+#
+# ⚠️ 本项当前**在 CI 里被关掉**（2026-10-09 用户拍板），但这行**保持 true**：
+#    This check is currently DISABLED in CI, but this line stays `true` on purpose.
+#    · 为什么保持 true：这份配置是「检查项口径」的唯一事实源。把它改成 false，
+#      下一个读它的人只会以为「这项本来就通过」—— 那就是假绿。所以关的动作
+#      **不落在这里**，落在 .cnb/env.yml 的 `GVT_SKIP_CHECKS`（唯一开关），
+#      由 scripts/cnb/gvt-hook-check.sh 在运行期改**副本**（工作区不改），
+#      并把「关了哪项 / 为什么关 / 何时能开」打进每次 CI 日志。
+#    · 为什么关：govulncheck 报的是 **Go 标准库**漏洞（Fixed in 1.27.2），而检查
+#      镜像内置 go1.27.1 且 GOTOOLCHAIN=local —— 本仓库改代码一条都解不掉，
+#      13 条全算可达，却每天记在每个 PR 头上（ISSUE #205 / PR #89 五轮）。
+#      Why disabled: all findings are Go **standard library** vulns fixed in 1.27.2,
+#      while the check image ships go1.27.1 (GOTOOLCHAIN=local) — nothing in this
+#      repo can fix them, yet they blocked every PR.
+#    · 什么条件才能开回来（四步一次做完）：
+#      ① gvt 侧发出内置 go1.27.2+（含同版本工具链）的检查镜像；
+#      ② 升 .cnb/env.yml 的 GVT_CHECK_BACKEND_IMAGE / GVT_CHECK_FRONTEND_IMAGE；
+#      ③ 把 .cnb/env.yml 的 GVT_SKIP_CHECKS 置空，并同步 GVT_CHECK_MIN_GO /
+#         GO_TOOLCHAIN_PATCH / go.mod 的 go 指令到新补丁版；
+#      ④ 删掉本段这几行「已关闭」注释。
+#      To re-enable: new check image with go1.27.2+, bump the image tags, empty
+#      GVT_SKIP_CHECKS, sync the Go patch version, remove these notes.
+#    · 判据（不用记，会判红）：scripts/cnb/check-dev-multistage.sh 的 C.2.1.3
+#      逐字比对本段（必须 enabled = true）与 .cnb/env.yml 的 GVT_SKIP_CHECKS。
 # 是否启用 / Enabled
 enabled = true
 

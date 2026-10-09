@@ -71,29 +71,47 @@
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
   > 规则分布：G115 116 / G304 75 / G104 53 / G301 28 / G306 21 / G302 11 / G101 9 / 其余。
   > G101 需人工确认是否是误报（多为配置结构体字段名命中凭据模式）。
-- [ ] `govulncheck ./...` 通过 —— **卡在检查镜像的 Go 工具链（基线未达）**
-  > 这条**不是本仓库能修的**：报的是 **Go 标准库**漏洞（os / net/http /
-  > html/template / net/textproto / crypto/tls…），修复版本 **1.27.2**；
-  > 当前钉的镜像内置 go1.27.1（镜像 `GOTOOLCHAIN=local`，不会去下别的工具链）。
-  > 口径是「**`go.mod` 的 go 指令 == 镜像内置的补丁版**」（现在是 `go 1.27.1`）：
-  > govulncheck 拿 go 指令去对每个漏洞的 `Fixed in`，所以**把 go 指令往上提**
-  > 不是修漏洞、而是把「镜像里没有的那一版工具链」声明成基线 —— 声明越高，
-  > 可达的标准库漏洞越多，且一条都修不掉。反过来（go 指令低于镜像）也一样红，
-  > 那等于放着镜像里已有的修复不要。两边都红，只有相等才过。
-  > 升 `go.mod` 依赖一个都不管用 —— 要换的是**镜像里的 Go 补丁版**，
-  > 镜像归 https://cnb.cool/liumou_site/gvt 出。
+- [ ] `govulncheck ./...` —— **当前在 CI 里被关掉**（2026-10-09 用户拍板先关）
+  > 关闭的开关是 `.cnb/env.yml` 的 `GVT_SKIP_CHECKS`（当前值 `govulncheck`），
+  > 由 `scripts/cnb/gvt-hook-check.sh` 在运行期把该项从 .gvt 配置的**副本**里摘掉 ——
+  > **工作区的 `.gvt/hook/backend/backend.toml` 仍写着 `enabled = true`**，
+  > 那才是「检查项口径」的唯一事实源。关闭动作不落进配置文件，
+  > 否则下一个读它的人只会以为「这项本来通过」（假绿）。
+  > 每次 CI 都会打印本次关了哪项、为什么关、什么条件能开回来。
+  >
+  > 为什么关：报的是 **Go 标准库**漏洞（os / net/http / html/template /
+  > net/textproto / crypto/tls…），修复版本 **1.27.2**；而当前钉的镜像内置
+  > go1.27.1（镜像 `GOTOOLCHAIN=local`，不会去下别的工具链）——
+  > **本仓库改代码一条都解不掉**，13 条全算可达，却每天记在每个 PR 头上
+  > （ISSUE #205 / PR #89 五轮）。
+  >
+  > 口径（这一条**仍然成立**，与开不开检查无关）：「`go.mod` 的 go 指令 ==
+  > 镜像内置的补丁版」（现在是 `go 1.27.1`）。govulncheck 拿 go 指令去对每个
+  > 漏洞的 `Fixed in`，所以**把 go 指令往上提**不是修漏洞、而是把「镜像里没有
+  > 的那一版工具链」声明成基线 —— 声明越高，可达的标准库漏洞越多，且一条都
+  > 修不掉。反过来（低于镜像）同样难看。升 `go.mod` 依赖一个都不管用 ——
+  > 要换的是**镜像里的 Go 补丁版**，镜像归 https://cnb.cool/liumou_site/gvt 出。
+  > 判据由 `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 判红，不用记。
   >
   > ⚠️ 「当前钉的镜像内置 go1.27.1」这句话**不是给人读的，是给门禁读的**：
-  > `scripts/cnb/check-dev-multistage.sh` 会把它与 `.cnb/env.yml` 的
-  > `GVT_CHECK_MIN_GO` 对照，两边不一致就判红。上一轮只有说明、没有事实源，
-  > 结果是同一件事被从头重新排查一遍（PR #89）——现在改口径必须三处一起动：
-  > 镜像 tag（`.cnb/env.yml` 的 `GVT_CHECK_*_IMAGE`）、这句话、以及基线本身。
+  > 该门禁会把它与 `.cnb/env.yml` 的 `GVT_CHECK_MIN_GO` 对照，两边不一致就判红。
+  > 改口径必须三处一起动：镜像 tag（`.cnb/env.yml` 的 `GVT_CHECK_*_IMAGE`）、
+  > 这句话、以及基线本身。
   >
   > 现状（13 条，均可从本仓库代码可达）：min/max/syscall 各 1、crypto/tls 1、
   > net/http 1、os 1、html/template 2、net/http/internal/http2 1、
   > net/textproto 1…… 全列在 `.gvtLog/root/govulncheck.log`。
   >
-  > 试过的三条路，前两条不解决、第三条是错的：
+  > ⚠️ **开回来的条件与动作**（四步一次做完，别只改一处）：
+  > 1. gvt 侧发一个内置 **go1.27.2+**（含同版本 staticcheck / gosec /
+  >    golangci-lint 工具链）的检查镜像 —— **前提是这三样能读新版本写出的
+  >    export data**，否则会重演下面第 1 条那笔净亏；
+  > 2. 升 `.cnb/env.yml` 的 `GVT_CHECK_BACKEND_IMAGE` / `GVT_CHECK_FRONTEND_IMAGE`；
+  > 3. 把 `GVT_SKIP_CHECKS` 置空，并把 `GVT_CHECK_MIN_GO` / `GO_TOOLCHAIN_PATCH` /
+  >    `go.mod` 的 go 指令一起挪到新补丁版（否则 C.2.1.2 判红）；
+  > 4. 删掉 `.gvt/hook/backend/backend.toml` 与 `go.mod` 里的「已关闭」注释。
+  >
+  > 试过的三条路，前两条不解决、第三条是错的（记下来省一次重复踩）：
   > 1. 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto`
   >    （让容器就地拉 1.27.2 工具链）—— govulncheck 确实全绿，**但**镜像里的
   >    staticcheck / gosec / golangci-lint 是**用旧 Go 构建的**，读不了 go1.27 的
@@ -102,21 +120,16 @@
   > 2. **钉死镜像版本标签**（`latest` → `1.2.4`，见 `.cnb/env.yml` 的
   >    `GVT_CHECK_*_IMAGE`）—— 这条解决的是「同一提交两次结论不同」，**不是**漏洞：
   >    1.2.4 内置的仍是 go1.27.1（实测 `go version`，不是抄发版说明）。
-  >
   > 3. **把 `go.mod` 的 go 指令往上提**（对齐漏洞的 `Fixed in`，让 govulncheck 变绿）——
   >    **这条是错的，别再走**：go 指令是**声明**，不是工具链；提出去只会让
   >    govulncheck 按更高的基线去判定，而越高的基线镜像越给不出，于是红得更彻底，
   >    还会顺带把 staticcheck / gosec / golangci-lint 拖下水（见第 1 条）。
   >    这条由 `scripts/cnb/check-dev-multistage.sh` 的 C.2.1.2 节直接判红。
   >
-  > 结论：**等 gvt 侧发一个内置 go1.27.2（+ 同版本工具链）的检查镜像**。
-  > 那一天的动作固定三步：把 `.cnb/env.yml` 的两个 tag 往上挪一档 →
-  > 把 `GVT_CHECK_MIN_GO` 与 `GO_TOOLCHAIN_PATCH` 挪到新基线 → 改本段这句话。
-  > 若新镜像的补丁版已够高，同一提交里把 `go.mod` 的 go 指令抬到同一档（否则
-  > 就还是「声明低于镜像」，C.2.1.2 判红）。**除此之外本仓库代码不动。**
   > 另：`golang.org/x/net` 已升到 v0.60.0，清掉 5 条可达的**模块**漏洞；
   > 还有 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧
-  > `mongo-driver`）属依赖清理项。
+  > `mongodb`）属依赖清理项。
+
 - [x] `go test ./...` 全部通过
 - [x] 依赖活跃度：全部为近半年活跃主流库（gin/gorm/viper/scs/casbin 等）
 - [x] webcore 生态零残留：`go list -m all` 无 coscms/webx-top/admpub/nging
