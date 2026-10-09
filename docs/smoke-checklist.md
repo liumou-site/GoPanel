@@ -71,8 +71,15 @@
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
   > 规则分布：G115 116 / G304 75 / G104 53 / G301 28 / G306 21 / G302 11 / G101 9 / 其余。
   > G101 需人工确认是否是误报（多为配置结构体字段名命中凭据模式）。
-- [x] `govulncheck ./...` 通过
-  > 前提是**构建用 Go 不带已知漏洞**：go1.26.3 下 11 条 stdlib 漏洞可达，换 go1.26.8 后为 0。
+- [ ] `govulncheck ./...` 通过 —— **被检查镜像卡住（2026-10-09）**
+  > 前提是**构建用 Go 不带已知漏洞**。检查镜像 `gvt-check/backend:latest` 内置的是
+  > **go1.27.1**，而 13 条标准库漏洞（os / net/http / html/template / net/textproto /
+  > crypto/tls…）的修复版本是 **1.27.2** —— 镜像里无解，升依赖一个都不管用。
+  > 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto` 实测可让
+  > govulncheck 全绿，**但**镜像里的 staticcheck / gosec / golangci-lint 用 go1.26
+  > 构建，读不了 go1.27 的 export data，3 项原本通过的检查会连带判红（净亏），
+  > 故暂不引入。**待 gvt 侧发新镜像（go1.27.2 工具链 + 同版本工具）后一次到位。**
+  > 本轮已把 `golang.org/x/net` 升到 v0.60.0，清掉 5 条可达的模块漏洞；
   > 另 2 条不可达的模块漏洞（`golang.org/x/crypto/openpgp`、间接依赖的旧 `mongo-driver`）属依赖清理项。
 - [x] `go test ./...` 全部通过
 - [x] 依赖活跃度：全部为近半年活跃主流库（gin/gorm/viper/scs/casbin 等）

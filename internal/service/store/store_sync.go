@@ -19,12 +19,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
-	storeinstalledrepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
-
-	"go.uber.org/zap"
 )
 
 // 配置初始化在安装日志中的前缀
@@ -167,19 +161,4 @@ func formatStoreSyncLogs(logs []string, warnings []string) string {
 		lines = append(lines, storeSyncWarningPrefix+line)
 	}
 	return strings.Join(lines, "\n") + "\n"
-}
-
-// storeSyncWorkDirOf 按应用标识解析已安装应用的工作目录（升级 / 重装路径用：
-// 安装记录里的 WorkDir 是相对面板工作目录的路径，此处换算为绝对路径）。
-func storeSyncWorkDirOf(ident string) string {
-	if strings.TrimSpace(ident) == `` {
-		return ``
-	}
-	record, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{Ident: &ident})
-	if err != nil {
-		logger.Debug(`未找到应用安装记录，配置初始化按 spec 声明的相对路径回退`,
-			zap.String(`ident`, ident), zap.Error(err))
-		return ``
-	}
-	return absStorePath(record.WorkDir)
 }

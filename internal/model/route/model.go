@@ -25,14 +25,6 @@ const (
 	TableLocal = `local`
 )
 
-// sysctl 可持久化文件（与端口转发同源，进程重启后策略路由仍生效）
-const (
-	sysctlDir     = `/etc/sysctl.d`
-	sysctlFile    = `98-gopanel-sysctl.conf`
-	sysctlRPFKey  = `net.ipv4.conf.all.rp_filter`
-	sysctlRPFNote = `# 由 GoPanel 路由管理写入（反向路径过滤，严格模式 1 / 宽松模式 2）`
-)
-
 // Rule 一条路由（内核路由表条目）。
 type Rule struct {
 	ID          string `json:"id"`          // 稳定标识：family|table|目标|网关|网卡 计算所得，供前端定位

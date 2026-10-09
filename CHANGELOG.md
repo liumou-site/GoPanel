@@ -1,5 +1,35 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-09（构建门禁——修掉 PR #89 的 unused / gosec，并记录 govulncheck 的镜像约束）
+
+1. 问题：PR #89 的 gvt 后端规范检查失败 3/21 项 —— `golangci_lint`（5 处 unused）、
+   `gosec`（4 处 G304/G306）、`govulncheck`（13 条标准库漏洞）。前两项是本仓库
+   既有代码被同一条门禁扫出，与 PR 的业务改动无关。
+
+2. unused：删掉 `internal/model/route/model.go` 里从未被引用的 sysctl 常量组
+   （目录 / 文件名 / rp_filter 键与注释 —— 反向路径过滤是只读展示，不需要写盘），
+   以及 `store_sync.go` 里无调用方的 `storeSyncWorkDirOf`，并清理随之无用的 import。
+
+3. gosec：`internal/service/route` 的裸路径读写改为经 `pathguard` 围栏取根
+   （`Dir(DirSys)` / `Dir(DirProc)`），与仓库「路径穿越统一收口」的设计一致；
+   路径仍由内部常量拼出，无外部输入面，故对 3 处 G304 加 `#nosec` 并写明理由。
+   `writeRouteFile` 的临时文件权限 0644 → 0600（网络配置文件无同机可读的必要，
+   panel 以 root 运行不受影响），清掉 G306。
+
+4. `golang.org/x/net` 0.59.0 → 0.60.0，清掉 5 条可达的 HTTP/2 模块漏洞。
+
+5. govulncheck 的 13 条标准库漏洞**未在本仓库内修掉**，原因与处置见下（需 gvt 侧
+   发新检查镜像才能解决）：检查镜像 `gvt-check/backend:latest` 内置 go1.27.1，
+   而标准库修复版本是 1.27.2；把 `go.mod` 的 go 指令提到 1.27.2 并放行
+   `GOTOOLCHAIN=auto` 确实能让 govulncheck 通过（实测 No vulnerabilities found），
+   但镜像里的 staticcheck / gosec / golangci-lint 是**用 go1.26 构建的**，
+   读不了 go1.27 的 export data（`version 5 is greater than maximum supported
+   version 4`），于是 3 项原本通过的检查连带判红 —— 一进一退是净亏，
+   故本轮不引入，留待镜像同步升级后一次到位。
+
+6. 验证：`go build ./...` / `go vet ./...` / `go test ./...` 通过；
+   `golangci-lint`（errcheck+ineffassign+unused）0 issues；`gosec ./...` 0 issues。
+
 ### 2026-10-09（应用商店——配置类挂载支持「容器 → 宿主机」初始化）
 
 1. 需求：ISSUE #88。挂载有两个方向，配置文件类挂载最怕走成「宿主机空目录盖住
