@@ -58,6 +58,7 @@ export const menuTree: MenuNode[] = [
     children: [
       { path: "/manager/hostnodes", title: "主机节点" },
       { path: "/manager/port", title: "端口监控" },
+      { path: "/manager/route", title: "路由管理" },
       { path: "/manager/services", title: "服务管理" },
       { path: "/manager/cron", title: "定时任务" },
       { path: "/manager/ssh", title: "SSH 管理" },

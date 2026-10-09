@@ -69,6 +69,7 @@ const ManagerNotifyCenter = lazy(() => import("@/views/NotifyCenter"));
 const ManagerUpstream = lazy(() => import("@/views/Upstream"));
 const ManagerReverseProxy = lazy(() => import("@/views/ReverseProxy"));
 const ManagerAssetPack = lazy(() => import("@/views/AssetPack"));
+const ManagerRoute = lazy(() => import("@/views/Route"));
 
 // ==================== 验证码展示页（后端 /auth/captcha 提供图片） ====================
 const CaptchaDefault = lazy(() => import("@/views/Captcha/CaptchaDefault"));
@@ -155,6 +156,7 @@ export default function AppRouter() {
         // 主机
         { path: "manager/hostnodes", element: lazyEl(ManagerHostNodes) },
         { path: "manager/port", element: lazyEl(ManagerPort) },
+        { path: "manager/route", element: lazyEl(ManagerRoute) },
         { path: "manager/cron", element: lazyEl(ManagerCron) },
 
         // 系统
