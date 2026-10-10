@@ -229,6 +229,9 @@ func run() int {
 	// 建表后先本地落库、再后台同步内容：无外网时同步失败只记日志，不阻塞服务启动
 	officialRepo := storeSvc.StoreSvc.EnsureOfficialRepo()
 	storeSvc.StoreSvc.SyncRepoAsync(officialRepo)
+	// 存量官方应用补默认自定义网络：改了规范的存量应用等不到用户手点「同步仓库」，
+	// 这里按本地库里的描述重写一次（幂等，只改本地库，见 store_network_migrate.go）
+	storeSvc.StoreSvc.BackfillOfficialRepoNetwork()
 
 	// ---------- 5.5 后台自动检查更新 ----------
 	// 周期经 GOPANEL_UPGRADE_INTERVAL 配置（缺省 6h，0 / off 关闭）：启动后延迟

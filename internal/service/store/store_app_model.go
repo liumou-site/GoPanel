@@ -22,6 +22,9 @@ func (s *StoreService) fetchStoreApp(repo *storedata.Repo, raw *StoreRaw, entry 
 	if err != nil {
 		return nil, err
 	}
+	// 官方商店的应用描述由面板补写默认自定义网络（应用作者自己声明了网络时
+	// 原样保留），随同步落到本地库；此后安装走的是同一份描述，没有特殊分支。
+	appRaw.Data = applyOfficialStoreNetwork(appRaw.Data, isOfficialStoreRepo(repo))
 	spec, err := ParseStoreApp(appRaw.Data)
 	if err != nil {
 		return nil, err

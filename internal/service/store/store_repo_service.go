@@ -183,6 +183,12 @@ func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
 	}
 	idents := make([]string, 0, len(index.Apps))
 	synced := 0
+	// 官方商店的应用会被补写默认自定义网络（见 store_network_official.go）：
+	// 补了什么写进同步日志，免得用户对着编排里多出来的 networks 段发懵
+	if isOfficialStoreRepo(repo) {
+		logger.Info(`官方商店同步：应用描述将补写默认自定义网络`,
+			zap.String(`network`, officialStoreNetworkNoteOf()))
+	}
 	for _, entry := range index.Apps {
 		spec, specErr := s.fetchStoreApp(repo, raw, entry)
 		if specErr != nil {

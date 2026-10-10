@@ -7,6 +7,8 @@ type RepoCreateResult struct {
 }
 
 // RepoView 仓库源视图（不含落库实体的内部时间戳）。
+// Official 为 1 表示中心商店：其应用在同步时会被补写默认自定义网络
+// （见 service/store/store_network_official.go），前端与网关据此判断。
 type RepoView struct {
 	Id            uint   `json:"id"`              // 主键ID
 	Key           string `json:"key"`             // 唯一 KEY（应用登记与安装目录使用）

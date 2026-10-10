@@ -21,7 +21,7 @@ type Repo struct {
 	Branch        string `gorm:"column:branch;size:100" json:"branch" xml:"branch"`                            // 远端仓库分支（缺省 main）
 	Description   string `gorm:"column:description;size:255" json:"description" xml:"description"`             // 描述
 	Enabled       string `gorm:"column:enabled;size:10" json:"enabled" xml:"enabled"`                          // 1=启用 0=停用
-	Official      string `gorm:"column:official;size:10" json:"official" xml:"official"`                       // 1=中心商店（内置预置）
+	Official      string `gorm:"column:official;size:10" json:"official" xml:"official"`                       // 1=中心商店（内置预置；官方应用据此走默认自定义网络，见 store_repo_official.go）
 	Priority      int    `gorm:"column:priority" json:"priority" xml:"priority"`                               // 排序，越小越靠前
 	AppCount      uint   `gorm:"column:app_count;default:0" json:"app_count" xml:"app_count"`                  // 最近同步的应用数量
 	LastSyncAt    uint   `gorm:"column:last_sync_at" json:"last_sync_at" xml:"last_sync_at"`                   // 最近同步时间（Unix 秒）
