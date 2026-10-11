@@ -26,6 +26,7 @@ import type {
 import { NetworkColumns, VolumeColumns } from "./InfraColumns";
 import NetworkDetailDrawer from "./NetworkDetailDrawer";
 import NetworkCreateModal from "./NetworkCreateModal";
+import NetworkUpdateModal from "./NetworkUpdateModal";
 import NetworkConnectModal from "./NetworkConnectModal";
 import VolumeDetailDrawer from "./VolumeDetailDrawer";
 import CleanInfraModal from "./CleanInfraModals";
@@ -46,6 +47,10 @@ export default function InfraTab() {
   // 网络管理（ISSUE #93）：创建弹窗 / 接入容器弹窗（记录目标网络）
   const [createOpen, setCreateOpen] = useState(false);
   const [connectTarget, setConnectTarget] = useState<DockerNetworkItem | null>(
+    null,
+  );
+  // 更新配置弹窗：需要详情（原值来源），故打开前先 inspect 一次
+  const [updateTarget, setUpdateTarget] = useState<DockerNetworkDetail | null>(
     null,
   );
 
@@ -112,6 +117,15 @@ export default function InfraTab() {
     }
   };
 
+  /** 打开更新配置弹窗（先取详情，字段全部按原值预填） */
+  const openUpdate = async (r: DockerNetworkItem) => {
+    try {
+      setUpdateTarget(await getDockerNetworkDetail(r.id));
+    } catch (err) {
+      message.error(reportError(err, "加载网络详情失败"));
+    }
+  };
+
   /** 删除网络（被容器占用时后端会拒绝，弹出原因） */
   const removeNetwork = async (r: DockerNetworkItem) => {
     try {
@@ -157,6 +171,7 @@ export default function InfraTab() {
             rowKey="id"
             columns={NetworkColumns({
               onView: showNetwork,
+              onEdit: openUpdate,
               onConnect: setConnectTarget,
               onRemove: removeNetwork,
             })}
@@ -181,6 +196,10 @@ export default function InfraTab() {
         loading={detailLoading}
         onClose={() => setNetOpen(false)}
         onDisconnect={disconnectContainer}
+        onEdit={(d) => {
+          setNetOpen(false);
+          setUpdateTarget(d);
+        }}
       />
       <VolumeDetailDrawer
         open={volOpen}
@@ -198,6 +217,12 @@ export default function InfraTab() {
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onCreated={load}
+      />
+      <NetworkUpdateModal
+        open={updateTarget !== null}
+        detail={updateTarget}
+        onCancel={() => setUpdateTarget(null)}
+        onUpdated={load}
       />
       <NetworkConnectModal
         open={connectTarget !== null}

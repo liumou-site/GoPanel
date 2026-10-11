@@ -119,3 +119,34 @@ func (h *Handler) NetworkDisconnect(c *gin.Context) {
 	}
 	response.OK(c, nil)
 }
+
+// NetworkUpdate 更新网络配置。
+//
+// @Summary 更新网络配置
+// @Description 更新网络的 IPv4 / IPv6 开关、子网、网关、驱动选项与内部标记（Docker 语义为重建网络，需先断开网络内所有容器；改子网须 force=true 显式确认）
+// @Tags docker
+// @Accept json
+// @Produce json
+// @Param id query string true "网络ID或名称"
+// @Param body body dockersvc.NetworkUpdateInput true "要修改的字段（未传的字段保持原值）"
+// @Success 200 {object} response.Body "返回 {id, name, ipv4, ipv6, changed, recreated, warning}"
+// @Failure 400 {object} response.Body "参数不合法 / 网络被占用"
+// @Router /manager/docker/network_update [post]
+func (h *Handler) NetworkUpdate(c *gin.Context) {
+	id := c.Query("id")
+	if id == `` {
+		response.BadRequest(c, "id 参数不能为空")
+		return
+	}
+	var req dockersvc.NetworkUpdateInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "参数错误: "+err.Error())
+		return
+	}
+	res, err := h.svc.UpdateNetwork(id, &req)
+	if err != nil {
+		response.BadRequest(c, "更新网络失败: "+err.Error())
+		return
+	}
+	response.OK(c, res)
+}

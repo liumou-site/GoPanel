@@ -85,6 +85,16 @@ export interface DockerDaemonConfig {
   iptables: boolean;
   /** 下行数据：是否开启 live-restore */
   "live-restore": boolean;
+  /** 下行数据：是否在 daemon 层启用 IPv6（默认关闭） */
+  ipv6: boolean;
+  /** 下行数据：是否给新建网络默认启用 IPv6（缺省跟随 ipv6） */
+  "enable-ipv6": boolean;
+  /** 下行数据：是否用 ip6tables 下发 IPv6 的 NAT / 隔离规则 */
+  ip6tables: boolean;
+  /** 下行数据：显式指定的 IPv6 地址池，可选 */
+  "fixed-cidr-v6"?: string;
+  /** 下行数据：是否开启试验特性（IPv6 相关特性需要它） */
+  experimental: boolean;
   /** 下行数据：单容器日志上限，可选 */
   "log-max-size"?: string;
   /** 下行数据：日志文件个数，可选 */

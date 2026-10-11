@@ -6316,6 +6316,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/network_update": {
+            "post": {
+                "description": "更新网络的 IPv4 / IPv6 开关、子网、网关、驱动选项与内部标记（Docker 语义为重建网络，需先断开网络内所有容器；改子网须 force=true 显式确认）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "更新网络配置",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "要修改的字段（未传的字段保持原值）",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.NetworkUpdateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {id, name, ipv4, ipv6, changed, recreated, warning}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 网络被占用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/networks": {
             "get": {
                 "description": "返回 Docker 网络列表",
@@ -12958,6 +13005,10 @@ const docTemplate = `{
                     "description": "no / always / on-failure / unless-stopped",
                     "type": "string"
                 },
+                "static_ip": {
+                    "description": "固定 IPv4（仅在指定自定义网络时生效）",
+                    "type": "string"
+                },
                 "tty": {
                     "type": "boolean"
                 },
@@ -13029,8 +13080,28 @@ const docTemplate = `{
                     "description": "DataRoot Docker 数据根目录",
                     "type": "string"
                 },
+                "enable-ipv6": {
+                    "description": "EnableIPv6 是否给新建网络默认启用 IPv6（对应 enable-ipv6，缺省跟随 IPv6）",
+                    "type": "boolean"
+                },
+                "experimental": {
+                    "description": "Experimental 是否开启试验特性（IPv6 地址池等需要它）",
+                    "type": "boolean"
+                },
+                "fixed-cidr-v6": {
+                    "description": "FixedCIDRv6 显式指定的 IPv6 地址池（对应 fixed-cidr-v6，可空）",
+                    "type": "string"
+                },
+                "ip6tables": {
+                    "description": "IP6Tables 是否用 ip6tables 下发 IPv6 的 NAT / 隔离规则",
+                    "type": "boolean"
+                },
                 "iptables": {
                     "description": "Iptables 是否启用 iptables 规则自动配置",
+                    "type": "boolean"
+                },
+                "ipv6": {
+                    "description": "IPv6 是否在 daemon 层启用 IPv6（对应 daemon.json 的 ipv6，默认关闭）",
                     "type": "boolean"
                 },
                 "live-restore": {
@@ -13142,6 +13213,57 @@ const docTemplate = `{
                 },
                 "options": {
                     "description": "驱动选项（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/docker.ContainerCreateKV"
+                    }
+                }
+            }
+        },
+        "docker.NetworkUpdateInput": {
+            "type": "object",
+            "properties": {
+                "force": {
+                    "description": "改子网时是否确认会重建网络（须显式勾选）",
+                    "type": "boolean"
+                },
+                "internal": {
+                    "description": "是否仅允许内部互联",
+                    "type": "boolean"
+                },
+                "ipv4": {
+                    "description": "是否启用 IPv4",
+                    "type": "boolean"
+                },
+                "ipv4_gateway": {
+                    "description": "IPv4 网关",
+                    "type": "string"
+                },
+                "ipv4_subnet": {
+                    "description": "IPv4 子网 CIDR（空串=改回自动分配）",
+                    "type": "string"
+                },
+                "ipv6": {
+                    "description": "是否启用 IPv6",
+                    "type": "boolean"
+                },
+                "ipv6_gateway": {
+                    "description": "IPv6 网关",
+                    "type": "string"
+                },
+                "ipv6_subnet": {
+                    "description": "IPv6 子网 CIDR（空串=改回自动分配）",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "标签（整组替换）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/docker.ContainerCreateKV"
+                    }
+                },
+                "options": {
+                    "description": "驱动选项（整组替换）",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/docker.ContainerCreateKV"
@@ -14026,6 +14148,13 @@ const docTemplate = `{
                     "description": "名称",
                     "type": "string"
                 },
+                "networks": {
+                    "description": "自定义网络声明（含固定 IP）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.StoreNetwork"
+                    }
+                },
                 "open_source": {
                     "description": "是否开源应用（on/off；on 时 repository 必填，面板据此自动拉取版本 tag）",
                     "type": "string"
@@ -14399,6 +14528,39 @@ const docTemplate = `{
                 },
                 "uid": {
                     "description": "声明的属主：数字 ID 或英文用户名（原样展示；空=不调整属主）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreNetwork": {
+            "type": "object",
+            "properties": {
+                "driver": {
+                    "description": "驱动（bridge / overlay，缺省 bridge）",
+                    "type": "string"
+                },
+                "external": {
+                    "description": "是否为外部已存在网络（true 时不创建、不改配置）",
+                    "type": "boolean"
+                },
+                "gateway": {
+                    "description": "网关地址（可空，按子网首个可用地址）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "网络名（compose networks 键，必填）",
+                    "type": "string"
+                },
+                "service": {
+                    "description": "分配固定 IP 的服务名（compose services 键，可空）",
+                    "type": "string"
+                },
+                "static_ip": {
+                    "description": "该服务的固定 IPv4（须落在 subnet 内，可空）",
+                    "type": "string"
+                },
+                "subnet": {
+                    "description": "IPAM 子网（CIDR，如 172.20.0.0/16）",
                     "type": "string"
                 }
             }

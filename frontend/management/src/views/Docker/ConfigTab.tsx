@@ -28,6 +28,7 @@ import {
 } from "@/api/docker";
 import type { DockerDaemonConfig } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
+import ConfigIPv6Fields from "./ConfigIPv6Fields";
 
 /** 重启 Docker 需要用户逐字输入的确认文案（后端逐字校验） */
 const RESTART_CONFIRM_TEXT = "确认重启";
@@ -52,6 +53,11 @@ export default function ConfigTab() {
         "log-max-size": cfg["log-max-size"] || "10m",
         "log-max-file": cfg["log-max-file"] || 3,
         "data-root": cfg["data-root"] || "",
+        ipv6: cfg.ipv6 === true,
+        "enable-ipv6": cfg["enable-ipv6"] === true,
+        ip6tables: cfg.ip6tables === true,
+        "fixed-cidr-v6": cfg["fixed-cidr-v6"] || "",
+        experimental: cfg.experimental === true,
       });
     } catch (e) {
       reportError(e, "读取 Docker 配置");
@@ -96,6 +102,14 @@ export default function ConfigTab() {
       "log-max-size": values["log-max-size"],
       "log-max-file": values["log-max-file"],
       "data-root": values["data-root"] || undefined,
+      ipv6: values.ipv6,
+      // 未开启 IPv6 时这两个字段没有意义，后端也会丢弃：这里显式收口
+      "enable-ipv6": values.ipv6 && values["enable-ipv6"],
+      ip6tables: values.ipv6 && values.ip6tables,
+      "fixed-cidr-v6": values.ipv6
+        ? values["fixed-cidr-v6"] || undefined
+        : undefined,
+      experimental: values.experimental,
     };
     setSaving(true);
     try {
@@ -223,6 +237,8 @@ export default function ConfigTab() {
             </Form.Item>
           </Col>
         </Row>
+
+        <ConfigIPv6Fields />
       </Form>
 
       <Modal

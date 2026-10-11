@@ -5,6 +5,7 @@ import { createDockerNetwork } from "@/api/docker_network";
 import type { DockerNetworkCreateInput } from "@/types/docker/network";
 import { reportError } from "@/utils/error";
 import { gatewayForSubnet } from "@/utils/netSubnet";
+import { parseKVText } from "./networkKV";
 import { SubnetFields } from "./NetworkSubnetFields";
 
 interface Props {
@@ -43,22 +44,6 @@ const DEFAULT_GATEWAY = {
   ipv4: gatewayForSubnet(DEFAULT_SUBNET.ipv4) ?? "",
   ipv6: gatewayForSubnet(DEFAULT_SUBNET.ipv6) ?? "",
 };
-
-/** 每行一条 K=V 文本 → 键值对列表（忽略空行） */
-function parseKVText(
-  text: string | undefined,
-): { key: string; value: string }[] {
-  return (text ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const i = line.indexOf("=");
-      return i < 0
-        ? { key: line, value: "" }
-        : { key: line.slice(0, i).trim(), value: line.slice(i + 1).trim() };
-    });
-}
 
 export default function NetworkCreateModal({
   open,
