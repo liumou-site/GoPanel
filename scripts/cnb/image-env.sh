@@ -72,10 +72,10 @@ fi
 # 2026-10-09（ISSUE #100）：tag 升到 **1.3.0** —— gvt 本轮更新了前端钩子的用法
 # （vite+ 运行期解析 Node、入口脚本按需以 root 重跑），检查环境**完全由镜像决定**，
 # 本仓库不再自己拼 env（见 scripts/cnb/gvt-hook-check.sh 头部）。
-# tag 仍**钉版本**（不是 `latest`）：`latest` 会在远端发新镜像时**不改代码就改结论**
-# （同一提交上次绿、这次红）。与 .cnb/env.yml 同源，要升就两处一起改。
-: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:1.3.2}"
-: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:1.3.2}"
+# tag 统一用 **`:latest`**：检查口径跟 gvt 官方发布走，最新检查项当天生效。
+# 与 .cnb/env.yml 同源，要改就两处一起改。
+: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:latest}"
+: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:latest}"
 
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
