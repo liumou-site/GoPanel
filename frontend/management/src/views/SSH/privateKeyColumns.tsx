@@ -70,7 +70,7 @@ export function buildPrivateKeyColumns({
       ),
     },
     {
-      title: "加密方式",
+      title: "算法",
       dataIndex: "type",
       width: 120,
       render: (value: string) => <Tag color="blue">{keyKind(value)}</Tag>,

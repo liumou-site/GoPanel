@@ -23,6 +23,7 @@ import type {
   SSHPrivateKeyDetailResult,
 } from "@/types/ssh/response";
 import { reportError } from "@/utils/error";
+import TermHint from "@/components/TermHint";
 import CreatePrivateKeyModal from "./CreatePrivateKeyModal";
 import PrivateKeyDetailModal from "./PrivateKeyDetailModal";
 import { buildPrivateKeyColumns } from "./privateKeyColumns";
@@ -85,6 +86,30 @@ export default function PrivateKeysTab({ env }: Props) {
 
   return (
     <div>
+      <TermHint
+        summary="本页管的是「我怎么连出去」：保存从本机发起 SSH 连接时要用的私钥文件（~/.ssh 下），可在线生成、导入、下载与备份。"
+        terms={[
+          {
+            name: "私钥",
+            desc: "密钥对中必须保密的那一半，持有它才能证明「我就是被授权的那个客户端」，泄露等于身份被冒用。",
+          },
+          {
+            name: "口令（Passphrase）",
+            desc: "给私钥文件再加一层加密，使用时需输入；私钥文件丢了没口令，拿到文件也连不上。",
+          },
+          {
+            name: "公钥(.pub)",
+            desc: "由私钥派生的公开部分，用来提供给别人写进对方服务器的 authorized_keys —— 即本页与「密钥管理」的对接点。",
+          },
+        ]}
+        distinction={
+          <>
+            「密钥管理」管服务端允许谁登录（authorized_keys
+            里的公钥），本页管客户端自己持有的私钥；同一对密钥可能出现这两边。
+            本页的私钥落盘在服务器上，请务必设置口令并限制读取权限。
+          </>
+        }
+      />
       <Alert
         type="info"
         showIcon

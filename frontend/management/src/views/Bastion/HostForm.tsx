@@ -193,7 +193,7 @@ export default function HostForm({
         <Form.Item label="认证方式" name="auth_type">
           <Radio.Group>
             <Radio.Button value="password">密码</Radio.Button>
-            <Radio.Button value="key">密钥</Radio.Button>
+            <Radio.Button value="key">密钥（私钥）</Radio.Button>
           </Radio.Group>
         </Form.Item>
         <Form.Item

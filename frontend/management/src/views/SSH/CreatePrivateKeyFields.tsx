@@ -101,7 +101,7 @@ export default function CreatePrivateKeyFields({
           )}
           <Form.Item
             name="passphrase"
-            label="密码"
+            label="口令"
             tooltip="私钥口令：使用私钥时需输入；留空则不加密"
           >
             <Input.Password
@@ -114,7 +114,7 @@ export default function CreatePrivateKeyFields({
             style={{ marginTop: 32 }}
             onClick={() => form.setFieldValue("passphrase", randomPassphrase())}
           >
-            随机密码
+            随机口令
           </Button>
         </Space>
       )}
