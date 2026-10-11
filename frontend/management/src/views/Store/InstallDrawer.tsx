@@ -135,6 +135,7 @@ export default function InstallDrawer({
                   返回上一步时已填内容不丢失 */}
           <div style={{ display: step === STEP_PARAMS ? undefined : "none" }}>
             <InstallParamsStep
+              appId={detail.id}
               detail={detail}
               form={form}
               channelList={channelList}

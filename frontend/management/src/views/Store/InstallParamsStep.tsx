@@ -25,6 +25,7 @@ import {
   storeChannelColor,
   storeChannelLabel,
 } from "@/utils/storeChannel";
+import ChannelImagePreview from "./ChannelImagePreview";
 import DynamicOptionForm from "./DynamicOptionForm";
 import InstallDatabaseSection from "./InstallDatabaseSection";
 import InstallMountSection, { type MountInputRow } from "./InstallMountSection";
@@ -34,6 +35,8 @@ import StoreRepoTags from "./StoreRepoTags";
 import { normalizeExternalURL } from "./storeLinks";
 
 interface InstallParamsStepProps {
+  /** 应用 ID（渠道镜像地址预览请求用） */
+  appId: number;
   /** 应用详情 */
   detail: StoreAppItem;
   /** 由页面传入的表单实例 */
@@ -77,6 +80,7 @@ interface InstallParamsStepProps {
 }
 
 export default function InstallParamsStep({
+  appId,
   detail,
   form,
   channelList,
@@ -153,6 +157,7 @@ export default function InstallParamsStep({
           </Radio.Group>
         </>
       ) : null}
+      <ChannelImagePreview appId={appId} channel={channel} form={form} />
       <StoreRepoTags detail={detail} />
       <DynamicOptionForm
         options={detail.options || []}

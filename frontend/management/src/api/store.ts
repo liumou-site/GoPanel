@@ -11,6 +11,7 @@ import type {
 import type {
   StoreAppItem,
   StoreAppListResult,
+  StoreChannelImageView,
   StoreApplyResult,
   StoreInstalledDetail,
   StoreInstalledListResult,
@@ -100,6 +101,19 @@ export function getStoreAppDetail(id: number) {
   return request<StoreAppItem>({
     url: `/store/apps/${id}`,
     method: "GET",
+  });
+}
+
+/** 渲染所选渠道的完整镜像地址（安装向导第 1 步实时展示，参数未填全时返回带占位结果） */
+export function previewStoreChannelImage(
+  id: number,
+  channel: string,
+  values: Record<string, string>,
+) {
+  return request<StoreChannelImageView>({
+    url: `/store/apps/${id}/channel-image`,
+    method: "POST",
+    data: { channel, values },
   });
 }
 

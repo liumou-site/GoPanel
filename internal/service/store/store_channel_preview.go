@@ -1,0 +1,97 @@
+// store_channel_preview.go 渠道镜像地址预览（安装向导第 1 步）。
+//
+// 安装向导第 1 步选择「版本类型」后，用户需要在原地看到本次安装实际会拉取的
+// 完整镜像地址（渠道 image 可能引用安装参数、镜像源等变量，形如
+// `${MIRROR}/${NAME}:${TAG}`，且引用的变量值本身还可能再含 ${}）。
+// 该地址此前只有走到第 2 步（生成编排）才可见，本接口把渲染前移：
+// 不校验必填参数、不解析数据库、不准备挂载，只做变量渲染，
+// 保证参数尚未填全时也能实时给出地址（失败不阻断安装向导）。
+package service
+
+import (
+	"strings"
+
+	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+)
+
+// StoreChannelImageView 渠道镜像地址预览结果
+type StoreChannelImageView struct {
+	Channel     string `json:"channel"`      // 命中的渠道名（空请求回退缺省渠道）
+	ChannelName string `json:"channel_name"` // 渠道展示名（稳定版 / 测试版 / 开发版）
+	Image       string `json:"image"`        // 渲染完成的完整镜像地址（含 registry / 仓库 / tag）
+	// Template 渠道声明的镜像模板（含 ${VAR} 占位，未渲染），便于用户看清地址由哪些参数拼出
+	Template string `json:"template"`
+	// Unresolved 镜像模板引用但当前尚无取值的变量名（用户尚未填写），空表示地址已是最终形态。
+	// 渲染器把未知变量替换为空串，故只能从模板侧的引用名反查，不能从渲染结果里扫 ${}。
+	Unresolved []string `json:"unresolved"`
+}
+
+// PreviewStoreChannelImage 渲染指定渠道的完整镜像地址（第 1 步实时展示用）。
+// 只做变量渲染：不触发安装门禁与数据库 / 挂载解析，参数缺失时返回带占位的结果。
+func (s *StoreService) PreviewStoreChannelImage(app *storedata.App, channel string, values map[string]string) (*StoreChannelImageView, error) {
+	spec, err := ParseStoreApp([]byte(app.Spec))
+	if err != nil {
+		return nil, err
+	}
+	ch := ResolveStoreChannel(spec, channel)
+	vars, _ := BuildStoreVars(spec, values, nil)
+	ApplyStoreChannelVars(spec, channel, vars)
+	image := vars[storeVarChannelImage]
+	return &StoreChannelImageView{
+		Channel:     ch.Name,
+		ChannelName: ch.Label,
+		Image:       image,
+		Template:    ch.Image,
+		Unresolved:  storeUnresolvedVars(ch.Image, vars),
+	}, nil
+}
+
+// storeUnresolvedVars 取出引用但尚无取值的变量名（去重、保序）。
+// 变量引用可能嵌套（值里还含 ${}），逐轮展开模板引用的名字集合，
+// 直到不再引入新名字；最终过滤掉已有取值的键即为「未解析」。
+func storeUnresolvedVars(template string, vars map[string]string) []string {
+	pending := storeVarRefs(template)
+	seen := map[string]bool{}
+	unresolved := make([]string, 0)
+	for len(pending) > 0 {
+		name := pending[0]
+		pending = pending[1:]
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		value, ok := vars[name]
+		if !ok || strings.TrimSpace(value) == `` {
+			unresolved = append(unresolved, name)
+			continue
+		}
+		// 已有取值：该值本身可能又引用别的变量，继续展开
+		pending = append(pending, storeVarRefs(value)...)
+	}
+	return unresolved
+}
+
+// storeVarRefs 提取文本里的 ${VAR} 引用名（去重、保序）
+func storeVarRefs(text string) []string {
+	out := make([]string, 0)
+	seen := map[string]bool{}
+	for i := 0; i < len(text); i++ {
+		start := strings.Index(text[i:], `${`)
+		if start < 0 {
+			break
+		}
+		start += i
+		rest := text[start+2:]
+		end := strings.Index(rest, `}`)
+		if end < 0 {
+			break
+		}
+		name := strings.TrimSpace(rest[:end])
+		if name != `` && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+		i = start + 1
+	}
+	return out
+}
