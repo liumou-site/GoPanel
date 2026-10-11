@@ -1,5 +1,31 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-11（SSH 守护：上游切换为 CNB 的 ssh-guardian）
+
+1. 需求：ISSUE #124。SSH 守护的依赖上游从 Gitee 迁到 CNB ——
+   `gitee.com/liumou_site/ssh-guardian` → `cnb.cool/liuyi178/ssh-guardian`，
+   面板与上游同处一个平台，拉取与追溯都不必再跨站。
+
+2. 迁移顺带把版本从 **v1.5.7 提到 v1.5.8**：模块路径变了，端口版本也就
+   一并跟上。v1.5.8 相对 v1.5.7 只增不删 —— `Info` / `Config` 等公共结构
+   与全部被面板调用的函数（`InitConfig` / `LoadConfig` / `RunOnce` /
+   `SetLogHandler` / `IsDefault` / 服务清理三件套）签名未动，属向后兼容；
+   新增的是运行时探测（实际运行中的编译版 sshd 反推安装前缀、模式判定与
+   运行事实对齐），对「面板进程内监控循环、不建独立 systemd 服务」的集成
+   方式无影响。
+
+3. 改动范围：
+
+   - `go.mod`：`require` 换模块路径与版本；go 指令口径注释同步为
+     `cnb.cool/liuyi178/ssh-guardian` v1.5.8（v1.5.8 的 go 指令仍是
+     **1.26.3**，全量依赖最高版本不变，go 指令无需改动）。
+   - `go.sum`：删除旧路径条目，写入新路径条目（哈希取自 sum.golang.org）。
+   - `internal/service/sshguard/{inject,loop,sshguard}.go`：import 路径与
+     包注释同步；import 分组按模块路径字母序整理（`cnb.cool` 在 `gitee.com` 前）。
+   - 文档：`frontend/vitepress/guide/ssh-bastion.md` 的上游链接、
+     `docs/smoke-checklist.md` 的 go 指令来源标注同步。
+
+
 ### 2026-10-11（各业务：创建类操作的前置条件判断同步补齐）
 
 1. 需求：ISSUE #118 的后续。上一轮只把 **Docker 网络**这条路的报错做成了业务错误码
