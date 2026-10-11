@@ -152,19 +152,3 @@ func copyStringMap(in map[string]string) map[string]string {
 	}
 	return out
 }
-
-// mapToKV 把 map 展开成键值对列表（按 Key 排序，便于对比与测试；面板不消费
-// 它，但驱动选项集在测试里以它为准做等价比较）。
-func mapToKV(in map[string]string) []ContainerCreateKV {
-	if len(in) == 0 {
-		return nil
-	}
-	out := make([]ContainerCreateKV, 0, len(in))
-	for _, k := range sortedKeys(in) {
-		out = append(out, ContainerCreateKV{Key: k, Value: in[k]})
-	}
-	return out
-}
-
-// stringPtr 取字符串指针（测试与入参构造用）。
-func stringPtr(v string) *string { return &v }

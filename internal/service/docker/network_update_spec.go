@@ -7,7 +7,6 @@ package docker
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/moby/moby/api/types/network"
@@ -185,16 +184,6 @@ func normalizeSubnetText(value, label string) string {
 		return text
 	}
 	return prefix.Masked().String()
-}
-
-// sortedKeys 取出 map 的键并排序（选项 / 标签输出顺序稳定，便于对比与测试）。
-func sortedKeys(in map[string]string) []string {
-	keys := make([]string, 0, len(in))
-	for k := range in {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // kvListMap 把键值对列表转成 map（丢弃空 Key）。

@@ -3,10 +3,31 @@ package docker
 
 import (
 	"net/netip"
+	"sort"
 	"testing"
 
 	"github.com/moby/moby/api/types/network"
 )
+
+// mapToKV 把 map 展开成键值对列表（按 Key 排序，便于对比与测试）。
+func mapToKV(in map[string]string) []ContainerCreateKV {
+	if len(in) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(in))
+	for k := range in {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]ContainerCreateKV, 0, len(in))
+	for _, k := range keys {
+		out = append(out, ContainerCreateKV{Key: k, Value: in[k]})
+	}
+	return out
+}
+
+// stringPtr 取字符串指针，便于构造可选入参。
+func stringPtr(v string) *string { return &v }
 
 // baseDraft 双栈网络的现状：v4 + v6 各一段子网，带一个驱动选项与标签。
 func baseDraft() networkDraft {
