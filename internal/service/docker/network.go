@@ -49,6 +49,12 @@ func (s *Service) CreateNetwork(in *NetworkCreateInput) (*NetworkCreateResult, e
 	if err != nil {
 		return nil, err
 	}
+	// 勾了 IPv6 但 daemon 没开：先在面板侧拦下并指路，别等 Docker 用
+	// 「找不到可用地址池」这种结果导向的话把用户引到错误的地方去。
+	if err := s.checkIPv6Available(ipv6Requested(in)); err != nil {
+		logger.Warn(`创建网络前置校验未通过`, zap.String(`name`, in.Name), zap.Error(err))
+		return nil, err
+	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
 	cli, err := s.Client()
@@ -58,7 +64,7 @@ func (s *Service) CreateNetwork(in *NetworkCreateInput) (*NetworkCreateResult, e
 	res, err := cli.NetworkCreate(ctx, in.Name, opts)
 	if err != nil {
 		logger.Error(`创建网络失败`, zap.String(`name`, in.Name), zap.Error(err))
-		return nil, err
+		return nil, classifyNetworkError(err)
 	}
 	logger.Info(`创建网络成功`, zap.String(`name`, in.Name), zap.String(`id`, res.ID))
 	return &NetworkCreateResult{ID: res.ID, Name: in.Name, Warning: res.Warning}, nil
@@ -77,7 +83,7 @@ func (s *Service) RemoveNetwork(ref string) error {
 	}
 	if _, err := cli.NetworkRemove(ctx, ref, client.NetworkRemoveOptions{}); err != nil {
 		logger.Error(`删除网络失败`, zap.String(`id`, ref), zap.Error(err))
-		return err
+		return classifyNetworkError(err)
 	}
 	logger.Info(`删除网络成功`, zap.String(`id`, ref))
 	return nil
@@ -113,7 +119,7 @@ func (s *Service) ConnectNetwork(ref string, in *NetworkConnectInput) error {
 		Container: in.Container, EndpointConfig: ep,
 	}); err != nil {
 		logger.Error(`连接容器到网络失败`, zap.String(`network`, ref), zap.String(`container`, in.Container), zap.Error(err))
-		return err
+		return classifyNetworkError(err)
 	}
 	logger.Info(`连接容器到网络成功`, zap.String(`network`, ref), zap.String(`container`, in.Container))
 	return nil
@@ -137,7 +143,7 @@ func (s *Service) DisconnectNetwork(ref, container string, force bool) error {
 		Container: container, Force: force,
 	}); err != nil {
 		logger.Error(`断开容器与网络失败`, zap.String(`network`, ref), zap.String(`container`, container), zap.Error(err))
-		return err
+		return classifyNetworkError(err)
 	}
 	logger.Info(`断开容器与网络成功`, zap.String(`network`, ref), zap.String(`container`, container))
 	return nil

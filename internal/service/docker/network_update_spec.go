@@ -27,17 +27,12 @@ type NetworkUpdateResult struct {
 	Warning   []string `json:"warning"`   // Docker 返回的告警
 }
 
-// buildNetworkUpdateOptions 在现状（draft）上套用改动，组装重建用的创建参数。
+// applyNetworkUpdate 在现状之上叠加本次改动，返回「改完之后应该长什么样」。
 //
-// 返回 changed=false 表示入参与现状一致：此时**不发任何请求** —— 重建会换掉
-// 网络 ID 并断开所有已接入容器，为了「没改」的提交付这个代价不值。
-//
-// 改子网必须显式带 force：那会连带重建网络，把已接入的容器全部断开，
-// 属于「用户以为只是改个网关」的高危动作，必须由前端二次确认后显式授权。
-func buildNetworkUpdateOptions(draft networkDraft, in *NetworkUpdateInput) (client.NetworkCreateOptions, bool, error) {
-	if in == nil {
-		return client.NetworkCreateOptions{}, false, fmt.Errorf(`参数不能为空`)
-	}
+// 单独成函数是因为有两个调用方：组装重建参数（buildNetworkUpdateOptions），
+// 以及重建前的能力预检（判断改完是否仍是 IPv6 网络，见 network_ipv6.go）。
+// 两处若各拼一遍字段，迟早会出现「预检按入参判、组装按结果判」的口径分裂。
+func applyNetworkUpdate(draft networkDraft, in *NetworkUpdateInput) networkDraft {
 	next := draft
 	if in.IPv4 != nil {
 		next.IPv4 = *in.IPv4
@@ -66,6 +61,21 @@ func buildNetworkUpdateOptions(draft networkDraft, in *NetworkUpdateInput) (clie
 	if in.IPv6Gateway != nil {
 		next.IPv6Gateway = strings.TrimSpace(*in.IPv6Gateway)
 	}
+	return next
+}
+
+// buildNetworkUpdateOptions 在现状（draft）上套用改动，组装重建用的创建参数。
+//
+// 返回 changed=false 表示入参与现状一致：此时**不发任何请求** —— 重建会换掉
+// 网络 ID 并断开所有已接入容器，为了「没改」的提交付这个代价不值。
+//
+// 改子网必须显式带 force：那会连带重建网络，把已接入的容器全部断开，
+// 属于「用户以为只是改个网关」的高危动作，必须由前端二次确认后显式授权。
+func buildNetworkUpdateOptions(draft networkDraft, in *NetworkUpdateInput) (client.NetworkCreateOptions, bool, error) {
+	if in == nil {
+		return client.NetworkCreateOptions{}, false, fmt.Errorf(`参数不能为空`)
+	}
+	next := applyNetworkUpdate(draft, in)
 	if err := validateNetworkUpdate(draft, next, in); err != nil {
 		return client.NetworkCreateOptions{}, false, err
 	}

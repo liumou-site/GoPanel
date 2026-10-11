@@ -6155,7 +6155,7 @@
         },
         "/manager/docker/network_create": {
             "post": {
-                "description": "创建自定义网络，支持 IPv4 / IPv6 双栈与指定子网、网关、驱动选项、标签",
+                "description": "创建自定义网络，支持 IPv4 / IPv6 双栈与指定子网、网关、驱动选项、标签。\n失败时 message 为可执行的业务提示，并带业务错误码（见下方 400 说明）",
                 "consumes": [
                     "application/json"
                 ],
@@ -6185,7 +6185,13 @@
                         }
                     },
                     "400": {
-                        "description": "参数不合法",
+                        "description": "参数不合法 / 地址池耗尽(DOCKER.NETWORK.IPV6_POOL_EXHAUSTED) / 子网重叠 / 同名网络已存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -6272,7 +6278,7 @@
         },
         "/manager/docker/network_remove": {
             "post": {
-                "description": "按 ID 或名称删除网络（被容器占用时由引擎拒绝）",
+                "description": "按 ID 或名称删除网络（被容器占用时由引擎拒绝，返回 DOCKER.NETWORK.IN_USE）",
                 "produces": [
                     "application/json"
                 ],
@@ -6307,7 +6313,7 @@
         },
         "/manager/docker/network_update": {
             "post": {
-                "description": "更新网络的 IPv4 / IPv6 开关、子网、网关、驱动选项与内部标记（Docker 语义为重建网络，需先断开网络内所有容器；改子网须 force=true 显式确认）",
+                "description": "更新网络的 IPv4 / IPv6 开关、子网、网关、驱动选项与内部标记（Docker 语义为重建网络，需先断开网络内所有容器；改子网须 force=true 显式确认）。\n重建失败但网络已删除时返回 DOCKER.NETWORK.RECREATE_FAILED，提示可执行的恢复动作",
                 "consumes": [
                     "application/json"
                 ],
@@ -6344,7 +6350,19 @@
                         }
                     },
                     "400": {
-                        "description": "参数不合法 / 网络被占用",
+                        "description": "参数不合法 / 网络被占用(DOCKER.NETWORK.IN_USE) / 重建失败(DOCKER.NETWORK.RECREATE_FAILED)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "网络不存在(DOCKER.NETWORK.NOT_FOUND)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }

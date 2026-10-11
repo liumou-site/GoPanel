@@ -119,6 +119,7 @@ GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日�
 - **编排项目**：列表 / 启停 / 文件与目录管理；**环境变量** Tab 直接编辑项目根目录的明文 `.env`，保存时同步刷新 `.env.example`，详见[环境变量统一规范](docs/store/env-file.md)
 - **全量导出**：一键把全部容器打成 ZIP；包内附 README 清单与「需人工确认」项
 - **Daemon 配置**：Docker daemon 配置在线查看修改，含**IPv6 支持**（`ipv6` / `enable-ipv6` / `ip6tables` / 地址池 `fixed-cidr-v6` / `experimental`），保存后重启 Docker 生效
+- **可执行的报错**：网络操作失败不再抛引擎原话。引擎报错统一翻译成「为什么 + 怎么办」并附**业务错误码**，如地址池耗尽 `DOCKER.NETWORK.IPV6_POOL_EXHAUSTED`、网络被占用 `DOCKER.NETWORK.IN_USE`；勾选 IPv6 而 daemon 未开启时**提交前**即拦下并指明去处，不必等吃一句报错再回来找
 
 </td></tr>
 <tr><td valign="top">

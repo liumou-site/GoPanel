@@ -1,12 +1,13 @@
 /** 创建网络弹窗：名称 / 驱动 / IPv4 / IPv6 双栈子网 / 驱动选项 / 标签（ISSUE #93） */
 import { useState } from "react";
-import { Form, Input, Modal, Select, Switch, message } from "antd";
+import { Alert, Form, Input, Modal, Select, Switch, message } from "antd";
 import { createDockerNetwork } from "@/api/docker_network";
 import type { DockerNetworkCreateInput } from "@/types/docker/network";
 import { reportError } from "@/utils/error";
 import { gatewayForSubnet } from "@/utils/netSubnet";
 import { parseKVText } from "./networkKV";
 import { SubnetFields } from "./NetworkSubnetFields";
+import { useDaemonIPv6 } from "./useDaemonIPv6";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -54,6 +55,8 @@ export default function NetworkCreateModal({
   const [submitting, setSubmitting] = useState(false);
   const ipv4 = Form.useWatch("ipv4", form);
   const ipv6 = Form.useWatch("ipv6", form);
+  // daemon 的 IPv6 状态：勾了 IPv6 但没开时提前告知，别等提交后吃一句报错
+  const daemonIPv6 = useDaemonIPv6();
 
   /**
    * 预填某协议的默认网段（子网 + 网关）。
@@ -185,11 +188,29 @@ export default function NetworkCreateModal({
           />
         )}
         {ipv6 && (
-          <SubnetFields
-            family="ipv6"
-            subnetName="ipv6_subnet"
-            gatewayName="ipv6_gateway"
-          />
+          <>
+            {daemonIPv6 === false && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message="Docker 守护进程未启用 IPv6"
+                description={
+                  <>
+                    当前 daemon 的 IPv6 是关闭的，创建 IPv6 网络会失败。
+                    请先到「配置」标签页开启 IPv6（地址池可填
+                    fd00:abcd::/64）并重启 Docker；若你确定已在别处开启 （如
+                    Docker Desktop），可忽略本提示直接提交。
+                  </>
+                }
+              />
+            )}
+            <SubnetFields
+              family="ipv6"
+              subnetName="ipv6_subnet"
+              gatewayName="ipv6_gateway"
+            />
+          </>
         )}
         <Form.Item
           name="options_text"

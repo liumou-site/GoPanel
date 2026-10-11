@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
 	"github.com/moby/moby/api/types/network"
@@ -77,7 +78,9 @@ func (s *Service) UpdateNetwork(ref string, in *NetworkUpdateInput) (*NetworkUpd
 	res, err := cli.NetworkInspect(ctx, ref, client.NetworkInspectOptions{})
 	if err != nil {
 		logger.Error(`读取网络详情失败`, zap.String(`ref`, ref), zap.Error(err))
-		return nil, err
+		// inspect 找不到网络时 Docker 的措辞与「daemon 连不上」不同，
+		// 分类器会分别给出「网络不存在」与「引擎不可用」，无需在这里特判。
+		return nil, classifyNetworkError(err)
 	}
 	draft := draftFromNetwork(&res.Network)
 	opts, changed, err := buildNetworkUpdateOptions(draft, in)
@@ -90,16 +93,27 @@ func (s *Service) UpdateNetwork(ref string, in *NetworkUpdateInput) (*NetworkUpd
 		logger.Info(`网络配置无改动，跳过重建`, zap.String(`name`, draft.Name))
 		return &NetworkUpdateResult{ID: draft.ID, Name: draft.Name, IPv4: draft.IPv4, IPv6: draft.IPv6}, nil
 	}
+	// 重建前确认 daemon 仍支持 IPv6：判据是「改完之后的形态」而非入参 ——
+	// 入参没提 IPv6 但网络本是双栈、这次改子网触发重建，同样需要 ipv6 开着。
+	// 这一步放在删除之前：现在拦下，网络还在；删完再失败就只剩「重建失败」了。
+	if err := s.checkIPv6Available(ipv6UpdateRequested(applyNetworkUpdate(draft, in))); err != nil {
+		logger.Warn(`更新网络前置校验未通过`, zap.String(`name`, draft.Name), zap.Error(err))
+		return nil, err
+	}
 	actx, cancelAct := withTimeout(actionTimeout)
 	defer cancelAct()
 	if _, err := cli.NetworkRemove(actx, draft.Name, client.NetworkRemoveOptions{}); err != nil {
 		logger.Error(`更新网络失败（网络被占用）`, zap.String(`name`, draft.Name), zap.Error(err))
-		return nil, fmt.Errorf(`网络 %s 正在被容器使用，需先断开网络内所有容器: %w`, draft.Name, err)
+		return nil, berrors.Wrap(berrors.CodeDockerNetworkInUse,
+			fmt.Sprintf(`网络 %s 正在被容器使用，请先断开网络内所有容器`, draft.Name), err)
 	}
 	created, err := cli.NetworkCreate(actx, draft.Name, opts)
 	if err != nil {
 		logger.Error(`更新网络失败（重建出错）`, zap.String(`name`, draft.Name), zap.Error(err))
-		return nil, fmt.Errorf(`网络 %s 已删除但重建失败，请按原配置重新创建: %w`, draft.Name, err)
+		// 这一步失败时网络已经被删掉，现状比原因更急：先让用户知道
+		// 「东西没了」，再附上引擎原话便于复现。因此不带 cause 之外的猜测。
+		return nil, berrors.Wrap(berrors.CodeDockerNetworkRecreateFailed,
+			fmt.Sprintf(`网络 %s 已删除但重建失败，请按原配置重新创建`, draft.Name), err)
 	}
 	enable4, enable6 := opts.EnableIPv4 != nil && *opts.EnableIPv4, opts.EnableIPv6 != nil && *opts.EnableIPv6
 	logger.Info(`更新网络成功`, zap.String(`name`, draft.Name),
