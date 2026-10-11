@@ -1,11 +1,9 @@
 /** Docker 配置 Tab：daemon.json 编辑（镜像加速 / cgroup driver / 日志切割等）+ 守护进程重启 */
 import { useEffect, useState } from "react";
 import {
-  Alert,
   Button,
   Card,
   Col,
-  Divider,
   Form,
   Input,
   InputNumber,
@@ -30,15 +28,13 @@ import {
 } from "@/api/docker";
 import type { DockerDaemonConfig } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
-import { isIPv6 } from "@/utils/netLiteral";
+import ConfigIPv6Fields from "./ConfigIPv6Fields";
 
 /** 重启 Docker 需要用户逐字输入的确认文案（后端逐字校验） */
 const RESTART_CONFIRM_TEXT = "确认重启";
 
 export default function ConfigTab() {
   const [form] = Form.useForm();
-  // IPv6 打开后其附属开关才有意义：关闭时统一置灰并随保存清掉
-  const ipv6 = Form.useWatch("ipv6", form);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
@@ -242,94 +238,7 @@ export default function ConfigTab() {
           </Col>
         </Row>
 
-        <Divider orientation="horizontal" plain>
-          IPv6
-        </Divider>
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message="开启后需重启 Docker 才生效"
-          description="daemon 启用 IPv6 后，面板里新建的网络才能启用 IPv6 地址族。地址池建议用 ULA 私网段（如 fd00:abcd::/64），无需向运营商申请；关闭 IPv6 时会一并清除地址池与 ip6tables 配置。"
-        />
-        <Row gutter={16}>
-          <Col span={8}>
-            <Form.Item
-              label="启用 IPv6"
-              name="ipv6"
-              valuePropName="checked"
-              tooltip="对应 daemon.json 的 ipv6"
-            >
-              <Switch />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item
-              label="新建网络默认 IPv6"
-              name="enable-ipv6"
-              valuePropName="checked"
-              tooltip="对应 enable-ipv6；不勾选时跟随上面的开关"
-            >
-              <Switch disabled={!ipv6} />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item
-              label="ip6tables"
-              name="ip6tables"
-              valuePropName="checked"
-              tooltip="用 ip6tables 下发 IPv6 的 NAT 与网络隔离规则"
-            >
-              <Switch disabled={!ipv6} />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row gutter={16}>
-          <Col span={12}>
-            <Form.Item
-              label="IPv6 地址池"
-              name="fixed-cidr-v6"
-              tooltip="固定分配给默认 bridge 网络的 IPv6 网段"
-              rules={[
-                {
-                  validator: (_rule, value: string | undefined) => {
-                    const text = (value ?? "").trim();
-                    if (!text || !ipv6) return Promise.resolve();
-                    const [addr, bits] = text.split("/");
-                    if (
-                      !isIPv6(addr) ||
-                      Number(bits) < 0 ||
-                      Number(bits) > 128
-                    ) {
-                      return Promise.reject(
-                        new Error(
-                          "请输入合法的 IPv6 网段，例如 fd00:abcd::/64",
-                        ),
-                      );
-                    }
-                    return Promise.resolve();
-                  },
-                },
-              ]}
-            >
-              <Input
-                placeholder="fd00:abcd::/64"
-                disabled={!ipv6}
-                className="pm-mono"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              label="试验特性"
-              name="experimental"
-              valuePropName="checked"
-              tooltip="对应 daemon.json 的 experimental，部分 IPv6 能力需要它"
-            >
-              <Switch />
-            </Form.Item>
-          </Col>
-        </Row>
+        <ConfigIPv6Fields />
       </Form>
 
       <Modal
