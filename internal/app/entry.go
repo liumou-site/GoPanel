@@ -179,9 +179,8 @@ func hostnameOrLoopback() string {
 // printEntry 打印安全入口信息。
 //
 // baseURLs 是站点前缀列表（[0] 为「主地址」，其余是同一台机器的其它入口）：
-// 单条时直接给完整登录地址；多条时主地址带随机路径完整给出，其余只给前缀，
-// 完整地址由用户按需拼相对路径——三条以上完整地址会互相稀释注意力，而随机路径
-// 本来就要靠「相对路径」行复制，不必重复四遍。
+// 每条都拼成完整登录地址直接可点——未启用时是 `<前缀>/login`，启用后由
+// printEntryEnabled 补上随机路径（见该函数的说明）。
 func printEntry(out io.Writer, info safesvc.SafeEntryInfo, baseURLs []string) {
 	if len(baseURLs) == 0 {
 		baseURLs = []string{netaddr.HostBaseURL("", config.DefaultPort)}
@@ -197,13 +196,18 @@ func printEntry(out io.Writer, info safesvc.SafeEntryInfo, baseURLs []string) {
 	printEntryEnabled(out, info, baseURLs)
 }
 
-// printEntryEnabled 打印「已启用」状态的地址段（单条 / 多条两种形状）。
+// printEntryEnabled 打印「已启用」状态的地址段。
+//
+// 每条入口都给**完整**登录地址（`<前缀>/#/<随机路径>/login`），不再只给主地址一条
+// 完整、其余只给前缀：多网卡机器上真正能用的往往不是第一条（云主机公网弹性 IP
+// 常在最后），只给前缀等于把「拼路径」这件机械活丢回给用户，而随机路径本来就得
+// 复制粘贴——多印几遍的成本远低于让用户自己看哪一条能通。
 func printEntryEnabled(out io.Writer, info safesvc.SafeEntryInfo, baseURLs []string) {
 	_, _ = fmt.Fprintf(out, "登录地址: %s/#%s\n", baseURLs[0], info.LoginURL)
 	if len(baseURLs) > 1 {
-		_, _ = fmt.Fprintln(out, "其它网卡入口（后接相对路径即为完整地址）:")
+		_, _ = fmt.Fprintln(out, "其它入口:")
 		for _, base := range baseURLs[1:] {
-			_, _ = fmt.Fprintf(out, "  %s\n", base)
+			_, _ = fmt.Fprintf(out, "  %s/#%s\n", base, info.LoginURL)
 		}
 	}
 	_, _ = fmt.Fprintf(out, "相对路径: #%s\n", info.LoginURL)

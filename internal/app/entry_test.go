@@ -129,12 +129,12 @@ func TestPrintEntryEnabled(t *testing.T) {
 			t.Fatalf("输出缺少 %q\n实际内容: %s", want, out)
 		}
 	}
-	if strings.Contains(out, "其它网卡入口") {
-		t.Fatalf("单条地址时不应出现「其它网卡入口」: %s", out)
+	if strings.Contains(out, "其它入口") {
+		t.Fatalf("单条地址时不应出现「其它入口」: %s", out)
 	}
 }
 
-// 多网卡：主地址给完整登录 URL，其余只给前缀（随机路径靠「相对路径」行复制）
+// 多网卡：每条入口都给完整登录 URL（不再让用户拿前缀自己拼随机路径）
 func TestPrintEntryEnabledMultipleBases(t *testing.T) {
 	var buf bytes.Buffer
 	bases := []string{"http://192.168.1.10:12395", "http://10.0.0.2:12395", loopbackBase}
@@ -142,9 +142,9 @@ func TestPrintEntryEnabledMultipleBases(t *testing.T) {
 	out := buf.String()
 	wants := []string{
 		"登录地址: http://192.168.1.10:12395/#/x7k2m9qd/login",
-		"其它网卡入口（后接相对路径即为完整地址）:",
-		"  http://10.0.0.2:12395",
-		"  http://127.0.0.1:18080",
+		"其它入口:",
+		"  http://10.0.0.2:12395/#/x7k2m9qd/login",
+		"  http://127.0.0.1:18080/#/x7k2m9qd/login",
 		"相对路径: #/x7k2m9qd/login",
 	}
 	for _, want := range wants {
@@ -152,11 +152,16 @@ func TestPrintEntryEnabledMultipleBases(t *testing.T) {
 			t.Fatalf("输出缺少 %q\n实际内容: %s", want, out)
 		}
 	}
-	// 除主地址外不再重复完整登录 URL，避免同一路径刷四遍
-	// （提示行里的 https://panel.example.com/#/x7k2m9qd/login 是示例，不计入）
-	if strings.Count(out, "http://192.168.1.10:12395/#/x7k2m9qd/login") != 1 ||
-		strings.Count(out, "http://10.0.0.2:12395/#/x7k2m9qd/login") != 0 {
-		t.Fatalf("完整登录地址只应给主地址一条: %s", out)
+	// 每条入口都要能直接点开：三条完整登录 URL 一条不少
+	for _, base := range bases {
+		want := base + "/#/x7k2m9qd/login"
+		if strings.Count(out, want) != 1 {
+			t.Fatalf("每条入口都应有完整登录地址 %q（实际 %d 次）: %s", want, strings.Count(out, want), out)
+		}
+	}
+	// 不应再出现「只给前缀、要用户自己拼」的形状
+	if strings.Contains(out, "其它网卡入口（后接相对路径即为完整地址）") {
+		t.Fatalf("不应再让用户自己拼相对路径: %s", out)
 	}
 }
 
