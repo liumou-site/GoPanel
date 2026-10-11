@@ -8,7 +8,7 @@
 package sshguard
 
 import (
-	sshguardlib "gitee.com/liumou_site/ssh-guardian/model"
+	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 )

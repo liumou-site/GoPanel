@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
+	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 	"gitee.com/liumou_site/gcs/v2"
-	sshguardlib "gitee.com/liumou_site/ssh-guardian/model"
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"

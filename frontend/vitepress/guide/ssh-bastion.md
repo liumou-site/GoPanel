@@ -36,7 +36,7 @@
 
 ## SSH 守护
 
-「SSH 管理 → SSH 守护」基于 [ssh-guardian](https://gitee.com/liumou_site/ssh-guardian)
+「SSH 管理 → SSH 守护」基于 [ssh-guardian](https://cnb.cool/liuyi178/ssh-guardian)
 提供 sshd 可用性守护，**内置为面板功能模块**（进程内监控循环，无独立 systemd 服务）：
 
 - **监控内容**：sshd 服务运行状态、端口监听、配置文件完整性

@@ -1,4 +1,4 @@
-// Package sshguard SSH 守护功能模块（基于 gitee.com/liumou_site/ssh-guardian）。
+// Package sshguard SSH 守护功能模块（基于 cnb.cool/liuyi178/ssh-guardian）。
 //
 // 守护内置在面板进程中：不创建独立 systemd 服务，监控循环以 goroutine 运行，
 // 面板重启时按持久化的开关状态自动恢复。职责：
@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
+	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 	glsm "gitee.com/liumou_site/glsm/v2"
-	sshguardlib "gitee.com/liumou_site/ssh-guardian/model"
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou.site/GoPanel/internal/repository/kv"

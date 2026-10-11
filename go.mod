@@ -1,7 +1,7 @@
 module cnb.cool/liumou.site/GoPanel
 
 // ⚠️ 本行 = **依赖要求的最高版本**，不是「检查镜像内置的版本」。
-//    1.26.3 取自 gitee.com/liumou_site/ssh-guardian v1.5.7 的 go 指令 ——
+//    1.26.3 取自 cnb.cool/liuyi178/ssh-guardian v1.5.8 的 go 指令 ——
 //    它是全量依赖（go list -m all）里最高的那一个，往上再提就是无谓地抬高
 //    编译门槛（ISSUE #102）。
 //    ⚠️ 它同时是 govulncheck 的标准库判据：govulncheck 拿本行去对每个漏洞的
@@ -17,10 +17,10 @@ exclude github.com/gomodule/redigo v2.0.0+incompatible
 replace github.com/fatedier/golib => github.com/fatedier/golib v0.2.0
 
 require (
+	cnb.cool/liuyi178/ssh-guardian v1.5.8
 	gitee.com/liumou_site/gcs/v2 v2.2.0
 	gitee.com/liumou_site/glpm v1.5.0
 	gitee.com/liumou_site/glsm/v2 v2.0.2
-	gitee.com/liumou_site/ssh-guardian v1.5.7
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v4 v4.7.0
 	github.com/alibabacloud-go/cas-20200407/v3 v3.0.4
@@ -175,7 +175,7 @@ require (
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/libdns/libdns v1.1.1 // indirect
 	github.com/manifoldco/promptui v0.9.0 // indirect
-	github.com/mattn/go-colorable v0.1.15 // indirect
+	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-sqlite3 v1.14.52 // indirect
 	github.com/mgutz/ansi v0.0.0-20200706080929-d51e80ef957d // indirect
@@ -279,7 +279,7 @@ require (
 	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
-	golang.org/x/sys v0.48.0 // indirect
+	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/term v0.46.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
