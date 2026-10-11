@@ -65,7 +65,7 @@
 - [x] `gofmt -l .` / `goimports -l .` 无输出
 - [ ] `golangci-lint run` 通过（v2.14.0）—— **存量 114 项待处理**
   > ISSUE #29 起 CI 会真跑，不再是「未安装即跳过」；2026-10-06（ISSUE #38）起
-  > 由 gvt 官方检查镜像（check-backend / check-frontend，当前 **1.3.2**）自带工具链。
+  > 由 gvt 官方检查镜像（check-backend / check-frontend，统一用 **`:latest`**）自带工具链。
   > 首次真跑的结果：errcheck 50 / unused 30 / staticcheck 22 / funlen 10 / govet 2。
   > 清单见该 Issue 的评论，逐项修完之前这条为未勾选。
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
@@ -107,10 +107,11 @@
   > 往上提**不是修漏洞、而是抬高安全基线。升 `go.mod` 依赖一个都不管用 ——
   > 要换的是**镜像里的 Go 补丁版**，镜像归 https://cnb.cool/liumou_site/gvt 出。
   >
-  > ⚠️ 「当前钉的镜像内置 go1.27.2」这句话**不是给人读的，是给门禁读的**：
+  > ⚠️ 「最近核对的 latest 镜像内置 go1.27.2」这句话**不是给人读的，是给门禁读的**：
   > 该门禁会把它与 `.cnb/env.yml` 的 `GVT_CHECK_MIN_GO` 对照，两边不一致就判红。
-  > 改口径必须三处一起动：镜像 tag（`.cnb/env.yml` 的 `GVT_CHECK_*_IMAGE`）、
-  > 这句话、以及基线本身。
+  > 检查镜像统一用 `:latest`，远端随时可能推进 —— 这句话记的是**最近一次核对的**
+  > 内置版本，不是「钉住的」版本。改基线时必须三处一起动：`.cnb/env.yml` 的
+  > `GVT_CHECK_*_IMAGE`（仍是 `:latest`）、这句话、以及 `GVT_CHECK_MIN_GO` 本身。
   >
   > 试过的三条路，前两条不解决、第三条是错的（记下来省一次重复踩）：
   > 1. 把 `go.mod` 的 go 指令提到 1.27.2 + `docker run -e GOTOOLCHAIN=auto`

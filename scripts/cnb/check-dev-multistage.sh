@@ -966,19 +966,19 @@ done
 #  这一项红了之后，历次处置都停留在「写清楚这不是本仓库能修的」，
 #  于是**同一件事被反复重新排查**（PR #89 上一轮就是这样把 govulncheck
 #  写进 smoke-checklist 的）。缺的不是说明，是**一个会自己开口的事实源**：
-#  当前钉的镜像 tag → 内置 Go 版本 → 是否达到仓库声明的最低安全基线。
+#  最近核对的镜像（`:latest`）内置 Go 版本 → 是否达到仓库声明的最低安全基线。
 #  三者本文件里各写一份的话必然漂移，所以口径只有一处：
 #    · .cnb/env.yml 的 GVT_CHECK_*_IMAGE（镜像唯一取值来源）
 #    · .cnb/env.yml 的 GVT_CHECK_MIN_GO（镜像内置 Go 的最低允许版本）
-#    · docs/smoke-checklist.md 的一句 `当前钉的镜像内置 goX.Y.Z`
+#    · docs/smoke-checklist.md 的一句 `最近核对的 latest 镜像内置 goX.Y.Z`
 #      （由本门禁与 env.yml 对照 —— 文档说错就判红）
-#  三者一致时，门禁输出一行「当前钉的镜像内置 Go = X，基线 = Y」，
+#  三者一致时，门禁输出一行「最近核对的 latest 镜像内置 Go = X，基线 = Y」，
 #  谁再碰到 govulncheck 判红，先读这一行就知道是不是同一个原因。
 #
 #  ⚠️ 与 gvt 发新镜像的联动（本仓库无需改代码的那一天）：
-#     把 .cnb/env.yml 的两个 tag 往上挪一档 → 本门禁会照出新的内置版本；
-#     镜像内置的 Go 一旦 ≥ 当前 GVT_CHECK_MIN_GO，就把 GVT_CHECK_MIN_GO 与
-#     smoke-checklist 那句一起挪上去（这三处仍是同一个数）。
+#     镜像用的是 `:latest`，远端推进后本门禁会照出新的内置版本；
+#     **实测**一次新内置 Go，然后把 GVT_CHECK_MIN_GO 与 smoke-checklist
+#     那句一起挪上去（这几处仍是同一个数）。
 #     ⚠️ 但**不要**再顺手去抬 go.mod 的 go 指令 —— ISSUE #102 起它只由
 #        「依赖要求的最高版本」决定（见 C.2.1.2），与镜像解绑了。
 ENV_YML=.cnb/env.yml
@@ -994,27 +994,29 @@ if [ -f "$ENV_YML" ]; then
 	else
 		bad "env.yml 缺 GVT_CHECK_MIN_GO 或 GVT_CHECK_BACKEND_IMAGE —— govulncheck 那类「卡在镜像工具链」的红没有事实源，只能靠人记住（基线 ${_min_go:-无} / 镜像 ${_img_backend:-无}）"
 	fi
-	# ② 镜像 tag 必须**钉死**，不能是 latest/flexible（浮动标签会让同一提交两次结论不同）
+	# ② 镜像 tag 统一用 **`:latest`**（2026-10-11 起本组织的口径：检查口径由镜像内
+	#    的 gvt 版本决定，跟 gvt 官方发布走，最新检查项当天生效）。
+	#    ⚠️ 这条判据是**反过来**的：此前要求「必须钉死版本、禁 latest」，理由是
+	#       「浮动标签会让同一提交两次结论不同」。改口径时把判据一起翻过来，
+	#       否则「改了配置而门禁说没改」——那正是本文件最怕的「口径写散了」。
 	for _k in GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE; do
 		_v="$(grep -E "^[[:space:]]*${_k}:" "$ENV_YML" |
 			sed -n 's/^[^:]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
 		case "$_v" in
 		"") bad "env.yml 缺 ${_k} —— 检查镜像地址没有唯一取值来源" ;;
-		*:latest | *:flexible)
-			bad "${_k} 用的是浮动标签（${_v##*:}）—— 远端一发新镜像，同一份提交的检查结论就变了，而日志里没有任何「口径变了」的痕迹（PR #89 的教训）"
-			;;
-		*) ok "${_k} 钉的是版本标签（${_v##*:}）" ;;
+		*:latest) ok "${_k} 用的是 ${_v##*:}（跟 gvt 官方发布走）" ;;
+		*) bad "${_k} 写的是版本标签（${_v##*:}）—— 本组织口径已改为统一用 :latest；要改回去先改这条判据与 .cnb/env.yml 的注释" ;;
 		esac
 	done
 	# ③ 文档与 env.yml 必须说同一件事：smoke-checklist 里的
-	#    「当前钉的镜像内置 goX.Y.Z」要与基线对照。
+	#    「最近核对的 latest 镜像内置 goX.Y.Z」要与基线对照。
 	#    ⚠️ 只认这一句的原文；文档改了口径而没同步基线，下一个读到它的人
 	#       会拿到错误的行动依据（这正是本条要防的）。
 	if [ -f "$SMOKE" ]; then
-		_doc_go="$(grep -o '当前钉的镜像内置 go[0-9][0-9.]*' "$SMOKE" | head -1 |
+		_doc_go="$(grep -o '最近核对的 latest 镜像内置 go[0-9][0-9.]*' "$SMOKE" | head -1 |
 			sed 's/.*go//')"
 		if [ -z "$_doc_go" ]; then
-			bad "$SMOKE 里没有「当前钉的镜像内置 goX.Y.Z」这句 —— govulncheck 条目失去了与镜像 tag 的对应关系（口径写散了）"
+			bad "$SMOKE 里没有「最近核对的 latest 镜像内置 goX.Y.Z」这句 —— govulncheck 条目失去了与镜像 tag 的对应关系（口径写散了）"
 		elif [ -n "$_min_go" ] && [ "$_doc_go" != "$_min_go" ]; then
 			bad "$SMOKE 说镜像内置 go$_doc_go，而 env.yml 的 GVT_CHECK_MIN_GO 是 go$_min_go —— 文档与配置对不上，读它的人会拿到错的行动依据"
 		else
