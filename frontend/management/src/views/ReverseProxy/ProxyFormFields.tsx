@@ -17,6 +17,38 @@ const TYPE_OPTIONS = [
   { value: "tcp_udp", label: "TCP/UDP 代理" },
 ];
 
+/**
+ * 部署服务的可用性提示：后端在提交前会拦下「服务没跑 / 配置目录不可写」
+ * （见 internal/service/proxy/site_target_check.go），但站点表单里同时刻能选出
+ * 多个目标，「哪个不能用」得当场说清 —— 否则用户填完整个表单才在提交时被拦，
+ * 又得回来重选。
+ */
+function targetWarning(targets: WebServerTarget[]): string | undefined {
+  const bad = targets.filter((t) => !t.running || !t.writable);
+  if (bad.length === 0) return undefined;
+  const names = Array.from(new Set(bad.map((t) => t.display_name))).join("、");
+  return `${names} 当前不可用（未运行或配置目录不可写），选中后会被拦截，请先启动服务`;
+}
+
+/** 目标展示名：容器形态标出容器名，便于同名服务多实例时区分 */
+function targetLabel(t: WebServerTarget): string {
+  return t.run_mode === "docker"
+    ? `${t.display_name}（容器 ${t.container}）`
+    : `${t.display_name}（宿主机）`;
+}
+
+/** 部署服务下拉的补充说明：编辑态沿用原目标，其余场景提示会即时写盘生效 */
+function targetExtra(
+  targets: WebServerTarget[],
+  isEdit: boolean,
+): string | undefined {
+  if (isEdit) return "编辑时沿用原部署目标";
+  if (targets.length === 0) {
+    return "本机没有已安装的 Web 服务，请先安装 nginx / openresty / caddy";
+  }
+  return undefined;
+}
+
 interface ProxyFormFieldsProps {
   form: FormInstance<ProxyFormData>; /** 父组件传入的表单实例（必填） */
   upstreamList: UpstreamItem[]; /** 已加载的上游（首页，必填） */
@@ -58,17 +90,16 @@ export default function ProxyFormFields({
             ? "编辑时不修改部署目标（站点配置写盘位置保持不变）"
             : "站点配置将立即写入该服务并重载生效"
         }
-        extra={isEdit ? "编辑时沿用原部署目标" : undefined}
+        extra={targetExtra(targets, isEdit)}
+        validateStatus={targetWarning(targets) ? "warning" : undefined}
+        help={targetWarning(targets)}
       >
         <Select
           placeholder="选择配置写入的目标 Web 服务"
           disabled={isEdit}
           options={targets.map((t) => ({
             value: t.key,
-            label:
-              t.run_mode === "docker"
-                ? `${t.display_name}（容器 ${t.container}）`
-                : `${t.display_name}（宿主机）`,
+            label: `${targetLabel(t)}${t.running && t.writable ? "" : "（不可用）"}`,
           }))}
         />
       </Form.Item>

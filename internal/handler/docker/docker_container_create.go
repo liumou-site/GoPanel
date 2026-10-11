@@ -36,6 +36,9 @@ func (h *Handler) ContainerCreate(c *gin.Context) {
 		response.OK(c, gin.H{"name": req.Name, "task_id": taskID})
 	case errors.Is(err, tasksvc.ErrTaskRunning):
 		response.Conflict(c, "同名容器创建任务正在进行中，请稍后再试")
+	case codedError(c, err):
+		// 已带业务错误码（容器重名 / 网络前置校验 / 固定 IP 不合法等）：
+		// 文案由 service 层给出，这里只补日志详情。
 	default:
 		response.BadRequest(c, "创建容器失败: "+err.Error())
 	}

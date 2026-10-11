@@ -20,11 +20,9 @@ import (
 	"time"
 
 	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
 	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
 	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/certprovider"
 
@@ -32,54 +30,6 @@ import (
 
 	"cnb.cool/liumou.site/GoPanel/internal/util"
 )
-
-// dnsAccountResolver DNS 账号凭据解析（由 service 包注入，避免包循环依赖）
-var dnsAccountResolver func(uuid string) (*acme.Credentials, error)
-
-// dnsAccountLoader 托管账号加载（校验渠道配对时需要渠道与厂商字段）
-var dnsAccountLoader func(uuid string) (*dnsaccountdata.Account, error)
-
-// RegisterDNSAccountResolver 注入 DNS 账号凭据解析实现（应用启动时调用一次）
-func RegisterDNSAccountResolver(fn func(uuid string) (*acme.Credentials, error)) {
-	dnsAccountResolver = fn
-}
-
-// RegisterDNSAccountLoader 注入托管账号加载实现（应用启动时调用一次）
-func RegisterDNSAccountLoader(fn func(uuid string) (*dnsaccountdata.Account, error)) {
-	dnsAccountLoader = fn
-}
-
-// resolveDNSAccount 解析 DNS 账号凭据
-func resolveDNSAccount(uuid string) (*acme.Credentials, error) {
-	if dnsAccountResolver == nil {
-		return nil, ErrDNSAccountRequired
-	}
-	return dnsAccountResolver(uuid)
-}
-
-// dnsManagedAccountResolver 托管账号凭据解析（返回解密后的完整凭据）
-var dnsManagedAccountResolver func(uuid string) (*dnsaccount.Credentials, error)
-
-// RegisterDNSManagedAccountResolver 注入托管账号凭据解析实现（应用启动时调用一次）
-func RegisterDNSManagedAccountResolver(fn func(uuid string) (*dnsaccount.Credentials, error)) {
-	dnsManagedAccountResolver = fn
-}
-
-// resolveManagedAccount 解析托管账号的解密凭据（云厂商通道调厂商接口用）
-func resolveManagedAccount(uuid string) (*dnsaccount.Credentials, error) {
-	if dnsManagedAccountResolver == nil {
-		return nil, ErrDNSAccountRequired
-	}
-	return dnsManagedAccountResolver(uuid)
-}
-
-// loadDNSAccount 读取托管账号（校验渠道配对用）
-func loadDNSAccount(uuid string) (*dnsaccountdata.Account, error) {
-	if dnsAccountLoader == nil {
-		return nil, ErrDNSAccountRequired
-	}
-	return dnsAccountLoader(uuid)
-}
 
 // validateCAChannel 校验「证书所选 CA」与「所用账号绑定的渠道」是否配对。
 //
@@ -161,7 +111,11 @@ func (s *Service) IssueACME(ctx context.Context, in *ACMEInput) (*certificatedat
 	return s.Get(m.Uuid)
 }
 
-// prepareACMEIssue 校验签发入参并构造证书模型（不落库）
+// prepareACMEIssue 校验签发入参并构造证书模型（不落库）。
+//
+// 校验顺序：容易改的入参 → 环境前置条件（DNS 账号可用）→ 与数据库的一致性
+// （重名）→ 与所选 CA 的配对。前置条件排在靠前：它是「环境没准备好」，
+// 比「名字重复」更该先被看见，也更容易被忽略。
 func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.CAEndpoint = strings.TrimSpace(in.CAEndpoint)
@@ -173,6 +127,11 @@ func (s *Service) prepareACMEIssue(in *ACMEInput) (*certificatedata.Certificate,
 		return nil, ErrDNSAccountRequired
 	}
 	if err := rejectNonDomainInputs(in.Domains); err != nil {
+		return nil, err
+	}
+	// DNS 账号的前置校验：不存在 / 已停用都拦在这里，别让用户等一个注定
+	// 失败的后台任务。渠道配对校验（validateCAChannel）在其后单独做。
+	if err := checkDNSAccount(in.DNSAccountUuid); err != nil {
 		return nil, err
 	}
 	exists, err := certificateRepo.Count(&certificatedata.QueryRequest{Name: &in.Name})
@@ -250,6 +209,11 @@ func (s *Service) prepareACMERenew(uuid string, domains []string) (*certificated
 			return nil, err
 		}
 		m.Domains = certificatedata.NormalizeDomains(strings.Join(domains, `,`))
+	}
+	// 续期同样要过 DNS 账号前置：账号可能在签发之后被删除或停用，
+	// 此时等 DNS-01 跑完再说「失败」既浪费一次 CA 速率配额，也让人不知所措。
+	if err := checkDNSAccount(m.DNSAccountUuid); err != nil {
+		return nil, err
 	}
 	if err := validateCAChannel(m.CA, m.DNSAccountUuid); err != nil {
 		return nil, err

@@ -19,6 +19,13 @@ func TestCodeDescribe(t *testing.T) {
 		CodeDockerNetworkNameConflict, CodeDockerNetworkInUse,
 		CodeDockerNetworkNotFound, CodeDockerNetworkRecreateFailed,
 		CodeDockerDaemonUnavailable,
+		CodeDockerContainerNameConflict, CodeDockerImageNotFound,
+		CodeSiteTargetMissing, CodeSiteTargetNotInstalled,
+		CodeSiteTargetNotRunning, CodeSiteTargetNotWritable,
+		CodeDatabaseContainerNotFound, CodeDatabaseContainerNotRunning,
+		CodeDatabaseUnreachable,
+		CodeCertDNSAccountRequired, CodeCertDNSAccountNotFound,
+		CodeCertDNSAccountDisabled,
 	}
 	for _, code := range codes {
 		desc := code.Describe()
@@ -36,6 +43,9 @@ func TestCodeNaming(t *testing.T) {
 	codes := []ErrorCode{
 		CodeDockerIPv6Disabled, CodeDockerIPv6PoolExhausted,
 		CodeDockerNetworkInUse, CodeDockerSubnetOverlap,
+		CodeDockerContainerNameConflict, CodeDockerImageNotFound,
+		CodeSiteTargetMissing, CodeSiteTargetNotWritable,
+		CodeDatabaseUnreachable, CodeCertDNSAccountDisabled,
 	}
 	for _, code := range codes {
 		text := string(code)
@@ -45,8 +55,22 @@ func TestCodeNaming(t *testing.T) {
 		if strings.Count(text, `.`) < 2 {
 			t.Fatalf("错误码 %s 应至少三段（域.场景.原因）", code)
 		}
-		if !strings.HasPrefix(text, `DOCKER.`) {
-			t.Fatalf("Docker 域错误码应以 DOCKER. 开头: %s", code)
+	}
+}
+
+// TestCodeNamingDomainPrefix 各域错误码前缀与业务模块一致，
+// 前端才能按前缀（DOCKER./SITE./DATABASE./CERT.）分支。
+func TestCodeNamingDomainPrefix(t *testing.T) {
+	prefixes := map[ErrorCode]string{
+		CodeDockerNetworkInUse:          `DOCKER.`,
+		CodeDockerContainerNameConflict: `DOCKER.`,
+		CodeSiteTargetMissing:           `SITE.`,
+		CodeDatabaseUnreachable:         `DATABASE.`,
+		CodeCertDNSAccountRequired:      `CERT.`,
+	}
+	for code, prefix := range prefixes {
+		if !strings.HasPrefix(string(code), prefix) {
+			t.Fatalf("错误码 %s 应以 %s 开头", code, prefix)
 		}
 	}
 }

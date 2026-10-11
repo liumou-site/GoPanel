@@ -121,15 +121,23 @@ func (s *Service) Create(m *proxydata.ReverseProxy) error {
 	if err := s.checkEndpointConflict(m, ``); err != nil {
 		return err
 	}
+	targetKey := strings.TrimSpace(m.DeployTarget)
+	if targetKey == `` {
+		targetKey = defaultTargetKey()
+	}
+	// 落盘目标的前置校验放在落库之前：目标不可用时，建站记录不该先生成再回滚
+	// （回滚一出错就留下一个永远写不出配置的草稿）。测试环境（diskApply=false）
+	// 不写盘，也就没有目标可校验，跳过。
+	if diskApply {
+		if err := checkSiteTarget(targetKey); err != nil {
+			return err
+		}
+	}
 	if err := s.repo.Create(m); err != nil {
 		return err
 	}
 	if !diskApply {
 		return nil // 测试环境：不写真实 Web 服务配置，记录按草稿保留
-	}
-	targetKey := strings.TrimSpace(m.DeployTarget)
-	if targetKey == `` {
-		targetKey = defaultTargetKey()
 	}
 	res, err := websvcsrv.ApplySite(m, targetKey)
 	if err != nil {
@@ -178,6 +186,13 @@ func (s *Service) Update(uuid string, m *proxydata.ReverseProxy) error {
 	}
 	if targetKey == `` {
 		targetKey = defaultTargetKey()
+	}
+	// 目标不可用时先拦下再落库：编辑保存后才失败，用户改的东西就白填了。
+	// 判据与建站同源（checkSiteTarget），提示口径不会出现第二种。
+	if diskApply {
+		if err := checkSiteTarget(targetKey); err != nil {
+			return err
+		}
 	}
 	m.ConfFile = prev.ConfFile
 	m.DeployTarget = targetKey

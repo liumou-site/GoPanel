@@ -1,0 +1,112 @@
+// site_target_check.go 建站前的「落盘目标可用性」前置校验。
+//
+// 站点是**建站即写盘**的：库里有记录、磁盘上就得有配置文件，而写盘与重载
+// 都落在 DeployTarget 指向的 Web 服务上。目标不可用时，失败点会散落在四个
+// 互不相干的地方 ——
+//
+//	目标没选且本机没装 Web 服务  → 落到 defaultTargetKey() 返回空串
+//	目标服务没装               → ApplySite 里 "落盘目标不存在或服务未安装"
+//	目标服务没跑               → 配置写下去了，reload 失败
+//	配置目录不可写             → os.WriteFile 报 permission denied
+//
+// 前两条还勉强能看，后两条就是纯技术报错：用户看到「站点配置写盘失败，已撤销
+// 建站: permission denied」，既不知道是哪个目录，也不知道该去哪儿改。
+//
+// 所以统一前置：**在落库之前**把目标状态查清并给一句能执行的话。判据全部来自
+// websvcsrv.Targets()（探测结果），不猜 —— 探测不到的项不拦（见下方容忍规则）。
+package proxy
+
+import (
+	"fmt"
+
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
+)
+
+// checkSiteTarget 校验站点落盘目标当前可用。
+//
+// 四种不可用各自成码：用户下一步动作完全不同（去装 / 去启动 / 去改权限 /
+// 去选目标），合成一个「目标不可用」等于没说。
+//
+// 容忍规则（宁可漏拦不可误伤）：
+//   - 目标**探测不到**（列表里没有这个 key）时不拦。列表由进程内探测得出，
+//     容器化部署 / 探测超时都可能出现目标短暂缺失，此时拦下会把能建的站点
+//     也挡在门外；让 ApplySite 那条明确报错兜底。
+//   - 只拦 `Installed` 的目标的 Running / Writable：没装的目标不必再谈
+//     「跑没跑」，先说最要紧的那件事。
+func checkSiteTarget(targetKey string) error {
+	key := trimSpace(targetKey)
+	if key == `` {
+		// 建站时未指定目标：由调用方用 defaultTargetKey() 兜底后才走到这里，
+		// 走到空串说明本机确实一个可用的 Web 服务都没有。
+		return berrors.New(berrors.CodeSiteTargetMissing,
+			`本机没有可用的 Web 服务，无法写入站点配置。`+
+				`请先安装 nginx / openresty / caddy（或在应用商店安装）后重试，并在建站时选择「部署服务」`)
+	}
+	target := websvcsrv.ResolveTarget(key)
+	if target == nil {
+		// ResolveTarget 对「未安装」与「目标不存在」都返回 nil，
+		// 用 Targets() 再确认一次，把两种情况分开说。
+		if known := findTarget(key); known != nil {
+			return berrors.New(berrors.CodeSiteTargetNotInstalled,
+				fmt.Sprintf(`Web 服务 %s 未安装，无法写入站点配置。`+
+					`请先在应用商店安装该服务，或改选一个已安装的目标`, known.DisplayName))
+		}
+		return nil // 探测不到：不拦，交给写盘阶段报错（见文件头「容忍规则」）
+	}
+	return targetReadinessError(target)
+}
+
+// targetReadinessError 把探测结果翻译成预检结论（纯函数，便于单测）。
+func targetReadinessError(target *websvcsrv.Target) error {
+	if !target.Installed {
+		return berrors.New(berrors.CodeSiteTargetNotInstalled,
+			fmt.Sprintf(`Web 服务 %s 未安装，无法写入站点配置`, target.DisplayName))
+	}
+	if !target.Running {
+		return berrors.New(berrors.CodeSiteTargetNotRunning,
+			fmt.Sprintf(`Web 服务 %s 未运行，站点配置写下去也无法生效。`+
+				`请先启动该服务（或容器）后重试`, target.DisplayName))
+	}
+	if !target.Writable {
+		return berrors.New(berrors.CodeSiteTargetNotWritable,
+			fmt.Sprintf(`Web 服务 %s 的配置目录不可写%s，请检查目录权限`,
+				target.DisplayName, confDirHint(target.ConfDir)))
+	}
+	return nil
+}
+
+// confDirHint 把目录拼成提示里的一段（目录为空时不提，避免出现「目录不可写: 」）。
+func confDirHint(dir string) string {
+	if dir == `` {
+		return ``
+	}
+	return `（` + dir + `）`
+}
+
+// findTarget 在探测结果里按 key 找目标（找不到返回 nil）。
+func findTarget(key string) *websvcsrv.Target {
+	for _, t := range websvcsrv.Targets() {
+		if t.Key == key {
+			return t
+		}
+	}
+	return nil
+}
+
+// trimSpace 去首尾空白（本文件多处使用，独立出来避免 import 抖动）。
+func trimSpace(s string) string {
+	start, end := 0, len(s)
+	for start < end && isSpace(s[start]) {
+		start++
+	}
+	for end > start && isSpace(s[end-1]) {
+		end--
+	}
+	return s[start:end]
+}
+
+// isSpace 判定 ASCII 空白（建站目标键不会是 Unicode 空白）。
+func isSpace(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r'
+}

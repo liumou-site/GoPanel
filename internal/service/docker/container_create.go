@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/netip"
 
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
 
@@ -94,7 +95,8 @@ func (s *Service) CreateContainer(in *ContainerCreateInput) (string, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
 	if _, err := cli.ContainerInspect(ctx, in.Name, client.ContainerInspectOptions{}); err == nil {
-		return ``, fmt.Errorf(`容器 %s 已存在`, in.Name)
+		return ``, berrors.New(berrors.CodeDockerContainerNameConflict,
+			fmt.Sprintf(`容器 %s 已存在，请换一个名称或先删除同名容器`, in.Name))
 	}
 	// 自定义网络 + 固定 IP：静态地址依赖网络 inspect 校验（存在性 / 驱动 / 子网 /
 	// 占用），放在任务外先拦一道，避免任务跑完才报「创建容器失败」
@@ -149,7 +151,10 @@ func taskStepCreateCheckImage(tc *containerCreateContext, s *Service) tasksvc.St
 				r.Logf(`⚠ 拉取失败（%v），使用本地已有镜像继续`, err)
 				return nil
 			}
-			return fmt.Errorf(`拉取镜像 %s 失败: %v`, tc.input.Image, err)
+			// 本地没有、仓库也拉不到：这是**前置条件不满足**，不是「创建失败」——
+			// 给业务错误码，用户知道该去核对镜像名或检查网络 / 镜像加速。
+			return berrors.Wrap(berrors.CodeDockerImageNotFound,
+				fmt.Sprintf(`镜像 %s 本地不存在且拉取失败，请检查镜像名是否正确、网络与镜像加速是否可用`, tc.input.Image), err)
 		}
 		return nil
 	}

@@ -1,5 +1,60 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-11（各业务：创建类操作的前置条件判断同步补齐）
+
+1. 需求：ISSUE #118 的后续。上一轮只把 **Docker 网络**这条路的报错做成了业务错误码
+   与预检，用户提出「同步完善相关的应用前置条件判断，例如创建支持 IPV6 的容器网络
+   之前需要判断是否满足创建条件」—— 也就是说，这不是 Docker 一处的问题，而是
+   **凡是「创建」动作都有前置条件，条件不满足时不能等提交后才报错**。
+
+2. 补齐的四个域（判据全部是「发请求之前就能确定的事」，需要猜的一律不猜）：
+
+   - **站点**（`internal/service/proxy/site_target_check.go`）：建站即写盘，所以
+     先查 `deploy_target` 指向的 Web 服务 —— 没装 / 没跑 / 配置目录不可写，各自
+     一个码（`SITE.TARGET.NOT_INSTALLED` / `NOT_RUNNING` / `NOT_WRITABLE`），
+     未指定目标且本机无可用服务时给 `SITE.TARGET.MISSING`。**校验放在落库之前**：
+     过去是「先落库 → 写盘失败 → 回滚」，回滚一出错就留下一个永远写不出配置的
+     草稿。编辑路径同样前置，避免用户改完保存才失败、白填一遍。
+     判据来自 `websvcsrv.Targets()` 的探测结果，**探测不到的目标不拦** ——
+     容器化部署 / 探测超时都可能让目标短暂缺失，拦下会误伤能建的站点。
+   - **容器**（`internal/service/docker/container_create.go`）：重名从
+     `fmt.Errorf("容器 x 已存在")` 改为 `DOCKER.CONTAINER.NAME_CONFLICT`；
+     「本地没有 + 拉取失败」这条前置不满足的路径给 `DOCKER.IMAGE.NOT_FOUND`
+     并保留引擎原文（`Detail()` 进日志，`Error()` 只给可执行的话）。
+   - **数据库实例**（`internal/service/database/service_extra.go`）：
+     `verifyLocalContainer` 把「容器不存在」与「容器没跑」拆成
+     `DATABASE.CONTAINER.NOT_FOUND` / `NOT_RUNNING` —— 两者下一步动作不同
+     （改容器名 vs 去启动），合成一句「容器不可用」等于把问题又推回给用户。
+     不存在与否的判定走 `errdefs.IsNotFound` + 文本兜底，引擎换措辞不至于漏判。
+   - **证书**（`internal/service/ssl/acme_account.go`）：ACME 签发前校验 DNS 账号
+     **存在且已启用**（`CERT.DNS_ACCOUNT.REQUIRED` / `NOT_FOUND` / `DISABLED`）。
+     这两件事过去要等整个 DNS-01 任务跑完（可达数分钟）才以「失败」呈现，还白耗
+     一次 CA 速率配额；续期路径同样校验 —— 账号可能在签发之后被删掉或停用。
+
+3. 抽文件与「判据只留一份」：DNS 账号的注入点、解析与前置校验从 `acme_issue.go`
+   拆到 `acme_account.go`（行数门禁之外的原因更重要：「账号从哪来、能不能用」与
+   「证书怎么签」是两件事，混在一起前置校验迟早被当成边角料）。各域 handler 只做
+   「码 → 状态码」的映射（新增 `handler/database/database_error.go`，扩展
+   `handler/proxy` / `handler/docker` / `handler/certificate`），不重复拼文案 ——
+   同一个原因在两条路径上长出两种说法，正是上一轮要消灭的东西。
+
+4. 状态码取舍：站点目标不可用、容器重名、数据库前置不满足一律 400（要改请求内容
+   或先把环境弄好）；站点目标是「环境没准备好」，用 409 让前端能把它与「表单填错」
+   区分开；数据库「连接测试」接口刻意保持 400 + 引擎原文 —— 它本身就是诊断接口，
+   用户要的就是底层报错（拒绝连接 / 认证失败 / 超时）。
+
+5. 前端同步：站点表单的「部署服务」下拉里给不可用的目标加标注，选中时给出
+   `warning` 级提示（哪几个服务不能用、为什么），并在没有已安装服务时说明先装什么。
+   后端仍会拦——界面提前一步说，只是把因果推理从用户手里拿回来。
+
+6. 验证：`go build ./...`、`go vet ./...`、`go test ./internal/...`（全部包）通过；
+   `goimports -l` 干净；`gosec`、`staticcheck`、`golangci-lint`（errcheck /
+   ineffassign / unused）对本次改动文件无新增问题；`tool/checkline` 全库
+   1092 文件 ≤ 300 行；前端 `tsc --noEmit`、`oxlint`、`prettier --check` 全绿。
+   新增单测：站点目标四种不可用与容忍规则、容器重名/镜像缺失的码与错误链、
+   数据库容器不存在的引擎措辞判定、DNS 账号四种状态、错误码命名与描述完整性
+   （新增码全部进 `TestCodeDescribe`，漏写描述会直接判红）。
+
 ### 2026-10-11（安全入口：多网卡入口逐条打印完整登录 URL）
 
 1. 需求：ISSUE #111。安全入口启用后，`-se` 的输出只给主地址一条完整登录 URL，
