@@ -27,6 +27,7 @@ import {
 import { deleteSSHKey, getSSHKeys, toggleSSHKey } from "@/api/ssh";
 import type { SSHEnvironment, SSHKey } from "@/types/ssh/response";
 import { reportError } from "@/utils/error";
+import TermHint from "@/components/TermHint";
 import AddKeyModal from "./AddKeyModal";
 import "./ssh.css";
 
@@ -179,6 +180,30 @@ export default function KeysTab({ env, onRefreshEnv }: Props) {
 
   return (
     <div>
+      <TermHint
+        summary="本页管的是「谁能连进来」：把客户端的公钥写进目标用户的 authorized_keys，作为登录本机的授权凭据。"
+        terms={[
+          {
+            name: "公钥",
+            desc: "可公开分发的密钥，本质是一串授权记录，本身无法登录，只能换服务端放行对应的私钥。",
+          },
+          {
+            name: "authorized_keys",
+            desc: "服务器上记录「允许登录」的公钥清单；列表中的每一行就是一条授权，启用 / 禁用即注不注释该行。",
+          },
+          {
+            name: "指纹",
+            desc: "公钥的 SHA256 摘要，用于核对密钥是否同一把，比肉眼比对整串公钥可靠。",
+          },
+        ]}
+        distinction={
+          <>
+            本页只管「已授权」的公钥，不含密钥本体：需要保管 /
+            下载自己的密钥（用于登录别的主机）请到「私钥管理」；
+            两个页签管的方向相反 —— 这里是别人来登本机，那里是本机去登别处。
+          </>
+        }
+      />
       <Space className="ssh-toolbar" wrap>
         <AutoComplete
           value={userDraft}

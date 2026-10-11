@@ -81,7 +81,7 @@ export default function ImportOptionsForm({
         <Radio.Group>
           <Radio.Button value="">不提供</Radio.Button>
           <Radio.Button value="password">密码</Radio.Button>
-          <Radio.Button value="key">密钥</Radio.Button>
+          <Radio.Button value="key">密钥（私钥）</Radio.Button>
         </Radio.Group>
       </Form.Item>
       {authType === "password" && (

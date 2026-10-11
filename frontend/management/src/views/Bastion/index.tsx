@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { Alert, Table, message } from "antd";
 import PageTitle from "@/components/PageTitle";
+import TermHint from "@/components/TermHint";
 import type { BastionHost } from "@/types/bastion/response";
 import type { BastionHostFormData } from "@/types/bastion/request";
 import type { BastionConnectPayload } from "@/types/bastion/request";
@@ -81,6 +82,25 @@ export default function ManagerBastion() {
       <PageTitle
         title="堡垒机"
         subTitle="集中托管 SSH 主机，支持密钥/密码登录与安全码防护"
+      />
+      <TermHint
+        summary="集中托管远端 SSH 主机：把散落各处的服务器与登录凭据收进面板，统一检测连通性、批量导入导出并审计会话。"
+        terms={[
+          {
+            name: "私钥 / 密码",
+            desc: "连接受管主机时使用的登录凭据；勾选「记住」后由面板加密托管，接口不回传明文。",
+          },
+          {
+            name: "安全码",
+            desc: "面板级的二次校验口令：开启后连接主机需先输入，防止面板被登录后直接拿走主机权限。",
+          },
+        ]}
+        distinction={
+          <>
+            与「SSH 管理」相反 —— 那里管的是本机 sshd（谁能登进来），
+            本页管的是从面板出发去连别的主机（去登别人）。
+          </>
+        }
       />
       <BastionStats status={bastion.status} />
       <SecurityPanel />

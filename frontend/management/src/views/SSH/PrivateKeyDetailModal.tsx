@@ -1,5 +1,5 @@
 /**
- * 私钥详情弹窗：两列密钥信息（密码 / 公钥 / 私钥，默认不展示内容），
+ * 私钥详情弹窗：两列密钥信息（口令 / 公钥 / 私钥，默认不展示内容），
  * 公钥与私钥各带复制、下载按钮。从 PrivateKeysTab.tsx 拆出（单文件 ≤ 300 行门禁，ISSUE #41）。
  */
 import type { ReactNode } from "react";
@@ -82,7 +82,7 @@ export default function PrivateKeyDetailModal({ detail, onClose }: Props) {
         <table className="ssh-keyinfo-table">
           <tbody>
             {renderRow(
-              "密码",
+              "口令",
               detail.item.encrypted ? (
                 <Tag color="orange">已设置口令（面板不保存口令）</Tag>
               ) : (

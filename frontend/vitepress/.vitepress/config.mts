@@ -112,6 +112,7 @@ export default defineConfig({
             { text: '配置文件', link: '/reference/configuration' },
             { text: '接口约定', link: '/reference/api' },
             { text: '技术栈', link: '/reference/tech-stack' },
+            { text: '术语表', link: '/reference/glossary' },
             { text: '应用商店规范', link: '/reference/store-spec' },
           ],
         },

@@ -67,3 +67,28 @@
   margin: 0;
   padding-left: 20px;
 }
+
+/* 术语说明条（TermHint 组件）：多页签/同名术语易混时给出释义与区别 */
+.gpt-term-hint {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+}
+.gpt-term-hint .ant-typography {
+  margin-bottom: 0;
+}
+.gpt-term-hint-list {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.gpt-term-hint-list li {
+  line-height: 1.8;
+}
+.gpt-term-hint-distinction {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--glass-border);
+}
