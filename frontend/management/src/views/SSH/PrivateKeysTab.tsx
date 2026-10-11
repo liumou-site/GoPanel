@@ -2,13 +2,12 @@
  * SSH 私钥管理标签页（交互对齐 1Panel 密钥管理）
  *
  * 管理目标用户（默认 root）~/.ssh 下的私钥文件：
- * 顶部提示生效用户；工具栏创建 / 同步 / 批量删除；勾选多行删除；
- * 「详情」弹窗按 密码 / 公钥 / 私钥 三行展示，公私钥支持复制与下载。
+ * 顶部提示生效用户；工具栏创建 / 同步；
+ * 点击私钥名称弹出「详情」弹窗，按 密码 / 公钥 / 私钥 三行展示，公私钥支持复制与下载。
  */
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Empty, Popconfirm, Space, Table, message } from "antd";
+import { Alert, Button, Empty, Space, Table, message } from "antd";
 import {
-  DeleteOutlined,
   InfoCircleOutlined,
   PlusOutlined,
   SyncOutlined,
@@ -37,10 +36,8 @@ export default function PrivateKeysTab({ env }: Props) {
   const [list, setList] = useState<SSHPrivateKey[]>([]);
   const [home, setHome] = useState("");
   const [loading, setLoading] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<SSHPrivateKeyDetailResult | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,7 +45,6 @@ export default function PrivateKeysTab({ env }: Props) {
       const res = await getSSHPrivateKeys("root");
       setList(res.list || []);
       setHome(res.home || "");
-      setSelected([]);
     } catch (err) {
       message.error(reportError(err, "读取私钥列表失败"));
       setList([]);
@@ -62,15 +58,12 @@ export default function PrivateKeysTab({ env }: Props) {
   }, [load]);
 
   const openDetail = async (record: SSHPrivateKey) => {
-    setDetailLoading(true);
     setDetail(null);
     try {
       const res = await getSSHPrivateKey(record.name);
       setDetail(res);
     } catch (err) {
       message.error(reportError(err, "读取私钥失败"));
-    } finally {
-      setDetailLoading(false);
     }
   };
 
@@ -84,29 +77,8 @@ export default function PrivateKeysTab({ env }: Props) {
     }
   };
 
-  /** 批量删除勾选的私钥（逐个调用，失败不阻断其余） */
-  const removeSelected = async () => {
-    let ok = 0;
-    let failed = 0;
-    for (const name of selected) {
-      try {
-        await deleteSSHPrivateKey(name);
-        ok++;
-      } catch {
-        failed++;
-      }
-    }
-    if (failed > 0) {
-      message.warning(`已删除 ${ok} 个，${failed} 个删除失败`);
-    } else {
-      message.success(`已删除 ${ok} 个私钥`);
-    }
-    load();
-  };
-
   const columns = buildPrivateKeyColumns({
     env,
-    detailLoading,
     openDetail,
     remove,
   });
@@ -132,20 +104,6 @@ export default function PrivateKeysTab({ env }: Props) {
         <Button icon={<SyncOutlined />} onClick={load} loading={loading}>
           同步
         </Button>
-        <Popconfirm
-          title={`删除选中的 ${selected.length} 个私钥？`}
-          description="将连同同名公钥一并删除，删除后不可恢复"
-          onConfirm={removeSelected}
-          disabled={selected.length === 0 || !env?.can_manage}
-        >
-          <Button
-            danger
-            icon={<DeleteOutlined />}
-            disabled={selected.length === 0 || !env?.can_manage}
-          >
-            删除
-          </Button>
-        </Popconfirm>
       </Space>
       <Table<SSHPrivateKey>
         rowKey="name"
@@ -154,11 +112,6 @@ export default function PrivateKeysTab({ env }: Props) {
         columns={columns}
         dataSource={list}
         pagination={false}
-        rowSelection={{
-          selectedRowKeys: selected,
-          onChange: (keys) => setSelected(keys as string[]),
-          getCheckboxProps: () => ({ disabled: !env?.can_manage }),
-        }}
         locale={{
           emptyText: (
             <Empty description="暂无私钥，点击「创建」在线生成并保存" />

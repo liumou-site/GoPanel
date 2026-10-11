@@ -1,11 +1,7 @@
 import type { ColumnsType } from "antd/es/table";
 import { Button, Dropdown, Space, Tag, Tooltip } from "antd";
 import { EditOutlined, SaveOutlined } from "@ant-design/icons";
-import {
-  DownOutlined,
-  DownloadOutlined,
-  ProfileOutlined,
-} from "@ant-design/icons";
+import { DownOutlined, DownloadOutlined } from "@ant-design/icons";
 import type { DockerContainerItem } from "@/types/docker/response";
 import { formatDateTime } from "@/utils/format";
 import { stateColor } from "./detailShared";
@@ -96,12 +92,6 @@ export function ContainersColumns(opts: {
           onClick: () => onAction(r.id, "restart"),
         });
         menuItems.push({ type: "divider" as const });
-        menuItems.push({
-          key: "detail",
-          icon: <ProfileOutlined />,
-          label: "详情",
-          onClick: () => onView(r),
-        });
         menuItems.push({
           key: "rename",
           icon: <EditOutlined />,

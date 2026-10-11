@@ -1,5 +1,5 @@
 /** 网站管理列表 */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Space, Table, message } from "antd";
 import {
   FileTextOutlined,
@@ -23,7 +23,6 @@ import { useProxy } from "@/hooks/useProxy";
 import ProxyColumns from "./ProxyColumns";
 import ProxyForm from "./ProxyForm";
 import ProxyDetail from "./ProxyDetail";
-import ProxyConfigPreview from "./ProxyConfigPreview";
 import ProxyToolbar from "./ProxyToolbar";
 import ServerStatusCard from "./ServerStatusCard";
 import ConfigFileDrawer from "./ConfigFileDrawer";
@@ -34,8 +33,6 @@ export default function ManagerReverseProxy() {
   const [editRecord, setEditRecord] = useState<ProxyItem | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<ProxyDetailResult | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewRecord, setPreviewRecord] = useState<ProxyItem | null>(null);
   const [serverStatus, setServerStatus] =
     useState<ProxyServerStatusResult | null>(null);
   const [settingDefault, setSettingDefault] = useState(false);
@@ -58,17 +55,16 @@ export default function ManagerReverseProxy() {
     setFormOpen(true);
   };
 
-  const handleView = async (record: ProxyItem) => {
-    const res = await proxy.loadDetail(record);
-    if (!res) return;
-    setDetail(res);
-    setDetailOpen(true);
-  };
-
-  const handlePreview = (record: ProxyItem) => {
-    setPreviewRecord(record);
-    setPreviewOpen(true);
-  };
+  /** 名称点击查看详情；整行不再可点，避免点空行时误弹详情 */
+  const handleView = useCallback(
+    async (record: ProxyItem) => {
+      const res = await proxy.loadDetail(record);
+      if (!res) return;
+      setDetail(res);
+      setDetailOpen(true);
+    },
+    [proxy],
+  );
 
   const handleSubmit = async (formData: ProxyFormData) => {
     try {
@@ -160,12 +156,10 @@ export default function ManagerReverseProxy() {
         <Table<ProxyItem>
           rowKey="uuid"
           loading={proxy.loading}
-          rowClassName={() => "row-clickable"}
-          onRow={(record) => ({ onClick: () => handleView(record) })}
           columns={ProxyColumns({
+            onView: handleView,
             onEdit: handleEdit,
             onDelete: proxy.remove,
-            onPreview: handlePreview,
             onToggle: proxy.toggle,
           })}
           dataSource={proxy.data}
@@ -190,12 +184,6 @@ export default function ManagerReverseProxy() {
         open={detailOpen}
         detail={detail}
         onClose={() => setDetailOpen(false)}
-      />
-      <ProxyConfigPreview
-        open={previewOpen}
-        record={previewRecord}
-        defaultType={defaultServer}
-        onClose={() => setPreviewOpen(false)}
       />
       <ConfigFileDrawer
         open={editorOpen}
