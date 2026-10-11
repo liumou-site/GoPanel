@@ -30,6 +30,30 @@ func TestFormat(t *testing.T) {
 	}
 }
 
+// ---------- 主机名站点前缀 ----------
+
+// 主机名可用时按 host:port 拼；为空 / 端口非法时逐级回退，保证前缀始终可拼接
+func TestHostBaseURL(t *testing.T) {
+	cases := []struct {
+		name string
+		host string
+		port int
+		want string
+	}{
+		{"常规", "panel.local", 8443, "http://panel.local:8443"},
+		{"空主机名回退回环", "  ", 18080, "http://127.0.0.1:18080"},
+		{"端口非法回退默认值", "panel.local", 0, "http://panel.local:12395"},
+		{"端口越界回退默认值", "panel.local", 70000, "http://panel.local:12395"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := HostBaseURL(c.host, c.port); got != c.want {
+				t.Fatalf("HostBaseURL(%q, %d) = %q, want %q", c.host, c.port, got, c.want)
+			}
+		})
+	}
+}
+
 // ---------- 访问地址列表 ----------
 
 // 显式站点地址（域名 / 反代部署）直接返回，网卡 IP 一律不参与

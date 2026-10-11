@@ -85,7 +85,7 @@ func TestEntryFromEnv(t *testing.T) {
 
 func TestPrintEntryDisabled(t *testing.T) {
 	var buf bytes.Buffer
-	printEntry(&buf, safesvc.SafeEntryInfo{}, "http://panel.example.com")
+	printEntry(&buf, safesvc.SafeEntryInfo{}, []string{"http://panel.example.com"})
 	out := buf.String()
 	if !strings.Contains(out, "安全入口未启用") {
 		t.Fatalf("未启用时应明确提示: %s", out)
@@ -98,9 +98,26 @@ func TestPrintEntryDisabled(t *testing.T) {
 	}
 }
 
+// 未启用 + 多网卡：每条入口都要有完整登录地址（没有随机路径要拼）
+func TestPrintEntryDisabledMultipleBases(t *testing.T) {
+	var buf bytes.Buffer
+	printEntry(&buf, safesvc.SafeEntryInfo{}, []string{"http://192.168.1.10:12395", loopbackBase})
+	out := buf.String()
+	for _, want := range []string{
+		"登录地址: http://192.168.1.10:12395/login",
+		"登录地址: http://127.0.0.1:18080/login",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("输出缺少 %q\n实际内容: %s", want, out)
+		}
+	}
+}
+
+// 显式站点地址（域名 / 反代）只有一条：输出形状与历史版本完全一致
 func TestPrintEntryEnabled(t *testing.T) {
 	var buf bytes.Buffer
-	printEntry(&buf, safesvc.SafeEntryInfo{Enabled: true, Path: "x7k2m9qd", LoginURL: "/x7k2m9qd/login"}, "https://panel.example.com")
+	printEntry(&buf, safesvc.SafeEntryInfo{Enabled: true, Path: "x7k2m9qd", LoginURL: "/x7k2m9qd/login"},
+		[]string{"https://panel.example.com"})
 	out := buf.String()
 	for _, want := range []string{
 		"安全入口已启用",
@@ -112,12 +129,50 @@ func TestPrintEntryEnabled(t *testing.T) {
 			t.Fatalf("输出缺少 %q\n实际内容: %s", want, out)
 		}
 	}
+	if strings.Contains(out, "其它网卡入口") {
+		t.Fatalf("单条地址时不应出现「其它网卡入口」: %s", out)
+	}
+}
+
+// 多网卡：主地址给完整登录 URL，其余只给前缀（随机路径靠「相对路径」行复制）
+func TestPrintEntryEnabledMultipleBases(t *testing.T) {
+	var buf bytes.Buffer
+	bases := []string{"http://192.168.1.10:12395", "http://10.0.0.2:12395", loopbackBase}
+	printEntry(&buf, safesvc.SafeEntryInfo{Enabled: true, Path: "x7k2m9qd", LoginURL: "/x7k2m9qd/login"}, bases)
+	out := buf.String()
+	wants := []string{
+		"登录地址: http://192.168.1.10:12395/#/x7k2m9qd/login",
+		"其它网卡入口（后接相对路径即为完整地址）:",
+		"  http://10.0.0.2:12395",
+		"  http://127.0.0.1:18080",
+		"相对路径: #/x7k2m9qd/login",
+	}
+	for _, want := range wants {
+		if !strings.Contains(out, want) {
+			t.Fatalf("输出缺少 %q\n实际内容: %s", want, out)
+		}
+	}
+	// 除主地址外不再重复完整登录 URL，避免同一路径刷四遍
+	// （提示行里的 https://panel.example.com/#/x7k2m9qd/login 是示例，不计入）
+	if strings.Count(out, "http://192.168.1.10:12395/#/x7k2m9qd/login") != 1 ||
+		strings.Count(out, "http://10.0.0.2:12395/#/x7k2m9qd/login") != 0 {
+		t.Fatalf("完整登录地址只应给主地址一条: %s", out)
+	}
+}
+
+// 列表为空属异常入参：不 panic，按本机回环兜底打印
+func TestPrintEntryEmptyBases(t *testing.T) {
+	var buf bytes.Buffer
+	printEntry(&buf, safesvc.SafeEntryInfo{}, nil)
+	if !strings.Contains(buf.String(), "/login") {
+		t.Fatalf("空列表应兜底打印回环登录地址: %s", buf.String())
+	}
 }
 
 // 「已启用但路径为空」属于异常中间态（仅启用未生成），按未启用处理并提示，避免打印 /login 之外的半成品地址
 func TestPrintEntryEnabledWithoutPath(t *testing.T) {
 	var buf bytes.Buffer
-	printEntry(&buf, safesvc.SafeEntryInfo{Enabled: true}, "http://a.com")
+	printEntry(&buf, safesvc.SafeEntryInfo{Enabled: true}, []string{"http://a.com"})
 	if !strings.Contains(buf.String(), "安全入口未启用") {
 		t.Fatalf("路径为空时应按未启用提示: %s", buf.String())
 	}
@@ -174,6 +229,7 @@ func TestRunEntryEnabledAndReset(t *testing.T) {
 	}
 
 	// 重置：返回新路径，且与旧路径不同（同库同长度，随机不重复概率极高）
+	// （重置路径与查询路径共用 printEntry，输出形状一致）
 	if code := runEntry(cfg, entryOptions{reset: true}); code != 0 {
 		t.Fatalf("重置退出码应为 0: %d", code)
 	}

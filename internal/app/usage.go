@@ -14,9 +14,11 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
   -c, -config <路径>  配置文件路径，等价环境变量 GOPANEL_CONFIG（默认 /etc/gopanel/config.toml）
   -version           输出版本，等价环境变量 GOPANEL_VERSION=1
   -se, -entry[=URL]  打印当前安全访问入口 URL（安全入口未启用时打印普通登录地址）
-                     URL 可选，指定站点地址前缀，如 -se=https://panel.example.com
+                     URL 可选，指定站点地址前缀，如 -se=https://panel.example.com；
+                     不指定时列出本机所有网卡 IPv4 拼出的完整登录地址（含回环）
   -sr, -reset-entry[=URL]
-                     重置安全入口随机路径并打印新入口 URL（旧地址立即失效）
+                     重置安全入口随机路径并打印新入口 URL（旧地址立即失效），
+                     URL 与地址列出口径同 -se
   -upgrade[=check|cancel]
                      检查更新并下载升级包（缺省动作），重启面板后自动替换生效。
                      不带值   检查 + 下载（升级包就绪后提示重启）
