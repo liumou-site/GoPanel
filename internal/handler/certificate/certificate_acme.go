@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
 	"cnb.cool/liumou.site/GoPanel/internal/response"
 	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
@@ -45,6 +46,8 @@ func (h *Handler) IssueACME(c *gin.Context) {
 		switch {
 		case errors.Is(err, tasksvc.ErrTaskRunning):
 			response.BadRequest(c, err.Error())
+		case respondCodedError(c, err):
+			// 带业务错误码（DNS 账号不存在 / 已停用等）：文案由 service 层给出
 		case errors.Is(err, sslsvc.ErrNotFound), errors.Is(err, sslsvc.ErrDNSAccountRequired),
 			errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrConflict),
 			errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
@@ -82,6 +85,8 @@ func (h *Handler) RenewACME(c *gin.Context) {
 			response.BadRequest(c, err.Error())
 		case errors.Is(err, sslsvc.ErrNotFound):
 			response.NotFound(c, certError(err))
+		case respondCodedError(c, err):
+			// 带业务错误码（DNS 账号被删 / 停用等）：文案由 service 层给出
 		case errors.Is(err, sslsvc.ErrInvalidInput), errors.Is(err, sslsvc.ErrInvalidDomainsForACME):
 			response.BadRequest(c, acmeCertError(err))
 		default:
@@ -203,6 +208,21 @@ func (h *Handler) RenewSettingsSave(c *gin.Context) {
 func (h *Handler) RenewCheck(c *gin.Context) {
 	renewed := sslsvc.GlobalRenewer.RunOnce()
 	response.OK(c, certificatedata.RenewResult{Renewed: renewed, Label: sslsvc.RenewNodeLabel()})
+}
+
+// respondCodedError 处理带业务错误码的失败：写日志详情 + 400 回码文案。
+//
+// 返回 true 表示已响应。与 respondCertError 的分工：后者按哨兵错误分状态码
+// （404 vs 400），本函数只管「有码就用码的文案」—— 码是给用户看的
+// 「为什么 + 怎么办」，不该再被拼上「创建签发任务失败: 」这类前缀。
+func respondCodedError(c *gin.Context, err error) bool {
+	var coded *berrors.Error
+	if !errors.As(err, &coded) {
+		return false
+	}
+	_ = c.Error(errors.New(coded.Detail()))
+	response.BadRequest(c, coded.Error())
+	return true
 }
 
 // acmeCertError 云平台签发相关错误的统一提示。

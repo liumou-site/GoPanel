@@ -59,8 +59,9 @@ func newProviderTestEnv(t *testing.T, provider, channel string, signer certprovi
 	oldLoader, oldManaged := dnsAccountLoader, dnsManagedAccountResolver
 	oldSigner := providerSigner
 	RegisterDNSAccountLoader(func(string) (*dnsaccountdata.Account, error) {
+		// Enabled: on —— 签发前的账号可用性校验会拦下停用账号
 		return &dnsaccountdata.Account{
-			Name: `vendor-account`, Provider: provider, CertProvider: channel,
+			Name: `vendor-account`, Provider: provider, CertProvider: channel, Enabled: `on`,
 		}, nil
 	})
 	RegisterDNSManagedAccountResolver(func(string) (*dnsaccount.Credentials, error) {

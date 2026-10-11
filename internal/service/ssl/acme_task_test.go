@@ -129,11 +129,13 @@ func newSSLTestEnv(t *testing.T, stub *stubACMEIssuer) {
 		return &acme.Credentials{Provider: `stub`, AccessKey: `ak`, AccessSecret: `sk`}, nil
 	})
 	// 渠道配对校验读账号元信息：测试里统一给一个未绑定厂商渠道的账号，
-	// 于是官方 CA / 自定义网关这类「谁都能用」的组合一路畅通
+	// 于是官方 CA / 自定义网关这类「谁都能用」的组合一路畅通。
+	// Enabled 必须为 on：签发 / 续期前的账号可用性前置校验会拦下停用账号
+	// （见 acme_issue.go 的 checkDNSAccount）。
 	RegisterDNSAccountLoader(func(string) (*dnsaccountdata.Account, error) {
 		return &dnsaccountdata.Account{
 			Name: `stub-account`, Provider: dnsaccountdata.ProviderAliyun,
-			CertProvider: dnsaccountdata.CertProviderACME,
+			CertProvider: dnsaccountdata.CertProviderACME, Enabled: `on`,
 		}, nil
 	})
 	RegisterDNSManagedAccountResolver(func(string) (*dnsaccount.Credentials, error) {

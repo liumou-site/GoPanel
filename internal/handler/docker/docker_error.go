@@ -50,3 +50,20 @@ func networkError(c *gin.Context, err error, action string) {
 	_ = c.Error(err)
 	response.BadRequest(c, action+`失败: `+err.Error())
 }
+
+// codedError 处理「带业务错误码的失败」：写日志详情并回一个 400。
+//
+// 与 networkError 的分工：networkError 是网络域专用的状态码映射（404/503），
+// 本函数是通用兜底 —— 只要错误带了业务错误码就用它的文案，不再往前面拼
+// 「创建容器失败: 」这类前缀（前缀会把码顶到句子中间，前端不好按前缀分支）。
+//
+// 返回 true 表示已响应，调用方应立即 return。
+func codedError(c *gin.Context, err error) bool {
+	var coded *berrors.Error
+	if !errors.As(err, &coded) {
+		return false
+	}
+	_ = c.Error(errors.New(coded.Detail()))
+	response.BadRequest(c, coded.Error())
+	return true
+}

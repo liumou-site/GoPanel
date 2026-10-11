@@ -210,8 +210,25 @@ func (h *Handler) View(c *gin.Context) {
 
 func strPtr(s string) *string { return &s }
 
-// proxyError 按业务哨兵错误映射 HTTP 响应。
+// proxyError 按业务错误映射 HTTP 响应。
+//
+// 带业务错误码的错误（落盘目标不可用一类）优先：文案由 service 层给出，
+// 比 handler 更清楚「哪个服务、哪个目录」，handler 只选状态码。
+// 目标类是「环境没准备好」而不是「请求写错了」，用 409 比 400 更贴切 ——
+// 前端能据此把提示渲染成「先去装/启动服务」而不是「改改表单再提交」。
 func proxyError(c *gin.Context, err error, fallback string) {
+	var coded *berrors.Error
+	if errors.As(err, &coded) {
+		_ = c.Error(errors.New(coded.Detail())) // 日志留原始原因
+		switch coded.Code {
+		case berrors.CodeSiteTargetNotInstalled, berrors.CodeSiteTargetNotRunning,
+			berrors.CodeSiteTargetNotWritable, berrors.CodeSiteTargetMissing:
+			response.Error(c, 409, coded.Error())
+			return
+		}
+		response.BadRequest(c, coded.Error())
+		return
+	}
 	switch {
 	case errors.Is(err, berrors.ErrNotFound):
 		response.NotFound(c, "反向代理不存在")

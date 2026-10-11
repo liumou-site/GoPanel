@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
 	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
 
+	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 )
 
@@ -84,6 +86,11 @@ func (s *Service) ContainerDetect(dbType string) ([]database.ContainerInfo, erro
 }
 
 // verifyLocalContainer 校验本机容器存在且正在运行（local 实例创建前置校验）。
+//
+// 两种失败分开成码：「容器不存在」要用户改容器名，「容器没跑」要用户去启动它 ——
+// 合成一句「容器不可用」等于把下一步该做什么又推回给用户。
+// Docker 引擎连不上（面板没权限 / socket 不通）另算：那不是容器的问题，
+// 保持公开错原文，交给上层按内部错误处理。
 func verifyLocalContainer(name string) error {
 	if strings.TrimSpace(name) == `` {
 		return ErrInvalidInput
@@ -97,12 +104,29 @@ func verifyLocalContainer(name string) error {
 	defer cancel()
 	info, err := dcli.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 	if err != nil {
-		return fmt.Errorf(`本机容器 %s 不存在或 Docker 不可达: %w`, name, err)
+		if isContainerMissing(err) {
+			return berrors.Wrap(berrors.CodeDatabaseContainerNotFound,
+				fmt.Sprintf(`本机容器 %s 不存在，请检查容器名，或把实例来源改为「远程」/「宿主机安装」`, name), err)
+		}
+		return fmt.Errorf(`读取本机容器 %s 信息失败（Docker 不可达）: %w`, name, err)
 	}
 	if !info.Container.State.Running {
-		return fmt.Errorf(`本机容器 %s 未处于运行状态，请先启动容器`, name)
+		return berrors.New(berrors.CodeDatabaseContainerNotRunning,
+			fmt.Sprintf(`本机容器 %s 未运行，请先在容器页启动它后重试`, name))
 	}
 	return nil
+}
+
+// isContainerMissing 判断 inspect 的报错是否为「容器不存在」。
+//
+// Docker 对不存在的容器回 `No such container: xxx`（errdefs.IsNotFound 亦成立）；
+// 用 errdefs 判定优先，文本兜底 —— 客户端库小版本换措辞时不至于漏判。
+func isContainerMissing(err error) bool {
+	if errdefs.IsNotFound(err) {
+		return true
+	}
+	text := strings.ToLower(err.Error())
+	return strings.Contains(text, `no such container`) || strings.Contains(text, `not found`)
 }
 
 // Backups 备份文件列表（转发）。

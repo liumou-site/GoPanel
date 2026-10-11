@@ -135,6 +135,8 @@ func (h *Handler) Check(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Check(&req); err != nil {
+		// 连接测试单独用 400 + 原文：这是「诊断」接口，用户要的就是底层报错
+		// （拒绝连接 / 认证失败 / 超时），套一层业务码反而挡住细节。
 		response.BadRequest(c, "连接失败："+err.Error())
 		return
 	}
@@ -159,7 +161,9 @@ func (h *Handler) Add(c *gin.Context) {
 	}
 	view, err := h.svc.Create(&req)
 	if err != nil {
-		response.ServerError(c, "创建实例失败："+err.Error())
+		// 创建要走「连接测试」，失败原因可能是容器没跑、地址写错、密码不对，
+		// 这些都带业务错误码（见 service 层），统一由 respondDatabaseError 翻译。
+		respondDatabaseError(c, err, "创建实例失败")
 		return
 	}
 	response.OK(c, view)

@@ -58,7 +58,7 @@ func (h *Handler) AdoptHost(c *gin.Context) {
 	}
 	view, err := h.svc.AdoptHostService(&req)
 	if err != nil {
-		response.BadRequest(c, "纳管失败："+err.Error())
+		respondDatabaseError(c, err, "纳管失败")
 		return
 	}
 	response.OK(c, view)

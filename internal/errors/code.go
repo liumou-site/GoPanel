@@ -40,6 +40,38 @@ const (
 	CodeDockerNetworkRecreateFailed ErrorCode = `DOCKER.NETWORK.RECREATE_FAILED`
 	// CodeDockerDaemonUnavailable Docker 引擎不可用（未运行 / socket 连不上）。
 	CodeDockerDaemonUnavailable ErrorCode = `DOCKER.DAEMON.UNAVAILABLE`
+
+	// ── Docker 容器 ─────────────────────────────────────────
+	// CodeDockerContainerNameConflict 容器名已存在。
+	CodeDockerContainerNameConflict ErrorCode = `DOCKER.CONTAINER.NAME_CONFLICT`
+	// CodeDockerImageNotFound 镜像本地与仓库都取不到。
+	CodeDockerImageNotFound ErrorCode = `DOCKER.IMAGE.NOT_FOUND`
+
+	// ── 站点（反向代理 / 静态网站 / 子网站 / 四层代理）──────
+	// CodeSiteTargetMissing 未指定落盘目标，且本机没有可用的 Web 服务。
+	CodeSiteTargetMissing ErrorCode = `SITE.TARGET.MISSING`
+	// CodeSiteTargetNotInstalled 指定的落盘目标服务未安装。
+	CodeSiteTargetNotInstalled ErrorCode = `SITE.TARGET.NOT_INSTALLED`
+	// CodeSiteTargetNotRunning 落盘目标服务未运行（写完无处生效）。
+	CodeSiteTargetNotRunning ErrorCode = `SITE.TARGET.NOT_RUNNING`
+	// CodeSiteTargetNotWritable 落盘目标配置目录不可写。
+	CodeSiteTargetNotWritable ErrorCode = `SITE.TARGET.NOT_WRITABLE`
+
+	// ── 数据库实例 ──────────────────────────────────────────
+	// CodeDatabaseContainerNotFound 本机容器实例指向的容器不存在。
+	CodeDatabaseContainerNotFound ErrorCode = `DATABASE.CONTAINER.NOT_FOUND`
+	// CodeDatabaseContainerNotRunning 本机容器实例指向的容器未运行。
+	CodeDatabaseContainerNotRunning ErrorCode = `DATABASE.CONTAINER.NOT_RUNNING`
+	// CodeDatabaseUnreachable 连接测试不通过（地址 / 端口 / 凭据有问题）。
+	CodeDatabaseUnreachable ErrorCode = `DATABASE.CONN.UNREACHABLE`
+
+	// ── 证书（ACME 自动签发）────────────────────────────────
+	// CodeCertDNSAccountRequired 未选择用于 DNS-01 验证的云平台 DNS 账号。
+	CodeCertDNSAccountRequired ErrorCode = `CERT.DNS_ACCOUNT.REQUIRED`
+	// CodeCertDNSAccountNotFound 选中的 DNS 账号不存在或已被删除。
+	CodeCertDNSAccountNotFound ErrorCode = `CERT.DNS_ACCOUNT.NOT_FOUND`
+	// CodeCertDNSAccountDisabled 选中的 DNS 账号已停用。
+	CodeCertDNSAccountDisabled ErrorCode = `CERT.DNS_ACCOUNT.DISABLED`
 )
 
 // codeDescriptions 错误码的默认中文描述（用户可见的兜底文案）。
@@ -58,6 +90,22 @@ var codeDescriptions = map[ErrorCode]string{
 	CodeDockerNetworkNotFound:       `网络不存在，请刷新后重试`,
 	CodeDockerNetworkRecreateFailed: `网络已删除但重建失败，请按原配置重新创建`,
 	CodeDockerDaemonUnavailable:     `Docker 引擎不可用，请确认 Docker 已启动且 socket 可访问`,
+
+	CodeDockerContainerNameConflict: `容器名已存在，请换一个名称或先删除同名容器`,
+	CodeDockerImageNotFound:         `镜像不存在且拉取失败，请检查镜像名与网络`,
+
+	CodeSiteTargetMissing:      `本机没有可用的 Web 服务，请先安装 nginx / openresty / caddy 或启动其容器`,
+	CodeSiteTargetNotInstalled: `所选 Web 服务未安装，请先在应用商店安装或改选其它目标`,
+	CodeSiteTargetNotRunning:   `所选 Web 服务未运行，请先启动服务再创建站点`,
+	CodeSiteTargetNotWritable:  `所选 Web 服务的配置目录不可写，请检查目录权限`,
+
+	CodeDatabaseContainerNotFound:   `本机容器不存在，请检查容器名或改选其它实例来源`,
+	CodeDatabaseContainerNotRunning: `本机容器未运行，请先启动容器`,
+	CodeDatabaseUnreachable:         `数据库连接失败，请检查地址、端口与账号密码`,
+
+	CodeCertDNSAccountRequired: `请先选择用于 DNS-01 验证的云平台 DNS 账号`,
+	CodeCertDNSAccountNotFound: `所选 DNS 账号不存在，请刷新后重新选择`,
+	CodeCertDNSAccountDisabled: `所选 DNS 账号已停用，请启用后再签发`,
 }
 
 // Describe 返回错误码的默认中文描述；未登记的错误码回退到码本身，

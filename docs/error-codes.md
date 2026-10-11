@@ -23,8 +23,9 @@
 <域>.<场景>.<原因>
 ```
 
-全大写下划线分段。域是业务模块（`DOCKER` / `GOPANEL`），场景是资源类型
-（`NETWORK` / `DAEMON`），原因是具体成因。
+全大写下划线分段。域是业务模块（`DOCKER` / `SITE` / `DATABASE` / `CERT` /
+`GOPANEL`），场景是资源类型（`NETWORK` / `DAEMON` / `TARGET` / `CONTAINER` /
+`DNS_ACCOUNT`），原因是具体成因。前端可以按**域前缀**分支渲染。
 
 只给「**用户能自救**」的错误发码。引擎内部异常、IO 失败之类统一归到
 `GOPANEL.INTERNAL` —— 给每种底层报错编一个号，得到的是长到没人读的码表。
@@ -50,6 +51,42 @@
 | `DOCKER.NETWORK.RECREATE_FAILED` | 网络已删除但重建失败 | 按原配置重新创建（原网络已不存在） |
 | `DOCKER.DAEMON.UNAVAILABLE` | Docker 引擎不可用 | 确认 Docker 已启动且 socket 可访问 |
 
+## Docker 容器 / 镜像
+
+| 错误码 | 描述 | 用户可执行的动作 |
+| --- | --- | --- |
+| `DOCKER.CONTAINER.NAME_CONFLICT` | 容器名已存在 | 换一个名称，或先删除同名容器 |
+| `DOCKER.IMAGE.NOT_FOUND` | 镜像本地不存在且拉取失败 | 核对镜像名，检查网络与镜像加速配置 |
+
+## 站点（反向代理 / 静态网站 / 子网站 / 四层代理）
+
+站点是**建站即写盘**的：创建时就要把配置写进 `deploy_target` 指向的 Web 服务并
+重载。目标不可用时，失败点会散落在「落库之后、写盘之前、重载之中」各处，所以这组
+码统一在**落库之前**拦下（`internal/service/proxy/site_target_check.go`）。
+
+| 错误码 | 描述 | 用户可执行的动作 |
+| --- | --- | --- |
+| `SITE.TARGET.MISSING` | 本机没有可用的 Web 服务 | 先安装 nginx / openresty / caddy（或启动其容器），并在建站时选择部署服务 |
+| `SITE.TARGET.NOT_INSTALLED` | 所选 Web 服务未安装 | 先安装该服务，或改选一个已安装的目标 |
+| `SITE.TARGET.NOT_RUNNING` | 所选 Web 服务未运行 | 启动该服务（或容器）后重试 |
+| `SITE.TARGET.NOT_WRITABLE` | 配置目录不可写 | 按提示里的目录路径检查权限 |
+
+## 数据库实例
+
+| 错误码 | 描述 | 用户可执行的动作 |
+| --- | --- | --- |
+| `DATABASE.CONTAINER.NOT_FOUND` | 本机容器不存在 | 检查容器名，或把实例来源改为「远程」/「宿主机安装」 |
+| `DATABASE.CONTAINER.NOT_RUNNING` | 本机容器未运行 | 到容器页启动它后重试 |
+| `DATABASE.CONN.UNREACHABLE` | 数据库连接失败 | 检查地址、端口与账号密码 |
+
+## 证书（ACME 自动签发）
+
+| 错误码 | 描述 | 用户可执行的动作 |
+| --- | --- | --- |
+| `CERT.DNS_ACCOUNT.REQUIRED` | 未选择云平台 DNS 账号 | 先在「DNS 账号」页添加账号，并在证书上选中它 |
+| `CERT.DNS_ACCOUNT.NOT_FOUND` | 所选 DNS 账号不存在（已删除） | 刷新页面重新选择 |
+| `CERT.DNS_ACCOUNT.DISABLED` | 所选 DNS 账号已停用 | 到「DNS 账号」页启用后再签发 |
+
 ## 设计取舍
 
 **错误码不是哨兵错误的替代品。** 仓库里两者并存，各管一段：
@@ -69,11 +106,17 @@
 保留引擎原文，而不是硬塞一个错误码。把未知错误伪装成已知错误，会把用户引到错误的
 自救方向 —— 那比一句难懂的报错更糟。
 
-**能预检就预检。** 引擎报错是**结果导向**的：「找不到可用地址池」既可能是 daemon
-没开 `ipv6`、也可能是默认池分完了，光看报错分不清。凡是能确定性判断的（如
-daemon.json 里 `ipv6` 是否开启）都在发请求前拦下
+**能预检就预检，且预检只判「确定的事」。** 引擎报错是**结果导向**的：「找不到
+可用地址池」既可能是 daemon 没开 `ipv6`、也可能是默认池分完了，光看报错分不清。
+凡是能确定性判断的（如 daemon.json 里 `ipv6` 是否开启）都在发请求前拦下
 （`internal/service/docker/network_ipv6.go`）；需要猜的一律不猜 —— 比如「地址池
 够不够用」要模拟 Docker 的分配算法，猜错比不猜更糟，交给引擎 + 分类器兜底。
 
 新增错误码时，在 `internal/errors/code.go` 登记并补上 `codeDescriptions` 中文描述；
 `TestCodeDescribe` 会把「加了码忘了写描述」钉成测试失败。
+
+**同类前置条件分散在不同模块时，判据只留一份。** 站点目标可用性看
+`site_target_check.go`，Docker 网络 IPv6 看 `network_ipv6.go`，DNS 账号可用性看
+`acme_account.go`；各模块的 handler 只做「码 → 状态码」的映射（如
+`handler/docker/docker_error.go`、`handler/database/database_error.go`），不重复
+拼文案 —— 否则同一个原因在两条路径上会长出两种说法。
