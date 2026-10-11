@@ -1,5 +1,8 @@
 /**
  * SSH 私钥列表的表格列定义，从 PrivateKeysTab.tsx 拆出（单文件 ≤ 300 行门禁，ISSUE #41）。
+ *
+ * 详情入口只保留「点击名称」一处（ISSUE #113），操作列不再重复挂「详情」按钮，
+ * 与其他资源（网站管理、Docker 镜像 / 卷 / 网络）的名称可点约定保持一致。
  */
 import {
   Button,
@@ -7,6 +10,7 @@ import {
   Popconfirm,
   Space,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
@@ -41,14 +45,12 @@ function downloadKey(d: SSHPrivateKeyDetailResult, pub: boolean) {
 
 interface ColumnActions {
   env: SSHEnvironment | null;
-  detailLoading: boolean;
   openDetail: (record: SSHPrivateKey) => void;
   remove: (record: SSHPrivateKey) => void;
 }
 
 export function buildPrivateKeyColumns({
   env,
-  detailLoading,
   openDetail,
   remove,
 }: ColumnActions): ColumnsType<SSHPrivateKey> {
@@ -56,8 +58,15 @@ export function buildPrivateKeyColumns({
     {
       title: "名称",
       dataIndex: "name",
-      render: (value: string) => (
-        <Typography.Text className="ssh-mono">{value}</Typography.Text>
+      render: (value: string, record) => (
+        <Tooltip title="点击查看密钥详情">
+          <Typography.Link
+            className="ssh-mono"
+            onClick={() => openDetail(record)}
+          >
+            {value}
+          </Typography.Link>
+        </Tooltip>
       ),
     },
     {
@@ -100,23 +109,16 @@ export function buildPrivateKeyColumns({
     {
       title: "操作",
       key: "action",
-      width: 170,
+      width: 130,
       render: (_: unknown, record) => (
         <Space size={0}>
-          <Button
-            type="link"
-            size="small"
-            loading={detailLoading}
-            onClick={() => openDetail(record)}
-          >
-            详情
-          </Button>
           <Dropdown
             menu={{
               items: [
                 {
                   key: "download_private",
                   icon: <DownloadOutlined />,
+                  label: "下载私钥",
                   onClick: async () => {
                     try {
                       const d = await getSSHPrivateKey(record.name);
@@ -129,6 +131,7 @@ export function buildPrivateKeyColumns({
                 {
                   key: "download_public",
                   icon: <DownloadOutlined />,
+                  label: "下载公钥",
                   disabled: !record.has_pub,
                   onClick: async () => {
                     try {

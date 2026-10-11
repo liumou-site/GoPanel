@@ -19,9 +19,9 @@ export const siteTypeMap: Record<string, { label: string; color: string }> = {
 };
 
 interface ReverseProxyColumnsProps {
+  onView: (record: ProxyItem) => void; /** 查看详情回调（必填，点击名称触发） */
   onEdit: (record: ProxyItem) => void; /** 编辑回调（必填） */
   onDelete: (record: ProxyItem) => void; /** 删除回调（必填） */
-  onPreview: (record: ProxyItem) => void; /** 配置预览回调（必填） */
   onToggle: (
     record: ProxyItem,
     active: boolean,
@@ -29,13 +29,24 @@ interface ReverseProxyColumnsProps {
 }
 
 export function getReverseProxyColumns({
+  onView,
   onEdit,
   onDelete,
-  onPreview,
   onToggle,
 }: ReverseProxyColumnsProps): ColumnsType<ProxyItem> {
   return [
-    { title: "名称", dataIndex: "name", width: 140 },
+    {
+      title: "名称",
+      dataIndex: "name",
+      width: 140,
+      render: (v: string, record) => (
+        <Tooltip title="点击查看网站详情">
+          <Button type="link" size="small" onClick={() => onView(record)}>
+            {v}
+          </Button>
+        </Tooltip>
+      ),
+    },
     {
       title: "类型",
       dataIndex: "type",
@@ -91,8 +102,7 @@ export function getReverseProxyColumns({
               active ? "已启用，点击停用（配置改名下线）" : "已停用，点击启用"
             }
           >
-            {/* 阻断行点击，避免启停时误弹详情 */}
-            <span onClick={(e) => e.stopPropagation()}>
+            <span>
               <Switch
                 size="small"
                 checked={active}
@@ -105,13 +115,9 @@ export function getReverseProxyColumns({
     },
     {
       title: "操作",
-      width: 200,
+      width: 160,
       render: (_, record) => (
-        // 阻断行点击，避免操作按钮触发详情弹窗
-        <Space size={4} onClick={(e) => e.stopPropagation()}>
-          <Button type="link" size="small" onClick={() => onPreview(record)}>
-            预览
-          </Button>
+        <Space size={4}>
           <Button
             type="link"
             size="small"

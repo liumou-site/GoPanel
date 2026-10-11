@@ -114,7 +114,18 @@ export default function ManagerTasks() {
   };
 
   const columns: ColumnsType<TaskItem> = [
-    { title: "任务", dataIndex: "name", ellipsis: true },
+    {
+      title: "任务",
+      dataIndex: "name",
+      ellipsis: true,
+      render: (v: string, record) => (
+        <Tooltip title="点击查看任务详情与日志">
+          <Button type="link" size="small" onClick={() => openLogs(record)}>
+            {v}
+          </Button>
+        </Tooltip>
+      ),
+    },
     {
       title: "类型",
       dataIndex: "type",
@@ -159,12 +170,9 @@ export default function ManagerTasks() {
     },
     {
       title: "操作",
-      width: 210,
+      width: 150,
       render: (_, record) => (
         <Space size={4}>
-          <Button type="link" size="small" onClick={() => openLogs(record)}>
-            日志
-          </Button>
           {record.status === "running" && (
             <Popconfirm
               title="取消该任务？将在当前步骤结束后停止。"
