@@ -4,9 +4,11 @@ import {
   Descriptions,
   Drawer,
   Popconfirm,
+  Space,
   Tag,
   Typography,
 } from "antd";
+import { EditOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type {
   DockerNetworkContainer,
@@ -94,6 +96,7 @@ interface Props {
   onDisconnect?: (
     c: DockerNetworkContainer,
   ) => void; /** 断开容器回调（可选） */
+  onEdit?: (d: DockerNetworkDetail) => void; /** 打开更新配置回调（可选） */
 }
 
 export default function NetworkDetailDrawer({
@@ -102,6 +105,7 @@ export default function NetworkDetailDrawer({
   loading,
   onClose,
   onDisconnect,
+  onEdit,
 }: Props) {
   const tags = detail ? switchTags(detail) : [];
   return (
@@ -111,6 +115,20 @@ export default function NetworkDetailDrawer({
       width={760}
       onClose={onClose}
       loading={loading}
+      extra={
+        detail && onEdit ? (
+          <Space>
+            <Button
+              size="small"
+              type="primary"
+              icon={<EditOutlined />}
+              onClick={() => onEdit(detail)}
+            >
+              更新配置
+            </Button>
+          </Space>
+        ) : null
+      }
     >
       {detail && (
         <>

@@ -1,10 +1,12 @@
-/** Docker 网络管理 API：创建 / 删除 / 连接容器 / 断开容器（ISSUE #93） */
+/** Docker 网络管理 API：创建 / 更新 / 删除 / 连接容器 / 断开容器（ISSUE #93） */
 
 import { request } from "@/api/client";
 import type {
   DockerNetworkConnectInput,
   DockerNetworkCreateInput,
   DockerNetworkCreateResult,
+  DockerNetworkUpdateInput,
+  DockerNetworkUpdateResult,
 } from "@/types/docker/network";
 
 /** 创建网络（支持 IPv4 / IPv6 双栈） */
@@ -48,5 +50,18 @@ export function disconnectDockerNetwork(
     url: "/manager/docker/network_disconnect",
     method: "POST",
     params: { id, container, force },
+  });
+}
+
+/** 更新网络配置（Docker 语义为重建网络，需先断开网络内所有容器） */
+export function updateDockerNetwork(
+  id: string,
+  input: DockerNetworkUpdateInput,
+) {
+  return request<DockerNetworkUpdateResult>({
+    url: "/manager/docker/network_update",
+    method: "POST",
+    params: { id },
+    data: input,
   });
 }

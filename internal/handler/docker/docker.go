@@ -20,6 +20,7 @@
 //	POST /manager/docker/image_update     拉取镜像更新（后台任务）
 //	GET  /manager/docker/networks         网络列表
 //	POST /manager/docker/network_create   创建网络（IPv4/IPv6 双栈）
+//	POST /manager/docker/network_update   更新网络配置（IPv4/IPv6 开关、子网、网关、选项）
 //	POST /manager/docker/network_remove   删除网络
 //	POST /manager/docker/network_connect  连接容器到网络
 //	POST /manager/docker/network_disconnect 断开容器与网络
@@ -79,6 +80,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`networks`, h.Networks)
 	g.GET(`network_detail`, h.NetworkDetail)
 	g.POST(`network_create`, h.NetworkCreate)
+	g.POST(`network_update`, h.NetworkUpdate)
 	g.POST(`network_remove`, h.NetworkRemove)
 	g.POST(`network_connect`, h.NetworkConnect)
 	g.POST(`network_disconnect`, h.NetworkDisconnect)

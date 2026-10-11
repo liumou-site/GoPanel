@@ -47,3 +47,45 @@ export interface DockerNetworkConnectInput {
   /** 网络内别名 */
   aliases?: string[];
 }
+
+/** 更新网络入参（未传的字段保持原值） */
+export interface DockerNetworkUpdateInput {
+  /** 是否启用 IPv4 */
+  ipv4?: boolean;
+  /** 是否启用 IPv6 */
+  ipv6?: boolean;
+  /** IPv4 子网 CIDR（空串=改回自动分配） */
+  ipv4_subnet?: string;
+  /** IPv4 网关 */
+  ipv4_gateway?: string;
+  /** IPv6 子网 CIDR（空串=改回自动分配） */
+  ipv6_subnet?: string;
+  /** IPv6 网关 */
+  ipv6_gateway?: string;
+  /** 是否仅允许内部互联 */
+  internal?: boolean;
+  /** 驱动选项（整组替换） */
+  options?: { key: string; value: string }[];
+  /** 标签（整组替换） */
+  labels?: { key: string; value: string }[];
+  /** 改子网会重建网络并断开已接入容器，须显式确认 */
+  force?: boolean;
+}
+
+/** 更新网络结果 */
+export interface DockerNetworkUpdateResult {
+  /** 更新后的网络 ID（重建后与原先不同） */
+  id: string;
+  /** 网络名（不变） */
+  name: string;
+  /** 更新后是否启用 IPv4 */
+  ipv4: boolean;
+  /** 更新后是否启用 IPv6 */
+  ipv6: boolean;
+  /** 是否有实际改动 */
+  changed: boolean;
+  /** 是否已重建 */
+  recreated: boolean;
+  /** Docker 返回的告警 */
+  warning: string[];
+}

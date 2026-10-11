@@ -6,9 +6,10 @@ import type {
   DockerVolumeItem,
 } from "@/types/docker/response";
 
-/** Docker 网络表格列（点击名称查看详情，行内提供接入 / 删除） */
+/** Docker 网络表格列（点击名称查看详情，行内提供配置 / 接入 / 删除） */
 export function NetworkColumns(opts: {
   onView: (r: DockerNetworkItem) => void;
+  onEdit: (r: DockerNetworkItem) => void;
   onConnect: (r: DockerNetworkItem) => void;
   onRemove: (r: DockerNetworkItem) => void;
 }): ColumnsType<DockerNetworkItem> {
@@ -30,9 +31,12 @@ export function NetworkColumns(opts: {
     {
       title: "操作",
       key: "action",
-      width: 150,
+      width: 190,
       render: (_, r) => (
         <Space size={0}>
+          <Button type="link" size="small" onClick={() => opts.onEdit(r)}>
+            配置
+          </Button>
           <Button type="link" size="small" onClick={() => opts.onConnect(r)}>
             接入容器
           </Button>
