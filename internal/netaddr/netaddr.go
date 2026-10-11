@@ -21,6 +21,21 @@ import (
 // 回环地址（面板默认监听 0.0.0.0/::，本机可用）
 const loopback = "127.0.0.1"
 
+// HostBaseURL 按主机名与端口拼站点前缀（`http://<hostname>:<port>`）。
+//
+// 供「要在前缀之后再挂路径」的场景使用（如安全入口的 `#/<随机路径>`）：
+// 调用方拿到的是单个前缀字符串，再拼路径时不必自己判断主机名是否可用、
+// 端口是否合法。主机名为空回退回环地址，端口非法回退默认端口。
+func HostBaseURL(host string, port int) string {
+	if host = strings.TrimSpace(host); host == "" {
+		host = loopback
+	}
+	if port <= 0 || port > 65535 {
+		port = defaultPort
+	}
+	return "http://" + hostport(host, port)
+}
+
 // URLs 返回指向本机管理后台的访问地址列表（按可用性排序，去重）。
 //
 // site 为空时按 port 拼 http://<ip>:<port>；site 非空（如
@@ -41,6 +56,7 @@ func URLs(site string, port int) []string {
 // Hosts 返回本机可用于访问面板的 IPv4 地址列表：
 // 各网卡的地址在前（按网卡名排序，网卡名相同按地址排序），回环地址在末，
 // 去重后返回。无任何可用地址时返回回环地址，保证至少有一条可粘贴的地址。
+// 返回顺序即打印顺序，条目归属于哪块网卡由调用方按地址自行判断。
 func Hosts() []string {
 	ifaces, err := net.Interfaces()
 	if err != nil {

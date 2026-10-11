@@ -11,19 +11,23 @@
 //
 // 环境变量优先：GOPANEL_ENTRY=1 等价 -se，GOPANEL_ENTRY_RESET=1 等价 -sr；
 // GOPANEL_BASE_URL 可显式指定站点地址（域名 / 反代部署时填反代地址最准确）。
-// 输出同时给出「主机名:端口」推断的绝对地址与相对路径，域名部署请以相对路径为准。
+//
+// 未显式指定站点地址时，绝对地址按本机所有网卡 IP 逐条打印（internal/netaddr）：
+// 主机名在很多机器上并不解析（容器、没配 hosts 的云主机），只给一条
+// `http://<主机名>:<端口>` 等于给了一个点不开的地址，用户还得自己去查 IP。
+// 显式站点地址（域名 / 反代）只打印该地址，网卡 IP 与回环在该场景下端到端都不通。
 package app
 
 import (
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"strings"
 
 	gormlogger "gorm.io/gorm/logger"
 
 	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou.site/GoPanel/internal/netaddr"
 	safesvc "cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
 	"cnb.cool/liumou.site/GoPanel/internal/store"
 )
@@ -88,7 +92,7 @@ func runEntryCommand(confFile string, opts entryOptions) int {
 // 数据库不可用（未初始化 / 连接失败）时不返回非零码，仅打印提示：
 // 排障命令不应让 `docker exec` 的调用方把结果误判为进程崩溃。
 func runEntry(cfg *config.Config, opts entryOptions) int {
-	baseURL := resolveBaseURL(cfg, opts.base)
+	baseURLs := resolveBaseURLs(cfg, opts.base)
 
 	db, err := store.Open(cfg.DB)
 	if err != nil {
@@ -115,7 +119,7 @@ func runEntry(cfg *config.Config, opts entryOptions) int {
 		_, _ = fmt.Fprintf(os.Stdout, "无法读取安全入口：%v\n", err)
 		return 0
 	}
-	printEntry(os.Stdout, info, baseURL)
+	printEntry(os.Stdout, info, baseURLs)
 	return 0
 }
 
@@ -127,18 +131,32 @@ func safeEntryForCLI(reset bool) (safesvc.SafeEntryInfo, error) {
 	return safesvc.SafeEntry.Info(), nil
 }
 
-// resolveBaseURL 决定打印地址使用的前缀。
-// 优先显式传入（-se=URL / GOPANEL_BASE_URL），否则按主机名与监听端口推断；
-// 域名 / 反代部署请以相对路径自行拼接。
-func resolveBaseURL(cfg *config.Config, explicit string) string {
+// resolveBaseURLs 返回打印地址使用的前缀列表（顺序即打印顺序）。
+//
+// 显式传入（-se=URL / GOPANEL_BASE_URL）时只有一条：域名 / 反代部署下网卡 IP
+// 拼出来的地址端到端都不通，多列只会误导。未显式传入时按网卡逐个来一条，
+// 再补上主机名与端口推断的地址——主机名可解析的环境（本机 mDNS / 内网 DNS）
+// 用它比记 IP 方便，可解析性由调用方按地址是否已在列表中判断。
+func resolveBaseURLs(cfg *config.Config, explicit string) []string {
 	if explicit != "" {
-		return withScheme(explicit)
+		return []string{withScheme(explicit)}
 	}
 	port := config.DefaultPort
 	if cfg != nil && cfg.Server.Port > 0 {
 		port = cfg.Server.Port
 	}
-	return fmt.Sprintf("http://%s", net.JoinHostPort(hostnameOrLoopback(), fmt.Sprintf("%d", port)))
+	seen := map[string]bool{}
+	out := make([]string, 0, 4)
+	for _, ip := range netaddr.Hosts() {
+		base := netaddr.Format(ip, port)
+		seen[base] = true
+		out = append(out, base)
+	}
+	named := netaddr.HostBaseURL(hostnameOrLoopback(), port)
+	if !seen[named] {
+		out = append(out, named)
+	}
+	return out
 }
 
 // withScheme 缺少协议前缀时补 http://（用户常直接传 example.com 或 host:port）。
@@ -158,16 +176,36 @@ func hostnameOrLoopback() string {
 	return "127.0.0.1"
 }
 
-// printEntry 打印安全入口信息：
-// 启用时给出完整登录地址 + 相对路径 + 入口基路径；未启用时给出普通登录地址。
-func printEntry(out io.Writer, info safesvc.SafeEntryInfo, baseURL string) {
+// printEntry 打印安全入口信息。
+//
+// baseURLs 是站点前缀列表（[0] 为「主地址」，其余是同一台机器的其它入口）：
+// 单条时直接给完整登录地址；多条时主地址带随机路径完整给出，其余只给前缀，
+// 完整地址由用户按需拼相对路径——三条以上完整地址会互相稀释注意力，而随机路径
+// 本来就要靠「相对路径」行复制，不必重复四遍。
+func printEntry(out io.Writer, info safesvc.SafeEntryInfo, baseURLs []string) {
+	if len(baseURLs) == 0 {
+		baseURLs = []string{netaddr.HostBaseURL("", config.DefaultPort)}
+	}
 	if !info.Enabled || info.Path == "" {
 		_, _ = fmt.Fprintln(out, "安全入口未启用：登录页为常规地址，直接访问端口根路径即可")
-		_, _ = fmt.Fprintf(out, "登录地址: %s/login\n", baseURL)
+		for _, base := range baseURLs {
+			_, _ = fmt.Fprintf(out, "登录地址: %s/login\n", base)
+		}
 		return
 	}
 	_, _ = fmt.Fprintln(out, "安全入口已启用，当前访问入口如下：")
-	_, _ = fmt.Fprintf(out, "登录地址: %s/#%s\n", baseURL, info.LoginURL)
+	printEntryEnabled(out, info, baseURLs)
+}
+
+// printEntryEnabled 打印「已启用」状态的地址段（单条 / 多条两种形状）。
+func printEntryEnabled(out io.Writer, info safesvc.SafeEntryInfo, baseURLs []string) {
+	_, _ = fmt.Fprintf(out, "登录地址: %s/#%s\n", baseURLs[0], info.LoginURL)
+	if len(baseURLs) > 1 {
+		_, _ = fmt.Fprintln(out, "其它网卡入口（后接相对路径即为完整地址）:")
+		for _, base := range baseURLs[1:] {
+			_, _ = fmt.Fprintf(out, "  %s\n", base)
+		}
+	}
 	_, _ = fmt.Fprintf(out, "相对路径: #%s\n", info.LoginURL)
 	_, _ = fmt.Fprintf(out, "入口基路径: /%s\n", info.Path)
 	_, _ = fmt.Fprintf(out, "提示: 域名 / 反向代理部署请以「相对路径」拼站地址（如 https://panel.example.com/#%s）\n", info.LoginURL)
