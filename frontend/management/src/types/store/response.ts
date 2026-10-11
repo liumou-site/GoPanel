@@ -260,6 +260,19 @@ export interface StoreRepoTagsResult {
   tags: StoreRepoTag[];
 }
 
+export interface StoreChannelImageView {
+  /** 命中渠道名（stable / beta / dev） */
+  channel: string;
+  /** 渠道展示名（稳定版 / 测试版 / 开发版） */
+  channel_name: string;
+  /** 渲染完成的完整镜像地址（含 registry / 仓库 / tag） */
+  image: string;
+  /** 渠道声明的镜像模板（含 ${VAR} 占位，未渲染） */
+  template: string;
+  /** 模板引用但当前尚无取值的变量名（用户未填写），空表示地址已最终形态 */
+  unresolved: string[];
+}
+
 export type {
   StoreInstalledPort,
   StoreInstalledItem,

@@ -33,6 +33,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`apps/:id`, h.AppDetail)
 	g.GET(`apps/:id/tags`, h.AppTags)
 	g.POST(`apps/:id/plan`, h.AppPlan)
+	g.POST(`apps/:id/channel-image`, h.AppChannelImage)
 	g.POST(`apps/:id/apply`, h.AppApply)
 	g.GET(`installed`, h.Installed)
 	g.GET(`installed/:id`, h.InstalledDetail)
