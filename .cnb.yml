@@ -209,6 +209,8 @@ include:
   # PR 触发线（ISSUE #75 重新启用；ISSUE #195 曾停用，原配置副本留在 .cnb/pr.yml）
   - .cnb/pr.yml
   - .cnb/release.yml
+  # 云原生开发环境：用 gvt 发布的 dev-env 镜像（Go/Node/Rust/Zig + gvt）
+  - .cnb/vscode.yml
 
 # ============================================================
 #  pull_request 触发段（ISSUE #75：PR 拦截）
