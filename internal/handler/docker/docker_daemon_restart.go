@@ -1,7 +1,9 @@
-// docker_daemon_restart.go Docker 守护进程重启 handler。
+// docker_daemon_restart.go Docker 守护进程安全重启 handler。
 //
 // 高危操作：必须由用户在界面上逐字输入确认文案「确认重启」，
-// 后端校验一致才执行（防误触）；执行后等待 Docker API 恢复就绪再返回。
+// 后端校验一致才执行（防误触）。服务层的流程保证了两件事：
+// 重启前备份 daemon.json，重启失败自动还原并恢复，同时在结果里
+// 带上最近 200 条 Docker 服务日志。
 package docker
 
 import (
@@ -20,14 +22,14 @@ type daemonRestartRequest struct {
 	Confirm string `json:"confirm"`
 }
 
-// DaemonRestart 重启 Docker 守护进程。
+// DaemonRestart 安全重启 Docker 守护进程。
 //
-// @Summary 重启 Docker 守护进程
-// @Description 执行 systemctl restart docker 并等待 API 恢复就绪；请求体 confirm 必须为「确认重启」
+// @Summary 安全重启 Docker 守护进程
+// @Description 重启前备份 daemon.json 并预检；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」
 // @Tags docker
 // @Produce json
 // @Param body body daemonRestartRequest true "确认信息"
-// @Success 200 {object} response.Body "返回 restarted 与 elapsed_seconds"
+// @Success 200 {object} response.Body "返回 status / restarted / restored / steps / report / logs"
 // @Failure 400 {object} response.Body "确认文案不匹配"
 // @Router /manager/docker/daemon_restart [post]
 func (h *Handler) DaemonRestart(c *gin.Context) {
@@ -37,7 +39,7 @@ func (h *Handler) DaemonRestart(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	elapsed, err := h.svc.RestartDaemon(req.Confirm)
+	res, err := h.svc.RestartDaemon(req.Confirm)
 	if err != nil {
 		_ = c.Error(err)
 		if errors.Is(err, dockersvc.ErrRestartConfirm) {
@@ -47,5 +49,17 @@ func (h *Handler) DaemonRestart(c *gin.Context) {
 		response.ServerError(c, "重启 Docker 失败")
 		return
 	}
-	response.OK(c, gin.H{"restarted": true, "elapsed_seconds": elapsed})
+	response.OK(c, res)
+}
+
+// DaemonLogs 读取 Docker 守护进程最近 200 条日志。
+//
+// @Summary Docker 服务日志
+// @Description 返回 docker.service 最近 200 条日志（journald 优先，/var/log/docker.log 兜底）；取不到时返回空内容与说明
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "返回 lines / source / line_count"
+// @Router /manager/docker/daemon_logs [get]
+func (h *Handler) DaemonLogs(c *gin.Context) {
+	response.OK(c, h.svc.DaemonServiceLogs())
 }

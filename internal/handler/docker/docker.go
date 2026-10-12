@@ -31,6 +31,8 @@
 //	GET  /manager/docker/container_export_all 容器配置全量导出（ZIP）
 //	GET  /manager/docker/container_stats      容器资源使用率（百分比 + 详情计数）
 //	GET  /manager/docker/container_size       容器磁盘占用（按需）
+//	GET  /manager/docker/daemon_logs          Docker 服务最近 200 条日志
+//	POST /manager/docker/daemon_restart       安全重启守护进程（备份 + 失败还原 + 日志）
 package docker
 
 import (
@@ -110,6 +112,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.PUT(`daemon_config`, h.DaemonConfigUpdate)
 	g.GET(`daemon_status`, h.DaemonStatusGet)
 	g.POST(`daemon_restart`, h.DaemonRestart)
+	g.GET(`daemon_logs`, h.DaemonLogs)
 }
 
 // RegisterPublic 注册免登录路由（容器 WebSocket 终端与日志流，一次性票据鉴权）。

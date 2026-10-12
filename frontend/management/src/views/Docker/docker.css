@@ -212,3 +212,33 @@
   gap: 4px 24px;
   margin-bottom: 4px;
 }
+
+/* 安全重启结果：步骤罗列、步骤详情、日志 / 报告文本块 */
+.daemon-restart-result {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.daemon-restart-steps {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.daemon-restart-step-detail {
+  color: var(--ant-color-text-secondary, #8c8c8c);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.daemon-restart-logs {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--ant-color-fill-quaternary, #fafafa);
+  border-radius: 4px;
+}

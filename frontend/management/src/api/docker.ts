@@ -16,9 +16,6 @@ import type {
   DockerContainerItem,
   DockerContainerStat,
   DockerContainerSize,
-  DockerDaemonConfig,
-  DockerDaemonStatus,
-  DockerDaemonRestartResult,
   DockerImageImportResult,
   DockerImageItem,
   DockerImageUpdateCheck,
@@ -235,39 +232,14 @@ export function getDockerVolumeDetail(name: string) {
   });
 }
 
-/** 读取 Docker 守护进程配置 */
-export function getDockerDaemonConfig() {
-  return request<DockerDaemonConfig>({
-    url: "/manager/docker/daemon_config",
-    method: "GET",
-  });
-}
-
-/** 读取 Docker 守护进程配置的实际生效状态（daemon.json 与引擎 /info 比对） */
-export function getDockerDaemonStatus() {
-  return request<DockerDaemonStatus>({
-    url: "/manager/docker/daemon_status",
-    method: "GET",
-  });
-}
-
-/** 更新 Docker 守护进程配置（需重启 Docker 生效） */
-export function updateDockerDaemonConfig(cfg: DockerDaemonConfig) {
-  return request<void>({
-    url: "/manager/docker/daemon_config",
-    method: "PUT",
-    data: cfg,
-  });
-}
-
-/** 重启 Docker 守护进程（confirm 必须为「确认重启」，后端逐字校验） */
-export function restartDockerDaemon(confirm: string) {
-  return request<DockerDaemonRestartResult>({
-    url: "/manager/docker/daemon_restart",
-    method: "POST",
-    data: { confirm },
-  });
-}
+/** Docker 守护进程配置与安全重启接口在 daemon.ts（本文件仍原样转出，导入路径不变） */
+export {
+  getDockerDaemonConfig,
+  getDockerDaemonStatus,
+  updateDockerDaemonConfig,
+  restartDockerDaemon,
+  getDockerDaemonLogs,
+} from "./docker_daemon";
 
 /** 批量查询容器资源使用率（CPU/内存百分比） */
 export function getDockerContainerStats(ids: string[]) {
