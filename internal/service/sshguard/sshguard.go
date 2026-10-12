@@ -22,7 +22,7 @@ import (
 	"time"
 
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
-	glsm "cnb.cool/liuyi178/library/glsm"
+	glsm "gitee.com/liumou_site/glsm/v2"
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou.site/GoPanel/internal/repository/kv"
