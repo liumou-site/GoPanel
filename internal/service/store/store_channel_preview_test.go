@@ -106,3 +106,75 @@ image   = "${REG}/demo:latest"
 		t.Fatalf("应残留未填占位 REG，实际 %v", view.Unresolved)
 	}
 }
+
+// TestPreviewStoreChannelImageSelectSource 复现 ISSUE #127：
+// 应用把「镜像源」声明为 select（官方源 / CNB 加速源两档），用户改选加速源后，
+// 预览接口必须按**用户选中的值**渲染地址，而不是回退到 default。
+//
+// 面板侧根因在前端：select 参数曾与「自定义」勾选框一起塞进同一个 Form.Item
+// （多子元素 → Form.Item 不注入 value/onChange → 表单值不更新、预览不刷新），
+// 本用例守住服务端契约：只要请求带上选中的值，地址就必须跟着走。
+func TestPreviewStoreChannelImageSelectSource(t *testing.T) {
+	const specTOML = `
+schema = "gopanel.store/v1"
+ident  = "dbx"
+name   = "DBX"
+
+compose = """
+services:
+  dbx:
+    image: ${CHANNEL_IMAGE}
+"""
+
+[[options]]
+name    = "DBX_IMAGE"
+label   = "镜像源"
+type    = "select"
+default = "t8y2/dbx"
+options = [
+  { value = "t8y2/dbx", label = "官方源（Docker Hub）" },
+  { value = "docker.cnb.cool/dbxio.com/dbx", label = "国内加速（CNB）" },
+]
+
+[[options]]
+name    = "DBX_VERSION"
+label   = "镜像版本"
+type    = "select"
+default = "0.6.33"
+options = [
+  { value = "0.6.33", label = "0.6.33" },
+  { value = "latest", label = "latest" },
+]
+
+[[channels]]
+name    = "stable"
+image   = "${DBX_IMAGE}:${DBX_VERSION}"
+default = true
+`
+
+	app := &storedata.App{Ident: `dbx`, Version: `0.6.33`, Spec: specTOML}
+	svc := &StoreService{}
+
+	// 未选镜像源：回退声明默认值（官方源）
+	fallback, err := svc.PreviewStoreChannelImage(app, `stable`, nil)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if fallback.Image != `t8y2/dbx:0.6.33` {
+		t.Fatalf("未选镜像源应回退默认官方源，实际 %q", fallback.Image)
+	}
+
+	// 用户改选 CNB 加速源：地址必须跟随（ISSUE #127 的核心断言）
+	view, err := svc.PreviewStoreChannelImage(app, `stable`, map[string]string{
+		`DBX_IMAGE`: `docker.cnb.cool/dbxio.com/dbx`,
+	})
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if view.Image != `docker.cnb.cool/dbxio.com/dbx:0.6.33` {
+		t.Fatalf("改选 CNB 加速源后地址未跟随，实际 %q", view.Image)
+	}
+	if len(view.Unresolved) != 0 {
+		t.Fatalf("不应残留占位: %v", view.Unresolved)
+	}
+}

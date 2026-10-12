@@ -70,14 +70,20 @@ export function normalizeSubmitValues(
   return out;
 }
 
-function renderControl(
-  opt: StoreOption,
-  customKeys?: string[],
-  onToggleCustom?: (key: string, enabled: boolean) => void,
-) {
-  // select 支持勾选「自定义」后自由输入（如枚举里没有的版本标签 5.7）
-  const isCustomSelect =
-    opt.type === "select" && !!customKeys?.includes(opt.key);
+/** select 参数是否已勾选「自定义」（脱离枚举自由输入） */
+function isCustomSelectKey(opt: StoreOption, customKeys?: string[]) {
+  return opt.type === "select" && !!customKeys?.includes(opt.key);
+}
+
+/** 渲染单个参数的输入控件。
+ *
+ * ⚠️ 只返回**一个**元素：Form.Item 拿到多个子元素时不会把 value/onChange
+ * 注入到控件上（antd 报「must have a single child element」），控件就成了
+ * 非受控状态 —— 用户改了选择，表单值却不动，`Form.useWatch` 不触发，
+ * 依赖表单值的联动（如渠道镜像地址预览）就会一直停留在旧值。
+ * select 的「自定义」勾选框因此不在这里渲染，见 optionExtra。 */
+function renderControl(opt: StoreOption, customKeys?: string[]) {
+  const isCustomSelect = isCustomSelectKey(opt, customKeys);
   switch (opt.type) {
     case "password":
       return (
@@ -106,33 +112,44 @@ function renderControl(
     case "boolean":
       return <Switch checkedChildren="开启" unCheckedChildren="关闭" />;
     case "select":
-      return (
-        <>
-          {isCustomSelect ? (
-            <Input placeholder="输入自定义值，例如 5.7" />
-          ) : (
-            <Select
-              placeholder="请选择"
-              options={(opt.options || []).map((c) => ({
-                value: c.value,
-                label: c.label,
-              }))}
-            />
-          )}
-          <Checkbox
-            checked={isCustomSelect}
-            onChange={(e) => onToggleCustom?.(opt.key, e.target.checked)}
-            style={{ marginTop: 4, display: "flex", alignItems: "center" }}
-          >
-            <span style={{ fontSize: 12 }}>
-              自定义（列表没有需要的值时勾选后手动输入）
-            </span>
-          </Checkbox>
-        </>
+      return isCustomSelect ? (
+        <Input placeholder="输入自定义值，例如 5.7" />
+      ) : (
+        <Select
+          placeholder="请选择"
+          options={(opt.options || []).map((c) => ({
+            value: c.value,
+            label: c.label,
+          }))}
+        />
       );
     default:
       return <Input placeholder={opt.placeholder || "请输入"} />;
   }
+}
+
+/** 参数下方的附加控件（不参与 Form.Item 取值，故放在 Form.Item 之外）：
+ * select 的「自定义」勾选框 —— 勾选后同一 key 切换为自由输入。 */
+function optionExtra(
+  opt: StoreOption,
+  customKeys?: string[],
+  onToggleCustom?: (key: string, enabled: boolean) => void,
+) {
+  if (opt.type !== "select") {
+    return null;
+  }
+  const isCustomSelect = isCustomSelectKey(opt, customKeys);
+  return (
+    <Checkbox
+      checked={isCustomSelect}
+      onChange={(e) => onToggleCustom?.(opt.key, e.target.checked)}
+      style={{ marginTop: 4, display: "flex", alignItems: "center" }}
+    >
+      <span style={{ fontSize: 12 }}>
+        自定义（列表没有需要的值时勾选后手动输入）
+      </span>
+    </Checkbox>
+  );
 }
 
 /** 参数分组（默认归入「基础参数」）。
@@ -173,25 +190,27 @@ export default function DynamicOptionForm({
         <div key={groupName}>
           <div className="store-form-group">{groupName}</div>
           {list.map((opt) => (
-            <Form.Item
-              key={opt.key}
-              name={opt.key}
-              label={
-                <span>
-                  {opt.label}
-                  {opt.description ? (
-                    <Tooltip title={opt.description}>
-                      <QuestionCircleOutlined className="store-form-help" />
-                    </Tooltip>
-                  ) : null}
-                </span>
-              }
-              rules={[
-                { required: opt.required, message: `${opt.label}不能为空` },
-              ]}
-            >
-              {renderControl(opt, customKeys, onToggleCustom)}
-            </Form.Item>
+            <div key={opt.key}>
+              <Form.Item
+                name={opt.key}
+                label={
+                  <span>
+                    {opt.label}
+                    {opt.description ? (
+                      <Tooltip title={opt.description}>
+                        <QuestionCircleOutlined className="store-form-help" />
+                      </Tooltip>
+                    ) : null}
+                  </span>
+                }
+                rules={[
+                  { required: opt.required, message: `${opt.label}不能为空` },
+                ]}
+              >
+                {renderControl(opt, customKeys)}
+              </Form.Item>
+              {optionExtra(opt, customKeys, onToggleCustom)}
+            </div>
           ))}
         </div>
       ))}
