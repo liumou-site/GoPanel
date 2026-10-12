@@ -108,6 +108,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`logs_ticket`, h.LogsTicket)
 	g.GET(`daemon_config`, h.DaemonConfigGet)
 	g.PUT(`daemon_config`, h.DaemonConfigUpdate)
+	g.GET(`daemon_status`, h.DaemonStatusGet)
 	g.POST(`daemon_restart`, h.DaemonRestart)
 }
 

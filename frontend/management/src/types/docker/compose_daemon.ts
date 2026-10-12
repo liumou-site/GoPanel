@@ -110,3 +110,39 @@ export interface DockerImageImportResult {
   /** Docker 引擎原始输出 */
   output: string;
 }
+
+/** 单个配置项的生效状态 */
+export interface DockerDaemonItemStatus {
+  /** 配置项标识（与 daemon.json 字段同名） */
+  key: string;
+  /** 生效状态：active 已生效 / pending_restart 待重启 / unknown 未知 */
+  status: "active" | "pending_restart" | "unknown";
+  /** 配置文件里的值 */
+  configured?: string;
+  /** 引擎实际生效的值 */
+  runtime?: string;
+  /** 一句话说明 */
+  note?: string;
+}
+
+/** Docker 守护进程配置的实际生效状态（引擎 /info 上报） */
+export interface DockerDaemonStatus {
+  /** 运行时状态是否可读（引擎可达才为 true） */
+  available: boolean;
+  /** 运行时是否开启 live-restore */
+  live_restore: boolean;
+  /** 运行时实际使用的 cgroup 驱动 */
+  cgroup_driver: string;
+  /** 运行时实际使用的防火墙后端 */
+  firewall_backend?: string;
+  /** 运行时是否启用 IPv6 */
+  ipv6: boolean;
+  /** 运行时是否开启试验特性 */
+  experimental: boolean;
+  /** 引擎实际使用的数据根目录 */
+  data_root?: string;
+  /** 各配置项逐项状态 */
+  items: DockerDaemonItemStatus[];
+  /** 读不到时的汇总说明 */
+  note?: string;
+}

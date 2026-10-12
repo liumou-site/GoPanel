@@ -222,5 +222,7 @@ export type {
   DockerTerminalTicket,
   DockerDaemonRestartResult,
   DockerDaemonConfig,
+  DockerDaemonStatus,
+  DockerDaemonItemStatus,
   DockerImageImportResult,
 } from "./compose_daemon";
