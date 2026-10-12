@@ -15,8 +15,8 @@ import (
 
 	"github.com/moby/moby/client"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
 
 	"go.uber.org/zap"
 )

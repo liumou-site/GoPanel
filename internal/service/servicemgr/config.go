@@ -11,12 +11,12 @@ import (
 	"sort"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
 
 	"github.com/moby/moby/api/types/container"
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 const (

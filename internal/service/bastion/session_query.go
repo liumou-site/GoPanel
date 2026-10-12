@@ -5,11 +5,11 @@ import (
 	"errors"
 	"strings"
 
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	sesrepo "cnb.cool/liumou.site/GoPanel/internal/repository/bastionsession"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	sesrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/bastionsession"
 
 	"go.uber.org/zap"
 )

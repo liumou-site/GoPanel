@@ -8,9 +8,9 @@ package bastion
 import (
 	"strings"
 
-	sshhrepo "cnb.cool/liumou.site/GoPanel/internal/repository/sshhost"
+	sshhrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/sshhost"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 )
 
 // ensureGroupUuidByName 按名称解析分组UUID，不存在则创建（导入边界）。

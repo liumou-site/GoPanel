@@ -3,8 +3,8 @@
 GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日常服务器运维中零散的工具集中到一个 Web 面板里：
 管理站点、签发证书、跑定时任务、管数据库、盯服务器状态……都用图形界面完成，不用再记一堆命令行参数。
 
-- 代码仓库：<https://cnb.cool/liumou_site/GoPanel>
-- 问题反馈：<https://cnb.cool/liumou_site/GoPanel/-/issues>
+- 代码仓库：<https://cnb.cool/liumou_site/Panel/GoPanel>
+- 问题反馈：<https://cnb.cool/liumou_site/Panel/GoPanel/-/issues>
 - 许可证：AGPL-3.0（与原项目一致）
 
 ## 核心特点

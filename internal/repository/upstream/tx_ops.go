@@ -6,13 +6,13 @@ package upstream
 import (
 	"time"
 
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // TxCreate 在同一事务内创建上游并写入节点绑定列表。

@@ -28,7 +28,7 @@ package file
 import (
 	"github.com/gin-gonic/gin"
 
-	filesvc "cnb.cool/liumou.site/GoPanel/internal/service/file"
+	filesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/file"
 )
 
 // Handler 文件管理域路由处理器。

@@ -7,13 +7,13 @@
 
 ```bash
 # 开发版（跟随 master，tag dev 每次 push 覆盖发布）
-go install cnb.cool/liumou.site/GoPanel@dev
+go install cnb.cool/liumou_site/Panel/GoPanel@dev
 
 # master 分支
-go install cnb.cool/liumou.site/GoPanel@master
+go install cnb.cool/liumou_site/Panel/GoPanel@master
 
 # 指定正式版本
-go install cnb.cool/liumou.site/GoPanel@vX.Y.Z
+go install cnb.cool/liumou_site/Panel/GoPanel@vX.Y.Z
 ```
 
 说明：
@@ -72,6 +72,6 @@ gopanel -uninstall         # 卸载服务（保留程序、软链与数据）
 ## 5. 升级
 
 ```bash
-go install cnb.cool/liumou.site/GoPanel@dev   # 拉取新版本覆盖 Go bin 下的二进制
+go install cnb.cool/liumou_site/Panel/GoPanel@dev   # 拉取新版本覆盖 Go bin 下的二进制
 sudo gopanel -service restart                 # 重启即运行新版本（unit 无需改动）
 ```

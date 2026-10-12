@@ -9,14 +9,14 @@ import (
 	"errors"
 	"time"
 
-	dbmodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	dbmodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 
 	"gorm.io/gorm"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // Repo 数据库实例数据访问。

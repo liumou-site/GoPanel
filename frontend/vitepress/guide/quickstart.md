@@ -6,7 +6,7 @@
 
 ```bash
 # 下载并解压（以 amd64 为例，详见「手动运行二进制」）
-curl -fLO https://cnb.cool/liumou_site/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
+curl -fLO https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
 tar -xzf GoPanel-linux-amd64.tar.gz
 chmod +x GoPanel-linux-amd64
 ./GoPanel-linux-amd64

@@ -10,7 +10,7 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
 )
 
 // config_test.go 配置读取白名单与探测测试（容器列表经注入点模拟）。

@@ -4,7 +4,7 @@ package service
 import (
 	"testing"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
 )
 
 func TestProxyAccessURL(t *testing.T) {

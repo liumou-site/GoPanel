@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // withRoot 把文件管理根目录指向临时目录（测试结束后恢复）。

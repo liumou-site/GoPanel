@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // connCheckTimeout 单个账号连接检测超时

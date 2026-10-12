@@ -2,7 +2,7 @@
 package database
 
 import (
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 )
 
 // mysqlExecFrom 从实例记录构造 MySQL 执行器（remote 直连 / local 容器）。

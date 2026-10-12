@@ -2,12 +2,12 @@
 package database
 
 import (
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 )
 
 // registerMysql 注册 MySQL 子路由。

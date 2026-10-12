@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	routedata "cnb.cool/liumou.site/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
 )
 
 // 样例取自真实 `ip -j route show table all` 输出（分组形态，每组共享 table）。

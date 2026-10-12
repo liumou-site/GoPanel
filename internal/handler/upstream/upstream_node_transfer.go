@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	upsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
 )
 
 // NodeExport 导出全部后端节点（CSV 附件）。

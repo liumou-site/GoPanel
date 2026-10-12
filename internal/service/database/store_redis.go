@@ -6,7 +6,7 @@
 package database
 
 import (
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 )
 
 // StoreRedisEnsure 商店应用关联 Redis/valkey 实例（幂等，不创建资源）：

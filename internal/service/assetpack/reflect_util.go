@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"strings"
 
-	"cnb.cool/liumou.site/GoPanel/internal/model/assetpack"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/assetpack"
 )
 
 // identityKey 拼出幂等键（字段值以 | 连接）。

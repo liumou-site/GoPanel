@@ -13,16 +13,16 @@ import (
 	"strings"
 	"time"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
-	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // storeTaskContext 单次安装任务的步骤间共享数据（闭包持有，串行执行无竞态）

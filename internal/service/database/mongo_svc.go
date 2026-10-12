@@ -4,7 +4,7 @@ package database
 import (
 	"context"
 
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 )
 
 // mongoExecFrom 从实例记录构造 MongoDB 客户端（local 经映射端口直连）。

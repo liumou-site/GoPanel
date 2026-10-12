@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
 )
 
 // fetchPackage 流式下载发布附件到目标目录的临时文件，返回临时文件路径

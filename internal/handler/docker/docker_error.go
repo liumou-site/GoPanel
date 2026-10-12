@@ -11,8 +11,8 @@ package docker
 import (
 	"errors"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 	"github.com/gin-gonic/gin"
 )
 

@@ -2,7 +2,7 @@
 package firewall
 
 import (
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // 转发规则在 iptables/nftables 中的统一标记前缀，

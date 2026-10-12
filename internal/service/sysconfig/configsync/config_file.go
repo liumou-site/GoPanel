@@ -17,10 +17,10 @@ import (
 	"sort"
 	"strings"
 
-	configsyncdata "cnb.cool/liumou.site/GoPanel/internal/model/configsync"
+	configsyncdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configsync"
 
-	servicemgr "cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
-	configpath "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configpath"
+	servicemgr "cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
+	configpath "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configpath"
 )
 
 // ErrUnsupportedKind 不支持的服务类型

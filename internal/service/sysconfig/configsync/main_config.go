@@ -17,8 +17,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	"cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configpath"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configpath"
 
 	"go.uber.org/zap"
 )

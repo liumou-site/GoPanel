@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	registrydata "cnb.cool/liumou.site/GoPanel/internal/model/registry"
+	registrydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/registry"
 )
 
 func TestNormalizeRegistryURL(t *testing.T) {

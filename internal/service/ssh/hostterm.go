@@ -24,7 +24,7 @@ import (
 	"github.com/gorilla/websocket"
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // ErrHostTerminalUnavailable 当前环境不支持宿主机终端（非 Linux 或非 root）

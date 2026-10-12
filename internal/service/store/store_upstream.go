@@ -17,10 +17,10 @@ import (
 	"strconv"
 	"strings"
 
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	upstreamsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	upstreamsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
 
 	"go.uber.org/zap"
 )

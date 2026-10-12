@@ -8,8 +8,8 @@ package hostallowlist
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	hostsvc "cnb.cool/liumou.site/GoPanel/internal/service/hostallowlist"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	hostsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/hostallowlist"
 )
 
 // Handler 访问白名单管理处理器。

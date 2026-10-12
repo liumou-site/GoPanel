@@ -4,7 +4,7 @@ package task
 import (
 	"fmt"
 
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 )
 
 // List 分页查询任务（列表不含日志正文）

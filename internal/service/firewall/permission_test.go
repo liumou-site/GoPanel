@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // sampleRule 用于构造只读探测的返回结果。

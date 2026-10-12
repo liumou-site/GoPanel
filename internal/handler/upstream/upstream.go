@@ -7,14 +7,14 @@ package upstream
 import (
 	"errors"
 
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	upsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
 )
 
 // Handler 上游域路由处理器。

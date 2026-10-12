@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
-	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
+	setupsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/setup"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 // ---------- -rp 参数解析 ----------

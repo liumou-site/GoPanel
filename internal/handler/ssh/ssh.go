@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	sshs "cnb.cool/liumou.site/GoPanel/internal/service/ssh"
-	"cnb.cool/liumou.site/GoPanel/internal/service/sshmanager"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sshmanager"
 )
 
 // Handler SSH 域路由处理器（无状态，包级服务函数）。

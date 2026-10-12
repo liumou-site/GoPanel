@@ -8,8 +8,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // cli_test.go 配置文件路径解析测试（对应 cli.go 的 resolveConfigFile）。

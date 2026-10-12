@@ -10,9 +10,9 @@
 package ssl
 
 import (
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
 

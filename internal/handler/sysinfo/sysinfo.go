@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/sysinfo"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysinfo"
 )
 
 // Handler 系统信息域路由处理器。

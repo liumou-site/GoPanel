@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	storeapprepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeapp"
-	storeinstalledrepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	storeapprepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeapp"
+	storeinstalledrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 
 	"go.uber.org/zap"
 )

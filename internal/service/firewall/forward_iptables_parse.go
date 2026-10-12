@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // List 解析专用链规则（iptables -t nat -S GOPANEL_FWD）。

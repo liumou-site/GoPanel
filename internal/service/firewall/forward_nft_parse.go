@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // List 以带句柄文本解析 prerouting 链规则（output/postrouting 为配套，不重复列）。

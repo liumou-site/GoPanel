@@ -4,23 +4,23 @@
 package store
 
 import (
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
-	databasedata "cnb.cool/liumou.site/GoPanel/internal/model/database"
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
-	hostnodedata "cnb.cool/liumou.site/GoPanel/internal/model/hostnode"
-	kvdata "cnb.cool/liumou.site/GoPanel/internal/model/kv"
-	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
-	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-	registrydata "cnb.cool/liumou.site/GoPanel/internal/model/registry"
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	databasedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
+	kvdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/kv"
+	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
+	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	registrydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/registry"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // tabler 表名提供者（model 均实现 TableName）

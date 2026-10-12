@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
 )
 
 // composeUpTimeout 「保存并更新服务」的超时（拉取新镜像可能耗时较长）。

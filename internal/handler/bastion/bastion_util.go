@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strings"
 
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/bastion"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/bastion"
 	"github.com/gin-gonic/gin"
 )
 

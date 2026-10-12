@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
 )
 
 // parseCaddySites 解析 Caddyfile 并返回全部站点。

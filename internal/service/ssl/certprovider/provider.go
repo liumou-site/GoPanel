@@ -25,10 +25,10 @@ import (
 	"fmt"
 	"strings"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
 )
 
 // 业务错误哨兵

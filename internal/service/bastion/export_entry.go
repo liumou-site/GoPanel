@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
 )
 
 // exportEntry 单台主机的导出素材（凭据仅在勾选时填充）

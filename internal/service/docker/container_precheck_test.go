@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 )
 
 // TestContainerNameConflictCode 容器重名必须带码且文案给出两条出路。

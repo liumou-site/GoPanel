@@ -9,17 +9,17 @@ import (
 	"strconv"
 	"strings"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
-	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
-	"cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
-	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
-	upsvc "cnb.cool/liumou.site/GoPanel/internal/service/upstream"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
+	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
+	upsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

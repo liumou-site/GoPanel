@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // Resolved 已解析的路径（相对 + 绝对）。

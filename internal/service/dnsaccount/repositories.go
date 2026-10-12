@@ -2,7 +2,7 @@
 package dnsaccount
 
 import (
-	dnsaccountrepo "cnb.cool/liumou.site/GoPanel/internal/repository/dnsaccount"
+	dnsaccountrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/dnsaccount"
 )
 
 // dnsaccountRepo DNS 账号仓储。

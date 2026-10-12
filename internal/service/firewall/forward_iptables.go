@@ -2,7 +2,7 @@
 package firewall
 
 import (
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // fwdIptChain nat 表专用链：承载 DNAT / REDIRECT 主规则，

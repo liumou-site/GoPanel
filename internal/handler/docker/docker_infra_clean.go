@@ -4,8 +4,8 @@ package docker
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
 )
 
 // InfraClean 清理候选查询（容器 / 网络 / 卷）。

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
 )
 
 // upgradedataInfoForTest 构造检查结果（测试键生成用）

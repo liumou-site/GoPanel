@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // storeUpdatedLayouts 支持的 updated 写法（按顺序尝试解析）

@@ -4,7 +4,7 @@ package docker
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 )
 
 // ImageUpdateCheck 镜像更新检测（对比本地与远端 manifest 摘要）。

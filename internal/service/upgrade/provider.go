@@ -28,7 +28,7 @@ type ReleaseInfo struct {
 
 // Endpoints 版本检测用到的仓库地址（可按镜像/私有部署覆盖）
 type Endpoints struct {
-	// RepoSlug CNB 仓库标识，如 liumou_site/GoPanel
+	// RepoSlug CNB 仓库标识，如 liumou_site/Panel/GoPanel
 	RepoSlug string
 	// WebHost 站点地址，如 https://cnb.cool
 	WebHost string

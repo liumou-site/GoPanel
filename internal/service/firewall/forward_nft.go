@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // 端口转发使用独立的 nft 表（ip = IPv4），与系统防火墙、Docker 的表隔离，

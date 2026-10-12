@@ -15,13 +15,13 @@ import (
 	"fmt"
 	"strings"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	storeapprepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeapp"
-	storeinstalledrepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
-	storereporepo "cnb.cool/liumou.site/GoPanel/internal/repository/storerepo"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	storeapprepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeapp"
+	storeinstalledrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
+	storereporepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storerepo"
 
 	"go.uber.org/zap"
 )

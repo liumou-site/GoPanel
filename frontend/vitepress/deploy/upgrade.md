@@ -75,7 +75,7 @@ gopanel -service restart    # 升级包就绪后重启，替换即生效
 
 ```bash
 # 重新执行安装脚本（会替换二进制并重启服务）
-curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 ```
 
 或手动：停服务 → 替换二进制 → 启服务。配置文件与 `config/` 数据目录保持不变。

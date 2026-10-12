@@ -25,10 +25,10 @@ import (
 	glsm "gitee.com/liumou_site/glsm/v2"
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/repository/kv"
-	sshs "cnb.cool/liumou.site/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // defaultInterval 守护检测间隔（秒，库默认值）

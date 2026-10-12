@@ -32,8 +32,8 @@
 package main
 
 import (
-	"cnb.cool/liumou.site/GoPanel/frontend"
-	"cnb.cool/liumou.site/GoPanel/internal/app"
+	"cnb.cool/liumou_site/Panel/GoPanel/frontend"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/app"
 )
 
 // assets SPA 文件系统：go:embed 的管理端产物（frontend.Assets()），

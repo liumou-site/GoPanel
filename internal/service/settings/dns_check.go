@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	settingsdata "cnb.cool/liumou.site/GoPanel/internal/model/settings"
+	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
 )
 
 // defaultTestDomain 默认检测域名（可被请求体覆盖）。

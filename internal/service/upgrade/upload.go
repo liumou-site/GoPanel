@@ -12,7 +12,7 @@
 package upgrade
 
 import (
-	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
 
 	"fmt"
 	"io"

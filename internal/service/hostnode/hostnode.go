@@ -18,12 +18,12 @@ import (
 	"sync"
 	"time"
 
-	hostnodedata "cnb.cool/liumou.site/GoPanel/internal/model/hostnode"
+	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/hostnode"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/hostnode"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // agentTimeout 单次探测/推送超时。

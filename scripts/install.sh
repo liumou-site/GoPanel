@@ -9,7 +9,7 @@
 #  用法:
 #    # 在线安装并注册 systemd 服务（推荐：开机自启 + 自动拉起；
 #    #  默认解析仓库最新正式 tag，仓库尚无 v* tag 时须显式 -v 指定）
-#    curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+#    curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 #
 #    # 指定开发版安装（master 每次 push 构建并覆盖发布到 dev）
 #    curl -fsSL ... | bash -s -- -install -v dev
@@ -70,7 +70,15 @@
 # ============================================================
 set -euo pipefail
 
-REPO_PATH="${GOPANEL_REPO:-liumou_site/GoPanel}"
+# 仓库路径**按源分开**：CNB 已迁到 liumou_site/Panel/GoPanel，
+# Gitee 仍是 liumou_site/GoPanel（不含 Panel 段），共用一个变量会把 gitee 源拼错。
+CNB_REPO_PATH="${GOPANEL_CNB_REPO:-liumou_site/Panel/GoPanel}"
+GITEE_REPO_PATH="${GOPANEL_GITEE_REPO:-liumou_site/GoPanel}"
+# 兼容旧变量名：显式设置 GOPANEL_REPO 时两个源都用它（迁移前的行为）
+if [ -n "${GOPANEL_REPO:-}" ]; then
+	CNB_REPO_PATH="$GOPANEL_REPO"
+	GITEE_REPO_PATH="$GOPANEL_REPO"
+fi
 CNB_HOST="${GOPANEL_CNB_HOST:-https://cnb.cool}"
 GITEE_HOST="${GOPANEL_GITEE_HOST:-https://gitee.com}"
 
@@ -247,8 +255,8 @@ PKG_NAME="${BIN_NAME}.tar.gz"
 SUMS_NAME="SHA256SUMS"
 base_url() {
 	case "$SOURCE" in
-		cnb) echo "${CNB_HOST}/${REPO_PATH}/-/releases/download" ;;
-		gitee) echo "${GITEE_HOST}/${REPO_PATH}/releases/download" ;;
+		cnb) echo "${CNB_HOST}/${CNB_REPO_PATH}/-/releases/download" ;;
+		gitee) echo "${GITEE_HOST}/${GITEE_REPO_PATH}/releases/download" ;;
 		*) error "未知下载源：$SOURCE（可选 cnb/gitee）"; exit 1 ;;
 	esac
 }
@@ -346,8 +354,8 @@ if [ "$VERSION" = "latest" ]; then
 	# 仓库尚无正式 tag 时解析失败 → 明确报错并提示可用版本（当前唯一发布版本为 dev）。
 	REPO_GIT_URL() {
 		case "$SOURCE" in
-			cnb) echo "${CNB_HOST}/${REPO_PATH}.git" ;;
-			gitee) echo "${GITEE_HOST}/${REPO_PATH}.git" ;;
+			cnb) echo "${CNB_HOST}/${CNB_REPO_PATH}.git" ;;
+			gitee) echo "${GITEE_HOST}/${GITEE_REPO_PATH}.git" ;;
 		esac
 	}
 	resolve_latest_tag() {

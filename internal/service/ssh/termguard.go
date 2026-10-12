@@ -16,7 +16,7 @@ import (
 
 	"go.uber.org/zap"
 
-	log "cnb.cool/liumou.site/GoPanel/internal/log"
+	log "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // terminalIPRule 单条白名单规则（单 IP 与 CIDR 网段二选一）。

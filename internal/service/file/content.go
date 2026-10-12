@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // maxWriteBytes 单次保存的文本上限（4MB），防止误把大文件写进请求体。

@@ -14,9 +14,9 @@ import (
 	"regexp"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
-	"cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
 )
 
 // checkTarget 目标服务配置语法检查。

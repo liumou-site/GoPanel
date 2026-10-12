@@ -164,7 +164,7 @@ func TestEnsureDownloadableAllowsOwnGeneratedURL(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			svc := &Service{}
 			svc.cfg = Config{
-				RepoSlug:     `liumou_site/GoPanel`,
+				RepoSlug:     `liumou_site/Panel/GoPanel`,
 				WebHost:      `https://cnb.cool`,
 				DownloadBase: c.downloadBase,
 				Proxy:        c.proxy,
@@ -199,7 +199,7 @@ func TestGeneratedDownloadURLHasNoDoubleSlash(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			svc := &Service{}
 			svc.cfg = Config{
-				RepoSlug:     `liumou_site/GoPanel`,
+				RepoSlug:     `liumou_site/Panel/GoPanel`,
 				WebHost:      `https://cnb.cool`,
 				DownloadBase: c.downloadBase,
 				GOOS:         `linux`,
@@ -208,7 +208,7 @@ func TestGeneratedDownloadURLHasNoDoubleSlash(t *testing.T) {
 			asset := `GoPanel-linux-amd64.tar.gz`
 			wantPrefix := c.downloadBase
 			if wantPrefix == `` {
-				wantPrefix = `https://cnb.cool/liumou_site/GoPanel/-/releases/download`
+				wantPrefix = `https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download`
 			}
 			for _, tc := range []struct{ label, url, want string }{
 				{`稳定通道`, svc.assetURL(`5.4.1`, asset), wantPrefix + `/v5.4.1/` + asset},
@@ -230,7 +230,7 @@ func TestGeneratedDownloadURLHasNoDoubleSlash(t *testing.T) {
 func TestEnsureDownloadableStillRejectsForeignHost(t *testing.T) {
 	svc := &Service{}
 	svc.cfg = Config{
-		RepoSlug: `liumou_site/GoPanel`,
+		RepoSlug: `liumou_site/Panel/GoPanel`,
 		WebHost:  `https://cnb.cool`,
 		Proxy:    `https://gh-proxy.example.com`,
 		GOOS:     `linux`,

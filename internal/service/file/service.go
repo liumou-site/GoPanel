@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // Service 文件管理服务（无状态，可安全共享）。

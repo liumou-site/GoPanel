@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 )
 
 // daemonRestartRequest 重启确认请求体。

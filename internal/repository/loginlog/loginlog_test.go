@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
+	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/model/loginlog"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/loginlog"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 func newTestEnv(t *testing.T) {

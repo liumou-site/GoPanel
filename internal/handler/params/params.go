@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 )
 
 // ID 解析路由/查询参数中的无符号整型 ID。

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	filesvc "cnb.cool/liumou.site/GoPanel/internal/service/file"
+	filesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/file"
 )
 
 // TestFileAPISmoke 文件管理 API 冒烟：

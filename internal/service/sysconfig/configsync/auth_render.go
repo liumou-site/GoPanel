@@ -14,9 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
 
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 
 	"golang.org/x/crypto/bcrypt"
 )

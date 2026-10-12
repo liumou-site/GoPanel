@@ -20,8 +20,8 @@ import (
 
 	"go.uber.org/zap"
 
-	log "cnb.cool/liumou.site/GoPanel/internal/log"
-	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
+	log "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
 )
 
 const (

@@ -3,7 +3,7 @@ package servicemgr
 import (
 	"testing"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
 )
 
 // entryOf 取清单条目（不存在时终止测试）

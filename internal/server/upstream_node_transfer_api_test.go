@@ -16,10 +16,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
-	"cnb.cool/liumou.site/GoPanel/internal/server"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 // nodeImportStat 导入统计（与 upstream.ImportResult 字段对齐）。

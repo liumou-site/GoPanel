@@ -13,8 +13,8 @@ import (
 	"strings"
 	"sync"
 
-	proxyserverdata "cnb.cool/liumou.site/GoPanel/internal/model/proxyserver"
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
+	proxyserverdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxyserver"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
 )
 
 // 服务类型

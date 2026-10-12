@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	authdata "cnb.cool/liumou.site/GoPanel/internal/model/auth"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	settingssvc "cnb.cool/liumou.site/GoPanel/internal/service/settings"
+	authdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/auth"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	settingssvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings"
 )
 
 // LoginBg 登录页背景配置（未启用时 on=false，其余字段不返回，不泄露配置）。

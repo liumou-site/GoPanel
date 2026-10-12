@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 )
 
 // fetchStoreApp 拉取并解析索引中声明的一个应用

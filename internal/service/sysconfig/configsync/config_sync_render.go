@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	sslsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl"
 
 	"go.uber.org/zap"
 )

@@ -17,8 +17,8 @@
 package upgrade
 
 import (
-	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
-	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
+	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
 
 	"fmt"
 	"net/http"
@@ -26,7 +26,7 @@ import (
 	"strings"
 	"time"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
 

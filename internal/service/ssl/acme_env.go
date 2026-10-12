@@ -8,10 +8,10 @@ import (
 	"context"
 	"fmt"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
-	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/certprovider"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/acme"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/certprovider"
 )
 
 // providerSigner 云厂商证书服务客户端工厂（测试可替换为桩实现）

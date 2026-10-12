@@ -6,11 +6,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 )
 
 // Handler 任务中心路由处理器

@@ -18,11 +18,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/auth"
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	"cnb.cool/liumou.site/GoPanel/internal/middleware"
-	"cnb.cool/liumou.site/GoPanel/internal/requestid"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/middleware"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/requestid"
 )
 
 // Server 聚合 gin 引擎与共享依赖。

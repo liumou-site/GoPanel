@@ -16,8 +16,8 @@ import (
 
 	glpm "cnb.cool/liuyi178/library/glpm"
 
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 )
 
 // installPackages 支持在线安装的服务 → 发行版软件包名

@@ -4,8 +4,8 @@ package docker
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
 )
 
 // ImageClean 清理候选查询与批量删除。

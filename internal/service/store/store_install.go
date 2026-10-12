@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
-	"cnb.cool/liumou.site/GoPanel/internal/service/envfile"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
 )
 
 func (s *StoreService) storeWorkRoot() string {

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
-	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/certprovider"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/certprovider"
 )
 
 // 「选哪家厂商就走哪家的申请接口」的链路测试：

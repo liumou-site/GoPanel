@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
 )
 
 // 类型非法时直接给出可定位错误，不进入重试循环

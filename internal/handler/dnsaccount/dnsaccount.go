@@ -7,13 +7,13 @@ package dnsaccount
 import (
 	"errors"
 
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
 )
 
 // Handler DNS 账号域路由处理器。

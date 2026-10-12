@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
-	"cnb.cool/liumou.site/GoPanel/internal/service/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/firewall"
 )
 
 // annotateFirewall 为端口列表填充防火墙放行状态

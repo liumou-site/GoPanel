@@ -7,9 +7,9 @@ package proxy
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
 )
 
 // Targets 列出站点可部署的目标服务（native + docker 两类形态）。

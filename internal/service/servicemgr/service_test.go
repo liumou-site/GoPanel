@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
 
 	"github.com/moby/moby/api/types/container"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
 )
 
 // service_test.go 执行环境探测与状态查询测试（命令经注入点模拟）。

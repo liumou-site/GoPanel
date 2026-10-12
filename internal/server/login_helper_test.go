@@ -15,7 +15,7 @@ import (
 
 	"github.com/emmansun/gmsm/sm2"
 
-	safesvc "cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
+	safesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
 )
 
 // entranceCodeHeader 返回当前安全入口路径对应的 EntranceCode 头值（base64）；

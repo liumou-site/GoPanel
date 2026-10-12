@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 )
 
 // 数据库环境变量绑定 / 保留名冲突校验，以及安装计划中的数据库关联与 DB_* 变量注入。

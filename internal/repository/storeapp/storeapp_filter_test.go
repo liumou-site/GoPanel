@@ -3,7 +3,7 @@ package storeapp
 import (
 	"testing"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 )
 
 // TestStoreAppChannelAndArchFilter 版本类型与架构筛选：

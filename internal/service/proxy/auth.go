@@ -10,11 +10,11 @@ import (
 	"fmt"
 	"strings"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
-	configsyncsvc "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	configsyncsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
 )
 
 // PrepareAuthUsers 规范化授权用户并加密密码（Create/Update 落库前调用）。

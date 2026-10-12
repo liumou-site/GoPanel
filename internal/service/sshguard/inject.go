@@ -10,7 +10,7 @@ package sshguard
 import (
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // injectLogHandler 安装上游日志注入（幂等；重复调用仅覆盖处理器引用，

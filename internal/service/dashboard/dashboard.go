@@ -6,22 +6,22 @@
 package dashboard
 
 import (
-	dashboarddata "cnb.cool/liumou.site/GoPanel/internal/model/dashboard"
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	dashboarddata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dashboard"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
-	"cnb.cool/liumou.site/GoPanel/internal/repository/certificate"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/database"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/dnsaccount"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/hostnode"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/sshhost"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/certificate"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/database"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/hostnode"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/sshhost"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
 
-	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

@@ -12,9 +12,9 @@ import (
 	"fmt"
 	"net/netip"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 
 	"github.com/moby/moby/client"
 )

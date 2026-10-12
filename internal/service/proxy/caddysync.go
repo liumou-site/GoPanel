@@ -13,11 +13,11 @@ import (
 	"path/filepath"
 	"sort"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
-	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
 

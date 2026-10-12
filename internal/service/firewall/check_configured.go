@@ -8,7 +8,7 @@ package firewall
 import (
 	"fmt"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // 问题类型（供前端做本地化或图标区分）。

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"

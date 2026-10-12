@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // Usage 递归统计指定路径的字节数、文件数与目录数。

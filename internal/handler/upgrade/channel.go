@@ -2,12 +2,12 @@
 package upgrade
 
 import (
-	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
 )
 
 // Channel 查询当前更新通道。

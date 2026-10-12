@@ -2,7 +2,7 @@
 package util
 
 import (
-	"cnb.cool/liumou.site/GoPanel/internal/model/pagination"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/pagination"
 	"gorm.io/gorm"
 )
 

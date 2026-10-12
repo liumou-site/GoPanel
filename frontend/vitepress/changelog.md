@@ -1,7 +1,7 @@
 # 更新日志
 
 完整的逐条记录见仓库根目录
-[`CHANGELOG.md`](https://cnb.cool/liumou_site/GoPanel/-/blob/master/CHANGELOG.md)，
+[`CHANGELOG.md`](https://cnb.cool/liumou_site/Panel/GoPanel/-/blob/master/CHANGELOG.md)，
 本页只摘要近期变化。
 
 ## 2026-10-05

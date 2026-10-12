@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"time"
 
-	registrydata "cnb.cool/liumou.site/GoPanel/internal/model/registry"
-	registryrepo "cnb.cool/liumou.site/GoPanel/internal/repository/registry"
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	registrydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/registry"
+	registryrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/registry"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 
 	"github.com/moby/moby/client"
 )

@@ -5,9 +5,9 @@ import (
 	"os"
 	"strings"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-	configsync "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	configsync "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
 
 	"go.uber.org/zap"
 )

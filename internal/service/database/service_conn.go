@@ -4,7 +4,7 @@ package database
 import (
 	"context"
 
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 )
 
 // Check 连接测试。

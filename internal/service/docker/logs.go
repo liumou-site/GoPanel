@@ -18,7 +18,7 @@ import (
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/client"
 
-	dockerdata "cnb.cool/liumou.site/GoPanel/internal/model/docker"
+	dockerdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
 )
 
 // logTarget 单个日志流目标（容器 ID / 名称 + 展示名）。

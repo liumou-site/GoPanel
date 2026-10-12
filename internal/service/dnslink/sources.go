@@ -9,14 +9,14 @@ import (
 	"sync"
 	"time"
 
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
-	dnslinkdata "cnb.cool/liumou.site/GoPanel/internal/model/dnslink"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	dnslinkdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnslink"
 
-	dnsaccountsvc "cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
+	dnsaccountsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
 
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // sourceProbeTimeout 单个数据源探测超时（云厂商 API 波动时不拖垮整页）

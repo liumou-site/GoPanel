@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 
 	"github.com/mholt/acmez/v3"
 	"github.com/mholt/acmez/v3/acme"

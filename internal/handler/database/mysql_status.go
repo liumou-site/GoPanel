@@ -4,12 +4,12 @@ package database
 import (
 	"errors"
 
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	dbservice "cnb.cool/liumou.site/GoPanel/internal/service/database"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	dbservice "cnb.cool/liumou_site/Panel/GoPanel/internal/service/database"
 )
 
 // MysqlStatus MySQL 运行状态。

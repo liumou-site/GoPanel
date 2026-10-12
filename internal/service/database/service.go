@@ -4,9 +4,9 @@ package database
 import (
 	"errors"
 
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
-	dbrepo "cnb.cool/liumou.site/GoPanel/internal/repository/database"
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	dbrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/database"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 )
 
 // 业务错误哨兵。

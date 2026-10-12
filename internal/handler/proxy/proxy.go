@@ -8,14 +8,14 @@ package proxy
 import (
 	"errors"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	proxysvc "cnb.cool/liumou.site/GoPanel/internal/service/proxy"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	proxysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/proxy"
 )
 
 // Handler 反向代理域路由处理器。

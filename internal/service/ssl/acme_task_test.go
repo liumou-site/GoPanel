@@ -15,17 +15,17 @@ import (
 	"testing"
 	"time"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	notifysvc "cnb.cool/liumou.site/GoPanel/internal/service/notify"
-	store "cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	notifysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/notify"
+	store "cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
-	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
-	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/acme"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 )
 
 // 云平台签发/续期的后台任务化：用桩客户端跑完整任务链路，

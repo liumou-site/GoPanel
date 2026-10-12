@@ -35,8 +35,8 @@ export default defineConfig({
         items: [
           { text: '更新日志', link: '/changelog' },
           { text: '常见问题', link: '/deploy/faq' },
-          { text: '代码仓库', link: 'https://cnb.cool/liumou_site/GoPanel' },
-          { text: '问题反馈', link: 'https://cnb.cool/liumou_site/GoPanel/-/issues' },
+          { text: '代码仓库', link: 'https://cnb.cool/liumou_site/Panel/GoPanel' },
+          { text: '问题反馈', link: 'https://cnb.cool/liumou_site/Panel/GoPanel/-/issues' },
           { text: '作者博客', link: 'https://liumou.site/' },
         ],
       },
@@ -132,7 +132,7 @@ export default defineConfig({
     },
 
     socialLinks: [
-      { icon: 'github', link: 'https://cnb.cool/liumou_site/GoPanel', ariaLabel: '代码仓库' },
+      { icon: 'github', link: 'https://cnb.cool/liumou_site/Panel/GoPanel', ariaLabel: '代码仓库' },
     ],
 
     footer: {
@@ -145,7 +145,7 @@ export default defineConfig({
     },
 
     editLink: {
-      pattern: 'https://cnb.cool/liumou_site/GoPanel/-/edit/master/frontend/vitepress/:path',
+      pattern: 'https://cnb.cool/liumou_site/Panel/GoPanel/-/edit/master/frontend/vitepress/:path',
       text: '在 CNB 上编辑此页',
     },
 

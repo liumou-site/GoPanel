@@ -12,7 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/sysinfo"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysinfo"
 )
 
 // newStreamTestEngine 装配仅含系统信息域的测试引擎。

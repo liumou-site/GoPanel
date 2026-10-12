@@ -10,14 +10,14 @@ import (
 	"fmt"
 	"strings"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // Issue 用面板私有 CA 签发新证书（私钥一并落库托管）。

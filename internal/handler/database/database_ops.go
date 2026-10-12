@@ -4,8 +4,8 @@ package database
 import (
 	"github.com/gin-gonic/gin"
 
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 )
 
 // Containers 本机容器探测。

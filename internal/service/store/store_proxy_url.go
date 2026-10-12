@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 
-	proxyrepo "cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
-	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
+	proxyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
+	upstreamrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
 )
 
 // fillInstalledProxyURLs 批量填充已安装视图的代理访问地址（按应用标识关联：

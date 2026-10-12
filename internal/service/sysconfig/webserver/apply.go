@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-	proxyserverdata "cnb.cool/liumou.site/GoPanel/internal/model/proxyserver"
-	proxyrepo "cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
-	"cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configsync"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxyserverdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxyserver"
+	proxyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
 
 	"go.uber.org/zap"
 )

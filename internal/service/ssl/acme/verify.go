@@ -8,7 +8,7 @@ import (
 	"context"
 	"fmt"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
 )
 
 // verifier 支持连通性校验的 DNS 服务商适配器（各 provider_*.go 实现）

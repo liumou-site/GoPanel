@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 )
 
 // QueryScalar 执行查询并返回首行首列值（远程模式走参数化查询，本地容器模式

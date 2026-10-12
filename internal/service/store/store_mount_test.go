@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"testing"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 )
 
 // mountSpecTOML 含挂载属主 / 属组声明的应用描述：数字 ID、英文名称、未声明、
