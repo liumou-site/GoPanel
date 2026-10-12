@@ -14,7 +14,7 @@ import (
 	"os/exec"
 	"strings"
 
-	glpm "gitee.com/liumou_site/glpm"
+	glpm "cnb.cool/liuyi178/library/glpm"
 
 	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
 	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"

@@ -1,4 +1,4 @@
-// Package gcsexec 基于 gitee.com/liumou_site/gcs 的全局命令执行器。
+// Package gcsexec 基于 cnb.cool/liuyi178/library/gcs 的全局命令执行器。
 //
 // 全项目只初始化一个 gcs 实例（gcs.NewShell 每次都会做终端探测并产生输出，
 // 全局单例避免重复开销）；gcs 的 ApiShell 非并发安全（内部共享 args/Err/Strings
@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"gitee.com/liumou_site/gcs/v2"
+	"cnb.cool/liuyi178/library/gcs"
 )
 
 // defaultTimeout 未指定超时时的默认值（秒）

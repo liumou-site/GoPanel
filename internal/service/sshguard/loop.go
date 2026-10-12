@@ -16,7 +16,7 @@ import (
 	"time"
 
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
-	"gitee.com/liumou_site/gcs/v2"
+	giteecs "gitee.com/liumou_site/gcs/v2"
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
@@ -103,7 +103,7 @@ func buildLoopInfo() (*sshguardlib.Info, error) {
 		Interval: cfg.Service.Interval,
 		China:    true,
 		Default:  isDefault,
-		Cmd:      gcs.NewShell(),
+		Cmd:      giteecs.NewShell(),
 	}, nil
 }
 

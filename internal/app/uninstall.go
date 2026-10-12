@@ -22,7 +22,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"gitee.com/liumou_site/glsm/v2"
+	"cnb.cool/liuyi178/library/glsm"
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou.site/GoPanel/internal/config"

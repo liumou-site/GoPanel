@@ -17,10 +17,11 @@ exclude github.com/gomodule/redigo v2.0.0+incompatible
 replace github.com/fatedier/golib => github.com/fatedier/golib v0.2.0
 
 require (
+	cnb.cool/liuyi178/library/gcs v1.0.1
+	cnb.cool/liuyi178/library/glpm v1.0.1
+	cnb.cool/liuyi178/library/glsm v1.0.1
 	cnb.cool/liuyi178/ssh-guardian v1.5.8
 	gitee.com/liumou_site/gcs/v2 v2.2.0
-	gitee.com/liumou_site/glpm v1.5.0
-	gitee.com/liumou_site/glsm/v2 v2.0.2
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v4 v4.7.0
 	github.com/alibabacloud-go/cas-20200407/v3 v3.0.4
@@ -68,11 +69,16 @@ require (
 	cloud.google.com/go/auth v0.23.2 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.2.8 // indirect
 	cloud.google.com/go/compute/metadata v0.9.0 // indirect
+	cnb.cool/liuyi178/library/gbm v1.1.7 // indirect
+	cnb.cool/liuyi178/library/gf v1.3.8 // indirect
+	cnb.cool/liuyi178/library/logger v1.3.0 // indirect
 	dario.cat/mergo v1.0.2 // indirect
 	filippo.io/bigmod v0.1.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	gitee.com/liumou_site/gbm v1.1.7 // indirect
 	gitee.com/liumou_site/gf v1.3.6 // indirect
+	gitee.com/liumou_site/glpm v1.5.0 // indirect
+	gitee.com/liumou_site/glsm/v2 v2.0.2 // indirect
 	gitee.com/liumou_site/logger v1.3.0 // indirect
 	github.com/AndreasBriese/bbloom v0.0.0-20190825152654-46b345b51c96 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect

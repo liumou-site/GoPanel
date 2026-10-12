@@ -85,7 +85,7 @@ gopanel -service restart      # 升级包就绪后重启即生效
 
 ## 系统服务管理（-install / -uninstall / -service）
 
-基于 [glsm v2](https://gitee.com/liumou_site/glsm) 实现 systemd 服务注册：
+基于 [glsm v2](https://cnb.cool/liuyi178/library/glsm) 实现 systemd 服务注册：
 
 ```bash
 sudo ./GoPanel -install              # 注册 gopanel.service（写 unit + daemon-reload + enable + start）
