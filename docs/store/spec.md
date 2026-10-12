@@ -743,14 +743,14 @@ description  = "授权指纹需读取宿主机网卡与机器标识：容器使�
 
 ## 四、快速开始：把自己仓库接入商店
 
-1. 在仓库根目录新建 `index.toml`（参考 [GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore)）
+1. 在仓库根目录新建 `index.toml`（参考 [PanelStore](https://cnb.cool/liumou_site/Panel/PanelStore)）
 2. 为每个应用新建一份 `apps/<ident>.toml` 描述
 3. 打开面板「设置 → 应用商店 → 仓库源 → 添加仓库」，填入仓库地址
 4. 保存后系统会自动同步；之后点击「同步仓库」即可刷新内容
 
 ## 五、官方商店
 
-GoPanel 的官方商店是**独立仓库** [GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore)
+GoPanel 的官方商店是**独立仓库** [PanelStore](https://cnb.cool/liumou_site/Panel/PanelStore)
 （`master` 分支），商店数据只在其中维护，面板本体仓库不存放商店内容。
 面板首次启动时会自动把该仓库预置为「仓库源」，因此开箱即可看到
 DBX / MySQL / Redis / PostgreSQL 等应用，无需手动添加地址。
