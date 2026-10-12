@@ -16,7 +16,6 @@ import (
 	"time"
 
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
-	giteecs "gitee.com/liumou_site/gcs/v2"
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou.site/GoPanel/internal/log"
@@ -95,16 +94,18 @@ func buildLoopInfo() (*sshguardlib.Info, error) {
 	if !isDefault {
 		dst = filepath.Join(cfg.Paths.BackupDir, `openssh`)
 	}
-	return &sshguardlib.Info{
-		Source:   cfg.Paths.Source,
-		Target:   cfg.Paths.BackupDir,
-		Dst:      dst,
-		Port:     cfg.Service.ListenPort,
-		Interval: cfg.Service.Interval,
-		China:    true,
-		Default:  isDefault,
-		Cmd:      giteecs.NewShell(),
-	}, nil
+	// 经 NewInfo 构造（Cmd 由库内部创建），再覆盖本面板特有的字段；
+	// 不自行实例化 gcs，避免把具体 gcs 模块的类型泄漏到调用方。
+	info := sshguardlib.NewInfo(sshguardlib.NewInfoParams{
+		Source: cfg.Paths.Source,
+		Target: cfg.Paths.BackupDir,
+		Port:   cfg.Service.ListenPort,
+	})
+	info.Dst = dst
+	info.Interval = cfg.Service.Interval
+	info.China = true
+	info.Default = isDefault
+	return info, nil
 }
 
 // runLoop 监控循环主体：启动即执行一次完整监控周期（含初始备份与首次检查，

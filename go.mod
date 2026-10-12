@@ -21,7 +21,6 @@ require (
 	cnb.cool/liuyi178/library/glpm v1.0.1
 	cnb.cool/liuyi178/library/glsm v1.0.1
 	cnb.cool/liuyi178/ssh-guardian v1.5.8
-	gitee.com/liumou_site/gcs/v2 v2.2.0
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v4 v4.7.0
 	github.com/alibabacloud-go/cas-20200407/v3 v3.0.4
@@ -76,6 +75,7 @@ require (
 	filippo.io/bigmod v0.1.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	gitee.com/liumou_site/gbm v1.1.7 // indirect
+	gitee.com/liumou_site/gcs/v2 v2.2.0 // indirect
 	gitee.com/liumou_site/gf v1.3.6 // indirect
 	gitee.com/liumou_site/glpm v1.5.0 // indirect
 	gitee.com/liumou_site/glsm/v2 v2.0.2 // indirect
