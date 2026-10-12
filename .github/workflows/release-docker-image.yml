@@ -12,7 +12,7 @@ on:
 jobs:
 
   build:
-    if: github.repository == 'liumou.site/GoPanel'
+    if: github.repository == 'liumou_site/Panel/GoPanel'
     runs-on: ubuntu-latest
     # container:
     #   image: admpub/xgo:1.21.6
@@ -26,8 +26,8 @@ jobs:
 
     - name: Build for all platforms
       run: |
-        mkdir -p "$GOPATH/src/cnb.cool/liumou.site"
-        ln -s "$(pwd)" "$GOPATH/src/cnb.cool/liumou.site/GoPanel"
+        mkdir -p "$GOPATH/src/cnb.cool/liumou_site/Panel"
+        ln -s "$(pwd)" "$GOPATH/src/cnb.cool/liumou_site/Panel/GoPanel"
         go mod vendor
         cd ./tool/gopanel-builder
         ./run.sh linux_amd64

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
 )
 
 // shrinkIdle 缩短空闲检查周期与超时，便于在毫秒级验证看护逻辑。

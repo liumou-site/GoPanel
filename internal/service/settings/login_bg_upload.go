@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	settingsdata "cnb.cool/liumou.site/GoPanel/internal/model/settings"
+	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
 )
 
 const (

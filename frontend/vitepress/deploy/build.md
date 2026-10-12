@@ -25,7 +25,7 @@ go env -w GOPROXY=https://goproxy.cn,direct
 ## 最短路径（三行）
 
 ```bash
-git clone https://cnb.cool/liumou_site/GoPanel.git
+git clone https://cnb.cool/liumou_site/Panel/GoPanel.git
 cd GoPanel
 
 # 1. 构建前端（产物 frontend/management/dist —— 正是 go:embed 的目标，无需复制）
@@ -132,9 +132,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 \
 
 ```bash
 go build -o GoPanel . \
-  -ldflags "-X cnb.cool/liumou.site/GoPanel/internal/bootstrap.build.Version=v1.0.0 \
-            -X cnb.cool/liumou.site/GoPanel/internal/bootstrap.build.Commit=$(git rev-parse --short HEAD) \
-            -X cnb.cool/liumou.site/GoPanel/internal/bootstrap.build.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  -ldflags "-X cnb.cool/liumou_site/Panel/GoPanel/internal/bootstrap.build.Version=v1.0.0 \
+            -X cnb.cool/liumou_site/Panel/GoPanel/internal/bootstrap.build.Commit=$(git rev-parse --short HEAD) \
+            -X cnb.cool/liumou_site/Panel/GoPanel/internal/bootstrap.build.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ```
 
 > 运行期还可用 `GOPANEL_VERSION` / `GOPANEL_COMMIT` / `GOPANEL_BUILD_TIME` 覆盖（环境变量优先）。

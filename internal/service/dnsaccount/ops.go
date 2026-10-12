@@ -4,10 +4,10 @@ package dnsaccount
 import (
 	"errors"
 
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

@@ -8,11 +8,11 @@ import (
 	"errors"
 	"strings"
 
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

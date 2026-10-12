@@ -8,7 +8,7 @@
 // 会话记录只保存「谁、何时、连了哪台机、用了哪个账号」，不保存任何凭据。
 package bastion
 
-import "cnb.cool/liumou.site/GoPanel/internal/util"
+import "cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 
 // 会话状态取值
 const (

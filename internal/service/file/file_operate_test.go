@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"testing"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // 文件管理基础操作：路径解析、目录列表、读写、目录/文件增删改名、复制/移动/权限。

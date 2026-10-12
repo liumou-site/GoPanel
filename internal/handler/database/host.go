@@ -4,15 +4,15 @@ package database
 import (
 	"errors"
 
-	database "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	dbservice "cnb.cool/liumou.site/GoPanel/internal/service/database"
-	servicemgrsvc "cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	dbservice "cnb.cool/liumou_site/Panel/GoPanel/internal/service/database"
+	servicemgrsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
 )
 
 // registerHost 注册宿主机服务纳管路由。

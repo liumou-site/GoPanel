@@ -14,14 +14,14 @@ package dnslink
 import (
 	"strings"
 
-	dnslinkdata "cnb.cool/liumou.site/GoPanel/internal/model/dnslink"
+	dnslinkdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnslink"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnslink"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnslink"
 )
 
 // Handler dns-go 联动域路由处理器。

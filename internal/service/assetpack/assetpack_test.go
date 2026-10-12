@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	assetpackmodel "cnb.cool/liumou.site/GoPanel/internal/model/assetpack"
-	certmodel "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
-	proxymodel "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-	upstreammodel "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	assetpackmodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/assetpack"
+	certmodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	proxymodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	upstreammodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 // newPackEnv 打开内存 SQLite 并完成全量迁移。

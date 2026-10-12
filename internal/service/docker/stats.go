@@ -14,7 +14,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // ContainerStat 单容器资源使用率（百分比 + 悬浮详情原始计数）。

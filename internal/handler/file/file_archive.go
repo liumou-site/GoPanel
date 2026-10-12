@@ -4,8 +4,8 @@ package file
 import (
 	"github.com/gin-gonic/gin"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 )
 
 // Compress 压缩文件或目录。

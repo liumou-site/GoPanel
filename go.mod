@@ -1,4 +1,4 @@
-module cnb.cool/liumou.site/GoPanel
+module cnb.cool/liumou_site/Panel/GoPanel
 
 // ⚠️ 本行 = **依赖要求的最高版本**，不是「检查镜像内置的版本」。
 //    1.26.3 取自 cnb.cool/liuyi178/ssh-guardian v1.5.8 的 go 指令 ——

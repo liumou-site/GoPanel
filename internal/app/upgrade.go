@@ -28,8 +28,8 @@ import (
 	"strings"
 	"time"
 
-	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
-	upgradesvc "cnb.cool/liumou.site/GoPanel/internal/service/upgrade"
+	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
+	upgradesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
 )
 
 // 命令行升级相关的环境变量

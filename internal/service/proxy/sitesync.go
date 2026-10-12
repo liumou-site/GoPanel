@@ -17,15 +17,15 @@ import (
 	"strings"
 	"sync"
 
-	proxydata "cnb.cool/liumou.site/GoPanel/internal/model/proxy"
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
-	upstreamrepo "cnb.cool/liumou.site/GoPanel/internal/repository/upstream"
-	websvcsrv "cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/webserver"
+	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
+	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
 
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // scanRemark 扫描导入记录的备注标记：仅这类记录在后续扫描中按磁盘刷新字段，

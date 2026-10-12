@@ -13,7 +13,7 @@ import (
 	"os"
 	"strings"
 
-	routedata "cnb.cool/liumou.site/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
 )
 
 // 权限检测结果文案（与防火墙模块保持一致的措辞，用户不必学两套说法）

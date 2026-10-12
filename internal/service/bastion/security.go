@@ -6,12 +6,12 @@ import (
 	"sync"
 	"time"
 
-	kvdata "cnb.cool/liumou.site/GoPanel/internal/model/kv"
+	kvdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/kv"
 
-	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // 安全码存储位置（沿用框架自带的 nging_kv 表，与安全入口/IP 白名单一致）

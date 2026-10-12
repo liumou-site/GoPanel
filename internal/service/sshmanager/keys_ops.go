@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
 )
 
 // Add 追加公钥（重复公钥会被拒绝）

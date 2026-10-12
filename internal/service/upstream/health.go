@@ -22,13 +22,13 @@ import (
 	"sync"
 	"time"
 
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // enabledStatus 启用状态取值（与模型 Status 字段约定一致）

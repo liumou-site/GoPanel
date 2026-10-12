@@ -3,7 +3,7 @@ package firewall
 import (
 	"testing"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // TestCheckRulesDuplicate 完全相同的规则按组报重复。

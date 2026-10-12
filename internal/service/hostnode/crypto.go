@@ -7,7 +7,7 @@
 package hostnode
 
 import (
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 )
 
 // EncryptToken 加密节点令牌明文；空字符串原样返回（表示「未设置」）。

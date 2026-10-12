@@ -6,7 +6,7 @@
 package bastion
 
 import (
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 )
 
 // EncryptCredential 加密凭据明文；空字符串原样返回（表示「未设置」）。

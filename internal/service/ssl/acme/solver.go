@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"github.com/mholt/acmez/v3/acme"
 

@@ -5,7 +5,7 @@ package configpath
 import (
 	"strings"
 
-	configpathdata "cnb.cool/liumou.site/GoPanel/internal/model/configpath"
+	configpathdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configpath"
 )
 
 // ReservePath 解析单个路径的生效值，优先级：自定义 > 自动探测 > 默认值

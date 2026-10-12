@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	dockerdata "cnb.cool/liumou.site/GoPanel/internal/model/docker"
+	dockerdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
 )
 
 // 日志读取相关常量。

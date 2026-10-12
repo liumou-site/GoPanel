@@ -8,7 +8,7 @@ package firewall
 import (
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // forwardToken 生成规则指纹（无空格、无特殊字符）。

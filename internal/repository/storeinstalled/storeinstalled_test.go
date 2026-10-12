@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 func newTestEnv(t *testing.T) {

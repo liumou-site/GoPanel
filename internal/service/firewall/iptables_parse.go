@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // parseIptablesRuleset 把 iptables-save 输出解析成统一的规则列表。

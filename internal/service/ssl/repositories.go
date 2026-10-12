@@ -2,8 +2,8 @@
 package ssl
 
 import (
-	certificaterepo "cnb.cool/liumou.site/GoPanel/internal/repository/certificate"
-	proxyrepo "cnb.cool/liumou.site/GoPanel/internal/repository/proxy"
+	certificaterepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/certificate"
+	proxyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
 )
 
 // certificateRepo 证书仓储。

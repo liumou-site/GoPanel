@@ -5,14 +5,14 @@ import (
 	"errors"
 	"time"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
-	store "cnb.cool/liumou.site/GoPanel/internal/store"
+	store "cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // Repo 任务仓储

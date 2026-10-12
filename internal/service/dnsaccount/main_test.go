@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 // newTestDB 打开临时 SQLite 并迁移，供需要落库的用例使用。

@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
 )
 
 // TestEntranceGuardPendingInstall 未完成初始化（尚未创建管理员）时，

@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
 )
 
 // maxImageArchiveBytes 镜像归档上传上限（2 GiB）。

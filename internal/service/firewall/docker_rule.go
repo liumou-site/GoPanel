@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // dockerBridgeNetwork Docker 默认网桥与自定义网桥所在网段（172.16.0.0/12 内的 /16）

@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 )
 
 // previewSpecTOML 渠道镜像引用安装参数（镜像源 + 标签），用于验证第 1 步地址预览

@@ -12,7 +12,7 @@
 // 用户才知道「我加的这条规则到底管不管用」。
 package firewall
 
-import firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+import firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 
 // RuleStatus 单条规则的生效状态判定结果。
 type RuleStatus struct {

@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
 
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // SupportedActions 受支持的 systemd 操作清单

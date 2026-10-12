@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou.site/GoPanel/internal/pkg/pathguard"
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
-	servicemgr "cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/pkg/pathguard"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	servicemgr "cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
 )
 
 // safeConfigPath 校验目标路径必须位于服务生效配置目录内，返回清洗后的绝对路径。

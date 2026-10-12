@@ -3,7 +3,7 @@ package firewall
 import (
 	"testing"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // TestMatchPort 端口筛选：单端口 / 列表 / 带协议 / 范围 / 片段退化

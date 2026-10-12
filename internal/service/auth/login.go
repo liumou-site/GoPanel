@@ -4,9 +4,9 @@ package auth
 import (
 	"errors"
 
-	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
+	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
 
-	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
 )
 
 // ErrUserNotFound 用户不存在或密码错误（不区分细节，防枚举）。

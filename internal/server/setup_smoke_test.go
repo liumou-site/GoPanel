@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/server"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 // TestSetupThenLogin 安装向导 → 登录 端到端冒烟：

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	safesvc "cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	safesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 // ---------- 参数解析：-se / -sr ----------

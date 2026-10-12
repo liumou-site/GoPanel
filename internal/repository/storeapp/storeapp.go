@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // Repo 商店应用数据访问。

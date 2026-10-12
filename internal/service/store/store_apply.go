@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	databasemodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
-	dbservice "cnb.cool/liumou.site/GoPanel/internal/service/database"
+	databasemodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	dbservice "cnb.cool/liumou_site/Panel/GoPanel/internal/service/database"
 
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // ApplyStore 安装/升级应用的 dry-run 预览：校验规格 → 渲染计划 → 返回结果。

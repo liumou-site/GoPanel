@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/sysconfig"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig"
 )
 
 // CORS 返回跨域中间件（按当前生效配置处理 OPTIONS 预检与响应头）。

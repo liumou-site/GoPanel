@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/backup"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/backup"
 )
 
 // Handler 备份域路由处理器。

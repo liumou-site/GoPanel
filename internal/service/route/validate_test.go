@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	routedata "cnb.cool/liumou.site/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
 )
 
 func TestValidateCreate(t *testing.T) {

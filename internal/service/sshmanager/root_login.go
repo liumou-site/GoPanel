@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
 )
 
 // GetRootLogin 读取 root 登录权限

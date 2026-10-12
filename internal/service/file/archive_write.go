@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // writeArchive 按格式写出归档文件。

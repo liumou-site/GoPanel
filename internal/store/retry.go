@@ -10,7 +10,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
 )
 
 // 内置默认值（与 README / 1Panel 模板一致）

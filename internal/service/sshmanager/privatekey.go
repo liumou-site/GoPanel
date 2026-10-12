@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
 )
 
 // ListPrivateKeys 列出目标用户 ~/.ssh 下的私钥文件（按名称排序）

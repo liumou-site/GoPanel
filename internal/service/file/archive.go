@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // Compress 把若干路径压缩为一个归档文件，返回归档的相对路径。

@@ -25,8 +25,8 @@ import (
 	"gitee.com/liumou_site/glsm/v2"
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // serviceUninstall 卸载系统服务（-uninstall / uninstall）。

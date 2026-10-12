@@ -7,8 +7,8 @@ package middleware
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/ipwhitelist"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ipwhitelist"
 )
 
 // IPWhitelist 返回 IP 白名单中间件。

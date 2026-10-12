@@ -33,7 +33,7 @@ import (
 	"gitee.com/liumou_site/glsm/v2"
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // serviceName systemd 服务名（unit 文件名 = 服务名 + .service）。

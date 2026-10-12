@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 )
 
 const (

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	upstreamdata "cnb.cool/liumou.site/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 )
 
 // importRow CSV 一行的按列取值（越界取空串，容错列数不足的行）。

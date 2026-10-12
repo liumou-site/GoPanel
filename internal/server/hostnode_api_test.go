@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/repository/user"
-	"cnb.cool/liumou.site/GoPanel/internal/server"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 // TestHostNodeAPI 主机节点 API 冒烟：

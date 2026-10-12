@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
 )
 
 func TestNewSessionViewMapping(t *testing.T) {

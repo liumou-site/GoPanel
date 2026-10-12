@@ -8,13 +8,13 @@ import (
 	"errors"
 	"time"
 
-	kvdata "cnb.cool/liumou.site/GoPanel/internal/model/kv"
+	kvdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/kv"
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou.site/GoPanel/internal/model/pagination"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/pagination"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // RootType 类型定义行的 type 值（与旧库约定一致）。

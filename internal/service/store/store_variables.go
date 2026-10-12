@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 )
 
 // builtinStoreVarPrefix 内置变量前缀（由系统注入，供 compose 模板引用）

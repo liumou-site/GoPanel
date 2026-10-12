@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 )
 
 // TestIsContainerMissing 引擎措辞五花八门，判定要能兜住常见的几种。

@@ -16,10 +16,10 @@ import (
 	"regexp"
 	"strings"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou.site/GoPanel/internal/service/task"
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 
 	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou.site/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
 // Rename 重命名文件或目录（同一目录内改名，不允许借机跨目录移动）。

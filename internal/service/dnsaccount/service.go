@@ -15,7 +15,7 @@ import (
 	"errors"
 	"strings"
 
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 )
 
 // 业务错误哨兵

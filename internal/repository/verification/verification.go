@@ -5,10 +5,10 @@
 package verification
 
 import (
-	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
-	"cnb.cool/liumou.site/GoPanel/internal/model/pagination"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/pagination"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // Repo 验证码数据访问。

@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou.site/GoPanel/internal/service/docker"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
 )
 
 // sourceHeaderName 告知前端本次导出内容来源（compose=原始编排文件，derived=反推）。

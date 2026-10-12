@@ -22,8 +22,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	"cnb.cool/liumou.site/GoPanel/internal/requestid"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/requestid"
 )
 
 // Body 标准统一响应体（对齐 NNIPMS pkg/response 的 Response 结构）。

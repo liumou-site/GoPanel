@@ -6,7 +6,7 @@ package service
 import (
 	"fmt"
 
-	databasemodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	databasemodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 )
 
 // storeDatabaseVarNames 返回五个槽位最终生效的变量名（声明值优先，回退默认名）

@@ -21,7 +21,7 @@ package bastion
 import (
 	"errors"
 
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
 )
 
 // 业务错误哨兵（handler 依据 errors.Is 映射 HTTP 状态码）

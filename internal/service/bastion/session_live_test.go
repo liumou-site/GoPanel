@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
 )
 
 func TestLiveSessionDefaults(t *testing.T) {

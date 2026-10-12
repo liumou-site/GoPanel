@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	databasemodel "cnb.cool/liumou.site/GoPanel/internal/model/database"
+	databasemodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 )
 
 // storeDatabaseEnvDefaults 连接信息五个槽位的默认变量名：

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
 )
 
 // commandTimeout 外部命令超时（ip / df 等轻量只读命令，超时即视为不可用）

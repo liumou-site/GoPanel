@@ -4,9 +4,9 @@ package ssl
 import (
 	"errors"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 )
 
 // loadByUuid 按全局标识读取证书

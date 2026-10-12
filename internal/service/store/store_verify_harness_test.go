@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
 )
 
 // verifyValues 输入取值：global 全局覆盖，apps 按应用覆盖安装参数，

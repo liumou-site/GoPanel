@@ -5,7 +5,7 @@ import (
 	"net"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // validateForwardOption 校验新增转发入参。

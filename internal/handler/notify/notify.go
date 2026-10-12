@@ -9,13 +9,13 @@ import (
 	"errors"
 	"strconv"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	notifysvc "cnb.cool/liumou.site/GoPanel/internal/service/notify"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	notifysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/notify"
 )
 
 // Handler 消息通知路由处理器。

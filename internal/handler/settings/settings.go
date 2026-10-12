@@ -10,9 +10,9 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 
-	settingsdata "cnb.cool/liumou.site/GoPanel/internal/model/settings"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	settingssvc "cnb.cool/liumou.site/GoPanel/internal/service/settings"
+	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	settingssvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings"
 )
 
 // Handler 系统设置路由处理器。

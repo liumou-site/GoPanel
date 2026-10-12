@@ -18,7 +18,7 @@ import (
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // ContainerExecTimeout 容器内单条命令的默认超时

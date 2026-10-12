@@ -4,11 +4,11 @@ import (
 	"os"
 	"path/filepath"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 
-	storeapprepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeapp"
-	storeinstalledrepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeinstalled"
-	storereporepo "cnb.cool/liumou.site/GoPanel/internal/repository/storerepo"
+	storeapprepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeapp"
+	storeinstalledrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
+	storereporepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storerepo"
 )
 
 // StoreInstalledDetail 已安装应用详情（含渲染结果与编排文件内容）

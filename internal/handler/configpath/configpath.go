@@ -7,12 +7,12 @@ package configpath
 import (
 	"strings"
 
-	configpathdata "cnb.cool/liumou.site/GoPanel/internal/model/configpath"
+	configpathdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configpath"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	"cnb.cool/liumou.site/GoPanel/internal/service/sysconfig/configpath"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configpath"
 )
 
 // Handler 服务路径配置路由处理器。

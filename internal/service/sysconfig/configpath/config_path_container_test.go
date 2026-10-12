@@ -8,8 +8,8 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
-	servicemgrdata "cnb.cool/liumou.site/GoPanel/internal/model/servicemgr"
-	servicemgr "cnb.cool/liumou.site/GoPanel/internal/service/servicemgr"
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgr "cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
 )
 
 // mount 构造 bind 挂载点

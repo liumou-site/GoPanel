@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	firewalldata "cnb.cool/liumou.site/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 )
 
 // Detector 防火墙实现探测：按优先级识别主机上实际启用的实现。

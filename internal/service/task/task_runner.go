@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	taskdata "cnb.cool/liumou.site/GoPanel/internal/model/task"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"

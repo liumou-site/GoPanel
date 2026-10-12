@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 )
 
 func TestEncryptDecryptRoundtrip(t *testing.T) {

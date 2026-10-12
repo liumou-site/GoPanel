@@ -22,14 +22,14 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou.site/GoPanel/internal/auth"
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	authdata "cnb.cool/liumou.site/GoPanel/internal/model/auth"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	authsvc "cnb.cool/liumou.site/GoPanel/internal/service/auth"
-	"cnb.cool/liumou.site/GoPanel/internal/service/loginlock"
-	"cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
-	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	authdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/auth"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	authsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/auth"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/loginlock"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
+	setupsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/setup"
 	"github.com/gin-gonic/gin"
 )
 

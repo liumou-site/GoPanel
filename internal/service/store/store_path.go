@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"strings"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 )
 
 // absStorePath 把商店侧的落盘路径换算为绝对路径（已是绝对路径时原样返回）

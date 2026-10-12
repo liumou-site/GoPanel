@@ -11,7 +11,7 @@ package service
 import (
 	"strings"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 )
 
 // StoreChannelImageView 渠道镜像地址预览结果

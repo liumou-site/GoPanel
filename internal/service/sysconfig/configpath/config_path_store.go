@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
+	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
 )
 
 // configPathData 自定义路径的持久化数据

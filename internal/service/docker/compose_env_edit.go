@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
 )
 
 // SaveComposeEnv 把编辑后的文本写回编排项目的 .env 文件（项目级）。

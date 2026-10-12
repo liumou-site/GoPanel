@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 
-	"cnb.cool/liumou.site/GoPanel/internal/secret"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
 )
 
 // DNS 账号：入参规范化、凭据加密落库与编辑保留（BuildModelForTest 测试钩子）。

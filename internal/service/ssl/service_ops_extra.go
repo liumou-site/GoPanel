@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	certificatedata "cnb.cool/liumou.site/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 )
 
 // normalizeInput 清洗证书入参。

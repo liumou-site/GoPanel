@@ -7,9 +7,9 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 
-	settingsdata "cnb.cool/liumou.site/GoPanel/internal/model/settings"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	settingssvc "cnb.cool/liumou.site/GoPanel/internal/service/settings"
+	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	settingssvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings"
 )
 
 // registerLoginBg 注册登录背景路由（挂在 /manager/settings/login-bg 下）。

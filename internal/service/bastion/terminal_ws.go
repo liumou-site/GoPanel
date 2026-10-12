@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	bastiondata "cnb.cool/liumou.site/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
 
 	"github.com/gorilla/websocket"
 	"golang.org/x/crypto/ssh"

@@ -16,9 +16,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	safesvc "cnb.cool/liumou.site/GoPanel/internal/service/safeentry"
-	setupsvc "cnb.cool/liumou.site/GoPanel/internal/service/setup"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	safesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
+	setupsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/setup"
 )
 
 // adminRequest 管理员设置请求体（对齐新前端 SetupAdminParams：admin_user/admin_pass）。

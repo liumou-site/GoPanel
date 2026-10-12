@@ -12,11 +12,11 @@ import (
 	"strings"
 	"sync"
 
-	storedata "cnb.cool/liumou.site/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	storeapprepo "cnb.cool/liumou.site/GoPanel/internal/repository/storeapp"
-	"cnb.cool/liumou.site/GoPanel/internal/service/gcsexec"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	storeapprepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeapp"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
 
 	"go.uber.org/zap"
 )

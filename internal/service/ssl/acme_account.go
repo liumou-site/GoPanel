@@ -12,11 +12,11 @@ package ssl
 import (
 	"fmt"
 
-	berrors "cnb.cool/liumou.site/GoPanel/internal/errors"
-	dnsaccountdata "cnb.cool/liumou.site/GoPanel/internal/model/dnsaccount"
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 
-	"cnb.cool/liumou.site/GoPanel/internal/service/dnsaccount"
-	"cnb.cool/liumou.site/GoPanel/internal/service/ssl/acme"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/acme"
 )
 
 // dnsAccountResolver DNS 账号凭据解析（由 service 包注入，避免包循环依赖）

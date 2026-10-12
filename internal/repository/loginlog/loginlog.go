@@ -8,12 +8,12 @@ package loginlog
 import (
 	"time"
 
-	ngingdata "cnb.cool/liumou.site/GoPanel/internal/model/nging"
+	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
 
-	"cnb.cool/liumou.site/GoPanel/internal/model/loginlog"
-	"cnb.cool/liumou.site/GoPanel/internal/model/pagination"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/loginlog"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/pagination"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 )
 
 // Repo 登录日志数据访问。

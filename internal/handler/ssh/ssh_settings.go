@@ -5,14 +5,14 @@ import (
 	"errors"
 	"strings"
 
-	sshdata "cnb.cool/liumou.site/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	sshs "cnb.cool/liumou.site/GoPanel/internal/service/ssh"
-	"cnb.cool/liumou.site/GoPanel/internal/service/sshmanager"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sshmanager"
 )
 
 // RootLogin 读取 root 登录权限。

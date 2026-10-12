@@ -19,8 +19,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	logger2 "cnb.cool/liumou.site/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	logger2 "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
 
 // 连接重试默认值见 retry.go（defaultRetry / defaultRetryInterval）。

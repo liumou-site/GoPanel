@@ -9,12 +9,12 @@ package ipwhitelist
 import (
 	"errors"
 
-	ipwhitelistdata "cnb.cool/liumou.site/GoPanel/internal/model/ipwhitelist"
+	ipwhitelistdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ipwhitelist"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	ipwhitelistsvc "cnb.cool/liumou.site/GoPanel/internal/service/ipwhitelist"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	ipwhitelistsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ipwhitelist"
 )
 
 // Handler IP 白名单路由处理器。

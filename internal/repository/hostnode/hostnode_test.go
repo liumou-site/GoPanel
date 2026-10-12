@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	hostnodedata "cnb.cool/liumou.site/GoPanel/internal/model/hostnode"
+	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
 
-	"cnb.cool/liumou.site/GoPanel/internal/config"
-	"cnb.cool/liumou.site/GoPanel/internal/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
 func newTestEnv(t *testing.T) {

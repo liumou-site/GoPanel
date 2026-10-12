@@ -20,12 +20,12 @@ import (
 	"strings"
 	"time"
 
-	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
-	upgradedata "cnb.cool/liumou.site/GoPanel/internal/model/upgrade"
+	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
+	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
 
-	notifysvc "cnb.cool/liumou.site/GoPanel/internal/service/notify"
+	notifysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/notify"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
 

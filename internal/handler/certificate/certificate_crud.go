@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou.site/GoPanel/internal/handler/params"
-	"cnb.cool/liumou.site/GoPanel/internal/response"
-	sslsvc "cnb.cool/liumou.site/GoPanel/internal/service/ssl"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	sslsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl"
 )
 
 // View 证书详情。

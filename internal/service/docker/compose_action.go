@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
-	"cnb.cool/liumou.site/GoPanel/internal/util"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
 
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"

@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	kvrepo "cnb.cool/liumou.site/GoPanel/internal/repository/kv"
+	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
 
-	logger "cnb.cool/liumou.site/GoPanel/internal/log"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

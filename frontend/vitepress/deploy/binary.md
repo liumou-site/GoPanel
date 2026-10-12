@@ -13,28 +13,28 @@
 # 安装并注册 systemd 服务（开机自启）后自动启动
 # 默认 latest：自动解析仓库最新正式 tag（vX.Y.Z）；仓库尚无正式 tag 时
 # 会明确报错并提示改用 -v dev（开发版，master 每次 push 构建）
-curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 ```
 
 当前仓库尚无正式发布 tag 时，用开发版：
 
 ```bash
-curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
+curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
 ```
 
 ## 常用参数
 
 ```bash
 # 指定版本 / 安装目录 / 下载源
-curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh \
+curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh \
   | bash -s -- -install -v v1.0.0 -d /opt/gopanel
 
 # 仅下载安装，不注册服务（前台手动运行）
-curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh \
+curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh \
   | bash -s -- --no-start -d /opt/gopanel
 
 # 卸载服务（也可直接重跑脚本：bash scripts/install.sh -uninstall）
-curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh \
+curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh \
   | bash -s -- -uninstall
 ```
 
@@ -101,7 +101,7 @@ GOPANEL_BASE_URL=https://panel.example.com bash scripts/install.sh -install
 
 ## 下载文件名与架构
 
-下载地址形如 `https://cnb.cool/liumou_site/GoPanel/-/releases/download/<tag>/GoPanel-linux-<arch>.tar.gz`。
+下载地址形如 `https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download/<tag>/GoPanel-linux-<arch>.tar.gz`。
 CNB 的下载地址**不支持 `latest` 别名**（`download/latest/` 直接访问返回 404），
 脚本默认 `latest` 时通过 `git ls-remote --tags` 解析仓库最新正式 tag（vX.Y.Z），
 无 git 客户端时回退 smart-HTTP `info/refs` 端点；仓库尚无正式 tag 时明确报错提示。
@@ -129,7 +129,7 @@ master 分支每次 push 都会构建三架构二进制并发布到固定的 **d
 
 ```bash
 # 直接跑开发版（当前仓库尚未发布正式 tag，latest 解析会失败，须显式 -v dev）
-curl -fsSL https://cnb.cool/liumou_site/GoPanel/-/git/raw/master/scripts/install.sh \
+curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh \
   | bash -s -- -install -v dev
 ```
 
@@ -142,10 +142,10 @@ dev 为**预发布**且不占用 `latest`，稳定通道的「检查更新」不
 
 ```bash
 # 1. 按架构取对应压缩包（<tag> 换成具体版本号，如 v5.4.0）
-curl -fLO https://cnb.cool/liumou_site/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
+curl -fLO https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
 
 # 2. 校验（可选，SHA256SUMS 与压缩包在同一版本下）
-curl -fLO https://cnb.cool/liumou_site/GoPanel/-/releases/download/<tag>/SHA256SUMS
+curl -fLO https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download/<tag>/SHA256SUMS
 sha256sum -c SHA256SUMS
 
 # 3. 解压并运行

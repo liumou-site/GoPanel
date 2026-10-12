@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	notifydata "cnb.cool/liumou.site/GoPanel/internal/model/notify"
+	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
 )
 
 func TestPublishAndList(t *testing.T) {
