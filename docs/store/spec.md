@@ -64,8 +64,8 @@ KEY 是仓库源在面板内的稳定标识（appid）：**应用登记与安装
 |------|---------|------|
 | 静态直链根目录 | `https://example.com/store` | 自动请求 `<地址>/index.toml` |
 | 直链到索引文件 | `https://example.com/store/index.toml` | 原样请求 |
-| cnb 仓库地址 | `https://cnb.cool/owner/repo` | 按仓库源的分支补全为 `/-/git/raw/<分支>/index.toml` |
-| 代码托管平台目录页 | `https://cnb.cool/owner/repo/-/tree/main` | 自动换算为 `/-/git/raw/<分支>/<相对路径>` |
+| cnb 仓库地址 | `https://cnb.cool/owner/repo`、`https://cnb.cool/org/sub/repo` | 整条路径即仓库（cnb 命名空间可多级），按仓库源的分支补全为 `/-/git/raw/<分支>/index.toml` |
+| 代码托管平台目录页 | `https://cnb.cool/owner/repo/-/tree/main` | 自动换算为 `/-/git/raw/<分支>/<相对路径>`；仓库内有子路径时用此形式（如 `/-/tree/main/sub/index.toml`） |
 | 本地目录 | `/data/mystore` 或 `./mystore` | 直接读取文件系统中的文件 |
 
 > cnb.cool 的 `/-/raw/` 只返回网页外壳，因此 cnb 地址统一换算为
@@ -743,14 +743,14 @@ description  = "授权指纹需读取宿主机网卡与机器标识：容器使�
 
 ## 四、快速开始：把自己仓库接入商店
 
-1. 在仓库根目录新建 `index.toml`（参考 [GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore)）
+1. 在仓库根目录新建 `index.toml`（参考 [PanelStore](https://cnb.cool/liumou_site/Panel/PanelStore)）
 2. 为每个应用新建一份 `apps/<ident>.toml` 描述
 3. 打开面板「设置 → 应用商店 → 仓库源 → 添加仓库」，填入仓库地址
 4. 保存后系统会自动同步；之后点击「同步仓库」即可刷新内容
 
 ## 五、官方商店
 
-GoPanel 的官方商店是**独立仓库** [GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore)
+GoPanel 的官方商店是**独立仓库** [PanelStore](https://cnb.cool/liumou_site/Panel/PanelStore)
 （`master` 分支），商店数据只在其中维护，面板本体仓库不存放商店内容。
 面板首次启动时会自动把该仓库预置为「仓库源」，因此开箱即可看到
 DBX / MySQL / Redis / PostgreSQL 等应用，无需手动添加地址。

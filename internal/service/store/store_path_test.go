@@ -9,12 +9,12 @@ import (
 // TestStoreRepoDirSegment 仓库键 → 安全目录段：
 // 冒号与斜杠必须折叠，同一仓库的两种地址形态换算结果一致，本地目录原样保留
 func TestStoreRepoDirSegment(t *testing.T) {
-	remote := storeRepoDirSegment(`https://cnb.cool/liumou_site/GoPanelStore/index.toml`)
-	if remote != `cnb.cool_liumou_site_gopanelstore` {
+	remote := storeRepoDirSegment(`https://cnb.cool/liumou_site/Panel/PanelStore/index.toml`)
+	if remote != `cnb.cool_liumou_site_panel_panelstore` {
 		t.Errorf("远端仓库键应换算为单段安全目录名，实际 %q", remote)
 	}
 	// 仓库根地址与直写 index.toml 的地址必须落在同一目录（升级 / 重装不换目录）
-	if root := storeRepoDirSegment(`https://cnb.cool/liumou_site/GoPanelStore`); root != remote {
+	if root := storeRepoDirSegment(`https://cnb.cool/liumou_site/Panel/PanelStore`); root != remote {
 		t.Errorf("仓库根地址与索引地址应换算为同一目录段：root=%q index=%q", root, remote)
 	}
 	// 自注册应用文件（GoPanel.toml 绝对地址）同样可换算
@@ -23,7 +23,7 @@ func TestStoreRepoDirSegment(t *testing.T) {
 		t.Errorf("自注册地址应换算为无冒号斜杠的目录段，实际 %q", selfReg)
 	}
 	// 本地目录源（绝对路径）原样保留
-	if dir := storeRepoDirSegment(`/opt/repos/GoPanelStore`); dir != `/opt/repos/GoPanelStore` {
+	if dir := storeRepoDirSegment(`/opt/repos/PanelStore`); dir != `/opt/repos/PanelStore` {
 		t.Errorf("本地目录键应原样返回，实际 %q", dir)
 	}
 	// 空值兜底
@@ -42,10 +42,10 @@ func TestStoreRepoDirSegment(t *testing.T) {
 
 // TestStoreAppWorkDir 安装目录不得再出现冒号 / 双斜杠（DBX 安装报 invalid volume specification 的回归用例）
 func TestStoreAppWorkDir(t *testing.T) {
-	dir := storeAppWorkDir(`data/store`, `https://cnb.cool/liumou_site/GoPanelStore/index.toml`, `dbx`)
+	dir := storeAppWorkDir(`data/store`, `https://cnb.cool/liumou_site/Panel/PanelStore/index.toml`, `dbx`)
 	// 期望目录段 = 安全段 + ident（Join 的分隔符随平台变化，这里逐段断言）
 	segments := strings.Split(dir, string(filepath.Separator))
-	want := []string{`data`, `store`, `cnb.cool_liumou_site_gopanelstore`, `dbx`}
+	want := []string{`data`, `store`, `cnb.cool_liumou_site_panel_panelstore`, `dbx`}
 	if len(segments) != len(want) {
 		t.Fatalf("工作目录应为 4 段路径，实际 %q", dir)
 	}
@@ -62,11 +62,11 @@ func TestStoreAppWorkDir(t *testing.T) {
 // TestStoreRepoKeySlug 唯一 KEY 自动生成：远端按主机+路径、本地按绝对路径，
 // 同一地址（仓库根 / index.toml 两种写法）生成同一 KEY
 func TestStoreRepoKeySlug(t *testing.T) {
-	slug := storeRepoKeySlug(`https://cnb.cool/liumou_site/GoPanelStore`)
-	if slug != `cnb.cool_liumou_site_gopanelstore` {
+	slug := storeRepoKeySlug(`https://cnb.cool/liumou_site/Panel/PanelStore`)
+	if slug != `cnb.cool_liumou_site_panel_panelstore` {
 		t.Errorf("远端地址 KEY 生成不符合预期: %q", slug)
 	}
-	if again := storeRepoKeySlug(`https://cnb.cool/liumou_site/GoPanelStore/index.toml`); again != slug {
+	if again := storeRepoKeySlug(`https://cnb.cool/liumou_site/Panel/PanelStore/index.toml`); again != slug {
 		t.Errorf("索引地址与仓库根地址应生成同一 KEY: %q vs %q", again, slug)
 	}
 	local := storeRepoKeySlug(`/opt/repos/My Store/01`)
@@ -81,7 +81,7 @@ func TestStoreRepoKeySlug(t *testing.T) {
 // TestStoreRepoKeyPattern 唯一 KEY 取值规则：1-120 位，仅字母数字与 . _ -，
 // 且同一符号不能连续出现
 func TestStoreRepoKeyPattern(t *testing.T) {
-	valid := []string{`official`, `gopanel-store`, `cnb.cool_liumou_site_gopanelstore`, `a1`, `a`, `a-b.c`}
+	valid := []string{`official`, `gopanel-store`, `cnb.cool_liumou_site_panel_panelstore`, `a1`, `a`, `a-b.c`}
 	for _, key := range valid {
 		if !storeRepoKeyValid(key) {
 			t.Errorf("KEY %q 应合法", key)

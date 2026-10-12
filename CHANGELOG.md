@@ -1,5 +1,36 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-12（应用商店：中心商店地址迁移到 Panel/PanelStore）
+
+1. 需求：ISSUE #135。官方商店仓库已随组织目录整理迁到
+   `cnb.cool/liumou_site/Panel/PanelStore`（与面板本体 `Panel/GoPanel` 同级），
+   面板预置的中心商店地址要跟着走 —— 继续指向旧路径 `liumou_site/GoPanelStore`
+   等于把用户钉在一条重定向地址上。
+
+2. 改动范围：
+
+   - `internal/service/store/store_repo_seed.go`：`OfficialStoreURL` 常量为新地址。
+     面板**首次启动**预置该仓库源，改后新装机的中心商店指向新路径；已预置过的
+     老装机不受影响（仓库源已在库里，预置标记只写一次，不覆盖用户数据）。
+   - 测试：`store_path_test.go` / `store_repo_test.go` / `store_repo_tags_test.go`
+     的地址样例同步，并把「仓库键 → 安全目录段」的期望值改为新路径的折叠结果
+     （`cnb.cool_liumou_site_panel_panelstore`）。
+   - 文档：`docs/store/{README,spec,contributing}.md` 的商店地址与仓库名同步。
+
+3. 兼容性说明（为什么这次改动是安全的）：
+
+   - 仓库键（`store_repo.key`）与落盘目录（`data/store/<key>/<ident>`）都**在库
+     里存着**，升级不重算，老装机的安装目录不会漂移；
+   - 地址换算（`/-/git/raw/<分支>/...`）与 CNB tags 接口解析都是**按路径段拼**
+     的，不假设「两级 namespace」，三级路径 `liumou_site/Panel/PanelStore`
+     原样可用（已补测试用例覆盖）。
+
+4. 修复（CI 回归）：地址换算原先把路径前两段当「命名空间 + 仓库」、第三段起
+   当仓库内子路径，三级命名空间 `liumou_site/Panel/PanelStore` 会被误拼成
+   `liumou_site/Panel/-/git/raw/master/PanelStore/index.toml`。现改为 cnb 仓库
+   地址的**整条路径即仓库**（命名空间多级通吃），仓库内子路径统一走目录页形式
+   `/-/tree/<分支>/<子路径>` 表达；`docs/store/{spec,contributing}.md` 同步说明。
+
 ### 2026-10-11（SSH 守护：上游切换为 CNB 的 ssh-guardian）
 
 1. 需求：ISSUE #124。SSH 守护的依赖上游从 Gitee 迁到 CNB ——

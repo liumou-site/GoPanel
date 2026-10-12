@@ -1,27 +1,27 @@
 # 新增内置应用
 
 商店数据与面板本体**分仓维护**：面板仓库（GoPanel）只放代码与规范文档，
-应用描述放在官方商店仓库 [GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore)。
+应用描述放在官方商店仓库 [PanelStore](https://cnb.cool/liumou_site/Panel/PanelStore)。
 
 新增一个应用 = **新增一份描述文件 + 在索引登记**，
 不需要改动任何面板代码，也无须发版。登记有两种方式（详见[商店规范 1.3](spec.md)）：
 
 - **应用自注册（推荐）**：应用项目根目录放一份 `GoPanel.toml`，商店索引只登记它的地址；
-- **商店内描述**：直接在 GoPanelStore 的 `apps/<ident>.toml` 写描述（上游没有独立仓库时用）。
+- **商店内描述**：直接在 PanelStore 的 `apps/<ident>.toml` 写描述（上游没有独立仓库时用）。
 
 ## 一、三步落地
 
 ### A. 在应用自己的仓库（推荐）
 
 1. 在应用项目**根目录**新建 `GoPanel.toml`（内容见下方模板）
-2. 在 GoPanelStore 的 `index.toml` 追加 `[[apps]]`，`file` 填该文件的原始内容地址
+2. 在 PanelStore 的 `index.toml` 追加 `[[apps]]`，`file` 填该文件的原始内容地址
    （cnb 为 `https://cnb.cool/<组织>/<仓库>/-/git/raw/<分支>/GoPanel.toml`）
 3. 推送后在面板「设置 → 应用商店 → 仓库源 → 同步仓库」验证
 
 ### B. 直接写进商店仓库
 
-1. 在 GoPanelStore 新建 `apps/<ident>.toml`
-2. 在 GoPanelStore 的 `index.toml` 追加 `[[apps]]`（`file = "apps/<ident>.toml"`）
+1. 在 PanelStore 新建 `apps/<ident>.toml`
+2. 在 PanelStore 的 `index.toml` 追加 `[[apps]]`（`file = "apps/<ident>.toml"`）
 3. 推送后在面板「设置 → 应用商店 → 仓库源 → 同步仓库」验证
 
 ## 二、应用描述模板
@@ -154,7 +154,7 @@ host      = "8080"
 container = "8080"
 ```
 
-索引登记（GoPanelStore 的 `index.toml`）：
+索引登记（PanelStore 的 `index.toml`）：
 
 ```toml
 [[apps]]
@@ -283,7 +283,7 @@ file  = "apps/example.toml"
 # 1. 本地 TOML 语法自检（可选）
 python3 -c "import tomllib,glob;[tomllib.load(open(f,'rb')) for f in ['index.toml']+glob.glob('apps/*.toml')]"
 
-# 2. 提交并推送到 GoPanelStore（master 分支）
+# 2. 提交并推送到 PanelStore（master 分支）
 git add -A && git commit -m "feat: 新增 <应用名> 应用描述" && git push origin master
 ```
 
@@ -299,11 +299,14 @@ git add -A && git commit -m "feat: 新增 <应用名> 应用描述" && git push 
 
 | 填写形式 | 实际拉取地址 |
 |---------|-------------|
-| cnb 仓库地址 `https://cnb.cool/<组织>/<仓库>` | `https://cnb.cool/<组织>/<仓库>/-/git/raw/<仓库源分支>/index.toml` |
-| cnb 目录页 `https://cnb.cool/<组织>/<仓库>/-/tree/<分支>` | `https://cnb.cool/<组织>/<仓库>/-/git/raw/<分支>/...` |
+| cnb 仓库地址 `https://cnb.cool/<命名空间…>/<仓库>` | `https://cnb.cool/<命名空间…>/<仓库>/-/git/raw/<仓库源分支>/index.toml` |
+| cnb 目录页 `https://cnb.cool/<命名空间…>/<仓库>/-/tree/<分支>[/子路径]` | `https://cnb.cool/<命名空间…>/<仓库>/-/git/raw/<分支>/...` |
 | 静态直链 `https://example.com/store` 或 `.../store/index.toml` | `<地址>/index.toml`、`<地址>/apps/<ident>.toml` |
 | 本地目录（如 `/data/mystore`） | 直接读文件系统 |
 
 > cnb.cool 的 `/-/raw/` 只返回网页外壳，原始内容须走 `/-/git/raw/`，
 > 所以 cnb 地址会被统一换算为该形式；目录页形式的分支取自地址本身，
 > 仓库地址形式的分支取「仓库源」中配置的分支（缺省 `main`）。
+>
+> cnb 的命名空间层数不定（官方商店即三级 `liumou_site/Panel/PanelStore`），
+> 仓库地址形式的整条路径都视为仓库；仓库内子路径请用目录页形式表达。

@@ -3,7 +3,7 @@
 - [规范文档](spec.md)：`gopanel.store/v1` 仓库与应用描述规范
 - [环境变量统一规范](env-file.md)：`.env` 明文落盘位置与合并规则（手动添加 / 商店安装共用）
 - [新增内置应用](contributing.md)：应用描述模板与新增步骤
-- [官方商店仓库](https://cnb.cool/liumou_site/GoPanelStore)：商店数据独立仓库（`master` 分支）
+- [官方商店仓库](https://cnb.cool/liumou_site/Panel/PanelStore)：商店数据独立仓库（`master` 分支）
 
 ## 30 秒上手
 
@@ -17,7 +17,7 @@
 商店数据与面板本体**分仓维护**：
 
 - 面板仓库：只包含面板代码与规范文档
-- 商店仓库：[GoPanelStore](https://cnb.cool/liumou_site/GoPanelStore) ——
+- 商店仓库：[PanelStore](https://cnb.cool/liumou_site/Panel/PanelStore) ——
   `index.toml` + `apps/*.toml`，即官方商店内容
 
 面板**首次启动时会自动预置该仓库源**（标记为中心商店），因此开箱即可看到
@@ -45,7 +45,7 @@
 落在确定网段里，不必逐个应用去写网络声明；应用作者自己声明的网络优先，
 不会被覆盖。详见[商店规范 2.8](spec.md#28-自定义网络官方商店默认第三方可选)。
 
-官方商店地址：`https://cnb.cool/liumou_site/GoPanelStore`（分支 `master`），
+官方商店地址：`https://cnb.cool/liumou_site/Panel/PanelStore`（分支 `master`），
 面板会自动换算为 `/-/git/raw/master/...` 拉取内容。
 
 应用市场支持按**分类**、**版本类型**（稳定版 / 测试版 / 开发版）筛选与关键字搜索，

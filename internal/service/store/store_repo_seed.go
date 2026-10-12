@@ -22,7 +22,7 @@ import (
 // 中心商店预置常量
 const (
 	// OfficialStoreURL 官方商店仓库地址（独立的商店仓库，拉取时按分支换算为原始内容地址）
-	OfficialStoreURL = `https://cnb.cool/liumou_site/GoPanelStore`
+	OfficialStoreURL = `https://cnb.cool/liumou_site/Panel/PanelStore`
 	// OfficialStoreBranch 官方商店仓库分支
 	OfficialStoreBranch = `master`
 	// OfficialStoreName 中心商店展示名称（同时作为重复预置的判断依据）
