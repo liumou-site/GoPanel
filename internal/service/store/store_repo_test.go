@@ -44,8 +44,15 @@ func TestResolveStoreRemoteURL(t *testing.T) {
 			want:   "https://cnb.cool/liumou_site/Panel/PanelStore/-/git/raw/master/apps/dbx.toml",
 		},
 		{
-			name:   "cnb 子路径仓库地址保留子路径",
-			base:   "https://cnb.cool/owner/repo/store/index.toml",
+			name:   "cnb 三级命名空间仓库根地址整条路径作仓库",
+			base:   "https://cnb.cool/liumou_site/Panel/PanelStore/index.toml",
+			branch: "master",
+			rel:    "apps/dbx.toml",
+			want:   "https://cnb.cool/liumou_site/Panel/PanelStore/-/git/raw/master/apps/dbx.toml",
+		},
+		{
+			name:   "cnb 目录页子路径保留子路径",
+			base:   "https://cnb.cool/owner/repo/-/tree/main/store/index.toml",
 			branch: "main",
 			rel:    "apps/dbx.toml",
 			want:   "https://cnb.cool/owner/repo/-/git/raw/main/store/apps/dbx.toml",

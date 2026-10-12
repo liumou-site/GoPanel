@@ -25,6 +25,12 @@
      的，不假设「两级 namespace」，三级路径 `liumou_site/Panel/PanelStore`
      原样可用（已补测试用例覆盖）。
 
+4. 修复（CI 回归）：地址换算原先把路径前两段当「命名空间 + 仓库」、第三段起
+   当仓库内子路径，三级命名空间 `liumou_site/Panel/PanelStore` 会被误拼成
+   `liumou_site/Panel/-/git/raw/master/PanelStore/index.toml`。现改为 cnb 仓库
+   地址的**整条路径即仓库**（命名空间多级通吃），仓库内子路径统一走目录页形式
+   `/-/tree/<分支>/<子路径>` 表达；`docs/store/{spec,contributing}.md` 同步说明。
+
 ### 2026-10-11（SSH 守护：上游切换为 CNB 的 ssh-guardian）
 
 1. 需求：ISSUE #124。SSH 守护的依赖上游从 Gitee 迁到 CNB ——

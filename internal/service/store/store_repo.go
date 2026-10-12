@@ -133,8 +133,8 @@ func storeFileModTime(file string) time.Time {
 // 需要同时兼容三类仓库地址：
 //   - 静态直链（raw.githubusercontent 风格）：<仓库根>/<相对路径>
 //   - 代码托管平台目录页（cnb 的 /-/tree/<分支> 形式）：换算为 /-/git/raw/<分支>/<相对路径>
-//   - cnb 仓库根地址（https://cnb.cool/<组织>/<仓库>，可带子路径）：按仓库分支补全
-//     /-/git/raw/<分支>/<子路径>/<相对路径>
+//   - cnb 仓库根地址（https://cnb.cool/<多级命名空间>/<仓库>）：按仓库分支补全
+//     /-/git/raw/<分支>/<相对路径>
 //
 // 说明：cnb.cool 的 /-/raw/ 只返回网页外壳，原始内容须走 /-/git/raw/，
 // 故上述两类 cnb 地址统一换算为该形式，索引文件同样适用。
@@ -157,15 +157,19 @@ func resolveStoreRemoteURL(base string, branch string, rel string) string {
 	return strings.TrimSuffix(base, `/`+storeIndexFile) + `/` + rel
 }
 
-// resolveCNBRepoURL 解析 cnb 仓库地址（https://cnb.cool/<组织>/<仓库>[/仓库内子路径]），
-// 按仓库分支补全原始内容地址：/<组织>/<仓库>/-/git/raw/<分支>/<仓库内子路径>/<相对路径>。
-// 非 cnb 地址或路径过短时返回 ok=false。
+// resolveCNBRepoURL 解析 cnb 仓库地址（https://cnb.cool/<多级命名空间>/<仓库>），
+// 按仓库分支补全原始内容地址：/<命名空间…>/<仓库>/-/git/raw/<分支>/<相对路径>。
+//
+// cnb 的命名空间层数不定（如 liumou_site/Panel/PanelStore 三级），无法从 URL 段数
+// 反推「仓库」与「仓库内子路径」的边界，故整条路径即仓库地址；仓库内子路径请用
+// 目录页形式（/-/tree/<分支>/<子路径>）表达。非 cnb 地址或路径不足两段时返回 ok=false。
 func resolveCNBRepoURL(base string, branch string, rel string) (string, bool) {
 	u, err := url.Parse(base)
 	if err != nil || !strings.HasSuffix(strings.ToLower(u.Host), `cnb.cool`) {
 		return ``, false
 	}
-	segs := strings.Split(strings.Trim(u.Path, `/`), `/`)
+	repoPath := trimStoreIndexFile(strings.Trim(u.Path, `/`))
+	segs := strings.Split(repoPath, `/`)
 	if len(segs) < 2 || segs[0] == `` || segs[1] == `` {
 		return ``, false
 	}
@@ -175,13 +179,8 @@ func resolveCNBRepoURL(base string, branch string, rel string) (string, bool) {
 	if rel == `` {
 		rel = storeIndexFile
 	}
-	parts := []string{strings.TrimSpace(branch)}
-	if sub := trimStoreIndexFile(strings.Join(segs[2:], `/`)); sub != `` {
-		parts = append(parts, sub)
-	}
-	parts = append(parts, rel)
-	return u.Scheme + `://` + u.Host + `/` + strings.Join(segs[:2], `/`) + cnbRawSegment +
-		strings.Join(parts, `/`), true
+	return u.Scheme + `://` + u.Host + `/` + repoPath + cnbRawSegment +
+		strings.TrimSpace(branch) + `/` + rel, true
 }
 
 // trimStoreIndexFile 去掉路径末尾的索引文件名（含前后多余斜杠）

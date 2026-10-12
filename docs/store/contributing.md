@@ -299,11 +299,14 @@ git add -A && git commit -m "feat: 新增 <应用名> 应用描述" && git push 
 
 | 填写形式 | 实际拉取地址 |
 |---------|-------------|
-| cnb 仓库地址 `https://cnb.cool/<组织>/<仓库>` | `https://cnb.cool/<组织>/<仓库>/-/git/raw/<仓库源分支>/index.toml` |
-| cnb 目录页 `https://cnb.cool/<组织>/<仓库>/-/tree/<分支>` | `https://cnb.cool/<组织>/<仓库>/-/git/raw/<分支>/...` |
+| cnb 仓库地址 `https://cnb.cool/<命名空间…>/<仓库>` | `https://cnb.cool/<命名空间…>/<仓库>/-/git/raw/<仓库源分支>/index.toml` |
+| cnb 目录页 `https://cnb.cool/<命名空间…>/<仓库>/-/tree/<分支>[/子路径]` | `https://cnb.cool/<命名空间…>/<仓库>/-/git/raw/<分支>/...` |
 | 静态直链 `https://example.com/store` 或 `.../store/index.toml` | `<地址>/index.toml`、`<地址>/apps/<ident>.toml` |
 | 本地目录（如 `/data/mystore`） | 直接读文件系统 |
 
 > cnb.cool 的 `/-/raw/` 只返回网页外壳，原始内容须走 `/-/git/raw/`，
 > 所以 cnb 地址会被统一换算为该形式；目录页形式的分支取自地址本身，
 > 仓库地址形式的分支取「仓库源」中配置的分支（缺省 `main`）。
+>
+> cnb 的命名空间层数不定（官方商店即三级 `liumou_site/Panel/PanelStore`），
+> 仓库地址形式的整条路径都视为仓库；仓库内子路径请用目录页形式表达。

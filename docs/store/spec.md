@@ -64,8 +64,8 @@ KEY 是仓库源在面板内的稳定标识（appid）：**应用登记与安装
 |------|---------|------|
 | 静态直链根目录 | `https://example.com/store` | 自动请求 `<地址>/index.toml` |
 | 直链到索引文件 | `https://example.com/store/index.toml` | 原样请求 |
-| cnb 仓库地址 | `https://cnb.cool/owner/repo` | 按仓库源的分支补全为 `/-/git/raw/<分支>/index.toml` |
-| 代码托管平台目录页 | `https://cnb.cool/owner/repo/-/tree/main` | 自动换算为 `/-/git/raw/<分支>/<相对路径>` |
+| cnb 仓库地址 | `https://cnb.cool/owner/repo`、`https://cnb.cool/org/sub/repo` | 整条路径即仓库（cnb 命名空间可多级），按仓库源的分支补全为 `/-/git/raw/<分支>/index.toml` |
+| 代码托管平台目录页 | `https://cnb.cool/owner/repo/-/tree/main` | 自动换算为 `/-/git/raw/<分支>/<相对路径>`；仓库内有子路径时用此形式（如 `/-/tree/main/sub/index.toml`） |
 | 本地目录 | `/data/mystore` 或 `./mystore` | 直接读取文件系统中的文件 |
 
 > cnb.cool 的 `/-/raw/` 只返回网页外壳，因此 cnb 地址统一换算为
