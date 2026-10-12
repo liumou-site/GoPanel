@@ -14,7 +14,6 @@ import {
   Switch,
   Tag,
   Tooltip,
-  Typography,
 } from "antd";
 import {
   PoweroffOutlined,
@@ -23,28 +22,38 @@ import {
 } from "@ant-design/icons";
 import {
   getDockerDaemonConfig,
-  restartDockerDaemon,
+  getDockerDaemonStatus,
   updateDockerDaemonConfig,
 } from "@/api/docker";
-import type { DockerDaemonConfig } from "@/types/docker/response";
+import type {
+  DockerDaemonConfig,
+  DockerDaemonStatus,
+} from "@/types/docker/response";
 import { reportError } from "@/utils/error";
 import ConfigIPv6Fields from "./ConfigIPv6Fields";
-
-/** 重启 Docker 需要用户逐字输入的确认文案（后端逐字校验） */
-const RESTART_CONFIRM_TEXT = "确认重启";
+import DaemonRestartModal from "./DaemonRestartModal";
+import DaemonStatusAlert from "./DaemonStatusAlert";
+import DaemonStatusTag from "./DaemonStatusTag";
 
 export default function ConfigTab() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
-  const [confirmText, setConfirmText] = useState("");
-  const [restarting, setRestarting] = useState(false);
+  const [status, setStatus] = useState<DockerDaemonStatus | null>(null);
+
+  /** 取指定配置项的生效状态（无数据时返回 undefined，标签不渲染） */
+  const itemOf = (key: string) => status?.items?.find((it) => it.key === key);
 
   const load = async () => {
     setLoading(true);
     try {
-      const cfg = await getDockerDaemonConfig();
+      const [cfg, st] = await Promise.all([
+        getDockerDaemonConfig(),
+        // 状态读不到不阻塞配置页：引擎不可达时给 null，开关照常可读
+        getDockerDaemonStatus().catch(() => null),
+      ]);
+      setStatus(st);
       form.setFieldsValue({
         "registry-mirrors": cfg["registry-mirrors"]?.join("\n") || "",
         "cgroup-driver": cfg["cgroup-driver"] || "systemd",
@@ -69,23 +78,6 @@ export default function ConfigTab() {
   useEffect(() => {
     load();
   }, []);
-
-  const handleRestart = async () => {
-    setRestarting(true);
-    try {
-      const res = await restartDockerDaemon(confirmText);
-      setRestartOpen(false);
-      setConfirmText("");
-      Modal.success({
-        title: "Docker 已重启",
-        content: `守护进程已恢复就绪（耗时 ${res.elapsed_seconds} 秒），新配置已生效`,
-      });
-    } catch (e) {
-      reportError(e, "重启 Docker");
-    } finally {
-      setRestarting(false);
-    }
-  };
 
   const handleSave = async () => {
     const values = await form.validateFields();
@@ -139,10 +131,7 @@ export default function ConfigTab() {
             size="small"
             danger
             icon={<PoweroffOutlined />}
-            onClick={() => {
-              setConfirmText("");
-              setRestartOpen(true);
-            }}
+            onClick={() => setRestartOpen(true)}
           >
             重启 Docker
           </Button>
@@ -158,6 +147,8 @@ export default function ConfigTab() {
         </Space>
       }
     >
+      <DaemonStatusAlert status={status} />
+
       <Form form={form} layout="vertical" style={{ maxWidth: 720 }}>
         <Form.Item
           label="镜像加速"
@@ -172,7 +163,15 @@ export default function ConfigTab() {
 
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Item label="Cgroup Driver" name="cgroup-driver">
+            <Form.Item
+              label={
+                <Space>
+                  Cgroup Driver
+                  <DaemonStatusTag item={itemOf("cgroup-driver")} />
+                </Space>
+              }
+              name="cgroup-driver"
+            >
               <Select
                 options={[
                   { value: "systemd", label: "systemd" },
@@ -183,7 +182,12 @@ export default function ConfigTab() {
           </Col>
           <Col span={12}>
             <Form.Item
-              label="数据根目录"
+              label={
+                <Space>
+                  数据根目录
+                  <DaemonStatusTag item={itemOf("data-root")} />
+                </Space>
+              }
               name="data-root"
               tooltip="Docker 数据存储路径"
             >
@@ -212,6 +216,13 @@ export default function ConfigTab() {
                 <Space>
                   iptables
                   <Tag>自动配置防火墙规则</Tag>
+                  {status?.firewall_backend ? (
+                    <Tooltip
+                      title={`引擎当前使用的防火墙后端：${status.firewall_backend}`}
+                    >
+                      <Tag color="blue">{status.firewall_backend}</Tag>
+                    </Tooltip>
+                  ) : null}
                 </Space>
               }
               name="iptables"
@@ -228,6 +239,7 @@ export default function ConfigTab() {
                   <Tooltip title="Docker 守护进程崩溃时保留运行容器">
                     ？
                   </Tooltip>
+                  <DaemonStatusTag item={itemOf("live-restore")} />
                 </Space>
               }
               name="live-restore"
@@ -238,43 +250,18 @@ export default function ConfigTab() {
           </Col>
         </Row>
 
-        <ConfigIPv6Fields />
+        <ConfigIPv6Fields status={status} />
       </Form>
 
-      <Modal
-        title="重启 Docker 守护进程"
+      <DaemonRestartModal
         open={restartOpen}
-        okText="确认重启"
-        okButtonProps={{
-          danger: true,
-          disabled: confirmText !== RESTART_CONFIRM_TEXT,
-          loading: restarting,
-        }}
-        onOk={handleRestart}
         onCancel={() => setRestartOpen(false)}
-        destroyOnHidden
-      >
-        <p>
-          重启将<strong>停止全部运行中的容器</strong>（守护进程开启 Live Restore
-          时容器保留），期间容器管理不可用，直到 Docker 恢复就绪。 修改
-          daemon.json 配置后需重启才能生效。
-        </p>
-        <p>
-          请输入{" "}
-          <Typography.Text strong copyable>
-            确认重启
-          </Typography.Text>{" "}
-          以确认操作：
-        </p>
-        <Input
-          value={confirmText}
-          onChange={(e) => setConfirmText(e.target.value)}
-          placeholder="确认重启"
-          onPressEnter={() => {
-            if (confirmText === RESTART_CONFIRM_TEXT) void handleRestart();
-          }}
-        />
-      </Modal>
+        onRestarted={() => {
+          setRestartOpen(false);
+          // 重启后重新拉取实际生效状态，让「待重启」标签及时翻成「已生效」
+          void load();
+        }}
+      />
     </Card>
   );
 }

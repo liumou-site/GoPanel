@@ -17,6 +17,7 @@ import type {
   DockerContainerStat,
   DockerContainerSize,
   DockerDaemonConfig,
+  DockerDaemonStatus,
   DockerDaemonRestartResult,
   DockerImageImportResult,
   DockerImageItem,
@@ -238,6 +239,14 @@ export function getDockerVolumeDetail(name: string) {
 export function getDockerDaemonConfig() {
   return request<DockerDaemonConfig>({
     url: "/manager/docker/daemon_config",
+    method: "GET",
+  });
+}
+
+/** 读取 Docker 守护进程配置的实际生效状态（daemon.json 与引擎 /info 比对） */
+export function getDockerDaemonStatus() {
+  return request<DockerDaemonStatus>({
+    url: "/manager/docker/daemon_status",
     method: "GET",
   });
 }

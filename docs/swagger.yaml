@@ -1746,6 +1746,28 @@ definitions:
         description: 渠道名（stable / beta / dev）
         type: string
     type: object
+  service.StoreChannelImageView:
+    properties:
+      channel:
+        description: 命中的渠道名（空请求回退缺省渠道）
+        type: string
+      channel_name:
+        description: 渠道展示名（稳定版 / 测试版 / 开发版）
+        type: string
+      image:
+        description: 渲染完成的完整镜像地址（含 registry / 仓库 / tag）
+        type: string
+      template:
+        description: Template 渠道声明的镜像模板（含 ${VAR} 占位，未渲染），便于用户看清地址由哪些参数拼出
+        type: string
+      unresolved:
+        description: |-
+          Unresolved 镜像模板引用但当前尚无取值的变量名（用户尚未填写），空表示地址已是最终形态。
+          渲染器把未知变量替换为空串，故只能从模板侧的引用名反查，不能从渲染结果里扫 ${}。
+        items:
+          type: string
+        type: array
+    type: object
   service.StoreDatabase:
     properties:
       env:
@@ -6419,6 +6441,19 @@ paths:
       summary: 重启 Docker 守护进程
       tags:
       - docker
+  /manager/docker/daemon_status:
+    get:
+      description: 比对 daemon.json（配置意图）与引擎 /info（运行时事实），逐项给出「已生效 / 待重启」
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: Docker 守护进程配置生效状态
+      tags:
+      - docker
   /manager/docker/image_clean:
     get:
       description: 按模式返回可清理镜像（untagged 未标签 / unused 未使用）
@@ -9166,6 +9201,34 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 部署应用
+      tags:
+      - store
+  /store/apps/{id}/channel-image:
+    post:
+      description: 按渠道与当前填写参数渲染完整镜像地址（含镜像源 / 仓库 / 标签）；不校验必填参数、不解析数据库与挂载，参数未填全时返回带占位的结果
+      parameters:
+      - description: 应用ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.StoreChannelImageView'
+              type: object
+        "400":
+          description: 参数错误
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 渠道镜像地址预览
       tags:
       - store
   /store/apps/{id}/plan:

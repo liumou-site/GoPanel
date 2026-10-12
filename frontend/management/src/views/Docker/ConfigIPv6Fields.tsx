@@ -10,8 +10,10 @@
  *
  * `ipv6` 关闭时附属字段统一置灰，并在保存时由外层显式清掉（后端也会丢弃）。
  */
-import { Alert, Col, Divider, Form, Input, Row, Switch } from "antd";
+import { Alert, Col, Divider, Form, Input, Row, Space, Switch } from "antd";
+import type { DockerDaemonStatus } from "@/types/docker/response";
 import { isIPv6 } from "@/utils/netLiteral";
+import DaemonStatusTag from "./DaemonStatusTag";
 
 /** 地址池校验：留空放行，填了就必须是 地址/前缀 形式的 IPv6 网段 */
 function poolRule(ipv6: boolean) {
@@ -28,9 +30,15 @@ function poolRule(ipv6: boolean) {
   };
 }
 
-export default function ConfigIPv6Fields() {
+export default function ConfigIPv6Fields({
+  status,
+}: {
+  /** 守护进程实际生效状态（用于展示 IPv6 / 试验特性的运行时事实） */
+  status?: DockerDaemonStatus | null;
+}) {
   const form = Form.useFormInstance();
   const ipv6 = Form.useWatch<boolean | undefined>("ipv6", form) === true;
+  const itemOf = (key: string) => status?.items?.find((it) => it.key === key);
 
   return (
     <>
@@ -47,7 +55,12 @@ export default function ConfigIPv6Fields() {
       <Row gutter={16}>
         <Col span={8}>
           <Form.Item
-            label="启用 IPv6"
+            label={
+              <Space>
+                启用 IPv6
+                <DaemonStatusTag item={itemOf("ipv6")} />
+              </Space>
+            }
             name="ipv6"
             valuePropName="checked"
             tooltip="对应 daemon.json 的 ipv6"
@@ -93,7 +106,12 @@ export default function ConfigIPv6Fields() {
         </Col>
         <Col span={12}>
           <Form.Item
-            label="试验特性"
+            label={
+              <Space>
+                试验特性
+                <DaemonStatusTag item={itemOf("experimental")} />
+              </Space>
+            }
             name="experimental"
             valuePropName="checked"
             tooltip="对应 daemon.json 的 experimental，部分 IPv6 能力需要它"
