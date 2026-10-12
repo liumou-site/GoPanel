@@ -66,6 +66,7 @@ func backupDaemonJSONAt(path string) (*daemonBackup, error) {
 		return nil, fmt.Errorf(`创建备份目录失败: %w`, err)
 	}
 	file := filepath.Join(dir, time.Now().Format(`20060102-150405.000`)+daemonBackupSuffix)
+	// #nosec G703 -- 路径 = 固定备份目录（daemon.json 同级）+ 本包生成的时间戳名
 	if err := os.WriteFile(file, raw, 0o600); err != nil {
 		return nil, fmt.Errorf(`写入备份文件失败: %w`, err)
 	}
@@ -96,6 +97,7 @@ func restoreDaemonJSONTo(b *daemonBackup, path string) error {
 	if err != nil {
 		return fmt.Errorf(`读取备份文件失败: %w`, err)
 	}
+	// #nosec G703 -- 还原目标为 daemon.json 常量路径（生产固定，测试注入 t.TempDir）
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		return fmt.Errorf(`还原 daemon.json 失败: %w`, err)
 	}
