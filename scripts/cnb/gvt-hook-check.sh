@@ -76,6 +76,12 @@
 #    GVT_CHECK_IMAGE_PULL=0  跳过强制拉取（改用节点已有镜像；排障用，日常别关）
 #    GVT_SKIP_CHECKS         本次运行**关掉**的检查项（取值唯一来源 .cnb/env.yml，
 #                            本地直接跑时本脚本从该文件兜底读）——见下一节
+#    GO_BUILD_JOBS           检查容器内的 Go 编译并发（GOMAXPROCS，缺省 8；
+#                            0/空 = 不限制，回到旧行为）——见「容器内的 Go 编译
+#                            并发与内存上界」段，与 build-binaries.sh 同源
+#    GOGC_LIMIT              go 的 GOGC 上限（缺省 50；越大峰值内存越高）
+#    GOMEMLIMIT_LIMIT        go 的 GOMEMLIMIT（缺省 4GiB）
+#    GVT_CHECK_SHM_SIZE      检查容器 /dev/shm 大小（缺省 1g；容器默认 64M）
 #
 #  ── 关掉的检查项（当前为**空**：一项都不关，2026-10-09 ISSUE #100 起）──
 #  曾被关过的只有 govulncheck（ISSUE #205）：它报的是 Go 标准库漏洞
@@ -393,10 +399,60 @@ entry_env_args() {
 	esac
 }
 
+# ------------------------------------------------------------
+# 容器内的 Go 编译并发与内存上界（2026-10-13，ISSUE #156 同类根因）
+#
+#  现场：构建 cnb-913-1k4qsk6b3「后端规范检查」判红，失败点是 go_build
+#  （入口 GoPanel 编译失败，`go build .` 退出码 1）—— 但真正挂掉的是**编译器
+#  进程本身**：cmd/compile 在做 GC 标记（gcAssistAlloc / scanObjectSmall）时
+#  收到 SIGBUS 直接崩，日志里是成百上千个 `[GC assist wait]` 的 goroutine 栈。
+#
+#  与 build-binaries.sh 里 ISSUE #156 记的那次是**同一类**问题：`go build` 的
+#  并发度默认取容器可见的 CPU 数，而检查节点是 96 核自托管机 —— 容器默认能看到
+#  全部核心，go 同时拉起近百个 cmd/compile 子进程，每个都带自己的 GC 堆。
+#  内存/页缓存跟不上就是上面那个 SIGBUS，编译器当场死，整条检查判红。
+#
+#  ⚠️ 为什么此前没被覆盖：build-binaries.sh 的收敛只作用于**二进制构建线**
+#     （dev-binary / release 的 GoPanel 交叉编译），而规范检查跑的是**另一只
+#     容器**（gvt 官方检查镜像，见脚本头部）—— 那只容器的 `go build .` 一直是
+#     按核数拉满的。修在 build-binaries.sh 里治不到这里，所以在这里再收一遍。
+#
+#  取值与 build-binaries.sh 同源、同缺省（GO_BUILD_JOBS / GOGC_LIMIT /
+#  GOMEMLIMIT_LIMIT），可用同类环境变量覆盖；GO_BUILD_JOBS=0/空 表示不限制
+#  （回到旧行为，排障用）。
+#
+#  ⚠️ 只在**后端**模块注入：前端镜像跑的是 node/oxlint/prettier，与 Go 无关，
+#     多传这几个变量只会让「本次生效的环境」更难读。
+# ------------------------------------------------------------
+GO_BUILD_JOBS="${GO_BUILD_JOBS:-8}"
+GOGC_LIMIT="${GOGC_LIMIT:-50}"
+GOMEMLIMIT_LIMIT="${GOMEMLIMIT_LIMIT:-4GiB}"
+# 检查容器的 /dev/shm 默认只有 64M，编译期临时映射争用会放大 SIGBUS 风险
+GVT_CHECK_SHM_SIZE="${GVT_CHECK_SHM_SIZE:-1g}"
+
+# go_limits_env_args <模块>
+#   · backend → 收敛 GOMAXPROCS / GOGC / GOMEMLIMIT；
+#   · frontend/* → 不注入（与 Go 编译无关）。
+#  与 entry_env_args 同一形态：逐行输出裸参数，调用处用 $(...) 展开，
+#  `-e` 与值各自成词，避免拼成一个被 shell 重新切分的字符串。
+go_limits_env_args() {
+	_gl_module="$1"
+	[ -n "$GO_BUILD_JOBS" ] && [ "$GO_BUILD_JOBS" != "0" ] || return 0
+	case "$_gl_module" in
+	backend)
+		printf '%s\n' \
+			"-e" "GOMAXPROCS=$GO_BUILD_JOBS" \
+			"-e" "GOGC=$GOGC_LIMIT" \
+			"-e" "GOMEMLIMIT=$GOMEMLIMIT_LIMIT"
+		;;
+	*) ;;
+	esac
+}
+
 # dry-run 只打印「将要做什么」，不真跑（本地排障；此时可以没有容器引擎）
 if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --init -t --pull=always -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
+	log "[dry-run] run --rm --init -t --pull=always --shm-size=$GVT_CHECK_SHM_SIZE -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ') $(go_limits_env_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
@@ -750,6 +806,7 @@ run_module() {
 		set -- $GATE_ENGINE_SET
 		IFS="$_old_ifs"
 		"$@" run --rm --init -t --pull=always \
+			--shm-size="$GVT_CHECK_SHM_SIZE" \
 			-v "$PWD:$PWD" -w "$PWD" \
 			-e WORKSPACE="$PWD" \
 			-e CI=true \
@@ -759,6 +816,7 @@ run_module() {
 			-e NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
 			-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
 			$(entry_env_args "$_id") \
+			$(go_limits_env_args "$_id") \
 			"$_img" \
 			hook -m "$_id"
 	) >"$_log" 2>&1 &

@@ -602,6 +602,73 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的执行段 —— 无法验证强制拉取落在调用链上"
 	fi
+
+	# ⑨.1.5 检查容器必须收敛 Go 编译并发与内存（2026-10-13，ISSUE #156 同类根因）
+	#   现场：构建 cnb-913-1k4qsk6b3「后端规范检查」判红，失败点是 go_build
+	#   （`go build .` 退出码 1）——真正挂掉的是**编译器进程本身**：
+	#   cmd/compile 在做 GC 标记（gcAssistAlloc / scanObjectSmall）时收到 SIGBUS，
+	#   日志里是成百上千个 `[GC assist wait]` 的 goroutine 栈。
+	#   `go build` 的并发度默认取容器可见核数，检查节点是 96 核自托管机 ——
+	#   近百个 cmd/compile 子进程各自带 GC 堆，内存/页缓存跟不上就是这个 SIGBUS。
+	#   ⚠️ build-binaries.sh 里 ISSUE #156 那次收敛治不到这里：规范检查跑的是
+	#      **另一只容器**（gvt 官方检查镜像），它的 `go build .` 一直是按核数拉满的。
+	#   判据三条（防的是「注释写了、变量定义了，但没接到 run 上」的静默退化）：
+	#     · 后端注入 GOMAXPROCS / GOGC / GOMEMLIMIT，且值来自可覆盖变量；
+	#     · 前端**不**注入（与 Go 编译无关，多传只会让生效环境更难读）；
+	#     · `--shm-size` 落在引擎调用上（容器默认 64M，编译期临时映射争用放大风险）。
+	#   做法与 ⑧/⑨ 同源：抽 go_limits_env_args 定义、换假参数实跑，断言输出词序。
+	if _gl_body="$(sed -n '/^go_limits_env_args()/,/^}/p' "$GVT_CHECK")" && [ -n "$_gl_body" ]; then
+		_gl_probe="$(mktemp)"
+		{
+			printf '%s\n' \
+				'GO_BUILD_JOBS=8' \
+				'GOGC_LIMIT=50' \
+				'GOMEMLIMIT_LIMIT=4GiB'
+			printf '%s\n' "$_gl_body"
+			printf '%s\n' 'go_limits_env_args backend' 'printf "%s\\n" ---' 'go_limits_env_args frontend/management'
+		} >"$_gl_probe"
+		_gl_out="$(sh "$_gl_probe" 2>&1 || true)"
+		rm -f "$_gl_probe"
+		_gl_backend="$(printf '%s' "$_gl_out" | sed -n '/---/q;p')"
+		_gl_frontend="$(printf '%s' "$_gl_out" | sed -n '/---/,$p' | sed '1d')"
+		if printf '%s' "$_gl_backend" | grep -q 'GOMAXPROCS=8' &&
+			printf '%s' "$_gl_backend" | grep -q 'GOGC=50' &&
+			printf '%s' "$_gl_backend" | grep -q 'GOMEMLIMIT=4GiB'; then
+			ok "gvt-hook-check.sh 后端检查容器收敛 Go 编译并发与内存（GOMAXPROCS/GOGC/GOMEMLIMIT）"
+		else
+			bad "gvt-hook-check.sh 未给后端检查容器收敛编译并发 —— go build 会按 96 核拉满，复现 SIGBUS（ISSUE #156 同类）"
+		fi
+		if [ -z "$_gl_frontend" ]; then
+			ok "gvt-hook-check.sh 前端检查容器不注入 Go 编译变量（与 Go 编译无关）"
+		else
+			bad "gvt-hook-check.sh 给前端也注入了 Go 编译变量 —— 本次生效的环境更难读（前后端应各自干净）"
+		fi
+		# GO_BUILD_JOBS=0/空 是「回到旧行为」的回退开关，必须真的不注入任何变量
+		_gl_off_probe="$(mktemp)"
+		{
+			printf '%s\n' \
+				'GO_BUILD_JOBS=0' \
+				'GOGC_LIMIT=50' \
+				'GOMEMLIMIT_LIMIT=4GiB'
+			printf '%s\n' "$_gl_body"
+			printf '%s\n' 'go_limits_env_args backend'
+		} >"$_gl_off_probe"
+		_gl_off_out="$(sh "$_gl_off_probe" 2>&1 || true)"
+		rm -f "$_gl_off_probe"
+		if [ -z "$_gl_off_out" ]; then
+			ok "gvt-hook-check.sh 的 GO_BUILD_JOBS=0 回退开关有效（不注入任何编译变量）"
+		else
+			bad "gvt-hook-check.sh 的 GO_BUILD_JOBS=0 回退开关无效 —— 排障时回不到旧行为"
+		fi
+	else
+		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的 go_limits_env_args —— 无法验证编译并发收敛"
+	fi
+	#  --shm-size 必须在引擎实参里（不是变量定义里）：
+	if grep -qF -- '--shm-size="$GVT_CHECK_SHM_SIZE"' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 的检查容器带 --shm-size（默认 64M 会在编译期放大 SIGBUS 风险）"
+	else
+		bad "gvt-hook-check.sh 的检查容器没有 --shm-size —— 编译期临时映射争用仍会触发 SIGBUS"
+	fi
 	# ⑨.2 「各自独立」必须落在**流水线**上（ISSUE #59 三轮）
 	#   用户二轮：「要实际拆分，不要前后端钩子放在一个任务里面」→ 已落成
 	#   「同一 stage 的两个并行 Job」。三轮复看时现场证明那还不够：
