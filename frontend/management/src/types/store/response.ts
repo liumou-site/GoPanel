@@ -271,6 +271,8 @@ export interface StoreChannelImageView {
   template: string;
   /** 模板引用但当前尚无取值的变量名（用户未填写），空表示地址已最终形态 */
   unresolved: string[];
+  /** 本次渲染实际采用的变量取值（服务端**收到**的参数，用于核对参数有没有传上去） */
+  values: { key: string; value: string }[];
 }
 
 export type {

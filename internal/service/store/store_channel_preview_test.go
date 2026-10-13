@@ -178,3 +178,75 @@ default = true
 		t.Fatalf("不应残留占位: %v", view.Unresolved)
 	}
 }
+
+// TestPreviewStoreChannelImageValues 预览响应回显「服务端实际收到的」渲染参数，
+// 让「参数到底有没有传上来」可自证：前端选了 CNB 却仍渲染默认源时，
+// 对比 values 与界面所选即可判定是前端取值链路断了（见 ISSUE #127）。
+func TestPreviewStoreChannelImageValues(t *testing.T) {
+	const specTOML = `
+schema = "gopanel.store/v1"
+ident  = "dbx"
+name   = "DBX"
+
+[[options]]
+name    = "DBX_IMAGE"
+label   = "镜像源"
+type    = "select"
+default = "t8y2/dbx"
+
+[[options]]
+name    = "DBX_VERSION"
+label   = "镜像版本"
+type    = "select"
+default = "0.6.33"
+
+[[options]]
+name  = "DBX_PASSWORD"
+label = "Web 登录密码"
+type  = "password"
+
+[[channels]]
+name    = "stable"
+image   = "${DBX_IMAGE}:${DBX_VERSION}"
+default = true
+`
+
+	app := &storedata.App{Ident: `dbx`, Version: `0.6.33`, Spec: specTOML}
+	svc := &StoreService{}
+
+	// 收到 CNB 取值：回显里必须是 CNB，且不带出模板未引用的密码参数
+	view, err := svc.PreviewStoreChannelImage(app, `stable`, map[string]string{
+		`DBX_IMAGE`:    `docker.cnb.cool/dbxio.com/dbx`,
+		`DBX_VERSION`:  `0.6.33`,
+		`DBX_PASSWORD`: `should-not-leak`,
+	})
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	got := map[string]string{}
+	for _, item := range view.Values {
+		got[item.Key] = item.Value
+	}
+	if got[`DBX_IMAGE`] != `docker.cnb.cool/dbxio.com/dbx` {
+		t.Fatalf("回显取值应反映服务端实收参数，实际 %+v", view.Values)
+	}
+	if _, leaked := got[`DBX_PASSWORD`]; leaked {
+		t.Fatalf("模板未引用的参数不应回显（敏感参数泄露）: %+v", view.Values)
+	}
+	if len(view.Values) != 2 {
+		t.Fatalf("应只回显参与拼地址的 2 个参数，实际 %+v", view.Values)
+	}
+
+	// 前端取值链路断掉（未传值）：回显为声明默认值，一眼可辨
+	fallback, err := svc.PreviewStoreChannelImage(app, `stable`, nil)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	fb := map[string]string{}
+	for _, item := range fallback.Values {
+		fb[item.Key] = item.Value
+	}
+	if fb[`DBX_IMAGE`] != `t8y2/dbx` {
+		t.Fatalf("未传值时回显应为默认源，实际 %+v", fallback.Values)
+	}
+}

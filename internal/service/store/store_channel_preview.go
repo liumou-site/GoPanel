@@ -9,6 +9,7 @@
 package service
 
 import (
+	"sort"
 	"strings"
 
 	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
@@ -24,6 +25,10 @@ type StoreChannelImageView struct {
 	// Unresolved 镜像模板引用但当前尚无取值的变量名（用户尚未填写），空表示地址已是最终形态。
 	// 渲染器把未知变量替换为空串，故只能从模板侧的引用名反查，不能从渲染结果里扫 ${}。
 	Unresolved []string `json:"unresolved"`
+	// Values 本次渲染实际采用的变量取值（服务端**收到**的参数，非前端打算提交的）。
+	// 用途是让「参数到底有没有传上来」可自证：前端选了「国内加速」却仍渲染出默认源时，
+	// 对比此处与界面所选即可判定是取值链路断了，而不用靠猜（见 ISSUE #127）。
+	Values []StoreVariable `json:"values"`
 }
 
 // PreviewStoreChannelImage 渲染指定渠道的完整镜像地址（第 1 步实时展示用）。
@@ -43,6 +48,7 @@ func (s *StoreService) PreviewStoreChannelImage(app *storedata.App, channel stri
 		Image:       image,
 		Template:    ch.Image,
 		Unresolved:  storeUnresolvedVars(ch.Image, vars),
+		Values:      storeRelevantVars(ch.Image, vars),
 	}, nil
 }
 
@@ -92,6 +98,35 @@ func storeVarRefs(text string) []string {
 			out = append(out, name)
 		}
 		i = start + 1
+	}
+	return out
+}
+
+// storeRelevantVars 取出镜像模板真正引用到的变量取值（去重、按名升序）。
+// 只回显参与拼地址的键：整张变量表含密码等敏感参数，不该出现在预览响应里。
+func storeRelevantVars(template string, vars map[string]string) []StoreVariable {
+	names := make([]string, 0)
+	seen := map[string]bool{}
+	pending := storeVarRefs(template)
+	for len(pending) > 0 {
+		name := pending[0]
+		pending = pending[1:]
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		value, ok := vars[name]
+		if !ok || strings.TrimSpace(value) == `` {
+			continue
+		}
+		names = append(names, name)
+		// 值里可能再引用别的变量（嵌套），一并向内展开
+		pending = append(pending, storeVarRefs(value)...)
+	}
+	sort.Strings(names)
+	out := make([]StoreVariable, 0, len(names))
+	for _, name := range names {
+		out = append(out, StoreVariable{Key: name, Value: vars[name]})
 	}
 	return out
 }

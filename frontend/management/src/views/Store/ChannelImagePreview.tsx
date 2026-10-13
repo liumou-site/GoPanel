@@ -6,7 +6,7 @@
  * 渲染失败静默降级（不阻断安装向导）：失败时展示提示，仍可从第 2 步查看最终地址。
  */
 import { useEffect, useState } from "react";
-import { Alert, Typography } from "antd";
+import { Alert, Tag, Typography } from "antd";
 import type { FormInstance } from "antd";
 import { Form } from "antd";
 import type { StoreChannelImageView } from "@/types/store/response";
@@ -83,9 +83,27 @@ export default function ChannelImagePreview({
         </span>
       }
       description={
-        result.unresolved.length > 0
-          ? `地址尚未完整：参数 ${result.unresolved.join("、")} 未填写，填写后自动补全。`
-          : "该地址已按所选「版本类型」与当前参数渲染完成，安装时写入 .env 的 CHANNEL_IMAGE。"
+        <span>
+          {result.unresolved.length > 0
+            ? `地址尚未完整：参数 ${result.unresolved.join("、")} 未填写，填写后自动补全。`
+            : "该地址已按所选「版本类型」与当前参数渲染完成，安装时写入 .env 的 CHANNEL_IMAGE。"}
+          {result.values?.length > 0 ? (
+            <div style={{ marginTop: 6 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                服务端实际收到的参数（据此核对上方选择是否已生效）：
+              </Typography.Text>
+              <div style={{ marginTop: 4 }}>
+                {result.values.map((item) => (
+                  <Tag key={item.key} style={{ marginBottom: 4 }}>
+                    <Typography.Text style={{ fontSize: 12 }}>
+                      {item.key}={item.value}
+                    </Typography.Text>
+                  </Tag>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </span>
       }
     />
   );
