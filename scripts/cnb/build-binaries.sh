@@ -87,6 +87,13 @@
 #  ── 其余可选变量 ────────────────────────────────────────────
 #    BINARY_PACK=0        只出裸二进制、不做压缩打包（仅排障用，缺省打包）
 #    BINARY_KEEP_RAW=1    打包后保留裸二进制（缺省删除，只留 .tar.gz）
+#    GO_CACHE_ROOT        缓存根目录（缺省自动选：优先节点共享目录，
+#                         退回工作区 .build-cache。见「缓存落点」段，
+#                         工作区带构建号、跨构建不持久，ISSUE #156）
+#    GO_BUILD_JOBS        Go 编译并发（GOMAXPROCS，缺省 8；0/空=不限制，
+#                         即回到「按节点核数拉满」的旧行为，ISSUE #156）
+#    GOGC_LIMIT           go 的 GOGC 上限（缺省 50；越大峰值内存越高）
+#    GOMEMLIMIT_LIMIT     go 的 GOMEMLIMIT（缺省 4GiB）
 # ============================================================
 set -eu
 
@@ -221,9 +228,29 @@ CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 # 构建缓存目录：放工作区内（自托管 runner 跨构建持久）。
 # 此前放 /tmp：节点重启 / 临时目录清理后 GOMODCACHE 丢失，每次构建全量
 # 重新拉取依赖（即使走 goproxy 镜像也要数分钟）。
-GO_TMP_DIR="${GO_TMP_DIR:-$ROOT_DIR/.build-cache/gotmp}"
-GO_CACHE_DIR="${GO_CACHE_DIR:-$ROOT_DIR/.build-cache/gocache}"
-GO_PATH_DIR="${GO_PATH_DIR:-$ROOT_DIR/.build-cache/gopath}"
+#  ── 缓存落点（2026-10-13 ISSUE #156）──────────────────────────
+#  ⚠️ 工作区路径里带构建号（实测 /data/orange-ci/runner/<id>/<SN>-001~f37/workspace），
+#     **每次构建都是新目录** ⇒ 放在 $ROOT_DIR/.build-cache 下的缓存在下一次
+#     构建里根本不存在，「跨构建持久」的假设不成立。现场证据：同一份依赖在
+#     「后端依赖安装」阶段刚下完 1m14s，紧接着的「后端编译」阶段又
+#     `go: downloading …` 了 **253 个模块**（时间戳 00:02:40 起）。
+#     这不是致命错误，但让「依赖安装」这一步白做、编译阶段平白多花时间。
+#  修法：把缓存锚到**构建号之外**的稳定目录——优先用平台注入的 CNB_GROUP /
+#  自托管节点上的固定共享路径，找不到再退回工作区（行为与旧版一致，不会更差）。
+#  可用 GO_CACHE_ROOT 显式覆盖。
+if [ -z "${GO_CACHE_ROOT:-}" ]; then
+	if [ -n "${CNB_RUNNER_SHARED:-}" ] && [ -d "$CNB_RUNNER_SHARED" ] && [ -w "$CNB_RUNNER_SHARED" ]; then
+		GO_CACHE_ROOT="$CNB_RUNNER_SHARED/gopanel-build-cache"
+	elif [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
+		GO_CACHE_ROOT="/data/orange-ci/cache/gopanel-build-cache"
+	else
+		GO_CACHE_ROOT="$ROOT_DIR/.build-cache"
+	fi
+fi
+mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || GO_CACHE_ROOT="$ROOT_DIR/.build-cache"
+GO_TMP_DIR="${GO_TMP_DIR:-$GO_CACHE_ROOT/gotmp}"
+GO_CACHE_DIR="${GO_CACHE_DIR:-$GO_CACHE_ROOT/gocache}"
+GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/gopath}"
 # 模块缓存（ISSUE #3：host 与 docker 两种模式**必须同一个位置**）。
 #   · 历史：docker_env 只透传 GOPATH，而 mirror-env.sh 在宿主机 shell 里把
 #     GOMODCACHE 设成 \$HOME/go/pkg/mod。容器模式下两边恰好都落到
@@ -237,17 +264,49 @@ GO_PATH_DIR="${GO_PATH_DIR:-$ROOT_DIR/.build-cache/gopath}"
 #  ⚠️ 容器里必须**显式 -e GOMODCACHE**：容器 POSIX 下 \$HOME 是 /tmp，
 #     不传就等于把缓存放回容器内临时层，构建完即丢。
 GOMODCACHE_DIR="${GOMODCACHE_DIR:-$GO_PATH_DIR/pkg/mod}"
-if [ -z "${GOMODCACHE:-}" ] || [ "$MODE" = "docker" ]; then
-	export GOMODCACHE="$GOMODCACHE_DIR"
-fi
+# ⚠️ 无条件覆盖：mirror-env.sh 已在宿主机 shell 里把 GOMODCACHE 设成
+#    $HOME/go/pkg/mod（见其「Go」段），若不覆盖，host 模式就会绕过上面
+#    这个统一目录 —— 于是「依赖安装」阶段的下载落到 A 处、编译阶段读 B 处，
+#    又是一次全量重下（ISSUE #156 的 253 个模块）。
+export GOMODCACHE="$GOMODCACHE_DIR"
 
 # 统一的容器入口：docker_env <image> <workdir-in-container> <cmd...>
 # 通过 sh -c 组合（容器内 alpine sh），环境变量在此注入（国内源）。
+#
+#  ── Go 编译并发与内存（2026-10-13 ISSUE #156 根因修复）────────────
+#  `go build` 的编译并发度 = GOMAXPROCS（默认取容器可见的 CPU 数）。本仓库
+#  跑在 96 核自托管节点上，容器默认能看到全部 96 核 → go 同时拉起近百个
+#  编译子进程，每个都是 cmd/compile + 自己的 GC 堆。实测因此触发
+#  `SIGBUS: bus error`（PC 落在 runtime.scanObjectSmall，GC 扫描时踩到
+#  映射失效/瞬时缺页的页），编译器进程当场挂掉，整条二进制线判红：
+#    构建 cnb-q7j-1k4qs6su9-001「后端编译」：
+#    # github.com/caddyserver/caddy/v2/modules/caddytls
+#    SIGBUS: bus error  PC=0x493d4 m=17 sigcode=4 addr=0x0
+#  这不是代码 bug，是**构建机资源被超配**：并发度按节点核数拉满，而
+#  内存/页缓存没跟上。收敛并发即可（编译总时长基本不变，因为瓶颈在
+#  单个大包 caddytls 的编译，而不是包数量）。
+#  可用 GO_BUILD_JOBS 覆盖；设为 0/空 表示不限制（回到旧行为）。
+GO_BUILD_JOBS="${GO_BUILD_JOBS:-8}"
+# host 模式传给 go 的取值：0/空表示「交给 go 自己决定」（即回到旧行为）
+if [ -n "$GO_BUILD_JOBS" ] && [ "$GO_BUILD_JOBS" != "0" ]; then
+	GO_BUILD_JOBS_EFFECTIVE="$GO_BUILD_JOBS"
+else
+	GO_BUILD_JOBS_EFFECTIVE="$(go env GOMAXPROCS 2>/dev/null || nproc 2>/dev/null || echo 4)"
+fi
+
 docker_env() {
 	docker_env_image="$1"
 	docker_env_wd="$2"
 	shift 2
+	# 并发收敛只在编译/链接链路生效；GOGC/GOMEMLIMIT 让编译器 GC 更积极，
+	# 降低峰值内存（配合并发收敛一起把超配掐掉）。
+	_docker_go_limits=""
+	if [ -n "$GO_BUILD_JOBS" ] && [ "$GO_BUILD_JOBS" != "0" ]; then
+		_docker_go_limits="-e GOMAXPROCS=$GO_BUILD_JOBS -e GOGC=${GOGC_LIMIT:-50} -e GOMEMLIMIT=${GOMEMLIMIT_LIMIT:-4GiB}"
+	fi
+	# shellcheck disable=SC2086
 	"$DOCKER_BIN" run --rm \
+		--shm-size=1g \
 		-u "$CONTAINER_UID:$CONTAINER_GID" \
 		-e HOME=/tmp \
 		-e GOCACHE="$GO_CACHE_DIR" \
@@ -259,6 +318,7 @@ docker_env() {
 		-e GOTOOLCHAIN=local \
 		-e GOTELEMETRY=off \
 		-e GOFLAGS="${GOFLAGS:-}" \
+		$_docker_go_limits \
 		-e NPM_CONFIG_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
 		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-v "$ROOT_DIR:/src" \
@@ -474,7 +534,11 @@ build_one() { # build_one <goarch> <goarm> <suffix>
 	# ⚠️ `-ldflags` 必须**整体作为一个参数**传给 go（go 的 flag 解析只吃下一个
 	#    参数；拆成多个会被当成未知 flag）。故用引号把 $LDFLAGS 包成一个词。
 	if [ "$MODE" = "host" ]; then
+		# 并发与内存同样收敛（见 docker_env 上方 ISSUE #156 的根因说明）：
+		# 宿主机直跑时 go 直接吃满节点核数，症状与容器模式一模一样。
 		CGO_ENABLED=0 GOOS=linux GOARCH="$_goarch" GOARM="$_goarm" \
+			GOMAXPROCS="$GO_BUILD_JOBS_EFFECTIVE" GOGC="${GOGC_LIMIT:-50}" \
+			GOMEMLIMIT="${GOMEMLIMIT_LIMIT:-4GiB}" \
 			go build -tags "$GO_BUILD_TAGS" -trimpath -ldflags "$LDFLAGS" -o "$_out" .
 	else
 		# 容器内交叉编译：CGO_ENABLED=0 下无需任何目标架构工具链 / QEMU，
