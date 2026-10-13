@@ -17,7 +17,7 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.2.0"
+gvt_version = "1.5.1"
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -181,40 +181,6 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
 # 示例 / Example:
 #   enabled = true
-#
-# ⚠️ 暂关（存量未清）/ Temporarily OFF: pre-existing nil-safety debt not yet cleared
-#
-#   这一项被「顺手打开」过三次，每次都不是本意，所以把来历写清楚：
-#
-#   1. 05a90537（2026-10-05）本意是关掉它 —— 提交信息写着「暂关 go_nilaway
-#      检查」、并把它从 check_order 里摘了出去，但 `enabled` 落笔成
-#      `enabled =true`（少一个空格，取值仍是 true）——「暂关」实际没关成。
-#   2. c2222a5d（2026-10-07）把空格补正为 `enabled = true`、又把它放回
-#      check_order。该提交的信息里没有任何一句提到 nilaway ——
-#      它是在「全仓静态检查修复」的顺手清理里被**静默**翻开的。
-#   3. 6ce70303（2026-10-08）`gvt update` 重建了本文件，注释被换成 gvt 的
-#      上游模板（「工具未安装时判为失败（不跳过）」），把第 1 步那段
-#      「暂关」的说明一起洗掉了，只剩一个孤零零的 `enabled = true`。
-#
-#   代价：nilaway 按全量跑，一次报出 60+ 处潜在空指针流（err 未判先解引用、
-#   map 取值未 ok、接口断言、测试里的 t.Fatal 之后），散布在 34+ 个文件里 ——
-#   与开 PR 的人无关的存量。a85547f4 的处置是对的：「存量 nil 风险另行治理」。
-#   但那次的改动**从未进 master**（只落在 auto/pr-gvt-block-75 分支上，
-#   而该 PR 合并的是 7481d8a6，不含 a85547f4）——所以「暂关」始终没有落地，
-#   这就是 PR #79 的后端线又因为 nilaway 判红的原因。
-#
-#   因此这里真正置为 false，与 05a90537 / a85547f4 的本意一致；
-#   存量按包逐个补守卫后改回 true，PR 线与 push 线同步恢复拦截。
-#   4. 2026-10-09（PR #89）本段又重写了一次：原来说「存量 60+ 处、
-#      与开 PR 的人无关」，这句话本身没错，但**判断离了现场** ——
-#      PR #79 那次判红的实际原因不是存量数量，而是检查镜像里根本没装
-#      nilaway（`go install go.uber.org/nilaway/cmd/nilaway@latest` 走
-#      go1.27 模块路径，镜像里装不上），工具缺失按「失败」处理就成了
-#      「nilaway 判红」。所以「打开它」的前提是**镜像先带上工具**，
-#      与存量清不清是两件事，别把它们混成一句话。
-#   ⚠️ 改回 true 之前请先确认两件事：①检查镜像里真的能跑 nilaway；
-#      ②nilaway 全量是干净的。否则等于把存量再次挂到每个 PR 头上
-#      （scripts/cnb/check-dev-multistage.sh 对「显式开关 + 写明来历」有断言）。
 # 是否启用 / Enabled
 enabled = false
 
@@ -228,6 +194,31 @@ enabled = false
 #   args = ["test", "./...", "-count=1"]
 # 是否启用 / Enabled
 enabled = true
+
+[go_unparam]
+# 未使用参数检查 / Go unparam
+# 未使用参数检查：运行 unparam 检测未被使用的函数参数；工具未安装时判为失败（不跳过）。
+# 安装：go install mvdan.cc/unparam@latest
+# Go unparam: detect unused function parameters (skipped automatically if tool not installed).
+# 示例 / Example:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = false
+
+[go_swagger]
+# Swagger 文档生成 / Swagger doc generation
+# Swagger 文档生成：运行 swag init 生成 Swagger 文档（docs/swagger/docs.go），生成后方可通过 go build 编译。
+# Swagger generation: run swag init to generate Swagger docs (docs/swagger/docs.go); required before go build.
+# 前置条件：go.mod 包含 github.com/swaggo/swag，且已安装 swag 二进制（go install github.com/swaggo/swag/cmd/swag@latest）。
+# Prerequisites: github.com/swaggo/swag in go.mod, swag binary installed.
+# 检查顺序建议放在 go_vet / go_build 之前。
+# Recommended check order: before go_vet / go_build.
+# 示例 / Example:
+#   enabled = true
+#   command = "swag"
+#   args = ["init", "-g", "cmd/server/main.go", "-o", "docs/swagger"]
+# 是否启用 / Enabled
+enabled = false
 
 [go_mod_tidy]
 # go mod tidy 一致性检查 / go mod tidy consistency
@@ -322,30 +313,6 @@ enabled = true
 # 安装：go install golang.org/x/vuln/cmd/govulncheck@latest
 # 扫描较慢，建议放 CI 或低频执行；默认关闭，按需开启 / Slow; recommended for CI; disabled by default:
 #   enabled = true
-#
-# ✅ 本项**已开回**（2026-10-09，ISSUE #100）。启用落点就是下面的 true。
-#    This check is ENABLED again (2026-10-09, ISSUE #100) — the landing spot is `true` below.
-#    · 为什么写在这里：这份配置是「检查项口径」的**唯一事实源**。曾经试过让 CI
-#      在运行期复制一份副本、把副本里的 true 改成 false 再挂回容器 —— 那条路走了
-#      五轮（PR #96/#97/#98/#99）：副本深度、cp 源、路径推导，每轮修一处、
-#      每轮换个检查项再红（readdirent .gvt / go_mod_tidy / line_count），
-#      而报错永远不提「配置」。**2026-10-09 第六轮删掉了副本机制**：
-#      容器只挂仓库本身，读的就是这份文件。所以「开关哪项」只写在这里，
-#      不再有第二处开关 —— 读到这里的人看到的就是 gvt 实际的取值。
-#    · 曾经为什么关（ISSUE #205）：govulncheck 报的是 **Go 标准库**漏洞
-#      （Fixed in 1.27.2），而当时的检查镜像（1.2.4）内置 go1.27.1 且
-#      GOTOOLCHAIN=local —— 本仓库改代码一条都解不掉，13 条全算可达，
-#      却每天记在每个 PR 头上。
-#    · 为什么现在能开：本轮升到 **1.3.0** 的检查镜像内置 **go1.27.2**
-#      （实测读镜像 config 的 GOLANG_VERSION），修复版本就在镜像里。
-#      按当时的「四步开回来」逐条做完：镜像内置 go1.27.2 ✓ / 升两个
-#      GVT_CHECK_*_IMAGE tag ✓ / GVT_SKIP_CHECKS 置空并同步 GVT_CHECK_MIN_GO /
-#      GO_TOOLCHAIN_PATCH 到 1.27.2 ✓ / 本行改回 true ✓。
-#      （当时 go.mod 的 go 指令也跟着挪到了 1.27.2；2026-10-10 ISSUE #102
-#        起它改由「依赖要求的最高版本」决定，现为 go 1.26.3，不再与镜像对齐。）
-#    · 再关回去时（两处一起改，别只改一处）：把本行改成 false，**并**把
-#      `.cnb/env.yml` 的 GVT_SKIP_CHECKS 写成这一项的名字 ——
-#      scripts/cnb/check-dev-multistage.sh 的 C.2.1.3 逐字比对两处。
 # 是否启用 / Enabled
 enabled = true
 
@@ -378,3 +345,21 @@ enabled = false
 # 该检查项失败时是否阻断提交（false = 只提示、不拦提交；默认 true）
 # Whether a failure of this check blocks the commit (false = advisory only; default true)
 blocking = false
+
+[go_leak]
+# goroutine 泄露检查 / Goroutine leak check
+# goroutine 泄露检查：源码里有 `go` 语句时，要求测试里接入 goleak
+# （TestMain 中 goleak.VerifyTestMain(m)，或单个测试里 defer goleak.VerifyNone(t)()），
+# 让「起了没退的协程」变成一次失败的测试，而不是上线后靠 pprof 慢慢看。
+# 只断言检测能力在不在，不替项目启动进程 —— 因此它不会误报，也不会替你抓快照。
+# 引入依赖：go get go.uber.org/goleak
+# Goroutine leak check: when the source starts goroutines, the tests must wire up goleak
+# (goleak.VerifyTestMain in TestMain, or defer goleak.VerifyNone(t) per test), turning a
+# leaked goroutine into a failing test instead of a pprof snapshot read after the fact.
+# It only asserts the detection is wired in; it does not start your process or take snapshots.
+# 默认关闭：打开它意味着给这个模块补一个测试入口，那是项目自己的决定。
+# Disabled by default: enabling it means adding a test entry point, which is your call.
+# 示例 / Example:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = false

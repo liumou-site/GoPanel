@@ -21,7 +21,7 @@ framework = "react"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.2.0"
+gvt_version = "1.5.1"
 
 # 包管理器（如 npm/pnpm/yarn）
 # Package manager (e.g. npm/pnpm/yarn)
@@ -104,6 +104,17 @@ args = ["--no-install", "oxlint", "--max-warnings", "0"]
 # Auto-fix on check failure, then block the commit (prompt to re-stage and re-commit)
 auto_fix = true
 
+[vue-types]
+# Vue 类型检查 / Vue type check (vue-tsc)
+# Vue 类型检查：使用 vue-tsc 校验 .vue 文件中的 TypeScript 类型，失败阻断提交。
+# Vue type check: validate TypeScript types in .vue files with vue-tsc; blocks on failure.
+# 示例 / Example:
+#   enabled = true
+#   command = "npx"
+#   args = ["vue-tsc", "--noEmit"]
+# 是否启用 / Enabled
+enabled = false
+
 [ts-types]
 # TS 类型检查 / TS type check (tsc)
 # TS 类型检查：使用 tsc 校验 TypeScript 类型，失败阻断提交。
@@ -120,6 +131,35 @@ command = "npx"
 # 命令参数
 # Command arguments
 args = ["--no-install", "tsc", "--noEmit"]
+
+[inline_styles_template]
+# 模板内联样式检查 / Inline style template check
+# 模板内联样式检查：检测 Vue 模板中的 style="..." 内联属性，建议改用 class。
+# Inline style template check: detect style="..." attributes in Vue templates; prefer class.
+# 示例 / Example:
+#   enabled = true
+# 是否启用 / Enabled
+enabled = false
+
+[inline_styles_block]
+# <style> 块内联样式检查 / Inline style block check
+# <style> 块内联样式检查：检测 Vue 组件 <style> 块中是否包含真实样式规则（行内样式）。允许使用 <style src="..."> 引用外部文件，或在 <style> 块内通过多个 @import 导入多个样式文件；块内混有真实规则仍会报错。
+# Inline <style> block check: detect real CSS rules (inline styles) inside <style> blocks in Vue components. <style src="..."> references and <style> blocks containing only @import statements (importing multiple files) are allowed; mixing @import with real rules is still rejected.
+# 示例 / Example:
+#   enabled = true
+#   styles_dir = "frontend/portal/src/styles"
+# 是否启用 / Enabled
+enabled = false
+
+[relative_imports]
+# 相对导入检查 / Relative imports check
+# 相对导入检查：检测前端源码中是否使用了相对路径导入（如 ../），建议改用绝对路径或别名。
+# Relative imports check: detect relative imports (e.g. ../) in frontend source; prefer aliases.
+# 示例 / Example:
+#   enabled = true
+#   include_extensions = ["ts", "vue", "js", "tsx"]
+# 是否启用 / Enabled
+enabled = false
 
 [error_handling]
 # 错误处理检查 / Error handling check
