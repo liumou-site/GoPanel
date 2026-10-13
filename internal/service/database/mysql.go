@@ -148,7 +148,14 @@ func dbScope(database string) string {
 }
 
 // CreateDatabase 创建数据库（字符集 + 排序规则；标识符经转义防注入）。
+// 排序规则取值由 LoadFormatCollation 从服务端读回，非法字符集 / 排序规则在此拦截。
 func (e *mysqlExec) CreateDatabase(name, format, collation string) error {
+	if !validCharset(format) {
+		return errors.New(`非法的字符集`)
+	}
+	if collation != `` && !validCollation(collation) {
+		return errors.New(`非法的排序规则`)
+	}
 	sqlText := fmt.Sprintf("CREATE DATABASE %s DEFAULT CHARACTER SET %s", mysqlIdent(name), format)
 	if collation != `` {
 		sqlText += fmt.Sprintf(" COLLATE %s", collation)
