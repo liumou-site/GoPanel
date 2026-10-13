@@ -74,7 +74,7 @@ vim config/config.toml
 
 ## 后台常驻
 
-二进制内置 systemd 服务管理（基于 glsm v2）：`-install` 注册 `gopanel.service`
+二进制内置 systemd 服务管理（基于 glsm）：`-install` 注册 `gopanel.service`
 并启动（开机自启），`-uninstall` 卸载，`-service status|start|stop|restart` 日常管理；
 需要 root 权限（非 root 会明确报错）。
 

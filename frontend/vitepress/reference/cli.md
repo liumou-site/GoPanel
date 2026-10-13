@@ -10,7 +10,7 @@
 | `-sr` / `-reset-entry[=URL]` | 重置安全入口随机路径并打印新入口 URL（旧地址立即失效） | `GOPANEL_ENTRY_RESET=1` |
 | `-rp` / `-reset-password[=<值>]` | 重置后台登录密码（见下） | `GOPANEL_RESET_PASSWORD` |
 | `-upgrade[=check\|cancel]` | 检查更新并下载升级包（缺省动作），重启后自动替换生效（见下） | `GOPANEL_UPGRADE` |
-| `-install` | 注册 systemd 服务 `gopanel.service` 并启动（开机自启），基于 glsm v2；仅 Linux root + systemd | — |
+| `-install` | 注册 systemd 服务 `gopanel.service` 并启动（开机自启），基于 glsm；仅 Linux root + systemd | — |
 | `-uninstall` | 卸载 systemd 服务（停止 + 禁用 + 删除 unit，不删程序与数据） | — |
 | `-service <action>` | 服务操作：`status` / `start` / `stop` / `restart`（`-service` 取下一个参数） | — |
 | `-h` / `--help` | 显示帮助 | — |
@@ -85,7 +85,7 @@ gopanel -service restart      # 升级包就绪后重启即生效
 
 ## 系统服务管理（-install / -uninstall / -service）
 
-基于 [glsm v2](https://gitee.com/liumou_site/glsm) 实现 systemd 服务注册：
+基于 [glsm](https://cnb.cool/liuyi178/library/glsm) 实现 systemd 服务注册：
 
 ```bash
 sudo ./GoPanel -install              # 注册 gopanel.service（写 unit + daemon-reload + enable + start）

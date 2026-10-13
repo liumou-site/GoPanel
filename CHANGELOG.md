@@ -1,5 +1,32 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-13（依赖：glsm 迁移到 cnb.cool/liuyi178/library/glsm）
+
+1. 需求：ISSUE #141。glsm 从 `gitee.com/liumou_site/glsm/v2` 改为
+   `cnb.cool/liuyi178/library/glsm`，同步更新全部引用。
+
+2. **版本只能取 v1.0.0** —— 这是本次唯一的坑，也是上次（PR #132）回退的原因：
+   - `cnb.cool/liuyi178/library/glsm` 名下各 tag 的 `go.mod` 模块名并不自洽：
+     v1.0.0 = `cnb.cool/liuyi178/library/glsm`（正确），
+     v1.0.1 = `gitee.com/liumou_site/go-service`，
+     v1.0.5 / v1.1.0 / v1.2.0 = `gitee.com/liumou_site/glsm`。
+   - 取 v1.0.1 及以上都会被 Go 拒绝：`module declares its path as ... but was required as`。
+     上次迁移用 v1.0.1 正是踩在这里，只能回退 gitee v2。
+   - v1.0.0 的 `Service` 方法集与旧 gitee v2 逐一对齐（`NewService` 签名一致），
+     源码只需换 import 路径，无需改调用。
+
+3. 改动范围：`go.mod` / `go.sum` 换依赖，三处 import
+   （`internal/app/service.go`、`internal/app/uninstall.go`、
+   `internal/service/sshguard/sshguard.go`）换路径，注释与文档 / 安装脚本里的
+   `glsm v2` 表述同步去掉版本号。
+
+4. 说明：`go.mod` 里仍留着 `gitee.com/liumou_site/glsm/v2 v2.0.2 // indirect`，
+   这是上游 `cnb.cool/liuyi178/ssh-guardian/model` 自己引的（`go mod why` 可证），
+   本仓库源码已不再直接引用，属正常间接依赖，不手动删除。
+
+5. 验证：`go build ./...`、`go vet`、`go mod verify` 通过；
+   `internal/app` 与 `internal/service/sshguard` 单测通过。
+
 ### 2026-10-13（Docker：配置页显示「配置值 / 实际生效值」，并补齐更多可配置项）
 
 1. 需求：ISSUE #126。配置页只有开关与「已生效 / 未生效」标签，看不到

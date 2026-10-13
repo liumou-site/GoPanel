@@ -58,7 +58,7 @@
 #      执行主程序（含 gopanel -se 等排障命令）都能读到同一个库；
 #      /etc 不可写时配置回退到安装目录 config/（主程序按「/etc 优先」解析）；
 #      data/ 存放 sqlite、证书、上传等运行期数据；
-#    - systemd 服务注册 / 卸载 / 启停由**主程序内置 glsm v2** 完成：
+#    - systemd 服务注册 / 卸载 / 启停由**主程序内置 glsm** 完成：
 #      ./GoPanel -install 注册 gopanel.service 并启动（开机自启），
 #      -uninstall 卸载，-service status|start|stop|restart 日常管理；
 #      脚本只负责下载、校验、解压、生成配置，再调用主程序对应参数；
@@ -138,7 +138,7 @@ usage() {
 }
 
 # ---------- 1. 解析参数 ----------
-# 服务相关参数由脚本转发给主程序（主程序内置 glsm v2 完成服务管理）；
+# 服务相关参数由脚本转发给主程序（主程序内置 glsm 完成服务管理）；
 # 其余参数原样透传给主程序（-c=... / -se 等）
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -520,7 +520,7 @@ fi
 
 # ---------- 6. 注册 systemd 服务（-install，由主程序内置 glsm 完成） ----------
 # 服务注册 / 启动 / 卸载 / 启停全部由主程序 -install / -uninstall / -service
-# 承担（基于 gitee.com/liumou_site/glsm/v2，unit 名 gopanel.service，
+# 承担（基于 cnb.cool/liuyi178/library/glsm，unit 名 gopanel.service，
 # WorkingDirectory=安装目录）；root 与 systemd 环境校验由主程序完成，
 # 非 Linux root 时主程序会明确报错，脚本只负责把安装好的二进制调起来。
 if [ "$DO_INSTALL" = "1" ]; then
