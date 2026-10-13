@@ -72,6 +72,8 @@ type Config struct {
 	FileManager FileManager `mapstructure:"filemanager"`
 	// PathGuard 服务端受控目录白名单追加项（[pathguard] 段；仅能经 shell 修改）
 	PathGuard PathGuard `mapstructure:"pathguard"`
+	// Task 后台任务中心配置（[task] 段）
+	Task TaskConfig `mapstructure:"task"`
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
@@ -136,6 +138,17 @@ type PathGuard struct {
 type Sys struct {
 	// Env 运行环境标识（如 dev / production），影响日志与调试行为
 	Env string `mapstructure:"env"`
+}
+
+// TaskConfig 后台任务中心配置（config.toml [task] 段）。
+//
+// 任务日志已从数据库行内文本改为独立文件（data/task-log/<id>_<类型>.task，
+// 见 internal/service/tasklog）：前端直接读文件实时渲染进度，拉取超大镜像
+// 时不必等任务结束；这里只控制目录内保留多少份 —— 超出按修改时间删最旧。
+type TaskConfig struct {
+	// MaxLogFiles 任务日志文件保留份数，默认 200（<=0 视为默认值）。
+	// 环境变量 GOPANEL_TASK_MAX_LOG_FILES 优先。
+	MaxLogFiles int `mapstructure:"max_log_files"`
 }
 
 // Log 日志配置（config.toml [log] 段）。

@@ -28,6 +28,20 @@ export function getTaskDetail(id: string) {
   });
 }
 
+/**
+ * 任务日志（只回日志文本，供运行中高频轮询）。
+ *
+ * 与 getTaskDetail 分开：详情接口要读任务状态与摘要，本接口只读任务日志文件
+ * （<任务ID>_<类型>.task）—— 拉取超大镜像 / 解包大归档时，
+ * 直接读文件实时渲染进度即可，不必等任务结束。
+ */
+export function getTaskLogs(id: string) {
+  return request<{ logs: string }>({
+    url: `/tasks/${id}/logs`,
+    method: "GET",
+  });
+}
+
 /** 取消运行中的任务（温和取消：当前步骤执行完才停） */
 export function cancelTask(id: string) {
   return request<void>({

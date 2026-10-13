@@ -57,6 +57,8 @@ const (
 	TypeDocker = `docker`
 	// TypeService 系统服务（宿主机服务在线安装等）
 	TypeService = `service`
+	// TypeData 面板数据（全量备份导出 / 导入等）
+	TypeData = `data`
 )
 
 // 任务操作（operate）
@@ -83,6 +85,10 @@ const (
 	OperateImageClean = `image_clean`
 	// OperateInfraClean 容器 / 网络 / 卷清理（批量删除并汇总释放空间）
 	OperateInfraClean = `infra_clean`
+	// OperateImport 导入（全量数据 / 镜像归档恢复）
+	OperateImport = `import`
+	// OperateExport 导出（全量数据 / 容器配置打包）
+	OperateExport = `export`
 )
 
 // InstallTaskRunning 安装任务进行中的状态值（安装记录 status 字段）：

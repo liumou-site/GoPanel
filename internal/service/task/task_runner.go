@@ -1,28 +1,28 @@
-// task_runner.go 任务执行器：步骤推进、进度折算、日志追加落库与终态回写。
+// task_runner.go 任务执行器：步骤推进、进度折算、日志落**文件**与终态回写。
+//
+// 日志为什么不落库：任务行内的 logs 文本列曾经承担「实时进度」的职责，
+// 但镜像拉取这类任务动辄上千行、且前端每轮询一次就要把全文读一遍，
+// 库表与响应体双双被日志撑大。现在日志一律写文件
+// （internal/service/tasklog，命名 <任务ID>_<类型>.task），前端读文件实时渲染，
+// 任务行只保留状态 / 进度 / 摘要这些结构化字段。
 package task
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"sync"
 	"time"
 
 	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	tasklog "cnb.cool/liumou_site/Panel/GoPanel/internal/service/tasklog"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
 
-// 日志与刷新节流参数
-const (
-	// maxLogLines 任务日志上限（行），超出丢最旧
-	maxLogLines = 400
-	// logFlushInterval 日志落库节流间隔（步骤边界必定落库）
-	logFlushInterval = time.Second
-)
+// logFlushInterval 任务状态落库节流间隔（步骤边界必定落库）
+const logFlushInterval = time.Second
 
 // StepFunc 步骤执行函数（ctx 取消 / r.Logf 记录过程输出）
 type StepFunc func(ctx context.Context, r *Runner) error
@@ -52,15 +52,20 @@ type Runner struct {
 	mu     sync.Mutex
 	data   taskdata.Task
 	steps  []Step
-	logs   []string
 	ctx    context.Context
 	cancel context.CancelFunc
 	repo   taskRepoInterface
 	unreg  func()
 	// onFinish 终态回调（业务域注册，如安装失败时修正安装记录状态）
 	onFinish FinishHook
-	flush    time.Time // 上次日志落库时间
+	flush    time.Time // 上次状态落库时间
 	done     bool      // 是否已写入终态（防取消与完成竞态）
+	// logw 任务日志文件写入器（常驻句柄，任务结束时关闭）
+	logw *tasklog.Writer
+	// logBroken 日志文件不可写（已告警一次，避免刷屏）
+	logBroken bool
+	// tail 日志尾部窗口（内存）：覆盖行改写与任务行兜底片段共用，见 task_logtail.go
+	tail []string
 }
 
 // taskRepoInterface 仓储能力集（便于测试替换）
@@ -102,75 +107,27 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 		logger.Error(`任务落库失败`, zap.String(`name`, opt.Name), zap.Error(err))
 		return ``
 	}
+	// 任务日志写入器在整个任务期间常驻：镜像拉取的进度事件是高频的，
+	// 每次 open/close 的 syscall 开销会堆成可观比例。打开失败只降级告警。
+	// 必须在任务行落库之后再打开 —— 落库失败会提前返回，文件句柄就没人关了。
+	if w, err := tasklog.OpenWriter(id, opt.Type); err == nil {
+		r.logw = w
+	} else {
+		r.logBroken = true
+		logger.Warn(`任务日志文件不可用（任务照常执行，日志仅保留尾部片段）`,
+			zap.String(`id`, id), zap.Error(err))
+	}
+	r.Logf(`任务创建：%s`, r.data.Name)
 	r.unreg = s.registerCancel(id, cancel, opt.ForceStop)
 	r.onFinish = opt.OnFinish
 	go r.run()
 	return id
 }
 
-// Logf 追加一条过程日志（自动带时间前缀；节流落库）
-func (r *Runner) Logf(format string, args ...any) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	line := time.Now().Format(`15:04:05 `) + fmt.Sprintf(format, args...)
-	r.logs = append(r.logs, line)
-	if len(r.logs) > maxLogLines {
-		r.logs = r.logs[len(r.logs)-maxLogLines:]
-	}
-	if time.Since(r.flush) >= logFlushInterval {
-		r.flushLocked()
-	}
-}
-
-// ReplaceLog 原地改写包含 marker 的最近一条日志行（不存在则追加），
-// 用于镜像分层拉取进度：同一层 ID 的进度事件反复覆盖同一行，避免刷屏。
-// 节流落库策略与 Logf 一致。
-func (r *Runner) ReplaceLog(marker, format string, args ...any) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	line := time.Now().Format(`15:04:05 `) + fmt.Sprintf(format, args...)
-	replaced := false
-	for i := len(r.logs) - 1; i >= 0; i-- {
-		if strings.Contains(r.logs[i], marker) {
-			r.logs[i] = line
-			replaced = true
-			break
-		}
-	}
-	if !replaced {
-		r.logs = append(r.logs, line)
-		if len(r.logs) > maxLogLines {
-			r.logs = r.logs[len(r.logs)-maxLogLines:]
-		}
-	}
-	if time.Since(r.flush) >= logFlushInterval {
-		r.flushLocked()
-	}
-}
-
-// SetResult 记录成功摘要（如「证书 example.com 有效期至 2027-01-02」）。
-//
-// 步骤里拿到对用户有意义的结论时调用：任务终态通知与前端进度页都会展示它，
-// 比统一的「全部步骤执行成功」更有信息量。
-func (r *Runner) SetResult(format string, args ...any) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	text := fmt.Sprintf(format, args...)
-	if len(text) > 500 {
-		text = text[:500]
-	}
-	r.data.Result = text
-}
-
-// joinLogs 拼接日志缓冲
-func (r *Runner) joinLogs() string {
-	return strings.Join(r.logs, "\n")
-}
-
-// flushLocked 把当前状态与日志写回数据库（调用方持锁）
+// flushLocked 把当前状态写回数据库（调用方持锁）。
+// 任务行只存结构化字段与日志尾部片段，不再承载全量日志正文。
 func (r *Runner) flushLocked() {
 	r.flush = time.Now()
-	r.data.Logs = r.joinLogs()
 	if err := r.repo.Update(&r.data); err != nil {
 		logger.Warn(`任务状态落库失败`, zap.String(`id`, r.data.Id), zap.Error(err))
 	}
@@ -186,6 +143,14 @@ func (r *Runner) persist() {
 // run 顺序执行全部步骤（goroutine 入口）
 func (r *Runner) run() {
 	defer r.unreg()
+	defer r.closeLog()
+	defer func() {
+		// 任务结束即轮转一次：目录里最多保留配置的份数（默认 200），
+		// 超出按修改时间删最旧 —— 轮转落在任务边界，不在热路径上做目录扫描
+		if removed := tasklog.Rotate(); removed > 0 {
+			logger.Info(`任务日志轮转`, zap.Int(`removed`, removed))
+		}
+	}()
 	total := len(r.steps)
 	for i, step := range r.steps {
 		// 取消检查：在步骤边界生效
@@ -217,6 +182,11 @@ func (r *Runner) run() {
 	r.finish(taskdata.StatusSuccess, ``)
 }
 
+// closeLog 关闭任务日志文件句柄（任务结束调用，幂等）
+func (r *Runner) closeLog() {
+	r.logw.Close()
+}
+
 // finish 写入终态并推送通知（幂等：取消与完成竞态时以先到者为准）
 func (r *Runner) finish(status, msg string) {
 	r.mu.Lock()
@@ -234,6 +204,20 @@ func (r *Runner) finish(status, msg string) {
 	}
 	r.flushLocked()
 	r.mu.Unlock()
+
+	// 终态落进日志文件尾部：只读日志文件也能看到任务结论
+	switch status {
+	case taskdata.StatusSuccess:
+		if r.data.Result != `` {
+			r.Logf(`✅ 任务完成：%s`, r.data.Result)
+		} else {
+			r.Logf(`✅ 任务完成`)
+		}
+	case taskdata.StatusFailed:
+		r.Logf(`❌ 任务失败：%s`, msg)
+	default:
+		r.Logf(`⚠ 任务已取消：%s`, msg)
+	}
 
 	if r.onFinish != nil {
 		r.onFinish(&r.data)

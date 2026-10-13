@@ -1,8 +1,14 @@
-/** 后台任务进度：轮询任务详情，展示状态 / 步骤 / 进度条 / 实时日志
+/** 后台任务进度：轮询任务详情（状态）+ 任务日志文件（实时输出）
  *
- * 任务中心的任务（应用安装、证书签发与续期等）共用本组件：
- * 请求创建任务后立即返回 taskId，进度与日志都由任务行持久化，
+ * 任务中心的任务（应用安装、证书签发与续期、镜像拉取等）共用本组件：
+ * 请求创建任务后立即返回 taskId，进度与日志都由任务持久化，
  * 因此关掉弹窗也能在「任务中心」继续查看，不依赖任何前端超时。
+ *
+ * 两条轮询分开：
+ *   - getTaskDetail 拿状态 / 步骤 / 进度（低频，够用即可）；
+ *   - getTaskLogs 只读任务日志文件 <任务ID>_<类型>.task（可更高频）。
+ * 拉取超大镜像时日志会长得很快，把日志读取独立出来就不会拖慢状态轮询，
+ * 也避免每轮把整条任务行读一遍。
  *
  * 安装类任务允许「强制终止」（task.force_stop）：立即结束正在执行的外部
  * 命令（拉大镜像 / compose up），不必等当前步骤跑完。
@@ -15,7 +21,7 @@ import {
   MinusCircleFilled,
   SyncOutlined,
 } from "@ant-design/icons";
-import { getTaskDetail } from "@/api/task";
+import { getTaskDetail, getTaskLogs } from "@/api/task";
 import { useTaskStop } from "@/hooks/useTaskStop";
 import type { TaskItem } from "@/types/task/response";
 import { formatDateTime } from "@/utils/format";
@@ -23,8 +29,10 @@ import "./task-progress.css";
 
 const { Text } = Typography;
 
-/** 轮询间隔（毫秒） */
+/** 任务状态轮询间隔（毫秒） */
 const POLL_INTERVAL = 2000;
+/** 任务日志轮询间隔（毫秒）：日志读的是文件，可以比状态更频繁 */
+const LOG_POLL_INTERVAL = 1000;
 
 interface TaskProgressProps {
   /** 后台任务 ID（创建任务的接口返回） */
@@ -73,6 +81,7 @@ export default function TaskProgress({
   runningHint = "正在后台执行，可关闭本窗口稍后在「任务中心」查看",
 }: TaskProgressProps) {
   const [task, setTask] = useState<TaskItem | null>(null);
+  const [logs, setLogs] = useState("");
   const logRef = useRef<HTMLPreElement>(null);
   const finishedRef = useRef(false);
   // 终止后立刻补一次轮询，不等下一个周期
@@ -126,12 +135,37 @@ export default function TaskProgress({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, pollKey]);
 
+  // 任务日志：独立轮询日志文件（运行中才轮询，结束前补一次拿终态输出）
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const running = task?.status === "running" || task == null;
+    const fetchLogs = async () => {
+      try {
+        const resp = await getTaskLogs(taskId);
+        if (!stopped) {
+          setLogs(resp.logs ?? "");
+        }
+      } catch {
+        // 单次读取失败不打断，下个周期重试
+      }
+      if (!stopped && running) {
+        timer = setTimeout(fetchLogs, LOG_POLL_INTERVAL);
+      }
+    };
+    fetchLogs();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [taskId, task?.status]);
+
   // 日志自动滚到底部
   useEffect(() => {
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  }, [task?.logs, task?.current_step]);
+  }, [logs, task?.current_step]);
 
   const view = statusView(task?.status ?? "running", subject, runningHint);
   const percent = task?.progress ?? 0;
@@ -191,7 +225,7 @@ export default function TaskProgress({
         <div className="task-progress-error">{task.error_msg}</div>
       )}
       <pre ref={logRef} className="task-progress-logs">
-        {task?.logs || "正在启动后台任务…"}
+        {logs || "正在启动后台任务…"}
       </pre>
       {task?.status !== "running" && task?.updated && (
         <Text type="secondary" className="task-progress-time">

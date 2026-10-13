@@ -31,11 +31,6 @@ type ImportResult struct {
 	Output string `json:"output"`
 }
 
-// ImportContext 返回镜像导入用带超时上下文（handler 层组装请求用）。
-func ImportContext() (context.Context, context.CancelFunc) {
-	return withTimeout(importTimeout)
-}
-
 // ImportImage 流式导入镜像归档。
 // reader 内容直接转交 Docker 引擎，服务端不落盘，因此不受单机磁盘容量限制。
 func (s *Service) ImportImage(ctx context.Context, reader io.Reader, filename string) (*ImportResult, error) {

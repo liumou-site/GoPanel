@@ -161,6 +161,12 @@ export function getDockerImages(params: {
   });
 }
 
+/**
+ * 导入镜像归档（创建后台导入任务，返回 task_id）。
+ *
+ * 上传阶段仍要等（把归档传到服务端落临时文件），但引擎加载已经在后台跑：
+ * 进度与日志经任务中心 / 任务日志文件实时可见，不再受前端 15 秒超时限制。
+ */
 export function importDockerImage(file: File) {
   const formData = new FormData();
   formData.append("file", file);

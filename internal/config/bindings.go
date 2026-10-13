@@ -68,6 +68,8 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_FILE_MANAGER_ROOT", "GOPANEL_FILEMANAGER_ROOT"}, "filemanager.root"},
 	// 服务端路径围栏的追加白名单（逗号分隔多值，与终端白名单同口径）
 	{[]string{"GOPANEL_PATHGUARD_DIRS"}, "pathguard.dirs"},
+	// 后台任务日志文件保留份数（[task].max_log_files）
+	{[]string{EnvTaskMaxLogFiles}, "task.max_log_files"},
 }
 
 // PoolEnvKeys 连接池与建连重试参数（store 层读取，GOPANEL_ 前缀与裸名成对）。

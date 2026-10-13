@@ -12,6 +12,7 @@ import (
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
 	taskrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/task"
+	tasklog "cnb.cool/liumou_site/Panel/GoPanel/internal/service/tasklog"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
 )
 
@@ -37,6 +38,9 @@ func newTestService(t *testing.T) *Service {
 	old := taskRepoSingleton
 	taskRepoSingleton = taskrepo.New()
 	t.Cleanup(func() { taskRepoSingleton = old })
+	// 任务日志落在临时目录：别把测试产生的 .task 文件写进仓库工作目录
+	tasklog.SetDir(t.TempDir())
+	t.Cleanup(func() { tasklog.SetDir(``) })
 	return NewService()
 }
 

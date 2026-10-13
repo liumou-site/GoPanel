@@ -82,6 +82,16 @@ root = ""
 # 等价环境变量 GOPANEL_PATHGUARD_DIRS（逗号分隔，追加在配置文件之前）。
 # dirs = ["/srv/www", "/opt/apps"]
 
+# ---------- 后台任务中心 ----------
+[task]
+# 任务日志文件保留份数（默认 200）。
+# 每个后台任务在 data/task-log/ 下有一份可随时查看的实时日志文件，命名为
+#   <任务ID>_<类型>.task     例如 3f2b…-…_docker.task
+# 前端读该文件即可实时渲染进度（拉取超大镜像时不必等任务结束）。
+# 目录内超过本上限时删除最旧的一份完成轮转（默认 200）。
+# 等价环境变量 GOPANEL_TASK_MAX_LOG_FILES。
+max_log_files = 200
+
 # ---------- 系统 ----------
 [sys]
 env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_ENV / GOPANEL_SYS_ENV）

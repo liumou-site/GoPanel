@@ -13,7 +13,12 @@ import {
 } from "antd";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
-import { deleteTask, getTaskDetail, getTaskList } from "@/api/task";
+import {
+  deleteTask,
+  getTaskDetail,
+  getTaskList,
+  getTaskLogs,
+} from "@/api/task";
 import { useTaskStop } from "@/hooks/useTaskStop";
 import type { TaskItem } from "@/types/task/response";
 import { StatusTag, TYPE_NAMES } from "./TaskTags";
@@ -28,6 +33,9 @@ export default function ManagerTasks() {
   const [type, setType] = useState<string | undefined>();
   const [keyword, setKeyword] = useState("");
   const [logTask, setLogTask] = useState<TaskItem | null>(null);
+  // 日志文本单独存放：来自任务日志文件（/tasks/:id/logs），
+  // 与任务状态（任务行）分开刷新
+  const [logText, setLogText] = useState("");
   const [logVisible, setLogVisible] = useState(false);
   const logTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(
     undefined,
@@ -68,12 +76,17 @@ export default function ManagerTasks() {
   // 日志抽屉：打开即拉详情（列表接口不含日志正文），运行中任务再由下方轮询刷新
   const openLogs = useCallback((task: TaskItem) => {
     setLogTask(task);
+    setLogText("");
     setLogVisible(true);
     if (!task.id) {
       return;
     }
+    // 列表行里的 logs 是空的（列表接口不返回日志），这里按需拉一次详情补状态
     getTaskDetail(task.id)
       .then((detail) => setLogTask(detail))
+      .catch(() => undefined);
+    getTaskLogs(task.id)
+      .then((resp) => setLogText(resp.logs ?? ""))
       .catch(() => undefined);
   }, []);
   useEffect(() => {
@@ -81,8 +94,13 @@ export default function ManagerTasks() {
     if (logVisible && logTask?.status === "running" && logTask.id) {
       logTimerRef.current = setInterval(async () => {
         try {
-          const detail = await getTaskDetail(logTask.id);
+          // 日志读文件、状态读任务行，分开刷新：日志长起来也不拖慢状态
+          const [detail, logResp] = await Promise.all([
+            getTaskDetail(logTask.id),
+            getTaskLogs(logTask.id),
+          ]);
           setLogTask(detail);
+          setLogText(logResp.logs ?? "");
         } catch {
           // 忽略单次刷新失败
         }
@@ -212,7 +230,7 @@ export default function ManagerTasks() {
             {logTask.error_msg && (
               <div className="task-error">{logTask.error_msg}</div>
             )}
-            <pre className="task-logs">{logTask.logs || "暂无日志"}</pre>
+            <pre className="task-logs">{logText || "暂无日志"}</pre>
           </Space>
         )}
       </Drawer>

@@ -179,6 +179,9 @@ func run() int {
 	// 最终值决定后续专用日志（db-init.log / upgrade.log / install.log）的落点，
 	// 必须先于数据库初始化（db-init.log 首次打开）生效
 	applyLogConfig(cfg.Log)
+	// [task] 段（任务日志保留份数）：在任务中心恢复中断任务之前生效，
+	// 启动即回收超额日志，避免长期运行后任务日志目录无限增长
+	applyTaskConfig(cfg.Task)
 
 	// 宿主机终端 IP 白名单与文件管理根目录边界（配置文件驱动，仅 shell 可修改）：
 	// 注入失败（白名单条目非法）直接退出，避免带病运行
