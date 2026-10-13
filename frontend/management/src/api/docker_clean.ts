@@ -2,11 +2,10 @@
 
 import { request } from "@/api/client";
 import type {
+  DockerCleanTaskResult,
   DockerImageCleanItem,
-  DockerImageCleanResult,
   DockerInfraCleanItem,
   DockerInfraCleanKind,
-  DockerInfraCleanResult,
 } from "@/types/docker/response";
 
 /** 查询可清理镜像候选：mode 为 untagged（未标签）或 unused（未使用） */
@@ -18,12 +17,16 @@ export function getDockerImageCleanCandidates(mode: "untagged" | "unused") {
   });
 }
 
-/** 批量清理镜像 */
-export function cleanDockerImages(ids: string[]) {
-  return request<DockerImageCleanResult>({
+/**
+ * 批量清理镜像（创建后台任务，返回 task_id 供进度弹窗 / 任务中心轮询）。
+ * 清理耗时不可预期，故此请求不设超时，创建即返回。
+ */
+export function cleanDockerImages(ids: string[], mode?: "untagged" | "unused") {
+  return request<DockerCleanTaskResult>({
     url: "/manager/docker/image_clean",
     method: "POST",
-    data: { ids },
+    data: { ids, mode },
+    timeout: 0,
   });
 }
 
@@ -38,14 +41,18 @@ export function getDockerInfraCleanCandidates(
   });
 }
 
-/** 批量清理网络 / 卷 */
+/**
+ * 批量清理容器 / 网络 / 卷（创建后台任务，返回 task_id 供进度弹窗 / 任务中心轮询）。
+ * 清理耗时不可预期，故此请求不设超时，创建即返回。
+ */
 export function cleanDockerInfra(
   kind: DockerInfraCleanKind,
   ids: string[],
-): Promise<DockerInfraCleanResult> {
-  return request<DockerInfraCleanResult>({
+): Promise<DockerCleanTaskResult> {
+  return request<DockerCleanTaskResult>({
     url: "/manager/docker/infra_clean",
     method: "POST",
     data: { kind, ids },
+    timeout: 0,
   });
 }

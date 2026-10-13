@@ -10,6 +10,15 @@ import (
 	"go.uber.org/zap"
 )
 
+// ImageCleanRequest 镜像清理请求（后台任务入参）。
+//
+// IDs 非空时按 ID 精确删除；IDs 为空时按 Mode 重新查询候选后整体清理
+// （前端只关心「清理掉哪些模式」，不必把成千上万条 ID 回传）。
+type ImageCleanRequest struct {
+	IDs  []string `json:"ids"`  // 待删除镜像 ID 列表（可空，空则按 Mode 全量）
+	Mode string   `json:"mode"` // 清理模式：untagged / unused（IDs 为空时生效）
+}
+
 // 镜像清理模式。
 const (
 	ImageCleanUntagged = "untagged" // 未标签：无标签且未被容器使用
@@ -71,20 +80,6 @@ func (s *Service) ListCleanImages(mode string) ([]CleanImageItem, error) {
 		})
 	}
 	return items, nil
-}
-
-// CleanImages 按 ID 批量删除镜像，逐条记录成功与失败。
-func (s *Service) CleanImages(ids []string) (CleanResult, error) {
-	res := CleanResult{}
-	for _, id := range ids {
-		if err := s.RemoveImage(id); err != nil {
-			res.Failed++
-			res.Errors = append(res.Errors, id+": "+err.Error())
-			continue
-		}
-		res.Deleted++
-	}
-	return res, nil
 }
 
 // isUntaggedImage 判断镜像是否无任何标签（悬空镜像）。

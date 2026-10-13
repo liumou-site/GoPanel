@@ -30,6 +30,8 @@ import NetworkUpdateModal from "./NetworkUpdateModal";
 import NetworkConnectModal from "./NetworkConnectModal";
 import VolumeDetailDrawer from "./VolumeDetailDrawer";
 import CleanInfraModal from "./CleanInfraModals";
+import TaskProgressModal from "./TaskProgressModal";
+import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import "./docker.css";
 
 export default function InfraTab() {
@@ -69,6 +71,9 @@ export default function InfraTab() {
       setLoading(false);
     }
   }, []);
+
+  // 清理任务（后台执行）：弹窗 → 进度弹窗轮询（关闭后刷新列表）
+  const cleanTask = useBackgroundTask(load);
 
   useEffect(() => {
     load();
@@ -211,7 +216,12 @@ export default function InfraTab() {
         open={cleanKind !== null}
         kind={cleanKind ?? "network"}
         onCancel={() => setCleanKind(null)}
-        onDone={load}
+        onTaskCreated={cleanTask.open}
+      />
+      <TaskProgressModal
+        taskId={cleanTask.task?.taskId ?? null}
+        title={cleanTask.task?.title ?? ""}
+        onClose={cleanTask.close}
       />
       <NetworkCreateModal
         open={createOpen}

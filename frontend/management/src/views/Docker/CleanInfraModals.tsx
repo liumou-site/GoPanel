@@ -1,4 +1,8 @@
-/** Docker 容器 / 网络 / 卷清理弹窗：候选筛选 + 多选批量清理（对齐镜像清理交互） */
+/** Docker 容器 / 网络 / 卷清理弹窗：候选筛选 + 多选批量清理（对齐镜像清理交互）
+ *
+ * 清理转为后台任务：确认后立即返回 task_id 并交给上层弹出进度弹窗，
+ * 请求不设超时，可随时在「任务中心」查看实时进度与释放空间汇总。
+ */
 import { useEffect, useState } from "react";
 import { Alert, Modal, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -21,16 +25,19 @@ function formatSize(v: number): string {
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
-  kind: DockerInfraCleanKind; /** 清理对象：network 网络 / volume 卷（必填） */
+  kind: DockerInfraCleanKind; /** 清理对象：container 容器 / network 网络 / volume 卷（必填） */
   onCancel: () => void; /** 取消/关闭回调（必填） */
-  onDone: () => void; /** 清理完成回调（必填） */
+  onTaskCreated: (
+    taskId: string,
+    title: string,
+  ) => void; /** 清理任务创建回调（必填） */
 }
 
 export default function CleanInfraModal({
   open,
   kind,
   onCancel,
-  onDone,
+  onTaskCreated,
 }: Props) {
   const [rows, setRows] = useState<DockerInfraCleanItem[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -71,16 +78,12 @@ export default function CleanInfraModal({
     }
     setCleaning(true);
     try {
-      const res = await cleanDockerInfra(kind, selected);
-      const tip =
-        res.failed > 0
-          ? `清理完成：删除 ${res.deleted} 个，失败 ${res.failed} 个`
-          : `清理完成：删除 ${res.deleted} 个${label}`;
-      message.success(tip);
-      onDone();
+      const { task_id } = await cleanDockerInfra(kind, selected);
+      message.info("已创建清理任务：在后台执行，可查看实时进度");
+      onTaskCreated(task_id, `清理${label} [${selected.length} 个]`);
       onCancel();
     } catch (err) {
-      message.error(reportError(err, `清理${label}失败`));
+      message.error(reportError(err, `创建清理${label}任务失败`));
     } finally {
       setCleaning(false);
     }

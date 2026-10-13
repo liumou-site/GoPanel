@@ -27,6 +27,40 @@
 5. 验证：`go build ./...`、`go vet`、`go mod verify` 通过；
    `internal/app` 与 `internal/service/sshguard` 单测通过。
 
+### 2026-10-13（Docker：镜像 / 容器 / 网络 / 卷清理改为后台任务）
+
+1. 需求：ISSUE #140。清理是一次同步 HTTP 请求：删几百个镜像、几十个卷可能要
+   跑上一两分钟，前端请求超时先炸，用户看不到进度，也不知道到底清掉了多少空间。
+
+2. 清理全部转为**后台任务**（任务中心 `operate=image_clean / infra_clean`）：
+   - 接口只做「创建任务并立即返回 `task_id`」，不在请求里等删除完成；
+   - 前端清理弹窗确认后立刻弹出**任务进度弹窗**，轮询任务详情显示逐条删除
+     进度与实时日志；关掉弹窗不影响任务，可随时在「任务中心」继续看；
+   - 前端两个清理请求**不设超时**（`timeout: 0`），创建即返回，从根上避免
+     「清到一半前端报超时」。
+
+3. 结束时**汇总释放空间**：删除前从候选查询拿到每个镜像的大小、每个卷的
+   磁盘占用（删除后引擎不再上报），逐条累计，任务 `result` 给出
+   「清理完成：删除 N 个镜像，释放 X」（有失败再补「失败 M 个」）。容器与
+   网络的磁盘占用由镜像 / 卷承载，引擎不单独上报——如实说明不计入释放量，
+   不编造数字。镜像删除后顺手 `ImagePrune` 清一次新产生的悬空层。
+
+4. 改动范围：
+   - 后端新增 `internal/service/docker/image_clean_task.go` /
+     `infra_clean_task.go`：任务创建、候选归集（含大小）、逐条删除与结果汇总；
+     同步版 `CleanImages` / `CleanInfra` 移除，handler 改为返回 `task_id`
+     （同类清理任务进行中返回 409）。
+   - `internal/model/task/task.go` 新增 `OperateImageClean` / `OperateInfraClean`。
+   - 前端新增 `useBackgroundTask` hook 收敛「创建任务 → 进度弹窗 → 关闭刷新」
+     的状态；`CleanImagesModal` / `CleanInfraModals` 改为回调 `onTaskCreated`，
+     `ImagesTab` / `InfraTab` / `ContainersTab` 挂 `TaskProgressModal`。
+   - 测试：`clean_task_test.go` 覆盖结果文案（含卷 / 网络的释放空间口径）、
+     类型与模式中文名、标签摘要兜底。
+
+5. 兼容性：`POST /manager/docker/image_clean` 与 `/infra_clean` 的**响应结构
+   变更**（由清理结果改为 `{task_id}`），请求体沿用原字段（`image_clean` 新增
+   可选 `mode`）。前后端同仓同版本发布。
+
 ### 2026-10-13（Docker：配置页显示「配置值 / 实际生效值」，并补齐更多可配置项）
 
 1. 需求：ISSUE #126。配置页只有开关与「已生效 / 未生效」标签，看不到

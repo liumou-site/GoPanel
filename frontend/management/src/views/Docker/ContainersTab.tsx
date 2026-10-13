@@ -23,6 +23,7 @@ import {
   ContainerRenameModal,
 } from "./ContainerMoreModals";
 import TaskProgressModal from "./TaskProgressModal";
+import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import "./docker.css";
 
 export default function ContainersTab() {
@@ -51,10 +52,6 @@ export default function ContainersTab() {
   const [exportError, setExportError] = useState("");
   // 创建容器：弹窗 → 后台任务（镜像拉取 + 创建 + 启动），进度弹窗轮询
   const [createOpen, setCreateOpen] = useState(false);
-  const [createTask, setCreateTask] = useState<{
-    name: string;
-    taskId: string;
-  } | null>(null);
   // 「更多」操作：重命名 / 提交为镜像（弹窗目标容器）
   const [renameTarget, setRenameTarget] = useState<DockerContainerItem | null>(
     null,
@@ -83,6 +80,10 @@ export default function ContainersTab() {
     },
     [name, status, showAll],
   );
+
+  // 创建容器 / 清理容器的后台任务：弹窗 → 进度弹窗轮询（关闭后刷新列表）
+  const createTask = useBackgroundTask(load);
+  const cleanTask = useBackgroundTask(load);
 
   useEffect(() => {
     load("");
@@ -190,6 +191,7 @@ export default function ContainersTab() {
         showAll={showAll}
         onToggleAll={() => setShowAll(!showAll)}
         onCreate={() => setCreateOpen(true)}
+        onCleanTask={cleanTask.open}
       />
       <Table
         rowKey="id"
@@ -266,16 +268,18 @@ export default function ContainersTab() {
         onCancel={() => setCreateOpen(false)}
         onCreated={(name, taskId) => {
           setCreateOpen(false);
-          setCreateTask({ name, taskId });
+          createTask.open(taskId, `创建容器：${name}`);
         }}
       />
       <TaskProgressModal
-        taskId={createTask?.taskId ?? null}
-        title={createTask ? `创建容器：${createTask.name}` : ""}
-        onClose={() => {
-          setCreateTask(null);
-          load();
-        }}
+        taskId={createTask.task?.taskId ?? null}
+        title={createTask.task?.title ?? ""}
+        onClose={createTask.close}
+      />
+      <TaskProgressModal
+        taskId={cleanTask.task?.taskId ?? null}
+        title={cleanTask.task?.title ?? ""}
+        onClose={cleanTask.close}
       />
       <ContainerRenameModal
         target={renameTarget}

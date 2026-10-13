@@ -26,6 +26,7 @@ import ImageDetailDrawer from "./ImageDetailDrawer";
 import CleanImagesModal from "./CleanImagesModal";
 import UploadImageModal from "./UploadImageModal";
 import TaskProgressModal from "./TaskProgressModal";
+import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import "./docker.css";
 
 export default function ImagesTab() {
@@ -41,8 +42,6 @@ export default function ImagesTab() {
     Record<string, DockerImageUpdateCheck>
   >({});
   const [checking, setChecking] = useState(false);
-  const [updateTaskId, setUpdateTaskId] = useState<string | null>(null);
-  const [updateTitle, setUpdateTitle] = useState("");
   // 镜像详情抽屉（ISSUE #11）：点击标签按需 inspect 单个镜像
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<DockerImageDetail | null>(null);
@@ -61,6 +60,9 @@ export default function ImagesTab() {
     },
     [name, dangling],
   );
+
+  // 拉取更新 / 清理镜像的后台任务：弹窗 → 进度弹窗轮询（关闭后刷新列表）
+  const updateTask = useBackgroundTask(load);
 
   useEffect(() => {
     load("");
@@ -112,8 +114,7 @@ export default function ImagesTab() {
         delete next[r.id];
         return next;
       });
-      setUpdateTitle(`更新镜像：${r.tags?.[0] || r.id}`);
-      setUpdateTaskId(task_id);
+      updateTask.open(task_id, `更新镜像：${r.tags?.[0] || r.id}`);
     } catch (err) {
       message.error(reportError(err, "创建镜像更新任务失败"));
     }
@@ -216,15 +217,12 @@ export default function ImagesTab() {
       <CleanImagesModal
         open={cleanOpen}
         onCancel={() => setCleanOpen(false)}
-        onDone={() => load()}
+        onTaskCreated={updateTask.open}
       />
       <TaskProgressModal
-        taskId={updateTaskId}
-        title={updateTitle}
-        onClose={() => {
-          setUpdateTaskId(null);
-          load(); // 拉取完成后镜像 ID / 创建时间可能已变化
-        }}
+        taskId={updateTask.task?.taskId ?? null}
+        title={updateTask.task?.title ?? ""}
+        onClose={updateTask.close}
       />
     </div>
   );
