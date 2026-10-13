@@ -2,13 +2,16 @@
 package docker
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 )
 
-// ImageClean 清理候选查询与批量删除。
+// ImageClean 清理候选查询与后台清理。
 //
 // @Summary 镜像清理候选
 // @Description 按模式返回可清理镜像（untagged 未标签 / unused 未使用）
@@ -34,18 +37,20 @@ func (h *Handler) ImageClean(c *gin.Context) {
 
 // CleanRequest 批量清理请求体。
 type CleanRequest struct {
-	IDs []string `json:"ids"` // 待删除镜像 ID 列表
+	IDs  []string `json:"ids"`  // 待删除镜像 ID 列表（可空，空则按 mode 全量）
+	Mode string   `json:"mode"` // 清理模式：untagged / unused
 }
 
-// ImageCleanSubmit 批量清理镜像。
+// ImageCleanSubmit 创建镜像清理后台任务。
 //
 // @Summary 批量清理镜像
-// @Description 按 ID 列表批量删除镜像
+// @Description 创建后台清理任务并立即返回 task_id：逐条删除镜像、汇总释放空间，进度经任务中心轮询；前端不设请求超时
 // @Tags docker
 // @Accept json
 // @Produce json
-// @Param body body CleanRequest true "待删除镜像 ID 列表"
-// @Success 200 {object} response.Body "操作成功"
+// @Param body body CleanRequest true "待删除镜像 ID 列表与清理模式"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Body "同类清理任务进行中"
 // @Router /manager/docker/image_clean [post]
 func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 	var p CleanRequest
@@ -53,15 +58,17 @@ func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 		response.BadRequest(c, "请求参数不合法")
 		return
 	}
-	if len(p.IDs) == 0 {
+	if len(p.IDs) == 0 && p.Mode == `` {
 		response.BadRequest(c, "请选择要清理的镜像")
 		return
 	}
-	res, err := h.svc.CleanImages(p.IDs)
-	if err != nil {
-		_ = c.Error(err)
-		response.ServerError(c, "清理镜像失败")
-		return
+	id, err := h.svc.CleanImagesTask(dockersvc.ImageCleanRequest{IDs: p.IDs, Mode: p.Mode})
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": id})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "已有清理任务正在进行中，请稍后再试")
+	default:
+		response.BadRequest(c, "创建清理任务失败: "+err.Error())
 	}
-	response.OK(c, res)
 }

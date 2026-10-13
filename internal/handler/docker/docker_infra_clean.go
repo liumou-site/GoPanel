@@ -2,10 +2,13 @@
 package docker
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 )
 
 // InfraClean 清理候选查询（容器 / 网络 / 卷）。
@@ -38,15 +41,17 @@ type InfraCleanRequest struct {
 	IDs  []string `json:"ids"`  // 待删除标识：容器/网络为 ID，卷为名称
 }
 
-// InfraCleanSubmit 批量清理网络 / 卷。
+// InfraCleanSubmit 创建容器 / 网络 / 卷清理后台任务。
 //
 // @Summary 批量清理资源
-// @Description 按标识列表批量删除停止的容器 / 未使用的网络或卷（容器不带 force，运行中会被引擎拒绝）
+// @Description 创建后台清理任务并立即返回 task_id：逐条删除停止的容器 / 未使用网络或卷（容器不带 force，运行中会被引擎拒绝），
+// @Description 结束时汇总删除数与释放空间；进度经任务中心轮询，前端不设请求超时
 // @Tags docker
 // @Accept json
 // @Produce json
 // @Param body body InfraCleanRequest true "清理类型与标识列表"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
+// @Failure 409 {object} response.Body "同类清理任务进行中"
 // @Router /manager/docker/infra_clean [post]
 func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 	var p InfraCleanRequest
@@ -62,13 +67,15 @@ func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 		response.BadRequest(c, "请选择要清理的资源")
 		return
 	}
-	res, err := h.svc.CleanInfra(p.Kind, p.IDs)
-	if err != nil {
-		_ = c.Error(err)
-		response.ServerError(c, "清理失败")
-		return
+	id, err := h.svc.InfraCleanTask(p.Kind, p.IDs)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": id})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "已有清理任务正在进行中，请稍后再试")
+	default:
+		response.BadRequest(c, "创建清理任务失败: "+err.Error())
 	}
-	response.OK(c, res)
 }
 
 // isCleanKind 校验清理对象类型。

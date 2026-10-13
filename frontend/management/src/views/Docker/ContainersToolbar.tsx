@@ -34,6 +34,10 @@ interface Props {
   showAll: boolean; /** 是否显示全部容器（必填） */
   onToggleAll: () => void; /** 切换显示全部/仅运行中回调（必填） */
   onCreate: () => void; /** 打开创建容器弹窗回调（必填） */
+  onCleanTask: (
+    taskId: string,
+    title: string,
+  ) => void; /** 容器清理任务创建回调（必填） */
 }
 
 /** 生成带时间戳的导出文件名 */
@@ -53,6 +57,7 @@ export default function ContainersToolbar({
   showAll,
   onToggleAll,
   onCreate,
+  onCleanTask,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -137,7 +142,7 @@ export default function ContainersToolbar({
         open={cleanOpen}
         kind="container"
         onCancel={() => setCleanOpen(false)}
-        onDone={onRefresh}
+        onTaskCreated={onCleanTask}
       />
     </Space>
   );
