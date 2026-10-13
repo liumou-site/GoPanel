@@ -4,7 +4,11 @@
 // 改动的核心，必须能被无 Docker 环境覆盖。
 package docker
 
-import "testing"
+import (
+	"testing"
+
+	daemondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
+)
 
 // TestBoolItem 校验布尔项比对：一致为生效，不一致为待重启。
 func TestBoolItem(t *testing.T) {
@@ -20,7 +24,10 @@ func TestBoolItem(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			it := boolItem(`live-restore`, labelLiveRestore, tc.configured, tc.live, `说明`)
+			it := boolItem(daemondata.BoolItemParams{
+				Key: `live-restore`, Label: labelLiveRestore,
+				Configured: tc.configured, Runtime: tc.live, Note: `说明`,
+			})
 			if it.Status != tc.want {
 				t.Fatalf("Status=%q，期望 %q（%+v）", it.Status, tc.want, it)
 			}
@@ -36,7 +43,9 @@ func TestBoolItem(t *testing.T) {
 
 // TestBoolItemNoteOnMismatch 待重启时说明里要给出「重启后生效」的指引。
 func TestBoolItemNoteOnMismatch(t *testing.T) {
-	it := boolItem(`live-restore`, labelLiveRestore, true, false, `保留容器`)
+	it := boolItem(daemondata.BoolItemParams{
+		Key: `live-restore`, Label: labelLiveRestore, Configured: true, Note: `保留容器`,
+	})
 	if !contains(it.Note, `重启`) {
 		t.Fatalf("待重启状态应提示重启: %q", it.Note)
 	}

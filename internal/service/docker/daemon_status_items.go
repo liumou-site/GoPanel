@@ -13,6 +13,8 @@ package docker
 
 import (
 	"fmt"
+
+	daemondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
 )
 
 // 配置项的中文名（界面直接呈现，前端不再维护第二份对照表）
@@ -42,15 +44,27 @@ func buildDaemonStatusItems(cfg *DaemonConfig, facts daemonRuntimeFacts) []ItemS
 	items := []ItemStatus{
 		registryMirrorsItem(cfg, facts),
 		cgroupItem(cfg, facts),
-		boolItem(`live-restore`, labelLiveRestore, cfg.LiveRestore, facts.liveRestore,
-			`守护进程崩溃 / 重启时保留运行中的容器`),
-		boolItem(`iptables`, labelIptables, cfg.Iptables, facts.iptables,
-			`是否自动下发容器网络的防火墙规则`),
-		boolItem(`ipv6`, labelIPv6, cfg.IPv6, facts.ipv6,
-			`守护进程层启用 IPv6（新建网络才能启用 IPv6 地址族）`),
+		boolItem(daemondata.BoolItemParams{
+			Key: `live-restore`, Label: labelLiveRestore,
+			Configured: cfg.LiveRestore, Runtime: facts.liveRestore,
+			Note: `守护进程崩溃 / 重启时保留运行中的容器`,
+		}),
+		boolItem(daemondata.BoolItemParams{
+			Key: `iptables`, Label: labelIptables,
+			Configured: cfg.Iptables, Runtime: facts.iptables,
+			Note: `是否自动下发容器网络的防火墙规则`,
+		}),
+		boolItem(daemondata.BoolItemParams{
+			Key: `ipv6`, Label: labelIPv6,
+			Configured: cfg.IPv6, Runtime: facts.ipv6,
+			Note: `守护进程层启用 IPv6（新建网络才能启用 IPv6 地址族）`,
+		}),
 		fixedCIDRv6Item(cfg, facts),
-		boolItem(`experimental`, labelExperimental, cfg.Experimental, facts.experimental,
-			`开启试验特性（部分 IPv6 能力依赖它）`),
+		boolItem(daemondata.BoolItemParams{
+			Key: `experimental`, Label: labelExperimental,
+			Configured: cfg.Experimental, Runtime: facts.experimental,
+			Note: `开启试验特性（部分 IPv6 能力依赖它）`,
+		}),
 		storageDriverItem(cfg, facts),
 		dataRootItem(cfg, facts),
 		addressPoolItem(cfg, facts),
@@ -111,15 +125,15 @@ func annotateWhenUnavailable(items []ItemStatus, facts daemonRuntimeFacts) []Ite
 }
 
 // boolItem 布尔型配置项的状态比对（iptables / live-restore / ipv6 / experimental）
-func boolItem(key, label string, configured, runtime bool, note string) ItemStatus {
-	it := ItemStatus{Key: key, Label: label, Configured: boolText(configured), Runtime: boolText(runtime)}
-	if configured == runtime {
+func boolItem(p daemondata.BoolItemParams) ItemStatus {
+	it := ItemStatus{Key: p.Key, Label: p.Label, Configured: boolText(p.Configured), Runtime: boolText(p.Runtime)}
+	if p.Configured == p.Runtime {
 		it.Status = StatusActive
-		it.Note = note
+		it.Note = p.Note
 		return it
 	}
 	it.Status = StatusPendingRestart
-	it.Note = fmt.Sprintf(`%s；实际生效值 %s，重启 Docker 后生效`, note, boolText(runtime))
+	it.Note = fmt.Sprintf(`%s；实际生效值 %s，重启 Docker 后生效`, p.Note, boolText(p.Runtime))
 	return it
 }
 
