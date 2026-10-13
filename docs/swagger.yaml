@@ -1057,6 +1057,12 @@ definitions:
           $ref: '#/definitions/docker.ContainerCreateKV'
         type: array
     type: object
+  docker.SaveImageMirrorRequest:
+    properties:
+      mirror:
+        description: Mirror 镜像站地址（可带协议 / 结尾斜杠，服务端归一化；留空表示清除）
+        type: string
+    type: object
   docker.TerminalTicketRequest:
     properties:
       container:
@@ -1793,6 +1799,14 @@ definitions:
         items:
           type: string
         type: array
+      values:
+        description: |-
+          Values 本次渲染实际采用的变量取值（服务端**收到**的参数，非前端打算提交的）。
+          用途是让「参数到底有没有传上来」可自证：前端选了「国内加速」却仍渲染出默认源时，
+          对比此处与界面所选即可判定是取值链路断了，而不用靠猜（见 ISSUE #127）。
+        items:
+          $ref: '#/definitions/service.StoreVariable'
+        type: array
     type: object
   service.StoreDatabase:
     properties:
@@ -2205,6 +2219,15 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  service.StoreVariable:
+    properties:
+      key:
+        description: 变量名
+        type: string
+      value:
+        description: 变量值
+        type: string
     type: object
   servicemgr.InstallRequest:
     properties:
@@ -7900,6 +7923,42 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 自定义 DNS 连通性检测
+      tags:
+      - settings
+  /manager/settings/image_mirror:
+    get:
+      description: 返回面板拉取镜像时使用的自定义镜像站地址（mirror 为「主机[:端口]」，空表示不启用）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 镜像站配置查询
+      tags:
+      - settings
+    post:
+      description: 保存面板拉取镜像时使用的镜像站；地址可带协议与结尾斜杠，服务端会去掉协议、路径与斜杠，只保留主机[:端口]；留空表示清除（拉取直连）
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/docker.SaveImageMirrorRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 镜像站地址不合法
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存镜像站配置
       tags:
       - settings
   /manager/settings/login-bg:

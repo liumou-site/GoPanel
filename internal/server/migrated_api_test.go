@@ -217,3 +217,48 @@ func TestUpgradeAPISmoke(t *testing.T) {
 		t.Fatalf("progress 应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// TestImageMirrorAPISmoke 系统设置「镜像站」读写冒烟：
+// 空配置 → 保存带协议与斜杠的地址（服务端归一化）→ 读回一致 → 清空。
+func TestImageMirrorAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	// 未配置时返回空串（不启用镜像站，拉取直连）
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/manager/settings/image_mirror", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	// 带协议与结尾斜杠的写法要被归一化成「主机[:端口]」
+	body, _ := json.Marshal(map[string]any{"mirror": "https://docker.1ms.run/"})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/image_mirror", cookie: cookie, body: body})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("save 应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var r struct {
+		Data struct {
+			Mirror string `json:"mirror"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil || r.Data.Mirror != "docker.1ms.run" {
+		t.Fatalf("保存后应回传归一化地址 docker.1ms.run，实际 %s (err=%v)", rec.Body.String(), err)
+	}
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/manager/settings/image_mirror", cookie: cookie, body: nil})
+	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil || r.Data.Mirror != "docker.1ms.run" {
+		t.Fatalf("读回应与保存一致，实际 %s", rec.Body.String())
+	}
+	// 留空 = 清除
+	body, _ = json.Marshal(map[string]any{"mirror": ""})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/image_mirror", cookie: cookie, body: body})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("清除应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &r)
+	if r.Data.Mirror != "" {
+		t.Fatalf("清除后应为空，实际 %s", r.Data.Mirror)
+	}
+	// 非法地址（无主机）拦截为 400
+	body, _ = json.Marshal(map[string]any{"mirror": "http://"})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/image_mirror", cookie: cookie, body: body})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("非法地址应 400，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}

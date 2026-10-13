@@ -1,0 +1,187 @@
+// image_pull.go 镜像拉取的统一入口：自定义镜像站拼接、拉取后改回正式引用。
+//
+// 背景：daemon.json 的 registry-mirrors 只能整台机器共用一份，且只对
+// Docker Hub 生效 —— 遇到私有仓库（harbor.example.com/app/api）时，加速站
+// 往往不代理，直连又太慢。这里给「面板发起的每一次拉取」单独加一层镜像站：
+//
+//	nginx:1.27  +  docker.1ms.run  →  docker.1ms.run/library/nginx:1.27
+//
+// 拉完就地 `docker tag` 改回 `nginx:1.27`，并删掉那条带镜像站的临时 tag ——
+// 否则本地会同时留下两个引用，列表里凭空多出一堆 `docker.1ms.run/...`。
+//
+// 三条贯穿始终的规则：
+//   - 镜像站是「加速入口」不是「身份」：带镜像站的 tag 只在拉取过程中存在，
+//     任务结束前一定清掉（含失败路径）；
+//   - 本地已有同名镜像 = 已经是正式引用，跳过拼接（`docker pull` 自带增量）；
+//   - 镜像站没配 / 不适用（非 Docker Hub 镜像）时行为与从前完全一致。
+package docker
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings/docker"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+
+	"github.com/moby/moby/client"
+)
+
+// dockerHubHost Docker Hub 的官方主机名（显式写出来时按 Hub 处理）
+const dockerHubHost = `docker.io`
+
+// dockerHubLibraryNamespace Hub 官方镜像的隐含命名空间（library/nginx）
+const dockerHubLibraryNamespace = `library`
+
+// pullViaMirror 按自定义镜像站拉取镜像；未配置镜像站（或该镜像不走 Hub）时
+// 退化为直连拉取。
+//
+// **先看本地是否已有正式引用**，有直连 `docker pull` 即可：本地已存在的镜像
+// 不可能「已是最新」——它缺的正是这次想要的新版本。
+//
+// 走镜像站时必须分两步（无法一次到位）：
+//
+//  1. `docker pull <镜像站>/library/nginx:1.27` —— 镜像站按自己的路由取回镜像，
+//     落到本地的镜像 RepoTags 是这条带镜像站的引用；
+//  2. `docker tag` 改回 `nginx:1.27`，再删除带镜像站的引用。
+//
+// 直接 `docker pull --platform` 之类的「一步到位」企图都不成立：pull 的引用
+// 就是落地的引用，Docker 没有「从 A 拉、按 B 命名」的原语。
+func pullViaMirror(ctx context.Context, cli *client.Client, image string, r *tasksvc.Runner) error {
+	mirror := dockersvc.ImageMirrorGet().Mirror
+	if mirror == `` {
+		return pullImageWithProgress(ctx, cli, image, r)
+	}
+	exists, err := imageExists(ctx, cli, image)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return pullImageWithProgress(ctx, cli, image, r)
+	}
+	mirrored, ok := mirrorImageRef(mirror, image)
+	if !ok {
+		r.Logf(`镜像 %s 非 Docker Hub 仓库，镜像站 %s 不适用，改直连拉取`, image, mirror)
+		return pullImageWithProgress(ctx, cli, image, r)
+	}
+	r.Logf(`经镜像站 %s 拉取：%s`, mirror, mirrored)
+	if err := pullImageWithProgress(ctx, cli, mirrored, r); err != nil {
+		return err
+	}
+	return adoptPulledImage(ctx, cli, image, mirrored, r)
+}
+
+// adoptPulledImage 把镜像站引用落地为正式引用：先打正式 tag，再删镜像站 tag。
+//
+// 顺序不能反：先删镜像站 tag 会让镜像失去全部标签（悬空），此时再按
+// 镜像站引用打 tag 就找不到目标了。删除失败只记日志不报错 —— 拉取本身
+// 已经成功，多一个别名值得提示，但不该让整次拉取判定为失败。
+func adoptPulledImage(ctx context.Context, cli *client.Client, image, mirrored string, r *tasksvc.Runner) error {
+	if _, err := cli.ImageTag(ctx, client.ImageTagOptions{Source: mirrored, Target: image}); err != nil {
+		return fmt.Errorf(`镜像已拉取，但改回正式标签 %s 失败: %v`, image, err)
+	}
+	r.Logf(`已改回正式标签：%s → %s`, mirrored, image)
+	if _, err := cli.ImageRemove(ctx, mirrored, client.ImageRemoveOptions{Force: true}); err != nil {
+		r.Logf(`⚠ 清理临时标签 %s 失败：%v`, mirrored, err)
+		return nil
+	}
+	r.Logf(`已清理临时标签：%s`, mirrored)
+	return nil
+}
+
+// imageRef 拆解后的镜像引用。
+type imageRef struct {
+	host      string // 仓库主机（空 = Docker Hub 的省略写法）
+	path      string // 命名空间与仓库名（`library/nginx`）
+	tagDigest string // 标签或摘要的原文（含 `:` / `@` 前缀，空表示缺省 latest）
+}
+
+// mirrorImageRef 把镜像引用改写成「经镜像站」的形式；该镜像不走 Docker Hub
+// （或引用本身已带镜像站）时返回 false。
+//
+// 规则与 `docker pull` 对 Hub 的省略写法一致：
+//   - `nginx`            → `<镜像站>/library/nginx`（缺省 tag 交给 pull 补 latest）
+//   - `nginx:1.27`       → `<镜像站>/library/nginx:1.27`
+//   - `library/nginx`    → `<镜像站>/library/nginx`
+//   - `nginx@sha256:...` → `<镜像站>/library/nginx@sha256:...`
+//   - `docker.io/nginx`  → `<镜像站>/library/nginx`（显式主机名换成镜像站）
+//   - `harbor.example.com/app/api` → 不适用（镜像站不为其代理）
+func mirrorImageRef(mirror, image string) (string, bool) {
+	image = strings.TrimSpace(image)
+	if image == `` || mirror == `` {
+		return ``, false
+	}
+	ref, ok := parseImageRef(image)
+	if !ok {
+		return ``, false
+	}
+	if ref.host != `` && !isDockerHubHost(ref.host) {
+		// 私有仓库 / 其它公共仓库：镜像站不为其代理，直连
+		return ``, false
+	}
+	if !hasNamespace(ref.path) {
+		ref.path = dockerHubLibraryNamespace + `/` + ref.path
+	}
+	return mirror + `/` + ref.path + ref.tagDigest, true
+}
+
+// parseImageRef 把镜像引用拆成「主机 / 路径 / 标签或摘要」。
+//
+// 判定依据是 Docker 的「第一个路径段是否含 . 或 :（或就是 localhost）」规则：
+// `registry:5000/a/b` 的第一段是主机，而 `library/nginx` 的第一段只是命名空间。
+// 摘要与标签都不参与路径分隔判断 —— `a/b@sha256:...` 里的冒号属于摘要，
+// 不写摘要时 `a/b:1.0` 的冒号属于标签，两者都得先切出去再看路径。
+func parseImageRef(image string) (imageRef, bool) {
+	head, tagDigest := splitImageTagDigest(image)
+	segments := strings.Split(head, `/`)
+	for _, seg := range segments {
+		if seg == `` {
+			return imageRef{}, false
+		}
+	}
+	first := segments[0]
+	if len(segments) == 1 || !isImageHostSegment(first) {
+		return imageRef{path: head, tagDigest: tagDigest}, true
+	}
+	return imageRef{host: first, path: strings.Join(segments[1:], `/`), tagDigest: tagDigest}, true
+}
+
+// splitImageTagDigest 切出标签 / 摘要原文（含前缀符号），并从引用中移除。
+func splitImageTagDigest(image string) (head, tagDigest string) {
+	if idx := strings.LastIndex(image, `@`); idx > 0 {
+		return image[:idx], image[idx:]
+	}
+	// 冒号只在最后一个路径段里才算标签：`registry:5000/nginx` 的冒号是主机端口
+	slash := strings.LastIndex(image, `/`)
+	if idx := strings.LastIndex(image, `:`); idx > slash+1 {
+		return image[:idx], image[idx:]
+	}
+	return image, ``
+}
+
+// isImageHostSegment 首个路径段是否为主机名（Docker 的判定规则：含 . 或 :，
+// 或为大写保留的 localhost）。
+func isImageHostSegment(seg string) bool {
+	if strings.EqualFold(seg, `localhost`) {
+		return true
+	}
+	return strings.ContainsAny(seg, `.:`)
+}
+
+// isDockerHubHost 是否 Docker Hub 的官方主机名（含带端口 / 旧域名的写法）。
+func isDockerHubHost(host string) bool {
+	if idx := strings.Index(host, `:`); idx >= 0 {
+		host = host[:idx]
+	}
+	switch strings.ToLower(host) {
+	case dockerHubHost, `index.docker.io`, `registry-1.docker.io`, `registry.docker.io`:
+		return true
+	default:
+		return false
+	}
+}
+
+// hasNamespace 引用是否已带命名空间（`library/nginx` 中的 library）。
+func hasNamespace(rest string) bool {
+	return strings.Contains(rest, `/`)
+}

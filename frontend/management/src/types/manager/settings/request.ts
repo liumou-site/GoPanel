@@ -78,3 +78,9 @@ export interface SaveAccessParams {
   /** 访问地址：协议可缺省，如 http://192.168.1.10:12395 或 https://panel.example.com */
   address: string;
 }
+
+/** 保存镜像站参数（系统设置 → 镜像站，留空表示清除） */
+export interface SaveImageMirrorParams {
+  /** 镜像站地址：可带协议与结尾斜杠（服务端会去掉），如 https://docker.1ms.run/ */
+  mirror: string;
+}

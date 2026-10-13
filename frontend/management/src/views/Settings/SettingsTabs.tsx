@@ -3,6 +3,7 @@ import { Tabs } from "antd";
 import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
 import DnsTab from "./DnsTab";
+import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
 import ServiceTab from "./ServiceTab";
 
@@ -12,6 +13,7 @@ export default function SettingsTabs() {
       items={[
         { key: "access", label: "访问地址", children: <AccessTab /> },
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
+        { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },
         { key: "service", label: "服务管理", children: <ServiceTab /> },

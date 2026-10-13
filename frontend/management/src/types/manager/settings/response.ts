@@ -228,6 +228,14 @@ export interface AccessSettings {
   updated_at: number;
 }
 
+/** 镜像站设置（系统设置 → 镜像站，面板拉取镜像时经此加速） */
+export interface ImageMirrorSettings {
+  /** 镜像站地址：只存「主机[:端口]」，如 docker.1ms.run（留空=不启用） */
+  mirror: string;
+  /** 最近更新时间（Unix 秒，0=从未保存） */
+  updated_at: number;
+}
+
 /** 可在线编辑的配置文件条目 */
 export interface ConfigFileInfoItem {
   /** 下行数据：文件绝对路径 */
