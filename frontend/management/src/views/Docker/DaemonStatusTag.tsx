@@ -1,11 +1,14 @@
 /**
- * Docker 配置项的「实际生效状态」标签。
+ * Docker 配置项的「生效状态」标签：把配置值与实际生效值摆在一起。
  *
- * 为什么要有它：配置页只有开关时，用户分不清「我改了没重启」和「本来就
- * 没开」。标签把 daemon.json（意图）与引擎上报的运行时事实摆在一起：
- * 一致 = 已生效，不一致 = 待重启，读不到 = 未知（不臆断）。
+ * 为什么不是只标一个「已生效 / 未生效」：用户真正要回答的问题是
+ * 「现在实际在用什么」。只给结论看不出差别，所以标签上直接写两个值 ——
  *
- * 口径与后端 Items.status 一一对应，颜色只在「需要用户动作」时变红。
+ *   ✓ 已生效  开 / 开        （配置值 / 实际值）
+ *   ⏱ 待重启  开 / 关
+ *   ? 未知    开 /  —
+ *
+ * 鼠标悬浮给完整说明（含 Dockerd 默认值这类上下文）。
  */
 import { Tag, Tooltip } from "antd";
 import {
@@ -15,42 +18,40 @@ import {
 } from "@ant-design/icons";
 import type { DockerDaemonItemStatus } from "@/types/docker/response";
 
-/** 单项状态标签（找不到该项时不渲染） */
+/** 状态标签的文案与颜色（口径与后端 Items.status 一一对应） */
+const STATUS_TEXT: Record<
+  string,
+  { text: string; color?: string; icon: React.ReactNode }
+> = {
+  active: { text: "已生效", color: "success", icon: <CheckCircleOutlined /> },
+  pending_restart: {
+    text: "待重启",
+    color: "warning",
+    icon: <ClockCircleOutlined />,
+  },
+  unknown: { text: "状态未知", icon: <QuestionCircleOutlined /> },
+};
+
 export default function DaemonStatusTag({
   item,
 }: {
   item?: DockerDaemonItemStatus;
 }) {
   if (!item) return null;
-  const { status, note, configured, runtime } = item;
-  const detail = [
-    configured ? `配置：${configured}` : null,
-    runtime ? `实际：${runtime}` : null,
-    note,
-  ]
+  const view = STATUS_TEXT[item.status] ?? STATUS_TEXT.unknown;
+  const configured = item.configured || "—";
+  const runtime = item.runtime || "—";
+  const detail = [`配置值：${configured}`, `实际生效值：${runtime}`, item.note]
     .filter(Boolean)
     .join(" ｜ ");
 
-  if (status === "pending_restart") {
-    return (
-      <Tooltip title={detail}>
-        <Tag color="warning" icon={<ClockCircleOutlined />}>
-          待重启生效
-        </Tag>
-      </Tooltip>
-    );
-  }
-  if (status === "unknown") {
-    return (
-      <Tooltip title={detail}>
-        <Tag icon={<QuestionCircleOutlined />}>状态未知</Tag>
-      </Tooltip>
-    );
-  }
   return (
     <Tooltip title={detail}>
-      <Tag color="success" icon={<CheckCircleOutlined />}>
-        已生效
+      <Tag color={view.color} icon={view.icon}>
+        {view.text}
+        <span style={{ marginLeft: 6, opacity: 0.85, fontFamily: "monospace" }}>
+          {configured} / {runtime}
+        </span>
       </Tag>
     </Tooltip>
   );

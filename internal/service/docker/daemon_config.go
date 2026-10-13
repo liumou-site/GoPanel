@@ -6,13 +6,20 @@ package docker
 import (
 	"encoding/json"
 	"fmt"
-	"net/netip"
 	"os"
 	"strings"
 
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
 	"go.uber.org/zap"
+)
+
+// mirrorDefault 镜像加速的「缺省值」：daemon.json 没写 registry-mirrors 时
+// Docker 走 Docker Hub 官方地址。配置页要显示实际生效值，就得把这种
+// 「没写」翻译成它真正的含义，而不是留一片空白。
+const (
+	mirrorDefault      = `https://registry-1.docker.io`
+	mirrorDefaultShort = `Docker Hub（未配置镜像加速）`
 )
 
 // DaemonConfig Docker 守护进程配置（对应 /etc/docker/daemon.json）。
@@ -43,6 +50,20 @@ type DaemonConfig struct {
 	LogMaxFile int `json:"log-max-file,omitempty"`
 	// DataRoot Docker 数据根目录
 	DataRoot string `json:"data-root,omitempty"`
+	// StorageDriver 存储驱动（overlay2 / devicemapper / btrfs / zfs / vfs，可空）
+	StorageDriver string `json:"storage-driver,omitempty"`
+	// DefaultAddressPool 默认 bridge 网络的 IPv4 地址池（如 10.20.0.0/16）
+	DefaultAddressPool string `json:"default-address-pool,omitempty"`
+	// DefaultAddressPoolSize 从地址池切分的子网前缀长度（如 24）
+	DefaultAddressPoolSize int `json:"default-address-pool-size,omitempty"`
+	// BIP 默认 bridge 网络地址（如 172.17.0.1/16），与地址池二选一
+	BIP string `json:"bip,omitempty"`
+	// MaxConcurrentDownloads 最大并行下载数
+	MaxConcurrentDownloads int `json:"max-concurrent-downloads,omitempty"`
+	// MaxConcurrentUploads 最大并行上传数
+	MaxConcurrentUploads int `json:"max-concurrent-uploads,omitempty"`
+	// DefaultULimits 容器默认 ulimit（键为 nofile / nproc 等）
+	DefaultULimits map[string]string `json:"default-ulimits,omitempty"`
 }
 
 // daemonJSONPath 解析 daemon.json 在当前环境下的路径（本机 /etc/docker/daemon.json）。
@@ -50,85 +71,10 @@ func daemonJSONPath() string {
 	return `/etc/docker/daemon.json`
 }
 
-// GetDaemonConfig 读取宿主机 Docker 守护进程配置。
-func (s *Service) GetDaemonConfig() (*DaemonConfig, error) {
-	path := daemonJSONPath()
-	// #nosec G304 -- 路径为固定的 daemon.json 常量路径
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			// 配置文件不存在返回空配置
-			return &DaemonConfig{Iptables: true}, nil
-		}
-		logger.Error(`读取 daemon.json 失败`, zap.String(`path`, path), zap.Error(err))
-		return nil, fmt.Errorf(`读取 daemon.json 失败: %w`, err)
-	}
-	var rawMap map[string]any
-	if err := json.Unmarshal(raw, &rawMap); err != nil {
-		return nil, fmt.Errorf(`解析 daemon.json 失败: %w`, err)
-	}
-	cfg := &DaemonConfig{Iptables: true}
-	if v, ok := rawMap[`registry-mirrors`].([]any); ok {
-		for _, item := range v {
-			if s, ok := item.(string); ok {
-				cfg.RegistryMirrors = append(cfg.RegistryMirrors, s)
-			}
-		}
-	}
-	if v, ok := rawMap[`cgroup-driver`].(string); ok {
-		cfg.CgroupDriver = v
-	}
-	if v, ok := rawMap[`iptables`].(bool); ok {
-		cfg.Iptables = v
-	}
-	if v, ok := rawMap[`live-restore`].(bool); ok {
-		cfg.LiveRestore = v
-	}
-	if v, ok := rawMap[`log-opts`].(map[string]any); ok {
-		if size, ok := v[`max-size`].(string); ok {
-			cfg.LogMaxSize = size
-		}
-		if file, ok := v[`max-file`].(string); ok {
-			var n int
-			if _, err := fmt.Sscanf(file, `%d`, &n); err == nil {
-				cfg.LogMaxFile = n
-			}
-		}
-	}
-	if v, ok := rawMap[`data-root`].(string); ok {
-		cfg.DataRoot = v
-	}
-	readDockerIPv6(rawMap, cfg)
-	return cfg, nil
-}
-
-// readDockerIPv6 读 daemon.json 里的 IPv6 相关字段。
-//
-// `enable-ipv6` 缺省时跟随 `ipv6`：Docker 自身的默认行为就是这样，面板不对
-// 「文件里没写」这件事擅自解释成「关闭」。
-func readDockerIPv6(rawMap map[string]any, cfg *DaemonConfig) {
-	if v, ok := rawMap[`ipv6`].(bool); ok {
-		cfg.IPv6 = v
-	}
-	cfg.EnableIPv6 = cfg.IPv6
-	if v, ok := rawMap[`enable-ipv6`].(bool); ok {
-		cfg.EnableIPv6 = v
-	}
-	if v, ok := rawMap[`ip6tables`].(bool); ok {
-		cfg.IP6Tables = v
-	}
-	if v, ok := rawMap[`fixed-cidr-v6`].(string); ok {
-		cfg.FixedCIDRv6 = v
-	}
-	if v, ok := rawMap[`experimental`].(bool); ok {
-		cfg.Experimental = v
-	}
-}
-
 // UpdateDaemonConfig 合并更新 daemon.json（保留未提及字段）。
 func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	in.FixedCIDRv6 = strings.TrimSpace(in.FixedCIDRv6)
-	if err := validateFixedCIDRv6(in); err != nil {
+	if err := validateDaemonInput(in); err != nil {
 		return err
 	}
 	path := daemonJSONPath()
@@ -142,7 +88,26 @@ func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &merged)
 	}
-	// 写入面板管理的字段
+	writeDockerBase(merged, in)
+	writeDockerRuntime(merged, in)
+	writeDockerIPv6(merged, in)
+	out, err := json.MarshalIndent(merged, ``, `  `)
+	if err != nil {
+		return fmt.Errorf(`序列化 daemon.json 失败: %w`, err)
+	}
+	if err := os.WriteFile(path, out, 0o600); err != nil {
+		logger.Error(`写入 daemon.json 失败`, zap.String(`path`, path), zap.Error(err))
+		return fmt.Errorf(`写入 daemon.json 失败: %w`, err)
+	}
+	logger.Info(`daemon.json 已更新，需重启 Docker 生效`, zap.String(`path`, path))
+	return nil
+}
+
+// writeDockerBase 写入面板的基础字段：镜像加速 / cgroup / iptables / live-restore / 日志 / 数据目录。
+//
+// 空值一律「删键」而不是写空串：daemon.json 里留一个空字段，Docker 可能
+// 拒绝启动或悄悄回退默认值，面板没配的东西不该在文件里留下痕迹。
+func writeDockerBase(merged map[string]any, in *DaemonConfig) {
 	if len(in.RegistryMirrors) > 0 {
 		merged[`registry-mirrors`] = in.RegistryMirrors
 	} else {
@@ -168,18 +133,61 @@ func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	}
 	if in.DataRoot != `` {
 		merged[`data-root`] = in.DataRoot
+	} else {
+		delete(merged, `data-root`)
 	}
-	writeDockerIPv6(merged, in)
-	out, err := json.MarshalIndent(merged, ``, `  `)
-	if err != nil {
-		return fmt.Errorf(`序列化 daemon.json 失败: %w`, err)
+}
+
+// writeDockerRuntime 写入存储 / 网络 / 并发 / ulimit 字段。
+//
+// 两块会在**重启时决定 Docker 能不能起来**的配置，写盘前先由
+// validateDaemonInput 拦一道：存储驱动写错（如 ext4 上写 btrfs）会让
+// dockerd 直接拒绝启动，而校验只能在写盘前做 —— 写完再拦，
+// 上一次重启的现场已经被覆盖了。
+func writeDockerRuntime(merged map[string]any, in *DaemonConfig) {
+	setOrDeleteString(merged, `storage-driver`, in.StorageDriver)
+	if in.DefaultAddressPool != `` {
+		pool := map[string]any{`base`: in.DefaultAddressPool}
+		if in.DefaultAddressPoolSize > 0 {
+			pool[`size`] = in.DefaultAddressPoolSize
+		}
+		merged[`default-address-pool`] = pool
+	} else {
+		delete(merged, `default-address-pool`)
 	}
-	if err := os.WriteFile(path, out, 0o600); err != nil {
-		logger.Error(`写入 daemon.json 失败`, zap.String(`path`, path), zap.Error(err))
-		return fmt.Errorf(`写入 daemon.json 失败: %w`, err)
+	setOrDeleteString(merged, `bip`, in.BIP)
+	setOrDeleteNumber(merged, `max-concurrent-downloads`, in.MaxConcurrentDownloads)
+	setOrDeleteNumber(merged, `max-concurrent-uploads`, in.MaxConcurrentUploads)
+	if len(in.DefaultULimits) > 0 {
+		limits := map[string]any{}
+		for key, val := range in.DefaultULimits {
+			if strings.TrimSpace(val) == `` {
+				continue
+			}
+			limits[key] = val
+		}
+		merged[`default-ulimits`] = limits
+	} else {
+		delete(merged, `default-ulimits`)
 	}
-	logger.Info(`daemon.json 已更新，需重启 Docker 生效`, zap.String(`path`, path))
-	return nil
+}
+
+// setOrDeleteString 非空则写、空则删（避免在 daemon.json 里留下空字段）
+func setOrDeleteString(merged map[string]any, key, value string) {
+	if value != `` {
+		merged[key] = value
+		return
+	}
+	delete(merged, key)
+}
+
+// setOrDeleteNumber 大于 0 则写、否则删
+func setOrDeleteNumber(merged map[string]any, key string, value int) {
+	if value > 0 {
+		merged[key] = value
+		return
+	}
+	delete(merged, key)
 }
 
 // validateDaemonJSONContent 校验 daemon.json 文本是否为合法 JSON 对象。
@@ -189,57 +197,4 @@ func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 func validateDaemonJSONContent(raw []byte) error {
 	var obj map[string]any
 	return json.Unmarshal(raw, &obj)
-}
-
-// validateFixedCIDRv6 校验 IPv6 地址池：必须是合法 IPv6 CIDR。
-//
-// daemon.json 里写错这个字段不是「配置不生效」而是「Docker 起不来」——
-// 值得在写盘前拦一道，把报错留在面板里而不是重启之后。
-func validateFixedCIDRv6(in *DaemonConfig) error {
-	if !in.IPv6 || in.FixedCIDRv6 == `` {
-		return nil
-	}
-	prefix, err := netip.ParsePrefix(in.FixedCIDRv6)
-	if err != nil || !prefix.Addr().Is6() {
-		return fmt.Errorf(`IPv6 地址池不合法（需如 fd00:abcd::/64）: %s`, in.FixedCIDRv6)
-	}
-	return nil
-}
-
-// writeDockerIPv6 把 IPv6 相关字段合并进 daemon.json。
-//
-// 三处取舍：
-//   - `enable-ipv6` 是选项、也是「没说就跟随 ipv6」的字段：值不同的才写，
-//     相同就删掉，免得多出一行与 ipv6 重复且可能被改歪的配置；
-//   - 关闭 IPv6 时把 `fixed-cidr-v6` / `ip6tables` 一并清掉（留着等于残留一条
-//     指向已关闭能力的地址池，重启时 Docker 是否报错要看版本）；
-//   - `fixed-cidr-v6` 必须是 IPv6 CIDR。写错会让 Docker 直接起不来，
-//     这是 daemon.json 里少数「写错就整机容器全停」的字段，值得在这里拦一道。
-func writeDockerIPv6(merged map[string]any, in *DaemonConfig) {
-	merged[`ipv6`] = in.IPv6
-	if in.EnableIPv6 == in.IPv6 {
-		delete(merged, `enable-ipv6`)
-	} else {
-		merged[`enable-ipv6`] = in.EnableIPv6
-	}
-	if !in.IPv6 {
-		delete(merged, `fixed-cidr-v6`)
-		delete(merged, `ip6tables`)
-	} else {
-		if in.FixedCIDRv6 != `` {
-			merged[`fixed-cidr-v6`] = in.FixedCIDRv6
-		} else {
-			delete(merged, `fixed-cidr-v6`)
-		}
-		if in.IP6Tables {
-			merged[`ip6tables`] = true
-		} else {
-			delete(merged, `ip6tables`)
-		}
-	}
-	if in.Experimental {
-		merged[`experimental`] = true
-	} else {
-		delete(merged, `experimental`)
-	}
 }

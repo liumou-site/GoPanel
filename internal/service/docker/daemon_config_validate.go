@@ -1,0 +1,145 @@
+// daemon_config_validate.go daemon.json 写入前的字段校验。
+//
+// 从 daemon_config.go 拆出（单文件 ≤ 300 行门禁）：读写是「搬字段」，
+// 校验是「判断这个值会不会把 Docker 写死」——两件事的判断依据完全不同，
+// 混在一起改一处总要看另一处。
+//
+// 这里的每个校验都对应一类真实故障：
+//   - fixed-cidr-v6 / default-address-pool / bip 写错 → dockerd 起不来；
+//   - storage-driver 写了后端文件系统不支持的驱动 → dockerd 起不来；
+//   - ulimit 写了 `nofile=1.5` 这种 → dockerd 起不来。
+//
+// 共同点是：它们**不该**留到重启之后才告诉用户。
+package docker
+
+import (
+	"fmt"
+	"net/netip"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// ulimitValuePattern ulimit 取值：数字或 `soft/hard`（两段都是数字）
+var ulimitValuePattern = regexp.MustCompile(`^\d+(/\d+)?$`)
+
+// validateDaemonInput 写入 daemon.json 前的整体校验。
+func validateDaemonInput(in *DaemonConfig) error {
+	if err := validateFixedCIDRv6(in); err != nil {
+		return err
+	}
+	if err := validateAddressPool(in); err != nil {
+		return err
+	}
+	if err := validateStorageDriver(in.StorageDriver); err != nil {
+		return err
+	}
+	return validateULimits(in.DefaultULimits)
+}
+
+// validateFixedCIDRv6 校验 IPv6 地址池：必须是合法 IPv6 CIDR。
+//
+// daemon.json 里写错这个字段不是「配置不生效」而是「Docker 起不来」——
+// 值得在写盘前拦一道，把报错留在面板里而不是重启之后。
+func validateFixedCIDRv6(in *DaemonConfig) error {
+	if !in.IPv6 || in.FixedCIDRv6 == `` {
+		return nil
+	}
+	prefix, err := netip.ParsePrefix(in.FixedCIDRv6)
+	if err != nil || !prefix.Addr().Is6() {
+		return fmt.Errorf(`IPv6 地址池不合法（需如 fd00:abcd::/64）: %s`, in.FixedCIDRv6)
+	}
+	return nil
+}
+
+// validateAddressPool 校验默认地址池与 bip。
+//
+// default-address-pool 与 bip 都在配「容器网络从哪段地址拿 IP」：两者同时
+// 出现时行为随版本而异（有的版本 bip 压过地址池，有的直接报冲突），
+// 与其让用户对着「配置了却不生效」猜，不如在写盘时就说清楚只能选一边。
+// 另外地址池的 size 必须大于 base 的前缀长度，否则切不出子网。
+func validateAddressPool(in *DaemonConfig) error {
+	if in.DefaultAddressPool != `` {
+		prefix, err := netip.ParsePrefix(in.DefaultAddressPool)
+		if err != nil || !prefix.Addr().Is4() {
+			return fmt.Errorf(`默认地址池不合法（需如 10.20.0.0/16）: %s`, in.DefaultAddressPool)
+		}
+		if in.BIP != `` {
+			return fmt.Errorf(`默认地址池与 bip 只能配置一个，请清空其中一项`)
+		}
+		size, sizeErr := poolSizeValue(in.DefaultAddressPoolSize)
+		if sizeErr != nil {
+			return sizeErr
+		}
+		if size > 0 && size <= prefix.Bits() {
+			return fmt.Errorf(`地址池前缀长度 %d 必须大于地址池本身的 %d，否则切不出子网`,
+				size, prefix.Bits())
+		}
+	}
+	if in.BIP != `` {
+		prefix, err := netip.ParsePrefix(in.BIP)
+		if err != nil || !prefix.Addr().Is4() {
+			return fmt.Errorf(`bip 不合法（需如 172.17.0.1/16）: %s`, in.BIP)
+		}
+	}
+	if in.DefaultAddressPoolSize < 0 || in.DefaultAddressPoolSize > 32 {
+		return fmt.Errorf(`地址池前缀长度需在 0-32 之间: %d`, in.DefaultAddressPoolSize)
+	}
+	return nil
+}
+
+// poolSizeValue 地址池前缀长度的合法取值（0 表示未填写）
+func poolSizeValue(size int) (int, error) {
+	if size < 0 || size > 32 {
+		return 0, fmt.Errorf(`地址池前缀长度需在 0-32 之间: %d`, size)
+	}
+	return size, nil
+}
+
+// validateStorageDriver 校验存储驱动取值。
+//
+// 只做「枚举内」这一层判断：驱动是否为当前文件系统支持，只有 dockerd
+// 自己知道（ext4 上写 btrfs 会直接拒绝启动）。枚举外的值连试都不用试，
+// 在面板里报掉；枚举内的值交给「重启 + 失败自动还原」兜底。
+func validateStorageDriver(driver string) error {
+	if driver == `` {
+		return nil
+	}
+	if _, ok := storageDrivers[driver]; ok {
+		return nil
+	}
+	return fmt.Errorf(`存储驱动不在 Docker 支持的范围内: %s`, driver)
+}
+
+// validateULimits 校验 default-ulimits 取值（数字或 soft/hard）
+func validateULimits(limits map[string]string) error {
+	for key, val := range limits {
+		text := strings.TrimSpace(val)
+		if text == `` {
+			continue
+		}
+		if !ulimitValuePattern.MatchString(text) {
+			return fmt.Errorf(`ulimit %s 取值不合法（需如 65535 或 1024/65535）: %s`, key, text)
+		}
+		for _, part := range strings.Split(text, `/`) {
+			if n, err := strconv.Atoi(part); err != nil || n < 0 {
+				return fmt.Errorf(`ulimit %s 取值不合法（需如 65535 或 1024/65535）: %s`, key, text)
+			}
+		}
+	}
+	return nil
+}
+
+// storageDrivers Docker 支持的存储驱动枚举（写法与 daemon.json 一致）。
+//
+// 值语义见 docker 官方文档 storage-driver 一节；这里只做拼写与范围拦截。
+var storageDrivers = map[string]struct{}{
+	`overlay2`:       {},
+	`fuse-overlayfs`: {},
+	`btrfs`:          {},
+	`zfs`:            {},
+	`devicemapper`:   {},
+	`vfs`:            {},
+	`aufs`:           {},
+	`overlay`:        {},
+}

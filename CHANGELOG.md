@@ -1,5 +1,51 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-13（Docker：配置页显示「配置值 / 实际生效值」，并补齐更多可配置项）
+
+1. 需求：ISSUE #126。配置页只有开关与「已生效 / 未生效」标签，看不到
+   **现在到底在用什么**——Live Restore 显示「已生效」，但到底开没开、
+   日志上限写的是 10m 还是实际跑着 100m，都得自己去服务器上查。
+
+2. 每个配置项改成两列并排：`configured`（daemon.json 里写的）
+   与 `runtime`（引擎此刻实际在用的），附带 `label` 中文名。
+   - 新增配置页顶部的**对照表**：配置项 / 当前配置值 / 当前生效值 / 状态，
+     差异项排在前面（需要动作的行不该淹在十几行「已生效」里）。
+   - 顶部提示条改成逐项列出「配置值 X ／ 生效值 Y」，不再只报个数。
+   - 判定分三类：布尔项值不同即待重启；文本项「没写」算用默认（默认值写进
+     说明，不算不一致）；列表项（镜像加速 / ulimit）按集合比对，顺序不同不报错。
+   - 读不到的运行时值如实标注「（引擎不上报）」或「（未获取到）」——
+     不给假的实际值。`default-ulimits` 与日志容量参数引擎本就不上报，
+     说明里写清这一点，而不是假装已生效。
+
+3. 补齐配置项（daemon.json）：
+   - 存储驱动 `storage-driver`、默认地址池 `default-address-pool`
+     （含子网前缀长度）、默认网桥地址 `bip`；
+   - 最大并行下载 / 上传数 `max-concurrent-downloads` / `-uploads`；
+   - 容器默认 ulimit `default-ulimits`（面板提供 nofile / nproc 两个常用项）。
+   - 写入沿用「空值删键」的既有口径：没配的字段不会在 daemon.json 里留空值。
+
+4. 新增写盘前校验（`daemon_config_validate.go`）：这几项写错不是「不生效」
+   而是「dockerd 起不来」，值得在写盘前拦下——地址池必须是合法 IPv4 网段、
+   子网前缀要大于地址池本身、地址池与 bip 互斥、存储驱动必须在支持的枚举内、
+   ulimit 只能是数字或 `软/硬`。
+
+5. 改动范围：
+   - 后端 `daemon_config.go` 拆为 `daemon_config.go`（写入）/ `daemon_config_read.go`
+     （读取解析）/ `daemon_config_ipv6.go`（IPv6 联动）/ `daemon_config_validate.go`
+     （校验），均在 300 行门禁内；`daemon_status.go` 重写为「读取运行时事实」，
+     逐项比对拆到 `daemon_status_items.go` 与 `daemon_status_items_text.go`。
+   - 前端：新增 `DaemonStatusTable`（对照表）、`ConfigRuntimeFields`（新增字段
+     区块）、`daemonConfigForm.ts`（表单 ↔ 请求体换算）；`DaemonStatusTag`
+     改为「状态 + 配置值/生效值」；ConfigTab 用对照表替换原先的状态标签堆叠。
+   - 测试：`daemon_status_test.go` 扩到 12 个用例覆盖每类判定（含顺序无关的
+     集合比对、结尾斜杠、未配置走默认）；新增 `daemon_config_runtime_test.go`
+     （新字段读写 + 校验）；新增 `daemon_status_smoke_test.go` 跑全链路并断言
+     界面拿到的 JSON 里两个值都在。
+
+6. 兼容性：接口路径不变，`daemon_config` 请求体新增可选字段、
+   `daemon_status` 的 items 增加 `label` 字段（原 `key`/`status`/`configured`/
+   `runtime`/`note` 保留）。前后端同仓同版本发布。
+
 ### 2026-10-13（Docker：重启改为「可回退」的安全重启）
 
 1. 需求：ISSUE #136。改完 daemon.json 点重启，如果新配置有问题（少个逗号、

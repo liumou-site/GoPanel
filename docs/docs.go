@@ -5791,7 +5791,7 @@ const docTemplate = `{
         },
         "/manager/docker/daemon_status": {
             "get": {
-                "description": "比对 daemon.json（配置意图）与引擎 /info（运行时事实），逐项给出「已生效 / 待重启」",
+                "description": "比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知",
                 "produces": [
                     "application/json"
                 ],
@@ -13177,6 +13177,10 @@ const docTemplate = `{
         "docker.DaemonConfig": {
             "type": "object",
             "properties": {
+                "bip": {
+                    "description": "BIP 默认 bridge 网络地址（如 172.17.0.1/16），与地址池二选一",
+                    "type": "string"
+                },
                 "cgroup-driver": {
                     "description": "CgroupDriver cgroupfs / systemd",
                     "type": "string"
@@ -13184,6 +13188,21 @@ const docTemplate = `{
                 "data-root": {
                     "description": "DataRoot Docker 数据根目录",
                     "type": "string"
+                },
+                "default-address-pool": {
+                    "description": "DefaultAddressPool 默认 bridge 网络的 IPv4 地址池（如 10.20.0.0/16）",
+                    "type": "string"
+                },
+                "default-address-pool-size": {
+                    "description": "DefaultAddressPoolSize 从地址池切分的子网前缀长度（如 24）",
+                    "type": "integer"
+                },
+                "default-ulimits": {
+                    "description": "DefaultULimits 容器默认 ulimit（键为 nofile / nproc 等）",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "enable-ipv6": {
                     "description": "EnableIPv6 是否给新建网络默认启用 IPv6（对应 enable-ipv6，缺省跟随 IPv6）",
@@ -13221,12 +13240,24 @@ const docTemplate = `{
                     "description": "LogMaxSize 日志单文件大小（如 \"10m\"）",
                     "type": "string"
                 },
+                "max-concurrent-downloads": {
+                    "description": "MaxConcurrentDownloads 最大并行下载数",
+                    "type": "integer"
+                },
+                "max-concurrent-uploads": {
+                    "description": "MaxConcurrentUploads 最大并行上传数",
+                    "type": "integer"
+                },
                 "registry-mirrors": {
                     "description": "RegistryMirrors 镜像加速 URL 列表",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "storage-driver": {
+                    "description": "StorageDriver 存储驱动（overlay2 / devicemapper / btrfs / zfs / vfs，可空）",
+                    "type": "string"
                 }
             }
         },
