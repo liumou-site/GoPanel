@@ -35,6 +35,8 @@ func readDockerIPv6(rawMap map[string]any, cfg *DaemonConfig) {
 //     相同就删掉，免得多出一行与 ipv6 重复且可能被改歪的配置；
 //   - 关闭 IPv6 时把 `fixed-cidr-v6` / `ip6tables` 一并清掉（留着等于残留一条
 //     指向已关闭能力的地址池，重启时 Docker 是否报错要看版本）；
+//   - 开 `ip6tables` 时**连带写 `experimental`**：dockerd 启动时强制要求这两者
+//     同时成立，写单条会直接让 Docker 起不来；
 //   - `fixed-cidr-v6` 必须是 IPv6 CIDR。写错会让 Docker 直接起不来，
 //     这是 daemon.json 里少数「写错就整机容器全停」的字段，值得在这里拦一道。
 func writeDockerIPv6(merged map[string]any, in *DaemonConfig) {
@@ -59,7 +61,9 @@ func writeDockerIPv6(merged map[string]any, in *DaemonConfig) {
 			delete(merged, `ip6tables`)
 		}
 	}
-	if in.Experimental {
+	// 开了 ip6tables 就必须带 experimental：dockerd 的启动检查要求如此
+	// （见 validateIPv6Combination），落到文件里不能两条只写一条。
+	if in.Experimental || (in.IPv6 && in.IP6Tables) {
 		merged[`experimental`] = true
 	} else {
 		delete(merged, `experimental`)

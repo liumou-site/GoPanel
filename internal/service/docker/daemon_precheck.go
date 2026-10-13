@@ -32,9 +32,11 @@ type verifiedRestartConfig struct {
 	Advisories []string
 }
 
-// verifyDaemonRestart 重启前预检 daemon.json：语法 → 版本。
+// verifyDaemonRestart 重启前预检 daemon.json：语法 → 组合 → 版本。
 //
 // 语法关：文件存在时必须是合法 JSON 对象（Docker 读不懂的 JSON 不必送进重启）。
+// 组合关：字段之间的硬约束（开 IPv6 却没填地址池之类）与引擎版本无关，
+// 文件本身就能判定会挂，不必等重启。
 // 版本关只在**能拿到引擎版本**时生效 —— 拿不到版本却拦住重启，会让
 // 「引擎已经挂了、想重启恢复」的场景彻底没辙，那是帮倒忙。
 func (s *Service) verifyDaemonRestart() verifiedRestartConfig {
@@ -64,6 +66,15 @@ func verifyDaemonRestartAt(path string, version DockerVersion, versionKnown bool
 	if err != nil {
 		out.Blocked = true
 		out.Reason = fmt.Sprintf(`daemon.json 不是合法的 JSON，Docker 将无法启动: %s`, err.Error())
+		return out
+	}
+	// 组合关：字段之间的硬约束（如开 IPv6 却没填地址池）与引擎版本无关，
+	// 手写或由旧版面板写下的文件都可能踩中，重启前先拦一道比事后还原便宜。
+	// 复用配置写入那一套口径（validateIPv6Combination）—— 同一份文件，
+	// 无论是在面板里改的还是手写的，判断标准应当一致。
+	if err := validateDaemonJSONCombination(raw); err != nil {
+		out.Blocked = true
+		out.Reason = err.Error()
 		return out
 	}
 	if !versionKnown {

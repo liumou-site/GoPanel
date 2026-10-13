@@ -125,12 +125,17 @@ func (h *Handler) DaemonStatusGet(c *gin.Context) {
 
 // DaemonConfigUpdate 更新 Docker 守护进程配置。
 //
+// 校验不通过时**拦截写入**并返回 400：互斥项（地址池 vs bip）、非法取值
+// （存储驱动 / ulimit / 网段）都是「改完会让 dockerd 起不来」的问题，
+// 不该写进 daemon.json 再给一句警告，更不该当成 500 服务错误。
+//
 // @Summary 更新 Docker 守护进程配置
-// @Description 合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效
+// @Description 合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效；配置项互斥或取值不合法时拦截保存并返回 400（DOCKER.DAEMON_CONFIG.CONFLICT / DOCKER.DAEMON_CONFIG.INVALID）
 // @Tags docker
 // @Produce json
 // @Param body body dockersvc.DaemonConfig true "配置"
 // @Success 200 {object} response.Body
+// @Failure 400 {object} response.Body "配置项互斥或取值不合法"
 // @Router /manager/docker/daemon_config [put]
 func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
 	var cfg dockersvc.DaemonConfig
@@ -139,6 +144,11 @@ func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
 		return
 	}
 	if err := h.svc.UpdateDaemonConfig(&cfg); err != nil {
+		// 带业务错误码（互斥 / 非法取值）→ 400 并给出可执行提示；
+		// 落盘失败等其余情况才走 500。
+		if codedError(c, err) {
+			return
+		}
 		response.ServerError(c, "更新 Docker 配置失败: "+err.Error())
 		return
 	}

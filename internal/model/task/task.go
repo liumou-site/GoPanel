@@ -78,6 +78,10 @@ const (
 	OperateServiceInstall = `service_install`
 	// OperateContainerCreate 创建容器（镜像检查/拉取 + 创建 + 启动）
 	OperateContainerCreate = `container_create`
+	// OperateImageClean 镜像清理（按模式 / ID 批量删除并汇总释放空间）
+	OperateImageClean = `image_clean`
+	// OperateInfraClean 容器 / 网络 / 卷清理（批量删除并汇总释放空间）
+	OperateInfraClean = `infra_clean`
 )
 
 // ValidStatus 校验状态筛选取值

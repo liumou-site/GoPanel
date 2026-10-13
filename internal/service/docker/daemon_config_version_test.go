@@ -203,4 +203,19 @@ func TestVerifyDaemonRestartAt(t *testing.T) {
 	if out := verifyDaemonRestartAt(dir+`/absent.json`, v26, true); out.Blocked {
 		t.Fatal("daemon.json 不存在时应放行")
 	}
+
+	// 跨字段硬约束（开 IPv6 却没填地址池）：与引擎版本无关，重启前就拦下。
+	// 手写、或由旧版面板写下的文件都可能踩中 —— 这一关不能因为版本未知而跳过。
+	fatal := write(`fatal.json`, `{"ipv6": true}`)
+	for _, tc := range []struct {
+		name  string
+		known bool
+	}{
+		{`版本已知`, true},
+		{`版本未知`, false},
+	} {
+		if out := verifyDaemonRestartAt(fatal, v26, tc.known); !out.Blocked {
+			t.Fatalf("%s：开 IPv6 未填地址池应拦下重启", tc.name)
+		}
+	}
 }

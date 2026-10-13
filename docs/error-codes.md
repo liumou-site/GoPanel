@@ -51,6 +51,16 @@
 | `DOCKER.NETWORK.RECREATE_FAILED` | 网络已删除但重建失败 | 按原配置重新创建（原网络已不存在） |
 | `DOCKER.DAEMON.UNAVAILABLE` | Docker 引擎不可用 | 确认 Docker 已启动且 socket 可访问 |
 
+## Docker 守护进程配置（daemon.json）
+
+保存配置时会**在写盘前拦截**互斥项与非法取值：写错这些字段得到的不是「配置没生效」
+而是「dockerd 起不来」，因此失败时直接拒绝保存（HTTP 400），而不是写进去再给一句警告。
+
+| 错误码 | 描述 | 用户可执行的动作 |
+| --- | --- | --- |
+| `DOCKER.DAEMON_CONFIG.CONFLICT` | 配置项互斥（如默认地址池与 bip 同时配置） | 只保留其中一项后再保存 |
+| `DOCKER.DAEMON_CONFIG.INVALID` | 配置取值不合法（网段 / 存储驱动 / ulimit / 镜像加速地址） | 按提示修正后再保存 |
+
 ## Docker 容器 / 镜像
 
 | 错误码 | 描述 | 用户可执行的动作 |

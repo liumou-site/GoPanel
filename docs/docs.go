@@ -5703,7 +5703,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效",
+                "description": "合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效；配置项互斥或取值不合法时拦截保存并返回 400（DOCKER.DAEMON_CONFIG.CONFLICT / DOCKER.DAEMON_CONFIG.INVALID）",
                 "produces": [
                     "application/json"
                 ],
@@ -5725,6 +5725,12 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "配置项互斥或取值不合法",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -5838,7 +5844,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "按 ID 列表批量删除镜像",
+                "description": "创建后台清理任务并立即返回 task_id：逐条删除镜像、汇总释放空间，进度经任务中心轮询；前端不设请求超时",
                 "consumes": [
                     "application/json"
                 ],
@@ -5851,7 +5857,7 @@ const docTemplate = `{
                 "summary": "批量清理镜像",
                 "parameters": [
                     {
-                        "description": "待删除镜像 ID 列表",
+                        "description": "待删除镜像 ID 列表与清理模式",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -5862,7 +5868,13 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同类清理任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -6079,7 +6091,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "按标识列表批量删除停止的容器 / 未使用的网络或卷（容器不带 force，运行中会被引擎拒绝）",
+                "description": "创建后台清理任务并立即返回 task_id：逐条删除停止的容器 / 未使用网络或卷（容器不带 force，运行中会被引擎拒绝），\n结束时汇总删除数与释放空间；进度经任务中心轮询，前端不设请求超时",
                 "consumes": [
                     "application/json"
                 ],
@@ -6103,7 +6115,13 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同类清理任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -12926,11 +12944,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "ids": {
-                    "description": "待删除镜像 ID 列表",
+                    "description": "待删除镜像 ID 列表（可空，空则按 mode 全量）",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "mode": {
+                    "description": "清理模式：untagged / unused",
+                    "type": "string"
                 }
             }
         },

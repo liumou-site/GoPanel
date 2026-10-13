@@ -54,14 +54,10 @@ export interface DockerImageCleanItem {
   created: number;
 }
 
-/** 批量清理镜像结果 */
-export interface DockerImageCleanResult {
-  /** 下行数据：成功删除数 */
-  deleted: number;
-  /** 下行数据：失败数 */
-  failed: number;
-  /** 下行数据：失败错误列表 */
-  errors: string[];
+/** 清理后台任务创建结果（镜像 / 容器 / 网络 / 卷通用） */
+export interface DockerCleanTaskResult {
+  /** 下行数据：后台任务 ID（供进度弹窗与任务中心轮询） */
+  task_id: string;
 }
 
 /** 清理对象类型：container 停止的容器 / network 网络 / volume 卷 */
@@ -87,16 +83,6 @@ export interface DockerInfraCleanItem {
   image?: string;
   /** 下行数据：容器状态（仅容器：exited / created / dead） */
   status?: string;
-}
-
-/** 批量清理容器 / 网络 / 卷结果 */
-export interface DockerInfraCleanResult {
-  /** 下行数据：成功删除数 */
-  deleted: number;
-  /** 下行数据：失败数 */
-  failed: number;
-  /** 下行数据：失败错误列表 */
-  errors: string[];
 }
 
 export interface DockerNetworkItem {

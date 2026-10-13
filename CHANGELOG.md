@@ -49,6 +49,47 @@
    可选字段，原字段保留；前后端同仓同版本发布。swagger 由 `swag init` 重新生成。
 
 
+### 2026-10-13（Docker：修掉「写 IPv6 就起不来」——跨字段约束前置拦截）
+
+1. 需求：ISSUE #136。用户按面板写入 IPv6 配置后，`systemctl restart docker`
+   直接失败、Docker 起不来。这不是「配置没生效」，是**整机容器停摆**。
+
+2. 根因（对照 dockerd v26 源码逐条核实）——面板能写出三种让守护进程拒绝启动的
+   daemon.json，而写盘前的校验只查了**单个字段**，没查**字段之间的关系**：
+   - `{"ipv6": true, "ip6tables": true, "fixed-cidr-v6": "..."}`：
+     `experimental` 未开时 dockerd 报
+     `ip6tables rules are only available if experimental features are enabled`
+     （`daemon/daemon_unix.go`）。旧写入逻辑只在用户**单独**勾了 experimental
+     时才写这个键，于是「勾 ip6tables」这条最常见的路径必然写出坏配置。
+   - `{"ipv6": true}`：没填地址池，dockerd 报
+     `IPv6 is enabled for the default bridge, but no subnet is configured`
+     （同文件）。面板允许「开 IPv6 不填池」，还给它显示成「已生效」。
+   - 开关只是画在界面上，没有一条规则把这两组字段绑在一起。
+
+3. 修法分三层，都在**重启之前**：
+   - **写盘前校验**（`validateIPv6Combination`）：开 IPv6 必须先填地址池；
+     开 ip6tables 必须同时开 experimental。两条任一不满足即返回可读错误，
+     配置**不进 daemon.json**，Docker 完全没被动过。错误文案直接写
+     「dockerd 会拒绝启动」与「怎么办」。
+     只在 `ipv6` 打开时校验地址池：关着时 Docker 不看这个字段，拦下属于误伤。
+   - **写入联动**：`writeDockerIPv6` 在写 `ip6tables: true` 时**连带写
+     `experimental: true`**。校验与写入说同一件事，不靠调用方记得。
+   - **界面收口**：IPv6 区块里地址池在开 IPv6 时标必填 + 校验空值；
+     勾 `ip6tables` 自动帮勾上 `experimental`（关掉时不联动，用户可能在别处要用）；
+     新建 `ip6tables` 状态项，与 `fixed-cidr-v6` 一样把「组合会让 dockerd 拒绝
+     启动」直接摆在配置页上，而不是等重启失败。
+
+4. 配置页新增的 `ip6tables` 状态项与 `fixed-cidr-v6` 的风险提示，优先级高于
+   「是否已生效」：组合非法时先说风险——用户此时要处理的是那份写坏的组合，
+   不是等一次重启。
+
+5. 验证：`go build ./...`、`go vet ./internal/...`、`go test ./internal/...` 全绿；
+   新增 `daemon_ipv6_fatal_test.go` 覆盖「三种致命组合必须拦下」「三种合法组合
+   不误伤」「validateDaemonInput 确实接上了规则」「开 ip6tables 落盘必带
+   experimental」「界面状态把空池 + 开 IPv6 标成待处理」；
+   既有 `TestWriteDockerIPv6` 补断言「写 ip6tables 时 experimental 一并落盘」；
+   `tool/checkline` 全库 ≤ 300 行。
+
 ### 2026-10-13（依赖：glsm 迁移到 cnb.cool/liuyi178/library/glsm）
 
 1. 需求：ISSUE #141。glsm 从 `gitee.com/liumou_site/glsm/v2` 改为
@@ -75,6 +116,40 @@
 
 5. 验证：`go build ./...`、`go vet`、`go mod verify` 通过；
    `internal/app` 与 `internal/service/sshguard` 单测通过。
+
+### 2026-10-13（Docker：镜像 / 容器 / 网络 / 卷清理改为后台任务）
+
+1. 需求：ISSUE #140。清理是一次同步 HTTP 请求：删几百个镜像、几十个卷可能要
+   跑上一两分钟，前端请求超时先炸，用户看不到进度，也不知道到底清掉了多少空间。
+
+2. 清理全部转为**后台任务**（任务中心 `operate=image_clean / infra_clean`）：
+   - 接口只做「创建任务并立即返回 `task_id`」，不在请求里等删除完成；
+   - 前端清理弹窗确认后立刻弹出**任务进度弹窗**，轮询任务详情显示逐条删除
+     进度与实时日志；关掉弹窗不影响任务，可随时在「任务中心」继续看；
+   - 前端两个清理请求**不设超时**（`timeout: 0`），创建即返回，从根上避免
+     「清到一半前端报超时」。
+
+3. 结束时**汇总释放空间**：删除前从候选查询拿到每个镜像的大小、每个卷的
+   磁盘占用（删除后引擎不再上报），逐条累计，任务 `result` 给出
+   「清理完成：删除 N 个镜像，释放 X」（有失败再补「失败 M 个」）。容器与
+   网络的磁盘占用由镜像 / 卷承载，引擎不单独上报——如实说明不计入释放量，
+   不编造数字。镜像删除后顺手 `ImagePrune` 清一次新产生的悬空层。
+
+4. 改动范围：
+   - 后端新增 `internal/service/docker/image_clean_task.go` /
+     `infra_clean_task.go`：任务创建、候选归集（含大小）、逐条删除与结果汇总；
+     同步版 `CleanImages` / `CleanInfra` 移除，handler 改为返回 `task_id`
+     （同类清理任务进行中返回 409）。
+   - `internal/model/task/task.go` 新增 `OperateImageClean` / `OperateInfraClean`。
+   - 前端新增 `useBackgroundTask` hook 收敛「创建任务 → 进度弹窗 → 关闭刷新」
+     的状态；`CleanImagesModal` / `CleanInfraModals` 改为回调 `onTaskCreated`，
+     `ImagesTab` / `InfraTab` / `ContainersTab` 挂 `TaskProgressModal`。
+   - 测试：`clean_task_test.go` 覆盖结果文案（含卷 / 网络的释放空间口径）、
+     类型与模式中文名、标签摘要兜底。
+
+5. 兼容性：`POST /manager/docker/image_clean` 与 `/infra_clean` 的**响应结构
+   变更**（由清理结果改为 `{task_id}`），请求体沿用原字段（`image_clean` 新增
+   可选 `mode`）。前后端同仓同版本发布。
 
 ### 2026-10-13（Docker：配置页显示「配置值 / 实际生效值」，并补齐更多可配置项）
 

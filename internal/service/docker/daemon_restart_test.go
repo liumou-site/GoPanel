@@ -53,6 +53,37 @@ func TestValidateDaemonJSONFileMissing(t *testing.T) {
 	}
 }
 
+// TestValidateDaemonJSONFileCombination 语法合法但组合致命的配置也要在重启前拦下。
+//
+// 场景是「旧版面板写下的文件」或「手工改过的文件」：语法没问题，重启却必挂。
+func TestValidateDaemonJSONFileCombination(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		ok   bool
+	}{
+		{name: `开 IPv6 没填地址池`, body: `{"ipv6": true}`, ok: false},
+		{name: `开 ip6tables 没开试验特性`, body: `{"ipv6": true, "ip6tables": true, "fixed-cidr-v6": "fd00:abcd::/64"}`, ok: false},
+		{name: `完整合法组合`, body: `{"ipv6": true, "ip6tables": true, "experimental": true, "fixed-cidr-v6": "fd00:abcd::/64"}`, ok: true},
+		{name: `没开 IPv6（残留字段无所谓）`, body: `{"ip6tables": true}`, ok: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := t.TempDir() + `/daemon.json`
+			if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			err := validateDaemonJSONFile(path)
+			if tc.ok && err != nil {
+				t.Fatalf("合法配置被误拦: %v", err)
+			}
+			if !tc.ok && err == nil {
+				t.Fatal("会写死 dockerd 的组合未被拦下")
+			}
+		})
+	}
+}
+
 // TestBackupAndRestoreDaemonJSON 备份 → 改写 → 还原，文件内容应逐字节回到原样。
 func TestBackupAndRestoreDaemonJSON(t *testing.T) {
 	dir := t.TempDir()
