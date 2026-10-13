@@ -5,6 +5,10 @@
  * 两步之间可「上一步 / 下一步」往返；两步内容均保持挂载（仅切换可见性），
  * 返回上一步时已填参数、渠道、自定义变量与编排内容全部保留。
  *
+ * 第三步是**后台任务的进度窗口**：安装请求创建任务后立即返回，进度、步骤、
+ * 日志都来自任务行 —— 关掉抽屉也不影响安装，随时能在「任务中心」接着看，
+ * 大镜像不会再因为前端等待超时而安装失败。
+ *
  * 状态与请求逻辑在 @/hooks/useInstallDrawer；本文件只做步骤编排与渲染。
  */
 import { Button, Drawer, Space, Steps } from "antd";
@@ -83,6 +87,9 @@ export default function InstallDrawer({
       open={open}
       onClose={onClose}
       destroyOnHidden
+      // 安装进行中时点遮罩不关闭：避免误触丢掉进度视图（任务本身不受影响，
+      // 仍可在任务中心查看）；关闭按钮始终可用
+      maskClosable={step !== STEP_PROGRESS}
       extra={
         <Space>
           {step === STEP_PROGRESS ? null : step === STEP_PARAMS ? (

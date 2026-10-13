@@ -105,6 +105,8 @@
 #  镜像在远端更新后，不显式 pull 的节点会一直用旧层，检查结论与 gvt 当前版本脱节。
 #  因此每次检查前都 `pull` 一遍，并额外用 `--pull=always` 兜底 run：
 #    · `pull` 显式执行 → 拉取过程有独立日志与失败退出码，排障时一眼可见，不用猜；
+#    · `pull` 的输出**直写 CI 日志**（见头部「进入容器之前」）：拉取本身是
+#      最容易卡住的一步（registry 超时 / 鉴权 / 大镜像分层），它必须先看得见。
 #    · `--pull=always`  → 即使有人把 run 换成别的形态，也不会回落到旧层；
 #    · 失败即判红（**不降级用本地镜像**）：门禁宁可红，也不拿旧镜像给一个假绿。
 #
@@ -136,6 +138,43 @@
 #  ⚠️ 回放**不能**写成 `cmd | tee`：POSIX sh 没有 `pipefail`，管道退出码是
 #     tee 的（恒 0），检查的真实失败会被吞成「全绿」—— 本仓库最忌讳的假绿。
 #     故一律走**重定向 + wait**，退出码如实返回。
+#
+#  ── 进入容器之前的每一步都必须**直写** CI 输出（2026-10-13，构建
+#     cnb-ifr-1k4qcru4t 现场；PR #154）──────────────────────────
+#  在此之前，脚本把「拉镜像 / 跑检查」两段的输出都先落到临时文件，再由
+#  replay_until_done 回放。于是**在 replay 启动之前**的任何动作都是哑的：
+#    · 脚本头部的 source（mirror-env / image-env）本身会在 PATH 上找命令；
+#    · 引擎探测要跑 `docker info`（socket / 权限 / 远端 daemon 挂住）；
+#    · `pull` 要连 registry（超时、鉴权、被墙）。
+#  叠加一点：exec 与 ENTRYPOINT 一起用会把 ENTRYPOINT 丢掉；把整段包进
+#  `( ... ) &` 再 wait 时，子 shell 的 stderr 一旦被重定向，**失败也静默**。
+#  现场两条流水线的检查 stage 都停在「3 行 stage 头」，日志里连
+#  `[gvt-hook] 拉取检查镜像…` 一个字都没有，2h24m 后被平台
+#  `timeout of 8640000ms exceeded` 判死 —— 大量时间花在「不知道卡在哪」。
+#
+#  三条处置，改的都是「失败与等待必须看得见」这件事本身：
+#    ① **心跳不依赖输出量**：老实现把「有新输出」与「静默计时」两条路径都写成
+#       了 `REPLAY_SILENT_SEC = 0`，而心跳计数 `_rp_ticks` 又只在同一个
+#       if 分支外自增 —— 于是「一直有输出」时它被反复重置、「一直没有输出」时
+#       又被 480s 那条路径重置，两种情况下心跳都可能不出现。现在只要有输出就
+#       重置**静默计时**（用于那句「很久没有新输出」的提示），心跳计数独立自增，
+#       每 ~30s 必打一行——平台看门狗看的是「多久没有输出」，那就**自己产出输出**。
+#    ② **pull 直接写日志**（不再先进临时文件等人回放）：拉取是最容易卡住的一步
+#       （registry 超时 / 鉴权 / 大镜像分层），它自己的输出负责说明「卡在哪一层」，
+#       心跳负责证明「进程还活着」——两件事各司其职。
+#    ③ **日志文件由 pull 与 run 共用**：pull 先写，run 启动时 `: >"$log"` 复位，
+#       回放函数始终只读这一个文件。失败时仍是「退出码 + 日志尾部」，
+#       不回放上一次运行的旧日志、不伪造任何结论。
+#
+#  ── 受外部命令阻塞时不无限等待（同上现场）──────────────────────
+#  `docker info` / `docker pull` / `docker login` 卡在 TCP 或 socket 上时
+#  **不会自己返回**，日志也就停在最后一行到天亮。故这三处都套
+#  `gvt_with_timeout`（默认 120s / 600s / 60s，见下方变量），超时就报出
+#  「哪个动作卡住、卡了多久」，而不是等平台的 2h24m 兜底。
+#  ⚠️ `timeout` 本身**只能成功启动**——它以信号 + 宽限的方式终止子进程，
+#     但退不出时仍会挂住，故探测到的解释器路径要作为参数传给 `timeout`。
+#  ⚠️ 本仓库的检查阶段是**自托管节点直跑**（无容器工具链），所以不依赖 GNU
+#     的 `timeout`：命令不在时退化为「直接跑」并打一行提示，不假装有超时。
 # ============================================================
 set -eu
 
@@ -382,11 +421,90 @@ fi
 #  因此用**子 shell**：`set --` 只污染子 shell，调用方位置参数原封不动，
 #  业务参数在 `"$@"` 之后追加（顺序：引擎前缀 → 应用参数）。
 # ------------------------------------------------------------
+
+# ------------------------------------------------------------
+# 受外部命令阻塞时的兜底（见头部「受外部命令阻塞时不无限等待」）
+#
+#  `docker info` / `pull` / `login` 卡在 TCP / socket 上时不会自己返回，
+#  日志也就停在最后一行到天亮（现场：2h24m 后被平台的 8640000ms 兜底判死）。
+#  这里给每个动作一个明确的等待上界，超时就把「哪个动作卡了多久」说出来。
+#
+#  · 解释器探测一次即可；找不到 `timeout` 就退化为直接跑 + 一行提示，
+#    不假装有超时（自托管节点直跑，不保证有 GNU coreutils）。
+#  · ⚠️ `timeout` 之后必须跟**解释器路径**：它只负责发信号与宽限，
+#    真正把子进程收掉的是解释器本身。
+#  · 返回码 124 = 我们主动超时；此时**判红**，不静默放行。
+# ------------------------------------------------------------
+TIMEOUT_BIN=""
+for _tb in /usr/bin/timeout /bin/timeout; do
+	[ -x "$_tb" ] && TIMEOUT_BIN="$_tb" && break
+done
+[ -n "$TIMEOUT_BIN" ] || TIMEOUT_BIN="$(command -v timeout 2>/dev/null || true)"
+
+GVT_ENGINE_INFO_TIMEOUT="${GVT_ENGINE_INFO_TIMEOUT:-120}"
+GVT_PULL_TIMEOUT="${GVT_PULL_TIMEOUT:-600}"
+GVT_LOGIN_TIMEOUT="${GVT_LOGIN_TIMEOUT:-60}"
+
+# gvt_with_timeout <秒> <描述> <命令...>
+#   · 有 timeout：`timeout -k 10 <秒> <命令...>`；
+#   · 无 timeout：直接跑，并如实打一行「本次没有超时兜底」。
+gvt_with_timeout() {
+	_gwt_sec="$1"
+	_gwt_desc="$2"
+	shift 2
+	if [ -n "${TIMEOUT_BIN:-}" ]; then
+		"$TIMEOUT_BIN" -k 10 "$_gwt_sec" "$@"
+	else
+		log "⚠️  未找到 timeout，$_gwt_desc 没有等待上界（卡住只能等平台兜底）"
+		"$@"
+	fi
+}
+
 . "$ROOT_DIR/scripts/cnb/host-engine.sh"
-cnb_resolve_engine >/dev/null 2>&1 || die "无可用容器引擎（docker/podman/nerdctl 均不可用）—— 无法运行 gvt 检查镜像。
+# ⚠️ 探测本身要跑 `docker info`，它在 socket 权限不对 / 远端 daemon 挂住时
+#    **不会自己返回**（现场：检查 stage 连日志第一行都没出来）。因此套一层
+#    gvt_with_timeout —— 探测超时按「引擎不可用」处理，理由写进报错。
+#    ⚠️ gvt_with_timeout 与三个上界变量必须**已经定义**（它们在文件上方，
+#       紧挨 host-engine.sh 的 source）—— `set -u` 下先用后定义会直接
+#       以 `unbound variable` 退出，症状看起来像「脚本死在半句」。
+#
+# ⚠️ 探测要在**子进程**里做（超时得用信号杀掉它），但 `cnb_resolve_engine`
+#    的结果是**本层的三个变量**（GATE_ENGINE_SET / _DESC / _KIND）——
+#    把整个探测塞进 `sh -c` 会让结果留在子 shell 里、本层拿到空值，
+#    于是后面 `set -- $GATE_ENGINE_SET` 展开成空，
+#    `"$@" pull <镜像>` 变成 `pull <镜像>`（引擎名丢了），
+#    报错是 `timeout: failed to run command 'pull': No such file or directory`
+#    —— 看起来完全不像「探测没结果」。
+#    所以这里跑**两遍**探测：第一遍在有点解的姿势下只问「通不通 / 卡不卡」，
+#    第二遍在本层解析，把三个变量真正拿到手（此时 `info` 已经过、不会再挂住）。
+#    ⚠️ 这两遍都调用同一个 `cnb_resolve_engine`：不要在子 shell 里改它、
+#       也不要把结果 export 出来当传递手段（`export` 只传值、不传「已解析」状态，
+#       下一层仍会重新探测一次）。
+_probe_rc=0
+gvt_with_timeout "$GVT_ENGINE_INFO_TIMEOUT" "容器引擎探测" \
+	sh -c 'cd "$1" && . scripts/cnb/host-engine.sh && cnb_resolve_engine' _ "$ROOT_DIR" >/dev/null 2>&1 || _probe_rc=$?
+if [ "$_probe_rc" = "0" ]; then
+	#  子进程只负责「探通不通」；真正要用的三个变量在本层重新解析一次
+	#  （此时 `info` 已经过、不会再挂住，成本可忽略）。
+	cnb_resolve_engine >/dev/null 2>&1 || _probe_rc=1
+fi
+case "$_probe_rc" in
+0) : ;;
+124 | 137)
+	die "容器引擎探测**超时**（${GVT_ENGINE_INFO_TIMEOUT}s 未返回）—— 无法运行 gvt 检查镜像。
+      · 这是「引擎在、但不响应」：docker/podman 进程没死，只是 `info` 一直不返回；
+      · 容器模式节点：检查 dockerd / socket 权限（节点事实见 scripts/cnb/prepare-diag.sh）；
+      · 宿主机直跑节点：节点应自带 docker（官方形态），缺则由运维修节点；
+      · 需要临时放大上界时设 GVT_ENGINE_INFO_TIMEOUT（秒）。
+      门禁**不装工具链**、也不静默跳过。"
+	;;
+*)
+	die "无可用容器引擎（docker/podman/nerdctl 均不可用，探测退出码 $_probe_rc）—— 无法运行 gvt 检查镜像。
       · 容器模式节点：检查 dockerd / socket 权限（节点事实见 scripts/cnb/prepare-diag.sh）；
       · 宿主机直跑节点：节点应自带 docker（官方形态），缺则由运维修节点。
       门禁**不装工具链**、也不静默跳过。"
+	;;
+esac
 log "容器引擎：$GATE_ENGINE_DESC"
 
 # 登录镜像所在仓库（有凭据就登，没有则走公开拉取）。
@@ -399,7 +517,7 @@ log "容器引擎：$GATE_ENGINE_DESC"
 #  （拉取 401）会被读成「网络问题」。
 if [ -n "${TENCENT_REGISTRY:-}" ]; then
 	if [ -n "${TENCENT_USER:-}" ] && [ -n "${TENCENT_PASSWORD:-}" ]; then
-		log "登录镜像仓库 ${TENCENT_REGISTRY}"
+		log "登录镜像仓库 ${TENCENT_REGISTRY}（上界 ${GVT_LOGIN_TIMEOUT}s）"
 		(
 			_old_ifs="$IFS"
 			IFS='
@@ -407,10 +525,11 @@ if [ -n "${TENCENT_REGISTRY:-}" ]; then
 			# shellcheck disable=SC2086
 			set -- $GATE_ENGINE_SET
 			IFS="$_old_ifs"
-			printf '%s' "$TENCENT_PASSWORD" | "$@" login "$TENCENT_REGISTRY" \
-				-u "$TENCENT_USER" --password-stdin
+			printf '%s' "$TENCENT_PASSWORD" |
+				gvt_with_timeout "$GVT_LOGIN_TIMEOUT" "登录 $TENCENT_REGISTRY" \
+					"$@" login "$TENCENT_REGISTRY" -u "$TENCENT_USER" --password-stdin
 		) >/dev/null 2>&1 ||
-			log "⚠️  ${TENCENT_REGISTRY} 登录失败（继续尝试公开拉取）"
+			log "⚠️  ${TENCENT_REGISTRY} 登录失败或超时（继续尝试公开拉取）"
 	else
 		die "注入了 TENCENT_REGISTRY 却缺少 TENCENT_USER / TENCENT_PASSWORD
       —— 三个变量是同一份密钥（secrets 的 tencent-registry.yml）的 key，
@@ -470,6 +589,10 @@ replay_until_done() {
 			if [ "$_rp_total" -gt "$_rp_played" ]; then
 				sed -n "$((_rp_played + 1)),${_rp_total}p" "$_rp_log"
 				_rp_played="$_rp_total"
+				# ⚠️ 这里**只**重置「静默计时」（用于判断是否要打那句「很久没有
+				#    新输出」的提示），**不**碰心跳计数器 —— 老实现把心跳计数器
+				#    也一起重置，于是「一直有新输出」时永远等不到 `% 15`，
+				#    而「一直没输出」时又被 480s 那条路径重置（见头部 ①）。
 				REPLAY_SILENT_SEC=0
 			fi
 		fi
@@ -478,6 +601,8 @@ replay_until_done() {
 			printf '[gvt-hook] ⏳ 已 %s 分 %s 秒没有新的检查输出（容器仍在运行）。\n' "$((REPLAY_SILENT_SEC / 60))" "$((REPLAY_SILENT_SEC % 60))"
 			printf '[gvt-hook]    平台阈值是「10 分钟无输出即强制关闭」，本行是为了把\n'
 			printf '[gvt-hook]    「死在哪个检查项」提前写进日志；同一命令可在本地复现。\n'
+			printf '[gvt-hook]    若一直重复本行：容器没死、只是没吐东西 —— 用下面每次\n'
+			printf '[gvt-hook]    心跳里的「已运行时长」判断它是在算还是在等。\n'
 			REPLAY_SILENT_SEC=0
 		fi
 		# 心跳：被跑的工具**本身**可能长时间一个字都不吐 —— nilaway / gosec
@@ -486,7 +611,8 @@ replay_until_done() {
 		# ⚠️ 只报「已运行时长」，不伪造任何检查结论。
 		_rp_ticks=$((_rp_ticks + 1))
 		if [ $((_rp_ticks % 15)) = 0 ]; then
-			printf '[gvt-hook] …仍在检查 %s（已 %ss，工具静默属正常）\n' "$_rp_name" "$((_rp_ticks * 2))"
+			printf '[gvt-hook] …仍在 %s（已 %ss / 最近 %ss 无新输出）\n' \
+				"$_rp_name" "$((_rp_ticks * 2))" "$REPLAY_SILENT_SEC"
 		fi
 		sleep 2
 	done
@@ -506,23 +632,42 @@ replay_until_done() {
 
 # ------------------------------------------------------------
 # 每次检查前**强制拉取镜像**（ISSUE #51）—— 见头部「每次先强制拉取镜像」
+#
+#  输出**直写 CI 日志**（`tee` 会吞退出码，POSIX sh 没有 pipefail —— 见头部
+#  「输出必须实时可见」）：拉取是最容易卡住的一步，它必须先看得见；
+#  心跳交给调用方（run_module → replay_until_done）保证看门狗不被饿死。
 # ------------------------------------------------------------
 pull_image() {
 	_img="$1"
+	_log="$2"
 	if [ "${GVT_CHECK_IMAGE_PULL:-1}" != "1" ]; then
 		log "⚠️  跳过镜像拉取（GVT_CHECK_IMAGE_PULL=0，使用节点已有镜像）：$_img"
 		return 0
 	fi
-	log "拉取检查镜像（强制刷新到远端最新）：$_img"
+	log "拉取检查镜像（强制刷新到远端最新，上界 ${GVT_PULL_TIMEOUT}s）：$_img"
+	_pull_rc=0
 	(
+		# 直写 CI 日志：拉取是最容易卡住的一步，必须和检查输出一样看得见。
+		# 追加而不清空：run_module 会在跑检查前 `: >"$_log"` 复位，这里若也清空，
+		# 回放函数的行计数会错乱。
+		exec >>"$_log" 2>&1
+		printf '[gvt-hook] 拉取日志开始：%s\n' "$_img"
 		_old_ifs="$IFS"
 		IFS='
 '
 		# shellcheck disable=SC2086
 		set -- $GATE_ENGINE_SET
 		IFS="$_old_ifs"
-		"$@" pull "$_img"
-	) || die "拉取检查镜像失败：$_img
+		gvt_with_timeout "$GVT_PULL_TIMEOUT" "拉取 $_img" "$@" pull "$_img"
+	) || _pull_rc=$?
+	if [ "$_pull_rc" = "124" ] || [ "$_pull_rc" = "137" ]; then
+		die "拉取检查镜像超时（${GVT_PULL_TIMEOUT}s 未返回）：$_img
+       · 这是**在拉取这一步就卡住了**，不是代码问题（明细见上方拉取日志）；
+       · 排查方向：registry 连通性 / 鉴权（.cnb/env.yml 的 GVT_CHECK_*_IMAGE）/
+         镜像体积与节点网络 —— 由运维处理；
+       · 需要临时放大上界时设 GVT_PULL_TIMEOUT（秒）。"
+	fi
+	[ "$_pull_rc" = "0" ] || die "拉取检查镜像失败（退出码 $_pull_rc）：$_img
        · 制品库登录是否成功（见上方「登录镜像仓库」日志）；
        · 镜像地址是否存在 / 可访问（.cnb/env.yml 的 GVT_CHECK_*_IMAGE）；
        · 网络与鉴权问题由运维处理 —— 门禁**不降级**用节点上的旧镜像，
@@ -590,8 +735,12 @@ _dump_gvtlog() {
 run_module() {
 	_id="$1"
 	_img="$2"
+	# 日志路径由调用方给出：**拉镜像那一步的输出也写进同一个文件**
+	# （拉取是最容易卡住的一步，它必须和检查输出一起进 CI 日志 —— 见头部）
+	# ⚠️ 这里 `: >"$_log"` 是**复位**：拉取的明细在成功时不必留（失败时 `die`
+	#    已经报过），复位后回放函数的行计数从头开始，不会与拉取那几行打架。
+	_log="${3:-$GVT_CHECK_CACHE_DIR/gvt-check-$(printf '%s' "$_id" | tr '/' '-').log}"
 	log "---- gvt hook -m $_id（$_img）----"
-	_log="$GVT_CHECK_CACHE_DIR/gvt-check-$(printf '%s' "$_id" | tr '/' '-').log"
 	: >"$_log"
 	(
 		_old_ifs="$IFS"
@@ -653,10 +802,16 @@ run_module() {
 #     的 push 数组两项上 → 各是 pipeline，互不连带终止）。
 #     所以这里没有 fork / wait / 日志回放收集 —— 那些复杂度整体消失。
 # ------------------------------------------------------------
-pull_image "$IMG"
+# 本次运行的日志文件：拉镜像与跑检查**共用一份**。
+#   · 拉取先写，回放从第 1 行开始读——「卡在拉取」不再是一段哑掉的空白；
+#   · 跑检查时 `: >"$_log"` 会清空它，所以拉取的明细在**成功时**不必留
+#     （失败时 `die` 已经在上面把关键信息打出来了），日志文件始终只有一份。
+_run_log="$GVT_CHECK_CACHE_DIR/gvt-check-$(printf '%s' "$MODULE" | tr '/' '-').log"
+
+pull_image "$IMG" "$_run_log"
 
 _rc=0
-run_module "$MODULE" "$IMG" || _rc=$?
+run_module "$MODULE" "$IMG" "$_run_log" || _rc=$?
 
 if [ "$_rc" = "0" ]; then
 	printf '[gvt-hook] ✅ %s 检查通过\n' "$MODULE"

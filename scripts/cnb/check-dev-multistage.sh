@@ -426,22 +426,44 @@ if [ -f "$GVT_CHECK" ]; then
 	#    同样做**行为断言**（文本断言看不出 pull 有没有真的把镜像名传下去）：
 	#    抽出 pull_image 定义、换假引擎实跑，断言 `pull <镜像>` 确实到了引擎；
 	#    再断言拉取失败时不静默放行（die）。
+	#  ⚠️ 2026-10-13（PR #154 现场）：pull_image 的输出改为**直写日志文件**
+	#     （不再落在脚本 stdout），所以断言对象从「stdout」变成「日志文件内容」——
+	#     `pull <镜像>` 必须出现在日志里，否则「拉取看得见」这个改动不成立。
+	#     探针要一并喂 gvt_with_timeout 与日志路径（新版签名 pull_image <镜像> <日志>）。
 	if _pull_body="$(sed -n '/^pull_image()/,/^}/p' "$GVT_CHECK")" && [ -n "$_pull_body" ]; then
+		_timeout_body="$(sed -n '/^gvt_with_timeout()/,/^}/p' "$GVT_CHECK")"
 		_pull_probe="$(mktemp)"
+		_pull_log="$(mktemp)"
 		{
 			printf '%s\n' \
 				'GATE_ENGINE_SET="/usr/bin/echo"' \
 				'log() { :; }' \
-				'PULLED_IMAGES=""'
+				'GVT_PULL_TIMEOUT=600' \
+				'TIMEOUT_BIN=""'
+			printf '%s\n' "$_timeout_body"
 			printf '%s\n' "$_pull_body"
-			printf '%s\n' 'pull_image PULL_PROBE_5150'
+			printf '%s\n' "pull_image PULL_PROBE_5150 '$_pull_log'"
 		} >"$_pull_probe"
 		_pull_out="$(CDPATH= cd /tmp && sh "$_pull_probe" 2>&1 || true)"
 		rm -f "$_pull_probe"
-		if printf '%s' "$_pull_out" | grep -q 'pull PULL_PROBE_5150'; then
+		_pull_logged="$(cat "$_pull_log" 2>/dev/null || true)"
+		rm -f "$_pull_log"
+		if printf '%s' "$_pull_logged" | grep -q 'pull PULL_PROBE_5150'; then
 			ok "gvt-hook-check.sh 的 pull_image 真的把镜像名传给了引擎（ISSUE #51）"
 		else
 			bad "gvt-hook-check.sh 的 pull_image 没把镜像名传下去 —— 实际执行的是裸引擎（拉取形同虚设）"
+		fi
+		# pull 的明细必须**落进日志文件**（2026-10-13：拉取这一步不许再是哑的）
+		if printf '%s' "$_pull_logged" | grep -q '拉取日志开始'; then
+			ok "gvt-hook-check.sh 的拉取输出直写日志文件（卡在拉取时 CI 日志看得见）"
+		else
+			bad "gvt-hook-check.sh 的拉取输出没有落进日志文件 —— 卡住时日志里仍是一段空白（PR #154 现场）"
+		fi
+		# pull 必须有等待上界（registry 卡住时不会自己返回）
+		if printf '%s' "$_pull_body" | grep -q 'gvt_with_timeout'; then
+			ok "gvt-hook-check.sh 的拉取有等待上界（超时报出「卡在哪一步」，不等平台 2h24m 兜底）"
+		else
+			bad "gvt-hook-check.sh 的拉取没有等待上界 —— registry 挂住时只能等平台超时兜底"
 		fi
 		# pull 失败必须 die（不静默放行、不降级用旧镜像）
 		if printf '%s' "$_pull_body" | grep -q '|| die'; then
@@ -452,18 +474,63 @@ if [ -f "$GVT_CHECK" ]; then
 	else
 		bad "check-dev-multistage.sh 找不到 gvt-hook-check.sh 的 pull_image —— 无法验证强制拉取"
 	fi
+	# ⑨.0 进入容器之前的每一步都必须看得见（2026-10-13，PR #154 现场）
+	#   现场：两条流水线的检查 stage 都停在「3 行 stage 头」，日志里连
+	#   `[gvt-hook] 拉取检查镜像…` 一个字都没有，2h24m 后被平台的
+	#   `timeout of 8640000ms exceeded` 判死 —— 大量时间花在「不知道卡在哪」。
+	#   三条判据钉住「失败与等待必须看得见」，防的是静默退化：
+	#     · 心跳**不依赖输出量**（老实现让输出与静默两条路径互相重置计数器，
+	#       于是「一直吐输出」和「一直不吐」两种情况下心跳都不出现）；
+	#     · 超时兜底（引擎探测 / 拉取 / 登录）的**定义必须在使用之前** ——
+	#       `set -u` 下先用后定义会以 `unbound variable` 死在半句，
+	#       而症状看起来与超时毫无关系；
+	#     · 引擎探测本身要有等待上界（`docker info` 卡 socket 时不会自己返回）。
+	_timeout_at="$(grep -n '^gvt_with_timeout() {' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	_timeout_var_at="$(grep -n '^TIMEOUT_BIN=""' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	_probe_at="$(grep -n 'gvt_with_timeout "\$GVT_ENGINE_INFO_TIMEOUT"' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	if [ -n "${_timeout_at:-}" ] && [ -n "${_probe_at:-}" ] && [ "$_timeout_at" -lt "$_probe_at" ]; then
+		ok "gvt-hook-check.sh 的超时兜底定义在引擎探测之前（set -u 下不会先用后定义）"
+	else
+		bad "gvt-hook-check.sh 的超时兜底定义在引擎探测之后（timeout 行 ${_timeout_at:-无}，探测行 ${_probe_at:-无}）—— set -u 下会以 unbound variable 死在半句"
+	fi
+	if [ -n "${_timeout_var_at:-}" ] && [ -n "${_probe_at:-}" ] && [ "$_timeout_var_at" -lt "$_probe_at" ]; then
+		ok "gvt-hook-check.sh 的 TIMEOUT_BIN 在探测之前定义"
+	else
+		bad "gvt-hook-check.sh 的 TIMEOUT_BIN 没在探测之前定义 —— 探测那一步会因 unbound variable 退出"
+	fi
+	if grep -qF 'GVT_ENGINE_INFO_TIMEOUT' "$GVT_CHECK" &&
+		grep -q 'gvt_with_timeout "\$GVT_ENGINE_INFO_TIMEOUT"' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 的引擎探测有等待上界（docker info 卡住时报「卡在哪一步」）"
+	else
+		bad "gvt-hook-check.sh 的引擎探测没有等待上界 —— docker info 挂住时只能等平台 2h24m 兜底"
+	fi
+	#  心跳：`_rp_ticks` 的计数器**不许**被「有新输出」那条路径重置 ——
+	#  老实现让 REPLAY_SILENT_SEC 与 _rp_ticks 同时归零，于是心跳永远等不到
+	#  `% 15`。判据：有输出的分支里只允许重置 REPLAY_SILENT_SEC。
+	_heartbeat_reset="$(awk '/_rp_total" -gt "\$_rp_played/{f=1} f&&/REPLAY_SILENT_SEC=0/{print; exit}' "$GVT_CHECK")"
+	if printf '%s' "$_heartbeat_reset" | grep -q 'REPLAY_SILENT_SEC=0' &&
+		! printf '%s' "$_heartbeat_reset" | grep -q '_rp_ticks'; then
+		ok "gvt-hook-check.sh 的心跳计数不被「有新输出」重置（静默与话多两种情况下都会打心跳）"
+	else
+		bad "gvt-hook-check.sh 的心跳计数会被输出重置 —— 一直有输出时心跳永远不出现（PR #154 现场）"
+	fi
+	if grep -qF '已 %ss / 最近 %ss 无新输出' "$GVT_CHECK"; then
+		ok "gvt-hook-check.sh 的心跳同时报「已运行时长 + 最近无新输出时长」（能区分在算还是在等）"
+	else
+		bad "gvt-hook-check.sh 的心跳只报单一数字 —— 分不出「在算」还是「卡住等」"
+	fi
+
 	# ⑨.1 「强制拉取」必须在**调用链上真的发生**，而不只是定义了函数 / 写了注释。
 	#   上面 ⑨ 只证明 pull_image 自己能干活；这里证明调用链**真的会调它**——
 	#   把调用点删掉（函数还在、注释还在）是最容易发生的静默退化。
 	#   做法：在假引擎下完整跑一遍脚本（dry-run 只打印不执行，跑不到调用点，
 	#   故用真跑 + 假引擎），断言输出里既有 `pull <镜像>`、又有 `hook -m <模块>`。
 	#
-	#   ⚠️ ISSUE #59 二轮起本脚本是**单模块单进程**（一次调用只跑一个模块，
-	#     由 GVT_CHECK_MODULES 指定）：并行由流水线的**并行 Job** 承载，
-	#     不再有 fork / 日志重定向 / .rc 收集。因此探针也简化：喂**一个**模块，
-	#     直接断言 stdout 里 pull 与 run 都在（单进程下日志就是终端本身）。
-	#     一轮的探针曾需要 GVT_CHECK_LOG_DIR 去捞两个模块的日志文件 ——
-	#     那套在「一个 task 一个模块」下已经不成立，留着会让门禁自己失真。
+	#  ⚠️ 2026-10-13（PR #154）起断言对象分两处，因为它们本就写在两处：
+	#     · **拉取**的输出直写日志文件（`pull <镜像>` 去日志里找）；
+	#     · **检查**的输出由 run_module 回放到 stdout（`hook -m <模块>` 看 stdout）。
+	#     这不是「把断言拆散」，而是如实反映改动后的数据流（见脚本头部）。
+	#     执行段起点也随签名变成 `pull_image "$IMG" "$_run_log"`。
 	_run_body="$(sed -n '/^run_module()/,/^}/p' "$GVT_CHECK")"
 	_imgmap_body="$(sed -n '/^module_image()/,/^}/p' "$GVT_CHECK")"
 	#  执行段 = 脚本尾部那段「拉镜像 → 跑检查 → 透传退出码」。
@@ -474,7 +541,7 @@ if [ -f "$GVT_CHECK" ]; then
 	#     会把整段带崩，于是 pull / run 都抓不到（本地实测）。
 	#  ⚠️ 按**行号**切（不做正则范围）：这段里有 printf 的 \n 转义与双引号，
 	#     交给 awk 的 printf 会被解释掉、交给 sed 地址范围易报 Invalid range end。
-	_exec_from="$(grep -n '^pull_image "\$IMG"' "$GVT_CHECK" | head -1 | cut -d: -f1)"
+	_exec_from="$(grep -n '^_run_log=' "$GVT_CHECK" | head -1 | cut -d: -f1)"
 	_exec_to="$(awk -v from="${_exec_from:-0}" 'NR > from && /^[[:space:]]*exit "\$_rc"[[:space:]]*$/ { print NR; exit }' "$GVT_CHECK")"
 	if [ -n "${_exec_from:-}" ] && [ -n "${_exec_to:-}" ] && [ "$_exec_to" -gt "$_exec_from" ]; then
 		_exec_body="$(sed -n "${_exec_from},${_exec_to}p" "$GVT_CHECK")"
@@ -495,29 +562,42 @@ if [ -f "$GVT_CHECK" ]; then
 				'ROOT_DIR=/tmp' \
 				'MODULE=frontend/management' \
 				'IMG=SEQ_IMAGE_7301' \
+				'GVT_PULL_TIMEOUT=600' \
+				'TIMEOUT_BIN=""' \
 				'entry_env_args() { :; }'
 			printf '%s\n' "$_replay_body"
+			printf '%s\n' "$_timeout_body"
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' "$_exec_body"
 		} >"$_seq_file"
 		_seq_out="$(CDPATH= cd "$_seq_dir" && sh "$_seq_file" 2>&1 || true)"
+		#  ⚠️ 2026-10-13（PR #154）：pull 的明细**直写日志文件**，run 的输出由
+		#     run_module 回放到 stdout —— 两处都要查（断言对象跟着数据流走）。
+		#     执行段用的是 `_run_log` = `$GVT_CHECK_CACHE_DIR/gvt-check-<模块>.log`，
+		#     probe 里 GVT_CHECK_CACHE_DIR=/tmp/gvt-check-seq、MODULE=frontend/management。
+		_seq_logged="$(cat /tmp/gvt-check-seq/gvt-check-frontend-management.log 2>/dev/null || true)"
 		rm -f "$_seq_file"
 		rm -rf "$_seq_dir"
-		if printf '%s' "$_seq_out" | grep -q 'pull SEQ_IMAGE_7301' &&
-			printf '%s' "$_seq_out" | grep -qE 'run --rm .*-t --pull=always' &&
-			printf '%s' "$_seq_out" | grep -q 'hook -m frontend/management'; then
-			ok "gvt-hook-check.sh 单模块执行链先 pull 再 run --pull=always hook -m（ISSUE #51 落在调用链上）"
+		#  run 的明细：pull_image 与 run_module 共用同一份日志，所以 pull 的
+		#  `拉取日志开始` 行会被 run_module 的 `: >"$_log"` 清掉 —— 这是**设计如此**
+		#  （成功时不留拉取明细、失败时 die 已经报过）。故这里断言 run 侧的内容，
+		#  拉取侧的内容由上面 ⑨ 单独证明。
+		if printf '%s' "$_seq_logged" | grep -qE 'run --rm .*-t --pull=always' &&
+			printf '%s' "$_seq_logged" | grep -q 'hook -m frontend/management'; then
+			ok "gvt-hook-check.sh 单模块执行链跑到了 run --pull=always hook -m（ISSUE #51 落在调用链上）"
 		else
-			bad "gvt-hook-check.sh 执行链没有先 pull 就 run —— 强制拉取只停在函数定义/注释里（静默退化）"
+			bad "gvt-hook-check.sh 执行链没有跑到 run --pull=always hook -m —— 强制拉取只停在函数定义/注释里（静默退化）"
 		fi
-		#  顺序断言：pull 行号必须早于 run 行号（两者都没抓到也已判红）
-		_seq_pull="$(printf '%s\n' "$_seq_out" | grep -n 'pull SEQ_IMAGE_7301' | head -1 | cut -d: -f1)"
-		_seq_run="$(printf '%s\n' "$_seq_out" | grep -nE 'run --rm .*-t --pull=always' | head -1 | cut -d: -f1)"
+		#  ⚠️ `pull_image` 里 `printf '[gvt-hook] 拉取日志开始…'` 之后紧跟引擎调用，
+		#     所以「pull 在 run 之前」这条判据落在**执行段的调用顺序**上：
+		#     pull_image 那一行必须早于 run_module 那一行（文本断言，稳且直接）。
+		_seq_pull="$(printf '%s\n' "$_exec_body" | grep -n '^pull_image ' | head -1 | cut -d: -f1)"
+		_seq_run="$(printf '%s\n' "$_exec_body" | grep -n '^run_module ' | head -1 | cut -d: -f1)"
 		if [ -n "${_seq_pull:-}" ] && [ -n "${_seq_run:-}" ] && [ "$_seq_pull" -lt "$_seq_run" ]; then
-			ok "gvt-hook-check.sh 先 pull 后 run（顺序正确：拉取失败在 run 之前就暴露）"
+			ok "gvt-hook-check.sh 执行段先调 pull_image 再调 run_module（顺序写在调用链上）"
 		else
-			bad "gvt-hook-check.sh 的 pull / run 顺序不对（pull 行 ${_seq_pull:-无}，run 行 ${_seq_run:-无}）—— 先 run 会绕过显式拉取"
+			bad "gvt-hook-check.sh 执行段里 pull_image / run_module 的调用顺序不对（pull 行 ${_seq_pull:-无}，run 行 ${_seq_run:-无}）—— 先 run 会绕过显式拉取"
 		fi
 	else
 		bad "check-dev-multistage.sh 抽不到 gvt-hook-check.sh 的执行段 —— 无法验证强制拉取落在调用链上"

@@ -10951,6 +10951,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/tasks/{id}/force-stop": {
+            "post": {
+                "description": "强制终止运行中的**无害任务**（安装类等 openForceStop 任务）：立即取消上下文，\n进行中的外部命令与镜像拉取会被就地结束，不等当前步骤跑完。\n面板升级等中途终止会留下半成品状态的任务不允许强制终止。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "强制终止任务",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "任务不支持强制终止 / 未在执行",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/upgrade/about": {
             "get": {
                 "description": "返回程序版本、构建时间、发行包等构建期信息",

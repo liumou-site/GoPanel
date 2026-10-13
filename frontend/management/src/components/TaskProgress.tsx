@@ -3,9 +3,12 @@
  * 任务中心的任务（应用安装、证书签发与续期等）共用本组件：
  * 请求创建任务后立即返回 taskId，进度与日志都由任务行持久化，
  * 因此关掉弹窗也能在「任务中心」继续查看，不依赖任何前端超时。
+ *
+ * 安装类任务允许「强制终止」（task.force_stop）：立即结束正在执行的外部
+ * 命令（拉大镜像 / compose up），不必等当前步骤跑完。
  */
 import { useEffect, useRef, useState } from "react";
-import { Progress, Typography } from "antd";
+import { Button, Popconfirm, Progress, Space, Typography } from "antd";
 import {
   CheckCircleFilled,
   CloseCircleFilled,
@@ -13,6 +16,7 @@ import {
   SyncOutlined,
 } from "@ant-design/icons";
 import { getTaskDetail } from "@/api/task";
+import { useTaskStop } from "@/hooks/useTaskStop";
 import type { TaskItem } from "@/types/task/response";
 import { formatDateTime } from "@/utils/format";
 import "./task-progress.css";
@@ -71,6 +75,11 @@ export default function TaskProgress({
   const [task, setTask] = useState<TaskItem | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
   const finishedRef = useRef(false);
+  // 终止后立刻补一次轮询，不等下一个周期
+  const [pollKey, setPollKey] = useState(0);
+  const { stopping, cancel, forceStop } = useTaskStop(() =>
+    setPollKey((k) => k + 1),
+  );
 
   useEffect(() => {
     let stopped = false;
@@ -115,7 +124,7 @@ export default function TaskProgress({
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskId]);
+  }, [taskId, pollKey]);
 
   // 日志自动滚到底部
   useEffect(() => {
@@ -150,6 +159,30 @@ export default function TaskProgress({
       />
       {task?.current_step && (
         <div className="task-progress-step">当前步骤：{task.current_step}</div>
+      )}
+      {task?.status === "running" && (
+        <Space size={4}>
+          <Button
+            size="small"
+            loading={stopping}
+            onClick={() => cancel(taskId)}
+          >
+            取消
+          </Button>
+          {task.force_stop && (
+            <Popconfirm
+              title="强制终止该任务？"
+              description="正在执行的外部命令（拉镜像 / 启动容器）会被立即结束，可能留下未完成的中间状态，可重新执行。"
+              okText="强制终止"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => forceStop(taskId)}
+            >
+              <Button size="small" danger loading={stopping}>
+                强制终止
+              </Button>
+            </Popconfirm>
+          )}
+        </Space>
       )}
       {task?.result && (
         <div className="task-progress-result">{task.result}</div>

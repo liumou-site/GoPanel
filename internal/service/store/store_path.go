@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
 )
 
 // absStorePath 把商店侧的落盘路径换算为绝对路径（已是绝对路径时原样返回）
@@ -47,6 +48,12 @@ func storeAppWorkDir(root, repoKey, ident string) string {
 // storeAppWorkDirOf 按应用记录换算工作目录（buildInstallPlan 使用）
 func storeAppWorkDirOf(root string, app *storedata.App) string {
 	return storeAppWorkDir(root, app.RepoKey, app.Ident)
+}
+
+// storeAppEnvFileOf 按应用记录换算明文变量文件路径
+// （统一规范：应用工作目录下的 .env，见 docs/store/env-file.md）
+func storeAppEnvFileOf(root string, app *storedata.App) string {
+	return filepath.Join(storeAppWorkDirOf(root, app), envfile.FileName)
 }
 
 // storeRepoDirSegmentMaxLen 目录段长度上限（超过会被截断并追加短哈希）

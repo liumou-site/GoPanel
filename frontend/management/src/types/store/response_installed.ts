@@ -28,7 +28,7 @@ export interface StoreInstalledItem {
   env_file: string;
   /** 下行数据：变量列表（文本） */
   vars: string;
-  /** 下行数据：安装状态 */
+  /** 下行数据：安装状态（installed / installed:edited / installing / failed） */
   status: string;
   /** 下行数据：安装日志 */
   logs: string;

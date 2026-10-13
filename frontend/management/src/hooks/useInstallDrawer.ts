@@ -1,16 +1,16 @@
 /** 应用安装向导数据逻辑：详情加载、编排生成、安装提交
  * （自定义取值见 useInstallExtras，数据库关联见 useInstallDatabase）。 */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Form, message } from "antd";
-import { applyStoreApp, getStoreAppDetail } from "@/api/store";
+import { applyStoreApp } from "@/api/store";
 import type { StoreAppItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 import {
-  buildInitialValues,
   groupOptions,
   normalizeSubmitValues,
 } from "@/views/Store/DynamicOptionForm";
 import { useInstallExtras } from "./useInstallExtras";
+import { useInstallLoad } from "./useInstallLoad";
 import { useInstallDatabase } from "./useInstallDatabase";
 import { useInstallMounts } from "./useInstallMounts";
 import { useInstallPermissions } from "./useInstallPermissions";
@@ -89,36 +89,24 @@ export function useInstallDrawer(
     setPlanDatabases,
   );
 
-  useEffect(() => {
-    if (!open || !app) {
-      return;
-    }
-    getStoreAppDetail(app.id)
-      .then((data) => {
-        setDetail(data);
-        setChannel(data.channel || "");
-        form.resetFields();
-        form.setFieldsValue(buildInitialValues(data.options || []));
-        // 挂载配置：宿主机路径 / 容器路径 / 属主属组以应用声明回填，用户可修改或新增
-        loadMountDefaults(data.volumes);
-        // 端口与防火墙：以应用声明回填，防火墙默认放行；特殊权限确认每次重置
-        loadPortDefaults(data.ports);
-        setPermissionsConfirmed(false);
-        // 应用声明了数据库需求：按组填充关联表单默认值并拉取可选实例
-        if (data.databases && data.databases.length > 0) {
-          loadDatabaseFormDefaults(data.ident, data.databases);
-        }
-      })
-      .catch((err) => message.error(reportError(err, "读取应用详情失败")));
-    setStep(STEP_PARAMS);
-    setTaskId("");
-    resetPlan();
-    resetMounts();
-    resetPorts();
-    resetDatabases();
-    lastPlanSignature.current = "";
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, app]);
+  useInstallLoad({
+    app,
+    open,
+    form,
+    setDetail,
+    setChannel,
+    setStep,
+    setTaskId,
+    setPermissionsConfirmed,
+    loadMountDefaults,
+    loadPortDefaults,
+    loadDatabaseFormDefaults,
+    resetPlan,
+    resetMounts,
+    resetPorts,
+    resetDatabases,
+    lastPlanSignature,
+  });
 
   const advancedGroups = useMemo(
     () => groupOptions(detail?.options || [], true),
@@ -227,10 +215,12 @@ export function useInstallDrawer(
         ports,
         permissions_confirmed: permissionsConfirmed,
       });
-      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求
+      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求。
+      // 这里顺手刷一次已安装列表：安装记录已落「安装中」，用户切过去能看到它。
       if (result.task_id) {
         setTaskId(result.task_id);
         setStep(STEP_PROGRESS);
+        onInstalled();
         return;
       }
       message.success(

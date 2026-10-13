@@ -5,8 +5,18 @@
  * 可随时在「任务中心」打开同一任务继续查看实时进度。
  */
 import { useEffect, useRef, useState } from "react";
-import { Alert, Modal, Progress, Tag, Typography } from "antd";
+import {
+  Alert,
+  Button,
+  Modal,
+  Popconfirm,
+  Progress,
+  Space,
+  Tag,
+  Typography,
+} from "antd";
 import { getTaskDetail } from "@/api/task";
+import { useTaskStop } from "@/hooks/useTaskStop";
 import type { TaskItem } from "@/types/task/response";
 import "./docker.css";
 
@@ -28,7 +38,12 @@ const STATUS_META: Record<string, { color: string; text: string }> = {
 
 export default function TaskProgressModal({ taskId, title, onClose }: Props) {
   const [task, setTask] = useState<TaskItem | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const logsRef = useRef<HTMLPreElement | null>(null);
+  // 终止后立刻拉一次状态，不用等下一个轮询周期
+  const { stopping, cancel, forceStop } = useTaskStop(() =>
+    setReloadKey((k) => k + 1),
+  );
 
   // 轮询任务详情：执行中每 3 秒刷新，终态后停止
   useEffect(() => {
@@ -49,7 +64,7 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [taskId]);
+  }, [taskId, reloadKey]);
 
   // 执行中日志自动滚动到底部（tail 效果）
   useEffect(() => {
@@ -90,6 +105,30 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
               />
             )}
             {task.current_step && <Tag>{task.current_step}</Tag>}
+            {running && (
+              <Space size={4}>
+                <Button
+                  size="small"
+                  loading={stopping}
+                  onClick={() => cancel(task.id)}
+                >
+                  取消
+                </Button>
+                {task.force_stop && (
+                  <Popconfirm
+                    title="强制终止该任务？"
+                    description="正在执行的外部命令（拉镜像 / 启动容器）会被立即结束，可能留下未完成的中间状态，可重新执行。"
+                    okText="强制终止"
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() => forceStop(task.id)}
+                  >
+                    <Button size="small" danger loading={stopping}>
+                      强制终止
+                    </Button>
+                  </Popconfirm>
+                )}
+              </Space>
+            )}
           </div>
           {task.status === "success" && task.result && (
             <Alert type="success" showIcon message={task.result} />

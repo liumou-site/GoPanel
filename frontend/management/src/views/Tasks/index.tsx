@@ -4,23 +4,21 @@ import {
   Button,
   Drawer,
   Input,
-  Popconfirm,
   Progress,
   Select,
   Space,
   Table,
   Tag,
-  Tooltip,
   message,
 } from "antd";
-import type { ColumnsType } from "antd/es/table";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
-import { cancelTask, deleteTask, getTaskDetail, getTaskList } from "@/api/task";
-import type { TaskItem, TaskStatus } from "@/types/task/response";
+import { deleteTask, getTaskDetail, getTaskList } from "@/api/task";
+import { useTaskStop } from "@/hooks/useTaskStop";
+import type { TaskItem } from "@/types/task/response";
 import { StatusTag, TYPE_NAMES } from "./TaskTags";
+import { TaskColumns } from "./TaskColumns";
 import { reportError } from "@/utils/error";
-import { formatDateTime } from "@/utils/format";
 import "./tasks.css";
 
 export default function ManagerTasks() {
@@ -93,15 +91,7 @@ export default function ManagerTasks() {
     return () => clearInterval(logTimerRef.current);
   }, [logVisible, logTask]);
 
-  const handleCancel = async (task: TaskItem) => {
-    try {
-      await cancelTask(task.id);
-      message.success("已发送取消请求，任务将在当前步骤结束后停止");
-      load();
-    } catch (err) {
-      message.error(reportError(err, "取消失败"));
-    }
-  };
+  const { stopping, cancel, forceStop } = useTaskStop(load);
 
   const handleDelete = async (task: TaskItem) => {
     try {
@@ -113,90 +103,13 @@ export default function ManagerTasks() {
     }
   };
 
-  const columns: ColumnsType<TaskItem> = [
-    {
-      title: "任务",
-      dataIndex: "name",
-      ellipsis: true,
-      render: (v: string, record) => (
-        <Tooltip title="点击查看任务详情与日志">
-          <Button type="link" size="small" onClick={() => openLogs(record)}>
-            {v}
-          </Button>
-        </Tooltip>
-      ),
-    },
-    {
-      title: "类型",
-      dataIndex: "type",
-      width: 100,
-      render: (v: string) => TYPE_NAMES[v] || v,
-    },
-    {
-      title: "状态",
-      dataIndex: "status",
-      width: 110,
-      render: (v: TaskStatus) => <StatusTag status={v} />,
-    },
-    {
-      title: "进度",
-      dataIndex: "progress",
-      width: 160,
-      render: (v: number, record) => (
-        <Space direction="vertical" size={0} style={{ width: "100%" }}>
-          {record.status === "running" ? (
-            <Progress percent={v} size="small" status="active" />
-          ) : (
-            <Tag>{v}%</Tag>
-          )}
-          <Tooltip title={record.current_step}>
-            <span className="task-step">{record.current_step || "-"}</span>
-          </Tooltip>
-        </Space>
-      ),
-    },
-    {
-      title: "结果",
-      dataIndex: "error_msg",
-      ellipsis: true,
-      render: (v: string, record) =>
-        (record.status === "success" ? record.result : v) || "-",
-    },
-    {
-      title: "创建时间",
-      dataIndex: "created",
-      width: 170,
-      render: (v: number) => (v ? formatDateTime(v * 1000) : "-"),
-    },
-    {
-      title: "操作",
-      width: 150,
-      render: (_, record) => (
-        <Space size={4}>
-          {record.status === "running" && (
-            <Popconfirm
-              title="取消该任务？将在当前步骤结束后停止。"
-              onConfirm={() => handleCancel(record)}
-            >
-              <Button type="link" size="small">
-                取消
-              </Button>
-            </Popconfirm>
-          )}
-          {record.status !== "running" && (
-            <Popconfirm
-              title="删除该任务记录？"
-              onConfirm={() => handleDelete(record)}
-            >
-              <Button type="link" size="small" danger>
-                删除
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
-      ),
-    },
-  ];
+  const columns = TaskColumns({
+    stopping,
+    onLogs: openLogs,
+    onCancel: cancel,
+    onForceStop: forceStop,
+    onDelete: handleDelete,
+  });
 
   return (
     <div>
@@ -257,33 +170,50 @@ export default function ManagerTasks() {
         destroyOnHidden
         extra={
           logTask?.status === "running" ? (
-            <Tag color="processing">执行中（日志自动刷新）</Tag>
+            <Space>
+              <Tag color="processing">执行中（日志自动刷新）</Tag>
+              <Button
+                size="small"
+                loading={stopping}
+                onClick={() => cancel(logTask.id)}
+              >
+                取消
+              </Button>
+              {logTask.force_stop && (
+                <Button
+                  size="small"
+                  danger
+                  loading={stopping}
+                  onClick={() => forceStop(logTask.id)}
+                >
+                  强制终止
+                </Button>
+              )}
+            </Space>
           ) : null
         }
       >
         {logTask && (
-          <>
-            <Space direction="vertical" size={8} style={{ width: "100%" }}>
-              <Space wrap>
-                <StatusTag status={logTask.status} />
-                {logTask.status === "running" && (
-                  <Progress
-                    percent={logTask.progress}
-                    size="small"
-                    style={{ width: 200 }}
-                  />
-                )}
-                {logTask.current_step && <Tag>{logTask.current_step}</Tag>}
-              </Space>
-              {logTask.status === "success" && logTask.result && (
-                <div className="task-result">{logTask.result}</div>
+          <Space direction="vertical" size={8} style={{ width: "100%" }}>
+            <Space wrap>
+              <StatusTag status={logTask.status} />
+              {logTask.status === "running" && (
+                <Progress
+                  percent={logTask.progress}
+                  size="small"
+                  style={{ width: 200 }}
+                />
               )}
-              {logTask.error_msg && (
-                <div className="task-error">{logTask.error_msg}</div>
-              )}
-              <pre className="task-logs">{logTask.logs || "暂无日志"}</pre>
+              {logTask.current_step && <Tag>{logTask.current_step}</Tag>}
             </Space>
-          </>
+            {logTask.status === "success" && logTask.result && (
+              <div className="task-result">{logTask.result}</div>
+            )}
+            {logTask.error_msg && (
+              <div className="task-error">{logTask.error_msg}</div>
+            )}
+            <pre className="task-logs">{logTask.logs || "暂无日志"}</pre>
+          </Space>
         )}
       </Drawer>
     </div>

@@ -28,10 +28,22 @@ export function getTaskDetail(id: string) {
   });
 }
 
-/** 取消运行中的任务（在步骤边界生效） */
+/** 取消运行中的任务（温和取消：当前步骤执行完才停） */
 export function cancelTask(id: string) {
   return request<void>({
     url: `/tasks/${id}/cancel`,
+    method: "POST",
+  });
+}
+
+/**
+ * 强制终止运行中的任务：立即结束正在执行的外部命令（拉镜像 / compose），
+ * 不等待当前步骤跑完。仅对 openForceStop 的无害任务（安装类等）可用，
+ * 其余任务后端返回 400。
+ */
+export function forceStopTask(id: string) {
+  return request<void>({
+    url: `/tasks/${id}/force-stop`,
     method: "POST",
   });
 }

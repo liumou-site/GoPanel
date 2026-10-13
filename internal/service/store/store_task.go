@@ -1,15 +1,18 @@
 // store_task.go 商店应用安装的后台任务化。
 //
 // execute=true 的安装改为创建任务中心任务并立即返回任务 ID：渲染计划、
-// 落盘、关联数据库、启动容器、登记记录各步骤由后台 goroutine 顺序执行，
-// 前端轮询任务详情获取进度与 compose 输出（HTTP 请求不再阻塞等待安装）。
+// 落盘、预拉取镜像、关联数据库、启动容器、登记记录各步骤由后台 goroutine
+// 顺序执行，前端只是弹出后台的实时进度（轮询任务详情），HTTP 请求不再
+// 阻塞等待安装，也就没有「镜像太大导致前端超时」这一说。
+//
+// 任务开放强制终止（ForceStop=true）：安装类属于无害任务，中途终止只会
+// 留下可重装的半成品（镜像已拉到本地，重装反而更快），用户不必干等。
 // execute=false（仅生成计划）保持同步路径不变。
 package service
 
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -46,6 +49,10 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 	steps := []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
 		{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
+		// 镜像预拉取：把大镜像的下载时间放在「启动容器」之前单独成步，
+		// 既让进度条与逐层日志如实反映最耗时的阶段，也让强制终止能就地
+		// 打断拉取（不再等 docker compose up 自己撞超时）
+		{Name: `预拉取镜像`, Fn: s.taskStepPullImages(tc)},
 		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},
 		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
 		{Name: `关联数据库`, Fn: s.taskStepDatabase(tc)},
@@ -54,13 +61,21 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		{Name: `创建后端节点与上游`, Fn: s.taskStepUpstream(tc)},
 		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
 	}
+	// 安装记录先落「安装中」：应用列表在安装期间就能看到这条记录。
+	// 放在创建任务之前，是为了避免「任务跑完才写 installing」把终态又冲掉；
+	// 任务创建失败（同应用已有运行中任务）时把这条占位记录修正掉。
+	s.markInstallPending(app, req)
 	id, err := tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeApp,
 		Operate:      taskdata.OperateInstall,
 		Name:         fmt.Sprintf(`安装 [%s]`, app.Ident),
 		ResourceUuid: app.Ident,
+		ForceStop:    true, // 安装属无害任务：允许在任务中心强制终止
+		// 任务失败 / 被终止时修正安装记录状态（成功由登记步骤覆盖）
+		OnFinish: s.markInstallInterruptedByTask,
 	}, steps...)
 	if err != nil {
+		s.markInstallInterrupted(app.Ident)
 		return ``, err
 	}
 	return id, nil
@@ -272,23 +287,4 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			zap.String(`ident`, tc.app.Ident), zap.String(`version`, tc.app.Version))
 		return nil
 	}
-}
-
-// workDirOfPlan 应用工作目录（.env 所在目录）
-func workDirOfPlan(plan *StoreInstallPlan) string {
-	return filepath.Dir(plan.EnvFile)
-}
-
-// splitStoreLogLines 把命令输出按行拆开（去空行，最多保留 40 行防刷屏）
-func splitStoreLogLines(out string) []string {
-	lines := make([]string, 0, 8)
-	for _, line := range strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n") {
-		if line = strings.TrimRight(line, " \t"); line != `` {
-			lines = append(lines, line)
-		}
-	}
-	if len(lines) > 40 {
-		lines = append([]string{fmt.Sprintf(`（前 %d 行已省略）`, len(lines)-40)}, lines[len(lines)-40:]...)
-	}
-	return lines
 }

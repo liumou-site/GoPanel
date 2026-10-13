@@ -16,6 +16,9 @@ type StoreInstallResult struct {
 	Executed  bool     `json:"executed"`   // 是否执行了启动（docker compose up -d）
 	Edited    bool     `json:"edited"`     // 编排文件是否被用户在安装向导中手工编辑
 	AppliedAt uint     `json:"applied_at"` // 落盘时间（Unix 秒）
+	// InstallTask 该结果只是「安装任务已创建」的占位记录（记录状态置为 installing），
+	// 真正的结果由安装任务结束时覆盖
+	InstallTask bool `json:"-"`
 }
 
 // StoreInstallPlan 安装计划（dry-run 时返回给前端预览）
