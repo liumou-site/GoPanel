@@ -30,6 +30,22 @@ import (
 // safeNameRE 合法名称字符集：字母 / 数字 / 下划线 / 连字符 / 点。
 var safeNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
+// charsetRE 字符集名称字符集：字母 / 数字 / 下划线（utf8mb4、latin1 等）。
+var charsetRE = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
+// collationRE 排序规则字符集：字母 / 数字 / 下划线（utf8mb4_general_ci 等）。
+var collationRE = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
+
+// validCharset 校验字符集名称。
+func validCharset(format string) bool {
+	return len(format) <= 64 && charsetRE.MatchString(format)
+}
+
+// validCollation 校验排序规则名称。
+func validCollation(collation string) bool {
+	return len(collation) <= 64 && collationRE.MatchString(collation)
+}
+
 // safeName 校验库名 / 实例名 / 备份文件名：仅限白名单字符、不含连续点（防 ..）、长度受限。
 // 空串不合法（调用方按业务语义单独处理「空 = 整实例」）。
 func safeName(name string) bool {
