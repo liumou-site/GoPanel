@@ -44,6 +44,9 @@ export default function ManagerStore() {
                 archOnly={store.archOnly}
                 hostArch={store.hostArch}
                 upgradableOnly={store.upgradableOnly}
+                page={store.page}
+                pageSize={store.pageSize}
+                total={store.total}
                 onKeywordChange={store.setKeyword}
                 onCategoryChange={(value) => {
                   store.setCategory(value);
@@ -113,6 +116,19 @@ export default function ManagerStore() {
                 }
                 onSync={store.sync}
                 onRefresh={store.refreshAll}
+                onPageChange={(page, pageSize) =>
+                  store.loadApps(
+                    store.keyword,
+                    store.category,
+                    store.channel,
+                    store.archOnly,
+                    undefined,
+                    store.author,
+                    store.upgradableOnly,
+                    page,
+                    pageSize,
+                  )
+                }
                 onOpenApp={setDrawerApp}
               />
             ),

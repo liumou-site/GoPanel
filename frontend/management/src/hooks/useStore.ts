@@ -1,4 +1,4 @@
-/** 应用商店数据逻辑：概览 / 应用列表（分类 / 版本类型 / 架构 / 作者 / 可升级筛选） / 同步仓库 */
+/** 应用商店数据逻辑：概览 / 应用列表（分类 / 版本类型 / 架构 / 作者 / 可升级筛选，分页） / 同步仓库 */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
@@ -13,6 +13,9 @@ export const ALL_CATEGORY = "__all__";
 /** 全部作者的哨兵值（antd Select 不支持空字符串选项） */
 export const ALL_AUTHOR = "__all_author__";
 
+/** 应用市场默认单页条数（一行 5 个卡片，10 = 两行） */
+export const DEFAULT_PAGE_SIZE = 10;
+
 export function useStore() {
   const [overview, setOverview] = useState<StoreOverview | null>(null);
   const [rows, setRows] = useState<StoreAppItem[]>([]);
@@ -26,6 +29,12 @@ export function useStore() {
   const [archOnly, setArchOnly] = useState(true);
   /** 仅显示可升级的应用（已安装且商店版本更新，默认关闭） */
   const [upgradableOnly, setUpgradableOnly] = useState(false);
+  /** 当前页码（从 1 起，默认第一页） */
+  const [page, setPage] = useState(1);
+  /** 每页条数（默认 10） */
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  /** 过滤后的应用总数（后端返回，供分页组件计算页数） */
+  const [total, setTotal] = useState(0);
   const [installedRefresh, setInstalledRefresh] = useState(0);
   /** 面板所在主机架构（由概览接口带回） */
   const hostArch = overview?.arch || "";
@@ -39,6 +48,8 @@ export function useStore() {
       arch = hostArch,
       auth = author,
       upgrade = upgradableOnly,
+      pageNo = page,
+      size = pageSize,
     ) => {
       setLoading(true);
       try {
@@ -49,17 +60,30 @@ export function useStore() {
           arch: onlyArch ? arch : "",
           author: auth === ALL_AUTHOR ? "" : auth,
           upgradable: upgrade ? true : undefined,
-          page: 1,
-          size: 200,
+          page: pageNo,
+          size,
         });
         setRows(res.list || []);
+        setTotal(res.total || 0);
+        setPage(pageNo);
+        setPageSize(size);
       } catch (err) {
         message.error(reportError(err, "加载应用失败"));
       } finally {
         setLoading(false);
       }
     },
-    [keyword, category, channel, archOnly, hostArch, author, upgradableOnly],
+    [
+      keyword,
+      category,
+      channel,
+      archOnly,
+      hostArch,
+      author,
+      upgradableOnly,
+      page,
+      pageSize,
+    ],
   );
 
   const loadOverview = useCallback(async () => {
@@ -73,12 +97,33 @@ export function useStore() {
     }
   }, []);
 
-  /** 概览 / 应用列表 / 已安装面板一起刷新 */
+  /** 概览 / 应用列表（回到第一页）/ 已安装面板一起刷新 */
   const refreshAll = useCallback(() => {
     loadOverview();
-    loadApps();
+    loadApps(
+      keyword,
+      category,
+      channel,
+      archOnly,
+      hostArch,
+      author,
+      upgradableOnly,
+      1,
+      pageSize,
+    );
     setInstalledRefresh((v) => v + 1);
-  }, [loadOverview, loadApps]);
+  }, [
+    archOnly,
+    author,
+    category,
+    channel,
+    hostArch,
+    keyword,
+    loadApps,
+    loadOverview,
+    pageSize,
+    upgradableOnly,
+  ]);
 
   useEffect(() => {
     // 首屏先取概览（拿到主机架构）再按架构筛选加载应用
@@ -110,6 +155,9 @@ export function useStore() {
         archOnly,
         data?.arch || hostArch,
         author,
+        upgradableOnly,
+        1,
+        pageSize,
       );
     } catch (err) {
       message.error(reportError(err, "同步商店失败"));
@@ -125,6 +173,8 @@ export function useStore() {
     keyword,
     loadApps,
     loadOverview,
+    pageSize,
+    upgradableOnly,
   ]);
 
   return {
@@ -138,6 +188,9 @@ export function useStore() {
     author,
     archOnly,
     upgradableOnly,
+    page,
+    pageSize,
+    total,
     hostArch,
     installedRefresh,
     setKeyword,

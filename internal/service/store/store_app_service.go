@@ -75,8 +75,16 @@ func (s *StoreService) AppDetail(id uint) (*StoreAppView, error) {
 	return view, nil
 }
 
-// Apps 查询应用列表（支持关键字与分类过滤，附带已安装 / 可升级标记）
-func (s *StoreService) Apps(query *storedata.AppQueryRequest) ([]*StoreAppView, error) {
+// AppsPage 应用列表分页结果（列表 + 过滤后的总数，供前端分页组件使用）
+type AppsPage struct {
+	Rows  []*StoreAppView // 当前页应用
+	Total int             // 过滤后的应用总数
+}
+
+// Apps 查询应用列表（支持关键字与分类过滤，附带已安装 / 可升级标记）。
+// 返回当前页数据与过滤后的总数：关键字 / 可升级筛选在内存中完成，
+// 必须先过滤再分页（否则页大小会被筛掉的行吃掉，页码与总数都会失真）。
+func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error) {
 	query.Normalize()
 	rows, err := storeapprepo.New().List(query)
 	if err != nil {
@@ -117,7 +125,27 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) ([]*StoreAppView, 
 		}
 		views = append(views, view)
 	}
-	return views, nil
+	total := len(views)
+	return &AppsPage{Rows: pageSlice(views, query.Page, query.Size), Total: total}, nil
+}
+
+// pageSlice 按页码截取切片（page 从 1 起，越界返回空切片）。
+func pageSlice(views []*StoreAppView, page, size int) []*StoreAppView {
+	if page < 1 {
+		page = 1
+	}
+	if size <= 0 {
+		size = storedata.DefaultAppPageSize
+	}
+	start := (page - 1) * size
+	if start >= len(views) {
+		return []*StoreAppView{}
+	}
+	end := start + size
+	if end > len(views) {
+		end = len(views)
+	}
+	return views[start:end]
 }
 
 // Overview 商店概览统计
