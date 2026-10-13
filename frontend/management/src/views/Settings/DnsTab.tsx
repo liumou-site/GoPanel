@@ -32,7 +32,7 @@ import {
 import type {
   DnsState,
   DnsTestResponse,
-} from "@/types/manager/settings/response";
+} from "@/types/manager/settings/config_files";
 import { reportError } from "@/utils/error";
 import DnsTestResult from "./DnsTestResult";
 

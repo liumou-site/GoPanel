@@ -3,7 +3,7 @@
  * 仅负责结果区展示，不含请求逻辑。
  */
 import { Space, Tag, Typography } from "antd";
-import type { DnsTestResponse } from "@/types/manager/settings/response";
+import type { DnsTestResponse } from "@/types/manager/settings/config_files";
 
 interface DnsTestResultProps {
   /** 检测结果（含域名与各服务器明细） */

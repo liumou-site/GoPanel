@@ -2,7 +2,7 @@
 
 import { request } from "@/api/client";
 import type { SaveAccessParams } from "@/types/manager/settings/request";
-import type { AccessSettings } from "@/types/manager/settings/response";
+import type { AccessSettings } from "@/types/manager/settings/config_files";
 
 /** 查询访问地址配置 */
 export function getAccessSettings() {

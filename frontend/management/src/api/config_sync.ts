@@ -8,7 +8,7 @@ import type {
   ConfigSyncResult,
   ConfigSyncScanResult,
   SyncKind,
-} from "@/types/manager/settings/response";
+} from "@/types/manager/settings/config_files";
 
 export function scanConfigSync(kind: SyncKind = "") {
   return request<ConfigSyncScanResult>({

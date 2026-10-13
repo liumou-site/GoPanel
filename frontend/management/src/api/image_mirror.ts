@@ -2,7 +2,7 @@
 
 import { request } from "@/api/client";
 import type { SaveImageMirrorParams } from "@/types/manager/settings/request";
-import type { ImageMirrorSettings } from "@/types/manager/settings/response";
+import type { ImageMirrorSettings } from "@/types/manager/settings/config_files";
 
 /** 查询镜像站配置 */
 export function getImageMirror() {

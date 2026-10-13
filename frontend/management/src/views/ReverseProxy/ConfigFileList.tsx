@@ -1,6 +1,6 @@
 /** 配置文件列表（抽屉左侧）：主配置置顶，点击打开编辑 */
 import { Empty, List, Space, Tag, Typography } from "antd";
-import type { ConfigFileInfoItem } from "@/types/manager/settings/response";
+import type { ConfigFileInfoItem } from "@/types/manager/settings/config_files";
 import { formatBytes, formatDateTime } from "@/utils/format";
 
 interface Props {
