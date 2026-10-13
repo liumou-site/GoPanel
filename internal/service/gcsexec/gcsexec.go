@@ -6,6 +6,7 @@
 package gcsexec
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -38,7 +39,8 @@ type Result struct {
 }
 
 // Shell 返回全局唯一的 gcs 实例（首次调用时初始化）。
-// 调用方不应并发使用该实例，命令执行请走 Run / RunScript。
+// 仅供需要 gcs 特有能力的调用（如终端会话）；普通命令执行一律走 Run / RunCtx /
+// RunScript，它们各自负责串行化与超时。
 func Shell() *gcs.ApiShell {
 	once.Do(func() { shell = gcs.NewShell() })
 	return shell
@@ -47,21 +49,39 @@ func Shell() *gcs.ApiShell {
 // Run 执行命令（带超时，全局串行）。timeout 单位：秒，<=0 时使用默认 600 秒。
 // name 为命令名（可带绝对路径），args 为参数。
 func Run(timeout int, name string, args ...string) Result {
+	return RunCtx(context.Background(), timeout, name, args...)
+}
+
+// RunCtx 可取消的命令执行（带超时）：ctx 取消（后台任务被强制终止）时
+// 立即结束命令进程，不会干等到超时。
+//
+// 与 Run 的差别只有「可取消」这一条：都走同一套串行锁、同一份超时语义，
+// 未取消时的行为与 Run 完全一致。
+func RunCtx(ctx context.Context, timeout int, name string, args ...string) Result {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
+	defer cancel()
 	mu.Lock()
 	defer mu.Unlock()
-	s := Shell()
-	s.RunTimeout(time.Duration(timeout), append([]string{name}, args...)...)
-	return Result{Output: s.Strings, ExitCode: s.ExitCode, Err: s.Err}
+	res, _ := runCtx(ctx, name, args...)
+	return res
 }
 
 // RunScript 以脚本解释器执行（优先 bash，回退 /bin/sh；带超时，全局串行）。
+func RunScript(timeout int, script, dir string, env map[string]string) Result {
+	return RunScriptCtx(context.Background(), timeout, script, dir, env)
+}
+
+// RunScriptCtx 可取消的脚本执行（语义同 RunCtx，脚本能力同 RunScript）。
 // 脚本写入独立临时文件（0600，避免并发覆盖与敏感信息暴露在命令行），
 // 执行前先切到 dir 工作目录、注入 env 环境变量（均按单引号转义）。
 // dir 为空则不切换目录；env 为空则不注入。
-func RunScript(timeout int, script, dir string, env map[string]string) Result {
+func RunScriptCtx(ctx context.Context, timeout int, script, dir string, env map[string]string) Result {
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
@@ -70,7 +90,7 @@ func RunScript(timeout int, script, dir string, env map[string]string) Result {
 		return Result{Output: ``, ExitCode: -1, Err: err}
 	}
 	defer func() { _ = os.Remove(file) }()
-	return Run(timeout, scriptShell(), file)
+	return RunCtx(ctx, timeout, scriptShell(), file)
 }
 
 // scriptShell 返回执行脚本用的解释器：优先 bash（常见宿主机默认存在，

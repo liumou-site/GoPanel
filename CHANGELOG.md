@@ -1,5 +1,61 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-13（商店安装彻底后台化 + 任务中心强制终止，ISSUE #153）
+
+1. 需求：商店应用安装此前虽已任务化，但**前端仍留着自己的等待超时**，
+   大镜像（`compose up` 现拉现用）动辄十几分钟，进度条走到一半就报错；
+   且任务中心只能「取消」——温和取消要等当前步骤跑完，用户在拉镜像时
+   点了取消，界面还得转很久。
+
+2. 安装彻底转后台：安装请求只做「创建任务 + 立即返回 task_id」，
+   前端不再有任何与安装时长相关的等待：进度、步骤、日志全部来自任务行，
+   关掉弹窗（甚至关掉浏览器）任务照跑，随时能在任务中心继续看。
+
+3. 新增「预拉取镜像」步骤（`store_task_images.go`）：把最耗时的镜像下载
+   从 `docker compose up` 里单独拎出来，放在启动容器之前 ——
+   - 进度真实：逐镜像、逐层实时刷新（同一层 ID 原地改写日志行，不刷屏）；
+   - 可被终止：单次 pull 挂在任务上下文上，强制终止就地生效；
+   - 失败可降级：拉取失败但本地已有同名镜像时沿用本地镜像继续（与编排
+     更新任务同一口径），本地也没有才判失败。
+
+4. 任务中心支持**强制终止**（`POST /tasks/{id}/force-stop`）：
+   - 任务新增 `force_stop` 字段：安装类等**无害任务**在创建时置 true，
+     中途终止只会留下可重装的半成品；面板升级这类中途终止会损坏运行状态
+     的任务保持 false，接口返回明确拒绝（`ErrForceStopUnsupported`）；
+   - 命令执行器补上可取消能力（`gcsexec.RunCtx` / `RunScriptCtx`）：
+     取消时先 SIGTERM、1 秒宽限期内没退出再 SIGKILL，边走边读输出不会
+     因为发信号而丢掉已产生的日志；`docker compose up` 之类的长命令
+     因此能当场停下，而不是干等到 600 秒超时；
+   - 前端任务中心、任务进度弹窗（Docker 域）、安装进度组件三处都提供
+     「取消」（温和）与「强制终止」（立即）两个动作，文案讲清差别。
+
+5. 安装记录状态可见：任务创建时先落一条 `installing` 记录，应用列表
+   立刻能看到这个应用并标「安装中」；安装成功覆盖为 installed，
+   失败或终止置为 failed 并提示可重装（任务终态回调 `OnFinish` 负责，
+   不会出现永远停在「安装中」的僵尸记录）。
+
+6. 改动范围：
+   - 后端：`internal/service/task/`（ForceStop / OnFinish / 取消能力登记）、
+     `internal/model/task`（ForceStop、Installing 状态）、
+     `internal/handler/task`（force-stop 路由）、
+     `internal/service/gcsexec`（cancel.go：可取消的命令执行）、
+     `internal/service/docker`（compose_exec / compose_task 走 ctx，
+     `PullForTask` 复用逐层进度拉取）、
+     `internal/service/store`（store_task.go / store_task_images.go /
+     store_installed_service.go / store_path.go）。
+   - 前端：`api/task.ts` + `types/task/response.ts`（force_stop 与接口）、
+     `hooks/useTaskStop.ts`（终止动作收敛一处）、
+     任务中心 / TaskProgress / TaskProgressModal 三处入口、
+     InstalledCard 的「安装中」态。
+   - 测试：`gcsexec` 新增「取消立即返回」「未取消行为不变」「超时语义不变」
+     三例；全套 `go build ./...`、`go vet`、前端 typecheck / lint /
+     prettier 全绿。
+
+7. 兼容性：接口**新增** `force-stop` 与任务的 `force_stop` 字段，原
+   `/cancel` 与其它字段语义不变；安装记录新增 `installing` 状态值，
+   旧数据不受影响。swagger 由 `swag init` 重新生成。
+
+
 ### 2026-10-13（Docker：按引擎版本校验 daemon.json 配置项，最低支持 26）
 
 1. 需求：ISSUE #136 跟进。daemon.json 的配置项是**随版本生长与消亡**的 ——

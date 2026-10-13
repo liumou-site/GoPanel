@@ -25,6 +25,7 @@ type Task struct {
 	Result       string `gorm:"column:result;size:500" json:"result"`                    // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
 	ErrorMsg     string `gorm:"column:error_msg;size:500" json:"error_msg"`              // 失败原因
 	Logs         string `gorm:"column:logs;type:text" json:"logs,omitempty"`             // 任务日志（追加式）
+	ForceStop    bool   `gorm:"column:force_stop" json:"force_stop"`                     // 是否允许强制终止（安装类等「无害任务」为 true；升级等中途终止可能留下半成品，不允许）
 	Created      uint   `gorm:"column:created" json:"created"`                           // 创建时间（Unix 秒）
 	Updated      uint   `gorm:"column:updated" json:"updated"`                           // 最近更新（Unix 秒）
 }
@@ -83,6 +84,10 @@ const (
 	// OperateInfraClean 容器 / 网络 / 卷清理（批量删除并汇总释放空间）
 	OperateInfraClean = `infra_clean`
 )
+
+// InstallTaskRunning 安装任务进行中的状态值（安装记录 status 字段）：
+// 任务已创建但尚未登记完成，前端据此把应用卡片标为「安装中」。
+const InstallTaskRunning = `installing`
 
 // ValidStatus 校验状态筛选取值
 func ValidStatus(v string) bool {

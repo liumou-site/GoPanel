@@ -204,3 +204,26 @@ func isDockerHubHost(host string) bool {
 func hasNamespace(rest string) bool {
 	return strings.Contains(rest, `/`)
 }
+
+// PullForTask 拉取单个镜像并把逐层进度写入任务日志（供其它业务域复用：
+// 商店安装的预拉取等）。返回拉取失败原因；本地已存在同一引用时也会
+// 走一次 pull（docker 自身判断增量），语义与镜像更新任务一致。
+func (s *Service) PullForTask(ctx context.Context, image string, r *tasksvc.Runner) error {
+	cli, err := s.Client()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = cli.Close() }()
+	if err := pullViaMirror(ctx, cli, image, r); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// 拉取失败但本地已有该镜像：沿用本地镜像继续（与编排更新口径一致）
+		if exists, existErr := imageExists(ctx, cli, image); existErr == nil && exists {
+			r.Logf(`⚠ 拉取失败（%v），使用本地已有镜像继续`, err)
+			return nil
+		}
+		return err
+	}
+	return nil
+}

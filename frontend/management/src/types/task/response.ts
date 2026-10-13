@@ -30,6 +30,8 @@ export interface TaskItem {
   created: number;
   /** 最近更新（Unix 秒） */
   updated: number;
+  /** 是否允许强制终止（安装类等无害任务为 true；面板升级等为 false） */
+  force_stop: boolean;
 }
 
 export interface TaskListResult {

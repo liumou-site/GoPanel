@@ -134,7 +134,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 // （镜像已由上一步拉好，不再带 --pull always 重复拉取）
 func taskStepRecreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		out, err := newComposeRunner().up(tc.configPath)
+		out, err := newComposeRunner().upCtx(ctx, tc.configPath)
 		for _, line := range splitLogLines(out) {
 			r.Logf(`%s`, line)
 		}

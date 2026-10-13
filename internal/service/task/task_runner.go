@@ -39,6 +39,12 @@ type StartOptions struct {
 	Operate      string // 操作（taskdata.OperateInstall 等）
 	Name         string // 显示名，如「安装 [nginx]」
 	ResourceUuid string // 关联资源 UUID（防重入粒度，空表示不防重入）
+	// ForceStop 是否开放「强制终止」：安装类等**无害任务**置 true（中途终止只
+	// 留下可重装的半成品）；面板升级等中途终止会损坏运行状态的任务保持 false。
+	ForceStop bool
+	// OnFinish 终态回调（可选）：任务结束（成功 / 失败 / 取消）时触发一次。
+	// 与任务同时注册，避免「步骤跑得太快、回调还没挂上任务就结束了」的竞态。
+	OnFinish FinishHook
 }
 
 // Runner 任务执行器
@@ -51,8 +57,10 @@ type Runner struct {
 	cancel context.CancelFunc
 	repo   taskRepoInterface
 	unreg  func()
-	flush  time.Time // 上次日志落库时间
-	done   bool      // 是否已写入终态（防取消与完成竞态）
+	// onFinish 终态回调（业务域注册，如安装失败时修正安装记录状态）
+	onFinish FinishHook
+	flush    time.Time // 上次日志落库时间
+	done     bool      // 是否已写入终态（防取消与完成竞态）
 }
 
 // taskRepoInterface 仓储能力集（便于测试替换）
@@ -82,6 +90,7 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 			ResourceUuid: opt.ResourceUuid,
 			Name:         opt.Name,
 			Status:       taskdata.StatusRunning,
+			ForceStop:    opt.ForceStop,
 		},
 		steps:  steps,
 		ctx:    ctx,
@@ -93,7 +102,8 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 		logger.Error(`任务落库失败`, zap.String(`name`, opt.Name), zap.Error(err))
 		return ``
 	}
-	r.unreg = s.registerCancel(id, cancel)
+	r.unreg = s.registerCancel(id, cancel, opt.ForceStop)
+	r.onFinish = opt.OnFinish
 	go r.run()
 	return id
 }
@@ -225,6 +235,9 @@ func (r *Runner) finish(status, msg string) {
 	r.flushLocked()
 	r.mu.Unlock()
 
+	if r.onFinish != nil {
+		r.onFinish(&r.data)
+	}
 	publishTaskNotify(&r.data)
 	log := logger.Info
 	switch status {

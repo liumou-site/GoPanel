@@ -29,6 +29,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`running-count`, h.RunningCount)
 	g.GET(`/:id`, h.Get)
 	g.POST(`/:id/cancel`, h.Cancel)
+	g.POST(`/:id/force-stop`, h.ForceStop)
 	g.DELETE(`/:id`, h.Delete)
 }
 
@@ -47,7 +48,7 @@ func taskError(err error) string {
 	if errors.Is(err, berrors.ErrNotFound) {
 		return `任务不存在，请刷新后重试`
 	}
-	if errors.Is(err, tasksvc.ErrTaskRunning) {
+	if errors.Is(err, tasksvc.ErrTaskRunning) || errors.Is(err, tasksvc.ErrForceStopUnsupported) {
 		return err.Error()
 	}
 	return err.Error()
@@ -120,6 +121,30 @@ func (h *Handler) Cancel(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Cancel(id); err != nil {
+		response.BadRequest(c, taskError(err))
+		return
+	}
+	response.OK(c, nil)
+}
+
+// ForceStop 强制终止运行中的任务。
+//
+// @Summary 强制终止任务
+// @Description 强制终止运行中的**无害任务**（安装类等 openForceStop 任务）：立即取消上下文，
+// @Description 进行中的外部命令与镜像拉取会被就地结束，不等当前步骤跑完。
+// @Description 面板升级等中途终止会留下半成品状态的任务不允许强制终止。
+// @Tags task
+// @Produce json
+// @Param id path string true "任务ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "任务不支持强制终止 / 未在执行"
+// @Router /tasks/{id}/force-stop [post]
+func (h *Handler) ForceStop(c *gin.Context) {
+	id, ok := taskParam(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.ForceStop(id); err != nil {
 		response.BadRequest(c, taskError(err))
 		return
 	}

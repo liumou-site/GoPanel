@@ -16,7 +16,8 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
-import { cancelTask, deleteTask, getTaskDetail, getTaskList } from "@/api/task";
+import { deleteTask, getTaskDetail, getTaskList } from "@/api/task";
+import { useTaskStop } from "@/hooks/useTaskStop";
 import type { TaskItem, TaskStatus } from "@/types/task/response";
 import { StatusTag, TYPE_NAMES } from "./TaskTags";
 import { reportError } from "@/utils/error";
@@ -93,15 +94,7 @@ export default function ManagerTasks() {
     return () => clearInterval(logTimerRef.current);
   }, [logVisible, logTask]);
 
-  const handleCancel = async (task: TaskItem) => {
-    try {
-      await cancelTask(task.id);
-      message.success("已发送取消请求，任务将在当前步骤结束后停止");
-      load();
-    } catch (err) {
-      message.error(reportError(err, "取消失败"));
-    }
-  };
+  const { stopping, cancel, forceStop } = useTaskStop(load);
 
   const handleDelete = async (task: TaskItem) => {
     try {
@@ -170,16 +163,29 @@ export default function ManagerTasks() {
     },
     {
       title: "操作",
-      width: 150,
+      width: 210,
       render: (_, record) => (
         <Space size={4}>
           {record.status === "running" && (
             <Popconfirm
               title="取消该任务？将在当前步骤结束后停止。"
-              onConfirm={() => handleCancel(record)}
+              onConfirm={() => cancel(record.id)}
             >
-              <Button type="link" size="small">
+              <Button type="link" size="small" loading={stopping}>
                 取消
+              </Button>
+            </Popconfirm>
+          )}
+          {record.status === "running" && record.force_stop && (
+            <Popconfirm
+              title="强制终止该任务？"
+              description="正在执行的外部命令（拉镜像 / 启动容器）会被立即结束，可能留下未完成的中间状态，可重新安装。"
+              okText="强制终止"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => forceStop(record.id)}
+            >
+              <Button type="link" size="small" danger loading={stopping}>
+                强制终止
               </Button>
             </Popconfirm>
           )}
@@ -257,7 +263,26 @@ export default function ManagerTasks() {
         destroyOnHidden
         extra={
           logTask?.status === "running" ? (
-            <Tag color="processing">执行中（日志自动刷新）</Tag>
+            <Space>
+              <Tag color="processing">执行中（日志自动刷新）</Tag>
+              <Button
+                size="small"
+                loading={stopping}
+                onClick={() => cancel(logTask.id)}
+              >
+                取消
+              </Button>
+              {logTask.force_stop && (
+                <Button
+                  size="small"
+                  danger
+                  loading={stopping}
+                  onClick={() => forceStop(logTask.id)}
+                >
+                  强制终止
+                </Button>
+              )}
+            </Space>
           ) : null
         }
       >

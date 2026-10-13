@@ -26,10 +26,24 @@ import (
 // ErrTaskRunning 同资源已有运行中的任务（防重入）
 var ErrTaskRunning = errors.New(`该资源已有正在执行的任务，请稍后再试`)
 
+// ErrForceStopUnsupported 该任务不允许强制终止（如面板升级：中途终止会留下
+// 半成品状态）。安装类等「无害任务」才开放强制终止。
+var ErrForceStopUnsupported = errors.New(`该任务不支持强制终止，请等待其执行结束`)
+
 // Service 任务中心服务
 type Service struct {
 	mu      sync.Mutex
-	cancels map[string]func() // 运行中任务的取消函数（任务 ID → cancel）
+	cancels map[string]cancelEntry // 运行中任务的取消能力（任务 ID → 取消函数 + 是否允许强杀）
+}
+
+// FinishHook 任务终态回调：任务结束时（成功 / 失败 / 取消）调用一次，
+// 供业务域做收尾（如安装任务失败时把「安装中」的安装记录置为失败）。
+type FinishHook func(task *taskdata.Task)
+
+// cancelEntry 运行中任务的取消能力
+type cancelEntry struct {
+	cancel    func()
+	forceStop bool
 }
 
 // Svc 任务中心服务单例
@@ -37,7 +51,7 @@ var Svc = NewService()
 
 // NewService 创建服务
 func NewService() *Service {
-	return &Service{cancels: map[string]func(){}}
+	return &Service{cancels: map[string]cancelEntry{}}
 }
 
 // Recover 启动恢复：面板重启后，遗留的运行中任务不可能再有执行者，
@@ -71,11 +85,24 @@ func (s *Service) Start(opt StartOptions, steps ...Step) (string, error) {
 	return s.launch(repo, opt, steps), nil
 }
 
-// Cancel 取消运行中的任务（在步骤边界生效；编排更新任务的镜像拉取阶段
-// 会即时中断；进行中的外部命令不受影响）
+// Cancel 取消运行中的任务（温和取消：在步骤边界生效，当前步骤执行完才停）。
+// 上下文取消会即时传递到进行中的外部命令与镜像拉取：编排更新、安装任务里
+// 调 docker compose 的子进程会被终止，镜像拉取循环随即退出。
 func (s *Service) Cancel(id string) error {
+	return s.stop(id, false)
+}
+
+// ForceStop 强制终止运行中的任务：只对 openForceStop 的任务（安装类等无害
+// 任务）开放；语义与 Cancel 一致（立即取消上下文，进行中的命令被终止），
+// 差别在于这是用户显式要求的「不等待当前步骤」。
+func (s *Service) ForceStop(id string) error {
+	return s.stop(id, true)
+}
+
+// stop 终止运行中的任务。force=true 时校验任务是否开放强制终止。
+func (s *Service) stop(id string, force bool) error {
 	s.mu.Lock()
-	cancel, ok := s.cancels[id]
+	entry, ok := s.cancels[id]
 	s.mu.Unlock()
 	if !ok {
 		// 不在运行表里：要么已结束，要么不存在
@@ -84,18 +111,21 @@ func (s *Service) Cancel(id string) error {
 			return err
 		}
 		if m.IsTerminal() {
-			return fmt.Errorf(`任务已结束，无需取消`)
+			return fmt.Errorf(`任务已结束，无需终止`)
 		}
 		return fmt.Errorf(`任务未在执行（可能因面板重启中断）`)
 	}
-	cancel()
+	if force && !entry.forceStop {
+		return ErrForceStopUnsupported
+	}
+	entry.cancel()
 	return nil
 }
 
-// registerCancel 注册取消函数（返回去注册函数）
-func (s *Service) registerCancel(id string, cancel func()) func() {
+// registerCancel 注册取消能力（返回去注册函数）
+func (s *Service) registerCancel(id string, cancel func(), forceStop bool) func() {
 	s.mu.Lock()
-	s.cancels[id] = cancel
+	s.cancels[id] = cancelEntry{cancel: cancel, forceStop: forceStop}
 	s.mu.Unlock()
 	return func() {
 		s.mu.Lock()

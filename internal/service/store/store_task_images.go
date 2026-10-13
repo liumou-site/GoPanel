@@ -1,0 +1,133 @@
+// store_task_images.go 安装任务的镜像预拉取与安装记录状态流转。
+//
+// 预拉取把「最耗时的一步」从 docker compose up 里单独拎出来：
+//   - 进度可见：逐镜像、逐层的实时进度（同一层 ID 原地改写日志行）；
+//   - 可被终止：拉取循环与单次 pull 都挂在任务上下文上，强制终止就地生效；
+//   - 失败可降级：拉取失败但本地已有同名镜像时沿用本地镜像继续（与编排
+//     更新任务口径一致），本地也没有才判定任务失败。
+//
+// 安装记录在任务创建时就落一条「安装中」，安装成功覆盖为 installed，
+// 失败或终止置为 failed：应用列表因此能在安装期间显示「安装中」，
+// 而不是等安装完成才第一次出现。
+package service
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	storeinstalledrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
+	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+
+	"go.uber.org/zap"
+)
+
+// taskStepPullImages 预拉取编排引用的镜像（逐层实时进度）
+func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc {
+	return func(ctx context.Context, r *tasksvc.Runner) error {
+		images, err := storeImageList(tc.plan, r)
+		if err != nil || len(images) == 0 {
+			return err
+		}
+		for i, image := range images {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			r.Logf(`（%d/%d）拉取镜像：%s`, i+1, len(images), image)
+			if err := dockersvc.Svc.PullForTask(ctx, image, r); err != nil {
+				return fmt.Errorf(`拉取镜像 %s 失败: %w`, image, err)
+			}
+		}
+		r.Logf(`镜像就绪，共 %d 个`, len(images))
+		return nil
+	}
+}
+
+// storeImageList 解析编排引用的镜像清单；无编排或清单为空时记一条日志便于排查
+func storeImageList(plan *StoreInstallPlan, r *tasksvc.Runner) ([]string, error) {
+	if plan == nil || plan.Compose == `` {
+		r.Logf(`该应用未提供编排文件，跳过镜像预拉取`)
+		return nil, nil
+	}
+	images, err := storeComposeImages(workDirOfPlan(plan))
+	if err != nil {
+		// 清单解析失败不阻断安装：交给后续启动步骤按 compose 自身逻辑处理
+		r.Logf(`⚠ 解析镜像清单失败（%v），跳过预拉取，由启动步骤自行拉取`, err)
+		return nil, nil
+	}
+	if len(images) == 0 {
+		r.Logf(`编排未引用任何镜像（可能全部为本地构建），跳过预拉取`)
+		return nil, nil
+	}
+	r.Logf(`编排共引用 %d 个镜像：%s`, len(images), strings.Join(images, `, `))
+	return images, nil
+}
+
+// workDirOfPlan 应用工作目录（.env 所在目录）
+func workDirOfPlan(plan *StoreInstallPlan) string {
+	return filepath.Dir(plan.EnvFile)
+}
+
+// splitStoreLogLines 把命令输出按行拆开（去空行，最多保留 40 行防刷屏）
+func splitStoreLogLines(out string) []string {
+	lines := make([]string, 0, 8)
+	for _, line := range strings.Split(strings.ReplaceAll(out, `\r\n`, `\n`), `\n`) {
+		if line = strings.TrimRight(line, ` \t`); line != `` {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) > 40 {
+		lines = append([]string{fmt.Sprintf(`（前 %d 行已省略）`, len(lines)-40)}, lines[len(lines)-40:]...)
+	}
+	return lines
+}
+
+// markInstallPending 安装任务创建时先把安装记录置为「安装中」（状态可见），
+// 失败不阻断安装本身（记录最终由登记步骤覆盖）。WorkDir / EnvFile 与安装
+// 计划同源，由 store_path.go 的应用记录换算得到。
+func (s *StoreService) markInstallPending(app *storedata.App, req *StoreApplyRequest) {
+	if app == nil {
+		return
+	}
+	if err := repositorySetStoreInstalled(app.Id, &StoreInstallResult{
+		Ident:       app.Ident,
+		Version:     app.Version,
+		WorkDir:     storeAppWorkDirOf(s.storeWorkRoot(), app),
+		EnvFile:     storeAppEnvFileOf(s.storeWorkRoot(), app),
+		Logs:        `安装任务已创建，正在后台执行`,
+		AppliedAt:   util.ToUint(time.Now().Unix()),
+		InstallTask: true,
+	}, req.InstalledBy); err != nil {
+		logger.Warn(`写入安装中状态失败`, zap.String(`ident`, app.Ident), zap.Error(err))
+	}
+}
+
+// markInstallInterrupted 任务失败 / 被终止时把「安装中」记录改成 failed，
+// 否则应用会永远停在「安装中」。已是 installed 的记录不动（升级失败时旧版本
+// 仍可用，状态由登记步骤负责）。
+func (s *StoreService) markInstallInterrupted(ident string) {
+	repo := storeinstalledrepo.New()
+	record, err := repo.GetBy(&storedata.InstalledQueryRequest{Ident: &ident})
+	if err != nil || record == nil || record.Status != taskdata.InstallTaskRunning {
+		return
+	}
+	if err := repo.UpdateStatus(record.Id, `failed`, `安装未完成（任务失败或被终止），可重新安装`); err != nil {
+		logger.Warn(`回写安装失败状态失败`, zap.String(`ident`, ident), zap.Error(err))
+	}
+}
+
+// markInstallInterruptedByTask 任务终态回调：安装任务非成功结束时修正安装记录。
+func (s *StoreService) markInstallInterruptedByTask(task *taskdata.Task) {
+	if task == nil || task.ResourceUuid == `` || task.Status == taskdata.StatusSuccess {
+		return
+	}
+	s.markInstallInterrupted(task.ResourceUuid)
+}

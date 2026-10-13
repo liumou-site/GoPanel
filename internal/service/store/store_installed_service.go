@@ -8,6 +8,7 @@ import (
 	"time"
 
 	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 
 	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
@@ -177,8 +178,12 @@ func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operato
 	return storeinstalledrepo.New().Upsert(record)
 }
 
-// storeInstalledStatus 记录安装结果状态：编排文件被手工编辑过时加 edited 后缀
+// storeInstalledStatus 记录安装结果状态：安装任务刚创建时为 installing（列表显示
+// 「安装中」）；编排文件被手工编辑过时加 edited 后缀
 func storeInstalledStatus(result *StoreInstallResult) string {
+	if result.InstallTask {
+		return taskdata.InstallTaskRunning
+	}
 	if result.Edited {
 		return `installed:edited`
 	}

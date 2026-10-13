@@ -1,9 +1,12 @@
 package gcsexec
 
 import (
+	"context"
 	"errors"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
 )
 
 // TestIsNotFound 命令不存在/不可执行时的判定
@@ -75,5 +78,42 @@ break'`,
 		if got := shellSingleQuote(in); got != want {
 			t.Errorf(`shellSingleQuote(%q) = %q, want %q`, in, got, want)
 		}
+	}
+}
+
+// TestRunCtxCancel 上下文取消应立即结束命令（不等超时）：
+// 「强制终止」能让 docker compose 之类的长命令当场停下。
+func TestRunCtxCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		cancel()
+	}()
+	start := time.Now()
+	res := RunCtx(ctx, 30, `sleep`, `10`)
+	if !errors.Is(res.Err, ErrCanceled) {
+		t.Fatalf(`取消后应返回 ErrCanceled，实际: %v`, res.Err)
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Fatalf(`取消应立即生效，实际耗时 %s`, elapsed)
+	}
+}
+
+// TestRunCtxNormal 未取消时行为与 Run 一致（退出码与输出正常带出）
+func TestRunCtxNormal(t *testing.T) {
+	res := RunCtx(context.Background(), 10, `echo`, `hello`)
+	if res.Err != nil || res.ExitCode != 0 {
+		t.Fatalf(`正常执行应成功，实际 err=%v code=%d`, res.Err, res.ExitCode)
+	}
+	if !strings.Contains(res.Output, `hello`) {
+		t.Fatalf(`输出应包含 hello，实际 %q`, res.Output)
+	}
+}
+
+// TestRunCtxTimeout 超时仍按原语义判为 timeout（错误文本含 timeout）
+func TestRunCtxTimeout(t *testing.T) {
+	res := RunCtx(context.Background(), 1, `sleep`, `5`)
+	if !IsTimeout(res) {
+		t.Fatalf(`应判定为超时，实际: %v`, res.Err)
 	}
 }

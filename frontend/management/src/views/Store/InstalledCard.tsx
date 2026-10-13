@@ -57,12 +57,14 @@ export default function InstalledCard({
   onInfo: (item: StoreInstalledItem) => void; // 应用信息回调（点击应用名称，必填）
 }) {
   const [iconBroken, setIconBroken] = useState(false);
+  /** 安装任务进行中：容器还没有，电源操作与详情暂不可用 */
+  const installing = item.status === "installing";
   // starting / unhealthy 时容器仍在运行：电源操作按已启动处理
   const running =
     item.run_state === "running" ||
     item.run_state === "starting" ||
     item.run_state === "unhealthy";
-  const operable = item.run_state !== "missing";
+  const operable = item.run_state !== "missing" && !installing;
   const ports = item.ports || [];
   return (
     <div className="store-installed-card">
@@ -89,7 +91,11 @@ export default function InstalledCard({
             </span>
           </Tooltip>
           <span className="store-installed-tags">
-            {runStateTag(item.run_state)}
+            {installing ? (
+              <Tag color="processing">安装中</Tag>
+            ) : (
+              runStateTag(item.run_state)
+            )}
             {item.status === "failed" ? <Tag color="red">异常</Tag> : null}
             {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
             {/* 快捷入口：容器日志（与参考效果图的标签后小图标行一致） */}
@@ -167,6 +173,11 @@ export default function InstalledCard({
           </span>
         </Tooltip>
       </div>
+      {installing ? (
+        <div className="store-installed-dur">
+          安装任务在后台执行，可在「任务中心」查看实时进度或强制终止
+        </div>
+      ) : null}
       <div className="store-installed-actions">
         <Tooltip title="启动（docker compose up -d）">
           <Button

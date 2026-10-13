@@ -227,10 +227,12 @@ export function useInstallDrawer(
         ports,
         permissions_confirmed: permissionsConfirmed,
       });
-      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求
+      // 后台任务模式：创建即返回 task_id，安装过程不再阻塞 HTTP 请求。
+      // 这里顺手刷一次已安装列表：安装记录已落「安装中」，用户切过去能看到它。
       if (result.task_id) {
         setTaskId(result.task_id);
         setStep(STEP_PROGRESS);
+        onInstalled();
         return;
       }
       message.success(
