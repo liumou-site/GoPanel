@@ -49,6 +49,10 @@ func TestWriteDockerIPv6(t *testing.T) {
 	if merged[`fixed-cidr-v6`] != `fd00:abcd::/64` || merged[`ip6tables`] != true {
 		t.Fatalf("地址池 / ip6tables 应写入: %+v", merged)
 	}
+	// 开 ip6tables 必须连带 experimental：dockerd 强制要求两者同时成立
+	if merged[`experimental`] != true {
+		t.Fatalf("ip6tables 开启时应连带写入 experimental: %+v", merged)
+	}
 
 	// 场景二：显式指定 enable-ipv6 与 ipv6 不同 → 单独落一行
 	merged = map[string]any{}

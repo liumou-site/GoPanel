@@ -5,8 +5,16 @@
  *   · 附属字段（enable-ipv6 / ip6tables / 地址池）只在 daemon 开启 IPv6 后
  *     才有意义，`ipv6` 这个 watch 值因此要跨字段共享 —— 放进同一个组件里，
  *     这个约束就是局部状态；散在外层表单里，每个用到的字段都得自己 watch 一次。
- *   · 地址池是 daemon.json 里少数「写错就整机容器全停」的字段，校验规则
- *     （合法 IPv6 网段 + 前缀位宽）跟着字段走，不与外层表单的其他规则混在一起。
+ *   · 这里的字段存在**跨字段的启动约束**（见下），校验要同时看几个值，
+ *     放进同一个组件里才读得清。
+ *
+ * 两条约束出自 dockerd 的启动检查，写错不是「配置不生效」而是「Docker 起不来、
+ * 全机容器停摆」，因此在前端就挡住：
+ *   · 开 IPv6 必须填地址池（fixed-cidr-v6），否则 dockerd 报
+ *     "IPv6 is enabled for the default bridge, but no subnet is configured"；
+ *   · 开 ip6tables 必须同时开试验特性（experimental），否则 dockerd 报
+ *     "ip6tables rules are only available if experimental features are enabled"；
+ *     勾选 ip6tables 时自动帮用户打开 experimental，避免手工漏勾。
  *
  * `ipv6` 关闭时附属字段统一置灰，并在保存时由外层显式清掉（后端也会丢弃）。
  */
@@ -15,11 +23,21 @@ import type { DockerDaemonStatus } from "@/types/docker/response";
 import { isIPv6 } from "@/utils/netLiteral";
 import DaemonStatusTag from "./DaemonStatusTag";
 
-/** 地址池校验：留空放行，填了就必须是 地址/前缀 形式的 IPv6 网段 */
+/**
+ * 地址池校验。
+ *
+ * 开着 IPv6 时是**必填**：空池会让 dockerd 直接拒绝启动，不能留到重启之后
+ * 才告诉用户。未开 IPv6 时该字段置灰，一律放行。
+ */
 function poolRule(ipv6: boolean) {
   return (_rule: unknown, value: string | undefined) => {
+    if (!ipv6) return Promise.resolve();
     const text = (value ?? "").trim();
-    if (!text || !ipv6) return Promise.resolve();
+    if (!text) {
+      return Promise.reject(
+        new Error("开启 IPv6 时必须填写地址池，例如 fd00:abcd::/64"),
+      );
+    }
     const [addr, bits] = text.split("/");
     if (!isIPv6(addr) || Number(bits) < 0 || Number(bits) > 128) {
       return Promise.reject(
@@ -39,6 +57,17 @@ export default function ConfigIPv6Fields({
   const form = Form.useFormInstance();
   const ipv6 = Form.useWatch<boolean | undefined>("ipv6", form) === true;
   const itemOf = (key: string) => status?.items?.find((it) => it.key === key);
+
+  /**
+   * 勾选 ip6tables 时自动打开试验特性。
+   *
+   * 这两项在 dockerd 里是绑定关系：只写 ip6tables 会让守护进程拒绝启动。
+   * 与其让用户勾完再被后端拦下、或更糟地重启失败，不如在勾上的一刻就补齐 ——
+   * 关掉 ip6tables 时不动 experimental，用户可能在别处真的需要它。
+   */
+  const syncExperimental = (checked: boolean) => {
+    if (checked) form.setFieldValue("experimental", true);
+  };
 
   return (
     <>
@@ -83,9 +112,9 @@ export default function ConfigIPv6Fields({
             label="ip6tables"
             name="ip6tables"
             valuePropName="checked"
-            tooltip="用 ip6tables 下发 IPv6 的 NAT 与网络隔离规则"
+            tooltip="用 ip6tables 下发 IPv6 的 NAT 与网络隔离规则；需要试验特性同时开启"
           >
-            <Switch disabled={!ipv6} />
+            <Switch disabled={!ipv6} onChange={syncExperimental} />
           </Form.Item>
         </Col>
       </Row>
@@ -94,7 +123,8 @@ export default function ConfigIPv6Fields({
           <Form.Item
             label="IPv6 地址池"
             name="fixed-cidr-v6"
-            tooltip="固定分配给默认 bridge 网络的 IPv6 网段"
+            required={ipv6}
+            tooltip="固定分配给默认 bridge 网络的 IPv6 网段；开启 IPv6 时必填，留空会导致 Docker 无法启动"
             rules={[{ validator: poolRule(ipv6) }]}
           >
             <Input

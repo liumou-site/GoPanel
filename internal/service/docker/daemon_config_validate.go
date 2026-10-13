@@ -25,6 +25,9 @@ var ulimitValuePattern = regexp.MustCompile(`^\d+(/\d+)?$`)
 
 // validateDaemonInput 写入 daemon.json 前的整体校验。
 func validateDaemonInput(in *DaemonConfig) error {
+	if err := validateIPv6Combination(in); err != nil {
+		return err
+	}
 	if err := validateFixedCIDRv6(in); err != nil {
 		return err
 	}
@@ -35,6 +38,37 @@ func validateDaemonInput(in *DaemonConfig) error {
 		return err
 	}
 	return validateULimits(in.DefaultULimits)
+}
+
+// validateIPv6Combination 校验 IPv6 相关字段之间的**组合**是否会让 dockerd 拒绝启动。
+//
+// 单看每个字段都合法，组合起来却能直接把 Docker 写死 —— 这两条规则出自 dockerd
+// 自身的启动检查，不是我们的偏好：
+//
+//   - `ip6tables: true` 而未开 `experimental`：
+//     dockerd 报 "ip6tables rules are only available if experimental features are enabled"；
+//   - `ipv6: true` 而未配 `fixed-cidr-v6`：
+//     dockerd 报 "IPv6 is enabled for the default bridge, but no subnet is configured"。
+//
+// 两条错误都发生在**守护进程启动阶段**，一旦写进 daemon.json，重启得到的不是
+// 「配置没生效」而是「Docker 起不来、全机容器停摆」。因此拦在写盘之前，
+// 把报错留在面板里，别拿整机容器去试。
+//
+// 只在 `ipv6` 打开时才校验地址池那条：`ipv6` 关着时 Docker 根本不看这个字段
+// （写残留地址池不会拦启动），此时报错属于误伤。
+func validateIPv6Combination(in *DaemonConfig) error {
+	if !in.IPv6 {
+		return nil
+	}
+	if in.IP6Tables && !in.Experimental {
+		return fmt.Errorf(`ip6tables 需要同时开启「试验特性」才能使用（dockerd 会拒绝启动），` +
+			`请一并勾选 experimental，或关闭 ip6tables`)
+	}
+	if in.FixedCIDRv6 == `` {
+		return fmt.Errorf(`开启 IPv6 时必须填写 IPv6 地址池（fixed-cidr-v6，如 fd00:abcd::/64），` +
+			`否则 dockerd 会拒绝启动`)
+	}
+	return nil
 }
 
 // validateFixedCIDRv6 校验 IPv6 地址池：必须是合法 IPv6 CIDR。

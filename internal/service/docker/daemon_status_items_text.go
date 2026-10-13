@@ -196,15 +196,22 @@ func formatLogOpts(cfg *DaemonConfig) string {
 // 才把地址池用上，而启用后网络的 IPv6 子网可能是 Docker 从池里切出来的、
 // 不等于池本身。因此实际值只标注「已启用 / 未启用」，把池的原文放在配置值
 // 一侧 —— 给出一个假的「实际值」比留白更误导。
+//
+// 优先级：**启动风险 > 是否生效**。配置组合本身会让 dockerd 起不来时，
+// 先把这个说出来；此时「待重启」是次要的，用户真正要处理的是那份写坏的组合。
 func fixedCIDRv6Item(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `fixed-cidr-v6`, Label: labelFixedCIDRv6}
 	if cfg.FixedCIDRv6 == `` {
 		it.Configured = `（未配置）`
-		it.Status = StatusActive
-		it.Note = `daemon.json 未指定地址池，开启 IPv6 时由 Docker 自行分配`
-		return it
+		return emptyPoolItem(it, cfg)
 	}
 	it.Configured = cfg.FixedCIDRv6
+	if err := validateIPv6Combination(cfg); err != nil {
+		it.Status = StatusPendingRestart
+		it.Runtime = `配置组合会让 dockerd 拒绝启动`
+		it.Note = err.Error()
+		return it
+	}
 	if cfg.IPv6 == facts.ipv6 {
 		it.Status = StatusActive
 		it.Runtime = `默认网桥已按配置启用 IPv6`
@@ -216,6 +223,46 @@ func fixedCIDRv6Item(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it.Status = StatusPendingRestart
 	it.Runtime = `默认网桥尚未启用 IPv6`
 	it.Note = `地址池需与 IPv6 开关一起生效：重启 Docker 后默认网桥才会带上 IPv6 子网`
+	return it
+}
+
+// emptyPoolItem 池为空时的状态：开着 IPv6 却空池就是「重启即起不来」，
+// 必须点明，不能显示成「已生效」。
+func emptyPoolItem(it ItemStatus, cfg *DaemonConfig) ItemStatus {
+	if cfg.IPv6 {
+		it.Status = StatusPendingRestart
+		it.Runtime = `配置组合会让 dockerd 拒绝启动`
+		it.Note = `已开启 IPv6 但未填地址池，dockerd 会拒绝启动：请补一个 IPv6 网段（如 fd00:abcd::/64）`
+		return it
+	}
+	it.Status = StatusActive
+	it.Note = `daemon.json 未指定地址池；开启 IPv6 时需一并填写，否则 Docker 无法启动`
+	return it
+}
+
+// ip6tablesItem ip6tables 与 experimental 的组合比对。
+//
+// 引擎 /info 不上报 ip6tables，因此这里不比对运行时值：只判「配置组合
+// 是否合法」。开着 ip6tables 却没有 experimental 的组合会让 dockerd 直接
+// 拒绝启动，这一条比「是否已生效」重要得多。
+func ip6tablesItem(cfg *DaemonConfig) ItemStatus {
+	it := ItemStatus{Key: `ip6tables`, Label: labelIP6Tables}
+	if !cfg.IPv6 || !cfg.IP6Tables {
+		it.Configured = boolText(cfg.IPv6 && cfg.IP6Tables)
+		it.Status = StatusActive
+		it.Runtime = `（引擎不上报）`
+		it.Note = `未启用；启用后需同时开启试验特性`
+		return it
+	}
+	it.Configured = `开`
+	it.Runtime = `（引擎不上报）`
+	if !cfg.Experimental {
+		it.Status = StatusPendingRestart
+		it.Note = `ip6tables 已开但未开试验特性，dockerd 会拒绝启动：请一并开启 experimental`
+		return it
+	}
+	it.Status = StatusActive
+	it.Note = `ip6tables 与试验特性已同时开启`
 	return it
 }
 

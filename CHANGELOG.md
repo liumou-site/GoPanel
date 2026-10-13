@@ -1,5 +1,46 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-13（Docker：修掉「写 IPv6 就起不来」——跨字段约束前置拦截）
+
+1. 需求：ISSUE #136。用户按面板写入 IPv6 配置后，`systemctl restart docker`
+   直接失败、Docker 起不来。这不是「配置没生效」，是**整机容器停摆**。
+
+2. 根因（对照 dockerd v26 源码逐条核实）——面板能写出三种让守护进程拒绝启动的
+   daemon.json，而写盘前的校验只查了**单个字段**，没查**字段之间的关系**：
+   - `{"ipv6": true, "ip6tables": true, "fixed-cidr-v6": "..."}`：
+     `experimental` 未开时 dockerd 报
+     `ip6tables rules are only available if experimental features are enabled`
+     （`daemon/daemon_unix.go`）。旧写入逻辑只在用户**单独**勾了 experimental
+     时才写这个键，于是「勾 ip6tables」这条最常见的路径必然写出坏配置。
+   - `{"ipv6": true}`：没填地址池，dockerd 报
+     `IPv6 is enabled for the default bridge, but no subnet is configured`
+     （同文件）。面板允许「开 IPv6 不填池」，还给它显示成「已生效」。
+   - 开关只是画在界面上，没有一条规则把这两组字段绑在一起。
+
+3. 修法分三层，都在**重启之前**：
+   - **写盘前校验**（`validateIPv6Combination`）：开 IPv6 必须先填地址池；
+     开 ip6tables 必须同时开 experimental。两条任一不满足即返回可读错误，
+     配置**不进 daemon.json**，Docker 完全没被动过。错误文案直接写
+     「dockerd 会拒绝启动」与「怎么办」。
+     只在 `ipv6` 打开时校验地址池：关着时 Docker 不看这个字段，拦下属于误伤。
+   - **写入联动**：`writeDockerIPv6` 在写 `ip6tables: true` 时**连带写
+     `experimental: true`**。校验与写入说同一件事，不靠调用方记得。
+   - **界面收口**：IPv6 区块里地址池在开 IPv6 时标必填 + 校验空值；
+     勾 `ip6tables` 自动帮勾上 `experimental`（关掉时不联动，用户可能在别处要用）；
+     新建 `ip6tables` 状态项，与 `fixed-cidr-v6` 一样把「组合会让 dockerd 拒绝
+     启动」直接摆在配置页上，而不是等重启失败。
+
+4. 配置页新增的 `ip6tables` 状态项与 `fixed-cidr-v6` 的风险提示，优先级高于
+   「是否已生效」：组合非法时先说风险——用户此时要处理的是那份写坏的组合，
+   不是等一次重启。
+
+5. 验证：`go build ./...`、`go vet ./internal/...`、`go test ./internal/...` 全绿；
+   新增 `daemon_ipv6_fatal_test.go` 覆盖「三种致命组合必须拦下」「三种合法组合
+   不误伤」「validateDaemonInput 确实接上了规则」「开 ip6tables 落盘必带
+   experimental」「界面状态把空池 + 开 IPv6 标成待处理」；
+   既有 `TestWriteDockerIPv6` 补断言「写 ip6tables 时 experimental 一并落盘」；
+   `tool/checkline` 全库 ≤ 300 行。
+
 ### 2026-10-13（依赖：glsm 迁移到 cnb.cool/liuyi178/library/glsm）
 
 1. 需求：ISSUE #141。glsm 从 `gitee.com/liumou_site/glsm/v2` 改为

@@ -118,7 +118,7 @@ GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日�
 - **导出为 compose**：单个容器一键导出配置。容器由 compose 编排创建时直接导出**完整原始 yml**（含项目内全部服务，原文不改写），否则按 `docker inspect` 反推，可直接 `docker compose up -d` 重建
 - **编排项目**：列表 / 启停 / 文件与目录管理；**环境变量** Tab 直接编辑项目根目录的明文 `.env`，保存时同步刷新 `.env.example`，详见[环境变量统一规范](docs/store/env-file.md)
 - **全量导出**：一键把全部容器打成 ZIP；包内附 README 清单与「需人工确认」项
-- **Daemon 配置**：Docker daemon 配置在线查看修改，含**IPv6 支持**（`ipv6` / `enable-ipv6` / `ip6tables` / 地址池 `fixed-cidr-v6` / `experimental`），保存后重启 Docker 生效
+- **Daemon 配置**：Docker daemon 配置在线查看修改，含**IPv6 支持**（`ipv6` / `enable-ipv6` / `ip6tables` / 地址池 `fixed-cidr-v6` / `experimental`），保存后重启 Docker 生效。开启 IPv6 必须填地址池、开 `ip6tables` 必须同时开 `experimental`——这两条是 dockerd 的启动硬约束，面板在**写盘前**即拦下（勾 `ip6tables` 自动带上 `experimental`），不留到重启失败
 - **可执行的报错**：网络操作失败不再抛引擎原话。引擎报错统一翻译成「为什么 + 怎么办」并附**业务错误码**，如地址池耗尽 `DOCKER.NETWORK.IPV6_POOL_EXHAUSTED`、网络被占用 `DOCKER.NETWORK.IN_USE`；勾选 IPv6 而 daemon 未开启时**提交前**即拦下并指明去处，不必等吃一句报错再回来找
 
 </td></tr>

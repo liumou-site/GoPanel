@@ -21,6 +21,7 @@ import (
 const (
 	labelIptables        = `iptables 规则`
 	labelFixedCIDRv6     = `IPv6 地址池`
+	labelIP6Tables       = `ip6tables`
 	labelLiveRestore     = `Live Restore`
 	labelCgroupDriver    = `Cgroup Driver`
 	labelDataRoot        = `数据根目录`
@@ -60,6 +61,7 @@ func buildDaemonStatusItems(cfg *DaemonConfig, facts daemonRuntimeFacts) []ItemS
 			Note: `守护进程层启用 IPv6（新建网络才能启用 IPv6 地址族）`,
 		}),
 		fixedCIDRv6Item(cfg, facts),
+		ip6tablesItem(cfg),
 		boolItem(daemondata.BoolItemParams{
 			Key: `experimental`, Label: labelExperimental,
 			Configured: cfg.Experimental, Runtime: facts.experimental,
@@ -78,7 +80,7 @@ func buildDaemonStatusItems(cfg *DaemonConfig, facts daemonRuntimeFacts) []ItemS
 func unknownItems(note string) []ItemStatus {
 	keys := []string{
 		`registry-mirrors`, `cgroup-driver`, `live-restore`, `iptables`,
-		`ipv6`, `fixed-cidr-v6`, `experimental`, `storage-driver`, `data-root`,
+		`ipv6`, `fixed-cidr-v6`, `ip6tables`, `experimental`, `storage-driver`, `data-root`,
 		`default-address-pool`, `default-ulimits`, `log-opts`,
 	}
 	items := make([]ItemStatus, 0, len(keys))
@@ -97,6 +99,7 @@ func labelOf(key string) string {
 		`iptables`:             labelIptables,
 		`ipv6`:                 labelIPv6,
 		`fixed-cidr-v6`:        labelFixedCIDRv6,
+		`ip6tables`:            labelIP6Tables,
 		`experimental`:         labelExperimental,
 		`storage-driver`:       labelStorageDriver,
 		`data-root`:            labelDataRoot,
