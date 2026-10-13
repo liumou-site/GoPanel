@@ -110,18 +110,24 @@ func TestValidateAddressPool(t *testing.T) {
 	}
 }
 
-// TestValidateStorageDriver 存储驱动只接受枚举内的取值。
+// TestValidateStorageDriver 存储驱动只接受枚举内的取值（拼写层）。
+//
+// 枚举内还要过「文件系统支持」那一关，后者取决于宿主机挂载情况，
+// 因此这里注入一个空挂载表，单独验证拼写判断；组合判断见
+// daemon_storage_capability_test.go。
 func TestValidateStorageDriver(t *testing.T) {
-	for _, ok := range []string{``, `overlay2`, `vfs`, `btrfs`} {
-		if err := validateStorageDriver(ok); err != nil {
-			t.Fatalf("%q 应被接受: %v", ok, err)
+	withEmptyMounts(t, func() {
+		for _, ok := range []string{``, `overlay2`, `vfs`, `btrfs`} {
+			if err := validateStorageDriverOn(ok, `/var/lib/docker`); err != nil {
+				t.Fatalf("%q 在探测不到文件系统时应被接受: %v", ok, err)
+			}
 		}
-	}
-	for _, bad := range []string{`ext4`, `overlay3`, `fuse-overlayfs `} {
-		if err := validateStorageDriver(bad); err == nil {
-			t.Fatalf("%q 应被拒绝", bad)
+		for _, bad := range []string{`ext4`, `overlay3`, `fuse-overlayfs `} {
+			if err := validateStorageDriverOn(bad, `/var/lib/docker`); err == nil {
+				t.Fatalf("%q 应被拒绝", bad)
+			}
 		}
-	}
+	})
 }
 
 // TestValidateULimits ulimit 取值必须是数字或 soft/hard。

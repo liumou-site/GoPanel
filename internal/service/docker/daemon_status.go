@@ -55,6 +55,11 @@ type ItemStatus struct {
 	VersionNote string `json:"version_note,omitempty"`
 	// MinVersion 引入该项所需的最低版本文本（无门槛时为空）
 	MinVersion string `json:"min_version,omitempty"`
+	// Basic 是否为常用项（界面把它留在外层，高级项收进「高级配置」）
+	//
+	// 这个标记由后端下发而不是前端自己列一份：哪些项算「常用」是配置页的
+	// 产品判断，散在 JSX 里就没人说得清「到底哪些项是常用项」。
+	Basic bool `json:"basic"`
 }
 
 // DaemonStatus Docker 守护进程配置的实际生效状态汇总。
@@ -96,6 +101,8 @@ type DaemonStatus struct {
 	VersionNote string `json:"version_note,omitempty"`
 	// Items 各配置项逐项生效状态（key 为 daemon.json 字段名）
 	Items []ItemStatus `json:"items"`
+	// StorageCapability 存储驱动能力：数据目录所在文件系统与由此收窄的可用驱动
+	StorageCapability storageCapability `json:"storage_capability"`
 	// Note 汇总说明（读不到时的原因）
 	Note string `json:"note,omitempty"`
 }
@@ -138,12 +145,16 @@ func (s *Service) GetDaemonStatus() *DaemonStatus {
 		status.Note = note
 		status.Items = buildDaemonStatusItems(cfg, facts)
 		annotateVersionSupport(status, facts.engineVersion)
+		// 引擎不可达也要给能力结论：文件系统探测走 /proc/mounts，
+		// 与 Docker 是否活着无关 —— 「引擎挂了、想改驱动救一把」正是需要的时刻。
+		status.StorageCapability = s.probeStorageCapability(cfg, ``)
 		return status
 	}
 	fillDaemonStatusFacts(status, facts)
 	status.Available = true
 	status.Items = buildDaemonStatusItems(cfg, facts)
 	annotateVersionSupport(status, facts.engineVersion)
+	status.StorageCapability = s.probeStorageCapability(cfg, facts.dataRoot)
 	return status
 }
 

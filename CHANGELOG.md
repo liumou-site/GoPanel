@@ -56,6 +56,60 @@
    旧数据不受影响。swagger 由 `swag init` 重新生成。
 
 
+### 2026-10-13（Docker：存储驱动按文件系统收窄候选 + 高级配置默认收起）
+
+1. 需求：ISSUE #136 跟进。两件事：
+   - 风险冲突不该靠「警告」兜——**不该出现的选项就不要摆出来**。数据目录在
+     ext4 上时，存储驱动候选里就不该有 btrfs / zfs（选了 dockerd 直接起不来，
+     警告拦得住一次，拦不住每一次）；
+   - 高级选项**默认不展开**，收到「高级配置」里，首屏只留常用项。
+
+2. 存储驱动与文件系统的匹配（新增 `daemon_storage_capability.go`）：
+   - 读 `/proc/mounts` 取**最长前缀挂载点**，得出数据目录（配置的 `data-root`
+     优先，其次引擎实际在用的目录）所在文件系统与挂载点；
+   - 由文件系统推出可用驱动：ext 家族 / xfs / f2fs / tmpfs → overlay2、
+     fuse-overlayfs、vfs；btrfs / zfs 上才额外出现 btrfs / zfs 驱动；
+     devicemapper / aufs / overlay 等已弃用驱动不再作为候选；
+   - 文件系统识别不到时**不下结论**：候选留空、界面退回输入框，不猜一个
+     ext4 出来（猜错比留白更糟）。
+
+3. 后端两处拦截（口径同源，都发生在写盘之前）：
+   - 保存时（`validateStorageDriverOn`）：枚举外 → 拦；枚举内但当前文件系统
+     不支持 → 拦，报错写明「哪个目录、什么文件系统、该文件系统下能用哪些」；
+   - 重启前预检（`validateDaemonJSONCombination`）：**已写入文件里的**驱动
+     也过一遍，手改或旧版面板留下的坏配置在重启前就被拦下（`precheck_failed`，
+     不动 Docker）；
+   - 文件系统探测不到时一律放行：没有依据就不拦，避免误伤。
+
+4. `daemon_status` 新增 `storage_capability`（文件系统 / 挂载点 / 候选驱动 /
+   探测说明），每个 item 新增 `basic`（是否常用项，由后端一处定义，前端不再
+   自己列一份清单）。
+
+5. 前端：
+   - 配置表单分两区：「常用配置」留镜像加速、cgroup、日志、iptables、
+     live-restore、IPv6；「高级配置（存储驱动 / 地址池 / 资源限制）」用
+     `Collapse` 默认收起，展开按钮上直接写明「改错会让 Docker 起不来」；
+   - 存储驱动候选改为**由后端下发**，只渲染当前文件系统支持的驱动；
+     识别不到文件系统时退回输入框；历史配置写了不在候选里的驱动时补进选项
+     （否则 Select 会显示成空白，像是配置丢了）；
+   - 数据根目录一并移入高级配置：它决定文件系统，进而决定驱动候选，
+     改完路径能紧接着看到候选更新（并提示保存刷新后生效）。
+
+6. 改动范围：新增 `internal/service/docker/daemon_storage_capability.go`
+   （+ 单测），`daemon_config_validate.go` / `daemon_backup.go` /
+   `daemon_status.go` / `daemon_status_items.go` 接入；前端
+   `ConfigRuntimeFields.tsx` / `ConfigTab.tsx` / `types/docker/daemon_config.ts`。
+
+7. 验证：`go build` / `go vet` / `go test ./internal/...` 全绿，行数门禁
+   ≤ 300 行；单测覆盖最长前缀匹配、路径段边界（/data 不匹配 /database）、
+   ext4 上不出现 btrfs / zfs、btrfs / zfs 上出现对应驱动、未知文件系统不拦、
+   写盘前拦截 ext4+btrfs 且报错含原因；前端 `tsc` / `oxlint` / `prettier` /
+   `vite build` 全绿。swagger 无需变更（接口路径与响应描述的既有字段不变）。
+
+8. 兼容性：接口路径不变，`daemon_status` 的 `storage_capability` 与 item 的
+   `basic` 均为新增字段；`daemon_config` 请求体不变。前后端同仓同版本发布。
+
+
 ### 2026-10-13（Docker：按引擎版本校验 daemon.json 配置项，最低支持 26）
 
 1. 需求：ISSUE #136 跟进。daemon.json 的配置项是**随版本生长与消亡**的 ——
