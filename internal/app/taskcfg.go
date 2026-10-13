@@ -28,3 +28,42 @@ func applyTaskConfig(cfg config.TaskConfig) {
 		logger.Info(`任务产物过期回收`, zap.Int(`removed`, removed))
 	}
 }
+
+// applyStartupConfig 应用启动期配置：加载配置文件、下发 [log] / [task] 段、
+// 注入访问管控与自检日志，返回启动是否应就此终止。
+//
+// 从 run 拆出（funlen 语句数门禁）：这一段的主题是「配置就位」，
+// 与 run 里命令行参数解析、服务启动两条主线分开后各自更好读。
+func applyStartupConfig(confFile string) (cfg *config.Config, ok bool) {
+	cfg, err := config.Load(confFile)
+	if err != nil {
+		logger.DBInitError(`加载配置失败`,
+			zap.String(`config`, confFile),
+			zap.String(`hint`, "检查配置文件语法与 db.type 取值（可选 sqlite / mysql / mariadb / postgres，默认 sqlite），"+
+				"或改用环境变量 DB_TYPE / GOPANEL_DB_TYPE 配置"),
+			zap.Error(err),
+		)
+		logStartupSnapshot()
+		return cfg, false
+	}
+	// 配置文件 [log] 段在此应用（环境变量优先）：目录 / 单文件上限 / 级别的
+	// 最终值决定后续专用日志（db-init.log / upgrade.log / install.log）的落点，
+	// 必须先于数据库初始化（db-init.log 首次打开）生效
+	applyLogConfig(cfg.Log)
+	// [task] 段（任务日志保留份数）：在任务中心恢复中断任务之前生效，
+	// 启动即回收超额日志，避免长期运行后任务日志目录无限增长
+	applyTaskConfig(cfg.Task)
+
+	// 宿主机终端 IP 白名单与文件管理根目录边界（配置文件驱动，仅 shell 可修改）：
+	// 注入失败（白名单条目非法）直接退出，避免带病运行
+	if err := applyAccessGuards(cfg); err != nil {
+		logger.Error(`访问管控配置非法`, zap.Error(err))
+		return cfg, false
+	}
+
+	// 自检先于「数据库连接」输出：两条自检日志按顺序写进 db-init.log，
+	// 失败时阅读该文件即可看到最终生效的类型 / 主机 / 库名与全部环境变量取值
+	logStartupConfig(cfg)
+	logStartupSnapshot()
+	return cfg, true
+}

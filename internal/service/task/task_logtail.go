@@ -8,8 +8,6 @@
 //     行以 \x1e 开头 → 「覆盖行」，格式 \x1e<marker>\x1f<内容>
 //
 //     读取时（见 tasklog 的 reader）同一 marker 只保留最后一次出现的行并剥掉前缀。
-//     进程内先尝试内存尾部窗口原地改（覆盖当前页正在看的进度行，
-//     前端下一次轮询就能看到变化），窗口内没命中就退回追加一条覆盖行。
 //
 //  2. 任务行（数据库）仍保留一份**尾部片段**，供任务中心列表之外的历史记录查看：
 //     面板重启前的日志文件可能已被轮转删除，任务行里的尾巴是最后的兜底。
@@ -21,7 +19,7 @@ import (
 )
 
 const (
-	// tailKeepLines 内存尾部窗口保留的行数（覆盖行改写与任务行兜底片段共用）
+	// tailKeepLines 内存尾部窗口保留的行数（任务行的日志兜底片段）
 	tailKeepLines = 400
 	// tailKeepBytes 内存尾部窗口的字节上限（防单行超长撑爆内存）
 	tailKeepBytes = 128 << 10
@@ -44,17 +42,6 @@ func appendTail(tail *[]string, line string) []string {
 		*tail = (*tail)[1:]
 	}
 	return *tail
-}
-
-// replaceTailLine 在尾部窗口里就地改写包含 marker 的最近一行，返回是否命中
-func replaceTailLine(tail *[]string, marker, line string) bool {
-	for i := len(*tail) - 1; i >= 0; i-- {
-		if strings.Contains((*tail)[i], marker) {
-			(*tail)[i] = line
-			return true
-		}
-	}
-	return false
 }
 
 // joinTail 拼接尾部窗口为文本（任务行的日志兜底片段）

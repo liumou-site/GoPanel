@@ -21,9 +21,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// logFlushInterval 任务状态落库节流间隔（步骤边界必定落库）
-const logFlushInterval = time.Second
-
 // StepFunc 步骤执行函数（ctx 取消 / r.Logf 记录过程输出）
 type StepFunc func(ctx context.Context, r *Runner) error
 
