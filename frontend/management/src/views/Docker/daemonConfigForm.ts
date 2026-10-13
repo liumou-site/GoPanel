@@ -67,10 +67,7 @@ export interface DaemonFormValues {
  */
 export function buildSavePayload(values: DaemonFormValues): DockerDaemonConfig {
   return {
-    "registry-mirrors": (values["registry-mirrors"] ?? "")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean),
+    "registry-mirrors": mirrorsPayload(values["registry-mirrors"]),
     "cgroup-driver": values["cgroup-driver"] ?? "",
     iptables: values.iptables === true,
     "live-restore": values["live-restore"] === true,
@@ -100,4 +97,73 @@ export function buildSavePayload(values: DaemonFormValues): DockerDaemonConfig {
 function optionalText(value?: string): string | undefined {
   const text = value?.trim();
   return text ? text : undefined;
+}
+
+/**
+ * 归一化单个镜像加速地址：裁剪空白、去掉结尾斜杠。
+ *
+ * 结尾斜杠不改变语义（`https://x.com` 与 `https://x.com/` 是同一个源），
+ * 统一去掉后再保存与比对，避免只差一个斜杠就被判成「未生效」。
+ * scheme / host 小写；path 原样保留（部分加速源以路径区分）。
+ */
+export function normalizeMirror(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
+  try {
+    const url = new URL(text);
+    url.hash = "";
+    url.search = "";
+    return `${url.protocol}//${url.host}${url.pathname}`.replace(/\/+$/, "");
+  } catch {
+    return text.replace(/\/+$/, "");
+  }
+}
+
+/**
+ * 把镜像加速文本框整理成 daemon.json 的 registry-mirrors。
+ *
+ * 三条收口：按行拆分、去空行、按归一化后的地址去重（重复项不加速，
+ * 只让配置更难读）。顺序保留输入顺序 —— 它即探测顺序。
+ */
+export function mirrorsPayload(value?: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const line of (value ?? "").split("\n")) {
+    const item = normalizeMirror(line);
+    if (!item || seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * 校验镜像加速输入：地址格式 + 重复项。
+ *
+ * 与前端的「就地去重」互补：去重让重复项不至于落盘，但静默吞掉用户的输入
+ * 会让人以为保存失败；这里明确报错，让他知道哪两行撞了。
+ */
+export function mirrorsRule(_rule: unknown, value?: string) {
+  const lines = (value ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const seen = new Map<string, string>();
+  for (const line of lines) {
+    if (!/^https?:\/\//i.test(line)) {
+      return Promise.reject(
+        new Error(`镜像加速地址需以 http:// 或 https:// 开头：${line}`),
+      );
+    }
+    const item = normalizeMirror(line);
+    if (seen.has(item)) {
+      return Promise.reject(
+        new Error(
+          `镜像加速地址重复：${seen.get(item)} 与 ${line} 指向同一个源`,
+        ),
+      );
+    }
+    seen.set(item, line);
+  }
+  return Promise.resolve();
 }

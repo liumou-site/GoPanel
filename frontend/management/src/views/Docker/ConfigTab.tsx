@@ -34,7 +34,11 @@ import DaemonStatusAlert from "./DaemonStatusAlert";
 import DaemonStatusTable from "./DaemonStatusTable";
 import DaemonStatusTag from "./DaemonStatusTag";
 import ConfigRuntimeFields from "./ConfigRuntimeFields";
-import { STATUS_TABLE_NOTE, buildSavePayload } from "./daemonConfigForm";
+import {
+  STATUS_TABLE_NOTE,
+  buildSavePayload,
+  mirrorsRule,
+} from "./daemonConfigForm";
 
 export default function ConfigTab() {
   const [form] = Form.useForm();
@@ -92,7 +96,14 @@ export default function ConfigTab() {
   }, []);
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    // 校验不通过时**不提交**：互斥项（地址池 vs bip）、非法镜像加速地址
+    // 都在这里被拦下，错误直接标在对应字段上（antd 已渲染，这里只需中止）。
+    let values: Parameters<typeof buildSavePayload>[0];
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
     const payload = buildSavePayload(values);
     setSaving(true);
     try {
@@ -153,7 +164,8 @@ export default function ConfigTab() {
         <Form.Item
           label="镜像加速"
           name="registry-mirrors"
-          tooltip="每行一个加速 URL，留空则取消镜像加速"
+          tooltip="每行一个加速 URL，留空则取消镜像加速；结尾斜杠会自动忽略"
+          rules={[{ validator: mirrorsRule }]}
         >
           <Input.TextArea
             rows={4}

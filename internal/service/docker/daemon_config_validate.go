@@ -9,7 +9,8 @@
 //   - storage-driver 写了后端文件系统不支持的驱动 → dockerd 起不来；
 //   - ulimit 写了 `nofile=1.5` 这种 → dockerd 起不来。
 //
-// 共同点是：它们**不该**留到重启之后才告诉用户。
+// 共同点是：它们**不该**留到重启之后才告诉用户 —— 因此这里是**拦截**而非
+// 提示：校验不过就不落盘、返回 400，而不是写进去再给一句警告。
 package docker
 
 import (
@@ -18,13 +19,26 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
 )
 
 // ulimitValuePattern ulimit 取值：数字或 `soft/hard`（两段都是数字）
 var ulimitValuePattern = regexp.MustCompile(`^\d+(/\d+)?$`)
 
 // validateDaemonInput 写入 daemon.json 前的整体校验。
+//
+// 逐项返回**第一条**拦截原因：一次只让用户改一件事，比堆一屏错误更好改。
+// 校验通过时顺便把镜像加速原地归一化（去尾斜杠 + 去重），让落盘值即比对口径。
 func validateDaemonInput(in *DaemonConfig) error {
+	// 镜像加速先归一化（去尾斜杠 + 去重）再校验：落盘值即比对口径
+	mirrors, err := validateRegistryMirrors(in.RegistryMirrors)
+	if err != nil {
+		return err
+	}
+	in.RegistryMirrors = mirrors
+	// 每个校验的内部错误都带业务错误码（CONFLICT / INVALID），handler 按码回 400
+	// 并给出可执行提示，而不是把校验消息当成「服务内部错误」抛 500。
 	if err := validateIPv6Combination(in); err != nil {
 		return err
 	}
@@ -38,6 +52,16 @@ func validateDaemonInput(in *DaemonConfig) error {
 		return err
 	}
 	return validateULimits(in.DefaultULimits)
+}
+
+// conflictError 互斥配置项的错误（如地址池与 bip 同时配置）—— 带专属错误码。
+func conflictError(format string, args ...any) error {
+	return berrors.New(berrors.CodeDockerDaemonConfigConflict, fmt.Sprintf(format, args...))
+}
+
+// invalidError 配置值不合法（格式 / 枚举 / 范围）—— 带专属错误码。
+func invalidError(format string, args ...any) error {
+	return berrors.New(berrors.CodeDockerDaemonConfigInvalid, fmt.Sprintf(format, args...))
 }
 
 // validateIPv6Combination 校验 IPv6 相关字段之间的**组合**是否会让 dockerd 拒绝启动。
@@ -61,11 +85,11 @@ func validateIPv6Combination(in *DaemonConfig) error {
 		return nil
 	}
 	if in.IP6Tables && !in.Experimental {
-		return fmt.Errorf(`ip6tables 需要同时开启「试验特性」才能使用（dockerd 会拒绝启动），` +
+		return invalidError(`ip6tables 需要同时开启「试验特性」才能使用（dockerd 会拒绝启动），` +
 			`请一并勾选 experimental，或关闭 ip6tables`)
 	}
 	if in.FixedCIDRv6 == `` {
-		return fmt.Errorf(`开启 IPv6 时必须填写 IPv6 地址池（fixed-cidr-v6，如 fd00:abcd::/64），` +
+		return invalidError(`开启 IPv6 时必须填写 IPv6 地址池（fixed-cidr-v6，如 fd00:abcd::/64），` +
 			`否则 dockerd 会拒绝启动`)
 	}
 	return nil
@@ -81,7 +105,7 @@ func validateFixedCIDRv6(in *DaemonConfig) error {
 	}
 	prefix, err := netip.ParsePrefix(in.FixedCIDRv6)
 	if err != nil || !prefix.Addr().Is6() {
-		return fmt.Errorf(`IPv6 地址池不合法（需如 fd00:abcd::/64）: %s`, in.FixedCIDRv6)
+		return invalidError(`IPv6 地址池不合法（需如 fd00:abcd::/64）: %s`, in.FixedCIDRv6)
 	}
 	return nil
 }
@@ -96,28 +120,29 @@ func validateAddressPool(in *DaemonConfig) error {
 	if in.DefaultAddressPool != `` {
 		prefix, err := netip.ParsePrefix(in.DefaultAddressPool)
 		if err != nil || !prefix.Addr().Is4() {
-			return fmt.Errorf(`默认地址池不合法（需如 10.20.0.0/16）: %s`, in.DefaultAddressPool)
+			return invalidError(`默认地址池不合法（需如 10.20.0.0/16）: %s`, in.DefaultAddressPool)
 		}
 		if in.BIP != `` {
-			return fmt.Errorf(`默认地址池与 bip 只能配置一个，请清空其中一项`)
+			return conflictError(`默认地址池（%s）与 bip（%s）互斥：两者都在配容器网络从哪段地址取 IP，只能保留一项`,
+				in.DefaultAddressPool, in.BIP)
 		}
 		size, sizeErr := poolSizeValue(in.DefaultAddressPoolSize)
 		if sizeErr != nil {
 			return sizeErr
 		}
 		if size > 0 && size <= prefix.Bits() {
-			return fmt.Errorf(`地址池前缀长度 %d 必须大于地址池本身的 %d，否则切不出子网`,
+			return invalidError(`地址池前缀长度 %d 必须大于地址池本身的 %d，否则切不出子网`,
 				size, prefix.Bits())
 		}
 	}
 	if in.BIP != `` {
 		prefix, err := netip.ParsePrefix(in.BIP)
 		if err != nil || !prefix.Addr().Is4() {
-			return fmt.Errorf(`bip 不合法（需如 172.17.0.1/16）: %s`, in.BIP)
+			return invalidError(`bip 不合法（需如 172.17.0.1/16）: %s`, in.BIP)
 		}
 	}
 	if in.DefaultAddressPoolSize < 0 || in.DefaultAddressPoolSize > 32 {
-		return fmt.Errorf(`地址池前缀长度需在 0-32 之间: %d`, in.DefaultAddressPoolSize)
+		return invalidError(`地址池前缀长度需在 0-32 之间: %d`, in.DefaultAddressPoolSize)
 	}
 	return nil
 }
@@ -125,7 +150,7 @@ func validateAddressPool(in *DaemonConfig) error {
 // poolSizeValue 地址池前缀长度的合法取值（0 表示未填写）
 func poolSizeValue(size int) (int, error) {
 	if size < 0 || size > 32 {
-		return 0, fmt.Errorf(`地址池前缀长度需在 0-32 之间: %d`, size)
+		return 0, invalidError(`地址池前缀长度需在 0-32 之间: %d`, size)
 	}
 	return size, nil
 }
@@ -142,7 +167,7 @@ func validateStorageDriver(driver string) error {
 	if _, ok := storageDrivers[driver]; ok {
 		return nil
 	}
-	return fmt.Errorf(`存储驱动不在 Docker 支持的范围内: %s`, driver)
+	return invalidError(`存储驱动不在 Docker 支持的范围内: %s`, driver)
 }
 
 // validateULimits 校验 default-ulimits 取值（数字或 soft/hard）
@@ -153,11 +178,11 @@ func validateULimits(limits map[string]string) error {
 			continue
 		}
 		if !ulimitValuePattern.MatchString(text) {
-			return fmt.Errorf(`ulimit %s 取值不合法（需如 65535 或 1024/65535）: %s`, key, text)
+			return invalidError(`ulimit %s 取值不合法（需如 65535 或 1024/65535）: %s`, key, text)
 		}
 		for _, part := range strings.Split(text, `/`) {
 			if n, err := strconv.Atoi(part); err != nil || n < 0 {
-				return fmt.Errorf(`ulimit %s 取值不合法（需如 65535 或 1024/65535）: %s`, key, text)
+				return invalidError(`ulimit %s 取值不合法（需如 65535 或 1024/65535）: %s`, key, text)
 			}
 		}
 	}
