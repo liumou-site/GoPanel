@@ -74,6 +74,44 @@ export interface DockerDaemonItemStatus {
   version_note?: string;
   /** 引入该项所需的最低版本文本（无门槛时为空） */
   min_version?: string;
+  /**
+   * 是否为常用项（后端下发）。
+   *
+   * 为 false 的项收进「高级配置」——「哪些算常用」由后端一处定义，
+   * 前端不自己再列一份，否则两边迟早对不上。
+   */
+  basic: boolean;
+}
+
+/** 一个可选的存储驱动（后端按数据目录所在文件系统收窄后的候选） */
+export interface DockerStorageDriverOption {
+  /** 驱动名（写入 daemon.json 的原文） */
+  name: string;
+  /** 界面展示名 */
+  label: string;
+  /** 当前文件系统下的推荐项 */
+  recommended: boolean;
+  /** 一句话说明 */
+  note?: string;
+}
+
+/**
+ * 存储驱动能力：数据目录在哪、因此能用哪些驱动。
+ *
+ * `detected` 为 false 时后端没能识别文件系统，候选为空 —— 界面此时**不列
+ * 候选也不拦**，只提示「未识别」，让用户自己填。猜一个文件系统出来比留白更糟。
+ */
+export interface DockerStorageCapability {
+  /** 数据目录所在文件系统类型（未识别为空） */
+  filesystem?: string;
+  /** 数据目录实际所在的挂载点（未识别为空） */
+  mount_point?: string;
+  /** 当前文件系统支持的驱动（按推荐度排序） */
+  supported: DockerStorageDriverOption[];
+  /** 是否识别到了文件系统 */
+  detected: boolean;
+  /** 探测结论说明 */
+  note?: string;
 }
 
 /** Docker 守护进程配置的实际生效状态（引擎 /info 上报） */
@@ -112,6 +150,8 @@ export interface DockerDaemonStatus {
   version_note?: string;
   /** 各配置项逐项状态 */
   items: DockerDaemonItemStatus[];
+  /** 存储驱动能力（数据目录文件系统 + 可用驱动候选） */
+  storage_capability: DockerStorageCapability;
   /** 读不到时的汇总说明 */
   note?: string;
 }

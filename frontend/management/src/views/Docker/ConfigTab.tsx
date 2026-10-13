@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Col,
+  Collapse,
   Divider,
   Form,
   Input,
@@ -160,7 +161,7 @@ export default function ConfigTab() {
       />
 
       <Divider orientation="horizontal" plain>
-        基础配置
+        常用配置
       </Divider>
 
       <Form form={form} layout="vertical" style={{ maxWidth: 720 }}>
@@ -193,20 +194,6 @@ export default function ConfigTab() {
                   { value: "cgroupfs", label: "cgroupfs" },
                 ]}
               />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              label={
-                <Space>
-                  数据根目录
-                  <DaemonStatusTag item={itemOf("data-root")} />
-                </Space>
-              }
-              name="data-root"
-              tooltip="Docker 数据存储路径"
-            >
-              <Input placeholder="/var/lib/docker" />
             </Form.Item>
           </Col>
         </Row>
@@ -267,7 +254,22 @@ export default function ConfigTab() {
 
         <ConfigIPv6Fields status={status} />
 
-        <ConfigRuntimeFields status={status} />
+        {/*
+          高级配置默认收起：存储驱动 / 地址池 / ulimit 这些改错会让 Docker
+          起不来的项，不该和「日志保留几份」平铺在同一个视野里。收起不是隐藏 ——
+          标题上直接写明「改错会让 Docker 起不来」，要用的人一眼找得到。
+        */}
+        <Collapse
+          ghost
+          style={{ marginTop: 8 }}
+          items={[
+            {
+              key: "advanced",
+              label: "高级配置（存储驱动 / 地址池 / 资源限制）",
+              children: <ConfigRuntimeFields status={status} />,
+            },
+          ]}
+        />
       </Form>
 
       <DaemonRestartModal

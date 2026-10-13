@@ -216,6 +216,8 @@ export type {
   DockerDaemonConfig,
   DockerDaemonStatus,
   DockerDaemonItemStatus,
+  DockerStorageCapability,
+  DockerStorageDriverOption,
 } from "./daemon_config";
 export type {
   DockerDaemonRestartResult,

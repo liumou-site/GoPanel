@@ -154,5 +154,13 @@ func validateDaemonJSONCombination(raw []byte) error {
 	if err := validateIPv6Combination(cfg); err != nil {
 		return fmt.Errorf(`daemon.json 的配置组合会让 Docker 无法启动: %w`, err)
 	}
+	// 存储驱动与文件系统的匹配同理：文件可能是手写的，或由旧版面板写下的。
+	// 用配置里的 data-root 探测（而不是当前引擎在用的目录）—— 用户要切的
+	// 正是新目录，校验跟着新目录走。
+	if cfg.StorageDriver != `` {
+		if err := validateStorageDriverOn(cfg.StorageDriver, dataRootForProbe(cfg, ``)); err != nil {
+			return fmt.Errorf(`daemon.json 的存储驱动在当前文件系统上不可用: %w`, err)
+		}
+	}
 	return nil
 }

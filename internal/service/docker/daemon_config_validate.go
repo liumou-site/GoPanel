@@ -157,17 +157,41 @@ func poolSizeValue(size int) (int, error) {
 
 // validateStorageDriver 校验存储驱动取值。
 //
-// 只做「枚举内」这一层判断：驱动是否为当前文件系统支持，只有 dockerd
-// 自己知道（ext4 上写 btrfs 会直接拒绝启动）。枚举外的值连试都不用试，
-// 在面板里报掉；枚举内的值交给「重启 + 失败自动还原」兜底。
+// 三层，全部在写盘之前：拼写（枚举内）→ 数据目录所在文件系统是否支持。
+// 后一层是这个字段真正的门槛 —— ext4 上写 btrfs 与写一个不存在的驱动没有
+// 区别，dockerd 都会拒绝启动。文件系统探测不到时只做拼写校验：没有依据就
+// 不下支持与否的结论，此时拦下会误伤能用的配置。
 func validateStorageDriver(driver string) error {
+	return validateStorageDriverOn(driver, daemonDataRoot())
+}
+
+// validateStorageDriverOn 指定数据目录下的驱动校验（路径注入便于单测）。
+func validateStorageDriverOn(driver, dataRoot string) error {
 	if driver == `` {
 		return nil
 	}
-	if _, ok := storageDrivers[driver]; ok {
+	if _, ok := storageDrivers[driver]; !ok {
+		return invalidError(`存储驱动不在 Docker 支持的范围内: %s`, driver)
+	}
+	fsType, mountPoint := dataRootFilesystem(dataRoot)
+	if fsType == fsUnknown || driverSupportedOn(driver, fsType) {
 		return nil
 	}
-	return invalidError(`存储驱动不在 Docker 支持的范围内: %s`, driver)
+	return invalidError(`存储驱动 %s 不被数据目录所在文件系统支持：%s 位于 %s（%s），`+
+		`该文件系统下可用的是 %s`,
+		driver, dataRoot, mountPoint, fsType, strings.Join(sortedDriverNames(supportedDriversOn(fsType)), ` / `))
+}
+
+// daemonDataRoot 宿主机的 Docker 数据目录（探测文件系统用）。
+//
+// 读一次 daemon.json 的 data-root 而不是用全局变量：用户改完 data-root 但
+// 还没重启时，校验要跟着**新目录**所在的文件系统走。
+func daemonDataRoot() string {
+	cfg, err := (&Service{}).GetDaemonConfig()
+	if err != nil || cfg == nil {
+		return defaultDataRoot
+	}
+	return dataRootForProbe(cfg, ``)
 }
 
 // validateULimits 校验 default-ulimits 取值（数字或 soft/hard）
@@ -192,13 +216,15 @@ func validateULimits(limits map[string]string) error {
 // storageDrivers Docker 支持的存储驱动枚举（写法与 daemon.json 一致）。
 //
 // 值语义见 docker 官方文档 storage-driver 一节；这里只做拼写与范围拦截。
+// 枚举保留 devicemapper / aufs / overlay 这几个**已被弃用**的名字，是为了让
+// 「历史配置里写着它们」的机器能明确收到一句可读的错误，而不是被当成拼写错误。
 var storageDrivers = map[string]struct{}{
 	`overlay2`:       {},
 	`fuse-overlayfs`: {},
 	`btrfs`:          {},
 	`zfs`:            {},
-	`devicemapper`:   {},
 	`vfs`:            {},
-	`aufs`:           {},
+	`devicemapper`:   {},
 	`overlay`:        {},
+	`aufs`:           {},
 }

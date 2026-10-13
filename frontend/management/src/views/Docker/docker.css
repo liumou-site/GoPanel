@@ -242,3 +242,9 @@
   background: var(--ant-color-fill-quaternary, #fafafa);
   border-radius: 4px;
 }
+
+/* 机器可读值（路径 / 网段 / 驱动名）：等宽字体，便于逐字核对。
+   与 Port 页的 .pm- 前缀同源，只是因为 CSS 按页面拆分，这里需要自带一份。 */
+.pm-mono {
+  font-family: Menlo, Consolas, "Courier New", monospace;
+}

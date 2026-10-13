@@ -35,6 +35,25 @@ const (
 	labelExperimental    = `试验特性`
 )
 
+// basicItemKeys 常用项（界面留在外层，其余收进「高级配置」）。
+//
+// 判断标准是「改完必须重启、且与日常运维直接相关」：镜像加速、日志容量、
+// 数据目录、iptables / live-restore、IPv6 开关。存储驱动、地址池、bip、
+// ulimit、并发数这些改错会让 Docker 起不来、或者多数机器一辈子不动一次的
+// 项，收进高级配置 —— 把它们摊在首屏，只会让真正常改的那几个被淹掉。
+//
+// 只定义「哪些是常用项」：其余一律归为高级项，将来新增字段默认沉到高级配置里，
+// 不会因为忘记登记就冒到首屏。
+var basicItemKeys = map[string]struct{}{
+	`registry-mirrors`: {},
+	`cgroup-driver`:    {},
+	`data-root`:        {},
+	`log-opts`:         {},
+	`iptables`:         {},
+	`live-restore`:     {},
+	`ipv6`:             {},
+}
+
 // buildDaemonStatusItems 逐项比对「配置意图」与「运行时事实」，产出状态列表。
 //
 // 配置读不到（cfg=nil）时全部记 unknown：不知道意图就无从判断是否生效。
@@ -73,7 +92,7 @@ func buildDaemonStatusItems(cfg *DaemonConfig, facts daemonRuntimeFacts) []ItemS
 		ulimitsItem(cfg, facts),
 		logOptsItem(cfg, facts),
 	}
-	return annotateWhenUnavailable(items, facts)
+	return markBasicItems(annotateWhenUnavailable(items, facts))
 }
 
 // unknownItems 引擎不可用时的占位状态列表：列出配置项名，值留空等界面提示。
@@ -87,7 +106,7 @@ func unknownItems(note string) []ItemStatus {
 	for _, key := range keys {
 		items = append(items, ItemStatus{Key: key, Label: labelOf(key), Status: StatusUnknown, Note: note})
 	}
-	return items
+	return markBasicItems(items)
 }
 
 // labelOf 配置项标识 → 中文名（unknownItems 用，避免再列一遍对照表）
@@ -112,6 +131,17 @@ func labelOf(key string) string {
 		return label
 	}
 	return key
+}
+
+// markBasicItems 标注哪些是常用项（界面据此决定留在外层还是收进高级配置）。
+//
+// 收在一处而不是散落各比对函数：将来调整「哪个算常用」只改 basicItemKeys 一处，
+// 不用翻十几个构造函数。
+func markBasicItems(items []ItemStatus) []ItemStatus {
+	for i := range items {
+		_, items[i].Basic = basicItemKeys[items[i].Key]
+	}
+	return items
 }
 
 // annotateWhenUnavailable 引擎读不到时把每项标成 unknown（值保留配置侧，便于对照）
