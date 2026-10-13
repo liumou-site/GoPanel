@@ -1,5 +1,48 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-14（CI：新增依赖缓存基础镜像，push 构建不再全量下载依赖，ISSUE #160）
+
+1. 需求：push 构建每次都全量下载依赖（Go 模块三目标平台 + 前端 npm ci），
+   构建时间被网络吃掉一大截。用户要求「增加一个基础镜像构建，
+   go.mod 有变动才重新构建；构建任务要等缓存镜像任务完成**或跳过**
+   才能开始」。
+
+2. 新增独立流水线 **dev-base-image**（.cnb/dev-produce.yml 的 `.base-image-cnb`，
+   与其他并行流水线并列：dev-binary / website / gvt-backend / gvt-frontend）：
+   - **指纹 = sha256(go.mod + go.sum + package-lock.json + 缓存 Dockerfile)**，
+     改依赖才重建，没变就跳过（判据是制品库里是否已有该 tag 的镜像）；
+   - 缓存镜像推到 CNB 制品库，**跨节点复用** —— 节点目录缓存只在单节点内有效，
+     而 dev 线按 `runner.tags` 分散多台节点，本地缓存命中率靠不住；
+   - 推送失败不判红：本地镜像仍可被同一节点复用，只损失跨节点收益。
+
+3. 构建线（dev-binary）第一个 stage 用 **`cnb:await`** 等缓存线的
+   `cnb:resolve`，随后 `base-image.sh use` 把镜像里的 GOMODCACHE 与
+   node_modules 取进工作区 —— 后面的「前端依赖安装」「后端依赖安装」
+   因此直接吃缓存，不再走网络。
+
+4. 两处必须守住、且已由门禁钉住的口径：
+   - **两条线的 ifModify 同源**（`.paths-binary`）：缓存线若整条不启动就没有
+     resolve，await 会等不到配对、被平台死锁检测抛 `dead lock found.` 判红；
+     「是否重建」交给指纹判定，而不是把整条流水线 ifModify 掉；
+   - **缓存构建步 `allowFailure: true`**：缓存只是省一次下载，构建失败不该
+     让二进制线崩掉，更不能让 resolve 缺席而把真实原因伪装成死锁错误；
+     取不到镜像时 `use` 明确警告并退回原来的全量下载（行为不退化）。
+
+5. 新增文件：
+   - `scripts/cnb/base-image.sh`：prepare（指纹判定）/ build（构建+推送）/
+     use（取出缓存）三模式；
+   - `docker/base/Dockerfile.deps`：按编译同口径预取 Go 模块 + npm ci，
+     产物放 `/cache/gopath/pkg/mod` 与 `/cache/node_modules`。
+
+6. 门禁（scripts/cnb/check-dev-multistage.sh 新增 C.4 节）：钉住「缓存线是独立
+   流水线且带 resolve」「await/resolve 的 key 一致」「两条线 ifModify 同源」
+   「等缓存排在装依赖之前」「缓存取出口径与 build-binaries.sh 的 GOMODCACHE
+   同源」——这些都是写错后报错最不可读的地方。
+
+7. 改动范围：`.cnb.yml` / `.cnb/dev.yml` / `.cnb/dev-produce.yml`（流水线接线）、
+   `scripts/cnb/base-image.sh`（新增）、`docker/base/Dockerfile.deps`（新增）、
+   `scripts/cnb/check-dev-multistage.sh`（门禁）。不影响二进制产物口径与发布方式。
+
 ### 2026-10-13（商店安装彻底后台化 + 任务中心强制终止，ISSUE #153）
 
 1. 需求：商店应用安装此前虽已任务化，但**前端仍留着自己的等待超时**，

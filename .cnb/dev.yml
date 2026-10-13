@@ -6,6 +6,10 @@
 #  「多条并行流水线」（CNB 文档《配置文件》正文：
 #  「一个事件下可包含多条 pipeline，支持数组（推荐）和对象两种写法，
 #    **多条 pipeline 会并发执行**」——push 数组的每一项 = 一条独立流水线）：
+#    · dev-base-image → 依赖缓存基础镜像（ISSUE #160）：把「Go 模块缓存 +
+#                      前端依赖」固化成一层镜像，按依赖指纹决定重建或跳过，
+#                      推 CNB 制品库供跨节点复用；跑完后 resolve，
+#                      与 dev-binary 开头的 await 配对（构建等缓存就绪/跳过）。
 #    · dev-binary    → 构建三架构二进制并发布到 Release `dev`
 #                      （原生交叉编译，每次 push 覆盖，ISSUE #238）
 #    · website       → 构建 VitePress 官网并部署到 EdgeOne Pages
@@ -97,6 +101,20 @@ master:
     #    容器跑本机架构、交叉编译由 go 自己完成（零 QEMU、零 buildx builder）。
     #  与 tag 发布的关系：dev 是「滚动开发快照」，正式版仍由 tag_push 线发布，
     #  两者互不影响（dev 不占 latest）。
+    # ── 流水线 ⓪：依赖缓存基础镜像（ISSUE #160）──────────────────
+    #  用户诉求：「目前 PUSH 构建每次都全量下载依赖，可以增加一个基础镜像构建，
+    #            如果 go.mod 有变动则重新构建，构建任务需要等缓存镜像任务完成
+    #            或跳过才能开始」。
+    #  · 它把「Go 模块缓存 + 前端依赖」固化成一层镜像并按依赖指纹打 tag：
+    #    指纹变了才重建，没变就跳过（判据是制品库里是否已有该 tag）；
+    #  · 跑完（或跳过）后发一次 `cnb:resolve`，配的是 dev-binary 开头的
+    #    `cnb:await` —— 即「构建任务等缓存镜像任务完成或**跳过**才能开始」；
+    #  · **ifModify 必须与 dev-binary 同源**（.paths-binary）：二进制线启动时
+    #    这条也必须启动，否则 dev-binary 的 await 等不到配对，平台死锁检测
+    #    抛 `dead lock found.` 判红。
+    #  · 判据/落点/缓存口径的完整说明见 .cnb/dev-produce.yml 的 .base-image-cnb。
+    - !reference [.base-image-cnb]
+
     - name: dev-binary
       runner:
         namespace: group
@@ -109,6 +127,10 @@ master:
       ifModify: !reference [.paths-binary]
       env: !reference [.env-cn, dev]
       stages:
+        # ⓪ 等依赖缓存镜像就绪（ISSUE #160）—— 必须排在所有下载依赖的步骤之前：
+        #    await 配对 .base-image-cnb 的 resolve，再 use 把缓存取进工作区；
+        #    这样下面的「前端依赖安装」「后端依赖安装」直接吃缓存，不再全量下载。
+        - !reference [.dev-await-base-image-cnb]
         # 构建环境自检（纯诊断、恒 exit 0）
         - name: prepare-diag
           script: |

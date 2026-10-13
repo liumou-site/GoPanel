@@ -100,6 +100,19 @@
 #                        （门禁口径变了，最该自检）。
 #                    路径集覆盖不足会造成「改了代码却不构建」的假绿，
 #                    新增产物依赖的路径必须同步补进对应 .paths-*。
+#                    **依赖缓存基础镜像（ISSUE #160）**：push 数组里还有一条
+#                    与 ①②③④ 并列的 **dev-base-image** 流水线，专管「把每次
+#                    push 都要全量下载的依赖固化成一层镜像」：
+#                      · 指纹 = sha256(go.mod + go.sum + package-lock.json
+#                        + 缓存 Dockerfile)，**改依赖才重建**，没变就跳过；
+#                      · 缓存镜像推到 CNB 制品库，**跨节点复用**（节点目录缓存
+#                        只在单节点内有效，而 dev 线按 runner.tags 分散多节点）；
+#                      · 它跑完（或跳过）后发 `cnb:resolve`，配的是 dev-binary
+#                        开头 stage 的 `cnb:await` —— 即用户要的「构建任务需要
+#                        等缓存镜像任务完成或跳过才能开始」；
+#                      · 两条线的 ifModify **必须同源**（.paths-binary）：缓存线
+#                        整条不启动就没有 resolve，await 会等不到配对、被平台
+#                        死锁检测判红（详见 .cnb/dev-produce.yml 的 .base-image-cnb）。
 #    · pull_request → **gvt 规范检查（PR 拦截，ISSUE #75 启用）**：
 #                     2026-09-22（ISSUE #195）曾因核时开销整条停用，代价是
 #                     「问题只能在合并后才被 push 线发现」—— 合并请求页面全绿、

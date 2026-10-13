@@ -209,6 +209,118 @@
 #  ⚠️ 版本号固定 dev（见 scripts/cnb/dev-binary-build.sh 的 BUILD_VERSION），
 #     与 Release `dev` 标签对应。
 # ============================================================
+#
+# ============================================================
+#  依赖缓存基础镜像（ISSUE #160）
+#
+#  ── 用户诉求（原文）─────────────────────────────────────────
+#    「目前 PUSH 构建每次都全量下载依赖，可以增加一个基础镜像构建，
+#      如果 go.mod 有变动则重新构建，构建任务需要等缓存镜像任务完成或
+#      跳过才能开始」。
+#
+#  ── 落点：**独立流水线 + await/resolve 协作**────────────────
+#  ① 一条**独立的并行流水线**（.base-image-cnb，挂在 .cnb/dev.yml 的
+#     push 数组里，与 dev-binary / website / gvt-* 并列）负责「依赖缓存镜像」：
+#       · prepare   算依赖指纹（sha256(go.mod + go.sum + package-lock.json
+#                   + Dockerfile)），判定制品库里是否已有该 tag；
+#       · build     **仅指纹未命中时**真正构建并推送（命中 = 跳过）；
+#       · resolve   无论构建还是跳过，最后都发一次 `cnb:resolve`。
+#     这就是用户说的「缓存镜像任务完成**或跳过**」—— 跳过走的是
+#     「判定后不重建、直接 resolve」，而不是把整条流水线 ifModify 掉
+#     （整条 skip 会让下面 ② 的 await 等不到 resolve，触发平台死锁检测）。
+#  ② 构建线（dev-binary）在第一个 stage 用 `cnb:await` 等这次 resolve，
+#     然后 `base-image.sh use` 把镜像里的 GOMODCACHE / node_modules 取到
+#     工作区 —— 后面的「后端依赖安装」「前端依赖安装」因此不再走网络。
+#
+#  ── 为什么用镜像而不是节点目录缓存 ──────────────────────────
+#  节点目录缓存只在**单节点内**有效，而 dev 线按 runner.tags 分散到多台节点；
+#  镜像可推到制品库、跨节点共享（CNB 文档《流水线缓存》「跨节点缓存」）。
+#  推送失败不判红：本地镜像仍可被同一节点复用，只损失跨节点收益。
+#
+#  ── ifModify：必须与二进制线**同一份**（.paths-binary）────────
+#  ⚠️ 这里刻意**不用**「只含 go.mod 的窄路径集」：缓存流水线若在「只改前端」
+#     时整条不启动，就没有 resolve，dev-binary 的 await 会等不到配对 →
+#     平台死锁检测抛 `dead lock found.`，整条二进制线判红。
+#     口径必须是「二进制线启动 ⇒ 缓存线也启动」，重建与否交给指纹判定。
+#
+#  ── 与 build-binaries.sh 的缓存口径必须一致 ──────────────────
+#  两处都以 <GO_CACHE_ROOT>/gopath/pkg/mod 作为 GOMODCACHE
+#  （GO_CACHE_ROOT 优先节点共享目录、退回工作区 .build-cache）。
+#  口径漂移会有个难看的症状：缓存「取出来了」但编译仍去下载 —— 白取。
+# ============================================================
+.base-image-cnb: &base-image-cnb
+  name: dev-base-image
+  # 与二进制线同源：二进制线启动 ⇒ 缓存线也启动（否则 await 无配对 → 死锁检测判红）
+  ifModify: !reference [.paths-binary]
+  runner:
+    namespace: group
+    tags:
+      - linux
+      - arm64
+      - 96C512G
+  env: !reference [.env-cn, dev]
+  stages:
+    # 构建环境自检（纯诊断、恒 exit 0）
+    - name: prepare-diag
+      script: |
+        set -e
+        bash scripts/cnb/prepare-diag.sh
+    # ① 指纹判定（恒不失败）：命中则后面的构建步会被 if 跳过
+    - name: 依赖缓存指纹判定
+      script: |
+        set -e
+        . scripts/cnb/mirror-env.sh
+        bash scripts/cnb/stage-time.sh "依赖缓存指纹判定" bash scripts/cnb/base-image.sh prepare
+      exports:
+        BASE_IMAGE_HIT: BASE_IMAGE_HIT
+        BASE_IMAGE_REF: BASE_IMAGE_REF
+    # ② 未命中才构建（stage 级 if：命中即跳过 —— 用户要的「跳过」在这里）
+    #
+    #  ⚠️ `allowFailure: true` 是**必需的，不是偷懒**：
+    #     缓存镜像只是「省一次下载」，构建失败不该让整条二进制线崩掉；
+    #     更要紧的是——构建步若判红，下面的 resolve 不会执行，
+    #     dev-binary 的 await 就等不到配对，平台死锁检测会把等待方判红
+    #     （`dead lock found.`）。那会把「缓存没建出来」这个真实原因，
+    #     伪装成一个看不出所以然的死锁错误。
+    #     放行后：本步在日志里明确记下失败，resolve 照发，
+    #     下游 `base-image.sh use` 取不到镜像时会**明确警告并退回原来的全量下载**
+    #     （行为不退化，只是没省下时间）。
+    - name: 构建依赖缓存镜像
+      if: |
+        [ "$BASE_IMAGE_HIT" != "1" ]
+      allowFailure: true
+      script: |
+        set -e
+        . scripts/cnb/mirror-env.sh
+        bash scripts/cnb/stage-time.sh "构建依赖缓存镜像" bash scripts/cnb/base-image.sh build
+    # ③ 无论构建还是跳过，都必须 resolve —— 这是 await 方唯一的解锁来源
+    - name: 通知缓存就绪
+      type: cnb:resolve
+      options:
+        key: gopanel-deps-cache
+
+# 等待依赖缓存镜像就绪（ISSUE #160）
+#  dev-binary 的第一个 stage：`cnb:await` 配对 .base-image-cnb 末尾的 `cnb:resolve`。
+#  配对成功后再 `base-image.sh use` 把缓存取进工作区 —— 于是其后的
+#  「后端依赖安装」「前端依赖安装」直接吃缓存，不再全量下载。
+#  ⚠️ 只有 await 成功后才 use：反过来的话，缓存还没构建完就去取，只会取到空气。
+#  ⚠️ 本 stage 不需要 ifModify：它所在的 dev-binary 流水线已按 .paths-binary 过滤，
+#     而缓存线用的是**同一份**路径集（同生共死），故 await 一定有配对。
+.dev-await-base-image-cnb: &dev-await-base-image-cnb
+  name: 等待依赖缓存镜像
+  # jobs 为**数组 ⇒ 串行**：先 await（等缓存线 resolve），再 use（取缓存）。
+  # ⚠️ 顺序不能反：缓存还没就绪就去取，只会取到空气。
+  jobs:
+    - name: 等待缓存镜像构建或跳过
+      type: cnb:await
+      options:
+        key: gopanel-deps-cache
+    - name: 复用依赖缓存镜像
+      script: |
+        set -e
+        . scripts/cnb/mirror-env.sh
+        bash scripts/cnb/stage-time.sh "复用依赖缓存镜像" bash scripts/cnb/base-image.sh use
+
 .dev-build-frontend-install-cnb: &dev-build-frontend-install-cnb
   name: 前端依赖安装
   ifModify: !reference [.paths-binary]
