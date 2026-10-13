@@ -72,6 +72,10 @@ func daemonJSONPath() string {
 }
 
 // UpdateDaemonConfig 合并更新 daemon.json（保留未提及字段）。
+//
+// 三道校验都发生在**写盘之前**，顺序即严重度：值本身合法 → 字段在当前引擎
+// 版本存在 → 版本整体达标。写盘之后再发现问题的代价是「重启后 Docker 起不来」，
+// 而这个代价由用户的全机容器承担，不该省这一步。
 func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	in.FixedCIDRv6 = strings.TrimSpace(in.FixedCIDRv6)
 	if err := validateDaemonInput(in); err != nil {
@@ -91,6 +95,13 @@ func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	writeDockerBase(merged, in)
 	writeDockerRuntime(merged, in)
 	writeDockerIPv6(merged, in)
+
+	// 版本边界校验：拿引擎真实版本比对每个会被写入的字段。
+	// 版本读不到时不拦（配置页在引擎未就绪时仍要能编辑），由界面提示「版本未知」。
+	if err := s.validateVersionCompatibility(merged); err != nil {
+		return err
+	}
+
 	out, err := json.MarshalIndent(merged, ``, `  `)
 	if err != nil {
 		return fmt.Errorf(`序列化 daemon.json 失败: %w`, err)
@@ -101,6 +112,20 @@ func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	}
 	logger.Info(`daemon.json 已更新，需重启 Docker 生效`, zap.String(`path`, path))
 	return nil
+}
+
+// validateVersionCompatibility 用当前引擎版本校验待写入的字段是否相容。
+//
+// 引擎版本读不到（未安装 / 未运行 / 解析失败）视为「未知」并放行：没有版本
+// 就没有判断依据，此时报版本错误属于臆断。真正的最后一道闸是重启前的预检，
+// 那时引擎状态已知，见 daemon_precheck.go 的 verifyDaemonRestart。
+func (s *Service) validateVersionCompatibility(merged map[string]any) error {
+	v, err := s.EngineVersion()
+	if err != nil {
+		logger.Info(`无法获取 Docker 版本，跳过配置项版本校验`, zap.Error(err))
+		return nil
+	}
+	return validateOptionVersions(merged, v, v.Known())
 }
 
 // writeDockerBase 写入面板的基础字段：镜像加速 / cgroup / iptables / live-restore / 日志 / 数据目录。

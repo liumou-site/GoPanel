@@ -138,17 +138,12 @@ func pruneDaemonBackups(dir string) {
 	}
 }
 
-// verifyDaemonJSON 预检 daemon.json 是否可被 Docker 接受（重启前的最后一道闸）。
-//
-// 只判一件能确定的事：文件存在时必须是合法 JSON 对象。语法错误不必等重启
-// 之后才暴露 —— 这是「改配置导致 Docker 起不来」里最常见的一种，且完全可以在
-// 面板里当场给出结论。
-func verifyDaemonJSON() error {
-	return validateDaemonJSONFile(daemonJSONPath())
-}
-
 // validateDaemonJSONFile 校验指定文件：不存在视为通过（默认配置），
 // 存在则必须是合法 JSON 对象。
+//
+// 重启前预检（daemon_precheck.go）与备份/还原单测共用这一份判断：
+// 语法错误不必等重启之后才暴露 —— 这是「改配置导致 Docker 起不来」里
+// 最常见的一种，且完全可以在面板里当场给出结论。
 func validateDaemonJSONFile(path string) error {
 	// #nosec G304 -- 路径为固定的 daemon.json 常量路径
 	raw, err := os.ReadFile(path)

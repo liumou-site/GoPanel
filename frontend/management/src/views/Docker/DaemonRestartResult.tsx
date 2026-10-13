@@ -66,6 +66,22 @@ export default function DaemonRestartResult({
         }
       />
 
+      {(result.advisories?.length ?? 0) > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginTop: 8 }}
+          message="配置提醒（不影响本次重启）"
+          description={
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {result.advisories?.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          }
+        />
+      )}
+
       <Collapse
         ghost
         style={{ marginTop: 8 }}

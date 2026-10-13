@@ -25,7 +25,7 @@ type daemonRestartRequest struct {
 // DaemonRestart 安全重启 Docker 守护进程。
 //
 // @Summary 安全重启 Docker 守护进程
-// @Description 重启前备份 daemon.json 并预检；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」
+// @Description 重启前备份 daemon.json 并预检（JSON 语法 + 配置项与当前引擎版本的兼容性）；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告、非阻断提醒（advisories）与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」
 // @Tags docker
 // @Produce json
 // @Param body body daemonRestartRequest true "确认信息"

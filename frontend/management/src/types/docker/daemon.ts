@@ -57,6 +57,8 @@ export interface DockerDaemonRestartResult {
   backup_path?: string;
   /** 步骤记录 */
   steps: DockerDaemonRestartStep[];
+  /** 非阻断提醒（如已废弃字段），重启不因它中止 */
+  advisories?: string[];
   /** Docker 服务最近日志 */
   logs: DockerDaemonLogs;
 }

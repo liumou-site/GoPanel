@@ -114,7 +114,7 @@ func (h *Handler) DaemonConfigGet(c *gin.Context) {
 // DaemonStatusGet 查询 Docker 守护进程配置的实际生效状态。
 //
 // @Summary Docker 守护进程配置生效状态
-// @Description 比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知
+// @Description 比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知。同时返回引擎版本 engine_version / version_supported / version_note，以及每项的 applicable / deprecated / min_version（版本不适用或已废弃时给出说明）
 // @Tags docker
 // @Produce json
 // @Success 200 {object} response.Body

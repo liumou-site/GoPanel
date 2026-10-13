@@ -47,6 +47,14 @@ type ItemStatus struct {
 	Runtime string `json:"runtime,omitempty"`
 	// Note 一句话说明（界面悬浮提示）
 	Note string `json:"note,omitempty"`
+	// Applicable 当前引擎版本下该项是否可用（版本未知时一律为 true）
+	Applicable bool `json:"applicable"`
+	// Deprecated 当前引擎版本下该项是否已废弃（仍可用但不建议）
+	Deprecated bool `json:"deprecated,omitempty"`
+	// VersionNote 版本边界说明（该项有版本门槛时非空）
+	VersionNote string `json:"version_note,omitempty"`
+	// MinVersion 引入该项所需的最低版本文本（无门槛时为空）
+	MinVersion string `json:"min_version,omitempty"`
 }
 
 // DaemonStatus Docker 守护进程配置的实际生效状态汇总。
@@ -80,6 +88,12 @@ type DaemonStatus struct {
 	LogDriver string `json:"log_driver,omitempty"`
 	// LogOpts 引擎实际使用的默认日志配置
 	LogOpts map[string]string `json:"log_opts,omitempty"`
+	// EngineVersion 引擎版本原始串（读不到为空）
+	EngineVersion string `json:"engine_version,omitempty"`
+	// VersionSupported 引擎版本是否达到面板最低要求（版本未知时为 true，不误报）
+	VersionSupported bool `json:"version_supported"`
+	// VersionNote 版本相关说明（版本过低 / 未知时的解释）
+	VersionNote string `json:"version_note,omitempty"`
 	// Items 各配置项逐项生效状态（key 为 daemon.json 字段名）
 	Items []ItemStatus `json:"items"`
 	// Note 汇总说明（读不到时的原因）
@@ -92,6 +106,7 @@ type DaemonStatus struct {
 // 后者少一个字段编译器就会提醒，前者不会。
 type daemonRuntimeFacts struct {
 	available      bool
+	engineVersion  string
 	registryMirror []string
 	liveRestore    bool
 	cgroupDriver   string
@@ -122,11 +137,13 @@ func (s *Service) GetDaemonStatus() *DaemonStatus {
 	if !facts.available {
 		status.Note = note
 		status.Items = buildDaemonStatusItems(cfg, facts)
+		annotateVersionSupport(status, facts.engineVersion)
 		return status
 	}
 	fillDaemonStatusFacts(status, facts)
 	status.Available = true
 	status.Items = buildDaemonStatusItems(cfg, facts)
+	annotateVersionSupport(status, facts.engineVersion)
 	return status
 }
 
@@ -149,6 +166,7 @@ func (s *Service) daemonRuntimeFacts() (daemonRuntimeFacts, string) {
 		return facts, `Docker 引擎未就绪，无法获取实际生效值`
 	}
 	readEngineInfo(&facts, &info.Info)
+	facts.engineVersion = s.engineVersionOf(ctx, cli)
 	facts.ipv6 = s.defaultNetworkIPv6(ctx, cli)
 	facts.bip = s.defaultNetworkGateway(ctx, cli)
 	facts.available = true
