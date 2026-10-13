@@ -182,6 +182,15 @@ func (s *Service) UpdateDaemonConfig(in *DaemonConfig) error {
 	return nil
 }
 
+// validateDaemonJSONContent 校验 daemon.json 文本是否为合法 JSON 对象。
+//
+// 重启前预检与写入前校验共用同一口径：Docker 读不懂的配置，不该被送进
+// systemctl restart 里试错。
+func validateDaemonJSONContent(raw []byte) error {
+	var obj map[string]any
+	return json.Unmarshal(raw, &obj)
+}
+
 // validateFixedCIDRv6 校验 IPv6 地址池：必须是合法 IPv6 CIDR。
 //
 // daemon.json 里写错这个字段不是「配置不生效」而是「Docker 起不来」——

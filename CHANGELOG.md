@@ -1,5 +1,54 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-13（Docker：重启改为「可回退」的安全重启）
+
+1. 需求：ISSUE #136。改完 daemon.json 点重启，如果新配置有问题（少个逗号、
+   写错 `fixed-cidr-v6`、加了 Docker 不认的字段），结果不是「配置没生效」而是
+   **Docker 起不来、全机容器停摆**，界面只回一句「重启失败」，用户既没有旧配置
+   可回退，也看不到 dockerd 说了什么。
+
+2. 重启流程改为四步闭环（`internal/service/docker/daemon_restart.go`）：
+
+   备份旧配置 → 预检新配置 → 重启并校验 → 失败则**还原旧配置再重启**。
+
+   - 备份：`/etc/docker/daemon.json.d/<时间戳>.json`（保留最近 20 份）；
+     daemon.json 本来不存在时不写空文件，而是记下「不存在」这一事实，
+     还原时删掉新写的文件 —— 更贴近重启前的现场。
+   - 预检：文件存在则必须是合法 JSON 对象。语法错误当场在面板里给出结论，
+     **不动 Docker**（没必要拿全机容器去试一个连解析都过不了的配置）。
+   - 校验：`systemctl restart` 返回只代表指令完成，还要轮询 Docker API
+     确认真的恢复（最长 60 秒）。
+   - 还原：失败即还原并重启，把现场拉回改配置之前；还原后**仍**起不来时
+     结果里 `must_know=true`，界面红色告警提示可能需要登录服务器排查。
+
+3. 结果与日志：
+
+   - `POST /manager/docker/daemon_restart` 的响应从 `{restarted, elapsed_seconds}`
+     变为完整结果：`status`（success / precheck_failed / restored / failed）、
+     逐步记录、可复制的完整报告、备份路径、以及 Docker 服务最近 200 条日志。
+   - 新增 `GET /manager/docker/daemon_logs`：`journalctl -u docker.service -n 200`
+     优先，`/var/log/docker.log` 兜底；两级都取不到时返回空内容 + 说明，
+     不报错（日志缺失不该盖过「重启失败」本身）。
+   - 报告与结果里**无论成败**都带日志：成功时是背书，失败时是线索。
+
+4. 改动范围：
+
+   - 后端新增 `internal/service/docker/daemon_backup.go`（备份/还原/预检）、
+     `daemon_logs.go`（服务日志）、`daemon_restart_result.go`（结果与报告组装）；
+     `daemon_restart.go` 重写为编排；`daemon_config.go` 抽出 JSON 校验口径。
+   - handler：`docker_daemon_restart.go` 返回完整结果 + 新增 `DaemonLogs`；
+     路由新增 `daemon_logs`；swagger 重新生成。
+   - 前端：类型拆出 `types/docker/daemon.ts`（重启结果/日志）与
+     `daemon_config.ts`（配置与生效状态）；API 拆出 `api/docker_daemon.ts`；
+     新增 `views/Docker/DaemonRestartResult.tsx` 呈现步骤/日志/报告，
+     确认弹窗改为「确认态 → 结果态」，结果态不自动关闭。
+   - 测试：`daemon_restart_test.go` 覆盖确认校验、JSON 预检、备份还原可逆性、
+     备份份数裁剪、报告生成；`daemon_logs_test.go` 覆盖行数统计与「取不到日志
+     也不报错」的契约。
+
+5. 兼容性：接口路径不变，但 `daemon_restart` 的**响应结构变了**（新增字段、
+   `elapsed_seconds` 保留）。前端与后端同仓同版本发布，无外部依赖该接口。
+
 ### 2026-10-12（应用商店：中心商店地址迁移到 Panel/PanelStore）
 
 1. 需求：ISSUE #135。官方商店仓库已随组织目录整理迁到

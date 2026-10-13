@@ -5721,16 +5721,36 @@
                 }
             }
         },
-        "/manager/docker/daemon_restart": {
-            "post": {
-                "description": "执行 systemctl restart docker 并等待 API 恢复就绪；请求体 confirm 必须为「确认重启」",
+        "/manager/docker/daemon_logs": {
+            "get": {
+                "description": "返回 docker.service 最近 200 条日志（journald 优先，/var/log/docker.log 兜底）；取不到时返回空内容与说明",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "docker"
                 ],
-                "summary": "重启 Docker 守护进程",
+                "summary": "Docker 服务日志",
+                "responses": {
+                    "200": {
+                        "description": "返回 lines / source / line_count",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/daemon_restart": {
+            "post": {
+                "description": "重启前备份 daemon.json 并预检；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "安全重启 Docker 守护进程",
                 "parameters": [
                     {
                         "description": "确认信息",
@@ -5744,7 +5764,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "返回 restarted 与 elapsed_seconds",
+                        "description": "返回 status / restarted / restored / steps / report / logs",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -12147,7 +12167,7 @@
                 }
             }
         },
-        "cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem": {
+        "cnb_cool_liumou_site_Panel_GoPanel_internal_model_database.MysqlVariableItem": {
             "type": "object",
             "properties": {
                 "param": {
@@ -12811,7 +12831,7 @@
                     "description": "Variables 参数键值对列表",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_GoPanel_internal_model_database.MysqlVariableItem"
+                        "$ref": "#/definitions/cnb_cool_liumou_site_Panel_GoPanel_internal_model_database.MysqlVariableItem"
                     }
                 }
             }

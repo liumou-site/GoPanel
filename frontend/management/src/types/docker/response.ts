@@ -220,9 +220,15 @@ export type {
   DockerComposeDir,
   DockerComposeFileView,
   DockerTerminalTicket,
-  DockerDaemonRestartResult,
+  DockerImageImportResult,
+} from "./compose_daemon";
+export type {
   DockerDaemonConfig,
   DockerDaemonStatus,
   DockerDaemonItemStatus,
-  DockerImageImportResult,
-} from "./compose_daemon";
+} from "./daemon_config";
+export type {
+  DockerDaemonRestartResult,
+  DockerDaemonRestartStep,
+  DockerDaemonLogs,
+} from "./daemon";

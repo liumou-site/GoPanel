@@ -257,8 +257,8 @@ export default function ConfigTab() {
         open={restartOpen}
         onCancel={() => setRestartOpen(false)}
         onRestarted={() => {
-          setRestartOpen(false);
-          // 重启后重新拉取实际生效状态，让「待重启」标签及时翻成「已生效」
+          // 重启后重新拉取实际生效状态，让「待重启」标签及时翻成「已生效」。
+          // 弹窗保持打开：结果（步骤 / 日志 / 报告）就在弹窗里，关不关由用户决定
           void load();
         }}
       />
