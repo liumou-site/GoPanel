@@ -1,0 +1,85 @@
+# ============================================================
+#  依赖缓存基础镜像（ISSUE #160）
+#
+#  目的：把「每次 push 都要全量下载的依赖」固化成一层镜像 ——
+#    · Go 模块缓存（GOMODCACHE，按交叉编译目标平台逐套预取）
+#    · 管理端前端依赖（frontend/management/node_modules）
+#  只要依赖清单（go.mod / go.sum / package-lock.json）没变，镜像就直接复用，
+#  构建流水线从镜像里取出缓存，不再走网络。
+#
+#  ── 多阶段：两段工具链各自用「与构建线同款」的镜像 ──────────
+#  Go 段用 golang、前端段用 node —— 与 build-binaries.sh 借的容器同款。
+#  这保证缓存里的 node_modules 是**同版本 Node**装的（原生模块的 ABI 一致），
+#  不是「随便找个 alpine 塞个 nodejs 包」编出来的东西。
+#
+#  ── 镜像里放什么、放哪儿 ────────────────────────────────────
+#    /cache/gopath/pkg/mod    Go 模块缓存（与 build-binaries.sh 的 GOMODCACHE 同口径）
+#    /cache/node_modules      前端依赖（消费方拷到 frontend/management/node_modules）
+#    /cache/fingerprint       构建本镜像时的依赖指纹（消费方据此判断是否命中）
+#
+#  ── 基础镜像地址 ────────────────────────────────────────────
+#  与 .cnb/env.yml 的 .images-cn.build / scripts/cnb/image-env.sh 同源，
+#  由 scripts/cnb/base-image.sh 通过 --build-arg 注入（取值原则见那两个文件）。
+#
+#  ⚠️ 本镜像**不是交付物**，只是 CI 内部缓存载体（面板仍只以二进制交付）。
+# ============================================================
+
+# --- 阶段 1：前端依赖（node:22-alpine，与构建线同款） ---
+FROM node:22-alpine AS frontend-deps
+ARG NPM_REGISTRY="https://registry.npmmirror.com"
+ARG ALPINE_MIRROR="mirrors.tuna.tsinghua.edu.cn"
+RUN set -eux; \
+    if [ -n "$ALPINE_MIRROR" ] && [ -f /etc/apk/repositories ]; then \
+      sed -i "s|dl-cdn.alpinelinux.org|$ALPINE_MIRROR|g" /etc/apk/repositories; \
+    fi
+WORKDIR /fe
+# 只有依赖清单参与本层：改业务代码不会让这一层失效
+COPY frontend/management/package.json frontend/management/package-lock.json ./
+RUN set -eux; \
+    npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 \
+      --registry="$NPM_REGISTRY"
+
+# --- 阶段 2：Go 模块 + 汇总（golang:1.26-alpine，与构建线同款） ---
+FROM golang:1.26-alpine
+ARG TARGET_PLATFORMS="amd64 arm64 arm:7"
+ARG GO_BUILD_TAGS=""
+ARG GOPROXY="https://goproxy.cn,direct"
+ARG GOSUMDB="sum.golang.org https://goproxy.cn/sumdb/sum.golang.org"
+ARG ALPINE_MIRROR="mirrors.tuna.tsinghua.edu.cn"
+ARG DEPS_FINGERPRINT="unknown"
+
+ENV GOTOOLCHAIN=local \
+    GOTELEMETRY=off \
+    GOFLAGS="" \
+    GOPATH=/cache/gopath \
+    GOMODCACHE=/cache/gopath/pkg/mod \
+    GOCACHE=/cache/gocache
+
+RUN set -eux; \
+    if [ -n "$ALPINE_MIRROR" ] && [ -f /etc/apk/repositories ]; then \
+      sed -i "s|dl-cdn.alpinelinux.org|$ALPINE_MIRROR|g" /etc/apk/repositories; \
+    fi
+
+WORKDIR /src
+# go.mod / go.sum 决定模块图：只要这两个文件不变，「下什么」就确定
+COPY go.mod go.sum ./
+RUN set -eux; \
+    mkdir -p "$GOMODCACHE" /cache/gocache; \
+    export GOPROXY="$GOPROXY" GOSUMDB="$GOSUMDB"; \
+    native_os="$(go env GOOS)"; native_arch="$(go env GOARCH)"; \
+    for pf in $TARGET_PLATFORMS "$native_arch"; do \
+      arch="${pf%%:*}"; arm=""; \
+      case "$pf" in *:*) arm="${pf#*:}" ;; esac; \
+      echo "[deps] go mod download GOOS=$native_os GOARCH=$arch GOARM=$arm"; \
+      GOOS="$native_os" GOARCH="$arch" GOARM="$arm" go mod download ${GO_BUILD_TAGS:+-tags=$GO_BUILD_TAGS}; \
+    done
+
+# 前端依赖从上一段搬过来（跨阶段 COPY，保持 /cache 布局）
+COPY --from=frontend-deps /fe/node_modules /cache/node_modules
+
+RUN printf '%s' "$DEPS_FINGERPRINT" > /cache/fingerprint; \
+    du -sh /cache/gopath/pkg/mod /cache/node_modules 2>/dev/null || true
+
+# 镜像唯一作用是「当缓存载体」：消费方用 docker create + docker cp 取出内容，
+# 不做任何运行期行为。
+CMD ["/bin/true"]

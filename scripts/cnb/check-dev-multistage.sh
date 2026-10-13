@@ -1669,6 +1669,106 @@ else
 	ok "概览页不报「Σ 镜像累计大小」（引擎无该字段，编一个数字出来就是假口径）"
 fi
 
+# ---- C.4 依赖缓存基础镜像线门禁（2026-10-14，ISSUE #160）----
+#  诉求：「PUSH 构建每次都全量下载依赖 → 加个基础镜像；go.mod 变了才重建；
+#         构建任务要等缓存镜像任务完成**或跳过**才能开始」。
+#  这一节钉住三件事，防的都是「看起来还在、其实已经失效」的静默退化：
+#    ① 缓存线是**独立并行流水线**，且带 resolve；
+#    ② 构建线（dev-binary）第一个 stage 是 await + use，且 await 与 resolve
+#       的 key 完全一致（key 打错 = 永远等不到配对，只能靠平台死锁检测兜底）；
+#    ③ 两条线的 ifModify **必须同源**（.paths-binary）—— 不同源会出现
+#       「二进制线启动、缓存线整条不启动」⇒ await 无配对 ⇒ `dead lock found.`。
+#      这是本条设计里最容易写错、且报错最不可读的一处。
+BASE_IMAGE=scripts/cnb/base-image.sh
+BASE_DOCKERFILE=docker/base/Dockerfile.deps
+if [ -f "$BASE_IMAGE" ]; then
+	ok "存在依赖缓存镜像脚本 $BASE_IMAGE（ISSUE #160）"
+	for pat in 'prepare' 'build' 'use' 'sha256sum' 'docker login' 'GOMODCACHE'; do
+		if grep -qF -- "$pat" "$BASE_IMAGE"; then
+			ok "base-image.sh 保留关键行为：$pat"
+		else
+			bad "base-image.sh 缺少关键行为：$pat —— 指纹判定/复用会失效"
+		fi
+	done
+	# 指纹必须真的把 go.mod / go.sum 算进去（用户诉求的落点：「go.mod 有变动则重新构建」）
+	for pat in 'go.mod' 'go.sum' 'package-lock.json'; do
+		if grep -qF -- "$pat" "$BASE_IMAGE"; then
+			ok "base-image.sh 指纹纳入 $pat（依赖变动才重建）"
+		else
+			bad "base-image.sh 指纹未纳入 $pat —— 「依赖变了才重建」不成立"
+		fi
+	done
+else
+	bad "缺少 $BASE_IMAGE —— ISSUE #160 的基础镜像机制没有实现"
+fi
+if [ -f "$BASE_DOCKERFILE" ]; then
+	ok "存在缓存镜像构建定义 $BASE_DOCKERFILE"
+	for pat in 'go mod download' 'npm ci' 'GOMODCACHE' 'TARGET_PLATFORMS'; do
+		if grep -qF -- "$pat" "$BASE_DOCKERFILE"; then
+			ok "Dockerfile.deps 具备要素：$pat"
+		else
+			bad "Dockerfile.deps 缺少要素：$pat —— 缓存内容与编译口径不一致，等于白缓存"
+		fi
+	done
+else
+	bad "缺少 $BASE_DOCKERFILE —— 缓存镜像没有构建定义"
+fi
+# ① 缓存线是独立流水线，且必须发 resolve
+if grep -q '^\.base-image-cnb:' .cnb/dev-produce.yml; then
+	ok ".cnb/dev-produce.yml 定义了 .base-image-cnb（独立缓存流水线）"
+	_blk="$(awk '/^\.base-image-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.base-image-cnb:/)exit} f' .cnb/dev-produce.yml)"
+	if printf '%s' "$_blk" | grep -qF 'type: cnb:resolve'; then
+		ok ".base-image-cnb 末尾发 cnb:resolve（await 方唯一的解锁来源）"
+	else
+		bad ".base-image-cnb 没有 cnb:resolve —— 构建线的 await 会等不到配对，被死锁检测判红"
+	fi
+	if printf '%s' "$_blk" | grep -q 'ifModify: !reference \[\.paths-binary\]'; then
+		ok ".base-image-cnb 的 ifModify 与 dev-binary 同源（.paths-binary）"
+	else
+		bad ".base-image-cnb 的 ifModify 与 dev-binary 不同源 —— 「二进制线启动、缓存线不启动」会让 await 死锁判红"
+	fi
+else
+	bad ".cnb/dev-produce.yml 缺少 .base-image-cnb —— 缓存镜像没有流水线可挂"
+fi
+if grep -q '^\.dev-await-base-image-cnb:' .cnb/dev-produce.yml; then
+	ok ".cnb/dev-produce.yml 定义了 .dev-await-base-image-cnb（构建线的等待步）"
+	_ablk="$(awk '/^\.dev-await-base-image-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.dev-await-base-image-cnb:/)exit} f' .cnb/dev-produce.yml)"
+	if printf '%s' "$_ablk" | grep -qF 'type: cnb:await'; then
+		ok "构建线用 cnb:await 等缓存镜像（用户诉求：等完成或跳过）"
+	else
+		bad "构建线缺少 cnb:await —— 会在缓存没就绪时就去取缓存（取到空气）"
+	fi
+	if printf '%s' "$_ablk" | grep -q 'base-image.sh use'; then
+		ok "构建线 await 之后复用缓存（base-image.sh use）"
+	else
+		bad "构建线 await 之后没有复用缓存 —— 等了却不用，等于白加一道等待"
+	fi
+else
+	bad ".cnb/dev-produce.yml 缺少 .dev-await-base-image-cnb —— 构建线没有等待/复用步"
+fi
+# ② await / resolve 的 key 必须一致（打错就是一个「看不出所以然」的判红）
+if [ -f "$BASE_IMAGE" ] || grep -q '^\.base-image-cnb:' .cnb/dev-produce.yml; then
+	_await_key="$(grep -A3 'type: cnb:await' .cnb/dev-produce.yml | grep -oE 'key: [A-Za-z0-9._-]+' | head -1 | awk '{print $2}')"
+	_resolve_key="$(grep -A3 'type: cnb:resolve' .cnb/dev-produce.yml | grep -oE 'key: [A-Za-z0-9._-]+' | head -1 | awk '{print $2}')"
+	if [ -n "$_await_key" ] && [ "$_await_key" = "$_resolve_key" ]; then
+		ok "await / resolve 的 key 一致（$_await_key）"
+	else
+		bad "await / resolve 的 key 不一致（await=${_await_key:-空} resolve=${_resolve_key:-空}）—— 永远不会配对，只能靠死锁检测兜底"
+	fi
+fi
+# 反向红线：构建线不得把 await 步放到「下载依赖」的步骤之后（等待失去意义）
+if grep -qF '!reference [.dev-await-base-image-cnb]' .cnb/dev.yml; then
+	_await_line="$(grep -n '!reference \[\.dev-await-base-image-cnb\]' .cnb/dev.yml | head -1 | cut -d: -f1)"
+	_front_line="$(grep -n '!reference \[\.dev-build-frontend-install-cnb\]' .cnb/dev.yml | head -1 | cut -d: -f1)"
+	if [ -n "$_await_line" ] && [ -n "$_front_line" ] && [ "$_await_line" -lt "$_front_line" ]; then
+		ok ".cnb/dev.yml 把「等缓存」排在「装依赖」之前（等待才有意义）"
+	else
+		bad ".cnb/dev.yml 的「等缓存」步排在装依赖之后 —— 依赖已经走完网络，等待形同虚设"
+	fi
+else
+	bad ".cnb/dev.yml 未挂载 .dev-await-base-image-cnb（定义了却没人引用）"
+fi
+
 # ---- D. 反引号文案门禁（ISSUE #155，纯 awk 实现，不依赖 node）----
 backtick_hits() {
 	awk -v file="$1" '
@@ -1706,6 +1806,7 @@ for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
+	scripts/cnb/base-image.sh \
 	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-pipelines-split.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
