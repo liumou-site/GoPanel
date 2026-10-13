@@ -31,15 +31,36 @@ export interface DockerDaemonConfig {
   "log-max-file"?: number;
   /** 下行数据：数据根目录，可选 */
   "data-root"?: string;
+  /** 下行数据：存储驱动，可选 */
+  "storage-driver"?: string;
+  /** 下行数据：默认 bridge 网络的 IPv4 地址池，可选 */
+  "default-address-pool"?: string;
+  /** 下行数据：地址池切分的子网前缀长度，可选 */
+  "default-address-pool-size"?: number;
+  /** 下行数据：默认 bridge 网络地址（与地址池二选一），可选 */
+  bip?: string;
+  /** 下行数据：最大并行下载数，可选 */
+  "max-concurrent-downloads"?: number;
+  /** 下行数据：最大并行上传数，可选 */
+  "max-concurrent-uploads"?: number;
+  /** 下行数据：容器默认 ulimit（键为 nofile / nproc 等），可选 */
+  "default-ulimits"?: Record<string, string>;
 }
 
-/** 单个配置项的生效状态 */
+/**
+ * 单个配置项的生效状态：配置值与实际生效值成对给出。
+ *
+ * 只给「已生效 / 未生效」看不出差别 —— 用户要知道的是「我写的是 10m，
+ * 实际跑的是 100m」这种具体差异，因此 configured / runtime 两个值缺一不可。
+ */
 export interface DockerDaemonItemStatus {
   /** 配置项标识（与 daemon.json 字段同名） */
   key: string;
+  /** 配置项中文名（后端下发，前端不再维护第二份对照表） */
+  label: string;
   /** 生效状态：active 已生效 / pending_restart 待重启 / unknown 未知 */
   status: "active" | "pending_restart" | "unknown";
-  /** 配置文件里的值 */
+  /** 配置文件里的值（未配置时为「（未配置）」） */
   configured?: string;
   /** 引擎实际生效的值 */
   runtime?: string;
@@ -57,6 +78,18 @@ export interface DockerDaemonStatus {
   cgroup_driver: string;
   /** 运行时实际使用的防火墙后端 */
   firewall_backend?: string;
+  /** 运行时实际使用的存储驱动 */
+  storage_driver?: string;
+  /** 运行时默认 bridge 网络的网关地址 */
+  bip?: string;
+  /** 运行时实际生效的默认地址池 */
+  default_address_pools?: string[];
+  /** 运行时实际生效的镜像加速地址 */
+  registry_mirrors?: string[];
+  /** 运行时默认日志驱动 */
+  log_driver?: string;
+  /** 运行时默认日志配置 */
+  log_opts?: Record<string, string>;
   /** 运行时是否启用 IPv6 */
   ipv6: boolean;
   /** 运行时是否开启试验特性 */

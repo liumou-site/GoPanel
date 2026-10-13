@@ -2,18 +2,24 @@
 //
 // daemon.json 是**意图**，引擎 /info 是**事实**：两者会不一致 ——
 // 改完 daemon.json 没重启（写进去了但没生效）、或者配置被
-// systemctl 命令行参数覆盖（文件里没写但其实开着）。只给一个开关，
-// 用户分不清「我改了没生效」还是「本来就没开」。
+// systemctl 命令行参数覆盖（文件里没写但其实开着）。
 //
-// 本文件把配置项与引擎上报的运行时状态对齐，逐项给出「已生效 / 待重启」，
-// 口径与防火墙域的 runStatus（已生效 / 已配置未生效）保持一致。
+// 因此本文件对每个配置项都给出**两个值**：配置文件里的值（Configured）
+// 与引擎实际在用的值（Runtime）。只给「已生效 / 未生效」是看不出差别的 ——
+// 用户要知道「我写的是 10m，实际跑的是 100m」这种具体差异。
+//
+// items 覆盖面板能编辑的**全部**配置项，不只是布尔开关：镜像加速、cgroup、
+// 存储驱动、地址池、ulimit 这些同样会「改了没重启」，不能只有开关有状态。
 package docker
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 
+	systypes "github.com/moby/moby/api/types/system"
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 )
@@ -22,17 +28,20 @@ import (
 const (
 	// StatusActive 配置值已与运行时一致（生效）
 	StatusActive = `active`
-	// StatusPendingRestart 配置已写入 daemon.json，但运行时尚未生效（待重启）
+	// StatusPendingRestart 配置值与运行时不一致（待重启）
 	StatusPendingRestart = `pending_restart`
 	// StatusUnknown 运行时状态读不到（引擎不可达），不臆断
 	StatusUnknown = `unknown`
 )
 
-// ItemStatus 单个配置项的生效状态。
+// ItemStatus 单个配置项的生效状态：把「配置值」与「实际生效值」并排给你。
 type ItemStatus struct {
-	Key    string `json:"key"`    // 配置项标识（与 daemon.json 字段同名）
-	Status string `json:"status"` // active / pending_restart / unknown
-	// Configured 配置文件里的值（读不到为空）
+	Key string `json:"key"` // 配置项标识（与 daemon.json 字段同名）
+	// Label 配置项中文名（界面直接呈现，避免前端再维护一份对照表）
+	Label string `json:"label"`
+	// Status active / pending_restart / runtime_only / unknown
+	Status string `json:"status"`
+	// Configured 配置文件里的值（未配置为空）
 	Configured string `json:"configured,omitempty"`
 	// Runtime 引擎实际生效的值（读不到为空）
 	Runtime string `json:"runtime,omitempty"`
@@ -41,13 +50,16 @@ type ItemStatus struct {
 }
 
 // DaemonStatus Docker 守护进程配置的实际生效状态汇总。
+//
+// 顶层的 LiveRestore / CgroupDriver 等字段是「运行时事实」的原始取值，
+// 供界面在做不到逐项比对时兜底展示；判断是否生效统一看 Items。
 type DaemonStatus struct {
 	// Available 运行时状态是否可读（引擎可达才为 true）
 	Available bool `json:"available"`
 	// LiveRestore 是否开启（引擎 /info 上报的 LiveRestoreEnabled）
 	LiveRestore bool `json:"live_restore"`
 	// CgroupDriver 当前实际使用的 cgroup 驱动
-	CgroupDriver string `json:"cgroup_driver"`
+	CgroupDriver string `json:"cgroup_driver,omitempty"`
 	// FirewallBackend 当前实际使用的防火墙后端（iptables / nftables / 空）
 	FirewallBackend string `json:"firewall_backend,omitempty"`
 	// IPv6 当前运行时是否启用了 IPv6（依据默认 bridge 网络判定）
@@ -56,10 +68,42 @@ type DaemonStatus struct {
 	Experimental bool `json:"experimental"`
 	// DataRoot 引擎实际使用的数据根目录
 	DataRoot string `json:"data_root,omitempty"`
+	// StorageDriver 引擎实际使用的存储驱动
+	StorageDriver string `json:"storage_driver,omitempty"`
+	// BIP 默认 bridge 网络实际使用的网关地址（不作为时为空）
+	BIP string `json:"bip,omitempty"`
+	// DefaultAddressPools 实际生效的默认地址池（来自 dockerd 命令行参数，通常为空）
+	DefaultAddressPools []string `json:"default_address_pools,omitempty"`
+	// RegistryMirrors 实际生效的镜像加速地址（来自引擎 /info 的 RegistryConfig）
+	RegistryMirrors []string `json:"registry_mirrors,omitempty"`
+	// LogDriver 引擎实际使用的默认日志驱动
+	LogDriver string `json:"log_driver,omitempty"`
+	// LogOpts 引擎实际使用的默认日志配置
+	LogOpts map[string]string `json:"log_opts,omitempty"`
 	// Items 各配置项逐项生效状态（key 为 daemon.json 字段名）
 	Items []ItemStatus `json:"items"`
 	// Note 汇总说明（读不到时的原因）
 	Note string `json:"note,omitempty"`
+}
+
+// daemonRuntimeFacts 从引擎读到的运行时事实，逐项与配置比对时只传这一份。
+//
+// 单独成结构体而不是直接塞进 DaemonStatus：状态汇总和比对输入是两件事，
+// 后者少一个字段编译器就会提醒，前者不会。
+type daemonRuntimeFacts struct {
+	available      bool
+	registryMirror []string
+	liveRestore    bool
+	cgroupDriver   string
+	iptables       bool
+	ipv6           bool
+	experimental   bool
+	dataRoot       string
+	storageDriver  string
+	bip            string
+	addressPools   []string
+	logDriver      string
+	logOpts        map[string]string
 }
 
 // GetDaemonStatus 查询 Docker 守护进程配置的实际生效状态。
@@ -74,32 +118,85 @@ func (s *Service) GetDaemonStatus() *DaemonStatus {
 		logger.Warn(`读取 daemon.json 失败，仅展示运行时状态`, zap.Error(cfgErr))
 		cfg = nil
 	}
+	facts, note := s.daemonRuntimeFacts()
+	if !facts.available {
+		status.Note = note
+		status.Items = buildDaemonStatusItems(cfg, facts)
+		return status
+	}
+	fillDaemonStatusFacts(status, facts)
+	status.Available = true
+	status.Items = buildDaemonStatusItems(cfg, facts)
+	return status
+}
+
+// daemonRuntimeFacts 读取引擎 /info 与默认 bridge 网络，产出运行时事实。
+//
+// 引擎不可达时返回 available=false 与一句原因，不返回 error：调用方（配置页）
+// 要的是「状态未知」而不是一个打不开的页面。
+func (s *Service) daemonRuntimeFacts() (daemonRuntimeFacts, string) {
+	facts := daemonRuntimeFacts{}
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
 	cli, err := s.Client()
 	if err != nil {
-		status.Note = `连接 Docker 引擎失败，无法获取实际生效状态`
-		return status
+		return facts, `连接 Docker 引擎失败，无法获取实际生效值`
 	}
 	defer func() { _ = cli.Close() }()
 	info, err := cli.Info(ctx, client.InfoOptions{})
 	if err != nil {
 		logger.Warn(`查询 Docker 运行状态失败`, zap.Error(err))
-		status.Note = `Docker 引擎未就绪，无法获取实际生效状态`
-		return status
+		return facts, `Docker 引擎未就绪，无法获取实际生效值`
 	}
-	ei := info.Info
-	status.Available = true
-	status.LiveRestore = ei.LiveRestoreEnabled
-	status.CgroupDriver = ei.CgroupDriver
-	status.Experimental = ei.ExperimentalBuild
-	status.DataRoot = ei.DockerRootDir
-	if ei.FirewallBackend != nil {
-		status.FirewallBackend = ei.FirewallBackend.Driver
+	readEngineInfo(&facts, &info.Info)
+	facts.ipv6 = s.defaultNetworkIPv6(ctx, cli)
+	facts.bip = s.defaultNetworkGateway(ctx, cli)
+	facts.available = true
+	return facts, ``
+}
+
+// readEngineInfo 把引擎上报的信息搬进运行时事实。
+//
+// 拆出来是因为字段多、分支杂：留在这里可以一眼看完「我们到底读到了什么」，
+// 而不用在获取连接、判空、网络查询之间来回找。
+func readEngineInfo(facts *daemonRuntimeFacts, ei *systypes.Info) {
+	facts.registryMirror = registryMirrorsFromInfo(ei)
+	facts.liveRestore = ei.LiveRestoreEnabled
+	facts.cgroupDriver = ei.CgroupDriver
+	facts.experimental = ei.ExperimentalBuild
+	facts.dataRoot = ei.DockerRootDir
+	facts.storageDriver = ei.Driver
+	facts.logDriver = ei.LoggingDriver
+	facts.iptables = firewallBackendEnabled(ei)
+	facts.addressPools = addressPoolTexts(ei.DefaultAddressPools)
+}
+
+// firewallBackendEnabled 判断引擎是否在用 iptables 系列后端下发规则。
+//
+// nftables 是 iptables 的替代实现，同样属于「开着」；后端上报为空时
+// 不敢断言关闭（老引擎没这个字段），按开启处理 —— 宁可不报差异，
+// 也不要因为读不到字段就吓用户一跳。
+func firewallBackendEnabled(ei *systypes.Info) bool {
+	if ei.FirewallBackend == nil || ei.FirewallBackend.Driver == `` {
+		return true
 	}
-	status.IPv6 = s.defaultNetworkIPv6(ctx, cli)
-	status.Items = buildDaemonStatusItems(cfg, status)
-	return status
+	driver := strings.ToLower(ei.FirewallBackend.Driver)
+	return strings.Contains(driver, `iptables`) || strings.Contains(driver, `nftables`)
+}
+
+// fillDaemonStatusFacts 把运行时事实写入汇总结构（界面直接展示的部分）
+func fillDaemonStatusFacts(status *DaemonStatus, facts daemonRuntimeFacts) {
+	status.LiveRestore = facts.liveRestore
+	status.CgroupDriver = facts.cgroupDriver
+	status.IPv6 = facts.ipv6
+	status.Experimental = facts.experimental
+	status.DataRoot = facts.dataRoot
+	status.StorageDriver = facts.storageDriver
+	status.BIP = facts.bip
+	status.DefaultAddressPools = facts.addressPools
+	status.RegistryMirrors = facts.registryMirror
+	status.LogDriver = facts.logDriver
+	status.LogOpts = facts.logOpts
 }
 
 // defaultNetworkIPv6 判断运行时是否启用了 IPv6：看默认 bridge 网络的地址族。
@@ -114,94 +211,49 @@ func (s *Service) defaultNetworkIPv6(ctx context.Context, cli *client.Client) bo
 	return res.Network.EnableIPv6
 }
 
-// buildDaemonStatusItems 逐项比对「配置意图」与「运行时事实」，产出状态列表。
+// defaultNetworkGateway 读默认 bridge 网络实际使用的网关地址。
 //
-// 配置读不到（cfg=nil）时全部记 unknown：不知道意图就无从判断是否生效。
-func buildDaemonStatusItems(cfg *DaemonConfig, status *DaemonStatus) []ItemStatus {
-	if cfg == nil {
-		return []ItemStatus{
-			{Key: `live-restore`, Status: StatusUnknown, Note: `无法读取 daemon.json，无法判断配置是否生效`},
+// 它是 bip 的运行时对照值：daemon.json 写了 172.17.0.1/16 而实际网关是
+// 别的地址，说明那次改动还没生效。
+func (s *Service) defaultNetworkGateway(ctx context.Context, cli *client.Client) string {
+	res, err := cli.NetworkInspect(ctx, `bridge`, client.NetworkInspectOptions{})
+	if err != nil {
+		return ``
+	}
+	if res.Network.IPAM.Config == nil {
+		return ``
+	}
+	for _, cfg := range res.Network.IPAM.Config {
+		if cfg.Gateway.IsValid() && cfg.Gateway.Is4() {
+			return cfg.Gateway.String()
 		}
 	}
-	items := []ItemStatus{
-		boolItem(`live-restore`, cfg.LiveRestore, status.LiveRestore,
-			`Docker 守护进程崩溃 / 重启时保留运行中的容器`),
-		boolItem(`ipv6`, cfg.IPv6, status.IPv6,
-			`守护进程层启用 IPv6（新建网络才能启用 IPv6 地址族）`),
-		boolItem(`experimental`, cfg.Experimental, status.Experimental,
-			`开启试验特性（部分 IPv6 能力依赖它）`),
-	}
-	items = append(items, cgroupStatusItem(cfg, status))
-	items = append(items, dataRootStatusItem(cfg, status))
-	return items
+	return ``
 }
 
-// boolItem 布尔型配置项的状态比对。
-func boolItem(key string, configured, runtime bool, note string) ItemStatus {
-	it := ItemStatus{
-		Key:        key,
-		Configured: boolText(configured),
-		Runtime:    boolText(runtime),
-	}
-	if configured == runtime {
-		it.Status = StatusActive
-		it.Note = note
-	} else {
-		it.Status = StatusPendingRestart
-		it.Note = note + `；配置已写入 daemon.json，但尚未生效，重启 Docker 后生效`
-	}
-	return it
-}
-
-// cgroupStatusItem cgroup 驱动比对。
+// registryMirrorsFromInfo 读引擎实际生效的镜像加速地址。
 //
-// 配置文件里没写这项时不算「不一致」：Docker 自身会挑一个默认值，
-// 空配置并不代表意图与运行时冲突（口径同 readDockerIPv6 对「没写」的处理）。
-func cgroupStatusItem(cfg *DaemonConfig, status *DaemonStatus) ItemStatus {
-	it := ItemStatus{
-		Key:        `cgroup-driver`,
-		Configured: cfg.CgroupDriver,
-		Runtime:    status.CgroupDriver,
-		Note:       `cgroup 驱动（systemd / cgroupfs）`,
+// /info 的 RegistryConfig 是「dockerd 真的加载了什么」，含 daemon.json 与
+// 命令行参数两个来源；比对配置页写的那份，才知道重启后有没有真的换掉。
+func registryMirrorsFromInfo(ei *systypes.Info) []string {
+	if ei.RegistryConfig == nil {
+		return nil
 	}
-	switch {
-	case cfg.CgroupDriver == ``:
-		it.Status = StatusActive
-		it.Note = `daemon.json 未指定，使用 Docker 默认：` + status.CgroupDriver
-	case cfg.CgroupDriver == status.CgroupDriver:
-		it.Status = StatusActive
-	default:
-		it.Status = StatusPendingRestart
-		it.Note += `；配置值是 ` + cfg.CgroupDriver + `，尚未生效，重启 Docker 后生效`
-	}
-	return it
+	return append([]string{}, ei.RegistryConfig.Mirrors...)
 }
 
-// dataRootStatusItem 数据根目录比对。
-func dataRootStatusItem(cfg *DaemonConfig, status *DaemonStatus) ItemStatus {
-	it := ItemStatus{
-		Key:        `data-root`,
-		Configured: cfg.DataRoot,
-		Runtime:    status.DataRoot,
-		Note:       `Docker 数据存储根目录`,
+// addressPoolTexts 把引擎上报的默认地址池转成 `base/size` 文本。
+//
+// 与 daemon.json 里的写法保持同形，配置值与实际值才能直接并排比对。
+func addressPoolTexts(pools []systypes.NetworkAddressPool) []string {
+	out := make([]string, 0, len(pools))
+	for _, pool := range pools {
+		base := pool.Base.String()
+		if pool.Size <= 0 {
+			out = append(out, base)
+			continue
+		}
+		out = append(out, fmt.Sprintf(`%s,%d`, base, pool.Size))
 	}
-	switch {
-	case cfg.DataRoot == ``:
-		it.Status = StatusActive
-		it.Note = `daemon.json 未指定，使用默认：` + status.DataRoot
-	case cfg.DataRoot == status.DataRoot:
-		it.Status = StatusActive
-	default:
-		it.Status = StatusPendingRestart
-		it.Note += `；配置值是 ` + cfg.DataRoot + `，尚未生效，重启 Docker 后生效`
-	}
-	return it
-}
-
-// boolText 布尔值转展示文本（便于前端直接呈现「开 / 关」）。
-func boolText(v bool) string {
-	if v {
-		return `开`
-	}
-	return `关`
+	return out
 }

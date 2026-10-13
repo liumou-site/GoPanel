@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Col,
+  Divider,
   Form,
   Input,
   InputNumber,
@@ -25,15 +26,15 @@ import {
   getDockerDaemonStatus,
   updateDockerDaemonConfig,
 } from "@/api/docker";
-import type {
-  DockerDaemonConfig,
-  DockerDaemonStatus,
-} from "@/types/docker/response";
+import type { DockerDaemonStatus } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
 import ConfigIPv6Fields from "./ConfigIPv6Fields";
 import DaemonRestartModal from "./DaemonRestartModal";
 import DaemonStatusAlert from "./DaemonStatusAlert";
+import DaemonStatusTable from "./DaemonStatusTable";
 import DaemonStatusTag from "./DaemonStatusTag";
+import ConfigRuntimeFields from "./ConfigRuntimeFields";
+import { STATUS_TABLE_NOTE, buildSavePayload } from "./daemonConfigForm";
 
 export default function ConfigTab() {
   const [form] = Form.useForm();
@@ -67,6 +68,17 @@ export default function ConfigTab() {
         ip6tables: cfg.ip6tables === true,
         "fixed-cidr-v6": cfg["fixed-cidr-v6"] || "",
         experimental: cfg.experimental === true,
+        // 存储 / 网络 / 并发 / ulimit：留空表示「不写进 daemon.json」
+        "storage-driver": cfg["storage-driver"] || undefined,
+        "default-address-pool": cfg["default-address-pool"] || "",
+        "default-address-pool-size":
+          cfg["default-address-pool-size"] || undefined,
+        bip: cfg.bip || "",
+        "max-concurrent-downloads":
+          cfg["max-concurrent-downloads"] || undefined,
+        "max-concurrent-uploads": cfg["max-concurrent-uploads"] || undefined,
+        "ulimit-nofile": cfg["default-ulimits"]?.nofile || "",
+        "ulimit-nproc": cfg["default-ulimits"]?.nproc || "",
       });
     } catch (e) {
       reportError(e, "读取 Docker 配置");
@@ -81,28 +93,7 @@ export default function ConfigTab() {
 
   const handleSave = async () => {
     const values = await form.validateFields();
-    const payload: DockerDaemonConfig = {
-      "registry-mirrors": values["registry-mirrors"]
-        ? String(values["registry-mirrors"])
-            .split("\n")
-            .map((s: string) => s.trim())
-            .filter(Boolean)
-        : [],
-      "cgroup-driver": values["cgroup-driver"],
-      iptables: values.iptables,
-      "live-restore": values["live-restore"],
-      "log-max-size": values["log-max-size"],
-      "log-max-file": values["log-max-file"],
-      "data-root": values["data-root"] || undefined,
-      ipv6: values.ipv6,
-      // 未开启 IPv6 时这两个字段没有意义，后端也会丢弃：这里显式收口
-      "enable-ipv6": values.ipv6 && values["enable-ipv6"],
-      ip6tables: values.ipv6 && values.ip6tables,
-      "fixed-cidr-v6": values.ipv6
-        ? values["fixed-cidr-v6"] || undefined
-        : undefined,
-      experimental: values.experimental,
-    };
+    const payload = buildSavePayload(values);
     setSaving(true);
     try {
       await updateDockerDaemonConfig(payload);
@@ -148,6 +139,15 @@ export default function ConfigTab() {
       }
     >
       <DaemonStatusAlert status={status} />
+
+      <DaemonStatusTable
+        items={status?.items ?? []}
+        note={status ? STATUS_TABLE_NOTE : undefined}
+      />
+
+      <Divider orientation="horizontal" plain>
+        基础配置
+      </Divider>
 
       <Form form={form} layout="vertical" style={{ maxWidth: 720 }}>
         <Form.Item
@@ -251,6 +251,8 @@ export default function ConfigTab() {
         </Row>
 
         <ConfigIPv6Fields status={status} />
+
+        <ConfigRuntimeFields status={status} />
       </Form>
 
       <DaemonRestartModal
