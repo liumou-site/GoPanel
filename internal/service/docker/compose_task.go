@@ -6,7 +6,8 @@
 //
 //  1. 写入编排文件 —— 校验后的内容落盘
 //  2. 解析镜像清单 —— docker compose config --format json（失败回退 YAML 直析）
-//  3. 拉取镜像 —— Docker Engine API 逐镜像 ImagePull，按层 ID 原地改写进度行
+//  3. 拉取镜像 —— Docker Engine API 逐镜像 ImagePull（可经自定义镜像站，见
+//     image_pull.go），按层 ID 原地改写进度行
 //  4. 重建容器 —— docker compose up -d --force-recreate
 package docker
 
@@ -113,7 +114,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 		defer cancel()
 		for i, image := range tc.images {
 			r.Logf(`（%d/%d）拉取镜像：%s`, i+1, len(tc.images), image)
-			if err := pullImageWithProgress(pullCtx, cli, image, r); err != nil {
+			if err := pullViaMirror(pullCtx, cli, image, r); err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}

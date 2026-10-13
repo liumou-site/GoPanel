@@ -8,7 +8,7 @@ import type {
 import type {
   DnsState,
   DnsTestResponse,
-} from "@/types/manager/settings/response";
+} from "@/types/manager/settings/config_files";
 
 /** 查询自定义 DNS 配置与生效状态 */
 export function getDnsSettings() {

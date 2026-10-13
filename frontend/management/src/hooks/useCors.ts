@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { message } from "antd";
 import type { FormInstance } from "antd";
 import { getCorsConfig, resetCorsConfig, saveCorsConfig } from "@/api/cors";
-import type { CorsResult } from "@/types/manager/settings/response";
+import type { CorsResult } from "@/types/manager/settings/config_files";
 import { reportError } from "@/utils/error";
 
 export function useCors(form: FormInstance) {

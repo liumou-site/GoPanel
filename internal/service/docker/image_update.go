@@ -193,7 +193,7 @@ func (tc *imageUpdateContext) stepPull(ctx context.Context, r *tasksvc.Runner) e
 	if err != nil {
 		return err
 	}
-	if err := pullImageWithProgress(pullCtx, cli, tc.tag, r); err != nil {
+	if err := pullViaMirror(pullCtx, cli, tc.tag, r); err != nil {
 		return fmt.Errorf(`拉取镜像 %s 失败: %v`, tc.tag, err)
 	}
 	inspect, err := cli.ImageInspect(pullCtx, tc.tag)

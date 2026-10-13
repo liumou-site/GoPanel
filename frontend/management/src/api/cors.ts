@@ -2,7 +2,7 @@
 
 import { request } from "@/api/client";
 import type { CorsSaveParams } from "@/types/manager/settings/request";
-import type { CorsResult } from "@/types/manager/settings/response";
+import type { CorsResult } from "@/types/manager/settings/config_files";
 
 export function getCorsConfig() {
   return request<CorsResult>({

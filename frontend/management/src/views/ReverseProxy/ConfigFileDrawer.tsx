@@ -23,7 +23,7 @@ import {
 import type {
   ConfigFileInfoItem,
   SyncKind,
-} from "@/types/manager/settings/response";
+} from "@/types/manager/settings/config_files";
 import { reportError } from "@/utils/error";
 import ConfigFileList from "./ConfigFileList";
 import ConfigFileEditor from "./ConfigFileEditor";
