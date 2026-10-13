@@ -37,6 +37,9 @@ func runCtx(ctx context.Context, name string, args ...string) (Result, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	// #nosec G204 -- 参数由本包调用方（RunCtx/RunScriptCtx）构造：命令名与参数是
+	// 内置常量或服务端自身拼装（docker compose / 脚本文件路径），不来自用户直接输入；
+	// 这里刻意不经 `sh -c` 拼字符串，argv 逐项传入，本身就没有 shell 注入面。
 	cmd := exec.Command(name, args...)
 	buf := newOutputBuffer(outputLimit)
 	cmd.Stdout, cmd.Stderr = buf, buf
