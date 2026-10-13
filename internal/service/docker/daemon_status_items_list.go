@@ -3,6 +3,9 @@
 // 从 daemon_status_items_text.go 拆出（单文件 ≤ 300 行门禁）：镜像加速是唯一
 // 按集合（忽略顺序）比对的项，而 sameStringSet / samePath / boolText 这几个
 // 小工具被多处复用 —— 放在一起比散在比对函数之间更容易看全。
+//
+// 镜像加速的归一化（去尾斜杠 / 去重）与合法性校验在 daemon_config_mirror.go：
+// 比对、落盘、拦截共用同一套规则，改口径只需改一处。
 package docker
 
 import (
@@ -13,9 +16,11 @@ import (
 // registryMirrorsItem 镜像加速比对。
 //
 // 集合比对而非顺序比对：镜像加速的先后只影响探测顺序，不构成「没生效」。
+// 比对前两侧都做归一化（去尾斜杠），`https://x` 与 `https://x/` 视为同一个源
+// —— 否则只是写法不同就会被误报成「待重启」。
 func registryMirrorsItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
 	it := ItemStatus{Key: `registry-mirrors`, Label: labelRegistryMirrors}
-	runtime := strings.Join(facts.registryMirror, `, `)
+	runtime := mirrorListText(facts.registryMirror)
 	if runtime == `` {
 		runtime = mirrorDefaultShort
 	}
@@ -26,10 +31,10 @@ func registryMirrorsItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus
 		it.Note = `daemon.json 未配置镜像加速，拉取镜像直连 ` + mirrorDefault
 		return it
 	}
-	it.Configured = strings.Join(cfg.RegistryMirrors, `, `)
-	if sameStringSet(cfg.RegistryMirrors, facts.registryMirror) {
+	it.Configured = mirrorListText(cfg.RegistryMirrors)
+	if sameMirrorSet(cfg.RegistryMirrors, facts.registryMirror) {
 		it.Status = StatusActive
-		it.Note = `配置文件与运行时一致`
+		it.Note = `配置文件与运行时一致（忽略结尾斜杠与顺序）`
 		return it
 	}
 	it.Status = StatusPendingRestart

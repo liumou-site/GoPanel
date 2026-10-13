@@ -41,6 +41,12 @@ const (
 	// CodeDockerDaemonUnavailable Docker 引擎不可用（未运行 / socket 连不上）。
 	CodeDockerDaemonUnavailable ErrorCode = `DOCKER.DAEMON.UNAVAILABLE`
 
+	// ── Docker 守护进程配置（daemon.json）───────────────────
+	// CodeDockerDaemonConfigConflict 配置项互斥：如默认地址池与 bip 同时配置。
+	CodeDockerDaemonConfigConflict ErrorCode = `DOCKER.DAEMON_CONFIG.CONFLICT`
+	// CodeDockerDaemonConfigInvalid daemon.json 配置值不合法（写错会让 dockerd 起不来）。
+	CodeDockerDaemonConfigInvalid ErrorCode = `DOCKER.DAEMON_CONFIG.INVALID`
+
 	// ── Docker 容器 ─────────────────────────────────────────
 	// CodeDockerContainerNameConflict 容器名已存在。
 	CodeDockerContainerNameConflict ErrorCode = `DOCKER.CONTAINER.NAME_CONFLICT`
@@ -90,6 +96,9 @@ var codeDescriptions = map[ErrorCode]string{
 	CodeDockerNetworkNotFound:       `网络不存在，请刷新后重试`,
 	CodeDockerNetworkRecreateFailed: `网络已删除但重建失败，请按原配置重新创建`,
 	CodeDockerDaemonUnavailable:     `Docker 引擎不可用，请确认 Docker 已启动且 socket 可访问`,
+
+	CodeDockerDaemonConfigConflict: `配置项互斥，请只保留其中一项后再保存`,
+	CodeDockerDaemonConfigInvalid:  `Docker 配置不合法，请按提示修正后再保存`,
 
 	CodeDockerContainerNameConflict: `容器名已存在，请换一个名称或先删除同名容器`,
 	CodeDockerImageNotFound:         `镜像不存在且拉取失败，请检查镜像名与网络`,

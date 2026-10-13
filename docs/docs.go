@@ -5703,7 +5703,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效",
+                "description": "合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效；配置项互斥或取值不合法时拦截保存并返回 400（DOCKER.DAEMON_CONFIG.CONFLICT / DOCKER.DAEMON_CONFIG.INVALID）",
                 "produces": [
                     "application/json"
                 ],
@@ -5725,6 +5725,12 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "配置项互斥或取值不合法",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }

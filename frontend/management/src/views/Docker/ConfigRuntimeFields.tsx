@@ -20,6 +20,7 @@ import {
   Select,
   Space,
 } from "antd";
+import type { RuleRender } from "antd/es/form";
 import type { DockerDaemonStatus } from "@/types/docker/response";
 import { isIPv4 } from "@/utils/netLiteral";
 import DaemonStatusTag from "./DaemonStatusTag";
@@ -63,6 +64,32 @@ function bipRule(_rule: unknown, value: string | undefined) {
   return Promise.resolve();
 }
 
+/**
+ * 地址池与 bip 互斥校验（跨字段）。
+ *
+ * 这两项都在配「容器网络从哪段地址取 IP」：同时写进 daemon.json 时行为随
+ * Docker 版本而异（有的 bip 压过地址池，有的直接报冲突）。后端已经在写盘前
+ * 拦截，前端这里再拦一道是为了**把错误落在具体字段上**，而不是等提交后
+ * 收到一句 400 —— 提交被拦下的位置越靠近输入，改起来越省事。
+ *
+ * 用 antd 的「函数式 rule」拿 getFieldValue（而不是 useFormInstance 钩子）：
+ * 规则在表单实例上下文里求值，既拿到另一个字段的值，也不必把这些规则挤进组件体。
+ */
+function poolConflictRule(
+  otherField: "default-address-pool" | "bip",
+): RuleRender {
+  return (form) => ({
+    validator(_rule, value) {
+      const text = String(value ?? "").trim();
+      const other = String(form.getFieldValue(otherField) ?? "").trim();
+      if (text && other) {
+        return Promise.reject(new Error("默认地址池与 bip 互斥，只能配置一个"));
+      }
+      return Promise.resolve();
+    },
+  });
+}
+
 /** ulimit 取值校验：数字或 软限制/硬限制 */
 function ulimitRule(_rule: unknown, value: string | undefined) {
   const text = (value ?? "").trim();
@@ -97,7 +124,7 @@ export default function ConfigRuntimeFields({
         showIcon
         style={{ marginBottom: 12 }}
         message="这几项写错会让 Docker 起不来"
-        description="存储驱动必须与数据目录所在文件系统匹配（如数据在 ext4 上就不要选 btrfs）；地址池与 bip 只能配一个；改动后需重启 Docker 才会生效。"
+        description="存储驱动必须与数据目录所在文件系统匹配（如数据在 ext4 上就不要选 btrfs）；地址池与 bip 只能配一个，同时填写会被拦截保存；改动后需重启 Docker 才会生效。"
       />
       <Row gutter={16}>
         <Col span={8}>
@@ -128,7 +155,7 @@ export default function ConfigRuntimeFields({
             }
             name="default-address-pool"
             tooltip="容器网络从哪段地址分配 IP；与 bip 二选一"
-            rules={[{ validator: ipv4CidrRule }]}
+            rules={[{ validator: ipv4CidrRule }, poolConflictRule("bip")]}
           >
             <Input placeholder="10.20.0.0/16" />
           </Form.Item>
@@ -160,7 +187,10 @@ export default function ConfigRuntimeFields({
             }
             name="bip"
             tooltip="直接指定默认 bridge 网络的网关；与地址池二选一"
-            rules={[{ validator: bipRule }]}
+            rules={[
+              { validator: bipRule },
+              poolConflictRule("default-address-pool"),
+            ]}
           >
             <Input placeholder="172.17.0.1/16" />
           </Form.Item>
