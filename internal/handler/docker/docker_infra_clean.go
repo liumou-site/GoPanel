@@ -81,7 +81,8 @@ func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 // isCleanKind 校验清理对象类型。
 func isCleanKind(kind string) bool {
 	switch kind {
-	case dockersvc.CleanKindContainer, dockersvc.CleanKindNetwork, dockersvc.CleanKindVolume:
+	case dockersvc.CleanKindContainer, dockersvc.CleanKindImage,
+		dockersvc.CleanKindNetwork, dockersvc.CleanKindVolume:
 		return true
 	}
 	return false

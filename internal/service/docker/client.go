@@ -22,6 +22,9 @@ const (
 	queryTimeout  = 30 * time.Second
 	actionTimeout = 60 * time.Second
 	exportTimeout = 120 * time.Second
+	// spaceTimeout 磁盘用量扫描（`docker system df`）：它要遍历数据根统计层大小，
+	// 比普通查询慢得多，清理前后各扫一次（ISSUE #140 的实际释放统计）故单独放宽。
+	spaceTimeout = 120 * time.Second
 )
 
 // Service Docker 管理服务（无状态，可直接零值使用）。

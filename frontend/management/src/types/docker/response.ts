@@ -48,8 +48,10 @@ export interface DockerImageCleanItem {
   id: string;
   /** 下行数据：镜像标签列表，可选 */
   tags?: string[];
-  /** 下行数据：镜像大小（字节） */
+  /** 下行数据：独占大小（字节）—— 分层存储下删掉它就回收的部分 */
   size_bytes: number;
+  /** 下行数据：累计层大小（字节）—— 各层相加（含共享层），即 docker images 的 SIZE */
+  size_total_bytes: number;
   /** 下行数据：创建时间（Unix 秒） */
   created: number;
 }
@@ -136,7 +138,7 @@ export interface DockerSystemInfo {
   docker_root_dir: string;
   /** 下行数据：存储驱动 */
   storage_driver: string;
-  /** 下行数据：镜像占用大小（字节） */
+  /** 下行数据：镜像层真实占用（字节，分层存储去重后的内容库占用） */
   images_size: number;
   /** 下行数据：容器占用大小（字节） */
   containers_size: number;
@@ -144,6 +146,8 @@ export interface DockerSystemInfo {
   volumes_size: number;
   /** 下行数据：构建缓存大小（字节） */
   build_cache_size: number;
+  /** 下行数据：本地层内容库占用（字节，= 各镜像累计大小之和，含共享层） */
+  layers_size: number;
 }
 
 /** Compose 编排项目 */

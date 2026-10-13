@@ -14,6 +14,7 @@ import (
 // 清理对象类型。
 const (
 	CleanKindContainer = "container" // 停止的容器
+	CleanKindImage     = "image"     // 镜像（释放量按分层内容库统计）
 	CleanKindNetwork   = "network"   // 网络
 	CleanKindVolume    = "volume"    // 卷
 )
