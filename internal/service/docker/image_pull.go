@@ -68,7 +68,26 @@ func pullViaMirror(ctx context.Context, cli *client.Client, image string, r *tas
 	if err := pullImageWithProgress(ctx, cli, mirrored, r); err != nil {
 		return err
 	}
-	return adoptPulledImage(ctx, cli, image, mirrored, r)
+	return adoptPulledImage(&adoptPulledImageParams{
+		ctx:      ctx,
+		cli:      cli,
+		image:    image,
+		mirrored: mirrored,
+		runner:   r,
+	})
+}
+
+// adoptPulledImageParams 一次「改回正式引用」所需的全部对象。
+//
+// 聚成结构体是因为 gvt 门禁限制单函数最多 4 个参数，而这一步天然要
+// 「引擎客户端 + 两个引用（正式 / 镜像站）+ 任务日志」四件套，散成位置
+// 参数即超限；且 image 与 mirrored 同为字符串，位置调用极易接反。
+type adoptPulledImageParams struct {
+	ctx      context.Context // 拉取上下文
+	cli      *client.Client  // 引擎客户端
+	image    string          // 正式引用（要改回到的那个）
+	mirrored string          // 带镜像站的临时引用（拉取时落地的那个）
+	runner   *tasksvc.Runner // 任务日志（记录 tag / 清理结果）
 }
 
 // adoptPulledImage 把镜像站引用落地为正式引用：先打正式 tag，再删镜像站 tag。
@@ -76,16 +95,16 @@ func pullViaMirror(ctx context.Context, cli *client.Client, image string, r *tas
 // 顺序不能反：先删镜像站 tag 会让镜像失去全部标签（悬空），此时再按
 // 镜像站引用打 tag 就找不到目标了。删除失败只记日志不报错 —— 拉取本身
 // 已经成功，多一个别名值得提示，但不该让整次拉取判定为失败。
-func adoptPulledImage(ctx context.Context, cli *client.Client, image, mirrored string, r *tasksvc.Runner) error {
-	if _, err := cli.ImageTag(ctx, client.ImageTagOptions{Source: mirrored, Target: image}); err != nil {
-		return fmt.Errorf(`镜像已拉取，但改回正式标签 %s 失败: %v`, image, err)
+func adoptPulledImage(p *adoptPulledImageParams) error {
+	if _, err := p.cli.ImageTag(p.ctx, client.ImageTagOptions{Source: p.mirrored, Target: p.image}); err != nil {
+		return fmt.Errorf(`镜像已拉取，但改回正式标签 %s 失败: %v`, p.image, err)
 	}
-	r.Logf(`已改回正式标签：%s → %s`, mirrored, image)
-	if _, err := cli.ImageRemove(ctx, mirrored, client.ImageRemoveOptions{Force: true}); err != nil {
-		r.Logf(`⚠ 清理临时标签 %s 失败：%v`, mirrored, err)
+	p.runner.Logf(`已改回正式标签：%s → %s`, p.mirrored, p.image)
+	if _, err := p.cli.ImageRemove(p.ctx, p.mirrored, client.ImageRemoveOptions{Force: true}); err != nil {
+		p.runner.Logf(`⚠ 清理临时标签 %s 失败：%v`, p.mirrored, err)
 		return nil
 	}
-	r.Logf(`已清理临时标签：%s`, mirrored)
+	p.runner.Logf(`已清理临时标签：%s`, p.mirrored)
 	return nil
 }
 
