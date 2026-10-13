@@ -1,5 +1,60 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-13（Docker：按引擎版本校验 daemon.json 配置项，最低支持 26）
+
+1. 需求：ISSUE #136 跟进。daemon.json 的配置项是**随版本生长与消亡**的 ——
+   `firewall-backend` 在 28.1 才出现，`experimental` 自 27 起已废弃。面板若
+   不分版本地下发配置，就会造出两种坏现场：26 上写 29 才支持的字段，dockerd
+   报「未知字段」直接起不来；29 上继续写已移除的字段，同样被拒。两种都不该
+   等到重启之后才告诉用户。
+
+2. 最低版本要求：**Docker 26.0**（含 26）。低于它的引擎，配置项版本边界无法
+   可靠判断，面板明确标注「版本过低、建议升级」；版本读不到时**不拦**，
+   只提示「本次未做版本校验」—— 不知道就不下结论。
+
+3. 新增配置项版本矩阵（`daemon_config_version.go`）：收录面板可编辑字段的
+   引入 / 废弃 / 移除版本，事实来源为 Docker Engine 官方 release notes 与
+   dockerd 参考手册。已收录：`firewall-backend`（28.1+）、`features`（28+）、
+   `default-network-opts`（27+）、`experimental`（27 起废弃）、`ip6tables`
+   （26 需 experimental、27 起脱离试验并默认开启）、`fixed-cidr-v6`。
+
+4. 两处校验，共用一份矩阵与判断（口径不分叉）：
+   - **保存时**（`UpdateDaemonConfig`）：字段当前版本不认识 / 已移除 → 拒绝
+     写入，报错指明版本与后果；已废弃但可用 → 放行（Docker 本身接受），
+     由界面提醒。
+   - **重启前预检**（`daemon_precheck.go`）：把已写入的历史配置也过一遍 ——
+     升级 / 降级后文件里可能留着与当前版本不相容的字段。命中即**不动 Docker**
+     （`precheck_failed`），并带上非阻断提醒（advisories）。
+
+5. 状态接口下发版本维度：`daemon_status` 新增 `engine_version` /
+   `version_supported` / `version_note`，每个 item 新增 `applicable` /
+   `deprecated` / `min_version` / `version_note`；重启结果新增 `advisories`
+   （非阻断提醒，写进报告与界面）。
+
+6. 改动范围：
+   - 后端新增 `docker_version.go`（版本读取 / 解析 / 比较 / 最低版本）、
+     `daemon_config_version.go`（版本矩阵 + 校验 + 状态标注）、
+     `daemon_precheck.go`（语法 + 版本两关的重启前预检）；
+     `daemon_restart.go` 改用新预检并携带 advisories；`daemon_status.go`
+     复用同一次引擎连接读版本，避免多一次往返。
+   - 前端新增 `DaemonVersionAlert`（版本提示条）、`useDaemonVersion.ts`
+     （配置项版本结论查询）；`DaemonStatusTag` 增加「版本不支持（需 x.y+）」
+     与「已废弃」标记，已废弃项仍展示值对照；重启结果展示 config 提醒。
+   - 预检统一入口：旧的重启前预检包装（`verifyDaemonJSON` /
+     `validateDaemonJSONFile` / `validateDaemonJSONContent`）已被
+     `verifyDaemonRestart` 取代，随之删除，避免死代码（golangci-lint
+     `unused` 报错）。预检区分「文件不存在」与「文件存在但为空」：前者走
+     默认配置放行，后者解析不出内容，仍须拦下 —— 零字节与「没有文件」不是
+     一回事。
+   - 测试：新增 `docker_version_test.go`（版本解析 / 比较 / 最低版本）、
+     `daemon_config_version_test.go`（版本矩阵校验、适用性、状态标注、
+     重启前预检四类现场）；全套 `go test`、`go vet`、行数门禁、前端
+     typecheck / lint / prettier / build 全绿。
+
+7. 兼容性：接口路径不变，`daemon_status` 与 `daemon_restart` 响应**新增**
+   可选字段，原字段保留；前后端同仓同版本发布。swagger 由 `swag init` 重新生成。
+
+
 ### 2026-10-13（Docker：修掉「写 IPv6 就起不来」——跨字段约束前置拦截）
 
 1. 需求：ISSUE #136。用户按面板写入 IPv6 配置后，`systemctl restart docker`

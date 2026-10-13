@@ -5749,7 +5749,7 @@
         },
         "/manager/docker/daemon_restart": {
             "post": {
-                "description": "重启前备份 daemon.json 并预检；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」",
+                "description": "重启前备份 daemon.json 并预检（JSON 语法 + 配置项与当前引擎版本的兼容性）；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告、非阻断提醒（advisories）与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」",
                 "produces": [
                     "application/json"
                 ],
@@ -5786,7 +5786,7 @@
         },
         "/manager/docker/daemon_status": {
             "get": {
-                "description": "比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知",
+                "description": "比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知。同时返回引擎版本 engine_version / version_supported / version_note，以及每项的 applicable / deprecated / min_version（版本不适用或已废弃时给出说明）",
                 "produces": [
                     "application/json"
                 ],

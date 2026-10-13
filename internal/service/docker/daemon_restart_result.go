@@ -32,6 +32,7 @@ func (s *Service) precheckFailedResult(rc *restartContext, start time.Time, err 
 		Report:         buildRestartReport(summary, rc, logs, false),
 		BackupPath:     backupPathOf(rc.backup),
 		Steps:          rc.steps,
+		Advisories:     rc.advisories,
 		Logs:           logs,
 	}
 }
@@ -49,6 +50,7 @@ func (s *Service) successResult(rc *restartContext, start time.Time, elapsed int
 		Report:         buildRestartReport(summary, rc, logs, true),
 		BackupPath:     backupPathOf(rc.backup),
 		Steps:          rc.steps,
+		Advisories:     rc.advisories,
 		Logs:           logs,
 	}
 }
@@ -90,6 +92,7 @@ func (s *Service) failureResult(rc *restartContext, start time.Time, firstErr, r
 		ElapsedSeconds: int(time.Since(start).Seconds()),
 		BackupPath:     backupPathOf(rc.backup),
 		Steps:          rc.steps,
+		Advisories:     rc.advisories,
 		Logs:           logs,
 	}
 	switch {
@@ -173,6 +176,12 @@ func buildRestartReport(summary string, rc *restartContext, logs *DaemonLogs, ok
 	sb.WriteString(`结论：` + summary + "\n")
 	if !ok && len(rc.steps) > 0 {
 		sb.WriteString("注意：本次重启未成功，请核对下面的步骤与日志。" + "\n")
+	}
+	if len(rc.advisories) > 0 {
+		sb.WriteString("\n【配置提醒】\n")
+		for _, a := range rc.advisories {
+			sb.WriteString("- " + a + "\n")
+		}
 	}
 	sb.WriteString("\n【执行步骤】\n")
 	for i, st := range rc.steps {

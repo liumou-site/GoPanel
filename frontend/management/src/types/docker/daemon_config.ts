@@ -66,6 +66,14 @@ export interface DockerDaemonItemStatus {
   runtime?: string;
   /** 一句话说明 */
   note?: string;
+  /** 当前引擎版本下该项是否可用（版本未知时后端一律给 true，不误报） */
+  applicable: boolean;
+  /** 当前引擎版本下该项是否已废弃（仍可用但不建议） */
+  deprecated?: boolean;
+  /** 版本边界说明（该项有版本门槛时非空） */
+  version_note?: string;
+  /** 引入该项所需的最低版本文本（无门槛时为空） */
+  min_version?: string;
 }
 
 /** Docker 守护进程配置的实际生效状态（引擎 /info 上报） */
@@ -96,6 +104,12 @@ export interface DockerDaemonStatus {
   experimental: boolean;
   /** 引擎实际使用的数据根目录 */
   data_root?: string;
+  /** 引擎版本原始串（读不到为空） */
+  engine_version?: string;
+  /** 引擎版本是否达到面板最低要求（版本未知时为 true，不误报） */
+  version_supported: boolean;
+  /** 版本相关说明（版本过低 / 未知时的解释） */
+  version_note?: string;
   /** 各配置项逐项状态 */
   items: DockerDaemonItemStatus[];
   /** 读不到时的汇总说明 */

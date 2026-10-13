@@ -139,41 +139,11 @@ func pruneDaemonBackups(dir string) {
 	}
 }
 
-// verifyDaemonJSON 预检 daemon.json 是否可被 Docker 接受（重启前的最后一道闸）。
-//
-// 判两件**能确定**的事，都不必等重启之后才暴露：
-//   - 文件存在时必须是合法 JSON 对象 —— 「改配置导致 Docker 起不来」里最常见的一种；
-//   - 字段组合不能让 dockerd 拒绝启动（如开 IPv6 却没填地址池）—— 手写、
-//     或由旧版面板写下的文件都可能踩中，重启前先拦一道比事后还原便宜。
-//
-// 这里**不追求穷尽** dockerd 的全部启动检查：读不到的、依赖宿主环境的一律不猜，
-// 交给「重启失败自动还原」兜底。只拦那些从文件本身就能确定会挂的组合。
-func verifyDaemonJSON() error {
-	return validateDaemonJSONFile(daemonJSONPath())
-}
-
-// validateDaemonJSONFile 校验指定文件：不存在视为通过（默认配置），
-// 存在则必须是合法 JSON 对象，且字段组合不能把 dockerd 写死。
-func validateDaemonJSONFile(path string) error {
-	// #nosec G304 -- 路径为固定的 daemon.json 常量路径
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return fmt.Errorf(`读取 daemon.json 失败: %w`, err)
-	}
-	if err := validateDaemonJSONContent(raw); err != nil {
-		return fmt.Errorf(`daemon.json 不是合法的 JSON，Docker 将无法启动: %w`, err)
-	}
-	return validateDaemonJSONCombination(raw)
-}
-
 // validateDaemonJSONCombination 校验文件里的字段组合会不会让 dockerd 拒绝启动。
 //
 // 复用配置写入那一套口径（validateIPv6Combination）：同一份文件，无论是在
 // 面板里改的还是手写的，判断标准应当一致。解析失败时**放行**——语法问题
-// 已经由 validateDaemonJSONContent 报过，这里不重复报同一件事。
+// 已经由重启预检（verifyDaemonRestart）的语法关报过，这里不重复报同一件事。
 func validateDaemonJSONCombination(raw []byte) error {
 	var rawMap map[string]any
 	if err := json.Unmarshal(raw, &rawMap); err != nil {

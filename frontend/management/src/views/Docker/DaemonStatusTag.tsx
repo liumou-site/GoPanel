@@ -10,11 +10,13 @@
  *
  * 鼠标悬浮给完整说明（含 Dockerd 默认值这类上下文）。
  */
-import { Tag, Tooltip } from "antd";
+import { Space, Tag, Tooltip } from "antd";
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   QuestionCircleOutlined,
+  StopOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import type { DockerDaemonItemStatus } from "@/types/docker/response";
 
@@ -38,6 +40,21 @@ export default function DaemonStatusTag({
   item?: DockerDaemonItemStatus;
 }) {
   if (!item) return null;
+
+  // 版本「不支持」的项只展示版本结论：此时「已生效 / 待重启」没有意义，
+  // 用户真正要知道的是「这项在当前版本上根本不能用」。已废弃仍可用，
+  // 因此它的值对照照常展示，只在后面补一个提醒标记。
+  if (item.applicable === false) {
+    return (
+      <Tooltip title={item.note || "当前 Docker 版本不支持该配置项"}>
+        <Tag color="error" icon={<StopOutlined />}>
+          版本不支持
+          {item.min_version ? `（需 ${item.min_version}+）` : ""}
+        </Tag>
+      </Tooltip>
+    );
+  }
+
   const view = STATUS_TEXT[item.status] ?? STATUS_TEXT.unknown;
   const configured = item.configured || "—";
   const runtime = item.runtime || "—";
@@ -46,13 +63,26 @@ export default function DaemonStatusTag({
     .join(" ｜ ");
 
   return (
-    <Tooltip title={detail}>
-      <Tag color={view.color} icon={view.icon}>
-        {view.text}
-        <span style={{ marginLeft: 6, opacity: 0.85, fontFamily: "monospace" }}>
-          {configured} / {runtime}
-        </span>
-      </Tag>
-    </Tooltip>
+    <Space size={4}>
+      <Tooltip title={detail}>
+        <Tag color={view.color} icon={view.icon}>
+          {view.text}
+          <span
+            style={{ marginLeft: 6, opacity: 0.85, fontFamily: "monospace" }}
+          >
+            {configured} / {runtime}
+          </span>
+        </Tag>
+      </Tooltip>
+      {item.deprecated ? (
+        <Tooltip
+          title={item.note || "该配置项在当前版本已废弃，仍可用但不建议"}
+        >
+          <Tag color="warning" icon={<WarningOutlined />}>
+            已废弃
+          </Tag>
+        </Tooltip>
+      ) : null}
+    </Space>
   );
 }

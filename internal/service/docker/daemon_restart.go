@@ -20,6 +20,8 @@ package docker
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
@@ -80,6 +82,8 @@ type RestartResult struct {
 	BackupPath string `json:"backup_path,omitempty"`
 	// Steps 步骤记录
 	Steps []RestartStep `json:"steps"`
+	// Advisories 非阻断提醒（如已废弃字段），重启不因它中止
+	Advisories []string `json:"advisories,omitempty"`
 	// Logs Docker 服务最近 200 条日志
 	Logs *DaemonLogs `json:"logs"`
 }
@@ -89,6 +93,17 @@ type restartContext struct {
 	backup   *daemonBackup
 	steps    []RestartStep
 	restored bool
+	// advisories 预检产生的非阻断提醒（如已废弃字段），带进报告里
+	advisories []string
+}
+
+// precheckDetail 预检通过时的一步说明（无提醒时只是「语法与版本校验通过」）。
+func precheckDetail(p verifiedRestartConfig) string {
+	if len(p.Advisories) == 0 {
+		return `daemon.json 语法与版本校验通过`
+	}
+	return fmt.Sprintf(`daemon.json 校验通过，但有 %d 项提醒：%s`,
+		len(p.Advisories), strings.Join(p.Advisories, `；`))
 }
 
 // step 记录一步的结果（步骤顺序即界面顺序）。
@@ -122,13 +137,16 @@ func (s *Service) RestartDaemon(confirm string) (*RestartResult, error) {
 		logger.Warn(`重启前备份 daemon.json 失败`, zap.Error(err))
 	}
 
-	// 2. 预检新配置（语法都不对就不必拿全机容器试）
+	// 2. 预检新配置（语法 / 版本都不对就不必拿全机容器试）
 	checkStart := time.Now()
-	if err := verifyDaemonJSON(); err != nil {
+	precheck := s.verifyDaemonRestart()
+	if precheck.Blocked {
+		err := fmt.Errorf(`%s`, precheck.Reason)
 		rc.step(`预检新配置`, false, err.Error(), time.Since(checkStart))
 		return s.precheckFailedResult(rc, start, err), nil
 	}
-	rc.step(`预检新配置`, true, `daemon.json 语法合法`, time.Since(checkStart))
+	rc.advisories = precheck.Advisories
+	rc.step(`预检新配置`, true, precheckDetail(precheck), time.Since(checkStart))
 
 	// 3. 重启
 	restartStart := time.Now()

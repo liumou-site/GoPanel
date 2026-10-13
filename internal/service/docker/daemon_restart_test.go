@@ -20,9 +20,9 @@ func TestRestartDaemonConfirmRejected(t *testing.T) {
 	}
 }
 
-// TestValidateDaemonJSONContent 预检口径：非法 JSON 必须被拦下（这是
+// TestVerifyDaemonRestartSyntax 预检语法关：非法 JSON 必须被拦下（这是
 // 「改配置导致 Docker 起不来」的最常见原因）。
-func TestValidateDaemonJSONContent(t *testing.T) {
+func TestVerifyDaemonRestartSyntax(t *testing.T) {
 	cases := []struct {
 		name string
 		in   string
@@ -36,27 +36,36 @@ func TestValidateDaemonJSONContent(t *testing.T) {
 		{`空文本`, ``, false},
 	}
 	for _, tc := range cases {
-		err := validateDaemonJSONContent([]byte(tc.in))
-		if tc.ok && err != nil {
-			t.Errorf("%s：应通过预检，实际 %v", tc.name, err)
-		}
-		if !tc.ok && err == nil {
-			t.Errorf("%s：应被预检拦下", tc.name)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			path := t.TempDir() + `/daemon.json`
+			if err := os.WriteFile(path, []byte(tc.in), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// 版本未知：只验证语法关，版本关不参与（拿不到版本就不下结论）
+			got := verifyDaemonRestartAt(path, DockerVersion{}, false)
+			if tc.ok && got.Blocked {
+				t.Errorf("应通过预检，实际被拦: %s", got.Reason)
+			}
+			if !tc.ok && !got.Blocked {
+				t.Errorf("应被预检拦下，实际放行")
+			}
+		})
 	}
 }
 
-// TestValidateDaemonJSONFileMissing 文件不存在视为通过（默认配置）。
-func TestValidateDaemonJSONFileMissing(t *testing.T) {
-	if err := validateDaemonJSONFile(t.TempDir() + `/absent.json`); err != nil {
-		t.Fatalf("文件不存在应通过预检: %v", err)
+// TestVerifyDaemonRestartFileMissing 文件不存在视为通过（默认配置）。
+func TestVerifyDaemonRestartFileMissing(t *testing.T) {
+	got := verifyDaemonRestartAt(t.TempDir()+`/absent.json`, DockerVersion{}, false)
+	if got.Blocked {
+		t.Fatalf("文件不存在应通过预检: %s", got.Reason)
 	}
 }
 
-// TestValidateDaemonJSONFileCombination 语法合法但组合致命的配置也要在重启前拦下。
+// TestVerifyDaemonRestartCombination 语法合法但组合致命的配置也要在重启前拦下。
 //
 // 场景是「旧版面板写下的文件」或「手工改过的文件」：语法没问题，重启却必挂。
-func TestValidateDaemonJSONFileCombination(t *testing.T) {
+// 组合关与引擎版本无关，版本未知时同样要生效。
+func TestVerifyDaemonRestartCombination(t *testing.T) {
 	cases := []struct {
 		name string
 		body string
@@ -73,11 +82,11 @@ func TestValidateDaemonJSONFileCombination(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			err := validateDaemonJSONFile(path)
-			if tc.ok && err != nil {
-				t.Fatalf("合法配置被误拦: %v", err)
+			got := verifyDaemonRestartAt(path, DockerVersion{}, false)
+			if tc.ok && got.Blocked {
+				t.Fatalf("合法配置被误拦: %s", got.Reason)
 			}
-			if !tc.ok && err == nil {
+			if !tc.ok && !got.Blocked {
 				t.Fatal("会写死 dockerd 的组合未被拦下")
 			}
 		})

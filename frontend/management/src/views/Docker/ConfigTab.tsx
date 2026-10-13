@@ -31,6 +31,7 @@ import { reportError } from "@/utils/error";
 import ConfigIPv6Fields from "./ConfigIPv6Fields";
 import DaemonRestartModal from "./DaemonRestartModal";
 import DaemonStatusAlert from "./DaemonStatusAlert";
+import DaemonVersionAlert from "./DaemonVersionAlert";
 import DaemonStatusTable from "./DaemonStatusTable";
 import DaemonStatusTag from "./DaemonStatusTag";
 import ConfigRuntimeFields from "./ConfigRuntimeFields";
@@ -149,6 +150,8 @@ export default function ConfigTab() {
         </Space>
       }
     >
+      <DaemonVersionAlert status={status} />
+
       <DaemonStatusAlert status={status} />
 
       <DaemonStatusTable

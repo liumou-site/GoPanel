@@ -18,10 +18,21 @@
  *
  * `ipv6` 关闭时附属字段统一置灰，并在保存时由外层显式清掉（后端也会丢弃）。
  */
-import { Alert, Col, Divider, Form, Input, Row, Space, Switch } from "antd";
+import {
+  Alert,
+  Col,
+  Divider,
+  Form,
+  Input,
+  Row,
+  Space,
+  Switch,
+  Tooltip,
+} from "antd";
 import type { DockerDaemonStatus } from "@/types/docker/response";
 import { isIPv6 } from "@/utils/netLiteral";
 import DaemonStatusTag from "./DaemonStatusTag";
+import { itemVersionOf } from "./useDaemonVersion";
 
 /**
  * 地址池校验。
@@ -57,6 +68,11 @@ export default function ConfigIPv6Fields({
   const form = Form.useFormInstance();
   const ipv6 = Form.useWatch<boolean | undefined>("ipv6", form) === true;
   const itemOf = (key: string) => status?.items?.find((it) => it.key === key);
+  // 两个字段的版本差异只体现在说明上：ip6tables 在各版本都可用，只是 26 上
+  // 需搭配 experimental；experimental 自 27 起废弃（仍可用）。因此这里只取
+  // 说明与废弃标记用于提示，不据此禁用开关 —— 只有版本「不支持」才该禁用。
+  const ip6tables = itemVersionOf(status, "ip6tables");
+  const experimental = itemVersionOf(status, "experimental");
 
   /**
    * 勾选 ip6tables 时自动打开试验特性。
@@ -79,7 +95,7 @@ export default function ConfigIPv6Fields({
         showIcon
         style={{ marginBottom: 12 }}
         message="开启后需重启 Docker 才生效"
-        description="daemon 启用 IPv6 后，面板里新建的网络才能启用 IPv6 地址族。地址池建议用 ULA 私网段（如 fd00:abcd::/64），无需向运营商申请；关闭 IPv6 时会一并清除地址池与 ip6tables 配置。"
+        description="daemon 启用 IPv6 后，面板里新建的网络才能启用 IPv6 地址族。地址池建议用 ULA 私网段（如 fd00:abcd::/64），无需向运营商申请；关闭 IPv6 时会一并清除地址池与 ip6tables 配置。Docker 27 起 ip6tables 默认开启且无需 experimental，26 上启用 IPv6 相关能力则需同时打开 experimental。"
       />
       <Row gutter={16}>
         <Col span={8}>
@@ -109,12 +125,23 @@ export default function ConfigIPv6Fields({
         </Col>
         <Col span={8}>
           <Form.Item
-            label="ip6tables"
+            label={
+              <Space>
+                ip6tables
+                <DaemonStatusTag item={itemOf("ip6tables")} />
+              </Space>
+            }
             name="ip6tables"
             valuePropName="checked"
-            tooltip="用 ip6tables 下发 IPv6 的 NAT 与网络隔离规则；需要试验特性同时开启"
+            tooltip={
+              ip6tables.note ||
+              "用 ip6tables 下发 IPv6 的 NAT 与网络隔离规则（Docker 27 起默认开启）；26 上需同时开启试验特性"
+            }
           >
-            <Switch disabled={!ipv6} onChange={syncExperimental} />
+            <Switch
+              disabled={!ipv6 || ip6tables.applicable === false}
+              onChange={syncExperimental}
+            />
           </Form.Item>
         </Col>
       </Row>
@@ -140,13 +167,23 @@ export default function ConfigIPv6Fields({
               <Space>
                 试验特性
                 <DaemonStatusTag item={itemOf("experimental")} />
+                {experimental.deprecated ? (
+                  <Tooltip title={experimental.note}>
+                    <span style={{ color: "#d46b08", fontSize: 12 }}>
+                      （27 起已废弃）
+                    </span>
+                  </Tooltip>
+                ) : null}
               </Space>
             }
             name="experimental"
             valuePropName="checked"
-            tooltip="对应 daemon.json 的 experimental，部分 IPv6 能力需要它"
+            tooltip={
+              experimental.note ||
+              "对应 daemon.json 的 experimental；Docker 27 起 IPv6 / ip6tables 不再需要它"
+            }
           >
-            <Switch />
+            <Switch disabled={!experimental.applicable} />
           </Form.Item>
         </Col>
       </Row>
