@@ -27,10 +27,11 @@ const (
 
 // CleanImageItem 可清理镜像候选。
 type CleanImageItem struct {
-	ID        string   `json:"id"`         // 镜像 ID
-	Tags      []string `json:"tags"`       // 镜像标签列表
-	SizeBytes int64    `json:"size_bytes"` // 镜像大小（字节）
-	Created   int64    `json:"created"`    // 创建时间戳（秒）
+	ID         string   `json:"id"`               // 镜像 ID
+	Tags       []string `json:"tags"`             // 镜像标签列表
+	SizeBytes  int64    `json:"size_bytes"`       // 独占大小：删掉它就回收的字节数
+	TotalBytes int64    `json:"size_total_bytes"` // 累计层大小（各层相加，含共享层）
+	Created    int64    `json:"created"`          // 创建时间戳（秒）
 }
 
 // CleanResult 批量清理结果。
@@ -43,6 +44,9 @@ type CleanResult struct {
 // ListCleanImages 按模式返回可清理镜像候选：
 //   - untagged：无任何标签（<none>:<none>）且未被容器引用
 //   - unused：未被任何容器（含已停止）引用，不限制标签
+//
+// 候选的 size_bytes 是**独占大小**（删掉它就能回收的部分），不是镜像累计大小：
+// 分层存储下多个镜像共用同一批层，按累计大小相加必然高估（ISSUE #140）。
 func (s *Service) ListCleanImages(mode string) ([]CleanImageItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
@@ -73,13 +77,15 @@ func (s *Service) ListCleanImages(mode string) ([]CleanImageItem, error) {
 			continue
 		}
 		items = append(items, CleanImageItem{
-			ID:        img.ID,
-			Tags:      img.RepoTags,
-			SizeBytes: img.Size,
-			Created:   img.Created,
+			ID:         img.ID,
+			Tags:       img.RepoTags,
+			SizeBytes:  img.Size,
+			TotalBytes: img.Size,
+			Created:    img.Created,
 		})
 	}
-	return items, nil
+	// 候选大小换成「真实可回收」：分层存储下共享层不给本镜像记账（ISSUE #140）。
+	return applyImageRealSizes(items), nil
 }
 
 // isUntaggedImage 判断镜像是否无任何标签（悬空镜像）。

@@ -1429,6 +1429,99 @@ else
 	bad "缺少 scripts/install.sh —— 用户侧安装入口"
 fi
 
+# ---- C.4 「清理空间 = 实际空间，不是镜像大小」（2026-10-12，ISSUE #140）----
+#  用户诉求原话：「清理的空间要显示实际空间，不是镜像大小，镜像是分层存储的，
+#                镜像大小不等于清理空间大小」。
+#  事实（也是本条判据的依据）：`docker image ls` 的 SIZE 是该镜像的**累计层
+#  大小**，含与其他镜像共享的层；镜像分层共存于一个本地内容库，删掉一个镜像
+#  只回收「只有它引用」的层 —— 故「Σ 镜像大小」不是释放量，是「叠起来有多高」。
+#  这一节防的是**静默回退**：把 size_bytes 换回镜像累计大小、或者把释放量
+#  退回「Σ 候选大小」，都能让界面看起来照旧，而数字是错的（这正是本条要修的毛病）。
+#  口径唯一事实源 = .cnb/env.yml 的 .images-cn.build.DOCKER_SPACE_LAYER_UNIT
+#  （注释里写明「累计大小不是释放量、统计不到就不报数」），下面逐条对照。
+SPACE_SRC=internal/service/docker/disk_layer.go
+if [ -f "$SPACE_SRC" ]; then
+	ok "存在分层占用统计 $SPACE_SRC（清理页的真实空间口径，ISSUE #140）"
+else
+	bad "缺少 $SPACE_SRC —— 释放量会退回「Σ 镜像大小」，那是高估（ISSUE #140）"
+fi
+if [ -f "$SPACE_SRC" ]; then
+	# 正面断言：真实占用 = 总量 - 共享量 / 共享计数换算（拿引擎的 SharedSize 说话）
+	for pat in 'SharedSize' 'uniqueLayerBytes' 'spaceFreed' 'spaceMeasurable'; do
+		if grep -q -- "$pat" "$SPACE_SRC"; then
+			ok "disk_layer.go 保留关键口径：$pat"
+		else
+			bad "disk_layer.go 缺少关键口径：$pat —— 共享层识别/差值统计缺失会退回镜像大小"
+		fi
+	done
+	# 共享层必须真的被扣掉：Size - SharedSize 的算式要在（不是只取了字段名）
+	if grep -q 'Size[[:space:]]*-[[:space:]]*img.SharedSize' "$SPACE_SRC"; then
+		ok "disk_layer.go 用「总量 - 共享量」算独占层（共享层不记在本镜像账上）"
+	else
+		bad "disk_layer.go 没把共享层扣掉 —— 镜像大小会当成可回收量（ISSUE #140）"
+	fi
+	# 候选的独占量必须来自引擎的共享量字段（不是「用容器数猜共享层」）
+	if grep -q 'SharedSize: true' internal/service/docker/disk_layer.go; then
+		ok "disk_layer.go 向引擎要 SharedSize（含共享量才可能算出独占量）"
+	else
+		bad "disk_layer.go 未向引擎请求 SharedSize —— 共享量恒为 -1，独占量会退化成镜像累计大小（ISSUE #140）"
+	fi
+	# 实际释放必须是**前后两次扫描的差值**，不是逐镜像累加候选大小
+	if grep -q 'layerSpace()' internal/service/docker/image_clean_task.go; then
+		ok "镜像清理按「删除前后本地占用差值」统计释放量（不是 Σ 镜像大小）"
+	else
+		bad "镜像清理没有前后差值统计 —— 释放量会退回候选大小之和（ISSUE #140）"
+	fi
+	# 反向红线：结果文案里不得再出现「释放 + 候选大小累加」的写法
+	if grep -v '^[[:space:]]*//' internal/service/docker/image_clean_task.go |
+		grep -q 'freed += it.SizeBytes'; then
+		bad "image_clean_task.go 又按候选大小累加释放量（freed += it.SizeBytes）—— 分层存储下会高估（ISSUE #140）"
+	else
+		ok "image_clean_task.go 不再累加候选大小当释放量"
+	fi
+	# 统计不可用时必须**不报数字**（回退报镜像大小 = 假数字）
+	if grep -q 'freedOK' internal/service/docker/image_clean_task.go; then
+		ok "清理结果区分「有 / 无」实测值（拿不到统计时如实说明，不给假数字）"
+	else
+		bad "清理结果没有「统计不可用」分支 —— 会以 0 或镜像大小顶替实测值"
+	fi
+fi
+# 候选大小字段命名：size_bytes = 独占（可回收），size_total_bytes = 累计（对照）
+if grep -q 'size_total_bytes' internal/service/docker/image_clean.go &&
+	grep -q 'size_total_bytes' frontend/management/src/types/docker/response.ts; then
+	ok "候选同时给出独占（size_bytes）与累计（size_total_bytes）两种大小，前端可对照"
+else
+	bad "候选只有一种大小 —— 用户看不到「镜像大小 vs 可回收」的区别（ISSUE #140）"
+fi
+if grep -q 'SIZE（含共享层）' internal/service/docker/image_clean.go ||
+	grep -q 'size_total_bytes' internal/service/docker/image_clean.go; then
+	ok "Go 侧注释写清了 size_bytes 的口径（独占 = 删掉就回收）"
+else
+	bad "Go 侧没说清 size_bytes 口径 —— 下一个人会顺手把它改回镜像大小"
+fi
+# 口径事实源：env.yml 里那条声明必须在位（注释也要写清「累计大小不是释放量」）
+if grep -q 'DOCKER_SPACE_LAYER_UNIT' "$ENV_YML"; then
+	ok "$ENV_YML 声明了清理空间口径（DOCKER_SPACE_LAYER_UNIT）"
+else
+	bad "$ENV_YML 缺少清理空间口径声明 —— 「实际空间 ≠ 镜像大小」没有事实源（ISSUE #140）"
+fi
+if grep -q '实际释放' "$ENV_YML" && grep -q '不是镜像大小' "$ENV_YML"; then
+	ok "$ENV_YML 的口径说明写明了「实际释放」与「不是镜像大小」（ISSUE #140）"
+else
+	bad "$ENV_YML 的口径说明没写明「实际释放 ≠ 镜像大小」—— 读它的人会按镜像大小理解"
+fi
+# 概览页同样不得用「Σ 镜像累计大小」冒充磁盘占用（分层存储只存一份）
+if grep -q 'du.Images.TotalSize' internal/service/docker/system.go; then
+	ok "概览页镜像占用取层内容库占用（分层存储只存一份，即真实占用）"
+else
+	bad "概览页镜像占用口径不明 —— 可能拿 Σ 镜像大小冒充磁盘占用（ISSUE #140）"
+fi
+if grep -q 'LayersSize' internal/service/docker/system.go; then
+	bad "system.go 又报了 LayersSize（Σ 镜像累计大小）—— 引擎不单独上报该值，报出来就是假数字（ISSUE #140）"
+else
+	ok "概览页不报「Σ 镜像累计大小」（引擎无该字段，编一个数字出来就是假口径）"
+fi
+
 # ---- D. 反引号文案门禁（ISSUE #155，纯 awk 实现，不依赖 node）----
 backtick_hits() {
 	awk -v file="$1" '

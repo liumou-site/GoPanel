@@ -30,9 +30,20 @@ export default function OverviewTab() {
     { title: "数据卷", value: info?.volumes ?? 0 },
   ];
 
+  // 磁盘占用统一按**共享去重**后的口径给：镜像层在本地内容库里只存一份，
+  // 多个镜像共用同一批层也只算一次 —— 逐项相加才是「磁盘被占了多少」。
+  // layers_size（Σ各镜像累计大小）只作旁证：共享层多时会明显偏大（ISSUE #140）。
   const diskRows = [
-    { key: "images", label: "镜像", size: info?.images_size ?? 0 },
-    { key: "containers", label: "容器", size: info?.containers_size ?? 0 },
+    {
+      key: "images",
+      label: "镜像层（共享去重）",
+      size: info?.images_size ?? 0,
+    },
+    {
+      key: "containers",
+      label: "容器可写层",
+      size: info?.containers_size ?? 0,
+    },
     { key: "volumes", label: "本地存储卷", size: info?.volumes_size ?? 0 },
     { key: "build", label: "构建缓存", size: info?.build_cache_size ?? 0 },
   ];
@@ -67,8 +78,16 @@ export default function OverviewTab() {
         ))}
       </Row>
 
-      {/* 磁盘占用 */}
-      <Card size="small" title="磁盘占用">
+      {/* 磁盘占用：镜像是分层存储，同一层只存一份；逐项相加即真实占用 */}
+      <Card
+        size="small"
+        title="磁盘占用"
+        extra={
+          info?.layers_size
+            ? `镜像各层累计 ${formatSize(info.layers_size)}（含共享层，非占用）`
+            : undefined
+        }
+      >
         <Table
           size="small"
           pagination={false}

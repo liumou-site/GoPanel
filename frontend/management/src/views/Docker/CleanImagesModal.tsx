@@ -2,6 +2,10 @@
  *
  * 清理转为后台任务：确认后立即返回 task_id 并交给上层弹出进度弹窗，
  * 请求不设超时，可随时在「任务中心」查看实时进度与释放空间汇总。
+ *
+ * ⚠️ 列表上的「大小」是**可回收量**（该镜像独占的层），不是镜像大小：
+ *    镜像是分层存储的，多个镜像共用同一批层，删掉一个镜像只回收只有它引用的
+ *    部分；共享层要等最后一个引用它的镜像也被删掉才释放（ISSUE #140）。
  */
 import { useEffect, useState } from "react";
 import { Alert, Modal, Radio, Space, Table, message } from "antd";
@@ -32,6 +36,19 @@ const MODE_OPTIONS: {
     desc: "清理未被任何容器使用的镜像",
   },
 ];
+
+/** 字节数人性化（分层存储下用量可能远小于镜像累计大小） */
+function formatSize(bytes: number): string {
+  if (bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  let v = bytes;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
+}
 
 /** 镜像 ID 展示为短 ID（sha256 前 12 位） */
 function shortID(id: string): string {
@@ -119,13 +136,28 @@ export default function CleanImagesModal({
       ellipsis: true,
     },
     {
-      title: "大小",
+      // 「可回收」= 该镜像独占的层（本地仅它引用的部分），选中它就能回收这么多；
+      // 鼠标悬停给出累计层大小作对照 —— 分层存储下两者常常差一个数量级（ISSUE #140）。
+      title: "可回收",
       dataIndex: "size_bytes",
       key: "size_bytes",
-      width: 100,
-      render: (v: number) => `${(v / 1024 / 1024).toFixed(1)} MB`,
+      width: 110,
+      render: (v: number, row) => (
+        <span
+          title={`累计层大小 ${formatSize(row.size_total_bytes ?? 0)}（含与其他镜像共享的层）`}
+        >
+          {formatSize(v)}
+        </span>
+      ),
     },
   ];
+
+  // 选中的「可回收」合计：删掉这些镜像**现在**就能回收的空间（不含共享层 ——
+  // 它们要等最后一个引用者一起被删时才释放）。
+  const selectedBytes = rows.reduce(
+    (sum, r) => (selected.includes(r.id) ? sum + (r.size_bytes || 0) : sum),
+    0,
+  );
 
   const current = MODE_OPTIONS.find((o) => o.value === mode);
 
@@ -169,7 +201,9 @@ export default function CleanImagesModal({
           description={
             loading
               ? "正在查询可清理镜像…"
-              : `共发现 ${rows.length} 个候选镜像，默认全部勾选，可手动取消`
+              : `共发现 ${rows.length} 个候选镜像，默认全部勾选；已选可回收 ${formatSize(
+                  selectedBytes,
+                )}（已扣除与其他镜像共享、需一并删除才会释放的层）`
           }
         />
         <Table

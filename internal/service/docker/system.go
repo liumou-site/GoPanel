@@ -28,8 +28,8 @@ type SystemInfo struct {
 	DockerRootDir string `json:"docker_root_dir"` // Docker 数据根目录
 	StorageDriver string `json:"storage_driver"`  // 存储驱动
 	// 磁盘占用（字节）
-	ImagesSize     int64 `json:"images_size"`      // 镜像磁盘占用
-	ContainersSize int64 `json:"containers_size"`  // 容器磁盘占用
+	ImagesSize     int64 `json:"images_size"`      // 镜像层真实占用（分层存储去重后的内容库占用）
+	ContainersSize int64 `json:"containers_size"`  // 容器可写层磁盘占用
 	VolumesSize    int64 `json:"volumes_size"`     // 卷磁盘占用
 	BuildCacheSize int64 `json:"build_cache_size"` // 构建缓存磁盘占用
 }
@@ -98,7 +98,12 @@ func (s *Service) Info() (*SystemInfo, error) {
 		StorageDriver:     ei.Driver,
 	}
 
-	// 磁盘占用 + 卷数量（网络数单独查）
+	// 磁盘占用 + 卷数量（网络数单独查）。
+	// ⚠️ Images.TotalSize 是**层内容库**的占用：镜像分层存储，同一层只存一份，
+	//    多个镜像共用时也只计一次 —— 这才是「镜像一共占了多大盘」。
+	//    Σ各镜像累计大小（`docker images` 的 SIZE 相加）不是这个数，也不在概览页
+	//    出现：它含共享层、会明显高估，正是 ISSUE #140 要避免的「看着像占用，
+	//    其实不是」。（镜像列表逐条的 SIZE 仍是累计大小，口径与 docker CLI 一致。）
 	if du, err := cli.DiskUsage(ctx, client.DiskUsageOptions{}); err == nil {
 		out.ImagesSize = du.Images.TotalSize
 		out.ContainersSize = du.Containers.TotalSize

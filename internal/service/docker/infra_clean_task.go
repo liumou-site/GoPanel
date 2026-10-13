@@ -13,10 +13,15 @@ import (
 )
 
 // infraCleanScope 单次容器 / 网络 / 卷清理任务（串行执行，闭包持有无竞态）。
+// deleted / failed 由 deleteAll 就地累计 —— 释放量要在删除之后才能量出来，
+// 计数与测量因此分成两步，而不是让测量回调顺带把结果算出来。
 type infraCleanScope struct {
-	svc   *Service
-	kind  string
-	items []CleanInfraItem // 待删对象（含大小，用于汇总释放空间）
+	svc        *Service
+	kind       string
+	items      []CleanInfraItem
+	deleted    int
+	failed     int
+	failReason error // 删除步骤中断原因（上下文取消等），仅用于判定是否整体失败
 }
 
 // InfraCleanTask 创建容器 / 网络 / 卷清理后台任务并返回任务 ID。
@@ -63,10 +68,48 @@ func (s *Service) resolveCleanInfra(kind string, ids []string) ([]CleanInfraItem
 	return items, nil
 }
 
-// stepRemove 逐条删除容器 / 网络 / 卷并累计释放空间，写入任务结果汇总。
+// stepRemove 逐条删除容器 / 网络 / 卷；释放量按类型给真值，再写入结果汇总。
+//
+// 卷的释放量取自「删除前后本地占用差值」（measure），而不是候选里那条
+// system df 的读数：卷在删除那一刻才真正回收，且差值天然等于本轮实际释放
+// （ISSUE #140：清理页显示的是实际空间，不是估算）。容器 / 网络自身不单独占盘，
+// 直接标记为「不计释放」，由 logInfraFreedSpace 说明缘由。
 func (tc *infraCleanScope) stepRemove(ctx context.Context, r *tasksvc.Runner) error {
-	res := InfraCleanResult{}
-	var freed int64
+	space := tc.measure(ctx, r)
+	tc.svc.logInfraFreedSpace(r, tc.kind, space)
+	r.SetResult(`%s`, tc.summary(space))
+	if tc.failReason != nil {
+		return tc.failReason
+	}
+	if tc.deleted == 0 {
+		return fmt.Errorf(`全部 %d 个%s删除失败`, tc.failed, cleanKindLabel(tc.kind))
+	}
+	return nil
+}
+
+// measure 边删边量：可统计的类型取「删除前后本地占用差值」（这才是实际释放），
+// 不可统计的类型（容器 / 网络本身不单独占盘）直接标记为不计。
+func (tc *infraCleanScope) measure(ctx context.Context, r *tasksvc.Runner) SpaceResult {
+	if !spaceMeasurable(tc.kind) {
+		tc.failReason = tc.deleteAll(ctx, r)
+		return SpaceResult{Unknown: true}
+	}
+	before, ok := layerSpace()
+	if !ok {
+		tc.failReason = tc.deleteAll(ctx, r)
+		return SpaceResult{Unknown: true}
+	}
+	tc.failReason = tc.deleteAll(ctx, r)
+	after, ok := layerSpace()
+	if !ok {
+		return SpaceResult{Unknown: true}
+	}
+	freed, ok := spaceFreed(before, after)
+	return SpaceResult{Bytes: freed, Unknown: !ok}
+}
+
+// deleteAll 逐条删除并累计成功 / 失败数（步骤内串行，无竞态）。
+func (tc *infraCleanScope) deleteAll(ctx context.Context, r *tasksvc.Runner) error {
 	total := len(tc.items)
 	for i := range tc.items {
 		it := &tc.items[i]
@@ -75,41 +118,43 @@ func (tc *infraCleanScope) stepRemove(ctx context.Context, r *tasksvc.Runner) er
 		}
 		r.Logf(`（%d/%d）删除%s %s`, i+1, total, cleanKindLabel(tc.kind), it.Name)
 		if err := tc.svc.RemoveInfra(tc.kind, it.ID); err != nil {
-			res.Failed++
-			res.Errors = append(res.Errors, it.ID+": "+err.Error())
-			r.Logf(`⚠ 删除失败：%s`, err.Error())
+			tc.failed++
+			r.Logf(`⚠ 删除失败 %s：%s`, it.Name, err.Error())
 			continue
 		}
-		res.Deleted++
-		if it.SizeBytes > 0 {
-			freed += it.SizeBytes
-		}
-	}
-	tc.svc.logInfraFreedSpace(r, tc.kind, freed)
-	r.SetResult(`%s`, cleanInfraSummary(tc.kind, res, freed))
-	if res.Deleted == 0 {
-		return fmt.Errorf(`全部 %d 个%s删除失败`, res.Failed, cleanKindLabel(tc.kind))
+		tc.deleted++
 	}
 	return nil
 }
 
+// summary 结果文案：删除数 + 实际释放（或如实说明不计 / 无法统计）。
+func (tc *infraCleanScope) summary(space SpaceResult) string {
+	res := InfraCleanResult{Deleted: tc.deleted, Failed: tc.failed}
+	return cleanInfraSummary(tc.kind, res, space)
+}
+
 // logInfraFreedSpace 说明释放空间的统计口径：容器与网络的磁盘占用由镜像 /
-// 卷承载，引擎不单独上报，故仅卷给出释放量；这里如实说明，不给假数字。
-func (s *Service) logInfraFreedSpace(r *tasksvc.Runner, kind string, freed int64) {
-	switch kind {
-	case CleanKindVolume:
-		r.Logf(`已释放卷占用：%s`, formatBytes(freed))
-	default:
+// 卷承载，引擎不单独上报；卷则给「删除前后本地占用差值」的真值。
+func (s *Service) logInfraFreedSpace(r *tasksvc.Runner, kind string, space SpaceResult) {
+	if !spaceMeasurable(kind) {
 		r.Logf(`%s本身不单独占用磁盘（%s卷与镜像），本条不计入释放空间`,
 			cleanKindLabel(kind), cleanKindLabel(kind))
+	} else if space.Unknown {
+		r.Logf(`⚠ 释放空间无法统计（引擎未上报分层占用），本次不报数字`)
 	}
 }
 
-// cleanInfraSummary 任务结果文案：删除数、失败数与释放空间。
-func cleanInfraSummary(kind string, res InfraCleanResult, freed int64) string {
+// cleanInfraSummary 任务结果文案：删除数、失败数与**实际释放**的空间。
+func cleanInfraSummary(kind string, res InfraCleanResult, space SpaceResult) string {
 	base := fmt.Sprintf(`清理完成：删除 %d 个%s`, res.Deleted, cleanKindLabel(kind))
-	if kind == CleanKindVolume {
-		base += fmt.Sprintf(`，释放 %s`, formatBytes(freed))
+	if spaceMeasurable(kind) {
+		if space.Unknown {
+			if res.Deleted > 0 {
+				base += `，释放空间无法统计`
+			}
+		} else {
+			base += fmt.Sprintf(`，释放 %s`, formatBytes(space.Bytes))
+		}
 	}
 	if res.Failed > 0 {
 		base += fmt.Sprintf(`，失败 %d 个`, res.Failed)
@@ -122,6 +167,8 @@ func cleanKindLabel(kind string) string {
 	switch kind {
 	case CleanKindContainer:
 		return `容器`
+	case CleanKindImage:
+		return `镜像`
 	case CleanKindNetwork:
 		return `网络`
 	case CleanKindVolume:

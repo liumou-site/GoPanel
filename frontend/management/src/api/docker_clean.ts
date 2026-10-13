@@ -8,7 +8,11 @@ import type {
   DockerInfraCleanKind,
 } from "@/types/docker/response";
 
-/** 查询可清理镜像候选：mode 为 untagged（未标签）或 unused（未使用） */
+/**
+ * 查询可清理镜像候选：mode 为 untagged（未标签）或 unused（未使用）。
+ * 候选的 size_bytes 是**独占大小**（删掉它就回收的部分）：镜像分层共存，
+ * 按累计大小相加不是释放量（ISSUE #140）。
+ */
 export function getDockerImageCleanCandidates(mode: "untagged" | "unused") {
   return request<DockerImageCleanItem[]>({
     url: "/manager/docker/image_clean",
