@@ -40,6 +40,12 @@
    - 前端新增 `DaemonVersionAlert`（版本提示条）、`useDaemonVersion.ts`
      （配置项版本结论查询）；`DaemonStatusTag` 增加「版本不支持（需 x.y+）」
      与「已废弃」标记，已废弃项仍展示值对照；重启结果展示 config 提醒。
+   - 预检统一入口：旧的重启前预检包装（`verifyDaemonJSON` /
+     `validateDaemonJSONFile` / `validateDaemonJSONContent`）已被
+     `verifyDaemonRestart` 取代，随之删除，避免死代码（golangci-lint
+     `unused` 报错）。预检区分「文件不存在」与「文件存在但为空」：前者走
+     默认配置放行，后者解析不出内容，仍须拦下 —— 零字节与「没有文件」不是
+     一回事。
    - 测试：新增 `docker_version_test.go`（版本解析 / 比较 / 最低版本）、
      `daemon_config_version_test.go`（版本矩阵校验、适用性、状态标注、
      重启前预检四类现场）；全套 `go test`、`go vet`、行数门禁、前端

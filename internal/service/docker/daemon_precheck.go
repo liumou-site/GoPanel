@@ -52,16 +52,18 @@ func (s *Service) verifyDaemonRestart() verifiedRestartConfig {
 // 的场景彻底没辙，那是帮倒忙。
 func verifyDaemonRestartAt(path string, version DockerVersion, versionKnown bool) verifiedRestartConfig {
 	out := verifiedRestartConfig{}
-	raw, err := readDaemonJSONRawAt(path)
+	raw, exists, err := readDaemonJSONRawAt(path)
 	if err != nil {
 		out.Blocked = true
 		out.Reason = err.Error()
 		return out
 	}
-	if len(raw) == 0 {
+	if !exists {
 		// 没有配置文件：Docker 走默认配置，无字段版本可言
 		return out
 	}
+	// 文件存在就必须是合法 JSON 对象：空文件（零字节）同样解析失败，
+	// 与「没有配置文件」不是一回事，不能按默认配置放行。
 	merged, err := decodeDaemonJSONMap(raw)
 	if err != nil {
 		out.Blocked = true
@@ -104,15 +106,19 @@ func decodeDaemonJSONMap(raw []byte) (map[string]any, error) {
 	return merged, nil
 }
 
-// readDaemonJSONRawAt 读取指定路径的 daemon.json（不存在返回空切片与 nil）。
-func readDaemonJSONRawAt(path string) ([]byte, error) {
+// readDaemonJSONRawAt 读取指定路径的 daemon.json。
+//
+// 第二个返回值区分「文件不存在」与「文件存在但为空」：前者 Docker 走默认配置、
+// 视为正常；后者是一份读不出内容的文件，dockerd 解析不了就必须拦下 ——
+// 零字节与「没有文件」是两件事，不能一并按「默认配置」放行。
+func readDaemonJSONRawAt(path string) ([]byte, bool, error) {
 	// #nosec G304 -- 生产调用固定 daemon.json 常量路径，测试注入临时路径
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, nil
+			return nil, false, nil
 		}
-		return nil, fmt.Errorf(`读取 daemon.json 失败: %w`, err)
+		return nil, false, fmt.Errorf(`读取 daemon.json 失败: %w`, err)
 	}
-	return raw, nil
+	return raw, true, nil
 }
