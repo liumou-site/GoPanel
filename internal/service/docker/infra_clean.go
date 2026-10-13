@@ -62,20 +62,6 @@ func (s *Service) ListCleanInfra(kind string) ([]CleanInfraItem, error) {
 	return listCleanNetworks(ctx, cli)
 }
 
-// CleanInfra 按标识批量删除网络 / 卷，逐条记录成功与失败。
-func (s *Service) CleanInfra(kind string, ids []string) (InfraCleanResult, error) {
-	res := InfraCleanResult{}
-	for _, id := range ids {
-		if err := s.RemoveInfra(kind, id); err != nil {
-			res.Failed++
-			res.Errors = append(res.Errors, id+": "+err.Error())
-			continue
-		}
-		res.Deleted++
-	}
-	return res, nil
-}
-
 // RemoveInfra 删除单个网络 / 卷 / 停止容器（容器/网络按 ID，卷按名称）。
 // 容器不带 force：运行中 / 暂停中的容器由引擎拒绝，避免误删在用容器。
 func (s *Service) RemoveInfra(kind, id string) error {

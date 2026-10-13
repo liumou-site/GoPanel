@@ -41,6 +41,67 @@
    既有 `TestWriteDockerIPv6` 补断言「写 ip6tables 时 experimental 一并落盘」；
    `tool/checkline` 全库 ≤ 300 行。
 
+### 2026-10-13（依赖：glsm 迁移到 cnb.cool/liuyi178/library/glsm）
+
+1. 需求：ISSUE #141。glsm 从 `gitee.com/liumou_site/glsm/v2` 改为
+   `cnb.cool/liuyi178/library/glsm`，同步更新全部引用。
+
+2. **版本只能取 v1.0.0** —— 这是本次唯一的坑，也是上次（PR #132）回退的原因：
+   - `cnb.cool/liuyi178/library/glsm` 名下各 tag 的 `go.mod` 模块名并不自洽：
+     v1.0.0 = `cnb.cool/liuyi178/library/glsm`（正确），
+     v1.0.1 = `gitee.com/liumou_site/go-service`，
+     v1.0.5 / v1.1.0 / v1.2.0 = `gitee.com/liumou_site/glsm`。
+   - 取 v1.0.1 及以上都会被 Go 拒绝：`module declares its path as ... but was required as`。
+     上次迁移用 v1.0.1 正是踩在这里，只能回退 gitee v2。
+   - v1.0.0 的 `Service` 方法集与旧 gitee v2 逐一对齐（`NewService` 签名一致），
+     源码只需换 import 路径，无需改调用。
+
+3. 改动范围：`go.mod` / `go.sum` 换依赖，三处 import
+   （`internal/app/service.go`、`internal/app/uninstall.go`、
+   `internal/service/sshguard/sshguard.go`）换路径，注释与文档 / 安装脚本里的
+   `glsm v2` 表述同步去掉版本号。
+
+4. 说明：`go.mod` 里仍留着 `gitee.com/liumou_site/glsm/v2 v2.0.2 // indirect`，
+   这是上游 `cnb.cool/liuyi178/ssh-guardian/model` 自己引的（`go mod why` 可证），
+   本仓库源码已不再直接引用，属正常间接依赖，不手动删除。
+
+5. 验证：`go build ./...`、`go vet`、`go mod verify` 通过；
+   `internal/app` 与 `internal/service/sshguard` 单测通过。
+
+### 2026-10-13（Docker：镜像 / 容器 / 网络 / 卷清理改为后台任务）
+
+1. 需求：ISSUE #140。清理是一次同步 HTTP 请求：删几百个镜像、几十个卷可能要
+   跑上一两分钟，前端请求超时先炸，用户看不到进度，也不知道到底清掉了多少空间。
+
+2. 清理全部转为**后台任务**（任务中心 `operate=image_clean / infra_clean`）：
+   - 接口只做「创建任务并立即返回 `task_id`」，不在请求里等删除完成；
+   - 前端清理弹窗确认后立刻弹出**任务进度弹窗**，轮询任务详情显示逐条删除
+     进度与实时日志；关掉弹窗不影响任务，可随时在「任务中心」继续看；
+   - 前端两个清理请求**不设超时**（`timeout: 0`），创建即返回，从根上避免
+     「清到一半前端报超时」。
+
+3. 结束时**汇总释放空间**：删除前从候选查询拿到每个镜像的大小、每个卷的
+   磁盘占用（删除后引擎不再上报），逐条累计，任务 `result` 给出
+   「清理完成：删除 N 个镜像，释放 X」（有失败再补「失败 M 个」）。容器与
+   网络的磁盘占用由镜像 / 卷承载，引擎不单独上报——如实说明不计入释放量，
+   不编造数字。镜像删除后顺手 `ImagePrune` 清一次新产生的悬空层。
+
+4. 改动范围：
+   - 后端新增 `internal/service/docker/image_clean_task.go` /
+     `infra_clean_task.go`：任务创建、候选归集（含大小）、逐条删除与结果汇总；
+     同步版 `CleanImages` / `CleanInfra` 移除，handler 改为返回 `task_id`
+     （同类清理任务进行中返回 409）。
+   - `internal/model/task/task.go` 新增 `OperateImageClean` / `OperateInfraClean`。
+   - 前端新增 `useBackgroundTask` hook 收敛「创建任务 → 进度弹窗 → 关闭刷新」
+     的状态；`CleanImagesModal` / `CleanInfraModals` 改为回调 `onTaskCreated`，
+     `ImagesTab` / `InfraTab` / `ContainersTab` 挂 `TaskProgressModal`。
+   - 测试：`clean_task_test.go` 覆盖结果文案（含卷 / 网络的释放空间口径）、
+     类型与模式中文名、标签摘要兜底。
+
+5. 兼容性：`POST /manager/docker/image_clean` 与 `/infra_clean` 的**响应结构
+   变更**（由清理结果改为 `{task_id}`），请求体沿用原字段（`image_clean` 新增
+   可选 `mode`）。前后端同仓同版本发布。
+
 ### 2026-10-13（Docker：配置页显示「配置值 / 实际生效值」，并补齐更多可配置项）
 
 1. 需求：ISSUE #126。配置页只有开关与「已生效 / 未生效」标签，看不到

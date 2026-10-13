@@ -4,7 +4,7 @@
 开机自启、常驻运行，开箱即用。
 
 脚本负责：**判断 CPU 架构 → 拼接 Release 压缩包下载链接 → 下载并 SHA256 校验 → 解压安装 → 生成默认配置（sqlite） → 创建 `/usr/bin/gopanel` 命令软链**；
-`-install` 时调用主程序内置的 glsm v2 注册 systemd 服务（unit 写入 `/etc/systemd/system/gopanel.service` 并 `enable --now`），
+`-install` 时调用主程序内置的 glsm 注册 systemd 服务（unit 写入 `/etc/systemd/system/gopanel.service` 并 `enable --now`），
 服务管理（status / restart / uninstall）由主程序 `-service` / `-uninstall` 承担，脚本只负责转发。
 
 ## 安装
@@ -50,7 +50,7 @@ curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/i
 | `--no-start` | 仅下载安装，不启动、不注册服务 | — |
 | `--dry-run` | 只打印下载链接与将要执行的命令 | — |
 
-> `-install` / `-uninstall` / `-service` 也是**主程序命令行参数**（基于 glsm v2，
+> `-install` / `-uninstall` / `-service` 也是**主程序命令行参数**（基于 glsm，
 > 见 [命令行参考](/reference/cli)）：脚本下载安装完成后直接调用 `GoPanel -install` 完成注册与启动。
 > 已安装的服务器上也可以跳过脚本直接管理服务：`cd /opt/gopanel && ./GoPanel -service status|restart`。
 
@@ -159,7 +159,7 @@ chmod +x GoPanel-linux-amd64
 
 ## 手动编写 systemd 服务
 
-`install.sh -install` 已调用主程序（glsm v2）注册好服务（unit 写入 `/etc/systemd/system/gopanel.service`，
+`install.sh -install` 已调用主程序（glsm）注册好服务（unit 写入 `/etc/systemd/system/gopanel.service`，
 ExecStart 指向安装目录二进制，WorkingDirectory=安装目录），
 需要自定义参数（环境变量、额外参数等）时再手动改 unit：
 

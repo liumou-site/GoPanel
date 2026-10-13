@@ -25,6 +25,8 @@ cnb.cool/liuyi178/library/gf v1.3.8 h1:ZoAM1TYsU3f5+bWBR04kwTjprU3NDDqZczA/M5ZRI
 cnb.cool/liuyi178/library/gf v1.3.8/go.mod h1:cxmaKX8ClmHZQioEJyce7j+4JPXHJT/SsxsKfV7IqDU=
 cnb.cool/liuyi178/library/glpm v1.0.1 h1:LG+SNguTOQyOCuytYu8dv5lH4tDpRM/LI9oNxY2LHZY=
 cnb.cool/liuyi178/library/glpm v1.0.1/go.mod h1:jMUSli8fT6yezugdJx/PM1w7EOALXW7IPHJW5VJ2yuE=
+cnb.cool/liuyi178/library/glsm v1.0.0 h1:I39MrOx6WEZj4FhRSs1jRDaXzfGk45O80+X0AJzQbVQ=
+cnb.cool/liuyi178/library/glsm v1.0.0/go.mod h1:3OopuEeyIViXHW8ZmhFUIYgwUbuMl1y1G0CeoP1c32M=
 cnb.cool/liuyi178/library/logger v1.3.0 h1:U6AWP+19hy3u5ZLTHkW9+Ep7sHnprYJQPgXs+Cg+GoY=
 cnb.cool/liuyi178/library/logger v1.3.0/go.mod h1:fDC8bQoJMdUtM9z3u2I5h8p3rlRPYYAwgPZfEPXyJAQ=
 cnb.cool/liuyi178/ssh-guardian v1.5.8 h1:ubbLm9hMQamrbnjzB7DuI5rnfDgndUejiZavzQE4X64=

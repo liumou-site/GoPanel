@@ -1,4 +1,8 @@
-/** Docker 镜像清理弹窗：未标签镜像 / 未使用镜像两种模式批量清理 */
+/** Docker 镜像清理弹窗：未标签镜像 / 未使用镜像两种模式批量清理
+ *
+ * 清理转为后台任务：确认后立即返回 task_id 并交给上层弹出进度弹窗，
+ * 请求不设超时，可随时在「任务中心」查看实时进度与释放空间汇总。
+ */
 import { useEffect, useState } from "react";
 import { Alert, Modal, Radio, Space, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -37,10 +41,17 @@ function shortID(id: string): string {
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
   onCancel: () => void; /** 取消/关闭回调（必填） */
-  onDone: () => void; /** 清理完成回调（必填） */
+  onTaskCreated: (
+    taskId: string,
+    title: string,
+  ) => void; /** 清理任务创建回调（必填） */
 }
 
-export default function CleanImagesModal({ open, onCancel, onDone }: Props) {
+export default function CleanImagesModal({
+  open,
+  onCancel,
+  onTaskCreated,
+}: Props) {
   const [mode, setMode] = useState<CleanMode>("untagged");
   const [rows, setRows] = useState<DockerImageCleanItem[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -82,16 +93,12 @@ export default function CleanImagesModal({ open, onCancel, onDone }: Props) {
     }
     setCleaning(true);
     try {
-      const res = await cleanDockerImages(selected);
-      const tip =
-        res.failed > 0
-          ? `清理完成：删除 ${res.deleted} 个，失败 ${res.failed} 个`
-          : `清理完成：删除 ${res.deleted} 个镜像`;
-      message.success(tip);
-      onDone();
+      const { task_id } = await cleanDockerImages(selected, mode);
+      message.info("已创建清理任务：在后台执行，可查看实时进度");
+      onTaskCreated(task_id, `清理镜像 [${selected.length} 个]`);
       onCancel();
     } catch (err) {
-      message.error(reportError(err, "清理镜像失败"));
+      message.error(reportError(err, "创建镜像清理任务失败"));
     } finally {
       setCleaning(false);
     }
