@@ -1,9 +1,10 @@
-/** 应用市场标签页：搜索 + 分类/版本类型/架构/作者/可升级筛选 + 同步，卡片网格展示应用 */
+/** 应用市场标签页：搜索 + 分类/版本类型/架构/作者/可升级筛选 + 同步，卡片网格展示应用（分页） */
 
 import {
   Button,
   Empty,
   Input,
+  Pagination,
   Select,
   Space,
   Spin,
@@ -29,6 +30,9 @@ interface StoreMarketProps {
   archOnly: boolean; /** 是否仅显示本机架构（必填） */
   hostArch: string; /** 主机架构标识（必填） */
   upgradableOnly: boolean; /** 是否仅显示可升级应用（必填） */
+  page: number; /** 当前页码（从 1 起，必填） */
+  pageSize: number; /** 每页条数（必填） */
+  total: number; /** 过滤后的应用总数（必填） */
   onKeywordChange: (value: string) => void; /** 关键字变更回调（必填） */
   onCategoryChange: (value: string) => void; /** 分类筛选变更回调（必填） */
   onChannelChange: (value: string) => void; /** 版本类型筛选变更回调（必填） */
@@ -40,6 +44,10 @@ interface StoreMarketProps {
   onSearch: (keyword: string, category: string) => void; /** 搜索回调（必填） */
   onSync: () => void; /** 同步仓库回调（必填） */
   onRefresh: () => void; /** 刷新回调（必填） */
+  onPageChange: (
+    page: number,
+    pageSize: number,
+  ) => void; /** 翻页回调（必填） */
   onOpenApp: (app: StoreAppItem) => void; /** 打开应用详情回调（必填） */
 }
 
@@ -55,6 +63,9 @@ export default function StoreMarket({
   archOnly,
   hostArch,
   upgradableOnly,
+  page,
+  pageSize,
+  total,
   onKeywordChange,
   onCategoryChange,
   onChannelChange,
@@ -64,6 +75,7 @@ export default function StoreMarket({
   onSearch,
   onSync,
   onRefresh,
+  onPageChange,
   onOpenApp,
 }: StoreMarketProps) {
   const categories = Object.keys(overview?.categories || {});
@@ -167,6 +179,18 @@ export default function StoreMarket({
           </div>
         )}
       </Spin>
+      <div className="store-pager">
+        <Pagination
+          size="small"
+          current={page}
+          pageSize={pageSize}
+          total={total}
+          showSizeChanger
+          pageSizeOptions={[10, 20, 50, 100]}
+          showTotal={(t) => `共 ${t} 个应用`}
+          onChange={onPageChange}
+        />
+      </div>
     </>
   );
 }

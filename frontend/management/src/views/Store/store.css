@@ -7,10 +7,42 @@
   margin-bottom: 12px;
 }
 
+/* 应用市场卡片网格：一行固定五个，窄屏按断点逐级降列（10 条 = 两行） */
 .store-app-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
+}
+
+@media (max-width: 1200px) {
+  .store-app-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 992px) {
+  .store-app-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .store-app-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .store-app-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 分页条：右对齐，与已安装面板保持同一视觉口径 */
+.store-pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 
 .store-app-card {

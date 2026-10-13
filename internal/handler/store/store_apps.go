@@ -46,7 +46,9 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Param arch query string false "仅返回支持该架构的应用（如 amd64 / arm64）"
 // @Param author query string false "按作者 / 团队名称精确筛选"
 // @Param upgradable query bool false "仅返回可升级的应用（已安装且商店版本更新）"
-// @Success 200 {object} response.Body{data=[]storesvc.StoreAppView} "操作成功"
+// @Param page query int false "页码（默认 1）"
+// @Param size query int false "每页条数（默认 10）"
+// @Success 200 {object} response.Body{data=response.ListData{list=[]storesvc.StoreAppView}} "操作成功"
 // @Router /store/apps [get]
 func (h *Handler) Apps(c *gin.Context) {
 	req := &storedata.AppQueryRequest{
@@ -60,13 +62,13 @@ func (h *Handler) Apps(c *gin.Context) {
 		Size:       atoi(c, "size"),
 	}
 	req.Normalize()
-	rows, err := h.svc.Apps(req)
+	page, err := h.svc.Apps(req)
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询商店应用失败")
 		return
 	}
-	response.List(c, &response.ListParams{List: rows, Total: int64(len(rows)), Page: req.Page, Size: req.Size})
+	response.List(c, &response.ListParams{List: page.Rows, Total: int64(page.Total), Page: req.Page, Size: req.Size})
 }
 
 // AppDetail 应用详情。

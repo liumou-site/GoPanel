@@ -25,6 +25,9 @@ func (q *RepoQueryRequest) Normalize() {
 	}
 }
 
+// DefaultAppPageSize 应用市场默认单页条数（前端一行 5 个卡片，10 = 两行）
+const DefaultAppPageSize = 10
+
 // AppQueryRequest 商店应用列表查询参数
 type AppQueryRequest struct {
 	ID       *uint   `json:"id" form:"id"`             // ID
@@ -49,7 +52,7 @@ func (q *AppQueryRequest) Normalize() {
 		q.Page = 1
 	}
 	if q.Size <= 0 {
-		q.Size = 24
+		q.Size = DefaultAppPageSize
 	}
 	if (q.Category == nil || *q.Category == ``) && q.Category2 != `` {
 		category := q.Category2
