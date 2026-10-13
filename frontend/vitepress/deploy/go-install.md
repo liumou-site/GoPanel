@@ -42,7 +42,7 @@ sudo ln -sf "$(go env GOPATH)/bin/GoPanel" /usr/bin/gopanel
 sudo gopanel -install
 ```
 
-主程序（内置 glsm v2）完成：创建 `/usr/bin/gopanel` 软链（幂等）→ 写 unit
+主程序（内置 glsm）完成：创建 `/usr/bin/gopanel` 软链（幂等）→ 写 unit
 （`/etc/systemd/system/gopanel.service`）→ daemon-reload → enable 开机自启 → 启动。
 
 - **幂等**：服务已存在时自动「更新并重启」，升级 / 重装复用同一条命令；

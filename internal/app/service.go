@@ -1,6 +1,6 @@
 // service.go 系统服务安装 / 生命周期管理（-install / -service）。
 //
-// 基于 gitee.com/liumou_site/glsm/v2 实现 systemd 服务注册：
+// 基于 cnb.cool/liuyi178/library/glsm 实现 systemd 服务注册：
 //   - 服务名 gopanel，unit 文件 /etc/systemd/system/gopanel.service；
 //   - ExecStart 固定使用全局命令软链 /usr/bin/gopanel（见 serviceExecPath），
 //     二进制无论落在安装目录（install.sh）还是 Go bin（go install），unit 都不变，
@@ -30,7 +30,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"gitee.com/liumou_site/glsm/v2"
+	"cnb.cool/liuyi178/library/glsm"
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
@@ -45,7 +45,7 @@ const commandLink = "/usr/bin/gopanel"
 
 // serviceUsageText -install / -uninstall / -service 的帮助说明（插入 usage.go 的选项区）。
 const serviceUsageText = `  -install           注册 systemd 服务（gopanel.service）并启动：写 unit +
-                     daemon-reload + enable（开机自启）+ start（基于 glsm v2）；
+                     daemon-reload + enable（开机自启）+ start（基于 glsm）；
                      需要 Linux root + systemd，其他环境明确报错
   -uninstall         卸载 systemd 服务：停止 + 禁用 + 删除 unit（不删除程序与数据）
   -service <action>  服务操作：status / start / stop / restart

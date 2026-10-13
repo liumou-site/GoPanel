@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
+	glsm "cnb.cool/liuyi178/library/glsm"
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
-	glsm "gitee.com/liumou_site/glsm/v2"
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
