@@ -255,8 +255,13 @@
 #     口径必须是「二进制线启动 ⇒ 缓存线也启动」，重建与否交给指纹判定。
 #
 #  ── 与 build-binaries.sh 的缓存口径必须一致 ──────────────────
-#  两处都以 <GO_CACHE_ROOT>/gopath/pkg/mod 作为 GOMODCACHE
-#  （GO_CACHE_ROOT 优先节点共享目录、退回工作区 .build-cache）。
+#  两处都以 <缓存根>/paths/pkg/mod 作为 GOMODCACHE。
+#  ⚠️ 缓存根**必须在工作区之外**（2026-10-14 ISSUE #165）：gvt 的后端模块
+#     dir="."，会走遍全仓且不读 .gitignore —— 落在工作区里的模块缓存会被当成
+#     源码扫描（模板文件被 goimports 报语法错，format / line_count / todo_fixme
+#     一屏判红）；检查容器那边更直接：`-v "$PWD:$PWD"` 会把容器内的 GOMODCACHE
+#     覆盖成一个只读空目录（挂载点不会自动 mkdir），go 报「建缓存目录失败」而
+#     挂载日志一个错都没有。三处口径逐字同源由 check-dev-multistage 断言。
 #  口径漂移会有个难看的症状：缓存「取出来了」但编译仍去下载 —— 白取。
 # ============================================================
 .base-image-cnb: &base-image-cnb
@@ -344,9 +349,15 @@
 #    「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载，gvt 步骤也可以复用该缓存
 #      镜像减少依赖下载耗时」。
 #    它的原理是：缓存镜像里那份「下过的依赖」不止二进制线能用 ——
-#      · 后端检查容器里的 `go build .` / `go vet` / `staticcheck` … 要下模块；
-#      · 前端检查容器里的 `npm ci`（由 gvt 的「基础步骤」执行）要下 npm 包。
-#    两者吃的正是缓存镜像里预取的那两份东西，所以取出来挂进去即可，何必再下一次。
+#      后端检查容器里的 `go build .` / `go vet` / `staticcheck` … 要下模块，
+#      吃的正是缓存镜像里预取的 Go 模块缓存。
+#    ⚠️ **前端不在此列**（2026-10-14 三轮，ISSUE #165）：前端检查镜像走
+#      vite+ 的 pnpm 链，会按自己的 virtual store 口径重建 node_modules ——
+#      既用不上 npm `_cacache`，也覆盖不了已装好的 node_modules；而那份
+#      node_modules 一旦只读挂进容器，pnpm 连 `.pnpm/<pkg>` 的 slot、vite 连
+#      `.vite-temp` 都建不出来，build 项必红（构建 cnb-709-1k4s01fdm-005：
+#      `ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system`）。
+#      所以前端线保留这个等待步只为与后端线同构，`use` 对它近似空动作。
 #
 #  ── 为什么要单独一个片段（而不是复用 .dev-await-base-image-cnb）──
 #    两者内容**必须相同**（等的是同一个 key、取的是同一份缓存），但前者挂在
