@@ -255,14 +255,14 @@
 #     口径必须是「二进制线启动 ⇒ 缓存线也启动」，重建与否交给指纹判定。
 #
 #  ── 与 build-binaries.sh 的缓存口径必须一致 ──────────────────
-#  两处都以 <缓存根>/paths/pkg/mod 作为 GOMODCACHE。
-#  ⚠️ 缓存根**必须在工作区之外**（2026-10-14 ISSUE #165）：gvt 的后端模块
-#     dir="."，会走遍全仓且不读 .gitignore —— 落在工作区里的模块缓存会被当成
-#     源码扫描（模板文件被 goimports 报语法错，format / line_count / todo_fixme
-#     一屏判红）；检查容器那边更直接：`-v "$PWD:$PWD"` 会把容器内的 GOMODCACHE
-#     覆盖成一个只读空目录（挂载点不会自动 mkdir），go 报「建缓存目录失败」而
-#     挂载日志一个错都没有。三处口径逐字同源由 check-dev-multistage 断言。
+#  三处（base-image.sh / build-binaries.sh / gvt-hook-check.sh）的缓存根
+#  统一走 scripts/cnb/cache-root.sh 的 cnb_cache_root（唯一计算处），
+#  落点 = <缓存根>/paths/pkg/mod 与 <缓存根>/npm-cache。
 #  口径漂移会有个难看的症状：缓存「取出来了」但编译仍去下载 —— 白取。
+#  ⚠️ 缓存根**恒在仓库之外**（2026-10-14，构建 cnb-709-1k4s01fdm）：
+#     落进工作区时，后端 gvt（dir="."）会把依赖当源码扫，
+#     goimports / gosec / line_count … 全报在依赖自己的文件上 ——
+#     与本次改动无关的满屏红项就是这个原因。详见 cache-root.sh 头部。
 # ============================================================
 .base-image-cnb: &base-image-cnb
   name: dev-base-image

@@ -83,7 +83,8 @@
 #        ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system
 #        ENOENT: no such file or directory, mkdir …/node_modules/.vite-temp
 #      即「为省一次下载，换来一次**必然**的构建判红」。前端随之不再消费本缓存。
-#  缓存由 **use 片段**（.dev-await-deps-cache-cnb）先从缓存镜像取到缓存根，
+#  缓存由 **use 片段**（.dev-await-deps-cache-cnb）先从缓存镜像取到缓存根
+#  （缓存根**恒在仓库之外**，见 scripts/cnb/cache-root.sh），
 #  本脚本只负责「把它挂进去」——取缓存与挂载分开，各自可单独跑、单独排障。
 #  ⚠️ 缓存**缺失时一个参数都不加**：退回「镜像自己联网装」的老路径，
 #     行为不退化（宁可慢一点，也不要一个挂不上的空目录把检查整红）。
@@ -235,6 +236,9 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 	# shellcheck disable=SC1091
 	. "$ROOT_DIR/scripts/cnb/image-env.sh"
 fi
+# 依赖缓存根（唯一计算处，与二进制线 / 缓存镜像线同源）
+# shellcheck source=scripts/cnb/cache-root.sh
+. "$ROOT_DIR/scripts/cnb/cache-root.sh"
 
 # 兜底地址与 .cnb/env.yml / scripts/cnb/image-env.sh 同源（CNB 制品库）。
 BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/backend:latest}}"
@@ -459,30 +463,50 @@ GOMEMLIMIT_LIMIT="${GOMEMLIMIT_LIMIT:-4GiB}"
 GVT_CHECK_SHM_SIZE="${GVT_CHECK_SHM_SIZE:-1g}"
 
 # ------------------------------------------------------------
+# 工作目录：日志落盘 / 镜像缓存都用它，**必须落在仓库之外**。
+#  ⚠️ 后端模块 dir="."，`gvt hook -m` 会走遍全仓且不读 .gitignore ——
+#     落在仓内会被当成源码扫描（gofmt / 行数 / TODO 必红）。
+#  ⚠️ 目录名带**本次检出**的指纹：前后端是**两条并发流水线**，但同落组织构建机
+#     —— 也就是**同一个 /tmp**。固定目录名会让两条流水线抢同一份日志路径，
+#     现场（构建 cnb-i92-1k4ftqbae-001）表现为「日志里只剩对面半行」。
+#     指纹取检出路径（平台为每条流水线各自准备检出，路径本就唯一）。
+# ------------------------------------------------------------
+GVT_CHECK_CACHE_BASE="${TMPDIR:-/tmp}/gvt-check-cache"
+if [ -n "${GVT_CHECK_CACHE_DIR:-}" ]; then
+	: # 外部显式指定优先（本地排障，与 TMPDIR 同口径可覆盖）
+else
+	if command -v sha256sum >/dev/null 2>&1; then
+		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | sha256sum | cut -c1-8)"
+	else
+		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | cksum | awk '{print $1}')"
+	fi
+	GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_BASE}/${GVT_CHECK_CACHE_KEY}"
+fi
+case "$GVT_CHECK_CACHE_DIR/" in
+"$ROOT_DIR"/*) die "工作目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
+esac
+mkdir -p "$GVT_CHECK_CACHE_DIR"
+
+# ------------------------------------------------------------
 # 依赖缓存挂载（见头部「依赖缓存镜像复用」）
 #
 #  逐行输出 `-v <宿主机路径>:<容器路径>:ro` 位参，调用处用 $(...) 展开：
 #    · 目录不存在（缓存没取到）→ 一个参数都不输出，退回镜像自装；
-#    · 一律 :ro：检查容器以 root 跑，可写挂载会把 root 属主文件写进节点共享
-#      缓存目录（下次构建清不掉）；
-#    · gvt 前端镜像默认用户是 `vp`（非 root），只读挂载世界可读即可。
+#    · 挂进容器的一律 :ro：检查容器以 root 跑，可写挂载会把 root 属主文件写进
+#      节点共享缓存目录（下次构建清不掉）；gvt 前端镜像默认用户是 `vp`
+#      （非 root），只读挂载世界可读即可；
+#    · 例外：node_modules **不在这里挂**（它随工作区整目录进容器，且工具链要写它）
+#      —— 见 deps_cache_mount_args 里那段注释（2026-10-14 前端判红的根因）。
 # ------------------------------------------------------------
 GVT_DEPS_CACHE_MODE="${GVT_CHECK_DEPS_CACHE:-1}"
+#  缓存根由 scripts/cnb/cache-root.sh 的 cnb_cache_root 统一算（唯一计算处）：
+#  二进制线 / 缓存镜像线 / 本检查线三处同源，且**恒在仓库之外**。
+#  ⚠️ 2026-10-14（构建 cnb-709-1k4s01fdm）的教训写在那个脚本头部：
+#     缓存一旦落进工作区，后端模块 dir="." 的 gvt 会把它当源码扫，
+#     goimports / gosec / line_count … 全报在**依赖自己**的文件上。
+#  这里只做一层薄包装，保留原函数名（调用点不变）。
 cache_root_for_gvt() {
-	if [ -n "${GO_CACHE_ROOT:-}" ]; then
-		printf '%s\n' "$GO_CACHE_ROOT"
-		return 0
-	fi
-	# ⚠️ **必须在工作区之外**（与 build-binaries.sh / base-image.sh 逐字同源）：
-	#    检查容器的挂载是 `-v "$PWD:$PWD"`，工作区里的缓存会把容器内那份
-	#    GOMODCACHE 覆盖成一个**只读空目录**（挂载点不会自动 `mkdir`）——
-	#    症状是「go 报"创建缓存目录失败"，而挂载日志一个错都没有」（ISSUE #165）。
-	#    放在工作区之外，挂载点即节点的共享目录，宿主机与容器看到的是同一份。
-	if [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
-		printf '%s\n' "/data/orange-ci/cache/gopanel-build-cache"
-	else
-		printf '%s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/gopanel-build-cache"
-	fi
+	cnb_cache_root "$ROOT_DIR"
 }
 
 # 依赖缓存目录（ISSUE #160）：与 scripts/cnb/build-binaries.sh 的
@@ -679,31 +703,6 @@ if [ -n "${TENCENT_REGISTRY:-}" ]; then
          半截状态只会在拉取时变成 401，读起来像网络问题，故在此直接报错。"
 	fi
 fi
-
-# ------------------------------------------------------------
-# 工作目录：日志落盘 / 镜像缓存都用它，**必须落在仓库之外**。
-#  ⚠️ 后端模块 dir="."，`gvt hook -m` 会走遍全仓且不读 .gitignore ——
-#     落在仓内会被当成源码扫描（gofmt / 行数 / TODO 必红）。
-#  ⚠️ 目录名带**本次检出**的指纹：前后端是**两条并发流水线**，但同落组织构建机
-#     —— 也就是**同一个 /tmp**。固定目录名会让两条流水线抢同一份日志路径，
-#     现场（构建 cnb-i92-1k4ftqbae-001）表现为「日志里只剩对面半行」。
-#     指纹取检出路径（平台为每条流水线各自准备检出，路径本就唯一）。
-# ------------------------------------------------------------
-GVT_CHECK_CACHE_BASE="${TMPDIR:-/tmp}/gvt-check-cache"
-if [ -n "${GVT_CHECK_CACHE_DIR:-}" ]; then
-	: # 外部显式指定优先（本地排障，与 TMPDIR 同口径可覆盖）
-else
-	if command -v sha256sum >/dev/null 2>&1; then
-		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | sha256sum | cut -c1-8)"
-	else
-		GVT_CHECK_CACHE_KEY="$(printf '%s' "$ROOT_DIR" | cksum | awk '{print $1}')"
-	fi
-	GVT_CHECK_CACHE_DIR="${GVT_CHECK_CACHE_BASE}/${GVT_CHECK_CACHE_KEY}"
-fi
-case "$GVT_CHECK_CACHE_DIR/" in
-"$ROOT_DIR"/*) die "工作目录必须位于仓库之外：$GVT_CHECK_CACHE_DIR（仓库根 $ROOT_DIR）" ;;
-esac
-mkdir -p "$GVT_CHECK_CACHE_DIR"
 
 # ------------------------------------------------------------
 # 实时回放 + 心跳：把「静默期很长」的命令输出边跑边打进 CI 日志

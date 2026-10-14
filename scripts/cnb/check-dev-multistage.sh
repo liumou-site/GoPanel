@@ -1864,25 +1864,42 @@ else
 	bad "gvt-hook-check.sh 没有缓存挂载 —— gvt 线取出来的缓存没有任何消费者（ISSUE #160 二轮）"
 fi
 # ⑤ 取出口径三处同源（漂移会出现「取出来了、用它的那方读的是另一个目录」）
+#    ⚠️ 2026-10-14 起口径不再内联，而是**统一走 cnb_cache_root**（唯一计算处），
+#       本项改为断言三处都调它 —— 内联副本正是「缓存落进工作区被 gvt 扫」的根因。
 for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
 	if grep -q 'paths/pkg/mod' "$f"; then
 		ok "$f 的模块缓存口径为 <缓存根>/paths/pkg/mod（与缓存镜像取出口径同源）"
 	else
 		bad "$f 的模块缓存口径与取出口径不同源 —— 缓存取到了却读不到（口径必须逐字一致）"
 	fi
+	if grep -q 'cnb_cache_root' "$f"; then
+		ok "$f 的缓存根走 cnb_cache_root（唯一计算处）"
+	else
+		bad "$f 仍在内联算缓存根 —— 口径会漂移，且可能落进工作区被 gvt 当源码扫（2026-10-14 现场）"
+	fi
 done
-# ⑥ 缓存根一律在工作区之外（ISSUE #165）：落回工作区有两个当场见效的后果 ——
-#    gvt 后端模块 dir="." 的全仓扫描把它当源码（模板文件被 goimports 报语法错，
-#    format / line_count / todo_fixme 一屏判红）；检查容器的 `-v "$PWD:$PWD"`
-#    会把容器内那份 GOMODCACHE 覆盖成一个只读空目录（go 报建缓存目录失败，
-#    而挂载日志一个错都没有）。
+# ⑥ 缓存根**一律在仓库之外**（ISSUE #165 / 2026-10-14 根因）：落回工作区有两个
+#    当场见效的后果 —— gvt 后端模块 dir="." 的全仓扫描把它当源码（模板文件被
+#    goimports 报语法错，format / line_count / todo_fixme 一屏判红）；检查容器的
+#    `-v "$PWD:$PWD"` 会把容器内那份 GOMODCACHE 覆盖成一个只读空目录
+#    （go 报建缓存目录失败，而挂载日志一个错都没有）。
 for f in scripts/cnb/build-binaries.sh scripts/cnb/base-image.sh scripts/cnb/gvt-hook-check.sh; do
-	if grep -v '^[[:space:]]*#' "$f" | grep -qE 'GO_CACHE_ROOT=(\$ROOT_DIR|\$\{?ROOT_DIR)'; then
+	if grep -v '^[[:space:]]*#' "$f" |
+		grep -qE '(GO_CACHE_ROOT|cache_root[^|]*)=\$?\{?ROOT_DIR|\$ROOT_DIR/\.build-cache'; then
 		bad "$f 把缓存根兜底到工作区（\$ROOT_DIR/...）—— gvt 全仓扫描会把它当源码、容器挂载会把它盖成只读空目录（ISSUE #165）"
 	else
 		ok "$f 的缓存根不回退到工作区（gvt 扫描看不见它）"
 	fi
 done
+# ⑥b 唯一计算处必须在位且自带仓外断言（2026-10-14 起三处都调 cnb_cache_root，
+#     内联副本正是「缓存落进工作区被 gvt 扫」的根因）
+if [ -f scripts/cnb/cache-root.sh ] &&
+	grep -qF 'cnb_cache_root' scripts/cnb/cache-root.sh &&
+	grep -qF '在仓库之外' scripts/cnb/cache-root.sh; then
+	ok "scripts/cnb/cache-root.sh 提供唯一缓存根计算，并断言结果在仓库之外"
+else
+	bad "缺少 scripts/cnb/cache-root.sh 的仓外缓存根断言 —— 缓存可能再次落进工作区"
+fi
 
 # ---- D. 反引号文案门禁（ISSUE #155，纯 awk 实现，不依赖 node）----
 backtick_hits() {

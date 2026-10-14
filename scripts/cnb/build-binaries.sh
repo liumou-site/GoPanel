@@ -89,8 +89,8 @@
 #    BINARY_PACK=0        只出裸二进制、不做压缩打包（仅排障用，缺省打包）
 #    BINARY_KEEP_RAW=1    打包后保留裸二进制（缺省删除，只留 .tar.gz）
 #    GO_CACHE_ROOT        缓存根目录（缺省自动选：优先节点共享目录，
-#                         退回工作区 .build-cache。见「缓存落点」段，
-#                         工作区带构建号、跨构建不持久，ISSUE #156）
+#                         仓外兜底。唯一计算处见 scripts/cnb/cache-root.sh，
+#                         ISSUE #156；工作区带构建号、跨构建本就不持久）
 #    GO_BUILD_JOBS        Go 编译并发（GOMAXPROCS，缺省 8；0/空=不限制，
 #                         即回到「按节点核数拉满」的旧行为，ISSUE #156）
 #    GOGC_LIMIT           go 的 GOGC 上限（缺省 50；越大峰值内存越高）
@@ -121,6 +121,9 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 	# shellcheck disable=SC1091
 	. "$ROOT_DIR/scripts/cnb/image-env.sh"
 fi
+# 依赖缓存根（唯一计算处，与缓存镜像线 / 规范检查线同源）
+# shellcheck source=scripts/cnb/cache-root.sh
+. "$ROOT_DIR/scripts/cnb/cache-root.sh"
 
 NODE_IMAGE="${NODE_IMAGE:-node:22-alpine}"
 GOLANG_IMAGE="${GOLANG_IMAGE:-golang:1.26-alpine}"
@@ -238,27 +241,15 @@ CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 #    · 工作区里的缓存会被 **gvt 的全仓扫描**（后端模块 dir="."，且不读 .gitignore）
 #      当成源码，见下面那段。
 #  可用 GO_CACHE_ROOT 显式覆盖。
+#  ⚠️ 兜底**不退回工作区**（2026-10-14，构建 cnb-709-1k4s01fdm）：缓存落进
+#     工作区会被后端 gvt（dir="."）当源码扫，详见 scripts/cnb/cache-root.sh 头部。
+#     cnb_cache_root 保证给出仓外路径（连 /tmp 都写不进时它也照给，
+#     只是后续 mkdir 会失败 —— 那样 go 用默认的 $HOME/go，不持久但不出错项）。
 if [ -z "${GO_CACHE_ROOT:-}" ]; then
-	# ⚠️ **必须在工作区之外**：gvt 后端模块 dir="."，`gvt hook -m backend` 会走遍
-	#    全仓且不读 .gitignore —— 工作区里多出几百兆模块缓存会被当成源码扫描
-	#    （gofmt / 行数 / TODO 当场判红，现场见 ISSUE #165 的构建 cnb-709-1k4s01fdm：
-	#    .build-cache/paths/pkg/mod/... 里的模板文件被 goimports 逐个报语法错）。
-	#    放在工作区之外对 gvt 是**结构上不可见**，不靠任何忽略清单。
-	# ⚠️ 不要拿 CNB_RUNNER_SHARED 或 TMPDIR 当落点：dev 线的构建容器里前者指向
-	#    <workspace>/../shared（仍在构建目录内），后者指向 /tmp —— 既不稳定
-	#    （跨构建可能被清），也没法在流水线里预先创建。
-	if mkdir -p /data/orange-ci/cache/gopanel-build-cache 2>/dev/null &&
-		[ -w /data/orange-ci/cache/gopanel-build-cache ]; then
-		GO_CACHE_ROOT="/data/orange-ci/cache/gopanel-build-cache"
-	else
-		# 本地 / 非自托管机器：退到用户缓存目录（仍与工作区无关）
-		GO_CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/gopanel-build-cache"
-		mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || true
-	fi
+	GO_CACHE_ROOT="$(cnb_cache_root "$ROOT_DIR")" || GO_CACHE_ROOT=""
+	[ -n "$GO_CACHE_ROOT" ] || GO_CACHE_ROOT="${TMPDIR:-/tmp}/gopanel-build-cache"
 fi
-mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || die "缓存根不可写：$GO_CACHE_ROOT
-      · 缓存**不得**落回工作区（gvt 全仓扫描会把它当源码，见上面的说明）；
-      · 用 GO_CACHE_ROOT 指定一个工作区之外的可写目录。"
+mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || true
 GO_TMP_DIR="${GO_TMP_DIR:-$GO_CACHE_ROOT/gotmp}"
 GO_CACHE_DIR="${GO_CACHE_DIR:-$GO_CACHE_ROOT/gocache}"
 # ⚠️ 目录名是 `paths` 而不是 `gopath`（2026-10-13）：缓存根会被挂进工具链容器，
@@ -275,7 +266,7 @@ GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/paths}"
 #     于是**本地跑的缓存与节点跑的缓存永远是两份**，
 #     「本地先下好、节点复用」这件事从来没发生过。
 #   · 现在两个模式统一取同一个值：默认落在 <缓存根>/paths/pkg/mod（缓存根优先
-#     节点共享目录，退回工作区 .build-cache），
+#     节点共享目录，仓外兜底 —— 唯一计算处见 scripts/cnb/cache-root.sh），
 #     自托管节点上跨构建持久（与 GOCACHE 同源思路），
 #     本地与节点只要工作区路径一致就能互相复用。
 #  ⚠️ 容器里必须**显式 -e GOMODCACHE**：容器 POSIX 下 \$HOME 是 /tmp，

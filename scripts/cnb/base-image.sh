@@ -75,6 +75,9 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 	# shellcheck disable=SC1091
 	. "$ROOT_DIR/scripts/cnb/image-env.sh"
 fi
+# 依赖缓存根（唯一计算处，与二进制线 / 规范检查线同源）
+# shellcheck source=scripts/cnb/cache-root.sh
+. "$ROOT_DIR/scripts/cnb/cache-root.sh"
 
 log() { printf '\033[32m[cnb-base-image]\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m[cnb-base-image]\033[0m %s\n' "$*" >&2; }
@@ -92,37 +95,26 @@ esac
 DOCKERFILE="docker/base/Dockerfile.deps"
 [ -f "$DOCKERFILE" ] || die "缺少 $DOCKERFILE（缓存镜像的构建定义）"
 
-# 状态文件也放缓存根（工作区之外）：跨 stage 只在本 job 内用，但放工作区等于
-# 往 gvt 的全仓扫描里再塞一个文件（见头部「缓存根必须落在工作区之外」）。
-STATE_DIR="${BASE_IMAGE_CACHE_DIR:-$(cache_root_dir)}"
-STATE_FILE="${BASE_IMAGE_STATE_FILE:-$STATE_DIR/base-image.state}"
-
 # ------------------------------------------------------------
 # 缓存根目录（唯一计算处：use / 消费方必须同源）
 #
 #  ⚠️ 工作区路径带构建号（/data/orange-ci/runner/<id>/<SN>-001/workspace），
-#     **每次构建都是新目录** ⇒ 落在工作区里的缓存下次构建不存在；而且会让
-#     gvt 的全仓扫描把它当源码（见下面那段的现场）。
-#  口径与 scripts/cnb/build-binaries.sh / gvt-hook-check.sh 逐字同源
-#  （门禁断言三处一致）：构件落点 = <缓存根>/paths/pkg/mod（= GOPATH/pkg/mod）
+#     **每次构建都是新目录** ⇒ 落在工作区里的缓存下次构建不存在；
+#     而且缓存落在工作区里会被 gvt 的全仓扫描（后端模块 dir="."，不读
+#     .gitignore）当成源码 —— 两条件都指向同一个结论：**缓存根恒在仓外**。
+#  口径与 scripts/cnb/build-binaries.sh / gvt-hook-check.sh 同源：
+#  唯一计算处 = scripts/cnb/cache-root.sh 的 cnb_cache_root（门禁断言三处都调它）。
+#    构件落点 = <缓存根>/paths/pkg/mod（= GOPATH/pkg/mod）与 <缓存根>/npm-cache
 # ------------------------------------------------------------
 cache_root_dir() {
-	if [ -n "${GO_CACHE_ROOT:-}" ]; then
-		printf '%s\n' "$GO_CACHE_ROOT"
-		return 0
-	fi
-	# ⚠️ **必须在工作区之外**（与 build-binaries.sh / gvt-hook-check.sh 逐字同源）：
-	#    gvt 后端模块 dir="."，`gvt hook -m backend` 走遍全仓且不读 .gitignore ——
-	#    缓存落在工作区里会被当成源码扫描（ISSUE #165：构建 cnb-709-1k4s01fdm 的
-	#    后端检查把 .build-cache/paths/pkg/mod/... 里的模板文件当 Go 源码，
-	#    goimports / format / line_count / todo_fixme 一屏判红）。
-	#    就在工作区之外，对 gvt 是**结构上不可见** —— 不靠忽略清单，没有漏项。
-	if [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
-		printf '%s\n' "/data/orange-ci/cache/gopanel-build-cache"
-	else
-		printf '%s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/gopanel-build-cache"
-	fi
+	cnb_cache_root "$ROOT_DIR"
 }
+
+# 状态文件也放缓存根（工作区之外）：跨 stage 只在本 job 内用，但放工作区等于
+# 往 gvt 的全仓扫描里再塞一个文件（见头部「缓存根必须落在工作区之外」）。
+# ⚠️ 必须在 cache_root_dir 定义**之后**求值（shell 是自上而下执行的）。
+STATE_FILE="${BASE_IMAGE_STATE_FILE:-${BASE_IMAGE_CACHE_DIR:-$(cache_root_dir)}/base-image.state}"
+STATE_DIR="$(dirname "$STATE_FILE")"
 
 # ------------------------------------------------------------
 # 1. 引擎（节点自带的 docker；缺引擎时按模式决定「明确报错」还是「降级」）

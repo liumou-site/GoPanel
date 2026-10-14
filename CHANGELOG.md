@@ -36,6 +36,48 @@
    且**不许**再挂 `node_modules` / `$HOME/.npm`；另加一条「三处缓存根都不回退到
    工作区」的断言 —— 这两个坑都属于「构建全绿、现场却红」的类型，只靠读代码看不出来。
 
+### 2026-10-14 四轮（依赖缓存落点出仓 + 前端缓存不再只读挂载，修复 gvt 检查双红）
+
+1. 现场（构建 `cnb-709-1k4s01fdm`，两条并行流水线同时判红）：
+   二进制线、官网线与缓存镜像线均正常，红项只有 `gvt-backend` 与 `gvt-frontend`。
+
+2. 后端根因：**依赖缓存落在了工作区里**。
+   `cache_root_for_gvt` 在节点共享目录取不到时兜底到 `$ROOT_DIR/.build-cache`，
+   而 `.build-cache/paths/pkg/mod` 里是几百 MB 第三方源码；后端模块 `dir="."`，
+   `gvt hook -m` 会走遍全仓且**不读 .gitignore** —— 于是 `goimports` / `gosec` /
+   `line_count` / `todo_fixme` / `format` 全红，报的全是
+   `modernc.org/sqlite`、`circl` 的 `*.templ.go`、`x/tools` 的 `testdata/*.go`
+   这些**依赖自己**的文件。
+
+3. 前端根因：**node_modules 被挂成了只读**。
+   `use` 片段已把 node_modules 取到工作区，`-v "$PWD:$PWD"` 又把它带进容器，
+   脚本额外叠了一层同路径的 `-v <fe>/node_modules:<fe>/node_modules:ro` ——
+   docker 同路径时**只读那层生效**，于是 pnpm 写 `.pnpm` 虚拟 store 槽位失败
+   （`ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system`）、
+   vite 无法 `mkdir node_modules/.vite-temp`（`ENOENT … .vite-temp`）→ 构建项红。
+
+4. 修法：
+   - 新增 `scripts/cnb/cache-root.sh`（`cnb_cache_root`）：缓存根的**唯一计算处**，
+     三条消费者（缓存镜像线 / 二进制线 / 规范检查线）统一调用；
+     兜底改为**仓外**的 `$TMPDIR/gopanel-build-cache`，并在函数内硬断言
+     「结果不在仓库内」—— 缓存根一旦落进工作区，就是上面后端那屏红项；
+   - `gvt-hook-check.sh`：`cache_root_for_gvt` 改为薄包装；
+     **删除 node_modules 的 `:ro` 挂载**（它本就随工作区进容器，
+     且前端工具链需要写它）；`GVT_CHECK_CACHE_DIR` 定义上移供缓存根复用；
+   - `build-binaries.sh` / `base-image.sh`：缓存根改走 `cnb_cache_root`，
+     两者不再退回 `$ROOT_DIR/.build-cache`。
+
+5. 门禁（`check-dev-multistage.sh` C.4b 节）新增/调整：
+   - 断言三处缓存根都走 `cnb_cache_root`，且都不再兜底到仓库内；
+   - 反向断言**不允许**再把 node_modules 挂成 `:ro`；
+   - 断言 `cache-root.sh` 存在且内含「在仓库之外」校验；
+   - 断言三处都不回退到工作区（`$ROOT_DIR/...`）。
+
+6. 改动范围：`scripts/cnb/cache-root.sh`（新增）、`scripts/cnb/gvt-hook-check.sh`、
+   `scripts/cnb/build-binaries.sh`、`scripts/cnb/base-image.sh`、
+   `scripts/cnb/check-dev-multistage.sh`、`.cnb/dev-produce.yml`（注释）。
+   二进制产物口径与发布方式不受影响。
+
 ### 2026-10-14（CI：新增依赖缓存基础镜像，push 构建不再全量下载依赖，ISSUE #160）
 
 1. 需求：push 构建每次都全量下载依赖（Go 模块三目标平台 + 前端 npm ci），
