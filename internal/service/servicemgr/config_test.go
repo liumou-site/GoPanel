@@ -114,7 +114,9 @@ func TestReadConfigFileTruncation(t *testing.T) {
 
 func TestListConfNames(t *testing.T) {
 	dir := t.TempDir()
-	files := []string{`b.conf`, `a.conf`, `ignore.txt`}
+	// nginx 的 .conf、caddy 的 .caddyfile/.caddy、以及停用后的 .disabled 都应列出；
+	// 无关扩展名与目录排除。
+	files := []string{`b.conf`, `a.conf`, `ignore.txt`, `site.caddyfile`, `legacy.caddy`, `off.conf.disabled`}
 	for _, name := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(`x`), 0o644); err != nil {
 			t.Fatal(err)
@@ -124,9 +126,9 @@ func TestListConfNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := listConfNames(dir)
-	// 仅普通 .conf 文件，目录排除，排序输出
-	if !reflect.DeepEqual(got, []string{`a.conf`, `b.conf`}) {
-		t.Fatalf(".conf 列表不符: %#v", got)
+	want := []string{`a.conf`, `b.conf`, `legacy.caddy`, `off.conf.disabled`, `site.caddyfile`}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("站点配置文件列表不符: %#v，期望 %#v", got, want)
 	}
 	// 不可读目录返回空切片
 	if got := listConfNames(filepath.Join(dir, `missing`)); got == nil || len(got) != 0 {
@@ -174,5 +176,37 @@ func TestCatalogEntryDefaults(t *testing.T) {
 	}
 	if !names[`nginx`] || !names[`caddy`] {
 		t.Fatal("清单应至少包含 nginx 与 caddy")
+	}
+}
+
+// Web 服务条目必须声明站点配置目录：容器形态的站点配置目录探测、主配置读取
+// 白名单、以及落盘目标解析都依赖 SiteDirs，缺失会让 caddy 容器目标无法定位
+// 配置目录（表现为「容器未挂载站点配置目录」）。
+func TestCatalogWebServerSiteDirs(t *testing.T) {
+	for _, name := range []string{`nginx`, `openresty`, `caddy`} {
+		entry := findEntry(name)
+		if entry == nil {
+			t.Fatalf("清单缺少 Web 服务 %s", name)
+		}
+		if len(entry.SiteDirs) == 0 {
+			t.Errorf("Web 服务 %s 应声明站点配置目录", name)
+		}
+		for _, dir := range entry.SiteDirs {
+			if !strings.HasPrefix(dir, `/`) {
+				t.Errorf("%s 站点目录应为绝对路径: %q", name, dir)
+			}
+		}
+	}
+	// caddy 的站点片段与主 Caddyfile 同目录，必须覆盖 /etc/caddy
+	if entry := findEntry(`caddy`); entry != nil {
+		found := false
+		for _, dir := range entry.SiteDirs {
+			if dir == `/etc/caddy` {
+				found = true
+			}
+		}
+		if !found {
+			t.Error("caddy 站点目录应包含 /etc/caddy")
+		}
 	}
 }
