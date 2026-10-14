@@ -26,9 +26,11 @@
       # 国内镜像加速（.cnb/env.yml 的 .env-cn.release）
       env: !reference [.env-cn, release]
       # 平台级容器构建环境：lint-check 需要 go，前端门禁由 stage 内安装 pnpm 提供；
-      # build-binaries 用 docker 借 node / golang 工具链（services: [docker] 提供 dind）
+      # build-binaries 用 docker 借 node / go 工具链（services: [docker] 提供 dind）。
+      # Go 工具链走组织内部制品库（已叠加国内 apt / Go 模块源加速），
+      # 不直接用 Docker Hub 的 golang:1.26。
       docker:
-        image: golang:1.26
+        image: docker.cnb.cool/liumou_site/docker/go:1.26
       services:
         - docker
       stages:
