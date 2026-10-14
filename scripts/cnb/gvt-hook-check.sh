@@ -68,6 +68,23 @@
 #     否则 ResolveModuleTOMLPath 返回 error，gvt 只打一行「检查失败」并 exit 1，
 #     看不出是模块没找到（历史实测教训，勿回退）。
 #
+#  ── 依赖缓存镜像复用（2026-10-14，ISSUE #160 二轮）────────────
+#  用户诉求：「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载，gvt 步骤也可以
+#            复用该缓存镜像减少依赖下载耗时」。
+#  缓存镜像（docker/base/Dockerfile.deps，由 scripts/cnb/base-image.sh 构建）
+#  里那份「下过的依赖」挂进来即可复用，检查容器里的装依赖因此不再走网络：
+#    · Go：`/cache/gomodcache` → 挂到容器内**同路径**，并设 GOMODCACHE；
+#    · 前端：npm 的 `_cacache`（`<缓存根>/npm-cache` → `$HOME/.npm`，只读）+
+#      已经装好的 `node_modules`（`<缓存根>` 之外的 <前端目录>/node_modules，
+#      只读）。node_modules 只读**不是隐患**：gvt 判「要不要装」看的是
+#      依赖清单与已装结果是否一致，一致就直接用它、不会去写它。
+#  缓存由 **use 片段**（.dev-await-deps-cache-cnb）先从缓存镜像取到工作区，
+#  本脚本只负责「把它挂进去」——取缓存与挂载分开，各自可单独跑、单独排障。
+#  ⚠️ 缓存**缺失时一个参数都不加**：退回「镜像自己联网装」的老路径，
+#     行为不退化（宁可慢一点，也不要一个挂不上的空目录把检查整红）。
+#  ⚠️ 只读挂载：检查容器以 root 跑，可写挂载会把 root 属主的文件写进节点共享
+#     缓存目录（下次构建清不掉）。
+#
 #  ── 可覆盖的环境变量 ────────────────────────────────────────
 #    GVT_CHECK_MODULES       指定要检查的模块（**取第一个**，逗号/空格分隔均可）
 #    GVT_CHECK_IMAGE_BACKEND / GVT_CHECK_IMAGE_FRONTEND
@@ -82,6 +99,9 @@
 #    GOGC_LIMIT              go 的 GOGC 上限（缺省 50；越大峰值内存越高）
 #    GOMEMLIMIT_LIMIT        go 的 GOMEMLIMIT（缺省 4GiB）
 #    GVT_CHECK_SHM_SIZE      检查容器 /dev/shm 大小（缺省 1g；容器默认 64M）
+#    GVT_CHECK_DEPS_CACHE    设为 0 关闭依赖缓存挂载（排障：确认「慢」与缓存无关时用）
+#    GO_CACHE_ROOT           缓存根（口径同 build-binaries.sh / base-image.sh，
+#                            缺省自动选优先节点共享目录；决定模块缓存与 npm 缓存位置）
 #
 #  ── 关掉的检查项（当前为**空**：一项都不关，2026-10-09 ISSUE #100 起）──
 #  曾被关过的只有 govulncheck（ISSUE #205）：它报的是 Go 标准库漏洞
@@ -430,6 +450,64 @@ GOMEMLIMIT_LIMIT="${GOMEMLIMIT_LIMIT:-4GiB}"
 # 检查容器的 /dev/shm 默认只有 64M，编译期临时映射争用会放大 SIGBUS 风险
 GVT_CHECK_SHM_SIZE="${GVT_CHECK_SHM_SIZE:-1g}"
 
+# ------------------------------------------------------------
+# 依赖缓存挂载（见头部「依赖缓存镜像复用」）
+#
+#  逐行输出 `-v <宿主机路径>:<容器路径>:ro` 位参，调用处用 $(...) 展开：
+#    · 目录不存在（缓存没取到）→ 一个参数都不输出，退回镜像自装；
+#    · 一律 :ro：检查容器以 root 跑，可写挂载会把 root 属主文件写进节点共享
+#      缓存目录（下次构建清不掉）；
+#    · gvt 前端镜像默认用户是 `vp`（非 root），只读挂载世界可读即可。
+# ------------------------------------------------------------
+GVT_DEPS_CACHE_MODE="${GVT_CHECK_DEPS_CACHE:-1}"
+cache_root_for_gvt() {
+	if [ -n "${GO_CACHE_ROOT:-}" ]; then
+		printf '%s\n' "$GO_CACHE_ROOT"
+		return 0
+	fi
+	if [ -n "${CNB_RUNNER_SHARED:-}" ] && [ -d "$CNB_RUNNER_SHARED" ] && [ -w "$CNB_RUNNER_SHARED" ]; then
+		printf '%s\n' "$CNB_RUNNER_SHARED/gopanel-build-cache"
+	elif [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
+		printf '%s\n' "/data/orange-ci/cache/gopanel-build-cache"
+	else
+		printf '%s\n' "$ROOT_DIR/.build-cache"
+	fi
+}
+
+# 依赖缓存目录（ISSUE #160）：与 scripts/cnb/build-binaries.sh 的
+# GOMODCACHE_DIR / npm 缓存逐字同源 —— 缓存是**同一份东西的两个消费者**，
+# 口径漂移会出现「取出来了、检查容器里却挂的是另一个目录」。
+# ⚠️ 必须在 cache_root_for_gvt 定义之后求值。
+GOMODCACHE_DIR="${GOMODCACHE_DIR:-$(cache_root_for_gvt)/paths/pkg/mod}"
+NPM_CACHE_DIR="${NPM_CACHE_DIR:-$(cache_root_for_gvt)/npm-cache}"
+GVT_FRONTEND_DIR="${GVT_FRONTEND_DIR:-frontend/management}"
+
+deps_cache_mount_args() {
+	_dc_module="$1"
+	[ "$GVT_DEPS_CACHE_MODE" = "1" ] || return 0
+	_dc_root="$(cache_root_for_gvt)"
+
+	# ① Go 模块缓存：容器内**同路径**（GOMODCACHE 走下面 go_limits_env_args 注入）
+	_dc_mod="$GOMODCACHE_DIR"
+	[ -n "$_dc_mod" ] || _dc_mod="$_dc_root/paths/pkg/mod"
+	if [ -d "$_dc_mod" ]; then
+		printf '%s\n' "-v" "$_dc_mod:$_dc_mod:ro"
+	fi
+
+	# ② 前端依赖：只对前端模块有意义（后端镜像里没有 node，挂了也没人用）
+	case "$_dc_module" in
+	frontend/*)
+		_dc_npm="${NPM_CACHE_DIR:-$_dc_root/npm-cache}"
+		# _cacache 挂到容器内用户的 $HOME/.npm（npm 默认缓存位置）
+		[ -d "$_dc_npm" ] && printf '%s\n' "-v" "$_dc_npm:/home/vp/.npm:ro"
+		# 已经装好的 node_modules：挂**前端目录**（它就在工作区里、上面已整目录挂载）
+		_dc_fe="$ROOT_DIR/${GVT_FRONTEND_DIR:-frontend/management}"
+		[ -d "$_dc_fe/node_modules" ] && printf '%s\n' "-v" "$_dc_fe/node_modules:$_dc_fe/node_modules:ro"
+		;;
+	backend) ;;
+	esac
+}
+
 # go_limits_env_args <模块>
 #   · backend → 收敛 GOMAXPROCS / GOGC / GOMEMLIMIT；
 #   · frontend/* → 不注入（与 Go 编译无关）。
@@ -437,9 +515,22 @@ GVT_CHECK_SHM_SIZE="${GVT_CHECK_SHM_SIZE:-1g}"
 #  `-e` 与值各自成词，避免拼成一个被 shell 重新切分的字符串。
 go_limits_env_args() {
 	_gl_module="$1"
-	[ -n "$GO_BUILD_JOBS" ] && [ "$GO_BUILD_JOBS" != "0" ] || return 0
 	case "$_gl_module" in
 	backend)
+		# 依赖缓存（ISSUE #160）：容器内 GOMODCACHE 与挂载点、build-binaries.sh
+		# 三处必须同值 —— 只挂不设 = 镜像仍往自己的 $HOME/go 下下载，等于白挂。
+		_dc_mod="$GOMODCACHE_DIR"
+		[ -n "$_dc_mod" ] || _dc_mod="$(cache_root_for_gvt)/paths/pkg/mod"
+		#  ⚠️ 「不限制」= 一个变量都不下发（GO_BUILD_JOBS=0/空 是排障用的旧行为
+		#     开关，门禁会断言此时 go_limits_env_args 输出为空）——
+		#     依赖缓存那几个变量也必须跟着一起不下发，否则「关掉」只关了一半。
+		[ -n "$GO_BUILD_JOBS" ] && [ "$GO_BUILD_JOBS" != "0" ] || return 0
+		if [ "$GVT_DEPS_CACHE_MODE" = "1" ] && [ -d "$_dc_mod" ]; then
+			printf '%s\n' \
+				"-e" "GOMODCACHE=$_dc_mod" \
+				"-e" "GOPATH=$(dirname "$(dirname "$_dc_mod")")" \
+				"-e" "GOFLAGS="
+		fi
 		printf '%s\n' \
 			"-e" "GOMAXPROCS=$GO_BUILD_JOBS" \
 			"-e" "GOGC=$GOGC_LIMIT" \
@@ -452,7 +543,7 @@ go_limits_env_args() {
 # dry-run 只打印「将要做什么」，不真跑（本地排障；此时可以没有容器引擎）
 if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --init -t --pull=always --shm-size=$GVT_CHECK_SHM_SIZE -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ') $(go_limits_env_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
+	log "[dry-run] run --rm --init -t --pull=always --shm-size=$GVT_CHECK_SHM_SIZE -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ') $(go_limits_env_args "$MODULE" | tr '\n' ' ') $(deps_cache_mount_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
 fi
@@ -817,6 +908,7 @@ run_module() {
 			-e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
 			$(entry_env_args "$_id") \
 			$(go_limits_env_args "$_id") \
+			$(deps_cache_mount_args "$_id") \
 			"$_img" \
 			hook -m "$_id"
 	) >"$_log" 2>&1 &

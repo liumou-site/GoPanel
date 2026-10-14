@@ -231,6 +231,17 @@
 #  ② 构建线（dev-binary）在第一个 stage 用 `cnb:await` 等这次 resolve，
 #     然后 `base-image.sh use` 把镜像里的 GOMODCACHE / node_modules 取到
 #     工作区 —— 后面的「后端依赖安装」「前端依赖安装」因此不再走网络。
+#  ③ **gvt 规范检查线（gvt-backend / gvt-frontend）也是消费者**（二轮新增）：
+#     两条流水线在检查 stage 前挂 `.gvt-await-deps-cache-cnb`（同样的 await + use），
+#     缓存取进缓存根后，由 gvt-hook-check.sh 只读挂进检查镜像
+#     （Go 模块缓存 / npm `_cacache` / 已装好的 node_modules）。
+#     一句话：**同一份「下过的依赖」，三条流水线共用**。
+#
+#  ── 镜像里只有依赖清单，没有源码（用户二轮原话的落点）───────
+#  「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载」：
+#  Dockerfile.deps 两段都只 COPY 依赖清单（go.mod + go.sum、
+#  package.json + package-lock.json），**业务源码不参与构建** ——
+#  于是改代码不会让这两层失效，改依赖才重建（指纹决定），镜像层数也少。
 #
 #  ── 为什么用镜像而不是节点目录缓存 ──────────────────────────
 #  节点目录缓存只在**单节点内**有效，而 dev 线按 runner.tags 分散到多台节点；
@@ -306,10 +317,49 @@
 #  ⚠️ 只有 await 成功后才 use：反过来的话，缓存还没构建完就去取，只会取到空气。
 #  ⚠️ 本 stage 不需要 ifModify：它所在的 dev-binary 流水线已按 .paths-binary 过滤，
 #     而缓存线用的是**同一份**路径集（同生共死），故 await 一定有配对。
+#
+#  ── 同一份「等 + 取」还有另外两个消费者（2026-10-14 二轮）────────
+#    · gvt-backend / gvt-frontend 每台构建机各挂一次（.gvt-await-deps-cache-cnb）；
+#    · 两个片段都是 `jobs`（= 平台级 await，**不占节点**）——
+#      这是把「等缓存就绪」放到 gvt 这两条流水线的**开头**而不只是
+#      dev-binary 里的关键：等待期间不 clone、不准备环境，等到再干活。
 .dev-await-base-image-cnb: &dev-await-base-image-cnb
   name: 等待依赖缓存镜像
   # jobs 为**数组 ⇒ 串行**：先 await（等缓存线 resolve），再 use（取缓存）。
   # ⚠️ 顺序不能反：缓存还没就绪就去取，只会取到空气。
+  jobs:
+    - name: 等待缓存镜像构建或跳过
+      type: cnb:await
+      options:
+        key: gopanel-deps-cache
+    - name: 复用依赖缓存镜像
+      script: |
+        set -e
+        . scripts/cnb/mirror-env.sh
+        bash scripts/cnb/stage-time.sh "复用依赖缓存镜像" bash scripts/cnb/base-image.sh use
+
+# 等待 + 复用依赖缓存（ISSUE #160 二轮）：给 **gvt 规范检查线**用的同一份两步。
+#
+#  ── 为什么 gvt 线也要这一步（用户二轮原话）────────────────────
+#    「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载，gvt 步骤也可以复用该缓存
+#      镜像减少依赖下载耗时」。
+#    它的原理是：缓存镜像里那份「下过的依赖」不止二进制线能用 ——
+#      · 后端检查容器里的 `go build .` / `go vet` / `staticcheck` … 要下模块；
+#      · 前端检查容器里的 `npm ci`（由 gvt 的「基础步骤」执行）要下 npm 包。
+#    两者吃的正是缓存镜像里预取的那两份东西，所以取出来挂进去即可，何必再下一次。
+#
+#  ── 为什么要单独一个片段（而不是复用 .dev-await-base-image-cnb）──
+#    两者内容**必须相同**（等的是同一个 key、取的是同一份缓存），但前者挂在
+#    dev-binary 里、后者要挂到两条 gvt 流水线上 —— 平台只认 `jobs`（数组 ⇒ 串行），
+#    gvt 那两条流水线是**任务**而不是 stage，没法直接塞一个 stage 进去。
+#    于是这里给出「同一套两步、任务形态」的版本；两处 key / 取缓存命令由门禁断言
+#    同源（检查脚本对三条 `cnb:await` 一视同仁）。
+#  ⚠️ `jobs` 里的 await 是**平台级等待**：不 clone、不准备节点环境，
+#     这也是把它排在 gvt 检查 stage 之前（甚至 before prepare-diag）的理由。
+#  ⚠️ use 失败不判红（脚本内已降级并明确警告）：拿不到缓存就让检查镜像自己下，
+#     慢一点，但结论不变 —— 缓存是加速手段，不是正确性前提。
+.gvt-await-deps-cache-cnb: &gvt-await-deps-cache-cnb
+  name: 等待依赖缓存
   jobs:
     - name: 等待缓存镜像构建或跳过
       type: cnb:await
@@ -569,6 +619,11 @@
       - 96C512G
   env: !reference [.env-cn, dev]
   stages:
+    # 依赖缓存就绪再开工（ISSUE #160 二轮）：等缓存线 resolve 后把缓存取进
+    # 缓存根，检查 stage 由 gvt-hook-check.sh 把这份缓存**只读挂进检查镜像**。
+    # ⚠️ 必须排在检查 stage 之前：检查镜像里的 `go build .` / `npm ci` 一起跑，
+    #    缓存没就绪就开跑，等于又走一遍网络（等待形同虚设）。
+    - !reference [.gvt-await-deps-cache-cnb]
     # 构建环境自检（纯诊断、恒 exit 0）—— 与 ①② 同款，排障时一眼可见节点事实
     - name: prepare-diag
       script: |
@@ -611,6 +666,9 @@
       - 96C512G
   env: !reference [.env-cn, dev]
   stages:
+    # 依赖缓存就绪再开工（ISSUE #160 二轮，理由见 .gvt-await-deps-cache-cnb 注释）——
+    # 前端检查容器里的 npm ci 直接吃缓存里的 _cacache 与已装好的 node_modules。
+    - !reference [.gvt-await-deps-cache-cnb]
     - name: prepare-diag
       script: |
         set -e

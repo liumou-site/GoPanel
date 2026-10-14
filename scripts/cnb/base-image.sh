@@ -19,6 +19,16 @@
 #    · 指纹未命中 → 构建并推送，供后续构建（乃至其他节点）复用。
 #  指纹只跟依赖清单走：改业务代码不会触发重建，改依赖才会。
 #
+#  ── 缓存放哪儿、谁用得上（2026-10-14，ISSUE #160 二轮）────────
+#  同一份镜像里有三份「下过的东西」，消费方不同、挂载方式不同：
+#    <GO_CACHE_ROOT>/paths/pkg/mod   Go 模块缓存（GOMODCACHE），二进制线与检查线共用；
+#    <GO_CACHE_ROOT>/npm-cache        npm 全局下载缓存（_cacache），检查线挂进镜像；
+#    <FRONTEND_DIR>/node_modules      装好的前端依赖，二进制线自己用（不进检查镜像，
+#                                     镜像里那条链由 gvt 按 packageManager 决定）。
+#  ⚠️ 三处都必须落在**工作区之外**：gvt 的后端模块 dir="."，会走遍全仓；
+#     仓库内多出几百兆 node_modules / 模块缓存会被当成源码扫描（gofmt / 行数 /
+#     TODO 必红），且它不读 .gitignore。
+#
 #  ── 三种模式 ────────────────────────────────────────────────
 #    prepare   判定指纹命中/未命中，写 `<工作区>/.build-cache/base-image.state`
 #              （导出 BASE_IMAGE_REF / BASE_IMAGE_HIT），**永不失败**：
@@ -78,6 +88,29 @@ DOCKERFILE="docker/base/Dockerfile.deps"
 
 STATE_DIR="${BASE_IMAGE_CACHE_DIR:-$ROOT_DIR/.build-cache}"
 STATE_FILE="${BASE_IMAGE_STATE_FILE:-$STATE_DIR/base-image.state}"
+
+# ------------------------------------------------------------
+# 缓存根目录（唯一计算处：use / 消费方必须同源）
+#
+#  ⚠️ 工作区路径带构建号（/data/orange-ci/runner/<id>/<SN>-001/workspace），
+#     **每次构建都是新目录** ⇒ 落在工作区里的缓存下次构建不存在。
+#     故优先用节点上的共享目录，取不到才退回工作区（行为与旧版一致，不会更差）。
+#  口径与 scripts/cnb/build-binaries.sh 逐字同源（门禁断言两处一致）：
+#    构件落点 = <缓存根>/paths/pkg/mod（= GOPATH/pkg/mod）与 <缓存根>/npm-cache
+# ------------------------------------------------------------
+cache_root_dir() {
+	if [ -n "${GO_CACHE_ROOT:-}" ]; then
+		printf '%s\n' "$GO_CACHE_ROOT"
+		return 0
+	fi
+	if [ -n "${CNB_RUNNER_SHARED:-}" ] && [ -d "$CNB_RUNNER_SHARED" ] && [ -w "$CNB_RUNNER_SHARED" ]; then
+		printf '%s\n' "$CNB_RUNNER_SHARED/gopanel-build-cache"
+	elif [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
+		printf '%s\n' "/data/orange-ci/cache/gopanel-build-cache"
+	else
+		printf '%s\n' "$ROOT_DIR/.build-cache"
+	fi
+}
 
 # ------------------------------------------------------------
 # 1. 引擎（节点自带的 docker；缺引擎时按模式决定「明确报错」还是「降级」）
@@ -263,38 +296,66 @@ do_use() {
 		"$ENGINE" pull "$IMAGE_REF" || die "拉取缓存镜像失败：$IMAGE_REF"
 	}
 
-	# Go 模块缓存落点：与 build-binaries.sh 的 GOMODCACHE 同口径
-	# （build-binaries.sh 默认 <GO_CACHE_ROOT>/gopath/pkg/mod，GO_CACHE_ROOT
-	#   优先节点共享目录、退回工作区 .build-cache —— 这里必须算出同一个路径，
-	#   否则「取出缓存」与「编译读缓存」是两处，等于白取）
-	_cache_root="${GO_CACHE_ROOT:-}"
-	if [ -z "$_cache_root" ]; then
-		if [ -n "${CNB_RUNNER_SHARED:-}" ] && [ -d "$CNB_RUNNER_SHARED" ] && [ -w "$CNB_RUNNER_SHARED" ]; then
-			_cache_root="$CNB_RUNNER_SHARED/gopanel-build-cache"
-		elif [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
-			_cache_root="/data/orange-ci/cache/gopanel-build-cache"
-		else
-			_cache_root="$ROOT_DIR/.build-cache"
-		fi
-	fi
+	# 缓存落点：与 build-binaries.sh 逐字同源
+	# （默认 <GO_CACHE_ROOT>/paths/pkg/mod，GO_CACHE_ROOT 优先节点共享目录、
+	#   退回工作区 .build-cache —— 这里必须算出同一个路径，否则「取出缓存」与
+	#   「编译读缓存」是两处，等于白取；两处同源由门禁 check-dev-multistage 断言）
+	_cache_root="$(cache_root_dir)"
 	GO_CACHE_ROOT="$_cache_root"
-	GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/gopath}"
-	# GOMODCACHE 与 build-binaries.sh 逐字同源：<GO_CACHE_ROOT>/gopath/pkg/mod
+	GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/paths}"
+	# GOMODCACHE 与 build-binaries.sh 逐字同源：<GO_CACHE_ROOT>/paths/pkg/mod
 	_modcache_dir="${GOMODCACHE_DIR:-$GO_PATH_DIR/pkg/mod}"
 	GOMODCACHE="$_modcache_dir"
 	export GOMODCACHE
+	_npm_cache_dir="${NPM_CACHE_DIR:-$GO_CACHE_ROOT/npm-cache}"
 	_frontend_dir="${FRONTEND_DIR:-frontend/management}"
-	mkdir -p "$_modcache_dir" "$_frontend_dir" 2>/dev/null || true
+	mkdir -p "$_modcache_dir" "$_npm_cache_dir" "$_frontend_dir" 2>/dev/null || true
 
 	# 用 docker create + docker cp 取出缓存（不启动容器，零运行期行为）
 	_cid="$("$ENGINE" create "$IMAGE_REF" /bin/true)" || die "创建临时容器失败：$IMAGE_REF"
 	# shellcheck disable=SC2064
 	trap "'$ENGINE' rm -f '$_cid' >/dev/null 2>&1 || true" EXIT
 
-	log "取出 Go 模块缓存 → $_modcache_dir"
-	"$ENGINE" cp "$_cid:/cache/gopath/pkg/mod/." "$_modcache_dir/" >/dev/null 2>&1 || \
-		warn "Go 模块缓存取出失败（后续会自行下载）"
-	chmod -R u+w "$_modcache_dir" 2>/dev/null || true
+	# 先比对内容哈希再决定要不要拷：
+	#   · 目标目录正是「上一次从镜像里取出来的那份缓存」，而且引擎把它当成
+	#     构建上下文挂进了容器（.build-cache 在工作区内）—— 无论目标多旧，
+	#     覆盖它都是无害的：就是「整体替换成镜像里那份」；
+	#   · 已存在**同名内容**时跳过，省掉一次几百兆的复制（日常 push 的常见路径）。
+	#  ⚠️ 只要目录存在就跳过是错的：那会把上一次的旧缓存当成命中，
+	#     而镜像里明明是新的（依赖变过）—— go 于是老老实实重新下载。
+	_img_hash="$("$ENGINE" run --rm --entrypoint cat "$IMAGE_REF" /cache/hash 2>/dev/null | tr -d '[:space:]' || true)"
+	_have_hash=""
+	[ -s "$_modcache_dir/.cache-hash" ] && _have_hash="$(tr -d '[:space:]' <"$_modcache_dir/.cache-hash")"
+	if [ -n "$_img_hash" ] && [ "$_img_hash" = "$_have_hash" ]; then
+		log "Go 模块缓存已是镜像里那份（内容哈希一致），跳过拷贝"
+	else
+		log "取出 Go 模块缓存 → $_modcache_dir（整体替换为镜像里那份）"
+		rm -rf "$_modcache_dir"
+		mkdir -p "$_modcache_dir"
+		if "$ENGINE" cp "$_cid:/cache/gomodcache/." "$_modcache_dir/" >/dev/null 2>&1; then
+			chmod -R u+w "$_modcache_dir" 2>/dev/null || true
+			[ -n "$_img_hash" ] && printf '%s' "$_img_hash" >"$_modcache_dir/.cache-hash" 2>/dev/null || true
+		else
+			warn "Go 模块缓存取出失败（后续会自行下载）"
+		fi
+	fi
+
+	# npm 全局下载缓存（_cacache）：只给检查镜像用（二进制线的 node_modules 自己拎）
+	# 同样先比哈希 —— 它比模块缓存小得多，但仍不值得每次白拷。
+	_npm_hash="$("$ENGINE" run --rm --entrypoint cat "$IMAGE_REF" /cache/npmcache-hash 2>/dev/null | tr -d '[:space:]' || true)"
+	_have_npm_hash=""
+	[ -s "$_npm_cache_dir/.cache-hash" ] && _have_npm_hash="$(tr -d '[:space:]' <"$_npm_cache_dir/.cache-hash")"
+	if [ -n "$_npm_hash" ] && [ "$_npm_hash" = "$_have_npm_hash" ]; then
+		log "npm 下载缓存已是最新，跳过拷贝"
+	else
+		log "取出 npm 下载缓存 → $_npm_cache_dir"
+		if "$ENGINE" cp "$_cid:/cache/npmcache/." "$_npm_cache_dir/" >/dev/null 2>&1; then
+			chmod -R u+w "$_npm_cache_dir" 2>/dev/null || true
+			[ -n "$_npm_hash" ] && printf '%s' "$_npm_hash" >"$_npm_cache_dir/.cache-hash" 2>/dev/null || true
+		else
+			warn "npm 下载缓存取出失败（检查镜像会自行联网安装）"
+		fi
+	fi
 
 	log "取出前端依赖 → $_frontend_dir/node_modules"
 	if [ -d "$_frontend_dir/node_modules" ]; then

@@ -89,14 +89,27 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 	{ lines[NR] = $0 }
 
 	END {
-		# ── ① 从 dev.yml 收集「引用 gvt 片段」的项 ────────────────
-		#  判据：一行形如 `- !reference [.gvt-hook-xxx-cnb]`（缩进 + 短横线）。
-		#  这类项 = 一条独立流水线（文档《配置文件》正文：「一个事件下可包含
-		#  多条 pipeline……多条 pipeline 会并发执行」）。
+		# ── ① 从 dev.yml 收集「gvt 流水线」的项 ───────────────────
+		#  两种形态都算**一条独立流水线**（文档《配置文件》正文：「一个事件下可
+		#  包含多条 pipeline……多条 pipeline 会并发执行」）：
+		#    a) `- !reference [.gvt-hook-xxx-cnb]` —— 整块挂片段（缩进 + 短横线）；
+		#    b) `- name: gvt-backend` —— **展开写法**：字段逐一照抄，只是多一个
+		#       stages 前置项（例如「等依赖缓存就绪」的 await stage，ISSUE #160 二轮）。
+		#  ⚠️ 两种都要认：只认 ①a 时，任何展开写法都会判成 `NO_SPLIT refs=0` ——
+		#     报的是「没拆开」，实际是「判定脚本没跟上写法」。那种红比不判还坏，
+		#     它会逼下一轮的人把 await 拆掉来迁就门禁。
 		ntop = 0
+		depth = 0
 		while ((getline line < dev) > 0) {
 			ntop++
 			devlines[ntop] = line
+			# 维护「当前缩进深度」：顶层项（`- xxx`，行首-紧跟短横线）深度为 0；
+			# 缩进块里的行把深度抬起来，回到行首即归零。
+			if (line ~ /^[[:space:]]*-[[:space:]]+[^[:space:]]/) {
+				ind = match(line, /[^ ]/) - 1
+				if (ind <= 4) depth = 0
+				else depth = 1
+			}
 			if (line ~ "^[[:space:]]*-[[:space:]]*!reference[[:space:]]*\\[\\.(gvt-hook|pr-gvt)-[a-z-]+-cnb\\][[:space:]]*$") {
 				v = line
 				sub(/.*\[\./, "", v)  # 去掉前缀（含 `- !reference [.`）
@@ -105,6 +118,15 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 				nref++
 				refname[nref] = v
 				refline[nref] = ntop
+			} else if (depth == 0 && line ~ "^[[:space:]]*-[[:space:]]+name:[[:space:]]*(gvt-)?(backend|frontend)[[:space:]]*$" ||
+				depth == 0 && line ~ "^[[:space:]]*-[[:space:]]+name:[[:space:]]*pr-(gvt-)?(backend|frontend)[[:space:]]*$") {
+				v = line
+				sub(/^[[:space:]]*-[[:space:]]*name:[[:space:]]*/, "", v)
+				gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+				nref++
+				refname[nref] = v
+				refline[nref] = ntop
+				inline[nref] = 1
 			}
 		}
 		close(dev)
@@ -119,30 +141,38 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 		}
 
 		# ── ② 按片段名扫 dev-produce.yml，判 ifModify / script / 模块 ──
+		#  引用写法：片段定义在 produce 文件里（lines[]）；
+		#  展开写法：字段就在 dev.yml 自己身上（devlines[]，范围 = 声明行到下一个顶层项）。
 		complete = 1
 		for (i = 1; i <= nref; i++) {
 			key = refname[i]
 			start = 0
-			for (r = 1; r <= NR; r++) {
-				if (lines[r] ~ "^\\." key ":[[:space:]]*&") { start = r; break }
-				if (lines[r] ~ "^\\." key ":[[:space:]]*$") { start = r; break }
+			if (i in inline) {
+				start = refline[i]
+			} else {
+				for (r = 1; r <= NR; r++) {
+					if (lines[r] ~ "^\\." key ":[[:space:]]*&") { start = r; break }
+					if (lines[r] ~ "^\\." key ":[[:space:]]*$") { start = r; break }
+				}
 			}
 			if (!start) { complete = 0; continue }
-			# 片段块 = 从 key 行到下一个顶层 key（行首非空白且非注释）为止。
+			# 片段块 = 从声明行到下一个顶层 key / 下一个顶层数组项为止。
 			# ⚠️ 不能只收「到第一个 script: 为止」：runner / env 与 stages 是
 			#    同级字段，若把收集范围截在 stages 之前，就永远看不到 runner ——
 			#    那正是 ISSUE #63 要判的东西。
 			for (r = start + 1; r <= NR; r++) {
-				# 顶层 key 行 = 下一个片段 / 下一个顶层字段 → 本片段结束
-				if (lines[r] ~ /^[^[:space:]#]/) break
+				if (i in inline) l = devlines[r]; else l = lines[r]
+				# 展开写法：下一个顶层数组项（顶层项缩进 4 空格）即本流水线结束
+				if (i in inline && l ~ /^    -[[:space:]]+/) break
+				if (l ~ /^[^[:space:]#]/) break
 				# 缩进 2 空格的字段行（name / ifModify / runner / env / stages …）
 				# 是本片段自身的字段；更深缩进属于它们的子项。
-				if (lines[r] ~ /^  runner:[[:space:]]*$/) has_runner[i] = 1
-				if (lines[r] ~ /^  env:/) has_env[i] = 1
-				if (lines[r] ~ /^[[:space:]]*ifModify:/) has_if[i] = 1
-				if (lines[r] ~ /^[[:space:]]*script:/) has_script[i] = 1
-				if (lines[r] ~ /GVT_CHECK_MODULES=backend/) mod_backend = 1
-				if (lines[r] ~ /GVT_CHECK_MODULES=frontend\/management/) mod_frontend = 1
+				if (l ~ /^[[:space:]]*runner:[[:space:]]*$/) has_runner[i] = 1
+				if (l ~ /^[[:space:]]*env:/) has_env[i] = 1
+				if (l ~ /^[[:space:]]*ifModify:/) has_if[i] = 1
+				if (l ~ /^[[:space:]]*script:/) has_script[i] = 1
+				if (l ~ /GVT_CHECK_MODULES=backend/) mod_backend = 1
+				if (l ~ /GVT_CHECK_MODULES=frontend\/management/) mod_frontend = 1
 			}
 			if (!has_if[i]) no_if[i] = 1
 			if (!has_script[i]) no_script[i] = 1
@@ -189,18 +219,40 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 			exit 0
 		}
 
-		# ── ③ 反向红线：两条引用之间不得夹着别的字段行 ────────────
+		# ── ③ 反向红线：两条 gvt 项之间不得夹着**同一条流水线的字段行** ────
 		#  夹了字段行 = 这两项其实挂在**同一条 pipeline** 的字段下（多为误粘），
 		#  那就不是「两条独立流水线」，一方判红仍会连带另一方。
-		#  只允许：空行、注释行、数组项自带的行（`-` 开头）。
+		#  只允许：空行、注释行、数组项自带的行（`-` 开头）、以及**顶层数组项**
+		#  自己的字段行（缩进 4 空格，如 `    name:` / `    ifModify:` —— 那是
+		#  「展开写法」的流水线，它的字段本来就写在数组项下面）。
 		#  ⚠️ 行号来自 dev.yml，必须用 devlines[] 索引
 		#     （拿 lines[] 索引是另一个文件的行号，会误判 —— 已踩过）。
+		#  ⚠️ 反例形状（真错）：`    - !reference [.gvt-hook-backend-cnb]` 与
+		#     `      ifModify: ...` 同级缩进不对时，两项会挂进同一个 stages 下 ——
+		#     那种情况下字段行缩进 >= 6，下面的判据照样抓得住。
+		#  ⚠️ 两条都是「展开写法」时**不做**这项反向检查：它们的字段行本来就写在
+		#     数组项下面（runner / env / stages），按缩进逐行判必然误报。
+		#     展开写法的「是不是两条独立流水线」由 ①（顶层项计数）保证 ——
+		#     缩进不对时它们根本不会被 ① 数成两个顶层项。
+		if (!((1 in inline) && (2 in inline)))
 		for (r = refline[1] + 1; r < refline[2]; r++) {
 			l = devlines[r]
 			if (l ~ /^[[:space:]]*$/) continue
 			if (l ~ /^[[:space:]]*#/) continue
-			if (l ~ /^[[:space:]]*-/) continue
-			printf "STILL_SAME_JOB dev.yml:%d 两条 gvt 引用之间夹了字段行：%s\n", r, l
+			if (l ~ /^-/) continue
+			if (l ~ /^    -/) continue
+			#  展开写法（`    - name: gvt-*`）的字段行缩进 6：`runner:` 之下的
+			#  `namespace:` / `tags:` 也是 6 —— 它们属于**本该在那个位置**的流水线，
+			#  不是「两条引用之间夹了字段」。真正的误粘是 `- !reference` 形态下
+			#  出现 6 缩进字段（那种写法片段自带 stages，字段本该是 2/0 缩进）。
+			if (l ~ /^      [a-zA-Z_-]+:/) {
+				_inline_between = 0
+				for (j = 1; j <= 2; j++) if (j in inline) _inline_between = 1
+				if (_inline_between) continue
+				printf "STILL_SAME_JOB dev.yml:%d 两条 gvt 项之间夹了字段行：%s\n", r, l
+				exit 0
+			}
+			printf "STILL_SAME_JOB dev.yml:%d 两条 gvt 项之间夹了字段行：%s\n", r, l
 			exit 0
 		}
 

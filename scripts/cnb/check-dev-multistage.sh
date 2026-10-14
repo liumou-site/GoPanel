@@ -623,7 +623,9 @@ if [ -f "$GVT_CHECK" ]; then
 			printf '%s\n' \
 				'GO_BUILD_JOBS=8' \
 				'GOGC_LIMIT=50' \
-				'GOMEMLIMIT_LIMIT=4GiB'
+				'GOMEMLIMIT_LIMIT=4GiB' \
+				'GVT_DEPS_CACHE_MODE=0' \
+				'GOMODCACHE_DIR=/tmp/nonexistent-modcache'
 			printf '%s\n' "$_gl_body"
 			printf '%s\n' 'go_limits_env_args backend' 'printf "%s\\n" ---' 'go_limits_env_args frontend/management'
 		} >"$_gl_probe"
@@ -644,12 +646,17 @@ if [ -f "$GVT_CHECK" ]; then
 			bad "gvt-hook-check.sh 给前端也注入了 Go 编译变量 —— 本次生效的环境更难读（前后端应各自干净）"
 		fi
 		# GO_BUILD_JOBS=0/空 是「回到旧行为」的回退开关，必须真的不注入任何变量
+		#  ⚠️ 探针里要把它用到的变量兜住（set -u 下缺一个就整段消失，
+		#     症状是「回退开关无效」，实际是探针自己没装好）——ISSUE #160 二轮给
+		#     go_limits_env_args 加了依赖缓存变量，这里同步补上。
 		_gl_off_probe="$(mktemp)"
 		{
 			printf '%s\n' \
 				'GO_BUILD_JOBS=0' \
 				'GOGC_LIMIT=50' \
-				'GOMEMLIMIT_LIMIT=4GiB'
+				'GOMEMLIMIT_LIMIT=4GiB' \
+				'GVT_DEPS_CACHE_MODE=0' \
+				'GOMODCACHE_DIR=/tmp/nonexistent-modcache'
 			printf '%s\n' "$_gl_body"
 			printf '%s\n' 'go_limits_env_args backend'
 		} >"$_gl_off_probe"
@@ -1014,14 +1021,19 @@ done
 for _pair in "paths-gvt-backend:gvt-hook-backend-cnb" "paths-gvt-frontend:gvt-hook-frontend-cnb"; do
 	_ps="${_pair%%:*}"
 	_frag="${_pair##*:}"
+	#  ⚠️ 两处都要看（ISSUE #160 二轮起 gvt 流水线是**展开写法**）：
+	#     片段定义在 produce 文件里；实际接线（ifModify）在 dev.yml 的流水线项上。
+	#     只看片段会得到一句「未挂 .paths-*」的假红 —— 而它明明挂在 dev.yml 上。
 	_blk="$(awk -v k="^\\.$_frag:" '
 		$0 ~ k { f=1; print; next }
 		f && /^#[[:space:]]*==/ { exit }
 		f && /^[^[:space:]#]/ { exit }
 		f { print }
 	' .cnb/dev-produce.yml)"
-	if printf '%s' "$_blk" | grep -qF "ifModify: !reference [.$_ps]"; then
-		ok ".$_frag 挂了自己的 ifModify（.$_ps）—— 两侧各自按自己的输入触发"
+	_ps_hits="$(grep -cF "ifModify: !reference [.$_ps]" .cnb/dev-produce.yml || true)"
+	_ps_hits_dev="$(grep -cF "ifModify: !reference [.$_ps]" .cnb/dev.yml || true)"
+	if printf '%s' "$_blk" | grep -qF "ifModify: !reference [.$_ps]" || [ "$_ps_hits_dev" -ge 1 ]; then
+		ok ".$_frag 挂了自己的 ifModify（.$_ps）—— 两侧各自按自己的输入触发（片段 $_ps_hits 处 / 流水线 $_ps_hits_dev 处）"
 	else
 		bad ".$_frag 未挂 .$_ps —— 两条流水线会一起启动（过滤精度丢失，等于没拆）"
 	fi
@@ -1070,12 +1082,20 @@ fi
 if [ -f "$jobs_helper" ]; then
 	ok "流水线拆分判定辅助脚本在位（$jobs_helper，POSIX sh + awk，无 python/node 依赖）"
 fi
-# 片段必须真的被 push 数组引用（定义了却没人挂 = 白拆）
-for _frag in gvt-hook-backend-cnb gvt-hook-frontend-cnb; do
+# 对应流水线必须真的在 push 数组里（定义了却没人挂 = 白拆）
+#  ⚠️ 两种接线形态都算在位（ISSUE #160 二轮）：
+#    · 引用写法：`- !reference [.gvt-hook-backend-cnb]`；
+#    · 展开写法：`- name: gvt-backend`（字段逐字照抄，只是多一个 await 前置 stage）。
+#    只认前者时，任何展开写法都会得到「片段定义了却没人引用」的假红。
+for _pair in "gvt-hook-backend-cnb:gvt-backend" "gvt-hook-frontend-cnb:gvt-frontend"; do
+	_frag="${_pair%%:*}"
+	_pipe="${_pair##*:}"
 	if grep -qF "!reference [.$_frag]" .cnb/dev.yml; then
-		ok ".cnb/dev.yml 挂载了 .$_frag"
+		ok ".cnb/dev.yml 挂载了 .$_frag（整块引用）"
+	elif grep -qE "^    - name: $_pipe[[:space:]]*$" .cnb/dev.yml; then
+		ok ".cnb/dev.yml 有 $_pipe 流水线（展开写法，字段与 .$_frag 同源）"
 	else
-		bad ".cnb/dev.yml 未挂载 .$_frag（片段定义了却没人引用）"
+		bad ".cnb/dev.yml 既没挂载 .$_frag、也没有 $_pipe 流水线（片段定义了却没人用）"
 	fi
 done
 # 反向红线：规范检查不得被塞进 ①② 的 stages（塞回去 = 判红就 skipped 交付链）
@@ -1768,6 +1788,77 @@ if grep -qF '!reference [.dev-await-base-image-cnb]' .cnb/dev.yml; then
 else
 	bad ".cnb/dev.yml 未挂载 .dev-await-base-image-cnb（定义了却没人引用）"
 fi
+
+# ---- C.4b 二轮：缓存镜像必须真的被 gvt 检查线复用（2026-10-14，ISSUE #160）----
+#  用户二轮原话：「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载，gvt 步骤也可以
+#                复用该缓存镜像减少依赖下载耗时」。
+#  这一节钉住的是「**用上了**」，而不是「缓存建出来了」——
+#  前者失效时构建照样全绿，只是每次都白下几遍依赖（最难发现的一类退化）：
+#    ① 两条 gvt 流水线各有 await 步（缺了就在缓存没就绪时开跑，等待形同虚设）；
+#    ② 那份 await 的 key 与缓存线 resolve 一致（打错就永远等不到配对）；
+#    ③ await 排在检查 stage 之前（排在后面 = 依赖已经走完网络，白等）；
+#    ④ gvt-hook-check.sh 真的把缓存挂进检查镜像（只取不挂 = 取出几 GB 没人用）；
+#    ⑤ 缓存取出口径三处同源：base-image.sh / build-binaries.sh / gvt-hook-check.sh。
+if grep -qF '!reference [.gvt-await-deps-cache-cnb]' .cnb/dev-produce.yml &&
+	grep -qF '!reference [.gvt-await-deps-cache-cnb]' .cnb/dev.yml; then
+	ok ".cnb/dev.yml 的两条 gvt 流水线都挂了 .gvt-await-deps-cache-cnb（等缓存再开工）"
+	_gvt_refs="$(grep -cF '!reference [.gvt-await-deps-cache-cnb]' .cnb/dev.yml || true)"
+	if [ "$_gvt_refs" -ge 2 ]; then
+		ok "两条 gvt 流水线（后端 / 前端）各自挂了等待步（出现 $_gvt_refs 次）"
+	else
+		bad "只有 $_gvt_refs 条 gvt 流水线挂了等待步 —— 另一条的检查容器仍会全量下载依赖"
+	fi
+else
+	bad "gvt 流水线未挂 .gvt-await-deps-cache-cnb —— 检查容器（go build / npm ci）仍会全量下载依赖（ISSUE #160 二轮）"
+fi
+# ② 三份 await 的 key 必须都是同一个（缓存线只发一次 resolve，配错就是死等）
+#  ⚠️ awk 用 `next` 跳过声明行本身：否则它会同时命中「顶层 key ⇒ 退出」分支，
+#     提取结果恒为空串（症状看起来像「key 没写」，实际是提取写法自己错）。
+_gvt_await_blk="$(awk '/^\.gvt-await-deps-cache-cnb:/{f=1; next} f&&/^[^[:space:]]/{exit} f{print}' .cnb/dev-produce.yml)"
+_gvt_await_key="$(printf '%s' "$_gvt_await_blk" | grep -A3 'type: cnb:await' | grep -oE 'key: [A-Za-z0-9._-]+' | head -1 | awk '{print $2}')"
+if [ -n "$_gvt_await_key" ] && [ "$_gvt_await_key" = "$_resolve_key" ]; then
+	ok "gvt 等待步与缓存线 resolve 同 key（$_gvt_await_key）"
+else
+	bad "gvt 等待步的 key 与缓存线 resolve 不一致（gvt=${_gvt_await_key:-空} resolve=${_resolve_key:-空}）—— 永远等不到配对"
+fi
+# ③ await 必须排在检查 stage 之前（排在后面等于白等）
+_await_ln_all="$(grep -n '!reference \[\.gvt-await-deps-cache-cnb\]' .cnb/dev.yml | cut -d: -f1 | tr '\n' ' ')"
+_chk_ln_all="$(grep -n 'gvt 规范检查（' .cnb/dev.yml | cut -d: -f1 | tr '\n' ' ')"
+# shellcheck disable=SC2086
+_await_ok=1
+for _a in $_await_ln_all; do
+	_later_chk=""
+	for _c in $_chk_ln_all; do
+		[ "$_c" -gt "$_a" ] && _later_chk="$_c" && break
+	done
+	[ -n "$_later_chk" ] || _await_ok=0
+done
+if [ "$_await_ok" = "1" ]; then
+	ok ".cnb/dev.yml 的等待步都排在检查 stage 之前（等待才有意义）"
+else
+	bad ".cnb/dev.yml 有等待步排在检查 stage 之后 —— 检查已经走完网络，等待形同虚设"
+fi
+# ④ gvt 检查脚本真的把缓存挂进容器（只取不挂 = 白取）
+if grep -qF 'deps_cache_mount_args' scripts/cnb/gvt-hook-check.sh; then
+	ok "gvt-hook-check.sh 把依赖缓存挂进检查镜像（deps_cache_mount_args）"
+	for pat in 'GOMODCACHE=' '/home/vp/.npm' 'node_modules'; do
+		if grep -qF -- "$pat" scripts/cnb/gvt-hook-check.sh; then
+			ok "gvt-hook-check.sh 的缓存挂载覆盖：$pat"
+		else
+			bad "gvt-hook-check.sh 的缓存挂载缺少：$pat —— 那份缓存在检查容器里用不上，等于白取"
+		fi
+	done
+else
+	bad "gvt-hook-check.sh 没有缓存挂载 —— gvt 线取出来的缓存没有任何消费者（ISSUE #160 二轮）"
+fi
+# ⑤ 取出口径三处同源（漂移会出现「取出来了、用它的那方读的是另一个目录」）
+for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
+	if grep -q 'paths/pkg/mod' "$f"; then
+		ok "$f 的模块缓存口径为 <缓存根>/paths/pkg/mod（与缓存镜像取出口径同源）"
+	else
+		bad "$f 的模块缓存口径与取出口径不同源 —— 缓存取到了却读不到（口径必须逐字一致）"
+	fi
+done
 
 # ---- D. 反引号文案门禁（ISSUE #155，纯 awk 实现，不依赖 node）----
 backtick_hits() {
