@@ -431,7 +431,15 @@ if [ -f "$GVT_CHECK" ]; then
 	#     `pull <镜像>` 必须出现在日志里，否则「拉取看得见」这个改动不成立。
 	#     探针要一并喂 gvt_with_timeout 与日志路径（新版签名 pull_image <镜像> <日志>）。
 	if _pull_body="$(sed -n '/^pull_image()/,/^}/p' "$GVT_CHECK")" && [ -n "$_pull_body" ]; then
+		# ⚠️ 2026-10-14（ISSUE #174）：拉取的「等待上界 + 重试」已收敛到
+		#    scripts/cnb/toolchain-image.sh 的 cnb_pull_image（gvt 线 / 二进制线 /
+		#    官网线共用一份，见该文件头部）。探针因此要一并喂**那个**实现，
+		#    否则拉取一被抽走就查不到 `pull <镜像>` 到底有没有到引擎 ——
+		#    断言对象是「行为」，不是「哪一行调用了 gvt_with_timeout」。
 		_timeout_body="$(sed -n '/^gvt_with_timeout()/,/^}/p' "$GVT_CHECK")"
+		_ti_helper="scripts/cnb/toolchain-image.sh"
+		_ti_body=""
+		[ -f "$_ti_helper" ] && _ti_body="$(sed -n '/^cnb_pull_image()/,/^}$/p' "$_ti_helper")"
 		_pull_probe="$(mktemp)"
 		_pull_log="$(mktemp)"
 		{
@@ -439,8 +447,11 @@ if [ -f "$GVT_CHECK" ]; then
 				'GATE_ENGINE_SET="/usr/bin/echo"' \
 				'log() { :; }' \
 				'GVT_PULL_TIMEOUT=600' \
-				'TIMEOUT_BIN=""'
+				'TIMEOUT_BIN=""' \
+				'CNB_IMAGE_PULL_RETRY=1' \
+				'cnb_pull_timeout_bin() { printf "%s\\n" ""; }'
 			printf '%s\n' "$_timeout_body"
+			printf '%s\n' "$_ti_body"
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "pull_image PULL_PROBE_5150 '$_pull_log'"
 		} >"$_pull_probe"
@@ -460,10 +471,29 @@ if [ -f "$GVT_CHECK" ]; then
 			bad "gvt-hook-check.sh 的拉取输出没有落进日志文件 —— 卡住时日志里仍是一段空白（PR #154 现场）"
 		fi
 		# pull 必须有等待上界（registry 卡住时不会自己返回）
-		if printf '%s' "$_pull_body" | grep -q 'gvt_with_timeout'; then
+		#   ISSUE #174：上界与重试都在 cnb_pull_image 里，判据跟着搬过去；
+		#   用「行为」判：探针里给 timeout 桩，断言 `pull` 确实被 timeout 包住。
+		if printf '%s' "$_pull_body" | grep -q 'cnb_pull_image'; then
+			if printf '%s' "$_ti_body" | grep -q 'timeout'; then
+				ok "gvt-hook-check.sh 的拉取经由 cnb_pull_image，且该实现带等待上界（registry 挂住时报「卡在哪一步」）"
+			else
+				bad "cnb_pull_image 没有等待上界 —— registry 挂住时只能等平台超时兜底"
+			fi
+		elif printf '%s' "$_pull_body" | grep -q 'gvt_with_timeout'; then
 			ok "gvt-hook-check.sh 的拉取有等待上界（超时报出「卡在哪一步」，不等平台 2h24m 兜底）"
 		else
 			bad "gvt-hook-check.sh 的拉取没有等待上界 —— registry 挂住时只能等平台超时兜底"
+		fi
+		# ISSUE #174：拉取必须**可重试**（registry 502 / connection reset 是瞬时的，
+		# 一次抖动就让门禁与被检查的代码无关地判红 —— 现场 cnb-b9j-1k4t2s2g6-004）。
+		if [ -f "$_ti_helper" ] && [ -n "$_ti_body" ]; then
+			if printf '%s' "$_ti_body" | grep -q 'while'; then
+				ok "cnb_pull_image 实现了有限重试（registry 抖动不再一次判红）"
+			else
+				bad "cnb_pull_image 没有重试 —— registry 一次 502 / 连接重置就判红（ISSUE #174 现场）"
+			fi
+		else
+			bad "缺少 $_ti_helper 或其 cnb_pull_image —— 拉取重试没有落点（ISSUE #174）"
 		fi
 		# pull 失败必须 die（不静默放行、不降级用旧镜像）
 		if printf '%s' "$_pull_body" | grep -q '|| die'; then
@@ -564,9 +594,15 @@ if [ -f "$GVT_CHECK" ]; then
 				'IMG=SEQ_IMAGE_7301' \
 				'GVT_PULL_TIMEOUT=600' \
 				'TIMEOUT_BIN=""' \
+				'CNB_IMAGE_PULL_RETRY=1' \
+				'cnb_pull_timeout_bin() { printf "%s\\n" ""; }' \
 				'entry_env_args() { :; }'
 			printf '%s\n' "$_replay_body"
 			printf '%s\n' "$_timeout_body"
+			# ISSUE #174：拉取的实现已抽到 toolchain-image.sh，探针要一并喂上，
+			# 否则执行段调 cnb_pull_image 时「command not found」→ 整段崩在半路，
+			# 连 run --pull=always 都跑不到（断言会指向错误的方向）。
+			printf '%s\n' "$_ti_body"
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "$_run_body"
 			printf '%s\n' "$_exec_body"

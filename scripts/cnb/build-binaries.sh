@@ -124,6 +124,10 @@ fi
 # 依赖缓存根（唯一计算处，与缓存镜像线 / 规范检查线同源）
 # shellcheck source=scripts/cnb/cache-root.sh
 . "$ROOT_DIR/scripts/cnb/cache-root.sh"
+# 工具链镜像的「强制拉取 + 有限重试」（ISSUE #174：docker run 隐式拉取失败 =
+# 平台侧 ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉；这里显式 pull 并重试）
+# shellcheck source=scripts/cnb/toolchain-image.sh
+. "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
 NODE_IMAGE="${NODE_IMAGE:-node:22-alpine}"
 GOLANG_IMAGE="${GOLANG_IMAGE:-golang:1.26-alpine}"
@@ -302,6 +306,24 @@ else
 	GO_BUILD_JOBS_EFFECTIVE="$(go env GOMAXPROCS 2>/dev/null || nproc 2>/dev/null || echo 4)"
 fi
 
+# 确保工具链镜像在本地：进容器之前显式 pull（带有限重试）。
+#
+#  ── 为什么必须显式拉（ISSUE #174 现场）───────────────────────
+#  `docker run <镜像>` 对「本地没有该镜像」是**隐式拉取**，拉取失败时
+#  调用方拿到的只是一个引擎级错误 —— 现场（构建 cnb-b9j-1k4t2s2g6-002）
+#  表现为「前端编译」stage 193ms 判红，错误信息是平台侧的
+#  `ERR_BAD_RESPONSE`，日志里**没有一行**说明是哪面镜像、拉取失败在第几层，
+#  读起来完全不像环境问题。显式 pull 让拉取有独立的输出与退出码，
+#  失败还能重试（registry 的 502 / 连接重置多为瞬时故障）。
+#  ⚠️ 只在「本地确实没有」时才拉：命中本地镜像时跳过，日常构建零额外开销。
+#
+#  返回 0 = 镜像可用；非 0 = 拉取重试后仍失败（调用方须明确报错，不静默降级）。
+ensure_toolchain_image() {
+	_eti_image="$1"
+	"$DOCKER_BIN" image inspect "$_eti_image" >/dev/null 2>&1 && return 0
+	cnb_pull_image "$DOCKER_BIN" "$_eti_image"
+}
+
 docker_env() {
 	docker_env_image="$1"
 	docker_env_wd="$2"
@@ -312,6 +334,13 @@ docker_env() {
 	if [ -n "$GO_BUILD_JOBS" ] && [ "$GO_BUILD_JOBS" != "0" ]; then
 		_docker_go_limits="-e GOMAXPROCS=$GO_BUILD_JOBS -e GOGC=${GOGC_LIMIT:-50} -e GOMEMLIMIT=${GOMEMLIMIT_LIMIT:-4GiB}"
 	fi
+	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）：
+	# 隐式拉取失败时调用方只看到引擎级 ERR_BAD_RESPONSE，排障时无从下手。
+	ensure_toolchain_image "$docker_env_image" ||
+		die "工具链镜像不可用（拉取重试后仍失败）：$docker_env_image
+      · 这是**拉镜像**这一步失败（registry 502 / 连接重置），不是代码问题；
+      · 明细见上方 [toolchain-image] 的输出（镜像名 / 引擎 / 每次的退出码）；
+      · 需要临时放大重试次数时设 CNB_IMAGE_PULL_RETRY（默认 3）。"
 	# shellcheck disable=SC2086
 	"$DOCKER_BIN" run --rm \
 		--shm-size=1g \
