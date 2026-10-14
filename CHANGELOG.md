@@ -43,6 +43,56 @@
    `scripts/cnb/base-image.sh`（新增）、`docker/base/Dockerfile.deps`（新增）、
    `scripts/cnb/check-dev-multistage.sh`（门禁）。不影响二进制产物口径与发布方式。
 
+### 2026-10-14 二轮（缓存镜像只存依赖清单 + gvt 规范检查也复用同一份缓存，ISSUE #160）
+
+1. 需求（用户二轮原话）：「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载，
+   gvt 步骤也可以复用该缓存镜像减少依赖下载耗时」。
+
+2. **缓存镜像只按依赖清单建**（本来就如此，本轮把口径写实）：
+   `docker/base/Dockerfile.deps` 两段都只 `COPY` 依赖清单
+   （`go.mod` + `go.sum`、`package.json` + `package-lock.json`），
+   业务源码一律不参与 —— 改代码不会让这两层失效，改依赖才会（指纹决定重建）。
+   顺带把两处**缓存落点**改得能被任意消费方直接挂：
+   - Go 模块缓存 `/cache/gomodcache`（**不再**叫 `/cache/gopath/pkg/mod`：
+     `$GOMODCACHE` 不得位于 `$GOPATH` 之内，消费方把它挂在 `$GOPATH` 下时
+     Go 会直接拒绝这条路径）；
+   - npm 全局下载缓存 `/cache/npmcache`（`npm ci --cache=/cache/npmcache`：
+     默认落在容器内 `$HOME/.npm`，构建完即丢，等于从来没缓存过 npm）。
+
+3. **gvt 规范检查复用同一份缓存**（本轮主体）：后端检查容器里的 `go build .` /
+   `go vet` / `staticcheck`、前端检查容器里的 `npm ci`，吃的正是缓存镜像里
+   预取的这两份东西 —— 现在把它们**只读挂进检查镜像**，检查不再全量下载：
+   - 后端：`<缓存根>/paths/pkg/mod` → 容器内同路径 + `-e GOMODCACHE`；
+   - 前端：`<缓存根>/npm-cache` → 容器内 `$HOME/.npm`（`_cacache` 命中离线缓存），
+     外加已装好的 `frontend/management/node_modules` → 容器内同路径
+     （gvt 判「要不要装」看的是依赖清单与已装结果是否一致，一致就直接用，不写它）；
+   - 缓存**缺失时一个参数都不加**，退回「镜像自己联网装」的老路径，行为不退化。
+
+4. 两条 gvt 流水线（gvt-backend / gvt-frontend）在检查之前先
+   **`cnb:await` + `base-image.sh use`**（新片段 `.gvt-await-deps-cache-cnb`），
+   等缓存线 resolve（或跳过）之后再开工 —— `jobs` 是平台级等待，不 clone、
+   不占节点。为此这两条流水线在 `.cnb/dev.yml` 里由「整块引用片段」改为
+   **展开写法**（`!reference` 只能整块引用、不能拼接，而要在检查 stage 前
+   多塞一个等待 stage）。
+
+5. 顺手修掉两处「缓存取出来了却用不上」的隐患：
+   - `build-binaries.sh` 的缓存目录由 `gopath` 改名 `paths`（口径与取出口径逐字一致，
+     见上面 Go 那条硬规则）；
+   - `frontend-install.sh` / `build-binaries.sh` 现在会把 `node_modules/.lock-hash`
+     写成 `package-lock.json` 的**当前**哈希 —— 依赖来自缓存镜像时若标记缺失，
+     下一步会以为没装而白跑一遍 `npm ci`（数分钟）。
+
+6. 门禁：`check-dev-multistage.sh` 新增 C.4b 节，钉住「两条 gvt 流水线都有等待步」
+   「等待步与缓存线 resolve 同 key」「等待步排在检查 stage 之前」
+   「gvt-hook-check.sh 真的把缓存挂进检查容器（GOMODCACHE / `$HOME/.npm` /
+   node_modules）」「取出口径三处同源」；`check-gvt-pipelines-split.sh`
+   增加**展开写法**的识别（否则「等缓存」会被判成「没拆开」，逼人把 await 拆掉）。
+
+7. 改动范围：`.cnb/dev.yml` / `.cnb/dev-produce.yml`（gvt 两条流水线的等待步与
+   展开写法）、`docker/base/Dockerfile.deps`、`scripts/cnb/base-image.sh`、
+   `scripts/cnb/build-binaries.sh`、`scripts/cnb/frontend-install.sh`、
+   `scripts/cnb/gvt-hook-check.sh`、两个门禁脚本。二进制产物口径与发布方式不变。
+
 ### 2026-10-13（商店安装彻底后台化 + 任务中心强制终止，ISSUE #153）
 
 1. 需求：商店应用安装此前虽已任务化，但**前端仍留着自己的等待超时**，

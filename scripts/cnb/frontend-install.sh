@@ -127,3 +127,13 @@ else
 fi
 
 log "前端依赖安装完成（$FRONTEND_DIR/node_modules）"
+
+# ⚠️ 收尾必须把 lock 哈希写实的**当前值**：npm ci 成功但 .lock-hash 落后一步时，
+#    下一步（「前端编译」走的 build-binaries.sh 兜底安装）会以为依赖没装而再
+#    npm ci 一遍 —— 白等数分钟。依赖来自缓存镜像时这一点更要紧：
+#    缓存是「按 package-lock 的哈希」做的标记，标记对不上等于没缓存。
+#    已是最新时上面的「跳过」分支已经 return，走到这里的都是真装过依赖的路径。
+_lock_mark_final="$FRONTEND_DIR/node_modules/.lock-hash"
+if [ -d "$FRONTEND_DIR/node_modules" ]; then
+	printf '%s' "$_lock_hash" >"$_lock_mark_final" 2>/dev/null || true
+fi

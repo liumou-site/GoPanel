@@ -13,9 +13,18 @@
 #  不是「随便找个 alpine 塞个 nodejs 包」编出来的东西。
 #
 #  ── 镜像里放什么、放哪儿 ────────────────────────────────────
-#    /cache/gopath/pkg/mod    Go 模块缓存（与 build-binaries.sh 的 GOMODCACHE 同口径）
+#    /cache/gomodcache        Go 模块缓存（**与 build-binaries.sh 的 GOMODCACHE 同口径**）
+#    /cache/npmcache          npm 全局下载缓存（_cacache；给 gvt 检查镜像复用）
 #    /cache/node_modules      前端依赖（消费方拷到 frontend/management/node_modules）
+#    /cache/hash              Go 模块缓存内容哈希（消费方据此决定要不要重新拷/覆盖）
 #    /cache/fingerprint       构建本镜像时的依赖指纹（消费方据此判断是否命中）
+#
+#  ⚠️ Go 缓存目录名是 `/cache/gomodcache`，**不是** `/cache/gopath/pkg/mod`：
+#     Go 把「模块缓存」与其更宽的可写根（$GOPATH/pkg）当作两件事，
+#     1.24 起还有一条硬规则 —— **$GOMODCACHE 不得位于 $GOPATH 或 $GOROOT 之内**。
+#     消费方（build-binaries.sh）把缓存根挂在 `$GO_CACHE_ROOT/paths`（即 GOPATH）
+#     下的 `pkg/mod`，两侧如果同名同形，容器里 `$GOPATH=/go` 时就会撞上这条规则；
+#     叫 gomodcache 则两边都只是「一个 Go 会直接用的目录」，不会互相牵制。
 #
 #  ── 基础镜像地址 ────────────────────────────────────────────
 #  与 .cnb/env.yml 的 .images-cn.build / scripts/cnb/image-env.sh 同源，
@@ -35,9 +44,16 @@ RUN set -eux; \
 WORKDIR /fe
 # 只有依赖清单参与本层：改业务代码不会让这一层失效
 COPY frontend/management/package.json frontend/management/package-lock.json ./
+# npm 全局下载缓存单独留一份（`_cacache`）：node_modules 是「装好的依赖」，
+# 只有本项目能用；`_cacache` 是「下过的包」，gvt 的前端检查镜像里再装一次时
+# 可以直接命中离线缓存（见 scripts/cnb/base-image.sh 的 use 模式与
+# scripts/cnb/gvt-hook-check.sh 的缓存挂载）。
+# ⚠️ `npm ci` **会**写缓存，但必须显式 `--cache` 指到这里：默认缓存落在
+#    `$HOME/.npm`，那是容器内的一次性层，构建完就没了。
 RUN set -eux; \
+    mkdir -p /cache/npmcache; \
     npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 \
-      --registry="$NPM_REGISTRY"
+      --registry="$NPM_REGISTRY" --cache=/cache/npmcache
 
 # --- 阶段 2：Go 模块 + 汇总（golang:1.26-alpine，与构建线同款） ---
 FROM golang:1.26-alpine
@@ -52,7 +68,7 @@ ENV GOTOOLCHAIN=local \
     GOTELEMETRY=off \
     GOFLAGS="" \
     GOPATH=/cache/gopath \
-    GOMODCACHE=/cache/gopath/pkg/mod \
+    GOMODCACHE=/cache/gomodcache \
     GOCACHE=/cache/gocache
 
 RUN set -eux; \
@@ -77,8 +93,12 @@ RUN set -eux; \
 # 前端依赖从上一段搬过来（跨阶段 COPY，保持 /cache 布局）
 COPY --from=frontend-deps /fe/node_modules /cache/node_modules
 
+# 缓存内容指纹：消费方（base-image.sh use）拿它判断「本地已有的模块缓存是不是
+# 这一份」，不同就整体替换 —— 只靠目录存在与否会把上一次的旧缓存当成命中。
 RUN printf '%s' "$DEPS_FINGERPRINT" > /cache/fingerprint; \
-    du -sh /cache/gopath/pkg/mod /cache/node_modules 2>/dev/null || true
+    find /cache/gomodcache -type f 2>/dev/null | LC_ALL=C sort | sha256sum | cut -d' ' -f1 > /cache/hash; \
+    find /cache/npmcache -type f 2>/dev/null | LC_ALL=C sort | sha256sum | cut -d' ' -f1 > /cache/npmcache-hash; \
+    du -sh /cache/gomodcache /cache/npmcache /cache/node_modules 2>/dev/null || true
 
 # 镜像唯一作用是「当缓存载体」：消费方用 docker create + docker cp 取出内容，
 # 不做任何运行期行为。

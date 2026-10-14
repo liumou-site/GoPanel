@@ -56,7 +56,8 @@
 #                         该 tag 是历史遗留的空开关；见变量处注释）
 #    TARGET_PLATFORMS     交叉编译目标平台（默认 "amd64 arm64 arm:7"，
 #                         依赖预取与编译**同源**，改一处即两侧同步）
-#    GOMODCACHE_DIR       两种模式统一的模块缓存目录（默认 <工作区>/.build-cache/gopath/pkg/mod）
+#    GOMODCACHE_DIR       两种模式统一的模块缓存目录（默认 <缓存根>/paths/pkg/mod，
+#                         与 scripts/cnb/base-image.sh 的取出口径同源）
 #    BINARY_MODE          强制工具链模式：host | docker（缺省自动判定）
 #
 #  ── 拆步开关（ISSUE #3：让「依赖安装 / 编译」在流水线里各自计时）────
@@ -250,7 +251,12 @@ fi
 mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || GO_CACHE_ROOT="$ROOT_DIR/.build-cache"
 GO_TMP_DIR="${GO_TMP_DIR:-$GO_CACHE_ROOT/gotmp}"
 GO_CACHE_DIR="${GO_CACHE_DIR:-$GO_CACHE_ROOT/gocache}"
-GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/gopath}"
+# ⚠️ 目录名是 `paths` 而不是 `gopath`（2026-10-13）：缓存根会被挂进工具链容器，
+#    叫 `gopath` 时容器里的 go 会把 `/src/gopath` 当成「宿主机的 GOPATH」再次解释，
+#    语义打架；叫 `paths` 则两边都只是「一个普通的缓存目录」。
+#    名字本身不重要，重要的是**与缓存镜像的取出口径逐字一致**
+#    （base-image.sh 的 use 模式；两处同源由 check-dev-multistage 断言）。
+GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/paths}"
 # 模块缓存（ISSUE #3：host 与 docker 两种模式**必须同一个位置**）。
 #   · 历史：docker_env 只透传 GOPATH，而 mirror-env.sh 在宿主机 shell 里把
 #     GOMODCACHE 设成 \$HOME/go/pkg/mod。容器模式下两边恰好都落到
@@ -258,7 +264,8 @@ GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/gopath}"
 #     但 host 模式（本地 / 节点自带 go）用的是 \$HOME/go/pkg/mod，
 #     于是**本地跑的缓存与节点跑的缓存永远是两份**，
 #     「本地先下好、节点复用」这件事从来没发生过。
-#   · 现在两个模式统一取同一个值：默认落在工作区 .build-cache/gopath/pkg/mod，
+#   · 现在两个模式统一取同一个值：默认落在 <缓存根>/paths/pkg/mod（缓存根优先
+#     节点共享目录，退回工作区 .build-cache），
 #     自托管节点上跨构建持久（与 GOCACHE 同源思路），
 #     本地与节点只要工作区路径一致就能互相复用。
 #  ⚠️ 容器里必须**显式 -e GOMODCACHE**：容器 POSIX 下 \$HOME 是 /tmp，
@@ -455,6 +462,14 @@ else
 	_install_snippet=""
 	if [ "$_need_install" = "1" ]; then
 		_install_snippet="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_lock_hash > node_modules/.lock-hash && "
+	fi
+	# 依赖来自缓存镜像时 node_modules 已经在位，只是标记缺失/落后 —— 补上即可，
+	# 不必为一个标记重跑几分钟的 npm ci（缓存镜像 use 模式下就是这个形态）。
+	if [ "$_need_install" = "1" ] && [ -d frontend/management/node_modules ] \
+		&& [ -n "$(ls -A frontend/management/node_modules 2>/dev/null)" ]; then
+		printf '%s' "$_lock_hash" > "$_lock_mark" 2>/dev/null || true
+		_need_install=0
+		log "前端依赖已在位（缓存镜像取出），补写 lock 标记后跳过 npm ci"
 	fi
 	if [ "$MODE" = "host" ]; then
 		(

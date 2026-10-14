@@ -235,6 +235,14 @@ master:
     #    · ③ 与 ④ 之间           → 同一次 push 的两条流水线，平台并发执行；
     #    · 单条流水线内的 stage    → 数组，顺序执行（自检 → 检查）。
     #
+    #  ⚠️ 本处**不再用 !reference** 挂片段：要在检查 stage 之前先塞一个
+    #     「等依赖缓存就绪」的 stage（ISSUE #160 二轮），而 !reference 只能整块
+    #     引用、不能拼接。片段 .gvt-hook-{backend,frontend}-cnb 仍保留在
+    #     .cnb/dev-produce.yml 里（.cnb/pr-produce.yml 的 PR 线还在用它），
+    #     这里把它的字段逐字展开、只多一个 stages 前置项。
+    #     ⚠️ 改口径要**两处一起改**（片段 + 本处），门禁 check-dev-multistage
+    #        会断言两条线都有 await 步、且 key 与缓存线 resolve 一致。
+    #
     #  ── 两条流水线的共同口径（runner / env / docker）───────────
     #  与 ① 二进制线完全一致：根组织 ARM64 自托管构建机、节点直连，
     #  不声明 services / docker.image（官方文档《构建节点》：自定义 Runner 的
@@ -276,6 +284,61 @@ master:
     #       各自一格状态、各自一份耗时 —— 不是一条流水线里的两个作业格；
     #    2. 前端判红时后端**照常跑完**并各自出结论（反向亦然）；
     #    3. 只改前端 → 后端流水线整条不出现（skip），反之亦然。
-    - !reference [.gvt-hook-backend-cnb]
+    # ⚠️ 这两条**不是**直接挂片段，而是显式写出来（与 ⓪ 同因）：
+    #    要在片段前面先塞一个「等依赖缓存就绪」的 **stage**（用户二轮诉求：
+    #    「gvt 步骤也可以复用该缓存镜像减少依赖下载耗时」）。
+    #    片段（.gvt-hook-*-cnb）自带 name / ifModify / runner / env / stages，
+    #    `!reference` 只能整块引用、不能拼接，所以这里把它的字段**显式展开**，
+    #    只补 stages 的前一项（其余字段逐一照抄，别改）。
+    #    门禁会断言「两条 gvt 流水线都有 await 步、且它的 key 与缓存线的 resolve 一致」，
+    #    以及「await 排在检查 stage 之前」—— 字段漏掉或顺序写反都会判红。
+    - name: gvt-backend
+      # 流水线级 ifModify：只改前端时**本流水线整条不启动**（不 clone、不占节点）
+      # ⚠️ 路径集必须与 detect_modules 同源（scripts/cnb/gvt-hook-check.sh），
+      #     改一处要同步另一处（与 .gvt-hook-backend-cnb 同源）
+      ifModify: !reference [.paths-gvt-backend]
+      runner:
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
+      env: !reference [.env-cn, dev]
+      stages:
+        # 等依赖缓存就绪（ISSUE #160 二轮）：await 配对缓存线的 resolve，再取缓存
+        - !reference [.gvt-await-deps-cache-cnb]
+        # 其余 stage 与 .gvt-hook-backend-cnb 逐字一致（自检 + 后端检查）
+        - name: prepare-diag
+          script: |
+            set -e
+            bash scripts/cnb/prepare-diag.sh
+        - name: 后端规范检查
+          script: |
+            set -e
+            # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
+            . scripts/cnb/mirror-env.sh
+            export GVT_CHECK_MODULES=backend
+            bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend）" bash scripts/cnb/gvt-hook-check.sh
 
-    - !reference [.gvt-hook-frontend-cnb]
+    - name: gvt-frontend
+      ifModify: !reference [.paths-gvt-frontend]
+      runner:
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
+      env: !reference [.env-cn, dev]
+      stages:
+        # 等依赖缓存就绪（ISSUE #160 二轮）：前端检查容器里的 npm ci 吃缓存
+        - !reference [.gvt-await-deps-cache-cnb]
+        - name: prepare-diag
+          script: |
+            set -e
+            bash scripts/cnb/prepare-diag.sh
+        - name: 前端规范检查
+          script: |
+            set -e
+            . scripts/cnb/mirror-env.sh
+            export GVT_CHECK_MODULES=frontend/management
+            bash scripts/cnb/stage-time.sh "gvt 规范检查（前端 frontend/management）" bash scripts/cnb/gvt-hook-check.sh
