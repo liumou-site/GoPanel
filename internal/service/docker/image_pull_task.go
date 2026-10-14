@@ -26,12 +26,6 @@ const maxImageRefLen = 255
 // 分隔符 —— 合法镜像名只有 [a-z0-9] 加 . _ - : / @。
 const imageRefInvalidChars = " \t\r\n\"'\\`$&|;<>()[]{}?!#%^*=+,"
 
-// startPullImageParams 手动拉取镜像任务的入参。
-type startPullImageParams struct {
-	svc   *Service // 业务服务（拉取阶段复用其客户端）
-	image string   // 归一化后的镜像引用
-}
-
 // taskStepPullImageContext 手动拉取任务步骤间的共享数据。
 type taskStepPullImageContext struct {
 	svc   *Service
