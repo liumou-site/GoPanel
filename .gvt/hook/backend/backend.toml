@@ -182,6 +182,12 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
+# ⚠️ 暂关（存量 60+ 处未清，Temporarily OFF）：
+# 来历：05a90537 提交信息写「暂关 go_nilaway 检查」，落笔却仍是 true；c2222a5d
+# 顺手补空格放回 check_order；6ce70303 `gvt update` 重建本文件时把「暂关」那段
+# 注释一起洗掉了 —— 于是 nilaway 静默全量跑，PR 线被与改动无关的存量判红。
+# 打开它的前提是先把存量清完（a85547f4 那次正确的处置从未进 master）。
+# ⚠️ 改回 true 之前请先确认「存量已清」，不要因为上面这几行看起来像笔误就顺手改。
 enabled = false
 
 [go_test]

@@ -1,5 +1,53 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-14 五轮（gvt 检查线的 go_mod_tidy 判红：只读缓存 + 并发取缓存互踩）
+
+1. 现场（构建 `cnb-056-1k4s438f8`，五条流水线里只有 `gvt-backend`（004）判红）：
+   失败项**唯一一个**是 `go_mod_tidy`，报错原文：
+   `github.com/OneOfOne/xxhash: open .../paths/pkg/mod/cache/download/github.com/!one!of!one/xxhash/@v/v1.2.2.lock: read-only file system`。
+   其余 21 项（go vet / staticcheck / go test / gosec / govulncheck …）全绿，
+   二进制线、官网线、前端检查也全绿 —— 这是一条**与本次改动无关**的红项。
+
+2. 根因一：**Go 模块缓存被只读挂进了检查容器**。
+   历史口径是 `-v <GOMODCACHE>:<GOMODCACHE>:ro`，理由是「go 只读模块缓存、
+   写的是 GOCACHE / GOTMPDIR」—— 这条判断是错的：`go mod tidy` / `go test`
+   会往模块缓存自己里写两样东西：
+   - `$GOMODCACHE/cache/download/.../@v/*.lock`（下载锁，命令级必写）；
+   - `tidy` 还会补下 `go.sum` 之外的测试依赖模块。
+   只读挂载下它们直接报 `read-only file system`、`go mod tidy` 退出码 1 判红。
+
+3. 根因二：**同节点并发流水线抢同一个缓存根**（次生、且会掩盖根因一）。
+   `dev-binary` / `gvt-backend` / `gvt-frontend` 是并发流水线，但按 runner.tags
+   会落到**同一台**自托管节点（实测三条的 `prepare-diag` 都报 `hostname：bxy2`），
+   于是 `base-image.sh use` 同时对着同一个 `<缓存根>/paths/pkg/mod`。
+   老实现是「`rm -rf` 目标 → `docker cp` 重建」：两条流水线一前一后进来就是竞态 ——
+   A 刚 `mkdir` 完，B 的 `rm -rf` 把它连根删掉，A 的 `cp` 写进一个已被删除的路径，
+   `docker cp` 静默失败，日志只有一行「Go 模块缓存取出失败（后续会自行下载）」，
+   **缓存白取**（004 那轮正是踩着这份空缓存跑的 tidy，被迫全量重下）。
+
+4. 修法：
+   - `gvt-hook-check.sh`：Go 模块缓存改为**可写挂载**（去掉 `:ro`）；
+     检查容器显式 `-u "$(id -u):$(id -g)"` 以构建用户身份运行，
+     写出的文件属主与宿主一致，节点共享目录仍可被后续构建清理；
+   - `base-image.sh use`：缓存取出加 `flock` 互斥 + **同盘临时目录 → `mv` 原子换名**，
+     读的人要么看到旧的完整目录、要么看到新的完整目录，不会看到中间态；
+   - 锁文件与临时目录落在**目标的父目录**（`<缓存根>/paths/pkg/.mod.lock` 等）：
+     原先若放在目标目录内部，换名会把锁一起挪走、后到的流水线又以同名重建，
+     互斥当场失效（本地并发实测报 `cannot create paths/pkg/mod.lock: Directory nonexistent`）。
+
+5. 门禁（`check-dev-multistage.sh` C.4b 节）新增四条，防这两类问题再次静默回归：
+   - Go 模块缓存挂载**必须可写**（反向断言拒绝 `:ro`）；
+   - 检查容器必须显式指定运行用户；
+   - `base-image.sh` 的缓存取出必须有 `flock` 互斥；
+   - 锁/临时目录必须落在目标父目录（否则原子换名不成立）。
+   另补齐 `.gvt/hook/backend/backend.toml` 里 `[go_nilaway]` 关闭的缘由注释
+   （门禁 C.2 节原有断言要求「关闭必须写明存量与 Temporarily OFF」，
+   该断言此前处于失败状态，与本轮改动无关，一并修好）。
+
+6. 改动范围：`scripts/cnb/gvt-hook-check.sh`、`scripts/cnb/base-image.sh`、
+   `scripts/cnb/check-dev-multistage.sh`、`.gvt/hook/backend/backend.toml`（注释）。
+   流水线 YAML 与产物口径均不变。
+
 ### 2026-10-14 三轮（依赖缓存放工作区之外、前端检查不再挂缓存，ISSUE #165）
 
 1. 现场（构建 cnb-709-1k4s01fdm，两条线同时判红）：
