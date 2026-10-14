@@ -57,12 +57,17 @@ export interface DockerComposeFileView {
   content: string;
 }
 
-/** 导入镜像（上传 docker save 导出的 tar/tar.gz 归档）结果 */
+/**
+ * 导入镜像（上传 docker save 导出的 tar/tar.gz 归档）结果。
+ *
+ * 归档上限 2GiB、引擎侧解包常见数分钟，接口只负责创建后台任务：
+ * 载入进度由任务日志文件（<task_id>_docker.task）实时提供。
+ */
 export interface DockerImageImportResult {
-  /** 本次载入的镜像引用（如 nginx:latest） */
-  loaded: string[];
-  /** Docker 引擎原始输出 */
-  output: string;
+  /** 后台导入任务 ID（进度 / 日志走任务中心与 /tasks/:id/logs） */
+  task_id: string;
+  /** 上传的归档文件名 */
+  file: string;
 }
 
 /** 容器终端一次性票据 */

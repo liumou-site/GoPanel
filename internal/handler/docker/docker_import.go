@@ -1,27 +1,37 @@
-// 镜像导入：接收 docker save 归档并流式载入 Docker 引擎。
+// 镜像导入：上传归档落临时文件后创建后台导入任务。
 package docker
 
 import (
 	"errors"
-	"net/http"
+	"io"
+	"os"
 
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
 )
 
 // maxImageArchiveBytes 镜像归档上传上限（2 GiB）。
 const maxImageArchiveBytes = 2 << 30
 
-// ImageImport 导入镜像归档（.tar / .tar.gz / .tgz / .tar.zst），
-// 直接流式交给 Docker 引擎（等价 docker load），服务端不留存副本。
+// ImageImport 上传镜像归档并创建后台导入任务。
 //
-// @Summary 导入镜像
-// @Description 上传镜像 tar 包并导入到 Docker
+// 为什么不再同步导：归档可达 2GiB、引擎侧解包常见数分钟，而前端请求超时
+// 只有 15 秒 —— 同步接口只会「前端报超时、引擎还在 load」，用户重复上传。
+// 现在上传流先落临时文件（不进内存），随后返回 task_id：
+// 加载进度由任务日志文件（<task_id>_docker.task）实时提供。
+//
+// @Summary 导入镜像（后台任务）
+// @Description 上传镜像 tar 包（落临时文件）后创建后台导入任务并返回 task_id，
+// @Description 引擎加载输出逐行写任务日志，前端读日志文件即可看到实时进度
 // @Tags docker
+// @Accept multipart/form-data
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Param file formData file true "镜像归档（.tar / .tar.gz / .tgz / .tar.zst）"
+// @Success 200 {object} response.Body "操作成功（返回 task_id）"
+// @Failure 409 {object} response.Body "已有导入任务进行中"
 // @Router /manager/docker/image_import [post]
 func (h *Handler) ImageImport(c *gin.Context) {
 	file, err := c.FormFile(`file`)
@@ -36,22 +46,35 @@ func (h *Handler) ImageImport(c *gin.Context) {
 	}
 	src, err := file.Open()
 	if err != nil {
-		_ = c.Error(err)
 		response.ServerError(c, "读取上传文件失败")
 		return
 	}
 	defer func() { _ = src.Close() }()
-	// 引擎侧解析镜像归档可能耗时（大镜像常见数分钟），单独放宽超时。
-	ctx, cancel := dockersvc.ImportContext()
-	defer cancel()
-	result, err := h.svc.ImportImage(ctx, src, file.Filename)
+
+	// 归档先落临时文件：后台任务按需流式读给引擎，不把上 GB 的包放进内存
+	tmp, tmpPath, err := dockersvc.NewStagedArchive(file.Filename)
 	if err != nil {
-		if errors.Is(err, dockersvc.ErrUnsupportedArchive) {
-			response.BadRequest(c, "仅支持 .tar / .tar.gz / .tgz / .tar.zst 归档")
-			return
-		}
-		response.Error(c, http.StatusInternalServerError, "导入镜像失败: "+err.Error())
+		response.ServerError(c, "创建临时文件失败: "+err.Error())
 		return
 	}
-	response.OK(c, result)
+	if _, err := io.Copy(tmp, src); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+		response.ServerError(c, "保存上传文件失败: "+err.Error())
+		return
+	}
+	_ = tmp.Close()
+
+	staged := dockersvc.StagedArchive{Path: tmpPath, Name: file.Filename}
+	taskID, err := h.svc.ImportImageTask(staged)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": taskID, "file": file.Filename})
+	case errors.Is(err, dockersvc.ErrUnsupportedArchive):
+		response.BadRequest(c, "仅支持 .tar / .tar.gz / .tgz / .tar.zst 归档")
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "已有镜像导入任务进行中，请等待其完成")
+	default:
+		response.ServerError(c, "创建导入任务失败: "+err.Error())
+	}
 }

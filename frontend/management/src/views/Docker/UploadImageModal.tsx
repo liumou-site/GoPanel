@@ -1,9 +1,15 @@
-/** Docker 镜像上传弹窗：拖拽归档 → 服务端流式导入（docker load） */
-import { useRef, useState } from "react";
-import { Modal, Progress, Typography, Upload, message } from "antd";
+/** Docker 镜像上传弹窗：拖拽归档 → 创建后台导入任务 → 实时日志
+ *
+ * 归档上限 2GiB、引擎侧解包常见数分钟，同步导入必然撞前端 15 秒超时
+ * （而且最糟的形态是「前端报超时、引擎还在 load」，用户会重复上传）。
+ * 现在上传只负责把包传到服务端落临时文件，加载进度走任务日志文件实时渲染。
+ */
+import { useState } from "react";
+import { Modal, Typography, Upload, message } from "antd";
 import { InboxOutlined } from "@ant-design/icons";
 import { importDockerImage } from "@/api/docker";
 import { reportError } from "@/utils/error";
+import TaskProgress from "@/components/TaskProgress";
 import "./docker.css";
 
 const { Dragger } = Upload;
@@ -20,82 +26,79 @@ interface Props {
 
 export default function UploadImageModal({ open, onCancel, onDone }: Props) {
   const [file, setFile] = useState<File | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [percent, setPercent] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [taskId, setTaskId] = useState("");
 
-  /** 打开弹窗时重置上一次的上传状态 */
-  const openModal = () => {
-    if (open) {
-      return;
-    }
+  /** 关闭弹窗时清空上一次的上传状态 */
+  const resetAndClose = () => {
     setFile(null);
-    setPercent(0);
+    setTaskId("");
+    onCancel();
   };
 
-  /** 开始上传并导入：axios 无上传进度回调，用渐变进度提示上传中 */
+  /** 上传归档并创建后台导入任务（上传完成即返回 task_id） */
   const startImport = async () => {
     if (!file) {
       message.warning("请先选择镜像归档文件");
       return;
     }
-    setImporting(true);
-    setPercent(0);
-    timerRef.current = setInterval(() => {
-      setPercent((p) => (p < 90 ? p + 2 : p));
-    }, 500);
+    setUploading(true);
     try {
       const result = await importDockerImage(file);
-      setPercent(100);
-      const loaded = result?.loaded ?? [];
-      const output = (result?.output || "").trim();
-      if (loaded.length > 0) {
-        message.success(`导入成功：${loaded.join("、")}`);
-      } else {
-        // 未解析到镜像名时原样回显引擎输出，便于排查
-        message.warning(
-          output
-            ? `已提交导入，引擎输出：${output}`
-            : "已提交导入，但引擎未返回结果",
-        );
-      }
-      onDone();
+      setFile(null);
+      setTaskId(result.task_id);
     } catch (err) {
       message.error(reportError(err, "导入镜像失败"));
     } finally {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      setImporting(false);
-      setPercent(0);
+      setUploading(false);
     }
   };
+
+  // 任务创建后切换到实时进度视图（与任务中心共用 TaskProgress）
+  if (taskId) {
+    return (
+      <Modal
+        title="导入镜像"
+        open={open}
+        footer={null}
+        width={640}
+        destroyOnHidden
+        onCancel={resetAndClose}
+      >
+        <TaskProgress
+          taskId={taskId}
+          subject="导入镜像"
+          runningHint="正在后台加载归档，可关闭本窗口稍后在「任务中心」查看"
+          onSuccess={onDone}
+          onFail={(t) => message.error(t.error_msg || "导入镜像失败")}
+        />
+      </Modal>
+    );
+  }
 
   return (
     <Modal
       title="上传镜像"
       open={open}
-      afterOpenChange={openModal}
       onCancel={() => {
-        if (!importing) {
-          onCancel();
+        if (!uploading) {
+          resetAndClose();
         }
       }}
       onOk={startImport}
       okText="开始导入"
       cancelText="取消"
-      okButtonProps={{ disabled: !file, loading: importing }}
-      maskClosable={!importing}
+      okButtonProps={{ disabled: !file, loading: uploading }}
+      maskClosable={!uploading}
     >
       <Dragger
         accept={ARCHIVE_ACCEPT}
         maxCount={1}
         multiple={false}
-        disabled={importing}
+        disabled={uploading}
         beforeUpload={(f) => {
           setFile(f);
-          return false; // 阻止 antd 自动上传，由“开始导入”按钮统一提交
+          return false; // 阻止 antd 自动上传，由「开始导入」按钮统一提交
         }}
         onRemove={() => setFile(null)}
         fileList={file ? [{ uid: "-1", name: file.name, size: file.size }] : []}
@@ -109,10 +112,9 @@ export default function UploadImageModal({ open, onCancel, onDone }: Props) {
         </p>
       </Dragger>
       <Typography.Paragraph type="secondary" className="docker-import-tip">
-        归档将由服务端流式导入 Docker 引擎（等价于 docker
-        load），服务端不留存副本
+        上传完成后由后台任务流式载入 Docker 引擎（等价于 docker
+        load），加载进度可在弹窗内实时查看
       </Typography.Paragraph>
-      {importing && <Progress percent={percent} status="active" />}
     </Modal>
   );
 }

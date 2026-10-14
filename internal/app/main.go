@@ -164,33 +164,10 @@ func run() int {
 		return 0 // exec 成功则不会执行到这里，防御性返回
 	}
 
-	cfg, err := config.Load(confFile)
-	if err != nil {
-		logger.DBInitError(`加载配置失败`,
-			zap.String(`config`, confFile),
-			zap.String(`hint`, "检查配置文件语法与 db.type 取值（可选 sqlite / mysql / mariadb / postgres，默认 sqlite），"+
-				"或改用环境变量 DB_TYPE / GOPANEL_DB_TYPE 配置"),
-			zap.Error(err),
-		)
-		logStartupSnapshot()
+	cfg, ok := applyStartupConfig(confFile)
+	if !ok {
 		return 1
 	}
-	// 配置文件 [log] 段在此应用（环境变量优先）：目录 / 单文件上限 / 级别的
-	// 最终值决定后续专用日志（db-init.log / upgrade.log / install.log）的落点，
-	// 必须先于数据库初始化（db-init.log 首次打开）生效
-	applyLogConfig(cfg.Log)
-
-	// 宿主机终端 IP 白名单与文件管理根目录边界（配置文件驱动，仅 shell 可修改）：
-	// 注入失败（白名单条目非法）直接退出，避免带病运行
-	if err := applyAccessGuards(cfg); err != nil {
-		logger.Error(`访问管控配置非法`, zap.Error(err))
-		return 1
-	}
-
-	// 自检先于「数据库连接」输出：两条自检日志按顺序写进 db-init.log，
-	// 失败时阅读该文件即可看到最终生效的类型 / 主机 / 库名与全部环境变量取值
-	logStartupConfig(cfg)
-	logStartupSnapshot()
 
 	// 自动生成主 Caddyfile（幂等，已存在则不覆盖）：面板托管的 caddy 配置目录，
 	// 独立 Caddy 容器模式把该目录挂载为 /etc/caddy 并以 --watch 运行，

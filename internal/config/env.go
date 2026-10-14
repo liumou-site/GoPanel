@@ -47,6 +47,10 @@ const (
 	EnvDBRetry = "GOPANEL_DB_RETRY"
 	// EnvDBRetryInterval 重试间隔（如 3s）
 	EnvDBRetryInterval = "GOPANEL_DB_RETRY_INTERVAL"
+
+	// EnvTaskMaxLogFiles task.max_log_files 的显式接线名
+	// （后台任务日志文件保留份数，默认 200，超出删最旧一份完成轮转）
+	EnvTaskMaxLogFiles = "GOPANEL_TASK_MAX_LOG_FILES"
 )
 
 // 环境变量别名在 applyEnvOverrides 中接线：applyEnvAliases 的键名写入顺序

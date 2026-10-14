@@ -18,6 +18,7 @@ import (
 	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
 	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	tasklog "cnb.cool/liumou_site/Panel/GoPanel/internal/service/tasklog"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
 	notifysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/notify"
@@ -121,6 +122,9 @@ func newSSLTestEnv(t *testing.T, stub *stubACMEIssuer) {
 			_ = sqlDB.Close()
 		}
 	})
+	// 任务日志落在临时目录：别把测试产生的 .task 文件写进仓库工作目录
+	tasklog.SetDir(t.TempDir())
+	t.Cleanup(func() { tasklog.SetDir(``) })
 
 	oldIssuer, oldResolver, oldKeyDir := acmeIssuer, dnsAccountResolver, keyDir
 	oldLoader, oldManaged := dnsAccountLoader, dnsManagedAccountResolver

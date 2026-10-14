@@ -67,6 +67,12 @@ func TestForceStopRejected(t *testing.T) {
 	if err := svc.Cancel(id); err != nil {
 		t.Fatalf(`取消应被接受: %v`, err)
 	}
+	// 等任务真正结束：否则 goroutine 活过 t.Cleanup，任务日志会写到
+	// 已恢复默认的目录（把 .task 文件漏进仓库工作目录）
+	waitFor(t, 3*time.Second, func() bool {
+		m, err := svc.Get(id)
+		return err == nil && m.IsTerminal()
+	})
 }
 
 // TestFinishHook 终态回调在任务结束时触发一次，并被清理

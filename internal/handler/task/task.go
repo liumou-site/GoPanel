@@ -28,6 +28,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(``, h.List)
 	g.GET(`running-count`, h.RunningCount)
 	g.GET(`/:id`, h.Get)
+	g.GET(`/:id/logs`, h.Logs)
 	g.POST(`/:id/cancel`, h.Cancel)
 	g.POST(`/:id/force-stop`, h.ForceStop)
 	g.DELETE(`/:id`, h.Delete)
@@ -104,6 +105,33 @@ func (h *Handler) Get(c *gin.Context) {
 		return
 	}
 	response.OK(c, m)
+}
+
+// Logs 读取任务日志（实时进度）。
+//
+// 与详情接口分开：详情返回任务状态（含渲染后的日志），本接口只回日志文本，
+// 供前端在任务运行中高频轮询 —— 拉取超大镜像 / 解包大归档时，
+// 直接读任务日志文件即可实时渲染进度，不必等任务结束。
+//
+// @Summary 任务日志
+// @Description 读取任务日志文件（<任务ID>_<类型>.task）内容，供前端实时渲染进度
+// @Tags task
+// @Produce json
+// @Param id path string true "任务ID"
+// @Success 200 {object} response.Body "操作成功（logs 为日志文本，任务日志已轮转清理时可能为空）"
+// @Failure 404 {object} response.Body "任务不存在"
+// @Router /tasks/{id}/logs [get]
+func (h *Handler) Logs(c *gin.Context) {
+	id, ok := taskParam(c)
+	if !ok {
+		return
+	}
+	text, err := h.svc.Logs(id)
+	if err != nil {
+		response.NotFound(c, taskError(err))
+		return
+	}
+	response.OK(c, gin.H{"logs": text})
 }
 
 // Cancel 取消运行中的任务。

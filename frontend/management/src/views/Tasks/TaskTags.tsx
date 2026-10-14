@@ -18,11 +18,12 @@ export function StatusTag({ status }: { status: TaskStatus }) {
   return <Tag color={meta.color}>{meta.text}</Tag>;
 }
 
-/** 类型展示名 */
+/** 类型展示名（与后端 internal/model/task 的 Type* 常量一一对应） */
 export const TYPE_NAMES: Record<string, string> = {
   app: "应用商店",
   service: "服务管理",
   upgrade: "面板升级",
   certificate: "证书签发",
   docker: "容器管理",
+  data: "数据备份",
 };
