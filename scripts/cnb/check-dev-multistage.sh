@@ -1839,15 +1839,27 @@ else
 	bad ".cnb/dev.yml 有等待步排在检查 stage 之后 —— 检查已经走完网络，等待形同虚设"
 fi
 # ④ gvt 检查脚本真的把缓存挂进容器（只取不挂 = 白取）
+#  ⚠️ 当前只挂 **Go 模块缓存**（三轮口径，ISSUE #165）：前端那两份必须**不挂** ——
+#     前端检查走 vite+ 的 pnpm 链，会按自己的 virtual store 建 node_modules，
+#     既不用 npm `_cacache`、也覆盖不了已装结果；而只读挂进去的 node_modules
+#     会让 pnpm / vite 连 slot 与 .vite-temp 都建不出来（构建 cnb-709-1k4s01fdm-005：
+#     `ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system`）。
+#     所以这里两个方向都断言：Go 挂载在位，且**没有**回退成挂前端目录。
 if grep -qF 'deps_cache_mount_args' scripts/cnb/gvt-hook-check.sh; then
 	ok "gvt-hook-check.sh 把依赖缓存挂进检查镜像（deps_cache_mount_args）"
-	for pat in 'GOMODCACHE=' '/home/vp/.npm' 'node_modules'; do
+	for pat in 'GOMODCACHE=' 'paths/pkg/mod'; do
 		if grep -qF -- "$pat" scripts/cnb/gvt-hook-check.sh; then
 			ok "gvt-hook-check.sh 的缓存挂载覆盖：$pat"
 		else
 			bad "gvt-hook-check.sh 的缓存挂载缺少：$pat —— 那份缓存在检查容器里用不上，等于白取"
 		fi
 	done
+	if grep -v '^[[:space:]]*#' scripts/cnb/gvt-hook-check.sh |
+		grep -qE '(-v .*node_modules|/home/vp/\.npm)'; then
+		bad "gvt-hook-check.sh 又在往检查容器里挂前端依赖（node_modules / \$HOME/.npm）—— 只读挂载会让 pnpm / vite 建不出 slot 与 .vite-temp，前端 build 必红（ISSUE #165）"
+	else
+		ok "gvt-hook-check.sh 不挂前端依赖（前端检查由镜像按 vite+ 口径自己装，ISSUE #165）"
+	fi
 else
 	bad "gvt-hook-check.sh 没有缓存挂载 —— gvt 线取出来的缓存没有任何消费者（ISSUE #160 二轮）"
 fi
@@ -1857,6 +1869,18 @@ for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt
 		ok "$f 的模块缓存口径为 <缓存根>/paths/pkg/mod（与缓存镜像取出口径同源）"
 	else
 		bad "$f 的模块缓存口径与取出口径不同源 —— 缓存取到了却读不到（口径必须逐字一致）"
+	fi
+done
+# ⑥ 缓存根一律在工作区之外（ISSUE #165）：落回工作区有两个当场见效的后果 ——
+#    gvt 后端模块 dir="." 的全仓扫描把它当源码（模板文件被 goimports 报语法错，
+#    format / line_count / todo_fixme 一屏判红）；检查容器的 `-v "$PWD:$PWD"`
+#    会把容器内那份 GOMODCACHE 覆盖成一个只读空目录（go 报建缓存目录失败，
+#    而挂载日志一个错都没有）。
+for f in scripts/cnb/build-binaries.sh scripts/cnb/base-image.sh scripts/cnb/gvt-hook-check.sh; do
+	if grep -v '^[[:space:]]*#' "$f" | grep -qE 'GO_CACHE_ROOT=(\$ROOT_DIR|\$\{?ROOT_DIR)'; then
+		bad "$f 把缓存根兜底到工作区（\$ROOT_DIR/...）—— gvt 全仓扫描会把它当源码、容器挂载会把它盖成只读空目录（ISSUE #165）"
+	else
+		ok "$f 的缓存根不回退到工作区（gvt 扫描看不见它）"
 	fi
 done
 

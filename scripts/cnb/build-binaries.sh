@@ -226,29 +226,39 @@ CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 #      （构建 cnb-5kv-1k3o8e04a 的 build-and-publish-binary 即因此判红）。
 #      Dockerfile 里的 GOTMPDIR 都配了 `RUN mkdir -p`，容器这条路也必须补上；
 #      GOCACHE / GOPATH 会被 go 自行创建，但一并建出来更直观、也省去首编译开销。
-# 构建缓存目录：放工作区内（自托管 runner 跨构建持久）。
+# 构建缓存目录：放**工作区之外**的稳定目录（自托管 runner 跨构建持久）。
 # 此前放 /tmp：节点重启 / 临时目录清理后 GOMODCACHE 丢失，每次构建全量
 # 重新拉取依赖（即使走 goproxy 镜像也要数分钟）。
-#  ── 缓存落点（2026-10-13 ISSUE #156）──────────────────────────
-#  ⚠️ 工作区路径里带构建号（实测 /data/orange-ci/runner/<id>/<SN>-001~f37/workspace），
-#     **每次构建都是新目录** ⇒ 放在 $ROOT_DIR/.build-cache 下的缓存在下一次
-#     构建里根本不存在，「跨构建持久」的假设不成立。现场证据：同一份依赖在
-#     「后端依赖安装」阶段刚下完 1m14s，紧接着的「后端编译」阶段又
-#     `go: downloading …` 了 **253 个模块**（时间戳 00:02:40 起）。
-#     这不是致命错误，但让「依赖安装」这一步白做、编译阶段平白多花时间。
-#  修法：把缓存锚到**构建号之外**的稳定目录——优先用平台注入的 CNB_GROUP /
-#  自托管节点上的固定共享路径，找不到再退回工作区（行为与旧版一致，不会更差）。
+#  ── 缓存落点（2026-10-13 ISSUE #156 / 2026-10-14 ISSUE #165）──
+#  两条理由都要求它**在工作区之外**：
+#    · 工作区路径带构建号（/data/orange-ci/runner/<id>/<SN>-001~f37/workspace），
+#      **每次构建都是新目录** ⇒ 放在工作区里的缓存下一次构建根本不存在，
+#      「跨构建持久」不成立。现场证据：同一份依赖在「后端依赖安装」刚下完 1m14s，
+#      紧接着的「后端编译」又 `go: downloading …` 了 **253 个模块**（00:02:40 起）；
+#    · 工作区里的缓存会被 **gvt 的全仓扫描**（后端模块 dir="."，且不读 .gitignore）
+#      当成源码，见下面那段。
 #  可用 GO_CACHE_ROOT 显式覆盖。
 if [ -z "${GO_CACHE_ROOT:-}" ]; then
-	if [ -n "${CNB_RUNNER_SHARED:-}" ] && [ -d "$CNB_RUNNER_SHARED" ] && [ -w "$CNB_RUNNER_SHARED" ]; then
-		GO_CACHE_ROOT="$CNB_RUNNER_SHARED/gopanel-build-cache"
-	elif [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
+	# ⚠️ **必须在工作区之外**：gvt 后端模块 dir="."，`gvt hook -m backend` 会走遍
+	#    全仓且不读 .gitignore —— 工作区里多出几百兆模块缓存会被当成源码扫描
+	#    （gofmt / 行数 / TODO 当场判红，现场见 ISSUE #165 的构建 cnb-709-1k4s01fdm：
+	#    .build-cache/paths/pkg/mod/... 里的模板文件被 goimports 逐个报语法错）。
+	#    放在工作区之外对 gvt 是**结构上不可见**，不靠任何忽略清单。
+	# ⚠️ 不要拿 CNB_RUNNER_SHARED 或 TMPDIR 当落点：dev 线的构建容器里前者指向
+	#    <workspace>/../shared（仍在构建目录内），后者指向 /tmp —— 既不稳定
+	#    （跨构建可能被清），也没法在流水线里预先创建。
+	if mkdir -p /data/orange-ci/cache/gopanel-build-cache 2>/dev/null &&
+		[ -w /data/orange-ci/cache/gopanel-build-cache ]; then
 		GO_CACHE_ROOT="/data/orange-ci/cache/gopanel-build-cache"
 	else
-		GO_CACHE_ROOT="$ROOT_DIR/.build-cache"
+		# 本地 / 非自托管机器：退到用户缓存目录（仍与工作区无关）
+		GO_CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/gopanel-build-cache"
+		mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || true
 	fi
 fi
-mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || GO_CACHE_ROOT="$ROOT_DIR/.build-cache"
+mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || die "缓存根不可写：$GO_CACHE_ROOT
+      · 缓存**不得**落回工作区（gvt 全仓扫描会把它当源码，见上面的说明）；
+      · 用 GO_CACHE_ROOT 指定一个工作区之外的可写目录。"
 GO_TMP_DIR="${GO_TMP_DIR:-$GO_CACHE_ROOT/gotmp}"
 GO_CACHE_DIR="${GO_CACHE_DIR:-$GO_CACHE_ROOT/gocache}"
 # ⚠️ 目录名是 `paths` 而不是 `gopath`（2026-10-13）：缓存根会被挂进工具链容器，

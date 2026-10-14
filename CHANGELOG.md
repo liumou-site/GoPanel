@@ -1,5 +1,41 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-14 三轮（依赖缓存放工作区之外、前端检查不再挂缓存，ISSUE #165）
+
+1. 现场（构建 cnb-709-1k4s01fdm，两条线同时判红）：
+
+   - **后端规范检查**：失败项里同时有 `format` / `line_count` / `todo_fixme` /
+     `goimports` / `go_mod_tidy` / `gosec`，报错原文却全指向
+     `.build-cache/paths/pkg/mod/...` 里的**第三方模块文件**（`circl` 的
+     `*.templ.go`、`x/tools` 的 `testdata/*.go`）——
+     gvt 的后端模块 `dir="."`，检查会走遍全仓且**不读 .gitignore**，
+     于是上一轮放进工作区的模块缓存被当成源码逐个解析；
+   - **前端规范检查**：`build` 项失败于
+     `ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system`
+     与 `ENOENT: mkdir …/node_modules/.vite-temp` —— 我们把缓存镜像里那份
+     `node_modules` **只读**挂进了检查容器，而前端镜像走的是 vite+ 的 pnpm 链，
+     它要按自己的 virtual store 口径重建 `node_modules`。
+
+2. **缓存根改为「工作区之外」**（用户原话：「不要放在工作目录」）：
+   `build-binaries.sh` / `base-image.sh` / `gvt-hook-check.sh` 三处逐字同源，
+   优先 `/data/orange-ci/cache/gopanel-build-cache`，取不到退到
+   `${XDG_CACHE_HOME:-$HOME/.cache}/gopanel-build-cache`；**不再有**
+   `$ROOT_DIR/.build-cache` 这个兜底（本地场景同样不回工作区）。
+   顺带去掉两处不可靠的探路：`CNB_RUNNER_SHARED` 在构建容器里指向
+   `<workspace>/../shared`（仍在构建目录内），`TMPDIR` 指向 `/tmp`
+   （既不稳定、也没法在流水线里预先创建）。
+
+3. **前端规范检查不再消费依赖缓存**（也不再挂任何前端目录）：
+   前端镜像本来就会按 vite+ 的口径自己装依赖，`_cacache` 与已装好的
+   `node_modules` 对它既无用、又会因只读挂载挡住建目录。相应地，
+   `base-image.sh use` 只取 Go 模块缓存；`gvt-hook-check.sh` 的挂载参数
+   只保留 Go 模块缓存一条。前端依赖回到 `frontend-install.sh` 自己 npm ci
+   （锁清单哈希一致时仍然跳过）。
+
+4. 门禁（`check-dev-multistage.sh` C.4b 节）改为双向断言：Go 模块缓存挂载必须在位，
+   且**不许**再挂 `node_modules` / `$HOME/.npm`；另加一条「三处缓存根都不回退到
+   工作区」的断言 —— 这两个坑都属于「构建全绿、现场却红」的类型，只靠读代码看不出来。
+
 ### 2026-10-14（CI：新增依赖缓存基础镜像，push 构建不再全量下载依赖，ISSUE #160）
 
 1. 需求：push 构建每次都全量下载依赖（Go 模块三目标平台 + 前端 npm ci），
