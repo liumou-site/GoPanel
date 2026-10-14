@@ -73,17 +73,25 @@
 #            复用该缓存镜像减少依赖下载耗时」。
 #  缓存镜像（docker/base/Dockerfile.deps，由 scripts/cnb/base-image.sh 构建）
 #  里那份「下过的依赖」挂进来即可复用，检查容器里的装依赖因此不再走网络：
-#    · Go：`/cache/gomodcache` → 挂到容器内**同路径**，并设 GOMODCACHE；
-#    · 前端：npm 的 `_cacache`（`<缓存根>/npm-cache` → `$HOME/.npm`，只读）+
-#      已经装好的 `node_modules`（`<缓存根>` 之外的 <前端目录>/node_modules，
-#      只读）。node_modules 只读**不是隐患**：gvt 判「要不要装」看的是
-#      依赖清单与已装结果是否一致，一致就直接用它、不会去写它。
-#  缓存由 **use 片段**（.dev-await-deps-cache-cnb）先从缓存镜像取到工作区，
+#    · Go（**只有它**）：`/cache/gomodcache` → 挂到容器内**同路径**，并设 GOMODCACHE；
+#    · 前端：**不挂**（2026-10-14 三轮，ISSUE #165）。前端镜像走的是 vite+ 的
+#      pnpm 链，它按自己的 virtual store 口径重建 `node_modules`（`pnpm install`
+#      失败即回退走网络重下），既用不上 npm `_cacache`、也覆盖不了已装好的
+#      `node_modules`；而那份 `node_modules` 挂在**只读**路径上时，pnpm / vite
+#      连 `.pnpm/<pkg>` 的 slot 与 `.vite-temp` 都建不出来 —— 现场（构建
+#      cnb-709-1k4s01fdm-005）正是：
+#        ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system
+#        ENOENT: no such file or directory, mkdir …/node_modules/.vite-temp
+#      即「为省一次下载，换来一次**必然**的构建判红」。前端随之不再消费本缓存。
+#  缓存由 **use 片段**（.dev-await-deps-cache-cnb）先从缓存镜像取到缓存根
+#  （缓存根**恒在仓库之外**，见 scripts/cnb/cache-root.sh），
 #  本脚本只负责「把它挂进去」——取缓存与挂载分开，各自可单独跑、单独排障。
 #  ⚠️ 缓存**缺失时一个参数都不加**：退回「镜像自己联网装」的老路径，
 #     行为不退化（宁可慢一点，也不要一个挂不上的空目录把检查整红）。
 #  ⚠️ 只读挂载：检查容器以 root 跑，可写挂载会把 root 属主的文件写进节点共享
-#     缓存目录（下次构建清不掉）。
+#     缓存目录（下次构建清不掉）。⚠️ 但也因此**只能挂「只读也能用」的目录**：
+#     Go 模块缓存只读可用（go 只读它，写的是 GOCACHE / GOTMPDIR），前端装依赖
+#     不可用（见上）。新增挂载前先问一句「容器会不会往它里面写」。
 #
 #  ── 可覆盖的环境变量 ────────────────────────────────────────
 #    GVT_CHECK_MODULES       指定要检查的模块（**取第一个**，逗号/空格分隔均可）
@@ -100,8 +108,9 @@
 #    GOMEMLIMIT_LIMIT        go 的 GOMEMLIMIT（缺省 4GiB）
 #    GVT_CHECK_SHM_SIZE      检查容器 /dev/shm 大小（缺省 1g；容器默认 64M）
 #    GVT_CHECK_DEPS_CACHE    设为 0 关闭依赖缓存挂载（排障：确认「慢」与缓存无关时用）
-#    GO_CACHE_ROOT           缓存根（口径同 build-binaries.sh / base-image.sh，
-#                            缺省自动选优先节点共享目录；决定模块缓存与 npm 缓存位置）
+#    GO_CACHE_ROOT           缓存根（口径同 build-binaries.sh / base-image.sh；
+#                            **必须落在工作区之外**，缺省 /data/orange-ci/cache/…，
+#                            决定 Go 模块缓存的位置）
 #
 #  ── 关掉的检查项（当前为**空**：一项都不关，2026-10-09 ISSUE #100 起）──
 #  曾被关过的只有 govulncheck（ISSUE #205）：它报的是 Go 标准库漏洞
@@ -501,51 +510,22 @@ cache_root_for_gvt() {
 }
 
 # 依赖缓存目录（ISSUE #160）：与 scripts/cnb/build-binaries.sh 的
-# GOMODCACHE_DIR / npm 缓存逐字同源 —— 缓存是**同一份东西的两个消费者**，
-# 口径漂移会出现「取出来了、检查容器里却挂的是另一个目录」。
+# GOMODCACHE_DIR 逐字同源 —— 缓存是**同一份东西的两个消费者**，
+# 口径漂移会出现「取出来了、检查容器里挂的却是另一个目录」。
 # ⚠️ 必须在 cache_root_for_gvt 定义之后求值。
 GOMODCACHE_DIR="${GOMODCACHE_DIR:-$(cache_root_for_gvt)/paths/pkg/mod}"
-NPM_CACHE_DIR="${NPM_CACHE_DIR:-$(cache_root_for_gvt)/npm-cache}"
-GVT_FRONTEND_DIR="${GVT_FRONTEND_DIR:-frontend/management}"
 
 deps_cache_mount_args() {
 	_dc_module="$1"
 	[ "$GVT_DEPS_CACHE_MODE" = "1" ] || return 0
-	_dc_root="$(cache_root_for_gvt)"
-
-	# ① Go 模块缓存：容器内**同路径**（GOMODCACHE 走下面 go_limits_env_args 注入）
+	[ "$_dc_module" = "backend" ] || return 0
+	# 只挂 Go 模块缓存（容器内**同路径**，GOMODCACHE 由 go_limits_env_args 注入）。
+	# 缓存根在工作区之外，容器里看到的与节点上是同一份 —— 不需要额外挂载点。
 	_dc_mod="$GOMODCACHE_DIR"
-	[ -n "$_dc_mod" ] || _dc_mod="$_dc_root/paths/pkg/mod"
+	[ -n "$_dc_mod" ] || _dc_mod="$(cache_root_for_gvt)/paths/pkg/mod"
 	if [ -d "$_dc_mod" ]; then
 		printf '%s\n' "-v" "$_dc_mod:$_dc_mod:ro"
 	fi
-
-	# ② 前端依赖：只对前端模块有意义（后端镜像里没有 node，挂了也没人用）
-	case "$_dc_module" in
-	frontend/*)
-		_dc_npm="${NPM_CACHE_DIR:-$_dc_root/npm-cache}"
-		# _cacache 挂到容器内用户的 $HOME/.npm（npm 默认缓存位置）
-		[ -d "$_dc_npm" ] && printf '%s\n' "-v" "$_dc_npm:/home/vp/.npm:ro"
-		# ⚠️ **不再单挂 node_modules**（2026-10-14，构建 cnb-709-1k4s01fdm 现场）：
-		#     `use` 片段已把 node_modules 取到**工作区里的前端目录**，而下面
-		#     `-v "$PWD:$PWD"` 把整个工作区挂进容器 —— 它本来就在容器内可见。
-		#     再叠一层 `-v <fe>/node_modules:<fe>/node_modules:ro` 是**多余的**，
-		#     而且正是它把这份依赖**钉成只读**，于是：
-		#       · pnpm 想写 `node_modules/.pnpm/...` 的虚拟 store 槽位 → 失败；
-		#       · vite 想 mkdir `node_modules/.vite-temp` 加载 vite.config.ts → 失败。
-		#     现场报错原文：
-		#       ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system
-		#       Error: ENOENT: no such file or directory, mkdir '…/node_modules/.vite-temp'
-		#     两层挂载同路径时，**只读那层赢**（docker 后挂载覆盖先挂载）。
-		#     去掉这层只读挂载后：node_modules 仍在容器内（走工作区那层挂载），
-		#     gvt 的「依赖清单与已装结果是否一致」判定照旧命中复用，不再联网装；
-		#     同时前端工具链获得了它本来就需要的写权限（工具往 node_modules 写
-		#     临时文件是常态，不是我们该阻止的事）。
-		#     一句话：**只读挂载要用在「消费者只读」的东西上**（npm `_cacache`、
-		#     Go module cache），node_modules 不是那种东西。
-		;;
-	backend) ;;
-	esac
 }
 
 # go_limits_env_args <模块>

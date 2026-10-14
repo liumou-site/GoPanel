@@ -113,6 +113,15 @@
 #                      · 两条线的 ifModify **必须同源**（.paths-binary）：缓存线
 #                        整条不启动就没有 resolve，await 会等不到配对、被平台
 #                        死锁检测判红（详见 .cnb/dev-produce.yml 的 .base-image-cnb）。
+#                      ⚠️ **缓存根一律在工作区之外**（2026-10-14 ISSUE #165）：
+#                        工作区里的模块缓存会被 gvt 的后端检查（模块 dir="."，
+#                        走遍全仓且不读 .gitignore）当成源码逐个报语法错；检查
+#                        容器的 `-v "$PWD:$PWD"` 还会把容器内那份 GOMODCACHE
+#                        覆盖成只读空目录。两处现场都在构建 cnb-709-1k4s01fdm。
+#                      ⚠️ 缓存的**消费者是 Go 侧**：dev-binary 的 Go 段与后端
+#                        规范检查。前端（二进制线的 npm ci、前端规范检查的
+#                        pnpm 链）不吃这份缓存 —— 前端镜像要自己的可写
+#                        node_modules，只读挂进去等于判它必红。
 #    · pull_request → **gvt 规范检查（PR 拦截，ISSUE #75 启用）**：
 #                     2026-09-22（ISSUE #195）曾因核时开销整条停用，代价是
 #                     「问题只能在合并后才被 push 线发现」—— 合并请求页面全绿、

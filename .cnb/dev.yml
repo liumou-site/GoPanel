@@ -330,7 +330,12 @@ master:
           - 96C512G
       env: !reference [.env-cn, dev]
       stages:
-        # 等依赖缓存就绪（ISSUE #160 二轮）：前端检查容器里的 npm ci 吃缓存
+        # 等缓存就绪（ISSUE #160 二轮）：本线与后端线共用同一个前置片段
+        # —— 但**只有后端线消费那份缓存**（Go 模块缓存）。前端检查由镜像按
+        # vite+ / pnpm 的口径自己装依赖（2026-10-14 ISSUE #165：把 node_modules
+        # 只读挂进容器会让 pnpm 建不出 virtual store、vite 建不出 .vite-temp，
+        # 构建项必红）。这里保留等待步是为了与后端线同构；`base-image.sh use`
+        # 只取 Go 模块缓存，对前端线是幂等的空动作（几百毫秒）。
         - !reference [.gvt-await-deps-cache-cnb]
         - name: prepare-diag
           script: |

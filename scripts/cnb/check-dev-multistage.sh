@@ -1839,24 +1839,26 @@ else
 	bad ".cnb/dev.yml 有等待步排在检查 stage 之后 —— 检查已经走完网络，等待形同虚设"
 fi
 # ④ gvt 检查脚本真的把缓存挂进容器（只取不挂 = 白取）
+#  ⚠️ 当前只挂 **Go 模块缓存**（三轮口径，ISSUE #165）：前端那两份必须**不挂** ——
+#     前端检查走 vite+ 的 pnpm 链，会按自己的 virtual store 建 node_modules，
+#     既不用 npm `_cacache`、也覆盖不了已装结果；而只读挂进去的 node_modules
+#     会让 pnpm / vite 连 slot 与 .vite-temp 都建不出来（构建 cnb-709-1k4s01fdm-005：
+#     `ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system`）。
+#     所以这里两个方向都断言：Go 挂载在位，且**没有**回退成挂前端目录。
 if grep -qF 'deps_cache_mount_args' scripts/cnb/gvt-hook-check.sh; then
 	ok "gvt-hook-check.sh 把依赖缓存挂进检查镜像（deps_cache_mount_args）"
-	#  Go 模块缓存 + npm _cacache 必须被挂进去（后端 go build / 前端 npm ci 要读）。
-	#  ⚠️ node_modules **不再**单独挂（2026-10-14）：它已在工作区里，而
-	#     `-v "$PWD:$PWD"` 已把它带进容器；再叠一层 :ro 会把它钉成只读，
-	#     pnpm 写 .pnpm 槽位 / vite mkdir .vite-temp 全失败（构建 cnb-709-1k4s01fdm 现场）。
-	for pat in 'GOMODCACHE=' '/home/vp/.npm'; do
+	for pat in 'GOMODCACHE=' 'paths/pkg/mod'; do
 		if grep -qF -- "$pat" scripts/cnb/gvt-hook-check.sh; then
 			ok "gvt-hook-check.sh 的缓存挂载覆盖：$pat"
 		else
 			bad "gvt-hook-check.sh 的缓存挂载缺少：$pat —— 那份缓存在检查容器里用不上，等于白取"
 		fi
 	done
-	#  反向断言：不允许再把 node_modules 挂成只读（那正是前端构建判红的根因）
-	if grep -v '^[[:space:]]*#' scripts/cnb/gvt-hook-check.sh | grep -qE 'node_modules[^"]*:ro'; then
-		bad "gvt-hook-check.sh 把 node_modules 挂成 :ro —— pnpm/vite 无法写入（.pnpm 槽位 / .vite-temp），前端构建必红"
+	if grep -v '^[[:space:]]*#' scripts/cnb/gvt-hook-check.sh |
+		grep -qE '(-v .*node_modules|/home/vp/\.npm)'; then
+		bad "gvt-hook-check.sh 又在往检查容器里挂前端依赖（node_modules / \$HOME/.npm）—— 只读挂载会让 pnpm / vite 建不出 slot 与 .vite-temp，前端 build 必红（ISSUE #165）"
 	else
-		ok "gvt-hook-check.sh 不再把 node_modules 挂成 :ro（前端工具链需要写权限）"
+		ok "gvt-hook-check.sh 不挂前端依赖（前端检查由镜像按 vite+ 口径自己装，ISSUE #165）"
 	fi
 else
 	bad "gvt-hook-check.sh 没有缓存挂载 —— gvt 线取出来的缓存没有任何消费者（ISSUE #160 二轮）"
@@ -1876,15 +1878,21 @@ for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt
 		bad "$f 仍在内联算缓存根 —— 口径会漂移，且可能落进工作区被 gvt 当源码扫（2026-10-14 现场）"
 	fi
 done
-# ⑥ 缓存根**恒不在仓库之内**（2026-10-14 根因：缓存落进工作区 → 后端 gvt
-#    dir="." 全仓扫描 → goimports/gosec/line_count… 全报在依赖自己的文件上）
-for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
-	if grep -v '^[[:space:]]*#' "$f" | grep -qE 'cache_root[^|]*=[^|]*\$ROOT_DIR/\.build-cache'; then
-		bad "$f 仍把缓存根兜底到 \$ROOT_DIR/.build-cache —— 缓存会被 gvt 全仓扫描（2026-10-14 判红根因）"
+# ⑥ 缓存根**一律在仓库之外**（ISSUE #165 / 2026-10-14 根因）：落回工作区有两个
+#    当场见效的后果 —— gvt 后端模块 dir="." 的全仓扫描把它当源码（模板文件被
+#    goimports 报语法错，format / line_count / todo_fixme 一屏判红）；检查容器的
+#    `-v "$PWD:$PWD"` 会把容器内那份 GOMODCACHE 覆盖成一个只读空目录
+#    （go 报建缓存目录失败，而挂载日志一个错都没有）。
+for f in scripts/cnb/build-binaries.sh scripts/cnb/base-image.sh scripts/cnb/gvt-hook-check.sh; do
+	if grep -v '^[[:space:]]*#' "$f" |
+		grep -qE '(GO_CACHE_ROOT|cache_root[^|]*)=\$?\{?ROOT_DIR|\$ROOT_DIR/\.build-cache'; then
+		bad "$f 把缓存根兜底到工作区（\$ROOT_DIR/...）—— gvt 全仓扫描会把它当源码、容器挂载会把它盖成只读空目录（ISSUE #165）"
 	else
-		ok "$f 不再把缓存根兜底到仓库内"
+		ok "$f 的缓存根不回退到工作区（gvt 扫描看不见它）"
 	fi
 done
+# ⑥b 唯一计算处必须在位且自带仓外断言（2026-10-14 起三处都调 cnb_cache_root，
+#     内联副本正是「缓存落进工作区被 gvt 扫」的根因）
 if [ -f scripts/cnb/cache-root.sh ] &&
 	grep -qF 'cnb_cache_root' scripts/cnb/cache-root.sh &&
 	grep -qF '在仓库之外' scripts/cnb/cache-root.sh; then

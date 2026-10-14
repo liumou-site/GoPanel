@@ -19,23 +19,28 @@
 #    · 指纹未命中 → 构建并推送，供后续构建（乃至其他节点）复用。
 #  指纹只跟依赖清单走：改业务代码不会触发重建，改依赖才会。
 #
-#  ── 缓存放哪儿、谁用得上（2026-10-14，ISSUE #160 二轮）────────
-#  同一份镜像里有三份「下过的东西」，消费方不同、挂载方式不同：
-#    <GO_CACHE_ROOT>/paths/pkg/mod   Go 模块缓存（GOMODCACHE），二进制线与检查线共用；
-#    <GO_CACHE_ROOT>/npm-cache        npm 全局下载缓存（_cacache），检查线挂进镜像；
-#    <FRONTEND_DIR>/node_modules      装好的前端依赖，二进制线自己用（不进检查镜像，
-#                                     镜像里那条链由 gvt 按 packageManager 决定）。
-#  ⚠️ 三处都必须落在**工作区之外**：gvt 的后端模块 dir="."，会走遍全仓；
-#     仓库内多出几百兆 node_modules / 模块缓存会被当成源码扫描（gofmt / 行数 /
-#     TODO 必红），且它不读 .gitignore。
+#  ── 缓存放哪儿、谁用得上（2026-10-14，ISSUE #160 二轮 / #165 三轮）──
+#  镜像里装的是「下过的依赖」，唯一**在用的**消费方是 Go 模块缓存：
+#    <GO_CACHE_ROOT>/paths/pkg/mod   Go 模块缓存（GOMODCACHE），二进制线与后端检查线共用。
+#  镜像里另外两份（npm 全局下载缓存 `_cacache`、装好的前端依赖 node_modules）
+#  **当前没有任何消费者**：前端规范检查走 vite+ 的 pnpm 链，会按自己的 virtual
+#  store 口径重建 node_modules，既不用 _cacache、也覆盖不了已装结果；而只读挂
+#  进去的 node_modules 会让 pnpm / vite 连 slot 与 .vite-temp 都建不出来
+#  （ISSUE #165）。所以 use 模式**只取 Go 模块缓存**，前端的依赖安装回到
+#  frontend-install.sh 自己 npm ci（锁清单哈希一致时跳过）。
+#  ⚠️ 缓存根必须落在**工作区之外**：gvt 的后端模块 dir="."，会走遍全仓；
+#     仓库内多出几百兆模块缓存会被当成源码扫描（gofmt / 行数 / TODO 必红），
+#     且它不读 .gitignore —— 现场见 ISSUE #165：构建 cnb-709-1k4s01fdm 把
+#     .build-cache/paths/pkg/mod/... 里的模板文件当 Go 源码逐个报语法错，
+#     后端检查的 format / line_count / todo_fixme 一屏判红。
 #
 #  ── 三种模式 ────────────────────────────────────────────────
-#    prepare   判定指纹命中/未命中，写 `<工作区>/.build-cache/base-image.state`
+#    prepare   判定指纹命中/未命中，写 `<缓存根>/base-image.state`
 #              （导出 BASE_IMAGE_REF / BASE_IMAGE_HIT），**永不失败**：
 #              拿不到引擎/镜像仓库时按「未命中」处理，由 build 模式决定成败。
 #    build     指纹未命中才真正构建 + 推送；已命中直接返回（=「跳过」）。
-#    use       把镜像里的 GOMODCACHE / node_modules 取到工作区缓存目录，
-#              供后续 stage 直接复用（不取 = 白构建）。
+#    use       把镜像里的 GOMODCACHE 取到缓存根，供后续步骤直接复用
+#              （不取 = 白构建）。
 #
 #  ── 缓存镜像地址 ────────────────────────────────────────────
 #  默认推到 CNB 制品库（跨节点可复用）：
@@ -46,7 +51,8 @@
 #  ── 可用环境变量 ────────────────────────────────────────────
 #    BASE_IMAGE_REF        覆盖镜像地址（默认由上述规则推导）
 #    DEPS_FINGERPRINT      覆盖指纹（默认按上面三个文件算）
-#    BASE_IMAGE_STATE_FILE 状态文件路径（默认 <工作区>/.build-cache/base-image.state）
+#    BASE_IMAGE_STATE_FILE 状态文件路径（默认 <缓存根>/base-image.state；
+#                          缓存根见 cache_root_dir()，恒在工作区之外）
 #    GOLANG_IMAGE          builder 基础镜像（默认见 image-env.sh）
 #    BASE_IMAGE_USE_FALLBACK_OK
 #                          取缓存失败时是否允许降级（默认 1 = 允许，记日志后继续）
@@ -89,24 +95,26 @@ esac
 DOCKERFILE="docker/base/Dockerfile.deps"
 [ -f "$DOCKERFILE" ] || die "缺少 $DOCKERFILE（缓存镜像的构建定义）"
 
-STATE_DIR="${BASE_IMAGE_CACHE_DIR:-$ROOT_DIR/.build-cache}"
-STATE_FILE="${BASE_IMAGE_STATE_FILE:-$STATE_DIR/base-image.state}"
-
 # ------------------------------------------------------------
 # 缓存根目录（唯一计算处：use / 消费方必须同源）
 #
 #  ⚠️ 工作区路径带构建号（/data/orange-ci/runner/<id>/<SN>-001/workspace），
-#     **每次构建都是新目录** ⇒ 落在工作区里的缓存下次构建不存在。
-#     故优先用节点上的共享目录；取不到时的兜底**也必须在仓库之外**
-#     （2026-10-14，构建 cnb-709-1k4s01fdm：兜底落进工作区后，后端 gvt 的
-#      dir="." 会把缓存当源码扫描，详见 scripts/cnb/cache-root.sh 头部）。
-#  口径与 scripts/cnb/build-binaries.sh / gvt-hook-check.sh 逐字同源
-#  （唯一计算处 = scripts/cnb/cache-root.sh 的 cnb_cache_root）：
+#     **每次构建都是新目录** ⇒ 落在工作区里的缓存下次构建不存在；
+#     而且缓存落在工作区里会被 gvt 的全仓扫描（后端模块 dir="."，不读
+#     .gitignore）当成源码 —— 两条件都指向同一个结论：**缓存根恒在仓外**。
+#  口径与 scripts/cnb/build-binaries.sh / gvt-hook-check.sh 同源：
+#  唯一计算处 = scripts/cnb/cache-root.sh 的 cnb_cache_root（门禁断言三处都调它）。
 #    构件落点 = <缓存根>/paths/pkg/mod（= GOPATH/pkg/mod）与 <缓存根>/npm-cache
 # ------------------------------------------------------------
 cache_root_dir() {
 	cnb_cache_root "$ROOT_DIR"
 }
+
+# 状态文件也放缓存根（工作区之外）：跨 stage 只在本 job 内用，但放工作区等于
+# 往 gvt 的全仓扫描里再塞一个文件（见头部「缓存根必须落在工作区之外」）。
+# ⚠️ 必须在 cache_root_dir 定义**之后**求值（shell 是自上而下执行的）。
+STATE_FILE="${BASE_IMAGE_STATE_FILE:-${BASE_IMAGE_CACHE_DIR:-$(cache_root_dir)}/base-image.state}"
+STATE_DIR="$(dirname "$STATE_FILE")"
 
 # ------------------------------------------------------------
 # 1. 引擎（节点自带的 docker；缺引擎时按模式决定「明确报错」还是「降级」）
@@ -292,10 +300,9 @@ do_use() {
 		"$ENGINE" pull "$IMAGE_REF" || die "拉取缓存镜像失败：$IMAGE_REF"
 	}
 
-	# 缓存落点：与 build-binaries.sh 逐字同源
-	# （默认 <GO_CACHE_ROOT>/paths/pkg/mod，GO_CACHE_ROOT 优先节点共享目录、
-	#   仓外兜底 —— 这里必须算出同一个路径，否则「取出缓存」与
-	#   「编译读缓存」是两处，等于白取；两处同源由门禁 check-dev-multistage 断言）
+	# 缓存落点：与 build-binaries.sh 逐字同源（默认 <缓存根>/paths/pkg/mod，
+	# 缓存根恒在工作区之外 —— 这里必须算出同一个路径，否则「取出缓存」与
+	# 「编译读缓存」是两处，等于白取；两处同源由门禁 check-dev-multistage 断言）
 	_cache_root="$(cache_root_dir)"
 	GO_CACHE_ROOT="$_cache_root"
 	GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/paths}"
@@ -303,9 +310,7 @@ do_use() {
 	_modcache_dir="${GOMODCACHE_DIR:-$GO_PATH_DIR/pkg/mod}"
 	GOMODCACHE="$_modcache_dir"
 	export GOMODCACHE
-	_npm_cache_dir="${NPM_CACHE_DIR:-$GO_CACHE_ROOT/npm-cache}"
-	_frontend_dir="${FRONTEND_DIR:-frontend/management}"
-	mkdir -p "$_modcache_dir" "$_npm_cache_dir" "$_frontend_dir" 2>/dev/null || true
+	mkdir -p "$_modcache_dir" 2>/dev/null || true
 
 	# 用 docker create + docker cp 取出缓存（不启动容器，零运行期行为）
 	_cid="$("$ENGINE" create "$IMAGE_REF" /bin/true)" || die "创建临时容器失败：$IMAGE_REF"
@@ -313,9 +318,8 @@ do_use() {
 	trap "'$ENGINE' rm -f '$_cid' >/dev/null 2>&1 || true" EXIT
 
 	# 先比对内容哈希再决定要不要拷：
-	#   · 目标目录正是「上一次从镜像里取出来的那份缓存」，而且引擎把它当成
-	#     构建上下文挂进了容器（.build-cache 在工作区内）—— 无论目标多旧，
-	#     覆盖它都是无害的：就是「整体替换成镜像里那份」；
+	#   · 目标目录正是「上一次从镜像里取出来的那份缓存」（缓存根在工作区之外、
+	#     跨构建持久）—— 无论目标多旧，覆盖它都是无害的：整体替换成镜像里那份；
 	#   · 已存在**同名内容**时跳过，省掉一次几百兆的复制（日常 push 的常见路径）。
 	#  ⚠️ 只要目录存在就跳过是错的：那会把上一次的旧缓存当成命中，
 	#     而镜像里明明是新的（依赖变过）—— go 于是老老实实重新下载。
@@ -336,36 +340,16 @@ do_use() {
 		fi
 	fi
 
-	# npm 全局下载缓存（_cacache）：只给检查镜像用（二进制线的 node_modules 自己拎）
-	# 同样先比哈希 —— 它比模块缓存小得多，但仍不值得每次白拷。
-	_npm_hash="$("$ENGINE" run --rm --entrypoint cat "$IMAGE_REF" /cache/npmcache-hash 2>/dev/null | tr -d '[:space:]' || true)"
-	_have_npm_hash=""
-	[ -s "$_npm_cache_dir/.cache-hash" ] && _have_npm_hash="$(tr -d '[:space:]' <"$_npm_cache_dir/.cache-hash")"
-	if [ -n "$_npm_hash" ] && [ "$_npm_hash" = "$_have_npm_hash" ]; then
-		log "npm 下载缓存已是最新，跳过拷贝"
-	else
-		log "取出 npm 下载缓存 → $_npm_cache_dir"
-		if "$ENGINE" cp "$_cid:/cache/npmcache/." "$_npm_cache_dir/" >/dev/null 2>&1; then
-			chmod -R u+w "$_npm_cache_dir" 2>/dev/null || true
-			[ -n "$_npm_hash" ] && printf '%s' "$_npm_hash" >"$_npm_cache_dir/.cache-hash" 2>/dev/null || true
-		else
-			warn "npm 下载缓存取出失败（检查镜像会自行联网安装）"
-		fi
-	fi
+	# npm 全局下载缓存（_cacache）与已装好的 node_modules：**不取**（2026-10-14 三轮，
+	# ISSUE #165）。它们的唯一消费者（前端规范检查）已改为不挂缓存 —— 前端镜像走
+	# vite+ 的 pnpm 链，会按自己的 virtual store 口径重建 node_modules，既不用
+	# _cacache、也覆盖不了已装结果；而那份 node_modules 被只读挂进容器时，
+	# pnpm / vite 连 slot 与 .vite-temp 都建不出来（构建 cnb-709-1k4s01fdm-005 即
+	# 「Read-only file system」判红）。取出来没人用 = 每次白拷几百兆。
+	# 二进制线的前端依赖由 frontend-install.sh 自己 npm ci（锁清单哈希一致时跳过）。
+	log "npm 缓存与前端依赖：按当前口径不取出（唯一消费者前端检查已改为不挂缓存）"
 
-	log "取出前端依赖 → $_frontend_dir/node_modules"
-	if [ -d "$_frontend_dir/node_modules" ]; then
-		log "node_modules 已存在，跳过覆盖"
-	else
-		"$ENGINE" cp "$_cid:/cache/node_modules/." "$_frontend_dir/node_modules/" >/dev/null 2>&1 || \
-			warn "前端依赖取出失败（后续会自行 npm ci）"
-		# 写 lock-hash 标记：frontend-install.sh 据此跳过 npm ci
-		if [ -f "$_frontend_dir/package-lock.json" ] && [ -d "$_frontend_dir/node_modules" ]; then
-			sha256sum "$_frontend_dir/package-lock.json" | cut -d' ' -f1 \
-				> "$_frontend_dir/node_modules/.lock-hash" 2>/dev/null || true
-		fi
-	fi
-	log "缓存复用完成（Go 模块 + 前端依赖），后续步骤不再全量下载"
+	log "缓存复用完成（Go 模块缓存），后续 Go 步骤不再全量下载"
 }
 
 case "$MODE" in
