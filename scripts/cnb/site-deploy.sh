@@ -36,6 +36,11 @@ set -eu
 
 cd "$(dirname "$0")/../.."
 
+# 工具链镜像的「显式拉取 + 有限重试」（ISSUE #174：docker run 隐式拉取失败
+# 时只报平台侧 ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉）
+# shellcheck source=scripts/cnb/toolchain-image.sh
+. scripts/cnb/toolchain-image.sh
+
 EDGEONE_PROJECT_NAME="${EDGEONE_PROJECT_NAME:-gopanel-website}"
 EDGEONE_DIST_DIR="${EDGEONE_DIST_DIR:-frontend/vitepress/.vitepress/dist}"
 EDGEONE_CLI_VERSION="${EDGEONE_CLI_VERSION:-latest}"
@@ -103,6 +108,14 @@ SITE_DEPLOY_CMD="npx -y edgeone@$EDGEONE_CLI_VERSION makers deploy $EDGEONE_DIST
 _deploy_t0=$(date +%s)
 if [ -n "$SITE_ENGINE" ]; then
 	echo ">>> [官网部署] 借节点容器引擎：$SITE_ENGINE（镜像 $SITE_NODE_IMAGE）"
+	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）：
+	# 隐式拉取失败时只看到引擎级 ERR_BAD_RESPONSE，排障时无从下手。
+	cnb_pull_image "$SITE_ENGINE" "$SITE_NODE_IMAGE" || {
+		echo "❌ 工具链镜像不可用（拉取重试后仍失败）：$SITE_NODE_IMAGE" >&2
+		echo "   · 这是**拉镜像**这一步失败（registry 502 / 连接重置），不是代码问题；" >&2
+		echo "   · 明细见上方 [toolchain-image] 的输出；可用 CNB_IMAGE_PULL_RETRY 放大重试次数。" >&2
+		exit 1
+	}
 	# shellcheck disable=SC2016  # 命令串需在容器内展开
 	"$SITE_ENGINE" run --rm \
 		-v "$PWD:/work" -w /work \

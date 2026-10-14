@@ -40,6 +40,11 @@ set -eu
 
 cd "$(dirname "$0")/../.."
 
+# 工具链镜像的「显式拉取 + 有限重试」（ISSUE #174：docker run 隐式拉取失败
+# 时只报平台侧 ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉）
+# shellcheck source=scripts/cnb/toolchain-image.sh
+. scripts/cnb/toolchain-image.sh
+
 SITE_DIR="${SITE_DIR:-frontend/vitepress}"
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
 SITE_NODE_IMAGE="${SITE_NODE_IMAGE:-node:22-alpine}"
@@ -111,6 +116,14 @@ echo ">>> 官网构建完成：$(find .vitepress/dist -type f | wc -l) 个文件
 
 if [ -n "$SITE_ENGINE" ]; then
 	echo ">>> [官网构建] 借节点容器引擎：$SITE_ENGINE（镜像 $SITE_NODE_IMAGE）"
+	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）：
+	# 隐式拉取失败时只看到引擎级 ERR_BAD_RESPONSE，排障时无从下手。
+	cnb_pull_image "$SITE_ENGINE" "$SITE_NODE_IMAGE" || {
+		echo "❌ 工具链镜像不可用（拉取重试后仍失败）：$SITE_NODE_IMAGE" >&2
+		echo "   · 这是**拉镜像**这一步失败（registry 502 / 连接重置），不是代码问题；" >&2
+		echo "   · 明细见上方 [toolchain-image] 的输出；可用 CNB_IMAGE_PULL_RETRY 放大重试次数。" >&2
+		exit 1
+	}
 	echo ">>> [官网构建] npm 源：$NPM_REGISTRY"
 	# shellcheck disable=SC2016  # $SITE_BUILD_CMD 需在容器内展开，不能由宿主机替换
 	"$SITE_ENGINE" run --rm \

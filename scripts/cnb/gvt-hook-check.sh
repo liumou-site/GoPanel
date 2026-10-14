@@ -253,6 +253,11 @@ fi
 # 依赖缓存根（唯一计算处，与二进制线 / 缓存镜像线同源）
 # shellcheck source=scripts/cnb/cache-root.sh
 . "$ROOT_DIR/scripts/cnb/cache-root.sh"
+# 镜像「拉取 + 有限重试」的公共实现（ISSUE #174）：本脚本自 ISSUE #51 起
+# 就每次强制拉取，但**没有重试** —— 现场（构建 cnb-b9j-1k4t2s2g6-004）
+# registry 回 `socket hang up`（ECONNRESET），一次抖动就让整条检查线判红。
+# shellcheck source=scripts/cnb/toolchain-image.sh
+. "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
 # 兜底地址与 .cnb/env.yml / scripts/cnb/image-env.sh 同源（CNB 制品库）。
 BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/backend:latest}}"
@@ -808,7 +813,7 @@ pull_image() {
 		log "⚠️  跳过镜像拉取（GVT_CHECK_IMAGE_PULL=0，使用节点已有镜像）：$_img"
 		return 0
 	fi
-	log "拉取检查镜像（强制刷新到远端最新，上界 ${GVT_PULL_TIMEOUT}s）：$_img"
+	log "拉取检查镜像（强制刷新到远端最新，上界 ${GVT_PULL_TIMEOUT}s，失败重试）：$_img"
 	_pull_rc=0
 	(
 		# 直写 CI 日志：拉取是最容易卡住的一步，必须和检查输出一样看得见。
@@ -822,7 +827,12 @@ pull_image() {
 		# shellcheck disable=SC2086
 		set -- $GATE_ENGINE_SET
 		IFS="$_old_ifs"
-		gvt_with_timeout "$GVT_PULL_TIMEOUT" "拉取 $_img" "$@" pull "$_img"
+		# ⚠️ 走 cnb_pull_image（toolchain-image.sh）而不是裸 pull：
+		#    registry 抖动（502 / connection reset）是**瞬时**的，
+		#    一次失败就判红会让门禁结论与被检查的代码无关（ISSUE #174 现场）。
+		#    重试次数沿用 CNB_IMAGE_PULL_RETRY，单次上界仍是 GVT_PULL_TIMEOUT。
+		CNB_IMAGE_PULL_TIMEOUT="$GVT_PULL_TIMEOUT" \
+			cnb_pull_image "$*" "$_img"
 	) || _pull_rc=$?
 	if [ "$_pull_rc" = "124" ] || [ "$_pull_rc" = "137" ]; then
 		die "拉取检查镜像超时（${GVT_PULL_TIMEOUT}s 未返回）：$_img

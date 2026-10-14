@@ -39,6 +39,10 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 	# shellcheck disable=SC1091
 	. "$ROOT_DIR/scripts/cnb/image-env.sh"
 fi
+# 工具链镜像的「显式拉取 + 有限重试」（ISSUE #174：docker run 隐式拉取失败
+# 时只报平台侧 ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉）
+# shellcheck source=scripts/cnb/toolchain-image.sh
+. "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
 FRONTEND_DIR="${FRONTEND_DIR:-frontend/management}"
 NODE_IMAGE="${NODE_IMAGE:-node:22-alpine}"
@@ -116,6 +120,12 @@ if [ "$MODE" = "host" ]; then
 else
 	[ "$DOCKER_READY" = "1" ] || die "选择的 docker 模式但引擎不可用（docker info 失败）：${DOCKER_BIN:-未找到}"
 	log "借节点 docker 执行 npm ci（镜像 $NODE_IMAGE）"
+	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）
+	cnb_pull_image "$DOCKER_BIN" "$NODE_IMAGE" ||
+		die "工具链镜像不可用（拉取重试后仍失败）：$NODE_IMAGE
+      · 这是**拉镜像**这一步失败（registry 502 / 连接重置），不是代码问题；
+      · 明细见上方 [toolchain-image] 的输出；
+      · 需要临时放大重试次数时设 CNB_IMAGE_PULL_RETRY（默认 3）。"
 	"$DOCKER_BIN" run --rm \
 		-u "$CONTAINER_UID:$CONTAINER_GID" \
 		-e HOME=/tmp \
