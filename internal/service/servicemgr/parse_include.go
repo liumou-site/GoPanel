@@ -142,6 +142,9 @@ func (s *Service) nativeFragments(cfg *servicemgrdata.ConfigInfo, read nginxIncl
 			if count >= maxSiteParseFiles {
 				return out
 			}
+			if strings.HasSuffix(name, `.disabled`) {
+				continue // 停用站点已下线，不作为生效站点解析
+			}
 			logical := d.Path + `/` + name
 			data, err := os.ReadFile(s.hostReadablePath(logical))
 			if err != nil {
@@ -163,6 +166,9 @@ func (s *Service) dockerFragments(c *container.Summary,
 		for _, name := range d.Files {
 			if count >= maxSiteParseFiles {
 				return out
+			}
+			if strings.HasSuffix(name, `.disabled`) {
+				continue // 停用站点已下线，不作为生效站点解析
 			}
 			logical := d.Path + `/` + name
 			data, _, _, err := s.readDockerFile(c, logical)

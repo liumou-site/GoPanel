@@ -37,7 +37,9 @@ func checkTarget(target *Target) error {
 	}
 	args := []string{`-t`}
 	if target.Kind == KindCaddy {
-		args = []string{`validate`, `--config`, filepath.Join(target.ConfDir, `Caddyfile`)}
+		// --adapter caddyfile 显式指定适配器：主配置文件名固定为 Caddyfile，
+		// 但显式声明可避免日后改名为非约定名时 Caddy 无法识别格式。
+		args = []string{`validate`, `--adapter`, `caddyfile`, `--config`, filepath.Join(target.ConfDir, CaddyMainName)}
 	}
 	res := gcsexec.Run(15, bin, args...)
 	if res.Err != nil && strings.TrimSpace(res.Output) == `` {
@@ -55,7 +57,7 @@ func checkInContainer(target *Target) (string, int, error) {
 	name := target.Container
 	switch target.Kind {
 	case KindCaddy:
-		return servicemgr.Svc.ContainerExec(name, []string{`caddy`, `validate`, `--config`, caddyMainFileLogical(target)})
+		return servicemgr.Svc.ContainerExec(name, []string{`caddy`, `validate`, `--adapter`, `caddyfile`, `--config`, caddyMainFileLogical(target)})
 	case KindOpenResty:
 		out, code, err := servicemgr.Svc.ContainerExec(name, []string{`openresty`, `-t`})
 		if code == 127 || (err != nil && code == -1) {
@@ -121,7 +123,7 @@ func ensureCaddyImport(target *Target) error {
 	if err := os.MkdirAll(target.ConfDir, 0o750); err != nil {
 		return fmt.Errorf(`创建 caddy 配置目录失败: %w`, err)
 	}
-	mainFile := filepath.Join(target.ConfDir, `Caddyfile`)
+	mainFile := filepath.Join(target.ConfDir, CaddyMainName)
 	// #nosec G304 -- 路径为目标站点配置目录下的固定主配置名
 	existing, err := os.ReadFile(mainFile)
 	switch {

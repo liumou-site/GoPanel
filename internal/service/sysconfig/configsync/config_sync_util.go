@@ -2,6 +2,7 @@
 package configsync
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,20 @@ func (s *ConfigSyncService) proxyDials(proxy *proxydata.ReverseProxy) ([]string,
 		dials = append(dials, detail.Dials...)
 	}
 	return dials, nil
+}
+
+// reverseDialsOrFallback 反向代理的 dial 列表：站点未绑定上游（dials 为空）时
+// 回退为本机监听端口，避免渲染出参数为空的 reverse_proxy / proxy_pass。
+// nginx 系渲染（renderNginxReverseSite）与本函数同口径，保证多服务行为一致。
+func reverseDialsOrFallback(proxy *proxydata.ReverseProxy, dials []string) []string {
+	if len(dials) > 0 {
+		return dials
+	}
+	port := proxy.ListenPort
+	if port <= 0 {
+		port = 80
+	}
+	return []string{fmt.Sprintf("127.0.0.1:%d", port)}
 }
 
 // proxyStatusOf 代理生效状态（渲染与导出指纹共用）

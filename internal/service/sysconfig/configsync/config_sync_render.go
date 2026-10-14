@@ -23,7 +23,10 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 	if proxy.SslEnabled == `on` || proxy.Protocol == `https` {
 		sb.WriteString(s.tlsLine(proxy))
 	}
-	dialList := strings.Join(dials, " ")
+	// 无上游后端（站点尚未绑定上游）时回退本机端口，保证 reverse_proxy 参数完整；
+	// Caddyfile 的 reverse_proxy 不接受空参数列表，否则整份配置加载失败
+	// （nginx 渲染同口径回退 127.0.0.1:<端口>，两侧行为保持一致）。
+	dialList := strings.Join(reverseDialsOrFallback(proxy, dials), " ")
 	policy := caddyLoadBalancePolicy(proxy.LoadBalance)
 	if proxy.PathPrefix() != `/` {
 		// 注意：Caddyfile 的 handle_path 参数本身即带通配（/api*），不要再补 *
@@ -82,10 +85,25 @@ func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, kind str
 func (s *ConfigSyncService) renderLayer4(proxy *proxydata.ReverseProxy) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))
-	fmt.Fprintf(&sb, ":%d {\n", proxy.ListenPort)
+	// 端口与后端目标缺失时回退占位值：":0" 与空 proxy 都会让 Caddy 直接拒绝
+	// 加载整份配置。占位配置可加载但不会真正转发，用户补齐字段后即生效
+	// （与 nginx stream 渲染的空值兜底同口径）。
+	listen := proxy.ListenPort
+	if listen <= 0 {
+		listen = 1
+	}
+	target := strings.TrimSpace(proxy.ProxyTarget)
+	if target == `` {
+		target = `127.0.0.1:1`
+	}
+	proto := strings.TrimSpace(proxy.ProxyProtocol)
+	if proto == `` {
+		proto = `tcp`
+	}
+	fmt.Fprintf(&sb, ":%d {\n", listen)
 	sb.WriteString("\tlayer4 {\n")
-	fmt.Fprintf(&sb, "\t\t@m proxy %s\n", proxy.ProxyProtocol)
-	fmt.Fprintf(&sb, "\t\troute @m { proxy %s }\n", quoteCaddyToken(proxy.ProxyTarget))
+	fmt.Fprintf(&sb, "\t\t@m proxy %s\n", proto)
+	fmt.Fprintf(&sb, "\t\troute @m { proxy %s }\n", quoteCaddyToken(target))
 	sb.WriteString("\t}\n")
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
 	sb.WriteString("}\n")

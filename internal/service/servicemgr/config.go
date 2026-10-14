@@ -187,7 +187,12 @@ func (s *Service) readDockerFile(c *container.Summary, logicalPath string) (
 	return data, hostPath, `docker_api`, nil
 }
 
-// listConfNames 列出目录下的 .conf 普通文件名（排序）。
+// siteConfSuffixes 站点配置文件后缀：nginx 系为 .conf，caddy 为 .caddyfile / .caddy；
+// .disabled 为面板停用后改名后缀（停用的站点仍应可见，供用户识别与恢复）。
+var siteConfSuffixes = []string{`.conf`, `.caddyfile`, `.caddy`, `.disabled`}
+
+// listConfNames 列出目录下的站点配置普通文件名（排序）。覆盖 nginx 与 caddy 两套
+// 命名（caddy 片段为 *.caddyfile），并含停用后的 *.disabled 文件。
 func listConfNames(dir string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -197,10 +202,22 @@ func listConfNames(dir string) []string {
 	}
 	out := []string{}
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), `.conf`) {
-			out = append(out, e.Name())
+		if e.IsDir() || !hasSiteConfSuffix(e.Name()) {
+			continue
 		}
+		out = append(out, e.Name())
 	}
 	sort.Strings(out)
 	return out
+}
+
+// hasSiteConfSuffix 文件名是否带站点配置后缀。
+func hasSiteConfSuffix(name string) bool {
+	lower := strings.ToLower(name)
+	for _, suffix := range siteConfSuffixes {
+		if strings.HasSuffix(lower, suffix) {
+			return true
+		}
+	}
+	return false
 }

@@ -53,7 +53,10 @@ var catalog = []*servicemgrdata.Entry{
 		ConfigFiles: []servicemgrdata.ConfigFileSpec{
 			{Path: `/etc/caddy/Caddyfile`, Description: `Caddyfile 站点配置文件`},
 		},
-		SiteDirs:   []string{},
+		// caddy 的站点片段与主 Caddyfile 同目录（主配置 import *.caddyfile），
+		// 因此站点目录即配置目录本身。列在 SiteDirs 后，除托管站点扫描外，
+		// 也让容器形态的站点配置目录探测 / 主配置读取白名单覆盖该目录。
+		SiteDirs:   []string{`/etc/caddy`},
 		ImageHints: []string{`caddy`},
 	},
 

@@ -33,9 +33,8 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	if port <= 0 {
 		port = 80
 	}
-	if len(dials) == 0 {
-		dials = []string{fmt.Sprintf("127.0.0.1:%d", port)}
-	}
+	// 未绑定上游时回退本机端口（与 caddy 渲染同口径，见 reverseDialsOrFallback）。
+	dials = reverseDialsOrFallback(proxy, dials)
 	group := safeFileName(proxy.Name) + `_backend`
 	sb.WriteString("upstream " + group + " {\n")
 	for _, dial := range dials {
