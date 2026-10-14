@@ -267,21 +267,62 @@ const docTemplate = `{
                 }
             }
         },
-        "/backup/export": {
+        "/backup/download": {
             "get": {
-                "description": "打包面板运行期数据（sqlite、证书、上传）与配置文件为 ZIP，供迁移/恢复",
+                "description": "凭导出任务的 task_id 下载 ZIP 产物；产物保留 24 小时后自动回收",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "下载导出产物",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "导出任务 ID",
+                        "name": "task_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "ZIP 附件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "任务不存在 / 尚未产出",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/export": {
+            "post": {
+                "description": "创建后台导出任务并立即返回 task_id：打包 data/ 与 config/config.toml 为 ZIP，\n逐文件进度写任务日志文件（\u003ctask_id\u003e_data.task，前端实时渲染）；\n任务成功后调 /backup/download?task_id=… 下载产物（保留 24 小时）",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "backup"
                 ],
-                "summary": "导出全量数据",
+                "summary": "导出全量数据（后台任务）",
                 "responses": {
                     "200": {
-                        "description": "ZIP 附件下载",
+                        "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有导出任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -289,7 +330,7 @@ const docTemplate = `{
         },
         "/backup/import": {
             "post": {
-                "description": "上传此前导出的 ZIP，解压覆盖运行期数据与配置；导入后需重启面板",
+                "description": "上传 ZIP 包（落临时文件，不占内存）后创建后台导入任务并返回 task_id；\n解压进度写任务日志文件，完成后需重启面板生效",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -299,7 +340,7 @@ const docTemplate = `{
                 "tags": [
                     "backup"
                 ],
-                "summary": "导入全量数据",
+                "summary": "导入全量数据（后台任务）",
                 "parameters": [
                     {
                         "type": "file",
@@ -311,7 +352,13 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有导入任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -5913,17 +5960,76 @@ const docTemplate = `{
         },
         "/manager/docker/image_import": {
             "post": {
-                "description": "上传镜像 tar 包并导入到 Docker",
+                "description": "上传镜像 tar 包（落临时文件）后创建后台导入任务并返回 task_id，\n引擎加载输出逐行写任务日志，前端读日志文件即可看到实时进度",
+                "consumes": [
+                    "multipart/form-data"
+                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "docker"
                 ],
-                "summary": "导入镜像",
+                "summary": "导入镜像（后台任务）",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "镜像归档（.tar / .tar.gz / .tgz / .tar.zst）",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有导入任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/image_pull": {
+            "post": {
+                "description": "按镜像引用创建「拉取镜像」后台任务并立即返回 task_id；配置了镜像站时经其加速，拉完改回正式引用并清理临时标签",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "拉取镜像",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像引用（如 nginx:1.27、bitnami/redis:7）",
+                        "name": "image",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "镜像引用为空或不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同一镜像已有拉取任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9977,6 +10083,18 @@ const docTemplate = `{
                         "description": "仅返回可升级的应用（已安装且商店版本更新）",
                         "name": "upgradable",
                         "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码（默认 1）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 10）",
+                        "name": "size",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -9991,10 +10109,22 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/service.StoreAppView"
-                                            }
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.ListData"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/service.StoreAppView"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
                                         }
                                     }
                                 }
@@ -10979,6 +11109,41 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "任务不支持强制终止 / 未在执行",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/tasks/{id}/logs": {
+            "get": {
+                "description": "读取任务日志文件（\u003c任务ID\u003e_\u003c类型\u003e.task）内容，供前端实时渲染进度",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "task"
+                ],
+                "summary": "任务日志",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（logs 为日志文本，任务日志已轮转清理时可能为空）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "任务不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }

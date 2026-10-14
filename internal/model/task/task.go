@@ -77,6 +77,8 @@ const (
 	OperateComposeCreate = `compose_create`
 	// OperateImageUpdate 镜像更新（拉取远程最新镜像）
 	OperateImageUpdate = `image_update`
+	// OperateImagePull 手动拉取镜像（按引用拉取，本地有没有都行）
+	OperateImagePull = `image_pull`
 	// OperateServiceInstall 宿主机服务在线安装
 	OperateServiceInstall = `service_install`
 	// OperateContainerCreate 创建容器（镜像检查/拉取 + 创建 + 启动）

@@ -18,6 +18,7 @@
 //	POST /manager/docker/registry_check   镜像仓库连通性检测
 //	GET  /manager/docker/image_update_check 镜像更新检测（本地与远端摘要对比）
 //	POST /manager/docker/image_update     拉取镜像更新（后台任务）
+//	POST /manager/docker/image_pull       手动拉取镜像（按引用，经镜像站加速）
 //	GET  /manager/docker/networks         网络列表
 //	POST /manager/docker/network_create   创建网络（IPv4/IPv6 双栈）
 //	POST /manager/docker/network_update   更新网络配置（IPv4/IPv6 开关、子网、网关、选项）
@@ -77,6 +78,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`registry_check`, h.RegistryCheck)
 	g.GET(`image_update_check`, h.ImageUpdateCheck)
 	g.POST(`image_update`, h.ImageUpdate)
+	g.POST(`image_pull`, h.ImagePull)
 	g.GET(`image_clean`, h.ImageClean)
 	g.POST(`image_clean`, h.ImageCleanSubmit)
 	g.GET(`networks`, h.Networks)
