@@ -329,15 +329,64 @@ do_use() {
 	if [ -n "$_img_hash" ] && [ "$_img_hash" = "$_have_hash" ]; then
 		log "Go 模块缓存已是镜像里那份（内容哈希一致），跳过拷贝"
 	else
+		# ── 跨流水线互斥（2026-10-14，构建 cnb-056-1k4s438f8 现场）────────────
+		# dev 线的 dev-binary / gvt-backend / gvt-frontend 是**并发流水线**，
+		# 但按 runner.tags 会落到**同一台**自托管节点（实测三条都命中 bxy2），
+		# 于是它们的 use 同时对着**同一个**缓存根（<缓存根>/paths/pkg/mod）。
+		# 老实现是「rm -rf 目标目录 → docker cp 重建」，两条流水线一前一后进来
+		# 就成了竞态：A 刚 mkdir 完、B 的 rm -rf 把它连根删掉，A 的 cp 于是
+		# 写进一个已被删除的路径 → `docker cp` 静默失败，日志只有一行
+		# 「Go 模块缓存取出失败（后续会自行下载）」，**缓存白取**（004 判红那轮
+		# 的 go_mod_tidy 就是踩着这份空缓存跑的）。
+		#  处置：① 用 flock 把「整体替换」串行化（拿不到 flock 就退化为不加锁，
+		#  行为与从前一致，不因为节点没有 flock 而判红）；
+		#        ② 拷贝先落到**同盘临时目录**，再 `mv` 原子换名 —— 即使另一条
+		#  流水线同时也在拷，读的人看到的要么是旧的完整目录、要么是新的完整
+		#  目录，不会看到「删了一半」的中间态。
 		log "取出 Go 模块缓存 → $_modcache_dir（整体替换为镜像里那份）"
-		rm -rf "$_modcache_dir"
-		mkdir -p "$_modcache_dir"
-		if "$ENGINE" cp "$_cid:/cache/gomodcache/." "$_modcache_dir/" >/dev/null 2>&1; then
-			chmod -R u+w "$_modcache_dir" 2>/dev/null || true
-			[ -n "$_img_hash" ] && printf '%s' "$_img_hash" >"$_modcache_dir/.cache-hash" 2>/dev/null || true
-		else
-			warn "Go 模块缓存取出失败（后续会自行下载）"
-		fi
+		# 临时目录 / 锁 / 旧目录一律落在**目标的父目录**下（即 <缓存根>/paths/pkg/），
+		# 与目标同级：
+		#   · 同级 ⇒ 同一文件系统，`mv` 才是原子换名（跨盘 mv 会退化成拷贝）；
+		#   · **不落在目标目录里面** —— 锁文件若在 `paths/pkg/mod/` 里，
+		#     换名（把 mod 挪走）会连锁一起挪走，后到的流水线又以同名重建它，
+		#     互斥当场失效（本地实测：20 次并发直接报
+		#     `cannot create paths/pkg/mod.lock: Directory nonexistent`）。
+		#   故统一加 `.` 前缀落在父目录：`<缓存根>/paths/pkg/.mod.tmp.<pid>` 等。
+		_dc_parent="$(dirname "$_modcache_dir")"
+		_dc_base="$(basename "$_modcache_dir")"
+		_lock_file="$_dc_parent/.$_dc_base.lock"
+		_tmp_dir="$_dc_parent/.$_dc_base.tmp.$$"
+		_old_dir="$_dc_parent/.$_dc_base.old.$$"
+		mkdir -p "$_dc_parent" 2>/dev/null || true
+		(
+			if command -v flock >/dev/null 2>&1; then
+				flock 9 || true
+			fi
+			rm -rf "$_tmp_dir"
+			mkdir -p "$_tmp_dir"
+			if ! "$ENGINE" cp "$_cid:/cache/gomodcache/." "$_tmp_dir/" >/dev/null 2>&1; then
+				rm -rf "$_tmp_dir"
+				warn "Go 模块缓存取出失败（后续会自行下载）"
+				exit 0
+			fi
+			chmod -R u+w "$_tmp_dir" 2>/dev/null || true
+			[ -n "$_img_hash" ] && printf '%s' "$_img_hash" >"$_tmp_dir/.cache-hash" 2>/dev/null || true
+			# 原子换名：先把旧目录挪走，再把新目录就位 —— 读的人要么看到旧的完整
+			# 目录、要么看到新的完整目录，不会看到「删了一半」的中间态。
+			rm -rf "$_old_dir"
+			if [ -e "$_modcache_dir" ]; then
+				mv "$_modcache_dir" "$_old_dir" 2>/dev/null || rm -rf "$_modcache_dir"
+			fi
+			if mv "$_tmp_dir" "$_modcache_dir" 2>/dev/null; then
+				rm -rf "$_old_dir"
+			else
+				# 换名失败：把旧目录放回去，别在缓存根里留一个空位。
+				[ -e "$_old_dir" ] && mv "$_old_dir" "$_modcache_dir" 2>/dev/null || true
+				rm -rf "$_tmp_dir"
+				warn "Go 模块缓存落位失败（并发替换，后续会自行下载）"
+			fi
+		) 9>"$_lock_file"
+		rm -f "$_lock_file" 2>/dev/null || true
 	fi
 
 	# npm 全局下载缓存（_cacache）与已装好的 node_modules：**不取**（2026-10-14 三轮，

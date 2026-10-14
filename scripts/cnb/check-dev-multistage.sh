@@ -1863,6 +1863,44 @@ if grep -qF 'deps_cache_mount_args' scripts/cnb/gvt-hook-check.sh; then
 else
 	bad "gvt-hook-check.sh 没有缓存挂载 —— gvt 线取出来的缓存没有任何消费者（ISSUE #160 二轮）"
 fi
+# ④b gvt 检查容器的 Go 模块缓存挂载**必须可写**（2026-10-14，构建 cnb-056-1k4s438f8-004）
+#  历史口径是 `:ro`，理由是「go 只读模块缓存」—— 这条判断是错的：`go mod tidy` /
+#  `go test` 会往 `$GOMODCACHE/cache/download/.../@v/*.lock` 写下载锁，`tidy` 还要
+#  补下测试依赖模块。只读挂载下它们报 `open ...: read-only file system`，
+#  go mod tidy 退出码 1 → go_mod_tidy 判红，而**这与本次改动毫无关系**。
+#  现场：
+#    github.com/OneOfOne/xxhash: open .../xxhash/@v/v1.2.2.lock: read-only file system
+#    ✗ . - go mod tidy 执行失败，请检查依赖配置
+#  属主安全改由「容器以构建用户身份运行（run_module 的 -u）」保证，不再是只读挂载。
+if grep -v '^[[:space:]]*#' scripts/cnb/gvt-hook-check.sh |
+	grep -qE '"[$_]?_?dc_mod:\$_dc_mod:ro"|\$GOMODCACHE_DIR:[^"]*:ro'; then
+	bad "gvt-hook-check.sh 又把 Go 模块缓存只读挂进检查容器 —— go mod tidy / go test 会写 @v/*.lock 与测试依赖，只读挂载下必报 read-only file system 并判红（cnb-056-1k4s438f8-004）"
+else
+	ok "gvt-hook-check.sh 的 Go 模块缓存为可写挂载（go mod tidy 能写 @v/*.lock）"
+fi
+if grep -qE 'run --rm --init -t --pull=always' scripts/cnb/gvt-hook-check.sh &&
+	grep -qE '\-u "\$\(id -u\):\$\(id -g\)"' scripts/cnb/gvt-hook-check.sh; then
+	ok "gvt-hook-check.sh 的检查容器以构建用户身份运行（可写缓存不落 root 属主文件）"
+else
+	bad "gvt-hook-check.sh 的检查容器未显式指定运行用户 —— 可写挂载缓存会写进 root 属主文件，下次构建清不掉"
+fi
+# ④c 缓存取出必须抗「同节点并发流水线互踩」（2026-10-14，cnb-056-1k4s438f8 现场）
+#  dev-binary / gvt-backend / gvt-frontend 是并发流水线却同落一台节点（实测都在 bxy2），
+#  共用同一个缓存根。老实现「rm -rf 目标 → docker cp 重建」在两条流水线一前一后进来时
+#  互相删对方刚建好的目录，docker cp 静默失败、日志只有一行「取出失败」= 缓存白取。
+#  现在必须：① flock 串行化；② 先拷到同盘临时目录再 mv 原子换名；
+#  ③ 锁与临时目录落在**父目录**（落在目标目录里面会被换名一起挪走，互斥当场失效）。
+if grep -qF 'flock 9' scripts/cnb/base-image.sh; then
+	ok "base-image.sh 的缓存取出做了跨流水线互斥（flock）"
+else
+	bad "base-image.sh 的缓存取出没有互斥 —— 同节点并发流水线会互相 rm -rf，缓存白取"
+fi
+if grep -qE '\.\$_dc_base\.lock' scripts/cnb/base-image.sh; then
+	ok "base-image.sh 的锁/临时目录落在目标父目录（原子换名才成立）"
+else
+	bad "base-image.sh 的锁文件没落在目标父目录 —— 换名会把它一起挪走，互斥失效"
+fi
+
 # ⑤ 取出口径三处同源（漂移会出现「取出来了、用它的那方读的是另一个目录」）
 #    ⚠️ 2026-10-14 起口径不再内联，而是**统一走 cnb_cache_root**（唯一计算处），
 #       本项改为断言三处都调它 —— 内联副本正是「缓存落进工作区被 gvt 扫」的根因。

@@ -88,10 +88,24 @@
 #  本脚本只负责「把它挂进去」——取缓存与挂载分开，各自可单独跑、单独排障。
 #  ⚠️ 缓存**缺失时一个参数都不加**：退回「镜像自己联网装」的老路径，
 #     行为不退化（宁可慢一点，也不要一个挂不上的空目录把检查整红）。
-#  ⚠️ 只读挂载：检查容器以 root 跑，可写挂载会把 root 属主的文件写进节点共享
-#     缓存目录（下次构建清不掉）。⚠️ 但也因此**只能挂「只读也能用」的目录**：
-#     Go 模块缓存只读可用（go 只读它，写的是 GOCACHE / GOTMPDIR），前端装依赖
-#     不可用（见上）。新增挂载前先问一句「容器会不会往它里面写」。
+#  ⚠️ **Go 模块缓存必须可写挂载**（2026-10-14，构建 cnb-056-1k4s438f8-004）：
+#     历史口径是 `:ro`（「go 只读模块缓存、写的是 GOCACHE / GOTMPDIR」），
+#     这条判断是错的 —— `go mod tidy` / `go test` / `go vet` 会往
+#     **模块缓存自己**里写两样东西：
+#       · `$GOMODCACHE/cache/download/.../@v/*.lock`（下载锁，命令级必写）；
+#       · `tidy` 还会补下 `go.sum` 之外的测试依赖模块。
+#     只读挂载下它们直接报 `open ...: read-only file system`，`go mod tidy`
+#     退出码 1 → gvt 的 go_mod_tidy 项判红 —— 而**这与本次改动毫无关系**，
+#     现场（cnb-056-1k4s438f8-004）正是：
+#       github.com/OneOfOne/xxhash: open .../xxhash/@v/v1.2.2.lock: read-only file system
+#       ✗ . - go mod tidy 执行失败，请检查依赖配置
+#     ⚠️ 为什么可以可写：缓存根**恒在工作区之外**（scripts/cnb/cache-root.sh
+#        的硬约束），节点共享目录本就归构建用户所有；容器内以 root 跑会留下
+#        root 属主文件，故容器**显式以构建用户身份**运行（见 run_module 的
+#        `-u`），写出来的文件属主与宿主一致，下次构建清得掉。
+#     ⚠️ 仍然**只挂 Go 侧**：前端装依赖走 vite+ 的 pnpm 链，既不用这份缓存、
+#        也不该被它干扰（见上）。新增挂载前先问一句「容器会不会往它里面写」——
+#        会写，就得可写挂载并保证属主正确。
 #
 #  ── 可覆盖的环境变量 ────────────────────────────────────────
 #    GVT_CHECK_MODULES       指定要检查的模块（**取第一个**，逗号/空格分隔均可）
@@ -490,11 +504,12 @@ mkdir -p "$GVT_CHECK_CACHE_DIR"
 # ------------------------------------------------------------
 # 依赖缓存挂载（见头部「依赖缓存镜像复用」）
 #
-#  逐行输出 `-v <宿主机路径>:<容器路径>:ro` 位参，调用处用 $(...) 展开：
+#  逐行输出 `-v <宿主机路径>:<容器路径>` 位参，调用处用 $(...) 展开：
 #    · 目录不存在（缓存没取到）→ 一个参数都不输出，退回镜像自装；
-#    · 挂进容器的一律 :ro：检查容器以 root 跑，可写挂载会把 root 属主文件写进
-#      节点共享缓存目录（下次构建清不掉）；gvt 前端镜像默认用户是 `vp`
-#      （非 root），只读挂载世界可读即可；
+#    · **不带 `:ro`**：go 会往模块缓存里写下载锁（`.../@v/*.lock`），`go mod tidy`
+#      还会补下测试依赖模块 —— 只读挂载下 `go mod tidy` 必报
+#      `read-only file system` 并退出 1，把检查线判红（现场 cnb-056-1k4s438f8-004）。
+#      属主安全由「容器以构建用户身份运行（run_module 的 `-u`）」保证；
 #    · 例外：node_modules **不在这里挂**（它随工作区整目录进容器，且工具链要写它）
 #      —— 见 deps_cache_mount_args 里那段注释（2026-10-14 前端判红的根因）。
 # ------------------------------------------------------------
@@ -521,10 +536,17 @@ deps_cache_mount_args() {
 	[ "$_dc_module" = "backend" ] || return 0
 	# 只挂 Go 模块缓存（容器内**同路径**，GOMODCACHE 由 go_limits_env_args 注入）。
 	# 缓存根在工作区之外，容器里看到的与节点上是同一份 —— 不需要额外挂载点。
+	# ⚠️ **不带 `:ro`**：go 会往模块缓存里写 `cache/download/.../@v/*.lock`
+	#    （命令级必写），`go mod tidy` 还会补下测试依赖模块。只读挂载下
+	#    `go mod tidy` 必报 `read-only file system` 并退出 1（现场
+	#    cnb-056-1k4s438f8-004：go_mod_tidy 判红，与本次改动无关）。
+	#    可写挂载的安全性由「缓存根在仓外 + 容器以构建用户身份运行」保证：
+	#    见头部「Go 模块缓存必须可写挂载」与 run_module 的 `-u`。
 	_dc_mod="$GOMODCACHE_DIR"
 	[ -n "$_dc_mod" ] || _dc_mod="$(cache_root_for_gvt)/paths/pkg/mod"
 	if [ -d "$_dc_mod" ]; then
-		printf '%s\n' "-v" "$_dc_mod:$_dc_mod:ro"
+		mkdir -p "$_dc_mod/cache/download" 2>/dev/null || true
+		printf '%s\n' "-v" "$_dc_mod:$_dc_mod"
 	fi
 }
 
@@ -883,6 +905,12 @@ run_module() {
 	#    已经报过），复位后回放函数的行计数从头开始，不会与拉取那几行打架。
 	_log="${3:-$GVT_CHECK_CACHE_DIR/gvt-check-$(printf '%s' "$_id" | tr '/' '-').log}"
 	log "---- gvt hook -m $_id（$_img）----"
+	# ⚠️ 容器以**构建用户**身份运行（`-u $(id -u):$(id -g)`），不再是 root：
+	#    依赖缓存是**可写**挂载（见 deps_cache_mount_args 与头部说明），
+	#    root 写进去的文件属主是 root，下次构建（非 root）清不掉；
+	#    以当前用户跑则写出来的文件与宿主同属主，缓存能长期复用。
+	#    镜像入口脚本自己会处理「工作区不可写 → sudo -n 以 root 重跑」
+	#    这条兼容路径（gvt issue #247），故非 root 起跑不影响它能干活。
 	: >"$_log"
 	(
 		_old_ifs="$IFS"
@@ -893,6 +921,7 @@ run_module() {
 		IFS="$_old_ifs"
 		"$@" run --rm --init -t --pull=always \
 			--shm-size="$GVT_CHECK_SHM_SIZE" \
+			-u "$(id -u):$(id -g)" \
 			-v "$PWD:$PWD" -w "$PWD" \
 			-e WORKSPACE="$PWD" \
 			-e CI=true \
