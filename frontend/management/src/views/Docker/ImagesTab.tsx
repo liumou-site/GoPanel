@@ -1,8 +1,9 @@
-/** Docker 镜像标签页：列表筛选 + 上传导入 + 清理 + 删除 + 更新检测/拉取 + 详情 */
+/** Docker 镜像标签页：列表筛选 + 拉取 + 上传导入 + 清理 + 删除 + 更新检测/拉取 + 详情 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Select, Space, Table, message } from "antd";
 import {
+  CloudDownloadOutlined,
   CloudUploadOutlined,
   ClearOutlined,
   ReloadOutlined,
@@ -25,6 +26,7 @@ import { ImagesColumns } from "./ImagesColumns";
 import ImageDetailDrawer from "./ImageDetailDrawer";
 import CleanImagesModal from "./CleanImagesModal";
 import UploadImageModal from "./UploadImageModal";
+import PullImageModal from "./PullImageModal";
 import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import "./docker.css";
@@ -35,6 +37,7 @@ export default function ImagesTab() {
   const [name, setName] = useState("");
   // 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签 / 空=全部
   const [dangling, setDangling] = useState<string>("");
+  const [pullOpen, setPullOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   // 更新检测结果（镜像 ID → 检测条目）与正在进行的拉取任务
@@ -170,6 +173,12 @@ export default function ImagesTab() {
         <Button onClick={() => load()}>查询</Button>
         <Button
           type="primary"
+          icon={<CloudDownloadOutlined />}
+          onClick={() => setPullOpen(true)}
+        >
+          拉取
+        </Button>
+        <Button
           icon={<CloudUploadOutlined />}
           onClick={() => setImportOpen(true)}
         >
@@ -205,6 +214,11 @@ export default function ImagesTab() {
         detail={detail}
         loading={detailLoading}
         onClose={() => setDetailOpen(false)}
+      />
+      <PullImageModal
+        open={pullOpen}
+        onCancel={() => setPullOpen(false)}
+        onTaskCreated={updateTask.open}
       />
       <UploadImageModal
         open={importOpen}

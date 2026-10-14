@@ -2874,24 +2874,56 @@ paths:
       summary: 获取SM2公钥
       tags:
       - auth
-  /backup/export:
+  /backup/download:
     get:
-      description: 打包面板运行期数据（sqlite、证书、上传）与配置文件为 ZIP，供迁移/恢复
+      description: 凭导出任务的 task_id 下载 ZIP 产物；产物保留 24 小时后自动回收
+      parameters:
+      - description: 导出任务 ID
+        in: query
+        name: task_id
+        required: true
+        type: string
       produces:
-      - application/json
+      - application/octet-stream
       responses:
         "200":
           description: ZIP 附件下载
           schema:
             type: string
-      summary: 导出全量数据
+        "404":
+          description: 任务不存在 / 尚未产出
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 下载导出产物
+      tags:
+      - backup
+  /backup/export:
+    post:
+      description: |-
+        创建后台导出任务并立即返回 task_id：打包 data/ 与 config/config.toml 为 ZIP，
+        逐文件进度写任务日志文件（<task_id>_data.task，前端实时渲染）；
+        任务成功后调 /backup/download?task_id=… 下载产物（保留 24 小时）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（返回 task_id）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 已有导出任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导出全量数据（后台任务）
       tags:
       - backup
   /backup/import:
     post:
       consumes:
       - multipart/form-data
-      description: 上传此前导出的 ZIP，解压覆盖运行期数据与配置；导入后需重启面板
+      description: |-
+        上传 ZIP 包（落临时文件，不占内存）后创建后台导入任务并返回 task_id；
+        解压进度写任务日志文件，完成后需重启面板生效
       parameters:
       - description: 此前导出的 gopanel-data-*.zip
         in: formData
@@ -2902,10 +2934,14 @@ paths:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（返回 task_id）
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 导入全量数据
+        "409":
+          description: 已有导入任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导入全量数据（后台任务）
       tags:
       - backup
   /bastion/export:
@@ -6589,15 +6625,56 @@ paths:
       - docker
   /manager/docker/image_import:
     post:
-      description: 上传镜像 tar 包并导入到 Docker
+      consumes:
+      - multipart/form-data
+      description: |-
+        上传镜像 tar 包（落临时文件）后创建后台导入任务并返回 task_id，
+        引擎加载输出逐行写任务日志，前端读日志文件即可看到实时进度
+      parameters:
+      - description: 镜像归档（.tar / .tar.gz / .tgz / .tar.zst）
+        in: formData
+        name: file
+        required: true
+        type: file
       produces:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（返回 task_id）
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 导入镜像
+        "409":
+          description: 已有导入任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导入镜像（后台任务）
+      tags:
+      - docker
+  /manager/docker/image_pull:
+    post:
+      description: 按镜像引用创建「拉取镜像」后台任务并立即返回 task_id；配置了镜像站时经其加速，拉完改回正式引用并清理临时标签
+      parameters:
+      - description: 镜像引用（如 nginx:1.27、bitnami/redis:7）
+        in: query
+        name: image
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data.task_id 为后台任务 ID）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 镜像引用为空或不合法
+          schema:
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 同一镜像已有拉取任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 拉取镜像
       tags:
       - docker
   /manager/docker/image_remove:
@@ -9254,6 +9331,14 @@ paths:
         in: query
         name: upgradable
         type: boolean
+      - description: 页码（默认 1）
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数（默认 10）
+        in: query
+        name: size
+        type: integer
       produces:
       - application/json
       responses:
@@ -9264,9 +9349,14 @@ paths:
             - $ref: '#/definitions/response.Body'
             - properties:
                 data:
-                  items:
-                    $ref: '#/definitions/service.StoreAppView'
-                  type: array
+                  allOf:
+                  - $ref: '#/definitions/response.ListData'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/service.StoreAppView'
+                        type: array
+                    type: object
               type: object
       summary: 应用列表
       tags:
@@ -9886,6 +9976,29 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 强制终止任务
+      tags:
+      - task
+  /tasks/{id}/logs:
+    get:
+      description: 读取任务日志文件（<任务ID>_<类型>.task）内容，供前端实时渲染进度
+      parameters:
+      - description: 任务ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（logs 为日志文本，任务日志已轮转清理时可能为空）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 任务不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 任务日志
       tags:
       - task
   /tasks/running-count:
