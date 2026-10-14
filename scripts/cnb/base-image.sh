@@ -69,6 +69,9 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 	# shellcheck disable=SC1091
 	. "$ROOT_DIR/scripts/cnb/image-env.sh"
 fi
+# 依赖缓存根（唯一计算处，与二进制线 / 规范检查线同源）
+# shellcheck source=scripts/cnb/cache-root.sh
+. "$ROOT_DIR/scripts/cnb/cache-root.sh"
 
 log() { printf '\033[32m[cnb-base-image]\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m[cnb-base-image]\033[0m %s\n' "$*" >&2; }
@@ -94,22 +97,15 @@ STATE_FILE="${BASE_IMAGE_STATE_FILE:-$STATE_DIR/base-image.state}"
 #
 #  ⚠️ 工作区路径带构建号（/data/orange-ci/runner/<id>/<SN>-001/workspace），
 #     **每次构建都是新目录** ⇒ 落在工作区里的缓存下次构建不存在。
-#     故优先用节点上的共享目录，取不到才退回工作区（行为与旧版一致，不会更差）。
-#  口径与 scripts/cnb/build-binaries.sh 逐字同源（门禁断言两处一致）：
+#     故优先用节点上的共享目录；取不到时的兜底**也必须在仓库之外**
+#     （2026-10-14，构建 cnb-709-1k4s01fdm：兜底落进工作区后，后端 gvt 的
+#      dir="." 会把缓存当源码扫描，详见 scripts/cnb/cache-root.sh 头部）。
+#  口径与 scripts/cnb/build-binaries.sh / gvt-hook-check.sh 逐字同源
+#  （唯一计算处 = scripts/cnb/cache-root.sh 的 cnb_cache_root）：
 #    构件落点 = <缓存根>/paths/pkg/mod（= GOPATH/pkg/mod）与 <缓存根>/npm-cache
 # ------------------------------------------------------------
 cache_root_dir() {
-	if [ -n "${GO_CACHE_ROOT:-}" ]; then
-		printf '%s\n' "$GO_CACHE_ROOT"
-		return 0
-	fi
-	if [ -n "${CNB_RUNNER_SHARED:-}" ] && [ -d "$CNB_RUNNER_SHARED" ] && [ -w "$CNB_RUNNER_SHARED" ]; then
-		printf '%s\n' "$CNB_RUNNER_SHARED/gopanel-build-cache"
-	elif [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
-		printf '%s\n' "/data/orange-ci/cache/gopanel-build-cache"
-	else
-		printf '%s\n' "$ROOT_DIR/.build-cache"
-	fi
+	cnb_cache_root "$ROOT_DIR"
 }
 
 # ------------------------------------------------------------
@@ -298,7 +294,7 @@ do_use() {
 
 	# 缓存落点：与 build-binaries.sh 逐字同源
 	# （默认 <GO_CACHE_ROOT>/paths/pkg/mod，GO_CACHE_ROOT 优先节点共享目录、
-	#   退回工作区 .build-cache —— 这里必须算出同一个路径，否则「取出缓存」与
+	#   仓外兜底 —— 这里必须算出同一个路径，否则「取出缓存」与
 	#   「编译读缓存」是两处，等于白取；两处同源由门禁 check-dev-multistage 断言）
 	_cache_root="$(cache_root_dir)"
 	GO_CACHE_ROOT="$_cache_root"

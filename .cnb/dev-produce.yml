@@ -255,9 +255,14 @@
 #     口径必须是「二进制线启动 ⇒ 缓存线也启动」，重建与否交给指纹判定。
 #
 #  ── 与 build-binaries.sh 的缓存口径必须一致 ──────────────────
-#  两处都以 <GO_CACHE_ROOT>/gopath/pkg/mod 作为 GOMODCACHE
-#  （GO_CACHE_ROOT 优先节点共享目录、退回工作区 .build-cache）。
+#  三处（base-image.sh / build-binaries.sh / gvt-hook-check.sh）的缓存根
+#  统一走 scripts/cnb/cache-root.sh 的 cnb_cache_root（唯一计算处），
+#  落点 = <缓存根>/paths/pkg/mod 与 <缓存根>/npm-cache。
 #  口径漂移会有个难看的症状：缓存「取出来了」但编译仍去下载 —— 白取。
+#  ⚠️ 缓存根**恒在仓库之外**（2026-10-14，构建 cnb-709-1k4s01fdm）：
+#     落进工作区时，后端 gvt（dir="."）会把依赖当源码扫，
+#     goimports / gosec / line_count … 全报在依赖自己的文件上 ——
+#     与本次改动无关的满屏红项就是这个原因。详见 cache-root.sh 头部。
 # ============================================================
 .base-image-cnb: &base-image-cnb
   name: dev-base-image

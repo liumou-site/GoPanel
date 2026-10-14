@@ -89,8 +89,8 @@
 #    BINARY_PACK=0        只出裸二进制、不做压缩打包（仅排障用，缺省打包）
 #    BINARY_KEEP_RAW=1    打包后保留裸二进制（缺省删除，只留 .tar.gz）
 #    GO_CACHE_ROOT        缓存根目录（缺省自动选：优先节点共享目录，
-#                         退回工作区 .build-cache。见「缓存落点」段，
-#                         工作区带构建号、跨构建不持久，ISSUE #156）
+#                         仓外兜底。唯一计算处见 scripts/cnb/cache-root.sh，
+#                         ISSUE #156；工作区带构建号、跨构建本就不持久）
 #    GO_BUILD_JOBS        Go 编译并发（GOMAXPROCS，缺省 8；0/空=不限制，
 #                         即回到「按节点核数拉满」的旧行为，ISSUE #156）
 #    GOGC_LIMIT           go 的 GOGC 上限（缺省 50；越大峰值内存越高）
@@ -121,6 +121,9 @@ if [ -f "$ROOT_DIR/scripts/cnb/image-env.sh" ]; then
 	# shellcheck disable=SC1091
 	. "$ROOT_DIR/scripts/cnb/image-env.sh"
 fi
+# 依赖缓存根（唯一计算处，与缓存镜像线 / 规范检查线同源）
+# shellcheck source=scripts/cnb/cache-root.sh
+. "$ROOT_DIR/scripts/cnb/cache-root.sh"
 
 NODE_IMAGE="${NODE_IMAGE:-node:22-alpine}"
 GOLANG_IMAGE="${GOLANG_IMAGE:-golang:1.26-alpine}"
@@ -231,24 +234,23 @@ CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 # 重新拉取依赖（即使走 goproxy 镜像也要数分钟）。
 #  ── 缓存落点（2026-10-13 ISSUE #156）──────────────────────────
 #  ⚠️ 工作区路径里带构建号（实测 /data/orange-ci/runner/<id>/<SN>-001~f37/workspace），
-#     **每次构建都是新目录** ⇒ 放在 $ROOT_DIR/.build-cache 下的缓存在下一次
+#     **每次构建都是新目录** ⇒ 放在工作区里的缓存在下一次
 #     构建里根本不存在，「跨构建持久」的假设不成立。现场证据：同一份依赖在
 #     「后端依赖安装」阶段刚下完 1m14s，紧接着的「后端编译」阶段又
 #     `go: downloading …` 了 **253 个模块**（时间戳 00:02:40 起）。
 #     这不是致命错误，但让「依赖安装」这一步白做、编译阶段平白多花时间。
 #  修法：把缓存锚到**构建号之外**的稳定目录——优先用平台注入的 CNB_GROUP /
-#  自托管节点上的固定共享路径，找不到再退回工作区（行为与旧版一致，不会更差）。
+#  自托管节点上的固定共享路径，找不到再退到**仓外**的兜底（see cache-root.sh）。
 #  可用 GO_CACHE_ROOT 显式覆盖。
+#  ⚠️ 兜底**不退回工作区**（2026-10-14，构建 cnb-709-1k4s01fdm）：缓存落进
+#     工作区会被后端 gvt（dir="."）当源码扫，详见 scripts/cnb/cache-root.sh 头部。
+#     cnb_cache_root 保证给出仓外路径（连 /tmp 都写不进时它也照给，
+#     只是后续 mkdir 会失败 —— 那样 go 用默认的 $HOME/go，不持久但不出错项）。
 if [ -z "${GO_CACHE_ROOT:-}" ]; then
-	if [ -n "${CNB_RUNNER_SHARED:-}" ] && [ -d "$CNB_RUNNER_SHARED" ] && [ -w "$CNB_RUNNER_SHARED" ]; then
-		GO_CACHE_ROOT="$CNB_RUNNER_SHARED/gopanel-build-cache"
-	elif [ -d /data/orange-ci/cache ] && [ -w /data/orange-ci/cache ]; then
-		GO_CACHE_ROOT="/data/orange-ci/cache/gopanel-build-cache"
-	else
-		GO_CACHE_ROOT="$ROOT_DIR/.build-cache"
-	fi
+	GO_CACHE_ROOT="$(cnb_cache_root "$ROOT_DIR")" || GO_CACHE_ROOT=""
+	[ -n "$GO_CACHE_ROOT" ] || GO_CACHE_ROOT="${TMPDIR:-/tmp}/gopanel-build-cache"
 fi
-mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || GO_CACHE_ROOT="$ROOT_DIR/.build-cache"
+mkdir -p "$GO_CACHE_ROOT" 2>/dev/null || true
 GO_TMP_DIR="${GO_TMP_DIR:-$GO_CACHE_ROOT/gotmp}"
 GO_CACHE_DIR="${GO_CACHE_DIR:-$GO_CACHE_ROOT/gocache}"
 # ⚠️ 目录名是 `paths` 而不是 `gopath`（2026-10-13）：缓存根会被挂进工具链容器，
@@ -265,7 +267,7 @@ GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/paths}"
 #     于是**本地跑的缓存与节点跑的缓存永远是两份**，
 #     「本地先下好、节点复用」这件事从来没发生过。
 #   · 现在两个模式统一取同一个值：默认落在 <缓存根>/paths/pkg/mod（缓存根优先
-#     节点共享目录，退回工作区 .build-cache），
+#     节点共享目录，仓外兜底 —— 唯一计算处见 scripts/cnb/cache-root.sh），
 #     自托管节点上跨构建持久（与 GOCACHE 同源思路），
 #     本地与节点只要工作区路径一致就能互相复用。
 #  ⚠️ 容器里必须**显式 -e GOMODCACHE**：容器 POSIX 下 \$HOME 是 /tmp，

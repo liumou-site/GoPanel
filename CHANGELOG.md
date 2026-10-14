@@ -1,5 +1,44 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-14（CI 修复：缓存落点出仓 + node_modules 不再只读挂载，修复 gvt 规范检查双红）
+
+1. 现象：master push 构建 `cnb-709-1k4s01fdm` 两条并行流水线判红 ——
+   `gvt-backend`（后端规范检查）与 `gvt-frontend`（前端规范检查）。
+   二进制线、官网线与缓存镜像线均正常，失败与本次改动无关。
+
+2. 后端根因：**依赖缓存落在了工作区里**。
+   `cache_root_for_gvt` 在节点共享目录取不到时兜底到 `$ROOT_DIR/.build-cache`，
+   而 `.build-cache/paths/pkg/mod` 里是几百 MB 的第三方源码；后端模块
+   `dir="."`，`gvt hook -m` 会**走遍全仓且不读 .gitignore** ——
+   于是 `goimports / gosec / line_count / forbid_panic / logging / format`
+   全红，报的全是 `modernc.org/sqlite`、`golang.org/x/tools` 这些**依赖自己**的文件。
+
+3. 前端根因：**node_modules 被挂成只读**。
+   `use` 片段已把 node_modules 取到工作区，`-v "$PWD:$PWD"` 又把它带进容器，
+   脚本额外叠了一层 `-v <fe>/node_modules:<fe>/node_modules:ro`（同路径）；
+   docker 同路径时**只读那层生效**，于是 pnpm 写 `.pnpm` 虚拟 store 槽位失败
+   （`ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system`）、
+   vite 无法 `mkdir node_modules/.vite-temp`（`ENOENT … .vite-temp`）→ 构建检查红。
+
+4. 修法：
+   - 新增 `scripts/cnb/cache-root.sh`（`cnb_cache_root`）：缓存根的**唯一计算处**，
+     三条线（base-image / build-binaries / gvt-hook-check）统一调用；
+     兜底改为**仓外**的 `$TMPDIR/gopanel-build-cache`，并硬断言「结果不在仓库内」；
+   - `gvt-hook-check.sh`：`cache_root_for_gvt` 改为薄包装；
+     **删除 node_modules 的 `:ro` 挂载**（它本就随工作区进容器，且工具链需要写它）；
+   - `build-binaries.sh` / `base-image.sh`：缓存根改走 `cnb_cache_root`；
+     两者不再退回 `$ROOT_DIR/.build-cache`。
+
+5. 门禁（`check-dev-multistage.sh` C.4b 节）新增/调整：
+   - 断言三处缓存根都走 `cnb_cache_root`，且都不再兜底到仓库内；
+   - 反向断言**不允许**再把 node_modules 挂成 `:ro`；
+   - 断言 `cache-root.sh` 存在且内含「在仓库之外」校验。
+
+6. 改动范围：`scripts/cnb/cache-root.sh`（新增）、`scripts/cnb/gvt-hook-check.sh`、
+   `scripts/cnb/build-binaries.sh`、`scripts/cnb/base-image.sh`、
+   `scripts/cnb/check-dev-multistage.sh`、`.cnb/dev-produce.yml`（注释）。
+   二进制产物口径与发布方式不受影响。
+
 ### 2026-10-14（CI：新增依赖缓存基础镜像，push 构建不再全量下载依赖，ISSUE #160）
 
 1. 需求：push 构建每次都全量下载依赖（Go 模块三目标平台 + 前端 npm ci），

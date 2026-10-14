@@ -1841,24 +1841,57 @@ fi
 # ④ gvt 检查脚本真的把缓存挂进容器（只取不挂 = 白取）
 if grep -qF 'deps_cache_mount_args' scripts/cnb/gvt-hook-check.sh; then
 	ok "gvt-hook-check.sh 把依赖缓存挂进检查镜像（deps_cache_mount_args）"
-	for pat in 'GOMODCACHE=' '/home/vp/.npm' 'node_modules'; do
+	#  Go 模块缓存 + npm _cacache 必须被挂进去（后端 go build / 前端 npm ci 要读）。
+	#  ⚠️ node_modules **不再**单独挂（2026-10-14）：它已在工作区里，而
+	#     `-v "$PWD:$PWD"` 已把它带进容器；再叠一层 :ro 会把它钉成只读，
+	#     pnpm 写 .pnpm 槽位 / vite mkdir .vite-temp 全失败（构建 cnb-709-1k4s01fdm 现场）。
+	for pat in 'GOMODCACHE=' '/home/vp/.npm'; do
 		if grep -qF -- "$pat" scripts/cnb/gvt-hook-check.sh; then
 			ok "gvt-hook-check.sh 的缓存挂载覆盖：$pat"
 		else
 			bad "gvt-hook-check.sh 的缓存挂载缺少：$pat —— 那份缓存在检查容器里用不上，等于白取"
 		fi
 	done
+	#  反向断言：不允许再把 node_modules 挂成只读（那正是前端构建判红的根因）
+	if grep -v '^[[:space:]]*#' scripts/cnb/gvt-hook-check.sh | grep -qE 'node_modules[^"]*:ro'; then
+		bad "gvt-hook-check.sh 把 node_modules 挂成 :ro —— pnpm/vite 无法写入（.pnpm 槽位 / .vite-temp），前端构建必红"
+	else
+		ok "gvt-hook-check.sh 不再把 node_modules 挂成 :ro（前端工具链需要写权限）"
+	fi
 else
 	bad "gvt-hook-check.sh 没有缓存挂载 —— gvt 线取出来的缓存没有任何消费者（ISSUE #160 二轮）"
 fi
 # ⑤ 取出口径三处同源（漂移会出现「取出来了、用它的那方读的是另一个目录」）
+#    ⚠️ 2026-10-14 起口径不再内联，而是**统一走 cnb_cache_root**（唯一计算处），
+#       本项改为断言三处都调它 —— 内联副本正是「缓存落进工作区被 gvt 扫」的根因。
 for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
 	if grep -q 'paths/pkg/mod' "$f"; then
 		ok "$f 的模块缓存口径为 <缓存根>/paths/pkg/mod（与缓存镜像取出口径同源）"
 	else
 		bad "$f 的模块缓存口径与取出口径不同源 —— 缓存取到了却读不到（口径必须逐字一致）"
 	fi
+	if grep -q 'cnb_cache_root' "$f"; then
+		ok "$f 的缓存根走 cnb_cache_root（唯一计算处）"
+	else
+		bad "$f 仍在内联算缓存根 —— 口径会漂移，且可能落进工作区被 gvt 当源码扫（2026-10-14 现场）"
+	fi
 done
+# ⑥ 缓存根**恒不在仓库之内**（2026-10-14 根因：缓存落进工作区 → 后端 gvt
+#    dir="." 全仓扫描 → goimports/gosec/line_count… 全报在依赖自己的文件上）
+for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
+	if grep -v '^[[:space:]]*#' "$f" | grep -qE 'cache_root[^|]*=[^|]*\$ROOT_DIR/\.build-cache'; then
+		bad "$f 仍把缓存根兜底到 \$ROOT_DIR/.build-cache —— 缓存会被 gvt 全仓扫描（2026-10-14 判红根因）"
+	else
+		ok "$f 不再把缓存根兜底到仓库内"
+	fi
+done
+if [ -f scripts/cnb/cache-root.sh ] &&
+	grep -qF 'cnb_cache_root' scripts/cnb/cache-root.sh &&
+	grep -qF '在仓库之外' scripts/cnb/cache-root.sh; then
+	ok "scripts/cnb/cache-root.sh 提供唯一缓存根计算，并断言结果在仓库之外"
+else
+	bad "缺少 scripts/cnb/cache-root.sh 的仓外缓存根断言 —— 缓存可能再次落进工作区"
+fi
 
 # ---- D. 反引号文案门禁（ISSUE #155，纯 awk 实现，不依赖 node）----
 backtick_hits() {
