@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -42,22 +41,11 @@ func TestNodeUpgradeAPI(t *testing.T) {
 	t.Cleanup(masterSrv.Close)
 	cookie := proxyLogin(t, master.Engine)
 
-	// 建一台地址不可达的节点：升级调用必然失败，正好覆盖错误映射
-	body, _ := json.Marshal(map[string]any{"name": "node-upgrade", "address": "http://127.0.0.1:1"})
-	code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: cookie, method: http.MethodPost, path: "/api/hostnode", body: body})
-	if code != http.StatusOK {
-		t.Fatalf("建节点应 200，实际 %d: %s", code, out)
-	}
-	var created struct {
-		Data struct {
-			Uuid string `json:"uuid"`
-		} `json:"data"`
-	}
-	_ = json.Unmarshal([]byte(out), &created)
-	uuid := created.Data.Uuid
-	if uuid == "" {
-		t.Fatalf("建节点未返回 uuid: %s", out)
-	}
+	// 注册一台地址不可达的节点：升级调用必然失败，正好覆盖错误映射。
+	// 地址由节点自报——这里直接报一个连不上的地址即可。
+	uuid, _ := issueAndRegisterNode(t, issueNodeParams{
+		base: masterSrv.URL, cookie: cookie, address: "http://127.0.0.1:1", hostname: `node-upgrade`,
+	})
 
 	// 单节点查升级状态：节点不可达 → 502（网关错误，不是 500）
 	if code, _ := httpDo(t, httpReq{base: masterSrv.URL, cookie: cookie, method: http.MethodGet, path: "/api/hostnode/" + uuid + "/upgrade"}); code != http.StatusBadGateway {
@@ -73,7 +61,7 @@ func TestNodeUpgradeAPI(t *testing.T) {
 		t.Fatalf("不存在的节点应 404，实际 %d", code)
 	}
 	// 批量升级：点名的节点不存在 → 逐条如实报失败，整体仍 200
-	code, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: cookie, method: http.MethodPost, path: "/api/hostnode/upgrade", body: []byte(`{"uuids":["no-such-uuid"],"restart":true}`)})
+	code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: cookie, method: http.MethodPost, path: "/api/hostnode/upgrade", body: []byte(`{"uuids":["no-such-uuid"],"restart":true}`)})
 	if code != http.StatusOK || !strings.Contains(out, `"failed":1`) || !strings.Contains(out, `节点不存在`) {
 		t.Fatalf("点名不存在的节点应逐条报失败: %d %s", code, out)
 	}

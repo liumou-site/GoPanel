@@ -1,11 +1,13 @@
-// nodejoin.go 节点注册命令行（把本机接入某台主节点）。
+// nodejoin.go 节点注册命令行（把本机注册到某台主节点）。
 //
 // 用法（在**子节点**上执行，URL 取主节点面板当前访问地址）：
 //
 //	gopanel -node-join=http://10.0.0.1:12395 -node-token=<主节点下发的接入令牌>
 //
-// 与面板「主机节点 → 本机接入」表单做的是同一件事（见 service/nodeagent.SetJoin），
-// 区别只是入口：这条命令值在主节点节点管理页点「注册命令」直接复制，无需登录子节点。
+// 注册只能由节点自己完成：主节点不「添加节点」，只签发注册命令；
+// 本命令写入本机接入信息（与面板「主机节点 → 本机接入」表单同一份数据），
+// 并立即带令牌向主节点 POST /api/agent/register 自报身份，主节点据此
+// 创建节点记录（见 service/nodeagent.RegisterToMaster / service/hostnode.Register）。
 //
 // 两个必须卡死的前置条件（否则表现为「命令成功但一直 401」）：
 //  1. 主密钥必须与服务同源 —— 默认密钥文件 data/master.key 是相对路径，
@@ -33,19 +35,20 @@ import (
 
 // nodeJoinOptions 节点注册的最终生效参数。
 type nodeJoinOptions struct {
-	master string // 主节点访问地址
-	token  string // 节点接入令牌
+	master  string // 主节点访问地址
+	token   string // 节点接入令牌
+	address string // 本机面板地址（可选，缺省自动推断）
 }
 
-// nodeJoinRequested 是否请求了节点注册（两个参数任一出现即视为请求，
+// nodeJoinRequested 是否请求了节点注册（三个参数任一出现即视为请求，
 // 缺项报用法错误——只给一半参数是最常见的误用）。
 func nodeJoinRequested(cli cliOptions) bool {
-	return cli.nodeJoin != `` || cli.nodeJoinToken != ``
+	return cli.nodeJoin != `` || cli.nodeJoinToken != `` || cli.nodeJoinAddress != ``
 }
 
 // nodeJoinOptionsOf 提取节点注册参数。
 func nodeJoinOptionsOf(cli cliOptions) nodeJoinOptions {
-	return nodeJoinOptions{master: cli.nodeJoin, token: cli.nodeJoinToken}
+	return nodeJoinOptions{master: cli.nodeJoin, token: cli.nodeJoinToken, address: cli.nodeJoinAddress}
 }
 
 // runNodeJoinCommand 读取配置后执行注册（命令行入口，不初始化日志与服务）。
@@ -103,11 +106,19 @@ func runNodeJoin(cfg *config.Config, opts nodeJoinOptions) int {
 		return 1
 	}
 
-	_, _ = fmt.Fprintln(os.Stdout, "节点已接入主节点：")
+	// 第二步：带令牌向主节点自报身份——节点记录只能由这一步创建
+	result, err := svc.RegisterToMaster(opts.master, opts.token, opts.address)
+	if err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "接入信息已保存，但向主节点注册失败：%v\n", err)
+		_, _ = fmt.Fprintln(os.Stderr, "提示: 检查到主节点的网络连通性后，重新执行同一条命令即可完成注册（幂等）")
+		return 1
+	}
+
+	_, _ = fmt.Fprintln(os.Stdout, "节点已注册到主节点：")
 	_, _ = fmt.Fprintf(os.Stdout, "  主节点地址: %s\n", strings.TrimRight(opts.master, `/`))
+	_, _ = fmt.Fprintf(os.Stdout, "  节点名称  : %s\n", result.Name)
 	_, _ = fmt.Fprintf(os.Stdout, "  接入令牌  : 已保存（密文落库，不回显）\n")
-	_, _ = fmt.Fprintln(os.Stdout, "提示: 面板正在运行时最长 10 秒后生效；未运行则下次启动生效")
-	_, _ = fmt.Fprintln(os.Stdout, "提示: 可回到主节点「主机节点」页点击「检查」，状态变为在线即接入成功")
+	_, _ = fmt.Fprintln(os.Stdout, "提示: 可回到主节点「主机节点」页查看该节点，状态变为在线即接入成功")
 	return 0
 }
 
@@ -142,13 +153,14 @@ func anchorKeyFilePath() error {
 // nodeJoinUsage 节点注册的用法提示。
 const nodeJoinUsage = `节点注册命令用法（在子节点上执行）:
 
-  gopanel -node-join=<主节点访问地址> -node-token=<接入令牌>
+  gopanel -node-join=<主节点访问地址> -node-token=<接入令牌> [-node-address=<本机面板地址>]
 
 示例:
   gopanel -node-join=http://10.0.0.1:12395 -node-token=2f1c...（64 位十六进制）
 
 说明:
-  - 两个参数必须同时提供，值只能用 ` + "`=`" + ` 传入（地址含冒号与斜杠，不支持空格分隔写法）
-  - 地址取主节点面板当前访问地址，可在主节点「主机节点」页点「注册命令」直接复制整条命令
+  - node-join 与 node-token 必须同时提供，值只能用 ` + "`=`" + ` 传入（地址含冒号与斜杠，不支持空格分隔写法）
+  - 地址取主节点面板当前访问地址，可在主节点「主机节点」页点「生成注册命令」直接复制整条命令
+  - node-address 可选：主节点访问本机面板的地址；缺省按站点地址或到主节点的出口 IP + 面板端口自动推断
   - 令牌是凭据：泄露即等同于该节点被接管，请勿写入脚本或工单
 `

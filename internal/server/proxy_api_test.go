@@ -212,6 +212,8 @@ type proxyDoParams struct {
 	cookie string
 	// body 请求体（nil 表示无 body）
 	body []byte
+	// headers 额外请求头（如节点注册链路的 X-Node-Token）
+	headers map[string]string
 }
 
 func proxyDo(params *proxyDoParams) *httptest.ResponseRecorder {
@@ -224,6 +226,9 @@ func proxyDo(params *proxyDoParams) *httptest.ResponseRecorder {
 	}
 	req := httptest.NewRequest(params.method, params.path, reader)
 	req.Header.Set("Cookie", params.cookie)
+	for key, value := range params.headers {
+		req.Header.Set(key, value)
+	}
 	if params.body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

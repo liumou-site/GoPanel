@@ -1,4 +1,4 @@
-/** 多主机节点管理页：本机接入、节点 CRUD、状态监控、注册命令、资源切换入口 */
+/** 多主机节点管理页：本机接入、节点编辑、状态监控、注册命令、资源切换入口 */
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Table, message } from "antd";
@@ -17,7 +17,7 @@ import NodeMonitorDrawer from "./NodeMonitorDrawer";
 import AgentPanel from "./AgentPanel";
 import "./hostnodes.css";
 
-/** 注册命令弹窗的目标节点 */
+/** 行内「注册命令」的目标节点（已注册，重新签发） */
 interface JoinTarget {
   uuid: string;
   name: string;
@@ -32,34 +32,47 @@ export default function ManagerHostNodes() {
   const [joinTarget, setJoinTarget] = useState<JoinTarget | null>(null);
   const [monitorTarget, setMonitorTarget] = useState<HostNodeItem | null>(null);
   const [issuing, setIssuing] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   /**
-   * 本次会话内签发过的一次性令牌明文（uuid → token）。
-   * 服务端不存明文，刷新页面即失效——这正是「令牌只能看一次」的体现。
+   * 本次会话内签发过的一次性令牌明文：
+   * - commandToken：工具栏「生成注册命令」签发（面向尚未接入的新节点）；
+   * - issued：按节点 uuid 存放的行内重签令牌（服务端不存明文，刷新即失效）。
    */
+  const [commandToken, setCommandToken] = useState("");
   const [issued, setIssued] = useState<Record<string, string>>({});
   /** 勾选的节点（批量升级的目标范围） */
   const [selectedUuids, setSelectedUuids] = useState<string[]>([]);
-  const isEdit = !!editRecord?.uuid;
 
   /** 当前访问的面板地址：注册命令里的主节点地址 */
   const master = useMemo(() => currentPanelURL(), []);
 
-  const handleSubmit = async (values: HostNodeFormData) => {
+  /** 编辑已注册节点（名称/地址/备注；令牌不走表单） */
+  const handleEditSubmit = async (values: HostNodeFormData) => {
+    if (!editRecord) return;
     try {
-      const { uuid, token } = await nodes.submit(editRecord?.uuid, values);
+      await nodes.submit(editRecord.uuid, values);
       setFormOpen(false);
       await reloadNodes();
-      // 新节点会签发一次性令牌：立刻弹注册命令，别让用户再去别处找
-      if (token && uuid) {
-        setIssued((prev) => ({ ...prev, [uuid]: token }));
-        setJoinTarget({ uuid, name: values.name });
-      }
     } catch (err) {
       message.error(reportError(err, "操作失败"));
     }
   };
 
-  /** 重新签发令牌并刷新弹窗里的命令（旧令牌立即失效） */
+  /** 工具栏「生成注册命令」：主节点只签发令牌，节点执行命令后自行注册 */
+  const handleIssueCommand = async () => {
+    setIssuing(true);
+    try {
+      const token = await nodes.issueCommand();
+      setCommandToken(token);
+      setCommandOpen(true);
+    } catch (err) {
+      message.error(reportError(err, "生成注册命令失败"));
+    } finally {
+      setIssuing(false);
+    }
+  };
+
+  /** 行内「注册命令」→ 重新签发令牌并刷新弹窗里的命令（旧令牌立即失效） */
   const handleIssue = async () => {
     const target = joinTarget;
     if (!target) return;
@@ -109,10 +122,7 @@ export default function ManagerHostNodes() {
         onSearchNameChange={nodes.setSearchName}
         onStatusChange={nodes.setStatusFilter}
         onSearch={nodes.search}
-        onAdd={() => {
-          setEditRecord(null);
-          setFormOpen(true);
-        }}
+        onIssueCommand={() => void handleIssueCommand()}
         onCheckAll={() => nodes.check()}
         onCheckUpgrade={() => nodes.checkUpgradeAll()}
         onUpgrade={handleUpgrade}
@@ -148,6 +158,10 @@ export default function ManagerHostNodes() {
         dataSource={nodes.rows}
         size="small"
         scroll={{ x: 1280 }}
+        locale={{
+          emptyText:
+            "还没有节点接入：点上方「生成注册命令」，把命令拿到子节点执行即可",
+        }}
         pagination={{
           current: nodes.page,
           pageSize: nodes.pageSize,
@@ -156,28 +170,33 @@ export default function ManagerHostNodes() {
           onChange: nodes.changePage,
         }}
       />
-      <HostNodeForm
-        open={formOpen}
-        isEdit={isEdit}
-        record={
-          editRecord
-            ? {
-                name: editRecord.name,
-                address: editRecord.address,
-                remark: editRecord.remark || "",
-              }
-            : { name: "", address: "", remark: "" }
-        }
-        onCancel={() => setFormOpen(false)}
-        onSubmit={handleSubmit}
+      {editRecord && (
+        <HostNodeForm
+          open={formOpen}
+          record={{
+            name: editRecord.name,
+            address: editRecord.address,
+            remark: editRecord.remark || "",
+          }}
+          onCancel={() => setFormOpen(false)}
+          onSubmit={handleEditSubmit}
+        />
+      )}
+      <NodeJoinModal
+        open={commandOpen}
+        master={master}
+        token={commandToken}
+        issuing={issuing}
+        onIssue={() => void handleIssueCommand()}
+        onClose={() => setCommandOpen(false)}
       />
       <NodeJoinModal
         open={!!joinTarget}
-        nodeName={joinTarget?.name || "目标节点"}
+        nodeName={joinTarget?.name}
         master={master}
         token={joinTarget ? issued[joinTarget.uuid] || "" : ""}
         issuing={issuing}
-        onIssue={handleIssue}
+        onIssue={() => void handleIssue()}
         onClose={() => setJoinTarget(null)}
       />
       {/* key 按节点重挂载：切换监控对象时清空上一台的曲线与实时值，避免数据串台 */}

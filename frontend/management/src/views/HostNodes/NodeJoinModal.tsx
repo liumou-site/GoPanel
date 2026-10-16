@@ -4,6 +4,10 @@
  * 展示「在子节点上执行即可接入」的整条命令：地址取当前访问地址，
  * 令牌是主节点刚签发的一次性明文。关掉后令牌无法再读，只能重新签发，
  * 因此这里必须把「只能看一次」讲到显眼位置。
+ *
+ * 两种用法：
+ *   - 工具栏「生成注册命令」：nodeName 为空，命令面向一台尚未接入的新节点；
+ *   - 行内「注册命令」：nodeName 为已注册节点，语义是重新签发并重发命令。
  */
 import { Alert, Button, Modal, Popconfirm, Space, Tag, Typography } from "antd";
 import CopyButton from "@/components/CopyButton";
@@ -13,8 +17,8 @@ import "./hostnodes.css";
 interface NodeJoinModalProps {
   /** 弹窗是否打开（必填） */
   open: boolean;
-  /** 目标节点名称（展示用，必填） */
-  nodeName: string;
+  /** 目标节点名称（可选；为空表示面向尚未接入的新节点签发） */
+  nodeName?: string;
   /** 主节点访问地址（当前浏览器访问的面板地址，必填） */
   master: string;
   /** 一次性令牌明文；为空表示本次会话已丢失，需重新签发 */
@@ -53,13 +57,12 @@ export default function NodeJoinModal({
           type="warning"
           showIcon
           message="令牌只显示这一次"
-          description="服务端只保存密文，关闭弹窗后无法再次查看；遗失请点「注册命令」→ 重新签发。"
+          description="服务端只保存密文，关闭弹窗后无法再次查看；遗失请重新生成注册命令。"
           style={{ marginBottom: 16 }}
         />
       ) : (
         <Alert
           type="info"
-          showIcon
           message="该节点的令牌已不可见"
           description="令牌只在签发的那一刻明文返回。重新签发可生成新的注册命令，但子节点上的旧令牌会立即失效。"
           style={{ marginBottom: 16 }}
@@ -79,7 +82,13 @@ export default function NodeJoinModal({
 
       <div className="hostnode-join-section">
         <div className="hostnode-join-label">
-          在节点 <b>{nodeName}</b> 上执行
+          {nodeName ? (
+            <>
+              在节点 <b>{nodeName}</b> 上执行
+            </>
+          ) : (
+            <>在新节点上执行</>
+          )}
           <Tag color="blue">主节点：{master}</Tag>
         </div>
         {command ? (
@@ -113,10 +122,10 @@ export default function NodeJoinModal({
           1. 若子节点未装面板，先按官方脚本安装（二进制名即命令里的 gopanel）。
         </span>
         <span>
-          2. 在子节点执行上面的命令；也可登录子节点面板，到「主机节点 →
-          本机接入」 粘贴同样的地址与令牌。
+          2. 在子节点执行上面的命令；节点会把自己注册到主节点并出现在下方列表。
+          也可登录子节点面板，到「主机节点 → 本机接入」粘贴同样的地址与令牌。
         </span>
-        <span>3. 回到本页点「检查」，状态变为「在线」即接入成功。</span>
+        <span>3. 节点执行后状态变为「在线」即接入成功。</span>
       </Space>
     </Modal>
   );

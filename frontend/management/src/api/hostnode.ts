@@ -9,6 +9,7 @@ import type {
   HostNodeTokenResult,
   HostNodeUpgradeBatchResult,
   HostNodeUpgradeView,
+  NodeAgentJoinResult,
   NodeAgentSelf,
   NodeConfigResult,
 } from "@/types/host/response";
@@ -29,12 +30,15 @@ export function getHostNodeList(params: {
   });
 }
 
-/** 新增节点；响应里的 token 是节点接入令牌的唯一一次明文下发 */
-export function addHostNode(data: HostNodeFormData) {
+/**
+ * 签发节点注册命令：主节点只生成一枚注册令牌（不创建任何节点记录），
+ * 令牌明文仅此一次返回；节点在子节点上执行拼出的命令完成自助注册。
+ */
+export function issueHostNodeCommand(data?: { remark?: string }) {
   return request<HostNodeTokenResult>({
-    url: "/hostnode",
+    url: "/hostnode/command",
     method: "POST",
-    data,
+    data: data ?? {},
   });
 }
 
@@ -94,9 +98,13 @@ export function getNodeAgentSelf() {
   });
 }
 
-/** 保存本机接入信息（主节点地址 + 令牌）；与注册命令写同一份数据 */
+/**
+ * 保存本机接入信息（主节点地址 + 令牌）。
+ * 保存成功后子节点会立即向主节点自报身份完成注册；主节点暂不可达时
+ * registered=false 并带 warning（接入信息已保存，可重试）。
+ */
 export function joinNodeAgent(data: NodeAgentJoinData) {
-  return request<void>({
+  return request<NodeAgentJoinResult>({
     url: "/nodeagent/self",
     method: "PUT",
     data,

@@ -74,13 +74,10 @@ func TestUpgradeSnapshotAndCache(t *testing.T) {
 	agentSrv := httptest.NewServer(agent)
 	t.Cleanup(agentSrv.Close)
 
-	created, err := svc.Create(&hostnodedata.CreateInput{Name: "n1", Address: agentSrv.URL})
-	if err != nil {
-		t.Fatalf("建节点失败: %v", err)
-	}
-	agent.setToken(created.Token)
+	uuid, token := registerTestNode(t, svc, agentSrv.URL)
+	agent.setToken(token)
 
-	view, err := svc.CheckUpgrade(created.Uuid)
+	view, err := svc.CheckUpgrade(uuid)
 	if err != nil {
 		t.Fatalf("检查升级失败: %v", err)
 	}
@@ -89,7 +86,7 @@ func TestUpgradeSnapshotAndCache(t *testing.T) {
 	}
 
 	// 缓存列已回写：列表页据此展示「可升级 → 版本」，无需每次点开
-	row, err := repo.GetBy(&hostnodedata.QueryRequest{Uuid: &created.Uuid})
+	row, err := repo.GetBy(&hostnodedata.QueryRequest{Uuid: &uuid})
 	if err != nil {
 		t.Fatalf("读节点失败: %v", err)
 	}
@@ -107,18 +104,15 @@ func TestStartUpgradeAndBatch(t *testing.T) {
 	agentSrv := httptest.NewServer(agent)
 	t.Cleanup(agentSrv.Close)
 
-	created, err := svc.Create(&hostnodedata.CreateInput{Name: "n1", Address: agentSrv.URL})
-	if err != nil {
-		t.Fatalf("建节点失败: %v", err)
-	}
-	agent.setToken(created.Token)
+	uuid, token := registerTestNode(t, svc, agentSrv.URL)
+	agent.setToken(token)
 	// 必须先探到在线：批量下发会跳过离线节点
-	if status, err := svc.Check(created.Uuid); err != nil || status != hostnodedata.StatusOnline {
+	if status, err := svc.Check(uuid); err != nil || status != hostnodedata.StatusOnline {
 		t.Fatalf("节点应在线，实际 %q (err=%v)", status, err)
 	}
 
 	// 单节点下发
-	view, err := svc.StartUpgrade(created.Uuid, true)
+	view, err := svc.StartUpgrade(uuid, true)
 	if err != nil {
 		t.Fatalf("下发升级失败: %v", err)
 	}
@@ -127,7 +121,7 @@ func TestStartUpgradeAndBatch(t *testing.T) {
 	}
 
 	// 批量下发：显式指定 uuid
-	result, err := svc.StartUpgradeBatch(&hostnodedata.UpgradeInput{Uuids: []string{created.Uuid}, Restart: true})
+	result, err := svc.StartUpgradeBatch(&hostnodedata.UpgradeInput{Uuids: []string{uuid}, Restart: true})
 	if err != nil {
 		t.Fatalf("批量升级失败: %v", err)
 	}
@@ -149,7 +143,7 @@ func TestStartUpgradeAndBatch(t *testing.T) {
 	agent.upgradable = false
 	agent.mu.Unlock()
 	// 用 CheckUpgrade 而不是 Check：只有前者会刷新 upgradable 缓存列
-	if _, err := svc.CheckUpgrade(created.Uuid); err != nil {
+	if _, err := svc.CheckUpgrade(uuid); err != nil {
 		t.Fatalf("刷新升级状态失败: %v", err)
 	}
 	if _, err := svc.StartUpgradeBatch(&hostnodedata.UpgradeInput{}); !errors.Is(err, berrors.ErrInvalidInput) {

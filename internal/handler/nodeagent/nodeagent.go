@@ -9,10 +9,13 @@ package nodeagent
 import (
 	"errors"
 	"io"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 
 	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 	nodeagentsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/nodeagent"
@@ -169,10 +172,14 @@ func (h *Handler) Self(c *gin.Context) {
 	response.OK(c, view)
 }
 
-// SetSelf 保存本机接入信息（主节点地址 + 主节点下发的令牌）。
+// SetSelf 保存本机接入信息（主节点地址 + 主节点下发的令牌），并尝试完成自助注册。
+//
+// 两步的语义：先写本机 KV（SetJoin），再带令牌调主节点 /api/agent/register
+// 自报身份。主节点暂不可达时前者仍然生效，响应以 JoinResult.registered=false
+// 带回warning——接入信息已保存，网络恢复后重新保存一次即可（幂等）。
 //
 // @Summary 保存本机接入信息
-// @Description 保存主节点访问地址与节点接入令牌，保存后本机开始接受该主节点管理
+// @Description 保存主节点访问地址与节点接入令牌，并向主节点完成节点注册
 // @Tags nodeagent
 // @Accept json
 // @Produce json
@@ -195,7 +202,16 @@ func (h *Handler) SetSelf(c *gin.Context) {
 		response.ServerError(c, "保存接入信息失败")
 		return
 	}
-	response.OK(c, nil)
+	result := &nodeagentdata.JoinResult{}
+	if registered, err := h.svc.RegisterToMaster(in.Master, in.Token, ``); err != nil {
+		result.Warning = err.Error()
+		logger.Warn(`接入信息已保存，但向主节点注册失败`,
+			zap.String(`master`, strings.TrimRight(in.Master, `/`)), zap.Error(err))
+	} else {
+		result.Registered = true
+		result.NodeUuid = registered.Uuid
+	}
+	response.OK(c, result)
 }
 
 // ClearSelf 清除本机接入信息（本机不再接受任何主节点管理）。

@@ -29,9 +29,14 @@ func New(svc *hostnodesvc.Service) *Handler {
 }
 
 // Register 注册路由（需登录）。
+//
+// 注意：这里**没有**新增节点的入口——节点记录只能由节点持注册令牌
+// 自助注册产生（POST /api/agent/register，见 join.go RegisterNode）。
+// 主节点侧只签发注册命令（/command）与管理已注册的节点。
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(``, h.Index)
-	g.POST(``, h.Add)
+	// 签发注册命令（令牌明文只返回一次，不创建任何节点记录）
+	g.POST(`/command`, h.IssueCommand)
 	g.GET(`/:id`, h.Get)
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
@@ -74,35 +79,6 @@ func (h *Handler) Index(c *gin.Context) {
 		return
 	}
 	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
-}
-
-// Add 新增主机节点（令牌由主节点签发，随响应一次性返回）。
-//
-// @Summary 新增主机节点
-// @Description 新增分布式主机节点；节点接入令牌由主节点生成，仅在本次响应中返回一次
-// @Tags hostnode
-// @Accept json
-// @Produce json
-// @Param body body hostnodedata.CreateInput true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /hostnode [post]
-func (h *Handler) Add(c *gin.Context) {
-	in := &hostnodedata.CreateInput{}
-	if err := c.ShouldBindJSON(in); err != nil {
-		_ = c.Error(err)
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	switch result, err := h.svc.Create(in); {
-	case err == nil:
-		response.OK(c, result)
-	case errors.Is(err, berrors.ErrInvalidInput):
-		response.BadRequest(c, "名称与地址不能为空")
-	case errors.Is(err, berrors.ErrConflict):
-		response.BadRequest(c, "节点名称已存在")
-	default:
-		response.ServerError(c, "新增主机节点失败")
-	}
 }
 
 // ResetToken 重新签发节点接入令牌（明文只返回一次）。

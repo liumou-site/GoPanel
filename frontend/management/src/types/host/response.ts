@@ -36,14 +36,22 @@ export interface HostNodeItem {
 export type HostNodeListResult = ListResult<HostNodeItem>;
 
 /**
- * 节点接入令牌下发结果（新增节点 / 重置令牌）。
+ * 节点接入令牌下发结果（签发注册命令 / 重置令牌）。
  * token 只在这一次响应里出现，之后服务端无法再还原——务必提示用户立即保存。
  */
 export interface HostNodeTokenResult {
-  /** 下行数据：节点 UUID（重置令牌时不返回） */
-  uuid?: string;
   /** 下行数据：节点接入令牌明文（仅此一次） */
   token: string;
+}
+
+/** 本机保存接入信息后的注册结果（子节点侧） */
+export interface NodeAgentJoinResult {
+  /** 下行数据：是否已在主节点完成注册 */
+  registered: boolean;
+  /** 下行数据：主节点分配的节点 UUID（未注册为空） */
+  node_uuid: string;
+  /** 下行数据：注册失败说明（接入信息已保存，可重试） */
+  warning: string;
 }
 
 /** 本机节点接入状态 */

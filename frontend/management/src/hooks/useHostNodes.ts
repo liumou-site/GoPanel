@@ -1,15 +1,15 @@
-/** 主机节点数据逻辑：列表 / 搜索 / 增删改 / 检测 / 令牌签发 / 配置推送 */
+/** 主机节点数据逻辑：列表 / 搜索 / 编辑 / 检测 / 令牌签发 / 配置推送 */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
 import {
-  addHostNode,
   checkAllHostNodeUpgrade,
   checkHostNode,
   deleteHostNode,
   editHostNode,
   getHostNodeList,
   getHostNodeUpgrade,
+  issueHostNodeCommand,
   pushHostNodeConfig,
   resetHostNodeToken,
   upgradeHostNodes,
@@ -81,27 +81,26 @@ export function useHostNodes() {
   );
 
   /**
-   * 新增 / 编辑：editUuid 为空表示新增。
-   * 返回新节点 uuid 与一次性令牌明文（编辑时令牌为空串）——注册命令需要两者拼装。
+   * 编辑节点（名称/地址/备注）。节点不存在「新增」：记录只能由节点执行
+   * 注册命令自助注册产生（见 issueCommand）。
    */
   const submit = useCallback(
-    async (
-      editUuid: string | undefined,
-      values: HostNodeFormData,
-    ): Promise<{ uuid: string; token: string }> => {
-      if (editUuid) {
-        await editHostNode(editUuid, values);
-        message.success("编辑成功");
-        load();
-        return { uuid: editUuid, token: "" };
-      }
-      const res = await addHostNode(values);
-      message.success("新增成功");
+    async (editUuid: string, values: HostNodeFormData): Promise<void> => {
+      await editHostNode(editUuid, values);
+      message.success("编辑成功");
       load();
-      return { uuid: res.uuid || "", token: res.token || "" };
     },
     [load],
   );
+
+  /**
+   * 签发注册命令：主节点只生成一枚注册令牌（不创建节点记录），
+   * 返回一次性明文令牌，由页面拼成注册命令展示给用户。
+   */
+  const issueCommand = useCallback(async (): Promise<string> => {
+    const res = await issueHostNodeCommand();
+    return res.token || "";
+  }, []);
 
   /** 重新签发令牌：返回一次性明文令牌（旧令牌立即失效） */
   const resetToken = useCallback(
@@ -270,6 +269,7 @@ export function useHostNodes() {
     changePage,
     load,
     submit,
+    issueCommand,
     resetToken,
     remove,
     check,

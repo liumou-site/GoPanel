@@ -1,18 +1,19 @@
 // Responses.go 主机节点域的读操作响应体（出参）。
 package hostnode
 
-// CreateResult 新增主机节点响应。
+// TokenResult 节点令牌签发响应（签发注册命令 / 重置令牌，明文只返回一次）。
 //
-// Token 是节点接入令牌的**唯一一次明文下发**：主节点仅存密文，
-// 创建后无法再次读取，遗失只能走 ResetToken 重新签发。
-type CreateResult struct {
-	Uuid  string `json:"uuid"`  // UUID
+// Token 是接入令牌的**唯一一次明文下发**：主节点仅存密文，
+// 签发后无法再次读取，遗失只能重新签发（注册命令可重签；
+// 已注册节点走 ResetToken，旧令牌立即失效）。
+type TokenResult struct {
 	Token string `json:"token"` // 节点接入令牌（明文，仅此一次返回）
 }
 
-// TokenResult 节点令牌重置响应（同样只返回一次明文）。
-type TokenResult struct {
-	Token string `json:"token"` // 重新签发的节点接入令牌（明文，仅此一次返回）
+// RegisterResult 节点自助注册结果（由节点注册动作触发，主节点不回写任何人工输入）。
+type RegisterResult struct {
+	Uuid string `json:"uuid"` // 注册成功创建（或刷新）的节点 UUID
+	Name string `json:"name"` // 最终生效的节点名（重名时自动加序号）
 }
 
 // StatusResult 主机节点在线状态响应。

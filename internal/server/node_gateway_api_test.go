@@ -101,26 +101,10 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	masterCookie := proxyLogin(t, master.Engine)
 	nodeCookie := proxyLogin(t, node.Engine)
 
-	// 主节点建节点：令牌由主节点签发（地址指向子节点的真实 HTTP 服务）
-	var nodeUUID, nodeToken string
-	{
-		body, _ := json.Marshal(map[string]any{"name": "node-a", "address": nodeSrv.URL})
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode", body: body})
-		if code != http.StatusOK {
-			t.Fatalf("建节点应 200，实际 %d: %s", code, out)
-		}
-		var r struct {
-			Data struct {
-				Uuid  string `json:"uuid"`
-				Token string `json:"token"`
-			} `json:"data"`
-		}
-		_ = json.Unmarshal([]byte(out), &r)
-		nodeUUID, nodeToken = r.Data.Uuid, r.Data.Token
-		if nodeUUID == "" || nodeToken == "" {
-			t.Fatalf("建节点响应缺少 uuid/token: %s", out)
-		}
-	}
+	// 主节点签发注册命令 → 节点持令牌自报身份注册（地址指向子节点的真实 HTTP 服务）
+	nodeUUID, nodeToken := issueAndRegisterNode(t, issueNodeParams{
+		base: masterSrv.URL, cookie: masterCookie, address: nodeSrv.URL, hostname: `node-a`,
+	})
 
 	agentHeaders := map[string]string{"X-Node-Token": nodeToken}
 
@@ -222,24 +206,12 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 历史指标接口：采样循环在测试里不会跑，直接造一条样本验证查询链路。
 	//
-	// 刻意用一台「只建不检查」的节点：另一台的「检查」会触发异步补采，
+	// 刻意用一台「只注册不检查」的节点：另一台的「检查」会触发异步补采，
 	// 样本数随实现细节变化，断言会变得不确定。
 	{
-		body, _ := json.Marshal(map[string]any{"name": "node-metrics", "address": "http://127.0.0.1:1"})
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode", body: body})
-		if code != http.StatusOK {
-			t.Fatalf("建监控节点应 200，实际 %d: %s", code, out)
-		}
-		var created struct {
-			Data struct {
-				Uuid string `json:"uuid"`
-			} `json:"data"`
-		}
-		_ = json.Unmarshal([]byte(out), &created)
-		metricsUUID := created.Data.Uuid
-		if metricsUUID == "" {
-			t.Fatalf("建节点未返回 uuid: %s", out)
-		}
+		metricsUUID, _ := issueAndRegisterNode(t, issueNodeParams{
+			base: masterSrv.URL, cookie: masterCookie, address: "http://127.0.0.1:1", hostname: `node-metrics`,
+		})
 
 		db, err := store.GetDB()
 		if err != nil {
@@ -255,7 +227,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 			t.Fatalf("写入样本失败: %v", err)
 		}
 
-		code, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=1h"})
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=1h"})
 		if code != http.StatusOK {
 			t.Fatalf("历史指标应 200，实际 %d: %s", code, out)
 		}

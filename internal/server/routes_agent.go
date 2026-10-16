@@ -8,9 +8,11 @@
 //	authed   /api/node/*       主节点反代网关（会话登录）——把请求转给受管节点
 //	authed   /api/nodeagent/*  子节点本机接入配置（会话登录）——面板自身功能
 //	agent    /api/agent/*      agent 协议 + 资源域白名单（X-Node-Token）
+//	join     /api/agent/register  节点自助注册（X-Node-Token，RegisterJoin）
 //
 // agent 链刻意**不挂在 api 组的 EntranceGuard 之后**：主节点不可能持有子节点的
 // 安全入口路径，这条链的鉴权完全由节点令牌承担（强度等价：32 字节随机 + 常数时间比对）。
+// register 同理：注册动作发生在「节点还没有任何身份」的时刻，只能凭注册令牌入场。
 package server
 
 import (
@@ -24,6 +26,7 @@ import (
 	dockerhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/docker"
 	filehandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/file"
 	firewallhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/firewall"
+	hostnodehandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/hostnode"
 	nodeagenthandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/nodeagent"
 	nodegatewayhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/nodegateway"
 	porthandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/port"
@@ -64,6 +67,10 @@ func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *
 	agentAPI := e.Group(nodeagentdata.APIPrefix, middleware.NodeTokenAuth(agents.VerifyReason))
 	nodeagenthandler.New(agents).RegisterAgent(agentAPI)
 	registerAgentResources(agentAPI)
+	// 节点自助注册（主节点侧受理）：令牌同样走 X-Node-Token，但不经过
+	// NodeTokenAuth——此刻节点还没被注册，没有任何既有令牌可比对，
+	// 校验由 RegisterNode 内部对 node_join 逐枚完成。
+	hostnodehandler.New(hosts).RegisterJoin(e.Group(nodeagentdata.APIPrefix))
 }
 
 // registerAgentResources 把资源域路由挂到 agent 链上。

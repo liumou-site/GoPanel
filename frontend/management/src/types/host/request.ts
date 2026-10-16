@@ -1,3 +1,7 @@
+/**
+ * 主机节点编辑表单（仅编辑：节点只能由节点自助注册产生，
+ * 主节点不再提供「新增节点」入口）。
+ */
 export interface HostNodeFormData {
   /** 上行参数：节点备注名 */
   name: string;

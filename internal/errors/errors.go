@@ -13,6 +13,8 @@ var (
 	ErrConflict = errors.New("资源已存在")
 	// ErrInvalidInput 入参不合法。
 	ErrInvalidInput = errors.New("入参不合法")
+	// ErrUnauthorized 凭据无效（令牌不存在 / 不匹配 / 已被消费且无对应节点）。
+	ErrUnauthorized = errors.New("凭据无效")
 	// ErrDomainConflict 域名端点冲突：同域名 + 同监听端口 + 同路径已存在代理。
 	ErrDomainConflict = errors.New("域名端点已存在")
 	// ErrUpstreamNotFound 站点绑定的上游组不存在（单上游模型：upstream_uuid 引用校验失败）。

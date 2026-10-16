@@ -31,6 +31,10 @@ type cliOptions struct {
 	upgradeSet     bool   // 是否显式出现 -upgrade（区分「未用」与「裸 -upgrade」）
 	nodeJoin       string // 节点注册：主节点访问地址（-node-join=<URL>，见 nodejoin.go）
 	nodeJoinToken  string // 节点注册：主节点签发的接入令牌（-node-token=<令牌>）
+	// nodeJoinAddress 节点注册：本机面板地址（-node-address=<URL>，可选）。
+	// 缺省时按「站点地址 → 到主节点的出口 IP + 面板端口」自动推断，
+	// 多网卡 / NAT 场景下用它显式指定主节点该用哪个地址访问本机。
+	nodeJoinAddress string
 	// nodeJoinInvalid 出现裸 -node-join / -node-token（缺值）：必须报错退出。
 	// 这类选项的值是「地址 / 令牌」，含冒号与斜杠，无法用空格分隔写法传递；
 	// 静默忽略会让注册命令看起来执行成功，实际什么都没写入。
@@ -131,6 +135,9 @@ func parseArgs(args []string) cliOptions {
 		case "node-token":
 			// -node-token=<令牌>：主节点签发的节点接入令牌（与 -node-join 成对使用）
 			opts.nodeJoinToken = strings.TrimSpace(value)
+		case "node-address":
+			// -node-address=<URL>：主节点访问本机面板的地址（可选，缺省自动推断）
+			opts.nodeJoinAddress = strings.TrimSpace(value)
 		case "version", "v":
 			opts.version = strings.TrimSpace(value) == "" || envBoolValue(value)
 		default:
@@ -231,7 +238,7 @@ func applyBareFlag(raw string, args []string, i int, opts *cliOptions) (int, boo
 		// 裸 -upgrade：默认动作（检查并下载升级包）
 		opts.upgradeSet = true
 		return 0, true
-	case "-node-join", "--node-join", "-node-token", "--node-token":
+	case "-node-join", "--node-join", "-node-token", "--node-token", "-node-address", "--node-address":
 		// 裸写（缺值）：地址与令牌都含冒号 / 斜杠，只能用 `=` 传值，
 		// 这里必须显式报错——静默忽略会让注册命令「执行成功但没接入」
 		opts.nodeJoinInvalid = true

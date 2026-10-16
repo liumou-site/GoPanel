@@ -16,7 +16,7 @@ import (
 )
 
 // fakeAgent 模拟一台子节点的 /api/agent/* 端点：
-// 只认当前令牌（令牌由被测主节点签发，测试在创建节点后回填）。
+// 只认当前令牌（令牌由被测主节点签发，测试在节点注册后回填）。
 type fakeAgent struct {
 	mu      sync.Mutex
 	token   string
@@ -54,9 +54,60 @@ func (f *fakeAgent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"code":200,"data":{"version":"v1.0","os":"linux","arch":"arm64"}}`))
 }
 
+// issueNodeParams 签发 + 注册一步到位的参数（封装成结构体以符合参数个数门禁）。
+type issueNodeParams struct {
+	base     string // 主节点地址（httptest）
+	cookie   string // 主节点登录会话
+	address  string // 节点自报的可访问地址
+	hostname string // 节点自报的主机名
+}
+
+// issueAndRegisterNode 走完整注册链路：主节点签发注册命令（不建节点）→
+// 节点持令牌经 /api/agent/register 自报身份完成注册。
+// 返回节点 uuid 与令牌明文——模拟「节点自己把自己注册进主节点」。
+func issueAndRegisterNode(t *testing.T, p issueNodeParams) (string, string) {
+	t.Helper()
+	code, out := httpDo(t, httpReq{base: p.base, cookie: p.cookie, method: http.MethodPost, path: "/api/hostnode/command", body: []byte(`{}`)})
+	if code != http.StatusOK {
+		t.Fatalf("签发注册命令应 200，实际 %d: %s", code, out)
+	}
+	var issued struct {
+		Data struct {
+			Token string `json:"token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal([]byte(out), &issued)
+	if len(issued.Data.Token) != 64 {
+		t.Fatalf("注册令牌应为 64 位十六进制，实际 %q", issued.Data.Token)
+	}
+	body, _ := json.Marshal(map[string]any{
+		"hostname": p.hostname, "address": p.address,
+		"version": "v1.0", "os": "linux", "arch": "amd64",
+	})
+	code, out = httpDo(t, httpReq{
+		base: p.base, cookie: "", method: http.MethodPost, path: "/api/agent/register",
+		headers: map[string]string{"X-Node-Token": issued.Data.Token}, body: body,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("节点注册应 200，实际 %d: %s", code, out)
+	}
+	var registered struct {
+		Data struct {
+			Uuid string `json:"uuid"`
+			Name string `json:"name"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal([]byte(out), &registered)
+	if registered.Data.Uuid == `` || registered.Data.Name != p.hostname {
+		t.Fatalf("注册响应缺少 uuid 或名称不符: %s", out)
+	}
+	return registered.Data.Uuid, issued.Data.Token
+}
+
 // TestHostNodeAPI 主机节点 API 冒烟：
-// 登录 → 建节点（主节点签发令牌）→ 重名 400 → 缺字段 400 → 列表 →
-// 探测（在线）→ 重置令牌（旧令牌立即失效）→ 更新（不影响令牌）→ 删除。
+// 签发注册命令（不建节点）→ 节点自助注册（重复执行同一条命令不新建号）→
+// 未知令牌注册 401 → 列表（令牌不进响应）→ 探测（在线）→
+// 重置令牌（旧命令失效、新令牌可重注册）→ 更新（不影响令牌）→ 删除。
 func TestHostNodeAPI(t *testing.T) {
 	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), "hostnode-api.db"))
 	db, err := store.Open(config.DB{Type: "sqlite", Database: dbPath})
@@ -82,48 +133,78 @@ func TestHostNodeAPI(t *testing.T) {
 	agentSrv := httptest.NewServer(agent)
 	t.Cleanup(agentSrv.Close)
 
-	// 建节点：令牌由主节点签发，随响应一次性返回
-	var nodeUUID, nodeToken string
+	// 签发注册命令：只返回令牌明文，不创建任何节点
+	var nodeToken string
 	{
-		body, _ := json.Marshal(map[string]any{
-			"name": "node1", "address": agentSrv.URL,
-		})
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode", cookie: cookie, body: body})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode/command", cookie: cookie, body: []byte(`{}`)})
 		if rec.Code != http.StatusOK {
-			t.Fatalf("建节点应 200，实际 %d: %s", rec.Code, rec.Body.String())
+			t.Fatalf("签发注册命令应 200，实际 %d: %s", rec.Code, rec.Body.String())
 		}
 		var r struct {
 			Data struct {
-				Uuid  string `json:"uuid"`
 				Token string `json:"token"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(rec.Body.Bytes(), &r)
-		nodeUUID, nodeToken = r.Data.Uuid, r.Data.Token
-		if nodeUUID == "" {
-			t.Fatalf("建节点未返回 uuid: %s", rec.Body.String())
-		}
+		nodeToken = r.Data.Token
 		if len(nodeToken) != 64 {
-			t.Fatalf("节点令牌应为 64 位十六进制，实际 %d 位: %q", len(nodeToken), nodeToken)
+			t.Fatalf("注册令牌应为 64 位十六进制，实际 %d 位: %q", len(nodeToken), nodeToken)
+		}
+	}
+	// 签发后列表仍为空：命令没被执行之前，主节点侧看不到任何节点
+	{
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodGet, path: "/api/hostnode?page=1&size=10", cookie: cookie, body: nil})
+		if !strings.Contains(rec.Body.String(), `"total":0`) {
+			t.Fatalf("签发注册命令不应产生节点: %s", rec.Body.String())
+		}
+	}
+
+	// 未知令牌注册：401（主节点无法被凭空添加）
+	{
+		body, _ := json.Marshal(map[string]any{"hostname": "intruder", "address": "http://10.0.0.9:12395"})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/agent/register", body: body,
+			headers: map[string]string{"X-Node-Token": strings.Repeat(`a`, 64)}})
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("未知令牌注册应 401，实际 %d", rec.Code)
+		}
+	}
+
+	// 节点自助注册：自报身份，主节点据此创建节点记录
+	var nodeUUID string
+	{
+		body, _ := json.Marshal(map[string]any{
+			"hostname": "node1", "address": agentSrv.URL,
+			"version": "v1.0", "os": "linux", "arch": "arm64",
+		})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/agent/register", body: body,
+			headers: map[string]string{"X-Node-Token": nodeToken}})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("节点注册应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		}
+		var r struct {
+			Data struct {
+				Uuid string `json:"uuid"`
+				Name string `json:"name"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &r)
+		nodeUUID = r.Data.Uuid
+		if nodeUUID == "" || r.Data.Name != "node1" {
+			t.Fatalf("注册响应缺少 uuid 或名称应为 node1: %s", rec.Body.String())
 		}
 	}
 	agent.setToken(nodeToken)
 
-	// 重名冲突
+	// 同一枚命令重复执行：刷新同一节点，不新建号
 	{
-		body, _ := json.Marshal(map[string]any{"name": "node1", "address": "http://127.0.0.1:1"})
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode", cookie: cookie, body: body})
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("重名应 400，实际 %d", rec.Code)
+		body, _ := json.Marshal(map[string]any{"hostname": "node1", "address": agentSrv.URL})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/agent/register", body: body,
+			headers: map[string]string{"X-Node-Token": nodeToken}})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("重复注册应 200，实际 %d", rec.Code)
 		}
-	}
-
-	// 缺名称校验
-	{
-		body, _ := json.Marshal(map[string]any{"address": "http://x"})
-		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode", cookie: cookie, body: body})
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("缺名称应 400，实际 %d", rec.Code)
+		if !strings.Contains(rec.Body.String(), nodeUUID) {
+			t.Fatalf("重复注册应返回同一节点: %s", rec.Body.String())
 		}
 	}
 
@@ -177,6 +258,16 @@ func TestHostNodeAPI(t *testing.T) {
 		}
 	}
 
+	// 旧命令彻底失效：同一枚令牌再注册 → 401
+	{
+		body, _ := json.Marshal(map[string]any{"hostname": "node1", "address": agentSrv.URL})
+		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/agent/register", body: body,
+			headers: map[string]string{"X-Node-Token": nodeToken}})
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("旧命令在重置后应失效（401），实际 %d", rec.Code)
+		}
+	}
+
 	// 旧令牌已失效：模拟端仍认旧令牌，节点侧会拒绝 → 状态回退 offline
 	{
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check", cookie: cookie, body: nil})
@@ -211,7 +302,7 @@ func TestHostNodeAPI(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{"name": "node1b", "address": agentSrv.URL})
 		rec := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPut, path: "/api/hostnode/" + nodeUUID, cookie: cookie, body: body})
 		if rec.Code != http.StatusOK {
-			t.Fatalf("更新应 200，实际 %d: %s", rec.Code, rec.Body.String())
+			t.Fatalf("更新应 200，实际 %d", rec.Code)
 		}
 		rec2 := proxyDo(&proxyDoParams{t: t, e: s.Engine, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check", cookie: cookie, body: nil})
 		if rec2.Code != http.StatusOK {

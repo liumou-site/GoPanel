@@ -1,9 +1,9 @@
-/** 主机节点工具栏：名称 / 状态筛选 + 新增 / 检查 / 升级 / 刷新 */
+/** 主机节点工具栏：名称 / 状态筛选 + 生成注册命令 / 检查 / 升级 / 刷新 */
 
 import { Button, Input, Popconfirm, Select, Space, Tooltip } from "antd";
 import {
   CloudDownloadOutlined,
-  PlusOutlined,
+  CodeOutlined,
   ReloadOutlined,
   SearchOutlined,
   SyncOutlined,
@@ -21,7 +21,7 @@ interface HostNodesToolbarProps {
     value: string | undefined,
   ) => void; /** 状态筛选变更回调（必填） */
   onSearch: () => void; /** 点击查询按钮回调（必填） */
-  onAdd: () => void; /** 点击新增节点按钮回调（必填） */
+  onIssueCommand: () => void; /** 点击生成注册命令按钮回调（必填） */
   onCheckAll: () => void; /** 点击检查全部节点按钮回调（必填） */
   onCheckUpgrade: () => void; /** 点击检查更新按钮回调（必填） */
   onUpgrade: () => void; /** 点击批量升级按钮回调（必填） */
@@ -38,7 +38,7 @@ export default function HostNodesToolbar({
   onSearchNameChange,
   onStatusChange,
   onSearch,
-  onAdd,
+  onIssueCommand,
   onCheckAll,
   onCheckUpgrade,
   onUpgrade,
@@ -71,9 +71,11 @@ export default function HostNodesToolbar({
         ]}
       />
       <Button onClick={onSearch}>查询</Button>
-      <Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>
-        新增节点
-      </Button>
+      <Tooltip title="生成一枚注册令牌并给出注册命令；在子节点上执行该命令，节点会把自己注册进来">
+        <Button type="primary" icon={<CodeOutlined />} onClick={onIssueCommand}>
+          生成注册命令
+        </Button>
+      </Tooltip>
       <Button onClick={onCheckAll} loading={checking}>
         检查全部节点
       </Button>

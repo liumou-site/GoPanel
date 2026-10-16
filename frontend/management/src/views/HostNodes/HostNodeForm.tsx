@@ -1,4 +1,9 @@
-/** 主机节点新增/编辑表单 Modal */
+/**
+ * 主机节点编辑表单 Modal。
+ *
+ * 节点只能由节点自助注册产生（主节点不提供新增入口），这里仅编辑
+ * 已注册节点的名称 / 地址 / 备注。
+ */
 import { useEffect } from "react";
 import { Form, Input, Modal } from "antd";
 import type { HostNodeFormData } from "@/types/host/request";
@@ -6,15 +11,13 @@ import "./hostnodes.css";
 
 interface HostNodeFormProps {
   open: boolean; /** 弹窗是否打开（必填） */
-  isEdit: boolean; /** 是否为编辑模式（必填） */
-  record?: HostNodeFormData | null; /** 编辑时的节点记录（可选，新增时为 null） */
+  record: HostNodeFormData; /** 被编辑的节点记录（必填） */
   onCancel: () => void; /** 取消回调（必填） */
   onSubmit: (data: HostNodeFormData) => Promise<void>; /** 提交回调（必填） */
 }
 
 export default function HostNodeForm({
   open,
-  isEdit,
   record,
   onCancel,
   onSubmit,
@@ -23,7 +26,7 @@ export default function HostNodeForm({
 
   useEffect(() => {
     if (open) {
-      form.setFieldsValue(record || { name: "", address: "", remark: "" });
+      form.setFieldsValue(record);
     }
   }, [open, record, form]);
 
@@ -34,7 +37,7 @@ export default function HostNodeForm({
 
   return (
     <Modal
-      title={isEdit ? "编辑节点" : "新增节点"}
+      title="编辑节点"
       open={open}
       onOk={handleOk}
       onCancel={onCancel}
@@ -56,14 +59,6 @@ export default function HostNodeForm({
         >
           <Input placeholder="http://10.0.0.2:12395" />
         </Form.Item>
-        {!isEdit && (
-          <Form.Item label="接入方式">
-            <span className="hostnode-form-hint">
-              保存后主节点会自动签发令牌，并弹出「注册命令」：
-              把命令复制到子节点执行即可接入，无需手工填令牌。
-            </span>
-          </Form.Item>
-        )}
         <Form.Item label="备注" name="remark">
           <Input.TextArea rows={2} placeholder="可选备注" />
         </Form.Item>

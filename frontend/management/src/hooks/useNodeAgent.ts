@@ -40,7 +40,7 @@ export function useNodeAgent() {
     void load();
   }, [load]);
 
-  /** 保存接入信息（主节点地址 + 令牌） */
+  /** 保存接入信息（主节点地址 + 令牌）；保存成功即尝试向主节点完成注册 */
   const save = useCallback(
     async (master: string, token: string) => {
       const normalized = normalizeMasterURL(master);
@@ -50,8 +50,18 @@ export function useNodeAgent() {
       }
       setSaving(true);
       try {
-        await joinNodeAgent({ master: normalized, token: token.trim() });
-        message.success("接入信息已保存");
+        const result = await joinNodeAgent({
+          master: normalized,
+          token: token.trim(),
+        });
+        if (result.registered) {
+          message.success("接入信息已保存，并已在主节点完成节点注册");
+        } else {
+          // 接入信息已落库，只是主节点暂不可达：提示可重试，不报失败
+          message.warning(
+            `接入信息已保存，但向主节点注册失败：${result.warning || "未知原因"}。网络恢复后重新保存一次即可`,
+          );
+        }
         await load();
         return true;
       } catch (err) {

@@ -1,14 +1,12 @@
 // Request.go 主机节点域的写操作请求体（入参）。
 package hostnode
 
-// CreateInput 新增主机节点入参。
+// CommandInput 签发注册命令入参。
 //
-// 节点接入令牌不由调用方指定：主节点生成后随 CreateResult 一次性下发，
-// 用户在子节点「本机接入」处粘贴（语义见 model.go 顶部说明）。
-type CreateInput struct {
-	Name    string `json:"name"`    // 名称
-	Address string `json:"address"` // 形如 http://10.0.0.2:12395
-	Remark  string `json:"remark"`  // 备注
+// 主节点只签发注册令牌、不创建节点记录：令牌经注册命令下发到子节点执行，
+// 由节点带令牌自报身份完成注册（见 RegisterInput）。
+type CommandInput struct {
+	Remark string `json:"remark"` // 备注（可选，便于区分多枚待用令牌）
 }
 
 // UpdateInput 编辑主机节点入参。
@@ -19,4 +17,16 @@ type UpdateInput struct {
 	Name    string `json:"name"`    // 名称
 	Address string `json:"address"` // 形如 http://10.0.0.2:12395
 	Remark  string `json:"remark"`  // 备注
+}
+
+// RegisterInput 节点自助注册入参（令牌经 X-Node-Token 头传递，不进请求体）。
+//
+// 身份信息全部由节点自报：主节点不预填任何内容，节点记录只能由节点
+// 这次注册动作创建。
+type RegisterInput struct {
+	Hostname string `json:"hostname"` // 节点主机名（作为节点名，重名自动加序号）
+	Address  string `json:"address"`  // 主节点访问本机面板的地址（节点自报，可空，之后可在主节点补录）
+	Version  string `json:"version"`  // 节点面板版本
+	OS       string `json:"os"`       // 节点操作系统
+	Arch     string `json:"arch"`     // 节点架构
 }

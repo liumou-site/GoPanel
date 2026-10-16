@@ -90,43 +90,6 @@ func (s *Service) Access(uuid string) (*Access, error) {
 	return &Access{Address: node.Address, Token: token}, nil
 }
 
-// Create 新增节点（名称唯一性校验；令牌由主节点签发并加密落库）。
-//
-// 第二个返回值是令牌明文，**只在本次响应里下发一次**；调用方必须把它
-// 展示给用户去子节点粘贴，之后主节点无法再次还原。
-func (s *Service) Create(in *hostnodedata.CreateInput) (*hostnodedata.CreateResult, error) {
-	if in.Name == `` || in.Address == `` {
-		return nil, berrors.ErrInvalidInput
-	}
-	exists, err := s.repo.Count(&hostnodedata.QueryRequest{Name: &in.Name})
-	if err != nil {
-		return nil, err
-	}
-	if exists > 0 {
-		return nil, berrors.ErrConflict
-	}
-	plain := newToken()
-	if plain == `` {
-		return nil, berrors.ErrInvalidInput
-	}
-	token, err := EncryptToken(plain)
-	if err != nil {
-		return nil, err
-	}
-	m := &hostnodedata.HostNode{Name: in.Name, Address: in.Address, Token: token, Remark: in.Remark}
-	m.ApplyDefaults()
-	if err := s.repo.Create(m); err != nil {
-		return nil, err
-	}
-	// 签发令牌是「让一台机器开始受本面板管理」的起点，留痕便于事后回答
-	// 「这台是什么时候被加进来的」。**不记令牌明文**。
-	logger.Info(`新增主机节点并签发接入令牌`,
-		zap.String(`node_uuid`, m.Uuid),
-		zap.String(`node_name`, m.Name),
-		zap.String(`address`, m.Address))
-	return &hostnodedata.CreateResult{Uuid: m.Uuid, Token: plain}, nil
-}
-
 // Update 编辑节点（名称/地址/备注；令牌不在此处变更）。
 func (s *Service) Update(uuid string, in *hostnodedata.UpdateInput) error {
 	old, err := s.repo.GetBy(&hostnodedata.QueryRequest{Uuid: &uuid})
@@ -158,6 +121,12 @@ func (s *Service) ResetToken(uuid string) (string, error) {
 	if err := s.repo.Update(old); err != nil {
 		return ``, err
 	}
+	// 作废该节点已消费的注册令牌：否则同一枚旧命令重复执行仍会命中
+	// 「刷新既有节点」路径，重置就失去了「旧令牌彻底失效」的意义。
+	if err := s.repo.DeleteJoinsByNode(uuid); err != nil {
+		logger.Warn(`重置令牌后作废注册命令失败`,
+			zap.String(`node_uuid`, uuid), zap.Error(err))
+	}
 	// 重置会让子节点上的旧令牌立即失效（表现为该节点探测转离线、资源页报
 	// 「节点不可达」），是「存量功能被主动打断」的操作，必须留痕以便对上
 	// 「某台机器是什么时候开始连不上的」。**不记令牌明文**。
@@ -185,6 +154,11 @@ func (s *Service) Delete(uuid string) error {
 	if removed, err := s.repo.DeleteMetricsByNode(uuid); err != nil {
 		logger.Warn(`删除节点后清理历史样本失败`,
 			zap.String(`node_uuid`, uuid), zap.Int64(`removed`, removed), zap.Error(err))
+	}
+	// 同步作废指向该节点的注册令牌（若有）：否则旧命令还能把节点「注册」回来
+	if err := s.repo.DeleteJoinsByNode(uuid); err != nil {
+		logger.Warn(`删除节点后作废注册命令失败`,
+			zap.String(`node_uuid`, uuid), zap.Error(err))
 	}
 	logger.Info(`删除主机节点`,
 		zap.String(`node_uuid`, uuid),

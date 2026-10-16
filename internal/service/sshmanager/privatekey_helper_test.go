@@ -3,6 +3,7 @@
 package sshmanager
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,7 +17,10 @@ func newTestService(t *testing.T) *Service {
 	if err := os.MkdirAll(filepath.Join(root, "etc"), 0o755); err != nil {
 		t.Fatalf("创建临时 etc 失败: %v", err)
 	}
-	passwd := "root:x:0:0:root:/root:/bin/bash\n"
+	// root 映射为当前用户的 uid/gid：私钥落盘会把文件 chown 到目标用户，
+	// 若固定写真实 root(0:0)，非 root 环境（本地开发）必然 EPERM；
+	// 以 root 运行时（CI）Getuid 即为 0，与原先行为完全一致。
+	passwd := fmt.Sprintf("root:x:%d:%d:root:/root:/bin/bash\n", os.Getuid(), os.Getgid())
 	if err := os.WriteFile(filepath.Join(root, "etc", "passwd"), []byte(passwd), 0o644); err != nil {
 		t.Fatalf("写入临时 passwd 失败: %v", err)
 	}
