@@ -1,7 +1,7 @@
 module cnb.cool/liumou_site/Panel/GoPanel
 
 // ⚠️ 本行 = **依赖要求的最高版本**，不是「检查镜像内置的版本」。
-//    1.26.3 取自 cnb.cool/liuyi178/ssh-guardian v1.5.8 的 go 指令 ——
+//    1.26.3 取自 cnb.cool/liuyi178/ssh-guardian v1.5.9 的 go 指令 ——
 //    它是全量依赖（go list -m all）里最高的那一个，往上再提就是无谓地抬高
 //    编译门槛（ISSUE #102）。
 //    ⚠️ 它同时是 govulncheck 的标准库判据：govulncheck 拿本行去对每个漏洞的
@@ -20,7 +20,7 @@ require (
 	cnb.cool/liuyi178/library/gcs v1.1.2
 	cnb.cool/liuyi178/library/glpm v1.1.1
 	cnb.cool/liuyi178/library/glsm v1.1.2
-	cnb.cool/liuyi178/ssh-guardian v1.5.8
+	cnb.cool/liuyi178/ssh-guardian v1.5.9
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v4 v4.7.0
 	github.com/alibabacloud-go/cas-20200407/v3 v3.0.4
@@ -75,12 +75,6 @@ require (
 	dario.cat/mergo v1.0.2 // indirect
 	filippo.io/bigmod v0.1.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
-	gitee.com/liumou_site/gbm v1.1.7 // indirect
-	gitee.com/liumou_site/gcs/v2 v2.2.0 // indirect
-	gitee.com/liumou_site/gf v1.3.6 // indirect
-	gitee.com/liumou_site/glpm v1.5.0 // indirect
-	gitee.com/liumou_site/glsm/v2 v2.0.2 // indirect
-	gitee.com/liumou_site/logger v1.3.0 // indirect
 	github.com/AndreasBriese/bbloom v0.0.0-20190825152654-46b345b51c96 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/DeRuina/timberjack v1.4.8 // indirect
@@ -177,7 +171,7 @@ require (
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/json-iterator/go v1.1.13-0.20220915233716-71ac16282d12 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
-	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
+	github.com/klauspost/cpuid/v2 v2.4.1 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/libdns/libdns v1.1.1 // indirect
 	github.com/manifoldco/promptui v0.9.0 // indirect
@@ -298,7 +292,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/ini.v1 v1.67.3 // indirect
 	howett.net/plist v1.0.1 // indirect
-	modernc.org/libc v1.78.0 // indirect
+	modernc.org/libc v1.79.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.60.1 // indirect
