@@ -1,4 +1,8 @@
-// forward.go 端口转发路由处理（参考 1Panel：仅 iptables / nftables，后端独立）。
+// forward.go 端口转发路由处理（socat 引擎）。
+//
+// 旧版这里还有 Forwards/Backends（iptables/nftables 后端列表）与
+// 以原始规则文本为体的删除接口；socat 方案下规则按 uuid 寻址，
+// 后端概念一并移除。
 package firewall
 
 import (
@@ -12,10 +16,10 @@ import (
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/firewall"
 )
 
-// ForwardStatus 端口转发后端状态。
+// ForwardStatus 端口转发引擎状态。
 //
 // @Summary 端口转发状态
-// @Description 返回端口转发后端（iptables/nftables）、初始化状态与内核转发开关
+// @Description 返回 socat 可用性、systemd 恢复方式等引擎状态
 // @Tags firewall
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -32,13 +36,13 @@ func (h *Handler) ForwardStatus(c *gin.Context) {
 // ForwardList 转发规则列表。
 //
 // @Summary 端口转发列表
-// @Description 返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注）
+// @Description 返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）
 // @Tags firewall
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
 // @Router /firewall/forwards [get]
 func (h *Handler) ForwardList(c *gin.Context) {
-	list, err := firewall.ForwardSvc.List(strings.TrimSpace(c.Query("backend")))
+	list, err := firewall.ForwardSvc.List()
 	if err != nil {
 		response.ServerError(c, forwardError(err))
 		return
@@ -46,7 +50,7 @@ func (h *Handler) ForwardList(c *gin.Context) {
 	response.OK(c, firewalldata.ForwardListResult{List: list, Total: len(list)})
 }
 
-// ForwardAdd 新增转发规则。
+// ForwardAdd 新增转发规则（预检通过后落库并拉起 socat / systemd unit）。
 //
 // @Summary 新增端口转发
 // @Description 新增端口转发（目标为 127.0.0.1 表示本机，其他 IP 表示转发到其他服务器）
@@ -66,9 +70,9 @@ func (h *Handler) ForwardAdd(c *gin.Context) {
 	switch err := firewall.ForwardSvc.Add(opt); {
 	case err == nil:
 		response.OK(c, nil)
-	case errors.Is(err, firewall.ErrInvalidInput):
+	case errors.Is(err, firewall.ErrInvalidInput), errors.Is(err, firewall.ErrPortInUse):
 		response.BadRequest(c, forwardError(err))
-	case errors.Is(err, firewall.ErrNotAvailable):
+	case errors.Is(err, firewall.ErrSocatMissing):
 		response.BadRequest(c, forwardError(err))
 	case isPermissionError(err):
 		forbidden(c, err)
@@ -77,26 +81,32 @@ func (h *Handler) ForwardAdd(c *gin.Context) {
 	}
 }
 
-// ForwardDelete 删除转发规则。
+// ForwardDelete 删除转发规则（停止运行态并删除存档）。
 //
 // @Summary 删除端口转发
-// @Description 删除一条端口转发及其配套规则
+// @Description 按规则 uuid 删除一条端口转发
 // @Tags firewall
 // @Accept json
 // @Produce json
-// @Param body body firewalldata.PortForward true "请求体"
+// @Param body body firewalldata.ForwardDeleteInput true "请求体"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /firewall/forwards [delete]
 func (h *Handler) ForwardDelete(c *gin.Context) {
-	f := &firewalldata.PortForward{}
-	if err := c.ShouldBindJSON(f); err != nil {
+	in := &firewalldata.ForwardDeleteInput{}
+	if err := c.ShouldBindJSON(in); err != nil {
 		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	switch err := firewall.ForwardSvc.Remove(strings.TrimSpace(c.Query("backend")), f); {
+	if strings.TrimSpace(in.Uuid) == `` {
+		response.BadRequest(c, "缺少规则 id")
+		return
+	}
+	switch err := firewall.ForwardSvc.Remove(strings.TrimSpace(in.Uuid)); {
 	case err == nil:
 		response.OK(c, nil)
+	case errors.Is(err, firewall.ErrForwardNotFound):
+		response.NotFound(c, forwardError(err))
 	case isPermissionError(err):
 		forbidden(c, err)
 	default:
@@ -104,27 +114,56 @@ func (h *Handler) ForwardDelete(c *gin.Context) {
 	}
 }
 
-// ForwardBackends 可用转发后端列表。
+// ForwardOperate 启停一条转发规则（action=start/stop）。
 //
-// @Summary 转发后端列表
-// @Description 返回 iptables / nftables 及当前环境是否已安装
+// @Summary 启停端口转发
+// @Description 启动或停止一条端口转发规则（停止保留存档、释放源端口）
 // @Tags firewall
+// @Accept json
 // @Produce json
+// @Param body body firewalldata.ForwardOperateInput true "请求体"
 // @Success 200 {object} response.Body "操作成功"
-// @Router /firewall/forwards/backends [get]
-func (h *Handler) ForwardBackends(c *gin.Context) {
-	response.OK(c, firewalldata.ForwardBackendListResult{List: firewall.ForwardSvc.Backends()})
+// @Router /firewall/forwards/operate [post]
+func (h *Handler) ForwardOperate(c *gin.Context) {
+	in := &firewalldata.ForwardOperateInput{}
+	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if strings.TrimSpace(in.Uuid) == `` {
+		response.BadRequest(c, "缺少规则 id")
+		return
+	}
+	switch err := firewall.ForwardSvc.Operate(in.Uuid, in.Action); {
+	case err == nil:
+		response.OK(c, nil)
+	case errors.Is(err, firewall.ErrInvalidAction):
+		response.BadRequest(c, forwardError(err))
+	case errors.Is(err, firewall.ErrForwardNotFound):
+		response.NotFound(c, forwardError(err))
+	case isPermissionError(err):
+		forbidden(c, err)
+	default:
+		response.ServerError(c, forwardError(err))
+	}
 }
 
 // forwardError 把转发相关错误翻译为友好中文提示。
 func forwardError(err error) string {
 	switch {
-	case errors.Is(err, firewall.ErrNotAvailable):
-		return `当前环境未检测到 iptables / nftables，无法使用端口转发`
+	case errors.Is(err, firewall.ErrSocatMissing):
+		return `未检测到 socat，请先安装：Debian/Ubuntu 执行 apt install socat，RHEL/CentOS 执行 yum install socat`
+	case errors.Is(err, firewall.ErrPortInUse):
+		return `源端口被占用：` + err.Error()
 	case errors.Is(err, firewall.ErrInvalidInput):
 		return `参数不合法：协议需为 tcp/udp，源端口与目标端口为 1~65535，目标地址需为合法 IP`
+	case errors.Is(err, firewall.ErrInvalidAction):
+		return `启停动作只能为 start / stop`
+	case errors.Is(err, firewall.ErrForwardNotFound):
+		return `端口转发规则不存在或已删除`
 	case isPermissionError(err):
-		return `权限不足，无法修改端口转发规则：` + permissionHintText(err)
+		return `权限不足，无法修改端口转发：` + permissionHintText(err)
 	}
 	return `端口转发操作失败: ` + err.Error()
 }

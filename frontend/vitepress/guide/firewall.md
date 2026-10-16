@@ -90,11 +90,27 @@ iptables 没有独立的规则存储，规则就是当前生效的那份链式�
 
 ## 端口转发
 
-图形化管理本机端口转发规则（参考 1Panel 的交互）：
+图形化管理本机端口转发规则，由 **socat** 承载（每条规则一个 socat 进程或一个
+systemd unit，用户态实现，不写内核 nat 表）：
 
-- 源端口 / 目标地址与端口
-- 协议（TCP / UDP）
-- 规则启停与删除
+- 源端口 / 目标地址与端口、协议（TCP / UDP）、入口网卡
+- **单条规则启停**：停用即让出源端口，存档保留；启用即拉起
+- **源端口安全预检**：源端口已被其他进程监听（附占用者）、同协议同端口已存在
+  规则、目标为本机且源=目的的自环——任一项命中即拒绝，不会出现「配上之后两个
+  端口一起废」的静默故障
+- **重启恢复**：有 systemd 的机器为每条规则生成 `gopanel-fwd-<uuid>.service`
+  （`Restart=always`，机器重启自动恢复）；无 systemd 的环境退化为面板托管，
+  规则存档在数据库中，面板重启时自动重拉，列表里以「面板托管」标注
+- 目标服务不可用时，源端口仍正常接受连接（逐连接失败），不会级联瘫痪
+
+依赖主机安装 socat（`apt install socat` / `yum install socat`）；监听 1~1023
+特权端口或写入 systemd unit 需要 root 权限，面板未以 root 运行时会明确拒绝。
+
+> 历史上（旧版本）端口转发由 iptables/nftables nat 规则承载，存在把本机访问源
+> 端口的连接一并改写、自指 DNAT 导致源与目标同时不可用的问题；该实现已整体移除，
+> nat 表中如仍有遗留的 `GOPANEL_FWD` 链 / `gopanel_fwd` 表，请用系统命令手工清理：
+> `iptables -t nat -F GOPANEL_FWD && iptables -t nat -X GOPANEL_FWD`、
+> `nft delete table ip gopanel_fwd`。
 
 ## 作用范围
 

@@ -12,9 +12,7 @@ import type {
   FirewallRuleCheckResult,
   FirewallRuleListResult,
   FirewallStatusResult,
-  ForwardBackendOption,
   ForwardStatus,
-  PortForward,
   PortForwardListResult,
 } from "@/types/firewall/response";
 
@@ -78,21 +76,19 @@ export function getFirewallBackends() {
   });
 }
 
-/* ============ 端口转发（独立后端：iptables / nftables） ============ */
+/* ============ 端口转发（socat 引擎：每条规则一个进程 / systemd unit） ============ */
 
-export function getForwardStatus(backend?: string) {
+export function getForwardStatus() {
   return request<{ status: ForwardStatus }>({
     url: "/firewall/forwards/status",
     method: "GET",
-    params: backend ? { backend } : undefined,
   });
 }
 
-export function getPortForwards(backend?: string) {
+export function getPortForwards() {
   return request<PortForwardListResult>({
     url: "/firewall/forwards",
     method: "GET",
-    params: backend ? { backend } : undefined,
   });
 }
 
@@ -104,18 +100,20 @@ export function addPortForward(data: PortForwardForm) {
   });
 }
 
-export function deletePortForward(forward: PortForward, backend?: string) {
+/** 删除端口转发（停止运行态并删除存档） */
+export function deletePortForward(id: string) {
   return request<void>({
     url: "/firewall/forwards",
     method: "DELETE",
-    params: backend ? { backend } : undefined,
-    data: forward,
+    data: { id },
   });
 }
 
-export function getForwardBackends() {
-  return request<{ list: ForwardBackendOption[] }>({
-    url: "/firewall/forwards/backends",
-    method: "GET",
+/** 启停一条端口转发（action: start/stop） */
+export function operatePortForward(id: string, action: "start" | "stop") {
+  return request<void>({
+    url: "/firewall/forwards/operate",
+    method: "POST",
+    data: { id, action },
   });
 }

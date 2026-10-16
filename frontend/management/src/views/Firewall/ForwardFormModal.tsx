@@ -1,4 +1,4 @@
-/** 端口转发新增表单弹窗（与后端 PortForwardOption 对应） */
+/** 端口转发新增表单弹窗（与后端 PortForwardOption 对应；socat 引擎） */
 import { useEffect, useState } from "react";
 import { Form, Input, Modal, Select, message } from "antd";
 import { addPortForward } from "@/api/firewall";
@@ -7,7 +7,6 @@ import { reportError } from "@/utils/error";
 
 interface Props {
   open: boolean; /** 弹窗是否打开 */
-  backend?: string; /** 转发后端，空=自动探测 */
   onCancel: () => void; /** 取消回调 */
   onSuccess: () => void; /** 成功回调 */
 }
@@ -17,12 +16,7 @@ const portRule = [
   { pattern: /^\d+$/, message: "请输入 1~65535 的端口号" },
 ];
 
-export default function ForwardFormModal({
-  open,
-  backend,
-  onCancel,
-  onSuccess,
-}: Props) {
+export default function ForwardFormModal({ open, onCancel, onSuccess }: Props) {
   const [form] = Form.useForm<PortForwardForm>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -41,7 +35,7 @@ export default function ForwardFormModal({
     }
     setSubmitting(true);
     try {
-      await addPortForward({ ...values, backend });
+      await addPortForward(values);
       message.success("转发规则已添加");
       form.resetFields();
       onSuccess();
@@ -75,7 +69,7 @@ export default function ForwardFormModal({
           name="src_port"
           label="源端口（本机入口端口）"
           rules={portRule}
-          tooltip="外部访问本机的该端口时将被转发"
+          tooltip="外部访问本机的该端口时由 socat 转发到目标；该端口已被占用（含其他转发规则）时将拒绝添加"
         >
           <Input placeholder="如 8080" />
         </Form.Item>

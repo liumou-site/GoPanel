@@ -35,12 +35,12 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.DELETE(`rules`, h.RuleDelete)
 	g.POST(`toggle`, h.Toggle)
 	g.GET(`backends`, h.Backends)
-	// 端口转发（独立后端：iptables / nftables）
+	// 端口转发（socat 引擎：每条规则一个进程 / unit）
 	g.GET(`forwards/status`, h.ForwardStatus)
 	g.GET(`forwards`, h.ForwardList)
 	g.POST(`forwards`, h.ForwardAdd)
 	g.DELETE(`forwards`, h.ForwardDelete)
-	g.GET(`forwards/backends`, h.ForwardBackends)
+	g.POST(`forwards/operate`, h.ForwardOperate)
 }
 
 // Status 防火墙状态与执行环境。

@@ -191,6 +191,10 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// （链接线与白名单见 routes_agent.go）
 	registerAgentAndNodeGateway(e, authed, hostNodes)
 
+	// 端口转发启动恢复：把存档中启用中的规则拉回运行态（systemd 自愈 +
+	// 面板托管重拉）。异步执行，失败只记单条 last_error，不阻塞启动。
+	go firewallsvc.ForwardSvc.Recover()
+
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
 	}

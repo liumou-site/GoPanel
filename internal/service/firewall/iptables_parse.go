@@ -13,18 +13,15 @@ import (
 
 // parseIptablesRuleset 把 iptables-save 输出解析成统一的规则列表。
 //
-// 逐表、逐链、逐条展开，跳过本面板端口转发专用链与其跳转规则
-// （它们由「端口转发」页签展示），其余规则无论属于哪个表/链一律保留。
+// 逐表、逐链、逐条展开，无论属于哪个表/链一律保留（端口转发自 socat 方案
+// 起不再往 nat 表写任何规则，旧版专用链排除逻辑随之移除）。
 func parseIptablesRuleset(out string) []*firewalldata.Rule {
 	rules := make([]*firewalldata.Rule, 0, 32)
 	for _, table := range parseIptablesSave(out) {
 		for _, chain := range table.Chains {
-			if isPanelForwardChain(table.Name, chain.Name) {
-				continue
-			}
 			for idx, line := range chain.Rules {
 				rule := parseIptablesRule(table.Name, chain.Name, idx+1, line)
-				if rule == nil || isPanelForwardJump(rule) {
+				if rule == nil {
 					continue
 				}
 				rules = append(rules, rule)

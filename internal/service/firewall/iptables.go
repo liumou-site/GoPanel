@@ -119,23 +119,11 @@ func (b *iptablesBackend) savedRuleset() (string, error) {
 // netfilterTables 常规读取的表（按 iptables-save 的惯例顺序排列）
 var netfilterTables = []string{`filter`, `nat`, `mangle`, `raw`, `security`}
 
-// List 查询主机已有规则列表（全表全链，排除本面板端口转发规则）
+// List 查询主机已有规则列表（全表全链）
 func (b *iptablesBackend) List(q *RuleQuery) ([]*firewalldata.Rule, error) {
 	out, err := b.savedRuleset()
 	if err != nil {
 		return nil, err
 	}
 	return filterRules(parseIptablesRuleset(out), q), nil
-}
-
-// isPanelForwardChain 是否为本面板端口转发专用链（nat 表 GOPANEL_FWD）
-func isPanelForwardChain(table, chain string) bool {
-	return table == `nat` && chain == fwdIptChain
-}
-
-// isPanelForwardJump 是否为「跳转到本面板端口转发链」的规则。
-// 这类规则本身没有匹配条件，只是把流量交给 GOPANEL_FWD，
-// 真正的转发规则在「端口转发」页签展示，这里跳过避免重复。
-func isPanelForwardJump(rule *firewalldata.Rule) bool {
-	return strings.EqualFold(rule.Target, fwdIptChain)
 }

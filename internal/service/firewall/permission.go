@@ -141,14 +141,3 @@ func (s *FirewallService) ensureWritable(impl Manager) error {
 	}
 	return fmt.Errorf(`%w: %s`, sentinel, perm.Reason)
 }
-
-// permissionForwards 端口转发场景的权限结论（只读探测走 iptables/nftables）。
-func (s *FirewallService) permissionForwards() *firewalldata.Permission {
-	return s.detectPermission(func() []*firewalldata.Rule {
-		impl, err := s.backend(``)
-		if err != nil {
-			return nil
-		}
-		return s.runtimeRules(impl)
-	})
-}

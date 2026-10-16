@@ -1,8 +1,14 @@
-// forward_ops.go 端口转发的状态、列表、增删与本机判断。
+// forward_ops.go 端口转发的状态、列表、增删与启停（DB 存档驱动）。
+//
+// 与旧版的区别：旧版所有读写都对着内核 nat 规则集（List 解析 -S 输出、
+// Remove 拿原始文本比对删除）；socat 方案下规则的真是 DB，运行时状态
+// （进程/unit 是否在跑）由轻量探测合成，删除按 uuid 精确执行。
 package firewall
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 
 	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
@@ -12,58 +18,98 @@ import (
 	"go.uber.org/zap"
 )
 
-// ensureWritable 端口转发的写操作前置检查：权限不足就不下发命令。
-// 端口转发最终落在 iptables / nftables 上，权限要求与防火墙规则一致。
-func (s *ForwardService) ensureWritable() error {
-	perm := FirewallSvc.permissionForwards()
-	sentinel := permissionSentinel(perm)
-	if sentinel == nil {
+// ensureWritable 端口转发的写操作前置检查。
+//
+// socat 方案下权限面比 nat 小得多：>=1024 端口 + 面板托管模式不需要
+// root；只有「监听特权端口（<1024）」或「写 systemd unit」才要求 root。
+// 权限不足时直接拒绝，不让用户看到半吊子状态。
+func (s *ForwardService) ensureWritable(m *firewalldata.PortForwardRecord) error {
+	needRoot := m.PersistMode == firewalldata.PersistSystemd
+	if port, err := strconv.Atoi(strings.TrimSpace(m.SrcPort)); err == nil && port > 0 && port < 1024 {
+		needRoot = true
+	}
+	if !needRoot {
 		return nil
 	}
-	return fmt.Errorf(`%w: %s`, sentinel, perm.Reason)
+	if os.Geteuid() != 0 {
+		return fmt.Errorf(`%w: 监听 1~1023 端口或写入 systemd unit 需要 root 权限`, ErrPermission)
+	}
+	return nil
 }
 
-// Status 返回端口转发后端与初始化、内核转发状态（不可用时返回状态而非错误）。
+// Status 返回端口转发引擎状态（socat 可用性 / 恢复方式）。
 func (s *ForwardService) Status() (*firewalldata.ForwardStatus, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := &firewalldata.ForwardStatus{Supported: true}
-	m, err := s.manager(``)
-	if err != nil {
-		st.Message = `未检测到 iptables / nftables，无法使用端口转发`
+	st := &firewalldata.ForwardStatus{
+		Engine:         EngineSocat,
+		PersistMode:    s.preferPersistMode(),
+		SystemdPresent: s.systemdPresent(),
+	}
+	if _, err := s.socatPath(); err != nil {
+		st.Message = `未检测到 socat，无法使用端口转发（Debian/Ubuntu: apt install socat；RHEL/CentOS: yum install socat）`
 		return st, nil
 	}
-	st.Backend = string(m.Kind())
 	st.Available = true
-	st.IPForward = s.ipForwardEnabled()
-	st.Enabled = m.Ensured()
-	switch {
-	case !st.Enabled:
-		st.Message = `转发结构未初始化，添加规则时将自动初始化`
-	case !st.IPForward:
-		st.Message = `转发到其他服务器需开启内核转发，添加规则时将自动开启`
-	default:
-		st.Message = `端口转发已就绪`
-	}
+	st.Supported = true
+	st.Message = `端口转发已就绪`
 	return st, nil
 }
 
-// List 查询转发规则列表（结构未初始化 / 被外部清空时返回空列表）。
-//
-// 不做 Ensured() 前置拦截：结构校验（链/跳转完整）即使失败，只要链里
-// 仍存在规则就应该展示，避免「规则明明在，列表却空白」的假象；
-// 「结构不存在」由各后端 List 自己归一化为空列表。
-func (s *ForwardService) List(backend string) ([]*firewalldata.PortForward, error) {
+// List 查询转发规则列表（DB 记录 + 轻量运行态探测合成）。
+func (s *ForwardService) List() ([]*firewalldata.PortForward, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m, err := s.manager(backend)
+	rows, err := s.repoLocked().List()
 	if err != nil {
 		return nil, err
 	}
-	return m.List()
+	list := make([]*firewalldata.PortForward, 0, len(rows))
+	for _, m := range rows {
+		list = append(list, s.toView(m))
+	}
+	return list, nil
 }
 
-// Add 新增端口转发（自动初始化结构、按需开启内核转发并持久化）。
+// toView 把 DB 记录合成为响应视图（status 由运行态探测实时得出）。
+func (s *ForwardService) toView(m *firewalldata.PortForwardRecord) *firewalldata.PortForward {
+	dstIP := strings.TrimSpace(m.DstIP)
+	if dstIP == `` {
+		dstIP = `127.0.0.1`
+	}
+	view := &firewalldata.PortForward{
+		ID:          m.Uuid,
+		Protocol:    m.Protocol,
+		SrcPort:     m.SrcPort,
+		DstIP:       dstIP,
+		DstPort:     m.DstPort,
+		InIface:     m.InIface,
+		Remark:      m.Remark,
+		Local:       dstIsLocal(m.DstIP),
+		Enabled:     m.Enabled,
+		PersistMode: m.PersistMode,
+		LastError:   m.LastError,
+		PID:         m.PID,
+		Raw:         socatCommandLine(socatBin, specOfRecord(m)),
+	}
+	switch {
+	case !m.Enabled:
+		view.Status = firewalldata.ForwardStopped
+	case s.ruleRunning(m):
+		view.Status = firewalldata.ForwardRunning
+	case strings.TrimSpace(m.LastError) != ``:
+		view.Status = firewalldata.ForwardError
+	default:
+		view.Status = firewalldata.ForwardStopped
+	}
+	return view
+}
+
+// Add 新增端口转发：预检 → 落库 → 拉起运行态。
+//
+// 预检（重复规则 / 自环 / 源端口占用）在落库前完成——把「配上之后才发现」
+// 变成「配置时就告知」；启动失败时规则保留为 error 状态，用户能看到原因
+// 并重试，而不是库里多一条永不生效的幽灵记录。
 func (s *ForwardService) Add(opt *firewalldata.PortForwardOption) error {
 	trimForwardOption(opt)
 	if err := validateForwardOption(opt); err != nil {
@@ -71,80 +117,89 @@ func (s *ForwardService) Add(opt *firewalldata.PortForwardOption) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.ensureWritable(); err != nil {
-		logger.Warn(`新增端口转发被拒：权限不足`, zap.String(`reason`, err.Error()))
+	if err := s.ensureSocatReady(); err != nil {
 		return err
 	}
-	local := s.isLocal(opt.DstIP)
-	m, err := s.manager(opt.Backend)
-	if err != nil {
+	record := &firewalldata.PortForwardRecord{
+		Protocol:    strings.ToLower(strings.TrimSpace(opt.Protocol)),
+		SrcPort:     strings.TrimSpace(opt.SrcPort),
+		DstIP:       strings.TrimSpace(opt.DstIP),
+		DstPort:     strings.TrimSpace(opt.DstPort),
+		InIface:     strings.TrimSpace(opt.InIface),
+		Remark:      strings.TrimSpace(opt.Remark),
+		PersistMode: s.preferPersistMode(),
+		Enabled:     true,
+	}
+	if err := s.precheckForward(record); err != nil {
 		return err
 	}
-	if err = m.Ensure(); err != nil {
+	if err := s.ensureWritable(record); err != nil {
 		return err
 	}
-	if !local && !s.ipForwardEnabled() {
-		if err = s.enableIPForward(); err != nil {
-			logger.Warn(`开启内核转发失败`, zap.Error(err))
+	if err := s.repoLocked().Create(record); err != nil {
+		return err
+	}
+	// uuid 由 Create 回调生成，systemd 模式的 unit 名此时才能确定
+	if record.PersistMode == firewalldata.PersistSystemd {
+		record.UnitName = systemdUnitName(record.Uuid)
+		if err := s.repoLocked().Update(record); err != nil {
+			return err
 		}
 	}
-	if err = m.Add(opt, local); err != nil {
-		logger.Error(`新增端口转发失败`, zap.Any(`opt`, opt), zap.Error(err))
+	return s.startRule(record)
+}
+
+// ensureSocatReady socat 是否可用（新增的前置门槛）。
+func (s *ForwardService) ensureSocatReady() error {
+	if _, err := s.socatPath(); err != nil {
 		return err
 	}
-	if err = m.Persist(); err != nil {
-		logger.Warn(`端口转发规则持久化失败（运行时已生效，重启后可能丢失）`, zap.Error(err))
-	}
-	logger.Info(`新增端口转发成功`, zap.String(`token`, forwardToken(opt, local)))
 	return nil
 }
 
-// Remove 删除端口转发及其配套规则并持久化。
-func (s *ForwardService) Remove(backend string, f *firewalldata.PortForward) error {
+// Remove 删除端口转发：先停运行态，再删存档。
+func (s *ForwardService) Remove(uuid string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.ensureWritable(); err != nil {
-		logger.Warn(`删除端口转发被拒：权限不足`, zap.String(`reason`, err.Error()))
-		return err
-	}
-	m, err := s.manager(backend)
+	m, err := s.repoLocked().GetByUuid(uuid)
 	if err != nil {
 		return err
 	}
-	if err = m.Remove(f); err != nil {
-		logger.Error(`删除端口转发失败`, zap.String(`id`, f.ID), zap.Error(err))
+	if err := s.stopRule(m); err != nil {
+		// 停止失败（unit 卡死等）不阻断删除存档：运行态可随后清理，
+		// 但规则必须从面板消失，否则用户看到删不掉的鬼影
+		logger.Warn(`停止转发规则失败，仍继续删除存档`,
+			zap.String(`uuid`, m.Uuid), zap.Error(err))
+	}
+	return s.repoLocked().Delete(uuid)
+}
+
+// Operate 启停一条端口转发规则。
+func (s *ForwardService) Operate(uuid, action string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, err := s.repoLocked().GetByUuid(uuid)
+	if err != nil {
 		return err
 	}
-	if err = m.Persist(); err != nil {
-		logger.Warn(`端口转发持久化失败`, zap.Error(err))
+	if err := s.ensureWritable(m); err != nil {
+		return err
 	}
-	return nil
-}
-
-// isLocal 判断目标是否为本机（空 / 回环 / 本机网卡地址）。
-func (s *ForwardService) isLocal(dstIP string) bool {
-	ip := strings.TrimSpace(dstIP)
-	if ip == `` || ip == `127.0.0.1` || ip == `::1` {
-		return true
-	}
-	for hostIP := range s.hostIPSet() {
-		if hostIP == ip {
-			return true
+	switch strings.ToLower(strings.TrimSpace(action)) {
+	case ForwardActionStart:
+		// startRule 内部已回写运行态（成功清错误 / 失败留原因）
+		return s.startRule(m)
+	case ForwardActionStop:
+		if err := s.stopRule(m); err != nil {
+			return err
 		}
+		return s.repoLocked().UpdateRuntime(&firewalldata.RuntimeUpdate{
+			Uuid: m.Uuid, Enabled: false, PID: 0, LastError: ``,
+			UnitName: m.UnitName, PersistMode: m.PersistMode,
+		})
+	default:
+		return ErrInvalidAction
 	}
-	return false
-}
-
-// hostIPSet 读取本机非回环地址集合。
-func (s *ForwardService) hostIPSet() map[string]bool {
-	set := map[string]bool{}
-	out, err := s.runnerLocked().Output(`hostname`, `-I`)
-	if err == nil {
-		for _, ip := range strings.Fields(out) {
-			set[ip] = true
-		}
-	}
-	return set
 }
 
 // trimForwardOption 去除入参各字段首尾空白。
@@ -155,5 +210,4 @@ func trimForwardOption(opt *firewalldata.PortForwardOption) {
 	opt.DstPort = strings.TrimSpace(opt.DstPort)
 	opt.InIface = strings.TrimSpace(opt.InIface)
 	opt.Remark = strings.TrimSpace(opt.Remark)
-	opt.Backend = strings.TrimSpace(opt.Backend)
 }

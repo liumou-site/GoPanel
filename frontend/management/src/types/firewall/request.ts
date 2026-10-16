@@ -21,13 +21,11 @@ export interface FirewallRuleForm {
   remark?: string;
 }
 
-/** 端口转发新增表单（与后端 PortForwardOption 对应） */
+/** 端口转发新增表单（与后端 PortForwardOption 对应；socat 引擎无后端选择） */
 export interface PortForwardForm {
-  /** 上行参数：转发后端 iptables/nftables，可选（空=自动） */
-  backend?: string;
   /** 上行参数：协议 tcp/udp */
   protocol: string;
-  /** 上行参数：本机入口端口 */
+  /** 上行参数：本机入口端口（socat 监听） */
   src_port: string;
   /** 上行参数：目标地址，127.0.0.1 或空表示本机 */
   dst_ip?: string;

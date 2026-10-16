@@ -8,6 +8,7 @@ import (
 	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
 	databasedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
 	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
 	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
 	kvdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/kv"
 	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
@@ -56,6 +57,9 @@ func migrateModels() []tabler {
 		&upstreamdata.NodeBind{},
 		&proxydata.ReverseProxy{},
 		&hostnodedata.HostNode{},
+		&firewalldata.PortForwardRecord{},
+		// 节点注册令牌（主节点只签发、不建节点；节点持令牌自报身份后才产生 host_node）
+		&hostnodedata.NodeJoin{},
 		// 节点性能时序样本（60 秒 × 7 天保留窗口，见 model/hostnode.Metric.go）
 		&hostnodedata.NodeMetric{},
 		&registrydata.Registry{},

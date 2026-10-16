@@ -134,17 +134,15 @@ export interface FirewallBackendOption {
   os: string;
 }
 
-/** 端口转发规则（与后端 PortForward 对应） */
+/** 端口转发规则（与后端 PortForward 对应；socat 引擎，DB 存档驱动） */
 export interface PortForward {
-  /** 下行数据：规则ID */
+  /** 下行数据：规则ID（uuid） */
   id: string;
-  /** 下行数据：转发后端 */
-  backend: string;
-  /** 下行数据：协议 */
+  /** 下行数据：协议 tcp/udp */
   protocol: string;
-  /** 下行数据：本机入口端口 */
+  /** 下行数据：本机入口端口（socat 监听端口） */
   src_port: string;
-  /** 下行数据：目标地址 */
+  /** 下行数据：目标地址（展示时回填 127.0.0.1） */
   dst_ip: string;
   /** 下行数据：目标端口 */
   dst_port: string;
@@ -154,36 +152,34 @@ export interface PortForward {
   remark: string;
   /** 下行数据：是否转发到本机 */
   local: boolean;
-  /** 下行数据：生效状态 active/missing */
+  /** 下行数据：运行状态 running/stopped/error */
   status: string;
-  /** 下行数据：原始规则文本 */
+  /** 下行数据：启停标记 */
+  enabled: boolean;
+  /** 下行数据：恢复方式 systemd/panel */
+  persist_mode: string;
+  /** 下行数据：最近一次失败原因（状态为 error 时必有） */
+  last_error: string;
+  /** 下行数据：实际下发的 socat 命令行（排障用） */
   raw: string;
+  /** 下行数据：兜底模式运行中的 pid（0 表示未运行） */
+  pid: number;
 }
 
-/** 端口转发后端状态 */
+/** 端口转发引擎状态（socat） */
 export interface ForwardStatus {
-  /** 下行数据：转发后端 */
-  backend: string;
-  /** 下行数据：是否可用 */
+  /** 下行数据：转发引擎（固定 socat） */
+  engine: string;
+  /** 下行数据：socat 是否可用 */
   available: boolean;
-  /** 下行数据：结构是否已初始化绑定 */
-  enabled: boolean;
-  /** 下行数据：内核转发是否开启 */
-  ip_forward: boolean;
-  /** 下行数据：是否支持 */
+  /** 下行数据：是否具备 systemd（决定默认恢复方式） */
+  systemd_present: boolean;
+  /** 下行数据：当前主恢复方式 systemd/panel */
+  persist_mode: string;
+  /** 下行数据：是否支持端口转发 */
   supported: boolean;
   /** 下行数据：状态说明 */
   message: string;
-}
-
-/** 端口转发后端选项 */
-export interface ForwardBackendOption {
-  /** 下行数据：后端值 */
-  value: string;
-  /** 下行数据：展示名 */
-  label: string;
-  /** 下行数据：是否已安装 */
-  present: boolean;
 }
 
 export type PortForwardListResult = ListResult<PortForward>;

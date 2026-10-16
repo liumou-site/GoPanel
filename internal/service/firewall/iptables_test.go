@@ -104,8 +104,11 @@ func TestIptablesSourceAndPolicy(t *testing.T) {
 	if jump.Action != `` || jump.Target != `DOCKER` {
 		t.Fatalf("自定义链跳转应保留原始目标且不算放行/拒绝：%+v", jump)
 	}
-	if _, ok := byRaw[`-A PREROUTING -j GOPANEL_FWD`]; ok {
-		t.Fatal("GOPANEL_FWD 跳转规则属于端口转发，不应列出")
+	// socat 方案起端口转发不再写 nat 链，历史上的 GOPANEL_FWD 跳转也按普通
+	// 自定义链规则展示（与 DOCKER 跳同一 semantics），不再特判排除
+	fwd := byRaw[`-A PREROUTING -j GOPANEL_FWD`]
+	if fwd == nil || fwd.Target != `GOPANEL_FWD` {
+		t.Fatalf("GOPANEL_FWD 跳转应按普通自定义链规则展示: %+v", fwd)
 	}
 	post := byRaw[`-A POSTROUTING -o eth0 -j MASQUERADE`]
 	if post == nil || post.Action != `` || post.Direction != string(DirectionOut) {

@@ -1,31 +1,36 @@
-// forward_types.go 端口转发的后端管理器接口与公共常量。
+// forward_types.go 端口转发的引擎常量与哨兵错误。
+//
+// 旧版这里定义 ForwardManager 接口（iptables/nftables 两种 nat 后端）。
+// socat 方案下转发由「socat 进程 / systemd unit」承载，与内核 nat 后端
+// 彻底解耦，接口随之废弃；仅保留错误哨兵供 handler 映射 HTTP 状态。
 package firewall
 
 import (
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	"errors"
 )
 
-// 转发规则在 iptables/nftables 中的统一标记前缀，
-// 同一转发的配套规则（prerouting/output/postrouting）携带相同 token，
-// 便于精确识别、关联删除与排障。
-const forwardMarkPrefix = `gpfwd:`
+// 转发引擎标识。
+const (
+	// EngineSocat 端口转发引擎（每条规则一个 socat 进程或一个 systemd unit）
+	EngineSocat = `socat`
+)
 
-// ForwardManager 端口转发后端管理器（iptables / nftables）。
-type ForwardManager interface {
-	// Kind 后端类型
-	Kind() Backend
-	// Present 后端命令是否存在且可读写
-	Present() bool
-	// Ensured 转发规则结构是否已初始化并绑定
-	Ensured() bool
-	// Ensure 初始化并绑定转发规则结构（幂等）
-	Ensure() error
-	// List 查询转发规则列表
-	List() ([]*firewalldata.PortForward, error)
-	// Add 新增一条转发规则（local=true 转发到本机）
-	Add(opt *firewalldata.PortForwardOption, local bool) error
-	// Remove 删除一条转发规则及其配套规则
-	Remove(f *firewalldata.PortForward) error
-	// Persist 持久化规则（重启后不丢失）
-	Persist() error
-}
+// 启停动作（POST /firewall/forwards/operate 的 action）。
+const (
+	// ForwardActionStart 启动规则（拉起 socat / unit）
+	ForwardActionStart = `start`
+	// ForwardActionStop 停止规则（保留存档，释放源端口）
+	ForwardActionStop = `stop`
+)
+
+// 端口转发哨兵错误。
+var (
+	// ErrSocatMissing 主机未安装 socat（不给安装提示，用户不知道装什么）
+	ErrSocatMissing = errors.New(`未检测到 socat，请先安装：Debian/Ubuntu 执行 apt install socat，RHEL/CentOS 执行 yum install socat`)
+	// ErrPortInUse 源端口已被本机其他进程监听（附占用者信息，见调用方包装）
+	ErrPortInUse = errors.New(`源端口已被其他进程监听`)
+	// ErrForwardNotFound 转发规则不存在（按 uuid 寻址失败）
+	ErrForwardNotFound = errors.New(`端口转发规则不存在`)
+	// ErrInvalidAction 启停动作非法
+	ErrInvalidAction = errors.New(`启停动作只能为 start / stop`)
+)
