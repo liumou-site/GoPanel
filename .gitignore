@@ -35,14 +35,19 @@ installed.lock
 /config/config.yaml
 /config/*.yaml.bak*
 
-# 本项目构建与升级产物：`go build` 默认以入口包名输出可执行文件到仓库根目录，
-# 升级链路还会产生 GoPanel.update / GoPanel.bak（见 internal/service/upgrade）
+# 本项目构建与升级产物：`go build` 默认以入口包名输出可执行文件到仓库根目录
+# （无扩展名的 GoPanel / gopanel），升级链路还会产生 GoPanel.update / GoPanel.bak
+# （见 internal/service/upgrade）；此外 `go test -c` 交叉编译会产生 *.test.exe
+# 等 Windows 测试二进制（曾在 .tmptest/ 下被误提交入库），故 *.exe / *.bak 不限制
+# 根目录、任意层级生效，防止任何位置再混入二进制；/.tmptest/ 为本地测试二进制
+# 临时输出目录，一并忽略
 /GoPanel
 /GoPanel.update
 /GoPanel.bak
 /gopanel
-/*.exe
-/*.bak
+*.exe
+*.bak
+/.tmptest/
 /dist
 /prebuilt/
 
@@ -83,6 +88,23 @@ scripts/__pycache__/
 
 # pnpm 本地 store（依赖安装缓存，勿入库）
 /.pnpm-store/
+
+# 前端工具链本地缓存与调试日志（构建依赖与产物之外的中间态，勿入库）
+*.tsbuildinfo
+*.tsbuildinfo.*
+vite.config.ts.timestamp-*
+.vite/
+.eslintcache
+.stylelintcache
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Go 工作区本地文件
+go.work
+go.work.sum
 
 # 根目录 lockfile 不入库（frontend/management/package-lock.json 必须纳入版本控制，
 # Dockerfile 依赖 npm ci 使用 lockfile 做可复现构建）
