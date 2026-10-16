@@ -33,7 +33,7 @@ type Info struct {
 // 真正的注入目标是下面的 buildVersion / buildCommit / buildTime / buildDate /
 // buildPackage 包级变量。
 var build = Info{
-	Version:   "0.10.1",
+	Version:   "0.11.0",
 	Commit:    "unknown",
 	BuildTime: "unknown",
 	BuildDate: "unknown",
@@ -46,7 +46,7 @@ var build = Info{
 // 「字面量初始化的字符串变量」，写成 `buildVersion = build.Version` 一样会被忽略。
 // 因此默认值写死在此，与上面的 build 结构体保持一致（build 仍是 gvt 锚点）。
 var (
-	buildVersion = "0.10.1"
+	buildVersion = "0.11.0"
 	buildCommit  = "unknown"
 	buildTime    = "unknown"
 	buildDate    = "unknown"
@@ -87,7 +87,7 @@ func Apply() {
 
 // BaseVersion gvt 版本集合锚点维护的实际版本号（build.Version，随代码版本
 // 提升而变化，不受 ldflags / 环境变量注入影响）。开发构建展示用：
-// 注入的版本号是分支名或 dev，锚点才是代码的真实版本（如 0.10.1）。
+// 注入的版本号是分支名或 dev，锚点才是代码的真实版本（如 0.11.0）。
 func BaseVersion() string {
 	return build.Version
 }

@@ -6,3 +6,17 @@ suffixes = ["go"]
 [[files]]
 path = "internal/bootstrap/bootstrap.go"
 pattern = 'Version:\s+"(\d+\.\d+\.\d+)"'
+
+# ldflags 注入变量的字面量默认值（与上面结构体同值，单测守护该不变量）
+[[files]]
+path = "internal/bootstrap/bootstrap.go"
+pattern = 'buildVersion = "(\d+\.\d+\.\d+)"'
+
+# 测试里硬编码默认版本期望值（两种形态：比较与 Fatalf 文案）
+[[files]]
+path = "internal/bootstrap/bootstrap_test.go"
+pattern = '"(\d+\.\d+\.\d+)"'
+
+[[files]]
+path = "internal/bootstrap/bootstrap_test.go"
+pattern = 'want (\d+\.\d+\.\d+)'
