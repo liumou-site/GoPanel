@@ -5,7 +5,13 @@
 //   - 监控宿主机 sshd 运行状态 / 端口监听 / 配置完整性，异常时自动重启并
 //     还原配置（多版本备份，由库提供原语）；完整监控周期直接复用库的
 //     Info.RunOnce 功能模块（备份→检查→恢复，随库 v1.5.5 引入）；
-//   - 「开启 / 关闭 / 重启 / 状态 / 日志」管理入口（handler/ssh 调用）。
+//   - 「开启 / 关闭 / 重启 / 状态 / 日志」管理入口（handler/ssh 调用）；
+//   - 支持手动指定 SSH 服务名与配置源目录：库不提供服务名配置项，故这两项由
+//     面板持有（custom.go），启用时严格校验（validate.go），监控周期按自定义
+//     服务名接管检查与抢救重启（loop.go），源目录作为库的 Source 透传。
+//
+// 目录分工：启用 / 参数应用见 enable.go，自定义配置见 custom.go，
+// 校验见 validate.go，监控循环见 loop.go，统计见 stats.go。
 //
 // 部署形态：仅支持二进制宿主机安装；可用性取决于 Linux、root 与 systemd
 // （恢复流程需 systemctl 操作 sshd）三者齐备。
@@ -13,12 +19,8 @@ package sshguard
 
 import (
 	"errors"
-	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
-	"strconv"
-	"strings"
 	"time"
 
 	glsm "cnb.cool/liuyi178/library/glsm"
@@ -26,7 +28,6 @@ import (
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
-	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
 
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 )
@@ -39,6 +40,9 @@ const defaultSSHPort = 22
 
 // defaultBackupDir 守护备份目录（与上游 ssh-guardian 命令行默认值一致）
 const defaultBackupDir = `/usr/local/.ssh`
+
+// defaultServiceName 自动探测失败时兜底的服务名
+const defaultServiceName = `sshd`
 
 // guardianConfigFile 守护配置文件路径（变量以便测试注入临时路径）
 var guardianConfigFile = `/etc/ssh-guardian/config.toml`
@@ -83,6 +87,11 @@ type Status struct {
 	Port           int    `json:"port"`            // SSH 监听端口
 	DefaultInstall bool   `json:"default_install"` // 是否系统包安装（false = 编译安装）
 
+	// 自定义项（面板侧配置：留空表示按环境自动探测）
+	Service         string `json:"service"`           // 实际使用的 SSH 服务名
+	CustomService   string `json:"custom_service"`    // 自定义服务名（空 = 自动探测）
+	CustomSourceDir string `json:"custom_source_dir"` // 自定义源目录（空 = 自动探测）
+
 	// 守护统计（KV 持久化，面板重启后延续）
 	CheckCount   int64  `json:"check_count"`   // 累计监控周期数
 	RecoverCount int64  `json:"recover_count"` // 累计成功恢复次数（检出异常后本周期恢复正常）
@@ -92,12 +101,16 @@ type Status struct {
 
 // GetStatus 返回守护状态（任何环境都可调用；不支持时 Available=false）。
 func GetStatus() *Status {
+	custom := getCustom()
 	st := &Status{
-		Available:   Available(),
-		Initialized: configExists(),
-		Enabled:     enabledFlag(),
-		Running:     loopRunning(),
-		Interval:    intervalFromConfig(),
+		Available:       Available(),
+		Initialized:     configExists(),
+		Enabled:         enabledFlag(),
+		Running:         loopRunning(),
+		Interval:        intervalFromConfig(),
+		Service:         effectiveService(custom),
+		CustomService:   custom.Service,
+		CustomSourceDir: custom.SourceDir,
 	}
 	if st.Running {
 		st.Uptime = formatDuration(time.Since(loopStarted))
@@ -111,65 +124,6 @@ func GetStatus() *Status {
 	}
 	st.CheckCount, st.RecoverCount, st.LastCheck, st.LastRecover = statSnapshot()
 	return st
-}
-
-// Enable 开启守护：写守护配置（库模式，不再创建独立 systemd 服务单元），
-// 持久化开关并启动面板内监控循环。interval 为检测间隔（秒），<=0 取默认值。
-func Enable(interval int) error {
-	if !Available() {
-		return ErrUnavailable
-	}
-	injectLogHandler() // 先注入库日志，InitConfig / 监控周期的明细均被面板日志系统接管
-	if interval <= 0 {
-		interval = defaultInterval
-	}
-	if err := sshguardlib.InitConfig(sshguardlib.InitConfigParams{
-		Source: resolveSSHSource(),
-		Target: defaultBackupDir,
-		Port:   resolveSSHPort(),
-		Sec:    interval,
-		China:  true,
-	}); err != nil {
-		return fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
-	}
-	disableLegacyUnit() // 清理旧版本残留的独立服务（幂等）
-	if err := setEnabledFlag(true); err != nil {
-		return fmt.Errorf(`保存守护开关失败: %w`, err)
-	}
-	return startLoop()
-}
-
-// Disable 关闭守护：停止监控循环并清除持久开关；配置与备份保留，便于重新开启。
-func Disable() error {
-	if !Available() {
-		return ErrUnavailable
-	}
-	if err := setEnabledFlag(false); err != nil {
-		return fmt.Errorf(`保存守护开关失败: %w`, err)
-	}
-	stopLoop()
-	disableLegacyUnit()
-	return nil
-}
-
-// Restart 重启监控循环（重载守护配置）。
-func Restart() error {
-	if !Available() {
-		return ErrUnavailable
-	}
-	if !enabledFlag() {
-		return ErrNotEnabled
-	}
-	stopLoop()
-	return startLoop()
-}
-
-// Logs 返回守护模块最近日志（环形缓冲，最多保留 loopLogMax 条）。
-func Logs(lines int) (string, error) {
-	if lines <= 0 || lines > 1000 {
-		lines = 100
-	}
-	return loopLogs(lines), nil
 }
 
 // Boot 面板启动时恢复守护：已开启则自动启动监控循环
@@ -229,54 +183,33 @@ func intervalFromConfig() int {
 	return defaultInterval
 }
 
-// resolveSSHPort 解析当前 sshd 监听端口（写入守护配置，检测失败时回退 22）。
-func resolveSSHPort() int {
-	port := defaultSSHPort
-	if status := sshs.SSHStatus(); status != nil {
-		if parsed, err := strconv.Atoi(strings.TrimSpace(status.Port)); err == nil && parsed > 0 && parsed < 65536 {
-			port = parsed
-		}
-	}
-	return port
-}
-
-// resolveSSHSource 解析 SSH 配置目录。
-// 系统包安装时库内部固定使用 /etc/ssh（传入值不生效）；编译安装时库直接
-// 使用传入值——取 sshd_config 实际所在目录（如 /usr/local/etc/ssh）。
-func resolveSSHSource() string {
-	if cfg := strings.TrimSpace(sshs.SSHManagerSvc.ConfigPath()); cfg != `` {
-		return filepath.Dir(cfg)
-	}
-	return `/etc/ssh`
-}
-
 // disableLegacyUnit 清理旧版本残留的独立 ssh-guardian systemd 服务（幂等）：
 // 旧实现的单元 ExecStart 指向面板二进制，残留时会在面板重启后被 systemd
 // 再次拉起造成端口冲突，开启 / 启动恢复时一律顺带清除。
+//
+// 三个动作的错误都保留并参与结论判定：清理失败时**不能**报告「已清理」，
+// 否则日志与系统实际状态相反，排障时会把人往错误方向带（表现为「面板说自己
+// 清理过旧服务，但 systemd 里那个单元还在反复拉起」）。
 func disableLegacyUnit() {
 	if !sshguardlib.IsServiceRegistered() {
 		return
 	}
-	_ = sshguardlib.StopSSHGuardianService()
-	_ = sshguardlib.DisableSSHGuardianService()
-	if svc, err := glsm.NewService(`ssh-guardian`, ``, ``, ``); err == nil && svc != nil {
-		_ = svc.RemoveService()
+	stopErr := sshguardlib.StopSSHGuardianService()
+	disableErr := sshguardlib.DisableSSHGuardianService()
+	var removeErr error
+	if svc, err := glsm.NewService(`ssh-guardian`, ``, ``, ``); err != nil {
+		removeErr = err
+	} else if svc != nil {
+		removeErr = svc.RemoveService()
+	}
+	if stopErr != nil || disableErr != nil || removeErr != nil {
+		logger.SSHGuardianWarn(`清理旧版本残留的 ssh-guardian 服务未完全成功`,
+			zap.NamedError(`stop_error`, stopErr),
+			zap.NamedError(`disable_error`, disableErr),
+			zap.NamedError(`remove_error`, removeErr))
+		return
 	}
 	logger.SSHGuardianInfo(`已清理旧版本残留的 ssh-guardian systemd 服务`)
 }
 
-// formatDuration 运行时长展示（x天x小时x分 / x小时x分 / x分钟）。
-func formatDuration(d time.Duration) string {
-	d = d.Round(time.Second)
-	days := int(d.Hours()) / 24
-	hours := int(d.Hours()) % 24
-	minutes := int(d.Minutes()) % 60
-	switch {
-	case days > 0:
-		return fmt.Sprintf(`%d天%d小时%d分钟`, days, hours, minutes)
-	case hours > 0:
-		return fmt.Sprintf(`%d小时%d分钟`, hours, minutes)
-	default:
-		return fmt.Sprintf(`%d分钟`, minutes)
-	}
-}
+// 启用 / 参数应用见 enable.go；自定义配置见 custom.go；校验见 validate.go。

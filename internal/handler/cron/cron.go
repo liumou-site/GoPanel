@@ -68,6 +68,7 @@ func (h *Handler) List(c *gin.Context) {
 func (h *Handler) Create(c *gin.Context) {
 	var req crontabsvc.CreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -97,6 +98,7 @@ func (h *Handler) Create(c *gin.Context) {
 func (h *Handler) Update(c *gin.Context) {
 	var req crontabsvc.UpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

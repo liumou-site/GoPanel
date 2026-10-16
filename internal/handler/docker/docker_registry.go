@@ -49,6 +49,7 @@ func (h *Handler) RegistryList(c *gin.Context) {
 func (h *Handler) RegistryCreate(c *gin.Context) {
 	in := &dockersvc.RegistryInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}
@@ -77,6 +78,7 @@ func (h *Handler) RegistryUpdate(c *gin.Context) {
 		dockersvc.RegistryInput
 	}{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}
@@ -103,6 +105,7 @@ func (h *Handler) RegistryRemove(c *gin.Context) {
 		Id uint `json:"id"` // 仓库主键
 	}{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}
@@ -128,6 +131,7 @@ func (h *Handler) RegistryCheck(c *gin.Context) {
 		Id uint `json:"id"` // 仓库主键
 	}{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}

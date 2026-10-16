@@ -93,6 +93,7 @@ func (h *Handler) Backups(c *gin.Context) {
 func (h *Handler) Backup(c *gin.Context) {
 	var req database.BackupCreate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -117,6 +118,7 @@ func (h *Handler) Backup(c *gin.Context) {
 func (h *Handler) Recover(c *gin.Context) {
 	var req database.BackupRecover
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

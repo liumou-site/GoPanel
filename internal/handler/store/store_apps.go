@@ -145,6 +145,7 @@ func (h *Handler) AppPlan(c *gin.Context) {
 	}
 	form := storesvc.StoreApplyForm{}
 	if err := c.ShouldBindJSON(&form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -185,6 +186,7 @@ func (h *Handler) AppApply(c *gin.Context) {
 	}
 	form := storesvc.StoreApplyForm{}
 	if err := c.ShouldBindJSON(&form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

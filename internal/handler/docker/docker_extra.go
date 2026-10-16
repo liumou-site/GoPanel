@@ -99,6 +99,7 @@ func splitIDs(raw []string) []string {
 func (h *Handler) TerminalTicket(c *gin.Context) {
 	var req TerminalTicketRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}

@@ -7,7 +7,7 @@ package config
 import (
 	"fmt"
 	"net"
-	"path/filepath"
+	"path"
 	"strings"
 )
 
@@ -46,11 +46,11 @@ func validatePathGuardDirs(pg *PathGuard) error {
 		if entry == "" {
 			return fmt.Errorf("pathguard.dirs 存在空条目，请删除多余逗号或补全目录")
 		}
-		if !filepath.IsAbs(entry) {
+		if !strings.HasPrefix(entry, "/") {
 			return fmt.Errorf("pathguard.dirs 条目 %q 不是绝对路径", item)
 		}
-		clean := filepath.Clean(entry)
-		if clean == string(filepath.Separator) {
+		clean := path.Clean(entry)
+		if clean == "/" {
 			return fmt.Errorf("pathguard.dirs 不允许配置为 %q（等于放开整个文件系统）", clean)
 		}
 		if seen[clean] {

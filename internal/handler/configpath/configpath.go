@@ -54,6 +54,7 @@ func (h *Handler) Index(c *gin.Context) {
 func (h *Handler) Save(c *gin.Context) {
 	req := configpathdata.SaveRequest{}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, err.Error())
 		return
 	}

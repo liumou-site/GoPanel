@@ -24,13 +24,17 @@ import (
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/middleware"
 	authdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/auth"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/requestid"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 	authsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/auth"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/loginlock"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
 	setupsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/setup"
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 // Handler 登录域路由处理器。
@@ -150,17 +154,29 @@ func (h *Handler) OAuthProviders(c *gin.Context) {
 // @Failure 429 {object} response.Body "登录失败次数过多，IP 已被锁定"
 // @Router /login [post]
 func (h *Handler) Login(c *gin.Context) {
+	ip := c.ClientIP()
 	// IP 锁定门禁：连续失败达阈值的客户端 IP 直接 429（与 swagger 契约一致）
-	if loginlock.LoginLock.IsLocked(c.ClientIP()) {
+	if loginlock.LoginLock.IsLocked(ip) {
+		// 锁定期内的每一次尝试都留痕：日志里能看出「爆破还在继续」，
+		// 这是判断要不要进一步封禁、还是误锁了正常用户的主要依据
+		logger.Warn(`登录被拒：客户端 IP 处于锁定期`,
+			zap.String(`client_ip`, ip),
+			zap.Duration(`lock_remaining`, loginlock.LoginLock.State(ip).Remaining()),
+			zap.String(`request_id`, requestid.FromContext(c)))
 		response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 		return
 	}
 	var req authdata.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
 	if req.CaptchaID != `` && !h.captcha.Verify(req.CaptchaID, req.Code) {
+		logger.Warn(`登录失败：验证码错误`,
+			zap.String(`username`, req.User),
+			zap.String(`client_ip`, ip),
+			zap.String(`request_id`, requestid.FromContext(c)))
 		response.BadRequest(c, "验证码错误")
 		return
 	}
@@ -174,11 +190,22 @@ func (h *Handler) Login(c *gin.Context) {
 	u, err := h.login.Login(req.User, password)
 	if err != nil {
 		// 记录一次登录失败（达到阈值自动锁定，锁定期间进入时已在门禁处 429）
-		state := loginlock.LoginLock.Failure(c.ClientIP())
+		state := loginlock.LoginLock.Failure(ip)
 		msg := "用户名或密码错误"
+		reason := `用户名或密码错误`
 		if errors.Is(err, authsvc.ErrUserDisabled) {
 			msg = "账号已被禁用"
+			reason = `账号已被禁用`
 		}
+		// 登录失败是安全审计的核心事件，必须能回答「谁、什么时间、从哪个 IP、
+		// 尝试登录哪个账号、失败到第几次、有没有触发锁定」。**不记录口令**。
+		logger.Warn(`登录失败`,
+			zap.String(`username`, req.User),
+			zap.String(`client_ip`, ip),
+			zap.String(`reason`, reason),
+			zap.Int(`fail_count`, state.Failures),
+			zap.Bool(`locked`, state.Locked()),
+			zap.String(`request_id`, requestid.FromContext(c)))
 		if state.Locked() {
 			response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 			return
@@ -187,7 +214,13 @@ func (h *Handler) Login(c *gin.Context) {
 		return
 	}
 	// 登录成功：清零该 IP 的失败计数
-	loginlock.LoginLock.Reset(c.ClientIP())
+	loginlock.LoginLock.Reset(ip)
+	// 成功事件同样留痕：排障时「某个账号在什么时候从哪个 IP 登录过」，
+	// 与失败记录同等重要（异常时间/异常来源的登录是入侵排查的起点）。
+	logger.Info(`登录成功`,
+		zap.String(`username`, u.Username),
+		zap.String(`client_ip`, ip),
+		zap.String(`request_id`, requestid.FromContext(c)))
 	h.session.SetUser(c.Request, u.Username, u)
 	token := h.tokens.Issue(u.Username)
 	if token == `` {
@@ -216,12 +249,24 @@ func (h *Handler) Login(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /logout [post]
 func (h *Handler) Logout(c *gin.Context) {
+	uid := ``
 	if token := bearerToken(c); token != `` {
+		uid = h.tokens.Resolve(token)
 		h.tokens.Revoke(token)
+	}
+	if uid == `` {
+		// 仅持 Cookie 会话的客户端不带 Bearer：此时从登录态上下文取用户
+		if v, ok := c.Get(middleware.CtxUserID); ok {
+			uid, _ = v.(string)
+		}
 	}
 	h.session.DestroyUser(c.Request)
 	// 显式过期会话 Cookie（scs Destroy 已会在响应时删除，此处双保险），
 	// 避免个别浏览器/代理场景下 Cookie 残留导致刷新后 AuthRequired 仍放行
 	c.SetCookie(`gopanel_session`, ``, -1, `/`, ``, h.cfg.Server.CookieSecure, true)
+	logger.Info(`用户登出`,
+		zap.String(`username`, uid),
+		zap.String(`client_ip`, c.ClientIP()),
+		zap.String(`request_id`, requestid.FromContext(c)))
 	response.OK(c, nil)
 }

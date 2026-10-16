@@ -5,6 +5,7 @@
 package servicemgr
 
 import (
+	posix "path"
 	"path/filepath"
 	"strings"
 )
@@ -65,7 +66,7 @@ func (e *Entry) AllowsPath(path string) bool {
 // （`/etc/nginx` 与 `/etc/nginx/` 视为同一目录）。
 func PathWithinMount(path, base string) bool {
 	if path != `` {
-		path = filepath.Clean(path)
+		path = posix.Clean(filepath.ToSlash(path))
 	}
 	if path != `/` {
 		path = strings.TrimSuffix(path, `/`)

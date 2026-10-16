@@ -1,0 +1,106 @@
+/**
+ * 节点切换器 — 当前资源节点选择 + 资源页顶部提示条
+ *
+ * 两处使用：
+ *   - NodeSwitcher：头部紧凑下拉，全局随时切换；
+ *   - NodeBanner：资源管理页顶部的提示条，明确「现在管的是哪台机器」，
+ *     并给出一键回本机与远程节点能力边界（WebSocket 类功能不支持）。
+ */
+import { Select, Tag } from "antd";
+import { CloudServerOutlined, WarningOutlined } from "@ant-design/icons";
+import { LOCAL_NODE_KEY, useNode } from "@/context/NodeContext";
+import type { HostNodeItem } from "@/types/host/response";
+import "./node-switcher.css";
+
+/**
+ * 受管节点生效的路由前缀（与 @/api/client/node 的资源域白名单一一对应）。
+ * 只有这些页面才展示节点提示条：其他页面（节点管理、设置、升级…）恒定作用于本机。
+ */
+const RESOURCE_ROUTES = [
+  // 仪表盘（宿主机性能）也跟随节点：选中节点后展示的是该节点的运行信息
+  "/dashboard",
+  "/manager/upstream",
+  "/manager/proxy",
+  "/manager/services",
+  "/manager/dns",
+  "/manager/certificate",
+  "/manager/docker",
+  "/manager/database",
+  "/manager/file",
+  "/manager/firewall",
+  "/manager/port",
+  "/manager/route",
+  "/manager/cron",
+];
+
+/** 当前路由是否为节点作用域的资源管理页 */
+export function isResourceRoute(pathname: string): boolean {
+  return RESOURCE_ROUTES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
+  );
+}
+
+/** 节点状态标签 */
+function statusTag(status: string) {
+  switch (status) {
+    case "online":
+      return <Tag color="green">在线</Tag>;
+    case "offline":
+      return <Tag color="red">离线</Tag>;
+    default:
+      return <Tag>未知</Tag>;
+  }
+}
+
+/** 头部紧凑节点下拉 */
+export function NodeSwitcher() {
+  const { nodes, current, loading, switchNode } = useNode();
+  return (
+    <Select
+      size="small"
+      className="gpt-node-switcher"
+      value={current?.uuid || LOCAL_NODE_KEY}
+      onChange={switchNode}
+      loading={loading}
+      popupMatchSelectWidth={false}
+      title="选择要管理的节点"
+      options={[
+        { value: LOCAL_NODE_KEY, label: "本机（主节点）" },
+        ...nodes.map((node: HostNodeItem) => ({
+          value: node.uuid,
+          label: node.name + (node.status === "online" ? "" : " · 离线"),
+        })),
+      ]}
+    />
+  );
+}
+
+/**
+ * 资源页节点提示条：仅在「选中非本机节点」且「当前页属于资源域」时渲染。
+ * 未命中条件时返回 null，调用方可无脑挂载。
+ */
+export function NodeBanner({ pathname }: { pathname: string }) {
+  const { nodes, current, isLocal, switchNode } = useNode();
+  if (isLocal || !current || !isResourceRoute(pathname)) return null;
+  const detail = nodes.find((item: HostNodeItem) => item.uuid === current.uuid);
+
+  return (
+    <div className="gpt-node-banner">
+      <CloudServerOutlined className="gpt-node-banner-icon" />
+      <span className="gpt-node-banner-text">
+        当前管理节点：<b>{current.name}</b>
+        {detail ? statusTag(detail.status) : null}
+      </span>
+      <span className="gpt-node-banner-tip">
+        <WarningOutlined /> 终端、实时日志等 WebSocket 功能暂不支持远程节点
+      </span>
+      <button
+        type="button"
+        className="gpt-node-banner-back"
+        onClick={() => switchNode(LOCAL_NODE_KEY)}
+      >
+        返回本机
+      </button>
+    </div>
+  );
+}

@@ -61,6 +61,7 @@ func (h *Handler) MysqlVariables(c *gin.Context) {
 func (h *Handler) MysqlVariablesUpdate(c *gin.Context) {
 	var req database.MysqlVariablesUpdate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

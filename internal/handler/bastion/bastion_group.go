@@ -27,6 +27,7 @@ func (h *Handler) GroupAdd(c *gin.Context) {
 		Name string `json:"name" binding:"required"` // 分组名称
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误：请填写分组名称")
 		return
 	}
@@ -58,6 +59,7 @@ func (h *Handler) GroupEdit(c *gin.Context) {
 		Name string `json:"name" binding:"required"` // 分组新名称
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误：请填写分组名称")
 		return
 	}

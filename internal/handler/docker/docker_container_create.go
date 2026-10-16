@@ -27,6 +27,7 @@ import (
 func (h *Handler) ContainerCreate(c *gin.Context) {
 	var req dockersvc.ContainerCreateInput
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}

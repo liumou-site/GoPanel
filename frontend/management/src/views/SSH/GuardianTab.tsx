@@ -4,16 +4,20 @@
  * 监控循环在面板进程内运行（无独立 systemd 服务）：监控 sshd 服务运行 /
  * 端口监听 / 配置完整性，异常自动重启并还原配置（多版本备份）。
  * 面板重启后按开关状态自动恢复监控。
+ *
+ * 支持手动指定 SSH 服务名与 SSH 配置源目录（留空 = 按环境自动探测）：
+ * 提交前可先校验（POST /ssh/guardian/validate），服务端在开启 / 应用参数时
+ * 会再严格校验一次 —— 服务须在系统中真实存在；配置源目录须为守护库支持的
+ * 形态（编译安装前缀或 /etc/ssh），且配置语法可通过 sshd -t。
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
   Card,
-  Descriptions,
+  Divider,
   Popconfirm,
   Space,
-  Tag,
   Typography,
   message,
 } from "antd";
@@ -29,9 +33,12 @@ import {
   getSSHGuardian,
   getSSHGuardianLogs,
   restartSSHGuardian,
+  validateSSHGuardian,
 } from "@/api/ssh";
 import type { SSHGuardianStatus } from "@/types/ssh/response";
 import { reportError } from "@/utils/error";
+import GuardianCustomForm from "./GuardianCustomForm";
+import GuardianStatusCard from "./GuardianStatusCard";
 import "./ssh.css";
 
 export default function GuardianTab() {
@@ -40,11 +47,23 @@ export default function GuardianTab() {
   const [acting, setActing] = useState("");
   const [logs, setLogs] = useState<string>("");
   const [logsOpen, setLogsOpen] = useState(false);
+  const [service, setService] = useState("");
+  const [sourceDir, setSourceDir] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [checkErrors, setCheckErrors] = useState<string[]>([]);
+  // 表单仅在首次加载时回填，避免刷新状态覆盖用户正在编辑的内容
+  const filled = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setStatus(await getSSHGuardian());
+      const next = await getSSHGuardian();
+      setStatus(next);
+      if (!filled.current) {
+        setService(next.custom_service || "");
+        setSourceDir(next.custom_source_dir || "");
+        filled.current = true;
+      }
     } catch (err) {
       message.error(reportError(err, "读取 SSH 守护状态失败"));
     } finally {
@@ -65,6 +84,7 @@ export default function GuardianTab() {
       } else {
         await load();
       }
+      setCheckErrors([]);
       message.success("操作成功");
       if (logsOpen) {
         setLogs((await getSSHGuardianLogs()).logs || "");
@@ -73,6 +93,29 @@ export default function GuardianTab() {
       message.error(reportError(err, "操作失败"));
     } finally {
       setActing("");
+    }
+  };
+
+  // 提交参数：自定义项留空表示自动探测；间隔沿用当前值，避免重启时被重置
+  const currentParams = () => ({
+    interval: status?.interval,
+    service: service.trim(),
+    source_dir: sourceDir.trim(),
+  });
+
+  const check = async () => {
+    setChecking(true);
+    try {
+      const res = await validateSSHGuardian({
+        service: service.trim(),
+        source_dir: sourceDir.trim(),
+      });
+      setCheckErrors(res.errors || []);
+      if (res.valid) message.success("校验通过");
+    } catch (err) {
+      setCheckErrors([reportError(err, "校验失败")]);
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -127,90 +170,21 @@ export default function GuardianTab() {
         message="开启后将在面板进程内守护宿主机 sshd（无需独立服务）"
         description="自动监控 SSH 服务运行状态、端口监听与配置文件完整性；服务异常时自动重启，配置损坏时自动还原，并保留多版本备份。面板重启后自动恢复监控。"
       />
-      <Descriptions size="small" column={2} bordered>
-        <Descriptions.Item label="配置初始化">
-          {status.initialized ? (
-            <Tag color="green">已初始化</Tag>
-          ) : (
-            <Tag>未初始化</Tag>
-          )}
-        </Descriptions.Item>
-        <Descriptions.Item label="监控状态">
-          {status.running ? (
-            <Tag color="green">运行中</Tag>
-          ) : (
-            <Tag color={status.initialized ? "orange" : "default"}>已停止</Tag>
-          )}
-        </Descriptions.Item>
-        <Descriptions.Item label="开机自动恢复">
-          {status.enabled ? <Tag color="green">已开启</Tag> : <Tag>未开启</Tag>}
-        </Descriptions.Item>
-        <Descriptions.Item label="检测间隔">
-          {status.interval} 秒
-        </Descriptions.Item>
-        <Descriptions.Item label="运行时长">
-          {status.uptime || "-"}
-        </Descriptions.Item>
-        <Descriptions.Item label="安装形态">
-          {status.default_install ? (
-            <Tag color="blue">系统包安装</Tag>
-          ) : (
-            <Tag>编译安装</Tag>
-          )}
-        </Descriptions.Item>
-        <Descriptions.Item label="监听端口">
-          {status.port || "-"}
-        </Descriptions.Item>
-        <Descriptions.Item label="配置文件">
-          <Typography.Text className="ssh-mono" copyable>
-            {status.config_file || "-"}
-          </Typography.Text>
-        </Descriptions.Item>
-        <Descriptions.Item label="SSH 配置源">
-          <Typography.Text className="ssh-mono" copyable>
-            {status.source || "-"}
-          </Typography.Text>
-        </Descriptions.Item>
-        <Descriptions.Item label="备份目录">
-          <Typography.Text className="ssh-mono" copyable>
-            {status.backup_dir || "-"}
-          </Typography.Text>
-        </Descriptions.Item>
-        <Descriptions.Item label="日志">
-          <Button
-            type="link"
-            size="small"
-            style={{ paddingInline: 0 }}
-            onClick={showLogs}
-          >
-            查看最近日志
-          </Button>
-        </Descriptions.Item>
-      </Descriptions>
-      <Descriptions
-        size="small"
-        column={2}
-        bordered
-        title="守护统计"
-        style={{ marginTop: 16 }}
-      >
-        <Descriptions.Item label="监控周期">
-          {status.check_count} 次
-        </Descriptions.Item>
-        <Descriptions.Item label="成功恢复">
-          {status.recover_count > 0 ? (
-            <Tag color="green">{status.recover_count} 次</Tag>
-          ) : (
-            `${status.recover_count} 次`
-          )}
-        </Descriptions.Item>
-        <Descriptions.Item label="最近检查">
-          {status.last_check || "-"}
-        </Descriptions.Item>
-        <Descriptions.Item label="最近恢复">
-          {status.last_recover || "-"}
-        </Descriptions.Item>
-      </Descriptions>
+      <GuardianStatusCard status={status} onShowLogs={showLogs} />
+      <Divider titlePlacement="start" plain style={{ marginTop: 20 }}>
+        SSH 服务与配置路径
+      </Divider>
+      <GuardianCustomForm
+        status={status}
+        service={service}
+        sourceDir={sourceDir}
+        checking={checking}
+        checkErrors={checkErrors}
+        filled={filled.current}
+        onServiceChange={setService}
+        onSourceDirChange={setSourceDir}
+        onCheck={check}
+      />
       <Space style={{ marginTop: 16 }} wrap>
         {status.enabled ? (
           <>
@@ -230,9 +204,11 @@ export default function GuardianTab() {
             <Button
               loading={acting === "restart"}
               icon={<SyncOutlined />}
-              onClick={() => act("restart", () => restartSSHGuardian())}
+              onClick={() =>
+                act("restart", () => restartSSHGuardian(currentParams()))
+              }
             >
-              重启监控
+              应用并重启监控
             </Button>
           </>
         ) : (
@@ -240,7 +216,9 @@ export default function GuardianTab() {
             type="primary"
             loading={acting === "enable"}
             icon={<CaretRightOutlined />}
-            onClick={() => act("enable", () => enableSSHGuardian())}
+            onClick={() =>
+              act("enable", () => enableSSHGuardian(currentParams()))
+            }
           >
             开启守护
           </Button>

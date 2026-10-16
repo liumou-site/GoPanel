@@ -31,6 +31,7 @@ import (
 func (h *Handler) IssueACME(c *gin.Context) {
 	in := &sslsvc.ACMEInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

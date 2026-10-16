@@ -37,3 +37,13 @@ export interface SSHImportPrivateKeyParams {
   /** 导入后同步把公钥写入 authorized_keys */
   install_public_key?: boolean;
 }
+
+/** SSH 守护参数（POST /ssh/guardian/enable|restart|validate） */
+export interface SSHGuardianParams {
+  /** 检测间隔（秒），留空取默认 180（校验接口忽略） */
+  interval?: number;
+  /** 自定义 SSH 服务名（systemd 单元名，留空 = 自动探测） */
+  service?: string;
+  /** 自定义 SSH 配置源目录（绝对路径，留空 = 自动探测） */
+  source_dir?: string;
+}

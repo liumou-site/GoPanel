@@ -29,6 +29,12 @@ type cliOptions struct {
 	serviceInvalid bool
 	upgrade        string // 更新检查 / 升级（-upgrade[=check|cancel]，见 upgrade.go）
 	upgradeSet     bool   // 是否显式出现 -upgrade（区分「未用」与「裸 -upgrade」）
+	nodeJoin       string // 节点注册：主节点访问地址（-node-join=<URL>，见 nodejoin.go）
+	nodeJoinToken  string // 节点注册：主节点签发的接入令牌（-node-token=<令牌>）
+	// nodeJoinInvalid 出现裸 -node-join / -node-token（缺值）：必须报错退出。
+	// 这类选项的值是「地址 / 令牌」，含冒号与斜杠，无法用空格分隔写法传递；
+	// 静默忽略会让注册命令看起来执行成功，实际什么都没写入。
+	nodeJoinInvalid bool
 }
 
 // bareSubcommands 裸词子命令 → 与 -键名 形式等价的解析动作。
@@ -119,6 +125,12 @@ func parseArgs(args []string) cliOptions {
 			// -upgrade[=check|cancel|off]：值可选，裸写法即默认动作
 			opts.upgradeSet = true
 			opts.upgrade = strings.TrimSpace(value)
+		case "node-join":
+			// -node-join=<主节点访问地址>：把本机注册为该主节点的子节点
+			opts.nodeJoin = strings.TrimSpace(value)
+		case "node-token":
+			// -node-token=<令牌>：主节点签发的节点接入令牌（与 -node-join 成对使用）
+			opts.nodeJoinToken = strings.TrimSpace(value)
 		case "version", "v":
 			opts.version = strings.TrimSpace(value) == "" || envBoolValue(value)
 		default:
@@ -218,6 +230,11 @@ func applyBareFlag(raw string, args []string, i int, opts *cliOptions) (int, boo
 	case "-upgrade", "--upgrade":
 		// 裸 -upgrade：默认动作（检查并下载升级包）
 		opts.upgradeSet = true
+		return 0, true
+	case "-node-join", "--node-join", "-node-token", "--node-token":
+		// 裸写（缺值）：地址与令牌都含冒号 / 斜杠，只能用 `=` 传值，
+		// 这里必须显式报错——静默忽略会让注册命令「执行成功但没接入」
+		opts.nodeJoinInvalid = true
 		return 0, true
 	}
 	// 裸词子命令：与 -键名 等价（uninstall / status / restart / version…）

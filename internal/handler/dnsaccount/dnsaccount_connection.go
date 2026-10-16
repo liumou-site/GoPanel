@@ -25,6 +25,7 @@ import (
 func (h *Handler) Test(c *gin.Context) {
 	in := &dnsaccount.TestInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

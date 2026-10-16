@@ -5,6 +5,8 @@
 package middleware
 
 import (
+	"fmt"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
@@ -25,6 +27,14 @@ func IPWhitelist() gin.HandlerFunc {
 			c.Next()
 			return
 		}
+		// 拒绝原因里带出 IP 的推导链：面板大多跑在反代后面，client_ip 究竟取自
+		// X-Forwarded-For、X-Real-IP 还是 RemoteAddr，直接决定「该把哪个地址加进
+		// 白名单」。只回一句「IP 不在白名单中」，排障只能靠猜（这也是被白名单
+		// 锁在门外时最常见的一类求助）。
+		_ = c.Error(fmt.Errorf(
+			`IP 不在白名单中：解析得到的 client_ip=%s（remote_addr=%s, x-forwarded-for=%q, x-real-ip=%q）`,
+			c.ClientIP(), c.Request.RemoteAddr,
+			c.GetHeader(`X-Forwarded-For`), c.GetHeader(`X-Real-IP`)))
 		response.Error(c, 403, "IP 不在白名单中")
 		c.Abort()
 	}

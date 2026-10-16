@@ -5,6 +5,7 @@ import { App as AntdApp } from "antd";
 import App from "./App";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider } from "./context/AuthContext";
+import { NodeProvider } from "./context/NodeContext";
 import "./styles/global.css";
 import "./styles/global_pages.css";
 import "./styles/glass.css";
@@ -114,7 +115,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <HashRouter>
         <AuthProvider>
           <AntdApp>
-            <App />
+            <NodeProvider>
+              <App />
+            </NodeProvider>
           </AntdApp>
         </AuthProvider>
       </HashRouter>

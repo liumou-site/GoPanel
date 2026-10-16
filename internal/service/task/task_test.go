@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -124,6 +125,9 @@ func TestTaskRunFailed(t *testing.T) {
 }
 
 func TestTaskRecover(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 文件锁/权限位语义不同（目标环境 Linux），Windows 下跳过")
+	}
 	svc := newTestService(t)
 	id, err := svc.Start(StartOptions{Type: taskdata.TypeApp, Name: `安装 [stuck]`},
 		Step{Name: `长步骤`, Fn: func(ctx context.Context, r *Runner) error {

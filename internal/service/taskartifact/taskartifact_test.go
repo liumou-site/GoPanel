@@ -3,6 +3,7 @@ package taskartifact
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,9 @@ import (
 // 任务产物：命名 / 创建 / 存在性 / 删除 / 过期回收。
 
 func TestPathStaysInDir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
+	}
 	// 恶意输入必须被压平成产物目录下的单层文件名
 	for _, tc := range []struct{ id, typ, ext string }{
 		{`../../etc/passwd`, `data`, `zip`},

@@ -37,6 +37,13 @@ export {
   setSafeEntryEnabledFlag,
 } from "./entrance";
 export { probeBackend, type BackendProbe } from "./probe";
+export {
+  getActiveNode,
+  setActiveNode,
+  isNodeScopedURL,
+  nodePrefixFor,
+  type ActiveNode,
+} from "./node";
 
 declare module "axios" {
   export interface AxiosRequestConfig {

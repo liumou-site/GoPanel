@@ -7,6 +7,7 @@
 //	gopanel -config x.toml              # 同上（长参数形式）
 //	gopanel -version                    # 输出版本
 //	gopanel -upgrade                    # 检查更新并下载升级包（重启后生效）
+//	gopanel -node-join=<地址> -node-token=<令牌>  # 把本机注册为某主节点的子节点
 //	gopanel uninstall                   # 卸载系统服务（等价 -uninstall，子命令写法）
 //
 // 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
@@ -123,6 +124,18 @@ func run() int {
 	// 同样的排障命令定位：改完密码即退出，不启动服务、不初始化日志
 	if passwordRequested(opts) {
 		return runPasswordCommand(confFile, passwordOptionsOf(opts))
+	}
+
+	// ---------- 4.25 节点注册（-node-join / -node-token，需要读库） ----------
+	// 在子节点上执行的接入命令，与面板「本机接入」表单写同一份数据。
+	// 与 -rp 的差别：失败必须返回非零码——本命令由主节点给出的命令直接调用，
+	// 静默成功会让「已接入」的假象一路带到排障现场。
+	if opts.nodeJoinInvalid {
+		_, _ = fmt.Fprint(os.Stderr, nodeJoinUsage)
+		return 2
+	}
+	if nodeJoinRequested(opts) {
+		return runNodeJoinCommand(confFile, nodeJoinOptionsOf(opts))
 	}
 
 	// ---------- 4.3 系统服务管理（-install / -uninstall / -service，基于 glsm） ----------

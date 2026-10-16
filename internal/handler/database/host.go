@@ -53,6 +53,7 @@ func (h *Handler) HostServices(c *gin.Context) {
 func (h *Handler) AdoptHost(c *gin.Context) {
 	var req database.HostAdopt
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -82,6 +83,7 @@ func (h *Handler) InstanceServiceAction(c *gin.Context) {
 	}
 	var req database.HostServiceAction
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

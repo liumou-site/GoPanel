@@ -46,6 +46,7 @@ func (h *Handler) SecurityVerify(c *gin.Context) {
 		Code string `json:"code"` // 待校验的安全码
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -76,6 +77,7 @@ func (h *Handler) SecuritySet(c *gin.Context) {
 		Enabled *bool  `json:"enabled"`  // 目标开关状态
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -115,6 +117,7 @@ func (h *Handler) SecurityToggle(c *gin.Context) {
 		Code    string `json:"code"`    // 安全码（关闭防护时校验用）
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

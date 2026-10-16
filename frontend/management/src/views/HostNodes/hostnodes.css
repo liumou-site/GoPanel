@@ -12,3 +12,137 @@
 .hostnode-form-row .ant-form-item {
   flex: 1;
 }
+
+/* 新增节点表单里的令牌说明（令牌由主节点签发，不让用户手填） */
+.hostnode-form-hint {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 本机接入面板 */
+.hostnode-agent-panel {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md, 14px);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.hostnode-agent-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.hostnode-agent-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.hostnode-agent-desc {
+  margin-bottom: 4px;
+}
+
+/* 一次性令牌展示 */
+.hostnode-token-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hostnode-token-text {
+  flex: 1;
+  word-break: break-all;
+  font-size: 12px;
+  white-space: normal;
+}
+
+/* 注册命令弹窗 */
+.hostnode-join-section {
+  margin-bottom: 16px;
+}
+
+.hostnode-join-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.hostnode-join-cmd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+}
+
+.hostnode-join-cmd-text {
+  flex: 1;
+  word-break: break-all;
+  font-size: 12px;
+  white-space: normal;
+}
+
+.hostnode-join-cmd-empty {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.hostnode-join-steps {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+/* 节点监控抽屉 */
+.hostnode-monitor-card {
+  margin-bottom: 12px;
+}
+
+.hostnode-trend-meta {
+  margin-bottom: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.hostnode-trend-title {
+  margin-bottom: 4px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.hostnode-trend svg {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+
+.hostnode-trend-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 18px;
+  font-size: 12px;
+}
+
+.hostnode-trend-time {
+  color: var(--text-3);
+}
+
+.hostnode-trend-value {
+  font-weight: 500;
+}
+
+.hostnode-trend-hint {
+  color: var(--text-3);
+}

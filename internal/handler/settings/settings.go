@@ -1,8 +1,9 @@
 // Package settings 系统设置域 gin 路由处理。
 //
-// 路由挂在 /manager/settings（需登录），当前提供四个设置组：
+// 路由挂在 /manager/settings（需登录），当前提供以下设置组：
 //   - 访问地址：GET /access、POST /access（已安装应用端口跳转的 URL 拼接）
 //   - 自定义 DNS：GET /dns、POST /dns、POST /dns/revert、POST /dns/test
+//   - 主机名 / 时区 / 时间同步：见 system.go
 //   - API 密钥：见 apikeys.go
 //   - 登录背景：见 login_bg.go（配置 / 上传图片 / 清除）
 //   - 镜像站：见 image_mirror.go（面板拉取镜像时的自定义镜像站）
@@ -32,6 +33,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/dns/test`, h.DnsTest)
 	g.GET(`/image_mirror`, h.ImageMirrorGet)
 	g.POST(`/image_mirror`, h.ImageMirrorSave)
+	h.registerSystem(g)
 	h.registerApiKey(g)
 	h.registerLoginBg(g)
 }
@@ -60,6 +62,7 @@ func (h *Handler) DnsState(c *gin.Context) {
 func (h *Handler) DnsSaveAndApply(c *gin.Context) {
 	req := &settingsdata.SaveRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
@@ -100,6 +103,7 @@ func (h *Handler) DnsRevert(c *gin.Context) {
 func (h *Handler) DnsTest(c *gin.Context) {
 	req := &settingsdata.TestRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}

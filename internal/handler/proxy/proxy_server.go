@@ -39,6 +39,7 @@ func (h *Handler) ServerStatus(c *gin.Context) {
 func (h *Handler) SetServerDefault(c *gin.Context) {
 	var req proxyserverdata.SaveDefaultRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

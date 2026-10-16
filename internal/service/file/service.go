@@ -11,11 +11,16 @@
 package file
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"go.uber.org/zap"
+
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
 )
 
@@ -178,18 +183,30 @@ var binaryExtensions = map[string]struct{}{
 }
 
 // hasBinaryContent 读取文件头部，检测是否存在 NUL 字节（二进制文件特征）。
+//
+// 读不到内容时的取向是**保守判为二进制**：本函数的返回值直接决定文件能否在
+// 面板里编辑，而「读失败」与「确实是文本」必须区分——把读不出内容的文件当成
+// 可编辑文本，用户保存时会用编辑器里的内容把原文件覆盖掉（权限不足的系统
+// 文件、设备异常、被截断的特殊文件都属于这一类）。
+// 唯一例外是空文件（读到 0 字节且 err 为 nil / io.EOF）：内容本来就为空，可编辑。
 func hasBinaryContent(path string) bool {
 	// #nosec G304 -- 路径已经过 Resolve 白名单校验
 	f, err := os.Open(path)
 	if err != nil {
-		return false
+		logger.Warn(`文件可编辑性探测失败：无法打开文件，按二进制处理`,
+			zap.String(`path`, path), zap.Error(err))
+		return true
 	}
 	defer func() { _ = f.Close() }()
 	buf := make([]byte, 4096)
 	n, err := f.Read(buf)
 	if n <= 0 {
-		_ = err
-		return false
+		if err == nil || errors.Is(err, io.EOF) {
+			return false // 空文件：无内容，可编辑
+		}
+		logger.Warn(`文件可编辑性探测失败：无法读取文件内容，按二进制处理`,
+			zap.String(`path`, path), zap.Error(err))
+		return true
 	}
 	for i := 0; i < n; i++ {
 		if buf[i] == 0 {

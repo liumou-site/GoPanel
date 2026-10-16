@@ -26,6 +26,7 @@ import (
 func (h *Handler) HostCheckInput(c *gin.Context) {
 	req := &bastiondata.FormCheckRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -67,6 +68,7 @@ func (h *Handler) HostConnect(c *gin.Context) {
 	// 兼容无请求体的调用（已托管凭据的主机）
 	if c.Request.ContentLength > 0 {
 		if err := c.ShouldBindJSON(req); err != nil {
+			_ = c.Error(err)
 			response.BadRequest(c, "参数错误")
 			return
 		}

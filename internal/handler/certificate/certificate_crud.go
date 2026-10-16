@@ -50,6 +50,7 @@ func (h *Handler) View(c *gin.Context) {
 func (h *Handler) Issue(c *gin.Context) {
 	var p payload
 	if err := c.ShouldBindJSON(&p); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -82,6 +83,7 @@ func (h *Handler) Issue(c *gin.Context) {
 func (h *Handler) Edit(c *gin.Context) {
 	var p payload
 	if err := c.ShouldBindJSON(&p); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

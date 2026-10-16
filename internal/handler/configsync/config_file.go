@@ -125,6 +125,7 @@ func (h *Handler) ConfigFileRead(c *gin.Context) {
 func (h *Handler) ConfigFileSave(c *gin.Context) {
 	var req configsyncdata.ConfigFileSaveRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -187,6 +188,7 @@ func (h *Handler) respondFileSave(c *gin.Context, result *configsyncdata.ConfigF
 func (h *Handler) ConfigFileReload(c *gin.Context) {
 	var req configsyncdata.ConfigFileReloadRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

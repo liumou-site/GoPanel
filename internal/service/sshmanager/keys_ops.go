@@ -77,14 +77,14 @@ func (k *keysFile) render() string {
 	return body
 }
 
-// Save 原子写回 authorized_keys，并按 OpenSSH 要求修正权限
+// Save 原子写回 authorized_keys，并按 OpenSSH 要求修正权限 // #nosec G302 -- SSH 目录按 OpenSSH 要求 0700（G302 不区分目录/文件）
 // （目录 700、文件 600），否则 sshd 会拒绝使用该文件。
 func (k *keysFile) Save(uid, gid int) error {
 	dir := filepath.Dir(k.Path)
 	if err := os.MkdirAll(dir, sshDirMode); err != nil {
 		return fmt.Errorf(`%w: 创建 %s 失败: %v`, ErrPermission, dir, err)
 	}
-	_ = os.Chmod(dir, sshDirMode)
+	_ = os.Chmod(dir, sshDirMode) // #nosec G302 -- SSH 目录按 OpenSSH 要求 0700（G302 不区分目录/文件）
 	if uid >= 0 || gid >= 0 {
 		_ = os.Chown(dir, uid, gid)
 	}

@@ -51,6 +51,7 @@ type ContainerCommitRequest struct {
 func (h *Handler) ContainerCommit(c *gin.Context) {
 	var req ContainerCommitRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}

@@ -43,6 +43,7 @@ func (h *Handler) RootLogin(c *gin.Context) {
 func (h *Handler) SetRootLogin(c *gin.Context) {
 	var req sshdata.RootLoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -92,6 +93,7 @@ func (h *Handler) Whitelist(c *gin.Context) {
 func (h *Handler) SetWhitelist(c *gin.Context) {
 	var req sshdata.WhitelistRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

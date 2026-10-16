@@ -64,6 +64,7 @@ func (h *Handler) MongoDBs(c *gin.Context) {
 func (h *Handler) MongoDBCreate(c *gin.Context) {
 	var req database.MongodbDBCreate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -87,6 +88,7 @@ func (h *Handler) MongoDBCreate(c *gin.Context) {
 func (h *Handler) MongoDBDelete(c *gin.Context) {
 	var req database.MongodbDBDelete
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -110,6 +112,7 @@ func (h *Handler) MongoDBDelete(c *gin.Context) {
 func (h *Handler) MongoBind(c *gin.Context) {
 	var req database.MongodbBind
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -133,6 +136,7 @@ func (h *Handler) MongoBind(c *gin.Context) {
 func (h *Handler) MongoPassword(c *gin.Context) {
 	var req database.MongodbPassword
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -156,6 +160,7 @@ func (h *Handler) MongoPassword(c *gin.Context) {
 func (h *Handler) MongoPrivileges(c *gin.Context) {
 	var req database.MongodbPrivileges
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

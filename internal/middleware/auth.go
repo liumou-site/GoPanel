@@ -2,6 +2,7 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -47,6 +48,10 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 				var ok bool
 				uid, ok = apikey.Verify(key, c.ClientIP())
 				if !ok {
+					// 带上具体卡在哪一步：功能未启用 / 密钥不存在或已禁用 /
+					// 来源 IP 不在白名单，三者的修复动作完全不同，只回一句
+					// 「API Key 无效」等于让人逐个试。不回显 Key 内容。
+					_ = c.Error(errors.New(apikey.FailReason(key, c.ClientIP())))
 					response.Error(c, http.StatusUnauthorized, "API Key 无效、未启用或来源 IP 不在白名单")
 					c.Abort()
 					return

@@ -33,6 +33,7 @@ func (h *Handler) AccessGet(c *gin.Context) {
 func (h *Handler) AccessSave(c *gin.Context) {
 	req := &settingsdata.SaveAccessRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}

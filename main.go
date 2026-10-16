@@ -6,6 +6,7 @@
 //	gopanel -c config/config.toml       # 指定配置文件
 //	gopanel -config config/config.toml  # 同上（长参数形式）
 //	gopanel -version                    # 输出版本
+//	gopanel -node-join=<地址> -node-token=<令牌>  # 把本机注册为某主节点的子节点
 //
 // 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
 //   - 环境变量优先：GOPANEL_CONFIG / GOPANEL_CONFIG_FILE（以及旧名

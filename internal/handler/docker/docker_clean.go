@@ -55,6 +55,7 @@ type CleanRequest struct {
 func (h *Handler) ImageCleanSubmit(c *gin.Context) {
 	var p CleanRequest
 	if err := c.ShouldBindJSON(&p); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "请求参数不合法")
 		return
 	}

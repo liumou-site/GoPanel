@@ -28,8 +28,3 @@ func defaultDiskQuery() *diskQuery {
 func statfsDisks(q *diskQuery) []Disk {
 	return nil
 }
-
-// statfsUsage Windows 占位：返回不可用。
-func statfsUsage(q *diskQuery, mount Disk) (Disk, bool) {
-	return Disk{}, false
-}

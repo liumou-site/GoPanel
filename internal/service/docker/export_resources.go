@@ -80,7 +80,7 @@ func byteSize(n int64) string {
 		value /= unit
 		idx++
 	}
-	return trimFloat(value, 2) + units[idx]
+	return trimFloat(value, 2) + units[idx] // #nosec G602 -- n < unit 已提前返回，循环至少执行一次，idx >= 0
 }
 
 // trimFloat 输出去掉多余小数位的数字字符串。

@@ -240,6 +240,12 @@ export interface SSHGuardianStatus {
   port: number;
   /** 是否系统包安装（false = 编译安装） */
   default_install: boolean;
+  /** 实际使用的 SSH 服务名（自定义优先，否则自动探测） */
+  service: string;
+  /** 自定义 SSH 服务名（空 = 自动探测） */
+  custom_service: string;
+  /** 自定义 SSH 配置源目录（空 = 自动探测） */
+  custom_source_dir: string;
   /** 累计监控周期数 */
   check_count: number;
   /** 累计成功恢复次数（检出异常后本周期恢复正常） */
@@ -248,6 +254,16 @@ export interface SSHGuardianStatus {
   last_check: string;
   /** 最近成功恢复时间（未发生过为空） */
   last_recover: string;
+}
+
+/** SSH 守护自定义配置校验结果（POST /ssh/guardian/validate） */
+export interface SSHGuardianValidateResult {
+  /** 是否全部通过 */
+  valid: boolean;
+  /** 未通过项的原因（逐条可读） */
+  errors: string[];
+  /** 归一化后的服务名 */
+  service: string;
 }
 
 /** 宿主机 Web 终端一次性票据 */

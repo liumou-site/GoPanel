@@ -1,0 +1,55 @@
+/* 节点切换器与资源页节点提示条样式（液态玻璃风格，跟随主题变量） */
+
+.gpt-node-switcher {
+  min-width: 168px;
+}
+
+/* 资源页顶部节点提示条：非本机节点时出现，提示「现在管的是哪台机器」 */
+.gpt-node-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 4px 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-md, 14px);
+  font-size: 13px;
+  color: var(--text-1);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.gpt-node-banner-icon {
+  font-size: 15px;
+  color: var(--accent);
+}
+
+.gpt-node-banner-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gpt-node-banner-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.gpt-node-banner-back {
+  margin-left: auto;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-out, ease);
+}
+
+.gpt-node-banner-back:hover {
+  background: var(--glass-bg-strong, var(--glass-bg));
+}

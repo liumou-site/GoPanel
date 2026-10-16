@@ -129,9 +129,12 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	proxyH := proxyhandler.New(proxysvc.New())
 	proxyH.Register(authed.Group(`/proxy`))
 	bootProxyStack(cfg)
-	hostnodeH := hostnodehandler.New(hostnodesvc.New())
-	hostnodeH.Register(authed.Group(`/hostnode`))
-	hostnodesvc.New().StartMonitor()
+	// 主机节点：主节点侧管理受管节点（CRUD / 在线探测 / 令牌签发）。
+	// 实例在 hostnode 业务域、周期监控与资源反代网关之间共享，
+	// 避免同一份节点数据被两份服务实例各持一套缓存/监控。
+	hostNodes := hostnodesvc.New()
+	hostnodehandler.New(hostNodes).Register(authed.Group(`/hostnode`))
+	hostNodes.StartMonitor()
 	registerCertAndDNSServices(authed)
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
 	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
@@ -182,6 +185,20 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
 	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
 	cronhandler.New().Register(authed.Group(`/cron`))
+	registerHostToolRoutes(authed)
+
+	// 多主机节点：子节点 agent 协议 + 资源域白名单 + 主节点资源反代网关
+	// （链接线与白名单见 routes_agent.go）
+	registerAgentAndNodeGateway(e, authed, hostNodes)
+
+	return func() {
+		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
+	}
+}
+
+// registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、
+// 数据库管理与资产包导入导出。
+func registerHostToolRoutes(authed *gin.RouterGroup) {
 	// 文件管理（新前端 manager/file 页面依赖：浏览/读写/上传下载/压缩解压/权限）
 	filehandler.New(filesvc.Svc).Register(authed.Group(`/manager/file`))
 	// 系统服务管理（新前端 manager/services 页面依赖：nginx/caddy 等服务状态与生命周期）
@@ -192,10 +209,6 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
 	// 资产包导入导出（JSON，引用校验 + 按 uuid 幂等 upsert）
 	assetpackhandler.New(assetpacksvc.New()).Register(authed.Group(`/assetpack`))
-
-	return func() {
-		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
-	}
 }
 
 // bootProxyStack 代理栈启动副作用：测试环境关闭即时写盘，其余环境拉起

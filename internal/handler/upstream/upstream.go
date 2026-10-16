@@ -161,6 +161,7 @@ func (h *Handler) Get(c *gin.Context) {
 func (h *Handler) Add(c *gin.Context) {
 	var payload upstreamdata.SaveInput
 	if err := c.ShouldBindJSON(&payload); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

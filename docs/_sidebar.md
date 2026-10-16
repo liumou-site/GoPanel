@@ -1,4 +1,5 @@
 * [功能介绍](README.md)
+* [多主机节点](multi-node.md)
 * [开发指引](developer.md)
 * [业务错误码](error-codes.md)
 * [后台任务化规范](background-task.md)

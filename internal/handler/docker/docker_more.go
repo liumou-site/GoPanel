@@ -140,6 +140,7 @@ func (h *Handler) DaemonStatusGet(c *gin.Context) {
 func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
 	var cfg dockersvc.DaemonConfig
 	if err := c.ShouldBindJSON(&cfg); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}

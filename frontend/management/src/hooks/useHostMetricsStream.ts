@@ -8,6 +8,12 @@
  * 降级策略：任意一次连接失败（票据签发失败 / 升级被拒 / 中途断开超限）都
  * 自动回落到 intervalMs 的 HTTP 轮询，保证面板在 WS 不可用（如反向代理未开
  * Upgrade）时数据不中断。降级期间会按退避节奏重试 WS，恢复后自动切回。
+ *
+ * 远程节点：选中受管节点后**一律不建 WS**，直接走 HTTP 轮询。
+ * 指标流的 WS 端点在主节点本机进程里推送的是**主节点自己**的指标，
+ * 而浏览器连的永远是主节点（WebSocket 不经反代）—— 直连会静默显示错机器的数据，
+ * 这比「没有实时流」糟糕得多。轮询走 /system/metrics，该 URL 会被请求拦截器
+ * 加上节点前缀，因此拿到的是节点的指标。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,6 +21,7 @@ import {
   getHostMetrics,
   hostMetricsStreamUrl,
 } from "@/api/system";
+import { useNode } from "@/context/NodeContext";
 import type { HostMetrics } from "@/types/system/response";
 import { reportError } from "@/utils/error";
 
@@ -48,6 +55,9 @@ export function useHostMetricsStream(): HostMetricsStream {
   const [metrics, setMetrics] = useState<HostMetrics | null>(null);
   const [status, setStatus] = useState<HostMetricsStreamStatus>("idle");
   const [warnings, setWarnings] = useState<string[]>([]);
+  // 远程节点（受管节点）不建 WS，改轮询（理由见文件头注释）
+  const { current } = useNode();
+  const remote = !!current;
 
   const wsRef = useRef<WebSocket | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
@@ -127,7 +137,7 @@ export function useHostMetricsStream(): HostMetricsStream {
   const connect = useCallback(() => {
     // 每次发起连接前清掉待重试的定时器，避免重探与重试同时建连
     clearRetryTimer();
-    if (!aliveRef.current || !wsSupported()) {
+    if (!aliveRef.current || remote || !wsSupported()) {
       startFallback();
       return;
     }
@@ -187,13 +197,16 @@ export function useHostMetricsStream(): HostMetricsStream {
         if (!aliveRef.current) return;
         startFallback();
       });
-  }, [startFallback, stopFallback, clearRetryTimer]);
+  }, [remote, startFallback, stopFallback, clearRetryTimer]);
 
   // connect 每次重建时同步进 ref（供重探调用）
   connectRef.current = connect;
 
   useEffect(() => {
     aliveRef.current = true;
+    // 切换节点先清空上一台的指标：留着旧值会让人以为「新节点就是这个数」
+    setMetrics(null);
+    setWarnings([]);
     connect();
     return () => {
       aliveRef.current = false;

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -75,6 +76,9 @@ func TestConfigWhitelistRejections(t *testing.T) {
 }
 
 func TestConfigMissingFileTreatedAsError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
+	}
 	r := newTestRouter(t)
 	// 白名单内但文件不存在的原生路径 → 500（错误经 c.Error 进入日志链）
 	path := `/usr/local/openresty/nginx/conf/nginx.conf`

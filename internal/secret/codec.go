@@ -38,6 +38,11 @@ const (
 	ContextRegistryCredential = `gopanel.registry.credential.v1`
 	// ContextHostNodeToken 多主机节点令牌（主节点下发，随 /agent/* 的 X-Node-Token 头校验）
 	ContextHostNodeToken = `gopanel.hostnode.token.v1` // #nosec G101 -- 加密上下文标识，非凭据
+	// ContextNodeAgentToken 本机 agent 接入令牌（子节点侧保存主节点下发的令牌，校验 /api/agent/* 请求）
+	//
+	// 与 ContextHostNodeToken 是同一枚令牌的两端：主节点用前者加密保管，
+	// 子节点用后者加密保管；域分离是硬边界，两端不得互换 context 解密。
+	ContextNodeAgentToken = `gopanel.nodeagent.token.v1` // #nosec G101 -- 加密上下文标识，非凭据
 	// ContextProxyAuthUser 站点授权访问用户密码（HTTP Basic Auth，渲染 htpasswd / basic_auth 时解密）
 	ContextProxyAuthUser = `gopanel.proxy.auth_user.v1`
 )

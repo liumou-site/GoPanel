@@ -50,6 +50,7 @@ func (h *Handler) RedisConf(c *gin.Context) {
 func (h *Handler) RedisConfUpdate(c *gin.Context) {
 	var req database.RedisConfUpdate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -91,6 +92,7 @@ func (h *Handler) RedisStatus(c *gin.Context) {
 func (h *Handler) RedisPassword(c *gin.Context) {
 	var req database.ChangeDBPassword
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -132,6 +134,7 @@ func (h *Handler) RedisPersistence(c *gin.Context) {
 func (h *Handler) RedisPersistenceUpdate(c *gin.Context) {
 	var req database.RedisPersistenceUpdate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

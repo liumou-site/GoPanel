@@ -59,6 +59,7 @@ func (h *Handler) PrivateKeyIndex(c *gin.Context) {
 func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 	var req sshdata.CreatePrivateKeyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -101,6 +102,7 @@ func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 func (h *Handler) PrivateKeyImport(c *gin.Context) {
 	var req sshdata.ImportPrivateKeyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

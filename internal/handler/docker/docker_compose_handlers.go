@@ -51,6 +51,7 @@ type ComposeCreateRequest struct {
 func (h *Handler) ComposeCreate(c *gin.Context) {
 	var req ComposeCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
@@ -78,6 +79,7 @@ func (h *Handler) ComposeCreate(c *gin.Context) {
 func (h *Handler) ComposeSave(c *gin.Context) {
 	var req ComposeSaveRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
@@ -187,6 +189,7 @@ func (h *Handler) ComposeEnv(c *gin.Context) {
 func (h *Handler) ComposeEnvSave(c *gin.Context) {
 	var req ComposeEnvSaveRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}

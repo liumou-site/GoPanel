@@ -1,0 +1,291 @@
+package server_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+)
+
+// httpDo 通过真实 HTTP 访问面板并返回 (状态码, 响应体)。
+//
+// 反代类断言必须走真实服务：httptest.ResponseRecorder 不实现 http.CloseNotifier，
+// 而 gin 的 responseWriter 对其做了裸类型断言 —— 当请求 Context 没有取消信号时
+// httputil.ReverseProxy 会走到 CloseNotifier 分支并 panic（真实服务天然带取消信号，
+// 不会触发）。详见 internal/service/nodegateway 测试内的说明。
+// httpReq 一次测试 HTTP 请求的参数（封装为结构体以满足参数数上限）。
+type httpReq struct {
+	base    string // 面板地址
+	cookie  string // 登录 Cookie（匿名请求留空）
+	method  string
+	path    string
+	body    []byte            // JSON 请求体（nil = 无）
+	headers map[string]string // 附加请求头
+}
+
+func httpDo(t *testing.T, p httpReq) (int, string) {
+	t.Helper()
+	var reader io.Reader
+	if p.body != nil {
+		reader = bytes.NewReader(p.body)
+	}
+	req, err := http.NewRequest(p.method, p.base+p.path, reader)
+	if err != nil {
+		t.Fatalf("构造请求失败: %v", err)
+	}
+	if p.cookie != `` {
+		req.Header.Set(`Cookie`, p.cookie)
+	}
+	if p.body != nil {
+		req.Header.Set(`Content-Type`, `application/json`)
+	}
+	for k, v := range p.headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("请求 %s %s 失败: %v", p.method, p.path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	data, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(data)
+}
+
+// newTestServer 起一个面板实例（主节点与子节点同版，只是分别扮演协议两端）。
+func newTestServer(t *testing.T) *server.Server {
+	t.Helper()
+	return server.New(&config.Config{Server: config.Server{Port: 0}, DB: config.DB{Type: "sqlite"}, Sys: config.Sys{Env: "test"}})
+}
+
+// TestNodeAgentAndGateway 子节点 agent 协议 + 主节点资源反代端到端：
+//
+//	建节点（签发令牌）→ 子节点保存令牌 → 令牌错误 401 → 正确令牌 200 →
+//	主节点探测在线 → 主节点反代资源接口拿到子节点结果 → 面板自身域不透传 →
+//	节点不存在 404 → 清除令牌后探测离线。
+func TestNodeAgentAndGateway(t *testing.T) {
+	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), "node-gateway.db"))
+	db, err := store.Open(config.DB{Type: "sqlite", Database: dbPath})
+	if err != nil {
+		t.Fatalf("打开数据库失败: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf("迁移失败: %v", err)
+	}
+	if err := user.New().CreateFounder("admin", "admin123"); err != nil {
+		t.Fatalf("创建创始人失败: %v", err)
+	}
+
+	master := newTestServer(t)
+	node := newTestServer(t)
+	masterSrv := httptest.NewServer(master.Engine)
+	t.Cleanup(masterSrv.Close)
+	nodeSrv := httptest.NewServer(node.Engine)
+	t.Cleanup(nodeSrv.Close)
+	masterCookie := proxyLogin(t, master.Engine)
+	nodeCookie := proxyLogin(t, node.Engine)
+
+	// 主节点建节点：令牌由主节点签发（地址指向子节点的真实 HTTP 服务）
+	var nodeUUID, nodeToken string
+	{
+		body, _ := json.Marshal(map[string]any{"name": "node-a", "address": nodeSrv.URL})
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode", body: body})
+		if code != http.StatusOK {
+			t.Fatalf("建节点应 200，实际 %d: %s", code, out)
+		}
+		var r struct {
+			Data struct {
+				Uuid  string `json:"uuid"`
+				Token string `json:"token"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal([]byte(out), &r)
+		nodeUUID, nodeToken = r.Data.Uuid, r.Data.Token
+		if nodeUUID == "" || nodeToken == "" {
+			t.Fatalf("建节点响应缺少 uuid/token: %s", out)
+		}
+	}
+
+	agentHeaders := map[string]string{"X-Node-Token": nodeToken}
+
+	// 未接入前：本机接入状态为未配置，agent 接口一律 401
+	{
+		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
+		if code != http.StatusOK || !strings.Contains(out, `"configured":false`) {
+			t.Fatalf("初始本机接入状态应为未配置，实际 %d: %s", code, out)
+		}
+		if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status", headers: agentHeaders}); code != http.StatusUnauthorized {
+			t.Fatalf("未接入时 agent 接口应 401，实际 %d", code)
+		}
+	}
+
+	// 子节点保存接入信息（等价于用户到子节点「本机接入」处粘贴，或执行注册命令）
+	{
+		body, _ := json.Marshal(map[string]any{"master": masterSrv.URL, "token": nodeToken})
+		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
+		if code != http.StatusOK {
+			t.Fatalf("保存接入信息应 200，实际 %d: %s", code, out)
+		}
+		_, out = httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
+		if !strings.Contains(out, `"configured":true`) || !strings.Contains(out, `"master":"`+masterSrv.URL+`"`) {
+			t.Fatalf("保存后状态应为已接入且记住主节点地址: %s", out)
+		}
+	}
+
+	// 地址非法：400，且不影响已生效的接入
+	{
+		body, _ := json.Marshal(map[string]any{"master": "10.0.0.1:12395", "token": "tok-x"})
+		code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
+		if code != http.StatusBadRequest {
+			t.Fatalf("非法主节点地址应 400，实际 %d", code)
+		}
+	}
+
+	// 错误令牌：401
+	if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status", headers: map[string]string{"X-Node-Token": "wrong-token"}}); code != http.StatusUnauthorized {
+		t.Fatalf("错误令牌应 401，实际 %d", code)
+	}
+
+	// 正确令牌：200 + 版本信息
+	{
+		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status", headers: agentHeaders})
+		if code != http.StatusOK {
+			t.Fatalf("正确令牌应 200，实际 %d: %s", code, out)
+		}
+		var r struct {
+			Data struct {
+				Version string `json:"version"`
+				OS      string `json:"os"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(out), &r); err != nil || r.Data.Version == "" {
+			t.Fatalf("agent/status 应返回版本信息: %s (err=%v)", out, err)
+		}
+	}
+
+	// 性能指标端点：200 且带回实时指标结构（主节点采样即取这个接口）
+	{
+		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/metrics", headers: agentHeaders})
+		if code != http.StatusOK {
+			t.Fatalf("agent/metrics 应 200，实际 %d: %s", code, out)
+		}
+		if !strings.Contains(out, `"collected_at"`) || !strings.Contains(out, `"memory"`) {
+			t.Fatalf("agent/metrics 应返回实时指标结构: %s", out)
+		}
+	}
+
+	// 主节点探测：经令牌走通全链路 → online
+	{
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
+		if code != http.StatusOK {
+			t.Fatalf("探测应 200，实际 %d: %s", code, out)
+		}
+		if !strings.Contains(out, `"status":"online"`) {
+			t.Fatalf("探测应 online: %s", out)
+		}
+	}
+
+	// 资源反代：主节点 /api/node/<uuid>/port/list → 子节点 /api/agent/port/list
+	{
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/port/list"})
+		if code != http.StatusOK {
+			t.Fatalf("资源反代应 200，实际 %d: %s", code, out)
+		}
+		if !strings.Contains(out, `"code":200`) {
+			t.Fatalf("资源反代应回传子节点信封: %s", out)
+		}
+	}
+
+	// 面板自身域（用户接口）不透传：子节点 agent 链未挂该域 → 404
+	{
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/user/info"})
+		if code != http.StatusNotFound {
+			t.Fatalf("面板自身域应 404，实际 %d: %s", code, out)
+		}
+	}
+
+	// 历史指标接口：采样循环在测试里不会跑，直接造一条样本验证查询链路。
+	//
+	// 刻意用一台「只建不检查」的节点：另一台的「检查」会触发异步补采，
+	// 样本数随实现细节变化，断言会变得不确定。
+	{
+		body, _ := json.Marshal(map[string]any{"name": "node-metrics", "address": "http://127.0.0.1:1"})
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode", body: body})
+		if code != http.StatusOK {
+			t.Fatalf("建监控节点应 200，实际 %d: %s", code, out)
+		}
+		var created struct {
+			Data struct {
+				Uuid string `json:"uuid"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal([]byte(out), &created)
+		metricsUUID := created.Data.Uuid
+		if metricsUUID == "" {
+			t.Fatalf("建节点未返回 uuid: %s", out)
+		}
+
+		db, err := store.GetDB()
+		if err != nil {
+			t.Fatalf("数据库未就绪: %v", err)
+		}
+		row := &hostnodedata.NodeMetric{
+			NodeUuid:    metricsUUID,
+			CollectedAt: uint(time.Now().Unix()),
+			CPUPercent:  12.5,
+			MemPercent:  33.5,
+		}
+		if err := db.Create(row).Error; err != nil {
+			t.Fatalf("写入样本失败: %v", err)
+		}
+
+		code, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=1h"})
+		if code != http.StatusOK {
+			t.Fatalf("历史指标应 200，实际 %d: %s", code, out)
+		}
+		if !strings.Contains(out, `"sample_count":1`) || !strings.Contains(out, `"cpu_percent":12.5`) {
+			t.Fatalf("历史指标应回传聚合结果: %s", out)
+		}
+		// 非法区间：明确 400，不静默回退
+		code, _ = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=3h"})
+		if code != http.StatusBadRequest {
+			t.Fatalf("非法区间应 400，实际 %d", code)
+		}
+	}
+
+	// 不存在的节点 → 404
+	{
+		code, _ := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/00000000-0000-0000-0000-000000000000/port/list"})
+		if code != http.StatusNotFound {
+			t.Fatalf("不存在的节点应 404，实际 %d", code)
+		}
+	}
+
+	// 清除子节点令牌后：主节点探测回退 offline（边界：清除即断链）
+	{
+		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodDelete, path: "/api/nodeagent/self"})
+		if code != http.StatusOK {
+			t.Fatalf("清除接入令牌应 200，实际 %d: %s", code, out)
+		}
+		_, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
+		if !strings.Contains(out, `"status":"offline"`) {
+			t.Fatalf("清除令牌后应 offline，实际 %s", out)
+		}
+	}
+}

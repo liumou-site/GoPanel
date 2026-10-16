@@ -40,6 +40,7 @@ func (h *Handler) MysqlUsers(c *gin.Context) {
 func (h *Handler) MysqlUserCreate(c *gin.Context) {
 	var req database.MysqlUserCreate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -63,6 +64,7 @@ func (h *Handler) MysqlUserCreate(c *gin.Context) {
 func (h *Handler) MysqlUserUpdate(c *gin.Context) {
 	var req database.MysqlUserUpdate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -86,6 +88,7 @@ func (h *Handler) MysqlUserUpdate(c *gin.Context) {
 func (h *Handler) MysqlUserPassword(c *gin.Context) {
 	var req database.MysqlUserPassword
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -109,6 +112,7 @@ func (h *Handler) MysqlUserPassword(c *gin.Context) {
 func (h *Handler) MysqlUserDelete(c *gin.Context) {
 	var req database.MysqlUserDelete
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -132,6 +136,7 @@ func (h *Handler) MysqlUserDelete(c *gin.Context) {
 func (h *Handler) MysqlGrant(c *gin.Context) {
 	var req database.MysqlGrantCreate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -155,6 +160,7 @@ func (h *Handler) MysqlGrant(c *gin.Context) {
 func (h *Handler) MysqlGrantDelete(c *gin.Context) {
 	var req database.MysqlGrantDelete
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

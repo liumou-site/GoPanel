@@ -52,6 +52,7 @@ func (h *Handler) Save(c *gin.Context) {
 		Hosts   []string `json:"hosts"`   // 白名单主机（域名 / IP，支持 *. 前缀通配）
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}

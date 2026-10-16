@@ -61,6 +61,7 @@ func (h *Handler) ApiKeyToggle(c *gin.Context) {
 		Enabled bool `json:"enabled"`
 	}
 	if err := c.ShouldBindJSON(&form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
@@ -83,6 +84,7 @@ func (h *Handler) ApiKeyToggle(c *gin.Context) {
 func (h *Handler) ApiKeyCreate(c *gin.Context) {
 	form := &apiKeyUpsertForm{}
 	if err := c.ShouldBindJSON(form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
@@ -108,6 +110,7 @@ func (h *Handler) ApiKeyUpdate(c *gin.Context) {
 	id := c.Param(`id`)
 	form := &apiKeyUpsertForm{}
 	if err := c.ShouldBindJSON(form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}

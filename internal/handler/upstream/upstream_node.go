@@ -33,6 +33,7 @@ func (h *Handler) Edit(c *gin.Context) {
 	}
 	var payload upstreamdata.SaveInput
 	if err := c.ShouldBindJSON(&payload); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -121,6 +122,7 @@ func (h *Handler) NodeList(c *gin.Context) {
 func (h *Handler) NodeAdd(c *gin.Context) {
 	var payload upstreamdata.NodeInput
 	if err := c.ShouldBindJSON(&payload); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -157,6 +159,7 @@ func (h *Handler) NodeEdit(c *gin.Context) {
 	}
 	var payload upstreamdata.NodeInput
 	if err := c.ShouldBindJSON(&payload); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

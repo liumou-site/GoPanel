@@ -66,6 +66,22 @@ func (r *Repo) UpdateStatus(p *hostnodedata.StatusUpdate) error {
 	}).Error
 }
 
+// UpdateUpgrade 回写节点的升级检查结果（最新版本 / 是否可升级 / 检查时间）。
+//
+// 刻意用 map 形式的 Updates 精确指定列：节点记录同时被探测回写、超时监控等多条
+// 路径更新，Save 全量写回会把本函数没读到的字段一并覆盖。
+func (r *Repo) UpdateUpgrade(uuid, latestVersion string, upgradable bool, checkedAt uint) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&hostnodedata.HostNode{}).Where(`uuid = ?`, uuid).Updates(map[string]interface{}{
+		`latest_version`:   latestVersion,
+		`upgradable`:       upgradable,
+		`upgrade_check_at`: checkedAt,
+	}).Error
+}
+
 // Delete 按查询条件删除节点。
 func (r *Repo) Delete(query *hostnodedata.QueryRequest) error {
 	dbx, err := store.GetDB()

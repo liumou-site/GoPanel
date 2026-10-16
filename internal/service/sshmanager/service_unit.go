@@ -67,6 +67,11 @@ func selectServiceUnit(cands []string, mainPID func(unit string) (string, bool),
 	return cands[0]
 }
 
+// ServiceName 导出自动探测到的 SSH 服务名（守护模块用于状态展示与自定义值比对）。
+func (s *Service) ServiceName() string {
+	return s.serviceName()
+}
+
 // hasSystemd 是否具备 systemctl
 func (s *Service) hasSystemd() bool {
 	return s.commandExists(`systemctl`)

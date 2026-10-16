@@ -1,7 +1,7 @@
 /**
  * axios 请求 / 响应拦截器
  *
- * 请求侧统一处理：token、请求追踪 ID、安全入口头、GET 时间戳。
+ * 请求侧统一处理：token、请求追踪 ID、安全入口头、资源节点前缀、GET 时间戳。
  * 响应侧统一处理：标准信封解包、401 分流（登录页报错 / 超时被动注销）、错误信息组装。
  */
 import type { AxiosError, AxiosInstance, AxiosResponse } from "axios";
@@ -17,6 +17,7 @@ import {
   withRequestID,
 } from "./envelope";
 import { getLoginPath, getToken, setToken } from "./token";
+import { nodePrefixFor } from "./node";
 
 export function installInterceptors(instance: AxiosInstance) {
   instance.interceptors.request.use((config) => {
@@ -34,6 +35,12 @@ export function installInterceptors(instance: AxiosInstance) {
     const entrance = getEntranceSegment();
     if (entrance) {
       config.headers.EntranceCode = btoa(entrance);
+    }
+    // 资源切换：选中受管节点时，资源域 URL 加 /node/<uuid> 前缀，
+    // 由主节点反代网关转发到该节点（面板自身接口不在白名单内，恒定直连本机）
+    const prefix = nodePrefixFor(config.url || "");
+    if (prefix) {
+      config.url = prefix + config.url;
     }
     if (config.method?.toUpperCase() === "GET") {
       if (config.requestOptions?.joinTime !== false) {

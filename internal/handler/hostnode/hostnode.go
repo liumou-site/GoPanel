@@ -8,6 +8,7 @@ import (
 	"errors"
 
 	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
+	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
 
 	"github.com/gin-gonic/gin"
 
@@ -35,7 +36,15 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
 	g.POST(`/:id/check`, h.Check)
+	g.GET(`/:id/metrics`, h.Metrics)
+	g.GET(`/:id/upgrade`, h.UpgradeStatus)
+	g.POST(`/:id/upgrade`, h.Upgrade)
+	// 批量端点用静态段 upgrade：gin 同层支持静态与参数段共存，静态优先匹配，
+	// 因此 /hostnode/upgrade 不会被 :id 吃掉
+	g.POST(`/upgrade/check`, h.UpgradeCheckAll)
+	g.POST(`/upgrade`, h.UpgradeBatch)
 	g.POST(`/:id/push`, h.Push)
+	g.POST(`/:id/token`, h.ResetToken)
 }
 
 // Index 分页查询节点列表。
@@ -67,10 +76,10 @@ func (h *Handler) Index(c *gin.Context) {
 	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
 }
 
-// Add 新增主机节点。
+// Add 新增主机节点（令牌由主节点签发，随响应一次性返回）。
 //
 // @Summary 新增主机节点
-// @Description 新增分布式主机节点
+// @Description 新增分布式主机节点；节点接入令牌由主节点生成，仅在本次响应中返回一次
 // @Tags hostnode
 // @Accept json
 // @Produce json
@@ -80,19 +89,46 @@ func (h *Handler) Index(c *gin.Context) {
 func (h *Handler) Add(c *gin.Context) {
 	in := &hostnodedata.CreateInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	switch uuid, err := h.svc.Create(in); {
+	switch result, err := h.svc.Create(in); {
 	case err == nil:
-		response.OK(c, hostnodedata.CreateResult{Uuid: uuid})
+		response.OK(c, result)
 	case errors.Is(err, berrors.ErrInvalidInput):
-		response.BadRequest(c, "名称、地址与令牌均不能为空")
+		response.BadRequest(c, "名称与地址不能为空")
 	case errors.Is(err, berrors.ErrConflict):
 		response.BadRequest(c, "节点名称已存在")
 	default:
 		response.ServerError(c, "新增主机节点失败")
 	}
+}
+
+// ResetToken 重新签发节点接入令牌（明文只返回一次）。
+//
+// @Summary 重置节点令牌
+// @Description 重新签发指定节点的接入令牌；重置后子节点需重新粘贴新令牌
+// @Tags hostnode
+// @Produce json
+// @Param id path int true "节点ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /hostnode/{id}/token [post]
+func (h *Handler) ResetToken(c *gin.Context) {
+	uuid, ok := params.Uuid(c, "id")
+	if !ok {
+		return
+	}
+	token, err := h.svc.ResetToken(uuid)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "节点不存在")
+			return
+		}
+		response.ServerError(c, "重置节点令牌失败")
+		return
+	}
+	response.OK(c, hostnodedata.TokenResult{Token: token})
 }
 
 // Edit 编辑主机节点。
@@ -113,6 +149,7 @@ func (h *Handler) Edit(c *gin.Context) {
 	}
 	in := &hostnodedata.UpdateInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -170,6 +207,11 @@ func (h *Handler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Delete(uuid); err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "节点不存在")
+			return
+		}
+		_ = c.Error(err)
 		response.ServerError(c, "删除主机节点失败")
 		return
 	}
@@ -179,7 +221,7 @@ func (h *Handler) Delete(c *gin.Context) {
 // Check 立即探测节点在线状态。
 //
 // @Summary 检测主机节点连通性
-// @Description 按 ID 检测节点连通性与运行状态
+// @Description 按 ID 检测节点连通性，返回探测后的真实状态（online/offline）；网络不可达、节点拒绝令牌或非 200 一律记为 offline
 // @Tags hostnode
 // @Produce json
 // @Param id path int true "节点ID"
@@ -190,11 +232,23 @@ func (h *Handler) Check(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.Check(uuid); err != nil {
-		response.OK(c, hostnodedata.StatusResult{Status: "offline"})
+	status, err := h.svc.Check(uuid)
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "节点不存在")
+			return
+		}
+		_ = c.Error(err)
+		response.ServerError(c, "检测主机节点失败")
 		return
 	}
-	response.OK(c, hostnodedata.StatusResult{Status: "online"})
+	// 探到在线就顺手补采一个性能样本（异步，不拖慢这次响应）：
+	// 刚接入或刚重启的节点，用户点一次「检查」即可让监控曲线立刻有点可看，
+	// 不必干等下一个采样周期。
+	if status == hostnodedata.StatusOnline {
+		h.svc.SampleAsync(uuid)
+	}
+	response.OK(c, hostnodedata.StatusResult{Status: status})
 }
 
 // Push 推送配置文件到节点 agent。
@@ -207,8 +261,9 @@ func (h *Handler) Check(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /hostnode/{id}/push [post]
 func (h *Handler) Push(c *gin.Context) {
-	var push hostnodesvc.AgentConfigPush
+	var push nodeagentdata.ConfigPush
 	if err := c.ShouldBindJSON(&push); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

@@ -15,6 +15,202 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/agent/config": {
+            "post": {
+                "description": "主节点把站点配置片段推送到节点，落盘到 data/node-config/\u003c类型\u003e/",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agent"
+                ],
+                "summary": "接收配置推送",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点接入令牌",
+                        "name": "X-Node-Token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/nodeagent.ConfigPush"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/agent/hello": {
+            "get": {
+                "description": "返回本机主机名、版本、平台与 agent 协议版本",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agent"
+                ],
+                "summary": "节点握手",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点接入令牌",
+                        "name": "X-Node-Token",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/agent/metrics": {
+            "get": {
+                "description": "返回本机实时性能：负载、CPU/内存/交换分区使用率、磁盘使用率、网络累计流量、进程数",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agent"
+                ],
+                "summary": "节点实时性能指标",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点接入令牌",
+                        "name": "X-Node-Token",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/agent/status": {
+            "get": {
+                "description": "返回本机 GoPanel 的版本与运行平台，供主节点在线探测",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agent"
+                ],
+                "summary": "节点运行信息",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点接入令牌",
+                        "name": "X-Node-Token",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/agent/upgrade": {
+            "get": {
+                "description": "返回本机版本、最新可用版本、是否可升级、更新方式与升级进度",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agent"
+                ],
+                "summary": "节点升级状态",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点接入令牌",
+                        "name": "X-Node-Token",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "受理升级指令：后台检查并下载升级包，restart=true 时下载完成后自动重启生效；立即返回受理结果",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agent"
+                ],
+                "summary": "节点升级",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点接入令牌",
+                        "name": "X-Node-Token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/nodeagent.UpgradeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/assetpack/export": {
             "get": {
                 "description": "导出全部资产（含 uuid 引用）为 JSON 资产包，默认下载文件",
@@ -4377,7 +4573,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "新增分布式主机节点",
+                "description": "新增分布式主机节点；节点接入令牌由主节点生成，仅在本次响应中返回一次",
                 "consumes": [
                     "application/json"
                 ],
@@ -4399,6 +4595,66 @@ const docTemplate = `{
                         }
                     }
                 ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/hostnode/upgrade": {
+            "post": {
+                "description": "uuids 为空时自动挑选「在线且可升级」的节点；显式指定时按 uuid 下发，不存在或离线的节点如实报失败",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hostnode"
+                ],
+                "summary": "批量升级节点 Agent",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/hostnode.UpgradeInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "没有符合条件的节点",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/hostnode/upgrade/check": {
+            "post": {
+                "description": "并发检查所有在线节点的升级状态并刷新缓存（不影响离线节点）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hostnode"
+                ],
+                "summary": "检查全部节点升级状态",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -4518,7 +4774,7 @@ const docTemplate = `{
         },
         "/hostnode/{id}/check": {
             "post": {
-                "description": "按 ID 检测节点连通性与运行状态",
+                "description": "按 ID 检测节点连通性，返回探测后的真实状态（online/offline）；网络不可达、节点拒绝令牌或非 200 一律记为 offline",
                 "produces": [
                     "application/json"
                 ],
@@ -4538,6 +4794,53 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/hostnode/{id}/metrics": {
+            "get": {
+                "description": "返回指定节点的历史性能曲线（CPU/内存/磁盘使用率、负载、网络速率），按最大 240 个点分桶聚合；区间可选 1h / 6h / 24h / 7d，缺省 1h",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hostnode"
+                ],
+                "summary": "节点历史性能指标",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "时间区间：1h / 6h / 24h / 7d（缺省 1h）",
+                        "name": "range",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "区间非法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "节点不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -4567,6 +4870,114 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/hostnode/{id}/token": {
+            "post": {
+                "description": "重新签发指定节点的接入令牌；重置后子节点需重新粘贴新令牌",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hostnode"
+                ],
+                "summary": "重置节点令牌",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "节点ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/hostnode/{id}/upgrade": {
+            "get": {
+                "description": "向节点查询升级状态并刷新缓存：当前版本、最新可用版本、是否可升级、更新方式与升级进度",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hostnode"
+                ],
+                "summary": "节点升级状态",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "502": {
+                        "description": "节点不可达",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "下发升级指令：节点在后台检查并下载升级包；restart=true 时下载完成后自动重启生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hostnode"
+                ],
+                "summary": "升级节点 Agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "节点UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/hostnode.UpgradeInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "502": {
+                        "description": "节点不可达",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -8051,6 +8462,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/settings/hostname": {
+            "get": {
+                "description": "返回静态主机名（/etc/hostname）、内核瞬态名、pretty 名与一致性状态",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "主机名查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "优先 hostnamectl（无 systemd 回退 /etc/hostname + hostname）；/etc/hosts 中 127.0.1.1 段旧名同步替换（带备份）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "修改主机名",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.HostnameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "主机名不合法或写入失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/image_mirror": {
             "get": {
                 "description": "返回面板拉取镜像时使用的自定义镜像站地址（mirror 为「主机[:端口]」，空表示不启用）",
@@ -8210,6 +8679,225 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "未选择文件 / 非图片 / 体积超限",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/time_sync": {
+            "get": {
+                "description": "返回本机时间、UTC 时间、时区、系统 NTP 同步状态与已保存的 NTP 服务器及最近同步记录",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "时间与同步状态查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "内置 SNTP 客户端查询 NTP 服务器（默认 ntp.aliyun.com，可自定义）后校准系统时钟；请求带 servers 时同时保存为新配置",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "手动同步时间",
+                "parameters": [
+                    {
+                        "description": "NTP 服务器列表",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/settings.TimeSyncRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法或同步失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/time_sync/test": {
+            "post": {
+                "description": "对指定 NTP 服务器发起 SNTP 查询，返回时钟偏移与往返耗时（不改系统时间）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "NTP 服务器连通性测试",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.TimeSyncTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/timezone": {
+            "get": {
+                "description": "返回当前时区（IANA 名称）与 /etc/localtime 指向是否一致",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "时区查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "时区须为 zoneinfo 中真实存在的 IANA 名称；优先 timedatectl，无 systemd 回退重定向 /etc/localtime",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "修改时区",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.TimezoneRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "时区不合法或设置失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/nodeagent/self": {
+            "get": {
+                "description": "返回本机主机名、版本与「是否已配置主节点接入令牌」",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "nodeagent"
+                ],
+                "summary": "本机接入状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "保存主节点访问地址与节点接入令牌，保存后本机开始接受该主节点管理",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "nodeagent"
+                ],
+                "summary": "保存本机接入信息",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/nodeagent.JoinInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "清除主节点地址与接入令牌，本机立即停止响应 /api/agent/* 请求",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "nodeagent"
+                ],
+                "summary": "解除本机接入",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9334,7 +10022,7 @@ const docTemplate = `{
         },
         "/ssh/guardian": {
             "get": {
-                "description": "返回 ssh-guardian 守护功能模块的初始化/开关/监控状态；available 仅在非 Linux root 或缺失 systemd 时为 false",
+                "description": "返回 ssh-guardian 守护功能模块的初始化/开关/监控状态与生效的 SSH 服务名、配置源目录；available 仅在非 Linux root 或缺失 systemd 时为 false",
                 "produces": [
                     "application/json"
                 ],
@@ -9380,7 +10068,7 @@ const docTemplate = `{
         },
         "/ssh/guardian/enable": {
             "post": {
-                "description": "初始化 ssh-guardian 配置并在面板进程内启动监控循环，面板重启后自动恢复（仅宿主机安装可用）",
+                "description": "校验自定义项后初始化 ssh-guardian 配置并在面板进程内启动监控循环，面板重启后自动恢复（仅宿主机安装可用）",
                 "consumes": [
                     "application/json"
                 ],
@@ -9393,7 +10081,7 @@ const docTemplate = `{
                 "summary": "开启 SSH 守护",
                 "parameters": [
                     {
-                        "description": "检测间隔（秒），留空取默认值",
+                        "description": "检测间隔与自定义 SSH 服务名 / 配置源目录",
                         "name": "body",
                         "in": "body",
                         "schema": {
@@ -9409,7 +10097,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "当前环境不支持或初始化失败",
+                        "description": "当前环境不支持或自定义配置校验未通过",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9453,14 +10141,27 @@ const docTemplate = `{
         },
         "/ssh/guardian/restart": {
             "post": {
-                "description": "重载守护配置并重启面板进程内的监控循环",
+                "description": "校验并应用自定义 SSH 服务名 / 配置源目录与检测间隔，重载守护配置并重启监控循环",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "ssh"
                 ],
-                "summary": "重启 SSH 守护",
+                "summary": "应用参数并重启 SSH 守护",
+                "parameters": [
+                    {
+                        "description": "检测间隔与自定义 SSH 服务名 / 配置源目录",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/ssh.GuardianEnableRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -9469,7 +10170,40 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "当前环境不支持",
+                        "description": "当前环境不支持、守护未开启或自定义配置校验未通过",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/ssh/guardian/validate": {
+            "post": {
+                "description": "校验 SSH 服务名（systemd 单元是否真实存在）与配置源目录（形态是否被守护库支持、sshd -t 语法是否通过）；留空表示自动探测，直接通过",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "校验 SSH 守护自定义配置",
+                "parameters": [
+                    {
+                        "description": "自定义服务名与配置源目录",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/ssh.GuardianEnableRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -14091,10 +14825,6 @@ const docTemplate = `{
                 "remark": {
                     "description": "备注",
                     "type": "string"
-                },
-                "token": {
-                    "description": "节点令牌（必填；落库前加密）",
-                    "type": "string"
                 }
             }
         },
@@ -14112,10 +14842,61 @@ const docTemplate = `{
                 "remark": {
                     "description": "备注",
                     "type": "string"
+                }
+            }
+        },
+        "hostnode.UpgradeInput": {
+            "type": "object",
+            "properties": {
+                "restart": {
+                    "description": "Restart 下载完成后是否自动重启生效。\n缺省 false（只下载）——重启会让节点短暂不可用，必须由调用方显式要求。",
+                    "type": "boolean"
+                },
+                "uuids": {
+                    "description": "目标节点 UUID 列表；为空表示全部「在线且可升级」的节点",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "nodeagent.ConfigPush": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "description": "配置内容",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "配置文件名（不含路径分隔符）",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "配置类型：caddyfile / nginx",
+                    "type": "string"
+                }
+            }
+        },
+        "nodeagent.JoinInput": {
+            "type": "object",
+            "properties": {
+                "master": {
+                    "description": "主节点访问地址，如 http://10.0.0.1:12395",
+                    "type": "string"
                 },
                 "token": {
-                    "description": "节点令牌（留空=不修改）",
+                    "description": "主节点下发的节点接入令牌",
                     "type": "string"
+                }
+            }
+        },
+        "nodeagent.UpgradeRequest": {
+            "type": "object",
+            "properties": {
+                "restart": {
+                    "description": "Restart 下载完成后是否自动重启生效。\n缺省 false（只下载到待替换位置）——重启会让节点短暂不可用，\n必须由调用方显式要求。",
+                    "type": "boolean"
                 }
             }
         },
@@ -15312,6 +16093,15 @@ const docTemplate = `{
                 }
             }
         },
+        "settings.HostnameRequest": {
+            "type": "object",
+            "properties": {
+                "hostname": {
+                    "description": "Hostname 新主机名（支持单个 label 或 FQDN）",
+                    "type": "string"
+                }
+            }
+        },
         "settings.LoginBgSaveRequest": {
             "type": "object",
             "properties": {
@@ -15371,6 +16161,36 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "settings.TimeSyncRequest": {
+            "type": "object",
+            "properties": {
+                "servers": {
+                    "description": "Servers NTP 服务器列表（留空使用已保存配置；均无时用默认 ntp.aliyun.com）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "settings.TimeSyncTestRequest": {
+            "type": "object",
+            "properties": {
+                "server": {
+                    "description": "Server 待测试的 NTP 服务器（host 或 host:port）",
+                    "type": "string"
+                }
+            }
+        },
+        "settings.TimezoneRequest": {
+            "type": "object",
+            "properties": {
+                "timezone": {
+                    "description": "Timezone 目标时区（IANA 名称，如 Asia/Shanghai）",
+                    "type": "string"
                 }
             }
         },
@@ -15497,6 +16317,14 @@ const docTemplate = `{
                 "interval": {
                     "description": "检测间隔（秒），\u003c=0 时取默认值 180",
                     "type": "integer"
+                },
+                "service": {
+                    "description": "SSH 服务名（systemd 单元名，可带 .service）",
+                    "type": "string"
+                },
+                "source_dir": {
+                    "description": "SSH 配置源目录（绝对路径）",
+                    "type": "string"
                 }
             }
         },

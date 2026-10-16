@@ -46,10 +46,18 @@ var (
 	loadOnce sync.Once
 )
 
-// ExemptPrefixes 白名单放行前缀：仅健康检查（无敏感信息，供负载均衡与
-// 监控探活）。启用白名单后其余全部路径——含登录页、静态资源与业务接口——
+// ExemptPrefixes 白名单放行前缀。
+//
+//   - /healthz   健康检查（无敏感信息，供负载均衡与监控探活）；
+//   - /api/agent 子节点 agent 协议与资源接口：这是**机器对机器**的入口，
+//     由主节点反代调用，且主节点按 IP/内网地址访问节点，其 Host 头必然
+//     不在节点的访问白名单里（白名单约束的是「人用浏览器从哪个域名进来」）。
+//     该入口的鉴权完全由 X-Node-Token 承担（见 middleware.NodeTokenAuth），
+//     不因为豁免 Host 校验而放宽。
+//
+// 除此之外全部路径——含登录页、静态资源与业务接口——启用白名单后
 // 仅白名单 Host 与回环地址可访问。
-var ExemptPrefixes = []string{`/healthz`}
+var ExemptPrefixes = []string{`/healthz`, `/api/agent`}
 
 // 服务入口（与 safeentry.SafeEntry 同形态的包级单例）。
 type Service struct{}

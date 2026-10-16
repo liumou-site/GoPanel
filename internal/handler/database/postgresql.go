@@ -45,6 +45,7 @@ func (h *Handler) PgDBs(c *gin.Context) {
 func (h *Handler) PgDBCreate(c *gin.Context) {
 	var req database.PostgresqlDBCreate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -59,6 +60,7 @@ func (h *Handler) PgDBCreate(c *gin.Context) {
 func (h *Handler) PgDBDelete(c *gin.Context) {
 	var req database.PostgresqlDBDelete
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -83,6 +85,7 @@ func (h *Handler) PgUsers(c *gin.Context) {
 func (h *Handler) PgUserCreate(c *gin.Context) {
 	var req database.PostgresqlUserCreate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -97,6 +100,7 @@ func (h *Handler) PgUserCreate(c *gin.Context) {
 func (h *Handler) PgUserPassword(c *gin.Context) {
 	var req database.PostgresqlUserPassword
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -111,6 +115,7 @@ func (h *Handler) PgUserPassword(c *gin.Context) {
 func (h *Handler) PgUserDelete(c *gin.Context) {
 	var req database.PostgresqlUserDelete
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -125,6 +130,7 @@ func (h *Handler) PgUserDelete(c *gin.Context) {
 func (h *Handler) PgPrivileges(c *gin.Context) {
 	var req database.PostgresqlPrivileges
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

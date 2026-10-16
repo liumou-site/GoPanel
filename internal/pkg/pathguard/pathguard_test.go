@@ -4,6 +4,7 @@ package pathguard
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -25,6 +26,9 @@ func withRoots(t *testing.T, entries map[string]string) map[string]string {
 
 // 相对子路径正常拼接；../ 逃逸与绝对形态越界一律拒绝。
 func TestOpenRejectsEscape(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("依赖 POSIX 绝对路径与符号链接语义（目标环境 Linux），Windows 下跳过")
+	}
 	root := t.TempDir()
 	dirs := withRoots(t, map[string]string{DirConfig: root})
 	got, err := Open(dirs[DirConfig], `conf/app.conf`)

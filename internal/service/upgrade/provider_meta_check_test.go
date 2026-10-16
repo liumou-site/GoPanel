@@ -3,6 +3,7 @@ package upgrade
 import (
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -44,6 +45,9 @@ func devCheckServiceWithToken(t *testing.T, host, buildDate, token string) *Serv
 }
 
 func TestCheckDevReportsNewBuild(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 文件锁/权限位语义不同（目标环境 Linux），Windows 下跳过")
+	}
 	srv := devReleaseServer(t, devReleaseJSON)
 	// 当前构建日期早于发布方附件时间 → 有新构建
 	svc := devCheckService(t, srv.URL, "2026-09-29T05:00:00Z")

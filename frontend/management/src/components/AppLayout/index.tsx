@@ -8,6 +8,7 @@ import { menuTree } from "@/router/menu";
 import HeaderBar from "./HeaderBar";
 import BackgroundLayer from "@/components/BackgroundLayer";
 import SettingDrawer from "./SettingDrawer";
+import { NodeBanner } from "@/components/NodeSwitcher";
 import { useSelectDropdownFix } from "@/hooks/useSelectDropdownFix";
 
 import { resolveActiveGroup, resolveCrumbs, toAntdItems } from "./nav";
@@ -86,6 +87,7 @@ export default function AppLayout() {
             />
           )}
           <Content className="gpt-content-inner" style={{ overflow: "auto" }}>
+            <NodeBanner pathname={location.pathname} />
             <Outlet />
             {settings.showFooter && (
               <Footer className="gpt-footer">

@@ -45,6 +45,7 @@ func (h *Handler) LoginBgState(c *gin.Context) {
 func (h *Handler) LoginBgSave(c *gin.Context) {
 	req := &settingsdata.LoginBgSaveRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}

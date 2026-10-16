@@ -38,6 +38,7 @@ func (h *Handler) ImageMirrorGet(c *gin.Context) {
 func (h *Handler) ImageMirrorSave(c *gin.Context) {
 	req := &settingsdata.SaveImageMirrorRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}

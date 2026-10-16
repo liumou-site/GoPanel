@@ -5,6 +5,7 @@ package webserver
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
@@ -66,6 +67,9 @@ func TestDetectPanelSitesDir(t *testing.T) {
 }
 
 func TestHostToLogical(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
+	}
 	mounts := []servicemgrdata.MountInfo{
 		{Type: `bind`, Source: `/vdb/1panel/www`, Destination: `/www`},
 		{Type: `bind`, Source: `/vdb/1panel/www/conf.d`, Destination: `/usr/local/openresty/nginx/conf/conf.d`},
@@ -80,6 +84,9 @@ func TestHostToLogical(t *testing.T) {
 }
 
 func TestPanelSnippetPathOf(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
+	}
 	target := &Target{
 		Kind:              KindOpenResty,
 		ConfDir:           `/www/conf.d`,

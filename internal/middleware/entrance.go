@@ -3,6 +3,7 @@ package middleware
 
 import (
 	"encoding/base64"
+	"fmt"
 
 	"github.com/gin-gonic/gin"
 
@@ -57,12 +58,26 @@ func EntranceGuard() gin.HandlerFunc {
 			return
 		}
 		if entranceFromRequest(c) != want {
+			// 只记「以什么形式携带」，不记入口内容：安全入口是进面板的唯一口令
+			// 路径，把请求里带的明文写进日志文件等于让口令落到磁盘上。
+			_ = c.Error(fmt.Errorf(`安全入口校验失败：请求%s`, entranceCarrier(c)))
 			response.Error(c, 401, "安全入口路径无效")
 			c.Abort()
 			return
 		}
 		c.Next()
 	}
+}
+
+// entranceCarrier 描述请求以何种形式携带安全入口（只回形式，不回内容）。
+func entranceCarrier(c *gin.Context) string {
+	if c.GetHeader(auth.EntranceHeaderName) != `` {
+		return `携带了 ` + auth.EntranceHeaderName + ` 请求头`
+	}
+	if _, err := c.Cookie(auth.EntranceCookieName); err == nil {
+		return `携带了 ` + auth.EntranceCookieName + ` Cookie`
+	}
+	return `未携带安全入口（请求头与 Cookie 均为空）`
 }
 
 // entranceFromRequest 从请求头 / Cookie 读取安全入口路径（base64 解码）。

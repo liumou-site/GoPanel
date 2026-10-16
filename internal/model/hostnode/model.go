@@ -1,8 +1,10 @@
 // model.go 主机节点域的实体模型与领域默认值/规范化逻辑。
 //
 // 领域说明：多主机节点（受管主机上运行同版 GoPanel，作为 agent 接受主节点管理）。
-// 主节点通过 Address 调用节点的 /agent/* 接口（X-Node-Token 认证），
-// 实现状态监控与配置推送。
+// 主节点通过 Address 调用节点的 /api/agent/* 接口（X-Node-Token 认证），
+// 实现状态监控、配置推送与资源接口反代（详见 docs/node-agent.md）。
+//
+// 本包是「主节点侧」的模型；子节点侧的协议模型见 internal/model/nodeagent。
 package hostnode
 
 // 节点在线状态取值。
@@ -25,8 +27,14 @@ type HostNode struct {
 	Arch        string `gorm:"column:arch;size:30" json:"arch" xml:"arch"`                    // Arch
 	LastCheckAt uint   `gorm:"column:last_check_at" json:"last_check_at" xml:"last_check_at"` // 最近检测时间（Unix 秒）
 	Remark      string `gorm:"column:remark;size:255" json:"remark" xml:"remark"`             // 备注
-	Created     uint   `gorm:"column:created" json:"created" xml:"created"`                   // 创建时间（Unix 秒）
-	Updated     uint   `gorm:"column:updated" json:"updated" xml:"updated"`                   // 更新时间（Unix 秒）
+	// 升级状态（由「检查更新」按需拉取并缓存，不随每轮探测更新）：
+	// 最新版本与可升级性都来自节点自报——节点自己的更新通道 / 忽略清单 /
+	// 是否有可用附件只有它自己清楚，主节点只做透传与聚合。
+	LatestVersion  string `gorm:"column:latest_version;size:50" json:"latest_version" xml:"latest_version"` // 节点自报的最新可用版本
+	Upgradable     bool   `gorm:"column:upgradable" json:"upgradable" xml:"upgradable"`                     // 是否可自动升级
+	UpgradeCheckAt uint   `gorm:"column:upgrade_check_at" json:"upgrade_check_at" xml:"upgrade_check_at"`   // 最近一次升级检查时间（Unix 秒）
+	Created        uint   `gorm:"column:created" json:"created" xml:"created"`                              // 创建时间（Unix 秒）
+	Updated        uint   `gorm:"column:updated" json:"updated" xml:"updated"`                              // 更新时间（Unix 秒）
 }
 
 // TableName 表名

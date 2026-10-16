@@ -25,12 +25,21 @@ func New(svc *sysinfo.Service) *Handler {
 
 // Register 注册路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
+	h.RegisterRead(g)
+	// 实时指标流票据：登录态签发，前端凭票据连接免登录的 metrics_stream
+	g.POST(`metrics_ticket`, h.MetricsTicket)
+}
+
+// RegisterRead 只注册只读端点（环境 / 指标 / 概览 / 端口）。
+//
+// 供 agent 链复用：主节点把系统指标请求转发到节点时只需要这几个只读接口。
+// metrics_ticket 不在此列——它签发的票据是给浏览器连**本机** WebSocket 用的，
+// 而 WebSocket 不经反代，挂上去只会让人误以为「远程节点也支持实时流」。
+func (h *Handler) RegisterRead(g *gin.RouterGroup) {
 	g.GET(`environment`, h.Environment)
 	g.GET(`metrics`, h.Metrics)
 	g.GET(`overview`, h.Overview)
 	g.GET(`ports`, h.Ports)
-	// 实时指标流票据：登录态签发，前端凭票据连接免登录的 metrics_stream
-	g.POST(`metrics_ticket`, h.MetricsTicket)
 }
 
 // Environment 运行环境信息。

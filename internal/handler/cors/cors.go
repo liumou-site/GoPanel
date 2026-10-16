@@ -57,6 +57,7 @@ func (h *Handler) Index(c *gin.Context) {
 func (h *Handler) Save(c *gin.Context) {
 	form := &corsdata.SaveRequest{}
 	if err := c.ShouldBindJSON(form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, err.Error())
 		return
 	}

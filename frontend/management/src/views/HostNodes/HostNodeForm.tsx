@@ -23,9 +23,7 @@ export default function HostNodeForm({
 
   useEffect(() => {
     if (open) {
-      form.setFieldsValue(
-        record || { name: "", address: "", token: "", remark: "" },
-      );
+      form.setFieldsValue(record || { name: "", address: "", remark: "" });
     }
   }, [open, record, form]);
 
@@ -58,18 +56,14 @@ export default function HostNodeForm({
         >
           <Input placeholder="http://10.0.0.2:12395" />
         </Form.Item>
-        <Form.Item
-          label="节点令牌"
-          name="token"
-          tooltip="与节点环境变量 NGING_AGENT_TOKEN 一致；凭据不回传明文，编辑时留空表示不修改"
-          rules={[{ required: !isEdit, message: "请输入节点令牌" }]}
-        >
-          <Input.Password
-            placeholder={
-              isEdit ? "留空表示不修改已保存的令牌" : "节点 agent 令牌"
-            }
-          />
-        </Form.Item>
+        {!isEdit && (
+          <Form.Item label="接入方式">
+            <span className="hostnode-form-hint">
+              保存后主节点会自动签发令牌，并弹出「注册命令」：
+              把命令复制到子节点执行即可接入，无需手工填令牌。
+            </span>
+          </Form.Item>
+        )}
         <Form.Item label="备注" name="remark">
           <Input.TextArea rows={2} placeholder="可选备注" />
         </Form.Item>

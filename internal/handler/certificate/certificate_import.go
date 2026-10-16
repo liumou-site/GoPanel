@@ -34,6 +34,7 @@ type payloadImport struct {
 func (h *Handler) Import(c *gin.Context) {
 	var p payloadImport
 	if err := c.ShouldBindJSON(&p); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

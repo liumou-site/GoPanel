@@ -41,6 +41,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`private-keys/:name`, h.PrivateKeyDetail)
 	g.DELETE(`private-keys/:name`, h.PrivateKeyDelete)
 	g.GET(`guardian`, h.GuardianStatus)
+	g.POST(`guardian/validate`, h.GuardianValidate)
 	g.POST(`guardian/enable`, h.GuardianEnable)
 	g.POST(`guardian/disable`, h.GuardianDisable)
 	g.POST(`guardian/restart`, h.GuardianRestart)
@@ -131,6 +132,7 @@ func (h *Handler) KeyIndex(c *gin.Context) {
 func (h *Handler) KeyAdd(c *gin.Context) {
 	var req sshdata.KeyAddRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

@@ -111,6 +111,7 @@ func (h *Handler) HostIndex(c *gin.Context) {
 func (h *Handler) HostAdd(c *gin.Context) {
 	in := &bastion.HostInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -139,6 +140,7 @@ func (h *Handler) HostAdd(c *gin.Context) {
 func (h *Handler) HostEdit(c *gin.Context) {
 	in := &bastion.HostInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

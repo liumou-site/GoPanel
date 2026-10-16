@@ -68,6 +68,7 @@ func (h *Handler) Index(c *gin.Context) {
 func (h *Handler) Unlock(c *gin.Context) {
 	var form loginlockdata.UnlockRequest
 	if err := c.ShouldBindJSON(&form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, err.Error())
 		return
 	}

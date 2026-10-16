@@ -4,6 +4,7 @@
 package configsync
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -30,6 +31,9 @@ func TestPanelSiteName(t *testing.T) {
 }
 
 func TestRenderNginxPanelReverseSite(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
+	}
 	target := RenderTarget{
 		Kind:         `openresty`,
 		ConfDir:      `/www/conf.d`,
@@ -149,6 +153,9 @@ func TestRenderNginxPanelStaticNoSnippet(t *testing.T) {
 }
 
 func TestPanelSnippetPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("断言 POSIX 路径输出形态（目标环境 Linux），Windows 下跳过")
+	}
 	target := RenderTarget{Kind: `nginx`, ConfDir: `/etc/nginx/conf.d`, SitesDir: `/etc/nginx/sites`}
 	path := PanelSnippetPath(target, &proxydata.ReverseProxy{Name: `my site`, Domain: `a.com,b.com`})
 	if path != `/etc/nginx/sites/a.com/proxy/my_site.conf` {

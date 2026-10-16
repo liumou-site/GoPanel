@@ -59,6 +59,7 @@ func (h *Handler) ForwardList(c *gin.Context) {
 func (h *Handler) ForwardAdd(c *gin.Context) {
 	opt := &firewalldata.PortForwardOption{}
 	if err := c.ShouldBindJSON(opt); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -89,6 +90,7 @@ func (h *Handler) ForwardAdd(c *gin.Context) {
 func (h *Handler) ForwardDelete(c *gin.Context) {
 	f := &firewalldata.PortForward{}
 	if err := c.ShouldBindJSON(f); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

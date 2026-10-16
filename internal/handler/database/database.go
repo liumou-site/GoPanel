@@ -131,6 +131,7 @@ func (h *Handler) Index(c *gin.Context) {
 func (h *Handler) Check(c *gin.Context) {
 	var req database.DBCheck
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -156,6 +157,7 @@ func (h *Handler) Check(c *gin.Context) {
 func (h *Handler) Add(c *gin.Context) {
 	var req database.DatabaseCreate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -183,6 +185,7 @@ func (h *Handler) Add(c *gin.Context) {
 func (h *Handler) Edit(c *gin.Context) {
 	var req database.DatabaseUpdate
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

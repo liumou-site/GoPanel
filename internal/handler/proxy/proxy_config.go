@@ -66,6 +66,7 @@ func (h *Handler) PreviewConfig(c *gin.Context) {
 func (h *Handler) Preview(c *gin.Context) {
 	var p payload
 	if err := c.ShouldBindJSON(&p); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

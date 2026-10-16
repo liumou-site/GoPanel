@@ -32,6 +32,34 @@ func Verify(key, clientIP string) (string, bool) {
 	return ``, false
 }
 
+// FailReason 说明一次失败的 Verify 具体卡在哪一步（供日志与排障使用）。
+//
+// 三个失败点处置完全不同：功能没开启要去设置里打开、密钥不存在或已禁用要去
+// 密钥列表核对、来源 IP 不在白名单要去改该密钥的来源限制。调用方对外只能给
+// 一句统一文案，所以把判定过程复述到日志里。**不回显密钥内容**。
+func FailReason(key, clientIP string) string {
+	if key == `` {
+		return `API Key 鉴权失败：请求未携带 ` + HeaderName + ` 请求头`
+	}
+	st := snapshot()
+	if !st.Enabled {
+		return `API Key 鉴权失败：API Key 功能未启用`
+	}
+	for _, k := range st.Keys {
+		if k.Key != key {
+			continue
+		}
+		if !k.Enabled {
+			return `API Key 鉴权失败：命中的密钥已被禁用`
+		}
+		if !ipAllowed(k.Whitelist, clientIP) {
+			return fmt.Sprintf(`API Key 鉴权失败：来源 IP %s 不在该密钥的 IP 白名单内`, clientIP)
+		}
+		return `API Key 鉴权失败：密钥通过校验但未解析出用户`
+	}
+	return `API Key 鉴权失败：请求携带的密钥不存在`
+}
+
 // ValidateWhitelist 校验白名单：不能为空、每条必须是合法 IP/CIDR、
 // 禁止表达「任意地址」（0.0.0.0/0、::/0 与未指定地址）。
 func ValidateWhitelist(list []string) error {

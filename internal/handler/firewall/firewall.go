@@ -137,6 +137,7 @@ func (h *Handler) RuleCheck(c *gin.Context) {
 func (h *Handler) RuleAdd(c *gin.Context) {
 	opt := &firewall.CreateRuleOption{}
 	if err := c.ShouldBindJSON(opt); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -172,6 +173,7 @@ func (h *Handler) RuleAdd(c *gin.Context) {
 func (h *Handler) RuleDelete(c *gin.Context) {
 	form := firewalldata.Rule{}
 	if err := c.ShouldBindJSON(&form); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

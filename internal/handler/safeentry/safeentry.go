@@ -51,6 +51,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 		Enabled bool `json:"enabled"` // 目标开关状态
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}
@@ -75,6 +76,7 @@ func (h *Handler) Reset(c *gin.Context) {
 		Path string `json:"path"` // 校验用的入口路径
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误`)
 		return
 	}

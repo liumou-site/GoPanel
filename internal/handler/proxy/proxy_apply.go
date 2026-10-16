@@ -60,6 +60,7 @@ func (h *Handler) Toggle(c *gin.Context) {
 	}
 	var req toggleRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Active == nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误：active 必填（true=启用 / false=停用）")
 		return
 	}

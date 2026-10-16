@@ -52,6 +52,18 @@ type ImportPrivateKeyRequest struct {
 }
 
 // GuardianEnableRequest 开启 SSH 守护请求体（POST /ssh/guardian/enable）。
+// 同时用于「应用参数重启」（POST /ssh/guardian/restart）与「校验」（POST
+// /ssh/guardian/validate，忽略 Interval）。Service 与 SourceDir 留空表示该维度
+// 按环境自动探测。
 type GuardianEnableRequest struct {
-	Interval int `json:"interval"` // 检测间隔（秒），<=0 时取默认值 180
+	Interval  int    `json:"interval"`   // 检测间隔（秒），<=0 时取默认值 180
+	Service   string `json:"service"`    // SSH 服务名（systemd 单元名，可带 .service）
+	SourceDir string `json:"source_dir"` // SSH 配置源目录（绝对路径）
+}
+
+// GuardianValidateResult 守护自定义配置校验结果（POST /ssh/guardian/validate）。
+type GuardianValidateResult struct {
+	Valid   bool     `json:"valid"`   // 是否全部通过
+	Errors  []string `json:"errors"`  // 未通过项的原因（逐条可读）
+	Service string   `json:"service"` // 校验时归一化后的服务名
 }

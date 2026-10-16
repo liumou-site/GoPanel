@@ -84,6 +84,7 @@ func (h *Handler) Show(c *gin.Context) {
 func (h *Handler) Install(c *gin.Context) {
 	var req servicemgrdata.InstallRequest
 	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Name) == `` {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误：需要服务名（name）")
 		return
 	}

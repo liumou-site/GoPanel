@@ -56,6 +56,8 @@ func migrateModels() []tabler {
 		&upstreamdata.NodeBind{},
 		&proxydata.ReverseProxy{},
 		&hostnodedata.HostNode{},
+		// 节点性能时序样本（60 秒 × 7 天保留窗口，见 model/hostnode.Metric.go）
+		&hostnodedata.NodeMetric{},
 		&registrydata.Registry{},
 		&bastiondata.Host{},
 		&bastiondata.HostGroup{},

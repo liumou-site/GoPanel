@@ -80,6 +80,7 @@ func (h *Handler) ConnSettings(c *gin.Context) {
 func (h *Handler) ConnSettingsSave(c *gin.Context) {
 	in := &dnsaccount.ConnCheckSettings{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

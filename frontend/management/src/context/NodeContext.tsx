@@ -1,0 +1,116 @@
+/**
+ * 节点上下文 — 当前受管节点 + 节点清单
+ *
+ * 「资源切换」的状态源：HeaderBar / 资源页提示条都从这里读当前节点，
+ * 切换时同步写入 api 层（见 @/api/client/node），请求拦截器据此改写 URL。
+ *
+ * 容错：节点清单拉取失败（后端不可用）不阻断面板，只是下拉为空、当前节点回退本机；
+ * 且只在「已完成安装 + 已持有令牌」后拉取——登录页/安装向导阶段发请求会 401，
+ * 而拦截器对非登录路由的 401 会跳登录页，会把安装向导直接踢走。
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { getActiveNode, setActiveNode, type ActiveNode } from "@/api/client";
+import { getHostNodeList } from "@/api/hostnode";
+import { useAuth } from "@/context/AuthContext";
+import type { HostNodeItem } from "@/types/host/response";
+
+/** 本机节点的选择值（下拉里用它表示「本机」） */
+export const LOCAL_NODE_KEY = "";
+
+interface NodeContextType {
+  /** 可选受管节点清单 */
+  nodes: HostNodeItem[];
+  /** 当前节点；null 表示本机 */
+  current: ActiveNode | null;
+  /** 是否处于本机（未切换）状态 */
+  isLocal: boolean;
+  /** 节点清单是否加载中 */
+  loading: boolean;
+  /** 重新拉取节点清单 */
+  reload: () => Promise<void>;
+  /** 切换节点：传空串回到本机 */
+  switchNode: (uuid: string) => void;
+}
+
+const NodeContext = createContext<NodeContextType | undefined>(undefined);
+
+export function NodeProvider({ children }: { children: ReactNode }) {
+  const { token, installed, entryReady } = useAuth();
+  const [nodes, setNodes] = useState<HostNodeItem[]>([]);
+  const [current, setCurrent] = useState<ActiveNode | null>(() =>
+    getActiveNode(),
+  );
+  const [loading, setLoading] = useState(false);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await getHostNodeList({ page: 1, size: 200 });
+      const list = res.list || [];
+      setNodes(list);
+      // 当前选中的节点已被删除/改名：回退本机，避免所有资源请求打到不存在的节点
+      const active = getActiveNode();
+      if (active && !list.some((item) => item.uuid === active.uuid)) {
+        setActiveNode(null);
+        setCurrent(null);
+      }
+    } catch {
+      // 未登录或后端不可用时静默降级：下拉为空，请求仍走本机
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // 只在「已完成安装 + 已持有令牌」后拉取节点清单。
+  // 登录页 / 安装向导阶段没有登录态，此时发请求会拿到 401，
+  // 而拦截器对非登录路由的 401 会跳登录页 —— 会把安装向导直接踢走。
+  useEffect(() => {
+    if (!entryReady || !installed || !token) return;
+    void reload();
+  }, [entryReady, installed, token, reload]);
+
+  const switchNode = useCallback(
+    (uuid: string) => {
+      if (!uuid) {
+        setActiveNode(null);
+        setCurrent(null);
+        return;
+      }
+      const target = nodes.find((item) => item.uuid === uuid);
+      const next: ActiveNode = { uuid, name: target?.name || uuid };
+      setActiveNode(next);
+      setCurrent(next);
+    },
+    [nodes],
+  );
+
+  const value = useMemo<NodeContextType>(
+    () => ({
+      nodes,
+      current,
+      isLocal: !current,
+      loading,
+      reload,
+      switchNode,
+    }),
+    [nodes, current, loading, reload, switchNode],
+  );
+
+  return <NodeContext.Provider value={value}>{children}</NodeContext.Provider>;
+}
+
+export function useNode(): NodeContextType {
+  const ctx = useContext(NodeContext);
+  if (!ctx) {
+    throw new Error("useNode 必须在 NodeProvider 内使用");
+  }
+  return ctx;
+}

@@ -103,6 +103,7 @@ func (h *Handler) Providers(c *gin.Context) {
 func (h *Handler) Add(c *gin.Context) {
 	in := &dnsaccount.Input{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -132,6 +133,7 @@ func (h *Handler) Add(c *gin.Context) {
 func (h *Handler) Edit(c *gin.Context) {
 	in := &dnsaccount.Input{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

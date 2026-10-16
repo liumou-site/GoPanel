@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,9 @@ import (
 // TestEndToEndDownload 端到端：模拟 Release 目录（.tar.gz + SHA256SUMS），
 // 走 download() 全流程，断言落盘的是解压后的裸 ELF 且摘要正确。
 func TestEndToEndDownload(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 无可执行权限位语义（目标环境 Linux），Windows 下跳过")
+	}
 	dir := t.TempDir()
 	// 构造合法 ELF 裸二进制
 	elf := append([]byte{0x7f, 'E', 'L', 'F'}, bytes.Repeat([]byte{0x41}, minBinarySize)...)

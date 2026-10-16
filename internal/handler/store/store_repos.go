@@ -49,6 +49,7 @@ func (h *Handler) RepoIndex(c *gin.Context) {
 func (h *Handler) RepoAdd(c *gin.Context) {
 	in := &storedata.RepoInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
@@ -77,6 +78,7 @@ func (h *Handler) RepoAdd(c *gin.Context) {
 func (h *Handler) RepoEdit(c *gin.Context) {
 	in := &storedata.RepoInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

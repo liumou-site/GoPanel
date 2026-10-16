@@ -42,6 +42,7 @@ func (h *Handler) SetChannel(c *gin.Context) {
 		Channel string `json:"channel"` // 目标通道：stable / dev
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

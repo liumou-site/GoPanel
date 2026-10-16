@@ -72,6 +72,7 @@ func (h *Handler) Ignore(c *gin.Context) {
 		Version string `json:"version"` // 忽略的版本号
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}

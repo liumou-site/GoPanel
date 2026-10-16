@@ -1,0 +1,106 @@
+/**
+ * 当前节点（资源切换上下文）
+ *
+ * 多主机节点落地后，「在资源管理页切换节点看该节点的资源」靠这一层实现：
+ *   选中非本机节点 → 资源域请求的 URL 自动加上 /node/<uuid> 前缀
+ *   → 主节点反代网关把请求转发到该节点的 /api/agent/<原路径>
+ *
+ * 为什么放在 api 层而不是组件层：资源域模块（代理/Docker/文件/…）各自
+ * 直接调用 request({url})，分散改动 13 个模块既啰嗦又容易漏；前缀改写
+ * 集中在这里，业务代码零改动，新增资源域只要加进白名单。
+ *
+ * 白名单必须与后端 server/routes_agent.go 的 registerAgentResources 保持一致：
+ * 前端加了而后端没挂 → 404；后端挂了前端没加 → 切了节点还是看本机，静默错。
+ */
+
+/** 持久化键（刷新页面后保持当前节点选择） */
+const STORAGE_KEY = "gopanel-active-node";
+
+/** 当前选中的受管节点 */
+export interface ActiveNode {
+  /** 节点 UUID */
+  uuid: string;
+  /** 节点名称（仅用于展示） */
+  name: string;
+}
+
+/**
+ * 资源域 URL 前缀白名单。
+ *
+ * 只有这些前缀的请求会被改写为「经主节点反代到目标节点」；
+ * 认证 / 用户 / 升级 / 设置 / 节点管理 / 本机接入等面板自身接口恒定直连本机，
+ * 避免「切了节点就连不上面板了」。
+ */
+const RESOURCE_PREFIXES = [
+  "/proxy",
+  "/upstream",
+  "/certificate",
+  "/dnsaccount",
+  "/manager/dns",
+  "/manager/docker",
+  "/manager/file",
+  "/manager/services",
+  "/manager/database",
+  "/firewall",
+  "/port",
+  "/cron",
+  "/route",
+  // 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）：仪表盘的性能面板据此跟着节点走。
+  // 注意 WS 指标流（/system/metrics_stream）不经反代，见 useHostMetricsStream。
+  "/system",
+];
+
+let active: ActiveNode | null = readStored();
+
+/** 读取持久化的当前节点 */
+function readStored(): ActiveNode | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveNode>;
+    if (!parsed || typeof parsed.uuid !== "string" || parsed.uuid === "") {
+      return null;
+    }
+    return { uuid: parsed.uuid, name: parsed.name || parsed.uuid };
+  } catch {
+    // 隐私模式 / 数据被改坏：回退「本机」，不阻断面板使用
+    return null;
+  }
+}
+
+/** 当前选中的节点；null 表示本机 */
+export function getActiveNode(): ActiveNode | null {
+  return active;
+}
+
+/** 切换当前节点；传 null 表示回到本机 */
+export function setActiveNode(node: ActiveNode | null) {
+  active = node && node.uuid ? node : null;
+  try {
+    if (active) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(active));
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // 存储不可用只影响下次刷新，不影响本次会话
+  }
+}
+
+/** 判断 URL 是否属于可切换节点的资源域（相对路径，形如 /proxy/sites） */
+export function isNodeScopedURL(url: string): boolean {
+  if (!url.startsWith("/")) return false;
+  return RESOURCE_PREFIXES.some(
+    (prefix) => url === prefix || url.startsWith(prefix + "/"),
+  );
+}
+
+/**
+ * 为资源域 URL 计算节点前缀。
+ * 返回空串表示「不需要改写」（本机节点，或该 URL 不属于资源域）。
+ */
+export function nodePrefixFor(url: string): string {
+  if (!active || !active.uuid) return "";
+  if (!isNodeScopedURL(url)) return "";
+  return `/node/${active.uuid}`;
+}

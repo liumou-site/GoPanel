@@ -27,6 +27,7 @@ import (
 func (h *Handler) NetworkCreate(c *gin.Context) {
 	var req dockersvc.NetworkCreateInput
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
@@ -81,6 +82,7 @@ func (h *Handler) NetworkConnect(c *gin.Context) {
 	}
 	var req dockersvc.NetworkConnectInput
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}
@@ -145,6 +147,7 @@ func (h *Handler) NetworkUpdate(c *gin.Context) {
 	}
 	var req dockersvc.NetworkUpdateInput
 	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "参数错误: "+err.Error())
 		return
 	}

@@ -56,6 +56,7 @@ type InfraCleanRequest struct {
 func (h *Handler) InfraCleanSubmit(c *gin.Context) {
 	var p InfraCleanRequest
 	if err := c.ShouldBindJSON(&p); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, "请求参数不合法")
 		return
 	}

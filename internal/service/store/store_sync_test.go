@@ -4,6 +4,7 @@ package service
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -146,6 +147,9 @@ func TestPlanStoreSyncsNotContained(t *testing.T) {
 
 // TestPlanStoreSyncsUserOverride 用户改写的宿主机路径优先于 spec 声明
 func TestPlanStoreSyncsUserOverride(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("依赖 POSIX 路径语义（目标环境 Linux），Windows 下跳过")
+	}
 	workDir := t.TempDir()
 	mounts := []StoreMount{
 		{Host: `./conf`, Container: `/app/conf`, SyncFrom: `/app/conf`},

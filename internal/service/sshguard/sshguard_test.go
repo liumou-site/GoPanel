@@ -4,6 +4,7 @@ package sshguard
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -96,6 +97,9 @@ func TestGetStatusNoConfig(t *testing.T) {
 
 // TestGetStatusWithConfig 已初始化时的状态装配：目录 / 端口 / 安装形态取自 config.toml。
 func TestGetStatusWithConfig(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("依赖 POSIX 路径语义（目标环境 Linux），Windows 下跳过")
+	}
 	newTestEnv(t)
 	const conf = `[service]
 listen_port = 2222

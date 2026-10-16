@@ -110,6 +110,7 @@ func (h *Handler) PolicyList(c *gin.Context) {
 func (h *Handler) Add(c *gin.Context) {
 	req := &routedata.CreateRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
@@ -140,6 +141,7 @@ func (h *Handler) Add(c *gin.Context) {
 func (h *Handler) Remove(c *gin.Context) {
 	req := &routedata.DeleteRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
@@ -170,6 +172,7 @@ func (h *Handler) Remove(c *gin.Context) {
 func (h *Handler) AddPolicy(c *gin.Context) {
 	req := &routedata.PolicyCreateRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
@@ -200,6 +203,7 @@ func (h *Handler) AddPolicy(c *gin.Context) {
 func (h *Handler) RemovePolicy(c *gin.Context) {
 	req := &routedata.PolicyDeleteRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
+		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}

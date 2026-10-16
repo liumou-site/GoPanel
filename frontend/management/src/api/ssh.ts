@@ -6,7 +6,7 @@
  * - 密钥：GET/POST /ssh/keys、POST /ssh/keys/generate、
  *   POST /ssh/keys/:id/toggle、DELETE /ssh/keys/:id
  * - 私钥：GET/POST /ssh/private-keys、GET/DELETE /ssh/private-keys/:name
- * - 守护：GET /ssh/guardian、POST /ssh/guardian/enable|disable|restart、GET /ssh/guardian/logs
+ * - 守护：GET /ssh/guardian、POST /ssh/guardian/validate|enable|disable|restart、GET /ssh/guardian/logs
  * - root 登录：GET/POST /ssh/root-login（body {value}）
  * - 登录白名单：GET/POST /ssh/whitelist
  * - 登录日志：GET /ssh/login-log
@@ -15,12 +15,14 @@
 import { request } from "@/api/client";
 import type {
   SSHCreatePrivateKeyParams,
+  SSHGuardianParams,
   SSHImportPrivateKeyParams,
   SSHWhitelistEntry,
 } from "@/types/ssh/request";
 import type {
   SSHGeneratedKey,
   SSHGuardianStatus,
+  SSHGuardianValidateResult,
   SSHKey,
   SSHKeyListResult,
   SSHLoginLogResult,
@@ -206,11 +208,20 @@ export function getSSHGuardian() {
   });
 }
 
-export function enableSSHGuardian(interval?: number) {
+export function enableSSHGuardian(params?: SSHGuardianParams) {
   return request<SSHGuardianStatus>({
     url: "/ssh/guardian/enable",
     method: "POST",
-    data: { interval },
+    data: params ?? {},
+  });
+}
+
+/** 校验自定义 SSH 服务名与配置源目录（不落盘、不改运行状态） */
+export function validateSSHGuardian(params: SSHGuardianParams) {
+  return request<SSHGuardianValidateResult>({
+    url: "/ssh/guardian/validate",
+    method: "POST",
+    data: params,
   });
 }
 
@@ -221,10 +232,11 @@ export function disableSSHGuardian() {
   });
 }
 
-export function restartSSHGuardian() {
+export function restartSSHGuardian(params?: SSHGuardianParams) {
   return request<SSHGuardianStatus>({
     url: "/ssh/guardian/restart",
     method: "POST",
+    data: params ?? {},
   });
 }
 

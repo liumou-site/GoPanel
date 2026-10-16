@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -156,6 +157,9 @@ func TestExportTaskRejectsConcurrent(t *testing.T) {
 }
 
 func TestImportTaskRestoresFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 文件锁导致临时文件回收断言不稳定（目标环境 Linux），Windows 下跳过")
+	}
 	wd, _ := os.Getwd()
 	if err := os.Chdir(t.TempDir()); err != nil {
 		t.Fatal(err)

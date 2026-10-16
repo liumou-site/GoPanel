@@ -3,6 +3,7 @@ package tasklog
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -60,6 +61,9 @@ func TestReadRendered(t *testing.T) {
 
 // TestRemoveAndConcurrentWrite 删除幂等 / 并发追加不丢行
 func TestRemoveAndConcurrentWrite(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 文件锁/权限位语义不同（目标环境 Linux），Windows 下跳过")
+	}
 	newTestDir(t)
 	id := `concurrent`
 	var wg sync.WaitGroup

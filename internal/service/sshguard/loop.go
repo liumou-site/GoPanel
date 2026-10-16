@@ -3,13 +3,15 @@
 // 监控周期直接复用上游 ssh-guardian 的 Info.RunOnce 功能模块（备份→检查→
 // 恢复一次完整周期），不再在面板内用底层原语手工编排恢复流程；循环本身
 // 仍由面板持有生命周期：开启即启动、关闭即停止，不依赖独立 systemd 服务。
+//
+// 自定义 SSH 服务名不在库能力范围内（库无该配置项，重启时固定用内部探测的
+// ssh/sshd），由面板在周期开始前接管检查与抢救（见 rescue.go）。
 package sshguard
 
 import (
 	"errors"
 	"fmt"
 	"net"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +35,13 @@ var (
 	loopLogLines []string // 守护事件环形缓冲（Logs 接口数据源）
 )
 
+// loopCtx 监控循环上下文：库 Info（备份 / 检查 / 恢复）与面板侧自定义配置
+// （服务名由面板接管，库不提供该配置项）。
+type loopCtx struct {
+	info   *sshguardlib.Info
+	custom *CustomConfig
+}
+
 // loopRunning 监控循环是否运行中。
 func loopRunning() bool {
 	loopMu.Lock()
@@ -49,7 +58,7 @@ func startLoop() error {
 	}
 	stop := make(chan struct{})
 	done := make(chan struct{})
-	info, err := buildLoopInfo()
+	ctx, err := buildLoopCtx()
 	if err != nil {
 		loopMu.Unlock()
 		return err
@@ -58,7 +67,7 @@ func startLoop() error {
 	loopMu.Unlock()
 
 	statLoad() // 载入历史统计（面板重启后延续）
-	go runLoop(info, stop, done)
+	go runLoop(ctx, stop, done)
 	return nil
 }
 
@@ -80,8 +89,8 @@ func stopLoop() {
 	}
 }
 
-// buildLoopInfo 从守护配置构建监控循环的库 Info（Dst 装配同库 Start）。
-func buildLoopInfo() (*sshguardlib.Info, error) {
+// buildLoopCtx 从守护配置构建监控循环上下文（Dst 装配同库 Start）。
+func buildLoopCtx() (*loopCtx, error) {
 	cfg, err := sshguardlib.LoadConfig(guardianConfigFile)
 	if err != nil {
 		return nil, fmt.Errorf(`读取守护配置失败: %w`, err)
@@ -92,7 +101,7 @@ func buildLoopInfo() (*sshguardlib.Info, error) {
 	isDefault := sshguardlib.IsDefault(true, false)
 	dst := cfg.Paths.BackupDir
 	if !isDefault {
-		dst = filepath.Join(cfg.Paths.BackupDir, `openssh`)
+		dst = joinPath(cfg.Paths.BackupDir, `openssh`)
 	}
 	// 经 NewInfo 构造（Cmd 由库内部创建），再覆盖本面板特有的字段；
 	// 不自行实例化 gcs，避免把具体 gcs 模块的类型泄漏到调用方。
@@ -105,17 +114,18 @@ func buildLoopInfo() (*sshguardlib.Info, error) {
 	info.Interval = cfg.Service.Interval
 	info.China = true
 	info.Default = isDefault
-	return info, nil
+	return &loopCtx{info: info, custom: getCustom()}, nil
 }
 
 // runLoop 监控循环主体：启动即执行一次完整监控周期（含初始备份与首次检查，
 // 同库 Start 语义），随后按间隔调度 RunOnce，由面板持有生命周期。
-func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{}) {
+func runLoop(ctx *loopCtx, stop <-chan struct{}, done chan<- struct{}) {
 	defer close(done)
 	failStreak := 0
-	tick(info, &failStreak)
-	appendLoopLog(fmt.Sprintf(`监控循环已启动（间隔 %d 秒，源配置 %s）`, info.Interval, info.Source))
-	ticker := time.NewTicker(time.Duration(info.Interval) * time.Second)
+	tick(ctx, &failStreak)
+	appendLoopLog(fmt.Sprintf(`监控循环已启动（间隔 %d 秒，源配置 %s，SSH 服务 %s）`,
+		ctx.info.Interval, ctx.info.Source, effectiveService(ctx.custom)))
+	ticker := time.NewTicker(time.Duration(ctx.info.Interval) * time.Second)
 	defer ticker.Stop()
 	for {
 		select {
@@ -123,19 +133,21 @@ func runLoop(info *sshguardlib.Info, stop <-chan struct{}, done chan<- struct{})
 			appendLoopLog(`监控循环已停止`)
 			return
 		case <-ticker.C:
-			tick(info, &failStreak)
+			tick(ctx, &failStreak)
 		}
 	}
 }
 
-// tick 单次完整监控周期：调用库 RunOnce（备份→检查→恢复）。
+// tick 单次完整监控周期：先按自定义服务名接管（未运行时抢救重启），再调用库
+// RunOnce（备份→检查→恢复）。
 // 周期失败仅记日志（含面板环形缓冲），不中断监控循环；同时累计监控周期数，
 // 周期开始前检出 SSH 异常、结束时已恢复正常则累计一次成功恢复。
 // failStreak 由调用方维护连续失败计数：首次失败输出完整错误，持续失败时
 // 在消息中带上计数（同一错误逐周期刷屏时仍能看出已持续多久）。
-func tick(info *sshguardlib.Info, failStreak *int) {
-	abnormal := !sshListening(info) // 只读预检（建连即断，无副作用）
-	if err := info.RunOnce(); err != nil {
+func tick(ctx *loopCtx, failStreak *int) {
+	rescueCustomService(ctx.custom) // 自定义服务名接管（未配置时无动作）
+	abnormal := !sshListening(ctx.info)
+	if err := ctx.info.RunOnce(); err != nil {
 		*failStreak++
 		statRecordCheck()
 		msg := err.Error()

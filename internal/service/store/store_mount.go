@@ -185,7 +185,7 @@ func ensureStoreMountPath(path string) error {
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	return os.MkdirAll(path, storeMountDirPerm)
+	return os.MkdirAll(path, storeMountDirPerm) // #nosec G301 -- 存储挂载目录 0755：需对浏览/下载服务可读
 }
 
 // chownStoreMountTree 递归调整挂载路径属主（目录含其内容，文件仅自身；符号链接不跟随）。
