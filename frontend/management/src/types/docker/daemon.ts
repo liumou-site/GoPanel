@@ -97,6 +97,8 @@ export interface DockerMirrorSourcesResult {
   items: DockerMirrorSource[];
   /** 获取时间（Unix 秒） */
   fetched_at: number;
+  /** 数据来源官网地址（前端展示跳转入口，如 https://status.anye.xyz） */
+  source_url?: string;
 }
 
 /** 加速源与当前两种加速配置（面板加速 / 系统加速） */

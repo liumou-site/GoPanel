@@ -30,6 +30,8 @@ import (
 const (
 	// mirrorSourcesURL 加速源数据 API（带浏览器头拉取，防简单反爬）
 	mirrorSourcesURL = `https://status.anye.xyz/status/hub`
+	// mirrorSourcesSiteURL 数据来源官网（前端展示跳转入口，查看完整可用性列表）
+	mirrorSourcesSiteURL = `https://status.anye.xyz`
 	// mirrorSourcesKVKey 加速源缓存（含获取时间）的 KV 键
 	mirrorSourcesKVKey = `system.docker_mirror_sources`
 	// mirrorSourcesTTL 缓存有效期：10 分钟内复用，避免每次打开页面都请求上游
@@ -66,6 +68,8 @@ type mirrorSourcesPayload struct {
 type MirrorSourcesResult struct {
 	Items     []MirrorSource `json:"items"`
 	FetchedAt int64          `json:"fetched_at"`
+	// SourceURL 数据来源官网地址（前端展示跳转入口，如 https://status.anye.xyz）
+	SourceURL string `json:"source_url"`
 }
 
 // mirrorSourcesCache 落 KV 的缓存结构。
@@ -81,14 +85,14 @@ type mirrorSourcesCache struct {
 func (s *Service) FetchMirrorSources(force bool) (*MirrorSourcesResult, error) {
 	if !force {
 		if cached, ok := s.readMirrorSourcesCache(); ok && time.Now().Unix()-cached.FetchedAt < int64(mirrorSourcesTTL.Seconds()) {
-			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt}, nil
+			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt, SourceURL: mirrorSourcesSiteURL}, nil
 		}
 	}
 	items, err := fetchMirrorSourcesRemote()
 	if err != nil {
 		// 上游不可达时回退缓存：旧数据好过没数据，且不阻塞页面打开
 		if cached, ok := s.readMirrorSourcesCache(); ok {
-			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt}, nil
+			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt, SourceURL: mirrorSourcesSiteURL}, nil
 		}
 		return nil, err
 	}
@@ -97,7 +101,7 @@ func (s *Service) FetchMirrorSources(force bool) (*MirrorSourcesResult, error) {
 		// 缓存写失败不阻断本次返回（下次再试）
 		logger.Warn(`镜像加速源缓存写失败`, zap.Error(err))
 	}
-	return &MirrorSourcesResult{Items: items, FetchedAt: cache.FetchedAt}, nil
+	return &MirrorSourcesResult{Items: items, FetchedAt: cache.FetchedAt, SourceURL: mirrorSourcesSiteURL}, nil
 }
 
 // fetchMirrorSourcesRemote 直接请求上游 API 并解析（不经过任何缓存）。

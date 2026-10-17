@@ -17,7 +17,7 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { ReloadOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { LinkOutlined, ReloadOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import {
   applyDockerMirrorPanel,
@@ -191,6 +191,18 @@ export default function MirrorSourcesCard({
               更新于 {new Date(view.fetched_at * 1000).toLocaleString()}
             </Typography.Text>
           )}
+          {view?.source_url ? (
+            <Button
+              size="small"
+              type="link"
+              icon={<LinkOutlined />}
+              href={view.source_url}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              访问官网
+            </Button>
+          ) : null}
           <Button size="small" icon={<ReloadOutlined />} loading={refreshing} onClick={() => void handleRefresh()}>
             刷新
           </Button>
