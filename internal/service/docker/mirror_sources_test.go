@@ -1,0 +1,75 @@
+// mirror_sources_test.go 镜像加速源解析的单元测试。
+package docker
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestParseMirrorSourcesPayload 解析加速源 API 的真实结构（value 数组 + Count）。
+func TestParseMirrorSourcesPayload(t *testing.T) {
+	body := []byte(`{
+  "value": [
+    {
+      "name": "毫秒镜像（免费版）",
+      "url": "https://docker.1ms.run",
+      "tags": [{"name": "CloudFlare", "color": "#F6821E"}],
+      "access": "public",
+      "selectable": true,
+      "official": false,
+      "status": "online",
+      "lastCheck": "2026-10-17 12:24:12"
+    },
+    {
+      "name": "Docker Hub",
+      "url": "https://registry-1.docker.io",
+      "tags": [{"name": "官方", "color": "#00BFFF"}],
+      "access": "public",
+      "selectable": false,
+      "official": true,
+      "status": "online",
+      "lastCheck": "2026-10-17 12:24:12"
+    }
+  ],
+  "Count": 2
+}`)
+	items, err := parseMirrorSourcesPayload(body)
+	if err != nil {
+		t.Fatalf("解析失败: %v", err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("应解析出 2 个加速源，实际 %d", len(items))
+	}
+	first := items[0]
+	if first.Name != `毫秒镜像（免费版）` || first.URL != `https://docker.1ms.run` {
+		t.Errorf("名称/地址解析错误：%s %s", first.Name, first.URL)
+	}
+	if !first.Selectable || first.Official || first.Status != `online` || first.Access != `public` {
+		t.Errorf("可选性/官方/状态/访问方式解析错误：%+v", first)
+	}
+	if len(first.Tags) != 1 || first.Tags[0].Name != `CloudFlare` || first.Tags[0].Color != `#F6821E` {
+		t.Errorf("标签解析错误：%+v", first.Tags)
+	}
+	if first.LastCheck != `2026-10-17 12:24:12` {
+		t.Errorf("最近检测时间映射错误（应为 last_check）: %q", first.LastCheck)
+	}
+	if items[1].Official != true || items[1].Selectable {
+		t.Errorf("官方源应标记 official 且不可选：%+v", items[1])
+	}
+}
+
+// TestParseMirrorSourcesPayloadEmpty value 为空数组时报错。
+func TestParseMirrorSourcesPayloadEmpty(t *testing.T) {
+	_, err := parseMirrorSourcesPayload([]byte(`{"value": [], "Count": 0}`))
+	if err == nil || !strings.Contains(err.Error(), `为空`) {
+		t.Fatalf("空响应应报错，实际 %v", err)
+	}
+}
+
+// TestParseMirrorSourcesPayloadMalformed 非法 JSON 时报错。
+func TestParseMirrorSourcesPayloadMalformed(t *testing.T) {
+	_, err := parseMirrorSourcesPayload([]byte(`not-json`))
+	if err == nil {
+		t.Fatal("非法 JSON 应报错")
+	}
+}

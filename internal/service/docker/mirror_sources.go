@@ -1,0 +1,194 @@
+// mirror_sources.go 镜像加速源：自动获取可用加速地址 + 仅改 registry-mirrors 的系统加速。
+//
+// 数据来源 status.anye.xyz/status/hub 提供社区维护的可用 Docker Hub 镜像加速
+// 地址列表（含名称 / 标签 / 可用性 / 最近检测时间），面板据此给用户两个落点：
+//
+//   - 面板加速：写入 settings/docker 的镜像站（KV system.docker_image_mirror），
+//     面板发起的拉取自动拼接，改完立即生效，不动 Docker 守护进程；
+//   - 系统加速：写入 daemon.json 的 registry-mirrors 并重启 Docker 生效。
+//
+// 系统加速不能走 UpdateDaemonConfig：它的合并写入会对 iptables / live-restore
+// 等布尔字段无条件落零值，只改 registry-mirrors 必须用这里专用的小写路径。
+package docker
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+
+	"go.uber.org/zap"
+)
+
+const (
+	// mirrorSourcesURL 加速源数据 API（带浏览器头拉取，防简单反爬）
+	mirrorSourcesURL = `https://status.anye.xyz/status/hub`
+	// mirrorSourcesKVKey 加速源缓存（含获取时间）的 KV 键
+	mirrorSourcesKVKey = `system.docker_mirror_sources`
+	// mirrorSourcesTTL 缓存有效期：10 分钟内复用，避免每次打开页面都请求上游
+	mirrorSourcesTTL = 10 * time.Minute
+	// mirrorSourcesFetchTimeout 单次拉取超时
+	mirrorSourcesFetchTimeout = 15 * time.Second
+)
+
+// MirrorSourceTag 加速源的标签（如「CloudFlare」「需登陆」）。
+type MirrorSourceTag struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// MirrorSource 单个可用镜像加速源（来自 status.anye.xyz）。
+type MirrorSource struct {
+	Name       string            `json:"name"`       // 名称（如「毫秒镜像（免费版）」）
+	URL        string            `json:"url"`        // 完整地址（如 https://docker.1ms.run）
+	Tags       []MirrorSourceTag `json:"tags"`       // 标签列表
+	Access     string            `json:"access"`     // public / private / login
+	Selectable bool              `json:"selectable"` // 是否允许被选用（官方源不可选）
+	Official   bool              `json:"official"`   // 是否为 Docker Hub 官方源
+	Status     string            `json:"status"`     // online / offline（上游最近一次检测）
+	LastCheck  string            `json:"lastCheck"`  // 上游最近检测时间（文本，API 驼峰字段）
+}
+
+// mirrorSourcesPayload 加速源 API 的响应结构。
+type mirrorSourcesPayload struct {
+	Value []MirrorSource `json:"value"`
+	Count int            `json:"Count"`
+}
+
+// MirrorSourcesResult 加速源查询结果（含获取时间，0 表示从未获取成功）。
+type MirrorSourcesResult struct {
+	Items     []MirrorSource `json:"items"`
+	FetchedAt int64          `json:"fetched_at"`
+}
+
+// mirrorSourcesCache 落 KV 的缓存结构。
+type mirrorSourcesCache struct {
+	FetchedAt int64          `json:"fetched_at"`
+	Items     []MirrorSource `json:"items"`
+}
+
+// FetchMirrorSources 获取镜像加速源列表。
+//
+// force=false 时优先返回未过期的 KV 缓存（命中即免请求上游）；force=true
+// 强制拉取并刷新缓存。拉取失败且无可用缓存时返回错误（前端提示稍后重试）。
+func (s *Service) FetchMirrorSources(force bool) (*MirrorSourcesResult, error) {
+	if !force {
+		if cached, ok := s.readMirrorSourcesCache(); ok && time.Now().Unix()-cached.FetchedAt < int64(mirrorSourcesTTL.Seconds()) {
+			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt}, nil
+		}
+	}
+	items, err := fetchMirrorSourcesRemote()
+	if err != nil {
+		// 上游不可达时回退缓存：旧数据好过没数据，且不阻塞页面打开
+		if cached, ok := s.readMirrorSourcesCache(); ok {
+			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt}, nil
+		}
+		return nil, err
+	}
+	cache := &mirrorSourcesCache{FetchedAt: time.Now().Unix(), Items: items}
+	if err := s.writeMirrorSourcesCache(cache); err != nil {
+		// 缓存写失败不阻断本次返回（下次再试）
+		logger.Warn(`镜像加速源缓存写失败`, zap.Error(err))
+	}
+	return &MirrorSourcesResult{Items: items, FetchedAt: cache.FetchedAt}, nil
+}
+
+// fetchMirrorSourcesRemote 直接请求上游 API 并解析（不经过任何缓存）。
+func fetchMirrorSourcesRemote() ([]MirrorSource, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), mirrorSourcesFetchTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mirrorSourcesURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf(`构造加速源请求失败: %w`, err)
+	}
+	// 浏览器同源请求头：上游按页面访问场景提供服务，缺失时可能返回空数据
+	req.Header.Set(`accept`, `application/json`)
+	req.Header.Set(`referer`, `https://status.anye.xyz/`)
+	req.Header.Set(`user-agent`, `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36`)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf(`拉取镜像加速源失败: %w`, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf(`拉取镜像加速源失败: HTTP %d`, resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, fmt.Errorf(`读取加速源响应失败: %w`, err)
+	}
+	return parseMirrorSourcesPayload(body)
+}
+
+// parseMirrorSourcesPayload 解析加速源 API 的 JSON 响应（value 数组 + Count）。
+func parseMirrorSourcesPayload(body []byte) ([]MirrorSource, error) {
+	var payload mirrorSourcesPayload
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf(`解析加速源响应失败: %w`, err)
+	}
+	if len(payload.Value) == 0 {
+		return nil, fmt.Errorf(`加速源响应为空`)
+	}
+	return payload.Value, nil
+}
+
+// readMirrorSourcesCache 读 KV 缓存；无记录 / 解析失败返回 ok=false。
+func (s *Service) readMirrorSourcesCache() (*mirrorSourcesCache, bool) {
+	raw, ok, err := kvrepo.New().GetValue(`system`, mirrorSourcesKVKey)
+	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+		return nil, false
+	}
+	cached := &mirrorSourcesCache{}
+	if jerr := json.Unmarshal([]byte(raw), cached); jerr != nil || len(cached.Items) == 0 {
+		return nil, false
+	}
+	return cached, true
+}
+
+// writeMirrorSourcesCache 写 KV 缓存。
+func (s *Service) writeMirrorSourcesCache(cache *mirrorSourcesCache) error {
+	data, err := json.Marshal(cache)
+	if err != nil {
+		return err
+	}
+	return kvrepo.New().SetValue(`system`, mirrorSourcesKVKey, string(data), `json`)
+}
+
+// UpdateRegistryMirrors 仅更新 daemon.json 的 registry-mirrors（系统加速），
+// 不触碰 iptables / live-restore 等其他字段。list 为空表示清除镜像加速。
+func (s *Service) UpdateRegistryMirrors(list []string) error {
+	normalized, err := validateRegistryMirrors(list)
+	if err != nil {
+		return err
+	}
+	path := daemonJSONPath()
+	// #nosec G304 -- 路径为固定的 daemon.json 常量路径
+	raw, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf(`读取 daemon.json 失败: %w`, err)
+	}
+	merged := map[string]any{}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &merged)
+	}
+	if len(normalized) > 0 {
+		merged[`registry-mirrors`] = normalized
+	} else {
+		delete(merged, `registry-mirrors`)
+	}
+	out, err := json.MarshalIndent(merged, ``, `  `)
+	if err != nil {
+		return fmt.Errorf(`序列化 daemon.json 失败: %w`, err)
+	}
+	if err := os.WriteFile(path, out, 0o600); err != nil {
+		return fmt.Errorf(`写入 daemon.json 失败: %w`, err)
+	}
+	return nil
+}

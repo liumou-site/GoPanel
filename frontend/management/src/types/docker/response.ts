@@ -223,4 +223,8 @@ export type {
   DockerDaemonRestartResult,
   DockerDaemonRestartStep,
   DockerDaemonLogs,
+  DockerMirrorSource,
+  DockerMirrorSourceTag,
+  DockerMirrorSourcesResult,
+  DockerMirrorSourcesView,
 } from "./daemon";

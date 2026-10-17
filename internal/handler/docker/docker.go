@@ -34,6 +34,10 @@
 //	GET  /manager/docker/container_size       容器磁盘占用（按需）
 //	GET  /manager/docker/daemon_logs          Docker 服务最近 200 条日志
 //	POST /manager/docker/daemon_restart       安全重启守护进程（备份 + 失败还原 + 日志）
+//	GET  /manager/docker/mirror_sources       镜像加速源列表 + 面板/系统当前配置
+//	POST /manager/docker/mirror_sources_refresh 强制刷新加速源
+//	POST /manager/docker/mirror_panel         应用为面板加速（立即生效）
+//	POST /manager/docker/mirror_system        应用为系统加速（daemon.json + 安全重启）
 package docker
 
 import (
@@ -115,6 +119,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`daemon_status`, h.DaemonStatusGet)
 	g.POST(`daemon_restart`, h.DaemonRestart)
 	g.GET(`daemon_logs`, h.DaemonLogs)
+	g.GET(`mirror_sources`, h.MirrorSources)
+	g.POST(`mirror_sources_refresh`, h.MirrorSourcesRefresh)
+	g.POST(`mirror_panel`, h.MirrorPanelApply)
+	g.POST(`mirror_system`, h.MirrorSystemApply)
 }
 
 // RegisterPublic 注册免登录路由（容器 WebSocket 终端与日志流，一次性票据鉴权）。

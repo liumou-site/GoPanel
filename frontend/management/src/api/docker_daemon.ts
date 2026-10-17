@@ -12,6 +12,8 @@ import type {
   DockerDaemonLogs,
   DockerDaemonRestartResult,
   DockerDaemonStatus,
+  DockerMirrorSourcesResult,
+  DockerMirrorSourcesView,
 } from "@/types/docker/response";
 
 /** 读取 Docker 守护进程配置 */
@@ -61,5 +63,43 @@ export function getDockerDaemonLogs() {
   return request<DockerDaemonLogs>({
     url: "/manager/docker/daemon_logs",
     method: "GET",
+  });
+}
+
+/** 查询镜像加速源与当前两种加速配置（面板加速 / 系统加速） */
+export function getDockerMirrorSources() {
+  return request<DockerMirrorSourcesView>({
+    url: "/manager/docker/mirror_sources",
+    method: "GET",
+  });
+}
+
+/** 强制刷新镜像加速源（忽略 KV 缓存，重新请求上游） */
+export function refreshDockerMirrorSources() {
+  return request<DockerMirrorSourcesResult>({
+    url: "/manager/docker/mirror_sources_refresh",
+    method: "POST",
+  });
+}
+
+/** 应用为面板加速：写入面板镜像站，面板发起的拉取自动拼接，立即生效 */
+export function applyDockerMirrorPanel(mirror: string) {
+  return request<{ mirror: string }>({
+    url: "/manager/docker/mirror_panel",
+    method: "POST",
+    data: { mirror },
+  });
+}
+
+/**
+ * 应用为系统加速：仅更新 daemon.json 的 registry-mirrors 并安全重启 Docker。
+ * confirm 必须为「确认重启」（后端逐字校验）；返回安全重启的完整结果。
+ */
+export function applyDockerMirrorSystem(mirrors: string[], confirm: string) {
+  return request<DockerDaemonRestartResult>({
+    url: "/manager/docker/mirror_system",
+    method: "POST",
+    data: { mirrors, confirm },
+    timeout: 240000,
   });
 }

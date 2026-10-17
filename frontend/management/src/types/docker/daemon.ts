@@ -62,3 +62,47 @@ export interface DockerDaemonRestartResult {
   /** Docker 服务最近日志 */
   logs: DockerDaemonLogs;
 }
+
+/** 镜像加速源的标签（如「CloudFlare」「需登陆」） */
+export interface DockerMirrorSourceTag {
+  /** 标签文本 */
+  name: string;
+  /** 标签颜色（十六进制，可选） */
+  color?: string;
+}
+
+/** 单个可用镜像加速源（来自 status.anye.xyz/status/hub） */
+export interface DockerMirrorSource {
+  /** 名称（如「毫秒镜像（免费版）」） */
+  name: string;
+  /** 完整地址（如 https://docker.1ms.run） */
+  url: string;
+  /** 标签列表 */
+  tags: DockerMirrorSourceTag[];
+  /** public / private / login */
+  access: string;
+  /** 是否允许被选用（官方源不可选） */
+  selectable: boolean;
+  /** 是否为 Docker Hub 官方源 */
+  official: boolean;
+  /** online / offline（上游最近一次检测） */
+  status: string;
+  /** 上游最近检测时间（文本） */
+  last_check: string;
+}
+
+/** 加速源查询结果（列表 + 获取时间；fetched_at 为 0 表示从未获取成功） */
+export interface DockerMirrorSourcesResult {
+  /** 加速源列表 */
+  items: DockerMirrorSource[];
+  /** 获取时间（Unix 秒） */
+  fetched_at: number;
+}
+
+/** 加速源与当前两种加速配置（面板加速 / 系统加速） */
+export interface DockerMirrorSourcesView extends DockerMirrorSourcesResult {
+  /** 面板加速当前镜像站（主机[:端口]，空表示未启用） */
+  panel_mirror: string;
+  /** 系统加速当前 daemon.json registry-mirrors */
+  system_mirrors: string[];
+}
