@@ -11,15 +11,7 @@
  *
  * 状态与请求逻辑在 @/hooks/useInstallDrawer；本文件只做步骤编排与渲染。
  */
-import {
-  Button,
-  Drawer,
-  Radio,
-  Space,
-  Steps,
-  Tag,
-  Typography,
-} from "antd";
+import { Button, Drawer, Radio, Space, Steps, Tag, Typography } from "antd";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
@@ -210,7 +202,8 @@ export default function InstallDrawer({
                   style={{ marginTop: 8, marginBottom: 0, fontSize: 12 }}
                 >
                   该应用同时提供两种部署形态：Docker 容器（compose 编排）与
-                  二进制（下载 .tar.gz + systemd 管理）。切换类型后第二步的部署计划会随之更新。
+                  二进制（下载 .tar.gz + systemd
+                  管理）。切换类型后第二步的部署计划会随之更新。
                 </Typography.Paragraph>
               </div>
             ) : null}

@@ -59,8 +59,17 @@ func New(svc *dockersvc.Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register 注册路由（需登录）。
+// Register 注册路由（需登录）。按资源域分组注册，见各 register*Routes。
 func (h *Handler) Register(g *gin.RouterGroup) {
+	h.registerContainerRoutes(g)
+	h.registerImageRoutes(g)
+	h.registerInfraRoutes(g)
+	h.registerComposeRoutes(g)
+	h.registerDaemonRoutes(g)
+}
+
+// registerContainerRoutes 容器域：列表 / 详情 / 操作 / 日志 / 导出 / 资源与票据。
+func (h *Handler) registerContainerRoutes(g *gin.RouterGroup) {
 	g.GET(`info`, h.Info)
 	g.GET(`containers`, h.Containers)
 	g.GET(`container_detail`, h.ContainerDetail)
@@ -71,6 +80,15 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`container_logs`, h.ContainerLogs)
 	g.GET(`container_export`, h.ContainerExport)
 	g.GET(`container_export_all`, h.ContainerExportAll)
+	g.GET(`container_stats`, h.ContainerStats)
+	g.GET(`container_size`, h.ContainerSize)
+	g.POST(`terminal_ticket`, h.TerminalTicket)
+	// 容器 / 编排日志流：登录态签发票据，WS 凭票据连接（配置在 WS 内下发）
+	g.POST(`logs_ticket`, h.LogsTicket)
+}
+
+// registerImageRoutes 镜像与镜像仓库域：镜像管理 / 更新检测 / 拉取 / 仓库 CRUD。
+func (h *Handler) registerImageRoutes(g *gin.RouterGroup) {
 	g.GET(`images`, h.Images)
 	g.GET(`image_detail`, h.ImageDetail)
 	g.POST(`image_import`, h.ImageImport)
@@ -85,6 +103,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`image_pull`, h.ImagePull)
 	g.GET(`image_clean`, h.ImageClean)
 	g.POST(`image_clean`, h.ImageCleanSubmit)
+}
+
+// registerInfraRoutes 网络与卷域：网络 / 卷管理、清理候选与批量清理。
+func (h *Handler) registerInfraRoutes(g *gin.RouterGroup) {
 	g.GET(`networks`, h.Networks)
 	g.GET(`network_detail`, h.NetworkDetail)
 	g.POST(`network_create`, h.NetworkCreate)
@@ -96,6 +118,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`volume_detail`, h.VolumeDetail)
 	g.GET(`infra_clean`, h.InfraClean)
 	g.POST(`infra_clean`, h.InfraCleanSubmit)
+}
+
+// registerComposeRoutes 编排域：compose 列表 / 文件 / 日志 / 环境变量 / 操作。
+func (h *Handler) registerComposeRoutes(g *gin.RouterGroup) {
 	g.GET(`compose`, h.Composes)
 	g.POST(`compose_create`, h.ComposeCreate)
 	g.GET(`compose_containers`, h.ComposeContainers)
@@ -109,11 +135,10 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`compose_file_read`, h.ComposeFileRead)
 	g.POST(`compose_action`, h.ComposeAction)
 	g.POST(`compose_delete`, h.ComposeDelete)
-	g.GET(`container_stats`, h.ContainerStats)
-	g.GET(`container_size`, h.ContainerSize)
-	g.POST(`terminal_ticket`, h.TerminalTicket)
-	// 容器 / 编排日志流：登录态签发票据，WS 凭票据连接（配置在 WS 内下发）
-	g.POST(`logs_ticket`, h.LogsTicket)
+}
+
+// registerDaemonRoutes 守护进程与镜像加速域：daemon 配置 / 重启 / 日志与加速源。
+func (h *Handler) registerDaemonRoutes(g *gin.RouterGroup) {
 	g.GET(`daemon_config`, h.DaemonConfigGet)
 	g.PUT(`daemon_config`, h.DaemonConfigUpdate)
 	g.GET(`daemon_status`, h.DaemonStatusGet)

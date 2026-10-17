@@ -64,7 +64,11 @@ export function installWafCrs() {
 }
 
 /** 自定义规则分页列表 */
-export function getWafRules(params: { page?: number; size?: number; enabled?: string }) {
+export function getWafRules(params: {
+  page?: number;
+  size?: number;
+  enabled?: string;
+}) {
   return request<ListResult<WafCustomRuleItem>>({
     url: "/waf/rules",
     method: "GET",

@@ -182,8 +182,13 @@ func (s *Service) Apply() (string, error) {
 
 // WriteGlobalConf 渲染并写入全局规则文件（幂等，每次全量重写）。
 func (s *Service) WriteGlobalConf(row *wafdata.WafSetting) error {
-	content := s.RenderGlobalConf(orOff(row.Enabled), orMode(row.Mode), orOff(row.CrsEnabled),
-		orOff(row.AuditEnabled), orOff(row.RequestBodyAccess))
+	content := s.RenderGlobalConf(wafdata.RenderGlobalConfParams{
+		Enabled:      orOff(row.Enabled),
+		Mode:         orMode(row.Mode),
+		CrsEnabled:   orOff(row.CrsEnabled),
+		AuditEnabled: orOff(row.AuditEnabled),
+		RequestBody:  orOff(row.RequestBodyAccess),
+	})
 	return writeFile(globalConfPath(), content)
 }
 

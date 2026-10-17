@@ -4,10 +4,7 @@
 import { Alert, Button, Input, Modal, Space, Spin, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { message } from "antd";
-import {
-  getStoreInstalledEnv,
-  saveStoreInstalledEnv,
-} from "@/api/store";
+import { getStoreInstalledEnv, saveStoreInstalledEnv } from "@/api/store";
 import type { StoreInstalledEnv } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 
@@ -19,11 +16,7 @@ interface Props {
   onSaved?: () => void;
 }
 
-export default function EnvEditModal({
-  installedId,
-  onClose,
-  onSaved,
-}: Props) {
+export default function EnvEditModal({ installedId, onClose, onSaved }: Props) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [env, setEnv] = useState<StoreInstalledEnv | null>(null);

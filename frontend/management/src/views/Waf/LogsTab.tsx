@@ -31,19 +31,28 @@ export default function LogsTab() {
   }, [load]);
 
   const actionTag = (a: string) =>
-    a === "blocked" ? <Tag color="red">已拦截</Tag> : <Tag color="orange">已记录</Tag>;
+    a === "blocked" ? (
+      <Tag color="red">已拦截</Tag>
+    ) : (
+      <Tag color="orange">已记录</Tag>
+    );
 
   return (
     <div>
       <div style={{ color: "#888", fontSize: 12, marginBottom: 12 }}>
-        审计日志来自 data/waf/audit 目录（coraza 并发审计格式）；仅「审计日志」开启且引擎加载后产生。
+        审计日志来自 data/waf/audit 目录（coraza
+        并发审计格式）；仅「审计日志」开启且引擎加载后产生。
       </div>
       <Table<WafLogItem>
         rowKey="id"
         size="small"
         loading={loading}
         dataSource={rows}
-        locale={{ emptyText: <Empty description="暂无审计日志（开启审计并应用后产生）" /> }}
+        locale={{
+          emptyText: (
+            <Empty description="暂无审计日志（开启审计并应用后产生）" />
+          ),
+        }}
         pagination={{
           current: page,
           pageSize: 10,
@@ -53,16 +62,28 @@ export default function LogsTab() {
         }}
         columns={[
           { title: "时间", dataIndex: "time", width: 120 },
-          { title: "客户端", dataIndex: "client_ip", width: 130, render: (v: string) => v || "-" },
+          {
+            title: "客户端",
+            dataIndex: "client_ip",
+            width: 130,
+            render: (v: string) => v || "-",
+          },
           { title: "方法", dataIndex: "method", width: 70 },
           {
             title: "路径",
             dataIndex: "uri",
             ellipsis: true,
-            render: (v: string) => <span style={{ fontFamily: "monospace", fontSize: 12 }}>{v}</span>,
+            render: (v: string) => (
+              <span style={{ fontFamily: "monospace", fontSize: 12 }}>{v}</span>
+            ),
           },
           { title: "状态", dataIndex: "status", width: 70 },
-          { title: "处置", dataIndex: "action", width: 90, render: (v: string) => actionTag(v) },
+          {
+            title: "处置",
+            dataIndex: "action",
+            width: 90,
+            render: (v: string) => actionTag(v),
+          },
           {
             title: "命中规则",
             dataIndex: "messages",
@@ -70,7 +91,14 @@ export default function LogsTab() {
               <span>
                 {(v ?? []).map((m) => (
                   <Tooltip key={m} title={m}>
-                    <Tag color="purple" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <Tag
+                      color="purple"
+                      style={{
+                        maxWidth: 220,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
                       {m}
                     </Tag>
                   </Tooltip>

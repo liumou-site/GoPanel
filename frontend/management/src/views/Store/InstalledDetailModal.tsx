@@ -183,7 +183,7 @@ export default function InstalledDetailModal({
       )}
       {/* 二进制应用：编辑 .env 变量文件（保存后服务运行中自动重启生效） */}
       <EnvEditModal
-        installedId={envEditing ? detail?.record?.id ?? null : null}
+        installedId={envEditing ? (detail?.record?.id ?? null) : null}
         onClose={() => setEnvEditing(false)}
       />
     </Modal>

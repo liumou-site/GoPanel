@@ -189,7 +189,11 @@ export default function InstalledCard({
         </div>
       ) : null}
       <div className="store-installed-actions">
-        <Tooltip title={binary ? "启动（systemctl start）" : "启动（docker compose up -d）"}>
+        <Tooltip
+          title={
+            binary ? "启动（systemctl start）" : "启动（docker compose up -d）"
+          }
+        >
           <Button
             size="small"
             icon={<PlayCircleOutlined />}
@@ -200,7 +204,11 @@ export default function InstalledCard({
             启动
           </Button>
         </Tooltip>
-        <Tooltip title={binary ? "停止（systemctl stop）" : "停止（docker compose stop）"}>
+        <Tooltip
+          title={
+            binary ? "停止（systemctl stop）" : "停止（docker compose stop）"
+          }
+        >
           <Button
             size="small"
             icon={<PauseCircleOutlined />}
@@ -212,7 +220,11 @@ export default function InstalledCard({
           </Button>
         </Tooltip>
         <Tooltip
-          title={binary ? "重启（systemctl restart）" : "重启（docker compose restart）"}
+          title={
+            binary
+              ? "重启（systemctl restart）"
+              : "重启（docker compose restart）"
+          }
         >
           <Button
             size="small"

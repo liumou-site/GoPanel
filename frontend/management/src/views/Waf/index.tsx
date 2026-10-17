@@ -81,7 +81,11 @@ export default function ManagerWaf() {
         <Tabs
           defaultActiveKey="settings"
           items={[
-            { key: "settings", label: "全局设置", children: <SettingsTab waf={waf} /> },
+            {
+              key: "settings",
+              label: "全局设置",
+              children: <SettingsTab waf={waf} />,
+            },
             { key: "rules", label: "自定义规则", children: <RulesTab /> },
             { key: "sites", label: "站点级设置", children: <SitesTab /> },
             { key: "logs", label: "审计日志", children: <LogsTab /> },

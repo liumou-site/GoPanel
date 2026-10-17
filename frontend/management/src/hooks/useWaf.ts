@@ -41,23 +41,20 @@ export function useWaf() {
     load();
   }, [load]);
 
-  const saveSettings = useCallback(
-    async (patch: Partial<WafSettings>) => {
-      setActing(true);
-      try {
-        const next = await saveWafSettings(patch);
-        setSettings(next);
-        message.success("设置已保存（应用后生效）");
-        return true;
-      } catch (err) {
-        message.error(reportError(err, "保存设置失败"));
-        return false;
-      } finally {
-        setActing(false);
-      }
-    },
-    [],
-  );
+  const saveSettings = useCallback(async (patch: Partial<WafSettings>) => {
+    setActing(true);
+    try {
+      const next = await saveWafSettings(patch);
+      setSettings(next);
+      message.success("设置已保存（应用后生效）");
+      return true;
+    } catch (err) {
+      message.error(reportError(err, "保存设置失败"));
+      return false;
+    } finally {
+      setActing(false);
+    }
+  }, []);
 
   const apply = useCallback(async () => {
     setActing(true);
@@ -104,13 +101,19 @@ export function useWaf() {
     }
   }, [load]);
 
-  const listRules = useCallback(async (params: { page?: number; size?: number; enabled?: string }) => {
-    return getWafRules(params);
-  }, []);
+  const listRules = useCallback(
+    async (params: { page?: number; size?: number; enabled?: string }) => {
+      return getWafRules(params);
+    },
+    [],
+  );
 
-  const listLogs = useCallback(async (params: { page?: number; size?: number }) => {
-    return getWafLogs(params);
-  }, []);
+  const listLogs = useCallback(
+    async (params: { page?: number; size?: number }) => {
+      return getWafLogs(params);
+    },
+    [],
+  );
 
   const listSites = useCallback(async () => {
     return getWafSites();

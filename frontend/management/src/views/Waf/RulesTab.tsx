@@ -36,7 +36,11 @@ export default function RulesTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await waf.listRules({ page, size: 10, enabled: enabledFilter });
+      const res = await waf.listRules({
+        page,
+        size: 10,
+        enabled: enabledFilter,
+      });
       setRows(res.list);
       setTotal(res.total);
     } catch (err) {
@@ -54,7 +58,12 @@ export default function RulesTab() {
     setEditing(row ?? null);
     form.setFieldsValue(
       row
-        ? { name: row.name, rule: row.rule, enabled: row.enabled, remark: row.remark }
+        ? {
+            name: row.name,
+            rule: row.rule,
+            enabled: row.enabled,
+            remark: row.remark,
+          }
         : { name: "", rule: "", enabled: "on", remark: "" },
     );
     setOpen(true);
@@ -88,7 +97,13 @@ export default function RulesTab() {
 
   return (
     <div>
-      <div style={{ marginBottom: 12, display: "flex", justifyContent: "space-between" }}>
+      <div
+        style={{
+          marginBottom: 12,
+          display: "flex",
+          justifyContent: "space-between",
+        }}
+      >
         <Select
           style={{ width: 140 }}
           value={enabledFilter}
@@ -125,13 +140,19 @@ export default function RulesTab() {
             dataIndex: "enabled",
             width: 90,
             render: (v: string) =>
-              v === "on" ? <Tag color="green">启用</Tag> : <Tag color="default">禁用</Tag>,
+              v === "on" ? (
+                <Tag color="green">启用</Tag>
+              ) : (
+                <Tag color="default">禁用</Tag>
+              ),
           },
           {
             title: "规则内容",
             dataIndex: "preview",
             ellipsis: true,
-            render: (v: string) => <span style={{ fontFamily: "monospace", fontSize: 12 }}>{v}</span>,
+            render: (v: string) => (
+              <span style={{ fontFamily: "monospace", fontSize: 12 }}>{v}</span>
+            ),
           },
           { title: "备注", dataIndex: "remark", width: 160, ellipsis: true },
           {
@@ -142,7 +163,10 @@ export default function RulesTab() {
                 <Button size="small" onClick={() => openEditor(row)}>
                   编辑
                 </Button>
-                <Popconfirm title="确认删除该规则？" onConfirm={() => void remove(row.id)}>
+                <Popconfirm
+                  title="确认删除该规则？"
+                  onConfirm={() => void remove(row.id)}
+                >
                   <Button size="small" danger>
                     删除
                   </Button>
@@ -161,7 +185,11 @@ export default function RulesTab() {
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="name" label="规则名称" rules={[{ required: true, message: "请输入名称" }]}>
+          <Form.Item
+            name="name"
+            label="规则名称"
+            rules={[{ required: true, message: "请输入名称" }]}
+          >
             <Input maxLength={64} placeholder="如：拦截 XSS 脚本标签" />
           </Form.Item>
           <Form.Item
@@ -172,7 +200,12 @@ export default function RulesTab() {
             <Input.TextArea rows={4} placeholder={RULE_PLACEHOLDER} />
           </Form.Item>
           <Form.Item name="enabled" label="状态">
-            <Switch checkedChildren="启用" unCheckedChildren="禁用" checked={form.getFieldValue("enabled") === "on"} onChange={(v) => form.setFieldValue("enabled", v ? "on" : "off")} />
+            <Switch
+              checkedChildren="启用"
+              unCheckedChildren="禁用"
+              checked={form.getFieldValue("enabled") === "on"}
+              onChange={(v) => form.setFieldValue("enabled", v ? "on" : "off")}
+            />
           </Form.Item>
           <Form.Item name="remark" label="备注">
             <Input maxLength={255} placeholder="可选" />

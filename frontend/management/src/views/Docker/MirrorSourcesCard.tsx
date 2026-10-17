@@ -17,8 +17,11 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { LinkOutlined, ReloadOutlined, ThunderboltOutlined } from "@ant-design/icons";
-import type { ColumnsType } from "antd/es/table";
+import {
+  LinkOutlined,
+  ReloadOutlined,
+  ThunderboltOutlined,
+} from "@ant-design/icons";
 import {
   applyDockerMirrorPanel,
   getDockerMirrorSources,
@@ -30,6 +33,7 @@ import type {
 } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
 import SystemMirrorModal from "./SystemMirrorModal";
+import buildMirrorColumns, { usableMirrorSource } from "./MirrorSourcesColumns";
 
 export default function MirrorSourcesCard({
   onApplied,
@@ -64,7 +68,9 @@ export default function MirrorSourcesCard({
     setRefreshing(true);
     try {
       const res = await refreshDockerMirrorSources();
-      setView((prev) => (prev ? { ...prev, items: res.items, fetched_at: res.fetched_at } : prev));
+      setView((prev) =>
+        prev ? { ...prev, items: res.items, fetched_at: res.fetched_at } : prev,
+      );
       message.success("镜像加速源已刷新");
     } catch (e) {
       reportError(e, "刷新镜像加速源");
@@ -72,9 +78,6 @@ export default function MirrorSourcesCard({
       setRefreshing(false);
     }
   };
-
-  /** 可选源：上游允许选用且最近检测在线（login 源需要登录态，不提供一键应用） */
-  const usable = (row: DockerMirrorSource) => row.selectable && row.status === "online" && row.access !== "login";
 
   const applyPanel = async (url: string) => {
     modal.confirm({
@@ -119,58 +122,7 @@ export default function MirrorSourcesCard({
     });
   };
 
-  const columns: ColumnsType<DockerMirrorSource> = [
-    {
-      title: "名称",
-      dataIndex: "name",
-      render: (_, row) => (
-        <Space size={4}>
-          <span>{row.name}</span>
-          {row.official && <Tag color="blue">官方</Tag>}
-        </Space>
-      ),
-    },
-    { title: "地址", dataIndex: "url", render: (v: string) => <Typography.Text copyable>{v}</Typography.Text> },
-    {
-      title: "标签",
-      dataIndex: "tags",
-      render: (tags: DockerMirrorSource["tags"]) => (
-        <Space size={4} wrap>
-          {tags.map((t) => (
-            <Tag key={t.name} color={t.color || undefined}>
-              {t.name}
-            </Tag>
-          ))}
-        </Space>
-      ),
-    },
-    {
-      title: "状态",
-      dataIndex: "status",
-      render: (v: string, row) => (
-        <Space size={4}>
-          <Tag color={v === "online" ? "green" : "red"}>{v === "online" ? "在线" : "离线"}</Tag>
-          {row.access === "login" && <Tag color="orange">需登录</Tag>}
-          {row.access === "private" && <Tag>内网</Tag>}
-        </Space>
-      ),
-    },
-    {
-      title: "操作",
-      key: "action",
-      render: (_, row) => (
-        <Button
-          size="small"
-          type="link"
-          icon={<ThunderboltOutlined />}
-          disabled={!usable(row)}
-          onClick={() => void applyPanel(row.url)}
-        >
-          面板加速
-        </Button>
-      ),
-    },
-  ];
+  const columns = buildMirrorColumns((url) => void applyPanel(url));
 
   return (
     <Card
@@ -203,7 +155,12 @@ export default function MirrorSourcesCard({
               访问官网
             </Button>
           ) : null}
-          <Button size="small" icon={<ReloadOutlined />} loading={refreshing} onClick={() => void handleRefresh()}>
+          <Button
+            size="small"
+            icon={<ReloadOutlined />}
+            loading={refreshing}
+            onClick={() => void handleRefresh()}
+          >
             刷新
           </Button>
         </Space>
@@ -248,7 +205,7 @@ export default function MirrorSourcesCard({
           rowSelection={{
             selectedRowKeys: selected,
             onChange: setSelected,
-            getCheckboxProps: (row) => ({ disabled: !usable(row) }),
+            getCheckboxProps: (row) => ({ disabled: !usableMirrorSource(row) }),
           }}
         />
 
@@ -259,7 +216,9 @@ export default function MirrorSourcesCard({
             disabled={selected.length === 0}
             onClick={() =>
               setSystemTargets(
-                (view?.items ?? []).filter((r) => selected.includes(r.url)).map((r) => r.url),
+                (view?.items ?? [])
+                  .filter((r) => selected.includes(r.url))
+                  .map((r) => r.url),
               )
             }
           >

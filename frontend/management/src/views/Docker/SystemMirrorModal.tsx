@@ -71,8 +71,8 @@ export default function SystemMirrorModal({
         <>
           <p>
             将以下镜像加速地址写入{" "}
-            <Typography.Text code>daemon.json</Typography.Text>{" "}
-            的 registry-mirrors 并<strong>重启 Docker 守护进程</strong>
+            <Typography.Text code>daemon.json</Typography.Text> 的
+            registry-mirrors 并<strong>重启 Docker 守护进程</strong>
             （仅修改 registry-mirrors，不影响其他配置项）：
           </p>
           {mirrors.length > 0 ? (
@@ -85,8 +85,8 @@ export default function SystemMirrorModal({
             </ul>
           ) : (
             <p>
-              将<strong>移除</strong> daemon.json 的 registry-mirrors（恢复 Docker
-              Hub 官方地址）。
+              将<strong>移除</strong> daemon.json 的 registry-mirrors（恢复
+              Docker Hub 官方地址）。
             </p>
           )}
           <p>

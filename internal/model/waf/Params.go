@@ -37,3 +37,17 @@ type WafSiteSave struct {
 	Enabled string `json:"enabled"` // 站点 WAF 开关 on/off
 	Mode    string `json:"mode"`    // 站点模式 detect / block
 }
+
+// RenderGlobalConfParams 全局规则文件渲染参数（各开关取值 on/off，模式 detect / block）。
+type RenderGlobalConfParams struct {
+	// Enabled 全局开关（off 时仅渲染注释头，站点侧不注入 coraza on）
+	Enabled string
+	// Mode detect → SecRuleEngine DetectionOnly；block → SecRuleEngine On
+	Mode string
+	// CrsEnabled 是否 Include OWASP CRS 规则集
+	CrsEnabled string
+	// AuditEnabled 是否开启并发审计日志（SecAuditLogType Concurrent + StorageDir）
+	AuditEnabled string
+	// RequestBody 是否检查请求体（SecRequestBodyAccess）
+	RequestBody string
+}

@@ -31,7 +31,10 @@ export default function SitesTab() {
   const save = async (uuid: string, patch: Partial<WafSiteItem>) => {
     setSaving(uuid);
     try {
-      await saveWafSite(uuid, { enabled: patch.enabled ?? "on", mode: patch.mode ?? "detect" });
+      await saveWafSite(uuid, {
+        enabled: patch.enabled ?? "on",
+        mode: patch.mode ?? "detect",
+      });
       message.success("站点设置已保存（应用后生效）");
       void load();
     } catch (err) {
@@ -55,7 +58,8 @@ export default function SitesTab() {
   return (
     <div>
       <div style={{ color: "#888", fontSize: 12, marginBottom: 12 }}>
-        未开启的站点跟随全局设置；站点级开关在「应用配置」后随站点配置落盘（四层代理不适用 WAF）。
+        未开启的站点跟随全局设置；站点级开关在「应用配置」后随站点配置落盘（四层代理不适用
+        WAF）。
       </div>
       <Table<WafSiteItem>
         rowKey="site_uuid"
@@ -65,7 +69,12 @@ export default function SitesTab() {
         pagination={false}
         columns={[
           { title: "站点", dataIndex: "site_name", width: 180 },
-          { title: "类型", dataIndex: "site_type", width: 110, render: (v: string) => typeTag(v) },
+          {
+            title: "类型",
+            dataIndex: "site_type",
+            width: 110,
+            render: (v: string) => typeTag(v),
+          },
           { title: "域名", dataIndex: "domain", ellipsis: true },
           { title: "端口", dataIndex: "listen_port", width: 80 },
           {
@@ -76,7 +85,9 @@ export default function SitesTab() {
               <Switch
                 checked={v === "on"}
                 loading={saving === row.site_uuid}
-                onChange={(checked) => void save(row.site_uuid, { enabled: checked ? "on" : "off" })}
+                onChange={(checked) =>
+                  void save(row.site_uuid, { enabled: checked ? "on" : "off" })
+                }
               />
             ),
           },
@@ -90,7 +101,9 @@ export default function SitesTab() {
                 value={v}
                 style={{ width: 150 }}
                 disabled={row.enabled !== "on"}
-                onChange={(mode) => void save(row.site_uuid, { enabled: "on", mode })}
+                onChange={(mode) =>
+                  void save(row.site_uuid, { enabled: "on", mode })
+                }
                 options={[
                   { value: "detect", label: "检测（记录不拦截）" },
                   { value: "block", label: "拦截（命中即阻断）" },
@@ -105,7 +118,9 @@ export default function SitesTab() {
               <Button
                 size="small"
                 disabled={!waf.status?.engine_installed}
-                onClick={() => void save(row.site_uuid, { enabled: "on", mode: row.mode })}
+                onClick={() =>
+                  void save(row.site_uuid, { enabled: "on", mode: row.mode })
+                }
               >
                 同步
               </Button>

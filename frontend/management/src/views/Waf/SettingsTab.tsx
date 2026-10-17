@@ -1,6 +1,14 @@
 /** WAF 全局设置：开关 / 模式 / CRS / 审计 / 请求体 + 引擎与规则集安装 */
 
-import { Alert, Button, Descriptions, Divider, Radio, Space, Switch } from "antd";
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Divider,
+  Radio,
+  Space,
+  Switch,
+} from "antd";
 import { useCallback } from "react";
 import type { useWaf as UseWafType } from "@/hooks/useWaf";
 
@@ -86,7 +94,11 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
       </Descriptions>
       <Divider />
       <Space>
-        <Button type="primary" loading={waf.acting} onClick={() => void waf.apply()}>
+        <Button
+          type="primary"
+          loading={waf.acting}
+          onClick={() => void waf.apply()}
+        >
           应用配置
         </Button>
         <Button
@@ -101,7 +113,8 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
         </Button>
       </Space>
       <div style={{ color: "#888", fontSize: 12, marginTop: 8 }}>
-        「应用配置」生成规则文件并校验重载 Web 服务；引擎安装后首次生效需应用一次。
+        「应用配置」生成规则文件并校验重载 Web
+        服务；引擎安装后首次生效需应用一次。
       </div>
     </div>
   );

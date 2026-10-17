@@ -23,30 +23,24 @@ type errInvalid string
 func (e errInvalid) Error() string { return string(e) }
 
 // RenderGlobalConf 渲染全局规则文件文本。
-//
-//	enabled        全局开关（off 时仅渲染注释头，站点侧不注入 coraza on）
-//	mode           detect → SecRuleEngine DetectionOnly；block → SecRuleEngine On
-//	crsEnabled     是否 Include OWASP CRS 规则集
-//	auditEnabled   是否开启并发审计日志（SecAuditLogType Concurrent + StorageDir）
-//	requestBody    是否检查请求体（SecRequestBodyAccess）
-func (s *Service) RenderGlobalConf(enabled, mode, crsEnabled, auditEnabled, requestBody string) string {
+func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams) string {
 	var sb strings.Builder
 	sb.WriteString("# GoPanel WAF 全局规则（coraza-nginx，由面板生成，请勿手改）\n")
 	sb.WriteString("# 生效：规则文件 → nginx -t → reload；站点级开关见面板「WAF - 站点」\n")
-	if enabled == wafdata.FlagOff {
+	if p.Enabled == wafdata.FlagOff {
 		sb.WriteString("# 全局 WAF 已关闭（引擎不注入，所有站点放行）\n")
 		return sb.String()
 	}
-	if mode == wafdata.ModeBlock {
+	if p.Mode == wafdata.ModeBlock {
 		sb.WriteString("SecRuleEngine On\n")
 	} else {
 		sb.WriteString("SecRuleEngine DetectionOnly\n")
 	}
-	if requestBody == wafdata.FlagOn {
+	if p.RequestBody == wafdata.FlagOn {
 		sb.WriteString("SecRequestBodyAccess On\n")
 		sb.WriteString("SecRequestBodyLimit 131072\n")
 	}
-	if auditEnabled == wafdata.FlagOn {
+	if p.AuditEnabled == wafdata.FlagOn {
 		sb.WriteString("SecAuditEngine RelevantOnly\n")
 		sb.WriteString("SecAuditLogType Concurrent\n")
 		fmt.Fprintf(&sb, "SecAuditLogStorageDir %s\n", auditDir())
@@ -55,7 +49,7 @@ func (s *Service) RenderGlobalConf(enabled, mode, crsEnabled, auditEnabled, requ
 	// 默认处置：检测模式下命中只记日志不拦截
 	sb.WriteString("SecDefaultAction \"phase:2,log,auditlog,pass\"\n")
 	// OWASP CRS（Include 支持文件与通配模式）
-	if crsEnabled == wafdata.FlagOn {
+	if p.CrsEnabled == wafdata.FlagOn {
 		crs := crsDir()
 		sb.WriteString("\n# ---- OWASP Core Rule Set ----\n")
 		fmt.Fprintf(&sb, "Include %s/crs-setup.conf\n", crs)
