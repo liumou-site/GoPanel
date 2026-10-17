@@ -62,38 +62,3 @@ func firstNonEmptyURL(values ...string) string {
 	}
 	return ``
 }
-
-// ProjectAuthor 应用的展示用作者 / 团队名称（缺省返回空串，由前端决定不外显）
-func ProjectAuthor(app *storedata.App) string {
-	if app == nil {
-		return ``
-	}
-	return strings.TrimSpace(app.Author)
-}
-
-// ProjectAuthorURL 应用的展示用作者 / 团队主页。
-//
-// 取值与回退：
-//  1. app.toml 的 author_url（规范字段，作者 / 团队主页本意）；
-//  2. 自注册应用的描述文件所在仓库主页 —— 应用仓库通常就是作者的项目主页；
-//  3. 若上面算出的地址与「项目地址」相同则不再重复给出（同一链接，避免卡片上
-//     两个入口指向同一处），返回空串由前端只显示作者名。
-//
-// 认不出时返回空串，前端据此不给死链。
-func ProjectAuthorURL(app *storedata.App, repo *storedata.Repo) string {
-	if app == nil {
-		return ``
-	}
-	candidates := []string{app.AuthorURL}
-	if isStoreRemoteURL(app.LastAppURL) {
-		candidates = append(candidates, storeRepoHomeFromURL(strings.TrimSpace(app.LastAppURL)))
-	}
-	duplicate := ProjectURL(app, repo)
-	for _, raw := range candidates {
-		url := strings.TrimSpace(raw)
-		if url != `` && url != duplicate {
-			return url
-		}
-	}
-	return ``
-}

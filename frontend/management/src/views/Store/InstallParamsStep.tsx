@@ -15,7 +15,12 @@ import {
   Typography,
 } from "antd";
 import type { FormInstance } from "antd";
-import { DeleteOutlined, LinkOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  LinkOutlined,
+  ShopOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
 import type { StoreAppItem } from "@/types/store/response";
 import type { StoreAppPermissions, StoreChannel } from "@/types/store/options";
 import type { DatabaseOption } from "@/types/database/response";
@@ -110,7 +115,16 @@ export default function InstallParamsStep({
       <Space size={4} wrap style={{ marginBottom: 12 }}>
         <Tag color="blue">{detail.category}</Tag>
         {detail.version ? <Tag>v{detail.version}</Tag> : null}
-        {detail.project_author ? <Tag>{detail.project_author}</Tag> : null}
+        {detail.author ? (
+          <Tag title={detail.author_url || undefined}>
+            <UserOutlined /> {detail.author}
+          </Tag>
+        ) : null}
+        {detail.publisher ? (
+          <Tag title={detail.publisher_url || undefined}>
+            <ShopOutlined /> {detail.publisher}
+          </Tag>
+        ) : null}
         {detail.project_url ? (
           <a
             href={normalizeExternalURL(detail.project_url)}

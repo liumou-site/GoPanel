@@ -34,6 +34,8 @@ type StoreAppSpec struct {
 	License      string             // 开源协议
 	Author       string             // 作者 / 团队名
 	AuthorURL    string             // 作者主页
+	Publisher    string             // 发布者（应用发布主体名称，可选；无缺省回退）
+	PublisherURL string             // 发布者主页（可选）
 	Summary      string             // 一句话简介
 	Description  string             // 详细描述
 	Tags         []string           // 标签列表
@@ -225,6 +227,8 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		License:      strings.TrimSpace(raw.License),
 		Author:       strings.TrimSpace(raw.Author),
 		AuthorURL:    strings.TrimSpace(raw.AuthorURL),
+		Publisher:    strings.TrimSpace(raw.Publisher),
+		PublisherURL: strings.TrimSpace(raw.PublisherURL),
 		Summary:      strings.TrimSpace(raw.Summary),
 		Description:  strings.TrimSpace(raw.Description),
 		Tags:         raw.Tags,

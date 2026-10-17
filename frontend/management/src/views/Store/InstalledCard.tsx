@@ -165,6 +165,8 @@ export default function InstalledCard({
         })}
         {ports.length > 3 ? <Tag>+{ports.length - 3}</Tag> : null}
         {item.category ? <Tag>{item.category}</Tag> : null}
+        {item.author ? <Tag>{item.author}</Tag> : null}
+        {item.publisher ? <Tag>{item.publisher}</Tag> : null}
       </div>
       <div className="store-installed-dur">
         已安装：{formatDuration(item.installed_at)}

@@ -12,6 +12,9 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
+/** 构建期注入的前端版本号（来自 package.json version，见 vite.config.ts define） */
+declare const __APP_VERSION__: string;
+
 declare module "*.css" {
   const content: Record<string, string>;
   export default content;

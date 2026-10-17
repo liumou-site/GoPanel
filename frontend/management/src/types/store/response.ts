@@ -71,14 +71,14 @@ export interface StoreAppItem {
   license: string;
   /** 下行数据：作者 */
   author: string;
-  /** 作者 / 团队主页（app.toml 的 author_url，可空） */
+  /** 作者 / 团队主页（可空，卡片上可点击） */
   author_url: string;
+  /** 发布者（应用发布主体名称，app.toml 的 [publisher] 声明，未声明为空） */
+  publisher: string;
+  /** 发布者主页（可空，卡片上可点击） */
+  publisher_url: string;
   /** 展示用项目地址（repository → homepage → 仓库源地址，由后端派生） */
   project_url: string;
-  /** 展示用作者 / 团队名称（取 app.toml 的 author） */
-  project_author: string;
-  /** 展示用作者 / 团队主页（认不出时为空串，前端据此决定是否可点击） */
-  project_author_url: string;
   /** 下行数据：一句话简介 */
   summary: string;
   /** 下行数据：详细描述 */

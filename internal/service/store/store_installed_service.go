@@ -161,6 +161,10 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		view.Category = app.Category
 		view.Type = app.Type
 		view.Summary = app.Summary
+		view.Author = app.Author
+		view.AuthorURL = app.AuthorURL
+		view.Publisher = app.Publisher
+		view.PublisherURL = app.PublisherURL
 		view.Upgradable = StoreVersionNewer(app.Version, view.Version)
 	}
 }

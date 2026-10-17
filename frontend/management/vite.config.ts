@@ -1,7 +1,14 @@
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "path";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+/** package.json 版本号：构建期注入 __APP_VERSION__（关于系统页展示用） */
+const appVersion = (
+  JSON.parse(
+    readFileSync(resolve(import.meta.dirname, "package.json"), "utf-8"),
+  ) as { version?: string }
+).version;
 
 /**
  * keepGitkeep 构建会清空 dist/，而 dist/.gitkeep 是入库的占位文件
@@ -28,6 +35,9 @@ export default defineConfig(({ mode }: { mode: string }) => {
   return {
     base,
     plugins: [react(), keepGitkeep()],
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion || "dev"),
+    },
     resolve: {
       alias: {
         "@": resolve(import.meta.dirname, "src"),

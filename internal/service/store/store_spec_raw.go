@@ -3,37 +3,39 @@ package service
 
 // appFileRaw app.toml 的原始映射结构（仅用于解析，随后规范化为 StoreAppSpec）
 type appFileRaw struct {
-	Schema       string                       `toml:"schema"`       // 描述规范版本
-	Ident        string                       `toml:"ident"`        // 应用标识
-	Name         string                       `toml:"name"`         // 应用展示名
-	Version      string                       `toml:"version"`      // 应用版本
-	Category     string                       `toml:"category"`     // 应用分类
-	Type         any                          `toml:"type"`         // 应用类型：docker（缺省）/ binary；可写字符串或数组（如 ["docker","binary"]）同时发布两种部署形态
-	Icon         string                       `toml:"icon"`         // 应用图标 URL
-	Homepage     string                       `toml:"homepage"`     // 应用主页
-	Repository   string                       `toml:"repository"`   // 源码仓库地址
-	OpenSource   bool                         `toml:"open_source"`  // 是否开源应用（true 时 repository 必填，面板据此自动拉取版本 tag）
-	License      string                       `toml:"license"`      // 开源协议
-	Author       string                       `toml:"author"`       // 作者 / 团队名
-	AuthorURL    string                       `toml:"author_url"`   // 作者主页
-	Summary      string                       `toml:"summary"`      // 一句话简介
-	Description  string                       `toml:"description"`  // 详细描述
-	Tags         []string                     `toml:"tags"`         // 标签列表
-	Updated      string                       `toml:"updated"`      // 最后更新日期文本
-	Compose      string                       `toml:"compose"`      // docker-compose 模板
-	Binary       *binaryRaw                   `toml:"binary"`       // 二进制应用描述（type = binary 时必填）
-	Options      []optionRaw                  `toml:"options"`      // 安装参数
-	Volumes      []mountRaw                   `toml:"volumes"`      // 卷挂载
-	Ports        []portRaw                    `toml:"ports"`        // 端口暴露
-	HealthChecks []healthCheckRaw             `toml:"healthchecks"` // 健康检查声明（按服务）
-	Networks     []networkRaw                 `toml:"networks"`     // 自定义网络声明
-	Requires     []string                     `toml:"requires"`     // 依赖项
-	Channels     []channelRaw                 `toml:"channels"`     // 版本渠道
-	Arch         []string                     `toml:"arch"`         // 支持架构
-	Database     *appDatabaseRaw              `toml:"database"`     // 数据库关联声明（单组写法）
-	Databases    []appDatabaseRaw             `toml:"databases"`    // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
-	Permissions  *permissionRaw               `toml:"permissions"`  // 特殊权限声明（ipam-go 等：host 网络 / 能力 / 宿主机系统文件）
-	Meta         map[string]map[string]string `toml:"meta"`         // 扩展元数据
+	Schema       string                       `toml:"schema"`        // 描述规范版本
+	Ident        string                       `toml:"ident"`         // 应用标识
+	Name         string                       `toml:"name"`          // 应用展示名
+	Version      string                       `toml:"version"`       // 应用版本
+	Category     string                       `toml:"category"`      // 应用分类
+	Type         any                          `toml:"type"`          // 应用类型：docker（缺省）/ binary；可写字符串或数组（如 ["docker","binary"]）同时发布两种部署形态
+	Icon         string                       `toml:"icon"`          // 应用图标 URL
+	Homepage     string                       `toml:"homepage"`      // 应用主页
+	Repository   string                       `toml:"repository"`    // 源码仓库地址
+	OpenSource   bool                         `toml:"open_source"`   // 是否开源应用（true 时 repository 必填，面板据此自动拉取版本 tag）
+	License      string                       `toml:"license"`       // 开源协议
+	Author       string                       `toml:"author"`        // 作者 / 团队名
+	AuthorURL    string                       `toml:"author_url"`    // 作者主页
+	Publisher    string                       `toml:"publisher"`     // 发布者（应用发布主体名称，可选）
+	PublisherURL string                       `toml:"publisher_url"` // 发布者主页（可选）
+	Summary      string                       `toml:"summary"`       // 一句话简介
+	Description  string                       `toml:"description"`   // 详细描述
+	Tags         []string                     `toml:"tags"`          // 标签列表
+	Updated      string                       `toml:"updated"`       // 最后更新日期文本
+	Compose      string                       `toml:"compose"`       // docker-compose 模板
+	Binary       *binaryRaw                   `toml:"binary"`        // 二进制应用描述（type = binary 时必填）
+	Options      []optionRaw                  `toml:"options"`       // 安装参数
+	Volumes      []mountRaw                   `toml:"volumes"`       // 卷挂载
+	Ports        []portRaw                    `toml:"ports"`         // 端口暴露
+	HealthChecks []healthCheckRaw             `toml:"healthchecks"`  // 健康检查声明（按服务）
+	Networks     []networkRaw                 `toml:"networks"`      // 自定义网络声明
+	Requires     []string                     `toml:"requires"`      // 依赖项
+	Channels     []channelRaw                 `toml:"channels"`      // 版本渠道
+	Arch         []string                     `toml:"arch"`          // 支持架构
+	Database     *appDatabaseRaw              `toml:"database"`      // 数据库关联声明（单组写法）
+	Databases    []appDatabaseRaw             `toml:"databases"`     // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
+	Permissions  *permissionRaw               `toml:"permissions"`   // 特殊权限声明（ipam-go 等：host 网络 / 能力 / 宿主机系统文件）
+	Meta         map[string]map[string]string `toml:"meta"`          // 扩展元数据
 }
 
 // binaryRaw 二进制应用描述（type = binary 时必填）。

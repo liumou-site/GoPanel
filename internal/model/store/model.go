@@ -86,34 +86,36 @@ func (m *Repo) IndexURLRaw() string {
 
 // App 商店应用（由仓库源同步而来，Spec 保存规范化后的 TOML 描述原文）
 type App struct {
-	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                           // 主键ID
-	RepoKey     string `gorm:"column:repo_key;size:300;uniqueIndex:uk_repo_ident" json:"repo_key" xml:"repo_key"` // 仓库源主键
-	Ident       string `gorm:"column:ident;size:120;uniqueIndex:uk_repo_ident" json:"ident" xml:"ident"`          // 应用唯一标识
-	Name        string `gorm:"column:name;size:120" json:"name" xml:"name"`                                       // 名称
-	Version     string `gorm:"column:version;size:50" json:"version" xml:"version"`                               // 版本
-	Category    string `gorm:"column:category;size:50" json:"category" xml:"category"`                            // 分类
-	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                                        // 应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）
-	Icon        string `gorm:"column:icon;size:500" json:"icon" xml:"icon"`                                       // 图标
-	Homepage    string `gorm:"column:homepage;size:500" json:"homepage" xml:"homepage"`                           // 主页
-	Repository  string `gorm:"column:repository;size:500" json:"repository" xml:"repository"`                     // 仓库
-	OpenSource  string `gorm:"column:open_source;size:3" json:"open_source" xml:"open_source"`                    // 是否开源应用（on/off；on 时 repository 必填，面板据此自动拉取版本 tag）
-	License     string `gorm:"column:license;size:50" json:"license" xml:"license"`                               // 协议
-	Author      string `gorm:"column:author;size:120" json:"author" xml:"author"`                                 // 作者
-	AuthorURL   string `gorm:"column:author_url;size:500" json:"author_url" xml:"author_url"`                     // 作者 / 团队主页（可选，卡片上可点击）
-	Summary     string `gorm:"column:summary;size:500" json:"summary" xml:"summary"`                              // 简介
-	Description string `gorm:"column:description;type:text" json:"description" xml:"description"`                 // 描述
-	Tags        string `gorm:"column:tags;size:255" json:"tags" xml:"tags"`                                       // 逗号分隔
-	Requires    string `gorm:"column:requires;size:255" json:"requires" xml:"requires"`                           // 逗号分隔
-	Channel     string `gorm:"column:channel;size:20" json:"channel" xml:"channel"`                               // 缺省版本类型（stable / beta / dev）
-	Channels    string `gorm:"column:channels;size:120" json:"channels" xml:"channels"`                           // 逗号包围的可用版本类型（,stable,beta,）
-	UpdatedAt   uint   `gorm:"column:updated_at" json:"updated_at" xml:"updated_at"`                              // 应用最后更新时间（Unix 秒）
-	Arch        string `gorm:"column:arch;size:120" json:"arch" xml:"arch"`                                       // 逗号包围的支持架构（,amd64,arm64,；空=不限）
-	Spec        string `gorm:"column:spec;type:text" json:"-" xml:"-"`                                            // 应用描述 TOML 原文（不对外输出）
-	File        string `gorm:"column:file;size:300" json:"-" xml:"-"`                                             // 相对仓库根的文件路径（不对外输出）
-	LastAppURL  string `gorm:"column:last_app_url;size:500" json:"-" xml:"-"`                                     // 同步时该应用描述文件的实际地址（自注册方式为绝对地址；不对外输出）
-	SyncedAt    uint   `gorm:"column:synced_at" json:"-" xml:"-"`                                                 // 同步时间（不对外输出）
-	Created     uint   `gorm:"column:created" json:"-" xml:"-"`                                                   // 创建时间（不对外输出）
-	Updated     uint   `gorm:"column:updated" json:"-" xml:"-"`                                                   // 修改时间（不对外输出）
+	Id           uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                                           // 主键ID
+	RepoKey      string `gorm:"column:repo_key;size:300;uniqueIndex:uk_repo_ident" json:"repo_key" xml:"repo_key"` // 仓库源主键
+	Ident        string `gorm:"column:ident;size:120;uniqueIndex:uk_repo_ident" json:"ident" xml:"ident"`          // 应用唯一标识
+	Name         string `gorm:"column:name;size:120" json:"name" xml:"name"`                                       // 名称
+	Version      string `gorm:"column:version;size:50" json:"version" xml:"version"`                               // 版本
+	Category     string `gorm:"column:category;size:50" json:"category" xml:"category"`                            // 分类
+	Type         string `gorm:"column:type;size:20" json:"type" xml:"type"`                                        // 应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）
+	Icon         string `gorm:"column:icon;size:500" json:"icon" xml:"icon"`                                       // 图标
+	Homepage     string `gorm:"column:homepage;size:500" json:"homepage" xml:"homepage"`                           // 主页
+	Repository   string `gorm:"column:repository;size:500" json:"repository" xml:"repository"`                     // 仓库
+	OpenSource   string `gorm:"column:open_source;size:3" json:"open_source" xml:"open_source"`                    // 是否开源应用（on/off；on 时 repository 必填，面板据此自动拉取版本 tag）
+	License      string `gorm:"column:license;size:50" json:"license" xml:"license"`                               // 协议
+	Author       string `gorm:"column:author;size:120" json:"author" xml:"author"`                                 // 作者
+	AuthorURL    string `gorm:"column:author_url;size:500" json:"author_url" xml:"author_url"`                     // 作者 / 团队主页（可选，卡片上可点击）
+	Publisher    string `gorm:"column:publisher;size:120" json:"publisher" xml:"publisher"`                        // 发布者（应用发布主体名称，app.toml 的 [publisher] 声明，可选）
+	PublisherURL string `gorm:"column:publisher_url;size:500" json:"publisher_url" xml:"publisher_url"`            // 发布者主页（可选，卡片上可点击）
+	Summary      string `gorm:"column:summary;size:500" json:"summary" xml:"summary"`                              // 简介
+	Description  string `gorm:"column:description;type:text" json:"description" xml:"description"`                 // 描述
+	Tags         string `gorm:"column:tags;size:255" json:"tags" xml:"tags"`                                       // 逗号分隔
+	Requires     string `gorm:"column:requires;size:255" json:"requires" xml:"requires"`                           // 逗号分隔
+	Channel      string `gorm:"column:channel;size:20" json:"channel" xml:"channel"`                               // 缺省版本类型（stable / beta / dev）
+	Channels     string `gorm:"column:channels;size:120" json:"channels" xml:"channels"`                           // 逗号包围的可用版本类型（,stable,beta,）
+	UpdatedAt    uint   `gorm:"column:updated_at" json:"updated_at" xml:"updated_at"`                              // 应用最后更新时间（Unix 秒）
+	Arch         string `gorm:"column:arch;size:120" json:"arch" xml:"arch"`                                       // 逗号包围的支持架构（,amd64,arm64,；空=不限）
+	Spec         string `gorm:"column:spec;type:text" json:"-" xml:"-"`                                            // 应用描述 TOML 原文（不对外输出）
+	File         string `gorm:"column:file;size:300" json:"-" xml:"-"`                                             // 相对仓库根的文件路径（不对外输出）
+	LastAppURL   string `gorm:"column:last_app_url;size:500" json:"-" xml:"-"`                                     // 同步时该应用描述文件的实际地址（自注册方式为绝对地址；不对外输出）
+	SyncedAt     uint   `gorm:"column:synced_at" json:"-" xml:"-"`                                                 // 同步时间（不对外输出）
+	Created      uint   `gorm:"column:created" json:"-" xml:"-"`                                                   // 创建时间（不对外输出）
+	Updated      uint   `gorm:"column:updated" json:"-" xml:"-"`                                                   // 修改时间（不对外输出）
 }
 
 // TableName 表名

@@ -1,4 +1,4 @@
-/** 关于系统：展示项目信息（版本类型 / 版本号 / 构建环境 / 发行信息） */
+/** 关于系统：展示项目信息（版本类型 / 前后端版本号 / 构建环境 / 发行信息） */
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -63,8 +63,13 @@ export default function ManagerAbout() {
         },
         {
           key: "version",
-          label: "版本号",
+          label: "后端版本",
           children: versionText(info),
+        },
+        {
+          key: "fe_version",
+          label: "前端版本",
+          children: __APP_VERSION__ || "--",
         },
         {
           key: "commit",

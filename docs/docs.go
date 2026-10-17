@@ -114,6 +114,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/agent/register": {
+            "post": {
+                "description": "节点持注册令牌向主节点自报身份，注册成功返回节点 UUID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agent"
+                ],
+                "summary": "节点自助注册",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "注册令牌",
+                        "name": "X-Node-Token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/hostnode.RegisterInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "401": {
+                        "description": "令牌无效",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/agent/status": {
             "get": {
                 "description": "返回本机 GoPanel 的版本与运行平台，供主节点在线探测",
@@ -4158,7 +4205,7 @@ const docTemplate = `{
         },
         "/firewall/forwards": {
             "get": {
-                "description": "返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注）",
+                "description": "返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）",
                 "produces": [
                     "application/json"
                 ],
@@ -4208,7 +4255,7 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "删除一条端口转发及其配套规则",
+                "description": "按规则 uuid 删除一条端口转发",
                 "consumes": [
                     "application/json"
                 ],
@@ -4226,7 +4273,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/firewall.PortForward"
+                            "$ref": "#/definitions/firewall.ForwardDeleteInput"
                         }
                     }
                 ],
@@ -4240,16 +4287,30 @@ const docTemplate = `{
                 }
             }
         },
-        "/firewall/forwards/backends": {
-            "get": {
-                "description": "返回 iptables / nftables 及当前环境是否已安装",
+        "/firewall/forwards/operate": {
+            "post": {
+                "description": "启动或停止一条端口转发规则（停止保留存档、释放源端口）",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "firewall"
                 ],
-                "summary": "转发后端列表",
+                "summary": "启停端口转发",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/firewall.ForwardOperateInput"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -4262,7 +4323,7 @@ const docTemplate = `{
         },
         "/firewall/forwards/status": {
             "get": {
-                "description": "返回端口转发后端（iptables/nftables）、初始化状态与内核转发开关",
+                "description": "返回 socat 可用性、systemd 恢复方式等引擎状态",
                 "produces": [
                     "application/json"
                 ],
@@ -4571,9 +4632,11 @@ const docTemplate = `{
                         }
                     }
                 }
-            },
+            }
+        },
+        "/hostnode/command": {
             "post": {
-                "description": "新增分布式主机节点；节点接入令牌由主节点生成，仅在本次响应中返回一次",
+                "description": "生成一枚注册令牌并返回明文；前端据此拼出 ` + "`" + `gopanel -node-join=\u003c地址\u003e -node-token=\u003c令牌\u003e` + "`" + `，由子节点执行完成自助注册",
                 "consumes": [
                     "application/json"
                 ],
@@ -4583,15 +4646,14 @@ const docTemplate = `{
                 "tags": [
                     "hostnode"
                 ],
-                "summary": "新增主机节点",
+                "summary": "签发节点注册命令",
                 "parameters": [
                     {
                         "description": "请求体",
                         "name": "body",
                         "in": "body",
-                        "required": true,
                         "schema": {
-                            "$ref": "#/definitions/hostnode.CreateInput"
+                            "$ref": "#/definitions/hostnode.CommandInput"
                         }
                     }
                 ],
@@ -6685,6 +6747,116 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/mirror_panel": {
+            "post": {
+                "description": "把指定加速地址写入面板镜像站（KV system.docker_image_mirror），面板发起的镜像拉取自动拼接该地址；留空清除",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "应用为面板加速",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "镜像站地址不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/mirror_sources": {
+            "get": {
+                "description": "返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "镜像加速源与当前配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "502": {
+                        "description": "拉取加速源失败且无缓存",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/mirror_sources_refresh": {
+            "post": {
+                "description": "忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "刷新镜像加速源",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "502": {
+                        "description": "拉取加速源失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/mirror_system": {
+            "post": {
+                "description": "仅更新 daemon.json 的 registry-mirrors（不触碰其他配置项）后安全重启 Docker 生效；confirm 需逐字输入「确认重启」",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "应用为系统加速",
+                "responses": {
+                    "200": {
+                        "description": "重启结果（status: success / restored / failed / precheck_failed）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 加速地址不合法 / 确认文案不匹配",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -8855,7 +9027,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "保存主节点访问地址与节点接入令牌，保存后本机开始接受该主节点管理",
+                "description": "保存主节点访问地址与节点接入令牌，并向主节点完成节点注册",
                 "consumes": [
                     "application/json"
                 ],
@@ -10796,6 +10968,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "应用类型（docker / binary）",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "版本类型（stable / beta / dev）",
                         "name": "channel",
                         "in": "query"
@@ -11150,6 +11328,83 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/store/installed/{id}/env": {
+            "get": {
+                "description": "按 ID 读取已安装应用的 .env 变量文件；二进制应用同时返回\nsystemd 服务名与运行状态（编辑保存后自动重启生效）。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "读取已安装应用变量文件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.InstalledEnv"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "校验并写入 .env；二进制应用服务运行中时自动重启使新变量生效。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "保存已安装应用变量文件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "变量文件内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.InstalledEnvForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -12950,6 +13205,364 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/waf/apply": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "应用 WAF 配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/crs/install": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "安装 OWASP CRS",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/engine/install": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "安装 WAF 引擎",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/logs": {
+            "get": {
+                "description": "解析 data/waf/audit 下 coraza 审计日志（Concurrent 格式）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "审计日志",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.ListEnvelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/rules": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "自定义规则列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "开关筛选（on/off/all）",
+                        "name": "enabled",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.ListEnvelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "新增自定义规则",
+                "parameters": [
+                    {
+                        "description": "规则内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/waf.WafCustomRuleSave"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/rules/{id}": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "更新自定义规则",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "规则 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "规则内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/waf.WafCustomRuleSave"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "删除自定义规则",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "规则 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/settings": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "全局设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "enabled=on/off、mode=detect/block、crs_enabled/audit_enabled/request_body_access=on/off",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "保存全局设置",
+                "parameters": [
+                    {
+                        "description": "全局设置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/waf.WafSettingsSave"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/sites": {
+            "get": {
+                "description": "全部反向代理站点 + WAF 绑定状态（未绑定跟随全局）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "站点级 WAF 列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/sites/{uuid}": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "保存站点级 WAF 设置",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站点 uuid",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "站点设置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/waf.WafSiteSave"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/waf/status": {
+            "get": {
+                "description": "引擎安装状态 / CRS 状态 / 自定义规则数 / 审计日志数",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "waf"
+                ],
+                "summary": "WAF 状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -14608,51 +15221,24 @@ const docTemplate = `{
                 }
             }
         },
-        "firewall.PortForward": {
+        "firewall.ForwardDeleteInput": {
             "type": "object",
             "properties": {
-                "backend": {
-                    "description": "转发后端 iptables / nftables",
+                "id": {
+                    "description": "规则 uuid",
                     "type": "string"
-                },
-                "dst_ip": {
-                    "description": "目标地址，127.0.0.1 表示本机",
-                    "type": "string"
-                },
-                "dst_port": {
-                    "description": "目标端口",
+                }
+            }
+        },
+        "firewall.ForwardOperateInput": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "start 启动 / stop 停止",
                     "type": "string"
                 },
                 "id": {
-                    "description": "规则标识（nftables 句柄 / iptables 规则定位）",
-                    "type": "string"
-                },
-                "in_iface": {
-                    "description": "入口网卡（空表示所有网卡）",
-                    "type": "string"
-                },
-                "local": {
-                    "description": "是否转发到本机（REDIRECT / redirect）",
-                    "type": "boolean"
-                },
-                "protocol": {
-                    "description": "协议 tcp / udp",
-                    "type": "string"
-                },
-                "raw": {
-                    "description": "原始规则文本，便于排障",
-                    "type": "string"
-                },
-                "remark": {
-                    "description": "备注",
-                    "type": "string"
-                },
-                "src_port": {
-                    "description": "本机入口端口（被转发的端口）",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "生效状态 active / missing",
+                    "description": "规则 uuid",
                     "type": "string"
                 }
             }
@@ -14660,10 +15246,6 @@ const docTemplate = `{
         "firewall.PortForwardOption": {
             "type": "object",
             "properties": {
-                "backend": {
-                    "description": "转发后端 iptables / nftables，空=自动探测",
-                    "type": "string"
-                },
                 "dst_ip": {
                     "description": "目标地址，127.0.0.1 或空表示本机",
                     "type": "string"
@@ -14673,7 +15255,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "in_iface": {
-                    "description": "入口网卡，可选",
+                    "description": "入口网卡，可选（空=所有网卡）",
                     "type": "string"
                 },
                 "protocol": {
@@ -14685,7 +15267,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "src_port": {
-                    "description": "本机入口端口",
+                    "description": "本机入口端口（socat 监听端口）",
                     "type": "string"
                 }
             }
@@ -14811,19 +15393,36 @@ const docTemplate = `{
                 }
             }
         },
-        "hostnode.CreateInput": {
+        "hostnode.CommandInput": {
+            "type": "object",
+            "properties": {
+                "remark": {
+                    "description": "备注（可选，便于区分多枚待用令牌）",
+                    "type": "string"
+                }
+            }
+        },
+        "hostnode.RegisterInput": {
             "type": "object",
             "properties": {
                 "address": {
-                    "description": "形如 http://10.0.0.2:12395",
+                    "description": "主节点访问本机面板的地址（节点自报，可空，之后可在主节点补录）",
                     "type": "string"
                 },
-                "name": {
-                    "description": "名称",
+                "arch": {
+                    "description": "节点架构",
                     "type": "string"
                 },
-                "remark": {
-                    "description": "备注",
+                "hostname": {
+                    "description": "节点主机名（作为节点名，重名自动加序号）",
+                    "type": "string"
+                },
+                "os": {
+                    "description": "节点操作系统",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "节点面板版本",
                     "type": "string"
                 }
             }
@@ -15260,6 +15859,44 @@ const docTemplate = `{
                 }
             }
         },
+        "service.InstalledEnv": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "description": "服务是否运行中（binary 应用；docker 恒 false）",
+                    "type": "boolean"
+                },
+                "content": {
+                    "description": "当前文件内容（KEY=VALUE 行）",
+                    "type": "string"
+                },
+                "env_file": {
+                    "description": "变量文件绝对路径",
+                    "type": "string"
+                },
+                "example": {
+                    "description": "变量模板（.env.example）内容，供编辑参考",
+                    "type": "string"
+                },
+                "service": {
+                    "description": "systemd 服务名（binary 应用；docker 为空）",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "安装类型（docker / binary）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.InstalledEnvForm": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "description": "变量文件内容（KEY=VALUE 行）",
+                    "type": "string"
+                }
+            }
+        },
         "service.StoreAppView": {
             "type": "object",
             "properties": {
@@ -15281,6 +15918,14 @@ const docTemplate = `{
                 "author_url": {
                     "description": "作者 / 团队主页（可选，卡片上可点击）",
                     "type": "string"
+                },
+                "binary": {
+                    "description": "二进制应用描述（type = binary 时输出，安装向导据此展示下载/解压/systemd 配置）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StoreBinary"
+                        }
+                    ]
                 },
                 "category": {
                     "description": "分类",
@@ -15384,16 +16029,16 @@ const docTemplate = `{
                         "$ref": "#/definitions/service.StorePort"
                     }
                 },
-                "project_author": {
-                    "description": "展示用作者 / 团队名称（取 app.toml 的 author）",
-                    "type": "string"
-                },
-                "project_author_url": {
-                    "description": "展示用作者 / 团队主页（认不出时为空串）",
-                    "type": "string"
-                },
                 "project_url": {
                     "description": "展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）",
+                    "type": "string"
+                },
+                "publisher": {
+                    "description": "发布者（应用发布主体名称，app.toml 的 [publisher] 声明，可选）",
+                    "type": "string"
+                },
+                "publisher_url": {
+                    "description": "发布者主页（可选，卡片上可点击）",
                     "type": "string"
                 },
                 "repo_key": {
@@ -15420,6 +16065,17 @@ const docTemplate = `{
                     "description": "逗号分隔",
                     "type": "string"
                 },
+                "type": {
+                    "description": "应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）",
+                    "type": "string"
+                },
+                "types": {
+                    "description": "支持的全部部署类型（docker / binary；多类型应用含两种，安装时可选择）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "updated_at": {
                     "description": "应用最后更新时间（Unix 秒）",
                     "type": "integer"
@@ -15438,6 +16094,56 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/service.StoreMount"
                     }
+                }
+            }
+        },
+        "service.StoreBinary": {
+            "type": "object",
+            "properties": {
+                "binary_path": {
+                    "description": "解压后可执行文件的相对路径（相对解压根，禁止 ../ 越界）",
+                    "type": "string"
+                },
+                "symlink": {
+                    "description": "是否软链接到 /usr/local/bin",
+                    "type": "boolean"
+                },
+                "unit": {
+                    "description": "systemd 单元配置（[Unit] / [Service] 段）",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "下载地址（仅支持 .tar.gz 归档）",
+                    "type": "string"
+                }
+            }
+        },
+        "service.StoreBinaryPlan": {
+            "type": "object",
+            "properties": {
+                "binary_path": {
+                    "description": "解压后可执行文件的相对路径",
+                    "type": "string"
+                },
+                "symlink": {
+                    "description": "是否软链接到 /usr/local/bin",
+                    "type": "boolean"
+                },
+                "unit": {
+                    "description": "systemd 单元配置（[Unit] / [Service] 段）",
+                    "type": "string"
+                },
+                "unit_file": {
+                    "description": "单元落盘绝对路径",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "下载地址（.tar.gz 归档）",
+                    "type": "string"
+                },
+                "work_dir": {
+                    "description": "解压与应用工作目录（绝对路径）",
+                    "type": "string"
                 }
             }
         },
@@ -15598,8 +16304,16 @@ const docTemplate = `{
         "service.StoreInstallPlan": {
             "type": "object",
             "properties": {
+                "binary": {
+                    "description": "Binary 二进制应用的安装计划（type = binary 时输出；下载 / 解压 / 软链接 /\nsystemd 单元均为确认信息，Compose 恒为空）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StoreBinaryPlan"
+                        }
+                    ]
+                },
                 "compose": {
-                    "description": "渲染后的编排文件内容",
+                    "description": "渲染后的编排文件内容（docker 类型）",
                     "type": "string"
                 },
                 "databases": {
@@ -16421,6 +17135,10 @@ const docTemplate = `{
                     "description": "installed / installed:edited / failed（卸载成功即删除记录）",
                     "type": "string"
                 },
+                "type": {
+                    "description": "安装类型：docker / binary（多类型应用安装时固化所选类型，空=兼容旧记录）",
+                    "type": "string"
+                },
                 "vars": {
                     "description": "换行分隔的 KEY=VALUE",
                     "type": "string"
@@ -16440,6 +17158,14 @@ const docTemplate = `{
             "properties": {
                 "app_name": {
                     "description": "应用名",
+                    "type": "string"
+                },
+                "author": {
+                    "description": "作者 / 团队名（来自应用描述，认不出为空）",
+                    "type": "string"
+                },
+                "author_url": {
+                    "description": "作者 / 团队主页（来自应用描述）",
                     "type": "string"
                 },
                 "category": {
@@ -16488,12 +17214,20 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "publisher": {
+                    "description": "发布者（来自应用描述，未声明为空）",
+                    "type": "string"
+                },
+                "publisher_url": {
+                    "description": "发布者主页（来自应用描述）",
+                    "type": "string"
+                },
                 "repo_key": {
                     "description": "所属仓库键",
                     "type": "string"
                 },
                 "run_state": {
-                    "description": "容器运行状态：running / starting / unhealthy / stopped / missing / unknown",
+                    "description": "运行状态：running / stopped / failed / missing / unknown（docker 含 starting / unhealthy）",
                     "type": "string"
                 },
                 "status": {
@@ -16502,6 +17236,10 @@ const docTemplate = `{
                 },
                 "summary": {
                     "description": "简介（来自应用描述）",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "应用类型：docker / binary（来自应用描述，认不出为空）",
                     "type": "string"
                 },
                 "upgradable": {
@@ -16771,18 +17509,85 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "waf.WafCustomRuleSave": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "是否启用 on/off（缺省 on）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "规则名称（必填）",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "rule": {
+                    "description": "SecLang 规则内容（必填）",
+                    "type": "string"
+                }
+            }
+        },
+        "waf.WafSettingsSave": {
+            "type": "object",
+            "properties": {
+                "audit_enabled": {
+                    "description": "审计日志开关 on/off",
+                    "type": "string"
+                },
+                "crs_enabled": {
+                    "description": "OWASP CRS 规则集开关 on/off",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "全局开关 on/off",
+                    "type": "string"
+                },
+                "mode": {
+                    "description": "模式 detect / block",
+                    "type": "string"
+                },
+                "request_body_access": {
+                    "description": "请求体检查 on/off",
+                    "type": "string"
+                }
+            }
+        },
+        "waf.WafSiteSave": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "站点 WAF 开关 on/off",
+                    "type": "string"
+                },
+                "mode": {
+                    "description": "站点模式 detect / block",
+                    "type": "string"
+                }
+            }
+        }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "登录后获取的 Token，格式：Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
         }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "5.2.11",
+	Host:             "localhost:12395",
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
+	Title:            "GoPanel API Documentation",
+	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

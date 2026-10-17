@@ -91,6 +91,40 @@ export default function InstalledInfoModal({ item, onClose }: Props) {
             <Descriptions.Item label="版本">
               {item.version ? `v${item.version}` : "-"}
             </Descriptions.Item>
+            <Descriptions.Item label="作者">
+              {item.author ? (
+                item.author_url ? (
+                  <a
+                    href={item.author_url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    {item.author}
+                  </a>
+                ) : (
+                  item.author
+                )
+              ) : (
+                "-"
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="发布者">
+              {item.publisher ? (
+                item.publisher_url ? (
+                  <a
+                    href={item.publisher_url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    {item.publisher}
+                  </a>
+                ) : (
+                  item.publisher
+                )
+              ) : (
+                "-"
+              )}
+            </Descriptions.Item>
             <Descriptions.Item label="所属仓库">
               {item.repo_key || "-"}
             </Descriptions.Item>
