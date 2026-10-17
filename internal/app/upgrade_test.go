@@ -172,3 +172,17 @@ func TestUpgradeHeadlineIgnoredHintsWorkingCommand(t *testing.T) {
 		t.Fatalf("不应再提示无效命令，实际 %q", headline)
 	}
 }
+
+// TestUpgradeOptionsOfForce 强制重装取值解析：force / reinstall / f 等价，
+// 非法取值仍然报错（不影响既有动作）。
+func TestUpgradeOptionsOfForce(t *testing.T) {
+	for _, v := range []string{`force`, `reinstall`, `f`, `-force`} {
+		opts, err := upgradeOptionsOf(v)
+		if err != nil || opts.action != upgradeActionForce {
+			t.Fatalf("-upgrade=%s 应解析为 force: %+v, err=%v", v, opts, err)
+		}
+	}
+	if _, err := upgradeOptionsOf(`unknown-action`); err == nil {
+		t.Fatal("无法识别的取值应报错")
+	}
+}

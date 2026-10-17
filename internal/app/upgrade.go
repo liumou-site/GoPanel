@@ -5,6 +5,7 @@
 //	GoPanel -upgrade              # 检查更新并下载升级包（已最新则什么都不做）
 //	GoPanel -upgrade=check        # 只检查、不下载（=off / =dry-run 同义）
 //	GoPanel -upgrade=unignore     # 取消忽略版本后检查并下载（忽略了新版本时用）
+//	GoPanel -upgrade=force        # 强制重装当前通道最新发布（跳过版本比较与忽略清单）
 //	GoPanel -upgrade=cancel       # 取消待生效的升级包，回到当前版本
 //
 // 存在意义：自动检查更新原本只在网页端实现（后台定时 + 升级页），
@@ -44,6 +45,7 @@ const (
 	upgradeActionCheck    = `check`    // 只检查
 	upgradeActionCancel   = `cancel`   // 取消待生效的升级包
 	upgradeActionUnignore = `unignore` // 取消忽略版本后检查 + 下载
+	upgradeActionForce    = `force`    // 强制重装当前通道最新发布
 )
 
 // 退出码（见文件头说明；10 / 20 是「正常但状态不同」，便于脚本分支）
@@ -67,6 +69,7 @@ var upgradeNotRequested = upgradeOptions{action: ``}
 //	空 / on / true / yes / install → install（检查 + 下载）
 //	check / dry-run / no / off     → check（只检查）
 //	unignore                       → unignore（取消忽略后检查 + 下载）
+//	force / reinstall              → force（强制重装当前通道最新发布）
 //	cancel / abort                 → cancel（取消待生效升级包）
 //
 // 值前面的横线一律忽略，因此 -upgrade=--check 这类写法也识别
@@ -78,10 +81,12 @@ func upgradeOptionsOf(value string) (upgradeOptions, error) {
 		return upgradeOptions{action: upgradeActionCheck}, nil
 	case `unignore`, `unignored`, `ignore-clear`:
 		return upgradeOptions{action: upgradeActionUnignore}, nil
+	case `force`, `reinstall`, `f`:
+		return upgradeOptions{action: upgradeActionForce}, nil
 	case `cancel`, `abort`, `clear`:
 		return upgradeOptions{action: upgradeActionCancel}, nil
 	}
-	return upgradeOptions{}, fmt.Errorf("无法识别的 -upgrade 取值 %q（可选：留空=检查并下载 / check=只检查 / unignore=取消忽略并升级 / cancel=取消待生效升级包）", value)
+	return upgradeOptions{}, fmt.Errorf("无法识别的 -upgrade 取值 %q（可选：留空=检查并下载 / check=只检查 / unignore=取消忽略并升级 / force=强制重装最新发布 / cancel=取消待生效升级包）", value)
 }
 
 // upgradeFromEnv 读取环境变量入口（GOPANEL_UPGRADE 取值，
@@ -120,6 +125,8 @@ func runUpgradeCommand(opts upgradeOptions) int {
 		return runUpgradeCancel(svc)
 	case upgradeActionUnignore:
 		return runUpgradeUnignore(svc)
+	case upgradeActionForce:
+		return runUpgradeForce(svc)
 	case upgradeActionCheck:
 		return runUpgradeCheck(svc)
 	}
@@ -161,6 +168,20 @@ func runUpgradeUnignore(svc *upgradesvc.Service) int {
 		_, _ = fmt.Fprintln(os.Stdout, "[升级] 当前没有被忽略的版本，继续检查更新")
 	}
 	return runUpgradeInstall(svc)
+}
+
+// runUpgradeForce 强制重装当前通道最新发布（跳过版本比较 / 忽略清单 /
+// 降级保护）：升级失败回滚后重装同版本、二进制损坏后恢复等场景的出口。
+func runUpgradeForce(svc *upgradesvc.Service) int {
+	_, _ = fmt.Fprintln(os.Stdout, "[升级] 强制重装模式：跳过版本比较与忽略清单，直接下载当前通道最新发布")
+	info, enqueued, err := svc.CheckAndDownloadForce()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[升级] 强制重装失败: %v\n", err)
+		printUpgradeInfo(info, false, err)
+		return exitUpgradeFailed
+	}
+	printUpgradeInfo(info, enqueued, nil)
+	return upgradeExitCode(info, enqueued)
 }
 
 // runUpgradeCancel 取消待生效的升级包

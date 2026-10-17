@@ -36,6 +36,34 @@ func (s *Service) CheckAndDownload() (upgradedata.Info, bool, error) {
 	return info, true, nil
 }
 
+// CheckAndDownloadForce 强制重装当前通道的最新发布（-upgrade=force）。
+//
+// 跳过三类常规升级的闸门：版本比较（已是最新 / 本地版本更新不自动降级）、
+// 忽略清单、升级弹窗状态——只要当前通道能解析出最新版本与可用附件地址，
+// 就下载升级包落盘为待替换文件（已存在的待替换包直接覆盖），重启即重装。
+// 典型场景：升级失败回滚后重装同版本、二进制损坏后恢复、镜像重打后同步。
+// 通道禁用（GOPANEL_UPGRADE_DISABLED）或解析不出附件时如实报错，不做猜测。
+func (s *Service) CheckAndDownloadForce() (upgradedata.Info, bool, error) {
+	info := s.Check()
+	if info.LatestVersion == `` {
+		return info, false, fmt.Errorf(`无法解析当前通道的最新版本：%s`, info.Message)
+	}
+	if info.DownloadURL == `` {
+		return info, false, fmt.Errorf(
+			`当前部署方式（%s）没有可用的发布附件，无法在线重装，请到发布页手动下载：%s`,
+			info.Method, info.ReleaseURL)
+	}
+	if err := s.downloadNow(info.DownloadURL); err != nil {
+		return info, false, err
+	}
+	// 强制语义下无论版本比较结果如何都算「已就绪」，HasUpdate 置位让
+	// 退出码与提示走「升级包已下载」分支
+	info.HasUpdate = true
+	info.Message = `已强制下载当前通道最新发布（v` + info.LatestVersion + `），重启面板即重装生效`
+	logger.UpgradeInfo(`强制重装：已下载当前通道最新发布`, zap.String(`version`, info.LatestVersion))
+	return info, true, nil
+}
+
 // shouldDownload 该检查结果是否需要下载升级包
 func (s *Service) shouldDownload(info upgradedata.Info) bool {
 	if !info.HasUpdate || info.Ignored || info.DownloadURL == `` {

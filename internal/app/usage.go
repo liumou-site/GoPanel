@@ -28,6 +28,9 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
                      不带值   检查 + 下载（升级包就绪后提示重启）
                      =check   只检查、不下载（等价 -upgrade=off）
                      =cancel  删除待生效的升级包，放弃本次升级
+                     =force   强制重装当前通道最新发布：跳过版本比较与忽略
+                              清单（已是最新也重新下载安装，用于升级失败
+                              回滚后重装 / 二进制损坏后恢复）
                      输出为「键=值」明细，退出码: 0 已最新 / 10 已就绪 /
                      20 有新版本未下载 / 1 检查或下载失败
   -rp, -reset-password[=<值>]
@@ -60,7 +63,7 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
   GOPANEL_ENTRY_RESET 置为 1 / true / yes / on 时等价 -sr（重置安全入口随机路径）
   GOPANEL_ENTRY_DISABLE 置为 1 / true / yes / on 时等价 -sd（关闭安全入口）
   GOPANEL_UPGRADE    置为 1 / true / yes / on 时等价 -upgrade（检查并下载）；
-                      其余取值等价 -upgrade=<取值>（check / cancel / off）
+                      其余取值等价 -upgrade=<取值>（check / force / cancel / off）
                       （GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）
   GOPANEL_RESET_PASSWORD 置为 1 / true / yes / on 时等价 -rp（重置为随机密码）；
                       其余取值等价 -rp=<取值>（纯密码或 用户名:密码）
