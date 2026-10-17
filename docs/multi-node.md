@@ -127,9 +127,10 @@ gopanel -node-join=<主节点当前访问地址> -node-token=<一次性令牌> [
 - **节点管理 → 监控**：抽屉里同时给实时指标（10 秒轮询 `/node/<uuid>/system/overview`）
   与历史曲线，且**不受全局当前节点影响**（URL 写死全路径，不看全局状态）。
 
-> ⚠️ **WebSocket 不代理**：指标流 `/system/metrics_stream` 不经反代，浏览器连的永远
-> 是主节点进程。选中节点时前端**一律不建 WS，改 5 秒 HTTP 轮询**——直连会拿回主节点的
-> 指标并静默显示成「节点的数据」，这比没有实时流糟糕得多（`useHostMetricsStream`）。
+> **WebSocket 反代**：指标流 `/system/metrics_stream` 与容器终端 / 容器日志流
+> 均由主节点网关把 Upgrade 透传到节点 agent（自动附加 `X-Node-Token`），
+> 票据仍由目标节点签发与核销——选中节点即收到该节点的实时数据，不做轮询兜底
+> （`useHostMetricsStream` 断开自动重连，失败明示错误状态）。
 
 **历史数据**：主节点侧时序表 `node_metric`（`internal/model/hostnode/Metric.go`）。
 
@@ -198,16 +199,14 @@ upgradable = has_update && !ignored && method != manual
 
 ## 七. 硬边界（明确不支持，不做静默降级）
 
-1. **只代理 HTTP**。终端、容器实时日志、指标流等 **WebSocket 通道不代理**，
-   选中远程节点时前端提示条会明示这一点；这类功能请回到本机操作。
-2. **只有资源域对节点开放**。用户 / 升级 / 设置 / 备份 / 安全入口 / 通知 / 商店 /
-   堡垒机 / 节点自身管理属于「面板自身域」——一旦开放，一枚节点令牌就等价于
-   那台机器的完全控制权，因此不挂到 agent 链上。
-3. **凭据不外泄**。反代时剥离 `Authorization` / `Cookie` / `EntranceCode`，
+1. **HTTP 与 WebSocket 均反代，但只反代资源域**。实时指标、容器终端、容器日志流等
+   WebSocket 通道经主节点隧道透传到节点 agent；用户 / 升级 / 设置 / 备份 / 安全入口 /
+   通知 / 商店 / 堡垒机 / 节点自身管理属于「面板自身域」——不挂到 agent 链上。
+2. **凭据不外泄**。反代时剥离 `Authorization` / `Cookie` / `EntranceCode`，
    节点只认 `X-Node-Token`。
-4. **不做本地兜底**。节点离线或令牌失效时直接把错误回给调用方（502 / 401），
+3. **不做本地兜底**。节点离线或令牌失效时直接把错误回给调用方（502 / 401），
    不会悄悄在本机执行。
-5. **入口与不变量**
+4. **入口与不变量**
    - agent 链**不走 EntranceGuard**：主节点不可能持有子节点的安全入口路径；
    - `/api/agent` 在**访问 URL 白名单**里豁免（机器对机器，主节点按 IP 访问，
      Host 头必然不在节点的白名单内），但在 **IP 白名单**里不豁免 ——
@@ -243,7 +242,8 @@ upgradable = has_update && !ignored && method != manual
 | 批量升级点名不存在的节点 | 逐条报「节点不存在」，整体仍 200（不静默跳过） |
 | 批量升级且无目标 | 400（前提未满足，不是「成功处理 0 台」） |
 | 访问未开放的面板自身域 | 404（未挂到 agent 链） |
-| 选中节点后看仪表盘 | 展示节点指标；不建 WebSocket，走 5 秒轮询 |
+| 选中节点后看仪表盘 | 展示节点指标；经 WS 隧道实时推送（票据由节点签发并核销） |
+| 选中节点后看容器日志 / 终端 | 经 WS 隧道连到节点（Upgrade 透传 + X-Node-Token） |
 
 对应自动化测试：`internal/server/hostnode_api_test.go`、
 `internal/server/node_gateway_api_test.go`、`internal/service/hostnode/metric_test.go`、

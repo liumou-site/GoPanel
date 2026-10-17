@@ -4,7 +4,6 @@ import { request, nodeScopedWsUrl } from "@/api/client";
 import type { PortQuery } from "@/types/system/request";
 import type {
   HostEnvironment,
-  HostMetrics,
   HostOverview,
   PortOverview,
 } from "@/types/system/response";
@@ -12,13 +11,6 @@ import type {
 export function getHostEnvironment() {
   return request<HostEnvironment>({
     url: "/system/environment",
-    method: "GET",
-  });
-}
-
-export function getHostMetrics() {
-  return request<HostMetrics>({
-    url: "/system/metrics",
     method: "GET",
   });
 }

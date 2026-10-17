@@ -4,7 +4,7 @@
  * 数据来源：
  *   - GET /api/system/overview 拉一次环境信息（静态字段，进程内基本不变）；
  *   - WS /api/system/metrics_stream 持续推送实时指标（默认 1 秒一帧），
- *     WS 不可用时由 useHostMetricsStream 自动降级为 5 秒 HTTP 轮询。
+ *     只走 WebSocket，断开自动重连，失败由状态标签明示（无轮询兜底）。
  *
  * 因此首次加载做一次阻塞 loading，之后不再整块 loading，避免刷新时页面闪烁。
  * 首页只展示汇总数据，端口明细请到「主机管理 → 端口监控」查看。
@@ -32,7 +32,7 @@ export default function HostPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string>("");
 
-  // 实时指标走 WS 流（断开自动降级轮询）
+  // 实时指标走 WS 流（断开自动重连，失败由状态标签明示）
   const { metrics, status } = useHostMetricsStream();
 
   const loadEnv = useCallback(async () => {
@@ -58,6 +58,14 @@ export default function HostPanel() {
 
   const warnings = metrics?.warnings ?? [];
   const streaming = status === "streaming";
+  const streamLabel =
+    status === "streaming" ? "实时推送" : status === "error" ? "连接失败" : "连接中";
+  const streamHint =
+    status === "streaming"
+      ? "数据每秒推送"
+      : status === "error"
+        ? "实时通道不可用，请检查网络或节点状态"
+        : "正在建立连接";
 
   return (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
@@ -79,11 +87,11 @@ export default function HostPanel() {
         title="宿主资源"
         extra={
           <Space size={8}>
-            <Tag color={streaming ? "green" : "orange"}>
-              {streaming ? "实时推送" : "轮询兜底"}
+            <Tag color={streaming ? "green" : status === "error" ? "red" : "orange"}>
+              {streamLabel}
             </Tag>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {streaming ? "数据每秒推送" : "WS 不可用，每 5 秒刷新"}
+              {streamHint}
             </Typography.Text>
             <Button
               size="small"
