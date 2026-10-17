@@ -136,8 +136,9 @@ async function blobErrorMessage(data: unknown): Promise<string | undefined> {
  * - 登录页自身接口的 401（账号密码错误 / 验证码错误 / 入口不匹配）：
  *   不跳转，由登录页展示后端错误文案。
  * - 会话/令牌超时（被动注销）：清除失效令牌后——
- *   安全入口启用时展示「安全入口拦截页」（引导重新通过入口地址进入，
- *   入口路径可能已被重置，直接回登录页反而会继续 401）；
+ *   安全入口启用且本地有入口记忆时回登录页（登录请求经拦截器携带
+ *   EntranceCode 头，可直接重新登录）；仅当入口记忆缺失（可能已被重置，
+ *   直接回登录页反而继续 401）时展示「安全入口拦截页」；
  *   未启用安全入口时回常规登录页（保留原跳转目标）。
  */
 function handleUnauthorized() {
@@ -148,7 +149,9 @@ function handleUnauthorized() {
   if (route.startsWith("/error/")) return;
   // 会话超时：失效令牌不再保留（否则跳转后仍会被 EntryGuard 放行进后台再次 401）
   setToken("");
-  if (isSafeEntryEnabled()) {
+  // 安全入口启用但本地没有入口记忆（新浏览器 / 记忆被清理 / 入口可能已重置）：
+  // 回登录页也无法携带有效入口，展示拦截页引导重新通过入口地址进入
+  if (isSafeEntryEnabled() && !getEntranceSegment()) {
     window.location.hash = "#/error/safe-entry";
     return;
   }

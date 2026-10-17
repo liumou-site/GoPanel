@@ -18,6 +18,7 @@ type cliOptions struct {
 	help         bool   // 显示帮助
 	entry        bool   // 打印安全访问入口 URL（-se）
 	reset        bool   // 重置安全入口随机路径（-sr）
+	disableEntry bool   // 关闭安全入口（-sd）：启用状态下被锁在外面时的命令行出口
 	baseURL      string // 站点地址前缀（-se=URL / -sr=URL）
 	resetPW      bool   // 重置后台密码（-rp）
 	resetPWValue string // -rp=<新密码> 或 -rp=<用户名>:<新密码>（空=随机生成）
@@ -57,6 +58,8 @@ var bareSubcommands = map[string]func(*cliOptions){
 	`entry`:          func(o *cliOptions) { o.entry = true },
 	`sr`:             func(o *cliOptions) { o.reset = true },
 	`reset-entry`:    func(o *cliOptions) { o.reset = true },
+	`sd`:             func(o *cliOptions) { o.disableEntry = true },
+	`disable-entry`:  func(o *cliOptions) { o.disableEntry = true },
 	`rp`:             func(o *cliOptions) { o.resetPW = true },
 	`reset-password`: func(o *cliOptions) { o.resetPW = true },
 	`install`:        func(o *cliOptions) { o.install = true },
@@ -118,6 +121,9 @@ func parseArgs(args []string) cliOptions {
 			if v := strings.TrimSpace(value); v != "" && !envBoolValue(v) {
 				opts.baseURL = v
 			}
+		case "sd", "disable-entry":
+			// -sd / -disable-entry：关闭安全入口（=on 等布尔写法视为裸 -sd）
+			opts.disableEntry = true
 		case "rp", "reset-password":
 			// -rp=<新密码> / -rp=<用户名>:<新密码>；=on 等布尔写法视为裸 -rp
 			//（合法密码至少 8 位两类字符，不会与这些字面量冲突）
@@ -209,6 +215,10 @@ func applyBareFlag(raw string, args []string, i int, opts *cliOptions) (int, boo
 	case "-sr", "--sr":
 		// 裸 -sr：重置安全入口随机路径并打印新入口
 		opts.reset = true
+		return 0, true
+	case "-sd", "--sd":
+		// 裸 -sd：关闭安全入口（登录页恢复常规地址访问）
+		opts.disableEntry = true
 		return 0, true
 	case "-rp", "--rp":
 		// 裸 -rp：管理员（创始人）密码重置为随机值并打印

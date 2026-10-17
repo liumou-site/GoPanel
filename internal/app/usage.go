@@ -19,6 +19,10 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
   -sr, -reset-entry[=URL]
                      重置安全入口随机路径并打印新入口 URL（旧地址立即失效），
                      URL 与地址列出口径同 -se
+  -sd, -disable-entry
+                     关闭安全入口：登录页恢复常规地址（直接访问端口根路径
+                     即可进入）。忘记入口且终端可达时的兜底出口；
+                     后台「安全入口」页面可随时重新开启
   -upgrade[=check|cancel]
                      检查更新并下载升级包（缺省动作），重启面板后自动替换生效。
                      不带值   检查 + 下载（升级包就绪后提示重启）
@@ -54,6 +58,7 @@ const usageText = `GoPanel 后端启动参数（环境变量优先）
   GOPANEL_DB_DEBUG    SQL 调试日志 true / false
   GOPANEL_ENTRY       置为 1 / true / yes / on 时等价 -se（打印安全访问入口 URL）
   GOPANEL_ENTRY_RESET 置为 1 / true / yes / on 时等价 -sr（重置安全入口随机路径）
+  GOPANEL_ENTRY_DISABLE 置为 1 / true / yes / on 时等价 -sd（关闭安全入口）
   GOPANEL_UPGRADE    置为 1 / true / yes / on 时等价 -upgrade（检查并下载）；
                       其余取值等价 -upgrade=<取值>（check / cancel / off）
                       （GOPANEL_UPGRADE_CHECK=on 等价 -upgrade=check）

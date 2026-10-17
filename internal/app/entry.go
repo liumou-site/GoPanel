@@ -34,16 +34,18 @@ import (
 
 // 安全入口相关的环境变量
 const (
-	envEntry      = "GOPANEL_ENTRY"
-	envEntryReset = "GOPANEL_ENTRY_RESET"
-	envBaseURL    = "GOPANEL_BASE_URL"
+	envEntry        = "GOPANEL_ENTRY"
+	envEntryReset   = "GOPANEL_ENTRY_RESET"
+	envEntryDisable = "GOPANEL_ENTRY_DISABLE"
+	envBaseURL      = "GOPANEL_BASE_URL"
 )
 
 // entryOptions 入口查询/重置的最终生效选项。
 type entryOptions struct {
-	show  bool   // 打印入口 URL
-	reset bool   // 重置随机入口路径
-	base  string // 站点地址前缀（scheme://host[:port]，可由 -se=URL 传入）
+	show    bool   // 打印入口 URL
+	reset   bool   // 重置随机入口路径
+	disable bool   // 关闭安全入口
+	base    string // 站点地址前缀（scheme://host[:port]，可由 -se=URL 传入）
 }
 
 // entryOptionsOf 合并命令行与环境变量来源（命令行优先，环境变量兜底）。
@@ -53,24 +55,26 @@ func entryOptionsOf(cli cliOptions, env entryOptions) entryOptions {
 		base = env.base
 	}
 	return entryOptions{
-		show:  cli.entry || env.show,
-		reset: cli.reset || env.reset,
-		base:  base,
+		show:    cli.entry || env.show,
+		reset:   cli.reset || env.reset,
+		disable: cli.disableEntry || env.disable,
+		base:    base,
 	}
 }
 
 // entryFromEnv 读取入口查询/重置的环境变量入口。
 func entryFromEnv() entryOptions {
 	return entryOptions{
-		show:  envBool(envEntry),
-		reset: envBool(envEntryReset),
-		base:  strings.TrimSpace(os.Getenv(envBaseURL)),
+		show:    envBool(envEntry),
+		reset:   envBool(envEntryReset),
+		disable: envBool(envEntryDisable),
+		base:    strings.TrimSpace(os.Getenv(envBaseURL)),
 	}
 }
 
 // entryRequested 是否请求了入口查询/重置（命令行或环境变量任一命中）。
 func entryRequested(opts entryOptions) bool {
-	return opts.show || opts.reset
+	return opts.show || opts.reset || opts.disable
 }
 
 // runEntryCommand 读取配置后执行入口查询/重置（命令行入口，不初始化日志与服务）。
@@ -114,6 +118,17 @@ func runEntry(cfg *config.Config, opts entryOptions) int {
 	store.SetDefault(db)
 	// 刻意不调用 store.Migrate：读取入口只需 KV 表，
 	// 未安装 / 未迁移的库直接按「未启用」输出即可，不必写库也不该刷屏迁移日志。
+	if opts.disable {
+		if _, derr := safesvc.SafeEntry.SetEnabled(false); derr != nil {
+			_, _ = fmt.Fprintf(os.Stdout, "关闭安全入口失败：%v\n", derr)
+			return 0
+		}
+		_, _ = fmt.Fprintln(os.Stdout, "安全入口已关闭：登录页恢复常规地址，直接访问端口根路径即可进入")
+		for _, base := range baseURLs {
+			_, _ = fmt.Fprintf(os.Stdout, "登录地址: %s/login\n", base)
+		}
+		return 0
+	}
 	info, err := safeEntryForCLI(opts.reset)
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stdout, "无法读取安全入口：%v\n", err)
