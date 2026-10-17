@@ -11,6 +11,12 @@
  *
  * 白名单必须与后端 server/routes_agent.go 的 registerAgentResources 保持一致：
  * 前端加了而后端没挂 → 404；后端挂了前端没加 → 切了节点还是看本机，静默错。
+ *
+ * WebSocket：浏览器 WS 无法携带 Authorization 头且绕开 request() 拦截器，
+ * 故 WS 地址在业务侧用 nodeScopedWsUrl 显式拼节点前缀（形如
+ * /node/<uuid>/system/metrics_stream）。主节点网关把 Upgrade 透传到子节点
+ * agent 并附加 X-Node-Token（见 service/nodegateway），票据仍由目标节点
+ * 签发与核销，不跨节点流转。
  */
 
 /** 持久化键（刷新页面后保持当前节点选择） */
@@ -46,7 +52,7 @@ const RESOURCE_PREFIXES = [
   "/cron",
   "/route",
   // 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）：仪表盘的性能面板据此跟着节点走。
-  // 注意 WS 指标流（/system/metrics_stream）不经反代，见 useHostMetricsStream。
+  // 实时指标 WS（/system/metrics_stream）同样可经反代隧道，见 nodeScopedWsUrl。
   "/system",
 ];
 
@@ -103,4 +109,29 @@ export function nodePrefixFor(url: string): string {
   if (!active || !active.uuid) return "";
   if (!isNodeScopedURL(url)) return "";
   return `/node/${active.uuid}`;
+}
+
+/**
+ * 为 WebSocket 路径计算节点前缀（与 REST 拦截器同源）。
+ *
+ * 浏览器 WebSocket 无法携带 Authorization 头、也绕开了 request() 拦截器，
+ * 因此各资源 WS 流（实时指标 / Docker 日志 / Docker 终端）必须在业务侧
+ * 显式拼节点前缀。选中远程节点时返回 /node/<uuid>，本机或非资源域返回空串。
+ */
+export function wsNodePrefix(path: string): string {
+  if (!active || !active.uuid) return "";
+  return isNodeScopedURL(path) ? `/node/${active.uuid}` : "";
+}
+
+/**
+ * 生成 WebSocket 地址（含安全入口前缀与节点前缀），供各资源 WS 流复用。
+ *
+ * 例：本机 → ws://host/api/system/metrics_stream?ticket=…
+ *     远程 → ws://host/api/node/<uuid>/system/metrics_stream?ticket=…
+ * 后者由主节点网关把 Upgrade 透传到子节点 agent（自动附加 X-Node-Token）。
+ */
+export function nodeScopedWsUrl(path: string): string {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const base = import.meta.env.BASE_URL || "/";
+  return `${proto}://${location.host}${base}api${wsNodePrefix(path)}${path}`;
 }

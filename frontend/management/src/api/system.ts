@@ -1,6 +1,6 @@
 /** 宿主机运行环境与实时性能指标 API（后台仪表盘使用） */
 
-import { request } from "@/api/client";
+import { request, nodeScopedWsUrl } from "@/api/client";
 import type { PortQuery } from "@/types/system/request";
 import type {
   HostEnvironment,
@@ -53,11 +53,15 @@ export function createHostMetricsTicket() {
   });
 }
 
-/** 实时指标流 WebSocket 地址（含安全入口前缀与票据） */
+/**
+ * 实时指标流 WebSocket 地址（含节点前缀与票据）。
+ *
+ * 选中远程节点时自动带 /node/<uuid> 前缀：主节点网关把 Upgrade 透传到
+ * 子节点 agent（X-Node-Token 由网关附加），票据由目标节点签发与核销；
+ * 本机时保持原直连路径。
+ */
 export function hostMetricsStreamUrl(ticket: string): string {
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  const base = import.meta.env.BASE_URL || "/";
-  return `${proto}://${location.host}${base}api/system/metrics_stream?ticket=${encodeURIComponent(ticket)}`;
+  return `${nodeScopedWsUrl("/system/metrics_stream")}?ticket=${encodeURIComponent(ticket)}`;
 }
 
 export function getHostPorts(params: PortQuery = {}) {

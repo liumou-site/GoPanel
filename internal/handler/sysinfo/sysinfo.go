@@ -32,14 +32,26 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 
 // RegisterRead 只注册只读端点（环境 / 指标 / 概览 / 端口）。
 //
-// 供 agent 链复用：主节点把系统指标请求转发到节点时只需要这几个只读接口。
-// metrics_ticket 不在此列——它签发的票据是给浏览器连**本机** WebSocket 用的，
-// 而 WebSocket 不经反代，挂上去只会让人误以为「远程节点也支持实时流」。
+// 主链 Register 的只读子集：实时指标 WebSocket 端点由 RegisterPublic
+// （免登录、票据鉴权）承担，登录链上不重复注册同一路径。
 func (h *Handler) RegisterRead(g *gin.RouterGroup) {
 	g.GET(`environment`, h.Environment)
 	g.GET(`metrics`, h.Metrics)
 	g.GET(`overview`, h.Overview)
 	g.GET(`ports`, h.Ports)
+}
+
+// RegisterAgent 注册 agent 链端点（只读 + 实时指标 WebSocket）。
+//
+// 供子节点 agent 链复用：主节点把系统指标 REST 与实时指标 WS 反代到节点时，
+// 需要只读接口、票据签发与 WS 推流三个能力。鉴权由 agent 链的 NodeTokenAuth
+// 整体承担（X-Node-Token，见 middleware/nodeauth.go）；WS 侧仍是「目标节点
+// 签票据、目标节点核销」：浏览器先经反代 REST 取票据，再凭票据经反代 WS 连接，
+// 票据不跨节点流转。
+func (h *Handler) RegisterAgent(g *gin.RouterGroup) {
+	h.RegisterRead(g)
+	g.POST(`metrics_ticket`, h.MetricsTicket)
+	g.GET(`metrics_stream`, h.MetricsStream)
 }
 
 // Environment 运行环境信息。

@@ -5,9 +5,15 @@
  * 配置变化时通过同一条连接重新下发（服务端停旧流起新流，无需重连）；
  * 连接异常断开时自动重试（最多 3 次）。日志行本地缓冲、定时批量刷新，
  * 只保留最近 MAX_LINES 行，避免长时间追踪把内存撑爆。
+ *
+ * 远程节点：选中受管节点时 WS 地址自动带 /node/<uuid> 前缀（nodeScopedWsUrl），
+ * 票据经反代 REST 由目标节点签发、WS 经主节点隧道由目标节点核销；切换节点
+ * 时按节点 UUID 重建连接，避免追到上一台机器的日志。
  */
 import { useEffect, useRef, useState } from "react";
+import { nodeScopedWsUrl } from "@/api/client";
 import { createDockerLogTicket } from "@/api/docker";
+import { useNode } from "@/context/NodeContext";
 import type { DockerLogFrame, DockerLogQuery } from "@/types/docker/logs";
 
 /** 本地保留的最大行数（超出丢弃最早的行） */
@@ -43,6 +49,9 @@ export function useLogStream(config: LogStreamConfig) {
   const aliveRef = useRef(true);
   const retryRef = useRef(0);
   const retryTimerRef = useRef<number | null>(null);
+  // 节点 UUID 参与连接生命周期：切换节点（含本机 ↔ 远程）时重建连接
+  const { current } = useNode();
+  const nodeKey = current?.uuid ?? "";
 
   configRef.current = config;
 
@@ -75,9 +84,7 @@ export function useLogStream(config: LogStreamConfig) {
       createDockerLogTicket()
         .then(({ ticket }) => {
           if (!aliveRef.current) return;
-          const proto = location.protocol === "https:" ? "wss" : "ws";
-          const base = import.meta.env.BASE_URL || "/";
-          const url = `${proto}://${location.host}${base}api/manager/docker/log_stream?ticket=${encodeURIComponent(ticket)}`;
+          const url = `${nodeScopedWsUrl("/manager/docker/log_stream")}?ticket=${encodeURIComponent(ticket)}`;
           const ws = new WebSocket(url);
           wsRef.current = ws;
           ws.onopen = () => {
@@ -141,9 +148,9 @@ export function useLogStream(config: LogStreamConfig) {
       wsRef.current = null;
       setStatus("idle");
     };
-    // 目标（类型 + 容器 / 编排名）变化才重建连接；查询参数变化走 sendConfig
+    // 目标（类型 + 容器 / 编排名）与节点变化才重建连接；查询参数变化走 sendConfig
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.type, config.container, config.compose]);
+  }, [config.type, config.container, config.compose, nodeKey]);
 
   useEffect(() => {
     // 查询参数变化：连接可用时原地下发新配置（服务端停旧流起新流）

@@ -4,11 +4,14 @@
  * 通过一次性票据建立 WebSocket 通道，后端桥接容器内 sh Shell：
  * - 二进制帧为终端数据；文本帧为 { type: "resize" } 控制消息
  * - FitAddon 自适应容器尺寸，resize 时通知后端 ExecResize
+ * - 选中远程节点时 WS 地址自动带 /node/<uuid> 前缀（nodeScopedWsUrl），
+ *   票据由目标节点签发、经主节点 WS 隧道在目标节点核销
  */
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { nodeScopedWsUrl } from "@/api/client";
 import "@xterm/xterm/css/xterm.css";
 import "../Bastion/terminal.css";
 
@@ -57,9 +60,7 @@ export default function DockerTerminal() {
     }
     term.writeln("\x1b[36m正在建立连接...\x1b[0m");
 
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const base = import.meta.env.BASE_URL || "/";
-    const wsUrl = `${proto}://${location.host}${base}api/manager/docker/terminal?ticket=${encodeURIComponent(ticket)}&cols=${term.cols}&rows=${term.rows}`;
+    const wsUrl = `${nodeScopedWsUrl("/manager/docker/terminal")}?ticket=${encodeURIComponent(ticket)}&cols=${term.cols}&rows=${term.rows}`;
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
     let opened = false;

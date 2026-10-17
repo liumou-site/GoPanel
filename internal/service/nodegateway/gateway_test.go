@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 )
 
 // newProxyFront 起一个真实 HTTP 前置服务，把 /:id/*path 交给反代处理。
@@ -106,5 +107,48 @@ func TestReverseProxyBackendDown(t *testing.T) {
 	}
 	if !strings.Contains(string(body), `节点不可达`) {
 		t.Fatalf("应回传 onError 文案，实际 %s", string(body))
+	}
+}
+
+// TestReverseProxyWebSocketTunnel 反代须透传 WebSocket Upgrade：
+// 子节点按 X-Node-Token 放行并推帧，浏览器经主节点隧道收到同一帧。
+// 这是「子节点 ↔ 主节点 WS 通讯」的网关侧验证——终端 / 日志流 / 指标流
+// 全部依赖这条隧道，升级失败会在浏览器侧表现为「连接失败」而非可诊断的 502。
+func TestReverseProxyWebSocketTunnel(t *testing.T) {
+	var gotToken string
+	child := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotToken = r.Header.Get(`X-Node-Token`)
+		up := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+		conn, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_ = conn.WriteMessage(websocket.TextMessage, []byte(`hello-from-node`))
+		// 读到对端数据或关闭帧后退出，避免 handler 提前返回把连接掐断
+		_, _, _ = conn.ReadMessage()
+	}))
+	t.Cleanup(child.Close)
+	u, err := url.Parse(child.URL)
+	if err != nil {
+		t.Fatalf("解析子节点地址失败: %v", err)
+	}
+
+	front := newProxyFront(t, &Target{Scheme: u.Scheme, Host: u.Host, Token: `tok-ws`})
+	wsURL := `ws` + strings.TrimPrefix(front.URL, `http`) + `/node-uuid/system/metrics_stream`
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if err != nil {
+		t.Fatalf("经主节点建立 WS 隧道失败: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if gotToken != `tok-ws` {
+		t.Fatalf("子节点应收到 X-Node-Token，实际 %q", gotToken)
+	}
+	_, msg, err := conn.ReadMessage()
+	if err != nil {
+		t.Fatalf("读取子节点帧失败: %v", err)
+	}
+	if string(msg) != `hello-from-node` {
+		t.Fatalf("应原样中继子节点帧，实际 %q", string(msg))
 	}
 }

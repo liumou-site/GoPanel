@@ -9,11 +9,10 @@
  * 自动回落到 intervalMs 的 HTTP 轮询，保证面板在 WS 不可用（如反向代理未开
  * Upgrade）时数据不中断。降级期间会按退避节奏重试 WS，恢复后自动切回。
  *
- * 远程节点：选中受管节点后**一律不建 WS**，直接走 HTTP 轮询。
- * 指标流的 WS 端点在主节点本机进程里推送的是**主节点自己**的指标，
- * 而浏览器连的永远是主节点（WebSocket 不经反代）—— 直连会静默显示错机器的数据，
- * 这比「没有实时流」糟糕得多。轮询走 /system/metrics，该 URL 会被请求拦截器
- * 加上节点前缀，因此拿到的是节点的指标。
+ * 远程节点：选中受管节点后 WS 地址自动带 /node/<uuid> 前缀（见
+ * api/client/node.ts 的 nodeScopedWsUrl）——票据经反代 REST 由目标节点签发，
+ * WS 经主节点隧道透传到目标节点核销，因此拿到的是**节点**的实时指标；
+ * 切换节点时按节点 UUID 重建连接，避免沿用上一台的旧值。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -55,9 +54,10 @@ export function useHostMetricsStream(): HostMetricsStream {
   const [metrics, setMetrics] = useState<HostMetrics | null>(null);
   const [status, setStatus] = useState<HostMetricsStreamStatus>("idle");
   const [warnings, setWarnings] = useState<string[]>([]);
-  // 远程节点（受管节点）不建 WS，改轮询（理由见文件头注释）
+  // 节点 UUID 参与连接生命周期：切换节点（含本机 ↔ 远程）时重建 WS，
+  // 保证连到的是当前选中节点；空串表示本机
   const { current } = useNode();
-  const remote = !!current;
+  const nodeKey = current?.uuid ?? "";
 
   const wsRef = useRef<WebSocket | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
@@ -137,7 +137,7 @@ export function useHostMetricsStream(): HostMetricsStream {
   const connect = useCallback(() => {
     // 每次发起连接前清掉待重试的定时器，避免重探与重试同时建连
     clearRetryTimer();
-    if (!aliveRef.current || remote || !wsSupported()) {
+    if (!aliveRef.current || !wsSupported()) {
       startFallback();
       return;
     }
@@ -197,7 +197,7 @@ export function useHostMetricsStream(): HostMetricsStream {
         if (!aliveRef.current) return;
         startFallback();
       });
-  }, [remote, startFallback, stopFallback, clearRetryTimer]);
+  }, [nodeKey, startFallback, stopFallback, clearRetryTimer]);
 
   // connect 每次重建时同步进 ref（供重探调用）
   connectRef.current = connect;

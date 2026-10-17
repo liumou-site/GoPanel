@@ -89,6 +89,9 @@ func registerAgentResources(g *gin.RouterGroup) {
 	dnsaccounthandler.New(dnsaccountsvc.NewService()).Register(g.Group(`/dnsaccount`))
 	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(g.Group(`/manager/dns`))
 	dockerhandler.New(dockersvc.Svc).Register(g.Group(`/manager/docker`))
+	// 容器 WebSocket 终端 / 日志流：REST 票据端点已随 Register 挂上，
+	// 这里补齐 WS 端点本身，供主节点 WS 反代后凭目标节点票据连接
+	dockerhandler.New(dockersvc.Svc).RegisterAgentWS(g.Group(`/manager/docker`))
 	filehandler.New(filesvc.Svc).Register(g.Group(`/manager/file`))
 	serviceshandler.New().Register(g.Group(`/manager/services`))
 	databasehandler.New(dbsvc.Svc).Register(g.Group(`/manager/database`))
@@ -96,7 +99,8 @@ func registerAgentResources(g *gin.RouterGroup) {
 	porthandler.New(portsvc.PortSvc).Register(g.Group(`/port`))
 	cronhandler.New().Register(g.Group(`/cron`))
 	routehandler.New(routesvc.Svc).Register(g.Group(`/route`))
-	// 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）：只读端点，
-	// 面板的仪表盘与节点监控都靠它取数；票据类端点刻意不挂（见 RegisterRead 注释）
-	sysinfohandler.New(sysinfosvc.SysInfoSvc).RegisterRead(g.Group(`/system`))
+	// 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）+ 实时指标 WebSocket：
+	// 只读端点 + 票据签发 + WS 推流一起挂上，仪表盘切到本节点后即可实时取数；
+	// 链级鉴权由 NodeTokenAuth 承担，WS 票据仍由节点本机签发与核销
+	sysinfohandler.New(sysinfosvc.SysInfoSvc).RegisterAgent(g.Group(`/system`))
 }

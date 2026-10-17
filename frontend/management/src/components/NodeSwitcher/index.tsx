@@ -4,7 +4,8 @@
  * 两处使用：
  *   - NodeSwitcher：头部紧凑下拉，全局随时切换；
  *   - NodeBanner：资源管理页顶部的提示条，明确「现在管的是哪台机器」，
- *     并给出一键回本机与远程节点能力边界（WebSocket 类功能不支持）。
+ *     并给出一键回本机。远程节点实时数据（指标流 / Docker 日志 / 终端）
+ *     经主节点 ↔ 子节点 WebSocket 隧道同步（见 api/client/node.ts）。
  */
 import { Select, Tag } from "antd";
 import { CloudServerOutlined, WarningOutlined } from "@ant-design/icons";
@@ -92,7 +93,7 @@ export function NodeBanner({ pathname }: { pathname: string }) {
         {detail ? statusTag(detail.status) : null}
       </span>
       <span className="gpt-node-banner-tip">
-        <WarningOutlined /> 终端、实时日志等 WebSocket 功能暂不支持远程节点
+        <WarningOutlined /> 远程节点实时数据经主节点与子节点 WebSocket 通道同步
       </span>
       <button
         type="button"

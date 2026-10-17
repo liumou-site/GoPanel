@@ -42,6 +42,8 @@ export {
   setActiveNode,
   isNodeScopedURL,
   nodePrefixFor,
+  nodeScopedWsUrl,
+  wsNodePrefix,
   type ActiveNode,
 } from "./node";
 

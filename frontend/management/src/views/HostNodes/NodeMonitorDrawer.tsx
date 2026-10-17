@@ -3,7 +3,9 @@
  *
  * 数据来源：
  *   - 实时：GET /api/node/<uuid>/system/overview（主节点反代到节点），10 秒轮询。
- *     不用 WebSocket：指标流不经反代，远程节点拿不到，见 useHostMetricsStream 的说明；
+ *     与历史曲线共用同一次取数节奏，保持图表数据源单一；实时指标流虽有
+ *     WS 隧道可用（见 useHostMetricsStream），但抽屉面向单节点查看场景，
+ *     轮询已足够且实现更简单；
  *   - 历史：GET /api/hostnode/<uuid>/metrics?range=…（主节点侧时序库，已分桶聚合）。
  *
  * 两个请求都写全路径、不经全局节点前缀改写——抽屉看的是「这一台」，

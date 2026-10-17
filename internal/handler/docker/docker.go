@@ -122,3 +122,14 @@ func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
 	g.GET(`terminal`, h.Terminal)
 	g.GET(`log_stream`, h.LogStream)
 }
+
+// RegisterAgentWS 注册 agent 链 WebSocket 端点（容器终端 / 日志流）。
+//
+// 票据签发端点（terminal_ticket / logs_ticket）已随 Register 挂上 agent 链，
+// 这里补齐 WS 端点本身：浏览器先经反代 REST 向目标节点取票据，再凭票据经
+// 主节点 WS 反代连接到目标节点核销。链级鉴权由 NodeTokenAuth（X-Node-Token）
+// 承担，与登录链的 RegisterPublic 互不冲突（前缀不同）。
+func (h *Handler) RegisterAgentWS(g *gin.RouterGroup) {
+	g.GET(`terminal`, h.Terminal)
+	g.GET(`log_stream`, h.LogStream)
+}

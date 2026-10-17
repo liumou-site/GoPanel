@@ -6,10 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gorilla/websocket"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
 	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
@@ -193,6 +196,40 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 		if !strings.Contains(out, `"code":200`) {
 			t.Fatalf("资源反代应回传子节点信封: %s", out)
+		}
+	}
+
+	// 实时指标 WS 反代：浏览器经主节点反代取子节点票据（agent 链签发）→
+	// 凭票据经主节点 WS 隧道连到子节点 metrics_stream → 首帧即收到指标帧。
+	// 这条链路即「子节点 ↔ 主节点 WS 通讯」：WS 握手仍走主节点会话约束，
+	// 到达子节点后由 NodeTokenAuth 与节点侧一次性票据双重校验。
+	{
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/node/" + nodeUUID + "/system/metrics_ticket"})
+		if code != http.StatusOK {
+			t.Fatalf("经反代签发票据应 200，实际 %d: %s", code, out)
+		}
+		var ticketBody struct {
+			Data struct {
+				Ticket string `json:"ticket"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(out), &ticketBody); err != nil || ticketBody.Data.Ticket == `` {
+			t.Fatalf("应返回一次性票据: %s (err=%v)", out, err)
+		}
+		wsURL := `ws` + strings.TrimPrefix(masterSrv.URL, `http`) + `/api/node/` + nodeUUID + `/system/metrics_stream?ticket=` + url.QueryEscape(ticketBody.Data.Ticket)
+		wsHeader := http.Header{}
+		wsHeader.Set(`Cookie`, masterCookie)
+		conn, _, err := websocket.DefaultDialer.Dial(wsURL, wsHeader)
+		if err != nil {
+			t.Fatalf("经主节点建立 WS 隧道失败: %v", err)
+		}
+		defer func() { _ = conn.Close() }()
+		_, msg, err := conn.ReadMessage()
+		if err != nil {
+			t.Fatalf("读取指标首帧失败: %v", err)
+		}
+		if !strings.Contains(string(msg), `"event":"metrics"`) {
+			t.Fatalf("首帧应为指标帧: %s", string(msg))
 		}
 	}
 
