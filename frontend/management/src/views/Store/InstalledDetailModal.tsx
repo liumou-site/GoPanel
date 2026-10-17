@@ -1,4 +1,5 @@
 /** 已安装应用详情弹窗（自 InstalledPanel.tsx 拆分） */
+import { useState } from "react";
 import {
   Alert,
   Button,
@@ -10,12 +11,17 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { ExportOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import {
+  EditOutlined,
+  ExportOutlined,
+  FolderOpenOutlined,
+} from "@ant-design/icons";
 import type { StoreInstalledDetail } from "@/types/store/response";
 import { formatDateTime } from "@/utils/format";
 import CopyButton from "@/components/CopyButton";
 import { normalizeExternalURL } from "./storeLinks";
 import { openWorkDirInFileManager } from "./workDirJump";
+import EnvEditModal from "./EnvEditModal";
 
 interface Props {
   detail: StoreInstalledDetail | null; /** 已安装应用详情（必填，null 表示未加载） */
@@ -28,6 +34,7 @@ export default function InstalledDetailModal({
   loading,
   onClose,
 }: Props) {
+  const [envEditing, setEnvEditing] = useState(false);
   const stackURL = normalizeExternalURL(detail?.repo_raw_url || "");
   /** 工作目录绝对路径优先，缺省退回相对路径（老记录未补字段时也能点） */
   const workDir = detail?.work_dir_abs || detail?.record?.work_dir || "";
@@ -99,14 +106,26 @@ export default function InstalledDetailModal({
             ? `systemd 单元（gopanel-${detail.record.ident}.service）`
             : "编排文件（compose.yaml）"}
         </h4>
-        {!detail?.missing && (
-          <CopyButton
-            size="small"
-            label={binary ? "UNIT" : "YAML"}
-            getText={() => detail?.compose || ""}
-            disabled={!detail?.compose}
-          />
-        )}
+        <Space size={4}>
+          {binary && (
+            <Button
+              size="small"
+              type="link"
+              icon={<EditOutlined />}
+              onClick={() => setEnvEditing(true)}
+            >
+              编辑环境变量（.env）
+            </Button>
+          )}
+          {!detail?.missing && (
+            <CopyButton
+              size="small"
+              label={binary ? "UNIT" : "YAML"}
+              getText={() => detail?.compose || ""}
+              disabled={!detail?.compose}
+            />
+          )}
+        </Space>
       </div>
       {detail?.missing ? (
         <Alert
@@ -162,6 +181,11 @@ export default function InstalledDetailModal({
           {detail?.compose || ""}
         </pre>
       )}
+      {/* 二进制应用：编辑 .env 变量文件（保存后服务运行中自动重启生效） */}
+      <EnvEditModal
+        installedId={envEditing ? detail?.record?.id ?? null : null}
+        onClose={() => setEnvEditing(false)}
+      />
     </Modal>
   );
 }

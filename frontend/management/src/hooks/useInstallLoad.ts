@@ -14,6 +14,7 @@ export function useInstallLoad(opts: {
   open: boolean;
   form: FormInstance;
   setDetail: (d: StoreAppItem | null) => void;
+  setInstallType: (t: string) => void;
   setChannel: (c: string) => void;
   setStep: (s: number) => void;
   setTaskId: (id: string) => void;
@@ -35,6 +36,7 @@ export function useInstallLoad(opts: {
     open,
     form,
     setDetail,
+    setInstallType,
     setChannel,
     setStep,
     setTaskId,
@@ -56,6 +58,10 @@ export function useInstallLoad(opts: {
     getStoreAppDetail(app.id)
       .then((data) => {
         setDetail(data);
+        // 多类型应用安装类型默认取主类型（types[0]，缺省回退 type 字段）
+        setInstallType(
+          data.types && data.types.length > 0 ? data.types[0] : data.type,
+        );
         setChannel(data.channel || "");
         form.resetFields();
         form.setFieldsValue(buildInitialValues(data.options || []));

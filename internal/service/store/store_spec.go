@@ -25,7 +25,8 @@ type StoreAppSpec struct {
 	Name         string             // 应用展示名
 	Version      string             // 应用版本
 	Category     string             // 应用分类
-	Type         string             // 应用类型：docker / binary（空=docker）
+	Type         string             // 主应用类型：docker / binary（Types[0]，保持旧字段语义）
+	Types        []string           // 支持的全部应用类型（docker / binary；可同时声明两种）
 	Icon         string             // 应用图标 URL
 	Homepage     string             // 应用主页
 	Repository   string             // 源码仓库地址
@@ -173,6 +174,28 @@ type StoreHealthCheck struct {
 // FileSchemaName 返回应用描述文件名的规范称谓
 func FileSchemaName() string { return `app.toml` }
 
+// HasType 报告应用是否支持指定部署类型（docker / binary）。
+func (s *StoreAppSpec) HasType(typ string) bool {
+	for _, t := range s.Types {
+		if t == typ {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveStoreInstallType 解析本次安装的部署类型：requested 为空取应用主类型
+// （兼容既有无类型参数的调用）；非空必须落在应用声明的类型范围内，否则报错。
+func resolveStoreInstallType(spec *StoreAppSpec, requested string) (string, error) {
+	if strings.TrimSpace(requested) == `` {
+		return spec.Type, nil
+	}
+	if !spec.HasType(requested) {
+		return ``, fmt.Errorf(`应用 %s 不支持安装类型 %q（支持：%s）`, spec.Ident, requested, strings.Join(spec.Types, ` / `))
+	}
+	return requested, nil
+}
+
 // ParseStoreApp 解析并规范化应用描述 TOML
 func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	raw := &appFileRaw{}
@@ -183,13 +206,18 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	if err != nil {
 		return nil, err
 	}
+	types, err := normalizeStoreTypes(raw.Type)
+	if err != nil {
+		return nil, err
+	}
 	spec := &StoreAppSpec{
 		Schema:       strings.TrimSpace(raw.Schema),
 		Ident:        strings.TrimSpace(raw.Ident),
 		Name:         strings.TrimSpace(raw.Name),
 		Version:      strings.TrimSpace(raw.Version),
 		Category:     normalizeStoreCategory(raw.Category),
-		Type:         normalizeStoreType(raw.Type),
+		Type:         types[0],
+		Types:        types,
 		Icon:         strings.TrimSpace(raw.Icon),
 		Homepage:     strings.TrimSpace(raw.Homepage),
 		Repository:   strings.TrimSpace(raw.Repository),
@@ -208,18 +236,20 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		Requires:     raw.Requires,
 		Raw:          data,
 	}
-	if spec.Type == StoreTypeBinary {
+	// 类型与描述段的一致性：声明了 binary 就必须有 [binary] 段（否则安装无从
+	// 下载）；[binary] 段存在但没声明 binary 类型同样报错（作者写错一半）。
+	// compose 模板与 binary 段允许共存 —— 同一个应用可同时发布两种部署形态。
+	if spec.HasType(StoreTypeBinary) {
 		binary, err := normalizeStoreBinary(raw.Binary)
 		if err != nil {
 			return nil, err
 		}
 		spec.Binary = binary
-		// 类型互斥：二进制应用不提供 compose 模板（同一应用只能有一种部署形态）
-		if spec.Compose != `` {
-			return nil, fmt.Errorf(`应用声明了 type = binary 又提供了 compose 模板，两种类型互斥，请去掉其一`)
-		}
 	} else if raw.Binary != nil {
-		return nil, fmt.Errorf(`应用声明了 [binary] 段但 type 不是 binary，请在 app.toml 顶层声明 type = "binary"`)
+		return nil, fmt.Errorf(`应用声明了 [binary] 段但 type 不含 binary，请在 app.toml 顶层声明 type = "binary" 或 type = ["docker", "binary"]`)
+	}
+	if spec.Compose != `` && !spec.HasType(StoreTypeDocker) {
+		return nil, fmt.Errorf(`应用提供了 compose 模板但 type 不含 docker，请声明 type = "docker" 或 type = ["docker", "binary"]`)
 	}
 	networks, err := normalizeStoreNetworks(raw.Networks)
 	if err != nil {

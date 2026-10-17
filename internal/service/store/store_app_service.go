@@ -19,7 +19,8 @@ import (
 // StoreAppView 应用视图（应用元数据 + 参数定义 + 是否已安装）。
 // 字段的 json 标签与前端 src/api/store.ts 的 StoreAppItem 一一对应。
 type StoreAppView struct {
-	*storedata.App                     // 应用元数据（json 标签见 storedata.App，含 type）
+	*storedata.App                     // 应用元数据（json 标签见 storedata.App，含 type=主类型）
+	Types            []string          `json:"types"`                 // 支持的全部部署类型（docker / binary；多类型应用含两种，安装时可选择）
 	Options          []StoreOption     `json:"options"`               // 动态参数定义
 	Volumes          []StoreMount      `json:"volumes"`               // 卷挂载建议
 	Ports            []StorePort       `json:"ports"`                 // 端口暴露建议
@@ -107,12 +108,17 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 	}
 	views := make([]*StoreAppView, 0, len(rows))
 	for _, app := range rows {
-		if !query.MatchesKeyword(app) || !query.MatchesType(app) {
+		if !query.MatchesKeyword(app) {
 			continue
 		}
 		spec, specErr := ParseStoreApp([]byte(app.Spec))
 		if specErr != nil {
 			logger.Warn(`解析商店应用描述失败`, zap.String(`ident`, app.Ident), zap.Error(specErr))
+			continue
+		}
+		// 类型筛选按 spec 声明的全量类型匹配：多类型应用（如 docker+binary）
+		// 在任意一种类型筛选下都应命中，而非只看主类型
+		if query.Type != nil && strings.TrimSpace(*query.Type) != `` && !spec.HasType(strings.TrimSpace(*query.Type)) {
 			continue
 		}
 		view := s.toViewWithRepo(app, spec, repoIndex[app.RepoKey])
@@ -214,6 +220,7 @@ func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
 func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, repo *storedata.Repo) *StoreAppView {
 	return &StoreAppView{
 		App:              app,
+		Types:            spec.Types,
 		ProjectURL:       ProjectURL(app, repo),
 		ProjectAuthor:    ProjectAuthor(app),
 		ProjectAuthorURL: ProjectAuthorURL(app, repo),

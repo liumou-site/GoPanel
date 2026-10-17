@@ -76,6 +76,22 @@ export interface StoreInstalledDetail {
   repo_raw_url: string;
 }
 
+/** 已安装应用变量文件（.env 编辑弹窗展示） */
+export interface StoreInstalledEnv {
+  /** 安装类型（docker / binary） */
+  type: string;
+  /** 变量文件绝对路径 */
+  env_file: string;
+  /** 当前文件内容（KEY=VALUE 行） */
+  content: string;
+  /** systemd 服务名（binary 应用；docker 为空） */
+  service: string;
+  /** 服务是否运行中（binary 应用） */
+  active: boolean;
+  /** 变量模板内容（.env.example，编辑参考） */
+  example?: string;
+}
+
 /** 卸载动作预览 / 执行结果（关联资源清单仅预览时返回，供卸载对话框展示） */
 export interface StoreUninstallResult {
   logs: string;

@@ -38,6 +38,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`installed`, h.Installed)
 	g.GET(`installed/:id`, h.InstalledDetail)
 	g.GET(`installed/:id/logs`, h.InstalledLogs)
+	g.GET(`installed/:id/env`, h.InstalledEnv)
+	g.PUT(`installed/:id/env`, h.InstalledEnvSave)
 	g.POST(`installed/:id/power`, h.InstalledPower)
 	g.POST(`installed/:id/uninstall`, h.InstalledUninstall)
 }

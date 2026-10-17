@@ -33,6 +33,8 @@ export function useInstallDrawer(
   const installExtras = useInstallExtras();
   const { customKeys, normalizeExtraEnv } = installExtras;
   const [detail, setDetail] = useState<StoreAppItem | null>(null);
+  /** 本次安装的部署类型：多类型应用由向导第一步选择（单类型应用取主类型） */
+  const [installType, setInstallType] = useState("");
   const [step, setStep] = useState(STEP_PARAMS);
   /** 挂载配置文件配置行（宿主机路径可改、可新增、属主属组） */
   const {
@@ -96,6 +98,7 @@ export function useInstallDrawer(
     open,
     form,
     setDetail,
+    setInstallType,
     setChannel,
     setStep,
     setTaskId,
@@ -164,6 +167,7 @@ export function useInstallDrawer(
         mounts: submit.mounts,
         ports: submit.ports,
         channel,
+        type: installType,
         customOptions: submit.customOptions,
         extraEnv: submit.extraEnv,
       });
@@ -177,6 +181,7 @@ export function useInstallDrawer(
         submit.databases,
         submit.ports,
         permissionsConfirmed,
+        installType,
       );
       setStep(STEP_COMPOSE);
     } catch (err) {
@@ -184,7 +189,7 @@ export function useInstallDrawer(
     } finally {
       setPlanning(false);
     }
-  }, [detail, refreshCompose, collectSubmit, channel, generated]);
+  }, [detail, refreshCompose, collectSubmit, channel, generated, installType]);
 
   /** 回到第 1 步：已填参数、渠道与编排内容（含手工编辑）全部保留，仅切换步骤 */
   const handleBackStep = useCallback(() => setStep(STEP_PARAMS), []);
@@ -210,6 +215,7 @@ export function useInstallDrawer(
         execute: true,
         auto_start: autoStart,
         channel,
+        type: installType,
         compose: override,
         databases,
         custom_options: customKeys,
@@ -246,6 +252,7 @@ export function useInstallDrawer(
     compose,
     generated,
     binaryPlan,
+    installType,
     customKeys,
     normalizeExtraEnv,
     collectSubmit,
@@ -257,6 +264,8 @@ export function useInstallDrawer(
   return {
     form,
     detail,
+    installType,
+    setInstallType,
     step,
     compose,
     setCompose,

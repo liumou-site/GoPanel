@@ -21,8 +21,14 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 	if err != nil {
 		return nil, err
 	}
+	// 部署类型：多类型应用由请求指定（Type 为空取主类型，兼容既有调用）
+	typ, err := resolveStoreInstallType(spec, req.Type)
+	if err != nil {
+		return nil, err
+	}
+	req.Type = typ
 	// 二进制应用：不走 compose / 数据库 / 挂载链路
-	if spec.Type == StoreTypeBinary {
+	if typ == StoreTypeBinary {
 		return s.buildBinaryInstallPlan(app, spec, req)
 	}
 	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）

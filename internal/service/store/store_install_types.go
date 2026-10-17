@@ -6,6 +6,7 @@ package service
 // StoreInstallResult 安装执行结果
 type StoreInstallResult struct {
 	Ident     string   `json:"ident"`      // 应用标识
+	Type      string   `json:"type"`       // 部署类型：docker / binary
 	Version   string   `json:"version"`    // 应用版本
 	Compose   string   `json:"compose"`    // 渲染后的编排文件内容
 	WorkDir   string   `json:"work_dir"`   // 落盘工作目录
@@ -76,6 +77,7 @@ type StoreApplyPort struct {
 // StoreApplyRequest 安装/升级请求（由 handler 组装，避免 service 依赖 HTTP 层）
 type StoreApplyRequest struct {
 	Ident       string            // 应用标识
+	Type        string            // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
 	Channel     string            // 版本类型（渠道），空值表示取应用缺省渠道
 	Values      map[string]string // 用户填写的变量值
 	Execute     bool              // 是否真正执行安装（false=仅 dry-run 预览）

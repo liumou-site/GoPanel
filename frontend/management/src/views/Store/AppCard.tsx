@@ -68,10 +68,20 @@ export default function AppCard({
       </Typography.Paragraph>
       <Space size={4} wrap>
         <Tag color="blue">{app.category}</Tag>
-        {app.type === "binary" ? (
-          <Tag color="purple">二进制</Tag>
-        ) : (
-          <Tag color="cyan">容器</Tag>
+        {/* 类型标签：多类型应用同时声明 docker 与 binary 时逐一展示 */}
+        {(app.types && app.types.length > 0
+          ? app.types
+          : [app.type]
+        ).map((t) =>
+          t === "binary" ? (
+            <Tag color="purple" key="binary">
+              二进制
+            </Tag>
+          ) : (
+            <Tag color="cyan" key="docker">
+              容器
+            </Tag>
+          ),
         )}
         {app.version ? <Tag>v{app.version}</Tag> : null}
         {app.open_source === "on" ? <Tag color="geekblue">开源</Tag> : null}

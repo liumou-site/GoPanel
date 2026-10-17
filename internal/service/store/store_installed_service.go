@@ -171,6 +171,7 @@ func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operato
 		Ident:       result.Ident,
 		AppName:     result.Ident,
 		Version:     result.Version,
+		Type:        result.Type,
 		WorkDir:     result.WorkDir,
 		EnvFile:     result.EnvFile,
 		Vars:        strings.Join(result.Vars, "\n"),
@@ -212,6 +213,7 @@ func (s *StoreService) ReadInstalledCompose(workDir string) (string, error) {
 // StoreApplyForm 安装/升级表单（handler 层解析请求后传入，避免 service 依赖 HTTP 上下文）
 type StoreApplyForm struct {
 	Ident       string            `json:"ident"`        // 应用标识
+	Type        string            `json:"type"`         // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
 	Channel     string            `json:"channel"`      // 版本类型（渠道）
 	Values      map[string]string `json:"values"`       // 用户填写的变量值
 	Execute     bool              `json:"execute"`      // 是否真正执行安装（false=仅 dry-run 预览）
@@ -238,6 +240,7 @@ type StoreApplyForm struct {
 func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
 	return &StoreApplyRequest{
 		Ident:                f.Ident,
+		Type:                 f.Type,
 		Channel:              f.Channel,
 		Values:               f.Values,
 		Execute:              f.Execute,

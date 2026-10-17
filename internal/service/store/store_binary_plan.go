@@ -16,11 +16,15 @@ import (
 // 复用的门禁：架构 / 渠道 / 必填参数 / 自定义环境变量（与 docker 类型同口径）；
 // 不涉及的环节：compose 渲染、挂载目录、数据库关联、配置初始化。
 func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest) (*StoreInstallPlan, error) {
-	if spec.Type != StoreTypeBinary {
-		return nil, fmt.Errorf(`应用 %s 不是二进制类型，无法生成二进制安装计划`, app.Ident)
+	typ, err := resolveStoreInstallType(spec, req.Type)
+	if err != nil {
+		return nil, err
+	}
+	if typ != StoreTypeBinary {
+		return nil, fmt.Errorf(`应用 %s 本次安装类型 %s 不是二进制，无法生成二进制安装计划`, app.Ident, typ)
 	}
 	if spec.Binary == nil {
-		return nil, fmt.Errorf(`应用 %s 声明了 type = binary 但缺少 [binary] 描述段`, app.Ident)
+		return nil, fmt.Errorf(`应用 %s 声明了 binary 类型但缺少 [binary] 描述段`, app.Ident)
 	}
 	if err := CheckStoreArch(spec); err != nil {
 		return nil, err

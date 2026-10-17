@@ -49,7 +49,17 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 	// 步骤间共享数据由闭包持有，任务内串行执行无竞态
 	tc := &storeTaskContext{app: app, req: req}
 	var steps []tasksvc.Step
-	if spec, err := ParseStoreApp([]byte(app.Spec)); err == nil && spec.Type == StoreTypeBinary {
+	spec, perr := ParseStoreApp([]byte(app.Spec))
+	if perr != nil {
+		return ``, fmt.Errorf(`解析应用描述失败: %w`, perr)
+	}
+	// 部署类型：多类型应用由请求指定（Type 为空取主类型），归一化后写入请求
+	typ, terr := resolveStoreInstallType(spec, req.Type)
+	if terr != nil {
+		return ``, terr
+	}
+	tc.req.Type = typ
+	if typ == StoreTypeBinary {
 		steps = s.binaryTaskSteps(tc)
 	} else {
 		steps = s.dockerTaskSteps(tc)
@@ -119,7 +129,7 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 			return err
 		}
 		tc.plan = plan
-		if spec.Type == StoreTypeBinary && plan.Binary != nil {
+		if tc.req.Type == StoreTypeBinary && plan.Binary != nil {
 			r.Logf(`二进制应用安装计划渲染完成：下载 %s，可执行文件 %s，unit %s`,
 				plan.Binary.URL, plan.Binary.BinaryPath, plan.Binary.UnitFile)
 			return nil
@@ -284,6 +294,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 		executed := tc.req.AutoStart && (tc.plan.Compose != `` || tc.plan.Binary != nil)
 		result := &StoreInstallResult{
 			Ident:     tc.app.Ident,
+			Type:      tc.req.Type,
 			Version:   tc.app.Version,
 			Compose:   tc.plan.Compose,
 			Edited:    tc.req.ComposeOverride != ``,

@@ -14,6 +14,7 @@ import type {
   StoreChannelImageView,
   StoreApplyResult,
   StoreInstalledDetail,
+  StoreInstalledEnv,
   StoreInstalledListResult,
   StoreOverview,
   StorePlanResult,
@@ -145,6 +146,8 @@ export function planStoreApp(
   ports?: StoreApplyPortInput[],
   /** 上行参数：用户是否已确认应用声明的特殊权限（存在 [permissions] 声明时必填 true） */
   permissionsConfirmed?: boolean,
+  /** 上行参数：部署类型 docker / binary（多类型应用必填；空 = 取应用主类型） */
+  type?: string,
 ) {
   return request<StorePlanResult>({
     url: `/store/apps/${id}/plan`,
@@ -159,6 +162,7 @@ export function planStoreApp(
       mounts,
       ports,
       permissions_confirmed: permissionsConfirmed,
+      type,
     },
   });
 }
@@ -174,6 +178,8 @@ export function applyStoreApp(
     auto_start: boolean;
     /** 版本类型（渠道），缺省取应用缺省渠道 */
     channel?: string;
+    /** 部署类型 docker / binary（多类型应用必填；空 = 取应用主类型） */
+    type?: string;
     /** 安装向导第二步手工编辑后的编排文件内容（空 = 按模板渲染） */
     compose?: string;
     /** 上行参数：数据库关联信息（应用声明 [database] / [[databases]] 时按组提交） */
@@ -248,6 +254,23 @@ export function getStoreInstalledDetail(id: number) {
   return request<StoreInstalledDetail>({
     url: `/store/installed/${id}`,
     method: "GET",
+  });
+}
+
+/** 读取已安装应用变量文件（.env；二进制应用同时返回服务与运行状态） */
+export function getStoreInstalledEnv(id: number) {
+  return request<StoreInstalledEnv>({
+    url: `/store/installed/${id}/env`,
+    method: "GET",
+  });
+}
+
+/** 保存已安装应用变量文件（.env；二进制应用服务运行中时自动重启生效） */
+export function saveStoreInstalledEnv(id: number, content: string) {
+  return request<void>({
+    url: `/store/installed/${id}/env`,
+    method: "PUT",
+    data: { content },
   });
 }
 

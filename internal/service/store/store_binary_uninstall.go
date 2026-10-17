@@ -46,6 +46,10 @@ func storeBinaryRemoveLink(workDir, binaryPath string) {
 // 历史安装记录（Type 列缺失）按 systemd 单元是否存在推断——有 gopanel-*
 // 单元文件视为 binary，否则视为 docker。
 func storeInstalledType(installed *storedata.Installed) string {
+	// 多类型应用安装时已固化所选类型；旧记录为空时回退应用主类型 / 单元文件存在性
+	if installed.Type != `` {
+		return installed.Type
+	}
 	if app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{Ident: &installed.Ident}); err == nil && app.Type != `` {
 		return app.Type
 	}

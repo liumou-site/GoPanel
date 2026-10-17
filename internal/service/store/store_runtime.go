@@ -143,12 +143,15 @@ func fillInstalledBinaryViews(views []*storedata.InstalledView) {
 	}
 	specs := make(map[string]*StoreAppSpec, len(apps))
 	for _, app := range apps {
-		if app.Type != StoreTypeBinary {
+		spec, err := ParseStoreApp([]byte(app.Spec))
+		if err != nil {
 			continue
 		}
-		if spec, err := ParseStoreApp([]byte(app.Spec)); err == nil {
-			specs[app.RepoKey+`/`+app.Ident] = spec
+		// 多类型应用同样可能以 binary 形态安装：按 spec 声明而非主类型判断
+		if !spec.HasType(StoreTypeBinary) {
+			continue
 		}
+		specs[app.RepoKey+`/`+app.Ident] = spec
 	}
 	for _, view := range views {
 		spec := specs[view.RepoKey+`/`+view.Ident]

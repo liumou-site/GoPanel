@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"strings"
 
+	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
 
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
@@ -48,6 +49,9 @@ var storeUnitNameRe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 func safeStoreUnitName(ident string) string {
 	name := storeUnitNameRe.ReplaceAllString(strings.TrimSpace(ident), `-`)
 	name = strings.Trim(name, `.-`)
+	// 连续点折叠为单个连字符：单元名保留 . 无意义且 `..` 有路径穿越味道，
+	// 统一折叠避免命名歧义（如 a/b..c → a-b-c）
+	name = strings.ReplaceAll(name, `..`, `-`)
 	if name == `` {
 		name = `app`
 	}
@@ -217,7 +221,31 @@ func storeBinaryRenderUnit(unit, workDir, binaryAbs string) string {
 		`${WORKDIR}`, workDir,
 		`${BINARY}`, binaryAbs,
 	)
-	return replacer.Replace(unit)
+	rendered := replacer.Replace(unit)
+	// 变量文件加载：单元启动前加载工作目录下的 .env（二进制应用的变量统一由
+	// 面板落盘与管理）。应用作者已在 unit 里显式声明 EnvironmentFile 时保持
+	// 原样，否则自动注入 EnvironmentFile=-<env> —— - 前缀表示变量文件缺失
+	// 时不阻断服务启动，避免作者未提供 .env 的模板启动失败。
+	if strings.Contains(rendered, `EnvironmentFile=`) {
+		return rendered
+	}
+	envAbs := filepath.ToSlash(filepath.Join(workDir, envfile.FileName))
+	lines := strings.Split(rendered, "\n")
+	var out []string
+	inService := false
+	for _, line := range lines {
+		out = append(out, line)
+		trim := strings.TrimSpace(line)
+		if trim == `[Service]` {
+			inService = true
+			out = append(out, `EnvironmentFile=-`+envAbs)
+			continue
+		}
+		if inService && strings.HasPrefix(trim, `[`) && strings.HasSuffix(trim, `]`) {
+			inService = false
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // storeBinaryWriteUnit 写入单元文件并 daemon-reload

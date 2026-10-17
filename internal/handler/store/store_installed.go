@@ -182,3 +182,65 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 	}
 	response.OK(c, res)
 }
+
+// InstalledEnv 读取已安装应用的变量文件（.env）。
+//
+// @Summary 读取已安装应用变量文件
+// @Description 按 ID 读取已安装应用的 .env 变量文件；二进制应用同时返回
+// @Description systemd 服务名与运行状态（编辑保存后自动重启生效）。
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Success 200 {object} response.Body{data=storesvc.InstalledEnv} "操作成功"
+// @Router /store/installed/{id}/env [get]
+func (h *Handler) InstalledEnv(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	env, err := h.svc.ReadInstalledEnv(uint(id))
+	if err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "安装记录不存在")
+			return
+		}
+		response.ServerError(c, "读取变量文件失败")
+		return
+	}
+	response.OK(c, env)
+}
+
+// InstalledEnvSave 保存已安装应用的变量文件（.env）。
+//
+// @Summary 保存已安装应用变量文件
+// @Description 校验并写入 .env；二进制应用服务运行中时自动重启使新变量生效。
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Param body body storesvc.InstalledEnvForm true "变量文件内容"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /store/installed/{id}/env [put]
+func (h *Handler) InstalledEnvSave(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	form := storesvc.InstalledEnvForm{}
+	if err := c.ShouldBindJSON(&form); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	if err := h.svc.SaveInstalledEnv(uint(id), form.Content); err != nil {
+		switch {
+		case errors.Is(err, berrors.ErrNotFound):
+			response.NotFound(c, "安装记录不存在")
+		case errors.Is(err, berrors.ErrInvalidInput):
+			response.BadRequest(c, err.Error())
+		default:
+			response.ServerError(c, "保存变量文件失败")
+		}
+		return
+	}
+	response.OK(c, nil)
+}

@@ -75,8 +75,10 @@ export interface StoreAppItem {
   version: string;
   /** 下行数据：分类 */
   category: string;
-  /** 下行数据：应用类型（docker=容器编排 / binary=二进制 + systemd 管理） */
+  /** 下行数据：应用类型（docker=容器编排 / binary=二进制 + systemd 管理；主类型） */
   type: "docker" | "binary";
+  /** 下行数据：支持的全部部署类型（多类型应用含 docker 与 binary 两种，安装时可选择） */
+  types?: string[];
   /** 下行数据：图标地址 */
   icon: string;
   /** 下行数据：主页地址 */
@@ -300,6 +302,7 @@ export type {
   StoreInstalledItem,
   StoreInstalledListResult,
   StoreInstalledDetail,
+  StoreInstalledEnv,
   StoreUninstallResult,
   StoreUninstallOptions,
 } from "./response_installed";

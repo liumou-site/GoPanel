@@ -153,6 +153,7 @@ func (h *Handler) AppPlan(c *gin.Context) {
 	}
 	req := (&storesvc.StoreApplyForm{
 		Ident:                app.Ident,
+		Type:                 form.Type,
 		Channel:              form.Channel,
 		Values:               form.Values,
 		Compose:              form.Compose,
@@ -194,6 +195,7 @@ func (h *Handler) AppApply(c *gin.Context) {
 	}
 	req := (&storesvc.StoreApplyForm{
 		Ident:                app.Ident,
+		Type:                 form.Type,
 		Channel:              form.Channel,
 		Values:               form.Values,
 		Execute:              form.Execute,

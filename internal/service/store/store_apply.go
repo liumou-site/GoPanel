@@ -34,14 +34,21 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	if err := CheckStoreRequired(spec, req.Values, storeCustomSet(req.CustomOptions)); err != nil {
 		return nil, err
 	}
+	// 部署类型：多类型应用由用户选择（Type 为空取主类型，兼容既有调用）
+	typ, err := resolveStoreInstallType(spec, req.Type)
+	if err != nil {
+		return nil, err
+	}
+	req.Type = typ
 	// 二进制应用：dry-run 只返回计划确认信息（不渲染 compose）
-	if spec.Type == StoreTypeBinary {
+	if typ == StoreTypeBinary {
 		plan, err := s.buildBinaryInstallPlan(app, spec, req)
 		if err != nil {
 			return nil, err
 		}
 		return &StoreInstallResult{
 			Ident:     app.Ident,
+			Type:      typ,
 			Version:   app.Version,
 			Compose:   ``,
 			WorkDir:   plan.Binary.WorkDir,
@@ -60,6 +67,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	values := storeVariablesOf(plan.Vars)
 	return &StoreInstallResult{
 		Ident:     app.Ident,
+		Type:      typ,
 		Version:   app.Version,
 		Compose:   plan.Compose,
 		Edited:    strings.TrimSpace(req.ComposeOverride) != ``,

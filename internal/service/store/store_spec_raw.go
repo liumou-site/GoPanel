@@ -8,7 +8,7 @@ type appFileRaw struct {
 	Name         string                       `toml:"name"`         // 应用展示名
 	Version      string                       `toml:"version"`      // 应用版本
 	Category     string                       `toml:"category"`     // 应用分类
-	Type         string                       `toml:"type"`         // 应用类型：docker（缺省）/ binary
+	Type         any                          `toml:"type"`         // 应用类型：docker（缺省）/ binary；可写字符串或数组（如 ["docker","binary"]）同时发布两种部署形态
 	Icon         string                       `toml:"icon"`         // 应用图标 URL
 	Homepage     string                       `toml:"homepage"`     // 应用主页
 	Repository   string                       `toml:"repository"`   // 源码仓库地址

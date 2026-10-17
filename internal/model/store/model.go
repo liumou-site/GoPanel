@@ -125,6 +125,7 @@ type Installed struct {
 	Ident       string `gorm:"column:ident;size:120;uniqueIndex" json:"ident" xml:"ident"`          // 标识
 	AppName     string `gorm:"column:app_name;size:120" json:"app_name" xml:"app_name"`             // 应用名
 	Version     string `gorm:"column:version;size:50" json:"version" xml:"version"`                 // 版本
+	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                          // 安装类型：docker / binary（多类型应用安装时固化所选类型，空=兼容旧记录）
 	RepoKey     string `gorm:"column:repo_key;size:300" json:"repo_key" xml:"repo_key"`             // 仓库键
 	WorkDir     string `gorm:"column:work_dir;size:500" json:"work_dir" xml:"work_dir"`             // 工作目录
 	EnvFile     string `gorm:"column:env_file;size:500" json:"env_file" xml:"env_file"`             // 环境文件

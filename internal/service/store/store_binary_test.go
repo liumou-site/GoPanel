@@ -131,17 +131,6 @@ unit = "[Unit]"
 			want: `[Service]`,
 		},
 		{
-			name: `binary 段与 compose 互斥`,
-			toml: `type = "binary"
-compose = "services: {}"
-[binary]
-url = "https://example.com/demo.tar.gz"
-binary_path = "demo"
-unit = "[Service]"
-`,
-			want: `互斥`,
-		},
-		{
 			name: `声明 [binary] 但 type 非 binary`,
 			toml: `type = "docker"
 [binary]
@@ -149,7 +138,7 @@ url = "https://example.com/demo.tar.gz"
 binary_path = "demo"
 unit = "[Service]"
 `,
-			want: `type 不是 binary`,
+			want: `type 不含 binary`,
 		},
 		{
 			name: `type = binary 但缺 [binary] 段`,
@@ -189,7 +178,7 @@ func TestSafeStoreUnitName(t *testing.T) {
 	}
 }
 
-// TestStoreBinaryRenderUnit ${WORKDIR} / ${BINARY} 占位符替换
+// TestStoreBinaryRenderUnit ${WORKDIR} / ${BINARY} 占位符替换 + EnvironmentFile 注入
 func TestStoreBinaryRenderUnit(t *testing.T) {
 	got := storeBinaryRenderUnit(
 		`ExecStart=${BINARY} --dir ${WORKDIR}`,
@@ -198,5 +187,86 @@ func TestStoreBinaryRenderUnit(t *testing.T) {
 	)
 	if !strings.Contains(got, `/data/store/x/demo/bin/demo --dir /data/store/x/demo`) {
 		t.Errorf("占位符未正确替换: %q", got)
+	}
+	// 无 [Service] 段的模板不做注入（实际使用由规范强制含 [Service]，此处仅为兼容占位测试）
+	if strings.Contains(got, `EnvironmentFile=`) {
+		t.Errorf("无 [Service] 段不应注入 EnvironmentFile: %q", got)
+	}
+	// 含 [Service] 段时自动注入 EnvironmentFile=-<workdir>/.env（- 前缀缺失不阻断启动）
+	got = storeBinaryRenderUnit(
+		`[Unit]
+Description=demo
+
+[Service]
+ExecStart=${BINARY} --dir ${WORKDIR}
+`,
+		`/data/store/x/demo`,
+		`/data/store/x/demo/bin/demo`,
+	)
+	if !strings.Contains(got, `EnvironmentFile=-/data/store/x/demo/.env`) {
+		t.Errorf("应在 [Service] 段注入 EnvironmentFile: %q", got)
+	}
+	// 作者已显式声明 EnvironmentFile 时不重复注入
+	got = storeBinaryRenderUnit(
+		`[Service]
+EnvironmentFile=/etc/demo.conf
+ExecStart=${BINARY}
+`,
+		`/data/store/x/demo`,
+		`/data/store/x/demo/bin/demo`,
+	)
+	if strings.Count(got, `EnvironmentFile=`) != 1 {
+		t.Errorf("显式声明 EnvironmentFile 不应重复注入: %q", got)
+	}
+}
+
+// TestParseStoreAppMultiTypes 多类型声明：数组共存 / 主类型 / HasType / 非法数组
+func TestParseStoreAppMultiTypes(t *testing.T) {
+	// docker + binary 共存：compose 与 [binary] 段同时合法
+	spec, err := ParseStoreApp([]byte(`type = ["docker", "binary"]
+compose = "services: {}"
+[binary]
+url = "https://example.com/demo.tar.gz"
+binary_path = "bin/demo"
+unit = "[Service]\nExecStart=${BINARY}"
+`))
+	if err != nil {
+		t.Fatalf("多类型共存解析失败: %v", err)
+	}
+	if spec.Type != StoreTypeDocker || len(spec.Types) != 2 {
+		t.Fatalf("主类型/类型列表错误: type=%s types=%v", spec.Type, spec.Types)
+	}
+	if !spec.HasType(StoreTypeBinary) || !spec.HasType(StoreTypeDocker) {
+		t.Fatalf("HasType 应同时命中 docker 与 binary: %v", spec.Types)
+	}
+	if spec.Binary == nil {
+		t.Fatalf("多类型应用应保留 [binary] 段")
+	}
+	// 单值字符串仍兼容
+	spec, err = ParseStoreApp([]byte(`type = "binary"
+[binary]
+url = "https://example.com/demo.tar.gz"
+binary_path = "bin/demo"
+unit = "[Service]\nExecStart=${BINARY}"
+`))
+	if err != nil {
+		t.Fatalf("单值 binary 解析失败: %v", err)
+	}
+	if spec.Type != StoreTypeBinary || !spec.HasType(StoreTypeBinary) || spec.HasType(StoreTypeDocker) {
+		t.Fatalf("单值 binary 类型错误: type=%s types=%v", spec.Type, spec.Types)
+	}
+	// 非法数组元素报错
+	if _, err := ParseStoreApp([]byte(`type = ["docker", 123]`)); err == nil {
+		t.Fatalf("非法类型数组应解析失败")
+	}
+	// 去重保序：重复声明只保留一次
+	spec, err = ParseStoreApp([]byte(`type = ["binary", "binary"]
+[binary]
+url = "https://example.com/demo.tar.gz"
+binary_path = "bin/demo"
+unit = "[Service]\nExecStart=${BINARY}"
+`))
+	if err != nil || len(spec.Types) != 1 || spec.Types[0] != StoreTypeBinary {
+		t.Fatalf("类型数组去重失败: types=%v err=%v", spec.Types, err)
 	}
 }
