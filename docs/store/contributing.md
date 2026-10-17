@@ -44,6 +44,7 @@ author     = "owner"                          # 作者 / 团队名称（卡片�
 author_url = "https://github.com/owner"  # 作者 / 团队主页（可选，卡片上作者名可点击）
 summary    = "一句话简介，用于卡片展示"
 tags       = ["数据库", "工具"]
+type       = "docker"             # 应用类型：docker（缺省，compose 编排）/ binary（systemd 管理，见 spec 2.2）
 arch       = ["amd64", "arm64"]   # 支持的 CPU 架构；缺省或空 = 不限
 updated    = "2026-09-23"         # 应用最后更新时间，界面展示「最后更新」（可留空自动回退）
 

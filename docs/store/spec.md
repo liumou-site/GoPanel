@@ -122,9 +122,14 @@ description = """
 支持多行 Markdown 风格的详细介绍。
 """
 requires   = ["docker"]          # 运行前置条件（展示用）
+type       = "docker"            # 应用类型：docker（缺省，compose 编排）/ binary（systemd 管理，见 2.2）
 arch       = ["amd64", "arm64"]  # 支持的 CPU 架构；缺省或空 = 不限架构
 updated    = "2026-09-22"        # 应用最后更新时间（可读日期，见下方回退规则）
 ```
+
+> `type` 只接受 `docker` / `binary` 两档，**缺省 `docker`**（存量应用不受影响）。
+> 二进制应用（`type = "binary"`）不使用 compose，改由 `[binary]` 段描述，
+> 安装与生命周期见 2.2 章节末尾「二进制应用（type = binary）」。
 
 > `arch` 取值与 Go 的 `GOARCH` 一致（`amd64` / `arm64` / `arm` / `386`），
 > 也接受常见别名（`x86_64`、`aarch64`、`armv7` 等，自动归一）。
@@ -200,6 +205,65 @@ services:
 >     environment:
 >       MYSQL_ROOT_PASSWORD: "${ROOT_PASSWORD}"
 > ```
+
+#### 二进制应用（type = "binary"）
+
+容器编排之外的第二种部署形态：`type = "binary"` 的应用不使用 compose，
+改由 `[binary]` 段描述，安装时下载 .tar.gz 归档 → 解压到工作目录 →
+定位可执行文件（chmod +x）→ 可选软链接 → 注册 systemd 单元，
+服务全程由 systemd 管理（启停 / 日志 / 状态 / 卸载均按类型分派）。
+
+```toml
+schema     = "gopanel.store/v1"
+type       = "binary"
+ident      = "demo"
+name       = "Demo"
+compose    = ""            # binary 应用必须留空（与 [binary] 段互斥）
+
+[binary]
+url         = "https://example.com/demo.tar.gz"  # 仅支持 .tar.gz 归档
+binary_path = "bin/demo"                          # 解压后可执行文件相对路径
+symlink     = true                                # 软链接到 /usr/local/bin
+unit        = """
+[Unit]
+Description=Demo
+
+[Service]
+ExecStart=${BINARY} --config ${WORKDIR}/config.toml
+Restart=on-failure
+"""
+```
+
+字段与校验：
+
+| 字段 | 说明 |
+|------|------|
+| `type` | 应用类型：`docker`（缺省）或 `binary`；未声明归 docker，存量应用不受影响 |
+| `[binary].url` | 归档下载地址，**必须以 `.tar.gz` 结尾**（面板只按 tar 处理，其余后缀拒绝） |
+| `[binary].binary_path` | 解压后可执行文件的相对路径（相对解压根），只允许字母数字 `. _ -` 与单层 `/` 子目录，禁止 `../` 与空白 |
+| `[binary].symlink` | `true` 时安装把可执行文件软链接到 `/usr/local/bin`（命令行可直接调用） |
+| `[binary].unit` | 应用自带的 systemd 单元配置，**必须包含 `[Service]` 段**；支持 `${WORKDIR}` / `${BINARY}` 占位符，落盘时替换为工作目录与可执行文件绝对路径 |
+
+安装链路（后台任务逐步执行）：
+
+1. 渲染安装计划（校验通过后才落盘）→ 落 `.env` / `.env.example`（与 docker
+   类型统一的明文 .env 规范，见 [env-file.md](env-file.md)）
+2. 下载归档（curl -fsSL，失败回退 wget）→ `tar -tzf` 预检（拒绝 `../` 与
+   绝对路径条目，防路径穿越）→ 解压到工作目录
+3. 定位可执行文件 `chmod +x` → `symlink = true` 时软链接 → 渲染单元（替换
+   `${WORKDIR}` / `${BINARY}`）→ 写入 `/etc/systemd/system/gopanel-<ident>.service`
+   + `daemon-reload` → 勾选「自动启动」时 `enable` + `start`
+4. 防火墙按 `[[ports]]` 声明放行；安装记录登记（`type` 落库）
+
+启停 / 日志 / 状态 / 卸载按类型分派：电源 `systemctl start|stop|restart`、
+日志 `journalctl -u gopanel-<ident> --no-pager`、状态 `systemctl is-active`
+（running / stopped / failed / unknown）；卸载 `disable --now` → 删软链接
+（仅当链接解析目标在应用工作目录内才删，防误删用户同名命令）→ 删单元文件 →
+可选删目录 → 删安装记录。运行状态探测：工作目录不存在 `compose.yaml` 时按
+systemd 处理；已安装列表的二进制应用端口取 `[[ports]]` 声明。
+
+> `type = "binary"` 与 `compose` 互斥：同时声明时面板解析即拒绝；声明了
+> `[binary]` 段但 `type` 非 `binary` 同样拒绝。
 
 ### 2.3 版本类型（渠道）与支持架构
 
