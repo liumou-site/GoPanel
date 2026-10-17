@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
 	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/waf"
 
@@ -60,6 +61,7 @@ func ensureDirs() error {
 // Status 组装引擎 / 规则集 / 规则 / 日志的总体状态。
 func (s *Service) Status() (*wafdata.WafStatus, error) {
 	installed, version, kind := s.DetectEngine()
+	runMode, container := s.EngineRunMode()
 	crsInstalled, crsVersion := s.CrsStatus()
 	customCount, err := waf.New().CountCustomRules()
 	if err != nil {
@@ -69,6 +71,8 @@ func (s *Service) Status() (*wafdata.WafStatus, error) {
 		EngineInstalled: installed,
 		ModuleVersion:   version,
 		ServerKind:      kind,
+		RunMode:         runMode,
+		Container:       container,
 		CrsInstalled:    crsInstalled,
 		CrsVersion:      crsVersion,
 		CustomRuleCount: int(customCount),
@@ -167,12 +171,17 @@ func (s *Service) Apply() (string, error) {
 	if err := s.WriteCustomConf(); err != nil {
 		return ``, err
 	}
+	t := resolveEngineTarget()
 	installed, _, kind := s.DetectEngine()
 	if !installed {
 		return `规则文件已生成；coraza-nginx 引擎未安装，需先安装引擎并注入 load_module 后重载生效`, nil
 	}
-	if kind == `` {
+	if kind == `` || t == nil {
 		return `规则文件已生成；未检测到运行的 nginx/openresty 服务`, nil
+	}
+	// 容器形态：规则目录未挂载进容器时无法生效，给出模板约定说明
+	if !t.mounted() {
+		return containerMountHint(t), nil
 	}
 	if err := s.Reload(kind); err != nil {
 		return ``, err
@@ -188,8 +197,18 @@ func (s *Service) WriteGlobalConf(row *wafdata.WafSetting) error {
 		CrsEnabled:   orOff(row.CrsEnabled),
 		AuditEnabled: orOff(row.AuditEnabled),
 		RequestBody:  orOff(row.RequestBodyAccess),
-	})
+	}, s.currentWafRoot())
 	return writeFile(globalConfPath(), content)
+}
+
+// currentWafRoot 当前生效目标视角下 data/waf 的引用根：
+// 原生返回空串（渲染沿用相对路径）；容器返回容器内逻辑根（约定 /waf）。
+func (s *Service) currentWafRoot() string {
+	t := resolveEngineTarget()
+	if t == nil || t.runMode != servicemgrdata.ModeDocker {
+		return ``
+	}
+	return t.logicalDataDir()
 }
 
 // WriteCustomConf 从数据库渲染自定义规则文件。

@@ -1,8 +1,8 @@
-/** 应用卡片底部的来源信息：项目地址 + 作者 + 发布者（均可点击跳转） */
+/** 应用卡片底部的来源信息：项目地址 + 作者（均可点击跳转）；发布者在封面区名称右侧展示 */
 import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { Typography } from "antd";
-import { LinkOutlined, ShopOutlined, UserOutlined } from "@ant-design/icons";
+import { LinkOutlined, UserOutlined } from "@ant-design/icons";
 import type { StoreAppItem } from "@/types/store/response";
 import { normalizeExternalURL } from "./storeLinks";
 
@@ -44,9 +44,8 @@ export default function AppMetaLine({ app }: { app: StoreAppItem }) {
   const projectURL = normalizeExternalURL(app.project_url);
   const author = (app.author || "").trim();
   const authorURL = normalizeExternalURL(app.author_url);
-  const publisher = (app.publisher || "").trim();
-  const publisherURL = normalizeExternalURL(app.publisher_url);
-  if (!projectURL && !author && !publisher) {
+  // 发布者已在卡片封面区名称右侧展示，此处不再重复渲染
+  if (!projectURL && !author) {
     return null;
   }
   const parts: ReactNode[] = [];
@@ -72,17 +71,6 @@ export default function AppMetaLine({ app }: { app: StoreAppItem }) {
         name={author}
         url={authorURL}
         linkTitle="打开作者主页"
-      />,
-    );
-  }
-  if (publisher) {
-    parts.push(
-      <MetaSubject
-        key="publisher"
-        icon={<ShopOutlined />}
-        name={publisher}
-        url={publisherURL}
-        linkTitle="打开发布者主页"
       />,
     );
   }

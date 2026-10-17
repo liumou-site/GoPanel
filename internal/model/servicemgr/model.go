@@ -79,3 +79,29 @@ func PathWithinMount(path, base string) bool {
 	}
 	return len(path) > len(base)+1 && path[:len(base)+1] == base+`/`
 }
+
+// HostToLogical 按容器挂载把宿主机路径映射回容器内逻辑路径（最长 Source
+// 前缀优先；无挂载覆盖返回空）。bind / volume 两种挂载类型均参与映射，
+// 渲染进容器配置的路径（如 WAF 规则文件）统一用此换算。
+func HostToLogical(mounts []MountInfo, hostPath string) string {
+	hostPath = filepath.ToSlash(filepath.Clean(strings.TrimSpace(hostPath)))
+	if hostPath == `` || hostPath == `.` {
+		return ``
+	}
+	best := -1
+	for i := range mounts {
+		m := &mounts[i]
+		if (m.Type != `bind` && m.Type != `volume`) || m.Destination == `` || m.Source == `` {
+			continue
+		}
+		source := strings.TrimSuffix(m.Source, `/`)
+		if PathWithinMount(hostPath, source) && (best < 0 || len(m.Source) > len(mounts[best].Source)) {
+			best = i
+		}
+	}
+	if best < 0 {
+		return ``
+	}
+	rel := strings.TrimPrefix(hostPath, strings.TrimSuffix(mounts[best].Source, `/`))
+	return filepath.ToSlash(filepath.Join(mounts[best].Destination, rel))
+}

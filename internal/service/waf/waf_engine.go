@@ -29,43 +29,70 @@ func nginxConfCandidates() []string {
 }
 
 // DetectEngine 检测 coraza-nginx 引擎是否已安装并加载。
-// 返回（已安装, 版本, Web 服务类型）；服务类型取本机存在的 nginx/openresty。
+// 返回（已安装, 版本, Web 服务类型）；先查原生形态（宿主机主配置），
+// 再查容器形态（容器内主配置），原生优先与既有行为一致。
 func (s *Service) DetectEngine() (installed bool, version string, kind string) {
-	bin := nginxBinary()
-	if bin == `` {
-		return false, ``, ``
-	}
-	kind = `nginx`
-	if strings.Contains(bin, `openresty`) {
-		kind = `openresty`
-	}
-	// 1) 主配置已注入 load_module（动态模块加载）
-	for _, conf := range nginxConfCandidates() {
-		if data, err := os.ReadFile(conf); err == nil {
-			if strings.Contains(string(data), `coraza`) {
-				installed = true
-				break
+	version = s.engineVersion()
+	// 1) 原生形态：主配置已注入 load_module（动态模块加载）
+	if bin := nginxBinary(); bin != `` {
+		kind = `nginx`
+		if strings.Contains(bin, `openresty`) {
+			kind = `openresty`
+		}
+		for _, conf := range nginxConfCandidates() {
+			if data, err := os.ReadFile(conf); err == nil {
+				if strings.Contains(string(data), `coraza`) {
+					return true, version, kind
+				}
 			}
 		}
+		return false, version, kind
 	}
-	// 2) 版本记录（安装脚本写入）
+	// 2) 容器形态：默认容器的主配置含 coraza 即已加载（专用镜像构建期注入）
+	t := resolveEngineTarget()
+	if t == nil {
+		return false, version, ``
+	}
+	if !detectContainerCoraza(t.container) {
+		return false, version, t.kind
+	}
+	// 版本记录缺省补一条容器形态说明（原生由安装脚本写入）
+	if version == `` {
+		version = `coraza-nginx（容器镜像内置）`
+		_ = os.WriteFile(engineVersionFile(), []byte(version+"\n"), 0o640)
+	}
+	return true, version, t.kind
+}
+
+// engineVersion 读取引擎版本记录（未安装 / 未记录返回空）。
+func (s *Service) engineVersion() string {
 	if data, err := os.ReadFile(engineVersionFile()); err == nil {
-		version = strings.TrimSpace(string(data))
+		return strings.TrimSpace(string(data))
 	}
-	return installed, version, kind
+	return ``
+}
+
+// EngineRunMode 当前生效目标的运行形态与容器名（状态页展示用）。
+// 未检测到任何 Web 服务返回空形态。
+func (s *Service) EngineRunMode() (runMode, container string) {
+	t := resolveEngineTarget()
+	if t == nil {
+		return ``, ``
+	}
+	return t.runMode, t.container
 }
 
 // installScriptPath 安装脚本落盘路径。
 func installScriptPath() string { return filepath.Join(dataDir(), `install-engine.sh`) }
 
-// InstallEngine 落盘并执行引擎安装脚本（Linux 原生 nginx / openresty）。
-// 返回脚本输出日志；Windows / 容器部署目标不支持（报错说明）。
+// InstallEngine 落盘并执行引擎安装脚本（Linux 原生 nginx / openresty）；
+// 容器形态转为识别 + 引导（见 installEngineInContainer）。
 func (s *Service) InstallEngine() (string, error) {
-	if gcsexec.LookPath(`nginx`) == `` && gcsexec.LookPath(`/usr/sbin/nginx`) == `` {
-		return ``, errInvalid(`未检测到本机 nginx/openresty：引擎安装仅支持 Linux 原生 Web 服务部署`)
-	}
 	if err := ensureDirs(); err != nil {
 		return ``, err
+	}
+	if nginxBinary() == `` {
+		return s.installEngineInContainer()
 	}
 	script := buildEngineScript()
 	path := installScriptPath()
@@ -79,6 +106,21 @@ func (s *Service) InstallEngine() (string, error) {
 	}
 	_ = os.WriteFile(engineVersionFile(), []byte(`coraza-nginx (nginx dynamic module)`+"\n"), 0o640)
 	return output, nil
+}
+
+// installEngineInContainer 容器形态的引擎接入（识别 + 引导，不编译）。
+func (s *Service) installEngineInContainer() (string, error) {
+	t := resolveEngineTarget()
+	if t == nil {
+		return ``, errInvalid(`未检测到 nginx/openresty（原生或容器）：请先安装 Web 服务，或在商店安装 nginx 应用（需自带 coraza 模块的专用镜像）`)
+	}
+	if detectContainerCoraza(t.container) {
+		_ = os.WriteFile(engineVersionFile(), []byte("coraza-nginx（容器镜像内置）\n"), 0o640)
+		return `容器 ` + t.container + ` 已内置 coraza-nginx 模块，无需安装`, nil
+	}
+	return ``, errInvalid(`容器 ` + t.container + ` 的镜像未内置 coraza-nginx 模块。请改用制品库专用镜像` +
+		` docker.cnb.cool/liumou_site/docker/nginx（模块已在镜像构建期编译并注入 load_module），` +
+		`或改用原生安装由面板自动编译。动态模块与 nginx 版本 ABI 耦合，面板不对运行中的容器注入 .so`)
 }
 
 // buildEngineScript 渲染引擎安装脚本（bash）。

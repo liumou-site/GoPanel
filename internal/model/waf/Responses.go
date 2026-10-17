@@ -6,6 +6,8 @@ type WafStatus struct {
 	EngineInstalled bool   `json:"engine_installed"`  // coraza-nginx 模块是否已安装
 	ModuleVersion   string `json:"module_version"`    // 模块版本（未安装为空）
 	ServerKind      string `json:"server_kind"`       // 关联的 Web 服务类型（nginx / openresty / ""）
+	RunMode         string `json:"run_mode"`          // 生效形态 native / docker（未检测到为空）
+	Container       string `json:"container"`         // 容器名（docker 形态；native 为空）
 	CrsInstalled    bool   `json:"crs_installed"`     // OWASP CRS 规则集是否已下载
 	CrsVersion      string `json:"crs_version"`       // CRS 版本（未安装为空）
 	CustomRuleCount int    `json:"custom_rule_count"` // 自定义规则条数

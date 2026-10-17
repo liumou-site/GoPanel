@@ -1,8 +1,13 @@
 /** 商店应用卡片 */
 import { Button, Card, Space, Tag, Typography } from "antd";
-import { CloudDownloadOutlined, CheckCircleOutlined } from "@ant-design/icons";
+import {
+  CloudDownloadOutlined,
+  CheckCircleOutlined,
+  ShopOutlined,
+} from "@ant-design/icons";
 import type { StoreAppItem } from "@/types/store/response";
 import { formatRelativeTime } from "@/utils/format";
+import { normalizeExternalURL } from "./storeLinks";
 import AppMetaLine from "./AppMetaLine";
 import {
   storeArchText,
@@ -24,6 +29,8 @@ export default function AppCard({
   const channelLabel = app.channel_label || storeChannelLabel(app.channel);
   const archText = storeArchText(app);
   const updatedText = formatRelativeTime(app.updated_at);
+  const publisher = (app.publisher || "").trim();
+  const publisherURL = normalizeExternalURL(app.publisher_url);
   return (
     <Card
       size="small"
@@ -42,6 +49,26 @@ export default function AppCard({
             />
           ) : null}
           <span className="store-app-name">{app.name}</span>
+          {publisher ? (
+            publisherURL ? (
+              <a
+                className="store-app-publisher"
+                href={publisherURL}
+                target="_blank"
+                rel="noreferrer noopener"
+                title={`打开发布者主页：${publisherURL}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <ShopOutlined />
+                <span className="store-app-publisher-name">{publisher}</span>
+              </a>
+            ) : (
+              <span className="store-app-publisher" title={publisher}>
+                <ShopOutlined />
+                <span className="store-app-publisher-name">{publisher}</span>
+              </span>
+            )
+          ) : null}
         </div>
       }
       actions={[

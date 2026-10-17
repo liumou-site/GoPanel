@@ -23,7 +23,14 @@ type errInvalid string
 func (e errInvalid) Error() string { return string(e) }
 
 // RenderGlobalConf 渲染全局规则文件文本。
-func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams) string {
+func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams, wafRoot string) string {
+	// wafRoot 为容器内逻辑根（docker 形态，约定 /waf）；空 = 原生形态沿用相对路径
+	auditPath, crsPath, customPath := auditDir(), crsDir(), customConfPath()
+	if wafRoot != `` {
+		auditPath = wafRoot + `/audit`
+		crsPath = wafRoot + `/crs`
+		customPath = wafRoot + `/custom.conf`
+	}
 	var sb strings.Builder
 	sb.WriteString("# GoPanel WAF 全局规则（coraza-nginx，由面板生成，请勿手改）\n")
 	sb.WriteString("# 生效：规则文件 → nginx -t → reload；站点级开关见面板「WAF - 站点」\n")
@@ -43,14 +50,14 @@ func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams) string {
 	if p.AuditEnabled == wafdata.FlagOn {
 		sb.WriteString("SecAuditEngine RelevantOnly\n")
 		sb.WriteString("SecAuditLogType Concurrent\n")
-		fmt.Fprintf(&sb, "SecAuditLogStorageDir %s\n", auditDir())
+		fmt.Fprintf(&sb, "SecAuditLogStorageDir %s\n", auditPath)
 		sb.WriteString("SecAuditLogParts ABCFHZ\n")
 	}
 	// 默认处置：检测模式下命中只记日志不拦截
 	sb.WriteString("SecDefaultAction \"phase:2,log,auditlog,pass\"\n")
 	// OWASP CRS（Include 支持文件与通配模式）
 	if p.CrsEnabled == wafdata.FlagOn {
-		crs := crsDir()
+		crs := crsPath
 		sb.WriteString("\n# ---- OWASP Core Rule Set ----\n")
 		fmt.Fprintf(&sb, "Include %s/crs-setup.conf\n", crs)
 		fmt.Fprintf(&sb, "Include %s/plugins/*-config.conf\n", crs)
@@ -59,7 +66,7 @@ func (s *Service) RenderGlobalConf(p wafdata.RenderGlobalConfParams) string {
 		fmt.Fprintf(&sb, "Include %s/plugins/*-after.conf\n", crs)
 	}
 	// 自定义规则
-	fmt.Fprintf(&sb, "\n# ---- 自定义规则 ----\nInclude %s\n", customConfPath())
+	fmt.Fprintf(&sb, "\n# ---- 自定义规则 ----\nInclude %s\n", customPath)
 	return sb.String()
 }
 
@@ -112,6 +119,21 @@ func nginxBinary() string {
 // Reload 校验配置并重载 Web 服务（nginx -t 失败不触发重载）。
 // kind 为 nginx / openresty（语法一致，共用二进制探测）。
 func (s *Service) Reload(kind string) error {
+	// 容器形态：容器内检查 + 重载（openresty 命令缺失回退 nginx，与
+	// webserver 的容器分派同口径）。原生形态走下方本机链路。
+	if nginxBinary() == `` {
+		t := resolveEngineTarget()
+		if t == nil {
+			return errInvalid(`未检测到运行的 nginx/openresty 服务（原生或容器）`)
+		}
+		if !t.mounted() {
+			return errInvalid(containerMountHint(t))
+		}
+		if err := containerCheck(t.container, t.kind); err != nil {
+			return err
+		}
+		return containerReload(t.container, t.kind)
+	}
 	bin := nginxBinary()
 	if bin == `` {
 		return errInvalid(`未检测到 nginx/openresty 二进制`)

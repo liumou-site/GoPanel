@@ -31,6 +31,10 @@ export interface WafStatus {
   module_version: string;
   /** 关联 Web 服务类型（nginx / openresty） */
   server_kind: string;
+  /** 生效形态 native / docker（未检测到为空） */
+  run_mode: string;
+  /** 容器名（docker 形态；native 为空） */
+  container: string;
   /** OWASP CRS 是否已下载 */
   crs_installed: boolean;
   /** CRS 版本 */

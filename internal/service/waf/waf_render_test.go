@@ -12,7 +12,7 @@ func TestRenderGlobalConfBlock(t *testing.T) {
 	s := &Service{}
 	out := normalizeSlashes(s.RenderGlobalConf(wafdata.RenderGlobalConfParams{
 		Enabled: `on`, Mode: `block`, CrsEnabled: `on`, AuditEnabled: `on`, RequestBody: `on`,
-	}))
+	}, ``))
 	for _, want := range []string{
 		`SecRuleEngine On`,
 		`SecRequestBodyAccess On`,
@@ -39,7 +39,7 @@ func TestRenderGlobalConfDetect(t *testing.T) {
 	s := &Service{}
 	out := s.RenderGlobalConf(wafdata.RenderGlobalConfParams{
 		Enabled: `on`, Mode: `detect`, CrsEnabled: `off`, AuditEnabled: `off`, RequestBody: `off`,
-	})
+	}, ``)
 	if !strings.Contains(out, `SecRuleEngine DetectionOnly`) {
 		t.Errorf("检测模式应输出 DetectionOnly\n%s", out)
 	}
@@ -56,7 +56,7 @@ func TestRenderGlobalConfOff(t *testing.T) {
 	s := &Service{}
 	out := s.RenderGlobalConf(wafdata.RenderGlobalConfParams{
 		Enabled: `off`, Mode: `detect`, CrsEnabled: `on`, AuditEnabled: `on`, RequestBody: `on`,
-	})
+	}, ``)
 	if strings.Contains(out, `SecRuleEngine`) || strings.Contains(out, `Include`) {
 		t.Errorf("全局关闭时不应输出引擎指令\n%s", out)
 	}

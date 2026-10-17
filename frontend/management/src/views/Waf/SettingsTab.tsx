@@ -32,7 +32,11 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
           showIcon
           style={{ marginBottom: 12 }}
           message="coraza-nginx 引擎未安装"
-          description="站点级 WAF 指令需引擎加载后才生效；点击下方「安装 WAF 引擎」在本机 nginx/openresty 上编译并加载模块（Linux 原生部署）。"
+          description={
+            waf.status.run_mode === "docker"
+              ? `当前 Web 服务以容器运行（${waf.status.container || "未知容器"}）。引擎模块由镜像提供：请使用制品库专用镜像 docker.cnb.cool/liumou_site/docker/nginx（构建期已编译并加载 coraza 模块），并确保商店应用把面板 data/waf 目录挂载到容器 /waf。`
+              : "站点级 WAF 指令需引擎加载后才生效；点击下方「安装 WAF 引擎」在本机 nginx/openresty 上编译并加载模块（Linux 原生部署）。"
+          }
         />
       )}
       {waf.status && waf.status.engine_installed && waf.status.server_kind && (
@@ -41,6 +45,11 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
           showIcon
           style={{ marginBottom: 12 }}
           message={`引擎已加载（${waf.status.server_kind}）`}
+          description={
+            waf.status.run_mode === "docker"
+              ? `运行形态：容器（${waf.status.container || "-"}）；规则文件引用容器内 /waf（面板 data/waf 的挂载点）。`
+              : undefined
+          }
         />
       )}
       <Descriptions column={1} size="small" labelStyle={{ width: 180 }}>
@@ -101,11 +110,7 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
         >
           应用配置
         </Button>
-        <Button
-          loading={waf.acting}
-          disabled={Boolean(waf.status?.engine_installed)}
-          onClick={() => void waf.installEngine()}
-        >
+        <Button loading={waf.acting} onClick={() => void waf.installEngine()}>
           安装 WAF 引擎
         </Button>
         <Button loading={waf.acting} onClick={() => void waf.installCrs()}>
@@ -114,7 +119,8 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
       </Space>
       <div style={{ color: "#888", fontSize: 12, marginTop: 8 }}>
         「应用配置」生成规则文件并校验重载 Web
-        服务；引擎安装后首次生效需应用一次。
+        服务；引擎安装后首次生效需应用一次。容器模式下「安装 WAF
+        引擎」只做模块识别与镜像引导（模块由镜像提供，面板不注入 .so）。
       </div>
     </div>
   );

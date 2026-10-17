@@ -44,11 +44,15 @@ type Target struct {
 	// SitesLogical 容器内逻辑路径（配置内 include 引用；native 同 SitesDir）。
 	PanelSitesDir     string `json:"panel_sites_dir"`
 	PanelSitesLogical string `json:"panel_sites_logical"`
-	Installed         bool   `json:"installed"` // 服务已安装
-	Running           bool   `json:"running"`   // 服务运行中
-	Writable          bool   `json:"writable"`  // 配置目录可写
-	Version           string `json:"version"`   // 服务版本（探测到时）
-	Warning           string `json:"warning"`   // 探测提示（如主配置缺 include）
+	// Mounts 容器挂载清单（docker 形态；宿主机路径 → 容器内逻辑路径换算用，
+	// 见 waf_support.go 的 HostToLogical。native 恒为空）。
+	Mounts []servicemgrdata.MountInfo `json:"-"`
+
+	Installed bool   `json:"installed"` // 服务已安装
+	Running   bool   `json:"running"`   // 服务运行中
+	Writable  bool   `json:"writable"`  // 配置目录可写
+	Version   string `json:"version"`   // 服务版本（探测到时）
+	Warning   string `json:"warning"`   // 探测提示（如主配置缺 include）
 }
 
 // TargetKey 目标唯一键（kind + 运行形态 + 容器名）。
@@ -154,6 +158,7 @@ func dockerTargetWithSelection(kind, containerID string) *Target {
 	if st.Container != nil {
 		t.Container = st.Container.Name
 		t.ContainerID = st.Container.ID
+		t.Mounts = st.Container.Mounts
 	}
 	t.Version = st.Version
 	if st.RunMode != servicemgrdata.ModeDocker || st.Config == nil || t.Container == `` {
