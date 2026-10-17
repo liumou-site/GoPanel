@@ -72,9 +72,10 @@ type InstalledView struct {
 	// 以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）
 	Icon       string     `json:"icon"`       // 应用图标（来自应用描述，认不出为空）
 	Category   string     `json:"category"`   // 分类（来自应用描述）
+	Type       string     `json:"type"`       // 应用类型：docker / binary（来自应用描述，认不出为空）
 	Summary    string     `json:"summary"`    // 简介（来自应用描述）
 	Upgradable bool       `json:"upgradable"` // 商店版本是否新于已安装版本
-	RunState   string     `json:"run_state"`  // 容器运行状态：running / starting / unhealthy / stopped / missing / unknown
+	RunState   string     `json:"run_state"`  // 运行状态：running / stopped / failed / missing / unknown（docker 含 starting / unhealthy）
 	Ports      []PortView `json:"ports"`      // 已发布宿主端口（升序去重，含访问类型）
 	// ProxyURLs 反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，
 	// SSL 启用为 https；与端口直连访问方式并存）

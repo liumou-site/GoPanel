@@ -75,6 +75,8 @@ export interface StoreAppItem {
   version: string;
   /** 下行数据：分类 */
   category: string;
+  /** 下行数据：应用类型（docker=容器编排 / binary=二进制 + systemd 管理） */
+  type: "docker" | "binary";
   /** 下行数据：图标地址 */
   icon: string;
   /** 下行数据：主页地址 */
@@ -211,6 +213,24 @@ export interface StorePlanResult {
   edited: boolean;
   /** 应用声明的特殊权限（[permissions] 段存在且需确认时返回） */
   permissions?: StoreAppPermissions;
+  /** 二进制应用的安装计划（应用类型 binary 时返回；compose 恒为空） */
+  binary?: StorePlanBinary;
+}
+
+/** 二进制应用的安装计划（type = binary 时返回） */
+export interface StorePlanBinary {
+  /** 下载地址（.tar.gz 归档） */
+  url: string;
+  /** 解压后可执行文件的相对路径 */
+  binary_path: string;
+  /** 是否软链接到 /usr/local/bin */
+  symlink: boolean;
+  /** systemd 单元配置（[Unit] / [Service] 段） */
+  unit: string;
+  /** 单元落盘绝对路径（/etc/systemd/system 下） */
+  unit_file: string;
+  /** 解压与应用工作目录（绝对路径） */
+  work_dir: string;
 }
 
 export interface StoreApplyResult {

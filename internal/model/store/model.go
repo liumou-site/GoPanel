@@ -92,6 +92,7 @@ type App struct {
 	Name        string `gorm:"column:name;size:120" json:"name" xml:"name"`                                       // 名称
 	Version     string `gorm:"column:version;size:50" json:"version" xml:"version"`                               // 版本
 	Category    string `gorm:"column:category;size:50" json:"category" xml:"category"`                            // 分类
+	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                                        // 应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）
 	Icon        string `gorm:"column:icon;size:500" json:"icon" xml:"icon"`                                       // 图标
 	Homepage    string `gorm:"column:homepage;size:500" json:"homepage" xml:"homepage"`                           // 主页
 	Repository  string `gorm:"column:repository;size:500" json:"repository" xml:"repository"`                     // 仓库

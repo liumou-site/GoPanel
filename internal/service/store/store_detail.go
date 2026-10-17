@@ -34,7 +34,9 @@ func (s *StoreService) AppModel(id uint) (*storedata.App, error) {
 	return storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
 }
 
-// InstalledDetail 查询安装记录详情并读取其编排文件
+// InstalledDetail 查询安装记录详情并读取其配置内容：
+// docker 类型读取工作目录 compose.yaml；binary 类型读取 systemd 单元文件
+// /etc/systemd/system/gopanel-<ident>.service（Compose 字段承载单元内容）。
 func (s *StoreService) InstalledDetail(id uint) (*StoreInstalledDetail, error) {
 	record, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
 	if err != nil {
@@ -42,6 +44,15 @@ func (s *StoreService) InstalledDetail(id uint) (*StoreInstalledDetail, error) {
 	}
 	detail := &StoreInstalledDetail{Record: record, WorkDirAbs: absStorePath(record.WorkDir)}
 	detail.RepoRawURL = s.installedRepoRawURL(record)
+	if storeInstalledType(record) == StoreTypeBinary {
+		data, readErr := os.ReadFile(storeBinaryUnitFile(record.Ident))
+		if readErr != nil {
+			detail.Missing = true
+			return detail, nil
+		}
+		detail.Compose = string(data)
+		return detail, nil
+	}
 	data, readErr := os.ReadFile(filepath.Join(record.WorkDir, `compose.yaml`))
 	if readErr != nil {
 		detail.Missing = true

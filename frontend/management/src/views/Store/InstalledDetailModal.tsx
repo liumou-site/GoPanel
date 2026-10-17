@@ -31,6 +31,8 @@ export default function InstalledDetailModal({
   const stackURL = normalizeExternalURL(detail?.repo_raw_url || "");
   /** 工作目录绝对路径优先，缺省退回相对路径（老记录未补字段时也能点） */
   const workDir = detail?.work_dir_abs || detail?.record?.work_dir || "";
+  /** 二进制应用：配置内容为 systemd 单元而非 compose.yaml */
+  const binary = detail?.record?.type === "binary";
 
   return (
     <Modal
@@ -92,11 +94,15 @@ export default function InstalledDetailModal({
           justifyContent: "space-between",
         }}
       >
-        <h4 style={{ margin: 0 }}>编排文件（compose.yaml）</h4>
+        <h4 style={{ margin: 0 }}>
+          {binary
+            ? `systemd 单元（gopanel-${detail.record.ident}.service）`
+            : "编排文件（compose.yaml）"}
+        </h4>
         {!detail?.missing && (
           <CopyButton
             size="small"
-            label="YAML"
+            label={binary ? "UNIT" : "YAML"}
             getText={() => detail?.compose || ""}
             disabled={!detail?.compose}
           />
@@ -106,11 +112,17 @@ export default function InstalledDetailModal({
         <Alert
           type="warning"
           showIcon
-          message="工作目录中未找到 compose.yaml"
+          message={
+            binary
+              ? `未找到 systemd 单元文件（/etc/systemd/system/gopanel-${detail.record.ident}.service）`
+              : "工作目录中未找到 compose.yaml"
+          }
           description={
             <Space direction="vertical" size={8}>
               <span>
-                可在文件管理中打开工作目录手工补一份，或重新走一次安装向导生成。
+                {binary
+                  ? "服务可能已被移除。可在文件管理中打开工作目录核对应用文件，或重新走一次安装向导重建单元。"
+                  : "可在文件管理中打开工作目录手工补一份，或重新走一次安装向导生成。"}
               </span>
               <Space size={8} wrap>
                 <Button

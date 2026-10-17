@@ -19,12 +19,13 @@ import (
 // StoreAppView 应用视图（应用元数据 + 参数定义 + 是否已安装）。
 // 字段的 json 标签与前端 src/api/store.ts 的 StoreAppItem 一一对应。
 type StoreAppView struct {
-	*storedata.App                     // 应用元数据（json 标签见 storedata.App）
+	*storedata.App                     // 应用元数据（json 标签见 storedata.App，含 type）
 	Options          []StoreOption     `json:"options"`               // 动态参数定义
 	Volumes          []StoreMount      `json:"volumes"`               // 卷挂载建议
 	Ports            []StorePort       `json:"ports"`                 // 端口暴露建议
 	Networks         []StoreNetwork    `json:"networks"`              // 自定义网络声明（含固定 IP）
 	Permissions      *StorePermissions `json:"permissions,omitempty"` // 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
+	Binary           *StoreBinary      `json:"binary,omitempty"`      // 二进制应用描述（type = binary 时输出，安装向导据此展示下载/解压/systemd 配置）
 	Installed        bool              `json:"installed"`             // 是否已安装
 	SchemaOK         bool              `json:"schema_ok"`             // 描述文件的 schema 是否匹配
 	InstallPlan      []string          `json:"install_plan"`          // 安装动作预览（面板原生步骤，无脚本）
@@ -106,7 +107,7 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 	}
 	views := make([]*StoreAppView, 0, len(rows))
 	for _, app := range rows {
-		if !query.MatchesKeyword(app) {
+		if !query.MatchesKeyword(app) || !query.MatchesType(app) {
 			continue
 		}
 		spec, specErr := ParseStoreApp([]byte(app.Spec))
@@ -220,6 +221,7 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		Volumes:          spec.Volumes,
 		Ports:            spec.Ports,
 		Networks:         spec.Networks,
+		Binary:           spec.Binary,
 		SchemaOK:         spec.Schema == StoreSpecSchema,
 		InstallPlan:      storeInstallPlan(spec),
 		ChannelLabel:     DefaultStoreChannel(spec).Label,

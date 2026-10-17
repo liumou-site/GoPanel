@@ -34,6 +34,7 @@ type AppQueryRequest struct {
 	Ident    *string `json:"ident" form:"ident"`       // 标识
 	RepoKey  *string `json:"repo_key" form:"repo_key"` // 仓库键
 	Category *string `json:"category" form:"category"` // 分类
+	Type     *string `json:"type" form:"type"`         // 应用类型筛选（docker / binary）
 	Channel  *string `json:"channel" form:"channel"`   // 版本类型筛选（stable / beta / dev）
 	Arch     *string `json:"arch" form:"arch"`         // 架构筛选（仅返回支持该架构或未限制架构的应用）
 	Author   *string `json:"author" form:"author"`     // 作者 / 团队名称筛选（精确匹配）
@@ -70,6 +71,15 @@ func (q *AppQueryRequest) MatchesKeyword(m *App) bool {
 		m.Ident, m.Name, m.Summary, m.Tags, m.Category, m.Author,
 	}, ` `))
 	return strings.Contains(haystack, keyword)
+}
+
+// MatchesType 判断应用是否命中类型筛选（docker / binary；未筛选恒为 true）。
+// 按落库列匹配：同步时 specToModel 已把解析后的 Type 写入 App.Type。
+func (q *AppQueryRequest) MatchesType(m *App) bool {
+	if q.Type == nil || strings.TrimSpace(*q.Type) == `` {
+		return true
+	}
+	return strings.EqualFold(m.Type, strings.TrimSpace(*q.Type))
 }
 
 // InstalledQueryRequest 已安装应用查询参数

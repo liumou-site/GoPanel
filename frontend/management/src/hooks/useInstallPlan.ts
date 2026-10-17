@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { planStoreApp } from "@/api/store";
 import type {
   StoreAppItem,
+  StorePlanBinary,
   StorePlanDatabase,
   StorePlanMount,
   StorePlanSync,
@@ -31,6 +32,8 @@ export function useInstallPlan(
   const [compose, setCompose] = useState("");
   /** 按第一步参数生成的编排文件，用于「是否已修改」判定与恢复 */
   const [generated, setGenerated] = useState("");
+  /** 二进制应用的安装计划（应用类型 binary 时返回；docker 类型为 null） */
+  const [binaryPlan, setBinaryPlan] = useState<StorePlanBinary | null>(null);
   const [editing, setEditing] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   /** 安装前会调整属主的挂载目录（plan 返回） */
@@ -67,6 +70,23 @@ export function useInstallPlan(
         ports,
         permissionsConfirmed,
       );
+      // 二进制应用：compose 恒为空，第二步展示下载 / 解压 / systemd 单元计划
+      if (result.binary) {
+        setBinaryPlan(result.binary);
+        setCompose("");
+        setGenerated("");
+        setWarnings(result.warnings || []);
+        setMounts(result.mounts || []);
+        setSyncs(result.syncs || []);
+        setPlanDatabases(result.databases ?? []);
+        setEnvFile(result.env_file || "");
+        setEnvExample(result.example_file || "");
+        setEnvContent(result.env_content || "");
+        setVars(result.vars || {});
+        setEditing(false);
+        return true;
+      }
+      setBinaryPlan(null);
       const text = withComposeNotice(
         result.compose ||
           "# 该应用未提供 compose 模板，安装后可在此手工补充编排文件",
@@ -98,6 +118,7 @@ export function useInstallPlan(
   const resetPlan = useCallback(() => {
     setCompose("");
     setGenerated("");
+    setBinaryPlan(null);
     setEditing(false);
     setWarnings([]);
     setMounts([]);
@@ -113,6 +134,7 @@ export function useInstallPlan(
     setCompose,
     generated,
     setGenerated,
+    binaryPlan,
     editing,
     setEditing,
     warnings,

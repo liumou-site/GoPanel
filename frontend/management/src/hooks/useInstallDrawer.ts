@@ -64,11 +64,13 @@ export function useInstallDrawer(
   const [channel, setChannel] = useState("");
   const lastPlanSignature = useRef("");
 
-  /** 编排文件与计划状态：生成的 compose / 编辑态 / 环境变量 / 挂载计划 */
+  /** 编排文件与计划状态：生成的 compose / 编辑态 / 环境变量 / 挂载计划 /
+   * 二进制应用计划（type = binary 时返回，第二步改展示下载与 systemd 单元） */
   const {
     compose,
     setCompose,
     generated,
+    binaryPlan,
     editing,
     setEditing,
     warnings,
@@ -187,12 +189,13 @@ export function useInstallDrawer(
   /** 回到第 1 步：已填参数、渠道与编排内容（含手工编辑）全部保留，仅切换步骤 */
   const handleBackStep = useCallback(() => setStep(STEP_PARAMS), []);
 
-  /** 第 2 步提交安装：内容为空时给出手工兜底提示 */
+  /** 第 2 步提交安装：docker 类型内容为空时给出手工兜底提示；
+   * binary 类型无编排文件，直接提交（安装步骤见后端 store_binary_task.go） */
   const handleApply = useCallback(async () => {
     if (!detail) {
       return;
     }
-    if (!compose.trim()) {
+    if (!binaryPlan && !compose.trim()) {
       message.error("编排文件内容不能为空");
       return;
     }
@@ -225,8 +228,12 @@ export function useInstallDrawer(
       }
       message.success(
         result.executed
-          ? "安装完成，容器已启动"
-          : "编排文件已落盘（未自动启动），可手动执行 docker compose -f compose.yaml up -d 启动",
+          ? binaryPlan
+            ? "安装完成，服务已启动（systemd 管理）"
+            : "安装完成，容器已启动"
+          : binaryPlan
+            ? "文件已落盘（未自动启动），可执行 systemctl start gopanel-服务名 启动"
+            : "编排文件已落盘（未自动启动），可手动执行 docker compose -f compose.yaml up -d 启动",
       );
       onInstalled();
     } catch (err) {
@@ -238,6 +245,7 @@ export function useInstallDrawer(
     detail,
     compose,
     generated,
+    binaryPlan,
     customKeys,
     normalizeExtraEnv,
     collectSubmit,
@@ -253,6 +261,7 @@ export function useInstallDrawer(
     compose,
     setCompose,
     generated,
+    binaryPlan,
     editing,
     setEditing,
     warnings,

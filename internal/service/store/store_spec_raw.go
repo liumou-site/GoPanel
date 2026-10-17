@@ -8,6 +8,7 @@ type appFileRaw struct {
 	Name         string                       `toml:"name"`         // 应用展示名
 	Version      string                       `toml:"version"`      // 应用版本
 	Category     string                       `toml:"category"`     // 应用分类
+	Type         string                       `toml:"type"`         // 应用类型：docker（缺省）/ binary
 	Icon         string                       `toml:"icon"`         // 应用图标 URL
 	Homepage     string                       `toml:"homepage"`     // 应用主页
 	Repository   string                       `toml:"repository"`   // 源码仓库地址
@@ -20,6 +21,7 @@ type appFileRaw struct {
 	Tags         []string                     `toml:"tags"`         // 标签列表
 	Updated      string                       `toml:"updated"`      // 最后更新日期文本
 	Compose      string                       `toml:"compose"`      // docker-compose 模板
+	Binary       *binaryRaw                   `toml:"binary"`       // 二进制应用描述（type = binary 时必填）
 	Options      []optionRaw                  `toml:"options"`      // 安装参数
 	Volumes      []mountRaw                   `toml:"volumes"`      // 卷挂载
 	Ports        []portRaw                    `toml:"ports"`        // 端口暴露
@@ -32,6 +34,18 @@ type appFileRaw struct {
 	Databases    []appDatabaseRaw             `toml:"databases"`    // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
 	Permissions  *permissionRaw               `toml:"permissions"`  // 特殊权限声明（ipam-go 等：host 网络 / 能力 / 宿主机系统文件）
 	Meta         map[string]map[string]string `toml:"meta"`         // 扩展元数据
+}
+
+// binaryRaw 二进制应用描述（type = binary 时必填）。
+// 安装流程：下载 URL 指向的 .tar.gz 归档 → 解压到应用工作目录 → 按
+// binary_path 定位可执行文件（chmod +x）→ 可选的软链接到 /usr/local/bin →
+// 把 unit 写入 /etc/systemd/system/gopanel-<ident>.service → daemon-reload →
+// enable/start，全程由 systemd 管理。
+type binaryRaw struct {
+	URL        string `toml:"url"`         // 下载地址（仅支持 .tar.gz 归档）
+	BinaryPath string `toml:"binary_path"` // 解压后可执行文件的相对路径（相对解压根，禁止 ../ 越界）
+	Symlink    bool   `toml:"symlink"`     // 是否软链接到 /usr/local/bin（便于直接在命令行调用）
+	Unit       string `toml:"unit"`        // systemd 单元配置（[Unit] / [Service] 段；ExecStart 可引用绝对路径）
 }
 
 // permissionRaw 特殊权限声明原始结构：仅声明用途与清单，实际能力由 compose 模板

@@ -25,13 +25,17 @@ type StoreInstallResult struct {
 type StoreInstallPlan struct {
 	Ident    string               `json:"ident"`    // 应用标识
 	Version  string               `json:"version"`  // 应用版本
-	Compose  string               `json:"compose"`  // 渲染后的编排文件内容
+	Compose  string               `json:"compose"`  // 渲染后的编排文件内容（docker 类型）
 	EnvFile  string               `json:"env_file"` // 明文变量文件路径
 	Vars     map[string]string    `json:"vars"`     // 本次使用的变量
 	Warnings []string             `json:"warnings"` // 安装前的警告提示
 	Mounts   []StoreMountPlan     `json:"mounts"`   // 安装前会准备权限的挂载目录
 	Syncs    []StoreSyncOperation `json:"syncs"`    // 安装时从容器补齐的宿主机路径（配置初始化）
 	Edited   bool                 `json:"edited"`   // 返回的编排文件是否为用户手工编辑内容
+
+	// Binary 二进制应用的安装计划（type = binary 时输出；下载 / 解压 / 软链接 /
+	// systemd 单元均为确认信息，Compose 恒为空）
+	Binary *StoreBinaryPlan `json:"binary,omitempty"`
 
 	// Databases 数据库关联概要（应用声明了数据库关联且用户选择了实例时返回）
 	Databases []StoreDatabaseLink `json:"databases,omitempty"`
@@ -45,6 +49,18 @@ type StoreInstallPlan struct {
 
 	// Permissions 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
 	Permissions *StorePermissions `json:"permissions,omitempty"`
+}
+
+// StoreBinaryPlan 二进制应用的安装计划（type = binary 时输出）。
+// 除确认信息外无任何落盘内容：安装执行时下载 → 解压 → 配置二进制 → 注册
+// systemd 单元，UnitFile 为单元落盘绝对路径（/etc/systemd/system 下）。
+type StoreBinaryPlan struct {
+	URL        string `json:"url"`         // 下载地址（.tar.gz 归档）
+	BinaryPath string `json:"binary_path"` // 解压后可执行文件的相对路径
+	Symlink    bool   `json:"symlink"`     // 是否软链接到 /usr/local/bin
+	Unit       string `json:"unit"`        // systemd 单元配置（[Unit] / [Service] 段）
+	UnitFile   string `json:"unit_file"`   // 单元落盘绝对路径
+	WorkDir    string `json:"work_dir"`    // 解压与应用工作目录（绝对路径）
 }
 
 // StoreApplyPort 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：

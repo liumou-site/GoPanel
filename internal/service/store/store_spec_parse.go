@@ -272,3 +272,52 @@ func normalizeStoreCategory(v string) string {
 	}
 	return v
 }
+
+// normalizeStoreType 规范化应用类型：空值 / 未知值一律归为 docker（缺省），
+// 只识别 binary 为二进制类型（docker 是既有的唯一形态，未知值视为 docker
+// 而不是报错，避免新规范收紧时误伤既有无 type 声明的应用）。
+func normalizeStoreType(v string) string {
+	if strings.TrimSpace(v) == StoreTypeBinary {
+		return StoreTypeBinary
+	}
+	return StoreTypeDocker
+}
+
+// storeBinaryPathRe 解压后二进制相对路径的合法字符：字母数字 / . _ - /（允许
+// 一级子目录），禁止空格与 ../ 越界（解压后按路径定位可执行文件并可能 chmod、
+// 软链接，路径必须可安全拼接到工作目录）。
+var storeBinaryPathRe = regexp.MustCompile(`^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$`)
+
+// normalizeStoreBinary 解析并校验二进制应用描述（type = binary 时必填）。
+// 校验点：URL 必须存在且指向 .tar.gz 归档；BinaryPath 必须为安全相对路径；
+// Unit 必须非空且包含 [Service] 段（缺 ExecStart 等由 systemd 报错更直接）。
+func normalizeStoreBinary(raw *binaryRaw) (*StoreBinary, error) {
+	if raw == nil {
+		return nil, fmt.Errorf(`应用声明了 type = "binary"，但缺少 [binary] 描述段`)
+	}
+	bin := &StoreBinary{
+		URL:        strings.TrimSpace(raw.URL),
+		BinaryPath: strings.TrimSpace(raw.BinaryPath),
+		Symlink:    raw.Symlink,
+		Unit:       strings.TrimSpace(raw.Unit),
+	}
+	if bin.URL == `` {
+		return nil, fmt.Errorf(`二进制应用必须声明下载地址（[binary] url）`)
+	}
+	if !strings.HasSuffix(strings.ToLower(bin.URL), `.tar.gz`) {
+		return nil, fmt.Errorf(`二进制应用仅支持 .tar.gz 格式的压缩包（当前：%s）`, bin.URL)
+	}
+	if bin.BinaryPath == `` {
+		return nil, fmt.Errorf(`二进制应用必须声明解压后需要用到的二进制文件路径（[binary] binary_path）`)
+	}
+	if !storeBinaryPathRe.MatchString(bin.BinaryPath) {
+		return nil, fmt.Errorf(`[binary] binary_path 必须是安全相对路径（仅字母数字 . _ - 与单级子目录，禁止 ../ 与空白）：%s`, bin.BinaryPath)
+	}
+	if bin.Unit == `` {
+		return nil, fmt.Errorf(`二进制应用必须附上自己的 systemd 单元配置（[binary] unit）`)
+	}
+	if !strings.Contains(bin.Unit, `[Service]`) {
+		return nil, fmt.Errorf(`[binary] unit 必须包含 [Service] 段（用于 ExecStart 等服务配置）`)
+	}
+	return bin, nil
+}

@@ -13,6 +13,9 @@ export const ALL_CATEGORY = "__all__";
 /** 全部作者的哨兵值（antd Select 不支持空字符串选项） */
 export const ALL_AUTHOR = "__all_author__";
 
+/** 全部类型的哨兵值（antd Select 不支持空字符串选项） */
+export const ALL_TYPE = "__all_type__";
+
 /** 应用市场默认单页条数（一行 5 个卡片，10 = 两行） */
 export const DEFAULT_PAGE_SIZE = 10;
 
@@ -23,6 +26,7 @@ export function useStore() {
   const [syncing, setSyncing] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState(ALL_CATEGORY);
+  const [appType, setAppType] = useState(ALL_TYPE);
   const [channel, setChannel] = useState(ALL_CHANNEL);
   const [author, setAuthor] = useState(ALL_AUTHOR);
   /** 仅显示支持本机架构的应用（默认开启） */
@@ -43,6 +47,7 @@ export function useStore() {
     async (
       kw = keyword,
       cate = category,
+      typ = appType,
       chan = channel,
       onlyArch = archOnly,
       arch = hostArch,
@@ -56,6 +61,7 @@ export function useStore() {
         const res = await getStoreApps({
           keyword: kw,
           cate: cate === ALL_CATEGORY ? "" : cate,
+          type: typ === ALL_TYPE ? "" : typ,
           channel: chan === ALL_CHANNEL ? "" : chan,
           arch: onlyArch ? arch : "",
           author: auth === ALL_AUTHOR ? "" : auth,
@@ -76,6 +82,7 @@ export function useStore() {
     [
       keyword,
       category,
+      appType,
       channel,
       archOnly,
       hostArch,
@@ -103,6 +110,7 @@ export function useStore() {
     loadApps(
       keyword,
       category,
+      appType,
       channel,
       archOnly,
       hostArch,
@@ -116,6 +124,7 @@ export function useStore() {
     archOnly,
     author,
     category,
+    appType,
     channel,
     hostArch,
     keyword,
@@ -132,6 +141,7 @@ export function useStore() {
       loadApps(
         "",
         ALL_CATEGORY,
+        ALL_TYPE,
         ALL_CHANNEL,
         true,
         data?.arch || "",
@@ -151,6 +161,7 @@ export function useStore() {
       loadApps(
         keyword,
         category,
+        appType,
         channel,
         archOnly,
         data?.arch || hostArch,
@@ -168,6 +179,7 @@ export function useStore() {
     archOnly,
     author,
     category,
+    appType,
     channel,
     hostArch,
     keyword,
@@ -184,6 +196,7 @@ export function useStore() {
     syncing,
     keyword,
     category,
+    appType,
     channel,
     author,
     archOnly,
@@ -195,6 +208,7 @@ export function useStore() {
     installedRefresh,
     setKeyword,
     setCategory,
+    setAppType,
     setChannel,
     setAuthor,
     setArchOnly,

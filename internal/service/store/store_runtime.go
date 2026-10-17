@@ -108,12 +108,15 @@ func resolveStorePortViews(pubs []storeComposePort, containerTypes map[string]st
 	return out
 }
 
-// probeStoreRuntime 探测单个应用运行状态：compose.yaml 缺失返回 missing，
-// compose 命令失败（docker 未装等）返回 unknown，否则 running / stopped + 端口。
+// probeStoreRuntime 探测单个应用运行状态：按部署形态分派——
+// docker 类型（工作目录存在 compose.yaml）走 docker compose ps，
+// binary 类型走 systemctl is-active（单元名按工作目录目录名 = ident 推导）。
+// 探测失败返回 unknown（列表不因单应用探测失败而整体报错）。
 // containerTypes 为该应用的「容器端口 → 访问类型」映射（来自应用描述 [[ports]]）。
 func probeStoreRuntime(workDir string, containerTypes map[string]string) (string, []storedata.PortView) {
 	if _, err := os.Stat(filepath.Join(workDir, `compose.yaml`)); err != nil {
-		return `missing`, nil
+		// 二进制类型：systemd 单元 gopanel-<ident>.service（workDir 目录名即 ident）
+		return storeSystemdActive(safeStoreUnitName(filepath.Base(workDir))), nil
 	}
 	res := gcsexec.Run(storeProbeTimeout, `docker`,
 		`compose`, `-f`, filepath.Join(workDir, `compose.yaml`), `ps`, `--format`, `json`)
@@ -124,6 +127,50 @@ func probeStoreRuntime(workDir string, containerTypes map[string]string) (string
 	}
 	state, pubs := parseStoreComposePs(res.Output)
 	return state, resolveStorePortViews(pubs, containerTypes)
+}
+
+// fillInstalledBinaryViews 为二进制类型应用补充端口视图：systemd 服务的监听
+// 端口无法像容器一样探测，按应用描述 [[ports]] 的宿主端口声明直接展示
+// （Port 取声明的 Host 端口，非法值跳过）。docker 类型的端口由容器探测提供。
+func fillInstalledBinaryViews(views []*storedata.InstalledView) {
+	if len(views) == 0 {
+		return
+	}
+	apps, err := storeapprepo.New().List(&storedata.AppQueryRequest{})
+	if err != nil {
+		logger.Warn(`读取商店应用列表失败，二进制端口视图缺失`, zap.Error(err))
+		return
+	}
+	specs := make(map[string]*StoreAppSpec, len(apps))
+	for _, app := range apps {
+		if app.Type != StoreTypeBinary {
+			continue
+		}
+		if spec, err := ParseStoreApp([]byte(app.Spec)); err == nil {
+			specs[app.RepoKey+`/`+app.Ident] = spec
+		}
+	}
+	for _, view := range views {
+		spec := specs[view.RepoKey+`/`+view.Ident]
+		if spec == nil || view.RunState == `missing` || view.RunState == `unknown` {
+			continue
+		}
+		out := make([]storedata.PortView, 0, len(spec.Ports))
+		for _, p := range spec.Ports {
+			port, err := strconv.Atoi(strings.TrimSpace(p.Host))
+			if err != nil || port <= 0 || port > 65535 {
+				continue
+			}
+			typ := p.Type
+			if typ != `http` && typ != `https` && typ != `udp` {
+				typ = `tcp`
+			}
+			out = append(out, storedata.PortView{Port: port, Type: typ})
+		}
+		if len(out) > 0 {
+			view.Ports = out
+		}
+	}
 }
 
 // storePortTypeMaps 构建「仓库键/标识 → 容器端口→访问类型」映射，

@@ -43,9 +43,9 @@ var storePowerActions = map[string][]string{
 	`restart`: {`restart`},
 }
 
-// StoreLogs 读取应用容器日志：docker compose logs --no-color [--since S]
-// [--timestamps] --tail N，输出自带服务名前缀便于区分来源。since 取值见
-// storeLogSinceOptions（all=全部），非白名单值回退 all；timestamps 追加时间戳列。
+// StoreLogs 读取应用日志：docker 类型走 docker compose logs，binary 类型走
+// journalctl -u（systemd 服务日志）。since 取值见 storeLogSinceOptions
+// （all=全部），非白名单值回退 all；timestamps 追加时间戳列。
 func (s *StoreService) StoreLogs(id uint, tail int, since string, timestamps bool) (string, error) {
 	if tail <= 0 || tail > 1000 {
 		tail = 200
@@ -53,6 +53,9 @@ func (s *StoreService) StoreLogs(id uint, tail int, since string, timestamps boo
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
 	if err != nil {
 		return ``, err
+	}
+	if storeInstalledType(installed) == StoreTypeBinary {
+		return storeJournalctl(safeStoreUnitName(installed.Ident), tail, since, timestamps)
 	}
 	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
 	if _, err := os.Stat(composePath); err != nil {
@@ -83,8 +86,10 @@ func (s *StoreService) StoreLogs(id uint, tail int, since string, timestamps boo
 	return logs, nil
 }
 
-// PowerStore 电源操作：start=up -d（启动 / 重建并启动）、stop=停止、restart=重启。
-// 与卸载一致由面板原生执行 docker compose，不执行应用脚本。返回命令输出。
+// PowerStore 电源操作：start=启动 / stop=停止 / restart=重启。
+// docker 类型走 docker compose（up -d / stop / restart），binary 类型走
+// systemctl（start / stop / restart）。与卸载一致由面板原生执行，不执行应用
+// 脚本。返回命令输出。
 func (s *StoreService) PowerStore(id uint, action string) (string, error) {
 	args, ok := storePowerActions[action]
 	if !ok {
@@ -93,6 +98,26 @@ func (s *StoreService) PowerStore(id uint, action string) (string, error) {
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
 	if err != nil {
 		return ``, err
+	}
+	// 二进制应用：systemd 电源操作（start / stop / restart 与 compose 同语义，
+	// 直接复用动作名作 systemctl 子命令）
+	if storeInstalledType(installed) == StoreTypeBinary {
+		out, err := storeSystemctl(action, safeStoreUnitName(installed.Ident))
+		if err != nil {
+			logger.Warn(`商店应用电源操作失败`,
+				zap.String(`ident`, installed.Ident),
+				zap.String(`action`, action),
+				zap.String(`output`, truncateStoreOutput(out)),
+				zap.Error(err),
+			)
+			return out, err
+		}
+		logger.Info(`商店应用电源操作成功`,
+			zap.String(`ident`, installed.Ident),
+			zap.String(`action`, action),
+			zap.String(`output`, truncateStoreOutput(out)),
+		)
+		return out, nil
 	}
 	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
 	if _, err := os.Stat(composePath); err != nil {

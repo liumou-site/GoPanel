@@ -42,6 +42,7 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Param keyword query string false "关键字"
 // @Param repo query string false "仓库标识"
 // @Param cate query string false "分类"
+// @Param type query string false "应用类型（docker / binary）"
 // @Param channel query string false "版本类型（stable / beta / dev）"
 // @Param arch query string false "仅返回支持该架构的应用（如 amd64 / arm64）"
 // @Param author query string false "按作者 / 团队名称精确筛选"
@@ -54,6 +55,7 @@ func (h *Handler) Apps(c *gin.Context) {
 	req := &storedata.AppQueryRequest{
 		Keyword:    c.Query("keyword"),
 		Category2:  c.Query("cate"),
+		Type:       optQuery(c, "type"),
 		Channel:    optQuery(c, "channel"),
 		Arch:       optQuery(c, "arch"),
 		Author:     optQuery(c, "author"),

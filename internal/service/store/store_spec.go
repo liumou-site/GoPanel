@@ -10,6 +10,12 @@ import (
 // StoreSpecSchema 当前支持的商店应用描述规范版本
 const StoreSpecSchema = `gopanel.store/v1`
 
+// 应用类型：docker=容器编排（缺省）/ binary=二进制 + systemd 管理
+const (
+	StoreTypeDocker = `docker`
+	StoreTypeBinary = `binary`
+)
+
 // StoreAppSpec 商店应用描述（TOML）—— 规范化后的字段。
 // 应用作者只需提供一份 app.toml，安装参数由 Options 声明，
 // 前端据此自动渲染表单，无需为每个应用单独适配。
@@ -19,6 +25,7 @@ type StoreAppSpec struct {
 	Name         string             // 应用展示名
 	Version      string             // 应用版本
 	Category     string             // 应用分类
+	Type         string             // 应用类型：docker / binary（空=docker）
 	Icon         string             // 应用图标 URL
 	Homepage     string             // 应用主页
 	Repository   string             // 源码仓库地址
@@ -32,6 +39,7 @@ type StoreAppSpec struct {
 	Updated      string             // 描述中声明的最后更新日期（可读文本，如 2026-09-23）
 	UpdatedAt    uint               // 已解析的最后更新时间（Unix 秒；0 表示描述未声明或不可解析）
 	Compose      string             // docker-compose 模板内容
+	Binary       *StoreBinary       // 二进制应用描述（type = binary 时必填）
 	Options      []StoreOption      // 安装参数定义
 	Volumes      []StoreMount       // 卷挂载声明
 	Ports        []StorePort        // 端口暴露建议
@@ -43,6 +51,18 @@ type StoreAppSpec struct {
 	Databases    []*StoreDatabase   // 数据库关联声明（按组；空表示无需数据库）
 	Permissions  StorePermissions   // 应用声明的特殊权限（安装时展示风险提示并要求确认）
 	Raw          []byte             // 原始 TOML 内容
+}
+
+// StoreBinary 二进制应用描述（type = binary 时必填）。
+// 安装流程：下载 URL 指向的 .tar.gz 归档 → 解压到应用工作目录 → 按
+// BinaryPath 定位可执行文件（chmod +x）→ Symlink 为 true 时软链接到
+// /usr/local/bin → 把 Unit 写入 /etc/systemd/system/gopanel-<ident>.service
+// → daemon-reload → enable/start，服务由 systemd 管理。
+type StoreBinary struct {
+	URL        string `json:"url"`         // 下载地址（仅支持 .tar.gz 归档）
+	BinaryPath string `json:"binary_path"` // 解压后可执行文件的相对路径（相对解压根，禁止 ../ 越界）
+	Symlink    bool   `json:"symlink"`     // 是否软链接到 /usr/local/bin
+	Unit       string `json:"unit"`        // systemd 单元配置（[Unit] / [Service] 段）
 }
 
 // StoreDatabase 应用声明安装时可关联的数据库。
@@ -169,6 +189,7 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		Name:         strings.TrimSpace(raw.Name),
 		Version:      strings.TrimSpace(raw.Version),
 		Category:     normalizeStoreCategory(raw.Category),
+		Type:         normalizeStoreType(raw.Type),
 		Icon:         strings.TrimSpace(raw.Icon),
 		Homepage:     strings.TrimSpace(raw.Homepage),
 		Repository:   strings.TrimSpace(raw.Repository),
@@ -186,6 +207,19 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		HealthChecks: normalizeStoreHealthChecks(raw.HealthChecks),
 		Requires:     raw.Requires,
 		Raw:          data,
+	}
+	if spec.Type == StoreTypeBinary {
+		binary, err := normalizeStoreBinary(raw.Binary)
+		if err != nil {
+			return nil, err
+		}
+		spec.Binary = binary
+		// 类型互斥：二进制应用不提供 compose 模板（同一应用只能有一种部署形态）
+		if spec.Compose != `` {
+			return nil, fmt.Errorf(`应用声明了 type = binary 又提供了 compose 模板，两种类型互斥，请去掉其一`)
+		}
+	} else if raw.Binary != nil {
+		return nil, fmt.Errorf(`应用声明了 [binary] 段但 type 不是 binary，请在 app.toml 顶层声明 type = "binary"`)
 	}
 	networks, err := normalizeStoreNetworks(raw.Networks)
 	if err != nil {

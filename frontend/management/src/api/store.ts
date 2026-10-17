@@ -79,6 +79,8 @@ export function syncStoreRepo(id?: number) {
 export function getStoreApps(params: {
   keyword?: string;
   cate?: string;
+  /** 应用类型筛选（docker / binary） */
+  type?: string;
   /** 版本类型筛选（stable / beta / dev） */
   channel?: string;
   /** 架构筛选：仅返回支持该架构或未限制架构的应用 */

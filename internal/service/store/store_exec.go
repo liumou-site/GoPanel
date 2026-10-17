@@ -17,8 +17,12 @@ const storeComposeTimeout = 600
 // storeImageRemoveTimeout 单镜像 docker rmi 超时（秒）
 const storeImageRemoveTimeout = 120
 
-// storeInstallPlan 应用安装动作预览（展示给前端的原生步骤，不再有脚本）
+// storeInstallPlan 应用安装动作预览（展示给前端的原生步骤，不再有脚本）。
+// 按应用类型分派：docker 走 compose 链路，binary 走下载解压 + systemd 链路。
 func storeInstallPlan(spec *StoreAppSpec) []string {
+	if spec.Type == StoreTypeBinary {
+		return storeBinaryInstallPlan(spec)
+	}
 	if spec.Compose == `` {
 		return []string{`该应用未提供 compose 模板，安装后需在应用目录手工补充编排文件`}
 	}
@@ -32,6 +36,26 @@ func storeInstallPlan(spec *StoreAppSpec) []string {
 		steps = append(steps, `将声明的自定义网络接入服务：`+strings.Join(names, `、`)+
 			`（含固定 IP，写入编排 networks 段）`)
 	}
+	return steps
+}
+
+// storeBinaryInstallPlan 二进制应用的安装动作预览（下载 → 解压 → systemd 注册）
+func storeBinaryInstallPlan(spec *StoreAppSpec) []string {
+	if spec.Binary == nil {
+		return []string{`该二进制应用缺少 [binary] 描述段，无法安装`}
+	}
+	steps := []string{
+		`下载归档：` + spec.Binary.URL,
+		`解压到应用工作目录（仅支持 .tar.gz）`,
+		`定位可执行文件：` + spec.Binary.BinaryPath + `（设置可执行权限）`,
+	}
+	if spec.Binary.Symlink {
+		steps = append(steps, `软链接到 /usr/local/bin（可在命令行直接调用）`)
+	}
+	steps = append(steps,
+		`写入 systemd 单元：/etc/systemd/system/gopanel-`+safeStoreUnitName(spec.Ident)+`.service 并 daemon-reload`,
+		`systemctl enable + start（勾选「安装后自动启动」时执行）`,
+	)
 	return steps
 }
 

@@ -16,6 +16,7 @@ import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
 import TaskProgress from "@/components/TaskProgress";
+import InstallBinaryStep from "./InstallBinaryStep";
 import InstallComposeStep from "./InstallComposeStep";
 import InstallParamsStep from "./InstallParamsStep";
 
@@ -38,6 +39,7 @@ export default function InstallDrawer({
     compose,
     setCompose,
     generated,
+    binaryPlan,
     editing,
     setEditing,
     warnings,
@@ -79,6 +81,8 @@ export default function InstallDrawer({
   } = drawer;
   /** 应用声明了特殊权限但尚未确认：预览 / 安装按钮禁用（后端同样强制校验） */
   const permissionsBlocked = !!detail?.permissions && !permissionsConfirmed;
+  /** 二进制应用（无编排文件，第二步展示下载与 systemd 单元计划） */
+  const binary = !!detail && detail.type === "binary";
 
   return (
     <Drawer
@@ -103,7 +107,7 @@ export default function InstallDrawer({
               }
               onClick={handlePreview}
             >
-              预览编排并下一步
+              {binary ? "预览安装并下一步" : "预览编排并下一步"}
             </Button>
           ) : (
             <>
@@ -132,11 +136,19 @@ export default function InstallDrawer({
             size="small"
             current={step}
             style={{ marginBottom: 16 }}
-            items={[
-              { title: "配置参数", description: "填写并预览编排" },
-              { title: "确认编排", description: "可编辑 yml 后安装" },
-              { title: "安装进度", description: "后台执行，实时日志" },
-            ]}
+            items={
+              binary
+                ? [
+                    { title: "配置参数", description: "填写并预览安装" },
+                    { title: "确认部署", description: "下载 + systemd 注册" },
+                    { title: "安装进度", description: "后台执行，实时日志" },
+                  ]
+                : [
+                    { title: "配置参数", description: "填写并预览编排" },
+                    { title: "确认编排", description: "可编辑 yml 后安装" },
+                    { title: "安装进度", description: "后台执行，实时日志" },
+                  ]
+            }
           />
           {/* 两步均保持挂载（display 切换）：表单在第 2 步仍可取值提交，
                   返回上一步时已填内容不丢失 */}
@@ -179,27 +191,36 @@ export default function InstallDrawer({
             )}
           </div>
           <div style={{ display: step === STEP_COMPOSE ? undefined : "none" }}>
-            <InstallComposeStep
-              generated={generated}
-              value={compose}
-              editing={editing}
-              mounts={mounts}
-              syncs={syncs}
-              warnings={warnings}
-              databases={planDatabases}
-              envFile={envFile}
-              envExample={envExample}
-              envContent={envContent}
-              vars={vars}
-              saving={executing}
-              onChange={setCompose}
-              onEditingChange={setEditing}
-              onSave={() => setEditing(false)}
-              onRestore={() => {
-                setCompose(generated);
-                setEditing(false);
-              }}
-            />
+            {binaryPlan ? (
+              <InstallBinaryStep
+                binary={binaryPlan}
+                warnings={warnings}
+                envFile={envFile}
+                envContent={envContent}
+              />
+            ) : (
+              <InstallComposeStep
+                generated={generated}
+                value={compose}
+                editing={editing}
+                mounts={mounts}
+                syncs={syncs}
+                warnings={warnings}
+                databases={planDatabases}
+                envFile={envFile}
+                envExample={envExample}
+                envContent={envContent}
+                vars={vars}
+                saving={executing}
+                onChange={setCompose}
+                onEditingChange={setEditing}
+                onSave={() => setEditing(false)}
+                onRestore={() => {
+                  setCompose(generated);
+                  setEditing(false);
+                }}
+              />
+            )}
           </div>
         </>
       ) : null}

@@ -19,7 +19,8 @@ import { buildPortAccessURL } from "@/utils/accessUrl";
 
 export type StorePowerAction = "start" | "stop" | "restart";
 
-/** 运行状态 → 状态标签（starting / unhealthy 由健康检查探测得出） */
+/** 运行状态 → 状态标签（starting / unhealthy 由健康检查探测得出；
+ * failed 为 systemd 服务启动失败状态） */
 function runStateTag(state: StoreInstalledItem["run_state"]) {
   switch (state) {
     case "running":
@@ -28,6 +29,8 @@ function runStateTag(state: StoreInstalledItem["run_state"]) {
       return <Tag color="orange">启动中</Tag>;
     case "unhealthy":
       return <Tag color="red">健康异常</Tag>;
+    case "failed":
+      return <Tag color="red">运行异常</Tag>;
     case "stopped":
       return <Tag>已停止</Tag>;
     case "missing":
@@ -66,6 +69,7 @@ export default function InstalledCard({
     item.run_state === "unhealthy";
   const operable = item.run_state !== "missing" && !installing;
   const ports = item.ports || [];
+  const binary = item.type === "binary";
   return (
     <div className="store-installed-card">
       <div className="store-installed-head">
@@ -98,6 +102,12 @@ export default function InstalledCard({
             )}
             {item.status === "failed" ? <Tag color="red">异常</Tag> : null}
             {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
+            {/* 部署形态标签：二进制应用由 systemd 管理（与容器应用区分） */}
+            {item.type === "binary" ? (
+              <Tag color="purple">二进制</Tag>
+            ) : item.type === "docker" ? (
+              <Tag color="cyan">容器</Tag>
+            ) : null}
             {/* 快捷入口：容器日志（与参考效果图的标签后小图标行一致） */}
             <Tooltip title="日志">
               <Button
@@ -179,7 +189,7 @@ export default function InstalledCard({
         </div>
       ) : null}
       <div className="store-installed-actions">
-        <Tooltip title="启动（docker compose up -d）">
+        <Tooltip title={binary ? "启动（systemctl start）" : "启动（docker compose up -d）"}>
           <Button
             size="small"
             icon={<PlayCircleOutlined />}
@@ -190,7 +200,7 @@ export default function InstalledCard({
             启动
           </Button>
         </Tooltip>
-        <Tooltip title="停止（docker compose stop）">
+        <Tooltip title={binary ? "停止（systemctl stop）" : "停止（docker compose stop）"}>
           <Button
             size="small"
             icon={<PauseCircleOutlined />}
@@ -201,7 +211,9 @@ export default function InstalledCard({
             停止
           </Button>
         </Tooltip>
-        <Tooltip title="重启（docker compose restart）">
+        <Tooltip
+          title={binary ? "重启（systemctl restart）" : "重启（docker compose restart）"}
+        >
           <Button
             size="small"
             icon={<ReloadOutlined />}

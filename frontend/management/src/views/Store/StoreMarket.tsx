@@ -13,7 +13,7 @@ import {
 } from "antd";
 import { ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import type { StoreAppItem, StoreOverview } from "@/types/store/response";
-import { ALL_AUTHOR, ALL_CATEGORY } from "@/hooks/useStore";
+import { ALL_AUTHOR, ALL_CATEGORY, ALL_TYPE } from "@/hooks/useStore";
 import { ALL_CHANNEL, STORE_CHANNELS } from "@/utils/storeChannel";
 import AppCard from "./AppCard";
 import "./store.css";
@@ -25,6 +25,7 @@ interface StoreMarketProps {
   syncing: boolean; /** 同步仓库中状态（必填） */
   keyword: string; /** 搜索关键字（必填） */
   category: string; /** 选中的分类筛选（必填） */
+  appType: string; /** 选中的应用类型筛选（docker / binary，必填） */
   channel: string; /** 选中的版本类型筛选（必填） */
   author: string; /** 选中的作者筛选（必填） */
   archOnly: boolean; /** 是否仅显示本机架构（必填） */
@@ -35,6 +36,7 @@ interface StoreMarketProps {
   total: number; /** 过滤后的应用总数（必填） */
   onKeywordChange: (value: string) => void; /** 关键字变更回调（必填） */
   onCategoryChange: (value: string) => void; /** 分类筛选变更回调（必填） */
+  onTypeChange: (value: string) => void; /** 应用类型筛选变更回调（必填） */
   onChannelChange: (value: string) => void; /** 版本类型筛选变更回调（必填） */
   onAuthorChange: (value: string) => void; /** 作者筛选变更回调（必填） */
   onArchOnlyChange: (value: boolean) => void; /** 架构筛选切换回调（必填） */
@@ -58,6 +60,7 @@ export default function StoreMarket({
   syncing,
   keyword,
   category,
+  appType,
   channel,
   author,
   archOnly,
@@ -68,6 +71,7 @@ export default function StoreMarket({
   total,
   onKeywordChange,
   onCategoryChange,
+  onTypeChange,
   onChannelChange,
   onAuthorChange,
   onArchOnlyChange,
@@ -102,6 +106,16 @@ export default function StoreMarket({
           options={[
             { value: ALL_CATEGORY, label: "全部分类" },
             ...categories.map((c) => ({ value: c, label: c })),
+          ]}
+        />
+        <Select
+          style={{ width: 140 }}
+          value={appType}
+          onChange={(value) => onTypeChange(value)}
+          options={[
+            { value: ALL_TYPE, label: "全部类型" },
+            { value: "docker", label: "容器应用" },
+            { value: "binary", label: "二进制应用" },
           ]}
         />
         <Select

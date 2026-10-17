@@ -39,6 +39,7 @@ export default function ManagerStore() {
                 syncing={store.syncing}
                 keyword={store.keyword}
                 category={store.category}
+                appType={store.appType}
                 channel={store.channel}
                 author={store.author}
                 archOnly={store.archOnly}
@@ -53,6 +54,19 @@ export default function ManagerStore() {
                   store.loadApps(
                     store.keyword,
                     value,
+                    store.appType,
+                    store.channel,
+                    store.archOnly,
+                    undefined,
+                    store.author,
+                  );
+                }}
+                onTypeChange={(value) => {
+                  store.setAppType(value);
+                  store.loadApps(
+                    store.keyword,
+                    store.category,
+                    value,
                     store.channel,
                     store.archOnly,
                     undefined,
@@ -64,6 +78,7 @@ export default function ManagerStore() {
                   store.loadApps(
                     store.keyword,
                     store.category,
+                    store.appType,
                     value,
                     store.archOnly,
                     undefined,
@@ -75,6 +90,7 @@ export default function ManagerStore() {
                   store.loadApps(
                     store.keyword,
                     store.category,
+                    store.appType,
                     store.channel,
                     store.archOnly,
                     undefined,
@@ -86,6 +102,7 @@ export default function ManagerStore() {
                   store.loadApps(
                     store.keyword,
                     store.category,
+                    store.appType,
                     store.channel,
                     value,
                     undefined,
@@ -97,6 +114,7 @@ export default function ManagerStore() {
                   store.loadApps(
                     store.keyword,
                     store.category,
+                    store.appType,
                     store.channel,
                     store.archOnly,
                     undefined,
@@ -108,6 +126,7 @@ export default function ManagerStore() {
                   store.loadApps(
                     keyword,
                     category,
+                    store.appType,
                     store.channel,
                     store.archOnly,
                     undefined,
@@ -120,6 +139,7 @@ export default function ManagerStore() {
                   store.loadApps(
                     store.keyword,
                     store.category,
+                    store.appType,
                     store.channel,
                     store.archOnly,
                     undefined,

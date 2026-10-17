@@ -13,11 +13,17 @@ func (s *StoreService) storeWorkRoot() string {
 	return filepath.Join(`data`, `store`)
 }
 
-// BuildInstallPlan 生成安装计划：渲染 compose 模板、写入 env 变量（不执行）
+// BuildInstallPlan 生成安装计划：按应用类型分派——docker 渲染 compose 模板、
+// 写入 env 变量（不执行）；binary 只做门禁校验与下载 / 解压 / systemd 注册的
+// 确认信息（不落盘任何内容，执行时才下载）。
 func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyRequest) (*StoreInstallPlan, error) {
 	spec, err := ParseStoreApp([]byte(app.Spec))
 	if err != nil {
 		return nil, err
+	}
+	// 二进制应用：不走 compose / 数据库 / 挂载链路
+	if spec.Type == StoreTypeBinary {
+		return s.buildBinaryInstallPlan(app, spec, req)
 	}
 	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）
 	dbRes, err := s.resolveStoreDatabases(spec, req.Databases)

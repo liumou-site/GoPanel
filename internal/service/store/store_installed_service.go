@@ -19,7 +19,9 @@ import (
 	"go.uber.org/zap"
 )
 
-// ListInstalled 分页查询已安装应用（出参为视图：附带应用描述信息与容器运行状态）
+// ListInstalled 分页查询已安装应用（出参为视图：附带应用描述信息与运行状态）。
+// docker 类型的运行状态与端口来自容器探测，binary 类型的运行状态来自
+// systemctl、端口来自应用描述声明。
 func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]*storedata.InstalledView, int64, error) {
 	query.Normalize()
 	rows, total, err := storeinstalledrepo.New().List(query)
@@ -29,6 +31,7 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 	views := storedata.NewInstalledViews(rows)
 	s.fillInstalledAppMeta(views)
 	fillInstalledRuntime(views, s.storePortTypeMaps())
+	fillInstalledBinaryViews(views)
 	for _, v := range views {
 		v.WorkDirAbs = absStorePath(v.WorkDir)
 	}
@@ -36,11 +39,12 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 	return views, total, nil
 }
 
-// UninstallStore 卸载应用：由面板原生执行 docker compose down（停止并删除容器，
-// 不执行应用脚本——规范已禁止脚本）。DeleteVolumes 为 true 时追加 -v，
-// 一并删除 compose 声明的数据卷；默认保留数据卷（重装可还原）。
-// DeleteImages 为 true 时 down 后删除 compose 声明的镜像（config 读取清单后
-// 逐个 docker rmi，仍被其他容器使用的自动保留）；默认保留镜像。
+// UninstallStore 卸载应用：按部署形态分派——
+// docker 类型由面板原生执行 docker compose down（停止并删除容器，不执行
+// 应用脚本——规范已禁止脚本）；binary 类型先 systemctl disable --now
+// （停服 + 取消开机自启）并删除软链接，再清理文件。
+// DeleteVolumes 为 true 时追加 -v（docker）；默认保留数据卷（重装可还原）。
+// DeleteImages 为 true 时 down 后删除 compose 声明的镜像（docker）。
 // RemoveDir 为 true 时卸载成功后删除应用安装目录（含编排文件与数据，
 // 目录必须位于面板工作目录内，服务端强制校验）；默认保留目录。
 // 级联清理（均默认关闭，依赖方向决定勾选顺序：网站 → 上游 → 节点）：
@@ -53,6 +57,9 @@ func (s *StoreService) UninstallStore(p *storedata.UninstallParams) (*StoreUnins
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &p.ID})
 	if err != nil {
 		return nil, err
+	}
+	if storeInstalledType(installed) == StoreTypeBinary {
+		return s.uninstallStoreBinary(installed, p)
 	}
 	composePath := filepath.Join(installed.WorkDir, `compose.yaml`)
 	if _, err := os.Stat(composePath); err != nil {
@@ -152,6 +159,7 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		}
 		view.Icon = app.Icon
 		view.Category = app.Category
+		view.Type = app.Type
 		view.Summary = app.Summary
 		view.Upgradable = StoreVersionNewer(app.Version, view.Version)
 	}

@@ -43,23 +43,16 @@ type storeTaskContext struct {
 
 // ApplyStoreTask 创建安装任务并立即返回任务 ID（后台 goroutine 执行安装）。
 // 同一应用存在运行中的安装任务时返回 ErrTaskRunning（防重入）。
+// 步骤列表按应用类型组装：docker 走 compose 链路（镜像预拉取 / 挂载 / 数据库 /
+// 容器启动），binary 走下载解压 + systemd 链路（见 store_binary_task.go）。
 func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest) (string, error) {
 	// 步骤间共享数据由闭包持有，任务内串行执行无竞态
 	tc := &storeTaskContext{app: app, req: req}
-	steps := []tasksvc.Step{
-		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
-		{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
-		// 镜像预拉取：把大镜像的下载时间放在「启动容器」之前单独成步，
-		// 既让进度条与逐层日志如实反映最耗时的阶段，也让强制终止能就地
-		// 打断拉取（不再等 docker compose up 自己撞超时）
-		{Name: `预拉取镜像`, Fn: s.taskStepPullImages(tc)},
-		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},
-		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
-		{Name: `关联数据库`, Fn: s.taskStepDatabase(tc)},
-		{Name: `初始化配置文件`, Fn: s.taskStepInitFiles(tc)},
-		{Name: `启动容器`, Fn: s.taskStepStart(tc)},
-		{Name: `创建后端节点与上游`, Fn: s.taskStepUpstream(tc)},
-		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
+	var steps []tasksvc.Step
+	if spec, err := ParseStoreApp([]byte(app.Spec)); err == nil && spec.Type == StoreTypeBinary {
+		steps = s.binaryTaskSteps(tc)
+	} else {
+		steps = s.dockerTaskSteps(tc)
 	}
 	// 安装记录先落「安装中」：应用列表在安装期间就能看到这条记录。
 	// 放在创建任务之前，是为了避免「任务跑完才写 installing」把终态又冲掉；
@@ -79,6 +72,25 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		return ``, err
 	}
 	return id, nil
+}
+
+// dockerTaskSteps docker 类型应用的安装步骤（compose 链路）
+func (s *StoreService) dockerTaskSteps(tc *storeTaskContext) []tasksvc.Step {
+	return []tasksvc.Step{
+		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
+		{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
+		// 镜像预拉取：把大镜像的下载时间放在「启动容器」之前单独成步，
+		// 既让进度条与逐层日志如实反映最耗时的阶段，也让强制终止能就地
+		// 打断拉取（不再等 docker compose up 自己撞超时）
+		{Name: `预拉取镜像`, Fn: s.taskStepPullImages(tc)},
+		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},
+		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
+		{Name: `关联数据库`, Fn: s.taskStepDatabase(tc)},
+		{Name: `初始化配置文件`, Fn: s.taskStepInitFiles(tc)},
+		{Name: `启动容器`, Fn: s.taskStepStart(tc)},
+		{Name: `创建后端节点与上游`, Fn: s.taskStepUpstream(tc)},
+		{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
+	}
 }
 
 // taskStepPlan 校验应用规格并渲染安装计划（模板 → 变量 → compose）
@@ -107,6 +119,11 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 			return err
 		}
 		tc.plan = plan
+		if spec.Type == StoreTypeBinary && plan.Binary != nil {
+			r.Logf(`二进制应用安装计划渲染完成：下载 %s，可执行文件 %s，unit %s`,
+				plan.Binary.URL, plan.Binary.BinaryPath, plan.Binary.UnitFile)
+			return nil
+		}
 		r.Logf(`安装计划渲染完成：%d 个变量，编排文件 %d 字节`, len(plan.Vars), len(plan.Compose))
 		for _, res := range dbRes {
 			if res.link.Name != `` {
@@ -264,6 +281,7 @@ func (s *StoreService) taskStepUpstream(tc *storeTaskContext) tasksvc.StepFunc {
 // taskStepRegister 写安装记录并按需自动注册数据库实例
 func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
+		executed := tc.req.AutoStart && (tc.plan.Compose != `` || tc.plan.Binary != nil)
 		result := &StoreInstallResult{
 			Ident:     tc.app.Ident,
 			Version:   tc.app.Version,
@@ -273,7 +291,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			EnvFile:   tc.plan.EnvFile,
 			Example:   tc.plan.ExampleFile,
 			Vars:      formatStoreVars(storeVariablesOf(tc.plan.Vars)),
-			Executed:  tc.req.AutoStart && tc.plan.Compose != ``,
+			Executed:  executed,
 			Logs:      joinStoreLogs(tc.mountLogs, tc.syncLogs),
 			AppliedAt: util.ToUint(time.Now().Unix()),
 		}

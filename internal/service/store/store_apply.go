@@ -34,6 +34,20 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	if err := CheckStoreRequired(spec, req.Values, storeCustomSet(req.CustomOptions)); err != nil {
 		return nil, err
 	}
+	// 二进制应用：dry-run 只返回计划确认信息（不渲染 compose）
+	if spec.Type == StoreTypeBinary {
+		plan, err := s.buildBinaryInstallPlan(app, spec, req)
+		if err != nil {
+			return nil, err
+		}
+		return &StoreInstallResult{
+			Ident:     app.Ident,
+			Version:   app.Version,
+			Compose:   ``,
+			WorkDir:   plan.Binary.WorkDir,
+			AppliedAt: util.ToUint(time.Now().Unix()),
+		}, nil
+	}
 	// 数据库关联：整次安装只解析一次，保证计划渲染与实际创建的随机账密一致
 	dbRes, err := s.resolveStoreDatabases(spec, req.Databases)
 	if err != nil {

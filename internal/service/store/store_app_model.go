@@ -54,6 +54,7 @@ func (s *StoreService) specToModel(repo *storedata.Repo, repoKey string, spec *S
 		Name:        spec.Name,
 		Version:     spec.Version,
 		Category:    spec.Category,
+		Type:        spec.Type,
 		Icon:        spec.Icon,
 		Homepage:    spec.Homepage,
 		Repository:  spec.Repository,

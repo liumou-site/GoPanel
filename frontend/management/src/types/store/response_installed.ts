@@ -40,6 +40,8 @@ export interface StoreInstalledItem {
   icon?: string;
   /** 下行数据：分类（来自应用描述） */
   category?: string;
+  /** 下行数据：应用类型（docker / binary，来自应用描述，认不出为空） */
+  type?: string;
   /** 下行数据：简介（来自应用描述） */
   summary?: string;
   /** 下行数据：商店版本是否新于已安装版本 */
