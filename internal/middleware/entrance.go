@@ -19,11 +19,18 @@ import (
 //
 // 登录页背景（配置 + 图片）必须在此：安全入口拦截提示页在**未携带入口**时
 // 渲染，若背景接口被拦，管理员看到的永远是内置背景，表现为「设置了不生效」。
+//
+// 验证码与 SM2 公钥同为登录页硬前置（验证码图片 / 登录密码加密），入口被
+// 重置（-sr / 管理页）后浏览器可能仍携带旧入口，若被 401 表现为「验证码
+// 无法显示 / 密码无法加密」。两类接口按随机 ID 取图 / 下发公钥，不泄露
+// 入口路径，与 login-bg 同一安全口径。
 var entranceWhitelist = map[string]struct{}{
 	`/api/auth/entry`:            {},
 	`/api/auth/safe-entry-guide`: {},
 	`/api/auth/login-bg`:         {},
 	`/api/auth/login-bg/image`:   {},
+	`/api/auth/captcha`:          {},
+	`/api/auth/sm2-key`:          {},
 }
 
 // EntranceGuard 安全入口中间件（对齐 1Panel 校验语义）。

@@ -142,6 +142,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCaptchaIdentState(ident || "captchaId");
   }, []);
 
+  // 入口变更（安全入口管理页重置 / 开关）后同步：缓存供拦截器解析入口段，
+  // 状态供登出回跳与 401 被动注销跳转使用；path 为 /login 时清除缓存
+  const updateLoginPath = useCallback((path: string) => {
+    setLoginPath(path);
+    setLoginPathState(path || DEFAULT_LOGIN_PATH);
+  }, []);
+
   const value = useMemo<AuthContextType>(
     () => ({
       token,
@@ -149,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       setCaptchaIdent,
       logout,
+      updateLoginPath,
       safeEntryEnabled: entry.safeEntryEnabled,
       loginPath,
       installed: entry.installed,
@@ -165,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       setCaptchaIdent,
       logout,
+      updateLoginPath,
       loginPath,
       entry,
       refreshEntry,

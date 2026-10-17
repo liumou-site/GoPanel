@@ -8,11 +8,13 @@ import {
   toggleSafeEntry,
 } from "@/api/safe_entry";
 import { setSafeEntryEnabledFlag } from "@/api/client";
+import { useAuth } from "@/context/AuthContext";
 import type { SafeEntryInfo } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
 import { copyToClipboard } from "@/utils/clipboard";
 
 export function useSafeEntry() {
+  const { updateLoginPath } = useAuth();
   const [info, setInfo] = useState<SafeEntryInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -36,9 +38,13 @@ export function useSafeEntry() {
   const toggle = useCallback(async (enabled: boolean) => {
     setToggling(true);
     try {
-      setInfo(await toggleSafeEntry(enabled));
+      const next = await toggleSafeEntry(enabled);
+      setInfo(next);
       // 同步模块级启用标记：401 超时跳转（拦截页 / 常规登录页）据此判定
       setSafeEntryEnabledFlag(enabled);
+      // 入口变更后同步登录页路径（缓存 + 上下文）：登出回跳走新入口，
+      // 关闭时回常规 /login（缓存清除）
+      updateLoginPath(next.loginUrl || "/login");
       message.success(enabled ? "安全入口已启用" : "安全入口已禁用");
     } catch (err) {
       message.error(reportError(err, "操作失败"));
@@ -53,6 +59,8 @@ export function useSafeEntry() {
     try {
       const next = await resetSafeEntry(custom);
       setInfo(next);
+      // 新入口写回缓存与上下文：登出回跳 / 会话超时跳转立即使用新地址
+      if (next.loginUrl) updateLoginPath(next.loginUrl);
       message.success("安全入口路径已重置，请使用新地址访问登录页");
       return true;
     } catch (err) {

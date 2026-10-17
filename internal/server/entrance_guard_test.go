@@ -109,6 +109,15 @@ func TestEntranceGuard(t *testing.T) {
 	if rec := doReq(doReqParams{e: e, method: http.MethodGet, path: "/api/auth/safe-entry-guide", entrance: "", cookie: ""}); rec.Code != http.StatusOK {
 		t.Fatalf("safe-entry-guide 白名单应 200，实际 %d", rec.Code)
 	}
+	// 5a. 白名单：/api/auth/captcha 无需入口可达（登录页硬前置；入口被重置后
+	// 浏览器可能携带旧入口，被 401 表现为验证码无法显示）
+	if rec := doReq(doReqParams{e: e, method: http.MethodGet, path: "/api/auth/captcha", entrance: "", cookie: ""}); rec.Code != http.StatusOK {
+		t.Fatalf("captcha 白名单应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	// 5b. 白名单：/api/auth/sm2-key 无需入口可达（登录密码加密公钥，同理）
+	if rec := doReq(doReqParams{e: e, method: http.MethodGet, path: "/api/auth/sm2-key", entrance: "", cookie: ""}); rec.Code != http.StatusOK {
+		t.Fatalf("sm2-key 白名单应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
 	// 6. 登录接口同样被拦截：无入口头 → 401
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/login", bytes.NewReader([]byte(`{}`)))

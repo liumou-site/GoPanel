@@ -19,6 +19,8 @@ export interface AuthContextType {
   safeEntryEnabled: boolean;
   /** 当前登录页路径（安全入口启用时为 /<随机路径>/login） */
   loginPath: string;
+  /** 入口变更（管理页重置 / 开关）后同步登录页路径（缓存 + 状态） */
+  updateLoginPath: (path: string) => void;
   /** 系统是否已完成初始化（管理员账号密码已设置） */
   installed: boolean;
   /** 入口状态是否已查询完成（未完成时不应渲染路由，避免登录页闪现） */
