@@ -73,6 +73,7 @@ func (s *ConfigSyncService) renderNginxReverseSite(proxy *proxydata.ReverseProxy
 	sb.WriteString(renderNginxSSLLines(proxy, ssl))
 	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
+	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
 	sb.WriteString("}\n")
 	return sb.String()
 }
@@ -150,6 +151,7 @@ func (s *ConfigSyncService) renderNginxStaticSite(proxy *proxydata.ReverseProxy,
 	sb.WriteString(renderNginxSSLLines(proxy, ssl))
 	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
+	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
 	sb.WriteString("}\n")
 	return sb.String()
 }

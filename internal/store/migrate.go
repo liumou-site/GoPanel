@@ -18,6 +18,7 @@ import (
 	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
 	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
@@ -74,6 +75,10 @@ func migrateModels() []tabler {
 		&storedata.Installed{},
 		&certificatedata.Certificate{},
 		&dnsaccountdata.Account{},
+		// WAF（全局设置 / 自定义规则 / 站点级规则）
+		&wafdata.WafSetting{},
+		&wafdata.WafCustomRule{},
+		&wafdata.WafSiteRule{},
 		// 数据库管理（实例/账号/授权/各类型库记录）
 		&databasedata.Database{},
 		&databasedata.DatabaseUser{},

@@ -51,6 +51,7 @@ const ManagerDocker = lazy(() => import("@/views/Docker"));
 const ManagerDatabase = lazy(() => import("@/views/Database"));
 const ManagerFile = lazy(() => import("@/views/File"));
 const ManagerFirewall = lazy(() => import("@/views/Firewall"));
+const ManagerWaf = lazy(() => import("@/views/Waf"));
 const ManagerPort = lazy(() => import("@/views/Port"));
 const ManagerCron = lazy(() => import("@/views/Cron"));
 const ManagerSSH = lazy(() => import("@/views/SSH"));
@@ -150,6 +151,7 @@ export default function AppRouter() {
         { path: "manager/ip_whitelist", element: lazyEl(ManagerIpWhitelist) },
         { path: "manager/ip_blacklist", element: lazyEl(ManagerIpBlacklist) },
         { path: "manager/firewall", element: lazyEl(ManagerFirewall) },
+        { path: "manager/waf", element: lazyEl(ManagerWaf) },
         { path: "manager/ssh", element: lazyEl(ManagerSSH) },
         { path: "manager/bastion", element: lazyEl(ManagerBastion) },
 

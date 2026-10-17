@@ -56,6 +56,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 	sb.WriteString(renderNginxSSLLines(proxy, ssl))
 	sb.WriteString(s.renderNginxAuthLines(target.Kind, proxy, "\t"))
 	sb.WriteString(renderExtraConfig(proxy.ExtraConfig, "\t"))
+	sb.WriteString(s.renderWafServerLines(proxy.Uuid, "\t"))
 	// include 精确指向本站片段文件（而非 1Panel 的 *.conf 通配）：面板接管
 	// 已纳管站点重写主文件时，不会把 1Panel 既有同名路径片段一并引入造成
 	// duplicate location；同域名多个子站点也可各自携带片段互不干扰

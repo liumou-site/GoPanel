@@ -56,6 +56,7 @@ import (
 	upgradehandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/upgrade"
 	upstreamhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/upstream"
 	userhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/user"
+	wafhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/waf"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/middleware"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
 	assetpacksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/assetpack"
@@ -82,6 +83,7 @@ import (
 	upgradesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
 	upsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
 	usersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/user"
+	wafsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/waf"
 )
 
 // registerRoutes 装配全部业务路由并返回前端兜底路由的注册函数。
@@ -150,6 +152,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	storehandler.New(storeSvc.StoreSvc).Register(authed.Group(`/store`))
 	firewallhandler.New(firewallsvc.FirewallSvc).Register(authed.Group(`/firewall`))
 	porthandler.New(portsvc.PortSvc).Register(authed.Group(`/port`))
+	// WAF 管理（Coraza 引擎：全局/站点级设置、自定义规则、审计日志）
+	wafhandler.New(wafsvc.New()).Register(authed.Group(`/waf`))
 	// 系统路由管理（内核路由表 / 策略路由读写：默认网关、静态路由、按源选路）
 	routehandler.New(routesvc.Svc).Register(authed.Group(`/route`))
 	// 宿主机运行信息（含实时指标 WebSocket 流：浏览器 WS 无法携带 Authorization 头，

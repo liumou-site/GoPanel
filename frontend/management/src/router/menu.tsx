@@ -50,6 +50,7 @@ export const menuTree: MenuNode[] = [
       { path: "/manager/ip_whitelist", title: "IP 白名单" },
       { path: "/manager/ip_blacklist", title: "IP 黑名单" },
       { path: "/manager/firewall", title: "防火墙管理" },
+      { path: "/manager/waf", title: "WAF 管理" },
     ],
   },
   {
