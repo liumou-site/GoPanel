@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -129,6 +130,12 @@ func BuildStoreVars(spec *StoreAppSpec, values map[string]string, extra map[stri
 	vars[builtinStoreVarPrefix+`APP_IDENT`] = spec.Ident
 	vars[builtinStoreVarPrefix+`APP_NAME`] = spec.Name
 	vars[builtinStoreVarPrefix+`APP_VERSION`] = spec.Version
+	// STORE_WAF_DIR 面板 WAF 规则目录（data/waf）的宿主机绝对路径：
+	// 容器模式 nginx 应用把它挂载到容器 /waf 即可启用面板 WAF
+	// （约定见 docs/store/spec.md「WAF 规则目录挂载」）。
+	if abs, err := filepath.Abs(filepath.Join(`data`, `waf`)); err == nil {
+		vars[builtinStoreVarPrefix+`WAF_DIR`] = abs
+	}
 	return vars, storeVariablesOf(vars)
 }
 

@@ -784,10 +784,12 @@ GoPanel 面板的 WAF（coraza-nginx）以「面板工作目录的 `data/waf`」
 `audit/` 审计日志）。**容器模式的 nginx / openresty 应用**要把该目录挂载进
 容器才能启用 WAF，约定挂载点为 **`/waf`**：
 
-```toml
-[[volumes]]
-host      = "<面板 data/waf 的宿主机绝对路径>"
-container = "/waf"
+compose 模板里直接引用内置变量（面板安装时把 `data/waf` 的宿主机绝对路径
+写入 `STORE_WAF_DIR`，随 .env 注入 compose）：
+
+```yaml
+    volumes:
+      - ${STORE_WAF_DIR}:/waf
 ```
 
 配套要求与行为：
@@ -797,6 +799,9 @@ container = "/waf"
   （构建期已编译 `ngx_http_coraza_module.so` 与 `libcoraza.so` 并注入
   `load_module`；见 https://cnb.cool/liumou_site/docker 项目）。普通 nginx /
   openresty 镜像的容器，面板 WAF 设置页会提示未内置模块；
+- **`${STORE_WAF_DIR}` 为面板内置变量**（低版本面板不提供，模板引用它会
+  因空值导致 compose 卷声明非法）：需要 WAF 的应用应在描述中注明面板
+  版本要求；
 - **未挂载时的行为**：面板检测到容器没有挂载 `data/waf` 时，站点配置不会
   注入 coraza 指令（避免 `coraza_rules_file` 指向不存在的路径导致
   `nginx -t` 失败、阻塞全部站点配置重载），并在 WAF 设置页与应用操作
