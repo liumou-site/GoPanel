@@ -32,8 +32,8 @@ export default function HostPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string>("");
 
-  // 实时指标走 WS 流（断开自动重连，失败由状态标签明示）
-  const { metrics, status } = useHostMetricsStream();
+  // 实时指标走 WS 流（断开自动重连，失败由状态标签明示，可手动重连）
+  const { metrics, status, reconnect } = useHostMetricsStream();
 
   const loadEnv = useCallback(async () => {
     setRefreshing(true);
@@ -59,7 +59,11 @@ export default function HostPanel() {
   const warnings = metrics?.warnings ?? [];
   const streaming = status === "streaming";
   const streamLabel =
-    status === "streaming" ? "实时推送" : status === "error" ? "连接失败" : "连接中";
+    status === "streaming"
+      ? "实时推送"
+      : status === "error"
+        ? "连接失败"
+        : "连接中";
   const streamHint =
     status === "streaming"
       ? "数据每秒推送"
@@ -87,12 +91,21 @@ export default function HostPanel() {
         title="宿主资源"
         extra={
           <Space size={8}>
-            <Tag color={streaming ? "green" : status === "error" ? "red" : "orange"}>
+            <Tag
+              color={
+                streaming ? "green" : status === "error" ? "red" : "orange"
+              }
+            >
               {streamLabel}
             </Tag>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {streamHint}
             </Typography.Text>
+            {status === "error" ? (
+              <Button size="small" onClick={reconnect}>
+                重连
+              </Button>
+            ) : null}
             <Button
               size="small"
               icon={<ReloadOutlined />}
