@@ -308,7 +308,7 @@ enabled = true
 # 默认关闭，按需开启 / Disabled by default, enable as needed:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = true
+enabled = false
 
 [govulncheck]
 # govulncheck 依赖漏洞扫描 / govulncheck vulnerability scan
