@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
@@ -85,5 +86,18 @@ func TestLoginHTTP(t *testing.T) {
 	s.Engine.ServeHTTP(rec, missingReq)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("缺参数应 400，实际 %d", rec.Code)
+	}
+	// 验证码分流：答案不符 → 「验证码错误」；同一 ID 再提交 → 「已失效」。
+	// 升级/重启会清空进程内存里的答案，第二种文案才是用户能自救的那句。
+	{
+		prefix := loginAttempt{User: "admin", Pass: "admin123", CaptchaID: capResp.Data.CaptchaID, Code: "abcdef"}
+		bad := tryLoginWithCaptcha(t, s.Engine, prefix)
+		if bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), "验证码错误") {
+			t.Fatalf("验证码答案错误应 400 且提示「验证码错误」，实际 %d: %s", bad.Code, bad.Body.String())
+		}
+		again := tryLoginWithCaptcha(t, s.Engine, prefix)
+		if again.Code != http.StatusBadRequest || !strings.Contains(again.Body.String(), "失效") {
+			t.Fatalf("已消费的验证码 ID 应提示「已失效」，实际 %d: %s", again.Code, again.Body.String())
+		}
 	}
 }

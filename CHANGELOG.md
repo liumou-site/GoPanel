@@ -1,5 +1,28 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-20 升级重启后无法登录：验证码失效不再报「错误」、节点反代 401 不再踢登录态
+
+1. 现场：`install.sh` 升级后服务重启（单实例、`NRestarts=0`、`/api/auth/captcha`
+   每次都发新 ID），登录仍 400「验证码错误」。根因是图形验证码答案只存进程内存
+   （`internal/auth/captcha.go` 用 `base64Captcha.DefaultMemStore`）：升级前页面上的
+   captchaID 在新进程里根本查不到，而文案与「输错」完全一样 —— 用户盯着图上正确的
+   数字反复输入也永远失败，且没有任何提示让他刷新。
+2. 改法：`auth.Captcha` 新增 `VerifyDetail`（结论 `VerifyOK` / `VerifyNoCode` /
+   `VerifyExpired` / `VerifyMismatch`，仍一次性消费 + 常数时间比对），`Verify` 降为
+   薄包装。登录按结论分流文案：未填 → 「请输入验证码」；ID 不存在/已过期/已消费 →
+   「验证码已失效，请刷新验证码后重试」；答案不符 → 「验证码错误」。日志仍记录
+   账号/IP/request_id，不记录验证码与口令。
+3. `/api/auth/captcha` 补 `Cache-Control: no-store`：验证码 ID 是一次性凭证，被任何
+   中间层（浏览器/反代/CDN）缓存复用都会表现成「怎么输都错」。
+4. 前端 401 分流：`/node/<uuid>/...` 是主节点反代到子节点的链路，其 401 来自目标节点的
+   节点令牌鉴权，此前被 `interceptors.ts` 当成会话失效（`setToken("")` + 跳登录页），
+   于是一个子节点令牌失效就把正在操作其它资源的用户踢出去。现在只回退当前节点
+   （清 `gopanel-active-node` 并广播 `gopanel:active-node-reset`，`NodeContext` 收到后
+   归位本机），不清 token、不跳登录页；面板自身域 401 行为保持不变。
+5. 配套：`auth_login.go` 从 `auth.go` 拆出（行数回归约定）；新增 `captcha_test.go`
+   覆盖四类结论与一次性语义，`login_smoke_test.go` 增加「答案错误 / 同一 ID 复用」
+   两条断言。
+
 ### 2026-10-20 远程桌面真实链路联调：修掉三个「只有在真机上才暴露」的问题
 
 1. `connect` 少了协议版本槽位（致命）：guacd 1.5+ 要求 `connect` 的**首个值**回显

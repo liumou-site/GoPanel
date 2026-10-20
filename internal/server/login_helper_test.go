@@ -68,8 +68,23 @@ func sm2EncryptForLogin(t *testing.T, publicKeyHex, envKey, password string) str
 	return hex.EncodeToString(cipher)
 }
 
+// loginAttempt 一次登录尝试的入参（参数个数规范：helper 也不超过 4 个）。
+type loginAttempt struct {
+	User      string
+	Pass      string
+	CaptchaID string
+	Code      string
+}
+
 // tryLogin 新契约登录尝试：返回响应记录器，供调用方断言状态码/结构。
 func tryLogin(t *testing.T, e http.Handler, username, password string) *httptest.ResponseRecorder {
+	t.Helper()
+	return tryLoginWithCaptcha(t, e, loginAttempt{User: username, Pass: password})
+}
+
+// tryLoginWithCaptcha 在 tryLogin 基础上附带验证码字段。
+// CaptchaID 为空串时不提交该字段：后端按「验证码接口不可用」跳过校验。
+func tryLoginWithCaptcha(t *testing.T, e http.Handler, attempt loginAttempt) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	sm2Req := httptest.NewRequest(http.MethodGet, "/api/auth/sm2-key", nil)
@@ -88,8 +103,13 @@ func tryLogin(t *testing.T, e http.Handler, username, password string) *httptest
 	if err := json.Unmarshal(rec.Body.Bytes(), &kr); err != nil || kr.Code != 200 || kr.Data.PublicKey == `` {
 		t.Fatalf("sm2-key 响应异常: %s (err=%v)", rec.Body.String(), err)
 	}
-	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, password)
-	body, _ := json.Marshal(map[string]string{`user`: username, `pass`: cipher})
+	cipher := sm2EncryptForLogin(t, kr.Data.PublicKey, kr.Data.EnvKey, attempt.Pass)
+	fields := map[string]string{`user`: attempt.User, `pass`: cipher}
+	if attempt.CaptchaID != `` {
+		fields[`captchaId`] = attempt.CaptchaID
+		fields[`code`] = attempt.Code
+	}
+	body, _ := json.Marshal(fields)
 	req := httptest.NewRequest(http.MethodPost, `/api/login`, bytes.NewReader(body))
 	req.Header.Set(`Content-Type`, `application/json`)
 	withEntrance(req)

@@ -17,7 +17,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getActiveNode, setActiveNode, type ActiveNode } from "@/api/client";
+import {
+  ACTIVE_NODE_RESET_EVENT,
+  getActiveNode,
+  setActiveNode,
+  type ActiveNode,
+} from "@/api/client";
 import { getHostNodeList } from "@/api/hostnode";
 import { useAuth } from "@/context/AuthContext";
 import type { HostNodeItem } from "@/types/host/response";
@@ -76,6 +81,14 @@ export function NodeProvider({ children }: { children: ReactNode }) {
     if (!entryReady || !installed || !token) return;
     void reload();
   }, [entryReady, installed, token, reload]);
+
+  // 节点反代 401（目标节点令牌失效/未接入）时拦截器广播复位事件：
+  // 这里把当前节点归位本机，否则用户继续对着一个必然 401 的节点操作。
+  useEffect(() => {
+    const onReset = () => setCurrent(getActiveNode());
+    window.addEventListener(ACTIVE_NODE_RESET_EVENT, onReset);
+    return () => window.removeEventListener(ACTIVE_NODE_RESET_EVENT, onReset);
+  }, []);
 
   const switchNode = useCallback(
     (uuid: string) => {

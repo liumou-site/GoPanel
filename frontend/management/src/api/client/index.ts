@@ -9,7 +9,8 @@
  * - GET 请求附加 `_t` 时间戳避免缓存
  * - 响应封装 { code, data, message, timestamp?, request_id? }，code === 200 时解包返回 data，否则抛错
  * - blob 响应（导出/下载）直接返回原始数据
- * - 401 时区分处理：登录页自身报错不跳转；会话/令牌超时（被动注销）清除失效令牌后，
+ * - 401 时区分处理：登录页自身报错不跳转；节点反代链路（/node/<uuid>/...）的 401
+ *   只回退当前节点、不注销会话；会话/令牌超时（被动注销）清除失效令牌后，
  *   安全入口启用时跳「安全入口拦截页」（#/error/safe-entry），未启用时回登录页
  * - 错误提示文案一律取自后端（或浏览器原始信息），控制台输出完整错误详情；
  *   后端返回 request_id 时会附加到错误信息中，便于与后端结构化日志关联排查
@@ -38,11 +39,14 @@ export {
 } from "./entrance";
 export { probeBackend, type BackendProbe } from "./probe";
 export {
+  ACTIVE_NODE_RESET_EVENT,
   getActiveNode,
   setActiveNode,
   isNodeScopedURL,
   nodePrefixFor,
+  nodeUUIDFromUrl,
   nodeScopedWsUrl,
+  resetActiveNodeIfMatches,
   wsNodePrefix,
   type ActiveNode,
 } from "./node";

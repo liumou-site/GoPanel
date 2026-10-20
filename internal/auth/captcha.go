@@ -2,7 +2,9 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"image/color"
+	"strings"
 
 	"github.com/mojocn/base64Captcha"
 )
@@ -44,7 +46,48 @@ func (c *Captcha) Generate() (id, b64 string, err error) {
 	return
 }
 
+// VerifyResult 验证码校验结论。
+//
+// 登录失败时「没填」「已失效」「答错」对用户的处置完全不同：前两者只需换一张
+// 图重试，后者才是输错。升级/重启会清空进程内存里的答案，此时旧页面提交的
+// ID 根本查不到——笼统回一句「验证码错误」会让用户把图上正确的数字再敲一遍，
+// 永远登不上，因此这里把结论透出给 handler 分流文案。
+type VerifyResult int
+
+const (
+	// VerifyOK 校验通过
+	VerifyOK VerifyResult = iota
+	// VerifyNoCode 未填写验证码（或 ID 缺失）
+	VerifyNoCode
+	// VerifyExpired ID 不存在、已过期或已被消费（含服务重启后内存答案丢失）
+	VerifyExpired
+	// VerifyMismatch 答案与图片不符
+	VerifyMismatch
+)
+
 // Verify 校验验证码；校验后即失效（一次性）。
+//
+// 保留布尔签名供既有调用方使用，结论细节走 VerifyDetail。
 func (c *Captcha) Verify(id, answer string) bool {
-	return c.store.Verify(id, answer, true)
+	return c.VerifyDetail(id, answer) == VerifyOK
+}
+
+// VerifyDetail 校验验证码并给出结论；答案正确与否都会一次性消费该 ID。
+//
+// 未填写验证码时不消费：用户只是漏填，留着重试比强迫换图更友好。
+// 答案比较走常数时间，避免按字节比较泄漏答案前缀。
+func (c *Captcha) VerifyDetail(id, answer string) VerifyResult {
+	answer = strings.TrimSpace(answer)
+	if strings.TrimSpace(id) == `` || answer == `` {
+		return VerifyNoCode
+	}
+	want := c.store.Get(id, true)
+	if want == `` {
+		return VerifyExpired
+	}
+	// 库内默认校验用 EqualFold（字符集换字母时大小写不敏感），这里保持同一口径
+	if subtle.ConstantTimeCompare([]byte(strings.ToLower(want)), []byte(strings.ToLower(answer))) != 1 {
+		return VerifyMismatch
+	}
+	return VerifyOK
 }

@@ -2,7 +2,8 @@
  * axios 请求 / 响应拦截器
  *
  * 请求侧统一处理：token、请求追踪 ID、安全入口头、资源节点前缀、GET 时间戳。
- * 响应侧统一处理：标准信封解包、401 分流（登录页报错 / 超时被动注销）、错误信息组装。
+ * 响应侧统一处理：标准信封解包、401 分流（登录页报错 / 节点令牌失效 / 超时被动注销）、
+ * 错误信息组装。
  */
 import type { AxiosError, AxiosInstance, AxiosResponse } from "axios";
 import {
@@ -17,7 +18,11 @@ import {
   withRequestID,
 } from "./envelope";
 import { getLoginPath, getToken, setToken } from "./token";
-import { nodePrefixFor } from "./node";
+import {
+  nodePrefixFor,
+  nodeUUIDFromUrl,
+  resetActiveNodeIfMatches,
+} from "./node";
 
 export function installInterceptors(instance: AxiosInstance) {
   instance.interceptors.request.use((config) => {
@@ -98,7 +103,15 @@ async function handleError(error: AxiosError) {
     return res as never;
   }
   if (status === 401) {
-    handleUnauthorized();
+    // 节点反代链路（/node/<uuid>/...）的 401 来自目标节点的令牌鉴权，
+    // 与本端会话无关：既不清 token 也不跳登录页——否则某个子节点令牌失效，
+    // 正在操作其它节点的用户会被直接踢出去，看起来像「突然登录不上」。
+    const nodeUUID = nodeUUIDFromUrl(error.config?.url || "");
+    if (nodeUUID) {
+      resetActiveNodeIfMatches(nodeUUID);
+    } else {
+      handleUnauthorized();
+    }
   }
   // blob 错误体：导出/下载类接口报错时响应是 JSON 信封的 Blob，
   // 需解析出 message，否则只能显示 axios 通用文案（如 status code 404）

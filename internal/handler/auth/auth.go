@@ -16,11 +16,8 @@
 package auth
 
 import (
-	"errors"
 	"fmt"
-	"net/http"
 	"strings"
-	"time"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
@@ -30,8 +27,6 @@ import (
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/requestid"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 	authsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/auth"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/loginlock"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
 	setupsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/setup"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -87,6 +82,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Failure 500 {object} response.Body "验证码生成失败"
 // @Router /auth/captcha [get]
 func (h *Handler) Captcha(c *gin.Context) {
+	// 验证码 ID 是一次性凭证：一旦被任何中间层（浏览器/反代/CDN）缓存复用，
+	// 用户就会拿着已消费的 ID 反复提交，表现为「怎么输都验证码错误」。
+	c.Header(`Cache-Control`, `no-store`)
 	id, b64, err := h.captcha.Generate()
 	if err != nil {
 		_ = c.Error(err)
@@ -137,107 +135,6 @@ func (h *Handler) SM2Key(c *gin.Context) {
 // @Router /auth/oauth_providers [get]
 func (h *Handler) OAuthProviders(c *gin.Context) {
 	response.OK(c, []any{})
-}
-
-// Login 登录：验证码 → SM2 解密 → 账号密码 → 会话 + 令牌。
-// 安全入口校验已由中间件 middleware.EntranceGuard 统一执行（启用时未携带
-// 正确入口的请求在到达本 handler 前即被拦截）。
-//
-// @Summary 登录
-// @Description 账号密码登录。pass 为 SM2 加密后的密码密文（hex），验证码按 captchaId/code 提交；成功后返回 token、username、name 并回写 SecurityEntrance Cookie。同一 IP 连续失败达阈值（默认 3 次）返回 429 锁定
-// @Tags auth
-// @Accept json
-// @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "参数错误或缺少数据库配置"
-// @Failure 401 {object} response.Body "账号或密码错误"
-// @Failure 429 {object} response.Body "登录失败次数过多，IP 已被锁定"
-// @Router /login [post]
-func (h *Handler) Login(c *gin.Context) {
-	ip := c.ClientIP()
-	// IP 锁定门禁：连续失败达阈值的客户端 IP 直接 429（与 swagger 契约一致）
-	if loginlock.LoginLock.IsLocked(ip) {
-		// 锁定期内的每一次尝试都留痕：日志里能看出「爆破还在继续」，
-		// 这是判断要不要进一步封禁、还是误锁了正常用户的主要依据
-		logger.Warn(`登录被拒：客户端 IP 处于锁定期`,
-			zap.String(`client_ip`, ip),
-			zap.Duration(`lock_remaining`, loginlock.LoginLock.State(ip).Remaining()),
-			zap.String(`request_id`, requestid.FromContext(c)))
-		response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
-		return
-	}
-	var req authdata.LoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		_ = c.Error(err)
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	if req.CaptchaID != `` && !h.captcha.Verify(req.CaptchaID, req.Code) {
-		logger.Warn(`登录失败：验证码错误`,
-			zap.String(`username`, req.User),
-			zap.String(`client_ip`, ip),
-			zap.String(`request_id`, requestid.FromContext(c)))
-		response.BadRequest(c, "验证码错误")
-		return
-	}
-	password, err := auth.SM2DecryptPassword(req.Pass, c.GetHeader(`User-Agent`), time.Now())
-	if err != nil {
-		// 密文异常不区分细节（日志留痕即可），对外统一参数错误
-		_ = c.Error(err)
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	u, err := h.login.Login(req.User, password)
-	if err != nil {
-		// 记录一次登录失败（达到阈值自动锁定，锁定期间进入时已在门禁处 429）
-		state := loginlock.LoginLock.Failure(ip)
-		msg := "用户名或密码错误"
-		reason := `用户名或密码错误`
-		if errors.Is(err, authsvc.ErrUserDisabled) {
-			msg = "账号已被禁用"
-			reason = `账号已被禁用`
-		}
-		// 登录失败是安全审计的核心事件，必须能回答「谁、什么时间、从哪个 IP、
-		// 尝试登录哪个账号、失败到第几次、有没有触发锁定」。**不记录口令**。
-		logger.Warn(`登录失败`,
-			zap.String(`username`, req.User),
-			zap.String(`client_ip`, ip),
-			zap.String(`reason`, reason),
-			zap.Int(`fail_count`, state.Failures),
-			zap.Bool(`locked`, state.Locked()),
-			zap.String(`request_id`, requestid.FromContext(c)))
-		if state.Locked() {
-			response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
-			return
-		}
-		response.Error(c, http.StatusUnauthorized, msg)
-		return
-	}
-	// 登录成功：清零该 IP 的失败计数
-	loginlock.LoginLock.Reset(ip)
-	// 成功事件同样留痕：排障时「某个账号在什么时候从哪个 IP 登录过」，
-	// 与失败记录同等重要（异常时间/异常来源的登录是入侵排查的起点）。
-	logger.Info(`登录成功`,
-		zap.String(`username`, u.Username),
-		zap.String(`client_ip`, ip),
-		zap.String(`request_id`, requestid.FromContext(c)))
-	h.session.SetUser(c.Request, u.Username, u)
-	token := h.tokens.Issue(u.Username)
-	if token == `` {
-		response.ServerError(c, "登录令牌生成失败")
-		return
-	}
-	// 登录成功回写安全入口 Cookie（1Panel 同款），后续请求可免头校验
-	if safeentry.SafeEntry.Enabled() {
-		if entry := safeentry.SafeEntry.Path(); entry != `` {
-			setEntranceCookie(c, entry)
-		}
-	}
-	response.OK(c, authdata.LoginResponse{
-		Token:    token,
-		Username: u.Username,
-		Name:     u.Username,
-	})
 }
 
 // Logout 登出：吊销令牌并销毁会话。

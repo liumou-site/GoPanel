@@ -112,6 +112,42 @@ export function nodePrefixFor(url: string): string {
 }
 
 /**
+ * 当前节点被判定失效（反代 401）时广播的事件名。
+ *
+ * 为什么用事件而不是直接把 NodeContext 拉进来：api 层不能依赖 React 上下文
+ * （拦截器在模块加载时就装配好了），广播让状态源自己决定怎么复位。
+ */
+export const ACTIVE_NODE_RESET_EVENT = "gopanel:active-node-reset";
+
+/**
+ * 从已被改写为 `/node/<uuid>/...` 的请求 URL 中取出节点 UUID。
+ * 非节点反代链路返回空串——调用方据此区分「节点令牌问题」与「会话失效」。
+ */
+export function nodeUUIDFromUrl(url: string): string {
+  const matched = /^\/node\/([^/]+)/.exec(url || "");
+  return matched ? matched[1] : "";
+}
+
+/**
+ * 受管节点失效时回退本机：仅当它仍是当前选中节点时才复位并广播。
+ *
+ * 返回是否真的复位过。节点反代返回 401 说明该节点的接入令牌已失效/未接入，
+ * 继续把资源请求打到它只会连环 401，回退本机是唯一可用的降级路径。
+ */
+export function resetActiveNodeIfMatches(uuid: string): boolean {
+  if (!uuid || !active || active.uuid !== uuid) return false;
+  setActiveNode(null);
+  try {
+    window.dispatchEvent(
+      new CustomEvent(ACTIVE_NODE_RESET_EVENT, { detail: { uuid } }),
+    );
+  } catch {
+    // 非浏览器环境（单测/SSR）：只清状态，广播失败不影响请求降级
+  }
+  return true;
+}
+
+/**
  * 为 WebSocket 路径计算节点前缀（与 REST 拦截器同源）。
  *
  * 浏览器 WebSocket 无法携带 Authorization 头、也绕开了 request() 拦截器，
