@@ -22,13 +22,130 @@
 | 依赖 | 作用 | 安装 |
 |------|------|------|
 | 图形桌面（X11） | 被转发的桌面会话 | 安装并启动桌面环境，确认 `/tmp/.X11-unix/X0` 存在 |
-| `x11vnc` | 屏幕采集 | Debian/Ubuntu：`apt install x11vnc`；RHEL 系：`dnf install x11vnc` |
+| 屏幕采集端 | 抓取 X11 画面（`x11vnc` 或 `x0vncserver`） | 见下文「屏幕采集端部署」 |
 | `guacd` ≥ 1.5.0 | 协议转换网关（RFB ↔ Guacamole） | `apt install guacd`，或容器：`docker run -d --name guacd -p 127.0.0.1:4822:4822 guacamole/guacd:1.6.0` |
 
 ::: warning Wayland 暂不支持
 `x11vnc` 无法抓取 Wayland 会话的画面。若宿主机登录的是 Wayland 桌面，自检会直接
 标记为不可用并提示切换到「Xorg / X11」会话。
 :::
+
+## 屏幕采集端部署
+
+屏幕采集有两条路线，二选一：
+
+- **面板托管**（默认，`auto_start_vnc = true`）：`vnc_addr` 未监听时由面板拉起 `x11vnc`，
+  随机口令、只监听本机、面板退出时回收。
+- **自建采集**（`auto_start_vnc = false`）：你用自己的 VNC 服务抓取 `:0` 并监听在 `vnc_addr` 上，
+  面板只复用、不接管，需要在配置里填 `vnc_password`。
+
+### 先看仓库里有哪个采集端
+
+```bash
+command -v x11vnc x0vncserver
+dnf list x11vnc tigervnc-server        # Debian/Ubuntu: apt-cache policy x11vnc tigervnc-standalone-server
+```
+
+部分发行版（如麒麟 V10、openEuler 的 aarch64 源）**不提供 `x11vnc` 包**，
+此时改用 `tigervnc-server` 提供的 `x0vncserver`：它和 `x11vnc` 一样抓取**已存在的物理桌面**。
+注意区分：`Xvnc` / `vncserver` 建的是独立虚拟桌面，转发出来不是控制台上的那个画面。
+
+### 方案 A：用 x0vncserver 自建采集
+
+```bash
+dnf install -y tigervnc-server         # Debian/Ubuntu: apt install tigervnc-standalone-server
+```
+
+**1. 生成口令文件**（VNC 协议只认前 8 位，多填的部分被忽略）
+
+```bash
+install -d -m 700 /root/.vnc
+printf 'YourPass8\n' | vncpasswd -f > /root/.vnc/passwd && chmod 600 /root/.vnc/passwd
+```
+
+**2. 找到图形会话的 Xauthority**
+
+root 自己的 `~/.Xauthority` 与桌面会话那份不是同一个，必须取 Xorg 启动参数里的 `-auth` 值：
+
+```bash
+PID=$(pgrep -x Xorg | head -1)
+tr '\0' ' ' < /proc/$PID/cmdline; echo
+# 典型输出：/usr/libexec/Xorg ... :0 ... -auth /run/lightdm/root/:0
+```
+
+::: tip 别用 grep 直接匹配
+`/proc/PID/cmdline` 里参数以 `\0` 分隔，`grep -- '-auth [^ ]*'` 匹配不到「`-auth` + 空格」这种写法，
+先用 `tr '\0' ' '` 转成空格再读。
+:::
+
+**3. 验证 cookie 有效**（能打印版本号即为正确路径）
+
+```bash
+DISPLAY=:0 XAUTHORITY=/run/lightdm/root/:0 xdpyinfo | head -3
+```
+
+`xdpyinfo` 未安装时用 `DISPLAY=:0 XAUTHORITY=... xset q | head -3` 代替。
+
+**4. 启动采集端并写成常驻服务**
+
+```bash
+XAUTHORITY=/run/lightdm/root/:0 x0vncserver -display :0 -rfbport 5900 -localhost=1 \
+  -SecurityTypes VncAuth -PasswordFile /root/.vnc/passwd -AlwaysShared
+```
+
+`/etc/systemd/system/x0vnc.service`：
+
+```ini
+[Unit]
+Description=x0vncserver (X11 :0 -> 127.0.0.1:5900)
+After=lightdm.service graphical.target
+Requires=lightdm.service
+
+[Service]
+Type=simple
+Environment=XAUTHORITY=/run/lightdm/root/:0
+ExecStart=/usr/bin/x0vncserver -display :0 -rfbport 5900 -localhost=1 \
+          -SecurityTypes VncAuth -PasswordFile /root/.vnc/passwd -AlwaysShared
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+systemctl daemon-reload && systemctl enable --now x0vnc
+ss -lntp | grep 5900
+```
+
+**5. 面板改为复用外部采集端**
+
+```toml
+[desktop]
+vnc_addr = "127.0.0.1:5900"
+auto_start_vnc = false
+vnc_password = "YourPass8"
+```
+
+`guacd` 与采集端同机部署时，采集端只监听 `127.0.0.1` 即可，无需对外暴露 5900。
+
+### 方案 B：源码编译 x11vnc
+
+想保留「面板按需拉起、退出回收」又确实没有该包时：
+
+```bash
+dnf install -y gcc gcc-c++ make autoconf automake libtool pkgconf-pkg-config \
+  libX11-devel libXext-devel libXtst-devel libXfixes-devel libXdamage-devel \
+  libXrandr-devel libXi-devel libXinerama-devel xorg-x11-proto-devel \
+  zlib-devel openssl-devel libjpeg-turbo-devel
+curl -LO https://github.com/LibVNC/x11vnc/releases/download/v0.9.16/x11vnc-0.9.16.tar.gz
+tar xf x11vnc-0.9.16.tar.gz && cd x11vnc-0.9.16
+./configure --without-test && make -j"$(nproc)" && make install
+x11vnc -version
+```
+
+仓库无 `libvncserver-devel` 时，`configure` 会自动使用源码树内附带的 bundled 版本，无需额外处理。
+装好后把配置恢复成 `auto_start_vnc = true` 并删除 `vnc_password`（每次由面板随机生成）。
 
 ## 配置
 
@@ -67,6 +184,8 @@ guacd_addr = "127.0.0.1:4822"   # 远程桌面网关
 - **等价 root**：桌面会话里可以打开终端、执行任意操作，请把 `allow_ips` 收敛到运维网段。
 - **采集不暴露**：`x11vnc` 只监听 `127.0.0.1`，并使用每次启动生成的随机口令
   （写入 `data/desktop/vnc.passwd`，权限 `0600`），口令不出现在进程参数里。
+  自建采集端同理：监听 `127.0.0.1` + `-SecurityTypes VncAuth` + `0600` 口令文件，
+  切勿把 5900 直接暴露到公网（VNC 认证只 8 位口令、无传输加密）。
 - **不接管他人实例**：若宿主机已有 VNC 服务在 `vnc_addr` 上监听，面板只复用、不重启，
   此时需在配置里填 `vnc_password` 才能连上。
 - **剪贴板依赖安全上下文**：浏览器只在 HTTPS（或 localhost）下允许写入系统剪贴板；
@@ -81,7 +200,10 @@ guacd_addr = "127.0.0.1:4822"   # 远程桌面网关
 | 「桌面会话」提示 Wayland | 登录界面选择 Xorg / X11 会话后重新登录 |
 | 状态卡片「远程桌面网关」失败 | `guacd` 未安装或未运行：`systemctl enable --now guacd`，容器部署检查端口 `4822` |
 | 提示 guacd 版本过低 | 握手协议需要 ≥ 1.5.0，升级或改用 `guacamole/guacd:1.6.0` |
-| 连接后黑屏 | 查看 `data/desktop/x11vnc.log`（面板拉起的采集日志），常见原因是 Xauthority 不匹配 |
+| 状态卡片「屏幕采集」提示 `x11vnc` 缺失 | 该发行版源里没有此包（如麒麟 V10 / openEuler aarch64），按「屏幕采集端部署」用 `x0vncserver` 自建采集，并把 `auto_start_vnc` 设为 `false` |
+| `x0vncserver` 报 `X server not accessible` / `No matching security types` | `XAUTHORITY` 指向的不是桌面会话那份 cookie，重新按 Xorg 的 `-auth` 参数取路径 |
+| `x0vncserver` 报 `Unrecognized option: PasswordFile` | 旧版 TigerVNC 用 `-rfbauth /root/.vnc/passwd` 等价替代 |
+| 连接后黑屏 | 面板托管时查看 `data/desktop/x11vnc.log`（采集日志），常见原因是 Xauthority 不匹配；自建采集端看 `journalctl -u x0vnc` |
 | 键鼠无响应 | 点击一下画面让画布获得焦点；页面刚打开时隧道尚未 OPEN，稍等状态变「已连接」 |
 | 「当前 IP 不在白名单内」 | 修改 `[terminal] allow_ips` 并重启面板，注意不允许填 `0.0.0.0` / `::` |
 
