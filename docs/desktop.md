@@ -40,6 +40,11 @@ guacd → 客户端: ready,<连接ID>
 连接参数（`hostname` / `port` / `password` / `security`）全部由服务端配置拼装，
 浏览器只能传票据与受限的 `width`/`height`/`dpi`，避免 WS 变成任意 TCP 代理。
 
+`connect` 的**首个值必须是协议版本**（回显 `args[0]`），其后才是各参数值。
+这是 guacd 源码里的硬校验（`libguac/user-handshake.c`：先 `send_ready`，再校验
+`parser->argc == num_args + 1`），漏掉时现象极具迷惑性 —— 客户端能收到 `ready`，
+但参数计数校验失败只写进 guacd 日志，浏览器侧表现就是画面永不出现。
+
 版本边界：`connect` 式握手自 guacd **1.5.0** 起提供，低版本会在自检阶段被拦下。
 
 ## 隧道内部帧
@@ -64,6 +69,15 @@ guacd → 客户端: ready,<连接ID>
 - 采集口令每次启动随机生成，写入 `data/desktop/vnc.passwd`（`0600`），
   通过 `-rfbauth` 传给 x11vnc，不进 argv、不进日志。
 - `-auth guess` 用于定位图形会话的 Xauthority（面板以 root 运行，root 自己的不是同一份）。
+- 拉起后写 `data/desktop/x11vnc.pid`：面板被 `kill -9` 会留下 x11vnc 孤儿进程，
+  它持有的是上一进程的随机口令，直接复用必然认证失败（现象是黑屏且无报错）。
+  重启后按 PID 文件识别并回收自家孤儿（同时校验 PID 的 cmdline 确实是 x11vnc
+  且带目标端口），管理员自建实例没有 PID 文件，不会被误杀。
+- `vncParams` 固定 `disable-display-resize=true`：guacd 1.6 的 VNC 插件在用户加入
+  或客户端声明 `size` 时会向 VNC 端发 `SetDesktopSize`，x11vnc 对不支持该扩展的
+  情形会回错误帧，libvncclient 收到后直接断开内部 VNC 客户端
+  （guacd 日志：`Error handling message from VNC server.`），画面随即定格。
+  面板的画面适配本来就在浏览器端等比缩放，不需要改远端分辨率。
 
 ## Wayland 分支
 
@@ -100,4 +114,12 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
 
 - `protocol_test.go`：长度前缀按字节、跨分块、空元素、畸形长度与超限
 - `guacd_test.go`：本地假 guacd 校验握手顺序与 connect 参数；`error` 指令透传
-- `ticket_test.go` / `probe_test.go`：票据单次与过期、版本门槛、显示号推导、本机地址判定
+- `ticket_test.go` / `probe_test.go`：票据单次与过期、版本门槛、显示号推导、本机地址判定、
+  Wayland 会话判定与提示、PID 文件回收的误杀防护
+- `e2e_chain_test.go`（构建标签 `e2e_chain`，不进 CI）：真实进程联调 ——
+  `go test -tags e2e_chain -v ./internal/service/desktop/`，需要本机具备
+  guacd ≥ 1.5、x11vnc、带 `-auth` 的 X11 显示（Xvfb 需 `-auth $XAUTHORITY`，
+  否则 `x11vnc -auth guess` 定位不到 cookie）。覆盖：
+  X11 直连（自检 → 拉起 x11vnc → 真实 RFB → 指令样本）、
+  WS 桥（签票 → 升级 → 首帧 uuid → 画面指令 → 上行键鼠 → 票据一次性）、
+  Wayland 分支（造 socket → 判定 → 自检降级 → preflight/ensureVNC 短路且不拉起进程）

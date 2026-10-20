@@ -34,7 +34,7 @@ func TestDialGuacdHandshake(t *testing.T) {
 			}
 			got = append(got, instruction)
 		}
-		// 服务端 args：首个参数是协议版本，其后为连接参数名
+		// 服务端 args：首个参数是协议版本，其后为连接参数名（与真实 guacd 一致）
 		_, _ = conn.Write(NewInstruction(`args`, `VERSION_1_5_0`, `hostname`, `port`, `password`).Encode())
 		if instruction, rerr := reader.Read(); rerr == nil {
 			got = append(got, instruction)
@@ -67,8 +67,9 @@ func TestDialGuacdHandshake(t *testing.T) {
 	if got[3].Opcode != `connect` {
 		t.Fatalf(`最后一条握手指令应为 connect: %+v`, got[3])
 	}
-	if strings.Join(got[3].Args, `|`) != `127.0.0.1|5900|secret` {
-		t.Fatalf(`connect 参数 = %v, want [127.0.0.1 5900 secret]`, got[3].Args)
+	// connect 首个值回显协议版本，其后才是按 args 顺序的参数值
+	if strings.Join(got[3].Args, `|`) != `VERSION_1_5_0|127.0.0.1|5900|secret` {
+		t.Fatalf(`connect 参数 = %v, want [VERSION_1_5_0 127.0.0.1 5900 secret]`, got[3].Args)
 	}
 }
 
@@ -112,6 +113,8 @@ func TestVNCParams(t *testing.T) {
 		`port`:     `5900`,
 		`password`: `secret`,
 		`security`: `any`,
+		// x11vnc 不支持 SetDesktopSize，协商会让 guacd 断开内部 VNC 客户端
+		`disable-display-resize`: `true`,
 	}
 	for key, value := range want {
 		if params[key] != value {

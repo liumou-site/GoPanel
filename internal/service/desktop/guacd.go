@@ -92,9 +92,14 @@ func (s *guacdSession) handshake(info clientInfo, params map[string]string) erro
 	if len(args.Args) == 0 {
 		return errors.New(`远程桌面网关握手异常：args 未包含任何参数名`)
 	}
-	// args[0] 为协议版本（如 VERSION_1_1_0），其后才是连接参数名；
-	// connect 只提供参数值，且顺序必须与 args 完全一致（缺失项用空串占位）。
-	values := make([]string, 0, len(args.Args)-1)
+	// args[0] 为协议版本（如 VERSION_1_5_0），其后才是连接参数名。
+	// connect 必须**把版本作为首个值回显**，再按 args 顺序提供各参数值
+	// （缺失项用空串占位）——这一点在 guacd 源码里是硬校验：
+	// libguac/user-handshake.c 先 send_ready、再校验 parser->argc == num_args+1，
+	// 少的正是这个版本槽位；漏掉时表现极具迷惑性：ready 照常收到、
+	// 参数校验失败只写 guacd 日志，客户端侧则是画面永远不出现。
+	values := make([]string, 0, len(args.Args))
+	values = append(values, args.Args[0])
 	for _, name := range args.Args[1:] {
 		values = append(values, params[name])
 	}
@@ -167,14 +172,20 @@ func vncParams(addr, password string) map[string]string {
 		host, port = addr, `5900`
 	}
 	params := map[string]string{
-		`hostname`:      host,
-		`port`:          port,
-		`password`:      password,
-		`security`:      `any`,
-		`color-depth`:   `32`,
-		`read-only`:     `false`,
-		`disable-copy`:  `false`,
-		`disable-paste`: `false`,
+		`hostname`:    host,
+		`port`:        port,
+		`password`:    password,
+		`security`:    `any`,
+		`color-depth`: `32`,
+		`read-only`:   `false`,
+		// 必须关闭远端显示尺寸协商：guacd 1.6 的 VNC 插件在用户加入（或客户端
+		// 发 size）时会向 VNC 端发 SetDesktopSize，x11vnc 不支持该扩展，
+		// libvncclient 收到错误帧后直接断开内部 VNC 客户端 —— 现象就是画面
+		// 永远停在黑屏、guacd 日志里只有 "Error handling message from VNC server"。
+		// 面板的画面适配是浏览器端等比缩放（留黑边、不拉伸），本就不需要改远端分辨率。
+		`disable-display-resize`: `true`,
+		`disable-copy`:           `false`,
+		`disable-paste`:          `false`,
 	}
 	return params
 }

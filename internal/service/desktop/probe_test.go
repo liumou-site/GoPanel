@@ -3,6 +3,7 @@ package desktop
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 )
@@ -141,6 +142,36 @@ func TestWaylandHintMentionsConfig(t *testing.T) {
 	}
 	if !strings.Contains(hint, `vnc_addr`) {
 		t.Fatalf(`提示应包含 vnc_addr，实际 %q`, hint)
+	}
+}
+
+// TestStaleVNCPIDRejectsNonOwner PID 文件内容非法或指向非 x11vnc 进程时不得回收。
+func TestStaleVNCPIDRejectsNonOwner(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll(desktopDataDir(), 0o700); err != nil {
+		t.Fatalf(`创建目录失败: %v`, err)
+	}
+
+	// 非法内容：解析失败并清理 PID 文件
+	if err := os.WriteFile(vncPIDFile(), []byte(`not-a-pid`), 0o600); err != nil {
+		t.Fatalf(`写入 PID 文件失败: %v`, err)
+	}
+	if pid, ok := staleVNCPID(`127.0.0.1:5900`); ok || pid != 0 {
+		t.Fatalf(`非法 PID 文件不应命中，实际 pid=%d ok=%v`, pid, ok)
+	}
+	if _, err := os.Stat(vncPIDFile()); !os.IsNotExist(err) {
+		t.Fatal(`非法 PID 文件应被清理`)
+	}
+
+	// 指向测试进程自身：cmdline 不含 x11vnc，必须拒绝（避免误杀任意进程）
+	if err := writeVNCPID(os.Getpid()); err != nil {
+		t.Fatalf(`写入 PID 失败: %v`, err)
+	}
+	if pid, ok := staleVNCPID(`127.0.0.1:5900`); ok || pid != 0 {
+		t.Fatalf(`非 x11vnc 进程不应命中，实际 pid=%d ok=%v`, pid, ok)
+	}
+	if reclaimStaleVNC(`127.0.0.1:5900`) {
+		t.Fatal(`reclaimStaleVNC 不应回收非自家进程`)
 	}
 }
 

@@ -1,5 +1,25 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-20 远程桌面真实链路联调：修掉三个「只有在真机上才暴露」的问题
+
+1. `connect` 少了协议版本槽位（致命）：guacd 1.5+ 要求 `connect` 的**首个值**回显
+   `args[0]`（协议版本），其后才是参数值；原实现只发参数值，个数比 guacd 期望少 1。
+   迷惑之处在于 guacd 先 `send_ready` 再校验个数，客户端能收到 `ready`，
+   失败只落在 guacd 日志（`Client did not return the expected number of arguments.`），
+   浏览器侧表现是「连上了但画面永远不出来」。假 guacd 单测覆盖不到，已补断言。
+2. 显示尺寸协商导致内部 VNC 客户端断开：guacd 1.6 的 VNC 插件在用户加入或客户端
+   发 `size` 时会向 VNC 端发 `SetDesktopSize`；x11vnc 不支持该扩展时回错误帧，
+   libvncclient 随即断开（`Error handling message from VNC server.`）。改为固定
+   `disable-display-resize=true` —— 面板的画面适配本来就是浏览器端等比缩放。
+3. 面板被强杀后重启撞上自家孤儿 x11vnc：孤儿仍监听 5900，但持有上一进程的随机口令，
+   复用必然认证失败、只看到黑屏。现在拉起时写 `data/desktop/x11vnc.pid`，重启后按
+   该 PID 识别并回收（校验 cmdline 确为 x11vnc 且带目标端口），管理员自建实例无
+   PID 文件，不受影响。
+
+配套：新增 `e2e_chain_test.go`（构建标签 `e2e_chain`，不进 CI），用真实 X11 + x11vnc +
+guacd 1.6.0 跑三条链路（直连、WS 桥、Wayland 分支）；本次验证环境为 Debian 12 +
+源码编译的 guacd 1.6.0 + Xvfb（带 `-auth`）。维护者文档与官网 FAQ 同步补充黑屏排查。
+
 ### 2026-10-20 远程桌面 Wayland 适配（会话内采集端复用）
 
 1. 旧状：`[desktop]` 只支持 X11 —— `checkDisplay` 见 Wayland 即判 `fail`，

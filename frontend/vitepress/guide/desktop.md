@@ -245,6 +245,8 @@ guacd_addr = "127.0.0.1:4822"   # 远程桌面网关
 | `x0vncserver` 报 `X server not accessible` / `No matching security types` | `XAUTHORITY` 指向的不是桌面会话那份 cookie，重新按 Xorg 的 `-auth` 参数取路径 |
 | `x0vncserver` 报 `Unrecognized option: PasswordFile` | 旧版 TigerVNC 用 `-rfbauth /root/.vnc/passwd` 等价替代 |
 | 连接后黑屏 | 面板托管时查看 `data/desktop/x11vnc.log`（采集日志），常见原因是 Xauthority 不匹配；自建采集端看 `journalctl -u x0vnc` |
+| 面板被强杀重启后黑屏 | 上一进程遗留的 `x11vnc` 仍占着 5900，但它持有的是旧随机口令。面板已按 `data/desktop/x11vnc.pid` 识别并回收自家孤儿；若仍是黑屏，手动结束该 `x11vnc` 进程后重连 |
+| guacd 日志出现 `Error handling message from VNC server.` | guacd 与 VNC 端协商显示尺寸/编码失败，内部 VNC 客户端被断开。升级到当前版本（已固定 `disable-display-resize`），并确认 guacd ≥ 1.5.0 |
 | 键鼠无响应 | 点击一下画面让画布获得焦点；页面刚打开时隧道尚未 OPEN，稍等状态变「已连接」 |
 | 「当前 IP 不在白名单内」 | 修改 `[terminal] allow_ips` 并重启面板，注意不允许填 `0.0.0.0` / `::` |
 

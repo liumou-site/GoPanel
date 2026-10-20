@@ -9,7 +9,10 @@
 //   - 每次拉起生成随机口令并写入 0600 的 rfbauth 文件，
 //     口令不进 argv（避免 ps 泄漏），日志也只记录路径不记录口令；
 //   - -auth guess 让 x11vnc 自行定位图形会话的 Xauthority（面板以 root 运行，
-//     root 自身的 ~/.Xauthority 与桌面用户的不是同一份）。
+//     root 自身的 ~/.Xauthority 与桌面用户的不是同一份）；
+//   - 拉起后记录 PID 文件：面板被强杀会留下 x11vnc 孤儿进程，而它持有的是
+//     上一进程的随机口令，直接复用必然认证失败（现象是黑屏）。重启后按 PID
+//     文件识别并回收自家孤儿，只认记录在案的 PID，不碰管理员自建实例。
 package desktop
 
 import (
@@ -19,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -54,7 +58,10 @@ func ensureVNC(opt Options) (string, string, error) {
 	vncState.mu.Lock()
 	defer vncState.mu.Unlock()
 
-	if vncReachable(opt.VNCAddr) {
+	// 已监听：可能是管理员自建实例（直接复用），也可能是上次面板被强杀后
+	// 遗留的自家 x11vnc —— 后者持有的是上一进程的随机口令，复用必然认证失败、
+	// 用户只看到黑屏，因此按 PID 文件识别并回收后重新拉起。
+	if vncReachable(opt.VNCAddr) && !reclaimStaleVNC(opt.VNCAddr) {
 		return opt.VNCAddr, strings.TrimSpace(opt.VNCPassword), nil
 	}
 	// Wayland：x11vnc 抓不到画面，采集端只能在会话内自建，面板不代为拉起
@@ -117,6 +124,76 @@ func stopVNCProcess(proc *vncProcess) {
 	case <-proc.done:
 	case <-time.After(3 * time.Second):
 	}
+	_ = os.Remove(vncPIDFile())
+}
+
+// vncPIDFile 面板拉起的采集进程 PID 文件（崩溃重启后据此回收遗留实例）。
+func vncPIDFile() string { return filepath.Join(desktopDataDir(), `x11vnc.pid`) }
+
+// writeVNCPID 记录采集进程 PID（0600，仅本机 root 可读）。
+func writeVNCPID(pid int) error {
+	dir := desktopDataDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(vncPIDFile(), []byte(strconv.Itoa(pid)), 0o600)
+}
+
+// reclaimStaleVNC 回收「上次面板进程遗留」的 x11vnc：只有 PID 文件记录、
+// 且该 PID 的 cmdline 确实是 x11vnc、命令里带着目标端口时才动手，
+// 因此不会误杀管理员自建的 VNC 服务。返回 true 表示已回收（端口应已释放）。
+func reclaimStaleVNC(addr string) bool {
+	pid, ok := staleVNCPID(addr)
+	if !ok {
+		return false
+	}
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		_ = os.Remove(vncPIDFile())
+		return false
+	}
+	if err := proc.Kill(); err != nil {
+		// 进程已退出（僵尸/被回收）：PID 文件作废，继续走拉起流程
+		_ = os.Remove(vncPIDFile())
+		return true
+	}
+	deadline := time.Now().Add(vncStartTimeout)
+	for time.Now().Before(deadline) {
+		if !vncReachable(addr) {
+			_ = os.Remove(vncPIDFile())
+			return true
+		}
+		time.Sleep(vncStartPoll)
+	}
+	return false
+}
+
+// staleVNCPID 校验 PID 文件记录的进程确实是监听目标端口的 x11vnc。
+func staleVNCPID(addr string) (int, bool) {
+	raw, err := os.ReadFile(vncPIDFile())
+	if err != nil {
+		return 0, false
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil || pid <= 0 {
+		_ = os.Remove(vncPIDFile())
+		return 0, false
+	}
+	// #nosec G304 -- 路径由固定 /proc 前缀与整数 PID 拼接，不含用户输入
+	cmdline, err := os.ReadFile(filepath.Join(`/proc`, strconv.Itoa(pid), `cmdline`))
+	if err != nil {
+		_ = os.Remove(vncPIDFile())
+		return 0, false
+	}
+	args := strings.ReplaceAll(string(cmdline), "\x00", ` `)
+	port, err := portOf(addr)
+	if err != nil {
+		return 0, false
+	}
+	if !strings.Contains(args, `x11vnc`) || !strings.Contains(args, `-rfbport`) || !strings.Contains(args, port) {
+		return 0, false
+	}
+	return pid, true
 }
 
 // portOf 从 host:port 中取端口。
@@ -178,6 +255,12 @@ func startX11VNC(opt Options, port, passwdFile string) (*vncProcess, error) {
 		return nil, fmt.Errorf(`启动 x11vnc 失败: %w`, err)
 	}
 	proc := &vncProcess{cmd: cmd, done: make(chan struct{}), logPath: logPath}
+	// PID 文件用于「面板被强杀后重启」时识别并回收自家遗留实例
+	if pidErr := writeVNCPID(cmd.Process.Pid); pidErr != nil {
+		_ = logFile.Close()
+		_ = cmd.Process.Kill()
+		return nil, fmt.Errorf(`写入 VNC 进程 PID 文件失败: %w`, pidErr)
+	}
 	go func() {
 		_ = cmd.Wait()
 		_ = logFile.Close()
