@@ -126,6 +126,9 @@ go.work.sum
 # internal/service/sshmanager/sshmanager_test.go 的说明）
 testdata
 
+# 本地临时安全扫描工具（gosec 二进制及其 go.mod，一次性下载产物，勿入库）
+/.tmp-gosec/
+
 # Go 测试覆盖率产物
 coverage.out
 coverage.html

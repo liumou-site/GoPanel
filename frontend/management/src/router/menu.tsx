@@ -64,6 +64,7 @@ export const menuTree: MenuNode[] = [
       { path: "/manager/cron", title: "定时任务" },
       { path: "/manager/ssh", title: "SSH 管理" },
       { path: "/manager/bastion", title: "堡垒机" },
+      { path: "/manager/desktop", title: "远程桌面" },
     ],
   },
   {

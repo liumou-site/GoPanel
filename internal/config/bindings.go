@@ -65,6 +65,14 @@ var envBindings = []struct {
 	// 主机终端白名单（逗号分隔多值，viper 解码时按逗号切分为数组）与
 	// 文件管理根目录；两个键都只能在 shell 侧设置，网页端无修改入口
 	{[]string{"GOPANEL_TERMINAL_ALLOW_IPS"}, "terminal.allow_ips"},
+	// 宿主机桌面转发（[desktop] 段）：准入仍复用终端白名单，
+	// 这里只接线转发目标与采集开关
+	{[]string{"GOPANEL_DESKTOP_ENABLED"}, "desktop.enabled"},
+	{[]string{"GOPANEL_DESKTOP_AUTO_START_VNC"}, "desktop.auto_start_vnc"},
+	{[]string{"GOPANEL_DESKTOP_DISPLAY"}, "desktop.display"},
+	{[]string{"GOPANEL_DESKTOP_VNC_ADDR"}, "desktop.vnc_addr"},
+	{[]string{"GOPANEL_DESKTOP_VNC_PASSWORD"}, "desktop.vnc_password"},
+	{[]string{"GOPANEL_DESKTOP_GUACD_ADDR"}, "desktop.guacd_addr"},
 	{[]string{"GOPANEL_FILE_MANAGER_ROOT", "GOPANEL_FILEMANAGER_ROOT"}, "filemanager.root"},
 	// 服务端路径围栏的追加白名单（逗号分隔多值，与终端白名单同口径）
 	{[]string{"GOPANEL_PATHGUARD_DIRS"}, "pathguard.dirs"},

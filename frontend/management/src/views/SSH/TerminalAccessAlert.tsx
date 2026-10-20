@@ -13,8 +13,11 @@ import type { SSHTerminalAccess } from "@/types/ssh/response";
 
 export default function TerminalAccessAlert({
   style,
+  feature = "终端",
 }: {
   style?: React.CSSProperties;
+  /** 使用方功能名（远程桌面等共用同一份白名单时用于文案替换） */
+  feature?: string;
 }) {
   const [info, setInfo] = useState<SSHTerminalAccess | null>(null);
 
@@ -35,9 +38,9 @@ export default function TerminalAccessAlert({
   const configFile = info?.config_file || "config.toml";
   const message = info
     ? info.allowed
-      ? `当前 IP ${info.client_ip} 已在终端白名单内，可打开终端`
-      : `当前 IP ${info.client_ip} 不在终端白名单内，无法打开终端`
-    : "宿主机终端访问受 IP 白名单管控";
+      ? `当前 IP ${info.client_ip} 已在终端白名单内，可打开${feature}`
+      : `当前 IP ${info.client_ip} 不在终端白名单内，无法打开${feature}`
+    : `宿主机${feature}访问受 IP 白名单管控`;
 
   return (
     <Alert

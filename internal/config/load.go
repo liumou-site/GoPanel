@@ -15,6 +15,15 @@ import (
 	"github.com/spf13/viper"
 )
 
+// applyConfigDefaults 写入「需要区分未配置与显式 false」的默认值。
+//
+// 目前只有远程桌面的两个布尔开关：enabled / auto_start_vnc 缺省为 true，
+// 其余字段的默认值仍由 Validate 统一补齐（字符串零值本身可区分）。
+func applyConfigDefaults(v *viper.Viper) {
+	v.SetDefault("desktop.enabled", true)
+	v.SetDefault("desktop.auto_start_vnc", true)
+}
+
 // Load 加载配置文件并应用环境变量覆盖（GOPANEL_ 前缀，如 GOPANEL_DB_HOST）。
 // path 为空时使用 DefaultConfigFile。
 // 文件不存在视为容器形态：返回由环境变量/默认值驱动的配置，不报错。
@@ -32,6 +41,9 @@ func Load(path string) (*Config, error) {
 	// 会让 GOPANEL_PORT / GOPANEL_DB_TYPE 这类变量静默失效。改为下方显式接线，行为可预期。
 	v.AutomaticEnv()
 	v.SetConfigFile(path)
+	// 布尔型开关的缺省值只能在这里给：viper Unmarshal 无法区分
+	// 「配置文件写了 false」与「没写」两种情况，SetDefault 恰好解决这一点
+	applyConfigDefaults(v)
 
 	cfg := &Config{ConfigFile: path}
 	// #nosec G304 -- 路径为启动参数 / 环境变量指定的配置文件路径

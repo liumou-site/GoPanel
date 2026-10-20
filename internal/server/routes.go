@@ -31,6 +31,7 @@ import (
 	cronhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/cron"
 	dashboardhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/dashboard"
 	databasehandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/database"
+	desktophandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/desktop"
 	dnsaccounthandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/dnsaccount"
 	dnslinkhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/dnslink"
 	dockerhandler "cnb.cool/liumou_site/Panel/GoPanel/internal/handler/docker"
@@ -141,12 +142,10 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
 	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
 	tasksvc.Svc.Recover()
-	sshH := sshhandler.New()
-	sshH.Register(authed.Group(`/ssh`))
-	// 宿主机 WebSocket 终端（面板直接 fork PTY 运行本机 Shell，不依赖 sshd；
-	// 浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；仍置于
-	// EntranceGuard 之后维持安全入口约束）
-	sshH.RegisterPublic(api.Group(`/ssh`))
+	// 宿主机 WebSocket 终端与远程桌面（面板直接 fork PTY / 协议桥转发桌面，均不依赖 sshd；
+	// 浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；仍置于 EntranceGuard
+	// 之后维持安全入口约束）
+	registerHostRemoteRoutes(authed, api)
 	dnsH := dnsaccounthandler.New(dnsaccountsvc.NewService())
 	dnsH.Register(authed.Group(`/dnsaccount`))
 	storehandler.New(storeSvc.StoreSvc).Register(authed.Group(`/store`))
@@ -233,6 +232,20 @@ func bootProxyStack(cfg *config.Config) {
 	// SSH 守护随面板启动恢复：开关已开启时在面板进程内拉起监控循环
 	// （守护内置为面板功能模块，监控周期复用库 RunOnce，无独立 systemd 服务）
 	go sshguardsvc.Boot()
+}
+
+// registerHostRemoteRoutes 注册宿主机远程访问路由（终端 + 桌面）。
+//
+// 两者共用同一套模型：登录态签票 → 一次性票据建 WS → 服务端泵接，
+// 准入复用 [terminal] allow_ips。桌面链路为
+// 浏览器 WS ⇄ 面板协议桥 ⇄ guacd(4822) ⇄ 本机 x11vnc(5900) ⇄ X11 桌面。
+func registerHostRemoteRoutes(authed, api *gin.RouterGroup) {
+	sshH := sshhandler.New()
+	sshH.Register(authed.Group(`/ssh`))
+	sshH.RegisterPublic(api.Group(`/ssh`))
+	desktopH := desktophandler.New()
+	desktopH.Register(authed.Group(`/desktop`))
+	desktopH.RegisterPublic(api.Group(`/desktop`))
 }
 
 // registerCertAndDNSServices 装配证书与 DNS 相关域：

@@ -1,0 +1,185 @@
+/**
+ * 远程桌面管理页样式
+ *
+ * 沿用玻璃质感变量（--glass-* / --text-*）：主视觉卡片、依赖安装指引与准入提示。
+ * 自检卡片见 status-cards.css，全屏桌面页的深色样式见 desktop-terminal.css。
+ */
+
+.desktop-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.desktop-alert {
+  margin-bottom: 16px;
+}
+
+.desktop-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-border);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(22, 119, 255, 0.16),
+      rgba(94, 92, 230, 0.08) 45%,
+      transparent 80%
+    ),
+    var(--glass-bg-strong);
+}
+
+.desktop-hero .ant-card-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 24px;
+}
+
+.desktop-hero-glow {
+  position: absolute;
+  inset: -40% 45% 40% -12%;
+  background: radial-gradient(
+    circle at 30% 30%,
+    rgba(22, 119, 255, 0.28),
+    transparent 62%
+  );
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.desktop-hero-content {
+  display: flex;
+  flex: 1 1 460px;
+  gap: 18px;
+  align-items: flex-start;
+  min-width: 280px;
+}
+
+.desktop-hero-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+  color: #fff;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1677ff, #5e5ce6);
+  box-shadow: 0 8px 22px rgba(22, 119, 255, 0.34);
+}
+
+.desktop-hero-title {
+  margin-bottom: 6px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.desktop-hero-desc {
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+
+.desktop-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.desktop-hero-action {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  min-width: 210px;
+}
+
+.desktop-open-button {
+  height: 44px;
+  padding: 0 26px;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(22, 119, 255, 0.28);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.desktop-open-button:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(22, 119, 255, 0.36);
+}
+
+.desktop-hero-tip {
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: right;
+}
+
+.desktop-hero-blocked {
+  color: #d97706;
+}
+
+.desktop-hints {
+  margin-bottom: 16px;
+  border-radius: 14px;
+}
+
+.desktop-hint-item + .desktop-hint-item {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--glass-border);
+}
+
+.desktop-hint-command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: var(--glass-bg);
+}
+
+.desktop-hint-command code {
+  font-size: 12px;
+  color: var(--text-1);
+  word-break: break-all;
+}
+
+.desktop-access {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.desktop-access-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+@media (max-width: 720px) {
+  .desktop-hero .ant-card-body {
+    padding: 18px;
+  }
+
+  .desktop-hero-action {
+    align-items: flex-start;
+  }
+
+  .desktop-hero-tip {
+    text-align: left;
+  }
+}

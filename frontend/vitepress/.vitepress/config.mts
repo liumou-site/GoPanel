@@ -60,6 +60,7 @@ export default defineConfig({
             { text: 'SSL 证书', link: '/guide/certificate' },
             { text: '服务器运维', link: '/guide/server' },
             { text: 'SSH 与堡垒机', link: '/guide/ssh-bastion' },
+            { text: '远程桌面', link: '/guide/desktop' },
             { text: '防火墙与端口转发', link: '/guide/firewall' },
             { text: '文件管理', link: '/guide/file' },
             { text: '计划任务', link: '/guide/cron' },

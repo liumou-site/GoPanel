@@ -328,6 +328,44 @@
 8. 兼容性：接口路径不变，`daemon_status` 的 `storage_capability` 与 item 的
    `basic` 均为新增字段；`daemon_config` 请求体不变。前后端同仓同版本发布。
 
+### 2026-10-20（宿主机远程桌面：把 X11 桌面转发到浏览器）
+
+1. 需求：参考既有的宿主机终端（一次性票据 + WS 泵接），把宿主机**已运行**的图形桌面
+   转发到 Web，支持键鼠控制与双向文本剪贴板。选择 Apache Guacamole 路线：面板只做
+   「浏览器 WS ⇄ guacd」的协议桥，RFB/VNC 编解码交给 guacd，屏幕采集交给 x11vnc，
+   后续扩展到 RDP 时无需改动桥接层。
+
+2. 关键判断：**握手必须在服务端**。`guacamole-common-js` 的 `Client` 不处理
+   `select`/`args`/`ready`，只做交互阶段；`args`/`ready` 也不能下发给浏览器。
+   因此自研了最小指令编解码（`LEN.VALUE`，长度为 UTF-8 字节数）+ 握手
+   （`select` → `args` → `connect` 按序传值 → `ready`），未引入第三方 Go 依赖。
+   同时只支持 guacd ≥ 1.5.0（`connect` 式握手），低版本在自检阶段拦下并给升级提示。
+
+3. 隧道内部帧：`WebSocketTunnel` 用空 opcode（`0.`）承载会话 uuid 与 500ms 保活。
+   建连后立即下发 `0.,<uuid>;` 让隧道进入 OPEN（否则键鼠事件全被丢弃），
+   上行遇到 `0.` 前缀的帧直接丢弃，避免污染 guacd 协议流。
+
+4. 准入与凭据：复用 `[terminal] allow_ips`（桌面等价于坐在物理机前），
+   票据 60 秒有效、单次核销，WS 仍挂 `api` 组维持 EntranceGuard；
+   采集只监听 `127.0.0.1`，每次启动随机口令写入 `data/desktop/vnc.passwd`（`0600`），
+   不进 argv 与日志；已存在的 VNC 实例只复用不接管，面板退出只回收自己拉起的进程。
+
+5. 新增 `[desktop]` 配置段（`enabled` / `display` / `vnc_addr` / `vnc_password` /
+   `auto_start_vnc` / `guacd_addr`）与 `GOPANEL_DESKTOP_*` 环境变量；布尔开关缺省 `true`
+   通过 viper SetDefault 表达（配置文件显式 `false` 仍生效）。
+
+6. 改动范围：
+   - 后端：新增 `internal/service/desktop`（配置注入、环境探测、票据、指令编解码、
+     guacd 握手、x11vnc 生命周期、WS 桥）、`internal/handler/desktop`（status / access /
+     ticket / ws）、`internal/model/desktop`；`config` 新增 Desktop 段与校验；
+     `server/routes.go` 注册路由；`app/guards.go` 注入配置；`app/main.go` 退出时回收采集进程。
+   - 前端：新增 `views/Desktop`（管理页 + 状态卡片 + 安装指引 + 全屏桌面页 +
+     `useGuacamole` 连接生命周期）、`api/desktop.ts`、`types/desktop`、
+     `types/guacamole.d.ts`（该包不带类型）；菜单与路由新增 `/manager/desktop`、
+     `/desktop/terminal`；依赖新增 `@philipab/guacamole-common@1.5.5`（官方 1.5.5 的 ESM 构建）。
+   - 文档：`guide/desktop.md`（使用与排障）、`docs/desktop.md`（协议桥实现说明）、
+     `config.toml.sample` 新增 `[desktop]` 段。
+
 
 ### 2026-10-13（Docker：按引擎版本校验 daemon.json 配置项，最低支持 26）
 

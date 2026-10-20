@@ -1,0 +1,37 @@
+/**
+ * 宿主机远程桌面 API
+ *
+ * 与宿主机终端同构的三段式：
+ * - GET  /desktop/status  环境自检（桌面 / x11vnc / guacd / 运行环境）
+ * - GET  /desktop/access  准入信息（复用 [terminal] allow_ips，结构与 terminals 一致）
+ * - POST /desktop/ticket  签发一次性票据（60 秒有效）
+ * - WS   /desktop/ws      凭票据建连（完整地址由页面拼接，见 views/Desktop/useGuacamole.ts）
+ */
+
+import { request } from "./client";
+import type { SSHTerminalAccess } from "@/types/ssh/response";
+import type { DesktopStatus, DesktopTicket } from "@/types/desktop/response";
+
+/** 读取远程桌面环境自检结果 */
+export function getDesktopStatus() {
+  return request<DesktopStatus>({
+    url: "/desktop/status",
+    method: "GET",
+  });
+}
+
+/** 读取远程桌面准入信息（与宿主机终端共用同一份白名单） */
+export function fetchDesktopAccess() {
+  return request<SSHTerminalAccess>({
+    url: "/desktop/access",
+    method: "GET",
+  });
+}
+
+/** 签发一次性桌面连接票据 */
+export function createDesktopTicket() {
+  return request<DesktopTicket>({
+    url: "/desktop/ticket",
+    method: "POST",
+  });
+}

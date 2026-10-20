@@ -56,6 +56,7 @@ const ManagerPort = lazy(() => import("@/views/Port"));
 const ManagerCron = lazy(() => import("@/views/Cron"));
 const ManagerSSH = lazy(() => import("@/views/SSH"));
 const ManagerBastion = lazy(() => import("@/views/Bastion"));
+const ManagerDesktop = lazy(() => import("@/views/Desktop"));
 const ManagerStore = lazy(() => import("@/views/Store"));
 const ManagerDns = lazy(() => import("@/views/Dns"));
 const ManagerDnsAccounts = lazy(() => import("@/views/DnsAccounts"));
@@ -84,6 +85,9 @@ const DockerTerminal = lazy(() => import("@/views/Docker/Terminal"));
 // ==================== 宿主机 Web 终端（新标签页全屏，一次性票据鉴权） ====================
 const HostTerminal = lazy(() => import("@/views/SSH/Terminal"));
 
+// ==================== 宿主机远程桌面（新标签页全屏，一次性票据鉴权） ====================
+const DesktopTerminal = lazy(() => import("@/views/Desktop/Terminal"));
+
 // ==================== error ====================
 const Error403 = lazy(() => import("@/views/Error/Error403"));
 const Error404 = lazy(() => import("@/views/Error/Error404"));
@@ -110,6 +114,7 @@ export default function AppRouter() {
     { path: "/bastion/terminal/:uuid", element: lazyEl(BastionTerminal) },
     { path: "/docker/terminal/:id", element: lazyEl(DockerTerminal) },
     { path: "/ssh/terminal", element: lazyEl(HostTerminal) },
+    { path: "/desktop/terminal", element: lazyEl(DesktopTerminal) },
     { path: "/error/403", element: lazyEl(Error403) },
     { path: "/error/404", element: lazyEl(Error404) },
     { path: "/error/500", element: lazyEl(Error500) },
@@ -154,6 +159,7 @@ export default function AppRouter() {
         { path: "manager/waf", element: lazyEl(ManagerWaf) },
         { path: "manager/ssh", element: lazyEl(ManagerSSH) },
         { path: "manager/bastion", element: lazyEl(ManagerBastion) },
+        { path: "manager/desktop", element: lazyEl(ManagerDesktop) },
 
         // 主机
         { path: "manager/hostnodes", element: lazyEl(ManagerHostNodes) },

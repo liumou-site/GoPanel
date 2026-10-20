@@ -16,6 +16,7 @@ import (
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/pkg/pathguard"
+	desktopsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/desktop"
 	filesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/file"
 	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
 )
@@ -36,6 +37,16 @@ func applyAccessGuards(cfg *config.Config) error {
 	if err := sshs.SetTerminalAllowList(cfg.Terminal.AllowIPs, configFile); err != nil {
 		return err
 	}
+	// 远程桌面（[desktop] 段）：准入复用终端白名单，这里只注入转发目标与采集开关；
+	// 依赖缺失（无桌面 / 无 x11vnc / 无 guacd）不阻断启动，由自检接口与页面提示
+	desktopsvc.Configure(desktopsvc.Options{
+		Enabled:      cfg.Desktop.Enabled,
+		Display:      cfg.Desktop.Display,
+		VNCAddr:      cfg.Desktop.VNCAddr,
+		VNCPassword:  cfg.Desktop.VNCPassword,
+		AutoStartVNC: cfg.Desktop.AutoStartVNC,
+		GuacdAddr:    cfg.Desktop.GuacdAddr,
+	})
 	// 文件管理缺省边界 = 面板工作目录（见 service/file/root.go），
 	// 这里只注入配置文件显式指定的根目录
 	filesvc.Configure(cfg.FileManager.Root)

@@ -62,6 +62,25 @@ charset = "utf8mb4"
 # allow_ips = ["192.168.1.10", "10.0.0.0/8"]
 allow_ips = []
 
+# ---------- 宿主机远程桌面（转发 X11 桌面到浏览器） ----------
+# 桌面等价于「坐在物理机前」，访问准入直接复用上面的 [terminal] allow_ips：
+# 名单未配置时远程桌面同样拒绝所有来源（fail-closed）。
+# 依赖（面板不自动安装）：
+#   - 图形桌面：宿主机已安装并运行 X11 桌面（Wayland 本期不支持）
+#   - x11vnc：屏幕采集（Debian/Ubuntu: apt install x11vnc；RHEL 系: dnf install x11vnc）
+#   - guacd ≥ 1.5.0：协议转换网关（apt install guacd，或
+#     docker run -d --name guacd -p 127.0.0.1:4822:4822 guacamole/guacd:1.6.0）
+[desktop]
+enabled = true            # 关闭后管理页只展示自检结果，不再签发连接票据
+display = ":0"            # 目标 X11 显示号（本机）
+vnc_addr = "127.0.0.1:5900"   # 采集地址：未监听且 auto_start_vnc 时由面板拉起 x11vnc
+auto_start_vnc = true     # 面板按需拉起 x11vnc（只监听本机，随机口令，退出时回收）
+guacd_addr = "127.0.0.1:4822" # 远程桌面网关地址
+# 复用「已在运行」的 VNC 服务时填其口令；自动拉起时留空即每次随机生成
+# vnc_password = ""
+# 等价环境变量：GOPANEL_DESKTOP_ENABLED / _DISPLAY / _VNC_ADDR / _VNC_PASSWORD /
+# _AUTO_START_VNC / _GUACD_ADDR
+
 # ---------- 文件管理边界 ----------
 [filemanager]
 # 文件管理根目录（边界）：所有浏览 / 读写路径都必须落在该目录内，不能越界

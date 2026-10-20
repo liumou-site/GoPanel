@@ -56,6 +56,7 @@ import (
 	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
+	desktopsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/desktop"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
 	storeSvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/store"
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
@@ -240,10 +241,12 @@ func run() int {
 		logger.Info(`PID 文件已写入`, zap.String(`path`, pidPath), zap.Int(`pid`, os.Getpid()))
 	}
 
-	addr := fmt.Sprintf(":%d", cfg.Server.Port)
+	// 远程桌面：面板按需拉起的 x11vnc 随进程退出回收（管理员自建实例不受影响）
+	defer desktopsvc.Shutdown()
+
 	// SPA 资源：嵌入产物（入口经 SetAssets 注入），磁盘 spaAssetsDir 存在时叠加为优先读取
 	// （本地源码运行改完前端立即生效，见 server.WithAssetsDir）。
-	if err := server.Run(server.New(cfg, server.WithAssets(spaAssets), server.WithAssetsDir(spaAssetsDir)), addr); err != nil {
+	if err := server.Run(server.New(cfg, server.WithAssets(spaAssets), server.WithAssetsDir(spaAssetsDir)), fmt.Sprintf(":%d", cfg.Server.Port)); err != nil {
 		logger.Error("服务退出异常", zap.Error(err))
 		return 1
 	}

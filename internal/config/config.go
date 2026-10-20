@@ -68,6 +68,8 @@ type Config struct {
 	Log LogConfig `mapstructure:"log"`
 	// Terminal 主机终端访问管控配置（[terminal] 段；仅能经 shell 修改）
 	Terminal Terminal `mapstructure:"terminal"`
+	// Desktop 宿主机桌面转发配置（[desktop] 段）
+	Desktop Desktop `mapstructure:"desktop"`
 	// FileManager 文件管理器边界配置（[filemanager] 段；仅能经 shell 修改）
 	FileManager FileManager `mapstructure:"filemanager"`
 	// PathGuard 服务端受控目录白名单追加项（[pathguard] 段；仅能经 shell 修改）
@@ -109,6 +111,27 @@ type Terminal struct {
 	// 留空表示未授权任何来源 —— 终端拒绝所有访问（fail-closed）。
 	// 环境变量 GOPANEL_TERMINAL_ALLOW_IPS（逗号分隔）优先。
 	AllowIPs []string `mapstructure:"allow_ips"`
+}
+
+// Desktop 宿主机桌面转发配置（config.toml [desktop] 段）。
+//
+// 桌面等价于「坐在物理机前」，安全等级与宿主机终端相同：
+// 访问准入复用 [terminal] allow_ips，本段只描述「转发到哪里、怎么转发」。
+// 与其它访问管控段同口径：只能登录宿主机 shell 修改并重启面板生效。
+type Desktop struct {
+	// Enabled 是否启用远程桌面（默认 true；依赖缺失时自检失败但不影响其它功能）
+	Enabled bool `mapstructure:"enabled"`
+	// Display 目标 X11 显示号（默认 :0；本期仅支持本机 X11，不支持 Wayland）
+	Display string `mapstructure:"display"`
+	// VNCAddr 屏幕采集地址（默认 127.0.0.1:5900）：
+	// 本机地址且未监听时由面板按需拉起 x11vnc；已监听则直接复用
+	VNCAddr string `mapstructure:"vnc_addr"`
+	// VNCPassword 复用已运行的 VNC 服务时的连接口令（自动拉起时留空即随机生成）
+	VNCPassword string `mapstructure:"vnc_password"`
+	// AutoStartVNC 本机 VNC 未监听时是否由面板拉起 x11vnc（默认 true）
+	AutoStartVNC bool `mapstructure:"auto_start_vnc"`
+	// GuacdAddr 远程桌面网关 guacd 地址（默认 127.0.0.1:4822，需 ≥ 1.5.0）
+	GuacdAddr string `mapstructure:"guacd_addr"`
 }
 
 // FileManager 文件管理器边界配置（config.toml [filemanager] 段）。
