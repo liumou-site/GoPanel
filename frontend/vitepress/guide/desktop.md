@@ -21,13 +21,15 @@
 
 | 依赖 | 作用 | 安装 |
 |------|------|------|
-| 图形桌面（X11） | 被转发的桌面会话 | 安装并启动桌面环境，确认 `/tmp/.X11-unix/X0` 存在 |
-| 屏幕采集端 | 抓取 X11 画面（`x11vnc` 或 `x0vncserver`） | 见下文「屏幕采集端部署」 |
+| 图形桌面（X11 / Wayland） | 被转发的桌面会话 | 安装并启动桌面环境：X11 确认 `/tmp/.X11-unix/X0` 存在；Wayland 确认 `/run/user/<uid>/wayland-*` 存在 |
+| 屏幕采集端 | 抓取桌面画面（`x11vnc` / `x0vncserver` / `wayvnc` / `krfb`） | 见下文「屏幕采集端部署」 |
 | `guacd` ≥ 1.5.0 | 协议转换网关（RFB ↔ Guacamole） | `apt install guacd`，或容器：`docker run -d --name guacd -p 127.0.0.1:4822:4822 guacamole/guacd:1.6.0` |
 
-::: warning Wayland 暂不支持
-`x11vnc` 无法抓取 Wayland 会话的画面。若宿主机登录的是 Wayland 桌面，自检会直接
-标记为不可用并提示切换到「Xorg / X11」会话。
+::: warning Wayland 需要「会话内采集端」
+`x11vnc` 抓不到 Wayland 画面，而 Wayland 的采集端必须运行在图形会话内部（依赖该会话的
+`XDG_RUNTIME_DIR` 与 `WAYLAND_DISPLAY`），面板以 root 身份**无法代为拉起**。
+因此 Wayland 下只支持「复用管理员自建的采集端」：自检把「桌面会话」标为黄色，
+整体可用性由「屏幕采集」一项决定，详见下文「方案 B」。
 :::
 
 ## 屏幕采集端部署
@@ -129,7 +131,45 @@ vnc_password = "YourPass8"
 
 `guacd` 与采集端同机部署时，采集端只监听 `127.0.0.1` 即可，无需对外暴露 5900。
 
-### 方案 B：源码编译 x11vnc
+### 方案 B：Wayland 会话（wayvnc / krfb）
+
+Wayland 的画面由合成器独占持有，采集端只能跑在图形会话内部，**面板不能代为拉起**，
+只复用你自己启动的采集端。
+
+| 桌面 | 采集端 | 说明 |
+|------|--------|------|
+| sway / wayfire / labwc / river | `wayvnc` | wlroots 系首选，直接输出 RFB |
+| KDE Plasma | `krfb` | 也可在「系统设置 → 共享」里启用 VNC |
+| GNOME | 无 VNC 通道 | `gnome-remote-desktop` 在 Wayland 下只提供 RDP；请登录时选择「GNOME on Xorg」，或改用其他桌面 |
+
+**1. 在图形会话内启动采集端**（不要用 root 直接跑，拿不到会话环境）
+
+```bash
+# 在桌面里的终端执行；X 下的 SSH 会话需要显式带上这两个变量
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+export WAYLAND_DISPLAY=wayland-0        # 以 /run/user/<uid>/wayland-* 实际文件名为准
+wayvnc 127.0.0.1 5900                   # KDE: krfb
+```
+
+**2. 面板配置改为复用**
+
+```toml
+[desktop]
+vnc_addr = "127.0.0.1:5900"
+auto_start_vnc = false        # Wayland 下必须关闭，打开也不会拉起任何进程
+# vnc_password = ""           # krfb 等启用认证时填写
+```
+
+::: tip 认证差异
+`wayvnc` 的认证走 PAM（`~/.config/wayvnc/config` 里 `enable_auth=true`，需要用户名 + 口令），
+而 guacd 的 VNC 插件只传口令，因此推荐保持「只监听 `127.0.0.1` + 不启用认证」——
+链路全程在本机回环内。`krfb` 的口令在图形界面设置，面板侧填 `vnc_password` 即可。
+:::
+
+**3. 自检预期结果**：`桌面会话` 显示黄色（Wayland 无 X11 socket 属正常），
+`屏幕采集` 变绿（`已检测到 Wayland 采集端`）即表示链路可用。
+
+### 方案 C：源码编译 x11vnc
 
 想保留「面板按需拉起、退出回收」又确实没有该包时：
 
@@ -197,7 +237,8 @@ guacd_addr = "127.0.0.1:4822"   # 远程桌面网关
 | 现象 | 原因与处理 |
 |------|-----------|
 | 状态卡片「桌面会话」失败 | 宿主机没有运行中的 X11 桌面，或 `display` 写的不是实际显示号；先登录桌面再重试 |
-| 「桌面会话」提示 Wayland | 登录界面选择 Xorg / X11 会话后重新登录 |
+| 「桌面会话」提示 Wayland | 属正常提示（Wayland 没有 X11 socket）：按「方案 B」在会话内启动 `wayvnc` / `krfb`，或登录时改选 Xorg / X11 会话 |
+| 「屏幕采集」提示 Wayland 需要外部采集端 | `vnc_addr` 上没有监听：启动会话内采集端，并把 `auto_start_vnc` 设为 `false`（面板不会代为拉起 Wayland 采集端） |
 | 状态卡片「远程桌面网关」失败 | `guacd` 未安装或未运行：`systemctl enable --now guacd`，容器部署检查端口 `4822` |
 | 提示 guacd 版本过低 | 握手协议需要 ≥ 1.5.0，升级或改用 `guacamole/guacd:1.6.0` |
 | 状态卡片「屏幕采集」提示 `x11vnc` 缺失 | 该发行版源里没有此包（如麒麟 V10 / openEuler aarch64），按「屏幕采集端部署」用 `x0vncserver` 自建采集，并把 `auto_start_vnc` 设为 `false` |
@@ -209,6 +250,7 @@ guacd_addr = "127.0.0.1:4822"   # 远程桌面网关
 
 ## 限制
 
-- 仅支持 X11 桌面；Wayland 需要 `wayvnc`，本期未实现
+- X11 由面板托管 `x11vnc`；Wayland 只支持复用会话内采集端（`wayvnc` / `krfb`），
+  面板不代为拉起；GNOME Wayland 无 VNC 通道（只提供 RDP），需改用 Xorg 会话
 - 不支持音频转发与文件传输（需要时请用「文件管理」）
 - 单会话独占剪贴板；多人同时连接会互相覆盖（VNC 的共享语义）

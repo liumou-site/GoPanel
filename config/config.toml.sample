@@ -68,13 +68,16 @@ allow_ips = []
 # 依赖（面板不自动安装）：
 #   - 图形桌面：宿主机已安装并运行 X11 桌面（Wayland 本期不支持）
 #   - x11vnc：屏幕采集（Debian/Ubuntu: apt install x11vnc；RHEL 系: dnf install x11vnc）
+#     仓库无 x11vnc 时可用 tigervnc 的 x0vncserver 自建采集（见官网「屏幕采集端部署」）；
+#     Wayland 会话的采集端（wayvnc / krfb）必须在图形会话内自行启动，面板不代为拉起
 #   - guacd ≥ 1.5.0：协议转换网关（apt install guacd，或
 #     docker run -d --name guacd -p 127.0.0.1:4822:4822 guacamole/guacd:1.6.0）
 [desktop]
 enabled = true            # 关闭后管理页只展示自检结果，不再签发连接票据
-display = ":0"            # 目标 X11 显示号（本机）
+display = ":0"            # 目标显示号（X11 若为 Wayland 会话，此值仅用于自检提示）
 vnc_addr = "127.0.0.1:5900"   # 采集地址：未监听且 auto_start_vnc 时由面板拉起 x11vnc
-auto_start_vnc = true     # 面板按需拉起 x11vnc（只监听本机，随机口令，退出时回收）
+auto_start_vnc = true     # 面板按需拉起 x11vnc（只监听本机，随机口令，退出时回收）；
+                          # Wayland 会话必须设为 false —— 采集端须在会话内运行，面板拉不起来
 guacd_addr = "127.0.0.1:4822" # 远程桌面网关地址
 # 复用「已在运行」的 VNC 服务时填其口令；自动拉起时留空即每次随机生成
 # vnc_password = ""

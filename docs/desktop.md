@@ -1,6 +1,6 @@
 # 宿主机远程桌面实现说明
 
-把宿主机 X11 桌面转发到浏览器的实现要点，面向后续维护者。
+把宿主机桌面（X11 / Wayland）转发到浏览器的实现要点，面向后续维护者。
 代码位置：`internal/service/desktop`、`internal/handler/desktop`、`frontend/management/src/views/Desktop`。
 
 ## 链路
@@ -15,10 +15,12 @@
 guacd（远程桌面网关）
    │  RFB/VNC
    ▼
-x11vnc（127.0.0.1:5900，面板按需拉起）
-   │  X11
+采集端（127.0.0.1:5900）
+   │
+   ├─ X11：x11vnc（面板按需拉起，随机口令、退出回收）
+   └─ Wayland：wayvnc / krfb（会话内自建，面板只复用，见「Wayland 分支」）
    ▼
-宿主机桌面 :0
+宿主机桌面（:0 / Wayland 合成器）
 ```
 
 ## 为什么握手在服务端
@@ -63,6 +65,20 @@ guacd → 客户端: ready,<连接ID>
   通过 `-rfbauth` 传给 x11vnc，不进 argv、不进日志。
 - `-auth guess` 用于定位图形会话的 Xauthority（面板以 root 运行，root 自己的不是同一份）。
 
+## Wayland 分支
+
+Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必须运行在图形会话内部，
+依赖该会话的 `XDG_RUNTIME_DIR` 与 `WAYLAND_DISPLAY`；面板以 root fork 拿不到这两个变量，
+**因此不代为拉起**，只复用管理员自建并在 `vnc_addr` 上监听的采集端：
+
+- `sessionType()`（`wayland.go`）统一判定 `x11` / `wayland` / `none`：X11 socket 优先，
+  其次 `XDG_SESSION_TYPE` / `WAYLAND_DISPLAY` / `/run/user/*/wayland-*`；
+- 自检里 `display` 对 Wayland 记 **warn**（无 X11 socket 属正常），可用性由 `vnc` 一项决定；
+- `preflight` / `ensureVNC` 在 Wayland 且端口未监听时直接返回 `ErrWaylandCaptureMissing`，
+  避免落到 `x11vnc` 分支拉一个抓不到画面的进程；
+- `waylandHint()` 按合成器（`/proc/*/comm`）给命令：wlroots → `wayvnc`，KDE → `krfb`，
+  GNOME → 提示改用 Xorg 会话（Wayland 下 `gnome-remote-desktop` 只出 RDP）。
+
 ## 准入与审计
 
 - 签发与建连都先过 `sshs.TerminalIPAllowed`（与宿主终端同一份 `[terminal] allow_ips`）；
@@ -76,8 +92,8 @@ guacd → 客户端: ready,<连接ID>
 | key | 含义 | 失败处理 |
 |-----|------|----------|
 | `system` | Linux + root + 开关 | 提示以 root 运行或开启 `[desktop] enabled` |
-| `display` | X11 socket 是否存在 / Wayland 判定 | 提示启动桌面或改 `display`；Wayland 提示不支持 |
-| `vnc` | 已监听取用 / 未监听待拉起 / x11vnc 缺失 | 给 `apt`/`dnf` 安装命令 |
+| `display` | X11 socket 是否存在 / Wayland 判定 | 提示启动桌面或改 `display`；Wayland 记 warn 并给会话内采集端指引 |
+| `vnc` | 已监听取用 / 未监听待拉起 / x11vnc 缺失 / Wayland 采集端缺失 | X11 给 `apt`/`dnf` 安装命令；Wayland 给 `wayvnc`/`krfb` 启动命令 |
 | `guacd` | 可达性与版本 | 给 `systemctl`/容器命令，低版本提示升级 |
 
 ## 测试

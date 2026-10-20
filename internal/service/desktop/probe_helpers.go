@@ -38,14 +38,16 @@ func preflight(opt Options) error {
 	case os.Geteuid() != 0:
 		return ErrNotRoot
 	}
-	if !displayAvailable(opt.Display) {
-		if waylandDetected() {
-			return ErrWaylandUnsupported
-		}
+	session := sessionType(opt.Display)
+	if session == sessionNone {
 		return ErrDisplayUnavailable
 	}
 	if isLocalAddr(opt.VNCAddr) {
 		if !vncReachable(opt.VNCAddr) {
+			// Wayland 的采集端必须跑在图形会话内，面板无法代替拉起
+			if session == sessionWayland {
+				return ErrWaylandCaptureMissing
+			}
 			if !opt.AutoStartVNC {
 				return ErrVNCUnavailable
 			}
@@ -89,6 +91,8 @@ func displaySocketPath(display string) string {
 }
 
 // waylandDetected 判断宿主机是否存在 Wayland 会话。
+// 环境变量只覆盖「面板自己就在图形会话里」的情况，服务方式运行时靠会话 socket 判定
+// （socket 路径的解析见 waylandSocket，会跳过同目录的 .lock 文件）。
 func waylandDetected() bool {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv(`XDG_SESSION_TYPE`)), `wayland`) {
 		return true
@@ -96,8 +100,7 @@ func waylandDetected() bool {
 	if strings.TrimSpace(os.Getenv(`WAYLAND_DISPLAY`)) != `` {
 		return true
 	}
-	matches, err := filepath.Glob(`/run/user/*/wayland-*`)
-	return err == nil && len(matches) > 0
+	return waylandSocket() != ``
 }
 
 // x11vncAvailable x11vnc 是否已安装。

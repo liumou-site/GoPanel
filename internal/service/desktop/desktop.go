@@ -1,10 +1,14 @@
-// Package desktop 宿主机桌面转发：把宿主机已有的 X11 桌面（默认 :0）转发到 Web。
+// Package desktop 宿主机桌面转发：把宿主机已有的图形桌面（默认 :0）转发到 Web。
 //
 // 与宿主机终端（internal/service/ssh/hostterm.go）同构：
 // 登录态接口签发一次性短时效票据 → WS 凭票据建连 → 服务端泵接。
 // 差别只在「泵接对象」：终端是 PTY，桌面是 Apache Guacamole 协议桥：
 //
-//	浏览器（guacamole-common-js） ⇄ 本包 ⇄ guacd(4822) ⇄ x11vnc(5900) ⇄ X11 :0
+//	浏览器（guacamole-common-js） ⇄ 本包 ⇄ guacd(4822) ⇄ VNC 采集端(5900) ⇄ 桌面会话
+//
+// 采集端分两类：X11 用 x11vnc（面板可代为拉起，随机口令、退出回收）；
+// Wayland 的画面由合成器独占，采集端必须跑在会话内部（wayvnc / krfb），
+// 面板只复用、不拉起 —— 见 wayland.go。
 //
 // 面板只做协议桥与进程编排，不实现 RFB/VNC 编解码：
 //   - 握手（select / size / image → args → connect → ready）必须在服务端完成，
@@ -49,15 +53,17 @@ var (
 	// ErrUnsupportedOS 非 Linux 宿主机
 	ErrUnsupportedOS = errors.New(`远程桌面仅支持 Linux 宿主机`)
 	// ErrNotRoot 面板非 root 运行
-	ErrNotRoot = errors.New(`远程桌面需要面板以 root 权限运行（需访问 X11 会话并拉起 x11vnc）`)
-	// ErrDisplayUnavailable 未检测到目标 X11 桌面
-	ErrDisplayUnavailable = errors.New(`未检测到目标 X11 桌面（默认 :0）：请先安装并启动图形桌面，或调整 [desktop] display`)
-	// ErrWaylandUnsupported Wayland 会话暂不支持
-	ErrWaylandUnsupported = errors.New(`检测到 Wayland 桌面会话：本期仅支持 X11（x11vnc 无法抓取 Wayland 画面）`)
+	ErrNotRoot = errors.New(`远程桌面需要面板以 root 权限运行（需访问桌面会话与采集端）`)
+	// ErrDisplayUnavailable 未检测到目标桌面会话
+	ErrDisplayUnavailable = errors.New(`未检测到目标桌面会话（默认 :0）：请先安装并启动图形桌面，或调整 [desktop] display`)
+	// ErrWaylandCaptureMissing Wayland 会话下没有可复用的采集端（面板不能代为拉起）
+	ErrWaylandCaptureMissing = errors.New(`检测到 Wayland 桌面会话：画面由合成器持有，` +
+		`需在图形会话内自建采集端（wlroots 系 wayvnc、KDE krfb）并监听 [desktop] vnc_addr，` +
+		`同时设置 auto_start_vnc = false`)
 	// ErrVNCMissing 未安装 x11vnc
 	ErrVNCMissing = errors.New(`未检测到 x11vnc：请安装（Debian/Ubuntu: apt install x11vnc；RHEL 系: dnf install x11vnc）`)
 	// ErrVNCUnavailable VNC 服务不可用（未监听且未允许自动拉起 / 拉起失败）
-	ErrVNCUnavailable = errors.New(`本机 VNC 服务不可用：请检查 x11vnc 是否运行，或开启 [desktop] auto_start_vnc`)
+	ErrVNCUnavailable = errors.New(`本机 VNC 服务不可用：请检查 VNC 采集端是否运行，或开启 [desktop] auto_start_vnc`)
 	// ErrGuacdMissing 未安装或未运行 guacd
 	ErrGuacdMissing = errors.New(`未检测到远程桌面网关 guacd（127.0.0.1:4822）：` +
 		`请安装 guacd ≥ 1.5.0（apt install guacd），或 docker run -d --name guacd -p 127.0.0.1:4822:4822 guacamole/guacd:1.6.0`)
@@ -114,9 +120,9 @@ func Status() desktopdata.StatusResult {
 		Checks:    make([]desktopdata.Check, 0, 4),
 	}
 	system := checkSystem(opt)
-	display, sessionType := checkDisplay(opt)
-	result.SessionType = sessionType
-	vnc := checkVNC(opt)
+	display, session := checkDisplay(opt)
+	result.SessionType = session
+	vnc := checkVNC(opt, session)
 	guacd := checkGuacd(opt)
 	result.Checks = append(result.Checks, system, display, vnc, guacd)
 

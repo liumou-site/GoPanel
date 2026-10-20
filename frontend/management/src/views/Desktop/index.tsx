@@ -60,10 +60,16 @@ export default function DesktopManager() {
   const display = status?.display || ":0";
   const sessionText =
     status?.session_type === "wayland"
-      ? "Wayland 会话（本期不支持）"
+      ? "Wayland 会话（需自建采集端）"
       : status?.session_type === "x11"
         ? "X11 会话"
         : "未检测到会话";
+
+  /** 采集链路说明：Wayland 的画面由合成器持有，面板不能代为拉起采集端 */
+  const captureText =
+    status?.session_type === "wayland"
+      ? "采集链路：wayvnc / krfb 等会话内采集端（自行启动、面板只复用）→ guacd（协议转换）→ 面板 WebSocket 协议桥。"
+      : "采集链路：x11vnc（仅本机监听，随机口令）→ guacd（协议转换）→ 面板 WebSocket 协议桥。首次连接时若 VNC 尚未运行，面板会在 1 秒内自动拉起，并在面板退出时回收。";
 
   return (
     <div className="desktop-page">
@@ -101,11 +107,7 @@ export default function DesktopManager() {
           </div>
           <div className="desktop-hero-text">
             <div className="desktop-hero-title">宿主机桌面 {display}</div>
-            <div className="desktop-hero-desc">
-              采集链路：x11vnc（仅本机监听，随机口令）→ guacd（协议转换）→ 面板
-              WebSocket 协议桥。 首次连接时若 VNC 尚未运行，面板会在 1
-              秒内自动拉起，并在面板退出时回收。
-            </div>
+            <div className="desktop-hero-desc">{captureText}</div>
             <div className="desktop-hero-meta">
               <span>网关 {status?.guacd_addr || "-"}</span>
               <span>采集 {status?.vnc_addr || "-"}</span>

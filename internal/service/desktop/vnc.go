@@ -57,6 +57,10 @@ func ensureVNC(opt Options) (string, string, error) {
 	if vncReachable(opt.VNCAddr) {
 		return opt.VNCAddr, strings.TrimSpace(opt.VNCPassword), nil
 	}
+	// Wayland：x11vnc 抓不到画面，采集端只能在会话内自建，面板不代为拉起
+	if sessionType(opt.Display) == sessionWayland {
+		return ``, ``, ErrWaylandCaptureMissing
+	}
 	if !isLocalAddr(opt.VNCAddr) {
 		return ``, ``, ErrVNCUnavailable
 	}

@@ -89,6 +89,13 @@ func TestDialGuacdErrorInstruction(t *testing.T) {
 		reader := newInstructionReader(conn)
 		_, _ = reader.Read() // 吃掉 select
 		_, _ = conn.Write(NewInstruction(`error`, `519`, `VNC 认证失败`).Encode())
+		// 继续读空：客户端可能仍在写 size/image，立刻关闭会让写端收到 RST，
+		// 真实错误（VNC 认证失败）就被 write: connection reset by peer 覆盖掉。
+		for {
+			if _, rerr := reader.Read(); rerr != nil {
+				return
+			}
+		}
 	}()
 
 	_, err = dialGuacd(listener.Addr().String(), clientInfo{Width: 1280, Height: 800, DPI: 96}, nil)

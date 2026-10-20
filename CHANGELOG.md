@@ -1,5 +1,30 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-20 远程桌面 Wayland 适配（会话内采集端复用）
+
+1. 旧状：`[desktop]` 只支持 X11 —— `checkDisplay` 见 Wayland 即判 `fail`，
+   `preflight` 返回 `ErrWaylandUnsupported` 直接拦截，管理页只能劝用户「改用 Xorg」。
+2. 约束（决定了适配方式）：Wayland 画面由合成器独占，采集端（`wayvnc` / `krfb`）
+   必须运行在图形会话内部，依赖该会话的 `XDG_RUNTIME_DIR` 与 `WAYLAND_DISPLAY`；
+   面板以 root `fork` 拿不到这两个变量，**无法像 x11vnc 那样代为拉起**。
+3. 改法：
+   - 新增 `wayland.go`：`sessionType()` 统一判 `x11`/`wayland`/`none`（X11 socket 优先，
+     再看 `XDG_SESSION_TYPE` / `WAYLAND_DISPLAY` / `/run/user/*/wayland-*`）；
+     `waylandCompositor()` 读 `/proc/*/comm` 识别合成器；`waylandHint()` 按合成器给命令
+     （wlroots → `wayvnc`、KDE → `krfb`、GNOME → 提示改 Xorg，因其 Wayland 只出 RDP）。
+   - 自检：`display` 对 Wayland 记 `warn`（无 X11 socket 属正常），可用性交给 `vnc` 一项判定；
+     `vnc` 在 Wayland 且未监听时给出会话内采集端指引。
+   - 建连：`ErrWaylandUnsupported` 换成 `ErrWaylandCaptureMissing`；`preflight` 与
+     `ensureVNC` 在 Wayland 且端口未监听时立即返回该错误，避免落到 x11vnc 分支
+     拉起一个抓不到画面的进程。
+4. 前端：会话徽标由「Wayland 会话（本期不支持）」改为「需自建采集端」，
+   hero 的采集链路说明按会话类型切换。
+5. 文档：官网指南新增「方案 B：Wayland 会话（wayvnc / krfb）」与对应 FAQ，
+   维护者文档补「Wayland 分支」，配置样例标注 `auto_start_vnc` 在 Wayland 下必须为 `false`。
+6. 顺带修掉 `guacd_test.go` 的偶发失败：假 guacd 写完 error 立即关闭连接，
+   客户端的 `size`/`image` 写成 RST，真实错误被 `connection reset by peer` 覆盖 ——
+   改为写完继续读空直到对端关闭。
+
 ### 2026-10-14 五轮（gvt 检查线的 go_mod_tidy 判红：只读缓存 + 并发取缓存互踩）
 
 1. 现场（构建 `cnb-056-1k4s438f8`，五条流水线里只有 `gvt-backend`（004）判红）：

@@ -1,9 +1,10 @@
-// probe.go 远程桌面环境自检：运行环境 / X11 桌面 / x11vnc / guacd。
+// probe.go 远程桌面环境自检：运行环境 / 桌面会话 / 屏幕采集 / guacd。
 //
 // 探测只读、无副作用（不会拉起进程、不改配置），供管理页状态卡片使用。
 // 缺失依赖一律给出可执行的安装提示，面板自身不安装系统包
 // （与 internal/service/route/permission.go 同口径）。
-// 具体的系统探测原语（端口、显示 socket、版本解析）见 probe_helpers.go。
+// 具体的系统探测原语（端口、显示 socket、版本解析）见 probe_helpers.go，
+// Wayland 会话的采集端识别与提示见 wayland.go。
 package desktop
 
 import (
@@ -50,33 +51,45 @@ func checkSystem(opt Options) desktopdata.Check {
 		Message: `Linux + root，满足远程桌面前置条件`}
 }
 
-// checkDisplay X11 桌面检查，同时给出会话类型（x11 / wayland / none）。
+// checkDisplay 桌面会话检查，同时给出会话类型（x11 / wayland / none）。
+// Wayland 记为 warn 而非 fail：X11 socket 不存在是 Wayland 的正常形态，
+// 是否可用由「采集端」一项决定（Wayland 允许复用管理员自建的采集端）。
 func checkDisplay(opt Options) (desktopdata.Check, string) {
-	socket := displaySocketPath(opt.Display)
-	if displayAvailable(opt.Display) {
+	session := sessionType(opt.Display)
+	switch session {
+	case sessionX11:
 		return desktopdata.Check{Key: `display`, Label: `桌面会话`, Status: checkStatusOK,
-			Message: fmt.Sprintf(`检测到 X11 桌面 %s（%s）`, opt.Display, socket)}, `x11`
-	}
-	if waylandDetected() {
+			Message: fmt.Sprintf(`检测到 X11 桌面 %s（%s）`, opt.Display, displaySocketPath(opt.Display))}, session
+	case sessionWayland:
+		return desktopdata.Check{Key: `display`, Label: `桌面会话`, Status: checkStatusWarn,
+			Message: `检测到 Wayland 桌面会话（无 X11 socket，x11vnc 抓不到 Wayland 画面）`,
+			Hint:    waylandHint()}, session
+	default:
 		return desktopdata.Check{Key: `display`, Label: `桌面会话`, Status: checkStatusFail,
-			Message: `检测到 Wayland 桌面会话（x11vnc 无法抓取 Wayland 画面）`,
-			Hint:    `本期仅支持 X11：请在登录界面选择 "Xorg / X11" 会话，或等待后续 wayvnc 支持`}, `wayland`
+			Message: fmt.Sprintf(`未检测到桌面会话（%s 不存在且无 Wayland 线索）`, displaySocketPath(opt.Display)),
+			Hint:    hintDisplay}, session
 	}
-	return desktopdata.Check{Key: `display`, Label: `桌面会话`, Status: checkStatusFail,
-		Message: fmt.Sprintf(`未检测到 X11 桌面 %s（%s 不存在）`, opt.Display, socket),
-		Hint:    hintDisplay}, `none`
 }
 
-// checkVNC 屏幕采集检查（x11vnc 是否可用、是否已在监听）。
-func checkVNC(opt Options) desktopdata.Check {
+// checkVNC 屏幕采集检查（VNC 是否已监听 / x11vnc 是否可用 / Wayland 采集端）。
+func checkVNC(opt Options, session string) desktopdata.Check {
 	if vncReachable(opt.VNCAddr) {
-		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusOK,
-			Message: fmt.Sprintf(`VNC 服务已在监听（%s），将直接复用`, opt.VNCAddr)}
+		message := fmt.Sprintf(`VNC 服务已在监听（%s），将直接复用`, opt.VNCAddr)
+		if session == sessionWayland {
+			message = fmt.Sprintf(`已检测到 Wayland 采集端（%s），将直接复用`, opt.VNCAddr)
+		}
+		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusOK, Message: message}
 	}
 	if !isLocalAddr(opt.VNCAddr) {
 		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusFail,
 			Message: fmt.Sprintf(`外部 VNC 服务 %s 不可达`, opt.VNCAddr),
 			Hint:    `请确认该地址的 VNC 服务已启动，或把 [desktop] vnc_addr 改为本机地址`}
+	}
+	// Wayland：采集端必须在图形会话内运行，面板无法以 root 代为拉起
+	if session == sessionWayland {
+		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusFail,
+			Message: fmt.Sprintf(`Wayland 会话需要外部采集端，%s 未监听`, opt.VNCAddr),
+			Hint:    waylandHint()}
 	}
 	if !x11vncAvailable() {
 		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusFail,

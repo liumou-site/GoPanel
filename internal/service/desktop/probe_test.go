@@ -3,6 +3,7 @@ package desktop
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -94,6 +95,52 @@ func TestStatusDisabled(t *testing.T) {
 	}
 	if len(result.Checks) != 4 {
 		t.Fatalf(`自检项数 = %d, want 4`, len(result.Checks))
+	}
+}
+
+// TestSessionTypeWayland 无 X11 socket 但存在 Wayland 线索时识别为 wayland。
+func TestSessionTypeWayland(t *testing.T) {
+	t.Setenv(`XDG_SESSION_TYPE`, `wayland`)
+	if got := sessionType(`:99`); got != sessionWayland {
+		t.Fatalf(`sessionType(":99") = %q, want %q`, got, sessionWayland)
+	}
+}
+
+// TestCheckDisplayWaylandIsWarn Wayland 记为 warn：可用性交给采集端一项判定，不再直接判 fail。
+func TestCheckDisplayWaylandIsWarn(t *testing.T) {
+	t.Setenv(`XDG_SESSION_TYPE`, `wayland`)
+	check, session := checkDisplay(Options{Enabled: true, Display: `:99`})
+	if session != sessionWayland {
+		t.Fatalf(`会话类型 = %q, want %q`, session, sessionWayland)
+	}
+	if check.Status != checkStatusWarn {
+		t.Fatalf(`Wayland 的桌面会话状态 = %q, want %q`, check.Status, checkStatusWarn)
+	}
+	if check.Hint == `` {
+		t.Fatal(`Wayland 必须给出采集端提示`)
+	}
+}
+
+// TestCheckVNCWaylandNeedsCapture Wayland 且采集端未监听时判 fail 并给 Wayland 提示。
+func TestCheckVNCWaylandNeedsCapture(t *testing.T) {
+	// 端口 1 必然无人监听，且属于本机地址（不会走「外网不可达」分支）
+	check := checkVNC(Options{Enabled: true, Display: `:99`, VNCAddr: `127.0.0.1:1`, AutoStartVNC: true}, sessionWayland)
+	if check.Status != checkStatusFail {
+		t.Fatalf(`状态 = %q, want %q`, check.Status, checkStatusFail)
+	}
+	if check.Hint == `` {
+		t.Fatal(`Wayland 采集端缺失必须给出提示`)
+	}
+}
+
+// TestWaylandHintMentionsConfig Wayland 提示必须包含改配置的关键动作。
+func TestWaylandHintMentionsConfig(t *testing.T) {
+	hint := waylandHint()
+	if !strings.Contains(hint, `auto_start_vnc = false`) {
+		t.Fatalf(`提示应包含 auto_start_vnc = false，实际 %q`, hint)
+	}
+	if !strings.Contains(hint, `vnc_addr`) {
+		t.Fatalf(`提示应包含 vnc_addr，实际 %q`, hint)
 	}
 }
 
