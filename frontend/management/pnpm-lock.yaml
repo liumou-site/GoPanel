@@ -11,6 +11,9 @@ importers:
       '@ant-design/icons':
         specifier: ^6.3.4
         version: 6.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@philipab/guacamole-common':
+        specifier: ^1.5.5
+        version: 1.5.5
       '@xterm/addon-fit':
         specifier: ^0.11.0
         version: 0.11.0
@@ -250,6 +253,9 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
+
+  '@philipab/guacamole-common@1.5.5':
+    resolution: {integrity: sha512-HjyZSLnN54DTetWLJwfTLB85dULpTmmZdlaqSOQc+uOHS8oYRwNxWHCdCROtO7xQLeMNsr5dDMveWLiptx56XA==}
 
   '@rc-component/async-validator@6.0.0':
     resolution: {integrity: sha512-D3AGQwdyE58gmvx6waVSXJ80JGO+IY5L2O8HDnSOex7JNlzB3GuN/4hyHNTdhy2qtOhkpbIjmeAN3tL993wKbA==}
@@ -1305,6 +1311,8 @@ snapshots:
 
   '@oxlint/binding-win32-x64-msvc@1.88.0':
     optional: true
+
+  '@philipab/guacamole-common@1.5.5': {}
 
   '@rc-component/async-validator@6.0.0':
     dependencies:
