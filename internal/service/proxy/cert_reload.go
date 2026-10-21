@@ -9,8 +9,8 @@ package proxy
 import (
 	"fmt"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 
 	"go.uber.org/zap"
 )

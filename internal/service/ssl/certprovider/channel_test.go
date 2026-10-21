@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
-	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 )
 
 // 「选哪家厂商就走哪家的申请接口」这条硬规则的单元测试：

@@ -8,12 +8,12 @@ import (
 	"errors"
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/firewall"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 )
 
 // Handler 防火墙域路由处理器。

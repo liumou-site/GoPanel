@@ -23,7 +23,7 @@ import (
 	"regexp"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // ErrInvalidConfig 自定义 SSH 服务或配置源目录未通过校验（handler 映射为 400）

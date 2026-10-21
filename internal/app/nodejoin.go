@@ -26,10 +26,10 @@ import (
 
 	gormlogger "gorm.io/gorm/logger"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
-	nodeagentsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/nodeagent"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
+	nodeagentsvc "cnb.cool/liumou178/GoPanel/internal/service/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // nodeJoinOptions 节点接入申请的最终生效参数。

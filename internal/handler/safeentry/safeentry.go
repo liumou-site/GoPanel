@@ -9,8 +9,8 @@ package safeentry
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	safesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
 
 // Handler 安全入口管理处理器。

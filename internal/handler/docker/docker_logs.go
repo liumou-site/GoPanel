@@ -11,9 +11,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	dockerdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	dockerdata "cnb.cool/liumou178/GoPanel/internal/model/docker"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 )
 
 // LogStreamTicket 日志流票据响应。

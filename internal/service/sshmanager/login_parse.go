@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 )
 
 // tailFile 读取文件末尾 maxBytes 字节（截断首行避免半行）

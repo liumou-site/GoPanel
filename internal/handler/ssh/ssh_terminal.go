@@ -14,9 +14,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 )
 
 // HostTerminalTicket 宿主机终端票据响应。

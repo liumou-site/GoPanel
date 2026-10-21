@@ -12,7 +12,7 @@
 // 交给引擎报错 + classifyNetworkError 兜底。
 package docker
 
-import berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+import berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 
 // checkIPv6Available 校验「现在能不能建 IPv6 网络」。
 //

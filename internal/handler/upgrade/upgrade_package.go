@@ -11,10 +11,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	safesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
+	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
 
 // safeEntryLoginURL 安全入口登录地址（`/<随机路径>/login`；未启用返回空）。

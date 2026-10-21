@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 )
 
 // 续签节点取值（到期前 N 天）

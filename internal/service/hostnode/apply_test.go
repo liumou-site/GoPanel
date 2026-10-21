@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 // testApplySecret 申请凭据（长度需大于 applySecretMinLen）。

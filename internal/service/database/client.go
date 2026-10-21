@@ -20,7 +20,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // DBInfo 数据库连接信息（远程模式）。

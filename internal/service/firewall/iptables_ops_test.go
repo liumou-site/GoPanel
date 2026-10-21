@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // stubExec 替换命令执行器，记录下发的命令并按预设结果返回。

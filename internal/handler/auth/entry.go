@@ -6,12 +6,12 @@ package auth
 import (
 	"strings"
 
-	authdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/auth"
+	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	safesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
 
 // Entry 入口状态：安装状态 + 数据库类型 + 安全入口开关。

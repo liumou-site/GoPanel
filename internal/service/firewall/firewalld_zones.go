@@ -7,7 +7,7 @@ package firewall
 import (
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // parseFirewalldZones 解析 `firewall-cmd --list-all-zones` 的输出为统一规则模型。

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 const validYAML = "services:\n  web:\n    image: nginx:stable-alpine\n"

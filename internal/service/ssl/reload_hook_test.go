@@ -5,11 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestReloadHookInvokedOnRenew 续期成功后应触发绑定站点重载钩子：

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
 
 // TestTargetReadinessError 四种不可用各自成码，且文案指向不同的下一步动作。

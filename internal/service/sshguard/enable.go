@@ -17,9 +17,9 @@ import (
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 	"go.uber.org/zap"
 
-	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // EnableParams 守护启用 / 重启参数（自定义项留空表示按环境自动探测）。

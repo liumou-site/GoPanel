@@ -15,7 +15,7 @@ import (
 	"github.com/moby/moby/client"
 	"gopkg.in/yaml.v3"
 
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // pullImageWithProgress 通过 Docker Engine API 拉取镜像并把 jsonmessage 流

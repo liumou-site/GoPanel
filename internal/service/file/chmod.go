@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
 // Chmod 批量修改权限（mode 为八进制文本，如 755；Recursive 时目录递归）。

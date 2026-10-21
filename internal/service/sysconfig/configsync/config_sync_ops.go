@@ -1,12 +1,12 @@
 package configsync
 
 import (
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	proxyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
-	upstreamrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	proxyrepo "cnb.cool/liumou178/GoPanel/internal/repository/proxy"
+	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
 
 	"go.uber.org/zap"
 )

@@ -16,9 +16,9 @@ import (
 	"strconv"
 	"strings"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 
 	"go.uber.org/zap"
 )

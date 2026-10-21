@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // TestProjectURL 覆盖项目地址的优先级回退：

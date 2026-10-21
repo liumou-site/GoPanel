@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 )
 
 // 主机入参规范化与凭据加密落库（不含网络）。

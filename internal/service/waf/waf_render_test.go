@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
 )
 
 // TestRenderGlobalConfBlock 拦截模式 + CRS + 审计 + 请求体的完整渲染。

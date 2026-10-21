@@ -11,11 +11,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	desktopdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/desktop"
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	desktopsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/desktop"
-	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
+	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 )
 
 // Handler 远程桌面域路由处理器（无状态，包级服务函数）。

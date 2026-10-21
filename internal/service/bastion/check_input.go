@@ -2,10 +2,10 @@
 package bastion
 
 import (
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
-	sshhrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/sshhost"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
+	sshhrepo "cnb.cool/liumou178/GoPanel/internal/repository/sshhost"
 
 	"go.uber.org/zap"
 )

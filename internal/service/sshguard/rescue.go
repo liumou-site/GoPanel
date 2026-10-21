@@ -15,7 +15,7 @@ import (
 
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // restartWait 按自定义服务名重启后等待端口恢复的时间（与库重启后的等待口径一致）

@@ -36,7 +36,7 @@ Go 单一二进制。
 | 容器 | moby client（Docker Engine API） |
 | SSH / 终端 | golang.org/x/crypto · creack/pty · gorilla/websocket · ssh-guardian（SSH 守护） |
 | 数据库 | SQLite（默认，纯 Go 驱动）/ MySQL 5.7+ / MariaDB / PostgreSQL 18+ |
-| 模块路径 | `cnb.cool/liumou_site/Panel/GoPanel` |
+| 模块路径 | `cnb.cool/liumou178/GoPanel` |
 | 代码质量 | gvt 钩子（格式化 / 行数 / lint / 类型 / 构建） |
 
 ## 架构分层

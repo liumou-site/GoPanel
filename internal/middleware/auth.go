@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/apikey"
+	"cnb.cool/liumou178/GoPanel/internal/auth"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 )
 
 // ContextKey 请求上下文键。

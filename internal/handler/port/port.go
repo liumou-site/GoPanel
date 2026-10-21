@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/port"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/port"
 )
 
 // Handler 端口域路由处理器。

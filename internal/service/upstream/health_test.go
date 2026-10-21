@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 )
 
 // TestProbeNodeTCP TCP 拨测：监听端口在线、未监听端口离线

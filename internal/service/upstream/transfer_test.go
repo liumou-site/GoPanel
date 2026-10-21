@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 )
 
 // parseCSVText 便捷构造：文本 → 数据行。

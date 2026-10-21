@@ -8,8 +8,8 @@ package desktop
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	desktopsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/desktop"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 )
 
 // WS 远程桌面 WebSocket（一次性票据鉴权，注册在免登录路由组）。

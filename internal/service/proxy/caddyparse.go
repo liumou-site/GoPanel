@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
 )
 

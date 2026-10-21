@@ -7,14 +7,14 @@ import (
 	"errors"
 	"time"
 
-	registrydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/registry"
+	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
 
 	"gorm.io/gorm"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // Repo 镜像仓库数据访问。

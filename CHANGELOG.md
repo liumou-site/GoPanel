@@ -1,5 +1,27 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-21 仓库迁移到 cnb.cool/liumou178/GoPanel：全量更新地址与模块路径
+
+1. 动因：ISSUE #178 要求「当前项目已迁移到 https://cnb.cool/liumou178/GoPanel，
+   请完成全量更新」。
+2. 影响面：cnb 仓路径由三级 `liumou_site/Panel/GoPanel` 改为两级
+   `liumou178/GoPanel`，Go 模块路径随之变为 `cnb.cool/liumou178/GoPanel`
+   —— `go.mod` 的 module 行与全仓 import、ldflags 注入符号、
+   `scripts/cnb/build-binaries.sh` 的 MODULE 必须同源改，否则 `go build` 直接失败。
+3. 用户可见地址：安装脚本的 `CNB_REPO_PATH` 默认值、README / 官网文档里的
+   clone、Release 下载、raw 脚本、vitepress 编辑链接与页脚仓库入口全部改到新路径。
+4. 升级模块内置默认值 `defaultRepoSlug` 同步改为 `liumou178/GoPanel`
+   （仍是两级 slug，见 go.mod 注释「cnb 命名空间层数不定」）；
+   已部署实例可用 `GOPANEL_UPGRADE_REPO` 覆盖，不动默认值也不会误拉旧仓库。
+5. CI 侧：制品库缓存镜像路径随 `CNB_REPO_SLUG_LOWERCASE` 变为
+   `docker.cnb.cool/liumou178/gopanel/gopanel-build-cache`，旧路径下的缓存
+   镜像不复用 —— 迁移后首次 push 全量重建一次属预期。
+6. 刻意不改：CHANGELOG 的历史条目（记录的是当时的仓库地址，改了就是篡改历史）；
+   `liumou_site/Panel/PanelStore` 官方商店地址（面板外部独立仓库，
+   迁移后其新位置尚未确认，待商店仓库迁完再同步，代码与文档保持可用的旧地址）；
+   制品库/镜像路径 `docker.cnb.cool/liumou_site/...` 与 Gitee 源
+   `gitee.com/liumou_site/GoPanel`（迁移不涉及这两类资源）。
+
 ### 2026-10-21 白名单类配置支持热加载：改配置文件不再需要重启面板
 
 1. 现场坑：终端 IP 白名单 `[terminal] allow_ips` 与路径围栏追加目录

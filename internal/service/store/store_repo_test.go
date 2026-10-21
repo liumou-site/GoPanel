@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // TestResolveStoreRemoteURL 远端仓库地址换算（cnb 目录页 / cnb 仓库根地址 / 静态直链）

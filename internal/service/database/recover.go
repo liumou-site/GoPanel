@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
 // Recover 从备份文件恢复。

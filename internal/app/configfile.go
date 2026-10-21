@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/config"
 )
 
 // resolveConfigFile 解析最终使用的配置文件路径：环境变量优先，其次命令行参数。

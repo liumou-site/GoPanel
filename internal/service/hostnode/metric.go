@@ -12,10 +12,10 @@ import (
 
 	"go.uber.org/zap"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	sysinfosvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysinfo"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
 
 // Collect 拉取一次节点指标并落库。

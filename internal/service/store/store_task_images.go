@@ -18,14 +18,14 @@ import (
 	"strings"
 	"time"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	storeinstalledrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 
 	"go.uber.org/zap"
 )

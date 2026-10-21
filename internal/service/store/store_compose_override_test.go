@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 )
 
 // overrideSpecTOML 用于验证「第二步手工编辑编排文件」的最小应用描述

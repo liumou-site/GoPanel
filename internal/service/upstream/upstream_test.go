@@ -3,7 +3,7 @@ package upstream
 import (
 	"testing"
 
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 )
 
 // 上游节点：dial 地址拼装（纯函数，无网络/数据库）。

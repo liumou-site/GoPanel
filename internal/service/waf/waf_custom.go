@@ -8,8 +8,8 @@ package waf
 import (
 	"strings"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/waf"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
+	"cnb.cool/liumou178/GoPanel/internal/repository/waf"
 )
 
 // maxRuleLength 单条规则最大长度（4KB，超出拒绝）。

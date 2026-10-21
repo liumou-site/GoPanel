@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	firewallsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/firewall"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 
 	"go.uber.org/zap"
 )

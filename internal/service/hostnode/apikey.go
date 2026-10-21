@@ -15,8 +15,8 @@ import (
 	"encoding/hex"
 	"strings"
 
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 const (

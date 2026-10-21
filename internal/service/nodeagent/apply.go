@@ -24,12 +24,12 @@ import (
 	"strings"
 	"time"
 
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/netaddr"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/netaddr"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 const (

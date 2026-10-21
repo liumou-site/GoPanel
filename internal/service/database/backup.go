@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"go.uber.org/zap"
 )

@@ -16,12 +16,12 @@ import (
 
 	"go.uber.org/zap"
 
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // opCheckUpgrade / opPushUpgrade 批量操作名称（日志中标识这批在干什么）。

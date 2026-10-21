@@ -2,13 +2,13 @@
 package assetpack
 
 import (
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/assetpack"
-	bastion "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
-	certificate "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
-	dnsaccount "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
-	proxy "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	upstream "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
+	bastion "cnb.cool/liumou178/GoPanel/internal/model/bastion"
+	certificate "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
+	dnsaccount "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
+	proxy "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	upstream "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 )
 
 // refSpec 描述一个引用字段（Go 字段名 → 目标分区键）。

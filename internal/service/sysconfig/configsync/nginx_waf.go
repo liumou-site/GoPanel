@@ -7,7 +7,7 @@
 package configsync
 
 import (
-	wafsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/waf"
+	wafsvc "cnb.cool/liumou178/GoPanel/internal/service/waf"
 )
 
 // renderWafServerLines 站点级 coraza 指令（缩进由调用方给定，如 "\t"）。

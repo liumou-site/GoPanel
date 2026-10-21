@@ -11,9 +11,9 @@ package docker
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
-	dockersettings "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings/docker"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
 )
 
 // MirrorSourcesView 加速源查询结果（源列表 + 两种加速的当前配置）。

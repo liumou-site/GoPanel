@@ -9,7 +9,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/config"
 )
 
 func TestEnvInt(t *testing.T) {

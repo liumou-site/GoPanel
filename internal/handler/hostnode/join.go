@@ -14,11 +14,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // RegisterJoin 注册接入申请端点（挂在 agent 前缀上，不经会话与安全入口）。

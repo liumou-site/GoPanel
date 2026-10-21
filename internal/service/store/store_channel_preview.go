@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // StoreChannelImageView 渠道镜像地址预览结果

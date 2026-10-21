@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 // saveAPIKey 保存主节点下发的 API Key 与本机节点 UUID（写入前强校验绑定关系）。

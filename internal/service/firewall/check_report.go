@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // describeRule 生成规则的简短可读描述，用于问题说明。

@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 // credentialVerifier 凭据连通性校验实现（应用启动时由 acme 适配层注入一次）

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	databasemodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
 // [[databases]] 多组关联声明 + 本机实例 host.docker.internal 连通性保障。

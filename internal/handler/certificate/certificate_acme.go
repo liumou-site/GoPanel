@@ -5,15 +5,15 @@ import (
 	"errors"
 	"strings"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	sslsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // IssueACME 云平台签发证书（ACME DNS-01）——创建后台任务并立即返回任务 ID。

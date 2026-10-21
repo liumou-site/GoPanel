@@ -2,10 +2,10 @@
 package notify
 
 import (
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 
-	store "cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	store "cnb.cool/liumou178/GoPanel/internal/store"
 
 	"gorm.io/gorm"
 )

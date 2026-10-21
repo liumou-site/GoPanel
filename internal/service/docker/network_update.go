@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"strings"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"

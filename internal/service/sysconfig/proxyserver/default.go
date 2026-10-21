@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 )
 
 // CustomDefault 返回面板自定义的默认服务（空 = 未设置）。

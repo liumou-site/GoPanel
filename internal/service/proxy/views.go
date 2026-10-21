@@ -2,9 +2,9 @@
 package proxy
 
 import (
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // UpstreamView 生成代理详情用的上游视图（节点 dial 汇总）。

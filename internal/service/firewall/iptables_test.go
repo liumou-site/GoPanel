@@ -3,7 +3,7 @@ package firewall
 import (
 	"testing"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // iptablesSaveSample 一份贴近真实的 iptables-save 输出：

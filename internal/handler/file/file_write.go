@@ -4,8 +4,8 @@ package file
 import (
 	"github.com/gin-gonic/gin"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // SaveContent 保存文本文件内容。

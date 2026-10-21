@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestSocatArgs socat 参数拼装：TCP/UDP 两种形态、网卡可选、目标缺省本机。

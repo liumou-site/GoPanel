@@ -8,10 +8,10 @@ package nodeagent
 import (
 	"time"
 
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	upgradesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
 

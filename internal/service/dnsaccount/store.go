@@ -4,9 +4,9 @@ package dnsaccount
 import (
 	"strings"
 
-	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 // normalizeInput 清洗入参

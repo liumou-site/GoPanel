@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 )
 
 // Monitor 旁观者连接（只读）。

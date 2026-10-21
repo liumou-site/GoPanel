@@ -14,9 +14,9 @@ import (
 	"regexp"
 	"strings"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // configFilePattern 配置文件名模式：首字符必须为字母或数字，

@@ -12,13 +12,13 @@ import (
 	"errors"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
 
 // Handler 服务管理路由处理器。

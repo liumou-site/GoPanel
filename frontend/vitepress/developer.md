@@ -1,7 +1,7 @@
 # 开发指引
 
 > 本页是官网精简版，完整内容见仓库文档
-> [`docs/developer.md`](https://cnb.cool/liumou_site/Panel/GoPanel/-/blob/master/docs/developer.md)。
+> [`docs/developer.md`](https://cnb.cool/liumou178/GoPanel/-/blob/master/docs/developer.md)。
 
 ## 目录结构
 

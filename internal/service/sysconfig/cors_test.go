@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	corsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/cors"
+	corsdata "cnb.cool/liumou178/GoPanel/internal/model/cors"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // CORS 生效优先级：后台覆盖(KV) > 启动默认；保存后立即生效并持久化。

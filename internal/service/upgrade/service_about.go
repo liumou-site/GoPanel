@@ -2,7 +2,7 @@
 package upgrade
 
 import (
-	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
+	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 
 	"os"
 	"path/filepath"

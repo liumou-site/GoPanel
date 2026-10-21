@@ -14,9 +14,9 @@ import (
 	"fmt"
 	"strings"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // maxImageRefLen 镜像引用长度上限（防误粘一长串进任务名 / 日志）

@@ -22,11 +22,11 @@ import (
 	"strconv"
 	"strings"
 
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

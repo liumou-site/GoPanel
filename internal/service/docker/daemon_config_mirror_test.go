@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // TestNormalizeMirrorURL 结尾斜杠与大小写归一化，path 原样保留。

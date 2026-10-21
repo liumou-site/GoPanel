@@ -14,9 +14,9 @@ import (
 	"strconv"
 	"strings"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	databasemodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
-	dbservice "cnb.cool/liumou_site/Panel/GoPanel/internal/service/database"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
+	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 )
 
 // StoreApplyDatabase 安装时提交的数据库关联信息

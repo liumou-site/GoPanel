@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // MySQL 系统账号（不允许面板操作）。

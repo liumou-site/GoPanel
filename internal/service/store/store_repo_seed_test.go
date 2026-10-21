@@ -4,12 +4,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
-	storereporepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storerepo"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
+	storereporepo "cnb.cool/liumou178/GoPanel/internal/repository/storerepo"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // newStoreTestEnv 建临时 SQLite 并完成迁移（本包测试共用前置）。

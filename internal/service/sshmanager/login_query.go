@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 )
 
 // authLogCandidates 认证日志候选路径（容器内需挂载 /var/log）

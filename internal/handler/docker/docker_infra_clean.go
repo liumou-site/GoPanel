@@ -6,9 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // InfraClean 清理候选查询（容器 / 网络 / 卷）。

@@ -41,7 +41,7 @@
 package docker
 
 import (
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 
 	"github.com/gin-gonic/gin"
 )

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 )
 
 // 校验常量（与旧安装向导保持一致）。

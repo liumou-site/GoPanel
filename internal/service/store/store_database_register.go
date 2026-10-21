@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	databasemodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
-	dbservice "cnb.cool/liumou_site/Panel/GoPanel/internal/service/database"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
+	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 
 	"go.uber.org/zap"
 )

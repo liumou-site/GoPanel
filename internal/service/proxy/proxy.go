@@ -8,16 +8,16 @@ import (
 	"fmt"
 	"strings"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/certificate"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
-	configsyncsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
-	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
-	upsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/repository/certificate"
+	"cnb.cool/liumou178/GoPanel/internal/repository/proxy"
+	"cnb.cool/liumou178/GoPanel/internal/repository/upstream"
+	configsyncsvc "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
+	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
+	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 
 	"go.uber.org/zap"
 )

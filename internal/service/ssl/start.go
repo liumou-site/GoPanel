@@ -2,10 +2,10 @@
 package ssl
 
 import (
-	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/acme"
+	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou178/GoPanel/internal/service/ssl/acme"
 )
 
 // StartRenewer 注册 DNS 账号解析器（含渠道校验所需的账号元信息）并启动自动续签调度。

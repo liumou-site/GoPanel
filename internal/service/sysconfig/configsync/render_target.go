@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 )
 
 // RenderTarget 站点渲染的落盘目标布局（webserver.Target 的渲染相关子集）。

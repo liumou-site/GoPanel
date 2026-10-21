@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // duplicateIssues 找出完全相同的重复规则（保留一条即可，其余为冗余）。

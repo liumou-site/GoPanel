@@ -12,10 +12,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // UpgradeStatus 查询节点升级状态（当前版本 / 最新版本 / 是否可升级）。

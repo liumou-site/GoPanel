@@ -1,10 +1,10 @@
 # 应用商店规范
 
 应用商店的仓库与应用通过 **TOML 描述文件**约定，仓库内示例：
-[`store/index.toml`](https://cnb.cool/liumou_site/Panel/GoPanel/-/blob/master/store/index.toml)。
+[`store/index.toml`](https://cnb.cool/liumou178/GoPanel/-/blob/master/store/index.toml)。
 
 > 完整规范见仓库文档
-> [`docs/store/spec.md`](https://cnb.cool/liumou_site/Panel/GoPanel/-/blob/master/docs/store/spec.md)。
+> [`docs/store/spec.md`](https://cnb.cool/liumou178/GoPanel/-/blob/master/docs/store/spec.md)。
 
 ## 核心约定
 

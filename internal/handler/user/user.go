@@ -6,14 +6,14 @@ import (
 	"net/http"
 	"time"
 
-	userdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/user"
+	userdata "cnb.cool/liumou178/GoPanel/internal/model/user"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/middleware"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	usersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/user"
+	"cnb.cool/liumou178/GoPanel/internal/auth"
+	"cnb.cool/liumou178/GoPanel/internal/middleware"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	usersvc "cnb.cool/liumou178/GoPanel/internal/service/user"
 )
 
 // Handler 用户域路由处理器。

@@ -225,7 +225,7 @@ GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日�
 唯一入口为仓库根 `main.go`（薄壳，转发到启动实现 `internal/app`）：
 
 ```bash
-git clone https://cnb.cool/liumou_site/Panel/GoPanel.git && cd GoPanel
+git clone https://cnb.cool/liumou178/GoPanel.git && cd GoPanel
 
 # 1. 构建前端（产物直接落在 go:embed 目标目录，无需任何复制）
 # 2. 编译后端（SPA 随二进制一起发布）
@@ -253,7 +253,7 @@ go build -o GoPanel .
 直接下载二进制（单文件，前端已嵌入），以 amd64 为例：
 
 ```bash
-curl -fLO https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
+curl -fLO https://cnb.cool/liumou178/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
 tar -xzf GoPanel-linux-amd64.tar.gz
 chmod +x GoPanel-linux-amd64
 ./GoPanel-linux-amd64
@@ -264,7 +264,7 @@ chmod +x GoPanel-linux-amd64
 
 > 开发版：master 每次 push 构建三架构二进制并覆盖发布到 **dev** 版本，
 > `bash scripts/install.sh -install -v dev`（在线脚本：`| bash -s -- -install -v dev`）即可安装；
-> 下载地址 `https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download/dev/GoPanel-linux-<arch>.tar.gz`
+> 下载地址 `https://cnb.cool/liumou178/GoPanel/-/releases/download/dev/GoPanel-linux-<arch>.tar.gz`
 > （Release 附件为 `.tar.gz` 压缩包，安装脚本自动下载、SHA256 校验并解压）。
 
 ### 参考手册
@@ -326,7 +326,7 @@ chmod +x GoPanel-linux-amd64
 | 证书签发 | mholt/acmez（ACME DNS-01） |
 | 容器 | moby client（Docker Engine API） |
 | SSH 守护 | ssh-guardian（sshd 可用性监控与自动恢复） |
-| 模块路径 | `cnb.cool/liumou_site/Panel/GoPanel` |
+| 模块路径 | `cnb.cool/liumou178/GoPanel` |
 | 代码质量 | gvt 钩子（格式化 / 行数 / lint / 类型 / 构建） |
 
 </details>
@@ -410,7 +410,7 @@ FTP、云存储、用户角色权限体系等）**不再保留**，当前功能�
 
 <div align="center">
 
-**原项目**：[github.com/admpub/nging](https://github.com/admpub/nging) ｜ **本仓库**：[cnb.cool/liumou_site/Panel/GoPanel](https://cnb.cool/liumou_site/Panel/GoPanel)
+**原项目**：[github.com/admpub/nging](https://github.com/admpub/nging) ｜ **本仓库**：[cnb.cool/liumou178/GoPanel](https://cnb.cool/liumou178/GoPanel)
 
 <sub>如果这个项目对你有帮助，欢迎点个 Star ⭐</sub>
 

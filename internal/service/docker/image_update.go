@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // imageCheckTimeout 批量更新检测的整体超时（远端逐镜像查询，限流并发）。

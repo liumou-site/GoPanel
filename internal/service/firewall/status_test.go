@@ -3,7 +3,7 @@ package firewall
 import (
 	"testing"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // TestCapBitSet 权限位解析：CapEff 十六进制位图的按位判断。

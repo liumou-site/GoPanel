@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
 )
 
 // Service 路由管理服务（单例使用，见 Svc）。

@@ -10,9 +10,9 @@ package user
 import (
 	"errors"
 
-	userdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/user"
+	userdata "cnb.cool/liumou178/GoPanel/internal/model/user"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 )
 
 // 业务错误哨兵

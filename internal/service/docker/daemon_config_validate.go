@@ -20,7 +20,7 @@ import (
 	"strconv"
 	"strings"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // ulimitValuePattern ulimit 取值：数字或 `soft/hard`（两段都是数字）

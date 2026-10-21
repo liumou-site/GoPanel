@@ -14,9 +14,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 )
 
 // RegistryList 镜像仓库列表。

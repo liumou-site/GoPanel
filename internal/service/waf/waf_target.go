@@ -17,8 +17,8 @@ import (
 	"strconv"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
 
 // wafServerKinds WAF 生效目标的候选服务（nginx 系；顺序即优先级）。

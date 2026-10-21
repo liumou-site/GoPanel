@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // ImagePull 按引用拉取镜像（创建后台任务，逐层进度经任务中心轮询）。

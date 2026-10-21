@@ -4,7 +4,7 @@ package docker
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // ContainerDetail 容器详情。

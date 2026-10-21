@@ -2,10 +2,10 @@
 package bastion
 
 import (
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 
 	"go.uber.org/zap"
 )

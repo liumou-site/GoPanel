@@ -12,7 +12,7 @@ package firewall
 import (
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // ruleFingerprint 规则指纹：把「同样的规则」归一化到同一个字符串。

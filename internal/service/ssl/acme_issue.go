@@ -19,16 +19,16 @@ import (
 	"strings"
 	"time"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/acme"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl/certprovider"
+	"cnb.cool/liumou178/GoPanel/internal/service/ssl/acme"
+	"cnb.cool/liumou178/GoPanel/internal/service/ssl/certprovider"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // validateCAChannel 校验「证书所选 CA」与「所用账号绑定的渠道」是否配对。

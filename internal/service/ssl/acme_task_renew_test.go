@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // acme_task_renew_test.go 续期任务的并发防重入口径。

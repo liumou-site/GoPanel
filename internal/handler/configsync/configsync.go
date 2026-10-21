@@ -5,13 +5,13 @@
 package configsync
 
 import (
-	configpathdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configpath"
-	configsyncdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configsync"
+	configpathdata "cnb.cool/liumou178/GoPanel/internal/model/configpath"
+	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configpath"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 )
 
 // Handler 配置同步路由处理器。

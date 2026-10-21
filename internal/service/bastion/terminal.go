@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	sshhrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/sshhost"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	sshhrepo "cnb.cool/liumou178/GoPanel/internal/repository/sshhost"
 
 	"go.uber.org/zap"
 )

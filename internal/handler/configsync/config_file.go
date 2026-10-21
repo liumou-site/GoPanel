@@ -7,13 +7,13 @@ import (
 	"errors"
 	"strings"
 
-	configsyncdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configsync"
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
 
 // ConfigFileList 列出可在线编辑的配置文件。

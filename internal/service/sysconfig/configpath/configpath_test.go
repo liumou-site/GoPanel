@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // 服务路径：键生成、文件归类、默认值、KV 存取与生效路径。

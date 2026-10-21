@@ -4,9 +4,9 @@ package proxy
 import (
 	"github.com/gin-gonic/gin"
 
-	proxyserverdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxyserver"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/proxyserver"
+	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/proxyserver"
 )
 
 // ServerStatus 网站服务（nginx / caddy）状态与默认服务。

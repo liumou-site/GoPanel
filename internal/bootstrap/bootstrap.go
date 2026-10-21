@@ -9,12 +9,12 @@ import (
 	"os"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
+	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
 
 // Info 构建期注入的信息（由构建脚本通过 ldflags -X 写入）。
 // 必须是变量（不能是常量）才能被 -X 覆盖；包路径为
-// cnb.cool/liumou_site/Panel/GoPanel/internal/bootstrap.build。
+// cnb.cool/liumou178/GoPanel/internal/bootstrap.build。
 type Info struct {
 	Version   string // 版本号（tag 名或分支名）
 	Commit    string // 提交哈希

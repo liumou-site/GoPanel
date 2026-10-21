@@ -21,7 +21,7 @@ import (
 	"os"
 	"strings"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"

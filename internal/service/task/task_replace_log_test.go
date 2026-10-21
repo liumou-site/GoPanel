@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 )
 
 // TestTaskReplaceLog 原地进度行：同一 marker 的进度事件应反复覆盖同一行，

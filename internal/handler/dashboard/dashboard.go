@@ -4,8 +4,8 @@ package dashboard
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dashboardsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/dashboard"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
 )
 
 // Handler 仪表盘统计路由处理器。

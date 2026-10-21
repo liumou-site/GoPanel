@@ -167,7 +167,7 @@ definitions:
         description: 备注
         type: string
     type: object
-  cnb_cool_liumou_site_Panel_GoPanel_internal_model_database.MysqlVariableItem:
+  cnb_cool_liumou178_gopanel_internal_model_database.MysqlVariableItem:
     properties:
       param:
         description: Param 参数名
@@ -648,7 +648,7 @@ definitions:
       variables:
         description: Variables 参数键值对列表
         items:
-          $ref: '#/definitions/cnb_cool_liumou_site_Panel_GoPanel_internal_model_database.MysqlVariableItem'
+          $ref: '#/definitions/cnb_cool_liumou178_gopanel_internal_model_database.MysqlVariableItem'
         type: array
     type: object
   database.RedisConfUpdate:

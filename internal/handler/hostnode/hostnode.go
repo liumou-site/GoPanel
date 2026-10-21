@@ -7,15 +7,15 @@ package hostnode
 import (
 	"errors"
 
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	hostnodesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/hostnode"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 )
 
 // Handler 主机节点域路由处理器。

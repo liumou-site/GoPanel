@@ -7,9 +7,9 @@ package hostnode
 import (
 	"time"
 
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	"cnb.cool/liumou178/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // metricBatchSize 批量插入的批大小（一轮采样最多几十行，留足余量即可）。

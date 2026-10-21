@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 
 	"github.com/moby/moby/client"
 	"gopkg.in/yaml.v3"

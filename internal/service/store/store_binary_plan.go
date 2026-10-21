@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"path/filepath"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 )
 
 // buildBinaryInstallPlan 构建二进制应用的安装计划（dry-run 与任务步骤共用）。

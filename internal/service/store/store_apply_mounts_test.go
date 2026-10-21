@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // TestEffectiveStoreMountsFallback 未提交挂载配置时回退到 spec 声明

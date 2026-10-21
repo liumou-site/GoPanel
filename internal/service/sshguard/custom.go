@@ -14,10 +14,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
-	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou178/GoPanel/internal/repository/kv"
+	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // 自定义配置 KV 键（与开关 / 统计同属 kvType）

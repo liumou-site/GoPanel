@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 // gate 为内存会话级安全码门禁：仅当安全码防护启用时生效，

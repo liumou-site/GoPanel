@@ -4,7 +4,7 @@ package util
 import (
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/pagination"
+	"cnb.cool/liumou178/GoPanel/internal/model/pagination"
 	"gorm.io/gorm"
 )
 

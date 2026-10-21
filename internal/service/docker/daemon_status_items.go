@@ -14,7 +14,7 @@ package docker
 import (
 	"fmt"
 
-	daemondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
+	daemondata "cnb.cool/liumou178/GoPanel/internal/model/docker"
 )
 
 // 配置项的中文名（界面直接呈现，前端不再维护第二份对照表）

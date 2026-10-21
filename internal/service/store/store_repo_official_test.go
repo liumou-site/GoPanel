@@ -4,7 +4,7 @@ package service
 import (
 	"testing"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // TestIsOfficialStoreRepo 官方身份：落库标记或固定 KEY 任一命中即认官方。

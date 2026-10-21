@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	taskrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/task"
-	tasklog "cnb.cool/liumou_site/Panel/GoPanel/internal/service/tasklog"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	taskrepo "cnb.cool/liumou178/GoPanel/internal/repository/task"
+	tasklog "cnb.cool/liumou178/GoPanel/internal/service/tasklog"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // 任务中心冒烟：内存 SQLite 起库，验证任务落库、步骤推进、进度折算、

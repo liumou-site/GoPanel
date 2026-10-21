@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 )
 
 // TestForceStopAllowed 允许强杀的任务：强制终止立即取消上下文并记为已取消

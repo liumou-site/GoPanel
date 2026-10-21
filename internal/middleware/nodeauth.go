@@ -19,8 +19,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // NodeTokenAuth 校验 X-Node-API-Key 是否与本机保存的专属 API Key 一致。

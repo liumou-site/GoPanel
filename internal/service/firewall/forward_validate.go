@@ -12,7 +12,7 @@ import (
 	"net"
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // validateForwardOption 校验新增转发入参（协议/端口/地址/网卡的基本合法性）。

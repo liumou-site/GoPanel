@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	crontabsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/crontab"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	crontabsvc "cnb.cool/liumou178/GoPanel/internal/service/crontab"
 )
 
 // Handler 定时任务域路由处理器。

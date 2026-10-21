@@ -7,19 +7,19 @@
 
 ```bash
 # 开发版（跟随 master，tag dev 每次 push 覆盖发布）
-go install cnb.cool/liumou_site/Panel/GoPanel@dev
+go install cnb.cool/liumou178/GoPanel@dev
 
 # master 分支
-go install cnb.cool/liumou_site/Panel/GoPanel@master
+go install cnb.cool/liumou178/GoPanel@master
 
 # 指定正式版本
-go install cnb.cool/liumou_site/Panel/GoPanel@vX.Y.Z
+go install cnb.cool/liumou178/GoPanel@vX.Y.Z
 ```
 
 说明：
 
-- 模块源为 cnb.cool；国内网络建议先设置模块代理：
-  `export GOPROXY=https://goproxy.cn,direct`
+- 模块源为 cnb.cool（仓库迁移后模块路径为两级 `cnb.cool/liumou178/GoPanel`）；
+  国内网络建议先设置模块代理：`export GOPROXY=https://goproxy.cn,direct`
 - 二进制落在 `$(go env GOPATH)/bin/GoPanel`（设置了 `GOBIN` 则在其下）
 - ⚠️ **内嵌前端为占位页**：构建产物（`frontend/management/dist`）不入库，
   `go install` 不会构建前端，因此面板页面 404（后端 API 正常）。
@@ -72,6 +72,6 @@ gopanel -uninstall         # 卸载服务（保留程序、软链与数据）
 ## 5. 升级
 
 ```bash
-go install cnb.cool/liumou_site/Panel/GoPanel@dev   # 拉取新版本覆盖 Go bin 下的二进制
-sudo gopanel -service restart                 # 重启即运行新版本（unit 无需改动）
+go install cnb.cool/liumou178/GoPanel@dev   # 拉取新版本覆盖 Go bin 下的二进制
+sudo gopanel -service restart               # 重启即运行新版本（unit 无需改动）
 ```

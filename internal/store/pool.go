@@ -7,7 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/config"
 )
 
 // 内置默认值（与 README「后端镜像运行时环境变量」表一致）

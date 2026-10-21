@@ -7,12 +7,12 @@ package cors
 import (
 	"strings"
 
-	corsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/cors"
+	corsdata "cnb.cool/liumou178/GoPanel/internal/model/cors"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig"
 )
 
 // Handler 跨域设置路由处理器。

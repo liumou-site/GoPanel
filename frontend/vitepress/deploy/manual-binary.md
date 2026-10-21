@@ -6,7 +6,7 @@
 
 到仓库 Releases 页面下载对应平台的压缩包：
 
-<https://cnb.cool/liumou_site/Panel/GoPanel/-/releases>
+<https://cnb.cool/liumou178/GoPanel/-/releases>
 
 | 架构 | 压缩包名 |
 |------|----------|
@@ -17,7 +17,7 @@
 也可以直接命令行下载（把 `<tag>` 换成具体版本号）：
 
 ```bash
-curl -fLO https://cnb.cool/liumou_site/Panel/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
+curl -fLO https://cnb.cool/liumou178/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
 tar -xzf GoPanel-linux-amd64.tar.gz
 ```
 

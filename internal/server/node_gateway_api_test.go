@@ -14,11 +14,11 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/server"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // httpDo 通过真实 HTTP 访问面板并返回 (状态码, 响应体)。

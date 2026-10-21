@@ -2,11 +2,11 @@
 package database
 
 import (
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // registerRedis 注册 Redis 子路由。

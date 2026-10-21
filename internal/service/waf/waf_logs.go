@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
 )
 
 // 审计日志段边界：--<id>-<段>--（id 可含连字符，如 <unix>-<pid>-<seq>）

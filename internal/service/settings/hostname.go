@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
 )
 
 // hostnameLabelPattern 单个主机名 label：字母数字与连字符，不以连字符开头或结尾

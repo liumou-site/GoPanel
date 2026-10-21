@@ -8,9 +8,9 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 
-	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings/docker"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dockersettings "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings/docker"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/docker"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
 )
 
 // ImageMirrorGet 读取镜像站配置。

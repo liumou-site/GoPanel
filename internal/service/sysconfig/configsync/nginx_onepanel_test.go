@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 )
 
 // svc 渲染测试共用实例（渲染为无状态纯逻辑）

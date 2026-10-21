@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/assetpack"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	assetpacksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/assetpack"
+	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
 )
 
 // 资产包上传大小上限（8MB）。

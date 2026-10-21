@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 )
 
 // TestTaskListFilters 任务列表在「不带任何筛选」时也必须可用。

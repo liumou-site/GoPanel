@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
-	taskartifact "cnb.cool/liumou_site/Panel/GoPanel/internal/service/taskartifact"
-	tasklog "cnb.cool/liumou_site/Panel/GoPanel/internal/service/tasklog"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	taskartifact "cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
+	tasklog "cnb.cool/liumou178/GoPanel/internal/service/tasklog"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 
 	"gorm.io/gorm"
 )

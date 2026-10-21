@@ -8,8 +8,8 @@ import (
 	"context"
 	"fmt"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // infraCleanScope 单次容器 / 网络 / 卷清理任务（串行执行，闭包持有无竞态）。

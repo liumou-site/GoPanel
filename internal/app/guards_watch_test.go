@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 )
 
 // writeConfig 写一份临时配置文件。

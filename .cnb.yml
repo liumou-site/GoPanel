@@ -1,7 +1,7 @@
 # ============================================================
 #  CNB 流水线配置入口 — GoPanel（React SPA + Go 后端）
 #
-#  【本仓库：https://cnb.cool/liumou_site/Panel/GoPanel】
+#  【本仓库：https://cnb.cool/liumou178/GoPanel】
 #  配置文件按「触发条件」拆分到 .cnb/ 目录，本文件只负责：
 #    1. include 各子配置；
 #    2. 写清全局约定（触发分流策略、构建节点）。
@@ -33,7 +33,7 @@
 #    .cnb/release-stages.yml  release 各构建 stage 片段（被 release.yml 引用）
 #
 #  ── 触发分流 ────────────────────────────────────────────────
-#  本仓库（liumou_site/Panel/GoPanel）按触发条件分流：
+#  本仓库（liumou178/GoPanel）按触发条件分流：
 #
 #    · master push → 四条并行流水线，全部落根组织 **ARM64 自托管构建机**
 #                    （runner.namespace: group + tags: [linux, arm64, 96C512G]）：
@@ -46,6 +46,11 @@
 #                          **腾讯云 EdgeOne Pages**（项目名 gopanel-website，
 #                          凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供；
 #                          参考实现见 https://cnb.cool/liumou_site/dns-go）。
+#                    ⚠️ 迁移（ISSUE #178）：仓库由三级 `liumou_site/Panel/GoPanel`
+#                       迁到两级 `liumou178/GoPanel`。制品库缓存镜像路径跟着变成
+#                       `<registry>/liumou178/gopanel/gopanel-build-cache`（取自
+#                       CNB_REPO_SLUG_LOWERCASE），旧路径下的缓存镜像**不复用**，
+#                       迁移后第一次 push 会全量重建一次属正常现象。
 #                    ③④ gvt 规范检查（ISSUE #14）：**直接用 gvt 官方检查镜像**
 #                          （check-backend / check-frontend，2026-10-06 ISSUE #38），
 #                          按**本次变更命中的模块**跑 `gvt hook -m`——前端变了查

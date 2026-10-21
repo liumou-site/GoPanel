@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // Create 创建实例（先连接校验再落库）。

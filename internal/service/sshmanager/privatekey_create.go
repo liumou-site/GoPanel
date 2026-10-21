@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 )
 
 // CreatePrivateKey 生成密钥对并把私钥落盘到目标用户 ~/.ssh/<name>。

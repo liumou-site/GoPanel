@@ -12,7 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
 func (b *BackupService) backupMysql(item *database.Database, dbName, fileBase string) (string, error) {

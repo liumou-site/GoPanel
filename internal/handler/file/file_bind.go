@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
 // boolQuery 解析布尔型查询参数（1/true/yes/on 均为真）。

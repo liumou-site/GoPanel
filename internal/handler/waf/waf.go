@@ -7,13 +7,13 @@ package waf
 import (
 	"strconv"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	wafsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/waf"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	wafsvc "cnb.cool/liumou178/GoPanel/internal/service/waf"
 )
 
 // Handler WAF 域路由处理器。

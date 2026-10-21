@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configpath"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
 )
 
 // 服务类型（与 configsync 的渲染类型一致）

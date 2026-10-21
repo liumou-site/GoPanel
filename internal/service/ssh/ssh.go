@@ -1,11 +1,11 @@
 package ssh
 
 import (
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sshmanager"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
+	"cnb.cool/liumou178/GoPanel/internal/service/sshmanager"
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // SSHManagerSvc 宿主机 SSH 管理服务（单例）。

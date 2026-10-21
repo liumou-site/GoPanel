@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
 )
 
 // normalizeDestination 校验并归一化目标网段/主机地址。

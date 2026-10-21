@@ -19,7 +19,7 @@ package service
 import (
 	"strings"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // ProjectURL 计算应用的展示用项目地址（见文件头部的回退优先级）

@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
 // maxUploadBytes 单次上传（单文件 / 单片）的字节上限（2GB）。

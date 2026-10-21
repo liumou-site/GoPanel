@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	filesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/file"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 )
 
 // Upload 上传文件（支持分片追加：chunk_index>0 时以追加模式写入同名文件）。

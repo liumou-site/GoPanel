@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 
 	"go.uber.org/zap"
 )

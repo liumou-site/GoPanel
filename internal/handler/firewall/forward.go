@@ -11,9 +11,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 )
 
 // ForwardStatus 端口转发引擎状态。

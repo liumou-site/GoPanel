@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // TestClassifyNetworkError 逐条校验关键词 → 错误码的映射。

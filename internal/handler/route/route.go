@@ -17,9 +17,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	routesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/route"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
 )
 
 // Handler 路由管理域路由处理器。

@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 )
 
 // daemon_status 即使连不上 Docker 引擎也应返回 200 与占位结果：

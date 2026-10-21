@@ -15,11 +15,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/waf"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
+	"cnb.cool/liumou178/GoPanel/internal/repository/waf"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
 

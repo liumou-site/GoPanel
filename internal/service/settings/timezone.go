@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
 )
 
 // 系统路径（变量以便测试注入）

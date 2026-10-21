@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // TestSetJoinNormalizesMaster 主节点地址的规范化与拒收。

@@ -26,10 +26,10 @@ import (
 
 	gormlogger "gorm.io/gorm/logger"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/netaddr"
-	safesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/netaddr"
+	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // 安全入口相关的环境变量

@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
 
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 )
 
 const (

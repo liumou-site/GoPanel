@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // CheckAndReload 检查目标服务配置语法并重载（native 与 docker 统一入口）。

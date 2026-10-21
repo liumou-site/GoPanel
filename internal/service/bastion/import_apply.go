@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 )
 
 // applyImportOptions 把统一凭据 / 分组策略 / 用户覆盖写入解析结果

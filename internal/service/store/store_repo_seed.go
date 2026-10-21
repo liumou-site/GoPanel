@@ -9,12 +9,12 @@
 package service
 
 import (
-	kvdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/kv"
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	kvdata "cnb.cool/liumou178/GoPanel/internal/model/kv"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
-	storereporepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storerepo"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
+	storereporepo "cnb.cool/liumou178/GoPanel/internal/repository/storerepo"
 
 	"go.uber.org/zap"
 )

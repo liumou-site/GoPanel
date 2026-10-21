@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // parse_caddy_test.go Caddyfile 站点提取器测试。

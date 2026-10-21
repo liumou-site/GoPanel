@@ -4,9 +4,9 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 
-	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	settingssvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 )
 
 // AccessGet 查询访问地址配置。

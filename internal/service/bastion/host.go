@@ -4,7 +4,7 @@ package bastion
 import (
 	"strings"
 
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 )
 
 // normalizeInput 清洗入参文本（去首尾空白，认证方式小写）

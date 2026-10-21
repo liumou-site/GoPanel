@@ -17,7 +17,7 @@ package docker
 import (
 	"strings"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // classifier 引擎报错分类规则：命中关键词 → 对应业务错误码与用户文案。

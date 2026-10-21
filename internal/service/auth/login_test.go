@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // newTestEnv 建立 sqlite 临时库并完成迁移，返回登录服务与用户仓储。

@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // ComposeSaveRequest 保存编排文件请求。

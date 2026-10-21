@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

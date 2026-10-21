@@ -7,8 +7,8 @@ package store
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	storesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/store"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
 // Handler 应用商店域路由处理器。
