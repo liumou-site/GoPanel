@@ -320,7 +320,7 @@ enabled = false
 # 扫描较慢，建议放 CI 或低频执行；默认关闭，按需开启 / Slow; recommended for CI; disabled by default:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = true
+enabled = false
 
 [import_blacklist]
 # 导入黑名单检查 / Import blacklist
