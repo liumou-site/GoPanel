@@ -2,8 +2,9 @@
 //
 // 安全定位：宿主机终端等价 root Shell，其准入来源必须独立于网页端可变的
 // 任何数据（数据库 / API）—— 白名单只存在于配置文件中，登录宿主机 shell
-// 修改并重启面板后生效，网页端不提供修改入口。名单为空按 fail-closed
-// 处理：拒绝所有来源（终端页与 403 提示会引导管理员到配置文件补全名单）。
+// 修改即可，数秒内热加载生效（见 app/guards_watch.go），网页端不提供修改入口。
+// 名单为空按 fail-closed 处理：拒绝所有来源（终端页与 403 提示会引导管理员
+// 到配置文件补全名单）。
 // 任意来源写法（0.0.0.0 / :: 及对应 /0 网段）不允许加入名单：配置中即使
 // 写了也忽略，并在启动日志与终端页给出警告，避免绕过 fail-closed 语义。
 package ssh
@@ -136,14 +137,14 @@ func TerminalDenyReason(clientIP string) string {
 	}
 	if len(terminalAllow.rules) == 0 {
 		reason := fmt.Sprintf(`宿主机终端已启用 IP 白名单管控，但 %s 的 [terminal] allow_ips 尚未配置任何有效来源：`+
-			`请登录宿主机 shell 修改配置文件并重启面板`, source)
+			`请登录宿主机 shell 修改配置文件（保存后数秒内自动生效，无需重启）`, source)
 		if len(terminalAllow.ignored) > 0 {
 			reason += fmt.Sprintf(`（条目 %s 为任意来源写法，已被忽略：请改为具体 IP 或网段）`,
 				strings.Join(terminalAllow.ignored, `、`))
 		}
 		return reason
 	}
-	return fmt.Sprintf(`当前 IP %s 不在宿主机终端白名单内：请登录宿主机 shell 修改 %s 的 [terminal] allow_ips 并重启面板`,
+	return fmt.Sprintf(`当前 IP %s 不在宿主机终端白名单内：请登录宿主机 shell 修改 %s 的 [terminal] allow_ips（保存后数秒内自动生效，无需重启）`,
 		clientIP, source)
 }
 

@@ -119,8 +119,8 @@ func validatePathGuardDirs(pg *PathGuard) error {
 
 // validateTerminalAllowIPs 校验宿主机终端白名单条目（单 IP 或 CIDR 网段）。
 //
-// 白名单只能经 shell 修改配置文件后重启生效，条目非法时直接拒绝启动
-// （fail-fast）：带病运行会把「写错一条网段」放大成「整份白名单失效」。
+// 白名单只能经 shell 修改配置文件（运行期热加载生效），条目非法时直接
+// 拒绝启动（fail-fast）：带病运行会把「写错一条网段」放大成「整份白名单失效」。
 func validateTerminalAllowIPs(entries []string) error {
 	for _, item := range entries {
 		entry := strings.TrimSpace(item)

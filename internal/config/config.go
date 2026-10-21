@@ -104,7 +104,8 @@ type Server struct {
 
 // Terminal 主机终端访问管控配置（config.toml [terminal] 段）。
 // 宿主机终端等价 root Shell，准入名单刻意不走数据库 / 网页端：
-// 只能登录宿主机 shell 修改配置文件并重启面板生效，网页端不提供修改入口。
+// 只能登录宿主机 shell 修改配置文件，保存后数秒内热加载生效（无需重启），
+// 网页端不提供修改入口。
 type Terminal struct {
 	// AllowIPs 允许访问宿主机终端的客户端 IP / CIDR 网段池（支持多个条目）：
 	// 单 IP（192.168.1.10、::1）或网段（10.0.0.0/8、fd00::/8）。
@@ -150,7 +151,8 @@ type FileManager struct {
 // 数据目录、托管中间件配置目录、系统配置目录等默认固定目录由启动时注入
 // （见 internal/pkg/pathguard），此处只用于**追加**自定义目录 ——
 // 例如把站点根目录放到 /srv/www，又需要面板侧读改。
-// 与 [filemanager]/[terminal] 同口径：只能登录宿主机 shell 改，网页端无入口。
+// 与 [filemanager]/[terminal] 同口径：只能登录宿主机 shell 改，网页端无入口；
+// 保存后数秒内热加载生效（无需重启）。
 // 环境变量 GOPANEL_PATHGUARD_DIRS（逗号分隔，追加在配置文件之前）。
 type PathGuard struct {
 	// Dirs 追加白名单目录（TOML 数组，须为绝对路径；相对路径会被忽略并告警）

@@ -60,6 +60,9 @@ func applyStartupConfig(confFile string) (cfg *config.Config, ok bool) {
 		logger.Error(`访问管控配置非法`, zap.Error(err))
 		return cfg, false
 	}
+	// 白名单类（终端 allow_ips / 路径围栏 dirs）启动配置监听：改完文件数秒内
+	// 自动生效，不再需要重启面板（见 guards_watch.go）
+	WatchAccessGuards(cfg)
 
 	// 自检先于「数据库连接」输出：两条自检日志按顺序写进 db-init.log，
 	// 失败时阅读该文件即可看到最终生效的类型 / 主机 / 库名与全部环境变量取值

@@ -77,7 +77,7 @@ type TerminalAccessInfo struct {
 	Allowed    bool     `json:"allowed"`               // 当前 IP 是否在白名单内
 	Reason     string   `json:"reason,omitempty"`      // 不在白名单时的提示
 	ConfigFile string   `json:"config_file"`           // 生效配置文件路径（白名单所在文件）
-	AllowIPs   []string `json:"allow_ips"`             // 当前生效白名单条目（shell 修改后重启生效）
+	AllowIPs   []string `json:"allow_ips"`             // 当前生效白名单条目（shell 修改后数秒内自动生效）
 	IgnoredIPs []string `json:"ignored_ips,omitempty"` // 已忽略条目（0.0.0.0 / :: 等任意来源写法）
 	Configured bool     `json:"configured"`            // 是否已配置有效白名单（false = 终端拒绝所有访问）
 }

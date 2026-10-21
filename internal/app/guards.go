@@ -5,6 +5,9 @@
 // 宿主机终端等价 root Shell，其准入名单与可读写目录边界必须只能由宿主机 shell
 // 修改 —— 面板自身被攻破时也无法放宽限制。白名单条目非法时返回错误
 // （config.Validate 已前置校验，此处为服务层解析的兜底）。
+//
+// 白名单类（终端 allow_ips / 路径围栏 dirs）支持运行期热加载：见 guards_watch.go，
+// 改完配置文件数秒内自动生效，不再需要重启面板。
 package app
 
 import (
@@ -23,18 +26,8 @@ import (
 
 // applyAccessGuards 注入终端白名单、文件管理边界与路径围栏（config.Load 之后调用一次）。
 func applyAccessGuards(cfg *config.Config) error {
-	configFile := cfg.ConfigFile
-	if configFile == `` {
-		configFile = config.EtcConfigFile
-	}
-	protected := ``
-	if cfg.ConfigFound {
-		if abs, err := filepath.Abs(configFile); err == nil {
-			configFile = abs
-		}
-		protected = configFile
-	}
-	if err := sshs.SetTerminalAllowList(cfg.Terminal.AllowIPs, configFile); err != nil {
+	// 白名单类先注入：失败（条目非法）直接拒绝启动，与 fail-fast 口径一致
+	if err := applyWhitelistGuards(cfg); err != nil {
 		return err
 	}
 	// 远程桌面（[desktop] 段）：准入复用终端白名单，这里只注入转发目标与采集开关；
@@ -53,9 +46,46 @@ func applyAccessGuards(cfg *config.Config) error {
 	// 商店应用安装持久化目录为强制白名单：无论主根如何收窄（如指向系统级
 	// 中间件配置目录），应用市场「跳转文件管理」始终可达，无需显式配置
 	filesvc.SetExtraRoots(filepath.Join(`data`, `store`))
-	filesvc.ProtectFile(protected)
+	filesvc.ProtectFile(protectedConfigFile(cfg))
+	return nil
+}
+
+// applyWhitelistGuards 重放「白名单」类管控：终端 IP 白名单 + 路径围栏追加目录。
+//
+// 单独成函数的原因：这两项可以在运行期热加载（改配置文件无需重启），
+// 且重放没有副作用（只是替换进程内的只读快照），而桌面 / 文件管理根目录的
+// 应用会牵扯采集端与进程生命周期，不适合在配置监听里反复触发。
+func applyWhitelistGuards(cfg *config.Config) error {
+	if err := sshs.SetTerminalAllowList(cfg.Terminal.AllowIPs, effectiveConfigFile(cfg)); err != nil {
+		return err
+	}
 	applyPathGuard(cfg.PathGuard)
 	return nil
+}
+
+// effectiveConfigFile 生效的配置文件绝对路径（提示语与热加载监听都用它）。
+func effectiveConfigFile(cfg *config.Config) string {
+	configFile := cfg.ConfigFile
+	if configFile == `` {
+		configFile = config.EtcConfigFile
+	}
+	if cfg.ConfigFound {
+		if abs, err := filepath.Abs(configFile); err == nil {
+			configFile = abs
+		}
+	}
+	return configFile
+}
+
+// protectedConfigFile 禁止面板自身改写配置文件（仅文件存在时才保护）。
+func protectedConfigFile(cfg *config.Config) string {
+	if !cfg.ConfigFound {
+		return ``
+	}
+	if cfg.ConfigFile == `` {
+		return config.EtcConfigFile
+	}
+	return effectiveConfigFile(cfg)
 }
 
 // applyPathGuard 注入服务端路径围栏：默认固定目录 + 配置追加目录。
@@ -63,6 +93,9 @@ func applyAccessGuards(cfg *config.Config) error {
 // 默认目录全部相对「面板工作目录（可执行文件所在目录）」推导，因此对安装
 // 位置不敏感；系统配置目录（/etc、/proc 等）与面板数据目录一并登记，
 // 覆盖面板读取中间件配置、进程信息、自身资源的全部场景。
+//
+// Configure 是整体替换（含 custom: 前缀的追加项），因此热加载时旧的追加目录
+// 会被正确移除，不会越积越多。
 func applyPathGuard(pg config.PathGuard) {
 	work := workDir()
 	entries := map[string]string{
