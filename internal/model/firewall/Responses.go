@@ -10,8 +10,11 @@ type StatusResult struct {
 
 // RuleListResult 防火墙规则列表响应（GET /firewall/rules）。
 type RuleListResult struct {
-	List  []*Rule `json:"list"`  // 列表
-	Total int     `json:"total"` // 总计
+	List           []*Rule `json:"list"`            // 当前页规则列表
+	Total          int     `json:"total"`           // 分页前总数（已按 exclude_docker 剔除）
+	Page           int     `json:"page"`            // 当前页码（size<0 时为 1）
+	Size           int     `json:"size"`            // 每页条数（-1 表示不分页）
+	DockerFiltered int     `json:"docker_filtered"` // 被剔除的 Docker 自动规则条数
 }
 
 // BackendListResult 防火墙实现列表响应（GET /firewall/backends）。

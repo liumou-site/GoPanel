@@ -53,4 +53,18 @@ export interface FirewallRuleQuery {
   source?: string;
   /** 上行参数：关键字（端口 / IP / 表链 / 备注 / 原始文本），可选 */
   keyword?: string;
+  /** 上行参数：页码（缺省 1） */
+  page?: number;
+  /** 上行参数：每页条数（缺省 20；-1 表示不分页，综合视图聚合用） */
+  size?: number;
+  /** 上行参数：是否在分页前剔除 Docker 自动规则（缺省 false） */
+  exclude_docker?: boolean;
+}
+
+/** 端口转发列表查询条件（分页） */
+export interface PortForwardQuery {
+  /** 上行参数：页码（缺省 1） */
+  page?: number;
+  /** 上行参数：每页条数（缺省 20；-1 表示不分页，综合视图聚合用） */
+  size?: number;
 }

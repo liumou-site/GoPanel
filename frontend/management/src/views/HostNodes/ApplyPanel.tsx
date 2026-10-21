@@ -6,7 +6,16 @@
  * 明文只回传给发起申请的节点（本页面不显示、也无法再次查看）。
  */
 import { useState } from "react";
-import { Button, Input, Modal, Popconfirm, Space, Table, Tag } from "antd";
+import {
+  Alert,
+  Button,
+  Input,
+  Modal,
+  Popconfirm,
+  Space,
+  Table,
+  Tag,
+} from "antd";
 import type { HostNodeApplyItem } from "@/types/host/response";
 
 interface ApplyPanelProps {
@@ -20,6 +29,8 @@ interface ApplyPanelProps {
   onReject: (record: HostNodeApplyItem, remark: string) => void;
   /** 刷新列表 */
   onRefresh: () => void;
+  /** 本机是否已作为子节点接入上级面板（此时不再接收新的加入申请，审批也已禁用） */
+  childMode?: boolean;
 }
 
 export default function ApplyPanel({
@@ -28,6 +39,7 @@ export default function ApplyPanel({
   onApprove,
   onReject,
   onRefresh,
+  childMode,
 }: ApplyPanelProps) {
   const [rejecting, setRejecting] = useState<HostNodeApplyItem | null>(null);
   const [remark, setRemark] = useState("");
@@ -51,6 +63,15 @@ export default function ApplyPanel({
           刷新
         </Button>
       </div>
+      {childMode && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="本机已作为子节点接入上级面板：不再接收其他节点的加入申请"
+          description="节点拓扑最多两级（主节点 → 子节点）。如需让本机管理其他节点，请先在「本机接入」里解除接入。"
+        />
+      )}
       <Table<HostNodeApplyItem>
         rowKey="uuid"
         size="small"
@@ -58,8 +79,9 @@ export default function ApplyPanel({
         dataSource={applies}
         pagination={false}
         locale={{
-          emptyText:
-            "暂无待审批申请：子节点在「本机接入」里填写主节点地址即可发起",
+          emptyText: childMode
+            ? "本机为子节点，不接收其他节点的接入申请"
+            : "暂无待审批申请：其他节点在本机「本机接入」里填写地址即可发起",
         }}
         columns={[
           { title: "主机名", dataIndex: "hostname", width: 160 },
@@ -93,8 +115,9 @@ export default function ApplyPanel({
                   title={`同意 ${record.hostname} 接入？`}
                   description="同意后立即创建节点并下发专属 API Key，凭据只回传给发起申请的节点。"
                   onConfirm={() => onApprove(record)}
+                  disabled={childMode}
                 >
-                  <Button type="link" size="small">
+                  <Button type="link" size="small" disabled={childMode}>
                     同意
                   </Button>
                 </Popconfirm>
@@ -102,6 +125,7 @@ export default function ApplyPanel({
                   type="link"
                   size="small"
                   danger
+                  disabled={childMode}
                   onClick={() => setRejecting(record)}
                 >
                   拒绝

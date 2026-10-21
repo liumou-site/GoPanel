@@ -105,6 +105,59 @@ func TestDialGuacdErrorInstruction(t *testing.T) {
 	}
 }
 
+// TestAwaitFirstFrame 交互阶段的首帧判定（链路探测的判据核心）：
+// nop 只是保活要跳过、error 要带原文、网关沉默按超时失败而不是挂死。
+func TestAwaitFirstFrame(t *testing.T) {
+	t.Run(`跳过 nop 后读到画面指令`, func(t *testing.T) {
+		addr, _ := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
+			_, _ = c.Write(NewInstruction(`nop`).Encode())
+			_, _ = c.Write(NewInstruction(`size`, `0`, `1280`, `800`).Encode())
+		})
+		session, err := dialGuacd(addr, clientInfo{Width: 1280, Height: 800, DPI: 96}, nil)
+		if err != nil {
+			t.Fatalf(`握手失败: %v`, err)
+		}
+		defer func() { _ = session.Close() }()
+		if err := session.AwaitFirstFrame(time.Second); err != nil {
+			t.Fatalf(`应读到首帧: %v`, err)
+		}
+	})
+
+	t.Run(`error 指令带出原文`, func(t *testing.T) {
+		addr, _ := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
+			_, _ = c.Write(NewInstruction(`error`, `519`, `Unable to connect to VNC server`).Encode())
+		})
+		session, err := dialGuacd(addr, clientInfo{Width: 1280, Height: 800, DPI: 96}, nil)
+		if err != nil {
+			t.Fatalf(`握手失败: %v`, err)
+		}
+		defer func() { _ = session.Close() }()
+		err = session.AwaitFirstFrame(time.Second)
+		if err == nil || !strings.Contains(err.Error(), `Unable to connect to VNC server`) {
+			t.Fatalf(`错误未透传原文: %v`, err)
+		}
+	})
+
+	t.Run(`沉默按超时失败`, func(t *testing.T) {
+		// 保持连接但不写：服务端阻塞在读取上，直到客户端超时关闭。
+		// 直接 return 会让 defer Close 抢先关连接，得到的会是 EOF 而不是超时。
+		addr, _ := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
+			_ = c.SetReadDeadline(time.Now().Add(2 * time.Second))
+			buf := make([]byte, 1)
+			_, _ = c.Read(buf)
+		})
+		session, err := dialGuacd(addr, clientInfo{Width: 1280, Height: 800, DPI: 96}, nil)
+		if err != nil {
+			t.Fatalf(`握手失败: %v`, err)
+		}
+		defer func() { _ = session.Close() }()
+		err = session.AwaitFirstFrame(200 * time.Millisecond)
+		if err == nil || !strings.Contains(err.Error(), `超时`) {
+			t.Fatalf(`应报超时: %v`, err)
+		}
+	})
+}
+
 // TestVNCParams 连接参数拼装（键名与 guacd VNC 插件一致）。
 func TestVNCParams(t *testing.T) {
 	params := vncParams(`127.0.0.1:5900`, `secret`)

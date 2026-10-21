@@ -97,11 +97,13 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
 
 - 签发与建连都先过 `sshs.TerminalIPAllowed`（与宿主终端同一份 `[terminal] allow_ips`）；
 - 票据 60 秒有效、单次核销（`consumeTicket`），WS 路由挂在 `api` 组维持 EntranceGuard；
-- 会话建立/断开写日志：来源 IP、显示号、采集地址、网关地址、时长；不记录口令。
+- 会话建立/断开写日志：来源 IP、显示号、采集地址、**guacd 视角采集地址**、网关地址、时长、
+  结束方向（`ended_by`）、最后一条指令（`last_opcode`）、两侧错误原文（`guacd_error` /
+  `ws_error`）；不记录口令。
 
 ## 自检项
 
-`GET /desktop/status` 返回四项检查，前端按 `key` 渲染：
+`GET /desktop/status` 返回五项检查，前端按 `key` 渲染：
 
 | key | 含义 | 失败处理 |
 |-----|------|----------|
@@ -109,11 +111,48 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
 | `display` | X11 socket 是否存在 / Wayland 判定 | 提示启动桌面或改 `display`；Wayland 记 warn 并给会话内采集端指引 |
 | `vnc` | 已监听取用 / 未监听待拉起 / x11vnc 缺失 / Wayland 采集端缺失 | X11 给 `apt`/`dnf` 安装命令；Wayland 给 `wayvnc`/`krfb` 启动命令 |
 | `guacd` | 可达性与版本 | 给 `systemctl`/容器命令，低版本提示升级 |
+| `link` | **真实链路**：用正式连接的同一套参数走一遍握手并读到首帧；`error` 原文写进卡片 | `fail` 直接给修法；采集端尚未监听时记 `warn`（未验证），不参与可用性判定 |
+
+前四项只看**宿主视角**（端口 / X11 socket / 版本），它们能全绿而画面出不来 ——
+判据缺口不是「少了一项」，而是「问的不是同一个 netns 里的事实」。第五项 `link`
+存在的唯一理由就是补上这条边。
+
+## guacd 跑在容器里（跨 netns）
+
+`guacd` 与面板不在同一个 netns 时，**面板能连通的地址不等于 guacd 能连通的地址**：
+
+- 面板把 `[desktop] vnc_addr`（默认 `127.0.0.1:5900`）原样作为 `connect` 的
+  `hostname` / `port` 交给 guacd；
+- 容器里的 `127.0.0.1` 指向容器自身，宿主 5900 不可达；
+- guacd 的 `ready` 在参数校验与 VNC 建连之前就发出，所以握手「成功」，
+  随后才回 `error` 并断开 —— 浏览器立刻 `disconnect()`，服务端日志只有
+  `远程桌面会话建立` 与 `远程桌面会话结束 duration=0s`。
+
+三种正确配法（按省事程度排序）：
+
+1. **让 guacd 与宿主共用 netns**（推荐，零配置）：
+   `docker run -d --name guacd --network host guacamole/guacd:1.6.0`。
+   容器里的 `127.0.0.1:5900` 就是宿主 5900，`vnc_addr` 保持默认即可。
+2. **显式声明 guacd 视角的地址**：`[desktop] vnc_addr_for_guacd = "172.17.0.1:5900"`
+   （docker0 网关）。面板拉起的 x11vnc 会自动改为 `-listen 172.17.0.1`
+   （只绑该网卡，不会绑 0.0.0.0）；复用管理员自建的实例时，需要它自己监听该地址。
+3. **端口映射 + `host.docker.internal`**：`vnc_addr_for_guacd = "host.docker.internal:5900"`，
+   只有在采集端自己监听 `0.0.0.0` 时可用（面板不会替你绑 0.0.0.0）。
+
+两个地址的分工：`vnc_addr` 是**面板视角**（探测、拉起 x11vnc 都用它），
+`vnc_addr_for_guacd` 只用于拼装 `connect` 参数，留空即沿用 `vnc_addr`。
+`vncBindHost()` 的判据收得很紧：只认显式配置 + 该地址确实是本机网卡 +
+非回环非 0.0.0.0，其余一律回到 `-localhost`。
 
 ## 测试
 
 - `protocol_test.go`：长度前缀按字节、跨分块、空元素、畸形长度与超限
-- `guacd_test.go`：本地假 guacd 校验握手顺序与 connect 参数；`error` 指令透传
+- `guacd_test.go`：本地假 guacd 校验握手顺序与 connect 参数；`error` 指令透传；
+  `AwaitFirstFrame` 的三种结局（跳过 nop 读到画面 / error 带原文 / 沉默按超时）
+- `link_test.go`：链路卡三态（读到首帧 → ok；网关回 error → fail 且带原文；
+  采集端未监听 → warn「未验证」且不建连）+ 10 秒缓存与 `Configure` 失效
+- `vnc_test.go`：监听策略（默认 `-localhost`、显式本机非回环改 `-listen`、
+  `0.0.0.0`/外部主机名一律拒绝）、双地址回落与口令来源
 - `ticket_test.go` / `probe_test.go`：票据单次与过期、版本门槛、显示号推导、本机地址判定、
   Wayland 会话判定与提示、PID 文件回收的误杀防护
 - `e2e_chain_test.go`（构建标签 `e2e_chain`，不进 CI）：真实进程联调 ——
@@ -122,4 +161,6 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
   否则 `x11vnc -auth guess` 定位不到 cookie）。覆盖：
   X11 直连（自检 → 拉起 x11vnc → 真实 RFB → 指令样本）、
   WS 桥（签票 → 升级 → 首帧 uuid → 画面指令 → 上行键鼠 → 票据一次性）、
+  双地址（`vnc_addr_for_guacd` 指向本机非回环网卡 → x11vnc 只绑该网卡、
+  回环不再监听 → guacd 仍能拿到首帧 → 链路卡 ok）、
   Wayland 分支（造 socket → 判定 → 自检降级 → preflight/ensureVNC 短路且不拉起进程）

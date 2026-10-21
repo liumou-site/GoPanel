@@ -59,6 +59,10 @@ import (
 // 避免 monitor 与手动探测落在两份实例上）。
 func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *hostnodesvc.Service) {
 	agents := nodeagentsvc.New()
+	// 「最多两级节点」：本机已作为子节点接入上级面板时，不再受理其他节点的
+	// 加入申请（审批同样拒绝）。判定注入到 hostnode 服务，避免两个方向的服务
+	// 互相引用；每次启动装配一次，运行期读的是本机实时接入状态。
+	hostnodesvc.SetChildNodeChecker(agents.Joined)
 	// 主节点侧：资源反代网关（会话登录）
 	nodegatewayhandler.New(nodegatewaysvc.New(hosts)).Register(authed.Group(`/node`))
 	// 子节点侧：本机接入配置（会话登录）

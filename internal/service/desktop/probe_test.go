@@ -94,8 +94,14 @@ func TestStatusDisabled(t *testing.T) {
 	if result.Available {
 		t.Fatal(`关闭后 available 应为 false`)
 	}
-	if len(result.Checks) != 4 {
-		t.Fatalf(`自检项数 = %d, want 4`, len(result.Checks))
+	// 四项环境检查 + 一项真实链路（link）。链路那一项不在这里断言结论：
+	// 它取决于本机是否真的跑着 guacd / x11vnc（开发机常常是跑着的），
+	// 「三态各自的判据」由 link_test.go 用假网关固定。
+	if len(result.Checks) != 5 {
+		t.Fatalf(`自检项数 = %d, want 5`, len(result.Checks))
+	}
+	if result.Checks[4].Key != linkCheckKey {
+		t.Fatalf(`第五项应为 %s，实际 %s`, linkCheckKey, result.Checks[4].Key)
 	}
 }
 

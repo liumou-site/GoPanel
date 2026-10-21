@@ -16,7 +16,7 @@ import {
   Spin,
   Tag,
 } from "antd";
-import { useNodeAgent } from "@/hooks/useNodeAgent";
+import type { useNodeAgent } from "@/hooks/useNodeAgent";
 import "./hostnodes.css";
 
 /** 申请状态 → 展示文案与颜色 */
@@ -26,8 +26,13 @@ const APPLY_STATUS: Record<string, { text: string; color: string }> = {
   rejected: { text: "已拒绝", color: "red" },
 };
 
-export default function AgentPanel() {
-  const { self, loading, saving, save, refresh, clear } = useNodeAgent();
+interface AgentPanelProps {
+  /** 本机接入状态（由页面持有并下传，与「接入申请」面板共用同一份数据） */
+  agent: ReturnType<typeof useNodeAgent>;
+}
+
+export default function AgentPanel({ agent }: AgentPanelProps) {
+  const { self, loading, saving, save, refresh, clear } = agent;
   const [master, setMaster] = useState("");
 
   const configured = !!self?.configured;
@@ -86,7 +91,11 @@ export default function AgentPanel() {
             ? `本机已被主节点 ${self?.master || ""} 纳管：可被在线探测，并在其资源页切换管理本机资源。`
             : "填写主节点访问地址并提交申请，主节点管理员同意后本机才会领取专属 API Key。"
         }
-        description="API Key 由主节点在同意时下发，与本机节点 ID 绑定、不能拿到其它节点使用；主节点侧没有手动重置入口，只能删除节点使其失效。"
+        description={
+          configured
+            ? "API Key 与本机节点 ID 绑定、不能拿到其它节点使用；主节点侧没有手动重置入口，只能删除节点使其失效。本机作为子节点期间不再接收其他节点的接入申请（最多两级）。"
+            : "API Key 由主节点在同意时下发，与本机节点 ID 绑定、不能拿到其它节点使用；主节点侧没有手动重置入口，只能删除节点使其失效。"
+        }
         style={{ marginBottom: 12 }}
       />
       <Space.Compact style={{ width: "100%" }}>

@@ -18,6 +18,8 @@ type ForwardStatusResult struct {
 
 // ForwardListResult 端口转发列表响应（GET /firewall/forwards）。
 type ForwardListResult struct {
-	List  []*PortForward `json:"list"`  // 列表
-	Total int            `json:"total"` // 总计
+	List  []*PortForward `json:"list"`  // 当前页规则列表
+	Total int            `json:"total"` // 分页前总数
+	Page  int            `json:"page"`  // 当前页码（size<0 时为 1）
+	Size  int            `json:"size"`  // 每页条数（-1 表示不分页）
 }

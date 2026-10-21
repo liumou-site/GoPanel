@@ -52,6 +52,34 @@ func TestSetJoinNormalizesMaster(t *testing.T) {
 	}
 }
 
+// TestJoined 接入状态判定（「最多两级节点」约束的输入）：
+// 未配置 → false；只填主节点地址（申请中）仍为 false；领到 API Key → true；解除 → false。
+func TestJoined(t *testing.T) {
+	svc := newTestService(t)
+	if svc.Joined() {
+		t.Fatal(`未配置接入时不应判定为子节点`)
+	}
+	if _, err := svc.SetJoin(testMaster); err != nil {
+		t.Fatalf("保存主节点地址失败: %v", err)
+	}
+	if svc.Joined() {
+		t.Fatal(`仅提交申请、尚未被纳管时不应判定为子节点`)
+	}
+	const nodeUuid = `node-uuid-joined`
+	if err := svc.saveAPIKey(nodeUuid, newTestAPIKey(nodeUuid, `abcdef0123456789`)); err != nil {
+		t.Fatalf("保存 API Key 失败: %v", err)
+	}
+	if !svc.Joined() {
+		t.Fatal(`领到 API Key 后应判定为子节点`)
+	}
+	if err := svc.Leave(); err != nil {
+		t.Fatalf("解除接入失败: %v", err)
+	}
+	if svc.Joined() {
+		t.Fatal(`解除接入后不应再判定为子节点`)
+	}
+}
+
 // TestLeaveClearsMaster 解除接入须同时清掉主节点地址（否则面板会显示
 // 「已接入 X」却无法工作）。
 func TestLeaveClearsMaster(t *testing.T) {

@@ -19,6 +19,7 @@ import (
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/response"
+	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 )
 
 // RegisterJoin 注册接入申请端点（挂在 agent 前缀上，不经会话与安全入口）。
@@ -45,16 +46,18 @@ func (h *Handler) ApplyNode(c *gin.Context) {
 		return
 	}
 	result, err := h.svc.Apply(in)
-	if err != nil {
-		if errors.Is(err, berrors.ErrInvalidInput) {
-			response.BadRequest(c, "申请标识与申请凭据不能为空")
-			return
-		}
+	switch {
+	case err == nil:
+		response.OK(c, result)
+	case errors.Is(err, hostnodesvc.ErrChildNode):
+		// 本机已是别人的子节点：明确告知申请方「这里不能再挂节点」
+		response.Error(c, 403, err.Error())
+	case errors.Is(err, berrors.ErrInvalidInput):
+		response.BadRequest(c, "申请标识与申请凭据不能为空")
+	default:
 		_ = c.Error(err)
 		response.ServerError(c, "受理接入申请失败")
-		return
 	}
-	response.OK(c, result)
 }
 
 // ApplyState 查询申请状态并领取 API Key（GET /api/agent/apply/:id）。

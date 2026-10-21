@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 )
 
 // TestRealChain X11 全链路：状态自检 → 拉起 x11vnc → guacd 握手 → WS 泵接 → 画面指令。
@@ -246,6 +248,64 @@ func TestWaylandBranch(t *testing.T) {
 	}
 	if vncState.proc != nil {
 		t.Fatal(`Wayland 下不应拉起任何采集进程`)
+	}
+}
+
+// TestRealGuacdViewAddr 双地址真实链路：面板视角是回环，guacd 视角是本机另一块网卡。
+//
+// 这条覆盖容器化 guacd 的真实形状（guacd 与面板不同 netns，只能经宿主网卡访问）：
+// 面板拉起的 x11vnc 必须只绑那块网卡、不再监听回环；guacd 用该地址仍能拿到首帧。
+func TestRealGuacdViewAddr(t *testing.T) {
+	origin := currentOptions()
+	defer Configure(origin)
+	defer Shutdown()
+
+	host := localNonLoopbackIPv4(t)
+	if host == `` {
+		t.Skip(`本机没有非回环 IPv4 地址`)
+	}
+	viewAddr := net.JoinHostPort(host, `5902`)
+	Configure(Options{
+		Enabled:         true,
+		Display:         `:0`,
+		VNCAddr:         `127.0.0.1:5902`,
+		VNCAddrForGuacd: viewAddr,
+		AutoStartVNC:    true,
+		GuacdAddr:       `127.0.0.1:4822`,
+	})
+	opt := currentOptions()
+
+	addr, password, err := ensureVNC(opt)
+	if err != nil {
+		t.Fatalf(`ensureVNC = %v`, err)
+	}
+	if addr != viewAddr {
+		t.Fatalf(`采集地址 = %q，期望 guacd 视角 %q`, addr, viewAddr)
+	}
+	if vncReachable(`127.0.0.1:5902`) {
+		t.Fatal(`绑定指定网卡后不该再监听回环（vncProbeAddr 与 -listen 必须一致）`)
+	}
+	if !vncReachable(viewAddr) {
+		t.Fatalf(`采集端未在 %s 上监听`, viewAddr)
+	}
+
+	session, err := dialGuacd(opt.GuacdAddr, clientInfo{Width: 1280, Height: 800, DPI: 96},
+		vncParams(opt.guacdVNCAddr(), password))
+	if err != nil {
+		t.Fatalf(`dialGuacd = %v`, err)
+	}
+	defer func() { _ = session.Close() }()
+	if err := session.AwaitFirstFrame(5 * time.Second); err != nil {
+		t.Fatalf(`真实链路首帧失败: %v`, err)
+	}
+
+	invalidateLinkProbe()
+	check := checkLink(opt, []desktopdata.Check{
+		{Key: `guacd`, Status: checkStatusOK},
+		{Key: `vnc`, Status: checkStatusOK},
+	})
+	if check.Status != checkStatusOK {
+		t.Fatalf(`链路卡 = %s（%s / %s）`, check.Status, check.Message, check.Hint)
 	}
 }
 

@@ -9,7 +9,7 @@
 /** 环境自检单项状态 */
 export type DesktopCheckStatus = "ok" | "warn" | "fail";
 
-/** 环境自检单项（运行环境 / 桌面会话 / 屏幕采集 / 远程桌面网关） */
+/** 环境自检单项（运行环境 / 桌面会话 / 屏幕采集 / 远程桌面网关 / 画面链路） */
 export interface DesktopCheck {
   /** 检查项标识 */
   key: string;
@@ -38,8 +38,10 @@ export interface DesktopStatus {
   session_type: DesktopSessionType;
   /** 远程桌面网关地址 */
   guacd_addr: string;
-  /** 屏幕采集地址 */
+  /** 屏幕采集地址（面板视角：探测与拉起 x11vnc 用它） */
   vnc_addr: string;
+  /** guacd 视角的采集地址（容器化 guacd 时与 vnc_addr 不同） */
+  vnc_addr_for_guacd?: string;
   /** 不可用时的汇总原因 */
   reason?: string;
   /** 逐项自检结果 */

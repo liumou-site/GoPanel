@@ -104,6 +104,48 @@ func TestApplyApproveAndDeliver(t *testing.T) {
 	}
 }
 
+// TestChildNodeRejectsJoin 两级上限：本机已接入上级面板时，
+// 既不再受理新的加入申请，也不能把存量申请批成三级链。
+func TestChildNodeRejectsJoin(t *testing.T) {
+	t.Setenv(secret.EnvKey, `gopanel-hostnode-child-guard-key`)
+	svc, _ := newMetricTestService(t)
+
+	// 先在未接入状态下留一张存量申请（模拟接入上级之前已提交的申请）
+	applied, err := svc.Apply(&hostnodedata.ApplyInput{
+		RequestId: `req-child-1`,
+		Secret:    testApplySecret,
+		Hostname:  `node-child`,
+	})
+	if err != nil {
+		t.Fatalf("受理申请失败: %v", err)
+	}
+
+	SetChildNodeChecker(func() bool { return true })
+	t.Cleanup(func() { SetChildNodeChecker(nil) })
+
+	_, err = svc.Apply(&hostnodedata.ApplyInput{
+		RequestId: `req-grandchild`,
+		Secret:    testApplySecret,
+		Hostname:  `node-grandchild`,
+	})
+	if !errors.Is(err, ErrChildNode) {
+		t.Fatalf("本机是子节点时应拒绝受理新申请，实际 %v", err)
+	}
+	if _, err := svc.Approve(applied.Uuid); !errors.Is(err, ErrChildNode) {
+		t.Fatalf("本机是子节点时应拒绝审批存量申请，实际 %v", err)
+	}
+	state, err := svc.ApplyState(applied.Uuid, testApplySecret)
+	if err != nil || state.Status != hostnodedata.ApplyPending {
+		t.Fatalf("审批被拒后申请应保持待审批: %+v (err=%v)", state, err)
+	}
+
+	// 解除接入（判定恢复为 false）后主节点功能恢复
+	SetChildNodeChecker(nil)
+	if _, err := svc.Approve(applied.Uuid); err != nil {
+		t.Fatalf("解除接入后应可正常审批: %v", err)
+	}
+}
+
 // TestApplyReject 拒绝后申请方能看到原因，且不能再被批准。
 func TestApplyReject(t *testing.T) {
 	t.Setenv(secret.EnvKey, `gopanel-hostnode-apply-reject-key`)

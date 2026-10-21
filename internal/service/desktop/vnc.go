@@ -52,17 +52,22 @@ var vncState struct {
 	password string      // 本次进程生命周期内使用的 VNC 口令
 }
 
-// ensureVNC 确保目标 VNC 地址可用，返回 VNC 地址与连接口令。
+// ensureVNC 确保目标 VNC 地址可用，返回面板视角的采集地址与连接口令。
 // 已监听 → 直接复用（口令取配置）；本机未监听 → 按需拉起 x11vnc。
+//
+// 探测地址取自 opt.vncProbeAddr()：配置了 vnc_addr_for_guacd 且它是本机非回环
+// 网卡时，面板拉起的 x11vnc 只绑那块网卡（不再监听 127.0.0.1），此时继续按
+// VNCAddr 探测会把「刚拉起的实例」判成没起来，于是每次都杀掉重建一遍。
 func ensureVNC(opt Options) (string, string, error) {
 	vncState.mu.Lock()
 	defer vncState.mu.Unlock()
 
+	probeAddr := opt.vncProbeAddr()
 	// 已监听：可能是管理员自建实例（直接复用），也可能是上次面板被强杀后
 	// 遗留的自家 x11vnc —— 后者持有的是上一进程的随机口令，复用必然认证失败、
 	// 用户只看到黑屏，因此按 PID 文件识别并回收后重新拉起。
-	if vncReachable(opt.VNCAddr) && !reclaimStaleVNC(opt.VNCAddr) {
-		return opt.VNCAddr, strings.TrimSpace(opt.VNCPassword), nil
+	if vncReachable(probeAddr) && !reclaimStaleVNC(probeAddr) {
+		return probeAddr, strings.TrimSpace(opt.VNCPassword), nil
 	}
 	// Wayland：x11vnc 抓不到画面，采集端只能在会话内自建，面板不代为拉起
 	if sessionType(opt.Display) == sessionWayland {
@@ -97,12 +102,12 @@ func ensureVNC(opt Options) (string, string, error) {
 	if err != nil {
 		return ``, ``, err
 	}
-	if err := waitVNCListening(opt.VNCAddr, proc); err != nil {
+	if err := waitVNCListening(probeAddr, proc); err != nil {
 		stopVNCProcess(proc)
 		return ``, ``, err
 	}
 	vncState.proc = proc
-	return opt.VNCAddr, vncState.password, nil
+	return probeAddr, vncState.password, nil
 }
 
 // Shutdown 回收面板拉起的 x11vnc（面板退出时调用；命令行子命令不会走到这里）。
@@ -239,15 +244,7 @@ func startX11VNC(opt Options, port, passwdFile string) (*vncProcess, error) {
 		return nil, fmt.Errorf(`打开 x11vnc 日志失败: %w`, err)
 	}
 	// #nosec G204 -- 可执行文件固定；显示号与端口经 config.Validate 校验，其余为常量参数
-	cmd := exec.Command(`x11vnc`,
-		`-display`, opt.Display,
-		`-auth`, `guess`,
-		`-localhost`,
-		`-rfbauth`, passwdFile,
-		`-forever`, `-shared`, `-noxdamage`,
-		`-rfbport`, port,
-		`-quiet`,
-	)
+	cmd := exec.Command(`x11vnc`, startX11VNCArgs(opt, port, passwdFile)...)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	if err := cmd.Start(); err != nil {

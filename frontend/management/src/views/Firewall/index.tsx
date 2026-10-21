@@ -5,9 +5,13 @@
  * （firewalld / ufw / nftables / iptables），统一管理规则与启停。
  *
  * 面板以二进制形式直接运行在宿主机上（root），管理本机防火墙无需额外配置。
+ *
+ * 多节点：右上角切到具体节点时请求由拦截器自动反代到该节点；「综合视图」
+ * 下列表汇总本机与所有受管节点（可按节点筛选、按行操作），状态卡片仍只反映本机。
  */
 import { Alert, Card, Tabs } from "antd";
 import PageTitle from "@/components/PageTitle";
+import { useNode } from "@/context/NodeContext";
 import { useFirewall } from "@/hooks/useFirewall";
 import FirewallStatusCard from "./FirewallStatusCard";
 import ForwardsTab from "./ForwardsTab";
@@ -16,10 +20,20 @@ import "./firewall.css";
 
 export default function ManagerFirewall() {
   const firewall = useFirewall();
+  const { nodes, isAll } = useNode();
 
   return (
     <div>
       <PageTitle title="防火墙管理" />
+      {isAll && (
+        <Alert
+          type="info"
+          showIcon
+          className="fw-alert"
+          message="当前为综合视图：访问规则与端口转发汇总本机及所有受管节点"
+          description="顶部状态卡片与转发引擎提示仅反映本机；删除 / 启停按该行所属节点执行，新增在弹窗内选择目标节点"
+        />
+      )}
       {firewall.env?.hint && (
         <Alert
           type="info"
@@ -64,11 +78,18 @@ export default function ManagerFirewall() {
               children: (
                 <RulesTab
                   backend={firewall.backend}
-                  disabled={!firewall.manageable}
+                  // 综合视图下本机权限不代表其他节点：交给各节点接口判断
+                  disabled={!isAll && !firewall.manageable}
+                  isAll={isAll}
+                  nodes={nodes}
                 />
               ),
             },
-            { key: "forwards", label: "端口转发", children: <ForwardsTab /> },
+            {
+              key: "forwards",
+              label: "端口转发",
+              children: <ForwardsTab isAll={isAll} nodes={nodes} />,
+            },
           ]}
         />
       </Card>

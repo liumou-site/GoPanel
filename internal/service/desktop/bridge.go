@@ -91,7 +91,9 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	session, err := dialGuacd(opt.GuacdAddr, screenFromQuery(r), vncParams(vncAddr, vncPassword))
+	// ⚠️ 交给 guacd 的地址是**它自己的视角**（guacd 在容器里时与面板不同 netns），
+	// 拿宿主视角的 vnc_addr 会让它连不上采集端 —— 而所有端口探测仍然全绿。
+	session, err := dialGuacd(opt.GuacdAddr, screenFromQuery(r), vncParams(opt.guacdVNCAddr(), vncPassword))
 	if err != nil {
 		return err
 	}
@@ -110,79 +112,46 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 	if err := writer.writeText(NewInstruction(``, sessionUUID()).Encode()); err != nil {
 		return nil
 	}
+	diag := &pumpDiag{}
 	logger.Info(`远程桌面会话建立`,
 		zap.String(`remote`, r.RemoteAddr),
 		zap.String(`display`, opt.Display),
 		zap.String(`vnc`, vncAddr),
+		zap.String(`vnc_view`, opt.guacdVNCAddr()),
 		zap.String(`guacd`, opt.GuacdAddr))
 	started := time.Now()
 
-	guacdDone := pumpGuacdToWS(session, writer)
-	wsDone := pumpWSToGuacd(ws, session)
+	guacdDone := pumpGuacdToWS(session, writer, diag)
+	wsDone := pumpWSToGuacd(ws, session, diag)
 	go keepAlive(writer)
 
+	endedBy := `请求上下文取消`
 	select {
 	case <-wsDone:
+		endedBy = `浏览器断开`
 	case <-guacdDone:
+		endedBy = `网关断开`
 	case <-r.Context().Done():
 	}
+	// 结束日志必须带上「谁先断的 + 为什么」：只有 duration 时，画面不显示这种
+	// 故障在服务端看起来与正常关闭完全一样（本次「四个指标全绿但没画面」的现场）。
 	logger.Info(`远程桌面会话结束`,
 		zap.String(`remote`, r.RemoteAddr),
-		zap.Duration(`duration`, time.Since(started).Round(time.Second)))
+		zap.Duration(`duration`, time.Since(started).Round(time.Second)),
+		zap.String(`ended_by`, endedBy),
+		zap.String(`last_opcode`, diag.lastOpcode()),
+		zap.String(`guacd_error`, diag.guacdError()),
+		zap.String(`ws_error`, diag.wsError()))
+	// 组合识别：网关侧报错 + 「guacd 视角的采集地址还是回环」→ 八成是
+	// guacd 跑在容器里（容器内的 127.0.0.1 指向容器自身）。卡片与票据错误
+	// 里都会提示，但这条会话是已经建立过的，日志里同样要留下修法。
+	if diag.guacdError() != `` && hostIsLoopback(opt.guacdVNCAddr()) {
+		logger.Warn(`远程桌面链路疑似跨 netns：guacd 视角的采集地址是回环地址`,
+			zap.String(`vnc_view`, opt.guacdVNCAddr()),
+			zap.String(`guacd_error`, diag.guacdError()),
+			zap.String(`fix`, linkHint(opt)))
+	}
 	return nil
-}
-
-// pumpGuacdToWS guacd 指令 → WS 文本帧；握手指令与 nop 不下发。
-func pumpGuacdToWS(session *guacdSession, writer *wsWriter) chan struct{} {
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for {
-			instruction, err := session.Read()
-			if err != nil {
-				return
-			}
-			switch instruction.Opcode {
-			case `args`, `ready`, `nop`:
-				continue
-			}
-			if err := writer.writeText(instruction.Encode()); err != nil {
-				return
-			}
-		}
-	}()
-	return done
-}
-
-// pumpWSToGuacd WS 文本帧 → guacd（浏览器侧已是完整指令，原样转发）。
-func pumpWSToGuacd(ws *websocket.Conn, session *guacdSession) chan struct{} {
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		ws.SetReadLimit(desktopMaxMessage)
-		_ = ws.SetReadDeadline(time.Now().Add(desktopPongWait))
-		ws.SetPongHandler(func(string) error {
-			return ws.SetReadDeadline(time.Now().Add(desktopPongWait))
-		})
-		for {
-			msgType, data, err := ws.ReadMessage()
-			if err != nil {
-				return
-			}
-			if msgType != websocket.TextMessage || len(data) == 0 {
-				continue
-			}
-			// 隧道内部帧（空 opcode，形如 `0.,4.ping,...;`）只服务于 JS 侧的
-			// 保活/握手，guacd 不认识，直接丢弃，避免污染协议流。
-			if isTunnelInternalFrame(data) {
-				continue
-			}
-			if err := session.writeRaw(data); err != nil {
-				return
-			}
-		}
-	}()
-	return done
 }
 
 // keepAlive 周期性发送 WS ping 保活。

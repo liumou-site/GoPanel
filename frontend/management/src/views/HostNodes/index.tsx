@@ -8,6 +8,7 @@ import type { HostNodeItem } from "@/types/host/response";
 import { useNode } from "@/context/NodeContext";
 import { reportError } from "@/utils/error";
 import { useHostNodes } from "@/hooks/useHostNodes";
+import { useNodeAgent } from "@/hooks/useNodeAgent";
 import { buildHostNodeColumns } from "./HostNodeColumns";
 import HostNodeForm from "./HostNodeForm";
 import HostNodesToolbar from "./HostNodesToolbar";
@@ -18,7 +19,10 @@ import "./hostnodes.css";
 
 export default function ManagerHostNodes() {
   const nodes = useHostNodes();
+  const agent = useNodeAgent();
   const { switchNode, reload: reloadNodes } = useNode();
+  /** 本机已被上级纳管（已领到 API Key）：不再接收其他节点加入，最多两级 */
+  const childMode = Boolean(agent.self?.configured);
   const navigate = useNavigate();
   const [formOpen, setFormOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<HostNodeItem | null>(null);
@@ -55,13 +59,14 @@ export default function ManagerHostNodes() {
   return (
     <div>
       <PageTitle title="主机节点管理" />
-      <AgentPanel />
+      <AgentPanel agent={agent} />
       <ApplyPanel
         applies={nodes.applies}
         loading={nodes.appliesLoading}
         onApprove={(record) => void nodes.approveApply(record)}
         onReject={(record, remark) => void nodes.rejectApply(record, remark)}
         onRefresh={() => void nodes.loadApplies()}
+        childMode={childMode}
       />
       <HostNodesToolbar
         searchName={nodes.searchName}

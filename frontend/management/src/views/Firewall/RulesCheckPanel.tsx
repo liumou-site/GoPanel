@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Alert, Button, Empty, Space, Table, Tag, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { SafetyCertificateOutlined } from "@ant-design/icons";
-import { checkFirewallRules } from "@/api/firewall";
+import { checkFirewallRules, checkFirewallRulesAt } from "@/api/firewall";
 import type {
   FirewallRule,
   FirewallRuleCheckResult,
@@ -14,6 +14,8 @@ import { reportError } from "@/utils/error";
 interface Props {
   /** 防火墙后端实现标识（必填） */
   backend: string;
+  /** 综合视图下的目标节点 UUID（空串 = 本机；undefined = 单节点模式，按当前节点） */
+  nodeUuid?: string;
   /** 当前实现是否可读取规则 */
   disabled?: boolean;
 }
@@ -57,14 +59,24 @@ const columns: ColumnsType<FirewallRuleIssue> = [
   },
 ];
 
-export default function RulesCheckPanel({ backend, disabled }: Props) {
+export default function RulesCheckPanel({
+  backend,
+  nodeUuid,
+  disabled,
+}: Props) {
   const [result, setResult] = useState<FirewallRuleCheckResult | null>(null);
   const [checking, setChecking] = useState(false);
 
   const run = async () => {
     setChecking(true);
     try {
-      const res = await checkFirewallRules({ backend: backend || undefined });
+      const params = {
+        // 综合视图下各节点实现可能不同：远端留空自探测，本机沿用当前实现
+        backend: nodeUuid ? undefined : backend || undefined,
+      };
+      const res = nodeUuid
+        ? await checkFirewallRulesAt(nodeUuid, params)
+        : await checkFirewallRules(params);
       setResult(res);
     } catch (err) {
       message.error(reportError(err, "检查防火墙规则失败"));

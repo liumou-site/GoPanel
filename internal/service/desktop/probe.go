@@ -72,11 +72,15 @@ func checkDisplay(opt Options) (desktopdata.Check, string) {
 }
 
 // checkVNC 屏幕采集检查（VNC 是否已监听 / x11vnc 是否可用 / Wayland 采集端）。
+//
+// 探测地址用 vncProbeAddr()：面板拉起的实例可能绑在指定网卡上（见 vnc.go），
+// 固定按 vnc_addr 探测会把「已在监听」误判成「没起来」。
 func checkVNC(opt Options, session string) desktopdata.Check {
-	if vncReachable(opt.VNCAddr) {
-		message := fmt.Sprintf(`VNC 服务已在监听（%s），将直接复用`, opt.VNCAddr)
+	probeAddr := opt.vncProbeAddr()
+	if vncReachable(probeAddr) {
+		message := fmt.Sprintf(`VNC 服务已在监听（%s），将直接复用`, probeAddr)
 		if session == sessionWayland {
-			message = fmt.Sprintf(`已检测到 Wayland 采集端（%s），将直接复用`, opt.VNCAddr)
+			message = fmt.Sprintf(`已检测到 Wayland 采集端（%s），将直接复用`, probeAddr)
 		}
 		return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusOK, Message: message}
 	}
@@ -101,7 +105,7 @@ func checkVNC(opt Options, session string) desktopdata.Check {
 			Hint:    `启动 x11vnc 监听 ` + opt.VNCAddr + `，或在 [desktop] 段设置 auto_start_vnc = true`}
 	}
 	return desktopdata.Check{Key: `vnc`, Label: `屏幕采集`, Status: checkStatusWarn,
-		Message: fmt.Sprintf(`x11vnc 已安装，连接时由面板拉起并监听 %s`, opt.VNCAddr)}
+		Message: fmt.Sprintf(`x11vnc 已安装，连接时由面板拉起并监听 %s`, probeAddr)}
 }
 
 // checkGuacd 远程桌面网关检查（可达性与版本）。

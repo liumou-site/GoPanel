@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
 )
@@ -65,28 +66,52 @@ func (h *Handler) Status(c *gin.Context) {
 	response.OK(c, firewalldata.StatusResult{Status: status, Environment: env, Permission: perm})
 }
 
-// Rules 规则列表。
+// Rules 规则列表（分页）。
 //
 // @Summary 防火墙规则列表
-// @Description 返回当前防火墙实现下的规则列表（含来源/目标地址、端口、协议、动作与备注）
+// @Description 分页返回当前防火墙实现下的规则列表（含来源/目标地址、端口、协议、动作与备注）；exclude_docker=true 时默认不返回 Docker 自动规则并给出被过滤条数
 // @Tags firewall
 // @Produce json
+// @Param backend query string false "防火墙实现（空=自动探测）"
 // @Param direction query string false "方向 in/out"
 // @Param action query string false "动作 allow/deny/reject"
 // @Param protocol query string false "协议 tcp/udp"
 // @Param port query string false "端口（单端口/列表/范围均可命中）"
 // @Param source query string false "来源地址（IP 或 CIDR 片段）"
 // @Param keyword query string false "关键字（端口/IP/表链/备注/原始文本）"
-// @Success 200 {object} response.Body{data=[]firewalldata.Rule} "操作成功"
+// @Param exclude_docker query bool false "是否剔除 Docker 自动规则（默认 false）"
+// @Param page query int false "页码（默认 1）"
+// @Param size query int false "每页条数（默认 20；-1 表示不分页）"
+// @Success 200 {object} response.Body{data=firewalldata.RuleListResult} "操作成功"
 // @Router /firewall/rules [get]
 func (h *Handler) Rules(c *gin.Context) {
-	req := ruleQuery(c)
-	rules, err := h.svc.ListRules(strings.TrimSpace(c.Query("backend")), req)
+	page := &firewalldata.RulePageQuery{
+		Page:          params.Int(c, "page", 0),
+		Size:          params.Int(c, "size", 0),
+		ExcludeDocker: boolQuery(c, "exclude_docker"),
+	}
+	page.Normalize()
+	result, err := h.svc.ListRulesPage(strings.TrimSpace(c.Query("backend")), ruleQuery(c), page)
 	if err != nil {
 		response.ServerError(c, firewallError(err))
 		return
 	}
-	response.OK(c, firewalldata.RuleListResult{List: rules, Total: len(rules)})
+	response.OK(c, firewalldata.RuleListResult{
+		List:           result.List,
+		Total:          result.Total,
+		Page:           page.Page,
+		Size:           page.Size,
+		DockerFiltered: result.DockerFiltered,
+	})
+}
+
+// boolQuery 解析布尔查询参数（true/1 均为真，其余为假）。
+func boolQuery(c *gin.Context, name string) bool {
+	switch strings.ToLower(strings.TrimSpace(c.Query(name))) {
+	case `true`, `1`, `yes`, `on`:
+		return true
+	}
+	return false
 }
 
 // ruleQuery 解析规则列表 / 体检共用的查询条件

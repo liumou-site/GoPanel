@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/firewall"
@@ -33,21 +34,33 @@ func (h *Handler) ForwardStatus(c *gin.Context) {
 	response.OK(c, firewalldata.ForwardStatusResult{Status: st})
 }
 
-// ForwardList 转发规则列表。
+// ForwardList 转发规则列表（分页）。
 //
 // @Summary 端口转发列表
-// @Description 返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）
+// @Description 分页返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）
 // @Tags firewall
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Param page query int false "页码（默认 1）"
+// @Param size query int false "每页条数（默认 20；-1 表示不分页）"
+// @Success 200 {object} response.Body{data=firewalldata.ForwardListResult} "操作成功"
 // @Router /firewall/forwards [get]
 func (h *Handler) ForwardList(c *gin.Context) {
-	list, err := firewall.ForwardSvc.List()
+	page := &firewalldata.ForwardPageQuery{
+		Page: params.Int(c, "page", 0),
+		Size: params.Int(c, "size", 0),
+	}
+	page.Normalize()
+	list, total, err := firewall.ForwardSvc.List(page)
 	if err != nil {
 		response.ServerError(c, forwardError(err))
 		return
 	}
-	response.OK(c, firewalldata.ForwardListResult{List: list, Total: len(list)})
+	response.OK(c, firewalldata.ForwardListResult{
+		List:  list,
+		Total: total,
+		Page:  page.Page,
+		Size:  page.Size,
+	})
 }
 
 // ForwardAdd 新增转发规则（预检通过后落库并拉起 socat / systemd unit）。

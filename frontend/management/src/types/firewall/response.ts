@@ -89,9 +89,17 @@ export interface FirewallRule {
   status: string;
   /** 下行数据：生效状态说明 */
   status_note: string;
+  /** 下行数据：所属节点 UUID（综合视图聚合时前端回填，空表示本机） */
+  node_uuid?: string;
+  /** 下行数据：所属节点名称（综合视图聚合时前端回填，空表示本机） */
+  node_name?: string;
 }
 
-export type FirewallRuleListResult = ListResult<FirewallRule>;
+/** 规则列表响应（分页 + Docker 过滤计数） */
+export type FirewallRuleListResult = ListResult<FirewallRule> & {
+  /** 下行数据：被剔除的 Docker 自动规则条数 */
+  docker_filtered?: number;
+};
 
 /** 规则体检问题级别 */
 export type FirewallIssueLevel = "warning" | "info";
@@ -164,6 +172,10 @@ export interface PortForward {
   raw: string;
   /** 下行数据：兜底模式运行中的 pid（0 表示未运行） */
   pid: number;
+  /** 下行数据：所属节点 UUID（综合视图聚合时前端回填，空表示本机） */
+  node_uuid?: string;
+  /** 下行数据：所属节点名称（综合视图聚合时前端回填，空表示本机） */
+  node_name?: string;
 }
 
 /** 端口转发引擎状态（socat） */

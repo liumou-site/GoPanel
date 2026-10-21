@@ -16,11 +16,32 @@ const actionText: Record<string, string> = {
   reject: "拒绝(ICMP)",
 };
 
+interface RuleColumnProps {
+  /** 删除回调（必填，综合视图下按行所属节点执行） */
+  onDelete: (rule: FirewallRule) => void;
+  /** 是否展示「节点」列（综合视图下需要标明每条规则属于哪台机器） */
+  showNode?: boolean;
+}
+
 /** 构建规则表列（删除动作由调用方注入） */
-export function buildRuleColumns(
-  onDelete: (rule: FirewallRule) => void,
-): ColumnsType<FirewallRule> {
+export function buildRuleColumns({
+  onDelete,
+  showNode,
+}: RuleColumnProps): ColumnsType<FirewallRule> {
+  const nodeColumn: ColumnsType<FirewallRule>[number] = {
+    title: "节点",
+    dataIndex: "node_name",
+    key: "node_name",
+    width: 130,
+    render: (value: string) => (
+      <Tag color={!value || value === "本机" ? "default" : "blue"}>
+        {value || "本机"}
+      </Tag>
+    ),
+  };
+
   return [
+    ...(showNode ? [nodeColumn] : []),
     {
       title: "动作",
       dataIndex: "action",

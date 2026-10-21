@@ -33,12 +33,13 @@ func applyAccessGuards(cfg *config.Config) error {
 	// 远程桌面（[desktop] 段）：准入复用终端白名单，这里只注入转发目标与采集开关；
 	// 依赖缺失（无桌面 / 无 x11vnc / 无 guacd）不阻断启动，由自检接口与页面提示
 	desktopsvc.Configure(desktopsvc.Options{
-		Enabled:      cfg.Desktop.Enabled,
-		Display:      cfg.Desktop.Display,
-		VNCAddr:      cfg.Desktop.VNCAddr,
-		VNCPassword:  cfg.Desktop.VNCPassword,
-		AutoStartVNC: cfg.Desktop.AutoStartVNC,
-		GuacdAddr:    cfg.Desktop.GuacdAddr,
+		Enabled:         cfg.Desktop.Enabled,
+		Display:         cfg.Desktop.Display,
+		VNCAddr:         cfg.Desktop.VNCAddr,
+		VNCAddrForGuacd: cfg.Desktop.VNCAddrForGuacd,
+		VNCPassword:     cfg.Desktop.VNCPassword,
+		AutoStartVNC:    cfg.Desktop.AutoStartVNC,
+		GuacdAddr:       cfg.Desktop.GuacdAddr,
 	})
 	// 文件管理缺省边界 = 面板工作目录（见 service/file/root.go），
 	// 这里只注入配置文件显式指定的根目录

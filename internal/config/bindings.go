@@ -71,6 +71,8 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_DESKTOP_AUTO_START_VNC"}, "desktop.auto_start_vnc"},
 	{[]string{"GOPANEL_DESKTOP_DISPLAY"}, "desktop.display"},
 	{[]string{"GOPANEL_DESKTOP_VNC_ADDR"}, "desktop.vnc_addr"},
+	// guacd 视角的采集地址（容器化 guacd 与宿主不在同一 netns 时必填）
+	{[]string{"GOPANEL_DESKTOP_VNC_ADDR_FOR_GUACD"}, "desktop.vnc_addr_for_guacd"},
 	{[]string{"GOPANEL_DESKTOP_VNC_PASSWORD"}, "desktop.vnc_password"},
 	{[]string{"GOPANEL_DESKTOP_GUACD_ADDR"}, "desktop.guacd_addr"},
 	{[]string{"GOPANEL_FILE_MANAGER_ROOT", "GOPANEL_FILEMANAGER_ROOT"}, "filemanager.root"},

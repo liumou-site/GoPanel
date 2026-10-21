@@ -69,3 +69,34 @@
 > 闭环口径同 [bastion-refactor.md 第 6 节](./bastion-refactor.md#6-执行步骤)：
 > 先迁移可直接搬运的文件 → 再做拆分 → 最后改 import 路径、删旧文件、
 > 跑 typecheck + 行数检查 + 全局残留引用搜索。
+
+## 7. 分页与多节点适配（2026-10-21）
+
+### 7.1 接口分页
+
+- `GET /firewall/rules`：新增 `page` / `size` / `exclude_docker`，响应补 `page` / `size` / `docker_filtered`；
+- `GET /firewall/forwards`：新增 `page` / `size`，响应补 `page` / `size`；
+- 口径：`page<1 → 1`，`size==0 → 20`，`size<0 → 不分页`（跨节点聚合用），`size>500 → 500`；
+- Docker 自动规则由后端在分页前剔除（`exclude_docker=true`），否则会占掉页内名额、`total` 失真；
+  分页不写进 `FirewallService.ListRules`，规则体检（`CheckRules`）仍走全量，避免只体检第一页。
+
+### 7.2 前端文件
+
+| 文件 | 职责 |
+|---|---|
+| `hooks/useFirewallRules.ts` | 规则列表：单节点后端分页 / 综合视图并行聚合 + 节点筛选 + 前端分页 / 删除按行节点 |
+| `hooks/firewallRules.ts` | 筛选值类型、查询参数拼装、逐节点拉取、按节点过滤（纯逻辑，无 React 状态） |
+| `hooks/useForwards.ts` | 转发列表：分页口径同上 + 引擎状态 + 按行启停 / 删除 |
+| `views/Firewall/ForwardsColumns.tsx` | 转发列定义（含节点列、启停开关、删除） |
+| `views/Firewall/ForwardsToolbar.tsx` | 转发工具栏（节点筛选 / 刷新 / 新增） |
+
+### 7.3 综合视图约定
+
+- 综合视图下拦截器不改写 URL，聚合与写操作显式使用 `/node/<uuid>/firewall/...`
+  （`api/firewall.ts` 的 `...At` 变体），单节点模式仍走无前缀方法由拦截器补前缀；
+- 表格首列为「节点」标签列，工具栏提供节点筛选（全部节点 / 本机 / 各受管节点）；
+- 删除、启停按行所属节点执行；新增在弹窗内选择目标节点，并按该节点校验写权限（规则）
+  或 socat 可用性（转发）；
+- 规则体检按当前节点筛选值执行，未筛到具体节点时按钮禁用；
+- 顶部防火墙状态卡片与转发引擎提示仅反映本机；
+- 逐节点请求失败降级为空并在页面提示失败节点数，不阻断整体汇总。

@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +48,16 @@ func IssueTicket() (string, int64, error) {
 	opt := currentOptions()
 	if err := preflight(opt); err != nil {
 		return ``, 0, err
+	}
+	// 画面链路：真实握手能通才签发票据，把 fail 的原因（guacd 原文 + 该改哪项配置）
+	// 直接返回给管理页，而不是让用户在新标签页里才看到「连接失败」。
+	// 采集端尚未监听时跳过 —— WS 阶段 ensureVNC 拉起之后才可能验证；
+	// 结论走 10 秒缓存，页面刚自检过时这里不会二次建连。
+	if vncReachable(opt.vncProbeAddr()) {
+		if outcome := probeLink(opt); !outcome.ok {
+			return ``, 0, fmt.Errorf(`画面链路不通（%s → %s）：%s。%s`,
+				opt.GuacdAddr, opt.guacdVNCAddr(), outcome.reason, linkHint(opt))
+		}
 	}
 	buf := make([]byte, ticketBytes)
 	if _, err := rand.Read(buf); err != nil {

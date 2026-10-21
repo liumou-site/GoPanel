@@ -1,32 +1,17 @@
 /**
  * 防火墙规则筛选工具栏
  *
- * 筛选维度：方向 / 动作 / 协议 / 端口 / 来源地址 / 关键字。
+ * 筛选维度：节点（仅综合视图）/ 方向 / 动作 / 协议 / 端口 / 来源地址 / 关键字。
  * 下拉变更即时查询；输入框回车或点搜索图标查询（与「关键字」既有交互一致）。
- * 筛选状态由 RulesTab 持有，本组件只负责展示与回调。
+ * 筛选状态由 useFirewallRules 持有，本组件只负责展示与回调。
  */
-import { Button, Card, Input, Select, Space } from "antd";
+import { Button, Card, Input, Select, Space, Tooltip } from "antd";
 import {
   PlusOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
-
-/** 规则筛选条件（空字符串 = 该维度不过滤） */
-export interface RuleFilterValues {
-  /** 方向 in/out */
-  direction: string;
-  /** 动作 allow/deny/reject */
-  action: string;
-  /** 协议 tcp/udp */
-  protocol: string;
-  /** 端口：单端口 / 列表 / 范围 */
-  port: string;
-  /** 来源地址：IP 或 CIDR 片段 */
-  source: string;
-  /** 关键字：端口 / IP / 表链 / 备注 / 原始文本 */
-  keyword: string;
-}
+import type { RuleFilterValues } from "@/hooks/firewallRules";
 
 const DIRECTION_OPTIONS = [
   { value: "", label: "全部方向" },
@@ -54,7 +39,7 @@ interface RulesToolbarProps {
   onChange: (patch: Partial<RuleFilterValues>, query?: boolean) => void;
   /** 按当前条件重新查询 */
   onQuery: () => void;
-  /** 已过滤掉的 Docker 自动规则条数（>0 时给出提示） */
+  /** 已过滤掉的 Docker 自动规则条数（接口返回，>0 时给出提示） */
   dockerFiltered: number;
   /** 体检面板是否展开 */
   checkOpen: boolean;
@@ -62,8 +47,16 @@ interface RulesToolbarProps {
   onToggleCheck: () => void;
   /** 打开新增规则弹窗 */
   onCreate: () => void;
-  /** 当前防火墙实现是否可管理规则 */
+  /** 当前防火墙实现是否可管理规则（单节点模式下不可管理时禁用写操作） */
   disabled?: boolean;
+  /** 是否综合视图（显示节点筛选项） */
+  isAll?: boolean;
+  /** 可选受管节点（综合视图的筛选数据源） */
+  nodes?: { uuid: string; name: string }[];
+  /** 当前节点筛选值（undefined = 全部节点，'' = 本机） */
+  nodeFilter?: string;
+  /** 节点筛选变更回调 */
+  onNodeFilterChange?: (value?: string) => void;
 }
 
 export default function RulesToolbar({
@@ -75,10 +68,33 @@ export default function RulesToolbar({
   onToggleCheck,
   onCreate,
   disabled,
+  isAll,
+  nodes,
+  nodeFilter,
+  onNodeFilterChange,
 }: RulesToolbarProps) {
+  // 体检针对具体机器：综合视图下未筛到具体节点时无处执行
+  const checkDisabled = disabled || (isAll && nodeFilter === undefined);
+
   return (
     <Card size="small" className="fw-filter-bar">
       <Space wrap>
+        {isAll && (
+          <Select
+            placeholder="全部节点"
+            value={nodeFilter}
+            onChange={onNodeFilterChange}
+            style={{ width: 170 }}
+            allowClear
+            options={[
+              { value: "", label: "本机" },
+              ...(nodes || []).map((node) => ({
+                value: node.uuid,
+                label: node.name,
+              })),
+            ]}
+          />
+        )}
         <Select
           value={value.direction}
           style={{ width: 120 }}
@@ -130,13 +146,21 @@ export default function RulesToolbar({
             已过滤 {dockerFiltered} 条 Docker 自动规则
           </span>
         )}
-        <Button
-          icon={<SafetyCertificateOutlined />}
-          disabled={disabled}
-          onClick={onToggleCheck}
+        <Tooltip
+          title={
+            isAll && nodeFilter === undefined
+              ? "综合视图下请先筛选到具体节点再体检"
+              : undefined
+          }
         >
-          {checkOpen ? "收起体检" : "规则体检"}
-        </Button>
+          <Button
+            icon={<SafetyCertificateOutlined />}
+            disabled={checkDisabled}
+            onClick={onToggleCheck}
+          >
+            {checkOpen ? "收起体检" : "规则体检"}
+          </Button>
+        </Tooltip>
         <Button
           type="primary"
           icon={<PlusOutlined />}

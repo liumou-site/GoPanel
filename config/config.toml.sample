@@ -79,10 +79,16 @@ vnc_addr = "127.0.0.1:5900"   # 采集地址：未监听且 auto_start_vnc 时�
 auto_start_vnc = true     # 面板按需拉起 x11vnc（只监听本机，随机口令，退出时回收）；
                           # Wayland 会话必须设为 false —— 采集端须在会话内运行，面板拉不起来
 guacd_addr = "127.0.0.1:4822" # 远程桌面网关地址
+# guacd 视角的采集地址（留空 = 沿用 vnc_addr）。
+# guacd 跑在 docker「桥接网络」容器里时，容器内的 127.0.0.1 指向容器自身，
+# 必须填容器可达的宿主地址（docker0 网关 172.17.0.1，或 host.docker.internal）。
+# 更省事的做法是让 guacd 共用宿主网络：docker run -d --name guacd --network host guacamole/guacd:1.6.0
+# 填本机非回环地址时，面板拉起的 x11vnc 会自动改为 -listen <该地址>（不会绑 0.0.0.0）
+# vnc_addr_for_guacd = "172.17.0.1:5900"
 # 复用「已在运行」的 VNC 服务时填其口令；自动拉起时留空即每次随机生成
 # vnc_password = ""
-# 等价环境变量：GOPANEL_DESKTOP_ENABLED / _DISPLAY / _VNC_ADDR / _VNC_PASSWORD /
-# _AUTO_START_VNC / _GUACD_ADDR
+# 等价环境变量：GOPANEL_DESKTOP_ENABLED / _DISPLAY / _VNC_ADDR / _VNC_ADDR_FOR_GUACD /
+# _VNC_PASSWORD / _AUTO_START_VNC / _GUACD_ADDR
 
 # ---------- 文件管理边界 ----------
 [filemanager]

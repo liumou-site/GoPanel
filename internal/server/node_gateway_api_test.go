@@ -291,6 +291,22 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	}
 
+	// 清除子节点令牌后：主节点探测回退 offline（边界：清除即断链）。
+	//
+	// 这一步同时让本面板恢复「主节点」身份：本用例把主节点与子节点跑在同一个
+	// 面板实例上（共用一份库），而新规则规定「已被上级纳管的子节点不再接收
+	// 其他节点的加入申请」，不解除接入就无法继续模拟主节点受理新申请。
+	{
+		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodDelete, path: "/api/nodeagent/self"})
+		if code != http.StatusOK {
+			t.Fatalf("清除接入令牌应 200，实际 %d: %s", code, out)
+		}
+		_, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
+		if !strings.Contains(out, `"status":"offline"`) {
+			t.Fatalf("清除令牌后应 offline，实际 %s", out)
+		}
+	}
+
 	// 历史指标接口：采样循环在测试里不会跑，直接造一条样本验证查询链路。
 	//
 	// 刻意用一台「只注册不检查」的节点：另一台的「检查」会触发异步补采，
@@ -336,15 +352,4 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	}
 
-	// 清除子节点令牌后：主节点探测回退 offline（边界：清除即断链）
-	{
-		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodDelete, path: "/api/nodeagent/self"})
-		if code != http.StatusOK {
-			t.Fatalf("清除接入令牌应 200，实际 %d: %s", code, out)
-		}
-		_, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
-		if !strings.Contains(out, `"status":"offline"`) {
-			t.Fatalf("清除令牌后应 offline，实际 %s", out)
-		}
-	}
 }

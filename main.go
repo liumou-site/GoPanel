@@ -38,7 +38,7 @@ import (
 )
 
 // assets SPA 文件系统：go:embed 的管理端产物（frontend.Assets()），
-// 由 internal/app 透传给 internal/server 注册到 NoRoute。
+// 由 internal/app 透传给 internal/server 注册到 NoRoute
 var assets = frontend.Assets()
 
 func main() {

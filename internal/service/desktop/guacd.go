@@ -47,19 +47,43 @@ type guacdSession struct {
 	reader *instructionReader // 指令读取器（跨分块）
 }
 
+// guacdDialParams 拨号与握手的入参（超时单独成字段：链路探测必须比正式连接更急）。
+type guacdDialParams struct {
+	Addr             string
+	DialTimeout      time.Duration
+	HandshakeTimeout time.Duration
+	Info             clientInfo
+	Params           map[string]string
+}
+
 // dialGuacd 连接 guacd 并完成握手，返回可直接泵接的会话。
 // params 为连接参数（VNC 地址 / 口令等，全部由服务端拼装）。
 func dialGuacd(addr string, info clientInfo, params map[string]string) (*guacdSession, error) {
-	conn, err := net.DialTimeout(`tcp`, addr, guacdDialTimeout)
+	return dialGuacdWith(guacdDialParams{
+		Addr:             addr,
+		DialTimeout:      guacdDialTimeout,
+		HandshakeTimeout: guacdHandshakeTimeout,
+		Info:             info,
+		Params:           params,
+	})
+}
+
+// dialGuacdWith 按指定超时建连并握手。
+//
+// 为什么要有超时入参：链路探测跑在 HTTP 请求里（/desktop/status 与签票），
+// 网关接受了 TCP 却不回握手的现场必须尽快有结论 —— 用正式连接的 10 秒
+// 握手预算会让页面转圈十秒，比不给探测更糟。
+func dialGuacdWith(p guacdDialParams) (*guacdSession, error) {
+	conn, err := net.DialTimeout(`tcp`, p.Addr, p.DialTimeout)
 	if err != nil {
-		return nil, fmt.Errorf(`连接远程桌面网关失败（%s）: %w`, addr, err)
+		return nil, fmt.Errorf(`连接远程桌面网关失败（%s）: %w`, p.Addr, err)
 	}
 	session := &guacdSession{conn: conn, reader: newInstructionReader(conn)}
-	if err := conn.SetDeadline(time.Now().Add(guacdHandshakeTimeout)); err != nil {
+	if err := conn.SetDeadline(time.Now().Add(p.HandshakeTimeout)); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
-	if err := session.handshake(info, params); err != nil {
+	if err := session.handshake(p.Info, p.Params); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
@@ -161,11 +185,48 @@ func (s *guacdSession) Read() (*Instruction, error) {
 	return s.reader.Read()
 }
 
+// AwaitFirstFrame 在交互阶段等待第一条「会画东西」的指令，用于链路探测（link.go）。
+//
+// 为什么不能拿「握手成功」当画面可用：guacd 的 ready 在参数校验之前就发了，
+// VNC 连不上 / 口令不对同样能走到这一步 —— 真正的结论要它随后发来的是绘图
+// 指令还是 error。nop 是纯保活，跳过。
+//
+// 只在探测里用：会话用完即 Close，所以这里的读超时不会影响正常泵接。
+func (s *guacdSession) AwaitFirstFrame(timeout time.Duration) error {
+	if err := s.conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		return err
+	}
+	defer func() { _ = s.conn.SetReadDeadline(time.Time{}) }()
+	for {
+		instruction, err := s.reader.Read()
+		if err != nil {
+			var netErr net.Error
+			if errors.As(err, &netErr) && netErr.Timeout() {
+				return fmt.Errorf(`等待首帧超时（%s）：网关未返回任何画面指令`, timeout)
+			}
+			return fmt.Errorf(`读取首帧失败: %w`, err)
+		}
+		switch instruction.Opcode {
+		case `nop`:
+			continue
+		case `error`:
+			return fmt.Errorf(`远程桌面网关返回错误: %s`, instructionErrorText(instruction))
+		default:
+			return nil
+		}
+	}
+}
+
 // Close 关闭底层连接。
 func (s *guacdSession) Close() error { return s.conn.Close() }
 
 // vncParams 拼装 guacd 的 VNC 插件连接参数（键名与 guacd args 一致，
 // 未出现在 args 中的键会被忽略，因此可安全地多传）。
+//
+// ⚠️ addr 必须是 **guacd 视角**可达的地址（Options.guacdVNCAddr()），
+// 不是面板自己探测用的 VNCAddr。guacd 在 docker 容器里时，容器内的
+// 127.0.0.1 指向容器自身 —— 传宿主视角的回环地址必然连不上，而面板侧的
+// 端口探测仍然全绿（这正是「四个指标都绿但画面出不来」的成因）。
 func vncParams(addr, password string) map[string]string {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {

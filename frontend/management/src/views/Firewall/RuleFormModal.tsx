@@ -1,15 +1,26 @@
-/** 防火墙规则新增表单弹窗 */
+/** 防火墙规则新增表单弹窗（综合视图下先在弹窗内选择目标节点） */
 import { useEffect, useState } from "react";
-import { Form, Input, Modal, Select, Switch, message } from "antd";
-import { addFirewallRule } from "@/api/firewall";
+import { Alert, Form, Input, Modal, Select, Switch, message } from "antd";
+import {
+  addFirewallRule,
+  addFirewallRuleAt,
+  getFirewallStatusAt,
+} from "@/api/firewall";
 import type { FirewallRuleForm } from "@/types/firewall/request";
+import type { FirewallPermission } from "@/types/firewall/response";
 import { reportError } from "@/utils/error";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
-  backend: string; /** 防火墙后端实现标识（必填） */
+  backend: string; /** 防火墙后端实现标识（单节点模式下的当前实现，必填） */
   onCancel: () => void; /** 取消回调（必填） */
   onSuccess: () => void; /** 规则添加成功回调（必填） */
+  /** 是否综合视图（显示目标节点选择） */
+  isAll?: boolean;
+  /** 可选受管节点（综合视图目标节点数据源） */
+  nodes?: { uuid: string; name: string }[];
+  /** 综合视图默认目标节点（当前节点筛选值；undefined → 本机） */
+  defaultNode?: string;
 }
 
 const actionOptions = [
@@ -30,9 +41,17 @@ export default function RuleFormModal({
   backend,
   onCancel,
   onSuccess,
+  isAll,
+  nodes,
+  defaultNode,
 }: Props) {
   const [form] = Form.useForm<FirewallRuleForm>();
   const [submitting, setSubmitting] = useState(false);
+  /** 综合视图的目标节点（'' = 本机） */
+  const [target, setTarget] = useState("");
+  /** 目标节点的写入权限（综合视图下按节点校验，避免对着只读节点白提交） */
+  const [permission, setPermission] = useState<FirewallPermission | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -41,8 +60,24 @@ export default function RuleFormModal({
         direction: "in",
         protocol: "tcp",
       });
+      setTarget(defaultNode ?? "");
+      setPermission(null);
     }
-  }, [open, form]);
+  }, [open, form, defaultNode]);
+
+  // 综合视图：按所选节点拉取权限（各节点身份可能不同）
+  useEffect(() => {
+    if (!open || !isAll) return;
+    let alive = true;
+    setChecking(true);
+    getFirewallStatusAt(target)
+      .then((res) => alive && setPermission(res.permission))
+      .catch(() => alive && setPermission(null))
+      .finally(() => alive && setChecking(false));
+    return () => {
+      alive = false;
+    };
+  }, [open, isAll, target]);
 
   const handleOk = async () => {
     let values: FirewallRuleForm;
@@ -55,9 +90,20 @@ export default function RuleFormModal({
       message.warning("端口、来源地址与目标地址至少填写一项");
       return;
     }
+    if (isAll && permission && !permission.can_write) {
+      message.error("目标节点权限不足，无法新增规则");
+      return;
+    }
     setSubmitting(true);
     try {
-      await addFirewallRule({ ...values, backend });
+      if (isAll) {
+        await addFirewallRuleAt(target, {
+          ...values,
+          backend: target ? undefined : backend || undefined,
+        });
+      } else {
+        await addFirewallRule({ ...values, backend });
+      }
       message.success("规则已添加");
       form.resetFields();
       onSuccess();
@@ -68,6 +114,8 @@ export default function RuleFormModal({
     }
   };
 
+  const blocked = Boolean(isAll && permission && !permission.can_write);
+
   return (
     <Modal
       title="新增防火墙规则"
@@ -75,9 +123,43 @@ export default function RuleFormModal({
       onCancel={onCancel}
       onOk={handleOk}
       confirmLoading={submitting}
+      okButtonProps={{ disabled: blocked || (isAll && checking) }}
       destroyOnHidden
       width={560}
     >
+      {isAll && (
+        <>
+          <Alert
+            type="info"
+            showIcon
+            className="fw-check-alert"
+            message="综合视图：规则将下发到下面选中的节点"
+          />
+          <div style={{ marginBottom: 16 }}>
+            <Select
+              value={target}
+              onChange={setTarget}
+              style={{ width: "100%" }}
+              options={[
+                { value: "", label: "本机" },
+                ...(nodes || []).map((node) => ({
+                  value: node.uuid,
+                  label: node.name,
+                })),
+              ]}
+            />
+          </div>
+          {permission && !permission.can_write && (
+            <Alert
+              type="warning"
+              showIcon
+              className="fw-check-alert"
+              message="目标节点权限不足，无法新增规则"
+              description={permission.reason}
+            />
+          )}
+        </>
+      )}
       <Form form={form} layout="vertical">
         <Form.Item
           name="action"

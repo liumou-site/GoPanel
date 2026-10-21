@@ -99,6 +99,16 @@ func (s *Service) Self() (*nodeagentdata.SelfView, error) {
 	}, nil
 }
 
+// Joined 本机是否已被上级面板纳管（已领到与节点 UUID 绑定的专属 API Key）。
+//
+// 供「最多两级节点」约束使用：已成为子节点的面板不再受理其他节点的加入申请。
+// 只填了主节点地址（申请中）不算——此刻还没被任何人纳管，仍可能作为主节点使用。
+// 读库失败按「未接入」处理：判定失败不应把主节点功能一起锁死。
+func (s *Service) Joined() bool {
+	apiKey, _, err := s.currentAPIKey()
+	return err == nil && apiKey != ``
+}
+
 // kvString 读取 KV 明文值；读不到或出错时返回空串（状态展示用途）。
 func (s *Service) kvString(key string) string {
 	value, ok, err := s.kv.GetValue(nodeagentdata.KVType, key)

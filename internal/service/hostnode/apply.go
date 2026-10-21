@@ -41,6 +41,11 @@ func (s *Service) Apply(in *hostnodedata.ApplyInput) (*hostnodedata.ApplyResult,
 	if in == nil {
 		return nil, berrors.ErrInvalidInput
 	}
+	// 两级上限：本机已是别人的子节点时不再受理新的加入申请
+	if err := checkChildNode(); err != nil {
+		logger.Warn(`拒绝接入申请：本机已作为子节点接入上级面板`)
+		return nil, err
+	}
 	requestId := strings.TrimSpace(in.RequestId)
 	applySecret := strings.TrimSpace(in.Secret)
 	if requestId == `` || len(applySecret) < applySecretMinLen {
@@ -175,6 +180,11 @@ func (s *Service) PendingApplyCount() int64 {
 //
 // 响应里不含凭据明文——Key 只回传给发起申请的那台机器（凭 secret 领取）。
 func (s *Service) Approve(applyUuid string) (*hostnodedata.ApproveResult, error) {
+	// 两级上限：本机已是别人的子节点时，既不能收新申请，也不能把存量申请批成三级链
+	if err := checkChildNode(); err != nil {
+		logger.Warn(`拒绝审批接入申请：本机已作为子节点接入上级面板`)
+		return nil, err
+	}
 	m, err := s.repo.GetApplyByUuid(strings.TrimSpace(applyUuid))
 	if err != nil {
 		return nil, err

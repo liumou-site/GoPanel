@@ -1,0 +1,188 @@
+// link.go 画面链路探测：回答「画面到底能不能出来」，而不是「端口在不在」。
+//
+// 为什么需要单独一项（这条是踩出来的）：guacd 常以 docker 容器的形式部署，
+// 与面板不在同一个 netns。面板侧的端口探测（vncReachable / guacdReachable）
+// 与「桌面会话存在」全都从宿主视角看，四项全绿；而 guacd 拿到的
+// hostname=127.0.0.1 在容器里指向容器自身，连不上采集端，于是握手成功、
+// 画面永远出不来（会话 0s 结束）。判据缺口不是「少了一项检查」，
+// 而是「已有的检查问的不是同一个 netns 里的事实」。
+//
+// 所以这里做一次**真实链路**：用与正式连接完全相同的参数走一遍
+// select → args → connect → ready，再读到第一条会画东西的指令才算通过。
+// 认证失败、地址不通、分辨率协商被拒都会以 guacd 原文直接冒出来。
+//
+// 三条纪律：
+//   - 只探测、不拉起：采集端没在监听时不代替 ensureVNC 启动它（那有副作用）；
+//   - 结果分三态：warn 只用于「未验证」，绝不拿来掩盖失败；
+//   - 短连接：3 秒预算、结束即 Close；结果缓存 10 秒，避免页面轮询把 guacd
+//     打成短连接风暴（Configure 时失效）。
+package desktop
+
+import (
+	"fmt"
+	"net"
+	"strings"
+	"sync"
+	"time"
+
+	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
+)
+
+const (
+	// linkProbeTimeout 单次链路探测的读预算（本机握手通常数十毫秒）
+	linkProbeTimeout = 3 * time.Second
+	// linkProbeTTL 探测结果缓存时长
+	linkProbeTTL = 10 * time.Second
+
+	// linkCheckKey 检查项标识（前端按 key 渲染卡片）
+	linkCheckKey = `link`
+	// linkCheckLabel 检查项名称
+	linkCheckLabel = `画面链路`
+)
+
+// linkOutcome 一次链路探测的结论。
+type linkOutcome struct {
+	ok     bool   // 是否读到首帧
+	reason string // 未通过时的原始原因（guacd 原文 / 超时 / 建连失败）
+}
+
+// linkCache 探测结果缓存（进程内，单飞：同一时刻只允许一个探测在跑）。
+type linkCacheState struct {
+	mu      sync.Mutex
+	valid   bool
+	at      time.Time
+	outcome linkOutcome
+}
+
+var linkCache linkCacheState
+
+// invalidateLinkProbe 作废缓存（Configure 变更地址 / 口令时调用）。
+func invalidateLinkProbe() {
+	linkCache.mu.Lock()
+	linkCache.valid = false
+	linkCache.at = time.Time{}
+	linkCache.outcome = linkOutcome{}
+	linkCache.mu.Unlock()
+}
+
+// checkLink 生成「画面链路」卡片。
+//
+// prior 是前四项的结果：网关/采集端本身不可用时不做真实握手，判 warn 并
+// 说明「未验证」—— 那是「还没到能验证的时候」，不是「验证失败」。
+func checkLink(opt Options, prior []desktopdata.Check) desktopdata.Check {
+	check := desktopdata.Check{Key: linkCheckKey, Label: linkCheckLabel, Status: checkStatusWarn}
+	if message, unverified := linkUnverified(prior); unverified {
+		// 未验证不给「修复提示」：此刻没有失败可修，给一条命令只会让人去改
+		// 一项本来就会自动补齐的配置。
+		check.Message = message
+		return check
+	}
+	outcome := probeLink(opt)
+	if outcome.ok {
+		check.Status = checkStatusOK
+		check.Message = fmt.Sprintf(`已完成真实握手并收到画面指令（%s → %s）`,
+			opt.GuacdAddr, opt.guacdVNCAddr())
+		return check
+	}
+	check.Status = checkStatusFail
+	check.Message = `画面链路不通：` + outcome.reason
+	check.Hint = linkHint(opt)
+	return check
+}
+
+// linkUnverified 判断前四项里是否已有一项让「真实握手」失去意义。
+func linkUnverified(prior []desktopdata.Check) (string, bool) {
+	if check := checkOf(prior, `guacd`); check == nil || check.Status != checkStatusOK {
+		return `远程桌面网关不可用，画面链路未验证`, true
+	}
+	if check := checkOf(prior, `vnc`); check == nil || check.Status == checkStatusFail {
+		return `采集端不可用，画面链路未验证`, true
+	}
+	if check := checkOf(prior, `vnc`); check != nil && check.Status == checkStatusWarn {
+		return `采集端尚未监听（连接时由面板拉起），画面链路未验证`, true
+	}
+	return ``, false
+}
+
+// checkOf 按 key 取前四项里的一项（取不到返回 nil）。
+func checkOf(checks []desktopdata.Check, key string) *desktopdata.Check {
+	for i := range checks {
+		if checks[i].Key == key {
+			return &checks[i]
+		}
+	}
+	return nil
+}
+
+// probeLink 带缓存地执行一次链路探测。
+func probeLink(opt Options) linkOutcome {
+	linkCache.mu.Lock()
+	if linkCache.valid && time.Since(linkCache.at) < linkProbeTTL {
+		outcome := linkCache.outcome
+		linkCache.mu.Unlock()
+		return outcome
+	}
+	linkCache.mu.Unlock()
+
+	outcome := runLinkProbe(opt)
+
+	linkCache.mu.Lock()
+	linkCache.outcome = outcome
+	linkCache.at = time.Now()
+	linkCache.valid = true
+	linkCache.mu.Unlock()
+	return outcome
+}
+
+// runLinkProbe 用正式连接的同一套参数做一次握手 + 首帧。
+func runLinkProbe(opt Options) linkOutcome {
+	info := clientInfo{
+		Width:  desktopDefaultWidth,
+		Height: desktopDefaultHeight,
+		DPI:    desktopDefaultDPI,
+	}
+	session, err := dialGuacdWith(guacdDialParams{
+		Addr:             opt.GuacdAddr,
+		DialTimeout:      linkProbeTimeout,
+		HandshakeTimeout: linkProbeTimeout,
+		Info:             info,
+		Params:           vncParams(opt.guacdVNCAddr(), vncCredential(opt)),
+	})
+	if err != nil {
+		return linkOutcome{reason: err.Error()}
+	}
+	defer func() { _ = session.Close() }()
+	if err := session.AwaitFirstFrame(linkProbeTimeout); err != nil {
+		return linkOutcome{reason: err.Error()}
+	}
+	return linkOutcome{ok: true}
+}
+
+// linkHint 失败时的可执行提示。
+//
+// 回环地址这条是本次问题的现场：使用者按文档用 `-p 127.0.0.1:4822:4822`
+// 起了桥接网络的 guacd，一切都"正常"，只有画面出不来。
+func linkHint(opt Options) string {
+	target := opt.guacdVNCAddr()
+	if hostIsLoopback(target) && opt.vncBindHost() == `` {
+		return `guacd 若跑在 docker 容器里，容器内的 127.0.0.1 指向容器自身：` +
+			`用 --network host 重跑 guacd，或把 [desktop] vnc_addr_for_guacd 设为容器可达的宿主地址` +
+			`（如 172.17.0.1:5900，面板会自动让 x11vnc 监听该网卡）`
+	}
+	return `确认采集端 ` + target + ` 可连、[desktop] vnc_password 与该实例一致；` +
+		`容器化 guacd 必须能路由到该地址（桥接网络下回环地址不可用）`
+}
+
+// hostIsLoopback 判断 host:port 的 host 是否回环（用于识别 netns 陷阱）。
+func hostIsLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	host = strings.Trim(host, `[]`)
+	if strings.EqualFold(host, `localhost`) {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}

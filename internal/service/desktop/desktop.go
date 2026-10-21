@@ -23,6 +23,7 @@ package desktop
 
 import (
 	"errors"
+	"net"
 	"strings"
 	"sync"
 
@@ -40,10 +41,18 @@ const (
 type Options struct {
 	Enabled      bool   // 是否启用远程桌面入口
 	Display      string // 目标 X11 显示（如 :0）
-	VNCAddr      string // 屏幕采集地址（本机 x11vnc 监听地址）
+	VNCAddr      string // 屏幕采集地址（本机 x11vnc 监听地址，面板视角）
 	VNCPassword  string // VNC 口令（复用外部 VNC 服务时必填；自动拉起时留空则随机生成）
 	AutoStartVNC bool   // 本机 VNC 未监听时是否由面板拉起 x11vnc
 	GuacdAddr    string // 远程桌面网关（guacd）地址
+	// VNCAddrForGuacd guacd 视角的采集地址（留空 = 取 VNCAddr）。
+	//
+	// 为什么需要两个地址：guacd 常以 docker 容器的形式部署，与面板不在同一个
+	// netns。面板能连通的 127.0.0.1:5900 在容器里指向容器自身，guacd 因此
+	// 一定连不上采集端 —— 而自检与面板侧的端口探测都只从宿主视角看，
+	// 现象就是「所有指标全绿，画面永远出不来」。跨 netns 时由使用者显式填写
+	// 容器可达的宿主地址（如 172.17.0.1:5900）。
+	VNCAddrForGuacd string
 }
 
 // 环境 / 依赖类错误哨兵（handler 据此返回可读提示）。
@@ -89,9 +98,14 @@ func Configure(opt Options) {
 	opt.VNCAddr = normalize(opt.VNCAddr, defaultVNCAddr)
 	opt.GuacdAddr = normalize(opt.GuacdAddr, defaultGuacdAddr)
 	opt.VNCPassword = strings.TrimSpace(opt.VNCPassword)
+	// 留空表示沿用 VNCAddr：不在这里写死默认地址，否则「配了不生效」
+	// 会有第二个事实来源（见 config.validateDesktop 的同一条理由）。
+	opt.VNCAddrForGuacd = strings.TrimSpace(opt.VNCAddrForGuacd)
 	optionsMu.Lock()
 	options = opt
 	optionsMu.Unlock()
+	// 配置变了，之前的链路探测结论不再成立（换地址 / 换口令都会改结果）
+	invalidateLinkProbe()
 }
 
 // currentOptions 读取当前配置快照。
@@ -99,6 +113,69 @@ func currentOptions() Options {
 	optionsMu.RLock()
 	defer optionsMu.RUnlock()
 	return options
+}
+
+// guacdVNCAddr 返回 guacd 视角的采集地址（未显式配置时沿用面板视角地址）。
+//
+// 只有拼装 guacd 的 connect 参数用它；端口探测、x11vnc 拉起仍用 VNCAddr ——
+// 两者混用会让「面板能看到」被误当成「guacd 能看到」。
+func (o Options) guacdVNCAddr() string {
+	if v := strings.TrimSpace(o.VNCAddrForGuacd); v != `` {
+		return v
+	}
+	return o.VNCAddr
+}
+
+// vncBindHost 返回采集端（面板拉起时）需要绑定的本机网卡地址；空串表示只监听回环。
+//
+// 判据收得很紧，只认「显式配置 + 该地址确实是本机网卡 + 非回环非 0.0.0.0」：
+//   - 未配置 vnc_addr_for_guacd → 沿用 -localhost（默认安全口径不变）；
+//   - host.docker.internal 这类主机名解析不出本机网卡 → 交回使用者自行起采集端；
+//   - 0.0.0.0 / :: 明确拒绝：那等于把 RFB 端口暴露到所有网卡。
+func (o Options) vncBindHost() string {
+	host, _, err := net.SplitHostPort(o.guacdVNCAddr())
+	if err != nil {
+		return ``
+	}
+	ip := net.ParseIP(strings.Trim(host, `[]`))
+	if ip == nil || ip.IsLoopback() || ip.IsUnspecified() {
+		return ``
+	}
+	if !isHostAddress(ip) {
+		return ``
+	}
+	return ip.String()
+}
+
+// vncProbeAddr 面板侧探测 / 等待采集端时使用的地址。
+//
+// 绑定了额外网卡时，采集端不再监听 127.0.0.1 —— 若仍拿 VNCAddr 探测，
+// 「自己刚拉起的实例」会被判成没起来（waitVNCListening 超时），
+// 于是每次连接都杀掉重建一遍。探测地址必须跟着绑定地址走。
+func (o Options) vncProbeAddr() string {
+	host := o.vncBindHost()
+	if host == `` {
+		return o.VNCAddr
+	}
+	_, port, err := net.SplitHostPort(o.VNCAddr)
+	if err != nil {
+		return o.VNCAddr
+	}
+	return net.JoinHostPort(host, port)
+}
+
+// isHostAddress 判断 IP 是否属于本机网卡（用于决定采集端能否绑定它）。
+func isHostAddress(ip net.IP) bool {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, addr := range addrs {
+		if netIP, ok := addr.(*net.IPNet); ok && netIP.IP.Equal(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // normalize 空值回落默认值并去空白。
@@ -113,11 +190,12 @@ func normalize(value, fallback string) string {
 func Status() desktopdata.StatusResult {
 	opt := currentOptions()
 	result := desktopdata.StatusResult{
-		Enabled:   opt.Enabled,
-		Display:   opt.Display,
-		VNCAddr:   opt.VNCAddr,
-		GuacdAddr: opt.GuacdAddr,
-		Checks:    make([]desktopdata.Check, 0, 4),
+		Enabled:         opt.Enabled,
+		Display:         opt.Display,
+		VNCAddr:         opt.VNCAddr,
+		VNCAddrForGuacd: opt.guacdVNCAddr(),
+		GuacdAddr:       opt.GuacdAddr,
+		Checks:          make([]desktopdata.Check, 0, 5),
 	}
 	system := checkSystem(opt)
 	display, session := checkDisplay(opt)
@@ -125,6 +203,9 @@ func Status() desktopdata.StatusResult {
 	vnc := checkVNC(opt, session)
 	guacd := checkGuacd(opt)
 	result.Checks = append(result.Checks, system, display, vnc, guacd)
+	// 第五项：真实链路（前四项只从宿主视角看，见 link.go 文件头）。
+	// 放在最后，因为它的判据要参考前四项的结果。
+	result.Checks = append(result.Checks, checkLink(opt, result.Checks))
 
 	result.Available = true
 	for _, check := range result.Checks {

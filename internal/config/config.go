@@ -127,6 +127,12 @@ type Desktop struct {
 	// VNCAddr 屏幕采集地址（默认 127.0.0.1:5900）：
 	// 本机地址且未监听时由面板按需拉起 x11vnc；已监听则直接复用
 	VNCAddr string `mapstructure:"vnc_addr"`
+	// VNCAddrForGuacd guacd 视角的采集地址（默认留空 = 沿用 vnc_addr）。
+	// guacd 跑在 docker 桥接网络的容器里时与面板不在同一个 netns，
+	// 容器内的 127.0.0.1 指向容器自身，必须填容器能到达的宿主地址
+	// （如 docker0 网关 172.17.0.1:5900，或 host.docker.internal:5900）。
+	// 只有拼装 guacd 的 connect 参数用它；探测与拉起 x11vnc 仍用 VNCAddr。
+	VNCAddrForGuacd string `mapstructure:"vnc_addr_for_guacd"`
 	// VNCPassword 复用已运行的 VNC 服务时的连接口令（自动拉起时留空即随机生成）
 	VNCPassword string `mapstructure:"vnc_password"`
 	// AutoStartVNC 本机 VNC 未监听时是否由面板拉起 x11vnc（默认 true）

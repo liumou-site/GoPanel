@@ -58,6 +58,14 @@ func validateDesktop(d *Desktop) error {
 	if d.GuacdAddr, err = normalizeDesktopAddr(d.GuacdAddr, `127.0.0.1:4822`, `desktop.guacd_addr`); err != nil {
 		return err
 	}
+	// guacd 视角地址留空表示沿用 vnc_addr（老配置行为不变），因此只对
+	// 「显式填了值」的情形做格式校验；空值不能走 normalizeDesktopAddr，
+	// 那会把 fallback 写进配置，凭空多出第二份事实来源。
+	if d.VNCAddrForGuacd = strings.TrimSpace(d.VNCAddrForGuacd); d.VNCAddrForGuacd != `` {
+		if d.VNCAddrForGuacd, err = normalizeDesktopAddr(d.VNCAddrForGuacd, d.VNCAddr, `desktop.vnc_addr_for_guacd`); err != nil {
+			return err
+		}
+	}
 	d.VNCPassword = strings.TrimSpace(d.VNCPassword)
 	return nil
 }

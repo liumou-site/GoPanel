@@ -15,6 +15,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	"cnb.cool/liumou178/GoPanel/internal/response"
+	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 )
 
 // Applies 接入申请列表（可按状态筛选）。
@@ -61,6 +62,8 @@ func (h *Handler) Approve(c *gin.Context) {
 	result, err := h.svc.Approve(uuid)
 	if err != nil {
 		switch {
+		case errors.Is(err, hostnodesvc.ErrChildNode):
+			response.Error(c, 403, err.Error())
 		case errors.Is(err, berrors.ErrNotFound):
 			response.NotFound(c, "接入申请不存在")
 		case errors.Is(err, berrors.ErrInvalidInput):

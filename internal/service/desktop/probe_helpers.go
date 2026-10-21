@@ -42,8 +42,9 @@ func preflight(opt Options) error {
 	if session == sessionNone {
 		return ErrDisplayUnavailable
 	}
+	probeAddr := opt.vncProbeAddr()
 	if isLocalAddr(opt.VNCAddr) {
-		if !vncReachable(opt.VNCAddr) {
+		if !vncReachable(probeAddr) {
 			// Wayland 的采集端必须跑在图形会话内，面板无法代替拉起
 			if session == sessionWayland {
 				return ErrWaylandCaptureMissing
@@ -55,7 +56,7 @@ func preflight(opt Options) error {
 				return ErrVNCMissing
 			}
 		}
-	} else if !vncReachable(opt.VNCAddr) {
+	} else if !vncReachable(probeAddr) {
 		return ErrVNCUnavailable
 	}
 	if !guacdReachable(opt.GuacdAddr) {

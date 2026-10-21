@@ -56,19 +56,31 @@ func (s *ForwardService) Status() (*firewalldata.ForwardStatus, error) {
 	return st, nil
 }
 
-// List 查询转发规则列表（DB 记录 + 轻量运行态探测合成）。
-func (s *ForwardService) List() ([]*firewalldata.PortForward, error) {
+// List 分页查询转发规则列表（DB 记录 + 轻量运行态探测合成）。
+//
+// 先全量合成再切片：toView 会逐条探测 systemd unit / socat 进程的运行态，
+// 「异常规则告警」依赖完整结果；规则数量级为几十条，全量探测开销可接受。
+// page.Size < 0 表示不分页（跨节点综合视图聚合用）。
+func (s *ForwardService) List(page *firewalldata.ForwardPageQuery) ([]*firewalldata.PortForward, int, error) {
+	query := &firewalldata.ForwardPageQuery{}
+	if page != nil {
+		*query = *page
+	}
+	query.Normalize()
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rows, err := s.repoLocked().List()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	list := make([]*firewalldata.PortForward, 0, len(rows))
 	for _, m := range rows {
 		list = append(list, s.toView(m))
 	}
-	return list, nil
+	total := len(list)
+	start, end := pageBounds(query.Page, query.Size, total)
+	return list[start:end], total, nil
 }
 
 // toView 把 DB 记录合成为响应视图（status 由运行态探测实时得出）。

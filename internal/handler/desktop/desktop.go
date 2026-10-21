@@ -43,7 +43,7 @@ func desktopGuard(c *gin.Context) bool {
 // Status 远程桌面环境自检。
 //
 // @Summary 远程桌面环境自检
-// @Description 返回运行环境 / X11 桌面 / x11vnc / guacd 四项检查结果（依赖缺失时给出安装提示）
+// @Description 返回运行环境 / X11 桌面 / x11vnc / guacd / 画面链路五项检查结果（依赖缺失时给出安装提示；画面链路用真实握手判断，容器化的 guacd 连不到采集端时在这一项报出原文）
 // @Tags desktop
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -80,7 +80,7 @@ func (h *Handler) Access(c *gin.Context) {
 // Ticket 签发远程桌面一次性票据。
 //
 // @Summary 签发远程桌面票据
-// @Description 签发一次性 WebSocket 票据（60 秒有效；需 Linux root 宿主机、X11 桌面、x11vnc 与 guacd ≥ 1.5.0；来源 IP 须在 [terminal] allow_ips 白名单内）
+// @Description 签发一次性 WebSocket 票据（60 秒有效；需 Linux root 宿主机、X11 桌面、x11vnc 与 guacd ≥ 1.5.0，且画面链路真实握手通过；来源 IP 须在 [terminal] allow_ips 白名单内）
 // @Tags desktop
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
