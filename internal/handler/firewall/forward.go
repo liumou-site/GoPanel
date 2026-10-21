@@ -37,7 +37,7 @@ func (h *Handler) ForwardStatus(c *gin.Context) {
 // ForwardList 转发规则列表（分页）。
 //
 // @Summary 端口转发列表
-// @Description 分页返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）
+// @Description 分页返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）；port_status 为源端口监听状态（后台每 30 秒检测：listening/idle/conflict/unbound），port_occupant 为占用者描述
 // @Tags firewall
 // @Produce json
 // @Param page query int false "页码（默认 1）"

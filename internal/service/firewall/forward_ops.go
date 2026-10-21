@@ -74,6 +74,8 @@ func (s *ForwardService) List(page *firewalldata.ForwardPageQuery) ([]*firewalld
 	if err != nil {
 		return nil, 0, err
 	}
+	// 源端口状态由后台循环维护；首次请求（或新加规则）时这里补测一次
+	s.ensurePortStatesLocked(rows)
 	list := make([]*firewalldata.PortForward, 0, len(rows))
 	for _, m := range rows {
 		list = append(list, s.toView(m))
@@ -113,6 +115,12 @@ func (s *ForwardService) toView(m *firewalldata.PortForwardRecord) *firewalldata
 		view.Status = firewalldata.ForwardError
 	default:
 		view.Status = firewalldata.ForwardStopped
+	}
+	// 源端口状态取后台定时检测的缓存（尚未测过则留空，前端显示「检测中」）
+	if state, ok := s.portStates.get(m.Uuid); ok {
+		view.PortStatus = state.Status
+		view.PortOccupant = state.Occupant
+		view.PortCheckedAt = state.CheckedAt
 	}
 	return view
 }
@@ -158,7 +166,13 @@ func (s *ForwardService) Add(opt *firewalldata.PortForwardOption) error {
 			return err
 		}
 	}
-	return s.startRule(record)
+	if err := s.startRule(record); err != nil {
+		// 启动失败也要测一次：端口可能正被其他进程占着，列表要能看出原因
+		s.probePortStatesLocked([]*firewalldata.PortForwardRecord{record}, true)
+		return err
+	}
+	s.probePortStatesLocked([]*firewalldata.PortForwardRecord{record}, true)
+	return nil
 }
 
 // ensureSocatReady socat 是否可用（新增的前置门槛）。
@@ -183,7 +197,12 @@ func (s *ForwardService) Remove(uuid string) error {
 		logger.Warn(`停止转发规则失败，仍继续删除存档`,
 			zap.String(`uuid`, m.Uuid), zap.Error(err))
 	}
-	return s.repoLocked().Delete(uuid)
+	if err := s.repoLocked().Delete(uuid); err != nil {
+		return err
+	}
+	// 源端口检测缓存同步清理，避免已删规则的状态一直留在内存里
+	s.portStates.drop(uuid)
+	return nil
 }
 
 // Operate 启停一条端口转发规则。
@@ -200,18 +219,25 @@ func (s *ForwardService) Operate(uuid, action string) error {
 	switch strings.ToLower(strings.TrimSpace(action)) {
 	case ForwardActionStart:
 		// startRule 内部已回写运行态（成功清错误 / 失败留原因）
-		return s.startRule(m)
+		if err := s.startRule(m); err != nil {
+			return err
+		}
 	case ForwardActionStop:
 		if err := s.stopRule(m); err != nil {
 			return err
 		}
-		return s.repoLocked().UpdateRuntime(&firewalldata.RuntimeUpdate{
+		if err := s.repoLocked().UpdateRuntime(&firewalldata.RuntimeUpdate{
 			Uuid: m.Uuid, Enabled: false, PID: 0, LastError: ``,
 			UnitName: m.UnitName, PersistMode: m.PersistMode,
-		})
+		}); err != nil {
+			return err
+		}
 	default:
 		return ErrInvalidAction
 	}
+	// 启停后立即重测这条规则的源端口状态：列表马上就刷新，不必等后台周期
+	s.probePortStatesLocked([]*firewalldata.PortForwardRecord{m}, true)
+	return nil
 }
 
 // trimForwardOption 去除入参各字段首尾空白。

@@ -115,15 +115,18 @@ func srcPortOccupant(protocol, port string) string {
 	return ``
 }
 
+// unknownSocketOwner 反查不到占用进程时的描述（非 root 读不到他人 fd 也会落到这里）。
+const unknownSocketOwner = `未知进程`
+
 // describeSocketOwner 由 socket inode 反查占用进程。
 func describeSocketOwner(inode string) string {
 	if strings.TrimSpace(inode) == `` || inode == `0` {
-		return `未知进程`
+		return unknownSocketOwner
 	}
 	target := `socket:[` + inode + `]`
 	procs, err := filepath.Glob(`/proc/[0-9]*`)
 	if err != nil {
-		return `未知进程`
+		return unknownSocketOwner
 	}
 	for _, proc := range procs {
 		fds, err := filepath.Glob(filepath.Join(proc, `fd`, `*`))
@@ -139,7 +142,7 @@ func describeSocketOwner(inode string) string {
 			return fmt.Sprintf(`%s(pid %s)`, procName(proc), pid)
 		}
 	}
-	return `未知进程`
+	return unknownSocketOwner
 }
 
 // procName 读进程名（/proc/<pid>/comm），读不到回退空串。

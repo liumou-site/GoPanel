@@ -106,7 +106,7 @@ export default function ForwardsTab({ isAll, nodes }: Props) {
           showTotal: (t) => `共 ${t} 条`,
           onChange: fwd.changePage,
         }}
-        scroll={{ x: isAll ? 1210 : 1080 }}
+        scroll={{ x: isAll ? 1340 : 1210 }}
         locale={{
           emptyText: "暂无转发规则，点击「新增转发」添加",
         }}

@@ -172,6 +172,12 @@ export interface PortForward {
   raw: string;
   /** 下行数据：兜底模式运行中的 pid（0 表示未运行） */
   pid: number;
+  /** 下行数据：源端口状态 listening/idle/conflict/unbound（空=尚未完成检测） */
+  port_status?: string;
+  /** 下行数据：源端口占用者描述（conflict 时给出） */
+  port_occupant?: string;
+  /** 下行数据：最近一次源端口检测时间（Unix 秒，0=未检测） */
+  port_checked_at?: number;
   /** 下行数据：所属节点 UUID（综合视图聚合时前端回填，空表示本机） */
   node_uuid?: string;
   /** 下行数据：所属节点名称（综合视图聚合时前端回填，空表示本机） */

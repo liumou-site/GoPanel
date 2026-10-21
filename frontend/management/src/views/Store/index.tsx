@@ -7,6 +7,7 @@
  *  - 已安装：查看、卸载与清理已安装应用
  */
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Tabs } from "antd";
 import PageTitle from "@/components/PageTitle";
 import type { StoreAppItem } from "@/types/store/response";
@@ -18,15 +19,35 @@ import StoreMarket from "./StoreMarket";
 import StoreOverviewStats from "./StoreOverview";
 import "./store.css";
 
+/** 标签页键（用于校验 URL 的 tab 参数，非法值回退应用市场） */
+const STORE_TAB_KEYS = ["market", "repos", "installed"];
+
 export default function ManagerStore() {
   const store = useStore();
   const [drawerApp, setDrawerApp] = useState<StoreAppItem | null>(null);
+  // 首页「已安装应用」卡片用 ?tab=installed 直达已安装列表
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get("tab") || "market";
+  const activeTab = STORE_TAB_KEYS.includes(rawTab) ? rawTab : "market";
+
+  /** 切换标签页并同步到 URL（应用市场为默认值，不写参数） */
+  const changeTab = (key: string) => {
+    const next = new URLSearchParams(params);
+    if (key === "market") {
+      next.delete("tab");
+    } else {
+      next.set("tab", key);
+    }
+    setParams(next, { replace: true });
+  };
 
   return (
     <div>
       <PageTitle title="应用商店" />
       <StoreOverviewStats overview={store.overview} />
       <Tabs
+        activeKey={activeTab}
+        onChange={changeTab}
         items={[
           {
             key: "market",

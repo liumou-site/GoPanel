@@ -22,6 +22,9 @@ type ForwardService struct {
 	mu     sync.Mutex    // 保护写操作串行与后端探测
 	runner *Runner       // 命令执行器（惰性创建）
 	repo   *fwdrepo.Repo // 规则仓储（惰性创建）
+
+	// portStates 源端口状态检测缓存（后台循环写、列表读，见 forward_monitor.go）
+	portStates portProbeCache
 }
 
 // ForwardSvc 端口转发服务单例

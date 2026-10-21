@@ -1,7 +1,8 @@
 /** 端口转发表列定义（与 ForwardsTab 分离，便于控制单文件行数） */
-import { Button, Popconfirm, Switch, Tag } from "antd";
+import { Button, Popconfirm, Switch, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { DeleteOutlined } from "@ant-design/icons";
+import dayjs from "dayjs";
 import type { PortForward } from "@/types/firewall/response";
 
 /** 运行状态 → 标签色与文案 */
@@ -14,6 +15,36 @@ function statusTag(status: string) {
     default:
       return <Tag>已停止</Tag>;
   }
+}
+
+/** 源端口状态 → 文案与颜色（与后端 port_status 取值一一对应） */
+const portStateMap: Record<string, { text: string; color: string }> = {
+  listening: { text: "监听中", color: "green" },
+  idle: { text: "未监听", color: "default" },
+  conflict: { text: "被占用", color: "orange" },
+  unbound: { text: "未监听（异常）", color: "red" },
+};
+
+/**
+ * 源端口状态标签：悬停给出占用者与最近检测时间。
+ *
+ * 与「状态」列的分工：状态看进程/unit 是否存活，这里看源端口此刻到底有没有
+ * 被本规则的 socat 监听——进程活着但端口被抢占只有这一列能看出来。
+ */
+function portStateTag(record: PortForward) {
+  const meta = portStateMap[record.port_status || ""];
+  const checked = record.port_checked_at
+    ? `最近检测：${dayjs.unix(record.port_checked_at).format("HH:mm:ss")}`
+    : "尚未完成检测";
+  const tip =
+    record.port_status === "conflict" && record.port_occupant
+      ? `占用者：${record.port_occupant}\n${checked}`
+      : checked;
+  return (
+    <Tooltip title={<span style={{ whiteSpace: "pre-line" }}>{tip}</span>}>
+      {meta ? <Tag color={meta.color}>{meta.text}</Tag> : <Tag>检测中</Tag>}
+    </Tooltip>
+  );
 }
 
 interface ForwardColumnProps {
@@ -56,6 +87,13 @@ export function buildForwardColumns({
       dataIndex: "src_port",
       width: 80,
       render: (v: string) => <b>{v}</b>,
+    },
+    {
+      // 后台定时检测的源端口监听状态（socat 是否真的绑在这个端口上）
+      title: "源端口状态",
+      dataIndex: "port_status",
+      width: 130,
+      render: (_, r) => portStateTag(r),
     },
     {
       title: "目标",

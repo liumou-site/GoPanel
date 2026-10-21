@@ -65,10 +65,18 @@ export function useForwards() {
     [],
   );
 
-  /** 加载列表；返回当前条件下的总条数（删除后判断是否停在空页） */
+  /**
+   * 加载列表；返回当前条件下的总条数（删除后判断是否停在空页）。
+   * silent=true 用于后台定时刷新：不显示 loading、失败不弹提示，避免周期打扰。
+   */
   const load = useCallback(
-    async (p = page, ps = pageSize, nf = nodeFilter): Promise<number> => {
-      setLoading(true);
+    async (
+      p = page,
+      ps = pageSize,
+      nf = nodeFilter,
+      silent = false,
+    ): Promise<number> => {
+      if (!silent) setLoading(true);
       try {
         if (isAll) {
           const results = await Promise.all([
@@ -90,10 +98,12 @@ export function useForwards() {
         setTotal(res.total || 0);
         return res.total || 0;
       } catch (err) {
-        message.error(reportError(err, "加载端口转发失败"));
+        if (!silent) {
+          message.error(reportError(err, "加载端口转发失败"));
+        }
         return 0;
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     },
     [isAll, loadNode, nodeFilter, nodes, page, pageSize],
@@ -132,6 +142,15 @@ export function useForwards() {
   useEffect(() => {
     void loadStatus();
   }, [isAll, nodeKey, loadStatus]);
+
+  // 后台定时检测（服务端 30 秒一轮）：列表静默重取，让「源端口状态」自动跟上，
+  // 用户不必手动点刷新。失败静默忽略——网络抖动不值得每半分钟弹一次错误。
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void load(page, pageSize, nodeFilter, true);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [load, nodeFilter, page, pageSize]);
 
   const refresh = useCallback(async () => {
     await Promise.all([load(page, pageSize, nodeFilter), loadStatus()]);
