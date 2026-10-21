@@ -107,11 +107,7 @@ func readTarArchive(format, archiveAbs, targetAbs string) error {
 	defer func() { _ = f.Close() }()
 	reader, closer := tarReadLayers(f, format)
 	defer closer()
-	ba, err := io.ReadAll(reader)
-	if err != nil {
-		return err
-	}
-	return untarBytes(ba, targetAbs)
+	return untarStream(reader, targetAbs)
 }
 
 // tarReadLayers 按格式包装外层解压器。
@@ -145,9 +141,14 @@ type errReader struct {
 
 func (e errReader) Read([]byte) (int, error) { return 0, e.err }
 
-// untarBytes 逐条解压 tar 数据。
-func untarBytes(data []byte, targetAbs string) error {
-	tr := tar.NewReader(strings.NewReader(string(data)))
+// untarStream 逐条解压 tar 数据。
+//
+// 直接把解压后的流交给 tar.Reader（不经 []byte 中转）：既避免整包读进内存
+// （解压炸弹 / 大归档下相当于「解压后体积 × 2」的峰值），也避免
+// `string(data)` 复制把非 UTF-8 的二进制内容改写成 EF BF BD，导致解压出来的
+// 文件与原始归档逐字节不一致。
+func untarStream(reader io.Reader, targetAbs string) error {
+	tr := tar.NewReader(reader)
 	var total int64
 	for {
 		header, err := tr.Next()
@@ -204,6 +205,10 @@ func writeTarEntry(tr *tar.Reader, dest string, mode os.FileMode) error {
 
 // safeExtractPath 计算解压目标路径，拒绝越界（zip-slip）与绝对路径条目。
 func safeExtractPath(targetAbs, entryName string) (string, error) {
+	// 统一成 POSIX 分隔符再判定：归档内条目名按规范是 `/`，但 Windows 打的包
+	// 可能用 `\`。不统一的话 `..\..\etc` 过不了下面 filepath.Clean 的逃逸
+	// 检查（`\` 在 Unix 上是普通字符），却会在落盘时被还原成目录分隔符。
+	entryName = filepath.ToSlash(entryName)
 	name := trimArchiveName(entryName)
 	if name == `` {
 		return ``, fmt.Errorf(`归档内存在空条目名`)

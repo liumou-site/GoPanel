@@ -12,6 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"go.uber.org/zap"
+
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
@@ -99,7 +102,13 @@ func (s *ForwardService) systemdEnable(m *firewalldata.PortForwardRecord) error 
 // systemdStop disable --now 并删除 unit 文件（幂等，缺失忽略）。
 func (s *ForwardService) systemdStop(m *firewalldata.PortForwardRecord) error {
 	unit := systemdUnitName(m.Uuid)
-	_, _ = s.runnerLocked().Output(`systemctl`, `disable`, `--now`, unit)
+	// Output 在退出码非零时报错：unit 不存在（已停用 / 手工删过）时
+	// `disable --now` 会以非零退出，这条正常分支按幂等语义忽略；但
+	// 「systemctl 不可用 / 超时」会让这次停用压根没执行，必须留痕——
+	// 否则界面显示已停止、进程其实还在监听。
+	if _, err := s.runnerLocked().Output(`systemctl`, `disable`, `--now`, unit); err != nil {
+		systemdStopError(err)
+	}
 	if err := os.Remove(systemdUnitPath(m.Uuid)); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf(`删除 unit 文件失败: %v`, err)
 	}
@@ -107,6 +116,18 @@ func (s *ForwardService) systemdStop(m *firewalldata.PortForwardRecord) error {
 		return fmt.Errorf(`systemctl daemon-reload 失败: %v`, err)
 	}
 	return nil
+}
+
+// systemdStopError 记录停用 unit 时除「unit 不存在」以外的失败。
+//
+// systemctl 在 unit 未加载时返回 exitcode 1 与 `Unit xxx.service not loaded.`，
+// 属于幂等删除的正常分支；其余错误（systemd 不可用、超时）说明这次停用压根
+// 没执行，必须留痕，否则界面上「已停止」与实际的进程状态可以长期不一致。
+func systemdStopError(err error) {
+	if strings.Contains(err.Error(), `not loaded`) || strings.Contains(err.Error(), `not found`) {
+		return
+	}
+	logger.Warn(`停用端口转发 unit 失败`, zap.Error(err))
 }
 
 // systemdActive unit 是否处于活动状态。
