@@ -160,7 +160,8 @@ master:
     #  · 跑**根组织 ARM64 自托管构建机**（runner 口径与 ① 完全一致）；
     #  · 部署目标：腾讯云 EdgeOne Pages / Makers 项目 `gopanel-website`，
     #    凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供
-    #    （同组织 secrets 仓库；缺失时脚本**明确失败**，不静默跳过）；
+    #    （**个人命名空间**的 secrets 仓库 liumou178/secrets，ISSUE #178 起；
+    #      缺失时脚本**明确失败**，不静默跳过）；
     #  · 只在 master push 做，tag 发布不重复部署。
     #  ── 为什么声明 job 级 `docker.image` ────────────────────────
     #  这是「模式自适应」的开关（与 dns-go 官网线同一写法）：
@@ -176,8 +177,11 @@ master:
     #  ⚠️ 也不要声明 `services: [docker]`（自托管节点上 Prepare 会以返回码 125 失败）。
     - name: website
       imports:
-        # 组织公共 secrets（含 EDGEONE_API_TOKEN 等）
-        - https://cnb.cool/liumou_site/secrets/-/blob/main/envs.yml
+        # secrets 仓库里的 envs.yml（含 EDGEONE_API_TOKEN 等）
+        # ⚠️ ISSUE #178：仓库迁到 `liumou178` 后，secrets 也一并迁到
+        #    个人命名空间 `liumou178/secrets`；旧的 `liumou_site/secrets`
+        #    不再是本仓库的 secrets 来源，别再改回去。
+        - https://cnb.cool/liumou178/secrets/-/blob/main/envs.yml
       runner:
         namespace: group
         tags:

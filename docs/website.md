@@ -57,7 +57,9 @@ npm run preview    # 预览构建产物
 - job 声明 `docker: {image: node:22-alpine}` 作为**模式自适应开关**：
   宿主机直跑节点上被平台忽略（脚本改走 `docker run node`），
   容器模式节点上生效（脚本就地执行）
-- 凭据 `EDGEONE_API_TOKEN` 由 job 的 `imports`（组织 secrets 仓库）提供，缺失时**明确失败**
+- 凭据 `EDGEONE_API_TOKEN` 由 job 的 `imports` 提供
+  （`https://cnb.cool/liumou178/secrets/-/blob/main/envs.yml`，ISSUE #178 起随仓库迁到个人命名空间），
+  缺失时**明确失败**
 - 部署命令为 `npx -y edgeone@latest makers deploy <dist> -n <项目名> -t <token>`
   （子命令是 `makers`，`pages` 只是已废弃别名）
 - 需要新增/修改部署目标时改 `scripts/cnb/site-deploy.sh` 的默认值
