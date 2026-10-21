@@ -65,13 +65,13 @@ func (s *Service) loadEntity(uuid string) (*hostnodedata.HostNode, error) {
 	return s.repo.GetBy(&hostnodedata.QueryRequest{Uuid: &uuid})
 }
 
-// Access 节点的接入信息（地址 + 解密后的令牌明文）。
+// Access 节点的接入信息（地址 + 解密后的专属 API Key 明文）。
 //
-// 仅供服务间调用（资源反代网关）。刻意不放进 model 包：令牌明文一旦进入
+// 仅供服务间调用（资源反代网关）。刻意不放进 model 包：Key 明文一旦进入
 // 可序列化结构体，就有被误写进响应的风险。
 type Access struct {
 	Address string // 形如 http://10.0.0.2:12395
-	Token   string // 节点接入令牌明文
+	ApiKey  string // 节点专属 API Key 明文（内嵌节点 UUID）
 }
 
 // Access 按 uuid 取节点接入信息。
@@ -80,61 +80,28 @@ func (s *Service) Access(uuid string) (*Access, error) {
 	if err != nil {
 		return nil, err
 	}
-	token, err := DecryptToken(node.Token)
+	apiKey, err := DecryptAPIKey(node.ApiKey)
 	if err != nil {
 		return nil, err
 	}
-	if token == `` {
+	if apiKey == `` {
 		return nil, berrors.ErrInvalidInput
 	}
-	return &Access{Address: node.Address, Token: token}, nil
+	return &Access{Address: node.Address, ApiKey: apiKey}, nil
 }
 
-// Update 编辑节点（名称/地址/备注；令牌不在此处变更）。
-func (s *Service) Update(uuid string, in *hostnodedata.UpdateInput) error {
-	old, err := s.repo.GetBy(&hostnodedata.QueryRequest{Uuid: &uuid})
-	if err != nil {
-		return err
-	}
-	m := &hostnodedata.HostNode{Id: old.Id, Uuid: uuid, Name: in.Name, Address: in.Address, Token: old.Token, Remark: in.Remark}
-	m.ApplyDefaults()
-	return s.repo.Update(m)
-}
-
-// ResetToken 重新签发节点令牌并返回明文（同样只返回一次）。
+// Update 编辑节点（名称/地址/备注）。
 //
-// 重置后子节点旧令牌立即失效，需到子节点「本机接入」处重新粘贴。
-func (s *Service) ResetToken(uuid string) (string, error) {
-	old, err := s.repo.GetBy(&hostnodedata.QueryRequest{Uuid: &uuid})
-	if err != nil {
-		return ``, err
-	}
-	plain := newToken()
-	if plain == `` {
-		return ``, berrors.ErrInvalidInput
-	}
-	token, err := EncryptToken(plain)
-	if err != nil {
-		return ``, err
-	}
-	old.Token = token
-	if err := s.repo.Update(old); err != nil {
-		return ``, err
-	}
-	// 作废该节点已消费的注册令牌：否则同一枚旧命令重复执行仍会命中
-	// 「刷新既有节点」路径，重置就失去了「旧令牌彻底失效」的意义。
-	if err := s.repo.DeleteJoinsByNode(uuid); err != nil {
-		logger.Warn(`重置令牌后作废注册命令失败`,
-			zap.String(`node_uuid`, uuid), zap.Error(err))
-	}
-	// 重置会让子节点上的旧令牌立即失效（表现为该节点探测转离线、资源页报
-	// 「节点不可达」），是「存量功能被主动打断」的操作，必须留痕以便对上
-	// 「某台机器是什么时候开始连不上的」。**不记令牌明文**。
-	logger.Info(`重置主机节点接入令牌`,
-		zap.String(`node_uuid`, uuid),
-		zap.String(`node_name`, old.Name),
-		zap.String(`address`, old.Address))
-	return plain, nil
+// 只更新这三列：凭据列（api_key）永不参与编辑，也不存在手动重置/删除入口——
+// Key 只能随节点删除而失效，避免误操作让线上节点集体失联。
+func (s *Service) Update(uuid string, in *hostnodedata.UpdateInput) error {
+	m := &hostnodedata.HostNode{Name: in.Name, Address: in.Address, Remark: in.Remark}
+	m.ApplyDefaults()
+	return s.repo.UpdateFields(uuid, map[string]interface{}{
+		`name`:    m.Name,
+		`address`: m.Address,
+		`remark`:  m.Remark,
+	})
 }
 
 // Delete 删除节点（一并清理该节点的历史样本）。
@@ -155,9 +122,10 @@ func (s *Service) Delete(uuid string) error {
 		logger.Warn(`删除节点后清理历史样本失败`,
 			zap.String(`node_uuid`, uuid), zap.Int64(`removed`, removed), zap.Error(err))
 	}
-	// 同步作废指向该节点的注册令牌（若有）：否则旧命令还能把节点「注册」回来
-	if err := s.repo.DeleteJoinsByNode(uuid); err != nil {
-		logger.Warn(`删除节点后作废注册命令失败`,
+	// 同步删除指向该节点的接入申请：API Key 随节点记录一并失效，申请记录
+	// 不再保留（Key 不可复用的落点之一）。
+	if err := s.repo.DeleteAppliesByNode(uuid); err != nil {
+		logger.Warn(`删除节点后清理接入申请失败`,
 			zap.String(`node_uuid`, uuid), zap.Error(err))
 	}
 	logger.Info(`删除主机节点`,

@@ -22,6 +22,12 @@
 /** 持久化键（刷新页面后保持当前节点选择） */
 const STORAGE_KEY = "gopanel-active-node";
 
+/**
+ * 综合视图的虚拟节点 UUID：选中它表示「本机 + 所有受管节点」。
+ * 该值不加 URL 前缀（nodePrefixFor 返回空），资源页自行做跨节点聚合。
+ */
+export const ALL_NODES = "*";
+
 /** 当前选中的受管节点 */
 export interface ActiveNode {
   /** 节点 UUID */
@@ -79,6 +85,11 @@ export function getActiveNode(): ActiveNode | null {
   return active;
 }
 
+/** 是否处于「综合视图」（全部节点） */
+export function isAllNodes(): boolean {
+  return active?.uuid === ALL_NODES;
+}
+
 /** 切换当前节点；传 null 表示回到本机 */
 export function setActiveNode(node: ActiveNode | null) {
   active = node && node.uuid ? node : null;
@@ -106,7 +117,8 @@ export function isNodeScopedURL(url: string): boolean {
  * 返回空串表示「不需要改写」（本机节点，或该 URL 不属于资源域）。
  */
 export function nodePrefixFor(url: string): string {
-  if (!active || !active.uuid) return "";
+  // 综合视图不改写 URL：资源页自行按节点并行拉取并合并
+  if (!active || !active.uuid || active.uuid === ALL_NODES) return "";
   if (!isNodeScopedURL(url)) return "";
   return `/node/${active.uuid}`;
 }
@@ -155,7 +167,8 @@ export function resetActiveNodeIfMatches(uuid: string): boolean {
  * 显式拼节点前缀。选中远程节点时返回 /node/<uuid>，本机或非资源域返回空串。
  */
 export function wsNodePrefix(path: string): string {
-  if (!active || !active.uuid) return "";
+  // 实时流只能属于某一台具体机器：综合视图下按本机推流
+  if (!active || !active.uuid || active.uuid === ALL_NODES) return "";
   return isNodeScopedURL(path) ? `/node/${active.uuid}` : "";
 }
 

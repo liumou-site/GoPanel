@@ -1,27 +1,20 @@
-/** 多主机节点管理页：本机接入、节点编辑、状态监控、注册命令、资源切换入口 */
-import { useMemo, useState } from "react";
+/** 多主机节点管理页：本机接入、接入审批、节点编辑、状态监控、资源切换入口 */
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Table, message } from "antd";
 import PageTitle from "@/components/PageTitle";
 import type { HostNodeFormData } from "@/types/host/request";
 import type { HostNodeItem } from "@/types/host/response";
 import { useNode } from "@/context/NodeContext";
-import { currentPanelURL } from "@/utils/panelURL";
 import { reportError } from "@/utils/error";
 import { useHostNodes } from "@/hooks/useHostNodes";
 import { buildHostNodeColumns } from "./HostNodeColumns";
 import HostNodeForm from "./HostNodeForm";
 import HostNodesToolbar from "./HostNodesToolbar";
-import NodeJoinModal from "./NodeJoinModal";
 import NodeMonitorDrawer from "./NodeMonitorDrawer";
 import AgentPanel from "./AgentPanel";
+import ApplyPanel from "./ApplyPanel";
 import "./hostnodes.css";
-
-/** 行内「注册命令」的目标节点（已注册，重新签发） */
-interface JoinTarget {
-  uuid: string;
-  name: string;
-}
 
 export default function ManagerHostNodes() {
   const nodes = useHostNodes();
@@ -29,24 +22,11 @@ export default function ManagerHostNodes() {
   const navigate = useNavigate();
   const [formOpen, setFormOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<HostNodeItem | null>(null);
-  const [joinTarget, setJoinTarget] = useState<JoinTarget | null>(null);
   const [monitorTarget, setMonitorTarget] = useState<HostNodeItem | null>(null);
-  const [issuing, setIssuing] = useState(false);
-  const [commandOpen, setCommandOpen] = useState(false);
-  /**
-   * 本次会话内签发过的一次性令牌明文：
-   * - commandToken：工具栏「生成注册命令」签发（面向尚未接入的新节点）；
-   * - issued：按节点 uuid 存放的行内重签令牌（服务端不存明文，刷新即失效）。
-   */
-  const [commandToken, setCommandToken] = useState("");
-  const [issued, setIssued] = useState<Record<string, string>>({});
   /** 勾选的节点（批量升级的目标范围） */
   const [selectedUuids, setSelectedUuids] = useState<string[]>([]);
 
-  /** 当前访问的面板地址：注册命令里的主节点地址 */
-  const master = useMemo(() => currentPanelURL(), []);
-
-  /** 编辑已注册节点（名称/地址/备注；令牌不走表单） */
+  /** 编辑已注册节点（名称/地址/备注；凭据不走表单） */
   const handleEditSubmit = async (values: HostNodeFormData) => {
     if (!editRecord) return;
     try {
@@ -55,42 +35,6 @@ export default function ManagerHostNodes() {
       await reloadNodes();
     } catch (err) {
       message.error(reportError(err, "操作失败"));
-    }
-  };
-
-  /** 工具栏「生成注册命令」：主节点只签发令牌，节点执行命令后自行注册 */
-  const handleIssueCommand = async () => {
-    setIssuing(true);
-    try {
-      const token = await nodes.issueCommand();
-      setCommandToken(token);
-      setCommandOpen(true);
-    } catch (err) {
-      message.error(reportError(err, "生成注册命令失败"));
-    } finally {
-      setIssuing(false);
-    }
-  };
-
-  /** 行内「注册命令」→ 重新签发令牌并刷新弹窗里的命令（旧令牌立即失效） */
-  const handleIssue = async () => {
-    const target = joinTarget;
-    if (!target) return;
-    const record = nodes.rows.find((item) => item.uuid === target.uuid);
-    if (!record) {
-      message.error("节点已不存在，请刷新列表");
-      return;
-    }
-    setIssuing(true);
-    try {
-      const token = await nodes.resetToken(record);
-      if (token) {
-        setIssued((prev) => ({ ...prev, [target.uuid]: token }));
-      }
-    } catch (err) {
-      message.error(reportError(err, "签发令牌失败"));
-    } finally {
-      setIssuing(false);
     }
   };
 
@@ -112,6 +56,13 @@ export default function ManagerHostNodes() {
     <div>
       <PageTitle title="主机节点管理" />
       <AgentPanel />
+      <ApplyPanel
+        applies={nodes.applies}
+        loading={nodes.appliesLoading}
+        onApprove={(record) => void nodes.approveApply(record)}
+        onReject={(record, remark) => void nodes.rejectApply(record, remark)}
+        onRefresh={() => void nodes.loadApplies()}
+      />
       <HostNodesToolbar
         searchName={nodes.searchName}
         statusFilter={nodes.statusFilter}
@@ -122,7 +73,6 @@ export default function ManagerHostNodes() {
         onSearchNameChange={nodes.setSearchName}
         onStatusChange={nodes.setStatusFilter}
         onSearch={nodes.search}
-        onIssueCommand={() => void handleIssueCommand()}
         onCheckAll={() => nodes.check()}
         onCheckUpgrade={() => nodes.checkUpgradeAll()}
         onUpgrade={handleUpgrade}
@@ -146,8 +96,6 @@ export default function ManagerHostNodes() {
           onPush: nodes.push,
           onUpgrade: (record) => void nodes.upgrade([record.uuid]),
           onMonitor: setMonitorTarget,
-          onJoinCommand: (record) =>
-            setJoinTarget({ uuid: record.uuid, name: record.name }),
           onManage: handleManage,
           onEdit: (record) => {
             setEditRecord(record);
@@ -157,10 +105,10 @@ export default function ManagerHostNodes() {
         })}
         dataSource={nodes.rows}
         size="small"
-        scroll={{ x: 1280 }}
+        scroll={{ x: 1180 }}
         locale={{
           emptyText:
-            "还没有节点接入：点上方「生成注册命令」，把命令拿到子节点执行即可",
+            "还没有节点接入：让子节点在「本机接入」里填写本机地址并提交申请，通过后即出现在这里",
         }}
         pagination={{
           current: nodes.page,
@@ -182,23 +130,6 @@ export default function ManagerHostNodes() {
           onSubmit={handleEditSubmit}
         />
       )}
-      <NodeJoinModal
-        open={commandOpen}
-        master={master}
-        token={commandToken}
-        issuing={issuing}
-        onIssue={() => void handleIssueCommand()}
-        onClose={() => setCommandOpen(false)}
-      />
-      <NodeJoinModal
-        open={!!joinTarget}
-        nodeName={joinTarget?.name}
-        master={master}
-        token={joinTarget ? issued[joinTarget.uuid] || "" : ""}
-        issuing={issuing}
-        onIssue={() => void handleIssue()}
-        onClose={() => setJoinTarget(null)}
-      />
       {/* key 按节点重挂载：切换监控对象时清空上一台的曲线与实时值，避免数据串台 */}
       <NodeMonitorDrawer
         key={monitorTarget?.uuid || "none"}

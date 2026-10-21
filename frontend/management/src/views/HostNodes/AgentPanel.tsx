@@ -1,9 +1,9 @@
 /**
  * 本机接入面板（子节点侧）
  *
- * 每台 GoPanel 既是主节点也是潜在的子节点：把主节点的访问地址与令牌填进来，
- * 本机才开始接受该主节点管理（/api/agent/* 放行）。
- * 与主节点「注册命令」做的是同一件事，区别只是这里用表单、那里用命令。
+ * 只填主节点的访问地址：本机主动提交接入申请，主节点管理员在
+ * 「主机节点 - 待审批」里同意后，本机刷新即可领取与该节点 UUID 绑定的
+ * 专属 API Key（不可复制到其它节点使用，也不会明文回显）。
  */
 import { useState } from "react";
 import {
@@ -19,17 +19,23 @@ import {
 import { useNodeAgent } from "@/hooks/useNodeAgent";
 import "./hostnodes.css";
 
+/** 申请状态 → 展示文案与颜色 */
+const APPLY_STATUS: Record<string, { text: string; color: string }> = {
+  pending: { text: "待主节点审批", color: "gold" },
+  approved: { text: "已通过", color: "green" },
+  rejected: { text: "已拒绝", color: "red" },
+};
+
 export default function AgentPanel() {
-  const { self, loading, saving, save, clear } = useNodeAgent();
+  const { self, loading, saving, save, refresh, clear } = useNodeAgent();
   const [master, setMaster] = useState("");
-  const [token, setToken] = useState("");
 
   const configured = !!self?.configured;
+  const status = APPLY_STATUS[self?.apply_status || ""];
 
   const handleSave = async () => {
-    if (await save(master, token)) {
+    if (await save(master)) {
       setMaster("");
-      setToken("");
     }
   };
 
@@ -38,6 +44,7 @@ export default function AgentPanel() {
       <div className="hostnode-agent-head">
         <span className="hostnode-agent-title">本机接入</span>
         {configured ? <Tag color="green">已接入主节点</Tag> : <Tag>未接入</Tag>}
+        {status && <Tag color={status.color}>{status.text}</Tag>}
       </div>
       <Spin spinning={loading}>
         <Descriptions
@@ -51,16 +58,22 @@ export default function AgentPanel() {
               children: self?.master || "-",
             },
             {
+              key: "node",
+              label: "节点 ID",
+              children: self?.node_uuid || "-",
+            },
+            {
               key: "hostname",
               label: "主机名",
               children: self?.hostname || "-",
             },
-            { key: "version", label: "版本", children: self?.version || "-" },
             {
               key: "platform",
               label: "平台",
               children:
-                self?.os && self?.arch ? `${self.os}/${self.arch}` : "-",
+                self?.os && self?.arch
+                  ? `${self.os}/${self.arch} ${self.version || ""}`
+                  : "-",
             },
           ]}
         />
@@ -70,12 +83,10 @@ export default function AgentPanel() {
         showIcon
         message={
           configured
-            ? self?.master
-              ? `本机已接入主节点 ${self.master}：可被在线探测，并在其资源页切换管理本机资源。`
-              : "本机已保存接入令牌，但未记录主节点地址，建议用最新令牌重新接入一次。"
-            : "填写主节点的访问地址与接入令牌，本机才会响应主节点的探测与资源请求。"
+            ? `本机已被主节点 ${self?.master || ""} 纳管：可被在线探测，并在其资源页切换管理本机资源。`
+            : "填写主节点访问地址并提交申请，主节点管理员同意后本机才会领取专属 API Key。"
         }
-        description={`agent 协议版本 ${self?.protocol || "-"}；未接入时 /api/agent/* 一律返回 401。主节点「主机节点」页可复制整条注册命令，效果与此表单一致。`}
+        description="API Key 由主节点在同意时下发，与本机节点 ID 绑定、不能拿到其它节点使用；主节点侧没有手动重置入口，只能删除节点使其失效。"
         style={{ marginBottom: 12 }}
       />
       <Space.Compact style={{ width: "100%" }}>
@@ -83,22 +94,20 @@ export default function AgentPanel() {
           value={master}
           onChange={(e) => setMaster(e.target.value)}
           placeholder="主节点地址，如 http://10.0.0.1:12395"
-          style={{ width: "34%" }}
           allowClear
         />
-        <Input.Password
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          placeholder="粘贴主节点签发的接入令牌"
-          autoComplete="off"
-        />
         <Button type="primary" loading={saving} onClick={handleSave}>
-          {configured ? "更新接入" : "保存接入"}
+          {self?.apply_uuid ? "重新提交申请" : "提交接入申请"}
         </Button>
+        {self?.apply_uuid && (
+          <Button loading={saving} onClick={refresh}>
+            刷新审批结果
+          </Button>
+        )}
         {configured && (
           <Popconfirm
             title="解除本机接入？"
-            description="解除后本机立即停止响应任何主节点的请求。"
+            description="解除后本机立即停止响应任何主节点的请求；主节点侧节点记录与 API Key 需由管理员删除。"
             onConfirm={clear}
           >
             <Button danger loading={saving}>

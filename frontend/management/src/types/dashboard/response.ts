@@ -55,6 +55,12 @@ export interface DashboardSummary {
   backend_nodes_offline: number;
   /** 主机节点数量 */
   host_nodes: number;
+  /** 主机节点在线数 */
+  host_nodes_online: number;
+  /** 主机节点离线数（unknown 计入） */
+  host_nodes_offline: number;
+  /** 待审批的接入申请数 */
+  host_node_applies: number;
   /** 堡垒机主机数量 */
   ssh_hosts: number;
   /** DNS 账号数量 */

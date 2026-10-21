@@ -6,6 +6,10 @@
 import type { ListResult } from "@/types/common";
 
 export interface ProxyItem {
+  /** 综合视图补充：所属节点 UUID（空表示本机，服务端不返回） */
+  node_uuid?: string;
+  /** 综合视图补充：所属节点名称（本机为「本机」） */
+  node_name?: string;
   /** 下行数据：站点ID */
   id: number;
   /** 下行数据：全局唯一标识（UUIDv7） */

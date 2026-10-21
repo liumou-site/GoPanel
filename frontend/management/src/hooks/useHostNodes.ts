@@ -1,4 +1,4 @@
-/** 主机节点数据逻辑：列表 / 搜索 / 编辑 / 检测 / 令牌签发 / 配置推送 */
+/** 主机节点数据逻辑：列表 / 搜索 / 编辑 / 检测 / 接入审批 / 配置推送 */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
@@ -9,11 +9,10 @@ import {
   editHostNode,
   getHostNodeList,
   getHostNodeUpgrade,
-  issueHostNodeCommand,
   pushHostNodeConfig,
-  resetHostNodeToken,
   upgradeHostNodes,
 } from "@/api/hostnode";
+import { useHostApplies } from "@/hooks/useHostApplies";
 import type { HostNodeFormData } from "@/types/host/request";
 import type { HostNodeItem } from "@/types/host/response";
 import { reportError } from "@/utils/error";
@@ -81,8 +80,8 @@ export function useHostNodes() {
   );
 
   /**
-   * 编辑节点（名称/地址/备注）。节点不存在「新增」：记录只能由节点执行
-   * 注册命令自助注册产生（见 issueCommand）。
+   * 编辑节点（名称/地址/备注）。节点不存在「新增」：记录只能由
+   * 「子节点提交申请 → 管理员同意」产生（见 approveApply）。
    */
   const submit = useCallback(
     async (editUuid: string, values: HostNodeFormData): Promise<void> => {
@@ -93,25 +92,10 @@ export function useHostNodes() {
     [load],
   );
 
-  /**
-   * 签发注册命令：主节点只生成一枚注册令牌（不创建节点记录），
-   * 返回一次性明文令牌，由页面拼成注册命令展示给用户。
-   */
-  const issueCommand = useCallback(async (): Promise<string> => {
-    const res = await issueHostNodeCommand();
-    return res.token || "";
-  }, []);
-
-  /** 重新签发令牌：返回一次性明文令牌（旧令牌立即失效） */
-  const resetToken = useCallback(
-    async (record: HostNodeItem): Promise<string> => {
-      const res = await resetHostNodeToken(record.uuid);
-      message.success("令牌已重置");
-      load();
-      return res.token || "";
-    },
-    [load],
-  );
+  // 接入申请（子节点主动申请 → 管理员同意/拒绝）：独立 hook，避免本文件超行数限制
+  const appliesHook = useHostApplies(() => {
+    load();
+  });
 
   const remove = useCallback(
     async (record: HostNodeItem) => {
@@ -269,8 +253,11 @@ export function useHostNodes() {
     changePage,
     load,
     submit,
-    issueCommand,
-    resetToken,
+    applies: appliesHook.applies,
+    appliesLoading: appliesHook.loading,
+    loadApplies: appliesHook.load,
+    approveApply: appliesHook.approve,
+    rejectApply: appliesHook.reject,
     remove,
     check,
     push,

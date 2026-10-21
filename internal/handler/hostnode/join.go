@@ -1,17 +1,15 @@
-// join.go 注册命令签发（主节点侧）与节点自助注册受理（节点侧调用）的处理器。
+// join.go 接入申请受理（主节点侧，挂在 agent 前缀上）。
 //
-// 两组入口分居两条链，鉴权方式不同：
+// 这条链的调用方是「还没被批准接入的子节点」，不可能持有面板会话：
 //
-//	IssueCommand /api/hostnode/command  会话登录（主节点管理员）
-//	RegisterNode /api/agent/register     X-Node-Token（执行注册命令的节点）
+//	POST /api/agent/apply        提交申请（此时没有任何凭据）
+//	GET  /api/agent/apply/:id    凭申请时生成的 secret 轮询审批结果并领取 API Key
 //
-// 从 hostnode.go 拆出的原因：RegisterNode 挂在 agent 前缀上（不经会话与
-// EntranceGuard），与 hostnode.go 里一众「会话内节点管理」端点语义不同。
+// 与 hostnode.go 里一众「会话内的节点管理」端点分开，鉴权语义完全不同。
 package hostnode
 
 import (
 	"errors"
-	"io"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -23,75 +21,69 @@ import (
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
 )
 
-// RegisterJoin 注册节点自助注册端点（挂在 agent 前缀上，令牌头鉴权，不经会话）。
-//
-// 与 Register（会话内的节点管理）分开的原因：这条链的调用方是「正在执行
-// 注册命令的节点」，不可能持有面板会话；鉴权完全由 X-Node-Token 头的
-// 注册令牌承担（service.Register 内部对 node_join 逐枚校验）。
+// RegisterJoin 注册接入申请端点（挂在 agent 前缀上，不经会话与安全入口）。
 func (h *Handler) RegisterJoin(g *gin.RouterGroup) {
-	g.POST(`/register`, h.RegisterNode)
+	g.POST(`/apply`, h.ApplyNode)
+	g.GET(`/apply/:id`, h.ApplyState)
 }
 
-// IssueCommand 签发节点注册命令（令牌明文只返回一次，不创建节点记录）。
+// ApplyNode 受理节点接入申请（POST /api/agent/apply）。
 //
-// @Summary 签发节点注册命令
-// @Description 生成一枚注册令牌并返回明文；前端据此拼出 `gopanel -node-join=<地址> -node-token=<令牌>`，由子节点执行完成自助注册
-// @Tags hostnode
-// @Accept json
-// @Produce json
-// @Param body body hostnodedata.CommandInput false "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /hostnode/command [post]
-func (h *Handler) IssueCommand(c *gin.Context) {
-	in := &hostnodedata.CommandInput{}
-	// 请求体可选：不带 body 时按「无备注」处理
-	if err := c.ShouldBindJSON(in); err != nil && !errors.Is(err, io.EOF) {
-		_ = c.Error(err)
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	token, err := h.svc.IssueCommand(in.Remark)
-	if err != nil {
-		_ = c.Error(err)
-		response.ServerError(c, "签发注册命令失败")
-		return
-	}
-	response.OK(c, token)
-}
-
-// RegisterNode 受理节点自助注册（POST /api/agent/register）。
-//
-// 令牌走 X-Node-Token 头（与 agent 协议一致），身份信息由节点在请求体自报。
-// 校验通过才创建 host_node 记录——主节点从此没有任何「直接添加节点」的入口。
-//
-// @Summary 节点自助注册
-// @Description 节点持注册令牌向主节点自报身份，注册成功返回节点 UUID
+// @Summary 提交节点接入申请
+// @Description 子节点只填主节点地址即可发起申请；主节点管理员同意后下发专属 API Key
 // @Tags agent
 // @Accept json
 // @Produce json
-// @Param X-Node-Token header string true "注册令牌"
-// @Param body body hostnodedata.RegisterInput true "请求体"
+// @Param body body hostnodedata.ApplyInput true "申请信息"
 // @Success 200 {object} response.Body "操作成功"
-// @Failure 401 {object} response.Body "令牌无效"
-// @Router /agent/register [post]
-func (h *Handler) RegisterNode(c *gin.Context) {
-	in := &hostnodedata.RegisterInput{}
+// @Router /agent/apply [post]
+func (h *Handler) ApplyNode(c *gin.Context) {
+	in := &hostnodedata.ApplyInput{}
 	if err := c.ShouldBindJSON(in); err != nil {
 		_ = c.Error(err)
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	token := strings.TrimSpace(c.GetHeader(nodeagentdata.HeaderToken))
-	result, err := h.svc.Register(token, in)
+	result, err := h.svc.Apply(in)
+	if err != nil {
+		if errors.Is(err, berrors.ErrInvalidInput) {
+			response.BadRequest(c, "申请标识与申请凭据不能为空")
+			return
+		}
+		_ = c.Error(err)
+		response.ServerError(c, "受理接入申请失败")
+		return
+	}
+	response.OK(c, result)
+}
+
+// ApplyState 查询申请状态并领取 API Key（GET /api/agent/apply/:id）。
+//
+// 申请凭据走 X-Apply-Secret 头：申请还没被批准时节点没有任何身份，
+// 只能用这枚申请时本机生成的 secret 证明「这张申请是我提的」。
+//
+// @Summary 查询接入申请状态
+// @Description 凭申请凭据轮询；审批通过后的首次（及 5 分钟内的重复）轮询返回专属 API Key 明文
+// @Tags agent
+// @Produce json
+// @Param id path string true "申请ID"
+// @Param X-Apply-Secret header string true "申请凭据"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /agent/apply/{id} [get]
+func (h *Handler) ApplyState(c *gin.Context) {
+	applySecret := strings.TrimSpace(c.GetHeader(nodeagentdata.HeaderApplySecret))
+	view, err := h.svc.ApplyState(c.Param(`id`), applySecret)
 	switch {
 	case err == nil:
-		response.OK(c, result)
+		response.OK(c, view)
 	case errors.Is(err, berrors.ErrUnauthorized):
-		response.Error(c, 401, `接入令牌无效`)
+		response.Error(c, 401, `申请凭据无效`)
+	case errors.Is(err, berrors.ErrNotFound):
+		response.NotFound(c, `接入申请不存在`)
 	case errors.Is(err, berrors.ErrInvalidInput):
-		response.BadRequest(c, "令牌与自报信息不能为空")
+		response.BadRequest(c, "参数错误")
 	default:
 		_ = c.Error(err)
-		response.ServerError(c, "节点注册失败")
+		response.ServerError(c, "查询接入申请失败")
 	}
 }

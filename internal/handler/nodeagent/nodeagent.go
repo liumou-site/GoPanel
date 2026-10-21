@@ -46,6 +46,7 @@ func (h *Handler) RegisterAgent(g *gin.RouterGroup) {
 func (h *Handler) RegisterSelf(g *gin.RouterGroup) {
 	g.GET(`/self`, h.Self)
 	g.PUT(`/self`, h.SetSelf)
+	g.POST(`/self/refresh`, h.Refresh)
 	g.DELETE(`/self`, h.ClearSelf)
 }
 
@@ -156,13 +157,19 @@ func (h *Handler) Config(c *gin.Context) {
 
 // Self 查询本机接入状态。
 //
+// 顺带轮询一次审批结果：管理员在主节点点「同意」后，子节点刷新页面
+// 即可看到状态变为已接入并拿到 API Key。
+//
 // @Summary 本机接入状态
-// @Description 返回本机主机名、版本与「是否已配置主节点接入令牌」
+// @Description 返回本机主机名、版本、申请状态与「是否已领取 API Key」
 // @Tags nodeagent
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
 // @Router /nodeagent/self [get]
 func (h *Handler) Self(c *gin.Context) {
+	if _, err := h.svc.RefreshApply(); err != nil {
+		logger.Warn(`轮询主节点审批结果失败`, zap.Error(err))
+	}
 	view, err := h.svc.Self()
 	if err != nil {
 		_ = c.Error(err)
@@ -172,14 +179,14 @@ func (h *Handler) Self(c *gin.Context) {
 	response.OK(c, view)
 }
 
-// SetSelf 保存本机接入信息（主节点地址 + 主节点下发的令牌），并尝试完成自助注册。
+// SetSelf 保存主节点地址并发起接入申请。
 //
-// 两步的语义：先写本机 KV（SetJoin），再带令牌调主节点 /api/agent/register
-// 自报身份。主节点暂不可达时前者仍然生效，响应以 JoinResult.registered=false
-// 带回warning——接入信息已保存，网络恢复后重新保存一次即可（幂等）。
+// 两步的语义：先写本机 KV（SetJoin），再带本机生成的申请凭据调主节点
+// /api/agent/apply。主节点暂不可达时前者仍然生效，响应以 applied=false
+// 带回 warning——地址已保存，网络恢复后重新保存一次即可（幂等）。
 //
-// @Summary 保存本机接入信息
-// @Description 保存主节点访问地址与节点接入令牌，并向主节点完成节点注册
+// @Summary 发起本机接入申请
+// @Description 只填主节点地址；保存后自动提交申请，等待主节点管理员同意
 // @Tags nodeagent
 // @Accept json
 // @Produce json
@@ -193,9 +200,10 @@ func (h *Handler) SetSelf(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if err := h.svc.SetJoin(in.Master, in.Token); err != nil {
+	master, err := h.svc.SetJoin(in.Master)
+	if err != nil {
 		if errors.Is(err, berrors.ErrInvalidInput) {
-			response.BadRequest(c, "主节点地址必须形如 http://10.0.0.2:12395，且接入令牌不能为空")
+			response.BadRequest(c, "主节点地址必须形如 http://10.0.0.2:12395")
 			return
 		}
 		_ = c.Error(err)
@@ -203,15 +211,36 @@ func (h *Handler) SetSelf(c *gin.Context) {
 		return
 	}
 	result := &nodeagentdata.JoinResult{}
-	if registered, err := h.svc.RegisterToMaster(in.Master, in.Token, ``); err != nil {
+	if applied, err := h.svc.RequestJoin(master, in.Address); err != nil {
 		result.Warning = err.Error()
-		logger.Warn(`接入信息已保存，但向主节点注册失败`,
-			zap.String(`master`, strings.TrimRight(in.Master, `/`)), zap.Error(err))
+		logger.Warn(`接入地址已保存，但提交申请失败`,
+			zap.String(`master`, strings.TrimRight(master, `/`)), zap.Error(err))
 	} else {
-		result.Registered = true
-		result.NodeUuid = registered.Uuid
+		*result = *applied
 	}
 	response.OK(c, result)
+}
+
+// Refresh 主动轮询审批结果（同意后领取 API Key）。
+//
+// @Summary 刷新接入申请状态
+// @Description 向主节点查询最近一次申请的审批结果；通过时保存专属 API Key
+// @Tags nodeagent
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /nodeagent/self/refresh [post]
+func (h *Handler) Refresh(c *gin.Context) {
+	state, err := h.svc.RefreshApply()
+	if err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, err.Error())
+		return
+	}
+	if state == nil {
+		response.BadRequest(c, "本机尚未提交过接入申请")
+		return
+	}
+	response.OK(c, state)
 }
 
 // ClearSelf 清除本机接入信息（本机不再接受任何主节点管理）。

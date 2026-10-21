@@ -135,6 +135,16 @@ function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       value: summary.host_nodes,
       icon: <DesktopOutlined />,
       color: "#fa8c16",
+      // 节点数量之外补上在线/离线与待审批：首页一眼看出「有没有掉线 / 有没有人等在审批」
+      sub: [
+        `在线 ${summary.host_nodes_online}`,
+        `离线 ${summary.host_nodes_offline}`,
+        summary.host_node_applies > 0
+          ? `待审批 ${summary.host_node_applies}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
     },
     {
       title: "堡垒机主机",

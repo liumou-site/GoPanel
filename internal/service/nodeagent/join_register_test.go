@@ -2,84 +2,126 @@ package nodeagent
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+
+	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
 )
 
-// fakeRegisterMaster 模拟主节点的 /api/agent/register：记下收到的令牌与自报身份，
-// 按 preset 回信封（默认 200 + uuid/name）。
-type fakeRegisterMaster struct {
-	mu     sync.Mutex
-	token  string
-	report map[string]any
-	code   int
-	hits   int
+// fakeApplyMaster 模拟主节点的接入申请链路：
+//
+//	POST /api/agent/apply        受理申请（记下自报信息，回 pending）
+//	GET  /api/agent/apply/<id>   审批结果（回 approved + 专属 API Key）
+type fakeApplyMaster struct {
+	mu        sync.Mutex
+	report    map[string]any
+	applyCode int
+	nodeUuid  string
+	apiKey    string
 }
 
-func (f *fakeRegisterMaster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	f.mu.Lock()
-	f.hits++
-	f.mu.Unlock()
-	body := make([]byte, 4096)
-	n, _ := r.Body.Read(body)
-	f.mu.Lock()
-	f.token = r.Header.Get("X-Node-Token")
-	_ = json.Unmarshal(body[:n], &f.report)
-	code := f.code
-	f.mu.Unlock()
-	if code == 0 {
-		code = http.StatusOK
-	}
+func (f *fakeApplyMaster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(`Content-Type`, `application/json`)
-	if code != http.StatusOK {
-		w.WriteHeader(code)
-		_, _ = w.Write([]byte(`{"code":401,"message":"接入令牌无效"}`))
-		return
+	switch {
+	case strings.HasSuffix(r.URL.Path, `/apply`):
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		f.mu.Lock()
+		_ = json.Unmarshal(body, &f.report)
+		code := f.applyCode
+		f.mu.Unlock()
+		if code != 0 && code != http.StatusOK {
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte(`{"code":401,"message":"申请被拒绝"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"code":200,"data":{"uuid":"apply-1","status":"pending"}}`))
+	case strings.Contains(r.URL.Path, `/apply/`):
+		if r.Header.Get(nodeagentdata.HeaderApplySecret) == `` {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"code":401,"message":"申请凭据无效"}`))
+			return
+		}
+		f.mu.Lock()
+		nodeUuid, apiKey := f.nodeUuid, f.apiKey
+		f.mu.Unlock()
+		payload := fmt.Sprintf(
+			`{"code":200,"data":{"uuid":"apply-1","status":"approved","node_uuid":%q,"name":"node-1","api_key":%q}}`,
+			nodeUuid, apiKey)
+		_, _ = w.Write([]byte(payload))
+	default:
+		w.WriteHeader(http.StatusNotFound)
 	}
-	_, _ = w.Write([]byte(`{"code":200,"data":{"uuid":"node-uuid-1","name":"node-1"}}`))
 }
 
-// TestRegisterToMasterRoundTrip 保存接入后向主节点自报身份：令牌走头、身份走体，
-// 主节点返回的 uuid/name 被解析出来。
-func TestRegisterToMasterRoundTrip(t *testing.T) {
+// TestApplyRoundTrip 申请 → 审批 → 领取 API Key 的完整链路：
+// 自报身份走请求体、申请凭据走请求头，领到的 Key 与节点 UUID 绑定。
+func TestApplyRoundTrip(t *testing.T) {
 	svc := newTestService(t)
-	master := &fakeRegisterMaster{}
+	const nodeUuid = `node-uuid-1`
+	apiKey := newTestAPIKey(nodeUuid, `abcdef0123456789`)
+	master := &fakeApplyMaster{nodeUuid: nodeUuid, apiKey: apiKey}
 	srv := httptest.NewServer(master)
 	t.Cleanup(srv.Close)
 
-	if err := svc.SetJoin(srv.URL, `tok-abc`); err != nil {
-		t.Fatalf("接入失败: %v", err)
+	if _, err := svc.SetJoin(srv.URL); err != nil {
+		t.Fatalf("保存主节点地址失败: %v", err)
 	}
-	result, err := svc.RegisterToMaster(srv.URL, `tok-abc`, `http://10.0.0.2:12395`)
+	joined, err := svc.RequestJoin(srv.URL, `http://10.0.0.2:12395`)
 	if err != nil {
-		t.Fatalf("注册失败: %v", err)
+		t.Fatalf("提交申请失败: %v", err)
 	}
-	if result.Uuid != `node-uuid-1` || result.Name != `node-1` {
-		t.Fatalf("注册结果解析错误: %+v", result)
+	if !joined.Applied || joined.ApplyUuid != `apply-1` || joined.Status != `pending` {
+		t.Fatalf("申请结果不正确: %+v", joined)
 	}
+
 	master.mu.Lock()
-	defer master.mu.Unlock()
-	if master.token != `tok-abc` {
-		t.Fatalf("令牌应走 X-Node-Token 头，实际 %q", master.token)
+	report := master.report
+	master.mu.Unlock()
+	if report[`request_id`] == nil || report[`secret`] == nil {
+		t.Fatalf("申请应携带本机生成的标识与凭据: %+v", report)
 	}
-	if master.report[`hostname`] == `` || master.report[`address`] != `http://10.0.0.2:12395` {
-		t.Fatalf("自报身份不完整: %+v", master.report)
+	if report[`hostname`] == nil || report[`address`] != `http://10.0.0.2:12395` {
+		t.Fatalf("申请自报身份不完整: %+v", report)
+	}
+
+	state, err := svc.RefreshApply()
+	if err != nil {
+		t.Fatalf("轮询审批结果失败: %v", err)
+	}
+	if state.Status != `approved` || state.NodeUuid != nodeUuid {
+		t.Fatalf("应拿到已通过状态: %+v", state)
+	}
+	if got := svc.VerifyReason(apiKey); got != nodeagentdata.VerifyOK {
+		t.Fatalf("领取到的 Key 应能通过本机校验，实际 %v", got)
+	}
+	view, err := svc.Self()
+	if err != nil || !view.Configured || view.NodeUuid != nodeUuid {
+		t.Fatalf("接入状态应显示已配置与节点 UUID: %+v (err=%v)", view, err)
 	}
 }
 
-// TestRegisterToMasterRejected 主节点拒绝（如令牌无效）时如实带出原因，
-// 不静默成功——调用方（CLI / 表单）要能把「已保存但没注册上」讲清楚。
-func TestRegisterToMasterRejected(t *testing.T) {
+// TestApplyRejectedByMaster 主节点拒绝时如实带出原因，不静默成功。
+func TestApplyRejectedByMaster(t *testing.T) {
 	svc := newTestService(t)
-	master := &fakeRegisterMaster{code: http.StatusUnauthorized}
+	master := &fakeApplyMaster{applyCode: http.StatusUnauthorized}
 	srv := httptest.NewServer(master)
 	t.Cleanup(srv.Close)
 
-	if _, err := svc.RegisterToMaster(srv.URL, `tok-bad`, ``); err == nil || !strings.Contains(err.Error(), `接入令牌无效`) {
-		t.Fatalf("拒绝注册应带出原因，实际 %v", err)
+	if _, err := svc.RequestJoin(srv.URL, ``); err == nil || !strings.Contains(err.Error(), `申请被拒绝`) {
+		t.Fatalf("拒绝申请应带出原因，实际 %v", err)
+	}
+}
+
+// TestRequestJoinRequiresMaster 主节点地址缺失按入参不合法拒绝，不发请求。
+func TestRequestJoinRequiresMaster(t *testing.T) {
+	svc := newTestService(t)
+	if _, err := svc.RequestJoin(``, ``); err == nil {
+		t.Fatal(`缺少主节点地址应报错`)
 	}
 }
 
@@ -101,16 +143,5 @@ func TestSelfAddressFallsBackToOutboundIP(t *testing.T) {
 	got := svc.SelfAddress(`http://127.0.0.1:12395`)
 	if !strings.HasPrefix(got, `http://`) || !strings.Contains(got, `:12395`) {
 		t.Fatalf("应推断出带端口的面板地址，实际 %q", got)
-	}
-}
-
-// TestRegisterToMasterRequiresArgs 地址或令牌缺失按入参不合法拒绝，不发请求。
-func TestRegisterToMasterRequiresArgs(t *testing.T) {
-	svc := newTestService(t)
-	if _, err := svc.RegisterToMaster(``, `tok`, ``); err == nil {
-		t.Fatal(`缺少主节点地址应报错`)
-	}
-	if _, err := svc.RegisterToMaster(`http://10.0.0.1:12395`, ``, ``); err == nil {
-		t.Fatal(`缺少令牌应报错`)
 	}
 }

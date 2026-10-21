@@ -26,6 +26,8 @@ interface ReverseProxyColumnsProps {
     record: ProxyItem,
     active: boolean,
   ) => void; /** 启停回调（必填） */
+  /** 是否展示「节点」列（综合视图下需要标明每条资源属于哪台机器） */
+  showNode?: boolean;
 }
 
 export function getReverseProxyColumns({
@@ -33,8 +35,21 @@ export function getReverseProxyColumns({
   onEdit,
   onDelete,
   onToggle,
+  showNode,
 }: ReverseProxyColumnsProps): ColumnsType<ProxyItem> {
+  const nodeColumn: ColumnsType<ProxyItem>[number] = {
+    title: "节点",
+    dataIndex: "node_name",
+    key: "node_name",
+    width: 130,
+    render: (value: string) => (
+      <Tag color={!value || value === "本机" ? "default" : "blue"}>
+        {value || "本机"}
+      </Tag>
+    ),
+  };
   return [
+    ...(showNode ? [nodeColumn] : []),
     {
       title: "名称",
       dataIndex: "name",

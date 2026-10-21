@@ -40,7 +40,9 @@ export {
 export { probeBackend, type BackendProbe } from "./probe";
 export {
   ACTIVE_NODE_RESET_EVENT,
+  ALL_NODES,
   getActiveNode,
+  isAllNodes,
   setActiveNode,
   isNodeScopedURL,
   nodePrefixFor,

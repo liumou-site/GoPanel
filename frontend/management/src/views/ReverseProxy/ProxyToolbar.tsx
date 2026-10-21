@@ -21,6 +21,14 @@ interface Props {
   ) => void; /** 筛选条件变更回调（必填） */
   onSearch: () => void; /** 点击搜索按钮回调（必填） */
   onReset: () => void; /** 点击重置按钮回调（必填） */
+  /** 是否综合视图（显示节点筛选项） */
+  isAll?: boolean;
+  /** 可选受管节点（综合视图的筛选数据源） */
+  nodes?: { uuid: string; name: string }[];
+  /** 当前节点筛选值（空=全部节点） */
+  nodeFilter?: string;
+  /** 节点筛选变更回调 */
+  onNodeFilterChange?: (value: string | undefined) => void;
 }
 
 export default function ProxyToolbar({
@@ -28,6 +36,10 @@ export default function ProxyToolbar({
   onFiltersChange,
   onSearch,
   onReset,
+  isAll,
+  nodes,
+  nodeFilter,
+  onNodeFilterChange,
 }: Props) {
   /** 已安装的落盘目标服务（筛选下拉选项；探测失败时仅下拉为空，不阻断列表） */
   const [targetOptions, setTargetOptions] = useState<
@@ -55,6 +67,22 @@ export default function ProxyToolbar({
   return (
     <Card style={{ marginBottom: 16 }}>
       <Space wrap>
+        {isAll && (
+          <Select
+            placeholder="全部节点"
+            value={nodeFilter}
+            onChange={onNodeFilterChange}
+            style={{ width: 180 }}
+            allowClear
+            options={[
+              { value: "", label: "本机" },
+              ...(nodes || []).map((node) => ({
+                value: node.uuid,
+                label: node.name,
+              })),
+            ]}
+          />
+        )}
         <Input
           placeholder="按名称搜索"
           value={filters.name}

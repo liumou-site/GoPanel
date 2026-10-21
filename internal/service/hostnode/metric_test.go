@@ -112,7 +112,7 @@ func TestAggregateMetricsClampsBucketCenter(t *testing.T) {
 func TestHistoryAndPurge(t *testing.T) {
 	svc, repo := newMetricTestService(t)
 
-	node := &hostnodedata.HostNode{Name: "n1", Address: "http://127.0.0.1:1", Token: "enc"}
+	node := &hostnodedata.HostNode{Name: "n1", Address: "http://127.0.0.1:1", ApiKey: "enc"}
 	node.ApplyDefaults()
 	if err := repo.Create(node); err != nil {
 		t.Fatalf("建节点失败: %v", err)

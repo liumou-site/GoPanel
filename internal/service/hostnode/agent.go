@@ -47,7 +47,7 @@ type agentStatusResponse struct {
 // 失败语义：网络失败与非 200 一律包装成 errNodeUnreachable（调用方据此判离线）；
 // 令牌解密失败与报文解析失败原样返回（本机或协议问题，不是「节点离线」）。
 func agentGet(node *hostnodedata.HostNode, path string, out any) error {
-	token, err := DecryptToken(node.Token)
+	apiKey, err := DecryptAPIKey(node.ApiKey)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func agentGet(node *hostnodedata.HostNode, path string, out any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set(nodeagentdata.HeaderToken, token)
+	req.Header.Set(nodeagentdata.HeaderAPIKey, apiKey)
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf(`%w: %v`, errNodeUnreachable, err)
@@ -82,7 +82,7 @@ func agentGet(node *hostnodedata.HostNode, path string, out any) error {
 // 与 agentGet 的差别：这里**不把网络失败包装成 errNodeUnreachable**——
 // 下发指令的调用方要的是「这台到底怎么失败的」，原样带出错误更有诊断价值。
 func agentPost(node *hostnodedata.HostNode, path string, payload any, out any) error {
-	token, err := DecryptToken(node.Token)
+	apiKey, err := DecryptAPIKey(node.ApiKey)
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func agentPost(node *hostnodedata.HostNode, path string, payload any, out any) e
 	if err != nil {
 		return err
 	}
-	req.Header.Set(nodeagentdata.HeaderToken, token)
+	req.Header.Set(nodeagentdata.HeaderAPIKey, apiKey)
 	req.Header.Set(`Content-Type`, `application/json`)
 	resp, err := client.Do(req)
 	if err != nil {

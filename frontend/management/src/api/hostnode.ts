@@ -1,14 +1,19 @@
 /** 多主机节点管理 API，对应后端 /hostnode 与 /nodeagent REST 路由 */
 
 import { request } from "@/api/client";
-import type { HostNodeFormData, NodeAgentJoinData } from "@/types/host/request";
 import type {
+  HostNodeFormData,
+  HostNodeRejectData,
+  NodeAgentJoinData,
+} from "@/types/host/request";
+import type {
+  HostNodeApplyListResult,
   HostNodeListResult,
   HostNodeMetricRange,
   HostNodeMetricSeries,
-  HostNodeTokenResult,
   HostNodeUpgradeBatchResult,
   HostNodeUpgradeView,
+  NodeAgentApplyState,
   NodeAgentJoinResult,
   NodeAgentSelf,
   NodeConfigResult,
@@ -31,12 +36,33 @@ export function getHostNodeList(params: {
 }
 
 /**
- * 签发节点注册命令：主节点只生成一枚注册令牌（不创建任何节点记录），
- * 令牌明文仅此一次返回；节点在子节点上执行拼出的命令完成自助注册。
+ * 节点接入申请列表（主节点侧）。
+ * status 为空返回全部；管理员在这里同意或拒绝子节点主动提交的申请。
  */
-export function issueHostNodeCommand(data?: { remark?: string }) {
-  return request<HostNodeTokenResult>({
-    url: "/hostnode/command",
+export function getHostNodeApplies(params: {
+  page?: number;
+  size?: number;
+  status?: string;
+}) {
+  return request<HostNodeApplyListResult>({
+    url: "/hostnode/applies",
+    method: "GET",
+    params,
+  });
+}
+
+/** 同意接入申请：创建节点并下发与该节点 UUID 绑定的专属 API Key */
+export function approveHostNodeApply(uuid: string) {
+  return request<{ uuid: string; name: string }>({
+    url: `/hostnode/applies/${uuid}/approve`,
+    method: "POST",
+  });
+}
+
+/** 拒绝接入申请（remark 会回传给申请方展示） */
+export function rejectHostNodeApply(uuid: string, data?: HostNodeRejectData) {
+  return request<void>({
+    url: `/hostnode/applies/${uuid}/reject`,
     method: "POST",
     data: data ?? {},
   });
@@ -60,14 +86,6 @@ export function deleteHostNode(uuid: string) {
 export function checkHostNode(uuid: string) {
   return request<{ status: string }>({
     url: `/hostnode/${uuid}/check`,
-    method: "POST",
-  });
-}
-
-/** 重新签发节点令牌（重置后子节点需重新粘贴） */
-export function resetHostNodeToken(uuid: string) {
-  return request<HostNodeTokenResult>({
-    url: `/hostnode/${uuid}/token`,
     method: "POST",
   });
 }
@@ -99,15 +117,23 @@ export function getNodeAgentSelf() {
 }
 
 /**
- * 保存本机接入信息（主节点地址 + 令牌）。
- * 保存成功后子节点会立即向主节点自报身份完成注册；主节点暂不可达时
- * registered=false 并带 warning（接入信息已保存，可重试）。
+ * 提交本机接入申请（只填主节点地址）。
+ * 保存成功后本机立即向主节点提交申请；主节点暂不可达时 applied=false
+ * 并带 warning（地址已保存，可重试）。
  */
 export function joinNodeAgent(data: NodeAgentJoinData) {
   return request<NodeAgentJoinResult>({
     url: "/nodeagent/self",
     method: "PUT",
     data,
+  });
+}
+
+/** 主动轮询审批结果（同意后领取专属 API Key） */
+export function refreshNodeAgent() {
+  return request<NodeAgentApplyState>({
+    url: "/nodeagent/self/refresh",
+    method: "POST",
   });
 }
 

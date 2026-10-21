@@ -62,7 +62,7 @@ type Target struct {
 	Uuid   string // 目标节点 UUID（错误上下文里要能认出打的是哪台）
 	Scheme string // http / https
 	Host   string // host:port
-	Token  string // 节点接入令牌明文
+	ApiKey string // 节点专属 API Key 明文（内嵌节点 UUID）
 }
 
 // Endpoint 目标节点的接入地址（形如 http://10.0.0.2:12395）。
@@ -78,7 +78,7 @@ func (s *Service) Resolve(uuid string) (*Target, error) {
 	if err != nil || parsed.Host == `` {
 		return nil, errInvalidAddress
 	}
-	return &Target{Uuid: uuid, Scheme: parsed.Scheme, Host: parsed.Host, Token: access.Token}, nil
+	return &Target{Uuid: uuid, Scheme: parsed.Scheme, Host: parsed.Host, ApiKey: access.ApiKey}, nil
 }
 
 // NewReverseProxy 构造到目标节点的反向代理。
@@ -95,12 +95,12 @@ func NewReverseProxy(target *Target, agentPath string, onError func(http.Respons
 			out.URL.Path = nodeagentdata.APIPrefix + normalizePath(agentPath)
 			out.URL.RawPath = ``
 			out.Host = target.Host
-			// 主节点凭据不外泄到节点：节点侧只认 X-Node-Token
+			// 主节点凭据不外泄到节点：节点侧只认该节点专属的 X-Node-API-Key
 			out.Header.Del(`Authorization`)
 			out.Header.Del(`Cookie`)
 			out.Header.Del(`EntranceCode`)
 			pr.SetXForwarded()
-			out.Header.Set(nodeagentdata.HeaderToken, target.Token)
+			out.Header.Set(nodeagentdata.HeaderAPIKey, target.ApiKey)
 		},
 		ErrorHandler: onError,
 	}

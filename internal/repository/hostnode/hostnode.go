@@ -51,6 +51,15 @@ func (r *Repo) Update(m *hostnodedata.HostNode) error {
 	return dbx.Save(m).Error
 }
 
+// UpdateFields 按列更新节点（避免全量 Save 把凭据列一起写回）。
+func (r *Repo) UpdateFields(uuid string, fields map[string]interface{}) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&hostnodedata.HostNode{}).Where(`uuid = ?`, uuid).Updates(fields).Error
+}
+
 // UpdateStatus 更新节点状态（在线状态、版本与最后检查时间）。
 func (r *Repo) UpdateStatus(p *hostnodedata.StatusUpdate) error {
 	dbx, err := store.GetDB()

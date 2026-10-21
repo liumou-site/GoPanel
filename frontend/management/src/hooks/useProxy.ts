@@ -1,4 +1,9 @@
-/** 反向代理数据逻辑：列表 / 分页 / 搜索筛选 / 增删改 */
+/**
+ * 反向代理数据逻辑：列表 / 分页 / 搜索筛选 / 增删改
+ *
+ * 综合视图（isAll）下没有「当前节点」这一概念：本机与所有受管节点的网站
+ * 并行拉取后合并，前端按节点筛选、按页切片；写操作必须先切到具体节点。
+ */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
@@ -8,8 +13,10 @@ import {
   editProxy,
   getProxyDetail,
   getProxyList,
+  getProxyListAt,
   toggleProxySite,
 } from "@/api/proxy";
+import { useNode } from "@/context/NodeContext";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import type {
   ProxyDetailResult,
@@ -35,26 +42,62 @@ const emptyFilters: ProxyFilters = {
 };
 
 export function useProxy() {
+  const { nodes, isAll } = useNode();
   const [data, setData] = useState<ProxyItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState<ProxyFilters>(emptyFilters);
+  /** 综合视图下的全量合并结果（按节点筛选与前端分页都基于它） */
+  const [allRows, setAllRows] = useState<ProxyItem[]>([]);
+  /** 综合视图的节点筛选项（空=全部节点） */
+  const [nodeFilter, setNodeFilter] = useState<string | undefined>();
 
   const load = useCallback(
     async (p = page, ps = pageSize, f = filters) => {
       setLoading(true);
       try {
-        const res = await getProxyList({
-          page: p,
-          size: ps,
+        const params = {
           like_name: f.name || undefined,
           type: f.type,
           status: f.status,
           like_domain: f.domain || undefined,
           deploy_target: f.target,
-        });
+        };
+        if (isAll) {
+          // 综合视图：本机 + 各受管节点并行拉取后合并；单节点失败不影响整体
+          const [local, ...remotes] = await Promise.all([
+            getProxyListAt(``, { ...params, page: 1, size: 200 }),
+            ...nodes.map(async (node) => {
+              try {
+                const res = await getProxyListAt(node.uuid, {
+                  ...params,
+                  page: 1,
+                  size: 200,
+                });
+                return (res.list || []).map((item) => ({
+                  ...item,
+                  node_uuid: node.uuid,
+                  node_name: node.name,
+                }));
+              } catch {
+                return [] as ProxyItem[];
+              }
+            }),
+          ]);
+          setAllRows([
+            ...(local.list || []).map((item) => ({
+              ...item,
+              node_uuid: ``,
+              node_name: "本机",
+            })),
+            ...remotes.flat(),
+          ]);
+          return;
+        }
+        const res = await getProxyList({ ...params, page: p, size: ps });
+        setAllRows([]);
         setData(res.list || []);
         setTotal(res.total || 0);
       } catch (err) {
@@ -63,14 +106,25 @@ export function useProxy() {
         setLoading(false);
       }
     },
-    [page, pageSize, filters],
+    [page, pageSize, filters, isAll, nodes],
   );
+
+  // 综合视图：先按节点筛选，再按页切片（后端分页在跨节点场景下没有意义）
+  useEffect(() => {
+    if (!isAll) return;
+    const filtered = nodeFilter
+      ? allRows.filter((row) => (row.node_uuid || ``) === nodeFilter)
+      : allRows;
+    const start = (page - 1) * pageSize;
+    setData(filtered.slice(start, start + pageSize));
+    setTotal(filtered.length);
+  }, [allRows, nodeFilter, page, pageSize, isAll]);
 
   useEffect(() => {
     load(1, pageSize, emptyFilters);
-    // 仅首屏加载一次，后续分页/搜索由交互显式触发
+    // 首屏与「综合/单节点」切换时重新拉取
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isAll]);
 
   const search = useCallback(() => {
     setPage(1);
@@ -155,6 +209,11 @@ export function useProxy() {
     total,
     filters,
     setFilters,
+    /** 是否综合视图（写操作需先切换到具体节点） */
+    isAll,
+    /** 综合视图的节点筛选值（空=全部节点） */
+    nodeFilter,
+    setNodeFilter,
     search,
     reset,
     changePage,

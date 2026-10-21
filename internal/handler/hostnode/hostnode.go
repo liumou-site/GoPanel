@@ -30,13 +30,15 @@ func New(svc *hostnodesvc.Service) *Handler {
 
 // Register 注册路由（需登录）。
 //
-// 注意：这里**没有**新增节点的入口——节点记录只能由节点持注册令牌
-// 自助注册产生（POST /api/agent/register，见 join.go RegisterNode）。
-// 主节点侧只签发注册命令（/command）与管理已注册的节点。
+// 注意：这里**没有**新增节点、也没有重置凭据的入口——
+//   - 节点记录只能由「子节点发起申请 → 管理员同意」产生（见 join.go）；
+//   - API Key 由主节点在同意时下发，不可手动修改/重置，只能删除节点使其失效。
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(``, h.Index)
-	// 签发注册命令（令牌明文只返回一次，不创建任何节点记录）
-	g.POST(`/command`, h.IssueCommand)
+	// 接入申请：列表 + 同意 / 拒绝（静态段优先于 :id）
+	g.GET(`/applies`, h.Applies)
+	g.POST(`/applies/:id/approve`, h.Approve)
+	g.POST(`/applies/:id/reject`, h.Reject)
 	g.GET(`/:id`, h.Get)
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
@@ -49,7 +51,6 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/upgrade/check`, h.UpgradeCheckAll)
 	g.POST(`/upgrade`, h.UpgradeBatch)
 	g.POST(`/:id/push`, h.Push)
-	g.POST(`/:id/token`, h.ResetToken)
 }
 
 // Index 分页查询节点列表。
@@ -79,32 +80,6 @@ func (h *Handler) Index(c *gin.Context) {
 		return
 	}
 	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
-}
-
-// ResetToken 重新签发节点接入令牌（明文只返回一次）。
-//
-// @Summary 重置节点令牌
-// @Description 重新签发指定节点的接入令牌；重置后子节点需重新粘贴新令牌
-// @Tags hostnode
-// @Produce json
-// @Param id path int true "节点ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /hostnode/{id}/token [post]
-func (h *Handler) ResetToken(c *gin.Context) {
-	uuid, ok := params.Uuid(c, "id")
-	if !ok {
-		return
-	}
-	token, err := h.svc.ResetToken(uuid)
-	if err != nil {
-		if errors.Is(err, berrors.ErrNotFound) {
-			response.NotFound(c, "节点不存在")
-			return
-		}
-		response.ServerError(c, "重置节点令牌失败")
-		return
-	}
-	response.OK(c, hostnodedata.TokenResult{Token: token})
 }
 
 // Edit 编辑主机节点。

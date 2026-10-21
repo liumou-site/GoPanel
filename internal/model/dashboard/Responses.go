@@ -15,9 +15,14 @@ type Summary struct {
 	// BackendNodesOnline / Offline 后端节点在线 / 离线数（unknown 计入离线）
 	BackendNodesOnline  int64 `json:"backend_nodes_online"`
 	BackendNodesOffline int64 `json:"backend_nodes_offline"`
-	HostNodes           int64 `json:"host_nodes"`   // 主机节点数量
-	SSHHosts            int64 `json:"ssh_hosts"`    // 堡垒机主机数量
-	DNSAccounts         int64 `json:"dns_accounts"` // DNS 账号数量
+	HostNodes           int64 `json:"host_nodes"` // 主机节点数量
+	// HostNodesOnline / Offline 主机节点在线 / 离线数（unknown 计入离线）
+	HostNodesOnline  int64 `json:"host_nodes_online"`
+	HostNodesOffline int64 `json:"host_nodes_offline"`
+	// HostNodeApplies 待审批的接入申请数（子节点主动申请，等她/他点同意）
+	HostNodeApplies int64 `json:"host_node_applies"`
+	SSHHosts        int64 `json:"ssh_hosts"`    // 堡垒机主机数量
+	DNSAccounts     int64 `json:"dns_accounts"` // DNS 账号数量
 	// DNSAccountsOK / Fail 连接检测正常 / 失败数（unknown=未检测不计入）
 	DNSAccountsOK   int64 `json:"dns_accounts_ok"`
 	DNSAccountsFail int64 `json:"dns_accounts_fail"`

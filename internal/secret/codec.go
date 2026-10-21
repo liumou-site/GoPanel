@@ -36,15 +36,17 @@ const (
 	ContextDatabaseCredential = `gopanel.database.credential.v1`
 	// ContextRegistryCredential Docker 镜像仓库登录密码
 	ContextRegistryCredential = `gopanel.registry.credential.v1`
-	// ContextHostNodeToken 多主机节点令牌（主节点下发，随 /agent/* 的 X-Node-Token 头校验）
-	ContextHostNodeToken = `gopanel.hostnode.token.v1` // #nosec G101 -- 加密上下文标识，非凭据
-	// ContextNodeAgentToken 本机 agent 接入令牌（子节点侧保存主节点下发的令牌，校验 /api/agent/* 请求）
+	// ContextHostNodeAPIKey 节点专属 API Key（主节点侧保管，随 /agent/* 的 X-Node-API-Key 头校验）
+	ContextHostNodeAPIKey = `gopanel.hostnode.apikey.v1` // #nosec G101 -- 加密上下文标识，非凭据
+	// ContextNodeAgentAPIKey 节点专属 API Key（子节点侧保管，校验 /api/agent/* 请求）
 	//
-	// 与 ContextHostNodeToken 是同一枚令牌的两端：主节点用前者加密保管，
+	// 与 ContextHostNodeAPIKey 是同一枚 Key 的两端：主节点用前者加密保管，
 	// 子节点用后者加密保管；域分离是硬边界，两端不得互换 context 解密。
-	ContextNodeAgentToken = `gopanel.nodeagent.token.v1` // #nosec G101 -- 加密上下文标识，非凭据
+	ContextNodeAgentAPIKey = `gopanel.nodeagent.apikey.v1` // #nosec G101 -- 加密上下文标识，非凭据
 	// ContextProxyAuthUser 站点授权访问用户密码（HTTP Basic Auth，渲染 htpasswd / basic_auth 时解密）
 	ContextProxyAuthUser = `gopanel.proxy.auth_user.v1`
+	// ContextNodeAgentApply 子节点接入申请凭据（轮询审批结果时证明「申请是我提的」）
+	ContextNodeAgentApply = `gopanel.nodeagent.apply.v1` // #nosec G101 -- 加密上下文标识，非凭据
 )
 
 // cipherPrefix 当前唯一密文格式前缀

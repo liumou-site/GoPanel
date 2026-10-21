@@ -43,7 +43,7 @@ func (a *upgradeAgent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Unlock()
 
-	if token == `` || r.Header.Get("X-Node-Token") != token {
+	if token == `` || r.Header.Get("X-Node-API-Key") != token {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}

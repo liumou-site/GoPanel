@@ -59,8 +59,8 @@ func migrateModels() []tabler {
 		&proxydata.ReverseProxy{},
 		&hostnodedata.HostNode{},
 		&firewalldata.PortForwardRecord{},
-		// 节点注册令牌（主节点只签发、不建节点；节点持令牌自报身份后才产生 host_node）
-		&hostnodedata.NodeJoin{},
+		// 节点接入申请（子节点主动申请 → 管理员审批 → 下发专属 API Key）
+		&hostnodedata.NodeApply{},
 		// 节点性能时序样本（60 秒 × 7 天保留窗口，见 model/hostnode.Metric.go）
 		&hostnodedata.NodeMetric{},
 		&registrydata.Registry{},

@@ -9,7 +9,7 @@
  */
 import { Select, Tag } from "antd";
 import { CloudServerOutlined, WarningOutlined } from "@ant-design/icons";
-import { LOCAL_NODE_KEY, useNode } from "@/context/NodeContext";
+import { ALL_NODES_KEY, LOCAL_NODE_KEY, useNode } from "@/context/NodeContext";
 import type { HostNodeItem } from "@/types/host/response";
 import "./node-switcher.css";
 
@@ -66,6 +66,7 @@ export function NodeSwitcher() {
       popupMatchSelectWidth={false}
       title="选择要管理的节点"
       options={[
+        { value: ALL_NODES_KEY, label: "全部节点（综合）" },
         { value: LOCAL_NODE_KEY, label: "本机（主节点）" },
         ...nodes.map((node: HostNodeItem) => ({
           value: node.uuid,
@@ -81,8 +82,30 @@ export function NodeSwitcher() {
  * 未命中条件时返回 null，调用方可无脑挂载。
  */
 export function NodeBanner({ pathname }: { pathname: string }) {
-  const { nodes, current, isLocal, switchNode } = useNode();
+  const { nodes, current, isLocal, isAll, switchNode } = useNode();
   if (isLocal || !current || !isResourceRoute(pathname)) return null;
+  if (isAll) {
+    // 综合视图：资源按节点汇总展示；写操作需要先落到具体节点
+    return (
+      <div className="gpt-node-banner">
+        <CloudServerOutlined className="gpt-node-banner-icon" />
+        <span className="gpt-node-banner-text">
+          当前为<b>综合视图</b>：跨节点汇总展示（网站资源可按节点筛选）
+        </span>
+        <span className="gpt-node-banner-tip">
+          <WarningOutlined /> 新增 / 修改 /
+          删除等写操作请先在右上角切换到具体节点
+        </span>
+        <button
+          type="button"
+          className="gpt-node-banner-back"
+          onClick={() => switchNode(LOCAL_NODE_KEY)}
+        >
+          切到本机
+        </button>
+      </div>
+    );
+  }
   const detail = nodes.find((item: HostNodeItem) => item.uuid === current.uuid);
 
   return (

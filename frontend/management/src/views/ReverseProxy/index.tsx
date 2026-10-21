@@ -20,6 +20,7 @@ import {
 } from "@/api/proxy";
 import { reportError } from "@/utils/error";
 import { useProxy } from "@/hooks/useProxy";
+import { useNode } from "@/context/NodeContext";
 import ProxyColumns from "./ProxyColumns";
 import ProxyForm from "./ProxyForm";
 import ProxyDetail from "./ProxyDetail";
@@ -29,6 +30,7 @@ import ConfigFileDrawer from "./ConfigFileDrawer";
 
 export default function ManagerReverseProxy() {
   const proxy = useProxy();
+  const { nodes } = useNode();
   const [formOpen, setFormOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<ProxyItem | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -45,12 +47,21 @@ export default function ManagerReverseProxy() {
       .catch((e) => message.error(reportError(e, "加载网站服务状态失败")));
   }, []);
 
+  /** 综合视图下所有写操作都必须先落到具体节点，避免改错机器 */
+  const requireNode = (): boolean => {
+    if (!proxy.isAll) return true;
+    message.warning("综合视图只读：请先在右上角切换到具体节点再操作");
+    return false;
+  };
+
   const handleCreate = () => {
+    if (!requireNode()) return;
     setEditRecord(null);
     setFormOpen(true);
   };
 
   const handleEdit = (record: ProxyItem) => {
+    if (!requireNode()) return;
     setEditRecord(record);
     setFormOpen(true);
   };
@@ -151,16 +162,28 @@ export default function ManagerReverseProxy() {
         onFiltersChange={(f) => proxy.setFilters(f)}
         onSearch={proxy.search}
         onReset={proxy.reset}
+        isAll={proxy.isAll}
+        nodes={nodes}
+        nodeFilter={proxy.nodeFilter}
+        onNodeFilterChange={(value) => {
+          proxy.setNodeFilter(value === "" ? "" : value);
+          proxy.changePage(1, proxy.pageSize);
+        }}
       />
       <Card>
         <Table<ProxyItem>
           rowKey="uuid"
           loading={proxy.loading}
           columns={ProxyColumns({
+            showNode: proxy.isAll,
             onView: handleView,
             onEdit: handleEdit,
-            onDelete: proxy.remove,
-            onToggle: proxy.toggle,
+            onDelete: (record) => {
+              if (requireNode()) void proxy.remove(record);
+            },
+            onToggle: (record, active) => {
+              if (requireNode()) void proxy.toggle(record, active);
+            },
           })}
           dataSource={proxy.data}
           pagination={{

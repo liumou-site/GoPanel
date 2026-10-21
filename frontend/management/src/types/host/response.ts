@@ -7,8 +7,8 @@ export interface HostNodeItem {
   name: string;
   /** 下行数据：节点地址 */
   address: string;
-  /** 下行数据：是否已配置节点接入令牌（凭据明文不下发） */
-  has_token: boolean;
+  /** 下行数据：是否已下发专属 API Key（凭据明文不下发） */
+  has_api_key: boolean;
   /** 下行数据：节点状态 */
   status: string;
   /** 下行数据：节点 agent 版本 */
@@ -35,31 +35,80 @@ export interface HostNodeItem {
 
 export type HostNodeListResult = ListResult<HostNodeItem>;
 
-/**
- * 节点接入令牌下发结果（签发注册命令 / 重置令牌）。
- * token 只在这一次响应里出现，之后服务端无法再还原——务必提示用户立即保存。
- */
-export interface HostNodeTokenResult {
-  /** 下行数据：节点接入令牌明文（仅此一次） */
-  token: string;
+/** 节点接入申请（主节点侧「待审批」列表） */
+export interface HostNodeApplyItem {
+  /** 下行数据：申请 ID */
+  uuid: string;
+  /** 下行数据：子节点幂等键 */
+  request_id: string;
+  /** 下行数据：节点主机名 */
+  hostname: string;
+  /** 下行数据：节点自报地址 */
+  address: string;
+  /** 下行数据：节点版本 */
+  version: string;
+  /** 下行数据：操作系统 */
+  os: string;
+  /** 下行数据：架构 */
+  arch: string;
+  /** 下行数据：状态 pending / approved / rejected */
+  status: string;
+  /** 下行数据：审批通过后绑定的节点 UUID */
+  node_uuid: string;
+  /** 下行数据：API Key 领取时间（0=未领取） */
+  delivered_at: number;
+  /** 下行数据：备注（拒绝原因等） */
+  remark?: string;
+  /** 下行数据：创建时间（Unix 秒） */
+  created: number;
+  /** 下行数据：更新时间（Unix 秒） */
+  updated: number;
 }
 
-/** 本机保存接入信息后的注册结果（子节点侧） */
+export type HostNodeApplyListResult = ListResult<HostNodeApplyItem>;
+
+/** 本机提交接入申请后的结果（子节点侧） */
 export interface NodeAgentJoinResult {
-  /** 下行数据：是否已在主节点完成注册 */
-  registered: boolean;
-  /** 下行数据：主节点分配的节点 UUID（未注册为空） */
+  /** 下行数据：是否已成功提交申请 */
+  applied: boolean;
+  /** 下行数据：申请状态 pending / approved / rejected */
+  status: string;
+  /** 下行数据：申请 ID（轮询用） */
+  apply_uuid: string;
+  /** 下行数据：节点 UUID（审批通过后） */
   node_uuid: string;
-  /** 下行数据：注册失败说明（接入信息已保存，可重试） */
+  /** 下行数据：提交失败说明（地址已保存，可重试） */
   warning: string;
+}
+
+/** 审批结果轮询（子节点侧；api_key 仅首次领取返回） */
+export interface NodeAgentApplyState {
+  /** 下行数据：申请 ID */
+  uuid: string;
+  /** 下行数据：状态 */
+  status: string;
+  /** 下行数据：节点 UUID */
+  node_uuid: string;
+  /** 下行数据：主节点分配的节点名 */
+  name: string;
+  /** 下行数据：专属 API Key 明文（仅首次领取） */
+  api_key: string;
+  /** 下行数据：备注（拒绝原因等） */
+  remark?: string;
 }
 
 /** 本机节点接入状态 */
 export interface NodeAgentSelf {
-  /** 下行数据：是否已保存接入令牌 */
+  /** 下行数据：是否已领取专属 API Key */
   configured: boolean;
-  /** 下行数据：已接入的主节点访问地址（未接入为空） */
+  /** 下行数据：已配置的主节点访问地址（未配置为空） */
   master: string;
+  /** 下行数据：本机节点 UUID（审批通过后由主节点下发） */
+  node_uuid: string;
+  /** 下行数据：最近一次接入申请 ID */
+  apply_uuid: string;
+  /** 下行数据：申请状态 pending / approved / rejected */
+  apply_status: string;
   /** 下行数据：本机主机名 */
   hostname: string;
   /** 下行数据：本机 agent 版本 */

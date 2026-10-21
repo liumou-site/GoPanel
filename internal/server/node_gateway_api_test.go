@@ -104,49 +104,99 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	masterCookie := proxyLogin(t, master.Engine)
 	nodeCookie := proxyLogin(t, node.Engine)
 
-	// 主节点签发注册命令 → 节点持令牌自报身份注册（地址指向子节点的真实 HTTP 服务）
-	nodeUUID, nodeToken := issueAndRegisterNode(t, issueNodeParams{
-		base: masterSrv.URL, cookie: masterCookie, address: nodeSrv.URL, hostname: `node-a`,
-	})
-
-	agentHeaders := map[string]string{"X-Node-Token": nodeToken}
-
 	// 未接入前：本机接入状态为未配置，agent 接口一律 401
 	{
 		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
 		if code != http.StatusOK || !strings.Contains(out, `"configured":false`) {
 			t.Fatalf("初始本机接入状态应为未配置，实际 %d: %s", code, out)
 		}
-		if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status", headers: agentHeaders}); code != http.StatusUnauthorized {
+		if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status",
+			headers: map[string]string{"X-Node-API-Key": "gnk_node-x_whatever"}}); code != http.StatusUnauthorized {
 			t.Fatalf("未接入时 agent 接口应 401，实际 %d", code)
 		}
 	}
 
-	// 子节点保存接入信息（等价于用户到子节点「本机接入」处粘贴，或执行注册命令）
+	// 子节点只填主节点地址 → 提交接入申请（此刻还没有任何凭据）
 	{
-		body, _ := json.Marshal(map[string]any{"master": masterSrv.URL, "token": nodeToken})
+		body, _ := json.Marshal(map[string]any{"master": masterSrv.URL, "address": nodeSrv.URL})
 		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
-		if code != http.StatusOK {
-			t.Fatalf("保存接入信息应 200，实际 %d: %s", code, out)
-		}
-		_, out = httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
-		if !strings.Contains(out, `"configured":true`) || !strings.Contains(out, `"master":"`+masterSrv.URL+`"`) {
-			t.Fatalf("保存后状态应为已接入且记住主节点地址: %s", out)
+		if code != http.StatusOK || !strings.Contains(out, `"applied":true`) || !strings.Contains(out, `"status":"pending"`) {
+			t.Fatalf("提交接入申请应成功且待审批，实际 %d: %s", code, out)
 		}
 	}
 
+	// 主节点审批：创建节点并下发与节点 UUID 绑定的 Key
+	var nodeUUID string
+	{
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/applies?status=pending"})
+		if code != http.StatusOK {
+			t.Fatalf("查询待审批应 200，实际 %d: %s", code, out)
+		}
+		var list struct {
+			Data struct {
+				List []struct {
+					Uuid string `json:"uuid"`
+				} `json:"list"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(out), &list); err != nil || len(list.Data.List) == 0 {
+			t.Fatalf("待审批列表应有记录: %s (err=%v)", out, err)
+		}
+		applyUUID := list.Data.List[0].Uuid
+		code, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/applies/" + applyUUID + "/approve"})
+		if code != http.StatusOK {
+			t.Fatalf("审批应 200，实际 %d: %s", code, out)
+		}
+		var approved struct {
+			Data struct {
+				Uuid string `json:"uuid"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal([]byte(out), &approved)
+		nodeUUID = approved.Data.Uuid
+		if nodeUUID == `` {
+			t.Fatalf("审批应返回节点 UUID: %s", out)
+		}
+	}
+
+	// 子节点领取 Key 并确认已接入
+	var nodeApiKey string
+	{
+		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPost, path: "/api/nodeagent/self/refresh"})
+		if code != http.StatusOK {
+			t.Fatalf("刷新审批结果应 200，实际 %d: %s", code, out)
+		}
+		var r struct {
+			Data struct {
+				ApiKey   string `json:"api_key"`
+				NodeUuid string `json:"node_uuid"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal([]byte(out), &r)
+		nodeApiKey = r.Data.ApiKey
+		if nodeApiKey == `` || r.Data.NodeUuid != nodeUUID {
+			t.Fatalf("应领取到绑定节点 UUID 的 Key: %s", out)
+		}
+		code, out = httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
+		if code != http.StatusOK || !strings.Contains(out, `"configured":true`) || !strings.Contains(out, `"master":"`+masterSrv.URL+`"`) {
+			t.Fatalf("领取后状态应为已接入且记住主节点地址: %d %s", code, out)
+		}
+	}
+	agentHeaders := map[string]string{"X-Node-API-Key": nodeApiKey}
+
 	// 地址非法：400，且不影响已生效的接入
 	{
-		body, _ := json.Marshal(map[string]any{"master": "10.0.0.1:12395", "token": "tok-x"})
+		body, _ := json.Marshal(map[string]any{"master": "10.0.0.1:12395"})
 		code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
 		if code != http.StatusBadRequest {
 			t.Fatalf("非法主节点地址应 400，实际 %d", code)
 		}
 	}
 
-	// 错误令牌：401
-	if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status", headers: map[string]string{"X-Node-Token": "wrong-token"}}); code != http.StatusUnauthorized {
-		t.Fatalf("错误令牌应 401，实际 %d", code)
+	// 错误 Key：401
+	if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status",
+		headers: map[string]string{"X-Node-API-Key": "gnk_" + nodeUUID + "_wrong"}}); code != http.StatusUnauthorized {
+		t.Fatalf("错误 Key 应 401，实际 %d", code)
 	}
 
 	// 正确令牌：200 + 版本信息

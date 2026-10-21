@@ -9,8 +9,8 @@ import (
 
 // TestSetJoinNormalizesMaster 主节点地址的规范化与拒收。
 //
-// 地址由「注册命令」把浏览器当前访问地址直接写进命令，一旦收下不可用的地址，
-// 节点会静默地永远连不上主节点，因此这里逐个守住边界。
+// 地址由接入命令或表单直接写入，一旦收下不可用的地址，节点会静默地永远
+// 连不上主节点，因此这里逐个守住边界。
 func TestSetJoinNormalizesMaster(t *testing.T) {
 	svc := newTestService(t)
 
@@ -24,7 +24,7 @@ func TestSetJoinNormalizesMaster(t *testing.T) {
 		`https:///path`,        // 缺主机
 	}
 	for _, master := range invalid {
-		if err := svc.SetJoin(master, `tok-1`); !errors.Is(err, berrors.ErrInvalidInput) {
+		if _, err := svc.SetJoin(master); !errors.Is(err, berrors.ErrInvalidInput) {
 			t.Fatalf("地址 %q 应被拒绝，实际 %v", master, err)
 		}
 	}
@@ -38,21 +38,26 @@ func TestSetJoinNormalizesMaster(t *testing.T) {
 		{`https://panel.example.com/admin`, `https://panel.example.com/admin`},
 	}
 	for _, item := range valid {
-		if err := svc.SetJoin(item.input, `tok-1`); err != nil {
+		got, err := svc.SetJoin(item.input)
+		if err != nil {
 			t.Fatalf("地址 %q 应被接受，实际 %v", item.input, err)
+		}
+		if got != item.want {
+			t.Fatalf("地址 %q 规范化应为 %q，实际 %q", item.input, item.want, got)
 		}
 		master, err := svc.Master()
 		if err != nil || master != item.want {
-			t.Fatalf("地址 %q 规范化应为 %q，实际 %q (err=%v)", item.input, item.want, master, err)
+			t.Fatalf("地址 %q 应落库为 %q，实际 %q (err=%v)", item.input, item.want, master, err)
 		}
 	}
 }
 
-// TestLeaveClearsMaster 解除接入须同时清掉主节点地址（否则面板会显示「已接入 X」却无法工作）。
+// TestLeaveClearsMaster 解除接入须同时清掉主节点地址（否则面板会显示
+// 「已接入 X」却无法工作）。
 func TestLeaveClearsMaster(t *testing.T) {
 	svc := newTestService(t)
-	if err := svc.SetJoin(testMaster, `tok-1`); err != nil {
-		t.Fatalf("接入失败: %v", err)
+	if _, err := svc.SetJoin(testMaster); err != nil {
+		t.Fatalf("保存地址失败: %v", err)
 	}
 	if master, err := svc.Master(); err != nil || master != testMaster {
 		t.Fatalf("接入后应记住主节点地址，实际 %q (err=%v)", master, err)

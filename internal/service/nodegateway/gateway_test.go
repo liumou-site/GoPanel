@@ -43,7 +43,7 @@ func TestReverseProxyRewritesRequest(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got.path = r.URL.Path
 		got.query = r.URL.RawQuery
-		got.token = r.Header.Get(`X-Node-Token`)
+		got.token = r.Header.Get(`X-Node-API-Key`)
 		got.auth = r.Header.Get(`Authorization`)
 		got.cookie = r.Header.Get(`Cookie`)
 		got.entrance = r.Header.Get(`EntranceCode`)
@@ -57,7 +57,7 @@ func TestReverseProxyRewritesRequest(t *testing.T) {
 		t.Fatalf("解析后端地址失败: %v", err)
 	}
 
-	front := newProxyFront(t, &Target{Scheme: u.Scheme, Host: u.Host, Token: `tok-1`})
+	front := newProxyFront(t, &Target{Scheme: u.Scheme, Host: u.Host, ApiKey: `gnk_node-uuid_tok-1`})
 	req, err := http.NewRequest(http.MethodGet, front.URL+`/node-uuid/port/list?a=1`, nil)
 	if err != nil {
 		t.Fatalf("构造请求失败: %v", err)
@@ -81,8 +81,8 @@ func TestReverseProxyRewritesRequest(t *testing.T) {
 	if got.query != `a=1` {
 		t.Fatalf("查询串应保留，实际 %q", got.query)
 	}
-	if got.token != `tok-1` {
-		t.Fatalf("应带上 X-Node-Token，实际 %q", got.token)
+	if got.token != `gnk_node-uuid_tok-1` {
+		t.Fatalf("应带上该节点专属的 X-Node-API-Key，实际 %q", got.token)
 	}
 	if got.auth != `` || got.cookie != `` || got.entrance != `` {
 		t.Fatalf("主节点凭据不应外泄到节点: auth=%q cookie=%q entrance=%q", got.auth, got.cookie, got.entrance)
@@ -95,7 +95,7 @@ func TestReverseProxyRewritesRequest(t *testing.T) {
 // TestReverseProxyBackendDown 节点不可达时必须走 onError（不静默返回空响应）。
 func TestReverseProxyBackendDown(t *testing.T) {
 	// 127.0.0.1:1 必然不可达
-	front := newProxyFront(t, &Target{Scheme: `http`, Host: `127.0.0.1:1`, Token: `tok`})
+	front := newProxyFront(t, &Target{Scheme: `http`, Host: `127.0.0.1:1`, ApiKey: `gnk_node-uuid_tok`})
 	resp, err := http.Get(front.URL + `/u/proxy/sites`)
 	if err != nil {
 		t.Fatalf("请求失败: %v", err)
@@ -111,13 +111,13 @@ func TestReverseProxyBackendDown(t *testing.T) {
 }
 
 // TestReverseProxyWebSocketTunnel 反代须透传 WebSocket Upgrade：
-// 子节点按 X-Node-Token 放行并推帧，浏览器经主节点隧道收到同一帧。
+// 子节点按 X-Node-API-Key 放行并推帧，浏览器经主节点隧道收到同一帧。
 // 这是「子节点 ↔ 主节点 WS 通讯」的网关侧验证——终端 / 日志流 / 指标流
 // 全部依赖这条隧道，升级失败会在浏览器侧表现为「连接失败」而非可诊断的 502。
 func TestReverseProxyWebSocketTunnel(t *testing.T) {
 	var gotToken string
 	child := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotToken = r.Header.Get(`X-Node-Token`)
+		gotToken = r.Header.Get(`X-Node-API-Key`)
 		up := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 		conn, err := up.Upgrade(w, r, nil)
 		if err != nil {
@@ -134,15 +134,15 @@ func TestReverseProxyWebSocketTunnel(t *testing.T) {
 		t.Fatalf("解析子节点地址失败: %v", err)
 	}
 
-	front := newProxyFront(t, &Target{Scheme: u.Scheme, Host: u.Host, Token: `tok-ws`})
+	front := newProxyFront(t, &Target{Scheme: u.Scheme, Host: u.Host, ApiKey: `gnk_node-uuid_tok-ws`})
 	wsURL := `ws` + strings.TrimPrefix(front.URL, `http`) + `/node-uuid/system/metrics_stream`
 	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
 	if err != nil {
 		t.Fatalf("经主节点建立 WS 隧道失败: %v", err)
 	}
 	defer func() { _ = conn.Close() }()
-	if gotToken != `tok-ws` {
-		t.Fatalf("子节点应收到 X-Node-Token，实际 %q", gotToken)
+	if gotToken != `gnk_node-uuid_tok-ws` {
+		t.Fatalf("子节点应收到 X-Node-API-Key，实际 %q", gotToken)
 	}
 	_, msg, err := conn.ReadMessage()
 	if err != nil {

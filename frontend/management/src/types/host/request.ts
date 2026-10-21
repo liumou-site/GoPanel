@@ -1,6 +1,6 @@
 /**
- * 主机节点编辑表单（仅编辑：节点只能由节点自助注册产生，
- * 主节点不再提供「新增节点」入口）。
+ * 主机节点编辑表单（仅编辑：节点只能由「子节点申请 → 主节点审批」产生，
+ * 主节点不提供「新增节点」入口）。
  */
 export interface HostNodeFormData {
   /** 上行参数：节点备注名 */
@@ -12,12 +12,19 @@ export interface HostNodeFormData {
 }
 
 /**
- * 本机接入信息（子节点侧）。
- * 主节点地址 + 令牌都由主节点给出：地址取它当前访问的 URL，令牌由它签发。
+ * 本机接入申请（子节点侧）。
+ * 只填主节点地址：保存后本机自动提交申请，等主节点管理员同意并下发
+ * 与该节点 UUID 绑定的专属 API Key。
  */
 export interface NodeAgentJoinData {
   /** 上行参数：主节点访问地址，如 http://10.0.0.1:12395 */
   master: string;
-  /** 上行参数：节点接入令牌 */
-  token: string;
+  /** 上行参数：主节点访问本机面板的地址（可选，缺省自动推断） */
+  address?: string;
+}
+
+/** 拒绝接入申请（主节点侧） */
+export interface HostNodeRejectData {
+  /** 上行参数：拒绝原因（会回传给申请方展示） */
+  remark?: string;
 }

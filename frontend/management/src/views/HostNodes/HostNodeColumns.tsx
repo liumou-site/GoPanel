@@ -7,7 +7,6 @@ import {
   CloudUploadOutlined,
   EditOutlined,
   SettingOutlined,
-  ThunderboltOutlined,
 } from "@ant-design/icons";
 import type { HostNodeItem } from "@/types/host/response";
 import { formatDateTime } from "@/utils/format";
@@ -20,7 +19,6 @@ interface ColumnHandlers {
   onPush: (r: HostNodeItem) => void; /** 推送配置回调 */
   onUpgrade: (r: HostNodeItem) => void; /** 升级该节点 Agent 回调 */
   onMonitor: (r: HostNodeItem) => void; /** 打开节点监控抽屉回调 */
-  onJoinCommand: (r: HostNodeItem) => void; /** 打开注册命令弹窗回调 */
   onManage: (r: HostNodeItem) => void; /** 切换到该节点管理资源回调 */
   onEdit: (r: HostNodeItem) => void; /** 编辑节点回调 */
   onDelete: (r: HostNodeItem) => void; /** 删除节点回调 */
@@ -61,11 +59,11 @@ export function buildHostNodeColumns(
       ),
     },
     {
-      title: "令牌",
-      dataIndex: "has_token",
-      key: "has_token",
+      title: "API Key",
+      dataIndex: "has_api_key",
+      key: "has_api_key",
       render: (v: boolean) =>
-        v ? <Tag color="blue">已签发</Tag> : <Tag color="orange">未签发</Tag>,
+        v ? <Tag color="blue">已下发</Tag> : <Tag color="orange">未下发</Tag>,
     },
     {
       title: "当前版本",
@@ -137,13 +135,6 @@ export function buildHostNodeColumns(
                 </Button>
               </Tooltip>
             </Popconfirm>
-            <Button
-              size="small"
-              icon={<ThunderboltOutlined />}
-              onClick={() => h.onJoinCommand(r)}
-            >
-              注册命令
-            </Button>
             <Button
               size="small"
               type="primary"

@@ -1,4 +1,4 @@
-/** 本机接入（子节点侧）数据逻辑：状态查询 / 保存接入 / 解除接入 */
+/** 本机接入（子节点侧）数据逻辑：状态查询 / 提交申请 / 轮询审批 / 解除接入 */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
@@ -6,6 +6,7 @@ import {
   getNodeAgentSelf,
   joinNodeAgent,
   leaveNodeAgent,
+  refreshNodeAgent,
 } from "@/api/hostnode";
 import type { NodeAgentSelf } from "@/types/host/response";
 import { reportError } from "@/utils/error";
@@ -40,32 +41,29 @@ export function useNodeAgent() {
     void load();
   }, [load]);
 
-  /** 保存接入信息（主节点地址 + 令牌）；保存成功即尝试向主节点完成注册 */
+  /** 提交接入申请：只填主节点地址，等主节点管理员同意后下发专属 API Key */
   const save = useCallback(
-    async (master: string, token: string) => {
+    async (master: string) => {
       const normalized = normalizeMasterURL(master);
-      if (!normalized || !token.trim()) {
-        message.error("主节点地址与接入令牌都不能为空");
+      if (!normalized) {
+        message.error("主节点地址不能为空");
         return false;
       }
       setSaving(true);
       try {
-        const result = await joinNodeAgent({
-          master: normalized,
-          token: token.trim(),
-        });
-        if (result.registered) {
-          message.success("接入信息已保存，并已在主节点完成节点注册");
+        const result = await joinNodeAgent({ master: normalized });
+        if (result.applied) {
+          message.success("接入申请已提交，等待主节点管理员同意");
         } else {
-          // 接入信息已落库，只是主节点暂不可达：提示可重试，不报失败
+          // 地址已落库，只是主节点暂不可达：提示可重试，不报失败
           message.warning(
-            `接入信息已保存，但向主节点注册失败：${result.warning || "未知原因"}。网络恢复后重新保存一次即可`,
+            `主节点地址已保存，但提交申请失败：${result.warning || "未知原因"}。网络恢复后重新提交一次即可`,
           );
         }
         await load();
         return true;
       } catch (err) {
-        message.error(reportError(err, "保存接入信息失败"));
+        message.error(reportError(err, "提交接入申请失败"));
         return false;
       } finally {
         setSaving(false);
@@ -73,6 +71,30 @@ export function useNodeAgent() {
     },
     [load],
   );
+
+  /** 轮询审批结果：同意后本机自动领取专属 API Key */
+  const refresh = useCallback(async () => {
+    setSaving(true);
+    try {
+      const state = await refreshNodeAgent();
+      if (state.status === "approved") {
+        message.success("接入申请已通过，已领取专属 API Key");
+      } else if (state.status === "rejected") {
+        message.warning(
+          `接入申请被拒绝：${state.remark || "主节点未说明原因"}`,
+        );
+      } else {
+        message.info("申请仍在审批中，请稍后再试");
+      }
+      await load();
+      return true;
+    } catch (err) {
+      message.error(reportError(err, "刷新审批结果失败"));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }, [load]);
 
   /** 解除接入：本机立即停止响应任何主节点的请求 */
   const clear = useCallback(async () => {
@@ -90,5 +112,5 @@ export function useNodeAgent() {
     }
   }, [load]);
 
-  return { self, loading, saving, load, save, clear };
+  return { self, loading, saving, load, save, refresh, clear };
 }

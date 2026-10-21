@@ -8,6 +8,7 @@ package dashboard
 import (
 	dashboarddata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dashboard"
 	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
 	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
 
 	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/certificate"
@@ -62,6 +63,15 @@ func (s *Service) Summary() (*dashboarddata.Summary, error) {
 	}
 	out.BackendNodesOffline = out.BackendNodes - out.BackendNodesOnline
 	if out.HostNodes, err = hostnode.New().Count(nil); err != nil {
+		return nil, err
+	}
+	// 主机节点在线/离线与待审批申请：首页卡片据此给出「几台在线、几台等审批」
+	online := hostnodedata.StatusOnline
+	if out.HostNodesOnline, err = hostnode.New().Count(&hostnodedata.QueryRequest{Status: &online}); err != nil {
+		return nil, err
+	}
+	out.HostNodesOffline = out.HostNodes - out.HostNodesOnline
+	if out.HostNodeApplies, err = hostnode.New().CountPendingApplies(); err != nil {
 		return nil, err
 	}
 	if out.SSHHosts, err = sshhost.New().Count(nil); err != nil {

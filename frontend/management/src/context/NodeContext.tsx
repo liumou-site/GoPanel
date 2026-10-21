@@ -19,6 +19,7 @@ import {
 } from "react";
 import {
   ACTIVE_NODE_RESET_EVENT,
+  ALL_NODES,
   getActiveNode,
   setActiveNode,
   type ActiveNode,
@@ -30,6 +31,12 @@ import type { HostNodeItem } from "@/types/host/response";
 /** 本机节点的选择值（下拉里用它表示「本机」） */
 export const LOCAL_NODE_KEY = "";
 
+/** 综合视图的选择值（本机 + 所有受管节点，默认视图） */
+export const ALL_NODES_KEY = ALL_NODES;
+
+/** 综合视图的展示名 */
+const ALL_NODES_NAME = "全部节点（综合）";
+
 interface NodeContextType {
   /** 可选受管节点清单 */
   nodes: HostNodeItem[];
@@ -37,6 +44,8 @@ interface NodeContextType {
   current: ActiveNode | null;
   /** 是否处于本机（未切换）状态 */
   isLocal: boolean;
+  /** 是否处于综合视图（全部节点） */
+  isAll: boolean;
   /** 节点清单是否加载中 */
   loading: boolean;
   /** 重新拉取节点清单 */
@@ -50,9 +59,14 @@ const NodeContext = createContext<NodeContextType | undefined>(undefined);
 export function NodeProvider({ children }: { children: ReactNode }) {
   const { token, installed, entryReady } = useAuth();
   const [nodes, setNodes] = useState<HostNodeItem[]>([]);
-  const [current, setCurrent] = useState<ActiveNode | null>(() =>
-    getActiveNode(),
-  );
+  // 默认进入综合视图：跨节点资源统一展示，需要写操作时再切到具体节点
+  const [current, setCurrent] = useState<ActiveNode | null>(() => {
+    const stored = getActiveNode();
+    if (stored) return stored;
+    const all: ActiveNode = { uuid: ALL_NODES, name: ALL_NODES_NAME };
+    setActiveNode(all);
+    return all;
+  });
   const [loading, setLoading] = useState(false);
 
   const reload = useCallback(async () => {
@@ -63,7 +77,11 @@ export function NodeProvider({ children }: { children: ReactNode }) {
       setNodes(list);
       // 当前选中的节点已被删除/改名：回退本机，避免所有资源请求打到不存在的节点
       const active = getActiveNode();
-      if (active && !list.some((item) => item.uuid === active.uuid)) {
+      if (
+        active &&
+        active.uuid !== ALL_NODES &&
+        !list.some((item) => item.uuid === active.uuid)
+      ) {
         setActiveNode(null);
         setCurrent(null);
       }
@@ -92,6 +110,12 @@ export function NodeProvider({ children }: { children: ReactNode }) {
 
   const switchNode = useCallback(
     (uuid: string) => {
+      if (uuid === ALL_NODES) {
+        const all: ActiveNode = { uuid: ALL_NODES, name: ALL_NODES_NAME };
+        setActiveNode(all);
+        setCurrent(all);
+        return;
+      }
       if (!uuid) {
         setActiveNode(null);
         setCurrent(null);
@@ -110,6 +134,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
       nodes,
       current,
       isLocal: !current,
+      isAll: current?.uuid === ALL_NODES,
       loading,
       reload,
       switchNode,

@@ -37,6 +37,29 @@ export function getProxyList(params: {
   });
 }
 
+/**
+ * 指定节点的网站列表（综合视图聚合用）。
+ * nodeUuid 为空表示本机；否则显式走 /node/<uuid>/proxy（不经全局节点改写）。
+ */
+export function getProxyListAt(
+  nodeUuid: string,
+  params: {
+    page?: number;
+    size?: number;
+    like_name?: string;
+    type?: string;
+    status?: string;
+    like_domain?: string;
+    deploy_target?: string;
+  },
+) {
+  return request<ProxyListResult>({
+    url: nodeUuid ? `/node/${nodeUuid}/proxy` : "/proxy",
+    method: "GET",
+    params,
+  });
+}
+
 export function getProxyDetail(uuid: string) {
   return request<ProxyDetailResult>({
     url: `/proxy/${uuid}`,
