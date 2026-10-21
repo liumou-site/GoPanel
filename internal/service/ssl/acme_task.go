@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // acmeTaskContext 单次签发/续期任务在步骤间共享的数据（闭包持有，步骤串行无竞态）

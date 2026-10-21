@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 )
 
 // GetWhitelist 读取登录白名单（AllowUsers / DenyUsers）

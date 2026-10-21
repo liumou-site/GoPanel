@@ -26,7 +26,7 @@ import (
 	"strings"
 	"sync"
 
-	desktopdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/desktop"
+	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 )
 
 // 缺省参数（config.Validate 会补齐，此处兜底直接调用服务层的场景，如测试）。

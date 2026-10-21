@@ -3,7 +3,7 @@
 编排项目（应用商店安装或手动添加）的环境变量统一以项目根目录的明文 **`.env`** 为准。
 
 > 完整规范见仓库文档
-> [`docs/store/env-file.md`](https://cnb.cool/liumou_site/Panel/GoPanel/-/blob/master/docs/store/env-file.md)。
+> [`docs/store/env-file.md`](https://cnb.cool/liumou178/GoPanel/-/blob/master/docs/store/env-file.md)。
 
 ## 基本规则
 

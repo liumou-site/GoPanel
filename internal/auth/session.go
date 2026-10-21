@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 
 	"github.com/alexedwards/scs/v2"
 )

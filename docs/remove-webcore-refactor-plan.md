@@ -1,7 +1,7 @@
 # 移除 webcore 全面重构方案（v2：全量替换 + gin）
 
 > 版本：v2（2026-09-16），按用户新约束修订：**全量替换**（非渐进剥离）、HTTP 框架改用 **gin**、自建能力尽量使用**近半年仍活跃维护的主流库**、**单文件不超过 250 行**、**目录职责分工明确**。
-> 范围：GoPanel（`cnb.cool/liumou_site/Panel/GoPanel`）
+> 范围：GoPanel（`cnb.cool/liumou178/GoPanel`）
 > 目标：在保留产品能力与数据兼容的前提下，将 webcore 依赖完全移除，替换为以 gin 为核心的自有架构。
 
 ---

@@ -6,13 +6,13 @@ package upstream
 import (
 	"errors"
 
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // Edit 编辑上游（重建节点绑定）。

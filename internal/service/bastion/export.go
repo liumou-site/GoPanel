@@ -9,14 +9,14 @@ package bastion
 import (
 	"strings"
 
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	sshhrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/sshhost"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	sshhrepo "cnb.cool/liumou178/GoPanel/internal/repository/sshhost"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // exportDefaultKeyDir 私钥随包导出时的目录名（包内相对路径）

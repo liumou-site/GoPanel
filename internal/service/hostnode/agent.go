@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	sysinfosvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysinfo"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
 
 // agentTimeout 单次节点调用超时。

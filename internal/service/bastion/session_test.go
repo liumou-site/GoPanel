@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // newBastionTestDB 准备会话用例所需的 sqlite 环境（含迁移），并重置在线注册表。

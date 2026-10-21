@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 )
 
 // TestApplyConfig 配置推送落盘：正常写入 + 全部拒绝路径。

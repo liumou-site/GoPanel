@@ -13,7 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 )
 
 // keyDir 私钥目录（相对当前工作目录；测试可覆盖为临时目录）

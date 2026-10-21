@@ -11,7 +11,7 @@ import (
 
 	"github.com/moby/moby/api/pkg/stdcopy"
 
-	dockerdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
+	dockerdata "cnb.cool/liumou178/GoPanel/internal/model/docker"
 )
 
 func TestNormalizeLogQuery(t *testing.T) {

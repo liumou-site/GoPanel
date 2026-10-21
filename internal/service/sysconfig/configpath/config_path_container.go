@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
 
 // 容器内站点(html)目录的约定路径（按服务类型，经挂载映射为宿主机路径）。

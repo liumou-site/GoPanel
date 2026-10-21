@@ -18,7 +18,7 @@ import (
 	"strings"
 	"sync"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"go.uber.org/zap"
 )
 

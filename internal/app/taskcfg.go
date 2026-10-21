@@ -6,10 +6,10 @@
 package app
 
 import (
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	taskartifact "cnb.cool/liumou_site/Panel/GoPanel/internal/service/taskartifact"
-	tasklog "cnb.cool/liumou_site/Panel/GoPanel/internal/service/tasklog"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	taskartifact "cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
+	tasklog "cnb.cool/liumou178/GoPanel/internal/service/tasklog"
 
 	"go.uber.org/zap"
 )

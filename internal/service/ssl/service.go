@@ -8,7 +8,7 @@ import (
 	"errors"
 	"strconv"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 )
 
 // 业务错误哨兵

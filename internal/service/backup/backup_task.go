@@ -26,9 +26,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
-	taskartifact "cnb.cool/liumou_site/Panel/GoPanel/internal/service/taskartifact"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	taskartifact "cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
 )
 
 // ExportExt 导出产物的文件后缀（下载接口与产物路径共用）

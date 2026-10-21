@@ -9,13 +9,13 @@ import (
 	"sync"
 	"sync/atomic"
 
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	upstreamrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/errors"
+	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

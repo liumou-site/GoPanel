@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // crsRelease 当前收录的 CRS 版本（固定版本保证下载源稳定；升级改这里即可）。

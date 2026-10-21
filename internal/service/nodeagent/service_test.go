@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestMain 固定测试主密钥为环境变量，避免测试依赖或污染本机密钥文件。

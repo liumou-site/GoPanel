@@ -13,10 +13,10 @@ import (
 	"net"
 	"strings"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	registrydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/registry"
-	registryrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/registry"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
+	registryrepo "cnb.cool/liumou178/GoPanel/internal/repository/registry"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 // 领域错误（handler 据此映射 HTTP 状态码）。

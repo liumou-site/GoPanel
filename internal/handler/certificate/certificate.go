@@ -7,12 +7,12 @@ package certificate
 import (
 	"strings"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	sslsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssl"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 )
 
 // Handler 证书域路由处理器。

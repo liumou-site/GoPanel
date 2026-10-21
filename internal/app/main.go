@@ -51,17 +51,17 @@ import (
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/bootstrap"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
-	desktopsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/desktop"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/safeentry"
-	storeSvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/store"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/server"
+	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
+	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	storeSvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
+	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // spaAssets SPA 资源文件系统：由仓库根 main.go 薄壳经 SetAssets 注入。

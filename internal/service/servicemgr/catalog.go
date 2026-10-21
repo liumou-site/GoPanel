@@ -5,7 +5,7 @@ package servicemgr
 // 新增服务只需在此追加条目（服务名、候选 unit、候选二进制、版本命令参数、
 // 配置文件、站点目录、容器镜像关键字），状态查询/配置探测/生命周期操作零改动。
 
-import servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+import servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 
 // catalog 服务清单（按展示顺序）
 var catalog = []*servicemgrdata.Entry{

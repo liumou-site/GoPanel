@@ -21,8 +21,8 @@ import (
 	"fmt"
 	"strings"
 
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/settings/docker"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	"github.com/moby/moby/client"
 )

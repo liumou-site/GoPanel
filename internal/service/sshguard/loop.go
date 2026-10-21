@@ -20,7 +20,7 @@ import (
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // loopLogMax 日志环形缓冲上限

@@ -10,8 +10,8 @@ import (
 	"github.com/coscms/webcore/library/module"
 
 	// module
-	"cnb.cool/liumou_site/Panel/GoPanel/application/handler/cloud"
-	"cnb.cool/liumou_site/Panel/GoPanel/application/handler/task"
+	"cnb.cool/liumou178/GoPanel/application/handler/cloud"
+	"cnb.cool/liumou178/GoPanel/application/handler/task"
 	"github.com/nging-plugins/caddymanager"
 	"github.com/nging-plugins/collector"
 	"github.com/nging-plugins/dbmanager"
@@ -118,7 +118,7 @@ CI 二进制构建原先默认带 `-tags db_sqlite`，该空开关已于 2026-10
 ### 完整文档
 
 - 官网「从源码构建」：<https://docs.gopanel.liumou.site/deploy/build>
-- 版本注入符号：`-X cnb.cool/liumou_site/Panel/GoPanel/internal/bootstrap.build.Version`
+- 版本注入符号：`-X cnb.cool/liumou178/GoPanel/internal/bootstrap.build.Version`
 
 ## 用户与注册约定
 

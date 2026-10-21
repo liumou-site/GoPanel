@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/server"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestUpstreamAPI 上游业务 API 端到端冒烟：

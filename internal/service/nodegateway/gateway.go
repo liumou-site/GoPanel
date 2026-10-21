@@ -27,8 +27,8 @@ import (
 	"strings"
 	"time"
 
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	hostnodesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/hostnode"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 )
 
 // responseHeaderTimeout 等待节点响应头的超时；节点不可达时快速失败而不是挂死请求。

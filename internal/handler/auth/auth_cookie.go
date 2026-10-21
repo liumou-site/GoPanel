@@ -6,7 +6,7 @@ import (
 	"encoding/base64"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
+	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"github.com/gin-gonic/gin"
 )
 

@@ -20,8 +20,8 @@ import (
 
 	"go.uber.org/zap"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
 // Service 文件管理服务（无状态，可安全共享）。

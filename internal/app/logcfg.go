@@ -9,8 +9,8 @@ package app
 import (
 	"os"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // applyLogConfig 应用配置文件 [log] 段（环境变量优先，见文件头说明）。

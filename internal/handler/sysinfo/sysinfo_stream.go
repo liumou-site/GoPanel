@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	sysinfosvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysinfo"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
 
 // MetricsTicket 实时指标流票据响应。

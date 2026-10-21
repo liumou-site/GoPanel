@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
-	upsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
+	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
 // proxyDials 取代理绑定上游的 dial 汇总（统一出口，无兼容回退分支）。

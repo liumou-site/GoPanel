@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // pgExec PostgreSQL 命令执行器。

@@ -10,10 +10,10 @@ import (
 	"sync"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
-	nodeagentsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/nodeagent"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
+	nodeagentsvc "cnb.cool/liumou178/GoPanel/internal/service/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestParseArgsNodeJoin 接入命令的参数解析：

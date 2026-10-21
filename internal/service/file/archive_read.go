@@ -16,9 +16,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // maxExtractBytes 单次解压的总字节上限（默认 8GB，防止解压炸弹写满磁盘）。

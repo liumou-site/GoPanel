@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // detectPanelSitesDir 探测站点配置目录是否为 1Panel 站点布局

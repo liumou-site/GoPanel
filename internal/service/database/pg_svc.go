@@ -2,7 +2,7 @@
 package database
 
 import (
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
 // pgExecFrom 从实例记录构造 PostgreSQL 执行器。

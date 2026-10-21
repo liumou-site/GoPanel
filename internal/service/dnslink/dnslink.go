@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	dnslinkdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnslink"
+	dnslinkdata "cnb.cool/liumou178/GoPanel/internal/model/dnslink"
 )
 
 // 环境变量（统一 GOPANEL_ 前缀）

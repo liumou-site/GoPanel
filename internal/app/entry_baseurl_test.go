@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/netaddr"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/netaddr"
 )
 
 // ---------- 站点地址前缀 ----------

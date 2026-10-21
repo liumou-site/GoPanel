@@ -11,15 +11,15 @@ import (
 	"fmt"
 	"strings"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	proxyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
-	upstreamrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
-	proxysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/proxy"
-	upstreamsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	proxyrepo "cnb.cool/liumou178/GoPanel/internal/repository/proxy"
+	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
+	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
+	upstreamsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 
 	"go.uber.org/zap"
 )

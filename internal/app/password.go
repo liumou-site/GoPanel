@@ -22,11 +22,11 @@ import (
 
 	gormlogger "gorm.io/gorm/logger"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
-	setupsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/setup"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // 重置密码相关的环境变量

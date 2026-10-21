@@ -8,9 +8,9 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/middleware"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	apikeysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/apikey"
+	"cnb.cool/liumou178/GoPanel/internal/middleware"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	apikeysvc "cnb.cool/liumou178/GoPanel/internal/service/apikey"
 )
 
 // registerApiKey 注册 API Key 路由（挂在 /manager/settings/apikey 下）。

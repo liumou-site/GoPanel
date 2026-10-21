@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/pkg/pathguard"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 )
 
 // Devices 网卡清单（含地址与默认出口标记）。

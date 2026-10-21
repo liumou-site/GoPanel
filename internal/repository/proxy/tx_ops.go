@@ -6,14 +6,14 @@ import (
 	"errors"
 	"time"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // TxCreateWithUpstream 站点与上游组（含节点资源与绑定关系）同一事务写入

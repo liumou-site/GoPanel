@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // Task 后台任务实体（任务中心）

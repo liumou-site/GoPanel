@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 
 	"golang.org/x/crypto/ssh"
 )

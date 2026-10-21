@@ -10,11 +10,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // Applies 接入申请列表（可按状态筛选）。

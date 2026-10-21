@@ -5,12 +5,12 @@ import (
 	"errors"
 	"strings"
 
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // checkUpstreamRef 校验绑定的上游组存在（空表示未绑定，转发回退本机端口）。

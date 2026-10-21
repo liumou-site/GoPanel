@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // TestIPv6Requested 判据是「勾了 IPv6」而非「填了子网」。

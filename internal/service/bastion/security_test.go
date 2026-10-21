@@ -3,7 +3,7 @@ package bastion
 import (
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 // 安全码校验逻辑测试（setSecurityForTest 注入内存状态，不依赖数据库）。

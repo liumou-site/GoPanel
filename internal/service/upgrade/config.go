@@ -82,7 +82,7 @@ func SetBuildInfo(meta BuildMeta) {
 
 // 内置默认值
 const (
-	defaultRepoSlug = `liumou_site/Panel/GoPanel`
+	defaultRepoSlug = `liumou178/GoPanel`
 	defaultWebHost  = `https://cnb.cool`
 	defaultAPIHost  = `https://api.cnb.cool`
 )

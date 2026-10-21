@@ -4,25 +4,25 @@
 package store
 
 import (
-	bastiondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/bastion"
-	certificatedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/certificate"
-	databasedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
-	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	kvdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/kv"
-	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
-	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	registrydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/registry"
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
+	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
+	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	databasedata "cnb.cool/liumou178/GoPanel/internal/model/database"
+	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	kvdata "cnb.cool/liumou178/GoPanel/internal/model/kv"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // tabler 表名提供者（model 均实现 TableName）

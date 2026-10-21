@@ -16,12 +16,12 @@ import (
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/pkg/pathguard"
-	desktopsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/desktop"
-	filesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/file"
-	sshs "cnb.cool/liumou_site/Panel/GoPanel/internal/service/ssh"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
+	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
+	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
+	sshs "cnb.cool/liumou178/GoPanel/internal/service/ssh"
 )
 
 // applyAccessGuards 注入终端白名单、文件管理边界与路径围栏（config.Load 之后调用一次）。

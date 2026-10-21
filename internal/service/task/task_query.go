@@ -4,10 +4,10 @@ package task
 import (
 	"fmt"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	tasklog "cnb.cool/liumou_site/Panel/GoPanel/internal/service/tasklog"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	tasklog "cnb.cool/liumou178/GoPanel/internal/service/tasklog"
 
 	"go.uber.org/zap"
 )

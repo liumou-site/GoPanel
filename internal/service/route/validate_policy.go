@@ -7,7 +7,7 @@ import (
 	"net"
 	"strings"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
 )
 
 // 策略路由优先级允许范围（0 与 32766/32767 被内核占用，不可用）。

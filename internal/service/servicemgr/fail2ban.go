@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // Fail2banOverview 查询全部 jail 的封禁概览（fail2ban 未安装时返回 ErrNotFound）。

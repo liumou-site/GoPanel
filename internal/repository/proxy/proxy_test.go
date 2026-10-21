@@ -4,12 +4,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	upstreamrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/upstream"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 func newTestEnv(t *testing.T) {

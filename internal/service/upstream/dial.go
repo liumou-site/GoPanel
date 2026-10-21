@@ -5,8 +5,8 @@
 package upstream
 
 import (
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // DialDetail 单个上游的 dial 汇总。

@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
 )
 
 // ipRoute 是 `ip -j route show` 的单个元素（只取面板用到的字段）。

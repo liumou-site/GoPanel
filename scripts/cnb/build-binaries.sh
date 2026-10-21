@@ -166,7 +166,7 @@ GO_BUILD_TAGS="${GO_BUILD_TAGS:-}"
 # 本机原生平台只是**附加**项，不放进这里 —— 见 ensure_go_mod_deps 的说明。
 TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64 arm:7}"
 
-MODULE="cnb.cool/liumou_site/Panel/GoPanel"
+MODULE="cnb.cool/liumou178/GoPanel"
 # ldflags：版本 / 提交 / 时间 / 构建日期 / 发行包（与镜像内编译同口径）。
 # ⚠️ 注入目标必须是 bootstrap 包级字符串变量（buildVersion 等）：
 #    -X 对 struct 字段无效会被静默忽略，见 internal/bootstrap/bootstrap.go 注释

@@ -10,13 +10,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	storeapprepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeapp"
-	storeinstalledrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
+	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
 
 	"go.uber.org/zap"
 )

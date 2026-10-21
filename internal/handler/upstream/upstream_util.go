@@ -6,7 +6,7 @@ package upstream
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 )
 
 func strPtr(s string) *string { return &s }

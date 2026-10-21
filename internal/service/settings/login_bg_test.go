@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	settingsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/settings"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
 )
 
 // withTempLoginBgDir 把落盘目录切到临时目录并清空缓存，保证用例互不影响。

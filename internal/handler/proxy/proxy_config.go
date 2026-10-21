@@ -6,11 +6,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	proxyserverdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxyserver"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configsync"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	proxyserverdata "cnb.cool/liumou178/GoPanel/internal/model/proxyserver"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 )
 
 // PreviewConfig 按类型渲染网站配置（nginx / caddy），用于预览与导出。

@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
-	sysinfosvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysinfo"
-	upgradesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/repository/kv"
+	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
+	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
 
 // tokenCacheTTL 凭据的内存缓存时长。

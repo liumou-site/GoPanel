@@ -14,8 +14,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	upsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upstream"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
 // csvUTF8BOM Excel 识别 UTF-8 中文表头所需的字节序标记。

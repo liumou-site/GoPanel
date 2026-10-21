@@ -14,11 +14,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	nodeagentsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/nodeagent"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	nodeagentsvc "cnb.cool/liumou178/GoPanel/internal/service/nodeagent"
 )
 
 // Handler 子节点 agent 域路由处理器。

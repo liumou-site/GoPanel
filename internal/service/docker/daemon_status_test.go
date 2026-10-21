@@ -7,7 +7,7 @@ package docker
 import (
 	"testing"
 
-	daemondata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
+	daemondata "cnb.cool/liumou178/GoPanel/internal/model/docker"
 )
 
 // TestBoolItem 校验布尔项比对：一致为生效，不一致为待重启。

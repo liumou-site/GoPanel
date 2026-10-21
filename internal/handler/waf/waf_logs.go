@@ -4,9 +4,9 @@ package waf
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // Logs 审计日志分页查询。

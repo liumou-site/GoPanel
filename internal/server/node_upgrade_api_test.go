@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestNodeUpgradeAPI 节点 Agent 升级接口。

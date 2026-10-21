@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
-	storeapprepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeapp"
+	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 )
 
 // TestParseStoreUpdated 更新时间声明解析：支持多种写法，非法值返回 0

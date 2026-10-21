@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // boolPtr 便于构造「显式传 true / false」与「未传」两种入参

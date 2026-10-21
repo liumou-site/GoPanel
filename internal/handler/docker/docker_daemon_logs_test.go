@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 )
 
 // daemon_logs 即使读不到日志也应返回 200（内容为空 + 说明），

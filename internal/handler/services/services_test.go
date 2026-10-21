@@ -12,7 +12,7 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
 
 // services_test.go 服务管理路由测试（容器列表注入为空，走原生探测）。

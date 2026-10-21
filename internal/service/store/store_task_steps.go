@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // taskStepPlan 校验应用规格并渲染安装计划（模板 → 变量 → compose）

@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"strings"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // errInvalid 设置取值非法。

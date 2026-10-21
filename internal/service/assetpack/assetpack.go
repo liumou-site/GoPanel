@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/model/assetpack"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 
 	"gorm.io/gorm/clause"
 )

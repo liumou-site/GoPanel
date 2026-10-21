@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
-	servicemgrsvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/servicemgr"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	servicemgrsvc "cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 )
 
 // dbServiceTypes 服务清单名 → 建议的数据库类型（valkey 与 Redis 协议兼容，归入 redis）。

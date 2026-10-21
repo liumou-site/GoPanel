@@ -5,9 +5,9 @@ package proxy
 import (
 	"testing"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 func withMasterKey(t *testing.T) {

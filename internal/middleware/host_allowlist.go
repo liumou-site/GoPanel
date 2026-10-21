@@ -9,8 +9,8 @@ package middleware
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/hostallowlist"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/hostallowlist"
 )
 
 // HostAllowlist 返回访问 URL 白名单中间件。

@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // KV 存储的加载/保存/放行判定（sqlite 临时库），以及纯规则判定函数。

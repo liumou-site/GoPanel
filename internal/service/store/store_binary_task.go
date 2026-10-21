@@ -11,10 +11,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

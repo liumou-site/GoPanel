@@ -5,12 +5,12 @@ import (
 	"errors"
 	"time"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
 
 	"gorm.io/gorm"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // Repo WAF 数据访问。

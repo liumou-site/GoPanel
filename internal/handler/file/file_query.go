@@ -4,7 +4,7 @@ package file
 import (
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/response"
 )
 
 // Info 文件管理根目录信息（前端用于展示「当前管理范围」与只读提示）。

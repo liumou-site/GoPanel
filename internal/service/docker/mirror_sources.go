@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 
 	"go.uber.org/zap"
 )

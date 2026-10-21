@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 )
 
 const (

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // nginxSnippet include 引入的配置片段（逻辑路径 + 内容）。

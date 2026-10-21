@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // serviceCandidates 收集目标环境中实际存在的 SSH systemd 单元名（ssh / sshd）

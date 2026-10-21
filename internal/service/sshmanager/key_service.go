@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	sshdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/ssh"
+	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 )
 
 // 默认管理 root 的密钥（1Panel 保持一致的默认行为）

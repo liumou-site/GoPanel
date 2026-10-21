@@ -7,7 +7,7 @@ package service
 import (
 	"fmt"
 
-	databasemodel "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	databasemodel "cnb.cool/liumou178/GoPanel/internal/model/database"
 	"gopkg.in/yaml.v3"
 )
 

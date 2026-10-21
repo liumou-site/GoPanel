@@ -23,10 +23,10 @@ import (
 	"regexp"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

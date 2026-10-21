@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	configsyncdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configsync"
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	configsyncdata "cnb.cool/liumou178/GoPanel/internal/model/configsync"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	proxyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/configpath"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	proxyrepo "cnb.cool/liumou178/GoPanel/internal/repository/proxy"
+	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configpath"
 
 	"go.uber.org/zap"
 )

@@ -12,9 +12,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	"cnb.cool/liumou178/GoPanel/internal/repository/kv"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // 统计指标 KV 键（childKeyType 一律 string）

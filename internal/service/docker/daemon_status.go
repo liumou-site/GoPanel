@@ -17,7 +17,7 @@ import (
 	"fmt"
 	"strings"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	systypes "github.com/moby/moby/api/types/system"
 	"github.com/moby/moby/client"

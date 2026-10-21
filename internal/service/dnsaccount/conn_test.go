@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	dnsaccountdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/dnsaccount"
+	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 )
 
 // saveAccount 落库一个账号并返回实体（凭据加密，供 Resolve 解密）。

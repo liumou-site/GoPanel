@@ -1,7 +1,7 @@
 // Responses.go 配置同步域的读操作响应体（出参）。
 package configsync
 
-import "cnb.cool/liumou_site/Panel/GoPanel/internal/model/configpath"
+import "cnb.cool/liumou178/GoPanel/internal/model/configpath"
 
 // ScanResult 本地配置扫描响应（GET /config-sync/scan）。
 type ScanResult struct {

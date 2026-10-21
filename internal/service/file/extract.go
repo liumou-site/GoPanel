@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
 // Extract 解压指定归档到目标目录（target 为空时解压到归档同级同名目录）。

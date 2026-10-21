@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
-	wafrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/waf"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
+	wafrepo "cnb.cool/liumou178/GoPanel/internal/repository/waf"
 )
 
 // SiteServerLines 生成站点级 coraza 指令文本（含缩进与换行，空串表示不注入）。

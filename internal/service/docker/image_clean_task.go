@@ -21,8 +21,8 @@ import (
 	"context"
 	"fmt"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	"github.com/moby/moby/client"
 )

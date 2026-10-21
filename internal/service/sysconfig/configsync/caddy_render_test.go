@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 )
 
 // caddy 渲染的空值兜底：reverse_proxy 参数为空的 Caddyfile 无法加载，

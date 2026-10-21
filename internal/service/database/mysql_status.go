@@ -2,7 +2,7 @@
 package database
 
 import (
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
 // LoadMysqlStatus 加载运行状态。

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // applyNftExpr 从 nft 表达式中提取端口、协议、地址与动作

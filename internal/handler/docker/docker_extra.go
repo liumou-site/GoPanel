@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 )
 
 // TerminalTicketRequest 签发容器终端票据请求。

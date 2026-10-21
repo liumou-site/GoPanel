@@ -5,11 +5,11 @@
 package loginlock
 
 import (
-	loginlockdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/loginlock"
+	loginlockdata "cnb.cool/liumou178/GoPanel/internal/model/loginlock"
 	"github.com/gin-gonic/gin"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/loginlock"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/loginlock"
 )
 
 // Handler 登录锁定黑名单路由处理器。

@@ -11,9 +11,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/bootstrap"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // logStartupConfig 输出启动配置摘要（脱敏）：版本、配置文件、端口、数据库连接、运行模式。

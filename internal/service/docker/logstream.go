@@ -19,7 +19,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	dockerdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/docker"
+	dockerdata "cnb.cool/liumou178/GoPanel/internal/model/docker"
 )
 
 // 日志流票据错误哨兵。

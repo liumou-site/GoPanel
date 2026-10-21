@@ -27,9 +27,9 @@ import (
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	"cnb.cool/liumou178/GoPanel/internal/repository/kv"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // defaultInterval 守护检测间隔（秒，库默认值）

@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 
-	notifyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/notify"
+	notifyrepo "cnb.cool/liumou178/GoPanel/internal/repository/notify"
 )
 
 // maxMessages 内存兜底缓冲上限（超出后丢弃最旧消息）

@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // netSpeedIntervalMs 两次采样的最小间隔（毫秒）：间隔过短差值噪声大，

@@ -9,10 +9,10 @@ package firewall
 import (
 	"sync"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
-	fwdrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+	fwdrepo "cnb.cool/liumou178/GoPanel/internal/repository/firewall"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

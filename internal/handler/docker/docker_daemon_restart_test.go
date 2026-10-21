@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	dockersvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/docker"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 )
 
 // daemon_restart_test.go Docker 守护进程重启 handler 的确认校验

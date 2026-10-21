@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 )
 
 func TestSafeJoinNormal(t *testing.T) {

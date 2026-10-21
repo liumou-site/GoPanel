@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
 // maxDirEntries 单次列目录的最大条目数（防御超大目录把响应撑爆）。

@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 // OwnerEntry 返回该条目命中的服务实例实际归属的清单条目名；

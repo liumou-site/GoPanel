@@ -8,7 +8,7 @@
 package service
 
 import (
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // OfficialStoreKey 官方商店仓库源的 KEY（index.toml 声明的 key，面板只读采用）

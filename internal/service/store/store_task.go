@@ -14,10 +14,10 @@ package service
 import (
 	"fmt"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // storeTaskContext 单次安装任务的步骤间共享数据（闭包持有，串行执行无竞态）

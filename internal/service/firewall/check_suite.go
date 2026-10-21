@@ -7,7 +7,7 @@ package firewall
 import (
 	"strings"
 
-	firewalldata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/firewall"
+	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
 )
 
 // CheckRules 纯函数体检：便于单测覆盖各类规则组合。

@@ -9,9 +9,9 @@ import (
 	"errors"
 	"fmt"
 
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
 // StoreMySQLEnsure 商店应用关联创建数据库与账号（幂等）：

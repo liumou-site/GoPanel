@@ -25,8 +25,8 @@ import (
 	"cnb.cool/liuyi178/library/glsm"
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // serviceUninstall 卸载系统服务（-uninstall / uninstall）。

@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // engineVersionFile 引擎版本记录文件。

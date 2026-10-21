@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // channelSpecTOML 含渠道与架构的应用描述（渠道镜像引用安装参数）

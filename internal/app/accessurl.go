@@ -17,8 +17,8 @@ import (
 	"os"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/netaddr"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/netaddr"
 )
 
 // printAccessURLs 打印面板访问地址：遍历本机所有非回环网卡的 IPv4，

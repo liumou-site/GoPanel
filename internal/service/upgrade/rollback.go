@@ -13,9 +13,9 @@ import (
 	"os"
 	"strings"
 
-	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
+	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

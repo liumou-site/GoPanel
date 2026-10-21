@@ -12,7 +12,7 @@ import (
 	"os"
 	"runtime"
 
-	desktopdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/desktop"
+	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 )
 
 // 自检状态取值（与前端卡片配色对应）。

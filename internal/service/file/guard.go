@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/pkg/pathguard"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 )
 
 // protectedConfig 受保护的面板配置文件（启动时经 ProtectFile 注入一次）。

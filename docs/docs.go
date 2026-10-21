@@ -13798,7 +13798,7 @@ const docTemplate = `{
                 }
             }
         },
-        "cnb_cool_liumou_site_Panel_GoPanel_internal_model_database.MysqlVariableItem": {
+        "cnb_cool_liumou178_gopanel_internal_model_database.MysqlVariableItem": {
             "type": "object",
             "properties": {
                 "param": {
@@ -14462,7 +14462,7 @@ const docTemplate = `{
                     "description": "Variables 参数键值对列表",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/cnb_cool_liumou_site_Panel_GoPanel_internal_model_database.MysqlVariableItem"
+                        "$ref": "#/definitions/cnb_cool_liumou178_gopanel_internal_model_database.MysqlVariableItem"
                     }
                 }
             }

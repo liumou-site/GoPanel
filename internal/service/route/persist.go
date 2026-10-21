@@ -18,9 +18,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )

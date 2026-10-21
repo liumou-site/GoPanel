@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
+	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 )
 
 // 命令行升级的服务层决策：是否需要下载、取消待生效升级包。

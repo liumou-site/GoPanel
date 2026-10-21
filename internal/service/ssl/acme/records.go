@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"strings"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/dnsaccount"
+	"cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 )
 
 // DomainRecord 统一的解析记录只读视图

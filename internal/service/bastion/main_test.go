@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/secret"
+	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
 
 func TestMain(m *testing.M) {

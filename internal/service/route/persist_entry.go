@@ -4,7 +4,7 @@ package route
 import (
 	"strings"
 
-	routedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/route"
+	routedata "cnb.cool/liumou178/GoPanel/internal/model/route"
 )
 
 // routeEntry 静态路由在配置文件中的单行形态（networkd 的 [Route] 段字段）。

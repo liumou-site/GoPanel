@@ -12,7 +12,7 @@ import (
 	"path"
 	"strings"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 )
 
 // renderNginxPanelMain 渲染 1Panel 布局的主文件（conf.d 内 server 块）。

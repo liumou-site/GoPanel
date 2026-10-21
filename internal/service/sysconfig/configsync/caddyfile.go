@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	// standard 注册全部内置指令（含 reverse_proxy），Caddyfile 适配器解析必需
 	_ "github.com/caddyserver/caddy/v2/modules/standard"

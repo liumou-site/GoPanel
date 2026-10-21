@@ -4,9 +4,9 @@
 package user
 
 import (
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/auth"
-	ngingdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nging"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/auth"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // Repo 用户仓储。

@@ -9,7 +9,7 @@
 #  用法:
 #    # 在线安装并注册 systemd 服务（推荐：开机自启 + 自动拉起；
 #    #  默认解析仓库最新正式 tag，仓库尚无 v* tag 时须显式 -v 指定）
-#    curl -fsSL https://cnb.cool/liumou_site/Panel/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+#    curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 #
 #    # 指定开发版安装（master 每次 push 构建并覆盖发布到 dev）
 #    curl -fsSL ... | bash -s -- -install -v dev
@@ -70,9 +70,9 @@
 # ============================================================
 set -euo pipefail
 
-# 仓库路径**按源分开**：CNB 已迁到 liumou_site/Panel/GoPanel，
+# 仓库路径**按源分开**：CNB 已迁到 liumou178/GoPanel，
 # Gitee 仍是 liumou_site/GoPanel（不含 Panel 段），共用一个变量会把 gitee 源拼错。
-CNB_REPO_PATH="${GOPANEL_CNB_REPO:-liumou_site/Panel/GoPanel}"
+CNB_REPO_PATH="${GOPANEL_CNB_REPO:-liumou178/GoPanel}"
 GITEE_REPO_PATH="${GOPANEL_GITEE_REPO:-liumou_site/GoPanel}"
 # 兼容旧变量名：显式设置 GOPANEL_REPO 时两个源都用它（迁移前的行为）
 if [ -n "${GOPANEL_REPO:-}" ]; then

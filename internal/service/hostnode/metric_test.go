@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	hostnodedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/hostnode"
-	hostnoderepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/hostnode"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
+	hostnoderepo "cnb.cool/liumou178/GoPanel/internal/repository/hostnode"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestBucketWidth 桶宽规则：不小于采样间隔，且为采样间隔的整数倍。

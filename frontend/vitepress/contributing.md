@@ -2,8 +2,8 @@
 
 欢迎提交 Issue 与 Pull Request。
 
-- 问题反馈：<https://cnb.cool/liumou_site/Panel/GoPanel/-/issues>
-- 合并请求：<https://cnb.cool/liumou_site/Panel/GoPanel/-/pulls>
+- 问题反馈：<https://cnb.cool/liumou178/GoPanel/-/issues>
+- 合并请求：<https://cnb.cool/liumou178/GoPanel/-/pulls>
 
 ## 提交前
 

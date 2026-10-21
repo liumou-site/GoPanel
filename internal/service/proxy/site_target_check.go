@@ -19,8 +19,8 @@ package proxy
 import (
 	"fmt"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	websvcsrv "cnb.cool/liumou_site/Panel/GoPanel/internal/service/sysconfig/webserver"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
 )
 
 // checkSiteTarget 校验站点落盘目标当前可用。

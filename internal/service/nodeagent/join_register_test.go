@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 )
 
 // fakeApplyMaster 模拟主节点的接入申请链路：

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	filedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/file"
+	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
 // setupMultiRoot 主根与附加白名单目录各一个（附加目录内预置 app 子目录）。

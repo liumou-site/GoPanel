@@ -15,9 +15,9 @@ import (
 
 	"go.uber.org/zap"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	nodeagentdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/nodeagent"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 )
 
 // SetJoin 保存主节点访问地址并返回规范化后的地址（后续据此提交接入申请）。

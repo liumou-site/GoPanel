@@ -8,8 +8,8 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/gcsexec"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
 // lifecycle_test.go 生命周期操作白名单校验与 systemd 调用编排测试。

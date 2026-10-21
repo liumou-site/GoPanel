@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
-	storeinstalledrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeinstalled"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/envfile"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // storeEnvFilePath 返回安装记录的变量文件路径（记录里未持久化时按工作目录推导）

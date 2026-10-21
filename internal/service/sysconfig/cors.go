@@ -16,9 +16,9 @@ import (
 	"strings"
 	"sync"
 
-	corsdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/cors"
+	corsdata "cnb.cool/liumou178/GoPanel/internal/model/cors"
 
-	kvrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/kv"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 )
 
 const (

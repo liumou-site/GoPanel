@@ -8,9 +8,9 @@ package waf
 import (
 	"strings"
 
-	wafdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/waf"
-	proxyrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/proxy"
-	wafrepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/waf"
+	wafdata "cnb.cool/liumou178/GoPanel/internal/model/waf"
+	proxyrepo "cnb.cool/liumou178/GoPanel/internal/repository/proxy"
+	wafrepo "cnb.cool/liumou178/GoPanel/internal/repository/waf"
 )
 
 // Sites 组装站点级 WAF 列表（全部反向代理站点 + 绑定状态）。

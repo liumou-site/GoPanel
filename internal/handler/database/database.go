@@ -8,16 +8,16 @@ package database
 import (
 	"errors"
 
-	database "cnb.cool/liumou_site/Panel/GoPanel/internal/model/database"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/handler/params"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/requestid"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	dbservice "cnb.cool/liumou_site/Panel/GoPanel/internal/service/database"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/requestid"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 )
 
 // Handler 数据库管理域路由处理器。

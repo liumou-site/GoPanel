@@ -14,7 +14,7 @@ import (
 	"net/url"
 	"strings"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // storeRepoHomeFromURL 把「原始文件地址」换算为所在仓库主页。

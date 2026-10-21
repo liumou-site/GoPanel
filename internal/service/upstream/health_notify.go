@@ -10,11 +10,11 @@ import (
 	"strconv"
 	"strings"
 
-	upstreamdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upstream"
+	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
-	notifydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/notify"
+	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 
-	notifysvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/notify"
+	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
 )
 
 // publishHealthNotify 站内通知发布（包级变量供单测替换）。

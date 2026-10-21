@@ -5,16 +5,16 @@ import (
 	"strings"
 	"time"
 
-	storedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/store"
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
-	berrors "cnb.cool/liumou_site/Panel/GoPanel/internal/errors"
-	logger "cnb.cool/liumou_site/Panel/GoPanel/internal/log"
-	storeapprepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storeapp"
-	storereporepo "cnb.cool/liumou_site/Panel/GoPanel/internal/repository/storerepo"
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
+	storereporepo "cnb.cool/liumou178/GoPanel/internal/repository/storerepo"
 
 	"go.uber.org/zap"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // StoreService 应用商店业务逻辑（仓库源管理 + 内容同步 + 应用安装）

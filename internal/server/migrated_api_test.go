@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/config"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/repository/user"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/server"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/ipwhitelist"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/store"
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+	"cnb.cool/liumou178/GoPanel/internal/server"
+	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // 迁移域 handler API 冒烟：登录保护 + 各域核心端点可达且响应结构正确。

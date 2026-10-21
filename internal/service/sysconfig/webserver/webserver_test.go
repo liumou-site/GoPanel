@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"testing"
 
-	proxydata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/proxy"
-	servicemgrdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/servicemgr"
+	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
+	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 )
 
 func TestParseKey(t *testing.T) {

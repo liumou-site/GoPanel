@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	upgradedata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/upgrade"
-	upgradesvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/upgrade"
+	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
+	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
 
 // ---------- -upgrade 参数解析 ----------

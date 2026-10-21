@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // osReleasePaths 发行版信息文件候选路径（非 Linux 或极简镜像下可能缺失）

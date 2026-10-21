@@ -6,7 +6,7 @@ package sysinfo
 import (
 	"syscall"
 
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/util"
+	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
 // diskQuery 磁盘容量查询依赖（便于单元测试注入桩实现）

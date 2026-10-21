@@ -20,11 +20,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	taskdata "cnb.cool/liumou_site/Panel/GoPanel/internal/model/task"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/response"
-	"cnb.cool/liumou_site/Panel/GoPanel/internal/service/backup"
-	tasksvc "cnb.cool/liumou_site/Panel/GoPanel/internal/service/task"
-	taskartifact "cnb.cool/liumou_site/Panel/GoPanel/internal/service/taskartifact"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/backup"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	taskartifact "cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
 )
 
 // Handler 备份域路由处理器。
