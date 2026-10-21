@@ -11,6 +11,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
+import { nodeScopedWsUrl } from "@/api/client";
 import "../Bastion/terminal.css";
 import TerminalAccessAlert from "./TerminalAccessAlert";
 
@@ -57,9 +58,8 @@ export default function HostTerminal() {
     }
     term.writeln("\x1b[36m正在建立连接...\x1b[0m");
 
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const base = import.meta.env.BASE_URL || "/";
-    const wsUrl = `${proto}://${location.host}${base}api/ssh/terminal?ticket=${encodeURIComponent(ticket)}&cols=${term.cols}&rows=${term.rows}`;
+    // 选中受管节点时经主节点反代到该节点的终端（票据由节点签发，绑定同一节点）
+    const wsUrl = `${nodeScopedWsUrl("/ssh/terminal")}?ticket=${encodeURIComponent(ticket)}&cols=${term.cols}&rows=${term.rows}`;
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
     let opened = false;

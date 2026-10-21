@@ -1,6 +1,6 @@
 /** 已安装应用面板：搜索 + 卡片网格（图标 / 运行状态 / 版本端口 / 电源操作） */
 import { reportError } from "@/utils/error";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Empty, Input, Pagination, Space, Spin, message } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import {
@@ -9,6 +9,7 @@ import {
   powerStoreInstalled,
 } from "@/api/store";
 import { getAccessSettings } from "@/api/access_settings";
+import { useNode } from "@/context/NodeContext";
 import type {
   StoreInstalledDetail,
   StoreInstalledItem,
@@ -45,6 +46,20 @@ export default function InstalledPanel({
       .then((data) => setAccessAddress(data.address))
       .catch((err) => console.error("读取访问地址配置失败", err));
   }, []);
+
+  // 选中受管节点时，应用跑在节点上：访问地址取节点自身地址（本机配置对它无效）
+  const { current, nodes, isAll } = useNode();
+  const remoteHost = useMemo(() => {
+    if (isAll || !current) return "";
+    const address = nodes.find((n) => n.uuid === current.uuid)?.address || "";
+    if (!address) return "";
+    try {
+      return new URL(address).hostname;
+    } catch {
+      return "";
+    }
+  }, [current, isAll, nodes]);
+  const visitAddress = remoteHost || accessAddress;
 
   const load = useCallback(
     async (p = page, ps = pageSize, kw = keyword) => {
@@ -146,7 +161,7 @@ export default function InstalledPanel({
               <InstalledCard
                 key={item.id}
                 item={item}
-                accessAddress={accessAddress}
+                accessAddress={visitAddress}
                 acting={acting[item.id] || ""}
                 onPower={handlePower}
                 onUninstall={setUninstallItem}

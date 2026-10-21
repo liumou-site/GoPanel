@@ -20,6 +20,7 @@ import (
 
 	certificatehandler "cnb.cool/liumou178/GoPanel/internal/handler/certificate"
 	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
+	dashboardhandler "cnb.cool/liumou178/GoPanel/internal/handler/dashboard"
 	databasehandler "cnb.cool/liumou178/GoPanel/internal/handler/database"
 	dnsaccounthandler "cnb.cool/liumou178/GoPanel/internal/handler/dnsaccount"
 	dnslinkhandler "cnb.cool/liumou178/GoPanel/internal/handler/dnslink"
@@ -33,10 +34,14 @@ import (
 	proxyhandler "cnb.cool/liumou178/GoPanel/internal/handler/proxy"
 	routehandler "cnb.cool/liumou178/GoPanel/internal/handler/route"
 	serviceshandler "cnb.cool/liumou178/GoPanel/internal/handler/services"
+	sshhandler "cnb.cool/liumou178/GoPanel/internal/handler/ssh"
+	storehandler "cnb.cool/liumou178/GoPanel/internal/handler/store"
 	sysinfohandler "cnb.cool/liumou178/GoPanel/internal/handler/sysinfo"
+	taskhandler "cnb.cool/liumou178/GoPanel/internal/handler/task"
 	upstreamhandler "cnb.cool/liumou178/GoPanel/internal/handler/upstream"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
 	dbsvc "cnb.cool/liumou178/GoPanel/internal/service/database"
 	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
@@ -49,7 +54,9 @@ import (
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
+	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
@@ -80,13 +87,20 @@ func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *
 // registerAgentResources 把资源域路由挂到 agent 链上。
 //
 // 白名单原则：**作用对象是「这台机器上的资源」**的域才开放。
-// 用户 / 升级 / 设置 / 备份 / 安全入口 / 通知 / 商店 / 堡垒机 / 节点自身管理
+// 用户 / 升级 / 设置 / 备份 / 安全入口 / 通知 / 堡垒机 / 节点自身管理
 // 属于「面板自身域」，一旦开放则一枚节点令牌等价于该机器的完全控制权，因此不挂。
+//
+// SSH / 应用商店 / 任务中心按「主节点代管理」开放：数据来自节点上报，
+// 写操作（改 sshd、装应用、终止任务）都落在节点上执行，主节点页面只做代管理，
+// 不转存节点数据、也不替节点做决定。
 //
 // 副作用边界：这些 handler 的构造函数都是无状态轻对象（服务实例或无参构造），
 // 这里**只注册路由**——不调用任何 Start* 方法，周期任务仍由 routes.go 单点启动，
 // 否则会在子节点上跑出两份后台循环。
 func registerAgentResources(g *gin.RouterGroup) {
+	// 首页资源统计：只读计数（本机面板库里的代理/证书/Docker/数据库等数量），
+	// 主节点切到该节点后首页跟着显示它的资源规模，避免「切了节点数字却没变」。
+	dashboardhandler.New(dashboardsvc.New()).Register(g.Group(`/dashboard`))
 	proxyhandler.New(proxysvc.New()).Register(g.Group(`/proxy`))
 	upstreamhandler.New(upsvc.New()).Register(g.Group(`/upstream`))
 	certificatehandler.New(sslsvc.NewService()).Register(g.Group(`/certificate`))
@@ -103,6 +117,15 @@ func registerAgentResources(g *gin.RouterGroup) {
 	porthandler.New(portsvc.PortSvc).Register(g.Group(`/port`))
 	cronhandler.New().Register(g.Group(`/cron`))
 	routehandler.New(routesvc.Svc).Register(g.Group(`/route`))
+	// SSH 管理：改 sshd 配置 / 密钥 / 白名单都在节点上执行
+	sshH := sshhandler.New()
+	sshH.Register(g.Group(`/ssh`))
+	// 宿主机 Web 终端：票据由节点签发，主节点网关把 Upgrade 透传到节点
+	sshH.RegisterPublic(g.Group(`/ssh`))
+	// 应用商店：安装/卸载/启停都在节点上跑，节点自己的任务中心能看到这些任务
+	storehandler.New(storesvc.StoreSvc).Register(g.Group(`/store`))
+	// 任务中心：任务记录与日志都在节点侧，主节点只做展示与转发
+	taskhandler.New(tasksvc.Svc).Register(g.Group(`/tasks`))
 	// 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）+ 实时指标 WebSocket：
 	// 只读端点 + 票据签发 + WS 推流一起挂上，仪表盘切到本节点后即可实时取数；
 	// 链级鉴权由 NodeTokenAuth 承担，WS 票据仍由节点本机签发与核销

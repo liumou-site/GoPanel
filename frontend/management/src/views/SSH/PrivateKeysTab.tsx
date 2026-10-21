@@ -136,7 +136,7 @@ export default function PrivateKeysTab({ env }: Props) {
         loading={loading}
         columns={columns}
         dataSource={list}
-        pagination={false}
+        pagination={{ pageSize: 20, hideOnSinglePage: true }}
         locale={{
           emptyText: (
             <Empty description="暂无私钥，点击「创建」在线生成并保存" />

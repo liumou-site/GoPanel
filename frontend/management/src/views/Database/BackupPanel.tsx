@@ -199,7 +199,12 @@ export default function BackupPanel({
           dataSource={rows}
           size="small"
           scroll={{ x: "max-content" }}
-          pagination={false}
+          // 备份文件随实例使用持续增长：列表分页展示，避免弹窗里出现超长滚动
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `共 ${t} 条`,
+          }}
           locale={{ emptyText: "暂无备份文件" }}
         />
       </Modal>

@@ -32,6 +32,10 @@ const RESOURCE_ROUTES = [
   "/manager/port",
   "/manager/route",
   "/manager/cron",
+  // 主节点代管理：SSH / 应用商店 / 任务中心
+  "/manager/ssh",
+  "/manager/store",
+  "/manager/tasks",
 ];
 
 /** 当前路由是否为节点作用域的资源管理页 */
@@ -78,23 +82,48 @@ export function NodeSwitcher() {
 }
 
 /**
- * 资源页节点提示条：仅在「选中非本机节点」且「当前页属于资源域」时渲染。
- * 未命中条件时返回 null，调用方可无脑挂载。
+ * 资源页节点提示条：仅在「选中非本机节点 / 综合视图」时渲染。
+ *
+ * 两类页面分开说明：
+ *   - 资源域页面：数据跟随所选节点（切换后整页重挂载重新拉取）；
+ *   - 非资源域页面（节点管理、SSH、商店、任务中心等面板自身功能）：恒定作用于
+ *     本机，这里显式说明一句——否则用户切了节点却在本机数据页上打转，会误以为
+ *     「切换没生效」。
  */
 export function NodeBanner({ pathname }: { pathname: string }) {
   const { nodes, current, isLocal, isAll, switchNode } = useNode();
-  if (isLocal || !current || !isResourceRoute(pathname)) return null;
-  if (isAll) {
-    // 综合视图：资源按节点汇总展示；写操作需要先落到具体节点
+  if (isLocal || !current) return null;
+  if (!isResourceRoute(pathname)) {
     return (
       <div className="gpt-node-banner">
         <CloudServerOutlined className="gpt-node-banner-icon" />
         <span className="gpt-node-banner-text">
-          当前为<b>综合视图</b>：跨节点汇总展示（网站资源可按节点筛选）
+          当前选中：<b>{current.name}</b>
         </span>
         <span className="gpt-node-banner-tip">
-          <WarningOutlined /> 新增 / 修改 /
-          删除等写操作请先在右上角切换到具体节点
+          <WarningOutlined /> 本页面固定管理本机（该功能暂未开放到受管节点）
+        </span>
+        <button
+          type="button"
+          className="gpt-node-banner-back"
+          onClick={() => switchNode(LOCAL_NODE_KEY)}
+        >
+          切到本机
+        </button>
+      </div>
+    );
+  }
+  if (isAll) {
+    // 综合视图：网站管理 / 防火墙支持跨节点汇总，其余资源页仍只读本机
+    return (
+      <div className="gpt-node-banner">
+        <CloudServerOutlined className="gpt-node-banner-icon" />
+        <span className="gpt-node-banner-text">
+          当前为<b>综合视图</b>：网站管理、防火墙按节点汇总（可筛选节点）
+        </span>
+        <span className="gpt-node-banner-tip">
+          <WarningOutlined />{" "}
+          其余页面展示本机数据；写操作请先在右上角切换到具体节点
         </span>
         <button
           type="button"

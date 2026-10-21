@@ -79,6 +79,8 @@ func (s *Service) Apply(in *hostnodedata.ApplyInput) (*hostnodedata.ApplyResult,
 		zap.String(`hostname`, m.Hostname),
 		zap.String(`address`, m.Address),
 		zap.String(`version`, m.Version))
+	// 只有「新建申请」才通知：重复提交走上面的幂等刷新分支，不再重复提醒
+	notifyNodeApply(m)
 	return &hostnodedata.ApplyResult{Uuid: m.Uuid, Status: m.Status}, nil
 }
 

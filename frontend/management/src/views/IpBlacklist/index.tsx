@@ -36,7 +36,7 @@ export default function ManagerIpBlacklist() {
           loading={blacklist.loading}
           columns={IpBlacklistColumns({ onUnlock: blacklist.unlock })}
           dataSource={blacklist.data}
-          pagination={false}
+          pagination={{ pageSize: 20, hideOnSinglePage: true }}
           locale={{ emptyText: "当前没有被锁定的 IP" }}
         />
       </Card>

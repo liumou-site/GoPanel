@@ -240,7 +240,7 @@ export default function WhitelistTab({ env, onChanged }: Props) {
           size="small"
           columns={columns}
           dataSource={mode === "off" ? [] : entries}
-          pagination={false}
+          pagination={{ pageSize: 20, hideOnSinglePage: true }}
         />
       </Card>
     </div>

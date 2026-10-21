@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Breadcrumb, Layout, Menu } from "antd";
 import { useAuth } from "@/context/AuthContext";
+import { useNode } from "@/context/NodeContext";
 import { useTheme } from "@/context/ThemeContext";
 import { menuTree } from "@/router/menu";
 import HeaderBar from "./HeaderBar";
@@ -20,8 +21,16 @@ export default function AppLayout() {
   const location = useLocation();
   const { settings } = useTheme();
   const { logout } = useAuth();
+  const { current } = useNode();
   const [collapsed, setCollapsed] = useState(false);
   useSelectDropdownFix();
+
+  // 切换受管节点后强制重挂载当前页面：
+  // 资源域请求的 URL 前缀由拦截器按「当前节点」实时改写，但页面里的数据是
+  // 挂载时拉的——不重挂载就会继续摆着上一个节点的列表（切了节点却像没生效）。
+  // 用 key 重挂整棵路由子树是最省事且不漏页面的做法：所有页面的 hook、
+  // 分页、筛选、WebSocket 都会按新节点重新初始化。
+  const nodeKey = current?.uuid ?? "local";
 
   const activeGroup = useMemo(
     () => resolveActiveGroup(location.pathname),
@@ -88,7 +97,8 @@ export default function AppLayout() {
           )}
           <Content className="gpt-content-inner" style={{ overflow: "auto" }}>
             <NodeBanner pathname={location.pathname} />
-            <Outlet />
+            {/* nodeKey 变化即整页重挂载，保证切换节点后所有数据页面重新拉取 */}
+            <Outlet key={nodeKey} />
             {settings.showFooter && (
               <Footer className="gpt-footer">
                 GoPanel 管理面板 © {new Date().getFullYear()}

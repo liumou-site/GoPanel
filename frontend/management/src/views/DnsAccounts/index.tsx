@@ -1,6 +1,5 @@
-/** 云平台 DNS 账号管理页（独立于 DNS 解析记录） */
-import { reportError } from "@/utils/error";
-import { useCallback, useEffect, useState } from "react";
+/** 云平台 DNS 账号管理页（独立于 DNS 解析记录；列表数据逻辑见 useDnsAccounts） */
+import { useEffect, useState } from "react";
 import { Button, Card, Input, Select, Space, Table, message } from "antd";
 import {
   ApiOutlined,
@@ -11,11 +10,7 @@ import {
 import PageTitle from "@/components/PageTitle";
 import {
   addDNSAccount,
-  checkAllDNSAccounts,
-  checkDNSAccount,
-  deleteDNSAccount,
   editDNSAccount,
-  getDNSAccountList,
   getDNSProviders,
 } from "@/api/dns_account";
 import type {
@@ -24,74 +19,38 @@ import type {
   DNSProviderItem,
 } from "@/types/dns/account/response";
 import type { DNSAccountFormData } from "@/types/dns/account/request";
+import { useDnsAccounts } from "@/hooks/useDnsAccounts";
 import DNSAccountForm from "./DNSAccountForm";
 import DNSConnSettings from "./DNSConnSettings";
 import { DnsColumns } from "./DnsColumns";
+import { reportError } from "@/utils/error";
 import "./dns.css";
 
+/** 编辑回填时的账号资源信息（凭据只带脱敏预览） */
+type EditRecord = DNSAccountFormData & {
+  id: number;
+  uuid: string;
+  access_key_mask?: string;
+  secret_mask?: string;
+  token_mask?: string;
+};
+
 export default function DnsAccounts() {
-  const [rows, setRows] = useState<DNSAccountItem[]>([]);
+  const accounts = useDnsAccounts();
   const [providers, setProviders] = useState<DNSProviderItem[]>([]);
   const [certProviders, setCertProviders] = useState<CertProviderItem[]>([]);
-  const [loading, setLoading] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-  const [editRecord, setEditRecord] = useState<
-    | (DNSAccountFormData & {
-        id: number;
-        uuid: string;
-        access_key_mask?: string;
-        secret_mask?: string;
-        token_mask?: string;
-      })
-    | null
-  >(null);
-  const [keyword, setKeyword] = useState("");
-  const [enabled, setEnabled] = useState<string | undefined>();
-  const [provider, setProvider] = useState<string | undefined>();
-  const [checkingUuid, setCheckingUuid] = useState<string | null>(null);
-  const [checkingAll, setCheckingAll] = useState(false);
+  const [editRecord, setEditRecord] = useState<EditRecord | null>(null);
 
-  const load = useCallback(
-    async (kw = keyword, en = enabled, pv = provider) => {
-      setLoading(true);
-      try {
-        const res = await getDNSAccountList({
-          page: 1,
-          size: 100,
-          keyword: kw || undefined,
-          enabled: en,
-          provider: pv,
-        });
-        setRows(res.list || []);
-      } catch (err) {
-        message.error(reportError(err, "加载 DNS 账号失败"));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [keyword, enabled, provider],
-  );
-
-  const search = useCallback(() => {
-    load(keyword, enabled, provider);
-  }, [load, keyword, enabled, provider]);
-
-  const reset = useCallback(() => {
-    setKeyword("");
-    setEnabled(undefined);
-    setProvider(undefined);
-    load("", undefined, undefined);
-  }, [load]);
-
+  // 厂商元信息只拉一次（供筛选下拉与表单使用）
   useEffect(() => {
-    load();
     getDNSProviders()
       .then((res) => {
         setProviders(res.list || []);
         setCertProviders(res.cert_providers || []);
       })
       .catch((err) => message.error(reportError(err, "加载厂商列表失败")));
-  }, [load]);
+  }, []);
 
   const handleSubmit = async (data: DNSAccountFormData) => {
     try {
@@ -104,59 +63,9 @@ export default function DnsAccounts() {
       }
       setFormOpen(false);
       setEditRecord(null);
-      load();
+      await accounts.reload();
     } catch (err) {
       message.error(reportError(err, "操作失败"));
-    }
-  };
-
-  const handleDelete = async (record: DNSAccountItem) => {
-    try {
-      await deleteDNSAccount(record.id);
-      message.success("删除成功");
-      load();
-    } catch (err) {
-      message.error(reportError(err, "删除失败"));
-    }
-  };
-
-  /** 检测单个账号连接（结果由后端回写，刷新列表即可看到状态与检测时间） */
-  const handleCheck = async (record: DNSAccountItem) => {
-    setCheckingUuid(record.uuid);
-    try {
-      const res = await checkDNSAccount(record.uuid);
-      if (res.ok) {
-        message.success(
-          `${record.provider_name} 连接成功（耗时 ${res.latency_ms} ms）`,
-        );
-      } else {
-        message.error(res.message || "连接失败，请检查凭据");
-      }
-      load();
-    } catch (err) {
-      message.error(reportError(err, "检测失败"));
-    } finally {
-      setCheckingUuid(null);
-    }
-  };
-
-  /** 检测全部账号连接（逐个探测后批量回写状态） */
-  const handleCheckAll = async () => {
-    setCheckingAll(true);
-    try {
-      const res = await checkAllDNSAccounts();
-      if (res.fail > 0) {
-        message.warning(
-          `检测完成：${res.total} 个账号，正常 ${res.ok} 个，异常 ${res.fail} 个`,
-        );
-      } else {
-        message.success(`检测完成：${res.total} 个账号全部正常`);
-      }
-      load();
-    } catch (err) {
-      message.error(reportError(err, "全部检测失败"));
-    } finally {
-      setCheckingAll(false);
     }
   };
 
@@ -179,9 +88,9 @@ export default function DnsAccounts() {
       });
       setFormOpen(true);
     },
-    onDelete: handleDelete,
-    onCheck: handleCheck,
-    checkingId: checkingUuid,
+    onDelete: (record) => void accounts.remove(record),
+    onCheck: (record) => void accounts.check(record),
+    checkingId: accounts.checkingUuid,
   });
 
   return (
@@ -192,16 +101,16 @@ export default function DnsAccounts() {
           <Input
             prefix={<SearchOutlined />}
             placeholder="按名称 / 厂商关键字筛选"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            onPressEnter={search}
+            value={accounts.keyword}
+            onChange={(e) => accounts.setKeyword(e.target.value)}
+            onPressEnter={accounts.search}
             style={{ width: 220 }}
             allowClear
           />
           <Select
             placeholder="启用状态"
-            value={enabled}
-            onChange={setEnabled}
+            value={accounts.enabled}
+            onChange={accounts.setEnabled}
             style={{ width: 120 }}
             allowClear
             options={[
@@ -211,19 +120,23 @@ export default function DnsAccounts() {
           />
           <Select
             placeholder="厂商"
-            value={provider}
-            onChange={setProvider}
+            value={accounts.provider}
+            onChange={accounts.setProvider}
             style={{ width: 180 }}
             allowClear
             options={providers.map((p) => ({ value: p.value, label: p.label }))}
           />
-          <Button type="primary" icon={<SearchOutlined />} onClick={search}>
+          <Button
+            type="primary"
+            icon={<SearchOutlined />}
+            onClick={accounts.search}
+          >
             查询
           </Button>
-          <Button onClick={reset}>重置</Button>
+          <Button onClick={accounts.reset}>重置</Button>
         </Space>
       </Card>
-      <DNSConnSettings onSaved={() => load()} />
+      <DNSConnSettings onSaved={() => void accounts.reload()} />
       <Card
         size="small"
         title="云平台 DNS 账号"
@@ -231,12 +144,15 @@ export default function DnsAccounts() {
           <Space>
             <Button
               icon={<ApiOutlined />}
-              loading={checkingAll}
-              onClick={handleCheckAll}
+              loading={accounts.checkingAll}
+              onClick={() => void accounts.checkAll()}
             >
               全部检测
             </Button>
-            <Button icon={<ReloadOutlined />} onClick={() => load()}>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={() => void accounts.reload()}
+            >
               刷新
             </Button>
             <Button
@@ -254,11 +170,18 @@ export default function DnsAccounts() {
       >
         <Table
           rowKey="id"
-          loading={loading}
+          loading={accounts.loading}
           columns={columns}
-          dataSource={rows}
+          dataSource={accounts.rows}
           size="small"
-          pagination={false}
+          pagination={{
+            current: accounts.page,
+            pageSize: accounts.pageSize,
+            total: accounts.total,
+            showSizeChanger: true,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: accounts.changePage,
+          }}
         />
         <DNSAccountForm
           open={formOpen}

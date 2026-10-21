@@ -77,7 +77,7 @@ export default function ApplyPanel({
         size="small"
         loading={loading}
         dataSource={applies}
-        pagination={false}
+        pagination={{ pageSize: 10, hideOnSinglePage: true }}
         locale={{
           emptyText: childMode
             ? "本机为子节点，不接收其他节点的接入申请"

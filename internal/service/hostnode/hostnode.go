@@ -191,9 +191,12 @@ func (s *Service) probeAndLog(node *hostnodedata.HostNode) {
 	fields = append(fields, zap.String(`from`, node.Status), zap.String(`to`, status))
 	if status == hostnodedata.StatusOffline {
 		logger.Warn(`节点转为离线`, append(fields, zap.String(`reason`, reason))...)
+		// 站内通知与日志同源：只在状态翻转时推一次，持续离线不刷屏
+		notifyNodeStatus(node, status, reason)
 		return
 	}
 	logger.Info(`节点转为在线`, fields...)
+	notifyNodeStatus(node, status, ``)
 }
 
 // markStatus 回写节点状态与最近探测时间。

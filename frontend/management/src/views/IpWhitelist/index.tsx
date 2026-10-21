@@ -52,7 +52,7 @@ export default function ManagerIpWhitelist() {
           loading={whitelist.loading}
           columns={IpWhitelistColumns({ onDelete: whitelist.remove })}
           dataSource={whitelist.data}
-          pagination={false}
+          pagination={{ pageSize: 20, hideOnSinglePage: true }}
           locale={{ emptyText: "当前白名单为空，所有 IP 均可访问" }}
         />
       </Card>

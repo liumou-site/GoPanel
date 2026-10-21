@@ -66,7 +66,7 @@ export default function SitesTab() {
         size="small"
         loading={loading || saving !== null}
         dataSource={rows}
-        pagination={false}
+        pagination={{ pageSize: 20, hideOnSinglePage: true }}
         columns={[
           { title: "站点", dataIndex: "site_name", width: 180 },
           {

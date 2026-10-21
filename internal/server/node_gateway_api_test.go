@@ -249,6 +249,22 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	}
 
+	// 首页资源统计也在资源域白名单内：切到该节点后首页数字跟随节点
+	{
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/dashboard/summary"})
+		if code != http.StatusOK || !strings.Contains(out, `"code":200`) {
+			t.Fatalf("首页统计反代应 200，实际 %d: %s", code, out)
+		}
+	}
+
+	// 主节点代管理域：应用商店 / 任务中心同样经节点反代（数据和操作都在节点侧）
+	for _, path := range []string{"/store/overview", "/tasks?page=1&size=10"} {
+		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + path})
+		if code != http.StatusOK || !strings.Contains(out, `"code":200`) {
+			t.Fatalf("代管理域 %s 反代应 200，实际 %d: %s", path, code, out)
+		}
+	}
+
 	// 实时指标 WS 反代：浏览器经主节点反代取子节点票据（agent 链签发）→
 	// 凭票据经主节点 WS 隧道连到子节点 metrics_stream → 首帧即收到指标帧。
 	// 这条链路即「子节点 ↔ 主节点 WS 通讯」：WS 握手仍走主节点会话约束，

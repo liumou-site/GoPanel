@@ -241,7 +241,7 @@ export default function KeysTab({ env, onRefreshEnv }: Props) {
         loading={loading}
         columns={columns}
         dataSource={list}
-        pagination={false}
+        pagination={{ pageSize: 20, hideOnSinglePage: true }}
         locale={{
           emptyText: (
             <Empty description="暂无公钥，点击「新增公钥」添加或直接生成密钥对" />

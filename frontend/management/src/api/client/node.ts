@@ -44,6 +44,9 @@ export interface ActiveNode {
  * 避免「切了节点就连不上面板了」。
  */
 const RESOURCE_PREFIXES = [
+  // 首页资源统计（/dashboard/summary）：切到受管节点后展示该节点的资源规模，
+  // 与首页宿主机性能面板（/system/*）口径一致
+  "/dashboard",
   "/proxy",
   "/upstream",
   "/certificate",
@@ -57,6 +60,10 @@ const RESOURCE_PREFIXES = [
   "/port",
   "/cron",
   "/route",
+  // SSH / 应用商店 / 任务中心：主节点代管理——数据取节点的，操作在节点上执行
+  "/ssh",
+  "/store",
+  "/tasks",
   // 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）：仪表盘的性能面板据此跟着节点走。
   // 实时指标 WS（/system/metrics_stream）同样可经反代隧道，见 nodeScopedWsUrl。
   "/system",
