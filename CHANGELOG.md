@@ -17,7 +17,8 @@
    `tar.NewReader`（`untarStream`）。
 4. **归档条目统一按 POSIX 分隔符判定**：`..\..\etc` 这类反斜杠条目在 Unix 上
    过不了 `filepath.Clean` 的逃逸检查（`\` 只是普通字符），却会在落盘时被还原成
-   目录分隔符。`safeExtractPath` 现在先 `filepath.ToSlash` 再判定。
+   目录分隔符。`safeExtractPath` 现在先把 `\` 直接替换成 `/` 再判定
+   （不用 `filepath.ToSlash`：它在 Unix 上原样返回，改前测试仍然红）。
 5. **文件列表排序**（`service/file/browse.go`）：降序原先用 `!less` 实现，相等项
    也返回 true，破坏比较函数的严格弱序；未知 / 空 `sort_by` 与 desc 叠加后表现为
    「升序请求按名称降序」。改为用逆序比较 + 未知字段明确按名称排序。

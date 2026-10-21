@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -206,21 +207,21 @@ func writeTarEntry(tr *tar.Reader, dest string, mode os.FileMode) error {
 // safeExtractPath 计算解压目标路径，拒绝越界（zip-slip）与绝对路径条目。
 func safeExtractPath(targetAbs, entryName string) (string, error) {
 	// 统一成 POSIX 分隔符再判定：归档内条目名按规范是 `/`，但 Windows 打的包
-	// 可能用 `\`。不统一的话 `..\..\etc` 过不了下面 filepath.Clean 的逃逸
-	// 检查（`\` 在 Unix 上是普通字符），却会在落盘时被还原成目录分隔符。
-	entryName = filepath.ToSlash(entryName)
+	// 可能用 `\`。这里必须直接换字符，不能用 filepath.ToSlash —— 后者在 Unix
+	// 上原样返回，`..\..\etc` 就混过了下面的逃逸检查。
+	entryName = strings.ReplaceAll(entryName, `\`, `/`)
 	name := trimArchiveName(entryName)
 	if name == `` {
 		return ``, fmt.Errorf(`归档内存在空条目名`)
 	}
-	if filepath.IsAbs(filepath.FromSlash(name)) || strings.Contains(name, `:`) {
+	if strings.HasPrefix(name, `/`) || strings.Contains(name, `:`) {
 		return ``, fmt.Errorf(`归档条目 %s 包含绝对路径，已拒绝解压`, entryName)
 	}
-	cleaned := filepath.Clean(filepath.FromSlash(name))
-	if cleaned == `..` || strings.HasPrefix(cleaned, `..`+string(filepath.Separator)) {
+	cleaned := path.Clean(name)
+	if cleaned == `..` || strings.HasPrefix(cleaned, `../`) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录，已拒绝解压`, entryName)
 	}
-	dest := filepath.Join(targetAbs, cleaned)
+	dest := filepath.Join(targetAbs, filepath.FromSlash(cleaned))
 	target := filepath.Clean(targetAbs)
 	if dest != target && !strings.HasPrefix(dest, target+string(filepath.Separator)) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录，已拒绝解压`, entryName)
