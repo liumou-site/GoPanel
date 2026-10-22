@@ -85,22 +85,41 @@ func loadState() (*state, error) {
 }
 
 // snapshot 读取缓存快照（未加载时即时加载一次）。
+//
+// 返回的是**只读视图**：cache 与每个 Key 的 Whitelist 切片都可能在写入侧
+// （Update / Delete 重新装配快照）被替换或复用，调用方在锁外遍历快照时
+// 若与写入并发，会读到正在被修改的切片。这里统一复制出独立副本——调用点
+// 都在鉴权热路径上，比较几个字符串的成本远低于一次数据竞争的排查成本。
 func snapshot() *state {
 	mu.RLock()
 	st := cache
 	mu.RUnlock()
-	if st != nil {
-		return st
+	if st == nil {
+		loaded, err := loadState()
+		if err != nil {
+			logger.Warn(`读取 API Key 配置失败`, zap.Error(err))
+			loaded = &state{Keys: []Key{}}
+		}
+		mu.Lock()
+		if cache == nil {
+			cache = loaded
+		}
+		mu.Unlock()
 	}
-	st, err := loadState()
-	if err != nil {
-		logger.Warn(`读取 API Key 配置失败`, zap.Error(err))
-		st = &state{Keys: []Key{}}
+	return st.clone()
+}
+
+// clone 复制一份快照（含每个 Key 的白名单切片），供鉴权路径在锁外安全遍历。
+func (s *state) clone() *state {
+	if s == nil {
+		return &state{Keys: []Key{}}
 	}
-	mu.Lock()
-	cache = st
-	mu.Unlock()
-	return st
+	out := &state{Enabled: s.Enabled, Keys: make([]Key, len(s.Keys))}
+	for i, k := range s.Keys {
+		k.Whitelist = append([]string(nil), k.Whitelist...)
+		out.Keys[i] = k
+	}
+	return out
 }
 
 // saveState 持久化快照（调用方需持锁构造完整快照）。

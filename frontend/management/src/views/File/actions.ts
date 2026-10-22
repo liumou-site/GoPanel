@@ -148,8 +148,9 @@ export const fileActions = {
   /**
    * 上传单个文件（overwrite=false 时同名会报错并提示）。
    * 大文件自动切片分片上传：后端单次请求上限 2GB，超过阈值的文件按
-   * uploadChunkSize 切片，首片覆盖/独占写入，后续分片 append 追加；
-   * 中途失败重试时从第一片起整体重传。
+   * uploadChunkSize 切片，首片按独占 / 覆盖写入（取决于 overwrite），
+   * 后续分片 append 追加；中途失败重试时从第一片起整体重传
+   * （首片必须能真正截断旧内容，否则重传结果会掺入上一次的残留尾块）。
    */
   async upload(file: File, dir: string, overwrite: boolean): Promise<boolean> {
     if (file.size <= uploadChunkSize) {
@@ -164,8 +165,11 @@ export const fileActions = {
         );
         await uploadFile(blob, dir, {
           name: file.name,
-          // 首片按覆盖语义截断写（重试时从头重传），后续分片追加
-          overwrite: overwrite || index === 0,
+          // 首片若同时带上覆盖标记，后端会按「追加」优先处理（append 先于
+          // overwrite 判定），重传 / 二次上传时旧内容不会被截断，文件尾部
+          // 会残留上一次的尾块而整体失真。首片因此只按调用方的覆盖意图走，
+          // 追加只用于后续分片。
+          overwrite: index === 0 ? overwrite : false,
           append: index > 0,
         });
       }

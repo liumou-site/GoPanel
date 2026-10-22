@@ -85,3 +85,31 @@ func TestNormalizeWhitelistDedupes(t *testing.T) {
 		t.Fatalf(`去重结果不符: %v`, got)
 	}
 }
+
+// TestSnapshotIsolatedFromCache 快照必须是独立副本：
+// 鉴权路径在锁外遍历快照，若与写入侧共用同一份切片，会读到正在被修改的
+// 数据（并发读写切片属于数据竞争，最坏情况直接 fatal）。这里只验证副本
+// 语义，不依赖库里的真实数据。
+func TestSnapshotIsolatedFromCache(t *testing.T) {
+	seed := &state{Enabled: true, Keys: []Key{{ID: `1`, Key: `gpk_seed`, Whitelist: []string{`192.0.2.1`}}}}
+	mu.Lock()
+	cache = seed
+	mu.Unlock()
+	t.Cleanup(func() {
+		mu.Lock()
+		cache = nil
+		mu.Unlock()
+	})
+
+	first := snapshot()
+	if first == seed {
+		t.Fatal(`snapshot 不应直接返回缓存指针`)
+	}
+	first.Keys[0].Whitelist[0] = `0.0.0.0`
+	first.Keys[0].Key = `gpk_tampered`
+
+	second := snapshot()
+	if second.Keys[0].Whitelist[0] != `192.0.2.1` || second.Keys[0].Key != `gpk_seed` {
+		t.Fatalf(`修改快照污染了缓存：%+v`, second.Keys[0])
+	}
+}

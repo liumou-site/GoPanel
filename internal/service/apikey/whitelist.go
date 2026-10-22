@@ -4,6 +4,7 @@ package apikey
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"net"
@@ -21,7 +22,10 @@ func Verify(key, clientIP string) (string, bool) {
 		return ``, false
 	}
 	for _, k := range st.Keys {
-		if k.Key != key || !k.Enabled {
+		// 常数时间比较：API Key 是长期有效的登录凭据（等价于密码），逐字节
+		// 提前返回的 == 会把「前多少位猜对」通过响应耗时泄漏出去。
+		matched := subtle.ConstantTimeCompare([]byte(k.Key), []byte(key)) == 1
+		if !matched || !k.Enabled {
 			continue
 		}
 		if !ipAllowed(k.Whitelist, clientIP) {
@@ -46,7 +50,8 @@ func FailReason(key, clientIP string) string {
 		return `API Key 鉴权失败：API Key 功能未启用`
 	}
 	for _, k := range st.Keys {
-		if k.Key != key {
+		// 与 Verify 同口径：常数时间比较，避免通过耗时差异逐位试探密钥
+		if subtle.ConstantTimeCompare([]byte(k.Key), []byte(key)) != 1 {
 			continue
 		}
 		if !k.Enabled {

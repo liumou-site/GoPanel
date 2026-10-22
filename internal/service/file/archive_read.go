@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -107,11 +108,7 @@ func readTarArchive(format, archiveAbs, targetAbs string) error {
 	defer func() { _ = f.Close() }()
 	reader, closer := tarReadLayers(f, format)
 	defer closer()
-	ba, err := io.ReadAll(reader)
-	if err != nil {
-		return err
-	}
-	return untarBytes(ba, targetAbs)
+	return untarStream(reader, targetAbs)
 }
 
 // tarReadLayers 按格式包装外层解压器。
@@ -145,9 +142,14 @@ type errReader struct {
 
 func (e errReader) Read([]byte) (int, error) { return 0, e.err }
 
-// untarBytes 逐条解压 tar 数据。
-func untarBytes(data []byte, targetAbs string) error {
-	tr := tar.NewReader(strings.NewReader(string(data)))
+// untarStream 逐条解压 tar 数据。
+//
+// 直接把解压后的流交给 tar.Reader（不经 []byte 中转）：既避免整包读进内存
+// （解压炸弹 / 大归档下相当于「解压后体积 × 2」的峰值），也避免
+// `string(data)` 复制把非 UTF-8 的二进制内容改写成 EF BF BD，导致解压出来的
+// 文件与原始归档逐字节不一致。
+func untarStream(reader io.Reader, targetAbs string) error {
+	tr := tar.NewReader(reader)
 	var total int64
 	for {
 		header, err := tr.Next()
@@ -204,18 +206,22 @@ func writeTarEntry(tr *tar.Reader, dest string, mode os.FileMode) error {
 
 // safeExtractPath 计算解压目标路径，拒绝越界（zip-slip）与绝对路径条目。
 func safeExtractPath(targetAbs, entryName string) (string, error) {
+	// 统一成 POSIX 分隔符再判定：归档内条目名按规范是 `/`，但 Windows 打的包
+	// 可能用 `\`。这里必须直接换字符，不能用 filepath.ToSlash —— 后者在 Unix
+	// 上原样返回，`..\..\etc` 就混过了下面的逃逸检查。
+	entryName = strings.ReplaceAll(entryName, `\`, `/`)
 	name := trimArchiveName(entryName)
 	if name == `` {
 		return ``, fmt.Errorf(`归档内存在空条目名`)
 	}
-	if filepath.IsAbs(filepath.FromSlash(name)) || strings.Contains(name, `:`) {
+	if strings.HasPrefix(name, `/`) || strings.Contains(name, `:`) {
 		return ``, fmt.Errorf(`归档条目 %s 包含绝对路径，已拒绝解压`, entryName)
 	}
-	cleaned := filepath.Clean(filepath.FromSlash(name))
-	if cleaned == `..` || strings.HasPrefix(cleaned, `..`+string(filepath.Separator)) {
+	cleaned := path.Clean(name)
+	if cleaned == `..` || strings.HasPrefix(cleaned, `../`) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录，已拒绝解压`, entryName)
 	}
-	dest := filepath.Join(targetAbs, cleaned)
+	dest := filepath.Join(targetAbs, filepath.FromSlash(cleaned))
 	target := filepath.Clean(targetAbs)
 	if dest != target && !strings.HasPrefix(dest, target+string(filepath.Separator)) {
 		return ``, fmt.Errorf(`归档条目 %s 试图逃逸目标目录，已拒绝解压`, entryName)

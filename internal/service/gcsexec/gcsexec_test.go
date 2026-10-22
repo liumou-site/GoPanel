@@ -117,3 +117,26 @@ func TestRunCtxTimeout(t *testing.T) {
 		t.Fatalf(`应判定为超时，实际: %v`, res.Err)
 	}
 }
+
+// TestRunExitCodeAndNotFound 退出码与「命令不存在」的判定口径：
+//   - 非零退出 → ExitCode = 实际退出码，Err != nil（与 Result 注释一致）；
+//   - 命令不存在 → ExitCode = -1（而非 0），Err 非空且能被 IsNotFound 识别。
+//
+// 若退出码被错填成 0，调用方的 `res.Err == nil` / `res.ExitCode == 0` 判定会
+// 把「命令没找到」当成成功，典型的后果是查询操作返回空结果而界面显示正常。
+func TestRunExitCodeAndNotFound(t *testing.T) {
+	res := Run(3, `gopanel-no-such-command-xyz`)
+	if res.ExitCode != -1 {
+		t.Fatalf(`命令不存在时 ExitCode 应为 -1，实际 %d`, res.ExitCode)
+	}
+	if !IsNotFound(res) {
+		t.Fatalf(`命令不存在应判定为 not found，实际 Err=%v`, res.Err)
+	}
+	res = Run(10, `sh`, `-c`, `exit 3`)
+	if res.ExitCode != 3 {
+		t.Fatalf(`非零退出时 ExitCode 应为 3，实际 %d`, res.ExitCode)
+	}
+	if res.Err == nil {
+		t.Fatal(`非零退出应带上错误，否则调用方无法感知失败`)
+	}
+}

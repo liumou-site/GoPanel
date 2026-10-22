@@ -1,5 +1,36 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-22 缺陷排查与修复（ISSUE #181）：API Key 比较、tar 解压、文件排序、分片上传
+
+1. **API Key 比较改为常数时间**（`service/apikey`）：`Verify` / `FailReason`
+   用 `==` 逐字节比较密钥，提前返回的耗时差异可被用来逐位试探长期有效的
+   API Key。改用 `crypto/subtle.ConstantTimeCompare`，并把「是否启用」从
+   短路条件里摘出来，避免禁用状态的密钥被跳过比较时又引入新的时序差异。
+2. **API Key 快照与缓存隔离**：`snapshot()` 原先直接把 `cache` 指针交给调用方，
+   调用点在锁外遍历 Key 列表与白名单切片，与写入侧（Create / Update / Delete
+   重新装配快照）并发时属于对同一份切片的并发读写。改为返回 `clone()` 副本，
+   同时把「并发首次加载」两次写 cache 的路径收敛成「只在 cache 仍为空时写入」。
+3. **tar 解压不再整包进内存、不再破坏二进制内容**（`service/file/archive_read.go`）：
+   原先 `io.ReadAll` + `string(data)` 两次中转，既把解压后体积翻倍常驻内存
+   （解压炸弹场景等于把 8GB 上限校验架空），又会让非 UTF-8 字节被替换成
+   `EF BF BD` —— 解出来的文件与归档内原文件不一致。改为解压流直连
+   `tar.NewReader`（`untarStream`）。
+4. **归档条目统一按 POSIX 分隔符判定**：`..\..\etc` 这类反斜杠条目在 Unix 上
+   过不了 `filepath.Clean` 的逃逸检查（`\` 只是普通字符），却会在落盘时被还原成
+   目录分隔符。`safeExtractPath` 现在先把 `\` 直接替换成 `/` 再判定
+   （不用 `filepath.ToSlash`：它在 Unix 上原样返回，改前测试仍然红）。
+5. **文件列表排序**（`service/file/browse.go`）：降序原先用 `!less` 实现，相等项
+   也返回 true，破坏比较函数的严格弱序；未知 / 空 `sort_by` 与 desc 叠加后表现为
+   「升序请求按名称降序」。改为用逆序比较 + 未知字段明确按名称排序。
+6. **端口转发停止不再吞掉 systemctl 失败**（`service/firewall/forward_systemd.go`）：
+   `disable --now` 的错误原先直接丢弃，systemd 不可用 / 超时时界面显示「已停止」而
+   进程仍在监听。现在除「unit not loaded」这一幂等正常分支外一律记 warn 日志。
+7. **大文件分片上传首片不再被 append 覆盖语义吃掉**（前端 `views/File/actions.ts`）：
+   首片同时带 `overwrite` 与 `append` 时后端以追加优先，重传不会截断旧内容，
+   文件尾部会掺入上一次的残留尾块。首片现在只按调用方的覆盖意图走。
+8. 补测试：API Key 快照隔离、文件排序（含未知字段与降序）、反斜杠逃逸条目、
+   `gcsexec` 退出码与「命令不存在」的判定口径。
+
 ### 2026-10-21 仓库迁移到 cnb.cool/liumou178/GoPanel：全量更新地址与模块路径
 
 1. 动因：ISSUE #178 要求「当前项目已迁移到 https://cnb.cool/liumou178/GoPanel，

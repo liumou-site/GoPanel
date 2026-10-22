@@ -83,17 +83,28 @@ func sortEntries(entries []filedata.Entry, sortBy string, desc bool) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		left, right := entries[i], entries[j]
 		if (left.Kind == filedata.KindDir) != (right.Kind == filedata.KindDir) {
-			return left.Kind == filedata.KindDir // 目录在前
+			return left.Kind == filedata.KindDir // 目录恒在前，不随排序方向翻转
 		}
-		less := compareEntry(left, right, sortBy)
-		if desc {
-			return !less
-		}
-		return less
+		return lessEntry(left, right, sortBy, desc)
 	})
 }
 
+// lessEntry 比较两个同类目录项（desc 为真表示降序）。
+//
+// 降序用 compareEntry 的逆序，而不是 `!less`：后者在「两项相等」时同样返回
+// true，会破坏比较函数的严格弱序（sort 依赖它保证结果稳定），且排序字段
+// 取相同值时会对列表顺序造成不可预期的抖动。
+func lessEntry(left, right filedata.Entry, sortBy string, desc bool) bool {
+	if desc {
+		return compareEntry(right, left, sortBy)
+	}
+	return compareEntry(left, right, sortBy)
+}
+
 // compareEntry 按字段比较两个目录项（默认按名称，不区分大小写）。
+//
+// 未知的 sortBy（前端未传 / 传了不支持的字段）一律按名称排序：此前会静默
+// 落到名称比较，但与 desc 取反叠加后表现为「升序请求按名称降序」。
 func compareEntry(left, right filedata.Entry, sortBy string) bool {
 	switch sortBy {
 	case `size`:
