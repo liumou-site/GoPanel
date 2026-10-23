@@ -151,6 +151,19 @@ func loginBgRandomName(origin string) string {
 	return fmt.Sprintf(`bg-%d-%.6d%s`, time.Now().Unix(), time.Now().Nanosecond()/1000, ext)
 }
 
+// LoginBgFileExists 本机是否已存在指定的上传背景图文件。
+//
+// 供配置导入使用：配置包只带文件名、不带图片本体，导入前必须先确认目标机上
+// 真有这个文件，否则会导出一个「显示启用但图片 404」的半残状态。
+func LoginBgFileExists(file string) bool {
+	name := strings.TrimSpace(file)
+	if name == `` || strings.ContainsAny(name, `/\`) {
+		return false
+	}
+	_, err := os.Stat(loginBgFilePath(name))
+	return err == nil
+}
+
 // OpenLoginBgImage 读取已上传的背景图（匿名接口使用）。
 //
 // 返回内容、Content-Type 与修改时间；未上传或文件缺失时返回 error。

@@ -7,6 +7,7 @@ import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
 import ServiceTab from "./ServiceTab";
 import SystemTab from "./SystemTab";
+import TransferTab from "./TransferTab";
 
 export default function SettingsTabs() {
   return (
@@ -18,6 +19,7 @@ export default function SettingsTabs() {
         { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },
+        { key: "transfer", label: "配置导入导出", children: <TransferTab /> },
         { key: "service", label: "服务管理", children: <ServiceTab /> },
       ]}
     />

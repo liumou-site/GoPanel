@@ -36,6 +36,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	h.registerSystem(g)
 	h.registerApiKey(g)
 	h.registerLoginBg(g)
+	h.registerTransfer(g)
 }
 
 // DnsState 查询自定义 DNS 配置与生效状态。

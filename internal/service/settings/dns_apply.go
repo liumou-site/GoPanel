@@ -22,10 +22,11 @@ const (
 	origPrefix = `#gopanel-orig-nameserver `
 )
 
+// resolvConfPathFn 目标路径解析。测试替换为临时文件，避免改动宿主机 resolv.conf。
+var resolvConfPathFn = func() string { return `/etc/resolv.conf` }
+
 // resolvConfPath 返回目标 resolv.conf 路径（本机 /etc/resolv.conf）
-func resolvConfPath() string {
-	return `/etc/resolv.conf`
-}
+func resolvConfPath() string { return resolvConfPathFn() }
 
 // osLstat 符号链接探测（模式为普通文件时直读）。
 func osLstat(path string) (os.FileInfo, error) { return os.Lstat(path) }
