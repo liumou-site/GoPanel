@@ -26,9 +26,20 @@ func New(svc *configsync.ConfigSyncService) *Handler {
 
 // Register 注册路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
+	h.RegisterFiles(g)
 	g.GET(`scan`, h.Scan)
 	g.POST(`import_local`, h.ImportLocal)
 	g.POST(`export_local`, h.ExportLocal)
+}
+
+// RegisterFiles 注册配置文件在线编辑端点（列表 / 读取 / 保存 / 服务重载）。
+//
+// 这组端点同时挂两条链：主节点本机链（Register）与节点 agent 链
+// （server/routes_agent.go）——主节点切到受管节点后，配置编辑经资源反代
+// 直接读写该节点的配置文件并重载其服务，「保存即生效」的实时下发，
+// 不再有「本机改完再推送」的二段式。scan / import_local / export_local
+// 属面板配置库同步域，只在主节点本机链开放。
+func (h *Handler) RegisterFiles(g *gin.RouterGroup) {
 	g.GET(`files`, h.ConfigFileList)
 	g.GET(`file`, h.ConfigFileRead)
 	g.POST(`file`, h.ConfigFileSave)

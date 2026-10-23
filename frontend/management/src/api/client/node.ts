@@ -67,6 +67,13 @@ const RESOURCE_PREFIXES = [
   // 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）：仪表盘的性能面板据此跟着节点走。
   // 实时指标 WS（/system/metrics_stream）同样可经反代隧道，见 nodeScopedWsUrl。
   "/system",
+  // 配置文件在线编辑（列表 / 读取 / 保存 / 服务重载）：切到节点后编辑的就是
+  // 该节点的 nginx/openresty/caddy 配置，保存与重载实时落在节点上（修改即下发）。
+  // 只放行文件编辑三端点；面板配置库同步（/config-sync/scan、import_local、
+  // export_local）属面板自身域，保持直连本机。
+  "/config-sync/files",
+  "/config-sync/file",
+  "/config-sync/reload",
 ];
 
 let active: ActiveNode | null = readStored();

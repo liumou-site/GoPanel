@@ -1,4 +1,4 @@
-/** 主机节点数据逻辑：列表 / 搜索 / 编辑 / 检测 / 接入审批 / 配置推送 */
+/** 主机节点数据逻辑：列表 / 搜索 / 编辑 / 检测 / 接入审批 */
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
@@ -9,7 +9,6 @@ import {
   editHostNode,
   getHostNodeList,
   getHostNodeUpgrade,
-  pushHostNodeConfig,
   upgradeHostNodes,
 } from "@/api/hostnode";
 import { useHostApplies } from "@/hooks/useHostApplies";
@@ -137,19 +136,6 @@ export function useHostNodes() {
     [load, rows],
   );
 
-  const push = useCallback(async (record: HostNodeItem) => {
-    try {
-      await pushHostNodeConfig(record.uuid, {
-        type: "caddyfile",
-        name: "nodes-sync.caddyfile",
-        content: `# ${record.name} 配置推送测试\n`,
-      });
-      message.success("推送成功");
-    } catch (err) {
-      message.error(reportError(err, "推送失败"));
-    }
-  }, []);
-
   /** 检查单个节点的升级状态（会去节点查一次发布源，比探测慢） */
   const checkUpgrade = useCallback(
     async (record: HostNodeItem) => {
@@ -260,7 +246,6 @@ export function useHostNodes() {
     rejectApply: appliesHook.reject,
     remove,
     check,
-    push,
     checkUpgrade,
     checkUpgradeAll,
     upgrade,

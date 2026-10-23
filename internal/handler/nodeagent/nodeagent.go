@@ -23,7 +23,7 @@ import (
 
 // Handler 子节点 agent 域路由处理器。
 type Handler struct {
-	svc *nodeagentsvc.Service // 子节点业务服务（令牌保管 / 协议应答 / 配置落盘）
+	svc *nodeagentsvc.Service // 子节点业务服务（令牌保管 / 协议应答）
 }
 
 // New 创建子节点 agent 处理器。
@@ -39,7 +39,6 @@ func (h *Handler) RegisterAgent(g *gin.RouterGroup) {
 	g.GET(`/metrics`, h.Metrics)
 	g.GET(`/upgrade`, h.UpgradeStatus)
 	g.POST(`/upgrade`, h.Upgrade)
-	g.POST(`/config`, h.Config)
 }
 
 // RegisterSelf 注册本机接入配置端点（需登录）。
@@ -122,37 +121,6 @@ func (h *Handler) Upgrade(c *gin.Context) {
 		return
 	}
 	response.OK(c, h.svc.StartUpgrade(in.Restart))
-}
-
-// Config 接收主节点推送的配置并落盘。
-//
-// @Summary 接收配置推送
-// @Description 主节点把站点配置片段推送到节点，落盘到 data/node-config/<类型>/
-// @Tags agent
-// @Accept json
-// @Produce json
-// @Param X-Node-Token header string true "节点接入令牌"
-// @Param body body nodeagentdata.ConfigPush true "请求体"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /agent/config [post]
-func (h *Handler) Config(c *gin.Context) {
-	push := nodeagentdata.ConfigPush{}
-	if err := c.ShouldBindJSON(&push); err != nil {
-		_ = c.Error(err)
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	result, err := h.svc.ApplyConfig(push)
-	if err != nil {
-		if errors.Is(err, berrors.ErrInvalidInput) {
-			response.BadRequest(c, "配置类型/文件名非法，或内容超出上限")
-			return
-		}
-		_ = c.Error(err)
-		response.ServerError(c, "配置落盘失败")
-		return
-	}
-	response.OK(c, result)
 }
 
 // Self 查询本机接入状态。

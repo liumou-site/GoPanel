@@ -79,9 +79,3 @@ type JoinResult struct {
 	NodeUuid  string `json:"node_uuid"`  // 节点 UUID（审批通过后）
 	Warning   string `json:"warning"`    // 提交失败说明（已保存地址，可重试）
 }
-
-// ConfigResult 配置推送落盘结果。
-type ConfigResult struct {
-	Path string `json:"path"` // 落盘绝对路径
-	Size int    `json:"size"` // 写入字节数
-}

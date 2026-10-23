@@ -1,14 +1,13 @@
 // Package hostnode 主机节点域 gin 路由处理。
 //
 // 迁移自 backend/handler/hostnode.go：REST 风格，
-// 语义与旧接口一一对应（列表/新增/编辑/删除/探测/推送）。
+// 语义与旧接口一一对应（列表/新增/编辑/删除/探测）。
 package hostnode
 
 import (
 	"errors"
 
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
-	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 
 	"github.com/gin-gonic/gin"
 
@@ -20,7 +19,7 @@ import (
 
 // Handler 主机节点域路由处理器。
 type Handler struct {
-	svc *hostnodesvc.Service // 主机节点业务服务（节点 CRUD/连通性探测/配置推送）
+	svc *hostnodesvc.Service // 主机节点业务服务（节点 CRUD/连通性探测）
 }
 
 // New 创建主机节点处理器。
@@ -50,7 +49,6 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	// 因此 /hostnode/upgrade 不会被 :id 吃掉
 	g.POST(`/upgrade/check`, h.UpgradeCheckAll)
 	g.POST(`/upgrade`, h.UpgradeBatch)
-	g.POST(`/:id/push`, h.Push)
 }
 
 // Index 分页查询节点列表。
@@ -200,33 +198,6 @@ func (h *Handler) Check(c *gin.Context) {
 		h.svc.SampleAsync(uuid)
 	}
 	response.OK(c, hostnodedata.StatusResult{Status: status})
-}
-
-// Push 推送配置文件到节点 agent。
-//
-// @Summary 推送配置到主机节点
-// @Description 按 ID 把当前配置推送到目标节点
-// @Tags hostnode
-// @Produce json
-// @Param id path int true "节点ID"
-// @Success 200 {object} response.Body "操作成功"
-// @Router /hostnode/{id}/push [post]
-func (h *Handler) Push(c *gin.Context) {
-	var push nodeagentdata.ConfigPush
-	if err := c.ShouldBindJSON(&push); err != nil {
-		_ = c.Error(err)
-		response.BadRequest(c, "参数错误")
-		return
-	}
-	uuid, ok := params.Uuid(c, "id")
-	if !ok {
-		return
-	}
-	if err := h.svc.PushConfig(uuid, push); err != nil {
-		response.Error(c, 502, err.Error())
-		return
-	}
-	response.OK(c, nil)
 }
 
 func strPtr(s string) *string { return &s }

@@ -98,7 +98,6 @@ export default function ManagerHostNodes() {
           checking: nodes.checking,
           upgrading: nodes.upgrading,
           onCheck: nodes.check,
-          onPush: nodes.push,
           onUpgrade: (record) => void nodes.upgrade([record.uuid]),
           onMonitor: setMonitorTarget,
           onManage: handleManage,

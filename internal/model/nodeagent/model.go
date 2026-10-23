@@ -55,18 +55,6 @@ const (
 	KVKeyMaster = `master`
 )
 
-// 配置推送支持的配置类型（主节点 AgentConfigPush.Type 的取值域）。
-const (
-	ConfigTypeCaddyfile = `caddyfile` // Caddy 站点片段
-	ConfigTypeNginx     = `nginx`     // Nginx 站点片段
-)
-
-// 配置推送落盘根目录（相对面板工作目录）。
-const ConfigDir = `data/node-config`
-
-// MaxConfigSize 单次配置推送的正文上限（字节）；超出直接拒绝，避免撑爆节点磁盘。
-const MaxConfigSize = 1 << 20 // 1 MiB
-
 // VerifyReason 节点 API Key 校验的结论。
 //
 // 放在模型层的原因：鉴权中间件（middleware.NodeTokenAuth）要按结论区分失败原因，

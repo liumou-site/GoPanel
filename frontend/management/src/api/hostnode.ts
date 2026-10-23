@@ -16,7 +16,6 @@ import type {
   NodeAgentApplyState,
   NodeAgentJoinResult,
   NodeAgentSelf,
-  NodeConfigResult,
 } from "@/types/host/response";
 import type { HostOverview } from "@/types/system/response";
 
@@ -87,24 +86,6 @@ export function checkHostNode(uuid: string) {
   return request<{ status: string }>({
     url: `/hostnode/${uuid}/check`,
     method: "POST",
-  });
-}
-
-export function pushHostNodeConfig(
-  uuid: string,
-  data: {
-    /** 上行参数：配置类型 */
-    type: string;
-    /** 上行参数：配置名 */
-    name: string;
-    /** 上行参数：配置内容 */
-    content: string;
-  },
-) {
-  return request<NodeConfigResult>({
-    url: `/hostnode/${uuid}/push`,
-    method: "POST",
-    data,
   });
 }
 

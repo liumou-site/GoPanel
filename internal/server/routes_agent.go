@@ -20,6 +20,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	certificatehandler "cnb.cool/liumou178/GoPanel/internal/handler/certificate"
+	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
 	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
 	dashboardhandler "cnb.cool/liumou178/GoPanel/internal/handler/dashboard"
 	databasehandler "cnb.cool/liumou178/GoPanel/internal/handler/database"
@@ -58,6 +59,7 @@ import (
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	configsyncsvc "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
@@ -143,6 +145,10 @@ func registerAgentResources(g *gin.RouterGroup) {
 	storehandler.New(storesvc.StoreSvc).Register(g.Group(`/store`))
 	// 任务中心：任务记录与日志都在节点侧，主节点只做展示与转发
 	taskhandler.New(tasksvc.Svc).Register(g.Group(`/tasks`))
+	// 配置文件在线编辑（nginx/openresty/caddy）：保存/重载都实时落在该节点上
+	// （「修改即下发」，替代已移除的「改完再推送」二段式）；面板配置库同步
+	// 端点（scan/import_local/export_local）不在此列，仍只在主节点本机链开放
+	configsynchandler.New(configsyncsvc.ConfigSyncSvc).RegisterFiles(g.Group(`/config-sync`))
 	// 系统运行信息（环境 / 实时指标 / 概览 / 监听端口）+ 实时指标 WebSocket：
 	// 只读端点 + 票据签发 + WS 推流一起挂上，仪表盘切到本节点后即可实时取数；
 	// 链级鉴权由 NodeTokenAuth 承担，WS 票据仍由节点本机签发与核销

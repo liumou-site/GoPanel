@@ -11,13 +11,3 @@ type JoinInput struct {
 	// 自动推断可能推不出可达地址，此时由用户显式指定。
 	Address string `json:"address"`
 }
-
-// ConfigPush 主节点推送配置到节点 /api/agent/config 的请求体。
-//
-// 主节点（service/hostnode）与子节点（service/nodeagent）共用本类型，
-// 协议只有一处定义，改字段两端一起变。
-type ConfigPush struct {
-	Type    string `json:"type"`    // 配置类型：caddyfile / nginx
-	Name    string `json:"name"`    // 配置文件名（不含路径分隔符）
-	Content string `json:"content"` // 配置内容
-}

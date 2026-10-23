@@ -173,14 +173,3 @@ func (s *Service) fetchMetrics(node *hostnodedata.HostNode) (*sysinfosvc.Metrics
 	}
 	return &metrics, nil
 }
-
-// PushConfig 按 uuid 向节点推送配置文件（令牌在服务内解密）。
-//
-// 请求体类型与子节点解析端共用 model/nodeagent.ConfigPush，协议单点定义。
-func (s *Service) PushConfig(uuid string, push nodeagentdata.ConfigPush) error {
-	node, err := s.loadEntity(uuid)
-	if err != nil {
-		return err
-	}
-	return s.agentPost(node, `/config`, push, nil)
-}

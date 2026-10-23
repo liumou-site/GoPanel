@@ -252,8 +252,10 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	}
 
-	// 主节点代管理域：应用商店 / 任务中心同样经节点反代（数据和操作都在节点侧）
-	for _, path := range []string{"/store/overview", "/tasks?page=1&size=10"} {
+	// 主节点代管理域：应用商店 / 任务中心同样经节点反代（数据和操作都在节点侧）；
+	// 配置文件在线编辑（files/file/reload）也在列——保存与重载实时落在节点上，
+	// 即「修改即下发」，替代已移除的「改完再推送」二段式
+	for _, path := range []string{"/store/overview", "/tasks?page=1&size=10", "/config-sync/files?kind=caddy"} {
 		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + path})
 		if code != http.StatusOK || !strings.Contains(out, `"code":200`) {
 			t.Fatalf("代管理域 %s 反代应 200，实际 %d: %s", path, code, out)
@@ -312,11 +314,16 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	}
 
-	// 面板自身域（用户接口）不透传：子节点 agent 链未挂该域 → 404
+	// 面板自身域（用户接口）不透传：子节点 agent 链未挂该域 → 404。
+	// 配置库同步端点（config-sync/scan 等）同属面板自身域，只在主节点本机链开放。
 	{
 		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/user/info"})
 		if code != http.StatusNotFound {
 			t.Fatalf("面板自身域应 404，实际 %d: %s", code, out)
+		}
+		code, _ = httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/config-sync/scan"})
+		if code != http.StatusNotFound {
+			t.Fatalf("配置库同步端点不应在 agent 链开放，实际 %d", code)
 		}
 	}
 

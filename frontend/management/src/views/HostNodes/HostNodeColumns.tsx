@@ -4,7 +4,6 @@ import type { ColumnsType } from "antd/es/table";
 import {
   AreaChartOutlined,
   CloudDownloadOutlined,
-  CloudUploadOutlined,
   EditOutlined,
   SettingOutlined,
 } from "@ant-design/icons";
@@ -16,7 +15,6 @@ interface ColumnHandlers {
   checking: boolean; /** 正在检查连通性状态（用于 loading） */
   upgrading: boolean; /** 正在下发升级指令（用于 loading） */
   onCheck: (r: HostNodeItem) => void; /** 检查节点连通性回调 */
-  onPush: (r: HostNodeItem) => void; /** 推送配置回调 */
   onUpgrade: (r: HostNodeItem) => void; /** 升级该节点 Agent 回调 */
   onMonitor: (r: HostNodeItem) => void; /** 打开节点监控抽屉回调 */
   onManage: (r: HostNodeItem) => void; /** 切换到该节点管理资源回调 */
@@ -149,13 +147,6 @@ export function buildHostNodeColumns(
               loading={h.checking}
             >
               检查
-            </Button>
-            <Button
-              size="small"
-              icon={<CloudUploadOutlined />}
-              onClick={() => h.onPush(r)}
-            >
-              推送配置
             </Button>
             <Button
               size="small"

@@ -121,14 +121,6 @@ export interface NodeAgentSelf {
   protocol: string;
 }
 
-/** 节点配置推送落盘结果 */
-export interface NodeConfigResult {
-  /** 下行数据：落盘路径 */
-  path: string;
-  /** 下行数据：写入字节数 */
-  size: number;
-}
-
 /** 历史监控支持的时间区间 */
 export type HostNodeMetricRange = "1h" | "6h" | "24h" | "7d";
 
