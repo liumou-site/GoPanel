@@ -59,6 +59,11 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 			}
 		}
 		if uid == "" {
+			// 401 归因进 gin 错误链（响应日志的 detail 字段带出）：浏览器 WS
+			// 握手无法携带 Authorization 头、只剩会话 Cookie 一条通道，「没带
+			// Cookie」与「带了但会话已失效」的修复动作完全不同——前者查浏览器
+			// 为何拒收 Cookie（Secure 标志 / 隐私模式），后者查会话有效期。
+			_ = c.Error(authFailReason(sm, c))
 			response.Error(c, http.StatusUnauthorized, "未登录或会话已过期")
 			c.Abort()
 			return
@@ -75,4 +80,15 @@ func bearerToken(c *gin.Context) string {
 		return strings.TrimSpace(h[7:])
 	}
 	return ""
+}
+
+// authFailReason 归因登录校验失败：三种情况在日志里必须能区分。
+func authFailReason(sm *auth.SessionManager, c *gin.Context) error {
+	if bearerToken(c) != "" {
+		return errors.New("bearer 令牌无效或已过期")
+	}
+	if _, err := c.Request.Cookie(sm.Cookie.Name); err == nil {
+		return errors.New("会话 Cookie 已失效（过期或服务端会话不存在）")
+	}
+	return errors.New("请求未携带任何登录凭据（Authorization / 会话 Cookie）")
 }

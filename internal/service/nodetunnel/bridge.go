@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"go.uber.org/zap"
 
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	nd "cnb.cool/liumou178/GoPanel/internal/model/nodetunnel"
 )
 
@@ -39,6 +41,7 @@ func (b *WireBridge) pumpLocal() {
 	for {
 		mt, data, err := b.local.ReadMessage()
 		if err != nil {
+			logLocalReadEnd(b.sid, err)
 			_ = b.conn.Send(&nd.Message{Kind: nd.KindWSClose, Sid: b.sid})
 			return
 		}
@@ -50,6 +53,9 @@ func (b *WireBridge) pumpLocal() {
 			continue // 控制帧各自本端处理，不占隧道带宽
 		default:
 			if err := b.conn.Send(&nd.Message{Kind: nd.KindWSData, Sid: b.sid, Op: mt, Data: data}); err != nil {
+				// 隧道写失败即连接级故障，ReadLoop 会整体收敛，这里只留痕
+				logger.Debug(`节点隧道 WS 桥隧道侧写失败`,
+					zap.String(`sid`, b.sid), zap.Error(err))
 				return
 			}
 		}
@@ -67,6 +73,9 @@ func (b *WireBridge) tunnelData(op int, payload []byte) {
 	}
 	_ = b.local.SetWriteDeadline(time.Now().Add(writeWait))
 	if err := b.local.WriteMessage(op, payload); err != nil {
+		// 浏览器侧已断开属常规收尾；日志降为 Debug，避免正常开关页面刷屏
+		logger.Debug(`节点隧道 WS 桥本地端写失败`,
+			zap.String(`sid`, b.sid), zap.Error(err))
 		b.finish()
 	}
 }
@@ -108,4 +117,16 @@ func (b *WireBridge) finish() {
 		_ = b.local.Close()
 		b.conn.removeBridge(b.sid)
 	})
+}
+
+// logLocalReadEnd 本地 WS 读结束留痕：正常关闭（用户关页 / 主动断开）只留
+// Debug，异常断开（协议错误 / 超时 / 网络中断）升 Warn——排障时要能区分
+// 「用户正常关了」与「连接断了」。
+func logLocalReadEnd(sid string, err error) {
+	if websocket.IsCloseError(err,
+		websocket.CloseNormalClosure, websocket.CloseGoingAway, websocket.CloseNoStatusReceived) {
+		logger.Debug(`节点隧道 WS 桥本地端正常关闭`, zap.String(`sid`, sid))
+		return
+	}
+	logger.Warn(`节点隧道 WS 桥本地端读异常`, zap.String(`sid`, sid), zap.Error(err))
 }

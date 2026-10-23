@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"go.uber.org/zap"
 
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	nd "cnb.cool/liumou178/GoPanel/internal/model/nodetunnel"
 )
 
@@ -146,6 +148,10 @@ func (c *Conn) ReadLoop() {
 	for {
 		mt, data, err := c.ws.ReadMessage()
 		if err != nil {
+			// 隧道断开是连接级事件：在途请求全部失败、所有桥随之收敛，
+			// 没有这行日志，「资源请求 502 / 指标流断开」就找不到共同根因
+			logger.Warn(`节点隧道连接断开`,
+				zap.String(`node_uuid`, c.Uuid), zap.Error(err))
 			break
 		}
 		if mt != websocket.TextMessage {

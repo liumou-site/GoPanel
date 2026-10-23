@@ -14,7 +14,9 @@ import (
 	"net/http"
 
 	"github.com/gorilla/websocket"
+	"go.uber.org/zap"
 
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	nd "cnb.cool/liumou178/GoPanel/internal/model/nodetunnel"
 )
 
@@ -24,7 +26,11 @@ import (
 func (c *Conn) ServeUpgrade(w http.ResponseWriter, r *http.Request, agentPath string) {
 	browser, err := upgradeWS(w, r)
 	if err != nil {
-		return // Upgrade 已自行写入 HTTP 错误响应
+		// Upgrade 已自行写入 HTTP 错误响应；原因必须留痕，否则主节点侧只见
+		// 一次「状态码异常的 GET」，无从知道是握手头问题还是升级器拒绝。
+		logger.Warn(`节点隧道 WS 升级失败`,
+			zap.String(`node_uuid`, c.Uuid), zap.String(`path`, agentPath), zap.Error(err))
+		return
 	}
 	sid := newConnID()
 	bridge := newWireBridge(c, sid, browser)
@@ -41,6 +47,11 @@ func (c *Conn) ServeUpgrade(w http.ResponseWriter, r *http.Request, agentPath st
 	}); err != nil {
 		c.removeBridge(sid)
 		_ = bridge.shutdownFromTunnel()
+		// 浏览器侧 101 已发出，这条失败在 HTTP 访问日志里完全不可见：
+		// 只能在这里留痕（典型原因：隧道已断但在途未感知）。
+		logger.Warn(`节点隧道 WS 桥建立失败：ws_open 下发失败`,
+			zap.String(`node_uuid`, c.Uuid), zap.String(`sid`, sid),
+			zap.String(`path`, agentPath), zap.Error(err))
 		return
 	}
 	go bridge.pumpLocal()

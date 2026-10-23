@@ -87,6 +87,22 @@ func (h *Handler) Proxy(c *gin.Context) {
 	}
 	proxy := nodegatewaysvc.NewReverseProxy(target, agentPath, onError)
 	proxy.ServeHTTP(c.Writer, c.Request)
+	logWSUpgradeOutcome(c, target, agentPath)
+}
+
+// logWSUpgradeOutcome 直连反代的 WS 结果留痕：子节点对 Upgrade 返回非 101
+// （票据失效 403 / 令牌失效 401 等）时，ReverseProxy 把子节点响应原样回给
+// 浏览器，主节点侧看起来就像一次「正常完成」的请求，一行日志都没有。
+// 排障时「主节点会话没过」与「子节点票据没过」必须分得清，这里补主节点视角；
+// 错误进 gin 错误链，由 ErrorLog / AccessLog 统一带出。
+func logWSUpgradeOutcome(c *gin.Context, target *nodegatewaysvc.Target, agentPath string) {
+	if !websocket.IsWebSocketUpgrade(c.Request) {
+		return
+	}
+	if st := c.Writer.Status(); st != http.StatusSwitchingProtocols {
+		_ = c.Error(fmt.Errorf(`WS 反代到节点 %s（%s）%s 未升级：节点返回 %d`,
+			target.Uuid, target.Endpoint(), agentPath, st))
+	}
 }
 
 // proxyTunnel 经节点反向隧道转发：REST 走隧道传输，WebSocket 走隧道桥。
