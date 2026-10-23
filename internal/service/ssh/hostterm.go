@@ -7,8 +7,6 @@
 package ssh
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -17,7 +15,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/creack/pty"
@@ -30,12 +27,8 @@ import (
 // ErrHostTerminalUnavailable 当前环境不支持宿主机终端（非 Linux 或非 root）
 var ErrHostTerminalUnavailable = errors.New(`当前环境不支持宿主机终端（需要 Linux 与 root 权限的宿主机安装）`)
 
-// 终端票据与 WS 参数（与容器终端同口径）
+// WS 参数（与容器终端同口径；票据参数见 hostterm_ticket.go）
 const (
-	// hostTermTicketTTL 票据有效期（签发到建立 WS 的窗口期）
-	hostTermTicketTTL = 60 * time.Second
-	// hostTermTicketBytes 随机票据字节数（hex 编码后 64 字符）
-	hostTermTicketBytes = 32
 	// hostTermWriteWait 单次写超时
 	hostTermWriteWait = 10 * time.Second
 	// hostTermPongWait 读超时（收到 pong 续期）
@@ -46,70 +39,17 @@ const (
 	hostTermMaxMessage = 32 * 1024
 )
 
-// hostTermTicket 票据内容。
-type hostTermTicket struct {
-	Expires time.Time // 过期时刻
+// hostTermTicketUpgrader WS 升级器（票据已在上游核销，此处放开 Origin 检查）。
+var hostTermTicketUpgrader = websocket.Upgrader{
+	ReadBufferSize:  4096,
+	WriteBufferSize: 4096,
+	CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
 }
-
-var (
-	hostTermTicketMu       sync.Mutex
-	hostTermTickets        = map[string]hostTermTicket{}
-	hostTermTicketUpgrader = websocket.Upgrader{
-		ReadBufferSize:  4096,
-		WriteBufferSize: 4096,
-		CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
-	}
-)
 
 // HostTerminalAvailable 当前环境是否可开宿主机终端（Linux + root 即可，
 // 不依赖 sshd —— SSH 服务停止/关闭/未安装均不影响）
 func HostTerminalAvailable() bool {
 	return runtime.GOOS == `linux` && os.Geteuid() == 0
-}
-
-// IssueHostTerminalTicket 签发一次性宿主机终端票据，返回票据与过期时间（Unix 秒）。
-func IssueHostTerminalTicket() (string, int64, error) {
-	if !HostTerminalAvailable() {
-		return ``, 0, ErrHostTerminalUnavailable
-	}
-	buf := make([]byte, hostTermTicketBytes)
-	if _, err := rand.Read(buf); err != nil {
-		return ``, 0, err
-	}
-	token := hex.EncodeToString(buf)
-	expires := time.Now().Add(hostTermTicketTTL)
-	hostTermTicketMu.Lock()
-	hostTermTickets[token] = hostTermTicket{Expires: expires}
-	// 顺带清理过期票据，避免长期运行下的内存增长
-	now := time.Now()
-	for k, t := range hostTermTickets {
-		if now.After(t.Expires) {
-			delete(hostTermTickets, k)
-		}
-	}
-	hostTermTicketMu.Unlock()
-	return token, expires.Unix(), nil
-}
-
-// consumeHostTerminalTicket 核销票据（单次有效）。
-func consumeHostTerminalTicket(token string) error {
-	token = strings.TrimSpace(token)
-	if token == `` {
-		return errors.New(`连接票据无效或已被使用`)
-	}
-	hostTermTicketMu.Lock()
-	t, ok := hostTermTickets[token]
-	if ok {
-		delete(hostTermTickets, token)
-	}
-	hostTermTicketMu.Unlock()
-	if !ok {
-		return errors.New(`连接票据无效或已被使用`)
-	}
-	if time.Now().After(t.Expires) {
-		return errors.New(`连接票据已过期，请重新发起连接`)
-	}
-	return nil
 }
 
 // hostShell 选择本机可用的 Shell：SHELL 环境变量优先，回退 bash / sh。

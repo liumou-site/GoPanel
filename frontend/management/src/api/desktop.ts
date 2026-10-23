@@ -9,7 +9,7 @@
  */
 
 import { request } from "./client";
-import type { SSHTerminalAccess } from "@/types/ssh/response";
+import type { SSHTerminalAccess } from "@/types/ssh/terminal";
 import type { DesktopStatus, DesktopTicket } from "@/types/desktop/response";
 
 /** 读取远程桌面环境自检结果 */

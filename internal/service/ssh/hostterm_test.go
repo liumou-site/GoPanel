@@ -22,7 +22,7 @@ func TestServeHostTerminal(t *testing.T) {
 		t.Skip(`非 root 环境跳过（宿主机终端需要 root）`)
 	}
 
-	token, expires, err := IssueHostTerminalTicket()
+	token, expires, err := IssueHostTerminalTicket(false)
 	if err != nil {
 		t.Fatalf(`签发票据失败: %v`, err)
 	}
@@ -100,7 +100,7 @@ func TestIssueHostTerminalTicketUnavailable(t *testing.T) {
 	if HostTerminalAvailable() {
 		return // root 环境无法走本用例，正向路径已由集成用例覆盖
 	}
-	if _, _, err := IssueHostTerminalTicket(); err == nil {
+	if _, _, err := IssueHostTerminalTicket(false); err == nil {
 		t.Fatal(`非 root 环境签发票据应失败`)
 	}
 }

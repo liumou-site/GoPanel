@@ -8,8 +8,8 @@
  */
 import { useEffect, useState } from "react";
 import { Alert, Space, Tag, Typography } from "antd";
-import { fetchTerminalAccess } from "@/api/ssh";
-import type { SSHTerminalAccess } from "@/types/ssh/response";
+import { fetchTerminalAccess } from "@/api/ssh_terminal";
+import type { SSHTerminalAccess } from "@/types/ssh/terminal";
 
 export default function TerminalAccessAlert({
   style,
@@ -36,11 +36,19 @@ export default function TerminalAccessAlert({
   }, []);
 
   const configFile = info?.config_file || "config.toml";
+  // 安全码只覆盖宿主机终端这条链路（远程桌面等共用白名单但仅认 IP）
+  const securityAvailable = !!info?.security_available;
   const message = info
     ? info.allowed
-      ? `当前 IP ${info.client_ip} 已在终端白名单内，可打开${feature}`
-      : `当前 IP ${info.client_ip} 不在终端白名单内，无法打开${feature}`
-    : `宿主机${feature}访问受 IP 白名单管控`;
+      ? info.ip_allowed
+        ? `当前 IP ${info.client_ip} 已在终端白名单内，可打开${feature}`
+        : `已通过安全码校验，可打开${feature}`
+      : securityAvailable && info.security_code_set
+        ? `当前 IP ${info.client_ip} 不在白名单内，输入安全码后仍可打开${feature}`
+        : securityAvailable
+          ? `当前 IP ${info.client_ip} 不在白名单内且未设置安全码，无法打开${feature}`
+          : `当前 IP ${info.client_ip} 不在终端白名单内，无法打开${feature}`
+    : `宿主机${feature}访问受 IP 白名单${securityAvailable ? "与安全码" : ""}管控`;
 
   return (
     <Alert
@@ -63,10 +71,22 @@ export default function TerminalAccessAlert({
               </Space>
             ) : (
               <Tag color="warning" style={{ marginLeft: 8 }}>
-                未配置 —— 终端拒绝所有来源
+                白名单未配置 —— 该通道不放行任何来源
               </Tag>
             )}
           </Typography.Paragraph>
+          {securityAvailable ? (
+            <Typography.Paragraph style={{ marginBottom: 8 }}>
+              安全码通道：
+              {info?.security_code_set ? (
+                <Tag color="green" style={{ marginLeft: 8 }}>
+                  已设置 —— 白名单外的来源可凭安全码访问
+                </Tag>
+              ) : (
+                <Tag style={{ marginLeft: 8 }}>未设置 —— 仅白名单可用</Tag>
+              )}
+            </Typography.Paragraph>
+          ) : null}
           {info?.ignored_ips?.length ? (
             <Typography.Paragraph type="warning" style={{ marginBottom: 8 }}>
               已忽略条目 {info.ignored_ips.join("、")}
@@ -89,8 +109,11 @@ export default function TerminalAccessAlert({
             {'[terminal]\nallow_ips = ["192.168.1.10", "10.0.0.0/8"]'}
           </pre>
           <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            白名单只能登录宿主机 shell
-            修改配置文件并重启面板生效；网页端与文件管理均不可修改该文件。
+            白名单只能登录宿主机 shell 修改配置文件（保存后数秒内自动生效，
+            无需重启），网页端与文件管理均不可修改该文件；
+            {securityAvailable
+              ? "安全码在下方「终端安全码」卡片设置，未设置时终端强制只走白名单。"
+              : ""}
           </Typography.Paragraph>
         </div>
       }

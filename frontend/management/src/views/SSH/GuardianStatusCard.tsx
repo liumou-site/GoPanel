@@ -2,7 +2,7 @@
  * SSH 守护 — 状态卡片（运行状态 / 配置信息 / 守护统计）
  */
 import { Button, Descriptions, Tag, Typography } from "antd";
-import type { SSHGuardianStatus } from "@/types/ssh/response";
+import type { SSHGuardianStatus } from "@/types/ssh/guardian";
 
 interface Props {
   status: SSHGuardianStatus;

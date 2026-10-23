@@ -74,10 +74,30 @@ type LoginLogResult struct {
 // TerminalAccessInfo 宿主机终端访问管控信息（GET /ssh/terminal_access，终端页说明展示）。
 type TerminalAccessInfo struct {
 	ClientIP   string   `json:"client_ip"`             // 当前客户端 IP
-	Allowed    bool     `json:"allowed"`               // 当前 IP 是否在白名单内
-	Reason     string   `json:"reason,omitempty"`      // 不在白名单时的提示
+	Allowed    bool     `json:"allowed"`               // 当前来源是否可访问终端（白名单或安全码任一命中）
+	IPAllowed  bool     `json:"ip_allowed"`            // 当前 IP 是否在白名单内
+	Reason     string   `json:"reason,omitempty"`      // 不可访问时的提示
 	ConfigFile string   `json:"config_file"`           // 生效配置文件路径（白名单所在文件）
 	AllowIPs   []string `json:"allow_ips"`             // 当前生效白名单条目（shell 修改后数秒内自动生效）
 	IgnoredIPs []string `json:"ignored_ips,omitempty"` // 已忽略条目（0.0.0.0 / :: 等任意来源写法）
-	Configured bool     `json:"configured"`            // 是否已配置有效白名单（false = 终端拒绝所有访问）
+	Configured bool     `json:"configured"`            // 是否已配置有效白名单（false = 白名单不放行任何来源）
+	// SecurityAvailable 该功能是否支持安全码通道（宿主机终端支持；远程桌面仅白名单）
+	SecurityAvailable bool `json:"security_available"`
+	// SecurityCodeSet 是否已设置安全码（未设置时只能走 IP 白名单）
+	SecurityCodeSet bool `json:"security_code_set"`
+	// SecurityVerified 本次会话是否已通过安全码校验（30 分钟内免重复输入）
+	SecurityVerified bool `json:"security_verified"`
+}
+
+// TerminalSecurityStatus 宿主机终端安全码状态（GET /ssh/terminal_security）。
+type TerminalSecurityStatus struct {
+	// HasCode 是否已设置安全码（false = 只能用 IP 白名单准入）
+	HasCode bool `json:"has_code"`
+	// Verified 本次会话是否已通过安全码校验
+	Verified bool `json:"verified"`
+	// Required 本次请求若要打开终端是否必须输入安全码
+	// （已设置安全码 + IP 不在白名单 + 本次会话未通过校验）
+	Required bool `json:"required"`
+	// UpdatedAt 安全码最近更新时间（Unix 秒，未设置时为 0）
+	UpdatedAt int64 `json:"updated_at"`
 }

@@ -18,6 +18,7 @@ package server
 import (
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/config"
 	certificatehandler "cnb.cool/liumou178/GoPanel/internal/handler/certificate"
 	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
 	dashboardhandler "cnb.cool/liumou178/GoPanel/internal/handler/dashboard"
@@ -30,6 +31,7 @@ import (
 	hostnodehandler "cnb.cool/liumou178/GoPanel/internal/handler/hostnode"
 	nodeagenthandler "cnb.cool/liumou178/GoPanel/internal/handler/nodeagent"
 	nodegatewayhandler "cnb.cool/liumou178/GoPanel/internal/handler/nodegateway"
+	nodetunnelhandler "cnb.cool/liumou178/GoPanel/internal/handler/nodetunnel"
 	porthandler "cnb.cool/liumou178/GoPanel/internal/handler/port"
 	proxyhandler "cnb.cool/liumou178/GoPanel/internal/handler/proxy"
 	routehandler "cnb.cool/liumou178/GoPanel/internal/handler/route"
@@ -50,6 +52,7 @@ import (
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	nodeagentsvc "cnb.cool/liumou178/GoPanel/internal/service/nodeagent"
 	nodegatewaysvc "cnb.cool/liumou178/GoPanel/internal/service/nodegateway"
+	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 	portsvc "cnb.cool/liumou178/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
@@ -64,14 +67,23 @@ import (
 //
 // hosts 为主节点侧共享的节点服务实例（与 hostnode 业务域、周期监控共用同一份，
 // 避免 monitor 与手动探测落在两份实例上）。
-func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *hostnodesvc.Service) {
+func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *hostnodesvc.Service, cfg *config.Config) {
 	agents := nodeagentsvc.New()
 	// 「最多两级节点」：本机已作为子节点接入上级面板时，不再受理其他节点的
 	// 加入申请（审批同样拒绝）。判定注入到 hostnode 服务，避免两个方向的服务
 	// 互相引用；每次启动装配一次，运行期读的是本机实时接入状态。
 	hostnodesvc.SetChildNodeChecker(agents.Joined)
-	// 主节点侧：资源反代网关（会话登录）
-	nodegatewayhandler.New(nodegatewaysvc.New(hosts)).Register(authed.Group(`/node`))
+	// 节点反向隧道注册表：子节点主动连回主节点的长连接（适配主节点无法主动
+	// 连接子节点的 NAT/防火墙场景）。网关、探测、采样、推送都优先走隧道；
+	// 隧道端点与子节点隧道客户端（StartTunnel）也在此装配。
+	tunnels := nodetunnelsvc.NewRegistry()
+	hosts.SetTunnels(tunnels)
+	// 主节点侧：资源反代网关（会话登录；隧道优先，无隧道回退直连）
+	gateway := nodegatewayhandler.New(nodegatewaysvc.New(hosts))
+	gateway.SetTunnels(tunnels)
+	gateway.Register(authed.Group(`/node`))
+	// 主节点侧：受理子节点隧道连接（令牌 + 可选来源 IP 白名单，不经会话）
+	nodetunnelhandler.New(hosts, tunnels).Register(e.Group(nodeagentdata.APIPrefix))
 	// 子节点侧：本机接入配置（会话登录）
 	nodeagenthandler.New(agents).RegisterSelf(authed.Group(`/nodeagent`))
 	// 子节点侧：agent 协议 + 资源域白名单（节点令牌鉴权，不经 EntranceGuard）
@@ -82,6 +94,11 @@ func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *
 	// NodeTokenAuth——此刻节点还没被注册，没有任何既有令牌可比对，
 	// 校验由 RegisterNode 内部对 node_join 逐枚完成。
 	hostnodehandler.New(hosts).RegisterJoin(e.Group(nodeagentdata.APIPrefix))
+	// 子节点侧：出站反向隧道客户端（拨号 + 断线退避重试 + 进程内执行 agent
+	// 请求 / WS 桥）。无论本机角色都启动：未接入任一主节点时静默扫描。
+	agents.SetLocalEngine(e)
+	agents.SetLocalPort(cfg.Server.Port)
+	agents.StartTunnel()
 }
 
 // registerAgentResources 把资源域路由挂到 agent 链上。

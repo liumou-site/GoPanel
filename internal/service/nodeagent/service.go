@@ -11,8 +11,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 	"cnb.cool/liumou178/GoPanel/internal/repository/kv"
+	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
@@ -31,6 +34,13 @@ type Service struct {
 	apiKey   string    // 缓存的本机 API Key 明文（空串表示未接入）
 	nodeUuid string    // 缓存的本机节点 UUID（Key 与其绑定）
 	cacheAt  time.Time // 缓存写入时间
+
+	// 出站隧道（反向通道）状态：见 tunnel.go。
+	tunnelMu   sync.Mutex
+	engine     *gin.Engine // 本机路由引擎（进程内执行 agent 请求）
+	port       int         // 本机 API 监听端口（WS 桥回环拨号）
+	tunnelConn *nodetunnelsvc.Conn
+	tunnelOnce sync.Once
 }
 
 // New 创建子节点侧服务。

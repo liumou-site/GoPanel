@@ -63,13 +63,17 @@ func (h *Handler) Status(c *gin.Context) {
 func (h *Handler) Access(c *gin.Context) {
 	clientIP := c.ClientIP()
 	entries, ignored, configFile := sshs.TerminalAllowSnapshot()
+	ipAllowed := sshs.TerminalIPAllowed(clientIP)
 	info := sshdata.TerminalAccessInfo{
 		ClientIP:   clientIP,
-		Allowed:    sshs.TerminalIPAllowed(clientIP),
+		Allowed:    ipAllowed,
+		IPAllowed:  ipAllowed,
 		ConfigFile: configFile,
 		AllowIPs:   entries,
 		IgnoredIPs: ignored,
 		Configured: len(entries) > 0,
+		// 远程桌面只认白名单：宿主机终端安全码不覆盖这条链路
+		SecurityAvailable: false,
 	}
 	if !info.Allowed {
 		info.Reason = sshs.TerminalDenyReason(clientIP)

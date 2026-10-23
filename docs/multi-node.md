@@ -244,8 +244,72 @@ upgradable = has_update && !ignored && method != manual
 | 访问未开放的面板自身域 | 404（未挂到 agent 链） |
 | 选中节点后看仪表盘 | 展示节点指标；经 WS 隧道实时推送（票据由节点签发并核销） |
 | 选中节点后看容器日志 / 终端 | 经 WS 隧道连到节点（Upgrade 透传 + X-Node-Token） |
+| 节点在 NAT / 防火墙背后（登记地址不可达） | 节点主动建立反向隧道后，探测 / 采样 / 反代 / WS 桥全链路可用 |
+| 隧道端点无有效节点 Key | 403（令牌 + 可选来源 IP 双层校验） |
+| 隧道可用但登记地址非法 | 仍走隧道（网关先查隧道再解析地址，不被坏地址挡掉） |
+| 隧道在途请求超过 64 | 立刻报「在途请求过多」（不与「连接已关闭」混为一谈） |
+| 解除接入 | 隧道主动断开，节点不可达反代回到 502（隧道是唯一通道时） |
 
 对应自动化测试：`internal/server/hostnode_api_test.go`、
-`internal/server/node_gateway_api_test.go`、`internal/service/hostnode/metric_test.go`、
-`internal/service/hostnode/upgrade_test.go`、`internal/service/nodeagent/*_test.go`、
-`internal/service/nodegateway/gateway_test.go`、`internal/app/nodejoin_test.go`。
+`internal/server/node_gateway_api_test.go`、`internal/server/node_tunnel_api_test.go`、
+`internal/service/hostnode/metric_test.go`、
+`internal/service/hostnode/upgrade_test.go`、`internal/service/hostnode/tunnel_test.go`、
+`internal/service/nodetunnel/tunnel_test.go`（REST 往返 / 超时 / 注册表）、
+`bridge_test.go`（WS 桥双向透传与断开收敛）、`transport_test.go`（传输超时）、
+`internal/handler/nodetunnel/tunnel_test.go`（严格 IP 开关、IP 白名单）、
+`internal/handler/nodegateway/nodegateway_test.go`（隧道优先于地址解析）、
+`internal/service/nodeagent/*_test.go`、`internal/service/nodegateway/gateway_test.go`、
+`internal/app/nodejoin_test.go`。
+
+## 十. 反向隧道（子节点主动连接）
+
+默认链路是「主节点主动拨号子节点的登记地址」。当子节点位于 NAT / 防火墙 /
+无公网地址之后、主节点无法主动连接时，链路必须反过来：**子节点主动向主节点
+建立一条 WebSocket 长连接（隧道）**，之后的探测、采样、配置推送、资源反代与
+嵌套其中的 WebSocket（实时指标 / 容器终端 / 日志流）全部复用这条隧道。
+
+### 成立条件与重连
+
+- 子节点面板启动后，若本机已接入某主节点（持有节点专属 API Key），即周期性
+  拨号 `<master>/api/agent/tunnel`（携带 `X-Node-API-Key`）；拨号失败按
+  `2s → 4s → … → 30s` 指数退避**无限重试**，网络恢复后自动恢复。
+- 未接入任何主节点时静默等待，不产生网络流量；解除接入（`DELETE
+  /api/nodeagent/self`）时立即主动断开隧道。
+- 同一节点同时只保留一条活跃隧道：新连接会顶替并关闭旧连接（主节点注册表
+  单连接约束，避免双通道状态分叉）。
+- 隧道建立后主节点登记地址仍不可达时，一切请求**只走隧道**；没有隧道时回退
+  「主动拨号」直连（历史部署行为不变，双向兼容）。
+
+### 鉴权（令牌 + 来源 IP 双层）
+
+纯 HTTP 环境下，节点间 WS 通讯采用「另类鉴权」：**IP 白名单 + 节点专属令牌**。
+
+- 主节点受理端点先按令牌反查节点记录并常数时间比对，任何失败统一 `403`
+  （不区分「节点不存在 / 密钥错」，防 UUID 枚举）；
+- 可选严格模式 `GOPANEL_NODE_TUNNEL_STRICT_IP=1`：连接来源 IP 必须与节点
+  登记地址的主机 IP 一致（「子节点的隧道只能从它登记的出口接入」）。默认关闭
+  ——NAT 场景下子节点出口 IP 往往与登记地址（内网 IP）不同；
+- 子节点侧：隧道请求在本进程内交回 `/api/agent/*` 链路执行，仍由 NodeTokenAuth
+  用本机 Key 完成最后一公里校验，日志与审计不绕行；入站会话凭据
+  （`Authorization` / `Cookie` / `EntranceCode` / `X-Node-API-Key`）一律不进隧道。
+
+### 协议与代码位置
+
+- 协议定义：`internal/model/nodetunnel`（`hello` / `req` / `resp` / `ws_open` /
+  `ws_data` / `ws_close` 六类帧，JSON 文本帧，body 经 base64 保证二进制安全）；
+- 主节点：`internal/service/nodetunnel`（`registry.go` 注册表、`conn.go` 连接与
+  在途请求配对、`conn_bridge.go` 桥挂接、`bridge.go` 帧透传、`transport.go`
+  `http.RoundTripper`）、`internal/handler/nodetunnel`（受理端点）；
+- 子节点：`internal/service/nodeagent/tunnel.go`（拨号 + 退避重试）、
+  `tunnel_exec.go`（进程内执行 REST / 回环拨号 agent WS）。
+- 网关（`internal/handler/nodegateway`）与节点通讯层（`internal/service/hostnode`）
+  在**有隧道时优先走隧道**，无隧道回退直连。
+
+### 代价与限制（如实记录）
+
+| 项 | 取值 | 说明 |
+| --- | --- | --- |
+| 在途 REST 上限 | 64 | 超限立刻拒绝（`在途请求过多`），不排队；排队只会让调用方超时且看不出是过载 |
+| 请求体 / 响应体 | 整帧携带 | 一条 REST 的 body 在两端各驻留一份内存，大文件下载经隧道会有内存放大；需要传大文件时优先用直连链路 |
+| WS 桥就绪前的下行帧 | 丢弃 | 协议面是 server-push 语义（节点总在桥就绪后才推首帧），不为握手期做缓冲 |
+| 保活 | 各自 WS 栈 | ping/pong 不跨隧道转发，避免把心跳塞进数据通道 |

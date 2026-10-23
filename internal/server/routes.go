@@ -192,7 +192,7 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 
 	// 多主机节点：子节点 agent 协议 + 资源域白名单 + 主节点资源反代网关
 	// （链接线与白名单见 routes_agent.go）
-	registerAgentAndNodeGateway(e, authed, hostNodes)
+	registerAgentAndNodeGateway(e, authed, hostNodes, cfg)
 
 	// 端口转发启动恢复：把存档中启用中的规则拉回运行态（systemd 自愈 +
 	// 面板托管重拉）。异步执行，失败只记单条 last_error，不阻塞启动。

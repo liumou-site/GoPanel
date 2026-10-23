@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -95,22 +94,18 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		t.Fatalf("创建创始人失败: %v", err)
 	}
 
-	master := newTestServer(t)
-	node := newTestServer(t)
-	masterSrv := httptest.NewServer(master.Engine)
-	t.Cleanup(masterSrv.Close)
-	nodeSrv := httptest.NewServer(node.Engine)
-	t.Cleanup(nodeSrv.Close)
+	master, masterURL := runTestPanel(t)
+	node, nodeURL := runTestPanel(t)
 	masterCookie := proxyLogin(t, master.Engine)
 	nodeCookie := proxyLogin(t, node.Engine)
 
 	// 未接入前：本机接入状态为未配置，agent 接口一律 401
 	{
-		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
+		code, out := httpDo(t, httpReq{base: nodeURL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
 		if code != http.StatusOK || !strings.Contains(out, `"configured":false`) {
 			t.Fatalf("初始本机接入状态应为未配置，实际 %d: %s", code, out)
 		}
-		if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status",
+		if code, _ := httpDo(t, httpReq{base: nodeURL, cookie: "", method: http.MethodGet, path: "/api/agent/status",
 			headers: map[string]string{"X-Node-API-Key": "gnk_node-x_whatever"}}); code != http.StatusUnauthorized {
 			t.Fatalf("未接入时 agent 接口应 401，实际 %d", code)
 		}
@@ -118,8 +113,8 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 子节点只填主节点地址 → 提交接入申请（此刻还没有任何凭据）
 	{
-		body, _ := json.Marshal(map[string]any{"master": masterSrv.URL, "address": nodeSrv.URL})
-		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
+		body, _ := json.Marshal(map[string]any{"master": masterURL, "address": nodeURL})
+		code, out := httpDo(t, httpReq{base: nodeURL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
 		if code != http.StatusOK || !strings.Contains(out, `"applied":true`) || !strings.Contains(out, `"status":"pending"`) {
 			t.Fatalf("提交接入申请应成功且待审批，实际 %d: %s", code, out)
 		}
@@ -128,7 +123,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	// 主节点审批：创建节点并下发与节点 UUID 绑定的 Key
 	var nodeUUID string
 	{
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/applies?status=pending"})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/applies?status=pending"})
 		if code != http.StatusOK {
 			t.Fatalf("查询待审批应 200，实际 %d: %s", code, out)
 		}
@@ -143,7 +138,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 			t.Fatalf("待审批列表应有记录: %s (err=%v)", out, err)
 		}
 		applyUUID := list.Data.List[0].Uuid
-		code, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/applies/" + applyUUID + "/approve"})
+		code, out = httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/applies/" + applyUUID + "/approve"})
 		if code != http.StatusOK {
 			t.Fatalf("审批应 200，实际 %d: %s", code, out)
 		}
@@ -162,7 +157,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	// 子节点领取 Key 并确认已接入
 	var nodeApiKey string
 	{
-		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPost, path: "/api/nodeagent/self/refresh"})
+		code, out := httpDo(t, httpReq{base: nodeURL, cookie: nodeCookie, method: http.MethodPost, path: "/api/nodeagent/self/refresh"})
 		if code != http.StatusOK {
 			t.Fatalf("刷新审批结果应 200，实际 %d: %s", code, out)
 		}
@@ -177,8 +172,8 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		if nodeApiKey == `` || r.Data.NodeUuid != nodeUUID {
 			t.Fatalf("应领取到绑定节点 UUID 的 Key: %s", out)
 		}
-		code, out = httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
-		if code != http.StatusOK || !strings.Contains(out, `"configured":true`) || !strings.Contains(out, `"master":"`+masterSrv.URL+`"`) {
+		code, out = httpDo(t, httpReq{base: nodeURL, cookie: nodeCookie, method: http.MethodGet, path: "/api/nodeagent/self"})
+		if code != http.StatusOK || !strings.Contains(out, `"configured":true`) || !strings.Contains(out, `"master":"`+masterURL+`"`) {
 			t.Fatalf("领取后状态应为已接入且记住主节点地址: %d %s", code, out)
 		}
 	}
@@ -187,21 +182,21 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	// 地址非法：400，且不影响已生效的接入
 	{
 		body, _ := json.Marshal(map[string]any{"master": "10.0.0.1:12395"})
-		code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
+		code, _ := httpDo(t, httpReq{base: nodeURL, cookie: nodeCookie, method: http.MethodPut, path: "/api/nodeagent/self", body: body})
 		if code != http.StatusBadRequest {
 			t.Fatalf("非法主节点地址应 400，实际 %d", code)
 		}
 	}
 
 	// 错误 Key：401
-	if code, _ := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status",
+	if code, _ := httpDo(t, httpReq{base: nodeURL, cookie: "", method: http.MethodGet, path: "/api/agent/status",
 		headers: map[string]string{"X-Node-API-Key": "gnk_" + nodeUUID + "_wrong"}}); code != http.StatusUnauthorized {
 		t.Fatalf("错误 Key 应 401，实际 %d", code)
 	}
 
 	// 正确令牌：200 + 版本信息
 	{
-		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/status", headers: agentHeaders})
+		code, out := httpDo(t, httpReq{base: nodeURL, cookie: "", method: http.MethodGet, path: "/api/agent/status", headers: agentHeaders})
 		if code != http.StatusOK {
 			t.Fatalf("正确令牌应 200，实际 %d: %s", code, out)
 		}
@@ -218,7 +213,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 性能指标端点：200 且带回实时指标结构（主节点采样即取这个接口）
 	{
-		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: "", method: http.MethodGet, path: "/api/agent/metrics", headers: agentHeaders})
+		code, out := httpDo(t, httpReq{base: nodeURL, cookie: "", method: http.MethodGet, path: "/api/agent/metrics", headers: agentHeaders})
 		if code != http.StatusOK {
 			t.Fatalf("agent/metrics 应 200，实际 %d: %s", code, out)
 		}
@@ -229,7 +224,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 主节点探测：经令牌走通全链路 → online
 	{
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
 		if code != http.StatusOK {
 			t.Fatalf("探测应 200，实际 %d: %s", code, out)
 		}
@@ -240,7 +235,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 资源反代：主节点 /api/node/<uuid>/port/list → 子节点 /api/agent/port/list
 	{
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/port/list"})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/port/list"})
 		if code != http.StatusOK {
 			t.Fatalf("资源反代应 200，实际 %d: %s", code, out)
 		}
@@ -251,7 +246,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 首页资源统计也在资源域白名单内：切到该节点后首页数字跟随节点
 	{
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/dashboard/summary"})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/dashboard/summary"})
 		if code != http.StatusOK || !strings.Contains(out, `"code":200`) {
 			t.Fatalf("首页统计反代应 200，实际 %d: %s", code, out)
 		}
@@ -259,7 +254,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 主节点代管理域：应用商店 / 任务中心同样经节点反代（数据和操作都在节点侧）
 	for _, path := range []string{"/store/overview", "/tasks?page=1&size=10"} {
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + path})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + path})
 		if code != http.StatusOK || !strings.Contains(out, `"code":200`) {
 			t.Fatalf("代管理域 %s 反代应 200，实际 %d: %s", path, code, out)
 		}
@@ -270,7 +265,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	// 这条链路即「子节点 ↔ 主节点 WS 通讯」：WS 握手仍走主节点会话约束，
 	// 到达子节点后由 NodeTokenAuth 与节点侧一次性票据双重校验。
 	{
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/node/" + nodeUUID + "/system/metrics_ticket"})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodPost, path: "/api/node/" + nodeUUID + "/system/metrics_ticket"})
 		if code != http.StatusOK {
 			t.Fatalf("经反代签发票据应 200，实际 %d: %s", code, out)
 		}
@@ -282,7 +277,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		if err := json.Unmarshal([]byte(out), &ticketBody); err != nil || ticketBody.Data.Ticket == `` {
 			t.Fatalf("应返回一次性票据: %s (err=%v)", out, err)
 		}
-		wsURL := `ws` + strings.TrimPrefix(masterSrv.URL, `http`) + `/api/node/` + nodeUUID + `/system/metrics_stream?ticket=` + url.QueryEscape(ticketBody.Data.Ticket)
+		wsURL := `ws` + strings.TrimPrefix(masterURL, `http`) + `/api/node/` + nodeUUID + `/system/metrics_stream?ticket=` + url.QueryEscape(ticketBody.Data.Ticket)
 		wsHeader := http.Header{}
 		wsHeader.Set(`Cookie`, masterCookie)
 		conn, _, err := websocket.DefaultDialer.Dial(wsURL, wsHeader)
@@ -299,9 +294,27 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	}
 
+	// 会话约束的回归契约：浏览器 WS 握手无法携带自定义请求头（Authorization /
+	// EntranceCode），主节点会话链（AuthRequired）在 /node/<uuid>/... 上只能依赖
+	// `gopanel_session` Cookie。没有 Cookie 的 WS 握手必须 401——否则任何匿名者
+	// 都能直连受管节点的指标流。这同时解释了「REST 反代正常（带 Bearer）、
+	// 浏览器 WS 失败」的现象：WS 侧只剩 Cookie 一条通道，会话 Cookie 缺失 /
+	// 过期 / 未随同源 WS 携带时握手即失败。
+	{
+		wsURL := `ws` + strings.TrimPrefix(masterURL, `http`) + `/api/node/` + nodeUUID + `/system/metrics_stream?ticket=stale-ticket`
+		conn, resp, err := websocket.DefaultDialer.Dial(wsURL, nil)
+		if err == nil {
+			_ = conn.Close()
+			t.Fatalf("无会话 Cookie 的 WS 握手应被主节点会话链拒绝，实际建立成功")
+		}
+		if resp == nil || resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("无会话 Cookie 的 WS 握手应为 401，实际 %v（err=%v）", resp, err)
+		}
+	}
+
 	// 面板自身域（用户接口）不透传：子节点 agent 链未挂该域 → 404
 	{
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/user/info"})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/user/info"})
 		if code != http.StatusNotFound {
 			t.Fatalf("面板自身域应 404，实际 %d: %s", code, out)
 		}
@@ -313,11 +326,11 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	// 面板实例上（共用一份库），而新规则规定「已被上级纳管的子节点不再接收
 	// 其他节点的加入申请」，不解除接入就无法继续模拟主节点受理新申请。
 	{
-		code, out := httpDo(t, httpReq{base: nodeSrv.URL, cookie: nodeCookie, method: http.MethodDelete, path: "/api/nodeagent/self"})
+		code, out := httpDo(t, httpReq{base: nodeURL, cookie: nodeCookie, method: http.MethodDelete, path: "/api/nodeagent/self"})
 		if code != http.StatusOK {
 			t.Fatalf("清除接入令牌应 200，实际 %d: %s", code, out)
 		}
-		_, out = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
+		_, out = httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodPost, path: "/api/hostnode/" + nodeUUID + "/check"})
 		if !strings.Contains(out, `"status":"offline"`) {
 			t.Fatalf("清除令牌后应 offline，实际 %s", out)
 		}
@@ -329,7 +342,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 	// 样本数随实现细节变化，断言会变得不确定。
 	{
 		metricsUUID, _ := issueAndRegisterNode(t, issueNodeParams{
-			base: masterSrv.URL, cookie: masterCookie, address: "http://127.0.0.1:1", hostname: `node-metrics`,
+			base: masterURL, cookie: masterCookie, address: "http://127.0.0.1:1", hostname: `node-metrics`,
 		})
 
 		db, err := store.GetDB()
@@ -346,7 +359,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 			t.Fatalf("写入样本失败: %v", err)
 		}
 
-		code, out := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=1h"})
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=1h"})
 		if code != http.StatusOK {
 			t.Fatalf("历史指标应 200，实际 %d: %s", code, out)
 		}
@@ -354,7 +367,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 			t.Fatalf("历史指标应回传聚合结果: %s", out)
 		}
 		// 非法区间：明确 400，不静默回退
-		code, _ = httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=3h"})
+		code, _ = httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/hostnode/" + metricsUUID + "/metrics?range=3h"})
 		if code != http.StatusBadRequest {
 			t.Fatalf("非法区间应 400，实际 %d", code)
 		}
@@ -362,7 +375,7 @@ func TestNodeAgentAndGateway(t *testing.T) {
 
 	// 不存在的节点 → 404
 	{
-		code, _ := httpDo(t, httpReq{base: masterSrv.URL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/00000000-0000-0000-0000-000000000000/port/list"})
+		code, _ := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/00000000-0000-0000-0000-000000000000/port/list"})
 		if code != http.StatusNotFound {
 			t.Fatalf("不存在的节点应 404，实际 %d", code)
 		}

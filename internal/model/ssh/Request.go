@@ -61,6 +61,19 @@ type GuardianEnableRequest struct {
 	SourceDir string `json:"source_dir"` // SSH 配置源目录（绝对路径）
 }
 
+// TerminalSecurityVerifyRequest 安全码校验 / 签发票据请求体
+// （POST /ssh/terminal_security/verify、POST /ssh/terminal_ticket）。
+type TerminalSecurityVerifyRequest struct {
+	Code string `json:"code"` // 安全码
+}
+
+// TerminalSecuritySetRequest 设置或修改宿主机终端安全码请求体
+// （POST /ssh/terminal_security）：已设置安全码时 old_code 必填。
+type TerminalSecuritySetRequest struct {
+	Code    string `json:"code"`     // 新安全码（4-64 位）
+	OldCode string `json:"old_code"` // 旧安全码（修改时必填）
+}
+
 // GuardianValidateResult 守护自定义配置校验结果（POST /ssh/guardian/validate）。
 type GuardianValidateResult struct {
 	Valid   bool     `json:"valid"`   // 是否全部通过

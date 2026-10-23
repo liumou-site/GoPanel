@@ -6,7 +6,7 @@
  */
 import { Alert, Button, Input, Space, Typography } from "antd";
 import { CheckCircleOutlined } from "@ant-design/icons";
-import type { SSHGuardianStatus } from "@/types/ssh/response";
+import type { SSHGuardianStatus } from "@/types/ssh/guardian";
 
 interface Props {
   status: SSHGuardianStatus;

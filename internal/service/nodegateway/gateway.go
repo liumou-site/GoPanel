@@ -29,6 +29,7 @@ import (
 
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
+	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 )
 
 // responseHeaderTimeout 等待节点响应头的超时；节点不可达时快速失败而不是挂死请求。
@@ -92,7 +93,7 @@ func NewReverseProxy(target *Target, agentPath string, onError func(http.Respons
 			out := pr.Out
 			out.URL.Scheme = target.Scheme
 			out.URL.Host = target.Host
-			out.URL.Path = nodeagentdata.APIPrefix + normalizePath(agentPath)
+			out.URL.Path = nodeagentdata.APIPrefix + AgentPath(agentPath)
 			out.URL.RawPath = ``
 			out.Host = target.Host
 			// 主节点凭据不外泄到节点：节点侧只认该节点专属的 X-Node-API-Key
@@ -106,8 +107,31 @@ func NewReverseProxy(target *Target, agentPath string, onError func(http.Respons
 	}
 }
 
-// normalizePath 归一化 agent 侧路径：空路径回退为根，且保证以 `/` 开头。
-func normalizePath(path string) string {
+// NewTunnelProxy 构造经「节点反向隧道」转发的反向代理。
+//
+// 与 NewReverseProxy 的差别：不设目标地址——隧道在建立时已锁定节点身份，
+// 传输层（nodetunnel.Transport）只关心方法/路径/头/体，URL 的 scheme/host
+// 仅是占位；入站凭据仍由传输层剔除（见 nodetunnel.flatHeaders），因此这里
+// 无需再显式剥离。
+func NewTunnelProxy(conn *nodetunnelsvc.Conn, agentPath string, onError func(http.ResponseWriter, *http.Request, error)) *httputil.ReverseProxy {
+	tr := nodetunnelsvc.NewTransport(conn)
+	tr.Timeout = responseHeaderTimeout
+	return &httputil.ReverseProxy{
+		Transport: tr,
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			out := pr.Out
+			out.URL.Scheme = `http`
+			out.URL.Host = `node-tunnel`
+			out.URL.Path = nodeagentdata.APIPrefix + AgentPath(agentPath)
+			out.URL.RawPath = ``
+			pr.SetXForwarded()
+		},
+		ErrorHandler: onError,
+	}
+}
+
+// AgentPath 归一化 agent 侧路径：空路径回退为根，且保证以 `/` 开头。
+func AgentPath(path string) string {
 	path = strings.TrimSpace(path)
 	if path == `` {
 		return `/`

@@ -47,3 +47,11 @@ export interface SSHGuardianParams {
   /** 自定义 SSH 配置源目录（绝对路径，留空 = 自动探测） */
   source_dir?: string;
 }
+
+/** 设置宿主机终端安全码参数（POST /ssh/terminal_security） */
+export interface SSHTerminalSecuritySetParams {
+  /** 新安全码（4-64 位） */
+  code: string;
+  /** 旧安全码（已设置过安全码时必填） */
+  old_code?: string;
+}

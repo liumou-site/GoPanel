@@ -20,6 +20,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/repository/hostnode"
+	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
@@ -28,11 +29,18 @@ import (
 type Service struct {
 	repo *hostnode.Repo // 主机节点仓储
 
+	// tunnels 反向隧道注册表（子节点主动连接主节点建立的通道；nil 表示未启用）。
+	// 有隧道时探测/采样/推送优先走隧道，无隧道回退主动拨号（历史部署兼容）。
+	tunnels *nodetunnelsvc.Registry
+
 	// purgeMu / lastPurge 历史样本清理节流：清理是全表范围的条件删除，
 	// 没必要每轮采样（60 秒）都跑一次，按 purgeInterval 节流即可。
 	purgeMu   sync.Mutex
 	lastPurge time.Time
 }
+
+// SetTunnels 注入反向隧道注册表（server 装配时调用；nil 恢复直连模式）。
+func (s *Service) SetTunnels(t *nodetunnelsvc.Registry) { s.tunnels = t }
 
 // purgeInterval 历史样本清理的最小间隔。
 const purgeInterval = time.Hour

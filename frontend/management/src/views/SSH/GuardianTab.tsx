@@ -34,8 +34,8 @@ import {
   getSSHGuardianLogs,
   restartSSHGuardian,
   validateSSHGuardian,
-} from "@/api/ssh";
-import type { SSHGuardianStatus } from "@/types/ssh/response";
+} from "@/api/ssh_guardian";
+import type { SSHGuardianStatus } from "@/types/ssh/guardian";
 import { reportError } from "@/utils/error";
 import GuardianCustomForm from "./GuardianCustomForm";
 import GuardianStatusCard from "./GuardianStatusCard";

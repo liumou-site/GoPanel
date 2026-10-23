@@ -96,6 +96,8 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
 ## 准入与审计
 
 - 签发与建连都先过 `sshs.TerminalIPAllowed`（与宿主终端同一份 `[terminal] allow_ips`）；
+- **宿主机终端安全码不覆盖远程桌面**：安全码只解决「终端（root Shell）白名单外
+  的本人在用设备」，桌面链路仍只认 IP 白名单（`security_available=false`）。
 - 票据 60 秒有效、单次核销（`consumeTicket`），WS 路由挂在 `api` 组维持 EntranceGuard；
 - 会话建立/断开写日志：来源 IP、显示号、采集地址、**guacd 视角采集地址**、网关地址、时长、
   结束方向（`ended_by`）、最后一条指令（`last_opcode`）、两侧错误原文（`guacd_error` /

@@ -6,7 +6,8 @@
  * - 密钥：GET/POST /ssh/keys、POST /ssh/keys/generate、
  *   POST /ssh/keys/:id/toggle、DELETE /ssh/keys/:id
  * - 私钥：GET/POST /ssh/private-keys、GET/DELETE /ssh/private-keys/:name
- * - 守护：GET /ssh/guardian、POST /ssh/guardian/validate|enable|disable|restart、GET /ssh/guardian/logs
+ * - 守护：见 api/ssh_guardian.ts（GET /ssh/guardian、POST /ssh/guardian/*）
+ * - 宿主机终端与安全码：见 api/ssh_terminal.ts
  * - root 登录：GET/POST /ssh/root-login（body {value}）
  * - 登录白名单：GET/POST /ssh/whitelist
  * - 登录日志：GET /ssh/login-log
@@ -15,24 +16,19 @@
 import { request } from "@/api/client";
 import type {
   SSHCreatePrivateKeyParams,
-  SSHGuardianParams,
   SSHImportPrivateKeyParams,
   SSHWhitelistEntry,
 } from "@/types/ssh/request";
 import type {
   SSHGeneratedKey,
-  SSHGuardianStatus,
-  SSHGuardianValidateResult,
   SSHKey,
   SSHKeyListResult,
   SSHLoginLogResult,
   SSHPrivateKeyCreateResult,
   SSHPrivateKeyDetailResult,
   SSHPrivateKeyListResult,
-  SSHHostTerminalTicket,
   SSHRootLogin,
   SSHStatusResult,
-  SSHTerminalAccess,
   SSHWhitelist,
   SSHWhitelistMode,
 } from "@/types/ssh/response";
@@ -196,70 +192,5 @@ export function getSSHLoginLogs(params: {
     url: "/ssh/login-log",
     method: "GET",
     params,
-  });
-}
-
-/** SSH 守护（ssh-guardian） */
-
-export function getSSHGuardian() {
-  return request<SSHGuardianStatus>({
-    url: "/ssh/guardian",
-    method: "GET",
-  });
-}
-
-export function enableSSHGuardian(params?: SSHGuardianParams) {
-  return request<SSHGuardianStatus>({
-    url: "/ssh/guardian/enable",
-    method: "POST",
-    data: params ?? {},
-  });
-}
-
-/** 校验自定义 SSH 服务名与配置源目录（不落盘、不改运行状态） */
-export function validateSSHGuardian(params: SSHGuardianParams) {
-  return request<SSHGuardianValidateResult>({
-    url: "/ssh/guardian/validate",
-    method: "POST",
-    data: params,
-  });
-}
-
-export function disableSSHGuardian() {
-  return request<SSHGuardianStatus>({
-    url: "/ssh/guardian/disable",
-    method: "POST",
-  });
-}
-
-export function restartSSHGuardian(params?: SSHGuardianParams) {
-  return request<SSHGuardianStatus>({
-    url: "/ssh/guardian/restart",
-    method: "POST",
-    data: params ?? {},
-  });
-}
-
-export function getSSHGuardianLogs(lines = 100) {
-  return request<{ logs: string }>({
-    url: "/ssh/guardian/logs",
-    method: "GET",
-    params: { lines },
-  });
-}
-
-/** 签发宿主机 Web 终端一次性票据（面板直接 fork PTY，不依赖 SSH 服务） */
-export function createHostTerminalTicket() {
-  return request<SSHHostTerminalTicket>({
-    url: "/ssh/terminal_ticket",
-    method: "POST",
-  });
-}
-
-/** 查询宿主机终端访问管控信息（当前 IP 准入状态与 [terminal] allow_ips 生效名单） */
-export function fetchTerminalAccess() {
-  return request<SSHTerminalAccess>({
-    url: "/ssh/terminal_access",
-    method: "GET",
   });
 }

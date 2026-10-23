@@ -127,6 +127,13 @@ func run() int {
 		return runPasswordCommand(confFile, passwordOptionsOf(opts))
 	}
 
+	// ---------- 4.21 宿主机终端安全码重置（-rsc，需要读库） ----------
+	// 安全码只存摘要，网页端修改必须验旧码 —— 忘记时只能从这里恢复：
+	// 不带值 = 清除（终端回落 IP 白名单），带值 = 直接重置为新安全码
+	if terminalSecurityResetRequested(opts) {
+		return runTerminalSecurityResetCommand(confFile, terminalSecurityResetOptionsOf(opts))
+	}
+
 	// ---------- 4.25 节点注册（-node-join / -node-token，需要读库） ----------
 	// 在子节点上执行的接入命令，与面板「本机接入」表单写同一份数据。
 	// 与 -rp 的差别：失败必须返回非零码——本命令由主节点给出的命令直接调用，

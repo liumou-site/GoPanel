@@ -22,9 +22,13 @@ type cliOptions struct {
 	baseURL      string // 站点地址前缀（-se=URL / -sr=URL）
 	resetPW      bool   // 重置后台密码（-rp）
 	resetPWValue string // -rp=<新密码> 或 -rp=<用户名>:<新密码>（空=随机生成）
-	install      bool   // 注册 systemd 服务并启动（-install，基于 glsm）
-	uninstall    bool   // 卸载 systemd 服务（-uninstall）
-	serviceAct   string // 服务操作 status/start/stop/restart（-service <action>）
+	// resetCode 重置宿主机终端安全码（-rsc）：不带值时清除（回落 IP 白名单），
+	// 带值时把安全码直接改为该值（跳过旧码校验，操作者已持有服务器权限）。
+	resetCode      bool
+	resetCodeValue string
+	install        bool   // 注册 systemd 服务并启动（-install，基于 glsm）
+	uninstall      bool   // 卸载 systemd 服务（-uninstall）
+	serviceAct     string // 服务操作 status/start/stop/restart（-service <action>）
 	// serviceInvalid -service 缺少操作名：必须报错退出，
 	// 静默忽略会让本命令退化成「启动服务」（默认行为），与调用方预期完全相反
 	serviceInvalid bool
@@ -51,22 +55,24 @@ type cliOptions struct {
 //
 // 只收录「本身就是完整动词」的单词；`help` 在 parseArgs 的 switch 里单列。
 var bareSubcommands = map[string]func(*cliOptions){
-	`version`:        func(o *cliOptions) { o.version = true },
-	`upgrade`:        func(o *cliOptions) { o.upgradeSet = true },
-	`se`:             func(o *cliOptions) { o.entry = true },
-	`entry`:          func(o *cliOptions) { o.entry = true },
-	`sr`:             func(o *cliOptions) { o.reset = true },
-	`reset-entry`:    func(o *cliOptions) { o.reset = true },
-	`sd`:             func(o *cliOptions) { o.disableEntry = true },
-	`disable-entry`:  func(o *cliOptions) { o.disableEntry = true },
-	`rp`:             func(o *cliOptions) { o.resetPW = true },
-	`reset-password`: func(o *cliOptions) { o.resetPW = true },
-	`install`:        func(o *cliOptions) { o.install = true },
-	`uninstall`:      func(o *cliOptions) { o.uninstall = true },
-	`status`:         func(o *cliOptions) { o.serviceAct = `status` },
-	`start`:          func(o *cliOptions) { o.serviceAct = `start` },
-	`stop`:           func(o *cliOptions) { o.serviceAct = `stop` },
-	`restart`:        func(o *cliOptions) { o.serviceAct = `restart` },
+	`version`:             func(o *cliOptions) { o.version = true },
+	`upgrade`:             func(o *cliOptions) { o.upgradeSet = true },
+	`se`:                  func(o *cliOptions) { o.entry = true },
+	`entry`:               func(o *cliOptions) { o.entry = true },
+	`sr`:                  func(o *cliOptions) { o.reset = true },
+	`reset-entry`:         func(o *cliOptions) { o.reset = true },
+	`sd`:                  func(o *cliOptions) { o.disableEntry = true },
+	`disable-entry`:       func(o *cliOptions) { o.disableEntry = true },
+	`rp`:                  func(o *cliOptions) { o.resetPW = true },
+	`reset-password`:      func(o *cliOptions) { o.resetPW = true },
+	`rsc`:                 func(o *cliOptions) { o.resetCode = true },
+	`reset-security-code`: func(o *cliOptions) { o.resetCode = true },
+	`install`:             func(o *cliOptions) { o.install = true },
+	`uninstall`:           func(o *cliOptions) { o.uninstall = true },
+	`status`:              func(o *cliOptions) { o.serviceAct = `status` },
+	`start`:               func(o *cliOptions) { o.serviceAct = `start` },
+	`stop`:                func(o *cliOptions) { o.serviceAct = `stop` },
+	`restart`:             func(o *cliOptions) { o.serviceAct = `restart` },
 }
 
 // parseArgs 解析命令行参数：接受 -c / -config / -version / -se / -sr / -rp /
@@ -130,6 +136,12 @@ func parseArgs(args []string) cliOptions {
 			if v := strings.TrimSpace(value); v != "" && !envBoolValue(v) {
 				opts.resetPWValue = v
 			}
+		case "rsc", "reset-security-code":
+			// -rsc（清除，回落 IP 白名单）/ -rsc=<新安全码>（直接重置为该值）
+			opts.resetCode = true
+			if v := strings.TrimSpace(value); v != "" && !envBoolValue(v) {
+				opts.resetCodeValue = v
+			}
 		case "upgrade", "update":
 			// -upgrade[=check|cancel|off]：值可选，裸写法即默认动作
 			opts.upgradeSet = true
@@ -149,48 +161,6 @@ func parseArgs(args []string) cliOptions {
 		}
 	}
 	return opts
-}
-
-// looksLikeCommand 判断一个无横线裸词是否「像一条命令 / 选项名」：
-// 只含字母与内部横线（uninstall、reset-entry）。
-// 含数字、点、斜杠、等号的一律按历史遗留值看待（12395、0.0.0.0、/opt/gopanel），
-// 静默忽略即可——容器里这类参数很常见，不该为它们刷告警。
-func looksLikeCommand(token string) bool {
-	if token == "" || strings.HasPrefix(token, "-") {
-		return false
-	}
-	for _, r := range token {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '-':
-		default:
-			return false
-		}
-	}
-	return true
-}
-
-// firstEnv 返回第一个非空环境变量的值。
-func firstEnv(keys ...string) string {
-	for _, key := range keys {
-		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-			return value
-		}
-	}
-	return ""
-}
-
-// envBool 判断环境变量是否为真值：1 / true / yes / on / y / t（不区分大小写）。
-func envBool(key string) bool {
-	return envBoolValue(os.Getenv(key))
-}
-
-// envBoolValue 解析真值字面量。
-func envBoolValue(value string) bool {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "1", "true", "yes", "on", "y", "t":
-		return true
-	}
-	return false
 }
 
 // applyBareFlag 处理裸标志（-se / -rp / -install…）与裸词子命令。
@@ -219,6 +189,10 @@ func applyBareFlag(raw string, args []string, i int, opts *cliOptions) (int, boo
 	case "-rp", "--rp":
 		// 裸 -rp：管理员（创始人）密码重置为随机值并打印
 		opts.resetPW = true
+		return 0, true
+	case "-rsc", "--rsc":
+		// 裸 -rsc：清除宿主机终端安全码（终端回落为纯 IP 白名单准入）
+		opts.resetCode = true
 		return 0, true
 	case "-install", "--install":
 		// 注册 systemd 服务（gopanel.service）并启动（仅 Linux root + systemd）

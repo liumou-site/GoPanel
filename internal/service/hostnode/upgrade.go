@@ -130,7 +130,7 @@ func (s *Service) StartUpgradeBatch(in *hostnodedata.UpgradeInput) (*hostnodedat
 // fetchUpgrade 向节点要一次升级状态并回写缓存列。
 func (s *Service) fetchUpgrade(node *hostnodedata.HostNode) (*hostnodedata.UpgradeView, error) {
 	remote := nodeagentdata.UpgradeView{}
-	if err := agentGet(node, `/upgrade`, &remote); err != nil {
+	if err := s.agentGet(node, `/upgrade`, &remote); err != nil {
 		return nil, err
 	}
 	checkedAt := util.ToUint(time.Now().Unix())
@@ -142,7 +142,7 @@ func (s *Service) fetchUpgrade(node *hostnodedata.HostNode) (*hostnodedata.Upgra
 func (s *Service) pushUpgrade(node *hostnodedata.HostNode, restart bool) (*hostnodedata.UpgradeView, error) {
 	remote := nodeagentdata.UpgradeView{}
 	payload := nodeagentdata.UpgradeRequest{Restart: restart}
-	if err := agentPost(node, `/upgrade`, payload, &remote); err != nil {
+	if err := s.agentPost(node, `/upgrade`, payload, &remote); err != nil {
 		return nil, err
 	}
 	checkedAt := util.ToUint(time.Now().Unix())

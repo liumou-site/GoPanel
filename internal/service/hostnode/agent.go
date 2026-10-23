@@ -3,6 +3,10 @@
 // 从 hostnode.go 拆出的原因：所有这些函数共享同一件事——「带节点令牌访问
 // /api/agent/*」，协议细节（路径拼接、令牌头、信封解包、不可达语义）应当只有一处。
 // hostnode.go 只保留节点域自身的 CRUD、令牌签发与监控编排。
+//
+// 双通道：默认主动拨号节点 address；当节点建立了反向隧道（子节点主动连接主
+// 节点，见 internal/service/nodetunnel）时，一律优先走隧道——隧道在握手阶段
+// 已完成令牌校验，故隧道内不再携带 API Key 头，路径语义与直连完全一致。
 package hostnode
 
 import (
@@ -17,6 +21,7 @@ import (
 
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
 
@@ -42,64 +47,43 @@ type agentStatusResponse struct {
 	Arch    string `json:"arch"`    // 节点系统架构
 }
 
-// agentGet 带节点令牌 GET 节点 agent 接口，并把信封里的 data 解到 out。
+// doAgent 带节点令牌访问节点 agent 接口（GET 或 POST），并把信封里的 data 解到 out。
 //
-// 失败语义：网络失败与非 200 一律包装成 errNodeUnreachable（调用方据此判离线）；
-// 令牌解密失败与报文解析失败原样返回（本机或协议问题，不是「节点离线」）。
-func agentGet(node *hostnodedata.HostNode, path string, out any) error {
-	apiKey, err := DecryptAPIKey(node.ApiKey)
+// 参数见 hostnodedata.AgentRequest：wrapUnreachable 控制网络失败的自由度
+// （探测用 true，指令下发用 false）——true 时网络失败与非 200 一律包装成
+// errNodeUnreachable（调用方据此判离线），false 时错误原样返回。
+// 令牌解密失败与报文解析失败（本机或协议问题）在两种模式下都不包装。
+//
+// 通道选择：节点存在活跃反向隧道时优先走隧道，否则主动拨号 node.Address。
+func (s *Service) doAgent(call *hostnodedata.AgentRequest) error {
+	apiKey, err := DecryptAPIKey(call.Node.ApiKey)
 	if err != nil {
 		return err
 	}
-	client := &http.Client{Timeout: agentTimeout}
-	target := strings.TrimRight(node.Address, `/`) + nodeagentdata.APIPrefix + path
-	req, err := http.NewRequest(http.MethodGet, target, nil)
+	var body io.Reader
+	contentType := ``
+	if call.Payload != nil {
+		encoded, err := json.Marshal(call.Payload)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(encoded)
+		contentType = `application/json`
+	}
+	target := strings.TrimRight(call.Node.Address, `/`) + nodeagentdata.APIPrefix + call.Path
+	req, err := http.NewRequest(call.Method, target, body)
 	if err != nil {
 		return err
 	}
 	req.Header.Set(nodeagentdata.HeaderAPIKey, apiKey)
-	resp, err := client.Do(req)
+	if contentType != `` {
+		req.Header.Set(`Content-Type`, contentType)
+	}
+	resp, err := s.roundTrip(call.Node, req)
 	if err != nil {
-		return fmt.Errorf(`%w: %v`, errNodeUnreachable, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf(`%w: HTTP %d`, errNodeUnreachable, resp.StatusCode)
-	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	envelope := agentEnvelope{}
-	if err := json.Unmarshal(body, &envelope); err != nil {
-		return err
-	}
-	return json.Unmarshal(envelope.Data, out)
-}
-
-// agentPost 带节点令牌 POST 节点 agent 接口，并把信封里的 data 解到 out（out 可为 nil）。
-//
-// 与 agentGet 的差别：这里**不把网络失败包装成 errNodeUnreachable**——
-// 下发指令的调用方要的是「这台到底怎么失败的」，原样带出错误更有诊断价值。
-func agentPost(node *hostnodedata.HostNode, path string, payload any, out any) error {
-	apiKey, err := DecryptAPIKey(node.ApiKey)
-	if err != nil {
-		return err
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	client := &http.Client{Timeout: agentTimeout}
-	target := strings.TrimRight(node.Address, `/`) + nodeagentdata.APIPrefix + path
-	req, err := http.NewRequest(http.MethodPost, target, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set(nodeagentdata.HeaderAPIKey, apiKey)
-	req.Header.Set(`Content-Type`, `application/json`)
-	resp, err := client.Do(req)
-	if err != nil {
+		if call.WrapUnreachable {
+			return fmt.Errorf(`%w: %v`, errNodeUnreachable, err)
+		}
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -108,16 +92,46 @@ func agentPost(node *hostnodedata.HostNode, path string, payload any, out any) e
 		return err
 	}
 	if resp.StatusCode != http.StatusOK {
+		if call.WrapUnreachable {
+			return fmt.Errorf(`%w: HTTP %d`, errNodeUnreachable, resp.StatusCode)
+		}
 		return fmt.Errorf(`节点返回 HTTP %d`, resp.StatusCode)
 	}
-	if out == nil {
+	if call.Out == nil {
 		return nil
 	}
 	envelope := agentEnvelope{}
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return err
 	}
-	return json.Unmarshal(envelope.Data, out)
+	return json.Unmarshal(envelope.Data, call.Out)
+}
+
+// roundTrip 实际发送请求：有隧道走隧道（不重复携带令牌），无隧道直连节点。
+func (s *Service) roundTrip(node *hostnodedata.HostNode, req *http.Request) (*http.Response, error) {
+	if s.tunnels != nil {
+		if conn := s.tunnels.Conn(node.Uuid); conn != nil {
+			tr := nodetunnelsvc.NewTransport(conn)
+			tr.Timeout = agentTimeout
+			return tr.RoundTrip(req)
+		}
+	}
+	client := &http.Client{Timeout: agentTimeout}
+	return client.Do(req)
+}
+
+// agentGet 带节点令牌 GET 节点 agent 接口（网络失败包装为不可达）。
+func (s *Service) agentGet(node *hostnodedata.HostNode, path string, out any) error {
+	return s.doAgent(&hostnodedata.AgentRequest{
+		Node: node, Method: http.MethodGet, Path: path, Out: out, WrapUnreachable: true,
+	})
+}
+
+// agentPost 带节点令牌 POST 节点 agent 接口（错误原样返回）。
+func (s *Service) agentPost(node *hostnodedata.HostNode, path string, payload any, out any) error {
+	return s.doAgent(&hostnodedata.AgentRequest{
+		Node: node, Method: http.MethodPost, Path: path, Payload: payload, Out: out,
+	})
 }
 
 // checkEntity 探测节点状态：调用节点 /api/agent/status 并回写数据库。
@@ -132,7 +146,7 @@ func agentPost(node *hostnodedata.HostNode, path string, payload any, out any) e
 // error，排障时无法判断该去修哪一头（一个是登对方机器，一个是查本机密钥）。
 func (s *Service) checkEntity(node *hostnodedata.HostNode) (status, reason string, err error) {
 	remote := agentStatusResponse{}
-	if getErr := agentGet(node, `/status`, &remote); getErr != nil {
+	if getErr := s.agentGet(node, `/status`, &remote); getErr != nil {
 		if errors.Is(getErr, errNodeUnreachable) {
 			return hostnodedata.StatusOffline, getErr.Error(),
 				s.markStatus(node, hostnodedata.StatusUpdate{Status: hostnodedata.StatusOffline})
@@ -152,9 +166,9 @@ func (s *Service) checkEntity(node *hostnodedata.HostNode) (status, reason strin
 // 采集时刻以**主节点接收时间**为准，不用节点上报的时间戳：
 // 节点时钟漂移或时区错乱会让历史曲线出现回退与乱序，而监控数据的时序
 // 只对「主节点看到它的时刻」负责。
-func fetchMetrics(node *hostnodedata.HostNode) (*sysinfosvc.Metrics, error) {
+func (s *Service) fetchMetrics(node *hostnodedata.HostNode) (*sysinfosvc.Metrics, error) {
 	metrics := sysinfosvc.Metrics{}
-	if err := agentGet(node, `/metrics`, &metrics); err != nil {
+	if err := s.agentGet(node, `/metrics`, &metrics); err != nil {
 		return nil, err
 	}
 	return &metrics, nil
@@ -168,5 +182,5 @@ func (s *Service) PushConfig(uuid string, push nodeagentdata.ConfigPush) error {
 	if err != nil {
 		return err
 	}
-	return agentPost(node, `/config`, push, nil)
+	return s.agentPost(node, `/config`, push, nil)
 }

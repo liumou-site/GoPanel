@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
 import { fetchDesktopAccess, getDesktopStatus } from "@/api/desktop";
 import type { DesktopStatus } from "@/types/desktop/response";
-import type { SSHTerminalAccess } from "@/types/ssh/response";
+import type { SSHTerminalAccess } from "@/types/ssh/terminal";
 import { reportError } from "@/utils/error";
 
 export function useDesktop() {

@@ -59,6 +59,8 @@ func (s *Service) Leave() error {
 	if err := s.dropCredentials(); err != nil {
 		return err
 	}
+	// 主动断开出站隧道：凭据已清，不留半挂的连接在主节点侧继续为它服务
+	s.closeTunnel()
 	for _, key := range []string{
 		nodeagentdata.KVKeyApplyUuid,
 		nodeagentdata.KVKeyApplySecret,

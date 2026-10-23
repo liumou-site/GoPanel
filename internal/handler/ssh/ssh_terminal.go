@@ -4,13 +4,20 @@
 // 的 WebSocket 桥接到前端 xterm（协议与容器终端一致：二进制帧为终端数据，
 // 文本帧为 resize 控制消息）。
 //
-// 访问来源管控：终端等价 root Shell，签发票据与建立 WS 两个入口都按
-// 配置文件 [terminal] allow_ips 白名单拦截（名单为空 = 全部拒绝）；
-// 白名单只能登录宿主机 shell 修改，网页端不提供修改入口。
+// 访问来源管控（两条并列通道，命中任一即放行）：
+//  1. 配置文件 [terminal] allow_ips 白名单（名单为空 = 该通道不放行任何来源）；
+//  2. 可选的宿主机终端安全码（后台设置，摘要落 KV）：来源 IP 不在白名单时，
+//     安全码校验通过即可放行，30 分钟内同一登录会话免重复输入。
+//
+// 未设置安全码时**强制回到白名单**：不存在任何「无凭据放行」的降级路径。
+// 签发票据与建立 WS 两个入口都做准入判定；WS 端点只认票据（票据在签发时
+// 已记录「是否由安全码放行」），避免重连时把安全码通道再挡一次。
 package ssh
 
 import (
 	"errors"
+	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -25,30 +32,52 @@ type HostTerminalTicket struct {
 	ExpiresAt int64  `json:"expires_at"` // 票据过期时间（Unix 秒级时间戳）
 }
 
-// terminalGuard 校验当前请求来源是否在终端白名单内，不在时写 403 响应并返回 false。
-func terminalGuard(c *gin.Context) bool {
+// terminalAuthorized 当前请求是否可访问宿主机终端：
+// 来源 IP 命中白名单，或本次登录会话已通过安全码校验（且已设置安全码）。
+func terminalAuthorized(c *gin.Context) bool {
 	if sshs.TerminalIPAllowed(c.ClientIP()) {
 		return true
 	}
-	response.Error(c, 403, sshs.TerminalDenyReason(c.ClientIP()))
-	return false
+	return sshs.TerminalSecurityPassed(terminalSession(c))
+}
+
+// terminalDenyReason 生成拒绝提示（白名单 + 安全码两条通道一起说明）。
+func terminalDenyReason(clientIP string) string {
+	reason := sshs.TerminalDenyReason(clientIP)
+	if sshs.TerminalSecurityHasCode() {
+		reason += `；本次登录会话也可输入宿主机终端安全码通过校验后访问`
+	}
+	return reason
 }
 
 // TerminalTicket 签发宿主机终端一次性票据。
 //
+// 来源 IP 不在白名单时，可通过 body 的 code 走安全码通道：
+//   - 本次会话已通过校验 → 无需再次提交；
+//   - 未通过 → 必须提交正确安全码，否则 403（提示需要安全码）。
+//
 // @Summary 签发宿主机终端票据
-// @Description 签发一次性 WebSocket 终端票据（60 秒有效；仅 Linux root 宿主机安装可用；来源 IP 须在 [terminal] allow_ips 白名单内）
+// @Description 签发一次性 WebSocket 终端票据（60 秒有效；仅 Linux root 宿主机安装可用）。准入：来源 IP 在 [terminal] allow_ips 白名单内，或提交正确的宿主机终端安全码（后台设置，通过后本会话 30 分钟内免重复输入）
 // @Tags ssh
+// @Accept json
 // @Produce json
+// @Param body body sshdata.TerminalSecurityVerifyRequest false "安全码（来源 IP 不在白名单时需要）"
 // @Success 200 {object} response.Body "操作成功"
 // @Failure 400 {object} response.Body "当前环境不支持"
-// @Failure 403 {object} response.Body "来源 IP 不在终端白名单内"
+// @Failure 403 {object} response.Body "来源 IP 不在白名单且未通过安全码校验"
+// @Failure 429 {object} response.Body "安全码失败次数过多，暂时锁定"
 // @Router /ssh/terminal_ticket [post]
 func (h *Handler) TerminalTicket(c *gin.Context) {
-	if !terminalGuard(c) {
+	code, ok := bindTerminalSecurityCode(c)
+	if !ok {
 		return
 	}
-	ticket, expires, err := sshs.IssueHostTerminalTicket()
+	ipAllowed := sshs.TerminalIPAllowed(c.ClientIP())
+	if !ipAllowed && !terminalSecurityGate(c, code) {
+		return
+	}
+	// byCode = 本次准入由安全码给出（IP 不在白名单）：WS 端点据此放行
+	ticket, expires, err := sshs.IssueHostTerminalTicket(!ipAllowed)
 	if err != nil {
 		if errors.Is(err, sshs.ErrHostTerminalUnavailable) {
 			response.BadRequest(c, err.Error())
@@ -63,16 +92,19 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 // Terminal WebSocket 宿主机终端（一次性票据鉴权，注册在免登录路由组）。
 //
 // @Summary 宿主机 WebSocket 终端
-// @Description 通过一次性票据建立 WebSocket 通道并桥接本机 PTY Shell（不依赖 SSH 服务；来源 IP 须在白名单内）
+// @Description 通过一次性票据建立 WebSocket 通道并桥接本机 PTY Shell（不依赖 SSH 服务）。票据在签发时已完成准入判定（IP 白名单或安全码）
 // @Tags ssh
 // @Param ticket query string true "一次性连接票据"
 // @Param cols query int false "终端列数（默认 80）"
 // @Param rows query int false "终端行数（默认 24）"
 // @Success 101 {string} string "切换为 WebSocket"
-// @Failure 403 {string} string "来源 IP 不在终端白名单内"
+// @Failure 403 {string} string "票据无效、来源 IP 不在白名单且未通过安全码校验"
 // @Router /ssh/terminal [get]
 func (h *Handler) Terminal(c *gin.Context) {
-	if !terminalGuard(c) {
+	// 票据由安全码放行时不再要求 IP 命中白名单：准入判定已在签发时完成
+	byCode := sshs.HostTerminalTicketByCode(c.Query(`ticket`))
+	if !byCode && !terminalAuthorized(c) {
+		response.Error(c, http.StatusForbidden, terminalDenyReason(c.ClientIP()))
 		return
 	}
 	if err := sshs.ServeHostTerminal(c.Writer, c.Request); err != nil {
@@ -80,14 +112,14 @@ func (h *Handler) Terminal(c *gin.Context) {
 		if c.Writer.Written() {
 			return
 		}
-		response.Error(c, 403, err.Error())
+		response.Error(c, http.StatusForbidden, err.Error())
 	}
 }
 
-// TerminalAccess 返回终端访问管控信息（当前 IP 准入状态 / 白名单条目 / 配置文件路径）。
+// TerminalAccess 返回终端访问管控信息（准入状态 / 白名单条目 / 安全码状态）。
 //
-// @Summary 宿主机终端访问白名单信息
-// @Description 返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（0.0.0.0 / :: 等任意来源条目被忽略并在 ignored_ips 中告知；白名单仅能经 shell 修改）
+// @Summary 宿主机终端访问管控信息
+// @Description 返回当前客户端 IP 的准入状态、[terminal] allow_ips 生效名单与宿主机终端安全码状态（0.0.0.0 / :: 等任意来源条目被忽略并在 ignored_ips 中告知；白名单仅能经 shell 修改）
 // @Tags ssh
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -95,16 +127,23 @@ func (h *Handler) Terminal(c *gin.Context) {
 func (h *Handler) TerminalAccess(c *gin.Context) {
 	clientIP := c.ClientIP()
 	entries, ignored, configFile := sshs.TerminalAllowSnapshot()
+	ipAllowed := sshs.TerminalIPAllowed(clientIP)
+	hasCode := sshs.TerminalSecurityHasCode()
+	verified := sshs.TerminalSecurityPassed(terminalSession(c))
 	info := sshdata.TerminalAccessInfo{
-		ClientIP:   clientIP,
-		Allowed:    sshs.TerminalIPAllowed(clientIP),
-		ConfigFile: configFile,
-		AllowIPs:   entries,
-		IgnoredIPs: ignored,
-		Configured: len(entries) > 0,
+		ClientIP:          clientIP,
+		Allowed:           ipAllowed || verified,
+		IPAllowed:         ipAllowed,
+		ConfigFile:        configFile,
+		AllowIPs:          entries,
+		IgnoredIPs:        ignored,
+		Configured:        len(entries) > 0,
+		SecurityAvailable: true,
+		SecurityCodeSet:   hasCode,
+		SecurityVerified:  verified,
 	}
 	if !info.Allowed {
-		info.Reason = sshs.TerminalDenyReason(clientIP)
+		info.Reason = terminalDenyReason(clientIP)
 	}
 	response.OK(c, info)
 }
@@ -112,4 +151,19 @@ func (h *Handler) TerminalAccess(c *gin.Context) {
 // RegisterPublic 注册免登录路由（宿主机 WebSocket 终端，一次性票据鉴权）。
 func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
 	g.GET(`terminal`, h.Terminal)
+}
+
+// bindTerminalSecurityCode 解析可选的 body {security_code}；
+// 无 body 时返回空串（不视为错误），JSON 非法时写 400 并返回 false。
+func bindTerminalSecurityCode(c *gin.Context) (string, bool) {
+	if c.Request.Body == nil || c.Request.ContentLength == 0 {
+		return ``, true
+	}
+	var req sshdata.TerminalSecurityVerifyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, "参数错误")
+		return ``, false
+	}
+	return strings.TrimSpace(req.Code), true
 }

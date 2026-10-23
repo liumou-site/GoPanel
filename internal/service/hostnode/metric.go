@@ -20,7 +20,7 @@ import (
 
 // Collect 拉取一次节点指标并落库。
 func (s *Service) Collect(node *hostnodedata.HostNode) error {
-	metrics, err := fetchMetrics(node)
+	metrics, err := s.fetchMetrics(node)
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (s *Service) SampleAll() {
 		if node.Status != hostnodedata.StatusOnline {
 			continue
 		}
-		metrics, err := fetchMetrics(node)
+		metrics, err := s.fetchMetrics(node)
 		if err != nil {
 			failed = append(failed, node.Name)
 			continue // 单节点失败不影响其它节点
