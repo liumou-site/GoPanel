@@ -74,9 +74,9 @@ export function useFirewallRules({ backend, disabled }: Options) {
       setLoading(true);
       try {
         if (isAll) {
-          // 综合视图：本机 + 各受管节点并行拉取后合并
+          // 综合视图：主节点（本机）+ 各受管节点并行拉取后合并
           const results = await Promise.all([
-            fetchNodeRules("", "本机", f, backend),
+            fetchNodeRules("", "主节点", f, backend),
             ...nodes.map((node) =>
               fetchNodeRules(node.uuid, node.name, f, backend),
             ),

@@ -5,8 +5,14 @@
  * 相比 HTTP 轮询：连接常驻、服务端推帧节奏稳定（默认 1 秒），
  * 且不再每次重建请求/校验会话。
  *
- * 只走 WebSocket，不做 HTTP 轮询兜底：票据签发失败或连接断开均按退避重试，
- * 超过重试上限即置 error 状态，由调用方提示并提供手动重连，数据不再静默降级。
+ * 数据通道：
+ *   - 本机：只走 WebSocket，不做 HTTP 轮询兜底（票据失败/断开按退避重试，
+ *     超限置 error 由调用方提示并手动重连，保持实时性优先）；
+ *   - 远程节点：WS 握手由主节点 `/node/<uuid>/...` 会话链（AuthRequired）把关，
+ *     而浏览器 WS 无法携带 Authorization 头、只剩会话 Cookie 一条通道——
+ *     Cookie 缺失/过期时握手 401，WS 即失败。此时自动降级为 REST 轮询
+ *     （每 10 秒经反代取该节点指标，REST 带 Bearer 令牌不受会话影响），
+ *     保证切到子节点后性能数据仍可见；WS 恢复或切回本机后自动退出降级。
  *
  * 远程节点：选中受管节点后 WS 地址自动带 /node/<uuid> 前缀（见
  * api/client/node.ts 的 nodeScopedWsUrl）——票据经反代 REST 由目标节点签发，
@@ -14,15 +20,22 @@
  * 切换节点时按节点 UUID 重建连接，避免沿用上一台的旧值。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createHostMetricsTicket, hostMetricsStreamUrl } from "@/api/system";
+import {
+  createHostMetricsTicket,
+  getHostOverview,
+  hostMetricsStreamUrl,
+} from "@/api/system";
+import { ALL_NODES } from "@/api/client";
 import { useNode } from "@/context/NodeContext";
 import type { HostMetrics } from "@/types/system/response";
 import { reportError } from "@/utils/error";
 
-/** WS 断开后的最大连续重试次数（超出置 error，不再降级轮询） */
+/** WS 断开后的最大连续重试次数（超出置 error） */
 const MAX_RETRY = 3;
 /** WS 重试基础退避（毫秒，按次数线性退避） */
 const RETRY_BASE_DELAY = 1000;
+/** WS 降级为 REST 轮询的刷新间隔（毫秒，与节点监控抽屉的轮询节奏一致） */
+const FALLBACK_INTERVAL = 10000;
 
 export type HostMetricsStreamStatus =
   "idle" | "connecting" | "streaming" | "error";
@@ -34,6 +47,8 @@ export interface HostMetricsStream {
   status: HostMetricsStreamStatus;
   /** 指标采集告警（非连接错误） */
   warnings: string[];
+  /** WS 不可用时是否已降级为定期轮询（仅远程节点场景，本机保持仅 WS） */
+  degraded: boolean;
   /** 手动重连（error 后恢复用）：重置重试计数并重新建连 */
   reconnect: () => void;
 }
@@ -47,10 +62,16 @@ export function useHostMetricsStream(): HostMetricsStream {
   const [metrics, setMetrics] = useState<HostMetrics | null>(null);
   const [status, setStatus] = useState<HostMetricsStreamStatus>("idle");
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [degraded, setDegraded] = useState(false);
   // 节点 UUID 参与连接生命周期：切换节点（含本机 ↔ 远程）时重建 WS，
   // 保证连到的是当前选中节点；空串表示本机
   const { current } = useNode();
   const nodeKey = current?.uuid ?? "";
+  // 远程节点（明确选中子节点）时 WS 的会话约束会退化：浏览器 WS 握手无法
+  // 携带 Authorization 头，主节点 `/node/<uuid>/...` 会话链只能靠 Cookie 通过
+  // （AuthRequired），Cookie 缺失/过期时握手 401 而 REST（带 Bearer）不受影响。
+  // 此时降级为 REST 轮询兜底，保证性能数据仍可见。
+  const isRemote = !!current && current.uuid !== ALL_NODES;
 
   const wsRef = useRef<WebSocket | null>(null);
   const retryTimerRef = useRef<number | null>(null);
@@ -188,5 +209,33 @@ export function useHostMetricsStream(): HostMetricsStream {
     };
   }, [connect, closeWs, clearRetryTimer]);
 
-  return { metrics, status, warnings, reconnect };
+  // WS 连续失败且处于远程节点：降级为 REST 定期轮询（REST 带 Bearer 令牌
+  // 不受会话 Cookie 约束，与节点监控抽屉同一取数口径）；回到本机或 WS 恢复
+  // （status 离开 error）时自动退出降级。
+  useEffect(() => {
+    if (!(status === "error" && isRemote)) {
+      setDegraded(false);
+      return;
+    }
+    setDegraded(true);
+    let alive = true;
+    const load = async () => {
+      try {
+        const overview = await getHostOverview();
+        if (!alive) return;
+        setMetrics(overview.metrics ?? null);
+        setWarnings(overview.metrics?.warnings ?? []);
+      } catch {
+        // 单轮失败保持上一帧，下一轮重试；不打断降级
+      }
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), FALLBACK_INTERVAL);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [status, isRemote, nodeKey]);
+
+  return { metrics, status, warnings, degraded, reconnect };
 }

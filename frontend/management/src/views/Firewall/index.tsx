@@ -7,7 +7,8 @@
  * 面板以二进制形式直接运行在宿主机上（root），管理本机防火墙无需额外配置。
  *
  * 多节点：右上角切到具体节点时请求由拦截器自动反代到该节点；「综合视图」
- * 下列表汇总本机与所有受管节点（可按节点筛选、按行操作），状态卡片仍只反映本机。
+ * 下列表汇总主节点（本机）与所有受管节点（可按节点筛选、按行操作），
+ * 状态卡片仍只反映主节点（本机）。
  */
 import { Alert, Card, Tabs } from "antd";
 import PageTitle from "@/components/PageTitle";
@@ -30,8 +31,8 @@ export default function ManagerFirewall() {
           type="info"
           showIcon
           className="fw-alert"
-          message="当前为综合视图：访问规则与端口转发汇总本机及所有受管节点"
-          description="顶部状态卡片与转发引擎提示仅反映本机；删除 / 启停按该行所属节点执行，新增在弹窗内选择目标节点"
+          message="当前为综合视图：访问规则与端口转发汇总主节点及所有受管节点"
+          description="顶部状态卡片与转发引擎提示仅反映主节点（本机）；删除 / 启停按该行所属节点执行，新增在弹窗内选择目标节点"
         />
       )}
       {firewall.env?.hint && (

@@ -114,7 +114,8 @@ export function NodeBanner({ pathname }: { pathname: string }) {
     );
   }
   if (isAll) {
-    // 综合视图：网站管理 / 防火墙支持跨节点汇总，其余资源页仍只读本机
+    // 综合视图：网站管理 / 防火墙按节点汇总；仪表盘（CPU、磁盘、系统信息等）
+    // 这类只能单节点展示的数据默认显示主节点，明确切到子节点后才展示该节点实际数据
     return (
       <div className="gpt-node-banner">
         <CloudServerOutlined className="gpt-node-banner-icon" />
@@ -123,7 +124,7 @@ export function NodeBanner({ pathname }: { pathname: string }) {
         </span>
         <span className="gpt-node-banner-tip">
           <WarningOutlined />{" "}
-          其余页面展示本机数据；写操作请先在右上角切换到具体节点
+          CPU、磁盘、系统信息等单节点数据默认展示主节点；切换到具体节点后展示该节点实际数据；写操作请先在右上角切换到具体节点
         </span>
         <button
           type="button"

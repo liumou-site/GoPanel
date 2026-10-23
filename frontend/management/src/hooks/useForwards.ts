@@ -35,7 +35,7 @@ export function useForwards() {
   const [rows, setRows] = useState<PortForward[]>([]);
   /** 综合视图下的全量合并结果 */
   const [allRows, setAllRows] = useState<PortForward[]>([]);
-  /** 引擎状态：综合视图与本机、单节点与当前节点一致（拦截器负责补前缀） */
+  /** 引擎状态：综合视图与主节点（本机）、单节点与当前节点一致（拦截器负责补前缀） */
   const [status, setStatus] = useState<ForwardStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -80,7 +80,8 @@ export function useForwards() {
       try {
         if (isAll) {
           const results = await Promise.all([
-            loadNode("", "本机"),
+            // 综合视图下：本机即主节点，纳入汇总时标注为「主节点」
+            loadNode("", "主节点"),
             ...nodes.map((node) => loadNode(node.uuid, node.name)),
           ]);
           const merged = results.flatMap((item) => item.items);
@@ -109,7 +110,7 @@ export function useForwards() {
     [isAll, loadNode, nodeFilter, nodes, page, pageSize],
   );
 
-  /** 刷新引擎状态（综合视图下即为本机状态） */
+  /** 刷新引擎状态（综合视图下即为主节点状态） */
   const loadStatus = useCallback(async () => {
     try {
       const res = await getForwardStatus();

@@ -43,8 +43,8 @@ export function getReverseProxyColumns({
     key: "node_name",
     width: 130,
     render: (value: string) => (
-      <Tag color={!value || value === "本机" ? "default" : "blue"}>
-        {value || "本机"}
+      <Tag color={!value || value === "主节点" ? "default" : "blue"}>
+        {value || "主节点"}
       </Tag>
     ),
   };

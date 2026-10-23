@@ -32,8 +32,9 @@ export default function HostPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string>("");
 
-  // 实时指标走 WS 流（断开自动重连，失败由状态标签明示，可手动重连）
-  const { metrics, status, reconnect } = useHostMetricsStream();
+  // 实时指标走 WS 流（断开自动重连，失败由状态标签明示，可手动重连）；
+  // 远程节点下 WS 被会话约束阻断时，hook 自动降级为 REST 轮询（degraded）
+  const { metrics, status, degraded, reconnect } = useHostMetricsStream();
 
   const loadEnv = useCallback(async () => {
     setRefreshing(true);
@@ -58,15 +59,17 @@ export default function HostPanel() {
 
   const warnings = metrics?.warnings ?? [];
   const streaming = status === "streaming";
-  const streamLabel =
-    status === "streaming"
-      ? "实时推送"
+  const streamLabel = streaming
+    ? "实时推送"
+    : degraded
+      ? "轮询刷新"
       : status === "error"
         ? "连接失败"
         : "连接中";
-  const streamHint =
-    status === "streaming"
-      ? "数据每秒推送"
+  const streamHint = streaming
+    ? "数据每秒推送"
+    : degraded
+      ? "实时通道不可用，已降级为每 10 秒定期刷新"
       : status === "error"
         ? "实时通道不可用，请检查网络或节点状态"
         : "正在建立连接";
@@ -93,7 +96,13 @@ export default function HostPanel() {
           <Space size={8}>
             <Tag
               color={
-                streaming ? "green" : status === "error" ? "red" : "orange"
+                streaming
+                  ? "green"
+                  : degraded
+                    ? "orange"
+                    : status === "error"
+                      ? "red"
+                      : "orange"
               }
             >
               {streamLabel}

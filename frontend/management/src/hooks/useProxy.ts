@@ -1,8 +1,8 @@
 /**
  * 反向代理数据逻辑：列表 / 分页 / 搜索筛选 / 增删改
  *
- * 综合视图（isAll）下没有「当前节点」这一概念：本机与所有受管节点的网站
- * 并行拉取后合并，前端按节点筛选、按页切片；写操作必须先切到具体节点。
+ * 综合视图（isAll）下没有「当前节点」这一概念：主节点（本机）与所有受管
+ * 节点的网站并行拉取后合并，前端按节点筛选、按页切片；写操作必须先切到具体节点。
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -87,10 +87,11 @@ export function useProxy() {
             }),
           ]);
           setAllRows([
+            // 综合视图下：本机即主节点，「主节点」行与各子节点行并列展示
             ...(local.list || []).map((item) => ({
               ...item,
               node_uuid: ``,
-              node_name: "本机",
+              node_name: "主节点",
             })),
             ...remotes.flat(),
           ]);

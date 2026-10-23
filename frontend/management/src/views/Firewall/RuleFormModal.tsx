@@ -141,7 +141,7 @@ export default function RuleFormModal({
               onChange={setTarget}
               style={{ width: "100%" }}
               options={[
-                { value: "", label: "本机" },
+                { value: "", label: "主节点" },
                 ...(nodes || []).map((node) => ({
                   value: node.uuid,
                   label: node.name,

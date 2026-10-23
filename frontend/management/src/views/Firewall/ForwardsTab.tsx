@@ -39,7 +39,7 @@ export default function ForwardsTab({ isAll, nodes }: Props) {
                   fstatus.systemd_present
                     ? "systemd unit（机器重启自动恢复）"
                     : "面板托管（面板重启时重拉）"
-                }${isAll ? "（本机状态）" : ""}`
+                }${isAll ? "（主节点状态）" : ""}`
               : "未检测到 socat"
           }
           description={

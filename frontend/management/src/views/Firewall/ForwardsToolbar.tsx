@@ -38,7 +38,7 @@ export default function ForwardsToolbar({
           style={{ width: 170, marginRight: "auto" }}
           allowClear
           options={[
-            { value: "", label: "本机" },
+            { value: "", label: "主节点" },
             ...(nodes || []).map((node) => ({
               value: node.uuid,
               label: node.name,
