@@ -1,4 +1,3 @@
-basePath: /
 definitions:
   assetpack.Package:
     properties:
@@ -167,7 +166,7 @@ definitions:
         description: 备注
         type: string
     type: object
-  cnb_cool_liumou178_gopanel_internal_model_database.MysqlVariableItem:
+  cnb_cool_liumou178_GoPanel_internal_model_database.MysqlVariableItem:
     properties:
       param:
         description: Param 参数名
@@ -648,7 +647,7 @@ definitions:
       variables:
         description: Variables 参数键值对列表
         items:
-          $ref: '#/definitions/cnb_cool_liumou178_gopanel_internal_model_database.MysqlVariableItem'
+          $ref: '#/definitions/cnb_cool_liumou178_GoPanel_internal_model_database.MysqlVariableItem'
         type: array
     type: object
   database.RedisConfUpdate:
@@ -1195,6 +1194,23 @@ definitions:
         description: 规则 uuid
         type: string
     type: object
+  firewall.ForwardListResult:
+    properties:
+      list:
+        description: 当前页规则列表
+        items:
+          $ref: '#/definitions/firewall.PortForward'
+        type: array
+      page:
+        description: 当前页码（size<0 时为 1）
+        type: integer
+      size:
+        description: 每页条数（-1 表示不分页）
+        type: integer
+      total:
+        description: 分页前总数
+        type: integer
+    type: object
   firewall.ForwardOperateInput:
     properties:
       action:
@@ -1202,6 +1218,61 @@ definitions:
         type: string
       id:
         description: 规则 uuid
+        type: string
+    type: object
+  firewall.PortForward:
+    properties:
+      dst_ip:
+        description: 目标地址（列表展示时回填 127.0.0.1）
+        type: string
+      dst_port:
+        description: 目标端口
+        type: string
+      enabled:
+        description: 启停标记（停用后 status 恒为 stopped）
+        type: boolean
+      id:
+        description: 规则 uuid
+        type: string
+      in_iface:
+        description: 入口网卡（空表示所有网卡）
+        type: string
+      last_error:
+        description: 最近一次失败原因（状态为 error 时必有）
+        type: string
+      local:
+        description: 是否转发到本机（目标为空 / 回环）
+        type: boolean
+      persist_mode:
+        description: 恢复方式 systemd / panel
+        type: string
+      pid:
+        description: 兜底模式运行中的 pid（0 表示未运行）
+        type: integer
+      port_checked_at:
+        description: PortCheckedAt 最近一次源端口检测时间（Unix 秒，0 表示尚未检测）
+        type: integer
+      port_occupant:
+        description: PortOccupant 源端口占用者描述（conflict 时给出，如 socat(pid 1234) / nginx(pid
+          88)）
+        type: string
+      port_status:
+        description: PortStatus 源端口状态 listening / idle / conflict / unbound（空 = 尚未完成首次检测）
+        type: string
+      protocol:
+        description: 协议 tcp / udp
+        type: string
+      raw:
+        description: 实际下发的 socat 命令行（排障用）
+        type: string
+      remark:
+        description: 备注
+        type: string
+      src_port:
+        description: 本机入口端口（socat 监听）
+        type: string
+      status:
+        description: 运行状态 running / stopped / error
         type: string
     type: object
   firewall.PortForwardOption:
@@ -1315,16 +1386,30 @@ definitions:
         description: 问题标题
         type: string
     type: object
-  hostnode.CommandInput:
+  firewall.RuleListResult:
     properties:
-      remark:
-        description: 备注（可选，便于区分多枚待用令牌）
-        type: string
+      docker_filtered:
+        description: 被剔除的 Docker 自动规则条数
+        type: integer
+      list:
+        description: 当前页规则列表
+        items:
+          $ref: '#/definitions/firewall.Rule'
+        type: array
+      page:
+        description: 当前页码（size<0 时为 1）
+        type: integer
+      size:
+        description: 每页条数（-1 表示不分页）
+        type: integer
+      total:
+        description: 分页前总数（已按 exclude_docker 剔除）
+        type: integer
     type: object
-  hostnode.RegisterInput:
+  hostnode.ApplyInput:
     properties:
       address:
-        description: 主节点访问本机面板的地址（节点自报，可空，之后可在主节点补录）
+        description: 主节点访问本机面板的地址（自报，可空）
         type: string
       arch:
         description: 节点架构
@@ -1335,8 +1420,23 @@ definitions:
       os:
         description: 节点操作系统
         type: string
+      request_id:
+        description: 子节点生成的幂等键
+        type: string
+      secret:
+        description: 子节点生成的申请凭据（明文只在本机与主节点内存中转）
+        type: string
       version:
         description: 节点面板版本
+        type: string
+    required:
+    - request_id
+    - secret
+    type: object
+  hostnode.RejectInput:
+    properties:
+      remark:
+        description: 拒绝原因（回传给申请方展示）
         type: string
     type: object
   hostnode.UpdateInput:
@@ -1364,25 +1464,15 @@ definitions:
           type: string
         type: array
     type: object
-  nodeagent.ConfigPush:
-    properties:
-      content:
-        description: 配置内容
-        type: string
-      name:
-        description: 配置文件名（不含路径分隔符）
-        type: string
-      type:
-        description: 配置类型：caddyfile / nginx
-        type: string
-    type: object
   nodeagent.JoinInput:
     properties:
+      address:
+        description: |-
+          Address 主节点访问本机面板的地址（可选）：多网卡 / NAT / 反代部署下
+          自动推断可能推不出可达地址，此时由用户显式指定。
+        type: string
       master:
         description: 主节点访问地址，如 http://10.0.0.1:12395
-        type: string
-      token:
-        description: 主节点下发的节点接入令牌
         type: string
     type: object
   nodeagent.UpgradeRequest:
@@ -2411,6 +2501,118 @@ definitions:
         description: Timezone 目标时区（IANA 名称，如 Asia/Shanghai）
         type: string
     type: object
+  settings.TransferAccess:
+    properties:
+      address:
+        description: Address 面板访问地址（协议 + 主机[:端口]，留空表示未配置）
+        type: string
+    type: object
+  settings.TransferDNS:
+    properties:
+      enabled:
+        description: Enabled 是否启用自定义 DNS
+        type: boolean
+      servers:
+        description: Servers DNS 服务器地址列表
+        items:
+          type: string
+        type: array
+    type: object
+  settings.TransferDoc:
+    properties:
+      excluded:
+        description: Excluded 明确不导出的项及原因（导入时原样展示，避免「以为导全了」）
+        items:
+          type: string
+        type: array
+      exported_at:
+        description: ExportedAt 导出时间（Unix 秒，仅作展示）
+        type: integer
+      kind:
+        description: Kind 固定为 gopanel-settings
+        type: string
+      panel_version:
+        description: PanelVersion 导出时的面板版本（仅作展示）
+        type: string
+      settings:
+        allOf:
+        - $ref: '#/definitions/settings.TransferSettings'
+        description: Settings 可迁移配置项（nil = 包内不含该项）
+      source:
+        allOf:
+        - $ref: '#/definitions/settings.TransferSource'
+        description: Source 导出源信息（仅参考，导入时不参与任何判断）
+      version:
+        description: Version 配置包版本
+        type: integer
+    type: object
+  settings.TransferImageMirror:
+    properties:
+      mirror:
+        description: Mirror 镜像站地址（仅主机[:端口]）
+        type: string
+    type: object
+  settings.TransferLoginBg:
+    properties:
+      enabled:
+        description: Enabled 是否启用自定义登录背景
+        type: boolean
+      file:
+        description: File 本地上传的文件名（source=upload 时有效；图片文件不在包内）
+        type: string
+      mask:
+        description: Mask 遮罩浓度（0-100）
+        type: integer
+      source:
+        description: Source 背景来源：url=外链 / upload=本地上传
+        type: string
+      url:
+        description: URL 外链地址（source=url 时有效）
+        type: string
+    type: object
+  settings.TransferSettings:
+    properties:
+      access:
+        allOf:
+        - $ref: '#/definitions/settings.TransferAccess'
+        description: Access 访问地址
+      dns:
+        allOf:
+        - $ref: '#/definitions/settings.TransferDNS'
+        description: DNS 自定义 DNS
+      image_mirror:
+        allOf:
+        - $ref: '#/definitions/settings.TransferImageMirror'
+        description: ImageMirror 镜像站
+      login_bg:
+        allOf:
+        - $ref: '#/definitions/settings.TransferLoginBg'
+        description: LoginBg 登录背景
+      time_sync:
+        allOf:
+        - $ref: '#/definitions/settings.TransferTimeSync'
+        description: TimeSync 时间同步（仅服务器列表，不含上次同步记录）
+    type: object
+  settings.TransferSource:
+    properties:
+      arch:
+        description: Arch 架构
+        type: string
+      db_type:
+        description: DBType 数据库类型（非 sqlite 时提示业务数据不在本包内）
+        type: string
+      os:
+        description: OS 操作系统
+        type: string
+    type: object
+  settings.TransferTimeSync:
+    properties:
+      servers:
+        description: Servers NTP 服务器列表
+        items:
+          type: string
+        type: array
+    type: object
   settings.apiKeyUpsertForm:
     properties:
       enabled:
@@ -2535,6 +2737,21 @@ definitions:
         type: string
       user:
         description: 目标用户（默认 root）
+        type: string
+    type: object
+  ssh.TerminalSecuritySetRequest:
+    properties:
+      code:
+        description: 新安全码（4-64 位）
+        type: string
+      old_code:
+        description: 旧安全码（修改时必填）
+        type: string
+    type: object
+  ssh.TerminalSecurityVerifyRequest:
+    properties:
+      code:
+        description: 安全码
         type: string
     type: object
   ssl.RenewSettings:
@@ -2903,31 +3120,21 @@ definitions:
         description: 站点模式 detect / block
         type: string
     type: object
-host: localhost:12395
 info:
   contact: {}
-  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
-    表示成功，data 为业务数据）。
-  title: GoPanel API Documentation
-  version: 5.2.11
 paths:
-  /agent/config:
+  /agent/apply:
     post:
       consumes:
       - application/json
-      description: 主节点把站点配置片段推送到节点，落盘到 data/node-config/<类型>/
+      description: 子节点只填主节点地址即可发起申请；主节点管理员同意后下发专属 API Key
       parameters:
-      - description: 节点接入令牌
-        in: header
-        name: X-Node-Token
-        required: true
-        type: string
-      - description: 请求体
+      - description: 申请信息
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/nodeagent.ConfigPush'
+          $ref: '#/definitions/hostnode.ApplyInput'
       produces:
       - application/json
       responses:
@@ -2935,7 +3142,31 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 接收配置推送
+      summary: 提交节点接入申请
+      tags:
+      - agent
+  /agent/apply/{id}:
+    get:
+      description: 凭申请凭据轮询；审批通过后的首次（及 5 分钟内的重复）轮询返回专属 API Key 明文
+      parameters:
+      - description: 申请ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 申请凭据
+        in: header
+        name: X-Apply-Secret
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 查询接入申请状态
       tags:
       - agent
   /agent/hello:
@@ -2974,37 +3205,6 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 节点实时性能指标
-      tags:
-      - agent
-  /agent/register:
-    post:
-      consumes:
-      - application/json
-      description: 节点持注册令牌向主节点自报身份，注册成功返回节点 UUID
-      parameters:
-      - description: 注册令牌
-        in: header
-        name: X-Node-Token
-        required: true
-        type: string
-      - description: 请求体
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/hostnode.RegisterInput'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-        "401":
-          description: 令牌无效
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 节点自助注册
       tags:
       - agent
   /agent/status:
@@ -5466,6 +5666,94 @@ paths:
       summary: 同步数据库列表
       tags:
       - database
+  /desktop/access:
+    get:
+      description: 返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（白名单仅能经 shell 修改）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 远程桌面访问白名单信息
+      tags:
+      - desktop
+  /desktop/status:
+    get:
+      description: 返回运行环境 / X11 桌面 / x11vnc / guacd / 画面链路五项检查结果（依赖缺失时给出安装提示；画面链路用真实握手判断，容器化的
+        guacd 连不到采集端时在这一项报出原文）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 远程桌面环境自检
+      tags:
+      - desktop
+  /desktop/ticket:
+    post:
+      description: 签发一次性 WebSocket 票据（60 秒有效；需 Linux root 宿主机、X11 桌面、x11vnc 与 guacd
+        ≥ 1.5.0，且画面链路真实握手通过；来源 IP 须在 [terminal] allow_ips 白名单内）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 当前环境不满足远程桌面条件
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: 来源 IP 不在终端白名单内
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 签发远程桌面票据
+      tags:
+      - desktop
+  /desktop/ws:
+    get:
+      description: 通过一次性票据建立 WebSocket 通道，服务端完成 guacd 握手后转发宿主机 X11 桌面画面与键鼠/剪贴板事件
+      parameters:
+      - description: 一次性连接票据
+        in: query
+        name: ticket
+        required: true
+        type: string
+      - description: 初始画布宽度（640–4096，默认 1280）
+        in: query
+        name: width
+        type: integer
+      - description: 初始画布高度（640–4096，默认 800）
+        in: query
+        name: height
+        type: integer
+      - description: 分辨率（96–192，默认 96）
+        in: query
+        name: dpi
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "101":
+          description: 切换为 WebSocket
+          schema:
+            type: string
+        "400":
+          description: 当前环境不满足远程桌面条件
+          schema:
+            type: string
+        "403":
+          description: 票据无效 / 来源 IP 不在白名单内
+          schema:
+            type: string
+      summary: 远程桌面 WebSocket
+      tags:
+      - desktop
   /dnsaccount:
     get:
       description: 分页查询 DNS 服务商账号
@@ -5696,14 +5984,29 @@ paths:
       tags:
       - firewall
     get:
-      description: 返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）
+      description: 分页返回端口转发规则列表（协议/源端口/目标IP/目标端口/网卡/备注/运行状态/恢复方式）；port_status 为源端口监听状态（后台每
+        30 秒检测：listening/idle/conflict/unbound），port_occupant 为占用者描述
+      parameters:
+      - description: 页码（默认 1）
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数（默认 20；-1 表示不分页）
+        in: query
+        name: size
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: 操作成功
           schema:
-            $ref: '#/definitions/response.Body'
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/firewall.ForwardListResult'
+              type: object
       summary: 端口转发列表
       tags:
       - firewall
@@ -5786,8 +6089,13 @@ paths:
       tags:
       - firewall
     get:
-      description: 返回当前防火墙实现下的规则列表（含来源/目标地址、端口、协议、动作与备注）
+      description: 分页返回当前防火墙实现下的规则列表（含来源/目标地址、端口、协议、动作与备注）；exclude_docker=true 时默认不返回
+        Docker 自动规则并给出被过滤条数
       parameters:
+      - description: 防火墙实现（空=自动探测）
+        in: query
+        name: backend
+        type: string
       - description: 方向 in/out
         in: query
         name: direction
@@ -5812,6 +6120,18 @@ paths:
         in: query
         name: keyword
         type: string
+      - description: 是否剔除 Docker 自动规则（默认 false）
+        in: query
+        name: exclude_docker
+        type: boolean
+      - description: 页码（默认 1）
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数（默认 20；-1 表示不分页）
+        in: query
+        name: size
+        type: integer
       produces:
       - application/json
       responses:
@@ -5822,9 +6142,7 @@ paths:
             - $ref: '#/definitions/response.Body'
             - properties:
                 data:
-                  items:
-                    $ref: '#/definitions/firewall.Rule'
-                  type: array
+                  $ref: '#/definitions/firewall.RuleListResult'
               type: object
       summary: 防火墙规则列表
       tags:
@@ -6072,44 +6390,6 @@ paths:
       summary: 节点历史性能指标
       tags:
       - hostnode
-  /hostnode/{id}/push:
-    post:
-      description: 按 ID 把当前配置推送到目标节点
-      parameters:
-      - description: 节点ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 推送配置到主机节点
-      tags:
-      - hostnode
-  /hostnode/{id}/token:
-    post:
-      description: 重新签发指定节点的接入令牌；重置后子节点需重新粘贴新令牌
-      parameters:
-      - description: 节点ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 操作成功
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 重置节点令牌
-      tags:
-      - hostnode
   /hostnode/{id}/upgrade:
     get:
       description: 向节点查询升级状态并刷新缓存：当前版本、最新可用版本、是否可升级、更新方式与升级进度
@@ -6162,17 +6442,41 @@ paths:
       summary: 升级节点 Agent
       tags:
       - hostnode
-  /hostnode/command:
-    post:
-      consumes:
-      - application/json
-      description: 生成一枚注册令牌并返回明文；前端据此拼出 `gopanel -node-join=<地址> -node-token=<令牌>`，由子节点执行完成自助注册
+  /hostnode/applies:
+    get:
+      description: 子节点主动发起的接入申请；status 为空时返回全部，按创建时间倒序
       parameters:
-      - description: 请求体
-        in: body
-        name: body
-        schema:
-          $ref: '#/definitions/hostnode.CommandInput'
+      - description: 状态筛选(pending/approved/rejected)
+        in: query
+        name: status
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.ListEnvelope'
+      summary: 节点接入申请列表
+      tags:
+      - hostnode
+  /hostnode/applies/{id}/approve:
+    post:
+      description: 审批通过后创建节点记录并生成专属 API Key（明文只回传给发起申请的节点）
+      parameters:
+      - description: 申请ID
+        in: path
+        name: id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -6180,7 +6484,32 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 签发节点注册命令
+      summary: 同意节点接入
+      tags:
+      - hostnode
+  /hostnode/applies/{id}/reject:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 申请ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 拒绝原因
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/hostnode.RejectInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 拒绝节点接入
       tags:
       - hostnode
   /hostnode/upgrade:
@@ -6286,7 +6615,7 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
         "400":
-          description: 参数错误或缺少数据库配置
+          description: 参数错误、验证码错误/已失效或缺少数据库配置
           schema:
             $ref: '#/definitions/response.Body'
         "401":
@@ -8838,6 +9167,74 @@ paths:
       summary: 修改时区
       tags:
       - settings
+  /manager/settings/transfer/export:
+    get:
+      description: 导出可迁移的面板设置（访问地址 / 自定义 DNS / 登录背景 / 时间同步 / 镜像站）为 JSON 附件；不含业务数据、凭据类设置与
+        config.toml 白名单
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 配置包（附件下载）
+          schema:
+            $ref: '#/definitions/settings.TransferDoc'
+      summary: 导出系统配置
+      tags:
+      - settings
+  /manager/settings/transfer/import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 应用选中的配置项（复用各设置组自身的校验与保存；失败的项逐条返回原因，不影响其它项）
+      parameters:
+      - description: 此前导出的 gopanel-settings-*.json
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: 要应用的配置项（逗号分隔；留空表示全部）
+        in: formData
+        name: keys
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（返回已应用 / 未应用明细）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 配置包非法或配置项未知
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导入系统配置
+      tags:
+      - settings
+  /manager/settings/transfer/preview:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 上传配置包后逐项比对本机当前值，给出「可导入 / 与本机一致 / 跳过（含原因）」，不写库、不改系统
+      parameters:
+      - description: 此前导出的 gopanel-settings-*.json
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（返回逐项差异）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 配置包非法或版本不匹配
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 预览导入差异
+      tags:
+      - settings
   /nodeagent/self:
     delete:
       description: 清除主节点地址与接入令牌，本机立即停止响应 /api/agent/* 请求
@@ -8852,7 +9249,7 @@ paths:
       tags:
       - nodeagent
     get:
-      description: 返回本机主机名、版本与「是否已配置主节点接入令牌」
+      description: 返回本机主机名、版本、申请状态与「是否已领取 API Key」
       produces:
       - application/json
       responses:
@@ -8866,7 +9263,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: 保存主节点访问地址与节点接入令牌，并向主节点完成节点注册
+      description: 只填主节点地址；保存后自动提交申请，等待主节点管理员同意
       parameters:
       - description: 请求体
         in: body
@@ -8881,7 +9278,20 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 保存本机接入信息
+      summary: 发起本机接入申请
+      tags:
+      - nodeagent
+  /nodeagent/self/refresh:
+    post:
+      description: 向主节点查询最近一次申请的审批结果；通过时保存专属 API Key
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 刷新接入申请状态
       tags:
       - nodeagent
   /notify/{id}:
@@ -10013,7 +10423,8 @@ paths:
       - ssh
   /ssh/terminal:
     get:
-      description: 通过一次性票据建立 WebSocket 通道并桥接本机 PTY Shell（不依赖 SSH 服务；来源 IP 须在白名单内）
+      description: 通过一次性票据建立 WebSocket 通道并桥接本机 PTY Shell（不依赖 SSH 服务）。票据在签发时已完成准入判定（IP
+        白名单或安全码）
       parameters:
       - description: 一次性连接票据
         in: query
@@ -10034,7 +10445,7 @@ paths:
           schema:
             type: string
         "403":
-          description: 来源 IP 不在终端白名单内
+          description: 票据无效、来源 IP 不在白名单且未通过安全码校验
           schema:
             type: string
       summary: 宿主机 WebSocket 终端
@@ -10042,8 +10453,8 @@ paths:
       - ssh
   /ssh/terminal_access:
     get:
-      description: '返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（0.0.0.0 / :: 等任意来源条目被忽略并在
-        ignored_ips 中告知；白名单仅能经 shell 修改）'
+      description: '返回当前客户端 IP 的准入状态、[terminal] allow_ips 生效名单与宿主机终端安全码状态（0.0.0.0
+        / :: 等任意来源条目被忽略并在 ignored_ips 中告知；白名单仅能经 shell 修改）'
       produces:
       - application/json
       responses:
@@ -10051,13 +10462,98 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 宿主机终端访问白名单信息
+      summary: 宿主机终端访问管控信息
+      tags:
+      - ssh
+  /ssh/terminal_security:
+    get:
+      description: 返回是否已设置安全码、本次会话是否已通过校验、以及当前请求是否需要输入安全码
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 宿主机终端安全码状态
+      tags:
+      - ssh
+    post:
+      consumes:
+      - application/json
+      description: 首次设置要求来源 IP 在终端白名单内；修改已设置的安全码必须提交正确的旧码。仅保存加盐摘要，无法找回；忘记旧码请用命令行 -rsc
+        重置
+      parameters:
+      - description: 新安全码与（修改时的）旧安全码
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ssh.TerminalSecuritySetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 安全码长度不合法
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: 旧安全码不正确 / 首次设置来源不在白名单
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 设置宿主机终端安全码
+      tags:
+      - ssh
+  /ssh/terminal_security/verify:
+    post:
+      consumes:
+      - application/json
+      description: 校验安全码；通过后本次登录会话 30 分钟内可免重复输入（失败次数过多会临时锁定）
+      parameters:
+      - description: 安全码
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ssh.TerminalSecurityVerifyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 尚未设置安全码
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: 安全码不正确
+          schema:
+            $ref: '#/definitions/response.Body'
+        "429":
+          description: 失败次数过多，暂时锁定
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 校验宿主机终端安全码
       tags:
       - ssh
   /ssh/terminal_ticket:
     post:
-      description: 签发一次性 WebSocket 终端票据（60 秒有效；仅 Linux root 宿主机安装可用；来源 IP 须在 [terminal]
-        allow_ips 白名单内）
+      consumes:
+      - application/json
+      description: 签发一次性 WebSocket 终端票据（60 秒有效；仅 Linux root 宿主机安装可用）。准入：来源 IP 在 [terminal]
+        allow_ips 白名单内，或提交正确的宿主机终端安全码（后台设置，通过后本会话 30 分钟内免重复输入）
+      parameters:
+      - description: 安全码（来源 IP 不在白名单时需要）
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/ssh.TerminalSecurityVerifyRequest'
       produces:
       - application/json
       responses:
@@ -10070,7 +10566,11 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
         "403":
-          description: 来源 IP 不在终端白名单内
+          description: 来源 IP 不在白名单且未通过安全码校验
+          schema:
+            $ref: '#/definitions/response.Body'
+        "429":
+          description: 安全码失败次数过多，暂时锁定
           schema:
             $ref: '#/definitions/response.Body'
       summary: 签发宿主机终端票据
@@ -11805,13 +12305,4 @@ paths:
       summary: WAF 状态
       tags:
       - waf
-schemes:
-- http
-- https
-securityDefinitions:
-  BearerAuth:
-    description: 登录后获取的 Token，格式：Bearer {token}
-    in: header
-    name: Authorization
-    type: apiKey
 swagger: "2.0"

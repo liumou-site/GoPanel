@@ -24,6 +24,11 @@ type Service struct {
 	mu     sync.Mutex
 	nextID int64
 	memory []*notifydata.Message // 数据库不可用时的兜底缓冲（旧 → 新）
+
+	// multiNode 多节点判定（本机之外是否存在受管节点），由装配层注入
+	// （service/hostnode 反向依赖本包，不能直接引用，同 SetChildNodeChecker 模式）。
+	// nil 视为单机部署。前端据此决定是否显示节点标签。
+	multiNode func() bool
 }
 
 // Svc 通知服务单例（handler 与各业务域直接引用）
@@ -32,6 +37,14 @@ var Svc = NewService()
 // NewService 创建服务
 func NewService() *Service {
 	return &Service{memory: []*notifydata.Message{}}
+}
+
+// SetMultiNodeChecker 注入多节点判定（server 装配时调用；nil 恢复单机语义）。
+func (s *Service) SetMultiNodeChecker(f func() bool) { s.multiNode = f }
+
+// isMultiNode 当前是否多节点部署（判定器缺失按单机处理）。
+func (s *Service) isMultiNode() bool {
+	return s.multiNode != nil && s.multiNode()
 }
 
 // normalizeLevel 级别归一化（未知级别回退 info）
@@ -43,16 +56,32 @@ func normalizeLevel(level string) string {
 	return notifydata.LevelInfo
 }
 
-// Publish 发布一条消息（并发安全），返回写入后的消息（含 ID / CreatedAt）。
-// level 为 info / warn / error，未知级别按 info 处理；优先落库，
-// 数据库不可用时写入内存兜底缓冲（通知属运行期提醒，允许降级不报错）。
+// Publish 发布一条与节点无关的常规消息（本机 / 全局事件；多节点部署下
+// 前端显示为「本机」标签）。并发安全，返回写入后的消息（含 ID / CreatedAt）。
 func (s *Service) Publish(level, title, content string) *notifydata.Message {
-	msg := &notifydata.Message{
-		Level:     normalizeLevel(level),
-		Title:     title,
-		Content:   content,
-		CreatedAt: time.Now().Unix(),
+	return s.PublishNode(&notifydata.PublishNodeInput{
+		Level: level, Title: title, Content: content,
+	})
+}
+
+// PublishNode 发布一条与特定节点相关的消息（NodeUUID/NodeName 随消息落库，
+// 前端在多节点部署下显示节点标签）。nodeName 取发布时刻的展示名快照。
+func (s *Service) PublishNode(in *notifydata.PublishNodeInput) *notifydata.Message {
+	if in == nil {
+		return nil
 	}
+	return s.publish(&notifydata.Message{
+		Level:     normalizeLevel(in.Level),
+		Title:     in.Title,
+		Content:   in.Content,
+		NodeUUID:  in.NodeUUID,
+		NodeName:  in.NodeName,
+		CreatedAt: time.Now().Unix(),
+	})
+}
+
+// publish 落库优先，数据库不可用时写入内存兜底缓冲。
+func (s *Service) publish(msg *notifydata.Message) *notifydata.Message {
 	if err := notifyrepo.New().Create(msg); err == nil {
 		return msg
 	}
@@ -79,6 +108,7 @@ func (s *Service) List(sinceID int64, limit int) *notifydata.ListResponse {
 		if uerr == nil && terr == nil {
 			return &notifydata.ListResponse{
 				List: toValues(rows), Unread: int(unread), Total: int(total),
+				MultiNode: s.isMultiNode(),
 			}
 		}
 	}
@@ -103,6 +133,7 @@ func (s *Service) Page(query *notifydata.QueryRequest) (*notifydata.ListResponse
 	}
 	return &notifydata.ListResponse{
 		List: toValues(rows), Unread: int(unread), Total: int(total),
+		MultiNode: s.isMultiNode(),
 	}, nil
 }
 
@@ -167,7 +198,7 @@ func (s *Service) listMemory(sinceID int64, limit int) *notifydata.ListResponse 
 			unread++
 		}
 	}
-	return &notifydata.ListResponse{List: out, Unread: unread, Total: len(s.memory)}
+	return &notifydata.ListResponse{List: out, Unread: unread, Total: len(s.memory), MultiNode: s.isMultiNode()}
 }
 
 // pageMemory 内存兜底：级别 / 已读筛选 + 分页（倒序，最新在前）
@@ -198,7 +229,7 @@ func (s *Service) pageMemory(query *notifydata.QueryRequest) *notifydata.ListRes
 	for _, msg := range filtered[start:end] {
 		out = append(out, *msg)
 	}
-	return &notifydata.ListResponse{List: out, Unread: unread, Total: len(filtered)}
+	return &notifydata.ListResponse{List: out, Unread: unread, Total: len(filtered), MultiNode: s.isMultiNode()}
 }
 
 // markReadMemory 内存兜底：标记已读（重复标记不计数）

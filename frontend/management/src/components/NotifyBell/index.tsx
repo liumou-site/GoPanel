@@ -6,6 +6,7 @@ import {
   Drawer,
   Empty,
   List,
+  Space,
   Tooltip,
   Typography,
   message,
@@ -20,7 +21,7 @@ import {
 } from "@/api/notify";
 import type { NotifyMessage } from "@/types/notify/response";
 import { reportError } from "@/utils/error";
-import { NotifyLevelTag } from "@/utils/notify";
+import { NotifyLevelTag, NotifyNodeTag } from "@/utils/notify";
 
 /** 未读角标轮询间隔 */
 const UNREAD_POLL_MS = 60_000;
@@ -42,6 +43,8 @@ export default function NotifyBell() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<NotifyMessage[]>([]);
+  // 多节点部署下每条消息前置节点标签；单机不显示（所有消息都来自本机）
+  const [multiNode, setMultiNode] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   /** 拉取未读数（失败静默：轮询失败不应打扰用户） */
@@ -58,6 +61,7 @@ export default function NotifyBell() {
       .then((r) => {
         setMessages(r.list);
         setUnread(r.unread);
+        setMultiNode(!!r.multi_node);
       })
       .catch((e) => reportError(e, "获取未读通知失败"))
       .finally(() => setLoading(false));
@@ -158,7 +162,12 @@ export default function NotifyBell() {
             >
               <List.Item.Meta
                 avatar={<NotifyLevelTag level={m.level} />}
-                title={<Typography.Text strong>{m.title}</Typography.Text>}
+                title={
+                  <Space size={6}>
+                    {multiNode && <NotifyNodeTag msg={m} />}
+                    <Typography.Text strong>{m.title}</Typography.Text>
+                  </Space>
+                }
                 description={
                   <>
                     {m.content && (

@@ -126,3 +126,46 @@ func TestPageAndDelete(t *testing.T) {
 		t.Fatal("删除不存在的消息应报错")
 	}
 }
+
+// TestPublishNodeAndMultiNode 节点消息带 uuid/name 快照；multi_node 判定注入生效，
+// 未注入（单机部署）时恒为 false——前端据此决定是否显示节点标签。
+func TestPublishNodeAndMultiNode(t *testing.T) {
+	svc := NewService()
+	if svc.List(0, 0).MultiNode {
+		t.Fatal("未注入判定器时应视为单机部署（multi_node=false）")
+	}
+	svc.SetMultiNodeChecker(func() bool { return true })
+	defer svc.SetMultiNodeChecker(nil)
+
+	svc.PublishNode(&notifydata.PublishNodeInput{
+		Level: notifydata.LevelError, NodeUUID: `node-1`, NodeName: `node-a`,
+		Title: `节点离线：node-a`, Content: `已离线`,
+	})
+	svc.Publish(notifydata.LevelInfo, `本机消息`, ``)
+
+	// List（铃铛增量模型）与 Page（通知中心分页）都要带回 multi_node
+	list := svc.List(0, 0)
+	if !list.MultiNode || list.Total != 2 {
+		t.Fatalf("List 应 multi_node=true 且共 2 条，实际 %+v", list)
+	}
+	paged, err := svc.Page(&notifydata.QueryRequest{Page: 1, Size: 10})
+	if err != nil || !paged.MultiNode || paged.Total != 2 {
+		t.Fatalf("Page 应 multi_node=true 且共 2 条，实际 %+v err=%v", paged, err)
+	}
+	// 节点消息携带 uuid/name 快照；本机消息两字段为空
+	var nodeMsg, localMsg *notifydata.Message
+	for i := range list.List {
+		switch list.List[i].Title {
+		case `节点离线：node-a`:
+			nodeMsg = &list.List[i]
+		case `本机消息`:
+			localMsg = &list.List[i]
+		}
+	}
+	if nodeMsg == nil || nodeMsg.NodeUUID != `node-1` || nodeMsg.NodeName != `node-a` {
+		t.Fatalf("节点消息应带 uuid/name，实际 %+v", nodeMsg)
+	}
+	if localMsg == nil || localMsg.NodeUUID != `` || localMsg.NodeName != `` {
+		t.Fatalf("本机消息不应带节点字段，实际 %+v", localMsg)
+	}
+}

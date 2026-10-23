@@ -29,6 +29,10 @@ type Message struct {
 	Title string `gorm:"column:title;size:200" json:"title"`
 	// Content 详情（可为空；如检查文案、错误信息）
 	Content string `gorm:"column:content;type:text" json:"content"`
+	// NodeUUID 关联节点的 UUID（空表示本机 / 全局事件，与节点无关）
+	NodeUUID string `gorm:"column:node_uuid;size:64;index" json:"node_uuid"`
+	// NodeName 发布时刻的节点展示名（快照：节点后续改名不回填历史消息）
+	NodeName string `gorm:"column:node_name;size:200" json:"node_name"`
 	// CreatedAt 发布时间（unix 秒）
 	CreatedAt int64 `gorm:"column:created_at;index" json:"created_at"`
 	// Read 是否已读
@@ -52,6 +56,9 @@ type ListResponse struct {
 	List   []Message `json:"list"`   // 按时间倒序（最新在前）
 	Unread int       `json:"unread"` // 当前未读总数
 	Total  int       `json:"total"`  // 当前筛选条件下的消息总数
+	// MultiNode 是否处于多节点部署（本机之外还有受管节点）。
+	// 前端据此决定是否显示节点标签：单机部署下所有消息都来自本机，标签是噪音。
+	MultiNode bool `json:"multi_node"`
 }
 
 // UnreadResponse GET /notify/unread 响应

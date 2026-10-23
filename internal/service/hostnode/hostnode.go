@@ -59,6 +59,16 @@ func (s *Service) List(query *hostnodedata.QueryRequest) ([]*hostnodedata.View, 
 	return hostnodedata.NewViews(rows), total, nil
 }
 
+// HasManaged 是否存在受管节点（本机之外至少接入了一台）。
+// 通知中心据此决定是否显示节点标签：单机部署下所有消息都来自本机，标签是噪音。
+func (s *Service) HasManaged() bool {
+	total, err := s.repo.Count(&hostnodedata.QueryRequest{})
+	if err != nil || total <= 0 {
+		return false
+	}
+	return true
+}
+
 // Get 查询单个节点视图（不含令牌）。
 func (s *Service) Get(uuid string) (*hostnodedata.View, error) {
 	m, err := s.loadEntity(uuid)

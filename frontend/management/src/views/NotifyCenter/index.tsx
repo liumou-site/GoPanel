@@ -30,7 +30,7 @@ import type {
 } from "@/types/notify/response";
 import { reportError } from "@/utils/error";
 import { formatDateTime } from "@/utils/format";
-import { NotifyLevelTag } from "@/utils/notify";
+import { NotifyLevelTag, NotifyNodeTag } from "@/utils/notify";
 
 /** 页大小可选项 */
 const PAGE_SIZES = ["10", "20", "50"];
@@ -40,6 +40,9 @@ export default function NotifyCenter() {
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
+  // 多节点部署（本机之外还有受管节点）才显示节点标签列：单机下所有消息
+  // 都来自本机，一列「本机」是纯噪音
+  const [multiNode, setMultiNode] = useState(false);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [level, setLevel] = useState<NotifyLevel | "">("");
@@ -52,6 +55,7 @@ export default function NotifyCenter() {
       setRows(res.list || []);
       setTotal(res.total || 0);
       setUnread(res.unread || 0);
+      setMultiNode(!!res.multi_node);
     } catch (err) {
       message.error(reportError(err, "加载通知列表失败"));
     } finally {
@@ -105,6 +109,18 @@ export default function NotifyCenter() {
       width: 90,
       render: (v: NotifyLevel) => <NotifyLevelTag level={v} />,
     },
+    ...(multiNode
+      ? [
+          {
+            title: "节点",
+            dataIndex: "node_uuid",
+            width: 110,
+            render: (_: string, record: NotifyMessage) => (
+              <NotifyNodeTag msg={record} />
+            ),
+          },
+        ]
+      : []),
     {
       title: "标题",
       dataIndex: "title",

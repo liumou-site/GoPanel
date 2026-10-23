@@ -70,6 +70,7 @@ import (
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
+	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
 	portsvc "cnb.cool/liumou178/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
@@ -138,6 +139,9 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	hostNodes := hostnodesvc.New()
 	hostnodehandler.New(hostNodes).Register(authed.Group(`/hostnode`))
 	hostNodes.StartMonitor()
+	// 通知中心多节点判定：存在受管节点时前端为消息显示节点标签
+	// （hostnode 域与 notify 域不能互相 import，经注入解耦，同 SetChildNodeChecker 模式）
+	notifysvc.Svc.SetMultiNodeChecker(hostNodes.HasManaged)
 	registerCertAndDNSServices(authed)
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
 	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))

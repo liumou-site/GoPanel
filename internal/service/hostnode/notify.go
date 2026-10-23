@@ -18,8 +18,10 @@ import (
 )
 
 // publishNodeNotify 站内通知发布（包级变量供单测替换）。
-var publishNodeNotify = func(level, title, content string) {
-	notifysvc.Svc.Publish(level, title, content)
+// 节点标识随消息落库：多节点部署下前端据此显示节点标签；
+// 接入申请发生在节点诞生之前，NodeUUID 为空、以申请主机名作标签。
+var publishNodeNotify = func(in *notifydata.PublishNodeInput) {
+	notifysvc.Svc.PublishNode(in)
 }
 
 // nodeAlert 一条待发布的节点通知（ok=false 表示无需通知）。
@@ -90,7 +92,13 @@ func buildNodeStatusAlert(node *hostnodedata.HostNode, status, reason string) no
 func notifyNodeStatus(node *hostnodedata.HostNode, status, reason string) {
 	alert := buildNodeStatusAlert(node, status, reason)
 	if alert.ok {
-		publishNodeNotify(alert.level, alert.title, alert.content)
+		publishNodeNotify(&notifydata.PublishNodeInput{
+			Level:    alert.level,
+			NodeUUID: node.Uuid,
+			NodeName: nodeDisplayName(node),
+			Title:    alert.title,
+			Content:  alert.content,
+		})
 	}
 }
 
@@ -108,5 +116,11 @@ func notifyNodeApply(m *hostnodedata.NodeApply) {
 		content += `（` + m.Address + `）`
 	}
 	content += ` 提交了接入申请，请到「主机节点 → 待审批接入申请」处理。`
-	publishNodeNotify(notifydata.LevelWarn, `节点接入申请：`+hostname, content)
+	// 申请阶段节点还没有 UUID，标签用主机名；审批通过后的节点事件才带 UUID
+	publishNodeNotify(&notifydata.PublishNodeInput{
+		Level:    notifydata.LevelWarn,
+		NodeName: hostname,
+		Title:    `节点接入申请：` + hostname,
+		Content:  content,
+	})
 }
