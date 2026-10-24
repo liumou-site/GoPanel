@@ -16,13 +16,13 @@ GoPanel 仅支持**二进制宿主机安装**：把单一可执行文件放到�
 ## 最小可用示例
 
 ```bash
-# 下载并运行（以 amd64 为例，详见「一键脚本安装」）
-curl -fsSL -o GoPanel.tar.gz https://<release>/GoPanel-linux-amd64.tar.gz
-tar -xzf GoPanel.tar.gz
-./GoPanel
+# 一键安装：下载 → 校验 → 生成配置 → 注册 systemd 服务并启动 → 放行防火墙端口
+# （参数与 -v dev 开发版等用法详见「一键脚本安装」）
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 ```
 
-浏览器打开 <http://localhost:12395/>，按向导设置数据库与管理员账号。
+浏览器打开脚本打印的任一地址（本机即 <http://localhost:12395/>），按向导设置
+管理员账号（数据库默认 SQLite，无需提前部署）。
 
 ## 安装前的准备
 

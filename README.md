@@ -250,22 +250,28 @@ go build -o GoPanel .
 
 ### 最短路径
 
-直接下载二进制（单文件，前端已嵌入），以 amd64 为例：
+一键脚本安装（推荐，自动判断架构、下载校验、生成配置、注册 systemd 服务、
+放行防火墙端口并打印访问地址）：
 
 ```bash
-curl -fLO https://cnb.cool/liumou178/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
-tar -xzf GoPanel-linux-amd64.tar.gz
-chmod +x GoPanel-linux-amd64
-./GoPanel-linux-amd64
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 ```
 
-打开 <http://localhost:12395/>：系统尚未初始化时根路径会**直接跳转安装向导**，
-设置数据库与管理员账号后即可登录。
+打开脚本打印的任一地址（本机即 <http://localhost:12395/>）：系统尚未初始化时
+根路径会**直接跳转安装向导**，设置管理员账号后即可登录（数据库默认 SQLite，无需提前部署）。
 
 > 开发版：master 每次 push 构建三架构二进制并覆盖发布到 **dev** 版本，
-> `bash scripts/install.sh -install -v dev`（在线脚本：`| bash -s -- -install -v dev`）即可安装；
+> `| bash -s -- -install -v dev` 即可安装；
 > 下载地址 `https://cnb.cool/liumou178/GoPanel/-/releases/download/dev/GoPanel-linux-<arch>.tar.gz`
 > （Release 附件为 `.tar.gz` 压缩包，安装脚本自动下载、SHA256 校验并解压）。
+>
+> 不想跑脚本（临时试用 / 无 systemd）：手动下载二进制，以 amd64 为例：
+>
+> ```bash
+> curl -fLO https://cnb.cool/liumou178/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
+> tar -xzf GoPanel-linux-amd64.tar.gz && chmod +x GoPanel-linux-amd64
+> ./GoPanel-linux-amd64
+> ```
 
 ### 参考手册
 
