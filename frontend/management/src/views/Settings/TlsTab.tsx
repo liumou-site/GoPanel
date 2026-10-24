@@ -2,8 +2,11 @@
  * 系统设置 — HTTPS 证书
  *
  * 面板端口直出 HTTPS（配置 tls_enable）时的证书源管理：
- * 自建 CA 签发（默认）↔ 自定义证书（粘贴 PEM）。切换热生效、无需重启；
- * 开关本身在配置文件，未启用时给出开启指引。
+ * 自建 CA 签发（默认）↔ 自定义证书。自定义证书两种来源：
+ *   - 从证书资产列表选择（证书管理里的 ACME / 手工导入证书，导出即绑定，
+ *     资产续期后自动同步到面板 HTTPS）；
+ *   - 手动粘贴 PEM（一次性，不绑定资产）。
+ * 切换热生效、无需重启；开关本身在配置文件，未启用时给出开启指引。
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -13,6 +16,7 @@ import {
   Form,
   Input,
   Radio,
+  Select,
   Space,
   Tag,
   Typography,
@@ -63,7 +67,11 @@ export default function TlsTab() {
     try {
       const data = await getTlsState();
       setState(data);
-      form.setFieldsValue({ source: data.source });
+      form.setFieldsValue({
+        source: data.source,
+        customMode: data.bound_asset ? "asset" : "paste",
+        assetUuid: data.bound_asset || undefined,
+      });
     } catch (err) {
       message.error(reportError(err, "读取 HTTPS 配置失败"));
     } finally {
@@ -79,10 +87,13 @@ export default function TlsTab() {
     const values = await form.validateFields();
     setSaving(true);
     try {
+      const viaAsset =
+        values.source === "custom" && values.customMode === "asset";
       const saved = await saveTlsSource({
         source: values.source,
-        cert: values.source === "custom" ? values.cert : undefined,
-        key: values.source === "custom" ? values.key : undefined,
+        asset_uuid: viaAsset ? values.assetUuid : undefined,
+        cert: values.source === "custom" && !viaAsset ? values.cert : undefined,
+        key: values.source === "custom" && !viaAsset ? values.key : undefined,
       });
       setState(saved);
       message.success("证书源已切换（热生效，无需重启）");
@@ -94,6 +105,7 @@ export default function TlsTab() {
   }, [form]);
 
   const source = Form.useWatch("source", form) ?? state?.source ?? "self";
+  const customMode = Form.useWatch("customMode", form) ?? "asset";
 
   return (
     <Card loading={loading} title="HTTPS 证书">
@@ -117,7 +129,10 @@ export default function TlsTab() {
             </div>
           </div>
           <div>
-            <Typography.Text strong>自定义证书</Typography.Text>
+            <Typography.Text strong>
+              自定义证书
+              {state.bound_asset ? "（绑定证书资产，续期自动同步）" : ""}
+            </Typography.Text>
             <div style={{ marginTop: 4 }}>
               <CertInfoCard info={state.custom} />
             </div>
@@ -131,26 +146,52 @@ export default function TlsTab() {
             </Form.Item>
             {source === "custom" ? (
               <>
-                <Form.Item
-                  name="cert"
-                  label="证书 PEM"
-                  rules={[{ required: true, message: "粘贴证书 PEM" }]}
-                >
-                  <Input.TextArea
-                    rows={4}
-                    placeholder={"-----BEGIN CERTIFICATE-----\n…"}
-                  />
+                <Form.Item name="customMode" label="证书来源">
+                  <Radio.Group>
+                    <Radio.Button value="asset">从证书资产选择</Radio.Button>
+                    <Radio.Button value="paste">手动粘贴 PEM</Radio.Button>
+                  </Radio.Group>
                 </Form.Item>
-                <Form.Item
-                  name="key"
-                  label="私钥 PEM"
-                  rules={[{ required: true, message: "粘贴私钥 PEM" }]}
-                >
-                  <Input.TextArea
-                    rows={4}
-                    placeholder={"-----BEGIN PRIVATE KEY-----\n…"}
-                  />
-                </Form.Item>
+                {customMode === "asset" ? (
+                  <Form.Item
+                    name="assetUuid"
+                    label="证书资产（证书管理中的证书；选择即导出并绑定，续期后自动同步到面板）"
+                    rules={[{ required: true, message: "选择一个证书资产" }]}
+                  >
+                    <Select
+                      placeholder="选择证书资产"
+                      showSearch
+                      optionFilterProp="label"
+                      options={(state.assets || []).map((a) => ({
+                        value: a.uuid,
+                        label: `${a.name}（${a.domains.join("、") || "无域名"} · ${formatDateTime(a.not_after * 1000)} 到期）`,
+                      }))}
+                    />
+                  </Form.Item>
+                ) : (
+                  <>
+                    <Form.Item
+                      name="cert"
+                      label="证书 PEM"
+                      rules={[{ required: true, message: "粘贴证书 PEM" }]}
+                    >
+                      <Input.TextArea
+                        rows={4}
+                        placeholder={"-----BEGIN CERTIFICATE-----\n…"}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="key"
+                      label="私钥 PEM"
+                      rules={[{ required: true, message: "粘贴私钥 PEM" }]}
+                    >
+                      <Input.TextArea
+                        rows={4}
+                        placeholder={"-----BEGIN PRIVATE KEY-----\n…"}
+                      />
+                    </Form.Item>
+                  </>
+                )}
               </>
             ) : null}
             <Button

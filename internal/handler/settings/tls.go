@@ -49,7 +49,7 @@ func (h *Handler) TlsSave(c *gin.Context) {
 	state, err := settingssvc.TlsSave(&req)
 	if err != nil {
 		if errors.Is(err, berrors.ErrInvalidInput) {
-			response.BadRequest(c, "证书源取值非法或缺少证书/私钥")
+			response.BadRequest(c, "证书源取值非法，或既未选择证书资产也未粘贴证书/私钥")
 			return
 		}
 		_ = c.Error(err)

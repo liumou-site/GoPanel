@@ -17526,12 +17526,16 @@ const docTemplate = `{
                 "source"
             ],
             "properties": {
+                "asset_uuid": {
+                    "description": "证书资产 UUID（选择资产时用）",
+                    "type": "string"
+                },
                 "cert": {
-                    "description": "自定义证书 PEM（source=custom 必填）",
+                    "description": "自定义证书 PEM（粘贴时用）",
                     "type": "string"
                 },
                 "key": {
-                    "description": "自定义私钥 PEM（source=custom 必填）",
+                    "description": "自定义私钥 PEM（粘贴时用）",
                     "type": "string"
                 },
                 "source": {

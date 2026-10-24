@@ -17,8 +17,11 @@ import (
 	tlscert "cnb.cool/liumou178/GoPanel/internal/service/tlscert"
 )
 
+// tlsCertDir 证书目录解析（包级变量供单测注入临时目录）。
+var tlsCertDir = func() string { return filepath.Join(util.PanelWorkDir(), `data`, `tls`) }
+
 // certDir 证书目录（与启动初始化同一位置）。
-func certDir() string { return filepath.Join(util.PanelWorkDir(), `data`, `tls`) }
+func certDir() string { return tlsCertDir() }
 
 // runtimeTLSEnabled 当前运行态是否 HTTPS（启动时注入，避免本包反向依赖配置装配）。
 var runtimeTLSEnabled atomic.Bool
@@ -33,24 +36,34 @@ type TlsStateResponse struct {
 	Self    *tlscert.Info `json:"self"`    // 自建证书摘要（缺失为 null）
 	Custom  *tlscert.Info `json:"custom"`  // 自定义证书摘要（未上传为 null）
 	Active  *tlscert.Info `json:"active"`  // 实际生效证书摘要
-	Hint    string        `json:"hint"`    // 附加说明（如何开启 / CA 信任指引）
+	// BoundAsset 自定义证书绑定的证书资产 UUID（手动粘贴导入为空）
+	BoundAsset string `json:"bound_asset"`
+	// Assets 可选择的证书资产列表（证书管理同步，供选择器）
+	Assets []TlsAssetSummary `json:"assets"`
+	Hint   string            `json:"hint"` // 附加说明（如何开启 / CA 信任指引）
 }
 
 // TlsSaveRequest POST /manager/settings/tls 请求。
+//
+// source=custom 二选一：AssetUuid 从证书资产列表选择（导出并绑定，续期自动
+// 同步）；Cert/Key 手动粘贴 PEM（不绑定资产）。
 type TlsSaveRequest struct {
-	Source string `json:"source" binding:"required"` // self / custom
-	Cert   string `json:"cert"`                      // 自定义证书 PEM（source=custom 必填）
-	Key    string `json:"key"`                       // 自定义私钥 PEM（source=custom 必填）
+	Source    string `json:"source" binding:"required"` // self / custom
+	AssetUuid string `json:"asset_uuid"`                // 证书资产 UUID（选择资产时用）
+	Cert      string `json:"cert"`                      // 自定义证书 PEM（粘贴时用）
+	Key       string `json:"key"`                       // 自定义私钥 PEM（粘贴时用）
 }
 
 // TlsState 查询 HTTPS 证书状态。
 func TlsState() *TlsStateResponse {
 	dir := certDir()
 	state := &TlsStateResponse{
-		Enabled: runtimeTLSEnabled.Load(),
-		Source:  tlscert.ActiveSource(),
-		Self:    tlscert.SummaryOf(tlscert.SelfCertPath(dir), tlscert.SourceSelf),
-		Custom:  tlscert.SummaryOf(tlscert.CustomCertPath(dir), tlscert.SourceCustom),
+		Enabled:    runtimeTLSEnabled.Load(),
+		Source:     tlscert.ActiveSource(),
+		Self:       tlscert.SummaryOf(tlscert.SelfCertPath(dir), tlscert.SourceSelf),
+		Custom:     tlscert.SummaryOf(tlscert.CustomCertPath(dir), tlscert.SourceCustom),
+		BoundAsset: tlscert.BoundAsset(),
+		Assets:     TlsAssets(),
 	}
 	if state.Source == tlscert.SourceCustom && state.Custom != nil {
 		state.Active = state.Custom
@@ -70,16 +83,24 @@ func TlsSave(req *TlsSaveRequest) (*TlsStateResponse, error) {
 	dir := certDir()
 	switch req.Source {
 	case tlscert.SourceCustom:
-		if req.Cert == `` || req.Key == `` {
-			return nil, berrors.ErrInvalidInput
-		}
-		if err := tlscert.SaveCustom(dir, req.Cert, req.Key); err != nil {
-			return nil, err
+		if req.AssetUuid != `` {
+			if err := ExportAssetToTls(req.AssetUuid); err != nil {
+				return nil, err
+			}
+		} else {
+			if req.Cert == `` || req.Key == `` {
+				return nil, berrors.ErrInvalidInput
+			}
+			if err := tlscert.SaveCustom(dir, req.Cert, req.Key); err != nil {
+				return nil, err
+			}
+			tlscert.ClearBoundAsset() // 粘贴导入不绑定资产
 		}
 	case tlscert.SourceSelf:
 		if err := tlscert.UseSelf(); err != nil {
 			return nil, err
 		}
+		tlscert.ClearBoundAsset()
 	default:
 		return nil, berrors.ErrInvalidInput
 	}

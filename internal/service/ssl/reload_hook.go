@@ -20,6 +20,18 @@ import (
 // 返回已重载站点数与失败明细；nil 表示未注入实现（测试环境 / 未装配），调用方静默跳过。
 var ReloadSitesForCert func(certUuid, certName string) (reloaded int, failures []string)
 
+// RefreshPanelTLSCert 续期成功后联动面板 HTTPS 证书（面板 TLS 绑定该资产时
+// 自动重导，见 service/settings/tls_assets.go）。nil 表示未注入，静默跳过。
+var RefreshPanelTLSCert func(certUuid string)
+
+// refreshPanelTLS 调用面板 TLS 联动钩子（证书更新完成处调用）。
+func refreshPanelTLS(m *certificatedata.Certificate) {
+	if RefreshPanelTLSCert == nil {
+		return
+	}
+	RefreshPanelTLSCert(m.Uuid)
+}
+
 // reloadBoundSites 调用续期重载钩子并记录日志，返回重载数与失败明细。
 func (s *Service) reloadBoundSites(m *certificatedata.Certificate) (int, []string) {
 	if ReloadSitesForCert == nil {

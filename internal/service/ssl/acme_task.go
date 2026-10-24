@@ -141,6 +141,7 @@ func (s *Service) taskStepACMEPersist(tc *acmeTaskContext) tasksvc.StepFunc {
 			}
 			// 续期成功后重载绑定该证书的站点，让新证书立即生效
 			reloaded, failures := s.reloadBoundSites(tc.model)
+			refreshPanelTLS(tc.model)
 			if reloaded > 0 {
 				r.Logf(`绑定该证书的站点已自动重载 %d 个，新证书立即生效`, reloaded)
 			}

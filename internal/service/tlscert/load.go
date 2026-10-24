@@ -201,3 +201,36 @@ func customKeyPath(dir string) string { return filepath.Join(dir, customKeyFile)
 
 // netaddrHosts 本机 IPv4（安装地址打印同口径）。
 func netaddrHosts() []string { return netaddr.Hosts() }
+
+// kvKeyAsset 面板 TLS 当前绑定的证书资产 UUID（从资产列表选择时记录；
+// 续期后据此自动重导，粘贴的 PEM 不绑定资产）。
+const kvKeyAsset = `system.tls_asset_uuid`
+
+// BoundAsset 当前绑定的证书资产 UUID（未绑定返回空串）。
+func BoundAsset() string {
+	value, ok, _ := kv.New().GetValue(kvType, kvKeyAsset)
+	if !ok {
+		return ``
+	}
+	return value
+}
+
+// setBoundAsset 记录 / 清除资产绑定。
+func setBoundAsset(uuid string) error {
+	if uuid == `` {
+		return kv.New().SetValue(kvType, kvKeyAsset, ``, `text`)
+	}
+	return kv.New().SetValue(kvType, kvKeyAsset, uuid, `text`)
+}
+
+// SaveCustomFromAsset 从证书资产（certPEM / keyPEM 已就绪）导出面板 TLS 证书：
+// 校验配对后写 custom.* 并记录资产绑定（续期后按绑定自动重导）。
+func SaveCustomFromAsset(dir, certPEM, keyPEM, assetUuid string) error {
+	if err := SaveCustom(dir, certPEM, keyPEM); err != nil {
+		return err
+	}
+	return setBoundAsset(assetUuid)
+}
+
+// ClearBoundAsset 切回自建证书 / 改为粘贴时清除资产绑定。
+func ClearBoundAsset() { _ = setBoundAsset(``) }

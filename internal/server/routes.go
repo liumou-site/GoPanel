@@ -74,6 +74,7 @@ import (
 	portsvc "cnb.cool/liumou178/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
+	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
 	sshguardsvc "cnb.cool/liumou178/GoPanel/internal/service/sshguard"
 	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
@@ -262,6 +263,9 @@ func registerHostRemoteRoutes(authed, api *gin.RouterGroup) {
 // 证书续期 + 站点重载桥接、DNS 凭据校验/记录源桥接、连接状态定时检测。
 func registerCertAndDNSServices(authed *gin.RouterGroup) {
 	certificateH := certificatehandler.New(sslsvc.NewService())
+	// 证书续期联动面板 HTTPS：面板 TLS 绑定的资产续期后自动重导（选择资产
+	// 导入时记录绑定，见 service/settings/tls_assets.go；注入模式同上）
+	sslsvc.RefreshPanelTLSCert = settingssvc.SyncTlsAssetIfBound
 	certificateH.Register(authed.Group(`/certificate`))
 	sslsvc.StartRenewer()
 	// 证书续期成功后自动重载绑定站点：ssl 包反向依赖 proxy（proxy → webserver →

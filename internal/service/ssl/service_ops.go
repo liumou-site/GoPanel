@@ -82,6 +82,7 @@ func (s *Service) Renew(uuid string, domains []string) (*certificatedata.SSLCert
 		return nil, err
 	}
 	s.reloadBoundSites(m)
+	refreshPanelTLS(m)
 	logger.Info(`续期私有证书成功`,
 		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name), zap.Uint(`not_after`, m.NotAfter))
 	return s.Get(m.Uuid)

@@ -190,6 +190,7 @@ func (s *Service) RenewACME(ctx context.Context, uuid string, domains []string) 
 		return nil, err
 	}
 	s.reloadBoundSites(m)
+	refreshPanelTLS(m)
 	logger.Info(`云平台续期证书成功`,
 		zap.String(`uuid`, m.Uuid), zap.String(`name`, m.Name), zap.Uint(`not_after`, m.NotAfter))
 	return s.Get(m.Uuid)
