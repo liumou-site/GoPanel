@@ -1,12 +1,13 @@
-// agent.go 与受管节点的通信层：状态探测、配置推送、性能指标拉取。
+// agent.go 与受管节点的通信层：状态探测、性能指标拉取、指令下发。
 //
 // 从 hostnode.go 拆出的原因：所有这些函数共享同一件事——「带节点令牌访问
 // /api/agent/*」，协议细节（路径拼接、令牌头、信封解包、不可达语义）应当只有一处。
 // hostnode.go 只保留节点域自身的 CRUD、令牌签发与监控编排。
 //
-// 双通道：默认主动拨号节点 address；当节点建立了反向隧道（子节点主动连接主
-// 节点，见 internal/service/nodetunnel）时，一律优先走隧道——隧道在握手阶段
-// 已完成令牌校验，故隧道内不再携带 API Key 头，路径语义与直连完全一致。
+// 双通道：**直连优先**——默认拨号节点登记地址（可直达时延迟最低、不占用
+// 隧道带宽）；直连网络失败且节点存在反向隧道时改走隧道兜底（NAT / 防火墙
+// 场景登记地址不可达，隧道是唯一通路）。隧道在握手阶段已完成令牌校验，
+// 故隧道内不携带 API Key 头，路径语义与直连完全一致。
 package hostnode
 
 import (
@@ -19,6 +20,9 @@ import (
 	"strings"
 	"time"
 
+	"go.uber.org/zap"
+
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
@@ -54,7 +58,7 @@ type agentStatusResponse struct {
 // errNodeUnreachable（调用方据此判离线），false 时错误原样返回。
 // 令牌解密失败与报文解析失败（本机或协议问题）在两种模式下都不包装。
 //
-// 通道选择：节点存在活跃反向隧道时优先走隧道，否则主动拨号 node.Address。
+// 通道选择：直连优先，直连失败且有活跃反向隧道时经隧道兜底（见 roundTrip）。
 func (s *Service) doAgent(call *hostnodedata.AgentRequest) error {
 	apiKey, err := DecryptAPIKey(call.Node.ApiKey)
 	if err != nil {
@@ -107,17 +111,64 @@ func (s *Service) doAgent(call *hostnodedata.AgentRequest) error {
 	return json.Unmarshal(envelope.Data, call.Out)
 }
 
-// roundTrip 实际发送请求：有隧道走隧道（不重复携带令牌），无隧道直连节点。
+// roundTrip 实际发送请求：直连优先（登记地址可直达时延迟最低），直连网络
+// 失败且节点存在活跃反向隧道时改走隧道兜底；两条通道都失败时合并报错——
+// 「直连 ××；隧道 ××」让排障时能同时看到两条通路各自卡在哪。
 func (s *Service) roundTrip(node *hostnodedata.HostNode, req *http.Request) (*http.Response, error) {
-	if s.tunnels != nil {
-		if conn := s.tunnels.Conn(node.Uuid); conn != nil {
-			tr := nodetunnelsvc.NewTransport(conn)
-			tr.Timeout = agentTimeout
-			return tr.RoundTrip(req)
+	// 请求体先读进内存：直连失败重试隧道时需要重放（agent 请求体都是小 JSON）
+	var body []byte
+	if req.Body != nil {
+		b, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
 		}
+		body = b
+		rewindBody(req, body)
 	}
 	client := &http.Client{Timeout: agentTimeout}
-	return client.Do(req)
+	resp, err := client.Do(req)
+	if err == nil {
+		return resp, nil
+	}
+	conn := s.tunnelConn(node.Uuid)
+	if conn == nil {
+		return nil, err
+	}
+	rewindBody(req, body)
+	tr := nodetunnelsvc.NewTransport(conn)
+	tr.Timeout = agentTimeout
+	resp2, err2 := tr.RoundTrip(req)
+	if err2 == nil {
+		// 兜底成功要留痕：直连问题（防火墙 / 地址漂移）被隧道掩盖时，
+		// 没有这行日志就只剩「隧道流量莫名偏高」一类间接线索
+		logger.Info(`节点直连失败，经隧道兜底`,
+			zap.String(`node_uuid`, node.Uuid), zap.Error(err))
+		return resp2, nil
+	}
+	return nil, fmt.Errorf(`直连 %v；隧道 %v`, err, err2)
+}
+
+// rewindBody 重放请求体（直连失败后隧道兜底重试用）。
+func rewindBody(req *http.Request, body []byte) {
+	if req.Body == nil {
+		return
+	}
+	req.Body = io.NopCloser(strings.NewReader(``))
+	if len(body) > 0 {
+		req.Body = io.NopCloser(bytes.NewReader(body))
+	}
+	req.ContentLength = int64(len(body))
+	req.GetBody = func() (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(body)), nil
+	}
+}
+
+// tunnelConn 取节点的活跃反向隧道连接（未启用隧道或无连接返回 nil）。
+func (s *Service) tunnelConn(uuid string) *nodetunnelsvc.Conn {
+	if s.tunnels == nil {
+		return nil
+	}
+	return s.tunnels.Conn(uuid)
 }
 
 // agentGet 带节点令牌 GET 节点 agent 接口（网络失败包装为不可达）。

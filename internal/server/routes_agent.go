@@ -76,11 +76,11 @@ func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *
 	// 互相引用；每次启动装配一次，运行期读的是本机实时接入状态。
 	hostnodesvc.SetChildNodeChecker(agents.Joined)
 	// 节点反向隧道注册表：子节点主动连回主节点的长连接（适配主节点无法主动
-	// 连接子节点的 NAT/防火墙场景）。网关、探测、采样、推送都优先走隧道；
-	// 隧道端点与子节点隧道客户端（StartTunnel）也在此装配。
+	// 连接子节点的 NAT/防火墙场景）。网关、探测、采样、推送直连优先，
+	// 直连失败时经隧道兜底；隧道端点与子节点隧道客户端（StartTunnel）也在此装配。
 	tunnels := nodetunnelsvc.NewRegistry()
 	hosts.SetTunnels(tunnels)
-	// 主节点侧：资源反代网关（会话登录；隧道优先，无隧道回退直连）
+	// 主节点侧：资源反代网关（会话登录；直连优先，失败经隧道兜底）
 	gateway := nodegatewayhandler.New(nodegatewaysvc.New(hosts))
 	gateway.SetTunnels(tunnels)
 	gateway.Register(authed.Group(`/node`))
@@ -97,10 +97,13 @@ func registerAgentAndNodeGateway(e *gin.Engine, authed *gin.RouterGroup, hosts *
 	// 校验由 RegisterNode 内部对 node_join 逐枚完成。
 	hostnodehandler.New(hosts).RegisterJoin(e.Group(nodeagentdata.APIPrefix))
 	// 子节点侧：出站反向隧道客户端（拨号 + 断线退避重试 + 进程内执行 agent
-	// 请求 / WS 桥）。无论本机角色都启动：未接入任一主节点时静默扫描。
+	// 请求 / WS 桥）与审批结果后台轮询（无人值守自动领取 API Key——纳管闭环
+	// 的最后一环，缺了它「主节点已同意」的子节点永远拿不到令牌、显示离线）。
+	// 无论本机角色都启动：未接入任一主节点时静默扫描。
 	agents.SetLocalEngine(e)
 	agents.SetLocalPort(cfg.Server.Port)
 	agents.StartTunnel()
+	agents.StartApplyWatcher()
 }
 
 // registerAgentResources 把资源域路由挂到 agent 链上。

@@ -12,6 +12,8 @@ import (
 	"github.com/gorilla/websocket"
 
 	nd "cnb.cool/liumou178/GoPanel/internal/model/nodetunnel"
+	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
+	nodegatewaysvc "cnb.cool/liumou178/GoPanel/internal/service/nodegateway"
 	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 )
 
@@ -46,12 +48,12 @@ func newTunnelNode(t *testing.T, uuid string) (*nodetunnelsvc.Registry, *nodetun
 	return reg, child
 }
 
-// TestProxyTunnelFirst 隧道优先于「解析节点登记地址」：
+// TestProxyTunnelFallbackWhenResolveFails 登记地址不可解析时隧道兜底：
 //
-//	handler 故意不注入资源反代服务（svc 为 nil），节点地址也压根不存在——
-//	只要有活跃隧道，请求就必须照常转发。NAT 场景下登记地址往往是内网 IP
-//	甚至已失效，先解析地址会在隧道明明可用时把请求挡掉。
-func TestProxyTunnelFirst(t *testing.T) {
+//	直连优先语义下，先解析登记地址——本测试用空库（节点不存在），解析必然
+//	失败；此时只要有活跃隧道，请求就必须照常转发。NAT 场景下登记地址往往
+//	是内网 IP 甚至已失效，隧道（建立时已完成鉴权、不依赖登记地址）是唯一通路。
+func TestProxyTunnelFallbackWhenResolveFails(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const uuid = `node-tunnel-gateway`
 	reg, child := newTunnelNode(t, uuid)
@@ -68,7 +70,8 @@ func TestProxyTunnelFirst(t *testing.T) {
 		}
 	})
 
-	h := New(nil) // svc 为 nil：走到 Resolve 就会 panic，正好证明隧道在它之前
+	// 空库节点服务：Resolve 对任何 uuid 都失败，正好命中「解析失败 → 隧道兜底」
+	h := New(nodegatewaysvc.New(hostnodesvc.New()))
 	h.SetTunnels(reg)
 	e := gin.New()
 	h.Register(e.Group(`/api/node`))

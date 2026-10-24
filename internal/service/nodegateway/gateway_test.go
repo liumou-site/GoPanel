@@ -1,7 +1,10 @@
 package nodegateway
 
 import (
+	"context"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -151,4 +154,84 @@ func TestReverseProxyWebSocketTunnel(t *testing.T) {
 	if string(msg) != `hello-from-node` {
 		t.Fatalf("应原样中继子节点帧，实际 %q", string(msg))
 	}
+}
+
+// TestFailoverTransportDirectFirst 直连优先语义：
+// 直连成功不碰隧道；直连网络失败换隧道重放（POST 体一并重放）；
+// 节点已应答（非网络失败）不换通道；两条通道都失败时合并报错。
+func TestFailoverTransportDirectFirst(t *testing.T) {
+	// 直连成功：隧道不应被触碰
+	directOK := roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})
+	ft := NewFailoverTransport(directOK, failingRT(errors.New(`隧道不可用`)), nil)
+	resp, err := ft.RoundTrip(httptest.NewRequest(http.MethodGet, `http://node/x`, nil))
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("直连成功应原样返回，实际 %v / %v", resp, err)
+	}
+
+	// 直连网络失败 → 隧道重放成功，POST 体应完整重放
+	var gotBody string
+	tunnel := roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})
+	directDown := failingRT(&net.OpError{Op: `dial`, Err: errors.New(`connection refused`)})
+	var fallbackErr error
+	ft = NewFailoverTransport(directDown, tunnel, func(directErr error) { fallbackErr = directErr })
+	req := httptest.NewRequest(http.MethodPost, `http://node/config`, strings.NewReader(`{"a":1}`))
+	resp, err = ft.RoundTrip(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("直连失败应经隧道兜底，实际 %v / %v", resp, err)
+	}
+	if gotBody != `{"a":1}` {
+		t.Fatalf("隧道重放应携带完整请求体，实际 %q", gotBody)
+	}
+	if fallbackErr == nil {
+		t.Fatal("兜底发生时应回调留痕")
+	}
+
+	// 节点已应答（HTTP 403）不算网络失败：不换通道
+	answered := roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusForbidden, Body: http.NoBody}, nil
+	})
+	ft = NewFailoverTransport(answered, tunnel, nil)
+	resp, err = ft.RoundTrip(httptest.NewRequest(http.MethodGet, `http://node/x`, nil))
+	if err != nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("节点已应答应原样返回，实际 %v / %v", resp, err)
+	}
+
+	// 两条通道都失败：合并报错，能同时看到直连与隧道的原因
+	ft = NewFailoverTransport(directDown, failingRT(errors.New(`隧道连接已关闭`)), nil)
+	_, err = ft.RoundTrip(httptest.NewRequest(http.MethodGet, `http://node/x`, nil))
+	if err == nil || !strings.Contains(err.Error(), `直连`) || !strings.Contains(err.Error(), `隧道`) {
+		t.Fatalf("双通道失败应合并报错，实际 %v", err)
+	}
+}
+
+// TestIsNetworkFailure 网络层失败判定：拨号类错误命中，HTTP 应答与业务错误不命中。
+func TestIsNetworkFailure(t *testing.T) {
+	if !IsNetworkFailure(&net.OpError{Op: `dial`, Err: errors.New(`connection refused`)}) {
+		t.Fatal("拨号失败应判定为网络失败")
+	}
+	if !IsNetworkFailure(&url.Error{Op: `Get`, Err: &net.OpError{Op: `dial`, Err: errors.New(`no route`)}}) {
+		t.Fatal("url 包装的拨号失败应判定为网络失败")
+	}
+	if IsNetworkFailure(context.Canceled) {
+		t.Fatal("业务取消不是网络失败")
+	}
+}
+
+// roundTripperFunc / failingRT 测试用传输层小工具。
+func roundTripperFunc(fn func(*http.Request) (*http.Response, error)) http.RoundTripper {
+	return rtFunc(fn)
+}
+
+type rtFunc func(*http.Request) (*http.Response, error)
+
+func (f rtFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func failingRT(err error) http.RoundTripper {
+	return rtFunc(func(*http.Request) (*http.Response, error) { return nil, err })
 }

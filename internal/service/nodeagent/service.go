@@ -41,6 +41,9 @@ type Service struct {
 	port       int         // 本机 API 监听端口（WS 桥回环拨号）
 	tunnelConn *nodetunnelsvc.Conn
 	tunnelOnce sync.Once
+
+	// applyOnce 审批结果后台轮询的单例守卫（见 apply_watch.go）。
+	applyOnce sync.Once
 }
 
 // New 创建子节点侧服务。
