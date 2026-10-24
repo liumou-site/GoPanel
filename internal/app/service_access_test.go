@@ -11,6 +11,9 @@ import (
 func TestPrintAccessURLsFromInterfaces(t *testing.T) {
 	t.Setenv(envBaseURL, "")
 	t.Setenv("GOPANEL_PORT", "18080")
+	// 固定配置来源：避免读到宿主机真实 /etc/gopanel/config.toml（开了 TLS 时
+	// 协议头变 https，测试会随环境漂移）
+	t.Setenv("GOPANEL_CONFIG", t.TempDir()+"/missing.toml")
 	var buf bytes.Buffer
 	printAccessURLs(&buf)
 	out := buf.String()

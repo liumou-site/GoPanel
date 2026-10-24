@@ -290,6 +290,17 @@ print_summary() {
 	fi
 }
 
+# panel_tls 面板是否 HTTPS 直出：配置文件 server.tls_enable 为 true 即视为开启。
+# 只认「独立一行、形如 tls_enable = true」的写法（install.sh 生成的就是这条）。
+panel_tls() {
+	[ "$(sed -n 's/^[[:space:]]*tls_enable[[:space:]]*=[[:space:]]*true[[:space:]]*$/true/p' "$CFG_FILE" 2>/dev/null | head -n1)" = "true" ]
+}
+
+# panel_proto 访问协议头（打印地址与 CA 提示用）。
+panel_proto() {
+	if panel_tls; then echo https; else echo http; fi
+}
+
 # panel_port 面板监听端口：配置文件 server.port 优先，缺失用内置默认值 12395。
 # 只认「独立一行、形如 port = 12395」的写法（install.sh 生成的就是这条），
 # 不做完整 TOML 解析——这里是安装脚本的最后一行输出，不该为它引入依赖。
@@ -337,14 +348,20 @@ print_access_urls() {
 		info "访问面板   : http://127.0.0.1:${port}（首次访问按向导初始化管理员）"
 		return 0
 	fi
+	local proto
+	proto="$(panel_proto)"
 	info "访问面板   :"
 	# ⚠️ 不要写成 `[ -n "$ip" ] && info ...` 的短路形式：
 	# 空行会让整条命令返回 1，在脚本的 set -e 下直接中断输出（安装其实已成功）。
 	for ip in $ips; do
-		info "  http://${ip}:${port}"
+		info "  ${proto}://${ip}:${port}"
 	done
-	info "  http://127.0.0.1:${port}"
-	info "  （首次访问按向导初始化管理员；域名 / 反代部署请用 GOPANEL_BASE_URL 指定站点地址）"
+	info "  ${proto}://127.0.0.1:${port}"
+	if [ "$proto" = "https" ]; then
+		info "  （HTTPS 由自建 CA 签发：浏览器首次访问提示不受信任属预期，将 ${INSTALL_DIR}/data/tls/ca.crt 导入系统/浏览器信任后消除；证书可在面板「系统设置 → HTTPS」切换）"
+	else
+		info "  （首次访问按向导初始化管理员；域名 / 反代部署请用 GOPANEL_BASE_URL 指定站点地址）"
+	fi
 }
 if [ "$VERSION" = "latest" ]; then
 	# CNB Release 下载地址**不支持 latest 别名**（实测 /-/releases/download/latest/* 404），
@@ -498,6 +515,11 @@ if [ ! -f "$CFG_FILE" ]; then
 
 [server]
 port = 12395         # 默认监听所有接口（0.0.0.0/::）
+# HTTPS 直出（新装默认开启）：首次启动自动生成自建 CA 并签发服务端证书，
+# 证书源可在后台「系统设置 → HTTPS」切换为自定义证书；不需要 HTTPS 时改为 false
+tls_enable = true
+# HTTPS 下会话 Cookie 仅经加密通道传输
+cookie_secure = true
 
 [db]
 # 默认 sqlite，数据文件在安装目录 data/gopanel.db（绝对路径，不受工作目录影响）
@@ -513,7 +535,7 @@ charset = "utf8mb4"
 [sys]
 env = "prod"
 EOF
-	info "已生成默认配置（sqlite，数据文件 ${DB_FILE}）：${CFG_FILE}"
+	info "已生成默认配置（sqlite，数据文件 ${DB_FILE}，HTTPS 默认开启）：${CFG_FILE}"
 else
 	info "保留已有配置：${CFG_FILE}"
 fi

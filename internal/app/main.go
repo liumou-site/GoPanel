@@ -261,7 +261,7 @@ func run() int {
 
 	// SPA 资源：嵌入产物（入口经 SetAssets 注入），磁盘 spaAssetsDir 存在时叠加为优先读取
 	// （本地源码运行改完前端立即生效，见 server.WithAssetsDir）。
-	if err := server.Run(server.New(cfg, server.WithAssets(spaAssets), server.WithAssetsDir(spaAssetsDir)), fmt.Sprintf(":%d", cfg.Server.Port)); err != nil {
+	if err := server.Run(server.New(cfg, server.WithAssets(spaAssets), server.WithAssetsDir(spaAssetsDir)), fmt.Sprintf(":%d", cfg.Server.Port), initPanelTLS(cfg)); err != nil {
 		logger.Error("服务退出异常", zap.Error(err))
 		return 1
 	}

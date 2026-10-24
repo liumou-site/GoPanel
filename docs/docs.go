@@ -9184,6 +9184,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/settings/tls": {
+            "get": {
+                "description": "面板端口 HTTPS 运行态、当前证书源（自建 CA / 自定义）、两套证书摘要与实际生效证书",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "HTTPS 证书状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "source=custom 时校验并保存证书/私钥 PEM（tls.X509KeyPair 校验，不匹配当场报错），source=self 切回自建证书；均热生效无需重启",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "切换 HTTPS 证书源",
+                "parameters": [
+                    {
+                        "description": "证书源切换请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.TlsSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误或证书与私钥不匹配",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/transfer/export": {
             "get": {
                 "description": "导出可迁移的面板设置（访问地址 / 自定义 DNS / 登录背景 / 时间同步 / 镜像站）为 JSON 附件；不含业务数据、凭据类设置与 config.toml 白名单",
@@ -17458,6 +17516,26 @@ const docTemplate = `{
             "properties": {
                 "timezone": {
                     "description": "Timezone 目标时区（IANA 名称，如 Asia/Shanghai）",
+                    "type": "string"
+                }
+            }
+        },
+        "settings.TlsSaveRequest": {
+            "type": "object",
+            "required": [
+                "source"
+            ],
+            "properties": {
+                "cert": {
+                    "description": "自定义证书 PEM（source=custom 必填）",
+                    "type": "string"
+                },
+                "key": {
+                    "description": "自定义私钥 PEM（source=custom 必填）",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "self / custom",
                     "type": "string"
                 }
             }

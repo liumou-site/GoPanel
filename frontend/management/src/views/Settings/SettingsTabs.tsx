@@ -7,6 +7,7 @@ import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
 import ServiceTab from "./ServiceTab";
 import SystemTab from "./SystemTab";
+import TlsTab from "./TlsTab";
 import TransferTab from "./TransferTab";
 
 export default function SettingsTabs() {
@@ -15,6 +16,7 @@ export default function SettingsTabs() {
       items={[
         { key: "access", label: "访问地址", children: <AccessTab /> },
         { key: "system", label: "主机与时间", children: <SystemTab /> },
+        { key: "tls", label: "HTTPS 证书", children: <TlsTab /> },
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },

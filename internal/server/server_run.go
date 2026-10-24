@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net/http"
 	"os"
@@ -22,9 +23,9 @@ import (
 // Run 启动 HTTP 服务并等待优雅退出信号。
 // 收到 SIGINT/SIGTERM 后等待连接排空再退出。
 //
-// 超时说明：Read/Write/Idle 超时防慢连接耗尽资源（Slowloris）；
-// WebSocket 终端升级后连接被 hijack，不受这三个超时约束，可安全配置。
-func Run(s *Server, addr string) error {
+// tlsConfig 非-nil 时端口以 HTTPS 直出（ListenAndServeTLS + GetCertificate
+// 热加载，证书切换无需重启）；连接被 hijack 后不受超时约束，可安全配置。
+func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           s.Engine,
@@ -33,11 +34,24 @@ func Run(s *Server, addr string) error {
 		WriteTimeout:      120 * time.Second,
 		IdleTimeout:       180 * time.Second,
 	}
+	useTLS := tlsConfig != nil
+	if useTLS {
+		srv.TLSConfig = tlsConfig
+	}
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("HTTP 服务启动", zap.String("addr", addr))
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
+		scheme := "HTTP"
+		var serveErr error
+		if useTLS {
+			scheme = "HTTPS"
+			// 证书与私钥由 TLSConfig.GetCertificate 提供（空文件名走内存回调）
+			serveErr = srv.ListenAndServeTLS(``, ``)
+		} else {
+			serveErr = srv.ListenAndServe()
+		}
+		logger.Info(scheme+" 服务启动", zap.String("addr", addr))
+		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			errCh <- serveErr
 		}
 	}()
 

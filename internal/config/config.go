@@ -96,6 +96,11 @@ type Server struct {
 	SiteHTTP int `mapstructure:"site_http_port"`
 	// SiteHTTPS 站点 HTTPS 端口（0 表示不单独监听）
 	SiteHTTPS int `mapstructure:"site_https_port"`
+	// TLSEnable 面板端口是否以 HTTPS 直出 TLS（默认 false，HTTP）。
+	// 开启后首次启动自动生成自建 CA 与服务端证书（data/tls/，见
+	// internal/service/tlscert），证书源可在后台「系统设置」切换；
+	// 环境变量：GOPANEL_SERVER_TLS_ENABLE。
+	TLSEnable bool `mapstructure:"tls_enable"`
 	// CookieSecure 会话 Cookie 是否仅经 HTTPS 传输。
 	// HTTPS 部署（外部反代终止 TLS）时应置 true，避免 Cookie 走明文；
 	// 默认 false（纯 HTTP/内网部署仍可用）。环境变量：GOPANEL_SERVER_COOKIE_SECURE。

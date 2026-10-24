@@ -33,6 +33,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/dns/test`, h.DnsTest)
 	g.GET(`/image_mirror`, h.ImageMirrorGet)
 	g.POST(`/image_mirror`, h.ImageMirrorSave)
+	h.registerTls(g)
 	h.registerSystem(g)
 	h.registerApiKey(g)
 	h.registerLoginBg(g)

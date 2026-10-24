@@ -32,9 +32,15 @@ import (
 // 网卡地址与端口无关，装完了就是能访问。
 func printAccessURLs(out io.Writer) {
 	_, _ = fmt.Fprintln(out, "访问面板（首次访问按向导初始化管理员）：")
-	for _, u := range netaddr.URLs(accessSiteURL(), accessPort()) {
+	for _, u := range netaddr.URLsProto(accessSiteURL(), accessPort(), accessTLS()) {
 		_, _ = fmt.Fprintln(out, "  "+u)
 	}
+}
+
+// accessTLS 面板是否以 HTTPS 直出：决定打印地址的协议头（配置读不到按 HTTP）。
+func accessTLS() bool {
+	cfg, err := config.Load(resolveConfigFile(""))
+	return err == nil && cfg != nil && cfg.Server.TLSEnable
 }
 
 // accessPort 面板监听端口：配置读不到时用内置默认端口（12395）。

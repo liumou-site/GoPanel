@@ -42,13 +42,19 @@ func HostBaseURL(host string, port int) string {
 // https://panel.example.com）时直接返回该地址——域名 / 反代部署下网卡 IP
 // 拼出来的地址一律不对，不该给用户错误暗示。
 func URLs(site string, port int) []string {
+	return URLsProto(site, port, false)
+}
+
+// URLsProto 同 URLs，https 为 true 时空 site 拼出的地址用 https 协议
+// （面板直出 TLS 时安装完成提示 / 排障命令要给出正确的协议头）。
+func URLsProto(site string, port int, https bool) []string {
 	if site = strings.TrimSpace(site); site != "" {
 		return []string{site}
 	}
 	hosts := Hosts()
 	out := make([]string, 0, len(hosts))
 	for _, ip := range hosts {
-		out = append(out, Format(ip, port))
+		out = append(out, FormatProto(https, ip, port))
 	}
 	return out
 }
@@ -103,10 +109,19 @@ func Hosts() []string {
 
 // Format 把 IP 与端口拼成访问 URL；端口取配置默认值，端口非法时按默认端口拼。
 func Format(ip string, port int) string {
-	if port <= 0 || port > 65535 {
-		return "http://" + hostport(ip, defaultPort)
+	return FormatProto(false, ip, port)
+}
+
+// FormatProto 同 Format，https 为 true 时用 https 协议头。
+func FormatProto(https bool, ip string, port int) string {
+	proto := "http"
+	if https {
+		proto = "https"
 	}
-	return "http://" + hostport(ip, port)
+	if port <= 0 || port > 65535 {
+		return proto + "://" + hostport(ip, defaultPort)
+	}
+	return proto + "://" + hostport(ip, port)
 }
 
 // defaultPort 与 config.DefaultPort 一致。此处独立成常量：本包只拼地址、

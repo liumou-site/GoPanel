@@ -2501,6 +2501,20 @@ definitions:
         description: Timezone 目标时区（IANA 名称，如 Asia/Shanghai）
         type: string
     type: object
+  settings.TlsSaveRequest:
+    properties:
+      cert:
+        description: 自定义证书 PEM（source=custom 必填）
+        type: string
+      key:
+        description: 自定义私钥 PEM（source=custom 必填）
+        type: string
+      source:
+        description: self / custom
+        type: string
+    required:
+    - source
+    type: object
   settings.TransferAccess:
     properties:
       address:
@@ -9165,6 +9179,45 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 修改时区
+      tags:
+      - settings
+  /manager/settings/tls:
+    get:
+      description: 面板端口 HTTPS 运行态、当前证书源（自建 CA / 自定义）、两套证书摘要与实际生效证书
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: HTTPS 证书状态
+      tags:
+      - settings
+    post:
+      consumes:
+      - application/json
+      description: source=custom 时校验并保存证书/私钥 PEM（tls.X509KeyPair 校验，不匹配当场报错），source=self
+        切回自建证书；均热生效无需重启
+      parameters:
+      - description: 证书源切换请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.TlsSaveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误或证书与私钥不匹配
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 切换 HTTPS 证书源
       tags:
       - settings
   /manager/settings/transfer/export:
