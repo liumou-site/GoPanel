@@ -538,6 +538,16 @@ EOF
 	info "已生成默认配置（sqlite，数据文件 ${DB_FILE}，HTTPS 默认开启）：${CFG_FILE}"
 else
 	info "保留已有配置：${CFG_FILE}"
+	# 升级保留旧配置：其中没有 HTTPS 键时给出启用指引。刻意不自动改写——
+	# 把在跑的 HTTP 部署自动翻成 HTTPS 会断掉既有客户端（书签 / 脚本 /
+	# 子节点登记的主节点地址都还是 http://）
+	if ! grep -qE '^[[:space:]]*tls_enable[[:space:]]*=' "$CFG_FILE" 2>/dev/null; then
+		warn "当前配置未启用 HTTPS（升级保留了旧配置；全新安装默认启用）"
+		info "如需启用：在 ${CFG_FILE} 的 [server] 段加入以下两行，然后 gopanel -service restart"
+		info "  tls_enable = true"
+		info "  cookie_secure = true"
+		info "（启用后首次启动自动生成自建 CA 证书；主节点启用 HTTPS 时，子节点「本机接入」的主节点地址需同步改为 https://）"
+	fi
 fi
 
 # ---------- 6. 注册 systemd 服务（-install，由主程序内置 glsm 完成） ----------
