@@ -220,6 +220,8 @@ func serviceInstall() int {
 		return 1
 	}
 	_, _ = fmt.Fprintln(os.Stdout, "服务已启动并设为开机自启")
+	// 自动放行面板端口：尽力而为，任何失败都只提示，不影响安装结果
+	openPanelPort()
 	printAccessURLs(os.Stdout)
 	_, _ = fmt.Fprintln(os.Stdout, "常用操作：gopanel -service status|restart | gopanel -uninstall")
 	logger.ServiceInfo("系统服务安装完成", zap.String("service", serviceName), zap.String("exec_start", execPath))
