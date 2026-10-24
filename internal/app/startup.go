@@ -8,12 +8,14 @@ package app
 
 import (
 	"fmt"
+	"os"
 
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 )
 
 // logStartupConfig 输出启动配置摘要（脱敏）：版本、配置文件、端口、数据库连接、运行模式。
@@ -61,4 +63,23 @@ func envMap() map[string]string {
 		out[item.Key] = item.Value
 	}
 	return out
+}
+
+// logSetupEntryHint 首次部署的向导入口提示：未初始化时在控制台直接给出
+// 向导地址。部分设备「装完进不了引导页」常常只是打开了错误地址（多网卡
+// 记错 IP / 端口与实际监听不符 / 反代残留旧端口），控制台一眼可辨；
+// 若地址正确仍打不开，再沿防火墙 / 安全入口的日志线索往下查。
+// 初始化状态查询失败也留痕——它会让安装向导的接口表现异常。
+func logSetupEntryHint() {
+	installed, err := user.New().AnyExists()
+	switch {
+	case err != nil:
+		logger.DBInitError(`查询初始化状态失败（安装向导可能不可用）`, zap.Error(err))
+	case installed:
+		logger.DBInit(`面板已初始化，跳过安装向导提示`)
+	default:
+		logger.DBInit(`面板尚未初始化，等待安装向导创建管理员`)
+		_, _ = fmt.Fprintln(os.Stdout, `面板尚未完成初始化：请用浏览器打开以下地址进入安装向导`)
+		printAccessURLs(os.Stdout)
+	}
 }

@@ -15,7 +15,10 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
@@ -95,6 +98,14 @@ func (h *Handler) State(c *gin.Context) {
 		response.ServerError(c, "查询安装状态失败")
 		return
 	}
+	// 向导入口检查点：前端据此决定渲染安装向导还是登录页。单独打一行
+	// 明确结论，「装完进不了向导」时控制台能直接看到后端给出的状态，
+	// 而不必从访问日志里反推（installed=true 说明库里有用户，是残留数据
+	// 而非新装；接口被安全入口拦截时另有 401 归因日志）。
+	logger.Info(`安装向导状态查询`,
+		zap.Bool(`installed`, installed),
+		zap.String(`client_ip`, c.ClientIP()),
+		zap.String(`request_id`, requestid.FromContext(c)))
 	response.OK(c, setupStateResponse{Installed: installed})
 }
 

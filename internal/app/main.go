@@ -218,10 +218,18 @@ func run() int {
 	safeentry.SetSafeEntryInstallChecker(func() bool {
 		installed, err := user.New().AnyExists()
 		if err != nil {
+			// fail-closed（按已初始化处理）是安全语义，但必须留痕：这正是
+			// 「装完之后安装向导的接口全部 401、被锁在系统外」这一类问题的
+			// 唯一线索——数据库异常时向导接口会被入口拦截，控制台看不到
+			// 这行就只能从浏览器 401 干猜。
+			logger.Error(`安装状态查询失败，安全入口按已初始化处理（fail-closed）`,
+				zap.Error(err))
 			return true
 		}
 		return installed
 	})
+	// 首次部署的向导入口提示（未初始化时控制台直接给出向导地址）
+	logSetupEntryHint()
 
 	// ---------- 5. 中心商店仓库源预置（仅首次，用户删除后不再自动重建） ----------
 	// 建表后先本地落库、再后台同步内容：无外网时同步失败只记日志，不阻塞服务启动
