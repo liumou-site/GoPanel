@@ -25,7 +25,8 @@
 #
 #    # 本地运行
 #    bash scripts/install.sh -install          # 安装并注册服务
-#    bash scripts/install.sh -uninstall        # 卸载（停服务 + 删 unit）
+#    bash scripts/install.sh -uninstall        # 卸载（停服务 + 删 unit；交互终端
+#                                               #  会询问是否完全清理，见 --purge）
 #    bash scripts/install.sh -service status   # 查看服务状态
 #    bash scripts/install.sh -service restart  # 重启服务
 #    bash scripts/install.sh --check           # 检查已安装状态
@@ -36,7 +37,8 @@
 #
 #  参数:
 #    -install            下载安装后调用主程序注册 systemd 服务（开机自启）并启动
-#    -uninstall          调用主程序卸载 systemd 服务（unit 文件一并删除；不删安装目录）
+#    -uninstall          卸载：停服务 + 删 unit + 删软链；交互终端会询问是否
+#                        完全清理（面板自身文件全删，应用商店安装的应用不动）
 #    -service <action>   调用主程序执行服务操作：status / start / stop / restart
 #    -upgrade[=取值]     调用已安装主程序检查更新；`-upgrade=check` 只检查、
 #                        `-upgrade=cancel` 取消待生效升级包，不带值时检查并下载
@@ -47,7 +49,10 @@
 #    --source <cnb|gitee> 下载源，默认 cnb
 #    --no-start          仅下载安装，不注册服务、不启动
 #    --dry-run           只输出下载链接与将要执行的命令
-#    --purge             与 -uninstall 连用：额外删除安装目录（数据不可恢复）
+#    --purge             与 -uninstall 连用：完全清理面板自身文件（安装目录含
+#                       数据库与证书、/etc/gopanel、日志目录、PID；不删应用商店
+#                       安装的应用；数据不可恢复）
+#    --keep              与 -uninstall 连用：跳过询问、保留全部数据（CI / 脚本用）
 #
 #  说明:
 #    - Release 附件命名：GoPanel-linux-<arch>.tar.gz（包内同名裸二进制），
@@ -90,6 +95,7 @@ NO_START=0
 DO_INSTALL=0
 DO_UNINSTALL=0
 DO_PURGE=0
+DO_KEEP=0
 SERVICE_ACTION=""
 CHECK_ONLY=0
 APP_ARGS=()
@@ -146,6 +152,7 @@ while [ $# -gt 0 ]; do
 		-install) DO_INSTALL=1; shift ;;
 		-uninstall) DO_UNINSTALL=1; shift ;;
 		--purge) DO_PURGE=1; shift ;;
+		--keep) DO_KEEP=1; shift ;;
 		-service) SERVICE_ACTION="${2:?-service 需要参数: status/start/stop/restart}"; shift 2 ;;
 		--check) CHECK_ONLY=1; shift ;;
 		-v|--version) VERSION="${2:?-v 需要版本号}"; shift 2 ;;
@@ -170,24 +177,73 @@ case "$SERVICE_ACTION" in
 esac
 
 if [ "$DO_UNINSTALL" = "1" ]; then
-	if [ ! -x "$TARGET" ]; then
-		error "未找到已安装的二进制：${TARGET}（无法卸载服务）"
-		error "如需删除安装目录请手动执行：rm -rf ${INSTALL_DIR}"
+	# 完全清理的确认：--purge / --keep 显式指定；交互终端（本地 bash 运行）
+	# 逐项列出将删什么、不删什么后询问；管道场景（curl | bash）无法交互，
+	# 默认保留数据并提示加 --purge 重跑。
+	#
+	# 清理范围（只覆盖面板自身产物）：
+	#   删除：安装目录（含面板数据库 / 证书）、/etc/gopanel 配置、日志目录、
+	#         /run/gopanel.pid、systemd unit、/usr/bin/gopanel 软链
+	#   不动：应用商店安装的应用（程序 / 数据 / 容器 / 镜像 / 其 systemd 服务 /
+	#         防火墙规则等系统内产物）——它们由各自安装链路落盘，卸载面板不代删
+	if [ "$DO_PURGE" = "1" ] && [ "$DO_KEEP" = "1" ]; then
+		error "--purge 与 --keep 互斥，请只保留一个"
 		exit 1
 	fi
-	info "调用主程序卸载服务（停止 + 禁用 + 删除 unit）…"
-	if ! "$TARGET" -uninstall; then
-		error "卸载服务失败（详见上方输出）；可先停止服务：$TARGET -service stop"
-		exit 1
+	if [ "$DO_PURGE" = "1" ]; then
+		PURGE=1
+	elif [ "$DO_KEEP" = "1" ]; then
+		PURGE=0
+	elif [ -t 0 ]; then
+		echo "将删除（面板自身文件，数据不可恢复）："
+		echo "  - 安装目录 ${INSTALL_DIR}（含面板数据库、自建 CA 证书）"
+		echo "  - 配置目录 /etc/gopanel"
+		echo "  - 面板日志目录（默认 /var/log/gopanel）"
+		echo "  - /run/gopanel.pid、gopanel.service、${LINK_NAME} 软链"
+		echo "不会删除：应用商店安装的应用（程序 / 数据 / 容器 / 防火墙规则等）"
+		read -r -p "确认完全清理？[y/N]: " PURGE_ANS
+		case "$PURGE_ANS" in
+			y|Y|yes|Yes|YES) PURGE=1 ;;
+			*) PURGE=0 ;;
+		esac
+	else
+		PURGE=0
+		warn "非交互环境且未指定 --purge / --keep：按保留数据处理（完全清理请重跑并加 --purge）"
+	fi
+
+	# 1) 停服务 + 禁用 + 删 unit：优先经主程序（顺带清理 PID 文件）；
+	#    二进制已被手动删掉时手工兜底，不留 unit 残留
+	if [ -x "$TARGET" ]; then
+		info "调用主程序卸载服务（停止 + 禁用 + 删除 unit）…"
+		if ! "$TARGET" -uninstall; then
+			error "卸载服务失败（详见上方输出）；可先停止服务：$TARGET -service stop"
+			exit 1
+		fi
+	else
+		warn "未找到已安装的二进制：${TARGET}（手工清理服务残留）"
+		systemctl stop gopanel.service 2>/dev/null || true
+		systemctl disable gopanel.service 2>/dev/null || true
+		rm -f /etc/systemd/system/gopanel.service
+		systemctl daemon-reload 2>/dev/null || true
 	fi
 	remove_link
-	if [ "$DO_PURGE" = "1" ]; then
-		if [ -d "$INSTALL_DIR" ]; then
-			info "删除安装目录（--purge）：${INSTALL_DIR}"
-			rm -rf "$INSTALL_DIR"
-		fi
+	rm -f /run/gopanel.pid
+
+	# 2) 完全清理：面板自身文件逐一移除并回显（配置目录含 /etc 与安装目录两个落位）
+	if [ "$PURGE" = "1" ]; then
+		UNINSTALL_LOG_DIR="$(sed -n 's/^[[:space:]]*dir[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$//p' /etc/gopanel/config.toml 2>/dev/null | head -n1 | tr -d '
+')"
+		[ -z "$UNINSTALL_LOG_DIR" ] && UNINSTALL_LOG_DIR="/var/log/gopanel"
+		for CLEAN_PATH in "$INSTALL_DIR" /etc/gopanel "${INSTALL_DIR}/config" "$UNINSTALL_LOG_DIR"; do
+			if [ -e "$CLEAN_PATH" ]; then
+				info "删除：${CLEAN_PATH}"
+				rm -rf "$CLEAN_PATH"
+			fi
+		done
+		info "完全清理完成：面板自身文件已全部移除；应用商店安装的应用保持原样"
+	else
+		info "卸载完成（已保留安装目录 ${INSTALL_DIR} 与配置；完全清理请重跑并加 --purge）"
 	fi
-	info "卸载完成（安装目录 ${INSTALL_DIR} 已保留；如需删除数据请加 --purge）"
 	exit 0
 fi
 
