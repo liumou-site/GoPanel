@@ -18,7 +18,7 @@
 [![antd](https://img.shields.io/badge/antd-6-1677FF?logo=antdesign&logoColor=white)](https://ant.design/)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 
-[官网与文档](https://docs.gopanel.liumou.site) · [功能总览](#-功能总览) · [安装部署](#-安装与部署) · [技术栈](#-技术栈)
+[官网与文档](https://docs.gopanel.liumou.site) · [安装](#-安装) · [功能总览](#-功能总览) · [技术栈](#-技术栈)
 
 </div>
 
@@ -35,6 +35,29 @@ GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日�
 - 🧩 **业务按需重写** — 覆盖站长高频场景（站点、证书、DNS、数据库、容器、SSH、防火墙等）；nging 未迁移的业务（数据采集、FRP 内网穿透、离线下载、FTP 等）不再提供
 
 > 本项目为 [admpub/nging](https://github.com/admpub/nging) 的 Fork，遵循 AGPL-3.0 协议。
+
+---
+
+## 🚀 安装
+
+一键脚本安装（自动判断架构、下载并 SHA256 校验、生成默认配置、注册 systemd 服务、
+放行防火墙端口并打印访问地址）。**正式版**（默认解析仓库最新正式 tag vX.Y.Z）：
+
+```bash
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
+```
+
+**开发版**（master 每次 push 构建三架构二进制并覆盖发布到 `dev` 版本，跟随最新提交；
+仓库尚无正式 tag 时用这条）：
+
+```bash
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
+```
+
+打开脚本打印的任一地址（本机即 <http://localhost:12395/>）：系统尚未初始化时根路径会
+**直接跳转安装向导**，设置管理员账号后即可登录（数据库默认 SQLite，无需提前部署）。
+更多安装方式（手动运行二进制 / 从源码构建）、环境要求与升级备份见
+[官网安装部署](https://docs.gopanel.liumou.site/deploy/quickstart)。
 
 ---
 
@@ -188,115 +211,7 @@ GoPanel 是一个面向站长和运维的**网站服务管理程序**，把日�
 - **账号**：管理员账号在安装向导创建，**不开放注册**；忘记密码可用 CLI 一键重置（`-rp`）
 
 </td></tr>
-<tr><td valign="top">
-
-### 📚 相关文档（跳转官网）
-
-- [官网首页](https://docs.gopanel.liumou.site/) · [安装部署](https://docs.gopanel.liumou.site/deploy/quickstart)
-- [功能说明](https://docs.gopanel.liumou.site/guide/features) · [界面预览](https://docs.gopanel.liumou.site/guide/preview)
-- [命令行 / 环境变量参考](https://docs.gopanel.liumou.site/reference/cli)
-- 仓库内文档：[应用商店规范](docs/store/spec.md) · [环境变量统一规范](docs/store/env-file.md) · [开发指引](docs/developer.md)
-
-</td><td valign="top">
-
-### 🧰 开发者接口
-
-- 全部路由走统一 REST 风格（`/api/...`），响应信封 `{code, message, data, timestamp, request_id}`
-- 接口以 swaggo 注解描述，构建时生成 OpenAPI 文档（`docs/swagger.json` / `swagger.yaml`）
-- 代码按 `handler → service → repository → model` 四层组织，参见 [开发指引](docs/developer.md)
-
-</td></tr>
 </table>
-
----
-
-## 🚀 安装与部署
-
-**完整安装文档已独立成册，请按部署方式跳转官网：**
-
-| 部署方式 | 适用场景 | 文档 |
-|----------|----------|------|
-| 一键脚本安装（二进制） | systemd 常驻，最省事 | <https://docs.gopanel.liumou.site/deploy/binary> |
-| 手动运行二进制 | 临时试用、快速验证 | <https://docs.gopanel.liumou.site/deploy/manual-binary> |
-| 从源码构建 | 二次开发、自定义构建 | <https://docs.gopanel.liumou.site/deploy/build> |
-
-### 源码构建（速查）
-
-唯一入口为仓库根 `main.go`（薄壳，转发到启动实现 `internal/app`）：
-
-```bash
-git clone https://cnb.cool/liumou178/GoPanel.git && cd GoPanel
-
-# 1. 构建前端（产物直接落在 go:embed 目标目录，无需任何复制）
-# 2. 编译后端（SPA 随二进制一起发布）
-cd frontend/management && npm ci && npm run build && cd ../..
-go build -o GoPanel .
-```
-
-需要 **Go ≥ 1.26** 与 **Node.js ≥ 22**；完整说明（交叉编译、ldflags 版本注入、
-数据库标签）见 <https://docs.gopanel.liumou.site/deploy/build>。
-
-启动不需要任何数据库：**默认使用 SQLite**（纯 Go 驱动、零外部依赖），
-首次运行自动在工作目录创建 `data/gopanel.db`，浏览器直接访问 `http://localhost:12395/` 即可。
-需要 MySQL / MariaDB / PostgreSQL 时，在 `config/config.toml` 写 `db.type` 或设置
-`GOPANEL_DB_TYPE` / `DB_TYPE` 环境变量覆盖。
-
-- 安装方式总览：<https://docs.gopanel.liumou.site/deploy/quickstart>
-- 环境要求：<https://docs.gopanel.liumou.site/deploy/requirements>
-- 安装向导与账号：<https://docs.gopanel.liumou.site/deploy/setup>
-- 常用地址与安全入口：<https://docs.gopanel.liumou.site/deploy/access>
-- 部署自检与排障：<https://docs.gopanel.liumou.site/deploy/troubleshooting>
-- 常见问题：<https://docs.gopanel.liumou.site/deploy/faq>
-
-### 最短路径
-
-一键脚本安装（推荐，自动判断架构、下载校验、生成配置、注册 systemd 服务、
-放行防火墙端口并打印访问地址）。
-
-**正式版**（默认解析仓库最新正式 tag vX.Y.Z）：
-
-```bash
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
-```
-
-**开发版**（master 每次 push 构建三架构二进制并覆盖发布到 `dev` 版本，
-跟随最新提交；仓库尚无正式 tag 时用这条）：
-
-```bash
-curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
-```
-
-打开脚本打印的任一地址（本机即 <http://localhost:12395/>）：系统尚未初始化时
-根路径会**直接跳转安装向导**，设置管理员账号后即可登录（数据库默认 SQLite，无需提前部署）。
-
-> 开发版下载地址 `https://cnb.cool/liumou178/GoPanel/-/releases/download/dev/GoPanel-linux-<arch>.tar.gz`
-> （Release 附件为 `.tar.gz` 压缩包，安装脚本自动下载、SHA256 校验并解压）。
->
-> 不想跑脚本（临时试用 / 无 systemd）：手动下载二进制，以 amd64 为例：
->
-> ```bash
-> curl -fLO https://cnb.cool/liumou178/GoPanel/-/releases/download/<tag>/GoPanel-linux-amd64.tar.gz
-> tar -xzf GoPanel-linux-amd64.tar.gz && chmod +x GoPanel-linux-amd64
-> ./GoPanel-linux-amd64
-> ```
-
-### 参考手册
-
-- 命令行参数：<https://docs.gopanel.liumou.site/reference/cli>
-- 环境变量：<https://docs.gopanel.liumou.site/reference/env>
-- 配置文件：<https://docs.gopanel.liumou.site/reference/configuration>
-- 接口约定：<https://docs.gopanel.liumou.site/reference/api>
-
-> 从源码构建与 CI 二进制发布说明见官网 [从源码构建](https://docs.gopanel.liumou.site/deploy/build)。
-> （2026-09-30 起仓库不再制作 / 推送任何 Docker 镜像，面板仅以二进制交付。）
-
----
-
-## 🖼️ 界面预览
-
-管理后台的主要界面截图随版本更新，请移步官网
-[界面预览](https://docs.gopanel.liumou.site/guide/preview) 与
-[功能总览](https://docs.gopanel.liumou.site/guide/features)。
 
 ---
 
@@ -428,3 +343,15 @@ FTP、云存储、用户角色权限体系等）**不再保留**，当前功能�
 <sub>如果这个项目对你有帮助，欢迎点个 Star ⭐</sub>
 
 </div>
+
+---
+
+## 📚 相关文档
+
+- 官网：[首页](https://docs.gopanel.liumou.site/) · [功能说明](https://docs.gopanel.liumou.site/guide/features) · [界面预览](https://docs.gopanel.liumou.site/guide/preview)
+- 安装部署：[安装方式总览](https://docs.gopanel.liumou.site/deploy/quickstart) · [一键脚本安装](https://docs.gopanel.liumou.site/deploy/binary) · [手动运行二进制](https://docs.gopanel.liumou.site/deploy/manual-binary) · [从源码构建](https://docs.gopanel.liumou.site/deploy/build)
+- 参考手册：[命令行参数](https://docs.gopanel.liumou.site/reference/cli) · [环境变量](https://docs.gopanel.liumou.site/reference/env) · [配置文件](https://docs.gopanel.liumou.site/reference/configuration) · [接口约定](https://docs.gopanel.liumou.site/reference/api)
+- 仓库内文档：[应用商店规范](docs/store/spec.md) · [环境变量统一规范](docs/store/env-file.md) · [开发指引](docs/developer.md)
+
+> 从源码构建、交叉编译与开发细节见官网 [从源码构建](https://docs.gopanel.liumou.site/deploy/build)。
+> （2026-09-30 起仓库不再制作 / 推送任何 Docker 镜像，面板仅以二进制交付。）
