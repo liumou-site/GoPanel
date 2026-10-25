@@ -16,6 +16,13 @@
 curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 ```
 
+> **HTTPS 默认开启**：脚本生成的新配置含 `tls_enable = true` 与
+> `cookie_secure = true`，安装完成打印的访问地址即 `https://`；证书由自建 CA
+> 签发（`data/tls/`），首次访问浏览器的「不受信任」提示属预期——导入 CA、
+> 切换自定义证书或改回 HTTP 见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)。
+> **升级不自动改配置**：已有配置缺少 `tls_enable` 时按原样保留（HTTP 运行），
+> 脚本会打印启用指引（加两行配置后 `gopanel -service restart`）。
+
 当前仓库尚无正式发布 tag 时，用开发版：
 
 ```bash
@@ -77,9 +84,9 @@ gopanel -rp                   # 重置后台密码
 
 ```
 [GoPanel] 访问面板   :
-[GoPanel]   http://10.0.0.2:12395
-[GoPanel]   http://172.17.0.1:12395
-[GoPanel]   http://127.0.0.1:12395
+[GoPanel]   https://10.0.0.2:12395
+[GoPanel]   https://172.17.0.1:12395
+[GoPanel]   https://127.0.0.1:12395
 ```
 
 多网卡机器（云主机内网 + 公网弹性 IP、Docker 网桥、虚拟网卡）不必再猜该用哪个 IP，

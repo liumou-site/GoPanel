@@ -3,7 +3,7 @@
 ## 先看这三件事
 
 1. **进程活着吗** —— `systemctl status gopanel`
-2. **端口通吗** —— `curl -i http://127.0.0.1:12395/api/auth/entry`
+2. **端口通吗** —— `curl -ik https://127.0.0.1:12395/api/auth/entry`（`-k` 跳过自建 CA 校验；HTTP 部署去掉 `s` 与 `-k`）
 3. **日志说什么** —— `journalctl -u gopanel -f`
 
 后端启动日志中有**启动自检**与**逐请求访问日志**，关键字段：
@@ -24,7 +24,7 @@ sh scripts/check-deploy.sh --logs
 面板由单个二进制同时提供页面与 API，直接访问面板端口即可确认链路：
 
 ```bash
-curl -i http://127.0.0.1:12395/api/auth/entry
+curl -ik https://127.0.0.1:12395/api/auth/entry
 ```
 
 - 通 → 接口正常，问题在前端页面请求（检查浏览器控制台 / 是否走了反代）

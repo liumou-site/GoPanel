@@ -43,7 +43,7 @@ go build -o GoPanel .          # 唯一入口
 ./GoPanel -h           # 看全部参数
 ```
 
-浏览器打开 <http://localhost:12395/>，未初始化时会直接跳转安装向导。
+浏览器打开 <http://localhost:12395/>（本地源码运行默认 HTTP；写 `tls_enable = true` 可开 HTTPS），未初始化时会直接跳转安装向导。
 
 ## embed 在哪、为什么不用复制
 

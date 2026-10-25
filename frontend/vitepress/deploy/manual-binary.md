@@ -28,7 +28,10 @@ chmod +x GoPanel-linux-amd64
 ./GoPanel-linux-amd64
 ```
 
-默认监听 `12395` 端口，浏览器访问 <http://localhost:12395/>。
+默认监听 `12395` 端口，浏览器访问 <http://localhost:12395/>（手动运行不带
+安装脚本的生成配置，默认 HTTP；在配置 `[server]` 段写 `tls_enable = true`
+与 `cookie_secure = true` 后重启即切换 HTTPS——首次启动自动生成自建 CA
+证书，见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)）。
 
 **默认数据库是 SQLite**：不写任何配置也能起服务，数据文件落在工作目录的
 `data/gopanel.db`（首次启动自动创建），无需安装 MySQL / PostgreSQL。

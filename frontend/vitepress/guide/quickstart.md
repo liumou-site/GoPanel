@@ -17,11 +17,13 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 ```
 [GoPanel] 访问面板   :
-[GoPanel]   http://10.0.0.2:12395
-[GoPanel]   http://127.0.0.1:12395
+[GoPanel]   https://10.0.0.2:12395
+[GoPanel]   https://127.0.0.1:12395
 ```
 
-浏览器打开打印出来的任一地址（本机试用即 <http://localhost:12395/>）：
+浏览器打开打印出来的任一地址（新装默认 HTTPS，本机试用即
+<https://localhost:12395/>；自建 CA 签发，首次访问的「不受信任」提示属预期，
+导入 CA 后消除，见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)）：
 
 1. 系统尚未初始化时，根路径会**直接跳到安装向导**（`/#/setup`）；
 2. 在向导里设置管理员账号密码——数据库默认 SQLite、无需提前部署，

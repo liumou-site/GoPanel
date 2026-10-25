@@ -21,8 +21,10 @@ GoPanel 仅支持**二进制宿主机安装**：把单一可执行文件放到�
 curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install
 ```
 
-浏览器打开脚本打印的任一地址（本机即 <http://localhost:12395/>），按向导设置
-管理员账号（数据库默认 SQLite，无需提前部署）。
+浏览器打开脚本打印的任一地址（新装默认 HTTPS，本机即
+<https://localhost:12395/>；自建 CA 签发，首次访问提示「不受信任」属预期，
+见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)），按向导设置管理员账号
+（数据库默认 SQLite，无需提前部署）。
 
 ## 安装前的准备
 

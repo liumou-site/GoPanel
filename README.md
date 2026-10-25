@@ -54,8 +54,10 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.sh | bash -s -- -install -v dev
 ```
 
-打开脚本打印的任一地址（本机即 <http://localhost:12395/>）：系统尚未初始化时根路径会
-**直接跳转安装向导**，设置管理员账号后即可登录（数据库默认 SQLite，无需提前部署）。
+打开脚本打印的任一地址（新装默认 HTTPS，本机即 <https://localhost:12395/>；
+证书由自建 CA 签发，首次访问的「不受信任」提示属预期，导入 CA 即消除）：系统
+尚未初始化时根路径会**直接跳转安装向导**，设置管理员账号后即可登录（数据库
+默认 SQLite，无需提前部署）。
 更多安装方式（手动运行二进制 / 从源码构建）、环境要求与升级备份见
 [官网安装部署](https://docs.gopanel.liumou.site/deploy/quickstart)。
 

@@ -2,12 +2,16 @@
 
 ## 常用地址
 
+一键脚本安装默认启用 HTTPS（自建 CA 签发，协议头为 `https://`，首次访问的
+「不受信任」提示见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)）；手动运行二进制
+或配置未开 `tls_enable` 时为 `http://`。下表以 https 为例：
+
 | 地址 | 说明 |
 |------|------|
-| `http://localhost:12395/` | 管理后台（未初始化跳安装向导；已初始化未登录跳登录页） |
-| `http://localhost:12395/<随机路径>/login` | 登录页（启用安全入口后） |
-| `http://localhost:12395/setup` | 安装向导 |
-| `http://localhost:12395/swagger/index.html` | API 文档（Swagger UI） |
+| `https://localhost:12395/` | 管理后台（未初始化跳安装向导；已初始化未登录跳登录页） |
+| `https://localhost:12395/<随机路径>/login` | 登录页（启用安全入口后） |
+| `https://localhost:12395/setup` | 安装向导 |
+| `https://localhost:12395/swagger/index.html` | API 文档（Swagger UI） |
 
 ## 安全入口
 
