@@ -45,8 +45,10 @@ export type StoreRepoListResult = ListResult<StoreRepoItem>;
 export interface StoreAppItem {
   /** 下行数据：应用ID */
   id: number;
-  /** 下行数据：所属仓库标识 */
+  /** 下行数据：所属仓库标识（唯一 key） */
   repo_key: string;
+  /** 所属仓库备注名（仓库已删时回退 repo_key；卡片「商店名/唯一key」标签用） */
+  repo_name?: string;
   /** 下行数据：应用唯一标识 */
   ident: string;
   /** 下行数据：应用名 */

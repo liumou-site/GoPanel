@@ -16683,6 +16683,10 @@ const docTemplate = `{
                     "description": "仓库源主键",
                     "type": "string"
                 },
+                "repo_name": {
+                    "description": "RepoName 所属仓库备注名（列表卡片「商店名/唯一key」标签用；仓库已删时回退 repo_key）",
+                    "type": "string"
+                },
                 "repository": {
                     "description": "仓库",
                     "type": "string"

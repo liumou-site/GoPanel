@@ -32,8 +32,10 @@ type StoreAppView struct {
 	InstallPlan    []string          `json:"install_plan"`          // 安装动作预览（面板原生步骤，无脚本）
 	ProjectURL     string            `json:"project_url"`           // 展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）
 	ChannelLabel   string            `json:"channel_label"`         // 缺省版本类型展示名（稳定版 / 测试版 / 开发版）
-	ChannelList    []StoreChannel    `json:"channel_list"`          // 可选版本类型（安装时选择）
-	ArchList       []string          `json:"arch_list"`             // 支持的 CPU 架构（空表示不限）
+	// RepoName 所属仓库备注名（列表卡片「商店名/唯一key」标签用；仓库已删时回退 repo_key）
+	RepoName    string         `json:"repo_name"`
+	ChannelList []StoreChannel `json:"channel_list"` // 可选版本类型（安装时选择）
+	ArchList    []string       `json:"arch_list"`    // 支持的 CPU 架构（空表示不限）
 	// Databases 数据库关联声明（按组；空表示该应用无需数据库；name 为空时默认取 ident）
 	Databases []*StoreDatabase `json:"databases,omitempty"`
 	// Upgradable 是否可升级（已安装且商店版本新于已安装版本）
@@ -216,8 +218,13 @@ func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
 
 // toViewWithRepo 组装前端视图：额外派生「项目地址 / 作者」（依赖应用所属仓库源）
 func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, repo *storedata.Repo) *StoreAppView {
+	repoName := ``
+	if repo != nil {
+		repoName = repo.Name
+	}
 	return &StoreAppView{
 		App:          app,
+		RepoName:     repoName,
 		Types:        spec.Types,
 		ProjectURL:   ProjectURL(app, repo),
 		Options:      spec.Options,

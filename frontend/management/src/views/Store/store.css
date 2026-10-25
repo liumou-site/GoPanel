@@ -80,6 +80,18 @@
   white-space: nowrap;
 }
 
+/* 封面区名称右侧的仓库标签：商店名/唯一key，紧贴应用名；发布者仍靠右 */
+.store-app-repo {
+  flex-shrink: 0;
+  margin-inline-end: 0;
+  font-size: 11px;
+  line-height: 18px;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* 封面区名称右侧的发布者：次要文字色，靠右对齐，超长截断 */
 .store-app-publisher {
   display: inline-flex;

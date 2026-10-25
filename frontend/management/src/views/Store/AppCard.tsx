@@ -49,6 +49,14 @@ export default function AppCard({
             />
           ) : null}
           <span className="store-app-name">{app.name}</span>
+          {/* 仓库标签：商店名 + 唯一 key 拼接，区分同名应用来自哪个商店 */}
+          <Tag
+            className="store-app-repo"
+            title={`所属商店：${app.repo_name || app.repo_key}（唯一 key：${app.repo_key}）`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {app.repo_name || app.repo_key}/{app.repo_key}
+          </Tag>
           {publisher ? (
             publisherURL ? (
               <a
