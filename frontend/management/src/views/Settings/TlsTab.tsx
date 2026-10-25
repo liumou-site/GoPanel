@@ -118,7 +118,18 @@ export default function TlsTab() {
             ? "面板端口以 HTTPS 运行，切换证书源热生效（无需重启）"
             : "面板当前以 HTTP 运行"
         }
-        description={state?.hint}
+        description={
+          <span>
+            {state?.hint}{" "}
+            <Typography.Link
+              href="https://docs.gopanel.liumou.site/deploy/ca-trust"
+              target="_blank"
+              rel="noreferrer"
+            >
+              如何将自建 CA 导入系统 / 浏览器受信任区域 →
+            </Typography.Link>
+          </span>
+        }
       />
       {state ? (
         <Space direction="vertical" size={12} style={{ width: "100%" }}>

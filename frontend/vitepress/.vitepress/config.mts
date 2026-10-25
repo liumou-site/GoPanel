@@ -98,6 +98,7 @@ export default defineConfig({
           items: [
             { text: '安装向导与账号', link: '/deploy/setup' },
             { text: '常用地址与安全入口', link: '/deploy/access' },
+            { text: 'HTTPS 与自建 CA 信任', link: '/deploy/ca-trust' },
             { text: '升级与备份', link: '/deploy/upgrade' },
             { text: '部署自检与排障', link: '/deploy/troubleshooting' },
             { text: '常见问题', link: '/deploy/faq' },
