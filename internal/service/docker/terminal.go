@@ -140,7 +140,8 @@ func (s *Service) ServeDockerTerminal(w http.ResponseWriter, r *http.Request) er
 
 	select {
 	case <-wsDone:
-	case <-execClosed:
+	case err := <-execClosed:
+		_ = err
 	case <-r.Context().Done():
 	}
 	return nil

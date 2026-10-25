@@ -17,7 +17,7 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.5.1"
+gvt_version = "1.9.1"
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -182,12 +182,6 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
-# ⚠️ 暂关（存量 60+ 处未清，Temporarily OFF）：
-# 来历：05a90537 提交信息写「暂关 go_nilaway 检查」，落笔却仍是 true；c2222a5d
-# 顺手补空格放回 check_order；6ce70303 `gvt update` 重建本文件时把「暂关」那段
-# 注释一起洗掉了 —— 于是 nilaway 静默全量跑，PR 线被与改动无关的存量判红。
-# 打开它的前提是先把存量清完（a85547f4 那次正确的处置从未进 master）。
-# ⚠️ 改回 true 之前请先确认「存量已清」，不要因为上面这几行看起来像笔误就顺手改。
 enabled = false
 
 [go_test]
@@ -319,8 +313,29 @@ enabled = false
 # 安装：go install golang.org/x/vuln/cmd/govulncheck@latest
 # 扫描较慢，建议放 CI 或低频执行；默认关闭，按需开启 / Slow; recommended for CI; disabled by default:
 #   enabled = true
+# ⚠️ 本项**默认带 5 分钟超时**（timeout = 300，别的检查项默认不设超时）：
+#    它每次都要从 vuln.go.dev 现拉漏洞库，拉不到时的表现不是报错而是**一直等**——
+#    没有上界就等于流水线可能永远不结束。正常一轮约 12 秒，超时是兜底、不是常态；
+#    真要更长的预算，把下面的数字改大即可（改小同样可以，0 会被当回默认值）。
+# This check ships with a 5-minute timeout by default (timeout = 300): it pulls the
+# vulnerability DB from vuln.go.dev on every run, and when that stalls it does not
+# fail but waits — without a bound the pipeline may never finish. A normal run takes
+# ~12s, so this is a backstop, not the expected duration.
+# 连不上 vuln.go.dev 时（快速失败的那种）先重试一次，仍连不上则**跳过本项**：
+# ⚠ 提示「本轮没有结论」，不算通过、不拦提交 —— 直连公网连不上与本仓库代码无关；
+# 真实漏洞的失败不受影响，照常红。挂死不返回的那种由上面的超时兜底（超时算未通过）。
+# When vuln.go.dev is unreachable it retries once and then skips this check (a ⚠
+# notice, not a pass, non-blocking); real findings still fail. A hanging run is
+# bounded by the timeout above instead.
 # 是否启用 / Enabled
 enabled = false
+# 该项检查的超时时间（秒）；超时按未通过处理，0 或不写表示不设超时
+# （例外：govulncheck 不写时默认 300 秒 —— 它失败的方式是「一直等」，必须有上界；
+#   想用到默认值就留着这一行，想改大改小直接改数字，0 会被当回默认值）
+# Timeout for this check in seconds; a timeout counts as a failure, 0/unset means no timeout
+# (Exception: govulncheck defaults to 300s when unset — its failure mode is "wait forever",
+#  which must be bounded. Keep this line to accept the default; 0 falls back to it.)
+timeout = 300
 
 [import_blacklist]
 # 导入黑名单检查 / Import blacklist

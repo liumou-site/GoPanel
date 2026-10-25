@@ -1,6 +1,7 @@
 name = "backend"
 source = "internal/bootstrap/bootstrap.go"
 paths = ["cmd/", "internal/"]
+dep_files = ["go.mod"]
 suffixes = ["go"]
 
 [[files]]

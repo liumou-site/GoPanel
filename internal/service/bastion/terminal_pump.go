@@ -41,7 +41,8 @@ func runTerminalPumps(p *terminalPumpParams) {
 	select {
 	case <-wsDone:
 		p.Closed.mark(bastiondata.CloseBySelf, ``)
-	case <-sshClosed:
+	case err := <-sshClosed:
+		_ = err
 		p.Closed.mark(bastiondata.CloseBySelf, ``)
 	case <-p.Live.Closed():
 		// 管理员强制下线 / 空闲超时

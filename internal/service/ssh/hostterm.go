@@ -112,7 +112,8 @@ func ServeHostTerminal(w http.ResponseWriter, r *http.Request) error {
 
 	select {
 	case <-wsDone:
-	case <-ptyClosed:
+	case err := <-ptyClosed:
+		_ = err
 	case <-r.Context().Done():
 	}
 	return nil
