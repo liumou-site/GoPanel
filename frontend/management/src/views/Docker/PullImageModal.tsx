@@ -5,11 +5,12 @@
  * 因此这里只负责「创建任务」并立即把 task_id 交给上层弹进度弹窗：
  * 逐层进度走任务日志文件，关掉弹窗也能在「任务中心」看。
  *
- * 镜像源三选一（单选——别名拉取一次只能经一个站，拉完改回正式引用并清临时标签）：
- *   · 跟随系统设置（默认，行为同「系统设置 → 镜像站」）
- *   · 直连（本次不用任何加速）
- *   · 指定加速源：下拉可选「系统镜像加速列表（daemon.json）」或
- *     「在线可用加速源（status.anye.xyz）」里的站，也可手填自定义地址
+ * 镜像源单选（别名拉取一次只能经一个站，拉完自动改回正式引用并清临时标签）。
+ * 默认跟随系统设置（面板镜像站，未配置即直连——两者本就同效，不拆成两项）；
+ * 显式指定时三种来源**各自独立列表**，不混在一个下拉里：
+ *   · 面板镜像站：系统设置 → 镜像站（面板加速，单条）
+ *   · 系统镜像站：daemon.json registry-mirrors（系统加速，多条）
+ *   · 外部接口：status.anye.xyz 社区维护的在线可用加速源
  */
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -31,8 +32,8 @@ import "./docker.css";
 /** 常见示例，点击即填入输入框 */
 const SAMPLES = ["nginx:1.27", "alpine:3.20", "redis:7-alpine"];
 
-/** 镜像源模式 */
-type SourceMode = "follow" | "direct" | "pick";
+/** 镜像源模式：空串=默认（跟随系统设置），其余为三种独立来源 */
+type SourceMode = "" | "panel" | "system" | "external";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -47,14 +48,13 @@ export default function PullImageModal({
   onTaskCreated,
 }: Props) {
   const [image, setImage] = useState("");
-  const [mode, setMode] = useState<SourceMode>("follow");
-  /** 指定加速源时的地址：下拉选择或手填共用这一个值 */
+  const [mode, setMode] = useState<SourceMode>("");
   const [mirror, setMirror] = useState("");
   const [sources, setSources] = useState<DockerMirrorSourcesView | null>(null);
   const [pulling, setPulling] = useState(false);
 
-  // 弹窗打开时拉一次加速源（系统列表 + anye 在线列表 + 面板当前镜像站）；
-  // 失败不阻塞：仍可「跟随系统 / 直连 / 手填自定义」
+  // 弹窗打开时拉一次数据：面板镜像站 + 系统镜像站列表 + 外部接口列表；
+  // 失败不阻塞：默认模式仍可拉取
   useEffect(() => {
     if (!open) return;
     getDockerMirrorSources()
@@ -62,36 +62,51 @@ export default function PullImageModal({
       .catch(() => setSources(null));
   }, [open]);
 
-  /** 分组下拉：系统加速列表 + anye 在线列表（空组不出现） */
-  const groupedOptions = useMemo(() => {
-    if (!sources) return [];
-    const groups = [];
-    const system = (sources.system_mirrors || []).filter(Boolean);
-    if (system.length > 0) {
-      groups.push({
-        label: "系统镜像加速（daemon.json）",
-        options: system.map((u) => ({ value: u, label: u })),
-      });
-    }
-    const online = (sources.items || []).filter(
-      (it) => it.selectable && it.status === "online" && it.url,
-    );
-    if (online.length > 0) {
-      groups.push({
-        label: "在线可用加速源（status.anye.xyz）",
-        options: online.map((it) => ({
-          value: it.url,
-          label: `${it.name}（${it.url}）`,
-        })),
-      });
-    }
-    return groups;
+  /** 面板镜像站列表（系统设置 → 镜像站，单条；未配置为空） */
+  const panelOptions = useMemo(() => {
+    const url = (sources?.panel_mirror || "").trim();
+    return url ? [{ value: url, label: url }] : [];
   }, [sources]);
+
+  /** 系统镜像站列表（daemon.json registry-mirrors） */
+  const systemOptions = useMemo(
+    () =>
+      (sources?.system_mirrors || [])
+        .filter(Boolean)
+        .map((u) => ({ value: u, label: u })),
+    [sources],
+  );
+
+  /** 外部接口列表（status.anye.xyz，只列可选且在线的站） */
+  const externalOptions = useMemo(
+    () =>
+      (sources?.items || [])
+        .filter((it) => it.selectable && it.status === "online" && it.url)
+        .map((it) => ({ value: it.url, label: `${it.name}（${it.url}）` })),
+    [sources],
+  );
+
+  /** 当前模式对应的列表 */
+  const optionsOf = (m: SourceMode) =>
+    m === "panel"
+      ? panelOptions
+      : m === "system"
+        ? systemOptions
+        : m === "external"
+          ? externalOptions
+          : [];
+
+  const pickMode = (m: SourceMode) => {
+    setMode(m);
+    // 切换来源时预选各自列表的首项，避免提交空值
+    const first = optionsOf(m)[0]?.value;
+    setMirror(first ? String(first) : "");
+  };
 
   /** 关闭弹窗时清空上一次输入 */
   const resetAndClose = () => {
     setImage("");
-    setMode("follow");
+    setMode("");
     setMirror("");
     onCancel();
   };
@@ -103,14 +118,10 @@ export default function PullImageModal({
       return;
     }
     let mirrorParam: string | undefined;
-    if (mode === "direct") {
-      mirrorParam = "none";
-    } else if (mode === "pick") {
+    if (mode !== "") {
       const picked = mirror.trim();
       if (!/^https?:\/\/.+/.test(picked)) {
-        message.warning(
-          "请选择或填写镜像加速地址（形如 https://docker.1ms.run）",
-        );
+        message.warning("该来源下没有可选的加速地址，请改用默认或换个来源");
         return;
       }
       mirrorParam = picked;
@@ -125,6 +136,26 @@ export default function PullImageModal({
     } finally {
       setPulling(false);
     }
+  };
+
+  /** 单个来源的单选项（列表为空时置灰并说明原因） */
+  const sourceRadio = (
+    m: "panel" | "system" | "external",
+    label: string,
+    emptyHint: string,
+  ) => {
+    const disabled = optionsOf(m).length === 0;
+    return (
+      <Radio value={m} disabled={disabled}>
+        {label}
+        <Typography.Text
+          type="secondary"
+          style={{ fontSize: 12, marginLeft: 4 }}
+        >
+          {disabled ? `（${emptyHint}）` : `（${optionsOf(m).length} 个可选）`}
+        </Typography.Text>
+      </Radio>
+    );
   };
 
   return (
@@ -165,51 +196,36 @@ export default function PullImageModal({
       </Typography.Paragraph>
       <Radio.Group
         value={mode}
-        onChange={(e) => setMode(e.target.value as SourceMode)}
+        onChange={(e) => pickMode(e.target.value as SourceMode)}
         style={{ width: "100%" }}
       >
         <Space direction="vertical" size={4}>
-          <Radio value="follow">
-            跟随系统设置
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {sources?.panel_mirror
-                ? `（当前：${sources.panel_mirror}）`
-                : "（未配置镜像站，直连）"}
-            </Typography.Text>
+          <Radio value="">
+            默认（跟随系统设置
+            {sources?.panel_mirror
+              ? `，当前：${sources.panel_mirror}`
+              : "，未配置即直连"}
+            ）
           </Radio>
-          <Radio value="direct">直连（本次不用加速）</Radio>
-          <Radio value="pick">指定加速源（系统列表 / 在线可用 / 自定义）</Radio>
+          {sourceRadio("panel", "从面板镜像站选择", "未配置")}
+          {sourceRadio(
+            "system",
+            "从系统镜像站选择",
+            "daemon.json 无 registry-mirrors",
+          )}
+          {sourceRadio("external", "从外部接口选择", "暂无在线可用源")}
         </Space>
       </Radio.Group>
-      {mode === "pick" ? (
-        <Space
-          direction="vertical"
-          size={6}
+      {mode !== "" ? (
+        <Select
           style={{ width: "100%", marginTop: 8 }}
-        >
-          {groupedOptions.length > 0 ? (
-            <Select
-              placeholder="从列表选择加速源（也可在下方手填）"
-              style={{ width: "100%" }}
-              value={mirror || undefined}
-              onChange={setMirror}
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              options={groupedOptions}
-            />
-          ) : (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              加速源列表获取失败，可直接在下方手填地址
-            </Typography.Text>
-          )}
-          <Input
-            addonBefore="镜像源"
-            placeholder="https://docker.1ms.run"
-            value={mirror}
-            onChange={(e) => setMirror(e.target.value)}
-          />
-        </Space>
+          value={mirror || undefined}
+          onChange={setMirror}
+          placeholder="选择加速地址"
+          showSearch
+          optionFilterProp="label"
+          options={optionsOf(mode)}
+        />
       ) : null}
       <Alert
         type="info"
