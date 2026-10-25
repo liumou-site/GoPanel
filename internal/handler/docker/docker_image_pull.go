@@ -20,13 +20,15 @@ import (
 // @Tags docker
 // @Produce json
 // @Param image query string true "镜像引用（如 nginx:1.27、bitnami/redis:7）"
+// @Param mirror query string false "本次拉取的镜像源：空=跟随系统设置，none=直连，否则为镜像加速地址（https://host[:port]）"
 // @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
 // @Failure 400 {object} response.Body "镜像引用为空或不合法"
 // @Failure 409 {object} response.Body "同一镜像已有拉取任务进行中"
 // @Router /manager/docker/image_pull [post]
 func (h *Handler) ImagePull(c *gin.Context) {
 	image := c.Query(`image`)
-	taskID, err := h.svc.PullImageTask(image)
+	mirror := c.Query(`mirror`)
+	taskID, err := h.svc.PullImageTask(image, mirror)
 	switch {
 	case err == nil:
 		response.OK(c, gin.H{"task_id": taskID})

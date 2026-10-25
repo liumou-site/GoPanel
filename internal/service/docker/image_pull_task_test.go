@@ -53,3 +53,26 @@ func TestNormalizePullImageRefTooLong(t *testing.T) {
 		t.Errorf("超长引用应报错（长度 %d）", len(long))
 	}
 }
+
+// TestNormalizePullMirror 拉取镜像源覆盖取值的校验：
+// 空（跟随系统）与 none（直连）放行；合法 URL 去尾斜杠；非法值当场拒绝。
+func TestNormalizePullMirror(t *testing.T) {
+	for _, ok := range []struct{ in, want string }{
+		{``, ``},
+		{`  `, ``},
+		{`none`, `none`},
+		{`https://docker.1ms.run`, `https://docker.1ms.run`},
+		{`https://docker.1ms.run/`, `https://docker.1ms.run`},
+		{` http://10.0.0.2:5000 `, `http://10.0.0.2:5000`},
+	} {
+		got, err := normalizePullMirror(ok.in)
+		if err != nil || got != ok.want {
+			t.Fatalf("%q 应放行为 %q，实际 %q (err=%v)", ok.in, ok.want, got, err)
+		}
+	}
+	for _, bad := range []string{`docker.1ms.run`, `ftp://x`, `https://`, `not a url`} {
+		if _, err := normalizePullMirror(bad); err == nil {
+			t.Fatalf("%q 应被拒绝", bad)
+		}
+	}
+}

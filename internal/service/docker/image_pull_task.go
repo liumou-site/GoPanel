@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -28,8 +29,9 @@ const imageRefInvalidChars = " \t\r\n\"'\\`$&|;<>()[]{}?!#%^*=+,"
 
 // taskStepPullImageContext 手动拉取任务步骤间的共享数据。
 type taskStepPullImageContext struct {
-	svc   *Service
-	image string
+	svc    *Service
+	image  string
+	mirror string // 本次拉取的镜像源覆盖（空=跟随系统设置 / none=直连 / URL）
 }
 
 // PullImageTask 创建「拉取镜像」后台任务并返回任务 ID（弹窗 / 任务中心轮询）。
@@ -37,12 +39,16 @@ type taskStepPullImageContext struct {
 //
 // 入参先做纯校验：引用不能为空、不能超长、不能含非法字符 —— 这些在任务外
 // 拦掉，用户改了立刻知道原因，不用等任务起跑再失败。
-func (s *Service) PullImageTask(image string) (string, error) {
+func (s *Service) PullImageTask(image, mirror string) (string, error) {
 	image, err := normalizePullImageRef(image)
 	if err != nil {
 		return ``, err
 	}
-	tc := &taskStepPullImageContext{svc: s, image: image}
+	mirror, err = normalizePullMirror(mirror)
+	if err != nil {
+		return ``, err
+	}
+	tc := &taskStepPullImageContext{svc: s, image: image, mirror: mirror}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeDocker,
 		Operate:      taskdata.OperateImagePull,
@@ -68,6 +74,21 @@ func normalizePullImageRef(raw string) (string, error) {
 	return image, nil
 }
 
+// normalizePullMirror 校验拉取时选择的镜像源：空（跟随系统设置）与 none
+// （直连）放行，其余必须是 http(s) URL——别名拉取把它拼进镜像引用，非法
+// 值在这里拦掉而不是等 docker 报「invalid reference format」。
+func normalizePullMirror(raw string) (string, error) {
+	mirror := strings.TrimSpace(raw)
+	if mirror == `` || mirror == `none` {
+		return mirror, nil
+	}
+	u, err := url.Parse(mirror)
+	if err != nil || u.Host == `` || (u.Scheme != `http` && u.Scheme != `https`) {
+		return ``, fmt.Errorf(`镜像源地址非法（应为 https://host[:port]）：%s`, raw)
+	}
+	return strings.TrimRight(mirror, `/`), nil
+}
+
 // stepPull 拉取镜像（逐层实时进度）。经镜像站拉取时的拼接与临时标签清理
 // 全在 pullViaMirror 内完成；本地已有该引用时 docker pull 自带增量。
 func (tc *taskStepPullImageContext) stepPull(ctx context.Context, r *tasksvc.Runner) error {
@@ -76,7 +97,9 @@ func (tc *taskStepPullImageContext) stepPull(ctx context.Context, r *tasksvc.Run
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	if err := pullViaMirror(ctx, cli, tc.image, r); err != nil {
+	if err := pullViaMirrorP(pullViaMirrorParams{
+		ctx: ctx, cli: cli, image: tc.image, runner: r, mirror: tc.mirror,
+	}); err != nil {
 		// 拉取失败但本地已有该镜像：沿用本地镜像（与更新 / 编排口径一致），
 		// 只是提示「用的是本地已有的那份」，不算失败。
 		if exists, existErr := imageExists(ctx, cli, tc.image); existErr == nil && exists {

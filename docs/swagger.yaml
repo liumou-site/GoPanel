@@ -7522,6 +7522,10 @@ paths:
         name: image
         required: true
         type: string
+      - description: 本次拉取的镜像源：空=跟随系统设置，none=直连，否则为镜像加速地址（https://host[:port]）
+        in: query
+        name: mirror
+        type: string
       produces:
       - application/json
       responses:

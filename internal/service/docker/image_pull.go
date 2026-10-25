@@ -33,6 +33,13 @@ const dockerHubHost = `docker.io`
 // dockerHubLibraryNamespace Hub 官方镜像的隐含命名空间（library/nginx）
 const dockerHubLibraryNamespace = `library`
 
+// 拉取镜像源覆盖取值：
+//
+//	空串  = 跟随系统设置（面板镜像站，KV image_mirror，历史行为）
+//	none  = 本次直连（显式不用任何加速）
+//	URL   = 本次强制经该镜像站拉取（拉取按钮上选择的源）
+const mirrorOverrideDirect = `none`
+
 // pullViaMirror 按自定义镜像站拉取镜像；未配置镜像站（或该镜像不走 Hub）时
 // 退化为直连拉取。
 //
@@ -48,32 +55,52 @@ const dockerHubLibraryNamespace = `library`
 // 直接 `docker pull --platform` 之类的「一步到位」企图都不成立：pull 的引用
 // 就是落地的引用，Docker 没有「从 A 拉、按 B 命名」的原语。
 func pullViaMirror(ctx context.Context, cli *client.Client, image string, r *tasksvc.Runner) error {
-	mirror := dockersvc.ImageMirrorGet().Mirror
+	return pullViaMirrorP(pullViaMirrorParams{ctx: ctx, cli: cli, image: image, runner: r})
+}
+
+// pullViaMirrorParams 一次拉取的入参（镜像源覆盖见 mirrorOverrideDirect
+// 上方的取值说明）。
+type pullViaMirrorParams struct {
+	ctx    context.Context
+	cli    *client.Client
+	image  string
+	runner *tasksvc.Runner
+	mirror string // 本次拉取的镜像源覆盖：空=跟随系统设置 / none=直连 / URL
+}
+
+// pullViaMirrorP 同 pullViaMirror，但允许本次拉取覆盖镜像源：拉取按钮的
+// 「选择镜像地址」走这里；容器创建 / 编排拉取不受影响（不传覆盖，
+// 仍跟随系统设置）。
+func pullViaMirrorP(p pullViaMirrorParams) error {
+	mirror := strings.TrimSpace(p.mirror)
 	if mirror == `` {
-		return pullImageWithProgress(ctx, cli, image, r)
+		mirror = dockersvc.ImageMirrorGet().Mirror
 	}
-	exists, err := imageExists(ctx, cli, image)
+	if mirror == `` || mirror == mirrorOverrideDirect {
+		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+	}
+	exists, err := imageExists(p.ctx, p.cli, p.image)
 	if err != nil {
 		return err
 	}
 	if exists {
-		return pullImageWithProgress(ctx, cli, image, r)
+		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
 	}
-	mirrored, ok := mirrorImageRef(mirror, image)
+	mirrored, ok := mirrorImageRef(mirror, p.image)
 	if !ok {
-		r.Logf(`镜像 %s 非 Docker Hub 仓库，镜像站 %s 不适用，改直连拉取`, image, mirror)
-		return pullImageWithProgress(ctx, cli, image, r)
+		p.runner.Logf(`镜像 %s 非 Docker Hub 仓库，镜像站 %s 不适用，改直连拉取`, p.image, mirror)
+		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
 	}
-	r.Logf(`经镜像站 %s 拉取：%s`, mirror, mirrored)
-	if err := pullImageWithProgress(ctx, cli, mirrored, r); err != nil {
+	p.runner.Logf(`经镜像站 %s 拉取：%s`, mirror, mirrored)
+	if err := pullImageWithProgress(p.ctx, p.cli, mirrored, p.runner); err != nil {
 		return err
 	}
 	return adoptPulledImage(&adoptPulledImageParams{
-		ctx:      ctx,
-		cli:      cli,
-		image:    image,
+		ctx:      p.ctx,
+		cli:      p.cli,
+		image:    p.image,
 		mirrored: mirrored,
-		runner:   r,
+		runner:   p.runner,
 	})
 }
 

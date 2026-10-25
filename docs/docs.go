@@ -6663,6 +6663,12 @@ const docTemplate = `{
                         "name": "image",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "本次拉取的镜像源：空=跟随系统设置，none=直连，否则为镜像加速地址（https://host[:port]）",
+                        "name": "mirror",
+                        "in": "query"
                     }
                 ],
                 "responses": {

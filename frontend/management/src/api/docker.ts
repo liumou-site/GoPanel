@@ -201,11 +201,11 @@ export function checkDockerImageUpdates(id?: string) {
  * 手动拉取镜像（创建后台任务，返回 task_id 供弹窗 / 任务中心轮询）。
  * 按引用拉取，本地有没有都行；配置了镜像站时经其加速，拉完自动改回正式引用。
  */
-export function pullDockerImage(image: string) {
+export function pullDockerImage(image: string, mirror?: string) {
   return request<{ task_id: string }>({
     url: "/manager/docker/image_pull",
     method: "POST",
-    params: { image },
+    params: { image, mirror: mirror || undefined },
   });
 }
 
