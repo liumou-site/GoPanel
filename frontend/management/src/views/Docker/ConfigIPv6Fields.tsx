@@ -33,6 +33,7 @@ import type { DockerDaemonStatus } from "@/types/docker/response";
 import { isIPv6 } from "@/utils/netLiteral";
 import DaemonStatusTag from "./DaemonStatusTag";
 import { itemVersionOf } from "./useDaemonVersion";
+import { itemTip } from "./daemonItemMeta";
 
 /**
  * 地址池校验。
@@ -108,7 +109,7 @@ export default function ConfigIPv6Fields({
             }
             name="ipv6"
             valuePropName="checked"
-            tooltip="对应 daemon.json 的 ipv6"
+            tooltip={itemTip("ipv6")}
           >
             <Switch />
           </Form.Item>
@@ -118,7 +119,7 @@ export default function ConfigIPv6Fields({
             label="新建网络默认 IPv6"
             name="enable-ipv6"
             valuePropName="checked"
-            tooltip="对应 enable-ipv6；不勾选时跟随上面的开关"
+            tooltip={itemTip("enable-ipv6")}
           >
             <Switch disabled={!ipv6} />
           </Form.Item>
@@ -133,10 +134,7 @@ export default function ConfigIPv6Fields({
             }
             name="ip6tables"
             valuePropName="checked"
-            tooltip={
-              ip6tables.note ||
-              "用 ip6tables 下发 IPv6 的 NAT 与网络隔离规则（Docker 27 起默认开启）；26 上需同时开启试验特性"
-            }
+            tooltip={itemTip("ip6tables", ip6tables.note)}
           >
             <Switch
               disabled={!ipv6 || ip6tables.applicable === false}
@@ -151,7 +149,7 @@ export default function ConfigIPv6Fields({
             label="IPv6 地址池"
             name="fixed-cidr-v6"
             required={ipv6}
-            tooltip="固定分配给默认 bridge 网络的 IPv6 网段；开启 IPv6 时必填，留空会导致 Docker 无法启动"
+            tooltip={itemTip("fixed-cidr-v6")}
             rules={[{ validator: poolRule(ipv6) }]}
           >
             <Input
@@ -178,10 +176,7 @@ export default function ConfigIPv6Fields({
             }
             name="experimental"
             valuePropName="checked"
-            tooltip={
-              experimental.note ||
-              "对应 daemon.json 的 experimental；Docker 27 起 IPv6 / ip6tables 不再需要它"
-            }
+            tooltip={itemTip("experimental", experimental.note)}
           >
             <Switch disabled={!experimental.applicable} />
           </Form.Item>

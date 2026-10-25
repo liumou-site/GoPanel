@@ -42,6 +42,7 @@ import {
   buildSavePayload,
   mirrorsRule,
 } from "./daemonConfigForm";
+import { itemTip } from "./daemonItemMeta";
 
 export default function ConfigTab() {
   const [form] = Form.useForm();
@@ -172,7 +173,7 @@ export default function ConfigTab() {
         <Form.Item
           label="镜像加速"
           name="registry-mirrors"
-          tooltip="每行一个加速 URL，留空则取消镜像加速；结尾斜杠会自动忽略"
+          tooltip={itemTip("registry-mirrors")}
           rules={[{ validator: mirrorsRule }]}
         >
           <Input.TextArea
@@ -191,6 +192,7 @@ export default function ConfigTab() {
                 </Space>
               }
               name="cgroup-driver"
+              tooltip={itemTip("cgroup-driver")}
             >
               <Select
                 options={[
@@ -204,12 +206,20 @@ export default function ConfigTab() {
 
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Item label="日志单文件大小" name="log-max-size">
+            <Form.Item
+              label="日志单文件大小"
+              name="log-max-size"
+              tooltip={itemTip("log-max-size")}
+            >
               <Input placeholder="10m" />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item label="日志保留份数" name="log-max-file">
+            <Form.Item
+              label="日志保留份数"
+              name="log-max-file"
+              tooltip={itemTip("log-max-file")}
+            >
               <InputNumber min={1} max={100} style={{ width: "100%" }} />
             </Form.Item>
           </Col>
@@ -233,6 +243,7 @@ export default function ConfigTab() {
               }
               name="iptables"
               valuePropName="checked"
+              tooltip={itemTip("iptables")}
             >
               <Switch />
             </Form.Item>
@@ -242,14 +253,12 @@ export default function ConfigTab() {
               label={
                 <Space>
                   Live Restore
-                  <Tooltip title="Docker 守护进程崩溃时保留运行容器">
-                    ？
-                  </Tooltip>
                   <DaemonStatusTag item={itemOf("live-restore")} />
                 </Space>
               }
               name="live-restore"
               valuePropName="checked"
+              tooltip={itemTip("live-restore")}
             >
               <Switch />
             </Form.Item>

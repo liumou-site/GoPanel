@@ -27,6 +27,7 @@ import {
   ulimitRule,
 } from "./daemonAdvancedFields";
 import DaemonStatusTag from "./DaemonStatusTag";
+import { itemTip } from "./daemonItemMeta";
 
 export default function ConfigRuntimeFields({
   status,
@@ -86,7 +87,7 @@ export default function ConfigRuntimeFields({
               </Space>
             }
             name="data-root"
-            tooltip="Docker 数据存储路径；它所在文件系统决定下面能选哪些存储驱动"
+            tooltip={itemTip("data-root")}
           >
             <Input placeholder="/var/lib/docker" className="pm-mono" />
           </Form.Item>
@@ -100,7 +101,7 @@ export default function ConfigRuntimeFields({
               </Space>
             }
             name="storage-driver"
-            tooltip="候选按数据根目录所在文件系统收窄：不支持的驱动不会出现在这里"
+            tooltip={itemTip("storage-driver")}
             extra={storageDriverNote(status, dataRoot, probedRoot)}
           >
             {driverField}
@@ -117,7 +118,7 @@ export default function ConfigRuntimeFields({
               </Space>
             }
             name="default-address-pool"
-            tooltip="容器网络从哪段地址分配 IP；与 bip 二选一"
+            tooltip={itemTip("default-address-pool")}
             rules={[{ validator: ipv4CidrRule }, poolConflictRule("bip")]}
           >
             <Input placeholder="10.20.0.0/16" />
@@ -127,7 +128,7 @@ export default function ConfigRuntimeFields({
           <Form.Item
             label="子网前缀长度"
             name="default-address-pool-size"
-            tooltip="每个容器网络从地址池切出的子网大小，需大于地址池自身的前缀"
+            tooltip={itemTip("default-address-pool-size")}
           >
             <InputNumber
               min={1}
@@ -147,7 +148,7 @@ export default function ConfigRuntimeFields({
               </Space>
             }
             name="bip"
-            tooltip="直接指定默认 bridge 网络的网关；与地址池二选一"
+            tooltip={itemTip("bip")}
             rules={[
               { validator: bipRule },
               poolConflictRule("default-address-pool"),
@@ -159,7 +160,11 @@ export default function ConfigRuntimeFields({
       </Row>
       <Row gutter={16}>
         <Col span={8}>
-          <Form.Item label="最大并行下载数" name="max-concurrent-downloads">
+          <Form.Item
+            label="最大并行下载数"
+            name="max-concurrent-downloads"
+            tooltip={itemTip("max-concurrent-downloads")}
+          >
             <InputNumber
               min={1}
               max={100}
@@ -169,7 +174,11 @@ export default function ConfigRuntimeFields({
           </Form.Item>
         </Col>
         <Col span={8}>
-          <Form.Item label="最大并行上传数" name="max-concurrent-uploads">
+          <Form.Item
+            label="最大并行上传数"
+            name="max-concurrent-uploads"
+            tooltip={itemTip("max-concurrent-uploads")}
+          >
             <InputNumber
               min={1}
               max={100}
@@ -189,7 +198,7 @@ export default function ConfigRuntimeFields({
               </Space>
             }
             name="ulimit-nofile"
-            tooltip="容器默认 nofile 限制，可写 65535 或 1024/65535"
+            tooltip={itemTip("ulimit-nofile")}
             rules={[{ validator: ulimitRule }]}
           >
             <Input placeholder="1024/65535" />
@@ -199,7 +208,7 @@ export default function ConfigRuntimeFields({
           <Form.Item
             label="最大进程数（nproc）"
             name="ulimit-nproc"
-            tooltip="容器默认 nproc 限制"
+            tooltip={itemTip("ulimit-nproc")}
             rules={[{ validator: ulimitRule }]}
           >
             <Input placeholder="4096/65535" />
