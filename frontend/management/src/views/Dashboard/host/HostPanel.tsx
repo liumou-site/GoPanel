@@ -21,6 +21,7 @@ import LoadCard from "./LoadCard";
 import ResourceCards from "./ResourceCards";
 import DiskList from "./DiskList";
 import NetworkCard from "./NetworkCard";
+import PanelRuntimeCard from "./PanelRuntimeCard";
 import TempCard from "./TempCard";
 import "./host.css";
 
@@ -132,6 +133,7 @@ export default function HostPanel() {
           cpuCores={env?.cpu_cores}
         />
       </Card>
+      <PanelRuntimeCard />
       <EnvironmentCard env={env} loading={loading} sampledAt={envSampledAt} />
       <LoadCard metrics={metrics} loading={loading} cpuCores={env?.cpu_cores} />
       <TempCard temps={metrics?.temps} loading={loading} />

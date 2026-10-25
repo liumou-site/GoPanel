@@ -5,6 +5,7 @@ import type { PortQuery } from "@/types/system/request";
 import type {
   HostEnvironment,
   HostOverview,
+  PanelRuntime,
   PortOverview,
 } from "@/types/system/response";
 
@@ -61,5 +62,13 @@ export function getHostPorts(params: PortQuery = {}) {
     url: "/system/ports",
     method: "GET",
     params,
+  });
+}
+
+/** 主程序运行信息（面板进程自身；选中节点时为该节点的面板进程） */
+export function getPanelRuntime() {
+  return request<PanelRuntime>({
+    url: "/system/panel",
+    method: "GET",
   });
 }

@@ -39,6 +39,8 @@ func (h *Handler) RegisterRead(g *gin.RouterGroup) {
 	g.GET(`metrics`, h.Metrics)
 	g.GET(`overview`, h.Overview)
 	g.GET(`ports`, h.Ports)
+	// 主程序自身运行信息（只读；经节点前缀访问时为该节点面板进程）
+	g.GET(`panel`, h.Panel)
 }
 
 // RegisterAgent 注册 agent 链端点（只读 + 实时指标 WebSocket）。
