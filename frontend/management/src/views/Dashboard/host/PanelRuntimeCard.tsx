@@ -3,14 +3,20 @@
  *
  * 与宿主机指标互补——宿主资源看整机，这里只看面板进程自己：
  * CPU 占用、内存（RSS / Go 堆）、goroutine / 线程、GC 统计、版本与运行时长。
- * CPU 为相邻两次请求间的增量采样（5s 轮询即 5s 窗口占用），多核可超 100%。
- * 选中节点时展示的是该节点面板进程的数据（/system 域随节点反代）。
+ * 数据走 WS 实时流（默认 1 秒一帧；远程节点下 WS 被会话约束阻断时自动
+ * 降级为 10 秒轮询）；选中节点时展示的是该节点面板进程的数据。
  */
-import { useCallback, useEffect, useState } from "react";
-import { Badge, Card, Col, Row, Space, Statistic, Tag, Typography } from "antd";
-import type { PanelRuntime } from "@/types/system/response";
-import { getPanelRuntime } from "@/api/system";
-import { reportError } from "@/utils/error";
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Row,
+  Statistic,
+  Tag,
+  Typography,
+} from "antd";
+import { usePanelRuntimeStream } from "@/hooks/usePanelRuntimeStream";
 
 /** 运行时长格式化：3天4小时 / 5小时12分 / 45秒 */
 function formatUptime(sec: number): string {
@@ -23,19 +29,8 @@ function formatUptime(sec: number): string {
 }
 
 export default function PanelRuntimeCard() {
-  const [info, setInfo] = useState<PanelRuntime | null>(null);
-
-  const load = useCallback(() => {
-    getPanelRuntime()
-      .then(setInfo)
-      .catch((e) => reportError(e, "读取面板运行信息"));
-  }, []);
-
-  useEffect(() => {
-    load();
-    const timer = window.setInterval(load, 5000);
-    return () => window.clearInterval(timer);
-  }, [load]);
+  const { info, status, degraded, error, reconnect } = usePanelRuntimeStream();
+  const streaming = status === "streaming";
 
   return (
     <Card
@@ -43,13 +38,27 @@ export default function PanelRuntimeCard() {
       title="面板运行信息"
       extra={
         info ? (
-          <Space size={6}>
+          <span className="panel-runtime-extra">
             <Tag color="blue">v{info.version}</Tag>
             {info.package && info.package !== `free` ? (
               <Tag color="gold">{info.package}</Tag>
             ) : null}
-            <Badge status="processing" text={`PID ${info.pid}`} />
-          </Space>
+            <Badge
+              status={streaming ? "processing" : degraded ? "warning" : "error"}
+              text={
+                streaming
+                  ? `实时推送 · PID ${info.pid}`
+                  : degraded
+                    ? `轮询刷新 · PID ${info.pid}`
+                    : `连接失败 · PID ${info.pid}`
+              }
+            />
+            {!streaming ? (
+              <Button size="small" type="link" onClick={reconnect}>
+                重连
+              </Button>
+            ) : null}
+          </span>
         ) : null
       }
     >
@@ -124,7 +133,7 @@ export default function PanelRuntimeCard() {
           </Row>
         </>
       ) : (
-        <Typography.Text type="secondary">加载中…</Typography.Text>
+        <Typography.Text type="secondary">{error || "连接中…"}</Typography.Text>
       )}
     </Card>
   );

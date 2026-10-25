@@ -1,6 +1,6 @@
 /** 宿主机运行环境与实时性能指标 API（后台仪表盘使用） */
 
-import { request, nodeScopedWsUrl } from "@/api/client";
+import { request, streamWsUrl } from "@/api/client";
 import type { PortQuery } from "@/types/system/request";
 import type {
   HostEnvironment,
@@ -16,9 +16,9 @@ export function getHostEnvironment() {
   });
 }
 
-export function getHostOverview() {
+export function getHostOverview(nodeUuid = "") {
   return request<HostOverview>({
-    url: "/system/overview",
+    url: nodeUuid ? `/node/${nodeUuid}/system/overview` : "/system/overview",
     method: "GET",
   });
 }
@@ -39,9 +39,11 @@ export interface HostMetricsTicket {
  * 浏览器 WebSocket 无法携带 Authorization 头，故先经登录态接口取票据，
  * 再凭票据连接 `/api/system/metrics_stream`。
  */
-export function createHostMetricsTicket() {
+export function createHostMetricsTicket(nodeUuid = "") {
   return request<HostMetricsTicket>({
-    url: "/system/metrics_ticket",
+    url: nodeUuid
+      ? `/node/${nodeUuid}/system/metrics_ticket`
+      : "/system/metrics_ticket",
     method: "POST",
   });
 }
@@ -53,8 +55,16 @@ export function createHostMetricsTicket() {
  * 子节点 agent（X-Node-Token 由网关附加），票据由目标节点签发与核销；
  * 本机时保持原直连路径。
  */
-export function hostMetricsStreamUrl(ticket: string): string {
-  return `${nodeScopedWsUrl("/system/metrics_stream")}?ticket=${encodeURIComponent(ticket)}`;
+export function hostMetricsStreamUrl(ticket: string, nodeUuid = ""): string {
+  return `${streamWsUrl("/system/metrics_stream", nodeUuid)}?ticket=${encodeURIComponent(ticket)}`;
+}
+
+/**
+ * 主程序运行信息流 WebSocket 地址（含节点前缀与票据）。
+ * nodeUuid 非空时恒定指向该节点（监控抽屉查看任意节点），否则跟随当前选中。
+ */
+export function panelRuntimeStreamUrl(ticket: string, nodeUuid = ""): string {
+  return `${streamWsUrl("/system/panel_stream", nodeUuid)}?ticket=${encodeURIComponent(ticket)}`;
 }
 
 export function getHostPorts(params: PortQuery = {}) {

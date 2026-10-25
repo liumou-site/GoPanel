@@ -58,20 +58,23 @@ function wsSupported(): boolean {
   return typeof window !== "undefined" && "WebSocket" in window;
 }
 
-export function useHostMetricsStream(): HostMetricsStream {
+export function useHostMetricsStream(
+  nodeUuid = "",
+  enabled = true,
+): HostMetricsStream {
   const [metrics, setMetrics] = useState<HostMetrics | null>(null);
   const [status, setStatus] = useState<HostMetricsStreamStatus>("idle");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [degraded, setDegraded] = useState(false);
-  // 节点 UUID 参与连接生命周期：切换节点（含本机 ↔ 远程）时重建 WS，
-  // 保证连到的是当前选中节点；空串表示本机
+  // 节点 UUID 参与连接生命周期：显式指定（节点监控抽屉查看任意节点）优先，
+  // 否则跟随当前选中节点；切换（含本机 ↔ 远程）时重建 WS。空串表示本机
   const { current } = useNode();
-  const nodeKey = current?.uuid ?? "";
+  const nodeKey = nodeUuid !== "" ? nodeUuid : (current?.uuid ?? "");
   // 远程节点（明确选中子节点）时 WS 的会话约束会退化：浏览器 WS 握手无法
   // 携带 Authorization 头，主节点 `/node/<uuid>/...` 会话链只能靠 Cookie 通过
   // （AuthRequired），Cookie 缺失/过期时握手 401 而 REST（带 Bearer）不受影响。
   // 此时降级为 REST 轮询兜底，保证性能数据仍可见。
-  const isRemote = !!current && current.uuid !== ALL_NODES;
+  const isRemote = nodeKey !== "" && nodeKey !== ALL_NODES;
 
   const wsRef = useRef<WebSocket | null>(null);
   const retryTimerRef = useRef<number | null>(null);
@@ -130,8 +133,8 @@ export function useHostMetricsStream(): HostMetricsStream {
   const connect = useCallback(() => {
     // 每次发起连接前清掉待重试的定时器，避免重试与重连同时建连
     clearRetryTimer();
-    if (!aliveRef.current || !wsSupported()) {
-      setStatus("error");
+    if (!enabled || !aliveRef.current || !wsSupported()) {
+      setStatus(enabled ? "error" : "idle");
       return;
     }
     // 捕获当前代数：异步回调里校验，节点切换/卸载后旧代回调一律作废，
@@ -139,10 +142,10 @@ export function useHostMetricsStream(): HostMetricsStream {
     const gen = genRef.current;
     const stale = () => !aliveRef.current || gen !== genRef.current;
     setStatus("connecting");
-    createHostMetricsTicket()
+    createHostMetricsTicket(nodeKey)
       .then(({ ticket }) => {
         if (stale()) return;
-        const ws = new WebSocket(hostMetricsStreamUrl(ticket));
+        const ws = new WebSocket(hostMetricsStreamUrl(ticket, nodeKey));
         wsRef.current = ws;
 
         ws.onopen = () => {
@@ -185,7 +188,7 @@ export function useHostMetricsStream(): HostMetricsStream {
         // 票据失败与断开同策略：退避重试，超限才置 error
         scheduleRetry();
       });
-  }, [nodeKey, clearRetryTimer, scheduleRetry]);
+  }, [nodeKey, enabled, clearRetryTimer, scheduleRetry]);
   connectRef.current = connect;
 
   /** 手动重连：重置重试计数后走完整建连流程 */
@@ -221,7 +224,7 @@ export function useHostMetricsStream(): HostMetricsStream {
     let alive = true;
     const load = async () => {
       try {
-        const overview = await getHostOverview();
+        const overview = await getHostOverview(nodeKey);
         if (!alive) return;
         setMetrics(overview.metrics ?? null);
         setWarnings(overview.metrics?.warnings ?? []);
@@ -235,7 +238,7 @@ export function useHostMetricsStream(): HostMetricsStream {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [status, isRemote, nodeKey]);
+  }, [status, isRemote, nodeKey, enabled]);
 
   return { metrics, status, warnings, degraded, reconnect };
 }

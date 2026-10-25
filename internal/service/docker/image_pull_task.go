@@ -75,18 +75,28 @@ func normalizePullImageRef(raw string) (string, error) {
 }
 
 // normalizePullMirror 校验拉取时选择的镜像源：空（跟随系统设置）与 none
-// （直连）放行，其余必须是 http(s) URL——别名拉取把它拼进镜像引用，非法
-// 值在这里拦掉而不是等 docker 报「invalid reference format」。
+// （直连）放行；其余两种形态都合法——完整 http(s) URL（外部接口 / daemon
+// registry-mirrors 的存储形态）或裸 主机[:端口]（面板镜像站的存储形态，
+// 镜像引用拼接本就不带协议）。别名拉取把它拼进镜像引用前在这里拦掉非法
+// 值，而不是等 docker 报「invalid reference format」。
 func normalizePullMirror(raw string) (string, error) {
 	mirror := strings.TrimSpace(raw)
 	if mirror == `` || mirror == `none` {
 		return mirror, nil
 	}
-	u, err := url.Parse(mirror)
-	if err != nil || u.Host == `` || (u.Scheme != `http` && u.Scheme != `https`) {
-		return ``, fmt.Errorf(`镜像源地址非法（应为 https://host[:port]）：%s`, raw)
+	if u, err := url.Parse(mirror); err == nil && (u.Scheme == `http` || u.Scheme == `https`) {
+		if u.Host == `` {
+			return ``, fmt.Errorf(`镜像源地址非法（应为 https://host[:port] 或 host[:port]）：%s`, raw)
+		}
+		return strings.TrimRight(mirror, `/`), nil
 	}
-	return strings.TrimRight(mirror, `/`), nil
+	// 裸主机形态：去尾斜杠后须像主机名（含点或带端口），不含空白与路径分隔符
+	host := strings.TrimRight(mirror, `/`)
+	if host == `` || strings.ContainsAny(host, " 	") || strings.Contains(host, `/`) ||
+		(!strings.Contains(host, `.`) && !strings.Contains(host, `:`)) {
+		return ``, fmt.Errorf(`镜像源地址非法（应为 https://host[:port] 或 host[:port]）：%s`, raw)
+	}
+	return host, nil
 }
 
 // stepPull 拉取镜像（逐层实时进度）。经镜像站拉取时的拼接与临时标签清理

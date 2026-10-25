@@ -85,7 +85,12 @@ func TestServeMetricsStreamPush(t *testing.T) {
 	if err := ws.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	var frame wsMetricsFrame
+	var frame struct {
+		Event string `json:"event"`
+		Data  *struct {
+			CollectedAt int64 `json:"collected_at"`
+		} `json:"data"`
+	}
 	if err := ws.ReadJSON(&frame); err != nil {
 		t.Fatalf(`读取首帧失败: %v`, err)
 	}

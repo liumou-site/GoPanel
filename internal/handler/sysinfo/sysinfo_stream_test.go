@@ -8,9 +8,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
@@ -60,5 +63,58 @@ func TestMetricsStreamRoutesRegistered(t *testing.T) {
 	}
 	if rec2.Code != http.StatusForbidden {
 		t.Fatalf(`无票据应返回 403，实际 %d`, rec2.Code)
+	}
+}
+
+// TestPanelStreamRouteRegisteredAndPushes 主程序运行信息流：路由注册
+// （免登录组）+ 凭合法票据升级后首帧即收到 panel 事件（含运行时长与版本）。
+func TestPanelStreamRouteRegisteredAndPushes(t *testing.T) {
+	engine := newStreamTestEngine()
+
+	// 无票据：应到 handler（403）而非 404
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, `/api/system/panel_stream`, nil))
+	if rec.Code == http.StatusNotFound {
+		t.Fatal(`GET /api/system/panel_stream 未注册（404）`)
+	}
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf(`无票据应返回 403，实际 %d`, rec.Code)
+	}
+
+	// 合法票据：升级后首帧为 panel 事件（升级端点用真实 WS 握手）
+	ticket, _, err := sysinfo.IssueMetricsTicket()
+	if err != nil {
+		t.Fatalf(`签发票据失败: %v`, err)
+	}
+	srv := httptest.NewServer(engine)
+	defer srv.Close()
+	url := `ws` + strings.TrimPrefix(srv.URL, `http`) +
+		`/api/system/panel_stream?ticket=` + url.QueryEscape(ticket)
+	wsConn, _, err := websocket.DefaultDialer.Dial(url, nil)
+	if err != nil {
+		t.Fatalf(`凭票据升级失败: %v`, err)
+	}
+	defer func() { _ = wsConn.Close() }()
+	_, msg, err := wsConn.ReadMessage()
+	if err != nil {
+		t.Fatalf(`读取首帧失败: %v`, err)
+	}
+	var frame struct {
+		Event string `json:"event"`
+		Data  *struct {
+			Version    string  `json:"version"`
+			UptimeSec  int64   `json:"uptime_sec"`
+			PID        int     `json:"pid"`
+			CPUPercent float64 `json:"cpu_percent"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(msg, &frame); err != nil {
+		t.Fatalf(`首帧解析失败: %v（%s）`, err, msg)
+	}
+	if frame.Event != `panel` || frame.Data == nil {
+		t.Fatalf(`首帧应为 panel 事件，实际 %s（%s）`, frame.Event, msg)
+	}
+	if frame.Data.Version == `` || frame.Data.PID <= 0 || frame.Data.UptimeSec < 0 {
+		t.Fatalf(`运行信息字段异常: %s`, msg)
 	}
 }

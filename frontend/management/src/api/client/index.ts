@@ -48,6 +48,7 @@ export {
   nodePrefixFor,
   nodeUUIDFromUrl,
   nodeScopedWsUrl,
+  streamWsUrl,
   resetActiveNodeIfMatches,
   wsNodePrefix,
   type ActiveNode,

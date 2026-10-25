@@ -187,6 +187,17 @@ export function wsNodePrefix(path: string): string {
 }
 
 /**
+ * 生成资源流 WebSocket 地址：显式 nodeUuid 优先（监控抽屉查看任意节点），
+ * 否则跟随当前选中节点（见 wsNodePrefix）。
+ */
+export function streamWsUrl(path: string, nodeUuid = ""): string {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const base = import.meta.env.BASE_URL || "/";
+  const prefix = nodeUuid ? `/node/${nodeUuid}` : wsNodePrefix(path);
+  return `${proto}://${location.host}${base}api${prefix}${path}`;
+}
+
+/**
  * 生成 WebSocket 地址（含安全入口前缀与节点前缀），供各资源 WS 流复用。
  *
  * 例：本机 → ws://host/api/system/metrics_stream?ticket=…

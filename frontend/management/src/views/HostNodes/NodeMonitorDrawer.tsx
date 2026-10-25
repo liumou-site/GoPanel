@@ -2,10 +2,11 @@
  * 节点监控抽屉：实时性能 + 历史曲线
  *
  * 数据来源：
- *   - 实时：GET /api/node/<uuid>/system/overview（主节点反代到节点），10 秒轮询。
- *     与历史曲线共用同一次取数节奏，保持图表数据源单一；实时指标流虽有
- *     WS 隧道可用（见 useHostMetricsStream），但抽屉面向单节点查看场景，
- *     轮询已足够且实现更简单；
+ *   - 实时：WS /api/node/<uuid>/system/metrics_stream（主节点反代隧道到节点），
+ *     每秒推送；浏览器 WS 无法携带 Authorization 头、远程握手只剩会话 Cookie
+ *     一条通道，失败时自动降级为 10 秒 REST 轮询同一 overview（见
+ *     useHostMetricsStream 的显式节点模式）；环境信息（CPU 核数等）随首次
+ *     overview 一次取全，不再参与轮询；
  *   - 历史：GET /api/hostnode/<uuid>/metrics?range=…（主节点侧时序库，已分桶聚合）。
  *
  * 两个请求都写全路径、不经全局节点前缀改写——抽屉看的是「这一台」，
@@ -15,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, Drawer, Radio, Row, Col, Space, Tag } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { getHostNodeMetrics, getNodeSystemOverview } from "@/api/hostnode";
+import { useHostMetricsStream } from "@/hooks/useHostMetricsStream";
 import type {
   HostNodeItem,
   HostNodeMetricRange,
@@ -29,9 +31,6 @@ import MetricTrendChart, { type TrendPoint } from "./MetricTrendChart";
 // 复用仪表盘的宿主机卡片样式（那些组件只带自身逻辑，样式在模块目录内的 host.css）
 import "@/views/Dashboard/host/host.css";
 import "./hostnodes.css";
-
-/** 实时指标轮询间隔（毫秒） */
-const REALTIME_INTERVAL = 10000;
 
 /** 可选时间区间 */
 const RANGE_OPTIONS: { label: string; value: HostNodeMetricRange }[] = [
@@ -67,31 +66,35 @@ export default function NodeMonitorDrawer({
 }: NodeMonitorDrawerProps) {
   const uuid = node?.uuid || "";
   const [overview, setOverview] = useState<HostOverview | null>(null);
-  const [realtimeError, setRealtimeError] = useState("");
+  const [envError, setEnvError] = useState("");
   const [series, setSeries] = useState<HostNodeMetricSeries | null>(null);
   const [range, setRange] = useState<HostNodeMetricRange>("1h");
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  /** 实时指标轮询（节点侧返回环境 + 指标一次取全） */
-  const loadRealtime = useCallback(async () => {
-    if (!uuid) return;
-    try {
-      setOverview(await getNodeSystemOverview(uuid));
-      setRealtimeError("");
-    } catch (err) {
-      setRealtimeError(reportError(err, "读取节点实时指标失败"));
-    }
-  }, [uuid]);
+  // 实时指标走 WS 流（显式绑定本抽屉节点，切换 / 关闭抽屉自动重连或断开；
+  // 远程节点 WS 被会话约束阻断时 hook 内部降级为同前缀 REST 轮询）
+  const {
+    metrics: streamMetrics,
+    status: streamStatus,
+    degraded,
+    reconnect: streamReconnect,
+  } = useHostMetricsStream(uuid, !!node);
 
+  /** 环境信息一次取全（CPU 核数等进程内基本不变，不参与实时流） */
   useEffect(() => {
     if (!uuid) return;
-    void loadRealtime();
-    const timer = window.setInterval(
-      () => void loadRealtime(),
-      REALTIME_INTERVAL,
-    );
-    return () => window.clearInterval(timer);
-  }, [uuid, loadRealtime]);
+    let alive = true;
+    getNodeSystemOverview(uuid)
+      .then((data) => {
+        if (alive) setOverview(data);
+      })
+      .catch((err) => {
+        if (alive) setEnvError(reportError(err, "读取节点环境信息失败"));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [uuid]);
 
   /** 历史曲线（区间变化或手动刷新时重取） */
   const loadHistory = useCallback(async () => {
@@ -119,8 +122,10 @@ export default function NodeMonitorDrawer({
     [points],
   );
 
-  const metrics = overview?.metrics;
+  // 实时指标以 WS 流为准；环境仍取自 overview（流只推指标）
+  const metrics = streamMetrics ?? overview?.metrics;
   const env = overview?.environment;
+  const streamFailed = streamStatus === "error";
 
   return (
     <Drawer
@@ -148,13 +153,41 @@ export default function NodeMonitorDrawer({
         </Button>
       }
     >
-      <Card size="small" title="实时性能" className="hostnode-monitor-card">
-        {realtimeError ? (
+      <Card
+        size="small"
+        title="实时性能"
+        className="hostnode-monitor-card"
+        extra={
+          <Space size={6}>
+            <Tag
+              color={
+                streamStatus === "streaming"
+                  ? "green"
+                  : degraded
+                    ? "orange"
+                    : "red"
+              }
+            >
+              {streamStatus === "streaming"
+                ? "实时推送"
+                : degraded
+                  ? "轮询刷新"
+                  : "连接失败"}
+            </Tag>
+            {streamFailed ? (
+              <Button size="small" type="link" onClick={streamReconnect}>
+                重连
+              </Button>
+            ) : null}
+          </Space>
+        }
+      >
+        {envError && !metrics ? (
           <Alert
             type="warning"
             showIcon
             message="读取节点实时指标失败"
-            description={`${realtimeError}（节点离线或未接入时属正常现象，历史曲线仍可查看已采样数据）`}
+            description={`${envError}（节点离线或未接入时属正常现象，历史曲线仍可查看已采样数据）`}
           />
         ) : (
           <>

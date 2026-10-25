@@ -71,4 +71,5 @@ func (h *Handler) MetricsStream(c *gin.Context) {
 // RegisterPublic 注册免登录路由（实时指标 WebSocket，一次性票据鉴权）。
 func (h *Handler) RegisterPublic(g *gin.RouterGroup) {
 	g.GET(`metrics_stream`, h.MetricsStream)
+	g.GET(`panel_stream`, h.PanelStream)
 }

@@ -2,9 +2,12 @@
 package sysinfo
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
+	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 )
 
 // Panel 主程序（面板进程自身）的运行信息与性能数据。
@@ -17,4 +20,27 @@ import (
 // @Router /system/panel [get]
 func (h *Handler) Panel(c *gin.Context) {
 	response.OK(c, h.svc.PanelRuntime())
+}
+
+// PanelStream 主程序运行信息实时流（一次性票据鉴权，注册在免登录路由组）。
+//
+// @Summary 主程序运行信息流
+// @Description 通过一次性票据建立 WebSocket，服务端按间隔推送面板进程运行信息（CPU / 内存 / goroutine / GC 等，首帧立即下发）
+// @Tags system
+// @Param ticket query string true "一次性连接票据"
+// @Success 101 {string} string "切换为 WebSocket"
+// @Failure 403 {string} string "票据无效或已过期"
+// @Router /system/panel_stream [get]
+func (h *Handler) PanelStream(c *gin.Context) {
+	if err := h.svc.ServePanelStream(c.Writer, c.Request); err != nil {
+		if c.Writer.Written() {
+			return
+		}
+		if errors.Is(err, sysinfosvc.ErrMetricsTicketInvalid) ||
+			errors.Is(err, sysinfosvc.ErrMetricsTicketExpired) {
+			c.JSON(403, gin.H{"code": 403, "message": err.Error()})
+			return
+		}
+		c.JSON(500, gin.H{"code": 500, "message": err.Error()})
+	}
 }

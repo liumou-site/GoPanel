@@ -64,13 +64,17 @@ func TestNormalizePullMirror(t *testing.T) {
 		{`https://docker.1ms.run`, `https://docker.1ms.run`},
 		{`https://docker.1ms.run/`, `https://docker.1ms.run`},
 		{` http://10.0.0.2:5000 `, `http://10.0.0.2:5000`},
+		// 面板镜像站的存储形态：裸主机（镜像引用拼接本就不带协议）
+		{`docker.1ms.run`, `docker.1ms.run`},
+		{` docker.1ms.run:443 `, `docker.1ms.run:443`},
+		{`mirror.local/`, `mirror.local`},
 	} {
 		got, err := normalizePullMirror(ok.in)
 		if err != nil || got != ok.want {
 			t.Fatalf("%q 应放行为 %q，实际 %q (err=%v)", ok.in, ok.want, got, err)
 		}
 	}
-	for _, bad := range []string{`docker.1ms.run`, `ftp://x`, `https://`, `not a url`} {
+	for _, bad := range []string{`ftp://x`, `https://`, `not a url`, `localhost`, `-bad-`} {
 		if _, err := normalizePullMirror(bad); err == nil {
 			t.Fatalf("%q 应被拒绝", bad)
 		}

@@ -12391,6 +12391,38 @@ const docTemplate = `{
                 }
             }
         },
+        "/system/panel_stream": {
+            "get": {
+                "description": "通过一次性票据建立 WebSocket，服务端按间隔推送面板进程运行信息（CPU / 内存 / goroutine / GC 等，首帧立即下发）",
+                "tags": [
+                    "system"
+                ],
+                "summary": "主程序运行信息流",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "一次性连接票据",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "101": {
+                        "description": "切换为 WebSocket",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "票据无效或已过期",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/system/ports": {
             "get": {
                 "description": "返回宿主机监听端口（端口号、协议、监听地址与关联进程），支持按协议筛选与关键字过滤",

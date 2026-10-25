@@ -13,11 +13,17 @@ import (
 )
 
 // wsMetricsFrame 服务端 → 客户端 JSON 帧。
+//
+// Data 承载不同流的载荷（metrics 流为 *Metrics，panel 流为 *PanelRuntime），
+// 用 any 保持同一套会话 / 泵 / 票据基建服务多条实时流。
 type wsMetricsFrame struct {
-	Event string   `json:"event"`          // metrics / error / ping
-	Data  *Metrics `json:"data,omitempty"` // metrics：实时指标快照
-	Msg   string   `json:"message,omitempty"`
+	Event string `json:"event"` // metrics / panel / error / ping
+	Data  any    `json:"data,omitempty"`
+	Msg   string `json:"message,omitempty"`
 }
+
+// panelEventData 主程序运行信息流的事件名。
+const panelEventData = `panel`
 
 // metricsConfig 客户端可选下发的连接配置（省略则用服务端默认间隔）。
 type metricsConfig struct {
@@ -50,11 +56,12 @@ func pushInterval(cfg metricsConfig) time.Duration {
 // 出站帧全部经 out 通道交给写泵串行写出（gorilla 不允许并发写）；out 只在
 // 收尾处关闭，且关闭前已等全部发送方退出，杜绝向已关闭通道发送。
 type metricsSession struct {
-	svc      *Service        // 指标采集服务
-	ws       *websocket.Conn // 已升级的浏览器连接
-	out      chan outFrame   // 出站帧通道
-	failed   chan struct{}   // 写泵失败信号（sync.Once 关闭）
-	failOnce sync.Once
+	svc       *Service        // 指标采集服务
+	ws        *websocket.Conn // 已升级的浏览器连接
+	out       chan outFrame   // 出站帧通道
+	failed    chan struct{}   // 写泵失败信号（sync.Once 关闭）
+	failOnce  sync.Once
+	collector func() wsMetricsFrame // 每个推送周期采集一帧（metrics / panel 流各给各的）
 }
 
 // markFailed 标记写泵失败（幂等）。
@@ -133,7 +140,7 @@ func (c *metricsSession) pushLoop(reset <-chan time.Duration, readDone, writerFa
 		case d := <-reset:
 			ticker.Reset(d)
 		case <-ticker.C:
-			if !c.send(wsMetricsFrame{Event: metricsEventData, Data: c.svc.Metrics()}) {
+			if !c.send(c.collector()) {
 				return
 			}
 		case <-ping.C:
@@ -148,6 +155,21 @@ func (c *metricsSession) pushLoop(reset <-chan time.Duration, readDone, writerFa
 // ServeMetricsStream 处理实时指标流请求：核销票据 → 升级 WS → 定时推指标。
 // 升级前的失败以 error 返回（由调用方写 JSON 响应）；升级后接管连接并返回 nil。
 func (s *Service) ServeMetricsStream(w http.ResponseWriter, r *http.Request) error {
+	return s.serveStream(w, r, func() wsMetricsFrame {
+		return wsMetricsFrame{Event: metricsEventData, Data: s.Metrics()}
+	})
+}
+
+// ServePanelStream 主程序运行信息实时流（面板进程自身的 CPU / 内存 / GC 等，
+// 见 PanelRuntime）：与指标流同一套票据与会话基建，事件名为 panel。
+func (s *Service) ServePanelStream(w http.ResponseWriter, r *http.Request) error {
+	return s.serveStream(w, r, func() wsMetricsFrame {
+		return wsMetricsFrame{Event: panelEventData, Data: s.PanelRuntime()}
+	})
+}
+
+// serveStream 通用实时流：核销票据 → 升级 → 按 collector 周期推帧。
+func (s *Service) serveStream(w http.ResponseWriter, r *http.Request, collector func() wsMetricsFrame) error {
 	if err := consumeMetricsTicket(r.URL.Query().Get(`ticket`)); err != nil {
 		return err
 	}
@@ -161,7 +183,7 @@ func (s *Service) ServeMetricsStream(w http.ResponseWriter, r *http.Request) err
 	// 出站通道容量取 8：推送间隔最小 500ms、每帧几 KB，正常消费下永不积压；
 	// 积压只可能出现在客户端读不过来时，此时由写超时兜底断开。
 	sess := &metricsSession{
-		svc: s, ws: ws,
+		svc: s, ws: ws, collector: collector,
 		out:    make(chan outFrame, 8),
 		failed: make(chan struct{}),
 	}
@@ -178,7 +200,7 @@ func (s *Service) ServeMetricsStream(w http.ResponseWriter, r *http.Request) err
 	}()
 
 	// 首帧立即推送，前端不必空等一个间隔周期
-	if sess.send(wsMetricsFrame{Event: metricsEventData, Data: s.Metrics()}) {
+	if sess.send(collector()) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

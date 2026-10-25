@@ -54,6 +54,8 @@ func (h *Handler) RegisterAgent(g *gin.RouterGroup) {
 	h.RegisterRead(g)
 	g.POST(`metrics_ticket`, h.MetricsTicket)
 	g.GET(`metrics_stream`, h.MetricsStream)
+	// 主程序运行信息实时流：票据与指标流共用（同一次性票据，二选一流连接）
+	g.GET(`panel_stream`, h.PanelStream)
 }
 
 // Environment 运行环境信息。

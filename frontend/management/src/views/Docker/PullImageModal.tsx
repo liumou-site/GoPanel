@@ -51,15 +51,26 @@ export default function PullImageModal({
   const [mode, setMode] = useState<SourceMode>("");
   const [mirror, setMirror] = useState("");
   const [sources, setSources] = useState<DockerMirrorSourcesView | null>(null);
+  const [sourcesFailed, setSourcesFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
 
   // 弹窗打开时拉一次数据：面板镜像站 + 系统镜像站列表 + 外部接口列表；
-  // 失败不阻塞：默认模式仍可拉取
+  // 失败不阻塞（默认模式仍可拉取），但要显式标出「获取失败」并提供重试——
+  // 静默置空会让三类来源看起来「都没有数据」，与真实配置不符
+  const loadSources = () => {
+    getDockerMirrorSources()
+      .then((data) => {
+        setSources(data);
+        setSourcesFailed(false);
+      })
+      .catch(() => {
+        setSources(null);
+        setSourcesFailed(true);
+      });
+  };
   useEffect(() => {
     if (!open) return;
-    getDockerMirrorSources()
-      .then(setSources)
-      .catch(() => setSources(null));
+    loadSources();
   }, [open]);
 
   /** 面板镜像站列表（系统设置 → 镜像站，单条；未配置为空） */
@@ -77,12 +88,15 @@ export default function PullImageModal({
     [sources],
   );
 
-  /** 外部接口列表（status.anye.xyz，只列可选且在线的站） */
+  /** 外部接口列表（status.anye.xyz，可选且有地址的站；离线标注在名称里） */
   const externalOptions = useMemo(
     () =>
       (sources?.items || [])
-        .filter((it) => it.selectable && it.status === "online" && it.url)
-        .map((it) => ({ value: it.url, label: `${it.name}（${it.url}）` })),
+        .filter((it) => it.url && it.selectable !== false)
+        .map((it) => ({
+          value: it.url,
+          label: `${it.name}（${it.url}）${it.status && it.status !== "online" ? ` · ${it.status}` : ""}`,
+        })),
     [sources],
   );
 
@@ -120,7 +134,13 @@ export default function PullImageModal({
     let mirrorParam: string | undefined;
     if (mode !== "") {
       const picked = mirror.trim();
-      if (!/^https?:\/\/.+/.test(picked)) {
+      // 两种形态都合法：完整 http(s) URL（外部接口 / registry-mirrors）与
+      // 裸主机[:端口]（面板镜像站存储形态）
+      const isUrl = /^https?:\/\/.+/.test(picked);
+      const isHost =
+        /^[A-Za-z0-9][A-Za-z0-9.-]*(:\d+)?$/.test(picked) &&
+        /[.:]/.test(picked);
+      if (!isUrl && !isHost) {
         message.warning("该来源下没有可选的加速地址，请改用默认或换个来源");
         return;
       }
@@ -145,6 +165,7 @@ export default function PullImageModal({
     emptyHint: string,
   ) => {
     const disabled = optionsOf(m).length === 0;
+    const hint = sourcesFailed ? "获取失败" : emptyHint;
     return (
       <Radio value={m} disabled={disabled}>
         {label}
@@ -152,7 +173,7 @@ export default function PullImageModal({
           type="secondary"
           style={{ fontSize: 12, marginLeft: 4 }}
         >
-          {disabled ? `（${emptyHint}）` : `（${optionsOf(m).length} 个可选）`}
+          {disabled ? `（${hint}）` : `（${optionsOf(m).length} 个可选）`}
         </Typography.Text>
       </Radio>
     );
@@ -216,6 +237,16 @@ export default function PullImageModal({
           {sourceRadio("external", "从外部接口选择", "暂无在线可用源")}
         </Space>
       </Radio.Group>
+      {sourcesFailed ? (
+        <Typography.Paragraph
+          type="warning"
+          style={{ fontSize: 12, marginTop: 4 }}
+        >
+          加速源数据获取失败（面板 / 系统 / 外部接口列表不可用），可
+          <Typography.Link onClick={loadSources}> 重试</Typography.Link>
+          ；默认模式不受影响
+        </Typography.Paragraph>
+      ) : null}
       {mode !== "" ? (
         <Select
           style={{ width: "100%", marginTop: 8 }}
