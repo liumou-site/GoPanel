@@ -189,7 +189,7 @@ master:
           - arm64
           - 96C512G
       docker:
-        image: node:22-alpine
+        image: docker.cnb.cool/liumou_site/docker/node:latest
       # 检测变动构建（ISSUE #258）：官网源码/根文档未变动时整条流水线不启动
       # （含部署 stage —— 避免历史上「构建 skip、部署照跑」的假失败，
       #   实测构建 cnb-4nd-1k3o7p4b2-006）

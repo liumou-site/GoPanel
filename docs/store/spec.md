@@ -795,10 +795,11 @@ compose 模板里直接引用内置变量（面板安装时把 `data/waf` 的宿
 配套要求与行为：
 
 - **镜像需自带 coraza 模块**：动态模块与 nginx 版本 ABI 耦合，官方镜像不带。
-  请使用制品库专用镜像 `docker.cnb.cool/liumou_site/docker/nginx`
+  请使用制品库专用镜像 `docker.cnb.cool/liumou_site/docker/nginx-waf`
   （构建期已编译 `ngx_http_coraza_module.so` 与 `libcoraza.so` 并注入
-  `load_module`；见 https://cnb.cool/liumou_site/docker 项目）。普通 nginx /
-  openresty 镜像的容器，面板 WAF 设置页会提示未内置模块；
+  `load_module`；见 https://cnb.cool/liumou_site/docker 项目）。注意同仓库另有
+  `nginx-clean`，那是官方 nginx 的干净同步版、**不带** coraza，别拿它当 WAF 底座。
+  普通 nginx / openresty 镜像的容器，面板 WAF 设置页会提示未内置模块；
 - **`${STORE_WAF_DIR}` 为面板内置变量**（低版本面板不提供，模板引用它会
   因空值导致 compose 卷声明非法）：需要 WAF 的应用应在描述中注明面板
   版本要求；

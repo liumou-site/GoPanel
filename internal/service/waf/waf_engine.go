@@ -119,7 +119,8 @@ func (s *Service) installEngineInContainer() (string, error) {
 		return `容器 ` + t.container + ` 已内置 coraza-nginx 模块，无需安装`, nil
 	}
 	return ``, errInvalid(`容器 ` + t.container + ` 的镜像未内置 coraza-nginx 模块。请改用制品库专用镜像` +
-		` docker.cnb.cool/liumou_site/docker/nginx（模块已在镜像构建期编译并注入 load_module），` +
+		` docker.cnb.cool/liumou_site/docker/nginx-waf（WAF 专用版，模块已在镜像构建期编译并注入 load_module；` +
+		`注意别用同仓库的 nginx-clean，那个是干净的官方同步版、没有模块），` +
 		`或改用原生安装由面板自动编译。动态模块与 nginx 版本 ABI 耦合，面板不对运行中的容器注入 .so`)
 }
 

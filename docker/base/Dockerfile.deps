@@ -34,13 +34,8 @@
 # ============================================================
 
 # --- 阶段 1：前端依赖（node:22-alpine，与构建线同款） ---
-FROM node:22-alpine AS frontend-deps
-ARG NPM_REGISTRY="https://registry.npmmirror.com"
-ARG ALPINE_MIRROR="mirrors.tuna.tsinghua.edu.cn"
-RUN set -eux; \
-    if [ -n "$ALPINE_MIRROR" ] && [ -f /etc/apk/repositories ]; then \
-      sed -i "s|dl-cdn.alpinelinux.org|$ALPINE_MIRROR|g" /etc/apk/repositories; \
-    fi
+FROM docker.cnb.cool/liumou_site/docker/node:latest AS frontend-deps
+# node 镜像已内置 npmmirror（NPM_CONFIG_REGISTRY），无需再传 registry
 WORKDIR /fe
 # 只有依赖清单参与本层：改业务代码不会让这一层失效
 COPY frontend/management/package.json frontend/management/package-lock.json ./
@@ -53,15 +48,12 @@ COPY frontend/management/package.json frontend/management/package-lock.json ./
 RUN set -eux; \
     mkdir -p /cache/npmcache; \
     npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 \
-      --registry="$NPM_REGISTRY" --cache=/cache/npmcache
+      --cache=/cache/npmcache
 
-# --- 阶段 2：Go 模块 + 汇总（golang:1.26-alpine，与构建线同款） ---
-FROM golang:1.26-alpine
+# --- 阶段 2：Go 模块 + 汇总（本仓库 go:1.26-alpine，与构建线同款） ---
+FROM docker.cnb.cool/liumou_site/docker/go:1.26-alpine
 ARG TARGET_PLATFORMS="amd64 arm64 arm:7"
 ARG GO_BUILD_TAGS=""
-ARG GOPROXY="https://goproxy.cn,direct"
-ARG GOSUMDB="sum.golang.org https://goproxy.cn/sumdb/sum.golang.org"
-ARG ALPINE_MIRROR="mirrors.tuna.tsinghua.edu.cn"
 ARG DEPS_FINGERPRINT="unknown"
 
 ENV GOTOOLCHAIN=local \
@@ -71,17 +63,11 @@ ENV GOTOOLCHAIN=local \
     GOMODCACHE=/cache/gomodcache \
     GOCACHE=/cache/gocache
 
-RUN set -eux; \
-    if [ -n "$ALPINE_MIRROR" ] && [ -f /etc/apk/repositories ]; then \
-      sed -i "s|dl-cdn.alpinelinux.org|$ALPINE_MIRROR|g" /etc/apk/repositories; \
-    fi
-
 WORKDIR /src
 # go.mod / go.sum 决定模块图：只要这两个文件不变，「下什么」就确定
 COPY go.mod go.sum ./
 RUN set -eux; \
     mkdir -p "$GOMODCACHE" /cache/gocache; \
-    export GOPROXY="$GOPROXY" GOSUMDB="$GOSUMDB"; \
     native_os="$(go env GOOS)"; native_arch="$(go env GOARCH)"; \
     for pf in $TARGET_PLATFORMS "$native_arch"; do \
       arch="${pf%%:*}"; arm=""; \

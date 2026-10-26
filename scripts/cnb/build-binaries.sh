@@ -129,8 +129,8 @@ fi
 # shellcheck source=scripts/cnb/toolchain-image.sh
 . "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
-NODE_IMAGE="${NODE_IMAGE:-node:22-alpine}"
-GOLANG_IMAGE="${GOLANG_IMAGE:-golang:1.26-alpine}"
+NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
+GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/docker/go:1.26-alpine}"
 
 # 构建信息
 BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
@@ -350,14 +350,10 @@ docker_env() {
 		-e GOPATH="$GO_PATH_DIR" \
 		-e GOMODCACHE="$GOMODCACHE" \
 		-e GOTMPDIR="$GO_TMP_DIR" \
-		-e GOPROXY="${GOPROXY:-${GOPROXY_MIRROR:-https://goproxy.cn,direct}}" \
-		-e GOSUMDB="${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}}" \
 		-e GOTOOLCHAIN=local \
 		-e GOTELEMETRY=off \
 		-e GOFLAGS="${GOFLAGS:-}" \
 		$_docker_go_limits \
-		-e NPM_CONFIG_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
-		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-v "$ROOT_DIR:/src" \
 		-w "$docker_env_wd" \
 		"$docker_env_image" "$@"
@@ -367,8 +363,6 @@ docker_env() {
 # 用法：容器内命令前拼 `$ensure_go_dirs_cmd; <真正的命令>`。
 ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMODCACHE'"
 
-# 容器内的 apk 源替换（幂等；只对 alpine 系镜像有意义）
-apk_mirror_cmd='if [ -n "${ALPINE_MIRROR:-}" ] && [ -f /etc/apk/repositories ]; then sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; fi'
 
 # ------------------------------------------------------------
 # Go 模块依赖下载（**独立一步**：ISSUE #3 要求「后端依赖安装」单独可见）
@@ -458,7 +452,7 @@ ensure_go_mod_deps() {
 		done
 	else
 		docker_env "$GOLANG_IMAGE" /src \
-			sh -c "$apk_mirror_cmd; $ensure_go_dirs_cmd; $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags")"
+			sh -c "$ensure_go_dirs_cmd; $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags")"
 	fi
 }
 
@@ -507,7 +501,7 @@ else
 			$_install_snippet npm run build
 		)
 	else
-		docker_env "$NODE_IMAGE" /src/frontend/management sh -c "$apk_mirror_cmd; $_install_snippet npm run build"
+		docker_env "$NODE_IMAGE" /src/frontend/management sh -c "$_install_snippet npm run build"
 	fi
 	[ -d frontend/management/dist ] || die "前端构建未产出 frontend/management/dist——go:embed 将嵌入空目录"
 fi
@@ -589,7 +583,7 @@ build_one() { # build_one <goarch> <goarm> <suffix>
 		# 容器内交叉编译：CGO_ENABLED=0 下无需任何目标架构工具链 / QEMU，
 		# 容器跑本机架构，go 自己交叉出目标架构。
 		docker_env "$GOLANG_IMAGE" /src \
-			sh -c "$apk_mirror_cmd; $ensure_go_dirs_cmd; export CGO_ENABLED=0 GOOS=linux GOARCH='$_goarch' GOARM='$_goarm'; go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' ."
+			sh -c "$ensure_go_dirs_cmd; export CGO_ENABLED=0 GOOS=linux GOARCH='$_goarch' GOARM='$_goarm'; go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' ."
 	fi
 	[ -f "$_out" ] || die "未产出 $_out"
 }

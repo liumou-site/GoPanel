@@ -257,10 +257,7 @@ do_build() {
 		--build-arg "DEPS_FINGERPRINT=$DEPS_FP" \
 		--build-arg "TARGET_PLATFORMS=${TARGET_PLATFORMS:-amd64 arm64 arm:7}" \
 		--build-arg "GO_BUILD_TAGS=${GO_BUILD_TAGS:-}" \
-		--build-arg "GOPROXY=${GOPROXY:-${GOPROXY_MIRROR:-https://goproxy.cn,direct}}" \
 		--build-arg "GOSUMDB=${GOSUMDB:-${GOSUMDB_MIRROR:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}}" \
-		--build-arg "NPM_REGISTRY=${NPM_REGISTRY:-https://registry.npmmirror.com}" \
-		--build-arg "ALPINE_MIRROR=${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-t "$IMAGE_REF" . || die "缓存镜像构建失败（$IMAGE_REF）"
 
 	# 推送：失败不判红 —— 本地镜像已可被同一节点复用，
