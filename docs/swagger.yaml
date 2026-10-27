@@ -1,19 +1,33 @@
 definitions:
+  assetpack.DatabaseDump:
+    properties:
+      bytes:
+        description: 快照大小
+        type: integer
+      driver:
+        description: 驱动类型（仅 sqlite 支持快照）
+        type: string
+      file_name:
+        description: 快照在 ZIP 内的条目名
+        type: string
+    type: object
   assetpack.Package:
     properties:
       assets:
         additionalProperties:
-          items:
-            format: int32
-            type: integer
-          type: array
+          type: object
         description: 分区：表名 → 资产记录 JSON 数组
         type: object
+      database:
+        $ref: '#/definitions/assetpack.DatabaseDump'
       exported_at:
         description: 导出时间（Unix 秒）
         type: integer
       kind:
         description: 固定为 gopanel-asset-package
+        type: string
+      scope:
+        description: 导出范围：assets / full
         type: string
       version:
         description: 格式版本
@@ -21,6 +35,9 @@ definitions:
     type: object
   assetpack.Report:
     properties:
+      backup_path:
+        description: 覆盖前的库文件备份路径
+        type: string
       issues:
         description: 引用缺失
         items:
@@ -29,10 +46,21 @@ definitions:
       ok:
         description: 校验是否通过
         type: boolean
+      restarted:
+        description: 是否已写入数据库快照（需重启面板生效）
+        type: boolean
+      scope:
+        description: 包范围：assets / full
+        type: string
       sections:
         description: 各分区统计
         items:
           $ref: '#/definitions/assetpack.SectionStat'
+        type: array
+      warnings:
+        description: 导入过程中的非致命提示
+        items:
+          type: string
         type: array
     type: object
   assetpack.SectionStat:
@@ -3291,61 +3319,88 @@ paths:
       summary: 节点升级
       tags:
       - agent
-  /assetpack/export:
+  /assetpack/download:
     get:
-      description: 导出全部资产（含 uuid 引用）为 JSON 资产包，默认下载文件
+      description: 凭导出任务 ID 下载 JSON（仅资产）或 ZIP（全量）；产物保留 24 小时
+      parameters:
+      - description: 导出任务 ID
+        in: query
+        name: task_id
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: 文件下载
+          schema:
+            type: string
+        "404":
+          description: 任务不存在 / 产物已过期
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 下载导出产物
+      tags:
+      - assetpack
+  /assetpack/export:
+    post:
+      description: 创建后台导出任务并立即返回 task_id：scope=assets 导出资产 JSON，scope=full
+        导出全量 ZIP（资产 + 数据库快照 + 配置）
+      parameters:
+      - description: 导出范围：assets / full
+        in: query
+        name: scope
+        type: string
       produces:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（返回 task_id）
           schema:
-            $ref: '#/definitions/assetpack.Package'
-      summary: 导出资产包
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 已有导出任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 创建导出任务
       tags:
       - assetpack
   /assetpack/import:
     post:
       consumes:
-      - application/json
-      description: 引用校验通过后按 uuid 幂等 upsert；overwrite=true 时更新已存在记录
+      - multipart/form-data
+      description: 上传 JSON 资产包或全量 ZIP，创建后台导入任务并返回 task_id；全量包会覆盖数据库，完成后需重启面板生效
       parameters:
-      - description: uuid 冲突时更新
-        in: query
-        name: overwrite
-        type: boolean
-      - description: 仅校验不落库
-        in: query
-        name: dry_run
-        type: boolean
-      - description: 资产包
-        in: body
-        name: body
+      - description: JSON 资产包或全量 ZIP
+        in: formData
+        name: file
         required: true
-        schema:
-          $ref: '#/definitions/assetpack.Package'
+        type: file
       produces:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（返回 task_id）
           schema:
-            $ref: '#/definitions/assetpack.Report'
-      summary: 导入资产包
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 已有导入任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 导入数据
       tags:
       - assetpack
   /assetpack/validate:
     post:
       consumes:
-      - application/json
-      description: 校验被引用 uuid 是否在包内或库内
+      - multipart/form-data
+      description: 校验被引用 uuid 是否在包内或库内，不写入任何数据
       parameters:
-      - description: 资产包
-        in: body
-        name: body
+      - description: JSON 资产包或全量 ZIP
+        in: formData
+        name: file
         required: true
-        schema:
-          $ref: '#/definitions/assetpack.Package'
+        type: file
       produces:
       - application/json
       responses:
@@ -3353,7 +3408,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/assetpack.Report'
-      summary: 校验资产包
+      summary: 校验导入包
       tags:
       - assetpack
   /auth/captcha:

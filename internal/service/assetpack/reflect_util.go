@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 
+	"gorm.io/gorm/clause"
+
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 )
 
@@ -15,6 +17,15 @@ func identityKey(ptr reflect.Value, fields []string) string {
 		parts = append(parts, stringField(ptr, f))
 	}
 	return strings.Join(parts, `|`)
+}
+
+// conflictColumns 把分区的幂等列名转成 GORM 冲突键。
+func conflictColumns(sec section) []clause.Column {
+	cols := make([]clause.Column, 0, len(sec.id.cols))
+	for _, c := range sec.id.cols {
+		cols = append(cols, clause.Column{Name: c})
+	}
+	return cols
 }
 
 // toColumnSelect 把列名切片转为 GORM Select 参数字符串。

@@ -17,66 +17,131 @@ type refSpec struct {
 	target string // 被引用资产的分区键
 }
 
+// identitySpec 分区的幂等键。
+//
+// 两套表示并存：GORM 的 OnConflict 要列名，判断「库里是否已有这条记录」
+// 要按字段取值拼键，两者无法互推。
+type identitySpec struct {
+	cols   []string // 冲突列名
+	fields []string // 对应 Go 字段名
+}
+
 // section 描述一个资产分区。
 type section struct {
 	key  string             // 分区键（表名）
 	seed func() interface{} // 构造 *[]*T
 	refs []refSpec
-	// 幂等键：idCols 为冲突列名，idFields 为对应 Go 字段名（用于拼键）
-	idCols   []string
-	idFields []string
+	id   identitySpec
 }
 
-// 普通资产表以 uuid 为幂等键。
-var uuidIdentity = struct {
-	cols   []string
-	fields []string
-}{
+// uuidIdentity 普通资产表以 uuid 为幂等键。
+var uuidIdentity = identitySpec{
 	cols:   []string{`uuid`},
 	fields: []string{`Uuid`},
+}
+
+// nodeBindIdentity 上游节点绑定表没有 uuid，幂等键是（上游, 节点）组合。
+var nodeBindIdentity = identitySpec{
+	cols:   []string{`upstream_uuid`, `node_uuid`},
+	fields: []string{`UpstreamUuid`, `NodeUuid`},
 }
 
 // sections 按被依赖在前的顺序排列（保证导入时先建被引用资产）。
 func sections() []section {
 	return []section{
-		{key: assetpack.SectionDNSAccount, seed: func() interface{} { return &[]*dnsaccount.Account{} }, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionCertificate, seed: func() interface{} { return &[]*certificate.Certificate{} }, refs: []refSpec{
-			{`DNSAccountUuid`, assetpack.SectionDNSAccount},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionUpstreamNode, seed: func() interface{} { return &[]*upstream.Node{} }, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionUpstream, seed: func() interface{} { return &[]*upstream.Upstream{} }, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionUpstreamNodeBind, seed: func() interface{} { return &[]*upstream.NodeBind{} }, refs: []refSpec{
-			{`NodeUuid`, assetpack.SectionUpstreamNode},
-			{`UpstreamUuid`, assetpack.SectionUpstream},
-		}, idCols: []string{`upstream_uuid`, `node_uuid`}, idFields: []string{`UpstreamUuid`, `NodeUuid`}},
-		{key: assetpack.SectionReverseProxy, seed: func() interface{} { return &[]*proxy.ReverseProxy{} }, refs: []refSpec{
-			{`SslCertUuid`, assetpack.SectionCertificate},
-			{`UpstreamUuid`, assetpack.SectionUpstream},
-			{`ParentUuid`, assetpack.SectionReverseProxy},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionHostGroup, seed: func() interface{} { return &[]*bastion.HostGroup{} }, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionHost, seed: func() interface{} { return &[]*bastion.Host{} }, refs: []refSpec{
-			{`GroupUuid`, assetpack.SectionHostGroup},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionDatabase, seed: func() interface{} { return &[]*database.Database{} }, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionDatabaseUser, seed: func() interface{} { return &[]*database.DatabaseUser{} }, refs: []refSpec{
-			{`InstanceUuid`, assetpack.SectionDatabase},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionDatabaseGrant, seed: func() interface{} { return &[]*database.DatabaseGrant{} }, refs: []refSpec{
-			{`InstanceUuid`, assetpack.SectionDatabase},
-			{`UserUuid`, assetpack.SectionDatabaseUser},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionDatabaseMysql, seed: func() interface{} { return &[]*database.DatabaseMysql{} }, refs: []refSpec{
-			{`InstanceUuid`, assetpack.SectionDatabase},
-			{`UserUuid`, assetpack.SectionDatabaseUser},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionDatabasePg, seed: func() interface{} { return &[]*database.DatabasePostgresql{} }, refs: []refSpec{
-			{`InstanceUuid`, assetpack.SectionDatabase},
-			{`UserUuid`, assetpack.SectionDatabaseUser},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
-		{key: assetpack.SectionDatabaseMongo, seed: func() interface{} { return &[]*database.DatabaseMongodb{} }, refs: []refSpec{
-			{`InstanceUuid`, assetpack.SectionDatabase},
-			{`UserUuid`, assetpack.SectionDatabaseUser},
-		}, idCols: uuidIdentity.cols, idFields: uuidIdentity.fields},
+		{
+			key:  assetpack.SectionDNSAccount,
+			seed: func() interface{} { return &[]*dnsaccount.Account{} },
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionCertificate,
+			seed: func() interface{} { return &[]*certificate.Certificate{} },
+			refs: []refSpec{{`DNSAccountUuid`, assetpack.SectionDNSAccount}},
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionUpstreamNode,
+			seed: func() interface{} { return &[]*upstream.Node{} },
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionUpstream,
+			seed: func() interface{} { return &[]*upstream.Upstream{} },
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionUpstreamNodeBind,
+			seed: func() interface{} { return &[]*upstream.NodeBind{} },
+			refs: []refSpec{
+				{`NodeUuid`, assetpack.SectionUpstreamNode},
+				{`UpstreamUuid`, assetpack.SectionUpstream},
+			},
+			id: nodeBindIdentity,
+		},
+		{
+			key:  assetpack.SectionReverseProxy,
+			seed: func() interface{} { return &[]*proxy.ReverseProxy{} },
+			refs: []refSpec{
+				{`SslCertUuid`, assetpack.SectionCertificate},
+				{`UpstreamUuid`, assetpack.SectionUpstream},
+				{`ParentUuid`, assetpack.SectionReverseProxy},
+			},
+			id: uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionHostGroup,
+			seed: func() interface{} { return &[]*bastion.HostGroup{} },
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionHost,
+			seed: func() interface{} { return &[]*bastion.Host{} },
+			refs: []refSpec{{`GroupUuid`, assetpack.SectionHostGroup}},
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionDatabase,
+			seed: func() interface{} { return &[]*database.Database{} },
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionDatabaseUser,
+			seed: func() interface{} { return &[]*database.DatabaseUser{} },
+			refs: []refSpec{{`InstanceUuid`, assetpack.SectionDatabase}},
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionDatabaseGrant,
+			seed: func() interface{} { return &[]*database.DatabaseGrant{} },
+			refs: dbUserRefs(),
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionDatabaseMysql,
+			seed: func() interface{} { return &[]*database.DatabaseMysql{} },
+			refs: dbUserRefs(),
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionDatabasePg,
+			seed: func() interface{} { return &[]*database.DatabasePostgresql{} },
+			refs: dbUserRefs(),
+			id:   uuidIdentity,
+		},
+		{
+			key:  assetpack.SectionDatabaseMongo,
+			seed: func() interface{} { return &[]*database.DatabaseMongodb{} },
+			refs: dbUserRefs(),
+			id:   uuidIdentity,
+		},
+	}
+}
+
+// dbUserRefs 库级资产（库 / 授权 / 各类实例）共同引用实例与用户。
+func dbUserRefs() []refSpec {
+	return []refSpec{
+		{`InstanceUuid`, assetpack.SectionDatabase},
+		{`UserUuid`, assetpack.SectionDatabaseUser},
 	}
 }

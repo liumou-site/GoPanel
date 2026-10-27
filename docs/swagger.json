@@ -229,21 +229,70 @@
                 }
             }
         },
-        "/assetpack/export": {
+        "/assetpack/download": {
             "get": {
-                "description": "导出全部资产（含 uuid 引用）为 JSON 资产包，默认下载文件",
+                "description": "凭导出任务 ID 下载 JSON（仅资产）或 ZIP（全量）；产物保留 24 小时",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "assetpack"
+                ],
+                "summary": "下载导出产物",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "导出任务 ID",
+                        "name": "task_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "文件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "任务不存在 / 产物已过期",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/assetpack/export": {
+            "post": {
+                "description": "创建后台导出任务并立即返回 task_id：scope=assets 导出资产 JSON，scope=full 导出全量 ZIP（资产 + 数据库快照 + 配置）",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "assetpack"
                 ],
-                "summary": "导出资产包",
+                "summary": "创建导出任务",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "导出范围：assets / full",
+                        "name": "scope",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/assetpack.Package"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有导出任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -251,9 +300,9 @@
         },
         "/assetpack/import": {
             "post": {
-                "description": "引用校验通过后按 uuid 幂等 upsert；overwrite=true 时更新已存在记录",
+                "description": "上传 JSON 资产包或全量 ZIP，创建后台导入任务并返回 task_id；全量包会覆盖数据库，完成后需重启面板生效",
                 "consumes": [
-                    "application/json"
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -261,35 +310,27 @@
                 "tags": [
                     "assetpack"
                 ],
-                "summary": "导入资产包",
+                "summary": "导入数据",
                 "parameters": [
                     {
-                        "type": "boolean",
-                        "description": "uuid 冲突时更新",
-                        "name": "overwrite",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "仅校验不落库",
-                        "name": "dry_run",
-                        "in": "query"
-                    },
-                    {
-                        "description": "资产包",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/assetpack.Package"
-                        }
+                        "type": "file",
+                        "description": "JSON 资产包或全量 ZIP",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（返回 task_id）",
                         "schema": {
-                            "$ref": "#/definitions/assetpack.Report"
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有导入任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -297,9 +338,9 @@
         },
         "/assetpack/validate": {
             "post": {
-                "description": "校验被引用 uuid 是否在包内或库内",
+                "description": "校验被引用 uuid 是否在包内或库内，不写入任何数据",
                 "consumes": [
-                    "application/json"
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -307,16 +348,14 @@
                 "tags": [
                     "assetpack"
                 ],
-                "summary": "校验资产包",
+                "summary": "校验导入包",
                 "parameters": [
                     {
-                        "description": "资产包",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/assetpack.Package"
-                        }
+                        "type": "file",
+                        "description": "JSON 资产包或全量 ZIP",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -518,7 +557,7 @@
         },
         "/backup/export": {
             "post": {
-                "description": "创建后台导出任务并立即返回 task_id：打包 data/ 与 config/config.toml 为 ZIP，\n逐文件进度写任务日志文件（\u003ctask_id\u003e_data.task，前端实时渲染）；\n任务成功后调 /backup/download?task_id=… 下载产物（保留 24 小时）",
+                "description": "创建后台导出任务并立即返回 task_id：打包 data/ 与 config/config.toml 为 ZIP，\n逐文件进度写任务日志文件（<task_id>_data.task，前端实时渲染）；\n任务成功后调 /backup/download?task_id=… 下载产物（保留 24 小时）",
                 "produces": [
                     "application/json"
                 ],
@@ -9472,7 +9511,7 @@
                     },
                     {
                         "type": "integer",
-                        "description": "增量模式：条数上限（\u003c=0 不限）",
+                        "description": "增量模式：条数上限（<=0 不限）",
                         "name": "limit",
                         "in": "query"
                     }
@@ -10959,7 +10998,7 @@
         },
         "/ssh/private-keys/import": {
             "post": {
-                "description": "把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/\u003cname\u003e。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys",
+                "description": "把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/<name>。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys",
                 "consumes": [
                     "application/json"
                 ],
@@ -12646,7 +12685,7 @@
         },
         "/tasks/{id}/logs": {
             "get": {
-                "description": "读取任务日志文件（\u003c任务ID\u003e_\u003c类型\u003e.task）内容，供前端实时渲染进度",
+                "description": "读取任务日志文件（<任务ID>_<类型>.task）内容，供前端实时渲染进度",
                 "produces": [
                     "application/json"
                 ],
@@ -14112,12 +14151,11 @@
                     "description": "分区：表名 → 资产记录 JSON 数组",
                     "type": "object",
                     "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                            "type": "integer",
-                            "format": "int32"
-                        }
+                        "type": "object"
                     }
+                },
+                "database": {
+                    "$ref": "#/definitions/assetpack.DatabaseDump"
                 },
                 "exported_at": {
                     "description": "导出时间（Unix 秒）",
@@ -14125,6 +14163,10 @@
                 },
                 "kind": {
                     "description": "固定为 gopanel-asset-package",
+                    "type": "string"
+                },
+                "scope": {
+                    "description": "导出范围：assets / full",
                     "type": "string"
                 },
                 "version": {
@@ -14136,6 +14178,10 @@
         "assetpack.Report": {
             "type": "object",
             "properties": {
+                "backup_path": {
+                    "description": "覆盖前的库文件备份路径",
+                    "type": "string"
+                },
                 "issues": {
                     "description": "引用缺失",
                     "type": "array",
@@ -14147,11 +14193,26 @@
                     "description": "校验是否通过",
                     "type": "boolean"
                 },
+                "restarted": {
+                    "description": "是否已写入数据库快照（需重启面板生效）",
+                    "type": "boolean"
+                },
+                "scope": {
+                    "description": "包范围：assets / full",
+                    "type": "string"
+                },
                 "sections": {
                     "description": "各分区统计",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/assetpack.SectionStat"
+                    }
+                },
+                "warnings": {
+                    "description": "导入过程中的非致命提示",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
                     }
                 }
             }
@@ -15780,7 +15841,7 @@
                     }
                 },
                 "page": {
-                    "description": "当前页码（size\u003c0 时为 1）",
+                    "description": "当前页码（size<0 时为 1）",
                     "type": "integer"
                 },
                 "size": {
@@ -16044,7 +16105,7 @@
                     }
                 },
                 "page": {
-                    "description": "当前页码（size\u003c0 时为 1）",
+                    "description": "当前页码（size<0 时为 1）",
                     "type": "integer"
                 },
                 "size": {
@@ -17872,7 +17933,7 @@
                     "type": "boolean"
                 },
                 "name": {
-                    "description": "私钥文件名（留空自动命名 id_\u003ctype\u003e）",
+                    "description": "私钥文件名（留空自动命名 id_<type>）",
                     "type": "string"
                 },
                 "passphrase": {
@@ -17893,7 +17954,7 @@
             "type": "object",
             "properties": {
                 "interval": {
-                    "description": "检测间隔（秒），\u003c=0 时取默认值 180",
+                    "description": "检测间隔（秒），<=0 时取默认值 180",
                     "type": "integer"
                 },
                 "service": {
@@ -18451,6 +18512,23 @@
                 },
                 "mode": {
                     "description": "站点模式 detect / block",
+                    "type": "string"
+                }
+            }
+        },
+        "assetpack.DatabaseDump": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "description": "快照大小",
+                    "type": "integer"
+                },
+                "driver": {
+                    "description": "驱动类型（仅 sqlite 支持快照）",
+                    "type": "string"
+                },
+                "file_name": {
+                    "description": "快照在 ZIP 内的条目名",
                     "type": "string"
                 }
             }

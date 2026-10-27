@@ -1,77 +1,124 @@
-// Package assetpack 资产包（JSON）导入导出 gin 路由。
+// Package assetpack 导入导出 gin 路由：导出资产 / 全量数据、校验、导入。
+//
+// 导出与导入都经任务中心异步执行：全量档处理整个 SQLite 库（上限 1GB），
+// 同步请求必然撞前端 15 秒超时。这里只负责创建任务与产出下载。
 package assetpack
 
 import (
-	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"strings"
+	"net/url"
+	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+	taskartifact "cnb.cool/liumou178/GoPanel/internal/service/taskartifact"
 )
 
-// 资产包上传大小上限（8MB）。
-const maxPackageSize = 8 << 20
+// maxPackageSize 上传包大小上限（1GB），与导入服务侧保持一致。
+const maxPackageSize = 1 << 30
 
-// Handler 资产包路由处理器。
+// Handler 导入导出路由处理器。
 type Handler struct {
 	svc *assetpacksvc.Service
 }
 
-// New 创建资产包处理器。
+// New 创建导入导出处理器。
 func New(svc *assetpacksvc.Service) *Handler {
 	return &Handler{svc: svc}
 }
 
 // Register 注册路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
-	g.GET(`export`, h.Export)
+	g.POST(`export`, h.Export)
+	g.GET(`download`, h.Download)
 	g.POST(`validate`, h.Validate)
 	g.POST(`import`, h.Import)
 }
 
-// Export 导出全部资产为 JSON 资产包。
+// Export 创建导出后台任务。
 //
-// @Summary 导出资产包
-// @Description 导出全部资产（含 uuid 引用）为 JSON 资产包，默认下载文件
+// @Summary 创建导出任务
+// @Description scope=assets 导出资产 JSON；scope=full 导出全量 ZIP（资产 + 数据库快照 + 配置）
 // @Tags assetpack
 // @Produce json
-// @Success 200 {object} assetpack.Package "操作成功"
-// @Router /assetpack/export [get]
+// @Param scope query string false "导出范围：assets / full"
+// @Success 200 {object} response.Body "操作成功（返回 task_id）"
+// @Failure 409 {object} response.Body "已有导出任务进行中"
+// @Router /assetpack/export [post]
 func (h *Handler) Export(c *gin.Context) {
-	pkg, err := h.svc.Export()
-	if err != nil {
-		response.ServerError(c, "导出资产包失败: "+err.Error())
-		return
+	scope := assetpacksvc.NormalizeScope(c.Query(`scope`))
+	taskID, err := assetpacksvc.ExportTask(scope)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": taskID, "scope": scope})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "已有导出任务进行中，请等待其完成")
+	default:
+		response.ServerError(c, "创建导出任务失败: "+err.Error())
 	}
-	if c.Query("download") == `true` || c.Query("download") == `` {
-		name := fmt.Sprintf(`gopanel-assets-%s.json`, time.Now().Format(`20060102-150405`))
-		c.Header("Content-Disposition", `attachment; filename="`+name+`"`)
-		c.Header("Content-Type", `application/json; charset=utf-8`)
-		raw, _ := json.MarshalIndent(pkg, ``, `  `)
-		c.String(200, string(raw))
-		return
-	}
-	response.OK(c, pkg)
 }
 
-// Validate 校验资产包引用完整性（不落库）。
+// Download 下载导出产物（任务成功后调用）。
 //
-// @Summary 校验资产包
-// @Description 校验被引用 uuid 是否在包内或库内
+// @Summary 下载导出产物
+// @Description 凭导出任务 ID 下载 JSON（仅资产）或 ZIP（全量）；产物保留 24 小时
 // @Tags assetpack
-// @Accept json
+// @Produce octet-stream
+// @Param task_id query string true "导出任务 ID"
+// @Success 200 {object} string "文件下载"
+// @Failure 404 {object} response.Body "任务不存在 / 产物已过期"
+// @Router /assetpack/download [get]
+func (h *Handler) Download(c *gin.Context) {
+	taskID := c.Query(`task_id`)
+	if taskID == `` {
+		response.BadRequest(c, "task_id 不能为空")
+		return
+	}
+	m, err := tasksvc.Svc.Get(taskID)
+	if err != nil {
+		response.NotFound(c, "任务不存在")
+		return
+	}
+	if m.Operate != taskdata.OperateExport || m.Status != taskdata.StatusSuccess {
+		response.BadRequest(c, "该任务尚未成功完成，无法下载")
+		return
+	}
+	// 后缀取决于导出范围：按存在性判断（任务行没记范围，产物名已区分两档）
+	ext := assetpacksvc.ExtJSON
+	if !taskartifact.Exists(m.Id, taskdata.TypeData, ext) {
+		ext = assetpacksvc.ExtZip
+	}
+	if !taskartifact.Exists(m.Id, taskdata.TypeData, ext) {
+		response.NotFound(c, "导出产物已过期或不存在（产物保留 24 小时）")
+		return
+	}
+	name := fmt.Sprintf(`gopanel-assets-%s.%s`, time.Now().Format(`20060102-150405`), ext)
+	c.Header(`Content-Disposition`,
+		`attachment; filename="`+name+`"; filename*=UTF-8''`+url.PathEscape(name))
+	c.File(taskartifact.Path(m.Id, taskdata.TypeData, ext)) // 大包交给 net/http 流式发送
+}
+
+// Validate 校验导入包的引用完整性（不落库）。
+//
+// @Summary 校验导入包
+// @Description 校验被引用 uuid 是否在包内或库内，不写入任何数据
+// @Tags assetpack
+// @Accept multipart/form-data
 // @Produce json
-// @Param body body assetpack.Package true "资产包"
+// @Param file formData file true "JSON 资产包或全量 ZIP"
 // @Success 200 {object} assetpack.Report "操作成功"
 // @Router /assetpack/validate [post]
 func (h *Handler) Validate(c *gin.Context) {
-	pkg, err := h.readPackage(c)
+	pkg, cleanup, err := h.readPackage(c)
+	defer cleanup()
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return
@@ -84,65 +131,90 @@ func (h *Handler) Validate(c *gin.Context) {
 	response.OK(c, report)
 }
 
-// Import 校验并按 uuid 幂等导入资产包。
+// Import 校验并导入（后台任务）。
 //
-// @Summary 导入资产包
-// @Description 引用校验通过后按 uuid 幂等 upsert；overwrite=true 时更新已存在记录
+// @Summary 导入数据
+// @Description 上传 JSON 资产包或全量 ZIP，创建后台导入任务并返回 task_id；
+// @Description 全量包会覆盖数据库，完成后需重启面板生效
 // @Tags assetpack
-// @Accept json
+// @Accept multipart/form-data
 // @Produce json
-// @Param overwrite query bool false "uuid 冲突时更新"
-// @Param dry_run query bool false "仅校验不落库"
-// @Param body body assetpack.Package true "资产包"
-// @Success 200 {object} assetpack.Report "操作成功"
+// @Param file formData file true "JSON 资产包或全量 ZIP"
+// @Success 200 {object} response.Body "操作成功（返回 task_id）"
+// @Failure 409 {object} response.Body "已有导入任务进行中"
 // @Router /assetpack/import [post]
 func (h *Handler) Import(c *gin.Context) {
-	pkg, err := h.readPackage(c)
+	fh, err := c.FormFile(`file`)
 	if err != nil {
-		response.BadRequest(c, err.Error())
+		response.BadRequest(c, "请选择要导入的文件")
 		return
 	}
-	opts := &assetpack.ImportOptions{
-		DryRun:    c.Query("dry_run") == `true`,
-		Overwrite: c.Query("overwrite") == `true`,
-	}
-	report, err := h.svc.Import(pkg, opts)
-	if err != nil {
-		response.ServerError(c, "导入资产包失败: "+err.Error())
+	if fh.Size > maxPackageSize {
+		response.BadRequest(c, fmt.Sprintf("导入包过大（上限 %d 字节）", maxPackageSize))
 		return
 	}
-	response.OK(c, report)
+	src, err := fh.Open()
+	if err != nil {
+		response.ServerError(c, "读取上传文件失败")
+		return
+	}
+	defer func() { _ = src.Close() }()
+	// 先落后台任务能自己读的临时文件：整个包不能读进内存
+	tmp, err := os.CreateTemp(``, `gopanel-import-*`)
+	if err != nil {
+		response.ServerError(c, "创建临时文件失败: "+err.Error())
+		return
+	}
+	tmpPath := tmp.Name()
+	if _, err := io.Copy(tmp, io.LimitReader(src, maxPackageSize)); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+		response.ServerError(c, "保存上传文件失败: "+err.Error())
+		return
+	}
+	_ = tmp.Close()
+	// 临时文件所有权交给任务：这里不能 defer 删，否则后台任务还没读到包就没了
+	taskID, err := assetpacksvc.ImportTask(tmpPath)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": taskID, "message": "导入任务已创建"})
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.Conflict(c, "已有导入任务进行中，请等待其完成")
+	default:
+		response.ServerError(c, "创建导入任务失败: "+err.Error())
+	}
 }
 
-// readPackage 从请求体（JSON）或上传文件（字段 file）读取资产包。
-func (h *Handler) readPackage(c *gin.Context) (*assetpack.Package, error) {
-	raw, err := h.readRaw(c)
+// readPackage 把上传内容落到临时文件并解析成包；返回清理函数。
+func (h *Handler) readPackage(c *gin.Context) (*assetpack.Package, func(), error) {
+	fh, err := c.FormFile(`file`)
 	if err != nil {
-		return nil, err
+		return nil, func() {}, fmt.Errorf(`请选择导入包文件`)
 	}
-	pkg := &assetpack.Package{}
-	if err := json.Unmarshal(raw, pkg); err != nil {
-		return nil, fmt.Errorf(`资产包不是合法 JSON：%v`, err)
+	if fh.Size > maxPackageSize {
+		return nil, func() {}, fmt.Errorf(`导入包过大（上限 %d 字节）`, maxPackageSize)
 	}
-	if pkg.Kind != assetpack.PackageKind {
-		return nil, fmt.Errorf(`非法的资产包：kind 应为 %q`, assetpack.PackageKind)
-	}
-	return pkg, nil
-}
-
-// readRaw 读取请求原始字节，支持上传文件字段 file 与原生 JSON 请求体。
-func (h *Handler) readRaw(c *gin.Context) ([]byte, error) {
-	if file, _, err := c.Request.FormFile(`file`); err == nil {
-		defer func() { _ = file.Close() }()
-		return io.ReadAll(io.LimitReader(file, maxPackageSize))
-	}
-	body := io.LimitReader(c.Request.Body, maxPackageSize)
-	raw, err := io.ReadAll(body)
+	src, err := fh.Open()
 	if err != nil {
-		return nil, fmt.Errorf(`读取资产包失败`)
+		return nil, func() {}, fmt.Errorf(`读取上传文件失败`)
 	}
-	if strings.TrimSpace(string(raw)) == `` {
-		return nil, fmt.Errorf(`资产包内容为空`)
+	defer func() { _ = src.Close() }()
+	tmp, err := os.CreateTemp(``, `gopanel-validate-*`)
+	if err != nil {
+		return nil, func() {}, fmt.Errorf(`创建临时文件失败: %v`, err)
 	}
-	return raw, err
+	path := tmp.Name()
+	cleanup := func() { _ = os.Remove(path) }
+	if _, err := io.Copy(tmp, io.LimitReader(src, maxPackageSize)); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return nil, func() {}, fmt.Errorf(`保存上传文件失败: %v`, err)
+	}
+	_ = tmp.Close()
+	pkg, drop, err := assetpacksvc.LoadPackage(path, os.TempDir())
+	if err != nil {
+		cleanup()
+		return nil, func() {}, err
+	}
+	return pkg, func() { drop(); cleanup() }, nil
 }

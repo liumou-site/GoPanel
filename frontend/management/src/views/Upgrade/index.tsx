@@ -6,7 +6,8 @@
  *     检测新版本 → 展示更新内容 → 下载升级包 → 重启面板生效
  *  2. 手动上传升级包：上传 .tar.gz（与在线下载的发布附件同构）由后端解包替换
  *
- * 回滚与数据备份/恢复同样按左右切割成对展示。
+ * 回滚同样按左右切割与升级面板成对展示；数据备份/恢复已并入「导入导出」
+ * 菜单（全量档），这里不再重复提供入口。
  */
 import { useState } from "react";
 import { Card, Space } from "antd";
@@ -16,7 +17,6 @@ import { useUpgrade } from "@/hooks/useUpgrade";
 import UpgradeCheckPanel from "./UpgradeCheckPanel";
 import UpgradeUploadPanel from "./UpgradeUploadPanel";
 import RollbackPanel from "./RollbackPanel";
-import BackupPanel from "./BackupPanel";
 import "./upgrade.css";
 
 export default function ManagerUpgrade() {
@@ -50,10 +50,7 @@ export default function ManagerUpgrade() {
           </div>
         </Card>
         <Card>
-          <div className="upgrade-split">
-            <RollbackPanel />
-            <BackupPanel />
-          </div>
+          <RollbackPanel />
         </Card>
       </Space>
       <UpgradeModal

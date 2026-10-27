@@ -70,7 +70,7 @@ const ManagerTasks = lazy(() => import("@/views/Tasks"));
 const ManagerNotifyCenter = lazy(() => import("@/views/NotifyCenter"));
 const ManagerUpstream = lazy(() => import("@/views/Upstream"));
 const ManagerReverseProxy = lazy(() => import("@/views/ReverseProxy"));
-const ManagerAssetPack = lazy(() => import("@/views/AssetPack"));
+const ManagerImportExport = lazy(() => import("@/views/ImportExport"));
 const ManagerRoute = lazy(() => import("@/views/Route"));
 
 // ==================== 验证码展示页（后端 /auth/captcha 提供图片） ====================
@@ -146,7 +146,7 @@ export default function AppRouter() {
         { path: "manager/docker", element: lazyEl(ManagerDocker) },
         { path: "manager/database", element: lazyEl(ManagerDatabase) },
         { path: "manager/file", element: lazyEl(ManagerFile) },
-        { path: "manager/assetpack", element: lazyEl(ManagerAssetPack) },
+        { path: "manager/import-export", element: lazyEl(ManagerImportExport) },
 
         // 安全
         { path: "manager/safe_entry", element: lazyEl(ManagerSafeEntry) },
