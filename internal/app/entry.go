@@ -152,6 +152,9 @@ func safeEntryForCLI(reset bool) (safesvc.SafeEntryInfo, error) {
 // 拼出来的地址端到端都不通，多列只会误导。未显式传入时按网卡逐个来一条，
 // 再补上主机名与端口推断的地址——主机名可解析的环境（本机 mDNS / 内网 DNS）
 // 用它比记 IP 方便，可解析性由调用方按地址是否已在列表中判断。
+//
+// 协议头跟随 [server] tls_enable（与安装完成提示 accessurl.go 同口径）：
+// 面板端口直出 HTTPS 时打印成 http:// 等于给了一条点不进去的地址。
 func resolveBaseURLs(cfg *config.Config, explicit string) []string {
 	if explicit != "" {
 		return []string{withScheme(explicit)}
@@ -160,14 +163,15 @@ func resolveBaseURLs(cfg *config.Config, explicit string) []string {
 	if cfg != nil && cfg.Server.Port > 0 {
 		port = cfg.Server.Port
 	}
+	https := cfg != nil && cfg.Server.TLSEnable
 	seen := map[string]bool{}
 	out := make([]string, 0, 4)
 	for _, ip := range netaddr.Hosts() {
-		base := netaddr.Format(ip, port)
+		base := netaddr.FormatProto(https, ip, port)
 		seen[base] = true
 		out = append(out, base)
 	}
-	named := netaddr.HostBaseURL(hostnameOrLoopback(), port)
+	named := netaddr.HostBaseURLProto(hostnameOrLoopback(), port, https)
 	if !seen[named] {
 		out = append(out, named)
 	}

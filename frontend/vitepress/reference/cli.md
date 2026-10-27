@@ -76,10 +76,12 @@ gopanel -service restart      # 升级包就绪后重启即生效
 ./GoPanel -se=https://panel.example.com
 ```
 
-也可用 `GOPANEL_BASE_URL` 提供（等价配置文件 `server.site_url`）；未提供时按「主机名 + 管理后台端口」推断。
-安装完成后打印的访问地址同样优先用它 —— 域名 / 反代部署下网卡 IP 拼出的地址不通，
-未提供时才遍历本机各网卡 IPv4 逐个拼地址——协议头跟随配置（`tls_enable` 开启时为 `https://`，否则 `http://`）。
-域名 / 反代部署建议显式传入，或直接使用输出里的「相对路径」拼接。
+也可用 `GOPANEL_BASE_URL` 提供（等价配置文件 `server.site_url`）；未提供时遍历本机各网卡 IPv4
+与「主机名 + 管理后台端口」逐个拼地址——协议头跟随配置：`[server] tls_enable = true`（面板端口
+直出 HTTPS）时为 `https://`，否则 `http://`。安装完成后打印的访问地址同一套口径。
+
+域名 / 反代部署建议显式传入：反代终止 TLS 而面板自身跑 HTTP 时，网卡 IP 那一串仍是 `http://`，
+此时填 `GOPANEL_BASE_URL=https://…` 最准确；也可以直接拿输出里的「相对路径」拼站地址。
 
 这两个命令只读写数据库并打印地址，**不启动服务**，可在任何环境下直接执行。
 
