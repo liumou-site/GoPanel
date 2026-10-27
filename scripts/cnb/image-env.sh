@@ -61,6 +61,12 @@ fi
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
 : "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
+# 二进制发版（Release 附件上传）专用镜像（ISSUE #196）：CNB 官方镜像的同步镜像，
+# node + cnb CLI + curl 开箱可用，容器里**不需要再装任何东西**。
+# 别再退回「借 node 镜像 + 现场装 curl」：2026-10-27（ISSUE #184）那次
+# 镜像换成非 alpine 底座后 `apk add curl` 报 `sh: apk: not found`，
+# 二进制全构建完了只倒在上传。
+: "${ATTACHMENTS_IMAGE:=docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
 # gvt 官方的代码检查环境镜像（多架构）。CI 的规范检查直接用它们，
 # 不再自建工具链环境（ISSUE #38）。地址与 .cnb/env.yml 的 .images-cn.build 同源。
@@ -77,7 +83,7 @@ fi
 : "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:latest}"
 : "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:latest}"
 
-export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE
+export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
 
 # ---------- 生成 --build-arg 串（需按空白分词展开，故用普通字符串）----------
@@ -91,6 +97,7 @@ print_images() {
   echo "[image-env] node    = ${NODE_IMAGE:-<官方>}"
   echo "[image-env] golang  = ${GOLANG_IMAGE:-<官方>}"
   echo "[image-env] alpine  = ${ALPINE_IMAGE:-<官方>}"
+  echo "[image-env] attachments = ${ATTACHMENTS_IMAGE:-<官方>}"
   echo "[image-env] gvt-check-backend  = ${GVT_CHECK_BACKEND_IMAGE:-<官方>}"
   echo "[image-env] gvt-check-frontend = ${GVT_CHECK_FRONTEND_IMAGE:-<官方>}"
 }

@@ -152,29 +152,33 @@
 #    · tag_push     → 平台构建机 amd64 节点，构建三架构二进制并发布为 Release 附件
 #
 #  ── 工具链镜像（仅 CI 内部使用，非交付物）─────────────────────
-#  · 构建期基础镜像（node / golang / alpine）取值原则
-#    （ISSUE #157 用户拍板：「内网没有的直接使用公网即可」）：
-#      一律用公网官方简名（2026-09-19 PR #162 门禁回归后收紧）：
-#        node:22-alpine     ← 原 harbor.liumou.site/arm64/node，平台构建机不可达
-#        golang:1.26-alpine ← 原 harbor.liumou.site/arm64/golang，同上
-#        alpine:3.20        ← ISSUE #159：Harbor 的这个 tag 实际不存在，构建 not found
-#    · 代码检查镜像（2026-10-06 ISSUE #38）改为 gvt 官方检查镜像：
-#        ccr.ccs.tencentyun.com/gvt-check/backend  ← Go 后端
-#        ccr.ccs.tencentyun.com/gvt-check/frontend ← Vue/React 前端
-#      多架构（amd64+arm64），自带 go/node 工具链与各检查工具。
-#      ⚠️ 地址取 **腾讯云 CCR**（ISSUE #83）：gvt 侧 canonical 位置是 CNB 制品库，
-#         但那份**拉取前必须 docker login**，本仓库检查线不注入制品库凭据，
-#         未登录时报的正是 `unauthorized to access package`（issue #138）。
-#         CCR 是同 tag 可匿名拉的复制品 —— 别改回 CNB 地址（ISSUE #100 曾改过，
-#         PR / PUSH 两条线当场双红）。
-#      ⚠️ 当前 tag = **1.3.0**（钉版本，不用 `latest`）：gvt 本轮更新了前端钩子
-#         用法（依赖由 gvt 自己装、Node 由 vite+ 运行期解析、工作区不可写时
-#         入口以 root 重跑），且内置 Go 升到 1.27.2 —— 本仓库因此不再自己拼
-#         检查环境，并把 govulncheck 开了回来（见 .cnb/env.yml）。
-#    · 用途：lint-check / lint-frontend 与 dev 的 gvt 规范检查、
-#      build-binaries.sh 借 go / node 的容器（MODE=docker 分支）。
-#    · 唯一取值来源：.cnb/env.yml 的 .images-cn.build（随 Pipeline env 注入），
-#      脚本侧由 scripts/cnb/image-env.sh 提供默认值与 --build-arg 串。
+#  · 构建期基础镜像统一走组织制品库 docker.cnb.cool/liumou_site/docker/*
+#    （node / go / alpine），取值原则见 .cnb/env.yml 的 .images-cn.build。
+#  · **二进制发版链只有一个环境事实**（ISSUE #196，用户拍板）：
+#        docker.cnb.cool/liumou_site/docker/attachments:latest
+#    这是 **CNB 官方镜像的同步镜像**，go + node + curl + cnb CLI 开箱可用。
+#    三处共用同一面镜像：build-binaries.sh（三架构交叉编译 + 前端 vite）、
+#    frontend-install.sh（npm ci）、release-upload-assets.sh（Release 附件上传）。
+#    好处是「构建成功但上传环境不一样」这类失败不再可能发生 ——
+#    ISSUE #184（容器里没有 apk，装不上 curl）与 #249（节点上没有 cnb）
+#    都是环境事实不一致造成的，不是代码问题。
+#  · 代码检查镜像（2026-10-06 ISSUE #38）改为 gvt 官方检查镜像：
+#      ccr.ccs.tencentyun.com/gvt-check/backend  ← Go 后端
+#      ccr.ccs.tencentyun.com/gvt-check/frontend ← Vue/React 前端
+#    多架构（amd64+arm64），自带 go/node 工具链与各检查工具。
+#    ⚠️ 地址取 **腾讯云 CCR**（ISSUE #83）：gvt 侧 canonical 位置是 CNB 制品库，
+#       但那份**拉取前必须 docker login**，本仓库检查线不注入制品库凭据，
+#       未登录时报的正是 `unauthorized to access package`（issue #138）。
+#       CCR 是同 tag 可匿名拉的复制品 —— 别改回 CNB 地址（ISSUE #100 曾改过，
+#       PR / PUSH 两条线当场双红）。
+#    ⚠️ 当前 tag = **1.3.0**（钉版本，不用 `latest`）：gvt 本轮更新了前端钩子
+#       用法（依赖由 gvt 自己装、Node 由 vite+ 运行期解析、工作区不可写时
+#       入口以 root 重跑），且内置 Go 升到 1.27.2 —— 本仓库因此不再自己拼
+#       检查环境，并把 govulncheck 开了回来（见 .cnb/env.yml）。
+#  · 用途：lint-check / lint-frontend 与 dev 的 gvt 规范检查、
+#    二进制发版链的工具链容器（统一用 ATTACHMENTS_IMAGE，见上）。
+#  · 唯一取值来源：.cnb/env.yml 的 .images-cn.build（随 Pipeline env 注入），
+#    脚本侧由 scripts/cnb/image-env.sh 提供默认值与 --build-arg 串。
 #
 #  ── 构建节点 ────────────────────────────────────────────────
 #  dev 走根组织 **ARM64 自托管构建机**（runner.namespace: group + runner.tags）：

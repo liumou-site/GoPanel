@@ -24,9 +24,23 @@
 #  本脚本只做「探测工具链 → 构建」，工具链来源按可用性自适应：
 #    1. 宿主机自带 go / node（PATH 命中）→ **就地执行**（最快，零容器开销）；
 #    2. 否则用 docker（dev 线 = 自托管节点自带的 docker；release 线 = 平台注入的 dind）
-#       跑 `golang:1.26-alpine` / `node:22-alpine` 容器借工具链。
+#       跑镜像 `ATTACHMENTS_IMAGE`（见下）。
 #  ⚠️ 容器只用来提供 go / node，**不做任何跨架构模拟**：
 #     容器跑本机架构，三个架构的二进制都是 go 的交叉编译产物。
+#
+#  ── 容器镜像：ATTACHMENTS_IMAGE（2026-10-27，ISSUE #196）─────────
+#    docker.cnb.cool/liumou_site/docker/attachments:latest
+#  这是 **CNB 官方镜像的同步镜像**（go + node + curl + cnb CLI 齐备）。
+#  从此 **一次容器构建到底**：预取依赖、三架构交叉编译、前端 vite 构建
+#  全在同一个容器里完成 —— 不再「go 段起 go 容器、前端段起 node 容器」。
+#  为什么（用户拍板 + 现场成本）：
+#    · 镜像层只拉一次、容器只起一次，省掉 2~3 次容器初始化；
+#    · 口径单一：go 与 node 版本由同一面镜像决定，不存在「go 段用 go:latest-alpine、
+#      前端段用 node:latest」这种两个镜像各自漂移的可能；
+#    · 与 Release 附件上传共用同一面镜像（release-upload-assets.sh），
+#      整条发版链只有**一个**环境事实，排障时不用来回换脑子。
+#  ⚠️ 容器内**不装任何东西**：go / node / 打包工具全由镜像提供，
+#     能力自检只做「有没有 go、有没有 node」，缺了就点名报错，不静默降级。
 #
 #  ── 产物 ────────────────────────────────────────────────────
 #    dist/GoPanel-linux-amd64
@@ -130,8 +144,10 @@ fi
 # shellcheck source=scripts/cnb/toolchain-image.sh
 . "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
-NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
-GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
+# 容器模式使用的**唯一**镜像（ISSUE #196）：CNB 官方镜像的同步镜像，
+# go + node + 打包工具齐备，一次容器从头构建到尾。
+# 兜底值与 .cnb/env.yml / image-env.sh 同源，三处一起改。
+BUILD_IMAGE="${BUILD_IMAGE:-${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}}"
 
 # 构建信息
 BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
@@ -166,6 +182,9 @@ GO_BUILD_TAGS="${GO_BUILD_TAGS:-}"
 # 格式：<GOARCH>[:<GOARM>]，与 build_one 的调用一一对应。
 # 本机原生平台只是**附加**项，不放进这里 —— 见 ensure_go_mod_deps 的说明。
 TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64 arm:7}"
+
+# npm 源（容器模式显式注入：容器不会继承宿主机的 .npmrc）
+NPM_REGISTRY="${NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
 
 MODULE="cnb.cool/liumou178/GoPanel"
 # ldflags：版本 / 提交 / 时间 / 构建日期 / 发行包（与镜像内编译同口径）。
@@ -364,6 +383,29 @@ docker_env() {
 # 用法：容器内命令前拼 `$ensure_go_dirs_cmd; <真正的命令>`。
 ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMODCACHE'"
 
+# 单容器入口：在**已启动**的构建容器里执行一串 go 命令。
+#   docker_go <workdir> <go 命令串>...
+#
+# ── 为什么是「一次 docker run 跑完所有 go 命令」而不是每个架构起一次 ──
+#  ISSUE #196：容器 = BUILD_IMAGE（官方同步镜像，go + node 都有）。
+#  三架构交叉编译本来就是「同一条命令换 GOARCH」，逐架构起容器只是白付
+#  三次 `docker run` 的启动 + 挂载开销（本机缓存命中时每次 1~2s，未命中更久）。
+#  这里把多条命令拼成一个 sh 脚本一次跑完：
+#    · 日志仍在同一处、失败立刻退出（set -e）；
+#    · 每条命令的退出码照样能定位到具体是哪一段（外层 stime / 日志前缀）。
+#  ⚠️ 命令串里需要**容器内展开**的 $ 一律写成 \$，否则会被宿主机 shell 提前吃掉。
+docker_go() {
+	_dg_wd="$1"
+	shift
+	ensure_toolchain_image "$BUILD_IMAGE" ||
+		die "构建镜像不可用（拉取重试后仍失败）：$BUILD_IMAGE
+      · 这是**拉镜像**这一步失败（registry 502 / 连接重置 / 无权限），不是代码问题；
+      · 明细见上方 [toolchain-image] 的输出（镜像名 / 引擎 / 每次的退出码）；
+      · 需要临时放大重试次数时设 CNB_IMAGE_PULL_RETRY（默认 3）。"
+	# shellcheck disable=SC2086
+	docker_env "$BUILD_IMAGE" "$_dg_wd" sh -c "$*"
+}
+
 
 # ------------------------------------------------------------
 # Go 模块依赖下载（**独立一步**：ISSUE #3 要求「后端依赖安装」单独可见）
@@ -397,8 +439,14 @@ ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMO
 
 # 把 TARGET_PLATFORMS（"amd64 arm64 arm:7"）转成 `GOOS/GOARCH[/GOARM]` 列表。
 # 末尾**追加本机原生平台**（去重）：编译的构建列表包含宿主平台，预取必须覆盖。
+#
+# ⚠️ 原生平台 = **真正执行 go 的那台机的** GOOS/GOARCH（ISSUE #196）。
+#    host 模式取自宿主机 go；docker 模式取自容器里的 go —— 两者通常都是
+#    linux/<节点架构>，但**不能靠假设**：镜像换底座、节点换架构都会变，
+#    而"预取漏了一个平台"的症状是「依赖安装白跑，编译期又下载一遍」，
+#    排查成本远高于这里多问一句。调用方通过 CNB_NATIVE_PLATFORM 传入。
 prefetch_platforms() {
-	_pf_native="$(go env GOOS 2>/dev/null || echo linux)/$(go env GOARCH 2>/dev/null || echo arm64)"
+	_pf_native="${CNB_NATIVE_PLATFORM:-$(go env GOOS 2>/dev/null || echo linux)/$(go env GOARCH 2>/dev/null || echo arm64)}"
 	_pf_out=""
 	for _pf in $TARGET_PLATFORMS; do
 		_pf_arch="${_pf%%:*}"
@@ -452,8 +500,12 @@ ensure_go_mod_deps() {
 				go mod download $_ed_flags
 		done
 	else
-		docker_env "$GOLANG_IMAGE" /src \
-			sh -c "$ensure_go_dirs_cmd; $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags")"
+		# 原生平台由**容器里的 go** 自己报（同一次 docker run 内解析并直接使用），
+		# 宿主机侧不猜、也不用宿主机的 go —— 容器模式可能根本没有宿主机 go。
+		docker_go /src "$ensure_go_dirs_cmd
+_native_pf=\"\$(go env GOOS)/\$(go env GOARCH)\"
+echo \"[cnb-build-binaries] 容器内原生平台：\$_native_pf\"
+$(prefetch_cmd_container "$_ed_platforms" "$_ed_flags") GOOS=\"\${_native_pf%%/*}\" GOARCH=\"\${_native_pf#*/}\" go mod download $_ed_flags;"
 	fi
 }
 
@@ -514,7 +566,11 @@ else
 				$_fa_install_snippet npm run build
 			)
 		else
-			docker_env "$NODE_IMAGE" "/src/$_fa_dir" sh -c "$_fa_install_snippet npm run build"
+			# 前端也用同一面 BUILD_IMAGE（node 由它提供）：
+			# 不再为前端单起一个 node 容器 —— 镜像少拉一层、口径少一份。
+			# ⚠️ npm 源显式传参：容器里（HOME=/tmp）不会有宿主机的 .npmrc，
+			#    镜像自带的是官方源 —— 国内节点上那是几分钟的超时而不是加速。
+			docker_go "/src/$_fa_dir" "npm_config_registry='$NPM_REGISTRY' NPM_CONFIG_REGISTRY='$NPM_REGISTRY' $_fa_install_snippet npm run build"
 		fi
 	done
 	for _fa_dir in $FRONTEND_APPS; do
@@ -602,8 +658,12 @@ build_one() { # build_one <goarch> <goarm> <suffix>
 	else
 		# 容器内交叉编译：CGO_ENABLED=0 下无需任何目标架构工具链 / QEMU，
 		# 容器跑本机架构，go 自己交叉出目标架构。
-		docker_env "$GOLANG_IMAGE" /src \
-			sh -c "$ensure_go_dirs_cmd; export CGO_ENABLED=0 GOOS=linux GOARCH='$_goarch' GOARM='$_goarm'; go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' ."
+		# ⚠️ 容器模式的主路径是 build_all_container（三架构一次容器跑完），
+		#    不会逐架构走到这里；保留本分支是为了 BINARY_SINGLE_ARCH 之类的
+		#    单架构排障重编，两条路径的 go 命令必须逐字一致。
+		docker_go /src "$ensure_go_dirs_cmd
+export CGO_ENABLED=0 GOOS=linux GOARCH='$_goarch' GOARM='$_goarm'
+go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' ."
 	fi
 	[ -f "$_out" ] || die "未产出 $_out"
 }
@@ -623,9 +683,39 @@ stime() { # stime <名称> <命令...>
 	return "$_st_rc"
 }
 
-stime "交叉编译 amd64" build_one amd64 "" ""
-stime "交叉编译 arm64" build_one arm64 "" ""
-stime "交叉编译 arm/v7（软浮点）" build_one arm 7 "-softfloat"
+# 一次容器内编完三个架构（ISSUE #196）：见 build_all_container 的说明。
+build_all_container() {
+	# 每架构一行（与 TARGET_PLATFORMS 同源：suffix 由 arch 推导，口径唯一）
+	_cmd="$ensure_go_dirs_cmd
+export CGO_ENABLED=0
+export GOGC='${GOGC_LIMIT:-50}' GOMEMLIMIT='${GOMEMLIMIT_LIMIT:-4GiB}'
+"
+	if [ -n "$GO_BUILD_JOBS" ] && [ "$GO_BUILD_JOBS" != "0" ]; then
+		_cmd="$_cmd export GOMAXPROCS='$GO_BUILD_JOBS'
+"
+	fi
+	for _pf in $TARGET_PLATFORMS; do
+		_pf_arch="${_pf%%:*}"
+		_pf_arm=""
+		case "$_pf" in *:*) _pf_arm="${_pf#*:}" ;; esac
+		# arm/v7 → -arm-softfloat（与 install.sh 的架构拼接一致）
+		_pf_suffix=""
+		[ "$_pf_arch" = "arm" ] && _pf_suffix="-softfloat"
+		_out="$BINARY_DIST/GoPanel-linux-${_pf_arch}${_pf_suffix}"
+		_cmd="$_cmd echo '[cnb-build-binaries] 交叉编译 → $(basename "$_out")（GOOS=linux GOARCH=${_pf_arch}${_pf_arm:+ GOARM=$_pf_arm}）'
+GOOS=linux GOARCH='$_pf_arch' GOARM='$_pf_arm' go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' .
+"
+	done
+	stime "交叉编译（三架构，单容器）" docker_go /src "$_cmd"
+}
+
+if [ "$MODE" = "host" ]; then
+	stime "交叉编译 amd64" build_one amd64 "" ""
+	stime "交叉编译 arm64" build_one arm64 "" ""
+	stime "交叉编译 arm/v7（软浮点）" build_one arm 7 "-softfloat"
+else
+	build_all_container
+fi
 
 # ------------------------------------------------------------
 # 5. 压缩打包（ISSUE #238：先压缩再上传发布）

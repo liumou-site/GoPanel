@@ -7,7 +7,8 @@
 #  流水线里仍保留的容器形态只有两类，都是 CI 内部机制而非交付物：
 #    · 门禁工具链镜像 docker/dev/Dockerfile.lint（lint-check 用它跑 go vet，
 #      内置 pnpm + 前端依赖，供 lint-frontend 复用）；
-#    · build-binaries.sh 借 go / node 的容器（MODE=docker 分支）。
+#    · build-binaries.sh / frontend-install.sh 借 go / node 的容器（MODE=docker 分支，
+#      镜像为 ATTACHMENTS_IMAGE 官方同步镜像，ISSUE #196）。
 #  因此本自检聚焦三块：
 #    A. 门禁引擎解析（scripts/cnb/host-engine.sh）与 .cnb/checks.yml 的接入；
 #    B. 门禁工具链镜像 docker/dev/Dockerfile.lint 的多阶段结构
@@ -2011,6 +2012,44 @@ for _f in scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/
 		fi
 	fi
 done
+
+# ---- D2. 二进制发版工具链镜像（ISSUE #196）----
+#  用户拍板：「二进制发布改用 docker.cnb.cool/liumou_site/docker/attachments:latest，
+#  这是官方镜像的同步镜像」。发版链上**所有**要工具链的环节都必须用它 ——
+#  一旦某处还借旧镜像，症状是「构建完了只倒在上传」或「前端依赖装不上」，
+#  而且日志看起来像环境问题（ISSUE #184 / #249 两次都是这么挂的）。
+#
+#  钉三件事：
+#    ① 地址在 .cnb/env.yml 与 image-env.sh 里同源（两处必须逐字一致）；
+#    ② 发版链脚本不再自带旧镜像 / 容器内装包的命令；
+#    ③ 上传脚本容器模式**默认**走容器（不再「宿主机有 node 就地跑」）。
+for _f in .cnb/env.yml scripts/cnb/image-env.sh; do
+	if grep -qF 'docker.cnb.cool/liumou_site/docker/attachments:latest' "$_f"; then
+		ok "$_f 声明了发版镜像 attachments（官方同步镜像）"
+	else
+		bad "$_f 缺少发版镜像 attachments:latest —— 发版链工具链来源不明确（ISSUE #196）"
+	fi
+done
+if grep -qF 'ATTACHMENTS_IMAGE' .cnb/env.yml && grep -qF 'export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE' scripts/cnb/image-env.sh; then
+	ok "ATTACHMENTS_IMAGE 在两处同源导出（env.yml 注入 + image-env.sh 默认值）"
+else
+	bad "ATTACHMENTS_IMAGE 未在两处同源（改了地址却只有一处生效，迟早漂移）"
+fi
+# ② 发版链脚本不得再出现「借旧镜像」或「容器内装包」
+for _f in scripts/cnb/build-binaries.sh scripts/cnb/release-upload-assets.sh scripts/cnb/frontend-install.sh; do
+	if grep -nE '^[^#]*(npm install -g|apk add|GOLANG_IMAGE|\$NODE_IMAGE=)' "$_f" >/dev/null 2>&1; then
+		bad "$_f 仍在容器内装包 / 仍引用旧工具链镜像 —— 应统一用 ATTACHMENTS_IMAGE（ISSUE #196）"
+		grep -nE '^[^#]*(npm install -g|apk add|GOLANG_IMAGE)' "$_f" >&2 || true
+	else
+		ok "$_f 无容器内装包、无旧工具链镜像引用"
+	fi
+done
+# ③ 上传脚本容器模式默认值：UPLOAD_FORCE_CONTAINER 缺省必须是 1（容器）
+if grep -qF '${UPLOAD_FORCE_CONTAINER:-1}' scripts/cnb/release-upload-assets.sh; then
+	ok "release-upload-assets.sh 默认走容器上传（UPLOAD_FORCE_CONTAINER 缺省 1）"
+else
+	bad "release-upload-assets.sh 默认不是容器上传 —— 上传口径会随「这台机上装了什么」漂移"
+fi
 
 # ---- E. 相关脚本语法检查 + 本门禁不自锁 ----
 for f in scripts/cnb/check-dev-multistage.sh \
