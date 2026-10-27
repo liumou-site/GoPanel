@@ -4,6 +4,7 @@ package logexport
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -148,5 +149,40 @@ func TestWriteZipTruncatesLargeFile(t *testing.T) {
 	}
 	if len(content) > int(maxFileBytes) {
 		t.Errorf("尾部内容超限: %d", len(content))
+	}
+}
+
+// TestStatusEmptyDirJSON 空日志目录时 files/excluded 必须是 []，不能是 null
+// （前端直接读 status.files.length，null 会让整个设置页崩掉）。
+func TestStatusEmptyDirJSON(t *testing.T) {
+	useLogDir(t, t.TempDir())
+	st := StatusNow()
+	raw, err := json.Marshal(st)
+	if err != nil {
+		t.Fatalf("序列化状态失败: %v", err)
+	}
+	for _, key := range []string{`"files":[]`, `"excluded":[]`} {
+		if !strings.Contains(string(raw), key) {
+			t.Errorf("空目录下应输出 %s，实际 %s", key, raw)
+		}
+	}
+}
+
+// TestStatusUnreadableDirJSON 日志目录不存在时同样不能输出 null。
+func TestStatusUnreadableDirJSON(t *testing.T) {
+	useLogDir(t, filepath.Join(t.TempDir(), "missing"))
+	st := StatusNow()
+	raw, err := json.Marshal(st)
+	if err != nil {
+		t.Fatalf("序列化状态失败: %v", err)
+	}
+	if strings.Contains(string(raw), `null`) {
+		t.Errorf("状态里不应出现 null: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"files":[]`) {
+		t.Errorf("目录不可读时 files 应为 []: %s", raw)
+	}
+	if len(st.Excluded) == 0 {
+		t.Error("目录不可读应写入 excluded")
 	}
 }

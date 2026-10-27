@@ -37,7 +37,8 @@ type Status struct {
 	FileLevel string     `json:"file_level"` // 文件日志级别
 	Files     []FileInfo `json:"files"`      // 本次导出会收录的文件
 	TotalSize int64      `json:"total_size"` // 收录文件总字节数
-	// Excluded 未收录的文件与原因（份数/总量上限、目录不可读等）
+	// Excluded 未收录的文件与原因（份数/总量上限、目录不可读等）。
+	// Files 与 Excluded 恒为非 nil 切片：编码为 [] 而不是 null，前端拿到就能直接 .length
 	Excluded []string `json:"excluded"`
 }
 
@@ -63,6 +64,8 @@ func scan() (*Status, []FileInfo, []string) {
 		MaxMB:     logger.FileMaxSizeMB(),
 		Level:     logger.Level(),
 		FileLevel: logger.FileLevel(),
+		Files:     []FileInfo{},
+		Excluded:  []string{},
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -89,7 +92,7 @@ func scan() (*Status, []FileInfo, []string) {
 	}
 	sortCandidates(candidates)
 
-	var excluded []string
+	excluded := make([]string, 0, len(candidates))
 	if len(candidates) > maxFiles {
 		for _, f := range candidates[maxFiles:] {
 			excluded = append(excluded, `超出份数上限（`+itoa(maxFiles)+` 份）未收录: `+f.Name)

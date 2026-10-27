@@ -22,10 +22,10 @@ export interface LogExportStatus {
   level: string;
   /** 文件日志级别 */
   file_level: string;
-  /** 本次导出会收录的文件 */
-  files: LogExportFile[];
+  /** 本次导出会收录的文件（后端可能给 null，渲染前先归一化） */
+  files: LogExportFile[] | null;
   /** 收录文件总字节数 */
   total_size: number;
-  /** 未收录的文件与原因 */
-  excluded: string[];
+  /** 未收录的文件与原因（后端可能给 null，渲染前先归一化） */
+  excluded: string[] | null;
 }
