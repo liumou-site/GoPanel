@@ -7,6 +7,7 @@
 //   - API 密钥：见 apikeys.go
 //   - 登录背景：见 login_bg.go（配置 / 上传图片 / 清除）
 //   - 镜像站：见 image_mirror.go（面板拉取镜像时的自定义镜像站）
+//   - 运行日志：见 log_export.go（目录现状 + 一键导出 ZIP）
 package settings
 
 import (
@@ -38,6 +39,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	h.registerApiKey(g)
 	h.registerLoginBg(g)
 	h.registerTransfer(g)
+	h.registerLogExport(g)
 }
 
 // DnsState 查询自定义 DNS 配置与生效状态。

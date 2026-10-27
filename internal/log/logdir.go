@@ -105,3 +105,9 @@ func SetFileMaxSizeMB(mb int) {
 
 // FileMaxSizeMB 当前单日志文件上限（MB）
 func FileMaxSizeMB() int { return int(fileMaxSize >> 20) }
+
+// Level 当前终端日志级别文本（系统设置「运行日志」页展示用）。
+func Level() string { return level.String() }
+
+// FileLevel 当前文件日志级别文本（落盘口径，通常比终端更详尽）。
+func FileLevel() string { return fileLevel.String() }
