@@ -71,6 +71,16 @@ npm run preview    # 预览构建产物
 EDGEONE_API_TOKEN=x SITE_DEPLOY_DRY_RUN=1 bash scripts/cnb/site-deploy.sh
 ```
 
+排障（部署判红怎么看）：
+
+| 日志特征 | 根因 | 处理 |
+|----------|------|------|
+| `Build count exceeds monthly limit` | EdgeOne 账号的每月构建/部署次数用尽（按账号算，不按项目），与代码无关 | 控制台看用量、等下个计费周期或升套餐；临时可给 website 流水线设 `SITE_DEPLOY_ALLOW_QUOTA_FAIL=1` 让它只告警 |
+| `❌ 未找到官网产物目录` | 构建 stage 被 skip（ifModify 与部署不同源）、产物没生成 | 检查 `.paths-website` 是否覆盖本次改动 |
+| `❌ 工具链镜像不可用` | 拉 `node:22-alpine` 失败（registry 波动） | 用 `CNB_IMAGE_PULL_RETRY` 放大重试次数后重跑 |
+
+> `SITE_DEPLOY_ALLOW_QUOTA_FAIL=1` 只是临时放行：开久了官网会静默停更，额度恢复后要记得撤掉。
+
 ## 与仓库内文档的关系
 
 | 文档 | 定位 |
