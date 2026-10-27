@@ -11,16 +11,11 @@
 package file
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"go.uber.org/zap"
-
-	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	filedata "cnb.cool/liumou178/GoPanel/internal/model/file"
 )
 
@@ -148,22 +143,29 @@ func writable(path string) bool {
 	return true
 }
 
-// isTextFile 判断是否可按文本在线编辑：按扩展名白名单 + 无 NUL 字节探测。
+// isTextFile 判断是否可按文本在线编辑：内容探测为主，扩展名只做短路。
+//
+// 扩展名不再是唯一判据 —— 无扩展名（nginx 站点配置、/etc/crontab、
+// .ssh/authorized_keys）、扩展名写错（.conf 里塞二进制）都真实存在。
+// 黑名单命中直接判二进制（省掉把几十 MB 视频读进内存的开销）；白名单命中
+// 也要过内容探测，否则「文本名 + 二进制内容」会被编辑器覆盖写坏。
 func isTextFile(path string, size int64) bool {
-	if size > defaultTextMaxBytes*8 {
+	if size > maxTextProbeBytes {
+		// 超大文件按扩展名结论兜底：探测采样上限不放大，避免目录列表被 IO 拖死
+		_, isText := textExtensions[strings.ToLower(filepath.Ext(path))]
+		return isText
+	}
+	if _, ok := binaryExtensions[strings.ToLower(filepath.Ext(path))]; ok {
 		return false
 	}
-	ext := strings.ToLower(filepath.Ext(path))
-	if _, ok := textExtensions[ext]; ok {
-		return true
-	}
-	if _, ok := binaryExtensions[ext]; ok {
+	text, err := LooksLikeText(path)
+	if err != nil {
 		return false
 	}
-	return !hasBinaryContent(path)
+	return text
 }
 
-// textExtensions 可编辑文本扩展名白名单。
+// textExtensions 文本扩展名白名单（超大文件跳过探测时作为兜底结论）。
 var textExtensions = map[string]struct{}{
 	`.txt`: {}, `.log`: {}, `.md`: {}, `.json`: {}, `.yaml`: {}, `.yml`: {},
 	`.toml`: {}, `.ini`: {}, `.conf`: {}, `.cfg`: {}, `.env`: {}, `.csv`: {},
@@ -182,40 +184,6 @@ var binaryExtensions = map[string]struct{}{
 	`.sqlite`: {}, `.sqlite3`: {}, `.jar`: {}, `.war`: {}, `.class`: {}, `.pyc`: {},
 }
 
-// hasBinaryContent 读取文件头部，检测是否存在 NUL 字节（二进制文件特征）。
-//
-// 读不到内容时的取向是**保守判为二进制**：本函数的返回值直接决定文件能否在
-// 面板里编辑，而「读失败」与「确实是文本」必须区分——把读不出内容的文件当成
-// 可编辑文本，用户保存时会用编辑器里的内容把原文件覆盖掉（权限不足的系统
-// 文件、设备异常、被截断的特殊文件都属于这一类）。
-// 唯一例外是空文件（读到 0 字节且 err 为 nil / io.EOF）：内容本来就为空，可编辑。
-func hasBinaryContent(path string) bool {
-	// #nosec G304 -- 路径已经过 Resolve 白名单校验
-	f, err := os.Open(path)
-	if err != nil {
-		logger.Warn(`文件可编辑性探测失败：无法打开文件，按二进制处理`,
-			zap.String(`path`, path), zap.Error(err))
-		return true
-	}
-	defer func() { _ = f.Close() }()
-	buf := make([]byte, 4096)
-	n, err := f.Read(buf)
-	if n <= 0 {
-		if err == nil || errors.Is(err, io.EOF) {
-			return false // 空文件：无内容，可编辑
-		}
-		logger.Warn(`文件可编辑性探测失败：无法读取文件内容，按二进制处理`,
-			zap.String(`path`, path), zap.Error(err))
-		return true
-	}
-	for i := 0; i < n; i++ {
-		if buf[i] == 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // isArchiveFile 是否受支持的压缩包（按扩展名，兼容 .tar.gz 双段后缀）。
 func isArchiveFile(name string) bool {
 	lower := strings.ToLower(name)
@@ -228,7 +196,11 @@ func isArchiveFile(name string) bool {
 }
 
 // entryOf 组装目录项（含类型/权限/可编辑判定）。
-func entryOf(parent, name string, info os.FileInfo) filedata.Entry {
+//
+// parent 是相对文件管理根的目录路径（对外展示用），dir 是同目录的绝对路径：
+// 文本判定要读文件内容，拿相对路径去开文件会落到进程工作目录上，读不到就
+// 一律被判成二进制（文件管理「满屏都是二进制」的老 bug 就出在这）。
+func entryOf(parent, dir, name string, info os.FileInfo) filedata.Entry {
 	rel := filedata.JoinPath(parent, name)
 	mode := info.Mode()
 	return filedata.Entry{
@@ -241,7 +213,7 @@ func entryOf(parent, name string, info os.FileInfo) filedata.Entry {
 		ModTime:    info.ModTime(),
 		IsSymlink:  mode&os.ModeSymlink != 0,
 		IsReadonly: mode.Perm()&0o222 == 0,
-		IsText:     !info.IsDir() && isTextFile(info.Name(), info.Size()),
+		IsText:     !info.IsDir() && isTextFile(filepath.Join(dir, name), info.Size()),
 		IsArchive:  !info.IsDir() && isArchiveFile(name),
 	}
 }

@@ -59,7 +59,7 @@ func (s *Service) List(p filedata.ListParams) (*filedata.DirView, error) {
 			view.Truncated = true
 			continue
 		}
-		view.Entries = append(view.Entries, entryOf(rel, item.Name(), childInfo))
+		view.Entries = append(view.Entries, entryOf(rel, dir, item.Name(), childInfo))
 	}
 	sortEntries(view.Entries, p.SortBy, p.Desc)
 	for _, e := range view.Entries {
