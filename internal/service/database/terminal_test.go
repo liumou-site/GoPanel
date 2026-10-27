@@ -37,7 +37,7 @@ func TestTerminalTicketRejectsEmpty(t *testing.T) {
 }
 
 func TestPgPassFileContent(t *testing.T) {
-	f := pgPassFile(`10.0.0.1`, 5432, `app`, `shop`, `p:a\ss`)
+	f := pgPassFile(pgConn{host: `10.0.0.1`, port: 5432, user: `app`, db: `shop`, pass: `p:a\ss`})
 	if f == nil {
 		t.Fatal("有密码时应生成密钥文件")
 	}
@@ -48,7 +48,7 @@ func TestPgPassFileContent(t *testing.T) {
 	if !strings.Contains(f.Path, `pgpass`) {
 		t.Fatalf("密钥文件路径应可辨识，实际 %s", f.Path)
 	}
-	if pp := pgPassFile(`h`, 5432, `u`, `d`, ``); pp != nil {
+	if pp := pgPassFile(pgConn{host: `h`, port: 5432, user: `u`, db: `d`}); pp != nil {
 		t.Fatal("免密实例不应落盘 pgpass")
 	}
 }

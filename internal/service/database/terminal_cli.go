@@ -69,6 +69,15 @@ func applyHostCli(p *terminalParams, item *database.Database, dbType, pass strin
 	})
 }
 
+// pgConn PG 密钥文件的连接要素（pgPassFile 的入参）。
+type pgConn struct {
+	host string // 连接地址
+	port uint   // 连接端口
+	user string // 账号
+	db   string // 数据库名（空则退 postgres）
+	pass string // 密码明文
+}
+
 // applyHostCliArgs 按类型组装客户端 argv 与环境变量（密码一律不进 argv）。
 func applyHostCliArgs(p *terminalParams, c hostConn) {
 	switch c.dbType {
@@ -87,7 +96,9 @@ func applyHostCliArgs(p *terminalParams, c hostConn) {
 			args = append(args, `-d`, c.initial)
 		}
 		p.CliArgs = args
-		if pf := pgPassFile(c.host, c.port, c.user, c.initial, c.pass); pf != nil {
+		if pf := pgPassFile(pgConn{
+			host: c.host, port: c.port, user: c.user, db: c.initial, pass: c.pass,
+		}); pf != nil {
 			p.CliEnv = []string{`PGPASSFILE=` + pf.Path}
 			p.CliFile = pf
 		}
@@ -120,18 +131,19 @@ func authDatabase(initial string) string {
 
 // pgPassFile 生成 PG 密钥文件内容（*.pgpass 的 5 段格式，密码内的 : 与 \ 需转义）。
 // 返回的 Path 为空表示「路径待定」（容器内需先探明 HOME）。
-func pgPassFile(host string, port uint, user, dbName, pass string) *cliConfigFile {
-	if pass == `` {
+func pgPassFile(c pgConn) *cliConfigFile {
+	if c.pass == `` {
 		return nil
 	}
 	esc := func(v string) string {
 		v = strings.ReplaceAll(v, `\`, `\\`)
 		return strings.ReplaceAll(v, `:`, `\:`)
 	}
+	dbName := c.db
 	if strings.TrimSpace(dbName) == `` {
 		dbName = `postgres`
 	}
-	line := strings.Join([]string{esc(host), fmt.Sprintf(`%d`, port), esc(dbName), esc(user), esc(pass)}, `:`) + "\n"
+	line := strings.Join([]string{esc(c.host), fmt.Sprintf(`%d`, c.port), esc(dbName), esc(c.user), esc(c.pass)}, `:`) + "\n"
 	return &cliConfigFile{Path: hostTempPath(`pgpass`), Content: line}
 }
 

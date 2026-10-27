@@ -1,25 +1,7 @@
 /** 实例管理标签页：分页列表 + 创建/编辑/删除/同步 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Button,
-  Form,
-  Input,
-  Popconfirm,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Tooltip,
-  message,
-} from "antd";
-import {
-  CodeOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  SyncOutlined,
-} from "@ant-design/icons";
+import { Alert, Form, Table, message } from "antd";
 import {
   createDatabaseTerminalTicket,
   deleteDatabase,
@@ -31,14 +13,8 @@ import InstanceFormModal, {
   type InstanceFormModalRef,
 } from "./InstanceFormModal";
 import HostServicePanel from "./HostServicePanel";
-
-const TYPE_LABEL: Record<string, string> = {
-  mysql: "MySQL",
-  mariadb: "MariaDB",
-  postgresql: "PostgreSQL",
-  redis: "Redis",
-  mongodb: "MongoDB",
-};
+import InstanceFilterBar from "./InstanceFilterBar";
+import { buildInstanceColumns } from "./InstanceColumns";
 
 export default function InstancesTab() {
   const [rows, setRows] = useState<DatabaseView[]>([]);
@@ -133,149 +109,38 @@ export default function InstancesTab() {
     }
   };
 
-  const columns = [
-    {
-      title: "名称",
-      dataIndex: "name",
-      width: 140,
-      render: (v: string) => <b>{v}</b>,
-    },
-    {
-      title: "类型",
-      dataIndex: "type",
-      width: 120,
-      render: (v: string) => <Tag color="blue">{TYPE_LABEL[v] ?? v}</Tag>,
-    },
-    {
-      title: "来源",
-      dataIndex: "from",
-      width: 110,
-      render: (v: string) =>
-        v === "local" ? (
-          <Tag>本机容器</Tag>
-        ) : v === "host" ? (
-          <Tag color="purple">宿主机</Tag>
-        ) : (
-          <Tag color="orange">远程</Tag>
-        ),
-    },
-    { title: "版本", dataIndex: "version", width: 90 },
-    {
-      title: "地址",
-      width: 200,
-      render: (_: unknown, r: DatabaseView) => `${r.address}:${r.port}`,
-    },
-    { title: "管理账号", dataIndex: "username", width: 130 },
-    {
-      title: "TLS",
-      dataIndex: "ssl",
-      width: 70,
-      render: (v: boolean) => (v ? <Tag color="green">TLS</Tag> : "-"),
-    },
-    { title: "描述", dataIndex: "description", ellipsis: true },
-    {
-      title: "操作",
-      width: 300,
-      render: (_: unknown, r: DatabaseView) => (
-        <Space>
-          {(r.type === "mysql" ||
-            r.type === "mariadb" ||
-            r.type === "postgresql" ||
-            r.type === "mongodb") && (
-            <Tooltip title="将实例内实际数据库同步到面板记录">
-              <Button
-                size="small"
-                icon={<SyncOutlined />}
-                loading={syncingUuid === r.uuid}
-                onClick={() => sync(r)}
-              >
-                同步
-              </Button>
-            </Tooltip>
-          )}
-          <Tooltip title="用面板保存的凭据打开数据库命令行（自动登录）">
-            <Button
-              size="small"
-              icon={<CodeOutlined />}
-              loading={connTerminalUuid === r.uuid}
-              onClick={() => openTerminal(r)}
-            >
-              终端
-            </Button>
-          </Tooltip>
-          <Button size="small" onClick={() => formRef.current?.open(r)}>
-            编辑
-          </Button>
-          <Popconfirm
-            title="删除该实例？"
-            description="将级联清理面板内关联的库/账号/授权记录（不影响实例本身）"
-            onConfirm={() => del(r, false)}
-          >
-            <Button size="small" danger>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
+  const columns = buildInstanceColumns({
+    syncingUuid,
+    connTerminalUuid,
+    onSync: sync,
+    onTerminal: openTerminal,
+    onEdit: (r) => formRef.current?.open(r),
+    onDelete: (r) => del(r, false),
+  });
 
   return (
     <div>
-      <Space style={{ marginBottom: 12 }} wrap>
-        <Input.Search
-          allowClear
-          placeholder="实例名称/地址"
-          style={{ width: 260 }}
-          onSearch={(v) => {
-            setKeyword(v);
-            setPage(1);
-          }}
-        />
-        <Select
-          allowClear
-          placeholder="类型"
-          style={{ width: 150 }}
-          value={type}
-          onChange={(v) => {
-            setType(v);
-            setPage(1);
-          }}
-          options={[
-            { value: "mysql", label: "MySQL" },
-            { value: "mariadb", label: "MariaDB" },
-            { value: "postgresql", label: "PostgreSQL" },
-            { value: "redis", label: "Redis" },
-            { value: "mongodb", label: "MongoDB" },
-          ]}
-        />
-        <Select
-          allowClear
-          placeholder="实例来源"
-          style={{ width: 130 }}
-          value={from}
-          onChange={(v) => {
-            setFrom(v);
-            setPage(1);
-          }}
-          options={[
-            { value: "local", label: "本机容器" },
-            { value: "host", label: "宿主机" },
-            { value: "remote", label: "远程实例" },
-          ]}
-        />
-        <Button icon={<ReloadOutlined />} onClick={load}>
-          刷新
-        </Button>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => formRef.current?.open()}
-        >
-          新建实例
-        </Button>
+      <InstanceFilterBar
+        type={type}
+        from={from}
+        onKeyword={(v) => {
+          setKeyword(v);
+          setPage(1);
+        }}
+        onType={(v) => {
+          setType(v);
+          setPage(1);
+        }}
+        onFrom={(v) => {
+          setFrom(v);
+          setPage(1);
+        }}
+        onRefresh={load}
+        onCreate={() => formRef.current?.open()}
+      />
+      <div style={{ marginBottom: 12 }}>
         <HostServicePanel onAdopted={load} />
-      </Space>
+      </div>
       {showEmptyHint && (
         <div style={{ marginBottom: 12 }}>
           <Alert
