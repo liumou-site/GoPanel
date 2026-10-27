@@ -60,18 +60,37 @@
 #  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
 #
 #  ── 触发 ────────────────────────────────────────────────────
-#    master push → dev：**检测变动构建**（ISSUE #258，2026-09-30 升级为两级）。
+#    master push → dev：**检测变动构建**（ISSUE #258，2026-09-30 升级为两级；
+#    2026-10-27 ISSUE #196 把「官网」那条升级为三级，见下）。
 #    · 每条并行流水线都有 **Pipeline 级 ifModify**（!reference .cnb/dev-produce.yml
 #      的 .paths-* ，与 Stage 级同源）：命中才启动，未命中**整条不启动**——
 #      不 clone、不 prepare-diag、不占构建节点，产物页面上也不再出现空跑的流水线；
 #    · 效果：只改 Go → ①②③ 都启动（二进制重建 + 规范检查；官网不启动）；
 #            只改前端管理端 → ①③ 启动（go:embed 嵌入它），官网不启动；
-#            只改官网源码/根文档 → 只有 website（构建 + 部署）启动；
+#            只改官网源码/根文档 → 只有 website 启动（再过第三级判据）；
 #            只改 .gvt 钩子配置 → 只有 ③ 启动（改了门禁口径，最该自检）；
 #            只改文档/无关目录 → 全部不启动。
 #    路径集口径与维护注意事项见 .cnb/dev-produce.yml 头部与 .paths-* 定义。
 #    ⚠️ 覆盖不足 = 改了代码却不构建（假绿），比构建失败更难发现；
 #       新增产物依赖的路径必须同步补进对应 .paths-*。
+#
+#  ── 官网线的第三级：真改动判据（ISSUE #196）─────────────────
+#    用户诉求（原文）：「PUSH 触发的官网更新需要实现判断，
+#                        只有官网真的有改动才需要部署更新」。
+#    ifModify 只是**路径**粗筛：README / CHANGELOG / LICENSE / 没重新导出的
+#    brand 源 SVG / 没被引用的 public 资源 / 构建脚本自己 —— 改了它们站点
+#    一个字节都不会变，却会各白跑一次 EdgeOne 部署（额度按账号算，很贵）。
+#    因此 website 的 stages 变成：
+#      官网改动判据 → 构建官网 → 部署官网
+#    判据（scripts/cnb/site-changed.sh）比的是**站点产物指纹**：
+#    站点构建真正会读的文件（站点目录 + 被引用的 public 资源 + 根 logo.png）
+#    逐个取 SHA-256，与「上次真正部署成功」那份基准比对（基准留在 Git 历史的
+#    `site-fingerprint:` 标记里，见脚本头部）。
+#    · 无改动 → 判据 stage 打印原因 + 指纹后 exit 0，构建与部署不执行；
+#    · 有改动 → 照常构建部署，部署成功后把本次指纹写回 commit message
+#      （`[skip ci]`，只改 message、不产生新 commit），下一次 push 拿它比对。
+#    ⚠️ 判据 stage **必须**在构建之前：挪到后面等于「没改动也先构建一遍」。
+#    ⚠️ 要强制补部署：给 website 流水线设 SITE_FORCE_DEPLOY=1（排障用）。
 #
 #  ── 镜像仓库 ────────────────────────────────────────────────
 #  （2026-09-30 起移除 Docker 镜像制作，本段不再适用：
@@ -165,6 +184,8 @@ master:
     #    （**个人命名空间**的 secrets 仓库 liumou178/secrets，ISSUE #178 起；
     #      缺失时脚本**明确失败**，不静默跳过）；
     #  · 只在 master push 做，tag 发布不重复部署。
+    #  · ISSUE #196：进来之后先过「真改动判据」，站点产物没变就不构建不部署
+    #    （stages 第一项 .site-changed-cnb，判据口径见本文件头部）。
     #  ── 为什么声明 job 级 `docker.image` ────────────────────────
     #  这是「模式自适应」的开关（与 dns-go 官网线同一写法）：
     #    · 宿主机直跑节点（官方形态，useDocker=false）→ 平台**忽略**该声明，
@@ -204,10 +225,13 @@ master:
           script: |
             set -e
             bash scripts/cnb/prepare-diag.sh
+        # 官网真改动判据（ISSUE #196）：比「站点产物指纹」，不是比文件名
+        #   判「无改动」→ 构建 / 部署都不执行（exit 0，并把指纹写回 commit message）
+        #   ⚠️ 必须排在构建之前：挪到后面等于「没改动也先构建一遍」
+        - !reference [.site-changed-cnb]
         # 构建官网（VitePress）：frontend/vitepress → .vitepress/dist
-        # 检测变动构建：官网源码 / 仓库根文档 / 构建配置任一变动才构建
         - !reference [.site-build-cnb]
-        # 部署到腾讯云 EdgeOne Pages
+        # 部署到腾讯云 EdgeOne Pages（成功后把本次指纹写成下次的比对基准）
         - !reference [.site-deploy-cnb]
 
     # ── 流水线 ③ / ④：gvt 规范检查（后端、前端**各一条**独立流水线）──

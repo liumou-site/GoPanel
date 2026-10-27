@@ -201,6 +201,29 @@
     bash scripts/cnb/check-dev-multistage.sh || { echo "[check-dev-multistage] 门禁失败 —— 落点：hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2; exit 1; }
 
 # ------------------------------------------------------------
+# 官网真改动判据的自检（ISSUE #196）
+#
+# 为什么单列一条：判据本体 scripts/cnb/site-changed.sh 决定「push 之后
+#   官网要不要部署」。它一旦写错，坏的方向有两个，而且都很难事后发现：
+#     · 该部署时判「无改动」→ 官网静默停更（假绿，比判红更难发现）；
+#     · 不该部署时判「有改动」→ 判断形同没用，还是每次都白耗一次 EdgeOne 额度。
+#   所以判据不靠人肉 review，而由本门禁用**真实文件操作 + 真实 git 历史**
+#   验那几条不变量（站内内容改动必判有改动；README/CHANGELOG/LICENSE/
+#   未引用资源/构建脚本的改动必判无改动）。
+#   用例在临时 `git worktree` 里跑，不碰调用方的仓库。
+# 触发面：scripts/cnb/** / .cnb/**（改判据或流水线时必跑；成本 <1s、零网络）
+# ------------------------------------------------------------
+.check-site-changed-cnb:
+  name: check-site-changed
+  ifModify:
+    - "scripts/cnb/**"
+    - ".cnb/**"
+    - "frontend/vitepress/**"
+  script: |
+    set -e
+    bash scripts/cnb/check-site-changed.sh || { echo "[check-site-changed] 门禁失败 —— 落点：hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2; exit 1; }
+
+# ------------------------------------------------------------
 # POSIX sh 兼容性门禁（2026-09-19，回归 CNB PR #162 门禁失败）
 #
 # 为什么要单列一条：流水线 script 由平台用 `sh`（debian → dash）执行，

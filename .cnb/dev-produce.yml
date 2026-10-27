@@ -4,7 +4,9 @@
 #  ── 并发接入（2026-09-20，参考 NNIPMS 的并发模型）────────────
 #  master push 在 .cnb/dev.yml 声明**四条并行流水线**，每条只挂自己的片段：
 #    dev-binary         → stages: [prepare-diag, 二进制明细步骤 ×5]
-#    website            → stages: [prepare-diag, !reference [.site-build-cnb], !reference [.site-deploy-cnb]]
+#    website            → stages: [prepare-diag, !reference [.site-changed-cnb],
+#                                  !reference [.site-build-cnb], !reference [.site-deploy-cnb]]
+#                         （ISSUE #196：进来先判「站点产物会不会变」，不变就不构建不部署）
 #    gvt-backend        → !reference [.gvt-hook-backend-cnb]（自含 prepare-diag + 后端检查 stage）
 #    gvt-frontend       → !reference [.gvt-hook-frontend-cnb]（自含 prepare-diag + 前端检查 stage）
 #                         （ISSUE #14：直接 `gvt hook -m` 按变更模块检查，
@@ -34,7 +36,7 @@
 #    效果（用户要求「如后端变动则构建后端镜像和二进制，以此类推，只构建有变化的部分」）：
 #      · 只改 Go 后端   → binary 启动，website 不启动；
 #      · 只改前端管理端 → binary 启动（go:embed 嵌入它），website 不启动；
-#      · 只改官网源码   → 只有 website 启动（构建 + 部署）；
+#      · 只改官网源码   → 只有 website 启动（判据 → 构建 → 部署）；
 #      · 只改文档/无关目录 → **全部不启动**（需要时手动触发）。
 #    ⚠️ 覆盖必须充分：新增产物依赖的路径要同步补进对应 .paths-*，
 #       否则会出现「改了代码、流水线却没跑」的**假绿**（比红更难发现）。
@@ -161,7 +163,30 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
-# 官网（VitePress）输入：官网源码 + 被站点引用的仓库根文档 / 图标 + 构建逻辑
+# ============================================================
+# 官网（VitePress）输入 —— 两级过滤里的**第一级**（粗筛，ISSUE #196）
+#
+#  ── 两级怎么配合（看这段再改路径集）────────────────────────
+#    ① 本路径集 = ifModify：**只决定流水线要不要启动**
+#       （未命中 → 不 clone、不占构建节点，页面上也不出现空跑）；
+#    ② scripts/cnb/site-changed.sh = **真改动判据**：决定构建 / 部署
+#       要不要真的执行 —— 它比的是「站点产物指纹」，不是文件名。
+#  于是第一级可以**放宽**（宁多一点，也不漏），精度交给第二级：
+#  少写一条路径是「改了却没启动」的假绿，多写一条只是让判据多跑 0.1 秒。
+#
+#  ── 为什么还留着这几个「站点不读」的文件 ───────────────────
+#  README.md / CHANGELOG.md / LICENSE / brand/** 都**不参与**站点构建
+#  （站点里只有指向仓库的外链，图标是导出后的 logo.png）。它们在 2026-10
+#  之前是「每次改都可能白部署一次」的元凶，现在交给判据第二次过滤：
+#  改了它们 → 流水线启动 → 判据判「站点产物未变」→ **不构建、不部署**。
+#  保留在路径集里的理由：brand/ 改了通常会顺手跑 brand/export.py 重新导出，
+#  README 的改动常伴随博客 / 文档结构调整 —— 这些「可能牵连站点」的改动
+#  先进流水线，由判据给出证据，比在路径集里猜更可靠。
+#
+#  ⚠️ 真正的硬约束只有一条：**站点构建会读的路径必须在这里**
+#     （否则流水线根本不启动，判据连跑的机会都没有）。
+#     新增站点内容来源（比如再引一份仓库根文档）→ 先补这里。
+# ============================================================
 .paths-website:
   - "frontend/vitepress/**"
   - "README.md"
@@ -445,21 +470,55 @@
     . scripts/cnb/mirror-env.sh
     bash scripts/cnb/stage-time.sh "上传 Release 附件（dev）" bash scripts/cnb/dev-binary-publish.sh
 
+# ============================================================
 # 官网构建片段（VitePress → .vitepress/dist）
 # 被 .cnb/dev.yml 的 website 并行流水线单独挂载
-# 检测变动构建（ISSUE #258）：路径集见 .paths-website ——
-#   frontend/vitepress/**      官网源码（内容 / 配置 / 主题）
-#   仓库根文档（README / CHANGELOG / LICENSE）会被官网引用或同步，改它们也应重建；
-#   logo.png 与 brand/**       图标（brand 是 SVG 源，导出后的 logo.png 落在站点 public/，
-#                              README 顶部也直接引用 brand/ 里的 SVG，故两者都要触发重建）
-#   .cnb/** 与 scripts/cnb/**  构建配置与脚本（全局触发项）
-# ⚠️ 新增官网依赖的路径要同步补进 .paths-website，否则会出现「改了内容、流水线没跑」的假绿。
+#
+# ── ISSUE #196：进来之后先判「站点产物会不会变」────────────────
+#  用户诉求（原文）：「PUSH 触发的官网更新需要实现判断，
+#                      只有官网真的有改动才需要部署更新」。
+#  ifModify（.paths-website）只能做到「路径命中」，而路径命中 ≠ 站点会变：
+#  README / CHANGELOG / LICENSE、没重新导出的 brand 源 SVG、
+#  没被任何页面引用的 public 资源、构建脚本本身 —— 改了它们站点一个字都不变。
+#  所以 stage 里第一步跑 scripts/cnb/site-changed.sh：
+#    · 判「无改动」→ 立刻 exit 0，构建与部署都不做（日志写明原因 + 指纹）；
+#    · 判「有改动」→ 照常构建。
+#  指纹基准来自 Git 历史里最近一次部署留下的 `site-fingerprint: <sha256>`
+#  （详见脚本头部），因此判据是**跨构建、跨节点**成立的事实，不依赖缓存。
+#
+#  ── 三个 stage 的口径必须同源（改一个就要改三个）─────────────
+#    判据 stage → 构建 stage → 部署 stage 都挂 .paths-website；
+#    「无改动」的分支在判据 stage 里就退出，后面两步由同一个判据顺带跳过。
+#    ⚠️ 千万别让某个 stage 自己再判一次而条件不同 —— 本仓库历史上就因为
+#       「构建 skip、部署照跑」得到过 `❌ 未找到官网产物目录` 的假失败。
+#  ⚠️ 新增站点内容来源要同步补进 .paths-website，否则流水线根本不启动。
+# ============================================================
+.site-changed-cnb: &site-changed-cnb
+  name: 官网改动判据
+  # 路径集见本文件 .paths-website（Pipeline 级同源引用）
+  ifModify: !reference [.paths-website]
+  script: |
+    set -e
+    # 结论为「无改动」时把本次指纹写回 commit message（只改 message、
+    # [skip ci]、不产生新 commit）：站点已经是这份产物，基准必须跟着走，
+    # 否则「每次改文档都要重新比对一次」的链条永远拉不直。
+    SITE_FINGERPRINT_STICKY=1 \
+      bash scripts/cnb/stage-time.sh "官网改动判据（站点产物指纹）" bash scripts/cnb/site-changed.sh
+
+# 官网构建片段（VitePress → .vitepress/dist）
+# 依赖上一步的判据结论（无改动时上一步已 exit 0，本 stage 自然不产生产物）
 .site-build-cnb: &site-build-cnb
   name: 构建官网 (VitePress)
   # 路径集见本文件 .paths-website（Pipeline 级同源引用）
   ifModify: !reference [.paths-website]
   script: |
     set -e
+    # 双保险：上一步（判据 stage）已判过「真改动」才会走到这里；
+    # 若有人单独跑本 stage / 或手工触发，这里再判一次，避免「没改动也构建」。
+    if [ "$(bash scripts/cnb/site-changed.sh --quiet)" = "false" ]; then
+      echo ">>> 官网改动判据：站点产物未变 —— 跳过构建（ISSUE #196）"
+      exit 0
+    fi
     # 国内镜像加速（npm 走国内源）
     . scripts/cnb/mirror-env.sh
     # 模式自适应：有节点 docker 就 docker run node 借工具链，容器模式就地执行
@@ -480,14 +539,30 @@
 #  这里再挂同一份 .paths-website 作为 stage 级双保险：
 #  「构建与部署命中同一条件」是这对 stage 必须守住的不变量
 #  （与 .dev-build-binary-cnb 把构建+发布合并进同一 stage 同因）。
+#
+# ── ISSUE #196：部署前再判一次，且部署成功后把「基准」推到本次 commit ──
+#  · 部署前判据：与构建 stage 同一份脚本、同一份路径集 —— 三个 stage 结论必须一致，
+#    「构建没做、部署照跑」的假失败就是结论漂移造成的；
+#  · 部署成功后 SITE_FINGERPRINT_STICKY=1 把本次指纹写进 commit message
+#    （[skip ci]，只改 message、不产生新 commit）：EdgeOne 上此刻的内容
+#    就等于本次指纹对应的产物，下一次 push 直接拿它比对。
+#    部署**失败**则绝不写回 —— 站点还是旧的那份，基准也得留在旧的那份，
+#    否则下一次 push 会被误判「无改动」，官网从此停跟。
 .site-deploy-cnb: &site-deploy-cnb
   name: 部署官网到 EdgeOne
   ifModify: !reference [.paths-website]
   script: |
     set -e
+    if [ "$(bash scripts/cnb/site-changed.sh --quiet)" = "false" ]; then
+      echo ">>> 官网改动判据：站点产物未变 —— 跳过部署（ISSUE #196）"
+      exit 0
+    fi
     . scripts/cnb/mirror-env.sh
     # 计时（ISSUE #3）：部署是对外可见的副作用，耗时同样要可见
     bash scripts/cnb/stage-time.sh "官网部署（EdgeOne Pages）" bash scripts/cnb/site-deploy.sh
+    # 部署成功才更新基准（失败时上一条 set -e 已中断，不会走到这里）
+    SITE_FINGERPRINT_STICKY=1 bash scripts/cnb/site-changed.sh --quiet >/dev/null
+    echo ">>> 部署基准已更新（site-fingerprint 写回本次 commit message）"
 
 # ============================================================
 #  gvt 规范检查 stage 片段（ISSUE #14，master push 的第三条并行流水线）

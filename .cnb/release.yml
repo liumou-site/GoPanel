@@ -38,6 +38,8 @@
         - !reference [.lint-frontend-cnb]
         - !reference [.check-posix-sh-cnb]
         - !reference [.check-dev-multistage-cnb]
+        # 官网真改动判据的自检（ISSUE #196）：判据写错 = 官网静默停更 / 白耗额度
+        - !reference [.check-site-changed-cnb]
         # 国内镜像源自检：确认 npm / go 加速已生效（打印实际生效地址，便于排障）
         - !reference [.release-check-mirror-cnb]
         # 二进制构建（原生交叉编译 → dist/，供下一步上传为 Release 附件）
