@@ -46,6 +46,9 @@ export default function LogExportTab() {
   const [status, setStatus] = useState<LogExportStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // files/excluded 可能为 null，统一在渲染入口归一化，避免各处判空
+  const files = status?.files ?? [];
+  const excluded = status?.excluded ?? [];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -131,14 +134,14 @@ export default function LogExportTab() {
           rowKey="name"
           loading={loading}
           columns={columns}
-          dataSource={status?.files ?? []}
+          dataSource={files}
           pagination={false}
           locale={{ emptyText: "日志目录暂无文件" }}
           summary={() =>
             status ? (
               <Table.Summary.Row>
                 <Table.Summary.Cell index={0}>
-                  共 {status.files.length} 个文件
+                  共 {files.length} 个文件
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={1}>
                   {formatBytes(status.total_size)}
@@ -148,14 +151,14 @@ export default function LogExportTab() {
             ) : null
           }
         />
-        {status && status.excluded.length > 0 && (
+        {excluded.length > 0 && (
           <Alert
             type="warning"
             showIcon
             message="有文件未被本次导出收录"
             description={
               <ul style={{ margin: 0, paddingLeft: 18 }}>
-                {status.excluded.map((item) => (
+                {excluded.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
