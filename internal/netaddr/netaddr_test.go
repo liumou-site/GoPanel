@@ -54,6 +54,29 @@ func TestHostBaseURL(t *testing.T) {
 	}
 }
 
+// 协议头由调用方指定：面板直出 TLS 时主机名前缀必须是 https://
+func TestHostBaseURLProto(t *testing.T) {
+	cases := []struct {
+		name  string
+		host  string
+		port  int
+		https bool
+		want  string
+	}{
+		{"http", "panel.local", 18080, false, "http://panel.local:18080"},
+		{"https", "panel.local", 18080, true, "https://panel.local:18080"},
+		{"https 空主机名回退回环", "", 0, true, "https://127.0.0.1:12395"},
+		{"https IPv6 加方括号", "::1", 12395, true, "https://[::1]:12395"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := HostBaseURLProto(c.host, c.port, c.https); got != c.want {
+				t.Fatalf("HostBaseURLProto(%q, %d, %v) = %q, want %q", c.host, c.port, c.https, got, c.want)
+			}
+		})
+	}
+}
+
 // ---------- 访问地址列表 ----------
 
 // 显式站点地址（域名 / 反代部署）直接返回，网卡 IP 一律不参与

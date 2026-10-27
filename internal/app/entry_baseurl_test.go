@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"os"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/netaddr"
+	safesvc "cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
 
 // ---------- 站点地址前缀 ----------
@@ -76,6 +78,43 @@ func TestResolveBaseURLsDefaultPort(t *testing.T) {
 	for _, u := range resolveBaseURLs(&config.Config{}, "") {
 		if !strings.HasSuffix(u, ":12395") {
 			t.Fatalf("端口缺省应回退 %d: %q", config.DefaultPort, u)
+		}
+	}
+}
+
+// 开启 HTTPS 直出（[server] tls_enable）时，未显式传站点地址的入口一律用 https://：
+// 协议头写死 http 会给出一条直连不进去的地址（ISSUE #186）
+func TestResolveBaseURLsHTTPS(t *testing.T) {
+	t.Setenv(envBaseURL, "")
+	cfg := &config.Config{Server: config.Server{Port: 18080, TLSEnable: true}}
+	got := resolveBaseURLs(cfg, "")
+	if len(got) < 2 {
+		t.Fatalf("至少应给出回环与主机名两条入口: %v", got)
+	}
+	for _, u := range got {
+		if !strings.HasPrefix(u, "https://") || !strings.HasSuffix(u, ":18080") {
+			t.Fatalf("开启 TLS 后入口应为 https:// 前缀: %q（全部: %v）", u, got)
+		}
+	}
+	// 显式站点地址原样透传，不被 tls_enable 改写（反代可能是 http 或 https）
+	if got := resolveBaseURLs(cfg, "http://panel.example.com"); len(got) != 1 || got[0] != "http://panel.example.com" {
+		t.Fatalf("显式站点地址不应被改写: %v", got)
+	}
+}
+
+// 入口地址段本身不受协议影响，https 前缀照样拼出完整登录地址
+func TestPrintEntryEnabledHTTPS(t *testing.T) {
+	var buf bytes.Buffer
+	printEntry(&buf, safesvc.SafeEntryInfo{Enabled: true, Path: "x7k2m9qd", LoginURL: "/x7k2m9qd/login"},
+		[]string{"https://192.168.0.1:12395", "https://127.0.0.1:12395"})
+	out := buf.String()
+	for _, want := range []string{
+		"登录地址: https://192.168.0.1:12395/#/x7k2m9qd/login",
+		"  https://127.0.0.1:12395/#/x7k2m9qd/login",
+		"相对路径: #/x7k2m9qd/login",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("输出缺少 %q\n实际内容: %s", want, out)
 		}
 	}
 }

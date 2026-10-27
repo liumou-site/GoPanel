@@ -27,13 +27,23 @@ const loopback = "127.0.0.1"
 // 调用方拿到的是单个前缀字符串，再拼路径时不必自己判断主机名是否可用、
 // 端口是否合法。主机名为空回退回环地址，端口非法回退默认端口。
 func HostBaseURL(host string, port int) string {
+	return HostBaseURLProto(host, port, false)
+}
+
+// HostBaseURLProto 同 HostBaseURL，https 为 true 时用 https 协议头
+// （面板直出 TLS 时排障命令打印的入口地址不能给成 http://）。
+func HostBaseURLProto(host string, port int, https bool) string {
 	if host = strings.TrimSpace(host); host == "" {
 		host = loopback
 	}
 	if port <= 0 || port > 65535 {
 		port = defaultPort
 	}
-	return "http://" + hostport(host, port)
+	proto := "http"
+	if https {
+		proto = "https"
+	}
+	return proto + "://" + hostport(host, port)
 }
 
 // URLs 返回指向本机管理后台的访问地址列表（按可用性排序，去重）。
