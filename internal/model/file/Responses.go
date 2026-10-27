@@ -14,7 +14,7 @@ type Entry struct {
 	ModTime    time.Time `json:"mod_time"`    // 修改时间
 	IsSymlink  bool      `json:"is_symlink"`  // 是否符号链接
 	IsReadonly bool      `json:"is_readonly"` // 是否只读
-	// IsText 是否判定为可在线编辑的文本文件（按扩展名/大小推断）
+	// IsText 是否判定为可在线编辑的文本文件（按扩展名黑名单 + 内容探测）
 	IsText bool `json:"is_text"` // 是否文本文件
 	// IsArchive 是否识别为受支持的压缩包
 	IsArchive bool `json:"is_archive"` // 是否压缩包

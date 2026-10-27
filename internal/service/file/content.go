@@ -26,8 +26,8 @@ func (s *Service) Read(p filedata.ReadParams) (*filedata.FileContentView, error)
 	if info.IsDir() {
 		return nil, fmt.Errorf(`%s 是目录，不是文件`, displayPath(p.Path))
 	}
-	if hasBinaryContent(abs) {
-		return nil, fmt.Errorf(`二进制文件不支持在线编辑`)
+	if !isTextFile(abs, info.Size()) {
+		return nil, fmt.Errorf(`二进制文件不支持在线预览与编辑`)
 	}
 	limit := p.MaxBytes
 	if limit <= 0 {

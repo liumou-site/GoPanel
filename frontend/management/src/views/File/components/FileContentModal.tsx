@@ -125,7 +125,7 @@ export default function FileContentModal({
           type="info"
           showIcon
           style={{ marginBottom: 8 }}
-          message="该文件被判定为二进制文件，仅提供下载，不支持在线编辑"
+          message="该文件被判定为二进制文件，仅提供下载，不支持在线编辑（UTF-8 / GBK / UTF-16 文本可正常编辑）"
         />
       )}
       {loading && !meta ? (
