@@ -9,9 +9,6 @@ import (
 )
 
 // ImportSectionParams 单个资产分区的写入参数。
-//
-// 「冲突键」用列名 + 对应 Go 字段名两套表示：GORM 的 OnConflict 要列名，
-// 判断「库里是否已有这条记录」要按字段取值拼键，两者无法互推。
 type ImportSectionParams struct {
 	DB        *gorm.DB        // 数据库连接
 	Rows      reflect.Value   // 包内该分区的记录（[]*T）

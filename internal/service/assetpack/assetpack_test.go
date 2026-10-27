@@ -137,6 +137,31 @@ func TestNormalizeScope(t *testing.T) {
 	}
 }
 
+// TestIdentitySpecCoversNodeBinds 绑定表没有 uuid，幂等键必须是（上游, 节点）组合。
+// 写错的键不会编译失败，只会让导入把同一行反复插成多份，所以单独钉住。
+func TestIdentitySpecCoversNodeBinds(t *testing.T) {
+	want := map[string]identitySpec{
+		assetpackmodel.SectionDNSAccount:       uuidIdentity,
+		assetpackmodel.SectionUpstreamNodeBind: nodeBindIdentity,
+		assetpackmodel.SectionReverseProxy:     uuidIdentity,
+		assetpackmodel.SectionDatabasePg:       uuidIdentity,
+	}
+	for _, sec := range sections() {
+		spec, ok := want[sec.key]
+		if !ok {
+			continue
+		}
+		if len(spec.fields) != len(sec.id.fields) || len(spec.cols) != len(sec.id.cols) {
+			t.Fatalf("%s 幂等键长度不符：cols=%v fields=%v", sec.key, sec.id.cols, sec.id.fields)
+		}
+		for i := range spec.fields {
+			if sec.id.fields[i] != spec.fields[i] || sec.id.cols[i] != spec.cols[i] {
+				t.Fatalf("%s 幂等键不符：cols=%v fields=%v", sec.key, sec.id.cols, sec.id.fields)
+			}
+		}
+	}
+}
+
 // TestLoadPackageRejectsForeign 非 JSON / 非 ZIP 的内容要明确报错。
 func TestLoadPackageRejectsForeign(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bad.bin")

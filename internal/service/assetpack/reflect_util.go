@@ -21,8 +21,8 @@ func identityKey(ptr reflect.Value, fields []string) string {
 
 // conflictColumns 把分区的幂等列名转成 GORM 冲突键。
 func conflictColumns(sec section) []clause.Column {
-	cols := make([]clause.Column, 0, len(sec.idCols))
-	for _, c := range sec.idCols {
+	cols := make([]clause.Column, 0, len(sec.id.cols))
+	for _, c := range sec.id.cols {
 		cols = append(cols, clause.Column{Name: c})
 	}
 	return cols
