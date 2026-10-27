@@ -17,7 +17,6 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 
-	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -131,8 +130,15 @@ func (s *Service) Import(pkg *assetpack.Package, opts *assetpack.ImportOptions) 
 		if _, ok := pkg.Assets[sec.key]; !ok {
 			continue
 		}
-		rows := decoded[sec.key]
-		if err := importSection(dbx, sec, rows, findStat(report, sec.key), dbSets[sec.key], opts.Overwrite); err != nil {
+		if err := importSection(assetpack.ImportSectionParams{
+			DB:        dbx,
+			Rows:      decoded[sec.key],
+			Stat:      findStat(report, sec.key),
+			Existing:  dbSets[sec.key],
+			Columns:   conflictColumns(sec),
+			Fields:    sec.idFields,
+			Overwrite: opts.Overwrite,
+		}); err != nil {
 			return nil, err
 		}
 	}
@@ -140,44 +146,41 @@ func (s *Service) Import(pkg *assetpack.Package, opts *assetpack.ImportOptions) 
 }
 
 // importSection 写入单个分区（新增走 DoNothing、更新走 UpdateAll，冲突键为分区幂等键）。
-func importSection(dbx *gorm.DB, sec section, rows reflect.Value, stat *assetpack.SectionStat, existing map[string]bool, overwrite bool) error {
+func importSection(p assetpack.ImportSectionParams) error {
+	rows := p.Rows
 	createVals := reflect.MakeSlice(reflect.SliceOf(rows.Type().Elem()), 0, rows.Len())
 	updateVals := reflect.MakeSlice(reflect.SliceOf(rows.Type().Elem()), 0, rows.Len())
 	for i := 0; i < rows.Len(); i++ {
 		elem := rows.Index(i) // *T
-		ident := identityKey(elem, sec.idFields)
+		ident := identityKey(elem, p.Fields)
 		zeroId(elem) // 导入记录不带源库自增主键，避免主键冲突
-		if existing[ident] {
-			if overwrite {
+		if p.Existing[ident] {
+			if p.Overwrite {
 				updateVals = reflect.Append(updateVals, elem)
 			} else {
-				stat.Skipped++
+				p.Stat.Skipped++
 			}
 			continue
 		}
 		createVals = reflect.Append(createVals, elem)
 	}
-	conflictCols := make([]clause.Column, 0, len(sec.idCols))
-	for _, c := range sec.idCols {
-		conflictCols = append(conflictCols, clause.Column{Name: c})
-	}
 	if createVals.Len() > 0 {
-		if err := dbx.Clauses(clause.OnConflict{
-			Columns:   conflictCols,
+		if err := p.DB.Clauses(clause.OnConflict{
+			Columns:   p.Columns,
 			DoNothing: true,
 		}).Create(createVals.Interface()).Error; err != nil {
 			return err
 		}
-		stat.Created = createVals.Len()
+		p.Stat.Created = createVals.Len()
 	}
 	if updateVals.Len() > 0 {
-		if err := dbx.Clauses(clause.OnConflict{
-			Columns:   conflictCols,
+		if err := p.DB.Clauses(clause.OnConflict{
+			Columns:   p.Columns,
 			UpdateAll: true,
 		}).Create(updateVals.Interface()).Error; err != nil {
 			return err
 		}
-		stat.Updated = updateVals.Len()
+		p.Stat.Updated = updateVals.Len()
 	}
 	return nil
 }
