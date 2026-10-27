@@ -37,7 +37,7 @@ const (
 
 // Site 统计前端的资源解析器（嵌入 FS 兜底 + 磁盘目录优先）。
 type Site struct {
-	embed fs.FS // 嵌入产物
+	embed fs.FS  // 嵌入产物
 	dir   string // 磁盘产物目录（可为空）
 }
 
@@ -50,6 +50,17 @@ func NewSite(p SiteParams) *Site {
 		a.embed = emptyFS{}
 	}
 	return a
+}
+
+// Available 是否真有前端产物可用（嵌入与磁盘都空 → 统计站只能提供 API）。
+func (a *Site) Available() bool {
+	if a.dir != `` {
+		if info, err := os.Stat(a.dir); err == nil && info.IsDir() {
+			return true
+		}
+	}
+	_, err := fs.Stat(a.embed, `index.html`)
+	return err == nil
 }
 
 // read 读取资源：磁盘目录优先（仅当目录真实存在），其次嵌入产物。

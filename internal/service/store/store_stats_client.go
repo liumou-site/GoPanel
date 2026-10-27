@@ -40,9 +40,9 @@ const (
 
 // statsCache 安装次数缓存条目。
 type statsCache struct {
-	key    string             // 标识集合的缓存键
-	at     time.Time          // 写入时间
-	counts map[string]int64   // 应用标识 → 安装次数
+	key    string           // 标识集合的缓存键
+	at     time.Time        // 写入时间
+	counts map[string]int64 // 应用标识 → 安装次数
 }
 
 var (
@@ -155,8 +155,8 @@ func fetchStatsCounts(keys []string) (map[string]int64, error) {
 	}
 	// 统计端响应为统一信封 {code, data}，data 是「标识 → 次数」
 	var env struct {
-		Code int               `json:"code"`
-		Data map[string]int64  `json:"data"`
+		Code int              `json:"code"`
+		Data map[string]int64 `json:"data"`
 	}
 	if err = json.Unmarshal(raw, &env); err != nil {
 		return nil, err

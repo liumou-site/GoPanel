@@ -4,6 +4,7 @@
 //   - 首次见到该安装 ID → 安装事件（install_count=1，first_at 落当天）；
 //   - 已知安装 ID 且版本号变了 → 升级事件（upgrade_count+1，刷新 version）；
 //   - 其余上报（含 heartbeat）→ 只刷新 last_seen，不动任何计数。
+//
 // 这样即便主程序每次启动都上报一次心跳，安装次数也不会被刷高。
 package statistics
 

@@ -181,21 +181,7 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	corshandler.New().Register(authed.Group(`/cors`))
 	loginlockhandler.New().Register(authed.Group(`/login-lock`))
 	configpathhandler.New().Register(authed.Group(`/config-path`))
-	// 数据共享设置（版本 / 架构 / 应用清单上报；默认开启，可在此关闭）
-	datasharehandler.New().Register(authed.Group(`/manager/settings`))
-	configsynchandler.New(configsyncsvc.ConfigSyncSvc).Register(authed.Group(`/config-sync`))
-	ipwhitelisthandler.New().Register(authed.Group(`/ip-whitelist`))
-	// 访问 URL 白名单（新前端 manager/host_allowlist 页面依赖）
-	hostallowlisthandler.New().Register(authed.Group(`/manager/host-allowlist`))
-	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
-	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(authed.Group(`/manager/dns`))
-	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）
-	dockerhandler.New(dockersvc.Svc).Register(authed.Group(`/manager/docker`))
-	// 容器 WebSocket 终端（浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；
-	// 仍置于 EntranceGuard 之后维持安全入口约束）
-	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
-	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
-	cronhandler.New().Register(authed.Group(`/cron`))
+	registerSettingsAndContainerRoutes(authed, api)
 	registerHostToolRoutes(authed)
 
 	// 多主机节点：子节点 agent 协议 + 资源域白名单 + 主节点资源反代网关
@@ -215,6 +201,28 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
 	}
+}
+
+// registerSettingsAndContainerRoutes 装配系统设置之外的「配置类」业务域：
+// 数据共享、配置同步、IP 白名单、访问 URL 白名单、DNS 联动、容器管理（含 WS 终端）、
+// 定时任务。它们与 registerHostToolRoutes 的区别只是数据面：这里读写的是面板自身
+// 的配置与外部系统对接参数，工具域动的是宿主机。
+func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
+	// 数据共享设置（版本 / 架构 / 应用清单上报；默认开启，可在此关闭）
+	datasharehandler.New().Register(authed.Group(`/manager/settings`))
+	configsynchandler.New(configsyncsvc.ConfigSyncSvc).Register(authed.Group(`/config-sync`))
+	ipwhitelisthandler.New().Register(authed.Group(`/ip-whitelist`))
+	// 访问 URL 白名单（新前端 manager/host_allowlist 页面依赖）
+	hostallowlisthandler.New().Register(authed.Group(`/manager/host-allowlist`))
+	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
+	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(authed.Group(`/manager/dns`))
+	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）
+	dockerhandler.New(dockersvc.Svc).Register(authed.Group(`/manager/docker`))
+	// 容器 WebSocket 终端（浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；
+	// 仍置于 EntranceGuard 之后维持安全入口约束）
+	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
+	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
+	cronhandler.New().Register(authed.Group(`/cron`))
 }
 
 // registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、

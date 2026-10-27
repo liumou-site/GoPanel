@@ -88,11 +88,11 @@ func migrateModels() []tabler {
 		&databasedata.DatabasePostgresql{},
 		&databasedata.DatabaseMongodb{},
 		// 安装统计端（实例 / 实例×应用 / 公告）：统计端部署时才有数据，
-	// 面板本身只写 stat_kv 里的上报设置与自身上报记录（见 service/datashare）
-	&statdata.Installation{},
-	&statdata.AppInstall{},
-	&statdata.Notice{},
-	// nging 框架表（登录/权限/设置/任务）
+		// 面板本身只写 stat_kv 里的上报设置与自身上报记录（见 service/datashare）
+		&statdata.Installation{},
+		&statdata.AppInstall{},
+		&statdata.Notice{},
+		// nging 框架表（登录/权限/设置/任务）
 		&ngingdata.User{},
 		&ngingdata.LoginLog{},
 		&ngingdata.UserRole{},

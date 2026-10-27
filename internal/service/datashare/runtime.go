@@ -1,11 +1,12 @@
 // runtime.go 上报内容里的「本机事实」来源（版本 / 通道 / 发行包 / 系统 / 架构）。
 //
 // 为什么用注入的函数而不是直接 import bootstrap：
-//   bootstrap 本身 import 了 service/upgrade，而 upgrade 的「重启生效」链路要
-//   调本包的 ReportUpgrade —— 直接 import 会形成
-//     bootstrap → upgrade → datashare → bootstrap 的循环。
-//   版本这类事实本来就是「启动期注入的运行信息」，由装配层（internal/app）
-//   一行 SetBuildInfo 注入最省事，也把依赖方向扳回单向。
+//
+//	bootstrap 本身 import 了 service/upgrade，而 upgrade 的「重启生效」链路要
+//	调本包的 ReportUpgrade —— 直接 import 会形成
+//	  bootstrap → upgrade → datashare → bootstrap 的循环。
+//	版本这类事实本来就是「启动期注入的运行信息」，由装配层（internal/app）
+//	一行 SetBuildInfo 注入最省事，也把依赖方向扳回单向。
 package datashare
 
 import "runtime"

@@ -39,6 +39,9 @@ func NewStatisticsSite(opts StatisticsSiteOptions) *gin.Engine {
 	e.Use(requestid.Middleware())
 
 	site := statsSiteAssets(opts)
+	if !site.Available() {
+		warnNoStatisticsAssets()
+	}
 	// 统计接口：上报 + 只读聚合（统计端没有「登录」这回事）
 	statshandler.New(statsvc.New()).Register(e.Group(`/api/statistics`))
 	e.GET(`/healthz`, statsHealthz)

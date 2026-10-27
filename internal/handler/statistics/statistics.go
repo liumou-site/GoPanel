@@ -221,11 +221,11 @@ func queryInt(c *gin.Context, key string) int {
 
 // ipLimiter 按 IP 的固定窗口限流（进程内，够用且不引依赖）。
 type ipLimiter struct {
-	mu      sync.Mutex
-	hits    map[string]*limitWindow
-	limit   int
-	window  time.Duration
-	lastGC  time.Time
+	mu     sync.Mutex
+	hits   map[string]*limitWindow
+	limit  int
+	window time.Duration
+	lastGC time.Time
 }
 
 // limitWindow 单个 IP 的窗口计数。
