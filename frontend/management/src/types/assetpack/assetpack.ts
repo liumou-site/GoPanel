@@ -6,6 +6,8 @@ export interface AssetPackage {
   kind: string;
   /** 格式版本 */
   version: number;
+  /** 导出范围：assets / full */
+  scope: string;
   /** 导出时间（Unix 秒） */
   exported_at: number;
   /** 分区：表名 → 资产记录 JSON 数组 */
@@ -40,8 +42,16 @@ export interface AssetValidationIssue {
 export interface AssetReport {
   /** 校验是否通过 */
   ok: boolean;
+  /** 包范围：assets（仅资产）/ full（全量） */
+  scope: string;
   /** 各分区统计 */
   sections: AssetSectionStat[];
   /** 引用缺失 */
   issues: AssetValidationIssue[];
+  /** 是否已覆盖数据库快照（需重启面板生效） */
+  restarted: boolean;
+  /** 覆盖前的库文件备份路径 */
+  backup_path: string;
+  /** 非致命提示 */
+  warnings: string[];
 }

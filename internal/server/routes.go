@@ -22,7 +22,6 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
 	authhandler "cnb.cool/liumou178/GoPanel/internal/handler/auth"
-	backuphandler "cnb.cool/liumou178/GoPanel/internal/handler/backup"
 	bastionhandler "cnb.cool/liumou178/GoPanel/internal/handler/bastion"
 	certificatehandler "cnb.cool/liumou178/GoPanel/internal/handler/certificate"
 	configpathhandler "cnb.cool/liumou178/GoPanel/internal/handler/configpath"
@@ -166,8 +165,6 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	sysinfoH := sysinfohandler.New(sysinfosvc.SysInfoSvc)
 	sysinfoH.Register(authed.Group(`/system`))
 	sysinfoH.RegisterPublic(api.Group(`/system`))
-	// 全量数据导出/导入（data/ + config/config.toml 打包 ZIP，跨机迁移/恢复）
-	backuphandler.New().Register(authed.Group(`/backup`))
 	upgradehandler.New(upgradesvc.UpgradeSvc).Register(authed.Group(`/upgrade`))
 	// 站内消息通知（新版本发现 / 升级链路事件等），前端轮询列表与未读数
 	notifyhandler.New().Register(authed.Group(`/notify`))
@@ -226,7 +223,7 @@ func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
 }
 
 // registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、
-// 数据库管理与资产包导入导出。
+// 数据库管理与导入导出。
 //
 // api 为仅过 EntranceGuard 的免登录链：浏览器 WebSocket 带不了 Authorization 头，
 // 终端类端点（容器 / 数据库）只能挂在这条链上并改由一次性票据鉴权。
@@ -241,7 +238,7 @@ func registerHostToolRoutes(authed, api *gin.RouterGroup) {
 	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
 	// 数据库实例 WebSocket 终端（一次性票据鉴权；仍受安全入口约束）
 	databasehandler.New(dbsvc.Svc).RegisterTerminalWS(api.Group(`/manager/database`))
-	// 资产包导入导出（JSON，引用校验 + 按 uuid 幂等 upsert）
+	// 导入导出（仅资产 JSON / 全量 ZIP，引用校验 + 幂等 upsert / 整库恢复）
 	assetpackhandler.New(assetpacksvc.New()).Register(authed.Group(`/assetpack`))
 }
 

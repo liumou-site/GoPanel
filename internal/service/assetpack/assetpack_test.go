@@ -2,6 +2,7 @@ package assetpack
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 		t.Fatalf("建站失败: %v", err)
 	}
 
-	pkg, err := svc.Export()
+	pkg, err := svc.Export(assetpackmodel.ScopeAssets)
 	if err != nil {
 		t.Fatalf("导出失败: %v", err)
 	}
@@ -98,5 +99,51 @@ func TestMissingReference(t *testing.T) {
 	}
 	if report.Ok || len(report.Issues) != 1 {
 		t.Fatalf("应报告 1 个引用缺失，得到 %+v", report)
+	}
+}
+
+// TestExportFullCarriesDatabaseSnapshot 全量档必须带上数据库快照。
+func TestExportFullCarriesDatabaseSnapshot(t *testing.T) {
+	newPackEnv(t)
+	pkg, err := New().Export(assetpackmodel.ScopeFull)
+	if err != nil {
+		t.Fatalf("全量导出失败: %v", err)
+	}
+	if pkg.Scope != assetpackmodel.ScopeFull || pkg.Database == nil {
+		t.Fatalf("全量档应带数据库快照，得到 scope=%q dump=%+v", pkg.Scope, pkg.Database)
+	}
+	if pkg.Database.TmpPath == "" {
+		t.Fatalf("快照应已落盘，得到 %+v", pkg.Database)
+	}
+	info, err := os.Stat(pkg.Database.TmpPath)
+	if err != nil || info.Size() == 0 {
+		t.Fatalf("快照文件不可用: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Remove(pkg.Database.TmpPath) })
+}
+
+// TestNormalizeScope 未知范围一律按仅资产处理。
+func TestNormalizeScope(t *testing.T) {
+	cases := map[string]string{
+		"full":   assetpackmodel.ScopeFull,
+		"assets": assetpackmodel.ScopeAssets,
+		"":       assetpackmodel.ScopeAssets,
+		"weird":  assetpackmodel.ScopeAssets,
+	}
+	for in, want := range cases {
+		if got := NormalizeScope(in); got != want {
+			t.Fatalf("NormalizeScope(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestLoadPackageRejectsForeign 非 JSON / 非 ZIP 的内容要明确报错。
+func TestLoadPackageRejectsForeign(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bad.bin")
+	if err := os.WriteFile(path, []byte("not a package"), 0o600); err != nil {
+		t.Fatalf("写临时文件失败: %v", err)
+	}
+	if _, _, err := LoadPackage(path, t.TempDir()); err == nil {
+		t.Fatalf("非包内容应报错")
 	}
 }
