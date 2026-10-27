@@ -41,13 +41,13 @@ func readZip(t *testing.T, raw []byte) map[string]string {
 
 func TestRedactLine(t *testing.T) {
 	cases := map[string]string{
-		`{"authorization":"Bearer abc.def-123"}`:            `{"authorization":"Bearer ***"}`,
-		`{"x-api-key":"sk-live-1234"}`:                      `{"x-api-key":"***"}`,
-		`{"password":"hunter2"}`:                            `{"password":"***"}`,
-		`{"private_key":"-----BEGIN"}`:                      `{"private_key":"***"}`,
-		`{"cookie":"gopanel-admin-token=abc"}`:              `{"cookie":"***"}`,
-		`{"message":"普通日志不该被动"}`:                          `{"message":"普通日志不该被动"}`,
-		`{"access_key":"AKID"}`:                             `{"access_key":"***"}`,
+		`{"authorization":"Bearer abc.def-123"}`: `{"authorization":"Bearer ***"}`,
+		`{"x-api-key":"sk-live-1234"}`:           `{"x-api-key":"***"}`,
+		`{"password":"hunter2"}`:                 `{"password":"***"}`,
+		`{"private_key":"-----BEGIN"}`:           `{"private_key":"***"}`,
+		`{"cookie":"gopanel-admin-token=abc"}`:   `{"cookie":"***"}`,
+		`{"message":"普通日志不该被动"}`:                 `{"message":"普通日志不该被动"}`,
+		`{"access_key":"AKID"}`:                  `{"access_key":"***"}`,
 	}
 	for in, want := range cases {
 		if got := redactLine(in); got != want {
@@ -66,7 +66,7 @@ func TestWriteZipIncludesReadmeAndRedacts(t *testing.T) {
 
 	st := StatusNow()
 	var buf bytes.Buffer
-	names, err := WriteZip(&buf, st)
+	names, _, err := WriteZip(&buf, st)
 	if err != nil {
 		t.Fatalf("WriteZip 失败: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestWriteZipTruncatesLargeFile(t *testing.T) {
 		t.Skip("构造的文件未超过上限")
 	}
 	var buf bytes.Buffer
-	if _, err := WriteZip(&buf, st); err != nil {
+	if _, _, err := WriteZip(&buf, st); err != nil {
 		t.Fatalf("WriteZip 失败: %v", err)
 	}
 	entries := readZip(t, buf.Bytes())

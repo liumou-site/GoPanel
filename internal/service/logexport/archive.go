@@ -21,32 +21,36 @@ const (
 	readChunk = 64 << 10
 )
 
-// skippedEntry 读取阶段才发现的失败项（并发轮转 / 权限变化）。
-type skippedEntry struct{ name string }
+// skippedEntry 读取阶段才发现的失败项（并发轮转 / 权限变化）：只跳过，不中断整包。
+type skippedEntry struct {
+	name   string
+	reason string
+}
 
-// WriteZip 把选中的日志文件打包写入 w；返回实际写出的条目名（含 README.txt）。
+// WriteZip 把选中的日志文件打包写入 w；返回实际写出的条目名（含 README.txt）与被跳过的条目。
 //
 // 单个文件读取失败（正好被轮转掉、权限变化）只跳过，不中断整包：
-// 导出日志这件事本身不该比日志内容更脆弱。说明文件里已先按扫描结果
-// 列出全部计划收录项，跳过项由调用方按返回的条目名做差集即可。
-func WriteZip(w io.Writer, st *Status) ([]string, error) {
+// 导出日志这件事本身不该比日志内容更脆弱。跳过项由调用方回显，
+// 说明文件里已先按扫描结果列出全部计划收录项。
+func WriteZip(w io.Writer, st *Status) (written, skipped []string, err error) {
 	zw := zip.NewWriter(w)
-	written := make([]string, 0, len(st.Files)+1)
+	written = make([]string, 0, len(st.Files)+1)
 
 	// 先写说明：包内第一个条目就是「这是什么、为什么少了某些文件」
-	if err := writeReadme(zw, st); err != nil {
-		return written, err
+	if err = writeReadme(zw, st); err != nil {
+		return written, nil, err
 	}
 	written = append(written, readmeName)
 
 	for _, f := range st.Files {
-		name, err := writeLogEntry(zw, f)
-		if err != nil {
+		name, skip, werr := writeLogEntry(zw, f)
+		if werr != nil {
+			skipped = append(skipped, skip.name+`: `+skip.reason)
 			continue
 		}
 		written = append(written, name)
 	}
-	return written, zw.Close()
+	return written, skipped, zw.Close()
 }
 
 // writeReadme 写入包内说明条目。
@@ -60,10 +64,10 @@ func writeReadme(zw *zip.Writer, st *Status) error {
 }
 
 // writeLogEntry 写入单个日志文件（必要时只取尾部），返回包内条目名。
-func writeLogEntry(zw *zip.Writer, f FileInfo) (string, error) {
+func writeLogEntry(zw *zip.Writer, f FileInfo) (string, skippedEntry, error) {
 	src, err := os.Open(f.Path) // #nosec G304 -- 路径来自日志目录扫描（logger.Dir() 下的普通文件）
 	if err != nil {
-		return ``, err
+		return ``, skippedEntry{name: f.Name, reason: err.Error()}, err
 	}
 	defer func() { _ = src.Close() }()
 
@@ -75,17 +79,17 @@ func writeLogEntry(zw *zip.Writer, f FileInfo) (string, error) {
 	}
 	if offset > 0 {
 		if _, err = src.Seek(offset, io.SeekStart); err != nil {
-			return ``, err
+			return ``, skippedEntry{name: f.Name, reason: err.Error()}, err
 		}
 	}
 	entry, err := zw.Create(name)
 	if err != nil {
-		return ``, err
+		return ``, skippedEntry{name: f.Name, reason: err.Error()}, err
 	}
 	if err = copyRedacted(entry, src, offset > 0); err != nil {
-		return ``, err
+		return ``, skippedEntry{name: f.Name, reason: err.Error()}, err
 	}
-	return name, nil
+	return name, skippedEntry{}, nil
 }
 
 // copyRedacted 逐行脱敏拷贝；truncated=true 时丢弃首行（大概率被切成半行）。

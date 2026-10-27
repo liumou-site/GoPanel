@@ -53,7 +53,8 @@ func (h *Handler) LogExportDownload(c *gin.Context) {
 	// 先落头再写包：中途出错时状态码已发出，只能中断连接
 	// （前端会看到下载失败，不会静默存下一个残缺包）
 	c.Status(http.StatusOK)
-	if _, err := logexportsvc.WriteZip(c.Writer, st); err != nil {
+	// 个别文件读取失败只跳过（包内 README 已列出全部计划收录项），不影响整包下载
+	if _, _, err := logexportsvc.WriteZip(c.Writer, st); err != nil {
 		_ = c.Error(err)
 	}
 }
