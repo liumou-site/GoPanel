@@ -1,0 +1,120 @@
+/* 统计站样式：单列居中布局，小屏友好（不依赖表格宽度） */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+.stat-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.stat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.stat-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.stat-subtitle {
+  margin: 0 0 20px;
+  font-size: 13px;
+  opacity: 0.65;
+}
+
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-card-value {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stat-card-label {
+  font-size: 12px;
+  opacity: 0.65;
+  margin-top: 4px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.stat-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.15);
+}
+
+.stat-rank-row:last-child {
+  border-bottom: none;
+}
+
+.stat-rank-index {
+  width: 22px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+  font-size: 12px;
+}
+
+.stat-rank-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.stat-rank-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stat-rank-meta {
+  font-size: 11px;
+  opacity: 0.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stat-rank-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stat-chart {
+  width: 100%;
+  height: 220px;
+}
+
+.stat-footer {
+  margin-top: 24px;
+  font-size: 12px;
+  opacity: 0.55;
+  text-align: center;
+  line-height: 1.8;
+}

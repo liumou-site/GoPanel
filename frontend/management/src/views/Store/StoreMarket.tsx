@@ -13,7 +13,12 @@ import {
 } from "antd";
 import { ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import type { StoreAppItem, StoreOverview } from "@/types/store/response";
-import { ALL_AUTHOR, ALL_CATEGORY, ALL_TYPE } from "@/hooks/useStore";
+import {
+  ALL_AUTHOR,
+  ALL_CATEGORY,
+  ALL_TYPE,
+  DEFAULT_SORT,
+} from "@/hooks/useStore";
 import { ALL_CHANNEL, STORE_CHANNELS } from "@/utils/storeChannel";
 import AppCard from "./AppCard";
 import "./store.css";
@@ -31,6 +36,7 @@ interface StoreMarketProps {
   archOnly: boolean; /** 是否仅显示本机架构（必填） */
   hostArch: string; /** 主机架构标识（必填） */
   upgradableOnly: boolean; /** 是否仅显示可升级应用（必填） */
+  sortBy: string; /** 排序方式（DEFAULT_SORT = 按名称；installs = 按安装次数，必填） */
   page: number; /** 当前页码（从 1 起，必填） */
   pageSize: number; /** 每页条数（必填） */
   total: number; /** 过滤后的应用总数（必填） */
@@ -43,6 +49,7 @@ interface StoreMarketProps {
   onUpgradableChange: (
     value: boolean,
   ) => void; /** 可升级筛选切换回调（必填） */
+  onSortChange: (value: string) => void; /** 排序方式切换回调（必填） */
   onSearch: (keyword: string, category: string) => void; /** 搜索回调（必填） */
   onSync: () => void; /** 同步仓库回调（必填） */
   onRefresh: () => void; /** 刷新回调（必填） */
@@ -66,6 +73,7 @@ export default function StoreMarket({
   archOnly,
   hostArch,
   upgradableOnly,
+  sortBy,
   page,
   pageSize,
   total,
@@ -76,6 +84,7 @@ export default function StoreMarket({
   onAuthorChange,
   onArchOnlyChange,
   onUpgradableChange,
+  onSortChange,
   onSearch,
   onSync,
   onRefresh,
@@ -170,6 +179,17 @@ export default function StoreMarket({
             { value: "upgradable", label: "仅可升级" },
           ]}
         />
+        <Tooltip title="按全网安装次数排序（数据来自安装统计服务；未接统计端时按名称排序）">
+          <Select
+            style={{ width: 150 }}
+            value={sortBy}
+            onChange={onSortChange}
+            options={[
+              { value: DEFAULT_SORT, label: "默认排序" },
+              { value: "installs", label: "按安装次数" },
+            ]}
+          />
+        </Tooltip>
         <Button icon={<SyncOutlined />} loading={syncing} onClick={onSync}>
           同步仓库
         </Button>

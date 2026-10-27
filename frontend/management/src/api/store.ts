@@ -90,6 +90,8 @@ export function getStoreApps(params: {
   author?: string;
   /** 仅返回可升级的应用（已安装且商店版本更新） */
   upgradable?: boolean;
+  /** 排序方式：空 = 默认（名称）；installs = 按安装次数（数据来自统计端） */
+  sort?: string;
   page?: number;
   size?: number;
 }) {

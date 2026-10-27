@@ -18,6 +18,7 @@ import (
 	"syscall"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	datashare "cnb.cool/liumou178/GoPanel/internal/service/datashare"
 	"go.uber.org/zap"
 )
 
@@ -41,6 +42,9 @@ func RestartProcess() error {
 	if !svc.Restartable() {
 		return errRestartUnsupported
 	}
+	// 升级完成即上报一次（安装统计的「升级次数」当天可见）。放在替换 / exec 之前：
+	// exec 后进程映像被换掉，之后再没有机会发出这次上报。
+	datashare.ReportUpgrade()
 	if target, applied := applyPending(); applied {
 		return execBinary(target)
 	}

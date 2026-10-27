@@ -95,6 +95,8 @@
   - "go.sum"
   - "config/**"
   - "frontend/management/**"
+  # 统计站（ISSUE #188）：第二套 vite 工程，产物同样是 go:embed 的输入
+  - "frontend/statistics/**"
   - "scripts/install.sh"
   - "scripts/cnb/**"
   - ".cnb/**"
@@ -128,13 +130,14 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
-# 前端模块输入：管理端源码 + 规则/构建逻辑（全局触发项）
+# 前端模块输入：两套前端源码（管理端 + 统计站）+ 规则/构建逻辑（全局触发项）
 #  ⚠️ frontend/vitepress/**（官网）不在内 —— 它不参与 gvt 模块检查。
 .paths-gvt-frontend:
   - ".gvt/**"
   - ".githooks/**"
   - ".pre-commit-config.yaml"
   - "frontend/management/**"
+  - "frontend/statistics/**"
   - "scripts/cnb/**"
   - ".cnb/**"
 
@@ -154,6 +157,7 @@
   - "go.mod"
   - "go.sum"
   - "frontend/management/**"
+  - "frontend/statistics/**"
   - "scripts/cnb/**"
   - ".cnb/**"
 

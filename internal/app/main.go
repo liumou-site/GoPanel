@@ -45,7 +45,6 @@ package app
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"time"
 
@@ -64,23 +63,8 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
-// spaAssets SPA 资源文件系统：由仓库根 main.go 薄壳经 SetAssets 注入。
-//
-// 为空时前端路由一律 404（后端 API 不受影响），便于嵌入产物缺失时定位问题。
-var spaAssets fs.FS
-
-// spaAssetsDir SPA 产物的磁盘目录（可选）：仅当目录真实存在时生效，
-// 用于本地源码运行读取刚构建的 frontend/management/dist。
-var spaAssetsDir = "frontend/management/dist"
-
-// SetAssets 注入前端 SPA 资源（调用方通常传 frontend.Assets() 的 go:embed 产物）。
-//
-// 必须在 Main 之前调用；nil 安全（保持为空则前端路由 404）。
-func SetAssets(assets fs.FS) {
-	if assets != nil {
-		spaAssets = assets
-	}
-}
+// SPA 资源注入（spaAssets / SetAssets）见 assets.go；
+// 统计端形态（spaStatsAssets / runStatisticsSite）见 statistics_site.go。
 
 // usageText 帮助文本见 usage.go。
 
@@ -90,6 +74,76 @@ func SetAssets(assets fs.FS) {
 // 启动逻辑写成可导出函数，便于薄壳注入 SPA 资源后复用。
 func Main() {
 	os.Exit(run())
+}
+
+// runCommandModes 处理「跑完就退出」的命令行分支（-version / 排障命令 /
+// 服务管理 / 更新检查）并返回是否已处理。
+//
+// 分支顺序本身就是设计约束（见各段注释），因此抽成函数只为让 run 的语句数
+// 保持在 funlen 上限内，顺序与语义与原内联写法完全一致。
+func runCommandModes(opts cliOptions, confFile string) (bool, int) {
+	if opts.version || envBool(config.EnvVersion) {
+		printVersionInfo()
+		return true, 0
+	}
+
+	// ---------- 4. 安全访问入口查询 / 重置（-se / -sr，需要读库） ----------
+	// 放在版本分支之后、日志初始化之前：本命令只打印「地址」，
+	// 不启动服务，也不应因日志目录不可写而失败（容器排障场景）。
+	entryOpts := entryOptionsOf(opts, entryFromEnv())
+	if entryRequested(entryOpts) {
+		return true, runEntryCommand(confFile, entryOpts)
+	}
+
+	// ---------- 4.2 后台密码重置（-rp，需要读库） ----------
+	// 同样的排障命令定位：改完密码即退出，不启动服务、不初始化日志
+	if passwordRequested(opts) {
+		return true, runPasswordCommand(confFile, passwordOptionsOf(opts))
+	}
+
+	// ---------- 4.21 宿主机终端安全码重置（-rsc，需要读库） ----------
+	// 安全码只存摘要，网页端修改必须验旧码 —— 忘记时只能从这里恢复：
+	// 不带值 = 清除（终端回落 IP 白名单），带值 = 直接重置为新安全码
+	if terminalSecurityResetRequested(opts) {
+		return true, runTerminalSecurityResetCommand(confFile, terminalSecurityResetOptionsOf(opts))
+	}
+
+	// ---------- 4.25 节点注册（-node-join / -node-token，需要读库） ----------
+	// 在子节点上执行的接入命令，与面板「本机接入」表单写同一份数据。
+	// 与 -rp 的差别：失败必须返回非零码——本命令由主节点给出的命令直接调用，
+	// 静默成功会让「已接入」的假象一路带到排障现场。
+	if opts.nodeJoinInvalid {
+		_, _ = fmt.Fprint(os.Stderr, nodeJoinUsage)
+		return true, 2
+	}
+	if nodeJoinRequested(opts) {
+		return true, runNodeJoinCommand(confFile, nodeJoinOptionsOf(opts))
+	}
+
+	// ---------- 4.3 系统服务管理（-install / -uninstall / -service，基于 glsm） ----------
+	// 注册/卸载/启停 gopanel.service：不读配置、不连数据库、不初始化主日志，
+	// 在任何环境都能给出明确结果（非 Linux root 时明确报错）。
+	// 位置同样关键：排在 logger.Init 与配置加载之前——配置损坏、数据库不可达、
+	// 端口已被占用时恰恰最需要卸载/启停能力，不能被启动链路的前置条件绑死。
+	// 每一步的结构化日志由 service.log 承接（主 logger 此刻尚未就绪）。
+	if opts.install || opts.uninstall || opts.serviceAct != "" || opts.serviceInvalid {
+		return true, runServiceCommand(opts)
+	}
+
+	// ---------- 4.4 更新检查 / 升级（-upgrade，命令行版「自动检查更新」） ----------
+	// 检查不需要数据库（升级配置全部来自环境变量与构建期注入），与 -version 同属
+	// 「不依赖配置 / 数据库」的命令；下载会写程序同目录的 GoPanel.update，由下次
+	// 启动的 ApplyPendingAndRestart 完成替换。放在服务管理之后、日志初始化之前：
+	// 本命令自带 stdout 报告，不要求主日志目录可写。
+	if upOpts, err := upgradeOptionsFor(opts); err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		return true, 1
+	} else if upOpts.action != `` {
+		return true, runUpgradeCommand(upOpts)
+	}
+
+	// 未命中任何命令分支：继续常规服务启动流程
+	return false, 0
 }
 
 // run 执行启动流程并返回退出码（让 defer 正常生效，也便于测试）。
@@ -106,66 +160,8 @@ func run() int {
 
 	// ---------- 3. 环境变量优先：覆盖命令行参数 ----------
 	confFile := resolveConfigFile(opts.config)
-	showVersion := opts.version || envBool(config.EnvVersion)
-
-	if showVersion {
-		printVersionInfo()
-		return 0
-	}
-
-	// ---------- 4. 安全访问入口查询 / 重置（-se / -sr，需要读库） ----------
-	// 放在版本分支之后、日志初始化之前：本命令只打印「地址」，
-	// 不启动服务，也不应因日志目录不可写而失败（容器排障场景）。
-	entryOpts := entryOptionsOf(opts, entryFromEnv())
-	if entryRequested(entryOpts) {
-		return runEntryCommand(confFile, entryOpts)
-	}
-
-	// ---------- 4.2 后台密码重置（-rp，需要读库） ----------
-	// 同样的排障命令定位：改完密码即退出，不启动服务、不初始化日志
-	if passwordRequested(opts) {
-		return runPasswordCommand(confFile, passwordOptionsOf(opts))
-	}
-
-	// ---------- 4.21 宿主机终端安全码重置（-rsc，需要读库） ----------
-	// 安全码只存摘要，网页端修改必须验旧码 —— 忘记时只能从这里恢复：
-	// 不带值 = 清除（终端回落 IP 白名单），带值 = 直接重置为新安全码
-	if terminalSecurityResetRequested(opts) {
-		return runTerminalSecurityResetCommand(confFile, terminalSecurityResetOptionsOf(opts))
-	}
-
-	// ---------- 4.25 节点注册（-node-join / -node-token，需要读库） ----------
-	// 在子节点上执行的接入命令，与面板「本机接入」表单写同一份数据。
-	// 与 -rp 的差别：失败必须返回非零码——本命令由主节点给出的命令直接调用，
-	// 静默成功会让「已接入」的假象一路带到排障现场。
-	if opts.nodeJoinInvalid {
-		_, _ = fmt.Fprint(os.Stderr, nodeJoinUsage)
-		return 2
-	}
-	if nodeJoinRequested(opts) {
-		return runNodeJoinCommand(confFile, nodeJoinOptionsOf(opts))
-	}
-
-	// ---------- 4.3 系统服务管理（-install / -uninstall / -service，基于 glsm） ----------
-	// 注册/卸载/启停 gopanel.service：不读配置、不连数据库、不初始化主日志，
-	// 在任何环境都能给出明确结果（非 Linux root 时明确报错）。
-	// 位置同样关键：排在 logger.Init 与配置加载之前——配置损坏、数据库不可达、
-	// 端口已被占用时恰恰最需要卸载/启停能力，不能被启动链路的前置条件绑死。
-	// 每一步的结构化日志由 service.log 承接（主 logger 此刻尚未就绪）。
-	if opts.install || opts.uninstall || opts.serviceAct != "" || opts.serviceInvalid {
-		return runServiceCommand(opts)
-	}
-
-	// ---------- 4.4 更新检查 / 升级（-upgrade，命令行版「自动检查更新」） ----------
-	// 检查不需要数据库（升级配置全部来自环境变量与构建期注入），与 -version 同属
-	// 「不依赖配置 / 数据库」的命令；下载会写程序同目录的 GoPanel.update，由下次
-	// 启动的 ApplyPendingAndRestart 完成替换。放在服务管理之后、日志初始化之前：
-	// 本命令自带 stdout 报告，不要求主日志目录可写。
-	if upOpts, err := upgradeOptionsFor(opts); err != nil {
-		fmt.Fprintf(os.Stderr, "%v\n", err)
-		return 1
-	} else if upOpts.action != `` {
-		return runUpgradeCommand(upOpts)
+	if handled, code := runCommandModes(opts, confFile); handled {
+		return code
 	}
 
 	// 初始化主日志（环境变量驱动）；数据库连接与迁移日志双写主日志 + db-init.log
@@ -208,6 +204,11 @@ func run() int {
 		return 1
 	}
 
+	// ---------- 4.6 统计端形态（见 statistics_site.go） ----------
+	if cfg.Statistics.Enabled {
+		return runStatisticsSite(cfg)
+	}
+
 	// ---------- 4.5 注入安全入口「是否已完成初始化」判定 ----------
 	// 安全入口中间件（EntranceGuard）在启用且已初始化时拦截所有 /api 请求
 	// （白名单除外）。未注入本判定时 safeentry.Installed() 恒为 true，
@@ -238,6 +239,9 @@ func run() int {
 	// 存量官方应用补默认自定义网络：改了规范的存量应用等不到用户手点「同步仓库」，
 	// 这里按本地库里的描述重写一次（幂等，只改本地库，见 store_network_migrate.go）
 	storeSvc.StoreSvc.BackfillOfficialRepoNetwork()
+
+	// ---------- 5.2 安装统计数据上报（默认开启，见 datashare_boot.go） ----------
+	bootDataShare(cfg)
 
 	// ---------- 5.5 后台自动检查更新 ----------
 	// 周期经 GOPANEL_UPGRADE_INTERVAL 配置（缺省 6h，0 / off 关闭）：启动后延迟

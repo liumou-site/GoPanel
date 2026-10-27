@@ -1,0 +1,151 @@
+// site.go 统计前端（frontend/statistics 构建产物）的托管与路由分发。
+//
+// 统计端与面板是**同一个二进制**的两种部署形态，由 [statistics] enabled 开关区分：
+//   - 开启：GET / → 统计站 SPA（公共统计页），/api/statistics/* 为上报与查询接口；
+//   - 关闭：/ 交给面板自己的管理端 SPA 兜底（NoRoute），统计接口仍可调用但无人上报。
+//
+// 统计前端产物嵌入在 frontend 包（与面板 HTML 同一个 go:embed），磁盘目录
+// frontend/statistics/dist 存在时优先读取 —— 本地源码运行改完前端即时生效。
+package statistics
+
+import (
+	"io/fs"
+	"mime"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+)
+
+// SiteParams 统计站托管参数。
+type SiteParams struct {
+	// FS 统计前端产物（嵌入的 frontend/statistics/dist；nil 时回退磁盘目录）
+	FS fs.FS
+	// Dir 磁盘产物目录（存在时优先读取，供本地源码运行热更新）
+	Dir string
+}
+
+// 缓存策略（与面板 SPA 同口径）：入口不缓存，带哈希产物强缓存。
+const (
+	siteCacheEntry  = `no-store`
+	siteCacheHashed = `public, max-age=31536000, immutable`
+	siteCacheStatic = `no-cache`
+)
+
+// Site 统计前端的资源解析器（嵌入 FS 兜底 + 磁盘目录优先）。
+type Site struct {
+	embed fs.FS  // 嵌入产物
+	dir   string // 磁盘产物目录（可为空）
+}
+
+// NewSite 构造资源解析器。
+func NewSite(p SiteParams) *Site {
+	a := &Site{dir: p.Dir}
+	if p.FS != nil {
+		a.embed = p.FS
+	} else {
+		a.embed = emptyFS{}
+	}
+	return a
+}
+
+// Available 是否真有前端产物可用（嵌入与磁盘都空 → 统计站只能提供 API）。
+func (a *Site) Available() bool {
+	if a.dir != `` {
+		if info, err := os.Stat(a.dir); err == nil && info.IsDir() {
+			return true
+		}
+	}
+	_, err := fs.Stat(a.embed, `index.html`)
+	return err == nil
+}
+
+// read 读取资源：磁盘目录优先（仅当目录真实存在），其次嵌入产物。
+func (a *Site) read(name string) ([]byte, error) {
+	if a.dir != `` {
+		if info, err := os.Stat(a.dir); err == nil && info.IsDir() {
+			if data, rerr := os.ReadFile(filepath.Join(a.dir, filepath.FromSlash(name))); rerr == nil {
+				return data, nil
+			}
+		}
+	}
+	return fs.ReadFile(a.embed, name)
+}
+
+// Handler 统计站 SPA 处理器（未命中静态文件时回退 index.html）。
+func (a *Site) Handler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		name := cleanSitePath(c.Request.URL.Path)
+		if name == `` {
+			name = `index.html`
+		}
+		if data, err := a.read(name); err == nil {
+			c.Header(`Cache-Control`, siteCachePolicy(name))
+			c.Data(http.StatusOK, siteContentType(name), data)
+			return
+		}
+		// 带静态扩展名却不存在 → 404（绝不回退 HTML，否则浏览器报 MIME 错误掩盖真实原因）
+		if ext := path.Ext(name); ext != `` && siteStaticExt(ext) {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		index, err := a.read(`index.html`)
+		if err != nil {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		c.Header(`Cache-Control`, siteCacheEntry)
+		c.Data(http.StatusOK, `text/html; charset=utf-8`, index)
+	}
+}
+
+// cleanSitePath 把请求路径规范化为 FS 内相对路径（越界片段一律丢弃）。
+func cleanSitePath(urlPath string) string {
+	cleaned := path.Clean(`/` + strings.TrimPrefix(urlPath, `/`))
+	cleaned = strings.TrimPrefix(cleaned, `/`)
+	if cleaned == `.` {
+		return ``
+	}
+	if strings.HasPrefix(cleaned, `../`) || cleaned == `..` {
+		return ``
+	}
+	return cleaned
+}
+
+// siteCachePolicy 按产物路径给出缓存策略。
+func siteCachePolicy(name string) string {
+	if strings.HasPrefix(name, `assets/`) {
+		return siteCacheHashed
+	}
+	if name == `index.html` {
+		return siteCacheEntry
+	}
+	return siteCacheStatic
+}
+
+// siteStaticExt 是否为「不存在就该 404」的静态资源扩展名。
+func siteStaticExt(ext string) bool {
+	switch strings.ToLower(ext) {
+	case `.js`, `.mjs`, `.css`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.ico`,
+		`.woff`, `.woff2`, `.ttf`, `.eot`, `.map`, `.webp`, `.json`, `.txt`, `.xml`:
+		return true
+	}
+	return false
+}
+
+// siteContentType 依据扩展名推断 Content-Type。
+func siteContentType(name string) string {
+	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != `` {
+		return ct
+	}
+	return `application/octet-stream`
+}
+
+// emptyFS 空文件系统：无产物时的兜底（任何读取都返回不存在）。
+type emptyFS struct{}
+
+// Open 实现 fs.FS：始终返回「文件不存在」。
+func (emptyFS) Open(string) (fs.File, error) { return nil, fs.ErrNotExist }

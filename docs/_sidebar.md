@@ -6,6 +6,7 @@
 * [宿主机远程桌面实现](desktop.md)
 * [业务错误码](error-codes.md)
 * [后台任务化规范](background-task.md)
+* [安装统计服务](statistics.md)
 * [应用商店](store/README.md)
 * [商店规范](store/spec.md)
 * [环境变量统一规范](store/env-file.md)

@@ -41,7 +41,12 @@ import (
 // 由 internal/app 透传给 internal/server 注册到 NoRoute
 var assets = frontend.Assets()
 
+// statsAssets 统计站 SPA 文件系统：统计端形态（[statistics] enabled）下
+// 由它提供公共统计页；面板形态不使用（面板自己那套是 assets）。
+var statsAssets = frontend.StatisticsAssets()
+
 func main() {
 	app.SetAssets(assets)
+	app.SetStatisticsAssets(statsAssets)
 	app.Main()
 }

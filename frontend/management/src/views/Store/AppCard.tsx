@@ -3,6 +3,7 @@ import { Button, Card, Space, Tag, Typography } from "antd";
 import {
   CloudDownloadOutlined,
   CheckCircleOutlined,
+  DownloadOutlined,
   ShopOutlined,
 } from "@ant-design/icons";
 import type { StoreAppItem } from "@/types/store/response";
@@ -122,6 +123,16 @@ export default function AppCard({
           {channelLabel}
           {channels.length > 1 ? ` · ${channels.length} 档` : ""}
         </Tag>
+        {/* 安装次数：来自统计端，未接统计端时为 0 不展示 */}
+        {app.install_count > 0 ? (
+          <Tag
+            color="gold"
+            icon={<DownloadOutlined />}
+            title={`全网安装次数：${app.install_count}（来自安装统计服务）`}
+          >
+            {app.install_count}
+          </Tag>
+        ) : null}
         {app.installed ? <Tag color="green">已安装</Tag> : null}
         {app.upgradable ? <Tag color="orange">可升级</Tag> : null}
         {tags.slice(0, 2).map((tag) => (

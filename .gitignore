@@ -72,9 +72,11 @@ installed.lock
 
 # ============================================================
 # 前端 SPA 构建产物（不入库，CI 构建时生成后经 go:embed 嵌入二进制）
-#   - frontend/management/dist：vite build 输出，同时就是 go:embed 目标目录
+#   - frontend/management/dist：管理端 vite build 输出，同时就是 go:embed 目标目录
 #     （frontend/embed.go 的 `//go:embed all:management/dist`，无中间复制）
-#   只保留 .gitkeep 占位，避免干净检出时 go:embed 因目录为空而编译失败
+#   - frontend/statistics/dist：统计站 vite build 输出，同样直接嵌入
+#     （`//go:embed all:statistics/dist`，统计端部署时由它提供公共统计页）
+#   两处只保留 .gitkeep 占位，避免干净检出时 go:embed 因目录为空而编译失败
 #   （CI 构建前端后真实产物覆盖占位，见 scripts/cnb/build-binaries.sh）。
 # 注：frontend/management/public/ 为前端静态资源源目录（favicon / logo / 水印 / 占位图），
 #     属源码需要入库；后端不再提供任何静态资源（public/ 仅保留上传目录）。
@@ -82,6 +84,8 @@ installed.lock
 /frontend/management/dist/*
 !frontend/management/dist/.gitkeep
 /frontend/management/dist-ssr/
+/frontend/statistics/dist/*
+!frontend/statistics/dist/.gitkeep
 
 # 前端类型一致性检查脚本的 Python 缓存
 scripts/__pycache__/

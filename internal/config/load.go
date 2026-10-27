@@ -17,11 +17,18 @@ import (
 
 // applyConfigDefaults 写入「需要区分未配置与显式 false」的默认值。
 //
-// 目前只有远程桌面的两个布尔开关：enabled / auto_start_vnc 缺省为 true，
-// 其余字段的默认值仍由 Validate 统一补齐（字符串零值本身可区分）。
+// 布尔开关（远程桌面的 enabled / auto_start_vnc、安装统计的 share）缺省值只能
+// 在这里给：viper 的 Unmarshal 无法区分「写了 false」与「没写」。其余字段的默认值
+// 仍由 Validate 统一补齐（字符串零值本身可区分）。
 func applyConfigDefaults(v *viper.Viper) {
 	v.SetDefault("desktop.enabled", true)
 	v.SetDefault("desktop.auto_start_vnc", true)
+	// 安装统计数据共享默认**开启**（数据只含版本 / 架构 / 应用清单，不含业务数据），
+	// 管理员可在「系统设置 → 数据共享」关闭；统计端专用开关默认关闭（普通面板形态）。
+	v.SetDefault("statistics.share", true)
+	v.SetDefault("statistics.enabled", false)
+	v.SetDefault("statistics.remote_url", DefaultStatisticsURL)
+	v.SetDefault("statistics.port", DefaultStatisticsPort)
 }
 
 // Load 加载配置文件并应用环境变量覆盖（GOPANEL_ 前缀，如 GOPANEL_DB_HOST）。

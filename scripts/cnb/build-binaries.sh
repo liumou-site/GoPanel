@@ -64,7 +64,8 @@
 #  本脚本默认一步到位（本地直接跑、release 线、以及任何未拆分的调用方都不受影响）；
 #  dev 线把它拆成 3 次调用，每次只干一段，于是每段的耗时在构建页面上独立可见：
 #    · BINARY_SKIP_FRONTEND=1  只跳过**前端那一段**（不装依赖、不编译前端），
-#                              直接吃已产出的 frontend/management/dist。
+#                              直接吃已产出的前端产物
+#                              （frontend/management/dist 与 frontend/statistics/dist）。
 #                              ⚠️ 它**不跳过 Go 编译**：Go 段照常执行（前端产物是
 #                              go:embed 的嵌入目标，所以「跳过前端」=「复用已有页面」，
 #                              后端该编还是得编）。dev 线第 ② 步要的是「只编前端」，
@@ -458,59 +459,74 @@ ensure_go_mod_deps() {
 
 # ------------------------------------------------------------
 # 2. 前端构建（架构无关，只做一次）
-#    产物 frontend/management/dist 即 go:embed 的嵌入目标
+#    两处产物都是 go:embed 的嵌入目标（见 frontend/embed.go）：
+#      · frontend/management/dist  管理端 SPA（面板形态）
+#      · frontend/statistics/dist  统计站 SPA（统计端形态的公共统计页）
+#    统计站是 ISSUE #188 新增的第二套 vite 工程：漏构建它不会让编译失败
+#    （embed 的是空目录），而是统计端打开后整页 404 —— 所以这里必须两处都建。
 # ------------------------------------------------------------
 # ⚠️ 依赖安装与编译**分开存放于两处**（ISSUE #3：方便分别计时）：
 #    · dev 线先跑 scripts/cnb/frontend-install.sh（npm ci，独立 stage 计时），
-#      再以 BINARY_SKIP_BACKEND=1 进本脚本（只做前端段）—— 前端产物
-#      frontend/management/dist 是 go:embed 的嵌入目标，**同一 job 内跨 stage 传递**；
+#      再以 BINARY_SKIP_BACKEND=1 进本脚本（只做前端段）—— 两套前端产物
+#      （frontend/{management,statistics}/dist）是 go:embed 的嵌入目标，
+#      **同一 job 内跨 stage 传递**；
 #    · 本地直接跑本脚本 / release 线仍走下面的「兜底安装 + 编译」，
 #      用于兼容「没按 dev 线拆分入口」的调用方（不拆也能构建成功）。
+# 需要构建的前端工程（目录名 → 产物目录），顺序即构建顺序
+FRONTEND_APPS="frontend/management frontend/statistics"
+
 if [ "${BINARY_SKIP_FRONTEND:-0}" = "1" ]; then
-	log "跳过前端构建（BINARY_SKIP_FRONTEND=1，复用已有 frontend/management/dist）"
+	log "跳过前端构建（BINARY_SKIP_FRONTEND=1，复用已有前端产物）"
 else
-	log "构建前端（Vite → frontend/management/dist）"
-	[ -f frontend/management/package-lock.json ] || die "缺少 frontend/management/package-lock.json（npm ci 必需）"
-	# 依赖安装提速：package-lock 未变化且 node_modules 完好时跳过 npm ci
-	# （npm ci 按设计全量删除重装，依赖没变的日常 push 白等数分钟）。
-	# dev 线的正常入口是 frontend-install.sh（独立计时），走到这里说明依赖
-	# 还没装（本地直接跑本脚本 / release 线），故这里保留兜底安装。
-	_lock_hash="$(sha256sum frontend/management/package-lock.json | cut -d' ' -f1)"
-	_lock_mark="frontend/management/node_modules/.lock-hash"
-	_need_install=1
-	if [ -d frontend/management/node_modules ] && [ -f "$_lock_mark" ] \
-		&& [ "$(cat "$_lock_mark" 2>/dev/null)" = "$_lock_hash" ]; then
-		_need_install=0
-		log "前端依赖未变化（package-lock 哈希一致），跳过 npm ci"
-	fi
-	_install_snippet=""
-	if [ "$_need_install" = "1" ]; then
-		_install_snippet="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_lock_hash > node_modules/.lock-hash && "
-	fi
-	# 依赖来自缓存镜像时 node_modules 已经在位，只是标记缺失/落后 —— 补上即可，
-	# 不必为一个标记重跑几分钟的 npm ci（缓存镜像 use 模式下就是这个形态）。
-	if [ "$_need_install" = "1" ] && [ -d frontend/management/node_modules ] \
-		&& [ -n "$(ls -A frontend/management/node_modules 2>/dev/null)" ]; then
-		printf '%s' "$_lock_hash" > "$_lock_mark" 2>/dev/null || true
-		_need_install=0
-		log "前端依赖已在位（缓存镜像取出），补写 lock 标记后跳过 npm ci"
-	fi
-	if [ "$MODE" = "host" ]; then
-		(
-			cd frontend/management
-			$_install_snippet npm run build
-		)
-	else
-		docker_env "$NODE_IMAGE" /src/frontend/management sh -c "$_install_snippet npm run build"
-	fi
-	[ -d frontend/management/dist ] || die "前端构建未产出 frontend/management/dist——go:embed 将嵌入空目录"
+	log "构建前端（Vite → frontend/*/dist）"
+	# 逐个前端工程：先在**宿主机侧**判断依赖是否最新（省掉不必要的 npm ci），
+	# 再在 host / 容器里跑 vite build。两个工程的 lock 哈希与标记各算各的。
+	for _fa_dir in $FRONTEND_APPS; do
+		[ -f "$_fa_dir/package-lock.json" ] || die "缺少 $_fa_dir/package-lock.json（npm ci 必需）"
+		# 依赖安装提速：package-lock 未变化且 node_modules 完好时跳过 npm ci
+		# （npm ci 按设计全量删除重装，依赖没变的日常 push 白等数分钟）。
+		# dev 线的正常入口是 frontend-install.sh（独立计时），走到这里说明依赖
+		# 还没装（本地直接跑本脚本 / release 线），故这里保留兜底安装。
+		_fa_lock_hash="$(sha256sum "$_fa_dir/package-lock.json" | cut -d' ' -f1)"
+		_fa_lock_mark="$_fa_dir/node_modules/.lock-hash"
+		_fa_need_install=1
+		if [ -d "$_fa_dir/node_modules" ] && [ -f "$_fa_lock_mark" ] \
+			&& [ "$(cat "$_fa_lock_mark" 2>/dev/null)" = "$_fa_lock_hash" ]; then
+			_fa_need_install=0
+			log "$_fa_dir 依赖未变化（package-lock 哈希一致），跳过 npm ci"
+		fi
+		_fa_install_snippet=""
+		if [ "$_fa_need_install" = "1" ]; then
+			_fa_install_snippet="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_fa_lock_hash > node_modules/.lock-hash && "
+		fi
+		# 依赖来自缓存镜像时 node_modules 已经在位，只是标记缺失/落后 —— 补上即可，
+		# 不必为一个标记重跑几分钟的 npm ci（缓存镜像 use 模式下就是这个形态）。
+		if [ "$_fa_need_install" = "1" ] && [ -d "$_fa_dir/node_modules" ] \
+			&& [ -n "$(ls -A "$_fa_dir/node_modules" 2>/dev/null)" ]; then
+			printf '%s' "$_fa_lock_hash" > "$_fa_lock_mark" 2>/dev/null || true
+			_fa_need_install=0
+			log "$_fa_dir 依赖已在位（缓存镜像取出），补写 lock 标记后跳过 npm ci"
+		fi
+		log "构建 $_fa_dir（npm run build）"
+		if [ "$MODE" = "host" ]; then
+			(
+				cd "$_fa_dir"
+				$_fa_install_snippet npm run build
+			)
+		else
+			docker_env "$NODE_IMAGE" "/src/$_fa_dir" sh -c "$_fa_install_snippet npm run build"
+		fi
+	done
+	for _fa_dir in $FRONTEND_APPS; do
+		[ -d "$_fa_dir/dist" ] || die "$_fa_dir 未产出 dist——go:embed 将嵌入空目录"
+	done
 fi
 
 # ------------------------------------------------------------
 # 2.5 前端段结束：dev 线「前端编译」stage 到此为止
 #
-#  `BINARY_SKIP_BACKEND=1` ⇒ 本轮只负责把 frontend/management/dist 编出来
-#  （它是 go:embed 的嵌入目标，交给后面的 stage），**完全不碰 Go**：
+#  `BINARY_SKIP_BACKEND=1` ⇒ 本轮只负责把两套前端产物（management / statistics）
+#  编出来（都是 go:embed 的嵌入目标，交给后面的 stage），**完全不碰 Go**：
 #    · 不停留 dist/、不清 dist/、不下载 Go 依赖 —— 后端三步由 ③④ 负责；
 #    · 这样「前端编译」这一步的耗时就是纯前端耗时，
 #      不会被 Go 依赖下载（几分钟）或三架构编译混进来（ISSUE #3 的初衷）。
@@ -519,8 +535,12 @@ fi
 # ------------------------------------------------------------
 if [ "${BINARY_SKIP_BACKEND:-0}" = "1" ]; then
 	log "BINARY_SKIP_BACKEND=1：只做前端段，跳过 Go 依赖下载与交叉编译"
-	[ -d frontend/management/dist ] || die "前端编译未产出 frontend/management/dist——go:embed 将嵌入空目录"
-	log "前端段完成（产物 frontend/management/dist，共 $(find frontend/management/dist -type f | wc -l | tr -d ' ') 个文件）"
+	# 两处产物都要落地：go:embed 嵌入两套 SPA，缺一套就是「编译成功、页面 404」
+	for _fb_dir in $FRONTEND_APPS; do
+		[ -d "$_fb_dir/dist" ] || die "$_fb_dir 未产出 dist——go:embed 将嵌入空目录"
+		log "  · $_fb_dir/dist 共 $(find "$_fb_dir/dist" -type f | wc -l | tr -d ' ') 个文件"
+	done
+	log "前端段完成"
 	exit 0
 fi
 

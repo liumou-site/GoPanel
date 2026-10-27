@@ -1,0 +1,7 @@
+dist
+node_modules
+
+# 与 gvt 的 [format] 检查同口径：prettier 会递归整棵树，把「不是源码、也没按
+# prettier 排过版」的顶层文件一起算进去，于是检查永远红。范围收敛回 src/**。
+index.html
+pnpm-lock.yaml

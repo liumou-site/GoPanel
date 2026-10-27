@@ -117,6 +117,8 @@ export interface StoreAppItem {
   installed: boolean;
   /** 下行数据：是否可升级（已安装且商店版本新于已安装版本） */
   upgradable: boolean;
+  /** 下行数据：安装次数（来自统计端；未接统计端或查询失败时为 0） */
+  install_count: number;
   /** 下行数据：应用描述是否合法 */
   schema_ok: boolean;
   /** 下行数据：安装计划步骤，可选 */
