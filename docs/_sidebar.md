@@ -2,6 +2,7 @@
 * [多主机节点](multi-node.md)
 * [系统配置导入导出](settings-transfer.md)
 * [运行日志导出](log-export.md)
+* [操作日志](operation-log.md)
 * [开发指引](developer.md)
 * [宿主机远程桌面实现](desktop.md)
 * [业务错误码](error-codes.md)

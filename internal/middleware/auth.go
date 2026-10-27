@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
 )
@@ -51,8 +52,10 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 					// 带上具体卡在哪一步：功能未启用 / 密钥不存在或已禁用 /
 					// 来源 IP 不在白名单，三者的修复动作完全不同，只回一句
 					// 「API Key 无效」等于让人逐个试。不回显 Key 内容。
-					_ = c.Error(errors.New(apikey.FailReason(key, c.ClientIP())))
+					reason := apikey.FailReason(key, c.ClientIP())
+					_ = c.Error(errors.New(reason))
 					response.Error(c, http.StatusUnauthorized, "API Key 无效、未启用或来源 IP 不在白名单")
+					RecordBlock(c, ngingdata.OperationActionBlockAuth, reason, http.StatusUnauthorized)
 					c.Abort()
 					return
 				}
@@ -63,8 +66,11 @@ func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFun
 			// 握手无法携带 Authorization 头、只剩会话 Cookie 一条通道，「没带
 			// Cookie」与「带了但会话已失效」的修复动作完全不同——前者查浏览器
 			// 为何拒收 Cookie（Secure 标志 / 隐私模式），后者查会话有效期。
-			_ = c.Error(authFailReason(sm, c))
+			reason := authFailReason(sm, c)
+			_ = c.Error(reason)
 			response.Error(c, http.StatusUnauthorized, "未登录或会话已过期")
+			// 未登录被拦是入侵探测的主要信号（尤其无凭据反复请求），必须留痕
+			RecordBlock(c, ngingdata.OperationActionBlockAuth, reason.Error(), http.StatusUnauthorized)
 			c.Abort()
 			return
 		}

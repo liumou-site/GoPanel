@@ -44,6 +44,7 @@ import (
 	ipwhitelisthandler "cnb.cool/liumou178/GoPanel/internal/handler/ipwhitelist"
 	loginlockhandler "cnb.cool/liumou178/GoPanel/internal/handler/loginlock"
 	notifyhandler "cnb.cool/liumou178/GoPanel/internal/handler/notify"
+	operationloghandler "cnb.cool/liumou178/GoPanel/internal/handler/operationlog"
 	porthandler "cnb.cool/liumou178/GoPanel/internal/handler/port"
 	proxyhandler "cnb.cool/liumou178/GoPanel/internal/handler/proxy"
 	routehandler "cnb.cool/liumou178/GoPanel/internal/handler/route"
@@ -72,6 +73,7 @@ import (
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
+	operationlogsvc "cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	portsvc "cnb.cool/liumou178/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
@@ -180,6 +182,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	bastionH.RegisterPublic(api.Group(`/bastion`))
 	corshandler.New().Register(authed.Group(`/cors`))
 	loginlockhandler.New().Register(authed.Group(`/login-lock`))
+	// 操作日志（面板写操作 / 登录事件 / 访问拦截的审计入口）
+	operationloghandler.New(operationlogsvc.Svc()).Register(authed.Group(`/operation-log`))
 	configpathhandler.New().Register(authed.Group(`/config-path`))
 	registerSettingsAndContainerRoutes(authed, api)
 	registerHostToolRoutes(authed, api)

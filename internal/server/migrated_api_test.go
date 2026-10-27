@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
@@ -57,7 +58,7 @@ func apiOK(rec *httptest.ResponseRecorder) bool {
 func TestMigratedAPIAuthRequired(t *testing.T) {
 	e, _ := newMigratedServer(t)
 	for _, path := range []string{
-		"/api/bastion/status", "/api/cors", "/api/login-lock",
+		"/api/bastion/status", "/api/cors", "/api/login-lock", "/api/operation-log",
 		"/api/ip-whitelist", "/api/config-path", "/api/upgrade/about",
 	} {
 		rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: path, cookie: "", body: nil})
@@ -260,5 +261,29 @@ func TestImageMirrorAPISmoke(t *testing.T) {
 	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/image_mirror", cookie: cookie, body: body})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("非法地址应 400，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestOperationLogAPISmoke 操作日志域：登录成功本身会写一条 login 事件，
+// 列表应能查到；筛选项元数据固定返回三类分类。
+func TestOperationLogAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	// 触发一条写操作（cors 保存，载荷为空也能走到成功分支）
+	_ = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/cors", cookie: cookie, body: nil})
+
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/operation-log?size=5", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("列表应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/operation-log/meta", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "login") {
+		t.Fatalf("meta 应含登录分类，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 清理接口不带请求体：按默认保留天数清理，不应报错
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodDelete, path: "/api/operation-log", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("清理应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
 }

@@ -2,12 +2,15 @@
 package middleware
 
 import (
+	"net/http"
+
 	"encoding/base64"
 	"fmt"
 
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 )
@@ -67,8 +70,10 @@ func EntranceGuard() gin.HandlerFunc {
 		if entranceFromRequest(c) != want {
 			// 只记「以什么形式携带」，不记入口内容：安全入口是进面板的唯一口令
 			// 路径，把请求里带的明文写进日志文件等于让口令落到磁盘上。
-			_ = c.Error(fmt.Errorf(`安全入口校验失败：请求%s`, entranceCarrier(c)))
+			reason := fmt.Sprintf(`安全入口校验失败：请求%s`, entranceCarrier(c))
+			_ = c.Error(fmt.Errorf(`%s`, reason))
 			response.Error(c, 401, "安全入口路径无效")
+			RecordBlock(c, ngingdata.OperationActionBlockEntry, reason, http.StatusUnauthorized)
 			c.Abort()
 			return
 		}
