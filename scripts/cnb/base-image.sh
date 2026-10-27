@@ -252,7 +252,7 @@ do_build() {
 
 	log "指纹未命中 → 构建缓存镜像（go mod download + npm ci）"
 	# 与 build-binaries.sh 同口径的构建参数（模块图必须一致）
-	"$ENGINE" build \
+	"$ENGINE" build --pull \
 		-f "$DOCKERFILE" \
 		--build-arg "DEPS_FINGERPRINT=$DEPS_FP" \
 		--build-arg "TARGET_PLATFORMS=${TARGET_PLATFORMS:-amd64 arm64 arm:7}" \
