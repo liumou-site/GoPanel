@@ -44,6 +44,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`backup`, h.Backup)
 	g.POST(`recover`, h.Recover)
 	g.DELETE(`backup`, h.BackupDelete)
+	h.registerTerminal(g)
 	h.registerHost(g)
 	h.registerMysql(g.Group(`mysql`))
 	h.registerPostgresql(g.Group(`postgresql`))

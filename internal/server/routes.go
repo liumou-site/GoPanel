@@ -182,7 +182,7 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	loginlockhandler.New().Register(authed.Group(`/login-lock`))
 	configpathhandler.New().Register(authed.Group(`/config-path`))
 	registerSettingsAndContainerRoutes(authed, api)
-	registerHostToolRoutes(authed)
+	registerHostToolRoutes(authed, api)
 
 	// 多主机节点：子节点 agent 协议 + 资源域白名单 + 主节点资源反代网关
 	// （链接线与白名单见 routes_agent.go）
@@ -227,7 +227,10 @@ func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
 
 // registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、
 // 数据库管理与资产包导入导出。
-func registerHostToolRoutes(authed *gin.RouterGroup) {
+//
+// api 为仅过 EntranceGuard 的免登录链：浏览器 WebSocket 带不了 Authorization 头，
+// 终端类端点（容器 / 数据库）只能挂在这条链上并改由一次性票据鉴权。
+func registerHostToolRoutes(authed, api *gin.RouterGroup) {
 	// 文件管理（新前端 manager/file 页面依赖：浏览/读写/上传下载/压缩解压/权限）
 	filehandler.New(filesvc.Svc).Register(authed.Group(`/manager/file`))
 	// 系统服务管理（新前端 manager/services 页面依赖：nginx/caddy 等服务状态与生命周期）
@@ -236,6 +239,8 @@ func registerHostToolRoutes(authed *gin.RouterGroup) {
 	settingshandler.New().Register(authed.Group(`/manager/settings`))
 	// 数据库管理（新前端 manager/database 页面依赖：实例/库/账号/授权/备份恢复）
 	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
+	// 数据库实例 WebSocket 终端（一次性票据鉴权；仍受安全入口约束）
+	databasehandler.New(dbsvc.Svc).RegisterTerminalWS(api.Group(`/manager/database`))
 	// 资产包导入导出（JSON，引用校验 + 按 uuid 幂等 upsert）
 	assetpackhandler.New(assetpacksvc.New()).Register(authed.Group(`/assetpack`))
 }

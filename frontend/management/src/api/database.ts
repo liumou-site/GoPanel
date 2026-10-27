@@ -14,6 +14,8 @@ import type {
   DatabaseOption,
   DatabaseType,
   DatabaseView,
+  DBTerminalProbe,
+  DBTerminalTicket,
   HostAdopt,
   HostServiceView,
   PagedData,
@@ -166,5 +168,21 @@ export function deleteBackup(
     url: "/manager/database/backup",
     method: "DELETE",
     params: { type, database, file_name },
+  });
+}
+
+/** 实例终端可用性探测（能否打开终端、将使用哪个客户端） */
+export function probeDatabaseTerminal(uuid: string) {
+  return request<DBTerminalProbe>({
+    url: `/manager/database/${encodeURIComponent(uuid)}/terminal/probe`,
+    method: "GET",
+  });
+}
+
+/** 签发实例终端一次性票据（凭面板已保存的凭据自动登录） */
+export function createDatabaseTerminalTicket(uuid: string) {
+  return request<DBTerminalTicket>({
+    url: `/manager/database/${encodeURIComponent(uuid)}/terminal_ticket`,
+    method: "POST",
   });
 }
