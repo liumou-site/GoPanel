@@ -20,7 +20,8 @@
 #  上传需要 node（解析 JSON）+ cnb（发布 API）+ curl（PUT 预签名地址），
 #  三者都由 release-upload-assets.sh 在 **ATTACHMENTS_IMAGE** 容器里提供：
 #    docker.cnb.cool/liumou_site/docker/attachments:latest
-#  （CNB 官方镜像的同步镜像，容器里零安装）。
+#  （CNB 官方镜像的同步镜像，容器里零安装 —— 这面镜像**只**用于上传，
+#   构建仍走 go / node 镜像，各司其职）。
 #  本脚本不做任何工具链准备，只覆盖 dev 语义后调用通用上传脚本。
 # ============================================================
 set -eu

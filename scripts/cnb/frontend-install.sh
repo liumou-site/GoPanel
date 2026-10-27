@@ -25,8 +25,8 @@
 #    FRONTEND_DIRS         需要安装依赖的全部前端目录（默认上面这个 +
 #                          frontend/statistics；用空格分隔）
 #    BINARY_INSTALL_MODE   host | docker（同 build-binaries.sh 的 BINARY_MODE）
-#    NODE_IMAGE            容器模式下借用的工具链镜像
-#                          （默认 ATTACHMENTS_IMAGE，见 .cnb/env.yml；ISSUE #196）
+#    NODE_IMAGE            容器模式下借用的 node 镜像
+#                          （默认同 .cnb/env.yml 的 NODE_IMAGE）
 #    NPM_REGISTRY          npm 源（默认 registry.npmmirror.com）
 #  ⚠️ 与 build-binaries.sh 的 MODE 判定保持一致：宿主机只有同时具备
 #     go 与 node 才算「就地执行」，否则借节点 docker 跑工具链容器。
@@ -57,9 +57,9 @@ fi
 FRONTEND_DIR="${FRONTEND_DIR:-frontend/management}"
 # 需要装依赖的目录清单：管理端 + 统计站（两处产物都进 go:embed）
 FRONTEND_DIRS="${FRONTEND_DIRS:-$FRONTEND_DIR frontend/statistics}"
-# 工具链镜像与二进制构建 / 附件上传同源（ISSUE #196）：CNB 官方镜像的同步镜像，
-# node 开箱可用，容器里不装任何东西（不再现场 `apk add` 补依赖）。
-NODE_IMAGE="${FRONTEND_INSTALL_IMAGE:-${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}}"
+# 前端只借 node 镜像（各司其职）：go 归 GOLANG_IMAGE、上传归 ATTACHMENTS_IMAGE，
+# 装前端依赖不该顺带换掉另外两件事的镜象口径。
+NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
 
 log() { printf '\033[32m[cnb-frontend-install]\033[0m %s\n' "$*"; }
@@ -123,7 +123,6 @@ log "工具链模式：$MODE（宿主机 go=$HAVE_HOST_GO node=$HAVE_HOST_NODE d
 CONTAINER_UID="$(id -u 2>/dev/null || echo 0)"
 CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 
-
 # npm ci：与 build-binaries.sh 同一串参数（超时 / 重试 / 写 lock 标记）。
 # 每个目录的 lock 哈希不同，故按目录生成命令（标记必须写「该目录自己的」哈希）。
 npm_ci_cmd() {
@@ -162,7 +161,6 @@ else
 			-u "$CONTAINER_UID:$CONTAINER_GID" \
 			-e HOME=/tmp \
 			-e NPM_CONFIG_REGISTRY="$NPM_REGISTRY" \
-			-e npm_config_registry="$NPM_REGISTRY" \
 			-v "$ROOT_DIR:/src" \
 			-w "/src/$_dir" \
 			"$NODE_IMAGE" sh -c "$(npm_ci_cmd "$_dir")"

@@ -127,3 +127,29 @@ func TestSuccessFlag(t *testing.T) {
 		}
 	}
 }
+
+// TestCloseWaitsAsyncWrites 收尾后不再接收新写入，且已登记的写入先落库。
+//
+// 这是「测试之间串库」那条坑的守卫：关库必须发生在异步写完之后，
+// 否则症状会报在与日志毫不相干的业务断言上（disk I/O error / no such table）。
+func TestCloseWaitsAsyncWrites(t *testing.T) {
+	s, r := newTestService()
+	s.Record(Entry{Method: `POST`, Path: `/api/x`, Status: 200})
+	s.Close()
+	if r.count() != 1 {
+		t.Fatalf("Close 应等落库完成，实际 %d 条", r.count())
+	}
+	// 收尾之后的新写入直接放弃（不再起 goroutine 去碰可能已关闭的库）
+	s.Record(Entry{Method: `POST`, Path: `/api/y`, Status: 200})
+	time.Sleep(50 * time.Millisecond)
+	if r.count() != 1 {
+		t.Fatalf("Close 之后不应再写入，实际 %d 条", r.count())
+	}
+}
+
+// TestCloseIdempotent 重复 Close 不 panic、不重复等待。
+func TestCloseIdempotent(t *testing.T) {
+	s, _ := newTestService()
+	s.Close()
+	s.Close()
+}

@@ -61,8 +61,10 @@ fi
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
 : "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
-# 二进制发版（Release 附件上传）专用镜像（ISSUE #196）：CNB 官方镜像的同步镜像，
-# node + cnb CLI + curl 开箱可用，容器里**不需要再装任何东西**。
+# Release 附件上传专用镜像：CNB 官方镜像的同步镜像，node + cnb CLI + curl
+# 开箱可用，容器里**不需要再装任何东西**。
+# ⚠️ 只归上传（release-upload-assets.sh）用：构建仍走 GOLANG_IMAGE / NODE_IMAGE，
+#    各司其职 —— 升级上传镜像不该顺带换掉编译用的 go / node 版本。
 # 别再退回「借 node 镜像 + 现场装 curl」：2026-10-27（ISSUE #184）那次
 # 镜像换成非 alpine 底座后 `apk add curl` 报 `sh: apk: not found`，
 # 二进制全构建完了只倒在上传。

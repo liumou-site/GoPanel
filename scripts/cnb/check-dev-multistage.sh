@@ -7,8 +7,7 @@
 #  流水线里仍保留的容器形态只有两类，都是 CI 内部机制而非交付物：
 #    · 门禁工具链镜像 docker/dev/Dockerfile.lint（lint-check 用它跑 go vet，
 #      内置 pnpm + 前端依赖，供 lint-frontend 复用）；
-#    · build-binaries.sh / frontend-install.sh 借 go / node 的容器（MODE=docker 分支，
-#      镜像为 ATTACHMENTS_IMAGE 官方同步镜像，ISSUE #196）。
+#    · build-binaries.sh / frontend-install.sh 借 go / node 的容器（MODE=docker 分支）。
 #  因此本自检聚焦三块：
 #    A. 门禁引擎解析（scripts/cnb/host-engine.sh）与 .cnb/checks.yml 的接入；
 #    B. 门禁工具链镜像 docker/dev/Dockerfile.lint 的多阶段结构
@@ -2013,21 +2012,25 @@ for _f in scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/
 	fi
 done
 
-# ---- D2. 二进制发版工具链镜像（ISSUE #196）----
-#  用户拍板：「二进制发布改用 docker.cnb.cool/liumou_site/docker/attachments:latest，
-#  这是官方镜像的同步镜像」。发版链上**所有**要工具链的环节都必须用它 ——
-#  一旦某处还借旧镜像，症状是「构建完了只倒在上传」或「前端依赖装不上」，
-#  而且日志看起来像环境问题（ISSUE #184 / #249 两次都是这么挂的）。
+# ---- D2. 发版链镜像各司其职（ISSUE #196，2026-10-27 用户拍板）----
+#  镜像是三件事、三面镜像，互不顶替：
+#    · go 镜像        → build-binaries.sh 的后端预取 / 三架构交叉编译
+#    · node 镜像      → build-binaries.sh 的前端 vite、frontend-install.sh 的 npm ci
+#    · attachments    → release-upload-assets.sh 上传 Release 附件
+#                     （CNB 官方镜像的同步镜像：node + cnb CLI + curl 就绪）
+#  历史上上传环节两次翻车（#184 容器里没有 apk 装不上 curl、#249 节点上没有
+#  cnb），解法是「上传自带工具链」。但让上传镜像顶替构建镜像会反过来把
+#  go / node 版本绑到上游同步节奏上 —— 所以钉住这条边界。
 #
 #  钉三件事：
 #    ① 地址在 .cnb/env.yml 与 image-env.sh 里同源（两处必须逐字一致）；
-#    ② 发版链脚本不再自带旧镜像 / 容器内装包的命令；
+#    ② 上传专用镜像只能出现在上传脚本里，构建脚本不得引用；
 #    ③ 上传脚本容器模式**默认**走容器（不再「宿主机有 node 就地跑」）。
 for _f in .cnb/env.yml scripts/cnb/image-env.sh; do
 	if grep -qF 'docker.cnb.cool/liumou_site/docker/attachments:latest' "$_f"; then
-		ok "$_f 声明了发版镜像 attachments（官方同步镜像）"
+		ok "$_f 声明了上传镜像 attachments（官方同步镜像）"
 	else
-		bad "$_f 缺少发版镜像 attachments:latest —— 发版链工具链来源不明确（ISSUE #196）"
+		bad "$_f 缺少上传镜像 attachments:latest —— 上传工具链来源不明确（ISSUE #196）"
 	fi
 done
 if grep -qF 'ATTACHMENTS_IMAGE' .cnb/env.yml && grep -qF 'export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE' scripts/cnb/image-env.sh; then
@@ -2035,15 +2038,30 @@ if grep -qF 'ATTACHMENTS_IMAGE' .cnb/env.yml && grep -qF 'export NODE_IMAGE GOLA
 else
 	bad "ATTACHMENTS_IMAGE 未在两处同源（改了地址却只有一处生效，迟早漂移）"
 fi
-# ② 发版链脚本不得再出现「借旧镜像」或「容器内装包」
-for _f in scripts/cnb/build-binaries.sh scripts/cnb/release-upload-assets.sh scripts/cnb/frontend-install.sh; do
-	if grep -nE '^[^#]*(npm install -g|apk add|GOLANG_IMAGE|\$NODE_IMAGE=)' "$_f" >/dev/null 2>&1; then
-		bad "$_f 仍在容器内装包 / 仍引用旧工具链镜像 —— 应统一用 ATTACHMENTS_IMAGE（ISSUE #196）"
-		grep -nE '^[^#]*(npm install -g|apk add|GOLANG_IMAGE)' "$_f" >&2 || true
+# ② 边界：构建脚本不得借上传镜像（各司其职）
+for _f in scripts/cnb/build-binaries.sh scripts/cnb/frontend-install.sh; do
+	if grep -nE '^[^#]*ATTACHMENTS_IMAGE' "$_f" >/dev/null 2>&1; then
+		bad "$_f 借了上传镜像 attachments —— 构建归 go / node 镜像，上传归 attachments"
+		grep -nE '^[^#]*ATTACHMENTS_IMAGE' "$_f" >&2 || true
 	else
-		ok "$_f 无容器内装包、无旧工具链镜像引用"
+		ok "$_f 未借用上传镜像（go / node 各用各的）"
 	fi
 done
+# ②' 构建脚本仍须按职责引用 go / node 镜像；容器内不得现场装包
+for _f in scripts/cnb/build-binaries.sh scripts/cnb/release-upload-assets.sh scripts/cnb/frontend-install.sh; do
+	if grep -nE '^[^#]*(npm install -g|apk add)' "$_f" >/dev/null 2>&1; then
+		bad "$_f 仍在容器内装包 —— 工具链应由镜像提供，装包是又一条会红的路径"
+		grep -nE '^[^#]*(npm install -g|apk add)' "$_f" >&2 || true
+	else
+		ok "$_f 无容器内装包"
+	fi
+done
+if grep -qE '^[^#]*docker_run "\$GOLANG_IMAGE"' scripts/cnb/build-binaries.sh &&
+	grep -qE '^[^#]*docker_run "\$NODE_IMAGE"' scripts/cnb/build-binaries.sh; then
+	ok "build-binaries.sh 按职责引用 GOLANG_IMAGE / NODE_IMAGE"
+else
+	bad "build-binaries.sh 未按职责引用 go / node 镜像（构建不该共用一面镜像）"
+fi
 # ③ 上传脚本容器模式默认值：UPLOAD_FORCE_CONTAINER 缺省必须是 1（容器）
 if grep -qF '${UPLOAD_FORCE_CONTAINER:-1}' scripts/cnb/release-upload-assets.sh; then
 	ok "release-upload-assets.sh 默认走容器上传（UPLOAD_FORCE_CONTAINER 缺省 1）"

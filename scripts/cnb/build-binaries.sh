@@ -24,23 +24,18 @@
 #  本脚本只做「探测工具链 → 构建」，工具链来源按可用性自适应：
 #    1. 宿主机自带 go / node（PATH 命中）→ **就地执行**（最快，零容器开销）；
 #    2. 否则用 docker（dev 线 = 自托管节点自带的 docker；release 线 = 平台注入的 dind）
-#       跑镜像 `ATTACHMENTS_IMAGE`（见下）。
+#       借 go / node 的镜像跑容器。
 #  ⚠️ 容器只用来提供 go / node，**不做任何跨架构模拟**：
 #     容器跑本机架构，三个架构的二进制都是 go 的交叉编译产物。
 #
-#  ── 容器镜像：ATTACHMENTS_IMAGE（2026-10-27，ISSUE #196）─────────
-#    docker.cnb.cool/liumou_site/docker/attachments:latest
-#  这是 **CNB 官方镜像的同步镜像**（go + node + curl + cnb CLI 齐备）。
-#  从此 **一次容器构建到底**：预取依赖、三架构交叉编译、前端 vite 构建
-#  全在同一个容器里完成 —— 不再「go 段起 go 容器、前端段起 node 容器」。
-#  为什么（用户拍板 + 现场成本）：
-#    · 镜像层只拉一次、容器只起一次，省掉 2~3 次容器初始化；
-#    · 口径单一：go 与 node 版本由同一面镜像决定，不存在「go 段用 go:latest-alpine、
-#      前端段用 node:latest」这种两个镜像各自漂移的可能；
-#    · 与 Release 附件上传共用同一面镜像（release-upload-assets.sh），
-#      整条发版链只有**一个**环境事实，排障时不用来回换脑子。
-#  ⚠️ 容器内**不装任何东西**：go / node / 打包工具全由镜像提供，
-#     能力自检只做「有没有 go、有没有 node」，缺了就点名报错，不静默降级。
+#  ── 镜像各司其职（2026-10-27，用户拍板）─────────────────────────
+#    后端 / 交叉编译 → GOLANG_IMAGE（go 镜像）
+#    前端 vite 构建  → NODE_IMAGE  （node 镜像）
+#    Release 上传    → ATTACHMENTS_IMAGE（只归 release-upload-assets.sh 用）
+#  为什么不让构建也借 attachments：那面镜像的「内容」由上游同步决定，
+#  升级它是为了「上传要的 curl / cnb CLI 就绪」，不该顺带把编译用的
+#  go / node 版本一起换掉 —— 构建与上传的关注点不同，镜像也各管各的。
+#  ⚠️ 容器内**不装任何东西**：工具链全由镜像提供，缺了就点名报错，不静默降级。
 #
 #  ── 产物 ────────────────────────────────────────────────────
 #    dist/GoPanel-linux-amd64
@@ -144,10 +139,10 @@ fi
 # shellcheck source=scripts/cnb/toolchain-image.sh
 . "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
-# 容器模式使用的**唯一**镜像（ISSUE #196）：CNB 官方镜像的同步镜像，
-# go + node + 打包工具齐备，一次容器从头构建到尾。
-# 兜底值与 .cnb/env.yml / image-env.sh 同源，三处一起改。
-BUILD_IMAGE="${BUILD_IMAGE:-${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}}"
+# 容器模式借用的工具链镜像：go 段用 go 镜像、前端段用 node 镜像，
+# 与 .cnb/env.yml / image-env.sh 同源（要改就三处一起改）。
+NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
+GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
 
 # 构建信息
 BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
@@ -383,27 +378,28 @@ docker_env() {
 # 用法：容器内命令前拼 `$ensure_go_dirs_cmd; <真正的命令>`。
 ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMODCACHE'"
 
-# 单容器入口：在**已启动**的构建容器里执行一串 go 命令。
-#   docker_go <workdir> <go 命令串>...
+# 容器入口：显式拉镜像后，把一串命令交给**同一个容器**跑完。
+#   docker_run <镜像> <workdir> <命令串>
 #
-# ── 为什么是「一次 docker run 跑完所有 go 命令」而不是每个架构起一次 ──
-#  ISSUE #196：容器 = BUILD_IMAGE（官方同步镜像，go + node 都有）。
-#  三架构交叉编译本来就是「同一条命令换 GOARCH」，逐架构起容器只是白付
-#  三次 `docker run` 的启动 + 挂载开销（本机缓存命中时每次 1~2s，未命中更久）。
-#  这里把多条命令拼成一个 sh 脚本一次跑完：
-#    · 日志仍在同一处、失败立刻退出（set -e）；
-#    · 每条命令的退出码照样能定位到具体是哪一段（外层 stime / 日志前缀）。
+# ── 为什么「多条命令一次 docker run」而不是每条起一次 ──
+#  预取 / 三架构交叉编译本来就是「同一条命令换 GOOS/GOARCH」，逐条起容器
+#  只是白付几次 `docker run` 的启动 + 挂载开销（缓存命中时每次 1~2s）。
+#  拼成一个 sh 脚本一次跑完：日志仍在同一处、失败立刻退出（set -e），
+#  外层 stime 照样能定位到是哪一段红的。
 #  ⚠️ 命令串里需要**容器内展开**的 $ 一律写成 \$，否则会被宿主机 shell 提前吃掉。
-docker_go() {
-	_dg_wd="$1"
-	shift
-	ensure_toolchain_image "$BUILD_IMAGE" ||
-		die "构建镜像不可用（拉取重试后仍失败）：$BUILD_IMAGE
+#  ⚠️ 镜像由调用方**显式传入**：go 段用 GOLANG_IMAGE、前端段用 NODE_IMAGE，
+#     两者不互相顶替（详见文件头的「镜像各司其职」）。
+docker_run() {
+	_dr_image="$1"
+	_dr_wd="$2"
+	shift 2
+	ensure_toolchain_image "$_dr_image" ||
+		die "构建镜像不可用（拉取重试后仍失败）：$_dr_image
       · 这是**拉镜像**这一步失败（registry 502 / 连接重置 / 无权限），不是代码问题；
       · 明细见上方 [toolchain-image] 的输出（镜像名 / 引擎 / 每次的退出码）；
       · 需要临时放大重试次数时设 CNB_IMAGE_PULL_RETRY（默认 3）。"
 	# shellcheck disable=SC2086
-	docker_env "$BUILD_IMAGE" "$_dg_wd" sh -c "$*"
+	docker_env "$_dr_image" "$_dr_wd" sh -c "$*"
 }
 
 
@@ -502,7 +498,7 @@ ensure_go_mod_deps() {
 	else
 		# 原生平台由**容器里的 go** 自己报（同一次 docker run 内解析并直接使用），
 		# 宿主机侧不猜、也不用宿主机的 go —— 容器模式可能根本没有宿主机 go。
-		docker_go /src "$ensure_go_dirs_cmd
+		docker_run "$GOLANG_IMAGE" /src "$ensure_go_dirs_cmd
 _native_pf=\"\$(go env GOOS)/\$(go env GOARCH)\"
 echo \"[cnb-build-binaries] 容器内原生平台：\$_native_pf\"
 $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags") GOOS=\"\${_native_pf%%/*}\" GOARCH=\"\${_native_pf#*/}\" go mod download $_ed_flags;"
@@ -566,11 +562,10 @@ else
 				$_fa_install_snippet npm run build
 			)
 		else
-			# 前端也用同一面 BUILD_IMAGE（node 由它提供）：
-			# 不再为前端单起一个 node 容器 —— 镜像少拉一层、口径少一份。
+			# 前端归 node 镜像（各司其职）：不借 go 镜像、也不借上传镜像。
 			# ⚠️ npm 源显式传参：容器里（HOME=/tmp）不会有宿主机的 .npmrc，
 			#    镜像自带的是官方源 —— 国内节点上那是几分钟的超时而不是加速。
-			docker_go "/src/$_fa_dir" "npm_config_registry='$NPM_REGISTRY' NPM_CONFIG_REGISTRY='$NPM_REGISTRY' $_fa_install_snippet npm run build"
+			docker_run "$NODE_IMAGE" "/src/$_fa_dir" "npm_config_registry='$NPM_REGISTRY' NPM_CONFIG_REGISTRY='$NPM_REGISTRY' $_fa_install_snippet npm run build"
 		fi
 	done
 	for _fa_dir in $FRONTEND_APPS; do
@@ -661,7 +656,7 @@ build_one() { # build_one <goarch> <goarm> <suffix>
 		# ⚠️ 容器模式的主路径是 build_all_container（三架构一次容器跑完），
 		#    不会逐架构走到这里；保留本分支是为了 BINARY_SINGLE_ARCH 之类的
 		#    单架构排障重编，两条路径的 go 命令必须逐字一致。
-		docker_go /src "$ensure_go_dirs_cmd
+		docker_run "$GOLANG_IMAGE" /src "$ensure_go_dirs_cmd
 export CGO_ENABLED=0 GOOS=linux GOARCH='$_goarch' GOARM='$_goarm'
 go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' ."
 	fi
@@ -683,7 +678,8 @@ stime() { # stime <名称> <命令...>
 	return "$_st_rc"
 }
 
-# 一次容器内编完三个架构（ISSUE #196）：见 build_all_container 的说明。
+# 一次容器内编完三个架构（ISSUE #196 的成本优化，不改镜像口径）：
+# 三架构本来就是「同一条 go build 换 GOOS/GOARCH」，一次 docker run 跑完即可。
 build_all_container() {
 	# 每架构一行（与 TARGET_PLATFORMS 同源：suffix 由 arch 推导，口径唯一）
 	_cmd="$ensure_go_dirs_cmd
@@ -706,7 +702,7 @@ export GOGC='${GOGC_LIMIT:-50}' GOMEMLIMIT='${GOMEMLIMIT_LIMIT:-4GiB}'
 GOOS=linux GOARCH='$_pf_arch' GOARM='$_pf_arm' go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' .
 "
 	done
-	stime "交叉编译（三架构，单容器）" docker_go /src "$_cmd"
+	stime "交叉编译（三架构，单容器）" docker_run "$GOLANG_IMAGE" /src "$_cmd"
 }
 
 if [ "$MODE" = "host" ]; then

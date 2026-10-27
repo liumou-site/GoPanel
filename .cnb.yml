@@ -154,14 +154,15 @@
 #  ── 工具链镜像（仅 CI 内部使用，非交付物）─────────────────────
 #  · 构建期基础镜像统一走组织制品库 docker.cnb.cool/liumou_site/docker/*
 #    （node / go / alpine），取值原则见 .cnb/env.yml 的 .images-cn.build。
-#  · **二进制发版链只有一个环境事实**（ISSUE #196，用户拍板）：
-#        docker.cnb.cool/liumou_site/docker/attachments:latest
-#    这是 **CNB 官方镜像的同步镜像**，go + node + curl + cnb CLI 开箱可用。
-#    三处共用同一面镜像：build-binaries.sh（三架构交叉编译 + 前端 vite）、
-#    frontend-install.sh（npm ci）、release-upload-assets.sh（Release 附件上传）。
-#    好处是「构建成功但上传环境不一样」这类失败不再可能发生 ——
-#    ISSUE #184（容器里没有 apk，装不上 curl）与 #249（节点上没有 cnb）
-#    都是环境事实不一致造成的，不是代码问题。
+#  · 发版链的镜像**各司其职**（2026-10-27 用户拍板，ISSUE #196）：
+#        docker.cnb.cool/liumou_site/docker/go:latest-alpine      ← 后端 / 交叉编译
+#        docker.cnb.cool/liumou_site/docker/node:latest           ← 前端 vite / npm ci
+#        docker.cnb.cool/liumou_site/docker/attachments:latest    ← Release 附件上传
+#    attachments 是 **CNB 官方镜像的同步镜像**（node + cnb CLI + curl 开箱可用），
+#    它只解决「上传要的工具就绪」这一件事：ISSUE #184（容器里没有 apk，
+#    装不上 curl）与 #249（节点上没有 cnb）都是上传环节的环境问题。
+#    ⚠️ 别让它顶替构建用的 go / node 镜像：那面镜像的内容由官方同步决定，
+#       换它等于悄悄改了编译工具链版本。
 #  · 代码检查镜像（2026-10-06 ISSUE #38）改为 gvt 官方检查镜像：
 #      ccr.ccs.tencentyun.com/gvt-check/backend  ← Go 后端
 #      ccr.ccs.tencentyun.com/gvt-check/frontend ← Vue/React 前端
@@ -176,7 +177,7 @@
 #       入口以 root 重跑），且内置 Go 升到 1.27.2 —— 本仓库因此不再自己拼
 #       检查环境，并把 govulncheck 开了回来（见 .cnb/env.yml）。
 #  · 用途：lint-check / lint-frontend 与 dev 的 gvt 规范检查、
-#    二进制发版链的工具链容器（统一用 ATTACHMENTS_IMAGE，见上）。
+#    build-binaries.sh / frontend-install.sh 借的工具链容器（见上）。
 #  · 唯一取值来源：.cnb/env.yml 的 .images-cn.build（随 Pipeline env 注入），
 #    脚本侧由 scripts/cnb/image-env.sh 提供默认值与 --build-arg 串。
 #

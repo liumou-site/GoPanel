@@ -18,6 +18,7 @@ import (
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/response"
+	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 )
 
 // Run 启动 HTTP 服务并等待优雅退出信号。
@@ -65,7 +66,11 @@ func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(ctx)
+	shutdownErr := srv.Shutdown(ctx)
+	// 连接已排空：等审计日志把最后几条异步写入落库（操作日志尽力而为，
+	// 但「关机前后的那次改动没留痕」恰恰是事后最想查的）
+	operationlog.Svc().Close()
+	return shutdownErr
 }
 
 // healthz 健康检查（标准信封：探针只看 HTTP 200，前端 probe 额外校验 data.status）。

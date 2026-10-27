@@ -55,9 +55,9 @@
 #       · 不能使用基于 Docker 镜像的构建环境（pipeline.docker.image 等不会生效）；
 #       · OverlayFS 不可用，秒级克隆会自动降级为普通 git clone。」
 #  因此 dev 线**不声明** `services` / `docker.image`（website 线除外，见下方说明）。
-#  二进制线需要工具链时，用节点自带的 docker 跑 **ATTACHMENTS_IMAGE** 容器
-#  （ISSUE #196：CNB 官方镜像的同步镜像，go + node + curl + cnb CLI 齐备；
-#   地址见 .cnb/env.yml），对应 scripts/cnb/build-binaries.sh 的 MODE=docker 分支。
+#  二进制线需要工具链时用节点自带的 docker 借 go / node 容器
+#  （scripts/cnb/build-binaries.sh 的 MODE=docker 分支）；
+#  上传 Release 附件才用 ATTACHMENTS_IMAGE（release-upload-assets.sh，见 .cnb/env.yml）。
 #  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
 #
 #  ── 触发 ────────────────────────────────────────────────────
