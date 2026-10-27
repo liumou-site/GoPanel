@@ -80,12 +80,8 @@ func (s *Service) Import(pkg *assetpack.Package, opts *assetpack.ImportOptions) 
 	if err != nil {
 		return nil, err
 	}
-	report := s.check(decoded, dbSets)
-	report.Scope = assetpack.ScopeAssets
-	full := pkg.Database != nil && pkg.Database.TmpPath != ``
-	if full {
-		report.Scope = assetpack.ScopeFull
-	}
+	report := s.report(decoded, dbSets, pkg)
+	full := report.Scope == assetpack.ScopeFull
 	if !report.Ok || opts.DryRun {
 		return report, nil
 	}

@@ -28,6 +28,22 @@ func (s *Service) decode(pkg *assetpack.Package) (map[string]reflect.Value, erro
 	return result, nil
 }
 
+// Validate 只校验不落库：解析包内引用，返回报告（scope 按包内是否带快照标注）。
+//
+// handler 的 /assetpack/validate 走这条路 —— 与 Import 共用同一套解码与校验，
+// 差别只在「校验完就返回」。
+func (s *Service) Validate(pkg *assetpack.Package) (*assetpack.Report, error) {
+	decoded, err := s.decode(pkg)
+	if err != nil {
+		return nil, err
+	}
+	dbSets, err := s.dbIdentitySets()
+	if err != nil {
+		return nil, err
+	}
+	return s.report(decoded, dbSets, pkg), nil
+}
+
 // check 校验引用，构造报告。
 func (s *Service) check(decoded map[string]reflect.Value, dbSets map[string]map[string]bool) *assetpack.Report {
 	sets := refSetLookup{pkg: packageIdentitySets(decoded), db: dbSets}
@@ -39,6 +55,17 @@ func (s *Service) check(decoded map[string]reflect.Value, dbSets map[string]map[
 		if !collectIssues(report, sec, rows, sets) {
 			report.Ok = false
 		}
+	}
+	return report
+}
+
+// report 校验并标注包范围：带库快照的包按全量处理，否则仅资产。
+func (s *Service) report(decoded map[string]reflect.Value, dbSets map[string]map[string]bool,
+	pkg *assetpack.Package) *assetpack.Report {
+	report := s.check(decoded, dbSets)
+	report.Scope = assetpack.ScopeAssets
+	if pkg.Database != nil && pkg.Database.TmpPath != `` {
+		report.Scope = assetpack.ScopeFull
 	}
 	return report
 }
