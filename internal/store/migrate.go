@@ -15,6 +15,7 @@ import (
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
+	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
@@ -86,7 +87,12 @@ func migrateModels() []tabler {
 		&databasedata.DatabaseMysql{},
 		&databasedata.DatabasePostgresql{},
 		&databasedata.DatabaseMongodb{},
-		// nging 框架表（登录/权限/设置/任务）
+		// 安装统计端（实例 / 实例×应用 / 公告）：统计端部署时才有数据，
+	// 面板本身只写 stat_kv 里的上报设置与自身上报记录（见 service/datashare）
+	&statdata.Installation{},
+	&statdata.AppInstall{},
+	&statdata.Notice{},
+	// nging 框架表（登录/权限/设置/任务）
 		&ngingdata.User{},
 		&ngingdata.LoginLog{},
 		&ngingdata.UserRole{},

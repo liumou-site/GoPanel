@@ -40,6 +40,8 @@ type StoreAppView struct {
 	Databases []*StoreDatabase `json:"databases,omitempty"`
 	// Upgradable 是否可升级（已安装且商店版本新于已安装版本）
 	Upgradable bool `json:"upgradable"`
+	// InstallCount 应用安装次数（来自统计端；未接统计端或查询失败时恒为 0）
+	InstallCount int64 `json:"install_count"`
 }
 
 // StoreOverview 商店概览（页面顶部统计）
@@ -131,6 +133,13 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 			continue
 		}
 		views = append(views, view)
+	}
+	// 安装次数：随列表一次取回（按本页涉及的标识批量查，避免逐卡片请求统计端），
+	// 既是卡片上的「N 次安装」，也是"sort=installs" 的排序依据
+	installCounts := s.appInstallCounts(viewIdents(views))
+	fillViewInstalls(views, installCounts)
+	if strings.EqualFold(strings.TrimSpace(query.Sort), storedata.StoreSortInstalls) {
+		sortViewsByInstalls(views, installCounts)
 	}
 	total := len(views)
 	return &AppsPage{Rows: pageSlice(views, query.Page, query.Size), Total: total}, nil

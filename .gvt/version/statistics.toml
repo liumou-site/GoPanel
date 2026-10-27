@@ -1,0 +1,12 @@
+# 统计站版本集合（ISSUE #188）
+#
+# 与 management.toml 同构：gvt bump 提升 frontend/statistics 的 package.json
+# 版本号时，改的是同一份声明，不另立口径。
+name = "statistics"
+source = "frontend/statistics/package.json"
+paths = ["frontend/statistics/src/"]
+suffixes = ["ts", "tsx"]
+
+[[files]]
+path = "frontend/statistics/package.json"
+pattern = '"version"\s*:\s*"(\d+\.\d+\.\d+)"'

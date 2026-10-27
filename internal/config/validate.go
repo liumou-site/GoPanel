@@ -7,6 +7,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -36,7 +37,34 @@ func (c *Config) Validate() error {
 	if err := validateDesktop(&c.Desktop); err != nil {
 		return err
 	}
-	return validatePathGuardDirs(&c.PathGuard)
+	if err := validatePathGuardDirs(&c.PathGuard); err != nil {
+		return err
+	}
+	return validateStatistics(&c.Statistics)
+}
+
+// validateStatistics 补齐安装统计的默认值并校验上报地址。
+//
+// 端口只在「本进程是统计端」时有意义，但两种形态共用同一份配置结构，
+// 故一律补齐：显式写 0 / 负数视为未配置（回退默认端口），与面板端口撞车时
+// 明确报错——两个监听抢同一端口时必有一个起不来，且报错会落在启动很久之后
+// （端口已被占），此处 fail-fast 更好查。
+func validateStatistics(st *Statistics) error {
+	if st.Port <= 0 {
+		st.Port = DefaultStatisticsPort
+	}
+	if st.Port == DefaultPort {
+		return fmt.Errorf("statistics.port 不能与 server.port 相同（两者都需要独立监听）")
+	}
+	st.RemoteURL = strings.TrimRight(strings.TrimSpace(st.RemoteURL), `/`)
+	if st.RemoteURL == `` {
+		return nil
+	}
+	parsed, err := url.Parse(st.RemoteURL)
+	if err != nil || parsed.Hostname() == `` || (parsed.Scheme != `http` && parsed.Scheme != `https`) {
+		return fmt.Errorf("statistics.remote_url 非法（应为 http(s):// 开头的统计端地址）: %q", st.RemoteURL)
+	}
+	return nil
 }
 
 // validateDesktop 校验远程桌面配置并补齐地址类默认值。

@@ -175,3 +175,19 @@ func (r *Repo) UpdateRepoKey(oldKey, newKey string) error {
 	return dbx.Model(&storedata.Installed{}).Where(`repo_key = ?`, oldKey).
 		Update(`repo_key`, newKey).Error
 }
+
+// ListForReport 返回上报安装统计所需的全部已安装应用（只读标识 / 名称 / 版本 / 仓库键）。
+//
+// 与 List 的区别：不分页、不带工作目录等本机信息 —— 上报只需要「装着什么」，
+// 不采集安装路径 / 环境变量等属于使用者的内容。
+func (r *Repo) ListForReport() ([]*storedata.Installed, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*storedata.Installed{}
+	err = dbx.Model(&storedata.Installed{}).
+		Select(`ident`, `app_name`, `version`, `repo_key`).
+		Find(&rows).Error
+	return rows, err
+}

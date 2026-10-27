@@ -51,6 +51,18 @@ const (
 	// EnvTaskMaxLogFiles task.max_log_files 的显式接线名
 	// （后台任务日志文件保留份数，默认 200，超出删最旧一份完成轮转）
 	EnvTaskMaxLogFiles = "GOPANEL_TASK_MAX_LOG_FILES"
+
+	// EnvStatisticsEnabled statistics.enabled 的显式接线名
+	// （置 true/1 时本进程即统计端：提供公共统计页与上报接口）
+	EnvStatisticsEnabled = "GOPANEL_STATISTICS_ENABLED"
+	// EnvStatisticsPort statistics.port 的显式接线名（统计端监听端口，默认 12396）
+	EnvStatisticsPort = "GOPANEL_STATISTICS_PORT"
+	// EnvStatisticsShare statistics.share 的显式接线名
+	// （数据共享总开关，默认开启；置 false/0/off 后主程序不再上报）
+	EnvStatisticsShare = "GOPANEL_STATISTICS_SHARE"
+	// EnvStatisticsRemoteURL statistics.remote_url 的显式接线名
+	// （上报目标统计端地址，默认官方 https://statistics.gopanel.liumou.site）
+	EnvStatisticsRemoteURL = "GOPANEL_STATISTICS_REMOTE_URL"
 )
 
 // 环境变量别名在 applyEnvOverrides 中接线：applyEnvAliases 的键名写入顺序

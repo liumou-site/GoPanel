@@ -19,6 +19,9 @@ export const ALL_TYPE = "__all_type__";
 /** 应用市场默认单页条数（一行 5 个卡片，10 = 两行） */
 export const DEFAULT_PAGE_SIZE = 10;
 
+/** 默认排序（按名称，商店同步时的顺序） */
+export const DEFAULT_SORT = "__default_sort__";
+
 export function useStore() {
   const [overview, setOverview] = useState<StoreOverview | null>(null);
   const [rows, setRows] = useState<StoreAppItem[]>([]);
@@ -33,6 +36,8 @@ export function useStore() {
   const [archOnly, setArchOnly] = useState(true);
   /** 仅显示可升级的应用（已安装且商店版本更新，默认关闭） */
   const [upgradableOnly, setUpgradableOnly] = useState(false);
+  /** 排序方式：default = 按名称；installs = 按安装次数（数据来自统计端） */
+  const [sortBy, setSortBy] = useState(DEFAULT_SORT);
   /** 当前页码（从 1 起，默认第一页） */
   const [page, setPage] = useState(1);
   /** 每页条数（默认 10） */
@@ -55,6 +60,7 @@ export function useStore() {
       upgrade = upgradableOnly,
       pageNo = page,
       size = pageSize,
+      sort = sortBy,
     ) => {
       setLoading(true);
       try {
@@ -66,6 +72,7 @@ export function useStore() {
           arch: onlyArch ? arch : "",
           author: auth === ALL_AUTHOR ? "" : auth,
           upgradable: upgrade ? true : undefined,
+          sort: sort === DEFAULT_SORT ? "" : "installs",
           page: pageNo,
           size,
         });
@@ -90,6 +97,7 @@ export function useStore() {
       upgradableOnly,
       page,
       pageSize,
+      sortBy,
     ],
   );
 
@@ -118,6 +126,7 @@ export function useStore() {
       upgradableOnly,
       1,
       pageSize,
+      sortBy,
     );
     setInstalledRefresh((v) => v + 1);
   }, [
@@ -131,6 +140,7 @@ export function useStore() {
     loadApps,
     loadOverview,
     pageSize,
+    sortBy,
     upgradableOnly,
   ]);
 
@@ -169,6 +179,7 @@ export function useStore() {
         upgradableOnly,
         1,
         pageSize,
+        sortBy,
       );
     } catch (err) {
       message.error(reportError(err, "同步商店失败"));
@@ -186,6 +197,7 @@ export function useStore() {
     loadApps,
     loadOverview,
     pageSize,
+    sortBy,
     upgradableOnly,
   ]);
 
@@ -201,6 +213,7 @@ export function useStore() {
     author,
     archOnly,
     upgradableOnly,
+    sortBy,
     page,
     pageSize,
     total,
@@ -213,6 +226,7 @@ export function useStore() {
     setAuthor,
     setArchOnly,
     setUpgradableOnly,
+    setSortBy,
     loadApps,
     loadOverview,
     refreshAll,

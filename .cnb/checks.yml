@@ -132,6 +132,8 @@
   name: lint-frontend
   ifModify:
     - frontend/management/**
+    # 统计站（ISSUE #188）：独立的第二套 vite 工程，同样跑 typecheck + lint
+    - frontend/statistics/**
   script: |
     set -e
     # 国内镜像加速：pnpm install 走 npmmirror（必须在 npm 之前）
@@ -148,13 +150,21 @@
     "$@" info >/dev/null 2>&1 || { echo "[lint-frontend] 引擎 $GATE_ENGINE_DESC 存在但 info 失败" >&2; exit 1; }
     # 依赖安装与检查都在镜像内：npm / pnpm 走国内源（ISSUE #204：显式带注册源，
     # 仅靠 ENV 传入可能被容器内已有 .npmrc 静默忽略）。
+    # 两套前端工程各自 typecheck + lint（ISSUE #188：统计站与管理端同栈、同口径）。
+    # 任一处失败即整步判红：两套产物都进 go:embed，谁都不该带着类型错误合入。
+    # ⚠️ 命令在容器里跑，工作目录是挂进去的 $PWD（仓库根）——
+    #    每轮都用绝对路径进入对应工程，且**不用 cd 回上层**（工作目录只前进不后退，
+    #    写错一层就是「装依赖装到隔壁工程」这种静默故障）。
     LINT_CMD='set -e
-      cd frontend/management
       export CI=true
-      pnpm install --frozen-lockfile --config.confirmModulesPurge=false \
-        --config.registry="${NPM_REGISTRY:-https://registry.npmmirror.com}"
-      pnpm typecheck
-      pnpm lint'
+      for dir in frontend/management frontend/statistics; do
+        echo "[lint-frontend] == $dir =="
+        ( cd "$PWD/$dir" \
+          && pnpm install --frozen-lockfile --config.confirmModulesPurge=false \
+               --config.registry="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
+          && pnpm typecheck \
+          && pnpm lint )
+      done'
     # 每次先强制拉取检查镜像（ISSUE #51，理由同 lint-check）
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
     "$@" pull "${GVT_CHECK_FRONTEND_IMAGE:-ccr.ccs.tencentyun.com/gvt-check/frontend:latest}" \

@@ -129,6 +129,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 - **安装可终止**：安装类属于「无害任务」，任务中心与进度弹窗都支持**强制终止**——正在拉取的镜像 / 执行中的命令当场结束，不必等当前步骤跑完；失败或终止后应用卡片显示为可重装状态
 - **安装前可预览**渲染结果，支持卸载与安装记录管理
 - 内置中心商店示例仓库（MySQL / Redis / PostgreSQL），规范见 [docs/store/spec.md](docs/store/spec.md)
+- **按安装次数排序**：数据来自安装统计服务（全网实例口径），未接统计端时静默回退按名称排序
 
 </td><td valign="top">
 

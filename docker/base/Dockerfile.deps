@@ -3,8 +3,9 @@
 #
 #  目的：把「每次 push 都要全量下载的依赖」固化成一层镜像 ——
 #    · Go 模块缓存（GOMODCACHE，按交叉编译目标平台逐套预取）
-#    · 管理端前端依赖（frontend/management/node_modules）
-#  只要依赖清单（go.mod / go.sum / package-lock.json）没变，镜像就直接复用，
+#    · 前端依赖（管理端 frontend/management + 统计站 frontend/statistics，
+#      两套产物都是 go:embed 的输入）
+#  只要依赖清单（go.mod / go.sum / 两套 package-lock.json）没变，镜像就直接复用，
 #  构建流水线从镜像里取出缓存，不再走网络。
 #
 #  ── 多阶段：两段工具链各自用「与构建线同款」的镜像 ──────────
@@ -15,7 +16,8 @@
 #  ── 镜像里放什么、放哪儿 ────────────────────────────────────
 #    /cache/gomodcache        Go 模块缓存（**与 build-binaries.sh 的 GOMODCACHE 同口径**）
 #    /cache/npmcache          npm 全局下载缓存（_cacache；给 gvt 检查镜像复用）
-#    /cache/node_modules      前端依赖（消费方拷到 frontend/management/node_modules）
+#    /cache/node_modules      管理端前端依赖（消费方拷到 frontend/management/node_modules）
+#    /cache/node_modules_stats 统计站前端依赖（消费方拷到 frontend/statistics/node_modules）
 #    /cache/hash              Go 模块缓存内容哈希（消费方据此决定要不要重新拷/覆盖）
 #    /cache/fingerprint       构建本镜像时的依赖指纹（消费方据此判断是否命中）
 #
@@ -39,6 +41,9 @@ FROM docker.cnb.cool/liumou_site/docker/node:latest AS frontend-deps
 WORKDIR /fe
 # 只有依赖清单参与本层：改业务代码不会让这一层失效
 COPY frontend/management/package.json frontend/management/package-lock.json ./
+# 统计站是第二套 vite 工程（ISSUE #188）：它有自己的依赖清单与 node_modules，
+# 单独装一遍（同层不同目录，互不影响）
+COPY frontend/statistics/package.json frontend/statistics/package-lock.json ./stats/
 # npm 全局下载缓存单独留一份（`_cacache`）：node_modules 是「装好的依赖」，
 # 只有本项目能用；`_cacache` 是「下过的包」，gvt 的前端检查镜像里再装一次时
 # 可以直接命中离线缓存（见 scripts/cnb/base-image.sh 的 use 模式与
@@ -47,6 +52,9 @@ COPY frontend/management/package.json frontend/management/package-lock.json ./
 #    `$HOME/.npm`，那是容器内的一次性层，构建完就没了。
 RUN set -eux; \
     mkdir -p /cache/npmcache; \
+    npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 \
+      --cache=/cache/npmcache; \
+    cd /fe/stats; \
     npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 \
       --cache=/cache/npmcache
 
@@ -78,13 +86,14 @@ RUN set -eux; \
 
 # 前端依赖从上一段搬过来（跨阶段 COPY，保持 /cache 布局）
 COPY --from=frontend-deps /fe/node_modules /cache/node_modules
+COPY --from=frontend-deps /fe/stats/node_modules /cache/node_modules_stats
 
 # 缓存内容指纹：消费方（base-image.sh use）拿它判断「本地已有的模块缓存是不是
 # 这一份」，不同就整体替换 —— 只靠目录存在与否会把上一次的旧缓存当成命中。
 RUN printf '%s' "$DEPS_FINGERPRINT" > /cache/fingerprint; \
     find /cache/gomodcache -type f 2>/dev/null | LC_ALL=C sort | sha256sum | cut -d' ' -f1 > /cache/hash; \
     find /cache/npmcache -type f 2>/dev/null | LC_ALL=C sort | sha256sum | cut -d' ' -f1 > /cache/npmcache-hash; \
-    du -sh /cache/gomodcache /cache/npmcache /cache/node_modules 2>/dev/null || true
+    du -sh /cache/gomodcache /cache/npmcache /cache/node_modules /cache/node_modules_stats 2>/dev/null || true
 
 # 镜像唯一作用是「当缓存载体」：消费方用 docker create + docker cp 取出内容，
 # 不做任何运行期行为。

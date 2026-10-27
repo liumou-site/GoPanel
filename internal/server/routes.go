@@ -31,6 +31,7 @@ import (
 	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
 	dashboardhandler "cnb.cool/liumou178/GoPanel/internal/handler/dashboard"
 	databasehandler "cnb.cool/liumou178/GoPanel/internal/handler/database"
+	datasharehandler "cnb.cool/liumou178/GoPanel/internal/handler/datashare"
 	desktophandler "cnb.cool/liumou178/GoPanel/internal/handler/desktop"
 	dnsaccounthandler "cnb.cool/liumou178/GoPanel/internal/handler/dnsaccount"
 	dnslinkhandler "cnb.cool/liumou178/GoPanel/internal/handler/dnslink"
@@ -180,6 +181,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	corshandler.New().Register(authed.Group(`/cors`))
 	loginlockhandler.New().Register(authed.Group(`/login-lock`))
 	configpathhandler.New().Register(authed.Group(`/config-path`))
+	// 数据共享设置（版本 / 架构 / 应用清单上报；默认开启，可在此关闭）
+	datasharehandler.New().Register(authed.Group(`/manager/settings`))
 	configsynchandler.New(configsyncsvc.ConfigSyncSvc).Register(authed.Group(`/config-sync`))
 	ipwhitelisthandler.New().Register(authed.Group(`/ip-whitelist`))
 	// 访问 URL 白名单（新前端 manager/host_allowlist 页面依赖）

@@ -45,7 +45,6 @@ package app
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"time"
 
@@ -64,23 +63,8 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
-// spaAssets SPA 资源文件系统：由仓库根 main.go 薄壳经 SetAssets 注入。
-//
-// 为空时前端路由一律 404（后端 API 不受影响），便于嵌入产物缺失时定位问题。
-var spaAssets fs.FS
-
-// spaAssetsDir SPA 产物的磁盘目录（可选）：仅当目录真实存在时生效，
-// 用于本地源码运行读取刚构建的 frontend/management/dist。
-var spaAssetsDir = "frontend/management/dist"
-
-// SetAssets 注入前端 SPA 资源（调用方通常传 frontend.Assets() 的 go:embed 产物）。
-//
-// 必须在 Main 之前调用；nil 安全（保持为空则前端路由 404）。
-func SetAssets(assets fs.FS) {
-	if assets != nil {
-		spaAssets = assets
-	}
-}
+// SPA 资源注入（spaAssets / SetAssets）见 assets.go；
+// 统计端形态（spaStatsAssets / runStatisticsSite）见 statistics_site.go。
 
 // usageText 帮助文本见 usage.go。
 
@@ -208,6 +192,11 @@ func run() int {
 		return 1
 	}
 
+	// ---------- 4.6 统计端形态（见 statistics_site.go） ----------
+	if cfg.Statistics.Enabled {
+		return runStatisticsSite(cfg)
+	}
+
 	// ---------- 4.5 注入安全入口「是否已完成初始化」判定 ----------
 	// 安全入口中间件（EntranceGuard）在启用且已初始化时拦截所有 /api 请求
 	// （白名单除外）。未注入本判定时 safeentry.Installed() 恒为 true，
@@ -238,6 +227,9 @@ func run() int {
 	// 存量官方应用补默认自定义网络：改了规范的存量应用等不到用户手点「同步仓库」，
 	// 这里按本地库里的描述重写一次（幂等，只改本地库，见 store_network_migrate.go）
 	storeSvc.StoreSvc.BackfillOfficialRepoNetwork()
+
+	// ---------- 5.2 安装统计数据上报（默认开启，见 datashare_boot.go） ----------
+	bootDataShare(cfg)
 
 	// ---------- 5.5 后台自动检查更新 ----------
 	// 周期经 GOPANEL_UPGRADE_INTERVAL 配置（缺省 6h，0 / off 关闭）：启动后延迟

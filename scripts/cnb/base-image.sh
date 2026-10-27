@@ -11,10 +11,10 @@
 #  dev 二进制线每个 stage 都在**新工作区**里跑（路径带构建号），
 #  模块缓存若放工作区内等于每次从零：
 #    · `go mod download`（三目标平台）与 `npm ci` 每次全量走网络；
-#    · 真正编进二进制的依赖集**由 go.mod / go.sum / package-lock.json 决定**，
+#    · 真正编进二进制的依赖集**由 go.mod / go.sum / 两套 package-lock.json 决定**，
 #      源码变了依赖没变 —— 这部分重复下载是纯浪费。
 #  本脚本把这份「依赖债」固化成一层镜像：
-#    · **指纹 = sha256(go.mod + go.sum + frontend/management/package-lock.json)**；
+#    · **指纹 = sha256(go.mod + go.sum + frontend/{management,statistics}/package-lock.json)**；
 #    · 指纹命中（制品库里已有该 tag 的镜像）→ **跳过构建**，直接复用；
 #    · 指纹未命中 → 构建并推送，供后续构建（乃至其他节点）复用。
 #  指纹只跟依赖清单走：改业务代码不会触发重建，改依赖才会。

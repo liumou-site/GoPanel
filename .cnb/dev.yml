@@ -14,7 +14,8 @@
 #                      （原生交叉编译，每次 push 覆盖，ISSUE #238）
 #    · website       → 构建 VitePress 官网并部署到 EdgeOne Pages
 #    · gvt-backend   → 后端规范检查（`gvt hook -m backend`）
-#    · gvt-frontend  → 前端规范检查（`gvt hook -m frontend/management`）
+#    · gvt-frontend  → 前端规范检查（`gvt hook -m frontend/management`；
+#                       统计站 frontend/statistics 的钩子模块同在 .gvt/hook/frontend/）
 #                      后两条 2026-10-05 ISSUE #14 起是独立平行任务，与
 #                      ①②并列、互不影响 —— 判红不会拦住构建发布；
 #                      2026-10-07 ISSUE #59 三轮又**彼此拆开**：前后端各一条
@@ -143,9 +144,10 @@ master:
         # `[t] ✔ <步骤名> 用时 …` 直接读耗时（含失败步骤的已耗时）。
         # ⚠️ 五步必须挂**同一份** ifModify（.paths-binary，Pipeline 级同源）：
         #    它们是同生共死的一条链，命中条件漂移会造成「构建 skip、上传照跑」假失败。
-        # ① 前端依赖安装（npm ci；package-lock 哈希一致时自动跳过）
+        # ① 前端依赖安装（两个工程各自 npm ci；各自的 package-lock 哈希一致时跳过）
         - !reference [.dev-build-frontend-install-cnb]
-        # ② 前端编译（Vite → frontend/management/dist，go:embed 的嵌入目标）
+        # ② 前端编译（两套 Vite 产物：frontend/management/dist 管理端 +
+        #    frontend/statistics/dist 统计站，都是 go:embed 的嵌入目标）
         - !reference [.dev-build-frontend-compile-cnb]
         # ③ 后端依赖安装（go mod download，让拉依赖的耗时单独可见）
         - !reference [.dev-build-backend-deps-cnb]

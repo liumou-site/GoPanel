@@ -54,6 +54,10 @@ const (
 	DefaultDBPortMySQL = 3306
 	// DefaultDBPortPostgres PostgreSQL 默认端口
 	DefaultDBPortPostgres = 5432
+	// DefaultStatisticsPort 统计端默认监听端口（与面板端口分开，两种形态可同机部署）
+	DefaultStatisticsPort = 12396
+	// DefaultStatisticsURL 官方统计端地址（主程序默认上报目标，可经配置 / 环境变量改成自建端）
+	DefaultStatisticsURL = "https://statistics.gopanel.liumou.site"
 )
 
 // Config 全局配置（对应 config.toml 结构）
@@ -76,6 +80,9 @@ type Config struct {
 	PathGuard PathGuard `mapstructure:"pathguard"`
 	// Task 后台任务中心配置（[task] 段）
 	Task TaskConfig `mapstructure:"task"`
+	// Statistics 安装统计配置（[statistics] 段）：既是「统计端是否启用」的开关，
+	// 也是面板自身「是否上报」与上报目标地址的配置
+	Statistics Statistics `mapstructure:"statistics"`
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
@@ -185,6 +192,32 @@ type TaskConfig struct {
 	// MaxLogFiles 任务日志文件保留份数，默认 200（<=0 视为默认值）。
 	// 环境变量 GOPANEL_TASK_MAX_LOG_FILES 优先。
 	MaxLogFiles int `mapstructure:"max_log_files"`
+}
+
+// Statistics 安装统计配置（config.toml [statistics] 段）。
+//
+// 同一个二进制有两种用法：
+//   - 统计端部署：Enabled=true（+ 默认端口 12396），浏览器打开即公共统计页，
+//     /api/statistics/* 接收各实例上报并提供只读聚合；统计端**没有管理员账号**；
+//   - 普通面板：Enabled=false（默认），主程序按 [statistics] 的共享开关
+//     向 RemoteURL 上报版本号 / 架构 / 已安装应用清单，不采集任何业务数据。
+//
+// 数据共享默认**开启**，管理员可在「系统设置 → 数据共享」关闭；
+// 关闭后不再上报（已上报的聚合数据不会因此删除）。
+type Statistics struct {
+	// Enabled 是否在本进程启用统计端（统计站页面 + 统计接口）。
+	// 环境变量 GOPANEL_STATISTICS_ENABLED 优先。
+	Enabled bool `mapstructure:"enabled"`
+	// Port 统计端监听端口（默认 12396，与面板端口分开，避免两种形态抢同一端口）。
+	// 环境变量 GOPANEL_STATISTICS_PORT 优先。
+	Port int `mapstructure:"port"`
+	// Share 数据共享总开关（默认 true）：关闭后主程序不再向任何统计端上报。
+	// 环境变量 GOPANEL_STATISTICS_SHARE（false/0/off）优先。
+	Share bool `mapstructure:"share"`
+	// RemoteURL 上报目标统计端地址（默认官方 https://statistics.gopanel.liumou.site）；
+	// 自建统计端时改成自己的地址。留空视为不上报。
+	// 环境变量 GOPANEL_STATISTICS_REMOTE_URL 优先。
+	RemoteURL string `mapstructure:"remote_url"`
 }
 
 // Log 日志配置（config.toml [log] 段）。

@@ -298,11 +298,18 @@ BACKEND_ID="backend"
 BACKEND_TOML=".gvt/hook/backend/backend.toml"
 FRONTEND_ID="frontend/management"
 FRONTEND_TOML=".gvt/hook/frontend/frontend-management.toml"
+# 统计站（ISSUE #188）：第二套前端工程，自己的钩子模块与配置。
+# ⚠️ 没进任何流水线的 GVT_CHECK_MODULES 时它不会被单独检查 —— 与「变更检测
+#    粗筛只看前端/后端」同口径：统计站的检查由前端那条流水线覆盖（前端镜像里
+#    有 node 与 prettier/oxlint，足以跑统计站自己的钩子）。
+FRONTEND_STATS_ID="frontend/statistics"
+FRONTEND_STATS_TOML=".gvt/hook/frontend/frontend-statistics.toml"
 
 # 被检查的模块配置在本机的**绝对路径**（读源文件的入口）
 module_toml_abs() {
 	case "$1" in
 	backend) printf '%s/%s\n' "$ROOT_DIR" "$BACKEND_TOML" ;;
+	frontend/statistics) printf '%s/%s\n' "$ROOT_DIR" "$FRONTEND_STATS_TOML" ;;
 	frontend/*) printf '%s/%s\n' "$ROOT_DIR" "$FRONTEND_TOML" ;;
 	*) die "未知模块：$1（无法定位模块配置）" ;;
 	esac
@@ -352,8 +359,11 @@ HIT_FRONTEND=0
 GLOBAL_HIT=0
 detect_modules() {
 	for _f in $(changed_files); do
+		# 两套前端工程都算「前端模块变更」：管理端 + 统计站（ISSUE #188，
+		# 统计站有自己的 .gvt/hook 模块 frontend/statistics；这条粗筛只决定
+		# 「前端那条流水线起不起」，具体模块由 GVT_CHECK_MODULES 指定）
 		case "$_f" in
-		frontend/management/*) HIT_FRONTEND=1 ;;
+		frontend/management/* | frontend/statistics/*) HIT_FRONTEND=1 ;;
 		esac
 		case "$_f" in
 		*.go | go.mod | go.sum | go.work | go.work.sum) HIT_BACKEND=1 ;;
@@ -378,7 +388,7 @@ else
 	detect_modules
 	HITS=""
 	[ "$HIT_BACKEND" = "1" ] && HITS="$HITS $BACKEND_ID"
-	[ "$HIT_FRONTEND" = "1" ] && HITS="$HITS $FRONTEND_ID"
+	[ "$HIT_FRONTEND" = "1" ] && HITS="$HITS $FRONTEND_ID $FRONTEND_STATS_ID"
 	if [ -z "$HITS" ]; then
 		log "本次变更未命中任何 gvt 模块（改的是文档 / 无关目录）—— 无需检查"
 		exit 0
@@ -399,7 +409,7 @@ fi
 # 模块配置必须真实存在（路径写错要在这里响亮失败，而不是到 gvt 里静默失败）
 case "$MODULE" in
 backend) [ -f "$BACKEND_TOML" ] || die "后端钩子配置不存在：$BACKEND_TOML（后端标识 $BACKEND_ID 依赖这个文件名）" ;;
-frontend/*) [ -f "$FRONTEND_TOML" ] || die "前端钩子配置不存在：$FRONTEND_TOML（前端标识 $FRONTEND_ID 依赖这个文件）" ;;
+frontend/*) [ -f "$(module_toml_abs "$MODULE")" ] || die "前端钩子配置不存在：$(module_toml_abs "$MODULE")（模块标识 $MODULE 依赖这个文件）" ;;
 esac
 
 IMG="$(module_image "$MODULE")"

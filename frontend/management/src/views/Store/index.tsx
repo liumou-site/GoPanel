@@ -66,6 +66,7 @@ export default function ManagerStore() {
                 archOnly={store.archOnly}
                 hostArch={store.hostArch}
                 upgradableOnly={store.upgradableOnly}
+                sortBy={store.sortBy}
                 page={store.page}
                 pageSize={store.pageSize}
                 total={store.total}
@@ -143,6 +144,22 @@ export default function ManagerStore() {
                     value,
                   );
                 }}
+                onSortChange={(value) => {
+                  store.setSortBy(value);
+                  store.loadApps(
+                    store.keyword,
+                    store.category,
+                    store.appType,
+                    store.channel,
+                    store.archOnly,
+                    undefined,
+                    store.author,
+                    store.upgradableOnly,
+                    store.page,
+                    store.pageSize,
+                    value,
+                  );
+                }}
                 onSearch={(keyword, category) =>
                   store.loadApps(
                     keyword,
@@ -168,6 +185,7 @@ export default function ManagerStore() {
                     store.upgradableOnly,
                     page,
                     pageSize,
+                    store.sortBy,
                   )
                 }
                 onOpenApp={setDrawerApp}

@@ -2,6 +2,7 @@
 import { Tabs } from "antd";
 import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
+import DataShareTab from "./DataShareTab";
 import DnsTab from "./DnsTab";
 import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
@@ -17,6 +18,7 @@ export default function SettingsTabs() {
         { key: "access", label: "访问地址", children: <AccessTab /> },
         { key: "system", label: "主机与时间", children: <SystemTab /> },
         { key: "tls", label: "HTTPS 证书", children: <TlsTab /> },
+        { key: "datashare", label: "数据共享", children: <DataShareTab /> },
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
