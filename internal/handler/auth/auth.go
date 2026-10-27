@@ -166,7 +166,12 @@ func (h *Handler) Logout(c *gin.Context) {
 		zap.String(`username`, uid),
 		zap.String(`client_ip`, c.ClientIP()),
 		zap.String(`request_id`, requestid.FromContext(c)))
-	recordLoginEvent(c, ngingdata.OperationCategoryLogin, ngingdata.OperationActionLogout,
-		uid, 200, `用户登出`)
+	recordLoginEvent(c, authdata.LoginEventParams{
+		Category: ngingdata.OperationCategoryLogin,
+		Action:   ngingdata.OperationActionLogout,
+		Username: uid,
+		Status:   200,
+		Message:  `用户登出`,
+	})
 	response.OK(c, nil)
 }

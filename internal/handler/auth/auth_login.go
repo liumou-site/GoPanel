@@ -51,9 +51,12 @@ func (h *Handler) Login(c *gin.Context) {
 			zap.String(`request_id`, requestid.FromContext(c)))
 		// 锁定期内的每次尝试都落审计：连成串的「锁定拦截」记录就是爆破仍在
 		// 继续的证据（也用来判断是不是误锁了正常用户）
-		recordLoginEvent(c, ngingdata.OperationCategoryBlock, ngingdata.OperationActionBlockLock,
-			``, http.StatusTooManyRequests,
-			`客户端 IP 处于登录锁定期，剩余 `+remaining.Round(time.Second).String())
+		recordLoginEvent(c, authdata.LoginEventParams{
+			Category: ngingdata.OperationCategoryBlock,
+			Action:   ngingdata.OperationActionBlockLock,
+			Status:   http.StatusTooManyRequests,
+			Message:  `客户端 IP 处于登录锁定期，剩余 ` + remaining.Round(time.Second).String(),
+		})
 		response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 		return
 	}
@@ -108,8 +111,13 @@ func (h *Handler) Login(c *gin.Context) {
 		if state.Locked() {
 			loginStatus = http.StatusTooManyRequests
 		}
-		recordLoginEvent(c, ngingdata.OperationCategoryLogin, ngingdata.OperationActionLoginFail,
-			req.User, loginStatus, failMsg)
+		recordLoginEvent(c, authdata.LoginEventParams{
+			Category: ngingdata.OperationCategoryLogin,
+			Action:   ngingdata.OperationActionLoginFail,
+			Username: req.User,
+			Status:   loginStatus,
+			Message:  failMsg,
+		})
 		if state.Locked() {
 			response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 			return
@@ -125,8 +133,13 @@ func (h *Handler) Login(c *gin.Context) {
 		zap.String(`username`, u.Username),
 		zap.String(`client_ip`, ip),
 		zap.String(`request_id`, requestid.FromContext(c)))
-	recordLoginEvent(c, ngingdata.OperationCategoryLogin, ngingdata.OperationActionLogin,
-		u.Username, http.StatusOK, `登录成功`)
+	recordLoginEvent(c, authdata.LoginEventParams{
+		Category: ngingdata.OperationCategoryLogin,
+		Action:   ngingdata.OperationActionLogin,
+		Username: u.Username,
+		Status:   http.StatusOK,
+		Message:  `登录成功`,
+	})
 	h.session.SetUser(c.Request, u.Username, u)
 	token := h.tokens.Issue(u.Username)
 	if token == `` {
@@ -165,8 +178,13 @@ func rejectCaptcha(c *gin.Context, req *authdata.LoginRequest, ip string, res au
 		zap.String(`username`, req.User),
 		zap.String(`client_ip`, ip),
 		zap.String(`request_id`, requestid.FromContext(c)))
-	recordLoginEvent(c, ngingdata.OperationCategoryLogin, ngingdata.OperationActionLoginFail,
-		req.User, http.StatusBadRequest, reason)
+	recordLoginEvent(c, authdata.LoginEventParams{
+		Category: ngingdata.OperationCategoryLogin,
+		Action:   ngingdata.OperationActionLoginFail,
+		Username: req.User,
+		Status:   http.StatusBadRequest,
+		Message:  reason,
+	})
 	response.BadRequest(c, msg)
 }
 
@@ -175,15 +193,15 @@ func rejectCaptcha(c *gin.Context, req *authdata.LoginRequest, ip string, res au
 // 登录接口不走写操作采集中间件（SkipPath 已排除），所有留痕都在这里：
 // 审计需要看到「谁、从哪个 IP、尝试了什么账号、结果如何」，但**绝不记录
 // 口令与验证码正文**。
-func recordLoginEvent(c *gin.Context, category, action, username string, status int, message string) {
+func recordLoginEvent(c *gin.Context, p authdata.LoginEventParams) {
 	operationlog.Svc().Record(operationlog.Entry{
-		Category:  category,
-		Action:    action,
-		UserID:    username,
+		Category:  p.Category,
+		Action:    p.Action,
+		UserID:    p.Username,
 		Method:    c.Request.Method,
 		Path:      `/api/auth/login`,
-		Status:    status,
-		Message:   message,
+		Status:    p.Status,
+		Message:   p.Message,
 		IP:        c.ClientIP(),
 		UserAgent: c.Request.UserAgent(),
 		RequestID: requestid.FromContext(c),
