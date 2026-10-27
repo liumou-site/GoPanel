@@ -5,6 +5,7 @@ import ApiKeyTab from "./ApiKeyTab";
 import DnsTab from "./DnsTab";
 import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
+import LogExportTab from "./LogExportTab";
 import ServiceTab from "./ServiceTab";
 import SystemTab from "./SystemTab";
 import TlsTab from "./TlsTab";
@@ -22,6 +23,7 @@ export default function SettingsTabs() {
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },
         { key: "transfer", label: "配置导入导出", children: <TransferTab /> },
+        { key: "log-export", label: "运行日志", children: <LogExportTab /> },
         { key: "service", label: "服务管理", children: <ServiceTab /> },
       ]}
     />
