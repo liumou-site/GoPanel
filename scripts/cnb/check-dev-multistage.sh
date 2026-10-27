@@ -130,8 +130,13 @@ if [ -n "$site_job_image" ]; then
 else
 	bad ".cnb/dev.yml 的 website 线缺少 docker.image —— 官网线在容器模式节点上将拿不到 node"
 fi
-case "$site_job_image" in
-node:*)
+# 判据：镜像的**最后一段**（去掉 tag）里出现 node 才算 node 系。
+# ⚠️ 不能只认 `node:*` 简名：2026-10 起组织口径是统一走内部制品库
+#    （`docker.cnb.cool/liumou_site/docker/node:latest`，见 .cnb/env.yml），
+#    旧判据在这里恒红 —— 与本次改动无关的历史红项，顺手修掉。
+_site_image_repo="${site_job_image%%:*}"
+case "${_site_image_repo##*/}" in
+node)
 	ok ".cnb/dev.yml 的 website 线用 node 系镜像（$site_job_image，官网线不编译 Go、不构建镜像）"
 	;;
 *)
@@ -1137,7 +1142,7 @@ done
 # 反向红线：规范检查不得被塞进 ①② 的 stages（塞回去 = 判红就 skipped 交付链）
 for _bin in .dev-build-frontend-install-cnb .dev-build-frontend-compile-cnb \
 	.dev-build-backend-deps-cnb .dev-build-backend-compile-cnb .dev-publish-binary-cnb \
-	.site-build-cnb .site-deploy-cnb; do
+	.site-changed-cnb .site-build-cnb .site-deploy-cnb; do
 	# 段提取：从**键行本身**（`^<key>:`）开始，到下一个顶层键（行首非空白）为止。
 	# ⚠️ 两个坑都要避：起点不能靠 index 在注释里误命中；终点必须真的截断，
 	#    否则会把后面所有片段都吞进来（gvt 片段就在文件末尾）。
