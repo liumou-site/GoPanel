@@ -50,8 +50,8 @@ RUN set -eux; \
     npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 \
       --cache=/cache/npmcache
 
-# --- 阶段 2：Go 模块 + 汇总（本仓库 go:1.26-alpine，与构建线同款） ---
-FROM docker.cnb.cool/liumou_site/docker/go:1.26-alpine
+# --- 阶段 2：Go 模块 + 汇总（本仓库 go:latest-alpine，与构建线同款） ---
+FROM docker.cnb.cool/liumou_site/docker/go:latest-alpine
 ARG TARGET_PLATFORMS="amd64 arm64 arm:7"
 ARG GO_BUILD_TAGS=""
 ARG DEPS_FINGERPRINT="unknown"

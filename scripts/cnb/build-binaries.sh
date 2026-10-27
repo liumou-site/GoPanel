@@ -130,7 +130,7 @@ fi
 . "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
 NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
-GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/docker/go:1.26-alpine}"
+GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
 
 # 构建信息
 BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"

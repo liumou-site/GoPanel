@@ -59,7 +59,7 @@ fi
 #  改为 docker.io 官方简名而不是公共代理前缀：Docker 默认 registry 就是 docker.io，
 #  国内构建节点已在 daemon 侧配置 registry-mirrors，代理写进镜像地址没有额外收益。
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
-: "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/docker/go:1.26-alpine}"
+: "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
 
 # gvt 官方的代码检查环境镜像（多架构）。CI 的规范检查直接用它们，

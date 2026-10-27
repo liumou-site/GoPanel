@@ -30,7 +30,7 @@
       # Go 工具链走组织内部制品库（已叠加国内 apt / Go 模块源加速），
       # 不直接用 Docker Hub 的 golang:1.26。
       docker:
-        image: docker.cnb.cool/liumou_site/docker/go:1.26
+        image: docker.cnb.cool/liumou_site/docker/go:latest
       services:
         - docker
       stages:
