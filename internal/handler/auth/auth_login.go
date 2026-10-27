@@ -9,15 +9,18 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
 	"cnb.cool/liumou178/GoPanel/internal/service/loginlock"
+	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -41,10 +44,19 @@ func (h *Handler) Login(c *gin.Context) {
 	if loginlock.LoginLock.IsLocked(ip) {
 		// 锁定期内的每一次尝试都留痕：日志里能看出「爆破还在继续」，
 		// 这是判断要不要进一步封禁、还是误锁了正常用户的主要依据
+		remaining := loginlock.LoginLock.State(ip).Remaining()
 		logger.Warn(`登录被拒：客户端 IP 处于锁定期`,
 			zap.String(`client_ip`, ip),
-			zap.Duration(`lock_remaining`, loginlock.LoginLock.State(ip).Remaining()),
+			zap.Duration(`lock_remaining`, remaining),
 			zap.String(`request_id`, requestid.FromContext(c)))
+		// 锁定期内的每次尝试都落审计：连成串的「锁定拦截」记录就是爆破仍在
+		// 继续的证据（也用来判断是不是误锁了正常用户）
+		recordLoginEvent(c, authdata.LoginEventParams{
+			Category: ngingdata.OperationCategoryBlock,
+			Action:   ngingdata.OperationActionBlockLock,
+			Status:   http.StatusTooManyRequests,
+			Message:  `客户端 IP 处于登录锁定期，剩余 ` + remaining.Round(time.Second).String(),
+		})
 		response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 		return
 	}
@@ -88,6 +100,24 @@ func (h *Handler) Login(c *gin.Context) {
 			zap.Int(`fail_count`, state.Failures),
 			zap.Bool(`locked`, state.Locked()),
 			zap.String(`request_id`, requestid.FromContext(c)))
+		// 失败原因 + 累计次数 + 是否触发锁定，一条记录回答「这次失败有多严重」
+		failMsg := reason + `（累计失败 ` + strconv.Itoa(state.Failures) + ` 次`
+		if state.Locked() {
+			failMsg += `，已触发锁定）`
+		} else {
+			failMsg += `）`
+		}
+		loginStatus := http.StatusUnauthorized
+		if state.Locked() {
+			loginStatus = http.StatusTooManyRequests
+		}
+		recordLoginEvent(c, authdata.LoginEventParams{
+			Category: ngingdata.OperationCategoryLogin,
+			Action:   ngingdata.OperationActionLoginFail,
+			Username: req.User,
+			Status:   loginStatus,
+			Message:  failMsg,
+		})
 		if state.Locked() {
 			response.Error(c, http.StatusTooManyRequests, "登录失败次数过多，IP 已被锁定，请稍后再试")
 			return
@@ -103,6 +133,13 @@ func (h *Handler) Login(c *gin.Context) {
 		zap.String(`username`, u.Username),
 		zap.String(`client_ip`, ip),
 		zap.String(`request_id`, requestid.FromContext(c)))
+	recordLoginEvent(c, authdata.LoginEventParams{
+		Category: ngingdata.OperationCategoryLogin,
+		Action:   ngingdata.OperationActionLogin,
+		Username: u.Username,
+		Status:   http.StatusOK,
+		Message:  `登录成功`,
+	})
 	h.session.SetUser(c.Request, u.Username, u)
 	token := h.tokens.Issue(u.Username)
 	if token == `` {
@@ -141,5 +178,32 @@ func rejectCaptcha(c *gin.Context, req *authdata.LoginRequest, ip string, res au
 		zap.String(`username`, req.User),
 		zap.String(`client_ip`, ip),
 		zap.String(`request_id`, requestid.FromContext(c)))
+	recordLoginEvent(c, authdata.LoginEventParams{
+		Category: ngingdata.OperationCategoryLogin,
+		Action:   ngingdata.OperationActionLoginFail,
+		Username: req.User,
+		Status:   http.StatusBadRequest,
+		Message:  reason,
+	})
 	response.BadRequest(c, msg)
+}
+
+// recordLoginEvent 把登录链路事件写入操作日志（成功 / 失败 / 拦截）。
+//
+// 登录接口不走写操作采集中间件（SkipPath 已排除），所有留痕都在这里：
+// 审计需要看到「谁、从哪个 IP、尝试了什么账号、结果如何」，但**绝不记录
+// 口令与验证码正文**。
+func recordLoginEvent(c *gin.Context, p authdata.LoginEventParams) {
+	operationlog.Svc().Record(operationlog.Entry{
+		Category:  p.Category,
+		Action:    p.Action,
+		UserID:    p.Username,
+		Method:    c.Request.Method,
+		Path:      `/api/auth/login`,
+		Status:    p.Status,
+		Message:   p.Message,
+		IP:        c.ClientIP(),
+		UserAgent: c.Request.UserAgent(),
+		RequestID: requestid.FromContext(c),
+	})
 }

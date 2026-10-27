@@ -95,6 +95,8 @@ func migrateModels() []tabler {
 		// nging 框架表（登录/权限/设置/任务）
 		&ngingdata.User{},
 		&ngingdata.LoginLog{},
+		// 操作日志：面板写操作 / 登录事件 / 访问拦截（ISSUE #198）
+		&ngingdata.OperationLog{},
 		&ngingdata.UserRole{},
 		&ngingdata.UserRolePermission{},
 		&ngingdata.UserOauth{},

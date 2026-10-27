@@ -82,6 +82,9 @@ func New(cfg *config.Config, opts ...Option) *Server {
 	applyOptions(s, opts)
 	e.Use(middleware.Session(s.Sessions))
 	e.Use(middleware.IPWhitelist())
+	// 操作日志采集：必须挂在会话之后（读得到登录态），且只记写方法与
+	// 登录/拦截事件；异步落库，不给业务请求增加数据库往返。
+	e.Use(middleware.OperationLog())
 
 	// 业务路由装配见 routes.go（按域注册，随迁移逐步增加）。
 	// 免登录兜底最后挂：gin 只有一条 NoRoute，晚挂覆盖早挂。

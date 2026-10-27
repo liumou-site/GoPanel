@@ -5,3 +5,4 @@ export * from "./config_files";
 export * from "./transfer";
 export * from "./datashare";
 export * from "./log_export";
+export * from "./operation_log";

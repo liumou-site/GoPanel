@@ -44,6 +44,7 @@ const UserPassword = lazy(() => import("@/views/User/UserPassword"));
 // ==================== manager ====================
 const ManagerIpWhitelist = lazy(() => import("@/views/IpWhitelist"));
 const ManagerIpBlacklist = lazy(() => import("@/views/IpBlacklist"));
+const ManagerOperationLog = lazy(() => import("@/views/OperationLog"));
 const ManagerSafeEntry = lazy(() => import("@/views/SafeEntry"));
 const ManagerHostAllowlist = lazy(() => import("@/views/HostAllowlist"));
 const ManagerCors = lazy(() => import("@/views/Cors"));
@@ -170,6 +171,7 @@ export default function AppRouter() {
         { path: "manager/cron", element: lazyEl(ManagerCron) },
 
         // 系统
+        { path: "manager/operation-log", element: lazyEl(ManagerOperationLog) },
         { path: "manager/tasks", element: lazyEl(ManagerTasks) },
         { path: "manager/notify-center", element: lazyEl(ManagerNotifyCenter) },
         { path: "manager/settings", element: lazyEl(ManagerSettings) },

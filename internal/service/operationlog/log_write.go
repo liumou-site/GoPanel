@@ -1,0 +1,184 @@
+// Package operationlog 操作日志写入与查询服务。
+//
+// 写入口径：
+//   - 采集点在中间件与登录 handler，本服务只负责「补齐字段 + 异步落库」；
+//   - **异步**：审计日志不该给每个写接口多加一次数据库往返，也不该因为
+//     库忙/库挂了就让业务请求失败（记录失败只打应用日志）；
+//   - **不记内容**：不落请求体、响应体与查询串里的敏感值，只记路径、账号、
+//     来源、结果与耗时（详见 model/nging.OperationLog 说明）。
+package operationlog
+
+import (
+	"strings"
+	"sync"
+	"time"
+
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	"cnb.cool/liumou178/GoPanel/internal/model/operationlog"
+	repo "cnb.cool/liumou178/GoPanel/internal/repository/operationlog"
+	"cnb.cool/liumou178/GoPanel/internal/repository/user"
+
+	"go.uber.org/zap"
+)
+
+// Writer 写入接口（便于测试替换）。
+type Writer interface {
+	Add(m *ngingdata.OperationLog) error
+}
+
+// Service 操作日志服务。
+type Service struct {
+	repo  Writer
+	users *user.Repo // 用户名回填（鉴权上下文里只有用户 ID）
+
+	mu      sync.RWMutex
+	enabled bool // 是否启用操作日志采集（系统设置项，默认开启）
+}
+
+// 单例（中间件在启动期注册，无法逐请求注入依赖）
+var (
+	svcOnce sync.Once
+	svc     *Service
+)
+
+// Svc 返回默认服务实例。
+func Svc() *Service {
+	svcOnce.Do(func() {
+		svc = &Service{repo: repo.New(), users: user.New(), enabled: true}
+	})
+	return svc
+}
+
+// SetRepo 替换仓储（仅测试使用）。
+func (s *Service) SetRepo(r Writer) { s.repo = r }
+
+// SetEnabled 设置采集开关。
+func (s *Service) SetEnabled(on bool) {
+	s.mu.Lock()
+	s.enabled = on
+	s.mu.Unlock()
+}
+
+// Enabled 当前是否采集。
+func (s *Service) Enabled() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.enabled
+}
+
+// Entry 一条待写入的操作日志（采集点只需填这几项）。
+type Entry struct {
+	Category  string // 分类 write/login/block
+	Action    string // 动作标识
+	UserID    string // 操作账号（用户 ID 或用户名，落库前统一解析为用户名）
+	Method    string // HTTP 方法
+	Path      string // 请求路径（优先路由模板）
+	Status    int    // HTTP 状态码
+	Message   string // 结果说明 / 失败原因
+	IP        string // 来源 IP
+	UserAgent string // User-Agent
+	RequestID string // 请求 ID
+	CostMs    int64  // 耗时（毫秒）
+}
+
+// Record 异步记录一条操作日志（不阻塞调用方，失败只记应用日志）。
+func (s *Service) Record(e Entry) {
+	if s == nil || !s.Enabled() {
+		return
+	}
+	go s.Write(e)
+}
+
+// Write 同步写入一条操作日志（清理/脚本等需要立即落库的场景）。
+//
+// 库未就绪（安装向导阶段）时只记应用日志、不阻塞：审计日志不能成为启动期
+// 的阻塞项。采集开关（Enabled）由 Record 判定，Write 代表「调用方已决定
+// 要记这一条」，故不重复判断（否则清理动作的留痕会随开关一起消失）。
+func (s *Service) Write(e Entry) {
+	if s == nil || s.repo == nil {
+		return
+	}
+	em, err := s.build(&e)
+	if err != nil {
+		logger.Warn(`操作日志写入跳过`, zap.Error(err))
+		return
+	}
+	if err := s.repo.Add(em); err != nil {
+		logger.Warn(`操作日志写入失败`, zap.Error(err),
+			zap.String(`path`, em.Path), zap.String(`action`, em.Action))
+	}
+}
+
+// build 补齐字段并做长度约束（ENTRY → 实体）。
+func (s *Service) build(e *Entry) (*ngingdata.OperationLog, error) {
+	now := time.Now()
+	m := &ngingdata.OperationLog{
+		Category:  defaultString(e.Category, ngingdata.OperationCategoryWrite),
+		Action:    defaultString(e.Action, ngingdata.OperationActionUnspecified),
+		Username:  s.resolveUsername(e.UserID),
+		Method:    strings.ToUpper(e.Method),
+		Path:      truncate(e.Path, operationlog.MaxPathLen),
+		Status:    e.Status,
+		Success:   successFlag(e.Status),
+		Message:   truncate(e.Message, operationlog.MaxMsgLen),
+		IpAddress: truncate(e.IP, 100),
+		UserAgent: truncate(e.UserAgent, operationlog.MaxUALen),
+		RequestId: truncate(e.RequestID, 64),
+		CostMs:    e.CostMs,
+		Day:       now.Format(`2006-01-02`),
+		Created:   uint(now.Unix()),
+	}
+	return m, nil
+}
+
+// resolveUsername 把鉴权上下文里的用户 ID 解析为用户名。
+//
+// 面板的会话 / 令牌都以用户名为 ID 签发（auth.SessionUserID），多数情况
+// 原样返回；解析失败（如 API Key 通道的标识）就保留原值，宁可记一个陌生
+// 标识，也不要丢掉这条审计记录。
+func (s *Service) resolveUsername(id string) string {
+	id = strings.TrimSpace(id)
+	if id == `` {
+		return ``
+	}
+	if s.users == nil {
+		return truncate(id, 60)
+	}
+	u, err := s.users.GetByUsername(id)
+	if err != nil || u == nil {
+		return truncate(id, 60)
+	}
+	return truncate(u.Username, 60)
+}
+
+// successFlag 状态码 → Y/N（2xx/3xx 视为成功，401/403/429 等一律记失败）。
+func successFlag(status int) string {
+	if status >= 200 && status < 400 {
+		return `Y`
+	}
+	return `N`
+}
+
+// defaultString 空串回退默认值。
+func defaultString(v, def string) string {
+	if v == `` {
+		return def
+	}
+	return v
+}
+
+// truncate 按字节上限截断（列宽约束），不切坏 UTF-8。
+func truncate(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	b := []byte(s)[:max]
+	for len(b) > 0 && b[len(b)-1]&0xC0 == 0x80 {
+		b = b[:len(b)-1]
+	}
+	if len(b) > 0 && b[len(b)-1]&0x80 != 0 {
+		b = b[:len(b)-1]
+	}
+	return string(b)
+}

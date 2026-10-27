@@ -23,7 +23,6 @@ import (
 	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
 	authhandler "cnb.cool/liumou178/GoPanel/internal/handler/auth"
 	bastionhandler "cnb.cool/liumou178/GoPanel/internal/handler/bastion"
-	certificatehandler "cnb.cool/liumou178/GoPanel/internal/handler/certificate"
 	configpathhandler "cnb.cool/liumou178/GoPanel/internal/handler/configpath"
 	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
 	corshandler "cnb.cool/liumou178/GoPanel/internal/handler/cors"
@@ -43,6 +42,7 @@ import (
 	ipwhitelisthandler "cnb.cool/liumou178/GoPanel/internal/handler/ipwhitelist"
 	loginlockhandler "cnb.cool/liumou178/GoPanel/internal/handler/loginlock"
 	notifyhandler "cnb.cool/liumou178/GoPanel/internal/handler/notify"
+	operationloghandler "cnb.cool/liumou178/GoPanel/internal/handler/operationlog"
 	porthandler "cnb.cool/liumou178/GoPanel/internal/handler/port"
 	proxyhandler "cnb.cool/liumou178/GoPanel/internal/handler/proxy"
 	routehandler "cnb.cool/liumou178/GoPanel/internal/handler/route"
@@ -71,14 +71,12 @@ import (
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
+	operationlogsvc "cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	portsvc "cnb.cool/liumou178/GoPanel/internal/service/port"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	routesvc "cnb.cool/liumou178/GoPanel/internal/service/route"
-	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
 	sshguardsvc "cnb.cool/liumou178/GoPanel/internal/service/sshguard"
-	sslsvc "cnb.cool/liumou178/GoPanel/internal/service/ssl"
-	sslacme "cnb.cool/liumou178/GoPanel/internal/service/ssl/acme"
 	storeSvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	configsyncsvc "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
@@ -177,6 +175,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	bastionH.RegisterPublic(api.Group(`/bastion`))
 	corshandler.New().Register(authed.Group(`/cors`))
 	loginlockhandler.New().Register(authed.Group(`/login-lock`))
+	// 操作日志（面板写操作 / 登录事件 / 访问拦截的审计入口）
+	operationloghandler.New(operationlogsvc.Svc()).Register(authed.Group(`/operation-log`))
 	configpathhandler.New().Register(authed.Group(`/config-path`))
 	registerSettingsAndContainerRoutes(authed, api)
 	registerHostToolRoutes(authed, api)
@@ -270,26 +270,4 @@ func registerHostRemoteRoutes(authed, api *gin.RouterGroup) {
 	desktopH := desktophandler.New()
 	desktopH.Register(authed.Group(`/desktop`))
 	desktopH.RegisterPublic(api.Group(`/desktop`))
-}
-
-// registerCertAndDNSServices 装配证书与 DNS 相关域：
-// 证书续期 + 站点重载桥接、DNS 凭据校验/记录源桥接、连接状态定时检测。
-func registerCertAndDNSServices(authed *gin.RouterGroup) {
-	certificateH := certificatehandler.New(sslsvc.NewService())
-	// 证书续期联动面板 HTTPS：面板 TLS 绑定的资产续期后自动重导（选择资产
-	// 导入时记录绑定，见 service/settings/tls_assets.go；注入模式同上）
-	sslsvc.RefreshPanelTLSCert = settingssvc.SyncTlsAssetIfBound
-	certificateH.Register(authed.Group(`/certificate`))
-	sslsvc.StartRenewer()
-	// 证书续期成功后自动重载绑定站点：ssl 包反向依赖 proxy（proxy → webserver →
-	// configsync → ssl）会形成包循环，此处桥接注入实现（与 DNS 凭据校验桥接同模式）
-	sslsvc.ReloadSitesForCert = proxysvc.New().ReloadSitesByCert
-	// DNS 账号「测试连接」：注入 acme 适配层的凭据校验实现（dnsaccount 包
-	// 反向依赖 acme 会形成包循环，此处桥接）
-	dnsaccountsvc.RegisterCredentialVerifier(sslacme.VerifyFromAccount)
-	// DNS 解析记录（云平台源）：注入 acme 适配层的厂商记录列表器构建器（同上桥接模式）
-	dnsaccountsvc.RegisterRecordSourceFactory(sslacme.NewRecordSource)
-	// DNS 账号连接状态后台定时检测：复用同一凭据校验实现，
-	// 开关与周期由「DNS 账号」页保存（KV system.dns_conn_check），默认关闭
-	dnsaccountsvc.GlobalConnScheduler.Start()
 }

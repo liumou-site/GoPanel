@@ -5,10 +5,13 @@
 package middleware
 
 import (
+	"net/http"
+
 	"fmt"
 
 	"github.com/gin-gonic/gin"
 
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
 )
@@ -36,6 +39,7 @@ func IPWhitelist() gin.HandlerFunc {
 			c.ClientIP(), c.Request.RemoteAddr,
 			c.GetHeader(`X-Forwarded-For`), c.GetHeader(`X-Real-IP`)))
 		response.Error(c, 403, "IP 不在白名单中")
+		RecordBlock(c, ngingdata.OperationActionBlockOther, `来源 IP 不在白名单：`+c.ClientIP(), http.StatusForbidden)
 		c.Abort()
 	}
 }

@@ -1,0 +1,129 @@
+package operationlog
+
+import (
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	"cnb.cool/liumou178/GoPanel/internal/model/operationlog"
+)
+
+// fakeRepo 记录写入的实体（不依赖数据库）。
+type fakeRepo struct {
+	mu   sync.Mutex
+	rows []*ngingdata.OperationLog
+	err  error
+}
+
+func (f *fakeRepo) Add(m *ngingdata.OperationLog) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.rows = append(f.rows, m)
+	return nil
+}
+
+func (f *fakeRepo) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.rows)
+}
+
+func newTestService() (*Service, *fakeRepo) {
+	r := &fakeRepo{}
+	s := &Service{repo: r, enabled: true}
+	return s, r
+}
+
+func TestWriteFillsFields(t *testing.T) {
+	s, r := newTestService()
+	s.Write(Entry{
+		Method: `post`, Path: `/api/proxy/update`, Status: 201,
+		IP: `10.0.0.9`, UserAgent: `ua`, Message: `ok`, CostMs: 12,
+	})
+	if r.count() != 1 {
+		t.Fatalf("应写入 1 条，实际 %d", r.count())
+	}
+	m := r.rows[0]
+	if m.Category != ngingdata.OperationCategoryWrite {
+		t.Errorf("分类默认应为 write，实际 %q", m.Category)
+	}
+	if m.Action != ngingdata.OperationActionUnspecified {
+		t.Errorf("动作默认应为 other，实际 %q", m.Action)
+	}
+	if m.Method != `POST` {
+		t.Errorf("方法应转大写，实际 %q", m.Method)
+	}
+	if m.Success != `Y` {
+		t.Errorf("201 应记成功，实际 %q", m.Success)
+	}
+	if m.Day == `` || m.Created == 0 {
+		t.Errorf("日期与创建时间必须补齐: day=%q created=%d", m.Day, m.Created)
+	}
+}
+
+func TestWriteFailureFlag(t *testing.T) {
+	s, r := newTestService()
+	s.Write(Entry{Method: `DELETE`, Path: `/api/proxy/1`, Status: 500})
+	if r.rows[0].Success != `N` {
+		t.Errorf("500 应记失败，实际 %q", r.rows[0].Success)
+	}
+}
+
+func TestWriteTruncatesLongFields(t *testing.T) {
+	s, r := newTestService()
+	long := strings.Repeat(`路径`, 200) // 字节数远超列宽
+	s.Write(Entry{Method: `POST`, Path: long, UserAgent: strings.Repeat(`a`, 400),
+		Message: strings.Repeat(`说明`, 300), Status: 200})
+	m := r.rows[0]
+	if len(m.Path) > operationlog.MaxPathLen || len(m.UserAgent) > operationlog.MaxUALen ||
+		len(m.Message) > operationlog.MaxMsgLen {
+		t.Errorf("超长字段未截断: path=%d ua=%d msg=%d", len(m.Path), len(m.UserAgent), len(m.Message))
+	}
+	if !strings.HasPrefix(m.Message, `说明`) || strings.HasSuffix(m.Message, "\uFFFD") {
+		t.Errorf("截断破坏了 UTF-8: %q", m.Message[len(m.Message)-6:])
+	}
+}
+
+func TestRecordSkippedWhenDisabled(t *testing.T) {
+	s, r := newTestService()
+	s.SetEnabled(false)
+	if s.Enabled() {
+		t.Fatal("开关未生效")
+	}
+	// Record 走开关判定；Write 是「已决定记录」的同步入口，不受开关影响
+	s.Record(Entry{Method: `POST`, Path: `/api/x`, Status: 200})
+	waitRows(t, r, 0)
+}
+
+// waitRows 等待异步写入收敛到期望条数（Record 在独立 goroutine 落库）。
+func waitRows(t *testing.T, r *fakeRepo, want int) {
+	t.Helper()
+	for i := 0; i < 100; i++ {
+		if r.count() == want {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("期望 %d 条异步写入，实际 %d", want, r.count())
+}
+
+func TestWriteRepoErrorDoesNotPanic(t *testing.T) {
+	s, r := newTestService()
+	r.err = errors.New("db down")
+	s.Write(Entry{Method: `POST`, Path: `/api/x`, Status: 200})
+}
+
+func TestSuccessFlag(t *testing.T) {
+	cases := map[int]string{200: `Y`, 204: `Y`, 302: `Y`, 400: `N`, 401: `N`, 500: `N`}
+	for status, want := range cases {
+		if got := successFlag(status); got != want {
+			t.Errorf("status=%d 期望 %q，实际 %q", status, want, got)
+		}
+	}
+}

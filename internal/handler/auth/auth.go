@@ -24,6 +24,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	authdata "cnb.cool/liumou178/GoPanel/internal/model/auth"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
@@ -165,5 +166,12 @@ func (h *Handler) Logout(c *gin.Context) {
 		zap.String(`username`, uid),
 		zap.String(`client_ip`, c.ClientIP()),
 		zap.String(`request_id`, requestid.FromContext(c)))
+	recordLoginEvent(c, authdata.LoginEventParams{
+		Category: ngingdata.OperationCategoryLogin,
+		Action:   ngingdata.OperationActionLogout,
+		Username: uid,
+		Status:   200,
+		Message:  `用户登出`,
+	})
 	response.OK(c, nil)
 }
