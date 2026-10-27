@@ -114,6 +114,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 - **MySQL / MariaDB**：建库删库、账号创建改密、按库授权与回收、运行状态与参数在线调整、同步实例已有库
 - **PostgreSQL / MongoDB / Redis**：库与账号管理、配置与持久化调优、运行状态
 - **备份与恢复**：mysqldump / pg_dump / mongodump / RDB 一键备份（gzip 压缩）与一键恢复；容器实例在容器内执行，宿主机无需装客户端
+- **网页终端**：实例列表点「终端」直接进数据库命令行，用面板保存的凭据自动登录；容器实例走 `docker exec`（客户端随镜像自带），宿主机/远程实例走面板本机 PTY，密码经环境变量 / 临时密钥文件传递，不进命令行参数
 
 </td></tr>
 <tr><td valign="top">

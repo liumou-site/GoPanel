@@ -14,8 +14,14 @@ import {
   Tooltip,
   message,
 } from "antd";
-import { PlusOutlined, ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import {
+  CodeOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SyncOutlined,
+} from "@ant-design/icons";
+import {
+  createDatabaseTerminalTicket,
   deleteDatabase,
   listDatabases,
   syncDatabaseList,
@@ -44,6 +50,8 @@ export default function InstancesTab() {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const [syncingUuid, setSyncingUuid] = useState<string | null>(null);
+  // 终端发起中（票据签发是同步请求，给出按钮级 loading 避免连点）
+  const [connTerminalUuid, setConnTerminalUuid] = useState<string | null>(null);
   // 弹窗句柄用 ref 持有：回调 ref 每次渲染传入新函数会导致句柄被反复重置
   const formRef = useRef<InstanceFormModalRef | null>(null);
   // 实例弹窗的表单实例由页面创建并传入（规范：Form 弹窗不自建 form）
@@ -88,6 +96,28 @@ export default function InstancesTab() {
       load();
     } catch (err) {
       message.error(reportError(err, "删除失败"));
+    }
+  };
+
+  /** 数据库终端：签发一次性票据后在新标签页打开全屏终端（凭据自动登录） */
+  const openTerminal = async (row: DatabaseView) => {
+    setConnTerminalUuid(row.uuid);
+    try {
+      const ticket = await createDatabaseTerminalTicket(row.uuid);
+      const base = import.meta.env.BASE_URL || "/";
+      const query = [
+        `ticket=${encodeURIComponent(ticket.ticket)}`,
+        `name=${encodeURIComponent(ticket.name)}`,
+        ticket.cli ? `cli=${encodeURIComponent(ticket.cli)}` : "",
+      ]
+        .filter(Boolean)
+        .join("&");
+      const url = `${location.origin}${base}#/database/terminal/${encodeURIComponent(row.uuid)}?${query}`;
+      window.open(url, "_blank", "noopener");
+    } catch (err) {
+      message.error(reportError(err, "发起终端失败"));
+    } finally {
+      setConnTerminalUuid(null);
     }
   };
 
@@ -145,7 +175,7 @@ export default function InstancesTab() {
     { title: "描述", dataIndex: "description", ellipsis: true },
     {
       title: "操作",
-      width: 240,
+      width: 300,
       render: (_: unknown, r: DatabaseView) => (
         <Space>
           {(r.type === "mysql" ||
@@ -163,6 +193,16 @@ export default function InstancesTab() {
               </Button>
             </Tooltip>
           )}
+          <Tooltip title="用面板保存的凭据打开数据库命令行（自动登录）">
+            <Button
+              size="small"
+              icon={<CodeOutlined />}
+              loading={connTerminalUuid === r.uuid}
+              onClick={() => openTerminal(r)}
+            >
+              终端
+            </Button>
+          </Tooltip>
           <Button size="small" onClick={() => formRef.current?.open(r)}>
             编辑
           </Button>

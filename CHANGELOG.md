@@ -1,5 +1,30 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-27 数据库实例「终端」：纳管即可进命令行，凭据自动登录（ISSUE #195）
+
+1. 动因：ISSUE #195 要求参考 1Panel，为已纳管的数据库实例提供「终端」入口，
+   点一下直接进数据库命令行，用面板保存的凭据自动登录。
+2. 入口：实例列表每行新增「终端」按钮（`CodeOutlined`），签发一次性票据后
+   在新标签页打开 `#/database/terminal/<uuid>`，xterm 全屏呈现，标题带实例名与
+   实际使用的客户端。
+3. 通道按来源分流（判据是「凭据传得进去、不落 argv」）：
+   - 本机容器（local）：`docker exec` 进容器，客户端随镜像自带（版本与实例一致），
+     密码经 exec 环境变量注入 —— argv 与 `ps` 里都看不到；
+   - 宿主机安装 / 远程（host / remote）：面板本机 PTY，装了对应客户端
+     （mysql / psql / redis-cli / mongosh）就自动登录，没装则退化为实例 Shell
+     （探测接口把这条降级原因直接告诉前端）。
+4. 各客户端的「不暴露密码」姿势逐个按最稳妥的一档处理：MySQL 走 `MYSQL_PWD`、
+   PostgreSQL 走临时 `PGPASSFILE`（0600，会话结束即删）、Redis 走
+   `REDISCLI_AUTH`、MongoDB 走临时 `.mongorc.js`（mongosh 启动即 `db.auth`）。
+5. 鉴权与既有终端同构：浏览器 WS 带不了 Authorization 头，先经登录态接口签发
+   60 秒一次性票据（单次核销，核销即摘除——票据里带着明文密码），WS 端点挂在
+   仅过 `EntranceGuard` 的免登录链上；多节点场景票据由目标节点签发与核销，
+   主节点只把 Upgrade 透传过去（agent 链补齐 `RegisterTerminalWS`）。
+6. 授权面收窄：远端路径不走 shell、不拼命令串，客户端路径取白名单候选
+   （绝对路径优先，其次 PATH 查找），所有连接参数按 argv 逐个直传。
+7. 补测试：票据单次有效 / 空票据拒绝、`pgpass` 转义、MySQL 与 Redis 的 argv
+   与凭据环境变量口径（密码不进 argv）。
+
 ### 2026-10-22 缺陷排查与修复（ISSUE #181）：API Key 比较、tar 解压、文件排序、分片上传
 
 1. **API Key 比较改为常数时间**（`service/apikey`）：`Verify` / `FailReason`

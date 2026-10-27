@@ -135,6 +135,8 @@ func registerAgentResources(g *gin.RouterGroup) {
 	filehandler.New(filesvc.Svc).Register(g.Group(`/manager/file`))
 	serviceshandler.New().Register(g.Group(`/manager/services`))
 	databasehandler.New(dbsvc.Svc).Register(g.Group(`/manager/database`))
+	// 数据库实例终端 WS：票据由节点本机签发并核销，主节点只把 Upgrade 透传过来
+	databasehandler.New(dbsvc.Svc).RegisterTerminalWS(g.Group(`/manager/database`))
 	firewallhandler.New(firewallsvc.FirewallSvc).Register(g.Group(`/firewall`))
 	porthandler.New(portsvc.PortSvc).Register(g.Group(`/port`))
 	cronhandler.New().Register(g.Group(`/cron`))

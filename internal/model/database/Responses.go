@@ -230,3 +230,20 @@ type HostServiceActionView struct {
 	Unit   string `json:"unit"`   // systemd unit 名
 	Action string `json:"action"` // 执行的操作
 }
+
+// DBTerminalTicket 实例终端票据（Web 终端首次连接用）。
+type DBTerminalTicket struct {
+	Ticket    string `json:"ticket"`     // 一次性连接票据（60 秒有效）
+	Uuid      string `json:"uuid"`       // 实例 UUID
+	Name      string `json:"name"`       // 实例名称
+	Type      string `json:"type"`       // 数据库类型
+	Cli       string `json:"cli"`        // 自动登录所用的命令行客户端（空=仅进入实例 Shell）
+	ExpiresAt int64  `json:"expires_at"` // 票据过期时间（Unix 秒级时间戳）
+}
+
+// DBTerminalProbe 实例终端可用性探测结果。
+type DBTerminalProbe struct {
+	Available bool   `json:"available"` // 是否可在面板内直接打开终端
+	Cli       string `json:"cli"`       // 可用的命令行客户端（mysql/psql/redis-cli/mongosh…，探测不到为空）
+	Message   string `json:"message"`   // 不可用原因（可用时为空）
+}

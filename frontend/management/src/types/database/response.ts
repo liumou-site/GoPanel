@@ -143,6 +143,32 @@ export interface BackupFileView {
   size: number;
 }
 
+/** 实例终端票据（Web 终端首次连接用） */
+export interface DBTerminalTicket {
+  /** 下行数据：一次性连接票据（60 秒有效） */
+  ticket: string;
+  /** 下行数据：实例 UUID */
+  uuid: string;
+  /** 下行数据：实例名称 */
+  name: string;
+  /** 下行数据：数据库类型 */
+  type: DatabaseType;
+  /** 下行数据：自动登录使用的客户端（空=仅进入实例 Shell） */
+  cli: string;
+  /** 下行数据：过期时间（Unix 秒） */
+  expires_at: number;
+}
+
+/** 实例终端可用性探测结果 */
+export interface DBTerminalProbe {
+  /** 下行数据：是否可打开终端 */
+  available: boolean;
+  /** 下行数据：将使用的客户端（探测不到为空） */
+  cli: string;
+  /** 下行数据：不可用/降级原因（可用时为空） */
+  message: string;
+}
+
 /** 分页响应 data（request 解包后） */
 export interface PagedData<T> {
   /** 下行数据：当前页数据 */
