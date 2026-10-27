@@ -31,6 +31,9 @@
 #    EDGEONE_CLI_VERSION    edgeone CLI 版本（默认 latest）
 #    SITE_NODE_IMAGE        借工具链用的 node 镜像（默认 node:22-alpine）
 #    SITE_DEPLOY_DRY_RUN    置 1 只做前置校验，不真正部署（排障用）
+#    SITE_DEPLOY_ALLOW_QUOTA_FAIL
+#                           置 1 时「EdgeOne 侧配额/额度用尽」不判红，只告警跳过
+#                           （默认不设 = 判红：官网是 push 线一等产物，假绿更难发现）
 # ============================================================
 set -eu
 
@@ -106,32 +109,70 @@ SITE_DEPLOY_CMD="npx -y edgeone@$EDGEONE_CLI_VERSION makers deploy $EDGEONE_DIST
 
 # 部署耗时（ISSUE #3）：首次要拉 edgeone CLI（npx -y），之后才是上传耗时
 _deploy_t0=$(date +%s)
-if [ -n "$SITE_ENGINE" ]; then
-	echo ">>> [官网部署] 借节点容器引擎：$SITE_ENGINE（镜像 $SITE_NODE_IMAGE）"
-	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）：
-	# 隐式拉取失败时只看到引擎级 ERR_BAD_RESPONSE，排障时无从下手。
-	cnb_pull_image "$SITE_ENGINE" "$SITE_NODE_IMAGE" || {
-		echo "❌ 工具链镜像不可用（拉取重试后仍失败）：$SITE_NODE_IMAGE" >&2
-		echo "   · 这是**拉镜像**这一步失败（registry 502 / 连接重置），不是代码问题；" >&2
-		echo "   · 明细见上方 [toolchain-image] 的输出；可用 CNB_IMAGE_PULL_RETRY 放大重试次数。" >&2
-		exit 1
-	}
-	# shellcheck disable=SC2016  # 命令串需在容器内展开
-	"$SITE_ENGINE" run --rm \
-		-v "$PWD:/work" -w /work \
-		-e CI=true \
-		-e EDGEONE_API_TOKEN \
-		-e "npm_config_registry=$NPM_REGISTRY" \
-		"$SITE_NODE_IMAGE" sh -c "set -e; $SITE_DEPLOY_CMD"
-else
-	if ! command -v npx >/dev/null 2>&1; then
-		echo "❌ 本地没有可用容器引擎，也没有 npx —— 无法部署官网" >&2
-		echo "   处理：让官网线落到「宿主机直跑 + 装了 docker」的自托管节点，" >&2
-		echo "        或给节点开启 useDocker（平台注入 node 后走就地执行）。" >&2
+
+# ------------------------------------------------------------
+# 3. 执行部署，并按错误类型分流（ISSUE #192）
+#
+#  `Build count exceeds monthly limit` 这类报错来自 **EdgeOne 账号额度**，
+#  与本次改动的代码 / 构建产物无关：重跑、改脚本都不会让它变绿，只能等到
+#  下个计费周期，或在 EdgeOne 控制台升级套餐 / 调高额度。
+#  此时把 CLI 的原始报错翻译成人话再说一遍，避免下一次还要翻日志猜。
+# ------------------------------------------------------------
+EDGEONE_QUOTA_PATTERN='exceeds monthly limit|monthly limit|quota exceeded|quota limit'
+
+_run_deploy() {
+	if [ -n "$SITE_ENGINE" ]; then
+		echo ">>> [官网部署] 借节点容器引擎：$SITE_ENGINE（镜像 $SITE_NODE_IMAGE）"
+		# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）：
+		# 隐式拉取失败时只看到引擎级 ERR_BAD_RESPONSE，排障时无从下手。
+		cnb_pull_image "$SITE_ENGINE" "$SITE_NODE_IMAGE" || {
+			echo "❌ 工具链镜像不可用（拉取重试后仍失败）：$SITE_NODE_IMAGE" >&2
+			echo "   · 这是**拉镜像**这一步失败（registry 502 / 连接重置），不是代码问题；" >&2
+			echo "   · 明细见上方 [toolchain-image] 的输出；可用 CNB_IMAGE_PULL_RETRY 放大重试次数。" >&2
+			exit 1
+		}
+		# shellcheck disable=SC2016  # 命令串需在容器内展开
+		"$SITE_ENGINE" run --rm \
+			-v "$PWD:/work" -w /work \
+			-e CI=true \
+			-e EDGEONE_API_TOKEN \
+			-e "npm_config_registry=$NPM_REGISTRY" \
+			"$SITE_NODE_IMAGE" sh -c "set -e; $SITE_DEPLOY_CMD"
+	else
+		if ! command -v npx >/dev/null 2>&1; then
+			echo "❌ 本地没有可用容器引擎，也没有 npx —— 无法部署官网" >&2
+			echo "   处理：让官网线落到「宿主机直跑 + 装了 docker」的自托管节点，" >&2
+			echo "        或给节点开启 useDocker（平台注入 node 后走就地执行）。" >&2
+			exit 1
+		fi
+		echo ">>> [官网部署] 就地执行（node $(node -v)）"
+		sh -c "set -e; $SITE_DEPLOY_CMD"
+	fi
+}
+
+set +e
+_run_deploy 2>&1 | tee /tmp/edgeone-deploy.log
+_deploy_rc=${PIPESTATUS[0]}
+set -e
+
+if [ "$_deploy_rc" -ne 0 ]; then
+	# 退出码取 tee 之前的 CLI 退出码（PIPESTATUS[0]），tee 自己总是 0
+	if grep -qiE "$EDGEONE_QUOTA_PATTERN" /tmp/edgeone-deploy.log; then
+		echo "❌ 官网部署被 EdgeOne 账号额度拦下：$(grep -iE "$EDGEONE_QUOTA_PATTERN" /tmp/edgeone-deploy.log | tail -1)" >&2
+		echo "   这不是代码 / 构建产物的问题 —— CLI 已上传成功，是 EdgeOne 侧拒绝创建部署。" >&2
+		echo "   处理（三选一）：" >&2
+		echo "     · 到 EdgeOne 控制台看 Pages 项目的用量与配额，等下个计费周期重置；" >&2
+		echo "     · 升级套餐 / 提高「每月构建与部署次数」额度（额度按账号算，不按项目）；" >&2
+		echo "     · 临时不拦 CI：给 website 流水线加 SITE_DEPLOY_ALLOW_QUOTA_FAIL=1，" >&2
+		echo "       部署会告警跳过而不是判红（不推荐长期开，官网会静默停更）。" >&2
+		if [ "${SITE_DEPLOY_ALLOW_QUOTA_FAIL:-0}" = "1" ]; then
+			echo ">>> SITE_DEPLOY_ALLOW_QUOTA_FAIL=1 —— 额度类失败按告警处理，本次不判红" >&2
+			exit 0
+		fi
 		exit 1
 	fi
-	echo ">>> [官网部署] 就地执行（node $(node -v)）"
-	sh -c "set -e; $SITE_DEPLOY_CMD"
+	echo "❌ 官网部署失败（edgeone CLI 退出码 $_deploy_rc），明细见上方输出" >&2
+	exit "$_deploy_rc"
 fi
 
 echo ">>> 官网部署用时 $(( $(date +%s) - _deploy_t0 ))s"
