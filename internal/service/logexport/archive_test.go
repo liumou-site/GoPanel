@@ -15,9 +15,57 @@ import (
 // useLogDir 把日志目录切到临时目录（logger 目录按进程缓存，须 Init 触发失效）。
 func useLogDir(t *testing.T, dir string) {
 	t.Helper()
+	switchLogDir(t, dir)
+	t.Cleanup(loggerReload)
+}
+
+// switchLogDir 切换日志目录但不登记清理，供同一次调用内多次切换（先备后正）。
+func switchLogDir(t *testing.T, dir string) {
+	t.Helper()
 	t.Setenv(loggerEnvLogDir, dir)
 	loggerReload()
-	t.Cleanup(loggerReload)
+}
+
+// useEmptyLogDir 把日志目录切到「确实为空」的临时目录。
+// loggerReload 会按新目录打开主日志，落盘的 gopanel.log 让目录不再为空；
+// 想断言空目录的分支，得在切换之后把目录清空。
+func useEmptyLogDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	useLogDir(t, dir)
+	clearDir(t, dir)
+	return dir
+}
+
+// clearDir 清空目录内容（目录本身保留，避免 logger 重新探测）。
+func clearDir(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("读取目录 %s 失败: %v", dir, err)
+	}
+	for _, e := range entries {
+		if err = os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			t.Fatalf("清空目录 %s 失败: %v", dir, err)
+		}
+	}
+	if entries, err = os.ReadDir(dir); err != nil || len(entries) > 0 {
+		t.Fatalf("目录 %s 未清空: %v %v", dir, entries, err)
+	}
+}
+
+// TestMain 守住进程启动后的第一份 gopanel.log。
+// 本进程跑起来前没人调过 logger.Init，首个 loggerReload 会先按默认目录
+// （/var/log/gopanel）打开主日志——包内第一个用例才切临时目录，那一次已经写脏了本机。
+// 这里先重定向默认目录再清空，保证后续每个用例都在干净的临时目录里跑。
+func TestMain(m *testing.M) {
+	restore, err := loggerSandboxDir(filepath.Join(os.TempDir(), `gopanel-logexport-test-sandbox`))
+	if err != nil {
+		os.Exit(m.Run())
+	}
+	code := m.Run()
+	restore()
+	os.Exit(code)
 }
 
 // readZip 解析 ZIP 内容为「条目名 → 文本」。
@@ -155,7 +203,7 @@ func TestWriteZipTruncatesLargeFile(t *testing.T) {
 // TestStatusEmptyDirJSON 空日志目录时 files/excluded 必须是 []，不能是 null
 // （前端直接读 status.files.length，null 会让整个设置页崩掉）。
 func TestStatusEmptyDirJSON(t *testing.T) {
-	useLogDir(t, t.TempDir())
+	useEmptyLogDir(t)
 	st := StatusNow()
 	raw, err := json.Marshal(st)
 	if err != nil {
@@ -170,7 +218,15 @@ func TestStatusEmptyDirJSON(t *testing.T) {
 
 // TestStatusUnreadableDirJSON 日志目录不存在时同样不能输出 null。
 func TestStatusUnreadableDirJSON(t *testing.T) {
-	useLogDir(t, filepath.Join(t.TempDir(), "missing"))
+	// 先切到临时目录让 logger 探测完，再切到不存在的目录，避免它被顺手创建
+	sandbox := t.TempDir()
+	useLogDir(t, sandbox)
+	missing := filepath.Join(sandbox, "missing")
+	switchLogDir(t, missing)
+	clearDir(t, sandbox)
+	if _, err := os.Stat(missing); !os.IsNotExist(err) {
+		t.Fatalf("前置失败：%s 应不存在，实际 err=%v", missing, err)
+	}
 	st := StatusNow()
 	raw, err := json.Marshal(st)
 	if err != nil {
