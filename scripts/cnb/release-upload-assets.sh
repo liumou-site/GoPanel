@@ -33,6 +33,12 @@ set -eu
 #  容器里装 @cnbcool/cnb-cli 后跑同一套上传逻辑。
 #  容器不需要「复刻」宿主机，只需要 node + cnb + curl + 网络 + 能看到 dist/。
 #
+#  ⚠️ curl 的来源**不假设发行版**（2026-10-27，ISSUE #184）：容器镜像已从
+#     node:22-alpine 换成组织制品库的 docker.cnb.cool/liumou_site/docker/node:latest，
+#     它不是 alpine、没有 apk。旧写法「先换 apk 源再 apk add curl」于是必然失败
+#     （`sh: apk: not found`），而报错却说自己「镜像源与官方源都不可用」——
+#     归因错了，排障方向也跟着错。现在只判断「有没有 curl」，详见容器分支的注释。
+#
 #  可选环境变量：
 #    RELEASE_TAG / RELEASE_MAKE_LATEST / RELEASE_PRERELEASE  见下方默认值
 #    DIST_DIR                 产物目录，默认 dist
@@ -306,19 +312,39 @@ else
 	#    `"$1"`（json_field 的字段名）会取到错的值甚至触发 set -u 报错。
 	#    这里把整段脚本作为 `sh -c` 的**单个参数**传入，位置参数语义最干净。
 	# 容器内准备（按序，失败即整体失败）：
-	#   ① apk 源换国内镜像（幂等；只对 alpine 系有效）；
-	#   ② 装 curl —— ⚠️ node:22-alpine 基于 busybox，**不含 curl**，
-	#      而上传要 `curl -X PUT` 把二进制推到预签名地址，缺它必失败；
-	#   ③ 装 cnb CLI（零依赖单文件 bundle，用 npmmirror 更快）。
+	#   ① curl —— ⚠️ node:22-alpine 基于 busybox，**不含 curl**，而上传要
+	#      `curl -X PUT` 把二进制推到预签名地址，缺它必失败；
+	#   ② cnb CLI（零依赖单文件 bundle，用 npmmirror 更快）。
 	#   sed/find/stat/id 等由 busybox 提供，无需额外安装。
-	CONTAINER_PREP="if [ -n \"\${ALPINE_MIRROR:-}\" ] && [ -f /etc/apk/repositories ]; then sed -i \"s|dl-cdn.alpinelinux.org|\${ALPINE_MIRROR}|g\" /etc/apk/repositories; fi
-# 装 curl：先试镜像源，失败再回退官方源（镜像站偶发 403/404 时不让整条上传陪葬，
-# 见 ISSUE #29 —— 旧写法只跑一次 apk add，镜像 403 时静默跳过，直到上传那步
-# 才以 \`sh: curl: not found\` / 退出码 127 暴露，根因被埋在最下面）。
-apk add --no-cache --quiet curl >&2 \
-  || apk add --no-cache --quiet --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main curl >&2 \
-  || { echo '[release-upload] ❌ 容器内装 curl 失败（镜像源与官方源都不可用）' >&2; exit 1; }
-command -v curl >/dev/null 2>&1 || { echo '[release-upload] ❌ 容器内没有 curl，无法上传 Release 附件' >&2; exit 1; }
+	#
+	#  ── ⚠️ 不再用 apk（2026-10-27，ISSUE #184 现场）──────────────────
+	#  容器镜像已由 node:22-alpine 换成组织制品库的
+	#  `docker.cnb.cool/liumou_site/docker/node:latest` —— 它**不是 alpine**：
+	#  没有 /etc/apk、没有 apk 命令。于是「先换 apk 源、再 apk add curl」整段失效：
+	#      sh: 5: apk: not found
+	#      sh: 5: apk: not found
+	#      [release-upload] ❌ 容器内装 curl 失败（镜像源与官方源都不可用）
+	#  那句「镜像源与官方源都不可用」是**归因错误**：真相是这个镜像里没有 apk。
+	#  三架构二进制已构建成功，只倒在上传这一步。
+	#
+	#  现在的做法：**以「有没有 curl」为准，别的都不猜**。
+	#    · 镜像自带 curl       → 直接用（当前 node:latest 就是这种）；
+	#    · 有 apk（alpine 系） → 换国内源后 apk add 兜底；
+	#    · 都没有              → 明确报错并点名镜像，不静默降级。
+	#  此外把 curl 版本打出来：「自带」还是「现装」在日志里一眼可见。
+	CONTAINER_PREP="if ! command -v curl >/dev/null 2>&1; then
+  if [ -n \"\${ALPINE_MIRROR:-}\" ] && [ -f /etc/apk/repositories ]; then
+    sed -i \"s|dl-cdn.alpinelinux.org|\${ALPINE_MIRROR}|g\" /etc/apk/repositories
+    apk add --no-cache --quiet curl >&2 \
+      || { echo '[release-upload] ❌ 容器内 apk 装 curl 失败（apk 源不可用）' >&2; exit 1; }
+  fi
+fi
+command -v curl >/dev/null 2>&1 || {
+  echo '[release-upload] ❌ 容器镜像里没有 curl，也没有可用的 apk —— 无法上传 Release 附件' >&2
+  echo \"[release-upload]    镜像：$NODE_IMAGE（换一个自带 curl 的 tag，或在 .cnb/env.yml 调 NODE_IMAGE）\" >&2
+  exit 1
+}
+echo \"[release-upload] curl：\$(curl --version 2>/dev/null | head -n 1)\"
 npm install -g --no-audit --no-fund --registry '$NPM_REGISTRY' '@cnbcool/cnb-cli@$CNB_CLI_VERSION' >&2"
 	"$ENGINE_BIN" run --rm \
 		-u "$(id -u):$(id -g)" \
