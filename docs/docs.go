@@ -4,16 +4,10 @@ package docs
 import "github.com/swaggo/swag"
 
 const docTemplate = `{
-    "schemes": {{ marshal .Schemes }},
     "swagger": "2.0",
     "info": {
-        "description": "{{escape .Description}}",
-        "title": "{{.Title}}",
-        "contact": {},
-        "version": "{{.Version}}"
+        "contact": {}
     },
-    "host": "{{.Host}}",
-    "basePath": "{{.BasePath}}",
     "paths": {
         "/agent/apply": {
             "post": {
@@ -277,7 +271,7 @@ const docTemplate = `{
         },
         "/assetpack/export": {
             "post": {
-                "description": "创建后台导出任务并立即返回 task_id：scope=assets 导出资产 JSON，scope=full 导出全量 ZIP（资产 + 数据库快照 + 配置）",
+                "description": "scope=assets 导出资产 JSON；scope=full 导出全量 ZIP（资产 + 数据库快照 + 配置）",
                 "produces": [
                     "application/json"
                 ],
@@ -311,7 +305,7 @@ const docTemplate = `{
         },
         "/assetpack/import": {
             "post": {
-                "description": "上传 JSON 资产包或全量 ZIP，创建后台导入任务并返回 task_id；全量包会覆盖数据库，完成后需重启面板生效",
+                "description": "上传 JSON 资产包或全量 ZIP，创建后台导入任务并返回 task_id；\n全量包会覆盖数据库，完成后需重启面板生效",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -524,105 +518,6 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/backup/download": {
-            "get": {
-                "description": "凭导出任务的 task_id 下载 ZIP 产物；产物保留 24 小时后自动回收",
-                "produces": [
-                    "application/octet-stream"
-                ],
-                "tags": [
-                    "backup"
-                ],
-                "summary": "下载导出产物",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "导出任务 ID",
-                        "name": "task_id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "ZIP 附件下载",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "404": {
-                        "description": "任务不存在 / 尚未产出",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/backup/export": {
-            "post": {
-                "description": "创建后台导出任务并立即返回 task_id：打包 data/ 与 config/config.toml 为 ZIP，\n逐文件进度写任务日志文件（\u003ctask_id\u003e_data.task，前端实时渲染）；\n任务成功后调 /backup/download?task_id=… 下载产物（保留 24 小时）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "backup"
-                ],
-                "summary": "导出全量数据（后台任务）",
-                "responses": {
-                    "200": {
-                        "description": "操作成功（返回 task_id）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "已有导出任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/backup/import": {
-            "post": {
-                "description": "上传 ZIP 包（落临时文件，不占内存）后创建后台导入任务并返回 task_id；\n解压进度写任务日志文件，完成后需重启面板生效",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "backup"
-                ],
-                "summary": "导入全量数据（后台任务）",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": "此前导出的 gopanel-data-*.zip",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（返回 task_id）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "已有导入任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -7007,7 +6902,7 @@ const docTemplate = `{
         },
         "/manager/docker/mirror_sources": {
             "get": {
-                "description": "返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置",
+                "description": "返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）",
                 "produces": [
                     "application/json"
                 ],
@@ -7017,13 +6912,7 @@ const docTemplate = `{
                 "summary": "镜像加速源与当前配置",
                 "responses": {
                     "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "502": {
-                        "description": "拉取加速源失败且无缓存",
+                        "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -7033,7 +6922,7 @@ const docTemplate = `{
         },
         "/manager/docker/mirror_sources_refresh": {
             "post": {
-                "description": "忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间",
+                "description": "忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间；失败时 raw_error / raw_response 带上游原始返回",
                 "produces": [
                     "application/json"
                 ],
@@ -7043,13 +6932,7 @@ const docTemplate = `{
                 "summary": "刷新镜像加速源",
                 "responses": {
                     "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "502": {
-                        "description": "拉取加速源失败",
+                        "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9522,7 +9405,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "增量模式：条数上限（\u003c=0 不限）",
+                        "description": "增量模式：条数上限（<=0 不限）",
                         "name": "limit",
                         "in": "query"
                     }
@@ -11009,7 +10892,7 @@ const docTemplate = `{
         },
         "/ssh/private-keys/import": {
             "post": {
-                "description": "把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/\u003cname\u003e。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys",
+                "description": "把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/<name>。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys",
                 "consumes": [
                     "application/json"
                 ],
@@ -12696,7 +12579,7 @@ const docTemplate = `{
         },
         "/tasks/{id}/logs": {
             "get": {
-                "description": "读取任务日志文件（\u003c任务ID\u003e_\u003c类型\u003e.task）内容，供前端实时渲染进度",
+                "description": "读取任务日志文件（<任务ID>_<类型>.task）内容，供前端实时渲染进度",
                 "produces": [
                     "application/json"
                 ],
@@ -14152,57 +14035,286 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/database/terminal": {
+            "get": {
+                "description": "通过一次性票据建立 WebSocket 通道，桥接宿主机 PTY 或容器内数据库命令行客户端（凭据自动登录）",
+                "tags": [
+                    "database"
+                ],
+                "summary": "实例 WebSocket 终端",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "一次性连接票据",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端列数（默认 80）",
+                        "name": "cols",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端行数（默认 24）",
+                        "name": "rows",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "101": {
+                        "description": "切换为 WebSocket",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "票据无效或已过期",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/{id}/terminal/probe": {
+            "get": {
+                "description": "返回该实例能否在面板内直接打开命令行终端，以及自动登录将使用的客户端（mysql/psql/redis-cli/mongosh）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "实例终端可用性探测",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "实例UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "实例不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/{id}/terminal_ticket": {
+            "post": {
+                "description": "使用实例已保存的凭据签发一次性 WebSocket 终端票据（60 秒有效），凭票据建立终端后自动登录数据库",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "签发实例终端票据",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "实例UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "实例不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/log_export": {
+            "get": {
+                "description": "返回日志目录、轮转上限、日志级别，以及本次导出会收录的文件与未收录原因",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "运行日志状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/log_export/download": {
+            "get": {
+                "description": "打包日志目录中的主日志与最近若干份历史（含专用日志），逐行脱敏后以 ZIP 附件返回",
+                "produces": [
+                    "application/zip"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "导出运行日志",
+                "responses": {
+                    "200": {
+                        "description": "ZIP 附件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "打包失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/operation-log": {
+            "get": {
+                "description": "分页返回操作日志（操作记录 / 登录事件 / 访问拦截），支持按分类、动作、账号、IP、路径关键字、成功标记与日期过滤",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "operation_log"
+                ],
+                "summary": "操作日志列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "事件分类 write/login/block",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "动作标识",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "操作账号",
+                        "name": "username",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "来源 IP",
+                        "name": "ip",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "路径关键字",
+                        "name": "path",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "成功 Y/N",
+                        "name": "success",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "日期 YYYY-MM-DD",
+                        "name": "day",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "按保留天数删除历史日志（默认保留 30 天），可只清理指定分类；all=true 时清空全部。清理动作本身会写入一条审计记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "operation_log"
+                ],
+                "summary": "清理操作日志",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/operation-log/meta": {
+            "get": {
+                "description": "返回事件分类与动作标识的取值及中文名，供前端筛选控件与文案映射",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "operation_log"
+                ],
+                "summary": "操作日志筛选项",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
-        "assetpack.DatabaseDump": {
-            "type": "object",
-            "properties": {
-                "bytes": {
-                    "description": "快照大小",
-                    "type": "integer"
-                },
-                "driver": {
-                    "description": "驱动类型（仅 sqlite 支持快照）",
-                    "type": "string"
-                },
-                "file_name": {
-                    "description": "快照在 ZIP 内的条目名",
-                    "type": "string"
-                }
-            }
-        },
-        "assetpack.Package": {
-            "type": "object",
-            "properties": {
-                "assets": {
-                    "description": "分区：表名 → 资产记录 JSON 数组",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "object"
-                    }
-                },
-                "database": {
-                    "$ref": "#/definitions/assetpack.DatabaseDump"
-                },
-                "exported_at": {
-                    "description": "导出时间（Unix 秒）",
-                    "type": "integer"
-                },
-                "kind": {
-                    "description": "固定为 gopanel-asset-package",
-                    "type": "string"
-                },
-                "scope": {
-                    "description": "导出范围：assets / full",
-                    "type": "string"
-                },
-                "version": {
-                    "description": "格式版本",
-                    "type": "integer"
-                }
-            }
-        },
         "assetpack.Report": {
             "type": "object",
             "properties": {
@@ -14244,7 +14356,8 @@ const docTemplate = `{
                     }
                 }
             }
-        },        "assetpack.SectionStat": {
+        },
+        "assetpack.SectionStat": {
             "type": "object",
             "properties": {
                 "created": {
@@ -15868,7 +15981,7 @@ const docTemplate = `{
                     }
                 },
                 "page": {
-                    "description": "当前页码（size\u003c0 时为 1）",
+                    "description": "当前页码（size<0 时为 1）",
                     "type": "integer"
                 },
                 "size": {
@@ -16132,7 +16245,7 @@ const docTemplate = `{
                     }
                 },
                 "page": {
-                    "description": "当前页码（size\u003c0 时为 1）",
+                    "description": "当前页码（size<0 时为 1）",
                     "type": "integer"
                 },
                 "size": {
@@ -16723,6 +16836,10 @@ const docTemplate = `{
                 "ident": {
                     "description": "应用唯一标识",
                     "type": "string"
+                },
+                "install_count": {
+                    "description": "InstallCount 应用安装次数（来自统计端；未接统计端或查询失败时恒为 0）",
+                    "type": "integer"
                 },
                 "install_plan": {
                     "description": "安装动作预览（面板原生步骤，无脚本）",
@@ -17960,7 +18077,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "name": {
-                    "description": "私钥文件名（留空自动命名 id_\u003ctype\u003e）",
+                    "description": "私钥文件名（留空自动命名 id_<type>）",
                     "type": "string"
                 },
                 "passphrase": {
@@ -17981,7 +18098,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "interval": {
-                    "description": "检测间隔（秒），\u003c=0 时取默认值 180",
+                    "description": "检测间隔（秒），<=0 时取默认值 180",
                     "type": "integer"
                 },
                 "service": {

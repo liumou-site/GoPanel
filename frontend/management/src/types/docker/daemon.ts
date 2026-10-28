@@ -99,6 +99,16 @@ export interface DockerMirrorSourcesResult {
   fetched_at: number;
   /** 数据来源官网地址（前端展示跳转入口，如 https://status.anye.xyz） */
   source_url?: string;
+  /** 本次数据的原始请求地址 */
+  upstream_url?: string;
+  /** 上游 HTTP 状态码（0 表示没拿到响应） */
+  upstream_status?: number;
+  /** 上游响应原文（后端截断后），成功失败都有值 */
+  raw_response?: string;
+  /** 后端记录的原始错误（请求失败 / HTTP 非 200 / 解析失败 / 为空） */
+  raw_error?: string;
+  /** 本次数据是否取自缓存（此时 raw_error 说明上次失败原因） */
+  from_cache?: boolean;
 }
 
 /** 加速源与当前两种加速配置（面板加速 / 系统加速） */

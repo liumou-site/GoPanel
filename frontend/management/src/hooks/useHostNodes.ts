@@ -145,7 +145,7 @@ export function useHostNodes() {
         message.success(
           view.upgradable
             ? `${record.name} 可升级到 ${view.latest_version}`
-            : `${record.name} ${view.message || "已是最新版本"}`,
+            : `${record.name} ${view.message || "版本号与最新一致"}`,
         );
         await load();
       } catch (err) {

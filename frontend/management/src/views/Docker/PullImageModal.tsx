@@ -262,8 +262,8 @@ export default function PullImageModal({
         type="info"
         showIcon
         style={{ marginTop: 12 }}
-        message="拉取在后台执行，逐层进度实时可见"
-        description="经加速源拉取时实际请求 <加速源>/library/nginx:1.27，拉取完成后会改回正式引用并清理临时标签；本地已有该镜像时按增量拉取。"
+        message="拉取在后台执行，逐层进度与引擎原始输出实时可见"
+        description="经加速源拉取时实际请求 <加速源>/library/nginx:1.27，成功后按引擎返回改写为正式引用并清理临时标签；本地已有该镜像时按增量拉取。成功与否以进度弹窗里的引擎原始输出为准。"
       />
     </Modal>
   );

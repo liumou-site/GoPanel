@@ -105,7 +105,9 @@ func checkImageUpdate(ctx context.Context, cli *client.Client, id, tag string) I
 	dist, err := cli.DistributionInspect(ctx, tag, client.DistributionInspectOptions{})
 	if err != nil {
 		logger.Warn(`查询远端镜像摘要失败`, zap.String(`ref`, tag), zap.Error(err))
-		res.Reason = `查询远端摘要失败（私有仓库未在 daemon 登录或仓库不存在）`
+		// 原样带出引擎错误：括号里的猜测（未登录 / 仓库不存在）只当提示，不能
+		// 替代真实原因 —— 用户拿引擎原文才能自己判断到底怎么了
+		res.Reason = fmt.Sprintf(`查询远端摘要失败，引擎原始错误：%v`, err)
 		return res
 	}
 	res.RemoteDigest = dist.Descriptor.Digest.String()
@@ -193,24 +195,31 @@ func (tc *imageUpdateContext) stepPull(ctx context.Context, r *tasksvc.Runner) e
 	if err != nil {
 		return err
 	}
+	// 失败原样带回引擎的话：不在这里另造一句「拉取失败，请检查……」——
+	// 用户要的是引擎到底说了什么
 	if err := pullViaMirror(pullCtx, cli, tc.tag, r); err != nil {
-		return fmt.Errorf(`拉取镜像 %s 失败: %v`, tc.tag, err)
+		r.Logf(`✖ 拉取 %s 未成功，原始错误：%v`, tc.tag, err)
+		return fmt.Errorf(`拉取镜像 %s 失败，引擎原始响应：%v`, tc.tag, err)
 	}
 	inspect, err := cli.ImageInspect(pullCtx, tc.tag)
 	if err != nil {
 		return fmt.Errorf(`拉取后读取镜像失败: %v`, err)
 	}
+	// 「有没有更新」只说可核实的部分：镜像 ID 变没变 + 引擎原文。
+	// 变没变是事实，是否「最新版本」由引擎的 "Image is up to date" 自己说。
 	if inspect.ID == tc.oldID {
-		r.SetResult(`镜像 %s 已是最新版本`, tc.tag)
+		r.Logf(`镜像 ID 未变化：%s（引擎判定无更新，原文见上方 Status 行）`, shortImageID(inspect.ID))
+		r.SetResult(`%s 镜像 ID 未变化（%s），引擎未返回新的镜像层`, tc.tag, shortImageID(inspect.ID))
 		return nil
 	}
 	r.Logf(`镜像 ID 已变化：%s → %s`, shortImageID(tc.oldID), shortImageID(inspect.ID))
 	if stale := countContainersOnImage(pullCtx, cli, tc.oldID); stale > 0 {
 		r.Logf(`⚠ %d 个容器仍使用旧镜像，需重建容器后才会生效（编排项目请走「编排更新」）`, stale)
-		r.SetResult(`镜像 %s 已更新，%d 个容器待重建`, tc.tag, stale)
+		r.SetResult(`%s 镜像 ID 已变化：%s → %s，%d 个容器待重建`,
+			tc.tag, shortImageID(tc.oldID), shortImageID(inspect.ID), stale)
 		return nil
 	}
-	r.SetResult(`镜像 %s 已更新`, tc.tag)
+	r.SetResult(`%s 镜像 ID 已变化：%s → %s`, tc.tag, shortImageID(tc.oldID), shortImageID(inspect.ID))
 	return nil
 }
 

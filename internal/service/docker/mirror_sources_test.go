@@ -134,3 +134,19 @@ func TestParseMirrorSourcesPayloadEmptyBody(t *testing.T) {
 		t.Fatalf("空响应体应报错，实际 %v", err)
 	}
 }
+
+// TestClipRaw 原始响应截断：短文本原样保留，长文本保留头尾并标注截断。
+func TestClipRaw(t *testing.T) {
+	short := "  [{\"name\":\"x\"}]  "
+	if got := clipRaw(short); got != `[{"name":"x"}]` {
+		t.Fatalf("短响应应仅去空白，实际 %q", got)
+	}
+	long := "HEAD" + strings.Repeat("x", mirrorSourcesRawLimit) + "TAIL"
+	got := clipRaw(long)
+	if !strings.HasPrefix(got, "HEAD") || !strings.HasSuffix(got, "TAIL") {
+		t.Fatalf("截断后应保留头尾，实际前 20 字符 %q、后 20 字符 %q", got[:20], got[len(got)-20:])
+	}
+	if !strings.Contains(got, `已截断`) {
+		t.Fatal("截断后应标注已截断")
+	}
+}
