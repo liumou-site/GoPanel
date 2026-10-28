@@ -23,6 +23,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/requestid"
+	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
 // Server 聚合 gin 引擎与共享依赖。
@@ -35,6 +36,8 @@ type Server struct {
 	Tokens *auth.TokenManager
 	// Assets SPA 资源文件系统（入口经 WithAssets 注入；nil 时前端路由 404）
 	Assets fs.FS
+	// Upstream 上游业务服务（对外只为优雅退出排空它的异步探活）
+	Upstream *upsvc.Service
 }
 
 // New 创建 Server：创建引擎、装配全局中间件链，再委托 routes.go 注册业务路由。

@@ -7,17 +7,41 @@
 package upstream
 
 import (
+	"time"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"go.uber.org/zap"
 )
+
+// AsyncProbeDrainTimeout 关闭前等待异步探活的时长上限：
+// 探测超时封顶 5s（probeTimeoutCap），留够一轮的余量。
+const AsyncProbeDrainTimeout = 6 * time.Second
+
+// WaitAsync 等待已发出的异步探活结束（最多等 timeout），返回是否全部结束。
+// 关停链路在关库前调用：探测结束才写回节点状态，库先关了就是「database is closed」。
+func (s *Service) WaitAsync(timeout time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		s.asyncWg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
+}
 
 // CheckNodeAsync 节点创建后立即异步探活（goroutine 内 recover 防止
 // 探测异常影响进程）；结果由 CheckNode 落库到节点 Online/LastCheckAt，
 // 并按结论输出链路日志：在线 info、离线 warn、跳过 info（附原因）。
 // source 为创建来源描述（如「手动新增」「应用 ident」），仅用于日志关联。
 func (s *Service) CheckNodeAsync(nodeUuid, source string) {
+	s.asyncWg.Add(1)
 	go func() {
+		defer s.asyncWg.Done()
 		defer func() {
 			if r := recover(); r != nil {
 				logger.Error(`后端节点创建后探活异常`,

@@ -125,6 +125,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 安全入口管理（新前端 manager/safe_entry 页面依赖）
 	safeentryhandler.New().Register(authed.Group(`/manager/safe_entry`))
 	upstreamSvc := upsvc.New()
+	// 交给 Server：优雅退出时先排空节点创建后的异步探活，再关库
+	s.Upstream = upstreamSvc
 	// 上游健康检测后台巡检：面板启动即开始不间断检测启用状态的上游
 	upstreamSvc.StartHealthLoop()
 	upstreamH := upstreamhandler.New(upstreamSvc)

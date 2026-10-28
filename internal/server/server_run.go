@@ -19,6 +19,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
 // Run 启动 HTTP 服务并等待优雅退出信号。
@@ -67,7 +68,12 @@ func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	shutdownErr := srv.Shutdown(ctx)
-	// 连接已排空：等审计日志把最后几条异步写入落库（操作日志尽力而为，
+	// 连接已排空：等「创建节点后立即探活」这类后台写入收尾——它们落库在
+	// 上游节点表，库先关就会报 database is closed / 库锁没放。
+	if s.Upstream != nil && !s.Upstream.WaitAsync(upsvc.AsyncProbeDrainTimeout) {
+		logger.Warn(`上游异步探活未在超时内结束，直接退出`)
+	}
+	// 等审计日志把最后几条异步写入落库（操作日志尽力而为，
 	// 但「关机前后的那次改动没留痕」恰恰是事后最想查的）
 	operationlog.Svc().Close()
 	return shutdownErr
