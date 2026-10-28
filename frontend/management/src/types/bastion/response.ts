@@ -166,3 +166,43 @@ export interface BastionExportResult {
   /** 下行数据：非致命告警列表 */
   warnings: string[];
 }
+
+/** 本机私钥档案（面板所在机器 ~/.ssh 下的文件，不含私钥内容） */
+export interface BastionLocalKey {
+  /** 下行数据：文件名（如 id_ed25519） */
+  name: string;
+  /** 下行数据：绝对路径（如 /root/.ssh/id_ed25519） */
+  path: string;
+  /** 下行数据：算法类型 ssh-ed25519 / ssh-rsa … */
+  type: string;
+  /** 下行数据：SHA256 指纹（加密私钥且无同名公钥时为空） */
+  fingerprint: string;
+  /** 下行数据：备注（取自同名公钥尾部） */
+  comment: string;
+  /** 下行数据：是否带口令 */
+  encrypted: boolean;
+  /** 下行数据：是否存在同名 .pub 公钥 */
+  has_pub: boolean;
+  /** 下行数据：文件大小（字节） */
+  size: number;
+  /** 下行数据：最近修改时间（Unix 秒） */
+  updated: number;
+}
+
+/** 本机私钥列表 */
+export interface BastionLocalKeyList {
+  /** 下行数据：私钥列表 */
+  list: BastionLocalKey[];
+  /** 下行数据：总数 */
+  total: number;
+  /** 下行数据：实际使用的系统用户 */
+  user: string;
+  /** 下行数据：该用户家目录 */
+  home: string;
+  /** 下行数据：~/.ssh 目录（目标环境绝对路径） */
+  ssh_dir: string;
+  /** 下行数据：目录不存在等情况的提示 */
+  hint: string;
+  /** 下行数据：是否成功读取目录 */
+  can_read: boolean;
+}

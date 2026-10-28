@@ -82,6 +82,10 @@ func (s *Service) Create(in *HostInput) (*HostView, error) {
 	if err := in.Validate(); err != nil {
 		return nil, err
 	}
+	// 本机私钥：读盘填入 PrivateKey，后续与粘贴私钥走同一条加密落库路径
+	if err := resolveLocalKey(in); err != nil {
+		return nil, err
+	}
 	if in.rememberCredential() && !in.AllowEmptyCredential {
 		if err := s.ensureCredential(in, true); err != nil {
 			return nil, err
@@ -120,6 +124,10 @@ func (s *Service) Update(uuid string, in *HostInput) (*HostView, error) {
 	}
 	normalizeInput(in)
 	if err := in.Validate(); err != nil {
+		return nil, err
+	}
+	// 本机私钥：读盘填入 PrivateKey（未选本机私钥时保持原逻辑）
+	if err := resolveLocalKey(in); err != nil {
 		return nil, err
 	}
 	// 名称唯一性（排除自身）

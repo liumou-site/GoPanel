@@ -23,6 +23,7 @@ import type {
   BastionGroup,
   BastionHost,
   BastionHostListResult,
+  BastionLocalKeyList,
   BastionSecurityState,
   BastionStatus,
 } from "@/types/bastion/response";
@@ -109,6 +110,20 @@ export function connectBastionHost(
     url: `/bastion/hosts/${uuid}/connect`,
     method: "POST",
     data: payload ?? {},
+  });
+}
+
+/**
+ * 本机私钥列表（面板所在机器的 ~/.ssh）
+ *
+ * 用于「本机已做好免密」的场景：新增主机时直接选一个私钥文件，
+ * 不必再复制粘贴私钥内容。返回结果不含私钥明文。
+ */
+export function getBastionLocalKeys(user?: string) {
+  return request<BastionLocalKeyList>({
+    url: "/bastion/local-keys",
+    method: "GET",
+    params: user ? { user } : undefined,
   });
 }
 

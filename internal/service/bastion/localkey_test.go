@@ -1,0 +1,125 @@
+package bastion
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
+	"errors"
+	"os"
+	"os/user"
+	"path/filepath"
+	"testing"
+
+	"golang.org/x/crypto/ssh"
+)
+
+// writeLocalKey 在用户 ~/.ssh 下写入一对 ed25519 密钥（加密与否由 passphrase 决定）。
+func writeLocalKey(t *testing.T, name, passphrase string) {
+	t.Helper()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatalf("取家目录失败: %v", err)
+	}
+	dir := filepath.Join(home, `.ssh`)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("创建 ~/.ssh 失败: %v", err)
+	}
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("生成密钥失败: %v", err)
+	}
+	var block *pem.Block
+	if passphrase == `` {
+		block, err = ssh.MarshalPrivateKey(priv, ``)
+	} else {
+		block, err = ssh.MarshalPrivateKeyWithPassphrase(priv, ``, []byte(passphrase))
+	}
+	if err != nil {
+		t.Fatalf("序列化私钥失败: %v", err)
+	}
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
+		t.Fatalf("写入私钥失败: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Remove(path) })
+}
+
+func TestResolveLocalKeyLoadsKey(t *testing.T) {
+	writeLocalKey(t, `id_gopanel_test`, ``)
+	in := &HostInput{AuthType: `key`, LocalKeyName: `id_gopanel_test`}
+	if err := resolveLocalKey(in); err != nil {
+		t.Fatalf("读取本机私钥失败: %v", err)
+	}
+	if in.PrivateKey == `` {
+		t.Fatal("应把私钥内容填入 PrivateKey")
+	}
+	if _, err := ssh.ParsePrivateKey([]byte(in.PrivateKey)); err != nil {
+		t.Fatalf("填入的私钥应可解析: %v", err)
+	}
+}
+
+func TestResolveLocalKeyIgnoresEmptyName(t *testing.T) {
+	in := &HostInput{AuthType: `key`}
+	if err := resolveLocalKey(in); err != nil || in.PrivateKey != `` {
+		t.Fatalf("未选本机私钥时应原样返回: %v %q", err, in.PrivateKey)
+	}
+}
+
+func TestResolveLocalKeyEncryptedNeedsPassphrase(t *testing.T) {
+	writeLocalKey(t, `id_gopanel_enc`, `secret-pass`)
+	in := &HostInput{AuthType: `key`, LocalKeyName: `id_gopanel_enc`}
+	if err := resolveLocalKey(in); !errors.Is(err, ErrCredentialMissing) {
+		t.Fatalf("加密私钥缺口令应报凭据缺失，实际 %v", err)
+	}
+	// 补上口令后通过
+	in.Passphrase = `secret-pass`
+	if err := resolveLocalKey(in); err != nil {
+		t.Fatalf("带口令应读取成功: %v", err)
+	}
+}
+
+func TestResolveLocalKeyNotFound(t *testing.T) {
+	in := &HostInput{AuthType: `key`, LocalKeyName: `id_not_exists_xyz`}
+	if err := resolveLocalKey(in); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("私钥不存在应返回参数错误，实际 %v", err)
+	}
+}
+
+func TestLocalKeyUserFallback(t *testing.T) {
+	if got := localKeyUser(&HostInput{Username: `deploy`}); got != `deploy` {
+		t.Fatalf("默认应沿用主机登录用户，实际 %q", got)
+	}
+	if got := localKeyUser(&HostInput{Username: `deploy`, LocalKeyUser: `root`}); got != `root` {
+		t.Fatalf("显式指定应优先，实际 %q", got)
+	}
+}
+
+func TestLocalKeyList(t *testing.T) {
+	if _, err := user.Current(); err != nil {
+		t.Skip("无法获取当前用户")
+	}
+	writeLocalKey(t, `id_gopanel_test`, ``)
+	res, err := LocalKeyList(``)
+	if err != nil {
+		t.Fatalf("列出本机私钥失败: %v", err)
+	}
+	if res.SSHDir == `` {
+		t.Fatal("应返回 .ssh 目录路径")
+	}
+	found := false
+	for _, k := range res.List {
+		if k.Name == `id_gopanel_test` {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("列表中应包含刚写入的私钥: %+v", res.List)
+	}
+}
+
+func TestResolveLocalKeyRejectsBadName(t *testing.T) {
+	in := &HostInput{AuthType: `key`, LocalKeyName: `../etc/passwd`}
+	if err := resolveLocalKey(in); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("非法文件名应被拒绝，实际 %v", err)
+	}
+}

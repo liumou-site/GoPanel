@@ -116,6 +116,12 @@ definitions:
       host:
         description: 主机记录
         type: string
+      local_key_name:
+        description: 本机私钥文件名（从面板所在机器目标用户 ~/.ssh 读取），与 private_key 二选一
+        type: string
+      local_key_user:
+        description: 读取本机私钥的目标用户（留空沿用登录用户，再退面板进程用户）
+        type: string
       name:
         description: 名称
         type: string
@@ -3595,6 +3601,24 @@ paths:
           schema:
             type: string
       summary: 导出主机清单
+      tags:
+      - bastion
+  /bastion/local-keys:
+    get:
+      description: 扫描面板所在机器目标用户 ~/.ssh 目录，返回可用私钥（算法、SHA256 指纹、是否带口令、是否存在同名公钥），供新增受管主机时直接选用
+      produces:
+      - application/json
+      parameters:
+      - description: 目标用户（默认面板进程所属用户，通常为 root）
+        in: query
+        name: user
+        type: string
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 本机私钥列表
       tags:
       - bastion
   /bastion/groups:

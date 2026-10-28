@@ -18,6 +18,11 @@ type FormCheckRequest struct {
 	Password   string `json:"password"`    // 是否允许密码认证
 	PrivateKey string `json:"private_key"` // 私钥内容
 	Passphrase string `json:"passphrase"`  // 私钥口令
+	// LocalKeyName 本机私钥文件名（如 id_ed25519），非空时从面板所在机器
+	// 目标用户的 ~/.ssh 目录读取私钥，与 PrivateKey 二选一
+	LocalKeyName string `json:"local_key_name"`
+	// LocalKeyUser 读取本机私钥的目标用户（默认取当前登录用户名，否则 root）
+	LocalKeyUser string `json:"local_key_user"`
 }
 
 // HasCredential 表单中是否填写了凭据
