@@ -2062,11 +2062,22 @@ if grep -qE '^[^#]*docker_run "\$GOLANG_IMAGE"' scripts/cnb/build-binaries.sh &&
 else
 	bad "build-binaries.sh 未按职责引用 go / node 镜像（go 段归 GOLANG_IMAGE、前端段归 NODE_IMAGE，不得互相顶替）"
 fi
-# ③ 上传脚本容器模式默认值：UPLOAD_FORCE_CONTAINER 缺省必须是 1（容器）
-if grep -qF '${UPLOAD_FORCE_CONTAINER:-1}' scripts/cnb/release-upload-assets.sh; then
-	ok "release-upload-assets.sh 默认走容器上传（UPLOAD_FORCE_CONTAINER 缺省 1）"
+# ③ 上传脚本默认**就地**执行：宿主机有 node + cnb 就直接跑，缺工具链才借容器
+#   （2026-10-28 ISSUE #206：一度把容器设成默认，上传镜像在自托管节点上
+#    `docker run` 后零输出、退出码 1，上传逻辑压根没启动 —— 能直接干的活
+#    别起容器，容器只当兜底。）
+if grep -q 'HAVE_HOST_TOOLS' scripts/cnb/release-upload-assets.sh &&
+	! grep -qF 'UPLOAD_FORCE_CONTAINER:-1' scripts/cnb/release-upload-assets.sh; then
+	ok "release-upload-assets.sh 默认就地上传（容器仅在缺工具链时兜底）"
 else
-	bad "release-upload-assets.sh 默认不是容器上传 —— 上传口径会随「这台机上装了什么」漂移"
+	bad "release-upload-assets.sh 的上传模式判定不是「就地优先、容器兜底」—— 容器默认会白付拉镜像开销且现场更难查"
+fi
+# ③' 容器分支跑完必须验「活干了」：没有启动横幅/非零退出码一律判红
+if grep -q '上传逻辑启动' scripts/cnb/release-upload-assets.sh &&
+	grep -q 'gopanel-upload.log' scripts/cnb/release-upload-assets.sh; then
+	ok "release-upload-assets.sh 容器分支有「跑起来了吗」的日志证据校验"
+else
+	bad "release-upload-assets.sh 容器分支缺证据校验 —— docker run 静默退出会被当成成功"
 fi
 
 # ---- E. 相关脚本语法检查 + 本门禁不自锁 ----
