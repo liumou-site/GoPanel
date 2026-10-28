@@ -28,6 +28,10 @@ export interface BastionHostFormData {
   group_uuid?: string;
   /** 上行参数：备注，可选 */
   remark?: string;
+  /** 上行参数：本机私钥文件名（从面板所在机器 ~/.ssh 读取），可选 */
+  local_key_name?: string;
+  /** 上行参数：读取本机私钥的目标用户（留空沿用登录用户），可选 */
+  local_key_user?: string;
 }
 
 /** 表单连通性检测入参（保存前实测；编辑时携带 uuid 表示可回退托管凭据） */

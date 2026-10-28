@@ -22,17 +22,23 @@ func BastionHostCheckInput(req *bastiondata.FormCheckRequest) (*CheckResult, err
 		return nil, ErrInvalidInput
 	}
 	in := &HostInput{
-		Name:       req.Name,
-		Host:       req.Host,
-		Port:       req.Port,
-		Username:   req.Username,
-		AuthType:   req.AuthType,
-		Password:   req.Password,
-		PrivateKey: req.PrivateKey,
-		Passphrase: req.Passphrase,
+		Name:         req.Name,
+		Host:         req.Host,
+		Port:         req.Port,
+		Username:     req.Username,
+		AuthType:     req.AuthType,
+		Password:     req.Password,
+		PrivateKey:   req.PrivateKey,
+		Passphrase:   req.Passphrase,
+		LocalKeyName: req.LocalKeyName,
+		LocalKeyUser: req.LocalKeyUser,
 	}
 	normalizeInput(in)
 	if err := in.Validate(); err != nil {
+		return nil, err
+	}
+	// 选了本机私钥则先读盘，再按「表单凭据」走检测（不落库）
+	if err := resolveLocalKey(in); err != nil {
 		return nil, err
 	}
 	cred, err := credentialsForFormCheck(req, in)
@@ -51,6 +57,14 @@ func BastionHostCheckInput(req *bastiondata.FormCheckRequest) (*CheckResult, err
 
 // credentialsForFormCheck 组装检测用凭据（表单凭据优先，编辑模式回退托管凭据）
 func credentialsForFormCheck(req *bastiondata.FormCheckRequest, in *HostInput) (*Credentials, error) {
+	// 表单已给出凭据（含刚从本机私钥读出的）时优先直连，不回退托管凭据
+	if in.Password != `` || in.PrivateKey != `` {
+		cred := formCredentials(in)
+		if _, err := authMethods(cred); err != nil {
+			return nil, err
+		}
+		return cred, nil
+	}
 	if req.Uuid != `` && !req.HasCredential() {
 		m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: req.Uuid})
 		if err != nil {
@@ -73,7 +87,16 @@ func credentialsForFormCheck(req *bastiondata.FormCheckRequest, in *HostInput) (
 		}
 		return cred, nil
 	}
-	cred := &Credentials{
+	cred := formCredentials(in)
+	if _, err := authMethods(cred); err != nil {
+		return nil, err
+	}
+	return cred, nil
+}
+
+// formCredentials 用表单填写的连接信息组装凭据
+func formCredentials(in *HostInput) *Credentials {
+	return &Credentials{
 		AuthType:   in.AuthType,
 		Username:   in.Username,
 		Password:   in.Password,
@@ -82,8 +105,4 @@ func credentialsForFormCheck(req *bastiondata.FormCheckRequest, in *HostInput) (
 		Host:       in.Host,
 		Port:       in.Port,
 	}
-	if _, err := authMethods(cred); err != nil {
-		return nil, err
-	}
-	return cred, nil
 }

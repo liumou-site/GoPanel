@@ -7,6 +7,7 @@
  * - 不记住：仅用于本次检测，不落库
  */
 import { Form, Input } from "antd";
+import HostFormKeyFields from "./HostFormKeyFields";
 
 interface HostFormFieldsProps {
   authType: string; /** 当前认证方式（password/key，必填） */
@@ -50,46 +51,5 @@ export default function HostFormFields({
     );
   }
 
-  return (
-    <>
-      <Form.Item
-        label="私钥内容"
-        name="private_key"
-        rules={
-          rememberOn && !isEdit
-            ? [{ required: true, message: "请粘贴私钥" }]
-            : undefined
-        }
-        tooltip={
-          !rememberOn
-            ? "仅用于本次检测，不会保存"
-            : isEdit
-              ? "留空表示沿用已保存的私钥"
-              : "支持 OpenSSH / PEM 格式"
-        }
-      >
-        <Input.TextArea
-          rows={6}
-          placeholder={
-            !rememberOn
-              ? "仅用于检测，不保存（连接时输入）"
-              : isEdit
-                ? "留空不修改"
-                : "-----BEGIN OPENSSH PRIVATE KEY----- ..."
-          }
-        />
-      </Form.Item>
-      <Form.Item
-        label="私钥口令"
-        name="passphrase"
-        tooltip={
-          !rememberOn
-            ? "仅用于本次检测，不会保存"
-            : "私钥未加密时留空；编辑时留空表示沿用原值"
-        }
-      >
-        <Input.Password placeholder="可选，私钥加密口令" />
-      </Form.Item>
-    </>
-  );
+  return <HostFormKeyFields rememberOn={rememberOn} isEdit={isEdit} />;
 }

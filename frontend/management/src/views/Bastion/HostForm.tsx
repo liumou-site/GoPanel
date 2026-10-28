@@ -1,7 +1,8 @@
 /**
  * 受管主机新增/编辑表单
  *
- * 支持两种凭据：密码 / 私钥（可带口令）。
+ * 支持两种凭据：密码 / 私钥（可带口令）；私钥可从本机 ~/.ssh 直接选用
+ * （适配面板所在机器已做好免密登录的场景），也可手动粘贴。
  * - 记住凭据（默认）：凭据加密托管，编辑时留空表示沿用原值，面板不回显；
  * - 不记住凭据：不保存任何凭据，用户在每次连接时临时输入；
  *   此时表单中填写的凭据仅用于「检测」按钮的保存前实测，不会落库。
@@ -51,6 +52,8 @@ const EMPTY: BastionHostFormData = {
   passphrase: "",
   group_uuid: "",
   remark: "",
+  local_key_name: "",
+  local_key_user: "",
 };
 
 export default function HostForm({
@@ -84,6 +87,8 @@ export default function HostForm({
         password: "",
         private_key: "",
         passphrase: "",
+        local_key_name: "",
+        local_key_user: "",
       });
     } else {
       form.setFieldsValue(EMPTY);

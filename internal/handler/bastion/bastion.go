@@ -41,6 +41,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`groups`, h.GroupAdd)
 	g.PUT(`groups/:id`, h.GroupEdit)
 	g.DELETE(`groups/:id`, h.GroupDelete)
+	g.GET(`local-keys`, h.LocalKeys)
 	g.GET(`security`, h.Security)
 	g.POST(`security/verify`, h.SecurityVerify)
 	g.POST(`security/set`, h.SecuritySet)

@@ -68,6 +68,12 @@ type HostInput struct {
 	GroupUuid  string `json:"group_uuid" form:"group_uuid"`   // 所属分组UUID
 	Remark     string `json:"remark" form:"remark"`           // 备注说明
 
+	// LocalKeyName 本机私钥文件名（如 id_ed25519）。非空时从面板所在机器
+	// 目标用户的 ~/.ssh 目录读取私钥，与 PrivateKey 二选一（后者优先）。
+	LocalKeyName string `json:"local_key_name" form:"local_key_name"`
+	// LocalKeyUser 读取本机私钥的目标用户（空=当前进程用户，再退 root）。
+	LocalKeyUser string `json:"local_key_user" form:"local_key_user"`
+
 	// RememberCredential 是否托管（记住）登录凭据：
 	// 为 nil 时，新增按 true 处理、编辑沿用原设置；
 	// 显式为 false 时不保存任何凭据，用户在连接时临时输入。
