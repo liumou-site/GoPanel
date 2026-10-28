@@ -8,10 +8,19 @@
  *
  * nodeUuid 非空时流恒定指向该节点（节点监控抽屉查看列表里任意节点），
  * 否则跟随当前选中节点（切节点自动重连到新节点）。
+ *
+ * 「显式节点」必须同时覆盖票据、WS 地址与 REST 兜底三条取数路径：曾经只有
+ * WS 地址带显式节点、票据与兜底走全局前缀，两处口径一分叉，验证流与兜底流
+ * 就会指向不同的机器（综合视图下尤其明显：面板运行信息卡住不动）。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { request } from "@/api/client";
-import { createHostMetricsTicket, panelRuntimeStreamUrl } from "@/api/system";
+import { ALL_NODES } from "@/api/client";
+import {
+  createHostMetricsTicket,
+  getPanelRuntime,
+  panelRuntimeStreamUrl,
+} from "@/api/system";
+import { useNode } from "@/context/NodeContext";
 import type { PanelRuntime } from "@/types/system/response";
 import { reportError } from "@/utils/error";
 
@@ -43,14 +52,28 @@ function wsSupported(): boolean {
 }
 
 /** REST 兜底取一次运行信息（带 Bearer，路径按显式节点加前缀） */
-async function fetchRuntimeOnce(nodeUuid: string): Promise<PanelRuntime> {
-  return request<PanelRuntime>({
-    url: nodeUuid ? `/node/${nodeUuid}/system/panel` : `/system/panel`,
-    method: "GET",
-  });
+function fetchRuntimeOnce(nodeUuid: string): Promise<PanelRuntime> {
+  return getPanelRuntime(nodeUuid);
 }
 
-export function usePanelRuntimeStream(nodeUuid = ""): PanelRuntimeStream {
+/**
+ * 归一节点键：综合视图（ALL_NODES）与空值都表示「本机」。
+ * 综合视图是前端虚拟节点，不能出现在任何 /node/<uuid>/ 路径里。
+ */
+function resolveNodeKey(uuid?: string): string {
+  const key = (uuid || "").trim();
+  return key === ALL_NODES ? "" : key;
+}
+
+export function usePanelRuntimeStream(
+  explicitNodeUuid = "",
+): PanelRuntimeStream {
+  // 会话内的当前节点（切节点时 hook 必须跟着换机器重连）
+  const { current } = useNode();
+  // 显式指定（节点监控抽屉）优先，否则跟随当前选中节点
+  const nodeUuid = resolveNodeKey(
+    explicitNodeUuid !== "" ? explicitNodeUuid : current?.uuid,
+  );
   const [info, setInfo] = useState<PanelRuntime | null>(null);
   const [status, setStatus] = useState<PanelRuntimeStreamStatus>("idle");
   const [degraded, setDegraded] = useState(false);
@@ -109,7 +132,9 @@ export function usePanelRuntimeStream(nodeUuid = ""): PanelRuntimeStream {
     const gen = genRef.current;
     const stale = () => !aliveRef.current || gen !== genRef.current;
     setStatus("connecting");
-    createHostMetricsTicket()
+    // 票据必须按同一个显式节点签发：目标节点只核销自己签出的票据，
+    // 签错机器时 WS 会以 403 收场（表现为「连接失败」而不是「节点不在线」）
+    createHostMetricsTicket(nodeUuid)
       .then(({ ticket }) => {
         if (stale()) return;
         const ws = new WebSocket(panelRuntimeStreamUrl(ticket, nodeUuid));

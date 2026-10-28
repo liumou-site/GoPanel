@@ -12,7 +12,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Card, Space, Button, Tag, Typography } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
+import { ALL_NODES } from "@/api/client";
 import { getHostOverview } from "@/api/system";
+import { useNode } from "@/context/NodeContext";
 import { useHostMetricsStream } from "@/hooks/useHostMetricsStream";
 import type { HostEnvironment } from "@/types/system/response";
 import { reportError } from "@/utils/error";
@@ -26,6 +28,9 @@ import TempCard from "./TempCard";
 import "./host.css";
 
 export default function HostPanel() {
+  // 当前选中的节点（综合视图下为空 → 本机）
+  const { current } = useNode();
+  const nodeUuid = current?.uuid === ALL_NODES ? "" : (current?.uuid ?? "");
   const [env, setEnv] = useState<HostEnvironment | null>(null);
   // 环境信息采集时刻（Unix 毫秒）：给到时长的本地走秒做基准
   const [envSampledAt, setEnvSampledAt] = useState<number>(0);
@@ -40,7 +45,9 @@ export default function HostPanel() {
   const loadEnv = useCallback(async () => {
     setRefreshing(true);
     try {
-      const overview = await getHostOverview();
+      // 环境信息与指标流取同一台机器：综合视图 / 本机走无前缀路径，
+      // 选中子节点时显式带节点前缀（不依赖全局改写，避免两处口径分叉）
+      const overview = await getHostOverview(nodeUuid);
       setEnv(overview.environment);
       // 优先用指标采集时刻作基准（与环境时长同源），缺失时退回本地时刻
       setEnvSampledAt(overview.metrics?.collected_at || Date.now());
@@ -52,7 +59,7 @@ export default function HostPanel() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [nodeUuid]);
 
   useEffect(() => {
     loadEnv();

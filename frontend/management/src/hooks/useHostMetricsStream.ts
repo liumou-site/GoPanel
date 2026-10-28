@@ -53,6 +53,15 @@ export interface HostMetricsStream {
   reconnect: () => void;
 }
 
+/**
+ * 归一节点键：综合视图（ALL_NODES）与空值都表示「本机」。
+ * 综合视图是前端虚拟节点，不能出现在任何 /node/<uuid>/ 路径里。
+ */
+function resolveNodeKey(uuid?: string): string {
+  const key = (uuid || "").trim();
+  return key === ALL_NODES ? "" : key;
+}
+
 /** 判断浏览器是否具备 WebSocket 能力 */
 function wsSupported(): boolean {
   return typeof window !== "undefined" && "WebSocket" in window;
@@ -67,14 +76,18 @@ export function useHostMetricsStream(
   const [warnings, setWarnings] = useState<string[]>([]);
   const [degraded, setDegraded] = useState(false);
   // 节点 UUID 参与连接生命周期：显式指定（节点监控抽屉查看任意节点）优先，
-  // 否则跟随当前选中节点；切换（含本机 ↔ 远程）时重建 WS。空串表示本机
+  // 否则跟随当前选中节点；切换（含本机 ↔ 远程）时重建 WS。空串表示本机。
+  //
+  // 综合视图（ALL_NODES）必须归一成空串：它是一个「虚拟节点」，挂在 URL 上
+  // 会被网关当成真实 UUID 反代，请求要么 404 要么落到别的机器上——早前这里
+  // 把 "*" 原样当成节点键，票据/指标流在综合视图下就成了连不上的那一路。
   const { current } = useNode();
-  const nodeKey = nodeUuid !== "" ? nodeUuid : (current?.uuid ?? "");
+  const nodeKey = resolveNodeKey(nodeUuid !== "" ? nodeUuid : current?.uuid);
   // 远程节点（明确选中子节点）时 WS 的会话约束会退化：浏览器 WS 握手无法
   // 携带 Authorization 头，主节点 `/node/<uuid>/...` 会话链只能靠 Cookie 通过
   // （AuthRequired），Cookie 缺失/过期时握手 401 而 REST（带 Bearer）不受影响。
   // 此时降级为 REST 轮询兜底，保证性能数据仍可见。
-  const isRemote = nodeKey !== "" && nodeKey !== ALL_NODES;
+  const isRemote = nodeKey !== "";
 
   const wsRef = useRef<WebSocket | null>(null);
   const retryTimerRef = useRef<number | null>(null);
