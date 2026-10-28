@@ -2025,7 +2025,9 @@ done
 #  钉三件事：
 #    ① 地址在 .cnb/env.yml 与 image-env.sh 里同源（两处必须逐字一致）；
 #    ② 上传专用镜像只能出现在上传脚本里，构建脚本不得引用；
-#    ③ 上传脚本容器模式**默认**走容器（不再「宿主机有 node 就地跑」）。
+#    ③ 上传**整段**交给这面镜像里的官方插件（2026-10-28 ISSUE #212 用户拍板：
+#       「上传交给插件容器，不要自己搞」），脚本不自己拼 API、不覆盖入口、
+#       不往镜像里补工具；dev 的滚动覆盖用「先删后传」完成。
 for _f in .cnb/env.yml scripts/cnb/image-env.sh; do
 	if grep -qF 'docker.cnb.cool/liumou_site/docker/attachments:latest' "$_f"; then
 		ok "$_f 声明了上传镜像 attachments（官方同步镜像）"
@@ -2047,57 +2049,64 @@ for _f in scripts/cnb/build-binaries.sh scripts/cnb/frontend-install.sh; do
 		ok "$_f 未借用上传镜像（go / node 各用各的）"
 	fi
 done
-# ②' 构建脚本仍须按职责引用 go / node 镜像；容器内不得现场装包
+# ②' 容器内不得现场装包（2026-10-28 用户拍板，ISSUE #212）
 #
-#  口径分两档（2026-10-28，ISSUE #212 订正）：
-#    · 构建脚本（build-binaries / frontend-install）**一律不许**装包：
-#      编译环境必须由镜像决定，装包是又一条会红的路径（ISSUE #184）。
-#    · 上传脚本（release-upload-assets）**允许**在「缺件兜底」时补工具：
-#      ATTACHMENTS_IMAGE 是上游同步的插件镜像，带不带 cnb / curl 归上游
-#      （ISSUE #210 实测都缺）。用户拍板不自建镜像，那补缺只能就地补。
-#      约束从「不许装」改成「装了必须是对的那几件、且只进 /tmp 前缀」：
-#      不许换基础镜像、不许污染系统路径、不许把 node 也重装一遍。
-for _f in scripts/cnb/build-binaries.sh scripts/cnb/frontend-install.sh; do
-	if grep -nE '^[^#]*(npm install -g|apk add)' "$_f" >/dev/null 2>&1; then
-		bad "$_f 仍在容器内装包 —— 构建环境必须由镜像决定（ISSUE #184）"
-		grep -nE '^[^#]*(npm install -g|apk add)' "$_f" >&2 || true
+#  口径回到最简的一条：**上传交给官方插件容器，仓库自己一行装包都不写**。
+#  中间那一轮（PR #213 初版）曾允许上传脚本「缺件就地补」，并在补工具容器里
+#  判断 apk / apt —— 现在整块删掉了：插件的 Dockerfile 就是 node:20-alpine，
+#  上传走 axios + got 在 node 内推字节，全程不 shell out，
+#  「缺 cnb / curl」是我们自己编出来的清单（插件源码
+#  cnb.cool/cnb/plugins/cnbcool/attachments 里既没有 curl 也没有 cnb CLI）。
+#  所以这里把「装包」重新钉成红线：谁再往脚本里写 npm i / apk add，
+#  都是在给上传这条链添一条会红的路径（ISSUE #184 的老路）。
+for _f in scripts/cnb/build-binaries.sh scripts/cnb/release-upload-assets.sh scripts/cnb/frontend-install.sh; do
+	if grep -nE '^[^#]*(npm install -g|npm i -g|apk add|apt-get install)' "$_f" >/dev/null 2>&1; then
+		bad "$_f 又在容器内装包 —— 工具链应由镜像（官方插件容器）提供，装包是又一条会红的路径（ISSUE #184 / #212）"
+		grep -nE '^[^#]*(npm install -g|npm i -g|apk add|apt-get install)' "$_f" >&2 || true
 	else
 		ok "$_f 无容器内装包"
 	fi
 done
-# 上传脚本：装包必须有边界约束，否则就是 ISSUE #184 的老路
-_u=scripts/cnb/release-upload-assets.sh
-if ! grep -qE '^[^#]*(npm install -g|apk add|apt-get install)' "$_u"; then
-	ok "$_u 无容器内装包（上传镜像自带工具，走就地执行）"
-elif grep -qF -- '--prefix /tmp/.upload-tools' "$_u" &&
-	grep -qF -- '--root /tmp/.upload-tools' "$_u" &&
-	grep -qF 'UPLOAD_PREP_IMAGE' "$_u"; then
-	ok "$_u 缺件补齐有边界：只装 cnb / curl、只进 /tmp/.upload-tools、用独立通用镜像"
-else
-	bad "$_u 容器内装包缺边界（必须 --prefix/--root 到 /tmp/.upload-tools 且走 UPLOAD_PREP_IMAGE）——否则等于 ISSUE #184 的老路"
-fi
 if grep -qE '^[^#]*docker_run "\$GOLANG_IMAGE"' scripts/cnb/build-binaries.sh &&
 	grep -qE '^[^#]*docker_run "\$NODE_IMAGE"' scripts/cnb/build-binaries.sh; then
 	ok "build-binaries.sh 按职责引用 GOLANG_IMAGE / NODE_IMAGE"
 else
 	bad "build-binaries.sh 未按职责引用 go / node 镜像（go 段归 GOLANG_IMAGE、前端段归 NODE_IMAGE，不得互相顶替）"
 fi
-# ③ 上传脚本默认**就地**执行：宿主机有 node + cnb 就直接跑，缺工具链才借容器
-#   （2026-10-28 ISSUE #206：一度把容器设成默认，上传镜像在自托管节点上
-#    `docker run` 后零输出、退出码 1，上传逻辑压根没启动 —— 能直接干的活
-#    别起容器，容器只当兜底。）
-if grep -q 'HAVE_HOST_TOOLS' scripts/cnb/release-upload-assets.sh &&
-	! grep -qF 'UPLOAD_FORCE_CONTAINER:-1' scripts/cnb/release-upload-assets.sh; then
-	ok "release-upload-assets.sh 默认就地上传（容器仅在缺工具链时兜底）"
+# ③ 上传交给插件容器：不经 sh 覆盖入口、按 PLUGIN_* 驱动、先删后传
+#   （2026-10-28 ISSUE #212 用户拍板：「上传交给插件容器，不要自己搞」，
+#     「dev 滚动覆盖可以先删除再重新发布的方式完成覆盖」）
+_u=scripts/cnb/release-upload-assets.sh
+if grep -qF 'PLUGIN_TYPE' "$_u" && grep -qF 'PLUGIN_ATTACHMENTS' "$_u" && grep -qF 'PLUGIN_TAG' "$_u"; then
+	ok "release-upload-assets.sh 用插件自身的参数（PLUGIN_TYPE / PLUGIN_ATTACHMENTS / PLUGIN_TAG）驱动上传"
 else
-	bad "release-upload-assets.sh 的上传模式判定不是「就地优先、容器兜底」—— 容器默认会白付拉镜像开销且现场更难查"
+	bad "release-upload-assets.sh 没有走插件参数 —— 上传又变回自己拼 API（#212 的返工起点）"
 fi
-# ③' 容器分支跑完必须验「活干了」：没有启动横幅/非零退出码一律判红
-if grep -q '上传逻辑启动' scripts/cnb/release-upload-assets.sh &&
-	grep -q 'gopanel-upload.log' scripts/cnb/release-upload-assets.sh; then
-	ok "release-upload-assets.sh 容器分支有「跑起来了吗」的日志证据校验"
+if grep -v '^[[:space:]]*#' "$_u" | grep -qE '\-\-entrypoint[= ]sh'; then
+	bad "release-upload-assets.sh 仍用 --entrypoint sh 起插件镜像 —— 插件自带 ENTRYPOINT，覆盖入口等于把上传逻辑关掉"
 else
-	bad "release-upload-assets.sh 容器分支缺证据校验 —— docker run 静默退出会被当成成功"
+	ok "release-upload-assets.sh 不覆盖插件入口（插件自带 ENTRYPOINT，按参数干活）"
+fi
+if grep -qF 'PLUGIN_TYPE="$_p_type"' "$_u" && grep -qE 'plugin_run DELETE' "$_u" && grep -qE 'plugin_run UPLOAD' "$_u"; then
+	ok "release-upload-assets.sh 的滚动发布是「先删后传」（DELETE → UPLOAD 两次插件调用）"
+else
+	bad "release-upload-assets.sh 没有「先删后传」—— 同名附件会堆，面板按附件时间判新旧也会跟着乱"
+fi
+if grep -qF 'ASSET_NOT_FOUND' "$_u"; then
+	ok "release-upload-assets.sh 把「目标上没有可删的附件」当正常分支（首次发布不判红）"
+else
+	bad "release-upload-assets.sh 未区分「首次发布无可删」与「删除失败」—— 要么假红、要么堆附件"
+fi
+# ③' 上传完必须验「附件真的在」：插件退出码 0 ≠ 清单都落盘
+if grep -qF 'verify_assets' "$_u" && grep -qF 'gopanel-verify.json' "$_u"; then
+	ok "release-upload-assets.sh 上传后回读版本附件清单做校验（退出码 0 不等于都落盘）"
+else
+	bad "release-upload-assets.sh 上传后没有回读校验 —— 附件缺失会被当成成功（假绿）"
+fi
+if grep -qE '^[^#]*post-release-asset-upload-url' "$_u"; then
+	bad "release-upload-assets.sh 又在自己取预签名地址上传（post-release-asset-upload-url）—— 上传归插件"
+else
+	ok "release-upload-assets.sh 不再自己取预签名地址（上传归插件，脚本只拼清单与校验）"
 fi
 
 # ---- E. 相关脚本语法检查 + 本门禁不自锁 ----

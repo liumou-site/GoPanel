@@ -57,7 +57,7 @@
 #  因此 dev 线**不声明** `services` / `docker.image`（website 线除外，见下方说明）。
 #  二进制线需要工具链时用节点自带的 docker 借 go / node 容器
 #  （scripts/cnb/build-binaries.sh 的 MODE=docker 分支）；
-#  上传 Release 附件才用 ATTACHMENTS_IMAGE（release-upload-assets.sh，见 .cnb/env.yml）。
+#  上传 Release 附件交给 ATTACHMENTS_IMAGE 里的官方插件（release-upload-assets.sh，见 .cnb/env.yml）。
 #  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
 #
 #  ── 触发 ────────────────────────────────────────────────────
