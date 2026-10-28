@@ -58,7 +58,7 @@ FRONTEND_DIR="${FRONTEND_DIR:-frontend/management}"
 # 需要装依赖的目录清单：管理端 + 统计站（两处产物都进 go:embed）
 FRONTEND_DIRS="${FRONTEND_DIRS:-$FRONTEND_DIR frontend/statistics}"
 # 前端只借 node 镜像（各司其职）：go 归 GOLANG_IMAGE、上传归 ATTACHMENTS_IMAGE，
-# 装前端依赖不该顺带换掉另外两件事的镜象口径。
+# 装前端依赖不该顺带换掉另外两件事的镜像口径。
 NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
 

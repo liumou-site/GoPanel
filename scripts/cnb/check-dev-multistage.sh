@@ -2060,7 +2060,7 @@ if grep -qE '^[^#]*docker_run "\$GOLANG_IMAGE"' scripts/cnb/build-binaries.sh &&
 	grep -qE '^[^#]*docker_run "\$NODE_IMAGE"' scripts/cnb/build-binaries.sh; then
 	ok "build-binaries.sh 按职责引用 GOLANG_IMAGE / NODE_IMAGE"
 else
-	bad "build-binaries.sh 未按职责引用 go / node 镜像（构建不该共用一面镜像）"
+	bad "build-binaries.sh 未按职责引用 go / node 镜像（go 段归 GOLANG_IMAGE、前端段归 NODE_IMAGE，不得互相顶替）"
 fi
 # ③ 上传脚本容器模式默认值：UPLOAD_FORCE_CONTAINER 缺省必须是 1（容器）
 if grep -qF '${UPLOAD_FORCE_CONTAINER:-1}' scripts/cnb/release-upload-assets.sh; then
