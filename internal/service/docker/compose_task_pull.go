@@ -6,7 +6,6 @@ package docker
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -19,20 +18,27 @@ import (
 )
 
 // pullImageWithProgress 通过 Docker Engine API 拉取镜像并把 jsonmessage 流
-// 转成任务日志：带层 ID 的进度事件按层 ID 原地改写（ReplaceLog），
-// Pulling from / Digest / Status 等全局行直接追加。
+// 原样转成任务日志：带层 ID 的进度事件按层 ID 原地改写（ReplaceLog），
+// 其余事件（Pulling from / Digest / Status / 报错）一律原文追加。
+//
+// 不做任何「结论式」改写：成功就是引擎说的话，失败就是引擎的报错原文
+// （含 ErrorDetail 的 code / message）。谁都没有比引擎更真实的判断 —— 面板
+// 在这里加一句「镜像已是最新」只会让真正的错误无从查起。
 func pullImageWithProgress(ctx context.Context, cli *client.Client, image string, r *tasksvc.Runner) error {
 	resp, err := cli.ImagePull(ctx, image, client.ImagePullOptions{})
 	if err != nil {
+		r.Logf(`✖ 拉取请求 %s 未被引擎接受，原始错误：%v`, image, err)
 		return err
 	}
 	defer func() { _ = resp.Close() }()
 	for msg, err := range resp.JSONMessages(ctx) {
 		if err != nil {
+			r.Logf(`✖ 拉取 %s 的响应流中断，原始错误：%v`, image, err)
 			return err
 		}
 		if msg.Error != nil {
-			return errors.New(msg.Error.Message)
+			r.Logf(`✖ 引擎返回错误事件（原始响应）：%s`, formatPullError(msg))
+			return fmt.Errorf(`%s`, formatPullError(msg))
 		}
 		if msg.ID != `` {
 			if line, ok := formatPullLayerLine(msg); ok {
@@ -48,6 +54,26 @@ func pullImageWithProgress(ctx context.Context, cli *client.Client, image string
 		}
 	}
 	return nil
+}
+
+// formatPullError 渲染引擎的错误事件：message 原文 + detail 的 code / message。
+// 不附加任何解释，便于用户直接把这段话拿去搜索或贴给运维。
+func formatPullError(msg jsonstream.Message) string {
+	if msg.Error == nil {
+		return `<空错误事件>`
+	}
+	line := msg.Error.Message
+	parts := make([]string, 0, 2)
+	if msg.Error.Code != 0 {
+		parts = append(parts, fmt.Sprintf(`code=%d`, msg.Error.Code))
+	}
+	if msg.Error.Message != `` && msg.Error.Message != line {
+		parts = append(parts, `message=`+msg.Error.Message)
+	}
+	if len(parts) > 0 {
+		line += `（` + strings.Join(parts, `, `) + `）`
+	}
+	return line
 }
 
 // formatPullLayerLine 渲染单层进度行（同层事件反复覆盖同一行）：

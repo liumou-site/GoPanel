@@ -74,7 +74,8 @@ export function buildHostNodeColumns(
       key: "upgradable",
       width: 150,
       render: (_, r) => {
-        // 未检查过（upgrade_check_at=0）与「已是最新」是两回事，不能合并展示
+        // 未检查过（upgrade_check_at=0）与「版本一致」是两回事，不能合并展示；
+        // 「版本一致」是检查给出的事实，「已是最新」是替用户下的结论，不用
         if (!r.upgrade_check_at) {
           return <Tag>未检查</Tag>;
         }
@@ -83,7 +84,7 @@ export function buildHostNodeColumns(
             <Tag color="orange">可升级 → {r.latest_version || "新版本"}</Tag>
           );
         }
-        return <Tag color="green">已是最新</Tag>;
+        return <Tag color="green">版本一致</Tag>;
       },
     },
     {

@@ -110,16 +110,20 @@ func (tc *taskStepPullImageContext) stepPull(ctx context.Context, r *tasksvc.Run
 	if err := pullViaMirrorP(pullViaMirrorParams{
 		ctx: ctx, cli: cli, image: tc.image, runner: r, mirror: tc.mirror,
 	}); err != nil {
-		// 拉取失败但本地已有该镜像：沿用本地镜像（与更新 / 编排口径一致），
-		// 只是提示「用的是本地已有的那份」，不算失败。
+		// 拉取失败但本地已有该镜像：沿用本地镜像（与更新 / 编排口径一致）。
+		// 结论只陈述「本次拉取没成功、继续用本地这份」这个可核实的事实，
+		// 引擎原文已由 pullImageWithProgress 原样写进日志，不再改写/归纳。
 		if exists, existErr := imageExists(ctx, cli, tc.image); existErr == nil && exists {
-			r.Logf(`⚠ 拉取失败（%v），使用本地已有镜像 %s`, err, tc.image)
-			r.SetResult(`镜像 %s 已存在（使用本地镜像）`, tc.image)
+			r.Logf(`⚠ 拉取未成功（原始错误见上方），沿用本地已有镜像 %s 继续`, tc.image)
+			r.SetResult(`拉取 %s 未成功，已沿用本地已有镜像`, tc.image)
 			return nil
 		}
+		// 用户文案与引擎原文一起给：前者回答「怎么办」，后者回答「到底怎么了」
 		return berrors.Wrap(berrors.CodeDockerImageNotFound,
-			fmt.Sprintf(`拉取镜像 %s 失败，请检查镜像名是否正确、网络与镜像加速是否可用`, tc.image), err)
+			fmt.Sprintf(`拉取镜像 %s 失败，引擎原始响应：%v`, tc.image, err), err)
 	}
-	r.SetResult(`镜像 %s 拉取完成`, tc.image)
+	// 引擎自己会输出 Pulled / Image is up to date，这里只说明「拉取动作结束」，
+	// 不对「是否最新 / 是否更新」下判断
+	r.SetResult(`拉取请求已结束：%s`, tc.image)
 	return nil
 }

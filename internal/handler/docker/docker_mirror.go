@@ -41,16 +41,19 @@ type MirrorSystemApplyRequest struct {
 
 // MirrorSources 查询镜像加速源与当前两种加速配置。
 //
+// 上游失败时**照样返回 200 + 原始响应**：列表为空、raw_error 说明原因、
+// raw_response 就是上游回的那坨原文。前端据此原样展示「上游说了什么」，
+// 而不是只拿到一句「500 拉取加速源失败」——那句话既不完整也不可复现。
+//
 // @Summary 镜像加速源与当前配置
-// @Description 返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置
+// @Description 返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）
 // @Tags docker
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 502 {object} response.Body "拉取加速源失败且无缓存"
+// @Success 200 {object} response.Body "操作成功（上游失败时 raw_error / raw_response 说明原因）"
 // @Router /manager/docker/mirror_sources [get]
 func (h *Handler) MirrorSources(c *gin.Context) {
 	result, err := h.svc.FetchMirrorSources(false)
-	if err != nil {
+	if result == nil {
 		response.ServerError(c, err.Error())
 		return
 	}
@@ -66,16 +69,18 @@ func (h *Handler) MirrorSources(c *gin.Context) {
 
 // MirrorSourcesRefresh 强制刷新加速源列表。
 //
+// 与查询一致：上游失败也返回 200 + 原始响应（raw_error / raw_response），
+// 由前端原样展示；接口本身（面板请求上游这个动作）是成功的。
+//
 // @Summary 刷新镜像加速源
-// @Description 忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间
+// @Description 忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间；失败时 raw_error / raw_response 带上游原始返回
 // @Tags docker
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Failure 502 {object} response.Body "拉取加速源失败"
+// @Success 200 {object} response.Body "操作成功（上游失败时 raw_error / raw_response 说明原因）"
 // @Router /manager/docker/mirror_sources_refresh [post]
 func (h *Handler) MirrorSourcesRefresh(c *gin.Context) {
 	result, err := h.svc.FetchMirrorSources(true)
-	if err != nil {
+	if result == nil {
 		response.ServerError(c, err.Error())
 		return
 	}

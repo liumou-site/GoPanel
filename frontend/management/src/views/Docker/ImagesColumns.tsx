@@ -8,13 +8,10 @@ import type {
 import { formatDateTime } from "@/utils/format";
 import { formatBytes } from "./detailShared";
 
-/** 摘要缩写（sha256:… 取前 12 位） */
-function shortDigest(digest: string | undefined): string {
-  if (!digest) return "-";
-  return digest.replace(/^sha256:/, "").slice(0, 12);
-}
-
-/** 更新状态标签：未检测 / 已是最新 / 可更新 / 检测失败 */
+/** 更新状态标签：未检测 / 摘要一致 / 摘要不一致 / 检测未完成
+ *
+ * 刻意不用「已是最新」「可更新」这类结论词：本地与远端摘要相同只能说明两边
+ * 一致，检测失败也不等于「没有更新」。文案跟随事实，详细原文在悬浮里。 */
 function UpdateStatusCell({ check }: { check?: DockerImageUpdateCheck }) {
   if (!check) {
     return (
@@ -26,22 +23,24 @@ function UpdateStatusCell({ check }: { check?: DockerImageUpdateCheck }) {
   if (check.reason) {
     return (
       <Tooltip title={check.reason}>
-        <Tag color="default">检测失败</Tag>
+        <Tag color="default">检测未完成</Tag>
       </Tooltip>
     );
   }
   if (check.has_update) {
     return (
       <Tooltip
-        title={`远端有新版本：本地 ${shortDigest(check.local_digest)} → 远端 ${shortDigest(check.remote_digest)}`}
+        title={`摘要不一致：本地 ${check.local_digest || "-"} → 远端 ${check.remote_digest || "-"}`}
       >
-        <Tag color="orange">可更新</Tag>
+        <Tag color="orange">摘要不一致</Tag>
       </Tooltip>
     );
   }
   return (
-    <Tooltip title={`与远端一致（${shortDigest(check.local_digest)}）`}>
-      <Tag color="green">已是最新</Tag>
+    <Tooltip
+      title={`本地与远端摘要相同：${check.local_digest || check.remote_digest || "-"}`}
+    >
+      <Tag color="green">摘要一致</Tag>
     </Tooltip>
   );
 }

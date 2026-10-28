@@ -88,18 +88,15 @@ export default function ImagesTab() {
     try {
       const results = await checkDockerImageUpdates();
       setUpdates(Object.fromEntries(results.map((r) => [r.id, r])));
+      // 只说数量，不下「已是最新」的结论：能确定「摘要不一致」的是后端比对，
+      // 而检测失败的条目本来就没结论 —— 逐条原文（含引擎报错）在状态列的悬浮里
       const outdated = results.filter((r) => r.has_update).length;
       const failed = results.filter((r) => r.reason).length;
-      if (outdated > 0) {
-        message.warning(
-          `检测完成：${outdated} 个镜像可更新` +
-            (failed > 0 ? `，${failed} 个检测失败` : ""),
-        );
-      } else {
-        message.success(
-          "所有镜像均已是最新" + (failed > 0 ? `（${failed} 个检测失败）` : ""),
-        );
-      }
+      const same = results.length - outdated - failed;
+      message.info(
+        `检测完成（共 ${results.length} 个）：摘要不一致 ${outdated} 个` +
+          `，摘要一致 ${same} 个，未能完成检测 ${failed} 个`,
+      );
     } catch (err) {
       message.error(reportError(err, "检查更新失败"));
     } finally {

@@ -74,6 +74,32 @@ type MirrorSourcesResult struct {
 	FetchedAt int64          `json:"fetched_at"`
 	// SourceURL 数据来源官网地址（前端展示跳转入口，如 https://status.anye.xyz）
 	SourceURL string `json:"source_url"`
+	// UpstreamURL 本次数据的来源地址（原始请求目标）
+	UpstreamURL string `json:"upstream_url"`
+	// UpstreamStatus 上游 HTTP 状态码（0 = 未拿到响应）
+	UpstreamStatus int `json:"upstream_status"`
+	// RawResponse 上游响应原文（截断后，前端「原始响应」里展示）
+	RawResponse string `json:"raw_response"`
+	// RawError 失败时的原始错误原文（请求失败 / HTTP 非 200 / 解析失败 / 为空）
+	RawError string `json:"raw_error"`
+	// FromCache 本次是否取自 KV 缓存（缓存回退时 RawError 说明上次失败原因）
+	FromCache bool `json:"from_cache"`
+}
+
+// mirrorSourcesRawLimit 原始响应在接口里保留的最大字符数：够看出结构与报错，
+// 又不至于把一个 25 条的大 JSON 整个塞进页面（日志 / 弹窗里只读得下开头）。
+const mirrorSourcesRawLimit = 2000
+
+// clipRaw 截断原始响应，保留开头与结尾 —— 报错通常落在尾部（如 HTML 错误页
+// 的 </body>），结构问题则看开头（`[` 还是 `{`）。
+func clipRaw(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if len(raw) <= mirrorSourcesRawLimit {
+		return raw
+	}
+	head := mirrorSourcesRawLimit * 2 / 3
+	tail := mirrorSourcesRawLimit - head
+	return raw[:head] + "\n…（已截断）…\n" + raw[len(raw)-tail:]
 }
 
 // mirrorSourcesCache 落 KV 的缓存结构。
@@ -86,35 +112,65 @@ type mirrorSourcesCache struct {
 //
 // force=false 时优先返回未过期的 KV 缓存（命中即免请求上游）；force=true
 // 强制拉取并刷新缓存。拉取失败且无可用缓存时返回错误（前端提示稍后重试）。
+//
+// 返回结构里始终带上游原始响应与原始错误（见 MirrorSourcesResult）：无论成功
+// 还是失败，用户都能看到「上游到底回了什么」，而不是只看一句面板的结论。
 func (s *Service) FetchMirrorSources(force bool) (*MirrorSourcesResult, error) {
 	if !force {
 		if cached, ok := s.readMirrorSourcesCache(); ok && time.Now().Unix()-cached.FetchedAt < int64(mirrorSourcesTTL.Seconds()) {
-			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt, SourceURL: mirrorSourcesSiteURL}, nil
+			return &MirrorSourcesResult{
+				Items:     cached.Items,
+				FetchedAt: cached.FetchedAt,
+				SourceURL: mirrorSourcesSiteURL, UpstreamURL: mirrorSourcesURL,
+				FromCache: true,
+			}, nil
 		}
 	}
-	items, err := fetchMirrorSourcesRemote()
-	if err != nil {
-		// 上游不可达时回退缓存：旧数据好过没数据，且不阻塞页面打开
+	fetch := fetchMirrorSourcesRemote()
+	result := &MirrorSourcesResult{
+		SourceURL:      mirrorSourcesSiteURL,
+		UpstreamURL:    mirrorSourcesURL,
+		UpstreamStatus: fetch.Status,
+		RawResponse:    clipRaw(fetch.Body),
+	}
+	if fetch.Err != nil {
+		result.RawError = fetch.Err.Error()
+		// 上游不可达时回退缓存：旧数据好过没数据，且不阻塞页面打开；
+		// 原始错误一并带出，用户清楚「这些是旧数据、以及为什么没刷新」
 		if cached, ok := s.readMirrorSourcesCache(); ok {
-			return &MirrorSourcesResult{Items: cached.Items, FetchedAt: cached.FetchedAt, SourceURL: mirrorSourcesSiteURL}, nil
+			result.Items = cached.Items
+			result.FetchedAt = cached.FetchedAt
+			result.FromCache = true
+			return result, nil
 		}
-		return nil, err
+		return result, fetch.Err
 	}
-	cache := &mirrorSourcesCache{FetchedAt: time.Now().Unix(), Items: items}
+	cache := &mirrorSourcesCache{FetchedAt: time.Now().Unix(), Items: fetch.Items}
 	if err := s.writeMirrorSourcesCache(cache); err != nil {
 		// 缓存写失败不阻断本次返回（下次再试）
 		logger.Warn(`镜像加速源缓存写失败`, zap.Error(err))
 	}
-	return &MirrorSourcesResult{Items: items, FetchedAt: cache.FetchedAt, SourceURL: mirrorSourcesSiteURL}, nil
+	result.Items = fetch.Items
+	result.FetchedAt = cache.FetchedAt
+	return result, nil
+}
+
+// mirrorSourcesFetch 一次上游请求的全部原始产物：状态码与响应正文都要
+// 原样留给上层，失败时也不例外 —— 解析失败时正文本身就是最好的报错。
+type mirrorSourcesFetch struct {
+	Items  []MirrorSource
+	Status int
+	Body   string
+	Err    error
 }
 
 // fetchMirrorSourcesRemote 直接请求上游 API 并解析（不经过任何缓存）。
-func fetchMirrorSourcesRemote() ([]MirrorSource, error) {
+func fetchMirrorSourcesRemote() mirrorSourcesFetch {
 	ctx, cancel := context.WithTimeout(context.Background(), mirrorSourcesFetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mirrorSourcesURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf(`构造加速源请求失败: %w`, err)
+		return mirrorSourcesFetch{Err: fmt.Errorf(`构造加速源请求失败: %w`, err)}
 	}
 	// 浏览器同源请求头：上游按页面访问场景提供服务，缺失时可能返回空数据
 	req.Header.Set(`accept`, `application/json`)
@@ -122,17 +178,22 @@ func fetchMirrorSourcesRemote() ([]MirrorSource, error) {
 	req.Header.Set(`user-agent`, `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36`)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf(`拉取镜像加速源失败: %w`, err)
+		return mirrorSourcesFetch{Err: fmt.Errorf(`拉取镜像加速源失败: %w`, err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf(`拉取镜像加速源失败: HTTP %d`, resp.StatusCode)
-	}
+	out := mirrorSourcesFetch{Status: resp.StatusCode}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	out.Body = string(body)
 	if err != nil {
-		return nil, fmt.Errorf(`读取加速源响应失败: %w`, err)
+		out.Err = fmt.Errorf(`读取加速源响应失败: %w`, err)
+		return out
 	}
-	return parseMirrorSourcesPayload(body)
+	if resp.StatusCode != http.StatusOK {
+		out.Err = fmt.Errorf(`拉取镜像加速源失败: HTTP %d`, resp.StatusCode)
+		return out
+	}
+	out.Items, out.Err = parseMirrorSourcesPayload(body)
+	return out
 }
 
 // parseMirrorSourcesPayload 解析加速源 API 的 JSON 响应。

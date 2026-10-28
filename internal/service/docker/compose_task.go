@@ -123,7 +123,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 					r.Logf(`⚠ 拉取失败（%v），使用本地已有镜像继续`, err)
 					continue
 				}
-				return fmt.Errorf(`拉取镜像 %s 失败: %v`, image, err)
+				return fmt.Errorf(`拉取镜像 %s 失败，引擎原始响应：%v`, image, err)
 			}
 		}
 		return nil

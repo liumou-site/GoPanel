@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from "react";
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -46,6 +47,8 @@ export default function MirrorSourcesCard({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<React.Key[]>([]);
+  /** 接口级失败原文（后端连原始响应都没给出时才有值） */
+  const [ifaceError, setIfaceError] = useState("");
   /** 待应用的系统加速地址（非空时弹确认窗） */
   const [systemTargets, setSystemTargets] = useState<string[] | null>(null);
 
@@ -53,8 +56,12 @@ export default function MirrorSourcesCard({
     setLoading(true);
     try {
       setView(await getDockerMirrorSources());
+      setIfaceError("");
     } catch (e) {
-      reportError(e, "读取镜像加速源");
+      // 接口本身失败（面板请求出错 / 后端没返回原始响应）也要把原文留在页面上，
+      // 不能只弹一个 3 秒就消失的 toast
+      setView(null);
+      setIfaceError(reportError(e, "读取镜像加速源"));
     } finally {
       setLoading(false);
     }
@@ -68,10 +75,22 @@ export default function MirrorSourcesCard({
     setRefreshing(true);
     try {
       const res = await refreshDockerMirrorSources();
+      // 只合并数据，不给「已刷新」这类结论 —— 刷新成没成看下面的原始响应
       setView((prev) =>
-        prev ? { ...prev, items: res.items, fetched_at: res.fetched_at } : prev,
+        prev
+          ? {
+              ...prev,
+              items: res.items,
+              fetched_at: res.fetched_at,
+              upstream_url: res.upstream_url,
+              upstream_status: res.upstream_status,
+              raw_response: res.raw_response,
+              raw_error: res.raw_error,
+              from_cache: res.from_cache,
+            }
+          : prev,
       );
-      message.success("镜像加速源已刷新");
+      setIfaceError("");
     } catch (e) {
       reportError(e, "刷新镜像加速源");
     } finally {
@@ -123,6 +142,53 @@ export default function MirrorSourcesCard({
   };
 
   const columns = buildMirrorColumns((url) => void applyPanel(url));
+
+  /**
+   * 上游原始响应区：成功失败都展示，不替用户归纳「成功 / 失败」。
+   *
+   * 后端把 raw_response / raw_error 原样带回来，这里只负责排版展示 ——
+   * 用户要能自己看到上游到底回了什么（结构变了？HTML 错误页？限流？）。
+   */
+  const rawBlock = (
+    <div>
+      <Space wrap size={8} style={{ marginBottom: 6 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          上游原始响应
+        </Typography.Text>
+        {view?.upstream_url ? (
+          <Typography.Text code style={{ fontSize: 12 }}>
+            GET {view.upstream_url}
+          </Typography.Text>
+        ) : null}
+        {view?.upstream_status ? <Tag>HTTP {view.upstream_status}</Tag> : null}
+        {view?.from_cache ? <Tag color="orange">取自缓存</Tag> : null}
+      </Space>
+      {ifaceError ? (
+        <Alert
+          type="error"
+          showIcon
+          message="面板接口返回的原始错误"
+          description={<pre className="mirror-raw-pre">{ifaceError}</pre>}
+        />
+      ) : null}
+      {view?.raw_error ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 8 }}
+          message="上游返回的原始错误"
+          description={<pre className="mirror-raw-pre">{view.raw_error}</pre>}
+        />
+      ) : null}
+      {view?.raw_response ? (
+        <pre className="mirror-raw-pre">{view.raw_response}</pre>
+      ) : (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          （本次没有拿到上游响应正文）
+        </Typography.Text>
+      )}
+    </div>
+  );
 
   return (
     <Card
@@ -208,6 +274,8 @@ export default function MirrorSourcesCard({
             getCheckboxProps: (row) => ({ disabled: !usableMirrorSource(row) }),
           }}
         />
+
+        {rawBlock}
 
         <Space>
           <Button

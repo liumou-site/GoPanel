@@ -255,3 +255,32 @@
 .pm-mono {
   font-family: Menlo, Consolas, "Courier New", monospace;
 }
+
+/* 上游原始响应：原样展示上游返回的正文（JSON / HTML 错误页都可能），
+   等宽 + 保留换行 + 限高滚动，避免一段大 JSON 把卡片撑爆。 */
+.mirror-raw-pre {
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--ant-color-fill-quaternary, #fafafa);
+  border-radius: 4px;
+}
+
+/* 任务失败 / 结果原文（Alert 内的 pre）：原样保留引擎或上游回的那段文本，
+   不换行折叠、不省略，用户可整段复制去搜索或贴给运维。 */
+.task-raw-pre {
+  max-height: 200px;
+  overflow: auto;
+  margin: 0;
+  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
