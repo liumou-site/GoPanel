@@ -75,10 +75,16 @@ export function getHostPorts(params: PortQuery = {}) {
   });
 }
 
-/** 主程序运行信息（面板进程自身；选中节点时为该节点的面板进程） */
-export function getPanelRuntime() {
+/**
+ * 主程序运行信息（面板进程自身；选中节点时为该节点的面板进程）。
+ *
+ * 与票据 / WS 地址同一取舍：nodeUuid 非空时 URL 直接写全节点前缀，不依赖
+ * 全局节点改写——显式指定节点与「当前选中节点」是两件事，混用会让兜底轮询
+ * 打到另一台机器上。
+ */
+export function getPanelRuntime(nodeUuid = "") {
   return request<PanelRuntime>({
-    url: "/system/panel",
+    url: nodeUuid ? `/node/${nodeUuid}/system/panel` : "/system/panel",
     method: "GET",
   });
 }
