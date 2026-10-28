@@ -74,6 +74,14 @@
   font-size: 12px;
 }
 
+/* 实时网速数值（每秒刷新，用等宽数字避免宽度抖动） */
+.net-speed {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
 /* 监听端口列表 */
 .port-address {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

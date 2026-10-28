@@ -145,7 +145,12 @@ export default function HostPanel() {
       <LoadCard metrics={metrics} loading={loading} cpuCores={env?.cpu_cores} />
       <TempCard temps={metrics?.temps} loading={loading} />
       <DiskList disks={metrics?.disks} loading={loading} />
-      <NetworkCard env={env} metrics={metrics} loading={loading} />
+      <NetworkCard
+        env={env}
+        metrics={metrics}
+        loading={loading}
+        streaming={streaming}
+      />
       {warnings.length > 0 ? (
         <div className="host-warnings">
           部分指标采集失败：{warnings.join("；")}

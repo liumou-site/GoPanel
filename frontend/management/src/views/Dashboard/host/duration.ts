@@ -48,6 +48,26 @@ export function formatSize(bytes?: number): string {
   return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[index]}`;
 }
 
+/**
+ * 速率格式化（字节/秒 → 「x MB/s」）。
+ *
+ * 与 formatSize 分开：速率恒有单位且不该把 0 显示成「-」（静默的网卡就是 0 B/s，
+ * 不是「没有数据」）；小数位只保留到有信息量的那一档，避免 1 秒一帧跳来跳去。
+ */
+export function formatSpeed(bytesPerSecond?: number): string {
+  if (bytesPerSecond === undefined || bytesPerSecond === null) return "-";
+  const value = Math.max(0, bytesPerSecond);
+  if (value < 1024) return `${Math.round(value)} B/s`;
+  const units = ["KB/s", "MB/s", "GB/s", "TB/s"];
+  let scaled = value / 1024;
+  let index = 0;
+  while (scaled >= 1024 && index < units.length - 1) {
+    scaled /= 1024;
+    index += 1;
+  }
+  return `${scaled >= 100 ? Math.round(scaled) : scaled.toFixed(1)} ${units[index]}`;
+}
+
 /** Unix 秒格式化为本地时间文本 */
 export function formatUnixTime(seconds?: number): string {
   if (!seconds || seconds <= 0) return "-";

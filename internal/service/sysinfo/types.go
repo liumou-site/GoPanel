@@ -50,6 +50,8 @@ type Metrics struct {
 	DiskTotal   Usage    `json:"disk_total"`   // 全部本地磁盘合计
 	NetReceived uint64   `json:"net_received"` // 累计接收字节
 	NetSent     uint64   `json:"net_sent"`     // 累计发送字节
+	NetDown     float64  `json:"net_down"`     // 实时下载速率（字节/秒，基线不足时为 0）
+	NetUp       float64  `json:"net_up"`       // 实时上传速率（字节/秒，基线不足时为 0）
 	Processes   int      `json:"processes"`    // 进程总数
 	Temps       *Temps   `json:"temps"`        // 温度（CPU / 磁盘 / 内存，硬件不支持时 Available=false）
 	CollectedAt int64    `json:"collected_at"` // 采集时间（Unix 毫秒）
