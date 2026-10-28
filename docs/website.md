@@ -78,8 +78,8 @@ README / CHANGELOG / LICENSE / 未引用资源 / 构建脚本的改动必判无�
 要点：
 
 - 跑**根组织 ARM64 自托管构建机**（与二进制线同一落点）
-- job 声明 `docker: {image: node:22-alpine}` 作为**模式自适应开关**：
-  宿主机直跑节点上被平台忽略（脚本改走 `docker run node`），
+- job 声明 `docker: {image: docker.cnb.cool/liumou_site/docker/node:latest}` 作为**模式自适应开关**：
+  宿主机直跑节点上被平台忽略（脚本改走 `docker run <同一镜像>`），
   容器模式节点上生效（脚本就地执行）
 - 凭据 `EDGEONE_API_TOKEN` 由 job 的 `imports` 提供
   （`https://cnb.cool/liumou178/secrets/-/blob/main/envs.yml`，ISSUE #178 起随仓库迁到个人命名空间），
@@ -102,7 +102,7 @@ EDGEONE_API_TOKEN=x SITE_DEPLOY_DRY_RUN=1 bash scripts/cnb/site-deploy.sh
 | `Build count exceeds monthly limit` | EdgeOne 账号的每月构建/部署次数用尽（按账号算，不按项目），与代码无关 | 控制台看用量、等下个计费周期或升套餐；临时可给 website 流水线设 `SITE_DEPLOY_ALLOW_QUOTA_FAIL=1` 让它只告警 |
 | `❌ 未找到官网产物目录` | 构建 stage 被 skip（ifModify 与部署不同源）、产物没生成 | 检查 `.paths-website` 是否覆盖本次改动 |
 | `>>> 官网改动判据：站点产物未变 … 跳过构建` | 正常行为：本次改动没进站点（ISSUE #196） | 若确认站点该变，看日志里两个指纹，用 `SITE_FORCE_DEPLOY=1` 强制补一次 |
-| `❌ 工具链镜像不可用` | 拉 `node:22-alpine` 失败（registry 波动） | 用 `CNB_IMAGE_PULL_RETRY` 放大重试次数后重跑 |
+| `❌ 工具链镜像不可用` | 拉官网 node 镜像失败（registry 波动） | 用 `CNB_IMAGE_PULL_RETRY` 放大重试次数后重跑 |
 
 > `SITE_DEPLOY_ALLOW_QUOTA_FAIL=1` 只是临时放行：开久了官网会静默停更，额度恢复后要记得撤掉。
 

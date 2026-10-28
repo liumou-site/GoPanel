@@ -15,36 +15,30 @@ set -eu
 #  流程：post-release 创建版本 → asset-upload-url 取预签名地址
 #       → curl PUT 上传 → asset-upload-confirmation 确认
 #
-#  ── ⚠️ node / cnb 从哪来（2026-09-30，ISSUE #249）──────────────
-#  本脚本用到 `node`（解析 cnb CLI 的 verbose JSON）与 `cnb`（发布 API），
-#  两者**都由 Node.js 提供**：`cnb` 就是 `#!/usr/bin/env node` 的 JS 脚本
-#  （/usr/local/lib/node_modules/@cnbcool/cnb-cli/bin/cnb.js），
-#  所以它们的可用性与「job 里有没有 node」完全绑定：
+#  ── 镜像：发版附件上传专用（2026-10-27，ISSUE #196）─────────────
+#  容器模式一律用 `.cnb/env.yml` 的 **ATTACHMENTS_IMAGE**：
+#    docker.cnb.cool/liumou_site/docker/attachments:latest
+#  它是 **CNB 官方镜像的同步镜像**，上传要用的三件东西开箱可用：
+#    node（解析 cnb CLI 的 verbose JSON）+ cnb（发布 API）+ curl（PUT 预签名地址）。
+#  于是容器里**零安装**：不装 cnb CLI、不装 curl、不猜发行版。
 #
-#    · tag 发布线（平台构建机）：job 自带 node + cnb，直接就地执行；
-#    · dev 线（自托管 ARM64 节点直跑宿主机）：官方形态下
-#      「构建脚本直接运行在宿主机上」，节点上既没有 node 也没有 cnb，于是：
-#        scripts/cnb/release-upload-assets.sh:行37: node：未找到命令
-#        scripts/cnb/release-upload-assets.sh:行54: cnb：未找到命令
-#        Finished, code: 127      ← 三架构二进制已构建成功，只倒在「上传」这步
-#
-#  修复思路与 build-binaries.sh / site-deploy.sh 完全一致（本仓库既定套路）：
-#  **工具链缺了就借容器** —— 用节点 docker 起一个 node 镜像，把仓库挂进去，
-#  容器里装 @cnbcool/cnb-cli 后跑同一套上传逻辑。
-#  容器不需要「复刻」宿主机，只需要 node + cnb + curl + 网络 + 能看到 dist/。
-#
-#  ⚠️ curl 的来源**不假设发行版**（2026-10-27，ISSUE #184）：容器镜像已从
-#     node:22-alpine 换成组织制品库的 docker.cnb.cool/liumou_site/docker/node:latest，
-#     它不是 alpine、没有 apk。旧写法「先换 apk 源再 apk add curl」于是必然失败
-#     （`sh: apk: not found`），而报错却说自己「镜像源与官方源都不可用」——
-#     归因错了，排障方向也跟着错。现在只判断「有没有 curl」，详见容器分支的注释。
+#  为什么不再借 `node:latest`（两次现场，别回退）：
+#    · 2026-09-30（ISSUE #249）：dev 线落在自托管 ARM64 节点，官方形态下
+#      「构建脚本直接运行在宿主机上」，节点上没有 node 也没有 cnb：
+#        node：未找到命令 / cnb：未找到命令 / Finished, code: 127
+#      —— 三架构二进制已经构建成功，只倒在「上传」这一步。
+#      解法正是「缺工具链就借容器」。
+#    · 2026-10-27（ISSUE #184）：node 镜像换成组织制品库的非 alpine 底座后，
+#      旧写法「换 apk 源 + apk add curl」必然失败（`sh: apk: not found`），
+#      报错却说「镜像源与官方源都不可用」—— 归因错误，排障方向也跟着错。
+#      于是又在容器里 `npm i -g @cnbcool/cnb-cli`，慢且多一条失败路径。
+#  现在换成官方同步镜像：**镜像决定环境**，脚本只做上传这件事。
 #
 #  可选环境变量：
 #    RELEASE_TAG / RELEASE_MAKE_LATEST / RELEASE_PRERELEASE  见下方默认值
 #    DIST_DIR                 产物目录，默认 dist
 #    UPLOAD_ENGINE            显式指定容器引擎（跳过自动探测，仅排障用）
-#    UPLOAD_NODE_IMAGE        node 镜像，默认同 NODE_IMAGE（image-env.sh）
-#    CNB_CLI_VERSION          @cnbcool/cnb-cli 版本，默认 latest
+#    UPLOAD_IMAGE             覆盖上传镜像，默认 ATTACHMENTS_IMAGE（image-env.sh）
 #    UPLOAD_FORCE_CONTAINER=1 强制走容器（即便宿主机已有 node/cnb，仅排障用）
 #    RELEASE_NOTES            Release 描述正文；dev 线缺省取本次 push 的最后一条
 #                             提交信息（宿主机 git 取，容器内无 git 故在此解析后透传）
@@ -74,7 +68,7 @@ if [ ! -d "$DIST_DIR" ]; then
 	exit 1
 fi
 
-# 国内镜像加速（容器内装 cnb CLI 走 npmmirror）。
+# 国内镜像加速（仅用于偶发的手工排障；正常路径不再容器内装任何东西）。
 # 静默 source：本脚本的日志重点是上传进度，中间不插镜像播报。
 if [ -f scripts/cnb/mirror-env.sh ]; then
 	CNB_MIRROR_QUIET=1
@@ -82,7 +76,7 @@ if [ -f scripts/cnb/mirror-env.sh ]; then
 	# shellcheck disable=SC1091
 	. scripts/cnb/mirror-env.sh
 fi
-# 镜像地址唯一来源（提供 NODE_IMAGE=node:22-alpine）
+# 镜像地址唯一来源（提供 ATTACHMENTS_IMAGE = CNB 官方镜像的同步镜像）
 if [ -f scripts/cnb/image-env.sh ]; then
 	CNB_IMAGE_QUIET=1
 	export CNB_IMAGE_QUIET
@@ -90,15 +84,29 @@ if [ -f scripts/cnb/image-env.sh ]; then
 	. scripts/cnb/image-env.sh
 fi
 
-NODE_IMAGE="${UPLOAD_NODE_IMAGE:-${NODE_IMAGE:-node:22-alpine}}"
-CNB_CLI_VERSION="${CNB_CLI_VERSION:-latest}"
-NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
+# 工具链镜像的「显式拉取 + 有限重试」（ISSUE #174：docker run 隐式拉取失败
+# 时只报引擎级 ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉）
+# shellcheck source=scripts/cnb/toolchain-image.sh
+. scripts/cnb/toolchain-image.sh
+
+# 上传用镜像：官方同步镜像（node + cnb + curl 已就绪）。
+# 兜底值与 .cnb/env.yml / image-env.sh 同源，三处一起改。
+UPLOAD_IMAGE="${UPLOAD_IMAGE:-${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}}"
 
 log() { printf '[release-upload] %s\n' "$*"; }
 
 # ------------------------------------------------------------
-# 1. 执行模式判定：宿主机自带 node+cnb → 就地；否则借容器
-#    （口径与 build-binaries.sh 的 MODE 判定保持一致）
+# 1. 执行模式判定
+#
+#    · **容器模式（默认，两条线都走这条）**：起 ATTACHMENTS_IMAGE 容器上传。
+#      为什么默认容器而不是「宿主机有 node 就地跑」：
+#        - 口径统一。tag 线（平台构建机）与 dev 线（自托管节点）环境不同，
+#          就地跑等于「上传成功与否取决于这台机上碰巧装了什么」；
+#        - 平台构建机的 cnb CLI 版本随平台走，容器镜像里的版本随镜像走 ——
+#          后者是本仓库自己钉的，出了问题能改、能回滚。
+#    · **就地模式**：仅当显式 `UPLOAD_FORCE_CONTAINER=0`，且宿主机真有 node+cnb。
+#      只给排障用（引擎起不来时先看上传逻辑本身有没有问题）。
+#    · 容器不可用时**明确报错**，不静默退回就地（避免"看着绿了其实没传"）。
 # ------------------------------------------------------------
 # node / cnb 的解析：硬编码绝对路径优先 → PATH（与本仓库 build-binaries.sh
 # 探测工具链的口径一致 —— 自托管 Runner 上 PATH 可能被改写，command -v 会落空）。
@@ -131,9 +139,9 @@ fi
 ENGINE_READY=0
 if [ -n "$ENGINE_BIN" ] && "$ENGINE_BIN" info >/dev/null 2>&1; then ENGINE_READY=1; fi
 
-MODE="host"
-if [ "${UPLOAD_FORCE_CONTAINER:-0}" = "1" ] || [ "$HAVE_HOST_TOOLS" != "1" ]; then
-	MODE="container"
+MODE="container"
+if [ "${UPLOAD_FORCE_CONTAINER:-1}" = "0" ] && [ "$HAVE_HOST_TOOLS" = "1" ]; then
+	MODE="host"
 fi
 
 if [ "$MODE" = "container" ] && [ "$ENGINE_READY" != "1" ]; then
@@ -143,21 +151,21 @@ if [ "$MODE" = "container" ] && [ "$ENGINE_READY" != "1" ]; then
   · node：${NODE_BIN:-缺}    cnb：${CNB_BIN:-缺}
   · 容器引擎：${ENGINE_BIN:-未找到}（info 探活 $([ "$ENGINE_READY" = 1 ] && echo 通过 || echo 失败)）
 
-  两条线的正常形态：
-    · tag 发布线（平台构建机）：job 自带 node + cnb，直接就地执行；
-    · dev 线（自托管节点）：节点自带 docker 即可，本脚本临时起 node 容器借工具链。
+  两条线的正常形态：节点自带 docker 即可（tag 线由 job 的 services: [docker] 注入 dind），
+  本脚本起 ATTACHMENTS_IMAGE 容器上传 —— 容器里 node / cnb / curl 全都有，零安装。
   环境侧问题（dockerd 未运行 / socket 无权限）由运维处理，
   节点事实见 prepare-diag stage 打印的日志。
+  排障时可 UPLOAD_FORCE_CONTAINER=0 临时改成就地执行（需宿主机自带 node+cnb）。
 EOF
 	exit 1
 fi
 
 log "版本=${TAG} 仓库=${REPO} 产物目录=${DIST_DIR}"
-log "上传模式：$MODE（宿主机 node+cnb=$HAVE_HOST_TOOLS 容器引擎=$ENGINE_READY）"
+log "上传模式：$MODE（宿主机 node+cnb=$HAVE_HOST_TOOLS 容器引擎=$ENGINE_READY 镜像=$UPLOAD_IMAGE）"
 
 # ------------------------------------------------------------
 # 1.5 dev 描述：本次 push 的最后一条提交信息
-#     必须在**宿主机**解析：容器模式用的是 node:22-alpine，里面没有 git
+#     必须在**宿主机**解析：容器模式不保证有 git（历史上借的 node 镜像就没有），
 #     （同 site-build.sh 里 vitepress lastUpdated 那个坑），故在此取好再透传。
 #     取不到（无 git / 浅克隆里没有该提交）时留空，上传阶段只告警不失败。
 # ------------------------------------------------------------
@@ -305,56 +313,56 @@ if [ "$MODE" = "host" ]; then
 	export PATH
 	printf '%s\n' "$UPLOAD_SCRIPT" | bash
 else
-	log "借节点容器执行：$ENGINE_BIN run $NODE_IMAGE（容器内安装 @cnbcool/cnb-cli@$CNB_CLI_VERSION）"
+	log "容器执行：$ENGINE_BIN run $UPLOAD_IMAGE（官方同步镜像：node + cnb + curl 已就绪，零安装）"
+	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）：
+	# `docker run` 对本地没有的镜像是**隐式拉取**，失败时只抛引擎级
+	# ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉、失败在第几层。
+	cnb_pull_image "$ENGINE_BIN" "$UPLOAD_IMAGE" || {
+		printf '[release-upload] ❌ 上传镜像不可用（拉取重试后仍失败）：%s\n' "$UPLOAD_IMAGE" >&2
+		printf '[release-upload]    这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是上传逻辑问题；\n' >&2
+		printf '[release-upload]    明细见上方 [toolchain-image] 输出；可用 CNB_IMAGE_PULL_RETRY 放大重试。\n' >&2
+		exit 1
+	}
 	# ⚠️ 容器以当前用户跑（产物 / 挂载目录属主正确）；整个仓库挂进 /work，
 	#    dist/ 里的大二进制不必额外拷贝。CNB_TOKEN 走 -e 传值，不落命令行、不进日志。
 	#    ⚠️ 脚本**不能**走 stdin 管道给 `sh -c`：那样 $0/$1 归属会变，函数里的
 	#    `"$1"`（json_field 的字段名）会取到错的值甚至触发 set -u 报错。
 	#    这里把整段脚本作为 `sh -c` 的**单个参数**传入，位置参数语义最干净。
-	# 容器内准备（按序，失败即整体失败）：
-	#   ① curl —— ⚠️ node:22-alpine 基于 busybox，**不含 curl**，而上传要
-	#      `curl -X PUT` 把二进制推到预签名地址，缺它必失败；
-	#   ② cnb CLI（零依赖单文件 bundle，用 npmmirror 更快）。
-	#   sed/find/stat/id 等由 busybox 提供，无需额外安装。
 	#
-	#  ── ⚠️ 不再用 apk（2026-10-27，ISSUE #184 现场）──────────────────
-	#  容器镜像已由 node:22-alpine 换成组织制品库的
-	#  `docker.cnb.cool/liumou_site/docker/node:latest` —— 它**不是 alpine**：
-	#  没有 /etc/apk、没有 apk 命令。于是「先换 apk 源、再 apk add curl」整段失效：
-	#      sh: 5: apk: not found
-	#      sh: 5: apk: not found
-	#      [release-upload] ❌ 容器内装 curl 失败（镜像源与官方源都不可用）
-	#  那句「镜像源与官方源都不可用」是**归因错误**：真相是这个镜像里没有 apk。
-	#  三架构二进制已构建成功，只倒在上传这一步。
-	#
-	#  现在的做法：**以「有没有 curl」为准，别的都不猜**。
-	#    · 镜像自带 curl       → 直接用（当前 node:latest 就是这种）；
-	#    · 有 apk（alpine 系） → 换国内源后 apk add 兜底；
-	#    · 都没有              → 明确报错并点名镜像，不静默降级。
-	#  此外把 curl 版本打出来：「自带」还是「现装」在日志里一眼可见。
-	CONTAINER_PREP="if ! command -v curl >/dev/null 2>&1; then
-  if [ -n \"\${ALPINE_MIRROR:-}\" ] && [ -f /etc/apk/repositories ]; then
-    sed -i \"s|dl-cdn.alpinelinux.org|\${ALPINE_MIRROR}|g\" /etc/apk/repositories
-    apk add --no-cache --quiet curl >&2 \
-      || { echo '[release-upload] ❌ 容器内 apk 装 curl 失败（apk 源不可用）' >&2; exit 1; }
-  fi
-fi
-command -v curl >/dev/null 2>&1 || {
-  echo '[release-upload] ❌ 容器镜像里没有 curl，也没有可用的 apk —— 无法上传 Release 附件' >&2
-  echo \"[release-upload]    镜像：$NODE_IMAGE（换一个自带 curl 的 tag，或在 .cnb/env.yml 调 NODE_IMAGE）\" >&2
+	#  ── 为什么容器里不再有任何安装动作（ISSUE #196）───────────────
+	#  镜像 = ATTACHMENTS_IMAGE（CNB 官方镜像的同步镜像），上传要的三件东西都在：
+	#    · node —— 解析 cnb CLI 的 verbose JSON；
+	#    · cnb  —— 发布 API（`cnb releases ...`）；
+	#    · curl —— PUT 预签名地址，把几十 MB 的附件推上去。
+	#  历史上这里曾 `apk add curl` + `npm i -g @cnbcool/cnb-cli`，两次翻车：
+	#    · ISSUE #184：底座换成非 alpine 后 `sh: apk: not found`，
+	#      报错却写「镜像源与官方源都不可用」（归因错误）；
+	#    · ISSUE #249：干脆漏装，上传阶段才 127 退出，二进制已白构建一轮。
+	#  现在只做**能力自检**：三件缺任何一件就明确点名报错，绝不静默降级，
+	#  也不在容器里装东西（装东西 = 又一条会红的路径）。
+	# ⚠️ 用带引号的 heredoc 定义自检串：内部 $-展开全部推迟到容器里执行，
+	#    不必层层转义（与上面 UPLOAD_SCRIPT 同一写法）。
+	read -r -d '' CONTAINER_PREP <<'PREP_EOF' || true
+_missing=''
+for _t in node cnb curl; do
+  command -v "$_t" >/dev/null 2>&1 || _missing="$_missing $_t"
+done
+if [ -n "$_missing" ]; then
+  echo "[release-upload] ❌ 上传镜像缺少工具：$_missing" >&2
+  echo "[release-upload]    镜像：$UPLOAD_IMAGE" >&2
+  echo "[release-upload]    该镜像应为 CNB 官方发版镜像的同步镜像（node + cnb + curl）；" >&2
+  echo "[release-upload]    地址见 .cnb/env.yml 的 ATTACHMENTS_IMAGE，别改回普通 node 镜像。" >&2
   exit 1
-}
-echo \"[release-upload] curl：\$(curl --version 2>/dev/null | head -n 1)\"
-npm install -g --no-audit --no-fund --registry '$NPM_REGISTRY' '@cnbcool/cnb-cli@$CNB_CLI_VERSION' >&2"
+fi
+echo "[release-upload] 工具就绪：node $(node -v 2>/dev/null) / cnb $(command -v cnb) / $(curl --version 2>/dev/null | head -n 1)"
+PREP_EOF
 	"$ENGINE_BIN" run --rm \
 		-u "$(id -u):$(id -g)" \
 		-e HOME=/tmp \
 		-e TAG -e REPO -e MAKE_LATEST -e PRERELEASE -e DIST_DIR \
 		-e RELEASE_NOTES \
 		-e CNB_TOKEN -e CNB_WEB_ENDPOINT -e CNB_COMMIT \
-		-e NPM_REGISTRY="$NPM_REGISTRY" \
-		-e ALPINE_MIRROR="${ALPINE_MIRROR:-mirrors.tuna.tsinghua.edu.cn}" \
 		-v "$ROOT_DIR:/work" -w /work \
-		"$NODE_IMAGE" sh -c "$CONTAINER_PREP
+		"$UPLOAD_IMAGE" sh -c "$CONTAINER_PREP
 $UPLOAD_SCRIPT"
 fi

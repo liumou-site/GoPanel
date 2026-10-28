@@ -34,12 +34,18 @@ type Service struct {
 
 	mu      sync.RWMutex
 	enabled bool // 是否启用操作日志采集（系统设置项，默认开启）
+
+	// 异步写入的生命周期：wg 让退出/测试能等落库收尾，closed 让收尾后的
+	// 写入直接放弃（不再新建 goroutine 去碰可能已关闭的库）。
+	wg     sync.WaitGroup
+	closed bool
 }
 
 // 单例（中间件在启动期注册，无法逐请求注入依赖）
 var (
 	svcOnce sync.Once
 	svc     *Service
+	svcMu   sync.Mutex // 只保护单例指针本身（Reset 会换掉它）
 )
 
 // Svc 返回默认服务实例。
@@ -47,11 +53,39 @@ func Svc() *Service {
 	svcOnce.Do(func() {
 		svc = &Service{repo: repo.New(), users: user.New(), enabled: true}
 	})
+	svcMu.Lock()
+	defer svcMu.Unlock()
 	return svc
 }
 
+// Reset 丢弃当前单例（等已登记的异步写入收尾后，下次 Svc 重建）。
+//
+// 只给**测试**用：进程级别的单例在用例之间会互相串味 —— 上一个用例
+// 关掉的库、换掉的仓储，下一个用例还在用。生产启动路径不调用它。
+func Reset() {
+	svcMu.Lock()
+	old := svc
+	svc = nil
+	svcOnce = sync.Once{}
+	svcMu.Unlock()
+	if old != nil {
+		old.Close()
+	}
+}
+
 // SetRepo 替换仓储（仅测试使用）。
-func (s *Service) SetRepo(r Writer) { s.repo = r }
+func (s *Service) SetRepo(r Writer) {
+	s.mu.Lock()
+	s.repo = r
+	s.mu.Unlock()
+}
+
+// repoOf 取当前仓储（写入前读一次，避免与 SetRepo 并发读写）。
+func (s *Service) repoOf() Writer {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.repo
+}
 
 // SetEnabled 设置采集开关。
 func (s *Service) SetEnabled(on bool) {
@@ -83,11 +117,45 @@ type Entry struct {
 }
 
 // Record 异步记录一条操作日志（不阻塞调用方，失败只记应用日志）。
+//
+// ⚠️ 写入必须挂在 wg 上并受 closed 约束，不能裸起 goroutine：
+//   - 进程退出（优雅停机）时 Close 先等落库收尾，最后几条审计不会丢；
+//   - 测试逐个 case 关库重开时，上一条请求的异步写入不会带着旧连接
+//     闯进下一个 case 的库（症状是 `disk I/O error` / `no such table`，
+//     却报在与日志毫不相干的业务断言上）。
 func (s *Service) Record(e Entry) {
-	if s == nil || !s.Enabled() {
+	if s == nil || !s.Enabled() || !s.begin() {
 		return
 	}
-	go s.Write(e)
+	go func() {
+		defer s.wg.Done()
+		s.Write(e)
+	}()
+}
+
+// begin 登记一次异步写入；服务已收尾时返回 false（调用方直接放弃）。
+func (s *Service) begin() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.wg.Add(1)
+	return true
+}
+
+// Close 停止接收新的异步写入，并等待已登记的写入落库。
+//
+// 幂等：多次调用不会 panic，也不会重复等待。丢弃而非阻塞 —— 审计日志
+// 只能尽力而为，但不能成为停机或测试收尾的阻塞点。
+func (s *Service) Close() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.wg.Wait()
 }
 
 // Write 同步写入一条操作日志（清理/脚本等需要立即落库的场景）。
@@ -96,7 +164,11 @@ func (s *Service) Record(e Entry) {
 // 的阻塞项。采集开关（Enabled）由 Record 判定，Write 代表「调用方已决定
 // 要记这一条」，故不重复判断（否则清理动作的留痕会随开关一起消失）。
 func (s *Service) Write(e Entry) {
-	if s == nil || s.repo == nil {
+	if s == nil {
+		return
+	}
+	r := s.repoOf()
+	if r == nil {
 		return
 	}
 	em, err := s.build(&e)
@@ -104,7 +176,7 @@ func (s *Service) Write(e Entry) {
 		logger.Warn(`操作日志写入跳过`, zap.Error(err))
 		return
 	}
-	if err := s.repo.Add(em); err != nil {
+	if err := r.Add(em); err != nil {
 		logger.Warn(`操作日志写入失败`, zap.Error(err),
 			zap.String(`path`, em.Path), zap.String(`action`, em.Action))
 	}

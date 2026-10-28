@@ -12,6 +12,8 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	"cnb.cool/liumou178/GoPanel/internal/server"
+	"cnb.cool/liumou178/GoPanel/internal/service/ipwhitelist"
+	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -23,6 +25,7 @@ func TestUpstreamAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("打开数据库失败: %v", err)
 	}
+	t.Cleanup(operationlog.Reset)
 	t.Cleanup(func() {
 		if sqlDB, cerr := db.DB(); cerr == nil {
 			_ = sqlDB.Close()
@@ -34,6 +37,10 @@ func TestUpstreamAPI(t *testing.T) {
 	}
 	if err := user.New().CreateFounder("admin", "admin123"); err != nil {
 		t.Fatalf("创建创始人失败: %v", err)
+	}
+	// IP 白名单是全局内存缓存，上一个用例可能写脏：每个 server 显式清空（空名单放行）
+	if err := ipwhitelist.SaveEntries([]ipwhitelist.Entry{}); err != nil {
+		t.Fatalf("重置白名单失败: %v", err)
 	}
 	s := server.New(&config.Config{Server: config.Server{Port: 0}, DB: config.DB{Type: "sqlite"}, Sys: config.Sys{Env: "test"}})
 

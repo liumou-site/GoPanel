@@ -44,14 +44,14 @@ func setupMiddleware(t *testing.T) (*gin.Engine, *fakeWriter) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	w := newFakeWriter()
+	// 每个用例换一个干净的单例：上一个用例的异步写入/已关的库不该串进来
+	oplogsvc.Reset()
 	svc := oplogsvc.Svc()
 	svc.SetRepo(w)
 	svc.SetEnabled(true)
-	t.Cleanup(func() { svc.SetRepo(nil) })
+	t.Cleanup(oplogsvc.Reset)
 	g := gin.New()
 	g.Use(OperationLog())
-	// 清空队列：避免上一个用例的异步记录串到本用例（同一服务单例）
-	drain(w)
 	return g, w
 }
 
@@ -118,17 +118,6 @@ func TestRecordBlock(t *testing.T) {
 	}
 	if m.Message != `安全入口路径无效` || m.Success != `N` {
 		t.Errorf("拦截原因/成功标记不符: %q/%q", m.Message, m.Success)
-	}
-}
-
-// drain 丢弃队列中残留的记录。
-func drain(w *fakeWriter) {
-	for {
-		select {
-		case <-w.ch:
-		default:
-			return
-		}
 	}
 }
 

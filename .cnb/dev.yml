@@ -57,6 +57,7 @@
 #  因此 dev 线**不声明** `services` / `docker.image`（website 线除外，见下方说明）。
 #  二进制线需要工具链时用节点自带的 docker 借 go / node 容器
 #  （scripts/cnb/build-binaries.sh 的 MODE=docker 分支）；
+#  上传 Release 附件才用 ATTACHMENTS_IMAGE（release-upload-assets.sh，见 .cnb/env.yml）。
 #  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
 #
 #  ── 触发 ────────────────────────────────────────────────────
@@ -189,7 +190,7 @@ master:
     #  ── 为什么声明 job 级 `docker.image` ────────────────────────
     #  这是「模式自适应」的开关（与 dns-go 官网线同一写法）：
     #    · 宿主机直跑节点（官方形态，useDocker=false）→ 平台**忽略**该声明，
-    #      脚本走 `docker run node:22-alpine` 借工具链（官方文档：
+    #      脚本走 `docker run <镜像>` 借工具链（官方文档：
     #      「不能使用基于 Docker 镜像的构建环境（pipeline.docker.image 等不会生效）」，
     #      所以对本模式无害）；
     #    · 容器模式节点（useDocker=true）→ 镜像生效，job 里就有 node，

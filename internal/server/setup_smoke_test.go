@@ -10,6 +10,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/server"
+	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -20,6 +21,7 @@ func TestSetupThenLogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("打开数据库失败: %v", err)
 	}
+	t.Cleanup(operationlog.Reset)
 	t.Cleanup(func() {
 		if sqlDB, cerr := db.DB(); cerr == nil {
 			_ = sqlDB.Close()
