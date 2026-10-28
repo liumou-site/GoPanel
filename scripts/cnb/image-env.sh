@@ -61,13 +61,15 @@ fi
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
 : "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
-# Release 附件上传专用镜像：CNB 官方镜像的同步镜像，node + cnb CLI + curl
-# 开箱可用，容器里**不需要再装任何东西**。
-# ⚠️ 只归上传（release-upload-assets.sh）用：构建仍走 GOLANG_IMAGE / NODE_IMAGE，
-#    各司其职 —— 升级上传镜像不该顺带换掉编译用的 go / node 版本。
-# 别再退回「借 node 镜像 + 现场装 curl」：2026-10-27（ISSUE #184）那次
-# 镜像换成非 alpine 底座后 `apk add curl` 报 `sh: apk: not found`，
-# 二进制全构建完了只倒在上传。
+# Release 附件上传专用镜像（ISSUE #196 / #210）：**本仓库自己构建**，
+# 定义在 .cnb/tools/attachments-image/Dockerfile（NODE_IMAGE + curl + cnb CLI），
+# 由 scripts/cnb/attachments-image.sh 构建 + 容器内自证（node/cnb/curl 缺一即红）。
+# ⚠️ 只归上传（release-upload-assets.sh 的容器兜底分支）用：构建仍走
+#    GOLANG_IMAGE / NODE_IMAGE，各司其职 —— 升级上传镜像不该顺带换掉
+#    编译用的 go / node 版本。
+# 别再退回「借上游镜像，假设它带 cnb / curl」：2026-10-28（ISSUE #210）那次
+# 指向 CNB 官方「上传附件」插件镜像的同步镜像，实测缺 cnb / curl，
+# 三架构二进制全构建完了只倒在上传（`❌ 上传镜像缺少工具： cnb curl`）。
 : "${ATTACHMENTS_IMAGE:=docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
 # gvt 官方的代码检查环境镜像（多架构）。CI 的规范检查直接用它们，

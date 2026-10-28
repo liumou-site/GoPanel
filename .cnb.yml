@@ -158,11 +158,12 @@
 #        docker.cnb.cool/liumou_site/docker/go:latest-alpine      ← 后端 / 交叉编译
 #        docker.cnb.cool/liumou_site/docker/node:latest           ← 前端 vite / npm ci
 #        docker.cnb.cool/liumou_site/docker/attachments:latest    ← Release 附件上传
-#    attachments 是 **CNB 官方镜像的同步镜像**（node + cnb CLI + curl 开箱可用），
+#    attachments 是**本仓库自己构建**的镜像（.cnb/tools/attachments-image/
+#    Dockerfile：NODE_IMAGE + curl + cnb CLI，构建脚本自带容器内自证），
 #    它只解决「上传要的工具就绪」这一件事：ISSUE #184（容器里没有 apk，
-#    装不上 curl）与 #249（节点上没有 cnb）都是上传环节的环境问题。
-#    ⚠️ 别让它顶替构建用的 go / node 镜像：那面镜像的内容由官方同步决定，
-#       换它等于悄悄改了编译工具链版本。
+#    装不上 curl）、#249（节点上没有 cnb）、#210（借来的插件镜像压根没有
+#    cnb / curl）都是上传环节的环境问题 —— 环境由镜像决定，就自己建镜像。
+#    ⚠️ 别让它顶替构建用的 go / node 镜像：各司其职，换它等于悄悄改了编译工具链版本。
 #  · 代码检查镜像（2026-10-06 ISSUE #38）改为 gvt 官方检查镜像：
 #      ccr.ccs.tencentyun.com/gvt-check/backend  ← Go 后端
 #      ccr.ccs.tencentyun.com/gvt-check/frontend ← Vue/React 前端

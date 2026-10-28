@@ -2028,7 +2028,7 @@ done
 #    ③ 上传脚本容器模式**默认**走容器（不再「宿主机有 node 就地跑」）。
 for _f in .cnb/env.yml scripts/cnb/image-env.sh; do
 	if grep -qF 'docker.cnb.cool/liumou_site/docker/attachments:latest' "$_f"; then
-		ok "$_f 声明了上传镜像 attachments（官方同步镜像）"
+		ok "$_f 声明了上传镜像 attachments（本仓库自建，见 .cnb/tools/attachments-image）"
 	else
 		bad "$_f 缺少上传镜像 attachments:latest —— 上传工具链来源不明确（ISSUE #196）"
 	fi
@@ -2078,6 +2078,37 @@ if grep -q '上传逻辑启动' scripts/cnb/release-upload-assets.sh &&
 	ok "release-upload-assets.sh 容器分支有「跑起来了吗」的日志证据校验"
 else
 	bad "release-upload-assets.sh 容器分支缺证据校验 —— docker run 静默退出会被当成成功"
+fi
+
+# ---- D3. 上传兜底镜像的内容由本仓库决定（ISSUE #210）----
+#  现场（构建 cnb-tj5-1k604vev8-002）：上传 stage 判红，日志只有一句
+#    ❌ 上传镜像缺少工具： cnb curl
+#  根因是兜底用的镜像是「CNB 官方上传附件插件镜像」的同步镜像，而插件镜像
+#  只含 entrypoint.js 与它的最小依赖 —— 本仓库一路把它当「node+cnb+curl
+#  开箱可用」。环境既然由镜像决定，镜像就该由本仓库自己建。
+#  下面四件事缺一不可，否则「镜像缺件」会继续伪装成「上传逻辑有 bug」。
+if [ -f .cnb/tools/attachments-image/Dockerfile ]; then
+	ok "上传镜像有本仓库的 Dockerfile（.cnb/tools/attachments-image/）"
+else
+	bad "缺 .cnb/tools/attachments-image/Dockerfile —— 上传兜底镜像又在猜上游内容（ISSUE #210）"
+fi
+if grep -qF '@cnbcool/cnb-cli' .cnb/tools/attachments-image/Dockerfile 2>/dev/null &&
+	grep -qF 'curl' .cnb/tools/attachments-image/Dockerfile 2>/dev/null; then
+	ok "上传镜像 Dockerfile 显式装上 cnb CLI 与 curl（不靠上游同步）"
+else
+	bad "上传镜像 Dockerfile 未显式安装 @cnbcool/cnb-cli / curl —— 容器里还是会缺件（ISSUE #210）"
+fi
+if grep -qF 'command -v' scripts/cnb/attachments-image.sh 2>/dev/null &&
+	grep -qF 'for _t in node cnb curl' scripts/cnb/attachments-image.sh; then
+	ok "attachments-image.sh 构建后在容器内自证 node/cnb/curl"
+else
+	bad "attachments-image.sh 缺容器内工具自证 —— 「Dockerfile 写了安装」不等于「镜像里真有」"
+fi
+if grep -qF 'scripts/cnb/attachments-image.sh' scripts/cnb/release-upload-assets.sh &&
+	grep -qF '就地构建' scripts/cnb/release-upload-assets.sh; then
+	ok "release-upload-assets.sh 在镜像未就位时就地构建（不靠另一条流水线跑完）"
+else
+	bad "release-upload-assets.sh 未兜住「镜像还没推上来」的并发场景 —— 会白红一次"
 fi
 
 # ---- E. 相关脚本语法检查 + 本门禁不自锁 ----

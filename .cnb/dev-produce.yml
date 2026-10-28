@@ -103,6 +103,19 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
+# Release 附件上传镜像的输入（ISSUE #210）：只有这四处能改变镜像内容 ——
+#   · 镜像定义自身（.cnb/tools/attachments-image/**）；
+#   · 构建 + 自证脚本（scripts/cnb/attachments-image.sh）；
+#   · 上传脚本（它决定「镜像里必须有哪几件工具」，与 Dockerfile 必须同步）；
+#   · 基础镜像地址来源（scripts/cnb/image-env.sh / .cnb/env.yml）。
+#  指纹由 Dockerfile + 构建脚本算（sha256 前 12 位），命中即短路，不重建。
+.paths-attachments-image:
+  - ".cnb/tools/attachments-image/**"
+  - "scripts/cnb/attachments-image.sh"
+  - "scripts/cnb/release-upload-assets.sh"
+  - "scripts/cnb/image-env.sh"
+  - ".cnb/env.yml"
+
 # gvt 规范检查输入（ISSUE #14；2026-10-07 ISSUE #59 二轮订正：拆成「后端 / 前端」两份）
 #
 # ── 为什么拆成两份 ────────────────────────────────────────────

@@ -57,7 +57,8 @@
 #  因此 dev 线**不声明** `services` / `docker.image`（website 线除外，见下方说明）。
 #  二进制线需要工具链时用节点自带的 docker 借 go / node 容器
 #  （scripts/cnb/build-binaries.sh 的 MODE=docker 分支）；
-#  上传 Release 附件才用 ATTACHMENTS_IMAGE（release-upload-assets.sh，见 .cnb/env.yml）。
+#  上传 Release 附件才用 ATTACHMENTS_IMAGE（release-upload-assets.sh，见 .cnb/env.yml：
+#  那张镜像是本仓库自建的，内容由 .cnb/tools/attachments-image/Dockerfile 决定）。
 #  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
 #
 #  ── 触发 ────────────────────────────────────────────────────
@@ -135,6 +136,43 @@ master:
     #    抛 `dead lock found.` 判红。
     #  · 判据/落点/缓存口径的完整说明见 .cnb/dev-produce.yml 的 .base-image-cnb。
     - !reference [.base-image-cnb]
+
+    # ── 流水线 ①'：Release 附件上传镜像（ISSUE #210）─────────────
+    #  现状：dev-binary 的最后一步（上传 Release 附件）跑在自托管节点上，
+    #  宿主机既没有 node 也没有 cnb，只能借容器上传；而原先兜底用的
+    #  `attachments:latest` 是 CNB 官方「上传附件」插件镜像的同步镜像，
+    #  内容是 entrypoint.js 加它自己的最小依赖 —— 实测：
+    #      ❌ 上传镜像缺少工具： cnb curl   （构建 cnb-tj5-1k604vev8-002）
+    #  三架构二进制全部构建成功，唯独上传 100% 判红。
+    #  口径：兜底镜像**由本仓库自己建**（.cnb/tools/attachments-image/
+    #  Dockerfile：NODE_IMAGE + curl + cnb CLI），脚本构建完在容器内自证
+    #  `command -v node cnb curl` 全绿才推送，tag 用 Dockerfile 指纹。
+    #  · 短路：远端已有该指纹 tag 就整步跳过（内容由指纹决定，不会漂移）；
+    #  · 独立流水线、不 await：它不消费依赖缓存，也不与 dev-binary 抢时序；
+    #    dev-binary 上传时若发现镜像还没就绪，会**就地把镜像 build 出来**
+    #    （release-upload-assets.sh 的 ensure 分支），不会因为并行赛跑判红；
+    #  · ifModify：只有镜像定义 / 构建脚本 / 基础镜像地址变了才启动，
+    #    但**同一批改动里 dev-binary 要用它**，所以路径集必须含上传脚本自身。
+    - name: attachments-image
+      ifModify: !reference [.paths-attachments-image]
+      runner:
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
+      env: !reference [.env-cn, dev]
+      stages:
+        - name: prepare-diag
+          script: |
+            set -e
+            bash scripts/cnb/prepare-diag.sh
+        - name: 构建上传镜像
+          script: |
+            set -e
+            . scripts/cnb/mirror-env.sh
+            bash scripts/cnb/stage-time.sh "构建上传镜像（Release 附件）" \
+              bash scripts/cnb/attachments-image.sh
 
     - name: dev-binary
       runner:
