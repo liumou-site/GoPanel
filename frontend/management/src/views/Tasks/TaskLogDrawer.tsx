@@ -136,7 +136,7 @@ export default function TaskLogDrawer({
                 执行命令（{commands.length}）
               </div>
               <pre className="task-commands-body">
-                {commands.map((cmd, i) => `$ ${cmd}`).join("\n")}
+                {commands.map((cmd) => `$ ${cmd}`).join("\n")}
               </pre>
             </div>
           )}
