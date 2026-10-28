@@ -119,8 +119,14 @@ _rp_api_init() {
 	fi
 }
 
-_rp_node_in_container() {
-	"$1" run --rm -i \
+# 用插件镜像里的 node 跑同一份 mjs（宿主机既没 cnb 也没 node 时的兜底）
+#  ⚠️ 函数名曾写成 `_rp_node_run`（调用方）与 `_rp_node_in_container`（定义）
+#    两处不一致：`container` 分支一旦被选中就是「command not found」，
+#    而它恰恰是自托管节点上一旦踩到就**必然**走的路径（ISSUE #217）。
+_rp_node_run() {
+	_RP_NODE_ENGINE="${_RP_NODE_ENGINE:-$(release_plugin_engine)}"
+	[ -n "$_RP_NODE_ENGINE" ] || { _rp_err "需要用插件镜像里的 node，但找不到容器引擎" >&2; return 1; }
+	"$_RP_NODE_ENGINE" run --rm -i \
 		-e CNB_TOKEN -e CNB_API_ENDPOINT -e CNB_WEB_ENDPOINT \
 		-e CNB_REPO_SLUG="$_RP_API_REPO" \
 		-v "$_RP_ROOT/scripts/cnb:/work/scripts/cnb:ro" \
@@ -138,14 +144,24 @@ release_plugin_api() {
 	cnb)
 		case "$act" in
 		get-id)
-			# ⚠️ 只认第一个 id：取版本详情时 assets 数组里也是 id，
+			# ⚠️ 只认第一个 id：版本详情里 assets 数组的每一项也带 id，
 			#    贪婪匹配会把附件 id 当成版本 id（PasswordReset 仓库踩过）。
-			# ⚠️ 用 `id:` 这种**不带引号**的锚：sed 的字符类里遇到两个连续的
-			#    引号（`"id"` / `[^"]`）在部分环境上会整行不匹配，
-			#    症状是「响应里明明有 id，脚本说没有」（已实测复现）。
-			#    版本详情里 `id:` 第一次出现就是版本自己的 id。
+			#    输出是 YAML，`id:` 第一次出现就是版本自己的 id。
+			# ⚠️ ISSUE #217 现场：这条 sed 写的是 `id:`（JSON 里没有这种形状），
+			#    而 `--verbose` 打的是 **JSON**（`"id": "2105524351444844544"`），
+			#    于是「版本明明在，脚本说没有」→ 上传 stage 判红。
+			#    现在两种渲染都认：JSON 的 `"id": "42"` / `"id": 42`，
+			#    以及 cnb CLI 默认（非 --verbose）的 YAML `id: "42"`。
+			#    只取第一次出现（版本自己的 id；assets 里的 id 在后面）。
 			cnb releases get-release-by-tag --repo "$_RP_API_REPO" --tag "$_RP_API_TAG" --verbose 2>/dev/null |
-				sed -n 's/.*id: *"\([^"]*\)".*/\1/p' | head -1
+				awk 'match($0, /"id"[[:space:]]*:[[:space:]]*"?[^",]+/) {
+					v = substr($0, RSTART, RLENGTH)
+					sub(/^"id"[[:space:]]*:[[:space:]]*"?/, "", v)
+					print v; exit
+				} /^[[:space:]]*id:/ {
+					v = $0; sub(/^[[:space:]]*id:[[:space:]]*/, "", v)
+					gsub(/[",]/, "", v); print v; exit
+				}'
 			;;
 		create)
 			cnb releases post-release --repo "$_RP_API_REPO" --tag-name "$_RP_API_TAG" \
@@ -175,7 +191,11 @@ release_plugin_api() {
 	container)
 		# 镜像里没有本仓库的 scripts 树以外的东西：只挂那一份 mjs
 		case "$act" in
-		get-id) _rp_node_run get-release-by-tag --repo "$_RP_API_REPO" --tag "$_RP_API_TAG" 2>/dev/null || : ;;
+		get-id)
+			# 同 cnb 分支：mjs 非 --verbose 时直接打 id，--verbose 时是 JSON。
+			# 这里不带 --verbose，所以原样输出即可（stderr 静默只用于「探存在性」）。
+			_rp_node_run get-release-by-tag --repo "$_RP_API_REPO" --tag "$_RP_API_TAG" 2>/dev/null || :
+			;;
 		create)
 			_rp_node_run post-release --repo "$_RP_API_REPO" --tag-name "$_RP_API_TAG" \
 				--name "${_RP_API_NAME:-$_RP_API_TAG}" --make-latest "$1" \
@@ -201,15 +221,25 @@ release_plugin_dump() {
 	elif [ "$_RP_API_TOOL" = "node" ]; then
 		node "$_RP_API_MJS" get-release-by-tag --repo "$_RP_API_REPO" --tag "$_RP_API_TAG" --verbose 2>/dev/null || :
 	else
-		_rp_node_in_container get-release-by-tag --repo "$_RP_API_REPO" --tag "$_RP_API_TAG" --verbose 2>/dev/null || :
+		_rp_node_run get-release-by-tag --repo "$_RP_API_REPO" --tag "$_RP_API_TAG" --verbose 2>/dev/null || :
 	fi
 }
 
 # 确保 Release 存在（不存在就建）。成功时把 id 写进 _RP_RELEASE_ID。
 #  ⚠️ 建失败**不在这里 exit**：把「为什么没建成」的原始输出留给调用方先打出来，
 #     再由调用方判红 —— 直接 exit 会让失败原因被后半段的判断盖住。
+#  ⚠️ 建版本这一步的 stdout/stderr 落进 _RP_CREATE_LOG 并在失败时回放：
+#     ISSUE #217 现场留下的唯一一句话是「拿不到 id —— 版本既没建成也没查到」，
+#     而「为什么会建不成」（403 无权限 / 422 参数 / tag 已存在）被
+#     `>/dev/null 2>&1` 吞掉了，等于把定位成本全推给下一个人。
 release_plugin_ensure_release() {
 	local make_latest="$1" prerelease="$2" target="${3:-}"
+	# ⚠️ 日志路径**不要**用 `local`：本函数里带重定向的复合命令 `{ ...; } >"$file"`
+	#    会在子 shell 里展开参数，而 `local` 变量在子 shell 里取到的是空串 ——
+	#    症状是 `: No such file or directory`，看起来像「建版本没输出」。
+	#    全局变量名带 _RP_ 前缀，与其它中间量一致。
+	_RP_CREATE_LOG=/tmp/.cnb-release-create.log
+	: >"$_RP_CREATE_LOG" 2>/dev/null || _RP_CREATE_LOG=/dev/null
 	_RP_RELEASE_ID="$(release_plugin_api get-id)"
 	if [ -n "$_RP_RELEASE_ID" ]; then
 		_rp_log "Release $_RP_API_TAG 已存在（id=$_RP_RELEASE_ID）"
@@ -217,9 +247,28 @@ release_plugin_ensure_release() {
 		return 0
 	fi
 	_rp_log "创建 Release $_RP_API_TAG（make-latest=$make_latest prerelease=$prerelease）"
-	release_plugin_api create "$make_latest" "$prerelease" "$target" >/dev/null 2>&1
+	# 不改 release_plugin_api 的签名（内部各分支自带 2>/dev/null，是给「探存在性」
+	# 用的）：建版本这一次把输出截到文件，失败时回放 —— 静默只属于探测，
+	# 不该属于「会动远端状态」的那一步。
+	# ⚠️ `set -e` 必须**在赋值之前**关掉：`local rc=$?` 是单独一条赋值命令，
+	#    出现在 set +e 之前就会被上一句的非零退出码直接掐掉（自测用例 1 现场）。
+	local rc=0
+	set +e
+	release_plugin_api create "$make_latest" "$prerelease" "$target" >"$_RP_CREATE_LOG" 2>&1
+	rc=$?
+	set -e
 	_RP_RELEASE_ID="$(release_plugin_api get-id)"
-	[ -n "$_RP_RELEASE_ID" ] && _rp_log "Release $_RP_API_TAG 就绪（id=$_RP_RELEASE_ID）"
+	if [ -n "$_RP_RELEASE_ID" ]; then
+		_rp_log "Release $_RP_API_TAG 就绪（id=$_RP_RELEASE_ID）"
+	else
+		_rp_err "建 Release $_RP_API_TAG 之后仍然拿不到 id（create 退出码 $rc）"
+		if [ -s "$_RP_CREATE_LOG" ]; then
+			printf '[release-plugin] 建版本输出（末尾 10 行）：\n' >&2
+			tail -n 10 "$_RP_CREATE_LOG" >&2
+		else
+			printf '[release-plugin] 建版本这一步一个字都没输出（rc=%s）\n' "$rc" >&2
+		fi
+	fi
 	return 0
 }
 
@@ -287,7 +336,15 @@ release_plugin_verify() {
 	#     awk 这边要避开的是另一种行：CNB 的紧凑 JSON 里有
 	#     `assets[2]{name,path}:` —— 它含 `name` 不含 `name: `，故锚带空格的
 	#     `name: `，并用引号切分取第 2 段。
-	names="$(awk -F'"' '/name: /{print $2}' "$json" 2>/dev/null || :)"
+	#  ⚠️ 两种渲染都要认（同 id 那条教训）：cnb CLI 的 `--verbose` 打 JSON
+	#     （`"name": "A.txt"`），mjs 的 --verbose 也是 JSON。只认 YAML 的
+	#     `name: "A.txt"` 会让「附件明明挂上了，校验说一个都没有」。
+	names="$(awk '
+		match($0, /"name"[[:space:]]*:[[:space:]]*"[^"]*"/) {
+			v = substr($0, RSTART, RLENGTH); sub(/^"name"[[:space:]]*:[[:space:]]*"/, "", v); sub(/"$/, "", v); print v; next
+		}
+		/^[[:space:]]*name: / { v = $0; sub(/^[[:space:]]*name:[[:space:]]*/, "", v); gsub(/"/, "", v); print v }
+	' "$json" 2>/dev/null || :)"
 	if [ -z "$names" ]; then
 		_rp_err "版本 $_RP_API_TAG 上一个附件都没有 —— 插件说传完了，接口却看不到" >&2
 		return 1
