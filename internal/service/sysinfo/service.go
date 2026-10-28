@@ -28,6 +28,9 @@ type Service struct {
 	smartCache      map[string]*DiskTemp // smartctl 磁盘温度缓存（按设备名）
 	smartAt         time.Time            // smartctl 缓存时间
 	smartRefreshing bool                 // smartctl 后台刷新进行中标记
+
+	netMu      sync.Mutex         // 网络速率基线锁（独立，不占指标缓存锁）
+	netSamples []netCounterSample // 累计收发计数快照（由旧到新，见 collectNetwork）
 }
 
 // SysInfoSvc 单例
@@ -71,7 +74,9 @@ func (s *Service) Metrics() *Metrics {
 	metrics := s.collectMetrics()
 	s.cached = metrics
 	s.cachedAt = time.Now()
-	return metrics
+	// 返回副本：每次采集都在新结构体上算速率，共享同一指针会让调用方看到被改写的旧值
+	out := *metrics
+	return &out
 }
 
 // Overview 返回环境信息 + 实时指标
@@ -203,7 +208,7 @@ func (s *Service) collectMetrics() *Metrics {
 	collectCPU(m)
 	collectMemory(m)
 	collectDisks(m)
-	collectNetwork(m)
+	s.collectNetwork(m)
 	m.Temps = s.collectTemps()
 	m.Warnings = ensureStrings(m.Warnings)
 	return m
@@ -218,6 +223,9 @@ func (s *Service) Invalidate() {
 	defer s.mutex.Unlock()
 	s.cached = nil
 	s.ports = nil
+	s.netMu.Lock()
+	s.netSamples = nil
+	s.netMu.Unlock()
 	s.tempsMu.Lock()
 	s.temps = nil
 	s.tempsMu.Unlock()

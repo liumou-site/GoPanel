@@ -96,10 +96,14 @@ export interface HostMetrics {
   disks: DiskUsage[];
   /** 下行数据：磁盘总量 */
   disk_total: UsageMetric;
-  /** 下行数据：网卡入站流量（字节/秒） */
+  /** 下行数据：累计接收字节（开机以来） */
   net_received: number;
-  /** 下行数据：网卡出站流量（字节/秒） */
+  /** 下行数据：累计发送字节（开机以来） */
   net_sent: number;
+  /** 下行数据：实时下载速率（字节/秒，首帧基线不足时为 0） */
+  net_down: number;
+  /** 下行数据：实时上传速率（字节/秒，首帧基线不足时为 0） */
+  net_up: number;
   /** 下行数据：进程数 */
   processes: number;
   /** 下行数据：温度（CPU / 磁盘 / 内存，硬件不支持时 available=false） */
