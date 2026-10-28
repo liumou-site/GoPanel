@@ -60,6 +60,20 @@ cat > "$WORK/bin/cnb" <<'EOS2'
 case "$2" in
 get-release-by-tag)
 	[ -f "${RP_SELFTEST_STATE:-/tmp/.rp-state}" ] || { printf 'status: 404\n'; exit 0; }
+	# --verbose 打 JSON，不带时打 YAML —— 两种渲染都得能被抠出 id（ISSUE #217）
+	#  ⚠️ 两种渲染是**同一份事实**：附件清单在 YAML 里是紧凑写法、
+	#     在 JSON 里是对象数组。别只改一条分支，否则回读校验会以为「一个附件都没有」。
+	_is_verbose=0
+	case " $* " in *" --verbose "*) _is_verbose=1 ;; esac
+	if [ "$_is_verbose" = "1" ]; then
+		if [ "${FAKE_ASSETS:-ok}" = "ok" ]; then
+			printf '{\n  "status": 200,\n  "data": {\n    "id": "42",\n'
+			printf '    "assets": [\n      { "id": "999", "name": "A.txt" },\n      { "id": "998", "name": "B.txt" }\n    ]\n  }\n}\n'
+		else
+			printf '{\n  "status": 200,\n  "data": {\n    "id": "42",\n    "assets": []\n  }\n}\n'
+		fi
+		exit 0
+	fi
 	printf 'data:\n  id: "42"\n'
 	[ "${FAKE_ASSETS:-ok}" = "ok" ] || exit 0
 	printf '  assets[2]{name,path}:\n    A.txt,/A.txt,99\n    B.txt,/B.txt,88\n'
@@ -129,6 +143,21 @@ run_case "产物缺失 rc=1" 1 -- \
 echo "=== 用例 7：没有引擎 → 判红 ==="
 run_case "无引擎 rc=1" 1 -- \
   --release-tag dev --engine "/nonexistent/docker" -- "$WORK/dist/A.txt"
+
+echo "=== 用例 9：版本已存在，--verbose 的 JSON 里要能抠出版本 id（ISSUE #217 回归）==="
+#  这条专盯「id 抠不出来 → 上传 stage 判红」：假 CLI 对 --verbose 打 JSON
+#  （与真实 cnb CLI 一致），资产数组里也有一个 id，抠错就会拿到附件 id 或空串。
+run_case "已存在取 id rc=0" 0 FAKE_DELETE=absent FAKE_ASSETS=ok -- \
+  --release-tag dev --kind pre --delete-old 0 --engine "$WORK/engine.sh" -- \
+  "$WORK/dist/A.txt" "$WORK/dist/B.txt" >"$WORK/case9.log" 2>&1
+case9_rc=$?
+if grep -q 'Release dev 已存在（id=42）' "$WORK/case9.log"; then
+	printf '  ✅ 从 JSON 渲染取到版本 id=42（不是附件 id、不是空串）\n'
+else
+	printf '  ❌ 没从 JSON 渲染里取到版本 id —— 上传会在「拿不到 Release id」处判红\n'
+	sed 's/^/      | /' "$WORK/case9.log"
+	RC_ALL=1
+fi
 
 echo "=== 用例 8：缺 --release-tag → 参数错误 rc=2 ==="
 run_case "缺参数 rc=2" 2 -- --engine "$WORK/engine.sh" -- "$WORK/dist/A.txt"
