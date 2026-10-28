@@ -73,6 +73,12 @@ export default function TaskLogDrawer({
     return () => clearInterval(timerRef.current);
   }, [open, runningId]);
 
+  // 命令行按行拆开：详情接口给的是「每行一条」的原文
+  const commands = (detail?.commands ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
   return (
     <Drawer
       title={detail ? `任务日志：${detail.name}` : "任务日志"}
@@ -123,6 +129,16 @@ export default function TaskLogDrawer({
           )}
           {detail.error_msg && (
             <div className="task-error">{detail.error_msg}</div>
+          )}
+          {commands.length > 0 && (
+            <div className="task-commands">
+              <div className="task-commands-title">
+                执行命令（{commands.length}）
+              </div>
+              <pre className="task-commands-body">
+                {commands.map((cmd, i) => `$ ${cmd}`).join("\n")}
+              </pre>
+            </div>
           )}
           <pre className="task-logs">{logText || "暂无日志"}</pre>
         </Space>

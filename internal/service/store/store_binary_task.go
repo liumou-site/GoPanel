@@ -64,12 +64,12 @@ func (s *StoreService) taskStepBinaryDownload(tc *storeTaskContext) tasksvc.Step
 			return fmt.Errorf(`缺少二进制安装计划（[binary] 描述段）`)
 		}
 		r.Logf(`下载归档：%s`, bin.URL)
-		archive, err := storeBinaryDownload(ctx, bin.WorkDir, bin.URL)
+		archive, err := storeBinaryDownload(ctx, r, bin.WorkDir, bin.URL)
 		if err != nil {
 			return err
 		}
 		r.Logf(`归档已下载：%s`, archive)
-		if err := storeBinaryExtract(ctx, bin.WorkDir, archive); err != nil {
+		if err := storeBinaryExtract(ctx, r, bin.WorkDir, archive); err != nil {
 			return err
 		}
 		r.Logf(`解压完成：%s`, bin.WorkDir)
@@ -105,7 +105,7 @@ func (s *StoreService) taskStepBinaryUnit(tc *storeTaskContext) tasksvc.StepFunc
 		bin := tc.plan.Binary
 		binaryAbs := filepath.Join(bin.WorkDir, filepath.FromSlash(bin.BinaryPath))
 		rendered := storeBinaryRenderUnit(bin.Unit, bin.WorkDir, binaryAbs)
-		if err := storeBinaryWriteUnit(bin.UnitFile, rendered); err != nil {
+		if err := storeBinaryWriteUnit(ctx, r, bin.UnitFile, rendered); err != nil {
 			return err
 		}
 		r.Logf(`systemd 单元已写入：%s（daemon-reload 完成）`, bin.UnitFile)
@@ -121,7 +121,7 @@ func (s *StoreService) taskStepBinaryStart(tc *storeTaskContext) tasksvc.StepFun
 			r.Logf(`未勾选自动启动，服务 %s 未启动（systemctl start %s 可手动启动）`, unit, unit)
 			return nil
 		}
-		logs, err := storeBinaryEnableStart(unit)
+		logs, err := storeBinaryEnableStart(ctx, r, unit)
 		for _, line := range splitStoreLogLines(logs) {
 			r.Logf(`%s`, line)
 		}

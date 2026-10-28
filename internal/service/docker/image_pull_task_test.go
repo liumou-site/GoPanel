@@ -28,6 +28,8 @@ func TestNormalizePullImageRef(t *testing.T) {
 
 	bad := []string{
 		``, `   `,
+		`https://docker.1panel.live/library/alpine:3.20`, // 协议头：引用里不能有
+		`http://nginx`,          // 同上
 		`nginx:1.27 1`,          // 空白
 		`nginx;rm -rf /`,        // shell 分隔符
 		"nginx\t1.27",           // 制表符

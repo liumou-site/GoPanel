@@ -26,6 +26,11 @@ export interface TaskItem {
   error_msg: string;
   /** 过程日志（详情接口返回；列表为空） */
   logs?: string;
+  /**
+   * 任务执行过的完整命令（每行一条，按执行顺序）。
+   * 详情接口返回；列表接口为空 —— 与日志同理，避免把大字段塞进列表。
+   */
+  commands?: string;
   /** 创建时间（Unix 秒） */
   created: number;
   /** 最近更新（Unix 秒） */

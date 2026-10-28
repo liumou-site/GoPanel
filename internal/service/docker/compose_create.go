@@ -153,7 +153,7 @@ func taskStepCreateComposeDir(tc *composeTaskContext) tasksvc.StepFunc {
 // taskStepUpCreate 首次启动服务：docker compose up -d（新编排无需 --force-recreate）。
 func taskStepUpCreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		out, err := newComposeRunner().up(tc.configPath)
+		out, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r)
 		for _, line := range splitLogLines(out) {
 			r.Logf(`%s`, line)
 		}

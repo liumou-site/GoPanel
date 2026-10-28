@@ -69,11 +69,18 @@ func TestSupportsInstall(t *testing.T) {
 	}
 }
 
-// logSink 记录 runStreamed 的逐行日志（模拟 tasksvc.Runner.Logf）
-type logSink struct{ lines []string }
+// logSink 记录 runStreamed 的逐行日志（模拟 tasksvc.Runner.Logf / Command）
+type logSink struct {
+	lines []string
+	cmds  []string
+}
 
 func (s *logSink) Logf(format string, args ...any) {
 	s.lines = append(s.lines, fmt.Sprintf(format, args...))
+}
+
+func (s *logSink) Command(command string) {
+	s.cmds = append(s.cmds, command)
 }
 
 func TestRunStreamedCapturesLines(t *testing.T) {
@@ -88,11 +95,20 @@ func TestRunStreamedCapturesLines(t *testing.T) {
 	if !strings.Contains(joined, `hello world`) {
 		t.Fatalf("日志应包含命令输出，实际: %q", joined)
 	}
+	// 完整命令必须进任务中心记录（任务记录里能直接复制复现）
+	if len(sink.cmds) != 1 || sink.cmds[0] != `echo hello world` {
+		t.Fatalf("应记录完整命令，实际: %v", sink.cmds)
+	}
 }
 
 func TestRunStreamedReportsFailure(t *testing.T) {
 	sink := &logSink{}
-	if err := runStreamed(context.Background(), sink, `false`); err == nil {
+	err := runStreamed(context.Background(), sink, `false`)
+	if err == nil {
 		t.Fatalf("非零退出应返回错误")
+	}
+	// 失败原因里要带上完整命令：用户不必翻日志就知道是哪条命令挂了
+	if !strings.Contains(err.Error(), `命令 false 执行失败`) {
+		t.Fatalf("错误应包含完整命令，实际: %v", err)
 	}
 }

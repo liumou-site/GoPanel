@@ -124,7 +124,7 @@ func (s *StoreService) taskStepInitFiles(tc *storeTaskContext) tasksvc.StepFunc 
 			r.Logf(`无需初始化配置文件（未声明同步或宿主机已有配置），跳过`)
 			return nil
 		}
-		created, err := s.ensureStoreContainerCreated(tc.plan)
+		created, err := s.ensureStoreContainerCreated(ctx, r, tc.plan)
 		if err != nil {
 			return err
 		}
@@ -146,13 +146,12 @@ func (s *StoreService) taskStepInitFiles(tc *storeTaskContext) tasksvc.StepFunc 
 // 已有容器（重装 / 升级）时不再 create：配置初始化是「补缺失」，重建容器徒增
 // 启动与镜像等待时间，且 cp 对已存在的容器同样可用。
 // 返回本次是否真的执行了创建。
-func (s *StoreService) ensureStoreContainerCreated(plan *StoreInstallPlan) (bool, error) {
+func (s *StoreService) ensureStoreContainerCreated(ctx context.Context, r *tasksvc.Runner, plan *StoreInstallPlan) (bool, error) {
 	workDir := workDirOfPlan(plan)
-	running := storeComposeServiceRunning(workDir)
-	if running {
+	if storeComposeServiceRunning(workDir) {
 		return false, nil
 	}
-	out, err := runStoreCompose(storeComposeTimeout, workDir, `create`)
+	out, err := runStoreComposeInTask(ctx, r, workDir, `create`)
 	if err != nil {
 		return false, composeErrWithOutput(fmt.Errorf(`创建容器失败（配置初始化需要容器存在）: %w`, err), out)
 	}
@@ -176,7 +175,7 @@ func (s *StoreService) taskStepStart(tc *storeTaskContext) tasksvc.StepFunc {
 			r.Logf(`跳过容器启动（自动启动=%v，编排文件=%v）`, tc.req.AutoStart, tc.plan.Compose != ``)
 			return nil
 		}
-		out, err := s.startStoreCompose(tc.plan, tc.req.AutoStart)
+		out, err := s.startStoreCompose(ctx, r, tc.plan, tc.req.AutoStart)
 		if out != `` {
 			for _, line := range splitStoreLogLines(out) {
 				r.Logf(`%s`, line)
