@@ -44,6 +44,19 @@ run)
 		elif [ "${FAKE_DELETE}" = "absent" ]; then echo "附件不存在"; exit 1
 		else echo "boom"; exit 1; fi ;;
 	UPLOAD)
+		# 假插件照抄真插件的判定口径：清单字符串与「相对 cwd 的 displayPath」
+		# 逐字比对（micromatch 当 glob 用，但字面串就是相等匹配）。
+		# FAKE_STRICT=1 时只认 dist/<名> 形态 —— 裸文件名一个都不认，
+		# 与 ISSUE #219 现场（cj 打印「检测到文件：[]」后退出码 0）一致。
+		if [ "${FAKE_STRICT:-0}" = "1" ]; then
+			_hit=""
+			for _p in $(printf '%s' "${PLUGIN_ATTACHMENTS:-}" | tr -d '[]"' | tr ',' ' '); do
+				case "$_p" in dist/*) _hit=1 ;; esac
+			done
+			if [ -z "$_hit" ]; then
+				echo "检测到文件： []"; echo "检测不到上传文件，结束上传"; exit 0
+			fi
+		fi
 		if [ "${FAKE_UPLOAD:-ok}" = "ok" ]; then echo "开始上传"; echo "[上传完成]"; exit 0
 		else echo "上传炸了"; exit 1; fi ;;
 	esac ;;
@@ -87,12 +100,20 @@ exit 0
 EOS2
 chmod +x "$WORK/bin/cnb"
 
+# 拉镜像跳板：真实现要 docker，自测里 stub 成「已就绪」
+cat > "$WORK/bin/stub-pull-image" <<'EOS2'
+#!/usr/bin/env bash
+exit 0
+EOS2
+chmod +x "$WORK/bin/stub-pull-image"
+
 run_case() { # run_case <名字> <期望rc> <env...> -- <args...>
   name="$1"; want="$2"; shift 2
   envs=(); while [ "$1" != "--" ]; do envs+=("$1"); shift; done; shift
   set +e
   out="$(env CNB_TOKEN=x CNB_REPO_SLUG=liu/Repo CNB_API_ENDPOINT=http://127.0.0.1:1 \
-    PATH="$WORK/bin:$PATH" RP_SELFTEST_STATE="$WORK/created" "${envs[@]}" bash -c '
+    PATH="$WORK/bin:$PATH" RP_SELFTEST_STATE="$WORK/created" \
+    RELEASE_PLUGIN_PULL_IMAGE=stub-pull-image "${envs[@]}" bash -c '
       . "$RP_PLUGIN_LIB"
       release_plugin_publish "$@"' _ "$@" 2>&1)"
   rc=$?
@@ -129,6 +150,32 @@ chmod +x "$WORK/engine2.sh"
 run_case "空跑 rc=1" 1 FAKE_DELETE=ok -- \
   --release-tag dev --kind pre --delete-old 1 --engine "$WORK/engine2.sh" -- \
   "$WORK/dist/A.txt"
+
+echo "=== 用例 5b：清单形态必须是「相对挂载点」的 dist/<名>（ISSUE #219 回归）==="
+#  ⚠️ 这条专盯根因：插件把清单里的字符串当 glob 去比 displayPath，
+#     而 displayPath 相对 cwd（= 挂载点 /work），所以必须带 `dist/` 这一层。
+#     只给裸文件名的旧写法会让插件「检测到文件：[]」后退出码 0 空跑 ——
+#     这里用 FAKE_STRICT 复现那种插件，清单形态不对就必须判红。
+run_case "dist/<名> 形态通过 rc=0" 0 FAKE_DELETE=absent FAKE_STRICT=1 FAKE_ASSETS=ok -- \
+  --release-tag dev --kind pre --delete-old 0 --engine "$WORK/engine.sh" -- \
+  "$WORK/dist/A.txt" "$WORK/dist/B.txt" >"$WORK/case5b.log" 2>&1
+case5b_rc=$?
+if grep -q '附件清单：\["dist/A.txt"' "$WORK/case5b.log"; then
+	printf '  ✅ 清单带上了 dist/ 前缀（插件侧 displayPath 为 dist/<名>）\n'
+else
+	printf '  ❌ 清单没带 dist/ 前缀 —— 插件会「检测到文件：[]」后退出码 0 空跑\n'
+	grep '附件清单：' "$WORK/case5b.log" | sed 's/^/      | /'
+	RC_ALL=1
+fi
+
+echo "=== 用例 5c：旧写法（裸文件名）就是插件认不出的形态 —— 反例钉住 ==="
+#  这条不复现「插件空跑=0」，而是把判据钉在字符串上：
+#  裸文件名 ≠ displayPath（displayPath 相对挂载点，永远带 dist/ 那一层）。
+_list="$(bash -c '. "$RP_PLUGIN_LIB"; _rp_attach_list "$1"' _ "$WORK/dist/A.txt")"
+case "$_list" in
+*dist/A.txt*) printf '  ✅ 清单形态：%s\n' "$_list" ;;
+*) printf '  ❌ 清单形态不对：%s\n' "$_list"; RC_ALL=1 ;;
+esac
 
 echo "=== 用例 5：回读校验发现附件没挂上 → 判红 ==="
 rm -f "$WORK/created"

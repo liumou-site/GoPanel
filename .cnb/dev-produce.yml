@@ -565,8 +565,16 @@
     fi
     . scripts/cnb/mirror-env.sh
     # 计时（ISSUE #3）：部署是对外可见的副作用，耗时同样要可见
-    bash scripts/cnb/stage-time.sh "官网部署（EdgeOne Pages）" bash scripts/cnb/site-deploy.sh
-    # 部署成功才更新基准（失败时上一条 set -e 已中断，不会走到这里）
+    # ⚠️ 退出码 75 = 额度类失败已被放过（ISSUE #219）：`set -e` 会把这条也掐断，
+    #    所以先兜住再判断 —— 「不判红」只是不判红，不能顺手把基准写回去。
+    _deploy_rc=0
+    bash scripts/cnb/stage-time.sh "官网部署（EdgeOne Pages）" bash scripts/cnb/site-deploy.sh || _deploy_rc=$?
+    if [ "$_deploy_rc" = "75" ]; then
+      echo ">>> 额度类失败已按告警放过（站点未更新）—— 保留旧指纹基准，恢复后仍会补部署"
+      exit 0
+    fi
+    [ "$_deploy_rc" = "0" ] || exit "$_deploy_rc"
+    # 部署成功才更新基准（失败时上一条已中断，不会走到这里）
     SITE_FINGERPRINT_STICKY=1 bash scripts/cnb/site-changed.sh --quiet >/dev/null
     echo ">>> 部署基准已更新（site-fingerprint 写回本次 commit message）"
 
