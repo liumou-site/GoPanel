@@ -57,7 +57,14 @@ run)
 				echo "检测到文件： []"; echo "检测不到上传文件，结束上传"; exit 0
 			fi
 		fi
-		if [ "${FAKE_UPLOAD:-ok}" = "ok" ]; then echo "开始上传"; echo "[上传完成]"; exit 0
+		if [ "${FAKE_UPLOAD:-ok}" = "ok" ]; then
+			# 照抄 2026-10-28 现场真插件的输出形态（cnb-jjk-1k60p73r0-002）：
+			# 逐文件打「<附件名>：上传成功」，收尾只打「结束上传」——
+			# 镜像同步后**不再打「[上传完成]」**，判定必须能靠成功行放行。
+			for _p in $(printf '%s' "${PLUGIN_ATTACHMENTS:-}" | tr -d '[]"' | tr ',' ' '); do
+				if [ -n "$_p" ]; then echo "$_p：上传成功"; fi
+			done
+			echo "结束上传"; exit 0
 		else echo "上传炸了"; exit 1; fi ;;
 	esac ;;
 esac
@@ -138,7 +145,7 @@ run_case "上传失败 rc=1" 1 FAKE_DELETE=ok FAKE_UPLOAD=fail -- \
   --release-tag dev --kind pre --delete-old 1 --engine "$WORK/engine.sh" -- \
   "$WORK/dist/A.txt" "$WORK/dist/B.txt"
 
-echo "=== 用例 4：上传退出码 0 但没有「结束上传」→ 判红（空跑）==="
+echo "=== 用例 4：上传退出码 0 但既没有收尾标记也没有「上传成功」行 → 判红（空跑）==="
 cat > "$WORK/engine2.sh" <<'EOS2'
 #!/usr/bin/env bash
 case "$1" in
@@ -160,10 +167,14 @@ run_case "dist/<名> 形态通过 rc=0" 0 FAKE_DELETE=absent FAKE_STRICT=1 FAKE_
   --release-tag dev --kind pre --delete-old 0 --engine "$WORK/engine.sh" -- \
   "$WORK/dist/A.txt" "$WORK/dist/B.txt" >"$WORK/case5b.log" 2>&1
 case5b_rc=$?
-if grep -q '附件清单：\["dist/A.txt"' "$WORK/case5b.log"; then
-	printf '  ✅ 清单带上了 dist/ 前缀（插件侧 displayPath 为 dist/<名>）\n'
+#  ⚠️ 2026-10-28 翻车回归：清单必须**每个文件只有一条** `dist/<名>`。
+#     曾经每文件给 `dist/<名>` + `./dist/<名>` 两条「兼容」，实机证明
+#     micromatch 对两条都命中 —— 每个产物上传两遍。这里把单条形态钉死。
+if grep -q '附件清单：\["dist/A.txt","dist/B.txt"\]' "$WORK/case5b.log" &&
+	! grep -q '"\./dist/' "$WORK/case5b.log"; then
+	printf '  ✅ 清单为单条 dist/<名> 形态，无 ./dist/ 双前缀\n'
 else
-	printf '  ❌ 清单没带 dist/ 前缀 —— 插件会「检测到文件：[]」后退出码 0 空跑\n'
+	printf '  ❌ 清单形态不对（缺 dist/ 前缀或仍有 ./dist/ 双前缀 → 每文件会上传两遍）\n'
 	grep '附件清单：' "$WORK/case5b.log" | sed 's/^/      | /'
 	RC_ALL=1
 fi
@@ -173,8 +184,9 @@ echo "=== 用例 5c：旧写法（裸文件名）就是插件认不出的形态 
 #  裸文件名 ≠ displayPath（displayPath 相对挂载点，永远带 dist/ 那一层）。
 _list="$(bash -c '. "$RP_PLUGIN_LIB"; _rp_attach_list "$1"' _ "$WORK/dist/A.txt")"
 case "$_list" in
-*dist/A.txt*) printf '  ✅ 清单形态：%s\n' "$_list" ;;
-*) printf '  ❌ 清单形态不对：%s\n' "$_list"; RC_ALL=1 ;;
+'["dist/A.txt"]') printf '  ✅ 清单形态：%s\n' "$_list" ;;
+*./dist*) printf '  ❌ 清单含 ./dist/ 双前缀（每文件会被上传两遍）：%s\n' "$_list"; RC_ALL=1 ;;
+*"dist/A.txt"*) printf '  ❌ 清单形态不对（期望恰为 ["dist/A.txt"]）：%s\n' "$_list"; RC_ALL=1 ;;
 esac
 
 echo "=== 用例 5：回读校验发现附件没挂上 → 判红 ==="

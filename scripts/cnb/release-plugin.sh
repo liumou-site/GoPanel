@@ -43,15 +43,20 @@
 #  的多份记录，客户端按附件时间判新旧也会跟着乱。所以滚动线（dev）先跑一次
 #  DELETE 再 UPLOAD；一次性发布（tag 线）不删，删了等于自己把正式发布挖个洞。
 #
-#  ── 清单里写什么（ISSUE #219 现场，别回退）────────────────
+#  ── 清单里写什么（ISSUE #219 现场 + 2026-10-28 双前缀翻车，别回退）──────
 #  插件把**清单里的字符串当 glob** 去比对「相对 cwd 的 displayPath」，
 #  所以清单必须和挂载布局对齐。我们挂的是 `-v "$workdir:/work/dist:ro" -w /work`，
 #  displayPath 就是 `dist/<名>` —— 只写裸文件名一个字都对不上：
 #  插件打印「检测到文件：[]」后**退出码 0** 收工，附件一个没上去。
 #  （2026-10-28 构建 cnb-0kc-1k60nnrhb-002 就是这么红的：先删后传把旧的
 #    三个归档删了，再「成功」地一个也没传。）
-#  清单形态由 _rp_attach_list 统一给出：`dist/<名>` + `./dist/<名>` 两种前缀，
-#  挂载点常量是 _RP_MOUNT_DIR —— 改挂载布局时两处一起改，别只改一边。
+#  清单形态由 _rp_attach_list 统一给出：每个文件**只给一条** `dist/<名>`。
+#  ⚠️ 曾经同时给 `dist/<名>` + `./dist/<名>` 两条「兼容」——实机构建
+#    （2026-10-28 cnb-jjk-1k60p73r0-002）证明 micromatch 对两条**都匹配**
+#    同一个 displayPath：每个产物被原样上传两遍（5 个附件传了 10 次），
+#    发布页堆出双份记录、白烧一倍带宽。挂载布局由本文件写死，displayPath
+#    恒为 `dist/<名>`，一条就够 —— 别再回退成双前缀。
+#    改挂载布局时这里与 _RP_MOUNT_DIR 一起改，别只改一边。
 #
 #  ── 为什么仍然 `docker run`，而不是 stage 级 `image:` ────────
 #  发布线多数落在自托管节点：官方形态下「构建脚本直接运行在宿主机上」，
@@ -86,6 +91,9 @@ _RP_VERIFY_JSON=/tmp/.cnb-release-verify.json
 # 上传收尾标记：插件完成一次上传时会打这一行。
 #  ⚠️ 必须用 `grep -F` 匹配固定串：它带方括号，当正则用会被解释成字符类，
 #     于是「明明打了这一行也说没打到」（本地演练已复现）。
+#  ⚠️ 插件镜像跟官方同步、收尾话术会漂（2026-10-28 现场镜像只打「结束上传」，
+#     不再打这一行）：所以标记缺失**不单独判红**，还要看逐文件「上传成功」
+#     条数（见 release_plugin_publish 里的上传判定）。
 _RP_DONE_MARKER='[上传完成]'
 
 _rp_log() { printf '[release-plugin] %s\n' "$*"; }
@@ -339,9 +347,10 @@ release_plugin_run() {
 #    旧写法只给裸文件名（`GoPanel-linux-amd64.tar.gz`），一个字都对不上：
 #    插件打印「检测到文件：[]」然后**退出码 0** 收工（静默空跑），
 #    我们的收尾标记判定把它抓成红 —— 红对了，但根因在清单形态。
-#    现在按「挂载点到产物目录」的相对前缀拼清单，两种前缀都给上：
-#    `dist/xxx`（本次实配）与 `./dist/xxx`（工作目录 = 产物目录的形态也认）。
-#    别换成绝对路径：`/work/dist/xxx` 同样一个字都对不上。
+#    改挂载布局时这里与 _RP_MOUNT_DIR 一起改，别只改一边（ISSUE #219）。
+#    ⚠️ 每个文件只给一条：2026-10-28 实机（cnb-jjk-1k60p73r0-002）证明
+#       `dist/<名>` 与 `./dist/<名>` 两条会被 micromatch 同时命中，
+#       每个产物上传两遍 —— 双前缀「兼容」是白烧带宽 + 发布页堆双份。
 _rp_attach_rel() {
 	printf '%s/%s' "$_RP_MOUNT_DIR" "$(basename "$1")"
 }
@@ -349,7 +358,7 @@ _rp_attach_list() {
 	local out="[" sep="" rel
 	for f in "$@"; do
 		rel="$(_rp_attach_rel "$f")"
-		out="$out$sep\"$rel\",\"./$rel\""
+		out="$out$sep\"$rel\""
 		sep=","
 	done
 	printf '%s]' "$out"
@@ -409,7 +418,9 @@ release_plugin_verify() {
 #   --delete-old 0|1           先删同名附件再传，默认 0（滚动覆盖给 1）
 #   --image <ref>              插件镜像，默认 ATTACHMENTS_IMAGE / 官方同步镜像
 #   --engine <path>            容器引擎，默认自动探测
-#   --require-marker <text>    上传日志里必须出现的收尾标记，默认 [上传完成]
+#   --require-marker <text>    上传日志里希望出现的收尾标记，默认 [上传完成]
+#                              （标记缺失但逐文件「上传成功」条数够也算过：
+#                               插件镜像跟官方同步，收尾话术会漂）
 # ------------------------------------------------------------
 release_plugin_publish() {
 	local tag="" repo="${CNB_REPO_SLUG:-}" name="" notes="" notes_file="" kind="stable"
@@ -573,14 +584,34 @@ release_plugin_publish() {
 		fi
 		return 1
 	fi
-	if [ -n "$marker" ] && ! grep -qF -- "$marker" "$_RP_UPLOAD_LOG"; then
-		{
-			_rp_err "插件跑了，但没有走到「$marker」—— 上传逻辑没有真正完成"
-			printf '  · 插件：%s\n' "$image"
-			printf '  · 镜像入口 / 架构：\n'
-			"$engine" image inspect -f '    Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} Os/Arch={{.Os}}/{{.Architecture}}' "$image" 2>&1 | sed 's/^/  /'
-		} >&2
-		return 1
+	# ── 上传判定（2026-10-28 放宽，别回退成「只认收尾标记」）──────────
+	#  退出码 0 ≠ 传完了，但「传没传完」也不能只押在收尾标记上：
+	#  插件镜像跟官方同步，收尾话术会漂 —— 2026-10-28 现场
+	#  （cnb-jjk-1k60p73r0-002）镜像只打「结束上传」，不再打「[上传完成]」，
+	#  10 个附件全部上传成功却被判红。现在两条证据**任满足其一**即放行：
+	#    ① 收尾标记（默认 [上传完成]，--require-marker 可换）；
+	#    ② 日志里逐文件「上传成功」条数 ≥ 清单文件数（插件每个文件传完
+	#       都打一行「<附件名>：上传成功」，这是比收尾话术更硬的证据）。
+	#  两条都没有 = 空跑（ISSUE #219：检测到文件：[] 后退出码 0），照旧判红；
+	#  真正的兜底仍是后面的回读校验 —— 附件没挂上版本，怎么都过不去。
+	#  ⚠️ grep -c 无匹配时退出码 1：命令替换必须带 `|| :`，否则 set -e
+	#     会在这里把整个 publish 掐掉（本文件其他地方的同类教训同源）。
+	local expect=${#abs[@]} okcnt=0
+	okcnt="$(grep -c '上传成功' "$_RP_UPLOAD_LOG" 2>/dev/null || :)"
+	case "$okcnt" in '' | *[!0-9]*) okcnt=0 ;; esac
+	if ! grep -qF -- "$marker" "$_RP_UPLOAD_LOG"; then
+		if [ "$okcnt" -ge "$expect" ]; then
+			_rp_log "⚠️ 上传日志里没有「$marker」，但逐文件「上传成功」$okcnt/$expect 条 —— 按成功行放行"
+		else
+			{
+				_rp_err "插件跑了，但上传没有真正完成（标记「$marker」缺失，「上传成功」$okcnt/$expect 条）"
+				printf '  · 插件：%s\n' "$image"
+				printf '  · 清单：%s\n' "$list"
+				printf '  · 镜像入口 / 架构：\n'
+				"$engine" image inspect -f '    Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} Os/Arch={{.Os}}/{{.Architecture}}' "$image" 2>&1 | sed 's/^/  /'
+			} >&2
+			return 1
+		fi
 	fi
 	_rp_log "✓ Release $tag 附件上传完成"
 
