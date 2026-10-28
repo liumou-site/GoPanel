@@ -2048,14 +2048,34 @@ for _f in scripts/cnb/build-binaries.sh scripts/cnb/frontend-install.sh; do
 	fi
 done
 # ②' 构建脚本仍须按职责引用 go / node 镜像；容器内不得现场装包
-for _f in scripts/cnb/build-binaries.sh scripts/cnb/release-upload-assets.sh scripts/cnb/frontend-install.sh; do
+#
+#  口径分两档（2026-10-28，ISSUE #212 订正）：
+#    · 构建脚本（build-binaries / frontend-install）**一律不许**装包：
+#      编译环境必须由镜像决定，装包是又一条会红的路径（ISSUE #184）。
+#    · 上传脚本（release-upload-assets）**允许**在「缺件兜底」时补工具：
+#      ATTACHMENTS_IMAGE 是上游同步的插件镜像，带不带 cnb / curl 归上游
+#      （ISSUE #210 实测都缺）。用户拍板不自建镜像，那补缺只能就地补。
+#      约束从「不许装」改成「装了必须是对的那几件、且只进 /tmp 前缀」：
+#      不许换基础镜像、不许污染系统路径、不许把 node 也重装一遍。
+for _f in scripts/cnb/build-binaries.sh scripts/cnb/frontend-install.sh; do
 	if grep -nE '^[^#]*(npm install -g|apk add)' "$_f" >/dev/null 2>&1; then
-		bad "$_f 仍在容器内装包 —— 工具链应由镜像提供，装包是又一条会红的路径"
+		bad "$_f 仍在容器内装包 —— 构建环境必须由镜像决定（ISSUE #184）"
 		grep -nE '^[^#]*(npm install -g|apk add)' "$_f" >&2 || true
 	else
 		ok "$_f 无容器内装包"
 	fi
 done
+# 上传脚本：装包必须有边界约束，否则就是 ISSUE #184 的老路
+_u=scripts/cnb/release-upload-assets.sh
+if ! grep -qE '^[^#]*(npm install -g|apk add|apt-get install)' "$_u"; then
+	ok "$_u 无容器内装包（上传镜像自带工具，走就地执行）"
+elif grep -qF -- '--prefix /tmp/.upload-tools' "$_u" &&
+	grep -qF -- '--root /tmp/.upload-tools' "$_u" &&
+	grep -qF 'UPLOAD_PREP_IMAGE' "$_u"; then
+	ok "$_u 缺件补齐有边界：只装 cnb / curl、只进 /tmp/.upload-tools、用独立通用镜像"
+else
+	bad "$_u 容器内装包缺边界（必须 --prefix/--root 到 /tmp/.upload-tools 且走 UPLOAD_PREP_IMAGE）——否则等于 ISSUE #184 的老路"
+fi
 if grep -qE '^[^#]*docker_run "\$GOLANG_IMAGE"' scripts/cnb/build-binaries.sh &&
 	grep -qE '^[^#]*docker_run "\$NODE_IMAGE"' scripts/cnb/build-binaries.sh; then
 	ok "build-binaries.sh 按职责引用 GOLANG_IMAGE / NODE_IMAGE"

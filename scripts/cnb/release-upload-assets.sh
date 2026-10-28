@@ -114,6 +114,11 @@ fi
 # 内容归上游，本仓库不自建；缺口在上游修。兜底值与 .cnb/env.yml /
 # image-env.sh 同源，仍是「一处改、处处生效」。
 UPLOAD_IMAGE="${UPLOAD_IMAGE:-${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}}"
+# 容器里补齐工具链时用的一面**通用**镜像（有 npm → 能装 cnb CLI；有 apk/apt → 能装 curl）。
+# 缺件就地补，不自建镜像、不改上游 —— 见 1.3 段。
+UPLOAD_PREP_IMAGE="${UPLOAD_PREP_IMAGE:-${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}}"
+# 容器名固定下来：缺件时 uploader 会停在这个容器里，宿主机据此再补工具链（1.3 段）
+UPLOAD_CTR="gopanel-upload-$$"
 
 log() { printf '[release-upload] %s\n' "$*"; }
 
@@ -214,18 +219,22 @@ log "版本=${TAG} 仓库=${REPO} 产物目录=${DIST_DIR}"
 log "上传模式：$MODE（宿主机 node+cnb=$HAVE_HOST_TOOLS 容器引擎=$ENGINE_READY 镜像=$UPLOAD_IMAGE）"
 
 # ------------------------------------------------------------
-# 1.2 容器模式：确保上传镜像在本地（显式 pull + 有限重试，ISSUE #174）
+# 1.2 容器模式：确保上传镜像与本容器在本地（显式 pull + 有限重试，ISSUE #174）
 #  `docker run` 对本地没有的镜像是**隐式拉取**，失败时只抛引擎级
 #  ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉、失败在第几层。
 #  镜像内容归上游（本仓库不自建，见上），这里只负责把它拿到本地。
 # ------------------------------------------------------------
-if [ "$MODE" = "container" ] && ! "$ENGINE_BIN" image inspect "$UPLOAD_IMAGE" >/dev/null 2>&1; then
-	cnb_pull_image "$ENGINE_BIN" "$UPLOAD_IMAGE" || {
-		printf '[release-upload] ❌ 上传镜像不可用（拉取重试后仍失败）：%s\n' "$UPLOAD_IMAGE" >&2
-		printf '[release-upload]    这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是上传逻辑问题；\n' >&2
-		printf '[release-upload]    明细见上方 [toolchain-image] 输出；可用 CNB_IMAGE_PULL_RETRY 放大重试。\n' >&2
-		exit 1
-	}
+if [ "$MODE" = "container" ]; then
+	for _img in "$UPLOAD_IMAGE" "$UPLOAD_PREP_IMAGE"; do
+		"$ENGINE_BIN" image inspect "$_img" >/dev/null 2>&1 && continue
+		cnb_pull_image "$ENGINE_BIN" "$_img" || {
+			printf '[release-upload] ❌ 镜像不可用（拉取重试后仍失败）：%s\n' "$_img" >&2
+			printf '[release-upload]    这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是上传逻辑问题；\n' >&2
+			printf '[release-upload]    明细见上方 [toolchain-image] 输出；可用 CNB_IMAGE_PULL_RETRY 放大重试。\n' >&2
+			exit 1
+		}
+	done
+	unset _img
 fi
 
 # ------------------------------------------------------------
@@ -473,44 +482,110 @@ else
 	#  覆盖入口之后，脚本才是容器的主进程；同时不再 `-u $(id -u):$(id -g)`：
 	#  插件镜像的工作区属主由它自己处理，强行换成宿主 uid 反而可能写不进去。
 	#
-	#  ── 为什么容器里不做任何安装动作（ISSUE #196 / #184 / #249 / #210）──
+	#  ── 工具链缺件：就地补，不在 docker run 里现装（ISSUE #196 / #184 / #249 / #210 / #212）──
 	#  上传要三件东西：node（解析 cnb CLI 的 verbose JSON）、cnb（发布 API）、
 	#  curl（PUT 预签名地址）。它们**是否在镜像里由上游同步决定**，不是约定：
-	#  历史上 `apk add curl`（非 alpine 底座 → `sh: apk: not found`，还给出
-	#  错误归因）与漏装（上传阶段 127）都翻过车，运行期装包是又一条会红的路径。
-	#  所以容器这条路**先自检、缺什么说什么**：缺任何一件就判红并点名，
-	#  让人一眼看出"是这面镜像不通用"，而不是猜脚本逻辑。
+	#  历史上 `docker run` 里现装（非 alpine 底座 → `sh: apk: not found`，还给出
+	#  错误归因）与漏装（上传阶段 127）都翻过车，所以**不在上传容器里装**。
+	#  现在的口径（1.3 段）：容器只自检，缺件就以退出码 3 停下并写清单；
+	#  宿主机用通用镜像把缺的那几件装进 /tmp/.upload-tools，再 start 续跑。
+	#  镜像内容仍归上游 —— 本仓库不建镜像、不改上游，缺件也不判假绿。
 	# ⚠️ 用带引号的 heredoc 定义自检串：内部 $-展开全部推迟到容器里执行，
 	#    不必层层转义（与上面 UPLOAD_SCRIPT 同一写法）。
 	read -r -d '' CONTAINER_PREP <<'PREP_EOF' || true
+# 补齐工具链后重跑时，PATH 里要带上宿主补好的前缀（第一次跑时目录还不存在）
+[ -d /tmp/.upload-tools/bin ] && PATH="/tmp/.upload-tools/bin:$PATH" && export PATH
 echo "[release-upload] 容器入口已覆盖为 sh：$(uname -s)/$(uname -m)"
 _missing=''
 for _t in node cnb curl; do
   command -v "$_t" >/dev/null 2>&1 || _missing="$_missing $_t"
 done
 if [ -n "$_missing" ]; then
-  echo "[release-upload] ❌ 上传镜像缺少工具：$_missing" >&2
-  echo "[release-upload]    镜像：$UPLOAD_IMAGE" >&2
-  echo "[release-upload]    它是 CNB 官方「上传 Release 附件」插件镜像，内容由上游同步决定，" >&2
-  echo "[release-upload]    **不保证**带 node / cnb / curl（ISSUE #210）—— 缺件去上游修。" >&2
-  echo "[release-upload]    临时排障可换一面现成镜像：UPLOAD_IMAGE=<带 node+cnb+curl 的镜像>。" >&2
-  exit 1
+  # 懒补齐消息只留一处：宿主机据此决定补哪几件
+  printf '%s\n' "$_missing" > /tmp/.upload-missing
+  exit 3
 fi
 echo "[release-upload] 工具就绪：node $(node -v 2>/dev/null) / cnb $(command -v cnb) / $(curl --version 2>/dev/null | head -n 1)"
 PREP_EOF
-	set +e
-	"$ENGINE_BIN" run --rm \
-		--entrypoint sh \
-		-e HOME=/tmp \
-		-e TAG -e REPO -e MAKE_LATEST -e PRERELEASE -e DIST_DIR \
-		-e UPLOAD_IMAGE \
-		-e RELEASE_NOTES \
-		-e CNB_TOKEN -e CNB_WEB_ENDPOINT -e CNB_COMMIT \
-		-v "$ROOT_DIR:/work" -w /work \
-		"$UPLOAD_IMAGE" -c "$CONTAINER_PREP
+
+	# 补齐工具链的执行体（在 UPLOAD_PREP_IMAGE 里跑，与上传容器共享 /tmp）。
+	# 只装缺的：curl 走包管理器装进 /tmp 前缀，cnb 走 npm 装进同一前缀。
+	# ⚠️ 别「一次到位」把三件都装 —— node 是镜像自带的，重装只是多一条失败路径。
+	read -r -d '' UPLOAD_PREP_SCRIPT <<'PREP_TOOLS_EOF' || true
+set -e
+export PATH="/tmp/.upload-tools/bin:$PATH"
+mkdir -p /tmp/.upload-tools/bin
+if ! command -v curl >/dev/null 2>&1; then
+  if command -v apk >/dev/null 2>&1; then
+    apk add --no-cache --root /tmp/.upload-tools --initdb curl ca-certificates >/dev/null
+  elif command -v apt-get >/dev/null 2>&1; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq >/dev/null
+    apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+  else
+    echo "[release-upload] ❌ 通用镜像既没有 apk 也没有 apt-get，装不了 curl" >&2
+    exit 1
+  fi
+fi
+if ! command -v cnb >/dev/null 2>&1; then
+  npm install -g --no-audit --no-fund --prefix /tmp/.upload-tools @cnbcool/cnb-cli >/dev/null
+fi
+# 装完当场自证：缺一件就别续跑了，就地判红说清楚
+for _t in node cnb curl; do
+  command -v "$_t" >/dev/null 2>&1 || { echo "[release-upload] ❌ 补齐后仍缺 $_t" >&2; exit 1; }
+done
+echo "[release-upload] ✓ 工具链已补齐：node $(node -v) / cnb $(command -v cnb) / $(curl --version | head -n 1)"
+PREP_TOOLS_EOF
+	# 容器怎么跑：用命名容器（不用 --rm），缺件时才能停下来补工具链再续跑。
+	# 收尾统一 docker rm -f，退出路径都走到下面那段。
+	_run_upload() {
+		set +e
+		"$ENGINE_BIN" run --name "$UPLOAD_CTR" \
+			--entrypoint sh \
+			-e HOME=/tmp \
+			-e TAG -e REPO -e MAKE_LATEST -e PRERELEASE -e DIST_DIR \
+			-e UPLOAD_IMAGE \
+			-e RELEASE_NOTES \
+			-e CNB_TOKEN -e CNB_WEB_ENDPOINT -e CNB_COMMIT \
+			-v "$ROOT_DIR:/work" -w /work \
+			"$UPLOAD_IMAGE" -c "$CONTAINER_PREP
 $UPLOAD_SCRIPT" 2>&1 | tee /tmp/gopanel-upload.log
-	_rc=${PIPESTATUS[0]}
-	set -e
+		_rc=${PIPESTATUS[0]}
+		set -e
+	}
+
+	# ── 补工具链（1.3 段的落地）──────────────────────────────────
+	# 只装缺的那几件，且只装在 /tmp/.upload-tools 前缀里：不改镜像、不碰仓库。
+	# 补的容器要跟上传容器**共享 /tmp**，否则补好的东西传到不进去 ——
+	# 用 `--volumes-from $UPLOAD_CTR`（上传容器已在 /tmp 上写了缺件清单，共享天然成立）。
+	_upload_prepare() {
+		log "就地补齐上传工具链：$1（通用镜像 $UPLOAD_PREP_IMAGE，前缀 /tmp/.upload-tools）"
+		set +e
+		"$ENGINE_BIN" run --rm --volumes-from "$UPLOAD_CTR" --entrypoint sh \
+			-e HOME=/tmp \
+			"$UPLOAD_PREP_IMAGE" -c "$UPLOAD_PREP_SCRIPT" 2>&1 | tee -a /tmp/gopanel-upload.log
+		_prep_rc=${PIPESTATUS[0]}
+		set -e
+		[ "$_prep_rc" -eq 0 ] || {
+			printf '[release-upload] ❌ 补齐上传工具链失败（退出码 %s）\n' "$_prep_rc" >&2
+			printf '[release-upload]    通用镜像：%s\n' "$UPLOAD_PREP_IMAGE" >&2
+			printf '[release-upload]    换一面带 npm + apk/apt 的镜像排障：UPLOAD_PREP_IMAGE=<镜像>\n' >&2
+			exit 1
+		}
+	}
+
+	_run_upload
+	# 缺件时上传容器以 3 退出：说明「上传逻辑没启动」的原因是工具链，不是脚本逻辑。
+	# 容器此时**停着但还在**（没 --rm），补好的东西靠 --volumes-from 写进它的 /tmp，
+	# 再 start 续跑一次 —— 工作区、环境变量都是原来那份，不用重建。
+	if [ "$_rc" -eq 3 ]; then
+		_upload_prepare "$("$ENGINE_BIN" exec -i "$UPLOAD_CTR" cat /tmp/.upload-missing 2>/dev/null || echo 未知)"
+		set +e
+		"$ENGINE_BIN" start -a "$UPLOAD_CTR" 2>&1 | tee /tmp/gopanel-upload.log
+		_rc=${PIPESTATUS[0]}
+		set -e
+	fi
+	"$ENGINE_BIN" rm -f "$UPLOAD_CTR" >/dev/null 2>&1 || true
 
 	# ── 证据校验：容器「跑完了」不等于「活干了」──────────────────
 	# 2026-10-28 现场（本 ISSUE）：`docker run` 退出码 1，而日志里除了
