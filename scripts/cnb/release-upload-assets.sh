@@ -27,8 +27,10 @@ set -eu
 #  ── 镜像：发版附件上传专用（2026-10-27，ISSUE #196）─────────────
 #  容器模式用 `.cnb/env.yml` 的 **ATTACHMENTS_IMAGE**：
 #    docker.cnb.cool/liumou_site/docker/attachments:latest
-#  它是 **CNB 官方镜像的同步镜像**，上传要用的三件东西开箱可用：
-#    node（解析 cnb CLI 的 verbose JSON）+ cnb（发布 API）+ curl（PUT 预签名地址）。
+#  它是**本仓库自建的镜像**（ISSUE #210）：.cnb/tools/attachments-image/Dockerfile
+#  在 NODE_IMAGE 上装 cnb CLI 与 curl，由 scripts/cnb/attachments-image.sh
+#  构建并在容器内自证 node / cnb / curl 三件俱全，tag 用 Dockerfile 指纹。
+#    node（解析 cnb CLI 的 verbose JSON）+ cnb（发布 API）+ curl（PUT 预签名地址）
 #  于是容器里**零安装**：不装 cnb CLI、不装 curl、不猜发行版。
 #
 #  为什么不再借 `node:latest`（两次现场，别回退）：
@@ -90,7 +92,7 @@ if [ -f scripts/cnb/mirror-env.sh ]; then
 	# shellcheck disable=SC1091
 	. scripts/cnb/mirror-env.sh
 fi
-# 镜像地址唯一来源（提供 ATTACHMENTS_IMAGE = CNB 官方镜像的同步镜像）
+# 镜像地址唯一来源（提供 ATTACHMENTS_IMAGE = 本仓库自建的上传工具链镜像）
 if [ -f scripts/cnb/image-env.sh ]; then
 	CNB_IMAGE_QUIET=1
 	export CNB_IMAGE_QUIET
@@ -106,7 +108,7 @@ fi
 # 上传用镜像（容器兜底模式）：**本仓库自建的 attachments 镜像**
 # （.cnb/tools/attachments-image/Dockerfile：NODE_IMAGE + curl + cnb CLI，
 #  由 scripts/cnb/attachments-image.sh 构建并用容器内自证把关）。
-# 不再借 CNB 官方「上传 Release 附件」插件镜像：那面镜头的实际内容只有
+# 不再借 CNB 官方「上传 Release 附件」插件镜像：那面镜像的实际内容只有
 # entrypoint.js 及它的最小依赖，实测缺 cnb / curl（ISSUE #210）。
 # 地址与 .cnb/env.yml / image-env.sh 同源，仍是「一处改、处处生效」。
 UPLOAD_IMAGE="${UPLOAD_IMAGE:-${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}}"
@@ -475,37 +477,42 @@ if [ "$MODE" = "host" ]; then
 	export PATH
 	printf '%s\n' "$UPLOAD_SCRIPT" | bash
 else
-	log "容器执行：$ENGINE_BIN run --entrypoint sh $UPLOAD_IMAGE（插件镜像，必须覆盖入口；工具以实测为准）"
-	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）：
-	# `docker run` 对本地没有的镜像是**隐式拉取**，失败时只抛引擎级
-	# ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉、失败在第几层。
-	cnb_pull_image "$ENGINE_BIN" "$UPLOAD_IMAGE" || {
-		printf '[release-upload] ❌ 上传镜像不可用（拉取重试后仍失败）：%s\n' "$UPLOAD_IMAGE" >&2
-		printf '[release-upload]    这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是上传逻辑问题；\n' >&2
-		printf '[release-upload]    明细见上方 [toolchain-image] 输出；可用 CNB_IMAGE_PULL_RETRY 放大重试。\n' >&2
-		exit 1
-	}
+	log "容器执行：$ENGINE_BIN run --entrypoint sh $UPLOAD_IMAGE（镜像由本仓库构建，工具以实测为准）"
+	# 镜像**已在 1.2 段确保就位**（本地有 / 远端拉到 / 就地构建 三选一），
+	# 这里不再拉一遍：dev 线的 @latest 是**可变 tag**，多拉一次就可能把刚
+	# 就位的那面换掉，本地已有镜像时更是白付一层网络。
+	# 万一走到这里镜像还是不在（外部传进来的 UPLOAD_IMAGE），再显式 pull +
+	# 有限重试，把「哪面镜像在拉、失败在第几层」打进日志（ISSUE #174）。
+	if ! "$ENGINE_BIN" image inspect "$UPLOAD_IMAGE" >/dev/null 2>&1; then
+		cnb_pull_image "$ENGINE_BIN" "$UPLOAD_IMAGE" || {
+			printf '[release-upload] ❌ 上传镜像不可用（拉取重试后仍失败）：%s\n' "$UPLOAD_IMAGE" >&2
+			printf '[release-upload]    这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是上传逻辑问题；\n' >&2
+			printf '[release-upload]    明细见上方 [toolchain-image] 输出；可用 CNB_IMAGE_PULL_RETRY 放大重试。\n' >&2
+			exit 1
+		}
+	fi
 	# ⚠️ 容器以当前用户跑（产物 / 挂载目录属主正确）；整个仓库挂进 /work，
 	#    dist/ 里的大二进制不必额外拷贝。CNB_TOKEN 走 -e 传值，不落命令行、不进日志。
 	#    ⚠️ 脚本**不能**走 stdin 管道给 `sh -c`：那样 $0/$1 归属会变，函数里的
 	#    `"$1"`（json_field 的字段名）会取到错的值甚至触发 set -u 报错。
 	#    这里把整段脚本作为 `sh -c` 的**单个参数**传入，位置参数语义最干净。
 	#
-	#  ── 必须 --entrypoint sh（ISSUE #208 现场）────────────────────
-	#  ATTACHMENTS_IMAGE 是**插件镜像**：Entrypoint=["/plugins/dist/entrypoint.js"]。
-	#  不带 `--entrypoint` 时 `docker run <镜像> sh -c "..."` 里的 `sh -c "..."`
-	#  会被当作**插件的入参**吞掉，容器继续跑插件逻辑 —— 构建日志里只剩一句
-	#  「没有需要处理的附件」，我们自己的启动横幅一行都没有（构建 cnb-ir5-1k603n2ut-002）。
-	#  覆盖入口之后，脚本才是容器的主进程；同时不再 `-u $(id -u):$(id -g)`：
-	#  插件镜像的工作区属主由它自己处理，强行换成宿主 uid 反而可能写不进去。
+	#  ── 保留 --entrypoint sh（ISSUE #208 / #210）────────────────
+	#  镜像换成本仓库自建的之后，入口已不是插件入口（Dockerfile 末尾
+	#  `ENTRYPOINT []` / `CMD ["sh"]`），但仍**显式覆盖**：
+	#    · 历史现场（#208）：插件镜像把 `sh -c` 当入参吞掉，日志里只剩一句
+	#      「没有需要处理的附件」，启动横幅一行都没有（cnb-ir5-1k603n2ut-002）；
+	#    · 换基础镜像 / 改 CMD 时不值得再赌一次入口语义。
+	#  同时不再 `-u $(id -u):$(id -g)`：工作区属主由镜像自己处理，
+	#  强行换成宿主 uid 反而可能写不进去。
 	#
-	#  ── 为什么容器里不做任何安装动作（ISSUE #196 / #184 / #249）────
+	#  ── 为什么容器里不做任何安装动作（ISSUE #196 / #184 / #249 / #210）──
 	#  上传要三件东西：node（解析 cnb CLI 的 verbose JSON）、cnb（发布 API）、
-	#  curl（PUT 预签名地址）。它们**是否在镜像里由上游同步决定**，不是约定：
-	#  历史上 `apk add curl`（非 alpine 底座 → `sh: apk: not found`，还给出
-	#  错误归因）与漏装（上传阶段 127）都翻过车。
-	#  所以容器这条路**先自检、缺什么说什么**：缺任何一件就判红并点名，
-	#  让人一眼看出"是这面镜像不通用"，而不是猜脚本逻辑。
+	#  curl（PUT 预签名地址）。它们由镜像提供：.cnb/tools/attachments-image/
+	#  Dockerfile 装 cnb CLI 与 curl，构建脚本在容器内自证三件都在。
+	#  历史上 `apk add curl`（非 alpine 底座 → `sh: apk: not found`）与漏装
+	#  （上传阶段 127）都翻过车，运行期装包是又一条会红的路径。
+	#  所以容器这条路**先自检、缺什么说什么**：缺任何一件就判红并点名镜像定义。
 	# ⚠️ 用带引号的 heredoc 定义自检串：内部 $-展开全部推迟到容器里执行，
 	#    不必层层转义（与上面 UPLOAD_SCRIPT 同一写法）。
 	read -r -d '' CONTAINER_PREP <<'PREP_EOF' || true
@@ -517,9 +524,9 @@ done
 if [ -n "$_missing" ]; then
   echo "[release-upload] ❌ 上传镜像缺少工具：$_missing" >&2
   echo "[release-upload]    镜像：$UPLOAD_IMAGE" >&2
-  echo "[release-upload]    它是 CNB 官方「上传 Release 附件」插件镜像，内容由上游同步决定，" >&2
-  echo "[release-upload]    **不保证**带 node / cnb / curl —— 容器这条路只是兜底。" >&2
-  echo "[release-upload]    正规解：让上传落在自带 node + cnb 的节点上（就地模式）。" >&2
+  echo "[release-upload]    镜像内容由 .cnb/tools/attachments-image/Dockerfile 决定" >&2
+  echo "[release-upload]    （ISSUE #210：不再猜上游同步了什么，镜像由本仓库自己建）。" >&2
+  echo "[release-upload]    修复：Dockerfile 补齐缺的那件 → bash scripts/cnb/attachments-image.sh" >&2
   exit 1
 fi
 echo "[release-upload] 工具就绪：node $(node -v 2>/dev/null) / cnb $(command -v cnb) / $(curl --version 2>/dev/null | head -n 1)"
