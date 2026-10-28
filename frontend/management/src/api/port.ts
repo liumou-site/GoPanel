@@ -5,6 +5,7 @@ import type {
   PortDetailResult,
   PortListResult,
   PortNetSpeedResult,
+  PortReleaseResult,
 } from "@/types/port/response";
 
 export function getPortList(
@@ -35,5 +36,14 @@ export function getPortNetSpeed() {
   return request<PortNetSpeedResult>({
     url: "/port/net-speed",
     method: "GET",
+  });
+}
+
+/** 一键放行端口（联动防火墙补一条入站 allow 规则；已放行时幂等返回） */
+export function releasePort(port: number, protocol?: string) {
+  return request<PortReleaseResult>({
+    url: "/port/release",
+    method: "POST",
+    data: protocol ? { port, protocol } : { port },
   });
 }

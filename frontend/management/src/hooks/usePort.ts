@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { message } from "antd";
-import { getPortDetail, getPortList } from "@/api/port";
+import { getPortDetail, getPortList, releasePort } from "@/api/port";
 import type {
   ListeningPort,
   PortFirewallRule,
@@ -50,6 +50,7 @@ export function usePort() {
   const [detail, setDetail] = useState<ListeningPort | null>(null);
   const [detailRules, setDetailRules] = useState<PortFirewallRule[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [releasing, setReleasing] = useState(false);
 
   const load = useCallback(
     async (override?: Partial<PortFiltersValue>) => {
@@ -112,6 +113,31 @@ export function usePort() {
     }
   }, []);
 
+  /**
+   * 一键放行当前详情里的端口：防火墙放宽后立刻重拉详情（刷新放行状态与
+   * 命中的规则），再刷新列表，页面上的状态标签随之变绿。
+   */
+  const release = useCallback(async () => {
+    if (!detail) return;
+    setReleasing(true);
+    try {
+      const res = await releasePort(detail.port, detail.protocol);
+      if (res.existed) {
+        message.info(res.message || "该端口已在防火墙放行");
+      } else {
+        message.success(res.message || "已放行该端口");
+      }
+      const fresh = await getPortDetail(detail.port, detail.protocol);
+      setDetail(fresh.port);
+      setDetailRules(fresh.rules || []);
+      await load();
+    } catch (err) {
+      message.error(reportError(err, "放行端口失败"));
+    } finally {
+      setReleasing(false);
+    }
+  }, [detail, load]);
+
   return {
     data,
     rows,
@@ -122,6 +148,8 @@ export function usePort() {
     detail,
     detailRules,
     detailLoading,
+    releasing,
+    release,
     closeDetail: () => setDetailOpen(false),
     load,
     changeFilter,

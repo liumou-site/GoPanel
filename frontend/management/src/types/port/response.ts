@@ -139,3 +139,17 @@ export interface PortNetSpeedResult {
   /** 下行数据：进程数量 */
   total: number;
 }
+
+/** 端口一键放行结果 */
+export interface PortReleaseResult {
+  /** 下行数据：放行的端口号 */
+  port: number;
+  /** 下行数据：协议 tcp/udp */
+  protocol: string;
+  /** 下行数据：实际下发的防火墙实现 */
+  backend: string;
+  /** 下行数据：是否已有放行规则（true = 本次未重复下发） */
+  existed: boolean;
+  /** 下行数据：结果说明（可直接展示） */
+  message: string;
+}
