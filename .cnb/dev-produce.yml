@@ -553,6 +553,12 @@
   ifModify: !reference [.paths-website]
   script: |
     set -e
+    # ── EdgeOne 账号额度用尽时是否判红（ISSUE #208）───────────────
+    #  默认 **不设** = 判红：官网是 push 线一等产物，「静默停更」比红更贵。
+    #  额度是**账号级**的（Build count exceeds monthly limit 按账号算，不按项目），
+    #  用完只能等下个计费周期或在控制台提额 —— 这段时间里每次 push 都会红。
+    #  真要临时放行：在这里设 `export SITE_DEPLOY_ALLOW_QUOTA_FAIL=1`
+    #  （脚本的额度分支会读它：告警跳过、不判红，指纹同步写回，恢复后不会突然补更）。
     if [ "$(bash scripts/cnb/site-changed.sh --quiet)" = "false" ]; then
       echo ">>> 官网改动判据：站点产物未变 —— 跳过部署（ISSUE #196）"
       exit 0
