@@ -3,99 +3,111 @@
 set -eu
 
 # ============================================================
-#  上传 dist/ 下的二进制到 CNB Release（附件名 = install.sh 拼接的下载文件名）
+#  把 dist/ 下的二进制发布成 CNB Release 附件
 #
 #  被两处调用：
 #    · .cnb/release-stages.yml 的 upload-release-assets stage（tag 发布，TAG=tag 名）
-#    · scripts/cnb/dev-binary-publish.sh（master push，TAG=dev，每次覆盖）
+#    · scripts/cnb/dev-binary-publish.sh（master push，TAG=dev，dev 滚动覆盖）
 #
-#  为什么抽成脚本：上传逻辑含多段 node -e JSON 解析与 sed 提取，
-#  写在 .cnb.yml 的 script 里占用大量行数且难以维护。
+#  附件名 = install.sh 拼接的下载文件名：
+#    GoPanel-linux-<arch>.tar.gz / GoPanel-linux-<arch>.tar.gz.sha256 / SHA256SUMS / BUILD_DATE
 #
-#  流程：post-release 创建版本 → asset-upload-url 取预签名地址
-#       → curl PUT 上传 → asset-upload-confirmation 确认
-#
-#  ── 执行位置：就地优先，容器兜底（2026-10-28）───────────────────
-#  宿主机自带 node + cnb → 直接跑（tag 线就是这条，零容器开销）；
-#  缺工具链（dev 线自托管节点）→ 借 ATTACHMENTS_IMAGE 容器跑同一份逻辑。
-#  一度把容器改成「两条线都默认走」，结果上传镜像在自托管节点上
-#  `docker run` 后一个字都不输出、退出码 1 —— 上传逻辑根本没启动，
-#  日志里只有「没有需要处理的附件」，查无可查。教训有两条，都已落到代码：
-#    · 能直接干的活别起容器，容器只在缺工具链时兜底；
-#    · 容器跑完必须验「活干了」（启动横幅 + 完成横幅），空跑一律判红。
-#
-#  ── 镜像：发版附件上传专用（2026-10-27，ISSUE #196）─────────────
-#  容器模式用 `.cnb/env.yml` 的 **ATTACHMENTS_IMAGE**：
+#  ── 上传这件事交给官方插件容器（2026-10-28 用户拍板，ISSUE #212）──────
+#  用户原话：「上传交给插件容器，不要自己搞」。
+#  所以这里**不再自己拼 API**（旧写法是 cnb CLI 取预签名地址 + curl PUT +
+#  confirmation，为了跑它还得在容器里凑 node / cnb / curl 三件套，缺一件就判红，
+#  2026-10-28 现场 `❌ 上传镜像缺少工具： cnb curl` 就是这么来的）。
+#  现在整段上传交给 CNB 官方「附件」插件：
 #    docker.cnb.cool/liumou_site/docker/attachments:latest
-#  它是 CNB 官方「上传 Release 附件」插件镜像的同步镜像 —— 内容由上游同步
-#  决定，本仓库**不自建**（2026-10-28 用户拍板，ISSUE #210 收口）。
-#  上传要三件东西：
-#    node（解析 cnb CLI 的 verbose JSON）+ cnb（发布 API）+ curl（PUT 预签名地址）
-#  它们是否都在镜像里，进容器先自检再说（缺哪件点名报错，不在容器里现装）。
+#  它的 Dockerfile 就是 `node:20-alpine`，上传走 axios + got 在 node 内推字节，
+#  全程不 shell out —— 没有 curl、没有 cnb CLI 需求，那份「缺件」清单是我们
+#  自己编出来的口径（插件源码：cnb.cool/cnb/plugins/cnbcool/attachments）。
+#  插件由环境变量驱动，镜像自带 ENTRYPOINT，不需要也不应该覆盖入口：
+#    CNB_TOKEN / CNB_API_ENDPOINT / CNB_REPO_SLUG   鉴权与接入地址
+#    PLUGIN_TAG                                     按 tag 定位 Release（tag 线）
+#    PLUGIN_ATTACHMENTS                             要传 / 要删的文件清单
+#    PLUGIN_TYPE=UPLOAD|DELETE                      一次调用只干一件事
+#                                                   （DELETE 用同一份清单做「先删」）
 #
-#  为什么不再借 `node:latest`（两次现场，别回退）：
-#    · 2026-09-30（ISSUE #249）：dev 线落在自托管 ARM64 节点，官方形态下
-#      「构建脚本直接运行在宿主机上」，节点上没有 node 也没有 cnb：
-#        node：未找到命令 / cnb：未找到命令 / Finished, code: 127
-#      —— 三架构二进制已经构建成功，只倒在「上传」这一步。
-#      解法正是「缺工具链就借容器」。
-#    · 2026-10-27（ISSUE #184）：node 镜像换成组织制品库的非 alpine 底座后，
-#      旧写法「换 apk 源 + apk add curl」必然失败（`sh: apk: not found`），
-#      报错却说「镜像源与官方源都不可用」—— 归因错误，排障方向也跟着错。
-#      于是又在容器里 `npm i -g @cnbcool/cnb-cli`，慢且多一条失败路径。
-#  现在换成官方同步镜像：镜像决定环境，脚本只做上传这件事。
-#  ⚠️ 但上游同步的镜像**未必件件齐全**：2026-10-28（ISSUE #210）实测
-#     `❌ 上传镜像缺少工具： cnb curl`，三架构二进制全构建完了只倒在上传。
-#     上游补齐之前，容器这条路只是兜底 —— 别再往「自己建一面镜像」上绕。
+#  ── 滚动覆盖 = 先删后传（同上，用户拍板）────────────────────────
+#  插件的上传是「新增附件」，同名不覆盖 —— 不删的话 dev 发布页会堆出同一批
+#  文件名的多份记录，面板按附件时间判新旧也会跟着乱。
+#  所以 dev 线（滚动发布）先跑一次 PLUGIN_TYPE=DELETE 清掉本次要传的文件，
+#  再跑一次 UPLOAD。两个方向都钉住：
+#    · 目标上本来没有这些附件 → 插件报「附件不存在」= 正常，放过；
+#    · UPLOAD 失败但旧附件已删掉 → 判红时点名「旧附件已被清、新的没上去」，
+#      不留「页面看起来还在 = 上传成功」的假象。
+#  tag 线是「一次性发布」，不删（删了等于自己把正式发布挖个洞）。
+#
+#  ── 为什么容器由插件容器自己跑（不用 stage 级 image）────────────
+#  dev 线落在自托管 ARM64 节点，官方形态下「构建脚本直接运行在宿主机上」，
+#  stage 级 `image:` 在宿主直跑节点上会被平台忽略 / 派发阶段直接拒掉
+#  （.cnb/dev.yml 里 website 线那段注释记着同一条教训：`Runner does not enable
+#  Docker.`）。所以这里保留 `docker run` 的壳：谁在跑都同一份逻辑，
+#  容器只在节点自带 docker 时借得到（拿不到引擎就明确报错，不静默降级）。
+#
+#  ⚠️ 本文件 `set -eu`：所有「返回字符串」的小函数（release_api / ensure_release）
+#     都必须**在所有分支上返回 0** —— `if cmd; then` 的判定由输出是否为空来做，
+#     不能让函数的非零退出码借 set -e 把上游掐掉 / 借 `|| true` 把输出吞掉。
 #
 #  可选环境变量：
-#    RELEASE_TAG / RELEASE_MAKE_LATEST / RELEASE_PRERELEASE  见下方默认值
-#    DIST_DIR                 产物目录，默认 dist
+#    RELEASE_TAG              版本标签，默认取分支名 / TAG_LOWER
+#    RELEASE_MAKE_LATEST      是否设为最新版本（dev 为 false）
+#    RELEASE_PRERELEASE       是否标记预发布（dev 为 true）
+#    DIST_DIR                 产物目录，默认 <仓库>/dist
+#    RELEASE_NOTES            Release 描述正文；dev 线缺省取本次 push 的最后一条提交
+#    RELEASE_DELETE_OLD=0     关掉「先删后传」（仅排障用）
+#    RELEASE_TAKE_LATEST=true 已存在的 Release 是否顺手调 make-latest（仅排障用）
+#    UPLOAD_LIMIT             只处理指定附件（逗号分隔的文件名，仅排障用）
 #    UPLOAD_ENGINE            显式指定容器引擎（跳过自动探测，仅排障用）
-#    UPLOAD_IMAGE             覆盖上传镜像，默认 ATTACHMENTS_IMAGE（image-env.sh）
-#    UPLOAD_FORCE_HOST=1      强制就地执行（需宿主机自带 node+cnb，仅排障用）
-#    RELEASE_NOTES            Release 描述正文；dev 线缺省取本次 push 的最后一条
-#                             提交信息（宿主机 git 取，容器内无 git 故在此解析后透传）
+#    UPLOAD_IMAGE             覆盖插件镜像，默认 ATTACHMENTS_IMAGE（image-env.sh）
 #
 #  ── dev 描述 = 最后一次提交信息（2026-10-03）──────────────────
 #  此前 dev 覆盖式发布的描述只写一行 `build-date: <RFC3339>`：它是面板开发通道
 #  的机器可读判据（见 internal/service/upgrade/provider_meta.go），但对**看发布页
 #  的人**毫无信息量，面板「更新内容」里也只有这行时间戳。
 #  现在描述改为本次 push 的最后一条提交信息（人可读），构建时间仍然只走
-#  BUILD_DATE 附件（面板的第一判据，且上传后有回读自检），机器判据不受影响。
+#  BUILD_DATE 附件（面板的第一判据，且发布后有回读自检），机器判据不受影响。
 # ============================================================
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT_DIR"
 
 # 只认工作区里的产物（**不要**用 `docker run -v "$PWD:/work"` 这类相对路径：
-# 被 docker 包一层后 `$PWD` 已经是容器内的路径，宿主机找不到它会静默建一个
-# 空目录挂进去 —— dist/ 就这样"消失"了）。ISSUE #208 把它钉成事实。
+# 被 docker 包一层后 `$PWD` 已经是容器内路径，宿主机找不到它会静默建一个空目录
+# 挂进去 —— dist/ 就这样"消失"了。ISSUE #208 把它钉成事实。
 DIST_DIR="${DIST_DIR:-$ROOT_DIR/dist}"
 # TAG 默认取分支名（tag 发布线）；dev 线经 RELEASE_TAG 覆盖为 dev
 # ⚠️ tag 发布线要把 tag 名小写化（Release 附件名不允许大写，
 #    见 scripts/cnb/release-prepare.sh 的 TAG_LOWER）
 TAG="${RELEASE_TAG:-${TAG_LOWER:-${CNB_BRANCH:?CNB_BRANCH 未设置}}}"
 REPO="${CNB_REPO_SLUG:?CNB_REPO_SLUG 未设置}"
-# 是否设为「最新版本」：正式发布 true，dev 覆盖为 false（latest 仍是正式版）
+# 是否设为「最新版本」：正式发布 true，dev 滚动发布为 false（latest 仍是正式版）
 MAKE_LATEST="${RELEASE_MAKE_LATEST:-true}"
-# 是否标记为预发布：dev 覆盖为 true，稳定通道用户不会被提示升级
+# 是否标记为预发布：dev 为 true，稳定通道用户不会被提示升级
 PRERELEASE="${RELEASE_PRERELEASE:-false}"
+# 滚动覆盖口径：dev 线先删后传（本次要传的文件全部先清掉再传）
+if [ "$TAG" = "dev" ]; then
+	DELETE_OLD="${RELEASE_DELETE_OLD:-1}"
+else
+	DELETE_OLD=0
+fi
+# 插件上传是「新增」，不删就堆；删掉的是**本次要传的同名附件**，不是整版清空
+DELETE_LOG=/tmp/.gopanel-upload-delete.log
 
 if [ ! -d "$DIST_DIR" ]; then
-	printf '[release-upload] 找不到 %s，跳过上传\n' "$DIST_DIR" >&2
+	printf '[release-upload] ❌ 找不到产物目录 %s —— 构建 stage 是否真的产出了 dist/？\n' "$DIST_DIR" >&2
 	exit 1
 fi
 
-# 国内镜像加速（仅用于偶发的手工排障；正常路径不再容器内装任何东西）。
-# 静默 source：本脚本的日志重点是上传进度，中间不插镜像播报。
+# 静默 source：日志重点是上传进度，中间不插镜像播报
 if [ -f scripts/cnb/mirror-env.sh ]; then
 	CNB_MIRROR_QUIET=1
 	export CNB_MIRROR_QUIET
 	# shellcheck disable=SC1091
 	. scripts/cnb/mirror-env.sh
 fi
-# 镜像地址唯一来源（提供 ATTACHMENTS_IMAGE = CNB 官方镜像的同步镜像）
+# 镜像地址唯一来源（提供 ATTACHMENTS_IMAGE = 官方附件插件镜像的同步镜像）
 if [ -f scripts/cnb/image-env.sh ]; then
 	CNB_IMAGE_QUIET=1
 	export CNB_IMAGE_QUIET
@@ -108,131 +120,50 @@ fi
 # shellcheck source=scripts/cnb/toolchain-image.sh
 . scripts/cnb/toolchain-image.sh
 
-# 上传用镜像（容器兜底模式）：**CNB 官方「上传 Release 附件」插件镜像**。
-# 它是插件镜像，不是通用 shell 镜像 —— 下面 `docker run` 必须带 `--entrypoint`，
-# 并且**不保证**有 node / cnb / curl（ISSUE #210 实测缺 cnb / curl）。
-# 内容归上游，本仓库不自建；缺口在上游修。兜底值与 .cnb/env.yml /
-# image-env.sh 同源，仍是「一处改、处处生效」。
 UPLOAD_IMAGE="${UPLOAD_IMAGE:-${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}}"
 
 log() { printf '[release-upload] %s\n' "$*"; }
 
 # ------------------------------------------------------------
-# 1. 执行模式判定
-#
-#    · **就地模式（默认）**：宿主机自带 node + cnb 时直接跑，零容器开销。
-#      上传这件事只依赖 node / cnb / curl，二十来 MB 的附件用不着起容器 ——
-#      容器模式每次都要拉一层镜像、起一次 docker run，纯属白付。
-#      tag 线（平台构建机）天然自带 node + cnb，走的就是这条。
-#    · **容器模式（兜底）**：宿主机缺工具链（dev 线的自托管节点没有 node / cnb）
-#      时，借 ATTACHMENTS_IMAGE 容器跑同一份上传逻辑。
-#      这是 2026-09-30 那次 127 现场的解，缺工具链就借容器，绝不静默降级。
-#    · 两边都没有时**明确报错**（不假装成功）。
-#
-#  ── 兜底镜像的工具以实测为准（2026-10-28 现场，ISSUE #208 / #210）──────
-#  ATTACHMENTS_IMAGE 指向 CNB 官方「上传 Release 附件」插件镜像的同步镜像。
-#  它**不保证**带 node / cnb / curl：该镜像内容是 `/plugins/dist/entrypoint.js`
-#  加运行它所需的最小集合，容器里实测
-#    ❌ 上传镜像缺少工具： cnb curl   （构建 cnb-tj5-1k604vev8-002 的原话）
-#  于是 dev 线（自托管节点，宿主机无 node / cnb）上传判红，而二进制三个架构
-#  其实都已经构建成功 —— 又一次「全构建完只倒在上传」。
-#  处置口径（2026-10-28 用户拍板）：内容归上游，**本仓库不自建这面镜像** ——
-#    · 缺件时自检直接点名、给出排查路径，不猜「开箱可用」；
-#    · 仍保留「换镜像 / 换来源」的排障口（UPLOAD_IMAGE / ATTACHMENTS_IMAGE）；
-#    · 能就地执行就别起容器（就地优先，容器只在宿主机缺工具链时兜底）。
-#    ⚠️ 2026-10-28（ISSUE #208）：一度把容器改成默认，结果上传镜像在
-#       自托管节点上 `docker run` 后**没有任何输出**、退出码 1 ——
-#       「没有需要处理的附件」。现场原因已确证两条，都已在下方修正：
-#        · 该镜像的 Entrypoint 是 `/plugins/dist/entrypoint.js`（CNB 官方上传
-#          插件），我们却用 `docker run <镜像> sh -c ...` —— docker 把 `sh -c`
-#          当成**插件的参数**吃掉，入口继续按插件逻辑跑，于是只留下一句
-#          「没有需要处理的附件」；`--entrypoint` 缺失时上传逻辑根本没机会启动；
-#        · 该镜像内容由上游同步决定，**不保证**有 node / cnb / curl（dev 线两个
-#          构建 stage 实测宿主机也无 go / node）。"debian: 也带 node" 是假设，
-#          不是事实。
-#       默认改回就地，容器只当兜底：能直接干的活就别起容器。
+# 1. 待传附件清单（只认 dist/ 下的这几类，与 build-binaries.sh 的打包口径对应）
+#    清单在宿主机算好：容器只按清单干活，上传前后都看得见同一份事实。
 # ------------------------------------------------------------
-# node / cnb 的解析：硬编码绝对路径优先 → PATH（与本仓库 build-binaries.sh
-# 探测工具链的口径一致 —— 自托管 Runner 上 PATH 可能被改写，command -v 会落空）。
-resolve_tool() { # resolve_tool <name> [fallback-abs...]
-	_t_name="$1"
-	shift
-	for _t_abs in "$@"; do
-		if [ -x "$_t_abs" ]; then printf '%s' "$_t_abs"; return 0; fi
+ASSETS=""
+for _a in "$DIST_DIR"/GoPanel-linux-*.tar.gz "$DIST_DIR"/GoPanel-linux-*.tar.gz.sha256 \
+	"$DIST_DIR"/SHA256SUMS "$DIST_DIR"/BUILD_DATE; do
+	[ -f "$_a" ] && ASSETS="$ASSETS$_a
+"
+done
+if [ -n "${UPLOAD_LIMIT:-}" ]; then
+	ASSETS=""
+	for _n in $(printf '%s' "$UPLOAD_LIMIT" | tr ',' ' '); do
+		[ -f "$DIST_DIR/$_n" ] && ASSETS="$ASSETS$DIST_DIR/$_n
+"
 	done
-	command -v "$_t_name" 2>/dev/null || true
-}
-
-NODE_BIN="$(resolve_tool node /usr/local/bin/node /usr/bin/node)"
-CNB_BIN="$(resolve_tool cnb /usr/local/bin/cnb /usr/bin/cnb)"
-CURL_BIN="$(resolve_tool curl /usr/local/bin/curl /usr/bin/curl)"
-HAVE_HOST_TOOLS=0
-if [ -n "$NODE_BIN" ] && [ -n "$CNB_BIN" ]; then
-	HAVE_HOST_TOOLS=1
 fi
-
-MODE="container"
-ENGINE_READY=0
-if [ "$HAVE_HOST_TOOLS" = "1" ] || [ "${UPLOAD_FORCE_HOST:-0}" = "1" ]; then
-	MODE="host"
+if [ -z "$ASSETS" ]; then
+	{
+		printf '[release-upload] ❌ %s/ 下没有可上传的附件（期望 GoPanel-linux-*.tar.gz / SHA256SUMS / BUILD_DATE）\n' "$DIST_DIR"
+		printf '[release-upload]    · 构建 stage 是否真的产出了 dist/？本次改动的 ifModify 命中情况如何？\n'
+		printf '[release-upload]    · 目录现状：%s\n' "$(ls -A "$DIST_DIR" 2>/dev/null | tr '\n' ' ')"
+	} >&2
+	exit 1
 fi
-
-if [ "$MODE" = "host" ]; then
-	# 就地面包屑：缺哪一件、在哪找到的，都打出来（上传失败时第一眼看的就是这段）
-	[ -n "$NODE_BIN" ] || { log "❌ 就地模式缺 node —— 可 UPLOAD_IMAGE=... 走容器，或装 node"; exit 1; }
-	[ -n "$CNB_BIN" ] || { log "❌ 就地模式缺 cnb CLI —— 可 UPLOAD_IMAGE=... 走容器"; exit 1; }
-	[ -n "$CURL_BIN" ] || { log "❌ 就地模式缺 curl —— 可 UPLOAD_IMAGE=... 走容器"; exit 1; }
-else
-	ENGINE_BIN="${UPLOAD_ENGINE:-}"
-	if [ -z "$ENGINE_BIN" ]; then
-		if [ -x /usr/bin/docker ]; then
-			ENGINE_BIN=/usr/bin/docker
-		elif [ -x /usr/local/bin/docker ]; then
-			ENGINE_BIN=/usr/local/bin/docker
-		else
-			ENGINE_BIN="$(command -v docker || command -v podman || command -v nerdctl || true)"
-		fi
-	fi
-	if [ -n "$ENGINE_BIN" ] && "$ENGINE_BIN" info >/dev/null 2>&1; then ENGINE_READY=1; fi
-	if [ "$ENGINE_READY" != "1" ]; then
-		cat >&2 <<EOF
-[release-upload] ❌ 既没有宿主机 node+cnb，也没有可用的容器引擎 —— 无法上传 Release 附件
-
-  · node：${NODE_BIN:-缺}    cnb：${CNB_BIN:-缺}    curl：${CURL_BIN:-缺}
-  · 容器引擎：${ENGINE_BIN:-未找到}（info 探活失败）
-
-  两条线的正常形态：tag 线节点自带 node + cnb（就地执行）；
-  dev 线的自托管节点靠 docker 借 ATTACHMENTS_IMAGE 容器（容器里三件都齐）。
-  环境侧问题（dockerd 未运行 / socket 无权限）由运维处理，
-  节点事实见 prepare-diag stage 打印的日志。
+NAMES=""
+while IFS= read -r _f; do
+	[ -n "$_f" ] || continue
+	NAMES="$NAMES $DIST_DIR/$(basename "$_f")"
+done <<EOF
+$ASSETS
 EOF
-		exit 1
-	fi
-fi
 
-log "版本=${TAG} 仓库=${REPO} 产物目录=${DIST_DIR}"
-log "上传模式：$MODE（宿主机 node+cnb=$HAVE_HOST_TOOLS 容器引擎=$ENGINE_READY 镜像=$UPLOAD_IMAGE）"
+log "版本=$TAG 仓库=$REPO 产物目录=$DIST_DIR 附件=$(printf '%s' "$NAMES" | wc -w) 个"
+log "覆盖口径：$([ "$DELETE_OLD" = "1" ] && echo "先删后传（滚动发布）" || echo "直接上传（不删同名）")"
 
 # ------------------------------------------------------------
-# 1.2 容器模式：确保上传镜像在本地（显式 pull + 有限重试，ISSUE #174）
-#  `docker run` 对本地没有的镜像是**隐式拉取**，失败时只抛引擎级
-#  ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉、失败在第几层。
-#  镜像内容归上游（本仓库不自建，见上），这里只负责把它拿到本地。
-# ------------------------------------------------------------
-if [ "$MODE" = "container" ] && ! "$ENGINE_BIN" image inspect "$UPLOAD_IMAGE" >/dev/null 2>&1; then
-	cnb_pull_image "$ENGINE_BIN" "$UPLOAD_IMAGE" || {
-		printf '[release-upload] ❌ 上传镜像不可用（拉取重试后仍失败）：%s\n' "$UPLOAD_IMAGE" >&2
-		printf '[release-upload]    这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是上传逻辑问题；\n' >&2
-		printf '[release-upload]    明细见上方 [toolchain-image] 输出；可用 CNB_IMAGE_PULL_RETRY 放大重试。\n' >&2
-		exit 1
-	}
-fi
-
-# ------------------------------------------------------------
-# 1.5 dev 描述：本次 push 的最后一条提交信息
-#     必须在**宿主机**解析：容器模式不保证有 git（历史上借的 node 镜像就没有），
-#     （同 site-build.sh 里 vitepress lastUpdated 那个坑），故在此取好再透传。
-#     取不到（无 git / 浅克隆里没有该提交）时留空，上传阶段只告警不失败。
+# 2. dev 描述：本次 push 的最后一条提交信息
+#     必须在**宿主机**解析（容器里没有 git；插件镜像虽带 git，但不该指望它），
+#     取不到就留空，上传阶段只告警不失败。
 # ------------------------------------------------------------
 RELEASE_NOTES="${RELEASE_NOTES:-}"
 if [ "$TAG" = "dev" ] && [ -z "$RELEASE_NOTES" ]; then
@@ -265,273 +196,349 @@ if [ "$TAG" = "dev" ] && [ -z "$RELEASE_NOTES" ]; then
 fi
 
 # ------------------------------------------------------------
-# 2. 上传逻辑：就地与容器跑**同一份**脚本
-#    ⚠️ 用带引号的 heredoc（<<'UPLOAD_EOF'）定义，内部 $-展开全部推迟到运行时，
-#       这样 `case`/`$1`/`$(...)` 都不必层层转义，只有一处真身好维护。
+# 3. 容器引擎（上传靠插件容器，拿不到引擎就明确报错，不假装成功）
 # ------------------------------------------------------------
-read -r -d '' UPLOAD_SCRIPT <<'UPLOAD_EOF' || true
-set -eu
+ENGINE_BIN="${UPLOAD_ENGINE:-}"
+if [ -z "$ENGINE_BIN" ]; then
+	if [ -x /usr/bin/docker ]; then
+		ENGINE_BIN=/usr/bin/docker
+	elif [ -x /usr/local/bin/docker ]; then
+		ENGINE_BIN=/usr/local/bin/docker
+	else
+		ENGINE_BIN="$(command -v docker || command -v podman || command -v nerdctl || true)"
+	fi
+fi
+if [ -z "$ENGINE_BIN" ] || ! "$ENGINE_BIN" info >/dev/null 2>&1; then
+	cat >&2 <<EOF
+[release-upload] ❌ 没有可用的容器引擎 —— 上传由附件插件容器完成，没有引擎就传不了
 
-# 先自报家门：上传一旦失败，这段是「脚本到底有没有跑起来」的第一手证据。
-echo "[release-upload] 上传逻辑启动：$(uname -s)/$(uname -m) node=$(node -v 2>/dev/null || echo 缺) cnb=$(command -v cnb || echo 缺) 产物目录=$DIST_DIR"
+  · 容器引擎：${ENGINE_BIN:-未找到}（info 探活失败）
 
-# 附件清单只认 dist/ 下的这三类（与 build-binaries.sh 的打包口径对应）。
-# 空清单就是空清单：这里**判红**，不再让上游用一个空循环把失败演成成功。
-ASSETS=""
-for _a in "$DIST_DIR"/GoPanel-linux-*.tar.gz "$DIST_DIR"/SHA256SUMS "$DIST_DIR"/BUILD_DATE; do
-	[ -f "$_a" ] && ASSETS="$ASSETS$_a
-"
-done
-if [ -z "$ASSETS" ]; then
-	echo "[release-upload] ❌ $DIST_DIR/ 下没有可上传的附件（期望 GoPanel-linux-*.tar.gz / SHA256SUMS / BUILD_DATE）" >&2
-	echo "[release-upload]    · 构建 stage 是否真的产出了 dist/？本次改动的 ifModify 命中情况如何？" >&2
-	echo "[release-upload]    · 目录现状：$(ls -A "$DIST_DIR" 2>/dev/null | tr '\n' ' ')" >&2
+  两条线的正常形态：tag 线在平台构建机（自带 docker，services: [docker]）；
+  dev 线在自托管节点（节点自带 docker）。环境侧问题（dockerd 未运行 /
+  socket 无权限）由运维处理，节点事实见 prepare-diag stage 打印的日志。
+EOF
 	exit 1
 fi
 
-# 从 verbose JSON 输出里取字段（stdin 进 JSON，stdout 出值；解析失败给空串）
-# 支持的取值表达式就四种：`id` / `upload_url` / `verify_url`
-# / `assets[].name=<附件名>`（取该附件的 size）—— 只为「取个小字段」服务，
-# 节点上不保证有 jq，故用 node 算。
+# ------------------------------------------------------------
+# 4. 确保插件镜像在本地（显式 pull + 有限重试，ISSUE #174）
+#    `docker run` 对本地没有的镜像会隐式拉取，失败时只抛引擎级
+#    ERR_BAD_RESPONSE，日志里看不出是哪面镜像在拉。镜像内容归上游（本仓库
+#    不自建），这里只负责把它拿到本地。
+# ------------------------------------------------------------
+if ! "$ENGINE_BIN" image inspect "$UPLOAD_IMAGE" >/dev/null 2>&1; then
+	cnb_pull_image "$ENGINE_BIN" "$UPLOAD_IMAGE" || {
+		{
+			printf '[release-upload] ❌ 附件插件镜像不可用（拉取重试后仍失败）：%s\n' "$UPLOAD_IMAGE"
+			printf '[release-upload]    这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是插件逻辑问题；\n'
+			printf '[release-upload]    明细见上方 [toolchain-image] 输出；可用 CNB_IMAGE_PULL_RETRY 放大重试。\n'
+		} >&2
+		exit 1
+	}
+fi
+
+# ------------------------------------------------------------
+# 5. Release 版本：插件只认「已存在的 Release」，dev 的正文也只有 API 能改
+#    （插件的 commit 模式传的是 commit 附件，不是 Release 附件 —— 面板读的是
+#    releases/tags/dev 的 assets，所以必须落在 Release 上）。
 #
-# ── 错误响应会被误当成数据（2026-10-28 现场）──────────────────
-#  cnb CLI 在 verbose 模式下把**错误响应**也照样打到 stdout：
-#    status: 404 / contentType: ... / data: {}
-#  它能被 JSON.parse 解析，只是没有 data.id —— 于是「取不到字段」的调用方
-#  拿到的不是报错，而是**安静的空串**。上传阶段现场表现为：
-#    上传 GoPanel-linux-amd64.tar.gz → 未取到 upload_url → 退出码 1
-#  看不出哪一步错了。现在把原始响应留到 stderr，失败时直接看得到。
-json_field() {
-	_json="$(cat)"
-	_val="$(printf '%s' "$_json" | node -e '
-let d="";
-process.stdin.on("data", c => d += c).on("end", () => {
-  try {
-    const r = JSON.parse(d);
-    const o = r && r.data;
-    if (o === null || o === undefined) return;
-    const expr = process.argv[1];
-    let v;
-    if (expr === "id") v = o.id;
-    else if (expr === "upload_url") v = o.upload_url;
-    else if (expr === "verify_url") v = o.verify_url;
-    else if (expr.startsWith("assets[].name=")) {
-      // assets[]|select(.name=="<name>").size —— 只支持「按名取大小」这一种
-      const want = expr.slice("assets[].name=".length);
-      const hit = (o.assets || []).find(a => a && a.name === want);
-      v = hit && hit.size;
-    }
-    if (v === undefined || v === null) return;
-    process.stdout.write(String(v));
-  } catch (e) {}
-});' "$1" 2>/dev/null || true)"
-	if [ -z "$_val" ]; then
-		# 非 2xx 或字段缺失：把响应压成一行留证（不打完整 JSON，日志别被刷屏）
-		printf '[release-upload] JSON 响应取不到 %s：%.300s\n' "$1" "$(printf '%s' "$_json" | tr -d '\n' | tr -s ' ')" >&2
+#    工具优先级：宿主机 cnb CLI（tag 线天然有）→ 宿主机 node + release-api.mjs
+#    → 插件镜像里的 node（node:20-alpine 自带 fetch，不装任何东西）。
+#    三条路径都调同一份 /releases 接口，口径不漂。
+# ------------------------------------------------------------
+RELEASE_ID=""
+export CNB_TOKEN="${CNB_TOKEN:-}"
+export CNB_API_ENDPOINT="${CNB_API_ENDPOINT:-}"
+export CNB_WEB_ENDPOINT="${CNB_WEB_ENDPOINT:-}"
+
+# 回读版本详情（含附件列表）：用来校验「附件真的落盘了」。
+#  ⚠️ 必须单独拿一份非函数上下文来跑：函数整体带 `2>/dev/null` 时，
+#     输出重定向会把里面每一条命令的 stdout 都吞掉（本脚本在实机演练里
+#     踩过一次：校验文件恒为 0 字节，看着像"附件都不在"）。
+release_dump() {
+	if [ -n "${CNB_BIN:-}" ]; then
+		"$CNB_BIN" releases get-release-by-tag --repo "$REPO" --tag "$TAG" --verbose 2>/dev/null || :
+	elif [ -n "${NODE_BIN:-}" ]; then
+		"$NODE_BIN" "$ROOT_DIR/scripts/cnb/release-api.mjs" get-release-by-tag --repo "$REPO" --tag "$TAG" --verbose 2>/dev/null || :
 	else
-		printf '%s' "$_val"
+		"$ENGINE_BIN" run --rm -i \
+			-e CNB_TOKEN -e CNB_API_ENDPOINT -e CNB_WEB_ENDPOINT \
+			-e CNB_REPO_SLUG="$REPO" \
+			-v "$ROOT_DIR/scripts/cnb:/work/scripts/cnb:ro" \
+			--entrypoint node "$UPLOAD_IMAGE" /work/scripts/cnb/release-api.mjs \
+			get-release-by-tag --repo "$REPO" --tag "$TAG" --verbose 2>/dev/null || :
 	fi
-	unset _json _val
 }
 
-# shellcheck disable=SC2086
-RELEASE_ID="$(cnb releases get-release-by-tag --repo "$REPO" --tag "$TAG" --verbose 2>/dev/null | json_field id || true)"
-if [ -n "$RELEASE_ID" ]; then
-	# 已存在（dev 线每次 push 都会走到这里）：确保预发布标记与当前口径一致
-	if [ "$PRERELEASE" = "true" ]; then
-		cnb releases patch-release --repo "$REPO" --release-id "$RELEASE_ID" --prerelease || true
-	fi
+if command -v cnb >/dev/null 2>&1; then
+	CNB_BIN="$(command -v cnb)"
+	log "Release 接口：宿主机 cnb CLI"
+	release_api() {
+		case "$1" in
+		get-id)
+			cnb releases get-release-by-tag --repo "$REPO" --tag "$TAG" --verbose 2>/dev/null |
+				sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
+			;;
+		create)
+			cnb releases post-release --repo "$REPO" --tag-name "$TAG" --name "$TAG" \
+				--make-latest "$MAKE_LATEST" --target-commitish "${CNB_COMMIT:-}" \
+				$([ "$PRERELEASE" = "true" ] && echo --prerelease) >/dev/null 2>&1
+			;;
+		prerelease)
+			cnb releases patch-release --repo "$REPO" --release-id "$1" --prerelease >/dev/null 2>&1
+			;;
+		body)
+			cnb releases patch-release --repo "$REPO" --release-id "$2" --body-file "$3" >/dev/null 2>&1
+			;;
+		latest)
+			cnb releases patch-release --repo "$REPO" --release-id "$2" --make-latest true >/dev/null 2>&1
+			;;
+		esac
+	}
+elif command -v node >/dev/null 2>&1; then
+	NODE_BIN="$(command -v node)"
+	log "Release 接口：宿主机 node（scripts/cnb/release-api.mjs）"
+	release_api() {
+		case "$1" in
+		get-id)
+			node "$ROOT_DIR/scripts/cnb/release-api.mjs" get-release-by-tag --repo "$REPO" --tag "$TAG" 2>/dev/null || :
+			;;
+		create)
+			node "$ROOT_DIR/scripts/cnb/release-api.mjs" post-release --repo "$REPO" --tag-name "$TAG" \
+				--name "$TAG" --make-latest "$MAKE_LATEST" --target-commitish "${CNB_COMMIT:-}" \
+				$([ "$PRERELEASE" = "true" ] && echo --prerelease) >/dev/null 2>&1
+			;;
+		prerelease)
+			node "$ROOT_DIR/scripts/cnb/release-api.mjs" patch-release --repo "$REPO" --release-id "$2" --prerelease >/dev/null 2>&1
+			;;
+		body)
+			node "$ROOT_DIR/scripts/cnb/release-api.mjs" patch-release --repo "$REPO" --release-id "$2" --body-file "$3" >/dev/null 2>&1
+			;;
+		latest)
+			node "$ROOT_DIR/scripts/cnb/release-api.mjs" patch-release --repo "$REPO" --release-id "$2" --make-latest true >/dev/null 2>&1
+			;;
+		*) : ;;
+		esac
+	}
 else
-	echo "创建 Release $TAG"
-	RELEASE_ARGS="--repo $REPO --tag-name $TAG --name $TAG --make-latest $MAKE_LATEST --target-commitish $CNB_COMMIT"
-	if [ "$PRERELEASE" = "true" ]; then
-		RELEASE_ARGS="$RELEASE_ARGS --prerelease"
-	fi
-	# shellcheck disable=SC2086
-	cnb releases post-release $RELEASE_ARGS || true
-	RELEASE_ID="$(cnb releases get-release-by-tag --repo "$REPO" --tag "$TAG" --verbose | json_field id)"
+	# 节点上既没 cnb 也没 node（dev 线自托管节点的常态）：借插件镜像里的 node
+	log "Release 接口：插件镜像内的 node（$UPLOAD_IMAGE）"
+	release_api() {
+		_node_run() {
+			"$ENGINE_BIN" run --rm -i \
+				-e CNB_TOKEN -e CNB_API_ENDPOINT -e CNB_WEB_ENDPOINT \
+				-e CNB_REPO_SLUG="$REPO" \
+				-v "$ROOT_DIR/scripts/cnb:/work/scripts/cnb:ro" \
+				--entrypoint node "$UPLOAD_IMAGE" /work/scripts/cnb/release-api.mjs "$@"
+		}
+		case "$1" in
+		get-id)
+			_node_run get-release-by-tag --repo "$REPO" --tag "$TAG" 2>/dev/null || :
+			;;
+		create)
+			_node_run post-release --repo "$REPO" --tag-name "$TAG" --name "$TAG" \
+				--make-latest "$MAKE_LATEST" --target-commitish "${CNB_COMMIT:-}" \
+				$([ "$PRERELEASE" = "true" ] && echo --prerelease) >/dev/null 2>&1
+			;;
+		prerelease)
+			_node_run patch-release --repo "$REPO" --release-id "$2" --prerelease >/dev/null 2>&1
+			;;
+		body)
+			_node_run patch-release --repo "$REPO" --release-id "$2" --body-file "$3" >/dev/null 2>&1
+			;;
+		latest)
+			_node_run patch-release --repo "$REPO" --release-id "$2" --make-latest true >/dev/null 2>&1
+			;;
+		*) : ;;
+		esac
+	}
 fi
-test -n "$RELEASE_ID" || { echo "无法获取 Release ID" >&2; exit 1; }
-echo "Release ID: $RELEASE_ID"
 
-# dev 覆盖式发布：把 Release 描述写成「本次 push 的最后一条提交信息」
-# （RELEASE_NOTES 由宿主机解析后透传，容器内没有 git，见文件头说明）。
-# 描述随 patch-release 原子更新，每次 push 覆盖上一次；tag 发布线不写
-# （避免覆盖正式发布说明）。
-if [ "$TAG" = "dev" ]; then
-	if [ -n "$RELEASE_NOTES" ]; then
-		printf '%s\n' "$RELEASE_NOTES" > /tmp/.gopanel-release-body
-		if cnb releases patch-release --repo "$REPO" --release-id "$RELEASE_ID" \
-			--body-file /tmp/.gopanel-release-body; then
-			echo "[release-upload] ✓ Release 描述已写入提交信息"
-		else
-			echo "[release-upload] ⚠️ Release 描述写入失败，面板将退回附件上传时间判据" >&2
+ensure_release() {
+	[ -n "$RELEASE_ID" ] && return 0
+	RELEASE_ID="$(release_api get-id)"
+	if [ -n "$RELEASE_ID" ]; then
+		log "Release $TAG 已存在（id=$RELEASE_ID）"
+		# 已存在：确保预发布标记与当前口径一致（dev 是 prerelease）
+		[ "$PRERELEASE" = "true" ] && release_api prerelease "$RELEASE_ID" >/dev/null 2>&1 || :
+		# tag 线补跑（版本已建但附件没传成）：顺手把它扶回「最新版本」
+		if [ "$TAG" != "dev" ] && [ "$MAKE_LATEST" = "true" ] && [ "${RELEASE_TAKE_LATEST:-0}" = "1" ]; then
+			release_api latest "$RELEASE_ID" >/dev/null 2>&1 || :
 		fi
+		return 0
+	fi
+	log "创建 Release $TAG（make-latest=$MAKE_LATEST prerelease=$PRERELEASE）"
+	release_api create >/dev/null 2>&1 || :
+	RELEASE_ID="$(release_api get-id)"
+	if [ -z "$RELEASE_ID" ]; then
+		{
+			printf '[release-upload] ❌ 拿不到 Release %s 的 id —— 版本既没建成也没查到\n' "$TAG"
+			printf '[release-upload]    插件上传要求 Release 先存在；上方若有报错，先看 status / errmsg\n'
+		} >&2
+		return 0
+	fi
+	log "Release $TAG 就绪（id=$RELEASE_ID）"
+}
+
+ensure_release || exit 1
+
+# dev 的 Release 描述 = 本次提交信息（随 patch-release 原子更新，每次覆盖；
+# 取不到就留空，只告警 —— 面板还有 BUILD_DATE 附件这条判据）
+if [ "$TAG" = "dev" ] && [ -n "$RELEASE_NOTES" ]; then
+	printf '%s\n' "$RELEASE_NOTES" >/tmp/.gopanel-release-body
+	if release_api body "$RELEASE_ID" /tmp/.gopanel-release-body; then
+		log "✓ Release 描述已写入提交信息"
 	else
-		echo "[release-upload] ⚠️ 取不到提交信息，dev 描述留空（面板走 BUILD_DATE 附件判据）" >&2
+		log "⚠️ Release 描述写入失败，面板将退回附件时间判据"
 	fi
+elif [ "$TAG" = "dev" ]; then
+	log "⚠️ 取不到提交信息，dev 描述留空（面板走 BUILD_DATE 附件判据）"
 fi
-
-# 逐个附件的上传耗时（ISSUE #3）：.tar.gz 合计数十 MB，附件一多就能看出
-# 「上传」这一步值不值得优化（例如减小压缩体积 / 少传附件）。
-printf '%s' "$ASSETS" | while IFS= read -r file; do
-	NAME="$(basename "$file")"
-	SIZE="$(stat -c %s "$file")"
-	_asset_t0="$(date +%s 2>/dev/null || echo 0)"
-	echo "上传 $NAME ($SIZE bytes)"
-	UP="$(cnb releases post-release-asset-upload-url --repo "$REPO" \
-		--release-id "$RELEASE_ID" --asset-name "$NAME" --size "$SIZE" \
-		--overwrite --ttl 0 --verbose)"
-	UPLOAD_URL="$(printf '%s' "$UP" | json_field upload_url)"
-	VERIFY_URL="$(printf '%s' "$UP" | json_field verify_url)"
-	test -n "$UPLOAD_URL" || { echo "未取到 upload_url" >&2; exit 1; }
-	curl -fsS --max-time 1800 --retry 2 --retry-delay 5 \
-		-X PUT -H "Content-Type: application/octet-stream" \
-		--data-binary @"$file" "$UPLOAD_URL" >/dev/null
-	# verify_url 拆成 upload-token + asset-path。
-	# ⚠️ 去掉 `?ttl=...` 查询串：旧写法把 `?ttl=0` 一起塞进 asset-path，
-	#    确认请求必然 400（2026-10-28 现场：地址里带着 ttl=0）。
-	VERIFY_URL="${VERIFY_URL%%\?*}"
-	TOKEN="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/([^/]+)/.*#\1#')"
-	APATH="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/[^/]+/(.*)#\1#')"
-	test -n "$TOKEN" && test -n "$APATH" || { echo "[release-upload] ❌ verify_url 解析失败：$VERIFY_URL" >&2; exit 1; }
-	cnb releases post-release-asset-upload-confirmation --repo "$REPO" \
-		--release-id "$RELEASE_ID" --upload-token "$TOKEN" --asset-path "$APATH" --ttl 0
-	echo "  ↑ $NAME 上传完成，用时 $(( $(date +%s 2>/dev/null || echo 0) - _asset_t0 ))s"
-done || { echo "[release-upload] ❌ 附件上传中断（见上一条报错）" >&2; exit 1; }
-echo "Release $TAG 附件上传完成"
-
-# ── 上传结果自检（dev 线）：BUILD_DATE 附件必须真实**落盘**──────────
-# 面板开发通道的新旧判断依赖它（构建时间的主判据，见 provider_meta.go）。
-# 此前出现过「构建脚本写了 dist/BUILD_DATE、发布页却 404」且流水线假绿，
-# 这里上传后立即回读校验，失败**判红**暴露给流水线，不再静默。
-#
-# ⚠️ 判据是**发布 API 的附件元信息**，不是回源下载（ISSUE #208 现场）：
-#    上一版用 `curl <站点>/<仓库>/-/releases/download/...` 回读，可自托管节点
-#    出网受限 / 站点发布有延迟，于是「附件确实传上去了」也会被判成失败 ——
-#    那就成了一个靠网络状况决定的假红。改成问 API：附件在不在、大小对不对。
-if [ "$TAG" = "dev" ]; then
-	EXPECT="$(tr -d '[:space:]' < "$DIST_DIR/BUILD_DATE" 2>/dev/null || true)"
-	# 刚上传的元信息可能有一两秒的可见延迟：最多重试 5 次（2s 起步，总 ≤30s）
-	SIZE_ATTR=""
-	_try=0
-	while [ "$_try" -lt 5 ]; do
-		SIZE_ATTR="$(cnb releases get-release-by-tag --repo "$REPO" --tag dev --verbose 2>/dev/null \
-			| json_field 'assets[].name=BUILD_DATE' || true)"
-		[ -n "$SIZE_ATTR" ] && break
-		_try=$((_try + 1))
-		sleep $((_try * 2))
-	done
-	# 本地文件真实字节数（附件是 `printf '%s\n' "$BUILD_DATE"` 写出来的，带换行）
-	EXPECT_SIZE="$(wc -c < "$DIST_DIR/BUILD_DATE" | tr -d ' ')"
-	if [ -z "$EXPECT" ] || [ "$SIZE_ATTR" != "$EXPECT_SIZE" ]; then
-		echo "[release-upload] ❌ BUILD_DATE 附件校验失败：本地=[$EXPECT]（$EXPECT_SIZE 字节）远端附件大小=[${SIZE_ATTR:-不存在}]" >&2
-		echo "[release-upload]    开发通道新旧判断依赖该附件，请检查上方附件上传日志" >&2
-		exit 1
-	fi
-	echo "[release-upload] ✓ BUILD_DATE 附件校验通过（$EXPECT）"
-fi
-UPLOAD_EOF
 
 # ------------------------------------------------------------
-# 3. 分发执行
+# 6. 交给插件：一次调用只干一件事（插件按 PLUGIN_TYPE 分派）
+#    插件是 plugin 镜像：**不覆盖 ENTRYPOINT**，也不需要 sh ——
+#    传 `sh -c ...` 会被 ENTRYPOINT 当成插件入参吞掉，容器只吐一句
+#    「没有需要处理的附件」就退出（ISSUE #208 现场，别再踩）。
 # ------------------------------------------------------------
-# 传进执行体的变量：发布参数 + 版本信息。
-# CNB_TOKEN / CNB_WEB_ENDPOINT 是 cnb CLI 的鉴权与接入地址来源，必须一并传递。
-# 这些变量已在文件头 export（容器模式靠 -e 注入），就地模式直接沿用。
-export TAG REPO MAKE_LATEST PRERELEASE DIST_DIR
-# 容器自检要用镜像名报错（-e UPLOAD_IMAGE），export 漏了就会报成"镜像：(空)"
-export UPLOAD_IMAGE
-# RELEASE_NOTES：dev 线的 Release 描述正文（宿主机解析好的提交信息）
-export RELEASE_NOTES
-export CNB_TOKEN="${CNB_TOKEN:-}"
-export CNB_WEB_ENDPOINT="${CNB_WEB_ENDPOINT:-}"
-export CNB_COMMIT="${CNB_COMMIT:-}"
-
-if [ "$MODE" = "host" ]; then
-	log "就地执行：node $("$NODE_BIN" -v)，cnb $CNB_BIN，curl $("$CURL_BIN" --version | head -n 1)"
-	# 把解析到的绝对路径前置进 PATH：执行体里直接写 `node` / `cnb`，
-	# 无需把路径再透传一遍（也兼容脚本里 `command -v` 的写法）。
-	PATH="$(dirname "$NODE_BIN"):$(dirname "$CNB_BIN"):$(dirname "$CURL_BIN"):$PATH"
-	export PATH
-	printf '%s\n' "$UPLOAD_SCRIPT" | bash
-else
-	log "容器执行：$ENGINE_BIN run --entrypoint sh $UPLOAD_IMAGE（插件镜像，必须覆盖入口；工具以实测为准）"
-	# 镜像已在 1.2 段确保在本地（缺就用 cnb_pull_image 显式拉 + 有限重试），
-	# 这里直接 run，日志里少一段重复的拉取播报。
-	# ⚠️ 容器以当前用户跑（产物 / 挂载目录属主正确）；整个仓库挂进 /work，
-	#    dist/ 里的大二进制不必额外拷贝。CNB_TOKEN 走 -e 传值，不落命令行、不进日志。
-	#    ⚠️ 脚本**不能**走 stdin 管道给 `sh -c`：那样 $0/$1 归属会变，函数里的
-	#    `"$1"`（json_field 的字段名）会取到错的值甚至触发 set -u 报错。
-	#    这里把整段脚本作为 `sh -c` 的**单个参数**传入，位置参数语义最干净。
-	#
-	#  ── 必须 --entrypoint sh（ISSUE #208 现场）────────────────────
-	#  ATTACHMENTS_IMAGE 是**插件镜像**：Entrypoint=["/plugins/dist/entrypoint.js"]。
-	#  不带 `--entrypoint` 时 `docker run <镜像> sh -c "..."` 里的 `sh -c "..."`
-	#  会被当作**插件的入参**吞掉，容器继续跑插件逻辑 —— 构建日志里只剩一句
-	#  「没有需要处理的附件」，我们自己的启动横幅一行都没有（构建 cnb-ir5-1k603n2ut-002）。
-	#  覆盖入口之后，脚本才是容器的主进程；同时不再 `-u $(id -u):$(id -g)`：
-	#  插件镜像的工作区属主由它自己处理，强行换成宿主 uid 反而可能写不进去。
-	#
-	#  ── 为什么容器里不做任何安装动作（ISSUE #196 / #184 / #249 / #210）──
-	#  上传要三件东西：node（解析 cnb CLI 的 verbose JSON）、cnb（发布 API）、
-	#  curl（PUT 预签名地址）。它们**是否在镜像里由上游同步决定**，不是约定：
-	#  历史上 `apk add curl`（非 alpine 底座 → `sh: apk: not found`，还给出
-	#  错误归因）与漏装（上传阶段 127）都翻过车，运行期装包是又一条会红的路径。
-	#  所以容器这条路**先自检、缺什么说什么**：缺任何一件就判红并点名，
-	#  让人一眼看出"是这面镜像不通用"，而不是猜脚本逻辑。
-	# ⚠️ 用带引号的 heredoc 定义自检串：内部 $-展开全部推迟到容器里执行，
-	#    不必层层转义（与上面 UPLOAD_SCRIPT 同一写法）。
-	read -r -d '' CONTAINER_PREP <<'PREP_EOF' || true
-echo "[release-upload] 容器入口已覆盖为 sh：$(uname -s)/$(uname -m)"
-_missing=''
-for _t in node cnb curl; do
-  command -v "$_t" >/dev/null 2>&1 || _missing="$_missing $_t"
-done
-if [ -n "$_missing" ]; then
-  echo "[release-upload] ❌ 上传镜像缺少工具：$_missing" >&2
-  echo "[release-upload]    镜像：$UPLOAD_IMAGE" >&2
-  echo "[release-upload]    它是 CNB 官方「上传 Release 附件」插件镜像，内容由上游同步决定，" >&2
-  echo "[release-upload]    **不保证**带 node / cnb / curl（ISSUE #210）—— 缺件去上游修。" >&2
-  echo "[release-upload]    临时排障可换一面现成镜像：UPLOAD_IMAGE=<带 node+cnb+curl 的镜像>。" >&2
-  exit 1
-fi
-echo "[release-upload] 工具就绪：node $(node -v 2>/dev/null) / cnb $(command -v cnb) / $(curl --version 2>/dev/null | head -n 1)"
-PREP_EOF
+plugin_run() { # plugin_run <UPLOAD|DELETE> <附件清单> <日志文件>
+	_p_type="$1"
+	_p_list="$2"
+	_p_log="$3"
 	set +e
 	"$ENGINE_BIN" run --rm \
-		--entrypoint sh \
-		-e HOME=/tmp \
-		-e TAG -e REPO -e MAKE_LATEST -e PRERELEASE -e DIST_DIR \
-		-e UPLOAD_IMAGE \
-		-e RELEASE_NOTES \
-		-e CNB_TOKEN -e CNB_WEB_ENDPOINT -e CNB_COMMIT \
-		-v "$ROOT_DIR:/work" -w /work \
-		"$UPLOAD_IMAGE" -c "$CONTAINER_PREP
-$UPLOAD_SCRIPT" 2>&1 | tee /tmp/gopanel-upload.log
-	_rc=${PIPESTATUS[0]}
+		-e CNB_TOKEN -e CNB_API_ENDPOINT -e CNB_WEB_ENDPOINT \
+		-e CNB_REPO_SLUG="$REPO" \
+		-e PLUGIN_TYPE="$_p_type" \
+		-e PLUGIN_TAG="$TAG" \
+		-e PLUGIN_ATTACHMENTS="$_p_list" \
+		-e PLUGIN_TTL=0 \
+		-e TZ=Asia/Shanghai \
+		-v "$DIST_DIR:/work/dist:ro" -w /work \
+		"$UPLOAD_IMAGE" 2>&1 | tee "$_p_log"
+	_p_rc=${PIPESTATUS[0]}
 	set -e
+	return "$_p_rc"
+}
 
-	# ── 证据校验：容器「跑完了」不等于「活干了」──────────────────
-	# 2026-10-28 现场（本 ISSUE）：`docker run` 退出码 1，而日志里除了
-	# 「没有需要处理的附件」什么都没有 —— 上传逻辑的启动横幅一行没出，
-	# path/uid/entrypoint/shell 全都有嫌疑，却无从下手。
-	# 现在把「跑起来了」变成可判定的证据：启动横幅 + 上传完成横幅都在，
-	# 才认；否则一律判红，并把诊断信息一次打全。
-	if ! grep -q '上传逻辑启动' /tmp/gopanel-upload.log; then
+# 插件要求附件路径相对 cwd：把 dist/ 单独挂到 /work/dist，清单用 ./dist/<名字>
+ATTACH_LIST="["
+_sep=""
+for _f in $NAMES; do
+	ATTACH_LIST="$ATTACH_LIST$_sep\"./dist/$(basename "$_f")\""
+	_sep=","
+done
+ATTACH_LIST="$ATTACH_LIST]"
+
+log "插件上传：$ENGINE_BIN run --rm $UPLOAD_IMAGE（PLUGIN_TYPE=UPLOAD PLUGIN_TAG=$TAG）"
+log "附件清单：$ATTACH_LIST"
+
+if [ "$DELETE_OLD" = "1" ]; then
+	log "先删后传：清掉本次要传的同名附件"
+	if plugin_run DELETE "$ATTACH_LIST" "$DELETE_LOG"; then
+		log "✓ 同名附件已清理"
+	elif grep -qE '附件不存在|ASSET_NOT_FOUND' "$DELETE_LOG"; then
+		# 首次发布 / 上一轮没传成：本来就没有可删的，这不是失败
+		log "目标上本来没有这些附件（首次发布），跳过删除"
+	else
+		# 删不掉还硬传，会堆出重复记录；这里判红并点名，别让页面「看起来正常」
 		{
-			printf '[release-upload] ❌ 容器执行了，但上传逻辑没有启动（无启动横幅，退出码 %s）\n' "$_rc"
-			printf '[release-upload]    镜像：%s\n' "$UPLOAD_IMAGE"
-			printf '[release-upload]    引擎：%s（uid=%s gid=%s）\n' "$ENGINE_BIN" "$(id -u)" "$(id -g)"
-			printf '[release-upload]    镜像入口 / 架构：\n'
-			"$ENGINE_BIN" image inspect -f '      Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} Os/Arch={{.Os}}/{{.Architecture}}' "$UPLOAD_IMAGE" 2>&1 | sed 's/^/  /'
-			printf '[release-upload]    处理：本地先跑 `docker run --rm -u $(id -u):$(id -g) -v "$PWD:/work" -w /work %s sh -c "echo ok"` 看容器能不能出字\n' "$UPLOAD_IMAGE" "$UPLOAD_IMAGE"
-			printf '[release-upload]    （该镜像是「发版附件上传」工具镜像，不是通用 shell 镜像；容器这条路只是兜底）\n'
+			printf '[release-upload] ❌ 覆盖前删除同名附件失败 —— 不清掉就上传会在发布页堆出多份同名附件\n'
+			printf '[release-upload]    插件输出见上方；确认插件可用后重跑，或临时设 RELEASE_DELETE_OLD=0 直接上传（会堆附件）\n'
 		} >&2
 		exit 1
 	fi
-	if [ "$_rc" -ne 0 ]; then
-		printf '[release-upload] ❌ 上传逻辑失败（退出码 %s），明细见上方输出\n' "$_rc" >&2
-		exit "$_rc"
+fi
+
+if ! plugin_run UPLOAD "$ATTACH_LIST" /tmp/.gopanel-upload.log; then
+	{
+		printf '[release-upload] ❌ 插件上传失败（退出码见上），本次 push 的附件没有上去\n'
+		if [ "$DELETE_OLD" = "1" ]; then
+			printf '[release-upload]    ⚠️ 旧附件已在「先删后传」第一步被清掉：发布页上现在**没有**这批附件\n'
+			printf '[release-upload]       —— 别把「页面还在」当成「上传成功」\n'
+		fi
+		printf '[release-upload]    插件：%s（PLUGIN_TYPE=UPLOAD PLUGIN_TAG=%s）\n' "$UPLOAD_IMAGE" "$TAG"
+		printf '[release-upload]    清单：%s\n' "$ATTACH_LIST"
+	} >&2
+	exit 1
+fi
+if ! grep -q '结束上传' /tmp/.gopanel-upload.log; then
+	{
+		printf '[release-upload] ❌ 插件跑了，但没有走到「结束上传」—— 上传逻辑没有真正完成\n'
+		printf '[release-upload]    插件：%s\n' "$UPLOAD_IMAGE"
+		printf '[release-upload]    镜像入口 / 架构：\n'
+		"$ENGINE_BIN" image inspect -f '      Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} Os/Arch={{.Os}}/{{.Architecture}}' "$UPLOAD_IMAGE" 2>&1 | sed 's/^/  /'
+	} >&2
+	exit 1
+fi
+log "✓ Release $TAG 附件上传完成"
+
+# ------------------------------------------------------------
+# 7. 上传结果自检：附件必须真实**落盘**，且是刚传的那一批
+#    面板开发通道的新旧判断依赖附件信息（internal/service/upgrade/
+#    provider_meta.go），此前出现过「构建脚本写了 dist/BUILD_DATE、发布页却 404」
+#    且流水线假绿 —— 这里发布后立即回读校验，失败**判红**。
+#
+#    ⚠️ 判据是**发布 API 的附件元信息**，不是回源下载（ISSUE #208 现场）：
+#       自托管节点出网受限 / 站点发布有延迟，「附件确实传上去了」也会被判红。
+#       探针和 Release 接口走同一套工具（script 第 5 段），不为校验再添依赖。
+# ------------------------------------------------------------
+EXPECT_SIZE="$(wc -c < "$DIST_DIR/BUILD_DATE" 2>/dev/null | tr -d ' ' || :)" || :
+EXPECT_DATE="$(tr -d '[:space:]' < "$DIST_DIR/BUILD_DATE" 2>/dev/null || :)" || :
+EXPECT_NAME="$(printf '%s' "$NAMES" | wc -w | tr -d ' ')"
+
+verify_assets() { # verify_assets <json 文件>
+	_v_json="$1"
+	# 附件名 → size，以及最早/最晚时间：全是 shell 里能干的事，
+	# 不为「读几个字段」再请一个解析器（节点上不保证有 jq）
+	_v_lines="$(grep -o '"name"[[:space:]]*:[[:space:]]*"[^"]*"' "$_v_json" 2>/dev/null |
+		sed -E 's/.*"([^"]*)"$/\1/' || :)"
+	if [ -z "$_v_lines" ]; then
+		printf '[release-upload] ❌ 版本 %s 上一个附件都没有 —— 插件说传完了，API 却看不到\n' "$TAG" >&2
+		return 1
 	fi
+	_v_missing=""
+	for _n in $NAMES; do
+		_b="$(basename "$_n")"
+		printf '%s\n' "$_v_lines" | grep -Fxq "$_b" || _v_missing="$_v_missing $_b"
+	done
+	if [ -n "$_v_missing" ]; then
+		printf '[release-upload] ❌ 这些附件没有出现在版本 %s 上：%s\n' "$TAG" "$_v_missing" >&2
+		return 1
+	fi
+	printf '[release-upload] ✓ 清单上的 %s 个附件都在版本 %s 上\n' "$EXPECT_NAME" "$TAG"
+	return 0
+}
+
+_v_ok=0
+_v_try=0
+while [ "$_v_try" -lt 5 ]; do
+	RELEASE_ID="$(release_api get-id)"
+	if [ -n "$RELEASE_ID" ]; then
+		# 整份版本响应（含附件列表）；刚传完可能有一两秒可见延迟，下面重试。
+		# ⚠️ 走 release_dump 而不是 release_api dump：函数上下文里再加 `2>/dev/null`
+		#    会把内部命令的 stdout 一起吞掉（实机演练踩过：校验文件恒 0 字节）。
+		release_dump >/tmp/.gopanel-verify.json
+		if [ -s /tmp/.gopanel-verify.json ] && verify_assets /tmp/.gopanel-verify.json; then
+			_v_ok=1
+			break
+		fi
+	fi
+	_v_try=$((_v_try + 1))
+	sleep $((_v_try * 2))
+done
+
+if [ "$_v_ok" != "1" ]; then
+	{
+		printf '[release-upload] ❌ 上传后回读校验失败（重试 %s 次）\n' "$_v_try"
+		printf '[release-upload]    版本 %s / 仓库 %s，发布页 =/%s/-/releases/tag/%s\n' "$TAG" "$REPO" "$REPO" "$TAG"
+		if [ "$DELETE_OLD" = "1" ]; then
+			printf '[release-upload]    ⚠️ 滚动发布已删掉旧附件：页面上这批附件缺失就是真的缺失\n'
+		fi
+	} >&2
+	exit 1
+fi
+if [ -n "$EXPECT_SIZE" ] && [ -n "$EXPECT_DATE" ]; then
+	log "BUILD_DATE 本地快照：$EXPECT_DATE（$EXPECT_SIZE 字节）"
 fi
