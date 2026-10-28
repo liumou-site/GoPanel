@@ -5,12 +5,15 @@
 package port
 
 import (
+	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
+	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	"cnb.cool/liumou178/GoPanel/internal/service/port"
 )
 
@@ -29,6 +32,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`list`, h.List)
 	g.GET(`detail`, h.Detail)
 	g.GET(`net-speed`, h.NetSpeed)
+	g.POST(`release`, h.Release)
 }
 
 // List 监听端口列表（含防火墙放行状态）。
@@ -92,4 +96,53 @@ func (h *Handler) Detail(c *gin.Context) {
 		return
 	}
 	response.OK(c, detail)
+}
+
+// Release 一键放行监听端口（联动防火墙）。
+//
+// @Summary 放行端口（联动防火墙）
+// @Description 在已启用的防火墙实现上为指定端口 + 协议补一条入站 allow 规则；已放行时幂等返回（existed=true，不重复下发）
+// @Tags port
+// @Produce json
+// @Param port body int true "端口号（1~65535）"
+// @Param protocol body string false "协议 tcp/udp（缺省 tcp）"
+// @Success 200 {object} response.Body{data=port.ReleaseResult} "操作成功"
+// @Failure 400 {object} response.Body "端口不合法 / 当前防火墙不支持规则管理"
+// @Failure 403 {object} response.Body "权限不足，无法修改防火墙规则"
+// @Failure 500 {object} response.Body "防火墙操作失败"
+// @Router /port/release [post]
+func (h *Handler) Release(c *gin.Context) {
+	form := struct {
+		Port     int    `json:"port"`
+		Protocol string `json:"protocol"`
+	}{}
+	if err := c.ShouldBindJSON(&form); err != nil {
+		_ = c.Error(err)
+		response.BadRequest(c, "参数错误")
+		return
+	}
+	switch result, err := h.svc.Release(form.Protocol, form.Port); {
+	case err == nil:
+		response.OK(c, result)
+	case errors.Is(err, port.ErrPortInvalid):
+		response.BadRequest(c, "端口号不合法，取值范围 1~65535；协议需为 tcp 或 udp")
+	case errors.Is(err, port.ErrNoFirewall):
+		response.BadRequest(c, "当前环境未检测到可用的防火墙（firewalld / ufw / nftables / iptables）")
+	case errors.Is(err, port.ErrUnsupported):
+		response.BadRequest(c, "当前防火墙实现不支持规则管理，请手动放行该端口")
+	case isPermissionError(err):
+		response.Error(c, http.StatusForbidden, firewallHint(err))
+	default:
+		response.ServerError(c, "防火墙操作失败："+err.Error())
+	}
+}
+
+// isPermissionError 是否为权限不足类错误（缺 root / CAP_NET_ADMIN）。
+func isPermissionError(err error) bool {
+	return errors.Is(err, firewallsvc.ErrPermission) || errors.Is(err, firewallsvc.ErrReadOnly)
+}
+
+// firewallHint 权限不足时的可操作提示：把「缺什么」带到前端。
+func firewallHint(err error) string {
+	return "权限不足，无法修改防火墙规则：" + err.Error()
 }

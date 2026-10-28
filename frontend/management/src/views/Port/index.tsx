@@ -54,6 +54,9 @@ export default function ManagerPort() {
         detail={port.detail}
         rules={port.detailRules}
         loading={port.detailLoading}
+        firewall={port.data?.firewall}
+        releasing={port.releasing}
+        onRelease={port.release}
         onClose={port.closeDetail}
       />
     </div>

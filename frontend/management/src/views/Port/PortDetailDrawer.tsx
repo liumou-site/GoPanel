@@ -1,6 +1,12 @@
-/** 端口监控详情抽屉：监听详情 + 命中的防火墙规则 */
-import { Descriptions, Drawer, Table, Tag } from "antd";
-import type { ListeningPort, PortFirewallRule } from "@/types/port/response";
+/** 端口监控详情抽屉：监听详情 + 一键放行 + 命中的防火墙规则 */
+import { Descriptions, Drawer, Tag } from "antd";
+import type {
+  ListeningPort,
+  PortFirewallRule,
+  PortFirewallStatus,
+} from "@/types/port/response";
+import PortDetailFooter from "./PortDetailFooter";
+import PortDetailRules from "./PortDetailRules";
 import { firewallMeta } from "./PortColumns";
 
 interface Props {
@@ -9,6 +15,9 @@ interface Props {
   rules: PortFirewallRule[]; /** 命中的防火墙规则列表（必填） */
   loading: boolean; /** 规则加载中状态（必填） */
   onClose: () => void; /** 关闭抽屉回调（必填） */
+  firewall?: PortFirewallStatus | null; /** 防火墙状态（决定能否一键放行） */
+  releasing?: boolean; /** 是否正在放行 */
+  onRelease?: () => void; /** 一键放行回调 */
 }
 
 export default function PortDetailDrawer({
@@ -17,6 +26,9 @@ export default function PortDetailDrawer({
   rules,
   loading,
   onClose,
+  firewall,
+  releasing,
+  onRelease,
 }: Props) {
   return (
     <Drawer
@@ -28,6 +40,16 @@ export default function PortDetailDrawer({
       open={open}
       width={620}
       onClose={onClose}
+      footer={
+        detail && onRelease ? (
+          <PortDetailFooter
+            detail={detail}
+            firewall={firewall ?? null}
+            releasing={Boolean(releasing)}
+            onRelease={onRelease}
+          />
+        ) : null
+      }
     >
       {detail && (
         <>
@@ -71,27 +93,7 @@ export default function PortDetailDrawer({
               {detail.firewall_id && <Tag>{detail.firewall_id}</Tag>}
             </Descriptions.Item>
           </Descriptions>
-          <div style={{ marginTop: 24 }}>
-            <h4>命中的防火墙规则</h4>
-            <Table
-              rowKey={(r) => r.id || r.raw}
-              size="small"
-              loading={loading}
-              dataSource={rules}
-              pagination={false}
-              locale={{ emptyText: "未匹配到该端口的防火墙规则" }}
-              columns={[
-                { title: "动作", dataIndex: "action", width: 90 },
-                { title: "协议", dataIndex: "protocol", width: 80 },
-                { title: "端口", dataIndex: "port", width: 100 },
-                {
-                  title: "来源",
-                  dataIndex: "source",
-                  render: (v?: string) => v || "任意",
-                },
-              ]}
-            />
-          </div>
+          <PortDetailRules rules={rules} loading={loading} />
         </>
       )}
     </Drawer>
