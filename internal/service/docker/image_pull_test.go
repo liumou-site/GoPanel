@@ -34,6 +34,15 @@ func TestMirrorImageRef(t *testing.T) {
 		// 镜像站未配 / 镜像为空：不拼接
 		{``, `nginx:1.27`, ``, false},
 		{`docker.1ms.run`, ``, ``, false},
+		// ISSUE #225：镜像站带协议头 / 尾斜杠时不能把协议拼进引用 ——
+		// `https://host/library/alpine:3.20` 引擎只回 invalid reference format
+		{`https://docker.1panel.live`, `alpine:3.20`, `docker.1panel.live/library/alpine:3.20`, true},
+		{`https://docker.1panel.live/`, `alpine:3.20`, `docker.1panel.live/library/alpine:3.20`, true},
+		{`http://10.0.0.2:5000`, `nginx`, `10.0.0.2:5000/library/nginx`, true},
+		{`https://mirror.local/path/`, `nginx`, `mirror.local/library/nginx`, true},
+		// 只剩斜杠的异常形态：宁可直连，也不拼出引擎看不懂的引用
+		{`https://`, `nginx`, ``, false},
+		{`///`, `nginx`, ``, false},
 	}
 	for _, tc := range cases {
 		got, ok := mirrorImageRef(tc.mirror, tc.image)

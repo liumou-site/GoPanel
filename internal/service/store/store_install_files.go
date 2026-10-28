@@ -2,11 +2,13 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -44,7 +46,7 @@ func (s *StoreService) writePlanFiles(plan *StoreInstallPlan, workDir string) er
 // startStoreCompose 安装后按需启动容器：编排文件落盘后由面板原生执行
 // docker compose up -d（不再执行应用脚本）。未勾选自动启动或缺少编排文件时
 // 只返回提示日志，不视为错误。
-func (s *StoreService) startStoreCompose(plan *StoreInstallPlan, autoStart bool) (string, error) {
+func (s *StoreService) startStoreCompose(ctx context.Context, r *tasksvc.Runner, plan *StoreInstallPlan, autoStart bool) (string, error) {
 	if plan.Compose == `` {
 		return `该应用未提供 compose 模板，未执行启动；请在应用目录补充 compose.yaml 后手动执行 docker compose -f compose.yaml up -d`, nil
 	}
@@ -52,7 +54,7 @@ func (s *StoreService) startStoreCompose(plan *StoreInstallPlan, autoStart bool)
 		return `编排文件与变量已落盘（未勾选自动启动）；如需启动，请执行 docker compose -f compose.yaml up -d`, nil
 	}
 	workDir := filepath.Dir(plan.EnvFile)
-	out, err := runStoreCompose(storeComposeTimeout, workDir, `up`, `-d`)
+	out, err := runStoreComposeInTask(ctx, r, workDir, `up`, `-d`)
 	if err != nil {
 		return out, composeErrWithOutput(err, out)
 	}

@@ -117,6 +117,8 @@ func (tc *infraCleanScope) deleteAll(ctx context.Context, r *tasksvc.Runner) err
 			return ctx.Err()
 		}
 		r.Logf(`（%d/%d）删除%s %s`, i+1, total, cleanKindLabel(tc.kind), it.Name)
+		// 引擎侧动作也进任务记录（容器 / 网络 / 卷各自的删除端点）
+		r.Command(infraRemoveCommand(tc.kind, it.ID))
 		if err := tc.svc.RemoveInfra(tc.kind, it.ID); err != nil {
 			tc.failed++
 			r.Logf(`⚠ 删除失败 %s：%s`, it.Name, err.Error())
@@ -125,6 +127,18 @@ func (tc *infraCleanScope) deleteAll(ctx context.Context, r *tasksvc.Runner) err
 		tc.deleted++
 	}
 	return nil
+}
+
+// infraRemoveCommand 渲染一次删除资源的引擎请求（任务记录用）
+func infraRemoveCommand(kind, id string) string {
+	switch kind {
+	case CleanKindNetwork:
+		return `DELETE /networks/` + id + `（删除网络）`
+	case CleanKindVolume:
+		return `DELETE /volumes/` + id + `（删除卷）`
+	default:
+		return `DELETE /containers/` + id + `?force=1（删除容器）`
+	}
 }
 
 // summary 结果文案：删除数 + 实际释放（或如实说明不计 / 无法统计）。

@@ -3,12 +3,14 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // storeComposeTimeout 面板原生执行 compose 的默认超时（秒）
@@ -82,10 +84,41 @@ func runStoreCompose(timeout int, workDir string, args ...string) (string, error
 	return out, nil
 }
 
+// runStoreComposeInTask 同 runStoreCompose，但在后台任务里执行：
+// 完整命令行记进任务记录（任务中心能看到到底跑了什么）、输出逐行进任务日志。
+// 安装 / 卸载这类任务的所有 compose 动作都走这里，而不是事后再拼一份「看起来
+// 差不多」的命令串 —— 记下来的必须就是跑过的。
+func runStoreComposeInTask(ctx context.Context, r *tasksvc.Runner, workDir string, args ...string) (string, error) {
+	composePath := filepath.Join(workDir, `compose.yaml`)
+	fullArgs := append([]string{`compose`, `-f`, composePath}, args...)
+	res := r.Exec(ctx, storeComposeTimeout, `docker`, fullArgs...)
+	out := res.Output
+	if res.Err != nil {
+		if gcsexec.IsTimeout(res) {
+			return out, fmt.Errorf(`命令 %s 执行超时（%d 秒）`,
+				tasksvc.CommandLine(`docker`, fullArgs...), storeComposeTimeout)
+		}
+		if gcsexec.IsNotFound(res) {
+			return out, fmt.Errorf(`宿主环境缺少 docker compose 命令，无法执行`)
+		}
+		return out, fmt.Errorf(`命令 %s 执行失败: %w`, tasksvc.CommandLine(`docker`, fullArgs...), res.Err)
+	}
+	return out, nil
+}
+
 // storeComposeImages 读取 compose 声明的镜像清单（config --format json，
 // 同目录 .env 插值已由 compose 解析）。镜像为空、含未解析变量占位的条目跳过。
 func storeComposeImages(workDir string) ([]string, error) {
 	out, err := runStoreCompose(storeComposeTimeout, workDir, `config`, `--format`, `json`)
+	if err != nil {
+		return nil, err
+	}
+	return parseStoreComposeImages(out)
+}
+
+// storeComposeImagesInTask 同 storeComposeImages，在任务里执行（命令进任务记录）。
+func storeComposeImagesInTask(ctx context.Context, r *tasksvc.Runner, workDir string) ([]string, error) {
+	out, err := runStoreComposeInTask(ctx, r, workDir, `config`, `--format`, `json`)
 	if err != nil {
 		return nil, err
 	}

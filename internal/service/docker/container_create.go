@@ -184,6 +184,7 @@ func taskStepCreateContainer(tc *containerCreateContext, s *Service) tasksvc.Ste
 				}
 			}
 		}
+		r.Command(`POST /containers/create?name=` + tc.input.Name + `（Docker Engine API 创建容器）`)
 		res, err := cli.ContainerCreate(ctx, client.ContainerCreateOptions{
 			Config: config, HostConfig: hostConf, NetworkingConfig: netConf, Name: tc.input.Name,
 		})
@@ -210,7 +211,9 @@ func taskStepStartCreatedContainer(tc *containerCreateContext, s *Service) tasks
 			return err
 		}
 		defer func() { _ = cli.Close() }()
+		r.Command(`POST /containers/` + shortID(tc.containerID) + `/start（启动容器）`)
 		if _, err := cli.ContainerStart(ctx, tc.containerID, client.ContainerStartOptions{}); err != nil {
+			r.Command(`DELETE /containers/` + shortID(tc.containerID) + `?force=1（启动失败，清理半成品）`)
 			if _, rmErr := cli.ContainerRemove(ctx, tc.containerID, client.ContainerRemoveOptions{Force: true}); rmErr != nil {
 				r.Logf(`⚠ 清理半成品容器失败: %v`, rmErr)
 			}

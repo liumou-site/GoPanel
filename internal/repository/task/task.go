@@ -72,7 +72,9 @@ func (r *Repo) List(query *taskdata.QueryRequest) ([]*taskdata.Task, int64, erro
 	if err != nil {
 		return nil, 0, err
 	}
-	db := r.buildQueryOf(dbx, query).Omit(`logs`)
+	// 列表只回结构化字段：日志正文与命令行（commands）可能很长，
+	// 都属于「点开详情才需要」的内容，不进列表响应
+	db := r.buildQueryOf(dbx, query).Omit(`logs`, `commands`)
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
 		return nil, 0, err

@@ -25,6 +25,9 @@ import (
 // （含 ErrorDetail 的 code / message）。谁都没有比引擎更真实的判断 —— 面板
 // 在这里加一句「镜像已是最新」只会让真正的错误无从查起。
 func pullImageWithProgress(ctx context.Context, cli *client.Client, image string, r *tasksvc.Runner) error {
+	// 引擎请求也要留痕：镜像引用是用户可见的输入，出问题时第一个要核对的就是
+	// 「到底拿什么引用去 pull 的」（是否被镜像站改写、tag / digest 有没有拼错）
+	r.Command(`POST /images/create?fromImage=` + image + `（Docker Engine API 拉取镜像）`)
 	resp, err := cli.ImagePull(ctx, image, client.ImagePullOptions{})
 	if err != nil {
 		r.Logf(`✖ 拉取请求 %s 未被引擎接受，原始错误：%v`, image, err)

@@ -1,8 +1,12 @@
 // Package task 后台任务中心的数据模型。
 //
 // 借鉴 1Panel 的任务中心：单表任务（UUID 主键 + 分组/操作/状态/当前步骤/进度/
-// 日志），日志随任务行落库而非独立文件，前端轮询即可展示实时进度。
-// 任务由各业务域创建（应用安装等），HTTP 请求只负责创建任务并立即返回。
+// 日志），任务由各业务域创建（应用安装等），HTTP 请求只负责创建任务并立即返回。
+// 日志本体落文件（service/tasklog），任务行只留结构化字段与日志尾部片段。
+//
+// 除了「做了什么」，任务还得说清「怎么做的」：凡是执行过系统命令 / 容器内
+// 命令 / 镜像引擎请求的任务，都要在 Commands 里留下可核对的命令行原文
+// （见 service/task.Runner.Exec / RecordCommand）。
 package task
 
 import (
@@ -24,7 +28,8 @@ type Task struct {
 	Progress     int    `gorm:"column:progress" json:"progress"`                         // 进度 0-100（按步骤数折算）
 	Result       string `gorm:"column:result;size:500" json:"result"`                    // 成功摘要（如「证书 example.com 有效期至 …」），用于通知与前端展示
 	ErrorMsg     string `gorm:"column:error_msg;size:500" json:"error_msg"`              // 失败原因
-	Logs         string `gorm:"column:logs;type:text" json:"logs,omitempty"`             // 任务日志（追加式）
+	Logs         string `gorm:"column:logs;type:text" json:"logs,omitempty"`             // 任务日志尾部片段（完整日志见日志文件）
+	Commands     string `gorm:"column:commands;type:text" json:"commands,omitempty"`     // 执行过的完整命令（每行一条，换行分隔；列表接口置空）
 	ForceStop    bool   `gorm:"column:force_stop" json:"force_stop"`                     // 是否允许强制终止（安装类等「无害任务」为 true；升级等中途终止可能留下半成品，不允许）
 	Created      uint   `gorm:"column:created" json:"created"`                           // 创建时间（Unix 秒）
 	Updated      uint   `gorm:"column:updated" json:"updated"`                           // 最近更新（Unix 秒）

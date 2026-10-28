@@ -25,6 +25,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -83,6 +84,18 @@ func storeSystemctl(args ...string) (string, error) {
 	return res.Output, nil
 }
 
+// storeSystemctlInTask 在任务里执行 systemctl：完整命令进任务记录、输出进任务日志。
+// 二进制应用的安装动作全是「写单元 + systemd 拉起」，事后排障第一句永远是
+// 「到底执行了哪条 systemctl」—— 所以这里不再用不回显的 storeSystemctl。
+func storeSystemctlInTask(ctx context.Context, r *tasksvc.Runner, args ...string) (string, error) {
+	res := r.Exec(ctx, storeSystemdTimeout, `systemctl`, args...)
+	if res.Err != nil {
+		return res.Output, fmt.Errorf(`%s 失败: %s`, tasksvc.CommandText(`systemctl`, args...),
+			firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
+	}
+	return res.Output, nil
+}
+
 // storeSystemdActive 查询服务运行状态：active / inactive / failed / unknown
 func storeSystemdActive(unit string) string {
 	res := gcsexec.Run(storeSystemdTimeout, `systemctl`, `is-active`, unit)
@@ -117,23 +130,23 @@ func storeJournalctl(unit string, tail int, since string, timestamps bool) (stri
 
 // storeBinaryDownload 下载 .tar.gz 归档到工作目录（优先 curl，回退 wget；
 // 均带失败即退出的标志，不落半成品）。URL 在解析期已校验为 .tar.gz。
-func storeBinaryDownload(ctx context.Context, workDir, url string) (string, error) {
+func storeBinaryDownload(ctx context.Context, r *tasksvc.Runner, workDir, url string) (string, error) {
 	archive := filepath.Join(workDir, `archive.tar.gz`)
 	if gcsexec.LookPath(`curl`) != `` {
-		res := gcsexec.RunCtx(ctx, storeDownloadTimeout, `curl`, `-fsSL`,
+		res := r.Exec(ctx, storeDownloadTimeout, `curl`, `-fsSL`,
 			`--connect-timeout`, `30`, `--max-time`, fmt.Sprintf(`%d`, storeDownloadTimeout),
 			`-o`, archive, url)
 		if res.Err != nil {
-			return archive, fmt.Errorf(`下载失败: %s`,
+			return archive, fmt.Errorf(`%s 失败: %s`, tasksvc.CommandText(`curl`),
 				firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
 		}
 		return archive, nil
 	}
 	if gcsexec.LookPath(`wget`) != `` {
-		res := gcsexec.RunCtx(ctx, storeDownloadTimeout, `wget`, `-q`, `-T`, `30`,
+		res := r.Exec(ctx, storeDownloadTimeout, `wget`, `-q`, `-T`, `30`,
 			`-O`, archive, url)
 		if res.Err != nil {
-			return archive, fmt.Errorf(`下载失败: %s`,
+			return archive, fmt.Errorf(`%s 失败: %s`, tasksvc.CommandText(`wget`),
 				firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
 		}
 		return archive, nil
@@ -143,8 +156,8 @@ func storeBinaryDownload(ctx context.Context, workDir, url string) (string, erro
 
 // storeBinaryArchiveSafe 解压前列出归档条目，拒绝任何含 ../ 或以 / 开头的
 // 路径（tar 默认会把 ../ 与绝对路径按字面写入，可能逃逸工作目录）。
-func storeBinaryArchiveSafe(workDir, archive string) error {
-	res := gcsexec.Run(storeExtractTimeout, `tar`, `-tzf`, archive)
+func storeBinaryArchiveSafe(ctx context.Context, r *tasksvc.Runner, archive string) error {
+	res := r.Exec(ctx, storeExtractTimeout, `tar`, `-tzf`, archive)
 	if res.Err != nil {
 		return fmt.Errorf(`读取归档目录失败: %s`,
 			firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
@@ -163,11 +176,11 @@ func storeBinaryArchiveSafe(workDir, archive string) error {
 }
 
 // storeBinaryExtract 解压归档到工作目录（先安全校验）
-func storeBinaryExtract(ctx context.Context, workDir, archive string) error {
-	if err := storeBinaryArchiveSafe(workDir, archive); err != nil {
+func storeBinaryExtract(ctx context.Context, r *tasksvc.Runner, workDir, archive string) error {
+	if err := storeBinaryArchiveSafe(ctx, r, archive); err != nil {
 		return err
 	}
-	res := gcsexec.RunCtx(ctx, storeExtractTimeout, `tar`, `-xzf`, archive, `-C`, workDir)
+	res := r.Exec(ctx, storeExtractTimeout, `tar`, `-xzf`, archive, `-C`, workDir)
 	if res.Err != nil {
 		return fmt.Errorf(`解压失败: %s`,
 			firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
@@ -249,12 +262,12 @@ func storeBinaryRenderUnit(unit, workDir, binaryAbs string) string {
 }
 
 // storeBinaryWriteUnit 写入单元文件并 daemon-reload
-func storeBinaryWriteUnit(unitFile, rendered string) error {
+func storeBinaryWriteUnit(ctx context.Context, r *tasksvc.Runner, unitFile, rendered string) error {
 	// #nosec G306 -- 单元文件按 systemd 惯例 0644，内容来自应用描述
 	if err := os.WriteFile(unitFile, []byte(rendered), 0o644); err != nil {
 		return fmt.Errorf(`写入单元文件失败: %v`, err)
 	}
-	if _, err := storeSystemctl(`daemon-reload`); err != nil {
+	if _, err := storeSystemctlInTask(ctx, r, `daemon-reload`); err != nil {
 		return fmt.Errorf(`daemon-reload 失败（单元文件已写入 %s）: %v`, unitFile, err)
 	}
 	return nil
@@ -262,13 +275,13 @@ func storeBinaryWriteUnit(unitFile, rendered string) error {
 
 // storeBinaryEnableStart enable + start（AutoStart 时执行；enable 失败不阻断
 // start，服务先跑起来最重要，下次开机自动启动项由 enable 决定）
-func storeBinaryEnableStart(unit string) (string, error) {
+func storeBinaryEnableStart(ctx context.Context, r *tasksvc.Runner, unit string) (string, error) {
 	var logs []string
-	if out, err := storeSystemctl(`enable`, unit); err != nil {
+	if out, err := storeSystemctlInTask(ctx, r, `enable`, unit); err != nil {
 		logger.Warn(`enable 服务失败`, zap.String(`unit`, unit), zap.String(`output`, truncateStoreOutput(out)), zap.Error(err))
 		logs = append(logs, `enable 失败（`+err.Error()+`），仅执行 start`)
 	}
-	out, err := storeSystemctl(`start`, unit)
+	out, err := storeSystemctlInTask(ctx, r, `start`, unit)
 	logs = append(logs, strings.TrimSpace(out))
 	return strings.Join(logs, "\n"), err
 }

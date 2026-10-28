@@ -137,9 +137,11 @@ func (tc *installContext) stepVerify(ctx context.Context, r *tasksvc.Runner) err
 	return nil
 }
 
-// taskLogger 任务日志写入的最小接口（*tasksvc.Runner 天然满足，便于单测注入）
+// taskLogger 任务日志写入的最小接口（*tasksvc.Runner 天然满足，便于单测注入）。
+// Command 用于把完整命令行记进任务中心（Runner 实现；测试替身可忽略）。
 type taskLogger interface {
 	Logf(format string, args ...any)
+	Command(command string)
 }
 
 // runStreamed 执行命令并把合并输出逐行写入任务日志（安装过程弹窗实时展示）。
@@ -148,6 +150,7 @@ func runStreamed(ctx context.Context, r taskLogger, argv ...string) error {
 	if len(argv) == 0 {
 		return fmt.Errorf(`命令为空`)
 	}
+	r.Command(strings.Join(argv, ` `))
 	r.Logf(`▶ 执行：%s`, strings.Join(argv, ` `))
 	// #nosec G204 -- argv 来自本包内置的服务管理命令构造（非用户输入）
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
@@ -171,7 +174,8 @@ func runStreamed(ctx context.Context, r taskLogger, argv ...string) error {
 	waitErr := cmd.Wait()
 	_ = pr.Close()
 	if waitErr != nil {
-		return fmt.Errorf(`命令执行失败: %w`, waitErr)
+		// 完整命令随错误一起回传：任务失败的结论里就能看到是哪条命令挂的
+		return fmt.Errorf(`命令 %s 执行失败: %w`, strings.Join(argv, ` `), waitErr)
 	}
 	return scanErr
 }

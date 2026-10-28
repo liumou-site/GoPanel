@@ -112,6 +112,8 @@ func (tc *imageCleanScope) deleteAll(ctx context.Context, r *tasksvc.Runner) Cle
 			return res
 		}
 		r.Logf(`（%d/%d）删除镜像 %s %s`, i+1, total, shortImageID(it.ID), tagSummary(it.Tags))
+		// 引擎侧动作也进任务记录：清理类任务事后要复盘「到底删了哪些 ID」
+		r.Command(`DELETE /images/` + it.ID + `?force=1（删除镜像）`)
 		if err := tc.svc.RemoveImage(it.ID); err != nil {
 			res.Failed++
 			res.Errors = append(res.Errors, it.ID+": "+err.Error())

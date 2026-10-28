@@ -23,9 +23,14 @@ import (
 // maxImageRefLen 镜像引用长度上限（防误粘一长串进任务名 / 日志）
 const maxImageRefLen = 255
 
-// imageRefInvalidChars 镜像引用不允许出现的字符：空白与 shell / URL 里的
-// 分隔符 —— 合法镜像名只有 [a-z0-9] 加 . _ - : / @。
-const imageRefInvalidChars = " \t\r\n\"'\\`$&|;<>()[]{}?!#%^*=+,"
+// imageRefInvalidChars 镜像引用不允许出现的字符：空白与 shell 里的分隔符 ——
+// 合法引用只有 [a-z0-9] 加 . _ - : / @。
+//
+// 只拦「拼进来必然出事」的字符：这些字符进了任务名 / 日志会破坏排版，
+// 也有可能被下游当作 shell 片段。合法性问题交给引擎回答（它比我们更清楚
+// 什么样的引用格式能被接受），面板负责的是把引擎的原话和执行记录一起摆出来
+// （见 stepPull 的失败文案，ISSUE #225）。
+const imageRefInvalidChars = " \t\r\n\"'\\`$&|;<>()[]{}!^*"
 
 // taskStepPullImageContext 手动拉取任务步骤间的共享数据。
 type taskStepPullImageContext struct {
@@ -67,6 +72,11 @@ func normalizePullImageRef(raw string) (string, error) {
 	}
 	if len(image) > maxImageRefLen {
 		return ``, fmt.Errorf(`镜像引用过长（最多 %d 字符）`, maxImageRefLen)
+	}
+	// 带协议的引用（https://host/nginx:1.27）是复制粘贴最常见的一种手误，
+	// 拼进引擎只会得到 invalid reference format。这里直接点明「引用里不能带协议」
+	if strings.Contains(image, `://`) {
+		return ``, fmt.Errorf(`镜像引用不能带协议头，请只填 仓库地址/镜像名:标签（如 alpine:3.20）：%s`, raw)
 	}
 	if strings.ContainsAny(image, imageRefInvalidChars) {
 		return ``, fmt.Errorf(`镜像引用含非法字符：%s`, raw)
@@ -118,7 +128,14 @@ func (tc *taskStepPullImageContext) stepPull(ctx context.Context, r *tasksvc.Run
 			r.SetResult(`拉取 %s 未成功，已沿用本地已有镜像`, tc.image)
 			return nil
 		}
-		// 用户文案与引擎原文一起给：前者回答「怎么办」，后者回答「到底怎么了」
+		// 用户文案、引擎原文、执行记录三者一起给：前者回答「怎么办」，中间那句
+		// 回答「到底怎么了」，最后那句给出「拿什么跑出来的」—— 没有最后一句，
+		// 用户只能对着 invalid reference format 干瞪眼（见 ISSUE #225）
+		if cmds := r.Commands(); len(cmds) > 0 {
+			return berrors.Wrap(berrors.CodeDockerImageNotFound,
+				fmt.Sprintf(`拉取镜像 %s 失败，引擎原始响应：%v（本次执行：%s）`,
+					tc.image, err, strings.Join(cmds, `；`)), err)
+		}
 		return berrors.Wrap(berrors.CodeDockerImageNotFound,
 			fmt.Sprintf(`拉取镜像 %s 失败，引擎原始响应：%v`, tc.image, err), err)
 	}

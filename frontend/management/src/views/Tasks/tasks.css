@@ -21,6 +21,25 @@
   word-break: break-all;
 }
 
+.task-commands-title {
+  font-size: 12px;
+  color: var(--text-2, #8c8c8c);
+}
+
+.task-commands-body {
+  margin: 0;
+  padding: 8px 12px;
+  max-height: 22vh;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
 .task-logs {
   margin: 0;
   padding: 12px;
@@ -36,6 +55,25 @@
 }
 
 [data-theme="dark"] .task-logs,
-.dark .task-logs {
+.dark .task-commands-title {
+  font-size: 12px;
+  color: var(--text-2, #8c8c8c);
+}
+
+.task-commands-body {
+  margin: 0;
+  padding: 8px 12px;
+  max-height: 22vh;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.task-logs {
   background: rgba(255, 255, 255, 0.06);
 }

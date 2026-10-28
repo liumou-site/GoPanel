@@ -123,10 +123,13 @@ type adoptPulledImageParams struct {
 // 镜像站引用打 tag 就找不到目标了。删除失败只记日志不报错 —— 拉取本身
 // 已经成功，多一个别名值得提示，但不该让整次拉取判定为失败。
 func adoptPulledImage(p *adoptPulledImageParams) error {
+	// 改写标签也记进任务记录：镜像站引用与正式引用的对应关系就藏在这一步
+	p.runner.Command(`POST /images/` + p.image + `/tag?repo=` + p.mirrored + `（改回正式标签）`)
 	if _, err := p.cli.ImageTag(p.ctx, client.ImageTagOptions{Source: p.mirrored, Target: p.image}); err != nil {
 		return fmt.Errorf(`镜像已拉取，但改回正式标签 %s 失败: %v`, p.image, err)
 	}
 	p.runner.Logf(`已改回正式标签：%s → %s`, p.mirrored, p.image)
+	p.runner.Command(`DELETE /images/` + p.mirrored + `?force=1（清理镜像站临时标签）`)
 	if _, err := p.cli.ImageRemove(p.ctx, p.mirrored, client.ImageRemoveOptions{Force: true}); err != nil {
 		p.runner.Logf(`⚠ 清理临时标签 %s 失败：%v`, p.mirrored, err)
 		return nil
@@ -154,7 +157,15 @@ type imageRef struct {
 //   - `harbor.example.com/app/api` → 不适用（镜像站不为其代理）
 func mirrorImageRef(mirror, image string) (string, bool) {
 	image = strings.TrimSpace(image)
+	mirror = strings.TrimSpace(mirror)
 	if image == `` || mirror == `` {
+		return ``, false
+	}
+	// 镜像站以完整 URL 形态存储（https://docker.1panel.live）时，协议头不能
+	// 拼进镜像引用 —— `https://host/library/alpine:3.20` 不是合法引用，引擎只会
+	// 回一句 invalid reference format。引用里只保留 host[:port]。
+	mirror = mirrorRefHost(mirror)
+	if mirror == `` {
 		return ``, false
 	}
 	ref, ok := parseImageRef(image)
@@ -169,6 +180,28 @@ func mirrorImageRef(mirror, image string) (string, bool) {
 		ref.path = dockerHubLibraryNamespace + `/` + ref.path
 	}
 	return mirror + `/` + ref.path + ref.tagDigest, true
+}
+
+// mirrorRefHost 把镜像站地址压成镜像引用里的主机段：
+// `https://docker.1panel.live/` → `docker.1panel.live`，裸主机原样返回。
+// 全是斜杠等异常形态时返回空串（调用方按「不拼接」处理，宁可直连也不拼出
+// 一条引擎看不懂的引用）。
+func mirrorRefHost(mirror string) string {
+	host := strings.TrimSpace(mirror)
+	if idx := strings.Index(host, `://`); idx >= 0 {
+		host = host[idx+3:]
+	}
+	host = strings.TrimRight(host, `/`)
+	if cut := strings.IndexAny(host, `/?`); cut >= 0 {
+		host = host[:cut]
+	}
+	if cut := strings.Index(host, `@`); cut >= 0 { // 去掉可能存在的 user[:pass]@
+		host = host[cut+1:]
+	}
+	if host == `` || strings.ContainsAny(host, " \t") || strings.Contains(host, `/`) {
+		return ``
+	}
+	return host
 }
 
 // parseImageRef 把镜像引用拆成「主机 / 路径 / 标签或摘要」。
