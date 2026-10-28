@@ -39,8 +39,10 @@
     ls -lh dist/
 
 # 上传二进制到 CNB Release（附件名 = install.sh 拼接的下载文件名）
-# 上传本体由 CNB 官方附件插件容器完成（ISSUE #212）：本 stage 只负责
-# 「建/取 Release 版本 → 交清单给插件 → 回读校验」，不在节点上拼工具链。
+# 上传本体由 CNB 官方附件插件容器完成（ISSUE #212）：本 stage 只调两个脚本 ——
+#   release-upload-assets.sh  算清单与版本语义（本仓库的口径）
+#   release-plugin.sh         怎么调插件（跨项目共用的那一份）
+# 不在节点上拼工具链，也不覆盖插件入口。
 .release-upload-assets-stage-cnb:
   name: upload-release-assets
   script: |
