@@ -2017,7 +2017,7 @@ done
 #    · go 镜像        → build-binaries.sh 的后端预取 / 三架构交叉编译
 #    · node 镜像      → build-binaries.sh 的前端 vite、frontend-install.sh 的 npm ci
 #    · attachments    → release-upload-assets.sh 上传 Release 附件
-#                     （CNB 官方镜像的同步镜像：node + cnb CLI + curl 就绪）
+#                     （CNB 官方镜像的同步镜像；内容由上游同步决定，本仓库不自建）
 #  历史上上传环节两次翻车（#184 容器里没有 apk 装不上 curl、#249 节点上没有
 #  cnb），解法是「上传自带工具链」。但让上传镜像顶替构建镜像会反过来把
 #  go / node 版本绑到上游同步节奏上 —— 所以钉住这条边界。

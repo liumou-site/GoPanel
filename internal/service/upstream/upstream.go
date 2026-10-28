@@ -40,8 +40,9 @@ type Service struct {
 	node *upstreamrepo.NodeRepo     // 节点资源仓储
 	bind *upstreamrepo.NodeBindRepo // 上游↔节点绑定仓储
 
-	healthOnce sync.Once    // 后台巡检启动守卫（仅启动一次）
-	sweepOnce  *atomic.Bool // 巡检进行中标记（上一轮未结束则跳过本轮）
+	healthOnce sync.Once      // 后台巡检启动守卫（仅启动一次）
+	sweepOnce  *atomic.Bool   // 巡检进行中标记（上一轮未结束则跳过本轮）
+	asyncWg    sync.WaitGroup // 异步探活 goroutine 计数（见 WaitAsync）
 }
 
 // New 创建上游服务。
