@@ -2115,6 +2115,17 @@ if [ -f "$_p" ] && grep -qF 'release_plugin_verify' "$_p" && grep -qF 'cnb-relea
 else
 	bad "release-plugin.sh 上传后没有回读校验 —— 附件缺失会被当成成功（假绿）"
 fi
+# ③"" 清单形态：插件把清单字符串当 glob 去比「相对 cwd 的 displayPath」
+#    （ISSUE #219 现场：只给裸文件名 → 插件打印「检测到文件：[]」后退出码 0 空跑，
+#     因为 displayPath 是 `dist/<名>`，与裸名一个字都对不上）。
+#    判据落在「清单带上相对挂载点的那一层」：带前缀的清单里必然出现
+#    $_RP_MOUNT_DIR（= dist/），且不出现写死的绝对挂载点 /work/dist。
+if [ -f "$_p" ] && grep -v '^[[:space:]]*#' "$_p" | grep -qF '$_RP_MOUNT_DIR' \
+	&& ! grep -v '^[[:space:]]*#' "$_p" | grep -qF '/work/dist'; then
+	ok "release-plugin.sh 的附件清单带「相对挂载点」前缀（dist/<名>，与插件侧 displayPath 对齐）"
+else
+	bad "release-plugin.sh 的附件清单又只给裸文件名了 —— 插件把清单当 glob 比对 displayPath，一个都匹配不上（ISSUE #219）"
+fi
 if grep -qE '^[^#]*post-release-asset-upload-url' "$_p" "$_u" 2>/dev/null; then
 	bad "上传脚本又在自己取预签名地址上传（post-release-asset-upload-url）—— 上传归插件"
 else

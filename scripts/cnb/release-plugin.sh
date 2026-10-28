@@ -43,6 +43,16 @@
 #  的多份记录，客户端按附件时间判新旧也会跟着乱。所以滚动线（dev）先跑一次
 #  DELETE 再 UPLOAD；一次性发布（tag 线）不删，删了等于自己把正式发布挖个洞。
 #
+#  ── 清单里写什么（ISSUE #219 现场，别回退）────────────────
+#  插件把**清单里的字符串当 glob** 去比对「相对 cwd 的 displayPath」，
+#  所以清单必须和挂载布局对齐。我们挂的是 `-v "$workdir:/work/dist:ro" -w /work`，
+#  displayPath 就是 `dist/<名>` —— 只写裸文件名一个字都对不上：
+#  插件打印「检测到文件：[]」后**退出码 0** 收工，附件一个没上去。
+#  （2026-10-28 构建 cnb-0kc-1k60nnrhb-002 就是这么红的：先删后传把旧的
+#    三个归档删了，再「成功」地一个也没传。）
+#  清单形态由 _rp_attach_list 统一给出：`dist/<名>` + `./dist/<名>` 两种前缀，
+#  挂载点常量是 _RP_MOUNT_DIR —— 改挂载布局时两处一起改，别只改一边。
+#
 #  ── 为什么仍然 `docker run`，而不是 stage 级 `image:` ────────
 #  发布线多数落在自托管节点：官方形态下「构建脚本直接运行在宿主机上」，
 #  stage 级 `image:` 会被平台忽略、甚至在派发阶段直接拒掉
@@ -66,6 +76,9 @@
 _CNB_RELEASE_PLUGIN_SH=1
 
 _RP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
+# 插件容器里产物目录的挂载点相对路径（-v "$workdir:/work/$_RP_MOUNT_DIR:ro" -w /work）。
+# ⚠️ 它就是清单字符串的前缀：displayPath 相对 cwd，两边必须逐字对上（ISSUE #219）。
+_RP_MOUNT_DIR=dist
 _RP_NOTES_FILE=/tmp/.cnb-release-notes
 _RP_UPLOAD_LOG=/tmp/.cnb-release-upload.log
 _RP_DELETE_LOG=/tmp/.cnb-release-delete.log
@@ -304,7 +317,7 @@ release_plugin_run() {
 		-e PLUGIN_ATTACHMENTS \
 		-e PLUGIN_TTL \
 		-e TZ \
-		-v "$work:/work/dist:ro" -w /work \
+		-v "$work:/work/$_RP_MOUNT_DIR:ro" -w /work \
 		"$image" >"$log" 2>&1
 	rc=$?
 	set -e
@@ -313,11 +326,30 @@ release_plugin_run() {
 	return "$rc"
 }
 
-# 把绝对路径清单转成插件要的 JSON 数组（相对 cwd，即 /work/dist）
+# 把绝对路径清单转成插件要的 JSON 数组（相对 cwd，即挂载点 /work）
+#
+# ⚠️ 清单里的路径必须**带上相对挂载点的那一层目录**（ISSUE #219 现场）。
+#    插件（cnbcool/attachments）解析清单的链路是：
+#      PLUGIN_ATTACHMENTS → AttachmentParser.parseAttachment(path)
+#      → find([path])：walkdir 遍历 cwd，displayPath = 相对 cwd 的路径
+#      → globFilter → micromatch(displayPath, [path])
+#    micromatch 拿**清单里的字符串**当 glob 去比对 displayPath，两边必须对上。
+#    我们挂的是 `-v "$workdir:/work/dist:ro" -w /work`，
+#    displayPath 于是是 `dist/GoPanel-linux-amd64.tar.gz` —— 带 `dist/` 这一层。
+#    旧写法只给裸文件名（`GoPanel-linux-amd64.tar.gz`），一个字都对不上：
+#    插件打印「检测到文件：[]」然后**退出码 0** 收工（静默空跑），
+#    我们的收尾标记判定把它抓成红 —— 红对了，但根因在清单形态。
+#    现在按「挂载点到产物目录」的相对前缀拼清单，两种前缀都给上：
+#    `dist/xxx`（本次实配）与 `./dist/xxx`（工作目录 = 产物目录的形态也认）。
+#    别换成绝对路径：`/work/dist/xxx` 同样一个字都对不上。
+_rp_attach_rel() {
+	printf '%s/%s' "$_RP_MOUNT_DIR" "$(basename "$1")"
+}
 _rp_attach_list() {
-	local out="[" sep="" f
+	local out="[" sep="" rel
 	for f in "$@"; do
-		out="$out$sep\"$(basename "$f")\""
+		rel="$(_rp_attach_rel "$f")"
+		out="$out$sep\"$rel\",\"./$rel\""
 		sep=","
 	done
 	printf '%s]' "$out"
@@ -462,7 +494,9 @@ release_plugin_publish() {
 		. "$_RP_ROOT/scripts/cnb/toolchain-image.sh"
 	fi
 	if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
-		if ! command -v cnb_pull_image >/dev/null 2>&1 || ! cnb_pull_image "$engine" "$image"; then
+		# 自测跳板：镜像检查换成固定函数名，自测里 stub 掉（默认仍走真拉取）
+		if ! command -v "${RELEASE_PLUGIN_PULL_IMAGE:-cnb_pull_image}" >/dev/null 2>&1 ||
+			! "${RELEASE_PLUGIN_PULL_IMAGE:-cnb_pull_image}" "$engine" "$image"; then
 			_rp_err "插件镜像不可用（拉取重试后仍失败）：$image" >&2
 			_rp_err "这是**拉镜像**失败（registry 502 / 连接重置 / 无权限），不是插件逻辑问题" >&2
 			return 1
