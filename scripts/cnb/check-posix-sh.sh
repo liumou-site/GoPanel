@@ -181,12 +181,43 @@ printf '[check-posix-sh] 2/3 被 sh 直接执行的脚本：dash -n 语法检查
 #    ISSUE #163 的教训是「新加脚本忘了登记 → 它的 bash 专有语法没人查」
 #    （check-pr-branch-safeguards.sh 就带着 `mapfile -t` / `<( )` 逃过了门禁）。
 #    本目录下所有脚本都必须能被 dash 解析（解析失败即由调用方显式选择 shell）。
+#
+# ⚠️ 缺省是「一律 dash 可解析」；确需 bash 的脚本走下面的**显式清单**豁免，
+#    且必须同时满足两条：它自带 bash shebang，且调用方用 `bash` 调它。
+#    豁免而不是「把 bash 语法改掉」的理由：#212 这一轮的上传积木要用数组收集
+#    任意数量的产物、要用 `PIPESTATUS` 取真实退出码 —— 这两件事在 POSIX sh 里
+#    要么写不出、要么只能写出「看着对、跑起来静默失败」的版本（本轮已经踩过
+#    `-e K=V` 在不同 sh 下行为不一致这一条，代价是一整个晚上的排错）。
+#    所以口径改成：**可以在 bash 里写，但必须声明是 bash，并且调用方真的用 bash。**
+POSIX_SH_NEEDS_BASH="scripts/cnb/release-plugin.sh scripts/cnb/release-upload-assets.sh scripts/cnb/selftest-release-plugin.sh"
 for f in scripts/cnb/*.sh; do
 	if [ ! -f "$f" ]; then
 		printf '[check-posix-sh] ❌ 缺少脚本：%s\n' "$f" >&2
 		fail=1
 		continue
 	fi
+	case " $POSIX_SH_NEEDS_BASH " in
+	*" $f "*)
+		# 豁免前的两道自证：shebang 必须是 bash、调用方必须用 bash
+		if ! head -n 1 "$f" | grep -qE '^#!/usr/bin/env bash$|^#!/bin/bash$'; then
+			printf '[check-posix-sh] ❌ %s 声明为 bash 专用，但 shebang 不是 bash\n' "$f" >&2
+			fail=1
+		else
+			# 调用方两种姿势都算：`bash <路径>` 直接调，或 `. <路径>` 被 bash 脚本 source
+			#  （source 的合法性由**调用方**那道检查保证 —— 调用方自己也在豁免清单里，
+			#   它可以被 `bash xxx.sh` 调；一层套一层，链条末端一定是 `bash`）
+			if grep -rqF -- "bash $f" .cnb .cnb.yml scripts 2>/dev/null; then
+				printf '[check-posix-sh] ✅ %s（bash 专用：shebang 为 bash，调用方 `bash %s`）\n' "$f" "$f"
+			elif grep -rqF -- ". $f" scripts 2>/dev/null; then
+				printf '[check-posix-sh] ✅ %s（bash 专用：被 bash 脚本 source）\n' "$f"
+			else
+				printf '[check-posix-sh] ❌ %s 声明为 bash 专用，但没有任何调用方用 `bash %s` 调它 / 用 `. %s` source 它（被 sh 调就会炸）\n' "$f" "$f" "$f" >&2
+				fail=1
+			fi
+		fi
+		continue
+		;;
+	esac
 	if "$SH_BIN" -n "$f" 2>/dev/null; then
 		printf '[check-posix-sh] ✅ %s\n' "$f"
 	else

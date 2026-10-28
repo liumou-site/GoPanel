@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ============================================================
-//  Release 版本的最小 API 封装（只给 release-upload-assets.sh 用）
+//  Release 版本的最小 API 封装（只给 release-plugin.sh（及其调用方）用）
 //
 //  ── 为什么还需要它 ──────────────────────────────────────────
 //  上传整段交给附件插件容器（插件自己取预签名地址、推字节、确认），
@@ -15,10 +15,10 @@
 //  CNB_TOKEN（流水线自带）；CNB_API_ENDPOINT 优先，缺省 https://api.cnb.cool。
 //
 //  用法（与 cnb CLI 的 releases 子命令同名同参，省得两套写法）：
-//    node release-api.mjs get-release-by-tag --repo <slug> --tag <tag> --verbose
-//    node release-api.mjs post-release --repo <slug> --tag-name <tag> --name <tag> \
+//    node cnb-release-api.mjs get-release-by-tag --repo <slug> --tag <tag> --verbose
+//    node cnb-release-api.mjs post-release --repo <slug> --tag-name <tag> --name <tag> \
 //         --make-latest true|false --prerelease --target-commitish <sha>
-//    node release-api.mjs patch-release --repo <slug> --release-id <id> \
+//    node cnb-release-api.mjs patch-release --repo <slug> --release-id <id> \
 //         --prerelease --body-file <path>
 //  成功：数据打到 stdout（--verbose 时为整个 JSON 响应），退出码 0
 //  失败：原因打到 stderr，退出码 1

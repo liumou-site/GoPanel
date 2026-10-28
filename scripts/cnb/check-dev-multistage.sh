@@ -2016,8 +2016,10 @@ done
 #  镜像是三件事、三面镜像，互不顶替：
 #    · go 镜像        → build-binaries.sh 的后端预取 / 三架构交叉编译
 #    · node 镜像      → build-binaries.sh 的前端 vite、frontend-install.sh 的 npm ci
-#    · attachments    → release-upload-assets.sh 上传 Release 附件
-#                     （CNB 官方镜像的同步镜像；内容由上游同步决定，本仓库不自建）
+#    · attachments    → release-plugin.sh 上传 Release 附件
+#                     （CNB 官方镜像的同步镜像；内容由上游同步决定，本仓库不自建；
+#                       2026-10-28 起「怎么调插件」收在这一个文件里，
+#                       release-upload-assets.sh 只剩清单与版本语义）
 #  历史上上传环节两次翻车（#184 容器里没有 apk 装不上 curl、#249 节点上没有
 #  cnb），解法是「上传自带工具链」。但让上传镜像顶替构建镜像会反过来把
 #  go / node 版本绑到上游同步节奏上 —— 所以钉住这条边界。
@@ -2076,37 +2078,60 @@ fi
 # ③ 上传交给插件容器：不经 sh 覆盖入口、按 PLUGIN_* 驱动、先删后传
 #   （2026-10-28 ISSUE #212 用户拍板：「上传交给插件容器，不要自己搞」，
 #     「dev 滚动覆盖可以先删除再重新发布的方式完成覆盖」）
+#
+#   2026-10-28 二轮（「同步更新其他项目二进制上传，使用插件方式」）：
+#   这套机制从 release-upload-assets.sh 抽成了公共积木 scripts/cnb/release-plugin.sh
+#   —— 同一个仓库里出现三份「差不多」的上传脚本，是三次返工的共同起点。
+#   于是断言一分为二：
+#     · **积木**（release-plugin.sh）承担全部机制：插件参数驱动、不覆盖入口、
+#       先删后传、首次发布不判红、回读校验、不自取预签名地址；
+#     · **调用方**（release-upload-assets.sh）只许算清单与版本语义，
+#       自己再写 docker run / PLUGIN_* 就是又把机制复制回去了。
 _u=scripts/cnb/release-upload-assets.sh
-if grep -qF 'PLUGIN_TYPE' "$_u" && grep -qF 'PLUGIN_ATTACHMENTS' "$_u" && grep -qF 'PLUGIN_TAG' "$_u"; then
-	ok "release-upload-assets.sh 用插件自身的参数（PLUGIN_TYPE / PLUGIN_ATTACHMENTS / PLUGIN_TAG）驱动上传"
+_p=scripts/cnb/release-plugin.sh
+if [ -f "$_p" ] && grep -qF 'PLUGIN_TYPE' "$_p" && grep -qF 'PLUGIN_ATTACHMENTS' "$_p" && grep -qF 'PLUGIN_TAG' "$_p"; then
+	ok "release-plugin.sh 用插件自身的参数（PLUGIN_TYPE / PLUGIN_ATTACHMENTS / PLUGIN_TAG）驱动上传"
 else
-	bad "release-upload-assets.sh 没有走插件参数 —— 上传又变回自己拼 API（#212 的返工起点）"
+	bad "release-plugin.sh 缺失或没有走插件参数 —— 上传又变回自己拼 API（#212 的返工起点）"
 fi
-if grep -v '^[[:space:]]*#' "$_u" | grep -qE '\-\-entrypoint[= ]sh'; then
-	bad "release-upload-assets.sh 仍用 --entrypoint sh 起插件镜像 —— 插件自带 ENTRYPOINT，覆盖入口等于把上传逻辑关掉"
+if [ -f "$_p" ] && grep -v '^[[:space:]]*#' "$_p" | grep -qE '\-\-entrypoint[= ]sh'; then
+	bad "release-plugin.sh 仍用 --entrypoint sh 起插件镜像 —— 插件自带 ENTRYPOINT，覆盖入口等于把上传逻辑关掉"
 else
-	ok "release-upload-assets.sh 不覆盖插件入口（插件自带 ENTRYPOINT，按参数干活）"
+	ok "release-plugin.sh 不覆盖插件入口（插件自带 ENTRYPOINT，按参数干活）"
 fi
-if grep -qF 'PLUGIN_TYPE="$_p_type"' "$_u" && grep -qE 'plugin_run DELETE' "$_u" && grep -qE 'plugin_run UPLOAD' "$_u"; then
-	ok "release-upload-assets.sh 的滚动发布是「先删后传」（DELETE → UPLOAD 两次插件调用）"
+if [ -f "$_p" ] && grep -qF 'PLUGIN_TYPE="$type"' "$_p" && grep -qF 'release_plugin_run DELETE' "$_p" && grep -qF 'release_plugin_run UPLOAD' "$_p"; then
+	ok "release-plugin.sh 的滚动发布是「先删后传」（DELETE → UPLOAD 两次插件调用）"
 else
-	bad "release-upload-assets.sh 没有「先删后传」—— 同名附件会堆，面板按附件时间判新旧也会跟着乱"
+	bad "release-plugin.sh 没有「先删后传」—— 同名附件会堆，面板按附件时间判新旧也会跟着乱"
 fi
-if grep -qF 'ASSET_NOT_FOUND' "$_u"; then
-	ok "release-upload-assets.sh 把「目标上没有可删的附件」当正常分支（首次发布不判红）"
+if [ -f "$_p" ] && grep -qF 'ASSET_NOT_FOUND' "$_p"; then
+	ok "release-plugin.sh 把「目标上没有可删的附件」当正常分支（首次发布不判红）"
 else
-	bad "release-upload-assets.sh 未区分「首次发布无可删」与「删除失败」—— 要么假红、要么堆附件"
+	bad "release-plugin.sh 未区分「首次发布无可删」与「删除失败」—— 要么假红、要么堆附件"
 fi
 # ③' 上传完必须验「附件真的在」：插件退出码 0 ≠ 清单都落盘
-if grep -qF 'verify_assets' "$_u" && grep -qF 'gopanel-verify.json' "$_u"; then
-	ok "release-upload-assets.sh 上传后回读版本附件清单做校验（退出码 0 不等于都落盘）"
+if [ -f "$_p" ] && grep -qF 'release_plugin_verify' "$_p" && grep -qF 'cnb-release-verify.json' "$_p"; then
+	ok "release-plugin.sh 上传后回读版本附件清单做校验（退出码 0 不等于都落盘）"
 else
-	bad "release-upload-assets.sh 上传后没有回读校验 —— 附件缺失会被当成成功（假绿）"
+	bad "release-plugin.sh 上传后没有回读校验 —— 附件缺失会被当成成功（假绿）"
 fi
-if grep -qE '^[^#]*post-release-asset-upload-url' "$_u"; then
-	bad "release-upload-assets.sh 又在自己取预签名地址上传（post-release-asset-upload-url）—— 上传归插件"
+if grep -qE '^[^#]*post-release-asset-upload-url' "$_p" "$_u" 2>/dev/null; then
+	bad "上传脚本又在自己取预签名地址上传（post-release-asset-upload-url）—— 上传归插件"
 else
-	ok "release-upload-assets.sh 不再自己取预签名地址（上传归插件，脚本只拼清单与校验）"
+	ok "上传脚本不再自己取预签名地址（上传归插件，脚本只拼清单与校验）"
+fi
+# ③'' 调用方不得复制机制：真身只有 release-plugin.sh 一份
+#   判据是「起插件容器」这件事本身（docker run + PLUGIN_*），不是关键字出现 ——
+#   注释里出现 PLUGIN_TYPE 只是文档，不算复制。滤掉注释行再比。
+if grep -v '^[[:space:]]*#' "$_u" | grep -qE 'PLUGIN_TYPE|PLUGIN_ATTACHMENTS|PLUGIN_TAG'; then
+	bad "release-upload-assets.sh 又自己拼插件参数了 —— 插件调用只许留在 release-plugin.sh（一份机制，一个落点）"
+else
+	ok "release-upload-assets.sh 只算清单与版本语义（插件机制在 release-plugin.sh 里唯一一份）"
+fi
+if grep -v '^[[:space:]]*#' "$_u" | grep -qF 'release_plugin_publish'; then
+	ok "release-upload-assets.sh 通过 release_plugin_publish 发布（不自己起容器）"
+else
+	bad "release-upload-assets.sh 没有调用 release_plugin_publish —— 上传路径不唯一"
 fi
 
 # ---- E. 相关脚本语法检查 + 本门禁不自锁 ----
@@ -2115,13 +2140,35 @@ for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
 	scripts/cnb/base-image.sh \
-	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-pipelines-split.sh; do
+	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-pipelines-split.sh \
+	scripts/cnb/release-plugin.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then
 		bad "bash -n 语法检查失败：$f"
 	fi
 done
+# ---- F. 上传积木的**行为**自测（不只是 grep 关键字）----
+#  背景：#212 这一轮把上传抽成 scripts/cnb/release-plugin.sh，同一段逻辑在
+#  一个仓库里先后长过三版（本地拼 API / 缺件就地补 / 交插件），每次返工都
+#  只改了「关键字对不对」，没有一条断言真的**跑**过它。结果三次都是同一个
+#  形状：脚本绿着、附件没上去（或附件上去了、校验说没有）。
+#  所以这里用**假引擎 + 假 CLI** 把 8 条分支真跑一遍，判据是退出码：
+#    首次发布无可删 / 删除失败 / 上传失败 / 上传空跑 / 回读缺件 /
+#    产物缺失 / 无引擎 / 缺参数。
+#  代价：纯 shell + 临时目录，零网络、约 2s（回读重试 2/4/6/8s 在缺件用例里
+#  会各睡一次；把 RELEASE_PLUGIN_VERIFY_SLEEP=0 传进去压到 0）。
+if [ -f scripts/cnb/selftest-release-plugin.sh ]; then
+	if RELEASE_PLUGIN_VERIFY_SLEEP=0 bash scripts/cnb/selftest-release-plugin.sh >/tmp/.cdm-release-plugin.log 2>&1; then
+		ok "release-plugin.sh 的 8 条分支行为自测全绿（首次/删除失败/上传失败/空跑/回读缺件/产物缺失/无引擎/缺参数）"
+	else
+		bad "release-plugin.sh 行为自测未通过 —— 上传又长成了「关键字对、行为不对」的老样子"
+		sed -n '1,80p' /tmp/.cdm-release-plugin.log >&2 || true
+	fi
+else
+	bad "缺少 scripts/cnb/selftest-release-plugin.sh —— 上传积木没有行为断言（#212 三轮返工的共同起点）"
+fi
+
 # 本门禁不得硬依赖 CI 镜像里没有的工具（回归 cnb-5kg-1k2q3i027）
 for _tool in node python python3 jq perl ruby; do
 	if grep -qE "^[[:space:]]*${_tool}[[:space:]]" scripts/cnb/check-dev-multistage.sh; then

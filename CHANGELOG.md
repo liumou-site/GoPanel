@@ -1,5 +1,34 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-28 上传积木抽成一份，便于「同步更新其他项目的二进制上传」（ISSUE #212）
+
+1. 动因：ISSUE #212 定下「上传交给插件容器、dev 滚动覆盖先删后传」之后，
+   下一句是「同步更新其他项目二进制上传，使用插件方式」。而同一段上传逻辑
+   在本仓库已先后长过三版（本地拼 API → 缺件就地补 → 交插件），三次返工的
+   共同起点都是「把机制复制进每个项目的发布脚本」。所以先把机制抽成一份。
+2. `scripts/cnb/release-plugin.sh`（新增，被调用方 `source`）：
+   - 建/取 Release →（滚动线先 DELETE）→ 插件 UPLOAD → 回读校验，一条命令走完；
+   - 参数化：`--release-tag/--repo/--kind/--make-latest/--delete-old/--workdir`
+     `--image/--engine/--require-marker`，各项目只传自己的语义；
+   - 工具降级三级（cnb CLI → 宿主机 node → 插件镜像内 node），三条路径同一套接口；
+   - 失败一律点名：删除失败 / 上传失败 / 上传空跑 / 回读缺件 / 产物缺失 / 无引擎。
+3. `scripts/cnb/release-api.mjs` → `scripts/cnb/cnb-release-api.mjs`（随积木一起
+   成为公共件，名字带上 cnb 前缀，跨项目拷走时不至于撞名）。
+4. `scripts/cnb/release-upload-assets.sh`（194 行，原 544 行）只剩本仓库专属的
+   三件事：清单怎么算、版本语义（tag 线正式 / dev 滚动覆盖）、dev 描述取提交信息。
+   插件调用不再出现在这里——门禁断言它一旦重新拼 `PLUGIN_*` 就判红。
+5. 本轮回读校验踩到四个「只有真跑才现身」的坑，一并修掉并写进注释：
+   - `${PIPESTATUS[0]}` 与管道之间隔一条命令就被覆盖 → 插件 exit 1 判成成功；
+   - 收尾标记含 `[]`，用 `grep -q` 会被当字符类 → 日志明明有却说没打到；
+   - `"${X:-$DEFAULT}"` 里默认值带引号/特殊字符时被整段赋给左边变量名；
+   - `-e K=V` 只在命令行给值时，部分 `sh` 不给该名字定义变量 → 清单传成空串。
+6. 新增 `scripts/cnb/selftest-release-plugin.sh`：假引擎 + 假 CLI 把 8 条分支真跑
+   一遍（约 0.2s、零网络、零 docker），由 `check-dev-multistage` 的 F 段调用。
+   门禁从此判「行为」而不只是「关键字在不在」——这正是前三轮返工的共同盲区。
+7. 验证：`check-dev-multistage` / `check-posix-sh` / `check-yaml-script-posix` /
+   `check-mirror-coverage` / `check-site-changed` / `check-pr-branch-safeguards`
+   全绿；自测 8/8 通过；`bash -n` 全量通过。
+
 ### 2026-10-27 数据库实例「终端」：纳管即可进命令行，凭据自动登录（ISSUE #195）
 
 1. 动因：ISSUE #195 要求参考 1Panel，为已纳管的数据库实例提供「终端」入口，
