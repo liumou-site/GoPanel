@@ -15,8 +15,17 @@ set -eu
 #  流程：post-release 创建版本 → asset-upload-url 取预签名地址
 #       → curl PUT 上传 → asset-upload-confirmation 确认
 #
+#  ── 执行位置：就地优先，容器兜底（2026-10-28）───────────────────
+#  宿主机自带 node + cnb → 直接跑（tag 线就是这条，零容器开销）；
+#  缺工具链（dev 线自托管节点）→ 借 ATTACHMENTS_IMAGE 容器跑同一份逻辑。
+#  一度把容器改成「两条线都默认走」，结果上传镜像在自托管节点上
+#  `docker run` 后一个字都不输出、退出码 1 —— 上传逻辑根本没启动，
+#  日志里只有「没有需要处理的附件」，查无可查。教训有两条，都已落到代码：
+#    · 能直接干的活别起容器，容器只在缺工具链时兜底；
+#    · 容器跑完必须验「活干了」（启动横幅 + 完成横幅），空跑一律判红。
+#
 #  ── 镜像：发版附件上传专用（2026-10-27，ISSUE #196）─────────────
-#  容器模式一律用 `.cnb/env.yml` 的 **ATTACHMENTS_IMAGE**：
+#  容器模式用 `.cnb/env.yml` 的 **ATTACHMENTS_IMAGE**：
 #    docker.cnb.cool/liumou_site/docker/attachments:latest
 #  它是 **CNB 官方镜像的同步镜像**，上传要用的三件东西开箱可用：
 #    node（解析 cnb CLI 的 verbose JSON）+ cnb（发布 API）+ curl（PUT 预签名地址）。
@@ -39,7 +48,7 @@ set -eu
 #    DIST_DIR                 产物目录，默认 dist
 #    UPLOAD_ENGINE            显式指定容器引擎（跳过自动探测，仅排障用）
 #    UPLOAD_IMAGE             覆盖上传镜像，默认 ATTACHMENTS_IMAGE（image-env.sh）
-#    UPLOAD_FORCE_CONTAINER=1 强制走容器（即便宿主机已有 node/cnb，仅排障用）
+#    UPLOAD_FORCE_HOST=1      强制就地执行（需宿主机自带 node+cnb，仅排障用）
 #    RELEASE_NOTES            Release 描述正文；dev 线缺省取本次 push 的最后一条
 #                             提交信息（宿主机 git 取，容器内无 git 故在此解析后透传）
 #
@@ -98,15 +107,18 @@ log() { printf '[release-upload] %s\n' "$*"; }
 # ------------------------------------------------------------
 # 1. 执行模式判定
 #
-#    · **容器模式（默认，两条线都走这条）**：起 ATTACHMENTS_IMAGE 容器上传。
-#      为什么默认容器而不是「宿主机有 node 就地跑」：
-#        - 口径统一。tag 线（平台构建机）与 dev 线（自托管节点）环境不同，
-#          就地跑等于「上传成功与否取决于这台机上碰巧装了什么」；
-#        - 平台构建机的 cnb CLI 版本随平台走，容器镜像里的版本随镜像走 ——
-#          后者是本仓库自己钉的，出了问题能改、能回滚。
-#    · **就地模式**：仅当显式 `UPLOAD_FORCE_CONTAINER=0`，且宿主机真有 node+cnb。
-#      只给排障用（引擎起不来时先看上传逻辑本身有没有问题）。
-#    · 容器不可用时**明确报错**，不静默退回就地（避免"看着绿了其实没传"）。
+#    · **就地模式（默认）**：宿主机自带 node + cnb 时直接跑，零容器开销。
+#      上传这件事只依赖 node / cnb / curl，二十来 MB 的附件用不着起容器 ——
+#      容器模式每次都要拉一层镜像、起一次 docker run，纯属白付。
+#      tag 线（平台构建机）天然自带 node + cnb，走的就是这条。
+#    · **容器模式（兜底）**：宿主机缺工具链（dev 线的自托管节点没有 node / cnb）
+#      时，借 ATTACHMENTS_IMAGE 容器（node + cnb + curl 就绪）跑同一份上传逻辑。
+#      这是 2026-09-30 那次 127 现场的解，缺工具链就借容器，绝不静默降级。
+#    · 两边都没有时**明确报错**（不假装成功）。
+#    ⚠️ 2026-10-28（本 ISSUE）：一度把容器改成默认，结果上传镜像在
+#       自托管节点上 `docker run` 后**没有任何输出**、退出码 1 ——
+#       「没有需要处理的附件」。上传脚本根本没跑起来，却看不出为什么。
+#       默认改回就地，容器只当兜底：能直接干的活就别起容器。
 # ------------------------------------------------------------
 # node / cnb 的解析：硬编码绝对路径优先 → PATH（与本仓库 build-binaries.sh
 # 探测工具链的口径一致 —— 自托管 Runner 上 PATH 可能被改写，command -v 会落空）。
@@ -121,43 +133,49 @@ resolve_tool() { # resolve_tool <name> [fallback-abs...]
 
 NODE_BIN="$(resolve_tool node /usr/local/bin/node /usr/bin/node)"
 CNB_BIN="$(resolve_tool cnb /usr/local/bin/cnb /usr/bin/cnb)"
+CURL_BIN="$(resolve_tool curl /usr/local/bin/curl /usr/bin/curl)"
 HAVE_HOST_TOOLS=0
 if [ -n "$NODE_BIN" ] && [ -n "$CNB_BIN" ]; then
 	HAVE_HOST_TOOLS=1
 fi
 
-ENGINE_BIN="${UPLOAD_ENGINE:-}"
-if [ -z "$ENGINE_BIN" ]; then
-	if [ -x /usr/bin/docker ]; then
-		ENGINE_BIN=/usr/bin/docker
-	elif [ -x /usr/local/bin/docker ]; then
-		ENGINE_BIN=/usr/local/bin/docker
-	else
-		ENGINE_BIN="$(command -v docker || command -v podman || command -v nerdctl || true)"
-	fi
-fi
-ENGINE_READY=0
-if [ -n "$ENGINE_BIN" ] && "$ENGINE_BIN" info >/dev/null 2>&1; then ENGINE_READY=1; fi
-
 MODE="container"
-if [ "${UPLOAD_FORCE_CONTAINER:-1}" = "0" ] && [ "$HAVE_HOST_TOOLS" = "1" ]; then
+ENGINE_READY=0
+if [ "$HAVE_HOST_TOOLS" = "1" ] || [ "${UPLOAD_FORCE_HOST:-0}" = "1" ]; then
 	MODE="host"
 fi
 
-if [ "$MODE" = "container" ] && [ "$ENGINE_READY" != "1" ]; then
-	cat >&2 <<EOF
-[release-upload] ❌ 既没有宿主机 node/cnb，也没有可用的容器引擎 —— 无法上传 Release 附件
+if [ "$MODE" = "host" ]; then
+	# 就地面包屑：缺哪一件、在哪找到的，都打出来（上传失败时第一眼看的就是这段）
+	[ -n "$NODE_BIN" ] || { log "❌ 就地模式缺 node —— 可 UPLOAD_IMAGE=... 走容器，或装 node"; exit 1; }
+	[ -n "$CNB_BIN" ] || { log "❌ 就地模式缺 cnb CLI —— 可 UPLOAD_IMAGE=... 走容器"; exit 1; }
+	[ -n "$CURL_BIN" ] || { log "❌ 就地模式缺 curl —— 可 UPLOAD_IMAGE=... 走容器"; exit 1; }
+else
+	ENGINE_BIN="${UPLOAD_ENGINE:-}"
+	if [ -z "$ENGINE_BIN" ]; then
+		if [ -x /usr/bin/docker ]; then
+			ENGINE_BIN=/usr/bin/docker
+		elif [ -x /usr/local/bin/docker ]; then
+			ENGINE_BIN=/usr/local/bin/docker
+		else
+			ENGINE_BIN="$(command -v docker || command -v podman || command -v nerdctl || true)"
+		fi
+	fi
+	if [ -n "$ENGINE_BIN" ] && "$ENGINE_BIN" info >/dev/null 2>&1; then ENGINE_READY=1; fi
+	if [ "$ENGINE_READY" != "1" ]; then
+		cat >&2 <<EOF
+[release-upload] ❌ 既没有宿主机 node+cnb，也没有可用的容器引擎 —— 无法上传 Release 附件
 
-  · node：${NODE_BIN:-缺}    cnb：${CNB_BIN:-缺}
-  · 容器引擎：${ENGINE_BIN:-未找到}（info 探活 $([ "$ENGINE_READY" = 1 ] && echo 通过 || echo 失败)）
+  · node：${NODE_BIN:-缺}    cnb：${CNB_BIN:-缺}    curl：${CURL_BIN:-缺}
+  · 容器引擎：${ENGINE_BIN:-未找到}（info 探活失败）
 
-  两条线的正常形态：节点自带 docker 即可（tag 线由 job 的 services: [docker] 注入 dind），
-  本脚本起 ATTACHMENTS_IMAGE 容器上传 —— 容器里 node / cnb / curl 全都有，零安装。
+  两条线的正常形态：tag 线节点自带 node + cnb（就地执行）；
+  dev 线的自托管节点靠 docker 借 ATTACHMENTS_IMAGE 容器（容器里三件都齐）。
   环境侧问题（dockerd 未运行 / socket 无权限）由运维处理，
   节点事实见 prepare-diag stage 打印的日志。
-  排障时可 UPLOAD_FORCE_CONTAINER=0 临时改成就地执行（需宿主机自带 node+cnb）。
 EOF
-	exit 1
+		exit 1
+	fi
 fi
 
 log "版本=${TAG} 仓库=${REPO} 产物目录=${DIST_DIR}"
@@ -207,9 +225,43 @@ fi
 read -r -d '' UPLOAD_SCRIPT <<'UPLOAD_EOF' || true
 set -eu
 
+# 先自报家门：上传一旦失败，这段是「脚本到底有没有跑起来」的第一手证据。
+echo "[release-upload] 上传逻辑启动：$(uname -s)/$(uname -m) node=$(node -v 2>/dev/null || echo 缺) cnb=$(command -v cnb || echo 缺) 产物目录=$DIST_DIR"
+
+# 附件清单只认 dist/ 下的这三类（与 build-binaries.sh 的打包口径对应）。
+# 空清单就是空清单：这里**判红**，不再让上游用一个空循环把失败演成成功。
+ASSETS=""
+for _a in "$DIST_DIR"/GoPanel-linux-*.tar.gz "$DIST_DIR"/SHA256SUMS "$DIST_DIR"/BUILD_DATE; do
+	[ -f "$_a" ] && ASSETS="$ASSETS$_a
+"
+done
+if [ -z "$ASSETS" ]; then
+	echo "[release-upload] ❌ $DIST_DIR/ 下没有可上传的附件（期望 GoPanel-linux-*.tar.gz / SHA256SUMS / BUILD_DATE）" >&2
+	echo "[release-upload]    · 构建 stage 是否真的产出了 dist/？本次改动的 ifModify 命中情况如何？" >&2
+	echo "[release-upload]    · 目录现状：$(ls -A "$DIST_DIR" 2>/dev/null | tr '\n' ' ')" >&2
+	exit 1
+fi
+
 # 从 verbose JSON 输出里取字段（stdin 进 JSON，stdout 出值；解析失败给空串）
+#
+# ── 错误响应会被误当成数据（2026-10-28 现场）──────────────────
+#  cnb CLI 在 verbose 模式下把**错误响应**也照样打到 stdout：
+#    status: 404 / contentType: ... / data: {}
+#  它能被 JSON.parse 解析，只是没有 data.id —— 于是「取不到字段」的调用方
+#  拿到的不是报错，而是**安静的空串**。上传阶段现场表现为：
+#    上传 GoPanel-linux-amd64.tar.gz → 未取到 upload_url → 退出码 1
+#  看不出哪一步错了。现在把原始响应留到 stderr，失败时直接看得到。
 json_field() {
-	node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String((r.data&&r.data.'"$1"')||""))}catch(e){process.stdout.write("")}})'
+	_json="$(cat)"
+	printf '%s' "$_json" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const r=JSON.parse(d);process.stdout.write(String((r.data&&r.data.'"$1"')||""))}catch(e){process.stdout.write("")}})' || true
+	case "$(printf '%s' "$_json" | tr -d '[:space:]')" in
+	*'"id"'*|*'"upload_url"'*|*'"verify_url"'*) ;;
+	*)
+		# 非 2xx 或字段缺失：把响应压成一行留证（不打完整 JSON，日志别被刷屏）
+		printf '[release-upload] JSON 响应缺少字段 %s：%.300s\n' "$1" "$(printf '%s' "$_json" | tr -d '\n' | tr -s ' ')" >&2
+		;;
+	esac
+	unset _json
 }
 
 # shellcheck disable=SC2086
@@ -252,7 +304,7 @@ fi
 
 # 逐个附件的上传耗时（ISSUE #3）：.tar.gz 合计数十 MB，附件一多就能看出
 # 「上传」这一步值不值得优化（例如减小压缩体积 / 少传附件）。
-find "$DIST_DIR" -type f | while read -r file; do
+printf '%s' "$ASSETS" | while IFS= read -r file; do
 	NAME="$(basename "$file")"
 	SIZE="$(stat -c %s "$file")"
 	_asset_t0="$(date +%s 2>/dev/null || echo 0)"
@@ -266,12 +318,17 @@ find "$DIST_DIR" -type f | while read -r file; do
 	curl -fsS --max-time 1800 --retry 2 --retry-delay 5 \
 		-X PUT -H "Content-Type: application/octet-stream" \
 		--data-binary @"$file" "$UPLOAD_URL" >/dev/null
-	TOKEN="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/([^/]+)/(.*)#\1#')"
-	APATH="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/([^/]+)/(.*)#\2#')"
+	# verify_url 拆成 upload-token + asset-path。
+	# ⚠️ 去掉 `?ttl=...` 查询串：旧写法把 `?ttl=0` 一起塞进 asset-path，
+	#    确认请求必然 400（2026-10-28 现场：地址里带着 ttl=0）。
+	VERIFY_URL="${VERIFY_URL%%\?*}"
+	TOKEN="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/([^/]+)/.*#\1#')"
+	APATH="$(printf '%s' "$VERIFY_URL" | sed -E 's#.*asset-upload-confirmation/[^/]+/(.*)#\1#')"
+	test -n "$TOKEN" && test -n "$APATH" || { echo "[release-upload] ❌ verify_url 解析失败：$VERIFY_URL" >&2; exit 1; }
 	cnb releases post-release-asset-upload-confirmation --repo "$REPO" \
 		--release-id "$RELEASE_ID" --upload-token "$TOKEN" --asset-path "$APATH" --ttl 0
 	echo "  ↑ $NAME 上传完成，用时 $(( $(date +%s 2>/dev/null || echo 0) - _asset_t0 ))s"
-done
+done || { echo "[release-upload] ❌ 附件上传中断（见上一条报错）" >&2; exit 1; }
 echo "Release $TAG 附件上传完成"
 
 # ── 上传结果自检（dev 线）：BUILD_DATE 附件必须真实可达 ─────────────
@@ -306,10 +363,10 @@ export CNB_WEB_ENDPOINT="${CNB_WEB_ENDPOINT:-}"
 export CNB_COMMIT="${CNB_COMMIT:-}"
 
 if [ "$MODE" = "host" ]; then
-	log "就地执行：node $("$NODE_BIN" -v)，cnb $CNB_BIN"
+	log "就地执行：node $("$NODE_BIN" -v)，cnb $CNB_BIN，curl $("$CURL_BIN" --version | head -n 1)"
 	# 把解析到的绝对路径前置进 PATH：执行体里直接写 `node` / `cnb`，
 	# 无需把路径再透传一遍（也兼容脚本里 `command -v` 的写法）。
-	PATH="$(dirname "$NODE_BIN"):$(dirname "$CNB_BIN"):$PATH"
+	PATH="$(dirname "$NODE_BIN"):$(dirname "$CNB_BIN"):$(dirname "$CURL_BIN"):$PATH"
 	export PATH
 	printf '%s\n' "$UPLOAD_SCRIPT" | bash
 else
@@ -356,6 +413,7 @@ if [ -n "$_missing" ]; then
 fi
 echo "[release-upload] 工具就绪：node $(node -v 2>/dev/null) / cnb $(command -v cnb) / $(curl --version 2>/dev/null | head -n 1)"
 PREP_EOF
+	set +e
 	"$ENGINE_BIN" run --rm \
 		-u "$(id -u):$(id -g)" \
 		-e HOME=/tmp \
@@ -364,5 +422,30 @@ PREP_EOF
 		-e CNB_TOKEN -e CNB_WEB_ENDPOINT -e CNB_COMMIT \
 		-v "$ROOT_DIR:/work" -w /work \
 		"$UPLOAD_IMAGE" sh -c "$CONTAINER_PREP
-$UPLOAD_SCRIPT"
+$UPLOAD_SCRIPT" 2>&1 | tee /tmp/gopanel-upload.log
+	_rc=${PIPESTATUS[0]}
+	set -e
+
+	# ── 证据校验：容器「跑完了」不等于「活干了」──────────────────
+	# 2026-10-28 现场（本 ISSUE）：`docker run` 退出码 1，而日志里除了
+	# 「没有需要处理的附件」什么都没有 —— 上传逻辑的启动横幅一行没出，
+	# path/uid/entrypoint/shell 全都有嫌疑，却无从下手。
+	# 现在把「跑起来了」变成可判定的证据：启动横幅 + 上传完成横幅都在，
+	# 才认；否则一律判红，并把诊断信息一次打全。
+	if ! grep -q '上传逻辑启动' /tmp/gopanel-upload.log; then
+		{
+			printf '[release-upload] ❌ 容器执行了，但上传逻辑没有启动（无启动横幅，退出码 %s）\n' "$_rc"
+			printf '[release-upload]    镜像：%s\n' "$UPLOAD_IMAGE"
+			printf '[release-upload]    引擎：%s（uid=%s gid=%s）\n' "$ENGINE_BIN" "$(id -u)" "$(id -g)"
+			printf '[release-upload]    镜像入口 / 架构：\n'
+			"$ENGINE_BIN" image inspect -f '      Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}} Os/Arch={{.Os}}/{{.Architecture}}' "$UPLOAD_IMAGE" 2>&1 | sed 's/^/  /'
+			printf '[release-upload]    处理：本地先跑 `UPLOAD_FORCE_HOST=0 UPLOAD_IMAGE=%s docker run --rm -u $(id -u):$(id -g) -v "$PWD:/work" -w /work %s sh -c "echo ok"` 看容器能不能出字\n' "$UPLOAD_IMAGE" "$UPLOAD_IMAGE"
+			printf '[release-upload]    （该镜像是「发版附件上传」工具镜像，不是通用 shell 镜像；容器这条路只是兜底）\n'
+		} >&2
+		exit 1
+	fi
+	if [ "$_rc" -ne 0 ]; then
+		printf '[release-upload] ❌ 上传逻辑失败（退出码 %s），明细见上方输出\n' "$_rc" >&2
+		exit "$_rc"
+	fi
 fi

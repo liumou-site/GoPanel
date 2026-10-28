@@ -17,8 +17,9 @@
 #  ── 运行位置与上传镜像（2026-09-30 ISSUE #249 / 2026-10-27 ISSUE #196）──
 #  本脚本跑在**自托管 ARM64 节点宿主机**上，节点既没有 node 也没有 cnb
 #  （构建日志原文：`工具链模式：docker（宿主机 go=0 node=0 docker=1）`）。
-#  上传需要 node（解析 JSON）+ cnb（发布 API）+ curl（PUT 预签名地址），
-#  三者都由 release-upload-assets.sh 在 **ATTACHMENTS_IMAGE** 容器里提供：
+#  上传需要 node（解析 JSON）+ cnb（发布 API）+ curl（PUT 预签名地址）。
+#  release-upload-assets.sh 的取舍是**就地优先**（节点上碰巧有就直接跑），
+#  缺工具链时才借 **ATTACHMENTS_IMAGE** 容器兜底：
 #    docker.cnb.cool/liumou_site/docker/attachments:latest
 #  （CNB 官方镜像的同步镜像，容器里零安装 —— 这面镜像**只**用于上传，
 #   构建仍走 go / node 镜像，各司其职）。
