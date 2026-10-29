@@ -20,9 +20,9 @@ export interface DNSRecordSource {
 /** 统一解析记录视图（dns-go 与云平台源共用） */
 export interface DNSRecordItem {
   id: string;
-  /** 主域名（云平台源） */
+  /** 所属主域名 */
   domain?: string;
-  /** 完整域名（dns-go 源） */
+  /** 完整域名（主域名 + 主机记录拼接） */
   full_domain?: string;
   /** 主机记录（@ 为根域名） */
   host: string;
