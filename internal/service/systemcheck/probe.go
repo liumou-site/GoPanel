@@ -45,6 +45,7 @@ type fsStat struct {
 // probe 体检所需的环境能力。生产实现见 defaultProbe。
 type probe struct {
 	ReadFile func(path string) (string, error)        // 读文本文件
+	ReadDir  func(path string) ([]string, error)      // 列出目录项名（不含路径）
 	Statfs   func(path string) (*fsStat, error)       // statfs 系统调用
 	Mounts   func() []mountEntry                      // 当前真实挂载点（/proc/mounts）
 	Devices  func() map[string]string                 // 块设备 → 挂载点（用于反查 fstab 项是否已挂载）
@@ -62,6 +63,7 @@ func defaultProbe() *probe {
 			data, err := os.ReadFile(path)
 			return string(data), err
 		},
+		ReadDir:  readDirNames,
 		Statfs:   statfsPath,
 		Mounts:   readMounts,
 		Devices:  readBlockDevices,
@@ -70,6 +72,19 @@ func defaultProbe() *probe {
 		IsRoot:   func() bool { return os.Geteuid() == 0 },
 		IsLinux:  func() bool { return isLinux() },
 	}
+}
+
+// readDirNames 列目录项名（只读，用于核对 ESP 引导目录）。
+func readDirNames(path string) ([]string, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names, nil
 }
 
 // statfsPath 调用 statfs 并把平台相关的字段宽度统一成 uint64。

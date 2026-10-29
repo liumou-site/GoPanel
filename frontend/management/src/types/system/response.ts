@@ -240,8 +240,9 @@ export interface PanelRuntime {
 /** 体检项级别：error 必须处理 / warning 建议处理 / info 提示 / ok 正常 */
 export type SystemCheckLevel = "error" | "warning" | "info" | "ok";
 
-/** 体检项类别：挂载持久化 / 防火墙 / 磁盘容量 / inode */
-export type SystemCheckCategory = "fstab" | "firewall" | "disk" | "inode";
+/** 体检项类别：挂载持久化 / 防火墙 / 磁盘容量 / inode / ESP */
+export type SystemCheckCategory =
+  "fstab" | "firewall" | "disk" | "inode" | "boot";
 
 /** 一条体检结论 */
 export interface SystemCheckItem {

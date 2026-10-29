@@ -68,6 +68,7 @@ func collect(p *probe, fw *FirewallStatus) *Report {
 	report.Items = append(report.Items, checkFirewall(fw)...)
 	report.Items = append(report.Items, checkFstab(p)...)
 	report.Items = append(report.Items, checkDisk(p, mounts)...)
+	report.Items = append(report.Items, checkSpecial(p)...)
 
 	report.Items = dedupe(report.Items)
 	sortItems(report.Items)

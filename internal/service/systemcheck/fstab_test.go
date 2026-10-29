@@ -9,6 +9,7 @@ import (
 func fakeProbe(mounts []mountEntry) *probe {
 	return &probe{
 		ReadFile: func(string) (string, error) { return ``, errors.New(`not set`) },
+		ReadDir:  func(string) ([]string, error) { return nil, errors.New(`not set`) },
 		Statfs:   func(string) (*fsStat, error) { return nil, errors.New(`not set`) },
 		Mounts:   func() []mountEntry { return mounts },
 		Devices:  func() map[string]string { return map[string]string{} },

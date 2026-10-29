@@ -18,6 +18,9 @@ func checkDisk(p *probe, mounts []mountEntry) []*Item {
 		if seen[key] || !needsUsageCheck(m) {
 			continue
 		}
+		if _, special := classifySpecial(m); special {
+			continue // /boot、ESP 由 checkSpecial 按专用阈值判定，避免两套口径各说一句
+		}
 		seen[key] = true
 		stat, err := p.Statfs(m.Path)
 		if err != nil || stat == nil {

@@ -24,6 +24,7 @@ export const categoryText: Record<string, string> = {
   fstab: "挂载持久化",
   disk: "磁盘容量",
   inode: "inode",
+  boot: "ESP / 引导",
 };
 
 export const checkColumns: ColumnsType<SystemCheckItem> = [

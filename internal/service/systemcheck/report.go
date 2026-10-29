@@ -13,12 +13,15 @@ var levelWeight = map[string]int{
 	LevelOK:      3,
 }
 
-// categoryWeight 同级别内按「先看什么」排序：防火墙 → 挂载 → 容量 → inode。
+// categoryWeight 同级别内按「先看什么」排序：防火墙 → 挂载 → ESP → 容量 → inode。
+//
+// ESP 提到容量前面：分区满了开不了机，比某个数据盘写不进日志更急。
 var categoryWeight = map[string]int{
 	CategoryFirewall: 0,
 	CategoryFstab:    1,
-	CategoryDisk:     2,
-	CategoryInode:    3,
+	CategoryBoot:     2,
+	CategoryDisk:     3,
+	CategoryInode:    4,
 }
 
 // sortItems 排序：级别优先，同级按类别，再按目标稳定排列。
