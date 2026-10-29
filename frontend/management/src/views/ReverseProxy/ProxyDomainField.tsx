@@ -7,19 +7,13 @@ import { getDNSList, getDNSRecordDomains, getDNSSources } from "@/api/dns";
 import type { DNSRecordItem, DNSRecordSource } from "@/types/dns/response";
 import type { ProxyFormData } from "@/types/manager/network/request";
 import { reportError } from "@/utils/error";
+import { fullDomainOf } from "@/utils/dns";
 
 /** 级联选项（在 antd 选项上借索引签名补充寻址字段：源类型 / 账号 UUID / 所在域名） */
 type PickerOption = NonNullable<CascaderProps["options"]>[number];
 
 interface ProxyDomainFieldProps {
   form: FormInstance<ProxyFormData>; /** 父组件传入的表单实例（必填） */
-}
-
-/** 完整域名：dns-go 源用 full_domain；云账号源由 host（@ 为根）拼回 */
-function fullDomainOf(r: DNSRecordItem): string {
-  if (r.full_domain) return r.full_domain;
-  if (!r.domain) return "";
-  return r.host && r.host !== "@" ? `${r.host}.${r.domain}` : r.domain;
 }
 
 /** 超长记录值截断，避免级联菜单过宽 */

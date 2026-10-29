@@ -3,24 +3,7 @@
 import { Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { DNSRecordItem } from "@/types/dns/response";
-
-/** 完整域名：优先后端 full_domain，缺省时按同一规则用 host + domain 兜底 */
-function fullDomainOf(r: DNSRecordItem): string {
-  if (r.full_domain) {
-    return r.full_domain;
-  }
-  const domain = (r.domain || "").toLowerCase();
-  if (!domain) {
-    return "";
-  }
-  const host = (r.host || "").toLowerCase();
-  if (!host || host === "@") {
-    return domain;
-  }
-  return host === domain || host.endsWith(`.${domain}`)
-    ? host
-    : `${host}.${domain}`;
-}
+import { fullDomainOf } from "@/utils/dns";
 
 /** 状态文案：启用类绿色，其余中性（暂停 / 未知） */
 function statusTag(v?: string) {

@@ -134,14 +134,14 @@ func (h *Handler) dnsgoRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
 		if item == nil {
 			continue
 		}
-		// 上游缺 domain / full_domain 时按同一规则兜底
-		domain := item.DomainName
-		if domain == `` {
-			domain = dnslinkdata.FullDomainOf(item.Host, item.FullDomain)
-		}
+		// 上游缺 full_domain 时按同一规则兜底；domain 缺省取完整域名反推
 		fullDomain := item.FullDomain
 		if fullDomain == `` {
 			fullDomain = dnslinkdata.FullDomainOf(item.Host, item.DomainName)
+		}
+		domain := item.DomainName
+		if domain == `` {
+			domain = dnslinkdata.DomainOf(fullDomain)
 		}
 		list = append(list, dnslinkdata.RecordView{
 			Domain:     domain,

@@ -67,11 +67,11 @@ type SourcesResult struct {
 // FullDomainOf 由主机记录与主域名拼出完整域名（host 为空或 @ 时即域名本身；
 // host 已含域名后缀时原样返回，两个数据源与前端共用同一规则）。
 func FullDomainOf(host, domain string) string {
-	domain = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
+	domain = strings.TrimRight(strings.ToLower(strings.TrimSpace(domain)), `.`)
 	if domain == `` {
 		return ``
 	}
-	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), `.`)
+	host = strings.TrimRight(strings.ToLower(strings.TrimSpace(host)), `.`)
 	switch {
 	case host == `` || host == `@`:
 		return domain
@@ -79,4 +79,14 @@ func FullDomainOf(host, domain string) string {
 		return host
 	}
 	return host + `.` + domain
+}
+
+// DomainOf 从完整域名去掉主机记录得到所属主域名后缀（多级子域无法反推，
+// 返回去掉首段后的剩余部分；本函数只用于上游缺 domain 时的兜底展示）。
+func DomainOf(fullDomain string) string {
+	fullDomain = strings.TrimRight(strings.ToLower(strings.TrimSpace(fullDomain)), `.`)
+	if i := strings.Index(fullDomain, `.`); i >= 0 {
+		return fullDomain[i+1:]
+	}
+	return fullDomain
 }
