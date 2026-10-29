@@ -30,19 +30,36 @@ func newTestService(t *testing.T) *Service {
 		t.Fatalf("迁移任务表失败: %v", err)
 	}
 	store.SetDefault(db)
+	// t.Cleanup 后进先出：先等执行 goroutine 全部退出（它们持有库与日志句柄），
+	// 再关库、再恢复单例与日志目录。顺序颠倒就会出现「库已关、goroutine 还在写」
+	// 与「TempDir 清理时仍有后台写」——CI 现场 TestTaskRecover 的
+	// `TempDir RemoveAll cleanup: directory not empty` 就是这么来的。
 	t.Cleanup(func() {
 		if sqlDB, cerr := db.DB(); cerr == nil {
 			_ = sqlDB.Close()
 		}
 	})
+	// 任务日志落在临时目录：别把测试产生的 .task 文件写进仓库工作目录
+	tasklog.SetDir(t.TempDir())
 	// 替换仓储单例指向测试库
 	old := taskRepoSingleton
 	taskRepoSingleton = taskrepo.New()
-	t.Cleanup(func() { taskRepoSingleton = old })
-	// 任务日志落在临时目录：别把测试产生的 .task 文件写进仓库工作目录
-	tasklog.SetDir(t.TempDir())
-	t.Cleanup(func() { tasklog.SetDir(``) })
+	t.Cleanup(func() { taskRepoSingleton = old }) // 最后执行
+	t.Cleanup(func() { tasklog.SetDir(``) })      // 次之
+	t.Cleanup(waitRunnersIdle)                    // 最先执行（注册顺序在最后）
 	return NewService()
+}
+
+// waitRunnersIdle 用例收尾时等所有执行 goroutine 退出（超时只告警，
+// 不把「任务真跑完了吗」变成第二处判红点 —— 该断言由 waitDone 负责）。
+func waitRunnersIdle() {
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if RunnersIdle() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func waitFor(t *testing.T, timeout time.Duration, cond func() bool) {
@@ -55,6 +72,31 @@ func waitFor(t *testing.T, timeout time.Duration, cond func() bool) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("等待条件超时")
+}
+
+// waitDone 等任务**真正跑完**（终态可见 + 执行 goroutine 已退出），返回终态任务行。
+//
+// 回归点（CI 现场，2026-10-29，PR #234 后端规范检查）：
+// TestTaskRecover 以
+//
+//	testing.go:1619: TempDir RemoveAll cleanup: unlinkat ...: directory not empty
+//
+// 判红。根因不在「恢复」逻辑，而在测试收尾的竞态：断言只等 `IsTerminal()`
+// 就往下走，而终态落到任务行之后，执行 goroutine 仍在跑 defer（关闭日志
+// 句柄、任务日志轮转），后台写与 t.Cleanup 的 TempDir 清理撞在一起。
+// 这里把「等任务跑完」统一成一条口径：状态终态 **且** 执行 goroutine 已退出。
+func waitDone(t *testing.T, timeout time.Duration, svc *Service, id string) *taskdata.Task {
+	t.Helper()
+	var m *taskdata.Task
+	waitFor(t, timeout, func() bool {
+		got, err := svc.Get(id)
+		if err != nil || got == nil || !got.IsTerminal() {
+			return false
+		}
+		m = got
+		return RunnersIdle()
+	})
+	return m
 }
 
 func TestTaskRunSuccess(t *testing.T) {
@@ -75,14 +117,7 @@ func TestTaskRunSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建任务: %v", err)
 	}
-	waitFor(t, 3*time.Second, func() bool {
-		m, err := svc.Get(id)
-		return err == nil && m.IsTerminal()
-	})
-	m, err := svc.Get(id)
-	if err != nil {
-		t.Fatalf("读取任务: %v", err)
-	}
+	m := waitDone(t, 3*time.Second, svc, id)
 	if m.Status != taskdata.StatusSuccess || m.Progress != 100 {
 		t.Fatalf("终态错误: %s %d%%", m.Status, m.Progress)
 	}
@@ -111,14 +146,7 @@ func TestTaskRunFailed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建任务: %v", err)
 	}
-	waitFor(t, 3*time.Second, func() bool {
-		m, err := svc.Get(id)
-		return err == nil && m.IsTerminal()
-	})
-	m, err := svc.Get(id)
-	if err != nil {
-		t.Fatalf("读取任务失败: %v", err)
-	}
+	m := waitDone(t, 3*time.Second, svc, id)
 	if m.Status != taskdata.StatusFailed || !strings.Contains(m.ErrorMsg, `boom`) {
 		t.Fatalf("终态错误: %s %q", m.Status, m.ErrorMsg)
 	}
@@ -150,6 +178,9 @@ func TestTaskRecover(t *testing.T) {
 	if m.Status != taskdata.StatusFailed {
 		t.Fatalf("恢复后状态错误: %s", m.Status)
 	}
+	// 恢复只改任务行，被打断的步骤仍在跑（这里睡 2s）：必须等它自己退净，
+	// 否则它会在收尾（关库 / 清 TempDir）之后继续写日志文件。
+	waitFor(t, 5*time.Second, func() bool { return RunnersIdle() })
 }
 
 // TestTaskCancelMidStep 步骤中途取消（如镜像拉取被打断）应记为已取消而非失败。
@@ -170,14 +201,7 @@ func TestTaskCancelMidStep(t *testing.T) {
 	if err := svc.Cancel(id); err != nil {
 		t.Fatalf("取消任务: %v", err)
 	}
-	waitFor(t, 3*time.Second, func() bool {
-		m, err := svc.Get(id)
-		return err == nil && m.IsTerminal()
-	})
-	m, err := svc.Get(id)
-	if err != nil {
-		t.Fatalf("读取任务失败: %v", err)
-	}
+	m := waitDone(t, 3*time.Second, svc, id)
 	if m.Status != taskdata.StatusCanceled {
 		t.Fatalf("步骤中途取消应记为 canceled: %s %s", m.Status, m.ErrorMsg)
 	}

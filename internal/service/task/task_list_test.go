@@ -3,6 +3,7 @@ package task
 import (
 	"context"
 	"testing"
+	"time"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 )
@@ -19,10 +20,7 @@ func TestTaskListFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建任务: %v`, err)
 	}
-	waitFor(t, 3e9, func() bool {
-		m, _ := svc.Get(id)
-		return m != nil && m.IsTerminal()
-	})
+	waitDone(t, 3*time.Second, svc, id)
 
 	list, total, err := svc.List(&taskdata.QueryRequest{Page: 1, Size: 10})
 	if err != nil {

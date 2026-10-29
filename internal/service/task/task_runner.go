@@ -10,11 +10,11 @@ package task
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
-	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
-
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	tasklog "cnb.cool/liumou178/GoPanel/internal/service/tasklog"
 
 	"github.com/google/uuid"
@@ -80,6 +80,13 @@ type taskRepoInterface interface {
 // taskRepo 任务仓储单例
 var taskRepo = func() taskRepoInterface { return taskRepoSingleton }
 
+// runnerWG 在跑的执行 goroutine 计数：任务行先落终态、goroutine 再收尾
+// （关日志句柄 / 日志轮转），两者之间有一个极短但真实存在的窗口。
+// 测试要靠它判断「任务真的跑完了」而不是「状态刚可见」——
+// 否则 TempDir 清理会与后台写撞车（CI 现场见 task_test.go 的 waitDone）。
+// 对外只暴露 RunnersIdle（runner_idle.go）。
+var runnerWG atomic.Int64
+
 // Start 创建任务行并异步执行，立即返回任务 ID
 func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step) string {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -117,7 +124,11 @@ func (s *Service) launch(repo taskRepoInterface, opt StartOptions, steps []Step)
 	r.Logf(`任务创建：%s`, r.data.Name)
 	r.unreg = s.registerCancel(id, cancel, opt.ForceStop)
 	r.onFinish = opt.OnFinish
-	go r.run()
+	runnerWG.Add(1)
+	go func() {
+		defer runnerWG.Add(-1)
+		r.run()
+	}()
 	return id
 }
 

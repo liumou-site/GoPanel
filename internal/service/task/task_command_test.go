@@ -25,14 +25,7 @@ func TestTaskRecordsCommands(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建任务: %v`, err)
 	}
-	waitFor(t, 3*time.Second, func() bool {
-		m, _ := svc.Get(id)
-		return m != nil && m.IsTerminal()
-	})
-	m, err := svc.Get(id)
-	if err != nil {
-		t.Fatalf(`读取任务: %v`, err)
-	}
+	m := waitDone(t, 3*time.Second, svc, id)
 	lines := strings.Split(m.Commands, "\n")
 	if len(lines) != 2 {
 		t.Fatalf(`应记 2 条命令（去重后），实际 %d：%q`, len(lines), m.Commands)
@@ -66,11 +59,7 @@ func TestTaskExecRecordsCommandAndOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建任务: %v`, err)
 	}
-	waitFor(t, 5*time.Second, func() bool {
-		m, _ := svc.Get(id)
-		return m != nil && m.IsTerminal()
-	})
-	m, _ := svc.Get(id)
+	m := waitDone(t, 5*time.Second, svc, id)
 	if m.Status != taskdata.StatusSuccess {
 		t.Fatalf(`任务应成功: %s %s`, m.Status, m.ErrorMsg)
 	}

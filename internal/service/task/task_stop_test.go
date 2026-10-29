@@ -33,14 +33,7 @@ func TestForceStopAllowed(t *testing.T) {
 	if err := svc.ForceStop(id); err != nil {
 		t.Fatalf(`强制终止应被接受: %v`, err)
 	}
-	waitFor(t, 3*time.Second, func() bool {
-		m, err := svc.Get(id)
-		return err == nil && m.IsTerminal()
-	})
-	m, err := svc.Get(id)
-	if err != nil {
-		t.Fatalf(`读取任务: %v`, err)
-	}
+	m := waitDone(t, 3*time.Second, svc, id)
 	if m.Status != taskdata.StatusCanceled {
 		t.Fatalf(`强制终止后应为 canceled，实际 %s`, m.Status)
 	}
@@ -69,10 +62,7 @@ func TestForceStopRejected(t *testing.T) {
 	}
 	// 等任务真正结束：否则 goroutine 活过 t.Cleanup，任务日志会写到
 	// 已恢复默认的目录（把 .task 文件漏进仓库工作目录）
-	waitFor(t, 3*time.Second, func() bool {
-		m, err := svc.Get(id)
-		return err == nil && m.IsTerminal()
-	})
+	_ = waitDone(t, 3*time.Second, svc, id)
 }
 
 // TestFinishHook 终态回调在任务结束时触发一次，并被清理
@@ -88,10 +78,7 @@ func TestFinishHook(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建任务: %v`, err)
 	}
-	waitFor(t, 3*time.Second, func() bool {
-		m, err := svc.Get(id)
-		return err == nil && m.IsTerminal()
-	})
+	waitDone(t, 3*time.Second, svc, id)
 	select {
 	case status := <-calls:
 		if status != taskdata.StatusFailed {

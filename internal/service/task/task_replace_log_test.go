@@ -29,14 +29,7 @@ func TestTaskReplaceLog(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建任务: %v`, err)
 	}
-	waitFor(t, 3*time.Second, func() bool {
-		m, err := svc.Get(id)
-		return err == nil && m.IsTerminal()
-	})
-	m, err := svc.Get(id)
-	if err != nil {
-		t.Fatalf(`读取任务: %v`, err)
-	}
+	m := waitDone(t, 3*time.Second, svc, id)
 	if m.Status != taskdata.StatusSuccess {
 		t.Fatalf(`任务应成功: %s %s`, m.Status, m.ErrorMsg)
 	}
