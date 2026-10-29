@@ -1,8 +1,9 @@
 package service
 
 import (
-	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	"testing"
+
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // TestSortViewsByUpdated 更新时间倒序；同刻按名称升序（忽略大小写）；名称同按标识升序。
