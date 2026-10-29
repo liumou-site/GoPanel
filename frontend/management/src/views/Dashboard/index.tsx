@@ -13,6 +13,7 @@ import StatCard from "@/components/StatCard";
 import { getDashboard } from "@/api";
 import type { DashboardData } from "@/types/dashboard/response";
 import { reportError } from "@/utils/error";
+import CheckCard from "./CheckCard";
 import VersionInfo from "./VersionInfo";
 import LicenseInfo from "./LicenseInfo";
 import HostPanel from "./host/HostPanel";
@@ -57,6 +58,11 @@ export default function DashboardIndex() {
             />
           );
         })}
+      </div>
+      {/* 体检总分卡片：把「这台（和它管的那些）机器健康到什么程度」放到首屏，
+          与下面的实时性能面板一起构成「一眼看健康」的区域 */}
+      <div style={{ marginTop: 16 }}>
+        <CheckCard />
       </div>
       <div style={{ marginTop: 16 }}>
         <HostPanel />

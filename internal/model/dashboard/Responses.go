@@ -34,4 +34,24 @@ type Summary struct {
 	DockerContainers int64 `json:"docker_containers"` // 容器总数
 	DockerRunning    int64 `json:"docker_running"`    // 运行中容器数
 	DockerImages     int64 `json:"docker_images"`     // 镜像数量
+
+	// 体检总分（首页体检卡片）：本机 + 全部在线受管节点的横向总览。
+	// 采集失败 / 非 Linux 时 available=false 且分值 0，不给好看的数字。
+	Check CheckSummary `json:"check"`
+}
+
+// CheckSummary 首页体检卡片数据（体检分值体系的横向总览）。
+//
+// 语义与 systemcheck.Score 对齐：Score 是**平均分**，Grade 取**最低分节点**的
+// 等级（木桶口径）——一台机器开不了机，不该被其余机器的满分抬成「优秀」。
+type CheckSummary struct {
+	Available bool   `json:"available"` // 是否采到至少一台（采不到时为 false，Score 无意义）
+	Score     int    `json:"score"`     // 平均分 0~100
+	Grade     string `json:"grade"`     // 总览等级：excellent / good / pass / fail / unknown
+	MinScore  int    `json:"min_score"` // 最低分节点的分值
+	MinName   string `json:"min_name"`  // 最低分节点名（单机部署时即本机主机名）
+	Nodes     int    `json:"nodes"`     // 参与体检的节点数（含本机）
+	Failed    int    `json:"failed"`    // 采集失败的节点数（离线 / 不可达）
+	Error     int    `json:"error"`     // 所有节点「必须处理」条数合计
+	Warning   int    `json:"warning"`   // 所有节点「建议处理」条数合计
 }

@@ -6,6 +6,7 @@ import type {
   SystemCheckItem,
   SystemCheckLevel,
 } from "@/types/system/response";
+import { categoryLabel } from "./grade";
 
 /** 级别 → 标签样式与文案 */
 export const levelTag: Record<
@@ -18,14 +19,7 @@ export const levelTag: Record<
   ok: { color: "green", text: "正常" },
 };
 
-/** 类别 → 展示名 */
-export const categoryText: Record<string, string> = {
-  firewall: "防火墙",
-  fstab: "挂载持久化",
-  disk: "磁盘容量",
-  inode: "inode",
-  boot: "ESP / 引导",
-};
+/** 类别 → 展示名（与评分维度共用同一份，见 grade.ts） */
 
 export const checkColumns: ColumnsType<SystemCheckItem> = [
   {
@@ -40,7 +34,7 @@ export const checkColumns: ColumnsType<SystemCheckItem> = [
     title: "类别",
     dataIndex: "category",
     width: 110,
-    render: (category: string) => categoryText[category] ?? category,
+    render: (category: string) => categoryLabel(category),
   },
   {
     title: "体检项",

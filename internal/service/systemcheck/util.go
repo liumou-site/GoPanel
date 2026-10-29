@@ -4,6 +4,7 @@ package systemcheck
 import (
 	"fmt"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -94,4 +95,9 @@ func normalizeDevice(device string) string {
 		return d
 	}
 	return strings.TrimPrefix(d, `/dev/`)
+}
+
+// sortSlice 稳定排序（score.go 复用，避免每个文件各 import 一次 sort）。
+func sortSlice[T any](s []T, less func(i, j int) bool) {
+	sort.SliceStable(s, func(i, j int) bool { return less(i, j) })
 }

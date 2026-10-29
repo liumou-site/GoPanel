@@ -73,4 +73,9 @@ type Report struct {
 	Healthy     bool     `json:"healthy"`      // 无 error 且无 warning 即为通过
 	Unsupported bool     `json:"unsupported"`  // 非 Linux 宿主：整体降级，采不到任何真实状态
 	Notes       []string `json:"notes"`        // 采集受限说明（如缺少某命令）
+
+	// Score 体检总体分值（0~100，扣分制，见 score.go）。
+	// 与 Healthy 的关系：Healthy 是「有没有需要处理的」，分值是「健康到什么程度」——
+	// 两者不同源也不互相推导，Healthy 恒等于 Error+Warning==0 这条老口径不变。
+	Score *Score `json:"score"`
 }

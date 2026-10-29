@@ -55,6 +55,8 @@ func summarize(report *Report) {
 	// 采集不到东西不等于没问题：降级报告一律不算通过，
 	// 否则「非 Linux / 关键依赖缺失」会以健康结论收场，比报错更误导。
 	report.Healthy = report.Error == 0 && report.Warning == 0 && !report.Unsupported
+	// 分值在汇总之后算：它依赖 items 已去重、已填充级别计数
+	report.Score = scoreOf(report.Items, report.Unsupported)
 }
 
 // dedupe 去掉完全重复的体检项（同一挂载点被不同来源重复判定时可能出现）。

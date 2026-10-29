@@ -121,8 +121,11 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	authed := e.Group(`/api`, middleware.AuthRequired(s.Sessions, s.Tokens))
 	// 当前登录用户信息（新前端 getCurrentUser 依赖）
 	userhandler.New(usersSvc).Register(authed.Group(`/user`))
-	// 首页资源统计（新前端 manager/dashboard 首页依赖）
-	dashboardhandler.New(dashboardsvc.New()).Register(authed.Group(`/dashboard`))
+	// 首页资源统计（新前端 manager/dashboard 首页依赖）。
+	// 仪表盘服务实例提到外面：首页体检卡片（/dashboard/check）需要注入
+	// 多主机节点能力，而节点服务在下面才创建，故延后到该处再装配。
+	dashboardSvc := dashboardsvc.New()
+	dashboardhandler.New(dashboardSvc).Register(authed.Group(`/dashboard`))
 	// 安全入口管理（新前端 manager/safe_entry 页面依赖）
 	safeentryhandler.New().Register(authed.Group(`/manager/safe_entry`))
 	upstreamSvc := upsvc.New()
@@ -140,6 +143,9 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 避免同一份节点数据被两份服务实例各持一套缓存/监控。
 	hostNodes := hostnodesvc.New()
 	hostnodehandler.New(hostNodes).Register(authed.Group(`/hostnode`))
+	// 首页体检总分卡片的数据源：与体检页 /system/check/nodes 共用同一份汇总
+	// （service/systemcheck/overview.go），避免两处各算一遍导致数字对不上
+	dashboardSvc.SetNodes(hostNodes.CheckNodeLister())
 	hostNodes.StartMonitor()
 	// 通知中心多节点判定：存在受管节点时前端为消息显示节点标签
 	// （hostnode 域与 notify 域不能互相 import，经注入解耦，同 SetChildNodeChecker 模式）
@@ -166,8 +172,10 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	sysinfoH := sysinfohandler.New(sysinfosvc.SysInfoSvc)
 	sysinfoH.Register(authed.Group(`/system`))
 	sysinfoH.RegisterPublic(api.Group(`/system`))
-	// 宿主机体检（挂载持久化 / 防火墙 / 磁盘 / inode，纯只读）
-	systemcheckhandler.New().Register(authed.Group(`/system`))
+	// 宿主机体检（挂载持久化 / 防火墙 / 磁盘 / inode / ESP，纯只读）。
+	// 注入 hostNodes 是为了 /system/check/nodes 多节点总览：主节点逐节点取
+	// 各受管节点自己的 /system/check，口径与节点自身页面完全一致。
+	systemcheckhandler.NewWithNodes(hostNodes.CheckNodeLister()).Register(authed.Group(`/system`))
 	upgradehandler.New(upgradesvc.UpgradeSvc).Register(authed.Group(`/upgrade`))
 	// 站内消息通知（新版本发现 / 升级链路事件等），前端轮询列表与未读数
 	notifyhandler.New().Register(authed.Group(`/notify`))
