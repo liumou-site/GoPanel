@@ -1,0 +1,88 @@
+/**
+ * 宿主机体检页
+ *
+ * 一次展示四类体检结论：挂载点是否写进 /etc/fstab、防火墙是否开启、
+ * 各挂载点磁盘容量与 inode 使用率。纯只读，不提供任何改动宿主机的动作。
+ */
+
+import { useMemo, useState } from "react";
+import { Alert, Card, Empty, Table } from "antd";
+import type { SystemCheckItem } from "@/types/system/response";
+import CheckSummary from "./summary";
+import CheckToolbar, { type CategoryFilter, type LevelFilter } from "./toolbar";
+import { checkColumns } from "./columns";
+import { useSystemCheck } from "./hooks";
+import "./check.css";
+
+export default function SystemCheckPage() {
+  const { report, loading, recheck } = useSystemCheck();
+  const [level, setLevel] = useState<LevelFilter>("all");
+  const [category, setCategory] = useState<CategoryFilter>("all");
+  const [hideOK, setHideOK] = useState(true);
+
+  const rows = useMemo<SystemCheckItem[]>(() => {
+    const items = report?.items ?? [];
+    return items.filter((item) => {
+      if (hideOK && item.level === "ok") return false;
+      if (!hideOK && level !== "all" && item.level !== level) return false;
+      if (category !== "all" && item.category !== category) return false;
+      return true;
+    });
+  }, [report, level, category, hideOK]);
+
+  return (
+    <div className="check-page">
+      <CheckSummary report={report} loading={loading} onRecheck={recheck} />
+
+      {report?.unsupported ? (
+        <Alert
+          type="warning"
+          showIcon
+          message="当前系统不支持宿主机体检"
+          description="挂载表、fstab 与 inode 采集依赖 Linux 的 /proc 与 statfs，本机已跳过采集。"
+        />
+      ) : null}
+
+      {report && !report.healthy && !report.unsupported ? (
+        <Alert
+          type="warning"
+          showIcon
+          message="体检发现需要处理的问题"
+          description="按「必须处理 → 建议处理」的顺序逐条处理；表格中已给出可直接执行的处理建议。"
+        />
+      ) : null}
+
+      <Card size="small" loading={loading && !report}>
+        <CheckToolbar
+          level={level}
+          category={category}
+          hideOK={hideOK}
+          onLevelChange={setLevel}
+          onCategoryChange={setCategory}
+          onHideOKChange={setHideOK}
+        />
+        <Table<SystemCheckItem>
+          rowKey={(record) =>
+            `${record.category}-${record.level}-${record.title}`
+          }
+          size="small"
+          columns={checkColumns}
+          dataSource={rows}
+          pagination={false}
+          scroll={{ x: 720 }}
+          locale={{
+            emptyText: (
+              <Empty
+                description={
+                  report?.healthy
+                    ? "全部体检项正常，没有需要处理的问题"
+                    : "没有符合条件的体检项"
+                }
+              />
+            ),
+          }}
+        />
+      </Card>
+    </div>
+  );
+}

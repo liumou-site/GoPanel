@@ -7,6 +7,7 @@ import type {
   HostOverview,
   PanelRuntime,
   PortOverview,
+  SystemCheckReport,
 } from "@/types/system/response";
 
 export function getHostEnvironment() {
@@ -86,5 +87,21 @@ export function getPanelRuntime(nodeUuid = "") {
   return request<PanelRuntime>({
     url: nodeUuid ? `/node/${nodeUuid}/system/panel` : "/system/panel",
     method: "GET",
+  });
+}
+
+/** 宿主机体检结果（读服务端 30 秒缓存） */
+export function getSystemCheck() {
+  return request<SystemCheckReport>({
+    url: "/system/check",
+    method: "GET",
+  });
+}
+
+/** 宿主机体检（忽略缓存重新采集） */
+export function recheckSystem() {
+  return request<SystemCheckReport>({
+    url: "/system/check",
+    method: "POST",
   });
 }

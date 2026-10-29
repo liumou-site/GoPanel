@@ -53,6 +53,7 @@ import (
 	sshhandler "cnb.cool/liumou178/GoPanel/internal/handler/ssh"
 	storehandler "cnb.cool/liumou178/GoPanel/internal/handler/store"
 	sysinfohandler "cnb.cool/liumou178/GoPanel/internal/handler/sysinfo"
+	systemcheckhandler "cnb.cool/liumou178/GoPanel/internal/handler/systemcheck"
 	taskhandler "cnb.cool/liumou178/GoPanel/internal/handler/task"
 	upgradehandler "cnb.cool/liumou178/GoPanel/internal/handler/upgrade"
 	upstreamhandler "cnb.cool/liumou178/GoPanel/internal/handler/upstream"
@@ -165,6 +166,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	sysinfoH := sysinfohandler.New(sysinfosvc.SysInfoSvc)
 	sysinfoH.Register(authed.Group(`/system`))
 	sysinfoH.RegisterPublic(api.Group(`/system`))
+	// 宿主机体检（挂载持久化 / 防火墙 / 磁盘 / inode，纯只读）
+	systemcheckhandler.New().Register(authed.Group(`/system`))
 	upgradehandler.New(upgradesvc.UpgradeSvc).Register(authed.Group(`/upgrade`))
 	// 站内消息通知（新版本发现 / 升级链路事件等），前端轮询列表与未读数
 	notifyhandler.New().Register(authed.Group(`/notify`))

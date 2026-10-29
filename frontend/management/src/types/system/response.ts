@@ -236,3 +236,47 @@ export interface PanelRuntime {
   gc_count: number;
   gc_pause_ms: number;
 }
+
+/** 体检项级别：error 必须处理 / warning 建议处理 / info 提示 / ok 正常 */
+export type SystemCheckLevel = "error" | "warning" | "info" | "ok";
+
+/** 体检项类别：挂载持久化 / 防火墙 / 磁盘容量 / inode */
+export type SystemCheckCategory = "fstab" | "firewall" | "disk" | "inode";
+
+/** 一条体检结论 */
+export interface SystemCheckItem {
+  /** 类别 */
+  category: SystemCheckCategory;
+  /** 级别 */
+  level: SystemCheckLevel;
+  /** 一句话结论 */
+  title: string;
+  /** 补充说明（含数值、路径） */
+  detail: string;
+  /** 关联对象：挂载点 / 设备 / 防火墙实现 */
+  target: string;
+  /** 处理建议（为空表示无需处理） */
+  advice: string;
+}
+
+/** 宿主机体检报告 */
+export interface SystemCheckReport {
+  /** 主机名 */
+  hostname: string;
+  /** 采集时间（Unix 毫秒） */
+  collected_at: number;
+  /** 全部体检项（error 在前） */
+  items: SystemCheckItem[];
+  /** error 条数 */
+  error: number;
+  /** warning 条数 */
+  warning: number;
+  /** info 条数 */
+  info: number;
+  /** 是否通过（无 error 且无 warning） */
+  healthy: boolean;
+  /** 当前系统不支持体检（非 Linux） */
+  unsupported: boolean;
+  /** 采集受限说明 */
+  notes: string[] | null;
+}

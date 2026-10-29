@@ -54,6 +54,7 @@ const ManagerFile = lazy(() => import("@/views/File"));
 const ManagerFirewall = lazy(() => import("@/views/Firewall"));
 const ManagerWaf = lazy(() => import("@/views/Waf"));
 const ManagerPort = lazy(() => import("@/views/Port"));
+const ManagerSystemCheck = lazy(() => import("@/views/SystemCheck"));
 const ManagerCron = lazy(() => import("@/views/Cron"));
 const ManagerSSH = lazy(() => import("@/views/SSH"));
 const ManagerBastion = lazy(() => import("@/views/Bastion"));
@@ -167,6 +168,7 @@ export default function AppRouter() {
         // 主机
         { path: "manager/hostnodes", element: lazyEl(ManagerHostNodes) },
         { path: "manager/port", element: lazyEl(ManagerPort) },
+        { path: "manager/system-check", element: lazyEl(ManagerSystemCheck) },
         { path: "manager/route", element: lazyEl(ManagerRoute) },
         { path: "manager/cron", element: lazyEl(ManagerCron) },
 

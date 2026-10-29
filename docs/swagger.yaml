@@ -11261,6 +11261,32 @@ paths:
       summary: 同步应用仓库
       tags:
       - store
+  /system/check:
+    get:
+      description: 返回宿主机体检结论：挂载点是否写入 /etc/fstab、防火墙是否开启、各挂载点磁盘容量与 inode
+        使用率；结果缓存 30 秒
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 宿主机体检
+      tags:
+      - system
+    post:
+      description: 忽略 30 秒缓存重新采集，供页面「重新体检」按钮使用
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 宿主机体检（忽略缓存）
+      tags:
+      - system
   /system/environment:
     get:
       description: 返回宿主机运行环境：操作系统与发行版、内核版本、CPU 架构与型号、逻辑核心数、主机名、出口 IP 与网卡、容器/物理机判定与开机时长
