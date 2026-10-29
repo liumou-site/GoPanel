@@ -31,6 +31,21 @@
   color: var(--accent);
 }
 
+.store-params-key-copy {
+  flex: none;
+  margin-left: -6px;
+  padding: 0 4px;
+  height: 18px;
+  color: var(--text-2);
+}
+
+.store-params-row > .store-params-value + .ant-btn {
+  flex: none;
+  padding: 0 4px;
+  height: 18px;
+  color: var(--text-2);
+}
+
 .store-params-value {
   flex: 1;
   min-width: 0;

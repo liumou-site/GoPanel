@@ -1,4 +1,5 @@
-/** 已安装应用卡片：图标 + 运行状态 + 版本/端口标签 + 已安装时长 + 电源/卸载操作 */
+/** 已安装应用卡片：图标 + 运行状态 + 版本/端口标签 + 已安装时长 + 电源/卸载操作。
+ *  日志 / 参数这类「查看类」快捷入口跟在标题右侧的标签行，避免全挤到下方操作区把卡片撑高。 */
 import { Button, Tag, Tooltip } from "antd";
 import { FolderOpenOutlined } from "@ant-design/icons";
 import { openWorkDirInFileManager } from "./workDirJump";
@@ -111,7 +112,7 @@ export default function InstalledCard({
             ) : item.type === "docker" ? (
               <Tag color="cyan">容器</Tag>
             ) : null}
-            {/* 快捷入口：容器日志（与参考效果图的标签后小图标行一致） */}
+            {/* 快捷入口：容器日志 + 安装参数（查看类按钮留在标签行，下方操作区只放动作） */}
             <Tooltip title="日志">
               <Button
                 type="text"
@@ -119,6 +120,15 @@ export default function InstalledCard({
                 icon={<FileTextOutlined />}
                 aria-label="日志"
                 onClick={() => onLogs(item)}
+              />
+            </Tooltip>
+            <Tooltip title="查看安装参数（变量 / KEY=VALUE）">
+              <Button
+                type="text"
+                size="small"
+                icon={<SettingOutlined />}
+                aria-label="参数"
+                onClick={() => onParams(item)}
               />
             </Tooltip>
           </span>
@@ -249,15 +259,6 @@ export default function InstalledCard({
         >
           卸载
         </Button>
-        <Tooltip title="查看安装参数（变量 / KEY=VALUE）">
-          <Button
-            size="small"
-            icon={<SettingOutlined />}
-            onClick={() => onParams(item)}
-          >
-            参数
-          </Button>
-        </Tooltip>
         <Button
           size="small"
           icon={<EyeOutlined />}
