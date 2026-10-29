@@ -208,6 +208,7 @@ func (p *huaweiProvider) ListRecords(
 	if err != nil {
 		return nil, err
 	}
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
 	resp, err := p.client.ListRecordSetsByZone(&model.ListRecordSetsByZoneRequest{
 		ZoneId: zoneID,
 		Limit:  hI32(500),
@@ -237,7 +238,7 @@ func (p *huaweiProvider) ListRecords(
 				ttl = int(*item.Ttl)
 			}
 			out = append(out, DomainRecord{
-				ID: *item.Id, Host: rr, Type: *item.Type,
+				ID: *item.Id, Domain: zone, Host: rr, Type: *item.Type,
 				Value: v, TTL: ttl, Status: rrStatus(hStrVal(item.Status)),
 			})
 		}

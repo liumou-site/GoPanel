@@ -1,6 +1,8 @@
 // Responses.go dns-go 联动域的读操作响应体（出参）。
 package dnslink
 
+import "strings"
+
 // ConfigResult dns-go 联动配置概览响应（GET /manager/dns/config）。
 type ConfigResult struct {
 	BaseURL    string `json:"base_url"`   // 基础URL
@@ -24,8 +26,8 @@ type OKResult struct {
 // RecordView 统一解析记录视图（dns-go 与云平台账号源共用）。
 type RecordView struct {
 	ID         string `json:"id"`                    // 源侧记录 ID
-	Domain     string `json:"domain,omitempty"`      // 主域名（云平台源）
-	FullDomain string `json:"full_domain,omitempty"` // 完整域名（dns-go 源）
+	Domain     string `json:"domain,omitempty"`      // 所属主域名
+	FullDomain string `json:"full_domain,omitempty"` // 完整域名（主域名 + 主机记录拼接）
 	Host       string `json:"host"`                  // 主机记录（@ 为根）
 	Type       string `json:"type"`                  // 记录类型
 	Value      string `json:"value"`                 // 记录值
@@ -60,4 +62,21 @@ type RecordSource struct {
 // SourcesResult 解析记录数据源列表响应（GET /manager/dns/sources）。
 type SourcesResult struct {
 	List []RecordSource `json:"list"` // 候选数据源（含异常项与原因；仅 OK=true 可查询）
+}
+
+// FullDomainOf 由主机记录与主域名拼出完整域名（host 为空或 @ 时即域名本身；
+// host 已含域名后缀时原样返回，两个数据源与前端共用同一规则）。
+func FullDomainOf(host, domain string) string {
+	domain = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
+	if domain == `` {
+		return ``
+	}
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), `.`)
+	switch {
+	case host == `` || host == `@`:
+		return domain
+	case host == domain || strings.HasSuffix(host, `.`+domain):
+		return host
+	}
+	return host + `.` + domain
 }

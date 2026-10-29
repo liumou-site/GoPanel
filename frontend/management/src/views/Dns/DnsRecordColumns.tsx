@@ -1,8 +1,26 @@
 /** DNS 解析记录列定义（只读：无编辑入口） */
 
-import { Tag, Tooltip, Typography } from "antd";
+import { Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { DNSRecordItem } from "@/types/dns/response";
+
+/** 完整域名：优先后端 full_domain，缺省时按同一规则用 host + domain 兜底 */
+function fullDomainOf(r: DNSRecordItem): string {
+  if (r.full_domain) {
+    return r.full_domain;
+  }
+  const domain = (r.domain || "").toLowerCase();
+  if (!domain) {
+    return "";
+  }
+  const host = (r.host || "").toLowerCase();
+  if (!host || host === "@") {
+    return domain;
+  }
+  return host === domain || host.endsWith(`.${domain}`)
+    ? host
+    : `${host}.${domain}`;
+}
 
 /** 状态文案：启用类绿色，其余中性（暂停 / 未知） */
 function statusTag(v?: string) {
@@ -22,11 +40,23 @@ export function DnsRecordColumns(): ColumnsType<DNSRecordItem> {
       title: "主机记录",
       dataIndex: "host",
       width: 160,
-      render: (v: string, r) => (
-        <Tooltip title={r.full_domain || r.domain}>
-          <Typography.Text strong>{v}</Typography.Text>
-        </Tooltip>
-      ),
+      render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
+    },
+    {
+      title: "完整域名",
+      dataIndex: "full_domain",
+      width: 220,
+      ellipsis: true,
+      render: (_: string | undefined, r) => {
+        const full = fullDomainOf(r);
+        return full ? (
+          <Typography.Text copyable={{ text: full }} ellipsis>
+            {full}
+          </Typography.Text>
+        ) : (
+          "-"
+        );
+      },
     },
     {
       title: "类型",

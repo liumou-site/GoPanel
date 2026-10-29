@@ -16,6 +16,7 @@ import (
 // DomainRecord 统一的解析记录只读视图
 type DomainRecord struct {
 	ID     string `json:"id"`               // 厂商侧记录标识
+	Domain string `json:"domain,omitempty"` // 所属主域名
 	Host   string `json:"host"`             // 主机记录（@ 为根域名）
 	Type   string `json:"type"`             // 记录类型
 	Value  string `json:"value"`            // 记录值
@@ -81,7 +82,7 @@ func (b *recordSourceBridge) ListRecords(
 	out := make([]dnsaccount.DNSRecordItem, 0, len(records))
 	for _, r := range records {
 		out = append(out, dnsaccount.DNSRecordItem{
-			ID: r.ID, Host: r.Host, Type: r.Type,
+			ID: r.ID, Domain: r.Domain, Host: r.Host, Type: r.Type,
 			Value: r.Value, TTL: r.TTL, Status: r.Status, Remark: r.Remark,
 		})
 	}

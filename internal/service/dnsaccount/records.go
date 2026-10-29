@@ -13,6 +13,7 @@ import (
 // DNSRecordItem 统一的解析记录只读视图（云平台源）
 type DNSRecordItem struct {
 	ID     string `json:"id"`               // 厂商侧记录标识
+	Domain string `json:"domain,omitempty"` // 所属主域名
 	Host   string `json:"host"`             // 主机记录（@ 为根域名）
 	Type   string `json:"type"`             // 记录类型
 	Value  string `json:"value"`            // 记录值
