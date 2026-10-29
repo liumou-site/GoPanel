@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { getStoreInstalledEnv } from "@/api/store";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { parseEnvPairs } from "./installedParams";
+import "./storeParams.css";
 
 interface Props {
   /** 展示的应用（null 表示弹窗关闭） */

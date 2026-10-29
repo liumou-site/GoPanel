@@ -1,0 +1,46 @@
+/* 已安装应用「安装参数」弹窗：键值只读列表（默认打码，可显隐） */
+.store-params-list {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid rgba(127, 127, 127, 0.18);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.store-params-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  border-bottom: 1px dashed rgba(127, 127, 127, 0.14);
+}
+
+.store-params-row:last-child {
+  border-bottom: none;
+}
+
+.store-params-key {
+  flex: none;
+  min-width: 150px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+.store-params-value {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+  color: var(--text-1);
+}
+
+.store-params-foot {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
