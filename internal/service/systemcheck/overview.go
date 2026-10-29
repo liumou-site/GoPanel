@@ -6,6 +6,11 @@
 // 体检页的多节点总览**只有一份实现**——两处各算一遍迟早数字对不上。
 package systemcheck
 
+import (
+	"sync"
+	"time"
+)
+
 // NodeLister 受管节点清单能力（由 hostnode 服务注入，本包不依赖其内部结构）。
 type NodeLister interface {
 	// OnlineNodes 全部在线节点（离线节点不发起调用：必然超时，白等一轮）。
@@ -23,11 +28,45 @@ type NodeView struct {
 // LocalName 本机在总览里的展示名。
 const LocalName = `本机`
 
+// overviewTTL 总览结果的缓存有效期。
+//
+// 为什么必须缓存：总览要为每台节点发一次 agent 请求，单次超时 10 秒（
+// agentTimeout）。首页卡片一挂载就会取它，节点多且不通时一次采集能卡到
+// 接近十秒——**首页不该被体检拖住**。本机报告本身已有 30 秒缓存，节点侧也应
+// 同量级：体检是「分钟级变化」的东西，十几秒内重复看到同一份结果完全无害。
+//
+// 只缓存「成功采集」的结果：整轮全是失败时不缓存，否则一台刚恢复的节点
+// 还要等过期才会出现在首页。
+const overviewTTL = 15 * time.Second
+
+// overviewCache 总览缓存（含并发去重：同一时刻多个请求只采一次）。
+var overviewCache = struct {
+	mu      sync.Mutex
+	summary *NodeSummary
+	at      time.Time
+}{}
+
 // AggregateOverview 汇总「本机 + 全部在线受管节点」的体检总览。
 //
 // nodes 为 nil（未注入多主机节点能力 / 单机部署）时只体检本机，
 // 与「没有受管节点」的语义一致，不制造空节点行。
 func AggregateOverview(nodes NodeLister) *NodeSummary {
+	overviewCache.mu.Lock()
+	defer overviewCache.mu.Unlock()
+	if overviewCache.summary != nil && time.Since(overviewCache.at) < overviewTTL {
+		return overviewCache.summary
+	}
+	summary := aggregateOverviewLocked(nodes)
+	// 一台都没采到时不写缓存：让恢复中的节点下一次请求就能被看到
+	if summary.Available > 0 {
+		overviewCache.summary = summary
+		overviewCache.at = time.Now()
+	}
+	return summary
+}
+
+// aggregateOverviewLocked 真正执行采集（调用方持缓存锁）。
+func aggregateOverviewLocked(nodes NodeLister) *NodeSummary {
 	targets := []NodeTarget{{Name: LocalName, Kind: NodeKindLocal}}
 	if nodes != nil {
 		if list, err := nodes.OnlineNodes(); err == nil {
