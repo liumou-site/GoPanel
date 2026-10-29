@@ -1,0 +1,160 @@
+# ============================================================
+#  外部 API 触发流水线（ISSUE #231：配置 api_trigger）
+#
+#  ── 这两条是干什么的 ────────────────────────────────────────
+#  本仓库原先没有任何 API 触发的 NPC 流水线：外部系统（调度器、看门狗、
+#  脚本、CI 里的 `cnb build start-build`）想用一次 HTTP 请求让 AI 干活，
+#  没有入口可打。本文件补上平台标准的两条：
+#
+#    · api_trigger      `role` 从本仓 `.cnb/settings.yml` 解析角色提示词，
+#                       只传 `NPC_ROLE` + `SUMMON_BRIEF` 即「调兵」。
+#                       依据：《npc:go 参数》——`role` 解析出的人格段
+#                       叠加在内置提示词之上；`@NPC` 评论触发才由角色
+#                       自带提示词，带 `npc.name` 的 api_trigger 不给。
+#    · api_trigger_npc  提示词全内联（`role`/`systemPrompt`/`userPrompt`
+#                       由 API 的 env 同名注入），对本仓生效且**不读**
+#                       settings.yml。外部调度器/跨仓看门狗走这条。
+#                       依据：《NPC 集成》docs cnb.cool/zh/build/npc-integration
+#
+#  ── ⚠️ 本仓库当前没有 .cnb/settings.yml（实测 404）────────────
+#  这不是笔误，是现状：GoPanel 未落地三省六部体系（无 AGENTS.md / 无角色表）。
+#  由此推出两条硬结论，改这两个文件之前先读：
+#
+#    1. `api_trigger` 这条**现在没有角色可解析**。`NPC_ROLE` 传什么都不会
+#       命中角色表 —— 三种传法都不成立，别试：
+#         · 传 i.o/x 的角色名（如「工部尚书」）→ 本仓角色表不存在，解析落空；
+#         · 传 `@i.o/x(角色)` 这种带仓库路径的形态 → 角色名要的是**纯名字**，
+#           带路径不会命中；
+#         · 期望平台自动去 i.o/x 借角色 → 不成立，`role` 只查**当前仓**
+#           `.cnb/settings.yml`。跨仓借角色不属于平台语义。
+#       所以在本仓落地角色表之前，请走 `api_trigger_npc`（提示词内联，
+#       不依赖 settings）。`api_trigger` 这条是等角色表落地后开箱可用的
+#       前装件 —— 留着不碍事，空 `NPC_ROLE` 会由下面 stage 明确报错，
+#       不会静默假成功。
+#    2. 「把 i.o/x 的角色表复制进来」**不是**本文件的范围。那等于给本仓
+#       装配整套多 NPC 体系（角色表 + 总纲 + 台账 + 质量门流水线），是个
+#       独立立项，且会让本仓凭空多出一组评审者。真要做，另开 ISSUE。
+#
+#  ── 触发方式（三条，按推荐度排）────────────────────────────
+#  ① 命令行（最简，`--env` 可重复传）：
+#       cnb build start-build --repo liumou178/GoPanel --branch master \
+#         --event api_trigger_npc --npc-name CodeBuddy --npc-workMode \
+#         --sync false \
+#         --env "role=审查员" \
+#         --env "systemPrompt=<角色准则>" \
+#         --env "userPrompt=<这次要干什么>" \
+#         --title "【任务】<一句话>"
+#  ② OpenAPI（外部系统 / 别处的 CI）：
+#       POST https://api.cnb.cool/liumou178/GoPanel/-/build/start
+#       { "event": "api_trigger_npc",
+#         "npc": { "name": "CodeBuddy", "workMode": true },
+#         "env": { "systemPrompt": "...", "userPrompt": "..." } }
+#  ③ 本仓仓库内调兵（角色表落地后用）：
+#       ... --event api_trigger --env NPC_ROLE=<角色名> \
+#           --env "SUMMON_BRIEF=<公文全文>"
+#
+#  ── `npc.workMode` 决定能不能写 ────────────────────────────
+#  不传 `npc` 字段 → `TOKEN_SCOPE_CREDIBLE`（写权较宽，可信事件口径）；
+#  `npc.name=CodeBuddy` + `workMode: false` → 只读为主（读代码、发评论够用）；
+#  要 `git push` / 改 Issue·PR → 必须 `workMode: true`（NPC 工作模式 scope，
+#  是可信 scope 的**真子集**，只少两个只读权限，不会放大权限）。
+#
+#  ── 预算（按本仓 no-npc 现状自定，非抄别处）───────────────
+#  平台 `maxTurns` 默认 500；一次 api_trigger 带满上下文跑满可达千万级
+#  tokens。这两条是**外部按需触发**、不是高频巡检，给常规档：
+#    maxTurns 200 / contextWindow 256k / maxTokens 64k。
+#  任务重了再调档 —— 但**别把 `maxTurns` 无脑拉满**：那是省事，不是能事。
+#
+#  ── 机型 ───────────────────────────────────────────────────
+#  用**平台代管构建机**（`sandbox: true`），不落根组织那台 ARM64 自托管机：
+#  · npc:go 是串行 IO/推理型，2 核足够，多核只放大核时；
+#  · 自托管机是给构建/发布留的产能，AI 任务不该去抢（本仓
+#    `.cnb/pr-produce.yml` 落自托管机是为了**检查环境与 push 线一致**，
+#    这条理由在 AI 任务上不成立）；
+#  · `sandbox: true` 还是平台对不可信输入的默认建议口径。
+# ============================================================
+
+# ---- 预算锚点（两条流水线共用，单点取值）----
+.npc-budget: &npc-budget
+  maxTurns: 200
+  # 语义与合法域见 docs《npc:go 参数》maxTurns / contextWindow / maxTokens
+  contextWindow: "256k"
+  maxTokens: "64k"
+
+# ---- 模型锚点（平台默认模型；本仓无模型换挡需求）----
+# 留空即用平台默认。要钉模型时改这里一处，两条流水线同时生效。
+.npc-model: &npc-model ""
+
+# ---- ① 调兵：role 从本仓 .cnb/settings.yml 解析 ----
+.api-trigger-cnb: &api-trigger-cnb
+  name: api-trigger
+  sandbox: true
+  stages:
+    - name: 角色解析自检
+      # 纯诊断、恒 exit 0：把「到底解析到谁」摆到构建日志第一屏。
+      # 不在这里判红 —— 上游传错角色名的责任在调用方，报告比拦截有用。
+      script: |
+        set -e
+        echo "===== api_trigger 调兵 ====="
+        echo "仓库      : ${CNB_REPO_SLUG:-?}"
+        echo "分支/提交 : ${CNB_BRANCH:-?} @ ${CNB_COMMIT:-?}"
+        echo "NPC_ROLE  : ${NPC_ROLE:-<空>}"
+        echo "── 角色表实测（本仓 .cnb/settings.yml）──"
+        if [ -f .cnb/settings.yml ]; then
+          if grep -q -- "- name: ${NPC_ROLE:-@@none@@}" .cnb/settings.yml 2>/dev/null; then
+            echo "结果      : ✅ 命中角色「${NPC_ROLE}」"
+          else
+            echo "结果      : ⚠️ 未在角色表中找到「${NPC_ROLE:-<空>}」"
+            echo "            role 只会按**当前仓** settings.yml 解析；跨仓借角色不成立。"
+            echo "            要内联提示词请改用 api_trigger_npc。"
+          fi
+        else
+          echo "结果      : ⚠️ 本仓无 .cnb/settings.yml —— api_trigger 无角色可解析。"
+          echo "            改用 api_trigger_npc（提示词内联，不依赖 settings）。"
+        fi
+        echo "SUMMON_BRIEF 长度: $(printf '%s' "${SUMMON_BRIEF:-}" | wc -c) 字节"
+    - name: 奉诏执行
+      type: npc:go
+      options:
+        <<: *npc-budget
+        # role 变量只支持 $VAR / ${VAR}，不支持 ${VAR:-默认值}
+        role: ${NPC_ROLE}
+        # 不传 systemPrompt 时平台用 api_trigger 内置系统提示词
+        # （NPC 基础准则 + 工具约定），并叠加 role 人格段与项目上下文。
+        userPrompt: |
+          【当前环境】仓库：${CNB_REPO_SLUG}（本流水线就跑在这个仓库，分支 ${CNB_BRANCH}）。
+          代码已检出在 /workspace，需要调下游 NPC / 触发构建可用 cnb CLI。
+
+          【边界】本仓库未落地三省六部体系（无 AGENTS.md / 无 CASEBOOK），
+          不要臆造角色名、台账号或公文编号；任务若缺关键信息，
+          按最合理假设执行并在结论里**注明假设**，不要停摆反问。
+
+          【交付】结论先行：先说做了什么、结论是什么、证据在哪
+          （构建号/文件路径/提交 sha）；再补细节。没有验证过的不要写成已验证。
+
+          完成下方交办事项：
+          ${SUMMON_BRIEF}
+
+# ---- ② 内联：提示词全由 API env 注入，不读 settings.yml ----
+.api-trigger-npc-cnb: &api-trigger-npc-cnb
+  name: api-trigger-npc
+  sandbox: true
+  stages:
+    - name: 角色解析自检
+      script: |
+        set -e
+        echo "===== api_trigger_npc 内联调兵 ====="
+        echo "仓库      : ${CNB_REPO_SLUG:-?}"
+        echo "分支/提交 : ${CNB_BRANCH:-?} @ ${CNB_COMMIT:-?}"
+        echo "role      : ${role:-<空，仅内联提示词>}"
+        echo "userPrompt 长度: $(printf '%s' "${userPrompt:-}" | wc -c) 字节"
+        # 内联形态下 userPrompt 由平台校验必填；这里只做可见性回执，
+        # 判红留给平台（重复判一遍只会造出第二个口径）。
+    - name: 奉诏执行
+      type: npc:go
+      options:
+        <<: *npc-budget
+        role: $role
+        # systemPrompt 留空即用平台内置提示词；传了就以内联为准。
+        systemPrompt: $systemPrompt
+        userPrompt: $userPrompt

@@ -245,6 +245,9 @@ include:
   - .cnb/release.yml
   # 云原生开发环境：用 gvt 发布的 dev-env 镜像（Go/Node/Rust/Zig + gvt）
   - .cnb/vscode.yml
+  # 外部 API 触发流水线（ISSUE #231）：api_trigger / api_trigger_npc
+  # 片段本体与「本仓无 settings.yml 时该怎么用」的口径全在该文件头部
+  - .cnb/npc.yml
 
 # ============================================================
 #  pull_request 触发段（ISSUE #75：PR 拦截）
@@ -276,3 +279,14 @@ include:
     - !reference [.pr-gvt-backend-cnb]
     # ── 流水线 ②：前端规范检查（PR 拦截）──
     - !reference [.pr-gvt-frontend-cnb]
+  # ── 外部 API 触发（ISSUE #231）─────────────────────────────────
+  #  事件名须以 `api_trigger_` 开头（平台约定，docs《NPC 集成》）。
+  #  ⚠️ 这两条**只由外部 syscall 触发**，任何 push / PR / 评论都不会命中，
+  #    故不会给既有四条交付链增加任何开销。
+  #  ⚠️ 本仓当前**没有** .cnb/settings.yml：`api_trigger` 那条无角色可解析，
+  #    现阶段请用 `api_trigger_npc`（提示词全内联）。取舍理由写在
+  #    .cnb/npc.yml 头部，动这两个键之前先读那一段。
+  api_trigger:
+    - !reference [.api-trigger-cnb]
+  api_trigger_npc:
+    - !reference [.api-trigger-npc-cnb]
