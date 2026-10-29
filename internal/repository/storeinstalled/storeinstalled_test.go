@@ -105,3 +105,53 @@ func TestStoreInstalledKeywordFilter(t *testing.T) {
 		t.Fatalf("无命中应返回 0: total=%d err=%v", total, err)
 	}
 }
+
+// 分类 / 类型 / 作者走 SQL 下发，关键字覆盖名称、标识、简介、作者、分类五处
+func TestStoreInstalledFilterQuery(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+
+	rows := []*storedata.Installed{
+		{Ident: "mysql", AppName: "MySQL", Type: "docker", Status: "installed",
+			Category: "数据库", Author: "官方", Summary: "开源关系型数据库"},
+		{Ident: "console", AppName: "Console", Type: "binary", Status: "installed",
+			Category: "工具", Author: "社区", Summary: "轻量运维控制台"},
+	}
+	for _, m := range rows {
+		if err := repo.Upsert(m); err != nil {
+			t.Fatalf("Upsert %s 失败: %v", m.Ident, err)
+		}
+	}
+
+	cases := []struct {
+		name  string
+		query *storedata.InstalledQueryRequest
+		want  string
+	}{
+		{"按分类", &storedata.InstalledQueryRequest{Category: strPtr("数据库")}, "mysql"},
+		{"按类型", &storedata.InstalledQueryRequest{Type: strPtr("binary")}, "console"},
+		{"按作者", &storedata.InstalledQueryRequest{Author: strPtr("社区")}, "console"},
+		{"关键字命中简介", &storedata.InstalledQueryRequest{Keyword: "关系型"}, "mysql"},
+		{"关键字命中分类", &storedata.InstalledQueryRequest{Keyword: "工具"}, "console"},
+		{"关键字命中标识", &storedata.InstalledQueryRequest{Keyword: "cons"}, "console"},
+	}
+	for _, c := range cases {
+		got, total, err := repo.List(&storedata.InstalledQueryRequest{
+			Page: 1, Size: 10, Category: c.query.Category, Type: c.query.Type,
+			Author: c.query.Author, Keyword: c.query.Keyword,
+		})
+		if err != nil || total != 1 || len(got) != 1 || got[0].Ident != c.want {
+			t.Fatalf("%s 筛选异常: total=%d rows=%+v err=%v", c.name, total, got, err)
+		}
+	}
+
+	// 组合条件互相收窄：分类 + 关键字同时命中才返回
+	_, total, err := repo.List(&storedata.InstalledQueryRequest{
+		Page: 1, Size: 10, Category: strPtr("数据库"), Keyword: "控制台",
+	})
+	if err != nil || total != 0 {
+		t.Fatalf("组合筛选应无命中: total=%d err=%v", total, err)
+	}
+}
+
+func strPtr(v string) *string { return &v }

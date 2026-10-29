@@ -91,17 +91,36 @@ func (q *AppQueryRequest) MatchesType(m *App) bool {
 	return strings.EqualFold(m.Type, strings.TrimSpace(*q.Type))
 }
 
+// 已安装应用的排序方式（sort 查询参数取值；空串 = 安装时间倒序，保持历史默认）
+const (
+	StoreInstalledSortName      = `name`      // 按应用名升序
+	StoreInstalledSortInstalled = `installed` // 按安装时间倒序（与默认一致）
+	StoreInstalledSortUpgraded  = `upgraded`  // 可升级的排在最前，同组内安装时间倒序
+)
+
 // InstalledQueryRequest 已安装应用查询参数
+//
+// 筛选字段全部是「空即不过滤」的可选语义：可落库的（分类 / 类型 / 作者 / 关键字）
+// 在仓储层下发 SQL，需要实时探测的（运行状态 / 可升级）在服务层按探测结果精筛。
 type InstalledQueryRequest struct {
-	ID      *uint   `json:"id" form:"id"`           // ID
-	Ident   *string `json:"ident" form:"ident"`     // 标识
-	Keyword string  `json:"keyword" form:"keyword"` // 关键字（名称 / 标识模糊匹配）
+	ID      *uint   `json:"id" form:"id"`             // ID
+	Ident   *string `json:"ident" form:"ident"`       // 标识
+	RepoKey *string `json:"repo_key" form:"repo_key"` // 仓库键
+
+	Keyword    string  `json:"keyword" form:"keyword"`       // 关键字（名称 / 标识 / 简介 / 作者 / 分类模糊匹配）
+	Category   *string `json:"cate" form:"cate"`             // 分类（来自应用描述，精确匹配）
+	Type       *string `json:"type" form:"type"`             // 安装类型：docker / binary
+	Author     *string `json:"author" form:"author"`         // 作者 / 团队名（精确匹配）
+	RunState   *string `json:"run_state" form:"run_state"`   // 运行状态：running / stopped / failed / missing / unknown
+	Upgradable *bool   `json:"upgradable" form:"upgradable"` // 仅返回可升级的应用（nil=不过滤）
+
+	Sort string `json:"sort" form:"sort"` // 排序方式：空=安装时间倒序；name / installed / upgraded
 
 	Page int `json:"page" form:"page"` // 页
 	Size int `json:"size" form:"size"` // 大小
 }
 
-// Normalize 规范化分页参数
+// Normalize 规范化分页与筛选参数（筛选值去空白，空白视为不过滤）
 func (q *InstalledQueryRequest) Normalize() {
 	if q.Page < 1 {
 		q.Page = 1
@@ -109,6 +128,33 @@ func (q *InstalledQueryRequest) Normalize() {
 	if q.Size <= 0 {
 		q.Size = 20
 	}
+	q.Keyword = strings.TrimSpace(q.Keyword)
+	q.Sort = strings.ToLower(strings.TrimSpace(q.Sort))
+	q.Category = trimOptional(q.Category)
+	q.Type = trimOptional(q.Type)
+	q.Author = trimOptional(q.Author)
+	q.RunState = trimOptional(q.RunState)
+}
+
+// trimOptional 去空白，空白值归一为 nil（nil 即不过滤，避免 `col = ”` 空筛选）
+func trimOptional(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*v)
+	if trimmed == `` {
+		return nil
+	}
+	return &trimmed
+}
+
+// InstalledViewParams 构造已安装应用视图的参数（测试与回填共用，避免长参数列表）
+type InstalledViewParams struct {
+	ID          uint   // 安装记录 ID
+	Name        string // 应用标识，同时作为显示名
+	InstalledAt uint   // 安装时间（用于排序）
+	Upgradable  bool   // 是否有可升级版本
+	RunState    string // 运行状态
 }
 
 // UninstallParams 卸载已安装应用的选项（handler 解析请求后传入 service）

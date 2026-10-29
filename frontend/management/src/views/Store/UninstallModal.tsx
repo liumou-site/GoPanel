@@ -1,7 +1,7 @@
 /** 卸载确认对话框：预览动作 + 级联勾选关联资源（网站 → 上游 → 后端节点；无网站绑定时从上游起勾） */
 import { useEffect, useState } from "react";
 import { Checkbox, Modal, Spin, Typography, message } from "antd";
-import { uninstallStoreApp } from "@/api/store";
+import { uninstallStoreApp } from "@/api/storeInstalled";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 

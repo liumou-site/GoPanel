@@ -18,16 +18,31 @@ import (
 // Installed 已安装应用列表。
 //
 // @Summary 已安装应用列表
-// @Description 返回已安装应用列表
+// @Description 返回已安装应用列表，筛选口径对齐应用市场
 // @Tags store
 // @Produce json
+// @Param keyword query string false "关键字（名称 / 标识 / 简介 / 作者 / 分类模糊匹配）"
+// @Param cate query string false "分类（来自应用描述，精确匹配）"
+// @Param type query string false "安装类型（docker / binary）"
+// @Param author query string false "作者 / 团队名称（精确匹配）"
+// @Param run_state query string false "运行状态：running / stopped / failed / missing / unknown"
+// @Param upgradable query bool false "仅返回可升级的应用（商店版本新于已安装版本）"
+// @Param sort query string false "排序方式：空=安装时间倒序；name=按名称；installed=按安装时间；upgraded=可升级在前"
+// @Param page query int false "页码（默认 1）"
+// @Param size query int false "每页条数（默认 20）"
 // @Success 200 {object} response.Body{data=[]storedata.InstalledView} "操作成功"
 // @Router /store/installed [get]
 func (h *Handler) Installed(c *gin.Context) {
 	req := &storedata.InstalledQueryRequest{
-		Page:    atoi(c, "page"),
-		Size:    atoi(c, "size"),
-		Keyword: c.Query("keyword"),
+		Page:       atoi(c, "page"),
+		Size:       atoi(c, "size"),
+		Keyword:    c.Query("keyword"),
+		Category:   optQuery(c, "cate"),
+		Type:       optQuery(c, "type"),
+		Author:     optQuery(c, "author"),
+		RunState:   optQuery(c, "run_state"),
+		Upgradable: optBoolQuery(c, "upgradable"),
+		Sort:       c.Query("sort"),
 	}
 	req.Normalize()
 	rows, total, err := h.svc.ListInstalled(req)

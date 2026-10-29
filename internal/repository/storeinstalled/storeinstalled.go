@@ -52,6 +52,20 @@ func (r *Repo) UpdateStatus(id uint, status, logs string) error {
 		Updates(map[string]interface{}{`status`: status, `logs`: logs, `updated`: util.ToUint(time.Now().Unix())}).Error
 }
 
+// UpdateAppMeta 回填安装记录的分类 / 简介 / 作者副本（来自应用描述）。
+// 只在副本为空的老记录上调用，重复写幂等。
+func (r *Repo) UpdateAppMeta(id uint, category, summary, author string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&storedata.Installed{}).Where(`id = ?`, id).
+		Updates(map[string]interface{}{
+			`category`: category, `summary`: summary, `author`: author,
+			`updated`: util.ToUint(time.Now().Unix()),
+		}).Error
+}
+
 // Delete 按 ID 删除安装记录。
 func (r *Repo) Delete(id uint) error {
 	dbx, err := store.GetDB()
@@ -155,9 +169,23 @@ func buildStoreInstalledQuery(db *gorm.DB, query *storedata.InstalledQueryReques
 	if query.Ident != nil && *query.Ident != `` {
 		tx = tx.Where(`ident = ?`, *query.Ident)
 	}
+	if query.RepoKey != nil && *query.RepoKey != `` {
+		tx = tx.Where(`repo_key = ?`, *query.RepoKey)
+	}
+	if query.Category != nil {
+		tx = tx.Where(`category = ?`, *query.Category)
+	}
+	if query.Type != nil {
+		tx = tx.Where(`type = ?`, *query.Type)
+	}
+	if query.Author != nil {
+		tx = tx.Where(`author = ?`, *query.Author)
+	}
+	// 关键字口径对齐应用市场：标识 / 名称 / 简介 / 作者 / 分类 任一命中即保留
 	if kw := strings.TrimSpace(query.Keyword); kw != `` {
 		like := `%` + kw + `%`
-		tx = tx.Where(`ident LIKE ? OR app_name LIKE ?`, like, like)
+		tx = tx.Where(`ident LIKE ? OR app_name LIKE ? OR summary LIKE ? OR author LIKE ? OR category LIKE ?`,
+			like, like, like, like, like)
 	}
 	return tx
 }

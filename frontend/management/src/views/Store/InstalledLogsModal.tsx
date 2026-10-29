@@ -15,7 +15,10 @@ import {
 } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getStoreInstalledLogs, STORE_LOG_SINCE_OPTIONS } from "@/api/store";
+import {
+  getStoreInstalledLogs,
+  STORE_LOG_SINCE_OPTIONS,
+} from "@/api/storeInstalled";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 import "@/views/Docker/docker.css";

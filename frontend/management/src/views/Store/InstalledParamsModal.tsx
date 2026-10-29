@@ -11,7 +11,7 @@ import {
   EyeOutlined,
 } from "@ant-design/icons";
 import { useEffect, useState } from "react";
-import { getStoreInstalledEnv } from "@/api/store";
+import { getStoreInstalledEnv } from "@/api/storeInstalled";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { copyToClipboard } from "@/utils/clipboard";
 import { parseEnvPairs } from "./installedParams";

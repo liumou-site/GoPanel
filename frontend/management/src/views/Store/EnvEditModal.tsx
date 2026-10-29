@@ -4,7 +4,10 @@
 import { Alert, Button, Input, Modal, Space, Spin, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { message } from "antd";
-import { getStoreInstalledEnv, saveStoreInstalledEnv } from "@/api/store";
+import {
+  getStoreInstalledEnv,
+  saveStoreInstalledEnv,
+} from "@/api/storeInstalled";
 import type { StoreInstalledEnv } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 

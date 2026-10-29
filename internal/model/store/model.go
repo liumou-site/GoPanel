@@ -136,8 +136,13 @@ type Installed struct {
 	Logs        string `gorm:"column:logs;type:text" json:"logs" xml:"logs"`                        // 日志
 	InstalledBy string `gorm:"column:installed_by;size:100" json:"installed_by" xml:"installed_by"` // 安装者
 	InstalledAt uint   `gorm:"column:installed_at" json:"installed_at" xml:"installed_at"`          // 安装时间
-	Created     uint   `gorm:"column:created" json:"-" xml:"-"`                                     // 创建时间（不对外输出）
-	Updated     uint   `gorm:"column:updated" json:"-" xml:"-"`                                     // 修改时间（不对外输出）
+	// 以下三列是安装时从应用描述固化的副本：列表筛选（分类 / 作者）与关键字搜索
+	// 要在 SQL 里完成，否则只能全表取回内存筛，分页会失真
+	Category string `gorm:"column:category;size:100;index" json:"category" xml:"category"` // 分类（来自应用描述）
+	Summary  string `gorm:"column:summary;size:500" json:"summary" xml:"summary"`          // 简介（来自应用描述）
+	Author   string `gorm:"column:author;size:120;index" json:"author" xml:"author"`       // 作者 / 团队名（来自应用描述）
+	Created  uint   `gorm:"column:created" json:"-" xml:"-"`                               // 创建时间（不对外输出）
+	Updated  uint   `gorm:"column:updated" json:"-" xml:"-"`                               // 修改时间（不对外输出）
 }
 
 // TableName 表名

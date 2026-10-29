@@ -1,0 +1,113 @@
+/** 已安装应用 API（列表筛选 / 详情 / 日志 / 变量 / 电源 / 卸载）；类型定义见 @/types/store */
+
+import { request } from "@/api/client";
+import type {
+  StoreInstalledDetail,
+  StoreInstalledEnv,
+  StoreInstalledListResult,
+  StoreUninstallOptions,
+  StoreUninstallResult,
+} from "@/types/store/response";
+
+export function getStoreInstalled(params: {
+  page?: number;
+  size?: number;
+  /** 上行参数：关键字（名称 / 标识 / 简介 / 作者 / 分类模糊匹配），可选 */
+  keyword?: string;
+  /** 上行参数：分类（来自应用描述，精确匹配），可选 */
+  cate?: string;
+  /** 上行参数：安装类型（docker / binary），可选 */
+  type?: string;
+  /** 上行参数：作者 / 团队名（精确匹配），可选 */
+  author?: string;
+  /** 上行参数：运行状态（running / stopped / failed / missing / unknown），可选 */
+  run_state?: string;
+  /** 上行参数：仅返回可升级的应用，可选 */
+  upgradable?: boolean;
+  /** 上行参数：排序方式（name / installed / upgraded；空 = 安装时间倒序） */
+  sort?: string;
+}) {
+  return request<StoreInstalledListResult>({
+    url: "/store/installed",
+    method: "GET",
+    params,
+  });
+}
+
+export function powerStoreInstalled(
+  id: number,
+  /** 上行参数：start=启动（up -d） / stop=停止 / restart=重启 */
+  action: "start" | "stop" | "restart",
+) {
+  return request<{ logs: string }>({
+    url: `/store/installed/${id}/power`,
+    method: "POST",
+    params: { action },
+  });
+}
+
+/** 应用日志时间范围（docker compose logs --since，参考 1Panel 容器日志 fetch 选项） */
+export const STORE_LOG_SINCE_OPTIONS = [
+  { value: "all", label: "全部" },
+  { value: "24h", label: "最近 24 小时" },
+  { value: "4h", label: "最近 4 小时" },
+  { value: "1h", label: "最近 1 小时" },
+  { value: "10m", label: "最近 10 分钟" },
+];
+
+export function getStoreInstalledLogs(
+  id: number,
+  tail = 200,
+  since = "all",
+  timestamps = false,
+) {
+  return request<{ logs: string }>({
+    url: `/store/installed/${id}/logs`,
+    method: "GET",
+    params: { tail, since, timestamps: timestamps ? 1 : 0 },
+  });
+}
+
+export function getStoreInstalledDetail(id: number) {
+  return request<StoreInstalledDetail>({
+    url: `/store/installed/${id}`,
+    method: "GET",
+  });
+}
+
+/** 读取已安装应用变量文件（.env；二进制应用同时返回服务与运行状态） */
+export function getStoreInstalledEnv(id: number) {
+  return request<StoreInstalledEnv>({
+    url: `/store/installed/${id}/env`,
+    method: "GET",
+  });
+}
+
+/** 保存已安装应用变量文件（.env；二进制应用服务运行中时自动重启生效） */
+export function saveStoreInstalledEnv(id: number, content: string) {
+  return request<void>({
+    url: `/store/installed/${id}/env`,
+    method: "PUT",
+    data: { content },
+  });
+}
+
+export function uninstallStoreApp(
+  id: number,
+  execute: boolean,
+  opts: StoreUninstallOptions = {},
+) {
+  return request<StoreUninstallResult>({
+    url: `/store/installed/${id}/uninstall`,
+    method: "POST",
+    params: {
+      execute: execute ? 1 : 0,
+      delete_volumes: opts.deleteVolumes ? 1 : 0,
+      delete_images: opts.deleteImages ? 1 : 0,
+      remove_dir: opts.removeDir ? 1 : 0,
+      cleanup_sites: opts.cleanupSites ? 1 : 0,
+      cleanup_upstreams: opts.cleanupUpstreams ? 1 : 0,
+      cleanup_nodes: opts.cleanupNodes ? 1 : 0,
+    },
+  });
+}

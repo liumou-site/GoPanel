@@ -19,12 +19,23 @@ import (
 	"go.uber.org/zap"
 )
 
-// ListInstalled 分页查询已安装应用（出参为视图：附带应用描述信息与运行状态）。
+// ListInstalled 查询已安装应用（出参为视图：附带应用描述信息与运行状态）。
 // docker 类型的运行状态与端口来自容器探测，binary 类型的运行状态来自
 // systemctl、端口来自应用描述声明。
+//
+// 顺序：仓储层按可落库条件粗筛（关键字 / 分类 / 类型 / 作者）→ 实时探测补运行状态
+// 与可升级标记 → 按探测结果精筛（运行状态 / 仅可升级）→ 排序 → 分页。
+// 排序与分页必须排在过滤之后：先切页再筛，被筛掉的行会白占页容量，
+// 页码与总数都会失真（应用市场列表踩过同一个坑，见 Apps 的注释）。
 func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]*storedata.InstalledView, int64, error) {
 	query.Normalize()
-	rows, total, err := storeinstalledrepo.New().List(query)
+	// 只按「可落库条件」取行，不分页（分页在过滤排序之后做）
+	rows, _, err := storeinstalledrepo.New().List(&storedata.InstalledQueryRequest{
+		ID: query.ID, Ident: query.Ident, RepoKey: query.RepoKey,
+		Keyword: query.Keyword, Category: query.Category,
+		Type: query.Type, Author: query.Author,
+		Page: 1, Size: installedScanLimit(),
+	})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -35,9 +46,17 @@ func (s *StoreService) ListInstalled(query *storedata.InstalledQueryRequest) ([]
 	for _, v := range views {
 		v.WorkDirAbs = absStorePath(v.WorkDir)
 	}
+	views = filterInstalledView(views, query)
 	fillInstalledProxyURLs(views)
-	return views, total, nil
+	sortInstalledViews(views, query.Sort)
+	total := int64(len(views))
+	return pageInstalledViews(views, query.Page, query.Size), total, nil
 }
+
+// installedScanLimit 单次扫描的已安装记录上限。
+// 已安装应用是「一台机器上真正装了几个」，量级远小于商店应用，
+// 一次取回内存筛选足够了；仓库层分页在这里没有意义（筛掉的行会占页容量）。
+func installedScanLimit() int { return 2000 }
 
 // UninstallStore 卸载应用：按部署形态分派——
 // docker 类型由面板原生执行 docker compose down（停止并删除容器，不执行
@@ -133,43 +152,7 @@ func (s *StoreService) RemoveInstalled(id uint) error {
 		return err
 	}
 	return storeinstalledrepo.New().Delete(id)
-} // fillInstalledAppMeta 按应用描述补充图标 / 分类 / 简介与可升级标记（查不到时留空）
-func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
-	apps, err := storeapprepo.New().List(&storedata.AppQueryRequest{})
-	if err != nil {
-		logger.Warn(`读取商店应用列表失败，已安装列表缺少应用信息`, zap.Error(err))
-		return
-	}
-	// 优先按 仓库键+标识 精确匹配，退而按标识匹配（同标识多仓库时取第一个）
-	byRepoIdent := make(map[string]*storedata.App, len(apps))
-	byIdent := make(map[string]*storedata.App, len(apps))
-	for _, app := range apps {
-		byRepoIdent[app.RepoKey+`/`+app.Ident] = app
-		if _, exists := byIdent[app.Ident]; !exists {
-			byIdent[app.Ident] = app
-		}
-	}
-	for _, view := range views {
-		app := byRepoIdent[view.RepoKey+`/`+view.Ident]
-		if app == nil {
-			app = byIdent[view.Ident]
-		}
-		if app == nil {
-			continue
-		}
-		view.Icon = app.Icon
-		view.Category = app.Category
-		view.Type = app.Type
-		view.Summary = app.Summary
-		view.Author = app.Author
-		view.AuthorURL = app.AuthorURL
-		view.Publisher = app.Publisher
-		view.PublisherURL = app.PublisherURL
-		view.Upgradable = StoreVersionNewer(app.Version, view.Version)
-	}
-}
-
-// repositorySetStoreInstalled 记录安装/升级结果
+} // repositorySetStoreInstalled 记录安装/升级结果
 func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operator string) error {
 	record := &storedata.Installed{
 		Ident:       result.Ident,
@@ -187,6 +170,9 @@ func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operato
 	if app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &appID}); err == nil {
 		record.AppName = app.Name
 		record.RepoKey = app.RepoKey
+		record.Category = app.Category
+		record.Summary = app.Summary
+		record.Author = app.Author
 	}
 	return storeinstalledrepo.New().Upsert(record)
 }

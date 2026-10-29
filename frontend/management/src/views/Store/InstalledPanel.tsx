@@ -1,24 +1,24 @@
-/** 已安装应用面板：搜索 + 卡片网格（图标 / 运行状态 / 版本端口 / 电源操作） */
+/** 已安装应用面板：筛选栏 + 卡片网格（图标 / 运行状态 / 版本端口 / 电源操作） + 分页 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Empty, Input, Pagination, Space, Spin, message } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
+import { Button, Empty, Pagination, Space, Spin, message } from "antd";
 import {
-  getStoreInstalled,
   getStoreInstalledDetail,
   powerStoreInstalled,
-} from "@/api/store";
+} from "@/api/storeInstalled";
 import { getAccessSettings } from "@/api/access_settings";
 import { useNode } from "@/context/NodeContext";
 import type {
   StoreInstalledDetail,
   StoreInstalledItem,
 } from "@/types/store/response";
+import { useInstalledApps } from "@/hooks/useInstalledApps";
 import InstalledCard, { type StorePowerAction } from "./InstalledCard";
 import InstalledDetailModal from "./InstalledDetailModal";
 import InstalledInfoModal from "./InstalledInfoModal";
 import InstalledLogsModal from "./InstalledLogsModal";
 import InstalledParamsModal from "./InstalledParamsModal";
+import InstalledToolbar from "./InstalledToolbar";
 import UninstallModal from "./UninstallModal";
 
 export default function InstalledPanel({
@@ -28,12 +28,7 @@ export default function InstalledPanel({
   refreshKey: number;
   onChanged: () => void;
 }) {
-  const [rows, setRows] = useState<StoreInstalledItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(12);
-  const [total, setTotal] = useState(0);
-  const [keyword, setKeyword] = useState("");
+  const list = useInstalledApps(refreshKey);
   const [acting, setActing] = useState<Record<number, string>>({});
   const [detail, setDetail] = useState<StoreInstalledDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -62,35 +57,16 @@ export default function InstalledPanel({
   }, [current, isAll, nodes]);
   const visitAddress = remoteHost || accessAddress;
 
-  const load = useCallback(
-    async (p = page, ps = pageSize, kw = keyword) => {
-      setLoading(true);
-      try {
-        const res = await getStoreInstalled({
-          page: p,
-          size: ps,
-          keyword: kw || undefined,
-        });
-        setRows(res.list || []);
-        setTotal(res.total || 0);
-      } catch (err) {
-        message.error(reportError(err, "加载已安装应用失败"));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [page, pageSize, keyword],
-  );
-
-  useEffect(() => {
-    load(1, pageSize, "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshKey]);
-
   /** 卸载确认：打开主题化卸载对话框（动作预览 + 关联资源级联勾选清理） */
   const [uninstallItem, setUninstallItem] = useState<StoreInstalledItem | null>(
     null,
   );
+
+  /** 应用信息弹窗（点击卡片应用名称，展示应用元数据） */
+  const [infoItem, setInfoItem] = useState<StoreInstalledItem | null>(null);
+
+  /** 安装参数弹窗（卡片「参数」按钮，展示安装时写入的变量） */
+  const [paramsItem, setParamsItem] = useState<StoreInstalledItem | null>(null);
 
   /** 电源操作：启动（up -d）/ 停止 / 重启（行内 loading，完成后刷新运行状态） */
   const handlePower = async (
@@ -103,16 +79,15 @@ export default function InstalledPanel({
     try {
       await powerStoreInstalled(record.id, action);
       message.success(`${label}指令执行完成`);
-      load();
     } catch (err) {
       message.error(reportError(err, `${label}失败`));
-      load();
     } finally {
       setActing((prev) => {
         const next = { ...prev };
         delete next[record.id];
         return next;
       });
+      list.refresh();
     }
   };
 
@@ -128,40 +103,37 @@ export default function InstalledPanel({
     }
   };
 
-  /** 应用信息弹窗（点击卡片应用名称，展示应用元数据） */
-  const [infoItem, setInfoItem] = useState<StoreInstalledItem | null>(null);
-
-  /** 安装参数弹窗（卡片「参数」按钮，展示安装时写入的变量） */
-  const [paramsItem, setParamsItem] = useState<StoreInstalledItem | null>(null);
+  /** 空态：有筛选条件时给出「筛选无命中 + 一键清空」，否则引导去应用市场安装 */
+  const renderEmpty = useCallback(() => {
+    if (!list.filtered) {
+      return <Empty description="暂无已安装应用，可在「应用市场」安装" />;
+    }
+    return (
+      <Empty description="当前筛选条件下没有匹配的已安装应用">
+        <Button size="small" onClick={list.resetFilters}>
+          清空筛选
+        </Button>
+      </Empty>
+    );
+  }, [list.filtered, list.resetFilters]);
 
   return (
     <>
-      <div className="store-toolbar">
-        <Input.Search
-          allowClear
-          placeholder="搜索应用名称 / 标识"
-          style={{ width: 240 }}
-          onSearch={(value) => {
-            setKeyword(value);
-            load(1, pageSize, value);
-          }}
-        />
-        <Button icon={<ReloadOutlined />} onClick={() => load()}>
-          刷新
-        </Button>
-      </div>
-      <Spin spinning={loading}>
-        {rows.length === 0 ? (
-          <Empty
-            description={
-              keyword
-                ? "没有匹配的已安装应用"
-                : "暂无已安装应用，可在「应用市场」安装"
-            }
-          />
+      <InstalledToolbar
+        filters={list.filters}
+        categories={list.categories}
+        authors={list.authors}
+        filtered={list.filtered}
+        onFilterChange={list.applyFilters}
+        onReset={list.resetFilters}
+        onRefresh={list.refresh}
+      />
+      <Spin spinning={list.loading}>
+        {list.rows.length === 0 ? (
+          renderEmpty()
         ) : (
           <div className="store-installed-grid">
-            {rows.map((item) => (
+            {list.rows.map((item) => (
               <InstalledCard
                 key={item.id}
                 item={item}
@@ -183,15 +155,13 @@ export default function InstalledPanel({
       >
         <Pagination
           size="small"
-          current={page}
-          pageSize={pageSize}
-          total={total}
+          current={list.page}
+          pageSize={list.pageSize}
+          total={list.total}
           showSizeChanger
-          onChange={(p, ps) => {
-            setPage(p);
-            setPageSize(ps);
-            load(p, ps);
-          }}
+          showTotal={(t) => `共 ${t} 个应用`}
+          pageSizeOptions={[12, 24, 48, 96]}
+          onChange={list.changePage}
         />
       </Space>
       <InstalledDetailModal
@@ -210,7 +180,7 @@ export default function InstalledPanel({
         record={uninstallItem}
         onClose={() => setUninstallItem(null)}
         onSuccess={() => {
-          load();
+          list.refresh();
           onChanged();
         }}
       />
