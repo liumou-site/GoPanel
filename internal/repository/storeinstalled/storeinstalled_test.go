@@ -155,3 +155,40 @@ func TestStoreInstalledFilterQuery(t *testing.T) {
 }
 
 func strPtr(v string) *string { return &v }
+
+// 回填只写非空列：商店描述缺字段时不能把已有副本覆盖成空
+// （空串在 SQL 里是实打实的赋值，一旦写下去，分类 / 作者筛选就再也命中不了该记录）
+func TestUpdateAppMetaSkipsEmpty(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+
+	inst := &storedata.Installed{Ident: "mysql", AppName: "MySQL", Version: "1.0.0",
+		Status: "installed", Category: "数据库", Summary: "关系型数据库", Author: "官方"}
+	if err := repo.Upsert(inst); err != nil {
+		t.Fatalf("Upsert 失败: %v", err)
+	}
+
+	// 只回填一个非空字段，其余传空串：空串必须被跳过
+	if err := repo.UpdateAppMeta(inst.Id, map[string]string{
+		"category": "数据库", "summary": "", "author": "",
+	}); err != nil {
+		t.Fatalf("UpdateAppMeta 失败: %v", err)
+	}
+
+	got, err := repo.GetBy(&storedata.InstalledQueryRequest{ID: &inst.Id})
+	if err != nil {
+		t.Fatalf("读取失败: %v", err)
+	}
+	if got.Summary != "关系型数据库" || got.Author != "官方" {
+		t.Fatalf("空值不该覆盖已有副本: summary=%q author=%q", got.Summary, got.Author)
+	}
+
+	// 全部为空时连 SQL 都不该发，旧值必须原样保留
+	if err := repo.UpdateAppMeta(inst.Id, map[string]string{"category": ""}); err != nil {
+		t.Fatalf("全空回填应幂等无操作: %v", err)
+	}
+	got, err = repo.GetBy(&storedata.InstalledQueryRequest{ID: &inst.Id})
+	if err != nil || got.Category != "数据库" {
+		t.Fatalf("全空回填不应改动数据: category=%q err=%v", got.Category, err)
+	}
+}

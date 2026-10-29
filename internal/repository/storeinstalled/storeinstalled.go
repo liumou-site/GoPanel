@@ -53,17 +53,25 @@ func (r *Repo) UpdateStatus(id uint, status, logs string) error {
 }
 
 // UpdateAppMeta 回填安装记录的分类 / 简介 / 作者副本（来自应用描述）。
-// 只在副本为空的老记录上调用，重复写幂等。
-func (r *Repo) UpdateAppMeta(id uint, category, summary, author string) error {
+// fields 只应包含非空项：商店描述缺某个字段时就跳过该列，绝不把已有副本写成空
+// （空字符串在 SQL 里是实打实的赋值，会把老记录的分类 / 作者筛选命中能力抹掉）。
+func (r *Repo) UpdateAppMeta(id uint, fields map[string]string) error {
+	updates := make(map[string]interface{}, len(fields)+1)
+	for column, value := range fields {
+		if value == `` {
+			continue
+		}
+		updates[column] = value
+	}
+	if len(updates) == 0 {
+		return nil
+	}
 	dbx, err := store.GetDB()
 	if err != nil {
 		return err
 	}
-	return dbx.Model(&storedata.Installed{}).Where(`id = ?`, id).
-		Updates(map[string]interface{}{
-			`category`: category, `summary`: summary, `author`: author,
-			`updated`: util.ToUint(time.Now().Unix()),
-		}).Error
+	updates[`updated`] = util.ToUint(time.Now().Unix())
+	return dbx.Model(&storedata.Installed{}).Where(`id = ?`, id).Updates(updates).Error
 }
 
 // Delete 按 ID 删除安装记录。

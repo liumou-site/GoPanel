@@ -51,30 +51,26 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 }
 
 // backfillInstalledMeta 把商店应用的分类 / 简介 / 作者回填到安装记录。
-// 只在落库副本有空项时写库（一次生效，之后走正常查询），失败只记日志不影响列表。
+// 只写非空列：商店描述缺字段时跳过该列，否则等于用空串把老记录的分类 / 作者
+// 覆盖掉，这两项筛选从此再也命中不了它。一次生效，之后走正常查询；
+// 失败只记日志，不影响列表返回。
 func backfillInstalledMeta(view *storedata.InstalledView, app *storedata.App) {
-	if view.Category != `` && view.Summary != `` && view.Author != `` {
+	if app == nil {
 		return
 	}
-	if app != nil {
-		fillInstalledMeta(view, app.Category, app.Summary, app.Author)
-	}
-	if err := storeinstalledrepo.New().UpdateAppMeta(view.Id, view.Category, view.Summary, view.Author); err != nil {
+	fields := make(map[string]string, 3)
+	addInstalledMetaField(fields, `category`, view.Category)
+	addInstalledMetaField(fields, `summary`, view.Summary)
+	addInstalledMetaField(fields, `author`, view.Author)
+	if err := storeinstalledrepo.New().UpdateAppMeta(view.Id, fields); err != nil {
 		logger.Warn(`回填已安装应用分类信息失败`,
 			zap.Uint(`id`, view.Id), zap.String(`ident`, view.Ident), zap.Error(err))
 	}
 }
 
-// fillInstalledMeta 用应用描述的分类 / 简介 / 作者覆盖安装记录副本（空值不覆盖，
-// 避免商店描述缺字段时把已有信息抹成空）。
-func fillInstalledMeta(view *storedata.InstalledView, category, summary, author string) {
-	if category != `` {
-		view.Category = category
-	}
-	if summary != `` {
-		view.Summary = summary
-	}
-	if author != `` {
-		view.Author = author
+// addInstalledMetaField 只把非空值放进待更新集合（空值不写，避免抹掉已有副本）。
+func addInstalledMetaField(fields map[string]string, column, value string) {
+	if value != `` {
+		fields[column] = value
 	}
 }
