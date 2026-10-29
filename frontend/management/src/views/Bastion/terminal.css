@@ -69,9 +69,17 @@
   border-bottom: 1px solid rgba(255, 77, 79, 0.2);
 }
 
+.bastion-terminal-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
 .bastion-terminal-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   padding: 8px;
 }
 

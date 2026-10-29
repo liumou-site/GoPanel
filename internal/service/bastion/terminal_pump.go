@@ -3,6 +3,7 @@ package bastion
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"time"
 
@@ -25,13 +26,16 @@ func (s *sessionCloseState) mark(by, errMsg string) {
 // runTerminalPumps 启动各向泵并在首选事件到达时收敛，返回前关闭 stdin 促使远端 Shell 退出。
 func runTerminalPumps(p *terminalPumpParams) {
 	wsw := newWSWriter(p.WS)
+	// 连接建立后立刻下发水印配置（禁用时不发），前端收到即叠加浮层
+	pushWatermark(wsw, p.Live)
 	sshClosed := make(chan error, 2)
 	go pumpSSHOutput(wsw, p.Stdout, p.Live, sshClosed)
 	go func() { sshClosed <- p.Session.Wait() }()
 
 	wsDone := make(chan struct{})
 	go pumpWSInput(&wsInputParams{
-		WS: p.WS, Stdin: p.Stdin, Session: p.Session, Live: p.Live, Done: wsDone,
+		WS: p.WS, Stdin: p.Stdin, Session: p.Session, Live: p.Live,
+		Writer: wsw, Guard: NewCommandGuard(p.Live), Done: wsDone,
 	})
 
 	pingDone := make(chan struct{})
@@ -97,9 +101,28 @@ func pumpWSInput(p *wsInputParams) {
 				continue
 			}
 		}
+		guard := p.Guard
+		if guard == nil {
+			guard = NewCommandGuard(p.Live)
+			p.Guard = guard
+		}
+		// 命令守卫：命中敏感规则时本帧不写入 SSH 通道，只回写拦截提示
+		if rejected := guard.Reject(data); rejected != `` {
+			p.reject(rejected)
+			continue
+		}
 		if _, err := p.Stdin.Write(data); err != nil {
 			return
 		}
+	}
+}
+
+// reject 向浏览器回写拦截提示（清行 + 黄字说明），不写入 SSH 通道。
+func (p *wsInputParams) reject(line string) {
+	msg := fmt.Sprintf("\r\n\x1b[33m[堡垒机] 命令已被拦截，未发送到目标主机\x1b[0m\r\n\x1b[2m%s\x1b[0m\r\n",
+		truncateRunes(line, 120))
+	if p.Writer != nil {
+		_ = p.Writer.writeBinary([]byte(cmdRejectClear + msg))
 	}
 }
 

@@ -38,6 +38,7 @@ type LiveSession struct {
 	lastSeen    time.Time          // 最近一次活跃时刻（用于空闲判定）
 	cols        int                // 终端列数
 	rows        int                // 终端行数
+	fullScreen  bool               // 是否处于全屏程序界面（vim/less/top）
 }
 
 // NewLiveSession 依据会话入参构建运行态对象（尚未注册）。
@@ -146,6 +147,7 @@ func (s *LiveSession) WriteOutput(b []byte) {
 	}
 	s.mu.RUnlock()
 
+	s.trackScreenMode(b) // 全屏状态先更新：录制与旁观不受影响，只影响命令提取
 	rec.WriteOutput(b)
 	for _, m := range peers {
 		if err := m.Send(b); err != nil {

@@ -25,6 +25,7 @@ import HostForm from "./HostForm";
 import ImportModal from "./ImportModal";
 import SecurityPanel from "./SecurityPanel";
 import SecurityVerifyModal from "./SecurityModal";
+import CommandGuard from "./CommandGuard";
 import "./bastion.css";
 
 export default function ManagerBastion() {
@@ -104,6 +105,7 @@ export default function ManagerBastion() {
       />
       <BastionStats status={bastion.status} />
       <SecurityPanel />
+      <CommandGuard />
       {bastion.status?.security?.enabled && (
         <Alert
           className="bastion-alert"

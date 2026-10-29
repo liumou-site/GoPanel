@@ -31,5 +31,7 @@ type wsInputParams struct {
 	Stdin   io.WriteCloser  // 写入端（喂给远端 Shell）
 	Session *ssh.Session    // SSH 会话（处理 resize 消息）
 	Live    *LiveSession    // 运行态对象（活跃时间 / 尺寸同步）
+	Writer  *wsWriter       // 回写通道（拦截提示与输出泵共享，串行化写）
+	Guard   *CommandGuard   // 敏感命令守卫（命中即拦截）
 	Done    chan<- struct{} // 泵退出通知（关闭即代表输入侧结束）
 }

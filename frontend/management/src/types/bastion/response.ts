@@ -206,3 +206,85 @@ export interface BastionLocalKeyList {
   /** 下行数据：是否成功读取目录 */
   can_read: boolean;
 }
+
+/** 敏感命令规则（系统预置项 builtin=true，不可删除但可禁用） */
+export interface BastionCommandRule {
+  /** 下行数据：规则ID */
+  id: number;
+  /** 下行数据：命令或正则原文 */
+  cmd: string;
+  /** 下行数据：匹配方式 contains（子串）/ regex（正则） */
+  match: "contains" | "regex";
+  /** 下行数据：处置方式（当前固定 block） */
+  action: string;
+  /** 下行数据：备注（为什么禁） */
+  remark: string;
+  /** 下行数据：是否启用 */
+  enable: boolean;
+  /** 下行数据：是否系统预置 */
+  builtin: boolean;
+  /** 下行数据：创建时间（Unix 秒） */
+  created: number;
+  /** 下行数据：更新时间（Unix 秒） */
+  updated: number;
+}
+
+/** 命令审计流水（历史命令记录，含拦截标记） */
+export interface BastionCommandHit {
+  /** 下行数据：记录ID */
+  id: number;
+  /** 下行数据：会话号 */
+  session_id: string;
+  /** 下行数据：面板操作者 */
+  username: string;
+  /** 下行数据：主机 UUID */
+  host_uuid: string;
+  /** 下行数据：主机名称 */
+  host_name: string;
+  /** 下行数据：命令行 */
+  command: string;
+  /** 下行数据：是否被拦截 */
+  blocked: boolean;
+  /** 下行数据：命中规则ID（0 表示未命中） */
+  rule_id: number;
+  /** 下行数据：命中规则原文 */
+  rule_cmd: string;
+  /** 下行数据：客户端 IP */
+  client_ip: string;
+  /** 下行数据：记录时间（Unix 秒） */
+  created: number;
+}
+
+/** 终端水印设置 */
+export interface BastionWatermark {
+  /** 下行数据：是否启用 */
+  enabled: boolean;
+  /** 下行数据：文本模板，占位符 {user}/{host}/{ip}/{time} */
+  text: string;
+  /** 下行数据：不透明度百分比（5-60） */
+  opacity: number;
+  /** 下行数据：字号（10-32） */
+  font_size: number;
+  /** 下行数据：样式 diagonal / tile */
+  style: "diagonal" | "tile";
+}
+
+/** 保存水印设置的入参 */
+export interface BastionWatermarkInput {
+  /** 上行参数：是否启用 */
+  enabled: boolean;
+  /** 上行参数：文本模板 */
+  text: string;
+  /** 上行参数：不透明度百分比 */
+  opacity: number;
+  /** 上行参数：字号 */
+  font_size: number;
+  /** 上行参数：样式 */
+  style: "diagonal" | "tile";
+}
+
+/** 终端页收到 WS 文本帧： resize 回执 / 水印配置 */
+export interface BastionTerminalWatermarkFrame extends BastionWatermark {
+  /** 帧类型（固定 watermark） */
+  type: "watermark";
+}

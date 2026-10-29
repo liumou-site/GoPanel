@@ -11,6 +11,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
+import TerminalWatermark, { type WatermarkConfig } from "./TerminalWatermark";
 
 type TerminalState = "connecting" | "connected" | "closed" | "error";
 
@@ -22,6 +23,7 @@ export default function BastionTerminal() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<TerminalState>("connecting");
   const [errorMsg, setErrorMsg] = useState("");
+  const [watermark, setWatermark] = useState<WatermarkConfig | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -79,9 +81,22 @@ export default function BastionTerminal() {
       sendResize();
     };
     ws.onmessage = (ev) => {
-      term.write(
-        typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data),
-      );
+      if (typeof ev.data === "string") {
+        // 文本帧是控制消息：水印配置（resize 回执前端不处理）
+        try {
+          const frame = JSON.parse(ev.data) as {
+            type?: string;
+            enabled?: boolean;
+          };
+          if (frame?.type === "watermark" && frame.enabled) {
+            setWatermark(frame as unknown as WatermarkConfig);
+          }
+        } catch {
+          // 无法解析的文本帧直接忽略（终端数据一律走二进制帧）
+        }
+        return;
+      }
+      term.write(new Uint8Array(ev.data));
     };
     ws.onclose = () => {
       if (!opened) {
@@ -148,7 +163,10 @@ export default function BastionTerminal() {
       {state === "error" && errorMsg && (
         <div className="bastion-terminal-error">{errorMsg}</div>
       )}
-      <div ref={containerRef} className="bastion-terminal-body" />
+      <div className="bastion-terminal-stage">
+        <div ref={containerRef} className="bastion-terminal-body" />
+        <TerminalWatermark config={watermark} />
+      </div>
     </div>
   );
 }

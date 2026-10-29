@@ -53,4 +53,6 @@ func BastionBootstrap() {
 		logger.Info(`凭据主密钥已就绪`, zap.String(`key_id`, keyID))
 	}
 	BastionCloseStaleSessions()
+	// 预置敏感命令规则（仅首次启动播种，默认不启用）
+	CommandRuleSeed()
 }

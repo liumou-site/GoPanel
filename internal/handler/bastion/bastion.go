@@ -49,6 +49,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`export`, h.Export)
 	g.POST(`import`, h.Import)
 	h.registerSessionRoutes(g)
+	h.registerCommandRoutes(g)
+	h.registerWatermarkRoutes(g)
 }
 
 // Status 堡垒机概览。

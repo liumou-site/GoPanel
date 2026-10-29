@@ -53,3 +53,12 @@
   color: rgba(127, 127, 127, 1);
   font-size: 12px;
 }
+
+/* 命令管控面板：删除类链接用红字区分（与 antd 默认链接色拉开） */
+.bastion-danger-link {
+  color: #d4380d;
+}
+
+.bastion-guard {
+  margin-bottom: 16px;
+}

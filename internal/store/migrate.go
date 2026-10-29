@@ -68,6 +68,10 @@ func migrateModels() []tabler {
 		&bastiondata.Host{},
 		&bastiondata.HostGroup{},
 		&bastiondata.Session{},
+		// 堡垒机命令管控：敏感命令规则 + 命令审计流水 + 终端水印设置
+		&bastiondata.CommandRule{},
+		&bastiondata.CommandHit{},
+		&bastiondata.WatermarkSetting{},
 		&kvdata.KV{},
 		&taskdata.Task{},
 		&notifydata.Message{},

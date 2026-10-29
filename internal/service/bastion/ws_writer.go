@@ -28,6 +28,14 @@ func (w *wsWriter) writeBinary(b []byte) error {
 	return w.ws.WriteMessage(websocket.BinaryMessage, b)
 }
 
+// writeText 写入一帧文本数据（控制消息：resize 回执 / 水印配置）。
+func (w *wsWriter) writeText(b []byte) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	_ = w.ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
+	return w.ws.WriteMessage(websocket.TextMessage, b)
+}
+
 // writePing 写入保活帧。
 func (w *wsWriter) writePing() error {
 	w.mu.Lock()
