@@ -7,6 +7,7 @@ import type {
   HostOverview,
   PanelRuntime,
   PortOverview,
+  SystemCheckNodeSummary,
   SystemCheckReport,
 } from "@/types/system/response";
 
@@ -103,5 +104,19 @@ export function recheckSystem() {
   return request<SystemCheckReport>({
     url: "/system/check",
     method: "POST",
+  });
+}
+
+/**
+ * 多节点体检总览（本机 + 全部在线受管节点）。
+ *
+ * 由主节点并发采集各节点自己的 /system/check 后汇总：单节点不可达只让该行带
+ * 失败原因，不影响其余节点。属于资源域（/system），切节点时同样经反代取值，
+ * 但本接口本身表达的是「横向总览」，页面在多节点形态下固定直连本机取全局。
+ */
+export function getSystemCheckNodes() {
+  return request<SystemCheckNodeSummary>({
+    url: "/system/check/nodes",
+    method: "GET",
   });
 }

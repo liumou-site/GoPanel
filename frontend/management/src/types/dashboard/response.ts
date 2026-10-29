@@ -83,6 +83,36 @@ export interface DashboardSummary {
   docker_images: number;
 }
 
+/** 体检等级：优秀 / 良好 / 及格 / 不及格 / 未知 */
+export type CheckGrade = "excellent" | "good" | "pass" | "fail" | "unknown";
+
+/**
+ * 首页体检总分卡片数据（对应 GET /dashboard/check）。
+ *
+ * score 是「本机 + 全部在线受管节点」的**平均分**，grade 取**最低分节点**的等级
+ * （木桶口径）：一台机器开不了机，不该被其余机器的满分抬成「优秀」。
+ */
+export interface DashboardCheckSummary {
+  /** 是否采到至少一台（false 时 score 无意义，卡片显示「—」） */
+  available: boolean;
+  /** 平均分 0~100 */
+  score: number;
+  /** 总览等级 */
+  grade: CheckGrade;
+  /** 最低分节点的分值 */
+  min_score: number;
+  /** 最低分节点名（单机部署时即本机主机名） */
+  min_name: string;
+  /** 参与体检的节点数（含本机） */
+  nodes: number;
+  /** 采集失败的节点数（离线 / 不可达） */
+  failed: number;
+  /** 所有节点「必须处理」条数合计 */
+  error: number;
+  /** 所有节点「建议处理」条数合计 */
+  warning: number;
+}
+
 /** 首页聚合数据（资源统计 + 版本/授权信息） */
 export interface DashboardData {
   /** 下行数据：资源统计 */

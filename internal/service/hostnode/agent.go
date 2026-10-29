@@ -224,3 +224,30 @@ func (s *Service) fetchMetrics(node *hostnodedata.HostNode) (*sysinfosvc.Metrics
 	}
 	return &metrics, nil
 }
+
+// AgentGet 带节点令牌 GET 节点 agent 接口（网络失败包装为不可达）。
+//
+// 对外导出是给需要「在节点侧执行同一份面板能力」的域用的（如体检聚合：
+// 主节点逐节点取 /system/check，口径由节点自己那套判定负责）。
+// 传入 uuid 而不是实体，是为了不让调用方接触令牌密文。
+func (s *Service) AgentGet(uuid, path string, out any) error {
+	node, err := s.loadEntity(uuid)
+	if err != nil {
+		return err
+	}
+	return s.agentGet(node, path, out)
+}
+
+// OnlineNodes 全部在线节点（体检等多节点只读聚合用；离线节点不发起调用）。
+func (s *Service) OnlineNodes() ([]*hostnodedata.View, error) {
+	nodes, _, err := s.repo.List(&hostnodedata.QueryRequest{Size: -1})
+	if err != nil {
+		return nil, err
+	}
+	online := onlineNodes(nodes)
+	out := make([]*hostnodedata.View, 0, len(online))
+	for _, node := range online {
+		out = append(out, hostnodedata.NewView(node))
+	}
+	return out, nil
+}

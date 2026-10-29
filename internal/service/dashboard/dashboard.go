@@ -21,6 +21,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/upstream"
 
 	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -28,7 +29,10 @@ import (
 )
 
 // Service 首页仪表盘统计服务。
-type Service struct{}
+type Service struct {
+	// nodes 多主机节点能力（体检总览用；nil = 单机部署，总览只含本机）
+	nodes systemchecksvc.NodeLister
+}
 
 // New 创建仪表盘统计服务。
 func New() *Service { return &Service{} }

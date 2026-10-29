@@ -260,6 +260,44 @@ export interface SystemCheckItem {
   advice: string;
 }
 
+/** 体检等级：优秀 / 良好 / 及格 / 不及格 / 未知（采集降级） */
+export type SystemCheckGrade =
+  "excellent" | "good" | "pass" | "fail" | "unknown";
+
+/** 一个体检类别的分值明细 */
+export interface SystemCheckDimension {
+  /** 类别 */
+  category: SystemCheckCategory;
+  /** 该类别得分（100 - 本类扣分） */
+  score: number;
+  /** 该类别累计扣分（已封顶） */
+  penalty: number;
+  /** 本类必须处理条数 */
+  error: number;
+  /** 本类建议处理条数 */
+  warning: number;
+  /** 本类提示条数 */
+  info: number;
+  /** 本类是否已触及扣分上限（再看更多同类项不会再降分） */
+  capped: boolean;
+}
+
+/** 体检总体分值（扣分制 0~100） */
+export interface SystemCheckScore {
+  /** 总分 0~100 */
+  score: number;
+  /** 等级 */
+  grade: SystemCheckGrade;
+  /** 分值是否可用（采集降级时为 false） */
+  available: boolean;
+  /** 总扣分 */
+  deduction: number;
+  /** 各维度明细（扣分多的在前） */
+  dimensions: SystemCheckDimension[];
+  /** 采集降级 */
+  unsupported: boolean;
+}
+
 /** 宿主机体检报告 */
 export interface SystemCheckReport {
   /** 主机名 */
@@ -280,4 +318,44 @@ export interface SystemCheckReport {
   unsupported: boolean;
   /** 采集受限说明 */
   notes: string[] | null;
+  /** 体检总体分值（采集降级时 available=false） */
+  score: SystemCheckScore | null;
+}
+
+/** 体检来源类型：本机 / 受管节点 */
+export type SystemCheckNodeKind = "local" | "node";
+
+/** 一个节点的体检结果（多节点总览） */
+export interface SystemCheckNodeResult {
+  /** 节点 UUID（本机为空串） */
+  uuid: string;
+  /** 节点名（本机为「本机」） */
+  name: string;
+  /** 来源类型 */
+  kind: SystemCheckNodeKind;
+  /** 采集是否成功 */
+  status: boolean;
+  /** 失败原因（status=false 时非空） */
+  message: string;
+  /** 该节点体检报告（失败时为 null） */
+  report: SystemCheckReport | null;
+}
+
+/** 多节点体检总览 */
+export interface SystemCheckNodeSummary {
+  /** 各节点结果（分值从低到高，采集失败的排最后） */
+  items: SystemCheckNodeResult[];
+  /** 参与体检的节点数（含本机） */
+  total: number;
+  /** 采集失败的节点数 */
+  failed: number;
+  /** 成功采集的节点数 */
+  available: number;
+  /** 平均分（不含失败节点） */
+  avg_score: number;
+  /** 最低分与其节点名 */
+  min_score: number;
+  min_node: string;
+  /** 总览等级（取最低分节点的等级） */
+  grade: SystemCheckGrade;
 }

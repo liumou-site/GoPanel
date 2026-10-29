@@ -40,6 +40,7 @@ import (
 	sshhandler "cnb.cool/liumou178/GoPanel/internal/handler/ssh"
 	storehandler "cnb.cool/liumou178/GoPanel/internal/handler/store"
 	sysinfohandler "cnb.cool/liumou178/GoPanel/internal/handler/sysinfo"
+	systemcheckhandler "cnb.cool/liumou178/GoPanel/internal/handler/systemcheck"
 	taskhandler "cnb.cool/liumou178/GoPanel/internal/handler/task"
 	upstreamhandler "cnb.cool/liumou178/GoPanel/internal/handler/upstream"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
@@ -158,4 +159,8 @@ func registerAgentResources(g *gin.RouterGroup) {
 	// 只读端点 + 票据签发 + WS 推流一起挂上，仪表盘切到本节点后即可实时取数；
 	// 链级鉴权由 NodeTokenAuth 承担，WS 票据仍由节点本机签发与核销
 	sysinfohandler.New(sysinfosvc.SysInfoSvc).RegisterAgent(g.Group(`/system`))
+	// 宿主机体检：只读结论（含分值），主节点多节点总览据此横向比较各节点。
+	// 不挂 check/nodes —— 那是主节点视角的聚合，子节点上再聚合会与
+	// 「最多两级节点」的硬边界冲突。
+	systemcheckhandler.New().RegisterAgent(g.Group(`/system`))
 }

@@ -1,21 +1,24 @@
 /**
  * 宿主机体检页
  *
- * 一次展示四类体检结论：挂载点是否写进 /etc/fstab、防火墙是否开启、
- * 各挂载点磁盘容量与 inode 使用率。纯只读，不提供任何改动宿主机的动作。
+ * 自上而下四块：本机结论摘要 → 总分与维度扣分 → 多节点总览 → 逐条明细。
+ * 前两块看「健康到什么程度」，第三块看「比其他机器差在哪」，最后才是
+ * 逐条处理建议。纯只读，不提供任何改动宿主机的动作。
  */
 
 import { useMemo, useState } from "react";
 import { Alert, Card, Empty, Table } from "antd";
 import type { SystemCheckItem } from "@/types/system/response";
 import CheckSummary from "./summary";
+import CheckScorePanel from "./score";
+import CheckNodesPanel from "./nodes";
 import CheckToolbar, { type CategoryFilter, type LevelFilter } from "./toolbar";
 import { checkColumns } from "./columns";
 import { useSystemCheck } from "./hooks";
 import "./check.css";
 
 export default function SystemCheckPage() {
-  const { report, loading, recheck } = useSystemCheck();
+  const { report, nodes, loading, recheck } = useSystemCheck();
   const [level, setLevel] = useState<LevelFilter>("all");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [hideOK, setHideOK] = useState(true);
@@ -33,6 +36,10 @@ export default function SystemCheckPage() {
   return (
     <div className="check-page">
       <CheckSummary report={report} loading={loading} onRecheck={recheck} />
+
+      <CheckScorePanel score={report?.score} loading={loading} />
+
+      <CheckNodesPanel summary={nodes} loading={loading} />
 
       {report?.unsupported ? (
         <Alert
