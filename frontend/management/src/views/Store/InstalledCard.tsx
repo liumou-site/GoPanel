@@ -10,6 +10,7 @@ import {
   PauseCircleOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
+  SettingOutlined,
   StopOutlined,
 } from "@ant-design/icons";
 import { useState } from "react";
@@ -49,6 +50,7 @@ export default function InstalledCard({
   onDetail,
   onLogs,
   onInfo,
+  onParams,
 }: {
   item: StoreInstalledItem; /** 已安装应用数据（必填） */
   accessAddress: string; /** 系统设置的访问地址（端口跳转 URL 拼接，空=回退当前主机） */
@@ -58,6 +60,7 @@ export default function InstalledCard({
   onDetail: (item: StoreInstalledItem) => void; // 详情回调（必填）
   onLogs: (item: StoreInstalledItem) => void; // 日志回调（必填）
   onInfo: (item: StoreInstalledItem) => void; // 应用信息回调（点击应用名称，必填）
+  onParams: (item: StoreInstalledItem) => void; // 安装参数变量回调（必填）
 }) {
   const [iconBroken, setIconBroken] = useState(false);
   /** 安装任务进行中：容器还没有，电源操作与详情暂不可用 */
@@ -246,6 +249,15 @@ export default function InstalledCard({
         >
           卸载
         </Button>
+        <Tooltip title="查看安装参数（变量 / KEY=VALUE）">
+          <Button
+            size="small"
+            icon={<SettingOutlined />}
+            onClick={() => onParams(item)}
+          >
+            参数
+          </Button>
+        </Tooltip>
         <Button
           size="small"
           icon={<EyeOutlined />}
