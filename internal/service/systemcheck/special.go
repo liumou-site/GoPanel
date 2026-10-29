@@ -60,16 +60,13 @@ type specialSpec struct {
 func classifySpecial(m mountEntry) (specialPartition, bool) {
 	mount := normalizeMount(m.Path)
 	lower := strings.ToLower(mount)
-	kind := ``
-	switch {
-	case isESPMount(lower, m.FSType):
-		kind = `efi`
-	case lower == `/boot`:
-		kind = `boot`
-	default:
-		return specialPartition{}, false
+	if isESPMount(lower, m.FSType) {
+		return specialPartition{Mount: mount, FSType: m.FSType, Kind: `efi`}, true
 	}
-	return specialPartition{Mount: mount, FSType: m.FSType, Kind: kind}, true
+	if lower == `/boot` {
+		return specialPartition{Mount: mount, FSType: m.FSType, Kind: `boot`}, true
+	}
+	return specialPartition{}, false
 }
 
 // isESPMount 是否为 EFI 系统分区。
