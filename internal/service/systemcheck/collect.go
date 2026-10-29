@@ -1,4 +1,4 @@
-// collect.go 体检入口：把四类检查串起来，产出可直接展示的报告。
+// collect.go 体检入口：把八类检查串起来，产出可直接展示的报告。
 package systemcheck
 
 import (
@@ -69,6 +69,13 @@ func collect(p *probe, fw *FirewallStatus) *Report {
 	report.Items = append(report.Items, checkFstab(p)...)
 	report.Items = append(report.Items, checkDisk(p, mounts)...)
 	report.Items = append(report.Items, checkSpecial(p)...)
+	report.Items = append(report.Items, checkJournal(p)...)
+	report.Items = append(report.Items, checkDocker(p, mounts)...)
+	report.Items = append(report.Items, checkCommon(p, mounts)...)
+	report.Items = append(report.Items, ToolCallAdvice(report.Items)...)
+	// 探不到的项不产出体检项（不扣分），但降级事实必须写进 Notes：
+	// 「没查到」与「查了没问题」对用户是两回事。
+	report.Notes = append(report.Notes, commonNotes(p)...)
 
 	report.Items = dedupe(report.Items)
 	sortItems(report.Items)

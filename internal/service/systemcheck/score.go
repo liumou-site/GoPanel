@@ -29,6 +29,9 @@ var CategoryCap = map[string]int{
 	CategoryBoot:     30, // 开不了机的第一现场，给足权重
 	CategoryDisk:     25,
 	CategoryInode:    15,
+	CategoryLog:      20, // 日志打满系统分区是高频事故，但它本身可清理，权重低于开不了机
+	CategoryDocker:   20, // 数据目录落系统盘属于「迟早会炸」，与日志同类
+	CategorySystem:   15, // 常见隐患多为提示性质（swap / 时间同步），扣分不宜重
 }
 
 // defaultCategoryCap 未登记类别的扣分上限（新增类别忘了登记时仍受约束）。
@@ -52,7 +55,7 @@ const (
 
 // Dimension 一个体检类别的分值明细（首页与体检页据此展示「分数丢在哪」）。
 type Dimension struct {
-	Category string `json:"category"` // 类别：fstab / firewall / disk / inode / boot
+	Category string `json:"category"` // 类别：fstab / firewall / disk / inode / boot / log / docker / system
 	Score    int    `json:"score"`    // 该类别得分（100 - 本类扣分）
 	Penalty  int    `json:"penalty"`  // 该类别累计扣分（已封顶）
 	Error    int    `json:"error"`    // 本类必须处理条数

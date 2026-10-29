@@ -2,9 +2,16 @@
 /** 体检项级别：error 必须处理 / warning 建议处理 / info 提示 / ok 正常 */
 export type SystemCheckLevel = "error" | "warning" | "info" | "ok";
 
-/** 体检项类别：挂载持久化 / 防火墙 / 磁盘容量 / inode / ESP */
+/** 体检项类别：挂载持久化 / 防火墙 / 磁盘容量 / inode / ESP / 日志 / 容器 / 系统 */
 export type SystemCheckCategory =
-  "fstab" | "firewall" | "disk" | "inode" | "boot";
+  | "fstab"
+  | "firewall"
+  | "disk"
+  | "inode"
+  | "boot"
+  | "log"
+  | "docker"
+  | "system";
 
 /** 一条体检结论 */
 export interface SystemCheckItem {
@@ -20,6 +27,8 @@ export interface SystemCheckItem {
   target: string;
   /** 处理建议（为空表示无需处理） */
   advice: string;
+  /** 面板内可直达的处理路由（为空表示需在宿主机手工处理） */
+  tool_call: string;
 }
 
 /** 体检等级：优秀 / 良好 / 及格 / 不及格 / 未知（采集降级） */

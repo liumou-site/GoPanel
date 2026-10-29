@@ -32,7 +32,10 @@ const categoryOptions: { label: string; value: CategoryFilter }[] = [
   { label: "防火墙", value: "firewall" },
   { label: "ESP / 引导", value: "boot" },
   { label: "磁盘容量", value: "disk" },
+  { label: "日志", value: "log" },
+  { label: "容器", value: "docker" },
   { label: "inode", value: "inode" },
+  { label: "系统", value: "system" },
 ];
 
 export default function CheckToolbar({

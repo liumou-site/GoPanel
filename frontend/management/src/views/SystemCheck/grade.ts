@@ -29,6 +29,9 @@ export const categoryText: Record<string, string> = {
   disk: "磁盘容量",
   inode: "inode",
   boot: "ESP / 引导",
+  log: "日志",
+  docker: "容器",
+  system: "系统",
 };
 
 /** 取类别展示名（后端将来新增类别时不至于渲染成空白格子） */

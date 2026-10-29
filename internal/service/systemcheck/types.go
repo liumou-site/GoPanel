@@ -1,12 +1,15 @@
 // Package systemcheck 宿主机体检：把「该配却没配、该开却没开、该留余量却没留」
 // 这类运维常识问题整理成一份可逐条核对的结果。
 //
-// 覆盖五类体检项（对应运维接手一台机器时最先看的东西）：
+// 覆盖八类体检项（对应运维接手一台机器时最先看的东西）：
 //   - 挂载持久化：当前挂载点是否写进了 /etc/fstab（重启后会不会掉）；
 //   - 防火墙：是否有防火墙在跑、是否真的处于开启状态；
 //   - 磁盘容量：各挂载点使用率与剩余空间是否还有安全余地；
 //   - inode：各文件系统 inode 使用率（磁盘有空间却写不进文件，多半卡在这里）；
-//   - ESP：EFI 系统分区的容量、挂载权限与引导目录（开不了机的第一现场）。
+//   - ESP：EFI 系统分区的容量、挂载权限与引导目录（开不了机的第一现场）；
+//   - 日志：journald 持久化日志与关键日志文件的体积（日志打满系统分区是最常见的故障）；
+//   - 容器：Docker 数据目录是否落在系统盘（镜像与容器层写满根分区同样是高频事故）；
+//   - 系统：swap / 时间同步 / core dump / 临时目录 / RAID 等接手机器时的常见隐患。
 //
 // 设计约束：
 //   - 纯只读。所有采集都是读文件 / 读命令输出，不改动宿主机任何状态；
@@ -25,11 +28,14 @@ const (
 
 // 体检项类别（前端按类别分组展示）
 const (
-	CategoryFstab    = `fstab`
-	CategoryFirewall = `firewall`
-	CategoryDisk     = `disk`
-	CategoryInode    = `inode`
-	CategoryBoot     = `boot` // EFI 系统分区（挂载选项 / 引导目录 / 容量独立阈值）
+	CategoryFstab    = `fstab`    // 挂载持久化（是否写入 /etc/fstab）
+	CategoryFirewall = `firewall` // 防火墙（是否开启）
+	CategoryDisk     = `disk`     // 磁盘容量（使用率 / 可用余量）
+	CategoryInode    = `inode`    // inode 使用率
+	CategoryBoot     = `boot`     // EFI 系统分区（容量 / 挂载选项 / 引导目录）
+	CategoryLog      = `log`      // 日志（journald 持久化大小 / 关键日志文件体积）
+	CategoryDocker   = `docker`   // 容器（数据目录位置与镜像层用量）
+	CategorySystem   = `system`   // 系统（swap / 时间同步 / core dump / 临时目录 / RAID）
 )
 
 // 使用率阈值：超过即判 warning / error。
@@ -54,12 +60,13 @@ const (
 
 // Item 一条体检结果。
 type Item struct {
-	Category string `json:"category"` // 类别：fstab / firewall / disk / inode
-	Level    string `json:"level"`    // 级别：error / warning / info / ok
-	Title    string `json:"title"`    // 一句话结论（如「/data 未写入 /etc/fstab」）
-	Detail   string `json:"detail"`   // 补充说明（含数值、路径、建议）
-	Target   string `json:"target"`   // 关联对象（挂载点 / 设备 / 防火墙实现），无则空
-	Advice   string `json:"advice"`   // 处理建议（为空表示无需处理）
+	Category string `json:"category"`  // 类别：fstab / firewall / disk / inode / boot / log / docker / system
+	Level    string `json:"level"`     // 级别：error / warning / info / ok
+	Title    string `json:"title"`     // 一句话结论（如「/data 未写入 /etc/fstab」）
+	Detail   string `json:"detail"`    // 补充说明（含数值、路径、建议）
+	Target   string `json:"target"`    // 关联对象（挂载点 / 设备 / 防火墙实现），无则空
+	Advice   string `json:"advice"`    // 处理建议（为空表示无需处理）
+	ToolCall string `json:"tool_call"` // 面板内可直达的处理动作（为空表示需手工处理）
 }
 
 // Report 体检报告。

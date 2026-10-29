@@ -13,15 +13,19 @@ var levelWeight = map[string]int{
 	LevelOK:      3,
 }
 
-// categoryWeight 同级别内按「先看什么」排序：防火墙 → 挂载 → ESP → 容量 → inode。
+// categoryWeight 同级别内按「先看什么」排序：防火墙 → 挂载 → ESP → 容量 → 日志 → 容器 → inode → 系统。
 //
 // ESP 提到容量前面：分区满了开不了机，比某个数据盘写不进日志更急。
+// 日志与容器排在容量之后：它们是「容量被谁吃掉」的下一步归因，先看现象再看原因。
 var categoryWeight = map[string]int{
 	CategoryFirewall: 0,
 	CategoryFstab:    1,
 	CategoryBoot:     2,
 	CategoryDisk:     3,
-	CategoryInode:    4,
+	CategoryLog:      4,
+	CategoryDocker:   5,
+	CategoryInode:    6,
+	CategorySystem:   7,
 }
 
 // sortItems 排序：级别优先，同级按类别，再按目标稳定排列。
