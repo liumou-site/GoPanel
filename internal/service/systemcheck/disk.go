@@ -13,9 +13,10 @@ import (
 func checkDisk(p *probe, mounts []mountEntry) []*Item {
 	items := make([]*Item, 0, 8)
 	seen := map[string]bool{}
+	pve := isProxmoxVE(p)
 	for _, m := range mounts {
 		key := normalizeMount(m.Path)
-		if seen[key] || !needsUsageCheck(m) {
+		if seen[key] || !needsUsageCheck(m, pve) {
 			continue
 		}
 		if _, special := classifySpecial(m); special {
@@ -25,6 +26,9 @@ func checkDisk(p *probe, mounts []mountEntry) []*Item {
 		stat, err := p.Statfs(m.Path)
 		if err != nil || stat == nil {
 			continue // 挂载点已消失 / 权限不足：跳过，不制造噪音
+		}
+		if stat.Blocks == 0 {
+			continue // 文件系统不报告容量（lxcfs、部分存储虚拟挂载）：0/0 判不出任何结论
 		}
 		items = append(items, capacityItem(m, stat))
 		if item := inodeItem(m, stat); item != nil {
@@ -101,7 +105,13 @@ func inodeItem(m mountEntry, stat *fsStat) *Item {
 }
 
 // needsUsageCheck 该挂载是否需要统计容量（虚拟文件系统不统计）。
-func needsUsageCheck(m mountEntry) bool {
+//
+// pve 为真时跳过 /etc/pve、/var/lib/lxcfs、/var/lib/vz：pmxcfs 只有百来 MiB、
+// lxcfs 恒为 0 容量，用数据盘的阈值判永远是「容量偏紧」，纯噪音（见 pve.go）。
+func needsUsageCheck(m mountEntry, pve bool) bool {
+	if pve && isPVESpecialMount(m) {
+		return false
+	}
 	if pseudoFS[m.FSType] {
 		return false
 	}

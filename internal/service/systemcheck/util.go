@@ -60,6 +60,9 @@ var pseudoFS = map[string]bool{
 	`configfs`: true, `binfmt_misc`: true, `pstore`: true, `autofs`: true,
 	`ramfs`: true, `bpf`: true, `nsfs`: true, `squashfs`: true, `overlay`: true,
 	`rpc_pipefs`: true, `efivarfs`: true, `fuse.gvfsd-fuse`: true,
+	// PVE（Proxmox VE）托管的虚拟文件系统：pmxcfs（/etc/pve）与 lxcfs 由集群 / 容器
+	// 服务开机自挂载，容量与持久化都由服务自己管，写 fstab 反而会拖垮开机。
+	`lxcfs`: true, `fuse.pmxcfs`: true, `fuse.lxcfs`: true,
 }
 
 // networkFS 网络文件系统（可持久化，但需要额外前提，单独提示）。

@@ -75,6 +75,32 @@ func TestCheckDiskSkipsPseudoFilesystems(t *testing.T) {
 	}
 }
 
+func TestCheckDiskSkipsPVEMounts(t *testing.T) {
+	// PVE 上 /etc/pve（pmxcfs 只有百来 MiB）与 /var/lib/lxcfs、/var/lib/vz
+	// 用数据盘阈值判永远是「容量偏紧」，应跳过
+	p := withPVE(fakeProbe(nil))
+	p.Statfs = func(string) (*fsStat, error) {
+		return &fsStat{BlockSize: 1024, Blocks: 128 * 1024, BlocksFree: 104 * 1024, BlocksAvail: 104 * 1024}, nil
+	}
+	mounts := []mountEntry{
+		{Device: `/dev/fuse`, Source: `/dev/fuse`, Path: `/etc/pve`, FSType: `fuse`},
+		{Device: `lxcfs`, Source: `lxcfs`, Path: `/var/lib/lxcfs`, FSType: `fuse`},
+		{Device: `/dev/vdb1`, Source: `/dev/vdb1`, Path: `/var/lib/vz`, FSType: `ext4`},
+	}
+	if items := checkDisk(p, mounts); len(items) != 0 {
+		t.Fatalf(`PVE 特殊挂载不应产生容量体检项，实际 %d 条: %+v`, len(items), items[0])
+	}
+}
+
+func TestCheckDiskSkipsZeroCapacityFilesystem(t *testing.T) {
+	// 不报告容量的文件系统（statfs 全 0）：百分比与余量都算不出结论，别报「已用 0.0/0」
+	p := fixedStatfs(fakeProbe(nil), &fsStat{BlockSize: 4096, Blocks: 0, BlocksFree: 0, BlocksAvail: 0})
+	mounts := []mountEntry{{Device: `lxcfs`, Source: `lxcfs`, Path: `/var/lib/lxcfs`, FSType: `fuse`}}
+	if items := checkDisk(p, mounts); len(items) != 0 {
+		t.Fatalf(`0 容量文件系统不应产生容量体检项，实际 %d 条: %+v`, len(items), items[0])
+	}
+}
+
 func TestCheckDiskDedupesMountPoints(t *testing.T) {
 	p := fixedStatfs(fakeProbe(nil), &fsStat{
 		BlockSize: 1024, Blocks: 20 * 1024 * 1024, BlocksFree: 10 * 1024 * 1024, BlocksAvail: 10 * 1024 * 1024,

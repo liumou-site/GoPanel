@@ -7,7 +7,8 @@
 //     常见于设备改名、UUID 写错、挂载点被删。
 //
 // 不参与判定的：虚拟文件系统（tmpfs/proc 等）、overlay、loop 设备、
-// 单文件 bind 挂载（容器里成片出现，与 fstab 无关）。
+// 单文件 bind 挂载（容器里成片出现，与 fstab 无关）、
+// PVE 里由 pve-cluster / LXC 托管的特殊目录（/etc/pve 等，见 pve.go）。
 package systemcheck
 
 import (
@@ -50,27 +51,28 @@ func checkFstab(p *probe) []*Item {
 	items := make([]*Item, 0, 8)
 	byMount := mountPointSet(entries)
 	byDevice := fstabDeviceSet(entries)
+	pve := isProxmoxVE(p)
 
-	items = append(items, missedFstabItems(mounts, byMount, byDevice)...)
+	items = append(items, missedFstabItems(mounts, byMount, byDevice, pve)...)
 	items = append(items, failedFstabItems(mounts, entries)...)
 	if len(items) == 0 {
 		items = append(items, &Item{
 			Category: CategoryFstab,
 			Level:    LevelOK,
 			Title:    `挂载配置与 /etc/fstab 一致`,
-			Detail:   fmt.Sprintf(`%d 个持久化挂载点均已在 fstab 中声明，无失效条目`, countDiskMounts(mounts)),
+			Detail:   fmt.Sprintf(`%d 个持久化挂载点均已在 fstab 中声明，无失效条目`, countDiskMounts(mounts, pve)),
 			Target:   `/etc/fstab`,
 		})
 	}
 	return items
 }
 
-// missedFstabItems 已挂载但未写入 fstab 的项。
-func missedFstabItems(mounts []mountEntry, byMount map[string]*fstabEntry, byDevice map[string]*fstabEntry) []*Item {
+// missedFstabItems 已挂载但未写入 fstab 的项。pve 为真时跳过 PVE 托管的特殊挂载。
+func missedFstabItems(mounts []mountEntry, byMount map[string]*fstabEntry, byDevice map[string]*fstabEntry, pve bool) []*Item {
 	items := make([]*Item, 0, 4)
 	seen := map[string]bool{}
 	for _, m := range mounts {
-		if !needsPersist(m) || seen[m.Path] {
+		if !needsPersist(m, pve) || seen[m.Path] {
 			continue
 		}
 		seen[m.Path] = true
@@ -126,11 +128,17 @@ func failedFstabItems(mounts []mountEntry, entries []*fstabEntry) []*Item {
 }
 
 // needsPersist 该挂载是否属于「本该写进 fstab」的对象。
-func needsPersist(m mountEntry) bool {
+//
+// pve 为真时，/etc/pve、/var/lib/lxcfs、/var/lib/vz 这类由集群服务托管的挂载点直接
+// 返回 false：它们是服务开机自挂载的虚拟文件系统，写进 fstab 不生效还可能拖垮开机。
+func needsPersist(m mountEntry, pve bool) bool {
 	if isPseudoDevice(m.Source) || isPseudoDevice(m.Device) {
 		return false
 	}
 	if pseudoFS[m.FSType] {
+		return false
+	}
+	if pve && isPVEServiceMount(m) {
 		return false
 	}
 	if networkFS[m.FSType] {
@@ -154,11 +162,11 @@ func isIgnoredFstabType(fsType string) bool {
 }
 
 // countDiskMounts 统计需要持久化的挂载点数量（用于 OK 文案）。
-func countDiskMounts(mounts []mountEntry) int {
+func countDiskMounts(mounts []mountEntry, pve bool) int {
 	n := 0
 	seen := map[string]bool{}
 	for _, m := range mounts {
-		if needsPersist(m) && !seen[m.Path] {
+		if needsPersist(m, pve) && !seen[m.Path] {
 			seen[m.Path] = true
 			n++
 		}

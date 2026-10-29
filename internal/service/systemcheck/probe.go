@@ -53,6 +53,8 @@ type probe struct {
 	Run      func(name string, args ...string) string // 执行只读命令并取合并输出
 	IsRoot   func() bool                              // 是否 root（决定能否读 shadow / systemctl 详情）
 	IsLinux  func() bool                              // 是否 Linux 宿主
+
+	pve *bool // PVE 环境判定结果（一次体检内只探测一次，见 pve.go）
 }
 
 // defaultProbe 生产实现：全部读取本机。

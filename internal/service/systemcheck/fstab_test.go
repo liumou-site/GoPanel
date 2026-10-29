@@ -31,6 +31,21 @@ func withFstab(p *probe, text string) *probe {
 	return p
 }
 
+// withPVE 让 probe 返回 PVE 的 pmxcfs 特征文件（保留已有的 ReadFile 行为）。
+func withPVE(p *probe) *probe {
+	inner := p.ReadFile
+	p.ReadFile = func(path string) (string, error) {
+		if path == `/etc/pve/.version` {
+			return `8.2.2`, nil
+		}
+		if inner != nil {
+			return inner(path)
+		}
+		return ``, errors.New(`not found`)
+	}
+	return p
+}
+
 func TestParseFstabSkipsCommentsAndShortLines(t *testing.T) {
 	text := `# /etc/fstab
 UUID=abc-123 / ext4 defaults 0 1
@@ -135,5 +150,49 @@ func TestCheckFstabMissingFile(t *testing.T) {
 	items := checkFstab(p)
 	if len(items) != 1 || items[0].Level != LevelWarning {
 		t.Fatalf(`缺少 fstab 时应报 warning，实际 %+v`, items)
+	}
+}
+
+func TestCheckFstabSkipsPVEClusterMounts(t *testing.T) {
+	// PVE 上 /etc/pve（pmxcfs）与 /var/lib/lxcfs 由服务托管，不该要求写 fstab
+	p := withPVE(withFstab(fakeProbe([]mountEntry{
+		{Device: `/dev/vda1`, Source: `/dev/vda1`, Path: `/`, FSType: `ext4`},
+		{Device: `/dev/fuse`, Source: `/dev/fuse`, Path: `/etc/pve`, FSType: `fuse`},
+		{Device: `lxcfs`, Source: `lxcfs`, Path: `/var/lib/lxcfs`, FSType: `fuse`},
+		{Device: `/dev/vdb1`, Source: `/dev/vdb1`, Path: `/var/lib/vz`, FSType: `ext4`},
+	}), `UUID=root-uuid / ext4 defaults 0 1
+`))
+	items := checkFstab(p)
+	for _, item := range items {
+		if item.Target == `/etc/pve` || item.Target == `/var/lib/lxcfs` {
+			t.Fatalf(`PVE 服务托管的挂载不应要求写 fstab: %+v`, item)
+		}
+	}
+	var vzReported bool
+	for _, item := range items {
+		if item.Target == `/var/lib/vz` {
+			vzReported = true
+		}
+	}
+	if !vzReported {
+		t.Fatalf(`/var/lib/vz 若是独立数据盘仍应提示补充 fstab`)
+	}
+}
+
+func TestCheckFstabKeepsUserFuseMount(t *testing.T) {
+	// 非 PVE 环境：rclone 这类用户自管的 fuse 挂载仍有持久化意义，不能跟着 PVE 一起排除
+	p := withFstab(fakeProbe([]mountEntry{
+		{Device: `/dev/vda1`, Source: `/dev/vda1`, Path: `/`, FSType: `ext4`},
+		{Device: `/dev/fuse`, Source: `/dev/fuse`, Path: `/mnt/rclone`, FSType: `fuse`},
+	}), `UUID=root-uuid / ext4 defaults 0 1
+`)
+	var found bool
+	for _, item := range checkFstab(p) {
+		if item.Target == `/mnt/rclone` {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf(`用户自管的 fuse 挂载仍应提示补充 fstab`)
 	}
 }
