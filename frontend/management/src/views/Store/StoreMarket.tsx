@@ -17,7 +17,7 @@ import {
   ALL_AUTHOR,
   ALL_CATEGORY,
   ALL_TYPE,
-  DEFAULT_SORT,
+  SORT_OPTIONS,
 } from "@/hooks/useStore";
 import { ALL_CHANNEL, STORE_CHANNELS } from "@/utils/storeChannel";
 import AppCard from "./AppCard";
@@ -36,7 +36,7 @@ interface StoreMarketProps {
   archOnly: boolean; /** 是否仅显示本机架构（必填） */
   hostArch: string; /** 主机架构标识（必填） */
   upgradableOnly: boolean; /** 是否仅显示可升级应用（必填） */
-  sortBy: string; /** 排序方式（DEFAULT_SORT = 按名称；installs = 按安装次数，必填） */
+  sortBy: string; /** 排序方式（DEFAULT_SORT = 按名称；installs = 按安装次数；updated = 按更新时间，必填） */
   page: number; /** 当前页码（从 1 起，必填） */
   pageSize: number; /** 每页条数（必填） */
   total: number; /** 过滤后的应用总数（必填） */
@@ -179,15 +179,12 @@ export default function StoreMarket({
             { value: "upgradable", label: "仅可升级" },
           ]}
         />
-        <Tooltip title="按全网安装次数排序（数据来自安装统计服务；未接统计端时按名称排序）">
+        <Tooltip title="按安装次数：全网统计，未接统计端时按名称排序；按更新时间：应用最后更新时间倒序">
           <Select
             style={{ width: 150 }}
             value={sortBy}
             onChange={onSortChange}
-            options={[
-              { value: DEFAULT_SORT, label: "默认排序" },
-              { value: "installs", label: "按安装次数" },
-            ]}
+            options={[...SORT_OPTIONS]}
           />
         </Tooltip>
         <Button icon={<SyncOutlined />} loading={syncing} onClick={onSync}>
