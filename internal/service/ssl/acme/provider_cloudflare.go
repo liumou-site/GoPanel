@@ -150,6 +150,7 @@ func (p *cloudflareProvider) ListRecords(
 	if err != nil {
 		return nil, err
 	}
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
 	out := []DomainRecord{}
 	for page := 1; page <= 20; page++ {
 		params := cloudflare.ListDNSRecordsParams{}
@@ -165,7 +166,7 @@ func (p *cloudflareProvider) ListRecords(
 				continue
 			}
 			out = append(out, DomainRecord{
-				ID: item.ID, Host: rr, Type: item.Type,
+				ID: item.ID, Domain: zone, Host: rr, Type: item.Type,
 				Value: item.Content, TTL: item.TTL,
 			})
 		}

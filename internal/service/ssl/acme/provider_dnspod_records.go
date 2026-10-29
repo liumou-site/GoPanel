@@ -69,6 +69,7 @@ func (t *tencentDnspod) ListDomains(ctx context.Context) ([]string, error) {
 func (t *tencentDnspod) ListRecords(
 	ctx context.Context, domain, hostKeyword string,
 ) ([]DomainRecord, error) {
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
 	out := []DomainRecord{}
 	for offset := uint64(0); offset <= 10000; offset += 100 {
 		resp, err := t.client.DescribeRecordListWithContext(ctx, &dnspod.DescribeRecordListRequest{
@@ -91,6 +92,7 @@ func (t *tencentDnspod) ListRecords(
 			}
 			out = append(out, DomainRecord{
 				ID:     fmt.Sprintf(`%d`, *item.RecordId),
+				Domain: zone,
 				Host:   *item.Name,
 				Type:   *item.Type,
 				Value:  *item.Value,
@@ -146,6 +148,7 @@ func (p *dnspodProvider) legacyListDomains(ctx context.Context) ([]string, error
 func (p *dnspodProvider) legacyListRecords(
 	ctx context.Context, domain, hostKeyword string,
 ) ([]DomainRecord, error) {
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
 	out := []DomainRecord{}
 	for offset := 0; offset <= 3000; offset += 100 {
 		body, err := p.call(ctx, `Record.List`, map[string]string{
@@ -169,7 +172,7 @@ func (p *dnspodProvider) legacyListRecords(
 				ttl = int(v)
 			}
 			out = append(out, DomainRecord{
-				ID: item.Id.String(), Host: item.Name, Type: item.Type,
+				ID: item.Id.String(), Domain: zone, Host: item.Name, Type: item.Type,
 				Value: item.Value, TTL: ttl, Status: rrStatus(item.Status),
 			})
 		}

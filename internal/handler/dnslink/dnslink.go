@@ -80,6 +80,7 @@ func (h *Handler) Config(c *gin.Context) {
 // @Description source=dnsgo（默认）：经 API Key 联动 dns-go 查询（host 模糊 / 类型过滤 / 分页）；
 // @Description source=account：查询云平台账号域名下的解析记录（account + domain 必填，
 // @Description host 内存模糊过滤、type 内存精确过滤、分页内存切片）。
+// @Description 两种数据源的返回项都带 domain（所属主域名）与 full_domain（拼接后的完整子域名）。
 // @Tags dns
 // @Produce json
 // @Param source query string false "数据源：dnsgo（默认）/ account"
@@ -133,9 +134,18 @@ func (h *Handler) dnsgoRecords(c *gin.Context, query dnslinkdata.RecordQuery) {
 		if item == nil {
 			continue
 		}
+		// 上游缺 full_domain 时按同一规则兜底；domain 缺省取完整域名反推
+		fullDomain := item.FullDomain
+		if fullDomain == `` {
+			fullDomain = dnslinkdata.FullDomainOf(item.Host, item.DomainName)
+		}
+		domain := item.DomainName
+		if domain == `` {
+			domain = dnslinkdata.DomainOf(fullDomain)
+		}
 		list = append(list, dnslinkdata.RecordView{
-			Domain:     item.DomainName,
-			FullDomain: item.FullDomain,
+			Domain:     domain,
+			FullDomain: fullDomain,
 			Host:       item.Host,
 			Type:       item.Type,
 			Value:      item.Value,
@@ -176,8 +186,13 @@ func (h *Handler) accountRecords(c *gin.Context, query dnslinkdata.RecordQuery) 
 	}
 	list := make([]dnslinkdata.RecordView, 0, end-start)
 	for _, item := range filtered[start:end] {
+		domain := item.Domain
+		if domain == `` {
+			domain = query.Domain
+		}
 		list = append(list, dnslinkdata.RecordView{
-			ID: item.ID, Domain: query.Domain, Host: item.Host, Type: item.Type,
+			ID: item.ID, Domain: domain, FullDomain: dnslinkdata.FullDomainOf(item.Host, domain),
+			Host: item.Host, Type: item.Type,
 			Value: item.Value, TTL: item.TTL, Status: item.Status, Remark: item.Remark,
 		})
 	}

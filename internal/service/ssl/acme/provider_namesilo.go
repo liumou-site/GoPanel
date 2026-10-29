@@ -192,13 +192,14 @@ func (p *namesiloProvider) ListRecords(
 	if err != nil {
 		return nil, err
 	}
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
 	out := []DomainRecord{}
 	for _, item := range resp.Reply.ResourceRecord {
 		if !rrMatches(item.Host, hostKeyword) {
 			continue
 		}
 		out = append(out, DomainRecord{
-			ID: item.RecordID, Host: item.Host, Type: strings.ToUpper(item.Type),
+			ID: item.RecordID, Domain: zone, Host: item.Host, Type: strings.ToUpper(item.Type),
 			Value: item.Value, TTL: item.TTL,
 		})
 	}

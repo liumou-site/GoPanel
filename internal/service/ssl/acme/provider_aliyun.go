@@ -178,6 +178,7 @@ func (p *aliyunProvider) ListDomains(ctx context.Context) ([]string, error) {
 func (p *aliyunProvider) ListRecords(
 	ctx context.Context, domain, hostKeyword string,
 ) ([]DomainRecord, error) {
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), `.`)
 	out := []DomainRecord{}
 	for page := int64(1); page <= 50; page++ {
 		resp, err := p.client.DescribeDomainRecords(
@@ -196,6 +197,7 @@ func (p *aliyunProvider) ListRecords(
 			}
 			out = append(out, DomainRecord{
 				ID:     tea.StringValue(item.RecordId),
+				Domain: zone,
 				Host:   rr,
 				Type:   tea.StringValue(item.Type),
 				Value:  tea.StringValue(item.Value),

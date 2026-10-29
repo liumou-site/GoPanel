@@ -1,8 +1,9 @@
 /** DNS 解析记录列定义（只读：无编辑入口） */
 
-import { Tag, Tooltip, Typography } from "antd";
+import { Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { DNSRecordItem } from "@/types/dns/response";
+import { fullDomainOf } from "@/utils/dns";
 
 /** 状态文案：启用类绿色，其余中性（暂停 / 未知） */
 function statusTag(v?: string) {
@@ -22,11 +23,23 @@ export function DnsRecordColumns(): ColumnsType<DNSRecordItem> {
       title: "主机记录",
       dataIndex: "host",
       width: 160,
-      render: (v: string, r) => (
-        <Tooltip title={r.full_domain || r.domain}>
-          <Typography.Text strong>{v}</Typography.Text>
-        </Tooltip>
-      ),
+      render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
+    },
+    {
+      title: "完整域名",
+      dataIndex: "full_domain",
+      width: 220,
+      ellipsis: true,
+      render: (_: string | undefined, r) => {
+        const full = fullDomainOf(r);
+        return full ? (
+          <Typography.Text copyable={{ text: full }} ellipsis>
+            {full}
+          </Typography.Text>
+        ) : (
+          "-"
+        );
+      },
     },
     {
       title: "类型",
