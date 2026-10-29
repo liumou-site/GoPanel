@@ -28,6 +28,9 @@ func (q *RepoQueryRequest) Normalize() {
 // StoreSortInstalls 按安装次数排序（统计端数据；未接统计端时排序不生效）
 const StoreSortInstalls = `installs`
 
+// StoreSortUpdated 按应用最后更新时间倒序（updated_at，新在前；同刻按名称升序）
+const StoreSortUpdated = `updated`
+
 // DefaultAppPageSize 应用市场默认单页条数（前端一行 5 个卡片，10 = 两行）
 const DefaultAppPageSize = 10
 
@@ -43,7 +46,8 @@ type AppQueryRequest struct {
 	Author   *string `json:"author" form:"author"`     // 作者 / 团队名称筛选（精确匹配）
 	// Upgradable 仅返回可升级的应用（已安装且商店版本更新；nil=不过滤）
 	Upgradable *bool `json:"upgradable" form:"upgradable"`
-	// Sort 排序方式：空 = 默认（名称）；installs = 按安装次数（数据来自统计端）
+	// Sort 排序方式：空 = 默认（名称）；installs = 按安装次数（数据来自统计端）；
+	// updated = 按最后更新时间倒序（见 StoreSortUpdated）
 	Sort string `json:"sort" form:"sort"`
 
 	Keyword   string `json:"keyword" form:"keyword"` // 关键字

@@ -47,6 +47,7 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Param arch query string false "仅返回支持该架构的应用（如 amd64 / arm64）"
 // @Param author query string false "按作者 / 团队名称精确筛选"
 // @Param upgradable query bool false "仅返回可升级的应用（已安装且商店版本更新）"
+// @Param sort query string false "排序方式：空=按名称；installs=按安装次数；updated=按更新时间倒序"
 // @Param page query int false "页码（默认 1）"
 // @Param size query int false "每页条数（默认 10）"
 // @Success 200 {object} response.Body{data=response.ListData{list=[]storesvc.StoreAppView}} "操作成功"
@@ -60,6 +61,7 @@ func (h *Handler) Apps(c *gin.Context) {
 		Arch:       optQuery(c, "arch"),
 		Author:     optQuery(c, "author"),
 		Upgradable: optBoolQuery(c, "upgradable"),
+		Sort:       c.Query("sort"),
 		Page:       atoi(c, "page"),
 		Size:       atoi(c, "size"),
 	}

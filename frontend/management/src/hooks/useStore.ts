@@ -22,6 +22,24 @@ export const DEFAULT_PAGE_SIZE = 10;
 /** 默认排序（按名称，商店同步时的顺序） */
 export const DEFAULT_SORT = "__default_sort__";
 
+/** 按安装次数排序（数据来自统计端；未接统计端时后端按名称降级） */
+export const SORT_INSTALLS = "installs";
+
+/** 按更新时间排序（应用最后更新时间倒序，新的在前） */
+export const SORT_UPDATED = "updated";
+
+/** 排序选项（前端下拉与后端 sort 参数的唯一映射表；新增排序方式只改这里） */
+export const SORT_OPTIONS = [
+  { value: DEFAULT_SORT, label: "默认排序" },
+  { value: SORT_INSTALLS, label: "按安装次数" },
+  { value: SORT_UPDATED, label: "按更新时间" },
+] as const;
+
+/** 前端排序值 → 后端 sort 查询参数（默认排序不传参，走后端名称序） */
+export function toSortParam(sort: string): string {
+  return sort === DEFAULT_SORT ? "" : sort;
+}
+
 export function useStore() {
   const [overview, setOverview] = useState<StoreOverview | null>(null);
   const [rows, setRows] = useState<StoreAppItem[]>([]);
@@ -36,7 +54,7 @@ export function useStore() {
   const [archOnly, setArchOnly] = useState(true);
   /** 仅显示可升级的应用（已安装且商店版本更新，默认关闭） */
   const [upgradableOnly, setUpgradableOnly] = useState(false);
-  /** 排序方式：default = 按名称；installs = 按安装次数（数据来自统计端） */
+  /** 排序方式：default = 按名称；installs = 按安装次数；updated = 按更新时间 */
   const [sortBy, setSortBy] = useState(DEFAULT_SORT);
   /** 当前页码（从 1 起，默认第一页） */
   const [page, setPage] = useState(1);
@@ -72,7 +90,7 @@ export function useStore() {
           arch: onlyArch ? arch : "",
           author: auth === ALL_AUTHOR ? "" : auth,
           upgradable: upgrade ? true : undefined,
-          sort: sort === DEFAULT_SORT ? "" : "installs",
+          sort: toSortParam(sort),
           page: pageNo,
           size,
         });

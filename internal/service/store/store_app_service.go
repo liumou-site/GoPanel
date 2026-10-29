@@ -138,11 +138,21 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 	// 既是卡片上的「N 次安装」，也是"sort=installs" 的排序依据
 	installCounts := s.appInstallCounts(viewIdents(views))
 	fillViewInstalls(views, installCounts)
-	if strings.EqualFold(strings.TrimSpace(query.Sort), storedata.StoreSortInstalls) {
+	// 排序在**过滤之后、分页之前**做：先截页再排会把排序范围局限在本页内。
+	// updated 与 installs 互斥，switch 单点分流（新增排序方式只改这里一处）。
+	switch sortMode(query.Sort) {
+	case storedata.StoreSortInstalls:
 		sortViewsByInstalls(views, installCounts)
+	case storedata.StoreSortUpdated:
+		sortViewsByUpdated(views)
 	}
 	total := len(views)
 	return &AppsPage{Rows: pageSlice(views, query.Page, query.Size), Total: total}, nil
+}
+
+// sortMode 规范化前端传来的排序方式（大小写与空白不敏感，空串 = 默认按名称）。
+func sortMode(raw string) string {
+	return strings.ToLower(strings.TrimSpace(raw))
 }
 
 // pageSlice 按页码截取切片（page 从 1 起，越界返回空切片）。
