@@ -30,6 +30,7 @@ const categoryOptions: { label: string; value: CategoryFilter }[] = [
   { label: "全部类别", value: "all" },
   { label: "挂载持久化", value: "fstab" },
   { label: "防火墙", value: "firewall" },
+  { label: "ESP / 引导", value: "boot" },
   { label: "磁盘容量", value: "disk" },
   { label: "inode", value: "inode" },
 ];

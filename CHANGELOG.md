@@ -1,5 +1,32 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-10-29 体检覆盖特殊分区：/boot、/boot/efi 走专用阈值（ISSUE #231）
+
+1. 动因：ISSUE #231 追加要求——分区空间要对 `/boot`、`/boot/efi` 这类特殊分区
+   优化。原实现把启动链路分区当数据盘判：「剩余不足 1 GiB 就提醒」在 512 MiB 的
+   ESP 上等于永远提醒，`df` 类结论也看不出「装不装得下一份内核」。
+2. 新增 `internal/service/systemcheck/special*.go`：
+   - **识别**：`/boot`、`/boot/efi`、`/efi`、`/boot/EFI`（大小写不敏感），以及
+     vfat 挂在 `/boot` 下的 arch 式布局；根分区与数据盘不受影响；
+   - **专用阈值**：≥75% 建议处理、≥90% 或剩余 <8 MiB 必须处理；`/boot` 额外判
+     「剩余 <128 MiB 装不下新内核」给提示。这些分区不再进入通用容量判定，
+     避免同一挂载点出现两条互相矛盾的结论；
+   - **挂载选项**：ESP 的 fstab 条目缺 `umask=` / `fmask=` 判建议处理（非特权用户
+     可替换引导程序）；`/boot` 带 `noexec` 判建议处理（内核安装脚本可能失败）；
+   - **ESP 引导目录**：`/boot/efi/EFI` 缺失给提示（不判故障——chroot / 双系统
+     环境易误报），存在则列出引导项；
+   - 建议按分区类型给出可执行动作：ESP 清 `fwupd` 固件残留、`/boot` 清旧内核；
+   - `probe` 增加只读的 `ReadDir`，判定逻辑仍全部可注入。
+3. 报告新增 `boot` 类别（前端「ESP / 引导」），排序提到容量之前——分区满了
+   开不了机，比某个数据盘写不进日志更急；`/boot` 仍归 `disk` 类，只换阈值。
+4. 前端：类型加 `boot` 类别，体检页类别列与筛选栏同步（`tsc --noEmit`、
+   `oxlint --max-warnings 0`、`prettier --check` 全绿）。
+5. 验证：新增 `special_test.go` 12 个用例（分区识别 / 独立阈值 / 高占用判 error /
+   低余量 / 内核余量提示 / ESP 权限 / noexec / fstab 缺项不重复报 / 引导目录 /
+   通用判定跳过特殊分区 / 端到端）；`go build ./...`、`go vet`、
+   `go test ./internal/service/systemcheck/` 全绿；`docs/system-check.md` 补
+   「特殊分区」一节。
+
 ### 2026-10-29 新增系统体检：挂载持久化 / 防火墙 / 磁盘 / inode（ISSUE #231）
 
 1. 动因：ISSUE #231 要求把「接手一台机器先要看的东西」做成体检——当前挂载
