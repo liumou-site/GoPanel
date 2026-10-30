@@ -7,6 +7,7 @@ package service
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
@@ -49,17 +50,27 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	}
 	vars := buildInstallVars(spec, req, nil)
 	envContent, _ := envfile.Merge(existing, vars)
+	// ${ARCH} 占位符按主机架构解析：计划是 dry-run 预览与任务执行的共同数据源，
+	// 在这里解析一处即覆盖两路（任务日志与落盘单元引用的都是解析后的值）。
+	// 用了占位符却没声明 arch 列表时提示补声明 —— 没有架构门禁兜底，
+	// 未发布归档的架构上安装会以「下载 404」收场，而日志里看不出原因。
+	binaryURL := storeBinaryResolveArch(spec.Binary.URL)
+	binaryPath := storeBinaryResolveArch(spec.Binary.BinaryPath)
+	warnings := []string{`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-` + safeStoreUnitName(app.Ident) + ` 服务，卸载与启停均走 systemctl`}
+	if strings.Contains(spec.Binary.URL+spec.Binary.BinaryPath, `${ARCH}`) && len(spec.Arch) == 0 {
+		warnings = append(warnings, `二进制地址使用了 ${ARCH} 占位符但未声明 arch 列表：未发布对应架构归档的主机上安装会因下载 404 失败，建议在描述里声明 arch = ["amd64", "arm64"] 等支持的架构`)
+	}
 	plan := &StoreInstallPlan{
 		Ident:      app.Ident,
 		Version:    app.Version,
 		Compose:    ``,
 		EnvFile:    envPath,
 		Vars:       vars,
-		Warnings:   []string{`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-` + safeStoreUnitName(app.Ident) + ` 服务，卸载与启停均走 systemctl`},
+		Warnings:   warnings,
 		EnvContent: envContent,
 		Binary: &StoreBinaryPlan{
-			URL:        spec.Binary.URL,
-			BinaryPath: spec.Binary.BinaryPath,
+			URL:        binaryURL,
+			BinaryPath: binaryPath,
 			Symlink:    spec.Binary.Symlink,
 			Unit:       spec.Binary.Unit,
 			UnitFile:   storeBinaryUnitFile(app.Ident),

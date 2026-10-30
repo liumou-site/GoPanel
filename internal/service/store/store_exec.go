@@ -41,15 +41,16 @@ func storeInstallPlan(spec *StoreAppSpec) []string {
 	return steps
 }
 
-// storeBinaryInstallPlan 二进制应用的安装动作预览（下载 → 解压 → systemd 注册）
+// storeBinaryInstallPlan 二进制应用的安装动作预览（下载 → 解压 → systemd 注册）。
+// ${ARCH} 占位符与安装计划同口径按主机架构解析，预览里看到的就是实际会下载的地址。
 func storeBinaryInstallPlan(spec *StoreAppSpec) []string {
 	if spec.Binary == nil {
 		return []string{`该二进制应用缺少 [binary] 描述段，无法安装`}
 	}
 	steps := []string{
-		`下载归档：` + spec.Binary.URL,
+		`下载归档：` + storeBinaryResolveArch(spec.Binary.URL),
 		`解压到应用工作目录（仅支持 .tar.gz）`,
-		`定位可执行文件：` + spec.Binary.BinaryPath + `（设置可执行权限）`,
+		`定位可执行文件：` + storeBinaryResolveArch(spec.Binary.BinaryPath) + `（设置可执行权限）`,
 	}
 	if spec.Binary.Symlink {
 		steps = append(steps, `软链接到 /usr/local/bin（可在命令行直接调用）`)

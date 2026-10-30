@@ -5,8 +5,11 @@
 package service
 
 import (
+	"runtime"
 	"strings"
 	"testing"
+
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
 // TestStoreBinarySpecParse 二进制应用规格解析：type=binary + [binary] 段
@@ -217,6 +220,117 @@ ExecStart=${BINARY}
 	)
 	if strings.Count(got, `EnvironmentFile=`) != 1 {
 		t.Errorf("显式声明 EnvironmentFile 不应重复注入: %q", got)
+	}
+}
+
+// TestStoreBinaryArchPlaceholder ${ARCH} 架构占位符：url / binary_path 按
+// 主机架构解析（归档地址与包内文件名都带架构后缀的多架构发布形态）。
+// 描述原文保持模板不变，解析只发生在安装计划与预览里。
+func TestStoreBinaryArchPlaceholder(t *testing.T) {
+	toml := `
+schema = "gopanel.store/v1"
+ident = "multiarch"
+name = "MultiArch"
+type = "binary"
+arch = ["amd64", "arm64"]
+
+[binary]
+url = "https://example.com/demo-linux-${ARCH}.tar.gz"
+binary_path = "demo-linux-${ARCH}"
+unit = """
+[Unit]
+Description=Demo
+
+[Service]
+ExecStart=${BINARY}
+"""
+`
+	spec, err := ParseStoreApp([]byte(toml))
+	if err != nil {
+		t.Fatalf("含 ${ARCH} 占位符的描述应解析通过: %v", err)
+	}
+	if spec.Binary.URL != `https://example.com/demo-linux-${ARCH}.tar.gz` {
+		t.Errorf("描述原文应保持模板不变: %q", spec.Binary.URL)
+	}
+	if spec.Binary.BinaryPath != `demo-linux-${ARCH}` {
+		t.Errorf("描述原文应保持模板不变: %q", spec.Binary.BinaryPath)
+	}
+	// 安装计划按主机架构解析（dry-run 与任务执行共用同一份计划）
+	app := &storedata.App{Ident: `multiarch`, Name: `MultiArch`, RepoKey: `local`, Version: `1.0.0`, Spec: toml}
+	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{Ident: `multiarch`})
+	if err != nil {
+		t.Fatalf("生成二进制安装计划失败: %v", err)
+	}
+	if plan.Binary == nil {
+		t.Fatal("二进制计划应包含 Binary 段")
+	}
+	if !strings.Contains(plan.Binary.URL, `demo-linux-`+runtime.GOARCH+`.tar.gz`) || strings.Contains(plan.Binary.URL, `${ARCH}`) {
+		t.Errorf("计划 URL 应按主机架构解析（GOARCH=%s）: %q", runtime.GOARCH, plan.Binary.URL)
+	}
+	if plan.Binary.BinaryPath != `demo-linux-`+runtime.GOARCH {
+		t.Errorf("计划 BinaryPath 应按主机架构解析（GOARCH=%s）: %q", runtime.GOARCH, plan.Binary.BinaryPath)
+	}
+	// 预览步骤与计划同口径：展示解析后的地址
+	steps := storeBinaryInstallPlan(spec)
+	joined := strings.Join(steps, "\n")
+	if !strings.Contains(joined, `demo-linux-`+runtime.GOARCH) || strings.Contains(joined, `${ARCH}`) {
+		t.Errorf("预览应展示解析后的地址（GOARCH=%s）: %v", runtime.GOARCH, steps)
+	}
+}
+
+// TestStoreBinaryArchPlaceholderReject ${ARCH} 不是路径穿越的免死金牌：
+// 折叠成架构名片段后再校验，../ / 空白 / 段首尾点照旧拒绝
+func TestStoreBinaryArchPlaceholderReject(t *testing.T) {
+	cases := []struct {
+		name        string
+		binaryPath  string
+		wantcontain string
+	}{
+		{`占位符前缀穿越`, `..${ARCH}/evil`, `安全相对路径`},
+		{`占位符后空白`, `demo-linux-${ARCH} .`, `安全相对路径`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			toml := `
+type = "binary"
+[binary]
+url = "https://example.com/demo-linux-${ARCH}.tar.gz"
+binary_path = "` + tc.binaryPath + `"
+unit = "[Service]"
+`
+			_, err := ParseStoreApp([]byte(toml))
+			if err == nil {
+				t.Fatalf("binary_path=%q 应解析失败", tc.binaryPath)
+			}
+			if !strings.Contains(err.Error(), tc.wantcontain) {
+				t.Errorf("错误信息 %q 未包含期望片段 %q", err.Error(), tc.wantcontain)
+			}
+		})
+	}
+}
+
+// TestStoreBinaryArchPlaceholderWarning 用了 ${ARCH} 却没声明 arch 列表时，
+// 安装计划应给出提示（无架构门禁兜底，未发布归档的架构上会以 404 收场）
+func TestStoreBinaryArchPlaceholderWarning(t *testing.T) {
+	toml := `
+schema = "gopanel.store/v1"
+ident = "noarchlist"
+name = "NoArchList"
+type = "binary"
+
+[binary]
+url = "https://example.com/demo-linux-${ARCH}.tar.gz"
+binary_path = "demo-linux-${ARCH}"
+unit = "[Service]\nExecStart=${BINARY}"
+`
+	app := &storedata.App{Ident: `noarchlist`, Name: `NoArchList`, RepoKey: `local`, Version: `1.0.0`, Spec: toml}
+	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{Ident: `noarchlist`})
+	if err != nil {
+		t.Fatalf("生成安装计划失败: %v", err)
+	}
+	joined := strings.Join(plan.Warnings, "\n")
+	if !strings.Contains(joined, `未声明 arch 列表`) {
+		t.Errorf("计划警告应提示声明 arch 列表: %v", plan.Warnings)
 	}
 }
 

@@ -223,9 +223,9 @@ name       = "Demo"
 compose    = ""            # binary 应用必须留空（与 [binary] 段互斥）
 
 [binary]
-url         = "https://example.com/demo.tar.gz"  # 仅支持 .tar.gz 归档
-binary_path = "bin/demo"                          # 解压后可执行文件相对路径
-symlink     = true                                # 软链接到 /usr/local/bin
+url         = "https://example.com/demo-linux-${ARCH}.tar.gz"  # 仅支持 .tar.gz 归档；${ARCH} 按主机架构解析
+binary_path = "demo-linux-${ARCH}"                             # 解压后可执行文件相对路径（同样支持 ${ARCH}）
+symlink     = true                                             # 软链接到 /usr/local/bin
 unit        = """
 [Unit]
 Description=Demo
@@ -241,14 +241,25 @@ Restart=on-failure
 | 字段 | 说明 |
 |------|------|
 | `type` | 应用类型：`docker`（缺省）或 `binary`；未声明归 docker，存量应用不受影响 |
-| `[binary].url` | 归档下载地址，**必须以 `.tar.gz` 结尾**（面板只按 tar 处理，其余后缀拒绝） |
-| `[binary].binary_path` | 解压后可执行文件的相对路径（相对解压根），只允许字母数字 `. _ -` 与单层 `/` 子目录，禁止 `../` 与空白 |
+| `[binary].url` | 归档下载地址，**必须以 `.tar.gz` 结尾**（面板只按 tar 处理，其余后缀拒绝）；支持 `${ARCH}` 架构占位符（见下） |
+| `[binary].binary_path` | 解压后可执行文件的相对路径（相对解压根），只允许字母数字 `. _ -` 与单层 `/` 子目录，禁止 `../` 与空白；同样支持 `${ARCH}` 占位符 |
 | `[binary].symlink` | `true` 时安装把可执行文件软链接到 `/usr/local/bin`（命令行可直接调用） |
 | `[binary].unit` | 应用自带的 systemd 单元配置，**必须包含 `[Service]` 段**；支持 `${WORKDIR}` / `${BINARY}` 占位符，落盘时替换为工作目录与可执行文件绝对路径 |
 
+**多架构二进制（`${ARCH}` 占位符）**：归档地址与包内文件名按架构分发的应用
+（如 Release 产物 `PasswordReset-server-linux-${ARCH}.tar.gz` 内装
+`PasswordReset-server-linux-${ARCH}`），在 `url` / `binary_path` 里写
+`${ARCH}`，安装时面板把它替换为当前主机架构（GOARCH 写法：`amd64` / `arm64` /
+`arm` / `386`…，与顶层 `arch` 列表同一口径）。解析只发生在安装计划与预览里，
+描述原文保持模板不变——同一份描述在 amd64 与 arm64 主机上各自解析出各自的
+归档地址，配合 `arch = ["amd64", "arm64"]` 的架构门禁即可一份描述服务多架构。
+**建议同时声明 `arch` 列表**：没有门禁兜底时，未发布对应架构归档的主机会在
+下载 404 处失败，且日志里看不出原因（面板会在安装计划里提示）。
+
 安装链路（后台任务逐步执行）：
 
-1. 渲染安装计划（校验通过后才落盘）→ 落 `.env` / `.env.example`（与 docker
+1. 渲染安装计划（校验通过后才落盘；`url` / `binary_path` 里的 `${ARCH}`
+   架构占位符在此按主机解析）→ 落 `.env` / `.env.example`（与 docker
    类型统一的明文 .env 规范，见 [env-file.md](env-file.md)）
 2. 下载归档（curl -fsSL，失败回退 wget）→ `tar -tzf` 预检（拒绝 `../` 与
    绝对路径条目，防路径穿越）→ 解压到工作目录

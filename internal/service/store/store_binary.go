@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
@@ -225,6 +226,17 @@ func storeBinaryLink(binaryAbs string) (string, error) {
 		return ``, fmt.Errorf(`软链接到 %s 失败: %v`, target, err)
 	}
 	return target, nil
+}
+
+// storeBinaryResolveArch 把二进制描述里的 ${ARCH} 占位符替换为当前主机架构
+// （GOARCH 写法：amd64 / arm64 / arm / 386…，与描述顶层 arch 列表同一口径）。
+// 归档地址与包内文件名按架构分发的应用（如 PasswordReset 的 Release 产物
+// PasswordReset-server-linux-${ARCH}.tar.gz）在 url / binary_path 里写 ${ARCH}，
+// 安装时由面板按主机解析；未使用占位符的应用原样返回。
+// 解析只发生在安装计划（dry-run 预览与任务执行共用）里，应用描述原文保持
+// 模板不变 —— 同步落库的仍是可复用的原始描述，换一台机器安装各自解析。
+func storeBinaryResolveArch(value string) string {
+	return strings.ReplaceAll(value, `${ARCH}`, runtime.GOARCH)
 }
 
 // storeBinaryRenderUnit 渲染单元配置：替换 ${WORKDIR} 与 ${BINARY} 占位符

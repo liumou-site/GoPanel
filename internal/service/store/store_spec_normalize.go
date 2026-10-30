@@ -163,8 +163,12 @@ func normalizeStoreBinary(raw *binaryRaw) (*StoreBinary, error) {
 	if bin.BinaryPath == `` {
 		return nil, fmt.Errorf(`二进制应用必须声明解压后需要用到的二进制文件路径（[binary] binary_path）`)
 	}
-	if !storeBinaryPathRe.MatchString(bin.BinaryPath) {
-		return nil, fmt.Errorf(`[binary] binary_path 必须是安全相对路径（仅字母数字 . _ - 与单级子目录，禁止 ../ 与空白）：%s`, bin.BinaryPath)
+	// ${ARCH} 占位符（按主机架构解析，见 storeBinaryResolveArch）在路径里合法：
+	// 归档内容名常带架构后缀（如 PasswordReset-server-linux-${ARCH}）。校验时先
+	// 把占位符折叠成一个合法的架构名片段（GOARCH 取值恒为字母数字）再跑同一套
+	// 规则 —— 路径穿越（../）、空白与段首尾点的拦截能力不受影响。
+	if !storeBinaryPathRe.MatchString(strings.ReplaceAll(bin.BinaryPath, `${ARCH}`, `arch`)) {
+		return nil, fmt.Errorf(`[binary] binary_path 必须是安全相对路径（仅字母数字 . _ - 与单级子目录，禁止 ../ 与空白；支持 ${ARCH} 架构占位符）：%s`, bin.BinaryPath)
 	}
 	if bin.Unit == `` {
 		return nil, fmt.Errorf(`二进制应用必须附上自己的 systemd 单元配置（[binary] unit）`)
