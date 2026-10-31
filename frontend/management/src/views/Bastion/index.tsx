@@ -13,6 +13,8 @@ import TermHint from "@/components/TermHint";
 import type { BastionHost } from "@/types/bastion/response";
 import type { BastionHostFormData } from "@/types/bastion/request";
 import type { BastionConnectPayload } from "@/types/bastion/request";
+import { getBastionHostPassphrase } from "@/api/bastion";
+import { copyToClipboard } from "@/utils/clipboard";
 import { reportError } from "@/utils/error";
 import { useBastion } from "@/hooks/useBastion";
 import BastionStats from "./BastionStats";
@@ -41,6 +43,29 @@ export default function ManagerBastion() {
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [copyingUuid, setCopyingUuid] = useState<string | null>(null);
+
+  /** 复制已托管的私钥口令：后端解密回传 → 写剪贴板 */
+  const handleCopyPassphrase = async (record: BastionHost) => {
+    setCopyingUuid(record.uuid);
+    try {
+      const { passphrase } = await getBastionHostPassphrase(record.uuid);
+      if (!passphrase) {
+        message.info("该主机未设置私钥口令");
+        return;
+      }
+      const ok = await copyToClipboard(passphrase);
+      if (ok) {
+        message.success("私钥口令已复制到剪贴板");
+      } else {
+        message.error("复制失败，请手动复制");
+      }
+    } catch (err) {
+      message.error(reportError(err, "读取私钥口令"));
+    } finally {
+      setCopyingUuid(null);
+    }
+  };
 
   const handleSubmit = async (values: BastionHostFormData) => {
     try {
@@ -139,9 +164,11 @@ export default function ManagerBastion() {
         columns={BastionColumns({
           checkingUuid: bastion.checkingUuid,
           connectingUuid: bastion.connectingUuid,
+          copyingUuid,
           groups: bastion.groups,
           onConnect: (record) => gateThen(record, "connect"),
           onCheck: (record) => gateThen(record, "check"),
+          onCopyPassphrase: (record) => void handleCopyPassphrase(record),
           onEdit: (record) => {
             setEditRecord(record);
             setFormOpen(true);

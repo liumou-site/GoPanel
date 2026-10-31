@@ -37,6 +37,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.DELETE(`hosts/:id`, h.HostDelete)
 	g.POST(`hosts/:id/check`, h.HostCheck)
 	g.POST(`hosts/:id/connect`, h.HostConnect)
+	g.GET(`hosts/:id/passphrase`, h.HostPassphrase)
 	g.GET(`groups`, h.Groups)
 	g.POST(`groups`, h.GroupAdd)
 	g.PUT(`groups/:id`, h.GroupEdit)
@@ -222,6 +223,32 @@ func (h *Handler) HostCheck(c *gin.Context) {
 		return
 	}
 	response.OK(c, result)
+}
+
+// HostPassphrase 读取主机已托管的私钥口令（解密回传，供前端复制）。
+//
+// @Summary 读取私钥口令
+// @Description 解密回传主机已托管的私钥口令（AES-256-GCM 密文入库，仅此接口按需解密）；未设置时返回空串
+// @Tags bastion
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 404 {object} response.Body "主机不存在"
+// @Router /bastion/hosts/{id}/passphrase [get]
+func (h *Handler) HostPassphrase(c *gin.Context) {
+	uuid, ok := params.Uuid(c, "id")
+	if !ok {
+		return
+	}
+	pass, err := bastion.BastionHostPassphrase(uuid)
+	if err != nil {
+		if errors.Is(err, bastion.ErrNotFound) {
+			response.NotFound(c, bastionError(err))
+			return
+		}
+		response.BadRequest(c, bastionError(err))
+		return
+	}
+	response.OK(c, gin.H{`passphrase`: pass})
 }
 
 // Groups 主机分组列表。

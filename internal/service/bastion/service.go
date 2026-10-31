@@ -156,6 +156,18 @@ func (s *Service) Update(uuid string, in *HostInput) (*HostView, error) {
 }
 
 // Delete 删除主机
+// Passphrase 读取主机已托管的私钥口令（解密；未设置返回空串）。
+func (s *Service) Passphrase(uuid string) (string, error) {
+	m, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: uuid})
+	if err != nil {
+		if err == berrors.ErrNotFound {
+			return ``, ErrNotFound
+		}
+		return ``, err
+	}
+	return DecryptCredential(m.Passphrase)
+}
+
 func (s *Service) Delete(uuid string) error {
 	if _, err := sshhrepo.New().GetBy(&bastiondata.QueryRequest{Uuid: uuid}); err != nil {
 		if err == berrors.ErrNotFound {

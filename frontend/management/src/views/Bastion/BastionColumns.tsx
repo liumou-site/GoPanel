@@ -4,6 +4,7 @@ import type { ColumnsType } from "antd/es/table";
 import {
   ApiOutlined,
   EditOutlined,
+  KeyOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import type { BastionHost, BastionGroup } from "@/types/bastion/response";
@@ -13,9 +14,11 @@ import "./bastion.css";
 interface ColumnHandlers {
   checkingUuid: string | null; /** 正在检测的主机 UUID（用于 loading） */
   connectingUuid: string | null; /** 正在连接的主机 UUID（用于 loading） */
+  copyingUuid: string | null; /** 正在读取私钥口令的主机 UUID（用于 loading） */
   groups: BastionGroup[]; /** 分组列表（用于把 group_uuid 解析为名称） */
   onConnect: (r: BastionHost) => void; /** 连接主机回调 */
   onCheck: (r: BastionHost) => void; /** 检测主机连通性回调 */
+  onCopyPassphrase: (r: BastionHost) => void; /** 复制私钥口令回调 */
   onEdit: (r: BastionHost) => void; /** 编辑主机回调 */
   onDelete: (r: BastionHost) => void; /** 删除主机回调 */
 }
@@ -126,6 +129,24 @@ export function BastionColumns(h: ColumnHandlers): ColumnsType<BastionHost> {
           >
             检测
           </Button>
+          {r.auth_type === "key" && r.remember_credential !== false && (
+            <Tooltip
+              title={
+                r.has_passphrase
+                  ? "复制已托管的私钥口令"
+                  : "该主机未设置私钥口令"
+              }
+            >
+              <Button
+                size="small"
+                icon={<KeyOutlined />}
+                loading={h.copyingUuid === r.uuid}
+                onClick={() => h.onCopyPassphrase(r)}
+              >
+                复制口令
+              </Button>
+            </Tooltip>
+          )}
           <Button
             size="small"
             icon={<EditOutlined />}

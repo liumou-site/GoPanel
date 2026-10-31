@@ -54,6 +54,16 @@ func BastionHostCheck(uuid string) (*CheckResult, error) {
 	return BastionSvc.Check(uuid)
 }
 
+// BastionHostPassphrase 读取主机已托管的私钥口令（解密；未设置返回空串）。
+func BastionHostPassphrase(uuid string) (string, error) {
+	pass, err := BastionSvc.Passphrase(uuid)
+	if err != nil {
+		return "", err
+	}
+	logger.Info(`读取堡垒机主机私钥口令`, zap.String(`uuid`, uuid))
+	return pass, nil
+}
+
 // BastionHostImport 解析上传的主机清单并批量导入受管主机
 func BastionHostImport(content string, opts *ImportOptions) (*ImportResult, error) {
 	result, err := BastionSvc.Import(content, opts)

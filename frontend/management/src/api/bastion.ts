@@ -84,6 +84,14 @@ export function checkBastionHost(uuid: string) {
   });
 }
 
+/** 读取主机已托管的私钥口令（后端解密回传，供复制；未设置返回空串） */
+export function getBastionHostPassphrase(uuid: string) {
+  return request<{ passphrase: string }>({
+    url: `/bastion/hosts/${uuid}/passphrase`,
+    method: "GET",
+  });
+}
+
 /**
  * 表单连通性检测（保存前实测，不落库）
  *
