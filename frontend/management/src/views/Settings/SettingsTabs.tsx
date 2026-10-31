@@ -4,6 +4,7 @@ import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
 import DataShareTab from "./DataShareTab";
 import DnsTab from "./DnsTab";
+import HostsTab from "./HostsTab";
 import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
 import LogExportTab from "./LogExportTab";
@@ -21,6 +22,7 @@ export default function SettingsTabs() {
         { key: "tls", label: "HTTPS 证书", children: <TlsTab /> },
         { key: "datashare", label: "数据共享", children: <DataShareTab /> },
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
+        { key: "hosts", label: "Hosts 解析", children: <HostsTab /> },
         { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },

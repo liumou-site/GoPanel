@@ -3,6 +3,7 @@
 // 路由挂在 /manager/settings（需登录），当前提供以下设置组：
 //   - 访问地址：GET /access、POST /access（已安装应用端口跳转的 URL 拼接）
 //   - 自定义 DNS：GET /dns、POST /dns、POST /dns/revert、POST /dns/test
+//   - 主机 hosts：GET /hosts、POST /hosts（/etc/hosts 解析记录管理，见 hosts.go）
 //   - 主机名 / 时区 / 时间同步：见 system.go
 //   - API 密钥：见 apikeys.go
 //   - 登录背景：见 login_bg.go（配置 / 上传图片 / 清除）
@@ -34,6 +35,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/dns/test`, h.DnsTest)
 	g.GET(`/image_mirror`, h.ImageMirrorGet)
 	g.POST(`/image_mirror`, h.ImageMirrorSave)
+	h.registerHosts(g)
 	h.registerTls(g)
 	h.registerSystem(g)
 	h.registerApiKey(g)
