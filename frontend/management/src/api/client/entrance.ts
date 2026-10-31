@@ -68,9 +68,16 @@ function rememberEntrance(seg: string): string {
   return seg;
 }
 
-/** 判定当前 hash 路由是否已是登录页（含安全入口随机路径形式） */
+/** 判定当前 hash 路由是否已是登录页（含安全入口随机路径形式）。
+ *
+ * ⚠️ 必须容忍 query 串：401 被动注销会把当前地址（含 ?redirect=...）拼到登录页
+ * 后面，判定若只认「裸 /login」就会把已落在登录页的请求再包一层 redirect
+ * 弹回去——并发请求各自 401 时 redirect 指数嵌套，登录成功后被送回的
+ * 「目标」还是登录页自己，表现为「登录后不跳转，手动删 URL 参数才能进」。
+ */
 export function isLoginRoute(route: string): boolean {
-  return route === "/login" || /^\/[a-z0-9]{6,32}\/login$/.test(route);
+  const path = (route || "").split("?")[0];
+  return path === "/login" || /^\/[a-z0-9]{6,32}\/login$/.test(path);
 }
 
 /**

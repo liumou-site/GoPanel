@@ -4,6 +4,8 @@ export interface NICAddress {
   nic: string;
   /** 下行数据：网卡 IP 地址 */
   address: string;
+  /** 下行数据：是否虚拟网卡（docker / 网桥 / VPN 隧道），首页网络卡片默认不展示 */
+  virtual?: boolean;
 }
 
 /** 宿主机运行环境信息 */

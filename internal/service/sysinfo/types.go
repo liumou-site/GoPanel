@@ -33,6 +33,7 @@ type Environment struct {
 type IP struct {
 	NIC     string `json:"nic"`     // 网卡名（lo / eth0 / ens18 ...）
 	Address string `json:"address"` // IPv4 地址
+	Virtual bool   `json:"virtual"` // 虚拟网卡（docker / 网桥 / 隧道等，首页默认不展示）
 }
 
 // Metrics 实时性能指标

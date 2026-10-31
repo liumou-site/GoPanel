@@ -12,7 +12,7 @@ import {
 } from "antd";
 import { LockOutlined, UserOutlined } from "@ant-design/icons";
 import { useAuth } from "@/context/AuthContext";
-import { getEntranceSegment } from "@/api/client";
+import { getEntranceSegment, isLoginRoute } from "@/api/client";
 import { encryptPassword } from "@/utils/sm2";
 import { reportError } from "@/utils/error";
 import { captchaImageSrc, useCaptcha } from "@/hooks/useCaptcha";
@@ -71,7 +71,9 @@ export default function Login() {
       const target = redirect
         ? decodeURIComponent(redirect)
         : "/dashboard/index";
-      setPostLoginTarget(target);
+      // 历史缺陷会留下「redirect 里还套着登录页」的多层嵌套地址；指向登录页的
+      // 目标一律丢弃回首页，否则登录成功后又被送回登录页（同上表现）
+      setPostLoginTarget(isLoginRoute(target) ? "/dashboard/index" : target);
     } catch (e) {
       // 登录失败必须给出明确提示（验证码错误 / 用户名或密码错误 /
       // 账号已被禁用 / IP 已被锁定，文案取自后端 message）
