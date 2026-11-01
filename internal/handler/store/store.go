@@ -35,6 +35,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`apps/:id/plan`, h.AppPlan)
 	g.POST(`apps/:id/channel-image`, h.AppChannelImage)
 	g.POST(`apps/:id/apply`, h.AppApply)
+	// 离线安装：上传主应用包 + 专用配置文件并校验，通过后复用既有安装向导
+	g.POST(`offline/upload`, h.StoreOfflineUpload)
+	g.GET(`offline/apps`, h.StoreOfflineApps)
 	g.GET(`installed`, h.Installed)
 	g.GET(`installed/:id`, h.InstalledDetail)
 	g.GET(`installed/:id/logs`, h.InstalledLogs)

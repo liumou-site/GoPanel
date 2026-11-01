@@ -14,13 +14,14 @@ import type { StoreAppItem } from "@/types/store/response";
 import { useStore } from "@/hooks/useStore";
 import InstallDrawer from "./InstallDrawer";
 import InstalledPanel from "./InstalledPanel";
+import OfflinePanel from "./OfflinePanel";
 import RepoPanel from "./RepoPanel";
 import StoreMarket from "./StoreMarket";
 import StoreOverviewStats from "./StoreOverview";
 import "./store.css";
 
 /** 标签页键（用于校验 URL 的 tab 参数，非法值回退应用市场） */
-const STORE_TAB_KEYS = ["market", "repos", "installed"];
+const STORE_TAB_KEYS = ["market", "repos", "installed", "offline"];
 
 export default function ManagerStore() {
   const store = useStore();
@@ -204,6 +205,16 @@ export default function ManagerStore() {
               <InstalledPanel
                 refreshKey={store.installedRefresh}
                 onChanged={store.loadOverview}
+              />
+            ),
+          },
+          {
+            key: "offline",
+            label: "离线安装",
+            children: (
+              <OfflinePanel
+                onOpenApp={setDrawerApp}
+                refreshKey={store.installedRefresh}
               />
             ),
           },

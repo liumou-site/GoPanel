@@ -127,6 +127,32 @@ export interface StoreAppItem {
 
 export type StoreAppListResult = ListResult<StoreAppItem>;
 
+/** 离线安装包上传校验结果（校验通过即已完成应用登记，前端凭 ID 进入既有安装向导） */
+export interface StoreOfflineUploadResult {
+  /** 应用记录 ID（安装向导用） */
+  id: number;
+  /** 应用标识 */
+  ident: string;
+  /** 应用名 */
+  name: string;
+  /** 版本 */
+  version: string;
+  /** 部署类型（docker / binary） */
+  type: "docker" | "binary";
+  /** 分类 */
+  category: string;
+  /** 简介 */
+  summary: string;
+  /** 支持架构（空 = 不限） */
+  arch: string[];
+  /** docker 应用：镜像归档内的镜像引用 */
+  images?: string[];
+  /** 主应用包落盘文件名 */
+  archive: string;
+  /** 校验警告（不阻断安装） */
+  warnings: string[];
+}
+
 export interface StoreOverview {
   /** 下行数据：仓库数 */
   repos: number;

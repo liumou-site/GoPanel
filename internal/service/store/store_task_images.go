@@ -51,6 +51,46 @@ func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc
 	}
 }
 
+// taskStepLoadOfflineImages 离线安装的镜像步骤：docker load 上传的镜像归档，
+// 并核对 compose 引用的镜像是否都已就绪（缺少即报错，附缺失清单便于重新打包）。
+// 数据来源是本地归档，全程不访问镜像仓库。
+func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.StepFunc {
+	return func(ctx context.Context, r *tasksvc.Runner) error {
+		archive, err := s.storeOfflineDockerArchive(tc.app.Ident)
+		if err != nil {
+			return err
+		}
+		r.Logf(`离线安装：从本地归档加载镜像 %s（不连接镜像仓库）`, archive)
+		res := r.Exec(ctx, storeOfflineImageLoadTimeout, `docker`, `load`, `-i`, archive)
+		if res.Err != nil {
+			return fmt.Errorf(`加载镜像归档失败: %s`, firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
+		}
+		if out := strings.TrimSpace(res.Output); out != `` {
+			for _, line := range splitStoreLogLines(out) {
+				r.Logf(`%s`, line)
+			}
+		}
+		// 镜像就绪核对：compose 引用的镜像必须都在本地（已加载或原本就有）
+		refs, err := storeComposeImagesInTask(ctx, r, workDirOfPlan(tc.plan))
+		if err != nil {
+			r.Logf(`⚠ 解析 compose 镜像清单失败（%v），跳过就绪核对，由启动步骤自行校验`, err)
+			return nil
+		}
+		missing := make([]string, 0, len(refs))
+		for _, ref := range refs {
+			if probe := r.Exec(ctx, storeOfflineImageInspectTimeout, `docker`, `image`, `inspect`, ref); probe.Err != nil {
+				missing = append(missing, ref)
+			}
+		}
+		if len(missing) > 0 {
+			return fmt.Errorf(`离线安装包缺少应用所需的镜像：%s。请把以下镜像用 docker save 一并导出后重新上传：%s`,
+				strings.Join(missing, `、`), strings.Join(missing, ` `))
+		}
+		r.Logf(`镜像就绪，共 %d 个：%s`, len(refs), strings.Join(refs, `, `))
+		return nil
+	}
+}
+
 // storeImageList 解析编排引用的镜像清单；无编排或清单为空时记一条日志便于排查
 func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) ([]string, error) {
 	if plan == nil || plan.Compose == `` {

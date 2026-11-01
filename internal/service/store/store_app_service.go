@@ -110,6 +110,10 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 	}
 	views := make([]*StoreAppView, 0, len(rows))
 	for _, app := range rows {
+		// 离线导入的应用不出现在应用市场（有独立「离线安装」标签页展示与安装）
+		if app.RepoKey == StoreOfflineRepoKey {
+			continue
+		}
 		if !query.MatchesKeyword(app) {
 			continue
 		}
@@ -199,6 +203,29 @@ func (s *StoreService) Overview() (*StoreOverview, error) {
 	repos, _, err := s.ListRepos(&storedata.RepoQueryRequest{Page: 1, Size: 1000})
 	if err != nil {
 		return nil, err
+	}
+	// 离线导入的应用不计入商店概览（分类 / 作者统计同样扣除，避免干扰市场筛选）
+	offlineSpecs, err := s.offlineOverviewSpecs()
+	if err != nil {
+		return nil, err
+	}
+	appTotal -= int64(len(offlineSpecs))
+	for _, spec := range offlineSpecs {
+		if spec.Category == `` {
+			spec.Category = `其他`
+		}
+		if count := categories[spec.Category]; count <= 1 {
+			delete(categories, spec.Category)
+		} else {
+			categories[spec.Category] = count - 1
+		}
+		if spec.Author != `` {
+			if count := authors[spec.Author]; count <= 1 {
+				delete(authors, spec.Author)
+			} else {
+				authors[spec.Author] = count - 1
+			}
+		}
 	}
 	overview := &StoreOverview{
 		Repos:      int(repoTotal),

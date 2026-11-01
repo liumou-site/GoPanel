@@ -56,12 +56,25 @@ func (s *StoreService) taskStepBinaryEnv(tc *storeTaskContext) tasksvc.StepFunc 
 	}
 }
 
-// taskStepBinaryDownload 下载 .tar.gz 归档并解压到工作目录（含路径穿越防护）
+// taskStepBinaryDownload 下载 .tar.gz 归档并解压到工作目录（含路径穿越防护）。
+// 离线安装（req.Offline）时跳过联网下载：直接解压上传到本地归档目录的安装包。
 func (s *StoreService) taskStepBinaryDownload(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		bin := tc.plan.Binary
 		if bin == nil {
 			return fmt.Errorf(`缺少二进制安装计划（[binary] 描述段）`)
+		}
+		if tc.req.Offline {
+			archive, err := s.storeOfflineBinaryArchive(tc.app.Ident)
+			if err != nil {
+				return err
+			}
+			r.Logf(`离线安装：直接解压上传的离线安装包 %s（无需联网下载）`, archive)
+			if err := storeBinaryExtract(ctx, r, bin.WorkDir, archive); err != nil {
+				return err
+			}
+			r.Logf(`解压完成：%s`, bin.WorkDir)
+			return nil
 		}
 		r.Logf(`下载归档：%s`, bin.URL)
 		archive, err := storeBinaryDownload(ctx, r, bin.WorkDir, bin.URL)

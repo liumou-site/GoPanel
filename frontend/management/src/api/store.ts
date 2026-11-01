@@ -13,6 +13,7 @@ import type {
   StoreAppListResult,
   StoreChannelImageView,
   StoreApplyResult,
+  StoreOfflineUploadResult,
   StoreOverview,
   StorePlanResult,
   StoreRepoListResult,
@@ -198,5 +199,28 @@ export function applyStoreApp(
     url: `/store/apps/${id}/apply`,
     method: "POST",
     data,
+  });
+}
+
+/** 上传离线安装包（主应用包 + 专用配置文件 app.toml），校验通过即完成应用登记。
+ * 字段：config = 专用配置文件（≤ 1 MiB）；archive = 主应用包（docker 镜像
+ * 归档 tar[.gz] / 二进制 .tar.gz，≤ 2 GiB）。大文件上传需长超时，关闭默认 15s。 */
+export function uploadStoreOfflinePackage(config: File, archive: File) {
+  const fd = new FormData();
+  fd.append("config", config);
+  fd.append("archive", archive);
+  return request<StoreOfflineUploadResult>({
+    url: "/store/offline/upload",
+    method: "POST",
+    data: fd,
+    timeout: 0,
+  });
+}
+
+/** 列出已导入的离线应用（含安装状态，供重复安装 / 覆盖式升级） */
+export function getStoreOfflineApps() {
+  return request<StoreAppItem[]>({
+    url: "/store/offline/apps",
+    method: "GET",
   });
 }

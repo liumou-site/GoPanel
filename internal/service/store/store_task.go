@@ -51,6 +51,9 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 		return ``, terr
 	}
 	tc.req.Type = typ
+	// 离线标记由仓库键推导（离线导入的应用固定 __offline__ 仓库键）：
+	// 安装任务的镜像 / 归档数据来源据此切换为上传的离线包（不联网）。
+	tc.req.Offline = StoreIsOfflineApp(app)
 	if typ == StoreTypeBinary {
 		steps = s.binaryTaskSteps(tc)
 	} else {
@@ -78,13 +81,16 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 
 // dockerTaskSteps docker 类型应用的安装步骤（compose 链路）
 func (s *StoreService) dockerTaskSteps(tc *storeTaskContext) []tasksvc.Step {
+	// 镜像步骤按数据来源区分：在线「预拉取镜像」（docker pull），
+	// 离线「加载本地镜像」（docker load 上传的归档）。
+	imageStep := tasksvc.Step{Name: `预拉取镜像`, Fn: s.taskStepPullImages(tc)}
+	if tc.req.Offline {
+		imageStep = tasksvc.Step{Name: `加载离线镜像`, Fn: s.taskStepLoadOfflineImages(tc)}
+	}
 	return []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
 		{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
-		// 镜像预拉取：把大镜像的下载时间放在「启动容器」之前单独成步，
-		// 既让进度条与逐层日志如实反映最耗时的阶段，也让强制终止能就地
-		// 打断拉取（不再等 docker compose up 自己撞超时）
-		{Name: `预拉取镜像`, Fn: s.taskStepPullImages(tc)},
+		imageStep,
 		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},
 		{Name: `开放防火墙端口`, Fn: s.taskStepFirewall(tc)},
 		{Name: `关联数据库`, Fn: s.taskStepDatabase(tc)},

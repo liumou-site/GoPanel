@@ -50,6 +50,9 @@ type StoreInstallPlan struct {
 
 	// Permissions 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
 	Permissions *StorePermissions `json:"permissions,omitempty"`
+
+	// Offline 是否为离线安装（镜像/归档来自上传的安装包，不联网）
+	Offline bool `json:"offline"`
 }
 
 // StoreBinaryPlan 二进制应用的安装计划（type = binary 时输出）。
@@ -62,6 +65,9 @@ type StoreBinaryPlan struct {
 	Unit       string `json:"unit"`        // systemd 单元配置（[Unit] / [Service] 段）
 	UnitFile   string `json:"unit_file"`   // 单元落盘绝对路径
 	WorkDir    string `json:"work_dir"`    // 解压与应用工作目录（绝对路径）
+
+	// Offline 是否为离线安装（使用上传的压缩包而非 [binary] url 下载）
+	Offline bool `json:"offline"`
 }
 
 // StoreApplyPort 安装端口与防火墙开放选项（参考 1Panel 安装表单的 allowPort）：
@@ -99,4 +105,7 @@ type StoreApplyRequest struct {
 	// PermissionsConfirmed 用户是否已确认应用声明的特殊权限
 	// （存在 [permissions] 声明时必须 true，否则拒绝安装）
 	PermissionsConfirmed bool
+	// Offline 是否离线安装（由 handler 按仓库键推导，非请求参数）：
+	// 为 true 时安装任务的镜像 / 归档数据来源切换为上传的离线包，不联网。
+	Offline bool
 }

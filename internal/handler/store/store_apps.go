@@ -166,6 +166,9 @@ func (h *Handler) AppPlan(c *gin.Context) {
 		Ports:                form.Ports,
 		PermissionsConfirmed: form.PermissionsConfirmed,
 	}).ToRequest()
+	// 离线导入的应用：计划展示与安装执行共用同一数据来源（本地归档），
+	// 步骤 2 的部署计划据此隐藏「拉取 / 下载」信息并展示离线提示
+	req.Offline = storesvc.StoreIsOfflineApp(app)
 	plan, err := h.svc.BuildInstallPlan(app, req)
 	if err != nil {
 		response.BadRequest(c, err.Error())
@@ -211,6 +214,9 @@ func (h *Handler) AppApply(c *gin.Context) {
 		Ports:                form.Ports,
 		PermissionsConfirmed: form.PermissionsConfirmed,
 	}).ToRequest()
+	// 离线导入的应用：安装任务的数据来源切换为上传的本地归档（不联网），
+	// 见 service/store_task.go 的镜像加载步骤与 store_binary_task.go 的本地解压
+	req.Offline = storesvc.StoreIsOfflineApp(app)
 	// 实际安装：改走任务中心，创建即返回，安装过程后台执行
 	if req.Execute {
 		taskID, err := h.svc.ApplyStoreTask(app, req)

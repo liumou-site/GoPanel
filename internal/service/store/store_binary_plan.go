@@ -57,6 +57,9 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	binaryURL := storeBinaryResolveArch(spec.Binary.URL)
 	binaryPath := storeBinaryResolveArch(spec.Binary.BinaryPath)
 	warnings := []string{`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-` + safeStoreUnitName(app.Ident) + ` 服务，卸载与启停均走 systemctl`}
+	if req.Offline {
+		warnings = append(warnings, `离线安装：将直接解压上传的离线安装包（配置中 [binary] url 不参与本次安装），无需访问外网`)
+	}
 	if strings.Contains(spec.Binary.URL+spec.Binary.BinaryPath, `${ARCH}`) && len(spec.Arch) == 0 {
 		warnings = append(warnings, `二进制地址使用了 ${ARCH} 占位符但未声明 arch 列表：未发布对应架构归档的主机上安装会因下载 404 失败，建议在描述里声明 arch = ["amd64", "arm64"] 等支持的架构`)
 	}
@@ -68,6 +71,7 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 		Vars:       vars,
 		Warnings:   warnings,
 		EnvContent: envContent,
+		Offline:    req.Offline,
 		Binary: &StoreBinaryPlan{
 			URL:        binaryURL,
 			BinaryPath: binaryPath,
@@ -75,6 +79,7 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 			Unit:       spec.Binary.Unit,
 			UnitFile:   storeBinaryUnitFile(app.Ident),
 			WorkDir:    absStorePath(workDir),
+			Offline:    req.Offline,
 		},
 	}
 	if spec.Binary.Symlink {
