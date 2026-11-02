@@ -52,7 +52,7 @@ cd "$(dirname "$0")/../.."
 EDGEONE_PROJECT_NAME="${EDGEONE_PROJECT_NAME:-gopanel-website}"
 EDGEONE_DIST_DIR="${EDGEONE_DIST_DIR:-frontend/vitepress/.vitepress/dist}"
 EDGEONE_CLI_VERSION="${EDGEONE_CLI_VERSION:-latest}"
-SITE_NODE_IMAGE="${SITE_NODE_IMAGE:-node:22-alpine}"
+SITE_NODE_IMAGE="${SITE_NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
 
 # ------------------------------------------------------------

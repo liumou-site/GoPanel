@@ -47,7 +47,7 @@ cd "$(dirname "$0")/../.."
 
 SITE_DIR="${SITE_DIR:-frontend/vitepress}"
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
-SITE_NODE_IMAGE="${SITE_NODE_IMAGE:-node:22-alpine}"
+SITE_NODE_IMAGE="${SITE_NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
 
 if [ ! -f "$SITE_DIR/package.json" ]; then
 	echo "❌ 未找到官网目录 $SITE_DIR/package.json" >&2
