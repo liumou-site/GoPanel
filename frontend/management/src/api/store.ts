@@ -224,3 +224,11 @@ export function getStoreOfflineApps() {
     method: "GET",
   });
 }
+
+/** 删除离线导入的应用（应用记录 + 归档目录；已安装的应用须先卸载） */
+export function deleteStoreOfflineApp(id: number) {
+  return request<void>({
+    url: `/store/offline/apps/${id}`,
+    method: "DELETE",
+  });
+}

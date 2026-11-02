@@ -15,6 +15,7 @@ import type {
 import { useInstalledApps } from "@/hooks/useInstalledApps";
 import InstalledCard, { type StorePowerAction } from "./InstalledCard";
 import InstalledDetailModal from "./InstalledDetailModal";
+import InstalledExportModal from "./InstalledExportModal";
 import InstalledInfoModal from "./InstalledInfoModal";
 import InstalledLogsModal from "./InstalledLogsModal";
 import InstalledParamsModal from "./InstalledParamsModal";
@@ -67,6 +68,9 @@ export default function InstalledPanel({
 
   /** 安装参数弹窗（卡片「参数」按钮，展示安装时写入的变量） */
   const [paramsItem, setParamsItem] = useState<StoreInstalledItem | null>(null);
+
+  /** 导出弹窗（卡片「导出」按钮，导出离线安装包） */
+  const [exportItem, setExportItem] = useState<StoreInstalledItem | null>(null);
 
   /** 电源操作：启动（up -d）/ 停止 / 重启（行内 loading，完成后刷新运行状态） */
   const handlePower = async (
@@ -145,6 +149,7 @@ export default function InstalledPanel({
                 onLogs={setLogsItem}
                 onInfo={setInfoItem}
                 onParams={setParamsItem}
+                onExport={setExportItem}
               />
             ))}
           </div>
@@ -173,6 +178,10 @@ export default function InstalledPanel({
       <InstalledParamsModal
         item={paramsItem}
         onClose={() => setParamsItem(null)}
+      />
+      <InstalledExportModal
+        record={exportItem}
+        onClose={() => setExportItem(null)}
       />
       <InstalledLogsModal item={logsItem} onClose={() => setLogsItem(null)} />
       <UninstallModal

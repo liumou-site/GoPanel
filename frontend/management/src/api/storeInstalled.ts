@@ -1,7 +1,8 @@
-/** 已安装应用 API（列表筛选 / 详情 / 日志 / 变量 / 电源 / 卸载）；类型定义见 @/types/store */
+/** 已安装应用 API（列表筛选 / 详情 / 日志 / 变量 / 电源 / 卸载 / 导出）；类型定义见 @/types/store */
 
-import { request } from "@/api/client";
+import { request, requestBlob } from "@/api/client";
 import type {
+  StoreExportPreview,
   StoreInstalledDetail,
   StoreInstalledEnv,
   StoreInstalledListResult,
@@ -109,5 +110,30 @@ export function uninstallStoreApp(
       cleanup_upstreams: opts.cleanupUpstreams ? 1 : 0,
       cleanup_nodes: opts.cleanupNodes ? 1 : 0,
     },
+  });
+}
+
+/** 导出预览：核对可导出性，返回架构限定与两份文件的规范文件名 */
+export function getStoreExportPreview(id: number) {
+  return request<StoreExportPreview>({
+    url: `/store/installed/${id}/export/preview`,
+    method: "GET",
+  });
+}
+
+/** 下载导出的专用配置文件（app.toml，小文件） */
+export function downloadStoreExportConfig(id: number) {
+  return requestBlob({
+    url: `/store/installed/${id}/export/config`,
+    method: "GET",
+  });
+}
+
+/** 下载导出的主应用包（docker 镜像归档 / binary 应用包，大文件需长超时，关闭默认 15s） */
+export function downloadStoreExportArchive(id: number) {
+  return requestBlob({
+    url: `/store/installed/${id}/export/archive`,
+    method: "GET",
+    timeout: 0,
   });
 }

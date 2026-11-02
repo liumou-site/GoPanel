@@ -6,6 +6,7 @@ import {
   DownloadOutlined,
   ShopOutlined,
 } from "@ant-design/icons";
+import type { ReactNode } from "react";
 import type { StoreAppItem } from "@/types/store/response";
 import { formatRelativeTime } from "@/utils/format";
 import { normalizeExternalURL } from "./storeLinks";
@@ -20,10 +21,13 @@ export default function AppCard({
   app,
   onDetail,
   onInstall,
+  extraAction,
 }: {
   app: StoreAppItem;
   onDetail: (app: StoreAppItem) => void;
   onInstall: (app: StoreAppItem) => void;
+  /** 额外动作（如离线应用的「删除」），追加在安装按钮旁；点击不会触发卡片详情 */
+  extraAction?: ReactNode;
 }) {
   const tags = (app.tags || "").split(",").filter(Boolean);
   const channels = (app.channels || "").split(",").filter(Boolean);
@@ -94,6 +98,13 @@ export default function AppCard({
         >
           {app.installed ? "重新配置" : "安装"}
         </Button>,
+        ...(extraAction
+          ? [
+              <span key="extra" onClick={(e) => e.stopPropagation()}>
+                {extraAction}
+              </span>,
+            ]
+          : []),
       ]}
     >
       <Typography.Paragraph

@@ -120,3 +120,31 @@ export interface StoreUninstallOptions {
   cleanupUpstreams?: boolean;
   cleanupNodes?: boolean;
 }
+
+/** 已安装应用导出离线安装包预览（导出对话展示：架构限定 + 两份文件规范文件名） */
+export interface StoreExportPreview {
+  /** 安装记录 ID */
+  id: number;
+  /** 应用标识 */
+  ident: string;
+  /** 应用名 */
+  name: string;
+  /** 导出版本（实际安装的版本） */
+  version: string;
+  /** 导出部署类型（docker / binary） */
+  type: string;
+  /** 导出包限定架构（仅当前宿主机架构） */
+  arch: string;
+  /** docker 应用：将打包进主应用包的镜像清单 */
+  images?: string[];
+  /** 是否离线导入的应用（主应用包直接复用原包） */
+  offline: boolean;
+  /** 专用配置文件规范文件名 */
+  config_name: string;
+  /** 主应用包规范文件名 */
+  archive_name: string;
+  /** 阻断导出的问题（非空时下载接口返回 400） */
+  problems?: string[];
+  /** 不阻断导出的提示 */
+  warnings?: string[];
+}

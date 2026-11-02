@@ -1,5 +1,50 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-02 应用商店：导出已安装应用为离线安装包，完善离线安装
+
+1. 动因：离线安装已支持「上传主应用包 + 专用配置」在无外网机器装应用，但
+   包只能手工组装（自己写 app.toml、自己 docker save），且上传的包无法再
+   分发；「把装好的应用搬到另一台机器」没有现成路径。
+2. 新增导出链路（`internal/service/store/store_offline_export.go`）：
+   - 「已安装」页卡片新增「导出」按钮，导出弹窗先取预览（`GET
+     /store/installed/:id/export/preview`）：核对可导出性（编排缺失 / 镜像缺失 /
+     可执行文件缺失给原因）、展示将打包的镜像清单与两份文件的规范文件名；
+   - **架构仅限当前宿主机**：导出的 app.toml 把 `arch` 改写为当前主机架构
+     （GOARCH），导出包不可跨架构安装（弹窗显著提示）；部署类型固化为安装时
+     所选类型，版本取实际安装版本；
+   - **镜像引用固化**：渠道镜像与 compose 镜像引用到的安装参数按本机 .env 的
+     实际值钉死（其余参数保持应用描述默认值，安装向导照常可调），保证目标机
+     渲染出的镜像与归档一致；compose 模板、挂载 / 端口 / 健康检查 / 网络 /
+     数据库 / 权限声明原样保留，目标机按同一规范重新注入；
+   - 主应用包（`GET .../export/archive`）：docker 用 docker save 打包本机实际
+     运行的镜像（compose config 解析镜像清单，逐个核对本机存在后才打包，输出
+     流式 gzip 落暂存文件再下载）；binary 重打包工作目录（排除 .env /
+     .env.example，保留相对路径与权限；离线导入的应用直接复用原始安装包）；
+   - 配置文件（`GET .../export/config`）由应用描述反向序列化生成
+     （`store_spec_export.go`，与解析端字段一一对应，往返可解析），文件头注明
+     导出主机架构与「仅限该架构」；
+   - **导出文件名统一规范**：`gopanel-<ident>-<version>-<arch>-app.toml` /
+     `gopanel-<ident>-<version>-<arch>-images.tar.gz`（binary 为
+     `-app.tar.gz`），ident 与版本号按安全字符集净化（非法字符折叠 `_`）。
+3. 离线安装完善：
+   - **修 bug**：重复上传同一标识、压缩格式变化时（images.tar ↔ images.tar.gz）
+     旧归档残留，安装步骤按优先级取用会加载到过期归档——上传落位后清理同名
+     之外的历史归档；
+   - 上传时配置未声明 arch 的包给出明确提示（无法确认与主机架构一致，不匹配
+     会在安装的镜像加载 / 解压校验环节失败）；
+   - 新增删除离线导入应用（`DELETE /store/offline/apps/:id`）：应用记录与归档
+     目录一并清理；已安装（或安装任务进行中）的应用拒绝删除须先卸载，非离线
+     导入的商店应用不在本接口管理范围。
+4. 前端：导出弹窗（`InstalledExportModal.tsx`）分两次下载两份文件（主应用包
+   打包可能耗时数分钟，按钮持续 loading）；「离线安装」列表未安装的应用卡片
+   增加「删除」（Popconfirm 确认）。
+5. 验证：新增 `store_offline_export_test.go`（文件名净化 / 描述反向序列化全字段
+   往返 / 架构与镜像参数固化口径 / 工作目录打包排除项与权限保留 / 历史归档
+   清理 / 端到端配置导出与解析回读）；`go build ./...`、`go vet`、
+   `go test ./internal/service/store/ ./internal/handler/... ./internal/repository/...`
+   全绿；前端 `tsc --noEmit`、`oxlint --max-warnings 0`、`prettier --check`
+   全绿；`docs/store/README.md` 补「离线安装与导出」一节。
+
 ### 2026-10-29 体检覆盖特殊分区：/boot、/boot/efi 走专用阈值（ISSUE #231）
 
 1. 动因：ISSUE #231 追加要求——分区空间要对 `/boot`、`/boot/efi` 这类特殊分区

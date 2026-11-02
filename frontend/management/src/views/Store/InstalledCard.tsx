@@ -6,6 +6,7 @@ import { openWorkDirInFileManager } from "./workDirJump";
 import {
   AppstoreOutlined,
   DeleteOutlined,
+  ExportOutlined,
   EyeOutlined,
   FileTextOutlined,
   PauseCircleOutlined,
@@ -52,6 +53,7 @@ export default function InstalledCard({
   onLogs,
   onInfo,
   onParams,
+  onExport,
 }: {
   item: StoreInstalledItem; /** 已安装应用数据（必填） */
   accessAddress: string; /** 系统设置的访问地址（端口跳转 URL 拼接，空=回退当前主机） */
@@ -62,6 +64,7 @@ export default function InstalledCard({
   onLogs: (item: StoreInstalledItem) => void; // 日志回调（必填）
   onInfo: (item: StoreInstalledItem) => void; // 应用信息回调（点击应用名称，必填）
   onParams: (item: StoreInstalledItem) => void; // 安装参数变量回调（必填）
+  onExport: (item: StoreInstalledItem) => void; // 导出离线安装包回调（必填）
 }) {
   const [iconBroken, setIconBroken] = useState(false);
   /** 安装任务进行中：容器还没有，电源操作与详情暂不可用 */
@@ -129,6 +132,16 @@ export default function InstalledCard({
                 icon={<SettingOutlined />}
                 aria-label="参数"
                 onClick={() => onParams(item)}
+              />
+            </Tooltip>
+            <Tooltip title="导出离线安装包（仅当前主机架构，可导入其他机器离线安装）">
+              <Button
+                type="text"
+                size="small"
+                icon={<ExportOutlined />}
+                aria-label="导出"
+                disabled={installing}
+                onClick={() => onExport(item)}
               />
             </Tooltip>
           </span>

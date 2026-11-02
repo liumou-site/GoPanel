@@ -19,6 +19,9 @@
 // 归档单独存放在 data/store/offline/packages/<ident>/，与应用安装目录
 // （data/store/__offline__/<ident>/）分离：重复上传新版本不会动已安装应用的
 // 工作目录，重新安装 / 升级时任务步骤自行取用最新归档。
+// 本文件承载上传登记主流程；归档定位与清理见 store_offline_paths.go，
+// 归档有效性校验见 store_offline_validate.go 与 store_offline_archive.go，
+// 列表与删除见 store_offline_list.go。
 package service
 
 import (
@@ -48,18 +51,18 @@ const StoreOfflineRepoKey = `__offline__`
 
 // 离线安装包落盘规范
 const (
-	storeOfflineConfigName          = `app.toml`        // 专用配置文件落盘名
-	storeOfflineDockerArchiveName   = `images.tar`      // docker 镜像归档（未压缩）
-	storeOfflineDockerArchiveGzName = `images.tar.gz`   // docker 镜像归档（gzip 压缩）
-	storeOfflineBinaryArchiveName   = `app.tar.gz`      // 二进制应用压缩包
+	storeOfflineConfigName          = `app.toml`      // 专用配置文件落盘名
+	storeOfflineDockerArchiveName   = `images.tar`    // docker 镜像归档（未压缩）
+	storeOfflineDockerArchiveGzName = `images.tar.gz` // docker 镜像归档（gzip 压缩）
+	storeOfflineBinaryArchiveName   = `app.tar.gz`    // 二进制应用压缩包
 	// StoreOfflineMaxConfigBytes 专用配置文件大小上限（1 MiB）
 	StoreOfflineMaxConfigBytes = 1 << 20
 	// StoreOfflineMaxArchiveBytes 主应用包大小上限（2 GiB）
-	StoreOfflineMaxArchiveBytes = 2 << 30
-	storeOfflineImageLoadTimeout = 1800              // 离线镜像加载超时（秒，大归档可能数分钟）
-	storeOfflineImageInspectTimeout = 30             // 镜像存在性探测超时（秒）
-	storeOfflineStagingSubdir    = `offline/tmp`     // 上传暂存目录（相对商店工作根）
-	storeOfflinePackagesSubdir   = `offline/packages` // 归档存放目录（相对商店工作根）
+	StoreOfflineMaxArchiveBytes     = 2 << 30
+	storeOfflineImageLoadTimeout    = 1800               // 离线镜像加载超时（秒，大归档可能数分钟）
+	storeOfflineImageInspectTimeout = 30                 // 镜像存在性探测超时（秒）
+	storeOfflineStagingSubdir       = `offline/tmp`      // 上传暂存目录（相对商店工作根）
+	storeOfflinePackagesSubdir      = `offline/packages` // 归档存放目录（相对商店工作根）
 )
 
 // storeOfflineIdentRe 离线应用标识的合法字符集：字母数字开头，仅字母数字 . _ -，
@@ -88,37 +91,6 @@ func StoreIsOfflineApp(app *storedata.App) bool {
 	return app != nil && app.RepoKey == StoreOfflineRepoKey
 }
 
-// OfflineStaging 上传暂存目录（相对面板工作根；大文件先落盘再校验，不占用内存）
-func (s *StoreService) OfflineStaging() string {
-	return filepath.Join(s.storeWorkRoot(), storeOfflineStagingSubdir)
-}
-
-// storeOfflinePkgDir 某离线应用的归档存放目录（与应用安装目录分离）
-func (s *StoreService) storeOfflinePkgDir(ident string) string {
-	return filepath.Join(s.storeWorkRoot(), storeOfflinePackagesSubdir, ident)
-}
-
-// storeOfflineDockerArchive 定位 docker 离线镜像归档（先找未压缩，再找 gzip）。
-func (s *StoreService) storeOfflineDockerArchive(ident string) (string, error) {
-	dir := s.storeOfflinePkgDir(ident)
-	for _, name := range []string{storeOfflineDockerArchiveName, storeOfflineDockerArchiveGzName} {
-		target := filepath.Join(dir, name)
-		if fi, err := os.Stat(target); err == nil && !fi.IsDir() {
-			return target, nil
-		}
-	}
-	return ``, fmt.Errorf(`未找到离线镜像归档（%s），请先在「离线安装」上传主应用包`, filepath.ToSlash(dir))
-}
-
-// storeOfflineBinaryArchive 定位二进制离线安装包。
-func (s *StoreService) storeOfflineBinaryArchive(ident string) (string, error) {
-	target := filepath.Join(s.storeOfflinePkgDir(ident), storeOfflineBinaryArchiveName)
-	if fi, err := os.Stat(target); err == nil && !fi.IsDir() {
-		return target, nil
-	}
-	return ``, fmt.Errorf(`未找到离线安装包（%s），请先在「离线安装」上传主应用包`, filepath.ToSlash(filepath.Dir(target)))
-}
-
 // OfflineUpload 上传并校验离线安装包，校验通过后登记应用记录并返回结果。
 // archivePath 为已落盘的临时文件绝对路径（handler 负责流式写入），
 // archiveName 为原始文件名（用于判断压缩格式与归档类型）。
@@ -134,22 +106,8 @@ func (s *StoreService) OfflineUpload(configData []byte, archivePath, archiveName
 	if err != nil {
 		return nil, offlineInvalid(`配置文件解析失败：%v`, err)
 	}
-	// 基础字段：ident / version 必填；ident 必须是安全目录段
-	if strings.TrimSpace(spec.Ident) == `` {
-		return nil, offlineInvalid(`配置文件中缺少应用标识（顶层 ident）`)
-	}
-	if !storeOfflineIdentRe.MatchString(spec.Ident) {
-		return nil, offlineInvalid(`应用标识 %q 不合法：以字母或数字开头，仅允许字母数字 . _ -，长度不超过 120（不能包含 / 或空格）`, spec.Ident)
-	}
-	if strings.TrimSpace(spec.Version) == `` {
-		return nil, offlineInvalid(`配置文件中缺少版本号（顶层 version）`)
-	}
-	// 离线安装包只承载一种部署形态：单一类型；多类型声明无法决定归档格式
-	if len(spec.Types) != 1 {
-		return nil, offlineInvalid(`离线安装包仅支持单一部署类型（顶层 type = "docker" 或 "binary"），当前声明了 %s`, strings.Join(spec.Types, ` / `))
-	}
-	if err := CheckStoreArch(spec); err != nil {
-		return nil, offlineInvalid(`%v`, err)
+	if err := s.checkOfflineSpec(spec); err != nil {
+		return nil, err
 	}
 	if err := s.checkOfflineIdentFree(spec.Ident); err != nil {
 		return nil, err
@@ -159,19 +117,14 @@ func (s *StoreService) OfflineUpload(configData []byte, archivePath, archiveName
 	if err != nil {
 		return nil, err
 	}
-	// 登记应用记录（幂等 upsert：重复上传同一标识即更新为新版本）
-	pkgDir := s.storeOfflinePkgDir(spec.Ident)
-	if err := os.MkdirAll(pkgDir, 0o750); err != nil {
-		return nil, fmt.Errorf(`创建离线安装包目录失败: %v`, err)
+	// 未声明架构的包无法在导入时确认与主机匹配：给出明确提示（声明了架构的包
+	// 已经由 CheckStoreArch 拦截过不匹配的组合）
+	if len(spec.Arch) == 0 {
+		warnings = append(warnings, `配置文件未声明支持架构（arch）：无法确认主应用包与当前主机架构（`+HostArch()+
+			`）一致，镜像或二进制与主机不匹配时会在安装的镜像加载 / 解压校验环节失败`)
 	}
-	// 暂存目录与归档目录同属商店工作根（同一文件系统）：直接 rename 原子落位，
-	// 大归档（上限 2 GiB）无需整读进内存；重复上传时同名覆盖。
-	final := filepath.Join(pkgDir, storeName)
-	if err := os.Rename(archivePath, final); err != nil {
-		return nil, fmt.Errorf(`保存主应用包失败: %v`, err)
-	}
-	if err := os.WriteFile(filepath.Join(pkgDir, storeOfflineConfigName), configData, 0o640); err != nil {
-		return nil, fmt.Errorf(`保存配置文件失败: %v`, err)
+	if err := s.storeOfflineArchiveFiles(spec, configData, archivePath, storeName); err != nil {
+		return nil, err
 	}
 	spec.Raw = configData
 	if err := storeapprepo.New().Upsert(s.offlineSpecToModel(spec)); err != nil {
@@ -200,6 +153,48 @@ func (s *StoreService) OfflineUpload(configData []byte, archivePath, archiveName
 	}, nil
 }
 
+// checkOfflineSpec 校验配置文件的基础字段：ident / version 必填、ident 是安全
+// 目录段、部署类型单一（多类型声明无法决定归档格式）、当前主机架构受支持。
+func (s *StoreService) checkOfflineSpec(spec *StoreAppSpec) error {
+	if strings.TrimSpace(spec.Ident) == `` {
+		return offlineInvalid(`配置文件中缺少应用标识（顶层 ident）`)
+	}
+	if !storeOfflineIdentRe.MatchString(spec.Ident) {
+		return offlineInvalid(`应用标识 %q 不合法：以字母或数字开头，仅允许字母数字 . _ -，长度不超过 120（不能包含 / 或空格）`, spec.Ident)
+	}
+	if strings.TrimSpace(spec.Version) == `` {
+		return offlineInvalid(`配置文件中缺少版本号（顶层 version）`)
+	}
+	// 离线安装包只承载一种部署形态：单一类型；多类型声明无法决定归档格式
+	if len(spec.Types) != 1 {
+		return offlineInvalid(`离线安装包仅支持单一部署类型（顶层 type = "docker" 或 "binary"），当前声明了 %s`, strings.Join(spec.Types, ` / `))
+	}
+	if err := CheckStoreArch(spec); err != nil {
+		return offlineInvalid(`%v`, err)
+	}
+	return nil
+}
+
+// storeOfflineArchiveFiles 把主应用包与配置文件落位到归档目录：
+// 暂存目录与归档目录同属商店工作根（同一文件系统），直接 rename 原子落位，
+// 大归档（上限 2 GiB）无需整读进内存；重复上传时同名覆盖，并清掉同标识的
+// 历史归档（压缩格式变化时落盘名不同：images.tar ↔ images.tar.gz）。
+func (s *StoreService) storeOfflineArchiveFiles(spec *StoreAppSpec, configData []byte, archivePath, storeName string) error {
+	pkgDir := s.storeOfflinePkgDir(spec.Ident)
+	if err := os.MkdirAll(pkgDir, 0o750); err != nil {
+		return fmt.Errorf(`创建离线安装包目录失败: %v`, err)
+	}
+	final := filepath.Join(pkgDir, storeName)
+	if err := os.Rename(archivePath, final); err != nil {
+		return fmt.Errorf(`保存主应用包失败: %v`, err)
+	}
+	storeOfflineRemoveSiblingArchives(pkgDir, storeName)
+	if err := os.WriteFile(filepath.Join(pkgDir, storeOfflineConfigName), configData, 0o640); err != nil {
+		return fmt.Errorf(`保存配置文件失败: %v`, err)
+	}
+	return nil
+}
+
 // offlineInvalid 构造包装了 berrors.ErrInvalidInput 的校验错误（handler 转 400）
 func offlineInvalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", berrors.ErrInvalidInput, fmt.Sprintf(format, args...))
@@ -226,61 +221,6 @@ func (s *StoreService) checkOfflineIdentFree(ident string) error {
 		return fmt.Errorf(`查询安装记录失败: %v`, err)
 	}
 	return nil
-}
-
-// validateOfflineArchive 校验主应用包与类型一致，并决定归档落盘名。
-// 返回：docker 镜像清单（binary 为空）、落盘文件名、附加警告、错误。
-func (s *StoreService) validateOfflineArchive(spec *StoreAppSpec, archivePath, archiveName string) ([]string, string, []string, error) {
-	name := strings.TrimSpace(archiveName)
-	if name == `` {
-		return nil, ``, nil, offlineInvalid(`主应用包文件名不能为空`)
-	}
-	switch spec.Type {
-	case StoreTypeDocker:
-		if strings.TrimSpace(spec.Compose) == `` {
-			return nil, ``, nil, offlineInvalid(`docker 应用必须在配置文件中提供 compose 模板（顶层 compose）`)
-		}
-		// 注意归档此时仍在暂存目录（临时文件名不带扩展名），压缩格式必须按上传时的原始文件名判断
-		images, warning, err := storeOfflineInspectDockerArchive(archivePath, name, spec.Ident)
-		if err != nil {
-			return nil, ``, nil, offlineInvalid(`主应用包校验失败：%v`, err)
-		}
-		storeName := storeOfflineDockerArchiveName
-		if isStoreOfflineGzipName(name) {
-			storeName = storeOfflineDockerArchiveGzName
-		}
-		warnings := []string{}
-		if warning != `` {
-			warnings = append(warnings, warning)
-		}
-		return images, storeName, warnings, nil
-	case StoreTypeBinary:
-		if spec.Binary == nil {
-			return nil, ``, nil, offlineInvalid(`binary 应用缺少 [binary] 描述段`)
-		}
-		if !strings.HasSuffix(strings.ToLower(name), `.tar.gz`) && !strings.HasSuffix(strings.ToLower(name), `.tgz`) {
-			return nil, ``, nil, offlineInvalid(`二进制应用仅支持 .tar.gz / .tgz 格式的压缩包（当前：%s）`, name)
-		}
-		binaryPath := storeBinaryResolveArch(spec.Binary.BinaryPath)
-		entries, err := storeOfflineListBinaryArchive(archivePath)
-		if err != nil {
-			return nil, ``, nil, offlineInvalid(`主应用包校验失败：%v`, err)
-		}
-		if !storeOfflineEntryExists(entries, binaryPath) {
-			return nil, ``, nil, offlineInvalid(`压缩包中未找到声明的可执行文件 %s（可用 %s 列出包内容核对）`, binaryPath, name)
-		}
-		return nil, storeOfflineBinaryArchiveName, []string{
-			`离线安装将直接解压上传的压缩包（配置文件中 [binary] url 仅用于在线安装，离线时忽略）`,
-		}, nil
-	default:
-		return nil, ``, nil, offlineInvalid(`不支持的应用类型 %q（仅支持 docker / binary）`, spec.Type)
-	}
-}
-
-// isStoreOfflineGzipName 判断上传文件名是否为 gzip 压缩形态（.tar.gz / .tgz / .gz）
-func isStoreOfflineGzipName(name string) bool {
-	lower := strings.ToLower(name)
-	return strings.HasSuffix(lower, `.gz`) || strings.HasSuffix(lower, `.tgz`)
 }
 
 // offlineSpecToModel 把离线上传的配置转换为落库模型（仓库键固定 __offline__）
@@ -326,52 +266,4 @@ func (s *StoreService) offlineAppID(ident string) (uint, error) {
 		return 0, fmt.Errorf(`读取离线应用记录失败: %v`, err)
 	}
 	return app.Id, nil
-}
-
-// offlineOverviewSpecs 汇总全部离线应用的分类 / 作者，供商店概览统计扣除。
-// 解析失败的应用跳过（其记录本身就不应影响统计）。
-func (s *StoreService) offlineOverviewSpecs() ([]*StoreAppSpec, error) {
-	key := StoreOfflineRepoKey
-	rows, err := storeapprepo.New().List(&storedata.AppQueryRequest{RepoKey: &key})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]*StoreAppSpec, 0, len(rows))
-	for _, app := range rows {
-		spec, err := ParseStoreApp([]byte(app.Spec))
-		if err != nil {
-			continue
-		}
-		out = append(out, spec)
-	}
-	return out, nil
-}
-
-// OfflineApps 列出已导入的离线应用（安装向导复用 StoreAppView 视图）。
-func (s *StoreService) OfflineApps() ([]*StoreAppView, error) {
-	key := StoreOfflineRepoKey
-	rows, err := storeapprepo.New().List(&storedata.AppQueryRequest{RepoKey: &key})
-	if err != nil {
-		return nil, err
-	}
-	installedIdents, err := storeinstalledrepo.New().ListIdents()
-	if err != nil {
-		return nil, err
-	}
-	views := make([]*StoreAppView, 0, len(rows))
-	for _, app := range rows {
-		spec, specErr := ParseStoreApp([]byte(app.Spec))
-		if specErr != nil {
-			logger.Warn(`解析离线应用描述失败`, zap.String(`ident`, app.Ident), zap.Error(specErr))
-			continue
-		}
-		view := s.toViewWithRepo(app, spec, nil)
-		view.RepoName = `离线导入` // 卡片来源标签：避免展示生硬的仓库键 __offline__
-		view.Installed = installedIdents[app.Ident]
-		if view.Installed {
-			view.Upgradable = false // 离线应用不参与在线升级检测
-		}
-		views = append(views, view)
-	}
-	return views, nil
 }

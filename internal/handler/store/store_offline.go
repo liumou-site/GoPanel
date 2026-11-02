@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
+	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
@@ -130,4 +131,36 @@ func (h *Handler) StoreOfflineApps(c *gin.Context) {
 		return
 	}
 	response.OK(c, views)
+}
+
+// StoreOfflineAppDelete 删除离线导入的应用（应用记录 + 归档目录）。
+//
+// @Summary 删除离线导入应用
+// @Description 删除离线导入的应用记录与归档目录；已安装（或安装任务进行中）的
+// @Description 应用须先卸载，非离线导入的商店应用不在本接口管理范围。
+// @Tags store
+// @Produce json
+// @Param id path int true "应用ID"
+// @Success 200 {object} response.Body "操作成功"
+// @Failure 400 {object} response.Body "应用已安装或非离线导入应用"
+// @Failure 404 {object} response.Body "应用不存在"
+// @Router /store/offline/apps/{id} [delete]
+func (h *Handler) StoreOfflineAppDelete(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.svc.OfflineAppDelete(uint(id)); err != nil {
+		if errors.Is(err, berrors.ErrNotFound) {
+			response.NotFound(c, "离线应用不存在")
+			return
+		}
+		if errors.Is(err, berrors.ErrInvalidInput) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.ServerError(c, "删除离线应用失败: "+err.Error())
+		return
+	}
+	response.OK(c, nil)
 }

@@ -250,4 +250,5 @@ export type {
   StoreInstalledEnv,
   StoreUninstallResult,
   StoreUninstallOptions,
+  StoreExportPreview,
 } from "./response_installed";

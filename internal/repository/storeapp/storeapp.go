@@ -66,6 +66,15 @@ func (r *Repo) DeleteByRepoKey(repoKey string) error {
 	return dbx.Where(`repo_key = ?`, repoKey).Delete(&storedata.App{}).Error
 }
 
+// DeleteByID 按主键删除单条应用记录（离线导入应用的移除使用）。
+func (r *Repo) DeleteByID(id uint) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Delete(&storedata.App{}, id).Error
+}
+
 // GetBy 按查询条件取单条应用；未找到返回 berrors.ErrNotFound。
 func (r *Repo) GetBy(query *storedata.AppQueryRequest) (*storedata.App, error) {
 	dbx, err := store.GetDB()
