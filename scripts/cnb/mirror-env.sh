@@ -58,7 +58,7 @@ fi
 
 # ---------- 默认镜像源 ----------
 # 优先级：外部已显式设置 > 本文件默认值
-# npm：淘宝 npmmirror（与 frontend/management/package-lock.json 中
+# npm：淘宝 npmmirror（与 frontend/management/pnpm-lock.yaml 中
 #      "resolved": "https://registry.npmmirror.com/..." 完全一致，锁定可复现）
 : "${NPM_REGISTRY:=https://registry.npmmirror.com}"
 # Go：七牛 goproxy.cn（国内最稳，同时提供 sumdb 校验代理）

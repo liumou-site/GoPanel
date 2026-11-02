@@ -29,7 +29,7 @@ git clone https://cnb.cool/liumou178/GoPanel.git
 cd GoPanel
 
 # 1. 构建前端（产物 frontend/management/dist —— 正是 go:embed 的目标，无需复制）
-cd frontend/management && npm ci && npm run build && cd ../..
+cd frontend/management && pnpm install --frozen-lockfile && pnpm run build && cd ../..
 
 # 2. 构建后端（前端产物被 go:embed 原地打进二进制）
 go build -o GoPanel .          # 唯一入口
@@ -57,12 +57,12 @@ var distFS embed.FS
 
 关键点：`go:embed` 的路径是**相对本包目录**的，而本包就在 `frontend/` 下，
 vite 的输出恰好也在 `frontend/management/dist` —— 于是**嵌入目录 = 构建产物目录**，
-一条相对路径就够，`npm run build` 之后直接编译，中间**不需要任何复制动作**。
+一条相对路径就够，`pnpm run build` 之后直接编译，中间**不需要任何复制动作**。
 
 ```text
 frontend/
 ├── embed.go            //go:embed all:management/dist
-└── management/dist/    ← npm run build 的原始输出（真实产物不入库）
+└── management/dist/    ← pnpm run build 的原始输出（真实产物不入库）
 ```
 
 干净的 git 检出任然能 `go build`：`.gitignore` 只放行一个占位 `index.html`
@@ -146,7 +146,7 @@ go build -o GoPanel . \
 - **`go build` 请带 `-o`**：裸跑 `go build` / `go build ./...` 会在仓库根留下一个
   150MB+ 的无扩展名二进制，被 gvt 提交钩子的「无扩展名二进制」检查拦下
 - 只改后端、图快可以先跳过前端：沿用仓库里已有的 `frontend/management/dist` 产物直接编译
-- 前端构建报错时，先确认 Node 版本够新（`node -v`），依赖用 `npm ci` 而非 `npm install`
+- 前端构建报错时，先确认 Node 版本够新（`node -v`），依赖用 `pnpm install --frozen-lockfile` 而非随手 `pnpm install`
 
 ## 可选：用脚本一条命令跑通
 
@@ -162,8 +162,8 @@ bash scripts/cnb/dev-binary-build.sh    # 交叉编译出 GoPanel 二进制
 
 ```bash
 cd frontend/management
-npm ci
-npm run dev        # http://localhost:3003
+pnpm install --frozen-lockfile
+pnpm run dev        # http://localhost:3003
 ```
 
 开发服务器把 `/api`、`/captcha`、`/term`、`/server` 代理到后端，
@@ -173,9 +173,9 @@ npm run dev        # http://localhost:3003
 质量检查：
 
 ```bash
-npm run typecheck  # tsc --noEmit
-npm run lint       # oxlint --max-warnings 0
-npm run format     # prettier --write
+pnpm run typecheck  # tsc --noEmit
+pnpm run lint       # oxlint --max-warnings 0
+pnpm run format     # prettier --write
 ```
 
 ## 官网与文档站
@@ -184,9 +184,9 @@ npm run format     # prettier --write
 
 ```bash
 cd frontend/vitepress
-npm install
-npm run dev      # 本地预览（默认 5173）
-npm run build    # 产出 .vitepress/dist
+pnpm install
+pnpm run dev      # 本地预览（默认 5173）
+pnpm run build    # 产出 .vitepress/dist
 ```
 
 ## 相关

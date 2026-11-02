@@ -11,7 +11,7 @@
 | `internal/` | 后端业务代码（handler / service / repository / model 分层） |
 | `internal/app/` | **启动编排唯一实现**：参数解析、配置加载、库迁移、服务启动 |
 | `internal/bootstrap/` | 版本号与构建信息注入 |
-| `frontend/management/` | 管理后台 React SPA（`npm run build` 的输出即 go:embed 目标） |
+| `frontend/management/` | 管理后台 React SPA（`pnpm run build` 的输出即 go:embed 目标） |
 | `frontend/embed.go` | `//go:embed all:management/dist` 原地嵌入 SPA 产物（不用 `../`，无复制） |
 | `internal/handler/frontend/` | SPA 静态文件 gin 处理器（只依赖 gin，资源由入口注入） |
 | `frontend/vitepress/` | 本官网与文档站（VitePress） |
@@ -37,7 +37,7 @@ go test ./...               # 单元测试
 > 150MB+ 的无扩展名二进制，被 gvt 钩子的「无扩展名二进制」检查拦下。
 >
 > 前端产物目录 `frontend/management/dist` 就是 `go:embed` 的目标
-> （`frontend/embed.go`），`npm run build` 之后**无需任何复制**即可编译嵌入；
+> （`frontend/embed.go`），`pnpm run build` 之后**无需任何复制**即可编译嵌入；
 > 干净检出下该目录只有一个占位 `index.html`，保证 `go build` 不会失败。
 > 完整步骤见 [从源码构建](/deploy/build)。
 
@@ -63,11 +63,11 @@ handler → service → repository → model
 
 ```bash
 cd frontend/management
-npm ci             # 按 lockfile 安装（比 npm install 更可复现）
-npm run dev        # http://localhost:3003
-npm run typecheck  # tsc --noEmit
-npm run lint       # oxlint --max-warnings 0
-npm run build      # 产物 dist/ —— 就是 frontend/embed.go 的 go:embed 目标，无需复制
+pnpm install --frozen-lockfile       # 按锁文件精确安装，可复现
+pnpm run dev        # http://localhost:3003
+pnpm run typecheck  # tsc --noEmit
+pnpm run lint       # oxlint --max-warnings 0
+pnpm run build      # 产物 dist/ —— 就是 frontend/embed.go 的 go:embed 目标，无需复制
 ```
 
 开发服务器把 `/api`、`/captcha`、`/term`、`/server` 代理到后端，
@@ -77,9 +77,9 @@ npm run build      # 产物 dist/ —— 就是 frontend/embed.go 的 go:embed �
 
 ```bash
 cd frontend/vitepress
-npm install
-npm run dev      # 本地预览
-npm run build    # 产出 .vitepress/dist
+pnpm install
+pnpm run dev      # 本地预览
+pnpm run build    # 产出 .vitepress/dist
 ```
 
 `master` 推送后由 CNB 流水线自动构建并部署到腾讯云 EdgeOne Pages。

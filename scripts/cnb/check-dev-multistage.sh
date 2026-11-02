@@ -1594,7 +1594,7 @@ if [ -f "$BB" ]; then
 fi
 if [ -f scripts/cnb/frontend-install.sh ]; then
 	ok "存在 scripts/cnb/frontend-install.sh（前端依赖安装独立入口，ISSUE #3）"
-	for pat in 'sha256sum' '.lock-hash' 'npm ci' 'DOCKER_BIN'; do
+	for pat in 'sha256sum' '.lock-hash' 'pnpm install' 'DOCKER_BIN'; do
 		if grep -qF -- "$pat" scripts/cnb/frontend-install.sh; then
 			ok "frontend-install.sh 保留关键行为：$pat"
 		else
@@ -1752,7 +1752,7 @@ if [ -f "$BASE_IMAGE" ]; then
 		fi
 	done
 	# 指纹必须真的把 go.mod / go.sum 算进去（用户诉求的落点：「go.mod 有变动则重新构建」）
-	for pat in 'go.mod' 'go.sum' 'package-lock.json'; do
+	for pat in 'go.mod' 'go.sum' 'pnpm-lock.yaml'; do
 		if grep -qF -- "$pat" "$BASE_IMAGE"; then
 			ok "base-image.sh 指纹纳入 $pat（依赖变动才重建）"
 		else
@@ -1764,7 +1764,7 @@ else
 fi
 if [ -f "$BASE_DOCKERFILE" ]; then
 	ok "存在缓存镜像构建定义 $BASE_DOCKERFILE"
-	for pat in 'go mod download' 'npm ci' 'GOMODCACHE' 'TARGET_PLATFORMS'; do
+	for pat in 'go mod download' 'pnpm install' 'GOMODCACHE' 'TARGET_PLATFORMS'; do
 		if grep -qF -- "$pat" "$BASE_DOCKERFILE"; then
 			ok "Dockerfile.deps 具备要素：$pat"
 		else
@@ -2015,7 +2015,7 @@ done
 # ---- D2. 发版链镜像各司其职（ISSUE #196，2026-10-27 用户拍板）----
 #  镜像是三件事、三面镜像，互不顶替：
 #    · go 镜像        → build-binaries.sh 的后端预取 / 三架构交叉编译
-#    · node 镜像      → build-binaries.sh 的前端 vite、frontend-install.sh 的 npm ci
+#    · node 镜像      → build-binaries.sh 的前端 vite、frontend-install.sh 的 pnpm install
 #    · attachments    → release-plugin.sh 上传 Release 附件
 #                     （CNB 官方镜像的同步镜像；内容由上游同步决定，本仓库不自建；
 #                       2026-10-28 起「怎么调插件」收在这一个文件里，

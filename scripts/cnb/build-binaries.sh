@@ -178,7 +178,7 @@ GO_BUILD_TAGS="${GO_BUILD_TAGS:-}"
 # 本机原生平台只是**附加**项，不放进这里 —— 见 ensure_go_mod_deps 的说明。
 TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64 arm:7}"
 
-# npm 源（容器模式显式注入：容器不会继承宿主机的 .npmrc）
+# 依赖源（容器模式显式注入：容器不会继承宿主机的 .npmrc）
 NPM_REGISTRY="${NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
 
 MODULE="cnb.cool/liumou178/GoPanel"
@@ -195,7 +195,11 @@ log "版本=${BUILD_VERSION} 类型=${BUILD_CHANNEL} 提交=${GIT_COMMIT} 时间
 HAVE_HOST_GO=0
 command -v go >/dev/null 2>&1 && HAVE_HOST_GO=1
 HAVE_HOST_NODE=0
-if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then HAVE_HOST_NODE=1; fi
+# 前端一律走 pnpm：node 且（pnpm 或 corepack 托管）都就位才算「就地执行」
+if command -v node >/dev/null 2>&1 \
+	&& { command -v pnpm >/dev/null 2>&1 || command -v corepack >/dev/null 2>&1; }; then
+	HAVE_HOST_NODE=1
+fi
 
 DOCKER_BIN="${DOCKER:-}"
 if [ -z "$DOCKER_BIN" ]; then
@@ -514,7 +518,7 @@ $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags") GOOS=\"\${_native_pf%%/*
 #    （embed 的是空目录），而是统计端打开后整页 404 —— 所以这里必须两处都建。
 # ------------------------------------------------------------
 # ⚠️ 依赖安装与编译**分开存放于两处**（ISSUE #3：方便分别计时）：
-#    · dev 线先跑 scripts/cnb/frontend-install.sh（npm ci，独立 stage 计时），
+#    · dev 线先跑 scripts/cnb/frontend-install.sh（pnpm install，独立 stage 计时），
 #      再以 BINARY_SKIP_BACKEND=1 进本脚本（只做前端段）—— 两套前端产物
 #      （frontend/{management,statistics}/dist）是 go:embed 的嵌入目标，
 #      **同一 job 内跨 stage 传递**；
@@ -527,45 +531,48 @@ if [ "${BINARY_SKIP_FRONTEND:-0}" = "1" ]; then
 	log "跳过前端构建（BINARY_SKIP_FRONTEND=1，复用已有前端产物）"
 else
 	log "构建前端（Vite → frontend/*/dist）"
-	# 逐个前端工程：先在**宿主机侧**判断依赖是否最新（省掉不必要的 npm ci），
+	# 宿主机可能只有 corepack 托管的 pnpm；容器里则统一先用 corepack 激活 packageManager 指定的版本。
+	_FA_PNPM="pnpm"
+	if [ "$MODE" = "host" ] && ! command -v pnpm >/dev/null 2>&1; then _FA_PNPM="corepack pnpm"; fi
+	# 逐个前端工程：先在**宿主机侧**判断依赖是否最新（省掉不必要的 pnpm install），
 	# 再在 host / 容器里跑 vite build。两个工程的 lock 哈希与标记各算各的。
 	for _fa_dir in $FRONTEND_APPS; do
-		[ -f "$_fa_dir/package-lock.json" ] || die "缺少 $_fa_dir/package-lock.json（npm ci 必需）"
-		# 依赖安装提速：package-lock 未变化且 node_modules 完好时跳过 npm ci
-		# （npm ci 按设计全量删除重装，依赖没变的日常 push 白等数分钟）。
+		[ -f "$_fa_dir/pnpm-lock.yaml" ] || die "缺少 $_fa_dir/pnpm-lock.yaml（pnpm install 必需）"
+		# 依赖安装提速：pnpm-lock 未变化且 node_modules 完好时跳过 pnpm install
+		# （pnpm 不做全量删除重装，但依赖没变的日常 push 也没必要再跑一遍）。
 		# dev 线的正常入口是 frontend-install.sh（独立计时），走到这里说明依赖
 		# 还没装（本地直接跑本脚本 / release 线），故这里保留兜底安装。
-		_fa_lock_hash="$(sha256sum "$_fa_dir/package-lock.json" | cut -d' ' -f1)"
+		_fa_lock_hash="$(sha256sum "$_fa_dir/pnpm-lock.yaml" | cut -d' ' -f1)"
 		_fa_lock_mark="$_fa_dir/node_modules/.lock-hash"
 		_fa_need_install=1
 		if [ -d "$_fa_dir/node_modules" ] && [ -f "$_fa_lock_mark" ] \
 			&& [ "$(cat "$_fa_lock_mark" 2>/dev/null)" = "$_fa_lock_hash" ]; then
 			_fa_need_install=0
-			log "$_fa_dir 依赖未变化（package-lock 哈希一致），跳过 npm ci"
+			log "$_fa_dir 依赖未变化（pnpm-lock 哈希一致），跳过 pnpm install"
 		fi
 		_fa_install_snippet=""
 		if [ "$_fa_need_install" = "1" ]; then
-			_fa_install_snippet="npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_fa_lock_hash > node_modules/.lock-hash && "
+			_fa_install_snippet="$_FA_PNPM install --frozen-lockfile --config.confirmModulesPurge=false --fetch-timeout=600000 --fetch-retries=5 && printf '%s' $_fa_lock_hash > node_modules/.lock-hash && "
 		fi
 		# 依赖来自缓存镜像时 node_modules 已经在位，只是标记缺失/落后 —— 补上即可，
-		# 不必为一个标记重跑几分钟的 npm ci（缓存镜像 use 模式下就是这个形态）。
+		# 不必为一个标记重跑几分钟的 pnpm install（缓存镜像 use 模式下就是这个形态）。
 		if [ "$_fa_need_install" = "1" ] && [ -d "$_fa_dir/node_modules" ] \
 			&& [ -n "$(ls -A "$_fa_dir/node_modules" 2>/dev/null)" ]; then
 			printf '%s' "$_fa_lock_hash" > "$_fa_lock_mark" 2>/dev/null || true
 			_fa_need_install=0
-			log "$_fa_dir 依赖已在位（缓存镜像取出），补写 lock 标记后跳过 npm ci"
+			log "$_fa_dir 依赖已在位（缓存镜像取出），补写 lock 标记后跳过 pnpm install"
 		fi
-		log "构建 $_fa_dir（npm run build）"
+		log "构建 $_fa_dir（pnpm run build）"
 		if [ "$MODE" = "host" ]; then
 			(
 				cd "$_fa_dir"
-				$_fa_install_snippet npm run build
+				$_fa_install_snippet $_FA_PNPM run build
 			)
 		else
 			# 前端归 node 镜像（各司其职）：不借 go 镜像、也不借上传镜像。
-			# ⚠️ npm 源显式传参：容器里（HOME=/tmp）不会有宿主机的 .npmrc，
+			# ⚠️ 依赖源显式传参：容器里（HOME=/tmp）不会有宿主机的 .npmrc，
 			#    镜像自带的是官方源 —— 国内节点上那是几分钟的超时而不是加速。
-			docker_run "$NODE_IMAGE" "/src/$_fa_dir" "npm_config_registry='$NPM_REGISTRY' NPM_CONFIG_REGISTRY='$NPM_REGISTRY' $_fa_install_snippet npm run build"
+			docker_run "$NODE_IMAGE" "/src/$_fa_dir" "corepack enable >/dev/null 2>&1 || true; npm_config_registry='$NPM_REGISTRY' NPM_CONFIG_REGISTRY='$NPM_REGISTRY' $_fa_install_snippet pnpm run build"
 		fi
 	done
 	for _fa_dir in $FRONTEND_APPS; do

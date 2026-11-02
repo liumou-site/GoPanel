@@ -25,7 +25,7 @@ gvt_version = "1.9.1"
 
 # 包管理器（如 npm/pnpm/yarn）
 # Package manager (e.g. npm/pnpm/yarn)
-package_manager = "npm"
+package_manager = "pnpm"
 
 # 默认构建模式：dev（开发）/ test（测试）/ prod（生产），不设置则默认 dev
 # Default build mode: dev / test / prod, defaults to dev if unset
@@ -65,10 +65,10 @@ max_lines = 300
 enabled = true
 # 命令（如 npx、go）
 # Command (e.g. npx, go)
-command = "npx"
+command = "pnpm"
 # 命令参数
 # Command arguments
-args = ["--no-install", "prettier", "--check"]
+args = ["exec", "prettier", "--check"]
 # 排除目录（不参与此检查）
 # Directories excluded from this check
 exclude_dirs = ["dist", "node_modules"]
@@ -95,10 +95,10 @@ auto_fix = true
 enabled = true
 # 命令（如 npx、go）
 # Command (e.g. npx, go)
-command = "npx"
+command = "pnpm"
 # 命令参数
 # Command arguments
-args = ["--no-install", "oxlint", "--max-warnings", "0"]
+args = ["exec", "oxlint", "--max-warnings", "0"]
 
 # 检查失败后自动修复，然后阻断提交（提示重新暂存并提交）
 # Auto-fix on check failure, then block the commit (prompt to re-stage and re-commit)
@@ -127,10 +127,10 @@ enabled = false
 enabled = true
 # 命令（如 npx、go）
 # Command (e.g. npx, go)
-command = "npx"
+command = "pnpm"
 # 命令参数
 # Command arguments
-args = ["--no-install", "tsc", "--noEmit"]
+args = ["exec", "tsc", "--noEmit"]
 
 [inline_styles_template]
 # 模板内联样式检查 / Inline style template check
@@ -185,10 +185,10 @@ enabled = true
 enabled = true
 # 命令（如 npx、go）
 # Command (e.g. npx, go)
-command = "npx"
+command = "pnpm"
 # 命令参数
 # Command arguments
-args = ["vite", "build"]
+args = ["exec", "vite", "build"]
 
 # 构建模式：dev
 # Build mode: dev

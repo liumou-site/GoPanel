@@ -66,7 +66,7 @@ go env -w GOPROXY=https://goproxy.cn,direct   # 国内网络
 
 ```bash
 # 1. 前端构建（产物直接落在 go:embed 目标目录 frontend/management/dist，无复制）
-cd frontend/management && npm ci && npm run build && cd ../..
+cd frontend/management && pnpm install --frozen-lockfile && pnpm run build && cd ../..
 
 # 2. 编译后端（SPA 经 go:embed 打进二进制，随二进制一起发布）
 go build -o GoPanel .        # 唯一入口（仓库根 main.go）
@@ -91,8 +91,8 @@ gvt hook -t                         # 提交前质量门禁（暂存文件）/ -
 
 ```bash
 cd frontend/management
-npm ci
-npm run dev        # http://localhost:3003，/api /captcha /term /server 代理到后端
+pnpm install --frozen-lockfile
+pnpm run dev        # http://localhost:3003，/api /captcha /term /server 代理到后端
 ```
 
 代理目标由 `frontend/management/.env.development` 的 `VITE_API_PROXY_TARGET` 控制。

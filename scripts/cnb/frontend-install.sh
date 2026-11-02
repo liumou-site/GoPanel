@@ -3,19 +3,19 @@
 #  管理端前端依赖安装（独立计时步骤：dev 二进制线的「前端依赖安装」）
 #
 #  只为**独立计时**而存在：把 build-binaries.sh 里原先与编译糅在一起的
-#  `npm ci` 单独跑成一步，流水线日志里就能看到「装依赖」和「编译」各自多久
+#  `pnpm install` 单独跑成一步，流水线日志里就能看到「装依赖」和「编译」各自多久
 #  （ISSUE #3 用户诉求：拆分明细步骤看耗时，便于针对性优化）。
 #
 #  ── 跳过条件（与编译脚本的前端口径完全一致）────────────────
 #  依赖已是最新时**不做任何事直接返回 0**：
 #    · frontend/management/node_modules 存在，
-#    · 且 node_modules/.lock-hash 等于 package-lock.json 的 sha256。
-#  这样「依赖没变的日常 push」不会白等数分钟 npm ci（原逻辑就有的优化，
+#    · 且 node_modules/.lock-hash 等于 pnpm-lock.yaml 的 sha256。
+#  这样「依赖没变的日常 push」不会白等数分钟 pnpm install（原逻辑就有的优化，
 #  拆分时保留；编译步骤则靠 BINARY_SKIP_FRONTEND=1 直接吃已有产物）。
 #
 #  ── 两个前端目录都要装（ISSUE #188）─────────────────────────
 #  管理端（frontend/management）与统计站（frontend/statistics）是两套独立的
-#  vite 工程、各自一份 package-lock；两处产物都被 go:embed 嵌入二进制
+#  vite 工程、各自一份 pnpm-lock.yaml；两处产物都被 go:embed 嵌入二进制
 #  （frontend/embed.go），所以依赖安装必须两边都做，否则后端编译会因为
 #  找不到 statistics/dist 的产物而嵌入空目录（统计端打开就是 404）。
 #  跳过条件按目录各自判断：谁的锁清单没变就跳过谁。
@@ -27,7 +27,7 @@
 #    BINARY_INSTALL_MODE   host | docker（同 build-binaries.sh 的 BINARY_MODE）
 #    NODE_IMAGE            容器模式下借用的 node 镜像
 #                          （默认同 .cnb/env.yml 的 NODE_IMAGE）
-#    NPM_REGISTRY          npm 源（默认 registry.npmmirror.com）
+#    NPM_REGISTRY          依赖源（默认 registry.npmmirror.com）
 #  ⚠️ 与 build-binaries.sh 的 MODE 判定保持一致：宿主机只有同时具备
 #     go 与 node 才算「就地执行」，否则借节点 docker 跑工具链容器。
 # ============================================================
@@ -73,18 +73,18 @@ die() {
 # ------------------------------------------------------------
 _pending=""
 for _dir in $FRONTEND_DIRS; do
-	[ -f "$_dir/package-lock.json" ] || die "缺少 $_dir/package-lock.json（npm ci 必需）"
-	_hash="$(sha256sum "$_dir/package-lock.json" | cut -d' ' -f1)"
+	[ -f "$_dir/pnpm-lock.yaml" ] || die "缺少 $_dir/pnpm-lock.yaml（pnpm install 必需）"
+	_hash="$(sha256sum "$_dir/pnpm-lock.yaml" | cut -d' ' -f1)"
 	_mark="$_dir/node_modules/.lock-hash"
 	if [ -d "$_dir/node_modules" ] && [ -f "$_mark" ] \
 		&& [ "$(cat "$_mark" 2>/dev/null)" = "$_hash" ]; then
-		log "$_dir 依赖未变化（package-lock 哈希一致），跳过"
+		log "$_dir 依赖未变化（pnpm-lock 哈希一致），跳过"
 		continue
 	fi
 	_pending="$_pending $_dir"
 done
 if [ -z "$_pending" ]; then
-	log "全部前端依赖均为最新，跳过 npm ci"
+	log "全部前端依赖均为最新，跳过 pnpm install"
 	exit 0
 fi
 log "待安装依赖的目录：$_pending"
@@ -95,7 +95,11 @@ log "待安装依赖的目录：$_pending"
 HAVE_HOST_GO=0
 command -v go >/dev/null 2>&1 && HAVE_HOST_GO=1
 HAVE_HOST_NODE=0
-if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then HAVE_HOST_NODE=1; fi
+# 宿主机判定：node 且（pnpm 或 corepack 托管的 pnpm）都就位才算「就地执行」
+if command -v node >/dev/null 2>&1 \
+	&& { command -v pnpm >/dev/null 2>&1 || command -v corepack >/dev/null 2>&1; }; then
+	HAVE_HOST_NODE=1
+fi
 
 DOCKER_BIN="${DOCKER:-}"
 if [ -z "$DOCKER_BIN" ]; then
@@ -123,32 +127,35 @@ log "工具链模式：$MODE（宿主机 go=$HAVE_HOST_GO node=$HAVE_HOST_NODE d
 CONTAINER_UID="$(id -u 2>/dev/null || echo 0)"
 CONTAINER_GID="$(id -g 2>/dev/null || echo 0)"
 
-# npm ci：与 build-binaries.sh 同一串参数（超时 / 重试 / 写 lock 标记）。
+# pnpm install：与 build-binaries.sh 同一串参数（超时 / 重试 / 写 lock 标记）。
 # 每个目录的 lock 哈希不同，故按目录生成命令（标记必须写「该目录自己的」哈希）。
-npm_ci_cmd() {
+# 只输出 install 之后的参数串，调用方负责在前面拼 pnpm（或 corepack pnpm）。
+pnpm_install_args() {
 	_dir="$1"
-	_hash="$(sha256sum "$_dir/package-lock.json" | cut -d' ' -f1)"
-	printf "npm ci --no-audit --no-fund --fetch-timeout=600000 --fetch-retries=5 && printf '%%s' %s > node_modules/.lock-hash" "$_hash"
+	_hash="$(sha256sum "$_dir/pnpm-lock.yaml" | cut -d' ' -f1)"
+	printf "install --frozen-lockfile --config.confirmModulesPurge=false --fetch-timeout=600000 --fetch-retries=5 && printf '%%s' %s > node_modules/.lock-hash" "$_hash"
 }
 
 if [ "$MODE" = "host" ]; then
 	if [ "$HAVE_HOST_NODE" != "1" ]; then
-		die "宿主机缺少 node/npm，且没有可用的 docker 引擎 —— 无法安装前端依赖。
+		die "宿主机缺少 node/pnpm，且没有可用的 docker 引擎 —— 无法安装前端依赖。
       · node：$([ "$HAVE_HOST_NODE" = 1 ] && echo 有 || echo 缺)
       · docker：${DOCKER_BIN:-未找到}
       dev 线（自托管节点）节点自带 docker 即可；release 线 job 自带 node。"
 	fi
-	log "就地执行 npm ci（$(node -v)）"
+	PNPM_CMD="pnpm"
+	command -v pnpm >/dev/null 2>&1 || PNPM_CMD="corepack pnpm"
+	log "就地执行 pnpm install（$(node -v)）"
 	for _dir in $_pending; do
 		log "  · $_dir"
 		(
 			cd "$_dir"
-			sh -c "$(npm_ci_cmd "$_dir")"
+			sh -c "$PNPM_CMD $(pnpm_install_args "$_dir")"
 		)
 	done
 else
 	[ "$DOCKER_READY" = "1" ] || die "选择的 docker 模式但引擎不可用（docker info 失败）：${DOCKER_BIN:-未找到}"
-	log "借节点 docker 执行 npm ci（镜像 $NODE_IMAGE）"
+	log "借节点 docker 执行 pnpm install（镜像 $NODE_IMAGE）"
 	# 进容器之前先确保镜像在本地（显式 pull + 有限重试，ISSUE #174）
 	cnb_pull_image "$DOCKER_BIN" "$NODE_IMAGE" ||
 		die "工具链镜像不可用（拉取重试后仍失败）：$NODE_IMAGE
@@ -163,19 +170,19 @@ else
 			-e NPM_CONFIG_REGISTRY="$NPM_REGISTRY" \
 			-v "$ROOT_DIR:/src" \
 			-w "/src/$_dir" \
-			"$NODE_IMAGE" sh -c "$(npm_ci_cmd "$_dir")"
+			"$NODE_IMAGE" sh -c "corepack enable >/dev/null 2>&1 || true; pnpm $(pnpm_install_args "$_dir")"
 	done
 fi
 
 log "前端依赖安装完成：$_pending"
 
-# ⚠️ 收尾必须把 lock 哈希写实的**当前值**：npm ci 成功但 .lock-hash 落后一步时，
+# ⚠️ 收尾必须把 lock 哈希写实的**当前值**：pnpm install 成功但 .lock-hash 落后一步时，
 #    下一步（「前端编译」走的 build-binaries.sh 兜底安装）会以为依赖没装而再
-#    npm ci 一遍 —— 白等数分钟。依赖来自缓存镜像时这一点更要紧：
-#    缓存是「按 package-lock 的哈希」做的标记，标记对不上等于没缓存。
+#    pnpm install 一遍 —— 白等数分钟。依赖来自缓存镜像时这一点更要紧：
+#    缓存是「按 pnpm-lock 的哈希」做的标记，标记对不上等于没缓存。
 #    已是最新时上面的「跳过」分支已经 return，走到这里的都是真装过依赖的路径。
 for _dir in $_pending; do
 	[ -d "$_dir/node_modules" ] || continue
-	printf '%s' "$(sha256sum "$_dir/package-lock.json" | cut -d' ' -f1)" \
+	printf '%s' "$(sha256sum "$_dir/pnpm-lock.yaml" | cut -d' ' -f1)" \
 		>"$_dir/node_modules/.lock-hash" 2>/dev/null || true
 done

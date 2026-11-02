@@ -24,10 +24,10 @@ frontend/vitepress/
 
 ```bash
 cd frontend/vitepress
-npm install
-npm run dev        # 本地预览（默认 5173）
-npm run build      # 产出 .vitepress/dist
-npm run preview    # 预览构建产物
+pnpm install
+pnpm run dev        # 本地预览（默认 5173）
+pnpm run build      # 产出 .vitepress/dist
+pnpm run preview    # 预览构建产物
 ```
 
 > `node_modules/`、`.vitepress/dist/`、`.vitepress/cache/` 均由

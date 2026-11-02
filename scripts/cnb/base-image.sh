@@ -10,11 +10,11 @@
 #  ── 它解决的是什么 ──────────────────────────────────────────
 #  dev 二进制线每个 stage 都在**新工作区**里跑（路径带构建号），
 #  模块缓存若放工作区内等于每次从零：
-#    · `go mod download`（三目标平台）与 `npm ci` 每次全量走网络；
-#    · 真正编进二进制的依赖集**由 go.mod / go.sum / 两套 package-lock.json 决定**，
+#    · `go mod download`（三目标平台）与 `pnpm install` 每次全量走网络；
+#    · 真正编进二进制的依赖集**由 go.mod / go.sum / 两套 pnpm-lock.yaml 决定**，
 #      源码变了依赖没变 —— 这部分重复下载是纯浪费。
 #  本脚本把这份「依赖债」固化成一层镜像：
-#    · **指纹 = sha256(go.mod + go.sum + frontend/{management,statistics}/package-lock.json)**；
+#    · **指纹 = sha256(go.mod + go.sum + frontend/{management,statistics}/pnpm-lock.yaml)**；
 #    · 指纹命中（制品库里已有该 tag 的镜像）→ **跳过构建**，直接复用；
 #    · 指纹未命中 → 构建并推送，供后续构建（乃至其他节点）复用。
 #  指纹只跟依赖清单走：改业务代码不会触发重建，改依赖才会。
@@ -27,7 +27,7 @@
 #  store 口径重建 node_modules，既不用 _cacache、也覆盖不了已装结果；而只读挂
 #  进去的 node_modules 会让 pnpm / vite 连 slot 与 .vite-temp 都建不出来
 #  （ISSUE #165）。所以 use 模式**只取 Go 模块缓存**，前端的依赖安装回到
-#  frontend-install.sh 自己 npm ci（锁清单哈希一致时跳过）。
+#  frontend-install.sh 自己 pnpm install（锁清单哈希一致时跳过）。
 #  ⚠️ 缓存根必须落在**工作区之外**：gvt 的后端模块 dir="."，会走遍全仓；
 #     仓库内多出几百兆模块缓存会被当成源码扫描（gofmt / 行数 / TODO 必红），
 #     且它不读 .gitignore —— 现场见 ISSUE #165：构建 cnb-709-1k4s01fdm 把
@@ -134,9 +134,9 @@ if [ -n "$ENGINE" ] && "$ENGINE" info >/dev/null 2>&1; then ENGINE_OK=1; fi
 fingerprint() {
 	# 三个文件共同决定「编进二进制的依赖集」：
 	#   go.mod / go.sum           → Go 模块
-	#   package-lock.json         → 管理端前端依赖（go:embed 的输入）
+	#   pnpm-lock.yaml            → 管理端前端依赖（go:embed 的输入）
 	# 缺失的文件用固定占位，保证指纹总是可算（缺文件本身会被别的门禁拦住）。
-	_fp_files="go.mod go.sum frontend/management/package-lock.json"
+	_fp_files="go.mod go.sum frontend/management/pnpm-lock.yaml"
 	_fp_in=""
 	for _f in $_fp_files; do
 		if [ -f "$_f" ]; then
@@ -250,7 +250,7 @@ do_build() {
 		return 0
 	fi
 
-	log "指纹未命中 → 构建缓存镜像（go mod download + npm ci）"
+	log "指纹未命中 → 构建缓存镜像（go mod download + pnpm install）"
 	# 与 build-binaries.sh 同口径的构建参数（模块图必须一致）
 	"$ENGINE" build --pull \
 		-f "$DOCKERFILE" \
@@ -392,7 +392,7 @@ do_use() {
 	# _cacache、也覆盖不了已装结果；而那份 node_modules 被只读挂进容器时，
 	# pnpm / vite 连 slot 与 .vite-temp 都建不出来（构建 cnb-709-1k4s01fdm-005 即
 	# 「Read-only file system」判红）。取出来没人用 = 每次白拷几百兆。
-	# 二进制线的前端依赖由 frontend-install.sh 自己 npm ci（锁清单哈希一致时跳过）。
+	# 二进制线的前端依赖由 frontend-install.sh 自己 pnpm install（锁清单哈希一致时跳过）。
 	log "npm 缓存与前端依赖：按当前口径不取出（唯一消费者前端检查已改为不挂缓存）"
 
 	log "缓存复用完成（Go 模块缓存），后续 Go 步骤不再全量下载"

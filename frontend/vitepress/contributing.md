@@ -9,7 +9,7 @@
 
 1. 确认能编译：`go build -o GoPanel .`
 2. 通过代码质量检查：`gvt hook -t`（暂存文件）或 `gvt hook -a`（全量）
-3. 前端改动跑 `npm run typecheck` 与 `npm run lint`
+3. 前端改动跑 `pnpm run typecheck` 与 `pnpm run lint`
 4. 涉及接口的改动同步更新 `docs/swagger.yaml` / `docs/swagger.json`
 5. 行为变更在 `CHANGELOG.md` 追加条目
 

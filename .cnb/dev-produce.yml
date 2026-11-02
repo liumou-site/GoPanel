@@ -208,7 +208,7 @@
 #  ── ISSUE #3：为什么要拆成 5 个 stage ────────────────────────
 #  用户诉求（原文）：二进制流水线看不到每个主要步骤的耗时，无法针对性优化。
 #  原先「构建 + 发布」挤在一个 stage，平台只报一个总时长；现在拆成：
-#    ① 前端依赖安装    scripts/cnb/frontend-install.sh（npm ci）
+#    ① 前端依赖安装    scripts/cnb/frontend-install.sh（pnpm install）
 #    ② 前端编译        build-binaries.sh（SKIP_BACKEND=1）
 #                      → frontend/management/dist（go:embed 的嵌入目标）
 #    ③ 后端依赖安装    build-binaries.sh（SKIP_FRONTEND=1 SKIP_COMPILE=1）→ 仅 go mod download
@@ -250,7 +250,7 @@
 #  ── 落点：**独立流水线 + await/resolve 协作**────────────────
 #  ① 一条**独立的并行流水线**（.base-image-cnb，挂在 .cnb/dev.yml 的
 #     push 数组里，与 dev-binary / website / gvt-* 并列）负责「依赖缓存镜像」：
-#       · prepare   算依赖指纹（sha256(go.mod + go.sum + package-lock.json
+#       · prepare   算依赖指纹（sha256(go.mod + go.sum + pnpm-lock.yaml
 #                   + Dockerfile)），判定制品库里是否已有该 tag；
 #       · build     **仅指纹未命中时**真正构建并推送（命中 = 跳过）；
 #       · resolve   无论构建还是跳过，最后都发一次 `cnb:resolve`。
@@ -269,7 +269,7 @@
 #  ── 镜像里只有依赖清单，没有源码（用户二轮原话的落点）───────
 #  「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载」：
 #  Dockerfile.deps 两段都只 COPY 依赖清单（go.mod + go.sum、
-#  package.json + package-lock.json），**业务源码不参与构建** ——
+#  package.json + pnpm-lock.yaml），**业务源码不参与构建** ——
 #  于是改代码不会让这两层失效，改依赖才重建（指纹决定），镜像层数也少。
 #
 #  ── 为什么用镜像而不是节点目录缓存 ──────────────────────────
@@ -418,8 +418,8 @@
     set -e
     # 国内镜像加速：npm 全部走国内源（脚本内会再次 source 兜底）
     . scripts/cnb/mirror-env.sh
-    # npm ci（package-lock 哈希一致时自动跳过，不会白等）
-    bash scripts/cnb/stage-time.sh "前端依赖安装（npm ci）" bash scripts/cnb/frontend-install.sh
+    # pnpm install（pnpm-lock 哈希一致时自动跳过，不会白等）
+    bash scripts/cnb/stage-time.sh "前端依赖安装（pnpm install）" bash scripts/cnb/frontend-install.sh
 
 # 前端编译：复用上一步的 node_modules，只跑 vite build
 .dev-build-frontend-compile-cnb: &dev-build-frontend-compile-cnb

@@ -93,7 +93,9 @@ fi
 SITE_BUILD_CMD='
 set -e
 node -v
-npm -v
+# 依赖一律走 pnpm（版本由 package.json 的 packageManager 经 corepack 决定）
+corepack enable >/dev/null 2>&1 || true
+pnpm -v
 # ⚠️ VitePress 的「最后更新于」（themeConfig.lastUpdated）会调用 `git log -1` 取
 #    文件时间戳；node:22-alpine 里**没有 git**，spawn 抛 ENOENT 直接让 build 判红
 #    （构建 cnb-ee2-1k3jfl2ia-005：`[vitepress] spawn git ENOENT`）。
@@ -106,10 +108,10 @@ else
 fi
 # 步骤级计时（ISSUE #3）：装依赖 vs 构建，快慢是两种优化方向
 _t0=$(date +%s)
-npm ci --no-audit --no-fund
+pnpm install --frozen-lockfile
 echo ">>> 官网依赖安装用时 $(( $(date +%s) - _t0 ))s"
 _t1=$(date +%s)
-npm run build
+pnpm run build
 echo ">>> 官网编译用时 $(( $(date +%s) - _t1 ))s"
 echo ">>> 官网构建完成：$(find .vitepress/dist -type f | wc -l) 个文件"
 '
@@ -124,13 +126,14 @@ if [ -n "$SITE_ENGINE" ]; then
 		echo "   · 明细见上方 [toolchain-image] 的输出；可用 CNB_IMAGE_PULL_RETRY 放大重试次数。" >&2
 		exit 1
 	}
-	echo ">>> [官网构建] npm 源：$NPM_REGISTRY"
+	echo ">>> [官网构建] 依赖源：$NPM_REGISTRY"
 	# shellcheck disable=SC2016  # $SITE_BUILD_CMD 需在容器内展开，不能由宿主机替换
 	"$SITE_ENGINE" run --rm \
 		-v "$PWD/$SITE_DIR:/site" -w /site \
 		-e CI=true \
 		-e "npm_config_registry=$NPM_REGISTRY" \
 		-e "NPM_CONFIG_REGISTRY=$NPM_REGISTRY" \
+		-e "COREPACK_NPM_REGISTRY=$NPM_REGISTRY" \
 		"$SITE_NODE_IMAGE" sh -c "$SITE_BUILD_CMD"
 else
 	if ! command -v node >/dev/null 2>&1; then
@@ -140,14 +143,15 @@ else
 		echo "     ② 或给该节点开启 useDocker（容器模式，平台注入 node 后走就地执行）。" >&2
 		exit 1
 	fi
-	echo ">>> [官网构建] 就地执行（node $(node -v)），npm 源：$NPM_REGISTRY"
+	echo ">>> [官网构建] 就地执行（node $(node -v)），依赖源：$NPM_REGISTRY"
 	cd "$SITE_DIR"
-	# 就地对执行时用 npm 参数确保源生效（容器场景 npmrc 可能指向官方源）
+	# 就地执行时显式带 registry 确保源生效（容器场景 npmrc 可能指向官方源）
+	command -v pnpm >/dev/null 2>&1 || corepack enable >/dev/null 2>&1 || true
 	_t0=$(date +%s)
-	npm ci --no-audit --no-fund --registry="$NPM_REGISTRY"
+	pnpm install --frozen-lockfile --registry="$NPM_REGISTRY"
 	echo ">>> 官网依赖安装用时 $(( $(date +%s) - _t0 ))s"
 	_t1=$(date +%s)
-	npm run build
+	pnpm run build
 	echo ">>> 官网编译用时 $(( $(date +%s) - _t1 ))s"
 	echo ">>> 官网构建完成：$(find .vitepress/dist -type f | wc -l) 个文件"
 fi

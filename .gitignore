@@ -110,8 +110,8 @@ yarn-error.log*
 go.work
 go.work.sum
 
-# 根目录 lockfile 不入库（frontend/management/package-lock.json 必须纳入版本控制，
-# Dockerfile 依赖 npm ci 使用 lockfile 做可复现构建）
+# 根目录 lockfile 不入库（frontend/*/pnpm-lock.yaml 必须纳入版本控制，
+# Dockerfile 与 CI 依赖 pnpm install --frozen-lockfile 做可复现构建）
 /package-lock.json
 
 # 上传目录（运行期数据，仅保留 .gitkeep 占位）
