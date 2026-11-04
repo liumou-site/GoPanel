@@ -35,6 +35,10 @@ type violation struct {
 
 func main() {
 	maxLines := flag.Int("max-lines", 300, "单文件行数上限")
+	// 测试文件独立上限（默认 500）：与 gvt line_count 的口径同源 ——
+	// 表驱动测试 / 用例密集的测试文件天然比业务代码长，同一刀切会逼着
+	// 把测试拆碎反而伤害可读性。_test.go 结尾的文件适用这一档。
+	testMaxLines := flag.Int("test-max-lines", 500, "测试文件（_test.go）行数上限")
 	flag.Parse()
 
 	roots := flag.Args()
@@ -85,7 +89,11 @@ func main() {
 				return err
 			}
 			checked++
-			if n > *maxLines {
+			limit := *maxLines
+			if strings.HasSuffix(path, "_test.go") {
+				limit = *testMaxLines
+			}
+			if n > limit {
 				violations = append(violations, violation{path: path, lines: n})
 			}
 			return nil
@@ -104,9 +112,10 @@ func main() {
 	})
 
 	if len(violations) > 0 {
-		fmt.Fprintf(os.Stderr, "checkline: %d 个文件超过 %d 行上限：\n", len(violations), *maxLines)
+		fmt.Fprintf(os.Stderr, "checkline: %d 个文件超过行数上限（业务 %d / 测试 %d）：\n",
+			len(violations), *maxLines, *testMaxLines)
 		for _, v := range violations {
-			fmt.Fprintf(os.Stderr, "  %s: %d 行 > %d\n", v.path, v.lines, *maxLines)
+			fmt.Fprintf(os.Stderr, "  %s: %d 行\n", v.path, v.lines)
 		}
 		fmt.Fprintf(os.Stderr, "checkline: 已检查 %d 个文件，未通过\n", checked)
 		os.Exit(1)
