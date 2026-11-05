@@ -81,7 +81,17 @@ func pumpGuacdToWS(session *guacdSession, writer *wsWriter, diag *pumpDiag) chan
 			}
 			diag.setOpcode(instruction.Opcode)
 			switch instruction.Opcode {
-			case `args`, `ready`, `nop`:
+			case `args`, `ready`:
+				continue
+			case `nop`:
+				// Guacamole 协议要求 nop 的接收方回送一条 nop（双方以此确认
+				// 对端存活）。浏览器侧的保活走隧道内部 ping（由 pumpWSToGuacd
+				// 过滤），到不了 guacd —— 本桥代为应答，否则画面静止时 guacd
+				// 侧只发不收，链路可能在空闲期被网关掐断。
+				if err := session.write([]byte(NewInstruction(`nop`).Encode())); err != nil {
+					diag.setGuacdError(err.Error())
+					return
+				}
 				continue
 			case `error`:
 				// guacd 的原文是唯一说得清病因的东西（VNC 拒绝 / 口令不对 /

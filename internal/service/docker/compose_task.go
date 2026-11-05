@@ -15,6 +15,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -76,15 +77,30 @@ func taskStepWriteCompose(tc *composeTaskContext) tasksvc.StepFunc {
 
 // taskStepResolveImages 解析编排引用的镜像清单：
 // docker compose config --format json 优先（含 .env 插值），
-// 失败时回退直接解析 YAML 文本（不插值，适用于字面量镜像名）。
+// 失败时回退直接解析 YAML 文本 —— 先按 compose 语义用同目录 .env 插值
+// （商店应用的编排模板按规范保留 ${VAR} 占位，实际取值在 .env），
+// 仍未解析的占位逐条提示；镜像清单为空且存在未解析占位时判定失败，
+// 不再静默跳过（把「没拉镜像」伪装成「本地构建」会毁掉强制更新的意义）。
 func taskStepResolveImages(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		images, err := composeConfigImages(tc.configPath)
 		if err != nil {
 			r.Logf(`docker compose config 解析失败（%v），回退 YAML 直析`, err)
-			images, err = composeYAMLImages(tc.content)
+			var unresolved []string
+			env, envErr := loadEnvFile(filepath.Join(filepath.Dir(tc.configPath), `.env`))
+			if envErr != nil {
+				r.Logf(`⚠ 读取 .env 失败（%v），按未插值文本解析`, envErr)
+			}
+			images, unresolved, err = composeYAMLImagesWithEnv(tc.content, env)
 			if err != nil {
 				return fmt.Errorf(`解析镜像清单失败: %v`, err)
+			}
+			for _, name := range unresolved {
+				r.Logf(`⚠ 变量 %s 未在 .env 定义，其引用保持原样（对应镜像不会参与拉取）`, name)
+			}
+			if len(images) == 0 && len(unresolved) > 0 {
+				return fmt.Errorf(`编排引用的镜像全部依赖未定义变量（%s），拒绝在镜像未更新的情况下重建容器；请补全 .env 后重试`,
+					strings.Join(unresolved, `、`))
 			}
 		}
 		if len(images) == 0 {
@@ -132,13 +148,13 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 
 // taskStepRecreate 重建容器：docker compose up -d --force-recreate
 // （镜像已由上一步拉好，不再带 --pull always 重复拉取）
+//
+// ⚠️ 不再手动回放命令输出：runInTask → rt.Exec 已把输出逐行写进任务日志，
+// 这里再 splitLogLines 回放一遍会让每一行都出现两次（用户现场：Recreate /
+// Started 各出现两遍，看起来像容器被建了两次）。
 func taskStepRecreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		out, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r)
-		for _, line := range splitLogLines(out) {
-			r.Logf(`%s`, line)
-		}
-		if err != nil {
+		if _, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
 			return fmt.Errorf(`重建容器失败: %v`, err)
 		}
 		r.SetResult(`编排 [%s] 已更新：镜像拉取并重建容器完成`, tc.project)

@@ -29,7 +29,7 @@ services:
   db:
     image: postgres:16
 `
-	images, err := composeYAMLImages(content)
+	images, _, err := composeYAMLImagesWithEnv(content, nil)
 	if err != nil {
 		t.Fatalf(`解析失败: %v`, err)
 	}

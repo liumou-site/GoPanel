@@ -151,13 +151,12 @@ func taskStepCreateComposeDir(tc *composeTaskContext) tasksvc.StepFunc {
 }
 
 // taskStepUpCreate 首次启动服务：docker compose up -d（新编排无需 --force-recreate）。
+//
+// ⚠️ 不再手动回放命令输出：runInTask → rt.Exec 已把输出逐行写进任务日志，
+// 再回放一遍会让每一行出现两次（与 compose_task.go 的 taskStepRecreate 同坑）。
 func taskStepUpCreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		out, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r)
-		for _, line := range splitLogLines(out) {
-			r.Logf(`%s`, line)
-		}
-		if err != nil {
+		if _, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
 			return fmt.Errorf(`启动服务失败: %v`, err)
 		}
 		r.SetResult(`编排 [%s] 创建完成`, tc.project)

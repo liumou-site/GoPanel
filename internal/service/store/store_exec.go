@@ -127,7 +127,13 @@ func storeComposeImagesInTask(ctx context.Context, r *tasksvc.Runner, workDir st
 }
 
 // parseStoreComposeImages 从 docker compose config --format json 的输出提取
-// 镜像清单并去重（空镜像 / 未解析 ${VAR} 占位跳过）
+// 镜像清单并去重（空镜像 / 未解析 ${VAR} 占位跳过）。
+//
+// ⚠️ 执行器返回合并输出（stdout + stderr）：compose 对未定义变量的插值告警
+// （如应用模板声明了 ${ICP_RECORD} 而 .env 未定义）会混在 JSON 前面，直接
+// Unmarshal 的现场是 `invalid character 'i' in literal true (expecting 'r')`
+// （解析器把 `time=` 的 `t` 当成 `true` 的开头）。先定位 JSON 起点再用
+// Decoder 只取第一个 JSON 值，与 docker 侧 composeJSONImages 同一判据。
 func parseStoreComposeImages(out string) ([]string, error) {
 	var cfg struct {
 		Services map[string]struct {
@@ -135,7 +141,13 @@ func parseStoreComposeImages(out string) ([]string, error) {
 		} `json:"services"`
 	}
 	if err := json.Unmarshal([]byte(out), &cfg); err != nil {
-		return nil, fmt.Errorf(`config 输出解析失败: %v`, err)
+		start := strings.IndexByte(out, '{')
+		if start < 0 {
+			return nil, fmt.Errorf(`config 输出解析失败: %v`, err)
+		}
+		if err := json.NewDecoder(strings.NewReader(out[start:])).Decode(&cfg); err != nil {
+			return nil, fmt.Errorf(`config 输出解析失败: %v`, err)
+		}
 	}
 	images := make([]string, 0, len(cfg.Services))
 	seen := map[string]bool{}

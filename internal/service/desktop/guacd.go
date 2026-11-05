@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -45,6 +46,10 @@ type clientInfo struct {
 type guacdSession struct {
 	conn   net.Conn           // 底层 TCP 连接（握手后进入交互阶段）
 	reader *instructionReader // 指令读取器（跨分块）
+	// mu 串行化写操作（2026-11-06 起 pumpGuacdToWS 也要回写 nop 应答，
+	// 与 pumpWSToGuacd 的浏览器指令转发成为两个写来源；并发写裸 TCP 会
+	// 交叉拼坏指令流）
+	mu sync.Mutex
 }
 
 // guacdDialParams 拨号与握手的入参（超时单独成字段：链路探测必须比正式连接更急）。
@@ -167,6 +172,8 @@ func instructionErrorText(instruction *Instruction) string {
 
 // write 写入一条已编码指令。
 func (s *guacdSession) write(data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err := s.conn.SetWriteDeadline(time.Now().Add(desktopWriteWait)); err != nil {
 		return err
 	}
