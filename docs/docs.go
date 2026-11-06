@@ -10666,6 +10666,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/settings/timezone/list": {
+            "get": {
+                "description": "枚举 zoneinfo 下全部可用时区（IANA 名称），Asia/Shanghai 置顶、UTC 次之，供前端下拉模糊搜索",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "可用时区列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/tls": {
             "get": {
                 "description": "面板端口 HTTPS 运行态、当前证书源（自建 CA / 自定义）、两套证书摘要与实际生效证书",
@@ -21300,25 +21320,17 @@ const docTemplate = `{
                 }
             }
         }
-    },
-    "securityDefinitions": {
-        "BearerAuth": {
-            "description": "登录后获取的 Token，格式：Bearer {token}",
-            "type": "apiKey",
-            "name": "Authorization",
-            "in": "header"
-        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "5.2.11",
-	Host:             "localhost:12395",
-	BasePath:         "/",
-	Schemes:          []string{"http", "https"},
-	Title:            "GoPanel API Documentation",
-	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
+	Version:          "",
+	Host:             "",
+	BasePath:         "",
+	Schemes:          []string{},
+	Title:            "",
+	Description:      "",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

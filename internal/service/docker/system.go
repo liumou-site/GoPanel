@@ -104,16 +104,37 @@ func (s *Service) Info() (*SystemInfo, error) {
 	//    Σ各镜像累计大小（`docker images` 的 SIZE 相加）不是这个数，也不在概览页
 	//    出现：它含共享层、会明显高估，正是 ISSUE #140 要避免的「看着像占用，
 	//    其实不是」。（镜像列表逐条的 SIZE 仍是累计大小，口径与 docker CLI 一致。）
-	if du, err := cli.DiskUsage(ctx, client.DiskUsageOptions{}); err == nil {
+	// ⚠️ system df 要遍历数据根统计层大小，比普通查询慢得多（见 spaceTimeout 注释），
+	//    不能与上面的版本查询共用 30s context —— 否则镜像/层数多时必然超时，
+	//    磁盘占用与卷数量全部静默归 0（概览页「数据一直是 0」的根因）。
+	sctx, scancel := withTimeout(spaceTimeout)
+	defer scancel()
+	duOK := false
+	if du, err := cli.DiskUsage(sctx, client.DiskUsageOptions{}); err == nil {
+		duOK = true
 		out.ImagesSize = du.Images.TotalSize
 		out.ContainersSize = du.Containers.TotalSize
 		out.VolumesSize = du.Volumes.TotalSize
 		out.Volumes = int(du.Volumes.TotalCount)
 		out.BuildCacheSize = du.BuildCache.TotalSize
+	} else {
+		logger.Warn(`查询 Docker 磁盘占用失败，概览磁盘占用将显示为 0`, zap.Error(err))
 	}
 	// 网络数量单独查询
 	if nets, err := cli.NetworkList(ctx, client.NetworkListOptions{}); err == nil {
 		out.Networks = len(nets.Items)
+	} else {
+		logger.Warn(`查询 Docker 网络列表失败，概览网络数将显示为 0`, zap.Error(err))
+	}
+	// 磁盘扫描失败时用卷列表轻量兜底，避免卷数量误显示为 0
+	if !duOK {
+		vctx, vcancel := withTimeout(queryTimeout)
+		defer vcancel()
+		if vols, err := cli.VolumeList(vctx, client.VolumeListOptions{}); err == nil {
+			out.Volumes = len(vols.Items)
+		} else {
+			logger.Warn(`查询 Docker 卷列表失败，概览卷数量将显示为 0`, zap.Error(err))
+		}
 	}
 	return out, nil
 }

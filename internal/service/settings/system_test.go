@@ -4,6 +4,7 @@
 package settings
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +80,29 @@ func TestNTPTimeRoundTrip(t *testing.T) {
 			if diff < -5*time.Millisecond || diff > 5*time.Millisecond {
 				t.Fatalf("亚秒往返误差过大: %v", diff)
 			}
+		}
+	}
+}
+
+// TestTimezoneList 时区列表：宿主有 zoneinfo 时上海置顶、不含杂项且全部可过校验。
+func TestTimezoneList(t *testing.T) {
+	if _, err := os.Stat(zoneinfoDir); err != nil {
+		t.Skip(`宿主无 zoneinfo 目录，跳过`)
+	}
+	zones := TimezoneList()
+	if len(zones) == 0 {
+		t.Fatalf("时区列表不应为空")
+	}
+	if zones[0] != `Asia/Shanghai` {
+		t.Fatalf("首个时区应为 Asia/Shanghai，实际 %s", zones[0])
+	}
+	for _, tz := range zones {
+		if strings.HasPrefix(tz, `right/`) || strings.HasPrefix(tz, `posix/`) ||
+			strings.Contains(tz, `.tab`) || strings.Contains(tz, `leapseconds`) {
+			t.Fatalf("列表混入非时区项: %s", tz)
+		}
+		if err := ValidateTimezone(tz); err != nil {
+			t.Fatalf("列表项应通过校验: %s (%v)", tz, err)
 		}
 	}
 }

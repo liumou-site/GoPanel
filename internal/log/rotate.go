@@ -1,19 +1,19 @@
 package logger
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
-	"time"
 
 	"go.uber.org/zap/zapcore"
 )
 
 const defaultRotateMaxSize = defaultFileMaxSizeMB << 20 // 未显式指定上限时的兜底（与配置默认值一致，20MB）
 
-// RotatingFileWriter 按大小轮转的日志文件写入器：
-// 超过 maxSize 时将当前文件重命名为「原名.时间戳.log」后重新打开新文件。
+// RotatingFileWriter 按大小轮转的日志文件写入器。
+// 轮转策略：最多保留 2 个文件（当前 + .old 备份）——当前日志写满 maxSize 时
+// 先删除上一个 .old 备份，再将当前文件重命名为「原名.old」，最后打开新文件继续写入。
 type RotatingFileWriter struct {
 	// mu 串行化 Write/Close/Sync，防止并发写互相覆盖
 	mu sync.Mutex
@@ -37,6 +37,7 @@ func NewRotatingFileWriter(path string, maxSize int64) (*RotatingFileWriter, err
 		return nil, err
 	}
 	w := &RotatingFileWriter{path: path, maxSize: maxSize}
+	removeLegacyBackups(path)
 	if err := w.open(); err != nil {
 		return nil, err
 	}
@@ -85,6 +86,8 @@ func (w *RotatingFileWriter) rotate() error {
 		_ = w.file.Close()
 		w.file = nil
 	}
+	// 最多 2 个文件（当前 + .old）：先删上一份备份再让位
+	_ = os.Remove(w.backupPath())
 	if err := os.Rename(w.path, w.backupPath()); err != nil {
 		// 轮转失败（备份名被占用 / 权限等）不能停止写日志：
 		// 重开当前文件继续追加，等下一次写入再尝试轮转
@@ -93,19 +96,32 @@ func (w *RotatingFileWriter) rotate() error {
 	return w.open()
 }
 
-// backupPath 生成轮转备份文件名：原名.时间戳.log；
-// 同一秒内发生多次轮转时追加序号后缀，避免备份互相覆盖。
+// backupPath 轮转备份文件名：原名.old。
+// 固定名字意味着磁盘上永远只有当前日志 + 一份备份，空间占用有硬上限。
 func (w *RotatingFileWriter) backupPath() string {
-	ts := time.Now().Format("20060102-150405")
-	backup := w.path + "." + ts + ".log"
-	if _, err := os.Stat(backup); err != nil {
-		return backup
+	return w.path + backupSuffix
+}
+
+// backupSuffix 轮转备份文件的后缀
+const backupSuffix = `.old`
+
+// removeLegacyBackups 清理旧轮转策略遗留的时间戳备份（如 gopanel.log.20260101-120000.log）。
+// 新策略只保留「当前 + .old」两个文件，旧备份留着只会白占磁盘，创建写入器时顺手清掉。
+func removeLegacyBackups(path string) {
+	dir, base := filepath.Split(path)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
 	}
-	for i := 1; ; i++ {
-		candidate := fmt.Sprintf("%s.%s-%d.log", w.path, ts, i)
-		if _, err := os.Stat(candidate); err != nil {
-			return candidate
+	// 旧备份形如 <原名>.<时间戳>[-序号].log，用前缀 + 后缀匹配而非 Glob，
+	// 避免路径中的通配符元字符（如 [ ] { }）被误解释
+	prefix, suffix, keep := base+`.`, `.log`, base+backupSuffix
+	for _, e := range entries {
+		name := e.Name()
+		if name == keep || name == base || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, suffix) {
+			continue
 		}
+		_ = os.Remove(filepath.Join(dir, name))
 	}
 }
 

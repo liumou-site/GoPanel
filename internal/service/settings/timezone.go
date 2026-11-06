@@ -7,9 +7,11 @@ package settings
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
@@ -107,4 +109,77 @@ func localtimeMatches(tz string) bool {
 		return false
 	}
 	return timezoneFromPath(target) == tz
+}
+
+// zoneSkipDirs 与正区重复或非时区的子目录（right/posix 为闰秒/POSIX 变体，勿混入列表）。
+var zoneSkipDirs = map[string]bool{`right`: true, `posix`: true}
+
+// tzPriority 上海置顶、UTC 次之，其余按字典序（前端下拉默认优先展示上海）。
+var tzPriority = []string{`Asia/Shanghai`, `UTC`}
+
+// TimezoneList 枚举 zoneinfo 下全部可用时区（IANA 名称，上海置顶）。
+// 以 TZif 魔数过滤 zone.tab、leapseconds 等同目录杂项文件，只返回真实时区。
+func TimezoneList() []string {
+	zones := make([]string, 0, 512)
+	_ = filepath.WalkDir(zoneinfoDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // 单个子树不可达不影响整体枚举
+		}
+		if d.IsDir() {
+			if path != zoneinfoDir && zoneSkipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !isTZifFile(path) {
+			return nil
+		}
+		rel, err := filepath.Rel(zoneinfoDir, path)
+		if err != nil {
+			return nil
+		}
+		tz := filepath.ToSlash(rel)
+		if strings.Contains(tz, `..`) || !timezonePattern.MatchString(tz) {
+			return nil
+		}
+		zones = append(zones, tz)
+		return nil
+	})
+	sortZones(zones)
+	return zones
+}
+
+// isTZifFile 文件头是否为 TZif 魔数（即真实时区数据文件）。
+func isTZifFile(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, 4)
+	if _, err := f.Read(head); err != nil {
+		return false
+	}
+	return string(head) == `TZif`
+}
+
+// sortZones 时区排序：优先名单置顶（名单内按先后），其余字典序。
+func sortZones(zones []string) {
+	rank := make(map[string]int, len(tzPriority))
+	for i, tz := range tzPriority {
+		rank[tz] = i
+	}
+	of := func(tz string) int {
+		if r, ok := rank[tz]; ok {
+			return r
+		}
+		return len(tzPriority)
+	}
+	sort.Slice(zones, func(i, j int) bool {
+		ri, rj := of(zones[i]), of(zones[j])
+		if ri != rj {
+			return ri < rj
+		}
+		return zones[i] < zones[j]
+	})
 }

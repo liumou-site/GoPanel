@@ -1,7 +1,7 @@
 // Package logexport 把面板运行日志（含轮转历史）打包成 ZIP 供工单排查。
 //
 // 为什么不是「把文件甩给用户」：日志目录里同时躺着主日志 gopanel.log、
-// 轮转历史 gopanel.log.20250101-120000.log，以及 db-init / upgrade /
+// 轮转备份 gopanel.log.old，以及 db-init / upgrade /
 // install / service / ssh-guardian 等专用日志；散着给等于让用户自己猜
 // 「哪个有用」。这里统一挑「当天 + 最近若干份」，按修改时间去重、按原始
 // 目录结构还原，一次打包带走。

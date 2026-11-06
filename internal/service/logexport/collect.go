@@ -140,7 +140,7 @@ func readmeContent(st *Status) string {
 	b.WriteString("======================\n\n")
 	b.WriteString("日志目录: " + st.Dir + "\n")
 	b.WriteString("主日志:   " + st.LogFile + "（JSON 行格式，每行一条记录）\n")
-	b.WriteString("轮转策略: 单文件 " + itoa(st.MaxMB) + "MB 后重命名为 <原名>.<时间戳>.log\n")
+	b.WriteString("轮转策略: 单文件 " + itoa(st.MaxMB) + "MB 后重命名为 <原名>.old（仅保留当前 + 一份备份）\n")
 	b.WriteString("日志级别: 终端 " + st.Level + " / 文件 " + st.FileLevel + "\n\n")
 	b.WriteString("收录文件:\n")
 	for _, f := range st.Files {

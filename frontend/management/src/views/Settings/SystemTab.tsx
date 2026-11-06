@@ -3,12 +3,14 @@
  *
  * - 主机名：优先 hostnamectl（无 systemd 回退 /etc/hostname + hostname），
  *   /etc/hosts 中 127.0.1.1 段旧名由后端同步替换（带备份）。
- * - 时区：须为 zoneinfo 中真实存在的 IANA 名称（后端校验）。
+ * - 时区：下拉模糊搜索（AutoComplete），候选来自后端 zoneinfo 枚举
+ *   （/manager/settings/timezone/list，Asia/Shanghai 置顶），不允许手动输入任意值。
  * - 时间同步：内置 SNTP 客户端查询 NTP 服务器（默认 ntp.aliyun.com，可自定义，
  *   最多 3 个）后校准系统时钟；时间同步卡见 SystemTimeCard.tsx。
  */
 import {
   Alert,
+  AutoComplete,
   Button,
   Card,
   Descriptions,
@@ -25,6 +27,7 @@ import {
   getSystemHostname,
   getSystemTimezone,
   getTimeSyncState,
+  listSystemTimezones,
   setSystemHostname,
   setSystemTimezone,
   testNTPServer,
@@ -37,18 +40,7 @@ import type {
 } from "@/types/manager/settings/system";
 import { reportError } from "@/utils/error";
 import SystemTimeCard from "./SystemTimeCard";
-
-/** 常用时区快捷项（可直接输入任意合法 IANA 时区） */
-const COMMON_TIMEZONES = [
-  "Asia/Shanghai",
-  "Asia/Hong_Kong",
-  "Asia/Taipei",
-  "Asia/Tokyo",
-  "Asia/Singapore",
-  "UTC",
-  "Europe/London",
-  "America/New_York",
-];
+import { useTimezoneOptions } from "./useTimezoneOptions";
 
 export default function SystemTab() {
   const [hostname, setHostnameInfo] = useState<SystemHostnameInfo | null>(null);
@@ -59,10 +51,15 @@ export default function SystemTab() {
 
   const [hostnameInput, setHostnameInput] = useState("");
   const [timezoneInput, setTimezoneInput] = useState("");
+  const [tzList, setTzList] = useState<string[]>([]);
+  const [tzSearch, setTzSearch] = useState("");
   const [ntpServers, setNtpServers] = useState<string[]>([]);
   const [testResult, setTestResult] = useState<SystemTimeSyncTestResult | null>(
     null,
   );
+
+  /** 模糊搜索后的候选（无关键字时全量，上海置顶由后端保证） */
+  const timezoneOptions = useTimezoneOptions(tzList, tzSearch);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,6 +86,9 @@ export default function SystemTab() {
 
   useEffect(() => {
     load();
+    listSystemTimezones()
+      .then(setTzList)
+      .catch(() => setTzList([]));
   }, [load]);
 
   const act = async (name: string, fn: () => Promise<unknown>) => {
@@ -116,7 +116,7 @@ export default function SystemTab() {
 
   const saveTimezone = () => {
     if (!timezoneInput.trim()) {
-      message.warning("请输入时区（IANA 名称，如 Asia/Shanghai）");
+      message.warning("请选择时区（IANA 名称，如 Asia/Shanghai）");
       return;
     }
     void act("timezone", () => setSystemTimezone(timezoneInput.trim()));
@@ -221,19 +221,25 @@ export default function SystemTab() {
           </Descriptions.Item>
         </Descriptions>
         <Space.Compact style={{ marginTop: 12, width: "100%" }}>
-          <Input
-            placeholder="IANA 时区名（如 Asia/Shanghai）"
+          <AutoComplete
+            style={{ width: "100%" }}
+            placeholder="搜索时区（如 Shanghai、Tokyo、GMT）"
             value={timezoneInput}
-            onChange={(e) => setTimezoneInput(e.target.value)}
-            onPressEnter={saveTimezone}
-            list="common-timezones"
+            options={timezoneOptions}
+            onChange={(v) => {
+              setTimezoneInput(v);
+              setTzSearch(v);
+            }}
+            onSelect={(v) => setTimezoneInput(String(v))}
+            onDropdownVisibleChange={(open) => {
+              if (open) setTzSearch("");
+            }}
+            filterOption={false}
+            notFoundContent={
+              tzList.length === 0 ? "时区列表加载中…" : "无匹配时区"
+            }
             allowClear
           />
-          <datalist id="common-timezones">
-            {COMMON_TIMEZONES.map((tz) => (
-              <option key={tz} value={tz} />
-            ))}
-          </datalist>
           <Button
             type="primary"
             icon={<SaveOutlined />}

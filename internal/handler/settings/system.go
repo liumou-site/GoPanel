@@ -18,6 +18,7 @@ func (h *Handler) registerSystem(g *gin.RouterGroup) {
 	g.GET(`/hostname`, h.HostnameGet)
 	g.POST(`/hostname`, h.HostnameSave)
 	g.GET(`/timezone`, h.TimezoneGet)
+	g.GET(`/timezone/list`, h.TimezoneListGet)
 	g.POST(`/timezone`, h.TimezoneSave)
 	g.GET(`/time_sync`, h.TimeSyncGet)
 	g.POST(`/time_sync`, h.TimeSyncApply)
@@ -72,6 +73,18 @@ func (h *Handler) HostnameSave(c *gin.Context) {
 // @Router /manager/settings/timezone [get]
 func (h *Handler) TimezoneGet(c *gin.Context) {
 	response.OK(c, settingssvc.TimezoneGet())
+}
+
+// TimezoneListGet 枚举可用时区。
+//
+// @Summary 可用时区列表
+// @Description 枚举 zoneinfo 下全部可用时区（IANA 名称），Asia/Shanghai 置顶、UTC 次之，供前端下拉模糊搜索
+// @Tags settings
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/settings/timezone/list [get]
+func (h *Handler) TimezoneListGet(c *gin.Context) {
+	response.OK(c, settingssvc.TimezoneList())
 }
 
 // TimezoneSave 修改时区。

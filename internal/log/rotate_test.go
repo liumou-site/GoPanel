@@ -2,12 +2,13 @@ package logger
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// 超过单文件上限后轮转并继续写入：当前文件保留最新内容，旧内容进备份，零写入失败
+// 超过单文件上限后轮转并继续写入：当前文件保留最新内容，旧内容进 .old 备份，零写入失败
 func TestRotatingWriterRotatesAndKeepsWriting(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, `gopanel.log`)
@@ -37,24 +38,64 @@ func TestRotatingWriterRotatesAndKeepsWriting(t *testing.T) {
 		t.Fatalf("轮转后当前文件应包含最新日志行，实际内容: %s", current)
 	}
 
-	// 备份文件：每行一次轮转（同秒内多次），备份名不能互相覆盖
-	backups, err := filepath.Glob(path + `.*.log`)
-	if err != nil {
-		t.Fatalf("枚举备份失败: %v", err)
-	}
-	if len(backups) < lines-1 {
-		t.Fatalf("同秒连续轮转应产生 %d 个不重名备份，实际 %d: %v", lines-1, len(backups), backups)
+	// 轮转策略：仅保留「当前 + .old」两个文件
+	backup := readFileOrFail(t, path+`.old`)
+	if strings.Contains(backup, fmt.Sprintf("L%d-", lines-1)) {
+		t.Fatalf(".old 备份不应包含最新一行（它属于当前文件），实际内容: %s", backup)
 	}
 
-	// 零丢失：当前文件 + 全部备份拼起来应包含每一行
-	all := current
-	for _, b := range backups {
-		all += readFileOrFail(t, b)
+	// 目录里不允许出现第三个文件（时间戳备份应被清理，不再产生）
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("读取日志目录失败: %v", err)
 	}
-	for i := 0; i < lines; i++ {
-		if !strings.Contains(all, fmt.Sprintf("L%d-", i)) {
-			t.Fatalf("轮转后丢失第 %d 行日志", i)
+	if got := len(entries); got != 2 {
+		names := make([]string, 0, got)
+		for _, e := range entries {
+			names = append(names, e.Name())
 		}
+		t.Fatalf("轮转后目录应仅有当前日志与 .old 备份两个文件，实际 %d 个: %v", got, names)
+	}
+}
+
+// 连续两次轮转：第二次轮转应删除第一个 .old 备份再让位（最多保留 2 个文件）
+func TestRotatingWriterReplacesOldBackup(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, `gopanel.log`)
+	w, err := NewRotatingFileWriter(path, 80)
+	if err != nil {
+		t.Fatalf("创建失败: %v", err)
+	}
+	defer w.Close()
+
+	line := func(tag string) []byte { return []byte(strings.Repeat(tag, 70) + "\n") }
+	if _, err := w.Write(line("a")); err != nil { // 触顶 → 第一次轮转
+		t.Fatal(err)
+	}
+	if _, err := w.Write(line("b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	firstOld := readFileOrFail(t, path+`.old`)
+	if !strings.Contains(firstOld, "aaa") {
+		t.Fatalf("第一次轮转后 .old 应包含 a 段内容，实际: %s", firstOld)
+	}
+
+	if _, err := w.Write(line("c")); err != nil { // 再次触顶 → 第二次轮转
+		t.Fatal(err)
+	}
+	if err := w.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	secondOld := readFileOrFail(t, path+`.old`)
+	if strings.Contains(secondOld, "aaa") || !strings.Contains(secondOld, "bbb") {
+		t.Fatalf("第二次轮转应删除旧 .old 并让当前文件（b 段）成为新备份，实际: %s", secondOld)
+	}
+	current := readFileOrFail(t, path)
+	if !strings.Contains(current, "ccc") {
+		t.Fatalf("第二次轮转后当前文件应包含 c 段内容，实际: %s", current)
 	}
 }
 
@@ -86,8 +127,38 @@ func TestRotatingWriterNewFileCountsSizeFromZero(t *testing.T) {
 	if !strings.Contains(current, "bbbb") || !strings.Contains(current, "cccc") {
 		t.Fatalf("轮转后新文件应连续接收后续写入，实际内容: %s", current)
 	}
-	backups, _ := filepath.Glob(path + `.*.log`)
-	if len(backups) != 1 {
-		t.Fatalf("应仅轮转一次，实际备份数 %d: %v", len(backups), backups)
+	backup := readFileOrFail(t, path+`.old`)
+	if !strings.Contains(backup, "aaaa") {
+		t.Fatalf("轮转备份应包含轮转前的内容，实际: %s", backup)
+	}
+}
+
+// 创建写入器时清理旧轮转策略遗留的时间戳备份，目录回到「当前 + .old」两个文件
+func TestNewRotatingWriterRemovesLegacyTimestampBackups(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, `gopanel.log`)
+	legacy := []string{
+		path + `.20260101-120000.log`,
+		path + `.20260101-120001-1.log`,
+	}
+	for _, name := range legacy {
+		if err := os.WriteFile(name, []byte("old-rotation\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	w, err := NewRotatingFileWriter(path, 100)
+	if err != nil {
+		t.Fatalf("创建失败: %v", err)
+	}
+	defer w.Close()
+
+	for _, name := range legacy {
+		if _, err := os.Stat(name); !os.IsNotExist(err) {
+			t.Fatalf("旧时间戳备份应被清理: %s", name)
+		}
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("当前日志文件不应被误删: %v", err)
 	}
 }

@@ -1,5 +1,16 @@
 /** Docker 概览 Tab：容器状态分布 + 资源计数 + 磁盘占用 */
-import { Card, Col, Row, Space, Statistic, Table } from "antd";
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Row,
+  Space,
+  Spin,
+  Statistic,
+  Table,
+} from "antd";
+import { ReloadOutlined } from "@ant-design/icons";
 import { useDockerInfo } from "@/hooks/useDocker";
 
 function formatSize(bytes: number): string {
@@ -15,7 +26,24 @@ function formatSize(bytes: number): string {
 }
 
 export default function OverviewTab() {
-  const info = useDockerInfo();
+  const { info, loading, error, refresh } = useDockerInfo();
+
+  // 请求失败且无任何数据时给出明确错误态，不再静默渲染误导性的全 0
+  if (error && !info) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="Docker 概览数据加载失败"
+        description="无法从 Docker 引擎获取概览数据，请确认 Docker 服务正在运行后重试。"
+        action={
+          <Button size="small" icon={<ReloadOutlined />} onClick={refresh}>
+            重试
+          </Button>
+        }
+      />
+    );
+  }
 
   const containerCards = [
     { label: "所有容器", value: info?.containers_total ?? 0, color: "default" },
@@ -49,85 +77,98 @@ export default function OverviewTab() {
   ];
 
   return (
-    <Space direction="vertical" size={16} style={{ width: "100%" }}>
-      {/* 容器状态卡片 */}
-      <Card size="small" title="容器">
+    <Spin spinning={loading}>
+      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+        {/* 容器状态卡片 */}
+        <Card size="small" title="容器">
+          <Row gutter={16}>
+            {containerCards.map((c) => (
+              <Col span={6} key={c.label}>
+                <Statistic
+                  title={c.label}
+                  value={c.value}
+                  valueStyle={{
+                    color: c.color === "green" ? "#52c41a" : undefined,
+                  }}
+                />
+              </Col>
+            ))}
+          </Row>
+        </Card>
+
+        {/* 资源计数 */}
         <Row gutter={16}>
-          {containerCards.map((c) => (
-            <Col span={6} key={c.label}>
-              <Statistic
-                title={c.label}
-                value={c.value}
-                valueStyle={{
-                  color: c.color === "green" ? "#52c41a" : undefined,
-                }}
-              />
+          {resourceCards.map((r) => (
+            <Col span={8} key={r.title}>
+              <Card size="small">
+                <Statistic title={r.title} value={r.value} />
+              </Card>
             </Col>
           ))}
         </Row>
-      </Card>
 
-      {/* 资源计数 */}
-      <Row gutter={16}>
-        {resourceCards.map((r) => (
-          <Col span={8} key={r.title}>
-            <Card size="small">
-              <Statistic title={r.title} value={r.value} />
-            </Card>
-          </Col>
-        ))}
-      </Row>
-
-      {/* 磁盘占用：镜像是分层存储，同一层只存一份；逐项相加即真实占用 */}
-      <Card
-        size="small"
-        title="磁盘占用"
-        extra={
-          info?.layers_size
-            ? `镜像各层累计 ${formatSize(info.layers_size)}（含共享层，非占用）`
-            : undefined
-        }
-      >
-        <Table
+        {/* 磁盘占用：镜像是分层存储，同一层只存一份；逐项相加即真实占用 */}
+        <Card
           size="small"
-          pagination={false}
-          dataSource={diskRows}
-          rowKey="key"
-          columns={[
-            { title: "类型", dataIndex: "label", key: "label" },
-            {
-              title: "已占用",
-              dataIndex: "size",
-              key: "size",
-              render: (v: number) => formatSize(v),
-            },
-          ]}
-        />
-      </Card>
+          title="磁盘占用"
+          extra={
+            <Space size={12}>
+              {info?.layers_size
+                ? `镜像各层累计 ${formatSize(info.layers_size)}（含共享层，非占用）`
+                : undefined}
+              <Button
+                size="small"
+                type="text"
+                icon={<ReloadOutlined />}
+                loading={loading}
+                onClick={refresh}
+              >
+                刷新
+              </Button>
+            </Space>
+          }
+        >
+          <Table
+            size="small"
+            pagination={false}
+            dataSource={diskRows}
+            rowKey="key"
+            columns={[
+              { title: "类型", dataIndex: "label", key: "label" },
+              {
+                title: "已占用",
+                dataIndex: "size",
+                key: "size",
+                render: (v: number) => formatSize(v),
+              },
+            ]}
+          />
+        </Card>
 
-      {/* 引擎信息 */}
-      <Card size="small" title="引擎信息">
-        <Row gutter={16}>
-          <Col span={6}>
-            <Statistic title="版本" value={info?.version || "-"} />
-          </Col>
-          <Col span={6}>
-            <Statistic title="存储驱动" value={info?.storage_driver || "-"} />
-          </Col>
-          <Col span={6}>
-            <Statistic
-              title="Cgroup Driver"
-              value={info?.cgroup_driver || "-"}
-            />
-          </Col>
-          <Col span={6}>
-            <Statistic
-              title="数据根目录"
-              value={info?.docker_root_dir || "-"}
-            />
-          </Col>
-        </Row>
-      </Card>
-    </Space>
+        {/* 引擎信息 */}
+        <Card size="small" title="引擎信息">
+          <Row gutter={16}>
+            <Col span={6}>
+              <Statistic title="版本" value={info?.version || "-"} />
+            </Col>
+            <Col span={6}>
+              <Statistic title="存储驱动" value={info?.storage_driver || "-"} />
+            </Col>
+            <Col span={6}>
+              <Statistic
+                title="Cgroup Driver"
+                value={info?.cgroup_driver || "-"}
+              />
+            </Col>
+            <Col span={6}>
+              <Statistic
+                title="数据根目录"
+                value={info?.docker_root_dir || "-"}
+              />
+            </Col>
+          </Row>
+        </Card>
+      </Space>
+    </Spin>
   );
 }

@@ -33,6 +33,14 @@ export function getSystemTimezone() {
   });
 }
 
+/** 枚举可用时区（IANA 名称，Asia/Shanghai 置顶、UTC 次之） */
+export function listSystemTimezones() {
+  return request<string[]>({
+    url: "/manager/settings/timezone/list",
+    method: "GET",
+  });
+}
+
 /** 修改时区（须为 zoneinfo 中真实存在的 IANA 名称） */
 export function setSystemTimezone(timezone: string) {
   return request<SystemTimezoneInfo>({
