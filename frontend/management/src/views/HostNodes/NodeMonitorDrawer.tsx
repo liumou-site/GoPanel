@@ -27,6 +27,7 @@ import LoadCard from "@/views/Dashboard/host/LoadCard";
 import ResourceCards from "@/views/Dashboard/host/ResourceCards";
 import DiskList from "@/views/Dashboard/host/DiskList";
 import { reportError } from "@/utils/error";
+import { equalsCI } from "@/utils/strEq";
 import MetricTrendChart, { type TrendPoint } from "./MetricTrendChart";
 // 复用仪表盘的宿主机卡片样式（那些组件只带自身逻辑，样式在模块目录内的 host.css）
 import "@/views/Dashboard/host/host.css";
@@ -132,7 +133,7 @@ export default function NodeMonitorDrawer({
       title={
         <Space>
           <span>节点监控 · {node?.name}</span>
-          {node?.status === "online" ? (
+          {node && equalsCI(node.status, "online") ? (
             <Tag color="green">在线</Tag>
           ) : (
             <Tag color="red">离线</Tag>

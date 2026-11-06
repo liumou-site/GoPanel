@@ -37,6 +37,7 @@ export const menuTree: MenuNode[] = [
       { path: "/manager/store", title: "应用商店" },
       { path: "/manager/docker", title: "Docker 管理" },
       { path: "/manager/database", title: "数据库管理" },
+      { path: "/manager/backup", title: "备份中心" },
       { path: "/manager/file", title: "文件管理" },
     ],
   },

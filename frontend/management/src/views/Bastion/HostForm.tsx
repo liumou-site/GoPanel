@@ -26,6 +26,7 @@ import type { BastionHost } from "@/types/bastion/response";
 import type { BastionHostFormData } from "@/types/bastion/request";
 import type { BastionGroup } from "@/types/bastion/response";
 import { reportError } from "@/utils/error";
+import { equalsCI } from "@/utils/strEq";
 import HostFormFields from "./HostFormFields";
 import "./bastion.css";
 
@@ -114,7 +115,7 @@ export default function HostForm({
         ...values,
         uuid: isEdit && record?.uuid ? record.uuid : undefined,
       });
-      if (res.status === "online") {
+      if (equalsCI(res.status, "online")) {
         message.success(`连接成功：${res.message}`);
       } else {
         message.warning(`连接失败：${res.message}`);

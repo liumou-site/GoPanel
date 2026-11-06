@@ -1,7 +1,8 @@
 /** 实例管理标签页：分页列表 + 创建/编辑/删除/同步 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Form, Table, message } from "antd";
+import { Alert, Button, Form, Table, message } from "antd";
+import { DesktopOutlined } from "@ant-design/icons";
 import {
   createDatabaseTerminalTicket,
   deleteDatabase,
@@ -15,6 +16,7 @@ import InstanceFormModal, {
 import HostServicePanel from "./HostServicePanel";
 import InstanceFilterBar from "./InstanceFilterBar";
 import { buildInstanceColumns } from "./InstanceColumns";
+import TerminalSessionsDrawer from "./terminal/TerminalSessionsDrawer";
 
 export default function InstancesTab() {
   const [rows, setRows] = useState<DatabaseView[]>([]);
@@ -28,6 +30,7 @@ export default function InstancesTab() {
   const [syncingUuid, setSyncingUuid] = useState<string | null>(null);
   // 终端发起中（票据签发是同步请求，给出按钮级 loading 避免连点）
   const [connTerminalUuid, setConnTerminalUuid] = useState<string | null>(null);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   // 弹窗句柄用 ref 持有：回调 ref 每次渲染传入新函数会导致句柄被反复重置
   const formRef = useRef<InstanceFormModalRef | null>(null);
   // 实例弹窗的表单实例由页面创建并传入（规范：Form 弹窗不自建 form）
@@ -84,6 +87,7 @@ export default function InstancesTab() {
       const query = [
         `ticket=${encodeURIComponent(ticket.ticket)}`,
         `name=${encodeURIComponent(ticket.name)}`,
+        `type=${encodeURIComponent(ticket.type)}`,
         ticket.cli ? `cli=${encodeURIComponent(ticket.cli)}` : "",
       ]
         .filter(Boolean)
@@ -138,8 +142,14 @@ export default function InstancesTab() {
         onRefresh={load}
         onCreate={() => formRef.current?.open()}
       />
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 12, display: "flex", gap: 8 }}>
         <HostServicePanel onAdopted={load} />
+        <Button
+          icon={<DesktopOutlined />}
+          onClick={() => setSessionsOpen(true)}
+        >
+          终端会话
+        </Button>
       </div>
       {showEmptyHint && (
         <div style={{ marginBottom: 12 }}>
@@ -170,6 +180,10 @@ export default function InstancesTab() {
         }}
       />
       <InstanceFormModal ref={formRef} form={instanceForm} onSaved={load} />
+      <TerminalSessionsDrawer
+        open={sessionsOpen}
+        onClose={() => setSessionsOpen(false)}
+      />
     </div>
   );
 }

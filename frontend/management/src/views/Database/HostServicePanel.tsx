@@ -280,7 +280,13 @@ export default function HostServicePanel({
           <Form.Item
             name="password"
             label="管理密码"
-            extra="本机免密部署（如未设密码的 Redis）可留空"
+            extra={
+              adoptService &&
+              (adoptService.db_type === "mysql" ||
+                adoptService.db_type === "mariadb")
+                ? "Debian/MariaDB 的 root 多为 unix_socket 免密：密码留空时自动改走本机 socket（如 /run/mysqld/mysqld.sock）；填了密码则走 TCP"
+                : "本机免密部署（如未设密码的 Redis）可留空"
+            }
           >
             <Input.Password />
           </Form.Item>

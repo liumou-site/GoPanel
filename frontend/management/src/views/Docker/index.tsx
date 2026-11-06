@@ -1,6 +1,7 @@
 /** Docker 管理页：概览 / 容器 / 编排 / 镜像 / 镜像仓库 / 网络与卷 / 配置 */
-import { Tabs } from "antd";
+import { Space, Tag, Tabs, Tooltip } from "antd";
 import { useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 import PageTitle from "@/components/PageTitle";
 import OverviewTab from "./OverviewTab";
 import ComposeTab from "./ComposeTab";
@@ -9,6 +10,8 @@ import ContainersTab from "./ContainersTab";
 import ImagesTab from "./ImagesTab";
 import InfraTab from "./InfraTab";
 import RegistryTab from "./RegistryTab";
+import MirrorSourcesTab from "./MirrorSourcesTab";
+import { getImageMirror } from "@/api/image_mirror";
 import "./docker.css";
 
 /** 标签页键（用于校验 URL 的 tab 参数，非法值回退概览） */
@@ -18,6 +21,7 @@ const TAB_KEYS = [
   "compose",
   "images",
   "registry",
+  "mirror",
   "nv",
   "config",
 ];
@@ -27,6 +31,16 @@ export default function ManagerDocker() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab") || "overview";
   const activeKey = TAB_KEYS.includes(raw) ? raw : "overview";
+
+  /** 当前面板加速源（主机[:端口]，空表示未启用），用于「镜像加速」标签标题上的绿色小标签 */
+  const [panelMirror, setPanelMirror] = useState("");
+
+  // 标签标题只是辅助信息：读取失败静默降级，不在 Docker 页首屏弹错
+  useEffect(() => {
+    getImageMirror()
+      .then((d) => setPanelMirror(d.mirror || ""))
+      .catch(() => setPanelMirror(""));
+  }, []);
 
   /** 切换标签页并同步到 URL（概览为默认值，不写参数） */
   const changeTab = (key: string) => {
@@ -51,6 +65,22 @@ export default function ManagerDocker() {
           { key: "compose", label: "编排", children: <ComposeTab /> },
           { key: "images", label: "镜像", children: <ImagesTab /> },
           { key: "registry", label: "镜像仓库", children: <RegistryTab /> },
+          {
+            key: "mirror",
+            label: (
+              <Space size={6}>
+                镜像加速
+                {panelMirror ? (
+                  <Tooltip title="当前面板加速源（面板拉取自动拼接，立即生效）">
+                    <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                      {panelMirror}
+                    </Tag>
+                  </Tooltip>
+                ) : null}
+              </Space>
+            ),
+            children: <MirrorSourcesTab onPanelMirrorChange={setPanelMirror} />,
+          },
           { key: "nv", label: "网络与卷", children: <InfraTab /> },
           { key: "config", label: "配置", children: <ConfigTab /> },
         ]}

@@ -44,6 +44,11 @@ func (s *Service) HostServices() ([]*database.HostServiceView, error) {
 	for _, name := range servicemgrsvc.DatabaseEntries() {
 		// 状态只探测一次：归属判定与视图组装共用，避免重复 systemctl / 列容器
 		st := servicemgrsvc.Svc.StatusWithSelection(name, ``)
+		// 宿主机未安装（native 无二进制/unit，docker 无容器）的不纳入纳管列表，
+		// 避免给用户在面板里看到一堆不可纳管的空条目
+		if st == nil || !st.Installed {
+			continue
+		}
 		if owner := servicemgrsvc.Svc.OwnerEntry(name, st); owner != `` && owner != name {
 			continue
 		}
@@ -151,7 +156,6 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 		}
 	default:
 		create.From = database.FromHost
-		create.Address = `127.0.0.1`
 		create.ServiceUnit = st.Unit
 		if create.ServiceUnit == `` {
 			create.ServiceUnit = defaultUnitOf(service)
@@ -164,7 +168,9 @@ func (s *Service) AdoptHostService(req *database.HostAdopt) (*database.DatabaseV
 	if create.Username == `` {
 		create.Username = defaultAdminUser(dbType)
 	}
-	return s.Create(create)
+	// 宿主机安装：按候选地址逐个尝试（免密走本机 socket 优先，有密码 TCP 优先），
+	// 首个连通者落库；全部失败返回最后一个错误。
+	return s.adoptHostNative(create, DetectMySQLSocket())
 }
 
 // InstanceServiceAction 对实例绑定的宿主机服务执行 systemd 操作（host 来源）。

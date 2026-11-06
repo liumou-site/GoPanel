@@ -41,7 +41,7 @@ func (b *BackupService) backupMysql(item *database.Database, dbName, fileBase st
 		}
 		return writeBackupFile(fileBase+`.sql.gz`, gz)
 	}
-	base := []string{`-h`, item.Address, `-P`, fmt.Sprintf(`%d`, item.Port), `-u`, item.Username}
+	base := mysqlConnArgs(item.Address, item.Port, item.Username)
 	full := append(append([]string{}, base...), args[1:]...)
 	// 密码经 MYSQL_PWD 环境变量传递（不进 argv，ps 不可见）；直接 exec，不经 sh -c
 	out, err := gzipCommandOutput(`mysqldump`, full, []string{`MYSQL_PWD=` + pass})

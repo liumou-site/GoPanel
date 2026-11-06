@@ -34,6 +34,20 @@ export function dockerComposeAction(name: string, action: string) {
   });
 }
 
+/** 快捷重建编排：不改编排 YAML，pull=true 时逐镜像拉取最新镜像再强制重建容器 */
+export interface DockerComposeRecreateResult {
+  /** 下行数据：后台任务 ID（任务进度弹窗 / 任务中心轮询） */
+  task_id: string;
+}
+
+export function recreateDockerCompose(name: string, pull: boolean) {
+  return request<DockerComposeRecreateResult>({
+    url: "/manager/docker/compose_recreate",
+    method: "POST",
+    data: { name, pull },
+  });
+}
+
 /** 删除编排：清理容器（总是）；编排文件与编排目录按勾选删除 */
 export function deleteDockerCompose(
   name: string,

@@ -4,6 +4,7 @@
 package store
 
 import (
+	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 	databasedata "cnb.cool/liumou178/GoPanel/internal/model/database"
@@ -74,6 +75,10 @@ func migrateModels() []tabler {
 		&bastiondata.WatermarkSetting{},
 		&kvdata.KV{},
 		&taskdata.Task{},
+		// 备份中心（账号 / 记录 / 定时计划）
+		&backupdata.BackupAccount{},
+		&backupdata.BackupRecord{},
+		&backupdata.BackupPlan{},
 		&notifydata.Message{},
 		&storedata.Repo{},
 		&storedata.App{},
@@ -91,6 +96,7 @@ func migrateModels() []tabler {
 		&databasedata.DatabaseMysql{},
 		&databasedata.DatabasePostgresql{},
 		&databasedata.DatabaseMongodb{},
+		&databasedata.DBQuickCommand{}, // 数据库终端快捷命令（AutoMigrate 幂等新增）
 		// 安装统计端（实例 / 实例×应用 / 公告）：统计端部署时才有数据，
 		// 面板本身只写 stat_kv 里的上报设置与自身上报记录（见 service/datashare）
 		&statdata.Installation{},

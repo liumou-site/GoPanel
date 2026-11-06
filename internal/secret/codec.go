@@ -47,6 +47,8 @@ const (
 	ContextProxyAuthUser = `gopanel.proxy.auth_user.v1`
 	// ContextNodeAgentApply 子节点接入申请凭据（轮询审批结果时证明「申请是我提的」）
 	ContextNodeAgentApply = `gopanel.nodeagent.apply.v1` // #nosec G101 -- 加密上下文标识，非凭据
+	// ContextBackupCredential 备份账号凭据（对象存储 AccessKey / SecretKey）
+	ContextBackupCredential = `gopanel.backup.credential.v1`
 )
 
 // cipherPrefix 当前唯一密文格式前缀

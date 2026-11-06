@@ -25,24 +25,26 @@ var (
 
 // Service 数据库实例服务。
 type Service struct {
-	repo  *dbrepo.Repo      // 实例记录数据访问
-	mysql *dbrepo.MysqlRepo // MySQL 库记录数据访问
-	pg    *dbrepo.PgRepo    // PostgreSQL 库记录数据访问
-	mongo *dbrepo.MongoRepo // MongoDB 库记录数据访问
-	user  *dbrepo.UserRepo  // 数据库账号数据访问
-	grant *dbrepo.GrantRepo // 账号授权记录数据访问
-	bsvc  *BackupService    // 备份恢复子服务
+	repo     *dbrepo.Repo        // 实例记录数据访问
+	mysql    *dbrepo.MysqlRepo   // MySQL 库记录数据访问
+	pg       *dbrepo.PgRepo      // PostgreSQL 库记录数据访问
+	mongo    *dbrepo.MongoRepo   // MongoDB 库记录数据访问
+	user     *dbrepo.UserRepo    // 数据库账号数据访问
+	grant    *dbrepo.GrantRepo   // 账号授权记录数据访问
+	commands *dbrepo.CommandRepo // 终端快捷命令数据访问
+	bsvc     *BackupService      // 备份恢复子服务
 }
 
 // New 创建实例服务。
 func New() *Service {
 	s := &Service{
-		repo:  dbrepo.New(),
-		mysql: dbrepo.NewMysql(),
-		pg:    dbrepo.NewPg(),
-		mongo: dbrepo.NewMongo(),
-		user:  dbrepo.NewUser(),
-		grant: dbrepo.NewGrant(),
+		repo:     dbrepo.New(),
+		mysql:    dbrepo.NewMysql(),
+		pg:       dbrepo.NewPg(),
+		mongo:    dbrepo.NewMongo(),
+		user:     dbrepo.NewUser(),
+		grant:    dbrepo.NewGrant(),
+		commands: dbrepo.NewCommand(),
 	}
 	s.bsvc = NewBackupService(s)
 	return s

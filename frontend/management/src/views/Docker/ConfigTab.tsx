@@ -36,7 +36,6 @@ import DaemonVersionAlert from "./DaemonVersionAlert";
 import DaemonStatusTable from "./DaemonStatusTable";
 import DaemonStatusTag from "./DaemonStatusTag";
 import ConfigRuntimeFields from "./ConfigRuntimeFields";
-import MirrorSourcesCard from "./MirrorSourcesCard";
 import {
   STATUS_TABLE_NOTE,
   buildSavePayload,
@@ -161,9 +160,6 @@ export default function ConfigTab() {
         items={status?.items ?? []}
         note={status ? STATUS_TABLE_NOTE : undefined}
       />
-
-      {/* 镜像加速源：自动获取可用加速地址，一键应用为面板加速 / 系统加速 */}
-      <MirrorSourcesCard onApplied={() => void load()} />
 
       <Divider orientation="horizontal" plain>
         常用配置

@@ -108,6 +108,21 @@ type mirrorSourcesCache struct {
 	Items     []MirrorSource `json:"items"`
 }
 
+// onlineMirrorSources 仅保留最近检测在线的加速源（status≈online）。
+//
+// 接口只下发展示可用源，离线源不允许被一键应用；解析与 KV 缓存仍保留全量
+// （原始响应区与缓存扩展需要），过滤仅在出口裁剪，避免重复请求上游。
+// status 比对做一次去空格 + 大小写无关归一，规避上游偶发的空格 / 大小写差异误判。
+func onlineMirrorSources(items []MirrorSource) []MirrorSource {
+	out := make([]MirrorSource, 0, len(items))
+	for _, it := range items {
+		if strings.EqualFold(strings.TrimSpace(it.Status), "online") {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 // FetchMirrorSources 获取镜像加速源列表。
 //
 // force=false 时优先返回未过期的 KV 缓存（命中即免请求上游）；force=true
@@ -119,7 +134,7 @@ func (s *Service) FetchMirrorSources(force bool) (*MirrorSourcesResult, error) {
 	if !force {
 		if cached, ok := s.readMirrorSourcesCache(); ok && time.Now().Unix()-cached.FetchedAt < int64(mirrorSourcesTTL.Seconds()) {
 			return &MirrorSourcesResult{
-				Items:     cached.Items,
+				Items:     onlineMirrorSources(cached.Items),
 				FetchedAt: cached.FetchedAt,
 				SourceURL: mirrorSourcesSiteURL, UpstreamURL: mirrorSourcesURL,
 				FromCache: true,
@@ -138,7 +153,7 @@ func (s *Service) FetchMirrorSources(force bool) (*MirrorSourcesResult, error) {
 		// 上游不可达时回退缓存：旧数据好过没数据，且不阻塞页面打开；
 		// 原始错误一并带出，用户清楚「这些是旧数据、以及为什么没刷新」
 		if cached, ok := s.readMirrorSourcesCache(); ok {
-			result.Items = cached.Items
+			result.Items = onlineMirrorSources(cached.Items)
 			result.FetchedAt = cached.FetchedAt
 			result.FromCache = true
 			return result, nil
@@ -150,7 +165,7 @@ func (s *Service) FetchMirrorSources(force bool) (*MirrorSourcesResult, error) {
 		// 缓存写失败不阻断本次返回（下次再试）
 		logger.Warn(`镜像加速源缓存写失败`, zap.Error(err))
 	}
-	result.Items = fetch.Items
+	result.Items = onlineMirrorSources(fetch.Items)
 	result.FetchedAt = cache.FetchedAt
 	return result, nil
 }

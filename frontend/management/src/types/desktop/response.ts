@@ -55,3 +55,57 @@ export interface DesktopTicket {
   /** 票据过期时间（Unix 秒） */
   expires_at: number;
 }
+
+/** 一键快捷配置中的单个依赖组件 */
+export interface DesktopSetupComponent {
+  /** 组件标识 */
+  key: string;
+  /** 组件名称 */
+  label: string;
+  /** 是否为远程桌面必需 */
+  required: boolean;
+  /** 当前是否已满足（任务会跳过已满足项） */
+  installed: boolean;
+  /** 用途说明 */
+  description: string;
+  /** 实际会执行的命令（确认弹窗展示） */
+  commands: string[];
+  /** 大致体积（MB），仅桌面环境较大 */
+  weight_mb?: number;
+}
+
+/** 一键快捷配置预检计划（GET /desktop/setup/plan） */
+export interface DesktopSetupPlan {
+  /** 是否支持快捷配置（Debian/Ubuntu + apt + root） */
+  supported: boolean;
+  /** 面板是否以 root 运行 */
+  root: boolean;
+  /** 发行版名称 */
+  os_name: string;
+  /** 发行版族（debian / ubuntu / rhel / other） */
+  os_family: string;
+  /** 不支持时的原因（按钮禁用文案来源） */
+  reason?: string;
+  /** 将写入的配置文件路径（空表示纯环境变量形态） */
+  config_file?: string;
+  /** Docker 是否可用（guacd 低版本兜底） */
+  docker_available: boolean;
+  /** 组件清单（含命令与已装状态） */
+  components: DesktopSetupComponent[];
+  /** 风险提示（体积 / 显示管理器等） */
+  warnings?: string[];
+}
+
+/** 创建配置任务的入参（POST /desktop/setup） */
+export interface DesktopSetupRequest {
+  /** 忽略已装状态强制重装 */
+  force?: boolean;
+}
+
+/** 创建配置任务响应（POST /desktop/setup） */
+export interface DesktopSetupResult {
+  /** 后台任务 ID（交给 TaskProgress 轮询） */
+  task_id: string;
+  /** 同步回带的计划 */
+  plan: DesktopSetupPlan;
+}

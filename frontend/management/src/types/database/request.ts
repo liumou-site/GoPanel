@@ -118,3 +118,27 @@ export interface BackupRecover {
   /** 上行参数：待恢复的备份文件名 */
   file_name: string;
 }
+
+/** 新增自定义快捷命令 */
+export interface DBQuickCommandCreate {
+  /** 上行参数：显示名称 */
+  name: string;
+  /** 上行参数：注入终端的命令文本 */
+  command: string;
+  /** 上行参数：适用数据库类型 */
+  db_type: DatabaseType;
+  /** 上行参数：排序值，可选 */
+  sort?: number;
+}
+
+/** 修改自定义快捷命令（空字段沿用原值） */
+export interface DBQuickCommandUpdate {
+  /** 上行参数：显示名称，可选 */
+  name?: string;
+  /** 上行参数：命令文本，可选 */
+  command?: string;
+  /** 上行参数：适用数据库类型，可选 */
+  db_type?: DatabaseType;
+  /** 上行参数：排序值，可选 */
+  sort?: number;
+}

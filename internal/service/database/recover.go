@@ -82,7 +82,7 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 		return nil
 	}
 	// 密码经 MYSQL_PWD 环境变量传递（不进 argv）；备份文件在进程内解压后喂 stdin
-	args := []string{`-h`, item.Address, `-P`, fmt.Sprintf(`%d`, item.Port), `-u`, item.Username}
+	args := mysqlConnArgs(item.Address, item.Port, item.Username)
 	if target != `` {
 		args = append(args, target)
 	}

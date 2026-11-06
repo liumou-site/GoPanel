@@ -9,6 +9,9 @@
 //  3. 拉取镜像 —— Docker Engine API 逐镜像 ImagePull（可经自定义镜像站，见
 //     image_pull.go），按层 ID 原地改写进度行
 //  4. 重建容器 —— docker compose up -d --force-recreate
+//
+// 「快捷重建」复用同一任务链但不写 YAML：勾选拉取时执行步骤 2~4，
+// 不勾选时仅执行步骤 4（见 RecreateComposeTask）。
 package docker
 
 import (
@@ -37,6 +40,17 @@ type composeTaskContext struct {
 	images     []string // 解析出的镜像清单
 }
 
+// startUpdateTask 创建「编排更新」后台任务并立即返回任务 ID。
+// 保存并更新 / 快捷重建两条链路共用：任务类型、项目名防重入粒度保持一致。
+func (s *Service) startUpdateTask(project, name string, steps ...tasksvc.Step) (string, error) {
+	return tasksvc.Svc.Start(tasksvc.StartOptions{
+		Type:         taskdata.TypeDocker,
+		Operate:      taskdata.OperateComposeUpdate,
+		Name:         name,
+		ResourceUuid: project, // 编排项目按项目名唯一，直接作为防重入粒度
+	}, steps...)
+}
+
 // SaveComposeFileTask 校验并保存编排文件，随后创建「强制拉取镜像更新服务」的
 // 后台任务并立即返回任务 ID（弹窗 / 任务中心轮询进度）。
 // 同一编排项目已有运行中的更新任务时返回 ErrTaskRunning（防重入）。
@@ -46,12 +60,7 @@ func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView
 		return nil, ``, err
 	}
 	tc := &composeTaskContext{project: project, content: content, configPath: configPath}
-	id, err := tasksvc.Svc.Start(tasksvc.StartOptions{
-		Type:         taskdata.TypeDocker,
-		Operate:      taskdata.OperateComposeUpdate,
-		Name:         fmt.Sprintf(`更新编排 [%s]`, project),
-		ResourceUuid: project, // 编排项目按项目名唯一，直接作为防重入粒度
-	},
+	id, err := s.startUpdateTask(project, fmt.Sprintf(`更新编排 [%s]`, project),
 		tasksvc.Step{Name: `写入编排文件`, Fn: taskStepWriteCompose(tc)},
 		tasksvc.Step{Name: `解析镜像清单`, Fn: taskStepResolveImages(tc)},
 		tasksvc.Step{Name: `拉取镜像`, Fn: taskStepPullImages(tc, s)},
@@ -62,6 +71,46 @@ func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView
 	}
 	view := &ComposeFileView{Name: project, ConfigFile: configPath, Content: content, TaskId: id}
 	return view, id, nil
+}
+
+// RecreateComposeTask 快捷重建编排：不修改编排 YAML，创建后台任务并立即返回任务 ID。
+// pull=true 时先解析镜像清单并逐镜像拉取，再 docker compose up -d --force-recreate；
+// pull=false 时仅执行强制重建。配置路径复用 composeConfigPath（容器 label 优先、
+// 回退 data/compose/<name> 约定目录），故「已创建未启动」的自定义编排同样可重建。
+// 读取的现有内容只供解析镜像清单的 YAML 回退分支使用，任务内不含写文件步骤。
+func (s *Service) RecreateComposeTask(project string, pull bool) (string, error) {
+	if strings.TrimSpace(project) == `` {
+		return ``, fmt.Errorf(`项目名不能为空`)
+	}
+	configPath, err := s.composeConfigPath(project)
+	if err != nil {
+		return ``, err
+	}
+	if configPath == `` {
+		return ``, fmt.Errorf(`未找到编排项目 %s 的配置文件`, project)
+	}
+	// #nosec G304 -- 路径为容器 compose label 或面板约定目录内的编排文件
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return ``, fmt.Errorf(`读取编排文件失败: %v`, err)
+	}
+	if len(data) > composeSaveMaxBytes {
+		return ``, fmt.Errorf(`编排文件过大（上限 %d 字节）`, composeSaveMaxBytes)
+	}
+	tc := &composeTaskContext{project: project, content: string(data), configPath: configPath}
+	steps := make([]tasksvc.Step, 0, 3)
+	if pull {
+		steps = append(steps,
+			tasksvc.Step{Name: `解析镜像清单`, Fn: taskStepResolveImages(tc)},
+			tasksvc.Step{Name: `拉取镜像`, Fn: taskStepPullImages(tc, s)},
+		)
+	}
+	steps = append(steps, tasksvc.Step{Name: `重建容器`, Fn: taskStepRecreate(tc)})
+	name := fmt.Sprintf(`重建编排 [%s]`, project)
+	if pull {
+		name = fmt.Sprintf(`重建编排 [%s]（拉取最新镜像）`, project)
+	}
+	return s.startUpdateTask(project, name, steps...)
 }
 
 // taskStepWriteCompose 写入编排文件（任务内落盘：防重入拒绝时不会误写文件）
@@ -157,7 +206,7 @@ func taskStepRecreate(tc *composeTaskContext) tasksvc.StepFunc {
 		if _, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
 			return fmt.Errorf(`重建容器失败: %v`, err)
 		}
-		r.SetResult(`编排 [%s] 已更新：镜像拉取并重建容器完成`, tc.project)
+		r.SetResult(`编排 [%s] 已重建完成`, tc.project)
 		return nil
 	}
 }

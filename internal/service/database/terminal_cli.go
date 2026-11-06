@@ -82,7 +82,7 @@ type pgConn struct {
 func applyHostCliArgs(p *terminalParams, c hostConn) {
 	switch c.dbType {
 	case database.TypeMySQL:
-		args := []string{`-h`, c.host, `-P`, fmt.Sprintf(`%d`, c.port), `-u`, c.user}
+		args := mysqlConnArgs(c.host, c.port, c.user)
 		if c.initial != `` {
 			args = append(args, c.initial)
 		}

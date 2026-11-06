@@ -8,7 +8,7 @@ GoPanel 的「数据库管理」统一纳管三类数据库实例：**本机容�
 | 来源 | 说明 | 连接方式 |
 |------|------|----------|
 | 本机容器（local） | Docker 容器中运行的数据库（应用商店安装或自建） | 命令在容器内执行（Docker Engine API），连接地址填容器名 |
-| 宿主机安装（host） | 宿主机通过 systemd 直接安装的 MySQL / MariaDB / PostgreSQL / Redis / Valkey / MongoDB | 经 `127.0.0.1:端口` 连接，可绑定 systemd 服务实现启停 / 重载 |
+| 宿主机安装（host） | 宿主机通过 systemd 直接安装的 MySQL / MariaDB / PostgreSQL / Redis / Valkey / MongoDB | 默认经 `127.0.0.1:端口` 连接，免密 MariaDB / MySQL 自动改走本机 unix socket，可绑定 systemd 服务实现启停 / 重载 |
 | 远程（remote） | 其它机器上的数据库实例 | 经 TCP 直连，支持 TLS 与客户端证书 |
 
 ## 宿主机服务纳管
@@ -24,12 +24,54 @@ GoPanel 的「数据库管理」统一纳管三类数据库实例：**本机容�
 服务清单覆盖：`mysql` / `mariadb` / `postgresql` / `redis` / `valkey` / `mongodb`
 （Valkey 与 Redis 协议兼容，注册为 Redis 类型）。
 
+## 本机免密（unix_socket）纳管
+
+Debian / Ubuntu 等发行版上，MariaDB / MySQL 的 `root@localhost` 默认使用
+`unix_socket` 认证插件：**仅在 unix socket 通道按进程凭据（SO_PEERCRED）免密，
+TCP 通道一律退回密码认证**。因此用 `mysql` 命令能直连免密，但面板默认以
+`127.0.0.1:3306` 走 TCP 会报 `Error 1698 (28000)`。
+
+面板已自动处理：纳管宿主机安装的 MySQL / MariaDB 时，若未填密码，会先探测本机
+socket 路径（如 `/run/mysqld/mysqld.sock`），socket 连通即注册为实例，连接地址
+存储为 socket 路径；socket 不可用时再回退 TCP。注意事项：
+
+- **面板进程需以 `root` 用户运行**，否则 socket 凭据不匹配仍会被拒绝；
+- 纳管成功后，实例终端、mysqldump 备份、mysql 恢复都会自动改用 `-S <socket路径>`；
+- 若手动「新增实例」选「宿主机安装」并填 `127.0.0.1`（密码留空）仍报 1698，
+  把地址直接改为以 `/` 开头的 socket 路径（如 `/run/mysqld/mysqld.sock`）即可；
+- PostgreSQL 的 `peer` 认证需切换 OS 用户（`root` → `postgres`），暂不支持免密纳管，
+  请为 `postgres` 设置密码后使用 TCP 连接。
+
 ## 应用商店自动注册
 
 在应用商店安装 **MySQL / MariaDB / PostgreSQL / Redis / Valkey** 后，
 面板会把该容器自动注册为数据库实例（实例名与应用标识一致，密码取安装表单值），
 无需手工录入连接信息。安装其它应用时声明的 `[database]` 关联也可选择
 宿主机 / 容器 / 远程任意实例（见 [商店规范](/reference/store-spec)）。
+
+## 终端工作台
+
+每个已纳管的实例（本机容器 / 宿主机安装 / 远程连接）都能在实例列表点「终端」，
+以面板保存的凭据自动登录原生 CLI（`mysql` / `psql` / `redis-cli` / `mongosh`）。
+参考 1Panel 的「数据库 → 终端」交互，补齐了以下能力：
+
+- **切换实例**：终端工具栏的实例下拉可直接切到其它已纳管实例，会结束旧会话并重新签票建连；
+- **切换库**：库下拉直读实例内真实库名（`information_schema` / `pg_database` / `listDatabases`，
+  Redis 为 0..15 库编号），选中后注入对应 CLI 的 `use` / `\c` / `SELECT n` 命令，
+  不重建进程、不丢终端历史；
+- **快捷命令**：右侧抽屉按数据库类型提供内置只读预设（查看库/进程/版本/连接数等），
+  也可新增自定义命令并增删改查，点击即注入当前终端执行；
+- **断线重连与回放**：网络抖动或标签页刷新时按 1→8 秒退避自动重连，
+  服务端保留 PTY 与最近 256KB 输出，重连后先回放再接实时流；
+  会话失效会自动降级为全新会话，全程有状态提示；
+- **在线会话**：实例管理页「终端会话」抽屉列出当前节点的活跃会话
+  （实例、类型、来源、开始/最近活动、是否连接中），支持单条或全部强制关闭。
+
+会话登记在**所选节点的面板进程内**：票据、PTY 与会话注册表都在目标节点，
+主节点只透传 WebSocket Upgrade。多节点部署时请切换到对应节点查看会话列表；
+切换节点后重连若落到别的节点，会收到「会话不存在」并自动新建会话。
+断开的会话保留 30 分钟供重连，超时由服务端回收；密码仍只经环境变量或
+0600 临时文件传给客户端，不进命令行参数、不回前端。
 
 ## 库与账号管理
 

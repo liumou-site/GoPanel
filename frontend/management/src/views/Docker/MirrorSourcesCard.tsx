@@ -7,16 +7,7 @@
  *    输入「确认重启」，重启会短暂停掉容器）。确认与结果弹窗见 SystemMirrorModal。
  */
 import { useEffect, useState } from "react";
-import {
-  App,
-  Button,
-  Card,
-  Space,
-  Table,
-  Tag,
-  Tooltip,
-  Typography,
-} from "antd";
+import { App, Button, Card, Space, Table, Tooltip, Typography } from "antd";
 import {
   LinkOutlined,
   ReloadOutlined,
@@ -33,14 +24,18 @@ import type {
 } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
 import MirrorRawResponse from "./MirrorRawResponse";
+import MirrorCurrentStatus from "./MirrorCurrentStatus";
 import SystemMirrorModal from "./SystemMirrorModal";
 import buildMirrorColumns, { usableMirrorSource } from "./MirrorSourcesColumns";
 
 export default function MirrorSourcesCard({
   onApplied,
+  onPanelMirrorChange,
 }: {
   /** 应用系统加速后回调（供 ConfigTab 刷新 daemon 配置） */
   onApplied?: () => void;
+  /** 面板加速地址变化（应用 / 清除后）时回传，供标签页标题同步 */
+  onPanelMirrorChange?: (mirror: string) => void;
 }) {
   const { message, modal } = App.useApp();
   const [view, setView] = useState<DockerMirrorSourcesView | null>(null);
@@ -55,8 +50,10 @@ export default function MirrorSourcesCard({
   const load = async () => {
     setLoading(true);
     try {
-      setView(await getDockerMirrorSources());
+      const view = await getDockerMirrorSources();
+      setView(view);
       setIfaceError("");
+      onPanelMirrorChange?.(view.panel_mirror);
     } catch (e) {
       // 接口本身失败（面板请求出错 / 后端没返回原始响应）也要把原文留在页面上，
       // 不能只弹一个 3 秒就消失的 toast
@@ -99,38 +96,27 @@ export default function MirrorSourcesCard({
   };
 
   const applyPanel = async (url: string) => {
+    const action = url ? "设为面板加速" : "清除面板加速";
+    const desc = url
+      ? `面板发起的镜像拉取将自动拼接 ${url}（立即生效，无需重启 Docker）。`
+      : "面板发起的镜像拉取将恢复直连 Docker Hub（立即生效）。";
     modal.confirm({
-      title: "设为面板加速",
-      content: `面板发起的镜像拉取将自动拼接 ${url}（立即生效，无需重启 Docker）。`,
-      okText: "应用",
+      title: action,
+      content: desc,
+      okText: url ? "应用" : "清除",
       onOk: async () => {
         try {
           await applyDockerMirrorPanel(url);
-          message.success("面板加速已生效");
+          message.success(url ? "面板加速已生效" : "已清除面板加速");
           await load();
         } catch (e) {
-          reportError(e, "应用面板加速");
+          reportError(e, url ? "应用面板加速" : "清除面板加速");
         }
       },
     });
   };
 
-  const clearPanel = async () => {
-    modal.confirm({
-      title: "清除面板加速",
-      content: "面板发起的镜像拉取将恢复直连 Docker Hub（立即生效）。",
-      okText: "清除",
-      onOk: async () => {
-        try {
-          await applyDockerMirrorPanel("");
-          message.success("已清除面板加速");
-          await load();
-        } catch (e) {
-          reportError(e, "清除面板加速");
-        }
-      },
-    });
-  };
+  const clearPanel = () => void applyPanel("");
 
   const clearSystem = () => {
     modal.confirm({
@@ -186,34 +172,12 @@ export default function MirrorSourcesCard({
       }
     >
       <Space direction="vertical" style={{ width: "100%" }} size={12}>
-        <Space wrap>
-          <span style={{ color: "rgba(0,0,0,0.45)" }}>面板加速：</span>
-          {view?.panel_mirror ? (
-            <>
-              <Tag color="green">{view.panel_mirror}</Tag>
-              <Button size="small" type="link" onClick={clearPanel}>
-                清除
-              </Button>
-            </>
-          ) : (
-            <Tag>未启用（拉取直连）</Tag>
-          )}
-          <span style={{ color: "rgba(0,0,0,0.45)" }}>系统加速：</span>
-          {view?.system_mirrors?.length ? (
-            <>
-              {view.system_mirrors.map((m) => (
-                <Tag key={m} color="blue">
-                  {m}
-                </Tag>
-              ))}
-              <Button size="small" type="link" onClick={clearSystem}>
-                清除
-              </Button>
-            </>
-          ) : (
-            <Tag>未配置（daemon.json 无 registry-mirrors）</Tag>
-          )}
-        </Space>
+        <MirrorCurrentStatus
+          panelMirror={view?.panel_mirror ?? ""}
+          systemMirrors={view?.system_mirrors ?? []}
+          onClearPanel={clearPanel}
+          onClearSystem={clearSystem}
+        />
 
         <Table<DockerMirrorSource>
           size="small"

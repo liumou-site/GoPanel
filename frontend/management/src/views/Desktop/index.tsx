@@ -13,6 +13,7 @@ import {
   DesktopOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
+  SettingOutlined,
 } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import { createDesktopTicket } from "@/api/desktop";
@@ -21,11 +22,14 @@ import { reportError } from "@/utils/error";
 import TerminalAccessAlert from "@/views/SSH/TerminalAccessAlert";
 import StatusCards from "./StatusCards";
 import SetupHints from "./SetupHints";
+import DocsBanner from "./DocsBanner";
+import QuickSetupModal from "./QuickSetupModal";
 import "./desktop.css";
 
 export default function DesktopManager() {
   const { status, access, loading, load } = useDesktop();
   const [opening, setOpening] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
 
   /** 按钮不可用原因（null 表示可点击） */
   const blockedReason = useMemo(() => {
@@ -108,6 +112,8 @@ export default function DesktopManager() {
         description="进入桌面后可执行该图形会话内的一切操作（含打开终端）。准入沿用宿主终端白名单，来源 IP 不在名单内时既不能签发票据也不能建立连接；连接过程与断开均记录审计日志。"
       />
 
+      <DocsBanner />
+
       <Card className="desktop-hero" bordered={false}>
         <div className="desktop-hero-glow" aria-hidden />
         <div className="desktop-hero-content">
@@ -126,6 +132,14 @@ export default function DesktopManager() {
           </div>
         </div>
         <div className="desktop-hero-action">
+          <Button
+            size="large"
+            icon={<SettingOutlined />}
+            onClick={() => setQuickOpen(true)}
+            className="desktop-quick-button"
+          >
+            快捷配置
+          </Button>
           <Tooltip title={blockedReason || ""}>
             <Button
               type="primary"
@@ -160,6 +174,12 @@ export default function DesktopManager() {
         </Space>
         <TerminalAccessAlert feature="远程桌面" />
       </div>
+
+      <QuickSetupModal
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        onDone={load}
+      />
     </div>
   );
 }

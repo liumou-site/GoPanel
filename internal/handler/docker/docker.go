@@ -134,6 +134,7 @@ func (h *Handler) registerComposeRoutes(g *gin.RouterGroup) {
 	g.GET(`compose_dir_host`, h.ComposeDirHost)
 	g.GET(`compose_file_read`, h.ComposeFileRead)
 	g.POST(`compose_action`, h.ComposeAction)
+	g.POST(`compose_recreate`, h.ComposeRecreate)
 	g.POST(`compose_delete`, h.ComposeDelete)
 }
 

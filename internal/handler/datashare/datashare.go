@@ -44,7 +44,7 @@ func (h *Handler) Status(c *gin.Context) {
 // @Tags settings
 // @Accept json
 // @Produce json
-// @Param body body datasharedata.SaveRequest true "请求体"
+// @Param body body sharedata.SaveRequest true "请求体"
 // @Success 200 {object} response.Body "操作成功"
 // @Failure 400 {object} response.Body "参数错误 / 地址非法"
 // @Router /manager/settings/datashare [post]

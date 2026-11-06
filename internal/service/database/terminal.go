@@ -43,8 +43,9 @@ const (
 
 // terminalTicket 票据内容（凭据在签发时已解好，WS 建连时不再回库解密）。
 type terminalTicket struct {
-	Expires time.Time // 过期时刻
-	Params  terminalParams
+	Expires   time.Time // 过期时刻
+	Params    terminalParams
+	SessionID string // 非空=重连附着到该会话；空=新建会话
 }
 
 var (
@@ -52,8 +53,16 @@ var (
 	terminalTickets  = map[string]terminalTicket{}
 )
 
-// IssueTerminalTicket 为实例签发一次性终端票据，返回票据与过期时间（Unix 秒）。
+// IssueTerminalTicket 为实例签发一次性终端票据（新建会话），返回票据与过期时间（Unix 秒）。
 func IssueTerminalTicket(p *terminalParams) (string, int64, error) {
+	return IssueTerminalTicketForSession(p, ``)
+}
+
+// IssueTerminalTicketForSession 签发一次性票据，可指定重连附着的会话号。
+//
+// WS 无法携带登录头，因此断线重连时由登录态票据端点重新签发一张新票据，
+// 把 session_id 塞进票据；WS 侧凭它附着到保留的 PTY，票据仍是一次性 60s。
+func IssueTerminalTicketForSession(p *terminalParams, sessionID string) (string, int64, error) {
 	buf := make([]byte, terminalTicketBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return ``, 0, err
@@ -61,7 +70,9 @@ func IssueTerminalTicket(p *terminalParams) (string, int64, error) {
 	token := hex.EncodeToString(buf)
 	expires := time.Now().Add(terminalTicketTTL)
 	terminalTicketMu.Lock()
-	terminalTickets[token] = terminalTicket{Expires: expires, Params: *p}
+	terminalTickets[token] = terminalTicket{
+		Expires: expires, Params: *p, SessionID: strings.TrimSpace(sessionID),
+	}
 	// 顺带清理过期票据，避免长期运行下的内存增长
 	now := time.Now()
 	for key, ticket := range terminalTickets {
@@ -73,24 +84,30 @@ func IssueTerminalTicket(p *terminalParams) (string, int64, error) {
 	return token, expires.Unix(), nil
 }
 
-// ConsumeTerminalTicket 核销票据（单次有效）。票据里带着明文密码，
-// 因此无论校验成败都会从表里摘掉，不留二次可用窗口。
+// ConsumeTerminalTicket 核销票据（单次有效），返回终端启动参数。
 func ConsumeTerminalTicket(token string) (*terminalParams, error) {
+	params, _, err := ConsumeTerminalTicketFull(token)
+	return params, err
+}
+
+// ConsumeTerminalTicketFull 核销票据并返回启动参数与重连目标会话号。
+// 票据里带着明文密码，因此无论校验成败都会从表里摘掉，不留二次可用窗口。
+func ConsumeTerminalTicketFull(token string) (*terminalParams, string, error) {
 	token = strings.TrimSpace(token)
 	if token == `` {
-		return nil, ErrTerminalTicketInvalid
+		return nil, ``, ErrTerminalTicketInvalid
 	}
 	terminalTicketMu.Lock()
 	ticket, ok := terminalTickets[token]
 	delete(terminalTickets, token)
 	terminalTicketMu.Unlock()
 	if !ok {
-		return nil, ErrTerminalTicketInvalid
+		return nil, ``, ErrTerminalTicketInvalid
 	}
 	if time.Now().After(ticket.Expires) {
-		return nil, ErrTerminalTicketExpired
+		return nil, ``, ErrTerminalTicketExpired
 	}
-	return &ticket.Params, nil
+	return &ticket.Params, ticket.SessionID, nil
 }
 
 // cliConfigFile 临时客户端配置文件（密钥文件用 0600，退出时删除）。

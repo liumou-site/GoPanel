@@ -58,7 +58,14 @@ export function buildInstanceColumns(
     {
       title: "地址",
       width: 200,
-      render: (_: unknown, r: DatabaseView) => `${r.address}:${r.port}`,
+      render: (_: unknown, r: DatabaseView) =>
+        String(r.address || "").startsWith("/") ? (
+          <Tooltip title={`Unix Socket 连接，端口不生效 (${r.address})`}>
+            <Tag color="cyan">Unix Socket</Tag>
+          </Tooltip>
+        ) : (
+          `${r.address}:${r.port}`
+        ),
     },
     { title: "管理账号", dataIndex: "username", width: 130 },
     {

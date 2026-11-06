@@ -10,7 +10,13 @@
 
 import { request } from "./client";
 import type { SSHTerminalAccess } from "@/types/ssh/terminal";
-import type { DesktopStatus, DesktopTicket } from "@/types/desktop/response";
+import type {
+  DesktopStatus,
+  DesktopTicket,
+  DesktopSetupPlan,
+  DesktopSetupRequest,
+  DesktopSetupResult,
+} from "@/types/desktop/response";
 
 /** 读取远程桌面环境自检结果 */
 export function getDesktopStatus() {
@@ -33,5 +39,22 @@ export function createDesktopTicket() {
   return request<DesktopTicket>({
     url: "/desktop/ticket",
     method: "POST",
+  });
+}
+
+/** 读取一键快捷配置预检计划（确认弹窗展示用） */
+export function getDesktopSetupPlan() {
+  return request<DesktopSetupPlan>({
+    url: "/desktop/setup/plan",
+    method: "GET",
+  });
+}
+
+/** 创建一键快捷配置后台任务（返回任务 ID，交给 TaskProgress 轮询） */
+export function createDesktopSetupTask(data?: DesktopSetupRequest) {
+  return request<DesktopSetupResult>({
+    url: "/desktop/setup",
+    method: "POST",
+    data: data ?? {},
   });
 }

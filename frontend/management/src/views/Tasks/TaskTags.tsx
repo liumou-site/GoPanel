@@ -26,4 +26,5 @@ export const TYPE_NAMES: Record<string, string> = {
   certificate: "证书签发",
   docker: "容器管理",
   data: "数据备份",
+  backup: "备份中心",
 };

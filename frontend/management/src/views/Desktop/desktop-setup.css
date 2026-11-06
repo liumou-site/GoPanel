@@ -1,0 +1,174 @@
+/* 官方文档横幅：主色渐变高亮，页面顶部醒目入口 */
+.desktop-docs-banner {
+  margin-bottom: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 119, 255, 0.45);
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    rgba(22, 119, 255, 0.92),
+    rgba(94, 92, 230, 0.92)
+  );
+  box-shadow: 0 12px 30px rgba(22, 119, 255, 0.28);
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.desktop-docs-banner:hover {
+  box-shadow: 0 16px 40px rgba(22, 119, 255, 0.4);
+}
+
+.desktop-docs-banner .ant-card-body {
+  padding: 16px 20px;
+}
+
+.desktop-docs-banner-inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.desktop-docs-banner-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  color: #fff;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(4px);
+}
+
+.desktop-docs-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.desktop-docs-banner-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.desktop-docs-banner-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.desktop-docs-banner-btn.ant-btn {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: #1677ff;
+  background: #fff;
+  border-color: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.desktop-docs-banner-btn.ant-btn:hover {
+  color: #0958d9;
+  background: #f0f5ff;
+  border-color: #f0f5ff;
+}
+
+/* Hero 区「快捷配置」次按钮（描边主色） */
+.desktop-quick-button {
+  height: 44px;
+  padding: 0 22px;
+  font-weight: 500;
+  color: #1677ff;
+  background: transparent;
+  border-color: rgba(22, 119, 255, 0.5);
+}
+
+.desktop-quick-button:hover:not(:disabled) {
+  color: #0958d9;
+  background: rgba(22, 119, 255, 0.08);
+  border-color: #1677ff;
+}
+
+/* 快捷配置弹窗：组件清单与命令块 */
+.desktop-setup-comp {
+  padding: 12px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass-bg);
+}
+
+.desktop-setup-comp-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.desktop-setup-comp-desc {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.desktop-setup-comp-cmds {
+  background: transparent;
+}
+
+.desktop-setup-cmd {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-1);
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 8px;
+}
+
+.desktop-setup-warn {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+.desktop-setup-warn li {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 720px) {
+  .desktop-docs-banner-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .desktop-docs-banner-btn.ant-btn {
+    width: 100%;
+  }
+}
+
+/* 依赖指引卡：命令块与复制按钮 */
+.desktop-hint-box {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.desktop-hint-cmd {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-1);
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+}
+
+.desktop-hint-copy {
+  flex: 0 0 auto;
+}

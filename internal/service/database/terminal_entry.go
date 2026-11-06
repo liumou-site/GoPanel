@@ -5,6 +5,8 @@
 package database
 
 import (
+	"strings"
+
 	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 )
 
@@ -38,7 +40,10 @@ func (s *Service) TerminalProbe(uuid string) (*database.DBTerminalProbe, error) 
 }
 
 // IssueTerminal 签发实例终端票据（凭据在此解密并随票据短暂保存）。
-func (s *Service) IssueTerminal(uuid string) (*database.DBTerminalTicket, error) {
+//
+// req 里的 session_id 用于断线重连附着到既有 PTY；会话不存在、已结束或
+// 属于别的实例时静默降级为新建会话（前端从首帧 session 控制消息拿新 ID）。
+func (s *Service) IssueTerminal(uuid string, req *database.DBTerminalTicketRequest) (*database.DBTerminalTicket, error) {
 	item, err := s.repo.GetBy(&database.QueryRequest{Uuid: uuid})
 	if err != nil || item.Uuid == `` {
 		return nil, ErrNotFound
@@ -47,17 +52,28 @@ func (s *Service) IssueTerminal(uuid string) (*database.DBTerminalTicket, error)
 	if !ValidTerminalType(dbType) {
 		return nil, ErrUnsupportedType
 	}
+	sessionID := ``
+	if req != nil {
+		sessionID = strings.TrimSpace(req.SessionID)
+	}
+	if sessionID != `` {
+		live, ok := terminalSessions.Get(sessionID)
+		if !ok || live.InstanceUuid != item.Uuid || live.IsClosed() {
+			sessionID = ``
+		}
+	}
+	// 附着既有会话时凭据已保存在会话里，但仍需解出参数以完成实例校验与类型判定
 	params, err := s.BuildTerminalParams(item)
 	if err != nil {
 		return nil, err
 	}
-	ticket, expires, err := IssueTerminalTicket(params)
+	ticket, expires, err := IssueTerminalTicketForSession(params, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	return &database.DBTerminalTicket{
 		Ticket: ticket, Uuid: item.Uuid, Name: item.Name,
-		Type: dbType, Cli: params.CliPath, ExpiresAt: expires,
+		Type: dbType, Cli: params.CliPath, ExpiresAt: expires, SessionID: sessionID,
 	}, nil
 }
 

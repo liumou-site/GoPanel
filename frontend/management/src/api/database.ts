@@ -7,6 +7,8 @@ import type {
   DatabaseCreate,
   DatabaseUpdate,
   DBCheck,
+  DBQuickCommandCreate,
+  DBQuickCommandUpdate,
 } from "@/types/database/request";
 import type {
   BackupFileView,
@@ -14,7 +16,9 @@ import type {
   DatabaseOption,
   DatabaseType,
   DatabaseView,
+  DBQuickCommandView,
   DBTerminalProbe,
+  DBTerminalSessionView,
   DBTerminalTicket,
   HostAdopt,
   HostServiceView,
@@ -179,10 +183,83 @@ export function probeDatabaseTerminal(uuid: string) {
   });
 }
 
-/** 签发实例终端一次性票据（凭面板已保存的凭据自动登录） */
-export function createDatabaseTerminalTicket(uuid: string) {
+/** 签发实例终端一次性票据（凭面板已保存的凭据自动登录）。
+ *  sessionId 非空时附着到既有终端会话，用于断线重连与输出回放。 */
+export function createDatabaseTerminalTicket(uuid: string, sessionId?: string) {
   return request<DBTerminalTicket>({
     url: `/manager/database/${encodeURIComponent(uuid)}/terminal_ticket`,
     method: "POST",
+    data: sessionId ? { session_id: sessionId } : undefined,
+  });
+}
+
+// ==================== 终端增强：会话 / 库名 / 快捷命令 ====================
+
+/** 在线终端会话列表（当前节点进程内） */
+export function listTerminalSessions() {
+  return request<DBTerminalSessionView[]>({
+    url: "/manager/database/terminal/sessions",
+    method: "GET",
+  });
+}
+
+/** 强制关闭单个终端会话 */
+export function closeTerminalSession(sid: string) {
+  return request<void>({
+    url: `/manager/database/terminal/sessions/${encodeURIComponent(sid)}/close`,
+    method: "POST",
+  });
+}
+
+/** 强制关闭全部终端会话 */
+export function closeAllTerminalSessions() {
+  return request<{ closed: number }>({
+    url: "/manager/database/terminal/sessions/close_all",
+    method: "POST",
+  });
+}
+
+/** 直读实例内真实库名（终端切换库下拉） */
+export async function listTerminalDatabases(uuid: string) {
+  const res = await request<{ databases: string[] }>({
+    url: `/manager/database/${encodeURIComponent(uuid)}/terminal/databases`,
+    method: "GET",
+    timeout: 30000,
+  });
+  return res.databases ?? [];
+}
+
+/** 快捷命令列表（内置预设 + 自定义） */
+export function listQuickCommands(dbType?: string) {
+  return request<DBQuickCommandView[]>({
+    url: "/manager/database/terminal/commands",
+    method: "GET",
+    params: dbType ? { db_type: dbType } : undefined,
+  });
+}
+
+/** 新增自定义快捷命令 */
+export function createQuickCommand(data: DBQuickCommandCreate) {
+  return request<DBQuickCommandView>({
+    url: "/manager/database/terminal/commands",
+    method: "POST",
+    data,
+  });
+}
+
+/** 修改自定义快捷命令 */
+export function updateQuickCommand(uuid: string, data: DBQuickCommandUpdate) {
+  return request<DBQuickCommandView>({
+    url: `/manager/database/terminal/commands/${encodeURIComponent(uuid)}`,
+    method: "PUT",
+    data,
+  });
+}
+
+/** 删除自定义快捷命令 */
+export function deleteQuickCommand(uuid: string) {
+  return request<void>({
+    url: `/manager/database/terminal/commands/${encodeURIComponent(uuid)}`,
+    method: "DELETE",
   });
 }

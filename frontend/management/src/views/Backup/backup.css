@@ -1,0 +1,128 @@
+/* 备份中心局部样式：概览统计卡、账号网格与按钮语义类 */
+
+/* 概览统计条 */
+.backup-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.backup-stat-card {
+  border-radius: 8px;
+  background: linear-gradient(135deg, #ffffff 0%, #f5f7fa 100%);
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+
+.backup-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(22, 119, 255, 0.12);
+}
+
+.backup-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1f1f1f;
+  line-height: 1.2;
+}
+
+.backup-stat-label {
+  font-size: 13px;
+  color: #8c8c8c;
+  margin-top: 2px;
+}
+
+/* 账号卡片网格 */
+.backup-account-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.backup-account-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: #595959;
+  margin-bottom: 10px;
+}
+
+.backup-account-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #f0f0f0;
+  padding-top: 8px;
+}
+
+/* 语义按钮（弹窗内自定义主/次操作） */
+.backup-primary-btn {
+  background: #1677ff;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.backup-primary-btn:hover:not(:disabled) {
+  background: #0958d9;
+}
+
+.backup-primary-btn:disabled {
+  background: #d9d9d9;
+  cursor: not-allowed;
+}
+
+.backup-danger-btn {
+  background: #ff4d4f;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.backup-danger-btn:hover:not(:disabled) {
+  background: #d9363e;
+}
+
+.backup-danger-btn:disabled {
+  background: #ffccc7;
+  cursor: not-allowed;
+}
+
+.backup-ghost-btn {
+  background: #fff;
+  color: #595959;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  padding: 5px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.backup-ghost-btn:hover:not(:disabled) {
+  border-color: #1677ff;
+  color: #1677ff;
+}
+
+/* 窄屏适配：统计卡 4 → 2 列，账号 3 → 1 列 */
+@media (max-width: 1200px) {
+  .backup-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .backup-account-grid {
+    grid-template-columns: 1fr;
+  }
+}

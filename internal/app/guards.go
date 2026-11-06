@@ -40,6 +40,7 @@ func applyAccessGuards(cfg *config.Config) error {
 		VNCPassword:     cfg.Desktop.VNCPassword,
 		AutoStartVNC:    cfg.Desktop.AutoStartVNC,
 		GuacdAddr:       cfg.Desktop.GuacdAddr,
+		ConfigFile:      effectiveConfigFile(cfg),
 	})
 	// 文件管理缺省边界 = 面板工作目录（见 service/file/root.go），
 	// 这里只注入配置文件显式指定的根目录

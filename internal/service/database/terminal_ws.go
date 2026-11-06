@@ -1,11 +1,13 @@
-// terminal_ws.go 数据库终端 WebSocket 泵接（核销票据 → 建会话 → Upgrade → 双向搬运）。
+// terminal_ws.go 数据库终端 WebSocket 泵接：票据核销 → 新建/附着会话 → 双向搬运。
 //
-// 协议与容器终端一致：二进制帧为终端数据，文本帧为 {type:"resize"} 控制消息；
-// 浏览器侧统一用 ws 传输字符串（term.onData 输出的就是字符串），服务端两种都收。
+// 与 1Panel 的 Session/attachment 同款：PTY 归长驻会话所有，WS 只是可反复
+// 附着的订阅者。断线只 detach（PTY 与输出缓冲保留），重连凭新签票据附着并
+// 先回放缓冲；会话失效时自动回退为全新会话，首帧 session 控制消息带新 ID。
+//
+// 协议：二进制帧=终端数据，文本帧=JSON 控制消息（resize / 服务端 session、closed）。
 package database
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -33,45 +35,82 @@ var terminalUpgrader = websocket.Upgrader{
 	CheckOrigin:     func(*http.Request) bool { return true }, //nolint:gosec // #nosec G114 -- 票据一次性且 60s 过期
 }
 
-// terminalResize 前端文本帧窗口尺寸消息。
-type terminalResize struct {
-	Type string `json:"type"` // 消息类型（固定 resize）
-	Cols int    `json:"cols"` // 终端列数
-	Rows int    `json:"rows"` // 终端行数
-}
-
-// ServeTerminal 处理数据库终端请求：核销票据 → 建会话 → 升级 WS → 泵接。
+// ServeTerminal 处理数据库终端请求：核销票据 → 新建/附着会话 → Upgrade → 泵接。
 // 升级前的失败以 error 返回（由调用方写 JSON 响应）；升级成功后接管连接并返回 nil。
 func ServeTerminal(w http.ResponseWriter, r *http.Request) error {
-	params, err := ConsumeTerminalTicket(r.URL.Query().Get(`ticket`))
+	params, sessionID, err := ConsumeTerminalTicketFull(r.URL.Query().Get(`ticket`))
 	if err != nil {
 		return err
 	}
 	size := terminalSizeFromQuery(r)
-	session, err := OpenTerminalSession(params, size)
+	res, err := resolveTerminalSession(params, sessionID, size)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = session.Close() }()
 
 	ws, err := terminalUpgrader.Upgrade(w, r, nil)
 	if err != nil {
+		// 升级失败：新建的会话直接销毁，附着的既有会话仅脱离（留给其它连接重连）
+		if res.created {
+			res.live.Close(`upgrade_failed`)
+		} else {
+			res.live.DetachIf(res.out)
+		}
 		return nil // Upgrade 已自行写入 HTTP 错误响应
 	}
 	defer func() { _ = ws.Close() }()
 
-	logger.Info(`数据库终端会话建立`,
-		zap.String(`instance`, params.Uuid), zap.String(`name`, params.Name),
-		zap.String(`from`, params.From), zap.String(`container`, params.Container),
-		zap.String(`cli`, params.CliPath))
+	writer := &terminalWSWriter{ws: ws}
+	// 首帧下发会话号：会话失效回退为新会话时，前端据此更新重连目标
+	_ = writer.Control(terminalControlFrame{Type: ctlSession, SessionID: res.live.ID})
+	if len(res.replay) > 0 {
+		_ = writer.Binary(res.replay)
+	}
+	logger.Info(`数据库终端连接附着`,
+		zap.String(`session_id`, res.live.ID), zap.String(`instance`, res.live.InstanceUuid),
+		zap.String(`from`, res.live.From), zap.Int(`replay_bytes`, len(res.replay)))
 
-	done := pumpTerminalWS(ws, session)
-	go keepTerminalAlive(ws)
+	done := make(chan struct{}, 2)
+	stop := make(chan struct{})
+	pumpTerminalWS(terminalPumpParams{
+		ws: ws, writer: writer, live: res.live, out: res.out, done: done, stop: stop,
+	})
+	go keepTerminalAlive(writer, stop)
 	select {
 	case <-done:
 	case <-r.Context().Done():
 	}
+	close(stop)
+	res.live.DetachIf(res.out)
 	return nil
+}
+
+// terminalAttachResult 一次附着的结果（created 供升级失败时决定是否销毁 PTY）。
+type terminalAttachResult struct {
+	live    *terminalLive
+	replay  []byte
+	out     chan []byte
+	created bool
+}
+
+// resolveTerminalSession 按票据里的会话号附着；会话不存在/已结束/跨实例时
+// 自动新建一个（前端会从首帧拿到新 ID），保证重连永远有可用终端。
+func resolveTerminalSession(params *terminalParams, sessionID string, size terminalSize) (*terminalAttachResult, error) {
+	if sessionID != `` {
+		if live, ok := terminalSessions.Get(sessionID); ok &&
+			live.InstanceUuid == params.Uuid && !live.IsClosed() {
+			replay, out := live.Attach()
+			_ = live.Resize(size)
+			return &terminalAttachResult{live: live, replay: replay, out: out}, nil
+		}
+	}
+	stream, err := OpenTerminalSession(params, size)
+	if err != nil {
+		return nil, err
+	}
+	live := newTerminalLive(params, stream)
+	replay, out := live.Attach()
+	return &terminalAttachResult{live: live, replay: replay, out: out, created: true}, nil
 }
 
 // terminalSizeFromQuery 解析初始终端尺寸（缺省 80x24，越界回落默认值）。
@@ -86,70 +125,100 @@ func terminalSizeFromQuery(r *http.Request) terminalSize {
 	return size
 }
 
-// pumpTerminalWS 启动双向搬运，任一方向断开即返回。
-func pumpTerminalWS(ws *websocket.Conn, session *terminalSession) chan struct{} {
-	done := make(chan struct{}, 2)
-	go func() { // 会话 → 浏览器
-		buf := make([]byte, 8192)
+// terminalPumpParams 泵接参数（聚合以满足单函数 ≤4 参数规范）。
+type terminalPumpParams struct {
+	ws     *websocket.Conn
+	writer *terminalWSWriter
+	live   *terminalLive
+	out    chan []byte
+	done   chan<- struct{}
+	stop   <-chan struct{}
+}
+
+// pumpTerminalWS 启动双向搬运，任一方向断开即通知 done。
+func pumpTerminalWS(p terminalPumpParams) {
+	ws, writer, live := p.ws, p.writer, p.live
+	out, done, stop := p.out, p.done, p.stop
+	// 会话 → 浏览器：只从当前附着通道消费，通道被顶替即说明被接管
+	go func() {
+		defer func() { done <- struct{}{} }()
 		for {
-			n, rerr := session.Read(buf)
-			if n > 0 {
-				_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
-				if werr := ws.WriteMessage(websocket.BinaryMessage, buf[:n]); werr != nil {
-					break
+			select {
+			case chunk, ok := <-out:
+				if !ok {
+					select {
+					case <-live.Closed():
+						writer.CloseWithCode(wsCloseSessionGone, closeReason(live))
+					default:
+						writer.CloseWithCode(wsCloseTakenOver, `session taken over`)
+					}
+					return
 				}
-			}
-			if rerr != nil {
-				break
+				if writer.Binary(chunk) != nil {
+					return
+				}
+				live.Touch()
+			case <-live.Closed():
+				reason := closeReason(live)
+				_ = writer.Control(terminalControlFrame{Type: ctlClosed, Message: reason})
+				writer.CloseWithCode(wsCloseSessionGone, reason)
+				return
+			case <-stop:
+				return
 			}
 		}
-		done <- struct{}{}
 	}()
-	go func() { // 浏览器 → 会话
+	// 浏览器 → 会话：二进制与普通文本写入 PTY，控制帧单独分派
+	go func() {
+		defer func() { done <- struct{}{} }()
 		ws.SetReadLimit(wsMaxMessage)
 		_ = ws.SetReadDeadline(time.Now().Add(wsPongWait))
 		ws.SetPongHandler(func(string) error {
 			return ws.SetReadDeadline(time.Now().Add(wsPongWait))
 		})
 		for {
-			msgType, data, rerr := ws.ReadMessage()
-			if rerr != nil {
-				break
+			msgType, data, err := ws.ReadMessage()
+			if err != nil {
+				return
 			}
-			if msgType == websocket.TextMessage && applyResize(session, data) {
+			frame, kind := classifyTerminalFrame(msgType, data)
+			switch kind {
+			case terminalFrameUnknownControl:
+				continue // 未知控制帧丢弃，绝不写进 PTY
+			case terminalFrameControl:
+				if frame.validResize() {
+					_ = live.Resize(terminalSize{Rows: uint(frame.Rows), Cols: uint(frame.Cols)})
+				}
 				continue
-			}
-			if _, werr := session.Write(data); werr != nil {
-				break
+			default:
+				if live.Write(data) != nil {
+					return
+				}
 			}
 		}
-		done <- struct{}{}
 	}()
-	return done
 }
 
-// applyResize 尝试把文本帧当 resize 控制消息处理（是控制消息返回 true）。
-func applyResize(session *terminalSession, data []byte) bool {
-	var rm terminalResize
-	if json.Unmarshal(data, &rm) != nil || rm.Type != `resize` {
-		return false
+// closeReason 会话结束原因，写进 WS 关闭帧 reason 供前端区分
+// 「管理员强制关闭」（不再自动重连）与「PTY 正常退出」（可重连新会话）。
+func closeReason(live *terminalLive) string {
+	if reason := live.CloseReason(); reason != `` {
+		return reason
 	}
-	if rm.Cols < 2 || rm.Cols > 500 || rm.Rows < 2 || rm.Rows > 500 {
-		return false
-	}
-	if session.Resize != nil {
-		_ = session.Resize(terminalSize{Rows: uint(rm.Rows), Cols: uint(rm.Cols)})
-	}
-	return true
+	return `closed`
 }
 
-// keepTerminalAlive 周期性发送 WS ping 保活。
-func keepTerminalAlive(ws *websocket.Conn) {
+// keepTerminalAlive 周期性发送 WS ping，stop 关闭时立即退出（无 goroutine 泄漏）。
+func keepTerminalAlive(writer *terminalWSWriter, stop <-chan struct{}) {
 	ticker := time.NewTicker(wsPingPeriod)
 	defer ticker.Stop()
-	for range ticker.C {
-		_ = ws.SetWriteDeadline(time.Now().Add(wsWriteWait))
-		if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
+	for {
+		select {
+		case <-ticker.C:
+			if writer.Ping() != nil {
+				return
+			}
+		case <-stop:
 			return
 		}
 	}

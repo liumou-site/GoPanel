@@ -53,6 +53,18 @@ type Options struct {
 	// 现象就是「所有指标全绿，画面永远出不来」。跨 netns 时由使用者显式填写
 	// 容器可达的宿主地址（如 172.17.0.1:5900）。
 	VNCAddrForGuacd string
+	// ConfigFile 生效的面板配置文件路径（写 [desktop] 段用）。
+	//
+	// 仅「配置文件形态」有意义；容器 / 纯环境变量形态下留空，
+	// 快捷配置会跳过写文件步骤并提示改用环境变量。
+	ConfigFile string
+}
+
+// currentConfigFile 读取当前生效的配置文件路径（空表示无配置文件）。
+func currentConfigFile() string {
+	optionsMu.RLock()
+	defer optionsMu.RUnlock()
+	return options.ConfigFile
 }
 
 // 环境 / 依赖类错误哨兵（handler 据此返回可读提示）。

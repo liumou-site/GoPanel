@@ -3,10 +3,13 @@ import { Button, Space, Tag, Typography } from "antd";
 import { ThunderboltOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type { DockerMirrorSource } from "@/types/docker/response";
+import { equalsCI } from "@/utils/strEq";
 
 /** 可选源：上游允许选用且最近检测在线（login 源需要登录态，不提供一键应用） */
 export const usableMirrorSource = (row: DockerMirrorSource) =>
-  row.selectable && row.status === "online" && row.access !== "login";
+  row.selectable &&
+  equalsCI(row.status, "online") &&
+  !equalsCI(row.access, "login");
 
 export default function buildMirrorColumns(
   applyPanel: (url: string) => void,
@@ -48,7 +51,7 @@ export default function buildMirrorColumns(
           <Tag color={v === "online" ? "green" : "red"}>
             {v === "online" ? "在线" : "离线"}
           </Tag>
-          {row.access === "login" && <Tag color="orange">需登录</Tag>}
+          {equalsCI(row.access, "login") && <Tag color="orange">需登录</Tag>}
           {row.access === "private" && <Tag>内网</Tag>}
         </Space>
       ),

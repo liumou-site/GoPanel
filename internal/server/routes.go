@@ -22,6 +22,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
 	authhandler "cnb.cool/liumou178/GoPanel/internal/handler/auth"
+	backuphandler "cnb.cool/liumou178/GoPanel/internal/handler/backup"
 	bastionhandler "cnb.cool/liumou178/GoPanel/internal/handler/bastion"
 	configpathhandler "cnb.cool/liumou178/GoPanel/internal/handler/configpath"
 	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
@@ -63,6 +64,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
 	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
+	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
 	bastionsvc "cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
 	dbsvc "cnb.cool/liumou178/GoPanel/internal/service/database"
@@ -154,6 +156,10 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
 	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
 	tasksvc.Svc.Recover()
+	// 备份中心：中断恢复 + 内置本地账号 + 定时调度器（测试环境跳过）
+	if cfg.Sys.Env != `test` {
+		bootBackupCenter()
+	}
 	// 宿主机 WebSocket 终端与远程桌面（面板直接 fork PTY / 协议桥转发桌面，均不依赖 sshd；
 	// 浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；仍置于 EntranceGuard
 	// 之后维持安全入口约束）
@@ -253,6 +259,8 @@ func registerHostToolRoutes(authed, api *gin.RouterGroup) {
 	databasehandler.New(dbsvc.Svc).RegisterTerminalWS(api.Group(`/manager/database`))
 	// 导入导出（仅资产 JSON / 全量 ZIP，引用校验 + 幂等 upsert / 整库恢复）
 	assetpackhandler.New(assetpacksvc.New()).Register(authed.Group(`/assetpack`))
+	// 备份中心（应用 / 数据库 / 目录备份与恢复；启动副作用见 bootBackupCenter）
+	backuphandler.New(backupsvc.Svc).Register(authed.Group(`/backup`))
 }
 
 // bootProxyStack 代理栈启动副作用：测试环境关闭即时写盘，其余环境拉起
@@ -283,4 +291,5 @@ func registerHostRemoteRoutes(authed, api *gin.RouterGroup) {
 	desktopH := desktophandler.New()
 	desktopH.Register(authed.Group(`/desktop`))
 	desktopH.RegisterPublic(api.Group(`/desktop`))
+	desktopH.RegisterSetup(authed.Group(`/desktop`))
 }

@@ -166,3 +166,30 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
   双地址（`vnc_addr_for_guacd` 指向本机非回环网卡 → x11vnc 只绑该网卡、
   回环不再监听 → guacd 仍能拿到首帧 → 链路卡 ok）、
   Wayland 分支（造 socket → 判定 → 自检降级 → preflight/ensureVNC 短路且不拉起进程）
+
+## 一键快捷配置（Debian / Ubuntu）
+
+面向首次部署的「一键配置」入口（`GET /desktop/setup/plan` + `POST /desktop/setup`），
+管理员在管理页点「快捷配置」→ 确认弹窗（展示将执行的命令与风险）→ 后台任务实时日志。
+
+实现分层（均在 `internal/service/desktop`）：
+
+- `setup_plan.go`：解析 `/etc/os-release` 判定 Debian/Ubuntu 系、检查 root 与 `apt-get`、
+  探测各组件已装状态与 Docker 可用性，组装计划（命令清单来自 `setup_cmd.go`，单一事实来源）。
+- `setup_cmd.go`：包名与命令常量（桌面 `xorg lightdm xfce4 xfce4-terminal x11-xserver-utils`、
+  `x11vnc`、`guacd`），plan 与任务共用。
+- `setup_task.go`：任务编排。`CreateSetupTask` 经 `task.Svc.Start` 创建
+  `type=desktop / operate=desktop_setup / ResourceUuid=desktop` 的任务（防重入、`ForceStop`）。
+  步骤：apt 安装（已满足项跳过）→ `stepEnsureGuacd`（版本 < 1.5.0 自动 `docker run
+  --network host guacamole/guacd:1.6.0` 兜底）→ `stepEnableServices`（enable lightdm/guacd、等待
+  `:0` socket 与 `4822` 端口）→ `stepWriteConfig`。
+- `setup_exec.go`：`systemctl` / `docker` 命令包装，安装命令一律走 `task.RunStreamed`
+  把输出逐行写进任务日志（apt 耗时久，避免一次性回显）。流式执行在 `internal/service/task/task_streamed.go`
+  统一实现：`RunStreamed` 接收最小 `StreamLogger` 接口便于单测注入，`(*Runner).RunStreamed` 为薄包装；
+  `servicemgr.runStreamed` 也委托同一份实现，日志与错误文案保持不变。
+- `setup_services.go`：`waitDisplay` / `waitPort` 带超时的就绪等待。
+- `setup_config.go`：文本级合并 `[desktop]` 段（保留 `vnc_password` 等未涉及键）、写前备份、
+  临时文件 + rename 原子替换，并 `Configure` 热加载，规避「改完必须重启面板」。
+
+边界：非 Debian/Ubuntu、非 root、无 `apt-get` 时计划 `supported=false`，按钮禁用并给原因；
+配置文件缺失（容器 / 纯环境变量形态）时跳过写配置并提示改用 `GOPANEL_DESKTOP_*` 环境变量。

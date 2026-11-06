@@ -6,15 +6,13 @@ import { openWorkDirInFileManager } from "./workDirJump";
 import {
   AppstoreOutlined,
   DeleteOutlined,
-  ExportOutlined,
   EyeOutlined,
-  FileTextOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
-  SettingOutlined,
   StopOutlined,
 } from "@ant-design/icons";
+import InstalledQuickActions from "./InstalledQuickActions";
 import { useState } from "react";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { formatDuration } from "@/utils/format";
@@ -115,35 +113,14 @@ export default function InstalledCard({
             ) : item.type === "docker" ? (
               <Tag color="cyan">容器</Tag>
             ) : null}
-            {/* 快捷入口：容器日志 + 安装参数（查看类按钮留在标签行，下方操作区只放动作） */}
-            <Tooltip title="日志">
-              <Button
-                type="text"
-                size="small"
-                icon={<FileTextOutlined />}
-                aria-label="日志"
-                onClick={() => onLogs(item)}
-              />
-            </Tooltip>
-            <Tooltip title="查看安装参数（变量 / KEY=VALUE）">
-              <Button
-                type="text"
-                size="small"
-                icon={<SettingOutlined />}
-                aria-label="参数"
-                onClick={() => onParams(item)}
-              />
-            </Tooltip>
-            <Tooltip title="导出离线安装包（仅当前主机架构，可导入其他机器离线安装）">
-              <Button
-                type="text"
-                size="small"
-                icon={<ExportOutlined />}
-                aria-label="导出"
-                disabled={installing}
-                onClick={() => onExport(item)}
-              />
-            </Tooltip>
+            {/* 快捷入口：日志 / 参数 / 导出 / 备份（查看类按钮留在标签行，下方操作区只放动作） */}
+            <InstalledQuickActions
+              item={item}
+              installing={installing}
+              onLogs={onLogs}
+              onParams={onParams}
+              onExport={onExport}
+            />
           </span>
         </div>
       </div>

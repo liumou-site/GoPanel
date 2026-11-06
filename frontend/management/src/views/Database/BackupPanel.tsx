@@ -3,10 +3,12 @@ import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Input, Modal, Popconfirm, Space, Table, message } from "antd";
 import {
+  CloudUploadOutlined,
   PlusOutlined,
   ReloadOutlined,
   RollbackOutlined,
 } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
 import {
   createBackup,
   deleteBackup,
@@ -43,6 +45,7 @@ export default function BackupPanel({
   trigger,
 }: BackupPanelProps) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   const [rows, setRows] = useState<BackupFileView[]>([]);
   const [loading, setLoading] = useState(false);
   const [backing, setBacking] = useState(false);
@@ -185,6 +188,16 @@ export default function BackupPanel({
           </Button>
           <Button icon={<ReloadOutlined />} onClick={load}>
             刷新
+          </Button>
+          <Button
+            icon={<CloudUploadOutlined />}
+            onClick={() =>
+              navigate(
+                `/manager/backup?tab=records&target_type=database&keyword=${encodeURIComponent(instanceName)}`,
+              )
+            }
+          >
+            备份中心记录
           </Button>
           {type === "redis" && (
             <span style={{ color: "#999", fontSize: 12 }}>

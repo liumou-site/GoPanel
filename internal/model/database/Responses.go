@@ -239,6 +239,7 @@ type DBTerminalTicket struct {
 	Type      string `json:"type"`       // 数据库类型
 	Cli       string `json:"cli"`        // 自动登录所用的命令行客户端（空=仅进入实例 Shell）
 	ExpiresAt int64  `json:"expires_at"` // 票据过期时间（Unix 秒级时间戳）
+	SessionID string `json:"session_id"` // 本次连接所属会话（重连时回传此值附着到同一 PTY）
 }
 
 // DBTerminalProbe 实例终端可用性探测结果。

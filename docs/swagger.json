@@ -520,6 +520,748 @@
                 }
             }
         },
+        "/backup/accounts": {
+            "get": {
+                "description": "返回全部备份账号（凭据脱敏）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "备份账号列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "新增 S3 兼容对象存储账号（凭证加密入库）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "新增备份账号",
+                "parameters": [
+                    {
+                        "description": "账号信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.AccountCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/accounts/test": {
+            "post": {
+                "description": "保存前先测试表单中的连接参数",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "测试表单账号连通性",
+                "parameters": [
+                    {
+                        "description": "账号信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.AccountCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/accounts/{id}": {
+            "put": {
+                "description": "修改账号配置（凭据传空表示保持不变）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "修改备份账号",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "账号 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "账号信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.AccountUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除账号（内置本地账号不可删除）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "删除备份账号",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "账号 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/accounts/{id}/test": {
+            "post": {
+                "description": "对已保存账号执行连通性测试并回写状态",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "测试账号连通性",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "账号 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/backup": {
+            "post": {
+                "description": "创建后台备份任务并返回任务 ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "发起备份任务",
+                "parameters": [
+                    {
+                        "description": "备份请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.BackupCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/plans": {
+            "get": {
+                "description": "返回全部定时备份计划（含下次执行时间）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "备份计划列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "新建定时备份计划（cron 表达式校验通过后入库并装载）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "新建备份计划",
+                "parameters": [
+                    {
+                        "description": "计划信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.PlanCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/plans/{id}": {
+            "put": {
+                "description": "修改计划配置（cron 变更时重算下次执行时间）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "修改备份计划",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "计划 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "计划信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.PlanUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除定时备份计划（历史记录保留）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "删除备份计划",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "计划 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/plans/{id}/enable": {
+            "post": {
+                "description": "切换计划启用状态（启用时重算下次执行时间）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "启用 / 停用计划",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "计划 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "启停状态",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.planEnableReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/plans/{id}/run": {
+            "post": {
+                "description": "不等下次调度时间，立即按计划目标执行一轮备份",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "立即执行计划",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "计划 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/records": {
+            "get": {
+                "description": "按类型/状态/触发方式/账号/计划/关键字分页查询备份记录",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "备份记录分页列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标类型(app/database/directory)",
+                        "name": "target_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "状态",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "触发方式(manual/plan)",
+                        "name": "trigger",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "账号 ID",
+                        "name": "account_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "计划 ID",
+                        "name": "plan_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/records/{id}": {
+            "get": {
+                "description": "返回记录全文（含包内元数据清单）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "备份记录详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "记录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除记录并同步删除本地 / 各远端账号中的备份对象",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "删除备份记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "记录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/records/{id}/download": {
+            "get": {
+                "description": "远端账号的包先下载到本地缓存目录，再以附件形式下发",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "下载备份包",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "记录 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "备份包",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/restore": {
+            "post": {
+                "description": "从备份记录恢复目标（应用 / 数据库 / 目录）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "发起恢复任务",
+                "parameters": [
+                    {
+                        "description": "恢复请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/backup.RestoreRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/stats": {
+            "get": {
+                "description": "返回记录总数 / 成功 / 失败 / 总大小 / 最近备份时间",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "备份概览统计",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup/targets": {
+            "get": {
+                "description": "按 target 返回应用 / 数据库 / 目录白名单目标列表",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "backup"
+                ],
+                "summary": "可备份目标",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目标类型(app/database/directory)",
+                        "name": "target",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/bastion/command-audits": {
+            "get": {
+                "description": "分页查询会话命令流水（含拦截记录），支持操作者/主机/会话/关键字/时间区间过滤",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "历史命令审计",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.ListEnvelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/bastion/command-rules": {
+            "get": {
+                "description": "返回全部敏感命令规则（含系统预置项与启用状态）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "敏感命令规则列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Id 为 0 时新增，否则修改；正则规则保存前校验可编译",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "保存敏感命令规则",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/bastion/command-rules/{id}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "删除敏感命令规则",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/bastion/command-rules/{id}/toggle": {
+            "post": {
+                "description": "请求体 {enable: bool}；变更对下一次建立的会话生效",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "启停敏感命令规则",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/bastion/export": {
             "get": {
                 "description": "把筛选范围内的主机导出为 ssh_config 或逐行清单（默认不含凭据；含凭据或私钥时需先通过安全码校验）",
@@ -877,6 +1619,32 @@
                 }
             }
         },
+        "/bastion/hosts/{id}/passphrase": {
+            "get": {
+                "description": "解密回传主机已托管的私钥口令（AES-256-GCM 密文入库，仅此接口按需解密）；未设置时返回空串",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "读取私钥口令",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "主机不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/bastion/import": {
             "post": {
                 "description": "上传 ssh_config / txt / csv 清单批量导入主机，可统一指定登录用户与凭据",
@@ -907,6 +1675,34 @@
                     "bastion"
                 ],
                 "summary": "堡垒机在线会话",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/bastion/local-keys": {
+            "get": {
+                "description": "扫描面板所在机器目标用户 ~/.ssh 目录，返回可用私钥（算法、SHA256 指纹、是否带口令、是否存在同名公钥），供新增受管主机时直接选用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "本机私钥列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目标用户（默认面板进程所属用户，通常为 root）",
+                        "name": "user",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -1101,6 +1897,26 @@
                 }
             }
         },
+        "/bastion/sessions/{id}/commands": {
+            "get": {
+                "description": "返回指定会话内的全部命令记录（按时间正序，含拦截标记）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "会话命令流水",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/bastion/sessions/{id}/monitor": {
             "post": {
                 "description": "为在线会话签发 60 秒有效的旁观票据，随后用该票据建立旁观 WebSocket",
@@ -1212,6 +2028,44 @@
                         "description": "切换为 WebSocket",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/bastion/watermark": {
+            "get": {
+                "description": "返回水印开关、文本模板（占位符 {user}/{host}/{ip}/{time}）与样式",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "终端水印设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "参数越界（不透明度 5-60、字号 10-32）自动回落默认值",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bastion"
+                ],
+                "summary": "保存终端水印设置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -2301,6 +3155,26 @@
                         "in": "query"
                     }
                 ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/dashboard/check": {
+            "get": {
+                "description": "返回「本机 + 全部在线受管节点」的体检分值总览：平均分、最低分节点、等级、\n各节点必须处理/建议处理条数合计与采集失败节点数。\n一台都没采到时 available=false（不返回好看的分数）。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dashboard"
+                ],
+                "summary": "首页体检总分",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -3682,6 +4556,271 @@
                 }
             }
         },
+        "/database/terminal": {
+            "get": {
+                "description": "通过一次性票据建立 WebSocket 通道，桥接宿主机 PTY 或容器内数据库命令行客户端（凭据自动登录）",
+                "tags": [
+                    "database"
+                ],
+                "summary": "实例 WebSocket 终端",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "一次性连接票据",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端列数（默认 80）",
+                        "name": "cols",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端行数（默认 24）",
+                        "name": "rows",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "101": {
+                        "description": "切换为 WebSocket",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "票据无效或已过期",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/terminal/commands": {
+            "get": {
+                "description": "返回内置只读预设与用户自定义命令；db_type 为空时返回全部类型",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "数据库终端快捷命令列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "数据库类型(mysql/postgresql/redis/mongodb，空=全部)",
+                        "name": "db_type",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "新增一条用户自定义命令，点击后由终端页注入当前会话执行",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "新增快捷命令",
+                "parameters": [
+                    {
+                        "description": "命令内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/database.DBQuickCommandCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/terminal/commands/{uuid}": {
+            "put": {
+                "description": "按 uuid 修改自定义命令，空字段沿用原值；内置预设不可修改",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "修改快捷命令",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "命令UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "命令内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/database.DBQuickCommandUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "按 uuid 删除自定义命令；内置预设不可删除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "删除快捷命令",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "命令UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/terminal/sessions": {
+            "get": {
+                "description": "列出当前节点进程内登记的终端会话（含实例、来源、开始/最近活动与连接状态）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "在线数据库终端会话列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/terminal/sessions/close_all": {
+            "post": {
+                "description": "结束当前节点全部终端会话，返回关闭数量",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "强制关闭全部终端会话",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/terminal/sessions/{sid}/close": {
+            "post": {
+                "description": "结束指定会话并关闭其 PTY，已连接的浏览器会收到 4404 关闭码",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "强制关闭终端会话",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "会话号",
+                        "name": "sid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "会话不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/database/{id}": {
             "put": {
                 "description": "更新实例配置（密码/证书留空沿用原值，并重新校验连接）",
@@ -3800,6 +4939,122 @@
                 }
             }
         },
+        "/database/{id}/terminal/databases": {
+            "get": {
+                "description": "直连实例读取可切换的库名（MySQL/PostgreSQL/MongoDB 过滤系统库，Redis 返回 0..15 库编号），不依赖面板库记录",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "实例内数据库列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "实例UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "连接实例失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/{id}/terminal/probe": {
+            "get": {
+                "description": "返回该实例能否在面板内直接打开命令行终端，以及自动登录将使用的客户端（mysql/psql/redis-cli/mongosh）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "实例终端可用性探测",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "实例UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "实例不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/database/{id}/terminal_ticket": {
+            "post": {
+                "description": "使用实例已保存的凭据签发一次性 WebSocket 终端票据（60 秒有效）；传入 session_id 时重连附着到既有终端会话，会话失效自动降级为新建",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "签发实例终端票据",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "实例UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "重连会话号（首次连接可省略）",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/database.DBTerminalTicketRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "实例不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/desktop/access": {
             "get": {
                 "description": "返回当前客户端 IP 的准入状态与 [terminal] allow_ips 生效名单（白名单仅能经 shell 修改）",
@@ -3810,6 +5065,65 @@
                     "desktop"
                 ],
                 "summary": "远程桌面访问白名单信息",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/desktop/setup": {
+            "post": {
+                "description": "创建 apt 安装 X11 桌面 / x11vnc / guacd（版本不足自动改用 Docker 兜底）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktop"
+                ],
+                "summary": "创建远程桌面一键配置任务",
+                "parameters": [
+                    {
+                        "description": "可选：force 强制重装",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/desktop.SetupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（含 task_id 与计划）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "当前环境不支持快捷配置",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/desktop/setup/plan": {
+            "get": {
+                "description": "返回发行版判定、root 状态、各依赖组件已装情况、将执行的命令清单、Docker 兜底可用性与风险提示；仅做探测，不修改系统",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktop"
+                ],
+                "summary": "远程桌面一键配置预检",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -5393,7 +6707,7 @@
         },
         "/manager/dns/records": {
             "get": {
-                "description": "source=dnsgo（默认）：经 API Key 联动 dns-go 查询（host 模糊 / 类型过滤 / 分页）；\nsource=account：查询云平台账号域名下的解析记录（account + domain 必填，\nhost 内存模糊过滤、type 内存精确过滤、分页内存切片）。",
+                "description": "source=dnsgo（默认）：经 API Key 联动 dns-go 查询（host 模糊 / 类型过滤 / 分页）；\nsource=account：查询云平台账号域名下的解析记录（account + domain 必填，\nhost 内存模糊过滤、type 内存精确过滤、分页内存切片）。\n两种数据源的返回项都带 domain（所属主域名）与 full_domain（拼接后的完整子域名）。",
                 "produces": [
                     "application/json"
                 ],
@@ -5921,6 +7235,52 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/compose_recreate": {
+            "post": {
+                "description": "不修改编排 YAML，创建后台任务按选项拉取镜像并 docker compose up -d --force-recreate，返回 task_id 供弹窗与任务中心轮询进度",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "快捷重建编排",
+                "parameters": [
+                    {
+                        "description": "项目名与是否拉取最新镜像",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.ComposeRecreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 未找到编排配置文件",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同名编排任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -8634,6 +9994,90 @@
                 }
             }
         },
+        "/manager/settings/datashare": {
+            "get": {
+                "description": "返回是否参与数据共享、上报地址、本机安装 ID 与最近上报结果",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "数据共享状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "开启 / 关闭数据共享并设置上报的统计端地址（留空回退官方地址）；开启后立即恢复上报循环",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存数据共享设置",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/datashare.SaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 地址非法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/datashare/report": {
+            "post": {
+                "description": "立刻向统计端上报一次（用于验证地址与连通性）；未开启数据共享时直接返回失败",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "立即上报",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "上报失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/dns": {
             "get": {
                 "description": "返回已保存配置、是否已应用、当前生效 nameserver 与路径提示",
@@ -8792,6 +10236,64 @@
                 }
             }
         },
+        "/manager/settings/hosts": {
+            "get": {
+                "description": "返回 /etc/hosts 的全部行：解析记录（entry，可结构化编辑）与原样保留行（raw，注释 / 空行），附写权限探测",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "主机 hosts 查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "整表校验后先备份原文件（/etc/hosts.gopanel.bak）再原子写回；至少保留一条解析记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "主机 hosts 保存",
+                "parameters": [
+                    {
+                        "description": "全部行（与查询同构）",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.HostsSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数或记录校验失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/image_mirror": {
             "get": {
                 "description": "返回面板拉取镜像时使用的自定义镜像站地址（mirror 为「主机[:端口]」，空表示不启用）",
@@ -8840,6 +10342,52 @@
                     },
                     "400": {
                         "description": "镜像站地址不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/log_export": {
+            "get": {
+                "description": "返回日志目录、轮转上限、日志级别，以及本次导出会收录的文件与未收录原因",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "运行日志状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/log_export/download": {
+            "get": {
+                "description": "打包日志目录中的主日志与最近若干份历史（含专用日志），逐行脱敏后以 ZIP 附件返回",
+                "produces": [
+                    "application/zip"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "导出运行日志",
+                "responses": {
+                    "200": {
+                        "description": "ZIP 附件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "打包失败",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9400,7 +10948,7 @@
                     },
                     {
                         "type": "integer",
-                        "description": "增量模式：条数上限（<=0 不限）",
+                        "description": "增量模式：条数上限（\u003c=0 不限）",
                         "name": "limit",
                         "in": "query"
                     }
@@ -9507,6 +11055,123 @@
                     },
                     "500": {
                         "description": "删除失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/operation-log": {
+            "get": {
+                "description": "分页返回操作日志（操作记录 / 登录事件 / 访问拦截），支持按分类、动作、账号、IP、路径关键字、成功标记与日期过滤",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "operation_log"
+                ],
+                "summary": "操作日志列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "事件分类 write/login/block",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "动作标识",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "操作账号",
+                        "name": "username",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "来源 IP",
+                        "name": "ip",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "路径关键字",
+                        "name": "path",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "成功 Y/N",
+                        "name": "success",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "日期 YYYY-MM-DD",
+                        "name": "day",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "按保留天数删除历史日志（默认保留 30 天），可只清理指定分类；all=true 时清空全部。清理动作本身会写入一条审计记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "operation_log"
+                ],
+                "summary": "清理操作日志",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/operation-log/meta": {
+            "get": {
+                "description": "返回事件分类与动作标识的取值及中文名，供前端筛选控件与文案映射",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "operation_log"
+                ],
+                "summary": "操作日志筛选项",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9626,6 +11291,75 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/port/release": {
+            "post": {
+                "description": "在已启用的防火墙实现上为指定端口 + 协议补一条入站 allow 规则；已放行时幂等返回（existed=true，不重复下发）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "port"
+                ],
+                "summary": "放行端口（联动防火墙）",
+                "parameters": [
+                    {
+                        "description": "端口号（1~65535）",
+                        "name": "port",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "协议 tcp/udp（缺省 tcp）",
+                        "name": "protocol",
+                        "in": "body",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/port.ReleaseResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "端口不合法 / 当前防火墙不支持规则管理",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足，无法修改防火墙规则",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "500": {
+                        "description": "防火墙操作失败",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -10887,7 +12621,7 @@
         },
         "/ssh/private-keys/import": {
             "post": {
-                "description": "把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/<name>。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys",
+                "description": "把用户提供的 PEM 私钥保存到目标用户 ~/.ssh/\u003cname\u003e。未加密私钥自动派生公钥与指纹（也可手动提供公钥）；带口令私钥无法离线解析，仅做 PEM 结构检查后原样保存。可选同步把公钥写入 authorized_keys",
                 "consumes": [
                     "application/json"
                 ],
@@ -11352,6 +13086,213 @@
                 }
             }
         },
+        "/statistics/apps": {
+            "get": {
+                "description": "按安装次数（装着该应用的实例数）降序返回应用列表",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "应用安装次数排行",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "返回条数（默认 20，上限 100）",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/apps/counts": {
+            "get": {
+                "description": "按应用标识（ident，逗号分隔）返回安装次数；未出现过的应用不在结果里（按 0 处理）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "批量查询应用安装次数",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "应用标识，逗号分隔（单次上限 200 个）",
+                        "name": "idents",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/archs": {
+            "get": {
+                "description": "按实例数降序返回各 CPU 架构的实例数量",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "架构分布",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "返回条数（默认 10，上限 100）",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/overview": {
+            "get": {
+                "description": "返回安装次数 / 实例数 / 升级次数 / 升级失败数 / 活跃实例 / 应用安装总数",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "统计概览",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/report": {
+            "post": {
+                "description": "主程序自动上报（默认开启数据共享，可在系统设置关闭）：按安装 ID 幂等记录安装 / 升级 / 应用清单",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "上报安装统计",
+                "parameters": [
+                    {
+                        "description": "上报内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/statistics.ReportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "上报成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "429": {
+                        "description": "上报过于频繁",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/trend": {
+            "get": {
+                "description": "返回最近 N 天每天新增的安装实例数（缺失的日期补 0）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "新增安装趋势",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "天数（默认 30，上限 100）",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/versions": {
+            "get": {
+                "description": "按实例数降序返回各版本号的实例数量",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "版本号分布",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "返回条数（默认 10，上限 100）",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/store/apps": {
             "get": {
                 "description": "查询仓库内可用应用，支持按仓库与关键字筛选",
@@ -11409,6 +13350,12 @@
                         "type": "boolean",
                         "description": "仅返回可升级的应用（已安装且商店版本更新）",
                         "name": "upgradable",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序方式：空=按名称；installs=按安装次数；updated=按更新时间倒序",
+                        "name": "sort",
                         "in": "query"
                     },
                     {
@@ -11674,7 +13621,7 @@
         },
         "/store/installed": {
             "get": {
-                "description": "返回已安装应用列表",
+                "description": "返回已安装应用列表，筛选口径对齐应用市场",
                 "produces": [
                     "application/json"
                 ],
@@ -11682,6 +13629,62 @@
                     "store"
                 ],
                 "summary": "已安装应用列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "关键字（名称 / 标识 / 简介 / 作者 / 分类模糊匹配）",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "分类（来自应用描述，精确匹配）",
+                        "name": "cate",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "安装类型（docker / binary）",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "作者 / 团队名称（精确匹配）",
+                        "name": "author",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "运行状态：running / stopped / failed / missing / unknown",
+                        "name": "run_state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "仅返回可升级的应用（商店版本新于已安装版本）",
+                        "name": "upgradable",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序方式：空=安装时间倒序；name=按名称；installed=按安装时间；upgraded=可升级在前",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码（默认 1）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 20）",
+                        "name": "size",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -11818,6 +13821,135 @@
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/store/installed/{id}/export/archive": {
+            "get": {
+                "description": "docker 应用为 docker save 打包本机实际运行镜像的 .tar.gz 归档\n（大镜像打包可能耗时数分钟）；binary 应用为工作目录重打包的\n.tar.gz（排除变量文件；离线导入的应用直接复用原始安装包）。",
+                "produces": [
+                    "application/gzip"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "下载离线安装主应用包",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "tar.gz 附件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "应用不可导出（镜像缺失 / 文件缺失等）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "安装记录不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/store/installed/{id}/export/config": {
+            "get": {
+                "description": "由应用描述改写生成：架构仅保留当前宿主机架构（导出包不可跨架构\n安装）、部署类型固化为安装时所选类型、版本取实际安装版本；\n渠道镜像与镜像相关参数固化为本机安装时的实际值。",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "下载离线安装专用配置文件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "app.toml 附件下载",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "应用不可导出（缺少描述 / 编排等）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "安装记录不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/store/installed/{id}/export/preview": {
+            "get": {
+                "description": "核对已安装应用能否导出为离线安装包，返回导出包限定的架构\n（仅当前宿主机架构）、将打包的镜像清单与两份文件的规范文件名；\nproblems 非空时表示不可导出（原因在 problems 中逐条给出）。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "已安装应用导出预览",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.StoreExportPreview"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "安装记录不存在",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -12015,6 +14147,139 @@
                 }
             }
         },
+        "/store/offline/apps": {
+            "get": {
+                "description": "列出通过离线安装包导入的应用（含安装状态），供重复安装 / 升级",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "离线安装应用列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/service.StoreAppView"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/store/offline/apps/{id}": {
+            "delete": {
+                "description": "删除离线导入的应用记录与归档目录；已安装（或安装任务进行中）的\n应用须先卸载，非离线导入的商店应用不在本接口管理范围。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "删除离线导入应用",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "应用ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "应用已安装或非离线导入应用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "应用不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/store/offline/upload": {
+            "post": {
+                "description": "上传主应用包 + 专用配置文件，校验配置、架构与归档有效性，\n通过后登记应用记录并返回应用 ID（前端直接进入安装向导）",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "上传离线安装包并校验",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "专用配置文件（app.toml，与商店应用描述同规范）",
+                        "name": "config",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "主应用包（docker 镜像归档 tar / 二进制 .tar.gz）",
+                        "name": "archive",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.StoreOfflineUploadResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "配置文件或主应用包校验失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/store/overview": {
             "get": {
                 "description": "返回应用市场总览（仓库数、应用数、已安装数）",
@@ -12178,10 +14443,14 @@
         },
         "/system/check": {
             "get": {
-                "description": "返回宿主机体检结论：挂载点是否写入 /etc/fstab、防火墙是否开启、各挂载点磁盘容量与 inode 使用率；结果缓存 30 秒",
+                "description": "返回宿主机体检结论：挂载点是否写入 /etc/fstab、防火墙是否开启、各挂载点磁盘容量与 inode 使用率、ESP / 引导分区，以及 0~100 的总体分值与各维度明细；结果缓存 30 秒",
                 "produces": [
                     "application/json"
                 ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "宿主机体检",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -12189,17 +14458,17 @@
                             "$ref": "#/definitions/response.Body"
                         }
                     }
-                },
-                "summary": "宿主机体检",
-                "tags": [
-                    "system"
-                ]
+                }
             },
             "post": {
                 "description": "忽略 30 秒缓存重新采集，供页面「重新体检」按钮使用",
                 "produces": [
                     "application/json"
                 ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "宿主机体检（忽略缓存）",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -12207,11 +14476,27 @@
                             "$ref": "#/definitions/response.Body"
                         }
                     }
-                },
-                "summary": "宿主机体检（忽略缓存）",
+                }
+            }
+        },
+        "/system/check/nodes": {
+            "get": {
+                "description": "并发采集本机与全部在线受管节点的体检结论，返回逐节点分值、平均分与最低分；单节点不可达只影响该行，不阻断其余节点",
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "system"
-                ]
+                ],
+                "summary": "多节点体检总览",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
             }
         },
         "/system/environment": {
@@ -12612,7 +14897,7 @@
         },
         "/tasks/{id}/logs": {
             "get": {
-                "description": "读取任务日志文件（<任务ID>_<类型>.task）内容，供前端实时渲染进度",
+                "description": "读取任务日志文件（\u003c任务ID\u003e_\u003c类型\u003e.task）内容，供前端实时渲染进度",
                 "produces": [
                     "application/json"
                 ],
@@ -14068,283 +16353,6 @@
                     }
                 }
             }
-        },
-        "/database/terminal": {
-            "get": {
-                "description": "通过一次性票据建立 WebSocket 通道，桥接宿主机 PTY 或容器内数据库命令行客户端（凭据自动登录）",
-                "tags": [
-                    "database"
-                ],
-                "summary": "实例 WebSocket 终端",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "一次性连接票据",
-                        "name": "ticket",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "终端列数（默认 80）",
-                        "name": "cols",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "终端行数（默认 24）",
-                        "name": "rows",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "101": {
-                        "description": "切换为 WebSocket",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "403": {
-                        "description": "票据无效或已过期",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/{id}/terminal/probe": {
-            "get": {
-                "description": "返回该实例能否在面板内直接打开命令行终端，以及自动登录将使用的客户端（mysql/psql/redis-cli/mongosh）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database"
-                ],
-                "summary": "实例终端可用性探测",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "实例UUID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "404": {
-                        "description": "实例不存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/database/{id}/terminal_ticket": {
-            "post": {
-                "description": "使用实例已保存的凭据签发一次性 WebSocket 终端票据（60 秒有效），凭票据建立终端后自动登录数据库",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "database"
-                ],
-                "summary": "签发实例终端票据",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "实例UUID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "404": {
-                        "description": "实例不存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/settings/log_export": {
-            "get": {
-                "description": "返回日志目录、轮转上限、日志级别，以及本次导出会收录的文件与未收录原因",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "运行日志状态",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/settings/log_export/download": {
-            "get": {
-                "description": "打包日志目录中的主日志与最近若干份历史（含专用日志），逐行脱敏后以 ZIP 附件返回",
-                "produces": [
-                    "application/zip"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "导出运行日志",
-                "responses": {
-                    "200": {
-                        "description": "ZIP 附件下载",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "500": {
-                        "description": "打包失败",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/operation-log": {
-            "get": {
-                "description": "分页返回操作日志（操作记录 / 登录事件 / 访问拦截），支持按分类、动作、账号、IP、路径关键字、成功标记与日期过滤",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "operation_log"
-                ],
-                "summary": "操作日志列表",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "事件分类 write/login/block",
-                        "name": "category",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "动作标识",
-                        "name": "action",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "操作账号",
-                        "name": "username",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "来源 IP",
-                        "name": "ip",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "路径关键字",
-                        "name": "path",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "成功 Y/N",
-                        "name": "success",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "日期 YYYY-MM-DD",
-                        "name": "day",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "页码",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每页条数",
-                        "name": "size",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "按保留天数删除历史日志（默认保留 30 天），可只清理指定分类；all=true 时清空全部。清理动作本身会写入一条审计记录",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "operation_log"
-                ],
-                "summary": "清理操作日志",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/operation-log/meta": {
-            "get": {
-                "description": "返回事件分类与动作标识的取值及中文名，供前端筛选控件与文案映射",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "operation_log"
-                ],
-                "summary": "操作日志筛选项",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
         }
     },
     "definitions": {
@@ -14432,6 +16440,224 @@
                 }
             }
         },
+        "backup.AccountCreate": {
+            "type": "object",
+            "properties": {
+                "access_key": {
+                    "description": "访问密钥 ID（S3 必填）",
+                    "type": "string"
+                },
+                "bucket": {
+                    "description": "S3 Bucket",
+                    "type": "string"
+                },
+                "endpoint": {
+                    "description": "S3 Endpoint",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "path_style": {
+                    "description": "是否 path-style 寻址",
+                    "type": "boolean"
+                },
+                "region": {
+                    "description": "S3 Region",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "root_path": {
+                    "description": "根路径前缀",
+                    "type": "string"
+                },
+                "secret_key": {
+                    "description": "访问密钥 Secret（S3 必填）",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "类型：LOCAL / S3",
+                    "type": "string"
+                }
+            }
+        },
+        "backup.AccountUpdate": {
+            "type": "object",
+            "properties": {
+                "access_key": {
+                    "description": "传空 = 不修改",
+                    "type": "string"
+                },
+                "bucket": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "endpoint": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path_style": {
+                    "type": "boolean"
+                },
+                "region": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "root_path": {
+                    "type": "string"
+                },
+                "secret_key": {
+                    "description": "传空 = 不修改",
+                    "type": "string"
+                }
+            }
+        },
+        "backup.BackupCreate": {
+            "type": "object",
+            "properties": {
+                "account_ids": {
+                    "description": "上传账号（空 = 仅本地账号）",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "db_name": {
+                    "description": "数据库类的库名（空 = 整实例 `*`）",
+                    "type": "string"
+                },
+                "excludes": {
+                    "description": "目录类的排除规则",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "target_id": {
+                    "description": "目标 ID（目录类为 0）",
+                    "type": "integer"
+                },
+                "target_path": {
+                    "description": "目录类的目标路径（白名单根内）",
+                    "type": "string"
+                },
+                "target_type": {
+                    "description": "目标类型：app / database / directory",
+                    "type": "string"
+                }
+            }
+        },
+        "backup.PlanCreate": {
+            "type": "object",
+            "properties": {
+                "account_ids": {
+                    "description": "上传账号 ID 集合",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "启用",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "名称",
+                    "type": "string"
+                },
+                "remark": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "retention": {
+                    "description": "保留份数",
+                    "type": "integer"
+                },
+                "retry": {
+                    "description": "失败重试次数",
+                    "type": "integer"
+                },
+                "spec": {
+                    "description": "cron 表达式（5 段）",
+                    "type": "string"
+                },
+                "target_ids": {
+                    "description": "目标 ID 集合（逗号分隔；空或 all = 全部）",
+                    "type": "string"
+                },
+                "target_type": {
+                    "description": "目标类型",
+                    "type": "string"
+                }
+            }
+        },
+        "backup.PlanUpdate": {
+            "type": "object",
+            "properties": {
+                "account_ids": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "retention": {
+                    "type": "integer"
+                },
+                "retry": {
+                    "type": "integer"
+                },
+                "spec": {
+                    "type": "string"
+                },
+                "target_ids": {
+                    "type": "string"
+                }
+            }
+        },
+        "backup.RestoreRequest": {
+            "type": "object",
+            "properties": {
+                "record_id": {
+                    "description": "备份记录 ID",
+                    "type": "integer"
+                },
+                "target_dir": {
+                    "description": "目录恢复的还原目标（白名单根内；空 = 原路径）",
+                    "type": "string"
+                }
+            }
+        },
+        "backup.planEnableReq": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "bastion.ConnectRequest": {
             "type": "object",
             "properties": {
@@ -14462,6 +16688,14 @@
                 },
                 "host": {
                     "description": "主机记录",
+                    "type": "string"
+                },
+                "local_key_name": {
+                    "description": "LocalKeyName 本机私钥文件名（如 id_ed25519），非空时从面板所在机器\n目标用户的 ~/.ssh 目录读取私钥，与 PrivateKey 二选一",
+                    "type": "string"
+                },
+                "local_key_user": {
+                    "description": "LocalKeyUser 读取本机私钥的目标用户（默认取当前登录用户名，否则 root）",
                     "type": "string"
                 },
                 "name": {
@@ -14764,6 +16998,52 @@
                 },
                 "username": {
                     "description": "Username 管理账号",
+                    "type": "string"
+                }
+            }
+        },
+        "database.DBQuickCommandCreate": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "db_type": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort": {
+                    "type": "integer"
+                }
+            }
+        },
+        "database.DBQuickCommandUpdate": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "db_type": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort": {
+                    "type": "integer"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "database.DBTerminalTicketRequest": {
+            "type": "object",
+            "properties": {
+                "session_id": {
+                    "description": "SessionID 重连时附着到既有会话；空表示新建会话。",
                     "type": "string"
                 }
             }
@@ -15286,6 +17566,28 @@
                 }
             }
         },
+        "datashare.SaveRequest": {
+            "type": "object",
+            "properties": {
+                "remote_url": {
+                    "description": "RemoteURL 上报目标统计端地址（留空回退官方地址）",
+                    "type": "string"
+                },
+                "share": {
+                    "description": "Share 是否参与数据共享",
+                    "type": "boolean"
+                }
+            }
+        },
+        "desktop.SetupRequest": {
+            "type": "object",
+            "properties": {
+                "force": {
+                    "description": "Force 忽略已装状态强制重装（默认 false：已满足的组件跳过，仅补缺失）。",
+                    "type": "boolean"
+                }
+            }
+        },
         "dnsaccount.TestInput": {
             "type": "object",
             "properties": {
@@ -15354,6 +17656,19 @@
                 "name": {
                     "description": "编排项目名",
                     "type": "string"
+                }
+            }
+        },
+        "docker.ComposeRecreateRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "编排项目名（唯一标识）",
+                    "type": "string"
+                },
+                "pull": {
+                    "description": "true=先逐镜像拉取最新镜像再重建；false=仅强制重建容器",
+                    "type": "boolean"
                 }
             }
         },
@@ -16014,7 +18329,7 @@
                     }
                 },
                 "page": {
-                    "description": "当前页码（size<0 时为 1）",
+                    "description": "当前页码（size\u003c0 时为 1）",
                     "type": "integer"
                 },
                 "size": {
@@ -16278,7 +18593,7 @@
                     }
                 },
                 "page": {
-                    "description": "当前页码（size<0 时为 1）",
+                    "description": "当前页码（size\u003c0 时为 1）",
                     "type": "integer"
                 },
                 "size": {
@@ -16389,6 +18704,31 @@
                 "restart": {
                     "description": "Restart 下载完成后是否自动重启生效。\n缺省 false（只下载到待替换位置）——重启会让节点短暂不可用，\n必须由调用方显式要求。",
                     "type": "boolean"
+                }
+            }
+        },
+        "port.ReleaseResult": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "description": "实际下发的防火墙实现",
+                    "type": "string"
+                },
+                "existed": {
+                    "description": "是否已有放行规则（true 表示本次未重复下发）",
+                    "type": "boolean"
+                },
+                "message": {
+                    "description": "结果说明（直接展示给用户）",
+                    "type": "string"
+                },
+                "port": {
+                    "description": "放行的端口号",
+                    "type": "integer"
+                },
+                "protocol": {
+                    "description": "协议 tcp / udp",
+                    "type": "string"
                 }
             }
         },
@@ -17026,6 +19366,10 @@
                     "description": "解压后可执行文件的相对路径",
                     "type": "string"
                 },
+                "offline": {
+                    "description": "Offline 是否为离线安装（使用上传的压缩包而非 [binary] url 下载）",
+                    "type": "boolean"
+                },
                 "symlink": {
                     "description": "是否软链接到 /usr/local/bin",
                     "type": "boolean"
@@ -17202,6 +19546,68 @@
                 }
             }
         },
+        "service.StoreExportPreview": {
+            "type": "object",
+            "properties": {
+                "arch": {
+                    "description": "导出包限定架构（当前宿主机 GOARCH）",
+                    "type": "string"
+                },
+                "archive_name": {
+                    "description": "主应用包规范文件名",
+                    "type": "string"
+                },
+                "config_name": {
+                    "description": "专用配置文件规范文件名",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "安装记录 ID",
+                    "type": "integer"
+                },
+                "ident": {
+                    "description": "应用标识",
+                    "type": "string"
+                },
+                "images": {
+                    "description": "docker：将打包进主应用包的镜像清单",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "description": "应用名",
+                    "type": "string"
+                },
+                "offline": {
+                    "description": "是否离线导入的应用（主应用包直接复用原包）",
+                    "type": "boolean"
+                },
+                "problems": {
+                    "description": "阻断导出的问题（存在时对应下载接口返回 400）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "type": {
+                    "description": "导出部署类型：docker / binary",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "导出版本（实际安装的版本）",
+                    "type": "string"
+                },
+                "warnings": {
+                    "description": "不阻断导出的提示",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "service.StoreInstallPlan": {
             "type": "object",
             "properties": {
@@ -17257,6 +19663,10 @@
                     "items": {
                         "$ref": "#/definitions/service.StoreMountPlan"
                     }
+                },
+                "offline": {
+                    "description": "Offline 是否为离线安装（镜像/归档来自上传的安装包，不联网）",
+                    "type": "boolean"
                 },
                 "permissions": {
                     "description": "Permissions 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）",
@@ -17415,6 +19825,64 @@
                 "subnet": {
                     "description": "IPAM 子网（CIDR，如 172.20.0.0/16）",
                     "type": "string"
+                }
+            }
+        },
+        "service.StoreOfflineUploadResult": {
+            "type": "object",
+            "properties": {
+                "arch": {
+                    "description": "支持架构（空 = 不限）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "archive": {
+                    "description": "主应用包落盘文件名",
+                    "type": "string"
+                },
+                "category": {
+                    "description": "分类",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "应用记录 ID（安装向导用）",
+                    "type": "integer"
+                },
+                "ident": {
+                    "description": "应用标识",
+                    "type": "string"
+                },
+                "images": {
+                    "description": "docker 应用：镜像归档内的镜像引用",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "description": "应用名",
+                    "type": "string"
+                },
+                "summary": {
+                    "description": "简介",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "部署类型：docker / binary",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "版本",
+                    "type": "string"
+                },
+                "warnings": {
+                    "description": "校验警告（不阻断安装）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -17708,12 +20176,55 @@
                 }
             }
         },
+        "settings.HostLine": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "description": "entry：行尾 # 后的备注",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "entry：是否启用（禁用 = 行首注释）",
+                    "type": "boolean"
+                },
+                "hostnames": {
+                    "description": "entry：主机名列表",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ip": {
+                    "description": "entry：IP（IPv4 / IPv6）",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "entry | raw",
+                    "type": "string"
+                },
+                "raw": {
+                    "description": "raw：原文（原样保留）",
+                    "type": "string"
+                }
+            }
+        },
         "settings.HostnameRequest": {
             "type": "object",
             "properties": {
                 "hostname": {
                     "description": "Hostname 新主机名（支持单个 label 或 FQDN）",
                     "type": "string"
+                }
+            }
+        },
+        "settings.HostsSaveRequest": {
+            "type": "object",
+            "properties": {
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/settings.HostLine"
+                    }
                 }
             }
         },
@@ -18110,7 +20621,7 @@
                     "type": "boolean"
                 },
                 "name": {
-                    "description": "私钥文件名（留空自动命名 id_<type>）",
+                    "description": "私钥文件名（留空自动命名 id_\u003ctype\u003e）",
                     "type": "string"
                 },
                 "passphrase": {
@@ -18131,7 +20642,7 @@
             "type": "object",
             "properties": {
                 "interval": {
-                    "description": "检测间隔（秒），<=0 时取默认值 180",
+                    "description": "检测间隔（秒），\u003c=0 时取默认值 180",
                     "type": "integer"
                 },
                 "service": {
@@ -18220,11 +20731,92 @@
                 }
             }
         },
+        "statistics.ReportApp": {
+            "type": "object",
+            "properties": {
+                "ident": {
+                    "description": "Ident 应用标识（商店 ident）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name 应用展示名",
+                    "type": "string"
+                },
+                "repo_key": {
+                    "description": "RepoKey 所属仓库源唯一 key",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version 已安装版本",
+                    "type": "string"
+                }
+            }
+        },
+        "statistics.ReportRequest": {
+            "type": "object",
+            "required": [
+                "install_id"
+            ],
+            "properties": {
+                "app_key": {
+                    "description": "AppKey 产品键（默认 gopanel，预留多产品共用统计端）",
+                    "type": "string"
+                },
+                "apps": {
+                    "description": "Apps 该实例当前已安装的应用清单",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/statistics.ReportApp"
+                    }
+                },
+                "arch": {
+                    "description": "Arch CPU 架构（runtime.GOARCH）",
+                    "type": "string"
+                },
+                "channel": {
+                    "description": "Channel 版本类型：stable / dev",
+                    "type": "string"
+                },
+                "event": {
+                    "description": "Event 事件类型：install（首次安装）/ upgrade（版本变化）/ heartbeat（心跳）",
+                    "type": "string"
+                },
+                "install_id": {
+                    "description": "InstallID 安装 ID（主程序首次运行生成的随机 UUID，重启不变；统计端据此幂等）",
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "os": {
+                    "description": "OS 操作系统（runtime.GOOS）",
+                    "type": "string"
+                },
+                "package": {
+                    "description": "Package 发行包标识（free / pro）",
+                    "type": "string"
+                },
+                "upgrade_failed": {
+                    "description": "UpgradeFailed 本次升级是否失败（失败也上报，统计端单独计数）",
+                    "type": "boolean"
+                },
+                "version": {
+                    "description": "Version 当前版本号",
+                    "type": "string"
+                }
+            }
+        },
         "store.Installed": {
             "type": "object",
             "properties": {
                 "app_name": {
                     "description": "应用名",
+                    "type": "string"
+                },
+                "author": {
+                    "description": "作者 / 团队名（来自应用描述）",
+                    "type": "string"
+                },
+                "category": {
+                    "description": "以下三列是安装时从应用描述固化的副本：列表筛选（分类 / 作者）与关键字搜索\n要在 SQL 里完成，否则只能全表取回内存筛，分页会失真",
                     "type": "string"
                 },
                 "env_file": {
@@ -18257,6 +20849,10 @@
                 },
                 "status": {
                     "description": "installed / installed:edited / failed（卸载成功即删除记录）",
+                    "type": "string"
+                },
+                "summary": {
+                    "description": "简介（来自应用描述）",
                     "type": "string"
                 },
                 "type": {

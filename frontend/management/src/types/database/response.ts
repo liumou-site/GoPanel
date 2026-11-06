@@ -157,6 +157,48 @@ export interface DBTerminalTicket {
   cli: string;
   /** 下行数据：过期时间（Unix 秒） */
   expires_at: number;
+  /** 下行数据：本次连接所属会话（重连时回传以附着同一 PTY） */
+  session_id: string;
+}
+
+/** 在线终端会话（节点本地注册，不含任何凭据） */
+export interface DBTerminalSessionView {
+  /** 下行数据：会话唯一编号 */
+  session_id: string;
+  /** 下行数据：所属实例 UUID */
+  instance_uuid: string;
+  /** 下行数据：实例名称 */
+  name: string;
+  /** 下行数据：归一化数据库类型 */
+  type: DatabaseType;
+  /** 下行数据：实例来源 */
+  from: DatabaseFrom;
+  /** 下行数据：自动登录客户端 */
+  cli: string;
+  /** 下行数据：建立时间（Unix 秒） */
+  started_at: number;
+  /** 下行数据：最近活动时间（Unix 秒） */
+  last_seen: number;
+  /** 下行数据：当前是否有浏览器连接 */
+  attached: boolean;
+}
+
+/** 终端快捷命令（内置预设 builtin=true，不可编辑/删除） */
+export interface DBQuickCommandView {
+  /** 下行数据：命令 UUID（内置为 builtin- 前缀） */
+  uuid: string;
+  /** 下行数据：显示名称 */
+  name: string;
+  /** 下行数据：注入终端的命令文本 */
+  command: string;
+  /** 下行数据：适用的数据库类型 */
+  db_type: string;
+  /** 下行数据：排序值 */
+  sort: number;
+  /** 下行数据：是否内置只读预设 */
+  builtin: boolean;
+  /** 下行数据：创建时间（Unix 秒） */
+  created: number;
 }
 
 /** 实例终端可用性探测结果 */

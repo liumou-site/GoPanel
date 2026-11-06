@@ -11,6 +11,7 @@ import { Select, Tag } from "antd";
 import { CloudServerOutlined, WarningOutlined } from "@ant-design/icons";
 import { ALL_NODES_KEY, LOCAL_NODE_KEY, useNode } from "@/context/NodeContext";
 import type { HostNodeItem } from "@/types/host/response";
+import { equalsCI } from "@/utils/strEq";
 import "./node-switcher.css";
 
 /**
@@ -74,7 +75,7 @@ export function NodeSwitcher() {
         { value: LOCAL_NODE_KEY, label: "本机（主节点）" },
         ...nodes.map((node: HostNodeItem) => ({
           value: node.uuid,
-          label: node.name + (node.status === "online" ? "" : " · 离线"),
+          label: node.name + (equalsCI(node.status, "online") ? "" : " · 离线"),
         })),
       ]}
     />

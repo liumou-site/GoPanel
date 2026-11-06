@@ -34,6 +34,29 @@
 整体可用性由「屏幕采集」一项决定，详见下文「方案 B」。
 :::
 
+## 一键快捷配置（Debian / Ubuntu）
+
+管理页「打开远程桌面」左侧的 **快捷配置** 按钮，可一键装齐依赖并完成服务配置，适合首次部署：
+
+1. 点击后弹窗先拉取「预检计划」：展示发行版、root 状态、各组件是否已装、将执行的命令，以及风险提示（桌面环境约数百 MB、会启用 lightdm 显示管理器）。
+2. 确认后创建后台任务，进度与命令输出实时刷新；任务完成即自动刷新自检。
+3. 任务依次执行：`apt-get update` → 安装 `xorg lightdm xfce4 xfce4-terminal x11-xserver-utils` → 安装 `x11vnc` → 安装 `guacd` → 启用 `lightdm` / `guacd` 并等待 `:0` 与 `4822` 就绪 → 合并写入 `[desktop]` 段并热加载。
+
+::: tip guacd 版本兜底
+系统源里的 `guacd` 可能低于面板要求的 **1.5.0**（如 Ubuntu 22.04 为 1.3.x）。一键配置检测到低版本时，会自动改用 Docker 运行官方镜像：
+
+```bash
+docker run -d --name gopanel-guacd --network host --restart unless-stopped guacamole/guacd:1.6.0
+```
+
+（host 网络下容器里的 `127.0.0.1:4822` 即宿主机网关，无需改动 `guacd_addr`。）
+若宿主机没有 Docker，任务会失败并提示你手动升级 guacd，再重试。
+:::
+
+::: warning 适用范围
+快捷配置**仅支持 Debian / Ubuntu 及其衍生版**，且需要面板以 **root** 运行；其它发行版（RHEL 系、麒麟、openEuler 等）、非 root、或纯容器形态下按钮会被禁用并给出原因。这类环境请按下文「屏幕采集端部署」手动配置。
+:::
+
 ## 屏幕采集端部署
 
 屏幕采集有两条路线，二选一：

@@ -64,6 +64,10 @@ const (
 	TypeService = `service`
 	// TypeData 面板数据（全量备份导出 / 导入等）
 	TypeData = `data`
+	// TypeBackup 备份中心（应用 / 数据库 / 目录备份与恢复）
+	TypeBackup = `backup`
+	// TypeDesktop 宿主机远程桌面（一键快捷配置等）
+	TypeDesktop = `desktop`
 )
 
 // 任务操作（operate）
@@ -96,6 +100,12 @@ const (
 	OperateImport = `import`
 	// OperateExport 导出（全量数据 / 容器配置打包）
 	OperateExport = `export`
+	// OperateBackup 备份（备份中心：应用 / 数据库 / 目录）
+	OperateBackup = `backup`
+	// OperateRestore 恢复（备份中心：从备份包还原目标）
+	OperateRestore = `restore`
+	// OperateDesktopSetup 远程桌面一键快捷配置（Debian/Ubuntu 安装依赖与写配置）
+	OperateDesktopSetup = `desktop_setup`
 )
 
 // InstallTaskRunning 安装任务进行中的状态值（安装记录 status 字段）：

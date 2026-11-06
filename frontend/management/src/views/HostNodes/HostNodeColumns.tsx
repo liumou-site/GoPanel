@@ -9,6 +9,7 @@ import {
 } from "@ant-design/icons";
 import type { HostNodeItem } from "@/types/host/response";
 import { formatDateTime } from "@/utils/format";
+import { equalsCI } from "@/utils/strEq";
 import "./hostnodes.css";
 
 interface ColumnHandlers {
@@ -99,7 +100,7 @@ export function buildHostNodeColumns(
       render: (_, r) => {
         // 只有「在线且检查出可升级」才允许升级：离线节点下发必然超时，
         // 未检查过的节点更不能猜着升
-        const canUpgrade = r.status === "online" && r.upgradable;
+        const canUpgrade = equalsCI(r.status, "online") && r.upgradable;
         return (
           <Space size={6} wrap>
             <Button

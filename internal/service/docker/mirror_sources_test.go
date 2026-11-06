@@ -58,6 +58,39 @@ func TestParseMirrorSourcesPayload(t *testing.T) {
 	}
 }
 
+// TestOnlineMirrorSources 过滤：只保留 status=online，与 selectable/official/access 无关。
+func TestOnlineMirrorSources(t *testing.T) {
+	input := []MirrorSource{
+		{Name: "在线可用", URL: "https://a.run", Status: "online", Selectable: true},
+		{Name: "离线源", URL: "https://b.run", Status: "offline", Selectable: true},
+		{Name: "官方在线", URL: "https://hub.io", Status: "online", Official: true, Selectable: false},
+		{Name: "未填状态", URL: "https://c.run", Status: ""},
+		{Name: "大小写差异", URL: "https://d.run", Status: "Online"},
+		{Name: "首尾空格", URL: "https://e.run", Status: "  online  "},
+	}
+	out := onlineMirrorSources(input)
+	if len(out) != 4 {
+		t.Fatalf("应保留 4 个在线源（含大小写/空格变体），实际 %d: %+v", len(out), out)
+	}
+	wantURLs := map[string]bool{
+		"https://a.run": true, "https://hub.io": true,
+		"https://d.run": true, "https://e.run": true,
+	}
+	for _, it := range out {
+		if !wantURLs[it.URL] {
+			t.Errorf("过滤后出现不应保留的源：%+v", it)
+		}
+		delete(wantURLs, it.URL)
+	}
+	if len(wantURLs) != 0 {
+		t.Errorf("过滤后缺失预期在线源：%+v", wantURLs)
+	}
+	// 空输入返回空切片（不返回 nil 之外的异常）
+	if got := onlineMirrorSources(nil); len(got) != 0 {
+		t.Errorf("空输入应返回空切片，实际 %+v", got)
+	}
+}
+
 // TestParseMirrorSourcesPayloadEmpty value 为空数组时报错。
 func TestParseMirrorSourcesPayloadEmpty(t *testing.T) {
 	_, err := parseMirrorSourcesPayload([]byte(`{"value": [], "Count": 0}`))

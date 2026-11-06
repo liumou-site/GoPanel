@@ -11,14 +11,16 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
+	database "cnb.cool/liumou178/GoPanel/internal/model/database"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 )
 
-// registerTerminal 注册实例终端路由。
+// registerTerminal 注册实例终端路由（随 Handler.Register 同时覆盖主节点与 agent 链）。
 func (h *Handler) registerTerminal(g *gin.RouterGroup) {
 	g.GET(`:id/terminal/probe`, h.TerminalProbe)
 	g.POST(`:id/terminal_ticket`, h.TerminalTicket)
+	h.registerTerminalExtra(g)
 }
 
 // RegisterTerminalWS 注册免登录 WebSocket 端点（一次性票据鉴权）。
@@ -55,10 +57,12 @@ func (h *Handler) TerminalProbe(c *gin.Context) {
 // TerminalTicket 签发实例终端一次性票据。
 //
 // @Summary 签发实例终端票据
-// @Description 使用实例已保存的凭据签发一次性 WebSocket 终端票据（60 秒有效），凭票据建立终端后自动登录数据库
+// @Description 使用实例已保存的凭据签发一次性 WebSocket 终端票据（60 秒有效）；传入 session_id 时重连附着到既有终端会话，会话失效自动降级为新建
 // @Tags database
+// @Accept json
 // @Produce json
 // @Param id path string true "实例UUID"
+// @Param body body database.DBTerminalTicketRequest false "重连会话号（首次连接可省略）"
 // @Success 200 {object} response.Body "操作成功"
 // @Failure 404 {object} response.Body "实例不存在"
 // @Router /database/{id}/terminal_ticket [post]
@@ -67,7 +71,15 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ticket, err := h.svc.IssueTerminal(uuid)
+	var req database.DBTerminalTicketRequest
+	// 兼容旧前端不带 body 的 POST
+	if c.Request.Body != nil && c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			response.BadRequest(c, "参数错误")
+			return
+		}
+	}
+	ticket, err := h.svc.IssueTerminal(uuid, &req)
 	if err != nil {
 		respondDatabaseError(c, err, "签发终端票据失败")
 		return

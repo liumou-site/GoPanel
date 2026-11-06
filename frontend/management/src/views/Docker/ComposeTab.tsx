@@ -11,29 +11,26 @@ import {
   DeleteOutlined,
   FolderOpenOutlined,
   FolderOutlined,
-  PlusOutlined,
-  ReloadOutlined,
 } from "@ant-design/icons";
 import {
   dockerComposeAction,
   getDockerComposeProjects,
 } from "@/api/docker_compose";
 import type { DockerComposeItem } from "@/types/docker/response";
-import { formatRelativeTime } from "@/utils/format";
+import type { StoreInstalledItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
+import UninstallModal from "../Store/UninstallModal";
 import ComposeContainers from "./ComposeContainers";
 import ComposeCreateModal from "./ComposeCreateModal";
+import ComposeProjectList from "./ComposeProjectList";
+import ComposeRecreate from "./ComposeRecreate";
 import { confirmComposeDelete } from "./composeDelete";
+import { findStoreInstall, loadStoreInstalled } from "./composeStoreMatch";
 import ComposeDirDrawer from "./ComposeDirDrawer";
 import ComposeEditor from "./ComposeEditor";
 import TaskProgressModal from "./TaskProgressModal";
+import { statusMeta } from "./composeMeta";
 import { useComposeFileJump } from "./useComposeFileJump";
-
-const statusMeta: Record<string, { color: string; label: string }> = {
-  running: { color: "green", label: "运行中" },
-  stopped: { color: "default", label: "已停止" },
-  partial: { color: "orange", label: "部分运行" },
-};
 
 export default function ComposeTab() {
   const [projects, setProjects] = useState<DockerComposeItem[]>([]);
@@ -47,23 +44,47 @@ export default function ComposeTab() {
     name: string;
     taskId: string;
   } | null>(null);
+  /** 商店已安装应用缓存：删除编排时判定是否改走应用卸载流程 */
+  const [storeInstalled, setStoreInstalled] = useState<StoreInstalledItem[]>(
+    [],
+  );
+  /** 当前要卸载的商店安装记录（非空即打开卸载弹窗） */
+  const [uninstallRecord, setUninstallRecord] =
+    useState<StoreInstalledItem | null>(null);
   const jumpToFileManager = useComposeFileJump();
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
-    try {
-      const data = await getDockerComposeProjects();
+    // 编排列表与商店已安装应用并行取回、同批 setState：避免「编排已渲染、
+    // 商店列表还没到」的窗口里点删除误走默认分支而残留安装记录。
+    const [composeRes, storeRes] = await Promise.allSettled([
+      getDockerComposeProjects(),
+      loadStoreInstalled(),
+    ]);
+    if (composeRes.status === "fulfilled") {
+      const data = composeRes.value;
       setProjects(data ?? []);
       setSelected((cur) => {
         if (cur && (data ?? []).some((p) => p.name === cur)) return cur;
         return data && data.length > 0 ? data[0].name : "";
       });
-    } catch (e) {
-      reportError(e, "加载编排项目");
+    } else {
+      reportError(composeRes.reason, "加载编排项目");
       setProjects([]);
-    } finally {
-      setLoading(false);
     }
+    if (storeRes.status === "fulfilled") {
+      setStoreInstalled(storeRes.value);
+    } else {
+      // 商店列表失败：降级为「全部走默认删除」，只提示不阻断编排列表与删除操作
+      setStoreInstalled([]);
+      message.error(
+        reportError(
+          storeRes.reason,
+          "加载已安装应用失败，删除编排将按普通编排处理",
+        ),
+      );
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -84,73 +105,34 @@ export default function ComposeTab() {
   };
 
   const current = projects.find((p) => p.name === selected);
+  // 命中商店安装记录 = 该编排来自应用商店（纯前端匹配，后端列表不下发来源）
+  const currentStoreInstall = current
+    ? findStoreInstall(current, storeInstalled)
+    : undefined;
+
+  /** 删除分流：商店编排走应用卸载（卸载接口会同步清理安装记录），其余走默认删除 */
+  const handleDelete = () => {
+    if (!current) return;
+    if (currentStoreInstall) {
+      setUninstallRecord(currentStoreInstall);
+      return;
+    }
+    confirmComposeDelete(current, () => {
+      setSelected("");
+      loadProjects();
+    });
+  };
 
   return (
     <div style={{ display: "flex", gap: 16 }}>
-      {/* 左侧项目列表 */}
-      <Card
-        size="small"
-        style={{
-          width: 320,
-          flexShrink: 0,
-          maxHeight: "calc(100vh - 200px)",
-          overflow: "auto",
-        }}
-        title="编排项目"
-        extra={
-          <Space size={4}>
-            <Button
-              size="small"
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setCreateOpen(true)}
-            >
-              新建
-            </Button>
-            <Button
-              size="small"
-              icon={<ReloadOutlined />}
-              onClick={loadProjects}
-              loading={loading}
-            />
-          </Space>
-        }
-      >
-        {projects.length === 0 && !loading && (
-          <Empty description="暂无编排项目" />
-        )}
-        {projects.map((p) => {
-          const meta = statusMeta[p.status] || {
-            color: "default",
-            label: p.status,
-          };
-          const active = selected === p.name;
-          return (
-            <div
-              key={p.name}
-              onClick={() => setSelected(p.name)}
-              style={{
-                padding: "10px 12px",
-                marginBottom: 8,
-                borderRadius: 6,
-                cursor: "pointer",
-                border: `1px solid ${active ? "var(--accent)" : "var(--glass-border)"}`,
-                background: active ? "rgba(0,165,239,0.08)" : "transparent",
-              }}
-            >
-              <div style={{ fontWeight: 600, marginBottom: 4 }}>{p.name}</div>
-              <div style={{ fontSize: 12, color: "var(--text-2)" }}>
-                {p.running_count}/{p.container_count} 容器
-                {p.created_at > 0 &&
-                  ` · 更新于 ${formatRelativeTime(p.created_at)}`}
-              </div>
-              <Tag color={meta.color} style={{ marginTop: 6 }}>
-                {meta.label}（{p.running_count}/{p.container_count}）
-              </Tag>
-            </div>
-          );
-        })}
-      </Card>
+      <ComposeProjectList
+        projects={projects}
+        selected={selected}
+        loading={loading}
+        onSelect={setSelected}
+        onRefresh={loadProjects}
+        onCreate={() => setCreateOpen(true)}
+      />
 
       {/* 右侧详情 */}
       <Card
@@ -163,6 +145,7 @@ export default function ComposeTab() {
               <Tag color={statusMeta[current.status]?.color || "default"}>
                 {statusMeta[current.status]?.label || current.status}
               </Tag>
+              {currentStoreInstall && <Tag color="blue">商店应用</Tag>}
             </Space>
           ) : (
             "编排详情"
@@ -205,16 +188,21 @@ export default function ComposeTab() {
                   停止
                 </Button>
               )}
+              <ComposeRecreate
+                key={current.name}
+                project={current.name}
+                onFinished={loadProjects}
+              />
               <Button
                 size="small"
                 danger
                 icon={<DeleteOutlined />}
-                onClick={() =>
-                  confirmComposeDelete(current, () => {
-                    setSelected("");
-                    loadProjects();
-                  })
+                title={
+                  currentStoreInstall
+                    ? "该编排来自应用商店，将进入应用卸载流程"
+                    : undefined
                 }
+                onClick={handleDelete}
               >
                 删除
               </Button>
@@ -254,6 +242,16 @@ export default function ComposeTab() {
           setCreateTask(null);
           loadProjects();
           if (name) setSelected(name);
+        }}
+      />
+      <UninstallModal
+        open={!!uninstallRecord}
+        record={uninstallRecord}
+        onClose={() => setUninstallRecord(null)}
+        onSuccess={() => {
+          setUninstallRecord(null);
+          setSelected("");
+          loadProjects();
         }}
       />
     </div>

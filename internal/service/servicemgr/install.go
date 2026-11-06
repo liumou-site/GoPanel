@@ -7,12 +7,9 @@
 package servicemgr
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
-	"strings"
 
 	glpm "cnb.cool/liuyi178/library/glpm"
 
@@ -137,45 +134,10 @@ func (tc *installContext) stepVerify(ctx context.Context, r *tasksvc.Runner) err
 	return nil
 }
 
-// taskLogger 任务日志写入的最小接口（*tasksvc.Runner 天然满足，便于单测注入）。
-// Command 用于把完整命令行记进任务中心（Runner 实现；测试替身可忽略）。
-type taskLogger interface {
-	Logf(format string, args ...any)
-	Command(command string)
-}
-
 // runStreamed 执行命令并把合并输出逐行写入任务日志（安装过程弹窗实时展示）。
-// 命令返回非零时报错并携带退出状态；输出行数超限不会阻塞（逐行流式读取）。
-func runStreamed(ctx context.Context, r taskLogger, argv ...string) error {
-	if len(argv) == 0 {
-		return fmt.Errorf(`命令为空`)
-	}
-	r.Command(strings.Join(argv, ` `))
-	r.Logf(`▶ 执行：%s`, strings.Join(argv, ` `))
-	// #nosec G204 -- argv 来自本包内置的服务管理命令构造（非用户输入）
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	pr, pw, err := os.Pipe()
-	if err != nil {
-		return err
-	}
-	cmd.Stdout, cmd.Stderr = pw, pw
-	if err := cmd.Start(); err != nil {
-		_ = pw.Close()
-		_ = pr.Close()
-		return err
-	}
-	_ = pw.Close() // 写端由子进程持有，父进程读端扫完即收
-	scanner := bufio.NewScanner(pr)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		r.Logf(`%s`, scanner.Text())
-	}
-	scanErr := scanner.Err()
-	waitErr := cmd.Wait()
-	_ = pr.Close()
-	if waitErr != nil {
-		// 完整命令随错误一起回传：任务失败的结论里就能看到是哪条命令挂的
-		return fmt.Errorf(`命令 %s 执行失败: %w`, strings.Join(argv, ` `), waitErr)
-	}
-	return scanErr
+//
+// 保留 variadic 签名以兼容既有调用与单测注入（tasksvc.StreamLogger 最小接口）；
+// 实际执行委托 task 包统一的 RunStreamed，与远程桌面一键配置共用同一份实现。
+func runStreamed(ctx context.Context, r tasksvc.StreamLogger, argv ...string) error {
+	return tasksvc.RunStreamed(ctx, r, argv, nil)
 }

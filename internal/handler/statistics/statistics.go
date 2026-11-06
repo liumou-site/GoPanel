@@ -55,7 +55,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // @Tags statistics
 // @Accept json
 // @Produce json
-// @Param body body statisticsdata.ReportRequest true "上报内容"
+// @Param body body statdata.ReportRequest true "上报内容"
 // @Success 200 {object} response.Body "上报成功"
 // @Failure 400 {object} response.Body "参数错误"
 // @Failure 429 {object} response.Body "上报过于频繁"
