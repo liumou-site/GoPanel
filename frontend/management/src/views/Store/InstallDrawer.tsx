@@ -72,6 +72,8 @@ export default function InstallDrawer({
     setAutoStart,
     channel,
     setChannel,
+    version,
+    setVersion,
     customKeys,
     toggleCustomKey,
     extraEnvEnabled,
@@ -214,6 +216,8 @@ export default function InstallDrawer({
               channelList={channelList}
               channel={channel}
               onChannelChange={setChannel}
+              version={version}
+              onVersionChange={setVersion}
               autoStart={autoStart}
               onAutoStartChange={setAutoStart}
               advancedGroupCount={advancedGroups.length}

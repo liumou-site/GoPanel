@@ -48,7 +48,12 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	if err != nil {
 		return nil, err
 	}
-	vars := buildInstallVars(spec, req, nil)
+	// 开源应用的按 tag 安装版本：请求携带 version 时校验并覆盖安装版本
+	version, verr := resolveStoreAppVersion(spec, req)
+	if verr != nil {
+		return nil, verr
+	}
+	vars := buildInstallVars(spec, req, nil, version)
 	envContent, _ := envfile.Merge(existing, vars)
 	// ${ARCH} 占位符按主机架构解析：计划是 dry-run 预览与任务执行的共同数据源，
 	// 在这里解析一处即覆盖两路（任务日志与落盘单元引用的都是解析后的值）。
@@ -65,7 +70,7 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	}
 	plan := &StoreInstallPlan{
 		Ident:      app.Ident,
-		Version:    app.Version,
+		Version:    storeInstallVersion(app.Version, version),
 		Compose:    ``,
 		EnvFile:    envPath,
 		Vars:       vars,

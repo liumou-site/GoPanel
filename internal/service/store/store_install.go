@@ -44,11 +44,31 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	if err := checkInstallGates(spec, req); err != nil {
 		return nil, err
 	}
+	// 开源应用的按 tag 安装版本：请求携带 version 时校验存在性并覆盖安装版本
+	version, err := resolveStoreAppVersion(spec, req)
+	if err != nil {
+		return nil, err
+	}
 	warnings := []string{}
 	if spec.Compose == `` {
 		warnings = append(warnings, `该应用未提供 compose 模板，安装后需手动补充编排文件`)
 	}
-	vars := buildInstallVars(spec, req, dbRes)
+	vars := buildInstallVars(spec, req, dbRes, version)
+	// 未显式选择 tag 时：从最终渠道镜像提取版本形 tag 作为安装版本
+	// （商店描述 version 与实际镜像脱节时展示实际版本，如自定义 PG_VERSION=18）；
+	// 与描述版本不同时同步覆盖 STORE_APP_VERSION，模板引用与安装记录保持一致
+	if version == `` {
+		if imageVersion := storeImageVersionTag(vars[storeVarChannelImage]); imageVersion != `` {
+			version = imageVersion
+			if version != spec.Version {
+				vars[builtinStoreVarPrefix+`APP_VERSION`] = version
+			}
+		}
+	}
+	// PostgreSQL 18+ 数据目录布局变更检测：旧挂载会导致容器拒绝启动
+	if warning := storePostgresDataDirWarning(spec, vars); warning != `` {
+		warnings = append(warnings, warning)
+	}
 	// 编排文件保留模板里的 ${VAR} 变量占位、不内联实际值：实际取值由同目录
 	// 明文 .env 承载（docker compose 启动时自动读取项目目录 .env 完成插值），
 	// 用户修改 .env 同名键即覆盖生效（改配置无需重装）。模板整体不做替换渲染，
@@ -116,7 +136,7 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	envContent, written := envfile.Merge(existing, vars)
 	plan := &StoreInstallPlan{
 		Ident:       app.Ident,
-		Version:     app.Version,
+		Version:     storeInstallVersion(app.Version, version),
 		Compose:     compose,
 		EnvFile:     envPath,
 		Vars:        vars,
@@ -169,8 +189,14 @@ func checkInstallGates(spec *StoreAppSpec, req *StoreApplyRequest) error {
 }
 
 // buildInstallVars 构建安装变量表：模板变量 + 渠道覆盖 + 数据库关联 + 自定义环境变量。
-func buildInstallVars(spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*storeDatabaseResolve) map[string]string {
+// version 为按 tag 安装时校验通过的开源版本 tag（空 = 沿用应用描述版本）。
+func buildInstallVars(spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*storeDatabaseResolve, version string) map[string]string {
 	vars, _ := BuildStoreVars(spec, req.Values, nil)
+	// 选定 tag 覆盖安装版本：compose 模板引用 ${STORE_APP_VERSION}、渠道镜像
+	// 渲染（可引用 ${STORE_APP_VERSION}）都随之解析为该 tag
+	if version != `` {
+		vars[builtinStoreVarPrefix+`APP_VERSION`] = version
+	}
 	ApplyStoreChannelVars(spec, req.Channel, vars)
 	// 数据库关联变量并入渲染（DB_HOST / DB_PORT / ... 按各组绑定的变量名）
 	for _, res := range dbRes {

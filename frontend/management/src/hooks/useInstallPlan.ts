@@ -56,6 +56,8 @@ export function useInstallPlan(
       permissionsConfirmed?: boolean,
       /** 部署类型 docker / binary（多类型应用按向导所选传递） */
       type?: string,
+      /** 选定的开源版本 tag（空 = 使用商店描述版本） */
+      version?: string,
     ) => {
       if (!detail) {
         return false;
@@ -72,6 +74,7 @@ export function useInstallPlan(
         ports,
         permissionsConfirmed,
         type,
+        version,
       );
       // 二进制应用：compose 恒为空，第二步展示下载 / 解压 / systemd 单元计划
       if (result.binary) {

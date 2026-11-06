@@ -49,7 +49,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		return &StoreInstallResult{
 			Ident:     app.Ident,
 			Type:      typ,
-			Version:   app.Version,
+			Version:   plan.Version,
 			Compose:   ``,
 			WorkDir:   plan.Binary.WorkDir,
 			AppliedAt: util.ToUint(time.Now().Unix()),
@@ -68,7 +68,7 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 	return &StoreInstallResult{
 		Ident:     app.Ident,
 		Type:      typ,
-		Version:   app.Version,
+		Version:   plan.Version,
 		Compose:   plan.Compose,
 		Edited:    strings.TrimSpace(req.ComposeOverride) != ``,
 		WorkDir:   filepath.Dir(plan.EnvFile),

@@ -27,6 +27,8 @@ export function useInstallSubmit(opts: {
   detail: StoreAppItem | null;
   installType: string;
   channel: string;
+  /** 选定的开源版本 tag（空 = 使用商店描述版本） */
+  version: string;
   compose: string;
   generated: string;
   binaryPlan: StorePlanBinary | null;
@@ -43,6 +45,7 @@ export function useInstallSubmit(opts: {
     ports?: StoreApplyPortInput[],
     permissionsConfirmed?: boolean,
     type?: string,
+    version?: string,
   ) => Promise<boolean>;
   setPlanning: (v: boolean) => void;
   setExecuting: (v: boolean) => void;
@@ -56,6 +59,7 @@ export function useInstallSubmit(opts: {
     detail,
     installType,
     channel,
+    version,
     compose,
     generated,
     binaryPlan,
@@ -98,6 +102,8 @@ export function useInstallSubmit(opts: {
       customOptions: customKeys,
       extraEnv: normalizeExtraEnv(),
       permissionsConfirmed,
+      /** 选定的开源版本 tag（空 = 使用商店描述版本） */
+      version,
     };
   }, [
     form,
@@ -107,6 +113,7 @@ export function useInstallSubmit(opts: {
     collectMounts,
     collectPorts,
     permissionsConfirmed,
+    version,
   ]);
 
   const handlePreview = useCallback(async () => {
@@ -122,6 +129,7 @@ export function useInstallSubmit(opts: {
         mounts: submit.mounts,
         ports: submit.ports,
         channel,
+        version,
         type: installType,
         customOptions: submit.customOptions,
         extraEnv: submit.extraEnv,
@@ -137,6 +145,7 @@ export function useInstallSubmit(opts: {
         submit.ports,
         permissionsConfirmed,
         installType,
+        version,
       );
       setStep(STEP_COMPOSE);
     } catch (err) {
@@ -149,6 +158,7 @@ export function useInstallSubmit(opts: {
     refreshCompose,
     collectSubmit,
     channel,
+    version,
     generated,
     installType,
     permissionsConfirmed,
@@ -169,7 +179,8 @@ export function useInstallSubmit(opts: {
     }
     setExecuting(true);
     try {
-      const { values, databases, mounts, ports } = await collectSubmit();
+      const { values, databases, mounts, ports, version } =
+        await collectSubmit();
       const override = isComposeUntouched(compose, generated)
         ? undefined
         : stripComposeNotice(compose);
@@ -178,6 +189,7 @@ export function useInstallSubmit(opts: {
         execute: true,
         auto_start: autoStart,
         channel,
+        version,
         type: installType,
         compose: override,
         databases,
@@ -221,6 +233,7 @@ export function useInstallSubmit(opts: {
     collectSubmit,
     autoStart,
     channel,
+    version,
     onInstalled,
     permissionsConfirmed,
     setExecuting,

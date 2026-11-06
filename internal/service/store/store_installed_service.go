@@ -205,6 +205,7 @@ type StoreApplyForm struct {
 	Ident       string            `json:"ident"`        // 应用标识
 	Type        string            `json:"type"`         // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
 	Channel     string            `json:"channel"`      // 版本类型（渠道）
+	Version     string            `json:"version"`      // 选定的开源版本 tag（空 = 使用应用描述版本，见 resolveStoreAppVersion）
 	Values      map[string]string `json:"values"`       // 用户填写的变量值
 	Execute     bool              `json:"execute"`      // 是否真正执行安装（false=仅 dry-run 预览）
 	AutoStart   bool              `json:"auto_start"`   // 是否安装后自动启动
@@ -232,6 +233,7 @@ func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
 		Ident:                f.Ident,
 		Type:                 f.Type,
 		Channel:              f.Channel,
+		Version:              f.Version,
 		Values:               f.Values,
 		Execute:              f.Execute,
 		AutoStart:            f.AutoStart,

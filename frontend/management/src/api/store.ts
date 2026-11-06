@@ -147,6 +147,8 @@ export function planStoreApp(
   permissionsConfirmed?: boolean,
   /** 上行参数：部署类型 docker / binary（多类型应用必填；空 = 取应用主类型） */
   type?: string,
+  /** 上行参数：选定的开源版本 tag（空 = 使用应用描述版本；后端校验 tag 存在性） */
+  version?: string,
 ) {
   return request<StorePlanResult>({
     url: `/store/apps/${id}/plan`,
@@ -154,6 +156,7 @@ export function planStoreApp(
     data: {
       values,
       channel,
+      version,
       compose,
       databases,
       custom_options: customOptions,
@@ -177,6 +180,8 @@ export function applyStoreApp(
     auto_start: boolean;
     /** 版本类型（渠道），缺省取应用缺省渠道 */
     channel?: string;
+    /** 选定的开源版本 tag（空 = 使用应用描述版本；后端校验 tag 存在性） */
+    version?: string;
     /** 部署类型 docker / binary（多类型应用必填；空 = 取应用主类型） */
     type?: string;
     /** 安装向导第二步手工编辑后的编排文件内容（空 = 按模板渲染） */

@@ -52,6 +52,10 @@ interface InstallParamsStepProps {
   channel: string;
   /** 渠道变更回调 */
   onChannelChange: (channel: string) => void;
+  /** 选定的开源版本 tag（空 = 使用商店描述版本） */
+  version: string;
+  /** 版本变更回调（提交计划与安装时随请求上传） */
+  onVersionChange: (tag: string) => void;
   /** 是否安装后自动启动 */
   autoStart: boolean;
   /** 自动启动开关回调 */
@@ -91,6 +95,8 @@ export default function InstallParamsStep({
   channelList,
   channel,
   onChannelChange,
+  version,
+  onVersionChange,
   autoStart,
   onAutoStartChange,
   advancedGroupCount,
@@ -172,7 +178,11 @@ export default function InstallParamsStep({
         </>
       ) : null}
       <ChannelImagePreview appId={appId} channel={channel} form={form} />
-      <StoreRepoTags detail={detail} />
+      <StoreRepoTags
+        detail={detail}
+        version={version}
+        onVersionChange={onVersionChange}
+      />
       <DynamicOptionForm
         options={detail.options || []}
         form={form}

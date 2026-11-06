@@ -48,6 +48,42 @@ func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, 
 	}); err != nil {
 		return nil, err
 	}
+	item, err := s.buildItem(req)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.Create(item); err != nil {
+		return nil, err
+	}
+	return toDatabaseView(item), nil
+}
+
+// CreateDirect 创建实例（跳过容器存在性 / 连接测试直接落库）：
+// 商店安装的数据库应用在容器仍在初始化等场景下连接测试不通过时兜底登记，
+// 避免自动纳管静默丢失；其余校验与加密逻辑与 Create 一致。
+func (s *Service) CreateDirect(req *database.DatabaseCreate) (*database.DatabaseView, error) {
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == `` || req.Username == `` {
+		return nil, ErrInvalidInput
+	}
+	if !database.ValidType(req.Type) {
+		return nil, ErrUnsupportedType
+	}
+	if !database.ValidFrom(req.From) {
+		return nil, fmt.Errorf(`%w: 不支持的实例来源 %s（local=本机容器 / host=宿主机安装 / remote=远程）`, ErrInvalidInput, req.From)
+	}
+	item, err := s.buildItem(req)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.Create(item); err != nil {
+		return nil, err
+	}
+	return toDatabaseView(item), nil
+}
+
+// buildItem 构造实例记录：规范化默认值并加密敏感字段（密码 / 证书）
+func (s *Service) buildItem(req *database.DatabaseCreate) (*database.Database, error) {
 	item := &database.Database{
 		Name: req.Name, Type: req.Type, From: req.From, Version: req.Version,
 		Address: req.Address, Port: req.Port, InitialDB: req.InitialDB,
@@ -64,10 +100,7 @@ func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, 
 	item.RootCert, _ = encryptValue(req.RootCert)
 	item.ClientKey, _ = encryptValue(req.ClientKey)
 	item.ClientCert, _ = encryptValue(req.ClientCert)
-	if err := s.repo.Create(item); err != nil {
-		return nil, err
-	}
-	return toDatabaseView(item), nil
+	return item, nil
 }
 
 // Update 更新实例（密码/证书留空沿用原值）。

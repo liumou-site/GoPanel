@@ -205,10 +205,12 @@ func (s *StoreService) taskStepUpstream(tc *storeTaskContext) tasksvc.StepFunc {
 func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		executed := tc.req.AutoStart && (tc.plan.Compose != `` || tc.plan.Binary != nil)
+		// 安装版本：计划构建时已按选定 tag 覆盖（无 tag 时为商店描述版本）
+		version := tc.plan.Version
 		result := &StoreInstallResult{
 			Ident:     tc.app.Ident,
 			Type:      tc.req.Type,
-			Version:   tc.app.Version,
+			Version:   version,
 			Compose:   tc.plan.Compose,
 			Edited:    tc.req.ComposeOverride != ``,
 			WorkDir:   workDirOfPlan(tc.plan),
@@ -222,11 +224,11 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {
 			return err
 		}
-		maybeRegisterStoreDBInstance(tc.app.Ident, tc.app.Version, tc.plan.Vars)
+		maybeRegisterStoreDBInstance(tc.app.Ident, version, tc.plan.Vars)
 		// 成功摘要随任务终态推送通知与进度页展示（比统一文案更有信息量）
-		r.SetResult(`%s %s 安装成功`, tc.app.Ident, tc.app.Version)
+		r.SetResult(`%s %s 安装成功`, tc.app.Ident, version)
 		logger.Info(`商店应用安装完成（任务中心）`,
-			zap.String(`ident`, tc.app.Ident), zap.String(`version`, tc.app.Version))
+			zap.String(`ident`, tc.app.Ident), zap.String(`version`, version))
 		return nil
 	}
 }

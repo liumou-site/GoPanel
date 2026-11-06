@@ -16,6 +16,7 @@ export function useInstallLoad(opts: {
   setDetail: (d: StoreAppItem | null) => void;
   setInstallType: (t: string) => void;
   setChannel: (c: string) => void;
+  setVersion: (v: string) => void;
   setStep: (s: number) => void;
   setTaskId: (id: string) => void;
   setPermissionsConfirmed: (v: boolean) => void;
@@ -38,6 +39,7 @@ export function useInstallLoad(opts: {
     setDetail,
     setInstallType,
     setChannel,
+    setVersion,
     setStep,
     setTaskId,
     setPermissionsConfirmed,
@@ -63,6 +65,8 @@ export function useInstallLoad(opts: {
           data.types && data.types.length > 0 ? data.types[0] : data.type,
         );
         setChannel(data.channel || "");
+        // 开源版本 tag 由 StoreRepoTags 拉取列表后回填默认值，先清掉上一次残留
+        setVersion("");
         form.resetFields();
         form.setFieldsValue(buildInitialValues(data.options || []));
         // 挂载配置：宿主机路径 / 容器路径 / 属主属组以应用声明回填，用户可修改或新增

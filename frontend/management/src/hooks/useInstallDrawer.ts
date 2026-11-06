@@ -54,6 +54,8 @@ export function useInstallDrawer(
   const { permissionsConfirmed, setPermissionsConfirmed } =
     useInstallPermissions();
   const [channel, setChannel] = useState("");
+  /** 选定的开源版本 tag（空 = 使用商店描述版本；列表由 StoreRepoTags 拉取并回填默认值） */
+  const [version, setVersion] = useState("");
   const lastPlanSignature = useRef("");
 
   /** 编排文件与计划状态：生成的 compose / 编辑态 / 环境变量 / 挂载计划 /
@@ -90,6 +92,7 @@ export function useInstallDrawer(
     setDetail,
     setInstallType,
     setChannel,
+    setVersion,
     setStep,
     setTaskId,
     setPermissionsConfirmed,
@@ -115,6 +118,7 @@ export function useInstallDrawer(
     detail,
     installType,
     channel,
+    version,
     compose,
     generated,
     binaryPlan,
@@ -168,6 +172,8 @@ export function useInstallDrawer(
     setAutoStart,
     channel,
     setChannel,
+    version,
+    setVersion,
     ...installExtras,
     advancedGroups,
     channelList,

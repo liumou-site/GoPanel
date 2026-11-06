@@ -82,13 +82,17 @@ type StoreApplyPort struct {
 
 // StoreApplyRequest 安装/升级请求（由 handler 组装，避免 service 依赖 HTTP 层）
 type StoreApplyRequest struct {
-	Ident       string            // 应用标识
-	Type        string            // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
-	Channel     string            // 版本类型（渠道），空值表示取应用缺省渠道
-	Values      map[string]string // 用户填写的变量值
-	Execute     bool              // 是否真正执行安装（false=仅 dry-run 预览）
-	AutoStart   bool              // 是否安装后自动启动
-	InstalledBy string            // 执行安装的用户名
+	Ident   string            // 应用标识
+	Type    string            // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
+	Channel string            // 版本类型（渠道），空值表示取应用缺省渠道
+	Values  map[string]string // 用户填写的变量值
+	// Version 选定的开源版本 tag（空 = 使用应用描述版本）。仅 open_source 应用
+	// 支持：面板校验该 tag 存在于项目实际 tag 列表后覆盖安装版本（STORE_APP_VERSION
+	// 与渠道镜像随之解析为该 tag），商店描述未同步最新版本时也可安装上游新版本
+	Version     string
+	Execute     bool   // 是否真正执行安装（false=仅 dry-run 预览）
+	AutoStart   bool   // 是否安装后自动启动
+	InstalledBy string // 执行安装的用户名
 	// ComposeOverride 用户在安装向导第二步手工编辑后的编排文件内容（空=按模板渲染）
 	ComposeOverride string
 	// Databases 数据库关联信息（按声明组下标对应，见 StoreApplyDatabase.Index）
