@@ -17,7 +17,7 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.9.1"
+gvt_version = "1.10.10"
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -111,6 +111,20 @@ enabled = true
 #   args = ["vet", "./..."]
 # 是否启用 / Enabled
 enabled = true
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 # 命令（如 go、staticcheck）
 # Command (e.g. go, staticcheck)
 command = "go"
@@ -146,6 +160,20 @@ args = ["vet", "./..."]
 #   output = "myapp"
 # 是否启用 / Enabled
 enabled = true
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 # 命令（如 go、staticcheck）
 # Command (e.g. go, staticcheck)
 command = "go"
@@ -167,8 +195,32 @@ extra_args = []
 #   enabled = true
 #   command = "staticcheck"
 #   args = ["./..."]
+# 环境门槛（仅 staticcheck 有；它要加载整个包图，内存占用比其它检查高一个量级）：
+# Env gates (staticcheck only; it loads the whole package graph and uses far more memory than other checks):
+#   ci_only = true            # 仅在 CI / 检查容器运行；本地直接跳过（低内存开发机的护身符）
+#   ci_only = true            # run only in CI / check container; skipped locally
+#   min_free_memory_mb = 2048 # 本地运行所需最小可用内存；不写 = 默认 2048，0 = 关闭门槛
+#   min_free_memory_mb = 2048 # min free memory (MB) to run locally; unset = 2048 default, 0 disables the guard
+# 内存封顶（mem_cap / mem_cap_percent）见下方各段，本文件里这几段都生效：
+# go_build / go_nilaway / go_test / go_vet / gohawk / goimports / golangci_lint / gosec / govulncheck / staticcheck
+# Memory cap (mem_cap / mem_cap_percent) applies to the sections in this file:
+# go_build / go_nilaway / go_test / go_vet / gohawk / goimports / golangci_lint / gosec / govulncheck / staticcheck
 # 是否启用 / Enabled
 enabled = true
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 # 入口包路径（如 ./cmd/...、./internal/...、./pkg/...）
 # Entry point packages (e.g. ./cmd/..., ./internal/..., ./pkg/...)
 entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
@@ -182,14 +234,21 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
-# ⚠️ 暂关（存量 60+ 处未清，Temporarily OFF）：
-# 来历：05a90537 提交信息写「暂关 go_nilaway 检查」，落笔却仍是 true；c2222a5d
-# 顺手补空格放回 check_order；6ce70303 与 e0da648（gvt 1.9.1 update）重建本文件时
-# 把「暂关」那段注释一起洗掉了 —— 于是 nilaway 静默全量跑，PR 线被与改动无关的存量判红。
-# 打开它的前提是先把存量清完（a85547f4 那次正确的处置从未进 master）。
-# ⚠️ 改回 true 之前请先确认「存量已清」，不要因为上面这几行看起来像笔误就顺手改。
-# 门禁会盯着这两句（scripts/cnb/check-dev-multistage.sh 的 ⑨.1）。
 enabled = false
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 
 [go_test]
 # Go 测试检查 / Go test
@@ -201,6 +260,20 @@ enabled = false
 #   args = ["test", "./...", "-count=1"]
 # 是否启用 / Enabled
 enabled = true
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 
 [go_unparam]
 # 未使用参数检查 / Go unparam
@@ -288,6 +361,20 @@ enabled = true
 #   enabled = true
 # 是否启用 / Enabled
 enabled = true
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 
 [goimports]
 # goimports 导入分组检查 / goimports
@@ -299,6 +386,20 @@ enabled = true
 #   auto_fix = true
 # 是否启用 / Enabled
 enabled = true
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 
 [gosec]
 # gosec 安全扫描 / gosec security scan
@@ -310,6 +411,53 @@ enabled = true
 #   enabled = true
 # 是否启用 / Enabled
 enabled = false
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
+
+[gohawk]
+# gohawk 资源/并发缺陷分析 / gohawk resource & concurrency analysis
+# gohawk 资源生命周期 / 并发缺陷分析：找「起了没等到」的子进程、反序加锁、
+# 没人接收的通道、没释放的句柄这类跨函数问题 —— 这几类 go_vet / staticcheck /
+# nilaway 都不报，所以本项**默认启用**（不是缺省关闭的那一批）。
+# 工具未安装时判为失败（不跳过）；退出码 3 = 发现了问题，1 = 构建/分析失败，
+# 两者的提示分开写，免得拿着环境问题去改业务代码。
+# 安装：go install github.com/kojah/gohawk@latest（检查镜像已内置）
+# gohawk: resource-lifecycle and concurrency analysis — child processes started but not
+# waited for, contradictory lock order, channels nobody receives, handles never released:
+# cross-function bugs that go_vet / staticcheck / nilaway do not report. Hence **enabled
+# by default**. Exit code 3 means findings, 1 means the analysis itself failed.
+# 默认启用 / Enabled by default:
+#   enabled = true
+# 只看官方定义的 core 层；要连实验项一起跑，自行写 args
+#   args = ["-tier=experimental", "./..."]
+# 是否启用 / Enabled
+enabled = true
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 
 [govulncheck]
 # govulncheck 依赖漏洞扫描 / govulncheck vulnerability scan
@@ -343,6 +491,20 @@ enabled = false
 # (Exception: govulncheck defaults to 300s when unset — its failure mode is "wait forever",
 #  which must be bounded. Keep this line to accept the default; 0 falls back to it.)
 timeout = 300
+# 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
+# 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
+# 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
+# （比例不写 = 默认 80%，也就是「可用内存的 80%」）。
+# 想关掉这一项的封顶，把 mem_cap 写成 false（或把比例写成 0）；比例非 0 时以 mem_cap 为准。
+# 大项目编译被误伤时先调大比例，只有确认是真实内存不足才去动代码 ——
+# RLIMIT_AS 触发的 out of memory 与真实内存不足的报错长得一模一样。
+# Memory cap: this check starts a compiler/analyzer, so its address space is bounded at
+# runtime to "available memory x percent"; exceeding it fails inside the tool (never a silent skip).
+# The two lines below are the values in effect; unset is equivalent to what they say
+# (unset percent = the default 80%, i.e. 80% of available memory).
+# Set mem_cap = false (or a 0 percent) to disable the cap for this check.
+mem_cap = true
+mem_cap_percent = 80
 
 [import_blacklist]
 # 导入黑名单检查 / Import blacklist
