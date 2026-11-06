@@ -5,8 +5,9 @@
  * 并在页脚给出官方文档入口，覆盖 RHEL / Wayland / 离线等一键配置覆盖不了的场景。
  */
 
+import { useNavigate } from "react-router-dom";
 import { Alert, Button, Card, Space, Typography } from "antd";
-import { CopyOutlined, WarningOutlined } from "@ant-design/icons";
+import { CopyOutlined, ShopOutlined, WarningOutlined } from "@ant-design/icons";
 import type { DesktopCheck } from "@/types/desktop/response";
 import { copyToClipboard } from "@/utils/clipboard";
 
@@ -22,11 +23,15 @@ const INSTALL_HINTS: Record<string, { title: string; cmd: string }> = {
     title: "安装 x11vnc",
     cmd: "apt-get install -y x11vnc",
   },
-  guacd: {
-    title: "安装 guacd（≥ 1.5.0）",
-    cmd: "# 优先使用系统包\napt-get install -y guacd\n# 系统包版本过低时改用 Docker 运行\n# docker run -d --name guacd -p 127.0.0.1:4822:4822 guacamole/guacd:1.6.0\nsystemctl enable --now guacd",
-  },
 };
+
+/** 由应用商店提供的组件：不出命令，引导跳转商店安装页（ident 为商店应用标识） */
+const STORE_HINTS: Record<string, { title: string; ident: string }> = {
+  guacd: { title: "安装 guacd（≥ 1.5.0）", ident: "guacd" },
+};
+
+/** 应用商店 guacd 应用的安装页地址 */
+const STORE_PATH = "/manager/store";
 
 /** 官方文档：远程桌面章节 */
 const DOCS_URL = "https://docs.gopanel.liumou.site/guide/desktop";
@@ -37,6 +42,7 @@ interface Props {
 }
 
 export default function SetupHints({ checks }: Props) {
+  const navigate = useNavigate();
   const missing = checks.filter((c) => c.status === "fail");
   if (missing.length === 0) return null;
   return (
@@ -64,6 +70,30 @@ export default function SetupHints({ checks }: Props) {
         style={{ width: "100%", marginTop: 12 }}
       >
         {missing.map((c) => {
+          const storeHint = STORE_HINTS[c.key];
+          if (storeHint) {
+            return (
+              <div key={c.key} className="desktop-hint-item">
+                <div className="desktop-hint-title">{storeHint.title}</div>
+                <Space size={12}>
+                  <span className="desktop-hint-cmd">
+                    请前往「应用商店」安装 guacd
+                    应用（容器化部署，宿主机端口默认 仅绑 127.0.0.1）
+                  </span>
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<ShopOutlined />}
+                    onClick={() =>
+                      navigate(`${STORE_PATH}?ident=${storeHint.ident}`)
+                    }
+                  >
+                    前往安装
+                  </Button>
+                </Space>
+              </div>
+            );
+          }
           const hint = INSTALL_HINTS[c.key];
           if (!hint) return null;
           return (

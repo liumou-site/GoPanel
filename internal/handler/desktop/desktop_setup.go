@@ -21,7 +21,7 @@ func (h *Handler) RegisterSetup(g *gin.RouterGroup) {
 // SetupPlan 一键配置预检（确认弹窗拉取计划用）。
 //
 // @Summary 远程桌面一键配置预检
-// @Description 返回发行版判定、root 状态、各依赖组件已装情况、将执行的命令清单、Docker 兜底可用性与风险提示；仅做探测，不修改系统
+// @Description 返回发行版判定、root 状态、各依赖组件已装情况、将执行的命令清单与风险提示；guacd 由应用商店的 guacd 应用提供（组件带 store_ident，缺失时引导前往商店安装），仅做探测，不修改系统
 // @Tags desktop
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -33,7 +33,7 @@ func (h *Handler) SetupPlan(c *gin.Context) {
 // Setup 创建一键配置后台任务。
 //
 // @Summary 创建远程桌面一键配置任务
-// @Description 创建 apt 安装 X11 桌面 / x11vnc / guacd（版本不足自动改用 Docker 兜底）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询
+// @Description 创建 apt 安装 X11 桌面 / x11vnc、校验 guacd（应用商店提供，缺失则任务报错并引导安装）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询
 // @Tags desktop
 // @Accept json
 // @Produce json

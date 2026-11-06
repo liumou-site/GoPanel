@@ -68,10 +68,12 @@ export interface DesktopSetupComponent {
   installed: boolean;
   /** 用途说明 */
   description: string;
-  /** 实际会执行的命令（确认弹窗展示） */
+  /** 实际会执行的命令（确认弹窗展示用；由应用商店提供的组件为空） */
   commands: string[];
   /** 大致体积（MB），仅桌面环境较大 */
   weight_mb?: number;
+  /** 应用商店应用标识（非空表示由商店提供，前端据此跳转安装页） */
+  store_ident?: string;
 }
 
 /** 一键快捷配置预检计划（GET /desktop/setup/plan） */
@@ -88,11 +90,9 @@ export interface DesktopSetupPlan {
   reason?: string;
   /** 将写入的配置文件路径（空表示纯环境变量形态） */
   config_file?: string;
-  /** Docker 是否可用（guacd 低版本兜底） */
-  docker_available: boolean;
   /** 组件清单（含命令与已装状态） */
   components: DesktopSetupComponent[];
-  /** 风险提示（体积 / 显示管理器等） */
+  /** 风险提示（体积 / 显示管理器 / 商店引导等） */
   warnings?: string[];
 }
 

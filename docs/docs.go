@@ -5088,7 +5088,7 @@ const docTemplate = `{
         },
         "/desktop/setup": {
             "post": {
-                "description": "创建 apt 安装 X11 桌面 / x11vnc / guacd（版本不足自动改用 Docker 兜底）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询",
+                "description": "创建 apt 安装 X11 桌面 / x11vnc、校验 guacd（应用商店提供，缺失则任务报错并引导安装）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询",
                 "consumes": [
                     "application/json"
                 ],
@@ -5127,7 +5127,7 @@ const docTemplate = `{
         },
         "/desktop/setup/plan": {
             "get": {
-                "description": "返回发行版判定、root 状态、各依赖组件已装情况、将执行的命令清单、Docker 兜底可用性与风险提示；仅做探测，不修改系统",
+                "description": "返回发行版判定、root 状态、各依赖组件已装情况、将执行的命令清单与风险提示；guacd 由应用商店的 guacd 应用提供（组件带 store_ident，缺失时引导前往商店安装），仅做探测，不修改系统",
                 "produces": [
                     "application/json"
                 ],
@@ -21300,17 +21300,25 @@ const docTemplate = `{
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "登录后获取的 Token，格式：Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "5.2.11",
+	Host:             "localhost:12395",
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
+	Title:            "GoPanel API Documentation",
+	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

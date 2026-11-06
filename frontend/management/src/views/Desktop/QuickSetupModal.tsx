@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -20,6 +21,7 @@ import {
 import {
   CheckCircleFilled,
   ExclamationCircleFilled,
+  ShopOutlined,
   WarningFilled,
 } from "@ant-design/icons";
 import TaskProgress from "@/components/TaskProgress";
@@ -39,6 +41,7 @@ interface Props {
 }
 
 export default function QuickSetupModal({ open, onClose, onDone }: Props) {
+  const navigate = useNavigate();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [loading, setLoading] = useState(false);
   const [taskId, setTaskId] = useState<string | null>(null);
@@ -138,10 +141,6 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
             <Text>{plan.os_name || plan.os_family}</Text>
             <Text type="secondary">　·　root：</Text>
             <Text>{plan.root ? "是" : "否"}</Text>
-            <Text type="secondary">　·　Docker：</Text>
-            <Text>
-              {plan.docker_available ? "可用（guacd 兜底）" : "不可用"}
-            </Text>
             {plan.config_file && (
               <>
                 <Text type="secondary">　·　配置：</Text>
@@ -166,21 +165,36 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
                   )}
                 </Space>
                 <div className="desktop-setup-comp-desc">{c.description}</div>
-                <Collapse
-                  size="small"
-                  className="desktop-setup-comp-cmds"
-                  items={[
-                    {
-                      key: "c",
-                      label: "查看将执行的命令",
-                      children: (
-                        <pre className="pm-mono desktop-setup-cmd">
-                          {c.commands.join("\n")}
-                        </pre>
-                      ),
-                    },
-                  ]}
-                />
+                {/* 商店提供的组件（如 guacd）：不给安装命令，引导去应用商店 */}
+                {c.store_ident && !c.installed ? (
+                  <Button
+                    size="small"
+                    type="primary"
+                    ghost
+                    icon={<ShopOutlined />}
+                    onClick={() =>
+                      navigate(`/manager/store?ident=${c.store_ident}`)
+                    }
+                  >
+                    前往应用商店安装
+                  </Button>
+                ) : (
+                  <Collapse
+                    size="small"
+                    className="desktop-setup-comp-cmds"
+                    items={[
+                      {
+                        key: "c",
+                        label: "查看将执行的命令",
+                        children: (
+                          <pre className="pm-mono desktop-setup-cmd">
+                            {c.commands.join("\n")}
+                          </pre>
+                        ),
+                      },
+                    ]}
+                  />
+                )}
               </div>
             ))}
           </Space>

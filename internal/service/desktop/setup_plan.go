@@ -1,16 +1,14 @@
-// setup_plan.go 一键配置预检：发行版判定、组件已装状态、Docker 兜底可用性与命令清单。
+// setup_plan.go 一键配置预检：发行版判定、组件已装状态与命令清单。
 //
-// 只做「读」与短超时命令（LookPath / docker info），任何重活都推迟到
+// 只做「读」与短超时命令（LookPath / guacd -v），任何重活都推迟到
 // POST /desktop/setup 创建的后台任务里执行；本文件的结果直接喂给确认弹窗。
 package desktop
 
 import (
 	"bufio"
-	"context"
 	"os"
 	"os/exec"
 	"strings"
-	"time"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 )
@@ -79,15 +77,8 @@ func x11DesktopInstalled() bool {
 	return lookPathOK(`Xorg`) && lookPathOK(`lightdm`)
 }
 
-// dockerAvailable 判断 docker 命令存在且 daemon 可达（guacd 兜底前提）。
-func dockerAvailable() bool {
-	if !lookPathOK(`docker`) {
-		return false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	return exec.CommandContext(ctx, `docker`, `info`).Run() == nil
-}
+// storeIdentGuacd 商店 guacd 应用标识（前端据此跳转应用商店安装页）。
+const storeIdentGuacd = `guacd`
 
 // SetupPlanNow 生成一键配置预检计划（GET /desktop/setup/plan 的业务实现）。
 func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
@@ -114,7 +105,6 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 		}
 	}
 
-	plan.DockerAvailable = dockerAvailable()
 	plan.ConfigFile = currentConfigFile()
 
 	// 组件清单：命令文本来自 desktopSetupCmds（单一事实来源），已装状态来自探测。
@@ -138,7 +128,14 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 	plan.Components = []desktopdata.SetupComponent{
 		comp(`x11_desktop`, `X11 图形桌面`, `提供可被远程接管的图形会话（xorg + lightdm + xfce4）`, x11DesktopInstalled(), 700),
 		comp(`x11vnc`, `x11vnc 采集端`, `把桌面会话采集成 VNC 流，供 guacd 转发`, x11vncAvailable(), 0),
-		comp(`guacd`, `guacd 网关`, `Apache Guacamole 协议桥（需 ≥ 1.5.0，不足自动改用 Docker 运行）`, guacdInstalled(), 0),
+		{
+			Key:         `guacd`,
+			Label:       `guacd 网关`,
+			Required:    true,
+			Installed:   guacdInstalled(),
+			Description: `Apache Guacamole 协议桥（需 ≥ 1.5.0）；由「应用商店」的 guacd 应用提供，快捷配置不再安装`,
+			StoreIdent:  storeIdentGuacd,
+		},
 	}
 
 	// 风险提示（确认弹窗醒目展示）。
@@ -146,9 +143,9 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 		`将安装完整的 X11 桌面环境（约数百 MB），并启用 lightdm 显示管理器（set-default graphical.target）。`,
 		`该操作会新增图形会话，可能与现存的 TTY / 图形会话相互影响，建议在维护窗口执行。`,
 	)
-	if plan.DockerAvailable {
+	if !guacdInstalled() {
 		plan.Warnings = append(plan.Warnings,
-			`若 apt 安装的 guacd 版本低于 1.5.0，将自动改用 Docker 运行 `+dockerGuacdImage+`（`+dockerGuacdContainer+`）作为兜底。`)
+			`未检测到 guacd：请先到「应用商店」安装 guacd 应用（远程桌面网关），快捷配置只负责桌面与 x11vnc。`)
 	}
 	return plan
 }

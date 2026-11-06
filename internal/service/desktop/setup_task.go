@@ -1,8 +1,9 @@
-// setup_task.go 一键配置后台任务：步骤编排与 guacd 版本兜底。
+// setup_task.go 一键配置后台任务：步骤编排与 guacd 就绪校验。
 //
 // 任务由 internal/service/task 承载（日志落文件、前端轮询），本文件只负责
 // 把命令序列编排成步骤：发行版校验已在 plan 阶段完成，这里直接推进安装、
-// 处理 guacd 低版本、启用系统服务、写入配置并热应用。
+// 校验 guacd、启用系统服务、写入配置并热应用。guacd 本体由「应用商店」
+// 的 guacd 应用提供（容器化部署），这里只校验连通性与版本，不负责安装。
 package desktop
 
 import (
@@ -50,7 +51,7 @@ func setupSteps(req desktopdata.SetupRequest, plan *desktopdata.SetupPlan) []tas
 		})
 	}
 	steps = append(steps,
-		tasksvc.Step{Name: `校验 guacd 版本并兜底`, Fn: stepEnsureGuacd},
+		tasksvc.Step{Name: `校验 guacd 网关`, Fn: stepEnsureGuacd},
 		tasksvc.Step{Name: `启用系统服务并等待就绪`, Fn: stepEnableServices},
 		tasksvc.Step{Name: `写入面板配置 [desktop]`, Fn: stepWriteConfig},
 	)
@@ -67,35 +68,32 @@ func componentInstalled(plan *desktopdata.SetupPlan, key string) bool {
 	return false
 }
 
-// stepEnsureGuacd 版本判定与兜底：≥1.5.0 用 systemd；否则 Docker 兜底。
+// stepEnsureGuacd 校验 guacd 网关就绪。快捷配置不再安装 guacd，三种形态：
+//   - 宿主机二进制（apt）：启用 systemd 服务并核对版本；
+//   - 应用商店容器：宿主机无二进制但 127.0.0.1:4822 已有监听，直接放行；
+//   - 两者皆无：报错并引导用户到「应用商店」安装 guacd 应用。
 func stepEnsureGuacd(ctx context.Context, r *tasksvc.Runner) error {
 	if !guacdInstalled() {
-		return fmt.Errorf(`未找到 guacd，请检查安装步骤日志`)
+		if err := waitPort(ctx, `127.0.0.1:4822`, 3*time.Second); err == nil {
+			r.Logf(`✓ 127.0.0.1:4822 已有 guacd 在监听（应用商店容器形态），跳过 systemd 启用`)
+			return nil
+		}
+		return fmt.Errorf(`未检测到 guacd：请先到「应用商店」安装 guacd 应用（远程桌面网关），再重新执行快捷配置`)
 	}
 	version, known := guacdVersion()
-	if known && guacdVersionSupported(version) {
-		r.Logf(`✓ guacd %s 满足要求（≥ 1.5.0），启用 systemd 服务`, version)
-		if err := runSystemctl(ctx, r, `enable`, `--now`, `guacd`); err != nil {
-			return fmt.Errorf(`启用 guacd 服务失败：%w`, err)
-		}
-		return nil
+	if known && !guacdVersionSupported(version) {
+		// 版本过低不再阻断：升级由商店 / 系统包管理自行决定，先提示后继续
+		r.Logf(`⚠ 检测到 guacd %s，低于建议的 1.5.0，远程桌面可能握手失败`, version)
+		r.Logf(`  建议在「应用商店」安装 guacd 应用（容器化部署，版本可控），或升级系统包后重试`)
 	}
-	r.Logf(`⚠ 检测到 guacd %s，低于要求的 1.5.0，尝试 Docker 兜底`, version)
-	if !lookPathOK(`docker`) {
-		return fmt.Errorf(`guacd 版本过低且未检测到 docker，无法兜底；请参考官方文档手动升级：https://docs.gopanel.liumou.site/guide/desktop`)
+	if known {
+		r.Logf(`✓ guacd %s 已就绪，启用 systemd 服务`, version)
+	} else {
+		r.Logf(`✓ guacd 已安装（版本未知），启用 systemd 服务`)
 	}
-	r.Logf(`改用 Docker 运行 %s 作为 guacd 网关（host 网络，127.0.0.1:4822）`, dockerGuacdImage)
-	// 同名旧容器先移除（忽略不存在的错误）
-	_ = runDocker(ctx, r, `rm`, `-f`, dockerGuacdContainer)
-	if err := runDocker(ctx, r, `run`, `-d`,
-		`--name`, dockerGuacdContainer,
-		`--network`, `host`,
-		`--restart`, `unless-stopped`,
-		dockerGuacdImage,
-	); err != nil {
-		return err
+	if err := runSystemctl(ctx, r, `enable`, `--now`, `guacd`); err != nil {
+		return fmt.Errorf(`启用 guacd 服务失败：%w`, err)
 	}
-	r.Logf(`✓ Docker guacd 已启动`)
 	return nil
 }
 
@@ -117,9 +115,9 @@ func stepEnableServices(ctx context.Context, r *tasksvc.Runner) error {
 			r.Logf(`✓ 显示 :0 已就绪`)
 		}
 	}
-	// guacd 端口就绪（systemd 或 docker 路径都监听 127.0.0.1:4822）
+	// guacd 端口就绪（systemd 或商店容器形态都监听 127.0.0.1:4822）
 	if err := waitPort(ctx, `127.0.0.1:4822`, 30*time.Second); err != nil {
-		return fmt.Errorf(`等待 guacd 端口 4822 就绪超时：%w`, err)
+		return fmt.Errorf(`等待 guacd 端口 4822 就绪超时（请确认已在「应用商店」安装 guacd 或已启用系统服务）：%w`, err)
 	}
 	r.Logf(`✓ guacd 端口就绪`)
 	return nil

@@ -25,7 +25,7 @@
 |------|------|------|
 | 图形桌面（X11 / Wayland） | 被转发的桌面会话 | 安装并启动桌面环境：X11 确认 `/tmp/.X11-unix/X0` 存在；Wayland 确认 `/run/user/<uid>/wayland-*` 存在 |
 | 屏幕采集端 | 抓取桌面画面（`x11vnc` / `x0vncserver` / `wayvnc` / `krfb`） | 见下文「屏幕采集端部署」 |
-| `guacd` ≥ 1.5.0 | 协议转换网关（RFB ↔ Guacamole） | `apt install guacd`，或容器：`docker run -d --name guacd --network host guacamole/guacd:1.6.0`（**不要用桥接网络 + `-p`**，原因见下方「guacd 跑在容器里」） |
+| `guacd` ≥ 1.5.0 | 协议转换网关（RFB ↔ Guacamole） | 推荐：管理页「应用商店」安装 **guacd** 应用（容器化部署，宿主机端口默认仅绑 127.0.0.1）；也可 `apt install guacd`，或容器 `docker run -d --name guacd --network host guacamole/guacd:1.6.0`（**不要用桥接网络 + `-p`**，原因见下方「guacd 跑在容器里」） |
 
 ::: warning Wayland 需要「会话内采集端」
 `x11vnc` 抓不到 Wayland 画面，而 Wayland 的采集端必须运行在图形会话内部（依赖该会话的
@@ -40,17 +40,15 @@
 
 1. 点击后弹窗先拉取「预检计划」：展示发行版、root 状态、各组件是否已装、将执行的命令，以及风险提示（桌面环境约数百 MB、会启用 lightdm 显示管理器）。
 2. 确认后创建后台任务，进度与命令输出实时刷新；任务完成即自动刷新自检。
-3. 任务依次执行：`apt-get update` → 安装 `xorg lightdm xfce4 xfce4-terminal x11-xserver-utils` → 安装 `x11vnc` → 安装 `guacd` → 启用 `lightdm` / `guacd` 并等待 `:0` 与 `4822` 就绪 → 合并写入 `[desktop]` 段并热加载。
+3. 任务依次执行：`apt-get update` → 安装 `xorg lightdm xfce4 xfce4-terminal x11-xserver-utils` → 安装 `x11vnc` → 校验 guacd 网关 → 启用 `lightdm` / `guacd` 并等待 `:0` 与 `4822` 就绪 → 合并写入 `[desktop]` 段并热加载。
 
-::: tip guacd 版本兜底
-系统源里的 `guacd` 可能低于面板要求的 **1.5.0**（如 Ubuntu 22.04 为 1.3.x）。一键配置检测到低版本时，会自动改用 Docker 运行官方镜像：
+::: tip guacd 由应用商店提供
+`guacd`（远程桌面网关）**不在一键配置的安装范围内**：请先在管理页「应用商店」安装
+**guacd** 应用（容器化部署、版本可控，宿主机端口默认仅绑 `127.0.0.1`）。
+预检弹窗与自检卡片检测到 guacd 缺失时，会给出「前往应用商店安装」的直达按钮。
 
-```bash
-docker run -d --name gopanel-guacd --network host --restart unless-stopped guacamole/guacd:1.6.0
-```
-
-（host 网络下容器里的 `127.0.0.1:4822` 即宿主机网关，无需改动 `guacd_addr`。）
-若宿主机没有 Docker，任务会失败并提示你手动升级 guacd，再重试。
+一键配置对 guacd 只做校验与启用：宿主机已有 `guacd` 二进制（apt 安装）则启用 systemd 服务；
+商店容器已在 `127.0.0.1:4822` 监听则直接放行；两者皆无时任务会报错并引导安装。
 :::
 
 ::: warning 适用范围

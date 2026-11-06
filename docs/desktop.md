@@ -112,7 +112,7 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
 | `system` | Linux + root + 开关 | 提示以 root 运行或开启 `[desktop] enabled` |
 | `display` | X11 socket 是否存在 / Wayland 判定 | 提示启动桌面或改 `display`；Wayland 记 warn 并给会话内采集端指引 |
 | `vnc` | 已监听取用 / 未监听待拉起 / x11vnc 缺失 / Wayland 采集端缺失 | X11 给 `apt`/`dnf` 安装命令；Wayland 给 `wayvnc`/`krfb` 启动命令 |
-| `guacd` | 可达性与版本 | 给 `systemctl`/容器命令，低版本提示升级 |
+| `guacd` | 可达性与版本 | 缺失给「应用商店安装 guacd」直达入口（低版本提示升级） |
 | `link` | **真实链路**：用正式连接的同一套参数走一遍握手并读到首帧；`error` 原文写进卡片 | `fail` 直接给修法；采集端尚未监听时记 `warn`（未验证），不参与可用性判定 |
 
 前四项只看**宿主视角**（端口 / X11 socket / 版本），它们能全绿而画面出不来 ——
@@ -175,15 +175,16 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
 实现分层（均在 `internal/service/desktop`）：
 
 - `setup_plan.go`：解析 `/etc/os-release` 判定 Debian/Ubuntu 系、检查 root 与 `apt-get`、
-  探测各组件已装状态与 Docker 可用性，组装计划（命令清单来自 `setup_cmd.go`，单一事实来源）。
+  探测各组件已装状态，组装计划（命令清单来自 `setup_cmd.go`，单一事实来源）；
+  guacd 组件带 `store_ident`（前端据此跳应用商店安装页），缺失时追加商店引导提示。
 - `setup_cmd.go`：包名与命令常量（桌面 `xorg lightdm xfce4 xfce4-terminal x11-xserver-utils`、
-  `x11vnc`、`guacd`），plan 与任务共用。
+  `x11vnc`），plan 与任务共用。guacd 不在安装清单内 —— 由「应用商店」的 guacd 应用提供。
 - `setup_task.go`：任务编排。`CreateSetupTask` 经 `task.Svc.Start` 创建
   `type=desktop / operate=desktop_setup / ResourceUuid=desktop` 的任务（防重入、`ForceStop`）。
-  步骤：apt 安装（已满足项跳过）→ `stepEnsureGuacd`（版本 < 1.5.0 自动 `docker run
-  --network host guacamole/guacd:1.6.0` 兜底）→ `stepEnableServices`（enable lightdm/guacd、等待
-  `:0` socket 与 `4822` 端口）→ `stepWriteConfig`。
-- `setup_exec.go`：`systemctl` / `docker` 命令包装，安装命令一律走 `task.RunStreamed`
+  步骤：apt 安装（已满足项跳过）→ `stepEnsureGuacd`（只校验不安装：宿主机二进制则启用
+  systemd 并核对版本；商店容器已在 `127.0.0.1:4822` 监听则放行；两者皆无报错并引导安装）→
+  `stepEnableServices`（enable lightdm/guacd、等待 `:0` socket 与 `4822` 端口）→ `stepWriteConfig`。
+- `setup_exec.go`：`systemctl` 命令包装，安装命令一律走 `task.RunStreamed`
   把输出逐行写进任务日志（apt 耗时久，避免一次性回显）。流式执行在 `internal/service/task/task_streamed.go`
   统一实现：`RunStreamed` 接收最小 `StreamLogger` 接口便于单测注入，`(*Runner).RunStreamed` 为薄包装；
   `servicemgr.runStreamed` 也委托同一份实现，日志与错误文案保持不变。

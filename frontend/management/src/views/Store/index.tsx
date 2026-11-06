@@ -6,7 +6,7 @@
  *  - 仓库源：填写任意仓库地址即可接入商店内容（本地目录 / 远端地址）
  *  - 已安装：查看、卸载与清理已安装应用
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tabs } from "antd";
 import PageTitle from "@/components/PageTitle";
@@ -41,6 +41,29 @@ export default function ManagerStore() {
     }
     setParams(next, { replace: true });
   };
+
+  // ?ident=<标识> 深链：其它页面（如远程桌面缺 guacd 时）跳转过来，
+  // 自动定位到该应用并打开安装抽屉；当前列表没有时按标识搜索一次
+  const identParam = params.get("ident");
+  const deepSearched = useRef(false);
+  useEffect(() => {
+    if (!identParam || store.loading) return;
+    const app = store.rows.find((r) => r.ident === identParam);
+    if (app) {
+      setDrawerApp(app);
+      const next = new URLSearchParams(params);
+      next.delete("ident");
+      setParams(next, { replace: true });
+      return;
+    }
+    // 首屏（可能分页 / 架构过滤）没找到：用 ident 当关键字补搜一次
+    if (!deepSearched.current) {
+      deepSearched.current = true;
+      store.setKeyword(identParam);
+      void store.loadApps(identParam);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identParam, store.loading, store.rows]);
 
   return (
     <div>

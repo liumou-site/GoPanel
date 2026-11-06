@@ -15,8 +15,3 @@ import (
 func runSystemctl(ctx context.Context, r *tasksvc.Runner, args ...string) error {
 	return r.RunStreamed(ctx, append([]string{`systemctl`}, args...), nil)
 }
-
-// runDocker 执行 docker 子命令（guacd 兜底用）。
-func runDocker(ctx context.Context, r *tasksvc.Runner, args ...string) error {
-	return r.RunStreamed(ctx, append([]string{`docker`}, args...), nil)
-}

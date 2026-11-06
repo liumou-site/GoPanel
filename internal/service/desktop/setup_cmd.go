@@ -6,18 +6,13 @@
 package desktop
 
 // 一键配置涉及的系统包（Debian / Ubuntu 官方源均提供）。
+//
+// 注意：guacd 不在本清单内 —— 协议网关改为引导用户到「应用商店」安装
+// （商店 guacd 应用，容器化部署、版本可控），这里只负责桌面与采集端。
 const (
 	pkgDesktop = `xorg lightdm xfce4 xfce4-terminal x11-xserver-utils`
 	pkgX11VNC  = `x11vnc`
-	pkgGuacd   = `guacd`
 )
-
-// dockerGuacdImage guacd 低版本兜底镜像（host 网络使 127.0.0.1:4822 与
-// 现有 guacd_addr 默认值天然匹配，无需改动 vnc_addr_for_guacd）。
-const dockerGuacdImage = `guacamole/guacd:1.6.0`
-
-// dockerGuacdContainer guacd 兜底容器名（重名先 rm，见 setup_task.go）。
-const dockerGuacdContainer = `gopanel-guacd`
 
 // setupEnv 非交互安装的环境变量（避免 keyboard-configuration / tzdata / lightdm
 // 等软件包的交互式 debconf 弹窗卡死后台任务）。
@@ -64,12 +59,6 @@ func desktopSetupCmds() []setupCmd {
 			Key:     `x11vnc`,
 			Argv:    setupAptInstall(pkgX11VNC),
 			Display: `apt-get install -y --no-install-recommends ` + pkgX11VNC,
-		},
-		{
-			Title:   `安装远程桌面网关 guacd`,
-			Key:     `guacd`,
-			Argv:    setupAptInstall(pkgGuacd),
-			Display: `apt-get install -y --no-install-recommends ` + pkgGuacd,
 		},
 	}
 }
