@@ -1,4 +1,4 @@
-// 离线安装应用：上传主应用包 + 专用配置文件，校验通过后复用既有安装向导。
+// 离线安装应用：上传安装包（单文件组合包优先，兼容旧两文件），校验通过后复用既有安装向导。
 package store
 
 import (
@@ -17,26 +17,69 @@ import (
 
 // StoreOfflineUpload 上传并校验离线安装包（multipart/form-data）。
 //
-// 表单字段：
-//   - config：专用配置文件（与商店应用描述同规范的 app.toml，≤ 1 MiB）；
-//   - archive：主应用包（docker 应用为 `docker save` 导出的镜像归档 tar，
-//     binary 应用为 .tar.gz 压缩包，≤ 2 GiB）。
+// 单文件组合包（推荐）：表单字段 package 为应用商店导出的组合包
+// （gopanel-<ident>-<version>-<arch>-offline.tar.gz，内含专用配置 app.toml
+// 与主应用包，≤ 2 GiB），服务端解包后走既有校验 / 登记 / 落盘链路；
+// 兼容旧两文件上传：config（app.toml，≤ 1 MiB）+ archive（主应用包 ≤ 2 GiB）。
 //
 // 校验通过即登记应用记录并返回应用 ID（及镜像清单 / 警告），前端凭 ID 进入
 // 既有安装向导；校验不通过返回 400（附加具体原因），不会登记任何记录。
 //
 // @Summary 上传离线安装包并校验
-// @Description 上传主应用包 + 专用配置文件，校验配置、架构与归档有效性，
-// @Description 通过后登记应用记录并返回应用 ID（前端直接进入安装向导）
+// @Description 上传单文件离线安装组合包（或旧版两文件），校验配置、架构与归档
+// @Description 有效性，通过后登记应用记录并返回应用 ID（前端直接进入安装向导）；
+// @Description 标识与既有应用 / 安装记录冲突时以警告放行（覆盖安装）。
 // @Tags store
 // @Accept multipart/form-data
 // @Produce json
-// @Param config formData file true "专用配置文件（app.toml，与商店应用描述同规范）"
-// @Param archive formData file true "主应用包（docker 镜像归档 tar / 二进制 .tar.gz）"
+// @Param package formData file false "单文件离线安装组合包（-offline.tar.gz，内含配置与主应用包）"
+// @Param config formData file false "旧版：专用配置文件（app.toml，与商店应用描述同规范）"
+// @Param archive formData file false "旧版：主应用包（docker 镜像归档 tar / 二进制 .tar.gz）"
 // @Success 200 {object} response.Body{data=storesvc.StoreOfflineUploadResult} "操作成功"
 // @Failure 400 {object} response.Body "配置文件或主应用包校验失败"
 // @Router /store/offline/upload [post]
 func (h *Handler) StoreOfflineUpload(c *gin.Context) {
+	// 单文件组合包优先（package 字段存在即按组合包处理）
+	if pkgHdr, perr := c.FormFile(`package`); perr == nil {
+		h.uploadOfflineBundle(c, pkgHdr)
+		return
+	}
+	_, cfgErr := c.FormFile(`config`)
+	_, arcErr := c.FormFile(`archive`)
+	hasConfig, hasArchive := cfgErr == nil, arcErr == nil
+	switch {
+	case hasConfig && hasArchive:
+		h.uploadOfflineLegacy(c)
+	case hasConfig || hasArchive:
+		response.BadRequest(c, "离线安装包不完整：请上传单文件组合包（gopanel-*-offline.tar.gz），或同时上传专用配置文件（app.toml）与主应用包")
+	default:
+		response.BadRequest(c, "请上传单文件离线安装组合包（gopanel-*-offline.tar.gz）")
+	}
+}
+
+// uploadOfflineBundle 单文件组合包上传：流式落暂存后交服务层解包校验与登记
+func (h *Handler) uploadOfflineBundle(c *gin.Context, pkgHdr *multipart.FileHeader) {
+	if pkgHdr.Size > storesvc.StoreOfflineMaxArchiveBytes {
+		response.BadRequest(c, "离线安装组合包超过 2 GiB 上限")
+		return
+	}
+	// 大文件先流式落暂存目录（不占内存），再交给服务层解包与校验
+	tmpPath, err := h.stageOfflineArchive(pkgHdr)
+	if err != nil {
+		response.ServerError(c, "保存离线安装组合包失败: "+err.Error())
+		return
+	}
+	defer func() { _ = os.Remove(tmpPath) }()
+	result, uerr := h.svc.OfflineUploadBundle(tmpPath, pkgHdr.Filename)
+	if uerr != nil {
+		respondOfflineError(c, uerr, "导入离线安装组合包失败")
+		return
+	}
+	response.OK(c, result)
+}
+
+// uploadOfflineLegacy 旧两文件上传（config + archive），兼容存量离线包
+func (h *Handler) uploadOfflineLegacy(c *gin.Context) {
 	configHdr, err := c.FormFile(`config`)
 	if err != nil {
 		response.BadRequest(c, "请上传专用配置文件（app.toml）")
@@ -77,17 +120,22 @@ func (h *Handler) StoreOfflineUpload(c *gin.Context) {
 
 	result, uerr := h.svc.OfflineUpload(configData, tmpPath, archiveHdr.Filename)
 	if uerr != nil {
-		if errors.Is(uerr, berrors.ErrInvalidInput) {
-			response.BadRequest(c, uerr.Error())
-			return
-		}
-		response.ServerError(c, "上传离线安装包失败: "+uerr.Error())
+		respondOfflineError(c, uerr, "上传离线安装包失败")
 		return
 	}
 	response.OK(c, result)
 }
 
-// stageOfflineArchive 把上传的主应用包流式写入暂存目录，返回临时文件绝对路径。
+// respondOfflineError 离线上传的统一错误响应：参数类错误转 400，其余 500
+func respondOfflineError(c *gin.Context, err error, fallback string) {
+	if errors.Is(err, berrors.ErrInvalidInput) {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.ServerError(c, fallback+": "+err.Error())
+}
+
+// stageOfflineArchive 把上传的安装包流式写入暂存目录，返回临时文件绝对路径。
 func (h *Handler) stageOfflineArchive(header *multipart.FileHeader) (string, error) {
 	src, err := header.Open()
 	if err != nil {

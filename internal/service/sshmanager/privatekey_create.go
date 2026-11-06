@@ -35,6 +35,9 @@ func (s *Service) CreatePrivateKey(p CreatePrivateKeyParams) (*sshdata.PrivateKe
 	if err := s.persistKeyPair(sshdata.PersistKeyPairParams{Home: home, Name: name, Priv: gen.PrivateKey, Pub: gen.PublicKey, UID: uid, GID: gid}); err != nil {
 		return nil, nil, err
 	}
+	if err := s.savePrivateKeyPassphrase(passphraseSaveParams{Home: home, Name: name, Passphrase: passphrase, UID: uid, GID: gid}); err != nil {
+		return nil, nil, fmt.Errorf(`托管私钥口令失败: %w`, err)
+	}
 	if installPub {
 		if err := s.appendAuthorizedKey(home, uid, gid, gen.PublicKey); err != nil {
 			return nil, nil, err

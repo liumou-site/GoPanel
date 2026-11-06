@@ -80,8 +80,11 @@ ExecStart=/usr/local/bin/demo
 		t.Fatalf(`导出预览失败: %v`, err)
 	}
 	wantBase := `gopanel-demo-bin-1.4.0-` + HostArch()
-	if preview.ConfigName != wantBase+`-app.toml` || preview.ArchiveName != wantBase+`-app.tar.gz` {
-		t.Fatalf(`导出文件名不符预期：%s / %s`, preview.ConfigName, preview.ArchiveName)
+	if preview.PackageName != wantBase+`-offline.tar.gz` {
+		t.Fatalf(`组合包文件名不符预期：%s`, preview.PackageName)
+	}
+	if preview.ConfigName != `app.toml` || preview.ArchiveName != `app.tar.gz` {
+		t.Fatalf(`包内条目名不符预期：%s / %s`, preview.ConfigName, preview.ArchiveName)
 	}
 	if preview.Arch != HostArch() {
 		t.Fatalf(`导出架构不符预期: %s`, preview.Arch)

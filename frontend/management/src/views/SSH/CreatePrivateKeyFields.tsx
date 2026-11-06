@@ -78,6 +78,20 @@ export default function CreatePrivateKeyFields({
   onPickFile,
 }: Props) {
   const bitsOptions = type === "rsa" ? rsaBits : ecdsaBits;
+  // 手动输入 / 文件上传的可选口令：私钥已加密时填写，面板托管后可在详情中查看与复制
+  const importPassphraseField = (
+    <Form.Item
+      name="passphrase"
+      label="口令"
+      tooltip="私钥文件已设置口令时填写；面板会加密托管该口令，之后可在密钥详情中查看与复制。私钥未加密时留空"
+    >
+      <Input.Password
+        placeholder="私钥已加密时填写，未加密留空"
+        style={{ width: 320 }}
+        autoComplete="new-password"
+      />
+    </Form.Item>
+  );
   return (
     <>
       {mode === "generate" && (
@@ -142,6 +156,7 @@ export default function CreatePrivateKeyFields({
               className="ssh-mono"
             />
           </Form.Item>
+          {importPassphraseField}
         </>
       )}
       {mode === "upload" && (
@@ -166,6 +181,7 @@ export default function CreatePrivateKeyFields({
           </Space>
           {pickedFile(privFile, onClearPrivFile)}
           {pickedFile(pubFile, onClearPubFile)}
+          {importPassphraseField}
         </>
       )}
     </>

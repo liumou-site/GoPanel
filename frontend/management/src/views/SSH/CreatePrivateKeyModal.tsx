@@ -5,7 +5,8 @@
  * 手动输入（粘贴 PEM 私钥，可选附公钥）、文件上传（读取私钥文件内容）。
  * 名称保存为 ~/.ssh/ 下的文件名（系统本身可命名，名称即文件名）；
  * 描述写入公钥 comment，在列表「描述」列回显。
- * 自动生成的私钥内容仅在本次响应中完整返回，提醒立即备份。
+ * 自动生成的私钥内容仅在本次响应中完整返回，提醒立即备份；
+ * 口令由面板加密托管，之后可在「密钥详情」中查看与复制。
  *
  * 结果面板 / 表单字段拆到同目录 CreatePrivateKeyResult / CreatePrivateKeyFields
  * （单文件 ≤ 300 行门禁）。
@@ -133,6 +134,7 @@ export default function CreatePrivateKeyModal({
           private_key: privText,
           public_key: pubText.trim() || undefined,
           comment: values.comment,
+          passphrase: values.passphrase || undefined,
           install_public_key: values.install_public_key,
         });
         message.success("私钥已导入");

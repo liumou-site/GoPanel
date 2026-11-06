@@ -1,10 +1,13 @@
 /**
  * 创建私钥成功后的结果面板（密码状态 + 公钥/私钥复制下载）。
  * 从 CreatePrivateKeyModal.tsx 拆出（单文件 ≤ 300 行门禁）。
+ *
+ * 口令行：面板已托管口令（加密存储），可随时在「密钥详情」中查看与复制。
  */
-import { Alert, Button, Space, Tag } from "antd";
+import { Alert, Button, Space } from "antd";
 import { CopyOutlined, DownloadOutlined } from "@ant-design/icons";
 import type { SSHPrivateKeyCreateResult } from "@/types/ssh/response";
+import PassphraseValue from "./PassphraseValue";
 
 interface Props {
   created: SSHPrivateKeyCreateResult;
@@ -26,7 +29,7 @@ export default function CreatePrivateKeyResult({
         showIcon
         className="ssh-alert"
         message="私钥已保存"
-        description={`私钥已保存到 ${created.item.path}，默认不展示密钥内容，可通过复制 / 下载按钮备份；请务必备份一份到本地。`}
+        description={`私钥已保存到 ${created.item.path}，可通过复制 / 下载按钮备份；请务必备份一份到本地。${createdPass ? "口令已加密托管在面板，可随时在「密钥详情」中查看与复制。" : ""}`}
       />
       <table className="ssh-keyinfo-table">
         <tbody>
@@ -34,7 +37,7 @@ export default function CreatePrivateKeyResult({
             <td className="ssh-keyinfo-label">密码</td>
             <td className="ssh-keyinfo-value">
               {createdPass ? (
-                <Tag color="orange">已设置口令（请妥善保存口令）</Tag>
+                <PassphraseValue passphrase={createdPass} label="密码" />
               ) : (
                 "-"
               )}

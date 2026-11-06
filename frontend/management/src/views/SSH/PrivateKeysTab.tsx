@@ -95,7 +95,7 @@ export default function PrivateKeysTab({ env }: Props) {
           },
           {
             name: "口令（Passphrase）",
-            desc: "给私钥文件再加一层加密，使用时需输入；私钥文件丢了没口令，拿到文件也连不上。",
+            desc: "给私钥文件再加一层加密，使用时需输入；创建 / 导入时填写的口令会被面板加密托管，之后可在密钥详情中查看与复制。",
           },
           {
             name: "公钥(.pub)",

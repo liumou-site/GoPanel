@@ -1,6 +1,7 @@
 // store_offline_export.go 已安装应用导出为离线安装包：数据源加载、导出预览
-// 与规范文件名。导出产物与「离线安装」上传的包同构（主应用包 + 专用配置文件
-// app.toml），可直接拿到另一台机器的应用商店「离线安装」导入：
+// 与规范文件名。导出产物为**单个** gzip 压缩组合包（内含专用配置 app.toml 与
+// 主应用包，打包见 store_offline_export_package.go），可直接拿到另一台机器的
+// 应用商店「离线安装」导入：
 //   - 专用配置文件：由应用描述原文改写——架构仅保留当前宿主机架构
 //     （导出包不可跨架构安装）、部署类型固化为安装时所选类型、版本取实际
 //     安装版本；compose 模板保持应用描述原文，镜像引用按本机安装时解析的
@@ -12,8 +13,8 @@
 //     离线导入的应用直接复用当时上传的原包（最干净）
 //     （打包见 store_offline_export_archive.go）。
 //
-// 导出文件名统一规范：gopanel-<ident>-<version>-<arch>-app.toml /
-// gopanel-<ident>-<version>-<arch>-images.tar.gz（binary 为 -app.tar.gz），
+// 导出文件名统一规范：gopanel-<ident>-<version>-<arch>-offline.tar.gz
+// （包内条目为落盘规范短名 app.toml 与 images.tar.gz / app.tar.gz），
 // ident 与版本号按安全字符集净化，保证跨平台文件名合法。
 package service
 
@@ -46,7 +47,7 @@ const (
 var storeExportNameSanitizeRe = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
 // StoreExportPreview 导出预览：导出对话据此展示应用信息、架构限定、
-// 两份文件的规范文件名与不可导出原因。
+// 单文件组合包的规范文件名与不可导出原因。
 type StoreExportPreview struct {
 	ID          uint     `json:"id"`                 // 安装记录 ID
 	Ident       string   `json:"ident"`              // 应用标识
@@ -56,8 +57,9 @@ type StoreExportPreview struct {
 	Arch        string   `json:"arch"`               // 导出包限定架构（当前宿主机 GOARCH）
 	Images      []string `json:"images,omitempty"`   // docker：将打包进主应用包的镜像清单
 	Offline     bool     `json:"offline"`            // 是否离线导入的应用（主应用包直接复用原包）
-	ConfigName  string   `json:"config_name"`        // 专用配置文件规范文件名
-	ArchiveName string   `json:"archive_name"`       // 主应用包规范文件名
+	PackageName string   `json:"package_name"`       // 单文件组合包规范文件名
+	ConfigName  string   `json:"config_name"`        // 包内专用配置文件条目名
+	ArchiveName string   `json:"archive_name"`       // 包内主应用包条目名
 	Problems    []string `json:"problems,omitempty"` // 阻断导出的问题（存在时对应下载接口返回 400）
 	Warnings    []string `json:"warnings,omitempty"` // 不阻断导出的提示
 }
@@ -127,15 +129,12 @@ func storeExportBaseName(ident, version string) string {
 	return fmt.Sprintf(`%s-%s-%s-%s`, storeExportFilePrefix, clean(ident), clean(version), arch)
 }
 
-// storeExportConfigName 专用配置文件规范文件名
-func storeExportConfigName(base string) string { return base + `-app.toml` }
-
-// storeExportArchiveName 主应用包规范文件名（按部署类型区分）
-func storeExportArchiveName(base, typ string) string {
+// storeExportArchiveEntryName 组合包内主应用包的条目名（与离线归档落盘规范一致）
+func storeExportArchiveEntryName(typ string) string {
 	if typ == StoreTypeBinary {
-		return base + `-app.tar.gz`
+		return storeOfflineBinaryArchiveName
 	}
-	return base + `-images.tar.gz`
+	return storeOfflineDockerArchiveGzName
 }
 
 // storeExportTempPath 在离线包暂存目录创建导出临时文件（下载完成即删除）
@@ -147,7 +146,8 @@ func (s *StoreService) storeExportTempPath() (string, error) {
 	return filepath.Join(staging, storeExportTempPrefix+fmt.Sprintf(`%d.tar.gz`, time.Now().UnixNano())), nil
 }
 
-// InstalledExportPreview 生成导出预览：不打包，只核对可导出性并给出两份文件的规范文件名。
+// InstalledExportPreview 生成导出预览：不打包，只核对可导出性并给出单文件
+// 组合包与包内条目的规范文件名。Problems 非空时下载接口会拒绝导出（对话里直接展示原因）。
 // Problems 非空时下载接口会拒绝导出（对话里直接展示原因）。
 func (s *StoreService) InstalledExportPreview(id uint) (*StoreExportPreview, error) {
 	src, err := s.loadExportSource(id)
@@ -163,8 +163,9 @@ func (s *StoreService) InstalledExportPreview(id uint) (*StoreExportPreview, err
 		Type:        src.typ,
 		Arch:        HostArch(),
 		Offline:     src.app.RepoKey == StoreOfflineRepoKey,
-		ConfigName:  storeExportConfigName(base),
-		ArchiveName: storeExportArchiveName(base, src.typ),
+		PackageName: storeExportPackageName(base),
+		ConfigName:  storeOfflineConfigName,
+		ArchiveName: storeExportArchiveEntryName(src.typ),
 	}
 	if preview.Name == `` {
 		preview.Name = src.spec.Name

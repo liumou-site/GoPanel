@@ -139,9 +139,11 @@ export interface StoreExportPreview {
   images?: string[];
   /** 是否离线导入的应用（主应用包直接复用原包） */
   offline: boolean;
-  /** 专用配置文件规范文件名 */
+  /** 单文件离线安装组合包规范文件名 */
+  package_name: string;
+  /** 包内专用配置文件条目名（app.toml） */
   config_name: string;
-  /** 主应用包规范文件名 */
+  /** 包内主应用包条目名（images.tar.gz / app.tar.gz） */
   archive_name: string;
   /** 阻断导出的问题（非空时下载接口返回 400） */
   problems?: string[];

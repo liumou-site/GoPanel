@@ -46,10 +46,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.PUT(`installed/:id/env`, h.InstalledEnvSave)
 	g.POST(`installed/:id/power`, h.InstalledPower)
 	g.POST(`installed/:id/uninstall`, h.InstalledUninstall)
-	// 导出离线安装包：预览 + 专用配置文件与主应用包下载（主应用包打包可能耗时较长）
+	// 导出离线安装包：预览 + 单文件组合包下载（内含专用配置与主应用包，打包可能耗时较长）
 	g.GET(`installed/:id/export/preview`, h.InstalledExportPreview)
-	g.GET(`installed/:id/export/config`, h.InstalledExportConfig)
-	g.GET(`installed/:id/export/archive`, h.InstalledExportArchive)
+	g.GET(`installed/:id/export/package`, h.InstalledExportPackage)
 }
 
 // atoi 解析分页查询参数（非法输入回退 0，由 QueryRequest.Normalize 兜默认值）。

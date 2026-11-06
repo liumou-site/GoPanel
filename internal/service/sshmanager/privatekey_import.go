@@ -23,6 +23,7 @@ type ImportPrivateKeyParams struct {
 	PrivateKey string // 私钥 PEM 文本
 	PublicKey  string // 可选公钥文本（未提供且私钥未加密时自动派生）
 	Comment    string // 可选备注（写入派生公钥尾部）
+	Passphrase string // 可选私钥口令（记录到面板托管，供详情查看 / 复制）
 	InstallPub bool   // 同步把公钥写入 authorized_keys
 }
 
@@ -46,6 +47,9 @@ func (s *Service) ImportPrivateKey(p ImportPrivateKeyParams) (*sshdata.PrivateKe
 	}
 	if err := s.persistKeyPair(sshdata.PersistKeyPairParams{Home: home, Name: name, Priv: gen.PrivateKey, Pub: gen.PublicKey, UID: uid, GID: gid}); err != nil {
 		return nil, nil, err
+	}
+	if err := s.savePrivateKeyPassphrase(passphraseSaveParams{Home: home, Name: name, Passphrase: p.Passphrase, UID: uid, GID: gid}); err != nil {
+		return nil, nil, fmt.Errorf(`托管私钥口令失败: %w`, err)
 	}
 	if p.InstallPub && gen.PublicKey != `` {
 		if err := s.appendAuthorizedKey(home, uid, gid, gen.PublicKey); err != nil {

@@ -52,6 +52,7 @@ import (
 	settingshandler "cnb.cool/liumou178/GoPanel/internal/handler/settings"
 	"cnb.cool/liumou178/GoPanel/internal/handler/setup"
 	sshhandler "cnb.cool/liumou178/GoPanel/internal/handler/ssh"
+	sshfshandler "cnb.cool/liumou178/GoPanel/internal/handler/sshfs"
 	storehandler "cnb.cool/liumou178/GoPanel/internal/handler/store"
 	sysinfohandler "cnb.cool/liumou178/GoPanel/internal/handler/sysinfo"
 	systemcheckhandler "cnb.cool/liumou178/GoPanel/internal/handler/systemcheck"
@@ -288,6 +289,8 @@ func registerHostRemoteRoutes(authed, api *gin.RouterGroup) {
 	sshH := sshhandler.New()
 	sshH.Register(authed.Group(`/ssh`))
 	sshH.RegisterPublic(api.Group(`/ssh`))
+	// SSHFS 挂载管理（主机管理 → SSH 管理 → SSHFS 挂载；执行能力来自 sshfs-go SDK）
+	sshfshandler.New().Register(authed.Group(`/sshfs`))
 	desktopH := desktophandler.New()
 	desktopH.Register(authed.Group(`/desktop`))
 	desktopH.RegisterPublic(api.Group(`/desktop`))

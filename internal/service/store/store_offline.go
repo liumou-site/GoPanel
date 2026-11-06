@@ -1,16 +1,21 @@
-// store_offline.go 离线安装应用：上传「主应用包 + 专用配置文件」后复用既有安装链路。
+// store_offline.go 离线安装应用：上传安装包后复用既有安装链路。
 //
-// 离线安装包由两个文件组成：
-//   - 主应用包（archive）：docker 应用为 `docker save` 导出的镜像归档
+// 上传入口两选一：
+//   - 单文件组合包（推荐，OfflineUploadBundle / store_offline_bundle.go）：
+//     应用商店导出的 gzip 压缩 tar（gopanel-<ident>-<version>-<arch>-offline.tar.gz），
+//     内含专用配置 app.toml 与主应用包，解包后走两文件校验链路；
+//   - 两文件（OfflineUpload，兼容存量包）：主应用包（archive）+ 专用配置文件
+//     （config）。主应用包 docker 应用为 `docker save` 导出的镜像归档
 //     （.tar / .tar.gz，保存为 images.tar[.gz]）；binary 应用为可分发压缩包
-//     （.tar.gz，保存为 app.tar.gz）；
-//   - 专用配置文件（config）：与商店应用描述同规范的 app.toml（schema
-//     gopanel.store/v1），顶层声明 ident / name / version / type 与应用内容
-//     （docker 提供 compose 模板，binary 提供 [binary] 段）。
+//     （.tar.gz，保存为 app.tar.gz）。专用配置文件与商店应用描述同规范
+//     （schema gopanel.store/v1），顶层声明 ident / name / version / type
+//     与应用内容（docker 提供 compose 模板，binary 提供 [binary] 段）。
 //
 // 上传即校验：配置文件可解析、字段齐全、架构匹配、主应用包与类型一致
 // （docker 校验镜像归档含 manifest.json 并解析出镜像清单；binary 校验压缩包
-// 条目安全且声明的 binary_path 确实在包内）。校验通过后登记一条仓库键为
+// 条目安全且声明的 binary_path 确实在包内）。ident 与既有商店应用 / 安装记录
+// 冲突时以警告放行（覆盖安装：安装记录按 ident 覆盖写入，见
+// checkOfflineIdentConflict）。校验通过后登记一条仓库键为
 // __offline__ 的商店应用记录，前端即可进入既有的安装向导；安装任务的
 // 「拉取镜像 / 下载归档」步骤按请求的离线标记改为「加载本地归档 /
 // 解压离线安装包」，全程无需访问外网（见 store_task_images.go 与
@@ -91,9 +96,10 @@ func StoreIsOfflineApp(app *storedata.App) bool {
 	return app != nil && app.RepoKey == StoreOfflineRepoKey
 }
 
-// OfflineUpload 上传并校验离线安装包，校验通过后登记应用记录并返回结果。
-// archivePath 为已落盘的临时文件绝对路径（handler 负责流式写入），
-// archiveName 为原始文件名（用于判断压缩格式与归档类型）。
+// OfflineUpload 上传并校验离线安装包（两文件入口：配置内容 + 主应用包暂存路径），
+// 校验通过后登记应用记录并返回结果。archivePath 为已落盘的临时文件绝对路径
+// （handler 负责流式写入），archiveName 为原始文件名（用于判断压缩格式与归档类型）；
+// 单文件组合包入口见 OfflineUploadBundle（解包后同样落到本函数）。
 // 校验不通过返回包装了 berrors.ErrInvalidInput 的错误（handler 转 400）。
 func (s *StoreService) OfflineUpload(configData []byte, archivePath, archiveName string) (*StoreOfflineUploadResult, error) {
 	if len(configData) == 0 {
@@ -109,14 +115,16 @@ func (s *StoreService) OfflineUpload(configData []byte, archivePath, archiveName
 	if err := s.checkOfflineSpec(spec); err != nil {
 		return nil, err
 	}
-	if err := s.checkOfflineIdentFree(spec.Ident); err != nil {
-		return nil, err
-	}
-	// 主应用包与类型一致性的有效性校验 + 归档落盘名
-	images, storeName, warnings, err := s.validateOfflineArchive(spec, archivePath, archiveName)
+	conflicts, err := s.checkOfflineIdentConflict(spec.Ident)
 	if err != nil {
 		return nil, err
 	}
+	// 主应用包与类型一致性的有效性校验 + 归档落盘名
+	images, storeName, archiveWarnings, err := s.validateOfflineArchive(spec, archivePath, archiveName)
+	if err != nil {
+		return nil, err
+	}
+	warnings := append(append([]string{}, conflicts...), archiveWarnings...)
 	// 未声明架构的包无法在导入时确认与主机匹配：给出明确提示（声明了架构的包
 	// 已经由 CheckStoreArch 拦截过不匹配的组合）
 	if len(spec.Arch) == 0 {
@@ -200,27 +208,42 @@ func offlineInvalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", berrors.ErrInvalidInput, fmt.Sprintf(format, args...))
 }
 
-// checkOfflineIdentFree 确认 ident 不与既有应用记录 / 安装记录冲突：
-// 已安装记录按 ident 唯一，若同一标识已存在商店应用或已安装版本，离线登记的
-// 同标识版本会在安装时互相覆盖记录，校验阶段直接拒绝并提示修改标识。
-func (s *StoreService) checkOfflineIdentFree(ident string) error {
+// checkOfflineIdentConflict 检查 ident 与既有商店应用 / 安装记录的冲突，
+// 以**警告**形式放行（覆盖安装）：安装记录按 ident 唯一覆盖写入，compose
+// 项目名取工作目录末段（= ident），同名容器随之重建；在线应用卸载后随时可
+// 从原仓库重装切回。同标识的离线包重复上传即替换归档与应用记录（升级路径）。
+func (s *StoreService) checkOfflineIdentConflict(ident string) ([]string, error) {
+	var warnings []string
 	rows, err := storeapprepo.New().List(&storedata.AppQueryRequest{Ident: &ident})
 	if err != nil {
-		return fmt.Errorf(`查询应用记录失败: %v`, err)
+		return nil, fmt.Errorf(`查询应用记录失败: %v`, err)
 	}
+	hasOffline := false
+	hasRepoApp := false
 	for _, app := range rows {
-		if app.RepoKey != StoreOfflineRepoKey {
-			return offlineInvalid(`应用标识 %s 已存在于商店（仓库 %s），已安装记录按标识唯一，无法与离线版本共存；请修改配置文件中的 ident 后重新打包`, ident, app.RepoKey)
+		if app.RepoKey == StoreOfflineRepoKey {
+			hasOffline = true
+			continue
 		}
+		hasRepoApp = true
+	}
+	if hasRepoApp {
+		warnings = append(warnings, fmt.Sprintf(
+			`应用标识 %s 已存在于商店仓库：安装该离线包将覆盖其安装记录（卸载后可从原仓库重新安装切回在线版本）`, ident))
+	}
+	if hasOffline {
+		warnings = append(warnings, `已存在同标识的离线安装包：本次上传将替换其归档与应用记录`)
 	}
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{Ident: &ident})
-	if err == nil && installed != nil && installed.RepoKey != StoreOfflineRepoKey {
-		return offlineInvalid(`应用标识 %s 已有来自「%s」的安装记录，请修改配置文件中的 ident 后重新打包`, ident, installed.RepoKey)
-	}
 	if err != nil && !errors.Is(err, berrors.ErrNotFound) {
-		return fmt.Errorf(`查询安装记录失败: %v`, err)
+		return nil, fmt.Errorf(`查询安装记录失败: %v`, err)
 	}
-	return nil
+	if err == nil && installed != nil {
+		warnings = append(warnings, fmt.Sprintf(
+			`应用 %s 已安装（当前版本 %s，来源 %s）：重新安装该离线包将覆盖现有安装，请按安装向导确认端口 / 挂载与变量配置`,
+			ident, installed.Version, installed.RepoKey))
+	}
+	return warnings, nil
 }
 
 // offlineSpecToModel 把离线上传的配置转换为落库模型（仓库键固定 __offline__）

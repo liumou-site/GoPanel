@@ -1,11 +1,12 @@
 /**
- * 已安装应用导出弹窗：把已安装应用导出为「离线安装包」（主应用包 + 专用配置文件），
- * 拿到另一台机器的应用商店「离线安装」导入，全程无需访问外网。
+ * 已安装应用导出弹窗：把已安装应用导出为**单文件**离线安装组合包
+ * （gzip 压缩 tar，内含专用配置 app.toml 与主应用包），拿到另一台机器的
+ * 应用商店「离线安装」上传这一个文件即可完成迁移，全程无需访问外网。
  *
  * - 打开即拉取导出预览：架构限定（仅当前宿主机架构，导出包不可跨架构安装）、
- *   docker 应用将打包的镜像清单、两份文件的规范文件名与不可导出原因；
- * - 两份文件分两次下载：配置文件（小）即时生成；主应用包（docker 需在服务器上
- *   执行 docker save 并压缩，可能耗时数分钟）由后端打包完成后开始下载；
+ *   docker 应用将打包的镜像清单、组合包规范文件名与不可导出原因；
+ * - 单次下载：组合包由后端打包完成后开始下载（docker 需在服务器上执行
+ *   docker save 并压缩，可能耗时数分钟）；
  * - 导出对话与导出文件名同源（均来自预览），不会出现「对话说的」与「下到的」不一致。
  */
 import { useCallback, useEffect, useState } from "react";
@@ -22,8 +23,7 @@ import {
 } from "antd";
 import { DownloadOutlined, ExportOutlined } from "@ant-design/icons";
 import {
-  downloadStoreExportArchive,
-  downloadStoreExportConfig,
+  downloadStoreExportPackage,
   getStoreExportPreview,
 } from "@/api/storeInstalled";
 import type {
@@ -47,8 +47,7 @@ const TYPE_LABELS: Record<string, string> = {
 export default function InstalledExportModal({ record, onClose }: Props) {
   const [preview, setPreview] = useState<StoreExportPreview | null>(null);
   const [loading, setLoading] = useState(false);
-  const [downloadingConfig, setDownloadingConfig] = useState(false);
-  const [downloadingArchive, setDownloadingArchive] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const open = !!record;
 
   const load = useCallback(async (id: number) => {
@@ -71,38 +70,23 @@ export default function InstalledExportModal({ record, onClose }: Props) {
 
   const blocked = !!preview && (preview.problems?.length ?? 0) > 0;
 
-  /** 下载配置文件：服务端按应用描述现生成（架构仅本机 + 镜像参数固化） */
-  const doDownloadConfig = async () => {
+  /** 下载组合包：docker 需在服务器上打包镜像，可能耗时数分钟（按钮持续 loading） */
+  const doDownload = async () => {
     if (!record) return;
-    setDownloadingConfig(true);
+    setDownloading(true);
     try {
-      const blob = await downloadStoreExportConfig(record.id);
-      downloadBlob(blob, preview?.config_name || "app.toml");
-      message.success("专用配置文件已开始下载");
+      const blob = await downloadStoreExportPackage(record.id);
+      downloadBlob(blob, preview?.package_name || "offline.tar.gz");
+      message.success("离线安装组合包已开始下载");
     } catch (err) {
-      message.error(reportError(err, "下载配置文件失败"));
+      message.error(reportError(err, "下载离线安装组合包失败"));
     } finally {
-      setDownloadingConfig(false);
-    }
-  };
-
-  /** 下载主应用包：docker 需在服务器上打包镜像，可能耗时数分钟（按钮持续 loading） */
-  const doDownloadArchive = async () => {
-    if (!record) return;
-    setDownloadingArchive(true);
-    try {
-      const blob = await downloadStoreExportArchive(record.id);
-      downloadBlob(blob, preview?.archive_name || "app.tar.gz");
-      message.success("主应用包已开始下载");
-    } catch (err) {
-      message.error(reportError(err, "下载主应用包失败"));
-    } finally {
-      setDownloadingArchive(false);
+      setDownloading(false);
     }
   };
 
   const close = () => {
-    if (downloadingConfig || downloadingArchive) {
+    if (downloading) {
       return;
     }
     onClose();
@@ -120,23 +104,14 @@ export default function InstalledExportModal({ record, onClose }: Props) {
       onCancel={close}
       footer={
         preview && !blocked ? (
-          <Space>
-            <Button
-              icon={<DownloadOutlined />}
-              loading={downloadingConfig}
-              onClick={doDownloadConfig}
-            >
-              下载配置文件（{preview.config_name}）
-            </Button>
-            <Button
-              type="primary"
-              icon={<DownloadOutlined />}
-              loading={downloadingArchive}
-              onClick={doDownloadArchive}
-            >
-              下载主应用包（{preview.archive_name}）
-            </Button>
-          </Space>
+          <Button
+            type="primary"
+            icon={<DownloadOutlined />}
+            loading={downloading}
+            onClick={doDownload}
+          >
+            下载离线安装包（{preview.package_name}）
+          </Button>
         ) : (
           <Button onClick={close}>关闭</Button>
         )
@@ -214,16 +189,18 @@ export default function InstalledExportModal({ record, onClose }: Props) {
               <Alert
                 type="info"
                 showIcon
-                message="导出包由两份文件组成，请在下方分别下载"
+                message="导出为单个压缩包（内含专用配置与主应用包）"
                 description={
                   <>
-                    ① 专用配置文件（{preview.config_name}
-                    ）：由应用描述现生成，架构仅保留
-                    {preview.arch}；② 主应用包（{preview.archive_name}）：
+                    下载的 {preview.package_name} 为 gzip
+                    压缩包：内含①专用配置文件（{preview.config_name}
+                    ，由应用描述现生成，架构仅保留
+                    {preview.arch}）；②主应用包（{preview.archive_name}
+                    ）：
                     {preview.type === "docker"
                       ? "docker save 打包本机镜像（大镜像打包可能耗时数分钟，请耐心等待）"
                       : "应用工作目录重新打包（已排除 .env 变量文件）"}
-                    。两份文件一起拿到目标机器「应用商店 →
+                    。这一个文件拿到目标机器「应用商店 →
                     离线安装」上传即可完成迁移。
                   </>
                 }

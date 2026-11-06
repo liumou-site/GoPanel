@@ -34,6 +34,8 @@ export interface SSHImportPrivateKeyParams {
   public_key?: string;
   /** 上行参数：备注（写入派生公钥尾部） */
   comment?: string;
+  /** 上行参数：可选私钥口令（记录到面板托管，供详情查看 / 复制） */
+  passphrase?: string;
   /** 导入后同步把公钥写入 authorized_keys */
   install_public_key?: boolean;
 }

@@ -1,24 +1,16 @@
 /**
- * 离线安装上传卡：选择「专用配置文件（app.toml）+ 主应用包」两份文件，点
+ * 离线安装上传卡：选择**单文件**离线安装组合包（应用商店导出的
+ * gopanel-*-offline.tar.gz，内含专用配置 app.toml 与主应用包），点
  * 「校验并登记」统一提交；后端校验通过即完成应用登记，结果卡展示登记信息、
  * 归档内镜像与注意事项，可直接进入既有安装向导。
  *
- * 上传即校验：配置文件可解析、字段齐全、架构匹配、归档与类型一致，全部通过才会
- * 登记应用；校验不过时后端返回 400 与具体原因，不会留下半截记录（错误提示由
+ * 上传即校验：配置可解析、字段齐全、架构匹配、归档与类型一致，全部通过才会
+ * 登记应用；标识与既有应用 / 安装记录冲突时以警告放行（覆盖安装）。
+ * 校验不过时后端返回 400 与具体原因，不会留下半截记录（错误提示由
  * 调用方统一处理）。
  */
 import { useState } from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Row,
-  Space,
-  Typography,
-  Upload,
-  message,
-} from "antd";
+import { Alert, Button, Card, Space, Typography, Upload, message } from "antd";
 import { CloudUploadOutlined, InboxOutlined } from "@ant-design/icons";
 import { uploadStoreOfflinePackage } from "@/api/store";
 import type { StoreOfflineUploadResult } from "@/types/store/response";
@@ -38,23 +30,21 @@ interface OfflineUploadCardProps {
 export default function OfflineUploadCard({
   onRegistered,
 }: OfflineUploadCardProps) {
-  const [configFile, setConfigFile] = useState<File | null>(null);
-  const [archiveFile, setArchiveFile] = useState<File | null>(null);
+  const [packageFile, setPackageFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const resetPicked = () => {
-    setConfigFile(null);
-    setArchiveFile(null);
+    setPackageFile(null);
   };
 
   const doUpload = async () => {
-    if (!configFile || !archiveFile) {
-      message.warning("请先选择专用配置文件（app.toml）与主应用包");
+    if (!packageFile) {
+      message.warning("请先选择离线安装组合包");
       return;
     }
     setUploading(true);
     try {
-      const res = await uploadStoreOfflinePackage(configFile, archiveFile);
+      const res = await uploadStoreOfflinePackage(packageFile);
       message.success(`离线安装包校验通过：${res.name} v${res.version}`);
       resetPicked();
       onRegistered(res);
@@ -66,7 +56,7 @@ export default function OfflineUploadCard({
     }
   };
 
-  /** 上传区：config 与 archive 两个选择框（不自动上传，点「校验并登记」统一提交） */
+  /** 上传区：单个组合包选择框（不自动上传，点「校验并登记」统一提交） */
   return (
     <Card
       title={
@@ -80,75 +70,43 @@ export default function OfflineUploadCard({
         <Alert
           type="info"
           showIcon
-          message="离线安装包由「主应用包 + 专用配置文件」两个文件组成"
+          message="上传应用商店导出的单文件离线安装组合包"
           description={
             <Typography.Paragraph style={{ marginBottom: 0 }}>
-              主应用包：docker 应用为{" "}
-              <Typography.Text code>docker save</Typography.Text>{" "}
-              导出的镜像归档（.tar / .tar.gz）；二进制应用为可分发压缩包
-              （.tar.gz / .tgz）。专用配置文件为与商店应用描述同规范的
-              <Typography.Text code>app.toml</Typography.Text>
-              （顶层声明 ident、name、version、type 与应用内容，docker 提供
-              compose 模板，binary 提供 [binary]
-              段）。上传后先做数据有效性校验，
-              通过后进入既有安装向导；安装时镜像从本地归档加载（binary 直接解压
-              压缩包），全程无需访问外网。
+              组合包为 gzip 压缩包（gopanel-*-offline.tar.gz，≤ 2
+              GiB），内含专用配置 app.toml 与主应用包（docker 镜像归档 /
+              二进制压缩包）。上传后先做数据有效性校验，通过后进入既有安装向导；
+              安装时镜像从本地归档加载（binary
+              直接解压压缩包），全程无需访问外网。
+              应用标识与既有应用或已安装版本相同时会以警告放行——安装即覆盖现有安装。
             </Typography.Paragraph>
           }
         />
-        <Row gutter={16}>
-          <Col span={12}>
-            <Upload.Dragger
-              accept=".toml"
-              maxCount={1}
-              multiple={false}
-              disabled={uploading}
-              beforeUpload={(f) => {
-                setConfigFile(f as File);
-                return false;
-              }}
-              onRemove={() => setConfigFile(null)}
-              fileList={
-                configFile ? [{ uid: "-1", name: configFile.name }] : []
-              }
-            >
-              <p className="ant-upload-drag-icon">
-                <InboxOutlined />
-              </p>
-              <p className="ant-upload-text">专用配置文件 app.toml</p>
-              <p className="ant-upload-hint">与商店应用描述同规范（≤ 1 MiB）</p>
-            </Upload.Dragger>
-          </Col>
-          <Col span={12}>
-            <Upload.Dragger
-              accept=".tar,.tar.gz,.tgz,.gz"
-              maxCount={1}
-              multiple={false}
-              disabled={uploading}
-              beforeUpload={(f) => {
-                setArchiveFile(f as File);
-                return false;
-              }}
-              onRemove={() => setArchiveFile(null)}
-              fileList={
-                archiveFile ? [{ uid: "-1", name: archiveFile.name }] : []
-              }
-            >
-              <p className="ant-upload-drag-icon">
-                <InboxOutlined />
-              </p>
-              <p className="ant-upload-text">主应用包</p>
-              <p className="ant-upload-hint">
-                docker 镜像归档 tar / 二进制 .tar.gz（≤ 2 GiB）
-              </p>
-            </Upload.Dragger>
-          </Col>
-        </Row>
+        <Upload.Dragger
+          accept=".tar.gz,.tgz,.gz"
+          maxCount={1}
+          multiple={false}
+          disabled={uploading}
+          beforeUpload={(f) => {
+            setPackageFile(f as File);
+            return false;
+          }}
+          onRemove={() => setPackageFile(null)}
+          fileList={packageFile ? [{ uid: "-1", name: packageFile.name }] : []}
+        >
+          <p className="ant-upload-drag-icon">
+            <InboxOutlined />
+          </p>
+          <p className="ant-upload-text">离线安装组合包</p>
+          <p className="ant-upload-hint">
+            应用商店导出的 gopanel-*-offline.tar.gz（≤ 2 GiB）
+          </p>
+        </Upload.Dragger>
         <Space>
           <Button
             type="primary"
             loading={uploading}
-            disabled={!configFile || !archiveFile}
+            disabled={!packageFile}
             onClick={doUpload}
           >
             校验并登记

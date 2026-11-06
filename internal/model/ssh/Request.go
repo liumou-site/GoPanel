@@ -48,6 +48,7 @@ type ImportPrivateKeyRequest struct {
 	PrivateKey       string `json:"private_key"`        // 私钥 PEM 文本（必填）
 	PublicKey        string `json:"public_key"`         // 可选公钥文本（未提供且私钥未加密时自动派生）
 	Comment          string `json:"comment"`            // 备注（写入派生公钥尾部）
+	Passphrase       string `json:"passphrase"`         // 可选私钥口令（记录到面板托管，供详情查看 / 复制）
 	InstallPublicKey bool   `json:"install_public_key"` // 导入后同步把公钥追加进 authorized_keys
 }
 

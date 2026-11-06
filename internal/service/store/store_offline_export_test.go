@@ -26,15 +26,15 @@ func TestStoreExportBaseName(t *testing.T) {
 	if strings.ContainsAny(dirty, `+ `) {
 		t.Fatalf(`文件名含非法字符: %s`, dirty)
 	}
-	// 两份文件的规范后缀
-	if storeExportConfigName(base) != base+`-app.toml` {
-		t.Fatalf(`配置文件名不符预期: %s`, storeExportConfigName(base))
+	// 单文件组合包的规范后缀与包内条目名（与离线归档落盘规范一致）
+	if storeExportPackageName(base) != base+`-offline.tar.gz` {
+		t.Fatalf(`组合包文件名不符预期: %s`, storeExportPackageName(base))
 	}
-	if storeExportArchiveName(base, StoreTypeDocker) != base+`-images.tar.gz` {
-		t.Fatalf(`docker 主应用包名不符预期: %s`, storeExportArchiveName(base, StoreTypeDocker))
+	if storeExportArchiveEntryName(StoreTypeDocker) != storeOfflineDockerArchiveGzName {
+		t.Fatalf(`docker 包内条目名不符预期: %s`, storeExportArchiveEntryName(StoreTypeDocker))
 	}
-	if storeExportArchiveName(base, StoreTypeBinary) != base+`-app.tar.gz` {
-		t.Fatalf(`binary 主应用包名不符预期: %s`, storeExportArchiveName(base, StoreTypeBinary))
+	if storeExportArchiveEntryName(StoreTypeBinary) != storeOfflineBinaryArchiveName {
+		t.Fatalf(`binary 包内条目名不符预期: %s`, storeExportArchiveEntryName(StoreTypeBinary))
 	}
 }
 

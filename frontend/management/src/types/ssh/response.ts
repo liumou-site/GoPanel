@@ -214,4 +214,8 @@ export interface SSHPrivateKeyDetailResult {
   private_key: string;
   /** 下行数据：同名 .pub 公钥内容（不存在时为空） */
   public_key: string;
+  /** 下行数据：托管的私钥口令（未托管时为空） */
+  passphrase: string;
+  /** 下行数据：口令是否已在面板托管（可复制） */
+  passphrase_saved: boolean;
 }

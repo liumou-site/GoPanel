@@ -112,6 +112,7 @@ func (h *Handler) PrivateKeyImport(c *gin.Context) {
 		PrivateKey: req.PrivateKey,
 		PublicKey:  req.PublicKey,
 		Comment:    strings.TrimSpace(req.Comment),
+		Passphrase: req.Passphrase,
 		InstallPub: req.InstallPublicKey,
 	})
 	if err != nil {
@@ -125,10 +126,10 @@ func (h *Handler) PrivateKeyImport(c *gin.Context) {
 	response.OK(c, sshdata.PrivateKeyCreateResult{Key: key, Item: item})
 }
 
-// PrivateKeyDetail 读取私钥详情（含 PEM 私钥内容与同名公钥）。
+// PrivateKeyDetail 读取私钥详情（含 PEM 私钥内容、同名公钥与托管口令）。
 //
 // @Summary SSH 私钥详情
-// @Description 按名称返回私钥的完整内容，供复制/下载到客户端使用
+// @Description 按名称返回私钥的完整内容（口令已在面板托管时一并解密返回），供复制/下载到客户端使用
 // @Tags ssh
 // @Produce json
 // @Param name path string true "私钥文件名"
@@ -137,10 +138,13 @@ func (h *Handler) PrivateKeyImport(c *gin.Context) {
 // @Failure 404 {object} response.Body "私钥不存在"
 // @Router /ssh/private-keys/{name} [get]
 func (h *Handler) PrivateKeyDetail(c *gin.Context) {
-	item, priv, pub, err := sshs.SSHGetPrivateKey(strings.TrimSpace(c.Query("user")), c.Param("name"))
+	item, priv, pub, pass, passSaved, err := sshs.SSHGetPrivateKey(strings.TrimSpace(c.Query("user")), c.Param("name"))
 	switch {
 	case err == nil:
-		response.OK(c, sshdata.PrivateKeyDetailResult{Item: item, PrivateKey: priv, PublicKey: pub})
+		response.OK(c, sshdata.PrivateKeyDetailResult{
+			Item: item, PrivateKey: priv, PublicKey: pub,
+			Passphrase: pass, PassphraseSaved: passSaved,
+		})
 	case errors.Is(err, sshmanager.ErrNotFound):
 		response.NotFound(c, sshError(err))
 	case errors.Is(err, sshmanager.ErrInvalidInput):

@@ -1,6 +1,7 @@
 /**
- * 私钥详情弹窗：两列密钥信息（口令 / 公钥 / 私钥，默认不展示内容），
- * 公钥与私钥各带复制、下载按钮。从 PrivateKeysTab.tsx 拆出（单文件 ≤ 300 行门禁，ISSUE #41）。
+ * 私钥详情弹窗：两列密钥信息（口令 / 公钥 / 私钥），
+ * 公钥与私钥各带复制、下载按钮；口令已在面板托管时提供明文切换与复制。
+ * 从 PrivateKeysTab.tsx 拆出（单文件 ≤ 300 行门禁，ISSUE #41）。
  */
 import type { ReactNode } from "react";
 import { Button, Modal, Space, Tag, message } from "antd";
@@ -8,6 +9,7 @@ import { CopyOutlined, DownloadOutlined } from "@ant-design/icons";
 import type { SSHPrivateKeyDetailResult } from "@/types/ssh/response";
 import { copyToClipboard } from "@/utils/clipboard";
 import { downloadBlob } from "@/utils/format";
+import PassphraseValue from "./PassphraseValue";
 
 interface Props {
   detail: SSHPrivateKeyDetailResult | null;
@@ -83,8 +85,10 @@ export default function PrivateKeyDetailModal({ detail, onClose }: Props) {
           <tbody>
             {renderRow(
               "口令",
-              detail.item.encrypted ? (
-                <Tag color="orange">已设置口令（面板不保存口令）</Tag>
+              detail.item.encrypted && detail.passphrase_saved ? (
+                <PassphraseValue passphrase={detail.passphrase} label="口令" />
+              ) : detail.item.encrypted ? (
+                <Tag color="orange">已设置口令（面板未托管该口令）</Tag>
               ) : (
                 "-"
               ),

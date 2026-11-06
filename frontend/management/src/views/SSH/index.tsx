@@ -18,6 +18,7 @@ import LoginLogTab from "./LoginLogTab";
 import PrivateKeysTab from "./PrivateKeysTab";
 import RootLoginTab from "./RootLoginTab";
 import ShellTab from "./ShellTab";
+import SshfsTab from "./SshfsTab";
 import SSHStatusCard from "./SSHStatusCard";
 import WhitelistTab from "./WhitelistTab";
 import "./ssh.css";
@@ -79,6 +80,11 @@ export default function ManagerSSH() {
               key: "guardian",
               label: "SSH 守护",
               children: <GuardianTab />,
+            },
+            {
+              key: "sshfs",
+              label: "SSHFS 挂载",
+              children: <SshfsTab />,
             },
             {
               key: "login_log",

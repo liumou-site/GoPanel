@@ -207,13 +207,12 @@ export function applyStoreApp(
   });
 }
 
-/** 上传离线安装包（主应用包 + 专用配置文件 app.toml），校验通过即完成应用登记。
- * 字段：config = 专用配置文件（≤ 1 MiB）；archive = 主应用包（docker 镜像
- * 归档 tar[.gz] / 二进制 .tar.gz，≤ 2 GiB）。大文件上传需长超时，关闭默认 15s。 */
-export function uploadStoreOfflinePackage(config: File, archive: File) {
+/** 上传单文件离线安装组合包（应用商店导出的 -offline.tar.gz，内含专用配置与
+ * 主应用包），校验通过即完成应用登记；标识冲突时以警告放行（覆盖安装）。
+ * 大文件上传需长超时，关闭默认 15s。 */
+export function uploadStoreOfflinePackage(file: File) {
   const fd = new FormData();
-  fd.append("config", config);
-  fd.append("archive", archive);
+  fd.append("package", file);
   return request<StoreOfflineUploadResult>({
     url: "/store/offline/upload",
     method: "POST",

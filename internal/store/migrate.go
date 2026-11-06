@@ -16,6 +16,7 @@ import (
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
+	sshfsdata "cnb.cool/liumou178/GoPanel/internal/model/sshfs"
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -73,6 +74,8 @@ func migrateModels() []tabler {
 		&bastiondata.CommandRule{},
 		&bastiondata.CommandHit{},
 		&bastiondata.WatermarkSetting{},
+		// SSHFS 挂载管理（主机管理 → SSH 管理 → SSHFS 挂载）
+		&sshfsdata.Mount{},
 		&kvdata.KV{},
 		&taskdata.Task{},
 		// 备份中心（账号 / 记录 / 定时计划）

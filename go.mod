@@ -21,6 +21,7 @@ require (
 	cnb.cool/liuyi178/library/glpm v1.1.5
 	cnb.cool/liuyi178/library/glsm v1.1.4
 	cnb.cool/liuyi178/ssh-guardian v1.5.9
+	cnb.cool/liuyi178/sshfs-go v0.1.0
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v4 v4.7.0
 	github.com/alibabacloud-go/cas-20200407/v3 v3.0.4

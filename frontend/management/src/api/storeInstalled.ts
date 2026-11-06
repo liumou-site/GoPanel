@@ -113,7 +113,7 @@ export function uninstallStoreApp(
   });
 }
 
-/** 导出预览：核对可导出性，返回架构限定与两份文件的规范文件名 */
+/** 导出预览：核对可导出性，返回架构限定与组合包规范文件名 */
 export function getStoreExportPreview(id: number) {
   return request<StoreExportPreview>({
     url: `/store/installed/${id}/export/preview`,
@@ -121,18 +121,11 @@ export function getStoreExportPreview(id: number) {
   });
 }
 
-/** 下载导出的专用配置文件（app.toml，小文件） */
-export function downloadStoreExportConfig(id: number) {
+/** 下载导出的单文件离线安装组合包（内含专用配置与主应用包，大文件需长超时，
+ * 关闭默认 15s；docker 应用打包镜像可能耗时数分钟） */
+export function downloadStoreExportPackage(id: number) {
   return requestBlob({
-    url: `/store/installed/${id}/export/config`,
-    method: "GET",
-  });
-}
-
-/** 下载导出的主应用包（docker 镜像归档 / binary 应用包，大文件需长超时，关闭默认 15s） */
-export function downloadStoreExportArchive(id: number) {
-  return requestBlob({
-    url: `/store/installed/${id}/export/archive`,
+    url: `/store/installed/${id}/export/package`,
     method: "GET",
     timeout: 0,
   });

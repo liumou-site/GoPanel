@@ -127,6 +127,7 @@ type SSHImportPrivateKeyParams struct {
 	PrivateKey string // 私钥 PEM 文本
 	PublicKey  string // 可选公钥文本（未提供且私钥未加密时自动派生）
 	Comment    string // 可选备注
+	Passphrase string // 可选私钥口令（记录到面板托管，供详情查看 / 复制）
 	InstallPub bool   // 同步把公钥写入 authorized_keys
 }
 
@@ -138,6 +139,7 @@ func SSHImportPrivateKey(p SSHImportPrivateKeyParams) (*sshdata.PrivateKey, *ssh
 		PrivateKey: p.PrivateKey,
 		PublicKey:  p.PublicKey,
 		Comment:    p.Comment,
+		Passphrase: p.Passphrase,
 		InstallPub: p.InstallPub,
 	})
 	if err != nil {
@@ -150,14 +152,20 @@ func SSHImportPrivateKey(p SSHImportPrivateKeyParams) (*sshdata.PrivateKey, *ssh
 	return item, key, nil
 }
 
-// SSHGetPrivateKey 读取私钥详情（含 PEM 内容）
-func SSHGetPrivateKey(userName, name string) (*sshdata.PrivateKey, string, string, error) {
+// SSHGetPrivateKey 读取私钥详情（含 PEM 内容与托管的口令）。
+// passSaved 表示口令是否已在面板托管（可复制）；未托管时 pass 为空。
+func SSHGetPrivateKey(userName, name string) (*sshdata.PrivateKey, string, string, string, bool, error) {
 	item, priv, pub, err := SSHManagerSvc.GetPrivateKey(userName, name)
 	if err != nil {
-		return nil, ``, ``, err
+		return nil, ``, ``, ``, false, err
+	}
+	pass, passSaved, perr := SSHManagerSvc.GetPrivateKeyPassphrase(userName, name)
+	if perr != nil {
+		logger.Warn(`读取 SSH 私钥托管口令失败`, zap.String(`user`, userName), zap.String(`name`, name), zap.Error(perr))
+		pass, passSaved = ``, false
 	}
 	logger.Info(`读取 SSH 私钥详情`, zap.String(`user`, userName), zap.String(`name`, name))
-	return item, priv, pub, nil
+	return item, priv, pub, pass, passSaved, nil
 }
 
 // SSHDeletePrivateKey 删除私钥

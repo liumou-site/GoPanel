@@ -43,9 +43,11 @@ type PrivateKeyCreateResult struct {
 
 // PrivateKeyDetailResult 私钥详情响应（GET /ssh/private-keys/:name）。
 type PrivateKeyDetailResult struct {
-	Item       *PrivateKey `json:"item"`        // 私钥档案
-	PrivateKey string      `json:"private_key"` // PEM 私钥内容
-	PublicKey  string      `json:"public_key"`  // 同名 .pub 内容（不存在时为空）
+	Item            *PrivateKey `json:"item"`             // 私钥档案
+	PrivateKey      string      `json:"private_key"`      // PEM 私钥内容
+	PublicKey       string      `json:"public_key"`       // 同名 .pub 内容（不存在时为空）
+	Passphrase      string      `json:"passphrase"`       // 托管的私钥口令（未托管时为空）
+	PassphraseSaved bool        `json:"passphrase_saved"` // 口令是否已在面板托管（可复制）
 }
 
 // RootLoginResult 设置 root 登录权限响应（POST /ssh/root-login）。

@@ -36,6 +36,9 @@ func (s *Service) ListPrivateKeys(userName string) ([]*sshdata.PrivateKey, strin
 		if !validPrivateKeyName(name) {
 			continue
 		}
+		if strings.HasSuffix(name, passFileSuffix) {
+			continue // 口令侧车文件不作为私钥档案展示
+		}
 		item, err := s.statPrivateKey(home, name)
 		if err != nil {
 			continue // 无权限或读取失败的条目跳过，不阻断整个列表
@@ -181,6 +184,7 @@ func (s *Service) DeletePrivateKey(userName, name string) error {
 	if err := os.Remove(abs); err != nil {
 		return fmt.Errorf(`删除 %s 失败: %w`, abs, err)
 	}
-	_ = os.Remove(abs + `.pub`) // 公钥不存在时忽略
+	_ = os.Remove(abs + `.pub`)     // 公钥不存在时忽略
+	removePrivateKeyPassphrase(abs) // 口令侧车一并清理（不存在时忽略）
 	return nil
 }
