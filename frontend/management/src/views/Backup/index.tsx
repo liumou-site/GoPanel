@@ -27,6 +27,7 @@ import RecordsTab from "./RecordsTab";
 import AccountsTab from "./AccountsTab";
 import PlansTab from "./PlansTab";
 import BackupRunModal from "./BackupRunModal";
+import PlanFormModal from "./PlanFormModal";
 import "./backup.css";
 
 export default function BackupCenter() {
@@ -67,7 +68,14 @@ export default function BackupCenter() {
             <Button icon={<ReloadOutlined />} onClick={refresh}>
               刷新
             </Button>
-            <Button icon={<PlusOutlined />} onClick={() => setPlanOpen(true)}>
+            <Button
+              icon={<PlusOutlined />}
+              onClick={() => {
+                // 新建表单挂在页面顶层：Tabs 未激活的页签不会挂载，
+                // 这里不能依赖「备份计划」页签里的 PlansTab 来渲染弹窗。
+                setPlanOpen(true);
+              }}
+            >
               新建计划
             </Button>
             <Button
@@ -118,12 +126,7 @@ export default function BackupCenter() {
               key: "plans",
               label: "备份计划",
               children: (
-                <PlansTab
-                  refreshKey={refreshKey}
-                  formOpen={planOpen}
-                  onFormClose={() => setPlanOpen(false)}
-                  onChanged={refresh}
-                />
+                <PlansTab refreshKey={refreshKey} onChanged={refresh} />
               ),
             },
           ]}
@@ -141,6 +144,14 @@ export default function BackupCenter() {
           message.success(`备份任务已创建（${taskId}），可在任务中心查看进度`);
           refresh();
         }}
+      />
+      {/* 新建计划表单置于 Tabs 之外：顶部全局按钮在任何页签下都能弹出，
+          创建成功后 refreshKey 变化会让「备份计划」列表重新拉取。 */}
+      <PlanFormModal
+        open={planOpen}
+        plan={null}
+        onClose={() => setPlanOpen(false)}
+        onSaved={refresh}
       />
     </div>
   );

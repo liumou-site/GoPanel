@@ -28,18 +28,10 @@ import PlanFormModal from "./PlanFormModal";
 
 interface PlansTabProps {
   refreshKey: number;
-  /** 新建表单受控打开（顶部「新建计划」按钮触发） */
-  formOpen: boolean;
-  onFormClose: () => void;
   onChanged: () => void;
 }
 
-export default function PlansTab({
-  refreshKey,
-  formOpen,
-  onFormClose,
-  onChanged,
-}: PlansTabProps) {
+export default function PlansTab({ refreshKey, onChanged }: PlansTabProps) {
   const [rows, setRows] = useState<BackupPlan[]>([]);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<BackupPlan | null>(null);
@@ -209,13 +201,11 @@ export default function PlansTab({
         dataSource={rows}
         pagination={false}
       />
+      {/* 本弹窗只负责「编辑」；「新建」由页面顶层挂载，避免依赖 Tab 是否已激活 */}
       <PlanFormModal
-        open={formOpen || !!editing}
+        open={!!editing}
         plan={editing}
-        onClose={() => {
-          setEditing(null);
-          onFormClose();
-        }}
+        onClose={() => setEditing(null)}
         onSaved={() => {
           void load();
           onChanged();
