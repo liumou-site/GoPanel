@@ -21,7 +21,9 @@ import (
 )
 
 // BootCheckAll 启动检查入口（阻塞执行，调用方放 goroutine）：
-// 逐条串行处理，单条失败不影响其他条目。返回逐条结论文案（供日志）。
+// 逐条串行处理，单条失败不影响其他条目。返回逐条结论文案（供日志与站内通知）。
+// 检查口径：远程主机连通（TCP + SSH 认证）且远程目录存在才挂载；
+// 任一环节不通过都不挂载，原因经 UpdateStatus 落库并推送通知中心。
 func (s *Service) BootCheckAll(ctx context.Context) []string {
 	list, err := s.repo.List()
 	if err != nil {
