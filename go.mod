@@ -21,7 +21,7 @@ require (
 	cnb.cool/liuyi178/library/glpm v1.1.5
 	cnb.cool/liuyi178/library/glsm v1.1.4
 	cnb.cool/liuyi178/ssh-guardian v1.5.9
-	cnb.cool/liuyi178/sshfs-go v0.1.0
+	cnb.cool/liuyi178/sshfs-go v0.2.0
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v4 v4.7.0
 	github.com/alibabacloud-go/cas-20200407/v3 v3.0.4
@@ -56,7 +56,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dnspod v1.3.131
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssl v1.3.206
 	github.com/ulikunitz/xz v0.5.17
-	go.mongodb.org/mongo-driver/v2 v2.9.3
+	go.mongodb.org/mongo-driver/v2 v2.10.0
 	go.uber.org/zap v1.28.0
 	golang.org/x/crypto v0.58.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -206,7 +206,7 @@ require (
 	github.com/prometheus/otlptranslator v1.0.0 // indirect
 	github.com/prometheus/procfs v0.23.0 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
-	github.com/quic-go/quic-go v0.63.0 // indirect; indirect // ⚠️ 上游锁定：caddy v2.11.9 依赖 http3/qlog.DefaultConnectionTracer，quic-go v0.64+ 已移除；go get -u 会拉高导致编译失败，升级需等 caddy 适配
+	github.com/quic-go/quic-go v0.65.0 // indirect; indirect // ⚠️ 上游锁定：caddy v2.11.9 依赖 http3/qlog.DefaultConnectionTracer，quic-go v0.64+ 已移除；go get -u 会拉高导致编译失败，升级需等 caddy 适配
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rs/xid v1.6.0 // indirect
 	github.com/russross/blackfriday/v2 v2.1.0 // indirect
@@ -305,3 +305,8 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.61.1 // indirect
 )
+
+// sshfs-go v0.2.0 的间接依赖链（glsm）要求 quic-go v0.65.0，与 caddy
+// v2.11.9 冲突（见上方上游锁定注释）；glsm/gcs 在 v0.63.0 下工作正常，
+// 用 replace 钉死兼容版本，待 caddy 适配后移除。
+replace github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.63.0
