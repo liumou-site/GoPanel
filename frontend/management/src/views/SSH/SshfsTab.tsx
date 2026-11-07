@@ -19,9 +19,15 @@ import {
   unmountSSHFS,
   updateSSHFSMount,
 } from "@/api/sshfs";
-import type { SSHFSMount, SSHFSMountUpsert, SSHFSTools } from "@/types/sshfs";
+import type {
+  SSHFSCheckStep,
+  SSHFSMount,
+  SSHFSMountUpsert,
+  SSHFSTools,
+} from "@/types/sshfs";
 import { reportError } from "@/utils/error";
 import TermHint from "@/components/TermHint";
+import SshfsCheckResultModal from "./SshfsCheckResultModal";
 import SshfsFormModal from "./SshfsFormModal";
 import { buildSshfsColumns } from "./sshfsColumns";
 import "./ssh.css";
@@ -33,6 +39,10 @@ export default function SshfsTab() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<SSHFSMount | null>(null);
   const [actingId, setActingId] = useState("");
+  const [checkResult, setCheckResult] = useState<{
+    name: string;
+    steps: SSHFSCheckStep[];
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -60,19 +70,19 @@ export default function SshfsTab() {
   ) => {
     setActingId(`${record.id}-${action}`);
     try {
-      const fn =
-        action === "check"
-          ? checkSSHFSMount
-          : action === "mount"
-            ? mountSSHFS
-            : unmountSSHFS;
-      await fn(record.id);
       if (action === "check") {
-        message.success("检查完成，结论已更新到列表");
-      } else if (action === "mount") {
-        message.success("挂载成功");
+        const res = await checkSSHFSMount(record.id);
+        // 分步明细弹窗（后端原文）；toast 用后端落库结论
+        setCheckResult({
+          name: res.mount.name || record.name,
+          steps: res.steps,
+        });
+        message.success(res.mount.reason || "检查完成");
       } else {
-        message.success("已卸载");
+        const fn =
+          action === "mount" ? mountSSHFS : unmountSSHFS;
+        const updated = await fn(record.id);
+        message.success(updated.reason || (action === "mount" ? "挂载成功" : "已卸载"));
       }
       await load();
     } catch (err) {
@@ -192,6 +202,12 @@ export default function SshfsTab() {
           setEditing(null);
         }}
         onSave={save}
+      />
+      <SshfsCheckResultModal
+        open={checkResult !== null}
+        name={checkResult?.name || ""}
+        steps={checkResult?.steps || []}
+        onClose={() => setCheckResult(null)}
       />
     </div>
   );

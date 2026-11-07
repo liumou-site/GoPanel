@@ -145,11 +145,12 @@ func (h *Handler) Delete(c *gin.Context) {
 // Check 执行检查（不挂载），结论落库。
 //
 // @Summary 检查 SSHFS 挂载配置
-// @Description 分步检查（本机工具 / 主机连通 / 认证 / 远程目录 / 挂载点），结论落库不挂载
+// @Description 分步检查（本机工具 / 主机连通 / 认证 / 远程目录 / 挂载点），结论落库不挂载；
+// @Description 返回 {mount, steps}：steps 为分步明细原文（含命令原始输出）
 // @Tags sshfs
 // @Produce json
 // @Param id path int true "配置ID"
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body "操作成功（data 为 {mount, steps}）"
 // @Failure 404 {object} response.Body "配置不存在"
 // @Router /sshfs/mounts/{id}/check [post]
 func (h *Handler) Check(c *gin.Context) {
@@ -157,12 +158,12 @@ func (h *Handler) Check(c *gin.Context) {
 	if !okID {
 		return
 	}
-	m, err := h.svc.Check(c.Request.Context(), id)
+	m, res, err := h.svc.Check(c.Request.Context(), id)
 	if err != nil {
 		respondErr(c, err, "SSHFS 检查失败")
 		return
 	}
-	response.OK(c, m)
+	response.OK(c, gin.H{`mount`: m, `steps`: res.Steps})
 }
 
 // Mount 挂载（先检查：主机不通 / 远程目录不存在等直接失败并落库原因）。

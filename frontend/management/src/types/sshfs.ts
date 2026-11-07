@@ -50,6 +50,24 @@ export interface SSHFSMountUpsert {
   enabled: boolean;
 }
 
+/** 分步检查的单步结果（后端原文，前端不做任何改写） */
+export interface SSHFSCheckStep {
+  /** 步骤标识：tools / connect / auth / remote_dir / mount_point */
+  name: string;
+  /** 中文步骤名 */
+  label: string;
+  /** 是否通过 */
+  ok: boolean;
+  /** 未通过原因 / 通过时的补充说明（含命令原始输出） */
+  reason?: string;
+}
+
+/** 已保存配置的检查响应（结论落库 + 分步明细） */
+export interface SSHFSCheckResponse {
+  mount: SSHFSMount;
+  steps: SSHFSCheckStep[];
+}
+
 /** 本机依赖工具状态 */
 export interface SSHFSTools {
   sshfs: string;

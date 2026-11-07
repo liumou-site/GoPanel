@@ -88,18 +88,23 @@ func SDKAuth(m *sshfsdata.Mount) (sshfs.Auth, error) {
 }
 
 // Check 执行检查（不挂载）：结论写入 Reason，Status 对齐真实挂载状态。
-// 这是「挂载列表显示原因」的直接数据来源之一。
-func (s *Service) Check(ctx context.Context, id uint) (*sshfsdata.Mount, error) {
+// 这是「挂载列表显示原因」的直接数据来源之一；分步明细一并返回供接口层
+// 透传给前端（steps 原文展示，前端不改写）。
+func (s *Service) Check(ctx context.Context, id uint) (*sshfsdata.Mount, sshfs.CheckResult, error) {
 	m, err := s.repo.Get(id)
 	if err != nil {
-		return nil, err
+		return nil, sshfs.CheckResult{}, err
 	}
 	auth, err := SDKAuth(m)
 	if err != nil {
-		return nil, err
+		return nil, sshfs.CheckResult{}, err
 	}
 	res := sshfs.Check(ctx, SDKTarget(m), auth)
-	return s.saveResult(m, res, ``, nowSec())
+	m, err = s.saveResult(m, res, ``, nowSec())
+	if err != nil {
+		return nil, res, err
+	}
+	return m, res, nil
 }
 
 // Mount 挂载：SDK 内部先检查（主机不通 / 远程目录不存在等直接失败），

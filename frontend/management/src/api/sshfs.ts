@@ -5,7 +5,12 @@
  * 动作接口放宽超时）。
  */
 import { request } from "@/api/client";
-import type { SSHFSMount, SSHFSMountUpsert, SSHFSTools } from "@/types/sshfs";
+import type {
+  SSHFSCheckResponse,
+  SSHFSMount,
+  SSHFSMountUpsert,
+  SSHFSTools,
+} from "@/types/sshfs";
 
 /** 挂载列表（status 已与本机真实挂载状态对齐） */
 export function getSSHFSMounts() {
@@ -34,9 +39,9 @@ export function deleteSSHFSMount(id: number) {
   return request<null>({ url: `/sshfs/mounts/${id}`, method: "DELETE" });
 }
 
-/** 执行检查（不挂载），结论落库 */
+/** 执行检查（不挂载），结论落库；返回 {mount, steps} 分步明细 */
 export function checkSSHFSMount(id: number) {
-  return request<SSHFSMount>({
+  return request<SSHFSCheckResponse>({
     url: `/sshfs/mounts/${id}/check`,
     method: "POST",
     timeout: 0,

@@ -23,6 +23,8 @@ func encryptPassword(plain string) (string, error) {
 
 // validateRequest 配置保存前的基础校验（与 SDK Check 的参数口径一致，
 // 提前到保存时刻反馈；另加同挂载点冲突检查）。
+// 编辑场景（excludeID 非空）密码留空表示保留原密码：用旧配置解密后的
+// 密码参与认证参数校验，不拦截提交（与上游 sshfs-go 同语义）。
 func (s *Service) validateRequest(req *sshfsdata.UpsertRequest, excludeID uint) error {
 	target := sshfs.Target{
 		Host: req.Host, Port: req.Port, RemoteDir: req.RemoteDir, MountPoint: req.MountPoint,
@@ -30,7 +32,17 @@ func (s *Service) validateRequest(req *sshfsdata.UpsertRequest, excludeID uint) 
 	if err := sshfs.ValidateTarget(target); err != nil {
 		return err
 	}
-	auth := sshfs.Auth{Mode: sshfs.AuthMode(req.AuthMode), KeyPath: req.KeyPath, Password: req.Password}
+	password := req.Password
+	if sshfs.AuthMode(req.AuthMode) == sshfs.AuthPassword &&
+		strings.TrimSpace(password) == `` && excludeID != 0 {
+		// 编辑时密码留空：取旧配置托管密文解密后校验（保留语义）
+		if old, gerr := s.repo.Get(excludeID); gerr == nil && old != nil {
+			if plain, derr := decryptPassword(old.Password); derr == nil {
+				password = plain
+			}
+		}
+	}
+	auth := sshfs.Auth{Mode: sshfs.AuthMode(req.AuthMode), KeyPath: req.KeyPath, Password: password}
 	if err := sshfs.ValidateAuth(auth); err != nil {
 		return err
 	}

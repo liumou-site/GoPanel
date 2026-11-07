@@ -89,10 +89,13 @@ func TestLiveMountLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`创建配置失败: %v`, err)
 	}
-	// 检查通过
-	m, err = svc.Check(ctx, m.Id)
+	// 检查通过（分步明细应全部通过）
+	m, checkRes, err := svc.Check(ctx, m.Id)
 	if err != nil || m.Reason != `检查通过` {
 		t.Fatalf(`检查应通过: %v / %s`, err, m.Reason)
+	}
+	if !checkRes.OK {
+		t.Fatalf(`分步检查应全部通过: %+v`, checkRes.Steps)
 	}
 	// 挂载
 	m, err = svc.Mount(ctx, m.Id)
