@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	cas "github.com/alibabacloud-go/cas-20200407/v3/client"
+	cas "github.com/alibabacloud-go/cas-20200407/v4/client"
 	openapi "github.com/alibabacloud-go/darabonba-openapi/v2/client"
 	"github.com/alibabacloud-go/tea/tea"
 )

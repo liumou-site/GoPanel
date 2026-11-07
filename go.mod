@@ -21,14 +21,14 @@ require (
 	cnb.cool/liuyi178/library/glpm v1.1.5
 	cnb.cool/liuyi178/library/glsm v1.1.4
 	cnb.cool/liuyi178/ssh-guardian v1.5.9
-	cnb.cool/liuyi178/sshfs-go v0.2.0
+	cnb.cool/liuyi178/sshfs-go v0.3.0
 	github.com/alexedwards/scs/v2 v2.9.0
-	github.com/alibabacloud-go/alidns-20150109/v4 v4.7.0
-	github.com/alibabacloud-go/cas-20200407/v3 v3.0.4
+	github.com/alibabacloud-go/alidns-20150109/v5 v5.6.1
+	github.com/alibabacloud-go/cas-20200407/v4 v4.7.4
 	github.com/alibabacloud-go/darabonba-openapi/v2 v2.2.5
 	github.com/alibabacloud-go/tea v1.5.4
 	github.com/caddyserver/caddy/v2 v2.11.9
-	github.com/casbin/casbin/v2 v2.135.0
+	github.com/casbin/casbin/v3 v3.11.0
 	github.com/cloudflare/cloudflare-go v0.119.0
 	github.com/containerd/errdefs v1.0.0
 	github.com/creack/pty v1.1.24
@@ -52,7 +52,7 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/spf13/viper v1.21.0
 	github.com/swaggo/swag v1.16.6
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.209
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.210
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dnspod v1.3.131
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssl v1.3.206
 	github.com/ulikunitz/xz v0.5.17
