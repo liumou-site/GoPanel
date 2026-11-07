@@ -156,7 +156,7 @@ export default function MysqlStatusPanel({ instance }: { instance: string }) {
               render: (p: string) => (
                 <span>
                   {VAR_EDITABLE[p].label}{" "}
-                  <code style={{ color: "#888" }}>{p}</code>
+                  <code style={{ color: "var(--text-2)" }}>{p}</code>
                 </span>
               ),
             },
@@ -185,7 +185,7 @@ export default function MysqlStatusPanel({ instance }: { instance: string }) {
             <Tag color={remote ? "green" : "default"}>
               {remote ? "已开启" : "未开启"}
             </Tag>
-            <span style={{ color: "#999" }}>
+            <span style={{ color: "var(--text-3)" }}>
               调整远程访问请到「账号」页管理 root@% 授权
             </span>
           </Space>

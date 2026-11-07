@@ -58,7 +58,7 @@ function joinStatusParts(
   );
 }
 
-/** 首页统计卡片：按面板实际业务资源渲染 */
+/** 首页统计卡片：按面板实际业务资源渲染（主色走设计系统变量，明暗同值） */
 export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
   const dockerUp = summary.docker_available;
   return [
@@ -66,7 +66,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "反向代理",
       value: summary.proxies,
       icon: <SwapOutlined />,
-      color: "#1890ff",
+      color: "var(--accent)",
       to: "/manager/proxy",
       toLabel: "网站管理",
     },
@@ -74,7 +74,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "SSL 证书",
       value: summary.certificates,
       icon: <SafetyCertificateOutlined />,
-      color: "#52c41a",
+      color: "var(--success)",
       to: "/manager/certificate",
       toLabel: "SSL 证书",
     },
@@ -82,7 +82,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "过期证书",
       value: summary.expired_certificates,
       icon: <WarningOutlined />,
-      color: "#ff4d4f",
+      color: "var(--danger)",
       to: "/manager/certificate",
       toLabel: "SSL 证书（查看过期项）",
     },
@@ -90,7 +90,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "上游组",
       value: summary.upstreams,
       icon: <ClusterOutlined />,
-      color: "#722ed1",
+      color: "var(--accent-2)",
       to: "/manager/upstream",
       toLabel: "上游管理",
     },
@@ -98,18 +98,18 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "后端节点",
       value: summary.backend_nodes,
       icon: <ApartmentOutlined />,
-      color: "#9254de",
+      color: "var(--accent-2)",
       to: "/manager/upstream",
       toLabel: "上游管理",
       sub: joinStatusParts([
         {
           text: `在线 ${summary.backend_nodes_online}`,
-          color: "#52c41a",
+          color: "var(--success)",
           count: summary.backend_nodes_online,
         },
         {
           text: `离线 ${summary.backend_nodes_offline}`,
-          color: "#ff4d4f",
+          color: "var(--danger)",
           count: summary.backend_nodes_offline,
         },
       ]),
@@ -118,7 +118,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "数据库实例",
       value: summary.databases,
       icon: <DatabaseOutlined />,
-      color: "#2f54eb",
+      color: "var(--accent-3)",
       to: "/manager/database",
       toLabel: "数据库管理",
     },
@@ -129,7 +129,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
         <span style={{ fontSize: 14 }}>/ {summary.docker_containers}</span>
       ) : undefined,
       icon: <DeploymentUnitOutlined />,
-      color: "#08979c",
+      color: "var(--accent)",
       to: "/manager/docker?tab=containers",
       toLabel: "Docker 管理 · 容器",
     },
@@ -137,7 +137,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "Docker 镜像",
       value: dockerUp ? summary.docker_images : "-",
       icon: <CodeSandboxOutlined />,
-      color: "#d48806",
+      color: "var(--accent-2)",
       to: "/manager/docker?tab=images",
       toLabel: "Docker 管理 · 镜像",
     },
@@ -145,7 +145,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "主机节点",
       value: summary.host_nodes,
       icon: <DesktopOutlined />,
-      color: "#fa8c16",
+      color: "var(--warning)",
       to: "/manager/hostnodes",
       toLabel: "主机节点",
       // 节点数量之外补上在线/离线与待审批：首页一眼看出「有没有掉线 / 有没有人等在审批」
@@ -163,7 +163,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "堡垒机主机",
       value: summary.ssh_hosts,
       icon: <CloudServerOutlined />,
-      color: "#13c2c2",
+      color: "var(--accent-3)",
       to: "/manager/bastion",
       toLabel: "堡垒机",
     },
@@ -171,18 +171,18 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "DNS 账号",
       value: summary.dns_accounts,
       icon: <GlobalOutlined />,
-      color: "#eb2f96",
+      color: "var(--warning)",
       to: "/manager/dns/accounts",
       toLabel: "DNS 账号",
       sub: joinStatusParts([
         {
           text: `正常 ${summary.dns_accounts_ok}`,
-          color: "#52c41a",
+          color: "var(--success)",
           count: summary.dns_accounts_ok,
         },
         {
           text: `异常 ${summary.dns_accounts_fail}`,
-          color: "#ff4d4f",
+          color: "var(--danger)",
           count: summary.dns_accounts_fail,
         },
         {
@@ -199,7 +199,7 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       title: "已安装应用",
       value: summary.installed_apps,
       icon: <AppstoreOutlined />,
-      color: "#00a5ef",
+      color: "var(--success)",
       to: "/manager/store?tab=installed",
       toLabel: "应用商店 · 已安装",
     },

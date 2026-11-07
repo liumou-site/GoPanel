@@ -17,29 +17,8 @@ import type {
   DesktopCheck,
   DesktopCheckStatus,
 } from "@/types/desktop/response";
+import { useStatusColors } from "@/hooks/useStatusColors";
 import "./status-cards.css";
-
-/** 状态图标与配色 */
-const STATUS_META: Record<
-  DesktopCheckStatus,
-  { color: string; label: string; icon: React.ReactNode }
-> = {
-  ok: {
-    color: "#22c55e",
-    label: "正常",
-    icon: <CheckCircleFilled style={{ color: "#22c55e" }} />,
-  },
-  warn: {
-    color: "#f59e0b",
-    label: "待补齐",
-    icon: <ExclamationCircleFilled style={{ color: "#f59e0b" }} />,
-  },
-  fail: {
-    color: "#ef4444",
-    label: "不可用",
-    icon: <CloseCircleFilled style={{ color: "#ef4444" }} />,
-  },
-};
 
 export default function StatusCards({
   checks,
@@ -50,6 +29,31 @@ export default function StatusCards({
   /** 是否正在检测 */
   loading: boolean;
 }) {
+  // 状态图标用状态本色、状态文案用主题文本色（明色下加深，保证可读）
+  const { success, warning, error, successText, warningText, errorText } =
+    useStatusColors();
+  /** 状态图标与配色（卡片是玻璃面，明暗主题自适应） */
+  const STATUS_META: Record<
+    DesktopCheckStatus,
+    { color: string; label: string; icon: React.ReactNode }
+  > = {
+    ok: {
+      color: successText,
+      label: "正常",
+      icon: <CheckCircleFilled style={{ color: success }} />,
+    },
+    warn: {
+      color: warningText,
+      label: "待补齐",
+      icon: <ExclamationCircleFilled style={{ color: warning }} />,
+    },
+    fail: {
+      color: errorText,
+      label: "不可用",
+      icon: <CloseCircleFilled style={{ color: error }} />,
+    },
+  };
+
   if (loading && !checks.length) {
     return (
       <Card className="desktop-checks-card">

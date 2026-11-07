@@ -189,7 +189,7 @@ export default function AccountsTab({
                         )
                     }
                   />
-                  <span style={{ fontSize: 12, color: "#8c8c8c" }}>
+                  <span style={{ fontSize: 12, color: "var(--text-3)" }}>
                     {account.enabled ? "已启用" : "已停用"}
                   </span>
                 </Space>

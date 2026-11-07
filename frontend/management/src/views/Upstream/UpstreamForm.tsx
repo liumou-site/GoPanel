@@ -243,7 +243,7 @@ export default function UpstreamForm({
         );
       })}
       {nodes.length === 0 ? (
-        <div style={{ color: "#999", fontSize: 12 }}>
+        <div style={{ color: "var(--text-3)", fontSize: 12 }}>
           暂无后端节点资源，请先在「后端节点」页签创建，或由应用商店安装时自动创建。
         </div>
       ) : null}

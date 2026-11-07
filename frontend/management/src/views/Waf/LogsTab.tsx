@@ -39,7 +39,7 @@ export default function LogsTab() {
 
   return (
     <div>
-      <div style={{ color: "#888", fontSize: 12, marginBottom: 12 }}>
+      <div style={{ color: "var(--text-2)", fontSize: 12, marginBottom: 12 }}>
         审计日志来自 data/waf/audit 目录（coraza
         并发审计格式）；仅「审计日志」开启且引擎加载后产生。
       </div>

@@ -57,7 +57,7 @@ export default function SitesTab() {
 
   return (
     <div>
-      <div style={{ color: "#888", fontSize: 12, marginBottom: 12 }}>
+      <div style={{ color: "var(--text-2)", fontSize: 12, marginBottom: 12 }}>
         未开启的站点跟随全局设置；站点级开关在「应用配置」后随站点配置落盘（四层代理不适用
         WAF）。
       </div>

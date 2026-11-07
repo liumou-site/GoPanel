@@ -114,7 +114,7 @@ export default function RedisPersistence({ instance }: { instance: string }) {
           </Form.Item>
         )}
       </Form>
-      <div style={{ color: "#999", fontSize: 12 }}>
+      <div style={{ color: "var(--text-3)", fontSize: 12 }}>
         注意：持久化参数通过 CONFIG SET
         应用，重启实例后生效；仅支持本机容器实例完整验证。
       </div>

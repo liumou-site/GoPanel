@@ -5,15 +5,29 @@ import type {
   SystemCheckGrade,
 } from "@/types/system/response";
 
-/** 等级 → 展示名与主色（首页卡片、体检页评分卡同源） */
+/**
+ * 等级 → 展示名与主色（首页卡片、体检页评分卡同源）。
+ *
+ * 色值走 global.css 的设计系统变量（明暗主题同值）；消费方是 Tag / Badge /
+ * Progress 这类面状元素，CSS 变量可直接生效。unknown 无对应设计变量，
+ * 保留中性灰（明暗两套背景都可读）。
+ */
 export const gradeMeta: Record<
   SystemCheckGrade,
   { text: string; color: string; tip: string }
 > = {
-  excellent: { text: "优秀", color: "#52c41a", tip: "没有需要处理的问题" },
-  good: { text: "良好", color: "#13c2c2", tip: "有建议处理项，不紧急" },
-  pass: { text: "及格", color: "#faad14", tip: "存在必须处理项，尽快安排" },
-  fail: { text: "不及格", color: "#ff4d4f", tip: "问题集中在关键类别" },
+  excellent: {
+    text: "优秀",
+    color: "var(--success)",
+    tip: "没有需要处理的问题",
+  },
+  good: { text: "良好", color: "var(--accent-2)", tip: "有建议处理项，不紧急" },
+  pass: {
+    text: "及格",
+    color: "var(--warning)",
+    tip: "存在必须处理项，尽快安排",
+  },
+  fail: { text: "不及格", color: "var(--danger)", tip: "问题集中在关键类别" },
   unknown: { text: "未知", color: "#8c8c8c", tip: "采集降级，无法给出分值" },
 };
 

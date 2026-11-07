@@ -76,7 +76,7 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
             loading={waf.acting}
             onChange={(v) => set({ crs_enabled: v ? "on" : "off" })}
           />
-          <span style={{ color: "#888", marginLeft: 8, fontSize: 12 }}>
+          <span style={{ color: "var(--text-2)", marginLeft: 8, fontSize: 12 }}>
             SQLi / XSS / RCE / LFI 等通用攻击规则
           </span>
         </Descriptions.Item>
@@ -86,7 +86,7 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
             loading={waf.acting}
             onChange={(v) => set({ request_body_access: v ? "on" : "off" })}
           />
-          <span style={{ color: "#888", marginLeft: 8, fontSize: 12 }}>
+          <span style={{ color: "var(--text-2)", marginLeft: 8, fontSize: 12 }}>
             POST 表单 / JSON 内容参与规则匹配
           </span>
         </Descriptions.Item>
@@ -96,7 +96,7 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
             loading={waf.acting}
             onChange={(v) => set({ audit_enabled: v ? "on" : "off" })}
           />
-          <span style={{ color: "#888", marginLeft: 8, fontSize: 12 }}>
+          <span style={{ color: "var(--text-2)", marginLeft: 8, fontSize: 12 }}>
             命中请求写入 data/waf/audit，可在「审计日志」页查看
           </span>
         </Descriptions.Item>
@@ -117,7 +117,7 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
           {waf.status?.crs_installed ? "更新 OWASP CRS" : "安装 OWASP CRS"}
         </Button>
       </Space>
-      <div style={{ color: "#888", fontSize: 12, marginTop: 8 }}>
+      <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 8 }}>
         「应用配置」生成规则文件并校验重载 Web
         服务；引擎安装后首次生效需应用一次。容器模式下「安装 WAF
         引擎」只做模块识别与镜像引导（模块由镜像提供，面板不注入 .so）。

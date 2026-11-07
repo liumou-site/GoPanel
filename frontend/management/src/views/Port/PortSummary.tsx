@@ -2,6 +2,7 @@
 
 import { Card, Col, Row, Statistic } from "antd";
 import type { PortListResult } from "@/types/port/response";
+import { useStatusColors } from "@/hooks/useStatusColors";
 
 interface PortSummaryProps {
   summary:
@@ -10,6 +11,7 @@ interface PortSummaryProps {
 }
 
 export default function PortSummary({ summary, loading }: PortSummaryProps) {
+  const { successText, errorText } = useStatusColors();
   return (
     <Card size="small" className="pm-stat-card" loading={loading}>
       <Row gutter={16}>
@@ -29,7 +31,7 @@ export default function PortSummary({ summary, loading }: PortSummaryProps) {
           <Statistic
             title="已放行"
             value={summary?.protected ?? 0}
-            valueStyle={{ color: "#3f8600" }}
+            valueStyle={{ color: successText }}
           />
         </Col>
         <Col span={4}>
@@ -37,7 +39,7 @@ export default function PortSummary({ summary, loading }: PortSummaryProps) {
             title="暴露未放行"
             value={summary?.uncovered ?? 0}
             valueStyle={{
-              color: (summary?.uncovered ?? 0) > 0 ? "#cf1322" : undefined,
+              color: (summary?.uncovered ?? 0) > 0 ? errorText : undefined,
             }}
           />
         </Col>

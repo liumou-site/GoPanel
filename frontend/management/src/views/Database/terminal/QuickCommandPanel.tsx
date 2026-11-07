@@ -130,6 +130,7 @@ export default function QuickCommandPanel({
   const builtin = rows.filter((r) => r.builtin);
   const custom = rows.filter((r) => !r.builtin);
 
+  // 抽屉跟随主题（玻璃面），行卡与文字一律走设计系统变量，不写死暗色值
   const renderRow = (row: DBQuickCommandView) => (
     <div
       key={row.uuid}
@@ -140,17 +141,17 @@ export default function QuickCommandPanel({
         padding: "9px 10px",
         marginBottom: 6,
         borderRadius: 8,
-        border: "1px solid rgba(255,255,255,0.08)",
-        background: "rgba(255,255,255,0.03)",
+        border: "1px solid var(--glass-border)",
+        background: "var(--glass-bg)",
       }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, color: "#E5E7EB" }}>{row.name}</div>
+        <div style={{ fontSize: 13, color: "var(--text-1)" }}>{row.name}</div>
         <div
           style={{
             fontFamily: "Menlo, Consolas, monospace",
             fontSize: 11,
-            color: "#9CA3AF",
+            color: "var(--text-3)",
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
@@ -205,28 +206,34 @@ export default function QuickCommandPanel({
           </Button>
         }
       >
-        <div style={{ marginBottom: 12, fontSize: 12, color: "#9CA3AF" }}>
+        <div style={{ marginBottom: 12, fontSize: 12, color: "var(--text-3)" }}>
           点击「发送」把命令注入当前终端并执行；自定义命令会按实例类型分组保存。
         </div>
         {loading ? (
-          <div style={{ color: "#9CA3AF" }}>加载中…</div>
+          <div style={{ color: "var(--text-3)" }}>加载中…</div>
         ) : rows.length === 0 ? (
           <Empty description="暂无可用命令" />
         ) : (
           <>
-            <div style={{ margin: "8px 0", fontSize: 12, color: "#22D3EE" }}>
+            <div
+              style={{ margin: "8px 0", fontSize: 12, color: "var(--accent)" }}
+            >
               内置预设
             </div>
             {builtin.map(renderRow)}
             <div
-              style={{ margin: "16px 0 8px", fontSize: 12, color: "#7C3AED" }}
+              style={{
+                margin: "16px 0 8px",
+                fontSize: 12,
+                color: "var(--accent-2)",
+              }}
             >
               自定义命令
             </div>
             {custom.length ? (
               custom.map(renderRow)
             ) : (
-              <div style={{ fontSize: 12, color: "#9CA3AF" }}>
+              <div style={{ fontSize: 12, color: "var(--text-3)" }}>
                 还没有自定义命令，点右上角「新增」创建。
               </div>
             )}

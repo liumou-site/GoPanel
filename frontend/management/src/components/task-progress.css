@@ -27,7 +27,7 @@
 }
 
 .task-progress-error {
-  color: #ff4d4f;
+  color: var(--danger);
   word-break: break-all;
 }
 

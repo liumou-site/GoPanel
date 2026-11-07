@@ -2,6 +2,7 @@
 
 import { Card, Space, Statistic } from "antd";
 import type { StoreOverview } from "@/types/store/response";
+import { useStatusColors } from "@/hooks/useStatusColors";
 
 interface StoreOverviewStatsProps {
   overview: StoreOverview | null; /** 商店概览统计数据（必填，null 显示零值） */
@@ -10,6 +11,7 @@ interface StoreOverviewStatsProps {
 export default function StoreOverviewStats({
   overview,
 }: StoreOverviewStatsProps) {
+  const { errorText } = useStatusColors();
   return (
     <Card size="small" style={{ marginBottom: 12 }}>
       <Space size="large" wrap>
@@ -20,7 +22,7 @@ export default function StoreOverviewStats({
           title="同步异常"
           value={overview?.sync_errors ?? 0}
           valueStyle={
-            overview && overview.sync_errors > 0 ? { color: "#cf1322" } : {}
+            overview && overview.sync_errors > 0 ? { color: errorText } : {}
           }
         />
       </Space>

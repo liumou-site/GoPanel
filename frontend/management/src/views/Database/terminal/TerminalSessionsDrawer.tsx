@@ -143,7 +143,13 @@ export default function TerminalSessionsDrawer({ open, onClose }: Props) {
                 关闭
               </Button>
             </div>
-            <div style={{ marginTop: 8, fontSize: 12, color: "#9CA3AF" }}>
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 12,
+                color: "var(--text-3)",
+              }}
+            >
               <div>会话：{row.session_id}</div>
               <div>开始：{formatTime(row.started_at)}</div>
               <div>最近活动：{formatTime(row.last_seen)}</div>

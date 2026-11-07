@@ -7,6 +7,7 @@ import {
   WarningTwoTone,
 } from "@ant-design/icons";
 import type { SystemCheckReport } from "@/types/system/response";
+import { useStatusColors } from "@/hooks/useStatusColors";
 
 interface CheckSummaryProps {
   report: SystemCheckReport | null;
@@ -14,10 +15,11 @@ interface CheckSummaryProps {
   onRecheck: () => void;
 }
 
+/** 等级计数徽标：圆点走设计系统状态色（Badge 面状元素，明暗同值） */
 const levelMeta = [
-  { key: "error", label: "必须处理", color: "#cf1322" },
-  { key: "warning", label: "建议处理", color: "#d46b08" },
-  { key: "info", label: "提示", color: "#0958d9" },
+  { key: "error", label: "必须处理", color: "var(--danger)" },
+  { key: "warning", label: "建议处理", color: "var(--warning)" },
+  { key: "info", label: "提示", color: "var(--accent)" },
 ] as const;
 
 export default function CheckSummary({
@@ -25,6 +27,8 @@ export default function CheckSummary({
   loading,
   onRecheck,
 }: CheckSummaryProps) {
+  // TwoTone 图标的着色走 SVG 属性，不吃 CSS 变量，因此取主题 token 真值
+  const { success, warning } = useStatusColors();
   return (
     <Card
       size="small"
@@ -46,11 +50,11 @@ export default function CheckSummary({
         <Space size="small" align="center">
           {report?.healthy ? (
             <CheckCircleTwoTone
-              twoToneColor="#52c41a"
+              twoToneColor={success}
               style={{ fontSize: 22 }}
             />
           ) : (
-            <WarningTwoTone twoToneColor="#faad14" style={{ fontSize: 22 }} />
+            <WarningTwoTone twoToneColor={warning} style={{ fontSize: 22 }} />
           )}
           <span className="check-verdict">
             {report

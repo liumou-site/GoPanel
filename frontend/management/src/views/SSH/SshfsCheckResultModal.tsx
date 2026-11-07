@@ -2,17 +2,19 @@
  * SSHFS 检查结果分步弹窗：后端 steps 原文直出（✓/✗ + 步骤名 + 原因），
  * 不做任何改写 / 映射 / 归纳——错误原因一律来自后端（对齐上游 sshfs-go）。
  */
-import { Button, Modal } from "antd";
+import { Button, Modal, theme } from "antd";
 import { CheckCircleFilled, CloseCircleFilled } from "@ant-design/icons";
 import type { SSHFSCheckStep } from "@/types/sshfs";
+import { useStatusColors } from "@/hooks/useStatusColors";
 
 function StepItem({ step }: { step: SSHFSCheckStep }) {
+  const { success, error, successText, errorText } = useStatusColors();
   return (
     <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
       {step.ok ? (
-        <CheckCircleFilled style={{ color: "#52c41a", fontSize: 14 }} />
+        <CheckCircleFilled style={{ color: success, fontSize: 14 }} />
       ) : (
-        <CloseCircleFilled style={{ color: "#ff4d4f", fontSize: 14 }} />
+        <CloseCircleFilled style={{ color: error, fontSize: 14 }} />
       )}
       <span style={{ flex: "none", fontWeight: 500 }}>{step.label}</span>
       {step.reason ? (
@@ -24,7 +26,7 @@ function StepItem({ step }: { step: SSHFSCheckStep }) {
             fontFamily:
               '"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace',
             fontSize: 12,
-            color: step.ok ? "#389e0d" : "#cf1322",
+            color: step.ok ? successText : errorText,
           }}
         >
           {step.reason}
@@ -48,6 +50,7 @@ export default function SshfsCheckResultModal({
   steps,
   onClose,
 }: Props) {
+  const { token } = theme.useToken();
   return (
     <Modal
       open={open}
@@ -66,9 +69,9 @@ export default function SshfsCheckResultModal({
           flexDirection: "column",
           gap: 8,
           padding: 12,
-          border: "1px solid #f0f0f0",
+          border: `1px solid ${token.colorBorderSecondary}`,
           borderRadius: 8,
-          background: "#fafafa",
+          background: token.colorFillQuaternary,
         }}
       >
         {steps.map((s, i) => (

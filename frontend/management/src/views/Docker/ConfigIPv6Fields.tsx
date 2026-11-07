@@ -31,6 +31,7 @@ import {
 } from "antd";
 import type { DockerDaemonStatus } from "@/types/docker/response";
 import { isIPv6 } from "@/utils/netLiteral";
+import { useStatusColors } from "@/hooks/useStatusColors";
 import DaemonStatusTag from "./DaemonStatusTag";
 import { itemVersionOf } from "./useDaemonVersion";
 import { itemTip } from "./daemonItemMeta";
@@ -68,6 +69,7 @@ export default function ConfigIPv6Fields({
 }) {
   const form = Form.useFormInstance();
   const ipv6 = Form.useWatch<boolean | undefined>("ipv6", form) === true;
+  const { warningText } = useStatusColors();
   const itemOf = (key: string) => status?.items?.find((it) => it.key === key);
   // 两个字段的版本差异只体现在说明上：ip6tables 在各版本都可用，只是 26 上
   // 需搭配 experimental；experimental 自 27 起废弃（仍可用）。因此这里只取
@@ -167,7 +169,7 @@ export default function ConfigIPv6Fields({
                 <DaemonStatusTag item={itemOf("experimental")} />
                 {experimental.deprecated ? (
                   <Tooltip title={experimental.note}>
-                    <span style={{ color: "#d46b08", fontSize: 12 }}>
+                    <span style={{ color: warningText, fontSize: 12 }}>
                       （27 起已废弃）
                     </span>
                   </Tooltip>

@@ -14,7 +14,7 @@
  * 命令（拉大镜像 / compose up），不必等当前步骤跑完。
  */
 import { useEffect, useRef, useState } from "react";
-import { Button, Popconfirm, Progress, Space, Typography } from "antd";
+import { Button, Popconfirm, Progress, Space, Typography, theme } from "antd";
 import {
   CheckCircleFilled,
   CloseCircleFilled,
@@ -22,6 +22,7 @@ import {
   SyncOutlined,
 } from "@ant-design/icons";
 import { getTaskDetail, getTaskLogs } from "@/api/task";
+import { useStatusColors } from "@/hooks/useStatusColors";
 import { useTaskStop } from "@/hooks/useTaskStop";
 import type { TaskItem } from "@/types/task/response";
 import { formatDateTime } from "@/utils/format";
@@ -47,27 +48,32 @@ interface TaskProgressProps {
   runningHint?: string;
 }
 
-/** 状态图标与文案 */
-function statusView(status: string, subject: string, runningHint: string) {
+/** 状态图标与文案（颜色走主题 token，明暗主题都可读） */
+function statusView(
+  status: string,
+  subject: string,
+  runningHint: string,
+  colors: { success: string; error: string; warning: string; running: string },
+) {
   switch (status) {
     case "success":
       return {
-        icon: <CheckCircleFilled style={{ color: "#52c41a" }} />,
+        icon: <CheckCircleFilled style={{ color: colors.success }} />,
         text: `${subject}成功`,
       };
     case "failed":
       return {
-        icon: <CloseCircleFilled style={{ color: "#ff4d4f" }} />,
+        icon: <CloseCircleFilled style={{ color: colors.error }} />,
         text: `${subject}失败`,
       };
     case "canceled":
       return {
-        icon: <MinusCircleFilled style={{ color: "#faad14" }} />,
+        icon: <MinusCircleFilled style={{ color: colors.warning }} />,
         text: "任务已取消",
       };
     default:
       return {
-        icon: <SyncOutlined spin style={{ color: "#1677ff" }} />,
+        icon: <SyncOutlined spin style={{ color: colors.running }} />,
         text: runningHint,
       };
   }
@@ -167,7 +173,14 @@ export default function TaskProgress({
     }
   }, [logs, task?.current_step]);
 
-  const view = statusView(task?.status ?? "running", subject, runningHint);
+  const { token } = theme.useToken();
+  const { success, error, warning } = useStatusColors();
+  const view = statusView(task?.status ?? "running", subject, runningHint, {
+    success,
+    error,
+    warning,
+    running: token.colorPrimary,
+  });
   const percent = task?.progress ?? 0;
 
   return (

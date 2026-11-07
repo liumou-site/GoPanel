@@ -35,7 +35,7 @@ export default function ManagerWaf() {
                 )
               }
             />
-            <div style={{ color: "#888", fontSize: 12, marginTop: 4 }}>
+            <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 4 }}>
               {st?.module_version || "需在设置页安装引擎"}
             </div>
           </Card>

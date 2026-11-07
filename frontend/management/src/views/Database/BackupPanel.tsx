@@ -200,7 +200,7 @@ export default function BackupPanel({
             备份中心记录
           </Button>
           {type === "redis" && (
-            <span style={{ color: "#999", fontSize: 12 }}>
+            <span style={{ color: "var(--text-3)", fontSize: 12 }}>
               Redis 备份/恢复仅支持本机容器实例
             </span>
           )}

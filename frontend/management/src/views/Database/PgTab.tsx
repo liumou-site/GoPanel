@@ -38,7 +38,7 @@ export default function PgTab() {
           刷新实例
         </Button>
         {selectedOption && (
-          <span style={{ color: "#888" }}>
+          <span style={{ color: "var(--text-2)" }}>
             版本 {selectedOption.version || "-"} / 来源{" "}
             {selectedOption.from === "local" ? "本机容器" : "远程"}
           </span>
@@ -65,7 +65,7 @@ export default function PgTab() {
           ]}
         />
       ) : (
-        <div style={{ color: "#999", padding: 24 }}>
+        <div style={{ color: "var(--text-3)", padding: 24 }}>
           请先在上方选择或新建一个 PostgreSQL 实例。
         </div>
       )}
