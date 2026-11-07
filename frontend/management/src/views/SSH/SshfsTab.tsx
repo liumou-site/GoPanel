@@ -79,10 +79,11 @@ export default function SshfsTab() {
         });
         message.success(res.mount.reason || "检查完成");
       } else {
-        const fn =
-          action === "mount" ? mountSSHFS : unmountSSHFS;
+        const fn = action === "mount" ? mountSSHFS : unmountSSHFS;
         const updated = await fn(record.id);
-        message.success(updated.reason || (action === "mount" ? "挂载成功" : "已卸载"));
+        message.success(
+          updated.reason || (action === "mount" ? "挂载成功" : "已卸载"),
+        );
       }
       await load();
     } catch (err) {

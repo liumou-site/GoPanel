@@ -3,10 +3,7 @@
  * 不做任何改写 / 映射 / 归纳——错误原因一律来自后端（对齐上游 sshfs-go）。
  */
 import { Button, Modal } from "antd";
-import {
-  CheckCircleFilled,
-  CloseCircleFilled,
-} from "@ant-design/icons";
+import { CheckCircleFilled, CloseCircleFilled } from "@ant-design/icons";
 import type { SSHFSCheckStep } from "@/types/sshfs";
 
 function StepItem({ step }: { step: SSHFSCheckStep }) {
