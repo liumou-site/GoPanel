@@ -384,3 +384,34 @@ unit = "[Service]\nExecStart=${BINARY}"
 		t.Fatalf("类型数组去重失败: types=%v err=%v", spec.Types, err)
 	}
 }
+
+// TestStoreBinaryResolveVersion 二进制地址版本段对齐：${VERSION} 占位符、
+// 历史硬编码版本按 tag 改写（保留 v 前缀风格）、未选 tag 原样返回。
+// 回归点：商店描述 version 落后于上游发布且旧 Release 已清理时，按 tag
+// 安装的下载地址仍指向旧版本，必然 404。
+func TestStoreBinaryResolveVersion(t *testing.T) {
+	cases := []struct {
+		name  string
+		value string
+		spec  string
+		tag   string
+		want  string
+	}{
+		{`显式占位符按 tag 解析`, `https://r.example/d/${VERSION}/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
+		{`显式占位符无 tag 用描述版本`, `https://r.example/d/${VERSION}/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/0.1.1/app.tar.gz`},
+		{`硬编码带 v 改写不重复前缀`, `https://r.example/d/v0.1.1/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
+		{`硬编码不带 v 去掉 tag 前缀`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/0.2.0/app.tar.gz`},
+		{`tag 与描述版本同值不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `v0.1.1`, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`tag 与描述版本字符串相等不改写`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `0.1.1`, `https://r.example/d/0.1.1/app.tar.gz`},
+		{`未选 tag 原样返回`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`空地址原样返回`, ``, `0.1.1`, `v0.2.0`, ``},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := storeBinaryResolveVersion(tc.value, tc.spec, tc.tag)
+			if got != tc.want {
+				t.Fatalf("版本对齐不符: got=%s want=%s", got, tc.want)
+			}
+		})
+	}
+}

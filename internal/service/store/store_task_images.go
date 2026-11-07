@@ -138,8 +138,11 @@ func (s *StoreService) markInstallPending(app *storedata.App, req *StoreApplyReq
 		return
 	}
 	if err := repositorySetStoreInstalled(app.Id, &StoreInstallResult{
-		Ident:       app.Ident,
-		Version:     app.Version,
+		Ident:   app.Ident,
+		Version: app.Version,
+		// 类型在任务创建时就固化：卸载分派按记录 Type 判断（binary 走 systemd
+		// 链路），留空会落到应用主类型 / 单元文件推断，多类型应用可能判错
+		Type:        req.Type,
 		WorkDir:     storeAppWorkDirOf(s.storeWorkRoot(), app),
 		EnvFile:     storeAppEnvFileOf(s.storeWorkRoot(), app),
 		Logs:        `安装任务已创建，正在后台执行`,

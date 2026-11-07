@@ -137,3 +137,30 @@ type      = "udp"
 		}
 	}
 }
+
+// TestStoreBinaryPortViews 二进制端口声明转端口视图：host 支持 ${VAR} 按 .env
+// 插值（如 host = '${WEB_PORT}'），未解析出数值的声明跳过。
+func TestStoreBinaryPortViews(t *testing.T) {
+	ports := []StorePort{
+		{Host: `${WEB_PORT}`, Type: `http`},
+		{Host: `8080`, Type: `https`},
+		{Host: `${MISSING_VAR}`, Type: `http`},
+		{Host: `abc`, Type: `http`},
+		{Host: `0`, Type: `http`},
+		{Host: `53`, Protocol: `udp`, Type: ``},
+	}
+	env := map[string]string{`WEB_PORT`: `9871`}
+	out := storeBinaryPortViews(ports, env)
+	if len(out) != 3 {
+		t.Fatalf("应解析出 3 个端口: %+v", out)
+	}
+	if out[0].Port != 9871 || out[0].Type != `http` {
+		t.Fatalf("变量插值端口不符: %+v", out[0])
+	}
+	if out[1].Port != 8080 || out[1].Type != `https` {
+		t.Fatalf("字面量端口不符: %+v", out[1])
+	}
+	if out[2].Port != 53 || out[2].Type != `udp` {
+		t.Fatalf("缺省 udp 类型不符: %+v", out[2])
+	}
+}

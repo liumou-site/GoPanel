@@ -14,6 +14,8 @@ import (
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
+	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
@@ -130,8 +132,10 @@ func probeStoreRuntime(workDir string, containerTypes map[string]string) (string
 }
 
 // fillInstalledBinaryViews 为二进制类型应用补充端口视图：systemd 服务的监听
-// 端口无法像容器一样探测，按应用描述 [[ports]] 的宿主端口声明直接展示
-// （Port 取声明的 Host 端口，非法值跳过）。docker 类型的端口由容器探测提供。
+// 端口无法像容器一样探测，按应用描述 [[ports]] 的宿主端口声明直接展示。
+// host 支持 ${VAR} 引用安装变量（如 host = '${WEB_PORT}'）：按应用目录落盘
+// 的 .env 插值——参数页改端口无需重装，卡片跳转即跟随；.env 缺失（安装
+// 失败 / 未落盘）时变量解析不出，字面量端口声明仍可展示。
 func fillInstalledBinaryViews(views []*storedata.InstalledView) {
 	if len(views) == 0 {
 		return
@@ -155,25 +159,55 @@ func fillInstalledBinaryViews(views []*storedata.InstalledView) {
 	}
 	for _, view := range views {
 		spec := specs[view.RepoKey+`/`+view.Ident]
-		if spec == nil || view.RunState == `missing` || view.RunState == `unknown` {
+		// 端口声明 + .env 是静态事实，与运行状态无关：服务 failed / activating
+		//（重启退避）时跳转按钮同样应可见；仅编排缺失（目录没了）跳过
+		if spec == nil || view.RunState == `missing` {
 			continue
 		}
-		out := make([]storedata.PortView, 0, len(spec.Ports))
-		for _, p := range spec.Ports {
-			port, err := strconv.Atoi(strings.TrimSpace(p.Host))
-			if err != nil || port <= 0 || port > 65535 {
-				continue
-			}
-			typ := p.Type
-			if typ != `http` && typ != `https` && typ != `udp` {
-				typ = `tcp`
-			}
-			out = append(out, storedata.PortView{Port: port, Type: typ})
-		}
-		if len(out) > 0 {
+		env := storeBinaryEnvVars(view.WorkDir)
+		if out := storeBinaryPortViews(spec.Ports, env); len(out) > 0 {
 			view.Ports = out
 		}
 	}
+}
+
+// storeBinaryEnvVars 读取应用目录的 .env 为变量表（供端口声明的 ${VAR} 插值）。
+// 文件缺失 / 读取失败返回空表，调用方按无变量处理。
+func storeBinaryEnvVars(workDir string) map[string]string {
+	env := map[string]string{}
+	content, err := envfile.Read(filepath.Join(workDir, envfile.FileName))
+	if err != nil {
+		return env
+	}
+	for _, key := range envfile.Keys(content) {
+		if value, ok := envfile.Lookup(content, key); ok {
+			env[key] = value
+		}
+	}
+	return env
+}
+
+// storeBinaryPortViews 把 binary 端口声明转为端口视图：host 支持 ${VAR} 引用
+// 安装变量（按 env 插值），非法 / 未解析出数值的声明跳过。
+func storeBinaryPortViews(ports []StorePort, env map[string]string) []storedata.PortView {
+	out := make([]storedata.PortView, 0, len(ports))
+	for _, p := range ports {
+		host := strings.TrimSpace(RenderStoreTemplate(strings.TrimSpace(p.Host), env))
+		port, err := strconv.Atoi(host)
+		if err != nil || port <= 0 || port > 65535 {
+			continue
+		}
+		typ := p.Type
+		// 协议 udp 且未声明访问类型时按 udp 处理（与 StorePort 的约定一致）
+		if typ == `` && strings.EqualFold(strings.TrimSpace(p.Protocol), `udp`) {
+			typ = `udp`
+		}
+		if typ != `http` && typ != `https` && typ != `udp` {
+			typ = `tcp`
+		}
+		out = append(out, storedata.PortView{Port: port, Type: typ})
+	}
+	return out
 }
 
 // storePortTypeMaps 构建「仓库键/标识 → 容器端口→访问类型」映射，

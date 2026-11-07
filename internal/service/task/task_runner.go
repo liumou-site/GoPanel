@@ -9,6 +9,8 @@ package task
 
 import (
 	"context"
+	"fmt"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -152,6 +154,20 @@ func (r *Runner) persist() {
 func (r *Runner) run() {
 	defer r.unreg()
 	defer r.closeLog()
+	defer func() {
+		// 任务步骤 panic 兜底：步骤会执行商店描述等外部数据驱动的逻辑，
+		// 单步缺陷只应让本任务失败，不能拖垮整个面板进程（panic 落到
+		// goroutine 顶层会直接 crash，面板重启还会把用户会话与在跑任务全带崩）
+		if rec := recover(); rec != nil {
+			logger.Error(`任务步骤 panic（已兜底为任务失败）`,
+				zap.String(`id`, r.data.Id),
+				zap.String(`step`, r.data.CurrentStep),
+				zap.Any(`panic`, rec),
+				zap.String(`stack`, string(debug.Stack())))
+			r.finish(taskdata.StatusFailed,
+				fmt.Sprintf(`任务内部异常（panic: %v），请反馈并附任务日志`, rec))
+		}
+	}()
 	defer func() {
 		// 任务结束即轮转一次：目录里最多保留配置的份数（默认 200），
 		// 超出按修改时间删最旧 —— 轮转落在任务边界，不在热路径上做目录扫描

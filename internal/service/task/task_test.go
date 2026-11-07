@@ -152,6 +152,30 @@ func TestTaskRunFailed(t *testing.T) {
 	}
 }
 
+// TestTaskStepPanicRecovered 步骤 panic 应被兜底为任务失败、后续步骤不执行：
+// 步骤会跑商店描述等外部数据驱动的逻辑，兜底缺位时 panic 沿 goroutine 顶层
+// 直接 crash 面板进程（真实事故：binary 应用误入 docker 计划路径，空编排
+// 注入网络声明触发 nil map panic，面板重启连累会话与在跑任务全挂）。
+func TestTaskStepPanicRecovered(t *testing.T) {
+	svc := newTestService(t)
+	id, err := svc.Start(StartOptions{Type: taskdata.TypeApp, Name: `安装 [panic]`},
+		Step{Name: `会爆炸的一步`, Fn: func(ctx context.Context, r *Runner) error {
+			panic(`boom: assignment to entry in nil map`)
+		}},
+		Step{Name: `不应执行`, Fn: func(ctx context.Context, r *Runner) error {
+			t.Error("panic 后不应继续执行后续步骤")
+			return nil
+		}},
+	)
+	if err != nil {
+		t.Fatalf("创建任务: %v", err)
+	}
+	m := waitDone(t, 3*time.Second, svc, id)
+	if m.Status != taskdata.StatusFailed || !strings.Contains(m.ErrorMsg, `panic`) {
+		t.Fatalf("panic 应兜底为任务失败: %s %q", m.Status, m.ErrorMsg)
+	}
+}
+
 func TestTaskRecover(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows 文件锁/权限位语义不同（目标环境 Linux），Windows 下跳过")

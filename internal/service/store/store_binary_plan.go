@@ -59,9 +59,15 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	// 在这里解析一处即覆盖两路（任务日志与落盘单元引用的都是解析后的值）。
 	// 用了占位符却没声明 arch 列表时提示补声明 —— 没有架构门禁兜底，
 	// 未发布归档的架构上安装会以「下载 404」收场，而日志里看不出原因。
-	binaryURL := storeBinaryResolveArch(spec.Binary.URL)
-	binaryPath := storeBinaryResolveArch(spec.Binary.BinaryPath)
+	// 版本段同样在计划里对齐到本次安装版本：商店描述的 version 常落后于上游
+	// 发布（旧 Release 甚至已清理），按 tag 安装时地址不改写就会请求过期版本。
+	binaryURL := storeBinaryResolveArch(storeBinaryResolveVersion(spec.Binary.URL, spec.Version, version))
+	binaryPath := storeBinaryResolveArch(storeBinaryResolveVersion(spec.Binary.BinaryPath, spec.Version, version))
 	warnings := []string{`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-` + safeStoreUnitName(app.Ident) + ` 服务，卸载与启停均走 systemctl`}
+	if version != `` && spec.Version != `` && spec.Version != version && strings.Contains(spec.Binary.URL, spec.Version) {
+		warnings = append(warnings, `商店描述的下载地址仍指向 `+spec.Version+`（已按选定 tag 对齐）：`+binaryURL+
+			`；建议上游更新应用描述后同步商店`)
+	}
 	if req.Offline {
 		warnings = append(warnings, `离线安装：将直接解压上传的离线安装包（配置中 [binary] url 不参与本次安装），无需访问外网`)
 	}

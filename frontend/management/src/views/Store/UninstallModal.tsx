@@ -96,6 +96,8 @@ export default function UninstallModal({
   const hasNodes = related.nodes.length > 0;
   const sitesReady = cleanupSites && hasSites;
   const upstreamsReady = hasUpstreams && (sitesReady || !hasSites);
+  // 二进制应用由 systemd 管理，卸载不经过 docker（卷 / 镜像勾选不适用）
+  const isBinary = record?.type === "binary";
 
   /** 关联资源名清单（勾选后展开，次要文字随主题切换） */
   const renderNames = (names: string[]) =>
@@ -122,10 +124,17 @@ export default function UninstallModal({
       width={520}
     >
       <Spin spinning={loading}>
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          面板将停止并删除该应用的容器（docker compose
-          down），安装记录一并删除；数据卷与应用目录默认保留。
-        </Typography.Paragraph>
+        {isBinary ? (
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+            面板将停止并禁用该应用的 systemd 服务（systemctl disable
+            --now），删除单元文件与软链接，安装记录一并删除；应用目录默认保留。
+          </Typography.Paragraph>
+        ) : (
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+            面板将停止并删除该应用的容器（docker compose
+            down），安装记录一并删除；数据卷与应用目录默认保留。
+          </Typography.Paragraph>
+        )}
         {preview && (
           <pre
             style={{
@@ -145,23 +154,29 @@ export default function UninstallModal({
           </pre>
         )}
         <div style={{ display: "grid", gap: 8 }}>
-          <Checkbox
-            checked={deleteVolumes}
-            onChange={(e) => setDeleteVolumes(e.target.checked)}
-          >
-            同时删除 compose 声明的数据卷
-          </Checkbox>
-          <Checkbox
-            checked={deleteImages}
-            onChange={(e) => setDeleteImages(e.target.checked)}
-          >
-            同时删除应用镜像（仍被其他应用使用时自动保留，重装需重新拉取）
-          </Checkbox>
+          {!isBinary && (
+            <>
+              <Checkbox
+                checked={deleteVolumes}
+                onChange={(e) => setDeleteVolumes(e.target.checked)}
+              >
+                同时删除 compose 声明的数据卷
+              </Checkbox>
+              <Checkbox
+                checked={deleteImages}
+                onChange={(e) => setDeleteImages(e.target.checked)}
+              >
+                同时删除应用镜像（仍被其他应用使用时自动保留，重装需重新拉取）
+              </Checkbox>
+            </>
+          )}
           <Checkbox
             checked={removeDir}
             onChange={(e) => setRemoveDir(e.target.checked)}
           >
-            同时删除应用目录（含编排文件与数据，不可恢复）
+            同时删除应用目录（
+            {isBinary ? "含应用文件与数据" : "含编排文件与数据"}
+            ，不可恢复）
           </Checkbox>
           <Checkbox
             checked={cleanupSites}

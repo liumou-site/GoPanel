@@ -211,6 +211,19 @@ func TestInjectStoreNetworks(t *testing.T) {
 			t.Fatalf("非法 YAML 应返回错误")
 		}
 	})
+
+	// 回归：空编排（binary 应用没有 compose / docker 应用缺模板）+ 声明了
+	// networks 时，此前在 nil map 上赋值 panic 拖垮面板进程（store_network_inject.go）
+	t.Run(`空编排返回错误不 panic`, func(t *testing.T) {
+		_, _, err := injectStoreNetworks(``, []StoreNetwork{{Name: `gopanel-net`, Subnet: `172.30.0.0/16`}})
+		if err == nil || !strings.Contains(err.Error(), `编排文件为空`) {
+			t.Fatalf("空编排应返回错误: %v", err)
+		}
+		_, _, err = injectStoreNetworks("   \n  ", []StoreNetwork{{Name: `gopanel-net`}})
+		if err == nil {
+			t.Fatalf("纯空白编排应返回错误: %v", err)
+		}
+	})
 }
 
 // TestStoreNetworkServiceNamesAndSummary 辅助函数：服务名去重排序与摘要文本。

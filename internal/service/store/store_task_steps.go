@@ -17,12 +17,27 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/util"
 )
 
-// taskStepPlan 校验应用规格并渲染安装计划（模板 → 变量 → compose）
+// taskStepPlan 校验应用规格并渲染安装计划（模板 → 变量 → compose）。
+// 按部署类型分派：binary 走 buildBinaryInstallPlan（compose / 数据库 / 挂载
+// 链路不参与）；此前未分派、二进制应用误入 docker 路径，空编排注入网络
+// 声明会触发 nil map panic 拖垮面板进程（见 store_network_inject.go）。
 func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		spec, err := ParseStoreApp([]byte(tc.app.Spec))
 		if err != nil {
 			return err
+		}
+		// 二进制类型：buildBinaryInstallPlan 内含架构 / 渠道 / 必填项 / 自定义
+		// 变量门禁，与 docker 路径同口径
+		if tc.req.Type == StoreTypeBinary {
+			plan, err := s.buildBinaryInstallPlan(tc.app, spec, tc.req)
+			if err != nil {
+				return err
+			}
+			tc.spec, tc.plan = spec, plan
+			r.Logf(`二进制应用安装计划渲染完成：下载 %s，可执行文件 %s，unit %s`,
+				plan.Binary.URL, plan.Binary.BinaryPath, plan.Binary.UnitFile)
+			return nil
 		}
 		if err := CheckStoreArch(spec); err != nil {
 			return err
@@ -43,11 +58,6 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 			return err
 		}
 		tc.plan = plan
-		if tc.req.Type == StoreTypeBinary && plan.Binary != nil {
-			r.Logf(`二进制应用安装计划渲染完成：下载 %s，可执行文件 %s，unit %s`,
-				plan.Binary.URL, plan.Binary.BinaryPath, plan.Binary.UnitFile)
-			return nil
-		}
 		r.Logf(`安装计划渲染完成：%d 个变量，编排文件 %d 字节`, len(plan.Vars), len(plan.Compose))
 		for _, res := range dbRes {
 			if res.link.Name != `` {

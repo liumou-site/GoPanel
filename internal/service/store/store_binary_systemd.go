@@ -80,12 +80,16 @@ func storeSystemctlInTask(ctx context.Context, r *tasksvc.Runner, args ...string
 	return res.Output, nil
 }
 
-// storeSystemdActive 查询服务运行状态：active / inactive / failed / unknown
+// storeSystemdActive 查询服务运行状态：active → running、activating →
+// starting（崩溃重启退避中，卡片显示「启动中」）、inactive → stopped、
+// failed → failed，探针异常等其余情况 → unknown
 func storeSystemdActive(unit string) string {
 	res := gcsexec.Run(storeSystemdTimeout, `systemctl`, `is-active`, unit)
 	switch strings.TrimSpace(res.Output) {
 	case `active`:
 		return `running`
+	case `activating`:
+		return `starting`
 	case `inactive`:
 		return `stopped`
 	case `failed`:

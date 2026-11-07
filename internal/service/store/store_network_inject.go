@@ -20,7 +20,8 @@ import (
 )
 
 // injectStoreNetworks 把网络声明注入编排文件：返回注入后的内容与告警。
-// 声明为空时原样返回。
+// 声明为空时原样返回；编排为空（binary 应用没有 compose / docker 应用缺模板）
+// 时返回错误，由调用方降级为告警——空文本解析后 doc 为 nil，直接写入会 panic。
 func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []string, error) {
 	if len(nets) == 0 {
 		return composeText, nil, nil
@@ -28,6 +29,9 @@ func injectStoreNetworks(composeText string, nets []StoreNetwork) (string, []str
 	var doc map[string]any
 	if err := yaml.Unmarshal([]byte(composeText), &doc); err != nil {
 		return ``, nil, err
+	}
+	if doc == nil {
+		return ``, nil, fmt.Errorf(`编排文件为空，无处注入网络声明`)
 	}
 	services, _ := doc[`services`].(map[string]any)
 	warnings := make([]string, 0)
