@@ -316,7 +316,8 @@ do_use() {
 
 	# 先比对内容哈希再决定要不要拷：
 	#   · 目标目录正是「上一次从镜像里取出来的那份缓存」（缓存根在工作区之外、
-	#     跨构建持久）—— 无论目标多旧，覆盖它都是无害的：整体替换成镜像里那份；
+	#     跨构建持久）—— 无论目标多旧，把镜像里那份**增量并入**都是无害的：
+	#     模块缓存按内容寻址，同名文件 = 同版本 = 同内容；
 	#   · 已存在**同名内容**时跳过，省掉一次几百兆的复制（日常 push 的常见路径）。
 	#  ⚠️ 只要目录存在就跳过是错的：那会把上一次的旧缓存当成命中，
 	#     而镜像里明明是新的（依赖变过）—— go 于是老老实实重新下载。
@@ -326,34 +327,41 @@ do_use() {
 	if [ -n "$_img_hash" ] && [ "$_img_hash" = "$_have_hash" ]; then
 		log "Go 模块缓存已是镜像里那份（内容哈希一致），跳过拷贝"
 	else
-		# ── 跨流水线互斥（2026-10-14，构建 cnb-056-1k4s438f8 现场）────────────
+		# ── 跨流水线互斥 + 读者安全（2026-10-14 / 2026-11-08 两次事故现场）──────
 		# dev 线的 dev-binary / gvt-backend / gvt-frontend 是**并发流水线**，
-		# 但按 runner.tags 会落到**同一台**自托管节点（实测三条都命中 bxy2），
+		# 但按 runner.tags 会落到**同一台**自托管节点（实测三条都命中同一台），
 		# 于是它们的 use 同时对着**同一个**缓存根（<缓存根>/paths/pkg/mod）。
-		# 老实现是「rm -rf 目标目录 → docker cp 重建」，两条流水线一前一后进来
-		# 就成了竞态：A 刚 mkdir 完、B 的 rm -rf 把它连根删掉，A 的 cp 于是
-		# 写进一个已被删除的路径 → `docker cp` 静默失败，日志只有一行
-		# 「Go 模块缓存取出失败（后续会自行下载）」，**缓存白取**（004 判红那轮
-		# 的 go_mod_tidy 就是踩着这份空缓存跑的）。
-		#  处置：① 用 flock 把「整体替换」串行化（拿不到 flock 就退化为不加锁，
-		#  行为与从前一致，不因为节点没有 flock 而判红）；
-		#        ② 拷贝先落到**同盘临时目录**，再 `mv` 原子换名 —— 即使另一条
-		#  流水线同时也在拷，读的人看到的要么是旧的完整目录、要么是新的完整
-		#  目录，不会看到「删了一半」的中间态。
-		log "取出 Go 模块缓存 → $_modcache_dir（整体替换为镜像里那份）"
-		# 临时目录 / 锁 / 旧目录一律落在**目标的父目录**下（即 <缓存根>/paths/pkg/），
-		# 与目标同级：
-		#   · 同级 ⇒ 同一文件系统，`mv` 才是原子换名（跨盘 mv 会退化成拷贝）；
-		#   · **不落在目标目录里面** —— 锁文件若在 `paths/pkg/mod/` 里，
-		#     换名（把 mod 挪走）会连锁一起挪走，后到的流水线又以同名重建它，
-		#     互斥当场失效（本地实测：20 次并发直接报
-		#     `cannot create paths/pkg/mod.lock: Directory nonexistent`）。
-		#   故统一加 `.` 前缀落在父目录：`<缓存根>/paths/pkg/.mod.tmp.<pid>` 等。
+		#
+		# 第一版（2026-10-14 前）：「rm -rf 目标目录 → docker cp 重建」——两条
+		# 流水线一前一后进来就是竞态：A 刚 mkdir 完、B 的 rm -rf 把它连根删掉，
+		# A 的 cp 写进一个已被删除的路径 → `docker cp` 静默失败，**缓存白取**。
+		# 第二版（2026-10-14）：flock 串行化 + 同盘 tmp + mv 原子换名 —— 只治了
+		# writer-vs-writer；mv 完立刻 `rm -rf 旧目录`，而**读者**（另一条流水线
+		# 正在跑的 go build）不加锁：构建 cnb-n2r-1k6rdsfph（sshfs-go v0.2.0，
+		# 指纹变更、首次真触发换目录）里，gvt-frontend 的 rm 撞上 gvt-backend
+		# 的 go 还在往旧目录写 `.partial` —— rm 报「目录非空」判红（005），
+		# go 报 `.partial: no such file or directory` 全线 setup failed（004）。
+		# 只要指纹一变（改依赖）就有概率撞上，与业务代码无关。
+		#  处置（本版）：**放弃换名，改为「只新增、不覆盖、不删除」的流式并入**——
+		#   · docker cp 先取到同盘 tmp（与第二版一致，取出失败即弃，不动缓存）；
+		#   · tar --skip-old-files 把 tmp 并入目标：目标已存在的条目一律跳过
+		#     （同名 = 同版本 = 内容一致，跳过即正确），新文件原子出现；
+		#   · 全程**不 rm / 不改写任何读者可能握着的路径**，并发 go 的最坏情形
+		#     只是若干次正常的缓存未命中重下载；
+		#   · 代价：旧指纹的模块留存（缓存只增不减）。模块缓存本就按内容寻址，
+		#     留存无害，量级 = 依赖演进的真实增量；第二版遗留的 .mod.old.*
+		#     顺手尽力清理（失败忽略 —— 可能仍有读者握着，留给下轮再试）。
+		#  flock 仍保留：串行化两条流水线同时 use（后者并入时全是旧条目，秒级空转）。
+		#  tar 不支持 --skip-old-files 时并入判失败 → 走「缓存保持原样」分支，
+		#  不判红、不碰现有缓存。
+		log "取出 Go 模块缓存 → $_modcache_dir（增量并入：只新增、不覆盖、不删除）"
+		# 临时目录 / 锁一律落在**目标的父目录**下（即 <缓存根>/paths/pkg/），
+		# 与目标同级（同盘，且不在目标目录里面 —— 那会随缓存目录一起被挂走）；
+		# 统一加 `.` 前缀：`<缓存根>/paths/pkg/.mod.tmp.<pid>` 等。
 		_dc_parent="$(dirname "$_modcache_dir")"
 		_dc_base="$(basename "$_modcache_dir")"
 		_lock_file="$_dc_parent/.$_dc_base.lock"
 		_tmp_dir="$_dc_parent/.$_dc_base.tmp.$$"
-		_old_dir="$_dc_parent/.$_dc_base.old.$$"
 		mkdir -p "$_dc_parent" 2>/dev/null || true
 		(
 			if command -v flock >/dev/null 2>&1; then
@@ -367,20 +375,16 @@ do_use() {
 				exit 0
 			fi
 			chmod -R u+w "$_tmp_dir" 2>/dev/null || true
-			[ -n "$_img_hash" ] && printf '%s' "$_img_hash" >"$_tmp_dir/.cache-hash" 2>/dev/null || true
-			# 原子换名：先把旧目录挪走，再把新目录就位 —— 读的人要么看到旧的完整
-			# 目录、要么看到新的完整目录，不会看到「删了一半」的中间态。
-			rm -rf "$_old_dir"
-			if [ -e "$_modcache_dir" ]; then
-				mv "$_modcache_dir" "$_old_dir" 2>/dev/null || rm -rf "$_modcache_dir"
-			fi
-			if mv "$_tmp_dir" "$_modcache_dir" 2>/dev/null; then
-				rm -rf "$_old_dir"
-			else
-				# 换名失败：把旧目录放回去，别在缓存根里留一个空位。
-				[ -e "$_old_dir" ] && mv "$_old_dir" "$_modcache_dir" 2>/dev/null || true
+			mkdir -p "$_modcache_dir" 2>/dev/null || true
+			if tar -C "$_tmp_dir" -cf - . | tar -C "$_modcache_dir" --skip-old-files -xf -; then
+				[ -n "$_img_hash" ] && printf '%s' "$_img_hash" >"$_modcache_dir/.cache-hash" 2>/dev/null || true
 				rm -rf "$_tmp_dir"
-				warn "Go 模块缓存落位失败（并发替换，后续会自行下载）"
+				# 第二版换名方案遗留的旧目录：rm 失败（仍有读者）就留给下轮。
+				rm -rf "$_dc_parent/.$_dc_base.old."* 2>/dev/null || true
+			else
+				rm -rf "$_tmp_dir"
+				# 并入失败：现有缓存原样保留（宁缺勿脏），后续步骤自行下载。
+				warn "Go 模块缓存并入失败（现有缓存保持原样，后续会自行下载）"
 			fi
 		) 9>"$_lock_file"
 		rm -f "$_lock_file" 2>/dev/null || true
