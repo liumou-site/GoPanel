@@ -14,7 +14,6 @@ package upgrade
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -58,17 +57,6 @@ func (e Endpoints) DownloadBaseURL() string {
 // DownloadURL 指定版本的发布附件下载地址
 func (e Endpoints) DownloadURL(tag, assetName string) string {
 	return e.DownloadBaseURL() + `/` + tag + `/` + assetName
-}
-
-// releaseAPIURL CNB OpenAPI 的 Releases 接口地址（需要访问令牌）
-func (e Endpoints) releaseAPIURL() string {
-	return strings.TrimRight(e.APIHost, `/`) + `/` + e.RepoSlug + `/-/releases`
-}
-
-// publicReleaseAPIURL 站点侧 Releases 接口地址（公开仓库无需认证即可读取，
-// 返回与 OpenAPI 同构的 JSON；私有仓库会返回 404）
-func (e Endpoints) publicReleaseAPIURL() string {
-	return e.ReleaseURL()
 }
 
 // apiRelease Releases 接口的单条发布信息
@@ -165,15 +153,6 @@ func (acceptJSON) RoundTrip(req *http.Request) (*http.Response, error) {
 		req.Header.Set(`Accept`, `application/json`)
 	}
 	return http.DefaultTransport.RoundTrip(req)
-}
-
-// decodeReleases 解析 Releases 响应体（供接口拉取与单测共用）
-func decodeReleases(body []byte) ([]apiRelease, error) {
-	var releases []apiRelease
-	if err := json.Unmarshal(body, &releases); err != nil {
-		return nil, fmt.Errorf(`解析 Releases 响应失败: %w`, err)
-	}
-	return releases, nil
 }
 
 // parseReleaseAPIResponse 解析 Releases 接口响应，返回该通道的最新版本：

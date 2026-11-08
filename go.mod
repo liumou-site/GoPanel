@@ -17,6 +17,7 @@ exclude github.com/gomodule/redigo v2.0.0+incompatible
 replace github.com/fatedier/golib => github.com/fatedier/golib v0.2.0
 
 require (
+	cnb.cool/cnb/sdk/go-cnb v1.29.15
 	cnb.cool/liuyi178/library/gcs v1.1.6
 	cnb.cool/liuyi178/library/glpm v1.1.5
 	cnb.cool/liuyi178/library/glsm v1.1.4
@@ -72,7 +73,6 @@ require (
 	cloud.google.com/go/auth v0.24.3 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
-	cnb.cool/cnb/sdk/go-cnb v1.29.15 // indirect
 	cnb.cool/liuyi178/library/gbm v1.1.12 // indirect
 	cnb.cool/liuyi178/library/gf v1.3.12 // indirect
 	cnb.cool/liuyi178/library/logger v1.3.3 // indirect

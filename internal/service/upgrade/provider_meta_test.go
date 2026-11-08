@@ -1,6 +1,7 @@
 package upgrade
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 )
@@ -23,8 +24,8 @@ const devReleaseJSON = `[
 
 func mustDecode(t *testing.T, body string) []apiRelease {
 	t.Helper()
-	releases, err := decodeReleases([]byte(body))
-	if err != nil {
+	var releases []apiRelease
+	if err := json.Unmarshal([]byte(body), &releases); err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
 	return releases

@@ -2,6 +2,7 @@ package upgrade
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -223,8 +224,8 @@ func TestRollbackSwap(t *testing.T) {
 
 // parseReleaseBodyForTest 单测便捷入口：把 Releases JSON 响应体解析后按通道筛选
 func parseReleaseBodyForTest(body []byte, channel string) (ReleaseInfo, error) {
-	releases, err := decodeReleases(body)
-	if err != nil {
+	var releases []apiRelease
+	if err := json.Unmarshal(body, &releases); err != nil {
 		return ReleaseInfo{}, err
 	}
 	return parseReleaseAPIResponse(releases, channel)
