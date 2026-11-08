@@ -306,7 +306,7 @@ esac
 BIN_NAME="GoPanel-linux-${ARCH}"
 # Release 附件自 v5.x 起为压缩包（先压缩再上传，ISSUE #238）：
 #   文件名 GoPanel-linux-<arch>.tar.gz，包内是同名裸二进制；同 tag 附 SHA256SUMS。
-# ⚠️ 保留对旧版**裸文件**附件的回退（压缩之前发布的 tag 没有 .tar.gz）。
+# 只认压缩包，裸文件旧格式不再回退。
 PKG_NAME="${BIN_NAME}.tar.gz"
 SUMS_NAME="SHA256SUMS"
 base_url() {

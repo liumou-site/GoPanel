@@ -36,11 +36,11 @@ func AssetName(goos, goarch string) string {
 	return BinaryName(goos, goarch) + packageSuffix
 }
 
-// binariesReleased 该平台/架构是否有二进制发布（仅 Linux 三个架构）
+// binariesReleased 该平台/架构是否有二进制发布（仅 Linux 三个架构；
+// darwin/windows 没有发布附件，只能走手动更新）
 func binariesReleased(goos, goarch string) bool {
 	if goos != `linux` {
-		// 本地开发（darwin/windows）没有发布附件，只能走手动更新
-		return goos == `windows`
+		return false
 	}
 	switch goarch {
 	case `amd64`, `arm64`, `arm`:
