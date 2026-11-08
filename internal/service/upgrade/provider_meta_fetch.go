@@ -20,7 +20,7 @@ import (
 // token 为空走公开接口（匿名）；非空时先试带令牌的 OpenAPI，失败再退回公开接口
 // —— 私有仓库只能靠前者，公开仓库两者皆可。
 func fetchDevReleaseMeta(endpoints Endpoints, token, assetName string) (ReleaseMeta, error) {
-	releases, err := fetchReleaseList(endpoints.publicReleaseAPIURL(), ``)
+	releases, err := fetchReleaseList(endpoints, ``)
 	if err == nil {
 		return parseDevReleaseMeta(releases, assetName), nil
 	}
@@ -28,7 +28,7 @@ func fetchDevReleaseMeta(endpoints Endpoints, token, assetName string) (ReleaseM
 		return ReleaseMeta{}, err
 	}
 	logger.UpgradeInfo(`公开 Releases 接口不可用，改用带令牌的 OpenAPI`, zap.Error(err))
-	authed, authedErr := fetchReleaseList(endpoints.releaseAPIURL(), token)
+	authed, authedErr := fetchReleaseList(endpoints, token)
 	if authedErr != nil {
 		return ReleaseMeta{}, authedErr
 	}

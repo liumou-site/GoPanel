@@ -72,6 +72,7 @@ require (
 	cloud.google.com/go/auth v0.24.3 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
+	cnb.cool/cnb/sdk/go-cnb v1.29.15 // indirect
 	cnb.cool/liuyi178/library/gbm v1.1.12 // indirect
 	cnb.cool/liuyi178/library/gf v1.3.12 // indirect
 	cnb.cool/liuyi178/library/logger v1.3.3 // indirect

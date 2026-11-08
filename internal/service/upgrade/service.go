@@ -198,13 +198,13 @@ func (s *Service) updateMessage(latest, method, assetName string) string {
 // 两级请求都失败即如实报告失败，由调用方给出明确提示。
 func (s *Service) detectLatest(channel string) (version, notes, source string, err error) {
 	endpoints := s.cfg.Endpoints()
-	info, apiErr := fetchReleaseByAPI(endpoints.publicReleaseAPIURL(), ``, channel)
+	info, apiErr := fetchReleaseByAPI(endpoints, ``, channel)
 	if apiErr == nil {
 		return info.Version, info.Body, SourceCNBAPI, nil
 	}
 	logger.UpgradeWarn(`公开 Releases 接口获取版本失败`, zap.Error(apiErr))
 	if s.cfg.Token != `` {
-		info, authedErr := fetchReleaseByAPI(endpoints.releaseAPIURL(), s.cfg.Token, channel)
+		info, authedErr := fetchReleaseByAPI(endpoints, s.cfg.Token, channel)
 		if authedErr == nil {
 			return info.Version, info.Body, SourceCNBAPI, nil
 		}

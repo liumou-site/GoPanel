@@ -1,20 +1,27 @@
 // provider.go 版本检测数据源：仅 CNB 平台 Releases 接口。
 //
-// 按仓库可见性选择请求方式（同一平台、同一数据）：
+// HTTP 交互走官方 SDK（cnb.cool/cnb/sdk/go-cnb），按仓库可见性选择基址
+// （同一平台、同一数据）：
 //
-//  1. 站点侧 Releases 接口：公开仓库无需认证，默认路径；
-//  2. CNB OpenAPI Releases：私有仓库的唯一路径，需配置访问令牌。
+//  1. 站点侧 Releases 接口（WebHost）：公开仓库匿名可读，默认路径；
+//     —— OpenAPI（api.cnb.cool）匿名一律 401，公开仓库只能走站点侧；
+//  2. CNB OpenAPI Releases（APIHost）：私有仓库的唯一路径，需配置访问令牌。
 //
-// 检测结果按更新通道（stable / dev）筛选，见 parseReleaseAPIResponse。
+// SDK 写死的 Accept（vnd.cnb.api+json）在站点侧匿名不认，由 acceptJSON
+// 统一改写为 application/json。检测结果按更新通道（stable / dev）筛选，
+// 见 parseReleaseAPIResponse。
 package upgrade
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
+
+	"cnb.cool/cnb/sdk/go-cnb/cnb"
 )
 
 // httpClient 版本检测与下载共用的 HTTP 客户端（下载走各自的超时设置）
@@ -83,39 +90,81 @@ type apiAsset struct {
 }
 
 // fetchReleaseByAPI 通过 CNB Releases API 获取最新版本与发布说明（按通道筛选）。
-// token 为空按匿名请求（公开仓库站点侧接口）；非空时带 Bearer 令牌（私有仓库走 OpenAPI）。
-func fetchReleaseByAPI(url, token, channel string) (ReleaseInfo, error) {
-	releases, err := fetchReleaseList(url, token)
+// token 为空按匿名请求（公开仓库站点侧接口）；非空时带令牌走 OpenAPI（私有仓库）。
+func fetchReleaseByAPI(endpoints Endpoints, token, channel string) (ReleaseInfo, error) {
+	releases, err := fetchReleaseList(endpoints, token)
 	if err != nil {
 		return ReleaseInfo{}, err
 	}
 	return parseReleaseAPIResponse(releases, channel)
 }
 
-// fetchReleaseList 拉取 Releases 接口的原始发布列表（发布详情与发布说明共用同一请求）。
-// token 为空时按匿名请求发送（公开仓库的站点侧接口无需认证）。
-func fetchReleaseList(url, token string) ([]apiRelease, error) {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+// sdkClient 版本检测用的 SDK 客户端构造（基址与鉴权按 token 有无选择路径）。
+// 测试经 Endpoints 把基址指到 httptest 服务。
+func sdkClient(base, token string) (*cnb.Client, error) {
+	c := cnb.NewClient(&http.Client{Timeout: 15 * time.Second, Transport: acceptJSON{}})
+	// 站点侧/镜像基址可能不带尾斜杠，SDK 要求带 —— 统一补齐。
+	u, err := url.Parse(strings.TrimRight(base, `/`) + `/`)
 	if err != nil {
-		return nil, fmt.Errorf(`创建请求失败: %w`, err)
+		return nil, fmt.Errorf(`Releases 基址无效 %q: %w`, base, err)
 	}
-	req.Header.Set(`accept`, `application/json`)
+	c.BaseURL = u
 	if strings.TrimSpace(token) != `` {
-		req.Header.Set(`Authorization`, `Bearer `+token)
+		c = c.WithAuthToken(token)
 	}
-	resp, err := httpClient.Do(req)
+	return c, nil
+}
+
+// fetchReleaseList 拉取 Releases 接口的原始发布列表（发布详情与发布说明共用同一请求）。
+// token 为空时按匿名请求站点侧接口（公开仓库无需认证）；非空时带令牌走 OpenAPI。
+func fetchReleaseList(endpoints Endpoints, token string) ([]apiRelease, error) {
+	base, repo := endpoints.WebHost, endpoints.RepoSlug
+	if strings.TrimSpace(token) != `` {
+		base = endpoints.APIHost
+	}
+	client, err := sdkClient(base, token)
+	if err != nil {
+		return nil, err
+	}
+	sdkReleases, _, err := client.Releases.ListReleases(context.Background(), repo,
+		&cnb.ListReleasesOptions{Page: 1, PageSize: 100})
 	if err != nil {
 		return nil, fmt.Errorf(`请求 Releases 接口失败: %w`, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
-		return nil, fmt.Errorf(`读取 Releases 响应失败: %w`, err)
+	releases := make([]apiRelease, 0, len(sdkReleases))
+	for _, r := range sdkReleases {
+		item := apiRelease{
+			TagName:    r.TagName,
+			Body:       r.Body,
+			Prerelease: r.Prerelease,
+			Draft:      r.Draft,
+			CreatedAt:  r.CreatedAt,
+			UpdatedAt:  r.UpdatedAt,
+		}
+		for _, a := range r.Assets {
+			item.Assets = append(item.Assets, apiAsset{
+				Name:      a.Name,
+				UpdatedAt: a.UpdatedAt,
+				CreatedAt: a.CreatedAt,
+			})
+		}
+		releases = append(releases, item)
 	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf(`releases 接口返回 HTTP %d`, resp.StatusCode)
+	return releases, nil
+}
+
+// sdkAccept SDK 生成代码里写死的媒体类型（cnb.cnb.go 的 mediaType）。
+const sdkAccept = `application/vnd.cnb.api+json`
+
+// acceptJSON 把 SDK 写死的 Accept 改写为 application/json（站点侧匿名只认它）；
+// 其余请求原样透传（附件下载对 Accept 不敏感）。
+type acceptJSON struct{}
+
+func (acceptJSON) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Header.Get(`Accept`) == sdkAccept {
+		req.Header.Set(`Accept`, `application/json`)
 	}
-	return decodeReleases(body)
+	return http.DefaultTransport.RoundTrip(req)
 }
 
 // decodeReleases 解析 Releases 响应体（供接口拉取与单测共用）
