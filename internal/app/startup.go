@@ -9,6 +9,7 @@ package app
 import (
 	"fmt"
 	"os"
+	"runtime"
 
 	"go.uber.org/zap"
 
@@ -20,6 +21,8 @@ import (
 
 // logStartupConfig 输出启动配置摘要（脱敏）：版本、配置文件、端口、数据库连接、运行模式。
 // 与 logStartupSnapshot 一起构成「服务启动自检」，容器首启时第一屏即可判断配置是否符合预期。
+// 这是主日志初始化后的第一条自检日志：版本与运行平台随这一条输出，
+// 排障时确认「跑的是哪个版本、什么平台」只看首行即可。
 func logStartupConfig(cfg *config.Config) {
 	info := bootstrap.Snapshot()
 	logger.DBInit("服务启动自检",
@@ -27,6 +30,8 @@ func logStartupConfig(cfg *config.Config) {
 		zap.String("package", info.Package),
 		zap.String("commit", info.Commit),
 		zap.String("build_time", info.BuildTime),
+		zap.String("goos", runtime.GOOS),
+		zap.String("goarch", runtime.GOARCH),
 		zap.String("config", cfg.ConfigFile),
 		zap.Bool("config_exists", cfg.ConfigFound),
 		zap.String("config_hint", configHint(cfg.ConfigFound)),
