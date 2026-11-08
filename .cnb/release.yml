@@ -1,10 +1,13 @@
 # ============================================================
 #  Tag 发布：三架构二进制 → Release 附件
 #
-#  平台构建机 amd64 节点，构建三架构二进制并上传为 Release 附件。
+#  组织自托管构建机（arm64 节点），构建三架构二进制并上传为 Release 附件。
 #  （2026-09-30 起移除 Docker 镜像制作：原 buildx 多架构镜像
 #    backend/frontend/allinone/nginx-allinone 及 Harbor 推送已删除，
-#    面板仅以二进制交付，见 scripts/install.sh 安装。）
+#    面板仅以二进制交付，见 scripts/install.sh 安装。
+#    2026-11-08 起 tag 线从官方构建机（cnb:arch:amd64）迁到组织构建机，
+#    与 dev / PR 线同机 —— 编译/上传不依赖 buildx 多架构，按
+#    「除 docker 多架构外一律组织构建机」的口径迁移。）
 #
 #  产物说明:
 #    - 二进制:   **原生交叉编译**（go 的 GOOS/GOARCH，不用 buildx / QEMU）
@@ -21,18 +24,19 @@
 "$":
   tag_push:
     - name: release
+      # 组织自托管构建机（与 dev / PR 线同组标签）。
+      # ⚠️ 不声明 `docker.image` / `services: [docker]`（自托管节点上
+      #    services 会以返回码 125 在 Prepare 失败，见 .cnb/dev.yml 同款说明）；
+      #    各 stage 的工具链自适应：节点缺 go/node 时由 host-engine.sh 解析
+      #    节点自带 docker 借组织制品库的 golang / node 容器（多架构，arm64 原生跑）。
       runner:
-        tags: cnb:arch:amd64
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
       # 国内镜像加速（.cnb/env.yml 的 .env-cn.release）
       env: !reference [.env-cn, release]
-      # 平台级容器构建环境：lint-check 需要 go，前端门禁由 stage 内安装 pnpm 提供；
-      # build-binaries 用 docker 借 node / go 工具链（services: [docker] 提供 dind）。
-      # Go 工具链走组织内部制品库（已叠加国内 apt / Go 模块源加速），
-      # 不直接用 Docker Hub 的 golang:1.26。
-      docker:
-        image: docker.cnb.cool/liumou_site/docker/go:latest
-      services:
-        - docker
       stages:
         - !reference [.lint-check-cnb]
         - !reference [.lint-frontend-cnb]
