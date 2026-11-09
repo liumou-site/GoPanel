@@ -59,11 +59,15 @@ func (r *Repo) GetBy(id uint) (*backupdata.BackupRecord, error) {
 	return &m, nil
 }
 
-// List 分页查询记录（列表不返回 manifest 正文）
+// List 分页查询记录（列表不返回 manifest 正文）。
+// query 为 nil 时按「全部、默认分页」处理（与 buildQueryOf 的 nil 兜底一致）。
 func (r *Repo) List(query *backupdata.RecordQuery) ([]*backupdata.BackupRecord, int64, error) {
 	dbx, err := r.db()
 	if err != nil {
 		return nil, 0, err
+	}
+	if query == nil {
+		query = &backupdata.RecordQuery{Page: 1, Size: 20}
 	}
 	db := r.buildQueryOf(dbx, query).Omit(`manifest`)
 	var total int64

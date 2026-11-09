@@ -1,0 +1,90 @@
+/* ---- 上下文附加条 ---- */
+.ai-context {
+  padding: 8px 18px 6px;
+  border-top: 1px solid var(--ai-border);
+}
+.ai-context-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ai-context-pills .ant-btn {
+  border-radius: 999px;
+  font-size: 11px;
+}
+.ai-context-file {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ai-context-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.ai-context-tags .ant-tag {
+  font-size: 11px;
+}
+.ai-context-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px !important;
+}
+
+/* ---- 输入栏（吸底） ---- */
+.ai-input-bar {
+  padding: 10px 18px 16px;
+  border-top: 1px solid var(--ai-border);
+  background: linear-gradient(180deg, transparent, rgba(138, 162, 255, 0.06));
+}
+.ai-input-bar .ant-input {
+  border-radius: 12px;
+  border-color: var(--ai-border);
+  background: var(--ai-surface-2);
+}
+.ai-input-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ai-text-3);
+}
+
+/* ---- 响应式与动效降级 ---- */
+@media (max-width: 640px) {
+  .ai-fab {
+    right: 16px;
+    bottom: 16px;
+    width: 50px;
+    height: 50px;
+  }
+  .ai-drawer-root .ant-drawer-content-wrapper {
+    width: 100% !important;
+  }
+  .ai-message-list {
+    padding: 12px 12px 8px;
+  }
+  .ai-context,
+  .ai-input-bar,
+  .ai-view-switch,
+  .ai-config-panel {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-fab,
+  .ai-welcome,
+  .ai-message,
+  .ai-cmd-card {
+    animation: none;
+    transition: none;
+  }
+  .ai-fab::before,
+  .ai-cursor {
+    animation: none;
+  }
+}

@@ -22,7 +22,7 @@ import (
 // @Tags store
 // @Produce json
 // @Param id path int true "安装ID"
-// @Success 200 {object} response.Body{data=storesvc.StoreExportPreview} "操作成功"
+// @Success 200 {object} response.Body{data=service.StoreExportPreview} "操作成功"
 // @Failure 404 {object} response.Body "安装记录不存在"
 // @Router /store/installed/{id}/export/preview [get]
 func (h *Handler) InstalledExportPreview(c *gin.Context) {

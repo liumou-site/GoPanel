@@ -1,4 +1,89 @@
 definitions:
+  aiassistant.AiDraft:
+    properties:
+      api_key:
+        type: string
+      base_url:
+        type: string
+      config_id:
+        type: string
+      model:
+        type: string
+      provider:
+        $ref: '#/definitions/aiassistant.Provider'
+    type: object
+  aiassistant.ChatMessage:
+    properties:
+      content:
+        type: string
+      role:
+        type: string
+    type: object
+  aiassistant.ChatRequest:
+    properties:
+      config_id:
+        type: string
+      contexts:
+        items:
+          $ref: '#/definitions/aiassistant.ContextItem'
+        type: array
+      messages:
+        items:
+          $ref: '#/definitions/aiassistant.ChatMessage'
+        type: array
+    type: object
+  aiassistant.ContextItem:
+    properties:
+      content:
+        type: string
+      kind:
+        type: string
+      label:
+        type: string
+    type: object
+  aiassistant.ExecuteCommandRequest:
+    properties:
+      approval_id:
+        type: string
+      cmd:
+        type: string
+      cwd:
+        type: string
+      timeout:
+        type: integer
+    type: object
+  aiassistant.FileContextRequest:
+    properties:
+      lines:
+        type: integer
+      path:
+        type: string
+    type: object
+  aiassistant.Provider:
+    enum:
+    - deepseek
+    - xiaomi
+    - custom
+    type: string
+    x-enum-varnames:
+    - ProviderDeepSeek
+    - ProviderXiaomi
+    - ProviderCustom
+  aiassistant.SaveConfigRequest:
+    properties:
+      api_key:
+        type: string
+      base_url:
+        type: string
+      id:
+        type: string
+      model:
+        type: string
+      name:
+        type: string
+      provider:
+        $ref: '#/definitions/aiassistant.Provider'
+    type: object
   assetpack.Report:
     properties:
       backup_path:
@@ -2307,10 +2392,10 @@ definitions:
         description: 导出包限定架构（当前宿主机 GOARCH）
         type: string
       archive_name:
-        description: 主应用包规范文件名
+        description: 包内主应用包条目名
         type: string
       config_name:
-        description: 专用配置文件规范文件名
+        description: 包内专用配置文件条目名
         type: string
       id:
         description: 安装记录 ID
@@ -2329,6 +2414,9 @@ definitions:
       offline:
         description: 是否离线导入的应用（主应用包直接复用原包）
         type: boolean
+      package_name:
+        description: 单文件组合包规范文件名
+        type: string
       problems:
         description: 阻断导出的问题（存在时对应下载接口返回 400）
         items:
@@ -3102,6 +3190,9 @@ definitions:
       name:
         description: 私钥文件名（留空自动命名 id_imported）
         type: string
+      passphrase:
+        description: 可选私钥口令（记录到面板托管，供详情查看 / 复制）
+        type: string
       private_key:
         description: 私钥 PEM 文本（必填）
         type: string
@@ -3125,6 +3216,100 @@ definitions:
     properties:
       code:
         description: 安全码
+        type: string
+    type: object
+  sshfs.Mount:
+    properties:
+      auth_mode:
+        description: 认证方式：空=免密 / key / password
+        type: string
+      auto_mount:
+        description: 开机自动挂载（面板启动后自动检查并按需挂载）
+        type: boolean
+      checked_at:
+        description: 最近检查时间（Unix 秒）
+        type: integer
+      created:
+        description: 创建时间（Unix 秒）
+        type: integer
+      enabled:
+        description: 是否启用（停用的配置不参与开机检查）
+        type: boolean
+      host:
+        description: 远程主机（IP / 域名）
+        type: string
+      id:
+        type: integer
+      key_path:
+        description: 私钥文件路径（免密场景留空）
+        type: string
+      mount_point:
+        description: 本地挂载点（绝对路径）
+        type: string
+      mounted_at:
+        description: 最近成功挂载时间（Unix 秒）
+        type: integer
+      name:
+        description: 显示名
+        type: string
+      options:
+        description: 额外 sshfs -o 参数（空格分隔）
+        type: string
+      port:
+        description: SSH 端口（0 = 22）
+        type: integer
+      reason:
+        description: 最近一次检查 / 挂载的结论（列表展示）
+        type: string
+      remote_dir:
+        description: 远程目录（绝对路径）
+        type: string
+      status:
+        description: '---- 运行状态（服务维护，配置接口忽略） ----'
+        type: string
+      updated:
+        description: 更新时间（Unix 秒）
+        type: integer
+      user:
+        description: 登录用户（空 = 当前用户）
+        type: string
+    type: object
+  sshfs.MountListResult:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/sshfs.Mount'
+        type: array
+      total:
+        type: integer
+    type: object
+  sshfs.UpsertRequest:
+    properties:
+      auth_mode:
+        type: string
+      auto_mount:
+        type: boolean
+      enabled:
+        type: boolean
+      host:
+        type: string
+      key_path:
+        type: string
+      mount_point:
+        type: string
+      name:
+        type: string
+      options:
+        items:
+          type: string
+        type: array
+      password:
+        type: string
+      port:
+        type: integer
+      remote_dir:
+        type: string
+      user:
         type: string
     type: object
   ssl.RenewSettings:
@@ -3708,6 +3893,213 @@ paths:
       summary: 节点升级
       tags:
       - agent
+  /ai/chat:
+    post:
+      description: 以 text/event-stream 返回 delta / commands / done / error 事件，命令仅签发审批凭证、绝不自动执行
+      parameters:
+      - description: 对话请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.ChatRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: SSE 事件流
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: AI 助手流式对话
+      tags:
+      - aiassistant
+  /ai/commands/execute:
+    post:
+      description: 校验一次性审批凭证与命令原文，拦截危险命令后受控执行并回传输出
+      parameters:
+      - description: 执行请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.ExecuteCommandRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 执行已审批的 AI 建议命令
+      tags:
+      - aiassistant
+  /ai/config:
+    get:
+      description: 返回已保存的服务商配置（API Key 仅脱敏预览）与可选服务商
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: AI 服务配置列表
+      tags:
+      - aiassistant
+    post:
+      description: API Key 加密落库；官方服务商会校验所选模型命中官方清单
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.SaveConfigRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 新增 AI 服务配置
+      tags:
+      - aiassistant
+  /ai/config/{id}:
+    delete:
+      description: 按 ID 删除；删除启用项时自动切换到第一组配置
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 删除 AI 服务配置
+      tags:
+      - aiassistant
+    put:
+      description: 按 ID 更新配置；API Key 留空表示沿用已保存的密钥
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.SaveConfigRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 编辑 AI 服务配置
+      tags:
+      - aiassistant
+  /ai/config/{id}/activate:
+    put:
+      description: 把指定配置设为对话默认使用的服务
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 启用 AI 服务配置
+      tags:
+      - aiassistant
+  /ai/context/file:
+    post:
+      description: 路径需在白名单内、禁止敏感文件，仅返回末尾若干行（64KB 上限）
+      parameters:
+      - description: 文件读取请求
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.FileContextRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: AI 文件上下文
+      tags:
+      - aiassistant
+  /ai/context/panel:
+    get:
+      description: 返回站点/证书/容器/数据库等只读统计，绝不含凭据
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: AI 面板概览上下文
+      tags:
+      - aiassistant
+  /ai/models:
+    post:
+      description: 官方服务商从官方接口实时获取模型列表；自定义地址不提供清单，由用户手填模型名
+      parameters:
+      - description: 配置草稿
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.AiDraft'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: AI 模型清单
+      tags:
+      - aiassistant
+  /ai/test:
+    post:
+      description: 官方服务商校验模型是否在官方清单内；自定义地址退回对话接口探测；错误摘要已脱敏
+      parameters:
+      - description: 配置草稿
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.AiDraft'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: AI 服务测试连接
+      tags:
+      - aiassistant
   /assetpack/download:
     get:
       description: 凭导出任务 ID 下载 JSON（仅资产）或 ZIP（全量）；产物保留 24 小时
@@ -11899,7 +12291,7 @@ paths:
       tags:
       - ssh
     get:
-      description: 按名称返回私钥的完整内容，供复制/下载到客户端使用
+      description: 按名称返回私钥的完整内容（口令已在面板托管时一并解密返回），供复制/下载到客户端使用
       parameters:
       - description: 私钥文件名
         in: path
@@ -12183,6 +12575,198 @@ paths:
       summary: 设置登录白名单
       tags:
       - ssh
+  /sshfs/mounts:
+    get:
+      description: 全部 SSHFS 挂载配置及运行状态 / 原因（开机检查未挂载的原因在此展示）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/sshfs.MountListResult'
+              type: object
+      summary: SSHFS 挂载列表
+      tags:
+      - sshfs
+    post:
+      consumes:
+      - application/json
+      description: 保存挂载配置（支持免密 / 私钥 / 密码认证；密码经面板密钥体系加密落库）
+      parameters:
+      - description: 挂载配置
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/sshfs.UpsertRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误或挂载点冲突
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 新增 SSHFS 挂载配置
+      tags:
+      - sshfs
+  /sshfs/mounts/{id}:
+    delete:
+      description: 删除挂载配置；挂载点处于挂载状态时拒绝（先卸载再删除）
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 配置不存在或已挂载
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 删除 SSHFS 挂载配置
+      tags:
+      - sshfs
+    put:
+      consumes:
+      - application/json
+      description: 更新挂载配置（密码留空保留原密文；运行状态不变）
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 挂载配置
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/sshfs.UpsertRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误或挂载点冲突
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 配置不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 更新 SSHFS 挂载配置
+      tags:
+      - sshfs
+  /sshfs/mounts/{id}/check:
+    post:
+      description: |-
+        分步检查（本机工具 / 主机连通 / 认证 / 远程目录 / 挂载点），结论落库不挂载；
+        返回 {mount, steps}：steps 为分步明细原文（含命令原始输出）
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data 为 {mount, steps}）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 配置不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 检查 SSHFS 挂载配置
+      tags:
+      - sshfs
+  /sshfs/mounts/{id}/mount:
+    post:
+      description: 检查通过后执行 sshfs 挂载；检查不过（含远程目录不存在）不挂载并落库原因
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 检查未通过或挂载失败（原因见响应与列表）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 配置不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 挂载 SSHFS
+      tags:
+      - sshfs
+  /sshfs/mounts/{id}/unmount:
+    post:
+      description: 卸载本地挂载点并落库结论
+      parameters:
+      - description: 配置ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 卸载失败（原因见响应与列表）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: 配置不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 卸载 SSHFS
+      tags:
+      - sshfs
+  /sshfs/tools:
+    get:
+      description: sshfs / fusermount / sshpass / ssh / /dev/fuse 可用性
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: SSHFS 依赖工具探测
+      tags:
+      - sshfs
   /statistics/apps:
     get:
       description: 按安装次数（装着该应用的实例数）降序返回应用列表
@@ -12647,12 +13231,13 @@ paths:
       summary: 保存已安装应用变量文件
       tags:
       - store
-  /store/installed/{id}/export/archive:
+  /store/installed/{id}/export/package:
     get:
       description: |-
-        docker 应用为 docker save 打包本机实际运行镜像的 .tar.gz 归档
-        （大镜像打包可能耗时数分钟）；binary 应用为工作目录重打包的
-        .tar.gz（排除变量文件；离线导入的应用直接复用原始安装包）。
+        打包单文件离线安装组合包（gopanel-<ident>-<version>-<arch>-offline.tar.gz）：
+        docker 应用为 docker save 打包本机实际运行镜像的归档 + 专用配置
+        （大镜像打包可能耗时数分钟）；binary 应用为工作目录重打包 + 专用配置
+        （排除变量文件；离线导入的应用直接复用原始安装包）。
       parameters:
       - description: 安装ID
         in: path
@@ -12663,7 +13248,7 @@ paths:
       - application/gzip
       responses:
         "200":
-          description: tar.gz 附件下载
+          description: 组合包 tar.gz 附件下载
           schema:
             type: string
         "400":
@@ -12674,44 +13259,14 @@ paths:
           description: 安装记录不存在
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 下载离线安装主应用包
-      tags:
-      - store
-  /store/installed/{id}/export/config:
-    get:
-      description: |-
-        由应用描述改写生成：架构仅保留当前宿主机架构（导出包不可跨架构
-        安装）、部署类型固化为安装时所选类型、版本取实际安装版本；
-        渠道镜像与镜像相关参数固化为本机安装时的实际值。
-      parameters:
-      - description: 安装ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/octet-stream
-      responses:
-        "200":
-          description: app.toml 附件下载
-          schema:
-            type: string
-        "400":
-          description: 应用不可导出（缺少描述 / 编排等）
-          schema:
-            $ref: '#/definitions/response.Body'
-        "404":
-          description: 安装记录不存在
-          schema:
-            $ref: '#/definitions/response.Body'
-      summary: 下载离线安装专用配置文件
+      summary: 下载离线安装组合包
       tags:
       - store
   /store/installed/{id}/export/preview:
     get:
       description: |-
         核对已安装应用能否导出为离线安装包，返回导出包限定的架构
-        （仅当前宿主机架构）、将打包的镜像清单与两份文件的规范文件名；
+        （仅当前宿主机架构）、将打包的镜像清单与组合包规范文件名；
         problems 非空时表示不可导出（原因在 problems 中逐条给出）。
       parameters:
       - description: 安装ID
@@ -12921,18 +13476,21 @@ paths:
       consumes:
       - multipart/form-data
       description: |-
-        上传主应用包 + 专用配置文件，校验配置、架构与归档有效性，
-        通过后登记应用记录并返回应用 ID（前端直接进入安装向导）
+        上传单文件离线安装组合包（或旧版两文件），校验配置、架构与归档
+        有效性，通过后登记应用记录并返回应用 ID（前端直接进入安装向导）；
+        标识与既有应用 / 安装记录冲突时以警告放行（覆盖安装）。
       parameters:
-      - description: 专用配置文件（app.toml，与商店应用描述同规范）
+      - description: 单文件离线安装组合包（-offline.tar.gz，内含配置与主应用包）
+        in: formData
+        name: package
+        type: file
+      - description: 旧版：专用配置文件（app.toml，与商店应用描述同规范）
         in: formData
         name: config
-        required: true
         type: file
-      - description: 主应用包（docker 镜像归档 tar / 二进制 .tar.gz）
+      - description: 旧版：主应用包（docker 镜像归档 tar / 二进制 .tar.gz）
         in: formData
         name: archive
-        required: true
         type: file
       produces:
       - application/json

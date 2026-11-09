@@ -10,6 +10,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { reportError } from "@/utils/error";
 import { nodeScopedWsUrl } from "@/api/client";
+import { pushTerminalOutput } from "@/utils/terminalBuffer";
 import {
   closeTerminalSession,
   createDatabaseTerminalTicket,
@@ -130,7 +131,9 @@ export function useDatabaseTerminal(instanceId: string, initialTicket: string) {
           }
           return;
         }
-        term.write(new Uint8Array(ev.data as ArrayBuffer));
+        const data = new Uint8Array(ev.data as ArrayBuffer);
+        pushTerminalOutput(data);
+        term.write(data);
       };
       conn.onerror = () => {
         setState("reconnecting");

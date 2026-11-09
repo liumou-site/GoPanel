@@ -1,0 +1,130 @@
+package aiassistant
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
+	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
+	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+)
+
+const (
+	defaultExecTimeout = 30
+	maxExecTimeout     = 60
+	maxExecOutput      = 32 << 10
+	maxConcurrentExec  = 2
+)
+
+// execSlots 命令执行并发上限（gcsexec 本身全局串行，这里再挡一层排队洪泛）。
+var execSlots = make(chan struct{}, maxConcurrentExec)
+
+// AuditMeta 审计所需的请求上下文（由 handler 填充，service 不直接依赖 gin）。
+type AuditMeta struct {
+	Method    string
+	Path      string
+	IP        string
+	UserAgent string
+	RequestID string
+}
+
+// auditParams 一次审计的输入（收成结构体，控制函数参数数量）。
+type auditParams struct {
+	userID  string
+	request *aidata.ExecuteCommandRequest
+	meta    AuditMeta
+	result  *aidata.ExecResult
+	start   time.Time
+}
+
+// Execute 校验审批凭证后受控执行一条命令，并写操作审计。
+// 无论成功、拦截、失败都会留痕；命令绝不自动执行。
+func (s *Service) Execute(userID string, req *aidata.ExecuteCommandRequest, meta AuditMeta) (*aidata.ExecResult, error) {
+	if req == nil || strings.TrimSpace(req.ApprovalID) == `` {
+		return nil, fmt.Errorf(`%w：缺少审批凭证`, ErrInvalidInput)
+	}
+	start := time.Now()
+	if _, err := consumeApproval(userID, req.ApprovalID, req.Cmd, req.Cwd); err != nil {
+		return nil, fmt.Errorf(`%w：%v`, ErrInvalidInput, err)
+	}
+	result := &aidata.ExecResult{OK: false, Output: ``, ExitCode: -1}
+	audit := func() {
+		s.audit(auditParams{
+			userID: userID, request: req, meta: meta,
+			result: result, start: start,
+		})
+	}
+	if blocked, reason := GuardCommand(req.Cmd); blocked {
+		result.Blocked, result.Message = true, reason
+		audit()
+		return result, nil
+	}
+	if reason := validateCwd(req.Cwd); reason != `` {
+		result.Blocked, result.Message = true, reason
+		audit()
+		return result, nil
+	}
+	select {
+	case execSlots <- struct{}{}:
+		defer func() { <-execSlots }()
+	default:
+		result.Message = `同时执行的命令过多，请稍后重试`
+		audit()
+		return result, nil
+	}
+	timeout := req.Timeout
+	if timeout <= 0 || timeout > maxExecTimeout {
+		timeout = defaultExecTimeout
+	}
+	res := gcsexec.RunScriptCtx(nil, timeout, gcsexec.ScriptSpec{Script: req.Cmd, Dir: req.Cwd})
+	result.Output = truncate(res.Output, maxExecOutput)
+	result.ExitCode = res.ExitCode
+	result.OK = res.Err == nil && res.ExitCode == 0
+	switch {
+	case res.Err != nil:
+		result.Message = `命令执行失败：` + res.Err.Error()
+	case result.OK:
+		result.Message = `命令执行成功`
+	default:
+		result.Message = fmt.Sprintf(`命令以退出码 %d 结束`, res.ExitCode)
+	}
+	audit()
+	return result, nil
+}
+
+// validateCwd 工作目录必须是不含控制字符的绝对路径且真实存在。
+func validateCwd(cwd string) string {
+	dir := strings.TrimSpace(cwd)
+	if dir == `` {
+		return ``
+	}
+	if !filepath.IsAbs(dir) || strings.ContainsAny(dir, "\n\r\x00") {
+		return `工作目录必须是绝对路径且不能包含控制字符`
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return `工作目录不存在或不是目录`
+	}
+	return ``
+}
+
+// audit 写一条操作日志；只记命令摘要与结果，不记上下文全文与密钥。
+func (s *Service) audit(p auditParams) {
+	status := `success`
+	if p.result.Blocked {
+		status = `blocked`
+	} else if !p.result.OK {
+		status = `failed`
+	}
+	message := fmt.Sprintf(`[%s] %s → %s`, status,
+		truncate(p.request.Cmd, 200), truncate(p.result.Message, 200))
+	operationlog.Svc().Record(operationlog.Entry{
+		Category: `write`, Action: `ai.command.execute`, UserID: p.userID,
+		Method: p.meta.Method, Path: p.meta.Path, Status: 200, Message: message,
+		IP: p.meta.IP, UserAgent: p.meta.UserAgent, RequestID: p.meta.RequestID,
+		CostMs: time.Since(p.start).Milliseconds(),
+	})
+}

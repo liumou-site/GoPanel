@@ -5,6 +5,7 @@
  * `export * from "./<模块>"`，模块内自带 index.ts 桶文件。
  */
 export * from "./common";
+export * from "./ai";
 export * from "./auth";
 export * from "./bastion";
 export * from "./certificate";

@@ -17,7 +17,7 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.10.10"
+gvt_version = "1.10.18"
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。

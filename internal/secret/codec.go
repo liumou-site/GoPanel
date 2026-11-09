@@ -53,6 +53,8 @@ const (
 	ContextNodeAgentApply = `gopanel.nodeagent.apply.v1` // #nosec G101 -- 加密上下文标识，非凭据
 	// ContextBackupCredential 备份账号凭据（对象存储 AccessKey / SecretKey）
 	ContextBackupCredential = `gopanel.backup.credential.v1`
+	// ContextAIAssistantCredential AI 助手服务商 API Key（DeepSeek / 小米 MiMo / 自定义中转）
+	ContextAIAssistantCredential = `gopanel.aiassistant.credential.v1` // #nosec G101 -- 加密上下文标识，非凭据
 )
 
 // cipherPrefix 当前唯一密文格式前缀

@@ -11,6 +11,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
+import { pushTerminalOutput } from "@/utils/terminalBuffer";
 import TerminalWatermark, { type WatermarkConfig } from "./TerminalWatermark";
 
 type TerminalState = "connecting" | "connected" | "closed" | "error";
@@ -96,7 +97,9 @@ export default function BastionTerminal() {
         }
         return;
       }
-      term.write(new Uint8Array(ev.data));
+      const data = new Uint8Array(ev.data);
+      pushTerminalOutput(data);
+      term.write(data);
     };
     ws.onclose = () => {
       if (!opened) {

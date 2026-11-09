@@ -20,6 +20,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/config"
+	aiassistanthandler "cnb.cool/liumou178/GoPanel/internal/handler/aiassistant"
 	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
 	authhandler "cnb.cool/liumou178/GoPanel/internal/handler/auth"
 	backuphandler "cnb.cool/liumou178/GoPanel/internal/handler/backup"
@@ -240,6 +241,7 @@ func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
 	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
 	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
 	cronhandler.New().Register(authed.Group(`/cron`))
+	aiassistanthandler.New().Register(authed.Group(`/ai`))
 }
 
 // registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、

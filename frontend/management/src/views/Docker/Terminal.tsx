@@ -12,6 +12,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { nodeScopedWsUrl } from "@/api/client";
+import { pushTerminalOutput } from "@/utils/terminalBuffer";
 import "@xterm/xterm/css/xterm.css";
 import "../Bastion/terminal.css";
 
@@ -80,9 +81,10 @@ export default function DockerTerminal() {
       sendResize();
     };
     ws.onmessage = (ev) => {
-      term.write(
-        typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data),
-      );
+      const data =
+        typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data);
+      pushTerminalOutput(data);
+      term.write(data);
     };
     ws.onclose = () => {
       if (!opened) {

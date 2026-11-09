@@ -66,11 +66,15 @@ func (r *Repo) GetBy(id string) (*taskdata.Task, error) {
 	return &m, nil
 }
 
-// List 分页查询任务（列表不含日志正文，详情接口单独取）
+// List 分页查询任务（列表不含日志正文，详情接口单独取）。
+// query 为 nil 时按「全部、默认分页」处理（与 buildQueryOf 的 nil 兜底一致）。
 func (r *Repo) List(query *taskdata.QueryRequest) ([]*taskdata.Task, int64, error) {
 	dbx, err := r.db()
 	if err != nil {
 		return nil, 0, err
+	}
+	if query == nil {
+		query = &taskdata.QueryRequest{Page: 1, Size: 20}
 	}
 	// 列表只回结构化字段：日志正文与命令行（commands）可能很长，
 	// 都属于「点开详情才需要」的内容，不进列表响应

@@ -49,9 +49,11 @@ func (r *Repo) List(params *operationlog.ListParams) ([]*ngingdata.OperationLog,
 	}
 	if params.Path != `` {
 		// 路径关键字：% 与 _ 是 LIKE 通配符，用户输入里出现就转义，
-		// 否则搜 "/api/a_b" 会把 "/api/axb" 一起捞出来
+		// 否则搜 "/api/a_b" 会把 "/api/axb" 一起捞出来。
+		// SQLite 的 LIKE 默认无转义字符（MySQL / PostgreSQL 默认为 \），
+		// 必须显式 ESCAPE 才能让 \_ 生效。
 		like := `%` + escapeLike(params.Path) + `%`
-		query = query.Where(`path LIKE ?`, like)
+		query = query.Where(`path LIKE ? ESCAPE '\'`, like)
 	}
 	rows := []*ngingdata.OperationLog{}
 	p, err := util.Paginate(query, &pagination.Params{Page: params.Page, Size: params.Size, Order: `-created`}, &rows)

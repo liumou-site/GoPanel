@@ -12,6 +12,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { nodeScopedWsUrl } from "@/api/client";
+import { pushTerminalOutput } from "@/utils/terminalBuffer";
 import "../Bastion/terminal.css";
 import TerminalAccessAlert from "./TerminalAccessAlert";
 
@@ -82,9 +83,10 @@ export default function HostTerminal() {
       sendResize();
     };
     ws.onmessage = (ev) => {
-      term.write(
-        typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data),
-      );
+      const data =
+        typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data);
+      pushTerminalOutput(data);
+      term.write(data);
     };
     ws.onclose = () => {
       if (!opened) {

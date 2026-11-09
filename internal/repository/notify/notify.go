@@ -51,11 +51,15 @@ func (r *Repo) ListSince(sinceID int64, limit int) ([]*notifydata.Message, error
 	return rows, err
 }
 
-// ListBy 通知中心分页查询（级别 / 已读筛选），返回当前筛选总数
+// ListBy 通知中心分页查询（级别 / 已读筛选），返回当前筛选总数。
+// query 为 nil 时按「全部、默认分页」处理（与 buildQueryOf 的 nil 兜底一致）。
 func (r *Repo) ListBy(query *notifydata.QueryRequest) ([]*notifydata.Message, int64, error) {
 	dbx, err := r.db()
 	if err != nil {
 		return nil, 0, err
+	}
+	if query == nil {
+		query = &notifydata.QueryRequest{Page: 1, Size: 20}
 	}
 	tx := buildQueryOf(dbx, query)
 	var total int64

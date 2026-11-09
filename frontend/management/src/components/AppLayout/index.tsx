@@ -9,6 +9,7 @@ import { menuTree } from "@/router/menu";
 import HeaderBar from "./HeaderBar";
 import BackgroundLayer from "@/components/BackgroundLayer";
 import SettingDrawer from "./SettingDrawer";
+import AiAssistant from "@/components/AiAssistant";
 import { NodeBanner } from "@/components/NodeSwitcher";
 import { useSelectDropdownFix } from "@/hooks/useSelectDropdownFix";
 
@@ -108,6 +109,7 @@ export default function AppLayout() {
         </Layout>
       </Layout>
       <SettingDrawer />
+      <AiAssistant />
     </Layout>
   );
 }
