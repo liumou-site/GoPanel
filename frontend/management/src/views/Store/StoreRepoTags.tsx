@@ -145,8 +145,9 @@ export default function StoreRepoTags({
           message={error}
           description={
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              将回退使用应用注册的版本
-              {registeredVersion ? `（${registeredVersion}）` : ""}，可稍后重试
+              平台版本列表暂不可用：本次按应用注册的版本
+              {registeredVersion ? `（${registeredVersion}）` : ""}
+              安装，可稍后重试
             </Typography.Text>
           }
         />
@@ -165,9 +166,10 @@ export default function StoreRepoTags({
             type="secondary"
             style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
           >
-            默认安装{platformLabel}最新发布的版本；应用注册版本
+            默认安装{platformLabel}最新发布的 tag，选哪个版本镜像 tag 就是哪个；
+            应用注册版本
             {registeredVersion ? `（${registeredVersion}）` : ""}
-            可能滞后，可按需回退
+            仅在平台列表不可用时兜底
           </Typography.Paragraph>
         </>
       ) : (

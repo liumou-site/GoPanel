@@ -57,11 +57,11 @@
 #         - !reference [.lint-frontend-cnb]
 #         - !reference [.check-posix-sh-cnb]
 #         - !reference [.check-dev-multistage-cnb]
-#         - !reference [.check-dockerfile-from-args-cnb]
-#         - !reference [.check-mirror-coverage-cnb]
 #         # PR 分支外围改动安全门禁（只读：触发条件 / 落点 / 门禁强度不可被 PR 分支改动）
 #         - !reference [.check-pr-branch-safeguards-cnb]
 #   （2026-09-30 起 .check-base-images-cnb 已随「移除镜像制作」从 .cnb/checks.yml 删除；
+#     2026-11-10 起 .check-dockerfile-from-args-cnb / .check-mirror-coverage-cnb 也随
+#     「流水线仅产二进制、不留任何镜像构建实现」删除；
 #     check-pr-branch-safeguards 片段仍留在 checks.yml，当前无人引用）
 #
 #   ⚠️ ISSUE #75 **没有**把上面那份副本搬回来：用户要的是「与 push 线同口径的

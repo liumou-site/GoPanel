@@ -102,56 +102,22 @@ func TestResolveStoreAppVersionExplicitTag(t *testing.T) {
 	}
 }
 
-func TestResolveStoreAppVersionWithoutVersionPlaceholder(t *testing.T) {
+// TestResolveStoreAppVersionIgnoresImageTemplate 版本口径不再判断镜像是否
+// 引用版本占位符：未选 tag 时一律取平台最新 tag，应用描述负责让镜像跟随。
+func TestResolveStoreAppVersionIgnoresImageTemplate(t *testing.T) {
 	stubVersionTags(t, &StoreRepoTagsResult{Platform: `cnb`, Tags: []StoreRepoTag{{Name: `v1.9.1`}}}, nil)
 	spec := &StoreAppSpec{
 		Ident:    `demo`,
 		Version:  `1.0.0`,
 		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.cnb.cool/owner/demo:latest`, Default: true}},
 	}
-	// 镜像写死 tag：默认版本不覆盖（否则安装记录与实际镜像脱节）
 	tag, warnings, err := resolveStoreAppVersion(versionTagApp(), spec, &StoreApplyRequest{})
-	if err != nil || tag != `` || len(warnings) != 0 {
-		t.Fatalf("镜像不随版本变化时不应覆盖安装版本: tag=%q warnings=%v err=%v", tag, warnings, err)
+	if err != nil || tag != `v1.9.1` || len(warnings) != 0 {
+		t.Fatalf("未选 tag 时应取平台最新 tag: tag=%q warnings=%v err=%v", tag, warnings, err)
 	}
-	// 显式选定版本：仍然允许（用户可能只想对齐记录），但要提示镜像不受影响
 	tag, warnings, err = resolveStoreAppVersion(versionTagApp(), spec, &StoreApplyRequest{Version: `v1.9.1`})
-	if err != nil || tag != `v1.9.1` {
-		t.Fatalf("显式版本应被接受: tag=%q err=%v", tag, err)
-	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], `未引用版本占位符`) {
-		t.Fatalf("镜像不随版本变化时应给出提示，实际 %v", warnings)
-	}
-}
-
-func TestStoreAppConsumesVersion(t *testing.T) {
-	cases := []struct {
-		name string
-		spec *StoreAppSpec
-		want bool
-	}{
-		{name: "渠道镜像引用内置版本", spec: versionTagSpec(), want: true},
-		{name: "编排引用内置版本", spec: &StoreAppSpec{
-			Compose: "services:\n  a:\n    image: demo:${STORE_APP_VERSION}\n",
-		}, want: true},
-		{name: "编排引用 VERSION 占位", spec: &StoreAppSpec{
-			Compose: "services:\n  a:\n    image: demo:${VERSION}\n",
-		}, want: true},
-		{name: "二进制下载地址硬编码描述版本", spec: &StoreAppSpec{
-			Version: `1.2.3`,
-			Binary:  &StoreBinary{URL: `https://example.com/download/v1.2.3/app.tar.gz`},
-		}, want: true},
-		{name: "镜像写死 latest", spec: &StoreAppSpec{
-			Channels: []StoreChannel{{Image: `demo:latest`}},
-		}, want: false},
-		{name: "空描述", spec: nil, want: false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := storeAppConsumesVersion(tc.spec); got != tc.want {
-				t.Fatalf("storeAppConsumesVersion() = %v, 期望 %v", got, tc.want)
-			}
-		})
+	if err != nil || tag != `v1.9.1` || len(warnings) != 0 {
+		t.Fatalf("显式 tag 应原样采用: tag=%q warnings=%v err=%v", tag, warnings, err)
 	}
 }
 

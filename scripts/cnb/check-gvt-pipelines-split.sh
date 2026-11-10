@@ -94,7 +94,7 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 		#  包含多条 pipeline……多条 pipeline 会并发执行」）：
 		#    a) `- !reference [.gvt-hook-xxx-cnb]` —— 整块挂片段（缩进 + 短横线）；
 		#    b) `- name: gvt-backend` —— **展开写法**：字段逐一照抄，只是多一个
-		#       stages 前置项（例如「等依赖缓存就绪」的 await stage，ISSUE #160 二轮）。
+		#       stages 前置项（历史上用于插「等依赖缓存就绪」的 await stage）。
 		#  ⚠️ 两种都要认：只认 ①a 时，任何展开写法都会判成 `NO_SPLIT refs=0` ——
 		#     报的是「没拆开」，实际是「判定脚本没跟上写法」。那种红比不判还坏，
 		#     它会逼下一轮的人把 await 拆掉来迁就门禁。

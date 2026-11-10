@@ -87,6 +87,11 @@ func (s *StoreService) exportRenderWarnings(src *storeExportSource) []string {
 // 变量表取自本机 .env（安装时写入的实际值），.env 缺失时按应用描述默认值兜底。
 func (s *StoreService) exportSpec(src *storeExportSource) *StoreAppSpec {
 	envVars := s.exportEnvVars(src.workDir)
+	// 该内置变量随「安装版本即镜像 tag」改造引入，历史安装的 .env 里没有：
+	// 用 CHANNEL_IMAGE 的实际 tag 段补齐，否则导出镜像会被渲染成 `repo:`（空 tag）
+	if strings.TrimSpace(envVars[storeVarImageTag]) == `` {
+		envVars[storeVarImageTag] = storeImageTagOf(envVars[storeVarChannelImage])
+	}
 	spec := *src.spec
 	spec.Types = []string{src.typ}
 	spec.Type = src.typ

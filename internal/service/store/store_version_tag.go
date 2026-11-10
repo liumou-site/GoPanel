@@ -139,30 +139,23 @@ func storeAppTagsSupported(app *storedata.App) (bool, string) {
 }
 
 // resolveStoreAppVersion 解析本次安装版本，返回选定的 tag 与需要提示的告警。
+//   - 渠道声明滚动标签（开发版）：镜像 tag 固定跟随该标签，安装版本不参与渲染；
 //   - 请求带 version：必须命中平台 tag 列表（校验失败报错，避免任意字符串注入镜像）；
-//   - 请求不带 version：取平台最新 tag（列表首位），平台不可用 / 应用镜像不随
-//     版本变化时返回空串，由调用方沿用应用注册版本。
+//   - 请求不带 version：取平台最新 tag（列表首位）；
+//   - 平台不可用 / 列表为空：返回空串，由调用方沿用应用注册版本（只告警不阻断）。
+//
+// 这里不再判断「应用镜像是否真的引用版本」——版本即镜像 tag 是唯一口径，
+// 应用描述必须自己引用 `${STORE_IMAGE_TAG}` / `${STORE_APP_VERSION}`。
 func resolveStoreAppVersion(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest) (string, []string, error) {
-	// 渠道声明了滚动标签（如开发版 dev）：镜像 tag 固定跟随该标签，
-	// 安装版本不参与镜像渲染，忽略请求携带的 tag（不再校验平台版本列表）
 	if storeChannelHasRollingTag(spec, req.Channel) {
 		return ``, nil, nil
 	}
-	tag := strings.TrimSpace(req.Version)
 	result, err := storeVersionTagFetcher(app, spec)
-	if tag != `` {
-		selected, warnings, resolveErr := resolveExplicitStoreVersion(tag, result, err)
-		if resolveErr == nil && !storeAppConsumesVersion(spec) {
-			warnings = append(warnings, fmt.Sprintf(
-				`应用声明的镜像 / 下载地址未引用版本占位符（${STORE_APP_VERSION}），选定版本 %s 不会改变实际拉取的镜像标签`, tag))
-		}
-		return selected, warnings, resolveErr
+	if tag := strings.TrimSpace(req.Version); tag != `` {
+		return resolveExplicitStoreVersion(tag, result, err)
 	}
 	if err != nil || result == nil || len(result.Tags) == 0 {
 		return ``, storeVersionFallbackWarnings(app, spec, err), nil
-	}
-	if !storeAppConsumesVersion(spec) {
-		return ``, nil, nil
 	}
 	return result.Tags[0].Name, nil, nil
 }
@@ -198,47 +191,6 @@ func storeVersionFallbackWarnings(app *storedata.App, spec *StoreAppSpec, err er
 		reason = err.Error()
 	}
 	return []string{fmt.Sprintf(`获取平台版本列表失败（%s），本次按应用注册版本 %s 安装`, reason, version)}
-}
-
-// storeAppConsumesVersion 应用的镜像 / 下载地址是否真的随版本变化：
-// 引用 ${STORE_APP_VERSION}、${VERSION} 占位符，或二进制下载地址里硬编码了
-// 描述版本（storeBinaryResolveVersion 会按选定 tag 改写该段）。
-func storeAppConsumesVersion(spec *StoreAppSpec) bool {
-	if spec == nil {
-		return false
-	}
-	texts := make([]string, 0, len(spec.Channels)+3)
-	texts = append(texts, spec.Compose)
-	for _, channel := range spec.Channels {
-		texts = append(texts, channel.Image)
-	}
-	for _, text := range texts {
-		if storeTextHasVersionPlaceholder(text) {
-			return true
-		}
-	}
-	if spec.Binary == nil {
-		return false
-	}
-	texts = texts[:0]
-	texts = append(texts, spec.Binary.URL, spec.Binary.BinaryPath)
-	for _, text := range texts {
-		if storeTextHasVersionPlaceholder(text) {
-			return true
-		}
-		if spec.Version != `` && strings.Contains(text, spec.Version) {
-			return true
-		}
-	}
-	return false
-}
-
-// storeTextHasVersionPlaceholder 文本是否引用版本占位符
-// （STORE_IMAGE_TAG 同样随安装版本变化：稳定版取版本 tag，开发版取滚动标签）
-func storeTextHasVersionPlaceholder(text string) bool {
-	return strings.Contains(text, `${STORE_APP_VERSION}`) ||
-		strings.Contains(text, `${VERSION}`) ||
-		strings.Contains(text, `${STORE_IMAGE_TAG}`)
 }
 
 // storeInstallVersion 安装记录版本：选定 tag 优先，否则应用描述版本

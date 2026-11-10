@@ -431,10 +431,10 @@ else
 fi
 
 # ------------------------------------------------------------
-# 6. 镜像门禁脚本必须仍然存在（防止 PR 分支把门禁悄悄删掉/注水）
+# 6. 门禁脚本必须仍然存在（防止 PR 分支把门禁悄悄删掉/注水）
 for f in scripts/cnb/check-posix-sh.sh scripts/cnb/check-yaml-script-posix.sh \
 	scripts/cnb/check-dev-multistage.sh \
-	scripts/cnb/check-dockerfile-from-args.sh scripts/cnb/sourced-guard.sh; do
+	scripts/cnb/sourced-guard.sh; do
 	[ -f "$f" ] && ok "门禁脚本在位：$f" || bad "门禁脚本缺失（PR 分支不得削弱门禁）：$f"
 done
 
@@ -451,12 +451,12 @@ done
 #       与 .cnb/pr.yml 的归档方式一致；恢复 PR 线时去掉行首 `# ` 即可。
 #     同时把 #204 新增/收口的门禁脚本并进清单，
 #       避免后续再出现「新脚本没登记 → 逃离退出口径比对」：
-#         · check-mirror-coverage.sh（本次加固：npm 生效面 / .npmrc / apt / pip）
 #         · check-pr-branch-safeguards.sh（本文件）
 #         · check-posix-sh.sh 的清单同步覆盖（见该脚本）
+#     ⚠️ 2026-11-10：check-dockerfile-from-args.sh / check-mirror-coverage.sh 已随
+#        「流水线仅产二进制、不留镜像构建实现」删除，不再比对。
 for f in scripts/cnb/check-posix-sh.sh scripts/cnb/check-yaml-script-posix.sh \
 	scripts/cnb/check-dev-multistage.sh \
-	scripts/cnb/check-dockerfile-from-args.sh scripts/cnb/check-mirror-coverage.sh \
 	scripts/cnb/check-pr-branch-safeguards.sh; do
 	[ -f "$f" ] || continue
 	if ! git cat-file -e "$BASE_REF:$f" 2>/dev/null; then

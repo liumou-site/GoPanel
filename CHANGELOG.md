@@ -1,23 +1,84 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-10 流水线：移除全部 Docker 镜像构建实现（只保留二进制交付）
+
+1. 动因：流水线目前**只产出二进制构建产物**（Release `dev` / tag 发布的三架构
+   压缩包 + SHA256SUMS），2026-09-30 起也已不再制作产品镜像；但仓库里仍散落着
+   镜像构建的残留 —— gvt docker 配方、镜像发布工作流、专供 Dockerfile 的两条
+   门禁，以及只对 docker build 生效的 `.dockerignore`。按要求**一件都不保留**。
+2. 删除的文件：
+   · `.github/workflows/release-docker-image.yml`（GitHub 侧多架构镜像构建 + 推送；
+     它引用的 `./Dockerfile` 早已不存在）；
+   · `.gvt/docker/`（`config.toml` + `images/gopanel-backend.toml` /
+     `images/gopanel-frontend.toml`，指向已删除的 `docker/prebuilt/Dockerfile.*`）；
+   · `.dockerignore`（只对 docker build 生效，无构建即无对象）；
+   · `scripts/cnb/check-dockerfile-from-args.sh`（多阶段 `ARG` 作用域门禁）与
+     `scripts/cnb/check-mirror-coverage.sh`（Dockerfile 内 apk / npm / go / apt /
+     pip 加速覆盖门禁）—— 两者都只服务 Dockerfile，仓库内已无 Dockerfile；
+   · `docker/` 空目录（上一轮删除 `Dockerfile.deps` 后已空）。
+3. 流水线与门禁：`.cnb/checks.yml` 的 `.check-dockerfile-from-args-cnb` /
+   `.check-mirror-coverage-cnb` 两个片段删除（本就只在 pr.yml 的归档注释里被引用）；
+   `.cnb/pr.yml` 归档段同步；`check-pr-branch-safeguards.sh` 的脚本清单去掉这两个
+   文件，避免「门禁脚本缺失」假红。
+4. 反向红线：`check-dev-multistage.sh` 的 B 段改为断言「仓库内不存在任何
+   Dockerfile / `.dockerignore` / `.gvt/docker/config.toml` / GitHub 镜像工作流」，
+   再出现即判红 —— 交付形态回到镜像必须先改这条断言，避免静默回退。
+5. 文档与注释同步：`.cnb.yml`、`.cnb/dev.yml`、`.cnb/dev-produce.yml`、
+   `check-dev-multistage.sh` 头部与 `.gitignore`（去掉 `/.docker-config/` 段）一并
+   改写；产品侧「Docker 管理」功能（`internal/service/docker`、应用商店镜像拉取）
+   与本轮无关，不受影响。
+6. 验证：`check-dev-multistage.sh` / `check-posix-sh.sh` /
+   `check-yaml-script-posix.sh` / `check-gvt-pipelines-split.sh` 全部运行，
+   无新增失败项（仅剩改动前就存在的 go_nilaway 注释与 go.mod 版本两项）；
+   `.cnb/**` 与 `.cnb.yml` 均通过 YAML 解析。
+
+### 2026-11-10 流水线：移除依赖缓存基础镜像任务（dev-base-image）
+
+1. 动因：master push 的并行流水线里有一条 **dev-base-image**（ISSUE #160）——把
+   「Go 模块缓存 + 前端依赖」固化成镜像、按依赖指纹决定重建或跳过，再用
+   `cnb:resolve` / `cnb:await` 与构建线配对，让三条线开头都先等缓存就绪。按
+   「流水线不需要 dev-base-image 任务了」整条删除：该任务每轮 push 都要占一次
+   节点、付一次等待，指纹命中时只是「判一下、跳过」，收益已不匹配成本。
+2. 删除的流水线项与片段：`.cnb/dev.yml` 的 `- !reference [.base-image-cnb]`、
+   dev-binary 开头的等待 stage、两条 gvt 流水线的等待 stage；
+   `.cnb/dev-produce.yml` 的 `.base-image-cnb` / `.dev-await-base-image-cnb` /
+   `.gvt-await-deps-cache-cnb`。dev-binary / gvt-backend / gvt-frontend 此后各自
+   直接开工，不再有任何 `cnb:await` / `cnb:resolve` 配对。
+3. 删除的文件：`scripts/cnb/base-image.sh`（prepare / build / use 三模式）、
+   `docker/base/Dockerfile.deps`（缓存镜像构建定义，`docker/base/` 随之为空）。
+4. gvt 两条流水线回到**整块引用片段**（`.gvt-hook-backend-cnb` /
+   `.gvt-hook-frontend-cnb`）：此前显式展开只为在检查 stage 前插等待 stage，
+   现在恢复单一声明处，改口径只改一处。
+5. 缓存口径保留：`scripts/cnb/cache-root.sh` 仍是唯一计算处 ——
+   `build-binaries.sh` 写 `<缓存根>/paths/pkg/mod`，`gvt-hook-check.sh` 目录存在时
+   照旧挂进检查镜像（缺失则由镜像自己联网装，结论不变）；只是不再跨节点预取。
+6. 门禁：`check-dev-multistage.sh` 的 C.4 / C.4b 由「断言机制在位」改为「断言删干净」
+   —— 片段、脚本、Dockerfile 不得复活，dev.yml 不得再挂旧片段，且
+   `cnb:await` / `cnb:resolve` 必须成对消失（只删一边会被平台死锁检测判红）。
+   全量运行无新增失败项（仅剩改动前就存在的 go_nilaway 注释与 go.mod 版本两项）。
+
 ### 2026-11-10 应用商店：安装版本即镜像 tag（开发版滚动标签由规范声明）
 
 1. 动因：应用把镜像 tag 声明成独立的 `*_TAG` 参数（如 DDNS-Go 的 `DDNS_GO_TAG`），
    安装向导因此出现「安装版本」与「镜像标签」两套选择：选了 `v1.0.0`，实际仍拉
    `:dev`；安装记录写的又是描述文件里的兜底版本，卡片版本与用户的选择对不上。
 2. 规范新增（app.toml）：顶层 `dev`（是否发布开发版）与 `dev_tag`（开发版默认
-   滚动标签，`dev = true` 时必填，按合法镜像 tag 校验）；`[[channels]]` 新增可选
-   `tag` 为单个渠道指定滚动标签。`dev = true` 而渠道未声明开发版时，面板自动补
-   一个开发版渠道并沿用缺省渠道的镜像模板。
+   滚动标签，按合法镜像 tag 校验，两者必须成对声明，只写其一解析即报错）；
+   `[[channels]]` 新增可选 `tag` 为单个渠道指定滚动标签。`dev = true` 而渠道未
+   声明开发版时，面板自动补一个开发版渠道并沿用缺省渠道的镜像模板。
 3. 新增内置变量 `${STORE_IMAGE_TAG}`：稳定版 / 测试版取用户选定的版本 tag，开发版
    固定取滚动标签（如 `dev`）。渠道镜像统一写 `${IMAGE}:${STORE_IMAGE_TAG}` 即可，
-   应用不必再声明独立的镜像标签参数；「镜像是否随版本变化」的判定同步识别该占位符。
-4. 安装与记录：选中带滚动标签的渠道时忽略请求里的版本 tag（不再校验平台 tag 列表），
+   应用不必再声明独立的镜像标签参数。
+4. 版本口径收敛，清理历史兼容：删除「应用镜像是否真的引用版本占位符」的判定与
+   提示（未选 tag 时一律取平台最新 tag）；删除 `${VERSION}` 历史别名，二进制地址
+   也不再改写「硬编码描述版本」——版本占位符只剩 `${STORE_APP_VERSION}` 与
+   `${STORE_IMAGE_TAG}` 两种写法，文档示例同步改为统一口径。
+5. 安装与记录：选中带滚动标签的渠道时忽略请求里的版本 tag（不再校验平台 tag 列表），
    安装记录版本落滚动标签；「安装中」占位记录与安装完成记录都取用户所选版本，
    不再写描述文件的兜底版本，已安装卡片的版本标签与实际选择一致。
-5. 前端：开发版渠道下「安装版本」区块改为展示固定的滚动标签并说明原因，不再展示
+6. 前端：开发版渠道下「安装版本」区块改为展示固定的滚动标签并说明原因，不再展示
    平台 tag 下拉；渠道滚动标签随 `channel_list[].tag` 下发。
-6. 兼容：未声明 `dev` / `dev_tag` / `channels[].tag` 的应用行为不变；接口仅新增
+7. 兼容：未声明 `dev` / `dev_tag` / `channels[].tag` 的应用行为不变；接口仅新增
    可选字段 `channel_list[].tag`，swagger 由 `swag init` 重新生成。新增开发版
    解析 / 渲染 / 安装记录版本用例，`go build`、`go vet`、`go test
    ./internal/service/store/...`、`tsc --noEmit`、`oxlint`、`prettier --check` 全绿。

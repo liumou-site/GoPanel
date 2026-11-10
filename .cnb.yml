@@ -79,6 +79,10 @@
 #                    **制作/推送任何 Docker 镜像**（2026-09-30 起移除镜像制作，
 #                    仅剩二进制交付），docker 仅作为「借 go / node 工具链」的
 #                    载体（见 scripts/cnb/build-binaries.sh 的 MODE=docker 分支）。
+#                    2026-11-10 起连**镜像构建实现**也不再保留：仓库内已无
+#                    任何 Dockerfile、gvt docker 配方（.gvt/docker/）、
+#                    .dockerignore 与 GitHub 镜像发布工作流；门禁
+#                    check-dev-multistage 对此有反向红线（再出现即判红）。
 #                    **push 的规范检查是独立平行线（②③）**：不再把
 #                    lint/check 系列串在交付链上（2026-09-20 的教训 ——
 #                    串在 stages 首位时门禁一红，二进制全 skipped）；
@@ -94,28 +98,18 @@
 #                        （门禁口径变了，最该自检）。
 #                    路径集覆盖不足会造成「改了代码却不构建」的假绿，
 #                    新增产物依赖的路径必须同步补进对应 .paths-*。
-#                    **依赖缓存基础镜像（ISSUE #160）**：push 数组里还有一条
-#                    与 ①②③ 并列的 **dev-base-image** 流水线，专管「把每次
-#                    push 都要全量下载的依赖固化成一层镜像」：
-#                      · 指纹 = sha256(go.mod + go.sum + package-lock.json
-#                        + 缓存 Dockerfile)，**改依赖才重建**，没变就跳过；
-#                      · 缓存镜像推到 CNB 制品库，**跨节点复用**（节点目录缓存
-#                        只在单节点内有效，而 dev 线按 runner.tags 分散多节点）；
-#                      · 它跑完（或跳过）后发 `cnb:resolve`，配的是 dev-binary
-#                        开头 stage 的 `cnb:await` —— 即用户要的「构建任务需要
-#                        等缓存镜像任务完成或跳过才能开始」；
-#                      · 两条线的 ifModify **必须同源**（.paths-binary）：缓存线
-#                        整条不启动就没有 resolve，await 会等不到配对、被平台
-#                        死锁检测判红（详见 .cnb/dev-produce.yml 的 .base-image-cnb）。
-#                      ⚠️ **缓存根一律在工作区之外**（2026-10-14 ISSUE #165）：
-#                        工作区里的模块缓存会被 gvt 的后端检查（模块 dir="."，
-#                        走遍全仓且不读 .gitignore）当成源码逐个报语法错；检查
-#                        容器的 `-v "$PWD:$PWD"` 还会把容器内那份 GOMODCACHE
-#                        覆盖成只读空目录。两处现场都在构建 cnb-709-1k4s01fdm。
-#                      ⚠️ 缓存的**消费者是 Go 侧**：dev-binary 的 Go 段与后端
-#                        规范检查。前端（二进制线的 npm ci、前端规范检查的
-#                        pnpm 链）不吃这份缓存 —— 前端镜像要自己的可写
-#                        node_modules，只读挂进去等于判它必红。
+#                    **依赖缓存基础镜像线已移除（2026-11-10）**：原先还有一条
+#                    与 ①②③ 并列的 **dev-base-image** 流水线（把每次 push 都要
+#                    全量下载的依赖固化成镜像，按依赖指纹决定重建或跳过，再以
+#                    `cnb:resolve` / `cnb:await` 与构建线配对）。按要求整条删除：
+#                    不再有该任务、不再有 await / resolve，依赖下载回归各步骤自身。
+#                    留档与删除清单见 .cnb/dev-produce.yml 顶部「已整条移除」注释。
+#                    ⚠️ **缓存根一律在工作区之外**（2026-10-14 ISSUE #165，仍生效）：
+#                      工作区里的模块缓存会被 gvt 的后端检查（模块 dir="."，
+#                      走遍全仓且不读 .gitignore）当成源码逐个报语法错；检查
+#                      容器的 `-v "$PWD:$PWD"` 还会把容器内那份 GOMODCACHE
+#                      覆盖成只读空目录。两处现场都在构建 cnb-709-1k4s01fdm。
+#                      口径唯一计算处 = scripts/cnb/cache-root.sh。
 #    · pull_request → **gvt 规范检查（PR 拦截，ISSUE #75 启用）**：
 #                     2026-09-22（ISSUE #195）曾因核时开销整条停用，代价是
 #                     「问题只能在合并后才被 push 线发现」—— 合并请求页面全绿、

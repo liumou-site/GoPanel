@@ -10,10 +10,9 @@ import (
 	"strings"
 )
 
-// storeImageVersionTag 从渲染完成的镜像地址提取版本形 tag 作为安装记录版本
-// （如 postgres:18 → 18、mysql:8.4-alpine → 8.4）。非版本形 tag
-// （latest / bookworm 等）返回空串。
-func storeImageVersionTag(image string) string {
+// storeImageTagOf 取镜像地址的 tag 段原始值（不做版本形过滤）；
+// 无 tag 或命中的是 registry 端口（host:5000/img）时返回空串。
+func storeImageTagOf(image string) string {
 	image = strings.TrimSpace(image)
 	if idx := strings.Index(image, `@`); idx >= 0 { // 去掉 digest
 		image = image[:idx]
@@ -24,6 +23,17 @@ func storeImageVersionTag(image string) string {
 	}
 	tag := image[idx+1:]
 	if strings.Contains(tag, `/`) { // 命中的是 registry 端口（host:5000/img）
+		return ``
+	}
+	return tag
+}
+
+// storeImageVersionTag 从渲染完成的镜像地址提取版本形 tag 作为安装记录版本
+// （如 postgres:18 → 18、mysql:8.4-alpine → 8.4）。非版本形 tag
+// （latest / bookworm 等）返回空串。
+func storeImageVersionTag(image string) string {
+	tag := storeImageTagOf(image)
+	if tag == `` {
 		return ``
 	}
 	// 剥离变体后缀（18-bookworm / 8.4-alpine → 18 / 8.4）

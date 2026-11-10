@@ -22,20 +22,26 @@ type storeChannelOptions struct {
 	tag     string // 开发版默认滚动标签（dev_tag）
 }
 
-// resolveStoreDevChannel 解析开发版声明：dev = true 时必须给出 dev_tag，
-// 否则镜像标签无从跟随；dev_tag 单独声明时视为给已声明的开发版渠道补默认标签。
+// resolveStoreDevChannel 解析开发版声明：dev 与 dev_tag 必须成对声明 ——
+// dev = true 表示发布开发版，dev_tag 是开发版默认滚动标签；只写其中一个
+// 一律报错，避免出现「有开关没标签」或「有标签没开关」的半套配置。
 func resolveStoreDevChannel(enabled bool, tag string) (storeChannelOptions, error) {
 	tag = strings.TrimSpace(tag)
-	if tag != `` {
-		if err := validateStoreImageTag(tag); err != nil {
-			return storeChannelOptions{}, err
+	if !enabled {
+		if tag != `` {
+			return storeChannelOptions{}, fmt.Errorf(
+				`声明了 dev_tag 但未开启开发版：请补充 dev = true，或改用 [[channels]] 的 tag 为单个渠道指定滚动标签`)
 		}
+		return storeChannelOptions{}, nil
 	}
-	if enabled && tag == `` {
+	if tag == `` {
 		return storeChannelOptions{}, fmt.Errorf(
 			`开启开发版（dev = true）时必须声明 dev_tag 滚动标签，如 dev_tag = "dev"`)
 	}
-	return storeChannelOptions{enabled: enabled, tag: tag}, nil
+	if err := validateStoreImageTag(tag); err != nil {
+		return storeChannelOptions{}, err
+	}
+	return storeChannelOptions{enabled: true, tag: tag}, nil
 }
 
 // validateStoreImageTag 校验滚动标签可作为镜像 tag：Docker 只允许字母、数字、

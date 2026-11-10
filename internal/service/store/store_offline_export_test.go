@@ -247,5 +247,39 @@ func TestStoreOfflineRemoveSiblingArchives(t *testing.T) {
 	}
 }
 
+// TestStoreExportSpecStaleEnvImageTag 历史安装的 .env 没有 STORE_IMAGE_TAG：
+// 导出时用 CHANNEL_IMAGE 的实际 tag 补齐，镜像地址不会渲染成空 tag
+func TestStoreExportSpecStaleEnvImageTag(t *testing.T) {
+	workDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workDir, `.env`),
+		[]byte(`CHANNEL_IMAGE=registry.example.com/demo:1.4.2`), 0o600); err != nil {
+		t.Fatalf(`写入 .env 失败: %v`, err)
+	}
+	source := `
+ident   = "demo-app"
+version = "1.4.2"
+type    = "docker"
+compose = """
+services:
+  demo:
+    image: ${CHANNEL_IMAGE}
+"""
+[[channels]]
+name    = "stable"
+image   = "registry.example.com/demo:${STORE_IMAGE_TAG}"
+default = true
+`
+	spec, err := ParseStoreApp([]byte(source))
+	if err != nil {
+		t.Fatalf(`解析源描述失败: %v`, err)
+	}
+	exported := (&StoreService{}).exportSpec(&storeExportSource{
+		spec: spec, typ: StoreTypeDocker, version: `1.4.2`, workDir: workDir,
+	})
+	if got := exported.Channels[0].Image; got != `registry.example.com/demo:1.4.2` {
+		t.Fatalf(`缺 STORE_IMAGE_TAG 时应按 CHANNEL_IMAGE 的 tag 补齐，实际：%s`, got)
+	}
+}
+
 // TestStoreExportConfigEndToEnd 端到端：建库建记录后导出配置文件，
 // 校验文件名规范、导出注释头与解析回读（binary 类型，不依赖 docker）

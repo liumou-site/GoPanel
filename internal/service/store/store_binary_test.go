@@ -385,10 +385,9 @@ unit = "[Service]\nExecStart=${BINARY}"
 	}
 }
 
-// TestStoreBinaryResolveVersion 二进制地址版本段对齐：${VERSION} 占位符、
-// 历史硬编码版本按 tag 改写（保留 v 前缀风格）、未选 tag 原样返回。
-// 回归点：商店描述 version 落后于上游发布且旧 Release 已清理时，按 tag
-// 安装的下载地址仍指向旧版本，必然 404。
+// TestStoreBinaryResolveVersion 二进制地址版本占位符解析：唯一写法是
+// `${STORE_APP_VERSION}`（选定 tag 优先，否则描述版本）；地址里硬编码的
+// 版本号与历史 `${VERSION}` 别名都不再被面板改写。
 func TestStoreBinaryResolveVersion(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -397,20 +396,17 @@ func TestStoreBinaryResolveVersion(t *testing.T) {
 		tag   string
 		want  string
 	}{
-		{`显式占位符按 tag 解析`, `https://r.example/d/${VERSION}/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
-		{`显式占位符无 tag 用描述版本`, `https://r.example/d/${VERSION}/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/0.1.1/app.tar.gz`},
-		{`硬编码带 v 改写不重复前缀`, `https://r.example/d/v0.1.1/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
-		{`硬编码不带 v 去掉 tag 前缀`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/0.2.0/app.tar.gz`},
-		{`tag 与描述版本同值不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `v0.1.1`, `https://r.example/d/v0.1.1/app.tar.gz`},
-		{`tag 与描述版本字符串相等不改写`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `0.1.1`, `https://r.example/d/0.1.1/app.tar.gz`},
-		{`未选 tag 原样返回`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`占位符按 tag 解析`, `https://r.example/d/${STORE_APP_VERSION}/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
+		{`无 tag 用描述版本`, `https://r.example/d/${STORE_APP_VERSION}/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/0.1.1/app.tar.gz`},
+		{`硬编码版本不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`历史 VERSION 别名不再解析`, `https://r.example/d/${VERSION}/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/${VERSION}/app.tar.gz`},
 		{`空地址原样返回`, ``, `0.1.1`, `v0.2.0`, ``},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := storeBinaryResolveVersion(tc.value, tc.spec, tc.tag)
 			if got != tc.want {
-				t.Fatalf("版本对齐不符: got=%s want=%s", got, tc.want)
+				t.Fatalf("版本解析不符: got=%s want=%s", got, tc.want)
 			}
 		})
 	}

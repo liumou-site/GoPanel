@@ -78,10 +78,10 @@ func TestParseStoreAppDevTagInvalid(t *testing.T) {
 	}
 }
 
-// TestParseStoreAppDevTagFillsChannel 已声明开发版渠道：未写 tag 时用 dev_tag 补齐
-func TestParseStoreAppDevTagFillsChannel(t *testing.T) {
-	spec := strings.Replace(devChannelSpecTOML, `dev      = true`, ``, 1)
-	spec = spec + "\n[[channels]]\nname  = \"dev\"\nimage = \"${DEMO_IMAGE}:${STORE_IMAGE_TAG}\"\n"
+// TestParseStoreAppDevChannelExplicit 已声明开发版渠道：未写 tag 时用 dev_tag 补齐，
+// 且不再重复自动生成渠道
+func TestParseStoreAppDevChannelExplicit(t *testing.T) {
+	spec := devChannelSpecTOML + "\n[[channels]]\nname  = \"dev\"\nimage = \"${DEMO_IMAGE}:${STORE_IMAGE_TAG}\"\n"
 	parsed, err := ParseStoreApp([]byte(spec))
 	if err != nil {
 		t.Fatalf("解析应用描述失败: %v", err)
@@ -91,6 +91,14 @@ func TestParseStoreAppDevTagFillsChannel(t *testing.T) {
 	}
 	if len(parsed.Channels) != 2 {
 		t.Fatalf("不应重复补充开发版渠道: %+v", parsed.Channels)
+	}
+}
+
+// TestParseStoreAppDevTagWithoutSwitch 只写 dev_tag 不写 dev：拒绝半套配置
+func TestParseStoreAppDevTagWithoutSwitch(t *testing.T) {
+	spec := strings.Replace(devChannelSpecTOML, `dev      = true`, ``, 1)
+	if _, err := ParseStoreApp([]byte(spec)); err == nil {
+		t.Fatal("声明 dev_tag 但未开启 dev 时应解析失败")
 	}
 }
 

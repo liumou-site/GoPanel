@@ -2,16 +2,16 @@
 # ============================================================
 #  CI 工具链与二进制构建自检（ISSUE #138 → 2026-09-30 收敛）
 #
-#  背景：本仓库 2026-09-30 起**只以二进制交付**，不再制作 / 推送任何
-#  Docker 镜像（原 dev-docker-build.sh 与产品 Dockerfile 系列已删除）。
-#  流水线里仍保留的容器形态只有两类，都是 CI 内部机制而非交付物：
-#    · 门禁工具链镜像 docker/dev/Dockerfile.lint（lint-check 用它跑 go vet，
-#      内置 pnpm + 前端依赖，供 lint-frontend 复用）；
-#    · build-binaries.sh / frontend-install.sh 借 go / node 的容器（MODE=docker 分支）。
+#  背景：本仓库 2026-09-30 起**只以二进制交付**；2026-11-10 起更进一步 ——
+#  连 Docker 镜像构建实现也不再保留（产品 / 工具链 / 依赖缓存 Dockerfile、
+#  gvt docker 配方、.dockerignore、GitHub 镜像发布工作流全部删除）。
+#  流水线里仍会「跑容器」，但那是 CI 内部借工具链，不是镜像产物：
+#    · 门禁用 gvt 官方检查镜像（check-backend / check-frontend，挂源码跑 hook）；
+#    · build-binaries.sh / frontend-install.sh 借 go / node 容器（MODE=docker 分支）。
 #  因此本自检聚焦三块：
 #    A. 门禁引擎解析（scripts/cnb/host-engine.sh）与 .cnb/checks.yml 的接入；
-#    B. 门禁工具链镜像 docker/dev/Dockerfile.lint 的多阶段结构
-#       （pnpm 阶段、动态库、构建期断言 —— 历史回归点 7.9 ~ 7.13）；
+#    B. 镜像构建实现的**反向红线**：仓库内不得出现 Dockerfile / gvt docker 配方 /
+#       .dockerignore / GitHub 镜像工作流（2026-11-10 已整体移除）；
 #    C. 二进制构建（build-binaries.sh 原生交叉编译 + 压缩打包 + install.sh）。
 #
 #  用法：bash scripts/cnb/check-dev-multistage.sh
@@ -62,13 +62,25 @@ fi
 
 # ---- B. 门禁执行环境（ISSUE #38：直接用 gvt 官方检查镜像）----
 #  历史上这里是 docker/dev/Dockerfile.lint 自建工具链的多阶段断言（7.9~7.13）。
-#  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-backend / check-frontend），
-#  自定义工具链镜像与那套构建已删除，断言随之改为「真的在用官方镜像」。
-if [ -f docker/dev/Dockerfile.lint ]; then
-	bad "docker/dev/Dockerfile.lint 仍存在 —— 门禁已改用 gvt 官方检查镜像（ISSUE #38），旧工具链应删除"
+#  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-backend / check-frontend）。
+#  2026-11-10（「流水线仅产二进制」）后再收一步：**仓库不再保留任何 Docker 镜像
+#  构建实现** —— 产品 / 工具链 / 依赖缓存 Dockerfile、gvt docker 配方、
+#  .dockerignore 与 GitHub 侧的镜像发布工作流全部删除。下面钉成反向红线，
+#  防止下一次「顺手加回来」把交付形态又拉回镜像。
+_dockerfiles="$(find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.Dockerfile' \) \
+	-not -path './.git/*' -not -path '*/node_modules/*' | sort)"
+if [ -n "$_dockerfiles" ]; then
+	bad "仓库内又出现 Dockerfile：$_dockerfiles —— 交付物只有二进制，镜像构建实现已整体移除（2026-11-10），恢复前先确认真的需要"
 else
-	ok "门禁工具链镜像已删除（docker/dev/Dockerfile.lint），改用 gvt 官方检查镜像"
+	ok "仓库内无任何 Dockerfile（交付物只有二进制，无镜像构建输出）"
 fi
+for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-docker-image.yml; do
+	if [ -e "$_ghost" ]; then
+		bad "$_ghost 又出现了 —— Docker 镜像构建实现已于 2026-11-10 整体删除，不该保留任何入口"
+	else
+		ok "$_ghost 已删除（无镜像构建入口）"
+	fi
+done
 for pat in 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 	if grep -qF -- "$pat" .cnb/checks.yml; then
 		ok ".cnb/checks.yml 引用 $pat（工具链由官方检查镜像提供）"
@@ -1048,8 +1060,8 @@ done
 for _pair in "paths-gvt-backend:gvt-hook-backend-cnb" "paths-gvt-frontend:gvt-hook-frontend-cnb"; do
 	_ps="${_pair%%:*}"
 	_frag="${_pair##*:}"
-	#  ⚠️ 两处都要看（ISSUE #160 二轮起 gvt 流水线是**展开写法**）：
-	#     片段定义在 produce 文件里；实际接线（ifModify）在 dev.yml 的流水线项上。
+	#  ⚠️ 两处都要看：gvt 流水线两种写法都合法（整块 !reference / 字段显式展开），
+	#     片段定义在 produce 文件里，展开写法时接线（ifModify）在 dev.yml 的流水线项上。
 	#     只看片段会得到一句「未挂 .paths-*」的假红 —— 而它明明挂在 dev.yml 上。
 	_blk="$(awk -v k="^\\.$_frag:" '
 		$0 ~ k { f=1; print; next }
@@ -1110,9 +1122,9 @@ if [ -f "$jobs_helper" ]; then
 	ok "流水线拆分判定辅助脚本在位（$jobs_helper，POSIX sh + awk，无 python/node 依赖）"
 fi
 # 对应流水线必须真的在 push 数组里（定义了却没人挂 = 白拆）
-#  ⚠️ 两种接线形态都算在位（ISSUE #160 二轮）：
-#    · 引用写法：`- !reference [.gvt-hook-backend-cnb]`；
-#    · 展开写法：`- name: gvt-backend`（字段逐字照抄，只是多一个 await 前置 stage）。
+#  ⚠️ 两种接线形态都算在位：
+#    · 引用写法：`- !reference [.gvt-hook-backend-cnb]`（当前形态，2026-11-10 起）；
+#    · 展开写法：`- name: gvt-backend`（字段逐字照抄，历史上是为了插等待 stage）。
 #    只认前者时，任何展开写法都会得到「片段定义了却没人引用」的假红。
 for _pair in "gvt-hook-backend-cnb:gvt-backend" "gvt-hook-frontend-cnb:gvt-frontend"; do
 	_frag="${_pair%%:*}"
@@ -1715,156 +1727,59 @@ else
 	ok "概览页不报「Σ 镜像累计大小」（引擎无该字段，编一个数字出来就是假口径）"
 fi
 
-# ---- C.4 依赖缓存基础镜像线门禁（2026-10-14，ISSUE #160）----
-#  诉求：「PUSH 构建每次都全量下载依赖 → 加个基础镜像；go.mod 变了才重建；
-#         构建任务要等缓存镜像任务完成**或跳过**才能开始」。
-#  这一节钉住三件事，防的都是「看起来还在、其实已经失效」的静默退化：
-#    ① 缓存线是**独立并行流水线**，且带 resolve；
-#    ② 构建线（dev-binary）第一个 stage 是 await + use，且 await 与 resolve
-#       的 key 完全一致（key 打错 = 永远等不到配对，只能靠平台死锁检测兜底）；
-#    ③ 两条线的 ifModify **必须同源**（.paths-binary）—— 不同源会出现
-#       「二进制线启动、缓存线整条不启动」⇒ await 无配对 ⇒ `dead lock found.`。
-#      这是本条设计里最容易写错、且报错最不可读的一处。
+# ---- C.4 依赖缓存基础镜像线**已移除**的反向门禁（2026-11-10）----
+#  原机制（ISSUE #160）：一条独立并行流水线 dev-base-image 把「Go 模块缓存 +
+#  前端依赖」固化成镜像（按依赖指纹重建或跳过、推制品库供跨节点复用），
+#  dev-binary 与两条 gvt 流水线开头各挂 `cnb:await` 等它 `cnb:resolve`，
+#  再 `base-image.sh use` 把缓存取进缓存根。按要求**整条删除**。
+#  这一节钉的是「删干净」，防两种半截状态：
+#    ① 死灰复燃：片段 / 脚本 / Dockerfile 又回来了，却没人维护；
+#    ② 只删一边：await 还在、resolve 没了（或反之）—— 等待方永远等不到配对，
+#       平台死锁检测抛 `dead lock found.`，报错还看不出真实原因。
 BASE_IMAGE=scripts/cnb/base-image.sh
 BASE_DOCKERFILE=docker/base/Dockerfile.deps
 if [ -f "$BASE_IMAGE" ]; then
-	ok "存在依赖缓存镜像脚本 $BASE_IMAGE（ISSUE #160）"
-	for pat in 'prepare' 'build' 'use' 'sha256sum' 'docker login' 'GOMODCACHE'; do
-		if grep -qF -- "$pat" "$BASE_IMAGE"; then
-			ok "base-image.sh 保留关键行为：$pat"
-		else
-			bad "base-image.sh 缺少关键行为：$pat —— 指纹判定/复用会失效"
-		fi
-	done
-	# 指纹必须真的把 go.mod / go.sum 算进去（用户诉求的落点：「go.mod 有变动则重新构建」）
-	for pat in 'go.mod' 'go.sum' 'pnpm-lock.yaml'; do
-		if grep -qF -- "$pat" "$BASE_IMAGE"; then
-			ok "base-image.sh 指纹纳入 $pat（依赖变动才重建）"
-		else
-			bad "base-image.sh 指纹未纳入 $pat —— 「依赖变了才重建」不成立"
-		fi
-	done
+	bad "依赖缓存镜像脚本 $BASE_IMAGE 又回来了 —— dev-base-image 任务已于 2026-11-10 移除；要恢复就连流水线一起恢复（留档见 .cnb/dev-produce.yml 顶部）"
 else
-	bad "缺少 $BASE_IMAGE —— ISSUE #160 的基础镜像机制没有实现"
+	ok "$BASE_IMAGE 已删除（依赖缓存镜像线整体移除）"
 fi
 if [ -f "$BASE_DOCKERFILE" ]; then
-	ok "存在缓存镜像构建定义 $BASE_DOCKERFILE"
-	for pat in 'go mod download' 'pnpm install' 'GOMODCACHE' 'TARGET_PLATFORMS'; do
-		if grep -qF -- "$pat" "$BASE_DOCKERFILE"; then
-			ok "Dockerfile.deps 具备要素：$pat"
-		else
-			bad "Dockerfile.deps 缺少要素：$pat —— 缓存内容与编译口径不一致，等于白缓存"
-		fi
-	done
+	bad "缓存镜像构建定义 $BASE_DOCKERFILE 又回来了 —— 既没有流水线构建它，也没有消费者"
 else
-	bad "缺少 $BASE_DOCKERFILE —— 缓存镜像没有构建定义"
+	ok "$BASE_DOCKERFILE 已删除（缓存镜像没有构建定义，也没有消费者）"
 fi
-# ① 缓存线是独立流水线，且必须发 resolve
-if grep -q '^\.base-image-cnb:' .cnb/dev-produce.yml; then
-	ok ".cnb/dev-produce.yml 定义了 .base-image-cnb（独立缓存流水线）"
-	_blk="$(awk '/^\.base-image-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.base-image-cnb:/)exit} f' .cnb/dev-produce.yml)"
-	if printf '%s' "$_blk" | grep -qF 'type: cnb:resolve'; then
-		ok ".base-image-cnb 末尾发 cnb:resolve（await 方唯一的解锁来源）"
+for _frag in base-image-cnb dev-await-base-image-cnb gvt-await-deps-cache-cnb; do
+	if grep -q "^\.$_frag:" .cnb/dev-produce.yml; then
+		bad ".cnb/dev-produce.yml 又定义了 .$_frag —— 缓存镜像线已移除，恢复前先确认真的还需要（每轮 push 都要付一次节点与等待成本）"
 	else
-		bad ".base-image-cnb 没有 cnb:resolve —— 构建线的 await 会等不到配对，被死锁检测判红"
+		ok ".cnb/dev-produce.yml 不再定义 .$_frag"
 	fi
-	if printf '%s' "$_blk" | grep -q 'ifModify: !reference \[\.paths-binary\]'; then
-		ok ".base-image-cnb 的 ifModify 与 dev-binary 同源（.paths-binary）"
-	else
-		bad ".base-image-cnb 的 ifModify 与 dev-binary 不同源 —— 「二进制线启动、缓存线不启动」会让 await 死锁判红"
-	fi
-else
-	bad ".cnb/dev-produce.yml 缺少 .base-image-cnb —— 缓存镜像没有流水线可挂"
-fi
-if grep -q '^\.dev-await-base-image-cnb:' .cnb/dev-produce.yml; then
-	ok ".cnb/dev-produce.yml 定义了 .dev-await-base-image-cnb（构建线的等待步）"
-	_ablk="$(awk '/^\.dev-await-base-image-cnb:/{f=1} f&&/^[^[:space:]]/{if(NR>1&&!/^\.dev-await-base-image-cnb:/)exit} f' .cnb/dev-produce.yml)"
-	if printf '%s' "$_ablk" | grep -qF 'type: cnb:await'; then
-		ok "构建线用 cnb:await 等缓存镜像（用户诉求：等完成或跳过）"
-	else
-		bad "构建线缺少 cnb:await —— 会在缓存没就绪时就去取缓存（取到空气）"
-	fi
-	if printf '%s' "$_ablk" | grep -q 'base-image.sh use'; then
-		ok "构建线 await 之后复用缓存（base-image.sh use）"
-	else
-		bad "构建线 await 之后没有复用缓存 —— 等了却不用，等于白加一道等待"
-	fi
-else
-	bad ".cnb/dev-produce.yml 缺少 .dev-await-base-image-cnb —— 构建线没有等待/复用步"
-fi
-# ② await / resolve 的 key 必须一致（打错就是一个「看不出所以然」的判红）
-if [ -f "$BASE_IMAGE" ] || grep -q '^\.base-image-cnb:' .cnb/dev-produce.yml; then
-	_await_key="$(grep -A3 'type: cnb:await' .cnb/dev-produce.yml | grep -oE 'key: [A-Za-z0-9._-]+' | head -1 | awk '{print $2}')"
-	_resolve_key="$(grep -A3 'type: cnb:resolve' .cnb/dev-produce.yml | grep -oE 'key: [A-Za-z0-9._-]+' | head -1 | awk '{print $2}')"
-	if [ -n "$_await_key" ] && [ "$_await_key" = "$_resolve_key" ]; then
-		ok "await / resolve 的 key 一致（$_await_key）"
-	else
-		bad "await / resolve 的 key 不一致（await=${_await_key:-空} resolve=${_resolve_key:-空}）—— 永远不会配对，只能靠死锁检测兜底"
-	fi
-fi
-# 反向红线：构建线不得把 await 步放到「下载依赖」的步骤之后（等待失去意义）
-if grep -qF '!reference [.dev-await-base-image-cnb]' .cnb/dev.yml; then
-	_await_line="$(grep -n '!reference \[\.dev-await-base-image-cnb\]' .cnb/dev.yml | head -1 | cut -d: -f1)"
-	_front_line="$(grep -n '!reference \[\.dev-build-frontend-install-cnb\]' .cnb/dev.yml | head -1 | cut -d: -f1)"
-	if [ -n "$_await_line" ] && [ -n "$_front_line" ] && [ "$_await_line" -lt "$_front_line" ]; then
-		ok ".cnb/dev.yml 把「等缓存」排在「装依赖」之前（等待才有意义）"
-	else
-		bad ".cnb/dev.yml 的「等缓存」步排在装依赖之后 —— 依赖已经走完网络，等待形同虚设"
-	fi
-else
-	bad ".cnb/dev.yml 未挂载 .dev-await-base-image-cnb（定义了却没人引用）"
-fi
-
-# ---- C.4b 二轮：缓存镜像必须真的被 gvt 检查线复用（2026-10-14，ISSUE #160）----
-#  用户二轮原话：「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载，gvt 步骤也可以
-#                复用该缓存镜像减少依赖下载耗时」。
-#  这一节钉住的是「**用上了**」，而不是「缓存建出来了」——
-#  前者失效时构建照样全绿，只是每次都白下几遍依赖（最难发现的一类退化）：
-#    ① 两条 gvt 流水线各有 await 步（缺了就在缓存没就绪时开跑，等待形同虚设）；
-#    ② 那份 await 的 key 与缓存线 resolve 一致（打错就永远等不到配对）；
-#    ③ await 排在检查 stage 之前（排在后面 = 依赖已经走完网络，白等）；
-#    ④ gvt-hook-check.sh 真的把缓存挂进检查镜像（只取不挂 = 取出几 GB 没人用）；
-#    ⑤ 缓存取出口径三处同源：base-image.sh / build-binaries.sh / gvt-hook-check.sh。
-if grep -qF '!reference [.gvt-await-deps-cache-cnb]' .cnb/dev-produce.yml &&
-	grep -qF '!reference [.gvt-await-deps-cache-cnb]' .cnb/dev.yml; then
-	ok ".cnb/dev.yml 的两条 gvt 流水线都挂了 .gvt-await-deps-cache-cnb（等缓存再开工）"
-	_gvt_refs="$(grep -cF '!reference [.gvt-await-deps-cache-cnb]' .cnb/dev.yml || true)"
-	if [ "$_gvt_refs" -ge 2 ]; then
-		ok "两条 gvt 流水线（后端 / 前端）各自挂了等待步（出现 $_gvt_refs 次）"
-	else
-		bad "只有 $_gvt_refs 条 gvt 流水线挂了等待步 —— 另一条的检查容器仍会全量下载依赖"
-	fi
-else
-	bad "gvt 流水线未挂 .gvt-await-deps-cache-cnb —— 检查容器（go build / npm ci）仍会全量下载依赖（ISSUE #160 二轮）"
-fi
-# ② 三份 await 的 key 必须都是同一个（缓存线只发一次 resolve，配错就是死等）
-#  ⚠️ awk 用 `next` 跳过声明行本身：否则它会同时命中「顶层 key ⇒ 退出」分支，
-#     提取结果恒为空串（症状看起来像「key 没写」，实际是提取写法自己错）。
-_gvt_await_blk="$(awk '/^\.gvt-await-deps-cache-cnb:/{f=1; next} f&&/^[^[:space:]]/{exit} f{print}' .cnb/dev-produce.yml)"
-_gvt_await_key="$(printf '%s' "$_gvt_await_blk" | grep -A3 'type: cnb:await' | grep -oE 'key: [A-Za-z0-9._-]+' | head -1 | awk '{print $2}')"
-if [ -n "$_gvt_await_key" ] && [ "$_gvt_await_key" = "$_resolve_key" ]; then
-	ok "gvt 等待步与缓存线 resolve 同 key（$_gvt_await_key）"
-else
-	bad "gvt 等待步的 key 与缓存线 resolve 不一致（gvt=${_gvt_await_key:-空} resolve=${_resolve_key:-空}）—— 永远等不到配对"
-fi
-# ③ await 必须排在检查 stage 之前（排在后面等于白等）
-_await_ln_all="$(grep -n '!reference \[\.gvt-await-deps-cache-cnb\]' .cnb/dev.yml | cut -d: -f1 | tr '\n' ' ')"
-_chk_ln_all="$(grep -n 'gvt 规范检查（' .cnb/dev.yml | cut -d: -f1 | tr '\n' ' ')"
-# shellcheck disable=SC2086
-_await_ok=1
-for _a in $_await_ln_all; do
-	_later_chk=""
-	for _c in $_chk_ln_all; do
-		[ "$_c" -gt "$_a" ] && _later_chk="$_c" && break
-	done
-	[ -n "$_later_chk" ] || _await_ok=0
 done
-if [ "$_await_ok" = "1" ]; then
-	ok ".cnb/dev.yml 的等待步都排在检查 stage 之前（等待才有意义）"
+if grep -qF '!reference [.base-image-cnb]' .cnb/dev.yml ||
+	grep -qF '!reference [.dev-await-base-image-cnb]' .cnb/dev.yml ||
+	grep -qF '!reference [.gvt-await-deps-cache-cnb]' .cnb/dev.yml; then
+	bad ".cnb/dev.yml 仍挂着已删除的缓存镜像片段 —— 引用不存在的 key，流水线解析即失败"
 else
-	bad ".cnb/dev.yml 有等待步排在检查 stage 之后 —— 检查已经走完网络，等待形同虚设"
+	ok ".cnb/dev.yml 不再挂载缓存镜像相关片段（流水线项与等待 stage 均已移除）"
 fi
-# ④ gvt 检查脚本真的把缓存挂进容器（只取不挂 = 白取）
+# await / resolve 必须**成对消失**：只删一边是这条线最危险的半截状态
+for _y in .cnb/dev-produce.yml .cnb/dev.yml; do
+	if grep -v '^[[:space:]]*#' "$_y" | grep -qE 'type: cnb:(await|resolve)'; then
+		bad "$_y 仍有 cnb:await / cnb:resolve —— 缓存线已移除，配对两端只该一起消失（只留一端会被平台死锁检测判红）"
+	else
+		ok "$_y 不含 cnb:await / cnb:resolve（缓存线的配对已整体消失）"
+	fi
+done
+
+# ---- C.4b gvt 检查线的依赖缓存挂载（缓存改由节点共享目录提供）----
+#  缓存镜像线删掉后，`<缓存根>/paths/pkg/mod` 仍会被**同节点的**二进制线
+#  （build-binaries.sh 的 GO_CACHE_ROOT）填上内容，故检查镜像「有就挂」的口径
+#  保留：gvt-hook-check.sh 只在目录存在时挂，缺失就让检查镜像自己下载
+#  （慢一点，结论不变 —— 缓存是加速手段，不是正确性前提）。
+#  这一节钉住「挂了、且口径同源」—— 挂错目录时构建照样全绿，只是每次白下：
+#    ① gvt-hook-check.sh 真的把 Go 模块缓存挂进检查镜像（只取不挂 = 谁也用不上）；
+#    ② 缓存根口径同源：build-binaries.sh / gvt-hook-check.sh 都走 cnb_cache_root。
+# ① gvt 检查脚本真的把缓存挂进容器（只取不挂 = 白取）
 #  ⚠️ 当前只挂 **Go 模块缓存**（三轮口径，ISSUE #165）：前端那两份必须**不挂** ——
 #     前端检查走 vite+ 的 pnpm 链，会按自己的 virtual store 建 node_modules，
 #     既不用 npm `_cacache`、也覆盖不了已装结果；而只读挂进去的 node_modules
@@ -1889,7 +1804,7 @@ if grep -qF 'deps_cache_mount_args' scripts/cnb/gvt-hook-check.sh; then
 else
 	bad "gvt-hook-check.sh 没有缓存挂载 —— gvt 线取出来的缓存没有任何消费者（ISSUE #160 二轮）"
 fi
-# ④b gvt 检查容器的 Go 模块缓存挂载**必须可写**（2026-10-14，构建 cnb-056-1k4s438f8-004）
+# ② gvt 检查容器的 Go 模块缓存挂载**必须可写**（2026-10-14，构建 cnb-056-1k4s438f8-004）
 #  历史口径是 `:ro`，理由是「go 只读模块缓存」—— 这条判断是错的：`go mod tidy` /
 #  `go test` 会往 `$GOMODCACHE/cache/download/.../@v/*.lock` 写下载锁，`tidy` 还要
 #  补下测试依赖模块。只读挂载下它们报 `open ...: read-only file system`，
@@ -1910,31 +1825,14 @@ if grep -qE 'run --rm --init -t --pull=always' scripts/cnb/gvt-hook-check.sh &&
 else
 	bad "gvt-hook-check.sh 的检查容器未显式指定运行用户 —— 可写挂载缓存会写进 root 属主文件，下次构建清不掉"
 fi
-# ④c 缓存取出必须抗「同节点并发流水线互踩」（2026-10-14，cnb-056-1k4s438f8 现场）
-#  dev-binary / gvt-backend / gvt-frontend 是并发流水线却同落一台节点（实测都在 bxy2），
-#  共用同一个缓存根。老实现「rm -rf 目标 → docker cp 重建」在两条流水线一前一后进来时
-#  互相删对方刚建好的目录，docker cp 静默失败、日志只有一行「取出失败」= 缓存白取。
-#  现在必须：① flock 串行化；② 先拷到同盘临时目录再 mv 原子换名；
-#  ③ 锁与临时目录落在**父目录**（落在目标目录里面会被换名一起挪走，互斥当场失效）。
-if grep -qF 'flock 9' scripts/cnb/base-image.sh; then
-	ok "base-image.sh 的缓存取出做了跨流水线互斥（flock）"
-else
-	bad "base-image.sh 的缓存取出没有互斥 —— 同节点并发流水线会互相 rm -rf，缓存白取"
-fi
-if grep -qE '\.\$_dc_base\.lock' scripts/cnb/base-image.sh; then
-	ok "base-image.sh 的锁/临时目录落在目标父目录（原子换名才成立）"
-else
-	bad "base-image.sh 的锁文件没落在目标父目录 —— 换名会把它一起挪走，互斥失效"
-fi
-
-# ⑤ 取出口径三处同源（漂移会出现「取出来了、用它的那方读的是另一个目录」）
-#    ⚠️ 2026-10-14 起口径不再内联，而是**统一走 cnb_cache_root**（唯一计算处），
-#       本项改为断言三处都调它 —— 内联副本正是「缓存落进工作区被 gvt 扫」的根因。
-for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
+# ③ 缓存根口径同源（漂移会出现「写进去的与读出来的是两个目录」）
+#    ⚠️ 2026-10-14 起口径不再内联，而是**统一走 cnb_cache_root**（唯一计算处）：
+#       生产方与消费方都必须调它 —— 内联副本正是「缓存落进工作区被 gvt 扫」的根因。
+for f in scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
 	if grep -q 'paths/pkg/mod' "$f"; then
-		ok "$f 的模块缓存口径为 <缓存根>/paths/pkg/mod（与缓存镜像取出口径同源）"
+		ok "$f 的模块缓存口径为 <缓存根>/paths/pkg/mod（与对方同源）"
 	else
-		bad "$f 的模块缓存口径与取出口径不同源 —— 缓存取到了却读不到（口径必须逐字一致）"
+		bad "$f 的模块缓存口径不同源 —— 缓存写进去了却读不到（口径必须逐字一致）"
 	fi
 	if grep -q 'cnb_cache_root' "$f"; then
 		ok "$f 的缓存根走 cnb_cache_root（唯一计算处）"
@@ -1942,12 +1840,12 @@ for f in scripts/cnb/base-image.sh scripts/cnb/build-binaries.sh scripts/cnb/gvt
 		bad "$f 仍在内联算缓存根 —— 口径会漂移，且可能落进工作区被 gvt 当源码扫（2026-10-14 现场）"
 	fi
 done
-# ⑥ 缓存根**一律在仓库之外**（ISSUE #165 / 2026-10-14 根因）：落回工作区有两个
+# ④ 缓存根**一律在仓库之外**（ISSUE #165 / 2026-10-14 根因）：落回工作区有两个
 #    当场见效的后果 —— gvt 后端模块 dir="." 的全仓扫描把它当源码（模板文件被
 #    goimports 报语法错，format / line_count / todo_fixme 一屏判红）；检查容器的
 #    `-v "$PWD:$PWD"` 会把容器内那份 GOMODCACHE 覆盖成一个只读空目录
 #    （go 报建缓存目录失败，而挂载日志一个错都没有）。
-for f in scripts/cnb/build-binaries.sh scripts/cnb/base-image.sh scripts/cnb/gvt-hook-check.sh; do
+for f in scripts/cnb/build-binaries.sh scripts/cnb/gvt-hook-check.sh; do
 	if grep -v '^[[:space:]]*#' "$f" |
 		grep -qE '(GO_CACHE_ROOT|cache_root[^|]*)=\$?\{?ROOT_DIR|\$ROOT_DIR/\.build-cache'; then
 		bad "$f 把缓存根兜底到工作区（\$ROOT_DIR/...）—— gvt 全仓扫描会把它当源码、容器挂载会把它盖成只读空目录（ISSUE #165）"
@@ -1955,8 +1853,8 @@ for f in scripts/cnb/build-binaries.sh scripts/cnb/base-image.sh scripts/cnb/gvt
 		ok "$f 的缓存根不回退到工作区（gvt 扫描看不见它）"
 	fi
 done
-# ⑥b 唯一计算处必须在位且自带仓外断言（2026-10-14 起三处都调 cnb_cache_root，
-#     内联副本正是「缓存落进工作区被 gvt 扫」的根因）
+# ⑤ 唯一计算处必须在位且自带仓外断言（2026-10-14 起生产/消费两方都调 cnb_cache_root，
+#    内联副本正是「缓存落进工作区被 gvt 扫」的根因）
 if [ -f scripts/cnb/cache-root.sh ] &&
 	grep -qF 'cnb_cache_root' scripts/cnb/cache-root.sh &&
 	grep -qF '在仓库之外' scripts/cnb/cache-root.sh; then
@@ -2135,7 +2033,6 @@ for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
 	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
-	scripts/cnb/base-image.sh \
 	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-pipelines-split.sh \
 	scripts/cnb/release-plugin.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then

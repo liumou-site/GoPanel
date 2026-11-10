@@ -8,7 +8,7 @@ import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
-// legacyVersionSpecTOML 镜像标签仍是独立参数（历史写法，不引用版本占位符）的描述
+// legacyVersionSpecTOML 镜像 tag 由独立参数决定的描述（不引用版本占位符）
 const legacyVersionSpecTOML = `
 schema  = "gopanel.store/v1"
 ident   = "ddns-go"
@@ -33,7 +33,7 @@ default = true
 image   = "docker.cnb.cool/owner/ddns-go:${DDNS_GO_TAG}"
 `
 
-// TestBuildInstallPlanRecordsSelectedVersion 镜像未引用版本占位符时，
+// TestBuildInstallPlanRecordsSelectedVersion 镜像 tag 由独立参数决定时，
 // 安装记录版本仍取用户选定的 tag，而不是描述里的 3.5.0
 func TestBuildInstallPlanRecordsSelectedVersion(t *testing.T) {
 	stubVersionTags(t, &StoreRepoTagsResult{

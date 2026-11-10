@@ -6,10 +6,6 @@
 #  「多条并行流水线」（CNB 文档《配置文件》正文：
 #  「一个事件下可包含多条 pipeline，支持数组（推荐）和对象两种写法，
 #    **多条 pipeline 会并发执行**」——push 数组的每一项 = 一条独立流水线）：
-#    · dev-base-image → 依赖缓存基础镜像（ISSUE #160）：把「Go 模块缓存 +
-#                      前端依赖」固化成一层镜像，按依赖指纹决定重建或跳过，
-#                      推 CNB 制品库供跨节点复用；跑完后 resolve，
-#                      与 dev-binary 开头的 await 配对（构建等缓存就绪/跳过）。
 #    · dev-binary    → 构建三架构二进制并发布到 Release `dev`
 #                      （原生交叉编译，每次 push 覆盖，ISSUE #238）
 #    · gvt-backend   → 后端规范检查（`gvt hook -m backend`）
@@ -19,6 +15,14 @@
 #                      ①并列、互不影响 —— 判红不会拦住构建发布；
 #                      2026-10-07 ISSUE #59 三轮又**彼此拆开**：前后端各一条
 #                      流水线，一方判红不连带终止另一方（详见本文件底部 ③④）。
+#  （2026-11-10 起移除 **dev-base-image** 依赖缓存镜像任务：原 ⓪ 号流水线把
+#    「Go 模块缓存 + 前端依赖」固化成镜像、按依赖指纹决定重建或跳过，再靠
+#    `cnb:resolve` / `cnb:await` 与 dev-binary 配对。整条删除后不再有镜像缓存、
+#    不再有 await / resolve，依赖下载回归各步骤自身；节点共享缓存目录仍由
+#    scripts/cnb/cache-root.sh 承担。改动点：本文件的流水线项与等待 stage、
+#    .cnb/dev-produce.yml 的 .base-image-cnb / .dev-await-base-image-cnb /
+#    .gvt-await-deps-cache-cnb 片段，以及 scripts/cnb/base-image.sh 与
+#    docker/base/Dockerfile.deps。）
 #  （2026-09-30 起移除全部 Docker 镜像制作：原四条镜像流水线
 #    dev-backend / dev-frontend / dev-allinone / dev-nginx-allinone 已删除，
 #    面板仅以二进制交付。）
@@ -109,20 +113,6 @@ master:
     #    容器跑本机架构、交叉编译由 go 自己完成（零 QEMU、零 buildx builder）。
     #  与 tag 发布的关系：dev 是「滚动开发快照」，正式版仍由 tag_push 线发布，
     #  两者互不影响（dev 不占 latest）。
-    # ── 流水线 ⓪：依赖缓存基础镜像（ISSUE #160）──────────────────
-    #  用户诉求：「目前 PUSH 构建每次都全量下载依赖，可以增加一个基础镜像构建，
-    #            如果 go.mod 有变动则重新构建，构建任务需要等缓存镜像任务完成
-    #            或跳过才能开始」。
-    #  · 它把「Go 模块缓存 + 前端依赖」固化成一层镜像并按依赖指纹打 tag：
-    #    指纹变了才重建，没变就跳过（判据是制品库里是否已有该 tag）；
-    #  · 跑完（或跳过）后发一次 `cnb:resolve`，配的是 dev-binary 开头的
-    #    `cnb:await` —— 即「构建任务等缓存镜像任务完成或**跳过**才能开始」；
-    #  · **ifModify 必须与 dev-binary 同源**（.paths-binary）：二进制线启动时
-    #    这条也必须启动，否则 dev-binary 的 await 等不到配对，平台死锁检测
-    #    抛 `dead lock found.` 判红。
-    #  · 判据/落点/缓存口径的完整说明见 .cnb/dev-produce.yml 的 .base-image-cnb。
-    - !reference [.base-image-cnb]
-
     - name: dev-binary
       runner:
         namespace: group
@@ -135,10 +125,6 @@ master:
       ifModify: !reference [.paths-binary]
       env: !reference [.env-cn, dev]
       stages:
-        # ⓪ 等依赖缓存镜像就绪（ISSUE #160）—— 必须排在所有下载依赖的步骤之前：
-        #    await 配对 .base-image-cnb 的 resolve，再 use 把缓存取进工作区；
-        #    这样下面的「前端依赖安装」「后端依赖安装」直接吃缓存，不再全量下载。
-        - !reference [.dev-await-base-image-cnb]
         # 构建环境自检（纯诊断、恒 exit 0）
         - name: prepare-diag
           script: |
@@ -194,13 +180,11 @@ master:
     #    · ③ 与 ④ 之间           → 同一次 push 的两条流水线，平台并发执行；
     #    · 单条流水线内的 stage    → 数组，顺序执行（自检 → 检查）。
     #
-    #  ⚠️ 本处**不再用 !reference** 挂片段：要在检查 stage 之前先塞一个
-    #     「等依赖缓存就绪」的 stage（ISSUE #160 二轮），而 !reference 只能整块
-    #     引用、不能拼接。片段 .gvt-hook-{backend,frontend}-cnb 仍保留在
-    #     .cnb/dev-produce.yml 里（.cnb/pr-produce.yml 的 PR 线还在用它），
-    #     这里把它的字段逐字展开、只多一个 stages 前置项。
-    #     ⚠️ 改口径要**两处一起改**（片段 + 本处），门禁 check-dev-multistage
-    #        会断言两条线都有 await 步、且 key 与缓存线 resolve 一致。
+    #  ⚠️ 2026-11-10 起这两条**直接挂片段**（!reference [.gvt-hook-*-cnb]）：
+    #     此前是显式展开，只因为要在检查 stage 之前插一个「等依赖缓存就绪」的
+    #     stage（ISSUE #160 二轮），而 !reference 只能整块引用、不能拼接。
+    #     那个等待 stage 已随 dev-base-image 任务一并移除，于是回到单一声明处：
+    #     片段定义在 .cnb/dev-produce.yml，改口径只改那一处。
     #
     #  ── 两条流水线的共同口径（runner / env / docker）───────────
     #  与 ① 二进制线完全一致：根组织 ARM64 自托管构建机、节点直连，
@@ -242,66 +226,12 @@ master:
     #       各自一格状态、各自一份耗时 —— 不是一条流水线里的两个作业格；
     #    2. 前端判红时后端**照常跑完**并各自出结论（反向亦然）；
     #    3. 只改前端 → 后端流水线整条不出现（skip），反之亦然。
-    # ⚠️ 这两条**不是**直接挂片段，而是显式写出来（与 ⓪ 同因）：
-    #    要在片段前面先塞一个「等依赖缓存就绪」的 **stage**（用户二轮诉求：
-    #    「gvt 步骤也可以复用该缓存镜像减少依赖下载耗时」）。
-    #    片段（.gvt-hook-*-cnb）自带 name / ifModify / runner / env / stages，
-    #    `!reference` 只能整块引用、不能拼接，所以这里把它的字段**显式展开**，
-    #    只补 stages 的前一项（其余字段逐一照抄，别改）。
-    #    门禁会断言「两条 gvt 流水线都有 await 步、且它的 key 与缓存线的 resolve 一致」，
-    #    以及「await 排在检查 stage 之前」—— 字段漏掉或顺序写反都会判红。
-    - name: gvt-backend
-      # 流水线级 ifModify：只改前端时**本流水线整条不启动**（不 clone、不占节点）
-      # ⚠️ 路径集必须与 detect_modules 同源（scripts/cnb/gvt-hook-check.sh），
-      #     改一处要同步另一处（与 .gvt-hook-backend-cnb 同源）
-      ifModify: !reference [.paths-gvt-backend]
-      runner:
-        namespace: group
-        tags:
-          - linux
-          - arm64
-          - 96C512G
-      env: !reference [.env-cn, dev]
-      stages:
-        # 等依赖缓存就绪（ISSUE #160 二轮）：await 配对缓存线的 resolve，再取缓存
-        - !reference [.gvt-await-deps-cache-cnb]
-        # 其余 stage 与 .gvt-hook-backend-cnb 逐字一致（自检 + 后端检查）
-        - name: prepare-diag
-          script: |
-            set -e
-            bash scripts/cnb/prepare-diag.sh
-        - name: 后端规范检查
-          script: |
-            set -e
-            # 国内镜像加速（npm / Go；脚本内会再次 source 兜底）
-            . scripts/cnb/mirror-env.sh
-            export GVT_CHECK_MODULES=backend
-            bash scripts/cnb/stage-time.sh "gvt 规范检查（后端 backend）" bash scripts/cnb/gvt-hook-check.sh
+    # ⚠️ 两条流水线各挂一份片段（片段自带 name / ifModify / runner / env /
+    #    stages = 自检 + 一个检查 stage）：
+    #      · .gvt-hook-backend-cnb  → gvt-backend（GVT_CHECK_MODULES=backend）
+    #      · .gvt-hook-frontend-cnb → gvt-frontend（GVT_CHECK_MODULES=frontend/management）
+    #    门禁 check-dev-multistage 会断言两条线各自带 ifModify + 检查 stage，
+    #    且 ifModify 与 .paths-gvt-{backend,frontend} 同源。
+    - !reference [.gvt-hook-backend-cnb]
 
-    - name: gvt-frontend
-      ifModify: !reference [.paths-gvt-frontend]
-      runner:
-        namespace: group
-        tags:
-          - linux
-          - arm64
-          - 96C512G
-      env: !reference [.env-cn, dev]
-      stages:
-        # 等缓存就绪（ISSUE #160 二轮）：本线与后端线共用同一个前置片段
-        # —— 但**只有后端线消费那份缓存**（Go 模块缓存）。前端检查由镜像按
-        # vite+ / pnpm 的口径自己装依赖（2026-10-14 ISSUE #165：把 node_modules
-        # 只读挂进容器会让 pnpm 建不出 virtual store、vite 建不出 .vite-temp，
-        # 构建项必红）。这里保留等待步是为了与后端线同构；`base-image.sh use`
-        # 只取 Go 模块缓存，对前端线是幂等的空动作（几百毫秒）。
-        - !reference [.gvt-await-deps-cache-cnb]
-        - name: prepare-diag
-          script: |
-            set -e
-            bash scripts/cnb/prepare-diag.sh
-        - name: 前端规范检查
-          script: |
-            set -e
-            . scripts/cnb/mirror-env.sh
-            export GVT_CHECK_MODULES=frontend/management
-            bash scripts/cnb/stage-time.sh "gvt 规范检查（前端 frontend/management）" bash scripts/cnb/gvt-hook-check.sh
+    - !reference [.gvt-hook-frontend-cnb]

@@ -59,10 +59,6 @@ installed.lock
 # 由 *.template 复制生成的本地编排文件（可能含数据库密码）
 /docker-compose/docker-compose.yml
 
-# dev 镜像构建脚本的**流水线私有** docker 凭据目录（scripts/cnb/dev-docker-build.sh
-# 把 DOCKER_CONFIG 指向这里，避免并行流水线互相覆盖节点上的共享凭据，见 ISSUE #206）
-/.docker-config/
-
 # GVT 工具运行日志
 .gvtLog/
 

@@ -68,9 +68,9 @@ services:
       - ./data:/app/data
 """
 
-# 开发版：是否发布开发版与默认滚动标签（开启后安装向导自动出现「开发版」）
+# 开发版：是否发布开发版与默认滚动标签（两者必须成对声明）
 dev     = true
-dev_tag = "dev"                     # 必填，须是合法镜像 tag（如 dev / nightly）
+dev_tag = "dev"                     # 须是合法镜像 tag（如 dev / nightly）
 
 # 版本类型（渠道）：安装时由用户选择，取值固定 stable / beta / dev
 [[channels]]
@@ -92,6 +92,8 @@ image = "${IMAGE}:${STORE_IMAGE_TAG}"
 # 卸载时 → 面板执行 docker compose down（数据卷默认保留，可勾选一并删除）
 
 # 安装参数：仅需在此声明，前端自动生成表单
+# 镜像 tag 由 ${STORE_IMAGE_TAG} 统一决定（稳定版跟随版本 tag、开发版跟随滚动标签），
+# 不要再声明「镜像版本 / 镜像标签」这类独立参数
 [[options]]
 name        = "IMAGE"
 label       = "镜像源"
@@ -101,16 +103,6 @@ description = "国内服务器建议选择加速源，镜像内容一致"
 options = [
   { value = "owner/example", label = "官方源（Docker Hub）" },
   { value = "registry.example.com/owner/example", label = "国内加速" },
-]
-
-[[options]]
-name        = "IMAGE_VERSION"
-label       = "镜像版本"
-type        = "select"
-default     = "latest"
-options = [
-  { value = "latest", label = "latest（最新发布版）" },
-  { value = "1.2.3", label = "1.2.3（固定版本）" },
 ]
 
 [[options]]
@@ -194,7 +186,8 @@ file  = "apps/example.toml"
 既支持数字 ID 也支持英文名称（须在本机存在，且名称不含特殊符号）；官方数据库镜像
 （MySQL / PostgreSQL / Redis 等）会自行处理数据目录属主，无需声明。
 - **变量**：模板里用到的每个 `${VAR}` 都必须先在 `[[options]]` 声明；
-  系统另外注入 `${STORE_APP_IDENT}`、`${STORE_APP_NAME}`、`${STORE_APP_VERSION}`
+  系统另外注入 `${STORE_APP_IDENT}`、`${STORE_APP_NAME}`、`${STORE_APP_VERSION}`、
+  `${STORE_IMAGE_TAG}`（镜像 tag，稳定版跟随版本 tag、开发版跟随滚动标签）
   以及 `${CHANNEL}`、`${CHANNEL_LABEL}`、`${CHANNEL_IMAGE}`。
   落盘时编排文件**原样保留 `${VAR}` 占位**（不内联实际值），取值只写同目录
   `.env`：docker compose 启动时自动读取 `.env` 插值，用户在 `.env` 修改同名键
@@ -248,10 +241,11 @@ file  = "apps/example.toml"
   `image` 里、模板中统一用 `${CHANNEL_IMAGE}` 引用；渠道名只接受
   `stable` / `beta` / `dev`，未声明时视为单个「稳定版」。
 - **多平台镜像源**：同一镜像在多个 registry 分发（Docker Hub + CNB / CCR 加速）
-  时，写成「镜像源 select + 版本 select」两个参数，渠道 `image` 引用它们
-  （如 `image = "${DBX_IMAGE}:${DBX_VERSION}"`）。面板会把引用**全量展开**后
-  写入 `.env` 的 `CHANNEL_IMAGE`，安装向导第 2 步也会把最终镜像地址显示出来，
-  用户选哪个源就拉哪个源。
+  时，只需一个「镜像源」select 参数，渠道 `image` 写成
+  `image = "${DBX_IMAGE}:${STORE_IMAGE_TAG}"`——源由下拉决定，tag 由安装版本
+  （开发版按滚动标签）决定，不要再声明独立的「版本 / 镜像标签」参数。面板会把
+  引用**全量展开**后写入 `.env` 的 `CHANNEL_IMAGE`，安装向导第 2 步也会把最终
+  镜像地址显示出来，用户选哪个源就拉哪个源。
 - **支持架构**：多架构镜像（如官方 MySQL / Redis / PostgreSQL / DBX）建议显式写
   `arch = ["amd64", "arm64"]`；留空表示不限架构。当前主机架构不在列表内时，
   面板会拒绝安装，并可在应用市场按「仅支持本机架构」筛选。

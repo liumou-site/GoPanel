@@ -142,42 +142,21 @@ func storeBinaryResolveArch(value string) string {
 	return strings.ReplaceAll(value, `${ARCH}`, runtime.GOARCH)
 }
 
-// storeBinaryResolveVersion 把二进制地址里的版本段对齐到本次安装版本：
-//   - 显式占位符：地址写 ${VERSION} 时替换为安装版本（选定 tag 优先，否则
-//     应用描述版本）——推荐作者用占位符，版本随发布自动跟随；
-//   - 兼容历史写法：地址硬编码了描述版本（如 .../download/v0.1.1/...）时，
-//     按 tag 安装把该段改写为选定 tag。商店 version 常落后于上游发布
-//     （旧 Release 甚至已清理），不改写就会请求过期地址导致 404。
-//     改写保留地址原有的 v 前缀风格（v0.1.1 → v0.2.0、0.1.1 → 0.2.0，
-//     避免 tag 带 v 而地址不带时拼出 vv0.2.0）；
-//   - 未选定 tag 时原样返回（沿用描述版本，行为向后兼容）。
+// storeBinaryResolveVersion 把二进制地址里的版本占位符替换为本次安装版本
+// （选定 tag 优先，否则应用描述版本）。版本维度只有 `${STORE_APP_VERSION}`
+// 一种写法；地址里硬编码版本号的描述不再被面板猜测改写 —— 没写占位符就
+// 原样使用，由应用作者负责让地址随版本变化。
 //
-// 与 ${ARCH} 同口径：只改写安装计划，应用描述原文保持模板不变。
+// 与 ${ARCH} 同口径：只在安装计划里解析，应用描述原文保持模板不变。
 func storeBinaryResolveVersion(value, specVersion, tagVersion string) string {
-	if value == `` {
+	if value == `` || !strings.Contains(value, `${STORE_APP_VERSION}`) {
 		return value
 	}
 	effective := specVersion
 	if tagVersion != `` {
 		effective = tagVersion
 	}
-	if effective == `` {
-		return value
-	}
-	if strings.Contains(value, `${VERSION}`) {
-		return strings.ReplaceAll(value, `${VERSION}`, effective)
-	}
-	if tagVersion == `` || specVersion == `` || specVersion == tagVersion {
-		return value
-	}
-	// 版本段风格对齐：地址命中 v<描述版本> 时新段也带 v，否则去掉 tag 的 v
-	old := specVersion
-	newSeg := strings.TrimPrefix(tagVersion, `v`)
-	if strings.Contains(value, `v`+specVersion) {
-		old = `v` + specVersion
-		newSeg = `v` + newSeg
-	}
-	return strings.Replace(value, old, newSeg, 1)
+	return strings.ReplaceAll(value, `${STORE_APP_VERSION}`, effective)
 }
 
 // storeBinaryRenderUnit 渲染单元配置：替换 ${WORKDIR} 与 ${BINARY} 占位符

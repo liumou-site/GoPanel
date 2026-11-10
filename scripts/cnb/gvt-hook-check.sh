@@ -68,12 +68,12 @@
 #     否则 ResolveModuleTOMLPath 返回 error，gvt 只打一行「检查失败」并 exit 1，
 #     看不出是模块没找到（历史实测教训，勿回退）。
 #
-#  ── 依赖缓存镜像复用（2026-10-14，ISSUE #160 二轮）────────────
-#  用户诉求：「缓存镜像只需要复制 go.mod 和 sum 完成依赖下载，gvt 步骤也可以
-#            复用该缓存镜像减少依赖下载耗时」。
-#  缓存镜像（docker/base/Dockerfile.deps，由 scripts/cnb/base-image.sh 构建）
-#  里那份「下过的依赖」挂进来即可复用，检查容器里的装依赖因此不再走网络：
-#    · Go（**只有它**）：`/cache/gomodcache` → 挂到容器内**同路径**，并设 GOMODCACHE；
+#  ── 依赖缓存挂载（2026-10-14 ISSUE #160；缓存镜像线 2026-11-10 已整条移除）──
+#  缓存根由 scripts/cnb/cache-root.sh 唯一计算（**恒在仓库之外**）。同节点的
+#  二进制线（build-binaries.sh 的 GO_CACHE_ROOT）会把 Go 模块缓存写进
+#  `<缓存根>/paths/pkg/mod`，这份「下过的依赖」挂进检查容器即可复用，
+#  容器里的装依赖因此不再走网络：
+#    · Go（**只有它**）：挂到容器内**同路径**，并设 GOMODCACHE；
 #    · 前端：**不挂**（2026-10-14 三轮，ISSUE #165）。前端镜像走的是 vite+ 的
 #      pnpm 链，它按自己的 virtual store 口径重建 `node_modules`（`pnpm install`
 #      失败即回退走网络重下），既用不上 npm `_cacache`、也覆盖不了已装好的
@@ -83,9 +83,8 @@
 #        ERR_PNPM_PACKAGE_MANAGER_CREATE_SLOT_DIR … Read-only file system
 #        ENOENT: no such file or directory, mkdir …/node_modules/.vite-temp
 #      即「为省一次下载，换来一次**必然**的构建判红」。前端随之不再消费本缓存。
-#  缓存由 **use 片段**（.dev-await-deps-cache-cnb）先从缓存镜像取到缓存根
-#  （缓存根**恒在仓库之外**，见 scripts/cnb/cache-root.sh），
-#  本脚本只负责「把它挂进去」——取缓存与挂载分开，各自可单独跑、单独排障。
+#  本脚本只负责「把它挂进去」——写缓存与挂载分开，各自可单独跑、单独排障；
+#  目录不存在时（另一台节点、或二进制线这次没跑）自动跳过，退回镜像自己联网装。
 #  ⚠️ 缓存**缺失时一个参数都不加**：退回「镜像自己联网装」的老路径，
 #     行为不退化（宁可慢一点，也不要一个挂不上的空目录把检查整红）。
 #  ⚠️ **Go 模块缓存必须可写挂载**（2026-10-14，构建 cnb-056-1k4s438f8-004）：
@@ -122,7 +121,7 @@
 #    GOMEMLIMIT_LIMIT        go 的 GOMEMLIMIT（缺省 4GiB）
 #    GVT_CHECK_SHM_SIZE      检查容器 /dev/shm 大小（缺省 1g；容器默认 64M）
 #    GVT_CHECK_DEPS_CACHE    设为 0 关闭依赖缓存挂载（排障：确认「慢」与缓存无关时用）
-#    GO_CACHE_ROOT           缓存根（口径同 build-binaries.sh / base-image.sh；
+#    GO_CACHE_ROOT           缓存根（口径同 build-binaries.sh；
 #                            **必须落在工作区之外**，缺省 /data/orange-ci/cache/…，
 #                            决定 Go 模块缓存的位置）
 #
@@ -517,7 +516,7 @@ esac
 mkdir -p "$GVT_CHECK_CACHE_DIR"
 
 # ------------------------------------------------------------
-# 依赖缓存挂载（见头部「依赖缓存镜像复用」）
+# 依赖缓存挂载（见头部「依赖缓存挂载」）
 #
 #  逐行输出 `-v <宿主机路径>:<容器路径>` 位参，调用处用 $(...) 展开：
 #    · 目录不存在（缓存没取到）→ 一个参数都不输出，退回镜像自装；
@@ -530,7 +529,7 @@ mkdir -p "$GVT_CHECK_CACHE_DIR"
 # ------------------------------------------------------------
 GVT_DEPS_CACHE_MODE="${GVT_CHECK_DEPS_CACHE:-1}"
 #  缓存根由 scripts/cnb/cache-root.sh 的 cnb_cache_root 统一算（唯一计算处）：
-#  二进制线 / 缓存镜像线 / 本检查线三处同源，且**恒在仓库之外**。
+#  二进制线（写）/ 本检查线（读）两处同源，且**恒在仓库之外**。
 #  ⚠️ 2026-10-14（构建 cnb-709-1k4s01fdm）的教训写在那个脚本头部：
 #     缓存一旦落进工作区，后端模块 dir="." 的 gvt 会把它当源码扫，
 #     goimports / gosec / line_count … 全报在**依赖自己**的文件上。

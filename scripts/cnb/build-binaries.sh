@@ -66,7 +66,7 @@
 #    TARGET_PLATFORMS     交叉编译目标平台（默认 "amd64 arm64 arm:7"，
 #                         依赖预取与编译**同源**，改一处即两侧同步）
 #    GOMODCACHE_DIR       两种模式统一的模块缓存目录（默认 <缓存根>/paths/pkg/mod，
-#                         与 scripts/cnb/base-image.sh 的取出口径同源）
+#                         与 scripts/cnb/gvt-hook-check.sh 的挂载口径同源）
 #    BINARY_MODE          强制工具链模式：host | docker（缺省自动判定）
 #
 #  ── 拆步开关（ISSUE #3：让「依赖安装 / 编译」在流水线里各自计时）────
@@ -278,8 +278,8 @@ GO_CACHE_DIR="${GO_CACHE_DIR:-$GO_CACHE_ROOT/gocache}"
 # ⚠️ 目录名是 `paths` 而不是 `gopath`（2026-10-13）：缓存根会被挂进工具链容器，
 #    叫 `gopath` 时容器里的 go 会把 `/src/gopath` 当成「宿主机的 GOPATH」再次解释，
 #    语义打架；叫 `paths` 则两边都只是「一个普通的缓存目录」。
-#    名字本身不重要，重要的是**与缓存镜像的取出口径逐字一致**
-#    （base-image.sh 的 use 模式；两处同源由 check-dev-multistage 断言）。
+#    名字本身不重要，重要的是**与规范检查线的挂载口径逐字一致**
+#    （gvt-hook-check.sh 的 deps_cache_mount_args；两处同源由 check-dev-multistage 断言）。
 GO_PATH_DIR="${GO_PATH_DIR:-$GO_CACHE_ROOT/paths}"
 # 模块缓存（ISSUE #3：host 与 docker 两种模式**必须同一个位置**）。
 #   · 历史：docker_env 只透传 GOPATH，而 mirror-env.sh 在宿主机 shell 里把
