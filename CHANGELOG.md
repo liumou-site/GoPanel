@@ -1,5 +1,37 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-10 流水线：工具链镜像拉取改为「CNB_TOKEN 现登 + 隔离凭据目录」，修 401
+
+1. 现象：master push 构建 `cnb-qo5-1k72e3sb1-001`（dev-binary）在「前端依赖安装」
+   9s 判红，`docker pull docker.cnb.cool/liumou_site/docker/node:latest` 报
+   `unauthorized: unauthorized to access package: liumou_site/docker/node, action: pull`；
+   同批的两条 gvt 检查线（走腾讯云 CCR，可匿名拉）正常绿。前一次构建同一条线是绿的
+   —— 典型的「换台节点就红」。
+2. 根因不是网络，是**残留认证**：CNB 制品库的镜像是私有包，拉取必须登录；而自托管
+   节点是长住机器，`$HOME/.docker/config.json` 里留着**上一次构建写入、构建结束就随
+   `CNB_TOKEN` 一起失效**的凭据。docker 见到该 registry 有 auth 就带上去，registry
+   判过期 → 401。上一轮删除 `dev-base-image` 时连带删掉了那条 `docker login`（它不指定
+   `DOCKER_CONFIG`，直接写节点共享的 `~/.docker`），于是「靠残留凭据恰好能拉」的
+   隐性依赖暴露出来。
+3. 修复（`scripts/cnb/toolchain-image.sh`，二进制线与前端依赖安装共用的拉取入口）：
+   · **隔离凭据**：`DOCKER_CONFIG` 指向每次运行专属的 `mktemp -d` 目录，既**不读**
+     节点残留配置（不会被过期 auth 毒到），也**不写**节点共享目录；
+   · **按需现登**：镜像属于 CNB 制品库（`CNB_DOCKER_REGISTRY` / `*.cnb.cool`）时，
+     用平台注入的 `CNB_TOKEN` + 用户名 `cnb` 执行 `docker login --password-stdin`
+     （密码不进进程列表与日志）；无令牌时明确告警「匿名拉取会 401」；
+   · **用完即删**：拉取结束（成功或重试耗尽）即恢复原 `DOCKER_CONFIG` 并删除隔离
+     目录，令牌不留在共享节点上；
+   · 非 CNB registry（如腾讯云 CCR）不登录，但仍用空隔离目录拉取 —— 同样避免被
+     节点残留凭据干扰。
+4. 门禁：`check-dev-multistage.sh` 增加三条断言 —— 拉取前必须走鉴权准备、凭据必须
+   落在隔离 `DOCKER_CONFIG`、登录必须用 `CNB_TOKEN` 且密码走 `--password-stdin`、
+   隔离目录必须清理；任何一条退回「靠节点残留凭据」的写法都会判红。
+5. 验证：假引擎（桩 docker）跑通四种场景 —— CNB 制品库（登录走隔离目录、密码经
+   stdin、跑完目录删除、节点 `~/.docker` 未被改写）、CCR（不登录）、CNB 且无令牌
+   （明确告警）、Docker Hub 简写（不误判为 CNB）；`check-dev-multistage.sh` /
+   `check-posix-sh.sh` / `check-yaml-script-posix.sh` / `check-gvt-pipelines-split.sh`
+   无新增失败项。
+
 ### 2026-11-10 流水线：移除全部 Docker 镜像构建实现（只保留二进制交付）
 
 1. 动因：流水线目前**只产出二进制构建产物**（Release `dev` / tag 发布的三架构

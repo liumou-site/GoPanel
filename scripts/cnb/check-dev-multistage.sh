@@ -498,6 +498,38 @@ if [ -f "$GVT_CHECK" ]; then
 		else
 			bad "缺少 $_ti_helper 或其 cnb_pull_image —— 拉取重试没有落点（ISSUE #174）"
 		fi
+		# 鉴权（2026-11-10，构建 cnb-qo5-1k72e3sb1-001「前端依赖安装」9s 判红）：
+		#   现场报的是 `unauthorized to access package: liumou_site/docker/node`。
+		#   CNB 制品库的镜像是私有的，拉取必须登录；而自托管节点是长住机器，
+		#   ~/.docker/config.json 里可能躺着**上一次构建写入、构建结束即随
+		#   CNB_TOKEN 失效**的凭据 —— docker 带上去就 401，症状还像网络问题。
+		#   两条判据缺一不可：① 凭据只在**隔离目录**里（不读也不写节点默认目录）；
+		#   ② 需要登录的 registry **每次用 CNB_TOKEN 现登**（--password-stdin）。
+		#   第三条盯收尾：用完即删，别把令牌留在共享节点上。
+		#  ⚠️ 鉴权实现拆在 cnb_pull_auth_prepare / cnb_pull_auth_cleanup 两个函数里，
+		#     故判据看**整个 helper 文件**，另加一条「cnb_pull_image 真的调了它们」。
+		_ti_all="$(cat "$_ti_helper" 2>/dev/null || true)"
+		if printf '%s' "$_ti_body" | grep -q 'cnb_pull_auth_prepare'; then
+			ok "cnb_pull_image 拉取前先做鉴权准备（隔离 DOCKER_CONFIG + 按需现登）"
+		else
+			bad "cnb_pull_image 没调用 cnb_pull_auth_prepare —— 拉取仍吃节点残留凭据，迟早 401"
+		fi
+		if printf '%s' "$_ti_all" | grep -q 'DOCKER_CONFIG'; then
+			ok "凭据落在隔离的 DOCKER_CONFIG（不读也不污染节点 ~/.docker，残留过期凭据不会再造成 401）"
+		else
+			bad "toolchain-image.sh 没隔离 DOCKER_CONFIG —— 节点上残留的过期凭据会让拉取 401（cnb-qo5-1k72e3sb1-001 现场）"
+		fi
+		if printf '%s' "$_ti_all" | grep -q 'CNB_TOKEN' &&
+			printf '%s' "$_ti_all" | grep -q -- '--password-stdin'; then
+			ok "拉取前用 CNB_TOKEN 现登制品库（密码走 --password-stdin，不进进程列表/日志）"
+		else
+			bad "toolchain-image.sh 没有用 CNB_TOKEN 登录制品库 —— 私有镜像只能靠节点残留凭据，迟早 401"
+		fi
+		if printf '%s' "$_ti_all" | grep -qF 'rm -rf "$_CNB_PULL_AUTH_DIR"'; then
+			ok "凭据目录用完即删（令牌不留在共享节点上）"
+		else
+			bad "隔离凭据目录没清理 —— 令牌会留在节点上，下一条流水线拿到的就是过期凭据"
+		fi
 		# pull 失败必须 die（不静默放行、不降级用旧镜像）
 		if printf '%s' "$_pull_body" | grep -q '|| die'; then
 			ok "gvt-hook-check.sh 拉取失败即 die（不静默放行）"
