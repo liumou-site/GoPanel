@@ -206,7 +206,7 @@ func httpGetBytes(target string) ([]byte, time.Time, error) {
 	}
 	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
 	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		return nil, time.Time{}, fmt.Errorf(`请求 %s 失败: %w`, target, err)
 	}
 	defer func() { _ = resp.Body.Close() }()

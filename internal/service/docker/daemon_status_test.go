@@ -162,8 +162,7 @@ func TestAddressPoolItem(t *testing.T) {
 
 // TestULimitsAndLogOptsItem 引擎不上报的两项：如实说明，不假装知道实际值。
 func TestULimitsAndLogOptsItem(t *testing.T) {
-	limits := ulimitsItem(&DaemonConfig{DefaultULimits: map[string]string{`nofile`: `1024/65535`}},
-		daemonRuntimeFacts{available: true})
+	limits := ulimitsItem(&DaemonConfig{DefaultULimits: map[string]string{`nofile`: `1024/65535`}})
 	if limits.Configured != `nofile=1024/65535` {
 		t.Fatalf("配置值应展开展示: %+v", limits)
 	}

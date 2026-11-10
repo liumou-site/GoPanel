@@ -140,7 +140,7 @@ func factsMatchesConfig(configured, runtime string) bool {
 // 引擎 /info 不上报 default-ulimits（它只在创建容器时生效），因此实际值
 // 取「当前默认 bridge 网络的容器运行时配置」是拿不到的 —— 这类项如实说明
 // 「引擎不上报，配置值待重启校验」，不假装知道。
-func ulimitsItem(cfg *DaemonConfig, facts daemonRuntimeFacts) ItemStatus {
+func ulimitsItem(cfg *DaemonConfig) ItemStatus {
 	it := ItemStatus{Key: `default-ulimits`, Label: labelULimits, Runtime: `（引擎不上报）`}
 	if len(cfg.DefaultULimits) == 0 {
 		it.Configured = `（未配置）`

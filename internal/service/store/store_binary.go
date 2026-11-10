@@ -103,7 +103,7 @@ func storeBinaryResolve(workDir, binaryPath string) (string, error) {
 	if info.IsDir() {
 		return ``, fmt.Errorf(`声明的二进制路径 %s 是目录，不是可执行文件`, binaryPath)
 	}
-	if err := os.Chmod(abs, 0o755); err != nil {
+	if err := os.Chmod(abs, 0o755); err != nil { // #nosec G302 -- 离线应用二进制必须带可执行位供其运行用户执行，0755 有意为之
 		return ``, fmt.Errorf(`设置可执行权限失败: %v`, err)
 	}
 	return abs, nil

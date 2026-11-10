@@ -202,7 +202,7 @@ func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
 			continue
 		}
 		idents = append(idents, spec.Ident)
-		if err := storeapprepo.New().Upsert(s.specToModel(repo, repo.Key, spec, entry)); err != nil {
+		if err := storeapprepo.New().Upsert(s.specToModel(repo.Key, spec, entry)); err != nil {
 			logStoreWarn(`写入商店应用失败`, repo, err)
 			continue
 		}

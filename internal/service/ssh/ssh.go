@@ -39,11 +39,13 @@ func SSHAddKey(userName, pubText string) (*sshdata.AuthorizedKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	logger.Info(`新增 SSH 公钥成功`,
-		zap.String(`user`, userName),
-		zap.String(`type`, key.Type),
-		zap.String(`fingerprint`, key.Fingerprint),
-	)
+	if key != nil {
+		logger.Info(`新增 SSH 公钥成功`,
+			zap.String(`user`, userName),
+			zap.String(`type`, key.Type),
+			zap.String(`fingerprint`, key.Fingerprint),
+		)
+	}
 	return key, nil
 }
 
@@ -113,10 +115,12 @@ func SSHCreatePrivateKey(p SSHCreatePrivateKeyParams) (*sshdata.PrivateKey, *ssh
 	if err != nil {
 		return nil, nil, err
 	}
-	logger.Info(`创建 SSH 私钥成功`,
-		zap.String(`user`, p.User), zap.String(`name`, item.Name),
-		zap.String(`type`, string(key.Type)), zap.String(`fingerprint`, key.Fingerprint),
-		zap.Bool(`install_public_key`, p.InstallPub))
+	if item != nil && key != nil {
+		logger.Info(`创建 SSH 私钥成功`,
+			zap.String(`user`, p.User), zap.String(`name`, item.Name),
+			zap.String(`type`, string(key.Type)), zap.String(`fingerprint`, key.Fingerprint),
+			zap.Bool(`install_public_key`, p.InstallPub))
+	}
 	return item, key, nil
 }
 
@@ -145,10 +149,12 @@ func SSHImportPrivateKey(p SSHImportPrivateKeyParams) (*sshdata.PrivateKey, *ssh
 	if err != nil {
 		return nil, nil, err
 	}
-	logger.Info(`导入 SSH 私钥成功`,
-		zap.String(`user`, p.User), zap.String(`name`, item.Name),
-		zap.Bool(`has_public_key`, key.PublicKey != ``),
-		zap.Bool(`install_public_key`, p.InstallPub))
+	if item != nil && key != nil {
+		logger.Info(`导入 SSH 私钥成功`,
+			zap.String(`user`, p.User), zap.String(`name`, item.Name),
+			zap.Bool(`has_public_key`, key.PublicKey != ``),
+			zap.Bool(`install_public_key`, p.InstallPub))
+	}
 	return item, key, nil
 }
 

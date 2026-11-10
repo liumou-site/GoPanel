@@ -46,7 +46,7 @@ func SnapshotSQLite() (string, error) {
 	}
 	// 目标路径不能走占位符（VACUUM INTO 收的是字面量），只能内联；
 	// 路径来自本进程配置，仍按不可信处理，转义单引号。
-	stmt := fmt.Sprintf(`VACUUM INTO '%s'`, strings.ReplaceAll(out, `'`, `''`))
+	stmt := fmt.Sprintf(`VACUUM INTO '%s'`, strings.ReplaceAll(out, `'`, `''`)) // #nosec G201 -- VACUUM INTO 只收字面量路径，值来自本进程配置且单引号已转义
 	if _, err := sqlDB.Exec(stmt); err != nil {
 		_ = os.Remove(out)
 		return ``, fmt.Errorf(`导出数据库快照失败: %v`, err)
@@ -97,7 +97,7 @@ func ReplaceSQLite(snapshot string) error {
 		return fmt.Errorf(`创建库文件目录失败: %v`, err)
 	}
 	// 就地覆盖：库文件可能被挂载点 / 硬链接指向，换文件会让权限与挂载一起变
-	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) // #nosec G304 -- path 为本进程配置的 SQLite 库文件路径，用户不可指定
 	if err != nil {
 		return fmt.Errorf(`打开库文件失败: %v`, err)
 	}

@@ -48,7 +48,7 @@ func (c *sshdConfig) set(keyword, value string) {
 }
 
 // remove 移除全部匹配指令（注释掉而非物理删除，保证可回溯）
-func (c *sshdConfig) remove(keyword, note string) int {
+func (c *sshdConfig) remove(keyword, note string) {
 	count := 0
 	for i, line := range c.Lines {
 		kw, _, ok := parseLine(line)
@@ -61,7 +61,7 @@ func (c *sshdConfig) remove(keyword, note string) int {
 	if count > 0 {
 		c.reparse()
 	}
-	return count
+
 }
 
 // reparse 改写后重新解析，保证内存视图与文件内容一致

@@ -120,7 +120,7 @@ const maxBuildDateBytes = 512
 // 返回 false，调用方退回附件上传时间比较。
 func fetchDevBuildDate(assetURL string) (time.Time, bool) {
 	resp, err := httpClient.Get(assetURL)
-	if err != nil {
+	if err != nil || resp == nil {
 		return time.Time{}, false
 	}
 	defer func() { _ = resp.Body.Close() }()

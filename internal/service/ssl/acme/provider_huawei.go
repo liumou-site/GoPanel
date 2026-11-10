@@ -46,12 +46,13 @@ func newHuaweiProvider(cred *Credentials) (*huaweiProvider, error) {
 
 // verify 连通性校验：查询账号下的公网 Zone 列表（只读）
 func (p *huaweiProvider) verify(ctx context.Context) error {
+	_ = ctx // ctx 由 verifier 接口约定提供，不发起带超时的调用
 	_, err := p.client.ListPublicZones(&model.ListPublicZonesRequest{Limit: hI32(1)})
 	return hErr(err)
 }
 
 // resolveZone 拉取账号下的公网 Zone，按域名后缀最长匹配
-func (p *huaweiProvider) resolveZone(ctx context.Context, name string) (string, error) {
+func (p *huaweiProvider) resolveZone(name string) (string, error) {
 	resp, err := p.client.ListPublicZones(&model.ListPublicZonesRequest{Limit: hI32(500)})
 	if err != nil {
 		return ``, hErr(err)
@@ -81,7 +82,7 @@ func (p *huaweiProvider) resolveZone(ctx context.Context, name string) (string, 
 }
 
 // findRecord 查询同主机记录下值匹配的 TXT 记录集标识（不存在返回空）
-func (p *huaweiProvider) findRecord(ctx context.Context, zoneID, name, value string) (string, error) {
+func (p *huaweiProvider) findRecord(zoneID, name, value string) (string, error) {
 	resp, err := p.client.ListRecordSetsByZone(&model.ListRecordSetsByZoneRequest{
 		ZoneId: zoneID,
 		Type:   hStr(`TXT`),
@@ -114,11 +115,11 @@ func (p *huaweiProvider) findRecord(ctx context.Context, zoneID, name, value str
 
 // CreateTXT 新增 TXT 记录集（已存在同值记录时幂等返回）
 func (p *huaweiProvider) CreateTXT(ctx context.Context, record Record) (string, error) {
-	zoneID, err := p.resolveZone(ctx, record.Name)
+	zoneID, err := p.resolveZone(record.Name)
 	if err != nil {
 		return ``, err
 	}
-	if id, err := p.findRecord(ctx, zoneID, record.Name, record.Value); err != nil {
+	if id, err := p.findRecord(zoneID, record.Name, record.Value); err != nil {
 		return ``, err
 	} else if id != `` {
 		return id, nil
@@ -144,13 +145,13 @@ func (p *huaweiProvider) CreateTXT(ctx context.Context, record Record) (string, 
 
 // DeleteTXT 删除 TXT 记录集（记录不存在时不应报错）
 func (p *huaweiProvider) DeleteTXT(ctx context.Context, record Record) error {
-	zoneID, err := p.resolveZone(ctx, record.Name)
+	zoneID, err := p.resolveZone(record.Name)
 	if err != nil {
 		return err
 	}
 	id := record.ID
 	if id == `` {
-		if id, err = p.findRecord(ctx, zoneID, record.Name, record.Value); err != nil || id == `` {
+		if id, err = p.findRecord(zoneID, record.Name, record.Value); err != nil || id == `` {
 			return err
 		}
 	}
@@ -204,7 +205,7 @@ func (p *huaweiProvider) ListDomains(ctx context.Context) ([]string, error) {
 func (p *huaweiProvider) ListRecords(
 	ctx context.Context, domain, hostKeyword string,
 ) ([]DomainRecord, error) {
-	zoneID, err := p.resolveZone(ctx, domain)
+	zoneID, err := p.resolveZone(domain)
 	if err != nil {
 		return nil, err
 	}

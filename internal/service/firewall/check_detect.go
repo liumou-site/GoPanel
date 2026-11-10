@@ -113,6 +113,9 @@ func shadowedIssues(rules []*firewalldata.Rule) []*firewalldata.RuleIssue {
 	issues := make([]*firewalldata.RuleIssue, 0, len(indexes))
 	for _, idx := range indexes {
 		behind := rules[idx]
+		if len(shadowed[idx]) == 0 {
+			continue
+		}
 		before := rules[shadowed[idx][0]]
 		issues = append(issues, &firewalldata.RuleIssue{
 			Level:      `warning`,

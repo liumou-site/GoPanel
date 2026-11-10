@@ -92,13 +92,13 @@ func NewProviderFromAccount(cred *dnsaccount.Credentials) (Provider, error) {
 // 例：_acme-challenge.www.example.com 且 zone 为 example.com
 //   - 主机记录 _acme-challenge.www
 //   - 根域名 example.com
-func splitRecordName(fullName, zone string) (rr, domain string) {
+func splitRecordName(fullName, zone string) (rr string) {
 	fullName = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fullName)), `.`)
 	zone = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(zone)), `.`)
 	if zone == `` || fullName == zone {
-		return `@`, zone
+		return `@`
 	}
-	return strings.TrimSuffix(fullName, `.`+zone), zone
+	return strings.TrimSuffix(fullName, `.`+zone)
 }
 
 // parentZoneCandidates 由完整记录名推导候选根域名，从最长到最短。

@@ -119,11 +119,11 @@ func TestSessionCloseStateMark(t *testing.T) {
 	if st.By != `` {
 		t.Fatalf("初始结束方式应为空: %q", st.By)
 	}
-	st.mark(bastiondata.CloseByAdmin, `被管理员断开`)
-	if st.By != bastiondata.CloseByAdmin || st.Err != `被管理员断开` {
+	st.mark(bastiondata.CloseByAdmin)
+	if st.By != bastiondata.CloseByAdmin {
 		t.Fatalf("结束状态未记录: %+v", st)
 	}
-	st.mark(bastiondata.CloseBySelf, ``)
+	st.mark(bastiondata.CloseBySelf)
 	if st.Err != `` {
 		t.Fatalf("再次标记应覆盖原因: %+v", st)
 	}

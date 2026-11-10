@@ -35,7 +35,7 @@ func Enable(p EnableParams) error {
 		return ErrUnavailable
 	}
 	injectLogHandler() // 先注入库日志，InitConfig / 监控周期的明细均被面板日志系统接管
-	if _, err := applyParams(p); err != nil {
+	if err := applyParams(p); err != nil {
 		return err
 	}
 	disableLegacyUnit() // 清理旧版本残留的独立服务（幂等）
@@ -53,7 +53,7 @@ func Apply(p EnableParams) error {
 	if !enabledFlag() {
 		return ErrNotEnabled
 	}
-	if _, err := applyParams(p); err != nil {
+	if err := applyParams(p); err != nil {
 		return err
 	}
 	stopLoop()
@@ -74,13 +74,13 @@ func Disable() error {
 }
 
 // applyParams 校验自定义项并落盘守护配置（Enable / Apply 共用）。
-func applyParams(p EnableParams) (int, error) {
+func applyParams(p EnableParams) error {
 	custom := &CustomConfig{
 		Service:   NormalizeServiceName(p.Service),
 		SourceDir: strings.TrimSpace(p.SourceDir),
 	}
 	if err := ValidateCustom(custom.Service, custom.SourceDir); err != nil {
-		return 0, err
+		return err
 	}
 	interval := p.Interval
 	if interval <= 0 {
@@ -96,17 +96,17 @@ func applyParams(p EnableParams) (int, error) {
 		Sec:    interval,
 		China:  true,
 	}); err != nil {
-		return 0, fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
+		return fmt.Errorf(`初始化 SSH 守护失败: %w`, err)
 	}
 	if custom.SourceDir != `` {
 		if err := verifySourceApplied(custom.SourceDir); err != nil {
-			return 0, err
+			return err
 		}
 	}
 	if err := saveCustom(custom); err != nil {
-		return 0, fmt.Errorf(`保存守护自定义配置失败: %w`, err)
+		return fmt.Errorf(`保存守护自定义配置失败: %w`, err)
 	}
-	return interval, nil
+	return nil
 }
 
 // rebuildConfig 参数与现有守护配置不一致时删除旧 config.toml。

@@ -197,7 +197,7 @@ func (s *StoreService) storeOfflineArchiveFiles(spec *StoreAppSpec, configData [
 		return fmt.Errorf(`保存主应用包失败: %v`, err)
 	}
 	storeOfflineRemoveSiblingArchives(pkgDir, storeName)
-	if err := os.WriteFile(filepath.Join(pkgDir, storeOfflineConfigName), configData, 0o640); err != nil {
+	if err := os.WriteFile(filepath.Join(pkgDir, storeOfflineConfigName), configData, 0o640); err != nil { // #nosec G306 -- 离线安装包配置需随包分发并被安装流程读取，0640 为分发口径
 		return fmt.Errorf(`保存配置文件失败: %v`, err)
 	}
 	return nil

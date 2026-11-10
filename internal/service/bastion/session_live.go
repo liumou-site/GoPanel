@@ -158,6 +158,9 @@ func (s *LiveSession) WriteOutput(b []byte) {
 
 // AddMonitor 挂载旁观者，返回注销函数。
 func (s *LiveSession) AddMonitor(key string, send func([]byte) error) func() {
+	if s == nil {
+		return func() {}
+	}
 	if key == `` || send == nil {
 		return func() {}
 	}
@@ -183,6 +186,9 @@ func (s *LiveSession) MonitorCount() int {
 
 // Close 请求结束会话（幂等）；reason 取值见 CloseBy* 常量。
 func (s *LiveSession) Close(reason string) {
+	if s == nil {
+		return
+	}
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
 		if reason == `` {
@@ -195,7 +201,12 @@ func (s *LiveSession) Close(reason string) {
 }
 
 // Closed 返回关闭信号通道（关闭后立即可读）。
-func (s *LiveSession) Closed() <-chan struct{} { return s.closeCh }
+func (s *LiveSession) Closed() <-chan struct{} {
+	if s == nil {
+		return nil
+	}
+	return s.closeCh
+}
 
 // CloseReason 返回结束方式（未关闭时为空串）。
 func (s *LiveSession) CloseReason() string {

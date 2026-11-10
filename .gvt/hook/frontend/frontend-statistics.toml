@@ -113,7 +113,7 @@ auto_fix = true
 #   command = "npx"
 #   args = ["vue-tsc", "--noEmit"]
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [ts-types]
 # TS 类型检查 / TS type check (tsc)
@@ -139,7 +139,7 @@ args = ["exec", "tsc", "--noEmit"]
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [inline_styles_block]
 # <style> 块内联样式检查 / Inline style block check
@@ -149,7 +149,7 @@ enabled = false
 #   enabled = true
 #   styles_dir = "frontend/portal/src/styles"
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [relative_imports]
 # 相对导入检查 / Relative imports check
@@ -159,7 +159,7 @@ enabled = false
 #   enabled = true
 #   include_extensions = ["ts", "vue", "js", "tsx"]
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [error_handling]
 # 错误处理检查 / Error handling check

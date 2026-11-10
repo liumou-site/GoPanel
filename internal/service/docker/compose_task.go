@@ -203,7 +203,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 // Started 各出现两遍，看起来像容器被建了两次）。
 func taskStepRecreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if _, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
+		if err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
 			return fmt.Errorf(`重建容器失败: %v`, err)
 		}
 		r.SetResult(`编排 [%s] 已重建完成`, tc.project)

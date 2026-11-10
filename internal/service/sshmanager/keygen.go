@@ -101,8 +101,14 @@ func publicOf(privateKey interface{}) interface{} {
 	case ed25519.PrivateKey:
 		return k.Public()
 	case *rsa.PrivateKey:
+		if k == nil {
+			return nil
+		}
 		return &k.PublicKey
 	case *ecdsa.PrivateKey:
+		if k == nil {
+			return nil
+		}
 		return &k.PublicKey
 	}
 	return privateKey

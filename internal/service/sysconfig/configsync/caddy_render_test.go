@@ -29,7 +29,7 @@ func TestRenderCaddyReverseFallbackDials(t *testing.T) {
 			Status:     `enabled`,
 		}
 		proxy.ApplyDefaults()
-		out, err := s.renderReverseSite(proxy, nil, `caddy`)
+		out, err := s.renderReverseSite(proxy, nil)
 		if err != nil {
 			t.Fatalf("%s 渲染失败: %v", c.name, err)
 		}
@@ -50,7 +50,7 @@ func TestRenderCaddyReverseKeepsDials(t *testing.T) {
 		Domain: `b.example.com`, ListenPort: 80, Status: `enabled`,
 	}
 	proxy.ApplyDefaults()
-	out, err := s.renderReverseSite(proxy, []string{`10.0.0.1:9000`, `10.0.0.2:9000`}, `caddy`)
+	out, err := s.renderReverseSite(proxy, []string{`10.0.0.1:9000`, `10.0.0.2:9000`})
 	if err != nil {
 		t.Fatalf("渲染失败: %v", err)
 	}

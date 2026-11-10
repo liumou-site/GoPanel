@@ -55,7 +55,7 @@ func (s *Service) buildDirectoryPackage(rec *backupdata.BackupRecord) (string, i
 	if err != nil {
 		return ``, 0, err
 	}
-	if _, err = tarGzEntries(tmpDir, entries, finalPath); err != nil {
+	if err = tarGzEntries(tmpDir, entries, finalPath); err != nil {
 		return ``, 0, err
 	}
 	info, err := os.Stat(finalPath)

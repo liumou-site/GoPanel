@@ -61,6 +61,9 @@ func (s *Service) Chat(ctx context.Context, opts ChatOptions) error {
 	if err != nil {
 		return emit(errorEvent(redact(`连接 AI 服务失败：`+err.Error(), rc.APIKey)))
 	}
+	if resp == nil {
+		return emit(errorEvent(redact(`连接 AI 服务失败：响应为空`, rc.APIKey)))
+	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody))

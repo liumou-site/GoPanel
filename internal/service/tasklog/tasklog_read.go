@@ -88,7 +88,7 @@ func foldCoverLines(raw string) string {
 // Exists 任务日志文件是否存在（接口侧判断「有无日志可看」）
 func Exists(id, typ string) bool {
 	info, err := os.Stat(Path(id, typ))
-	return err == nil && !info.IsDir()
+	return err == nil && info != nil && !info.IsDir()
 }
 
 // trimToValidUTF8 丢弃被字节截断的多字节字符残片（按字节 seek 读取后调用）

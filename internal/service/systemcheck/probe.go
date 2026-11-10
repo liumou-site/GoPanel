@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
@@ -195,7 +197,7 @@ func unescapeMount(mount string) string {
 	for i := 0; i < len(mount); i++ {
 		if mount[i] == '\\' && i+3 < len(mount) {
 			if v, err := parseOctal(mount[i+1 : i+4]); err == nil {
-				b.WriteByte(byte(v))
+				b.WriteByte(util.ToByte(util.ToUint64(v)))
 				i += 3
 				continue
 			}

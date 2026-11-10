@@ -31,7 +31,7 @@ type storeOfflineManifestItem struct {
 // 去重保留声明顺序）；warning 为可忽略的提示（如缺少 repositories、全部镜像
 // 未打标签）。
 func storeOfflineInspectDockerArchive(archivePath, archiveName, ident string) ([]string, string, error) {
-	f, err := os.Open(archivePath)
+	f, err := os.Open(archivePath) // #nosec G304 -- archivePath 为上传归档在面板暂存目录的服务端文件名
 	if err != nil {
 		return nil, ``, fmt.Errorf(`读取镜像归档失败: %v`, err)
 	}
@@ -111,7 +111,7 @@ func storeOfflineInspectDockerArchive(archivePath, archiveName, ident string) ([
 // storeOfflineListBinaryArchive 列出二进制压缩包的安全条目清单（拒绝路径穿越）。
 // 复用解压前的目录安全口径：任何含 ../ 或以 / 开头的条目直接判定为危险归档。
 func storeOfflineListBinaryArchive(archivePath string) ([]string, error) {
-	f, err := os.Open(archivePath)
+	f, err := os.Open(archivePath) // #nosec G304 -- archivePath 为上传归档在面板暂存目录的服务端文件名
 	if err != nil {
 		return nil, fmt.Errorf(`读取压缩包失败: %v`, err)
 	}

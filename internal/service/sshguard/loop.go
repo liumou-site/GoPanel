@@ -32,7 +32,7 @@ var (
 	loopDone     chan struct{} // 循环退出信号（供 stop 等待）
 	loopStarted  time.Time     // 本次循环启动时刻（运行时长展示用）
 	loopLogMu    sync.Mutex
-	loopLogLines []string // 守护事件环形缓冲（Logs 接口数据源）
+	loopLogLines = []string{} // 守护事件环形缓冲（Logs 接口数据源）
 )
 
 // loopCtx 监控循环上下文：库 Info（备份 / 检查 / 恢复）与面板侧自定义配置

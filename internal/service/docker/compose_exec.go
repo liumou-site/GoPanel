@@ -47,27 +47,26 @@ type RunArgv struct {
 // 命令不可用 / 超时 / 非零退出统一翻译成业务可读的错误，且错误文案里带上
 // 完整命令行；任务被终止时立即结束命令并如实报「已终止」（compose up 拉取
 // 大镜像会长时间挂住，强制终止必须当场停下）。
-func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, argv *RunArgv, rt *tasksvc.Runner) (string, error) {
+func (r *composeRunner) runInTask(ctx context.Context, timeout time.Duration, argv *RunArgv, rt *tasksvc.Runner) error {
 	bin, prefix, err := r.resolveBinary()
 	if err != nil {
-		return ``, fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose），无法执行该编排命令`)
+		return fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose），无法执行该编排命令`)
 	}
 	args := append(append([]string{}, prefix...), argv.sub...)
 	res := rt.Exec(ctx, int(timeout/time.Second), bin, args...)
-	out := res.Output
 	if ctx.Err() != nil {
-		return out, fmt.Errorf(`任务已终止：%w`, ctx.Err())
+		return fmt.Errorf(`任务已终止：%w`, ctx.Err())
 	}
 	if res.Err != nil {
 		if gcsexec.IsNotFound(res) {
-			return out, fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose）: %w`, res.Err)
+			return fmt.Errorf(`宿主环境缺少 docker compose（docker 或 docker-compose）: %w`, res.Err)
 		}
 		if gcsexec.IsTimeout(res) {
-			return out, fmt.Errorf(`命令 %s 执行超时（%s）`, tasksvc.CommandLine(bin, args...), timeout)
+			return fmt.Errorf(`命令 %s 执行超时（%s）`, tasksvc.CommandLine(bin, args...), timeout)
 		}
-		return out, fmt.Errorf(`命令 %s 执行失败: %w`, tasksvc.CommandLine(bin, args...), res.Err)
+		return fmt.Errorf(`命令 %s 执行失败: %w`, tasksvc.CommandLine(bin, args...), res.Err)
 	}
-	return out, nil
+	return nil
 }
 
 // resolveBinary 探测可用的 compose 命令：docker compose 插件优先，回退 docker-compose v1。

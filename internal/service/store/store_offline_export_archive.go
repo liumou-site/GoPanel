@@ -103,7 +103,7 @@ func storeExportDockerSave(dockerBin string, images []string, target string) err
 	cmd := exec.CommandContext(ctx, dockerBin, append([]string{`save`}, images...)...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
-	out, err := os.Create(target)
+	out, err := os.Create(target) // #nosec G304 -- target 由 storeExportTempPath 生成，非用户输入
 	if err != nil {
 		return fmt.Errorf(`创建导出归档失败: %v`, err)
 	}
@@ -169,12 +169,22 @@ func (s *StoreService) exportBinaryArchive(src *storeExportSource) (*StoreExport
 // 条目为相对工作目录的路径（离线安装解压根即工作目录，binary_path 按相对
 // 路径定位）；排除变量文件（.env / .env.example），文件权限原样保留。
 func storeExportTarWorkDir(workDir, target string) error {
-	out, err := os.Create(target)
+	out, err := os.Create(target) // #nosec G304 -- target 由 storeExportTempPath 生成，非用户输入
 	if err != nil {
 		return fmt.Errorf(`创建导出归档失败: %v`, err)
 	}
 	gz := gzip.NewWriter(out)
 	tw := tar.NewWriter(gz)
+	// 用 os.Root 限定根目录：回调里按相对路径打开，符号链接无法逃出 workDir，
+	// 同时避免 WalkDir 回调中「先检查后打开」的 TOCTOU（gosec G122）。
+	root, rootErr := os.OpenRoot(workDir)
+	if rootErr != nil {
+		_ = tw.Close()
+		_ = gz.Close()
+		_ = out.Close()
+		return fmt.Errorf(`打开导出根目录失败: %v`, rootErr)
+	}
+	defer func() { _ = root.Close() }()
 	writeErr := filepath.WalkDir(workDir, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -212,8 +222,7 @@ func storeExportTarWorkDir(workDir, target string) error {
 		if !info.Mode().IsRegular() {
 			return nil
 		}
-		// #nosec G304 -- path 由 filepath.WalkDir 从 workDir 逐级拼接而来
-		f, openErr := os.Open(path)
+		f, openErr := root.Open(rel)
 		if openErr != nil {
 			return openErr
 		}

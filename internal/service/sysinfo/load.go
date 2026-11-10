@@ -9,7 +9,11 @@ func collectLoad(m *Metrics) {
 	m.Load1 = parseFloat(fields[0])
 	m.Load5 = parseFloat(fields[1])
 	m.Load15 = parseFloat(fields[2])
-	cores := parseFloat(fieldsOfFirstLine(`/proc/cpuinfo`)[0])
+	cpuFields := fieldsOfFirstLine(`/proc/cpuinfo`)
+	var cores float64
+	if len(cpuFields) > 0 {
+		cores = parseFloat(cpuFields[0])
+	}
 	if cores <= 0 {
 		cores = float64(cpuCoreCount())
 	}

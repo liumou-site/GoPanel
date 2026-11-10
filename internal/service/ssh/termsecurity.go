@@ -81,7 +81,7 @@ func saveTerminalSecurity(record *terminalSecurityRecord) error {
 // 读库失败按「未设置」处理：安全码只是额外通道，读不到时不能把白名单路径也拖垮。
 func TerminalSecurityHasCode() bool {
 	record, err := loadTerminalSecurity()
-	return err == nil && record.Hash != ``
+	return err == nil && record != nil && record.Hash != ``
 }
 
 // TerminalSecurityState 当前安全码状态（会话维度的 verified/required 由 handler 补齐）。

@@ -84,7 +84,7 @@ type Info struct {
 
 // SummaryOf 解析证书文件生成摘要；文件缺失返回 nil（未配置）。
 func SummaryOf(certPath, source string) *Info {
-	pemBytes, err := os.ReadFile(certPath) //nolint:gosec // 面板自身证书路径
+	pemBytes, err := os.ReadFile(certPath) // #nosec G304 -- 面板自身证书路径（certDir() 下固定文件名）
 	if err != nil {
 		return nil
 	}

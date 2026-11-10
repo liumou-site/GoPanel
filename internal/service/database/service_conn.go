@@ -29,7 +29,7 @@ func (s *Service) Check(req *database.DBCheck) error {
 		// 指明 root 走 socket、探测到的本机 socket 路径、需以 root 运行。
 		if database.NormalizeType(req.Type) == database.TypeMySQL ||
 			database.NormalizeType(req.Type) == database.TypeMariaDB {
-			return wrapMysqlAuthHint(err, req.Address, DetectMySQLSocket(), req.Password)
+			return wrapMysqlAuthHint(err, DetectMySQLSocket(), req.Password)
 		}
 	}
 	return err

@@ -89,7 +89,7 @@ func (s *Service) buildAppPackage(rec *backupdata.BackupRecord) (string, int64, 
 	if err != nil {
 		return ``, 0, err
 	}
-	if _, err = tarGzEntries(tmpDir, entries, finalPath); err != nil {
+	if err = tarGzEntries(tmpDir, entries, finalPath); err != nil {
 		return ``, 0, fmt.Errorf(`生成备份包失败: %w`, err)
 	}
 	info, err := os.Stat(finalPath)

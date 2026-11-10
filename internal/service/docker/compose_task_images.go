@@ -68,7 +68,7 @@ func composeJSONImages(out string) ([]string, error) {
 // loadEnvFile 解析 .env 文件（KEY=VAL 逐行；容忍 `export ` 前缀、行内注释与
 // 成对单/双引号包裹的值）。文件不存在视为空表（镜像名全是字面量的编排无 .env）。
 func loadEnvFile(path string) (map[string]string, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) // #nosec G304 -- path 固定为应用工作目录下的 .env
 	if err != nil {
 		if os.IsNotExist(err) {
 			return map[string]string{}, nil

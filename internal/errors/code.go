@@ -147,7 +147,7 @@ func CodeOf(err error) ErrorCode {
 		return ``
 	}
 	var coded *Error
-	if asCoded(err, &coded) && coded.Code != `` {
+	if asCoded(err, &coded) && coded != nil && coded.Code != `` {
 		return coded.Code
 	}
 	return CodeInternal

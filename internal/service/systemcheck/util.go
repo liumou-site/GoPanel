@@ -43,7 +43,7 @@ func humanBytes(n uint64) string {
 		value /= unit
 		idx++
 	}
-	return fmt.Sprintf(`%.1f %s`, value, units[idx])
+	return fmt.Sprintf(`%.1f %s`, value, units[idx]) // #nosec G602 -- n < unit 已提前返回，循环至少执行一次，idx 恒在 [0, len(units)-1]
 }
 
 // fstabSkip 不需要写进 fstab 的挂载源与文件系统类型。

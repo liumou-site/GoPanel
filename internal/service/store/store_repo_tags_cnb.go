@@ -31,7 +31,7 @@ const (
 
 // CNB 访问令牌环境变量：store 专用优先，未配置时复用升级检测的令牌
 const (
-	storeCNBTokenEnv         = `GOPANEL_CNB_TOKEN`
+	storeCNBTokenEnv         = `GOPANEL_CNB_TOKEN` // #nosec G101 -- 常量是环境变量名而非令牌值，令牌由 os.Getenv 运行时读取
 	storeCNBTokenFallbackEnv = `GOPANEL_UPGRADE_TOKEN`
 )
 

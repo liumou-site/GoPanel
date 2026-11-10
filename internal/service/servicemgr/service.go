@@ -48,16 +48,16 @@ var Svc = NewService()
 
 // run 执行命令（本机直接执行）。
 // 返回合并后的标准输出与标准错误（gcs 不区分两者）；stderr 参数保留以兼容既有调用方。
-func (s *Service) run(name string, args ...string) (string, string, error) {
+func (s *Service) run(name string, args ...string) (string, error) {
 	timeout := s.Timeout
 	if timeout <= 0 {
 		timeout = defaultTimeout
 	}
 	res := s.exec(int(timeout/time.Second), name, args...)
 	if res.Err != nil {
-		return res.Output, ``, res.Err
+		return res.Output, res.Err
 	}
-	return strings.TrimSpace(res.Output), ``, nil
+	return strings.TrimSpace(res.Output), nil
 }
 
 // exec 执行命令：优先走注入的 runFn（单测），否则用全局 gcsexec。
@@ -209,6 +209,9 @@ func (s *Service) statusOf(entry *servicemgrdata.Entry,
 // 此前不填充，容器服务在面板上恒显示「未配置开机自启」（线上实测）。
 func (s *Service) statusFromContainer(st *servicemgrdata.Status,
 	cinfo *servicemgrdata.ContainerInfo) *servicemgrdata.Status {
+	if cinfo == nil {
+		return st
+	}
 	st.Installed = true
 	st.Running = cinfo.State == `running`
 	st.ActiveState = cinfo.State
@@ -242,11 +245,11 @@ func (s *Service) nativeStatusOf(st *servicemgrdata.Status,
 		st.ActiveState = `unknown`
 		return st
 	}
-	if out, _, err := s.run(`systemctl`, `is-active`, unit); err == nil && out != `` {
+	if out, err := s.run(`systemctl`, `is-active`, unit); err == nil && out != `` {
 		st.ActiveState = out
 		st.Running = out == `active`
 	}
-	if out, _, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && out != `` {
+	if out, err := s.run(`systemctl`, `is-enabled`, unit); err == nil && out != `` {
 		st.Enabled = out == `enabled`
 	}
 	return st
@@ -258,8 +261,8 @@ func (s *Service) fillNativeVersion(st *servicemgrdata.Status,
 	if bin == `` || len(entry.VersionArgs) == 0 {
 		return
 	}
-	stdout, stderr, err := s.run(bin, entry.VersionArgs...)
-	text := stdout + "\n" + stderr
+	stdout, err := s.run(bin, entry.VersionArgs...)
+	text := stdout
 	if err != nil && strings.TrimSpace(text) == `` {
 		// 版本探测失败不影响状态可用性，debug 留痕便于排查异常二进制
 		logger.Debug(`服务版本探测失败`,

@@ -103,6 +103,9 @@ func portMatches(rulePort string, portNum int) bool {
 	for _, item := range strings.Fields(normalized) {
 		if strings.Contains(item, `-`) {
 			parts := strings.SplitN(item, `-`, 2)
+			if len(parts) < 2 {
+				continue
+			}
 			start, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
 			end, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
 			if err1 == nil && err2 == nil && portNum >= start && portNum <= end {

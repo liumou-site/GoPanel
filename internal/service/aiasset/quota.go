@@ -38,7 +38,7 @@ func (s *Service) queryQuota(r *Resolved) quotaResult {
 	req.Header.Set(`Accept`, `application/json`)
 	req.Header.Set(`User-Agent`, upstreamUserAgent)
 	resp, err := (&http.Client{Timeout: healthTimeout}).Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		result.Message = `请求余额接口失败：` + redact(err.Error(), r.APIKey)
 		return result
 	}

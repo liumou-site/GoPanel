@@ -60,7 +60,7 @@ func TestUntarRejectTraversal(t *testing.T) {
 			t.Fatal(err)
 		}
 		pkg := filepath.Join(t.TempDir(), `evil.tar.gz`)
-		if _, err := tarGzEntries(src, []string{`victim.txt`}, pkg); err != nil {
+		if err := tarGzEntries(src, []string{`victim.txt`}, pkg); err != nil {
 			t.Fatal(err)
 		}
 		// 构造含非法名的包：直接打包后手工改名会破坏 tar，改为在 dst 内检查

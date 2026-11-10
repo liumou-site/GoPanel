@@ -73,7 +73,7 @@ func verifyChecksumText(text, assetName, actual string) error {
 // 空文件按「取不到」处理：发布侧产出异常时不能让校验悄悄失效。
 func fetchChecksumFile(client *http.Client, assetURL string) (checksumState, []byte) {
 	resp, err := client.Get(checksumURL(assetURL))
-	if err != nil {
+	if err != nil || resp == nil {
 		return checksumBroken, nil
 	}
 	defer func() { _ = resp.Body.Close() }()

@@ -81,12 +81,11 @@ func (b *WireBridge) tunnelData(op int, payload []byte) {
 }
 
 // shutdownFromTunnel 隧道侧要求收敛（对端关闭 / 连接整体关闭），幂等。
-func (b *WireBridge) shutdownFromTunnel() error {
+func (b *WireBridge) shutdownFromTunnel() {
 	b.writeMu.Lock()
 	b.sendCloseLocked()
 	b.writeMu.Unlock()
 	b.finish()
-	return nil
 }
 
 // sendCloseLocked 向本地 WS 写一条正常关闭帧（调用方必须持有 writeMu）。

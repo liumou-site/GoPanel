@@ -93,7 +93,7 @@ func Create(id, typ, ext string) (*os.File, error) {
 // Exists 产物是否已生成（下载接口据此判断 404 还是流式返回）
 func Exists(id, typ, ext string) bool {
 	info, err := os.Stat(Path(id, typ, ext))
-	return err == nil && info.Mode().IsRegular()
+	return err == nil && info != nil && info.Mode().IsRegular()
 }
 
 // Remove 删除产物（不存在不算错误）

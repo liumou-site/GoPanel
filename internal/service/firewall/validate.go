@@ -19,6 +19,9 @@ func ValidPort(port string) bool {
 	}
 	parts := strings.SplitN(port, `-`, 2)
 	if len(parts) == 2 {
+		if len(parts) < 2 {
+			return false
+		}
 		start, ok := parsePort(parts[0])
 		if !ok {
 			return false
@@ -28,6 +31,9 @@ func ValidPort(port string) bool {
 			return false
 		}
 		return start <= end
+	}
+	if len(parts) == 0 {
+		return false
 	}
 	_, ok := parsePort(parts[0])
 	return ok

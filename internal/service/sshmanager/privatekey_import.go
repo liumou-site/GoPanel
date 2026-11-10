@@ -33,7 +33,7 @@ func (s *Service) ImportPrivateKey(p ImportPrivateKeyParams) (*sshdata.PrivateKe
 	if priv == `` {
 		return nil, nil, fmt.Errorf(`%w: 私钥内容不能为空`, ErrInvalidInput)
 	}
-	_, home, uid, gid, err := s.targetUser(p.User)
+	home, uid, gid, err := s.targetUser(p.User)
 	if err != nil {
 		return nil, nil, err
 	}

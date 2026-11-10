@@ -145,7 +145,7 @@ func tcSSLError(err error) error {
 		return nil
 	}
 	var sdkErr *tcerrors.TencentCloudSDKError
-	if errorsAs(err, &sdkErr) {
+	if errorsAs(err, &sdkErr) && sdkErr != nil {
 		return fmt.Errorf(`腾讯云 SSL 接口失败: %s (%s)`, sdkErr.Message, sdkErr.Code)
 	}
 	return fmt.Errorf(`腾讯云 SSL 接口失败: %w`, err)

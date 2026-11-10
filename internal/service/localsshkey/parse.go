@@ -43,7 +43,7 @@ func pubComment(pubText string) string {
 	if pubText == `` {
 		return ``
 	}
-	line := strings.SplitN(pubText, "\n", 2)[0]
+	line, _, _ := strings.Cut(pubText, "\n")
 	parts := strings.SplitN(line, ` `, 3)
 	if len(parts) < 3 {
 		return ``

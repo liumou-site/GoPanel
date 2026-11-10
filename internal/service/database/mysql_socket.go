@@ -88,7 +88,7 @@ func isMySQLAuthError(err error) bool {
 // 在原始错误上追加可操作提示：指明 root 走 unix_socket、面板探测到的 socket 路径、
 // 需以 root 运行并把地址改为 socket 路径。原始错误以 %w 保留，不改变诊断语义。
 // 非认证错误或非免密场景原样返回。
-func wrapMysqlAuthHint(err error, addr, sockPath, pass string) error {
+func wrapMysqlAuthHint(err error, sockPath, pass string) error {
 	if err == nil {
 		return nil
 	}

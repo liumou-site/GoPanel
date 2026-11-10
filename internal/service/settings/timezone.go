@@ -151,7 +151,7 @@ func TimezoneList() []string {
 
 // isTZifFile 文件头是否为 TZif 魔数（即真实时区数据文件）。
 func isTZifFile(path string) bool {
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- path 由 WalkDir 从 zoneinfoDir 拼接，已过滤 .. 与字符集
 	if err != nil {
 		return false
 	}

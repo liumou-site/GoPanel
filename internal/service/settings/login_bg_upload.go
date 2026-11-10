@@ -53,6 +53,9 @@ func SaveLoginBgImage(name string, src io.Reader) (*settingsdata.LoginBgUploadRe
 	}
 	// 换图即换文件：旧文件（含旧扩展名）及时清理，避免目录无限增长
 	previous := LoginBgSettingsGet()
+	if previous == nil {
+		previous = &settingsdata.LoginBgSettings{}
+	}
 	if previous.File != `` && previous.File != file {
 		_ = removeLoginBgFile(previous.File)
 	}
@@ -169,6 +172,9 @@ func LoginBgFileExists(file string) bool {
 // 返回内容、Content-Type 与修改时间；未上传或文件缺失时返回 error。
 func OpenLoginBgImage() ([]byte, string, time.Time, error) {
 	cfg := LoginBgSettingsGet()
+	if cfg == nil {
+		return nil, ``, time.Time{}, fmt.Errorf(`尚未上传登录背景图`)
+	}
 	if cfg.File == `` {
 		return nil, ``, time.Time{}, fmt.Errorf(`尚未上传登录背景图`)
 	}
@@ -191,7 +197,11 @@ func OpenLoginBgImage() ([]byte, string, time.Time, error) {
 
 // LoginBgState 组装设置页需要的状态视图（配置 + 文件信息 + 环境提示）。
 func LoginBgState() *settingsdata.LoginBgStateResponse {
-	cfg := *LoginBgSettingsGet()
+	current := LoginBgSettingsGet()
+	if current == nil {
+		current = &settingsdata.LoginBgSettings{}
+	}
+	cfg := *current
 	resp := &settingsdata.LoginBgStateResponse{
 		Settings:     cfg,
 		EffectiveURL: loginBgURLOf(&cfg),

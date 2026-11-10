@@ -219,7 +219,7 @@ func storeTagHTTPGet(target string) ([]byte, error) {
 	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
 	req.Header.Set(`accept`, `application/json`)
 	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()

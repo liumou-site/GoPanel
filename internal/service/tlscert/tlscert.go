@@ -62,7 +62,7 @@ func CustomCertPath(dir string) string { return filepath.Join(dir, customCertFil
 // EnsureSelfSigned 确保自建 CA 与服务端证书可用：缺失 / 快到期 / SAN 不覆盖
 // 当前地址时生成或换发（CA 合法则保留，只换叶子证书）。目录自动创建。
 func EnsureSelfSigned(dir string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // 证书目录 0755，密钥文件本身 0600
+	if err := os.MkdirAll(dir, 0o750); err != nil { // 证书目录 0750，密钥文件本身 0600
 		return err
 	}
 	ca, caKey, err := ensureCA(dir)

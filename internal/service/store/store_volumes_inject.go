@@ -66,25 +66,25 @@ func injectStoreVolumes(composeText string, mounts []StoreMount) (string, error)
 // storeShortVolume 解析短语法卷条目的宿主路径 / 容器路径 / 选项后缀
 // （如 "./data:/var/lib/mysql:ro" → "./data"、"/var/lib/mysql"、"ro"）。
 // 容器路径按第一个冒号后的首段取（Linux 容器路径不含冒号），支持 :ro / :rw / :z 等后缀。
-func storeShortVolume(entry string) (host, container, flags string, ok bool) {
+func storeShortVolume(entry string) (container, flags string, ok bool) {
 	idx := strings.Index(entry, `:`)
 	if idx < 0 {
-		return ``, ``, ``, false
+		return ``, ``, false
 	}
-	host = strings.TrimSpace(entry[:idx])
+	host := strings.TrimSpace(entry[:idx])
 	if host == `` {
-		return ``, ``, ``, false
+		return ``, ``, false
 	}
 	rest := entry[idx+1:]
-	parts := strings.SplitN(rest, `:`, 2)
-	container = strings.TrimSpace(parts[0])
+	container, flagPart, hasFlags := strings.Cut(rest, `:`)
+	container = strings.TrimSpace(container)
 	if container == `` {
-		return ``, ``, ``, false
+		return ``, ``, false
 	}
-	if len(parts) == 2 {
-		flags = strings.TrimSpace(parts[1])
+	if hasFlags {
+		flags = strings.TrimSpace(flagPart)
 	}
-	return host, container, flags, true
+	return container, flags, true
 }
 
 // storeVolumeFlags 在卷条目选项后缀上落实只读声明：声明只读且后缀尚未包含 ro
@@ -138,7 +138,7 @@ func rewriteServiceVolumes(raw any, byContainer map[string]StoreMount) {
 	for i, entry := range vols {
 		switch vol := entry.(type) {
 		case string:
-			if _, container, flags, found := storeShortVolume(vol); found {
+			if container, flags, found := storeShortVolume(vol); found {
 				if base, hit := byContainer[container]; hit {
 					vols[i] = storeVolumeEntry(base.Host, container, storeVolumeFlags(flags, base.ReadOnly))
 				}
@@ -168,7 +168,7 @@ func collectMountedTargets(services map[string]any) map[string]struct{} {
 		for _, entry := range vols {
 			switch vol := entry.(type) {
 			case string:
-				if _, container, _, found := storeShortVolume(vol); found {
+				if container, _, found := storeShortVolume(vol); found {
 					existing[container] = struct{}{}
 				}
 			case map[string]any:

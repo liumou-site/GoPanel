@@ -50,7 +50,7 @@ func (s *Service) checkHealth(r *Resolved) healthResult {
 	start := time.Now()
 	resp, err := (&http.Client{Timeout: healthTimeout}).Do(req)
 	result.ResponseMs = time.Since(start).Milliseconds()
-	if err != nil {
+	if err != nil || resp == nil {
 		result.Message = fmt.Sprintf(`连接失败/超时（%ds）：%s`, int(healthTimeout.Seconds()), redact(err.Error(), r.APIKey))
 		return result
 	}

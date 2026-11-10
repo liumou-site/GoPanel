@@ -87,11 +87,11 @@ func (s *Service) InstallCrs() (string, error) {
 	setupExample := filepath.Join(crsDir(), `crs-setup.conf.example`)
 	setup := filepath.Join(crsDir(), `crs-setup.conf`)
 	if _, err := os.Stat(setup); err != nil {
-		if data, rerr := os.ReadFile(setupExample); rerr == nil {
-			_ = os.WriteFile(setup, data, 0o640)
+		if data, rerr := os.ReadFile(setupExample); rerr == nil { // #nosec G304,G306,G703 -- 路径为 crsDir() 下固定文件名，CRS 规则需被 nginx worker 读取
+			_ = os.WriteFile(setup, data, 0o640) // #nosec G306,G703 -- CRS 规则文件需被 nginx worker 读取，路径为 crsDir() 下固定文件名
 		}
 	}
-	_ = os.WriteFile(filepath.Join(crsDir(), `version`), []byte(crsRelease+"\n"), 0o640)
+	_ = os.WriteFile(filepath.Join(crsDir(), `version`), []byte(crsRelease+"\n"), 0o640) // #nosec G306 -- CRS 版本标记文件，需被 nginx worker 读取，0640 为最小可用权限
 	_ = os.RemoveAll(tmpDir)
 	return fmt.Sprintf(`OWASP CRS %s 安装完成（%s）`, crsRelease, crsDir()), nil
 }
@@ -115,5 +115,5 @@ func replaceDir(dst, src string) error {
 // isDir 是否为目录。
 func isDir(p string) bool {
 	fi, err := os.Stat(p)
-	return err == nil && fi.IsDir()
+	return err == nil && fi != nil && fi.IsDir()
 }

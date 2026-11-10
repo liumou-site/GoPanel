@@ -102,7 +102,11 @@ func saveLoginBgSettings(cfg *settingsdata.LoginBgSettings) error {
 //
 // 返回值为保存后的配置视图，供 handler 直接回吐给前端。
 func LoginBgSave(req *settingsdata.LoginBgSaveRequest, onlyURL bool) (*settingsdata.LoginBgSettings, error) {
-	current := *LoginBgSettingsGet()
+	currentCfg := LoginBgSettingsGet()
+	if currentCfg == nil {
+		currentCfg = &settingsdata.LoginBgSettings{}
+	}
+	current := *currentCfg
 	current.Enabled = req.Enabled
 	current.Mask = settingsdata.NormalizeLoginBgMask(req.Mask)
 	source := settingsdata.NormalizeLoginBgSource(req.Source)
@@ -135,7 +139,11 @@ func LoginBgSave(req *settingsdata.LoginBgSaveRequest, onlyURL bool) (*settingsd
 
 // LoginBgClear 清除背景：停止启用并删除已上传文件（配置里保留外链地址以备改回）。
 func LoginBgClear() (*settingsdata.LoginBgSettings, error) {
-	current := *LoginBgSettingsGet()
+	currentCfg := LoginBgSettingsGet()
+	if currentCfg == nil {
+		currentCfg = &settingsdata.LoginBgSettings{}
+	}
+	current := *currentCfg
 	current.Enabled = false
 	if err := removeLoginBgFile(current.File); err != nil {
 		return nil, err
@@ -152,7 +160,7 @@ func LoginBgClear() (*settingsdata.LoginBgSettings, error) {
 // 外链直接回原地址；本地上传回面板匿名接口地址（带缓存戳）。
 func LoginBgEffectiveURL() string {
 	cfg := LoginBgSettingsGet()
-	if !cfg.Enabled {
+	if cfg == nil || !cfg.Enabled {
 		return ``
 	}
 	return loginBgURLOf(cfg)

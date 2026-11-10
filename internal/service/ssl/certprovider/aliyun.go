@@ -142,7 +142,7 @@ func aliCASError(err error) error {
 		return nil
 	}
 	var sdkErr *tea.SDKError
-	if errorsAs(err, &sdkErr) {
+	if errorsAs(err, &sdkErr) && sdkErr != nil {
 		return fmt.Errorf(`阿里云证书服务接口失败: %s (%s)`,
 			tea.StringValue(sdkErr.Message), tea.StringValue(sdkErr.Code))
 	}

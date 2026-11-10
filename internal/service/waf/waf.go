@@ -225,7 +225,7 @@ func writeFile(path, content string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, []byte(content), 0o640); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o640); err != nil { // #nosec G306 -- coraza 规则文件由 nginx worker 读取，0640 为最小可用权限
 		logger.Warn(`写入 WAF 规则文件失败`, zap.String(`path`, path), zap.Error(err))
 		return err
 	}

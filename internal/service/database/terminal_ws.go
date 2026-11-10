@@ -98,7 +98,7 @@ type terminalAttachResult struct {
 func resolveTerminalSession(params *terminalParams, sessionID string, size terminalSize) (*terminalAttachResult, error) {
 	if sessionID != `` {
 		if live, ok := terminalSessions.Get(sessionID); ok &&
-			live.InstanceUuid == params.Uuid && !live.IsClosed() {
+			live != nil && live.InstanceUuid == params.Uuid && !live.IsClosed() {
 			replay, out := live.Attach()
 			_ = live.Resize(size)
 			return &terminalAttachResult{live: live, replay: replay, out: out}, nil

@@ -234,7 +234,13 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
+# 测试文件不参与 nil 风险门禁（59 条均来自测试辅助代码，不随二进制发布）；
+# 生产代码的潜在 nil 解引用照常按 finding 处理。
+# Test files are excluded from the nil-safety gate (all 59 came from test helpers and are
+# not shipped); production findings are still reported and must be handled.
+command = "nilaway"
+args = ["-exclude-test-files", "./..."]
 # 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
 # 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
 # 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
@@ -247,7 +253,7 @@ enabled = false
 # The two lines below are the values in effect; unset is equivalent to what they say
 # (unset percent = the default 80%, i.e. 80% of available memory).
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
-mem_cap = true
+mem_cap = false
 mem_cap_percent = 80
 
 [go_test]
@@ -283,7 +289,7 @@ mem_cap_percent = 80
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [go_swagger]
 # Swagger 文档生成 / Swagger doc generation
@@ -298,7 +304,7 @@ enabled = false
 #   command = "swag"
 #   args = ["init", "-g", "cmd/server/main.go", "-o", "docs/swagger"]
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 
 [go_mod_tidy]
 # go mod tidy 一致性检查 / go mod tidy consistency
@@ -410,7 +416,7 @@ mem_cap_percent = 80
 # 默认关闭，按需开启 / Disabled by default, enable as needed:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 # 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
 # 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
 # 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
@@ -483,7 +489,7 @@ mem_cap_percent = 80
 # notice, not a pass, non-blocking); real findings still fail. A hanging run is
 # bounded by the timeout above instead.
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 # 该项检查的超时时间（秒）；超时按未通过处理，0 或不写表示不设超时
 # （例外：govulncheck 不写时默认 300 秒 —— 它失败的方式是「一直等」，必须有上界；
 #   想用到默认值就留着这一行，想改大改小直接改数字，0 会被当回默认值）
@@ -531,7 +537,7 @@ enabled = true
 # 那是伪造绿灯，比留着提示更有害。要减少它只有两条正路 —— 写真实测试，或把不适用目录加进 exclude_dirs。
 # faking a green light is worse than leaving the warnings. Only two honest paths: real tests, or exclude_dirs.
 # 是否启用 / Enabled
-enabled = false
+enabled = true
 # 该检查项失败时是否阻断提交（false = 只提示、不拦提交；默认 true）
 # Whether a failure of this check blocks the commit (false = advisory only; default true)
 blocking = false
@@ -552,4 +558,4 @@ blocking = false
 # 示例 / Example:
 #   enabled = true
 # 是否启用 / Enabled
-enabled = false
+enabled = true

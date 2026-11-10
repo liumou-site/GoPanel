@@ -66,6 +66,9 @@ func parseIptablesSave(out string) []*savedTable {
 			}
 			chain := &savedChain{Name: name, Policy: policy, Defined: true}
 			t.Chains = append(t.Chains, chain)
+			if chainIndex[t.Name] == nil {
+				chainIndex[t.Name] = map[string]*savedChain{}
+			}
 			chainIndex[t.Name][name] = chain
 		case strings.HasPrefix(line, `-A `):
 			t := table()
@@ -120,6 +123,9 @@ func parseSavedChainDecl(line string) (name, policy string) {
 
 // chainOf 取链（未声明过的链按首次出现顺序补建，兼容自定义链）
 func chainOf(table *savedTable, index map[string]*savedChain, name string) *savedChain {
+	if index == nil {
+		index = map[string]*savedChain{}
+	}
 	if chain, ok := index[name]; ok {
 		return chain
 	}

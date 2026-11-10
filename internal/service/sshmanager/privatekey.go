@@ -15,7 +15,7 @@ import (
 
 // ListPrivateKeys 列出目标用户 ~/.ssh 下的私钥文件（按名称排序）
 func (s *Service) ListPrivateKeys(userName string) ([]*sshdata.PrivateKey, string, error) {
-	_, home, _, _, err := s.targetUser(userName)
+	home, _, _, err := s.targetUser(userName)
 	if err != nil {
 		return nil, ``, err
 	}
@@ -90,7 +90,7 @@ func pubKeyComment(pubText string) string {
 		return ``
 	}
 	// 备注是第三个字段起的所有内容（可含空格），按行首条解析
-	line := strings.SplitN(pubText, "\n", 2)[0]
+	line, _, _ := strings.Cut(pubText, "\n")
 	parts := strings.SplitN(line, ` `, 3)
 	if len(parts) < 3 {
 		return ``
@@ -132,7 +132,7 @@ func (s *Service) freePrivateKeyName(dir, base string) string {
 
 // GetPrivateKey 返回私钥详情（含 PEM 私钥内容与同名公钥内容）
 func (s *Service) GetPrivateKey(userName, name string) (*sshdata.PrivateKey, string, string, error) {
-	_, home, _, _, err := s.targetUser(userName)
+	home, _, _, err := s.targetUser(userName)
 	if err != nil {
 		return nil, ``, ``, err
 	}
@@ -161,7 +161,7 @@ func (s *Service) GetPrivateKey(userName, name string) (*sshdata.PrivateKey, str
 // DeletePrivateKey 删除私钥（同名 .pub 一并删除）。
 // 删除前校验目标确为私钥文件，防止误删 authorized_keys 等功能性文件。
 func (s *Service) DeletePrivateKey(userName, name string) error {
-	_, home, _, _, err := s.targetUser(userName)
+	home, _, _, err := s.targetUser(userName)
 	if err != nil {
 		return err
 	}

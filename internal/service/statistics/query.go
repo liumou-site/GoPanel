@@ -9,6 +9,8 @@ import (
 	"sort"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 )
 
@@ -68,13 +70,13 @@ func (s *Service) Trend(days int) ([]statdata.TrendPoint, error) {
 	days = normalizeLimit(days, defaultTrendDays)
 	loc := time.Now().Location()
 	start := startOfDay(time.Now().AddDate(0, 0, -(days - 1)))
-	stamps, err := s.repo.Trend(uint(start.Unix()))
+	stamps, err := s.repo.Trend(util.ToUint(start.Unix()))
 	if err != nil {
 		return nil, err
 	}
 	counts := make(map[string]int64, len(stamps))
 	for _, ts := range stamps {
-		counts[time.Unix(int64(ts), 0).In(loc).Format(`2006-01-02`)]++
+		counts[time.Unix(util.ToInt64(ts), 0).In(loc).Format(`2006-01-02`)]++
 	}
 	out := make([]statdata.TrendPoint, 0, days)
 	for i := 0; i < days; i++ {
@@ -118,7 +120,7 @@ func SortAppsByIdent(idents []string, counts map[string]int64) []string {
 
 // activeSince 活跃实例窗口的起始时间戳。
 func activeSince() uint {
-	return uint(time.Now().Unix() - activeWindow)
+	return util.ToUint(time.Now().Unix() - activeWindow)
 }
 
 // startOfDay 当天零点（统计端本地时区）。

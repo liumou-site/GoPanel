@@ -72,7 +72,7 @@ func TestWrapMysqlAuthHint(t *testing.T) {
 	authErr := &mysql.MySQLError{Number: 1698, Message: `Access denied for user 'root'@'localhost'`}
 
 	// 免密 + 1698 → 追加提示
-	got := wrapMysqlAuthHint(authErr, `127.0.0.1`, sock, ``)
+	got := wrapMysqlAuthHint(authErr, sock, ``)
 	if got == nil || !strings.Contains(got.Error(), sock) || !strings.Contains(got.Error(), `unix_socket`) {
 		t.Fatalf("免密 1698 应追加 socket 提示，实际 %v", got)
 	}
@@ -82,14 +82,14 @@ func TestWrapMysqlAuthHint(t *testing.T) {
 	}
 
 	// 有密码的 1698 → 不追加提示（可能是密码真的错）
-	got = wrapMysqlAuthHint(authErr, `127.0.0.1`, sock, `secret`)
+	got = wrapMysqlAuthHint(authErr, sock, `secret`)
 	if strings.Contains(got.Error(), `unix_socket`) {
 		t.Fatalf("有密码场景不应追加免密提示，实际 %v", got)
 	}
 
 	// 非 1698 错误 → 原样返回
 	other := &mysql.MySQLError{Number: 2002, Message: `Can't connect`}
-	got = wrapMysqlAuthHint(other, `127.0.0.1`, sock, ``)
+	got = wrapMysqlAuthHint(other, sock, ``)
 	if strings.Contains(got.Error(), `unix_socket`) {
 		t.Fatalf("非认证错误不应追加提示，实际 %v", got)
 	}

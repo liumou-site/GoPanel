@@ -19,8 +19,8 @@ type sessionCloseState struct {
 }
 
 // mark 记录结束方式与可读原因。
-func (s *sessionCloseState) mark(by, errMsg string) {
-	s.By, s.Err = by, errMsg
+func (s *sessionCloseState) mark(by string) {
+	s.By, s.Err = by, ``
 }
 
 // runTerminalPumps 启动各向泵并在首选事件到达时收敛，返回前关闭 stdin 促使远端 Shell 退出。
@@ -44,15 +44,15 @@ func runTerminalPumps(p *terminalPumpParams) {
 
 	select {
 	case <-wsDone:
-		p.Closed.mark(bastiondata.CloseBySelf, ``)
+		p.Closed.mark(bastiondata.CloseBySelf)
 	case err := <-sshClosed:
 		_ = err
-		p.Closed.mark(bastiondata.CloseBySelf, ``)
+		p.Closed.mark(bastiondata.CloseBySelf)
 	case <-p.Live.Closed():
 		// 管理员强制下线 / 空闲超时
-		p.Closed.mark(p.Live.CloseReason(), ``)
+		p.Closed.mark(p.Live.CloseReason())
 	case <-p.Req.Context().Done():
-		p.Closed.mark(bastiondata.CloseBySelf, ``)
+		p.Closed.mark(bastiondata.CloseBySelf)
 	}
 	// 关闭 stdin 促使远端 Shell 收到 EOF 退出，连带释放 SSH 连接
 	_ = p.Stdin.Close()

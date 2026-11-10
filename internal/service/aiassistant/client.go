@@ -75,6 +75,9 @@ func fetchModelsRaw(rc *ResolvedConfig) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`请求模型清单失败：%v`, err)
 	}
+	if resp == nil {
+		return nil, fmt.Errorf(`请求模型清单失败：响应为空`)
+	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxModelsBody))
 	if err != nil {
@@ -155,6 +158,9 @@ func probeChat(rc *ResolvedConfig) error {
 	})
 	if err != nil {
 		return fmt.Errorf(`请求对话接口失败：%v`, err)
+	}
+	if resp == nil {
+		return fmt.Errorf(`请求对话接口失败：响应为空`)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody))

@@ -180,7 +180,7 @@ func hostsWritable() bool {
 func hostsBackupAndWrite(content []byte) error {
 	orig, err := os.ReadFile(etcHostsPath) // #nosec G304 -- 固定系统路径
 	if err == nil {
-		if err := os.WriteFile(hostsBackupPath(), orig, 0o644); err != nil { // #nosec G306 -- 备份保持 0644
+		if err := os.WriteFile(hostsBackupPath(), orig, 0o644); err != nil { // #nosec G306,G703 -- 备份保持 0644 // #nosec G306,G703 -- 备份保持 0644，路径由 /etc/hosts 常量派生
 			return fmt.Errorf(`备份写入 %s 失败：%v`, hostsBackupPath(), err)
 		}
 	}
@@ -198,7 +198,7 @@ func hostsBackupAndWrite(content []byte) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf(`关闭临时文件失败：%v`, err)
 	}
-	if err := os.Chmod(tmpPath, 0o644); err != nil {
+	if err := os.Chmod(tmpPath, 0o644); err != nil { // #nosec G302 -- /etc/hosts 按 POSIX 惯例为 0644，全局可读是其语义要求
 		return fmt.Errorf(`设置权限失败：%v`, err)
 	}
 	if err := os.Rename(tmpPath, etcHostsPath); err != nil {

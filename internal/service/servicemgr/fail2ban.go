@@ -26,7 +26,7 @@ func (s *Service) Fail2banOverview() (*servicemgrdata.Fail2banOverview, error) {
 	if bin == "" {
 		return nil, fmt.Errorf("%w: Fail2ban 未安装", ErrNotFound)
 	}
-	out, _, err := s.run(bin, "status")
+	out, err := s.run(bin, "status")
 	if err != nil {
 		return nil, fmt.Errorf("读取 Fail2ban 状态失败（服务未运行或权限不足）: %w", err)
 	}
@@ -52,7 +52,7 @@ func (s *Service) fail2banJail(bin, name string) servicemgrdata.Fail2banJail {
 		Name:      name,
 		BannedIPs: []string{},
 	}
-	out, _, err := s.run(bin, "status", name)
+	out, err := s.run(bin, "status", name)
 	if err != nil {
 		return jail
 	}

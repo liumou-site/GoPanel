@@ -162,7 +162,7 @@ func (s *ConfigSyncService) renderNginxReverseFiles(proxy *proxydata.ReverseProx
 		main := s.renderNginxPanelMain(proxy, dials, target)
 		snippet := &SiteFile{
 			Path:    PanelSnippetPath(target, proxy),
-			Content: renderNginxPanelSnippet(proxy, dials, target),
+			Content: renderNginxPanelSnippet(proxy, dials),
 		}
 		return main, snippet, nil
 	}

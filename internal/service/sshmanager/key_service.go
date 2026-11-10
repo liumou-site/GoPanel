@@ -19,20 +19,20 @@ import (
 const defaultKeyUser = `root`
 
 // targetUser 解析目标用户信息（返回用户名、家目录、uid、gid）
-func (s *Service) targetUser(name string) (string, string, int, int, error) {
+func (s *Service) targetUser(name string) (string, int, int, error) {
 	name = strings.TrimSpace(name)
 	if name == `` {
 		name = defaultKeyUser
 	}
 	if !validUserName(name) {
-		return ``, ``, -1, -1, fmt.Errorf(`%w: 非法的用户名 %q`, ErrInvalidInput, name)
+		return ``, -1, -1, fmt.Errorf(`%w: 非法的用户名 %q`, ErrInvalidInput, name)
 	}
 	// 容器内管理宿主机用户时，优先读取宿主机 /etc/passwd
 	home, uid, gid, ok := s.lookupHostUser(name)
 	if !ok {
 		u, err := user.Lookup(name)
 		if err != nil {
-			return ``, ``, -1, -1, fmt.Errorf(`%w: 系统用户 %s 不存在`, ErrInvalidInput, name)
+			return ``, -1, -1, fmt.Errorf(`%w: 系统用户 %s 不存在`, ErrInvalidInput, name)
 		}
 		uid, _ = strconv.Atoi(u.Uid)
 		gid, _ = strconv.Atoi(u.Gid)
@@ -44,7 +44,7 @@ func (s *Service) targetUser(name string) (string, string, int, int, error) {
 			home = filepath.Join(`/home`, name)
 		}
 	}
-	return name, home, uid, gid, nil
+	return home, uid, gid, nil
 }
 
 // validUserName 校验用户名（字母数字与 _ - . 组成，限制长度）
@@ -89,7 +89,7 @@ func (s *Service) lookupHostUser(name string) (home string, uid, gid int, ok boo
 
 // ListKeys 列出目标用户 authorized_keys 中的公钥
 func (s *Service) ListKeys(userName string) ([]*sshdata.AuthorizedKey, string, error) {
-	name, home, _, _, err := s.targetUser(userName)
+	home, _, _, err := s.targetUser(userName)
 	if err != nil {
 		return nil, ``, err
 	}
@@ -104,13 +104,12 @@ func (s *Service) ListKeys(userName string) ([]*sshdata.AuthorizedKey, string, e
 			k.Key = k.Key[:128] + `...`
 		}
 	}
-	_ = name
 	return keys, home, nil
 }
 
 // AddKey 新增公钥
 func (s *Service) AddKey(userName, pubText string) (*sshdata.AuthorizedKey, error) {
-	_, home, uid, gid, err := s.targetUser(userName)
+	home, uid, gid, err := s.targetUser(userName)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +129,7 @@ func (s *Service) AddKey(userName, pubText string) (*sshdata.AuthorizedKey, erro
 
 // ToggleKey 启用/禁用公钥
 func (s *Service) ToggleKey(userName, id string, disabled bool) error {
-	_, home, uid, gid, err := s.targetUser(userName)
+	home, uid, gid, err := s.targetUser(userName)
 	if err != nil {
 		return err
 	}
@@ -146,7 +145,7 @@ func (s *Service) ToggleKey(userName, id string, disabled bool) error {
 
 // RemoveKey 删除公钥
 func (s *Service) RemoveKey(userName, id string) error {
-	_, home, uid, gid, err := s.targetUser(userName)
+	home, uid, gid, err := s.targetUser(userName)
 	if err != nil {
 		return err
 	}

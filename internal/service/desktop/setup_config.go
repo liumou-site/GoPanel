@@ -39,7 +39,7 @@ var managedDesktopValues = map[string]string{
 
 // mergeDesktopConfig 合并写入 [desktop] 段（备份 + 原子替换）。
 func mergeDesktopConfig(path string) error {
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) // #nosec G304 -- path 为面板自身 config.toml 路径（config 包解析得出，非 HTTP 输入）
 	if err != nil {
 		return err
 	}
@@ -124,12 +124,12 @@ func appendMissingKeys(out []string, seen map[string]bool) []string {
 
 // backupConfigFile 备份原文件（权限沿用），失败即中止写入。
 func backupConfigFile(path string, mode os.FileMode) error {
-	src, err := os.ReadFile(path)
+	src, err := os.ReadFile(path) // #nosec G304 -- path 为面板自身 config.toml 备份路径，非 HTTP 输入
 	if err != nil {
 		return err
 	}
 	backup := fmt.Sprintf(`%s.gopanel-bak-%d`, path, os.Getpid())
-	return os.WriteFile(backup, src, mode)
+	return os.WriteFile(backup, src, mode) // #nosec G703 -- 备份名派生自面板 config.toml 路径，仅追加固定后缀与 pid
 }
 
 // writeConfigAtomic 临时文件写完后 rename 原子替换（同目录保证同文件系统）。

@@ -35,16 +35,16 @@ func randomSerial() (*big.Int, error) {
 }
 
 // serialFromHex 由十六进制序列号还原（用于按原序列号重签，保证续期后指纹可追溯）
-func serialFromHex(hex string) (*big.Int, error) {
+func serialFromHex(hex string) *big.Int {
 	hex = strings.TrimSpace(hex)
 	if hex == `` {
-		return nil, nil
+		return nil
 	}
 	serial := new(big.Int)
 	if _, ok := serial.SetString(hex, 16); !ok {
-		return nil, nil
+		return nil
 	}
-	return serial, nil
+	return serial
 }
 
 // parseCertificate 解析首个 PEM 证书块

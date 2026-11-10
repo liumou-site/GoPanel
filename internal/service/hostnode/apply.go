@@ -153,7 +153,7 @@ func (s *Service) canDeliver(m *hostnodedata.NodeApply) bool {
 	if m.DeliveredAt == 0 {
 		return true
 	}
-	return time.Since(time.Unix(int64(m.DeliveredAt), 0)) < redeliverWindow
+	return time.Since(time.Unix(util.ToInt64(m.DeliveredAt), 0)) < redeliverWindow
 }
 
 // Applies 分页查询接入申请（主节点管理页）。

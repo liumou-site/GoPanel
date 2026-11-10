@@ -20,10 +20,7 @@ type nginxUpstream struct {
 // 拆分为多个站点（域名 + location 路径命名），避免只取首个域名导致
 // 其余域名的 location 记录丢失或命名错乱。
 func parseNginxfile(content string) ([]ParsedSite, error) {
-	blocks, err := parseNginxBlocks(content)
-	if err != nil {
-		return nil, err
-	}
+	blocks := parseNginxBlocks(content)
 	upstreams := collectNginxUpstreams(blocks)
 	sites := []ParsedSite{}
 	walkNginxServers(blocks, upstreams, &sites)

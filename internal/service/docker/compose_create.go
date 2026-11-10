@@ -156,7 +156,7 @@ func taskStepCreateComposeDir(tc *composeTaskContext) tasksvc.StepFunc {
 // 再回放一遍会让每一行出现两次（与 compose_task.go 的 taskStepRecreate 同坑）。
 func taskStepUpCreate(tc *composeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		if _, err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
+		if err := newComposeRunner().runInTask(ctx, composeUpTimeout, composeUpArgv(tc.configPath), r); err != nil {
 			return fmt.Errorf(`启动服务失败: %v`, err)
 		}
 		r.SetResult(`编排 [%s] 创建完成`, tc.project)

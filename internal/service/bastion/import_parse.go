@@ -43,7 +43,7 @@ func normalizeNewlines(content string) string {
 //
 // 通配符 Host（如 `Host *`）与含 `!` 的排除规则不构成具体主机，直接忽略；
 // 一个 Host 行可声明多台主机名，各自生成一条记录。
-func parseSSHConfig(content string) ([]*ImportedHost, error) {
+func parseSSHConfig(content string) []*ImportedHost {
 	rows := []*ImportedHost{}
 	lines := strings.Split(content, "\n")
 	current := []*ImportedHost{}
@@ -86,7 +86,7 @@ func parseSSHConfig(content string) ([]*ImportedHost, error) {
 		applySSHConfigDirective(current, key, value)
 	}
 	flush()
-	return rows, nil
+	return rows
 }
 
 // applySSHConfigDirective 把单条 ssh_config 指令应用到当前 Host 块

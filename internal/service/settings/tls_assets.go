@@ -64,11 +64,11 @@ func ExportAssetToTls(assetUuid string) error {
 	if err != nil {
 		return err
 	}
-	certPEM, err := os.ReadFile(certPath) //nolint:gosec // 面板自身证书导出路径
+	certPEM, err := os.ReadFile(certPath) // #nosec G304 -- 面板自身证书路径（证书资产目录内固定文件）
 	if err != nil {
 		return err
 	}
-	keyPEM, err := os.ReadFile(keyPath) //nolint:gosec // 同上
+	keyPEM, err := os.ReadFile(keyPath) // #nosec G304 -- 面板自身私钥路径（证书资产目录内固定文件）
 	if err != nil {
 		return err
 	}

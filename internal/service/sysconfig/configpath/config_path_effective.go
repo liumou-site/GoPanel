@@ -12,6 +12,9 @@ import (
 func ReservePath(serverKind, pathKind string) configpathdata.PathCandidate {
 	key := PathKey(serverKind, pathKind)
 	data := loadConfigPathData()
+	if data == nil {
+		data = &configPathData{Paths: map[string]string{}}
+	}
 	candidate := configpathdata.PathCandidate{
 		Key:         key,
 		ServerKind:  serverKind,
@@ -44,12 +47,19 @@ func ReservePath(serverKind, pathKind string) configpathdata.PathCandidate {
 
 // CustomPath 返回已保存的自定义路径（未配置返回空字符串）
 func CustomPath(serverKind, pathKind string) string {
-	return strings.TrimSpace(loadConfigPathData().Paths[PathKey(serverKind, pathKind)])
+	data := loadConfigPathData()
+	if data == nil {
+		return ``
+	}
+	return strings.TrimSpace(data.Paths[PathKey(serverKind, pathKind)])
 }
 
 // EffectivePaths 返回面板当前生效的完整路径集合
 func EffectivePaths() configpathdata.Paths {
 	data := loadConfigPathData()
+	if data == nil {
+		data = &configPathData{Paths: map[string]string{}}
+	}
 	paths := configpathdata.Paths{
 		Custom:     map[string]string{},
 		Candidates: map[string][]string{},

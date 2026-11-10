@@ -17,7 +17,7 @@ import (
 func (s *Service) CreatePrivateKey(p CreatePrivateKeyParams) (*sshdata.PrivateKey, *sshdata.GeneratedKey, error) {
 	userName, name, kind, bits := p.User, p.Name, p.Kind, p.Bits
 	comment, installPub, passphrase := p.Comment, p.InstallPub, p.Passphrase
-	_, home, uid, gid, err := s.targetUser(userName)
+	home, uid, gid, err := s.targetUser(userName)
 	if err != nil {
 		return nil, nil, err
 	}

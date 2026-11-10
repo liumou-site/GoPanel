@@ -12,7 +12,7 @@ package aiasset
 // DefaultModel 只是「留空时的回退默认值」，不是可用模型清单，仍可在此预置。
 func BuiltinPlatforms() []Platform {
 	return []Platform{
-		{
+		{ // #nosec G101 -- 内置平台清单只有接口地址与注入变量名，不含任何密钥值
 			Key: `deepseek`, Name: `DeepSeek`, BaseURL: `https://api.deepseek.com`,
 			ModelsURL: `https://api.deepseek.com/v1/models`, QuotaURL: `https://api.deepseek.com/user/balance`,
 			QuotaAuthType: QuotaAuthBearer, EnvKey: `DEEPSEEK_API_KEY`, DefaultModel: `deepseek-chat`,

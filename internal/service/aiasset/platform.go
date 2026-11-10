@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 )
@@ -102,7 +104,7 @@ func (s *Service) SyncModels(platformUuid, accountUuid string) ([]string, error)
 		return nil, err
 	}
 	platform.Models = marshalModels(models)
-	platform.ModelsSynced = uint(nowSeconds())
+	platform.ModelsSynced = util.ToUint(nowSeconds())
 	if err = s.repo.SavePlatform(platform); err != nil {
 		return nil, err
 	}

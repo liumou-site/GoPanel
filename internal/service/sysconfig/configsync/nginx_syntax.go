@@ -15,7 +15,7 @@ type nginxBlock struct {
 // parseNginxBlocks 将 nginx 配置文本解析为块树。
 // 已处理：# 行注释、行尾注释、引号包裹的字符串（含分号/大括号）、
 // 单行指令；注释中的 { } 不会被计入块计数。
-func parseNginxBlocks(content string) ([]*nginxBlock, error) {
+func parseNginxBlocks(content string) []*nginxBlock {
 	tokens := nginxTokens(content)
 	root := &nginxBlock{name: `root`}
 	stack := []*nginxBlock{root}
@@ -52,7 +52,7 @@ func parseNginxBlocks(content string) ([]*nginxBlock, error) {
 			block.items = append(block.items, normalizeNginxDirective(text))
 		}
 	}
-	return root.blocks, nil
+	return root.blocks
 }
 
 // nginxTokens 词法拆分：# 注释截断到行尾，引号内的内容保留为单个 token

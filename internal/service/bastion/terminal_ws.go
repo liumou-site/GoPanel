@@ -93,7 +93,7 @@ func ServeSSHTerminal(w http.ResponseWriter, r *http.Request) error {
 
 	ws, err := wsUpgrader.Upgrade(w, r, nil)
 	if err != nil {
-		closed.mark(bastiondata.CloseBySelf, ``)
+		closed.mark(bastiondata.CloseBySelf)
 		return nil // Upgrade 已自行写入 HTTP 错误响应
 	}
 	defer func() { _ = ws.Close() }()

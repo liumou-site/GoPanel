@@ -135,7 +135,7 @@ func (r *Reporter) ReportNow(ctx context.Context, event string) bool {
 	req.Header.Set(`Content-Type`, `application/json`)
 	req.Header.Set(`User-Agent`, `GoPanel/`+buildInfo.Version)
 	resp, err := r.httpc.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		r.setError(`连接统计端失败: ` + err.Error())
 		r.setRankEnabled(false)
 		return false
@@ -181,6 +181,9 @@ func (r *Reporter) buildPayload(installID, event string) *statdata.ReportRequest
 
 // Status 返回数据共享状态（设置页展示 + 应用商店排序可用性）。
 func (r *Reporter) Status() sharedata.Status {
+	if r == nil {
+		return sharedata.Status{}
+	}
 	cfg := SettingsGet()
 	r.mu.RLock()
 	lastAt, lastErr, rankOff := r.lastAt, r.lastErr, r.rankOff

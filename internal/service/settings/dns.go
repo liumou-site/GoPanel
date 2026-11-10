@@ -74,6 +74,9 @@ func loadDnsSettings() *settingsdata.DnsSettings {
 
 // saveDnsSettings 写入 KV 并刷新内存缓存。
 func saveDnsSettings(cfg *settingsdata.DnsSettings) error {
+	if cfg == nil {
+		cfg = defaultDnsSettings()
+	}
 	if cfg.Servers == nil {
 		cfg.Servers = []string{}
 	}
@@ -139,6 +142,9 @@ func DnsSaveAndApply(req *settingsdata.SaveRequest) (*settingsdata.StateResponse
 // DnsRevert 恢复系统默认 DNS：还原 resolv.conf 并将配置置为关闭（保留服务器列表便于重新启用）。
 func DnsRevert() (*settingsdata.StateResponse, error) {
 	cfg := DnsSettingsGet()
+	if cfg == nil {
+		cfg = defaultDnsSettings()
+	}
 	cfg.Enabled = false
 	if err := saveDnsSettings(cfg); err != nil {
 		return nil, err
@@ -152,6 +158,9 @@ func DnsRevert() (*settingsdata.StateResponse, error) {
 // DnsState 组装当前状态视图（配置 / 是否已应用 / 当前生效 nameserver / 路径 / 环境提示）。
 func DnsState() *settingsdata.StateResponse {
 	cfg := DnsSettingsGet()
+	if cfg == nil {
+		cfg = defaultDnsSettings()
+	}
 	path := resolvConfPath()
 	warnings := []string{}
 	if info, err := osLstat(path); err == nil && info.Mode()&osModeSymlink != 0 {

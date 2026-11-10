@@ -69,7 +69,7 @@ func (s *ConfigSyncService) renderNginxPanelMain(proxy *proxydata.ReverseProxy, 
 // renderNginxPanelSnippet 渲染 1Panel 布局的反代片段：
 // location 块 + 1Panel 标准代理头（Host / 真实 IP / WebSocket 升级 / 协议端口透传）。
 // 单后端直接 proxy_pass，多后端引用主文件内的 upstream 组。
-func renderNginxPanelSnippet(proxy *proxydata.ReverseProxy, dials []string, target RenderTarget) string {
+func renderNginxPanelSnippet(proxy *proxydata.ReverseProxy, dials []string) string {
 	pass := nginxPanelProxyPass(proxy, dials)
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))

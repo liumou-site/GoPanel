@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 
@@ -76,7 +77,7 @@ func openHostSession(p *terminalParams, size terminalSize) (*terminalSession, er
 	cmd := exec.Command(name, args...)
 	cmd.Env = append(os.Environ(), env...)
 	cmd.Env = append(cmd.Env, `TERM=xterm-256color`)
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: uint16(size.Rows), Cols: uint16(size.Cols)})
+	f, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: ptyDim(size.Rows), Cols: ptyDim(size.Cols)})
 	if err != nil {
 		removeCredFile(p.CliFile)
 		return nil, fmt.Errorf(`启动 %s 失败: %w`, name, err)
@@ -84,7 +85,7 @@ func openHostSession(p *terminalParams, size terminalSize) (*terminalSession, er
 	s := &terminalSession{
 		ReadWriteCloser: f,
 		Resize: func(sz terminalSize) error {
-			return pty.Setsize(f, &pty.Winsize{Rows: uint16(sz.Rows), Cols: uint16(sz.Cols)})
+			return pty.Setsize(f, &pty.Winsize{Rows: ptyDim(sz.Rows), Cols: ptyDim(sz.Cols)})
 		},
 		cleanup: func() {
 			removeCredFile(p.CliFile)
@@ -214,3 +215,16 @@ type containerStream struct {
 // Close 容器流的读端由会话 cleanup 关闭（attach 同样在那里关闭），
 // 这里不再重复关闭，避免 pipe 与 hijack 连接被关两次。
 func (c *containerStream) Close() error { return nil }
+
+// ptyDim 把终端行列数钳到 pty 的 uint16 范围。
+// 尺寸来自前端 WebSocket 消息，超出 uint16 的取值必须钳制而不是回绕，
+// 否则会让 pty 窗口错乱（回绕后的行列数可能变成 0）。
+func ptyDim(v uint) uint16 {
+	if v == 0 {
+		return 0
+	}
+	if v > math.MaxUint16 {
+		return math.MaxUint16
+	}
+	return uint16(v)
+}

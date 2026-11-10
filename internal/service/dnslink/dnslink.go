@@ -141,7 +141,7 @@ func (s *Service) call(method, path string, body any, out any) error {
 		req.Header.Set(`Content-Type`, `application/json`)
 	}
 	resp, err := s.client.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		return fmt.Errorf(`请求 dns-go 服务失败: %w`, err)
 	}
 	defer func() { _ = resp.Body.Close() }()

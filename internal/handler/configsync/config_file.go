@@ -161,11 +161,15 @@ func (h *Handler) ConfigFileSave(c *gin.Context) {
 // respondFileSave 保存结果响应（校验未通过按 400 返回，附校验输出）
 func (h *Handler) respondFileSave(c *gin.Context, result *configsyncdata.ConfigFileSaveResult, err error) {
 	switch {
-	case errors.Is(err, configsync.ErrUnsupportedKind), errors.Is(err, configsync.ErrInvalidPath):
+	case err != nil && (errors.Is(err, configsync.ErrUnsupportedKind) || errors.Is(err, configsync.ErrInvalidPath)):
 		response.BadRequest(c, err.Error())
 		return
 	case err != nil:
 		response.ServerError(c, "保存配置文件失败: "+err.Error())
+		return
+	}
+	if result == nil {
+		response.ServerError(c, "保存配置文件失败: 结果为空")
 		return
 	}
 	if result.Validated && !result.ValidatePassed {

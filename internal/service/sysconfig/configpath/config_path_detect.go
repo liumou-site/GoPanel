@@ -60,7 +60,7 @@ func DetectPath(serverKind, pathKind string) (string, bool) {
 // dirExists 路径存在且为目录
 func dirExists(path string) bool {
 	info, err := os.Stat(path)
-	return err == nil && info.IsDir()
+	return err == nil && info != nil && info.IsDir()
 }
 
 // DetectAll 探测全部路径，返回「键 → 探测命中路径」（未命中不含该键）

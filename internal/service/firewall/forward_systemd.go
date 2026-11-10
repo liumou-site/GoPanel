@@ -41,7 +41,7 @@ func (s *ForwardService) systemdPresent() bool {
 		return false
 	}
 	info, err := os.Stat(systemdRunDir)
-	return err == nil && info.IsDir()
+	return err == nil && info != nil && info.IsDir()
 }
 
 // systemdUnitContent 生成 unit 文件内容（纯函数）。

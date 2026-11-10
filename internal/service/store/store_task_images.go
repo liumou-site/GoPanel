@@ -33,9 +33,9 @@ import (
 // taskStepPullImages 预拉取编排引用的镜像（逐层实时进度）
 func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		images, err := storeImageList(ctx, tc.plan, r)
-		if err != nil || len(images) == 0 {
-			return err
+		images := storeImageList(ctx, tc.plan, r)
+		if len(images) == 0 {
+			return nil
 		}
 		for i, image := range images {
 			if ctx.Err() != nil {
@@ -92,23 +92,23 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 }
 
 // storeImageList 解析编排引用的镜像清单；无编排或清单为空时记一条日志便于排查
-func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) ([]string, error) {
+func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) []string {
 	if plan == nil || plan.Compose == `` {
 		r.Logf(`该应用未提供编排文件，跳过镜像预拉取`)
-		return nil, nil
+		return nil
 	}
 	images, err := storeComposeImagesInTask(ctx, r, workDirOfPlan(plan))
 	if err != nil {
 		// 清单解析失败不阻断安装：交给后续启动步骤按 compose 自身逻辑处理
 		r.Logf(`⚠ 解析镜像清单失败（%v），跳过预拉取，由启动步骤自行拉取`, err)
-		return nil, nil
+		return nil
 	}
 	if len(images) == 0 {
 		r.Logf(`编排未引用任何镜像（可能全部为本地构建），跳过预拉取`)
-		return nil, nil
+		return nil
 	}
 	r.Logf(`编排共引用 %d 个镜像：%s`, len(images), strings.Join(images, `, `))
-	return images, nil
+	return images
 }
 
 // workDirOfPlan 应用工作目录（.env 所在目录）

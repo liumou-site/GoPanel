@@ -226,7 +226,10 @@ func aggregateMetrics(rows []*hostnodedata.NodeMetric, from, to uint) ([]hostnod
 	points := make([]hostnodedata.MetricPoint, 0, len(keys))
 	var prev *metricBucket
 	for _, key := range keys {
-		bucket := buckets[key]
+		bucket, exists := buckets[key]
+		if !exists || bucket == nil {
+			continue
+		}
 		count := float64(bucket.count)
 		// 桶中心即曲线点的时间；夹到查询窗口内——否则最后一个桶的中心可能
 		// 越过 to（样本时间恰好落在右边界时），横轴最后一格会出现「未来时间」

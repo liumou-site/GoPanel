@@ -99,11 +99,11 @@ const huaweiApplicantName = `GoPanel`
 func (h *huaweiCCM) Wait(ctx context.Context, orderID string, req *IssueRequest) (*IssueResult, error) {
 	req.report(`华为云证书 %s 已提交申请，等待厂商完成域名校验与签发`, orderID)
 	if err := waitOrder(ctx, req, orderID, func() (*IssueResult, string, error) {
-		return h.poll(ctx, orderID)
+		return h.poll(orderID)
 	}); err != nil {
 		return nil, err
 	}
-	result, status, err := h.poll(ctx, orderID)
+	result, status, err := h.poll(orderID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (h *huaweiCCM) Wait(ctx context.Context, orderID string, req *IssueRequest)
 }
 
 // poll 查询一次证书：状态 ISSUED 时导出证书与私钥
-func (h *huaweiCCM) poll(ctx context.Context, certID string) (*IssueResult, string, error) {
+func (h *huaweiCCM) poll(certID string) (*IssueResult, string, error) {
 	resp, err := h.client.ShowCertificate(&model.ShowCertificateRequest{CertificateId: certID})
 	if err != nil {
 		return nil, ``, hwCCMError(err)

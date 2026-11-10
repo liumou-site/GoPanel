@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 )
 
@@ -27,7 +29,7 @@ func (s *Service) Ingest(req *statdata.ReportRequest, clientIP string) (*statdat
 	if installID == `` {
 		return nil, ErrInstallIDRequired
 	}
-	now := uint(time.Now().Unix())
+	now := util.ToUint(time.Now().Unix())
 	row, err := s.repo.GetInstallation(installID)
 	if err != nil {
 		return nil, err

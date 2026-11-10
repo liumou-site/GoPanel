@@ -102,13 +102,13 @@ func storeExportWrapPackage(configData []byte, archivePath, archiveName, target 
 	if err != nil {
 		return fmt.Errorf(`读取主应用包失败: %v`, err)
 	}
-	src, err := os.Open(archivePath)
+	src, err := os.Open(archivePath) // #nosec G304 -- archivePath 由本包导出临时路径生成，非 HTTP 输入
 	if err != nil {
 		return fmt.Errorf(`读取主应用包失败: %v`, err)
 	}
 	defer func() { _ = src.Close() }()
 
-	out, err := os.Create(target)
+	out, err := os.Create(target) // #nosec G304 -- target 由本包导出临时路径生成，非 HTTP 输入
 	if err != nil {
 		return fmt.Errorf(`创建导出组合包失败: %v`, err)
 	}

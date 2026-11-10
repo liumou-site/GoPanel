@@ -65,7 +65,7 @@ func (s *StoreService) resolveStoreDatabases(spec *StoreAppSpec, forms []StoreAp
 				break
 			}
 		}
-		one, err := s.resolveOneStoreDatabase(spec, i, group, form)
+		one, err := s.resolveOneStoreDatabase(spec, group, form)
 		if err != nil {
 			return nil, err
 		}
@@ -80,7 +80,7 @@ func (s *StoreService) resolveStoreDatabases(spec *StoreAppSpec, forms []StoreAp
 }
 
 // resolveOneStoreDatabase 解析单组关联：未选实例时按 required 语义处理。
-func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, index int, group *StoreDatabase, form *StoreApplyDatabase) (*storeDatabaseResolve, error) {
+func (s *StoreService) resolveOneStoreDatabase(spec *StoreAppSpec, group *StoreDatabase, form *StoreApplyDatabase) (*storeDatabaseResolve, error) {
 	if form == nil || form.InstanceUuid == `` {
 		if group.Required {
 			return nil, fmt.Errorf(`该应用需要关联数据库（%s），请选择「数据库管理」中的已有实例`,

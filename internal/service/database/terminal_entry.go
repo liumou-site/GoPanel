@@ -58,7 +58,7 @@ func (s *Service) IssueTerminal(uuid string, req *database.DBTerminalTicketReque
 	}
 	if sessionID != `` {
 		live, ok := terminalSessions.Get(sessionID)
-		if !ok || live.InstanceUuid != item.Uuid || live.IsClosed() {
+		if !ok || live == nil || live.InstanceUuid != item.Uuid || live.IsClosed() {
 			sessionID = ``
 		}
 	}

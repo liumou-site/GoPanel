@@ -68,7 +68,7 @@ func (s *Service) readPrivateKeyPassphrase(home, name string) (string, bool) {
 // GetPrivateKeyPassphrase 返回私钥的托管口令（明文仅用于详情展示与复制）。
 // 第二个返回值表示口令是否已在面板托管；未托管（无侧车或解密失败）时为 false。
 func (s *Service) GetPrivateKeyPassphrase(userName, name string) (string, bool, error) {
-	_, home, _, _, err := s.targetUser(userName)
+	home, _, _, err := s.targetUser(userName)
 	if err != nil {
 		return ``, false, err
 	}

@@ -90,6 +90,10 @@ func (s *Service) NodeImport(r io.Reader) (*upstreamdata.ImportResult, error) {
 			result.Failed = append(result.Failed, upstreamdata.ImportFailedRow{Row: line, Reason: reason})
 			continue
 		}
+		if node == nil {
+			result.Failed = append(result.Failed, upstreamdata.ImportFailedRow{Row: line, Reason: `节点解析结果为空`})
+			continue
+		}
 		if first, ok := seen[node.Name]; ok {
 			result.Failed = append(result.Failed, upstreamdata.ImportFailedRow{
 				Row: line, Reason: fmt.Sprintf(`第 %d 行已导入过节点 %q：文件内重复`, first, node.Name),

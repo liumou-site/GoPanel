@@ -86,7 +86,7 @@ func (s *Service) fetchModelsRaw(url string, r *Resolved) ([]string, error) {
 	req.Header.Set(`Accept`, `application/json`)
 	req.Header.Set(`User-Agent`, upstreamUserAgent)
 	resp, err := (&http.Client{Timeout: healthTimeout}).Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		return nil, fmt.Errorf(`请求模型清单失败：%s`, redact(err.Error(), r.APIKey))
 	}
 	defer func() { _ = resp.Body.Close() }()

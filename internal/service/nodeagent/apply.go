@@ -75,7 +75,7 @@ func (s *Service) RequestJoin(master, address string) (*nodeagentdata.JoinResult
 		OS:        runtime.GOOS,
 		Arch:      runtime.GOARCH,
 	}
-	body, err := json.Marshal(report)
+	body, err := json.Marshal(report) // #nosec G117 -- Secret 为加入申请的一次性凭据，协议要求随请求体上行；不落盘、不写日志
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +201,7 @@ func (s *Service) doJSON(method, target string, body []byte, applySecret string)
 	}
 	client := &http.Client{Timeout: applyTimeout}
 	resp, err := client.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		return nil, fmt.Errorf(`连接主节点失败: %v`, err)
 	}
 	defer func() { _ = resp.Body.Close() }()

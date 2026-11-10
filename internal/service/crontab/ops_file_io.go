@@ -74,7 +74,7 @@ func writeCrontab(path string, lines []string) error {
 // fileExists 文件是否存在
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
+	return err == nil && info != nil && !info.IsDir()
 }
 
 // sourceTypeOf 按路径推断来源类型

@@ -114,6 +114,9 @@ func (s *terminalLive) readLoop() {
 // Attach 附着一个浏览器连接：先取回放快照，再替换订阅通道。
 // 与 readLoop 共用同一把锁，保证「快照之后的块必进新通道」，不丢不重。
 func (s *terminalLive) Attach() ([]byte, chan []byte) {
+	if s == nil {
+		return nil, nil
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.detachLocked()
@@ -165,6 +168,9 @@ func (s *terminalLive) Write(data []byte) error {
 
 // Resize 调整 PTY 窗口。
 func (s *terminalLive) Resize(size terminalSize) error {
+	if s == nil {
+		return nil
+	}
 	if s.stream == nil || s.stream.Resize == nil {
 		return nil
 	}
@@ -197,6 +203,9 @@ func (s *terminalLive) Closed() <-chan struct{} { return s.closeCh }
 
 // IsClosed 会话是否已结束（附着前校验，避免连到正在销毁的会话）。
 func (s *terminalLive) IsClosed() bool {
+	if s == nil {
+		return true
+	}
 	select {
 	case <-s.closeCh:
 		return true
@@ -207,6 +216,9 @@ func (s *terminalLive) IsClosed() bool {
 
 // View 转成不含凭据的会话视图。
 func (s *terminalLive) View() *database.DBTerminalSessionView {
+	if s == nil {
+		return nil
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	last := s.lastSeen
@@ -219,6 +231,9 @@ func (s *terminalLive) View() *database.DBTerminalSessionView {
 
 // Close 结束会话（幂等）：通知所有连接、注销注册表、关闭底层流。
 func (s *terminalLive) Close(reason string) {
+	if s == nil {
+		return
+	}
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
 		if reason == `` {

@@ -89,7 +89,7 @@ func buildDaemonStatusItems(cfg *DaemonConfig, facts daemonRuntimeFacts) []ItemS
 		storageDriverItem(cfg, facts),
 		dataRootItem(cfg, facts),
 		addressPoolItem(cfg, facts),
-		ulimitsItem(cfg, facts),
+		ulimitsItem(cfg),
 		logOptsItem(cfg, facts),
 	}
 	return markBasicItems(annotateWhenUnavailable(items, facts))

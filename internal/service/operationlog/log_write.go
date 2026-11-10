@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/model/operationlog"
@@ -171,11 +173,7 @@ func (s *Service) Write(e Entry) {
 	if r == nil {
 		return
 	}
-	em, err := s.build(&e)
-	if err != nil {
-		logger.Warn(`操作日志写入跳过`, zap.Error(err))
-		return
-	}
+	em := s.build(&e)
 	if err := r.Add(em); err != nil {
 		logger.Warn(`操作日志写入失败`, zap.Error(err),
 			zap.String(`path`, em.Path), zap.String(`action`, em.Action))
@@ -183,7 +181,7 @@ func (s *Service) Write(e Entry) {
 }
 
 // build 补齐字段并做长度约束（ENTRY → 实体）。
-func (s *Service) build(e *Entry) (*ngingdata.OperationLog, error) {
+func (s *Service) build(e *Entry) *ngingdata.OperationLog {
 	now := time.Now()
 	m := &ngingdata.OperationLog{
 		Category:  defaultString(e.Category, ngingdata.OperationCategoryWrite),
@@ -199,9 +197,9 @@ func (s *Service) build(e *Entry) (*ngingdata.OperationLog, error) {
 		RequestId: truncate(e.RequestID, 64),
 		CostMs:    e.CostMs,
 		Day:       now.Format(`2006-01-02`),
-		Created:   uint(now.Unix()),
+		Created:   util.ToUint(now.Unix()),
 	}
-	return m, nil
+	return m
 }
 
 // resolveUsername 把鉴权上下文里的用户 ID 解析为用户名。

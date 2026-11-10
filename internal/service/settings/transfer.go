@@ -106,7 +106,13 @@ var transferItems = []transferItem{
 func currentTransferSettings() settingsdata.TransferSettings {
 	access := AccessGet()
 	dns := DnsSettingsGet()
+	if dns == nil {
+		dns = defaultDnsSettings()
+	}
 	bg := LoginBgSettingsGet()
+	if bg == nil {
+		bg = &settingsdata.LoginBgSettings{}
+	}
 	ntp := loadTimeSyncSettings()
 	mirror := dockersvc.ImageMirrorGet()
 	return settingsdata.TransferSettings{

@@ -128,8 +128,8 @@ func (s *Service) NotifyCheck(info upgradedata.Info) {
 	if already {
 		return
 	}
-	title, level := autoNotifyTitle(info)
-	publishNotify(level, title, info.Message)
+	title := autoNotifyTitle(info)
+	publishNotify(notifydata.LevelInfo, title, info.Message)
 	state := notifiedState{Key: key, At: time.Now().Unix()}
 	if err := s.saveNotifiedState(state); err != nil {
 		// 落盘失败只影响「重启后是否重复通知」，不阻断本次通知
@@ -143,11 +143,11 @@ func (s *Service) NotifyCheck(info upgradedata.Info) {
 }
 
 // autoNotifyTitle 通知标题与级别
-func autoNotifyTitle(info upgradedata.Info) (string, string) {
+func autoNotifyTitle(info upgradedata.Info) string {
 	if info.Channel == ChannelDev {
-		return `开发通道发现新构建`, notifydata.LevelInfo
+		return `开发通道发现新构建`
 	}
-	return `发现新版本 v` + info.LatestVersion, notifydata.LevelInfo
+	return `发现新版本 v` + info.LatestVersion
 }
 
 // configDirFn 配置目录取值（包级变量供单测重定向落盘位置）

@@ -164,10 +164,7 @@ func issueLeaf(domains []string, keyType, serialHex string, validDays int) (cert
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf(`生成站点密钥失败: %w`, err)
 	}
-	serial, err := serialFromHex(serialHex)
-	if err != nil {
-		return nil, nil, nil, nil, err
-	}
+	serial := serialFromHex(serialHex)
 	if serial == nil {
 		if serial, err = randomSerial(); err != nil {
 			return nil, nil, nil, nil, err

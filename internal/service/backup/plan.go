@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	"github.com/robfig/cron/v3"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -20,7 +22,7 @@ func nextRunAt(spec string) (uint, error) {
 	if err != nil {
 		return 0, ErrSpecInvalid
 	}
-	return uint(schedule.Next(time.Now()).Unix()), nil
+	return util.ToUint(schedule.Next(time.Now()).Unix()), nil
 }
 
 // ListPlans 计划列表（含派生字段）。

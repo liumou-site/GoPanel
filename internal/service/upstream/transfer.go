@@ -101,7 +101,7 @@ func (s *Service) Import(r io.Reader) (*upstreamdata.ImportResult, error) {
 	}
 	inputs, result := parseImportRecords(records[1:])
 	for _, in := range inputs {
-		if err := s.importGroup(in, result); err != nil {
+		if err := s.importGroup(in); err != nil {
 			if errors.Is(err, berrors.ErrConflict) {
 				result.Skipped++
 				continue
@@ -118,7 +118,7 @@ func (s *Service) Import(r io.Reader) (*upstreamdata.ImportResult, error) {
 
 // importGroup 导入单个上游组：先确保节点资源存在（按地址+端口复用），
 // 再以绑定方式创建上游（同名已存在由调用方跳过）。
-func (s *Service) importGroup(in *importInput, result *upstreamdata.ImportResult) error {
+func (s *Service) importGroup(in *importInput) error {
 	bindings := make([]upstreamdata.NodeBindInput, 0, len(in.Nodes))
 	for _, node := range in.Nodes {
 		nodeUuid, _, err := s.EnsureNode(&upstreamdata.EnsureNodeParams{

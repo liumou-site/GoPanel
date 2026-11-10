@@ -49,7 +49,7 @@ func (p *namesiloProvider) CreateTXT(ctx context.Context, record Record) (string
 	if err != nil {
 		return ``, err
 	}
-	rr, _ := splitRecordName(record.Name, domain)
+	rr := splitRecordName(record.Name, domain)
 	if id, err := p.findRecord(ctx, domain, rr, record.Value); err != nil {
 		return ``, err
 	} else if id != `` {
@@ -76,7 +76,7 @@ func (p *namesiloProvider) DeleteTXT(ctx context.Context, record Record) error {
 	}
 	id := record.ID
 	if id == `` {
-		rr, _ := splitRecordName(record.Name, domain)
+		rr := splitRecordName(record.Name, domain)
 		if id, err = p.findRecord(ctx, domain, rr, record.Value); err != nil || id == `` {
 			return err
 		}
@@ -84,7 +84,7 @@ func (p *namesiloProvider) DeleteTXT(ctx context.Context, record Record) error {
 	params := map[string]string{`domain`: domain}
 	if id == `@` {
 		// NameSilo 的 dnsDeleteRecord 要求 rrid，无 ID 时按主机记录回退
-		rr, _ := splitRecordName(record.Name, domain)
+		rr := splitRecordName(record.Name, domain)
 		params[`rrhost`] = rr
 	} else {
 		params[`rrid`] = id

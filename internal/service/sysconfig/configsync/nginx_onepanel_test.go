@@ -172,7 +172,7 @@ func TestRenderNginxPanelFallbackPass(t *testing.T) {
 	out := renderNginxPanelSnippet(&proxydata.ReverseProxy{
 		Name: `x`, Type: proxydata.SiteTypeReverse, Domain: `x.com`,
 		Path: `/`, ListenPort: 8080, Status: `enabled`,
-	}, nil, RenderTarget{Kind: `nginx`, SitesDir: `/s`})
+	}, nil)
 	if !strings.Contains(out, "proxy_pass http://127.0.0.1:8080;") {
 		t.Errorf("无后端应回退本机监听端口，输出:\n%s", out)
 	}

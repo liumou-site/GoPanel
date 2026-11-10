@@ -45,13 +45,14 @@ func aliErr(err error) error {
 
 // verify 连通性校验：列出账号下的域名（只读，签名通过即凭据有效）
 func (p *aliyunProvider) verify(ctx context.Context) error {
+	_ = ctx // ctx 由 verifier 接口约定提供，不发起带超时的调用
 	_, err := p.client.DescribeDomains(
 		(&alidns.DescribeDomainsRequest{}).SetPageSize(1))
 	return aliErr(err)
 }
 
 // resolveZone 分页拉取账号下域名，按最长后缀匹配出根域名
-func (p *aliyunProvider) resolveZone(ctx context.Context, name string) (string, error) {
+func (p *aliyunProvider) resolveZone(name string) (string, error) {
 	name = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), `.`)
 	const pageSize = int64(100)
 	var best string
@@ -84,7 +85,7 @@ func (p *aliyunProvider) resolveZone(ctx context.Context, name string) (string, 
 }
 
 // findRecord 查询同主机记录下值匹配的 TXT 记录标识（不存在返回空）
-func (p *aliyunProvider) findRecord(ctx context.Context, domain, rr, value string) (string, error) {
+func (p *aliyunProvider) findRecord(domain, rr, value string) (string, error) {
 	resp, err := p.client.DescribeDomainRecords(
 		(&alidns.DescribeDomainRecordsRequest{}).
 			SetDomainName(domain).SetRRKeyWord(rr).SetType(`TXT`).SetPageSize(100))
@@ -105,12 +106,12 @@ func (p *aliyunProvider) findRecord(ctx context.Context, domain, rr, value strin
 
 // CreateTXT 新增 TXT 记录（已存在同值记录时幂等返回）
 func (p *aliyunProvider) CreateTXT(ctx context.Context, record Record) (string, error) {
-	domain, err := p.resolveZone(ctx, record.Name)
+	domain, err := p.resolveZone(record.Name)
 	if err != nil {
 		return ``, err
 	}
-	rr, _ := splitRecordName(record.Name, domain)
-	if id, err := p.findRecord(ctx, domain, rr, record.Value); err != nil {
+	rr := splitRecordName(record.Name, domain)
+	if id, err := p.findRecord(domain, rr, record.Value); err != nil {
 		return ``, err
 	} else if id != `` {
 		return id, nil
@@ -130,14 +131,14 @@ func (p *aliyunProvider) CreateTXT(ctx context.Context, record Record) (string, 
 
 // DeleteTXT 删除 TXT 记录（记录不存在时不应报错）
 func (p *aliyunProvider) DeleteTXT(ctx context.Context, record Record) error {
-	domain, err := p.resolveZone(ctx, record.Name)
+	domain, err := p.resolveZone(record.Name)
 	if err != nil {
 		return err
 	}
 	id := record.ID
 	if id == `` {
-		rr, _ := splitRecordName(record.Name, domain)
-		if id, err = p.findRecord(ctx, domain, rr, record.Value); err != nil || id == `` {
+		rr := splitRecordName(record.Name, domain)
+		if id, err = p.findRecord(domain, rr, record.Value); err != nil || id == `` {
 			return err
 		}
 	}

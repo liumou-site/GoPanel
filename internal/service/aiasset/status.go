@@ -3,6 +3,8 @@ package aiasset
 import (
 	"sync"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 )
 
@@ -98,7 +100,7 @@ func (s *Service) saveHealth(uuid string, result healthResult) (*aiassetdata.Acc
 func applyHealth(st *aiassetdata.AccountStatus, h healthResult) {
 	st.HealthStatus, st.KeyValid = h.Status, h.KeyValid
 	st.ResponseMs, st.HTTPStatus, st.Message = h.ResponseMs, h.HTTPStatus, h.Message
-	st.CheckedAt = uint(nowSeconds())
+	st.CheckedAt = util.ToUint(nowSeconds())
 	if h.Status == aiassetdata.HealthFailed {
 		st.ConsecutiveFails++
 	} else {
@@ -108,7 +110,7 @@ func applyHealth(st *aiassetdata.AccountStatus, h healthResult) {
 
 func applyQuota(st *aiassetdata.AccountStatus, q quotaResult) {
 	st.HasQuota, st.QuotaMessage = q.HasQuota, q.Message
-	st.QuotaCheckedAt = uint(nowSeconds())
+	st.QuotaCheckedAt = util.ToUint(nowSeconds())
 	if !q.HasQuota {
 		return
 	}

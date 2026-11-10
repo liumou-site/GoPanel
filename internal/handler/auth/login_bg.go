@@ -30,6 +30,10 @@ func (h *Handler) LoginBg(c *gin.Context) {
 		return
 	}
 	cfg := settingssvc.LoginBgSettingsGet()
+	if cfg == nil {
+		response.OK(c, authdata.LoginBgResponse{On: false})
+		return
+	}
 	response.OK(c, authdata.LoginBgResponse{
 		On:     true,
 		URL:    url,

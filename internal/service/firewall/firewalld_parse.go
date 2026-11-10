@@ -29,17 +29,17 @@ func (b *firewalldBackend) parseRichRule(zone, line string) *firewalldata.Rule {
 	}
 	// rich rule 形如：rule family="ipv4" source address="1.2.3.4" port port="80" protocol="tcp" reject
 	if idx := strings.Index(line, `source address="`); idx >= 0 {
-		rule.Source = between(line[idx:], `source address="`, `"`)
+		rule.Source = between(line[idx:], `source address="`)
 	}
 	if idx := strings.Index(line, `destination address="`); idx >= 0 {
-		rule.Dest = between(line[idx:], `destination address="`, `"`)
+		rule.Dest = between(line[idx:], `destination address="`)
 		rule.Direction = string(DirectionOut)
 	}
 	if idx := strings.Index(line, `port port="`); idx >= 0 {
-		rule.Port = between(line[idx:], `port port="`, `"`)
+		rule.Port = between(line[idx:], `port port="`)
 	}
 	if idx := strings.Index(line, `protocol="`); idx >= 0 {
-		rule.Protocol = between(line[idx:], `protocol="`, `"`)
+		rule.Protocol = between(line[idx:], `protocol="`)
 	}
 	return rule
 }
@@ -77,11 +77,11 @@ func splitPorts(port string) []string {
 
 // splitPortProto 拆分 "80/tcp" 形式的端口与协议
 func splitPortProto(item string) (string, string) {
-	parts := strings.SplitN(item, `/`, 2)
-	if len(parts) == 2 {
-		return parts[1], parts[0]
+	port, proto, ok := strings.Cut(item, `/`)
+	if ok {
+		return proto, port
 	}
-	return string(ProtocolTCP), parts[0]
+	return string(ProtocolTCP), port
 }
 
 // portProto 组装 "80/tcp" 形式
@@ -94,7 +94,8 @@ func portProto(rule *firewalldata.Rule) string {
 }
 
 // between 截取 prefix 与 suffix 之间的内容
-func between(s, prefix, suffix string) string {
+func between(s, prefix string) string {
+	const suffix = `"`
 	i := strings.Index(s, prefix)
 	if i < 0 {
 		return ``

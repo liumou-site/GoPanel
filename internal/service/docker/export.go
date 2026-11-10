@@ -82,6 +82,9 @@ func (s *Service) ExportAllCompose() (*FullExportResult, error) {
 	names := map[string]int{}
 	for _, key := range order {
 		items := groups[key]
+		if len(items) == 0 {
+			continue
+		}
 		src := s.resolveComposeSource(items[0])
 		if covered, ok := writeComposeProjectEntry(zw, src, items, result); ok {
 			project := projectDirName(src)

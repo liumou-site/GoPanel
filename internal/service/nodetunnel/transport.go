@@ -61,6 +61,16 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 // toHTTPResponse 把隧道响应帧转成 http.Response（供 httputil.ReverseProxy 与
 // 调用方直接消费）。响应头缺省 Content-Type 时保持空置，由下游自行决定。
 func toHTTPResponse(resp *nd.Resp, req *http.Request) *http.Response {
+	if resp == nil {
+		return &http.Response{
+			StatusCode: http.StatusBadGateway,
+			Status:     fmt.Sprintf("%d %s", http.StatusBadGateway, http.StatusText(http.StatusBadGateway)),
+			Proto:      `HTTP/1.1`, ProtoMajor: 1, ProtoMinor: 1,
+			Header:  http.Header{},
+			Body:    io.NopCloser(bytes.NewReader(nil)),
+			Request: req,
+		}
+	}
 	code := resp.Code
 	if code == 0 {
 		code = http.StatusOK

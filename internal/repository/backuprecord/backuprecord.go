@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	"cnb.cool/liumou178/GoPanel/internal/store"
@@ -30,7 +32,7 @@ func (r *Repo) Create(m *backupdata.BackupRecord) error {
 	if err != nil {
 		return err
 	}
-	m.Created = uint(timeNow().Unix())
+	m.Created = util.ToUint(timeNow().Unix())
 	return dbx.Create(m).Error
 }
 

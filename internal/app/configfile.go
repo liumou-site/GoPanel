@@ -62,7 +62,7 @@ func pickDefaultConfigFile(exists func(string) bool) string {
 // configFileExists 判断路径是否存在且为普通文件（缺省配置源探测用）
 func configFileExists(path string) bool {
 	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
+	return err == nil && info != nil && !info.IsDir()
 }
 
 // executableDirProbe 可执行文件真实所在目录探测（软链解析后，即安装目录；

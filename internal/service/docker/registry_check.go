@@ -74,7 +74,7 @@ func (s *Service) registryLogin(m *registrydata.Registry, password string) strin
 func registryPing(m *registrydata.Registry) string {
 	httpClient := &http.Client{Timeout: registryPingTimeout}
 	resp, err := httpClient.Get(m.Protocol + `://` + m.URL + `/v2/`)
-	if err != nil {
+	if err != nil || resp == nil {
 		return fmt.Sprintf(`探测失败（%s）: %v`, m.URL, err)
 	}
 	defer func() { _ = resp.Body.Close() }()

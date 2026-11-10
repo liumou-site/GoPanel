@@ -40,7 +40,7 @@ func (s *Service) DetectEngine() (installed bool, version string, kind string) {
 			kind = `openresty`
 		}
 		for _, conf := range nginxConfCandidates() {
-			if data, err := os.ReadFile(conf); err == nil {
+			if data, err := os.ReadFile(conf); err == nil { // #nosec G304 -- conf 来自 nginxConfCandidates() 固定候选清单，不含用户输入
 				if strings.Contains(string(data), `coraza`) {
 					return true, version, kind
 				}
@@ -59,7 +59,7 @@ func (s *Service) DetectEngine() (installed bool, version string, kind string) {
 	// 版本记录缺省补一条容器形态说明（原生由安装脚本写入）
 	if version == `` {
 		version = `coraza-nginx（容器镜像内置）`
-		_ = os.WriteFile(engineVersionFile(), []byte(version+"\n"), 0o640)
+		_ = os.WriteFile(engineVersionFile(), []byte(version+"\n"), 0o640) // #nosec G306 -- coraza 版本标记文件，不含敏感信息，0640 与 data/waf 其余文件同口径
 	}
 	return true, version, t.kind
 }
@@ -96,7 +96,7 @@ func (s *Service) InstallEngine() (string, error) {
 	}
 	script := buildEngineScript()
 	path := installScriptPath()
-	if err := os.WriteFile(path, []byte(script), 0o750); err != nil {
+	if err := os.WriteFile(path, []byte(script), 0o750); err != nil { // #nosec G306 -- 面板生成的安装脚本需保留可执行位，目录 0750 仅 root/同组可达
 		return ``, err
 	}
 	res := gcsexec.RunScript(600, gcsexec.ScriptSpec{Script: script})
@@ -104,7 +104,7 @@ func (s *Service) InstallEngine() (string, error) {
 	if res.Err != nil {
 		return output, fmt.Errorf(`引擎安装失败（详见日志）：%s`, res.Err)
 	}
-	_ = os.WriteFile(engineVersionFile(), []byte(`coraza-nginx (nginx dynamic module)`+"\n"), 0o640)
+	_ = os.WriteFile(engineVersionFile(), []byte(`coraza-nginx (nginx dynamic module)`+"\n"), 0o640) // #nosec G306 -- coraza 版本标记文件，不含敏感信息
 	return output, nil
 }
 
@@ -115,7 +115,7 @@ func (s *Service) installEngineInContainer() (string, error) {
 		return ``, errInvalid(`未检测到 nginx/openresty（原生或容器）：请先安装 Web 服务，或在商店安装 nginx 应用（需自带 coraza 模块的专用镜像）`)
 	}
 	if detectContainerCoraza(t.container) {
-		_ = os.WriteFile(engineVersionFile(), []byte("coraza-nginx（容器镜像内置）\n"), 0o640)
+		_ = os.WriteFile(engineVersionFile(), []byte("coraza-nginx（容器镜像内置）\n"), 0o640) // #nosec G306 -- coraza 版本标记文件，不含敏感信息
 		return `容器 ` + t.container + ` 已内置 coraza-nginx 模块，无需安装`, nil
 	}
 	return ``, errInvalid(`容器 ` + t.container + ` 的镜像未内置 coraza-nginx 模块。请改用制品库专用镜像` +

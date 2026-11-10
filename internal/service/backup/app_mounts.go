@@ -84,5 +84,5 @@ func isExternalMountSource(src, workDirAbs string) bool {
 		return false
 	}
 	info, err := os.Stat(resolved)
-	return err == nil && info.IsDir()
+	return err == nil && info != nil && info.IsDir()
 }

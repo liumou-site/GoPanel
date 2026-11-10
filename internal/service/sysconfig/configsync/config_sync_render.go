@@ -14,7 +14,7 @@ import (
 )
 
 // renderReverseSite 渲染 Caddy HTTP 站点块（反向代理 / 子网站）。
-func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dials []string, kind string) (string, error) {
+func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dials []string) (string, error) {
 	domain := proxy.DisplayDomain()
 	var sb strings.Builder
 	// 状态标记：导出文件自带 status 指纹，导入/导出可据此识别"仅状态变更"的文件
@@ -43,7 +43,7 @@ func (s *ConfigSyncService) renderReverseSite(proxy *proxydata.ReverseProxy, dia
 }
 
 // renderStatic 渲染静态网站（root + file_server）。
-func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy, kind string) string {
+func (s *ConfigSyncService) renderStatic(proxy *proxydata.ReverseProxy) string {
 	domain := proxy.DisplayDomain()
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# status: %s\n", proxyStatusOf(proxy))

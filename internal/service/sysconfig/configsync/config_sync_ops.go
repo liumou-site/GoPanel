@@ -84,11 +84,11 @@ func (s *ConfigSyncService) renderWithDials(proxy *proxydata.ReverseProxy, dials
 	}
 	switch proxy.Type {
 	case proxydata.SiteTypeStatic:
-		return s.renderStatic(proxy, target.Kind), nil
+		return s.renderStatic(proxy), nil
 	case proxydata.SiteTypeTCP:
 		return s.renderLayer4(proxy), nil
 	default: // reverse / sub_site：子网站按「父域名 + 子路径」渲染，与反向代理共用 Caddy 站点块
-		return s.renderReverseSite(proxy, dials, target.Kind)
+		return s.renderReverseSite(proxy, dials)
 	}
 }
 

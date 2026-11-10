@@ -49,8 +49,12 @@ func paginateRules(rules []*firewalldata.Rule, page *firewalldata.RulePageQuery)
 	}
 	total := len(rules)
 	start, end := pageBounds(query.Page, query.Size, total)
+	var list []*firewalldata.Rule
+	if rules != nil && start < end {
+		list = rules[start:end]
+	}
 	return &RulePage{
-		List:           rules[start:end],
+		List:           list,
 		Total:          total,
 		DockerFiltered: dockerFiltered,
 	}

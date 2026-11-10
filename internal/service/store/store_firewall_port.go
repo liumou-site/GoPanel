@@ -52,17 +52,17 @@ func resolveStoreFirewallPorts(ports []StoreApplyPort, vars map[string]string) [
 
 // openStorePortsFirewall 安装执行时为选中的端口放行系统防火墙（幂等）。
 // 防火墙未启用 / 无可用实现 / 权限不足时跳过并提示，不阻塞安装。
-func (s *StoreService) openStorePortsFirewall(ports []storeFirewallPort) (string, error) {
+func (s *StoreService) openStorePortsFirewall(ports []storeFirewallPort) string {
 	if len(ports) == 0 {
-		return ``, nil
+		return ``
 	}
 	status, _, statusErr := firewallsvc.FirewallSvc.Status()
 	if statusErr != nil {
-		return fmt.Sprintf(`跳过防火墙放行：状态探测失败（%v）`, statusErr), nil
+		return fmt.Sprintf(`跳过防火墙放行：状态探测失败（%v）`, statusErr)
 	}
 	if status.Backend == `` || !status.Enabled || !status.Supported {
 		return fmt.Sprintf(`跳过防火墙放行：当前防火墙（%s）未启用或不支持规则管理`,
-			orStoreFirewallBackend(status.Backend)), nil
+			orStoreFirewallBackend(status.Backend))
 	}
 	logs := make([]string, 0, len(ports))
 	skipped := make([]string, 0, len(ports))
@@ -84,7 +84,7 @@ func (s *StoreService) openStorePortsFirewall(ports []storeFirewallPort) (string
 	if len(skipped) > 0 {
 		logs = append(logs, `本次未能全部放行：`+strings.Join(skipped, `；`))
 	}
-	return strings.Join(logs, "\n"), nil
+	return strings.Join(logs, "\n")
 }
 
 // storeFirewallPortsText 端口条目列表的展示文本（dry-run 计划告警用）

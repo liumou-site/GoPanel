@@ -157,7 +157,7 @@ func workingDirFromConfigFiles(labels map[string]string) string {
 // existsRegular 判断路径是否为可读的普通文件。
 func existsRegular(path string) bool {
 	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
+	return err == nil && info != nil && info.Mode().IsRegular()
 }
 
 // dedupeStrings 去重并保持原顺序。

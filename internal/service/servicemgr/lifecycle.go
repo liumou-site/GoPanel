@@ -66,7 +66,7 @@ func (s *Service) actionOf(entry *servicemgrdata.Entry, action string) error {
 	for _, act := range actions {
 		logger.Info(`执行服务生命周期操作`,
 			zap.String(`service`, entry.Name), zap.String(`unit`, unit), zap.String(`action`, act))
-		if out, _, err := s.run(`systemctl`, act, unit); err != nil {
+		if out, err := s.run(`systemctl`, act, unit); err != nil {
 			lastErr = fmt.Errorf(`systemctl %s %s 失败: %s`, act, unit, firstNonEmpty(out, err.Error()))
 			logger.Error(`服务生命周期操作失败`,
 				zap.String(`service`, entry.Name), zap.String(`unit`, unit),

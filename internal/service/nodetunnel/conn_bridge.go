@@ -46,7 +46,7 @@ func (c *Conn) ServeUpgrade(w http.ResponseWriter, r *http.Request, agentPath st
 		},
 	}); err != nil {
 		c.removeBridge(sid)
-		_ = bridge.shutdownFromTunnel()
+		bridge.shutdownFromTunnel()
 		// 浏览器侧 101 已发出，这条失败在 HTTP 访问日志里完全不可见：
 		// 只能在这里留痕（典型原因：隧道已断但在途未感知）。
 		logger.Warn(`节点隧道 WS 桥建立失败：ws_open 下发失败`,
@@ -69,7 +69,7 @@ func (c *Conn) addBridge(sid string, b *WireBridge) {
 	c.bridgesMu.Lock()
 	defer c.bridgesMu.Unlock()
 	if old, ok := c.bridges[sid]; ok {
-		_ = old.shutdownFromTunnel()
+		old.shutdownFromTunnel()
 	}
 	c.bridges[sid] = b
 }

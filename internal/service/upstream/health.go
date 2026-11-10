@@ -132,7 +132,7 @@ func probeHTTP(up *upstreamdata.Upstream, dial string, timeout time.Duration, re
 	req.Header.Set(`User-Agent`, `GoPanel-HealthCheck/1.0`)
 	start := time.Now()
 	resp, err := client.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		result.Error = shortErr(err)
 		return result
 	}

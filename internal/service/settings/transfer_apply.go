@@ -62,7 +62,11 @@ func transferValidateLoginBg(bg *settingsdata.TransferLoginBg) (string, error) {
 		if strings.TrimSpace(bg.File) == `` {
 			return ``, fmt.Errorf(`登录背景为本地上传却缺少文件名`)
 		}
-		if LoginBgSettingsGet().File != bg.File || !LoginBgFileExists(bg.File) {
+		currentBg := LoginBgSettingsGet()
+		if currentBg == nil {
+			currentBg = &settingsdata.LoginBgSettings{}
+		}
+		if currentBg.File != bg.File || !LoginBgFileExists(bg.File) {
 			return `本机没有这个背景图文件（配置包不含图片），请在「登录背景」页重新上传`, nil
 		}
 		return ``, nil

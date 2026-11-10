@@ -99,7 +99,7 @@ func (s *StoreService) taskStepFirewall(tc *storeTaskContext) tasksvc.StepFunc {
 			return nil
 		}
 		r.Logf(`将放行防火墙端口：%s`, storeFirewallPortsText(ports))
-		logs, _ := s.openStorePortsFirewall(ports)
+		logs := s.openStorePortsFirewall(ports)
 		for _, line := range splitStoreLogLines(logs) {
 			r.Logf(`%s`, line)
 		}

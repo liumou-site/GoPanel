@@ -157,7 +157,11 @@ func checkFamilyMatch(family, gateway, destination string) error {
 		if s == `` || s == `default` {
 			continue
 		}
-		ip := net.ParseIP(strings.TrimSpace(strings.SplitN(s, `/`, 2)[0]))
+		parts := strings.SplitN(s, `/`, 2)
+		if len(parts) == 0 {
+			continue
+		}
+		ip := net.ParseIP(strings.TrimSpace(parts[0]))
 		if ip == nil {
 			continue
 		}

@@ -42,7 +42,7 @@ func (s *StoreService) fetchStoreApp(repo *storedata.Repo, raw *StoreRaw, entry 
 }
 
 // specToModel 把解析后的应用描述转换为持久化模型
-func (s *StoreService) specToModel(repo *storedata.Repo, repoKey string, spec *StoreAppSpec, entry StoreEntry) *storedata.App {
+func (s *StoreService) specToModel(repoKey string, spec *StoreAppSpec, entry StoreEntry) *storedata.App {
 	file := strings.TrimSpace(entry.File)
 	if file == `` {
 		file = entry.Ident + `.toml`

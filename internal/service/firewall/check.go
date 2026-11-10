@@ -101,6 +101,9 @@ func coversPort(a, b string) bool {
 // portRange 解析端口或端口范围，返回闭区间。
 func portRange(port string) (int, int, bool) {
 	parts := strings.SplitN(port, `-`, 2)
+	if len(parts) == 0 {
+		return 0, 0, false
+	}
 	start, ok := parsePort(parts[0])
 	if !ok {
 		return 0, 0, false

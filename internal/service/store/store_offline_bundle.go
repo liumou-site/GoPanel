@@ -99,7 +99,7 @@ func (s *StoreService) unpackOfflineBundle(bundlePath string) ([]byte, string, s
 				_ = os.Remove(archivePath)
 				return nil, ``, ``, offlineInvalid(`组合包内包含多个主应用包（%s 与 %s），请只保留一份`, filepath.Base(archivePath), name)
 			}
-			archivePath, err = s.copyBundleArchive(staging, tr, name)
+			archivePath, err = s.copyBundleArchive(staging, tr)
 			if err != nil {
 				return nil, ``, ``, err
 			}
@@ -144,7 +144,7 @@ func archiveEntryName(name string) bool {
 
 // copyBundleArchive 把组合包内的主应用包条目流式复制到暂存文件
 // （累计超过 2 GiB 拒绝），返回暂存路径。
-func (s *StoreService) copyBundleArchive(staging string, tr *tar.Reader, name string) (string, error) {
+func (s *StoreService) copyBundleArchive(staging string, tr *tar.Reader) (string, error) {
 	tmp, err := os.CreateTemp(staging, `bundle-*.pkg`)
 	if err != nil {
 		return ``, fmt.Errorf(`创建主应用包暂存文件失败: %v`, err)

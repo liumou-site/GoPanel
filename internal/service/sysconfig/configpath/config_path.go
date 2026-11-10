@@ -138,6 +138,12 @@ func classifyByFileName(fileName string) string {
 // SaveConfigPaths 保存自定义路径（空值表示取消该项自定义，回退自动探测/默认值）
 func SaveConfigPaths(paths map[string]string, autoDetect *bool) error {
 	data := loadConfigPathData()
+	if data == nil {
+		data = &configPathData{Paths: map[string]string{}}
+	}
+	if data.Paths == nil {
+		data.Paths = map[string]string{}
+	}
 	next := &configPathData{Paths: map[string]string{}, Detect: data.Detect}
 	for key, value := range data.Paths {
 		next.Paths[key] = value

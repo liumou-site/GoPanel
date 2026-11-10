@@ -46,17 +46,13 @@ func ParseImportContent(content string, format ImportFormat, opts *ImportOptions
 		actual = detectImportFormat(content)
 	}
 	var rows []*ImportedHost
-	var err error
 	switch actual {
 	case ImportFormatSSHConfig:
-		rows, err = parseSSHConfig(content)
+		rows = parseSSHConfig(content)
 	case ImportFormatInventory:
 		rows = parseInventory(content)
 	default:
 		return actual, nil, ErrInvalidInput
-	}
-	if err != nil {
-		return actual, nil, err
 	}
 	applyImportOptions(rows, opts)
 	return actual, rows, nil

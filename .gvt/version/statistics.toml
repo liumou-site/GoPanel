@@ -5,6 +5,7 @@
 name = "statistics"
 source = "frontend/statistics/package.json"
 paths = ["frontend/statistics/src/"]
+dep_files = ["frontend/management/package.json"]
 suffixes = ["ts", "tsx"]
 
 [[files]]

@@ -148,9 +148,8 @@ func parseUfwTarget(target string) (port, protocol, dest string) {
 		// 形如 "80/tcp on eth0"
 		target = target[:idx]
 	}
-	if strings.Contains(target, `/`) {
-		parts := strings.SplitN(target, `/`, 2)
-		port, protocol = parts[0], parts[1]
+	if portPart, protoPart, ok := strings.Cut(target, `/`); ok {
+		port, protocol = portPart, protoPart
 	} else {
 		port = target
 		protocol = `any`

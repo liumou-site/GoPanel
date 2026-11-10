@@ -17,6 +17,9 @@ func (s *Service) fetchPackage(client *http.Client, url, target, version string)
 	if err != nil {
 		return ``, fmt.Errorf(`下载失败: %w`, err)
 	}
+	if resp == nil {
+		return ``, fmt.Errorf(`下载失败: 响应为空`)
+	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return ``, fmt.Errorf(`发布服务器返回 HTTP %d`, resp.StatusCode)

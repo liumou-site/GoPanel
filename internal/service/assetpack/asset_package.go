@@ -10,6 +10,8 @@ import (
 	"os"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	"cnb.cool/liumou178/GoPanel/internal/model/assetpack"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
@@ -114,7 +116,7 @@ func loadZip(path, tmpDir string) (*assetpack.Package, func(), error) {
 			pkg.Database = &assetpack.DatabaseDump{
 				Driver:   `sqlite`,
 				FileName: entry.Name,
-				Bytes:    int64(entry.UncompressedSize64),
+				Bytes:    util.ToInt64FromUint64(entry.UncompressedSize64),
 				TmpPath:  tmp,
 			}
 		}

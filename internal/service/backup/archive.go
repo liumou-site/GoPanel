@@ -167,13 +167,13 @@ func extractEntry(hdr *tar.Header, r io.Reader, target string) error {
 }
 
 // tarGzEntries 打包 parent 下的指定条目（文件 / 目录均可）到 dstFile。
-func tarGzEntries(parent string, entries []string, dstFile string) (string, error) {
+func tarGzEntries(parent string, entries []string, dstFile string) error {
 	if err := os.MkdirAll(filepath.Dir(dstFile), 0o750); err != nil {
-		return ``, err
+		return err
 	}
 	out, err := os.Create(dstFile) // #nosec G304 -- 路径由备份根目录约束生成
 	if err != nil {
-		return ``, err
+		return err
 	}
 	defer func() { _ = out.Close() }() // #nosec G307 -- 关闭失败通过后续错误返回体现
 	gz := gzip.NewWriter(out)
@@ -182,17 +182,17 @@ func tarGzEntries(parent string, entries []string, dstFile string) (string, erro
 		full := filepath.Join(parent, name)
 		d, err := os.Stat(full)
 		if err != nil {
-			return ``, err
+			return err
 		}
 		if err = appendTarEntry(tw, full, &entryInfo{full: full, info: d}, filepath.ToSlash(name)); err != nil {
-			return ``, err
+			return err
 		}
 	}
 	if err = tw.Close(); err != nil {
-		return ``, err
+		return err
 	}
 	if err = gz.Close(); err != nil {
-		return ``, err
+		return err
 	}
-	return dstFile, out.Close()
+	return out.Close()
 }

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -98,7 +100,7 @@ func (s *Service) jobRun(planId uint) {
 		return
 	}
 	defer func() { _ = s.plans.SetRunning(planId, false) }()
-	started := uint(time.Now().Unix())
+	started := util.ToUint(time.Now().Unix())
 	targets, err := s.expandPlanTargets(plan)
 	if err != nil {
 		_ = s.plans.UpdateRunState(backupdata.UpdateRunStateParams{

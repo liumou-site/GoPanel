@@ -27,7 +27,7 @@ var client = &http.Client{Timeout: httpTimeout}
 // doRequest 执行请求并读取响应体（返回状态码供调用方分诊）
 func doRequest(req *http.Request) ([]byte, int, error) {
 	resp, err := client.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		return nil, 0, err
 	}
 	defer func() { _ = resp.Body.Close() }()

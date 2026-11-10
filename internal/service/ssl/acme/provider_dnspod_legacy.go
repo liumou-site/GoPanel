@@ -42,7 +42,7 @@ func (p *dnspodProvider) legacyCreateTXT(ctx context.Context, record Record) (st
 	if err != nil {
 		return ``, err
 	}
-	rr, _ := splitRecordName(record.Name, domain)
+	rr := splitRecordName(record.Name, domain)
 	if id, err := p.legacyFindRecord(ctx, domain, rr, record.Value); err != nil {
 		return ``, err
 	} else if id != `` {
@@ -74,7 +74,7 @@ func (p *dnspodProvider) legacyDeleteTXT(ctx context.Context, record Record) err
 	}
 	id := record.ID
 	if id == `` {
-		rr, _ := splitRecordName(record.Name, domain)
+		rr := splitRecordName(record.Name, domain)
 		if id, err = p.legacyFindRecord(ctx, domain, rr, record.Value); err != nil || id == `` {
 			return err
 		}

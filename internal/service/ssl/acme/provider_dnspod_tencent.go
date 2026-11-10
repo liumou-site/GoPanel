@@ -127,7 +127,7 @@ func (t *tencentDnspod) CreateTXT(ctx context.Context, record Record) (string, e
 	if err != nil {
 		return ``, err
 	}
-	rr, _ := splitRecordName(record.Name, domain)
+	rr := splitRecordName(record.Name, domain)
 	if id, err := t.findRecord(ctx, domain, rr, record.Value); err != nil {
 		return ``, err
 	} else if id != 0 {
@@ -158,7 +158,7 @@ func (t *tencentDnspod) DeleteTXT(ctx context.Context, record Record) error {
 	}
 	id := record.ID
 	if id == `` {
-		rr, _ := splitRecordName(record.Name, domain)
+		rr := splitRecordName(record.Name, domain)
 		found, err := t.findRecord(ctx, domain, rr, record.Value)
 		if err != nil {
 			return err

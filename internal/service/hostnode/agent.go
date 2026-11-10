@@ -90,6 +90,9 @@ func (s *Service) doAgent(call *hostnodedata.AgentRequest) error {
 		}
 		return err
 	}
+	if resp == nil {
+		return errNodeUnreachable
+	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {

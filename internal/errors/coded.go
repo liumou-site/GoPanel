@@ -59,7 +59,7 @@ func (e *Error) Unwrap() error { return e.Cause }
 // 不必为每个错误码单独声明一个包级变量。
 func (e *Error) Is(target error) bool {
 	var other *Error
-	if asCodedPlain(target, &other) {
+	if asCodedPlain(target, &other) && other != nil {
 		return other.Code == e.Code
 	}
 	return false
@@ -85,7 +85,7 @@ func asCoded(err error, target **Error) bool {
 // asCodedPlain 判定 target 是否为 *Error（供 Is 使用，不做链式查找）。
 func asCodedPlain(target error, out **Error) bool {
 	e, ok := target.(*Error)
-	if ok {
+	if ok && out != nil {
 		*out = e
 	}
 	return ok

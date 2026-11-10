@@ -62,7 +62,7 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 	if target == `` || target == `*` {
 		return fmt.Errorf(`MySQL 恢复需要指定目标库名`)
 	}
-	if err := b.ensureDB(item, target, pass); err != nil {
+	if err := b.ensureDB(item, target); err != nil {
 		return err
 	}
 	if item.From == database.FromLocal {
@@ -90,7 +90,7 @@ func (b *BackupService) recoverMysql(item *database.Database, dbName, file strin
 }
 
 // ensureDB 目标库不存在时先建（恢复前置；库名标识符经 mysqlIdent 转义）。
-func (b *BackupService) ensureDB(item *database.Database, dbName, pass string) error {
+func (b *BackupService) ensureDB(item *database.Database, dbName string) error {
 	executor, err := mysqlExecFrom(item)
 	if err != nil {
 		return err

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/util"
+
 	sshfs "cnb.cool/liuyi178/sshfs-go/sdk"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
@@ -95,8 +97,8 @@ func (s *Service) Create(req *sshfsdata.UpsertRequest) (*sshfsdata.Mount, error)
 	}
 	m := &sshfsdata.Mount{
 		Status:  sshfsdata.StatusUnmounted,
-		Created: uint(nowSec()),
-		Updated: uint(nowSec()),
+		Created: util.ToUint(nowSec()),
+		Updated: util.ToUint(nowSec()),
 	}
 	if err := s.applyRequest(m, req); err != nil {
 		return nil, err

@@ -142,7 +142,7 @@ func fetchStatsCounts(keys []string) (map[string]int64, error) {
 		return nil, err
 	}
 	resp, err := statsHTTP.Do(req)
-	if err != nil {
+	if err != nil || resp == nil {
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()

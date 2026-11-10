@@ -104,5 +104,5 @@ func isMountDir(path string) bool {
 // isDir 检查路径是否为目录（供挂载点校验）
 func isDir(path string) bool {
 	info, err := os.Stat(path)
-	return err == nil && info.IsDir()
+	return err == nil && info != nil && info.IsDir()
 }

@@ -1,6 +1,7 @@
 name = "management"
 source = "frontend/management/package.json"
 paths = ["frontend/management/src/"]
+dep_files = ["frontend/statistics/package.json"]
 suffixes = ["ts", "tsx"]
 
 [[files]]

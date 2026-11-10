@@ -72,11 +72,14 @@ func injectExtraEnv(composeText string, envs []StoreEnvVar) (string, error) {
 	}
 	sort.Strings(names)
 	first, ok := services[names[0]].(map[string]any)
-	if !ok {
+	if !ok || first == nil {
 		return composeText, nil
 	}
 	switch env := first[`environment`].(type) {
 	case map[string]any:
+		if env == nil {
+			return composeText, nil
+		}
 		for _, item := range envs {
 			if strings.TrimSpace(item.Name) == `` {
 				continue

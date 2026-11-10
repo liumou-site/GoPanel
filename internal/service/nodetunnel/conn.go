@@ -172,7 +172,7 @@ func (c *Conn) ReadLoop() {
 			}
 		case nd.KindWSClose:
 			if b := c.bridge(msg.Sid); b != nil {
-				_ = b.shutdownFromTunnel()
+				b.shutdownFromTunnel()
 			}
 		case nd.KindRequest:
 			if c.onRequest != nil && msg.Req != nil {
