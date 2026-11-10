@@ -13,7 +13,7 @@ import {
 } from "@ant-design/icons";
 import ChatPanel from "./ChatPanel";
 import ConfigPanel from "./ConfigPanel";
-import { useAiConfig } from "./useAiConfig";
+import { useAiBinding } from "./useAiBinding";
 import { useAiAssistant } from "./useAiAssistant";
 import "./styles.css";
 import "./styles-chat.css";
@@ -26,7 +26,7 @@ type ViewKey = "chat" | "config";
 export default function AiAssistant() {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ViewKey>("chat");
-  const config = useAiConfig();
+  const config = useAiBinding();
   const chat = useAiAssistant(config.activeId);
   const active = config.active;
 

@@ -1,20 +1,66 @@
-/** 卷详情抽屉：标识 / 用量 / 驱动选项 / 底层状态 */
-import { Descriptions, Drawer, Typography } from "antd";
-import type { DockerVolumeDetail } from "@/types/docker/detail";
+/** 卷详情抽屉：标识 / 用量 / 正在使用该卷的容器 / 驱动选项 / 底层状态 */
+import { Button, Descriptions, Drawer, Tag, Typography } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import type {
+  DockerVolumeContainer,
+  DockerVolumeDetail,
+} from "@/types/docker/detail";
 import {
+  DetailTable,
   StringList,
   detailTime,
   formatBytes,
+  stateColor,
   usageNumber,
 } from "./detailShared";
 
 const { Text } = Typography;
+
+/** 使用该卷的容器表格列（传入 onOpen 时容器名可点开容器详情） */
+function containerColumns(
+  onOpen?: (id: string) => void,
+): ColumnsType<DockerVolumeContainer> {
+  return [
+    {
+      title: "容器名",
+      dataIndex: "name",
+      render: (v: string, r) => {
+        const label = v || r.id.slice(0, 12);
+        if (!onOpen) return label;
+        return (
+          <Button type="link" size="small" onClick={() => onOpen(r.id)}>
+            {label}
+          </Button>
+        );
+      },
+    },
+    {
+      title: "状态",
+      dataIndex: "state",
+      width: 100,
+      render: (v: string) => <Tag color={stateColor(v)}>{v || "-"}</Tag>,
+    },
+    {
+      title: "容器内路径",
+      dataIndex: "destination",
+      ellipsis: true,
+      render: (v: string) => (v ? <Text code>{v}</Text> : "-"),
+    },
+    {
+      title: "挂载权限",
+      dataIndex: "read_only",
+      width: 90,
+      render: (v: boolean) => <Tag>{v ? "只读" : "读写"}</Tag>,
+    },
+  ];
+}
 
 interface Props {
   open: boolean; /** 抽屉是否打开（必填） */
   detail: DockerVolumeDetail | null; /** 卷详情数据（必填，null 表示未加载） */
   loading: boolean; /** 详情加载中状态（必填） */
   onClose: () => void; /** 关闭抽屉回调（必填） */
+  onOpenContainer?: (id: string) => void; /** 打开容器详情回调（可选） */
 }
 
 export default function VolumeDetailDrawer({
@@ -22,12 +68,13 @@ export default function VolumeDetailDrawer({
   detail,
   loading,
   onClose,
+  onOpenContainer,
 }: Props) {
   return (
     <Drawer
       title={detail ? `卷详情 ${detail.name}` : "卷详情"}
       open={open}
-      width={720}
+      width={760}
       onClose={onClose}
       loading={loading}
     >
@@ -57,6 +104,13 @@ export default function VolumeDetailDrawer({
             </Descriptions.Item>
           </Descriptions>
 
+          <DetailTable
+            title="正在使用该卷的容器"
+            rows={detail.containers ?? []}
+            columns={containerColumns(onOpenContainer)}
+            rowKey={(r) => r.id}
+            empty="无容器使用该卷"
+          />
           <StringList
             title="驱动选项"
             items={detail.options}

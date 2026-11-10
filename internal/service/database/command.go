@@ -62,7 +62,7 @@ func normalizeQuickDBType(v string) (string, error) {
 		return database.TypeMySQL, nil
 	case database.TypePostgresql:
 		return database.TypePostgresql, nil
-	case database.TypeRedis, `valkey`:
+	case database.TypeRedis, database.TypeValkey:
 		return database.TypeRedis, nil
 	case database.TypeMongodb:
 		return database.TypeMongodb, nil

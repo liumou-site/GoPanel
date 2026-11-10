@@ -75,6 +75,8 @@ const ManagerReverseProxy = lazy(() => import("@/views/ReverseProxy"));
 const ManagerImportExport = lazy(() => import("@/views/ImportExport"));
 const ManagerRoute = lazy(() => import("@/views/Route"));
 const ManagerBackup = lazy(() => import("@/views/Backup"));
+const ManagerAiPlatform = lazy(() => import("@/views/AiPlatform"));
+const ManagerAiAccount = lazy(() => import("@/views/AiAccount"));
 
 // ==================== 验证码展示页（后端 /auth/captcha 提供图片） ====================
 const CaptchaDefault = lazy(() => import("@/views/Captcha/CaptchaDefault"));
@@ -151,6 +153,8 @@ export default function AppRouter() {
         { path: "manager/file", element: lazyEl(ManagerFile) },
         { path: "manager/backup", element: lazyEl(ManagerBackup) },
         { path: "manager/import-export", element: lazyEl(ManagerImportExport) },
+        { path: "manager/ai-accounts", element: lazyEl(ManagerAiAccount) },
+        { path: "manager/ai-platforms", element: lazyEl(ManagerAiPlatform) },
 
         // 安全
         { path: "manager/safe_entry", element: lazyEl(ManagerSafeEntry) },

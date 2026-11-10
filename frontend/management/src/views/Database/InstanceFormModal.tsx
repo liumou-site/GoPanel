@@ -14,7 +14,11 @@ import type { DatabaseType, DatabaseView } from "@/types/database/response";
 import ConnAddressFields from "./ConnAddressFields";
 import ConnCredentialFields from "./ConnCredentialFields";
 import ContainerDetect from "./ContainerDetect";
-import { TYPE_OPTIONS, isValidateFailed } from "./instanceFormShared";
+import {
+  TYPE_OPTIONS,
+  connectionPayload,
+  isValidateFailed,
+} from "./instanceFormShared";
 
 export interface InstanceFormModalRef {
   open: (row?: DatabaseView) => void;
@@ -87,7 +91,8 @@ const InstanceFormModal = forwardRef<
 
   const testConn = async () => {
     try {
-      const v = await form.validateFields();
+      const raw = await form.validateFields();
+      const v = connectionPayload(raw, raw.type);
       setTesting(true);
       await checkDatabase({
         type: v.type,
@@ -114,10 +119,11 @@ const InstanceFormModal = forwardRef<
 
   const submit = async () => {
     try {
-      const v = await form.validateFields();
+      const raw = await form.validateFields();
+      const v = connectionPayload(raw, raw.type);
       setSaving(true);
       if (editing) {
-        await updateDatabase({ ...v, id: editing.id });
+        await updateDatabase({ ...v, uuid: editing.uuid });
       } else {
         await createDatabase(v);
       }

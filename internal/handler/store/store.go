@@ -44,6 +44,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`installed/:id/logs`, h.InstalledLogs)
 	g.GET(`installed/:id/env`, h.InstalledEnv)
 	g.PUT(`installed/:id/env`, h.InstalledEnvSave)
+	g.PUT(`installed/:id/ai-binding`, h.InstalledAIBinding)
 	g.POST(`installed/:id/power`, h.InstalledPower)
 	g.POST(`installed/:id/uninstall`, h.InstalledUninstall)
 	// 导出离线安装包：预览 + 单文件组合包下载（内含专用配置与主应用包，打包可能耗时较长）

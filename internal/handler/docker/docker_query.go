@@ -148,7 +148,7 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 // Networks 网络列表。
 //
 // @Summary 网络列表
-// @Description 返回 Docker 网络列表
+// @Description 返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）
 // @Tags docker
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -166,7 +166,7 @@ func (h *Handler) Networks(c *gin.Context) {
 // Volumes 卷列表。
 //
 // @Summary 卷列表
-// @Description 返回 Docker 数据卷列表
+// @Description 返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）
 // @Tags docker
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"

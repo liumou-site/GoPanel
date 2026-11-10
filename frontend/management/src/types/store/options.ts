@@ -122,6 +122,21 @@ export interface StoreAppDatabase {
   env?: StoreAppDatabaseEnv;
 }
 
+/** AI 平台账户绑定声明（app.toml 的 [ai] 段）：安装时选择已验证账户并注入密钥 */
+export interface StoreAppAI {
+  /** 是否必须绑定账户 */
+  required: boolean;
+  /** 注入变量名覆盖（空槽位回退平台 EnvKey 与标准 OPENAI_* 名） */
+  env?: StoreAppAIEnv;
+}
+
+/** AI 绑定注入的变量名（app.toml 的 [ai.env] 段） */
+export interface StoreAppAIEnv {
+  api_key?: string;
+  base_url?: string;
+  model?: string;
+}
+
 /** 连接信息绑定的变量名（app.toml 的 [database.env] 段） */
 export interface StoreAppDatabaseEnv {
   /** 数据库地址绑定的变量名（空=DB_HOST） */

@@ -19,12 +19,15 @@ const DEBOUNCE_MS = 350;
 export default function ChannelImagePreview({
   appId,
   channel,
+  version,
   form,
 }: {
   /** 应用 ID */
   appId: number;
   /** 当前选中的渠道 */
   channel: string;
+  /** 选定的平台版本 tag（空 = 应用注册版本；参与 STORE_APP_VERSION 渲染） */
+  version?: string;
   /** 安装参数表单实例（用于取当前填写值参与渲染） */
   form: FormInstance;
 }) {
@@ -38,7 +41,12 @@ export default function ChannelImagePreview({
     let cancelled = false;
     const timer = setTimeout(() => {
       const raw = (form.getFieldsValue(true) || {}) as Record<string, unknown>;
-      previewStoreChannelImage(appId, channel, normalizeSubmitValues(raw))
+      previewStoreChannelImage(
+        appId,
+        channel,
+        normalizeSubmitValues(raw),
+        version || "",
+      )
         .then((res) => {
           if (!cancelled) {
             setResult(res);
@@ -55,7 +63,7 @@ export default function ChannelImagePreview({
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appId, channel, watchKey]);
+  }, [appId, channel, watchKey, version]);
 
   if (error) {
     return (

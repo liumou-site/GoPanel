@@ -1,4 +1,4 @@
-/** 网络表单里的 KEY=VALUE 文本互转（创建与更新弹窗共用一套口径） */
+/** Docker 弹窗里的 KEY=VALUE 文本互转（网络 / 卷的创建与更新共用一套口径） */
 
 /** 每行一条 K=V 文本 → 键值对列表（忽略空行；无 `=` 时视为只有 Key） */
 export function parseKVText(

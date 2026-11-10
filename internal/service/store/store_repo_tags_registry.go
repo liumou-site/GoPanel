@@ -1,0 +1,152 @@
+// store_repo_tags_registry.go 版本列表的回落来源：CNB 制品库镜像 tag。
+//
+// 有些应用仓库只推镜像不打 tag（或 tag 全部被清理），此时「平台 tag」只剩
+// 制品库里镜像的 tag。取数口径：
+//
+//  1. 先从应用声明里收集镜像引用（渠道镜像优先，其次编排文件的 image 行），
+//     渲染模板变量后剥掉 tag / digest 得到 `<registry>/<路径>`；
+//  2. 仅 registry 属于 CNB 制品库域名时回落（其他仓库没有对应接口，且无令牌）；
+//  3. 路径按「仓库 slug + 制品名」拆分（同名制品取仓库名，非同名制品取剩余段），
+//     再走 SDK 的制品库接口取 tag。
+//
+// 整条链路失败一律返回错误由调用方降级（安装继续使用应用注册版本），不阻断安装。
+package service
+
+import (
+	"fmt"
+	"strings"
+)
+
+// storeRegistryPackage 制品库中的一个镜像制品（仓库标识 + 制品名）
+type storeRegistryPackage struct {
+	Slug string // 仓库标识（owner/repo）
+	Name string // 制品名（仓库内镜像名）
+}
+
+// storeAppRegistryTags 从应用镜像回落拉取 CNB 制品库 tag 列表。
+func storeAppRegistryTags(spec *StoreAppSpec, repoSlug string) (*StoreRepoTagsResult, error) {
+	if spec == nil {
+		return nil, fmt.Errorf(`应用描述为空`)
+	}
+	seen := map[string]bool{}
+	for _, image := range storeSpecRegistryImages(spec) {
+		host, path, ok := storeImageRepo(image)
+		if !ok || !isStoreCNBRegistryHost(host) {
+			continue
+		}
+		pkg, ok := storeRegistryPackageOf(path, repoSlug)
+		if !ok || seen[pkg.Slug+`/`+pkg.Name] {
+			continue
+		}
+		seen[pkg.Slug+`/`+pkg.Name] = true
+		tags, err := fetchStoreCNBRegistryTags(pkg)
+		if err != nil || len(tags) == 0 {
+			continue
+		}
+		return newStoreRepoTagsResult(storeCNBWebHost+`/`+pkg.Slug, `cnb`, storeTagSourceRegistry, tags), nil
+	}
+	return nil, fmt.Errorf(`应用镜像不在 CNB 制品库或制品库暂无可读 tag`)
+}
+
+// storeSpecRegistryImages 收集应用可能使用的镜像引用：
+// 渠道镜像按安装参数默认值渲染（模板里的 ${STORE_APP_VERSION} 之类先行展开），
+// 其次取编排文件中的 image 行（含手工写死的镜像）。
+func storeSpecRegistryImages(spec *StoreAppSpec) []string {
+	vars, _ := BuildStoreVars(spec, nil, nil)
+	// 注入 CHANNEL_IMAGE：编排里的 `image: ${CHANNEL_IMAGE}` 是常见写法，
+	// 不注入会渲染成空串，漏掉真正的制品库镜像
+	ApplyStoreChannelVars(spec, ``, vars)
+	out := make([]string, 0, len(spec.Channels)+2)
+	seen := map[string]bool{}
+	appendImage := func(image string) {
+		image = strings.TrimSpace(image)
+		if image == `` || seen[image] {
+			return
+		}
+		seen[image] = true
+		out = append(out, image)
+	}
+	for _, channel := range spec.Channels {
+		appendImage(renderStoreChannelImage(channel.Image, vars))
+	}
+	for _, image := range storeComposeImageRefs(spec.Compose) {
+		appendImage(RenderStoreTemplate(image, vars))
+	}
+	return out
+}
+
+// storeComposeImageRefs 提取编排文件里所有 image 行的取值（去引号，未渲染）
+func storeComposeImageRefs(compose string) []string {
+	out := make([]string, 0, 2)
+	for _, line := range strings.Split(compose, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, `image:`) {
+			continue
+		}
+		value := strings.TrimSpace(strings.TrimPrefix(trimmed, `image:`))
+		value = strings.Trim(strings.TrimSpace(value), `"'`)
+		if value != `` {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+// storeImageRepo 剥掉镜像引用的 tag 与 digest，返回 registry 与仓库路径。
+// 无 registry 前缀（如 mysql / library/mysql）按 Docker Hub 处理，返回 false。
+func storeImageRepo(image string) (host, path string, ok bool) {
+	ref := strings.Trim(strings.TrimSpace(image), `"'`)
+	if ref == `` || strings.ContainsAny(ref, `${}`) {
+		return ``, ``, false
+	}
+	if idx := strings.Index(ref, `@`); idx >= 0 { // 去掉 digest
+		ref = ref[:idx]
+	}
+	// 末尾 tag 只出现在最后一段路径里（registry 端口形如 host:5000 不算 tag）
+	if idx := strings.LastIndex(ref, `/`); idx >= 0 {
+		if colon := strings.Index(ref[idx:], `:`); colon >= 0 {
+			ref = ref[:idx+colon]
+		}
+	} else {
+		return ``, ``, false // 单段引用（mysql:8.4）没有 registry 前缀
+	}
+	slash := strings.Index(ref, `/`)
+	if slash <= 0 || slash == len(ref)-1 {
+		return ``, ``, false
+	}
+	host = ref[:slash]
+	path = ref[slash+1:]
+	if !strings.Contains(host, `.`) && !strings.Contains(host, `:`) {
+		return ``, ``, false // 首段不是域名，视为 Docker Hub 命名空间
+	}
+	return host, path, true
+}
+
+// isStoreCNBRegistryHost 是否为 CNB 制品库域名（docker.cnb.cool 及其子域）
+func isStoreCNBRegistryHost(host string) bool {
+	host = strings.ToLower(strings.TrimSpace(host))
+	return host == `docker.cnb.cool` || strings.HasSuffix(host, `.docker.cnb.cool`)
+}
+
+// storeRegistryPackageOf 把制品库镜像路径拆成「仓库 slug + 制品名」：
+// 与应用声明的仓库路径一致时取仓库名（同名制品），多出路径段时取剩余段
+// （非同名制品，制品名 = 仓库路径/制品名称）；无法对齐时按末段为制品名处理。
+func storeRegistryPackageOf(imagePath, repoSlug string) (storeRegistryPackage, bool) {
+	segments := nonEmptySegments(strings.Split(strings.Trim(imagePath, `/`), `/`))
+	if len(segments) < 2 {
+		return storeRegistryPackage{}, false
+	}
+	slugSegs := nonEmptySegments(strings.Split(strings.Trim(repoSlug, `/`), `/`))
+	if len(slugSegs) >= 2 && len(segments) >= len(slugSegs) &&
+		strings.EqualFold(strings.Join(segments[:len(slugSegs)], `/`), strings.Join(slugSegs, `/`)) {
+		name := segments[len(slugSegs)-1]
+		if len(segments) > len(slugSegs) {
+			name = strings.Join(segments[len(slugSegs):], `/`)
+		}
+		return storeRegistryPackage{Slug: strings.Join(slugSegs, `/`), Name: name}, true
+	}
+	return storeRegistryPackage{
+		Slug: strings.Join(segments[:len(segments)-1], `/`),
+		Name: segments[len(segments)-1],
+	}, true
+}

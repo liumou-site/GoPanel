@@ -27,7 +27,7 @@ export default function ManagerDatabase() {
           { key: "instances", label: "实例管理", children: <InstancesTab /> },
           { key: "mysql", label: "MySQL / MariaDB", children: <MysqlTab /> },
           { key: "pg", label: "PostgreSQL", children: <PgTab /> },
-          { key: "redis", label: "Redis", children: <RedisTab /> },
+          { key: "redis", label: "Redis / Valkey", children: <RedisTab /> },
           { key: "mongo", label: "MongoDB", children: <MongoTab /> },
         ]}
       />

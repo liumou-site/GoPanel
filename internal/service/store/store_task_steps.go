@@ -217,19 +217,22 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 		executed := tc.req.AutoStart && (tc.plan.Compose != `` || tc.plan.Binary != nil)
 		// 安装版本：计划构建时已按选定 tag 覆盖（无 tag 时为商店描述版本）
 		version := tc.plan.Version
+		aiUuid, aiModel := aiBindingOf(tc.plan.AI)
 		result := &StoreInstallResult{
-			Ident:     tc.app.Ident,
-			Type:      tc.req.Type,
-			Version:   version,
-			Compose:   tc.plan.Compose,
-			Edited:    tc.req.ComposeOverride != ``,
-			WorkDir:   workDirOfPlan(tc.plan),
-			EnvFile:   tc.plan.EnvFile,
-			Example:   tc.plan.ExampleFile,
-			Vars:      formatStoreVars(storeVariablesOf(tc.plan.Vars)),
-			Executed:  executed,
-			Logs:      joinStoreLogs(tc.mountLogs, tc.syncLogs),
-			AppliedAt: util.ToUint(time.Now().Unix()),
+			AIAccountUuid: aiUuid,
+			AIModel:       aiModel,
+			Ident:         tc.app.Ident,
+			Type:          tc.req.Type,
+			Version:       version,
+			Compose:       tc.plan.Compose,
+			Edited:        tc.req.ComposeOverride != ``,
+			WorkDir:       workDirOfPlan(tc.plan),
+			EnvFile:       tc.plan.EnvFile,
+			Example:       tc.plan.ExampleFile,
+			Vars:          formatStoreVars(storeVariablesOf(tc.plan.Vars)),
+			Executed:      executed,
+			Logs:          joinStoreLogs(tc.mountLogs, tc.syncLogs),
+			AppliedAt:     util.ToUint(time.Now().Unix()),
 		}
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {
 			return err

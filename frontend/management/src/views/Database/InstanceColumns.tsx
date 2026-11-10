@@ -9,6 +9,7 @@ const TYPE_LABEL: Record<string, string> = {
   mariadb: "MariaDB",
   postgresql: "PostgreSQL",
   redis: "Redis",
+  valkey: "Valkey",
   mongodb: "MongoDB",
 };
 

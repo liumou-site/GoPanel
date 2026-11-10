@@ -38,7 +38,8 @@ func (r *Repo) Upsert(m *storedata.Installed) error {
 	return dbx.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: `ident`}},
 		DoUpdates: clause.AssignmentColumns([]string{`app_name`, `version`, `type`, `repo_key`, `work_dir`,
-			`env_file`, `vars`, `status`, `logs`, `installed_by`, `installed_at`, `updated`}),
+			`env_file`, `vars`, `status`, `logs`, `installed_by`, `installed_at`,
+			`ai_account_uuid`, `ai_model`, `updated`}),
 	}).Create(m).Error
 }
 

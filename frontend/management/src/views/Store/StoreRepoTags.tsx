@@ -1,8 +1,11 @@
 /**
- * 开源版本选择区块（安装向导第 1 步）：按应用描述的项目地址自动拉取版本 tag，
- * 以下拉形式供用户选择安装版本，默认选中最新发布的 tag —— 商店描述的 version
- * 未及时同步时（如 dns-go 已发布 1.9.0 而商店仍是旧版本），也能直接安装最新版。
- * 拉取失败时降级为提示文本并回退商店描述版本，不阻断安装。
+ * 安装版本选择区块（安装向导第 1 步）：按应用项目地址自动拉取平台版本 tag。
+ *
+ * 取数口径与后端一致：只要应用能识别出项目地址（CNB / GitHub / Gitee）就加载，
+ * 不再要求声明开源；Git tag 优先，仓库无 tag 时回落 CNB 制品库镜像 tag。
+ * 默认选中最新发布的 tag（列表首位）——商店描述的 version 未及时同步时
+ * （如上游已发 1.9.1 而商店仍是 1.9.0），也能直接安装最新版。
+ * 拉取失败时明确回退「应用注册的版本」，只提示不阻断安装。
  */
 import { useEffect, useState } from "react";
 import { Alert, Select, Spin, Typography } from "antd";
@@ -18,7 +21,7 @@ const platformLabels: Record<string, string> = {
 
 interface StoreRepoTagsProps {
   detail: StoreAppItem;
-  /** 当前选中的版本 tag（空 = 使用商店描述版本） */
+  /** 当前选中的版本 tag（空 = 使用应用注册版本） */
   version: string;
   /** 版本变更回调（向导提交计划与安装时随请求上传） */
   onVersionChange: (tag: string) => void;
@@ -33,10 +36,11 @@ export default function StoreRepoTags({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const openSource = detail.open_source === "on";
+  const supported = !!detail.tags_supported;
+  const registeredVersion = detail.version || "";
 
   useEffect(() => {
-    if (!openSource) return;
+    if (!supported) return;
     let cancelled = false;
     setLoading(true);
     setError("");
@@ -44,11 +48,14 @@ export default function StoreRepoTags({
       .then((res) => {
         if (cancelled) return;
         setResult(res);
-        // 默认选中最新发布的 tag（商店描述版本仅作回退选项）
+        // 默认选中最新发布的 tag（应用注册版本仅作回退选项）
         onVersionChange(res.tags[0]?.name || "");
       })
       .catch((err) => {
-        if (!cancelled) setError(reportError(err, "拉取版本列表失败"));
+        if (cancelled) return;
+        // 拉取失败：显式清空选择，安装时回退应用注册版本
+        onVersionChange("");
+        setError(reportError(err, "拉取版本列表失败"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -56,13 +63,14 @@ export default function StoreRepoTags({
     return () => {
       cancelled = true;
     };
-  }, [openSource, detail.id, onVersionChange]);
+  }, [supported, detail.id, onVersionChange]);
 
-  if (!openSource) return null;
+  if (!supported) return null;
 
-  const platformLabel = platformLabels[result?.platform || ""] || "开源仓库";
+  const platformLabel =
+    platformLabels[detail.tags_platform || result?.platform || ""] || "平台";
   // 商店描述打包的版本（对应 tag 去掉 v 前缀比较）
-  const packaged = (detail.version || "").toLowerCase();
+  const packaged = registeredVersion.toLowerCase();
   const isPackaged = (name: string) =>
     packaged !== "" && name.toLowerCase().replace(/^v/, "") === packaged;
 
@@ -82,7 +90,9 @@ export default function StoreRepoTags({
           style={{ fontWeight: 400, marginLeft: 8 }}
         >
           实时获取自{platformLabel}
-          {result ? `（共 ${result.tags.length} 个）` : ""}
+          {result
+            ? `（${result.source === "registry" ? "制品库镜像 tag" : "Git tag"}，共 ${result.tags.length} 个）`
+            : ""}
         </Typography.Text>
       </div>
       {loading ? (
@@ -94,8 +104,8 @@ export default function StoreRepoTags({
           message={error}
           description={
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              将回退使用商店描述的版本
-              {detail.version ? `（${detail.version}）` : ""}，可稍后重试
+              将回退使用应用注册的版本
+              {registeredVersion ? `（${registeredVersion}）` : ""}，可稍后重试
             </Typography.Text>
           }
         />
@@ -114,14 +124,15 @@ export default function StoreRepoTags({
             type="secondary"
             style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
           >
-            默认安装{platformLabel}最新发布的版本；商店描述版本
-            {detail.version ? `（${detail.version}）` : ""}可能滞后，可按需回退
+            默认安装{platformLabel}最新发布的版本；应用注册版本
+            {registeredVersion ? `（${registeredVersion}）` : ""}
+            可能滞后，可按需回退
           </Typography.Paragraph>
         </>
       ) : (
         <Typography.Text type="secondary">
-          该仓库暂未发布版本 tag，将使用商店描述的版本
-          {detail.version ? `（${detail.version}）` : ""}
+          该平台暂未发布版本 tag，将使用应用注册的版本
+          {registeredVersion ? `（${registeredVersion}）` : ""}
         </Typography.Text>
       )}
     </div>

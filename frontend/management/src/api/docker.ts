@@ -225,10 +225,12 @@ export function getDockerNetworks() {
   });
 }
 
+/** 卷列表（含占用空间与引用容器数，后端需调用 system df，超时放宽） */
 export function getDockerVolumes() {
   return request<DockerVolumeItem[]>({
     url: "/manager/docker/volumes",
     method: "GET",
+    timeout: 60000,
   });
 }
 
@@ -241,12 +243,13 @@ export function getDockerNetworkDetail(id: string) {
   });
 }
 
-/** 卷详情（列表点击名称后展开详情抽屉） */
+/** 卷详情（含用量与正在使用该卷的容器，后端需调用 system df，超时放宽） */
 export function getDockerVolumeDetail(name: string) {
   return request<DockerVolumeDetail>({
     url: "/manager/docker/volume_detail",
     method: "GET",
     params: { name },
+    timeout: 60000,
   });
 }
 

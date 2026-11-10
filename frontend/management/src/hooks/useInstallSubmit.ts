@@ -27,7 +27,7 @@ export function useInstallSubmit(opts: {
   detail: StoreAppItem | null;
   installType: string;
   channel: string;
-  /** 选定的开源版本 tag（空 = 使用商店描述版本） */
+  /** 选定的平台版本 tag（空 = 由后端取平台最新 tag，平台不可用时回退应用注册版本） */
   version: string;
   compose: string;
   generated: string;
@@ -102,7 +102,7 @@ export function useInstallSubmit(opts: {
       customOptions: customKeys,
       extraEnv: normalizeExtraEnv(),
       permissionsConfirmed,
-      /** 选定的开源版本 tag（空 = 使用商店描述版本） */
+      /** 选定的平台版本 tag（空 = 后端取平台最新 tag / 回退应用注册版本） */
       version,
     };
   }, [

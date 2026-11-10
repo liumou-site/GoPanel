@@ -97,15 +97,20 @@ var networkErrorRules = []classifier{
 }
 
 // classifyNetworkError 把引擎报错翻译成带业务错误码的错误。
+func classifyNetworkError(err error) error {
+	return classifyWith(err, networkErrorRules)
+}
+
+// classifyWith 按规则表把引擎报错翻译成带业务错误码的错误（跨资源共用）。
 //
 // err 为 nil 时返回 nil（调用方不必先判空）；未命中任何规则时原样返回，
 // 由上层兜底 —— 别为了「都带上码」而把未知错误伪装成已知错误。
-func classifyNetworkError(err error) error {
+func classifyWith(err error, rules []classifier) error {
 	if err == nil {
 		return nil
 	}
 	text := strings.ToLower(err.Error())
-	for _, rule := range networkErrorRules {
+	for _, rule := range rules {
 		for _, kw := range rule.keywords {
 			if strings.Contains(text, strings.ToLower(kw)) {
 				return berrors.Wrap(rule.code, rule.message, err)

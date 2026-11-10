@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
+	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 )
 
@@ -22,11 +23,9 @@ func New() *Handler { return &Handler{svc: aiassistantsvc.NewService()} }
 
 // Register 注册 /ai 下的全部业务路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
-	g.GET(`/config`, h.ConfigList)
-	g.POST(`/config`, h.ConfigSave)
-	g.PUT(`/config/:id`, h.ConfigUpdate)
-	g.DELETE(`/config/:id`, h.ConfigDelete)
-	g.PUT(`/config/:id/activate`, h.ConfigActivate)
+	// 配置改为「绑定已有 AI 平台账户」；旧 /ai/config CRUD 已下线，旧 KV 数据保留但不读取。
+	g.GET(`/binding`, h.Binding)
+	g.PUT(`/binding`, h.BindingSave)
 	g.POST(`/models`, h.Models)
 	g.POST(`/test`, h.Test)
 	g.POST(`/chat`, h.Chat)
@@ -42,11 +41,17 @@ func writeError(c *gin.Context, err error) {
 	}
 	_ = c.Error(err)
 	switch {
-	case errors.Is(err, aiassistantsvc.ErrNotFound):
+	case errors.Is(err, aiassistantsvc.ErrNotFound),
+		errors.Is(err, aiassetsvc.ErrNotFound):
 		response.NotFound(c, err.Error())
 	case errors.Is(err, aiassistantsvc.ErrInvalidInput),
 		errors.Is(err, aiassistantsvc.ErrKeyMissing),
-		errors.Is(err, aiassistantsvc.ErrNoActive):
+		errors.Is(err, aiassistantsvc.ErrNoActive),
+		errors.Is(err, aiassetsvc.ErrNoBinding),
+		errors.Is(err, aiassetsvc.ErrNotVerified),
+		errors.Is(err, aiassetsvc.ErrInvalidInput),
+		errors.Is(err, aiassetsvc.ErrKeyMissing),
+		errors.Is(err, aiassetsvc.ErrInUse):
 		response.BadRequest(c, err.Error())
 	default:
 		response.ServerError(c, err.Error())

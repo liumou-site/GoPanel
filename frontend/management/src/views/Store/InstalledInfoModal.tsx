@@ -15,6 +15,7 @@ import {
 import { AppstoreOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { formatDateTime } from "@/utils/format";
+import { storeVersionText } from "@/utils/storeChannel";
 import { openWorkDirInFileManager } from "./workDirJump";
 
 interface Props {
@@ -89,7 +90,7 @@ export default function InstalledInfoModal({ item, onClose }: Props) {
               {item.category || "-"}
             </Descriptions.Item>
             <Descriptions.Item label="版本">
-              {item.version ? `v${item.version}` : "-"}
+              {storeVersionText(item.version) || "-"}
             </Descriptions.Item>
             <Descriptions.Item label="作者">
               {item.author ? (

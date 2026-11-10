@@ -32,6 +32,7 @@ import {
 } from "@/utils/storeChannel";
 import ChannelImagePreview from "./ChannelImagePreview";
 import DynamicOptionForm from "./DynamicOptionForm";
+import InstallAISection from "./InstallAISection";
 import InstallDatabaseSection from "./InstallDatabaseSection";
 import InstallMountSection, { type MountInputRow } from "./InstallMountSection";
 import InstallPermissionNotice from "./InstallPermissionNotice";
@@ -177,11 +178,16 @@ export default function InstallParamsStep({
           </Radio.Group>
         </>
       ) : null}
-      <ChannelImagePreview appId={appId} channel={channel} form={form} />
       <StoreRepoTags
         detail={detail}
         version={version}
         onVersionChange={onVersionChange}
+      />
+      <ChannelImagePreview
+        appId={appId}
+        channel={channel}
+        version={version}
+        form={form}
       />
       <DynamicOptionForm
         options={detail.options || []}
@@ -198,6 +204,7 @@ export default function InstallParamsStep({
           ident={detail.ident}
         />
       ) : null}
+      {detail.ai ? <InstallAISection ai={detail.ai} form={form} /> : null}
       {permissions ? (
         <InstallPermissionNotice
           permissions={permissions}

@@ -24,6 +24,7 @@ const DEFAULT_PORTS: Record<DatabaseType, number> = {
   mariadb: 3306,
   postgresql: 5432,
   redis: 6379,
+  valkey: 6379,
   mongodb: 27017,
 };
 

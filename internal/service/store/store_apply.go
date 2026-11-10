@@ -65,17 +65,20 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 		return nil, err
 	}
 	values := storeVariablesOf(plan.Vars)
+	aiUuid, aiModel := aiBindingOf(plan.AI)
 	return &StoreInstallResult{
-		Ident:     app.Ident,
-		Type:      typ,
-		Version:   plan.Version,
-		Compose:   plan.Compose,
-		Edited:    strings.TrimSpace(req.ComposeOverride) != ``,
-		WorkDir:   filepath.Dir(plan.EnvFile),
-		EnvFile:   plan.EnvFile,
-		Example:   plan.ExampleFile,
-		Vars:      formatStoreVars(values),
-		AppliedAt: util.ToUint(time.Now().Unix()),
+		Ident:         app.Ident,
+		Type:          typ,
+		Version:       plan.Version,
+		Compose:       plan.Compose,
+		Edited:        strings.TrimSpace(req.ComposeOverride) != ``,
+		WorkDir:       filepath.Dir(plan.EnvFile),
+		EnvFile:       plan.EnvFile,
+		Example:       plan.ExampleFile,
+		Vars:          formatStoreVars(values),
+		AppliedAt:     util.ToUint(time.Now().Unix()),
+		AIAccountUuid: aiUuid,
+		AIModel:       aiModel,
 	}, nil
 }
 

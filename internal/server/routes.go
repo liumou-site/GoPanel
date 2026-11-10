@@ -20,28 +20,16 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
 	"cnb.cool/liumou178/GoPanel/internal/config"
-	aiassistanthandler "cnb.cool/liumou178/GoPanel/internal/handler/aiassistant"
-	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
 	authhandler "cnb.cool/liumou178/GoPanel/internal/handler/auth"
-	backuphandler "cnb.cool/liumou178/GoPanel/internal/handler/backup"
 	bastionhandler "cnb.cool/liumou178/GoPanel/internal/handler/bastion"
 	configpathhandler "cnb.cool/liumou178/GoPanel/internal/handler/configpath"
-	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
 	corshandler "cnb.cool/liumou178/GoPanel/internal/handler/cors"
-	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
 	dashboardhandler "cnb.cool/liumou178/GoPanel/internal/handler/dashboard"
-	databasehandler "cnb.cool/liumou178/GoPanel/internal/handler/database"
-	datasharehandler "cnb.cool/liumou178/GoPanel/internal/handler/datashare"
 	desktophandler "cnb.cool/liumou178/GoPanel/internal/handler/desktop"
 	dnsaccounthandler "cnb.cool/liumou178/GoPanel/internal/handler/dnsaccount"
-	dnslinkhandler "cnb.cool/liumou178/GoPanel/internal/handler/dnslink"
-	dockerhandler "cnb.cool/liumou178/GoPanel/internal/handler/docker"
-	filehandler "cnb.cool/liumou178/GoPanel/internal/handler/file"
 	firewallhandler "cnb.cool/liumou178/GoPanel/internal/handler/firewall"
 	frontend "cnb.cool/liumou178/GoPanel/internal/handler/frontend"
-	hostallowlisthandler "cnb.cool/liumou178/GoPanel/internal/handler/hostallowlist"
 	hostnodehandler "cnb.cool/liumou178/GoPanel/internal/handler/hostnode"
-	ipwhitelisthandler "cnb.cool/liumou178/GoPanel/internal/handler/ipwhitelist"
 	loginlockhandler "cnb.cool/liumou178/GoPanel/internal/handler/loginlock"
 	notifyhandler "cnb.cool/liumou178/GoPanel/internal/handler/notify"
 	operationloghandler "cnb.cool/liumou178/GoPanel/internal/handler/operationlog"
@@ -49,8 +37,6 @@ import (
 	proxyhandler "cnb.cool/liumou178/GoPanel/internal/handler/proxy"
 	routehandler "cnb.cool/liumou178/GoPanel/internal/handler/route"
 	safeentryhandler "cnb.cool/liumou178/GoPanel/internal/handler/safeentry"
-	serviceshandler "cnb.cool/liumou178/GoPanel/internal/handler/services"
-	settingshandler "cnb.cool/liumou178/GoPanel/internal/handler/settings"
 	"cnb.cool/liumou178/GoPanel/internal/handler/setup"
 	sshhandler "cnb.cool/liumou178/GoPanel/internal/handler/ssh"
 	sshfshandler "cnb.cool/liumou178/GoPanel/internal/handler/sshfs"
@@ -64,15 +50,10 @@ import (
 	wafhandler "cnb.cool/liumou178/GoPanel/internal/handler/waf"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	"cnb.cool/liumou178/GoPanel/internal/repository/user"
-	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
 	authsvc "cnb.cool/liumou178/GoPanel/internal/service/auth"
-	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
 	bastionsvc "cnb.cool/liumou178/GoPanel/internal/service/bastion"
 	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
-	dbsvc "cnb.cool/liumou178/GoPanel/internal/service/database"
 	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
-	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
 	notifysvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
@@ -83,7 +64,6 @@ import (
 	setupsvc "cnb.cool/liumou178/GoPanel/internal/service/setup"
 	sshguardsvc "cnb.cool/liumou178/GoPanel/internal/service/sshguard"
 	storeSvc "cnb.cool/liumou178/GoPanel/internal/service/store"
-	configsyncsvc "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
@@ -219,51 +199,6 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))
 	}
-}
-
-// registerSettingsAndContainerRoutes 装配系统设置之外的「配置类」业务域：
-// 数据共享、配置同步、IP 白名单、访问 URL 白名单、DNS 联动、容器管理（含 WS 终端）、
-// 定时任务。它们与 registerHostToolRoutes 的区别只是数据面：这里读写的是面板自身
-// 的配置与外部系统对接参数，工具域动的是宿主机。
-func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
-	// 数据共享设置（版本 / 架构 / 应用清单上报；默认开启，可在此关闭）
-	datasharehandler.New().Register(authed.Group(`/manager/settings`))
-	configsynchandler.New(configsyncsvc.ConfigSyncSvc).Register(authed.Group(`/config-sync`))
-	ipwhitelisthandler.New().Register(authed.Group(`/ip-whitelist`))
-	// 访问 URL 白名单（新前端 manager/host_allowlist 页面依赖）
-	hostallowlisthandler.New().Register(authed.Group(`/manager/host-allowlist`))
-	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
-	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(authed.Group(`/manager/dns`))
-	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）
-	dockerhandler.New(dockersvc.Svc).Register(authed.Group(`/manager/docker`))
-	// 容器 WebSocket 终端（浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；
-	// 仍置于 EntranceGuard 之后维持安全入口约束）
-	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
-	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
-	cronhandler.New().Register(authed.Group(`/cron`))
-	aiassistanthandler.New().Register(authed.Group(`/ai`))
-}
-
-// registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、
-// 数据库管理与导入导出。
-//
-// api 为仅过 EntranceGuard 的免登录链：浏览器 WebSocket 带不了 Authorization 头，
-// 终端类端点（容器 / 数据库）只能挂在这条链上并改由一次性票据鉴权。
-func registerHostToolRoutes(authed, api *gin.RouterGroup) {
-	// 文件管理（新前端 manager/file 页面依赖：浏览/读写/上传下载/压缩解压/权限）
-	filehandler.New(filesvc.Svc).Register(authed.Group(`/manager/file`))
-	// 系统服务管理（新前端 manager/services 页面依赖：nginx/caddy 等服务状态与生命周期）
-	serviceshandler.New().Register(authed.Group(`/manager/services`))
-	// 系统设置（新前端 manager/settings 页面依赖：当前提供自定义 DNS 设置组）
-	settingshandler.New().Register(authed.Group(`/manager/settings`))
-	// 数据库管理（新前端 manager/database 页面依赖：实例/库/账号/授权/备份恢复）
-	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
-	// 数据库实例 WebSocket 终端（一次性票据鉴权；仍受安全入口约束）
-	databasehandler.New(dbsvc.Svc).RegisterTerminalWS(api.Group(`/manager/database`))
-	// 导入导出（仅资产 JSON / 全量 ZIP，引用校验 + 幂等 upsert / 整库恢复）
-	assetpackhandler.New(assetpacksvc.New()).Register(authed.Group(`/assetpack`))
-	// 备份中心（应用 / 数据库 / 目录备份与恢复；启动副作用见 bootBackupCenter）
-	backuphandler.New(backupsvc.Svc).Register(authed.Group(`/backup`))
 }
 
 // bootProxyStack 代理栈启动副作用：测试环境关闭即时写盘，其余环境拉起

@@ -44,31 +44,12 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	if err := checkInstallGates(spec, req); err != nil {
 		return nil, err
 	}
-	// 开源应用的按 tag 安装版本：请求携带 version 时校验存在性并覆盖安装版本
-	version, err := resolveStoreAppVersion(spec, req)
+	// 版本 / 变量 / AI 绑定与派生告警（推导细节见 store_install_inputs.go）
+	inputs, err := resolveInstallInputs(app, spec, req, dbRes)
 	if err != nil {
 		return nil, err
 	}
-	warnings := []string{}
-	if spec.Compose == `` {
-		warnings = append(warnings, `该应用未提供 compose 模板，安装后需手动补充编排文件`)
-	}
-	vars := buildInstallVars(spec, req, dbRes, version)
-	// 未显式选择 tag 时：从最终渠道镜像提取版本形 tag 作为安装版本
-	// （商店描述 version 与实际镜像脱节时展示实际版本，如自定义 PG_VERSION=18）；
-	// 与描述版本不同时同步覆盖 STORE_APP_VERSION，模板引用与安装记录保持一致
-	if version == `` {
-		if imageVersion := storeImageVersionTag(vars[storeVarChannelImage]); imageVersion != `` {
-			version = imageVersion
-			if version != spec.Version {
-				vars[builtinStoreVarPrefix+`APP_VERSION`] = version
-			}
-		}
-	}
-	// PostgreSQL 18+ 数据目录布局变更检测：旧挂载会导致容器拒绝启动
-	if warning := storePostgresDataDirWarning(spec, vars); warning != `` {
-		warnings = append(warnings, warning)
-	}
+	version, vars, aiRes, warnings := inputs.version, inputs.vars, inputs.aiRes, inputs.warnings
 	// 编排文件保留模板里的 ${VAR} 变量占位、不内联实际值：实际取值由同目录
 	// 明文 .env 承载（docker compose 启动时自动读取项目目录 .env 完成插值），
 	// 用户修改 .env 同名键即覆盖生效（改配置无需重装）。模板整体不做替换渲染，
@@ -152,6 +133,9 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	}
 	for _, res := range dbRes {
 		plan.Databases = append(plan.Databases, *res.link)
+	}
+	if aiRes != nil {
+		plan.AI = aiRes.link
 	}
 	// 目录里已存在的非本次写入的键（手工补的仓库变量等）会在计划中提示，避免用户误以为被覆盖
 	if custom := customEnvKeys(existing, vars); len(custom) > 0 {

@@ -22,6 +22,8 @@ import {
   listHostServices,
 } from "@/api/database";
 import type { HostServiceView } from "@/types/database/response";
+import { isCacheType } from "./instanceFormShared";
+import HostAdoptFields from "./HostAdoptFields";
 
 const SERVICE_LABEL: Record<string, string> = {
   mysql: "MySQL",
@@ -68,12 +70,11 @@ export default function HostServicePanel({
     form.setFieldsValue({
       name: row.service,
       port: row.port || undefined,
-      username:
-        row.db_type === "postgresql"
+      username: isCacheType(row.db_type)
+        ? undefined
+        : row.db_type === "postgresql"
           ? "postgres"
-          : row.db_type === "redis"
-            ? "default"
-            : "root",
+          : "root",
       password: undefined,
       initial_db: undefined,
     });
@@ -274,25 +275,7 @@ export default function HostServicePanel({
           <Form.Item name="port" label="端口（空则自动探测）">
             <Input type="number" />
           </Form.Item>
-          <Form.Item name="username" label="管理账号">
-            <Input />
-          </Form.Item>
-          <Form.Item
-            name="password"
-            label="管理密码"
-            extra={
-              adoptService &&
-              (adoptService.db_type === "mysql" ||
-                adoptService.db_type === "mariadb")
-                ? "Debian/MariaDB 的 root 多为 unix_socket 免密：密码留空时自动改走本机 socket（如 /run/mysqld/mysqld.sock）；填了密码则走 TCP"
-                : "本机免密部署（如未设密码的 Redis）可留空"
-            }
-          >
-            <Input.Password />
-          </Form.Item>
-          <Form.Item name="initial_db" label="初始库（PostgreSQL）">
-            <Input placeholder="postgres" />
-          </Form.Item>
+          <HostAdoptFields service={adoptService} />
         </Form>
       </Modal>
     </>

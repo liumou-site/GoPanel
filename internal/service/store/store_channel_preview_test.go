@@ -250,3 +250,37 @@ default = true
 		t.Fatalf("未传值时回显应为默认源，实际 %+v", fallback.Values)
 	}
 }
+
+// TestPreviewStoreChannelImageTag 选定平台版本 tag 时预览地址按 tag 渲染
+// （否则第 1 步显示的镜像地址与实际安装拉取的镜像对不上）
+func TestPreviewStoreChannelImageTag(t *testing.T) {
+	const specTOML = `
+schema = "gopanel.store/v1"
+ident  = "demo"
+name   = "Demo"
+version = "1.0.0"
+
+[[channels]]
+name    = "stable"
+default = true
+image   = "reg.example.com/owner/demo:${STORE_APP_VERSION}"
+`
+	svc := &StoreService{}
+	app := previewApp(t, specTOML)
+
+	registered, err := svc.PreviewStoreChannelImage(app, `stable`, nil)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if registered.Image != `reg.example.com/owner/demo:1.0.0` {
+		t.Fatalf("未选定 tag 时应按应用注册版本渲染: %s", registered.Image)
+	}
+
+	tagged, err := svc.PreviewStoreChannelImageTag(app, `stable`, nil, `v1.9.1`)
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if tagged.Image != `reg.example.com/owner/demo:v1.9.1` {
+		t.Fatalf("选定 tag 后预览地址应随 tag 渲染: %s", tagged.Image)
+	}
+}

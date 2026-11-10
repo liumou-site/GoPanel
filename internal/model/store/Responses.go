@@ -56,19 +56,21 @@ type PortView struct {
 
 // InstalledView 已安装应用记录视图。
 type InstalledView struct {
-	Id          uint   `json:"id"`           // 主键ID
-	AppName     string `json:"app_name"`     // 应用名
-	Ident       string `json:"ident"`        // 应用标识
-	RepoKey     string `json:"repo_key"`     // 所属仓库键
-	Version     string `json:"version"`      // 版本
-	WorkDir     string `json:"work_dir"`     // 工作目录（相对面板工作目录）
-	WorkDirAbs  string `json:"work_dir_abs"` // 工作目录绝对路径（service 层换算）
-	EnvFile     string `json:"env_file"`     // 变量文件
-	Vars        string `json:"vars"`         // 变量（KEY=VALUE 换行分隔）
-	Status      string `json:"status"`       // 安装状态
-	Logs        string `json:"logs"`         // 安装日志
-	InstalledBy string `json:"installed_by"` // 执行人
-	InstalledAt uint   `json:"installed_at"` // 安装时间
+	Id            uint   `json:"id"`              // 主键ID
+	AppName       string `json:"app_name"`        // 应用名
+	Ident         string `json:"ident"`           // 应用标识
+	RepoKey       string `json:"repo_key"`        // 所属仓库键
+	Version       string `json:"version"`         // 版本
+	WorkDir       string `json:"work_dir"`        // 工作目录（相对面板工作目录）
+	WorkDirAbs    string `json:"work_dir_abs"`    // 工作目录绝对路径（service 层换算）
+	EnvFile       string `json:"env_file"`        // 变量文件
+	Vars          string `json:"vars"`            // 变量（KEY=VALUE 换行分隔）
+	Status        string `json:"status"`          // 安装状态
+	Logs          string `json:"logs"`            // 安装日志
+	InstalledBy   string `json:"installed_by"`    // 执行人
+	InstalledAt   uint   `json:"installed_at"`    // 安装时间
+	AIAccountUuid string `json:"ai_account_uuid"` // 绑定的 AI 平台账户 UUID（空=未绑定）
+	AIModel       string `json:"ai_model"`        // 安装时使用的模型
 	// 以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）
 	Icon         string     `json:"icon"`          // 应用图标（来自应用描述，认不出为空）
 	Category     string     `json:"category"`      // 分类（来自应用描述）
@@ -95,6 +97,7 @@ func NewInstalledView(m *Installed) *InstalledView {
 		Id: m.Id, AppName: m.AppName, Ident: m.Ident, RepoKey: m.RepoKey,
 		Version: m.Version, WorkDir: m.WorkDir, EnvFile: m.EnvFile, Vars: m.Vars,
 		Status: m.Status, Logs: m.Logs, InstalledBy: m.InstalledBy, InstalledAt: m.InstalledAt,
+		AIAccountUuid: m.AIAccountUuid, AIModel: m.AIModel,
 		RunState: `unknown`,
 	}
 }

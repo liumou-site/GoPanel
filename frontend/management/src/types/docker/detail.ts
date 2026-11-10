@@ -222,6 +222,20 @@ export interface DockerNetworkDetail {
   subnet_stats: DockerNetworkSubnetStatus[];
 }
 
+/** 正在使用某个卷的容器 */
+export interface DockerVolumeContainer {
+  /** 下行数据：容器 ID */
+  id: string;
+  /** 下行数据：容器名 */
+  name: string;
+  /** 下行数据：容器状态（running/exited 等） */
+  state: string;
+  /** 下行数据：卷在容器内的挂载路径 */
+  destination: string;
+  /** 下行数据：是否只读挂载 */
+  read_only: boolean;
+}
+
 /** 卷详情 */
 export interface DockerVolumeDetail {
   /** 下行数据：卷名 */
@@ -240,6 +254,8 @@ export interface DockerVolumeDetail {
   options: string[];
   /** 下行数据：驱动回报的底层状态（KEY=VALUE） */
   status: string[];
+  /** 下行数据：正在使用该卷的容器 */
+  containers: DockerVolumeContainer[];
   /** 下行数据：引用容器数（未统计时为 -1） */
   ref_count: number;
   /** 下行数据：占用空间（字节，未统计时为 -1） */

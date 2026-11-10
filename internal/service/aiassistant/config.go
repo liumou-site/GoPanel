@@ -9,6 +9,7 @@ import (
 
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
 	"cnb.cool/liumou178/GoPanel/internal/secret"
+	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
 )
 
 // 配置域错误（handler 按类型翻译为统一提示）。
@@ -147,28 +148,37 @@ func (s *Service) Delete(id string) error {
 	return s.persist(st)
 }
 
-// ActiveResolved 返回当前启用配置的可用参数（含解密后的明文 Key）。
+// ActiveResolved 返回运维助手当前绑定账户的可用参数（含解密后的明文 Key）。
 func (s *Service) ActiveResolved() (*ResolvedConfig, error) {
-	item := s.store().Active()
-	if item == nil {
-		return nil, ErrNoActive
+	r, err := aiassetsvc.Svc.ResolveBinding()
+	if err != nil {
+		return nil, err
 	}
-	return resolveItem(item)
+	return fromAsset(r), nil
 }
 
-// ResolvedByID 按配置 ID 返回可用参数；空 ID 回退当前启用配置。
+// ResolvedByID 按账户 UUID 返回可用参数；空 ID 回退当前绑定账户。
 func (s *Service) ResolvedByID(id string) (*ResolvedConfig, error) {
 	if id == `` {
 		return s.ActiveResolved()
 	}
-	item := s.store().Find(id)
-	if item == nil {
-		return nil, ErrNotFound
+	r, err := aiassetsvc.Svc.Resolve(id)
+	if err != nil {
+		return nil, err
 	}
-	return resolveItem(item)
+	return fromAsset(r), nil
+}
+
+// fromAsset 把资产域解析结果转换为对话链路使用的参数契约。
+func fromAsset(r *aiassetsvc.Resolved) *ResolvedConfig {
+	return &ResolvedConfig{
+		Provider: aidata.Provider(r.PlatformKey), BaseURL: r.BaseURL,
+		Model: r.Model, APIKey: r.APIKey,
+	}
 }
 
 // ResolveDraft 把弹窗草稿解析成可用参数；留空字段沿用已存配置。
+// 返回的 Model 允许为空（拉取模型清单时无需模型名），是否必填由调用方按场景把关。
 func (s *Service) ResolveDraft(d *aidata.AiDraft) (*ResolvedConfig, error) {
 	if d == nil {
 		return nil, ErrInvalidInput
@@ -205,9 +215,6 @@ func (s *Service) ResolveDraft(d *aidata.AiDraft) (*ResolvedConfig, error) {
 	}
 	if key == `` {
 		return nil, ErrKeyMissing
-	}
-	if model == `` {
-		return nil, fmt.Errorf(`%w：模型不能为空`, ErrInvalidInput)
 	}
 	return &ResolvedConfig{Provider: provider, BaseURL: resolvedBase, Model: model, APIKey: key}, nil
 }

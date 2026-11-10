@@ -17,6 +17,9 @@ type StoreInstallResult struct {
 	Executed  bool     `json:"executed"`   // 是否执行了启动（docker compose up -d）
 	Edited    bool     `json:"edited"`     // 编排文件是否被用户在安装向导中手工编辑
 	AppliedAt uint     `json:"applied_at"` // 落盘时间（Unix 秒）
+	// AI 平台账户绑定（安装时选择；落库到 store_installed 的绑定列）
+	AIAccountUuid string `json:"ai_account_uuid"`
+	AIModel       string `json:"ai_model"`
 	// InstallTask 该结果只是「安装任务已创建」的占位记录（记录状态置为 installing），
 	// 真正的结果由安装任务结束时覆盖
 	InstallTask bool `json:"-"`
@@ -40,6 +43,9 @@ type StoreInstallPlan struct {
 
 	// Databases 数据库关联概要（应用声明了数据库关联且用户选择了实例时返回）
 	Databases []StoreDatabaseLink `json:"databases,omitempty"`
+
+	// AI 绑定概要（只含账户名、模型与变量名，绝不含密钥）
+	AI *StorePlanAI `json:"ai,omitempty"`
 
 	// EnvContent 统一规范下 .env 的最终明文内容（含已有条目与注释，按合并结果展示）；
 	// ExampleFile 脱敏模板路径（.env.example）。
@@ -86,9 +92,10 @@ type StoreApplyRequest struct {
 	Type    string            // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
 	Channel string            // 版本类型（渠道），空值表示取应用缺省渠道
 	Values  map[string]string // 用户填写的变量值
-	// Version 选定的开源版本 tag（空 = 使用应用描述版本）。仅 open_source 应用
-	// 支持：面板校验该 tag 存在于项目实际 tag 列表后覆盖安装版本（STORE_APP_VERSION
-	// 与渠道镜像随之解析为该 tag），商店描述未同步最新版本时也可安装上游新版本
+	// Version 选定的平台版本 tag（GitHub / Gitee / CNB 的项目 tag，仓库无 tag
+	// 时回落 CNB 制品库镜像 tag）。非空时面板校验该 tag 命中平台列表后覆盖安装
+	// 版本（STORE_APP_VERSION 与渠道镜像随之解析为该 tag）；空值时优先取平台
+	// 最新 tag，平台不可用才回退应用描述版本
 	Version     string
 	Execute     bool   // 是否真正执行安装（false=仅 dry-run 预览）
 	AutoStart   bool   // 是否安装后自动启动
@@ -97,6 +104,9 @@ type StoreApplyRequest struct {
 	ComposeOverride string
 	// Databases 数据库关联信息（按声明组下标对应，见 StoreApplyDatabase.Index）
 	Databases []StoreApplyDatabase
+	// AI 平台账户绑定（由安装表单 ai_0_* 字段拆出，见 NormalizeAIRequest）
+	AIAccountUuid string
+	AIModel       string
 	// CustomOptions 用户标记为「自定义取值」的参数键（select 类型脱离枚举自由输入，如自定义版本标签 5.7）
 	CustomOptions []string
 	// ExtraEnv 用户追加的自定义环境变量（并入 .env 与编排 environment）

@@ -1,4 +1,4 @@
-/** Docker 管理页：概览 / 容器 / 编排 / 镜像 / 镜像仓库 / 网络与卷 / 配置 */
+/** Docker 管理页：概览 / 容器 / 编排 / 镜像 / 镜像仓库 / 镜像加速 / 网络 / 卷 / 配置 */
 import { Space, Tag, Tabs, Tooltip } from "antd";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
@@ -8,7 +8,8 @@ import ComposeTab from "./ComposeTab";
 import ConfigTab from "./ConfigTab";
 import ContainersTab from "./ContainersTab";
 import ImagesTab from "./ImagesTab";
-import InfraTab from "./InfraTab";
+import NetworkTab from "./NetworkTab";
+import VolumeTab from "./VolumeTab";
 import RegistryTab from "./RegistryTab";
 import MirrorSourcesTab from "./MirrorSourcesTab";
 import { getImageMirror } from "@/api/image_mirror";
@@ -22,7 +23,8 @@ const TAB_KEYS = [
   "images",
   "registry",
   "mirror",
-  "nv",
+  "network",
+  "volume",
   "config",
 ];
 
@@ -30,7 +32,12 @@ export default function ManagerDocker() {
   // 首页资源卡片用 ?tab=containers / ?tab=images 直达对应标签页
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab") || "overview";
-  const activeKey = TAB_KEYS.includes(raw) ? raw : "overview";
+  // 旧链接 ?tab=nv（网络与卷合并的标签页）归一化到网络页，避免收藏夹失效
+  const activeKey = TAB_KEYS.includes(raw)
+    ? raw
+    : raw === "nv"
+      ? "network"
+      : "overview";
 
   /** 当前面板加速源（主机[:端口]，空表示未启用），用于「镜像加速」标签标题上的绿色小标签 */
   const [panelMirror, setPanelMirror] = useState("");
@@ -81,7 +88,8 @@ export default function ManagerDocker() {
             ),
             children: <MirrorSourcesTab onPanelMirrorChange={setPanelMirror} />,
           },
-          { key: "nv", label: "网络与卷", children: <InfraTab /> },
+          { key: "network", label: "网络", children: <NetworkTab /> },
+          { key: "volume", label: "卷", children: <VolumeTab /> },
           { key: "config", label: "配置", children: <ConfigTab /> },
         ]}
       />

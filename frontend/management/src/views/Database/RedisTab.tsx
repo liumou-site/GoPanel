@@ -6,13 +6,14 @@ import { useInstances } from "./useInstances";
 import RedisStatus from "./RedisStatus";
 import RedisConf from "./RedisConf";
 import RedisPersistence from "./RedisPersistence";
+import { isCacheType } from "./instanceFormShared";
 
 export default function RedisTab() {
   const { options, selected, setSelected, selectedOption, loading, reload } =
     useInstances();
 
   const redisOptions = useMemo(
-    () => options.filter((o) => o.type === "redis"),
+    () => options.filter((o) => isCacheType(o.type)),
     [options],
   );
 
@@ -26,7 +27,7 @@ export default function RedisTab() {
     <div>
       <Space style={{ marginBottom: 12 }} wrap>
         <Select
-          placeholder="选择 Redis 实例"
+          placeholder="选择 Redis / Valkey 实例"
           style={{ width: 320 }}
           loading={loading}
           value={effective}
@@ -73,7 +74,7 @@ export default function RedisTab() {
         />
       ) : (
         <div style={{ color: "var(--text-3)", padding: 24 }}>
-          请先在上方选择或新建一个 Redis 实例。
+          请先在上方选择或新建一个 Redis / Valkey 实例。
         </div>
       )}
     </div>

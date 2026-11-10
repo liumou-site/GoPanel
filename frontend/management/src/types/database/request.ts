@@ -5,7 +5,7 @@ import type { DatabaseFrom, DatabaseType } from "./response";
 export interface DatabaseCreate {
   /** 上行参数：实例名称 */
   name: string;
-  /** 上行参数：数据库类型（mysql / postgresql / redis / mongodb） */
+  /** 上行参数：数据库类型（mysql / mariadb / postgresql / redis / valkey / mongodb） */
   type: DatabaseType;
   /** 上行参数：来源（local 容器 / host 宿主机安装 / remote 远程） */
   from: DatabaseFrom;
@@ -17,9 +17,9 @@ export interface DatabaseCreate {
   port: number;
   /** 上行参数：初始化数据库名，可选 */
   initial_db?: string;
-  /** 上行参数：连接用户名 */
-  username: string;
-  /** 上行参数：连接密码 */
+  /** 上行参数：连接用户名（Redis / Valkey 无账号概念，不上行） */
+  username?: string;
+  /** 上行参数：连接密码（远程 SQL / MongoDB 必填，缓存类免密可为空） */
   password: string;
   /** 上行参数：绑定的宿主机 systemd unit（host 来源，可空） */
   service_unit?: string;
@@ -83,8 +83,8 @@ export interface DBCheck {
   port: number;
   /** 上行参数：初始数据库，可选 */
   initial_db?: string;
-  /** 上行参数：连接用户名 */
-  username: string;
+  /** 上行参数：连接用户名（Redis / Valkey 无账号概念，不上行） */
+  username?: string;
   /** 上行参数：连接密码 */
   password: string;
   /** 上行参数：是否启用 SSL */

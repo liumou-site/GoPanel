@@ -9,7 +9,8 @@ import {
   Typography,
   message,
 } from "antd";
-import { GithubOutlined, InfoCircleOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined } from "@ant-design/icons";
+import CnbLogo from "@/components/CnbLogo";
 import PageTitle from "@/components/PageTitle";
 import { getAboutInfo } from "@/api/upgrade";
 import type { AboutInfo } from "@/types/upgrade/response";
@@ -137,7 +138,7 @@ export default function ManagerAbout() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <GithubOutlined /> 项目仓库
+                    <CnbLogo /> 项目仓库
                   </Typography.Link>
                 )}
                 {info.release_url && (

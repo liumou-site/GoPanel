@@ -26,6 +26,8 @@ const (
 	TypePostgresql = `postgresql`
 	// TypeRedis Redis
 	TypeRedis = `redis`
+	// TypeValkey Valkey（与 Redis 协议兼容，连接字段同缓存类）
+	TypeValkey = `valkey`
 	// TypeMongodb MongoDB
 	TypeMongodb = `mongodb`
 )
@@ -53,7 +55,7 @@ func ValidFrom(v string) bool {
 // ValidType 校验数据库类型取值。
 func ValidType(v string) bool {
 	switch strings.ToLower(v) {
-	case TypeMySQL, TypeMariaDB, TypePostgresql, TypeRedis, TypeMongodb:
+	case TypeMySQL, TypeMariaDB, TypePostgresql, TypeRedis, TypeValkey, TypeMongodb:
 		return true
 	default:
 		return false
@@ -66,7 +68,7 @@ func NormalizeType(v string) string {
 	switch strings.ToLower(v) {
 	case TypeMariaDB:
 		return TypeMySQL
-	case `valkey`:
+	case TypeValkey:
 		return TypeRedis
 	case TypePostgresql:
 		return TypePostgresql
@@ -84,7 +86,7 @@ type Database struct {
 	Id          uint   `gorm:"primaryKey;column:id" json:"id" xml:"id"`                             // 主键ID
 	Uuid        string `gorm:"column:uuid;size:36;uniqueIndex" json:"uuid" xml:"uuid"`              // 全局标识（UUIDv7）
 	Name        string `gorm:"column:name;size:100;uniqueIndex" json:"name" xml:"name"`             // 实例名称（唯一）
-	Type        string `gorm:"column:type;size:30" json:"type" xml:"type"`                          // 数据库类型（mysql/mariadb/postgresql/redis/mongodb）
+	Type        string `gorm:"column:type;size:30" json:"type" xml:"type"`                          // 数据库类型（mysql/mariadb/postgresql/redis/valkey/mongodb）
 	From        string `gorm:"column:from;size:10" json:"from" xml:"from"`                          // 来源（local=本机容器 host=宿主机安装 remote=远程）
 	Version     string `gorm:"column:version;size:30" json:"version" xml:"version"`                 // 版本（远程连接时展示用，可为空）
 	Address     string `gorm:"column:address;size:255" json:"address" xml:"address"`                // 地址（远程 IP/域名，或 local 时容器名；host 通常为 127.0.0.1，免密 MariaDB/MySQL 纳管时会自动改为本机 unix socket 路径；以 / 开头按 unix socket 连接）

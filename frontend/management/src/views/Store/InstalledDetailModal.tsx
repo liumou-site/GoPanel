@@ -1,10 +1,12 @@
 /** 已安装应用详情弹窗（自 InstalledPanel.tsx 拆分） */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
   Descriptions,
+  message,
   Modal,
+  Select,
   Space,
   Spin,
   Tag,
@@ -17,7 +19,12 @@ import {
   FolderOpenOutlined,
 } from "@ant-design/icons";
 import type { StoreInstalledDetail } from "@/types/store/response";
+import type { AiAccount } from "@/types/aiAsset";
+import { getAiAccounts } from "@/api/aiAssets";
+import { switchInstalledAIBinding } from "@/api/storeInstalled";
 import { formatDateTime } from "@/utils/format";
+import { storeVersionText } from "@/utils/storeChannel";
+import { reportError } from "@/utils/error";
 import CopyButton from "@/components/CopyButton";
 import { normalizeExternalURL } from "./storeLinks";
 import { openWorkDirInFileManager } from "./workDirJump";
@@ -41,6 +48,30 @@ export default function InstalledDetailModal({
   /** 二进制应用：配置内容为 systemd 单元而非 compose.yaml */
   const binary = detail?.record?.type === "binary";
 
+  const [aiAccounts, setAiAccounts] = useState<AiAccount[]>([]);
+  const [selectedAI, setSelectedAI] = useState("");
+  const [switching, setSwitching] = useState(false);
+  useEffect(() => {
+    if (!detail?.record?.id) return;
+    getAiAccounts({ verified_only: true })
+      .then((rows) => setAiAccounts(rows || []))
+      .catch((err) => message.error(reportError(err, "加载 AI 平台账户失败")));
+  }, [detail?.record?.id]);
+
+  const handleSwitchAI = async () => {
+    if (!detail?.record?.id || !selectedAI) return;
+    setSwitching(true);
+    try {
+      await switchInstalledAIBinding(detail.record.id, selectedAI);
+      message.success("绑定已更新，容器应用请重启后生效");
+      onClose();
+    } catch (err) {
+      message.error(reportError(err, "更换绑定失败"));
+    } finally {
+      setSwitching(false);
+    }
+  };
+
   return (
     <Modal
       open={!!detail}
@@ -57,7 +88,7 @@ export default function InstalledDetailModal({
             {detail.record.app_name || detail.record.ident}
           </Descriptions.Item>
           <Descriptions.Item label="版本">
-            {detail.record.version ? `v${detail.record.version}` : "-"}
+            {storeVersionText(detail.record.version) || "-"}
           </Descriptions.Item>
           <Descriptions.Item label="状态">
             {detail.record.status?.startsWith("installed") ? (
@@ -71,6 +102,43 @@ export default function InstalledDetailModal({
               ? formatDateTime(detail.record.installed_at)
               : "-"}
           </Descriptions.Item>
+          {detail.record.ai_account_uuid ? (
+            <Descriptions.Item label="AI 平台账户" span={2}>
+              <Space direction="vertical" size={6} style={{ width: "100%" }}>
+                <Space size={6} wrap>
+                  <Tag color="blue">已绑定</Tag>
+                  <Typography.Text className="ai-asset-mono">
+                    {detail.record.ai_account_uuid}
+                  </Typography.Text>
+                  {detail.record.ai_model ? (
+                    <Tag>{detail.record.ai_model}</Tag>
+                  ) : null}
+                </Space>
+                <Space size={6} wrap>
+                  <Select
+                    size="small"
+                    style={{ minWidth: 240 }}
+                    placeholder="选择其他已验证账户"
+                    value={selectedAI || undefined}
+                    onChange={setSelectedAI}
+                    options={aiAccounts.map((item) => ({
+                      label: `${item.name} · ${item.platform_name} · ${item.model || "默认模型"}`,
+                      value: item.uuid,
+                    }))}
+                  />
+                  <Button
+                    size="small"
+                    type="primary"
+                    loading={switching}
+                    disabled={!selectedAI}
+                    onClick={() => void handleSwitchAI()}
+                  >
+                    更换绑定
+                  </Button>
+                </Space>
+              </Space>
+            </Descriptions.Item>
+          ) : null}
           <Descriptions.Item label="工作目录" span={2}>
             <Space size={8} wrap>
               <Typography.Text copyable={{ text: workDir }}>

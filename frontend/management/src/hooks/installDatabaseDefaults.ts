@@ -3,13 +3,12 @@ import { message } from "antd";
 import type { FormInstance } from "antd";
 import { listDatabaseOptions } from "@/api/database";
 import { reportError } from "@/utils/error";
-import { randomSecret } from "@/utils/secret";
 import type { DatabaseOption } from "@/types/database/response";
 import type { StoreAppDatabase } from "@/types/store/options";
 import {
+  databaseDefaults,
   dbFieldKey,
   filterDatabaseInstances,
-  randomDBUsername,
 } from "@/views/Store/InstallDatabaseSection";
 
 interface LoadParams {
@@ -29,12 +28,13 @@ interface LoadParams {
 export function loadDatabaseDefaults(p: LoadParams) {
   const fields: Record<string, unknown> = {};
   p.databases.forEach((database, index) => {
+    // 应用声明的库名 / 账号优先，未声明按 ident 或随机生成；密码面板生成。
+    // 同一份默认值也在字段组件里同步显示，切换应用时随配置回填。
+    const def = databaseDefaults(database, p.ident);
     fields[dbFieldKey(index, "use_external")] = database.required;
-    fields[dbFieldKey(index, "name")] = database.name || p.ident;
-    // 应用声明的默认用户名优先（如 ipam-go），未声明才随机生成
-    fields[dbFieldKey(index, "username")] =
-      database.user || randomDBUsername(p.ident);
-    fields[dbFieldKey(index, "password")] = randomSecret(16);
+    fields[dbFieldKey(index, "name")] = def.name;
+    fields[dbFieldKey(index, "username")] = def.username;
+    fields[dbFieldKey(index, "password")] = def.password;
   });
   p.form.setFieldsValue(fields);
   p.onLoading(true);

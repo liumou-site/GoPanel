@@ -31,15 +31,25 @@ type StoreChannelImageView struct {
 	Values []StoreVariable `json:"values"`
 }
 
-// PreviewStoreChannelImage 渲染指定渠道的完整镜像地址（第 1 步实时展示用）。
-// 只做变量渲染：不触发安装门禁与数据库 / 挂载解析，参数缺失时返回带占位的结果。
+// PreviewStoreChannelImage 渲染指定渠道的完整镜像地址（未选定平台版本 tag 的场景）。
 func (s *StoreService) PreviewStoreChannelImage(app *storedata.App, channel string, values map[string]string) (*StoreChannelImageView, error) {
+	return s.PreviewStoreChannelImageTag(app, channel, values, ``)
+}
+
+// PreviewStoreChannelImageTag 渲染指定渠道的完整镜像地址（第 1 步实时展示用）。
+// 只做变量渲染：不触发安装门禁与数据库 / 挂载解析，参数缺失时返回带占位的结果。
+// tag 非空时按选定平台版本覆盖 STORE_APP_VERSION —— 否则预览显示商店描述版本、
+// 实际安装拉的是最新 tag，两处地址对不上。
+func (s *StoreService) PreviewStoreChannelImageTag(app *storedata.App, channel string, values map[string]string, tag string) (*StoreChannelImageView, error) {
 	spec, err := ParseStoreApp([]byte(app.Spec))
 	if err != nil {
 		return nil, err
 	}
 	ch := ResolveStoreChannel(spec, channel)
 	vars, _ := BuildStoreVars(spec, values, nil)
+	if version := strings.TrimSpace(tag); version != `` {
+		vars[builtinStoreVarPrefix+`APP_VERSION`] = version
+	}
 	ApplyStoreChannelVars(spec, channel, vars)
 	image := vars[storeVarChannelImage]
 	return &StoreChannelImageView{

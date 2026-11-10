@@ -2,7 +2,7 @@
 
 /** 数据库类型 */
 export type DatabaseType =
-  "mysql" | "mariadb" | "postgresql" | "redis" | "mongodb";
+  "mysql" | "mariadb" | "postgresql" | "redis" | "valkey" | "mongodb";
 
 /** 实例来源：local=本机容器 host=宿主机安装 remote=远程 */
 export type DatabaseFrom = "local" | "host" | "remote";

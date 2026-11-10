@@ -54,7 +54,7 @@ export function useInstallDrawer(
   const { permissionsConfirmed, setPermissionsConfirmed } =
     useInstallPermissions();
   const [channel, setChannel] = useState("");
-  /** 选定的开源版本 tag（空 = 使用商店描述版本；列表由 StoreRepoTags 拉取并回填默认值） */
+  /** 选定的平台版本 tag（空 = 应用注册版本；列表由 StoreRepoTags 拉取并回填默认值） */
   const [version, setVersion] = useState("");
   const lastPlanSignature = useRef("");
 

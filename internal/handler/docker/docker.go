@@ -26,6 +26,9 @@
 //	POST /manager/docker/network_connect  连接容器到网络
 //	POST /manager/docker/network_disconnect 断开容器与网络
 //	GET  /manager/docker/volumes          卷列表
+//	GET  /manager/docker/volume_detail    卷详情（含正在使用该卷的容器）
+//	POST /manager/docker/volume_create    创建卷
+//	POST /manager/docker/volume_remove    删除卷
 //	GET  /manager/docker/infra_clean      网络 / 卷清理候选（kind=network|volume）
 //	POST /manager/docker/infra_clean      批量清理网络 / 卷
 //	GET  /manager/docker/container_export     容器配置导出（单容器 compose YAML）
@@ -116,6 +119,8 @@ func (h *Handler) registerInfraRoutes(g *gin.RouterGroup) {
 	g.POST(`network_disconnect`, h.NetworkDisconnect)
 	g.GET(`volumes`, h.Volumes)
 	g.GET(`volume_detail`, h.VolumeDetail)
+	g.POST(`volume_create`, h.VolumeCreate)
+	g.POST(`volume_remove`, h.VolumeRemove)
 	g.GET(`infra_clean`, h.InfraClean)
 	g.POST(`infra_clean`, h.InfraCleanSubmit)
 }

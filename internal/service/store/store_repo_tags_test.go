@@ -48,6 +48,24 @@ func TestParseStoreRepoTarget(t *testing.T) {
 	}
 }
 
+// TestParseStoreRepoTargetHost 平台基址（CNB SDK 客户端的 BaseURL）按平台派生
+func TestParseStoreRepoTargetHost(t *testing.T) {
+	cases := []struct{ url, host string }{
+		{url: "https://cnb.cool/owner/repo", host: "https://cnb.cool"},
+		{url: "https://github.com/owner/repo", host: "https://github.com"},
+		{url: "https://gitee.com/owner/repo", host: "https://gitee.com"},
+	}
+	for _, tc := range cases {
+		target, err := parseStoreRepoTarget(tc.url)
+		if err != nil {
+			t.Fatalf("%s 应解析成功: %v", tc.url, err)
+		}
+		if target.Host != tc.host {
+			t.Fatalf("%s 的平台基址应为 %s，实际 %s", tc.url, tc.host, target.Host)
+		}
+	}
+}
+
 func TestSortStoreTags(t *testing.T) {
 	tags := []StoreRepoTag{
 		{Name: "dev"},          // 非版本形：排在版本形之后，保持相对顺序

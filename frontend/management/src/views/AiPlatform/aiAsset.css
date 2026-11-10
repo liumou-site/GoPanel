@@ -1,0 +1,181 @@
+/* AI 平台资产：两个管理页共用的企业级视觉样式 */
+.ai-asset-page {
+  padding: 4px 2px 24px;
+}
+
+.ai-asset-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 18px;
+  padding: 22px 26px;
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  border-radius: 18px;
+  background:
+    radial-gradient(
+      circle at 88% 18%,
+      rgba(14, 165, 233, 0.18),
+      transparent 42%
+    ),
+    linear-gradient(120deg, #eef4ff 0%, #f7f9fc 52%, #eef2ff 100%);
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.08);
+}
+
+:root[data-theme="dark"] .ai-asset-hero,
+html.dark .ai-asset-hero {
+  border-color: rgba(79, 70, 229, 0.35);
+  background:
+    radial-gradient(
+      circle at 88% 18%,
+      rgba(14, 165, 233, 0.22),
+      transparent 42%
+    ),
+    linear-gradient(120deg, #172033 0%, #0f172a 52%, #1e293b 100%);
+}
+
+.ai-asset-hero::after {
+  content: "";
+  position: absolute;
+  top: -60px;
+  right: -30px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    rgba(79, 70, 229, 0.22),
+    rgba(14, 165, 233, 0.06)
+  );
+  pointer-events: none;
+}
+
+.ai-asset-hero h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.ai-asset-hero p {
+  max-width: 720px;
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ai-asset-hero-actions {
+  position: relative;
+  z-index: 1;
+  margin-top: 16px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ai-asset-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.ai-asset-stat {
+  position: relative;
+  padding: 16px 18px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  background: linear-gradient(160deg, #ffffff, #f8fafc);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.ai-asset-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.12);
+}
+
+html.dark .ai-asset-stat {
+  background: linear-gradient(160deg, #1e293b, #0f172a);
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+.ai-asset-stat-label {
+  color: #94a3b8;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+}
+
+.ai-asset-stat-value {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+html.dark .ai-asset-stat-value {
+  color: #f8fafc;
+}
+
+.ai-asset-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.ai-asset-toolbar .ant-btn,
+.ai-asset-hero-actions .ant-btn {
+  border-radius: 9px;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.ai-asset-toolbar .ant-btn:hover,
+.ai-asset-hero-actions .ant-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.16);
+}
+
+.ai-asset-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.ai-asset-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  background: #94a3b8;
+}
+
+.ai-asset-status-ok .ai-asset-status-dot {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
+}
+
+.ai-asset-status-slow .ai-asset-status-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+}
+
+.ai-asset-status-failed .ai-asset-status-dot {
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+}
+
+.ai-asset-muted {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.ai-asset-mono {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+}

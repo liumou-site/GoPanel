@@ -229,6 +229,58 @@
                 }
             }
         },
+        "/ai/binding": {
+            "get": {
+                "description": "返回当前绑定账户及其连接状态、余额；未绑定时 account 为空",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiassistant"
+                ],
+                "summary": "AI 助手绑定账户",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "仅允许绑定已验证且启用的账户；account_uuid 为空表示解除绑定",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiassistant"
+                ],
+                "summary": "切换 AI 助手绑定账户",
+                "parameters": [
+                    {
+                        "description": "账户 UUID",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/aiasset.BindingRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/ai/chat": {
             "post": {
                 "description": "以 text/event-stream 返回 delta / commands / done / error 事件，命令仅签发审批凭证、绝不自动执行",
@@ -279,149 +331,6 @@
                         "schema": {
                             "$ref": "#/definitions/aiassistant.ExecuteCommandRequest"
                         }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/ai/config": {
-            "get": {
-                "description": "返回已保存的服务商配置（API Key 仅脱敏预览）与可选服务商",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "aiassistant"
-                ],
-                "summary": "AI 服务配置列表",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "API Key 加密落库；官方服务商会校验所选模型命中官方清单",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "aiassistant"
-                ],
-                "summary": "新增 AI 服务配置",
-                "parameters": [
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/aiassistant.SaveConfigRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/ai/config/{id}": {
-            "put": {
-                "description": "按 ID 更新配置；API Key 留空表示沿用已保存的密钥",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "aiassistant"
-                ],
-                "summary": "编辑 AI 服务配置",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "配置ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/aiassistant.SaveConfigRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "按 ID 删除；删除启用项时自动切换到第一组配置",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "aiassistant"
-                ],
-                "summary": "删除 AI 服务配置",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "配置ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/ai/config/{id}/activate": {
-            "put": {
-                "description": "把指定配置设为对话默认使用的服务",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "aiassistant"
-                ],
-                "summary": "启用 AI 服务配置",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "配置ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
                     }
                 ],
                 "responses": {
@@ -534,6 +443,326 @@
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/aiassistant.AiDraft"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/accounts": {
+            "get": {
+                "description": "密钥仅脱敏展示；状态与余额来自最近一次检测/查询",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "AI 平台账户列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "名称/模型/备注关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "平台 UUID",
+                        "name": "platform_uuid",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "仅已验证账户",
+                        "name": "verified_only",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "API Key 加密落库，留空沿用已保存密钥；关键字段变更后需重新验证",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "保存 AI 平台账户",
+                "parameters": [
+                    {
+                        "description": "账户信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/aiasset.SaveAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/accounts/{uuid}": {
+            "delete": {
+                "description": "被运维助手或已安装应用绑定时拒绝删除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "删除 AI 平台账户",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "账户 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/accounts/{uuid}/verify": {
+            "post": {
+                "description": "调用平台模型清单接口检测连通性与密钥有效性，通过后可被应用安装绑定",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "验证 AI 平台账户",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "账户 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/platforms": {
+            "get": {
+                "description": "返回内置与自定义平台（含账户数、模型清单与同步时间）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "AI 平台列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Uuid 为空表示新增；内置平台允许编辑但不可修改标识",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "保存 AI 平台",
+                "parameters": [
+                    {
+                        "description": "平台信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/aiasset.SavePlatformRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/platforms/{uuid}": {
+            "delete": {
+                "description": "平台下仍有账户时拒绝删除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "删除 AI 平台",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/platforms/{uuid}/sync-models": {
+            "post": {
+                "description": "使用指定账户的密钥调用平台 /models 接口并回写平台模型清单",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "同步平台模型清单",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "账户 UUID",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/aiasset.SyncModelsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/status/refresh": {
+            "post": {
+                "description": "all=连接+余额，health=仅连接，quota=仅余额；失败信息脱敏",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "刷新单个 AI 账户状态",
+                "parameters": [
+                    {
+                        "description": "刷新参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/aiasset.RefreshRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/aiasset/status/refresh-all": {
+            "post": {
+                "description": "并发检测连接与余额，单个账户失败不影响其他账户；后台另有 5 分钟定时巡检",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "批量刷新 AI 账户状态",
+                "parameters": [
+                    {
+                        "description": "刷新参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/aiasset.RefreshAllRequest"
                         }
                     }
                 ],
@@ -8908,7 +9137,7 @@
         },
         "/manager/docker/networks": {
             "get": {
-                "description": "返回 Docker 网络列表",
+                "description": "返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）",
                 "produces": [
                     "application/json"
                 ],
@@ -9135,9 +9364,55 @@
                 }
             }
         },
+        "/manager/docker/volume_create": {
+            "post": {
+                "description": "创建命名卷，支持指定驱动、驱动选项与标签；卷名不合法或同名卷已存在时直接拒绝",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "创建卷",
+                "parameters": [
+                    {
+                        "description": "卷配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.VolumeCreateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {name, driver, mountpoint}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "卷名不合法 / 同名卷已存在(DOCKER.VOLUME.NAME_CONFLICT) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/volume_detail": {
             "get": {
-                "description": "返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数与占用空间）",
+                "description": "返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数、占用空间与正在使用该卷的容器）",
                 "produces": [
                     "application/json"
                 ],
@@ -9164,9 +9439,62 @@
                 }
             }
         },
+        "/manager/docker/volume_remove": {
+            "post": {
+                "description": "按名称删除卷；被容器引用时默认拒绝（DOCKER.VOLUME.IN_USE），force=true 时强制删除（卷内数据一并丢失）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "删除卷",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "卷名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否强制删除（默认 false）",
+                        "name": "force",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "卷名不合法 / 卷被容器占用(DOCKER.VOLUME.IN_USE) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "卷不存在(DOCKER.VOLUME.NOT_FOUND)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/volumes": {
             "get": {
-                "description": "返回 Docker 数据卷列表",
+                "description": "返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）",
                 "produces": [
                     "application/json"
                 ],
@@ -14117,7 +14445,7 @@
         },
         "/store/apps/{id}/channel-image": {
             "post": {
-                "description": "按渠道与当前填写参数渲染完整镜像地址（含镜像源 / 仓库 / 标签）；不校验必填参数、不解析数据库与挂载，参数未填全时返回带占位的结果",
+                "description": "按渠道、当前填写参数与选定版本 tag 渲染完整镜像地址（含镜像源 / 仓库 / 标签）；version 非空时覆盖 STORE_APP_VERSION，预览地址与实际安装一致；不校验必填参数、不解析数据库与挂载，参数未填全时返回带占位的结果",
                 "produces": [
                     "application/json"
                 ],
@@ -14205,14 +14533,14 @@
         },
         "/store/apps/{id}/tags": {
             "get": {
-                "description": "按应用描述的项目地址实时拉取版本 tag（GitHub / Gitee / CNB，最新在前）；未声明开源或缺少项目地址时返回 400",
+                "description": "按应用项目地址实时拉取版本 tag（GitHub / Gitee / CNB，最新在前）：Git tag 优先，仓库无 tag 时回落 CNB 制品库镜像 tag；不要求 open_source，离线应用或缺少可识别项目地址时返回 400",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "store"
                 ],
-                "summary": "开源应用版本列表",
+                "summary": "应用版本列表",
                 "parameters": [
                     {
                         "type": "integer",
@@ -14242,7 +14570,7 @@
                         }
                     },
                     "400": {
-                        "description": "未声明开源 / 项目地址不受支持",
+                        "description": "离线应用 / 缺少可识别的项目地址",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -14377,6 +14705,47 @@
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/store/installed/{id}/ai-binding": {
+            "put": {
+                "description": "仅允许绑定已验证账户；重写 .env 中的密钥/地址/模型变量并回写安装记录（docker 应用需重启后生效）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "更换已安装应用的 AI 账户绑定",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "账户 UUID 与模型",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.InstalledAIBindingForm"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -16950,6 +17319,132 @@
         }
     },
     "definitions": {
+        "aiasset.BindingRequest": {
+            "type": "object",
+            "properties": {
+                "account_uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "aiasset.RefreshAllRequest": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                }
+            }
+        },
+        "aiasset.RefreshRequest": {
+            "type": "object",
+            "properties": {
+                "account_uuid": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                }
+            }
+        },
+        "aiasset.SaveAccountRequest": {
+            "type": "object",
+            "properties": {
+                "api_key": {
+                    "type": "string"
+                },
+                "base_url": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "platform_uuid": {
+                    "type": "string"
+                },
+                "quota_url": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "aiasset.SavePlatformRequest": {
+            "type": "object",
+            "properties": {
+                "api_key_url": {
+                    "type": "string"
+                },
+                "api_type": {
+                    "type": "string"
+                },
+                "auth_mode": {
+                    "type": "string"
+                },
+                "base_url": {
+                    "type": "string"
+                },
+                "default_model": {
+                    "type": "string"
+                },
+                "env_key": {
+                    "type": "string"
+                },
+                "icon": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "models": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "models_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "quota_auth_type": {
+                    "type": "string"
+                },
+                "quota_url": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "sort": {
+                    "type": "integer"
+                },
+                "uuid": {
+                    "type": "string"
+                },
+                "website_url": {
+                    "type": "string"
+                }
+            }
+        },
+        "aiasset.SyncModelsRequest": {
+            "type": "object",
+            "properties": {
+                "account_uuid": {
+                    "type": "string"
+                }
+            }
+        },
         "aiassistant.AiDraft": {
             "type": "object",
             "properties": {
@@ -17055,29 +17550,6 @@
                 "ProviderXiaomi",
                 "ProviderCustom"
             ]
-        },
-        "aiassistant.SaveConfigRequest": {
-            "type": "object",
-            "properties": {
-                "api_key": {
-                    "type": "string"
-                },
-                "base_url": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "model": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "provider": {
-                    "$ref": "#/definitions/aiassistant.Provider"
-                }
-            }
         },
         "assetpack.Report": {
             "type": "object",
@@ -17688,7 +18160,7 @@
                     "type": "string"
                 },
                 "initial_db": {
-                    "description": "InitialDB 初始库",
+                    "description": "InitialDB 初始库（Redis/Valkey 无需填写）",
                     "type": "string"
                 },
                 "password": {
@@ -17720,7 +18192,7 @@
                     "type": "string"
                 },
                 "username": {
-                    "description": "Username 管理账号",
+                    "description": "Username 管理账号（Redis/Valkey 无账号概念可留空）",
                     "type": "string"
                 }
             }
@@ -17795,7 +18267,7 @@
                     "type": "string"
                 },
                 "initial_db": {
-                    "description": "InitialDB 初始库（PG 默认 postgres，MongoDB 默认 admin）",
+                    "description": "InitialDB 初始库（PG 默认 postgres，MongoDB 默认 admin；Redis/Valkey 无需填写）",
                     "type": "string"
                 },
                 "name": {
@@ -17803,7 +18275,7 @@
                     "type": "string"
                 },
                 "password": {
-                    "description": "Password 管理密码",
+                    "description": "Password 管理密码（远程 SQL/MongoDB 必填；Redis/Valkey 免密部署可留空）",
                     "type": "string"
                 },
                 "port": {
@@ -17831,11 +18303,11 @@
                     "type": "integer"
                 },
                 "type": {
-                    "description": "Type 数据库类型（mysql/mariadb/postgresql/redis/mongodb）",
+                    "description": "Type 数据库类型（mysql/mariadb/postgresql/redis/valkey/mongodb；字段要求随类型变化）",
                     "type": "string"
                 },
                 "username": {
-                    "description": "Username 管理账号",
+                    "description": "Username 管理账号（SQL/MongoDB 必填，Redis/Valkey 无账号概念可留空）",
                     "type": "string"
                 },
                 "version": {
@@ -18860,6 +19332,33 @@
                 }
             }
         },
+        "docker.VolumeCreateInput": {
+            "type": "object",
+            "properties": {
+                "driver": {
+                    "description": "驱动（默认 local）",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "标签（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/docker.ContainerCreateKV"
+                    }
+                },
+                "name": {
+                    "description": "卷名（必填，唯一）",
+                    "type": "string"
+                },
+                "options": {
+                    "description": "驱动选项（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/docker.ContainerCreateKV"
+                    }
+                }
+            }
+        },
         "docker.daemonRestartRequest": {
             "type": "object",
             "properties": {
@@ -19815,6 +20314,17 @@
                 }
             }
         },
+        "service.InstalledAIBindingForm": {
+            "type": "object",
+            "properties": {
+                "account_uuid": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                }
+            }
+        },
         "service.InstalledEnv": {
             "type": "object",
             "properties": {
@@ -19853,9 +20363,51 @@
                 }
             }
         },
+        "service.StoreAI": {
+            "type": "object",
+            "properties": {
+                "env": {
+                    "description": "注入变量名覆盖；空槽位回退平台 EnvKey 与标准名",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StoreAIEnv"
+                        }
+                    ]
+                },
+                "required": {
+                    "description": "是否必须绑定账户（false=可选，不选择时不注入）",
+                    "type": "boolean"
+                }
+            }
+        },
+        "service.StoreAIEnv": {
+            "type": "object",
+            "properties": {
+                "api_key": {
+                    "description": "API Key 变量名（空=平台 EnvKey，再回退 OPENAI_API_KEY）",
+                    "type": "string"
+                },
+                "base_url": {
+                    "description": "服务地址变量名（空=OPENAI_BASE_URL）",
+                    "type": "string"
+                },
+                "model": {
+                    "description": "模型名变量名（空=AI_MODEL）",
+                    "type": "string"
+                }
+            }
+        },
         "service.StoreAppView": {
             "type": "object",
             "properties": {
+                "ai": {
+                    "description": "AI 平台账户绑定声明（[ai]；存在时安装向导展示账户选择器）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StoreAI"
+                        }
+                    ]
+                },
                 "arch": {
                     "description": "逗号包围的支持架构（,amd64,arm64,；空=不限）",
                     "type": "string"
@@ -20028,6 +20580,14 @@
                 "tags": {
                     "description": "逗号分隔",
                     "type": "string"
+                },
+                "tags_platform": {
+                    "description": "TagsPlatform 平台标识（github / gitee / cnb；不可拉取时为空串）",
+                    "type": "string"
+                },
+                "tags_supported": {
+                    "description": "TagsSupported 是否可拉取平台版本列表（项目地址能识别出 GitHub / Gitee / CNB）。\n前端「安装版本」区块据此渲染与请求，不再自行用 open_source / project_url 猜测。",
+                    "type": "boolean"
                 },
                 "type": {
                     "description": "应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）",
@@ -20338,6 +20898,14 @@
         "service.StoreInstallPlan": {
             "type": "object",
             "properties": {
+                "ai": {
+                    "description": "AI 绑定概要（只含账户名、模型与变量名，绝不含密钥）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/service.StorePlanAI"
+                        }
+                    ]
+                },
                 "binary": {
                     "description": "Binary 二进制应用的安装计划（type = binary 时输出；下载 / 解压 / 软链接 /\nsystemd 单元均为确认信息，Compose 恒为空）",
                     "allOf": [
@@ -20772,6 +21340,29 @@
                 }
             }
         },
+        "service.StorePlanAI": {
+            "type": "object",
+            "properties": {
+                "account_name": {
+                    "type": "string"
+                },
+                "account_uuid": {
+                    "type": "string"
+                },
+                "env_keys": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "model": {
+                    "type": "string"
+                },
+                "platform_name": {
+                    "type": "string"
+                }
+            }
+        },
         "service.StorePort": {
             "type": "object",
             "properties": {
@@ -20818,7 +21409,11 @@
                     "type": "string"
                 },
                 "repo_url": {
-                    "description": "项目地址（应用描述的 repository）",
+                    "description": "项目地址（应用描述的 repository 或兜底换算的仓库主页）",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "取数来源（git / registry）",
                     "type": "string"
                 },
                 "tags": {
@@ -21672,6 +22267,13 @@
         "store.Installed": {
             "type": "object",
             "properties": {
+                "ai_account_uuid": {
+                    "description": "AI 平台账户绑定（安装时记录，供删除引用校验与详情展示；切换绑定时重写 .env）",
+                    "type": "string"
+                },
+                "ai_model": {
+                    "type": "string"
+                },
                 "app_name": {
                     "description": "应用名",
                     "type": "string"
@@ -21741,6 +22343,14 @@
         "store.InstalledView": {
             "type": "object",
             "properties": {
+                "ai_account_uuid": {
+                    "description": "绑定的 AI 平台账户 UUID（空=未绑定）",
+                    "type": "string"
+                },
+                "ai_model": {
+                    "description": "安装时使用的模型",
+                    "type": "string"
+                },
                 "app_name": {
                     "description": "应用名",
                     "type": "string"

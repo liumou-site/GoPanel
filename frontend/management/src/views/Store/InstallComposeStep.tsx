@@ -7,6 +7,7 @@ import type {
   StorePlanSync,
 } from "@/types/store/response";
 import { COMPOSE_NOTICE, isComposeUntouched } from "./installCompose";
+import { isCacheType } from "../Database/instanceFormShared";
 
 interface Props {
   /** 按第一步参数生成的编排文件（含首行说明） */
@@ -62,7 +63,7 @@ export default function InstallComposeStep({
           style={{ marginBottom: 12 }}
           message={`将关联数据库实例 ${item.instance_name}（${item.type}）`}
           description={
-            item.type === "redis"
+            isCacheType(item.type)
               ? `安装时会确认该实例可连通，应用直接使用实例的访问密码连接（Redis/valkey 无独立库与账号概念），连接信息（地址 ${item.host}:${item.port}）按应用声明的变量名注入下方编排文件与 .env。`
               : `安装时会在该实例上创建数据库 ${item.name} 与账号 ${item.username}（授权主机 %），连接信息以 DB_HOST=${item.host}、DB_PORT=${item.port} 等变量注入下方编排文件与 .env。`
           }

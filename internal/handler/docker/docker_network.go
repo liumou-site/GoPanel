@@ -33,7 +33,7 @@ func (h *Handler) NetworkCreate(c *gin.Context) {
 	}
 	res, err := h.svc.CreateNetwork(&req)
 	if err != nil {
-		networkError(c, err, "创建网络")
+		infraError(c, err, "创建网络")
 		return
 	}
 	response.OK(c, res)
@@ -56,7 +56,7 @@ func (h *Handler) NetworkRemove(c *gin.Context) {
 		return
 	}
 	if err := h.svc.RemoveNetwork(id); err != nil {
-		networkError(c, err, "删除网络")
+		infraError(c, err, "删除网络")
 		return
 	}
 	response.OK(c, nil)
@@ -87,7 +87,7 @@ func (h *Handler) NetworkConnect(c *gin.Context) {
 		return
 	}
 	if err := h.svc.ConnectNetwork(id, &req); err != nil {
-		networkError(c, err, "连接容器到网络")
+		infraError(c, err, "连接容器到网络")
 		return
 	}
 	response.OK(c, nil)
@@ -118,7 +118,7 @@ func (h *Handler) NetworkDisconnect(c *gin.Context) {
 	}
 	force := c.Query("force") == `true`
 	if err := h.svc.DisconnectNetwork(id, container, force); err != nil {
-		networkError(c, err, "断开容器与网络")
+		infraError(c, err, "断开容器与网络")
 		return
 	}
 	response.OK(c, nil)
@@ -153,7 +153,7 @@ func (h *Handler) NetworkUpdate(c *gin.Context) {
 	}
 	res, err := h.svc.UpdateNetwork(id, &req)
 	if err != nil {
-		networkError(c, err, "更新网络")
+		infraError(c, err, "更新网络")
 		return
 	}
 	response.OK(c, res)

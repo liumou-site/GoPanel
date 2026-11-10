@@ -25,11 +25,12 @@ func emptyNetworkDetail() *NetworkDetail {
 // emptyVolumeDetail 空详情（nil 入参兜底；用量沿用「未知」哨兵值）。
 func emptyVolumeDetail() *VolumeDetail {
 	return &VolumeDetail{
-		Labels:   []string{},
-		Options:  []string{},
-		Status:   []string{},
-		RefCount: volumeUsageUnknown,
-		Size:     volumeUsageUnknown,
+		Labels:     []string{},
+		Options:    []string{},
+		Status:     []string{},
+		Containers: []VolumeContainer{},
+		RefCount:   volumeUsageUnknown,
+		Size:       volumeUsageUnknown,
 	}
 }
 

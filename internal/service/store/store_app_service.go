@@ -32,12 +32,19 @@ type StoreAppView struct {
 	InstallPlan    []string          `json:"install_plan"`          // 安装动作预览（面板原生步骤，无脚本）
 	ProjectURL     string            `json:"project_url"`           // 展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）
 	ChannelLabel   string            `json:"channel_label"`         // 缺省版本类型展示名（稳定版 / 测试版 / 开发版）
+	// TagsSupported 是否可拉取平台版本列表（项目地址能识别出 GitHub / Gitee / CNB）。
+	// 前端「安装版本」区块据此渲染与请求，不再自行用 open_source / project_url 猜测。
+	TagsSupported bool `json:"tags_supported"`
+	// TagsPlatform 平台标识（github / gitee / cnb；不可拉取时为空串）
+	TagsPlatform string `json:"tags_platform"`
 	// RepoName 所属仓库备注名（列表卡片「商店名/唯一key」标签用；仓库已删时回退 repo_key）
 	RepoName    string         `json:"repo_name"`
 	ChannelList []StoreChannel `json:"channel_list"` // 可选版本类型（安装时选择）
 	ArchList    []string       `json:"arch_list"`    // 支持的 CPU 架构（空表示不限）
 	// Databases 数据库关联声明（按组；空表示该应用无需数据库；name 为空时默认取 ident）
 	Databases []*StoreDatabase `json:"databases,omitempty"`
+	// AI 平台账户绑定声明（[ai]；存在时安装向导展示账户选择器）
+	AI *StoreAI `json:"ai,omitempty"`
 	// Upgradable 是否可升级（已安装且商店版本新于已安装版本）
 	Upgradable bool `json:"upgradable"`
 	// InstallCount 应用安装次数（来自统计端；未接统计端或查询失败时恒为 0）
@@ -246,44 +253,32 @@ func (s *StoreService) Overview() (*StoreOverview, error) {
 	return overview, nil
 }
 
-// AppRepoTags 拉取开源应用的项目 tag 版本列表（实时请求，最新在前；不落库）。
-// 仅对声明开源（open_source = on）且附了项目地址的应用生效。
-func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
-	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
-	if err != nil {
-		return nil, err
-	}
-	if app.OpenSource != `on` {
-		return nil, fmt.Errorf("%w: 该应用未声明为开源（open_source）", berrors.ErrInvalidInput)
-	}
-	if strings.TrimSpace(app.Repository) == `` {
-		return nil, fmt.Errorf("%w: 该应用未提供项目地址（repository）", berrors.ErrInvalidInput)
-	}
-	return FetchStoreRepoTags(app.Repository)
-}
-
 // toViewWithRepo 组装前端视图：额外派生「项目地址 / 作者」（依赖应用所属仓库源）
 func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, repo *storedata.Repo) *StoreAppView {
 	repoName := ``
 	if repo != nil {
 		repoName = repo.Name
 	}
+	tagsSupported, tagsPlatform := storeAppTagsSupported(app)
 	return &StoreAppView{
-		App:          app,
-		RepoName:     repoName,
-		Types:        spec.Types,
-		ProjectURL:   ProjectURL(app, repo),
-		Options:      spec.Options,
-		Volumes:      spec.Volumes,
-		Ports:        spec.Ports,
-		Networks:     spec.Networks,
-		Binary:       spec.Binary,
-		SchemaOK:     spec.Schema == StoreSpecSchema,
-		InstallPlan:  storeInstallPlan(spec),
-		ChannelLabel: DefaultStoreChannel(spec).Label,
-		ChannelList:  spec.Channels,
-		ArchList:     spec.Arch,
-		Databases:    spec.Databases,
-		Permissions:  spec.Permissions.Ptr(),
+		App:           app,
+		RepoName:      repoName,
+		Types:         spec.Types,
+		ProjectURL:    ProjectURL(app, repo),
+		TagsSupported: tagsSupported,
+		TagsPlatform:  tagsPlatform,
+		Options:       spec.Options,
+		Volumes:       spec.Volumes,
+		Ports:         spec.Ports,
+		Networks:      spec.Networks,
+		Binary:        spec.Binary,
+		SchemaOK:      spec.Schema == StoreSpecSchema,
+		InstallPlan:   storeInstallPlan(spec),
+		ChannelLabel:  DefaultStoreChannel(spec).Label,
+		ChannelList:   spec.Channels,
+		ArchList:      spec.Arch,
+		Databases:     spec.Databases,
+		AI:            spec.AI,
+		Permissions:   spec.Permissions.Ptr(),
 	}
 }

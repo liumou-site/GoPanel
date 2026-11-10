@@ -5,6 +5,7 @@
 import type { ListResult } from "@/types/common";
 
 import type {
+  StoreAppAI,
   StoreAppDatabase,
   StoreAppPermissions,
   StoreChannel,
@@ -81,6 +82,10 @@ export interface StoreAppItem {
   publisher_url: string;
   /** 展示用项目地址（repository → homepage → 仓库源地址，由后端派生） */
   project_url: string;
+  /** 是否可拉取平台版本列表（项目地址能识别出 GitHub / Gitee / CNB；离线应用为 false） */
+  tags_supported: boolean;
+  /** 版本列表的平台标识（github / gitee / cnb；不可拉取时为空串） */
+  tags_platform?: string;
   /** 下行数据：一句话简介 */
   summary: string;
   /** 下行数据：详细描述 */
@@ -113,6 +118,8 @@ export interface StoreAppItem {
   permissions?: StoreAppPermissions;
   /** 下行数据：数据库关联声明列表（[database] / [[databases]]，存在时安装表单按组关联实例），可选 */
   databases?: StoreAppDatabase[];
+  /** 下行数据：AI 平台账户绑定声明（[ai]，存在时安装向导展示账户选择器），可选 */
+  ai?: StoreAppAI;
   /** 下行数据：是否已安装 */
   installed: boolean;
   /** 下行数据：是否可升级（已安装且商店版本新于已安装版本） */
@@ -209,12 +216,14 @@ export interface StoreRepoTag {
   date?: string;
 }
 
-/** 开源项目版本 tag 列表（最新在前） */
+/** 项目版本 tag 列表（最新在前） */
 export interface StoreRepoTagsResult {
-  /** 项目地址（应用描述的 repository） */
+  /** 项目地址（应用描述的 repository 或兜底换算的仓库主页） */
   repo_url: string;
   /** 平台标识（github / gitee / cnb） */
   platform: string;
+  /** 取数来源：git=项目 Git tag / registry=制品库镜像 tag（仓库无 tag 时回落） */
+  source: "git" | "registry";
   /** tag 列表（最新在前，上限 50 条） */
   tags: StoreRepoTag[];
 }

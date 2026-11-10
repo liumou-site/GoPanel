@@ -98,6 +98,20 @@ export interface DockerNetworkItem {
   scope: string;
   /** 下行数据：IPAM 子网（CIDR 列表，空表示由 Docker 自动分配网段） */
   subnets?: string[];
+  /** 下行数据：是否启用 IPv4 */
+  ipv4: boolean;
+  /** 下行数据：是否启用 IPv6 */
+  ipv6: boolean;
+  /** 下行数据：是否仅允许内部互联 */
+  internal: boolean;
+  /** 下行数据：是否允许手动接入（swarm 语义） */
+  attachable: boolean;
+  /** 下行数据：是否 Docker 自带网络（bridge/host/none），不可删除 */
+  builtin: boolean;
+  /** 下行数据：已接入容器数（-1 表示统计不可用） */
+  container_count: number;
+  /** 下行数据：创建时间（RFC3339，未提供时为空） */
+  created: string;
 }
 
 export interface DockerVolumeItem {
@@ -107,6 +121,16 @@ export interface DockerVolumeItem {
   driver: string;
   /** 下行数据：挂载点路径 */
   mountpoint: string;
+  /** 下行数据：创建时间（RFC3339，未提供时为空） */
+  created_at: string;
+  /** 下行数据：标签（KEY=VALUE） */
+  labels: string[];
+  /** 下行数据：占用空间（字节，-1 表示未统计） */
+  size_bytes: number;
+  /** 下行数据：引用容器数（-1 表示未统计） */
+  ref_count: number;
+  /** 下行数据：是否正被容器引用 */
+  in_use: boolean;
 }
 
 export interface DockerSystemInfo {

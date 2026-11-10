@@ -5,7 +5,7 @@ package database
 type DatabaseCreate struct {
 	// Name 实例名称（唯一）
 	Name string `json:"name"`
-	// Type 数据库类型（mysql/mariadb/postgresql/redis/mongodb）
+	// Type 数据库类型（mysql/mariadb/postgresql/redis/valkey/mongodb；字段要求随类型变化）
 	Type string `json:"type"`
 	// From 来源（local=本机容器 remote=远程）
 	From string `json:"from"`
@@ -15,11 +15,11 @@ type DatabaseCreate struct {
 	Address string `json:"address"`
 	// Port 端口
 	Port uint `json:"port"`
-	// InitialDB 初始库（PG 默认 postgres，MongoDB 默认 admin）
+	// InitialDB 初始库（PG 默认 postgres，MongoDB 默认 admin；Redis/Valkey 无需填写）
 	InitialDB string `json:"initial_db"`
-	// Username 管理账号
+	// Username 管理账号（SQL/MongoDB 必填，Redis/Valkey 无账号概念可留空）
 	Username string `json:"username"`
-	// Password 管理密码
+	// Password 管理密码（远程 SQL/MongoDB 必填；Redis/Valkey 免密部署可留空）
 	Password string `json:"password"`
 	// SSL 启用 TLS
 	SSL bool `json:"ssl"`
@@ -91,9 +91,9 @@ type DBCheck struct {
 	Address string `json:"address"`
 	// Port 端口
 	Port uint `json:"port"`
-	// InitialDB 初始库
+	// InitialDB 初始库（Redis/Valkey 无需填写）
 	InitialDB string `json:"initial_db"`
-	// Username 管理账号
+	// Username 管理账号（Redis/Valkey 无账号概念可留空）
 	Username string `json:"username"`
 	// Password 管理密码
 	Password string `json:"password"`

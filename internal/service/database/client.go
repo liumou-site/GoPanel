@@ -44,7 +44,7 @@ func DefaultPort(dbType string) uint {
 	switch dbType {
 	case `postgresql`:
 		return 5432
-	case `redis`:
+	case `redis`, `valkey`:
 		return 6379
 	case `mongodb`:
 		return 27017

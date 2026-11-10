@@ -35,6 +35,25 @@ export function getStoreInstalled(params: {
   });
 }
 
+/** 更换已安装应用绑定的 AI 平台账户（后端重写 .env 与安装记录） */
+export function switchInstalledAIBinding(
+  id: number,
+  accountUuid: string,
+  model?: string,
+) {
+  return request<{
+    account_uuid: string;
+    account_name: string;
+    platform_name: string;
+    model: string;
+    env_keys: string[];
+  }>({
+    url: `/store/installed/${id}/ai-binding`,
+    method: "PUT",
+    data: { account_uuid: accountUuid, model: model || "" },
+  });
+}
+
 export function powerStoreInstalled(
   id: number,
   /** 上行参数：start=启动（up -d） / stop=停止 / restart=重启 */

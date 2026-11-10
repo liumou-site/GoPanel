@@ -1,0 +1,224 @@
+/** Docker 网络标签页：列表 + 详情抽屉 + 创建 / 更新 / 接入 / 断开 + 未使用网络清理 */
+import { reportError } from "@/utils/error";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Table, message } from "antd";
+import { getDockerNetworkDetail, getDockerNetworks } from "@/api/docker";
+import {
+  disconnectDockerNetwork,
+  removeDockerNetwork,
+} from "@/api/docker_network";
+import type {
+  DockerNetworkContainer,
+  DockerNetworkDetail,
+} from "@/types/docker/detail";
+import type { DockerNetworkItem } from "@/types/docker/response";
+import { NetworkColumns } from "./NetworkColumns";
+import NetworkToolbar from "./NetworkToolbar";
+import NetworkDetailDrawer from "./NetworkDetailDrawer";
+import NetworkCreateModal from "./NetworkCreateModal";
+import NetworkUpdateModal from "./NetworkUpdateModal";
+import NetworkConnectModal from "./NetworkConnectModal";
+import CleanInfraModal from "./CleanInfraModals";
+import TaskProgressModal from "./TaskProgressModal";
+import { useBackgroundTask } from "@/hooks/useBackgroundTask";
+import "./docker.css";
+
+export default function NetworkTab() {
+  const [rows, setRows] = useState<DockerNetworkItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  // 搜索：keyword 是输入框实时值，applied 是点查询 / 回车后生效的值
+  const [keyword, setKeyword] = useState("");
+  const [applied, setApplied] = useState("");
+  const [driver, setDriver] = useState<string>();
+
+  // 详情抽屉（点击名称按需 inspect 单个对象）
+  const [detail, setDetail] = useState<DockerNetworkDetail | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const [cleanOpen, setCleanOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  // 接入容器弹窗的目标网络；更新配置需要详情（原值来源），故先 inspect 一次
+  const [connectTarget, setConnectTarget] = useState<DockerNetworkItem | null>(
+    null,
+  );
+  const [updateTarget, setUpdateTarget] = useState<DockerNetworkDetail | null>(
+    null,
+  );
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setRows(await getDockerNetworks());
+    } catch (err) {
+      message.error(reportError(err, "加载网络列表失败"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // 清理任务（后台执行）：弹窗 → 进度弹窗轮询（关闭后刷新列表）
+  const cleanTask = useBackgroundTask(load);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  /** 驱动筛选可选项（按当前数据动态生成，避免出现空结果的下拉项） */
+  const drivers = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.driver).filter(Boolean))),
+    [rows],
+  );
+
+  /** 本地过滤：网络名或子网命中关键字即可 */
+  const visible = useMemo(() => {
+    const kw = applied.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (driver && r.driver !== driver) return false;
+      if (!kw) return true;
+      if (r.name.toLowerCase().includes(kw)) return true;
+      return (r.subnets ?? []).some((s) => s.toLowerCase().includes(kw));
+    });
+  }, [rows, applied, driver]);
+
+  /** 当前详情是否为内置网络（bridge/host/none 不允许改配置） */
+  const detailBuiltin = useMemo(
+    () =>
+      detail ? Boolean(rows.find((r) => r.id === detail.id)?.builtin) : false,
+    [detail, rows],
+  );
+
+  /** 打开网络详情抽屉（失败时关闭并提示原因） */
+  const showDetail = async (r: DockerNetworkItem) => {
+    setDetailOpen(true);
+    setDetail(null);
+    setDetailLoading(true);
+    try {
+      setDetail(await getDockerNetworkDetail(r.id));
+    } catch (err) {
+      message.error(reportError(err, "加载网络详情失败"));
+      setDetailOpen(false);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  /** 断开容器与网络（按当前网络 ID 定位，断开后重载详情与列表） */
+  const disconnectContainer = async (container: DockerNetworkContainer) => {
+    if (!detail) return;
+    try {
+      await disconnectDockerNetwork(detail.id, container.id, true);
+      message.success(`容器 ${container.name || container.id} 已断开`);
+      setDetail(await getDockerNetworkDetail(detail.id));
+      load();
+    } catch (err) {
+      message.error(reportError(err, "断开网络失败"));
+    }
+  };
+
+  /** 打开更新配置弹窗（先取详情，字段全部按原值预填） */
+  const openUpdate = async (r: DockerNetworkItem) => {
+    try {
+      setUpdateTarget(await getDockerNetworkDetail(r.id));
+    } catch (err) {
+      message.error(reportError(err, "加载网络详情失败"));
+    }
+  };
+
+  /** 删除网络（被容器占用时后端会拒绝，弹出原因） */
+  const removeNetwork = async (r: DockerNetworkItem) => {
+    try {
+      await removeDockerNetwork(r.id);
+      message.success(`网络 ${r.name} 已删除`);
+      load();
+    } catch (err) {
+      message.error(reportError(err, "删除网络失败"));
+    }
+  };
+
+  return (
+    <div>
+      <NetworkToolbar
+        keyword={keyword}
+        onKeywordChange={setKeyword}
+        driver={driver}
+        drivers={drivers}
+        onDriverChange={setDriver}
+        onSearch={() => setApplied(keyword)}
+        onRefresh={load}
+        onCreate={() => setCreateOpen(true)}
+        onClean={() => setCleanOpen(true)}
+      />
+      <Table
+        rowKey="id"
+        columns={NetworkColumns({
+          onView: showDetail,
+          onEdit: openUpdate,
+          onConnect: setConnectTarget,
+          onRemove: removeNetwork,
+        })}
+        dataSource={visible}
+        loading={loading}
+        size="small"
+        scroll={{ x: 1180 }}
+        pagination={{
+          pageSize: 20,
+          showSizeChanger: true,
+          showTotal: (t) => `共 ${t} 个网络`,
+        }}
+      />
+      <NetworkDetailDrawer
+        open={detailOpen}
+        detail={detail}
+        loading={detailLoading}
+        onClose={() => setDetailOpen(false)}
+        onDisconnect={disconnectContainer}
+        onEdit={
+          detailBuiltin
+            ? undefined
+            : (d) => {
+                setDetailOpen(false);
+                setUpdateTarget(d);
+              }
+        }
+      />
+      <CleanInfraModal
+        open={cleanOpen}
+        kind="network"
+        onCancel={() => setCleanOpen(false)}
+        onTaskCreated={cleanTask.open}
+      />
+      <TaskProgressModal
+        taskId={cleanTask.task?.taskId ?? null}
+        title={cleanTask.task?.title ?? ""}
+        onClose={cleanTask.close}
+      />
+      <NetworkCreateModal
+        open={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onCreated={load}
+      />
+      <NetworkUpdateModal
+        open={updateTarget !== null}
+        detail={updateTarget}
+        onCancel={() => setUpdateTarget(null)}
+        onUpdated={load}
+      />
+      <NetworkConnectModal
+        open={connectTarget !== null}
+        networkId={connectTarget?.id ?? ""}
+        onCancel={() => setConnectTarget(null)}
+        onDone={() => {
+          // 连接后容器列表变化：抽屉开着时按当前网络 ID 重载详情
+          if (detailOpen && detail) {
+            getDockerNetworkDetail(detail.id)
+              .then(setDetail)
+              .catch((err) =>
+                message.error(reportError(err, "刷新网络详情失败")),
+              );
+          }
+        }}
+      />
+    </div>
+  );
+}

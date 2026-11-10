@@ -112,7 +112,7 @@ func storeDatabaseGroupRedisOnly(group *StoreDatabase) bool {
 func storeDatabaseTypeAllowed(t string) bool {
 	switch t {
 	case databasemodel.TypeMySQL, databasemodel.TypeMariaDB,
-		databasemodel.TypePostgresql, databasemodel.TypeRedis, `valkey`:
+		databasemodel.TypePostgresql, databasemodel.TypeRedis, databasemodel.TypeValkey:
 		return true
 	default:
 		return false

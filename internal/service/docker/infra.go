@@ -88,14 +88,21 @@ func (s *Service) RemoveImage(id string) error {
 
 // NetworkItem 网络列表项。
 type NetworkItem struct {
-	ID      string   `json:"id"`      // 网络 ID
-	Name    string   `json:"name"`    // 网络名
-	Driver  string   `json:"driver"`  // 网络驱动（bridge/overlay）
-	Scope   string   `json:"scope"`   // 网络作用域（local/swarm）
-	Subnets []string `json:"subnets"` // IPAM 子网（CIDR，空表示由 Docker 自动分配）
+	ID             string   `json:"id"`              // 网络 ID
+	Name           string   `json:"name"`            // 网络名
+	Driver         string   `json:"driver"`          // 网络驱动（bridge/overlay）
+	Scope          string   `json:"scope"`           // 网络作用域（local/swarm）
+	Subnets        []string `json:"subnets"`         // IPAM 子网（CIDR，空表示由 Docker 自动分配）
+	IPv4           bool     `json:"ipv4"`            // 是否启用 IPv4
+	IPv6           bool     `json:"ipv6"`            // 是否启用 IPv6
+	Internal       bool     `json:"internal"`        // 是否仅允许内部互联
+	Attachable     bool     `json:"attachable"`      // 是否允许手动接入（swarm 语义）
+	Builtin        bool     `json:"builtin"`         // 是否 Docker 自带网络（bridge/host/none）
+	ContainerCount int64    `json:"container_count"` // 已接入容器数（-1 表示统计不可用）
+	Created        string   `json:"created"`         // 创建时间（RFC3339，未提供时为空）
 }
 
-// ListNetworks 查询网络列表。
+// ListNetworks 查询网络列表（附子网开关、内置标识与接入容器数）。
 func (s *Service) ListNetworks() ([]NetworkItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
@@ -108,12 +115,10 @@ func (s *Service) ListNetworks() ([]NetworkItem, error) {
 		logger.Error(`查询网络列表失败`, zap.Error(err))
 		return nil, err
 	}
+	idx := loadInfraIndex(ctx, cli)
 	items := make([]NetworkItem, 0, len(result.Items))
-	for _, n := range result.Items {
-		items = append(items, NetworkItem{
-			ID: n.ID, Name: n.Name, Driver: n.Driver, Scope: n.Scope,
-			Subnets: networkSubnetTexts(n.IPAM.Config),
-		})
+	for i := range result.Items {
+		items = append(items, buildNetworkItem(&result.Items[i], idx))
 	}
 	return items, nil
 }
@@ -131,12 +136,20 @@ func networkSubnetTexts(cfgs []network.IPAMConfig) []string {
 
 // VolumeItem 卷列表项。
 type VolumeItem struct {
-	Name       string `json:"name"`       // 卷名
-	Driver     string `json:"driver"`     // 卷驱动
-	Mountpoint string `json:"mountpoint"` // 宿主机挂载点
+	Name       string   `json:"name"`       // 卷名
+	Driver     string   `json:"driver"`     // 卷驱动
+	Mountpoint string   `json:"mountpoint"` // 宿主机挂载点
+	CreatedAt  string   `json:"created_at"` // 创建时间（RFC3339，未提供时为空）
+	Labels     []string `json:"labels"`     // 标签（KEY=VALUE）
+	SizeBytes  int64    `json:"size_bytes"` // 占用空间（字节，-1 表示未统计）
+	RefCount   int64    `json:"ref_count"`  // 引用容器数（-1 表示未统计）
+	InUse      bool     `json:"in_use"`     // 是否被容器引用
 }
 
-// ListVolumes 查询卷列表。
+// ListVolumes 查询卷列表（附创建时间、标签、占用空间与引用容器数）。
+//
+// 占用空间与引用数取自 `system df`，容器引用明细取自一次容器列表；
+// 两者任一失败只降级为「未统计」，不影响卷本身的可读性。
 func (s *Service) ListVolumes() ([]VolumeItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
@@ -149,9 +162,11 @@ func (s *Service) ListVolumes() ([]VolumeItem, error) {
 		logger.Error(`查询卷列表失败`, zap.Error(err))
 		return nil, err
 	}
+	idx := loadInfraIndex(ctx, cli)
+	usage := loadVolumeUsage(ctx, cli)
 	items := make([]VolumeItem, 0, len(result.Items))
-	for _, v := range result.Items {
-		items = append(items, VolumeItem{Name: v.Name, Driver: v.Driver, Mountpoint: v.Mountpoint})
+	for i := range result.Items {
+		items = append(items, buildVolumeItem(&result.Items[i], idx, usage))
 	}
 	return items, nil
 }

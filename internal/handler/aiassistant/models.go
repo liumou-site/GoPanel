@@ -24,6 +24,7 @@ func (h *Handler) Models(c *gin.Context) {
 	if !bindJSON(c, draft) {
 		return
 	}
+	// 清单拉取只依赖服务商地址与密钥，允许尚未选择模型；必填性由 Test 与 Save 把关。
 	rc, err := h.svc.ResolveDraft(draft)
 	if err != nil {
 		writeError(c, err)

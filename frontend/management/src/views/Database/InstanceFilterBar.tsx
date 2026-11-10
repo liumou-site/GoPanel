@@ -1,14 +1,7 @@
 /** 实例列表筛选工具栏（搜索 / 类型 / 来源 / 刷新 / 新建） */
 import { Button, Input, Select, Space } from "antd";
 import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
-
-const TYPE_OPTIONS = [
-  { value: "mysql", label: "MySQL" },
-  { value: "mariadb", label: "MariaDB" },
-  { value: "postgresql", label: "PostgreSQL" },
-  { value: "redis", label: "Redis" },
-  { value: "mongodb", label: "MongoDB" },
-];
+import { TYPE_OPTIONS } from "./instanceFormShared";
 
 const FROM_OPTIONS = [
   { value: "local", label: "本机容器" },

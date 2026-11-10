@@ -155,17 +155,19 @@ func (s *StoreService) RemoveInstalled(id uint) error {
 } // repositorySetStoreInstalled 记录安装/升级结果
 func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operator string) error {
 	record := &storedata.Installed{
-		Ident:       result.Ident,
-		AppName:     result.Ident,
-		Version:     result.Version,
-		Type:        result.Type,
-		WorkDir:     result.WorkDir,
-		EnvFile:     result.EnvFile,
-		Vars:        strings.Join(result.Vars, "\n"),
-		Status:      storeInstalledStatus(result),
-		Logs:        result.Logs,
-		InstalledBy: operator,
-		InstalledAt: util.ToUint(time.Now().Unix()),
+		Ident:         result.Ident,
+		AppName:       result.Ident,
+		Version:       result.Version,
+		Type:          result.Type,
+		WorkDir:       result.WorkDir,
+		EnvFile:       result.EnvFile,
+		Vars:          strings.Join(result.Vars, "\n"),
+		Status:        storeInstalledStatus(result),
+		Logs:          result.Logs,
+		InstalledBy:   operator,
+		InstalledAt:   util.ToUint(time.Now().Unix()),
+		AIAccountUuid: result.AIAccountUuid,
+		AIModel:       result.AIModel,
 	}
 	if app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &appID}); err == nil {
 		record.AppName = app.Name
@@ -205,7 +207,7 @@ type StoreApplyForm struct {
 	Ident       string            `json:"ident"`        // 应用标识
 	Type        string            `json:"type"`         // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
 	Channel     string            `json:"channel"`      // 版本类型（渠道）
-	Version     string            `json:"version"`      // 选定的开源版本 tag（空 = 使用应用描述版本，见 resolveStoreAppVersion）
+	Version     string            `json:"version"`      // 选定的平台版本 tag（空 = 平台最新 tag，不可用时回退应用注册版本，见 resolveStoreAppVersion）
 	Values      map[string]string `json:"values"`       // 用户填写的变量值
 	Execute     bool              `json:"execute"`      // 是否真正执行安装（false=仅 dry-run 预览）
 	AutoStart   bool              `json:"auto_start"`   // 是否安装后自动启动
@@ -229,12 +231,15 @@ type StoreApplyForm struct {
 
 // ToRequest 转换为内部安装请求
 func (f *StoreApplyForm) ToRequest() *StoreApplyRequest {
+	values, aiUuid, aiModel := NormalizeAIRequest(f.Values)
 	return &StoreApplyRequest{
 		Ident:                f.Ident,
 		Type:                 f.Type,
 		Channel:              f.Channel,
 		Version:              f.Version,
-		Values:               f.Values,
+		Values:               values,
+		AIAccountUuid:        aiUuid,
+		AIModel:              aiModel,
 		Execute:              f.Execute,
 		AutoStart:            f.AutoStart,
 		InstalledBy:          f.InstalledBy,

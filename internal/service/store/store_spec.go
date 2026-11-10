@@ -52,6 +52,7 @@ type StoreAppSpec struct {
 	Channels     []StoreChannel     // 版本渠道列表
 	Arch         []string           // 支持的 CPU 架构
 	Databases    []*StoreDatabase   // 数据库关联声明（按组；空表示无需数据库）
+	AI           *StoreAI           // AI 平台账户绑定声明（[ai]；空表示应用不需要 AI 能力）
 	Permissions  StorePermissions   // 应用声明的特殊权限（安装时展示风险提示并要求确认）
 	Raw          []byte             // 原始 TOML 内容
 }
@@ -89,6 +90,20 @@ type StoreDatabaseEnv struct {
 	Name     string `json:"name"`     // 数据库名绑定的变量名（空=DB_NAME）
 	User     string `json:"user"`     // 用户名绑定的变量名（空=DB_USER）
 	Password string `json:"password"` // 密码绑定的变量名（空=DB_PASSWORD）
+}
+
+// StoreAI 应用的 AI 平台账户绑定声明（app.toml 的 [ai] 段）。
+// 安装时从「已验证」账户中选择，按 Env 指定的变量名把密钥、地址与模型注入 .env。
+type StoreAI struct {
+	Required bool       `json:"required"` // 是否必须绑定账户（false=可选，不选择时不注入）
+	Env      StoreAIEnv `json:"env"`      // 注入变量名覆盖；空槽位回退平台 EnvKey 与标准名
+}
+
+// StoreAIEnv AI 绑定注入的变量名（空槽位取平台 EnvKey / OPENAI_* 默认值）。
+type StoreAIEnv struct {
+	APIKey  string `json:"api_key"`  // API Key 变量名（空=平台 EnvKey，再回退 OPENAI_API_KEY）
+	BaseURL string `json:"base_url"` // 服务地址变量名（空=OPENAI_BASE_URL）
+	Model   string `json:"model"`    // 模型名变量名（空=AI_MODEL）
 }
 
 // StoreChannel 版本类型（渠道）定义：一个应用可声明多个渠道，安装时由用户选择。
@@ -143,34 +158,6 @@ type StoreMount struct {
 	SyncFrom string `json:"sync_from"`
 	// SyncRequired 同步失败是否中断安装（缺省 false：仅告警，容器仍按现有配置启动）
 	SyncRequired bool `json:"sync_required"`
-}
-
-// StorePort 建议的端口暴露。
-// Type 为访问类型：http / https（Web 端口，已安装列表据此拼接跳转 URL）/
-// tcp / udp（数据库、DNS 等非 Web 端口，不拼接跳转 URL）；缺省 tcp，
-// 协议为 udp 且未声明类型时按 udp 处理。
-type StorePort struct {
-	Host      string `json:"host"`      // 宿主机端口
-	Container string `json:"container"` // 容器内端口
-	Protocol  string `json:"protocol"`  // 协议（tcp / udp）
-	Type      string `json:"type"`      // 访问类型：http / https / tcp / udp
-}
-
-// StoreHealthCheck 单个服务的健康检查声明。安装时注入编排文件对应服务的
-// healthcheck 段（服务已自带 healthcheck 时跳过并告警）；compose 运行状态
-// 探测会读取容器 Health，配合模板内 depends_on 的 service_healthy 条件即可
-// 实现「前端等后端健康后再启动」的多容器依赖编排。
-type StoreHealthCheck struct {
-	Service     string `json:"service"`      // 服务名（compose services 键）
-	Type        string `json:"type"`         // http / cmd
-	Port        string `json:"port"`         // http：容器内探测端口（支持 ${VAR} 安装参数）
-	Path        string `json:"path"`         // http：探测路径（空 = /health）
-	Host        string `json:"host"`         // http：探测地址（空 = 127.0.0.1）
-	Command     string `json:"command"`      // cmd：完整探测命令（在容器内执行）
-	Interval    int    `json:"interval"`     // 检查间隔秒（0 = 缺省 30）
-	Timeout     int    `json:"timeout"`      // 单次超时秒（0 = 缺省 10）
-	Retries     int    `json:"retries"`      // 判定不健康所需失败次数（0 = 缺省 3）
-	StartPeriod int    `json:"start_period"` // 启动宽限期秒（0 = 不设宽限）
 }
 
 // FileSchemaName 返回应用描述文件名的规范称谓
@@ -268,6 +255,10 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		return nil, err
 	}
 	spec.Databases = db
+	spec.AI = normalizeStoreAI(raw.AI)
+	if spec.AI == nil && storeAppNeedsAI(spec) {
+		spec.AI = &StoreAI{}
+	}
 	if len(spec.Databases) > 0 {
 		if err := rejectStoreDatabaseOptionConflict(spec.Options, spec.Databases); err != nil {
 			return nil, err

@@ -48,8 +48,9 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	if err != nil {
 		return nil, err
 	}
-	// 开源应用的按 tag 安装版本：请求携带 version 时校验并覆盖安装版本
-	version, verr := resolveStoreAppVersion(spec, req)
+	// 安装版本：请求携带 version 时校验命中；未携带时优先平台最新 tag，
+	// 平台不可用回退应用注册版本（告警随计划返回，不阻断安装）
+	version, versionWarnings, verr := resolveStoreAppVersion(app, spec, req)
 	if verr != nil {
 		return nil, verr
 	}
@@ -63,7 +64,9 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	// 发布（旧 Release 甚至已清理），按 tag 安装时地址不改写就会请求过期版本。
 	binaryURL := storeBinaryResolveArch(storeBinaryResolveVersion(spec.Binary.URL, spec.Version, version))
 	binaryPath := storeBinaryResolveArch(storeBinaryResolveVersion(spec.Binary.BinaryPath, spec.Version, version))
-	warnings := []string{`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-` + safeStoreUnitName(app.Ident) + ` 服务，卸载与启停均走 systemctl`}
+	warnings := append(versionWarnings,
+		`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-`+safeStoreUnitName(app.Ident)+
+			` 服务，卸载与启停均走 systemctl`)
 	if version != `` && spec.Version != `` && spec.Version != version && strings.Contains(spec.Binary.URL, spec.Version) {
 		warnings = append(warnings, `商店描述的下载地址仍指向 `+spec.Version+`（已按选定 tag 对齐）：`+binaryURL+
 			`；建议上游更新应用描述后同步商店`)

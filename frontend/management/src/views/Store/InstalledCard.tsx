@@ -16,6 +16,7 @@ import InstalledQuickActions from "./InstalledQuickActions";
 import { useState } from "react";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { formatDuration } from "@/utils/format";
+import { storeVersionText } from "@/utils/storeChannel";
 import { buildPortAccessURL } from "@/utils/accessUrl";
 
 export type StorePowerAction = "start" | "stop" | "restart";
@@ -129,7 +130,7 @@ export default function InstalledCard({
         {item.version ? (
           <Tag>
             版本：
-            {item.version.startsWith("v") ? item.version : `v${item.version}`}
+            {storeVersionText(item.version)}
           </Tag>
         ) : null}
         {(item.proxy_urls || []).slice(0, 2).map((url) => (

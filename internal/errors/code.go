@@ -41,6 +41,16 @@ const (
 	// CodeDockerDaemonUnavailable Docker 引擎不可用（未运行 / socket 连不上）。
 	CodeDockerDaemonUnavailable ErrorCode = `DOCKER.DAEMON.UNAVAILABLE`
 
+	// ── Docker 卷 ───────────────────────────────────────────
+	// CodeDockerVolumeNameConflict 卷名已存在。
+	CodeDockerVolumeNameConflict ErrorCode = `DOCKER.VOLUME.NAME_CONFLICT`
+	// CodeDockerVolumeInUse 卷正被容器引用，需先停止 / 删除容器。
+	CodeDockerVolumeInUse ErrorCode = `DOCKER.VOLUME.IN_USE`
+	// CodeDockerVolumeNotFound 卷不存在。
+	CodeDockerVolumeNotFound ErrorCode = `DOCKER.VOLUME.NOT_FOUND`
+	// CodeDockerVolumeDriverUnavailable 卷驱动插件不可用。
+	CodeDockerVolumeDriverUnavailable ErrorCode = `DOCKER.VOLUME.DRIVER_UNAVAILABLE`
+
 	// ── Docker 守护进程配置（daemon.json）───────────────────
 	// CodeDockerDaemonConfigConflict 配置项互斥：如默认地址池与 bip 同时配置。
 	CodeDockerDaemonConfigConflict ErrorCode = `DOCKER.DAEMON_CONFIG.CONFLICT`
@@ -96,6 +106,11 @@ var codeDescriptions = map[ErrorCode]string{
 	CodeDockerNetworkNotFound:       `网络不存在，请刷新后重试`,
 	CodeDockerNetworkRecreateFailed: `网络已删除但重建失败，请按原配置重新创建`,
 	CodeDockerDaemonUnavailable:     `Docker 引擎不可用，请确认 Docker 已启动且 socket 可访问`,
+
+	CodeDockerVolumeNameConflict:      `卷名已存在，请换一个名称或先删除同名卷`,
+	CodeDockerVolumeInUse:             `卷正被容器使用，请先停止或删除引用它的容器`,
+	CodeDockerVolumeNotFound:          `卷不存在，请刷新后重试`,
+	CodeDockerVolumeDriverUnavailable: `卷驱动插件不可用，请确认插件已安装并启动`,
 
 	CodeDockerDaemonConfigConflict: `配置项互斥，请只保留其中一项后再保存`,
 	CodeDockerDaemonConfigInvalid:  `Docker 配置不合法，请按提示修正后再保存`,

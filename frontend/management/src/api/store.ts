@@ -106,16 +106,20 @@ export function getStoreAppDetail(id: number) {
   });
 }
 
-/** 渲染所选渠道的完整镜像地址（安装向导第 1 步实时展示，参数未填全时返回带占位结果） */
+/**
+ * 渲染所选渠道的完整镜像地址（安装向导第 1 步实时展示，参数未填全时返回带占位结果）。
+ * version 为选定的平台版本 tag：非空时参与 STORE_APP_VERSION 渲染，预览与实际安装一致。
+ */
 export function previewStoreChannelImage(
   id: number,
   channel: string,
   values: Record<string, string>,
+  version?: string,
 ) {
   return request<StoreChannelImageView>({
     url: `/store/apps/${id}/channel-image`,
     method: "POST",
-    data: { channel, values },
+    data: { channel, values, version: version || undefined },
   });
 }
 

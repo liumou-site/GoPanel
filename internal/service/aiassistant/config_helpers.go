@@ -8,23 +8,7 @@ import (
 	"time"
 
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
-	"cnb.cool/liumou178/GoPanel/internal/secret"
 )
-
-// resolveItem 解密单组配置，得到一次上游调用所需的明文参数。
-func resolveItem(item *aidata.AiConfig) (*ResolvedConfig, error) {
-	key, err := secret.Decrypt(item.APIKey, secret.ContextAIAssistantCredential)
-	if err != nil {
-		return nil, fmt.Errorf(`API Key 无法解密，请重新保存配置：%w`, err)
-	}
-	if key == `` {
-		return nil, ErrKeyMissing
-	}
-	return &ResolvedConfig{
-		Provider: item.Provider, BaseURL: item.BaseURL,
-		Model: item.Model, APIKey: key,
-	}, nil
-}
 
 func providerName(p aidata.Provider) string {
 	for _, item := range Providers() {

@@ -65,7 +65,8 @@ export function useInstallLoad(opts: {
           data.types && data.types.length > 0 ? data.types[0] : data.type,
         );
         setChannel(data.channel || "");
-        // 开源版本 tag 由 StoreRepoTags 拉取列表后回填默认值，先清掉上一次残留
+        // 平台版本 tag 由 StoreRepoTags 拉取列表后回填默认值（拉取失败保持空串 =
+        // 使用应用注册版本），先清掉上一次安装的残留选择
         setVersion("");
         form.resetFields();
         form.setFieldsValue(buildInitialValues(data.options || []));

@@ -1,5 +1,74 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-10 容器管理：网络 / 卷拆为独立标签页，卷补齐创建删除与使用容器
+
+1. 动因：网络与卷共用「网络与卷」一个标签页，两张表并排、工具栏与刷新混在一起；
+   网络只能看到名称 / 驱动 / 范围，卷只能看到名称 / 驱动 / 挂载点 —— 看不到已接入
+   容器数、占用空间与「谁在用它」，想判断能不能删还得回宿主机敲命令。
+2. 标签拆分：`views/Docker/InfraTab.tsx` 拆为 `NetworkTab.tsx` / `VolumeTab.tsx`，
+   列定义拆为 `NetworkColumns.tsx` / `VolumeColumns.tsx`，工具栏独立成
+   `NetworkToolbar.tsx` / `VolumeToolbar.tsx`；旧链接 `?tab=nv` 归一化到网络页。
+3. 网络页：列表补子网、IPv4 / IPv6 / 内部 / 可接入标记、**已接入容器数**与内置标识；
+   工具栏支持名称 / 子网搜索与驱动筛选；`bridge` / `host` / `none` 标记「内置」并禁用
+   改配置与删除，避免误操作。
+4. 卷页（新增能力）：后端补 `POST /manager/docker/volume_create` 与
+   `POST /manager/docker/volume_remove`（名称校验、重名前置校验、占用提示，新增错误码
+   `DOCKER.VOLUME.NAME_CONFLICT / IN_USE / NOT_FOUND / DRIVER_UNAVAILABLE`）；
+   前端新增创建卷弹窗（驱动 / 驱动选项 / 标签）与行内删除（使用中的卷需二次确认
+   强制删除），列表补占用空间、引用容器数、使用状态与创建时间，支持卷名 / 挂载点
+   搜索与未使用卷清理。
+5. 取数口径：网络容器数与卷引用容器由**一次容器列表**建索引，卷用量由**一次
+   `system df`** 补齐，无逐资源 inspect；任一统计失败只让对应字段显示「未统计」，
+   列表与详情照常返回。
+6. 卷详情新增「正在使用该卷的容器」表（容器名 / 状态 / 容器内路径 / 读写权限），
+   点容器名直接打开容器详情抽屉；Swagger 由 `swag init` 重新生成。
+
+### 2026-11-10 应用商店：安装版本优先取自平台 tag（CNB 走官方 SDK，无 tag 回落制品库）
+
+1. 动因：安装向导的「安装版本」列表此前只在应用声明 `open_source = true` 且填了
+   `repository` 时才加载——平台上大量未声明开源的存量应用因此永远只显示应用注册
+   的版本号；CNB 项目还走的是裸 HTTP 站点接口，与「平台交互统一走 SDK」的约定不一致。
+2. 触发条件放宽：只要应用能识别出项目地址就加载版本列表，`open_source` 不再是前提。
+   地址回退顺序为 `repository` → 描述文件所在仓库主页（自注册的 `GoPanel.toml`
+   绝对地址换算）→ `homepage`；离线导入的应用与本地目录源不产生外网请求。
+   应用视图新增 `tags_supported` / `tags_platform` 两个字段，前端据此渲染，不再用
+   `open_source` 或 `project_url` 猜测。
+3. CNB 取数 SDK 化（新增 `store_repo_tags_cnb.go`）：Git tag 走官方 SDK
+   `client.Git.ListTags`，默认站点侧匿名路径（公开仓库），失败且配置了令牌时
+   再走 OpenAPI（私有仓库）；令牌取 `GOPANEL_CNB_TOKEN`，未配置时回退
+   `GOPANEL_UPGRADE_TOKEN`。SDK 写死的 `Accept: application/vnd.cnb.api+json`
+   由 `acceptJSON` 改写为 `application/json`（站点侧匿名只认后者）。
+   GitHub / Gitee 保持原有公开 REST 取数，行为不变。
+4. 制品库 tag 回落（新增 `store_repo_tags_registry.go`）：仓库没有任何 Git tag 时，
+   从渠道镜像与编排 `image` 行解析镜像引用（剥 tag / digest），registry 属于
+   `docker.cnb.cool` 时用 SDK `client.Registries.ListPackages/ListPackageTags`
+   取镜像 tag；无令牌或取不到时静默降级，安装不受影响。
+5. 默认版本与回退：安装 / 预览请求未指定 `version` 时，后端取平台最新 tag
+   （列表首位）作为本次安装版本，覆盖 `STORE_APP_VERSION` 与安装记录；
+   拉取失败或列表为空时回退应用注册版本，并以 warning 形式说明原因（不阻断）。
+   显式提交的 `version` 仍要求命中平台列表（版本会写进镜像地址，不允许任意字符串注入）。
+   只有应用声明的镜像 / 下载地址确实引用 `${STORE_APP_VERSION}` / `${VERSION}`
+   （或二进制下载地址硬编码了描述版本）时才覆盖安装版本——镜像被钉死的应用
+   继续按镜像 tag 推导记录版本，避免记录与实际拉取的镜像脱节；显式选择时给出提示。
+6. 前端：`StoreRepoTags` 改用 `tags_supported` 渲染，标题标注平台与取数来源
+   （Git tag / 制品库镜像 tag）与数量；默认选中最新发布 tag，失败时显式清空选择
+   并提示「将回退使用应用注册的版本（x.y.z）」。
+7. 兼容性：接口路径 `GET /store/apps/:id/tags` 不变，响应新增 `source` 字段；
+   缓存仍为 60 秒进程内缓存（安装预览与安装任务共用一次远端请求），单次请求上限
+   50 条 tag；无数据库变更。
+
+### 2026-11-10 应用安装：数据库关联默认值预填并同步显示
+
+1. 安装向导「数据库」区块把 app.toml 声明的默认库名、默认账号与面板生成的随机密码预填到输入框，并在字段下方显示默认值与来源（应用声明 / 面板生成），不再只显示「留空则默认」占位提示；提供「恢复应用默认值」一键还原。
+2. 默认值计算收敛到 InstallDatabaseSection.databaseDefaults（ident 兜底按库名规则合法化，与后端 StoreDatabaseDefaultName 及随机账号规则一致）；详情加载时预填，字段组件在应用配置变化时同步回填未被用户修改的字段，手改值不覆盖。
+3. 关联 Redis / Valkey 实例仍按类型隐藏库名 / 账号 / 密码字段；单组字段拆为 InstallDatabaseGroupFields.tsx 以符合单文件行数约束。
+
+### 2026-11-10 数据库实例：连接字段按类型定义，新增 Valkey 类型
+
+1. 新建/编辑实例的连接字段改为按数据库类型声明：SQL / MongoDB 需要管理账号（远程实例密码必填，支持初始库与 TLS）；Redis / Valkey 缓存类隐藏管理账号、初始库与 TLS，只保留地址、端口、可选访问密码（requirepass）与超时，远程免密实例也能直接添加。前后端共用同一字段定义口径，切换类型时隐藏字段的残留值不再上行；宿主机一键纳管表单同步按类型隐藏账号与初始库。
+2. 实例类型新增 valkey（协议兼容 Redis），补齐类型下拉、筛选、容器探测默认端口与凭据解析、Redis 标签页实例筛选、列表标签；归一化、终端、备份与商店关联沿用既有 redis 分组口径。
+3. 修正编辑实例提交时用 id 而非 uuid 拼接口地址的问题；Swagger 由 swag init 重新生成，补充字段定义与创建校验单测。
+
 ### 2026-11-07 SSHFS：SDK 落正式版本，开机检查事件接入通知中心
 
 1. 依赖正式化：sshfs-go v0.1.0 已在上游发版（双架构单二进制 + SHA256SUMS，

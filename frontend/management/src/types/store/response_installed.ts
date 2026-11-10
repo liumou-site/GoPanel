@@ -36,6 +36,10 @@ export interface StoreInstalledItem {
   installed_by: string;
   /** 下行数据：安装时间（Unix 秒） */
   installed_at: number;
+  /** 下行数据：绑定的 AI 平台账户 UUID（空=未绑定） */
+  ai_account_uuid?: string;
+  /** 下行数据：安装时使用的 AI 模型 */
+  ai_model?: string;
   /** 下行数据：应用图标地址（来自应用描述，认不出为空） */
   icon?: string;
   /** 下行数据：分类（来自应用描述） */

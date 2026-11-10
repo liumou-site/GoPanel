@@ -4,6 +4,7 @@
 package store
 
 import (
+	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	bastiondata "cnb.cool/liumou178/GoPanel/internal/model/bastion"
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
@@ -78,6 +79,10 @@ func migrateModels() []tabler {
 		&sshfsdata.Mount{},
 		&kvdata.KV{},
 		&taskdata.Task{},
+		// AI 平台资产（平台 / 账户 / 最近一次状态与余额）
+		&aiassetdata.Platform{},
+		&aiassetdata.Account{},
+		&aiassetdata.AccountStatus{},
 		// 备份中心（账号 / 记录 / 定时计划）
 		&backupdata.BackupAccount{},
 		&backupdata.BackupRecord{},

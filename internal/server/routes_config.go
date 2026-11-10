@@ -1,0 +1,91 @@
+// routes_config.go 「配置类」与「宿主机工具」两个业务域的装配。
+//
+// 从 routes.go 拆出的原因：routes.go 只保留装配主线（引擎 / 中间件链 / 各域挂载
+// 顺序与启动副作用），按域展开的注册清单放这里，避免主线的行数随迁移域增加失控。
+//
+// 两个函数的分界是数据面：
+//   - registerSettingsAndContainerRoutes 读写面板自身配置与外部系统对接参数
+//     （数据共享、配置同步、白名单、DNS 联动、容器管理、定时任务、AI 资产）
+//   - registerHostToolRoutes             动的是宿主机本体（文件、服务、设置、数据库）
+package server
+
+import (
+	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
+
+	aiassethandler "cnb.cool/liumou178/GoPanel/internal/handler/aiasset"
+	aiassistanthandler "cnb.cool/liumou178/GoPanel/internal/handler/aiassistant"
+	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
+	backuphandler "cnb.cool/liumou178/GoPanel/internal/handler/backup"
+	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
+	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
+	databasehandler "cnb.cool/liumou178/GoPanel/internal/handler/database"
+	datasharehandler "cnb.cool/liumou178/GoPanel/internal/handler/datashare"
+	dnslinkhandler "cnb.cool/liumou178/GoPanel/internal/handler/dnslink"
+	dockerhandler "cnb.cool/liumou178/GoPanel/internal/handler/docker"
+	filehandler "cnb.cool/liumou178/GoPanel/internal/handler/file"
+	hostallowlisthandler "cnb.cool/liumou178/GoPanel/internal/handler/hostallowlist"
+	ipwhitelisthandler "cnb.cool/liumou178/GoPanel/internal/handler/ipwhitelist"
+	serviceshandler "cnb.cool/liumou178/GoPanel/internal/handler/services"
+	settingshandler "cnb.cool/liumou178/GoPanel/internal/handler/settings"
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
+	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
+	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
+	dbsvc "cnb.cool/liumou178/GoPanel/internal/service/database"
+	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
+	configsyncsvc "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
+)
+
+// registerSettingsAndContainerRoutes 装配系统设置之外的「配置类」业务域：
+// 数据共享、配置同步、IP 白名单、访问 URL 白名单、DNS 联动、容器管理（含 WS 终端）、
+// 定时任务。它们与 registerHostToolRoutes 的区别只是数据面：这里读写的是面板自身
+// 的配置与外部系统对接参数，工具域动的是宿主机。
+func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
+	// 数据共享设置（版本 / 架构 / 应用清单上报；默认开启，可在此关闭）
+	datasharehandler.New().Register(authed.Group(`/manager/settings`))
+	configsynchandler.New(configsyncsvc.ConfigSyncSvc).Register(authed.Group(`/config-sync`))
+	ipwhitelisthandler.New().Register(authed.Group(`/ip-whitelist`))
+	// 访问 URL 白名单（新前端 manager/host_allowlist 页面依赖）
+	hostallowlisthandler.New().Register(authed.Group(`/manager/host-allowlist`))
+	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
+	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(authed.Group(`/manager/dns`))
+	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）
+	dockerhandler.New(dockersvc.Svc).Register(authed.Group(`/manager/docker`))
+	// 容器 WebSocket 终端（浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；
+	// 仍置于 EntranceGuard 之后维持安全入口约束）
+	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
+	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
+	cronhandler.New().Register(authed.Group(`/cron`))
+	// AI 平台资产：内置平台初始化、后台状态/余额巡检与两套管理接口
+	if err := aiassetsvc.Svc.EnsureBuiltins(); err != nil {
+		logger.Warn(`初始化内置 AI 平台失败`, zap.Error(err))
+	}
+	aiassetsvc.Svc.StartStatusLoop()
+	aiassethandler.New(aiassetsvc.Svc).Register(authed.Group(`/aiasset`))
+	aiassistanthandler.New().Register(authed.Group(`/ai`))
+}
+
+// registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、
+// 数据库管理与导入导出。
+//
+// api 为仅过 EntranceGuard 的免登录链：浏览器 WebSocket 带不了 Authorization 头，
+// 终端类端点（容器 / 数据库）只能挂在这条链上并改由一次性票据鉴权。
+func registerHostToolRoutes(authed, api *gin.RouterGroup) {
+	// 文件管理（新前端 manager/file 页面依赖：浏览/读写/上传下载/压缩解压/权限）
+	filehandler.New(filesvc.Svc).Register(authed.Group(`/manager/file`))
+	// 系统服务管理（新前端 manager/services 页面依赖：nginx/caddy 等服务状态与生命周期）
+	serviceshandler.New().Register(authed.Group(`/manager/services`))
+	// 系统设置（新前端 manager/settings 页面依赖：当前提供自定义 DNS 设置组）
+	settingshandler.New().Register(authed.Group(`/manager/settings`))
+	// 数据库管理（新前端 manager/database 页面依赖：实例/库/账号/授权/备份恢复）
+	databasehandler.New(dbsvc.Svc).Register(authed.Group(`/manager/database`))
+	// 数据库实例 WebSocket 终端（一次性票据鉴权；仍受安全入口约束）
+	databasehandler.New(dbsvc.Svc).RegisterTerminalWS(api.Group(`/manager/database`))
+	// 导入导出（仅资产 JSON / 全量 ZIP，引用校验 + 幂等 upsert / 整库恢复）
+	assetpackhandler.New(assetpacksvc.New()).Register(authed.Group(`/assetpack`))
+	// 备份中心（应用 / 数据库 / 目录备份与恢复；启动副作用见 bootBackupCenter）
+	backuphandler.New(backupsvc.Svc).Register(authed.Group(`/backup`))
+}

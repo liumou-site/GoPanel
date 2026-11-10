@@ -16,7 +16,7 @@ import type { DockerNetworkDetail } from "@/types/docker/detail";
 import { reportError } from "@/utils/error";
 import { familySubnet, gatewayForSubnet } from "@/utils/netSubnet";
 import { SubnetFields } from "./NetworkSubnetFields";
-import { kvTextOf, parseKVText } from "./networkKV";
+import { kvTextOf, parseKVText } from "./kvText";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */

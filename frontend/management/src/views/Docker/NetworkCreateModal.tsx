@@ -5,7 +5,7 @@ import { createDockerNetwork } from "@/api/docker_network";
 import type { DockerNetworkCreateInput } from "@/types/docker/network";
 import { reportError } from "@/utils/error";
 import { gatewayForSubnet } from "@/utils/netSubnet";
-import { parseKVText } from "./networkKV";
+import { parseKVText } from "./kvText";
 import { SubnetFields } from "./NetworkSubnetFields";
 import { useDaemonIPv6 } from "./useDaemonIPv6";
 

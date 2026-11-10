@@ -11,22 +11,31 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 )
 
+// validateCreate 创建入参校验：必填字段由类型的字段定义决定（见 model.FieldsOf）。
+func validateCreate(req *database.DatabaseCreate) error {
+	fields := database.FieldsOf(req.Type)
+	if req.Name == `` || (fields.Username && strings.TrimSpace(req.Username) == ``) {
+		return ErrInvalidInput
+	}
+	if !database.ValidType(req.Type) {
+		return ErrUnsupportedType
+	}
+	if !database.ValidFrom(req.From) {
+		return fmt.Errorf(`%w: 不支持的实例来源 %s（local=本机容器 / host=宿主机安装 / remote=远程）`, ErrInvalidInput, req.From)
+	}
+	// 远程 SQL/MongoDB 实例必须提供密码；缓存类（Redis/Valkey）常免密部署，
+	// 本机容器/宿主机安装的免密服务同样允许留空（由连接测试判定是否真的免密）
+	if req.Password == `` && req.From == database.FromRemote && fields.PasswordRequiredForRemote {
+		return ErrPasswordEmpty
+	}
+	return nil
+}
+
 // Create 创建实例（先连接校验再落库）。
 func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, error) {
 	req.Name = strings.TrimSpace(req.Name)
-	if req.Name == `` || req.Username == `` {
-		return nil, ErrInvalidInput
-	}
-	if !database.ValidType(req.Type) {
-		return nil, ErrUnsupportedType
-	}
-	if !database.ValidFrom(req.From) {
-		return nil, fmt.Errorf(`%w: 不支持的实例来源 %s（local=本机容器 / host=宿主机安装 / remote=远程）`, ErrInvalidInput, req.From)
-	}
-	// 远程实例必须提供密码；本机容器/宿主机安装的免密服务允许留空
-	// （是否真的免密由连接测试判定）
-	if req.Password == `` && req.From == database.FromRemote {
-		return nil, ErrPasswordEmpty
+	if err := validateCreate(req); err != nil {
+		return nil, err
 	}
 	if _, err := s.repo.GetByName(req.Name); err == nil {
 		return nil, ErrConflict
@@ -63,14 +72,8 @@ func (s *Service) Create(req *database.DatabaseCreate) (*database.DatabaseView, 
 // 避免自动纳管静默丢失；其余校验与加密逻辑与 Create 一致。
 func (s *Service) CreateDirect(req *database.DatabaseCreate) (*database.DatabaseView, error) {
 	req.Name = strings.TrimSpace(req.Name)
-	if req.Name == `` || req.Username == `` {
-		return nil, ErrInvalidInput
-	}
-	if !database.ValidType(req.Type) {
-		return nil, ErrUnsupportedType
-	}
-	if !database.ValidFrom(req.From) {
-		return nil, fmt.Errorf(`%w: 不支持的实例来源 %s（local=本机容器 / host=宿主机安装 / remote=远程）`, ErrInvalidInput, req.From)
+	if err := validateCreate(req); err != nil {
+		return nil, err
 	}
 	item, err := s.buildItem(req)
 	if err != nil {

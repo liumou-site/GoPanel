@@ -1,12 +1,14 @@
-// store_repo_tags.go 开源应用的版本 tag 拉取：适配 GitHub / Gitee / CNB 三个平台。
+// store_repo_tags.go 应用版本 tag 拉取：适配 GitHub / Gitee / CNB 三个平台。
 //
-// 应用描述声明 open_source = true 时必须附上 repository 项目地址；面板据此
-// 实时拉取项目的 tag 列表作为「版本列表」（最新在前），无需在描述里手工维护。
-// 各平台适配：
-//   - GitHub：api.github.com/repos/<owner>/<repo>/tags（公开仓库匿名可读）
-//   - Gitee ：gitee.com/api/v5/repos/<owner>/<repo>/tags（公开仓库匿名可读）
-//   - CNB   ：cnb.cool/<slug>/-/git/tags（站点侧接口，公开仓库匿名可读，需
-//     accept: application/json；OpenAPI api.cnb.cool 需要令牌，面板场景不适用）
+// 版本列表的取数顺序见 storeAppVersionTags：
+//  1. 项目 Git tag —— GitHub / Gitee 走公开 REST 接口，CNB 走官方 SDK
+//     （client.Git.ListTags，见 store_repo_tags_cnb.go）；
+//  2. 仓库没有任何 tag 时回落 CNB 制品库的镜像 tag（见 store_repo_tags_registry.go，
+//     需要配置访问令牌）。
+//
+// 触发条件只看「能否识别出项目地址」：应用声明了 repository 就按平台拉取，
+// 未声明时用描述文件所在仓库主页兜底（自注册方式），**不再要求 open_source**——
+// 否则平台上未声明开源的存量应用永远拿不到版本列表，只能安装注册版本。
 package service
 
 import (
@@ -16,7 +18,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 )
@@ -27,17 +28,24 @@ const storeTagHTTPTimeout = 20 * time.Second
 // storeTagLimit 单次返回的版本数量上限（最新在前）
 const storeTagLimit = 50
 
-// StoreRepoTag 开源仓库的一个版本 tag。
+// 版本列表的取数来源（StoreRepoTagsResult.Source）
+const (
+	storeTagSourceGit      = `git`      // 项目 Git tag
+	storeTagSourceRegistry = `registry` // 制品库镜像 tag（Git tag 为空时的回落）
+)
+
+// StoreRepoTag 项目的一个版本 tag。
 type StoreRepoTag struct {
 	Name string `json:"name"` // tag 名（如 v1.2.3）
 	SHA  string `json:"sha"`  // 指向的提交（平台未提供时为空）
 	Date string `json:"date"` // 提交时间（RFC3339，平台未提供时为空）
 }
 
-// StoreRepoTagsResult 一个开源项目的 tag 版本列表（最新在前）。
+// StoreRepoTagsResult 一个项目的 tag 版本列表（最新在前）。
 type StoreRepoTagsResult struct {
-	RepoURL  string         `json:"repo_url"` // 项目地址（应用描述的 repository）
+	RepoURL  string         `json:"repo_url"` // 项目地址（应用描述的 repository 或兜底换算的仓库主页）
 	Platform string         `json:"platform"` // 平台标识（github / gitee / cnb）
+	Source   string         `json:"source"`   // 取数来源（git / registry）
 	Tags     []StoreRepoTag `json:"tags"`     // tag 列表（最新在前，上限 storeTagLimit）
 }
 
@@ -45,7 +53,8 @@ type StoreRepoTagsResult struct {
 type storeRepoTarget struct {
 	Platform string // github / gitee / cnb
 	Slug     string // 仓库标识（owner/repo；CNB 允许多级 namespace）
-	APIURL   string // tags 接口地址
+	Host     string // 站点基址（CNB SDK 客户端的 BaseURL，如 https://cnb.cool）
+	APIURL   string // tags 接口地址（GitHub / Gitee 的 HTTP 取数地址）
 }
 
 // storePlatformTagLabels 平台展示名（错误提示用）
@@ -105,7 +114,8 @@ func parseStoreRepoTarget(repoURL string) (*storeRepoTarget, error) {
 		return &storeRepoTarget{
 			Platform: `cnb`,
 			Slug:     slug,
-			APIURL:   `https://cnb.cool/` + slug + `/-/git/tags`,
+			Host:     storeCNBWebHost,
+			APIURL:   storeCNBWebHost + `/` + slug + `/-/git/tags`,
 		}, nil
 	default:
 		return nil, fmt.Errorf(`暂不支持的平台（%s）：仅支持 GitHub（github.com）、Gitee（gitee.com）、CNB（cnb.cool）`, host)
@@ -118,11 +128,17 @@ func storeRepoTargetOf(platform, owner, repo, apiPattern string) (*storeRepoTarg
 		return nil, fmt.Errorf(`无法从项目地址识别 %s 仓库（应为 %s.com/<owner>/<repo>）`,
 			storePlatformTagLabels[platform], platform)
 	}
-	return &storeRepoTarget{
+	host := `https://` + platform + `.com`
+	target := &storeRepoTarget{
 		Platform: platform,
 		Slug:     owner + `/` + repo,
+		Host:     host,
 		APIURL:   fmt.Sprintf(apiPattern, owner, repo),
-	}, nil
+	}
+	if platform == `gitee` {
+		target.Host = `https://gitee.com`
+	}
+	return target, nil
 }
 
 // nonEmptySegments 过滤空路径段
@@ -136,75 +152,60 @@ func nonEmptySegments(segments []string) []string {
 	return out
 }
 
-// FetchStoreRepoTags 拉取开源项目的 tag 版本列表（实时请求，最新在前）。
+// FetchStoreRepoTags 拉取项目 Git tag 版本列表（实时请求，最新在前）。
 func FetchStoreRepoTags(repoURL string) (*StoreRepoTagsResult, error) {
 	target, err := parseStoreRepoTarget(repoURL)
 	if err != nil {
 		return nil, err
 	}
-	names, err := fetchStoreTagsByPlatform(target)
+	tags, err := fetchStoreGitTags(target)
 	if err != nil {
 		return nil, fmt.Errorf(`拉取 %s 版本列表失败: %w`, storePlatformTagLabels[target.Platform], err)
 	}
-	sortStoreTags(names)
-	if len(names) > storeTagLimit {
-		names = names[:storeTagLimit]
-	}
-	result := &StoreRepoTagsResult{
-		RepoURL:  strings.TrimSpace(repoURL),
-		Platform: target.Platform,
-		Tags:     names,
-	}
-	if result.Tags == nil {
-		result.Tags = []StoreRepoTag{}
-	}
-	return result, nil
+	return newStoreRepoTagsResult(repoURL, target.Platform, storeTagSourceGit, tags), nil
 }
 
-// fetchStoreTagsByPlatform 按平台请求 tags 接口并统一为 StoreRepoTag。
-func fetchStoreTagsByPlatform(target *storeRepoTarget) ([]StoreRepoTag, error) {
+// newStoreRepoTagsResult 统一收口结果构造：排序 + 截断 + 空列表归一
+func newStoreRepoTagsResult(repoURL, platform, source string, tags []StoreRepoTag) *StoreRepoTagsResult {
+	sortStoreTags(tags)
+	if len(tags) > storeTagLimit {
+		tags = tags[:storeTagLimit]
+	}
+	if tags == nil {
+		tags = []StoreRepoTag{}
+	}
+	return &StoreRepoTagsResult{
+		RepoURL:  strings.TrimSpace(repoURL),
+		Platform: platform,
+		Source:   source,
+		Tags:     tags,
+	}
+}
+
+// fetchStoreGitTags 按平台请求 Git tag 列表并统一为 StoreRepoTag。
+func fetchStoreGitTags(target *storeRepoTarget) ([]StoreRepoTag, error) {
+	if target.Platform == `cnb` {
+		return fetchStoreCNBGitTags(target)
+	}
 	body, err := storeTagHTTPGet(target.APIURL)
 	if err != nil {
 		return nil, err
 	}
-	switch target.Platform {
-	case `github`, `gitee`:
-		// 两平台 tags 响应同构：[{name, commit:{sha}}]
-		var rows []struct {
-			Name   string `json:"name"`
-			Commit struct {
-				SHA string `json:"sha"`
-			} `json:"commit"`
-		}
-		if err := json.Unmarshal(body, &rows); err != nil {
-			return nil, fmt.Errorf(`解析 tags 响应失败: %w`, err)
-		}
-		tags := make([]StoreRepoTag, 0, len(rows))
-		for _, row := range rows {
-			tags = append(tags, StoreRepoTag{Name: row.Name, SHA: row.Commit.SHA})
-		}
-		return tags, nil
-	default: // cnb：[{name, commit:{sha, commit:{author:{date}}}}]
-		var rows []struct {
-			Name   string `json:"name"`
-			Commit struct {
-				SHA    string `json:"sha"`
-				Commit struct {
-					Author struct {
-						Date string `json:"date"`
-					} `json:"author"`
-				} `json:"commit"`
-			} `json:"commit"`
-		}
-		if err := json.Unmarshal(body, &rows); err != nil {
-			return nil, fmt.Errorf(`解析 tags 响应失败: %w`, err)
-		}
-		tags := make([]StoreRepoTag, 0, len(rows))
-		for _, row := range rows {
-			tags = append(tags, StoreRepoTag{Name: row.Name, SHA: row.Commit.SHA, Date: row.Commit.Commit.Author.Date})
-		}
-		return tags, nil
+	// GitHub / Gitee 两平台 tags 响应同构：[{name, commit:{sha}}]
+	var rows []struct {
+		Name   string `json:"name"`
+		Commit struct {
+			SHA string `json:"sha"`
+		} `json:"commit"`
 	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf(`解析 tags 响应失败: %w`, err)
+	}
+	tags := make([]StoreRepoTag, 0, len(rows))
+	for _, row := range rows {
+		tags = append(tags, StoreRepoTag{Name: row.Name, SHA: row.Commit.SHA})
+	}
+	return tags, nil
 }
 
 // storeTagHTTPGet 请求 tags 接口（JSON 响应；与商店文件拉取同一套超时/UA/限流约定）
@@ -230,36 +231,4 @@ func storeTagHTTPGet(target string) ([]byte, error) {
 		return nil, err
 	}
 	return data, nil
-}
-
-// sortStoreTags 版本形 tag（v 前缀 + 数字开头）按版本从新到旧排序，
-// 其余 tag（dev / latest 等流动标签）保持平台返回顺序排在后面。
-func sortStoreTags(tags []StoreRepoTag) {
-	sort.SliceStable(tags, func(i, j int) bool {
-		return storeTagNewer(tags[i], tags[j])
-	})
-}
-
-// storeTagNewer 判断 a 是否应排在 b 前面（版本形 tag 用 StoreVersionNewer 比较）。
-func storeTagNewer(a, b StoreRepoTag) bool {
-	aVersion, bVersion := isStoreVersionTag(a.Name), isStoreVersionTag(b.Name)
-	switch {
-	case aVersion && !bVersion:
-		return true
-	case !aVersion:
-		return false
-	case !bVersion:
-		return false
-	}
-	return StoreVersionNewer(a.Name, b.Name)
-}
-
-// isStoreVersionTag 是否为版本形 tag：剥离 v/V 前缀后以数字开头（如 v1.2.3、2024.01）。
-func isStoreVersionTag(name string) bool {
-	name = strings.TrimSpace(name)
-	name = strings.TrimPrefix(strings.TrimPrefix(name, `v`), `V`)
-	if name == `` {
-		return false
-	}
-	return name[0] >= '0' && name[0] <= '9'
 }

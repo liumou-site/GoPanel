@@ -28,6 +28,7 @@ import type {
   StoreOfflineUploadResult,
 } from "@/types/store/response";
 import { reportError } from "@/utils/error";
+import { storeVersionText } from "@/utils/storeChannel";
 import AppCard from "./AppCard";
 import OfflineUploadCard, { OFFLINE_TYPE_LABELS } from "./OfflineUploadCard";
 import "./store.css";
@@ -103,7 +104,7 @@ export default function OfflinePanel({
           {
             key: "version",
             label: "版本",
-            children: `v${result.version}`,
+            children: storeVersionText(result.version),
           },
           {
             key: "category",

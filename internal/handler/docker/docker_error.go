@@ -16,18 +16,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// networkError 把网络类操作失败翻译为 HTTP 响应。
+// infraError 把网络 / 卷类操作失败翻译为 HTTP 响应。
 //
 // action 是失败动作（如「创建网络」），用于兜底文案；用户文案一律优先取
 // service 层给出的 message —— 它比 handler 更清楚「为什么失败」。
 //
 // 状态码的取舍：
-//   - 网络不存在 → 404（资源确实不在，前端可据此刷新列表）；
+//   - 资源不存在（网络 / 卷）→ 404（确实不在，前端可据此刷新列表）；
 //   - 引擎不可用 → 503（服务依赖挂了，不是请求的错）；
 //   - 其余（入参、冲突、被占用、地址池耗尽）→ 400：
 //     这些都是「请求内容本身需要改」，用 409/422 更精细但对前端没有额外价值，
 //     统一 400 反而让前端的错误分支简单。
-func networkError(c *gin.Context, err error, action string) {
+func infraError(c *gin.Context, err error, action string) {
 	var coded *berrors.Error
 	if errors.As(err, &coded) {
 		// 挂进 gin 错误链：response 层 logs 时会带出 detail（含引擎原文），
@@ -35,7 +35,7 @@ func networkError(c *gin.Context, err error, action string) {
 		// 用户看「为什么 + 怎么办」，日志留引擎原话 —— 两边都不丢。
 		_ = c.Error(errors.New(coded.Detail()))
 		switch coded.Code {
-		case berrors.CodeDockerNetworkNotFound:
+		case berrors.CodeDockerNetworkNotFound, berrors.CodeDockerVolumeNotFound:
 			response.NotFound(c, coded.Error())
 			return
 		case berrors.CodeDockerDaemonUnavailable:

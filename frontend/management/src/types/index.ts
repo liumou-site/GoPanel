@@ -6,6 +6,7 @@
  */
 export * from "./common";
 export * from "./ai";
+export * from "./aiAsset";
 export * from "./auth";
 export * from "./bastion";
 export * from "./certificate";

@@ -82,7 +82,7 @@ func (h *Handler) NetworkDetail(c *gin.Context) {
 // VolumeDetail 卷详情。
 //
 // @Summary 卷详情
-// @Description 返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数与占用空间）
+// @Description 返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数、占用空间与正在使用该卷的容器）
 // @Tags docker
 // @Produce json
 // @Param name query string true "卷名"

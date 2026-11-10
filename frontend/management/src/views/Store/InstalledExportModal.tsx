@@ -31,6 +31,7 @@ import type {
   StoreInstalledItem,
 } from "@/types/store/response";
 import { downloadBlob } from "@/utils/format";
+import { storeVersionText } from "@/utils/storeChannel";
 import { reportError } from "@/utils/error";
 
 interface Props {
@@ -152,7 +153,7 @@ export default function InstalledExportModal({ record, onClose }: Props) {
               {
                 key: "version",
                 label: "导出版本",
-                children: `v${preview.version}`,
+                children: storeVersionText(preview.version),
               },
             ]}
           />

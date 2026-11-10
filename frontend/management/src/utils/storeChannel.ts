@@ -35,6 +35,16 @@ export function storeChannelColor(channel: string): string {
   );
 }
 
+/**
+ * 版本号展示文案：按平台 tag 安装时版本可能已带 `v` 前缀（如 v1.9.1），
+ * 统一在这里补齐 / 去重，避免已安装列表出现 `vv1.9.1`。
+ */
+export function storeVersionText(version: string): string {
+  const value = (version || "").trim();
+  if (!value) return "";
+  return /^v/i.test(value) ? value : `v${value}`;
+}
+
 /** 支持架构的展示口径（应用卡片与安装向导共用） */
 
 /** 推导支持架构所需的最小字段（应用详情、卡片、已安装项通用） */

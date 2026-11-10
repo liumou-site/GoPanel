@@ -1,177 +1,193 @@
-/** AI 助手配置视图：已保存的服务配置列表 + 添加/编辑弹窗 */
+/**
+ * AI 助手「配置」视图：展示当前绑定的平台账户，并可一键切换到其他已验证账户。
+ * 密钥、模型、状态与余额都来自 AI 平台资产，助手自身不再保存任何凭据。
+ */
 import { useState } from "react";
 import {
   Alert,
   Button,
+  Card,
   Empty,
-  Form,
-  List,
-  Popconfirm,
+  Select,
   Space,
   Tag,
   Typography,
+  message,
 } from "antd";
-import {
-  CheckCircleOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
-import type { AiConfigView } from "@/types/ai";
-import ConfigFormModal, { type AiConfigFormValues } from "./ConfigFormModal";
-import type { AiConfigState } from "./useAiConfig";
+import { ReloadOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import { refreshAiAccountStatus } from "@/api/aiAssets";
+import { reportError } from "@/utils/error";
+import type { AiBindingState } from "./useAiBinding";
 
 const { Text } = Typography;
 
+const STATUS_META: Record<string, { text: string; color: string }> = {
+  ok: { text: "正常", color: "green" },
+  slow: { text: "较慢", color: "orange" },
+  failed: { text: "失败", color: "red" },
+  unknown: { text: "未检测", color: "default" },
+};
+
 interface Props {
-  config: AiConfigState;
+  config: AiBindingState;
 }
 
 export default function ConfigPanel({ config }: Props) {
-  const [form] = Form.useForm<AiConfigFormValues>();
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<AiConfigView | null>(null);
-  const [saving, setSaving] = useState(false);
+  const navigate = useNavigate();
+  const { accounts, active, activeId, loading, switchTo, reload } = config;
+  const [testing, setTesting] = useState(false);
+  const [testText, setTestText] = useState("");
+  const [testOk, setTestOk] = useState(true);
 
-  const openAdd = () => {
-    setEditing(null);
-    form.setFieldsValue({
-      provider: "deepseek",
-      name: "",
-      api_key: "",
-      base_url: "",
-      model: "",
-    });
-    setOpen(true);
+  const verified = accounts.filter(
+    (item) => item.verified && item.enabled !== "off",
+  );
+  const platformNames = Array.from(
+    new Set(verified.map((item) => item.platform_name)),
+  );
+  const options = platformNames.map((name) => ({
+    label: name,
+    options: verified
+      .filter((item) => item.platform_name === name)
+      .map((item) => {
+        const status =
+          STATUS_META[item.status?.health_status || "unknown"] ||
+          STATUS_META.unknown;
+        const balance = item.status?.has_quota
+          ? `余额 ${item.status.total_available.toFixed(2)} ${item.status.currency || ""}`
+          : "余额未查询";
+        return {
+          label: `${item.name} · ${item.model} · ${status.text} · ${balance}`,
+          value: item.uuid,
+        };
+      }),
+  }));
+
+  const handleTest = async () => {
+    if (!activeId) return;
+    setTesting(true);
+    try {
+      const status = await refreshAiAccountStatus({
+        account_uuid: activeId,
+        kind: "health",
+      });
+      setTestOk(status.key_valid);
+      setTestText(
+        `${status.key_valid ? "连接正常" : "连接异常"} · ${status.response_ms}ms · ${status.message || "无附加信息"}`,
+      );
+      await reload();
+    } catch (err) {
+      message.error(reportError(err, "检测连接失败"));
+    } finally {
+      setTesting(false);
+    }
   };
-
-  const openEdit = (item: AiConfigView) => {
-    setEditing(item);
-    form.setFieldsValue({
-      provider: item.provider,
-      name: item.name,
-      api_key: "",
-      base_url: item.base_url,
-      model: item.model,
-    });
-    setOpen(true);
-  };
-
-  const submit = async () => {
-    setSaving(true);
-    const values = form.getFieldsValue();
-    const ok = await config.save({
-      id: editing?.id,
-      name: values.name,
-      provider: values.provider,
-      base_url: values.base_url,
-      model: values.model,
-      api_key: values.api_key,
-    });
-    setSaving(false);
-    if (ok) setOpen(false);
-  };
-
-  const providerName = (item: AiConfigView) =>
-    config.providers.find((one) => one.id === item.provider)?.name ||
-    item.provider;
 
   return (
-    <div className="ai-config-panel">
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Alert
         type="info"
         showIcon
-        className="ai-config-intro"
-        message="使用你自己的 API Key"
-        description="DeepSeek / 小米 MiMo 官方模型清单由各官方接口实时获取；选择自定义服务地址时可手填模型名。建议先测试连接再保存。"
+        message="绑定式配置"
+        description="运维助手直接使用「AI 平台账户」资产中的密钥与模型。切换账户后，下一条对话立即生效。"
       />
-      <Button
-        type="primary"
-        block
-        icon={<PlusOutlined />}
-        className="ai-config-add"
-        onClick={openAdd}
-      >
-        添加服务配置
-      </Button>
-      <List
-        className="ai-config-list"
-        loading={config.loading}
-        dataSource={config.list}
-        locale={{ emptyText: <Empty description="尚未添加 AI 服务配置" /> }}
-        renderItem={(item) => (
-          <List.Item
-            className={`ai-config-item ${item.id === config.activeId ? "is-active" : ""}`}
-            actions={[
-              <Button
-                key="activate"
-                type="text"
-                size="small"
-                icon={<CheckCircleOutlined />}
-                disabled={item.id === config.activeId}
-                onClick={() => void config.activate(item.id)}
+
+      {active ? (
+        <Card
+          size="small"
+          style={{
+            borderRadius: 14,
+            border: "1px solid rgba(37, 99, 235, 0.25)",
+            background:
+              "linear-gradient(135deg, rgba(37,99,235,0.08), rgba(14,165,233,0.04))",
+          }}
+        >
+          <Space direction="vertical" size={6} style={{ width: "100%" }}>
+            <Space wrap size={6}>
+              <strong style={{ fontSize: 15 }}>{active.name}</strong>
+              <Tag color="blue">{active.platform_name}</Tag>
+              {active.verified && <Tag color="green">已验证</Tag>}
+            </Space>
+            <Text type="secondary">
+              模型 {active.model || "未设置"} ·{" "}
+              {active.key_mask || "未设置密钥"}
+            </Text>
+            <Space wrap size={8}>
+              <Tag
+                color={
+                  (
+                    STATUS_META[active.status?.health_status || "unknown"] ||
+                    STATUS_META.unknown
+                  ).color
+                }
               >
-                {item.id === config.activeId ? "使用中" : "启用"}
-              </Button>,
-              <Button
-                key="edit"
-                type="text"
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => openEdit(item)}
-              >
-                编辑
-              </Button>,
-              <Popconfirm
-                key="delete"
-                title="删除该配置？"
-                description="删除后使用该服务的对话将不可继续"
-                okText="删除"
-                cancelText="取消"
-                onConfirm={() => void config.remove(item.id)}
-              >
-                <Button
-                  type="text"
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                >
-                  删除
-                </Button>
-              </Popconfirm>,
-            ]}
+                {
+                  (
+                    STATUS_META[active.status?.health_status || "unknown"] ||
+                    STATUS_META.unknown
+                  ).text
+                }
+              </Tag>
+              <Text type="secondary">
+                {active.status?.has_quota
+                  ? `余额 ${active.status.total_available.toFixed(2)} ${active.status.currency || ""}`
+                  : active.status?.quota_message || "余额未查询"}
+              </Text>
+            </Space>
+          </Space>
+        </Card>
+      ) : (
+        <Empty description="尚未绑定 AI 平台账户">
+          <Button
+            type="primary"
+            onClick={() => navigate("/manager/ai-accounts")}
           >
-            <List.Item.Meta
-              title={
-                <Space size={6}>
-                  <span>{item.name}</span>
-                  {item.id === config.activeId && (
-                    <Tag color="blue">当前使用</Tag>
-                  )}
-                </Space>
-              }
-              description={
-                <div className="ai-config-meta">
-                  <span>{providerName(item)}</span>
-                  <span className="ai-config-model">{item.model}</span>
-                  <Text type="secondary">{item.key_mask || "未设置密钥"}</Text>
-                </div>
-              }
-            />
-          </List.Item>
-        )}
-      />
-      <ConfigFormModal
-        form={form}
-        open={open}
-        editing={editing}
-        providers={config.providers}
-        saving={saving}
-        fetchModels={config.fetchModels}
-        test={config.test}
-        onSubmit={() => void submit()}
-        onCancel={() => setOpen(false)}
-      />
+            前往创建并验证账户
+          </Button>
+        </Empty>
+      )}
+
+      <div>
+        <Text strong>切换平台账户</Text>
+        <Select
+          showSearch
+          optionFilterProp="label"
+          style={{ width: "100%", marginTop: 8 }}
+          placeholder="选择已验证的 AI 平台账户"
+          value={activeId || undefined}
+          options={options}
+          loading={loading}
+          onChange={(value) => void switchTo(value)}
+          notFoundContent="暂无已验证账户，请先在账户资产中完成连接验证"
+        />
+        <div style={{ marginTop: 6 }}>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            仅展示已通过连接验证且启用的账户；未验证账户需先在账户资产页执行「验证连接」。
+          </Text>
+        </div>
+      </div>
+
+      <Space wrap>
+        <Button
+          icon={<ThunderboltOutlined />}
+          loading={testing}
+          disabled={!activeId}
+          onClick={() => void handleTest()}
+        >
+          检测连接
+        </Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void reload()}>
+          刷新账户状态
+        </Button>
+      </Space>
+      {testText && (
+        <Alert
+          type={testOk ? "success" : "warning"}
+          showIcon
+          message={testText}
+        />
+      )}
     </div>
   );
 }

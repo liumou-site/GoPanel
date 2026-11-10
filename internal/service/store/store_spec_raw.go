@@ -34,6 +34,7 @@ type appFileRaw struct {
 	Arch         []string                     `toml:"arch"`          // 支持架构
 	Database     *appDatabaseRaw              `toml:"database"`      // 数据库关联声明（单组写法）
 	Databases    []appDatabaseRaw             `toml:"databases"`     // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
+	AI           *appAIRaw                    `toml:"ai"`            // AI 平台账户绑定声明（安装时选择已验证账户）
 	Permissions  *permissionRaw               `toml:"permissions"`   // 特殊权限声明（ipam-go 等：host 网络 / 能力 / 宿主机系统文件）
 	Meta         map[string]map[string]string `toml:"meta"`          // 扩展元数据
 }
@@ -80,6 +81,19 @@ type appDatabaseEnvRaw struct {
 	Name     string `toml:"name"`     // 数据库名绑定的变量名（如 IPAM_GO_DB_NAM）
 	User     string `toml:"user"`     // 用户名绑定的变量名
 	Password string `toml:"password"` // 密码绑定的变量名
+}
+
+// appAIRaw AI 平台账户绑定声明原始结构：安装向导只列已验证账户，
+// 选择后由面板解密并按 Env 变量名注入应用环境。
+type appAIRaw struct {
+	Required bool         `toml:"required"` // 是否必须绑定账户
+	Env      *appAIEnvRaw `toml:"env"`      // 注入变量名覆盖
+}
+
+type appAIEnvRaw struct {
+	APIKey  string `toml:"api_key"`  // API Key 变量名
+	BaseURL string `toml:"base_url"` // 服务地址变量名
+	Model   string `toml:"model"`    // 模型名变量名
 }
 
 // channelRaw 版本类型（渠道）原始结构

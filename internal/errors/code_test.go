@@ -19,6 +19,8 @@ func TestCodeDescribe(t *testing.T) {
 		CodeDockerNetworkNameConflict, CodeDockerNetworkInUse,
 		CodeDockerNetworkNotFound, CodeDockerNetworkRecreateFailed,
 		CodeDockerDaemonUnavailable,
+		CodeDockerVolumeNameConflict, CodeDockerVolumeInUse,
+		CodeDockerVolumeNotFound, CodeDockerVolumeDriverUnavailable,
 		CodeDockerContainerNameConflict, CodeDockerImageNotFound,
 		CodeSiteTargetMissing, CodeSiteTargetNotInstalled,
 		CodeSiteTargetNotRunning, CodeSiteTargetNotWritable,

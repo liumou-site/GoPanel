@@ -15,17 +15,6 @@
   word-break: break-all;
 }
 
-.docker-infra-row {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.docker-infra-card {
-  flex: 1;
-  min-width: 320px;
-}
-
 /* 网络详情：子网分配状态紧贴子网配置表（两张表语义相连） */
 .docker-subnet-stats {
   margin-top: 8px;

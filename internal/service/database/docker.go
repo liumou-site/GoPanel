@@ -137,16 +137,22 @@ func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
 		return nil, errors.New(`容器列表获取失败: ` + err.Error())
 	}
 	probes := make([]ContainerProbe, 0, len(containers.Items))
+	// Valkey 与 Redis 协议兼容：镜像识别与凭据解析统一按 redis 口径，
+	// 否则以 valkey 类型探测时匹配不到容器、也解析不出 requirepass
+	credType := dbType
+	if strings.EqualFold(credType, `valkey`) {
+		credType = `redis`
+	}
 	for _, c := range containers.Items {
 		image := strings.ToLower(c.Image)
 		matched := false
-		switch dbType {
+		switch credType {
 		case `mysql`, `mariadb`:
 			matched = strings.Contains(image, `mysql`) || strings.Contains(image, `mariadb`)
 		case `postgresql`:
 			matched = strings.Contains(image, `postgres`)
 		case `redis`:
-			// Valkey 与 Redis 协议兼容，商店 valkey 应用注册为 redis 类型
+			// Valkey 与 Redis 协议兼容，镜像名含 redis / valkey 均可匹配
 			matched = strings.Contains(image, `redis`) || strings.Contains(image, `valkey`)
 		case `mongodb`:
 			matched = strings.Contains(image, `mongo`)
@@ -173,7 +179,7 @@ func listDatabaseContainers(dbType string) ([]ContainerProbe, error) {
 		}
 		// 从容器详情解析管理凭据（inspect 失败仅记录，不影响列表）
 		if info, ierr := dcli.ContainerInspect(ctx, c.ID, client.ContainerInspectOptions{}); ierr == nil {
-			cred := credentialsFromContainer(dbType, info.Container)
+			cred := credentialsFromContainer(credType, info.Container)
 			probe.Username, probe.Password, probe.InitialDB = cred.Username, cred.Password, cred.InitialDB
 		} else {
 			logger.Debug(`容器详情读取失败，跳过凭据填充`,
