@@ -2,15 +2,12 @@
 #  dev 构建片段（master push 使用；定义与接入都在这里）
 #
 #  ── 并发接入（2026-09-20，参考 NNIPMS 的并发模型）────────────
-#  master push 在 .cnb/dev.yml 声明**四条并行流水线**，每条只挂自己的片段：
+#  master push 在 .cnb/dev.yml 声明**三条并行流水线**，每条只挂自己的片段：
 #    dev-binary         → stages: [prepare-diag, 二进制明细步骤 ×5]
-#    website            → stages: [prepare-diag, !reference [.site-changed-cnb],
-#                                  !reference [.site-build-cnb], !reference [.site-deploy-cnb]]
-#                         （ISSUE #196：进来先判「站点产物会不会变」，不变就不构建不部署）
 #    gvt-backend        → !reference [.gvt-hook-backend-cnb]（自含 prepare-diag + 后端检查 stage）
 #    gvt-frontend       → !reference [.gvt-hook-frontend-cnb]（自含 prepare-diag + 前端检查 stage）
 #                         （ISSUE #14：直接 `gvt hook -m` 按变更模块检查，
-#                          独立平行任务 —— 判红不拦住上面两条的构建与发布；
+#                          独立平行任务 —— 判红不拦住二进制线的构建与发布；
 #                          ISSUE #59 三轮：后两条又**彼此拆开成两条流水线**，
 #                          一方判红不连带终止另一方，见下方片段注释）
 #  一条流水线只产出一类结果 ⇒ 各产物互不等待，
@@ -27,16 +24,15 @@
 #  · 2026-09-18（ISSUE #138）：push **一律**重新构建 + 推送，不做变动检测。
 #  · 2026-09-24（ISSUE #138 反悔）：改为「按路径过滤」——但只做了 **stage 级**
 #    ifModify，流水线仍会全部启动（clone + prepare-diag + 逐 stage 判），
-#    用户观感仍是「全部都在重新构建」，且官网线出现「构建 skip、部署照跑」的假失败。
+#    用户观感仍是「全部都在重新构建」，且出现「构建 skip、发布照跑」的假失败。
 #  · **2026-09-30（ISSUE #258，当前）**：升级为**两级 ifModify**——
 #      · Pipeline 级（.cnb/dev.yml，!reference 本文件的 .paths-* ）：
 #        命中才启动该条并行流水线；未命中**整条不启动**（不 clone、不占节点）；
 #      · Stage 级（下方各构建片段）：单条流水线内多 stage 的双保险，
 #        并与 Pipeline 级**同源**（同一份 .paths-*），避免两处口径漂移。
 #    效果（用户要求「如后端变动则构建后端镜像和二进制，以此类推，只构建有变化的部分」）：
-#      · 只改 Go 后端   → binary 启动，website 不启动；
-#      · 只改前端管理端 → binary 启动（go:embed 嵌入它），website 不启动；
-#      · 只改官网源码   → 只有 website 启动（判据 → 构建 → 部署）；
+#      · 只改 Go 后端   → binary 启动；
+#      · 只改前端管理端 → binary 启动（go:embed 嵌入它）；
 #      · 只改文档/无关目录 → **全部不启动**（需要时手动触发）。
 #    ⚠️ 覆盖必须充分：新增产物依赖的路径要同步补进对应 .paths-*，
 #       否则会出现「改了代码、流水线却没跑」的**假绿**（比红更难发现）。
@@ -44,7 +40,7 @@
 #  ── 执行环境（2026-09-19：自托管节点直连）────────────────────
 #  dev 线跑**根组织 ARM64 自托管构建机**（runner.namespace: group +
 #  tags: [linux, arm64, 96C512G]，见 .cnb/dev.yml），job **不声明**
-#  `docker.image` 与 `services`（website 线除外，见 .cnb/dev.yml）。
+#  `docker.image` 与 `services`。
 #  官方形态（CNB 官方文档《构建节点》「限制」原文）：
 #    「自定义 Runner 默认不开启 Docker 能力，**构建脚本直接运行在宿主机上**」。
 #  本仓库 **2026-09-30 起不再制作 / 推送任何 Docker 镜像**；
@@ -83,7 +79,7 @@
 #      （frontend/embed.go：`//go:embed all:management/dist`），
 #      故 Go 源码 + frontend/management/** + config/** 是共同输入；
 #      frontend/vitepress/**（官网）**不参与**二进制构建，一律不列入；
-#    · 官网只吃 frontend/vitepress/** 与仓库根文档 / 图标；
+#    · 官网源码（frontend/vitepress/**）与仓库根文档 / 图标不属于二进制产物；
 #    · 构建逻辑（scripts/cnb/** / .cnb/**）是
 #      **全局触发项**：改了构建逻辑而产物没更新是隐蔽故障，宁可多构建一次。
 #  ⚠️ 新增产物依赖的路径要同步补进对应集合，否则会出现「改了代码、流水线没跑」的假绿。
@@ -164,43 +160,9 @@
   - ".cnb/**"
 
 # ============================================================
-# 官网（VitePress）输入 —— 两级过滤里的**第一级**（粗筛，ISSUE #196）
-#
-#  ── 两级怎么配合（看这段再改路径集）────────────────────────
-#    ① 本路径集 = ifModify：**只决定流水线要不要启动**
-#       （未命中 → 不 clone、不占构建节点，页面上也不出现空跑）；
-#    ② scripts/cnb/site-changed.sh = **真改动判据**：决定构建 / 部署
-#       要不要真的执行 —— 它比的是「站点产物指纹」，不是文件名。
-#  于是第一级可以**放宽**（宁多一点，也不漏），精度交给第二级：
-#  少写一条路径是「改了却没启动」的假绿，多写一条只是让判据多跑 0.1 秒。
-#
-#  ── 为什么还留着这几个「站点不读」的文件 ───────────────────
-#  README.md / CHANGELOG.md / LICENSE / brand/** 都**不参与**站点构建
-#  （站点里只有指向仓库的外链，图标是导出后的 logo.png）。它们在 2026-10
-#  之前是「每次改都可能白部署一次」的元凶，现在交给判据第二次过滤：
-#  改了它们 → 流水线启动 → 判据判「站点产物未变」→ **不构建、不部署**。
-#  保留在路径集里的理由：brand/ 改了通常会顺手跑 brand/export.py 重新导出，
-#  README 的改动常伴随博客 / 文档结构调整 —— 这些「可能牵连站点」的改动
-#  先进流水线，由判据给出证据，比在路径集里猜更可靠。
-#
-#  ⚠️ 真正的硬约束只有一条：**站点构建会读的路径必须在这里**
-#     （否则流水线根本不启动，判据连跑的机会都没有）。
-#     新增站点内容来源（比如再引一份仓库根文档）→ 先补这里。
-# ============================================================
-.paths-website:
-  - "frontend/vitepress/**"
-  - "README.md"
-  - "CHANGELOG.md"
-  - "LICENSE"
-  - "logo.png"
-  - "brand/**"
-  - "scripts/cnb/**"
-  - ".cnb/**"
-
-# ============================================================
 #  dev 二进制构建 + 发布（ISSUE #238；2026-10-03 ISSUE #3 起拆明细步骤）
 #
-#  与官网线并行：master push 时用**原生交叉编译**构建三架构二进制
+#  master push 时用**原生交叉编译**构建三架构二进制
 #  （go 的 GOOS/GOARCH，不用 buildx / QEMU，ISSUE #238），
 #  发布到 Release `dev` 版本（每次覆盖同名附件）。
 #  （2026-09-30 起这是 dev 线**唯一**的代码产物。）
@@ -228,8 +190,8 @@
 #     对后续 stage 天然可见，无需 cache/artifact 机制。
 #  2. **所有步骤挂同一份 ifModify（.paths-binary）**：它们是一条链
 #     （②吃①的产物、⑤吃④的产物），命中条件必须**同生共死** ——
-#     否则会出现本仓库踩过的「构建被 skip、上传照跑 → dist 为空判红」的假失败
-#     （同 .site-deploy-cnb 那段注释的教训）。Pipeline 级 ifModify 同源。
+#     否则会出现本仓库踩过的「构建被 skip、上传照跑 → dist 为空判红」的假失败。
+#     Pipeline 级 ifModify 同源。
 #  3. **每步都额外包一层 scripts/cnb/stage-time.sh**：平台给的 stage 耗时是
 #     粗粒度；`[t] ✔ <名称> 用时 …` 让「某一步内部还有几件事」也能被 grep 到，
 #     并且**失败时也打印已耗时**（失败步骤的耗时同样有价值）。
@@ -249,7 +211,7 @@
 #
 #  ── 落点：**独立流水线 + await/resolve 协作**────────────────
 #  ① 一条**独立的并行流水线**（.base-image-cnb，挂在 .cnb/dev.yml 的
-#     push 数组里，与 dev-binary / website / gvt-* 并列）负责「依赖缓存镜像」：
+#     push 数组里，与 dev-binary / gvt-* 并列）负责「依赖缓存镜像」：
 #       · prepare   算依赖指纹（sha256(go.mod + go.sum + pnpm-lock.yaml
 #                   + Dockerfile)），判定制品库里是否已有该 tag；
 #       · build     **仅指纹未命中时**真正构建并推送（命中 = 跳过）；
@@ -461,7 +423,7 @@
 
 # 上传 Release：**独立 stage**（产物 dist/ 来自上一步）
 # ⚠️ 它必须与构建命中同一条件：否则会出现「构建被 skip、上传照跑」的假失败
-#    （本仓库历史上踩过，见下方 .site-deploy-cnb 的注释）。
+#    （本仓库历史上踩过）。
 .dev-publish-binary-cnb: &dev-publish-binary-cnb
   name: 上传二进制
   ifModify: !reference [.paths-binary]
@@ -471,122 +433,14 @@
     bash scripts/cnb/stage-time.sh "上传 Release 附件（dev）" bash scripts/cnb/dev-binary-publish.sh
 
 # ============================================================
-# 官网构建片段（VitePress → .vitepress/dist）
-# 被 .cnb/dev.yml 的 website 并行流水线单独挂载
-#
-# ── ISSUE #196：进来之后先判「站点产物会不会变」────────────────
-#  用户诉求（原文）：「PUSH 触发的官网更新需要实现判断，
-#                      只有官网真的有改动才需要部署更新」。
-#  ifModify（.paths-website）只能做到「路径命中」，而路径命中 ≠ 站点会变：
-#  README / CHANGELOG / LICENSE、没重新导出的 brand 源 SVG、
-#  没被任何页面引用的 public 资源、构建脚本本身 —— 改了它们站点一个字都不变。
-#  所以 stage 里第一步跑 scripts/cnb/site-changed.sh：
-#    · 判「无改动」→ 立刻 exit 0，构建与部署都不做（日志写明原因 + 指纹）；
-#    · 判「有改动」→ 照常构建。
-#  指纹基准来自 Git 历史里最近一次部署留下的 `site-fingerprint: <sha256>`
-#  （详见脚本头部），因此判据是**跨构建、跨节点**成立的事实，不依赖缓存。
-#
-#  ── 三个 stage 的口径必须同源（改一个就要改三个）─────────────
-#    判据 stage → 构建 stage → 部署 stage 都挂 .paths-website；
-#    「无改动」的分支在判据 stage 里就退出，后面两步由同一个判据顺带跳过。
-#    ⚠️ 千万别让某个 stage 自己再判一次而条件不同 —— 本仓库历史上就因为
-#       「构建 skip、部署照跑」得到过 `❌ 未找到官网产物目录` 的假失败。
-#  ⚠️ 新增站点内容来源要同步补进 .paths-website，否则流水线根本不启动。
-# ============================================================
-.site-changed-cnb: &site-changed-cnb
-  name: 官网改动判据
-  # 路径集见本文件 .paths-website（Pipeline 级同源引用）
-  ifModify: !reference [.paths-website]
-  script: |
-    set -e
-    # 结论为「无改动」时把本次指纹写回 commit message（只改 message、
-    # [skip ci]、不产生新 commit）：站点已经是这份产物，基准必须跟着走，
-    # 否则「每次改文档都要重新比对一次」的链条永远拉不直。
-    SITE_FINGERPRINT_STICKY=1 \
-      bash scripts/cnb/stage-time.sh "官网改动判据（站点产物指纹）" bash scripts/cnb/site-changed.sh
-
-# 官网构建片段（VitePress → .vitepress/dist）
-# 依赖上一步的判据结论（无改动时上一步已 exit 0，本 stage 自然不产生产物）
-.site-build-cnb: &site-build-cnb
-  name: 构建官网 (VitePress)
-  # 路径集见本文件 .paths-website（Pipeline 级同源引用）
-  ifModify: !reference [.paths-website]
-  script: |
-    set -e
-    # 双保险：上一步（判据 stage）已判过「真改动」才会走到这里；
-    # 若有人单独跑本 stage / 或手工触发，这里再判一次，避免「没改动也构建」。
-    if [ "$(bash scripts/cnb/site-changed.sh --quiet)" = "false" ]; then
-      echo ">>> 官网改动判据：站点产物未变 —— 跳过构建（ISSUE #196）"
-      exit 0
-    fi
-    # 国内镜像加速（npm 走国内源）
-    . scripts/cnb/mirror-env.sh
-    # 模式自适应：有节点 docker 就 docker run node 借工具链，容器模式就地执行
-    # 计时（ISSUE #3）：官网线同样要能看出「装依赖 + 构建」各占多久
-    bash scripts/cnb/stage-time.sh "官网构建（VitePress）" bash scripts/cnb/site-build.sh
-
-# 官网部署片段（腾讯云 EdgeOne Pages / Makers）
-# 依赖上一步的产物目录，凭据来自 job 的 imports（EDGEONE_API_TOKEN）
-# ⚠️ 部署是「外部可见的副作用」，不允许静默跳过：
-#    产物缺失或凭据缺失都**明确失败**（见 scripts/cnb/site-deploy.sh 头部）。
-#
-# ── ifModify 与构建 stage **同源**（ISSUE #258 修复）────────────
-#  历史 bug：本 stage 原先**没有** ifModify，而构建 stage 有 ——
-#  官网源码未变动时构建被 skip、部署照跑，脚本读不到 dist 直接判红
-#  （实测构建 cnb-4nd-1k3o7p4b2-006：只改 Go 代码，官网线却
-#   `❌ 未找到官网产物目录 frontend/vitepress/.vitepress/dist` 失败）。
-#  现在 Pipeline 级已按 .paths-website 整条拦下（未变动则流水线不启动），
-#  这里再挂同一份 .paths-website 作为 stage 级双保险：
-#  「构建与部署命中同一条件」是这对 stage 必须守住的不变量
-#  （与 .dev-build-binary-cnb 把构建+发布合并进同一 stage 同因）。
-#
-# ── ISSUE #196：部署前再判一次，且部署成功后把「基准」推到本次 commit ──
-#  · 部署前判据：与构建 stage 同一份脚本、同一份路径集 —— 三个 stage 结论必须一致，
-#    「构建没做、部署照跑」的假失败就是结论漂移造成的；
-#  · 部署成功后 SITE_FINGERPRINT_STICKY=1 把本次指纹写进 commit message
-#    （[skip ci]，只改 message、不产生新 commit）：EdgeOne 上此刻的内容
-#    就等于本次指纹对应的产物，下一次 push 直接拿它比对。
-#    部署**失败**则绝不写回 —— 站点还是旧的那份，基准也得留在旧的那份，
-#    否则下一次 push 会被误判「无改动」，官网从此停跟。
-.site-deploy-cnb: &site-deploy-cnb
-  name: 部署官网到 EdgeOne
-  ifModify: !reference [.paths-website]
-  script: |
-    set -e
-    # ── EdgeOne 账号额度用尽时是否判红（ISSUE #208）───────────────
-    #  默认 **不设** = 判红：官网是 push 线一等产物，「静默停更」比红更贵。
-    #  额度是**账号级**的（Build count exceeds monthly limit 按账号算，不按项目），
-    #  用完只能等下个计费周期或在控制台提额 —— 这段时间里每次 push 都会红。
-    #  真要临时放行：在这里设 `export SITE_DEPLOY_ALLOW_QUOTA_FAIL=1`
-    #  （脚本的额度分支会读它：告警跳过、不判红，指纹同步写回，恢复后不会突然补更）。
-    if [ "$(bash scripts/cnb/site-changed.sh --quiet)" = "false" ]; then
-      echo ">>> 官网改动判据：站点产物未变 —— 跳过部署（ISSUE #196）"
-      exit 0
-    fi
-    . scripts/cnb/mirror-env.sh
-    # 计时（ISSUE #3）：部署是对外可见的副作用，耗时同样要可见
-    # ⚠️ 退出码 75 = 额度类失败已被放过（ISSUE #219）：`set -e` 会把这条也掐断，
-    #    所以先兜住再判断 —— 「不判红」只是不判红，不能顺手把基准写回去。
-    _deploy_rc=0
-    bash scripts/cnb/stage-time.sh "官网部署（EdgeOne Pages）" bash scripts/cnb/site-deploy.sh || _deploy_rc=$?
-    if [ "$_deploy_rc" = "75" ]; then
-      echo ">>> 额度类失败已按告警放过（站点未更新）—— 保留旧指纹基准，恢复后仍会补部署"
-      exit 0
-    fi
-    [ "$_deploy_rc" = "0" ] || exit "$_deploy_rc"
-    # 部署成功才更新基准（失败时上一条已中断，不会走到这里）
-    SITE_FINGERPRINT_STICKY=1 bash scripts/cnb/site-changed.sh --quiet >/dev/null
-    echo ">>> 部署基准已更新（site-fingerprint 写回本次 commit message）"
-
-# ============================================================
 #  gvt 规范检查 stage 片段（ISSUE #14，master push 的第三条并行流水线）
 #
-#  ── 为什么是「平行任务」而不是加进 dev-binary / website ──────
+#  ── 为什么是「平行任务」而不是加进 dev-binary ──────────────
 #   用户诉求：规范检查要跑，但**不许影响构建发布**。
-#   加进现有流水线就变成串联 —— 门禁一红，二进制构建与官网部署全部
+#   加进现有流水线就变成串联 —— 门禁一红，二进制构建与发布全部
 #   skipped（本仓库 lint-check 串在 stages 首位时就是这样，见 .cnb/checks.yml
-#   里 ISSUE #163 的注释）。因此它与那两条**并列**：
-#   各自独立的工作区与状态，谁红都不影响另外两条。
+#   里 ISSUE #163 的注释）。因此它与二进制线**并列**：
+#   各自独立的工作区与状态，谁红都不影响另一方。
 #
 #  ── 怎么跑的：直接用 gvt 官方检查镜像（ISSUE #38）──────────
 #   用户订正诉求：「要直接调用 gvt 且使用 -m 语义，如果前端变更就检查前端，
@@ -654,7 +508,7 @@
 #  ── 三个层级的边界，别记混（本仓库三层都用到，各管一件事）──
 #    · 并行流水线（本文件 / .cnb/dev.yml 的 push 数组）
 #        → 互不等待；**「各自独立、不放在一起」落在这里**
-#    · 「多条并行流水线」（.cnb/dev.yml 的 dev-binary / website / gvt-*）
+#    · 「多条并行流水线」（.cnb/dev.yml 的 dev-binary / gvt-*）
 #        → 不同产物之间互不等待（ISSUE #14：规范检查不拦住构建发布）
 #    · 一条流水线内的 stage（数组）
 #        → 顺序执行；本文件的两条 gvt 流水线都只有「自检 + 一个检查 stage」两步

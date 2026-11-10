@@ -146,7 +146,11 @@ export default function AiPlatformPage() {
       key: "counts",
       render: (_: unknown, row) => (
         <Space size={6}>
-          <Tag color="geekblue">{row.models?.length || 0} 个模型</Tag>
+          {row.models?.length ? (
+            <Tag color="geekblue">{row.models.length} 个模型</Tag>
+          ) : (
+            <Tag color="default">模型清单未同步</Tag>
+          )}
           <Tag>{row.account_count} 个账户</Tag>
         </Space>
       ),

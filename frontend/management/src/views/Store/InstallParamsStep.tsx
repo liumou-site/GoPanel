@@ -26,9 +26,11 @@ import type { StoreAppPermissions, StoreChannel } from "@/types/store/options";
 import type { DatabaseOption } from "@/types/database/response";
 import { formatDate } from "@/utils/format";
 import {
+  resolveStoreChannel,
   storeArchText,
   storeChannelColor,
   storeChannelLabel,
+  storeChannelRollingTag,
 } from "@/utils/storeChannel";
 import ChannelImagePreview from "./ChannelImagePreview";
 import DynamicOptionForm from "./DynamicOptionForm";
@@ -182,6 +184,8 @@ export default function InstallParamsStep({
         detail={detail}
         version={version}
         onVersionChange={onVersionChange}
+        rollingTag={storeChannelRollingTag(channelList, channel)}
+        channelLabel={resolveStoreChannel(channelList, channel)?.label}
       />
       <ChannelImagePreview
         appId={appId}

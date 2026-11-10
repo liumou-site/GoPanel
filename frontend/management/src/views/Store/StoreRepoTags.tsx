@@ -8,7 +8,7 @@
  * 拉取失败时明确回退「应用注册的版本」，只提示不阻断安装。
  */
 import { useEffect, useState } from "react";
-import { Alert, Select, Spin, Typography } from "antd";
+import { Alert, Select, Spin, Tag, Typography } from "antd";
 import type { StoreAppItem, StoreRepoTagsResult } from "@/types/store/response";
 import { getStoreAppTags } from "@/api/store";
 import { reportError } from "@/utils/error";
@@ -25,12 +25,21 @@ interface StoreRepoTagsProps {
   version: string;
   /** 版本变更回调（向导提交计划与安装时随请求上传） */
   onVersionChange: (tag: string) => void;
+  /**
+   * 当前渠道的滚动标签（开发版 dev 等）：非空时镜像 tag 固定跟随该标签，
+   * 不再展示「安装版本」下拉（版本 tag 不参与镜像渲染）。
+   */
+  rollingTag?: string;
+  /** 当前渠道展示名（滚动标签提示用） */
+  channelLabel?: string;
 }
 
 export default function StoreRepoTags({
   detail,
   version,
   onVersionChange,
+  rollingTag,
+  channelLabel,
 }: StoreRepoTagsProps) {
   const [result, setResult] = useState<StoreRepoTagsResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,8 +47,17 @@ export default function StoreRepoTags({
 
   const supported = !!detail.tags_supported;
   const registeredVersion = detail.version || "";
+  const rolling = (rollingTag || "").trim();
 
   useEffect(() => {
+    // 滚动标签渠道（开发版）：镜像 tag 由渠道固定，版本 tag 不参与渲染
+    if (rolling) {
+      onVersionChange("");
+      setResult(null);
+      setLoading(false);
+      setError("");
+      return;
+    }
     if (!supported) return;
     let cancelled = false;
     setLoading(true);
@@ -63,9 +81,32 @@ export default function StoreRepoTags({
     return () => {
       cancelled = true;
     };
-  }, [supported, detail.id, onVersionChange]);
+  }, [supported, detail.id, onVersionChange, rolling]);
 
-  if (!supported) return null;
+  if (!supported && !rolling) return null;
+  if (rolling) {
+    return (
+      <div style={{ marginBottom: 16 }}>
+        <div className="store-form-group">
+          安装版本
+          <Typography.Text
+            type="secondary"
+            style={{ fontWeight: 400, marginLeft: 8 }}
+          >
+            跟随{channelLabel || "当前"}渠道的滚动标签
+          </Typography.Text>
+        </div>
+        <Tag color="purple">{rolling}</Tag>
+        <Typography.Paragraph
+          type="secondary"
+          style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
+        >
+          该版本类型的镜像标签固定为 {rolling}（滚动更新），不随平台版本 tag
+          变化；需要按发布版本安装请切换到稳定版
+        </Typography.Paragraph>
+      </div>
+    );
+  }
 
   const platformLabel =
     platformLabels[detail.tags_platform || result?.platform || ""] || "平台";

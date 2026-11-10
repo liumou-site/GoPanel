@@ -33,6 +33,8 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 		Compose:      s.Compose,
 		Requires:     s.Requires,
 		Arch:         s.Arch,
+		Dev:          s.DevEnabled,
+		DevTag:       s.DevTag,
 	}
 	if s.Binary != nil {
 		out.Binary = &exportBinary{
@@ -90,7 +92,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 	}
 	for _, ch := range s.Channels {
 		out.Channels = append(out.Channels, exportChannel{
-			Name: ch.Name, Label: ch.Label, Image: ch.Image,
+			Name: ch.Name, Label: ch.Label, Image: ch.Image, Tag: ch.Tag,
 			Description: ch.Description, Default: ch.Default,
 		})
 	}

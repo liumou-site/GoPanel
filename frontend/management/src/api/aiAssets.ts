@@ -4,6 +4,7 @@ import { request } from "@/api/client";
 import type {
   AiAccountQuery,
   AiAccountSave,
+  AiModelProbeInput,
   AiPlatformSave,
   AiRefreshInput,
   AiRefreshKind,
@@ -32,6 +33,15 @@ export function saveAiPlatform(data: AiPlatformSave) {
 
 export function deleteAiPlatform(uuid: string) {
   return request<null>({ url: `${BASE}/platforms/${uuid}`, method: "DELETE" });
+}
+
+/** 实时拉取平台官方模型清单（不落库）：账户表单取候选模型用 */
+export function probeAiPlatformModels(uuid: string, data: AiModelProbeInput) {
+  return request<string[]>({
+    url: `${BASE}/platforms/${uuid}/models`,
+    method: "POST",
+    data,
+  });
 }
 
 export function syncAiPlatformModels(uuid: string, accountUuid: string) {

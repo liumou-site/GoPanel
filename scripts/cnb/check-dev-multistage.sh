@@ -119,30 +119,16 @@ if grep -qE '^\s*-\s*docker\s*$' .cnb/dev.yml; then
 else
 	ok ".cnb/dev.yml 未声明 services: [docker]（规避自托管 dind 挂载缺陷）"
 fi
-# website 线的 docker.image 是「模式自适应」开关（官网线专属例外，见 .cnb/dev.yml 注释）
-site_job_image="$(awk '
-  /^    - name: /{ nm=$3 }
-  /^      docker:[[:space:]]*$/{ injob=1; job=nm }
-  /^        image:/{ if (injob && job=="website" && $2 != "") print $2 }
-' .cnb/dev.yml)"
-if [ -n "$site_job_image" ]; then
-	ok ".cnb/dev.yml 的 website 线声明 docker.image（模式自适应开关，官网线专属例外）"
+# 官网线已于 2026-11-10 整条移除（.cnb/dev.yml 不再有 website job）：
+# 原先这里断言「website 线必须声明 job 级 docker.image（node 系）」——
+# 那条流水线连同 .paths-website / .site-{changed,build,deploy}-cnb 片段
+# 与 scripts/cnb/site-*.sh 一起删除，断言随之失效。这里改为**反向红线**：
+# 官网线不得被悄悄加回来（要恢复须走一次显式的设计评审，不是复制粘贴）。
+if grep -qE "^    - name: website[[:space:]]*$" .cnb/dev.yml; then
+	bad ".cnb/dev.yml 又出现了 website 流水线 —— 官网部署已于 2026-11-10 移除，恢复前请先确认部署目标与凭据"
 else
-	bad ".cnb/dev.yml 的 website 线缺少 docker.image —— 官网线在容器模式节点上将拿不到 node"
+	ok ".cnb/dev.yml 不含 website 流水线（官网部署已移除）"
 fi
-# 判据：镜像的**最后一段**（去掉 tag）里出现 node 才算 node 系。
-# ⚠️ 不能只认 `node:*` 简名：2026-10 起组织口径是统一走内部制品库
-#    （`docker.cnb.cool/liumou_site/docker/node:latest`，见 .cnb/env.yml），
-#    旧判据在这里恒红 —— 与本次改动无关的历史红项，顺手修掉。
-_site_image_repo="${site_job_image%%:*}"
-case "${_site_image_repo##*/}" in
-node)
-	ok ".cnb/dev.yml 的 website 线用 node 系镜像（$site_job_image，官网线不编译 Go、不构建镜像）"
-	;;
-*)
-	bad ".cnb/dev.yml 的 website 线 docker.image 不是 node 系（实际: ${site_job_image:-空}）—— 官网线只需要 Node 工具链"
-	;;
-esac
 # 二进制构建 stage 本体（.cnb/release-stages.yml 的 .release-build-binaries-cnb）
 # 必须走 build-binaries.sh，且不得再出现 buildx 调用。
 if grep -q 'build-binaries.sh' .cnb/release-stages.yml; then
@@ -437,8 +423,8 @@ if [ -f "$GVT_CHECK" ]; then
 	#     探针要一并喂 gvt_with_timeout 与日志路径（新版签名 pull_image <镜像> <日志>）。
 	if _pull_body="$(sed -n '/^pull_image()/,/^}/p' "$GVT_CHECK")" && [ -n "$_pull_body" ]; then
 		# ⚠️ 2026-10-14（ISSUE #174）：拉取的「等待上界 + 重试」已收敛到
-		#    scripts/cnb/toolchain-image.sh 的 cnb_pull_image（gvt 线 / 二进制线 /
-		#    官网线共用一份，见该文件头部）。探针因此要一并喂**那个**实现，
+		#    scripts/cnb/toolchain-image.sh 的 cnb_pull_image（gvt 线 / 二进制线
+		#    共用一份，见该文件头部）。探针因此要一并喂**那个**实现，
 		#    否则拉取一被抽走就查不到 `pull <镜像>` 到底有没有到引擎 ——
 		#    断言对象是「行为」，不是「哪一行调用了 gvt_with_timeout」。
 		_timeout_body="$(sed -n '/^gvt_with_timeout()/,/^}/p' "$GVT_CHECK")"
@@ -1141,8 +1127,7 @@ for _pair in "gvt-hook-backend-cnb:gvt-backend" "gvt-hook-frontend-cnb:gvt-front
 done
 # 反向红线：规范检查不得被塞进 ①② 的 stages（塞回去 = 判红就 skipped 交付链）
 for _bin in .dev-build-frontend-install-cnb .dev-build-frontend-compile-cnb \
-	.dev-build-backend-deps-cnb .dev-build-backend-compile-cnb .dev-publish-binary-cnb \
-	.site-changed-cnb .site-build-cnb .site-deploy-cnb; do
+	.dev-build-backend-deps-cnb .dev-build-backend-compile-cnb .dev-publish-binary-cnb; do
 	# 段提取：从**键行本身**（`^<key>:`）开始，到下一个顶层键（行首非空白）为止。
 	# ⚠️ 两个坑都要避：起点不能靠 index 在注释里误命中；终点必须真的截断，
 	#    否则会把后面所有片段都吞进来（gvt 片段就在文件末尾）。

@@ -270,7 +270,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 | 类别 | 技术 |
 |------|------|
 | 站点框架 | VitePress 1.6 |
-| 部署 | 腾讯云 EdgeOne Pages（CNB 流水线 master push 时构建部署） |
+| 部署 | 人工 / 其他渠道发布 `dist`（原 CNB 官网页流水线已于 2026-11-10 移除） |
 | 本地预览 | `cd frontend/vitepress && pnpm install && pnpm run dev` |
 | 图标与配色 | `brand/`（唯一来源，`python3 brand/export.py` 导出各处位图） |
 

@@ -102,6 +102,8 @@ export interface StoreChannel {
   label: string;
   /** 该渠道对应的镜像（可引用安装参数） */
   image: string;
+  /** 滚动标签：非空表示该渠道镜像 tag 固定跟随该值（如开发版 dev），不随版本 tag 变化 */
+  tag?: string;
   /** 下行数据：渠道说明 */
   description: string;
   /** 是否缺省渠道 */

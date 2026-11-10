@@ -42,69 +42,34 @@ pnpm run preview    # 预览构建产物
 - **准确性优先**：命令行参数 / 环境变量 / 接口以代码为准
   （`internal/app/usage.go`、`internal/config/env.go`），不要照抄旧文档
 
-## 构建与部署（CNB 流水线）
+## 发布（流水线已移除，2026-11-10）
 
-`master` push 会触发 `.cnb/dev.yml` 的 `website` 并行流水线，共三步：
+原先 `master` push 会触发 `.cnb/dev.yml` 的 `website` 并行流水线
+（改动判据 → VitePress 构建 → 上传腾讯云 EdgeOne Pages，ISSUE #196 的
+「站点产物指纹」逻辑见 Git 历史）。按「流水线移除官网部署任务」的要求，
+整条官网线已删除：
 
-| 阶段 | 脚本 | 说明 |
-|------|------|------|
-| 改动判据 | `scripts/cnb/site-changed.sh` | 站点产物会不会变？不变就到此为止 |
-| 构建 | `scripts/cnb/site-build.sh` | 构建 VitePress 站点 |
-| 部署 | `scripts/cnb/site-deploy.sh` | 上传到腾讯云 EdgeOne Pages 项目 `gopanel-website` |
+- 删除 `.cnb/dev.yml` 的 `website` job；
+- 删除 `.cnb/dev-produce.yml` 的 `.paths-website`、
+  `.site-changed-cnb`、`.site-build-cnb`、`.site-deploy-cnb` 片段；
+- 删除 `.cnb/checks.yml` 的 `.check-site-changed-cnb` 自检与
+  `.cnb/release.yml` 里的对应 stage；
+- 删除 `scripts/cnb/site-changed.sh`、`site-build.sh`、`site-deploy.sh`、
+  `check-site-changed.sh`；
+- `scripts/cnb/check-dev-multistage.sh` 改为反向红线：`website` 流水线
+  不得被悄悄加回来。
 
-### 只有官网真的有改动才部署（ISSUE #196）
-
-改 README 一个错字、补一条 CHANGELOG、换个 `brand/*.svg` 但没重新导出——
-这些改动**不会让站点变**，以前却各会白跑一次构建 + 一次 EdgeOne 部署
-（额度按账号算，很贵）。现在多了一道判据：
-
-- **比指纹，不比文件名**：站点构建真正会读的每个文件
-  （`frontend/vitepress/` 下源码 + 被页面/配置引用的 `public/` 资源 + 仓库根 `logo.png`）
-  各取 SHA-256，汇成一个「站点产物指纹」；
-- **和上次部署的那份比**：基准来自 Git 历史里最近一次部署留下的
-  `site-fingerprint: <sha256>` 标记（在 commit message 里，随仓库走、
-  可 `git log --grep site-fingerprint` 审计，不依赖缓存）；
-- **结论**：指纹没变就不构建、不部署，日志里直接写出原因与两个指纹；
-  指纹变了才构建部署，**部署成功后**才把本次指纹写回 commit message
-  （`[skip ci]`，只改 message、不产生新 commit）作为下次的基准。
-  部署失败则不写回——站点还是旧的那份，基准也得留在旧的那份。
-
-强制补一次部署（排障 / 手工触发）：给 `website` 流水线设 `SITE_FORCE_DEPLOY=1`。
-
-判据本身有门禁盯着（`scripts/cnb/check-site-changed.sh`，在 PR 与发布流水线里跑）：
-它用真实文件操作 + 真实 git 历史验证「站内内容改动必判有改动；
-README / CHANGELOG / LICENSE / 未引用资源 / 构建脚本的改动必判无改动」。
-
-要点：
-
-- 跑**根组织 ARM64 自托管构建机**（与二进制线同一落点）
-- job 声明 `docker: {image: docker.cnb.cool/liumou_site/docker/node:latest}` 作为**模式自适应开关**：
-  宿主机直跑节点上被平台忽略（脚本改走 `docker run <同一镜像>`），
-  容器模式节点上生效（脚本就地执行）
-- 凭据 `EDGEONE_API_TOKEN` 由 job 的 `imports` 提供
-  （`https://cnb.cool/liumou178/secrets/-/blob/main/envs.yml`，ISSUE #178 起随仓库迁到个人命名空间），
-  缺失时**明确失败**
-- 部署命令为 `npx -y edgeone@latest makers deploy <dist> -n <项目名> -t <token>`
-  （子命令是 `makers`，`pages` 只是已废弃别名）
-- 需要新增/修改部署目标时改 `scripts/cnb/site-deploy.sh` 的默认值
-  （`EDGEONE_PROJECT_NAME` 等，均可用环境变量覆盖）
-
-排障（本地只校验不部署）：
+站点源码与文档写作流程不受影响，官网此后由人工 / 其他渠道发布：
 
 ```bash
-EDGEONE_API_TOKEN=x SITE_DEPLOY_DRY_RUN=1 bash scripts/cnb/site-deploy.sh
+cd frontend/vitepress
+pnpm install
+pnpm run build      # 产出 .vitepress/dist，交给任意静态托管即可
 ```
 
-排障（部署判红怎么看）：
+> 若将来要恢复自动发布，请先确认部署目标与凭据（`EDGEONE_API_TOKEN`），
+> 再按 `.cnb/dev-produce.yml` 头部的片段约定重新加一条独立流水线。
 
-| 日志特征 | 根因 | 处理 |
-|----------|------|------|
-| `Build count exceeds monthly limit` | EdgeOne 账号的每月构建/部署次数用尽（按账号算，不按项目），与代码无关 | 控制台看用量、等下个计费周期或升套餐；临时可给 website 流水线设 `SITE_DEPLOY_ALLOW_QUOTA_FAIL=1` 让它只告警 |
-| `❌ 未找到官网产物目录` | 构建 stage 被 skip（ifModify 与部署不同源）、产物没生成 | 检查 `.paths-website` 是否覆盖本次改动 |
-| `>>> 官网改动判据：站点产物未变 … 跳过构建` | 正常行为：本次改动没进站点（ISSUE #196） | 若确认站点该变，看日志里两个指纹，用 `SITE_FORCE_DEPLOY=1` 强制补一次 |
-| `❌ 工具链镜像不可用` | 拉官网 node 镜像失败（registry 波动） | 用 `CNB_IMAGE_PULL_RETRY` 放大重试次数后重跑 |
-
-> `SITE_DEPLOY_ALLOW_QUOTA_FAIL=1` 只是临时放行：开久了官网会静默停更，额度恢复后要记得撤掉。
 
 ## 与仓库内文档的关系
 

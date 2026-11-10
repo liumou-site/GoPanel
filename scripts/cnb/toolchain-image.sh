@@ -26,8 +26,8 @@
 #  ── 各调用点原先差在哪 ──────────────────────────────────────
 #  scripts/cnb/gvt-hook-check.sh 自 2026-10-06（ISSUE #51）起就是
 #  「每次都强制拉取」，但**没有重试**（`gvt_with_timeout ... pull` 一次定生死）；
-#  二进制线（build-binaries.sh 的 docker_env）与官网线（site-build / site-deploy）
-#  则**完全依赖 docker run 的隐式拉取** —— 这两处连「拉的是哪面镜像」都没写进日志。
+#  二进制线（build-binaries.sh 的 docker_env）
+#  则**完全依赖 docker run 的隐式拉取** —— 连「拉的是哪份镜像」都没写进日志。
 #  本文件一次补齐：统一「显式拉取 + 上界 + 有限重试 + 失败即明确报错」。
 #
 #  ⚠️ 不降级用本地旧层：镜像更新后本地旧层会让构建/检查结论与当前版本脱节。

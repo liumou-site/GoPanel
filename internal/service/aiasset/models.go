@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
 )
 
@@ -34,6 +35,43 @@ func (s *Service) FetchModels(r *Resolved) ([]string, error) {
 	s.modelsCache[cacheKey] = modelCacheEntry{models: models, expire: time.Now().Add(modelsCacheTTL)}
 	s.modelsMu.Unlock()
 	return append([]string{}, models...), nil
+}
+
+// ProbeModels 用「平台配置 + 调用方现场给的密钥」实时拉取官方 /models 清单。
+//
+// 只读：既不回写平台记录也不要求账户已验证 —— 账户表单填模型时要能在保存前
+// 拿到候选（此时库里还没有这个密钥）。APIKey 留空但给了 AccountUuid 时，复用
+// 该账户已保存的密钥（编辑态不用重填密钥也能刷新候选）。
+func (s *Service) ProbeModels(platformUuid string, req *aiassetdata.ProbeModelsRequest) ([]string, error) {
+	platform, err := s.repo.GetPlatform(platformUuid)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	if req == nil {
+		req = &aiassetdata.ProbeModelsRequest{}
+	}
+	key := strings.TrimSpace(req.APIKey)
+	base := firstNonEmpty(req.BaseURL, platform.BaseURL)
+	modelsURLValue := platform.ModelsURL
+	if key == `` && strings.TrimSpace(req.AccountUuid) != `` {
+		resolved, rerr := s.Resolve(strings.TrimSpace(req.AccountUuid))
+		if rerr != nil {
+			return nil, rerr
+		}
+		if resolved.PlatformUuid != platform.Uuid {
+			return nil, fmt.Errorf(`%w：该账户不属于当前平台`, ErrInvalidInput)
+		}
+		key, base = resolved.APIKey, firstNonEmpty(req.BaseURL, resolved.BaseURL)
+		modelsURLValue = firstNonEmpty(platform.ModelsURL, resolved.ModelsURL)
+	}
+	if key == `` {
+		return nil, ErrKeyMissing
+	}
+	return s.FetchModels(&Resolved{
+		PlatformUuid: platform.Uuid, PlatformKey: platform.Key, PlatformName: platform.Name,
+		BaseURL: strings.TrimRight(base, `/`), ModelsURL: modelsURLValue,
+		AuthMode: platform.AuthMode, APIKey: key,
+	})
 }
 
 func (s *Service) fetchModelsRaw(url string, r *Resolved) ([]string, error) {

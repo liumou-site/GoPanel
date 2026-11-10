@@ -13,12 +13,26 @@ export interface AiPlatformSave {
   api_type?: string;
   auth_mode?: string;
   default_model?: string;
+  /**
+   * 可用模型清单：只由官方 /models 接口同步写入，前端表单不提交该字段
+   * （留空 = 保留库里已同步的结果）。
+   */
   models?: string[];
   icon?: string;
   website_url?: string;
   api_key_url?: string;
   remark?: string;
   sort?: number;
+}
+
+/**
+ * 拉取官方模型清单（只读，不落库）。
+ * api_key 留空时复用 account_uuid 已保存的密钥。
+ */
+export interface AiModelProbeInput {
+  account_uuid?: string;
+  api_key?: string;
+  base_url?: string;
 }
 
 /** 新增/编辑账户；api_key 留空沿用已保存密钥 */

@@ -1,4 +1,4 @@
-/** AI 平台表单弹窗：接口地址、鉴权、注入变量与模型清单 */
+/** AI 平台表单弹窗：接口地址、鉴权与注入变量（模型清单只由官方接口同步，不在此手填） */
 import { useEffect } from "react";
 import { Form, Input, InputNumber, Modal, Select } from "antd";
 import type { AiPlatform, AiPlatformSave } from "@/types/aiAsset";
@@ -19,7 +19,7 @@ export default function PlatformFormModal(props: Props) {
     if (!open) return;
     form.setFieldsValue(
       editing
-        ? { ...editing, models: editing.models || [] }
+        ? { ...editing }
         : {
             key: "",
             name: "",
@@ -31,7 +31,6 @@ export default function PlatformFormModal(props: Props) {
             api_type: "openai_completions",
             auth_mode: "bearer",
             default_model: "",
-            models: [],
             sort: 100,
           },
     );
@@ -42,7 +41,6 @@ export default function PlatformFormModal(props: Props) {
     onSubmit({
       ...values,
       uuid: editing?.uuid,
-      models: values.models || [],
       sort: values.sort ?? 100,
     });
   };
@@ -117,17 +115,6 @@ export default function PlatformFormModal(props: Props) {
         </Form.Item>
         <Form.Item name="default_model" label="默认模型">
           <Input placeholder="如 deepseek-chat" />
-        </Form.Item>
-        <Form.Item
-          name="models"
-          label="可选模型清单"
-          extra="输入后回车添加；也可在列表页用账户密钥同步官方清单"
-        >
-          <Select
-            mode="tags"
-            tokenSeparators={[","]}
-            placeholder="deepseek-chat, deepseek-reasoner"
-          />
         </Form.Item>
         <Form.Item name="sort" label="排序（越小越靠前）">
           <InputNumber min={0} max={9999} style={{ width: "100%" }} />

@@ -138,8 +138,9 @@ func (s *StoreService) markInstallPending(app *storedata.App, req *StoreApplyReq
 		return
 	}
 	if err := repositorySetStoreInstalled(app.Id, &StoreInstallResult{
-		Ident:   app.Ident,
-		Version: app.Version,
+		Ident: app.Ident,
+		// 版本取用户在向导里选定的 tag（开发版取滚动标签），不是描述文件的兜底版本
+		Version: storePendingVersion(app, req),
 		// 类型在任务创建时就固化：卸载分派按记录 Type 判断（binary 走 systemd
 		// 链路），留空会落到应用主类型 / 单元文件推断，多类型应用可能判错
 		Type:        req.Type,

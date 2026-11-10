@@ -143,6 +143,11 @@ func storeAppTagsSupported(app *storedata.App) (bool, string) {
 //   - 请求不带 version：取平台最新 tag（列表首位），平台不可用 / 应用镜像不随
 //     版本变化时返回空串，由调用方沿用应用注册版本。
 func resolveStoreAppVersion(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest) (string, []string, error) {
+	// 渠道声明了滚动标签（如开发版 dev）：镜像 tag 固定跟随该标签，
+	// 安装版本不参与镜像渲染，忽略请求携带的 tag（不再校验平台版本列表）
+	if storeChannelHasRollingTag(spec, req.Channel) {
+		return ``, nil, nil
+	}
 	tag := strings.TrimSpace(req.Version)
 	result, err := storeVersionTagFetcher(app, spec)
 	if tag != `` {
@@ -229,8 +234,11 @@ func storeAppConsumesVersion(spec *StoreAppSpec) bool {
 }
 
 // storeTextHasVersionPlaceholder 文本是否引用版本占位符
+// （STORE_IMAGE_TAG 同样随安装版本变化：稳定版取版本 tag，开发版取滚动标签）
 func storeTextHasVersionPlaceholder(text string) bool {
-	return strings.Contains(text, `${STORE_APP_VERSION}`) || strings.Contains(text, `${VERSION}`)
+	return strings.Contains(text, `${STORE_APP_VERSION}`) ||
+		strings.Contains(text, `${VERSION}`) ||
+		strings.Contains(text, `${STORE_IMAGE_TAG}`)
 }
 
 // storeInstallVersion 安装记录版本：选定 tag 优先，否则应用描述版本

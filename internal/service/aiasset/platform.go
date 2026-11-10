@@ -59,7 +59,11 @@ func (s *Service) SavePlatform(req *aiassetdata.SavePlatformRequest) (*aiassetda
 	item.Icon, item.WebsiteURL = strings.TrimSpace(req.Icon), strings.TrimSpace(req.WebsiteURL)
 	item.APIKeyURL, item.Remark = strings.TrimSpace(req.APIKeyURL), strings.TrimSpace(req.Remark)
 	item.Sort = req.Sort
-	item.Models = marshalModels(req.Models)
+	// 模型清单只由官方接口同步写入：请求未带 models 字段（前端表单已不再手填）
+	// 时保留库里已同步的结果，避免编辑平台配置时把清单清空。
+	if req.Models != nil {
+		item.Models = marshalModels(req.Models)
+	}
 	item.ApplyDefaults()
 	if err := s.repo.SavePlatform(item); err != nil {
 		return nil, err

@@ -47,16 +47,11 @@ export default function AccountSummary({
         </div>
         <div className="ai-asset-stat">
           <div className="ai-asset-stat-label">连接正常</div>
-          <div className="ai-asset-stat-value" style={{ color: "#16a34a" }}>
-            {ok}
-          </div>
+          <div className={`ai-asset-stat-value${ok ? " is-ok" : ""}`}>{ok}</div>
         </div>
         <div className="ai-asset-stat">
           <div className="ai-asset-stat-label">连接异常</div>
-          <div
-            className="ai-asset-stat-value"
-            style={{ color: failed ? "#dc2626" : undefined }}
-          >
+          <div className={`ai-asset-stat-value${failed ? " is-bad" : ""}`}>
             {failed}
           </div>
         </div>
@@ -66,7 +61,7 @@ export default function AccountSummary({
         </div>
         <div className="ai-asset-stat">
           <div className="ai-asset-stat-label">最近巡检</div>
-          <div className="ai-asset-stat-value" style={{ fontSize: 14 }}>
+          <div className="ai-asset-stat-value is-text">
             {timeText(lastCheckedAt(rows))}
           </div>
         </div>

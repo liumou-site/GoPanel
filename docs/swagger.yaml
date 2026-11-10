@@ -4,6 +4,15 @@ definitions:
       account_uuid:
         type: string
     type: object
+  aiasset.ProbeModelsRequest:
+    properties:
+      account_uuid:
+        type: string
+      api_key:
+        type: string
+      base_url:
+        type: string
+    type: object
   aiasset.RefreshAllRequest:
     properties:
       kind:
@@ -2416,6 +2425,9 @@ definitions:
       name:
         description: 渠道名（stable / beta / dev）
         type: string
+      tag:
+        description: 滚动标签：非空表示镜像 tag 固定跟随该值（如开发版 dev）
+        type: string
     type: object
   service.StoreChannelImageView:
     properties:
@@ -4336,6 +4348,32 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 删除 AI 平台
+      tags:
+      - aiasset
+  /aiasset/platforms/{uuid}/models:
+    post:
+      consumes:
+      - application/json
+      description: 用平台配置与调用方现场提供的 API Key（或指定账户已保存的密钥）实时请求平台官方 /models 接口，返回候选模型清单；不修改平台记录、不要求账户已验证
+      parameters:
+      - description: 平台 UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: 密钥或账户 UUID
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/aiasset.ProbeModelsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 获取平台可用模型
       tags:
       - aiasset
   /aiasset/platforms/{uuid}/sync-models:

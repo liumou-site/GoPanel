@@ -678,6 +678,46 @@ const docTemplate = `{
                 }
             }
         },
+        "/aiasset/platforms/{uuid}/models": {
+            "post": {
+                "description": "用平台配置与调用方现场提供的 API Key（或指定账户已保存的密钥）实时请求平台官方 /models 接口，返回候选模型清单；不修改平台记录、不要求账户已验证",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiasset"
+                ],
+                "summary": "获取平台可用模型",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "密钥或账户 UUID",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/aiasset.ProbeModelsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/aiasset/platforms/{uuid}/sync-models": {
             "post": {
                 "description": "使用指定账户的密钥调用平台 /models 接口并回写平台模型清单",
@@ -17338,6 +17378,20 @@ const docTemplate = `{
                 }
             }
         },
+        "aiasset.ProbeModelsRequest": {
+            "type": "object",
+            "properties": {
+                "account_uuid": {
+                    "type": "string"
+                },
+                "api_key": {
+                    "type": "string"
+                },
+                "base_url": {
+                    "type": "string"
+                }
+            }
+        },
         "aiasset.RefreshAllRequest": {
             "type": "object",
             "properties": {
@@ -20707,6 +20761,10 @@ const docTemplate = `{
                 },
                 "name": {
                     "description": "渠道名（stable / beta / dev）",
+                    "type": "string"
+                },
+                "tag": {
+                    "description": "滚动标签：非空表示镜像 tag 固定跟随该值（如开发版 dev）",
                     "type": "string"
                 }
             }

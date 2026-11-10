@@ -1,7 +1,18 @@
-/** AI 平台账户表单弹窗：选择平台、填写密钥与模型 */
-import { useEffect } from "react";
-import { AutoComplete, Form, Input, Modal, Select } from "antd";
+/** AI 平台账户表单弹窗：选择平台、填写密钥与模型（模型候选来自官方接口） */
+import { useCallback, useEffect, useState } from "react";
+import {
+  AutoComplete,
+  Button,
+  Form,
+  Input,
+  Modal,
+  Select,
+  message,
+} from "antd";
+import { CloudDownloadOutlined } from "@ant-design/icons";
+import { probeAiPlatformModels } from "@/api/aiAssets";
 import type { AiAccount, AiAccountSave, AiPlatform } from "@/types/aiAsset";
+import { reportError } from "@/utils/error";
 
 interface Props {
   open: boolean;
@@ -15,8 +26,39 @@ interface Props {
 export default function AccountFormModal(props: Props) {
   const { open, editing, platforms, saving, onCancel, onSubmit } = props;
   const [form] = Form.useForm<AiAccountSave>();
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
   const platformUuid = Form.useWatch("platform_uuid", form);
   const selected = platforms.find((item) => item.uuid === platformUuid);
+
+  /** 拉取官方 /models 候选：优先用表单里正在填的密钥，编辑态可复用已保存密钥 */
+  const loadModels = useCallback(async () => {
+    const values = form.getFieldsValue();
+    if (!values.platform_uuid) {
+      message.warning("请先选择 AI 平台");
+      return;
+    }
+    const apiKey = (values.api_key || "").trim();
+    const accountUuid = apiKey ? undefined : editing?.uuid;
+    if (!apiKey && !accountUuid) {
+      message.warning("请先填写 API Key，再获取模型清单");
+      return;
+    }
+    setLoadingModels(true);
+    try {
+      const models = await probeAiPlatformModels(values.platform_uuid, {
+        account_uuid: accountUuid,
+        api_key: apiKey || undefined,
+        base_url: values.base_url || undefined,
+      });
+      setModelOptions(models);
+      message.success(`已从官方接口获取 ${models.length} 个模型`);
+    } catch (err) {
+      message.error(reportError(err, "获取模型清单失败"));
+    } finally {
+      setLoadingModels(false);
+    }
+  }, [editing?.uuid, form]);
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +86,10 @@ export default function AccountFormModal(props: Props) {
             remark: "",
           },
     );
-  }, [open, editing, form]);
+    setModelOptions([]);
+    // 编辑态直接刷新一次候选，用户不用重填密钥也能看到最新模型
+    if (editing?.uuid) void loadModels();
+  }, [open, editing, form, loadModels]);
 
   const handleOk = async () => {
     const values = await form.validateFields();
@@ -75,6 +120,7 @@ export default function AccountFormModal(props: Props) {
               label: item.name,
               value: item.uuid,
             }))}
+            onChange={() => setModelOptions([])}
           />
         </Form.Item>
         <Form.Item
@@ -99,11 +145,32 @@ export default function AccountFormModal(props: Props) {
         <Form.Item
           name="model"
           label="模型"
-          extra="留空时使用平台默认模型；可输入清单外的自定义模型名"
+          extra={
+            <span>
+              候选模型来自平台官方 /models
+              接口（不预置清单）；留空使用平台默认模型
+              <Button
+                type="link"
+                size="small"
+                icon={<CloudDownloadOutlined />}
+                loading={loadingModels}
+                onClick={() => void loadModels()}
+              >
+                获取模型清单
+              </Button>
+            </span>
+          }
         >
           <AutoComplete
             placeholder={selected?.default_model || "如 deepseek-chat"}
-            options={(selected?.models || []).map((item) => ({ value: item }))}
+            options={modelOptions.map((item) => ({ value: item }))}
+            onFocus={() => {
+              if (!modelOptions.length && !loadingModels) {
+                const apiKey = form.getFieldValue("api_key");
+                if (platformUuid && (apiKey || editing?.uuid))
+                  void loadModels();
+              }
+            }}
           />
         </Form.Item>
         <Form.Item

@@ -12,12 +12,11 @@
 #                      与 dev-binary 开头的 await 配对（构建等缓存就绪/跳过）。
 #    · dev-binary    → 构建三架构二进制并发布到 Release `dev`
 #                      （原生交叉编译，每次 push 覆盖，ISSUE #238）
-#    · website       → 构建 VitePress 官网并部署到 EdgeOne Pages
 #    · gvt-backend   → 后端规范检查（`gvt hook -m backend`）
 #    · gvt-frontend  → 前端规范检查（`gvt hook -m frontend/management`；
 #                       统计站 frontend/statistics 的钩子模块同在 .gvt/hook/frontend/）
 #                      后两条 2026-10-05 ISSUE #14 起是独立平行任务，与
-#                      ①②并列、互不影响 —— 判红不会拦住构建发布；
+#                      ①并列、互不影响 —— 判红不会拦住构建发布；
 #                      2026-10-07 ISSUE #59 三轮又**彼此拆开**：前后端各一条
 #                      流水线，一方判红不连带终止另一方（详见本文件底部 ③④）。
 #  （2026-09-30 起移除全部 Docker 镜像制作：原四条镜像流水线
@@ -32,10 +31,10 @@
 #  ── push 线的规范检查（口径演进，以最新一条为准）─────────────
 #  · 2026-09-20：push 线**移除**工程门禁 —— 原先是把 .cnb/checks.yml 的
 #    lint-check / lint-frontend 串在 stages 首位，它们一红（当时确实长期红）
-#    就整条流水线 skipped，二进制与官网都出不来。
+#    就整条流水线 skipped，二进制出不来。
 #  · 2026-10-05（ISSUE #14）：规范检查以**平行流水线**回到 push 线。
-#    这次的落点是「独立任务」而非「串在交付链上」：它与 ① 二进制、② 官网
-#    并列，各自独立状态 —— 判红只影响自己，不会拦住构建与发布。
+#    这次的落点是「独立任务」而非「串在交付链上」：它与 ① 二进制并列，
+#    各自独立状态 —— 判红只影响自己，不会拦住构建与发布。
 #    检查项不再硬编码：直接用 gvt 官方检查镜像跑 `hook -m <模块>`，
 #    检查口径由 gvt 读 .gvt/hook/ 决定（2026-10-05 用户订正为「直接调用
 #    gvt 且使用 -m 语义」，取代 PR #15 的 shell 重放方案；
@@ -54,44 +53,32 @@
 #         整机资源直接可用），不参与核时计费；
 #       · 不能使用基于 Docker 镜像的构建环境（pipeline.docker.image 等不会生效）；
 #       · OverlayFS 不可用，秒级克隆会自动降级为普通 git clone。」
-#  因此 dev 线**不声明** `services` / `docker.image`（website 线除外，见下方说明）。
+#  因此 dev 线**不声明** `services` / `docker.image`。
 #  二进制线需要工具链时用节点自带的 docker 借 go / node 容器
 #  （scripts/cnb/build-binaries.sh 的 MODE=docker 分支）；
 #  上传 Release 附件交给 ATTACHMENTS_IMAGE 里的官方插件（release-upload-assets.sh，见 .cnb/env.yml）。
 #  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
 #
 #  ── 触发 ────────────────────────────────────────────────────
-#    master push → dev：**检测变动构建**（ISSUE #258，2026-09-30 升级为两级；
-#    2026-10-27 ISSUE #196 把「官网」那条升级为三级，见下）。
+#    master push → dev：**检测变动构建**（ISSUE #258）。
 #    · 每条并行流水线都有 **Pipeline 级 ifModify**（!reference .cnb/dev-produce.yml
 #      的 .paths-* ，与 Stage 级同源）：命中才启动，未命中**整条不启动**——
 #      不 clone、不 prepare-diag、不占构建节点，产物页面上也不再出现空跑的流水线；
-#    · 效果：只改 Go → ①②③ 都启动（二进制重建 + 规范检查；官网不启动）；
-#            只改前端管理端 → ①③ 启动（go:embed 嵌入它），官网不启动；
-#            只改官网源码/根文档 → 只有 website 启动（再过第三级判据）；
+#    · 效果：只改 Go → 全部启动（二进制重建 + 规范检查）；
+#            只改前端管理端 → ①③ 启动（go:embed 嵌入它）；
 #            只改 .gvt 钩子配置 → 只有 ③ 启动（改了门禁口径，最该自检）；
 #            只改文档/无关目录 → 全部不启动。
 #    路径集口径与维护注意事项见 .cnb/dev-produce.yml 头部与 .paths-* 定义。
 #    ⚠️ 覆盖不足 = 改了代码却不构建（假绿），比构建失败更难发现；
 #       新增产物依赖的路径必须同步补进对应 .paths-*。
 #
-#  ── 官网线的第三级：真改动判据（ISSUE #196）─────────────────
-#    用户诉求（原文）：「PUSH 触发的官网更新需要实现判断，
-#                        只有官网真的有改动才需要部署更新」。
-#    ifModify 只是**路径**粗筛：README / CHANGELOG / LICENSE / 没重新导出的
-#    brand 源 SVG / 没被引用的 public 资源 / 构建脚本自己 —— 改了它们站点
-#    一个字节都不会变，却会各白跑一次 EdgeOne 部署（额度按账号算，很贵）。
-#    因此 website 的 stages 变成：
-#      官网改动判据 → 构建官网 → 部署官网
-#    判据（scripts/cnb/site-changed.sh）比的是**站点产物指纹**：
-#    站点构建真正会读的文件（站点目录 + 被引用的 public 资源 + 根 logo.png）
-#    逐个取 SHA-256，与「上次真正部署成功」那份基准比对（基准留在 Git 历史的
-#    `site-fingerprint:` 标记里，见脚本头部）。
-#    · 无改动 → 判据 stage 打印原因 + 指纹后 exit 0，构建与部署不执行；
-#    · 有改动 → 照常构建部署，部署成功后把本次指纹写回 commit message
-#      （`[skip ci]`，只改 message、不产生新 commit），下一次 push 拿它比对。
-#    ⚠️ 判据 stage **必须**在构建之前：挪到后面等于「没改动也先构建一遍」。
-#    ⚠️ 要强制补部署：给 website 流水线设 SITE_FORCE_DEPLOY=1（排障用）。
+#  ── 官网线已移除（2026-11-10）────────────────────────────────
+#    原先 master push 还有一条 website 流水线（VitePress 构建 → 腾讯云 EdgeOne
+#    Pages 部署，判据按站点产物指纹决定要不要部署）。按「流水线移除官网部署
+#    任务」的要求整条删除：.cnb/dev-produce.yml 的 .paths-website /
+#    .site-changed-cnb / .site-build-cnb / .site-deploy-cnb 片段与
+#    scripts/cnb/site-*.sh 一并移除，官网此后不由本仓库流水线发布。
+#    站点源码（frontend/vitepress/）仍保留，本地预览：cd frontend/vitepress && npm run dev。
 #
 #  ── 镜像仓库 ────────────────────────────────────────────────
 #  （2026-09-30 起移除 Docker 镜像制作，本段不再适用：
@@ -176,65 +163,6 @@ master:
         # ⑤ 上传 Release `dev`（每次覆盖同名附件）
         - !reference [.dev-publish-binary-cnb]
 
-    # ── 流水线 ②：官网（VitePress）构建 + 部署到腾讯云 EdgeOne ──
-    #  参考实现：https://cnb.cool/liumou_site/dns-go（.cnb/dev.yml 的「官网」线）。
-    #  · 只需要 Node / npm（VitePress 是纯前端构建），不构建任何镜像；
-    #  · 跑**根组织 ARM64 自托管构建机**（runner 口径与 ① 完全一致）；
-    #  · 部署目标：腾讯云 EdgeOne Pages / Makers 项目 `gopanel-website`，
-    #    凭据 EDGEONE_API_TOKEN 由 imports 的 secrets 提供
-    #    （**个人命名空间**的 secrets 仓库 liumou178/secrets，ISSUE #178 起；
-    #      缺失时脚本**明确失败**，不静默跳过）；
-    #  · 只在 master push 做，tag 发布不重复部署。
-    #  · ISSUE #196：进来之后先过「真改动判据」，站点产物没变就不构建不部署
-    #    （stages 第一项 .site-changed-cnb，判据口径见本文件头部）。
-    #  ── 为什么声明 job 级 `docker.image` ────────────────────────
-    #  这是「模式自适应」的开关（与 dns-go 官网线同一写法）：
-    #    · 宿主机直跑节点（官方形态，useDocker=false）→ 平台**忽略**该声明，
-    #      脚本走 `docker run <镜像>` 借工具链（官方文档：
-    #      「不能使用基于 Docker 镜像的构建环境（pipeline.docker.image 等不会生效）」，
-    #      所以对本模式无害）；
-    #    · 容器模式节点（useDocker=true）→ 镜像生效，job 里就有 node，
-    #      site-build.sh / site-deploy.sh 自动走「就地执行」分支。
-    #  ⚠️ 千万别改成 **stage 级** `image:` —— 宿主机直跑节点上平台会在派发阶段
-    #     直接以 `Runner does not enable Docker.` 拒掉该 stage（dns-go 曾因此
-    #     让官网 stage 65ms 判红）。
-    #  ⚠️ 也不要声明 `services: [docker]`（自托管节点上 Prepare 会以返回码 125 失败）。
-    - name: website
-      imports:
-        # secrets 仓库里的 envs.yml（含 EDGEONE_API_TOKEN 等）
-        # ⚠️ ISSUE #178：仓库迁到 `liumou178` 后，secrets 也一并迁到
-        #    个人命名空间 `liumou178/secrets`；旧的 `liumou_site/secrets`
-        #    不再是本仓库的 secrets 来源，别再改回去。
-        - https://cnb.cool/liumou178/secrets/-/blob/main/envs.yml
-      runner:
-        namespace: group
-        tags:
-          - linux
-          - arm64
-          - 96C512G
-      docker:
-        image: docker.cnb.cool/liumou_site/docker/node:latest
-      # 检测变动构建（ISSUE #258）：官网源码/根文档未变动时整条流水线不启动
-      # （含部署 stage —— 避免历史上「构建 skip、部署照跑」的假失败，
-      #   实测构建 cnb-4nd-1k3o7p4b2-006）
-      # 路径集同源：.cnb/dev-produce.yml 的 .paths-website
-      ifModify: !reference [.paths-website]
-      env: !reference [.env-cn, dev]
-      stages:
-        # 构建环境自检（纯诊断、恒 exit 0）
-        - name: prepare-diag
-          script: |
-            set -e
-            bash scripts/cnb/prepare-diag.sh
-        # 官网真改动判据（ISSUE #196）：比「站点产物指纹」，不是比文件名
-        #   判「无改动」→ 构建 / 部署都不执行（exit 0，并把指纹写回 commit message）
-        #   ⚠️ 必须排在构建之前：挪到后面等于「没改动也先构建一遍」
-        - !reference [.site-changed-cnb]
-        # 构建官网（VitePress）：frontend/vitepress → .vitepress/dist
-        - !reference [.site-build-cnb]
-        # 部署到腾讯云 EdgeOne Pages（成功后把本次指纹写成下次的比对基准）
-        - !reference [.site-deploy-cnb]
-
     # ── 流水线 ③ / ④：gvt 规范检查（后端、前端**各一条**独立流水线）──
     #  口径演进（以最新一条为准，前两轮的现场与教训都记下来，避免回退）：
     #    · 2026-10-05（ISSUE #14）：规范检查以**平行流水线**回到 push 线 ——
@@ -262,7 +190,7 @@ master:
     #     （不 clone、不 prepare-diag、不占节点），过滤精度直接到位。
     #
     #  ── 三条 gvt 相关的并行层级，别记混 ────────────────────────
-    #    · 本文件层级（① ② ③ ④）→ 不同产物互不等待；
+    #    · 本文件层级（① ③ ④）→ 不同产物互不等待；
     #    · ③ 与 ④ 之间           → 同一次 push 的两条流水线，平台并发执行；
     #    · 单条流水线内的 stage    → 数组，顺序执行（自检 → 检查）。
     #
@@ -287,8 +215,7 @@ master:
     #     代码级门禁断言（scripts/cnb/check-gvt-pipelines-split.sh 的
     #     RUNNER_MISSING）钉住 —— **口径写在注释里不算数，字段在位才算**。
     #  ⚠️ 不要声明 `services: [docker]`（自托管节点上 Prepare 必红，
-    #     ISSUE #144/#145 实测）；也不要照抄 ② 官网线的 job 级 docker.image
-    #     （那是它「模式自适应」的开关，本线不需要）。
+    #     ISSUE #144/#145 实测）。
     #  ⚠️ 片段登记：.cnb/dev-produce.yml 的 .gvt-hook-backend-cnb /
     #     .gvt-hook-frontend-cnb（各自含 prepare-diag + 一个检查 stage）。
     #

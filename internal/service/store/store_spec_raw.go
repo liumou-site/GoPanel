@@ -31,6 +31,8 @@ type appFileRaw struct {
 	Networks     []networkRaw                 `toml:"networks"`      // 自定义网络声明
 	Requires     []string                     `toml:"requires"`      // 依赖项
 	Channels     []channelRaw                 `toml:"channels"`      // 版本渠道
+	Dev          bool                         `toml:"dev"`           // 是否发布开发版（true 时自动补充 dev 渠道）
+	DevTag       string                       `toml:"dev_tag"`       // 开发版默认滚动标签（如 dev；dev = true 时必填）
 	Arch         []string                     `toml:"arch"`          // 支持架构
 	Database     *appDatabaseRaw              `toml:"database"`      // 数据库关联声明（单组写法）
 	Databases    []appDatabaseRaw             `toml:"databases"`     // 数据库关联声明（多组写法，如同时关联 PostgreSQL 与 Redis）
@@ -101,6 +103,7 @@ type channelRaw struct {
 	Name        string `toml:"name"`        // 渠道名
 	Label       string `toml:"label"`       // 展示名
 	Image       string `toml:"image"`       // 对应镜像
+	Tag         string `toml:"tag"`         // 滚动标签（该渠道镜像 tag 固定为该值，如 dev；空=跟随安装版本）
 	Description string `toml:"description"` // 渠道说明
 	Default     bool   `toml:"default"`     // 是否缺省渠道
 }

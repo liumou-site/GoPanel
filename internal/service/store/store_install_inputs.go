@@ -6,8 +6,28 @@
 package service
 
 import (
+	"strings"
+
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
+
+// storePendingVersion 安装任务创建时的记录版本：优先用户在向导中选定的版本
+// tag，其次渠道滚动标签（开发版 dev 等），最后才回退应用注册版本 ——
+// 已安装卡片展示的就是这条记录，不能拿描述文件的兜底版本冒充用户的选择。
+func storePendingVersion(app *storedata.App, req *StoreApplyRequest) string {
+	if app == nil {
+		return ``
+	}
+	if tag := strings.TrimSpace(req.Version); tag != `` {
+		return tag
+	}
+	if spec, err := ParseStoreApp([]byte(app.Spec)); err == nil {
+		if rolling := storeChannelRollingTag(spec, req.Channel); rolling != `` {
+			return rolling
+		}
+	}
+	return app.Version
+}
 
 // installInputs 安装与预览共用的版本与变量推导结果。
 type installInputs struct {
@@ -44,6 +64,11 @@ func resolveInstallInputs(
 		for key, value := range aiRes.vars {
 			vars[key] = value
 		}
+	}
+	// 渠道滚动标签（开发版 dev 等）：安装记录版本直接取该标签 ——
+	// 这类标签不是版本形，无法从镜像地址反推，且开发版本就不跟随平台版本 tag
+	if rolling := storeChannelRollingTag(spec, req.Channel); rolling != `` {
+		version = rolling
 	}
 	// 未显式选择 tag 时：从最终渠道镜像提取版本形 tag 作为安装版本
 	// （商店描述 version 与实际镜像脱节时展示实际版本，如自定义 PG_VERSION=18）；

@@ -37,6 +37,8 @@ type exportSpecFile struct {
 	Requires     []string            `toml:"requires,omitempty"`
 	Channels     []exportChannel     `toml:"channels,omitempty"`
 	Arch         []string            `toml:"arch,omitempty"`
+	Dev          bool                `toml:"dev,omitempty"`
+	DevTag       string              `toml:"dev_tag,omitempty"`
 	Databases    []exportDatabase    `toml:"databases,omitempty"`
 	AI           *exportAI           `toml:"ai,omitempty"`
 	Permissions  *exportPermissions  `toml:"permissions,omitempty"`
@@ -136,6 +138,7 @@ type exportChannel struct {
 	Name        string `toml:"name"`
 	Label       string `toml:"label,omitempty"`
 	Image       string `toml:"image,omitempty"`
+	Tag         string `toml:"tag,omitempty"`
 	Description string `toml:"description,omitempty"`
 	Default     bool   `toml:"default,omitempty"`
 }

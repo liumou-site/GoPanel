@@ -64,6 +64,30 @@ func (h *Handler) PlatformDelete(c *gin.Context) {
 	response.OK(c, nil)
 }
 
+// PlatformProbeModels 实时拉取官方模型清单（只读，不落库）。
+//
+// @Summary 获取平台可用模型
+// @Description 用平台配置与调用方现场提供的 API Key（或指定账户已保存的密钥）实时请求平台官方 /models 接口，返回候选模型清单；不修改平台记录、不要求账户已验证
+// @Tags aiasset
+// @Accept json
+// @Produce json
+// @Param uuid path string true "平台 UUID"
+// @Param body body aiassetdata.ProbeModelsRequest false "密钥或账户 UUID"
+// @Success 200 {object} response.Body "操作成功"
+// @Router /aiasset/platforms/{uuid}/models [post]
+func (h *Handler) PlatformProbeModels(c *gin.Context) {
+	req := &aiassetdata.ProbeModelsRequest{}
+	if !bindJSON(c, req) {
+		return
+	}
+	models, err := h.svc.ProbeModels(c.Param(`uuid`), req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	response.OK(c, models)
+}
+
 // SyncModelsRequest 同步模型清单时需要一个已配置密钥的账户。
 type SyncModelsRequest struct {
 	AccountUuid string `json:"account_uuid"`

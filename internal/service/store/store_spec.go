@@ -50,6 +50,8 @@ type StoreAppSpec struct {
 	Networks     []StoreNetwork     // 自定义网络声明（安装时注入编排顶层 networks）
 	Requires     []string           // 依赖项
 	Channels     []StoreChannel     // 版本渠道列表
+	DevEnabled   bool               // 是否发布开发版（app.toml 的 dev；true 时自动补充 dev 渠道）
+	DevTag       string             // 开发版默认滚动标签（app.toml 的 dev_tag，如 dev）
 	Arch         []string           // 支持的 CPU 架构
 	Databases    []*StoreDatabase   // 数据库关联声明（按组；空表示无需数据库）
 	AI           *StoreAI           // AI 平台账户绑定声明（[ai]；空表示应用不需要 AI 能力）
@@ -112,6 +114,7 @@ type StoreChannel struct {
 	Name        string `json:"name"`        // 渠道名（stable / beta / dev）
 	Label       string `json:"label"`       // 展示名（缺省取内置中文名）
 	Image       string `json:"image"`       // 该渠道对应的镜像（可引用 ${VAR} 安装参数）
+	Tag         string `json:"tag"`         // 滚动标签：非空表示镜像 tag 固定跟随该值（如开发版 dev）
 	Description string `json:"description"` // 渠道说明
 	Default     bool   `json:"default"`     // 是否缺省渠道（有且仅有一个）
 }
@@ -248,7 +251,13 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	}
 	spec.Networks = networks
 	spec.Options = normalizeOptions(raw.Options)
-	spec.Channels = normalizeStoreChannels(raw.Channels)
+	dev, err := resolveStoreDevChannel(raw.Dev, raw.DevTag)
+	if err != nil {
+		return nil, err
+	}
+	spec.DevEnabled = dev.enabled
+	spec.DevTag = dev.tag
+	spec.Channels = normalizeStoreChannels(raw.Channels, dev)
 	spec.Arch = normalizeStoreArch(raw.Arch)
 	db, err := normalizeStoreDatabases(raw, spec.Ident)
 	if err != nil {

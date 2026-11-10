@@ -4,6 +4,30 @@
  * 渠道取值固定三档（与 gopanel.store/v1 规范一致）：
  * stable 稳定版 / beta 测试版 / dev 开发版。
  */
+import type { StoreChannel } from "@/types/store/options";
+
+/** 选中渠道：空值回退缺省渠道（与后端 ResolveStoreChannel 口径一致） */
+export function resolveStoreChannel(
+  list: StoreChannel[],
+  name: string,
+): StoreChannel | undefined {
+  return (
+    list.find((item) => item.name === name) ||
+    list.find((item) => item.default) ||
+    list[0]
+  );
+}
+
+/**
+ * 渠道的滚动标签：非空表示镜像 tag 固定跟随该标签（开发版 dev 等），
+ * 此时「安装版本」下拉不再参与镜像渲染。
+ */
+export function storeChannelRollingTag(
+  list: StoreChannel[],
+  name: string,
+): string {
+  return (resolveStoreChannel(list, name)?.tag || "").trim();
+}
 
 export interface StoreChannelOption {
   value: string; /** 渠道标识值（stable/beta/dev） */

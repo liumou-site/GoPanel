@@ -25,6 +25,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/platforms`, h.PlatformSave)
 	g.DELETE(`/platforms/:uuid`, h.PlatformDelete)
 	g.POST(`/platforms/:uuid/sync-models`, h.PlatformSyncModels)
+	// 官方 /models 实时探测（不落库）：账户表单填模型时取候选
+	g.POST(`/platforms/:uuid/models`, h.PlatformProbeModels)
 	g.GET(`/accounts`, h.AccountList)
 	g.POST(`/accounts`, h.AccountSave)
 	g.DELETE(`/accounts/:uuid`, h.AccountDelete)

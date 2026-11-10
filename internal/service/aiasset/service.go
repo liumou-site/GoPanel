@@ -65,9 +65,28 @@ func NewService() *Service {
 	}
 }
 
-// EnsureBuiltins 幂等初始化内置平台（不覆盖用户已编辑的内容）。
+// EnsureBuiltins 幂等初始化内置平台（不覆盖用户已编辑的内容），并清理历史遗留的
+// 预置模型清单：早期版本把清单写死在代码里并随初始化落库，现存记录里凡是
+// 「从未同步过官方接口」（ModelsSynced=0）的那份都要清空 —— 可用模型只认
+// ModelsURL 指向的官方 /models 结果，已同步过的记录保持不动。
 func (s *Service) EnsureBuiltins() error {
-	return s.repo.EnsureBuiltins(aiassetdata.BuiltinPlatforms())
+	if err := s.repo.EnsureBuiltins(aiassetdata.BuiltinPlatforms()); err != nil {
+		return err
+	}
+	platforms, err := s.repo.ListPlatforms()
+	if err != nil {
+		return err
+	}
+	for _, p := range platforms {
+		if p.ModelsSynced != 0 || p.Models == `` || p.Models == `[]` {
+			continue
+		}
+		p.Models = `[]`
+		if err = s.repo.SavePlatform(p); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GetAccount 取账户实体（内部使用）。

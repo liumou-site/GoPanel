@@ -68,18 +68,23 @@ services:
       - ./data:/app/data
 """
 
+# 开发版：是否发布开发版与默认滚动标签（开启后安装向导自动出现「开发版」）
+dev     = true
+dev_tag = "dev"                     # 必填，须是合法镜像 tag（如 dev / nightly）
+
 # 版本类型（渠道）：安装时由用户选择，取值固定 stable / beta / dev
 [[channels]]
 name        = "stable"
 label       = "稳定版"
-image       = "${IMAGE}:latest"     # 可引用安装参数，如 ${IMAGE_VERSION}
+image       = "${IMAGE}:${STORE_IMAGE_TAG}"  # 稳定版跟随版本 tag，开发版跟随滚动标签
 default     = true
 description = "生产环境推荐"
 
+# 开发版渠道可省略：dev = true 时面板自动补充并沿用稳定版镜像模板
 [[channels]]
 name  = "dev"
 label = "开发版"
-image = "${IMAGE}:nightly"
+image = "${IMAGE}:${STORE_IMAGE_TAG}"
 
 # 安装 / 卸载由面板统一执行：应用描述不允许携带任何脚本
 #（install / uninstall / upgrade 段已废弃并彻底移除，残留配置不再解析执行）

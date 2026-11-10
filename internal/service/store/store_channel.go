@@ -24,6 +24,10 @@ const (
 	storeVarChannel      = `CHANNEL`
 	storeVarChannelLabel = `CHANNEL_LABEL`
 	storeVarChannelImage = `CHANNEL_IMAGE`
+	// storeVarImageTag 本次安装的镜像标签：渠道声明滚动标签（如开发版 dev）时取该标签，
+	// 否则跟随安装版本 tag。渠道镜像写成 `${IMAGE}:${STORE_IMAGE_TAG}` 即可让
+	// 「开发版跟随滚动标签、稳定版跟随版本 tag」的规则生效，无需再声明独立的标签参数。
+	storeVarImageTag = `STORE_IMAGE_TAG`
 )
 
 // storeChannelLabels 渠道内置中文名
@@ -42,9 +46,10 @@ func StoreChannelLabel(name string) string {
 }
 
 // normalizeStoreChannels 规范化渠道列表：丢弃非法渠道名（固定三档）与重复项，
-// 保证恰好一个缺省渠道；未声明或全部非法时回退为单个稳定版渠道。
-func normalizeStoreChannels(raw []channelRaw) []StoreChannel {
-	out := make([]StoreChannel, 0, len(raw))
+// 按开发版开关补充 dev 渠道，保证恰好一个缺省渠道；未声明或全部非法时
+// 回退为单个稳定版渠道。
+func normalizeStoreChannels(raw []channelRaw, opt storeChannelOptions) []StoreChannel {
+	out := make([]StoreChannel, 0, len(raw)+1)
 	seen := map[string]bool{}
 	for _, item := range raw {
 		name := strings.ToLower(strings.TrimSpace(item.Name))
@@ -60,6 +65,7 @@ func normalizeStoreChannels(raw []channelRaw) []StoreChannel {
 			Name:        name,
 			Label:       label,
 			Image:       strings.TrimSpace(item.Image),
+			Tag:         strings.TrimSpace(item.Tag),
 			Description: strings.TrimSpace(item.Description),
 			Default:     item.Default,
 		})
@@ -71,7 +77,7 @@ func normalizeStoreChannels(raw []channelRaw) []StoreChannel {
 			Default: true,
 		})
 	}
-	return withSingleDefaultChannel(out)
+	return withSingleDefaultChannel(withStoreDevChannel(out, opt))
 }
 
 // withSingleDefaultChannel 保证只有一个缺省渠道（多个标记时取首个，均未标记时取首个）
@@ -131,6 +137,10 @@ func CheckStoreChannel(spec *StoreAppSpec, name string) error {
 // ApplyStoreChannelVars 注入渠道内置变量并返回选中的渠道。
 // CHANNEL_IMAGE 会先用当前变量渲染，故渠道镜像可写成 ${DBX_IMAGE}、${TAG} 这类引用。
 //
+// STORE_IMAGE_TAG 表示本次安装的镜像标签：渠道声明了滚动标签（如开发版 dev）时
+// 固定取该标签，否则跟随安装版本 tag（STORE_APP_VERSION）——渠道镜像统一写成
+// `${IMAGE}:${STORE_IMAGE_TAG}` 即自动满足「开发版跟随滚动标签、稳定版跟随版本 tag」。
+//
 // 渲染**反复进行直到结果不再变化**（上限 storeChannelRenderRounds 轮）：
 // 被引用的变量值本身可能还含 ${} 占位（如 DBX_IMAGE 选的是加速源、
 // 又由另一个变量拼出 `reg/owner/name:${TAG}`），只展开一层会把
@@ -141,6 +151,7 @@ func ApplyStoreChannelVars(spec *StoreAppSpec, name string, vars map[string]stri
 	channel := ResolveStoreChannel(spec, name)
 	vars[storeVarChannel] = channel.Name
 	vars[storeVarChannelLabel] = channel.Label
+	vars[storeVarImageTag] = storeChannelImageTag(channel, vars)
 	vars[storeVarChannelImage] = renderStoreChannelImage(channel.Image, vars)
 	return channel
 }

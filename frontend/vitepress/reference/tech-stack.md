@@ -58,7 +58,7 @@ handler → service → repository → model
 |------|------|
 | 站点框架 | VitePress 1.6 |
 | 目录 | `frontend/vitepress/` |
-| 部署 | 腾讯云 EdgeOne Pages（CNB 流水线在 master push 时构建并部署） |
+| 部署 | 人工 / 其他渠道发布 `.vitepress/dist`（原 CNB 官网页流水线已于 2026-11-10 移除） |
 | 图标与配色 | `brand/`（SVG 源 + 取色表，`python3 brand/export.py` 重新导出位图） |
 
 ## 交付形态

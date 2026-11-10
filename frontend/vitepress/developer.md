@@ -82,7 +82,8 @@ pnpm run dev      # 本地预览
 pnpm run build    # 产出 .vitepress/dist
 ```
 
-`master` 推送后由 CNB 流水线自动构建并部署到腾讯云 EdgeOne Pages。
+`master` 推送**不会**触发官网构建与部署（2026-11-10 起官网线已从流水线移除），
+构建产物 `.vitepress/dist` 由人工 / 其他渠道发布。
 
 ## 相关
 

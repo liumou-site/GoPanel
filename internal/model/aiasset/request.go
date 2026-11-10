@@ -21,6 +21,14 @@ type SavePlatformRequest struct {
 	Sort          uint     `json:"sort"`
 }
 
+// ProbeModelsRequest 实时拉取官方模型清单（只读，不落库）。
+// APIKey 留空时复用 AccountUuid 指向账户已保存的密钥（编辑态取候选模型用）。
+type ProbeModelsRequest struct {
+	AccountUuid string `json:"account_uuid"`
+	APIKey      string `json:"api_key"`
+	BaseURL     string `json:"base_url"`
+}
+
 // SaveAccountRequest 新增/编辑账户。APIKey 留空沿用已保存的密钥。
 type SaveAccountRequest struct {
 	Uuid         string `json:"uuid"`
