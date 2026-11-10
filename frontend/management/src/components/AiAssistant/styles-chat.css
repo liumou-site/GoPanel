@@ -174,7 +174,7 @@
   line-height: 1.6;
   border-radius: 10px;
   color: var(--ai-text);
-  background: rgba(6, 12, 28, 0.55);
+  background: var(--ai-code-bg);
   border: 1px solid var(--ai-border);
 }
 .ai-md-cmd-hint {
@@ -185,6 +185,11 @@
   color: #f59e0b;
   border: 1px dashed rgba(245, 158, 11, 0.5);
   background: rgba(245, 158, 11, 0.08);
+}
+html[data-theme="light"] .ai-md-cmd-hint {
+  color: #b45309;
+  border-color: rgba(180, 83, 9, 0.5);
+  background: rgba(245, 158, 11, 0.12);
 }
 
 /* ---- 命令审批卡片 ---- */
@@ -243,7 +248,7 @@
   word-break: break-all;
   border-radius: 9px;
   color: var(--ai-text);
-  background: rgba(6, 12, 28, 0.5);
+  background: var(--ai-code-bg);
 }
 .ai-cmd-meta {
   display: flex;
@@ -269,12 +274,12 @@
   line-height: 1.6;
   white-space: pre-wrap;
   border-radius: 8px;
-  background: rgba(6, 12, 28, 0.5);
+  background: var(--ai-code-bg);
 }
 .ai-confirm-content pre {
   white-space: pre-wrap;
   word-break: break-all;
   padding: 10px;
   border-radius: 8px;
-  background: rgba(6, 12, 28, 0.6);
+  background: var(--ai-code-bg-strong);
 }

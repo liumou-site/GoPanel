@@ -24,6 +24,7 @@ import type {
   ConfigFileInfoItem,
   SyncKind,
 } from "@/types/manager/settings/config_files";
+import { appModal } from "@/utils/themeModal";
 import { reportError } from "@/utils/error";
 import ConfigFileList from "./ConfigFileList";
 import ConfigFileEditor from "./ConfigFileEditor";
@@ -120,7 +121,7 @@ export default function ConfigFileDrawer({ open, onClose }: Props) {
         res.backup ? `已保存，原文件备份至 ${res.backup}` : "已保存（新文件）",
       );
       loadList(kind);
-      Modal.confirm({
+      appModal().confirm({
         title: "重载服务使配置生效？",
         content: `将重载 ${kindLabels[activeKind]}`,
         okText: "重载",

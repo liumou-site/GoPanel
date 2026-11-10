@@ -1,5 +1,43 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-11 AI 助手：数据工具权限、MCP 端点、面板概览自动附带与弹窗主题适配
+
+1. AI 数据工具权限（新页面「AI 平台 → 助手权限」，`GET/PUT /ai/tools/settings`，默认全关）：
+   - `db_query`：面板数据库只读 SQL——仅 SELECT/WITH/EXPLAIN、单条语句、写文件/跨库
+     函数黑名单、自动补 LIMIT 200、10s 超时、行数/字节双上限；
+   - `api_request`：GET 调用面板 `/api/` 接口——进程内经真实 gin 路由链执行
+     （新增 `internal/internalinvoke` 随机令牌旁路，令牌只在进程内存、外部不可伪造），
+     鉴权/安装/AI 自身/文件内容/数据库管理/终端/备份等敏感域与 download/export/
+     private-keys 等出口段全部拒绝；
+   - `logs_view`：三个只读工具——应用安装/后台任务日志（tasklog 有界读取）、
+     容器运行日志尾部（tail/since，字节上限截断）、站内通知列表；
+   - `direct_action`（高危）：对话内建议命令免逐条审批直接执行——审批凭证一次性
+     消费防重复执行，危险命令守卫/超时/并发/审计照常，审计独立分类 `ai.command.auto`。
+2. 对话内 function calling 循环（最多 3 轮）：流式工具调用分片按 Index 聚合，结果按
+   字符预算回填；上游不支持 tools 参数时自动降级纯对话；SSE 新增 `tool` / `exec`
+   事件，前端命令卡片直控后直接置为结果态。
+3. MCP 端点 `POST /api/mcp`（JSON-RPC 2.0，无状态 Streamable HTTP）：复用系统
+   API Key（X-API-Key / Bearer + 每 Key IP 白名单 + 安全入口约束）鉴权；工具
+   `panel_overview`（常开）与按开关透出的数据工具；实现 initialize / tools/list /
+   tools/call / ping；配置示例与禁用范围见新增 skill
+   `.opencode/skills/gopanel-data/SKILL.md`。
+4. 面板概览自动附带（`auto_context` 开关，默认开、可关）：在原资源统计之上增加
+   负载/内存/磁盘水位与最满挂载点、需关注异常明细（证书 7 天内到期、后端节点离线、
+   受管主机非在线、DNS 账号连接失败、容器未运行，每类最多 5 条）、站点清单
+   （域名/类型/上游或目录/SSL 证书/启停，最多 30 个）；certificate 仓储新增
+   `ListExpiring`（不加载 PEM）与 `NameMap`。
+5. 提示词重构：面板知识、上下文使用规则（概览为最新快照、缺失数据明说去哪取、
+   禁止编造）静态化；运行环境（版本/发行包/OS/内核/时间/进程用户/命令超时与
+   输出上限/文件上下文白名单）按真实常量每轮动态注入。
+6. 弹窗与样式主题适配：AI 命令批准确认弹窗由静态 `Modal.confirm` 改为
+   `App.useApp()`（静态 API 不在 React 树内、不继承 ConfigProvider 主题），
+   新增 `utils/themeModal` 桥统一修复全局 7 处静态确认弹窗；AI 抽屉 4 处写死的
+   深色代码块背景改为 `--ai-code-bg` 主题变量（`:root` 级，Modal 传送门可用），
+   浅色主题补分段器选中色与琥珀提示对比度覆盖。
+7. 权限开关页面挂在「AI 平台 → 助手权限」二级菜单（`/manager/ai-tools`），
+   助手抽屉配置页保留跳转引导。
+8. 版本：backend 0.11.15 → 0.11.16，management 0.12.13 → 0.12.14。
+
 ### 2026-11-10 流水线：工具链镜像拉取改为「CNB_TOKEN 现登 + 隔离凭据目录」，修 401
 
 1. 现象：master push 构建 `cnb-qo5-1k72e3sb1-001`（dev-binary）在「前端依赖安装」

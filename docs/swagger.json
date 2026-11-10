@@ -456,6 +456,79 @@
                 }
             }
         },
+        "/ai/tools/settings": {
+            "get": {
+                "description": "返回 db_query / api_request 两个权限开关的当前状态与 MCP 接入地址",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiassistant"
+                ],
+                "summary": "AI 数据工具权限视图",
+                "responses": {
+                    "200": {
+                        "description": "工具权限视图",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/aiassistant.ToolSettingsView"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "db_query=允许 AI 只读查询面板数据库；api_request=允许 AI GET 调用面板接口",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "aiassistant"
+                ],
+                "summary": "更新 AI 数据工具权限",
+                "parameters": [
+                    {
+                        "description": "权限开关",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/aiassistant.SaveToolSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "更新后的权限视图",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/aiassistant.ToolSettingsView"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/aiasset/accounts": {
             "get": {
                 "description": "密钥仅脱敏展示；状态与余额来自最近一次检测/查询",
@@ -17533,6 +17606,10 @@
         "aiassistant.ChatRequest": {
             "type": "object",
             "properties": {
+                "auto_context": {
+                    "description": "AutoContext 是否自动附带面板只读概览（资源统计、异常明细、站点清单）。\nnil 视为开启：前端默认打开并允许用户关闭；内容只有统计与配置摘要，绝不含凭据。",
+                    "type": "boolean"
+                },
                 "config_id": {
                     "type": "string"
                 },
@@ -17604,6 +17681,44 @@
                 "ProviderXiaomi",
                 "ProviderCustom"
             ]
+        },
+        "aiassistant.SaveToolSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "api_query_enabled": {
+                    "type": "boolean"
+                },
+                "db_query_enabled": {
+                    "type": "boolean"
+                },
+                "direct_action_enabled": {
+                    "type": "boolean"
+                },
+                "logs_view_enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "aiassistant.ToolSettingsView": {
+            "type": "object",
+            "properties": {
+                "api_query_enabled": {
+                    "type": "boolean"
+                },
+                "db_query_enabled": {
+                    "type": "boolean"
+                },
+                "direct_action_enabled": {
+                    "type": "boolean"
+                },
+                "logs_view_enabled": {
+                    "type": "boolean"
+                },
+                "mcp_endpoint": {
+                    "description": "MCP 接入地址（供外部 AI 工具配置）",
+                    "type": "string"
+                }
+            }
         },
         "assetpack.Report": {
             "type": "object",

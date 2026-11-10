@@ -13,7 +13,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, Card, Modal, Space } from "antd";
+import { Button, Card, Space } from "antd";
+import { appModal } from "@/utils/themeModal";
 import type { UploadProps } from "antd";
 import PageTitle from "@/components/PageTitle";
 import { useFileManager } from "@/hooks/useFileManager";
@@ -84,7 +85,7 @@ export default function ManagerFile() {
         afterMutation();
         return;
       }
-      Modal.confirm({
+      appModal().confirm({
         title: `${raw.name} 上传未完成`,
         content: "若因同名文件导致，是否覆盖后重试？",
         okText: "覆盖重试",
@@ -114,7 +115,7 @@ export default function ManagerFile() {
         }
       }
       if (failed.length > 0) {
-        Modal.confirm({
+        appModal().confirm({
           title: "部分文件上传未完成",
           content: `${failed.join("、")} 因同名文件等原因失败，是否覆盖后重试？`,
           okText: "覆盖重试",
@@ -135,7 +136,7 @@ export default function ManagerFile() {
   );
 
   const onDelete = () => {
-    Modal.confirm({
+    appModal().confirm({
       title: "确认删除",
       content: `将删除 ${fm.selected.length} 项（目录递归删除，不可恢复）`,
       okText: "删除",

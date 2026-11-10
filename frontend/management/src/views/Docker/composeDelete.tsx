@@ -7,9 +7,10 @@
  *  - 外部导入的编排：仅「删除编排配置文件（目录内其他文件仍保留）」勾选，
  *    编排目录永不动。
  */
-import { Checkbox, Modal } from "antd";
+import { Checkbox } from "antd";
 import { DeleteOutlined } from "@ant-design/icons";
 import { deleteDockerCompose } from "@/api/docker_compose";
+import { appModal } from "@/utils/themeModal";
 import { reportError } from "@/utils/error";
 import type { DockerComposeItem } from "@/types/docker/response";
 import { message } from "antd";
@@ -20,7 +21,7 @@ export function confirmComposeDelete(
 ) {
   const removeFiles = { current: false };
   const removeDir = { current: false };
-  Modal.confirm({
+  appModal().confirm({
     title: `确认删除编排「${project.name}」？`,
     icon: <DeleteOutlined />,
     content: (

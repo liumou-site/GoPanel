@@ -180,21 +180,14 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	operationloghandler.New(operationlogsvc.Svc()).Register(authed.Group(`/operation-log`))
 	configpathhandler.New().Register(authed.Group(`/config-path`))
 	registerSettingsAndContainerRoutes(authed, api)
+	registerAIPlatformRoutes(authed, api, e)
 	registerHostToolRoutes(authed, api)
 
 	// 多主机节点：子节点 agent 协议 + 资源域白名单 + 主节点资源反代网关
 	// （链接线与白名单见 routes_agent.go）
 	registerAgentAndNodeGateway(e, authed, hostNodes, cfg)
 
-	// 端口转发启动恢复：把存档中启用中的规则拉回运行态（systemd 自愈 +
-	// 面板托管重拉）。异步执行，失败只记单条 last_error，不阻塞启动。
-	go firewallsvc.ForwardSvc.Recover()
-	// 源端口状态后台定时检测：转发列表的「源端口状态」列读它的缓存，
-	// 周期性核对端口是否真的被本规则的 socat 监听（或被其他进程抢占）。
-	// 测试环境不启动：后台循环会与临时库的生命周期交叉，列表按需补测已足够。
-	if cfg.Sys.Env != `test` {
-		firewallsvc.ForwardSvc.StartPortMonitor()
-	}
+	bootFirewallBackground(cfg)
 
 	return func() {
 		e.NoRoute(frontend.New(frontend.Params{FS: s.Assets}))

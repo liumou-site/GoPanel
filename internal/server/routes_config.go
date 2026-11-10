@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
+	"cnb.cool/liumou178/GoPanel/internal/config"
 	aiassethandler "cnb.cool/liumou178/GoPanel/internal/handler/aiasset"
 	aiassistanthandler "cnb.cool/liumou178/GoPanel/internal/handler/aiassistant"
 	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
@@ -26,16 +27,19 @@ import (
 	filehandler "cnb.cool/liumou178/GoPanel/internal/handler/file"
 	hostallowlisthandler "cnb.cool/liumou178/GoPanel/internal/handler/hostallowlist"
 	ipwhitelisthandler "cnb.cool/liumou178/GoPanel/internal/handler/ipwhitelist"
+	mcphandler "cnb.cool/liumou178/GoPanel/internal/handler/mcp"
 	serviceshandler "cnb.cool/liumou178/GoPanel/internal/handler/services"
 	settingshandler "cnb.cool/liumou178/GoPanel/internal/handler/settings"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
+	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
 	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
 	dbsvc "cnb.cool/liumou178/GoPanel/internal/service/database"
 	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
 	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
+	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	configsyncsvc "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 )
 
@@ -59,13 +63,35 @@ func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
 	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
 	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
 	cronhandler.New().Register(authed.Group(`/cron`))
-	// AI 平台资产：内置平台初始化、后台状态/余额巡检与两套管理接口
+}
+
+// registerAIPlatformRoutes 装配 AI 平台域：资产巡检、助手路由、MCP 端点，
+// 以及数据工具（api_request / MCP）的进程内自调用通道注入。
+// 引擎闭包在请求期才执行，此处注册顺序不影响其可见的路由集合。
+func registerAIPlatformRoutes(authed, api *gin.RouterGroup, engine *gin.Engine) {
+	// AI 平台资产：内置平台初始化、后台状态/余额巡检与管理接口
 	if err := aiassetsvc.Svc.EnsureBuiltins(); err != nil {
 		logger.Warn(`初始化内置 AI 平台失败`, zap.Error(err))
 	}
 	aiassetsvc.Svc.StartStatusLoop()
 	aiassethandler.New(aiassetsvc.Svc).Register(authed.Group(`/aiasset`))
 	aiassistanthandler.New().Register(authed.Group(`/ai`))
+	// MCP 端点：外部 AI 工具经 API Key 鉴权查询面板数据（工具与 /ai 域共用权限开关）。
+	// 与其它外部接入一致，挂在 api 组上受安全入口约束；安全入口开启时
+	// 客户端需在请求头携带 EntranceCode（见 .opencode/skills/gopanel-data/SKILL.md）。
+	mcphandler.New().Register(api.Group(`/mcp`))
+	// 数据工具经真实路由链执行（含 RBAC 与入口守卫语义）
+	aiassistantsvc.SetInvoker(aiassistantsvc.NewInvoker(engine))
+}
+
+// bootFirewallBackground 防火墙域的启动副作用：端口转发启动恢复（systemd 自愈 +
+// 面板托管重拉，异步、失败只记单条 last_error）与源端口状态定时检测
+// （测试环境不启动：后台循环会与临时库的生命周期交叉，列表按需补测已足够）。
+func bootFirewallBackground(cfg *config.Config) {
+	go firewallsvc.ForwardSvc.Recover()
+	if cfg.Sys.Env != `test` {
+		firewallsvc.ForwardSvc.StartPortMonitor()
+	}
 }
 
 // registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、

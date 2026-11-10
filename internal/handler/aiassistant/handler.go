@@ -32,6 +32,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`/context/panel`, h.PanelContext)
 	g.POST(`/context/file`, h.FileContext)
 	g.POST(`/commands/execute`, h.ExecuteCommand)
+	// 数据工具（对话内 db_query / api_request 与 MCP 共用）权限开关
+	g.GET(`/tools/settings`, h.ToolSettings)
+	g.PUT(`/tools/settings`, h.ToolSettingsSave)
 }
 
 // writeError 按服务错误类型转成统一 HTTP 错误响应。

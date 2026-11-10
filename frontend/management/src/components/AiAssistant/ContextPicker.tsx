@@ -1,13 +1,15 @@
 /**
  * 上下文附加条：面板概览 / 受限日志文件 / 当前终端输出。
- * 全部由用户手动点选，默认不自动附带，并明确提示脱敏。
+ * 面板概览与环境信息默认由后端随每轮对话自动注入（可开关）；
+ * 其余上下文仍需用户手动点选，并明确提示脱敏。
  */
 import { useState } from "react";
-import { Button, Input, Tag, Typography, message } from "antd";
+import { Button, Input, Switch, Tag, Tooltip, Typography, message } from "antd";
 import {
   CodeOutlined,
   DatabaseOutlined,
   FileTextOutlined,
+  QuestionCircleOutlined,
 } from "@ant-design/icons";
 import { getAiFileContext, getAiPanelContext } from "@/api/ai";
 import { getRecentTerminalOutput } from "@/utils/terminalBuffer";
@@ -18,11 +20,19 @@ const { Text } = Typography;
 
 interface Props {
   contexts: AiContextItem[];
+  autoContext: boolean;
   onAdd: (item: AiContextItem) => void;
   onRemove: (index: number) => void;
+  onToggleAuto: (enabled: boolean) => void;
 }
 
-export default function ContextPicker({ contexts, onAdd, onRemove }: Props) {
+export default function ContextPicker({
+  contexts,
+  autoContext,
+  onAdd,
+  onRemove,
+  onToggleAuto,
+}: Props) {
   const [fileOpen, setFileOpen] = useState(false);
   const [path, setPath] = useState("/var/log/syslog");
   const [loading, setLoading] = useState(false);
@@ -75,13 +85,21 @@ export default function ContextPicker({ contexts, onAdd, onRemove }: Props) {
 
   return (
     <div className="ai-context">
+      <div className="ai-context-head">
+        <Switch size="small" checked={autoContext} onChange={onToggleAuto} />
+        <Text className="ai-context-switch-label">自动附带面板概览</Text>
+        <Tooltip title="每轮对话自动附带面板只读快照：资源统计、证书到期 / 节点离线 / 容器异常等明细、站点清单与运行环境。只读统计，不含密码、密钥等凭据。">
+          <QuestionCircleOutlined className="ai-context-help" />
+        </Tooltip>
+      </div>
       <div className="ai-context-pills">
         <Button
           size="small"
           icon={<DatabaseOutlined />}
+          disabled={autoContext}
           onClick={() => void addPanel()}
         >
-          面板概览
+          {autoContext ? "面板概览（自动）" : "面板概览"}
         </Button>
         <Button
           size="small"
@@ -126,6 +144,11 @@ export default function ContextPicker({ contexts, onAdd, onRemove }: Props) {
             </Tag>
           ))}
         </div>
+      )}
+      {autoContext && (
+        <Text type="secondary" className="ai-context-hint">
+          已自动附带面板只读概览与当前页面，不含凭据
+        </Text>
       )}
       {contexts.length > 0 && (
         <Text type="secondary" className="ai-context-hint">

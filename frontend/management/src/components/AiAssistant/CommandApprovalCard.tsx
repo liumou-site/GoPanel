@@ -1,5 +1,5 @@
 /** 命令审批卡片：展示命令全文/目录/原因/风险，用户逐条二次确认后才执行 */
-import { Button, Collapse, Modal, Tag } from "antd";
+import { App, Button, Collapse, Tag } from "antd";
 import { CheckOutlined, CloseOutlined, SendOutlined } from "@ant-design/icons";
 import type {
   AiCommandState,
@@ -30,9 +30,12 @@ const riskColors: Record<string, string> = {
 export default function CommandApprovalCard({ state, chat }: Props) {
   const { suggestion, status, result } = state;
   const meta = statusMeta[status];
+  // 静态 Modal.confirm 不在 React 树内、拿不到 ConfigProvider 主题，
+  // 这里用 App.useApp() 的 modal 实例，确认弹窗跟随暗/浅主题与圆角等设计令牌
+  const { modal } = App.useApp();
 
   const confirm = () =>
-    Modal.confirm({
+    modal.confirm({
       title: "确认执行该命令？",
       content: (
         <div className="ai-confirm-content">

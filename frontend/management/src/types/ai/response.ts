@@ -80,9 +80,33 @@ export interface AiUsage {
   total_tokens: number;
 }
 
+/** 数据工具权限视图（与后端 ToolSettingsView 对齐） */
+export interface AiToolSettings {
+  db_query_enabled: boolean;
+  api_query_enabled: boolean;
+  logs_view_enabled: boolean;
+  direct_action_enabled: boolean;
+  mcp_endpoint: string;
+}
+
+/** 数据工具权限更新请求（字段缺省表示保持原值） */
+export interface AiToolSettingsRequest {
+  db_query_enabled?: boolean;
+  api_query_enabled?: boolean;
+  logs_view_enabled?: boolean;
+  direct_action_enabled?: boolean;
+}
+
 /** 后端重新封装后的统一 SSE 事件，前端只认这一套格式 */
 export type AiStreamEvent =
   | { type: "delta"; text: string }
+  | { type: "tool"; tool?: string; text?: string }
   | { type: "commands"; commands: AiCommandSuggestion[] }
+  | {
+      type: "exec";
+      approval_id: string;
+      cmd: string;
+      result: AiExecResult;
+    }
   | { type: "done"; usage?: AiUsage }
   | { type: "error"; message: string };

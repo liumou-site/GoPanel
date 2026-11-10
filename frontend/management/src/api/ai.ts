@@ -7,6 +7,8 @@ import type {
   AiChatRequest,
   AiExecuteCommandRequest,
   AiFileContextRequest,
+  AiToolSettings,
+  AiToolSettingsRequest,
 } from "@/types/ai";
 import type {
   AiExecResult,
@@ -14,6 +16,23 @@ import type {
   AiPanelContextView,
   AiStreamEvent,
 } from "@/types/ai";
+
+/** 数据工具权限视图（含 MCP 接入地址） */
+export function getAiToolSettings() {
+  return request<AiToolSettings>({
+    url: "/ai/tools/settings",
+    method: "GET",
+  });
+}
+
+/** 更新数据工具权限开关 */
+export function saveAiToolSettings(data: AiToolSettingsRequest) {
+  return request<AiToolSettings>({
+    url: "/ai/tools/settings",
+    method: "PUT",
+    data,
+  });
+}
 
 export function getAiPanelContext() {
   return request<AiPanelContextView>({

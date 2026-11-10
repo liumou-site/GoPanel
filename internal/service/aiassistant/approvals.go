@@ -68,23 +68,23 @@ func signApprovals(userID string, raws []rawCommand) []aidata.CommandSuggestion 
 }
 
 // consumeApproval 校验并消费凭证（一次性）；任何不一致都拒绝执行。
-func consumeApproval(userID, id, cmd, cwd string) (*approval, error) {
+func consumeApproval(userID, id, cmd, cwd string) error {
 	if id == `` {
-		return nil, errors.New(ErrApprovalInvalid)
+		return errors.New(ErrApprovalInvalid)
 	}
 	approvalState.mu.Lock()
 	defer approvalState.mu.Unlock()
 	pruneExpired()
 	item, ok := approvalState.items[id]
 	if !ok {
-		return nil, errors.New(ErrApprovalInvalid)
+		return errors.New(ErrApprovalInvalid)
 	}
 	delete(approvalState.items, id)
 	if item.userID != userID || item.cmd != cmd || item.cwd != cwd ||
 		time.Now().After(item.expiresAt) {
-		return nil, errors.New(`审批凭证与命令内容不匹配，已拒绝执行`)
+		return errors.New(`审批凭证与命令内容不匹配，已拒绝执行`)
 	}
-	return item, nil
+	return nil
 }
 
 // pruneExpired 清理过期凭证（调用方必须持有 approvalState.mu）。

@@ -5,8 +5,10 @@
  * 调用执行接口，后端还会再校验一次凭证、命令原文与危险规则。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { message } from "antd";
 import { executeAiCommand, streamAiChat } from "@/api/ai";
+import { resolveCrumbs } from "@/components/AppLayout/nav";
 import type {
   AiChatMessage,
   AiContextItem,
@@ -15,8 +17,10 @@ import type {
 } from "@/types/ai";
 import { reportError } from "@/utils/error";
 import {
+  loadAutoContext,
   loadMessages,
   newId,
+  saveAutoContext,
   saveMessages,
   type AiAssistantState,
   type AiCommandStatus,
@@ -31,9 +35,11 @@ export type {
 } from "./aiSession";
 
 export function useAiAssistant(activeId?: string): AiAssistantState {
+  const location = useLocation();
   const [messages, setMessages] = useState<AiMessage[]>(loadMessages);
   const [sending, setSending] = useState(false);
   const [contexts, setContexts] = useState<AiContextItem[]>([]);
+  const [autoContext, setAutoContextState] = useState(loadAutoContext);
   const messagesRef = useRef(messages);
   const contextsRef = useRef(contexts);
   const abortRef = useRef<AbortController | null>(null);
@@ -45,6 +51,11 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
   useEffect(() => {
     saveMessages(messages);
   }, [messages]);
+
+  const setAutoContext = useCallback((enabled: boolean) => {
+    setAutoContextState(enabled);
+    saveAutoContext(enabled);
+  }, []);
 
   const appendText = useCallback((id: string, text: string) => {
     setMessages((prev) =>
@@ -76,6 +87,14 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
         appendText(assistantId, event.text);
         return;
       }
+      if (event.type === "tool") {
+        // 工具执行进度行（引用块样式，与错误行区分开由 Markdown 渲染弱化）
+        appendText(
+          assistantId,
+          `\n\n> [${event.tool || "tool"}] ${event.text || ""}`,
+        );
+        return;
+      }
       if (event.type === "commands") {
         setMessages((prev) =>
           prev.map((item) =>
@@ -95,6 +114,16 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
         );
         return;
       }
+      if (event.type === "exec") {
+        // 直控模式：后端已自动执行该命令，把对应卡片置为结果态
+        const status: AiCommandStatus = event.result.blocked
+          ? "blocked"
+          : event.result.ok
+            ? "success"
+            : "failed";
+        setCommandStatus(event.approval_id, status, event.result);
+        return;
+      }
       if (event.type === "error") {
         appendText(assistantId, `\n\n> ${event.message}`);
         message.error(event.message);
@@ -106,7 +135,7 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
         ),
       );
     },
-    [appendText],
+    [appendText, setCommandStatus],
   );
 
   const send = useCallback(
@@ -136,12 +165,19 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
       setSending(true);
       const controller = new AbortController();
       abortRef.current = controller;
+      // 当前页面永远附带：用户说「这个站点」时助手才知道指的是哪个页面；
+      // 面板概览由 auto_context 开关控制，后端自动注入（含资源统计、异常明细与站点清单）。
+      const contexts: AiContextItem[] = [
+        buildPageContext(location.pathname),
+        ...contextsRef.current,
+      ];
       try {
         await streamAiChat(
           {
             config_id: activeId || undefined,
             messages: history,
-            contexts: contextsRef.current,
+            contexts,
+            auto_context: autoContext,
           },
           (event) => handleEvent(event, assistantId),
           controller.signal,
@@ -161,7 +197,7 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
         setSending(false);
       }
     },
-    [activeId, appendText, handleEvent],
+    [activeId, appendText, handleEvent, autoContext, location.pathname],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
@@ -236,13 +272,26 @@ export function useAiAssistant(activeId?: string): AiAssistantState {
     messages,
     sending,
     contexts,
+    autoContext,
     pendingCount,
     send,
     stop,
     clear,
     addContext,
     removeContext,
+    setAutoContext,
     approve,
     ignore,
+  };
+}
+
+/** 当前页面对应的菜单路径，便于助手理解「这个站点 / 这台机器」指的是哪里。 */
+function buildPageContext(pathname: string): AiContextItem {
+  const crumbs = resolveCrumbs(pathname);
+  return {
+    kind: "page",
+    label: "当前页面",
+    content:
+      crumbs.length > 0 ? `${crumbs.join(" / ")}（${pathname}）` : pathname,
   };
 }

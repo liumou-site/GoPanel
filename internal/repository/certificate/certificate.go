@@ -115,6 +115,42 @@ func (r *Repo) Count(query *certificatedata.QueryRequest) (int64, error) {
 	return total, err
 }
 
+// ListExpiring 返回 days 天内到期（含已过期）的证书，按到期时间升序，最多 limit 条。
+// 只取展示所需列，不加载证书 PEM——调用方是 AI 概览这类只需名称/域名/到期日的场景。
+func (r *Repo) ListExpiring(days, limit int) ([]*certificatedata.Certificate, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	deadline := util.ToUint(time.Now().AddDate(0, 0, days).Unix())
+	rows := []*certificatedata.Certificate{}
+	err = dbx.Model(&certificatedata.Certificate{}).
+		Select(`uuid`, `name`, `domains`, `not_after`).
+		Where(`not_after > 0 AND not_after <= ?`, deadline).
+		Order(`not_after ASC`).Limit(limit).Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// NameMap 返回 uuid → 证书名称的映射（站点清单等只读摘要用，不加载证书 PEM）。
+func (r *Repo) NameMap() (map[string]string, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*certificatedata.Certificate{}
+	if err = dbx.Model(&certificatedata.Certificate{}).Select(`uuid`, `name`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		out[row.Uuid] = row.Name
+	}
+	return out, nil
+}
+
 // CountExpired 统计已过期证书数量（设置了到期时间且已到期）。
 func (r *Repo) CountExpired() (int64, error) {
 	dbx, err := store.GetDB()

@@ -3,8 +3,8 @@
 /** 服务商：两家官方 + 自定义中转地址 */
 export type AiProvider = "deepseek" | "xiaomi" | "custom";
 
-/** 上下文来源：面板概览 / 受限文件 / 终端输出 / 用户粘贴 */
-export type AiContextKind = "panel" | "file" | "terminal" | "paste";
+/** 上下文来源：面板概览 / 受限文件 / 终端输出 / 用户粘贴 / 当前页面 */
+export type AiContextKind = "panel" | "file" | "terminal" | "paste" | "page";
 
 /** 新增/编辑一组服务配置；api_key 留空表示沿用已保存密钥 */
 export interface AiSaveConfigRequest {
@@ -43,6 +43,8 @@ export interface AiChatRequest {
   config_id?: string;
   messages: AiChatMessage[];
   contexts?: AiContextItem[];
+  /** 是否由后端自动附带面板只读概览（资源统计、异常明细、站点清单），默认开启 */
+  auto_context?: boolean;
 }
 
 /** 受控读取日志/配置文件 */

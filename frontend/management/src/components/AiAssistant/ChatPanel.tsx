@@ -58,6 +58,10 @@ export default function ChatPanel({ chat, configured, onOpenConfig }: Props) {
             <p>
               可以让我分析面板状态、日志或终端输出，也可以直接描述你遇到的问题。
             </p>
+            <p>
+              每轮对话会自动附带面板只读概览（资源统计、异常明细、站点清单）与
+              当前页面，无需重复描述环境。
+            </p>
             <p className="ai-welcome-hint">
               我给出的命令不会自动执行，需要你逐条审批后才会运行。
             </p>
@@ -69,8 +73,10 @@ export default function ChatPanel({ chat, configured, onOpenConfig }: Props) {
       </div>
       <ContextPicker
         contexts={chat.contexts}
+        autoContext={chat.autoContext}
         onAdd={chat.addContext}
         onRemove={chat.removeContext}
+        onToggleAuto={chat.setAutoContext}
       />
       <div className="ai-input-bar">
         <Input.TextArea

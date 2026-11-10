@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
+	"cnb.cool/liumou178/GoPanel/internal/internalinvoke"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
@@ -50,6 +51,12 @@ var entranceWhitelist = map[string]struct{}{
 // （与 RewritePath 对根路径/安装向导的豁免一致）。
 func EntranceGuard() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// 进程内自调用（AI 数据工具 / MCP）不受安全入口约束：
+		// 令牌只有面板进程自己知道，等价于「已从面板内部发起」（见 internalinvoke 包）。
+		if internalinvoke.UID(c.Request) != `` {
+			c.Next()
+			return
+		}
 		if !safeentry.SafeEntry.Enabled() {
 			c.Next()
 			return

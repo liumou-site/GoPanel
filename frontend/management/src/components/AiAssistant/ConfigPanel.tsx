@@ -188,6 +188,15 @@ export default function ConfigPanel({ config }: Props) {
           message={testText}
         />
       )}
+
+      <Text
+        type="secondary"
+        style={{ fontSize: 11, cursor: "pointer" }}
+        onClick={() => navigate("/manager/ai-tools")}
+      >
+        数据工具权限（查库 / 调接口 / 看日志通知 / 直接执行）与 MCP 接入：
+        在「AI 平台 → 助手权限」中配置 ›
+      </Text>
     </div>
   );
 }

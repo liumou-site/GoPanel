@@ -112,6 +112,11 @@ definitions:
     type: object
   aiassistant.ChatRequest:
     properties:
+      auto_context:
+        description: |-
+          AutoContext 是否自动附带面板只读概览（资源统计、异常明细、站点清单）。
+          nil 视为开启：前端默认打开并允许用户关闭；内容只有统计与配置摘要，绝不含凭据。
+        type: boolean
       config_id:
         type: string
       contexts:
@@ -160,6 +165,31 @@ definitions:
     - ProviderDeepSeek
     - ProviderXiaomi
     - ProviderCustom
+  aiassistant.SaveToolSettingsRequest:
+    properties:
+      api_query_enabled:
+        type: boolean
+      db_query_enabled:
+        type: boolean
+      direct_action_enabled:
+        type: boolean
+      logs_view_enabled:
+        type: boolean
+    type: object
+  aiassistant.ToolSettingsView:
+    properties:
+      api_query_enabled:
+        type: boolean
+      db_query_enabled:
+        type: boolean
+      direct_action_enabled:
+        type: boolean
+      logs_view_enabled:
+        type: boolean
+      mcp_endpoint:
+        description: MCP 接入地址（供外部 AI 工具配置）
+        type: string
+    type: object
   assetpack.Report:
     properties:
       backup_path:
@@ -4210,6 +4240,48 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: AI 服务测试连接
+      tags:
+      - aiassistant
+  /ai/tools/settings:
+    get:
+      description: 返回 db_query / api_request 两个权限开关的当前状态与 MCP 接入地址
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 工具权限视图
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/aiassistant.ToolSettingsView'
+              type: object
+      summary: AI 数据工具权限视图
+      tags:
+      - aiassistant
+    put:
+      description: db_query=允许 AI 只读查询面板数据库；api_request=允许 AI GET 调用面板接口
+      parameters:
+      - description: 权限开关
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.SaveToolSettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 更新后的权限视图
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/aiassistant.ToolSettingsView'
+              type: object
+      summary: 更新 AI 数据工具权限
       tags:
       - aiassistant
   /aiasset/accounts:

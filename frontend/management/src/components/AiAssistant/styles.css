@@ -24,6 +24,17 @@ html[data-theme="light"] .ai-drawer-root {
   --ai-shadow: 0 24px 70px rgba(50, 60, 110, 0.2);
 }
 
+/* 代码块背景：抽屉内与 Modal 传送门（挂在 body 下、抽屉子树之外）都要能取到，
+   因此定义在 :root 级；暗色为深底浅字，浅色为淡底深字 */
+:root {
+  --ai-code-bg: rgba(6, 12, 28, 0.55);
+  --ai-code-bg-strong: rgba(6, 12, 28, 0.62);
+}
+html[data-theme="light"] {
+  --ai-code-bg: rgba(18, 22, 38, 0.06);
+  --ai-code-bg-strong: rgba(18, 22, 38, 0.09);
+}
+
 /* ---- 悬浮触发按钮 ---- */
 .ai-fab {
   position: fixed;
@@ -179,6 +190,10 @@ html[data-theme="light"] .ai-drawer-root {
 }
 .ai-view-switch .ant-segmented-item-selected {
   color: #fff;
+}
+/* 浅色主题下分段器选中底是浅色，白字不可读 */
+html[data-theme="light"] .ai-view-switch .ant-segmented-item-selected {
+  color: rgba(18, 22, 38, 0.92);
 }
 
 /* ---- 配置视图 ---- */

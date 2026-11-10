@@ -10,7 +10,6 @@ import {
   Card,
   Form,
   Input,
-  Modal,
   Popconfirm,
   Space,
   Switch,
@@ -34,6 +33,7 @@ import {
   updateApiKey,
 } from "@/api/api_key";
 import type { ApiKeyItem } from "@/types/manager/settings/apikey";
+import { appModal } from "@/utils/themeModal";
 import { reportError } from "@/utils/error";
 import { formatDate } from "@/utils/format";
 import { copyToClipboard } from "@/utils/clipboard";
@@ -216,7 +216,7 @@ export default function ApiKeyTab() {
           checked={enabled}
           onChange={(on) => {
             if (!on) {
-              Modal.confirm({
+              appModal().confirm({
                 title: "关闭 API Key 功能？",
                 content:
                   "关闭后全部 Key 立即失效，依赖 Key 调用的程序将收到 401。",

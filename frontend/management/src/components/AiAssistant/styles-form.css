@@ -3,6 +3,21 @@
   padding: 8px 18px 6px;
   border-top: 1px solid var(--ai-border);
 }
+.ai-context-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ai-context-switch-label {
+  font-size: 11px !important;
+  color: var(--ai-text-2) !important;
+}
+.ai-context-help {
+  font-size: 11px;
+  color: var(--ai-text-3);
+  cursor: help;
+}
 .ai-context-pills {
   display: flex;
   flex-wrap: wrap;

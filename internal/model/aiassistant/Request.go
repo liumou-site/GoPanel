@@ -40,6 +40,17 @@ type ChatRequest struct {
 	ConfigID string        `json:"config_id"`
 	Messages []ChatMessage `json:"messages"`
 	Contexts []ContextItem `json:"contexts"`
+	// AutoContext 是否自动附带面板只读概览（资源统计、异常明细、站点清单）。
+	// nil 视为开启：前端默认打开并允许用户关闭；内容只有统计与配置摘要，绝不含凭据。
+	AutoContext *bool `json:"auto_context"`
+}
+
+// AutoContextEnabled 是否自动附带面板概览（未显式传参时默认开启）。
+func (r *ChatRequest) AutoContextEnabled() bool {
+	if r == nil || r.AutoContext == nil {
+		return true
+	}
+	return *r.AutoContext
 }
 
 // FileContextRequest 受控读取服务器日志/配置文件。

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/auth"
+	"cnb.cool/liumou178/GoPanel/internal/internalinvoke"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/apikey"
@@ -37,6 +38,13 @@ func Session(sm *auth.SessionManager) gin.HandlerFunc {
 // 任一命中即写入登录用户 ID 到上下文（CtxUserID）。
 func AuthRequired(sm *auth.SessionManager, tm *auth.TokenManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// 进程内自调用（AI 数据工具 / MCP）：随机令牌校验通过即以指定用户身份放行，
+		// 令牌只在面板进程内存中存在，外部请求无法伪造（见 internalinvoke 包注释）。
+		if uid := internalinvoke.UID(c.Request); uid != "" {
+			c.Set(CtxUserID, uid)
+			c.Next()
+			return
+		}
 		uid := ""
 		if token := bearerToken(c); token != "" {
 			uid = tm.Resolve(token)

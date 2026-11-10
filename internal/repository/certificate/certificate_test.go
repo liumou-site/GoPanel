@@ -3,6 +3,7 @@ package certificate
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 
@@ -48,5 +49,43 @@ func TestCertificate(t *testing.T) {
 	}
 	if err := repo.DeleteByUuid(c.Uuid); err != nil {
 		t.Fatalf("删除失败: %v", err)
+	}
+}
+
+func TestListExpiringAndNameMap(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	now := time.Now().Unix()
+	cases := []*certificatedata.Certificate{
+		{Name: "expired", NotAfter: uint(now - 2*86400)},
+		{Name: "soon", NotAfter: uint(now + 2*86400)},
+		{Name: "far", NotAfter: uint(now + 60*86400)},
+		{Name: "never", NotAfter: 0},
+	}
+	for _, m := range cases {
+		if err := repo.Create(m); err != nil {
+			t.Fatalf("创建失败: %v", err)
+		}
+	}
+
+	rows, err := repo.ListExpiring(7, 5)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("到期查询异常: rows=%d err=%v", len(rows), err)
+	}
+	// 按到期时间升序：已过期的排在最前
+	if rows[0].Name != "expired" || rows[1].Name != "soon" {
+		t.Fatalf("到期排序异常: %s, %s", rows[0].Name, rows[1].Name)
+	}
+	limited, err := repo.ListExpiring(7, 1)
+	if err != nil || len(limited) != 1 || limited[0].Name != "expired" {
+		t.Fatalf("条数限制异常: rows=%d err=%v", len(limited), err)
+	}
+
+	names, err := repo.NameMap()
+	if err != nil || len(names) != len(cases) {
+		t.Fatalf("名称映射异常: len=%d err=%v", len(names), err)
+	}
+	if names[cases[2].Uuid] != "far" {
+		t.Fatalf("名称映射内容异常: %q", names[cases[2].Uuid])
 	}
 }

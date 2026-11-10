@@ -6,6 +6,7 @@ import App from "./App";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider } from "./context/AuthContext";
 import { NodeProvider } from "./context/NodeContext";
+import { ModalBridge } from "./utils/themeModal";
 import "./styles/global.css";
 import "./styles/global_pages.css";
 import "./styles/glass.css";
@@ -115,6 +116,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <HashRouter>
         <AuthProvider>
           <AntdApp>
+            <ModalBridge />
             <NodeProvider>
               <App />
             </NodeProvider>

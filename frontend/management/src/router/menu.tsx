@@ -47,6 +47,7 @@ export const menuTree: MenuNode[] = [
     children: [
       { path: "/manager/ai-accounts", title: "平台账户" },
       { path: "/manager/ai-platforms", title: "平台管理" },
+      { path: "/manager/ai-tools", title: "助手权限" },
     ],
   },
   {

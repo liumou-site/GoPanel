@@ -559,3 +559,9 @@ blocking = false
 #   enabled = true
 # 是否启用 / Enabled
 enabled = true
+# 排除装配包 internal/server：该包的测试会拉起完整引擎与面板常驻后台循环
+# （上游健康检查 / 证书续期 / DNS 连接调度 / AI 资产状态巡检 / 节点监控等），
+# goleak 快照必然命中这些「进程级常驻协程」，逐个 IgnoreTopFunction 既脆弱又
+# 掩盖真实问题。goroutine 泄露检测由 internal/app 的 TestMain 承担（应用级
+# 启动路径在那一层有测试覆盖），装配层按「明确排除优于静默通过」的原则处理。
+exclude_dirs = ["internal/server"]

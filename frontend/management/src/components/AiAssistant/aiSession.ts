@@ -10,6 +10,7 @@ import type {
 } from "@/types/ai";
 
 const STORAGE_KEY = "gopanel-ai-assistant-messages";
+const AUTO_CONTEXT_KEY = "gopanel-ai-auto-context";
 const MAX_SAVED_MESSAGES = 40;
 
 export type AiCommandStatus =
@@ -33,14 +34,34 @@ export interface AiAssistantState {
   messages: AiMessage[];
   sending: boolean;
   contexts: AiContextItem[];
+  /** 是否自动附带面板只读概览（默认开启，用户可在上下文栏关闭） */
+  autoContext: boolean;
   pendingCount: number;
   send: (text: string) => Promise<void>;
   stop: () => void;
   clear: () => void;
   addContext: (item: AiContextItem) => void;
   removeContext: (index: number) => void;
+  setAutoContext: (enabled: boolean) => void;
   approve: (approvalId: string) => Promise<void>;
   ignore: (approvalId: string) => void;
+}
+
+/** 自动附带面板概览的开关偏好（默认开启；隐私模式读不到时按开启处理）。 */
+export function loadAutoContext(): boolean {
+  try {
+    return localStorage.getItem(AUTO_CONTEXT_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveAutoContext(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_CONTEXT_KEY, enabled ? "1" : "0");
+  } catch {
+    // 隐私模式下 localStorage 不可写，不影响当前会话
+  }
 }
 
 export function newId(): string {

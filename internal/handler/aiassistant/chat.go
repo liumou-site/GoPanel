@@ -9,6 +9,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	aiassistantdata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
+	"cnb.cool/liumou178/GoPanel/internal/requestid"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 )
 
@@ -50,7 +51,12 @@ func (h *Handler) Chat(c *gin.Context) {
 	}
 	err = h.svc.Chat(c.Request.Context(), aiassistantsvc.ChatOptions{
 		Config: rc, Request: req,
-		UserID: c.GetString(middleware.CtxUserID), Emit: emit,
+		UserID: c.GetString(middleware.CtxUserID),
+		Meta: aiassistantsvc.AuditMeta{
+			Method: c.Request.Method, Path: c.FullPath(), IP: c.ClientIP(),
+			UserAgent: c.Request.UserAgent(), RequestID: requestid.FromContext(c),
+		},
+		Emit: emit,
 	})
 	if err != nil {
 		_ = emit(aiassistantdata.StreamEvent{Type: `error`, Message: `对话已中断，请重试`})

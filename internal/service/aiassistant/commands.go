@@ -38,34 +38,55 @@ type auditParams struct {
 	meta    AuditMeta
 	result  *aidata.ExecResult
 	start   time.Time
+	auto    bool // 直控模式（跳过逐条审批）下执行，审计分类单独区分
 }
 
 // Execute 校验审批凭证后受控执行一条命令，并写操作审计。
-// 无论成功、拦截、失败都会留痕；命令绝不自动执行。
+// 无论成功、拦截、失败都会留痕；凭证一次性，执行后即失效。
 func (s *Service) Execute(userID string, req *aidata.ExecuteCommandRequest, meta AuditMeta) (*aidata.ExecResult, error) {
 	if req == nil || strings.TrimSpace(req.ApprovalID) == `` {
 		return nil, fmt.Errorf(`%w：缺少审批凭证`, ErrInvalidInput)
 	}
-	start := time.Now()
-	if _, err := consumeApproval(userID, req.ApprovalID, req.Cmd, req.Cwd); err != nil {
+	if err := consumeApproval(userID, req.ApprovalID, req.Cmd, req.Cwd); err != nil {
 		return nil, fmt.Errorf(`%w：%v`, ErrInvalidInput, err)
 	}
+	return s.runGuarded(userID, req, meta, false), nil
+}
+
+// ExecuteDirect 直控模式：跳过前端逐条审批，直接受控执行一条命令。
+// 仍需消费审批凭证（防同一命令重复执行），危险命令守卫、超时与审计照常生效；
+// 是否允许由「AI 数据工具权限」里的 direct_action_enabled 决定（见 tools_settings.go）。
+func (s *Service) ExecuteDirect(userID string, req *aidata.ExecuteCommandRequest, meta AuditMeta) *aidata.ExecResult {
+	if req == nil {
+		result := &aidata.ExecResult{Blocked: true, Message: `缺少执行请求`}
+		return result
+	}
+	if err := consumeApproval(userID, req.ApprovalID, req.Cmd, req.Cwd); err != nil {
+		return &aidata.ExecResult{OK: false, ExitCode: -1,
+			Blocked: true, Message: `审批凭证无效，命令未执行`}
+	}
+	return s.runGuarded(userID, req, meta, true)
+}
+
+// runGuarded 守卫 + 受控执行 + 审计（审批流与直控流共用的执行内核）。
+func (s *Service) runGuarded(userID string, req *aidata.ExecuteCommandRequest, meta AuditMeta, auto bool) *aidata.ExecResult {
+	start := time.Now()
 	result := &aidata.ExecResult{OK: false, Output: ``, ExitCode: -1}
 	audit := func() {
 		s.audit(auditParams{
 			userID: userID, request: req, meta: meta,
-			result: result, start: start,
+			result: result, start: start, auto: auto,
 		})
 	}
 	if blocked, reason := GuardCommand(req.Cmd); blocked {
 		result.Blocked, result.Message = true, reason
 		audit()
-		return result, nil
+		return result
 	}
 	if reason := validateCwd(req.Cwd); reason != `` {
 		result.Blocked, result.Message = true, reason
 		audit()
-		return result, nil
+		return result
 	}
 	select {
 	case execSlots <- struct{}{}:
@@ -73,7 +94,7 @@ func (s *Service) Execute(userID string, req *aidata.ExecuteCommandRequest, meta
 	default:
 		result.Message = `同时执行的命令过多，请稍后重试`
 		audit()
-		return result, nil
+		return result
 	}
 	timeout := req.Timeout
 	if timeout <= 0 || timeout > maxExecTimeout {
@@ -92,7 +113,7 @@ func (s *Service) Execute(userID string, req *aidata.ExecuteCommandRequest, meta
 		result.Message = fmt.Sprintf(`命令以退出码 %d 结束`, res.ExitCode)
 	}
 	audit()
-	return result, nil
+	return result
 }
 
 // validateCwd 工作目录必须是不含控制字符的绝对路径且真实存在。
@@ -112,6 +133,7 @@ func validateCwd(cwd string) string {
 }
 
 // audit 写一条操作日志；只记命令摘要与结果，不记上下文全文与密钥。
+// 直控模式（auto）使用独立 Action，便于审计里区分「用户逐条批准」与「助手自动执行」。
 func (s *Service) audit(p auditParams) {
 	status := `success`
 	if p.result.Blocked {
@@ -119,10 +141,14 @@ func (s *Service) audit(p auditParams) {
 	} else if !p.result.OK {
 		status = `failed`
 	}
+	action := `ai.command.execute`
+	if p.auto {
+		action = `ai.command.auto`
+	}
 	message := fmt.Sprintf(`[%s] %s → %s`, status,
 		truncate(p.request.Cmd, 200), truncate(p.result.Message, 200))
 	operationlog.Svc().Record(operationlog.Entry{
-		Category: `write`, Action: `ai.command.execute`, UserID: p.userID,
+		Category: `write`, Action: action, UserID: p.userID,
 		Method: p.meta.Method, Path: p.meta.Path, Status: 200, Message: message,
 		IP: p.meta.IP, UserAgent: p.meta.UserAgent, RequestID: p.meta.RequestID,
 		CostMs: time.Since(p.start).Milliseconds(),

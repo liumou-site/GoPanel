@@ -1,0 +1,103 @@
+package mcp
+
+import (
+	"encoding/json"
+	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
+	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
+)
+
+// panelOverviewTool MCP 独有的面板概览工具（对话内该数据走自动上下文，这里显式暴露）。
+const panelOverviewTool = `panel_overview`
+
+// mcpTool tools/list 返回的工具描述。
+type mcpTool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+// listTools 组装工具清单：panel_overview 常驻，数据工具按权限开关透出。
+func (h *Handler) listTools() map[string]any {
+	tools := []mcpTool{{
+		Name:        panelOverviewTool,
+		Description: `获取 GoPanel 面板只读概览：资源统计、主机负载与磁盘水位、需关注的异常（证书到期、后端节点离线、DNS 账号失败、容器未运行）与站点清单。不含任何凭据。`,
+		InputSchema: map[string]any{
+			`type`:       `object`,
+			`properties`: map[string]any{},
+		},
+	}}
+	for _, def := range h.svc.ToolDefs() {
+		tools = append(tools, mcpTool{
+			Name:        def.Function.Name,
+			Description: def.Function.Description,
+			InputSchema: def.Function.Parameters,
+		})
+	}
+	return map[string]any{`tools`: tools}
+}
+
+// callToolParams tools/call 入参。
+type callToolParams struct {
+	Name      string         `json:"name"`
+	Arguments map[string]any `json:"arguments"`
+}
+
+// callTool 执行一次工具调用；执行失败以 isError 结果返回（由客户端模型决定下一步）。
+func (h *Handler) callTool(uid string, params json.RawMessage) (any, *rpcError) {
+	req := &callToolParams{}
+	if len(params) > 0 {
+		if err := json.Unmarshal(params, req); err != nil {
+			return nil, &rpcError{Code: errInvalid, Message: `params 解析失败：` + err.Error()}
+		}
+	}
+	switch req.Name {
+	case panelOverviewTool:
+		return textResult(h.overviewText()), nil
+	case aiassistantsvc.ToolDBQuery, aiassistantsvc.ToolAPIQuery,
+		aiassistantsvc.ToolAppLogs, aiassistantsvc.ToolContainerLogs, aiassistantsvc.ToolNotifications:
+		args, err := json.Marshal(req.Arguments)
+		if err != nil {
+			return nil, &rpcError{Code: errInvalid, Message: `arguments 序列化失败：` + err.Error()}
+		}
+		_, result, failed, execErr := h.svc.ExecuteToolCall(uid, req.Name, string(args))
+		if execErr != nil {
+			return errorResult(execErr.Error()), nil
+		}
+		if failed {
+			return errorResult(result), nil
+		}
+		return textResult(result), nil
+	default:
+		return nil, &rpcError{Code: errInvalid, Message: `未知工具：` + req.Name}
+	}
+}
+
+// overviewText 面板概览转纯文本。
+func (h *Handler) overviewText() string {
+	view, err := h.svc.PanelContext()
+	if err != nil {
+		return `面板概览读取失败：` + err.Error()
+	}
+	lines := append([]string{view.Summary}, view.Lines...)
+	return strings.Join(lines, "\n")
+}
+
+// textResult MCP 文本内容结果。
+func textResult(text string) map[string]any {
+	return map[string]any{
+		`content`: []map[string]any{{`type`: `text`, `text`: text}},
+	}
+}
+
+// errorResult MCP 错误结果（isError=true，内容为错误说明）。
+func errorResult(message string) map[string]any {
+	return map[string]any{
+		`content`: []map[string]any{{`type`: `text`, `text`: message}},
+		`isError`: true,
+	}
+}
+
+// panelVersion 面板版本号（serverInfo 用）。
+func panelVersion() string { return bootstrap.Version() }

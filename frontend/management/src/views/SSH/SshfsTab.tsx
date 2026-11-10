@@ -7,7 +7,7 @@
  * 操作：新增 / 编辑 / 删除 / 检查 / 挂载 / 卸载。
  */
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Modal, Space, Table, message } from "antd";
+import { Alert, Button, Space, Table, message } from "antd";
 import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
   checkSSHFSMount,
@@ -25,6 +25,7 @@ import type {
   SSHFSMountUpsert,
   SSHFSTools,
 } from "@/types/sshfs";
+import { appModal } from "@/utils/themeModal";
 import { reportError } from "@/utils/error";
 import TermHint from "@/components/TermHint";
 import SshfsCheckResultModal from "./SshfsCheckResultModal";
@@ -96,7 +97,7 @@ export default function SshfsTab() {
   };
 
   const remove = (record: SSHFSMount) => {
-    Modal.confirm({
+    appModal().confirm({
       title: "删除该 SSHFS 挂载配置？",
       content: `将删除 ${record.name || record.remote_dir} 的配置；挂载点处于挂载状态时需先卸载`,
       okButtonProps: { danger: true },
