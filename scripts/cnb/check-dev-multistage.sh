@@ -2085,3 +2085,17 @@ else
 	echo '[check-dev-multistage] ❌ 门禁工具链与二进制构建自检未通过' >&2
 	exit 1
 fi
+
+# ── 防「节点 docker 凭据污染」门禁（2026-11-12）────────────────────
+#  背景：流水线把临时令牌 docker login 进节点默认 ~/.docker/config.json，
+#  令牌过期后连公开镜像的匿名拉取都被连坐成 401（liumou178 节点现场）。
+#  断言：凡是会执行 docker login 的脚本/流水线文件，同文件必须出现
+#  DOCKER_CONFIG 隔离（mktemp 目录或按 $CNB_PIPELINE_ID 的目录均可）。
+for _dl_f in $(grep -rl --include="*.sh" --include="*.yml" "docker login" scripts .cnb 2>/dev/null); do
+	grep -v "^[[:space:]]*#" "$_dl_f" | grep -q "docker login" || continue
+	if grep -q "DOCKER_CONFIG" "$_dl_f"; then
+		ok "$_dl_f 的 docker login 带隔离凭据（不写节点默认配置）"
+	else
+		bad "$_dl_f 有裸 docker login（缺 DOCKER_CONFIG 隔离）—— 临时令牌会写进节点共享配置，过期后连坐公开镜像的匿名拉取（401）"
+	fi
+done
