@@ -339,6 +339,15 @@ fi
 #  返回 0 = 镜像可用；非 0 = 拉取重试后仍失败（调用方须明确报错，不静默降级）。
 ensure_toolchain_image() {
 	_eti_image="$1"
+	case "$_eti_image" in
+	*:latest|*:latest-alpine|*:latest-debian|*:latest-*|*:1.27|*:1.26)
+		# 滚动 tag 的本地缓存可能是旧版本（image inspect 命中≠内容最新）：
+		# go:latest 在节点缓存成 1.27.3 的现场（cnb-q6b-1k75snesk-001）说明
+		# 「命中就不拉」对滚动 tag 不成立 —— 强制刷新，让工具链只有一个答案。
+		cnb_pull_image "$DOCKER_BIN" "$_eti_image"
+		return 0
+		;;
+	esac
 	"$DOCKER_BIN" image inspect "$_eti_image" >/dev/null 2>&1 && return 0
 	cnb_pull_image "$DOCKER_BIN" "$_eti_image"
 }
