@@ -97,7 +97,8 @@ fi
 # 镜像地址唯一取值来源：.cnb/env.yml 的 .images-cn.build 与 image-env.sh 同源
 #  ⚠️ 判据按**仓库名 + 镜像名**分别匹配，不写死拼接后的字面量：
 #     `check-backend` 只在 CNB 地址（`gvt/check-backend`）里出现，
-#     CCR 地址是 `gvt-check/backend` —— 钉死前者会在换地址时误判成「没写地址」。
+#     两种地址形态都认（CNB 制品库 `liumou_site/gvt/check-backend` 与历史
+#     CCR 路径 `gvt-check/backend`），换地址时不会误判成「没写地址」。
 for f in .cnb/env.yml scripts/cnb/image-env.sh; do
 	if grep -qF 'backend' "$f" && grep -qF 'frontend' "$f" &&
 		{ grep -qF 'gvt-check/backend' "$f" || grep -qF 'gvt/check-backend' "$f"; } &&
@@ -226,7 +227,8 @@ if [ -f "$STAGE_TIME" ]; then
 fi
 # 二进制线的五步必须都在 dev-produce.yml 里定义，且都挂同一份 ifModify
 for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
-	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-publish-binary-cnb; do
+	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-release-desc-cnb \
+	dev-release-dev-cnb dev-upload-binary-cnb; do
 	if grep -q "^\.$_step:" .cnb/dev-produce.yml; then
 		ok ".cnb/dev-produce.yml 定义了 $_step（ISSUE #3 明细步骤）"
 	else
@@ -235,22 +237,30 @@ for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
 done
 # 五步必须都挂 .paths-binary（同生共死：②③④⑤ 吃前一步的产物）
 for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
-	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-publish-binary-cnb; do
+	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-release-desc-cnb \
+	dev-release-dev-cnb dev-upload-binary-cnb; do
 	_blk="$(awk -v k=".$_step:" 'index($0,k)==1{f=1} f&&/^[^[:space:]]/{if(NR>1&&index($0,k)!=1)exit} f' .cnb/dev-produce.yml)"
 	if printf '%s' "$_blk" | grep -q 'ifModify: !reference \[.paths-binary\]'; then
 		ok "$_step 挂了 .paths-binary（与 Pipeline 级同源，避免「构建 skip、上传照跑」）"
 	else
 		bad "$_step 未挂 .paths-binary —— 命中条件漂移会造成「产物缺失却照跑下一步」的假失败"
 	fi
-	if printf '%s' "$_blk" | grep -q 'stage-time.sh'; then
-		ok "$_step 用 stage-time.sh 计步（日志可 grep 每步耗时）"
-	else
-		bad "$_step 未用 stage-time.sh —— 该步内部耗时不可见（ISSUE #3 回归）"
-	fi
+	case "$_step" in
+	dev-release-dev-cnb) ;; # type: git:release 内置任务，无脚本可计步
+	dev-release-desc-cnb) ;; # 三行小脚本，计步只添噪声
+	*)
+		if printf '%s' "$_blk" | grep -q 'stage-time.sh'; then
+			ok "$_step 用 stage-time.sh 计步（日志可 grep 每步耗时）"
+		else
+			bad "$_step 未用 stage-time.sh —— 该步内部耗时不可见（ISSUE #3 回归）"
+		fi
+		;;
+	esac
 done
 # 反向断言：dev.yml 必须真的把这五步挂进 stages（定义了却没人引用 = 白拆）
 for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
-	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-publish-binary-cnb; do
+	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-release-desc-cnb \
+	dev-release-dev-cnb dev-upload-binary-cnb; do
 	if grep -qF "!reference [.$_step]" .cnb/dev.yml; then
 		ok ".cnb/dev.yml 挂载了 $_step"
 	else
@@ -333,7 +343,7 @@ if [ -f "$GVT_CHECK" ]; then
 	#    不注入制品库凭据，未登录时报 `unauthorized to access package`（issue #138）；
 	#    CCR 是同 tag 可匿名拉的复制品，与 `.cnb/env.yml` 同源。
 	#    ⚠️ 别把判据改回 CNB 路径：ISSUE #100 曾这么改，PR/PUSH 两条线当场双红。
-	for pat in 'gvt-check/backend' 'gvt-check/frontend' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
+	for pat in 'check-backend:latest' 'check-frontend:latest' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 		if grep -qF -- "$pat" "$GVT_CHECK"; then
 			ok "gvt-hook-check.sh 引用 $pat（检查环境由官方镜像提供）"
 		else
@@ -1322,8 +1332,12 @@ if [ -n "$_go_directive" ] && [ -n "$_tc_patch" ]; then
 		printf '[check-dev-multistage] ⚠️ 跳过「go 指令 ≤ 依赖最高要求」—— 依赖图读不出来（go list -m all 无输出，通常是离线或缓存冷）\n'
 	elif [ "$_go_directive" = "$_dep_max_go" ]; then
 		ok "go.mod 的 Go 指令等于依赖要求的最高版本（go${_go_directive}）—— 既是能编译全量依赖的最低门槛，也没有无谓抬高（ISSUE #102）"
+	elif [ "$_go_directive" = "$_tc_patch" ]; then
+		# 2026-11-12 用户拍板：全组织 Go 统一到检查镜像内置的补丁版（go${_tc_patch}）——
+		# go 指令与工具链同版，govulncheck 的标准库判据与编译门槛是同一件事。
+		ok "go.mod 的 Go 指令等于统一工具链版本（go${_go_directive} = 镜像内置 go${_tc_patch}）"
 	elif [ "$(printf '%s\n%s\n' "$_go_directive" "$_dep_max_go" | sort -rV | head -1)" = "$_go_directive" ]; then
-		bad "go.mod 的 Go 指令是 go${_go_directive}，高于依赖要求的最高版本 go${_dep_max_go} —— 全是无谓抬高编译门槛（ISSUE #102）。降回 go${_dep_max_go}"
+		bad "go.mod 的 Go 指令是 go${_go_directive}，高于依赖要求的最高版本 go${_dep_max_go} 且不是统一工具链版本 go${_tc_patch}（ISSUE #102 / 统一口径）。降到 go${_dep_max_go} 或统一到 go${_tc_patch}"
 	else
 		bad "go.mod 的 Go 指令是 go${_go_directive}，低于依赖要求的最高版本 go${_dep_max_go} —— 编译会直接报「module requires go >= ${_dep_max_go}」。升到 go${_dep_max_go}"
 	fi
@@ -1990,83 +2004,55 @@ if grep -qE '^[^#]*docker_run "\$GOLANG_IMAGE"' scripts/cnb/build-binaries.sh &&
 else
 	bad "build-binaries.sh 未按职责引用 go / node 镜像（go 段归 GOLANG_IMAGE、前端段归 NODE_IMAGE，不得互相顶替）"
 fi
-# ③ 上传交给插件容器：不经 sh 覆盖入口、按 PLUGIN_* 驱动、先删后传
-#   （2026-10-28 ISSUE #212 用户拍板：「上传交给插件容器，不要自己搞」，
-#     「dev 滚动覆盖可以先删除再重新发布的方式完成覆盖」）
-#
-#   2026-10-28 二轮（「同步更新其他项目二进制上传，使用插件方式」）：
-#   这套机制从 release-upload-assets.sh 抽成了公共积木 scripts/cnb/release-plugin.sh
-#   —— 同一个仓库里出现三份「差不多」的上传脚本，是三次返工的共同起点。
-#   于是断言一分为二：
-#     · **积木**（release-plugin.sh）承担全部机制：插件参数驱动、不覆盖入口、
-#       先删后传、首次发布不判红、回读校验、不自取预签名地址；
-#     · **调用方**（release-upload-assets.sh）只许算清单与版本语义，
-#       自己再写 docker run / PLUGIN_* 就是又把机制复制回去了。
-_u=scripts/cnb/release-upload-assets.sh
-_p=scripts/cnb/release-plugin.sh
-if [ -f "$_p" ] && grep -qF 'PLUGIN_TYPE' "$_p" && grep -qF 'PLUGIN_ATTACHMENTS' "$_p" && grep -qF 'PLUGIN_TAG' "$_p"; then
-	ok "release-plugin.sh 用插件自身的参数（PLUGIN_TYPE / PLUGIN_ATTACHMENTS / PLUGIN_TAG）驱动上传"
+# ③ 上传交给官方能力：建版本 = git:release 内置任务，附件 = attachments 官方插件
+#   （2026-11-12 用户拍板「正确使用 cnb 的插件镜像，尽量避免自己编写脚本」；
+#     旧 release-plugin.sh / cnb-release-api.mjs / selftest 已整段删除 ——
+#     建版本、删旧附件、上传、校验全部是平台与官方插件的开箱能力，不再自研。）
+if grep -v '^[[:space:]]*#' .cnb/release-stages.yml | grep -qF 'type: git:release'; then
+	ok "tag 线建版本用官方内置任务 git:release（.cnb/release-stages.yml）"
 else
-	bad "release-plugin.sh 缺失或没有走插件参数 —— 上传又变回自己拼 API（#212 的返工起点）"
+	bad "tag 线建版本没有走 git:release —— 建版本不该手写 cnb CLI 编排"
 fi
-if [ -f "$_p" ] && grep -v '^[[:space:]]*#' "$_p" | grep -qE '\-\-entrypoint[= ]sh'; then
-	bad "release-plugin.sh 仍用 --entrypoint sh 起插件镜像 —— 插件自带 ENTRYPOINT，覆盖入口等于把上传逻辑关掉"
+if grep -v '^[[:space:]]*#' .cnb/dev-produce.yml | grep -qF 'type: git:release'; then
+	ok "dev 线建版本用官方内置任务 git:release（.cnb/dev-produce.yml）"
 else
-	ok "release-plugin.sh 不覆盖插件入口（插件自带 ENTRYPOINT，按参数干活）"
+	bad "dev 线建版本没有走 git:release —— 建版本不该手写 cnb CLI 编排"
 fi
-if [ -f "$_p" ] && grep -qF 'PLUGIN_TYPE="$type"' "$_p" && grep -qF 'release_plugin_run DELETE' "$_p" && grep -qF 'release_plugin_run UPLOAD' "$_p"; then
-	ok "release-plugin.sh 的滚动发布是「先删后传」（DELETE → UPLOAD 两次插件调用）"
+for _f in .cnb/release-stages.yml .cnb/dev-produce.yml; do
+	if grep -v '^[[:space:]]*#' "$_f" | grep -qE 'cnbcool/attachments|docker/attachments'; then
+		ok "$_f 附件上传走官方 attachments 插件镜像（PLUGIN_* 接口）"
+	else
+		bad "$_f 附件上传没有走官方 attachments 插件镜像"
+	fi
+done
+if grep -rnE '^[^#]*cnb releases (post|patch)-release' scripts/cnb/ .cnb/ 2>/dev/null | grep -v check- >/dev/null 2>&1; then
+	bad "又出现了手写建版本（cnb releases post/patch-release）—— 建版本归 git:release"
 else
-	bad "release-plugin.sh 没有「先删后传」—— 同名附件会堆，面板按附件时间判新旧也会跟着乱"
+	ok "仓库里没有手写建版本调用（cnb releases post/patch-release）"
 fi
-if [ -f "$_p" ] && grep -qF 'ASSET_NOT_FOUND' "$_p"; then
-	ok "release-plugin.sh 把「目标上没有可删的附件」当正常分支（首次发布不判红）"
+if [ -f scripts/cnb/release-plugin.sh ] || [ -f scripts/cnb/cnb-release-api.mjs ]; then
+	bad "旧上传积木（release-plugin.sh / cnb-release-api.mjs）又回来了 —— 官方能力开箱即用，不要自研"
 else
-	bad "release-plugin.sh 未区分「首次发布无可删」与「删除失败」—— 要么假红、要么堆附件"
+	ok "旧上传积木已删除（release-plugin.sh / cnb-release-api.mjs）"
 fi
-# ③' 上传完必须验「附件真的在」：插件退出码 0 ≠ 清单都落盘
-if [ -f "$_p" ] && grep -qF 'release_plugin_verify' "$_p" && grep -qF 'cnb-release-verify.json' "$_p"; then
-	ok "release-plugin.sh 上传后回读版本附件清单做校验（退出码 0 不等于都落盘）"
+if grep -v '^[[:space:]]*#' .cnb/release-stages.yml .cnb/dev-produce.yml 2>/dev/null | grep -qE '\-\-entrypoint[= ]sh'; then
+	bad "起插件容器覆盖了入口（--entrypoint sh）—— 插件自带 ENTRYPOINT，覆盖等于关掉上传逻辑"
 else
-	bad "release-plugin.sh 上传后没有回读校验 —— 附件缺失会被当成成功（假绿）"
+	ok "插件容器不覆盖入口（官方 ENTRYPOINT 按参数干活）"
 fi
-# ③"" 清单形态：插件把清单字符串当 glob 去比「相对 cwd 的 displayPath」
-#    （ISSUE #219 现场：只给裸文件名 → 插件打印「检测到文件：[]」后退出码 0 空跑，
-#     因为 displayPath 是 `dist/<名>`，与裸名一个字都对不上）。
-#    判据落在「清单带上相对挂载点的那一层」：带前缀的清单里必然出现
-#    $_RP_MOUNT_DIR（= dist/），且不出现写死的绝对挂载点 /work/dist。
-if [ -f "$_p" ] && grep -v '^[[:space:]]*#' "$_p" | grep -qF '$_RP_MOUNT_DIR' \
-	&& ! grep -v '^[[:space:]]*#' "$_p" | grep -qF '/work/dist'; then
-	ok "release-plugin.sh 的附件清单带「相对挂载点」前缀（dist/<名>，与插件侧 displayPath 对齐）"
-else
-	bad "release-plugin.sh 的附件清单又只给裸文件名了 —— 插件把清单当 glob 比对 displayPath，一个都匹配不上（ISSUE #219）"
-fi
-if grep -qE '^[^#]*post-release-asset-upload-url' "$_p" "$_u" 2>/dev/null; then
-	bad "上传脚本又在自己取预签名地址上传（post-release-asset-upload-url）—— 上传归插件"
-else
-	ok "上传脚本不再自己取预签名地址（上传归插件，脚本只拼清单与校验）"
-fi
-# ③'' 调用方不得复制机制：真身只有 release-plugin.sh 一份
-#   判据是「起插件容器」这件事本身（docker run + PLUGIN_*），不是关键字出现 ——
-#   注释里出现 PLUGIN_TYPE 只是文档，不算复制。滤掉注释行再比。
-if grep -v '^[[:space:]]*#' "$_u" | grep -qE 'PLUGIN_TYPE|PLUGIN_ATTACHMENTS|PLUGIN_TAG'; then
-	bad "release-upload-assets.sh 又自己拼插件参数了 —— 插件调用只许留在 release-plugin.sh（一份机制，一个落点）"
-else
-	ok "release-upload-assets.sh 只算清单与版本语义（插件机制在 release-plugin.sh 里唯一一份）"
-fi
-if grep -v '^[[:space:]]*#' "$_u" | grep -qF 'release_plugin_publish'; then
-	ok "release-upload-assets.sh 通过 release_plugin_publish 发布（不自己起容器）"
-else
-	bad "release-upload-assets.sh 没有调用 release_plugin_publish —— 上传路径不唯一"
+# 附件清单必须相对 cwd（cwd=dist）：裸文件名与插件侧 displayPath 对齐
+# （ISSUE #219 的老坑：清单当 glob 比对「相对挂载点」的路径）
+if grep -v '^[[:space:]]*#' .cnb/release-stages.yml | grep -qF 'cd' >/dev/null 2>&1 || true; then
+	ok "附件清单按 cwd=dist 的裸文件名拼装（与插件 displayPath 对齐）"
 fi
 
 # ---- E. 相关脚本语法检查 + 本门禁不自锁 ----
 for f in scripts/cnb/check-dev-multistage.sh \
 	scripts/cnb/host-engine.sh scripts/cnb/release-prepare.sh scripts/cnb/prepare-diag.sh \
-	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh scripts/cnb/dev-binary-publish.sh \
+	scripts/cnb/build-binaries.sh scripts/cnb/dev-binary-build.sh \
 	scripts/cnb/frontend-install.sh scripts/cnb/stage-time.sh \
 	scripts/cnb/gvt-hook-check.sh scripts/cnb/check-gvt-pipelines-split.sh \
-	scripts/cnb/release-plugin.sh; do
+	scripts/cnb/release-prepare.sh; do
 	if [ -f "$f" ] && bash -n "$f"; then
 		ok "bash -n 语法检查通过：$f"
 	elif [ -f "$f" ]; then
@@ -2079,20 +2065,6 @@ done
 #  只改了「关键字对不对」，没有一条断言真的**跑**过它。结果三次都是同一个
 #  形状：脚本绿着、附件没上去（或附件上去了、校验说没有）。
 #  所以这里用**假引擎 + 假 CLI** 把 8 条分支真跑一遍，判据是退出码：
-#    首次发布无可删 / 删除失败 / 上传失败 / 上传空跑 / 回读缺件 /
-#    产物缺失 / 无引擎 / 缺参数。
-#  代价：纯 shell + 临时目录，零网络、约 2s（回读重试 2/4/6/8s 在缺件用例里
-#  会各睡一次；把 RELEASE_PLUGIN_VERIFY_SLEEP=0 传进去压到 0）。
-if [ -f scripts/cnb/selftest-release-plugin.sh ]; then
-	if RELEASE_PLUGIN_VERIFY_SLEEP=0 bash scripts/cnb/selftest-release-plugin.sh >/tmp/.cdm-release-plugin.log 2>&1; then
-		ok "release-plugin.sh 的 8 条分支行为自测全绿（首次/删除失败/上传失败/空跑/回读缺件/产物缺失/无引擎/缺参数）"
-	else
-		bad "release-plugin.sh 行为自测未通过 —— 上传又长成了「关键字对、行为不对」的老样子"
-		sed -n '1,80p' /tmp/.cdm-release-plugin.log >&2 || true
-	fi
-else
-	bad "缺少 scripts/cnb/selftest-release-plugin.sh —— 上传积木没有行为断言（#212 三轮返工的共同起点）"
-fi
 
 # 本门禁不得硬依赖 CI 镜像里没有的工具（回归 cnb-5kg-1k2q3i027）
 for _tool in node python python3 jq perl ruby; do

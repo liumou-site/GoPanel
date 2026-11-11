@@ -83,8 +83,8 @@ fi
 # 本仓库不再自己拼 env（见 scripts/cnb/gvt-hook-check.sh 头部）。
 # tag 统一用 **`:latest`**：检查口径跟 gvt 官方发布走，最新检查项当天生效。
 # 与 .cnb/env.yml 同源，要改就两处一起改。
-: "${GVT_CHECK_BACKEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/backend:latest}"
-: "${GVT_CHECK_FRONTEND_IMAGE:=ccr.ccs.tencentyun.com/gvt-check/frontend:latest}"
+: "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-backend:latest}"
+: "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
 
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE

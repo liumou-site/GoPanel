@@ -17,7 +17,7 @@
 #                （压缩为 .tar.gz + SHA256SUMS，见 scripts/cnb/build-binaries.sh）
 #                二进制安装见 scripts/install.sh（架构判断 + 下载 + -install 注册 systemd 服务）。
 #
-#  stage 片段定义见 .cnb/release-stages.yml；公共逻辑在 scripts/cnb/（mirror-env.sh / release-prepare.sh / release-upload-assets.sh）。
+#  stage 片段定义见 .cnb/release-stages.yml；公共逻辑在 scripts/cnb/（mirror-env.sh / release-prepare.sh）。
 # ============================================================
 
 # === 触发：tag push（仓库级事件，只能放 "$" 兜底分支下） ===
@@ -46,5 +46,8 @@
         - !reference [.release-check-mirror-cnb]
         # 二进制构建（原生交叉编译 → dist/，供下一步上传为 Release 附件）
         - !reference [.release-build-binaries-cnb]
-        # 上传二进制到 CNB Release（附件名 = install.sh 拼接的下载文件名）
-        - !reference [.release-upload-assets-stage-cnb]
+        # 建 Release（官方内置任务 git:release，先删后建保证幂等）
+        - !reference [.release-git-release-cnb]
+        # 上传二进制到 CNB Release（官方 attachments 插件镜像 docker 直跑，
+        # 附件名 = install.sh 拼接的下载文件名）
+        - !reference [.release-upload-cnb]
