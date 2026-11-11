@@ -413,7 +413,9 @@ docker_run() {
       · 明细见上方 [toolchain-image] 的输出（镜像名 / 引擎 / 每次的退出码）；
       · 需要临时放大重试次数时设 CNB_IMAGE_PULL_RETRY（默认 3）。"
 	# shellcheck disable=SC2086
-	docker_env "$_dr_image" "$_dr_wd" sh -c "$*"
+	# docker_env 已统一 --entrypoint sh：参数从 -c 开始（再写一个 sh 会变成
+	# `sh sh -c …`，报「cannot open sh」—— cnb-ti9-1k75ttu1o-001 现场）。
+	docker_env "$_dr_image" "$_dr_wd" -c "$*"
 }
 
 
