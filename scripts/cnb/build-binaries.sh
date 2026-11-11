@@ -142,7 +142,7 @@ fi
 # 容器模式借用的工具链镜像：go 段用 go 镜像、前端段用 node 镜像，
 # 与 .cnb/env.yml / image-env.sh 同源（要改就三处一起改）。
 NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
-GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
+GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}"
 
 # 构建信息
 BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"

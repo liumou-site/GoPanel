@@ -59,7 +59,10 @@ fi
 #  改为 docker.io 官方简名而不是公共代理前缀：Docker 默认 registry 就是 docker.io，
 #  国内构建节点已在 daemon 侧配置 registry-mirrors，代理写进镜像地址没有额外收益。
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
-: "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/docker/go:latest-alpine}"
+# ⚠️ Go 构建镜像用 check-backend 而不是 go 官方镜像：它自带 go1.27.4 + git
+#    （本仓库依赖 cnb.cool 模块走直连 git，go 官方镜像不带 git，
+#    缺了的现场是 `unable to resolve git version`，cnb-e2k-1k75t8npp-001）。
+: "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-backend:latest}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
 # Release 附件上传专用镜像（ISSUE #196 / #212）：
 # CNB 官方「附件」插件镜像的同步镜像（上游就是 node:20-alpine），
