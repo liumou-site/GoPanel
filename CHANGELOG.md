@@ -1,5 +1,16 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-11 修复：数据库管理「用户」标签页 PostgreSQL 查询报 42703
+
+1. 现象：数据库用户标签页报「查询用户失败：ERROR: column "usename" does not
+   exist (SQLSTATE 42703)」。
+2. 根因：`ListUsers` 的 SQL 写成 `SELECT usename, rolsuper FROM pg_roles`——
+   `pg_roles` 视图里是 `rolname` / `rolsuper` / `rolcanlogin`，`usename` 只存在于
+   `pg_user` / `pg_stat_activity`，两个目录视图的列名混用必然 42703。
+3. 修复：统一改用 `rolname` 口径（与 store_pg.go 的存在性检查一致），SQL 抽成
+   `pgListUsersSQL` 常量；新增回归测试断言该查询只引用 pg_roles 真实存在的列。
+4. 版本：0.11.16 → 0.11.17。
+
 ### 2026-11-11 AI 助手：数据工具权限、MCP 端点、面板概览自动附带与弹窗主题适配
 
 1. AI 数据工具权限（新页面「AI 平台 → 助手权限」，`GET/PUT /ai/tools/settings`，默认全关）：

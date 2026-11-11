@@ -184,10 +184,17 @@ func (e *pgExec) ChangePrivileges(username string, superUser bool) error {
 	return e.ExecSQL(fmt.Sprintf("ALTER ROLE %s WITH %s", pgIdent(username), role), e.timeout)
 }
 
+// pgListUsersSQL 列出可登录业务用户。
+//
+// 注意列名口径：pg_roles 里是 rolname / rolsuper / rolcanlogin；
+// usename 只存在于 pg_user / pg_stat_activity——混用会报
+// `column "usename" does not exist`（SQLSTATE 42703）。
+const pgListUsersSQL = `SELECT rolname, rolsuper FROM pg_roles
+WHERE rolcanlogin = true AND rolname <> 'postgres' ORDER BY rolname`
+
 // ListUsers 列出实例内全部业务用户。
 func (e *pgExec) ListUsers() ([]PgUserItem, error) {
-	rows, err := e.QueryRows(
-		`SELECT usename, rolsuper FROM pg_roles WHERE rolcanlogin = true AND usename <> 'postgres' ORDER BY usename`)
+	rows, err := e.QueryRows(pgListUsersSQL)
 	if err != nil {
 		return nil, err
 	}
