@@ -44,6 +44,18 @@ func (r *Repo) Upsert(m *storedata.App) error {
 	}).Create(m).Error
 }
 
+// UpdateImageTag 更新应用的实际镜像 tag。
+// tag 为空表示本次同步查询失败，展示层回退到应用注册的 version。
+func (r *Repo) UpdateImageTag(repoKey, ident, tag string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&storedata.App{}).
+		Where(`repo_key = ? AND ident = ?`, repoKey, ident).
+		Update(`image_tag`, tag).Error
+}
+
 // DeleteByRepoKeyExcept 删除某仓库源下不再存在的应用。
 func (r *Repo) DeleteByRepoKeyExcept(repoKey string, keep []string) error {
 	dbx, err := store.GetDB()

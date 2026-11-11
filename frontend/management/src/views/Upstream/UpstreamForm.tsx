@@ -190,7 +190,6 @@ export default function UpstreamForm({
         placeholder="选择要绑定的后端节点（节点是全局资源，可被多个上游复用）"
         value={bindings.map((b) => b.node_uuid)}
         onChange={changeBindings}
-        optionFilterProp="label"
         options={nodes.map((n) => ({
           value: n.uuid,
           label: `${n.name}（${n.address}:${n.port}）`,

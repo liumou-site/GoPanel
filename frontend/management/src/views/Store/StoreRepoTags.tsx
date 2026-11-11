@@ -1,11 +1,12 @@
 /**
  * 安装版本选择区块（安装向导第 1 步）：按应用项目地址自动拉取平台版本 tag。
  *
- * 取数口径与后端一致：只要应用能识别出项目地址（CNB / GitHub / Gitee）就加载，
- * 不再要求声明开源；Git tag 优先，仓库无 tag 时回落 CNB 制品库镜像 tag。
- * 默认选中最新发布的 tag（列表首位）——商店描述的 version 未及时同步时
- * （如上游已发 1.9.1 而商店仍是 1.9.0），也能直接安装最新版。
- * 拉取失败时明确回退「应用注册的版本」，只提示不阻断安装。
+ * 取数口径与后端一致：应用镜像托管 CNB 制品库时只列「实际存在的镜像 tag」，
+ * 不拿项目 Git tag 冒充（镜像已清理但仓库 tag 还在的情况不再误导用户）；
+ * 其它平台沿用项目 Git tag。安装版本即镜像标签：历史描述里独立的
+ * 「镜像标签」参数由后端覆盖为所选版本，此处不再出现第二个下拉。
+ * 默认选中最新的镜像/版本 tag（列表首位）；拉取失败时明确回退
+ * 「应用注册的版本」，只提示不阻断安装。
  */
 import { useEffect, useState } from "react";
 import { Alert, Select, Spin, Tag, Typography } from "antd";
@@ -132,7 +133,7 @@ export default function StoreRepoTags({
         >
           实时获取自{platformLabel}
           {result
-            ? `（${result.source === "registry" ? "制品库镜像 tag" : "Git tag"}，共 ${result.tags.length} 个）`
+            ? `（${result.source === "registry" ? "制品库实际镜像 tag" : "项目 Git tag"}，共 ${result.tags.length} 个）`
             : ""}
         </Typography.Text>
       </div>
@@ -145,20 +146,22 @@ export default function StoreRepoTags({
           message={error}
           description={
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              平台版本列表暂不可用：本次按应用注册的版本
+              {error.includes("令牌")
+                ? "制品库镜像 tag 需要 CNB 访问令牌：请配置 GOPANEL_CNB_TOKEN 后重试；"
+                : "实际镜像 tag 列表暂不可用："}
+              本次按应用注册的版本
               {registeredVersion ? `（${registeredVersion}）` : ""}
-              安装，可稍后重试
+              安装，不再用仓库 Git tag 冒充镜像版本
             </Typography.Text>
           }
         />
       ) : result && result.tags.length > 0 ? (
         <>
           <Select
-            showSearch
+            showSearch={{ optionFilterProp: "value" }}
             value={version || undefined}
             style={{ maxWidth: 420 }}
             placeholder="选择安装版本"
-            optionFilterProp="value"
             onChange={onVersionChange}
             options={options}
           />
@@ -166,10 +169,17 @@ export default function StoreRepoTags({
             type="secondary"
             style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
           >
-            默认安装{platformLabel}最新发布的 tag，选哪个版本镜像 tag 就是哪个；
-            应用注册版本
+            安装版本就是镜像标签：选哪个 tag 就拉哪个镜像
+            {result?.source === "registry"
+              ? "，列表取自制品库实际存在的镜像（镜像清理后 tag 会同步消失）"
+              : ""}
+            ；默认选最新
+            {(detail.image_tag_keys || []).length > 0
+              ? "，原「镜像标签」参数已自动合并，不再单独展示"
+              : ""}
+            。应用注册版本
             {registeredVersion ? `（${registeredVersion}）` : ""}
-            仅在平台列表不可用时兜底
+            仅在列表不可用时兜底
           </Typography.Paragraph>
         </>
       ) : (

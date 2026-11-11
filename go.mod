@@ -10,7 +10,7 @@ module cnb.cool/liumou178/GoPanel
 //    ⚠️ 本行与检查镜像内置的 Go（1.27.2，见 .cnb/env.yml 的 GO_TOOLCHAIN_PATCH）
 //       现在**故意不再相等** —— 镜像只用新工具链、不必为迁就它抬高声明；
 //       C.2.1.2 已改为「本行 ≤ 镜像内置」且「本行 = 依赖最高要求」。
-go 1.27.3
+go 1.27.4
 
 exclude github.com/gomodule/redigo v2.0.0+incompatible
 

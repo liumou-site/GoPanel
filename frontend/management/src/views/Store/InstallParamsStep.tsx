@@ -33,7 +33,7 @@ import {
   storeChannelRollingTag,
 } from "@/utils/storeChannel";
 import ChannelImagePreview from "./ChannelImagePreview";
-import DynamicOptionForm from "./DynamicOptionForm";
+import DynamicOptionForm, { visibleStoreOptions } from "./DynamicOptionForm";
 import InstallAISection from "./InstallAISection";
 import InstallDatabaseSection from "./InstallDatabaseSection";
 import InstallMountSection, { type MountInputRow } from "./InstallMountSection";
@@ -194,7 +194,7 @@ export default function InstallParamsStep({
         form={form}
       />
       <DynamicOptionForm
-        options={detail.options || []}
+        options={visibleStoreOptions(detail)}
         form={form}
         customKeys={customKeys}
         onToggleCustom={onToggleCustom}

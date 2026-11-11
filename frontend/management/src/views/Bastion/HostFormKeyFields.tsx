@@ -124,10 +124,9 @@ export default function HostFormKeyFields({
           >
             <Select
               allowClear
-              showSearch
+              showSearch={{ optionFilterProp: "label" }}
               loading={loading}
               placeholder={isEdit ? "留空不修改" : "选择 ~/.ssh 下的私钥"}
-              optionFilterProp="label"
               options={keys.map((k) => ({
                 value: k.name,
                 label: `${k.name}${k.comment ? `（${k.comment}）` : ""}`,

@@ -143,8 +143,7 @@ export default function StoreMarket({
           style={{ width: 160 }}
           value={author}
           onChange={(value) => onAuthorChange(value)}
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: "label" }}
           options={[
             { value: ALL_AUTHOR, label: "全部作者" },
             ...authors.map((a) => ({

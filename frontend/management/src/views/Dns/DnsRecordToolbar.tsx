@@ -57,8 +57,7 @@ export default function DnsRecordToolbar({
           style={{ width: 200 }}
           value={domain || undefined}
           onChange={onDomainChange}
-          showSearch
-          optionFilterProp="value"
+          showSearch={{ optionFilterProp: "value" }}
           options={domains.map((d) => ({ value: d, label: d }))}
         />
       )}

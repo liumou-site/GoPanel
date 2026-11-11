@@ -20654,6 +20654,17 @@
                     "description": "应用唯一标识",
                     "type": "string"
                 },
+                "image_tag": {
+                    "description": "同步时从镜像平台查到的实际镜像 tag（查询失败为空，展示回退 version）",
+                    "type": "string"
+                },
+                "image_tag_keys": {
+                    "description": "ImageTagKeys 决定镜像 tag 的独立参数键（历史描述如 DNSGO_TAG）。\n安装版本 == 镜像标签：这些参数由安装版本覆盖，前端不再渲染第二个下拉。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "install_count": {
                     "description": "InstallCount 应用安装次数（来自统计端；未接统计端或查询失败时恒为 0）",
                     "type": "integer"
@@ -20778,7 +20789,7 @@
                     "type": "boolean"
                 },
                 "version": {
-                    "description": "版本",
+                    "description": "版本（应用描述声明的注册版本）",
                     "type": "string"
                 },
                 "volumes": {

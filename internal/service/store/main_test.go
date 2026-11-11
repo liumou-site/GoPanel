@@ -1,0 +1,20 @@
+package service
+
+import (
+	"testing"
+
+	"go.uber.org/goleak"
+)
+
+// TestMain 接入 goleak：本包起后台同步（syncRepoQuietly）与运行时探测
+// 两类一次性 goroutine，测试结束后残留会让测试失败，而不是留到线上再排查。
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m,
+		// database 服务的终端会话清理循环（init 启动的进程级常驻单例），
+		// 本包测试经 database 服务初始化间接拉起，不属于本包泄漏。
+		goleak.IgnoreTopFunction("cnb.cool/liumou178/GoPanel/internal/service/database.(*terminalSessionRegistry).reapLoop"),
+		// 测试里发起的 http 请求（制品库 tag / 平台 tag 探测桩）残留的
+		// 请求取消协程，随连接关闭自然退出，与本包业务 goroutine 无关。
+		goleak.IgnoreTopFunction("net/http.setRequestCancel.func4"),
+	)
+}

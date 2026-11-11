@@ -181,6 +181,8 @@ func buildInstallVars(spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*store
 	if version != `` {
 		vars[builtinStoreVarPrefix+`APP_VERSION`] = version
 	}
+	// 安装版本 == 镜像标签：历史描述里的独立标签参数被覆盖，不允许与所选版本分叉
+	applyStoreImageTagVars(spec, vars, req.Channel, version)
 	ApplyStoreChannelVars(spec, req.Channel, vars)
 	// 数据库关联变量并入渲染（DB_HOST / DB_PORT / ... 按各组绑定的变量名）
 	for _, res := range dbRes {

@@ -37,6 +37,9 @@ type StoreAppView struct {
 	TagsSupported bool `json:"tags_supported"`
 	// TagsPlatform 平台标识（github / gitee / cnb；不可拉取时为空串）
 	TagsPlatform string `json:"tags_platform"`
+	// ImageTagKeys 决定镜像 tag 的独立参数键（历史描述如 DNSGO_TAG）。
+	// 安装版本 == 镜像标签：这些参数由安装版本覆盖，前端不再渲染第二个下拉。
+	ImageTagKeys []string `json:"image_tag_keys,omitempty"`
 	// RepoName 所属仓库备注名（列表卡片「商店名/唯一key」标签用；仓库已删时回退 repo_key）
 	RepoName    string         `json:"repo_name"`
 	ChannelList []StoreChannel `json:"channel_list"` // 可选版本类型（安装时选择）
@@ -267,6 +270,7 @@ func (s *StoreService) toViewWithRepo(app *storedata.App, spec *StoreAppSpec, re
 		ProjectURL:    ProjectURL(app, repo),
 		TagsSupported: tagsSupported,
 		TagsPlatform:  tagsPlatform,
+		ImageTagKeys:  storeImageTagOptionKeys(spec),
 		Options:       spec.Options,
 		Volumes:       spec.Volumes,
 		Ports:         spec.Ports,

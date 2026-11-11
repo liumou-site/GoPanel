@@ -54,8 +54,10 @@ export interface StoreAppItem {
   ident: string;
   /** 下行数据：应用名 */
   name: string;
-  /** 下行数据：版本号 */
+  /** 下行数据：版本号（应用描述声明的注册版本） */
   version: string;
+  /** 同步时从镜像平台查到的实际镜像 tag（查询失败为空，展示回退 version） */
+  image_tag?: string;
   /** 下行数据：分类 */
   category: string;
   /** 下行数据：应用类型（docker=容器编排 / binary=二进制 + systemd 管理；主类型） */
@@ -86,6 +88,8 @@ export interface StoreAppItem {
   tags_supported: boolean;
   /** 版本列表的平台标识（github / gitee / cnb；不可拉取时为空串） */
   tags_platform?: string;
+  /** 决定镜像 tag 的独立参数键：安装版本 == 镜像标签，这些参数由安装版本覆盖、界面不再单独展示 */
+  image_tag_keys?: string[];
   /** 下行数据：一句话简介 */
   summary: string;
   /** 下行数据：详细描述 */

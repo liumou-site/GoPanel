@@ -151,8 +151,7 @@ export default function ConfigPanel({ config }: Props) {
       <div>
         <Text strong>切换平台账户</Text>
         <Select
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: "label" }}
           style={{ width: "100%", marginTop: 8 }}
           placeholder="选择已验证的 AI 平台账户"
           value={activeId || undefined}

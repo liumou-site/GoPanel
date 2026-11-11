@@ -171,8 +171,7 @@ export default function TlsTab() {
                   >
                     <Select
                       placeholder="选择证书资产"
-                      showSearch
-                      optionFilterProp="label"
+                      showSearch={{ optionFilterProp: "label" }}
                       options={(state.assets || []).map((a) => ({
                         value: a.uuid,
                         label: `${a.name}（${a.domains.join("、") || "无域名"} · ${formatDateTime(a.not_after * 1000)} 到期）`,

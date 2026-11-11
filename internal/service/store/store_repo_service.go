@@ -206,6 +206,8 @@ func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
 			logStoreWarn(`写入商店应用失败`, repo, err)
 			continue
 		}
+		// 同步阶段持久化实际镜像 tag（制品库查询失败则清空，展示回退注册版本）
+		s.refreshStoreImageTag(repo.Key, spec)
 		synced++
 	}
 	if err := storeapprepo.New().DeleteByRepoKeyExcept(repo.Key, idents); err != nil {

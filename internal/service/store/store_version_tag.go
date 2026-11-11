@@ -2,10 +2,11 @@
 //
 // 取数优先级（安装预览与安装任务共用同一份 60 秒进程内缓存）：
 //
-//  1. 平台版本列表 —— 项目 Git tag（GitHub / Gitee / CNB，CNB 走官方 SDK），
-//     仓库没有 tag 时回落 CNB 制品库的镜像 tag；
-//  2. 平台不可用 / 列表为空时回退应用注册的版本（app.toml 的 version，落库后
-//     即商店应用记录的 version），安装不中断。
+//  1. 应用镜像托管在 CNB 制品库时，只认制品库里**实际存在的镜像 tag**——
+//     镜像被清理但仓库 Git tag 还在的情况不能再出现在安装版本列表里；
+//     制品库不可读（如未配置访问令牌）时明确报错降级，不拿 Git tag 冒充；
+//  2. 其它镜像（GitHub / Gitee / Docker Hub 等）沿用项目 Git tag；
+//  3. 平台不可用 / 列表为空时回退应用注册的版本（app.toml 的 version），安装不中断。
 //
 // 请求显式携带 version 时仍要求命中平台列表：版本会被写进镜像地址，不能由
 // 任意字符串注入。只有「应用声明的镜像 / 下载地址确实引用版本」时，平台
@@ -36,6 +37,12 @@ var storeTagCache sync.Map
 
 // storeVersionTagFetcher 平台版本列表取数入口（单测替换为桩，避免请求真实平台）
 var storeVersionTagFetcher = storeAppVersionTagsCached
+
+// storeRegistryTagFetcher / storeGitTagFetcher 两个数据源的取数入口（单测替换为桩）。
+var (
+	storeRegistryTagFetcher = storeAppRegistryTags
+	storeGitTagFetcher      = FetchStoreRepoTags
+)
 
 // storeAppVersionTagsCached 应用版本列表（命中未过期缓存时不请求远端）
 func storeAppVersionTagsCached(app *storedata.App, spec *StoreAppSpec) (*StoreRepoTagsResult, error) {
@@ -70,39 +77,35 @@ func storeAppTagCacheKey(app *storedata.App) string {
 	return repoKey + `#` + ident
 }
 
-// storeAppVersionTags 实时取数：Git tag 优先，为空时回落制品库镜像 tag。
+// storeAppVersionTags 实时取数：CNB 制品库的应用以「实际镜像 tag」为唯一来源；
+// 其它应用沿用项目 Git tag。制品库不可读时宁可报错降级，也不拿仓库 tag 冒充镜像。
 func storeAppVersionTags(app *storedata.App, spec *StoreAppSpec) (*StoreRepoTagsResult, error) {
 	repoURL := storeAppRepoURL(app)
-	var gitErr error
-	var gitResult *StoreRepoTagsResult
-	if repoURL != `` {
-		result, err := FetchStoreRepoTags(repoURL)
-		switch {
-		case err != nil:
-			gitErr = err
-		case len(result.Tags) > 0:
-			return result, nil
-		default:
-			gitResult = result // 仓库确实没有 tag：制品库回落失败时原样返回空列表
+	if storeSpecHasCNBRegistryImage(spec) {
+		slug := ``
+		if target, err := parseStoreRepoTarget(repoURL); err == nil {
+			slug = target.Slug
 		}
-	}
-	slug := ``
-	if target, err := parseStoreRepoTarget(repoURL); err == nil {
-		slug = target.Slug
-	}
-	if registry, err := storeAppRegistryTags(spec, slug); err == nil {
+		registry, err := storeRegistryTagFetcher(spec, slug)
+		if err != nil {
+			return nil, fmt.Errorf(`应用镜像托管在 CNB 制品库，但实际镜像 tag 不可用：%v`, err)
+		}
+		if registry == nil || len(registry.Tags) == 0 {
+			return nil, fmt.Errorf(`CNB 制品库中该镜像暂无可用 tag`)
+		}
 		return registry, nil
 	}
-	switch {
-	case gitResult != nil:
-		return gitResult, nil
-	case gitErr != nil:
-		return nil, gitErr
-	case repoURL == ``:
+	if repoURL == `` {
 		return nil, fmt.Errorf(`应用未提供可识别的项目地址（repository），无法获取平台版本列表`)
-	default:
+	}
+	result, err := storeGitTagFetcher(repoURL)
+	if err != nil {
+		return nil, err
+	}
+	if result == nil || len(result.Tags) == 0 {
 		return nil, fmt.Errorf(`项目暂无可用的版本 tag`)
 	}
+	return result, nil
 }
 
 // storeAppRepoURL 应用的项目地址：repository 优先，其次描述文件所在仓库主页
@@ -130,6 +133,11 @@ func storeAppRepoURL(app *storedata.App) string {
 func storeAppTagsSupported(app *storedata.App) (bool, string) {
 	if StoreIsOfflineApp(app) {
 		return false, ``
+	}
+	// 镜像托管 CNB 制品库时，版本列表取制品库实际镜像 tag，
+	// 不依赖应用是否声明了可识别的项目地址。
+	if spec, err := ParseStoreApp([]byte(app.Spec)); err == nil && storeSpecHasCNBRegistryImage(spec) {
+		return true, `cnb`
 	}
 	target, err := parseStoreRepoTarget(storeAppRepoURL(app))
 	if err != nil {

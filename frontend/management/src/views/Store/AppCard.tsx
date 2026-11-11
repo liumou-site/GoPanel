@@ -17,6 +17,21 @@ import {
   storeChannelLabel,
 } from "@/utils/storeChannel";
 
+/**
+ * 发布者与商店标签是否重复（同一来源的两个标识只显示一个）。
+ * 判定：完全相同 / 互相包含 / 共同前缀 ≥4 字符（如「GoPanel 中心商店」
+ * 与「GoPanel 商店」共享品牌前缀），避免名称区出现两个商店标签。
+ */
+function isSameSource(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  if (!x || !y) return true;
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  let i = 0;
+  while (i < x.length && i < y.length && x[i] === y[i]) i++;
+  return i >= 4;
+}
+
 export default function AppCard({
   app,
   onDetail,
@@ -36,6 +51,14 @@ export default function AppCard({
   const updatedText = formatRelativeTime(app.updated_at);
   const publisher = (app.publisher || "").trim();
   const publisherURL = normalizeExternalURL(app.publisher_url);
+  // 商店标签：name 为空或与 key 相同时只显示一次，避免 official/official 式重复
+  const repoLabel = (app.repo_name || "").trim() || app.repo_key;
+  const repoTagText =
+    repoLabel && repoLabel !== app.repo_key
+      ? `${repoLabel}/${app.repo_key}`
+      : app.repo_key;
+  // 发布者与商店同源（如官方商店应用的 publisher 就是商店名）时不再重复渲染
+  const showPublisher = publisher !== "" && !isSameSource(publisher, repoLabel);
   return (
     <Card
       size="small"
@@ -54,15 +77,15 @@ export default function AppCard({
             />
           ) : null}
           <span className="store-app-name">{app.name}</span>
-          {/* 仓库标签：商店名 + 唯一 key 拼接，区分同名应用来自哪个商店 */}
+          {/* 仓库标签：商店名 + 唯一 key（同名时只显示一次），区分同名应用来自哪个商店 */}
           <Tag
             className="store-app-repo"
-            title={`所属商店：${app.repo_name || app.repo_key}（唯一 key：${app.repo_key}）`}
+            title={`所属商店：${repoLabel}（唯一 key：${app.repo_key}）`}
             onClick={(e) => e.stopPropagation()}
           >
-            {app.repo_name || app.repo_key}/{app.repo_key}
+            {repoTagText}
           </Tag>
-          {publisher ? (
+          {showPublisher ? (
             publisherURL ? (
               <a
                 className="store-app-publisher"
@@ -128,7 +151,18 @@ export default function AppCard({
               </Tag>
             ),
         )}
-        {app.version ? <Tag>v{app.version}</Tag> : null}
+        {app.image_tag ? (
+          <Tag
+            color="gold"
+            title={`同步时从镜像平台查到的实际镜像版本；应用注册版本为 ${app.version || "未声明"}`}
+          >
+            镜像 {app.image_tag}
+          </Tag>
+        ) : app.version ? (
+          <Tag title="镜像平台查询失败或未托管，展示应用注册版本">
+            v{app.version}
+          </Tag>
+        ) : null}
         {app.open_source === "on" ? <Tag color="geekblue">开源</Tag> : null}
         <Tag color={storeChannelColor(app.channel)}>
           {channelLabel}

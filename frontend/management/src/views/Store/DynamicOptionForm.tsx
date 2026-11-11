@@ -15,6 +15,7 @@ import {
 } from "antd";
 import { QuestionCircleOutlined } from "@ant-design/icons";
 import type { StoreOption } from "@/types/store/options";
+import type { StoreAppItem } from "@/types/store/response";
 import PasswordField from "@/components/PasswordField";
 
 /** 表单值类型（动态参数统一以字符串提交给后端） */
@@ -68,6 +69,12 @@ export function normalizeSubmitValues(
     out[key] = typeof value === "boolean" ? String(value) : String(value);
   }
   return out;
+}
+
+/** 隐藏由安装版本接管、界面不再单独展示的参数（如历史描述的「镜像标签」） */
+export function visibleStoreOptions(detail: StoreAppItem): StoreOption[] {
+  const hidden = new Set(detail.image_tag_keys || []);
+  return (detail.options || []).filter((opt) => !hidden.has(opt.key));
 }
 
 /** select 参数是否已勾选「自定义」（脱离枚举自由输入） */

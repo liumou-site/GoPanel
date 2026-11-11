@@ -23,12 +23,29 @@ type storeRegistryPackage struct {
 	Name string // 制品名（仓库内镜像名）
 }
 
-// storeAppRegistryTags 从应用镜像回落拉取 CNB 制品库 tag 列表。
+// storeSpecHasCNBRegistryImage 应用镜像是否托管在 CNB 制品库。
+// 只要有一条渠道镜像 / 编排镜像落在 CNB 制品库，安装版本就必须以制品库
+// 实际存在的镜像 tag 为准，不能再拿项目 Git tag 顶替（镜像可能已被清理）。
+func storeSpecHasCNBRegistryImage(spec *StoreAppSpec) bool {
+	if spec == nil {
+		return false
+	}
+	for _, image := range storeSpecRegistryImages(spec) {
+		host, _, ok := storeImageRepo(image)
+		if ok && isStoreCNBRegistryHost(host) {
+			return true
+		}
+	}
+	return false
+}
+
+// storeAppRegistryTags 从应用镜像拉取 CNB 制品库 tag 列表。
 func storeAppRegistryTags(spec *StoreAppSpec, repoSlug string) (*StoreRepoTagsResult, error) {
 	if spec == nil {
 		return nil, fmt.Errorf(`应用描述为空`)
 	}
 	seen := map[string]bool{}
+	lastErr := fmt.Errorf(`应用镜像不在 CNB 制品库`)
 	for _, image := range storeSpecRegistryImages(spec) {
 		host, path, ok := storeImageRepo(image)
 		if !ok || !isStoreCNBRegistryHost(host) {
@@ -40,12 +57,17 @@ func storeAppRegistryTags(spec *StoreAppSpec, repoSlug string) (*StoreRepoTagsRe
 		}
 		seen[pkg.Slug+`/`+pkg.Name] = true
 		tags, err := fetchStoreCNBRegistryTags(pkg)
-		if err != nil || len(tags) == 0 {
+		if err != nil {
+			lastErr = err // 保留真实原因（如未配置令牌），便于界面给出可操作的提示
+			continue
+		}
+		if len(tags) == 0 {
+			lastErr = fmt.Errorf(`制品库 %s/%s 暂无可用镜像 tag`, pkg.Slug, pkg.Name)
 			continue
 		}
 		return newStoreRepoTagsResult(storeCNBWebHost+`/`+pkg.Slug, `cnb`, storeTagSourceRegistry, tags), nil
 	}
-	return nil, fmt.Errorf(`应用镜像不在 CNB 制品库或制品库暂无可读 tag`)
+	return nil, fmt.Errorf(`制品库实际镜像 tag 不可用：%w`, lastErr)
 }
 
 // storeSpecRegistryImages 收集应用可能使用的镜像引用：

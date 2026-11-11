@@ -67,11 +67,10 @@ export default function PortFilters({
         ]}
       />
       <Select
-        showSearch
+        showSearch={{ optionFilterProp: "label" }}
         value={value.user}
         style={{ width: 140 }}
         placeholder="运行用户"
-        optionFilterProp="label"
         onChange={(v) => onFilterChange({ user: v })}
         options={[
           UNOWNED_USER,

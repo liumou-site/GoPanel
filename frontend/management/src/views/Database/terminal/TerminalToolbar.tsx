@@ -85,8 +85,7 @@ export default function TerminalToolbar({
       <Tooltip title="切换到其它已纳管实例（会重新建立连接）">
         <Select
           size="small"
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: "label" }}
           style={{ width: 190 }}
           value={instanceId}
           placeholder="切换实例"

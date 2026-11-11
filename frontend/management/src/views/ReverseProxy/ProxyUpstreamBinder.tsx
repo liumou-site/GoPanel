@@ -64,8 +64,7 @@ export default function ProxyUpstreamBinder({
         style={{ maxWidth: 520, width: "100%" }}
         value={value || ""}
         onChange={(v) => onChange?.(v || undefined)}
-        showSearch
-        optionFilterProp="search"
+        showSearch={{ optionFilterProp: "search" }}
         options={[
           {
             value: "",

@@ -83,8 +83,7 @@ export default function InstalledToolbar({
         style={{ width: 160 }}
         value={filters.author}
         onChange={(value) => onFilterChange({ author: value })}
-        showSearch
-        optionFilterProp="label"
+        showSearch={{ optionFilterProp: "label" }}
         options={[
           { value: INSTALLED_ALL_AUTHOR, label: "全部作者" },
           ...authors.map((a) => ({ value: a, label: a })),

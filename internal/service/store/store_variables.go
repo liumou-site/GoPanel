@@ -198,7 +198,23 @@ func CheckStoreRequired(spec *StoreAppSpec, values map[string]string, custom map
 	if spec.Ident == `` {
 		return berrors.ErrInvalidInput
 	}
-	return ValidateStoreValuesCustom(spec.Options, values, custom)
+	// 安装版本 == 镜像标签：被后端接管的独立标签参数由安装版本注入，
+	// 前端不再渲染这些控件，必填校验不能反过来要求用户提交它们。
+	tagKeys := storeImageTagOptionKeys(spec)
+	if len(tagKeys) == 0 {
+		return ValidateStoreValuesCustom(spec.Options, values, custom)
+	}
+	hidden := make(map[string]bool, len(tagKeys))
+	for _, key := range tagKeys {
+		hidden[key] = true
+	}
+	options := make([]StoreOption, 0, len(spec.Options))
+	for _, opt := range spec.Options {
+		if !hidden[opt.Key] {
+			options = append(options, opt)
+		}
+	}
+	return ValidateStoreValuesCustom(options, values, custom)
 }
 
 // storeVarString 变量值转字符串（nil 视为空）

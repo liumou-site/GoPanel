@@ -253,8 +253,7 @@ export default function PullImageModal({
           value={mirror || undefined}
           onChange={setMirror}
           placeholder="选择加速地址"
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: "label" }}
           options={optionsOf(mode)}
         />
       ) : null}

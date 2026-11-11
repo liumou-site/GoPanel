@@ -99,8 +99,7 @@ export default function InstallAISection({ ai, form }: Props) {
         }
       >
         <Select
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: "label" }}
           allowClear={!ai.required}
           loading={loading}
           placeholder="选择 AI 平台账户"

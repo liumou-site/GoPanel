@@ -47,9 +47,12 @@ func (s *StoreService) PreviewStoreChannelImageTag(app *storedata.App, channel s
 	}
 	ch := ResolveStoreChannel(spec, channel)
 	vars, _ := BuildStoreVars(spec, values, nil)
-	if version := strings.TrimSpace(tag); version != `` {
+	version := strings.TrimSpace(tag)
+	if version != `` {
 		vars[builtinStoreVarPrefix+`APP_VERSION`] = version
 	}
+	// 与安装执行同源：独立镜像标签参数跟随安装版本，预览地址才与实际拉取一致
+	applyStoreImageTagVars(spec, vars, channel, version)
 	ApplyStoreChannelVars(spec, channel, vars)
 	image := vars[storeVarChannelImage]
 	return &StoreChannelImageView{

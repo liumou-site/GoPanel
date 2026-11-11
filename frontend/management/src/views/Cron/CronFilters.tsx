@@ -52,10 +52,9 @@ export default function CronFilters({
         ]}
       />
       <Select
-        showSearch
+        showSearch={{ optionFilterProp: "label" }}
         value={value.user || ""}
         style={{ width: 140 }}
-        optionFilterProp="label"
         onChange={(v) => onFilterChange({ user: v || undefined })}
         options={[
           { value: "", label: "全部用户" },

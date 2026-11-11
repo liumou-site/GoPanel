@@ -162,8 +162,7 @@ export default function BackupRunModal({
               rules={[{ required: true, message: "请选择备份目标" }]}
             >
               <Select
-                showSearch
-                optionFilterProp="label"
+                showSearch={{ optionFilterProp: "label" }}
                 options={targets.map((t) => ({
                   value: t.id,
                   label: `${t.name}（${t.detail}）`,
