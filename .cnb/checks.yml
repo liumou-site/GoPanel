@@ -95,7 +95,7 @@
     # 自动刷新，检查结论会与 gvt 当前版本脱节。显式 pull 让拉取过程可见，
     # 失败即判红 —— 门禁不降级用旧镜像。后面 run 再带 --pull=always 兜底。
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    "$@" pull "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
+    cnb_pull_image "$*" "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
       || { echo "[lint-check] 拉取检查镜像失败（见上方输出）" >&2; exit 1; }
     # 镜像 ENTRYPOINT 是 gvt-check，这里要跑的是自定义命令 → --entrypoint= 覆盖
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
@@ -167,7 +167,7 @@
       done'
     # 每次先强制拉取检查镜像（ISSUE #51，理由同 lint-check）
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    "$@" pull "${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}" \
+    cnb_pull_image "$*" "${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}" \
       || { echo "[lint-frontend] 拉取检查镜像失败（见上方输出）" >&2; exit 1; }
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
     #  ⚠️ `-u root` 不是可选项（ISSUE #100）：check-frontend 的**默认用户是 `vp`**

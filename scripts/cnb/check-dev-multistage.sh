@@ -1040,7 +1040,8 @@ fi
 #  ⚠️ 只数**代码行**：注释里写了 --pull=always 不算数（这正是本门禁
 #     自己踩过的假绿 —— 改注释就能骗过文本断言）。
 _ck_pull_code="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -c -- '--pull=always' || true)"
-_ck_pull_calls="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -c '"[$]@" pull ' || true)"
+# 显式拉取两种写法都认：裸 `"$@" pull` 与隔离凭据的 cnb_pull_image（2026-11-12 起）
+_ck_pull_calls="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -cE '"\[$\]@" pull |cnb_pull_image' || true)"
 if [ "$_ck_pull_code" -ge 2 ] && [ "$_ck_pull_calls" -ge 2 ]; then
 	ok ".cnb/checks.yml 的两条门禁都先显式 pull 且 run 带 --pull=always（ISSUE #51）"
 else
