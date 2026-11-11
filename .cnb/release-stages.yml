@@ -65,6 +65,9 @@
     done
     _list="${_list%,}"
     [ -n "$_list" ] || { echo "dist/ 下没有可上传的附件（期望 GoPanel-linux-*.tar.gz / SHA256SUMS / BUILD_DATE）" >&2; exit 1; }
+    echo "PWD=$PWD"
+    ls -lh dist/
+    echo "镜像=${ATTACH_IMAGE:-<默认 attachments:latest>}"
     echo "附件清单：$_list"
     bash scripts/cnb/stage-time.sh "上传 Release 附件" docker run --rm \\
       -e CNB_TOKEN -e CNB_REPO_SLUG \\
