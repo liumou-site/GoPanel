@@ -77,6 +77,10 @@
     . scripts/cnb/image-env.sh
     # 引擎解析：平台构建机由 services: [docker] 注入 dind（scripts/cnb/host-engine.sh 兼容节点直连）
     . scripts/cnb/host-engine.sh
+    # 隔离凭据：节点默认 ~/.docker 里可能残留别的流水线写入的临时令牌
+    # （过期后连公开镜像的匿名拉取都会被连坐成 401）。cnb_pull_image 把
+    # DOCKER_CONFIG 指到一次性目录再拉，节点配置污染与本门禁彻底解耦。
+    . scripts/cnb/toolchain-image.sh
     cnb_resolve_engine || {
       echo "[lint-check] 无可用 docker 引擎（release 线应由 services: [docker] 提供 dind）" >&2
       exit 1
@@ -141,6 +145,10 @@
     # 工具链容器镜像：gvt 官方 check-frontend（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
     . scripts/cnb/image-env.sh
     . scripts/cnb/host-engine.sh
+    # 隔离凭据：节点默认 ~/.docker 里可能残留别的流水线写入的临时令牌
+    # （过期后连公开镜像的匿名拉取都会被连坐成 401）。cnb_pull_image 把
+    # DOCKER_CONFIG 指到一次性目录再拉，节点配置污染与本门禁彻底解耦。
+    . scripts/cnb/toolchain-image.sh
     cnb_resolve_engine || {
       echo "[lint-frontend] 无可用 docker 引擎（release 线应由 services: [docker] 提供 dind）" >&2
       exit 1
