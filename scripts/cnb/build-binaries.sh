@@ -371,6 +371,7 @@ docker_env() {
       · 需要临时放大重试次数时设 CNB_IMAGE_PULL_RETRY（默认 3）。"
 	# shellcheck disable=SC2086
 	"$DOCKER_BIN" run --rm \
+		--entrypoint sh \
 		--shm-size=1g \
 		-u "$CONTAINER_UID:$CONTAINER_GID" \
 		-e HOME=/tmp \
