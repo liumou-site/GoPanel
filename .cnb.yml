@@ -149,8 +149,8 @@
 #    #210 则说明上游那面镜像也未必件件齐全 —— 所以上传脚本进容器先自检。
 #    ⚠️ 别让它顶替构建用的 go / node 镜像：各司其职，换它等于悄悄改了编译工具链版本。
 #  · 代码检查镜像（2026-10-06 ISSUE #38）改为 gvt 官方检查镜像：
-#      ccr.ccs.tencentyun.com/gvt-check/backend  ← Go 后端
-#      ccr.ccs.tencentyun.com/gvt-check/frontend ← Vue/React 前端
+#      docker.cnb.cool/liumou_site/gvt/check-backend  ← Go 后端
+#      docker.cnb.cool/liumou_site/gvt/check-frontend ← Vue/React 前端
 #    多架构（amd64+arm64），自带 go/node 工具链与各检查工具。
 #    ⚠️ 地址取 **腾讯云 CCR**（ISSUE #83）：gvt 侧 canonical 位置是 CNB 制品库，
 #       但那份**拉取前必须 docker login**，本仓库检查线不注入制品库凭据，

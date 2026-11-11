@@ -38,12 +38,39 @@
       bash scripts/cnb/build-binaries.sh
     ls -lh dist/
 
-# 上传二进制到 CNB Release（附件名 = install.sh 拼接的下载文件名）
-# 上传本体由 CNB 官方附件插件容器完成（ISSUE #212）：本 stage 只调两个脚本 ——
-#   release-upload-assets.sh  算清单与版本语义（本仓库的口径）
-#   release-plugin.sh         怎么调插件（跨项目共用的那一份）
-# 不在节点上拼工具链，也不覆盖插件入口。
-.release-upload-assets-stage-cnb:
+# 创建 Release（官方内置任务 git:release）。
+# tag_push 事件缺省取 $CNB_BRANCH；overlying 缺省 false = 先删后建 ——
+# 重发同名 tag 时旧 Release 连同旧附件一起清掉，天然幂等。
+# 建版本不再手写 cnb CLI 编排（旧 release-plugin.sh / cnb-release-api.mjs 整段删除）。
+.release-git-release-cnb:
+  name: create-release
+  type: git:release
+  options:
+    latest: true
+
+# 上传 Release 附件：官方 attachments 插件镜像的 docker 直跑用法
+# （PLUGIN_* 为插件 README 文档化的参数接口）。发布线在组织自托管构建机上，
+# 平台起不了插件容器（Runner does not enable Docker），docker 直跑正是官方
+# 给这条路的口子。cwd=dist：附件名 = 裸文件名，与 install.sh 拼接的下载地址对齐。
+# SHA256SUMS / BUILD_DATE 由构建段产出与否存在差异，清单按实际存在拼装。
+.release-upload-cnb:
   name: upload-release-assets
   script: |
-    bash scripts/cnb/release-upload-assets.sh
+    set -eu
+    _plugin_tag="${CNB_BRANCH:?tag_push 下 CNB_BRANCH 应为 tag 名}"
+    [ -d dist ] || { echo "dist/ 不存在 —— 构建段被 skip 或失败，上传无从谈起" >&2; exit 1; }
+    _list=""
+    for _a in GoPanel-linux-*.tar.gz GoPanel-linux-*.tar.gz.sha256 SHA256SUMS BUILD_DATE; do
+      [ -f "dist/$_a" ] && _list="$_list$_a,"
+    done
+    _list="${_list%,}"
+    [ -n "$_list" ] || { echo "dist/ 下没有可上传的附件（期望 GoPanel-linux-*.tar.gz / SHA256SUMS / BUILD_DATE）" >&2; exit 1; }
+    echo "附件清单：$_list"
+    bash scripts/cnb/stage-time.sh "上传 Release 附件" docker run --rm \\
+      -e CNB_TOKEN -e CNB_REPO_SLUG \\
+      -e CNB_API_ENDPOINT="${CNB_API_ENDPOINT:-https://api.cnb.cool}" \
+      -e CNB_WEB_ENDPOINT="${CNB_WEB_ENDPOINT:-https://cnb.cool}" \
+      -e PLUGIN_TAG="$_plugin_tag" \
+      -e PLUGIN_ATTACHMENTS="$_list" \
+      -v "$PWD/dist:$PWD/dist" -w "$PWD/dist" \
+      "${ATTACH_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"

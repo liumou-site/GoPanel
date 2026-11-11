@@ -147,7 +147,9 @@ master:
         # ④ 后端编译（三架构交叉编译 → dist/）
         - !reference [.dev-build-backend-compile-cnb]
         # ⑤ 上传 Release `dev`（每次覆盖同名附件）
-        - !reference [.dev-publish-binary-cnb]
+        - !reference [.dev-release-desc-cnb]
+        - !reference [.dev-release-dev-cnb]
+        - !reference [.dev-upload-binary-cnb]
 
     # ── 流水线 ③ / ④：gvt 规范检查（后端、前端**各一条**独立流水线）──
     #  口径演进（以最新一条为准，前两轮的现场与教训都记下来，避免回退）：

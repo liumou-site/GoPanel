@@ -189,7 +189,7 @@ printf '[check-posix-sh] 2/3 被 sh 直接执行的脚本：dash -n 语法检查
 #    要么写不出、要么只能写出「看着对、跑起来静默失败」的版本（本轮已经踩过
 #    `-e K=V` 在不同 sh 下行为不一致这一条，代价是一整个晚上的排错）。
 #    所以口径改成：**可以在 bash 里写，但必须声明是 bash，并且调用方真的用 bash。**
-POSIX_SH_NEEDS_BASH="scripts/cnb/release-plugin.sh scripts/cnb/release-upload-assets.sh scripts/cnb/selftest-release-plugin.sh"
+POSIX_SH_NEEDS_BASH=""
 for f in scripts/cnb/*.sh; do
 	if [ ! -f "$f" ]; then
 		printf '[check-posix-sh] ❌ 缺少脚本：%s\n' "$f" >&2
