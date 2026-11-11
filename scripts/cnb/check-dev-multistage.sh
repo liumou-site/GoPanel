@@ -1039,13 +1039,16 @@ fi
 # .cnb/checks.yml 的两条门禁同样要先拉镜像（ISSUE #51）
 #  ⚠️ 只数**代码行**：注释里写了 --pull=always 不算数（这正是本门禁
 #     自己踩过的假绿 —— 改注释就能骗过文本断言）。
-_ck_pull_code="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -c -- '--pull=always' || true)"
-# 显式拉取两种写法都认：裸 `"$@" pull` 与隔离凭据的 cnb_pull_image（2026-11-12 起）
+# 显式拉取两种写法都认：裸 `"$@" pull` 与隔离凭据的 cnb_pull_image（2026-11-12 起）。
+# ⚠️ run 侧**不许** --pull=always：显式拉取已保证新鲜度，而 run 的 always 会用
+#    节点默认 ~/.docker 重拉一次 —— 那份配置常被其他流水线的临时令牌污染，
+#    连公开镜像的匿名拉取都会被连坐成 401（2026-11-12 现场）。
 _ck_pull_calls="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -cE '"\[$\]@" pull |cnb_pull_image' || true)"
-if [ "$_ck_pull_code" -ge 2 ] && [ "$_ck_pull_calls" -ge 2 ]; then
-	ok ".cnb/checks.yml 的两条门禁都先显式 pull 且 run 带 --pull=always（ISSUE #51）"
+_ck_run_always="$(grep -v '^[[:space:]]*#' .cnb/checks.yml | grep -c -- '--pull=always' || true)"
+if [ "$_ck_pull_calls" -ge 2 ] && [ "$_ck_run_always" -eq 0 ]; then
+	ok ".cnb/checks.yml 的两条门禁都显式拉镜像（隔离凭据）且 run 不再 --pull=always（ISSUE #51）"
 else
-	bad ".cnb/checks.yml 有门禁未显式拉镜像（显式 pull 代码行 $_ck_pull_calls 处、run --pull=always 代码行 $_ck_pull_code 处，各应 ≥2）—— 发版门禁会拿本地旧镜像跑（ISSUE #51）"
+	bad ".cnb/checks.yml 显式拉取 $_ck_pull_calls 处（应 ≥2）、run --pull=always $_ck_run_always 处（应为 0）—— 拉取新鲜度归显式步骤，run 重拉只会吃到节点残留凭据"
 fi
 
 # ── 三轮（ISSUE #59）：前后端**各是一条独立流水线** ───────────

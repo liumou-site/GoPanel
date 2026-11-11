@@ -103,7 +103,7 @@
       || { echo "[lint-check] 拉取检查镜像失败（见上方输出）" >&2; exit 1; }
     # 镜像 ENTRYPOINT 是 gvt-check，这里要跑的是自定义命令 → --entrypoint= 覆盖
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    set -- "$@" run --rm --pull=always --entrypoint= \
+    set -- "$@" run --rm --entrypoint= \
       -v "$PWD:$PWD" -w "$PWD" \
       -e GOPROXY="$GOPROXY" -e GOSUMDB="$GOSUMDB" -e GOTOOLCHAIN=local -e CI=true \
       "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
@@ -184,7 +184,7 @@
     #     「用户不对」（gvt issue #247 的现场）。走镜像入口（`docker run <镜像> ...`）
     #     时入口脚本会自己按需以 root 重跑，但这里用 `--entrypoint=` 覆盖了入口、
     #     跑的是自定义命令 —— 所以必须**显式**带 `-u root`。
-    set -- "$@" run --rm --pull=always --entrypoint= -u root -v "$PWD":$PWD -w $PWD \
+    set -- "$@" run --rm --entrypoint= -u root -v "$PWD":$PWD -w $PWD \
       -e CI=true -e NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
       -e npm_config_registry="${npm_config_registry:-${NPM_REGISTRY:-https://registry.npmmirror.com}}" \
       "${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}" \
