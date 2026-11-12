@@ -6,3 +6,216 @@
 .database-toolbar .ant-space {
   flex-wrap: wrap;
 }
+
+/* ========== 数据库监控 ========== */
+/* 综合视图下页面级口径说明：仅监控汇总全部节点，实例/库管理仍属主节点 */
+.db-page-scope-hint {
+  margin: 4px 0 12px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.db-monitor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.db-monitor-hint {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.db-monitor-summary {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.db-monitor-online {
+  color: var(--success);
+}
+
+.db-monitor-offline-count {
+  color: var(--danger);
+}
+
+.db-monitor-loading {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+}
+
+/* 自适应网格：窄屏单列，宽屏按 360px 起步自动排布 */
+.db-monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.db-monitor-card {
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out);
+}
+
+.db-monitor-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+.db-monitor-card .ant-card-body {
+  padding: 14px 16px 16px;
+}
+
+.db-monitor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.db-monitor-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.db-monitor-name {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.db-monitor-type {
+  margin-inline-end: 0;
+  flex-shrink: 0;
+}
+
+/* 综合视图下实例卡片左上角的来源节点标签 */
+.db-monitor-node {
+  margin-inline-end: 0;
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+
+.db-monitor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.db-monitor-target {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.db-monitor-group {
+  margin-top: 12px;
+}
+
+.db-monitor-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.db-monitor-group-title::before {
+  content: "";
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.8;
+}
+
+.db-monitor-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.db-monitor-metric {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgba(127, 137, 168, 0.08);
+  transition:
+    background 0.2s var(--ease-out),
+    border-color 0.2s var(--ease-out);
+}
+
+.db-monitor-metric:hover {
+  border-color: var(--glass-border);
+  background: rgba(127, 137, 168, 0.14);
+}
+
+.db-monitor-metric-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.db-monitor-metric-value {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.db-monitor-metric-value em {
+  margin-left: 2px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.db-monitor-offline-msg {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 69, 58, 0.08);
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+@media (max-width: 640px) {
+  .db-monitor-grid {
+    grid-template-columns: 1fr;
+  }
+}

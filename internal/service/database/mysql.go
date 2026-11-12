@@ -59,10 +59,14 @@ func (e *mysqlExec) ExecSQL(sqlText string, timeout uint) error {
 	return nil
 }
 
-// QueryRows 执行查询并返回行数据（远程模式；本地模式仅支持简单查询）。
+// QueryRows 执行查询并返回行数据（远程直连 / 容器内 mysql 批处理）。
+//
+// 本地容器实例没有 SQL 连接句柄，改为在容器内以批处理模式执行同一条 SQL
+// （-N 去掉表头、-B 制表符分隔），再把纯文本结果还原成单元格矩阵。这样监控、
+// 库同步等读取类逻辑在 local 与 remote 实例上共用同一套实现，不再区分来源。
 func (e *mysqlExec) QueryRows(query string, args ...interface{}) ([][]string, error) {
 	if e.db == nil {
-		return nil, errors.New(`本地容器模式不支持该查询，请使用远程模式`)
+		return e.queryContainer(query, args)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -96,6 +100,35 @@ func (e *mysqlExec) QueryRows(query string, args ...interface{}) ([][]string, er
 		result = append(result, row)
 	}
 	return result, rows.Err()
+}
+
+// queryContainer 容器内执行查询（仅支持无参 SQL，结果按批处理文本解析）。
+func (e *mysqlExec) queryContainer(query string, args []interface{}) ([][]string, error) {
+	if len(args) > 0 {
+		return nil, errors.New(`本地容器模式不支持带参数的查询`)
+	}
+	timeout := e.timeout
+	if timeout == 0 {
+		timeout = 30
+	}
+	cmd := []string{`mysql`, `-uroot`, `-N`, `-B`, `-e`, query}
+	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
+	defer cancel()
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`MYSQL_PWD=` + e.password}})
+	if err != nil {
+		return nil, err
+	}
+	if code != 0 {
+		return nil, errors.New(strings.TrimSpace(out))
+	}
+	return parseTabRows(out), nil
+}
+
+// Close 释放远程连接（容器模式无连接可释放）。
+func (e *mysqlExec) Close() {
+	if e.db != nil {
+		_ = e.db.Close()
+	}
 }
 
 // splitHosts 拆分主机列表（逗号分隔，去空），空则回退 %。

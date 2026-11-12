@@ -4437,6 +4437,26 @@
                 }
             }
         },
+        "/database/monitor": {
+            "get": {
+                "description": "按实例返回运行指标；不区分本机容器/宿主机/远程，指标随实际数据库类型变化",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "数据库实例监控",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/database/mysql/db": {
             "post": {
                 "description": "在实例上创建数据库（可选同时建账号并授权）",

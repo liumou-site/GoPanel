@@ -254,6 +254,14 @@ func TestNodeAgentAndGateway(t *testing.T) {
 		}
 	}
 
+	// WAF 属机器资源域：切到节点后读到的是该节点自己的 nginx / data/waf
+	{
+		code, out := httpDo(t, httpReq{base: masterURL, cookie: masterCookie, method: http.MethodGet, path: "/api/node/" + nodeUUID + "/waf/status"})
+		if code != http.StatusOK || !strings.Contains(out, `"code":200`) {
+			t.Fatalf("WAF 状态反代应 200，实际 %d: %s", code, out)
+		}
+	}
+
 	// 主节点代管理域：应用商店 / 任务中心同样经节点反代（数据和操作都在节点侧）；
 	// 配置文件在线编辑（files/file/reload）也在列——保存与重载实时落在节点上，
 	// 即「修改即下发」，替代已移除的「改完再推送」二段式

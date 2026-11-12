@@ -13,6 +13,7 @@ import type {
 import type {
   BackupFileView,
   ContainerInfo,
+  DatabaseMonitor,
   DatabaseOption,
   DatabaseType,
   DatabaseView,
@@ -101,6 +102,31 @@ export function syncDatabaseList(type: DatabaseType, instanceUuid: string) {
     url: `/manager/database/sync/${type}`,
     method: "POST",
     params: { instance_uuid: instanceUuid },
+  });
+}
+
+/** 数据库实例监控（按实例采集；不区分实例来源，指标随数据库类型变化） */
+export function listDatabaseMonitor() {
+  return request<DatabaseMonitor[]>({
+    url: "/manager/database/monitor",
+    method: "GET",
+    timeout: 60000,
+  });
+}
+
+/**
+ * 指定节点的实例监控。
+ *
+ * 用于综合视图：URL 直接写全节点前缀，不经全局当前节点改写，
+ * 这样一次请求可以并行取多台节点（与 api/proxy 的 *At 口径一致）。
+ */
+export function listDatabaseMonitorAt(nodeUuid: string) {
+  return request<DatabaseMonitor[]>({
+    url: nodeUuid
+      ? `/node/${encodeURIComponent(nodeUuid)}/manager/database/monitor`
+      : "/manager/database/monitor",
+    method: "GET",
+    timeout: 60000,
   });
 }
 

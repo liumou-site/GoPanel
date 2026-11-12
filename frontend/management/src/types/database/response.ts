@@ -222,3 +222,53 @@ export interface PagedData<T> {
   /** 下行数据：页大小 */
   size: number;
 }
+
+/** 单条监控指标（值已由后端按类型格式化） */
+export interface MonitorMetric {
+  /** 下行数据：指标键（同类型实例间稳定，便于对比） */
+  key: string;
+  /** 下行数据：指标名称 */
+  label: string;
+  /** 下行数据：指标值（未知为 "-"） */
+  value: string;
+  /** 下行数据：单位（百分比为 "%"，无单位为空串） */
+  unit: string;
+}
+
+/** 监控指标分组（分组与指标随数据库类型变化） */
+export interface MonitorGroup {
+  /** 下行数据：分组标题（概览 / 吞吐与流量 / InnoDB 缓存…） */
+  title: string;
+  /** 下行数据：分组内指标 */
+  metrics: MonitorMetric[];
+}
+
+/** 单实例监控视图（一条记录对应一个实例，不区分实例来源） */
+export interface DatabaseMonitor {
+  /** 下行数据：实例 UUID */
+  uuid: string;
+  /** 下行数据：实例名称 */
+  name: string;
+  /** 下行数据：数据库类型（原始取值，如 mariadb / valkey） */
+  type: DatabaseType;
+  /** 下行数据：归一化类型（mysql / postgresql / redis / mongodb） */
+  kind: "mysql" | "postgresql" | "redis" | "mongodb";
+  /** 下行数据：连接目标（地址:端口，或容器名 / socket 路径） */
+  target: string;
+  /** 下行数据：版本（优先为实际采集值） */
+  version: string;
+  /** 下行数据：本次采集是否成功 */
+  online: boolean;
+  /** 下行数据：采集失败原因（成功时为空串） */
+  message: string;
+  /** 下行数据：采集耗时（毫秒） */
+  latency_ms: number;
+  /** 下行数据：采集时间（Unix 秒） */
+  collected_at: number;
+  /** 下行数据：该类型的指标分组（离线为空数组） */
+  groups: MonitorGroup[];
+  /** 综合视图：实例所属节点 UUID（主节点为空串；单节点视图不返回） */
+  node_uuid?: string;
+  /** 综合视图：实例所属节点名称（主节点为「主节点」） */
+  node_name?: string;
+}

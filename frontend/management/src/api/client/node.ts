@@ -57,6 +57,8 @@ const RESOURCE_PREFIXES = [
   "/manager/services",
   "/manager/database",
   "/firewall",
+  // WAF：规则/引擎/CRS 都落在这台机器的 nginx 与 data/waf，属于机器资源域
+  "/waf",
   "/port",
   "/cron",
   "/route",

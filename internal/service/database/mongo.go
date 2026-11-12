@@ -8,6 +8,7 @@ package database
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -101,6 +102,70 @@ func (m *mongoClient) ChangePrivileges(database, username, permission string) er
 		{Key: `updateUser`, Value: username},
 		{Key: `roles`, Value: bson.A{bson.D{{Key: `role`, Value: permission}, {Key: `db`, Value: database}}}},
 	})
+}
+
+// Close 释放 MongoDB 连接。
+func (m *mongoClient) Close() {
+	if m.cli != nil {
+		_ = m.cli.Disconnect(context.Background())
+	}
+}
+
+// mongoStatusPaths serverStatus 中需要采集的字段（点号路径，便于按层取值）。
+var mongoStatusPaths = []string{
+	`version`, `uptime`,
+	`connections.current`, `connections.available`, `connections.totalCreated`,
+	`opcounters.insert`, `opcounters.query`, `opcounters.update`,
+	`opcounters.delete`, `opcounters.command`, `opcounters.getmore`,
+	`mem.resident`, `mem.virtual`,
+	`network.bytesIn`, `network.bytesOut`,
+}
+
+// ServerStatus 读取 serverStatus 关键指标（扁平化为「点号路径 → 字符串」）。
+func (m *mongoClient) ServerStatus() (map[string]string, error) {
+	ctx, cancel := m.ctx()
+	defer cancel()
+	var raw bson.M
+	if err := m.cli.Database(`admin`).RunCommand(ctx, bson.D{{Key: `serverStatus`, Value: 1}}).Decode(&raw); err != nil {
+		return nil, mongoCommandError(err)
+	}
+	out := make(map[string]string, len(mongoStatusPaths))
+	for _, path := range mongoStatusPaths {
+		if v, ok := mongoLookup(raw, path); ok {
+			out[path] = fmt.Sprintf(`%v`, v)
+		}
+	}
+	return out, nil
+}
+
+// mongoLookup 按点号路径在嵌套文档中取值（兼容 bson.M / bson.D 两种解码形态）。
+func mongoLookup(doc bson.M, path string) (interface{}, bool) {
+	var cur interface{} = doc
+	for _, part := range strings.Split(path, `.`) {
+		switch v := cur.(type) {
+		case bson.M:
+			next, ok := v[part]
+			if !ok {
+				return nil, false
+			}
+			cur = next
+		case bson.D:
+			found := false
+			for _, e := range v {
+				if e.Key == part {
+					cur = e.Value
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, false
+			}
+		default:
+			return nil, false
+		}
+	}
+	return cur, true
 }
 
 // runCommand 执行库级命令。

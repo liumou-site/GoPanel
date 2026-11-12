@@ -46,10 +46,14 @@ func (e *pgExec) ExecSQL(sqlText string, timeout uint) error {
 	return nil
 }
 
-// QueryRows 执行查询并返回行数据（远程模式）。
+// QueryRows 执行查询并返回行数据（远程直连 / 容器内 psql 批处理）。
+//
+// 本地容器实例没有 SQL 连接句柄，改为在容器内以无表头、无对齐模式执行同一条
+// SQL（psql -A -t），再用制表符分隔的文本还原成单元格矩阵——这样监控、库同步
+// 等读取类逻辑在 local 与 remote 实例上共用同一套实现。
 func (e *pgExec) QueryRows(query string, args ...interface{}) ([][]string, error) {
 	if e.db == nil {
-		return nil, errors.New(`本地容器模式不支持该查询，请使用远程模式`)
+		return e.queryContainer(query, args)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -83,6 +87,36 @@ func (e *pgExec) QueryRows(query string, args ...interface{}) ([][]string, error
 		result = append(result, row)
 	}
 	return result, rows.Err()
+}
+
+// queryContainer 容器内执行查询（仅支持无参 SQL，结果按批处理文本解析）。
+func (e *pgExec) queryContainer(query string, args []interface{}) ([][]string, error) {
+	if len(args) > 0 {
+		return nil, errors.New(`本地容器模式不支持带参数的查询`)
+	}
+	timeout := e.timeout
+	if timeout == 0 {
+		timeout = 30
+	}
+	// 字段分隔符传真实制表符：exec 是 argv 直传（不经 shell），无需转义。
+	cmd := []string{`psql`, `-U`, `postgres`, `-A`, `-t`, `-F`, "\t", `-c`, query}
+	ctx, cancel := context.WithTimeout(context.Background(), util.DurationSeconds(timeout))
+	defer cancel()
+	out, code, err := execInContainer(ctx, &execParams{Container: e.container, Cmd: cmd, Env: []string{`PGPASSWORD=` + e.password}})
+	if err != nil {
+		return nil, err
+	}
+	if code != 0 {
+		return nil, errors.New(strings.TrimSpace(out))
+	}
+	return parseTabRows(stripClientNotice(out)), nil
+}
+
+// Close 释放远程连接（容器模式无连接可释放）。
+func (e *pgExec) Close() {
+	if e.db != nil {
+		_ = e.db.Close()
+	}
 }
 
 // CreateDatabase 创建数据库（标识符经转义防注入）。

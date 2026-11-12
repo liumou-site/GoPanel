@@ -43,6 +43,7 @@ import (
 	systemcheckhandler "cnb.cool/liumou178/GoPanel/internal/handler/systemcheck"
 	taskhandler "cnb.cool/liumou178/GoPanel/internal/handler/task"
 	upstreamhandler "cnb.cool/liumou178/GoPanel/internal/handler/upstream"
+	wafhandler "cnb.cool/liumou178/GoPanel/internal/handler/waf"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
 	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
@@ -64,6 +65,7 @@ import (
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
+	wafsvc "cnb.cool/liumou178/GoPanel/internal/service/waf"
 )
 
 // registerAgentAndNodeGateway 装配多主机节点链路。
@@ -139,6 +141,9 @@ func registerAgentResources(g *gin.RouterGroup) {
 	// 数据库实例终端 WS：票据由节点本机签发并核销，主节点只把 Upgrade 透传过来
 	databasehandler.New(dbsvc.Svc).RegisterTerminalWS(g.Group(`/manager/database`))
 	firewallhandler.New(firewallsvc.FirewallSvc).Register(g.Group(`/firewall`))
+	// WAF：引擎状态、全局设置、自定义规则、站点级配置与审计日志都来自这台机器的
+	// nginx 配置与 data/waf 目录；主节点切到节点后看到的就是该节点自己的 WAF。
+	wafhandler.New(wafsvc.New()).Register(g.Group(`/waf`))
 	porthandler.New(portsvc.PortSvc).Register(g.Group(`/port`))
 	cronhandler.New().Register(g.Group(`/cron`))
 	routehandler.New(routesvc.Svc).Register(g.Group(`/route`))

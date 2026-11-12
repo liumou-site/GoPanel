@@ -15,10 +15,36 @@ import type {
 import type { AboutInfo } from "@/types/upgrade/response";
 
 export function getDashboard(): Promise<DashboardData> {
-  return Promise.all([
-    request<DashboardSummary>({ url: "/dashboard/summary" }),
-    request<AboutInfo>({ url: "/upgrade/about" }),
-  ]).then(([summary, about]) => ({
+  return Promise.all([getDashboardSummary(), getAboutInfo()]).then(
+    ([summary, about]) => toDashboardData(summary, about),
+  );
+}
+
+/**
+ * 首页资源统计（可指定节点）。
+ *
+ * nodeUuid 为空表示本机；非空时显式走反代前缀，供综合视图并行累加各节点，
+ * 不依赖全局「当前节点」（综合视图下拦截器不改写 URL）。
+ */
+export function getDashboardSummary(nodeUuid = ""): Promise<DashboardSummary> {
+  return request<DashboardSummary>({
+    url: nodeUuid
+      ? `/node/${encodeURIComponent(nodeUuid)}/dashboard/summary`
+      : "/dashboard/summary",
+  });
+}
+
+/** 版本/构建信息（面板自身域，恒定读本机） */
+export function getAboutInfo(): Promise<AboutInfo> {
+  return request<AboutInfo>({ url: "/upgrade/about" });
+}
+
+/** 把资源统计与版本信息装成首页数据 */
+export function toDashboardData(
+  summary: DashboardSummary,
+  about: AboutInfo,
+): DashboardData {
+  return {
     summary,
     buildInfo: {
       Number: about.version,
@@ -27,7 +53,7 @@ export function getDashboard(): Promise<DashboardData> {
       BuildOS: about.os,
       BuildArch: about.arch,
     },
-  }));
+  };
 }
 
 /**

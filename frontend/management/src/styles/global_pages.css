@@ -40,6 +40,17 @@
   gap: 16px;
   margin-bottom: 16px;
 }
+/* 首页综合视图的资源统计口径说明（合计范围 + 哪些明细页支持跨节点汇总） */
+.dashboard-scope-hint {
+  margin: 4px 0 12px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
 /* 安全入口引导页 */
 .safe-entry-guide {
   min-height: 100vh;

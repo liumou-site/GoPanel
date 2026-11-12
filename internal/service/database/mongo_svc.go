@@ -17,8 +17,13 @@ func mongoExecFrom(item *database.Database) (*mongoClient, error) {
 	if timeout == 0 {
 		timeout = 30
 	}
+	addr := item.Address
+	if item.From == database.FromLocal {
+		// 容器名只在 docker network 内可解析，宿主机侧统一走映射端口（与终端直连口径一致）
+		addr = `127.0.0.1`
+	}
 	cli, err := (DBInfo{
-		Type: item.Type, Address: item.Address, Port: item.Port,
+		Type: item.Type, Address: addr, Port: item.Port,
 		InitialDB: item.InitialDB, Username: item.Username, Password: pass, Timeout: timeout,
 		SSL: item.SSL, RootCert: item.RootCert, ClientKey: item.ClientKey,
 		ClientCert: item.ClientCert, SkipVerify: item.SkipVerify,

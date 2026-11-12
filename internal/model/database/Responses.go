@@ -248,3 +248,35 @@ type DBTerminalProbe struct {
 	Cli       string `json:"cli"`       // 可用的命令行客户端（mysql/psql/redis-cli/mongosh…，探测不到为空）
 	Message   string `json:"message"`   // 不可用原因（可用时为空）
 }
+
+// MonitorMetric 单条监控指标（值由后端按类型格式化为可读文本）。
+type MonitorMetric struct {
+	Key   string `json:"key"`   // 指标键（同类型实例间稳定，便于前端对比）
+	Label string `json:"label"` // 指标名称
+	Value string `json:"value"` // 指标值（已格式化，未知为 "-"）
+	Unit  string `json:"unit"`  // 单位（百分比为 "%"，无单位为空）
+}
+
+// MonitorGroup 监控指标分组（各数据库类型的分组与指标不同）。
+type MonitorGroup struct {
+	Title   string          `json:"title"`   // 分组标题（如「概览」「事务与缓存」）
+	Metrics []MonitorMetric `json:"metrics"` // 分组内指标
+}
+
+// DatabaseMonitorView 单实例监控视图。
+//
+// 监控以实例为最小单位：同一条记录同时覆盖本机容器 / 宿主机安装 / 远程连接，
+// 前端无需区分实例来源，只需按 Type 渲染该类型的指标组。
+type DatabaseMonitorView struct {
+	Uuid        string         `json:"uuid"`         // 实例 UUID
+	Name        string         `json:"name"`         // 实例名称
+	Type        string         `json:"type"`         // 数据库类型（原始取值，如 mariadb/valkey）
+	Kind        string         `json:"kind"`         // 归一化类型（mysql/postgresql/redis/mongodb）
+	Target      string         `json:"target"`       // 连接目标（地址:端口，或容器名 / socket 路径）
+	Version     string         `json:"version"`      // 版本（实例记录值；采集到实际版本时以实际值为准）
+	Online      bool           `json:"online"`       // 本次采集是否成功
+	Message     string         `json:"message"`      // 采集失败原因（成功时为空）
+	LatencyMs   int64          `json:"latency_ms"`   // 采集耗时（毫秒，含建连）
+	CollectedAt int64          `json:"collected_at"` // 采集时间（Unix 秒）
+	Groups      []MonitorGroup `json:"groups"`       // 该类型的指标分组（离线为空）
+}

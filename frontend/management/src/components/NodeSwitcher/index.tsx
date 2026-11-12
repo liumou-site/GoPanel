@@ -30,6 +30,7 @@ const RESOURCE_ROUTES = [
   "/manager/database",
   "/manager/file",
   "/manager/firewall",
+  "/manager/waf",
   "/manager/port",
   "/manager/route",
   "/manager/cron",
@@ -61,6 +62,10 @@ function statusTag(status: string) {
 /** 头部紧凑节点下拉 */
 export function NodeSwitcher() {
   const { nodes, current, loading, switchNode } = useNode();
+  // 没有纳管子节点就没有可切换的资源：整块不渲染。
+  // 首次加载期间也不提前渲染——此时节点清单为空，下拉里只会有「本机」，
+  // 而当前值可能还是「综合」，先摆出来反而闪一下一个不存在的选项。
+  if (nodes.length === 0) return null;
   return (
     <Select
       size="small"
@@ -71,7 +76,10 @@ export function NodeSwitcher() {
       popupMatchSelectWidth={false}
       title="选择要管理的节点"
       options={[
-        { value: ALL_NODES_KEY, label: "全部节点（综合）" },
+        // 综合视图只在确有子节点时提供：单机部署不需要「汇总」这一层
+        ...(nodes.length > 0
+          ? [{ value: ALL_NODES_KEY, label: "全部节点（综合）" }]
+          : []),
         { value: LOCAL_NODE_KEY, label: "本机（主节点）" },
         ...nodes.map((node: HostNodeItem) => ({
           value: node.uuid,
@@ -94,6 +102,10 @@ export function NodeSwitcher() {
 export function NodeBanner({ pathname }: { pathname: string }) {
   const { nodes, current, isLocal, isAll, switchNode } = useNode();
   if (isLocal || !current) return null;
+  if (isAll && nodes.length === 0) {
+    // 节点清单尚未到达或刚被清空：此时综合视图没有意义，按本机处理（不渲染提示条）
+    return null;
+  }
   if (!isResourceRoute(pathname)) {
     return (
       <div className="gpt-node-banner">
@@ -114,18 +126,24 @@ export function NodeBanner({ pathname }: { pathname: string }) {
       </div>
     );
   }
+  if (isAll && nodes.length === 0) {
+    // 节点清单尚未到达或刚被清空：此时综合视图没有意义，按本机处理（不渲染提示条）
+    return null;
+  }
   if (isAll) {
-    // 综合视图：网站管理 / 防火墙按节点汇总；仪表盘（CPU、磁盘、系统信息等）
-    // 这类只能单节点展示的数据默认显示主节点，明确切到子节点后才展示该节点实际数据
+    // 综合视图：只有少数只读资源真正做了跨节点汇总，其余页面仍是「主节点口径」，
+    // 这里必须逐类说清，否则用户在 Docker / 证书页看到本机数据会以为切换失效。
     return (
       <div className="gpt-node-banner">
         <CloudServerOutlined className="gpt-node-banner-icon" />
         <span className="gpt-node-banner-text">
-          当前为<b>综合视图</b>：网站管理、防火墙按节点汇总（可筛选节点）
+          当前为<b>综合视图</b>（本机 + {nodes.length} 个受管节点）：
+          <b>首页资源统计、网站管理、防火墙、数据库监控</b>按节点汇总
         </span>
         <span className="gpt-node-banner-tip">
           <WarningOutlined />{" "}
-          CPU、磁盘、系统信息等单节点数据默认展示主节点；切换到具体节点后展示该节点实际数据；写操作请先在右上角切换到具体节点
+          Docker、证书、DNS、端口、定时任务等其余资源页默认展示主节点数据；
+          切换到具体节点后展示该节点实际数据，写操作请先切换节点
         </span>
         <button
           type="button"

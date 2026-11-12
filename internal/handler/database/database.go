@@ -39,6 +39,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.PUT(`/:id`, h.Edit)
 	g.DELETE(`/:id`, h.Delete)
 	g.GET(`containers`, h.Containers)
+	g.GET(`monitor`, h.Monitor)
 	g.POST(`sync/:type`, h.Sync)
 	g.GET(`backups`, h.Backups)
 	g.POST(`backup`, h.Backup)

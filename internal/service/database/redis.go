@@ -137,6 +137,13 @@ func parseRedisInfo(info string) map[string]string {
 	return res
 }
 
+// Close 释放远程连接（容器模式无连接可释放）。
+func (e *redisExec) Close() {
+	if e.cli != nil {
+		_ = e.cli.Close()
+	}
+}
+
 // execCli 本地模式执行 redis-cli。
 func (e *redisExec) execCli(args []string) (string, int, error) {
 	cmd := append([]string{`redis-cli`, `--no-auth-warning`}, args...)

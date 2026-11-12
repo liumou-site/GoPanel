@@ -75,8 +75,18 @@ export function NodeProvider({ children }: { children: ReactNode }) {
       const res = await getHostNodeList({ page: 1, size: 200 });
       const list = res.list || [];
       setNodes(list);
-      // 当前选中的节点已被删除/改名：回退本机，避免所有资源请求打到不存在的节点
       const active = getActiveNode();
+      // 没有纳管任何子节点时「综合视图」没有意义：归位本机，
+      // 由 NodeSwitcher 同步隐藏该选项（单机用户不该看到一个无效的汇总视图）。
+      // 之前选中的具体节点也不存在了，一并复位，避免请求继续打到已删除的节点。
+      if (list.length === 0) {
+        if (active) {
+          setActiveNode(null);
+          setCurrent(null);
+        }
+        return;
+      }
+      // 当前选中的节点已被删除/改名：回退本机，避免所有资源请求打到不存在的节点
       if (
         active &&
         active.uuid !== ALL_NODES &&
@@ -86,7 +96,11 @@ export function NodeProvider({ children }: { children: ReactNode }) {
         setCurrent(null);
       }
     } catch {
-      // 未登录或后端不可用时静默降级：下拉为空，请求仍走本机
+      // 未登录或后端不可用时静默降级：下拉为空，请求仍走本机。
+      // 同时把当前节点归位本机——节点清单确认不了时，右侧连控件都不会显示，
+      // 不能让用户停留在一个看不见、也切不回来的远端节点上。
+      setActiveNode(null);
+      setCurrent(null);
     } finally {
       setLoading(false);
     }
@@ -111,6 +125,12 @@ export function NodeProvider({ children }: { children: ReactNode }) {
   const switchNode = useCallback(
     (uuid: string) => {
       if (uuid === ALL_NODES) {
+        // 未纳管子节点时综合视图等同于本机：直接归位，不保留一个假的多节点视图
+        if (nodes.length === 0) {
+          setActiveNode(null);
+          setCurrent(null);
+          return;
+        }
         const all: ActiveNode = { uuid: ALL_NODES, name: ALL_NODES_NAME };
         setActiveNode(all);
         setCurrent(all);
