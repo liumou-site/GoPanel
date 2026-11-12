@@ -212,7 +212,7 @@ master:
     #       · 工作区不可写时入口脚本以 root 重跑（gvt issue #247）——
     #         `check-frontend` 默认用户是 `vp`（非 root），调用方不必知道。
     #     ⚠️ 唯一要记住的差异：**后端**带 `GVT_TOOLS_ONLY=backend`（仓库根有
-    #        vitepress 前端声明，而 check-backend 镜像里没有 npm）——
+    #        vitepress 前端声明，而 check-go 镜像里没有 npm）——
     #        脚本 entry_env_args 自动加，YAML 里不要重复写。
     #
     #  ── 与 .cnb/checks.yml 的关系 ──────────────────────────────

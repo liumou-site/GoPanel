@@ -47,7 +47,7 @@
 #                       CNB_REPO_SLUG_LOWERCASE），旧路径下的缓存镜像**不复用**，
 #                       迁移后第一次 push 会全量重建一次属正常现象。
 #                    ②③ gvt 规范检查（ISSUE #14）：**直接用 gvt 官方检查镜像**
-#                          （check-backend / check-frontend，2026-10-06 ISSUE #38），
+#                          （check-go / check-frontend，2026-10-06 ISSUE #38），
 #                          按**本次变更命中的模块**跑 `gvt hook -m`——前端变了查
 #                          前端（-m frontend/management）、后端变了查后端（-m backend）。
 #                          检查项/阈值全由 gvt 读 .gvt/hook/ 决定，本仓库不再
@@ -147,7 +147,7 @@
 #    #210 则说明上游那面镜像也未必件件齐全 —— 所以上传脚本进容器先自检。
 #    ⚠️ 别让它顶替构建用的 go / node 镜像：各司其职，换它等于悄悄改了编译工具链版本。
 #  · 代码检查镜像（2026-10-06 ISSUE #38）改为 gvt 官方检查镜像：
-#      docker.cnb.cool/liumou_site/gvt/check-backend  ← Go 后端
+#      docker.cnb.cool/liumou_site/gvt/check-go  ← Go 后端
 #      docker.cnb.cool/liumou_site/gvt/check-frontend ← Vue/React 前端
 #    多架构（amd64+arm64），自带 go/node 工具链与各检查工具。
 #    ⚠️ 地址取 **腾讯云 CCR**（ISSUE #83）：gvt 侧 canonical 位置是 CNB 制品库，

@@ -6,7 +6,7 @@
 #  连 Docker 镜像构建实现也不再保留（产品 / 工具链 / 依赖缓存 Dockerfile、
 #  gvt docker 配方、.dockerignore、GitHub 镜像发布工作流全部删除）。
 #  流水线里仍会「跑容器」，但那是 CI 内部借工具链，不是镜像产物：
-#    · 门禁用 gvt 官方检查镜像（check-backend / check-frontend，挂源码跑 hook）；
+#    · 门禁用 gvt 官方检查镜像（check-go / check-frontend，挂源码跑 hook）；
 #    · build-binaries.sh / frontend-install.sh 借 go / node 容器（MODE=docker 分支）。
 #  因此本自检聚焦三块：
 #    A. 门禁引擎解析（scripts/cnb/host-engine.sh）与 .cnb/checks.yml 的接入；
@@ -62,7 +62,7 @@ fi
 
 # ---- B. 门禁执行环境（ISSUE #38：直接用 gvt 官方检查镜像）----
 #  历史上这里是 docker/dev/Dockerfile.lint 自建工具链的多阶段断言（7.9~7.13）。
-#  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-backend / check-frontend）。
+#  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-go / check-frontend）。
 #  2026-11-10（「流水线仅产二进制」）后再收一步：**仓库不再保留任何 Docker 镜像
 #  构建实现** —— 产品 / 工具链 / 依赖缓存 Dockerfile、gvt docker 配方、
 #  .dockerignore 与 GitHub 侧的镜像发布工作流全部删除。下面钉成反向红线，
@@ -96,12 +96,12 @@ else
 fi
 # 镜像地址唯一取值来源：.cnb/env.yml 的 .images-cn.build 与 image-env.sh 同源
 #  ⚠️ 判据按**仓库名 + 镜像名**分别匹配，不写死拼接后的字面量：
-#     `check-backend` 只在 CNB 地址（`gvt/check-backend`）里出现，
-#     两种地址形态都认（CNB 制品库 `liumou_site/gvt/check-backend` 与历史
+#     `check-go` 只在 CNB 地址（`gvt/check-go`）里出现，
+#     两种地址形态都认（CNB 制品库 `liumou_site/gvt/check-go` 与历史
 #     CCR 路径 `gvt-check/backend`），换地址时不会误判成「没写地址」。
 for f in .cnb/env.yml scripts/cnb/image-env.sh; do
 	if grep -qF 'backend' "$f" && grep -qF 'frontend' "$f" &&
-		{ grep -qF 'gvt-check/backend' "$f" || grep -qF 'gvt/check-backend' "$f"; } &&
+		{ grep -qF 'gvt-check/backend' "$f" || grep -qF 'gvt/check-go' "$f"; } &&
 		{ grep -qF 'gvt-check/frontend' "$f" || grep -qF 'gvt/check-frontend' "$f"; }; then
 		ok "$f 声明了检查镜像地址（唯一取值来源）"
 	else
@@ -343,7 +343,7 @@ if [ -f "$GVT_CHECK" ]; then
 	#    不注入制品库凭据，未登录时报 `unauthorized to access package`（issue #138）；
 	#    CCR 是同 tag 可匿名拉的复制品，与 `.cnb/env.yml` 同源。
 	#    ⚠️ 别把判据改回 CNB 路径：ISSUE #100 曾这么改，PR/PUSH 两条线当场双红。
-	for pat in 'check-backend:latest' 'check-frontend:latest' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
+	for pat in 'check-go:latest' 'check-frontend:latest' 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 		if grep -qF -- "$pat" "$GVT_CHECK"; then
 			ok "gvt-hook-check.sh 引用 $pat（检查环境由官方镜像提供）"
 		else
@@ -1020,7 +1020,7 @@ entry_env_args() { :; }
 		bad "gvt-hook-check.sh 找不到 module_image —— 模块与镜像的对应关系散落各处，容易「后端用前端镜像」这种静默错配"
 	fi
 	# 正面断言：后端必须带 GVT_TOOLS_ONLY=backend（入口脚本据此跳过前端包管理器自检）
-	#   本仓库根有 frontend/vitepress/package.json，而 check-backend 镜像里没有 npm
+	#   本仓库根有 frontend/vitepress/package.json，而 check-go 镜像里没有 npm
 	#   —— 不传这个变量会在入口那一步以「项目使用 npm…镜像内没有该命令」退出 1，
 	#   Go 检查一项都没轮到（gvt 仓库 .cnb/check.yml 实测记下的坑）。
 	#   ⚠️ `-m` 与它是两件事：`-m` 决定查谁，GVT_TOOLS_ONLY 决定入口准备哪侧工具链。
@@ -1175,7 +1175,7 @@ done
 
 # ---- C.2.1.1 钉死镜像的 Go 工具链必须够新（2026-10-09，PR #89）----
 #  背景：govulncheck 报的**标准库**漏洞，修复版本是 Go 补丁版（1.27.2），
-#  而检查镜像 check-backend 内置的是 go1.27.1（那是 1.2.4 时代；1.3.0 起是
+#  而检查镜像 check-go 内置的是 go1.27.1（那是 1.2.4 时代；1.3.0 起是
 #  1.27.2，阻塞点随之消失），且镜像里 GOTOOLCHAIN=local
 #  （不会再去下别的工具链）。也就是说：**升级 go.mod 依赖一个都不管用，
 #  要换的是镜像里的 Go 补丁版** —— 这件事在代码里无解，只能等 gvt 侧发镜像。

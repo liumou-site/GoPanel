@@ -30,7 +30,7 @@
 #
 #  ── 镜像是什么 ─────────────────────────────────────────────
 #  gvt 项目把代码检查能力打包成两个**多架构**（linux/amd64 + linux/arm64）镜像：
-#    docker.cnb.cool/liumou_site/gvt/check-backend     Go 后端
+#    docker.cnb.cool/liumou_site/gvt/check-go     Go 后端
 #    docker.cnb.cool/liumou_site/gvt/check-frontend    Vue / React 前端
 #  镜像内已装好 go / node 工具链、gvt 本体与各检查工具（goimports /
 #  staticcheck / unparam / golangci-lint / oxlint / prettier…），入口脚本
@@ -156,7 +156,7 @@
 #    · 失败即判红（**不降级用本地镜像**）：门禁宁可红，也不拿旧镜像给一个假绿。
 #
 #  ── 后端为什么要 GVT_TOOLS_ONLY=backend ─────────────────────
-#  本仓库根目录有 `frontend/vitepress/package.json`（官网），而 `check-backend`
+#  本仓库根目录有 `frontend/vitepress/package.json`（官网），而 `check-go`
 #  镜像里**没有 npm / node**。gvt 入口脚本在跑检查前会做一次**前端包管理器
 #  自检**，它扫的是 `.gvt/hook/` 下**全部**模块（不看本次 `-m` 指定了谁）——
 #  于是会把 vitepress 当成前端模块，以
@@ -256,7 +256,7 @@ fi
 . "$ROOT_DIR/scripts/cnb/toolchain-image.sh"
 
 # 兜底地址与 .cnb/env.yml / scripts/cnb/image-env.sh 同源（CNB 制品库）。
-BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}}"
+BACKEND_IMAGE="${GVT_CHECK_IMAGE_BACKEND:-${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-go:latest}}"
 FRONTEND_IMAGE="${GVT_CHECK_IMAGE_FRONTEND:-${GVT_CHECK_FRONTEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-frontend:latest}}"
 
 # ------------------------------------------------------------
@@ -705,35 +705,15 @@ case "$_probe_rc" in
 esac
 log "容器引擎：$GATE_ENGINE_DESC"
 
-# 登录镜像所在仓库（有凭据就登，没有则走公开拉取）。
+# **不登录镜像仓库**（组织规范）：本仓库不产出 Docker 镜像，禁止
+# docker login / docker logout。检查镜像走公开制品（CCR 是 CNB 制品库的
+# 匿名可拉副本），匿名 pull 即可。
 #
-#  密码一律走 --password-stdin，避免 token 出现在进程列表 / 日志里。
-#  凭据名**不是猜的**：与 gvt 仓库同步镜像时用的是同一份密钥
-#  （secrets 的 tencent-registry.yml，key 逐字为 TENCENT_REGISTRY /
-#   TENCENT_USER / TENCENT_PASSWORD）。名字对不上时读到的是空值，
-#  这里**不静默**：有 token 没域名这种半截状态直接报错，因为它的症状
-#  （拉取 401）会被读成「网络问题」。
-if [ -n "${TENCENT_REGISTRY:-}" ]; then
-	if [ -n "${TENCENT_USER:-}" ] && [ -n "${TENCENT_PASSWORD:-}" ]; then
-		log "登录镜像仓库 ${TENCENT_REGISTRY}（上界 ${GVT_LOGIN_TIMEOUT}s）"
-		(
-			_old_ifs="$IFS"
-			IFS='
-'
-			# shellcheck disable=SC2086
-			set -- $GATE_ENGINE_SET
-			IFS="$_old_ifs"
-			printf '%s' "$TENCENT_PASSWORD" |
-				gvt_with_timeout "$GVT_LOGIN_TIMEOUT" "登录 $TENCENT_REGISTRY" \
-					"$@" login "$TENCENT_REGISTRY" -u "$TENCENT_USER" --password-stdin
-		) >/dev/null 2>&1 ||
-			log "⚠️  ${TENCENT_REGISTRY} 登录失败或超时（继续尝试公开拉取）"
-	else
-		die "注入了 TENCENT_REGISTRY 却缺少 TENCENT_USER / TENCENT_PASSWORD
-      —— 三个变量是同一份密钥（secrets 的 tencent-registry.yml）的 key，
-         半截状态只会在拉取时变成 401，读起来像网络问题，故在此直接报错。"
-	fi
-fi
+# 为什么不「顺手登一下」：登录会往节点共享的 ~/.docker/config.json 写一张
+# 构建期临时令牌，流水线结束即失效；此后同节点任何 docker pull（包括公开
+# 镜像）都会带着这张死票，平台又不会退回匿名重试 → 401。症状出现在别人
+# 的流水线里，与本处毫无字面关联。（secrets 的 tencent-registry.yml 因此
+# 不再需要注入到本检查线。）
 
 # ------------------------------------------------------------
 # 实时回放 + 心跳：把「静默期很长」的命令输出边跑边打进 CI 日志

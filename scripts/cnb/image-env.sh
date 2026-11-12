@@ -59,10 +59,10 @@ fi
 #  改为 docker.io 官方简名而不是公共代理前缀：Docker 默认 registry 就是 docker.io，
 #  国内构建节点已在 daemon 侧配置 registry-mirrors，代理写进镜像地址没有额外收益。
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
-# ⚠️ Go 构建镜像用 check-backend 而不是 go 官方镜像：它自带 go1.27.4 + git
+# ⚠️ Go 构建镜像用 check-go 而不是 go 官方镜像：它自带 go1.27.4 + git
 #    （本仓库依赖 cnb.cool 模块走直连 git，go 官方镜像不带 git，
 #    缺了的现场是 `unable to resolve git version`，cnb-e2k-1k75t8npp-001）。
-: "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-backend:latest}"
+: "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
 # Release 附件上传专用镜像（ISSUE #196 / #212）：
 # CNB 官方「附件」插件镜像的同步镜像（上游就是 node:20-alpine），
@@ -86,7 +86,7 @@ fi
 # 本仓库不再自己拼 env（见 scripts/cnb/gvt-hook-check.sh 头部）。
 # tag 统一用 **`:latest`**：检查口径跟 gvt 官方发布走，最新检查项当天生效。
 # 与 .cnb/env.yml 同源，要改就两处一起改。
-: "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-backend:latest}"
+: "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
 
 export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE
@@ -104,7 +104,7 @@ print_images() {
   echo "[image-env] golang  = ${GOLANG_IMAGE:-<官方>}"
   echo "[image-env] alpine  = ${ALPINE_IMAGE:-<官方>}"
   echo "[image-env] attachments = ${ATTACHMENTS_IMAGE:-<官方>}"
-  echo "[image-env] gvt-check-backend  = ${GVT_CHECK_BACKEND_IMAGE:-<官方>}"
+  echo "[image-env] gvt-check-go  = ${GVT_CHECK_BACKEND_IMAGE:-<官方>}"
   echo "[image-env] gvt-check-frontend = ${GVT_CHECK_FRONTEND_IMAGE:-<官方>}"
 }
 

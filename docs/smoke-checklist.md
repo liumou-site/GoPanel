@@ -65,7 +65,7 @@
 - [x] `gofmt -l .` / `goimports -l .` 无输出
 - [ ] `golangci-lint run` 通过（v2.14.0）—— **存量 114 项待处理**
   > ISSUE #29 起 CI 会真跑，不再是「未安装即跳过」；2026-10-06（ISSUE #38）起
-  > 由 gvt 官方检查镜像（check-backend / check-frontend，统一用 **`:latest`**）自带工具链。
+  > 由 gvt 官方检查镜像（check-go / check-frontend，统一用 **`:latest`**）自带工具链。
   > 首次真跑的结果：errcheck 50 / unused 30 / staticcheck 22 / funlen 10 / govet 2。
   > 清单见该 Issue 的评论，逐项修完之前这条为未勾选。
 - [ ] `gosec ./...` 通过 —— **存量 339 项待处理**
@@ -76,7 +76,7 @@
   > 因为当时的**唯一**阻塞点已经消失。
   > 当时为什么关：报的是 **Go 标准库**漏洞（os / net/http / html/template /
   > net/textproto / crypto/tls…），修复版本 **1.27.2**；而当时钉的检查镜像
-  > （`check-backend:1.2.4`）内置 **go1.27.1**、`GOTOOLCHAIN=local` ——
+  > （`check-go:1.2.4`）内置 **go1.27.1**、`GOTOOLCHAIN=local` ——
   > **本仓库改代码一条都解不掉**，13 条全算可达，却每天记在每个 PR 头上
   > （ISSUE #205 / PR #89 五轮）。
   >

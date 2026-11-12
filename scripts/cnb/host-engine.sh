@@ -4,7 +4,7 @@
 #
 #  ── 为什么需要 ──────────────────────────────────────────────
 #  .cnb/checks.yml 的 lint-check / lint-frontend 以及 dev 线的 gvt 规范检查
-#  都要跑容器（gvt 官方检查镜像 check-backend / check-frontend），因此需要一个
+#  都要跑容器（gvt 官方检查镜像 check-go / check-frontend），因此需要一个
 #  可用的 docker。
 #    · release 线跑在平台构建机上，job 自带 dind（Pipeline 级
 #      `services: [docker]` 注入 daemon + CLI），docker 直接可用；

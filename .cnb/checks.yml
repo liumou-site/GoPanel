@@ -10,7 +10,7 @@
 #
 #  ── 执行环境：直接用 gvt 官方检查镜像（ISSUE #38）────────────
 #  两条门禁都改成「挂源码、跑镜像」：
-#    · lint-check    → docker.cnb.cool/liumou_site/gvt/check-backend
+#    · lint-check    → docker.cnb.cool/liumou_site/gvt/check-go
 #    · lint-frontend → docker.cnb.cool/liumou_site/gvt/check-frontend
 #  镜像内自带 go / node 工具链与 gvt，CI 侧不再自建工具链（原先的
 #  docker/dev/Dockerfile.lint + 引擎探测 + 容器内执行那一整套已删除）。
@@ -45,8 +45,8 @@
 #  这条门禁需要 go 工具链（go vet + go run ./tool/checkline）。过去 CI 里
 #  自建了一套工具链（docker/dev/Dockerfile.lint + 引擎探测 + 容器内执行），
 #  几百行都在「在没有 go 的环境里造 go」。
-#  现在改为直接用 gvt 官方的 **check-backend** 检查镜像：
-#    docker.cnb.cool/liumou_site/gvt/check-backend:latest
+#  现在改为直接用 gvt 官方的 **check-go** 检查镜像：
+#    docker.cnb.cool/liumou_site/gvt/check-go:latest
 #  镜像内自带 go 工具链与 gvt，挂源码即可跑 —— CI 侧不再有第二套工具链口径。
 #  文档：https://docs.gvt.liumou.site/docker/check-images
 #
@@ -67,7 +67,7 @@
     set -e
     # 国内镜像加速：go mod download / go vet 拉依赖走 goproxy.cn（必须在 go 命令之前）
     . scripts/cnb/mirror-env.sh
-    # 工具链容器镜像：gvt 官方 check-backend（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
+    # 工具链容器镜像：gvt 官方 check-go（唯一取值来源见 .cnb/env.yml 的 .images-cn.build）
     . scripts/cnb/image-env.sh
     # 引擎解析：平台构建机由 services: [docker] 注入 dind（scripts/cnb/host-engine.sh 兼容节点直连）
     . scripts/cnb/host-engine.sh
@@ -93,14 +93,14 @@
     # 自动刷新，检查结论会与 gvt 当前版本脱节。显式 pull 让拉取过程可见，
     # 失败即判红 —— 门禁不降级用旧镜像。后面 run 再带 --pull=always 兜底。
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
-    cnb_pull_image "$*" "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
+    cnb_pull_image "$*" "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-go:latest}" \
       || { echo "[lint-check] 拉取检查镜像失败（见上方输出）" >&2; exit 1; }
     # 镜像 ENTRYPOINT 是 gvt-check，这里要跑的是自定义命令 → --entrypoint= 覆盖
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
     set -- "$@" run --rm --entrypoint= \
       -v "$PWD:$PWD" -w "$PWD" \
       -e GOPROXY="$GOPROXY" -e GOSUMDB="$GOSUMDB" -e GOTOOLCHAIN=local -e CI=true \
-      "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-backend:latest}" \
+      "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-go:latest}" \
       sh -c "$LINT_CMD"
     _run_rc=0
     _run_out="$("$@" 2>&1)" || _run_rc=$?

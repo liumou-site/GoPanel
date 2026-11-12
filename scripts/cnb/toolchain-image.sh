@@ -164,17 +164,11 @@ cnb_pull_auth_prepare() {
 
   cnb_image_is_cnb_registry "$_pa_image" || return 0
   _pa_host="$(cnb_image_registry_host "$_pa_image")"
-  if [ -z "${CNB_TOKEN:-}" ]; then
-    printf '[toolchain-image] ⚠️  未拿到 CNB_TOKEN —— %s 是私有制品库，匿名拉取会 401\n' "$_pa_host" >&2
-    return 0
-  fi
-  if printf '%s' "$CNB_TOKEN" |
-    "$_pa_engine" login "$_pa_host" -u "${CNB_TOKEN_USER_NAME:-cnb}" --password-stdin >/dev/null 2>&1; then
-    printf '[toolchain-image] 已登录 %s（用户名 %s，隔离 DOCKER_CONFIG，令牌不落节点）\n' \
-      "$_pa_host" "${CNB_TOKEN_USER_NAME:-cnb}"
-  else
-    printf '[toolchain-image] ⚠️  docker login %s 失败 —— 继续尝试拉取，真实原因见下方 registry 报错\n' "$_pa_host" >&2
-  fi
+  # 本仓库**不产出 Docker 镜像** ⇒ 按组织规范禁止 docker login / docker logout。
+  # 工具链 / 检查镜像都是公开制品，匿名即可拉；上面那个空的 DOCKER_CONFIG 就是
+  # 「纯匿名」：既不读、也不写节点共享的 ~/.docker/config.json，因此节点上残留的
+  # 过期令牌不会把这次 pull 连坐成 401。
+  printf '[toolchain-image] %s 按匿名拉取（本仓库不产镜像，禁止 docker login / logout）\n' "$_pa_host"
   return 0
 }
 

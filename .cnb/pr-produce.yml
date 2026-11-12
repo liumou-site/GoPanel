@@ -35,7 +35,7 @@
 #      · 工作区不可写时入口脚本以 `sudo -n` 以 root 重跑（gvt issue #247）——
 #        所以 `check-frontend` 默认用户是 `vp`（非 root）这件事，这里不必处理。
 #    ⚠️ 唯一需要调用方记住的差异：**后端**必须带 `GVT_TOOLS_ONLY=backend`
-#       （仓库根有 vitepress 的前端声明，而 check-backend 镜像里没有 npm）；
+#       （仓库根有 vitepress 的前端声明，而 check-go 镜像里没有 npm）；
 #       脚本 `entry_env_args` 已经按模块自动加，不要在 YAML 里再写一遍。
 #
 #  ── 两条流水线，不是一个 stage 的两个 job ───────────────────
