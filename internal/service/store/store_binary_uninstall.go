@@ -64,10 +64,12 @@ func storeInstalledType(installed *storedata.Installed) string {
 // 失败时记录状态置 failed 供重试；成功时删除安装记录。
 func (s *StoreService) uninstallStoreBinary(installed *storedata.Installed, p *storedata.UninstallParams) (*StoreUninstallResult, error) {
 	rel := gatherStoreUninstallRelated(installed.Ident)
+	rel.databases = storedata.ParseInstalledDBLinks(installed.Databases)
 	res := &StoreUninstallResult{
 		Sites:     rel.siteNames(),
 		Upstreams: rel.upstreamNames(),
 		Nodes:     rel.nodeNames(),
+		Databases: rel.databases,
 	}
 	unit := safeStoreUnitName(installed.Ident)
 	// 软链接信息来自应用描述（[binary] symlink 声明）

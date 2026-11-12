@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -145,6 +146,9 @@ func TestStoreImageTemplateKeys(t *testing.T) {
 
 // TestStoreExportTarWorkDir 工作目录打包：排除变量文件、保留相对路径与权限
 func TestStoreExportTarWorkDir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 无可执行权限位语义（目标环境 Linux），Windows 下跳过")
+	}
 	workDir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(workDir, `bin`, `sub`), 0o750); err != nil {
 		t.Fatalf(`建目录失败: %v`, err)

@@ -116,10 +116,11 @@ func (s *StoreService) taskStepDatabase(tc *storeTaskContext) tasksvc.StepFunc {
 			r.Logf(`该应用未声明数据库关联，跳过`)
 			return nil
 		}
-		logs, err := s.applyStoreDatabases(tc.dbRes)
+		links, logs, err := s.applyStoreDatabases(tc.dbRes)
 		for _, line := range splitStoreLogLines(logs) {
 			r.Logf(`%s`, line)
 		}
+		tc.dbLinks = links
 		return err
 	}
 }
@@ -233,6 +234,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			Executed:      executed,
 			Logs:          joinStoreLogs(tc.mountLogs, tc.syncLogs),
 			AppliedAt:     util.ToUint(time.Now().Unix()),
+			DBLinks:       tc.dbLinks,
 		}
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {
 			return err

@@ -166,6 +166,7 @@ func (h *Handler) InstalledPower(c *gin.Context) {
 // @Param cleanup_sites query int false "1=级联删除关联网站（默认 0）"
 // @Param cleanup_upstreams query int false "1=级联删除关联上游（默认 0）"
 // @Param cleanup_nodes query int false "1=级联删除关联后端节点（默认 0）"
+// @Param cleanup_databases query int false "1=级联删除安装时创建的关联数据库与专属账号（默认 0；Redis 关联不建库无需删除）"
 // @Success 200 {object} response.Body{data=storesvc.StoreUninstallResult} "操作成功"
 // @Router /store/installed/{id}/uninstall [post]
 func (h *Handler) InstalledUninstall(c *gin.Context) {
@@ -182,6 +183,7 @@ func (h *Handler) InstalledUninstall(c *gin.Context) {
 		CleanupSites:     atoi(c, "cleanup_sites") == 1,
 		CleanupUpstreams: atoi(c, "cleanup_upstreams") == 1,
 		CleanupNodes:     atoi(c, "cleanup_nodes") == 1,
+		CleanupDatabases: atoi(c, "cleanup_databases") == 1,
 	}
 	res, err := h.svc.UninstallStore(p)
 	if err != nil {

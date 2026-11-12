@@ -85,10 +85,12 @@ func (s *StoreService) UninstallStore(p *storedata.UninstallParams) (*StoreUnins
 		return nil, berrors.ErrInvalidInput
 	}
 	rel := gatherStoreUninstallRelated(installed.Ident)
+	rel.databases = storedata.ParseInstalledDBLinks(installed.Databases)
 	res := &StoreUninstallResult{
 		Sites:     rel.siteNames(),
 		Upstreams: rel.upstreamNames(),
 		Nodes:     rel.nodeNames(),
+		Databases: rel.databases,
 	}
 	if !p.Execute {
 		res.Logs = previewStoreUninstall(p, rel)
@@ -168,6 +170,7 @@ func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operato
 		InstalledAt:   util.ToUint(time.Now().Unix()),
 		AIAccountUuid: result.AIAccountUuid,
 		AIModel:       result.AIModel,
+		Databases:     storedata.MarshalInstalledDBLinks(result.DBLinks),
 	}
 	if app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &appID}); err == nil {
 		record.AppName = app.Name

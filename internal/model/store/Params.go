@@ -167,4 +167,5 @@ type UninstallParams struct {
 	CleanupSites     bool // 级联删除关联网站（直挂应用上游的站点）
 	CleanupUpstreams bool // 级联删除关联上游（app_ident 匹配；仍绑有未删网站的自动保留）
 	CleanupNodes     bool // 级联删除关联后端节点（app_ident 匹配；仍被上游占用的自动保留）
+	CleanupDatabases bool // 级联删除安装时创建的关联数据库与专属账号（Redis 关联不建库，无需删除）
 }

@@ -113,9 +113,11 @@ export interface StoreUninstallResult {
   upstreams?: string[];
   /** app_ident 匹配的关联后端节点名 */
   nodes?: string[];
+  /** 安装时创建的关联数据库（实例 / 库名，勾选后随卸载一并删除） */
+  databases?: { instance_name: string; name: string }[];
 }
 
-/** 卸载清理选项（级联依赖方向：网站 → 上游 → 后端节点） */
+/** 卸载清理选项（级联依赖方向：网站 → 上游 → 后端节点；数据库独立勾选） */
 export interface StoreUninstallOptions {
   deleteVolumes?: boolean;
   deleteImages?: boolean;
@@ -123,6 +125,8 @@ export interface StoreUninstallOptions {
   cleanupSites?: boolean;
   cleanupUpstreams?: boolean;
   cleanupNodes?: boolean;
+  /** 同步删除安装时创建的关联数据库与专属账号 */
+  cleanupDatabases?: boolean;
 }
 
 /** 已安装应用导出离线安装包预览（导出对话展示：架构限定 + 两份文件规范文件名） */

@@ -3,6 +3,10 @@
 // 安装计划构建见 store_install.go，实际执行见 store_apply.go。
 package service
 
+import (
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+)
+
 // StoreInstallResult 安装执行结果
 type StoreInstallResult struct {
 	Ident     string   `json:"ident"`      // 应用标识
@@ -23,6 +27,8 @@ type StoreInstallResult struct {
 	// InstallTask 该结果只是「安装任务已创建」的占位记录（记录状态置为 installing），
 	// 真正的结果由安装任务结束时覆盖
 	InstallTask bool `json:"-"`
+	// DBLinks 安装时创建的数据库关联清单（任务结束后落库到安装记录，卸载时读取）
+	DBLinks []*storedata.InstalledDBLink `json:"-"`
 }
 
 // StoreInstallPlan 安装计划（dry-run 时返回给前端预览）

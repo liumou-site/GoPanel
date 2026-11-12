@@ -139,7 +139,10 @@ type Installed struct {
 	InstalledAt uint   `gorm:"column:installed_at" json:"installed_at" xml:"installed_at"`          // 安装时间
 	// AI 平台账户绑定（安装时记录，供删除引用校验与详情展示；切换绑定时重写 .env）
 	AIAccountUuid string `gorm:"column:ai_account_uuid;size:36;index" json:"ai_account_uuid" xml:"ai_account_uuid"`
-	AIModel       string `gorm:"column:ai_model;size:100" json:"ai_model" xml:"ai_model"`
+	// Databases 安装时创建的数据库关联清单（JSON，见 InstalledDBLink；
+	// 卸载时展示并支持勾选同步删除）
+	Databases string `gorm:"column:databases;type:text" json:"databases" xml:"databases"`
+	AIModel   string `gorm:"column:ai_model;size:100" json:"ai_model" xml:"ai_model"`
 	// 以下三列是安装时从应用描述固化的副本：列表筛选（分类 / 作者）与关键字搜索
 	// 要在 SQL 里完成，否则只能全表取回内存筛，分页会失真
 	Category string `gorm:"column:category;size:100;index" json:"category" xml:"category"` // 分类（来自应用描述）

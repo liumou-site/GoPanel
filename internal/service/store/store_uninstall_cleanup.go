@@ -1,4 +1,4 @@
-// store_uninstall_cleanup.go 卸载应用的关联网站 / 上游 / 后端节点级联清理。
+// store_uninstall_cleanup.go 卸载应用的关联网站 / 上游 / 后端节点 / 数据库级联清理。
 //
 // 关联链（按 app_ident 关联）：upstream.app_ident = 应用标识 →
 // reverse_proxy.upstream_uuid（站点直挂上游）→ upstream_node.app_ident。
@@ -18,6 +18,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	proxyrepo "cnb.cool/liumou178/GoPanel/internal/repository/proxy"
 	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
+	dbservice "cnb.cool/liumou178/GoPanel/internal/service/database"
 	proxysvc "cnb.cool/liumou178/GoPanel/internal/service/proxy"
 	upstreamsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 
@@ -29,6 +30,9 @@ type storeUninstallRelated struct {
 	sites     []*proxydata.ReverseProxy
 	upstreams []*upstreamdata.Upstream
 	nodes     []*upstreamdata.Node
+	// databases 安装时创建的数据库关联清单（来自安装记录 databases 列，
+	// 与上面三类按 ident 反查不同：库在安装时登记，直接读清单）
+	databases []*storedata.InstalledDBLink
 }
 
 // gatherStoreUninstallRelated 按应用标识查关联资源：ident → 上游 → 站点；
@@ -90,6 +94,15 @@ func (r *storeUninstallRelated) upstreamNames() []string {
 	return out
 }
 
+// databaseNames 关联数据库展示名清单（实例 / 库名）
+func (r *storeUninstallRelated) databaseNames() []string {
+	out := make([]string, 0, len(r.databases))
+	for _, m := range r.databases {
+		out = append(out, fmt.Sprintf(`%s / %s`, m.InstanceName, m.Name))
+	}
+	return out
+}
+
 // nodeNames 关联后端节点名清单
 func (r *storeUninstallRelated) nodeNames() []string {
 	out := make([]string, 0, len(r.nodes))
@@ -125,6 +138,10 @@ func previewStoreUninstall(p *storedata.UninstallParams, rel *storeUninstallRela
 		preview += fmt.Sprintf("\n并删除关联后端节点 %d 个：%s（仍被其他上游占用的将保留）",
 			len(rel.nodes), strings.Join(rel.nodeNames(), `、`))
 	}
+	if p.CleanupDatabases && len(rel.databases) > 0 {
+		preview += fmt.Sprintf("\n并删除安装时创建的关联数据库 %d 个：%s（含专属账号，不可恢复）",
+			len(rel.databases), strings.Join(rel.databaseNames(), `、`))
+	}
 	return preview
 }
 
@@ -142,6 +159,9 @@ func cleanupStoreRelated(ident string, p *storedata.UninstallParams, rel *storeU
 	}
 	if p.CleanupNodes && len(rel.nodes) > 0 {
 		lines = append(lines, deleteStoreRelatedNodes(ident, rel))
+	}
+	if p.CleanupDatabases && len(rel.databases) > 0 {
+		lines = append(lines, deleteStoreRelatedDatabases(ident, rel))
 	}
 	return lines
 }
@@ -205,6 +225,34 @@ func deleteStoreRelatedNodes(ident string, rel *storeUninstallRelated) string {
 	line := fmt.Sprintf(`关联后端节点已删除 %d/%d 个`, removed, len(rel.nodes))
 	if kept > 0 {
 		line += fmt.Sprintf(`（%d 个仍被其他上游占用，已保留）`, kept)
+	}
+	return line
+}
+
+// deleteStoreRelatedDatabases 删除安装时创建的关联数据库与专属账号。
+// 按安装时登记的 UUID 精准定位（dbservice.StoreDatabaseRemove 只删那一条
+// 库与账号记录，绝不动同实例上其他库）；单项失败不阻断整体（容器已清理，
+// 残留项记日志供手工处理）。
+func deleteStoreRelatedDatabases(ident string, rel *storeUninstallRelated) string {
+	removed := 0
+	for _, link := range rel.databases {
+		instance, err := dbservice.Svc.GetByUuid(link.InstanceUuid)
+		if err != nil {
+			logger.Warn(`卸载应用删除关联数据库失败（实例不存在）`,
+				zap.String(`ident`, ident), zap.String(`instance_uuid`, link.InstanceUuid), zap.Error(err))
+			continue
+		}
+		if err := dbservice.Svc.StoreDatabaseRemove(instance, link.DBUuid, link.Name, link.UserUuid); err != nil {
+			logger.Warn(`卸载应用删除关联数据库失败`,
+				zap.String(`ident`, ident), zap.String(`db`, link.Name),
+				zap.String(`instance`, link.InstanceName), zap.Error(err))
+			continue
+		}
+		removed++
+	}
+	line := fmt.Sprintf(`关联数据库已删除 %d/%d 个`, removed, len(rel.databases))
+	if removed < len(rel.databases) {
+		line += fmt.Sprintf(`（%d 个删除失败，已保留，可手工处理）`, len(rel.databases)-removed)
 	}
 	return line
 }

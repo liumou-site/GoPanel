@@ -128,6 +128,7 @@ export function uninstallStoreApp(
       cleanup_sites: opts.cleanupSites ? 1 : 0,
       cleanup_upstreams: opts.cleanupUpstreams ? 1 : 0,
       cleanup_nodes: opts.cleanupNodes ? 1 : 0,
+      cleanup_databases: opts.cleanupDatabases ? 1 : 0,
     },
   });
 }

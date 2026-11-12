@@ -15206,6 +15206,12 @@ const docTemplate = `{
                         "description": "1=级联删除关联后端节点（默认 0）",
                         "name": "cleanup_nodes",
                         "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=级联删除安装时创建的关联数据库与专属账号（默认 0；Redis 关联不建库无需删除）",
+                        "name": "cleanup_databases",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -21644,6 +21650,13 @@ const docTemplate = `{
         "service.StoreUninstallResult": {
             "type": "object",
             "properties": {
+                "databases": {
+                    "description": "安装时创建的关联数据库",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/store.InstalledDBLink"
+                    }
+                },
                 "logs": {
                     "description": "卸载执行输出（docker compose down 输出或动作预览）",
                     "type": "string"
@@ -22481,6 +22494,10 @@ const docTemplate = `{
                     "description": "以下三列是安装时从应用描述固化的副本：列表筛选（分类 / 作者）与关键字搜索\n要在 SQL 里完成，否则只能全表取回内存筛，分页会失真",
                     "type": "string"
                 },
+                "databases": {
+                    "description": "Databases 安装时创建的数据库关联清单（JSON，见 InstalledDBLink；\n卸载时展示并支持勾选同步删除）",
+                    "type": "string"
+                },
                 "env_file": {
                     "description": "环境文件",
                     "type": "string"
@@ -22531,6 +22548,39 @@ const docTemplate = `{
                 },
                 "work_dir": {
                     "description": "工作目录",
+                    "type": "string"
+                }
+            }
+        },
+        "store.InstalledDBLink": {
+            "type": "object",
+            "properties": {
+                "db_uuid": {
+                    "description": "库记录UUID（卸载精准删除）",
+                    "type": "string"
+                },
+                "instance_name": {
+                    "description": "实例名称",
+                    "type": "string"
+                },
+                "instance_uuid": {
+                    "description": "实例UUID",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "库名",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "实例类型（mysql / mariadb / postgresql）",
+                    "type": "string"
+                },
+                "user_uuid": {
+                    "description": "账号记录UUID",
+                    "type": "string"
+                },
+                "username": {
+                    "description": "专属账号",
                     "type": "string"
                 }
             }

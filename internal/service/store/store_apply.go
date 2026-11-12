@@ -83,16 +83,18 @@ func (s *StoreService) ApplyStore(app *storedata.App, req *StoreApplyRequest) (*
 }
 
 // applyStoreDatabases 执行数据库关联创建（幂等）；res 为空时直接返回。
-// 逐组执行并汇总日志，按实例类型分发：MySQL/MariaDB 与 PostgreSQL 建库建账号，
-// Redis/valkey 仅确认连通；任一组失败即中止（不启动应用）。
-func (s *StoreService) applyStoreDatabases(res []*storeDatabaseResolve) (string, error) {
+// 逐组执行并汇总日志，按实例类型分发：MySQL/MariaDB 与 PostgreSQL 建库建账号
+// （返回登记的库 / 账号记录 UUID，落库到安装记录供卸载联动删除），
+// Redis/valkey 仅确认连通（不建库，不入清单）；任一组失败即中止（不启动应用）。
+func (s *StoreService) applyStoreDatabases(res []*storeDatabaseResolve) ([]*storedata.InstalledDBLink, string, error) {
 	if len(res) == 0 {
-		return ``, nil
+		return nil, ``, nil
 	}
+	links := make([]*storedata.InstalledDBLink, 0, len(res))
 	logs := make([]string, 0, len(res))
-	fail := func(format string, args ...any) (string, error) {
+	fail := func(format string, args ...any) ([]*storedata.InstalledDBLink, string, error) {
 		msg := fmt.Sprintf(format, args...)
-		return strings.Join(append(logs, msg), "\n"), fmt.Errorf(`%s`, msg)
+		return links, strings.Join(append(logs, msg), "\n"), fmt.Errorf(`%s`, msg)
 	}
 	for _, one := range res {
 		switch databasemodel.NormalizeType(one.instance.Type) {
@@ -103,18 +105,30 @@ func (s *StoreService) applyStoreDatabases(res []*storeDatabaseResolve) (string,
 			logs = append(logs, fmt.Sprintf(`Redis 实例关联成功：实例 %s（%s:%d）可达，应用使用实例访问密码连接，连接信息已注入编排与 .env`,
 				one.link.InstanceName, one.link.Host, one.link.Port))
 		case databasemodel.TypePostgresql:
-			if err := dbservice.Svc.StorePostgresqlEnsure(one.instance, one.link.Name, one.link.Username, one.password); err != nil {
+			dbUuid, userUuid, err := dbservice.Svc.StorePostgresqlEnsure(one.instance, one.link.Name, one.link.Username, one.password)
+			if err != nil {
 				return fail(`数据库关联失败（实例 %s / 库 %s）: %v`, one.link.InstanceName, one.link.Name, err)
 			}
+			links = append(links, &storedata.InstalledDBLink{
+				InstanceUuid: one.instance.Uuid, InstanceName: one.link.InstanceName,
+				Type: one.link.Type, Name: one.link.Name, Username: one.link.Username,
+				DBUuid: dbUuid, UserUuid: userUuid,
+			})
 			logs = append(logs, fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s`,
 				one.link.InstanceName, one.link.Name, one.link.Username))
 		default:
-			if err := dbservice.Svc.StoreMySQLEnsure(one.instance, one.link.Name, one.link.Username, one.password); err != nil {
+			dbUuid, userUuid, err := dbservice.Svc.StoreMySQLEnsure(one.instance, one.link.Name, one.link.Username, one.password)
+			if err != nil {
 				return fail(`数据库关联失败（实例 %s / 库 %s）: %v`, one.link.InstanceName, one.link.Name, err)
 			}
+			links = append(links, &storedata.InstalledDBLink{
+				InstanceUuid: one.instance.Uuid, InstanceName: one.link.InstanceName,
+				Type: one.link.Type, Name: one.link.Name, Username: one.link.Username,
+				DBUuid: dbUuid, UserUuid: userUuid,
+			})
 			logs = append(logs, fmt.Sprintf(`数据库关联成功：实例 %s 创建库 %s，账号 %s@%%`,
 				one.link.InstanceName, one.link.Name, one.link.Username))
 		}
 	}
-	return strings.Join(logs, "\n"), nil
+	return links, strings.Join(logs, "\n"), nil
 }

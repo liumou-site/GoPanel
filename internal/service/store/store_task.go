@@ -22,11 +22,12 @@ import (
 
 // storeTaskContext 单次安装任务的步骤间共享数据（闭包持有，串行执行无竞态）
 type storeTaskContext struct {
-	app   *storedata.App
-	req   *StoreApplyRequest
-	spec  *StoreAppSpec
-	plan  *StoreInstallPlan
-	dbRes []*storeDatabaseResolve
+	app     *storedata.App
+	req     *StoreApplyRequest
+	spec    *StoreAppSpec
+	plan    *StoreInstallPlan
+	dbRes   []*storeDatabaseResolve
+	dbLinks []*storedata.InstalledDBLink // 创建成功的关联清单（落库到安装记录）
 	// mountLogs 挂载目录准备阶段的输出
 	mountLogs string
 	// syncLogs 配置初始化阶段的输出

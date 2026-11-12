@@ -1,4 +1,4 @@
-/** 卸载确认对话框：预览动作 + 级联勾选关联资源（网站 → 上游 → 后端节点；无网站绑定时从上游起勾） */
+/** 卸载确认对话框：预览动作 + 级联勾选关联资源（网站 → 上游 → 后端节点；无网站绑定时从上游起勾）+ 独立勾选同步删除关联数据库 */
 import { useEffect, useState } from "react";
 import { Checkbox, Modal, Spin, Typography, message } from "antd";
 import { uninstallStoreApp } from "@/api/storeInstalled";
@@ -18,9 +18,16 @@ interface RelatedNames {
   sites: string[];
   upstreams: string[];
   nodes: string[];
+  /** 安装时创建的关联数据库（实例 / 库名展示串） */
+  databases: string[];
 }
 
-const EMPTY_RELATED: RelatedNames = { sites: [], upstreams: [], nodes: [] };
+const EMPTY_RELATED: RelatedNames = {
+  sites: [],
+  upstreams: [],
+  nodes: [],
+  databases: [],
+};
 
 export default function UninstallModal({
   open,
@@ -37,6 +44,7 @@ export default function UninstallModal({
   const [cleanupSites, setCleanupSites] = useState(false);
   const [cleanupUpstreams, setCleanupUpstreams] = useState(false);
   const [cleanupNodes, setCleanupNodes] = useState(false);
+  const [cleanupDatabases, setCleanupDatabases] = useState(false);
 
   // 打开时拉取动作预览与关联资源清单（execute=0 无副作用），并重置勾选
   useEffect(() => {
@@ -51,6 +59,7 @@ export default function UninstallModal({
     setCleanupSites(false);
     setCleanupUpstreams(false);
     setCleanupNodes(false);
+    setCleanupDatabases(false);
     setLoading(true);
     uninstallStoreApp(record.id, false)
       .then((res) => {
@@ -59,6 +68,9 @@ export default function UninstallModal({
           sites: res.sites || [],
           upstreams: res.upstreams || [],
           nodes: res.nodes || [],
+          databases: (res.databases || []).map(
+            (m) => `${m.instance_name} / ${m.name}`,
+          ),
         });
       })
       .catch((err) => message.error(reportError(err, "读取卸载预览失败")))
@@ -78,6 +90,7 @@ export default function UninstallModal({
         cleanupSites,
         cleanupUpstreams,
         cleanupNodes,
+        cleanupDatabases,
       });
       message.success("卸载完成");
       onClose();
@@ -214,6 +227,18 @@ export default function UninstallModal({
             {hasNodes ? `${related.nodes.length} 个` : "无关联"}）
           </Checkbox>
           {cleanupNodes && renderNames(related.nodes)}
+          <Checkbox
+            checked={cleanupDatabases}
+            disabled={related.databases.length === 0}
+            onChange={(e) => setCleanupDatabases(e.target.checked)}
+          >
+            同步删除关联数据库（
+            {related.databases.length > 0
+              ? `${related.databases.length} 个，含专属账号，不可恢复`
+              : "无关联"}
+            ）
+          </Checkbox>
+          {cleanupDatabases && renderNames(related.databases)}
         </div>
       </Spin>
     </Modal>

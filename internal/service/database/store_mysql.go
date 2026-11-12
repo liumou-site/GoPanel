@@ -17,25 +17,26 @@ import (
 // StoreMySQLEnsure 商店应用关联创建数据库与账号（幂等）：
 // 库不存在则创建（utf8mb4 / utf8mb4_general_ci），账号不存在则创建、
 // 已存在则同步密码，并授予该库全部权限；最后登记面板记录。
-func (s *Service) StoreMySQLEnsure(instance *database.Database, dbName, username, password string) error {
+// 返回登记后的库 / 账号记录 UUID（卸载时按此精准删除）。
+func (s *Service) StoreMySQLEnsure(instance *database.Database, dbName, username, password string) (string, string, error) {
 	if instance == nil {
-		return ErrNotFound
+		return ``, ``, ErrNotFound
 	}
 	if database.NormalizeType(instance.Type) != database.TypeMySQL {
-		return ErrUnsupportedType
+		return ``, ``, ErrUnsupportedType
 	}
 	if dbName == `` || username == `` || password == `` {
-		return ErrPasswordEmpty
+		return ``, ``, ErrPasswordEmpty
 	}
 	executor, err := mysqlExecFrom(instance)
 	if err != nil {
-		return err
+		return ``, ``, err
 	}
 	if err := executor.EnsureStoreDatabase(dbName); err != nil {
-		return err
+		return ``, ``, err
 	}
 	if err := executor.EnsureStoreUser(username, password, dbName); err != nil {
-		return err
+		return ``, ``, err
 	}
 	return s.recordStoreMySQL(instance, dbName, username, password)
 }
@@ -69,12 +70,13 @@ func (e *mysqlExec) EnsureStoreUser(username, password, dbName string) error {
 		dbScope(dbName), ident), e.timeout)
 }
 
-// recordStoreMySQL 登记 / 更新库、账号与授权的面板记录（描述标记来源，便于辨认）。
-func (s *Service) recordStoreMySQL(instance *database.Database, dbName, username, password string) error {
+// recordStoreMySQL 登记 / 更新库、账号与授权的面板记录（描述标记来源，便于辨认），
+// 返回库 / 账号记录 UUID。
+func (s *Service) recordStoreMySQL(instance *database.Database, dbName, username, password string) (string, string, error) {
 	const desc = `商店应用关联创建`
 	enc, err := encryptValue(password)
 	if err != nil {
-		return err
+		return ``, ``, err
 	}
 	// 账号记录：幂等 upsert，取回账号 uuid
 	userUuid, err := s.ensureUserRecord(&database.EnsureUserParams{
@@ -82,13 +84,13 @@ func (s *Service) recordStoreMySQL(instance *database.Database, dbName, username
 		Username: username, Host: `%`, PasswordEnc: enc, Description: desc,
 	})
 	if err != nil {
-		return err
+		return ``, ``, err
 	}
 	// 库记录：不存在则创建，已存在则同步账号与密码
 	record, err := s.mysql.GetByInstance(instance.Uuid, dbName)
 	if err != nil {
 		if !errors.Is(err, berrors.ErrNotFound) {
-			return err
+			return ``, ``, err
 		}
 		record = &database.DatabaseMysql{
 			Name: dbName, From: instance.From, InstanceUuid: instance.Uuid,
@@ -96,28 +98,28 @@ func (s *Service) recordStoreMySQL(instance *database.Database, dbName, username
 			UserUuid: userUuid, Permission: `%`, Description: desc, Password: enc,
 		}
 		if err := s.mysql.Create(record); err != nil {
-			return err
+			return ``, ``, err
 		}
 	} else {
 		record.UserUuid = userUuid
 		record.Password = enc
 		if err := s.mysql.Save(record); err != nil {
-			return err
+			return ``, ``, err
 		}
 	}
 	// 授权记录：缺失时补登（按 uuid 关联）
 	if _, err := s.grant.GetBy(instance.Type, instance.Uuid, dbName, userUuid); err != nil {
 		if !errors.Is(err, berrors.ErrNotFound) {
-			return err
+			return ``, ``, err
 		}
 		grant := &database.DatabaseGrant{
 			Type: instance.Type, InstanceUuid: instance.Uuid, DBName: dbName, UserUuid: userUuid,
 		}
 		if err := s.grant.Create(grant); err != nil {
-			return err
+			return ``, ``, err
 		}
 	}
-	return nil
+	return record.Uuid, userUuid, nil
 }
 
 // ensureUserRecord 幂等 upsert 账号记录并返回账号 uuid。
