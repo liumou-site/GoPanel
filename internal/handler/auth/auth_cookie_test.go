@@ -1,0 +1,79 @@
+package auth
+
+import (
+	"encoding/base64"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	authsvc "cnb.cool/liumou178/GoPanel/internal/auth"
+)
+
+func TestBearerToken(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct {
+		header string
+		want   string
+	}{
+		{"", ""},
+		{"Bearer abc123", "abc123"},
+		{"bearer abc123", "abc123"}, // 大小写不敏感
+		{"BEARER  abc123  ", "abc123"},
+		{"Basic abc123", ""},
+		{"Bearer", ""},
+		{"Bearer ", ""},
+	}
+	for _, tc := range cases {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("GET", "/x", nil)
+		if tc.header != "" {
+			c.Request.Header.Set("Authorization", tc.header)
+		}
+		if got := bearerToken(c); got != tc.want {
+			t.Errorf("bearerToken(%q) = %q，期望 %q", tc.header, got, tc.want)
+		}
+	}
+}
+
+func TestSetEntranceCookie(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	// 空入口不写 Cookie
+	w0 := httptest.NewRecorder()
+	c0, _ := gin.CreateTestContext(w0)
+	c0.Request = httptest.NewRequest("GET", "/x", nil)
+	setEntranceCookie(c0, "")
+	if w0.Header().Get("Set-Cookie") != "" {
+		t.Fatal("空入口不应写 Cookie")
+	}
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest("GET", "/x", nil)
+	setEntranceCookie(c, "/secret-entry")
+	cookie := w.Result().Cookies()
+	var found bool
+	for _, ck := range cookie {
+		if ck.Name != authsvc.EntranceCookieName {
+			continue
+		}
+		found = true
+		// gin 写 Cookie 时会对 value 做 URL 编码（= -> %3D），先还原再解 base64
+		raw, uerr := url.QueryUnescape(ck.Value)
+		if uerr != nil {
+			t.Fatalf("Cookie 值 URL 解码失败: %v", uerr)
+		}
+		decoded, err := base64.StdEncoding.DecodeString(raw)
+		if err != nil || string(decoded) != "/secret-entry" {
+			t.Errorf("Cookie 值应是可解码的 base64，实际 %q (%v)", ck.Value, err)
+		}
+		if !ck.HttpOnly {
+			t.Error("Entrance Cookie 应为 HttpOnly")
+		}
+	}
+	if !found {
+		t.Fatalf("未写入 %s Cookie", authsvc.EntranceCookieName)
+	}
+}

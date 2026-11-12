@@ -202,7 +202,7 @@ fi
 #  这一节的价值在于**防止静默退化**：
 #    · 有人把 5 步合回 1 步 → 耗时又回到不可见（诉求回归）；
 #    · 有人给 ④（后端编译）误加 SKIP_COMPILE → 全绿但 dist/ 为空、⑤ 判红；
-#    · 有人只给部分步骤挂 ifModify → 出现「构建 skip、上传照跑」的假失败。
+#    · 有人给部分步骤挂回 ifModify → 全量构建链上出现「构建 skip、上传照跑」的假失败。
 #  全部是**文本断言**（零网络、零依赖，符合本门禁的工具约束）。
 STAGE_TIME=scripts/cnb/stage-time.sh
 if [ -f "$STAGE_TIME" ]; then
@@ -225,7 +225,7 @@ if [ -f "$STAGE_TIME" ]; then
 		bad "stage-time.sh 未透传退出码 —— 被计时的步骤失败会被静默吞掉（假绿）"
 	fi
 fi
-# 二进制线的五步必须都在 dev-produce.yml 里定义，且都挂同一份 ifModify
+# 二进制线的五步必须都在 dev-produce.yml 里定义，且一律全量构建（不挂 ifModify）
 for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
 	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-release-desc-cnb \
 	dev-release-dev-cnb dev-upload-binary-cnb; do
@@ -235,15 +235,15 @@ for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
 		bad ".cnb/dev-produce.yml 缺少 $_step —— 二进制线会被合回粗粒度 stage，耗时不可见"
 	fi
 done
-# 五步必须都挂 .paths-binary（同生共死：②③④⑤ 吃前一步的产物）
+# 全量构建反向红线：五步都不得挂 ifModify（同生共死：②③④⑤ 吃前一步的产物）
 for _step in dev-build-frontend-install-cnb dev-build-frontend-compile-cnb \
 	dev-build-backend-deps-cnb dev-build-backend-compile-cnb dev-release-desc-cnb \
 	dev-release-dev-cnb dev-upload-binary-cnb; do
 	_blk="$(awk -v k=".$_step:" 'index($0,k)==1{f=1} f&&/^[^[:space:]]/{if(NR>1&&index($0,k)!=1)exit} f' .cnb/dev-produce.yml)"
-	if printf '%s' "$_blk" | grep -q 'ifModify: !reference \[.paths-binary\]'; then
-		ok "$_step 挂了 .paths-binary（与 Pipeline 级同源，避免「构建 skip、上传照跑」）"
+	if printf '%s' "$_blk" | grep -qE '^[[:space:]]*ifModify:'; then
+		bad "$_step 挂了 ifModify —— 全量构建链上被裁剪会造成「产物缺失却照跑下一步」的假失败"
 	else
-		bad "$_step 未挂 .paths-binary —— 命中条件漂移会造成「产物缺失却照跑下一步」的假失败"
+		ok "$_step 不挂 ifModify（一律全量构建，每步都跑）"
 	fi
 	case "$_step" in
 	dev-release-dev-cnb) ;; # type: git:release 内置任务，无脚本可计步
@@ -768,7 +768,7 @@ if [ -f "$GVT_CHECK" ]; then
 	#   ⚠️ 文本断言分不出「一条流水线」与「同一 stage 两个 job」（都是缩进块），
 	#     故用 scripts/cnb/check-gvt-pipelines-split.sh（POSIX sh + awk）真判形态；
 	#     「两条流水线」的判据 = push 数组里两项、各自引用一个片段、各自带
-	#     ifModify + script + 一个模块。
+	#     script + 一个模块（一律全量构建，不挂 ifModify）。
 	#   判定脚本自带失败形态：NO_SPLIT / JOBS_INCOMPLETE / STILL_SAME_JOB，
 	#   本地 `sh scripts/cnb/check-gvt-pipelines-split.sh` 就能看到细节。
 	jobs_helper=scripts/cnb/check-gvt-pipelines-split.sh
@@ -776,7 +776,7 @@ if [ -f "$GVT_CHECK" ]; then
 		_par_check="$(sh "$jobs_helper" .cnb/dev-produce.yml .cnb/dev.yml 2>&1 || true)"
 		case "$_par_check" in
 		*PARALLEL_OK*)
-			ok ".cnb/dev.yml 把前后端拆成**两条独立流水线**（push 数组两项，各带 ifModify + 检查 stage）"
+			ok ".cnb/dev.yml 把前后端拆成**两条独立流水线**（push 数组两项，各带检查 stage，全量构建）"
 			;;
 		*)
 			bad ".cnb/dev.yml 未把前后端拆成两条独立流水线 —— 会缩回「同一 stage 两个 job」，一方判红连带终止另一方（ISSUE #59 三轮）"
@@ -1091,65 +1091,32 @@ if [ "$_gvt_timed" -ge 2 ]; then
 else
 	bad "gvt 规范检查未逐条计时（出现 $_gvt_timed 处，应 ≥2 = 后端 + 前端）—— 拆了两条流水线却只有一份耗时"
 fi
-# 模块级路径集（ISSUE #59）：两条流水线就要两份输入，各自挂在自己的流水线上。
-#  ⚠️ 两处同源：这里定义的两份 → .cnb/dev.yml 上各自的 Pipeline 级 ifModify
-#     → 脚本 detect_modules 判定。少一份就会出现「前端改了、前端流水线却没启动」
-#     的假绿。
-for _ps in paths-gvt-backend paths-gvt-frontend; do
-	if grep -q "^\.$_ps:" .cnb/dev-produce.yml; then
-		ok ".cnb/dev-produce.yml 定义了 .$_ps（模块级输入，ISSUE #59）"
-	else
-		bad ".cnb/dev-produce.yml 缺少 .$_ps —— 模块级 ifModify 没有输入集，前后端无法各自触发"
-	fi
-done
-# 两份模块路径集必须各自被对应的流水线引用（定义了却没人用 = 白拆）
-for _pair in "paths-gvt-backend:gvt-hook-backend-cnb" "paths-gvt-frontend:gvt-hook-frontend-cnb"; do
-	_ps="${_pair%%:*}"
-	_frag="${_pair##*:}"
-	#  ⚠️ 两处都要看：gvt 流水线两种写法都合法（整块 !reference / 字段显式展开），
-	#     片段定义在 produce 文件里，展开写法时接线（ifModify）在 dev.yml 的流水线项上。
-	#     只看片段会得到一句「未挂 .paths-*」的假红 —— 而它明明挂在 dev.yml 上。
+# 模块级路径集（ISSUE #59 历史产物）：2026-11-12 起门禁一律全量构建、
+# 不判断文件改动，.paths-gvt-{backend,frontend} 与 .paths-gvt-hook 只作
+# 「这两类检查各自关心哪些目录」的留档，**不再是任何 ifModify 的输入**。
+# 因此这里不再断言「定义必须在、必须被引用、覆盖是否精准」——那些判据的前提
+# （按改动裁剪触发）已不存在，继续断言只会逼下一个人把 ifModify 挂回来。
+# 改成一条反向红线：两条 gvt 流水线都不得挂 ifModify，否则全量检查会被裁剪。
+for _frag in gvt-hook-backend-cnb gvt-hook-frontend-cnb; do
 	_blk="$(awk -v k="^\\.$_frag:" '
 		$0 ~ k { f=1; print; next }
 		f && /^#[[:space:]]*==/ { exit }
 		f && /^[^[:space:]#]/ { exit }
 		f { print }
 	' .cnb/dev-produce.yml)"
-	_ps_hits="$(grep -cF "ifModify: !reference [.$_ps]" .cnb/dev-produce.yml || true)"
-	_ps_hits_dev="$(grep -cF "ifModify: !reference [.$_ps]" .cnb/dev.yml || true)"
-	if printf '%s' "$_blk" | grep -qF "ifModify: !reference [.$_ps]" || [ "$_ps_hits_dev" -ge 1 ]; then
-		ok ".$_frag 挂了自己的 ifModify（.$_ps）—— 两侧各自按自己的输入触发（片段 $_ps_hits 处 / 流水线 $_ps_hits_dev 处）"
+	if printf '%s' "$_blk" | grep -qE '^[[:space:]]*ifModify:'; then
+		bad ".$_frag 挂了 ifModify —— 一律全量构建，按改动裁剪会放过旧问题（假绿）"
 	else
-		bad ".$_frag 未挂 .$_ps —— 两条流水线会一起启动（过滤精度丢失，等于没拆）"
+		ok ".$_frag 不挂 ifModify（模块全量检查，每次都跑）"
 	fi
 done
-_back_ps="$(awk '/^\.paths-gvt-backend:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
-_front_ps="$(awk '/^\.paths-gvt-frontend:/{f=1;next} f&&/^[[:space:]]*#/{next} f&&/^[^[:space:]]/{exit} f&&/^[[:space:]]*-/{print}' .cnb/dev-produce.yml | tr -d ' "' | tr '\n' ' ')"
-case "$_back_ps" in
-*'*.go'*) ok ".paths-gvt-backend 覆盖 Go 源码（后端检查的真实输入）" ;;
-*) bad ".paths-gvt-backend 未覆盖 Go 源码 —— 改了后端代码却不跑后端检查（假绿）" ;;
-esac
-case "$_front_ps" in
-*frontend/management/*) ok ".paths-gvt-frontend 覆盖 frontend/management/**（前端检查的真实输入）" ;;
-*) bad ".paths-gvt-frontend 未覆盖 frontend/management/** —— 改了前端代码却不跑前端检查（假绿）" ;;
-esac
-# 交叉红线：前端路径集**不该**含 Go 源码、后端路径集**不该**含前端源码 ——
-# 否则两条流水线会在无关改动上一起启动，「拆开」的过滤收益归零。
-case "$_front_ps" in
-*'*.go'*) bad ".paths-gvt-frontend 含 Go 源码 —— 改后端会连带启动前端流水线，拆分失去过滤意义" ;;
-*) ok ".paths-gvt-frontend 不含 Go 源码（前后端触发互不牵连）" ;;
-esac
-case "$_back_ps" in
-*frontend/management/*) bad ".paths-gvt-backend 含 frontend/management/** —— 改前端会连带启动后端流水线，拆分失去过滤意义" ;;
-*) ok ".paths-gvt-backend 不含前端源码（前后端触发互不牵连）" ;;
-esac
-# 核心判定：前后端真的是**两条流水线**，且各自有 ifModify / script / 一个模块
+# 核心判定：前后端真的是**两条流水线**，且各自有 script / 一个模块
 jobs_helper=scripts/cnb/check-gvt-pipelines-split.sh
 if [ -f "$jobs_helper" ]; then
 	_par_check="$(sh "$jobs_helper" .cnb/dev-produce.yml .cnb/dev.yml 2>&1 || true)"
 	case "$_par_check" in
 	*PARALLEL_OK*)
-		ok ".cnb/dev.yml 把前后端声明为**两条独立流水线**（各自 ifModify + 各自检查 stage，ISSUE #59 三轮）"
+		ok ".cnb/dev.yml 把前后端声明为**两条独立流水线**（各自检查 stage，全量构建，ISSUE #59 三轮）"
 		;;
 	*)
 		bad ".cnb/dev.yml 未把前后端拆成两条独立流水线（ISSUE #59 三轮：『我要的是各自独立，不要放在一起』）"
@@ -1548,7 +1515,8 @@ else
 	bad "$PR_FRAG 未给检查 stage 计时 —— 两条流水线的耗时糊在一起"
 fi
 # 行为口径：PR 线两条片段**不得**挂 ifModify（`hook -m` 是模块全量检查，
-# 按改动裁剪输入 = 放过旧问题；过滤属于 push 线的优化，不是 PR 的口径）
+# 按改动裁剪输入 = 放过旧问题）。2026-11-12 起 push / PR 两线一律全量构建，
+# 这条不再是 PR 独有的口径。
 if grep -v '^[[:space:]]*#' "$PR_FRAG" | grep -qE '^[[:space:]]+ifModify:'; then
 	bad "$PR_FRAG 给 PR 片段挂了 ifModify —— PR 是要出拦截结论的地方，按改动裁剪输入会放过旧问题（假绿）"
 else

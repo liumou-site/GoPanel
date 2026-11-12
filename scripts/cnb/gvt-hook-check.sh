@@ -328,12 +328,10 @@ module_image() {
 #  基线取上一次构建的提交（平台注入），拿不到退化到 HEAD~1 / 本次提交。
 #  ⚠️ 绝不用 `git ls-files`：那会把未改动的文件也算进来，等于每次都全跑。
 #
-#  ⚠️ 模块归属判据必须与流水线的 **job 级 ifModify**（.paths-gvt-backend /
-#     .paths-gvt-frontend）**同源**：
-#       · 这里是「不指定模块时打印什么」，本地排障看；
-#       · YAML 那边是「哪个 job 跑不跑」，CI 结论看。
-#     两处不一致会出现「打印说该查前端、实际前端 job 被 skip」的迷惑状态 ——
-#     改任一处都要同步另一处。
+#  ⚠️ 这是**本地排障兜底**：CI 里两条流水线都显式带 GVT_CHECK_MODULES，
+#     不会走到这里。2026-11-12 起流水线一律全量构建、不挂 ifModify，
+#     因此这份粗筛与「哪条流水线起不起」无关，不再是触发判据；
+#     .paths-gvt-* 路径集只作留档，不要求与本函数同源。
 # ------------------------------------------------------------
 changed_files() {
 	_base=""
@@ -357,14 +355,14 @@ detect_modules() {
 	for _f in $(changed_files); do
 		# 两套前端工程都算「前端模块变更」：管理端 + 统计站（ISSUE #188，
 		# 统计站有自己的 .gvt/hook 模块 frontend/statistics；这条粗筛只决定
-		# 「前端那条流水线起不起」，具体模块由 GVT_CHECK_MODULES 指定）
+		# 「本地排障时提示哪些模块」，具体模块由 GVT_CHECK_MODULES 指定）
 		case "$_f" in
 		frontend/management/* | frontend/statistics/*) HIT_FRONTEND=1 ;;
 		esac
 		case "$_f" in
 		*.go | go.mod | go.sum | go.work | go.work.sum) HIT_BACKEND=1 ;;
 		esac
-		# 规则本身 / 构建逻辑变了：两侧都要重跑（与 .paths-gvt-* 的全局触发项一致）
+		# 规则本身 / 构建逻辑变了：本地排障时两侧都提示
 		case "$_f" in
 		.gvt/* | .githooks/* | .pre-commit-config.yaml | scripts/cnb/* | .cnb/*)
 			GLOBAL_HIT=1

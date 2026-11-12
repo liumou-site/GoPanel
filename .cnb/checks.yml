@@ -63,12 +63,6 @@
 # ------------------------------------------------------------
 .lint-check-cnb:
   name: lint-check
-  ifModify:
-    - "**/*.go"
-    - "*.go"
-    - go.mod
-    - go.sum
-    - .golangci.yml
   script: |
     set -e
     # 国内镜像加速：go mod download / go vet 拉依赖走 goproxy.cn（必须在 go 命令之前）
@@ -134,10 +128,6 @@
 # ------------------------------------------------------------
 .lint-frontend-cnb:
   name: lint-frontend
-  ifModify:
-    - frontend/management/**
-    # 统计站（ISSUE #188）：独立的第二套 vite 工程，同样跑 typecheck + lint
-    - frontend/statistics/**
   script: |
     set -e
     # 国内镜像加速：pnpm install 走 npmmirror（必须在 npm 之前）
@@ -200,10 +190,6 @@
 # ------------------------------------------------------------
 .check-dev-multistage-cnb:
   name: check-dev-multistage
-  ifModify:
-    - "docker/**"
-    - ".cnb/**"
-    - "scripts/cnb/**"
   script: |
     set -e
     bash scripts/cnb/check-dev-multistage.sh || { echo "[check-dev-multistage] 门禁失败 —— 落点：hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2; exit 1; }
@@ -222,9 +208,6 @@
 # ------------------------------------------------------------
 .check-posix-sh-cnb:
   name: check-posix-sh
-  ifModify:
-    - "scripts/cnb/**"
-    - ".cnb/**"
   script: |
     set -e
     bash scripts/cnb/check-posix-sh.sh || { echo "[check-posix-sh] 门禁失败 —— 落点：hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2; exit 1; }
@@ -257,9 +240,6 @@
 # ------------------------------------------------------------
 .check-pr-branch-safeguards-cnb:
   name: check-pr-branch-safeguards
-  ifModify:
-    - ".cnb/**"
-    - "scripts/cnb/**"
   script: |
     set -e
     bash scripts/cnb/check-pr-branch-safeguards.sh || { echo "[check-pr-branch-safeguards] 门禁失败 —— 落点：hostname=$(hostname 2>/dev/null || uname -n 2>/dev/null || echo '<未知>') 容器标志=$([ -f /.dockerenv ] && echo 存在 || echo 不存在) PID1=$(cat /proc/1/comm 2>/dev/null || echo '<未知>')" >&2; exit 1; }

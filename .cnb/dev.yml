@@ -64,17 +64,15 @@
 #  探不到引擎时**明确报错**（不静默跳过、不产假绿），并且**不在节点上装包**。
 #
 #  ── 触发 ────────────────────────────────────────────────────
-#    master push → dev：**检测变动构建**（ISSUE #258）。
-#    · 每条并行流水线都有 **Pipeline 级 ifModify**（!reference .cnb/dev-produce.yml
-#      的 .paths-* ，与 Stage 级同源）：命中才启动，未命中**整条不启动**——
-#      不 clone、不 prepare-diag、不占构建节点，产物页面上也不再出现空跑的流水线；
-#    · 效果：只改 Go → 全部启动（二进制重建 + 规范检查）；
-#            只改前端管理端 → ①③ 启动（go:embed 嵌入它）；
-#            只改 .gvt 钩子配置 → 只有 ③ 启动（改了门禁口径，最该自检）；
-#            只改文档/无关目录 → 全部不启动。
-#    路径集口径与维护注意事项见 .cnb/dev-produce.yml 头部与 .paths-* 定义。
-#    ⚠️ 覆盖不足 = 改了代码却不构建（假绿），比构建失败更难发现；
-#       新增产物依赖的路径必须同步补进对应 .paths-*。
+#    master push → dev：**一律全量构建**（2026-11-12 起，门禁不判断文件改动）。
+#    · 三条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
+#      二进制三架构、后端规范检查、前端规范检查全部跑，宁可多跑不放过旧问题。
+#    · 历史：2026-09-30（ISSUE #258）曾引入两级 ifModify「只构建有变化的部分」，
+#      但按改动裁剪输入会放过旧问题，也会出现「构建 skip、上传照跑」的假失败；
+#      该口径已退役。.cnb/dev-produce.yml 里的 .paths-* 路径集仅作留档，
+#      **不再是任何触发条件**，不要再挂回流水线或 stage。
+#    · 门禁 check-dev-multistage.sh / check-gvt-pipelines-split.sh 已同步为
+#      反向红线：任何片段都不许挂 ifModify。
 #
 #  ── 官网线已移除（2026-11-10）────────────────────────────────
 #    原先 master push 还有一条 website 流水线（VitePress 构建 → 腾讯云 EdgeOne
@@ -120,9 +118,7 @@ master:
           - linux
           - arm64
           - 96C512G
-      # 检测变动构建（ISSUE #258）：只改文档/官网时不再构建并重发三架构二进制
-      # （路径集同源：.cnb/dev-produce.yml 的 .paths-binary）
-      ifModify: !reference [.paths-binary]
+      # 一律全量构建（2026-11-12 起）：不挂 ifModify，每次 push 都重建并重发三架构二进制
       env: !reference [.env-cn, dev]
       stages:
         # 构建环境自检（纯诊断、恒 exit 0）
@@ -135,8 +131,8 @@ master:
         #   ①前端依赖安装 → ②前端编译 → ③后端依赖安装 → ④后端编译 → ⑤上传
         # 每步内部再包 scripts/cnb/stage-time.sh，日志里可按
         # `[t] ✔ <步骤名> 用时 …` 直接读耗时（含失败步骤的已耗时）。
-        # ⚠️ 五步必须挂**同一份** ifModify（.paths-binary，Pipeline 级同源）：
-        #    它们是同生共死的一条链，命中条件漂移会造成「构建 skip、上传照跑」假失败。
+        # ⚠️ 五步一律全量构建、都**不挂** ifModify：它们是同生共死的一条链，
+        #    只要有一步被裁剪，就会出现「构建 skip、上传照跑」的假失败。
         # ① 前端依赖安装（两个工程各自 pnpm install；各自的 pnpm-lock 哈希一致时跳过）
         - !reference [.dev-build-frontend-install-cnb]
         # ② 前端编译（两套 Vite 产物：frontend/management/dist 管理端 +
@@ -173,9 +169,8 @@ master:
     #  stage 一出结论（任一 job 失败），其余 job 一起陪葬。
     #  独立流水线各有工作区 / 状态 / 耗时 / 生命周期 —— 一方判红不影响另一方
     #  跑完，这才是「各自独立」。构建页面上是两条并列流水线，一眼分清谁红谁绿。
-    #  ⚠️ 拆开还白捡一件事：gvt-backend 挂 `.paths-gvt-backend`、
-    #     gvt-frontend 挂 `.paths-gvt-frontend`，只改前端时**后端流水线整条不启动**
-    #     （不 clone、不 prepare-diag、不占节点），过滤精度直接到位。
+    #  ⚠️ 两条流水线一律全量构建、都不挂 ifModify（2026-11-12 起）：
+    #     每条各自跑自己那个模块的**全量**检查，不受本次改动文件影响。
     #
     #  ── 三条 gvt 相关的并行层级，别记混 ────────────────────────
     #    · 本文件层级（① ③ ④）→ 不同产物互不等待；
@@ -207,8 +202,8 @@ master:
     #
     #  ⚠️ 检查项 / 阈值 / 顺序全由 gvt 读 .gvt/hook/ 决定（2026-10-06 ISSUE #38
     #     起用 gvt 官方检查镜像），本仓库不再用 shell 复写门禁；`-m` 的语义是
-    #     「对指定模块**全量**检查」（不依赖 git 状态），检查面就是模块目录本身，
-    #     本次改动只用来决定**跑哪条流水线**，不裁剪文件范围。
+    #     「对指定模块**全量**检查」（不依赖 git 状态），检查面就是模块目录本身；
+    #     两条流水线每次都跑，本次改动既不决定跑哪条、也不裁剪文件范围。
     #
     #  ── 检查环境完全由镜像决定（ISSUE #100）────────────────────
     #     镜像 = **check-{backend,frontend}:1.3.2**（CNB 制品库）。三件事由镜像 /
@@ -227,13 +222,13 @@ master:
     #    1. 构建页面上「gvt-backend」「gvt-frontend」是**两条并列流水线**，
     #       各自一格状态、各自一份耗时 —— 不是一条流水线里的两个作业格；
     #    2. 前端判红时后端**照常跑完**并各自出结论（反向亦然）；
-    #    3. 只改前端 → 后端流水线整条不出现（skip），反之亦然。
-    # ⚠️ 两条流水线各挂一份片段（片段自带 name / ifModify / runner / env /
+    #    3. 两条流水线每次都出现、都实际跑完（不挂 ifModify，全量构建）。
+    # ⚠️ 两条流水线各挂一份片段（片段自带 name / runner / env /
     #    stages = 自检 + 一个检查 stage）：
     #      · .gvt-hook-backend-cnb  → gvt-backend（GVT_CHECK_MODULES=backend）
     #      · .gvt-hook-frontend-cnb → gvt-frontend（GVT_CHECK_MODULES=frontend/management）
-    #    门禁 check-dev-multistage 会断言两条线各自带 ifModify + 检查 stage，
-    #    且 ifModify 与 .paths-gvt-{backend,frontend} 同源。
+    #    门禁 check-dev-multistage 会断言两条线各自带检查 stage，
+    #    并反向钉住「任何片段都不得挂 ifModify」。
     - !reference [.gvt-hook-backend-cnb]
 
     - !reference [.gvt-hook-frontend-cnb]

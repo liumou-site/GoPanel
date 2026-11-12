@@ -11,13 +11,14 @@
 #     本门禁所在 stage 镜像（golang:1.26）不一定有它们，硬依赖会以
 #     「找不到命令」判红（ISSUE #155 的回归点）。
 #
-#  ── 判定五件事（全部通过才 PARALLEL_OK）─────────────────────
+#  ── 判定四件事（全部通过才 PARALLEL_OK）─────────────────────
 #    ① push 数组里有两条引用 gvt 后/前端片段的项（各自 = 一条流水线）；
-#    ② 这两条片段**各自**有 ifModify（各自按自己的输入触发）；
-#    ③ 两条片段**各自**有 script（不是只声明了 name 就完事）；
-#    ④ 两条片段的 script 分别指定 GVT_CHECK_MODULES=backend /
+#    ② 两条片段**各自**有 script（不是只声明了 name 就完事）；
+#    ③ 两条片段的 script 分别指定 GVT_CHECK_MODULES=backend /
 #       frontend/management（一条流水线只跑一个模块）；
-#    ⑤ 两条片段**各自**声明了 `runner:` 与 `env:`（ISSUE #63 补上）。
+#    ④ 两条片段**各自**声明了 `runner:` 与 `env:`（ISSUE #63 补上）。
+#  2026-11-12 起门禁一律全量构建、不判断文件改动，两条片段都**不挂
+#  ifModify**；它不再是判定项，反向红线由 check-dev-multistage.sh 钉住。
 #
 #  ── 为什么 ⑤ 是必需的（ISSUE #63 现场）──────────────────────
 #  这两条流水线的检查方式不是「就地跑 gvt」，而是**用 docker 跑 gvt 官方检查镜像**
@@ -64,14 +65,14 @@ set -eu
 #        $3 = 片段名前缀：`hook`（默认，push 线）或 `pr`（PR 线）
 #
 #  该判据按线分档（同一份逻辑，两档严度）：
-#    · push 线（prefix=hook）：runner + env + ifModify + script 四项都要 ——
+#    · push 线（prefix=hook）：runner + env + script 三项都要 ——
 #      缺 runner 会回落默认构建机（容器模式、无 docker → 检查镜像跑不起来）；
-#      缺 ifModify 会让「只改前端」时后端那条也启动（过滤精度丢失）；
+#      2026-11-12 起不再要求 ifModify：门禁一律全量构建，不判断文件改动；
 #    · PR 线（prefix=pr）：runner + script 两项要 ——
 #      2026-10-09 起 PR 线落点改为**与 push 线同一台组织构建机**，
 #      故 runner 同样是在场条件（缺了回落默认构建机、无 docker，必然判红）；
-#      仍**刻意不挂 ifModify**（`hook -m` 是模块全量检查，按改动裁剪输入
-#      = 放过旧问题），也**不需要 env 之外的平台线字段**。
+#      两线都**不挂 ifModify**：`hook -m` 是模块全量检查，按改动裁剪输入
+#      = 放过旧问题。PR 线也不需要 env 之外的平台线字段。
 #      落点细节（namespace 取值、不得有 services）由 check-dev-multistage.sh 判。
 PREFIX="${3:-hook}"
 case "$PREFIX" in
@@ -140,7 +141,7 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 			exit 0
 		}
 
-		# ── ② 按片段名扫 dev-produce.yml，判 ifModify / script / 模块 ──
+		# ── ② 按片段名扫 dev-produce.yml，判 script / 模块（全量构建，不判 ifModify）──
 		#  引用写法：片段定义在 produce 文件里（lines[]）；
 		#  展开写法：字段就在 dev.yml 自己身上（devlines[]，范围 = 声明行到下一个顶层项）。
 		complete = 1
@@ -169,14 +170,12 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 				# 是本片段自身的字段；更深缩进属于它们的子项。
 				if (l ~ /^[[:space:]]*runner:[[:space:]]*$/) has_runner[i] = 1
 				if (l ~ /^[[:space:]]*env:/) has_env[i] = 1
-				if (l ~ /^[[:space:]]*ifModify:/) has_if[i] = 1
 				if (l ~ /^[[:space:]]*script:/) has_script[i] = 1
 				if (l ~ /GVT_CHECK_MODULES=backend/) mod_backend = 1
 				if (l ~ /GVT_CHECK_MODULES=frontend\/management/) mod_frontend = 1
 			}
-			if (!has_if[i]) no_if[i] = 1
 			if (!has_script[i]) no_script[i] = 1
-			if (!has_if[i] || !has_script[i]) complete = 0
+			if (!has_script[i]) complete = 0
 			#  两线都要求 runner 在场（ISSUE #63 的判红项）；PR 线自 2026-10-09
 			#  起落点也改到组织构建机，runner 同样是「能不能跑起来」的前提。
 			if (!has_runner[i]) missing_runner[i] = 1
@@ -184,21 +183,12 @@ awk -v file="$FILE" -v dev="$DEV" -v prefix="$PREFIX" '
 			if (!has_env[i] && prefix == "hook") missing_runner[i] = 1
 		}
 
-		#  缺失字段按线分档（严度见头部）：
-		#  · hook 线缺 ifModify 或 script 即判红；
-		#  · pr 线缺 script 即判红（ifModify 本就不该有 —— 见下方反向红线）。
-		if (prefix == "hook") {
-			if (!complete) {
-				printf "JOBS_INCOMPLETE missing=ifModify/script\n"
-				exit 0
-			}
-		} else {
+		#  两线同判：缺 script 即判红（一律全量构建，ifModify 不再是必需字段）。
+		if (!complete) {
 			sc_missing = ""
 			for (i = 1; i <= nref; i++) if (no_script[i]) sc_missing = sc_missing (sc_missing == "" ? "" : ",") refname[i]
-			if (sc_missing != "") {
-				printf "JOBS_INCOMPLETE missing=script %s\n", sc_missing
-				exit 0
-			}
+			printf "JOBS_INCOMPLETE missing=script %s\n", sc_missing
+			exit 0
 		}
 		if (!mod_backend || !mod_frontend) {
 			printf "JOBS_INCOMPLETE missing=GVT_CHECK_MODULES（后端/前端各需一处）\n"

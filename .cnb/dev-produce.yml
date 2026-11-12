@@ -15,7 +15,7 @@
 #  （2026-09-30 起移除 Docker 镜像制作：原四条镜像片段与四个镜像路径集
 #    .dev-build-{backend,frontend,allinone,nginx-allinone}-cnb /
 #    .paths-{backend,frontend,allinone,nginx-allinone} 已删除。）
-#  ISSUE #258 起每条流水线都有 Pipeline 级 ifModify，输入未变动的流水线整条不启动。
+#  2026-11-12 起一律全量构建：不挂任何 ifModify，每次 push 三条流水线都完整跑。
 #  ⚠️ 本文件的片段是纯 stage 定义（以 . 开头的 key，不作触发），
 #    必须经 `!reference` 在 .cnb/dev.yml 中挂载；跨文件引用不能用
 #    YAML 锚点 `*xxx`（锚点只在同一文件内有效，否则 unidentified alias）。
@@ -25,7 +25,7 @@
 #  · 2026-09-24（ISSUE #138 反悔）：改为「按路径过滤」——但只做了 **stage 级**
 #    ifModify，流水线仍会全部启动（clone + prepare-diag + 逐 stage 判），
 #    用户观感仍是「全部都在重新构建」，且出现「构建 skip、发布照跑」的假失败。
-#  · **2026-09-30（ISSUE #258，当前）**：升级为**两级 ifModify**——
+#  · 2026-09-30（ISSUE #258）：升级为**两级 ifModify**——
 #      · Pipeline 级（.cnb/dev.yml，!reference 本文件的 .paths-* ）：
 #        命中才启动该条并行流水线；未命中**整条不启动**（不 clone、不占节点）；
 #      · Stage 级（下方各构建片段）：单条流水线内多 stage 的双保险，
@@ -36,6 +36,10 @@
 #      · 只改文档/无关目录 → **全部不启动**（需要时手动触发）。
 #    ⚠️ 覆盖必须充分：新增产物依赖的路径要同步补进对应 .paths-*，
 #       否则会出现「改了代码、流水线却没跑」的**假绿**（比红更难发现）。
+#  · **2026-11-12（当前）**：一律全量构建，两级 ifModify 全部退役。
+#    按改动裁剪输入会放过旧问题，也曾造成「构建 skip、上传照跑」的假失败；
+#    三条流水线每次都启动、每个 stage 都跑。下方 .paths-* 路径集仅作
+#    「各产物/模块关心哪些目录」的留档，**不再是触发条件**，不要挂回去。
 #
 #  ── 执行环境（2026-09-19：自托管节点直连）────────────────────
 #  dev 线跑**根组织 ARM64 自托管构建机**（runner.namespace: group +
@@ -60,29 +64,28 @@
 # ============================================================
 
 # ============================================================
-#  变动检测路径集（ISSUE #258：只构建有变化的部分）
+#  路径集（ISSUE #258 历史产物，2026-11-12 起仅作留档）
 #
-#  ── 两级 ifModify，落点不同 ──────────────────────────────────
-#  dev 线 master push 是**两条并行流水线**，路径集被两处引用：
-#    · Pipeline 级 ifModify（.cnb/dev.yml，!reference 本文件片段）——
-#      未命中的流水线**根本不启动**（不 clone、不 prepare-diag、不占节点）；
-#      这才是「只构建有变化的部分」的真正落点。
-#    · Stage 级 ifModify（本文件各构建片段内）—— 单条流水线内多 stage 时的双保险。
-#  两处共用**同一份**完整路径集（!reference 只能整块引用、不能拼接数组，
-#  故这里直接给出每个产物的**完整**清单，不做「基础集 + 附加集」的拼接）。
+#  ── 现状：一律全量构建 ───────────────────────────────────────
+#  2026-11-12 起流水线与 stage 都**不挂 ifModify**，不判断文件改动：
+#  三条并行流水线每次都完整启动，下面这些 .paths-* **没有任何引用点**，
+#  仅记录「各产物 / 各模块关心哪些目录」，方便回看输入面。
+#  ⚠️ 不要再给任何片段挂回 ifModify：按改动裁剪检查输入会放过旧问题，
+#     且会出现「构建 skip、上传照跑」的假失败（门禁已作反向红线钉住）。
+#  历史上（ISSUE #258）这些路径集曾同时喂 Pipeline 级与 Stage 级两级
+#  ifModify；因 !reference 只能整块引用、不能拼接数组，当时直接给出每个
+#  产物的**完整**清单，不做「基础集 + 附加集」的拼接。
 #
 #  ── 路径口径：按产物真实输入，不按「全仓通配」────────────────
-#  ⚠️ 覆盖不足 → 假绿（改了代码、流水线却 skipped，二进制没更新，最难发现）；
-#     覆盖过宽 → 白构建（改个文档也重建全部产物，墙钟与核时白花）。
+#  口径 = 该产物**实际 COPY / go:embed 的输入**（留档用，不再参与触发）。
 #  口径 = 该产物**实际 COPY / go:embed 的输入**：
 #    · binary 的 Go 阶段 go:embed 管理端产物
 #      （frontend/embed.go：`//go:embed all:management/dist`），
 #      故 Go 源码 + frontend/management/** + config/** 是共同输入；
 #      frontend/vitepress/**（官网）**不参与**二进制构建，一律不列入；
 #    · 官网源码（frontend/vitepress/**）与仓库根文档 / 图标不属于二进制产物；
-#    · 构建逻辑（scripts/cnb/** / .cnb/**）是
-#      **全局触发项**：改了构建逻辑而产物没更新是隐蔽故障，宁可多构建一次。
-#  ⚠️ 新增产物依赖的路径要同步补进对应集合，否则会出现「改了代码、流水线没跑」的假绿。
+#    · 构建逻辑（scripts/cnb/** / .cnb/**）是**全局相关项**：
+#      改了构建逻辑而产物没更新是隐蔽故障，全量构建每次都会覆盖到。
 # ============================================================
 
 # dev 三架构二进制输入：Go 源码 + 依赖 + config + 管理端产物（go:embed）+ 安装脚本
@@ -99,24 +102,16 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
-# gvt 规范检查输入（ISSUE #14；2026-10-07 ISSUE #59 二轮订正：拆成「后端 / 前端」两份）
+# gvt 规范检查路径集（ISSUE #59 拆成「后端 / 前端」两份；2026-11-12 起仅作留档）
 #
-# ── 为什么拆成两份 ────────────────────────────────────────────
-#  用户二轮诉求：「要实际拆分，不要前后端钩子放在一个任务里面」。
-#  一份路径集只能喂一条流水线的 ifModify，无法表达「后端与前端各按自己的
-#  输入触发」；两条流水线各挂自己那份，前端改了就不会连带启动后端那条。
-#
-# ── 粗筛口径 = 「改动是否可能触发该模块的某个检查项」───────
-#  规则本身（.gvt/** 等）与构建逻辑（scripts/cnb/** / .cnb/**）是**两侧共同**
-#  的触发项 —— YAML 不能拼接数组、!reference 只能整块引用，所以两份里都显式写上。
-#  ⚠️ 这两份路径集被**各自的流水线**引用（.cnb/dev.yml 的 gvt-backend /
-#     gvt-frontend 两项，整条流水线启不启动都靠它），且必须与
-#     scripts/cnb/gvt-hook-check.sh 的 detect_modules **同源**
-#     ——两处口径漂移会出现「打印说该查前端、实际前端流水线整条没启动」。
-#
-# ⚠️ 覆盖不足 = 改了代码门禁却没跑（假绿），新增检查项依赖的路径必须同步补进来。
+#  前后端各是一条独立流水线（ISSUE #59 三轮：「各自独立，不要放在一起」），
+#  每条只跑自己那个模块的 `gvt hook -m <模块>` 全量检查。
+#  2026-11-12 起两线一律全量构建、都不挂 ifModify：这两份路径集**没有引用点**，
+#  不再决定「谁该启动」，只记录「该模块的检查面覆盖哪些目录」。
+#  规则本身（.gvt/** 等）与构建逻辑（scripts/cnb/** / .cnb/**）两侧都列入。
+#  ⚠️ 不要再给 .gvt-hook-* 片段挂回 ifModify：按改动裁剪检查输入会放过旧问题。
 
-# 后端模块输入：Go 源码 + 依赖清单 + 规则/构建逻辑（全局触发项）
+# 后端模块检查面：Go 源码 + 依赖清单 + 规则/构建逻辑（留档）
 .paths-gvt-backend:
   - ".gvt/**"
   - ".githooks/**"
@@ -128,7 +123,7 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
-# 前端模块输入：两套前端源码（管理端 + 统计站）+ 规则/构建逻辑（全局触发项）
+# 前端模块检查面：两套前端源码（管理端 + 统计站）+ 规则/构建逻辑（留档）
 #  ⚠️ frontend/vitepress/**（官网）不在内 —— 它不参与 gvt 模块检查。
 .paths-gvt-frontend:
   - ".gvt/**"
@@ -139,13 +134,10 @@
   - "scripts/cnb/**"
   - ".cnb/**"
 
-# 「规范检查」的**并集**输入 = 后端 ∪ 前端
-#  ⚠️ 三轮把前后端拆成**两条流水线**后，两条流水线各挂自己那份
-#     （见上方 .gvt-hook-* 片段的 ifModify），本并集**不再是任何 ifModify 的
-#     输入** —— 保留它是为了「想知道『规范检查整体对哪些改动敏感』」时有
-#     一份单一真相，且新增引用时不容易漏。
-#  ⚠️ 不要把它挂回某条流水线：挂了就等于「前端改了也启动后端那条」，
-#     过滤精度直接归零（拆分换来的一半收益就在这）。
+# 「规范检查」的**并集** = 后端 ∪ 前端（留档用）
+#  拆成两条流水线后本并集就不再作为触发输入；2026-11-12 起全量构建，
+#  三份路径集都没有引用点。保留它只为「规范检查整体关心哪些目录」有一份
+#  单一真相，不要挂回任何流水线。
 .paths-gvt-hook:
   - ".gvt/**"
   - ".githooks/**"
@@ -188,10 +180,9 @@
 #  1. **跨 stage 传递靠同一 job 的工作区**：CNB 同一 job 的多个 stage 共享
 #     工作目录，故 ①的 node_modules、②的 frontend/management/dist、④的 dist/
 #     对后续 stage 天然可见，无需 cache/artifact 机制。
-#  2. **所有步骤挂同一份 ifModify（.paths-binary）**：它们是一条链
-#     （②吃①的产物、⑤吃④的产物），命中条件必须**同生共死** ——
+#  2. **所有步骤一律全量构建、都不挂 ifModify**：它们是一条链
+#     （②吃①的产物、⑤吃④的产物），必须**同生共死** ——
 #     否则会出现本仓库踩过的「构建被 skip、上传照跑 → dist 为空判红」的假失败。
-#     Pipeline 级 ifModify 同源。
 #  3. **每步都额外包一层 scripts/cnb/stage-time.sh**：平台给的 stage 耗时是
 #     粗粒度；`[t] ✔ <名称> 用时 …` 让「某一步内部还有几件事」也能被 grep 到，
 #     并且**失败时也打印已耗时**（失败步骤的耗时同样有价值）。
@@ -225,7 +216,6 @@
 
 .dev-build-frontend-install-cnb: &dev-build-frontend-install-cnb
   name: 前端依赖安装
-  ifModify: !reference [.paths-binary]
   script: |
     set -e
     # 国内镜像加速：npm 全部走国内源（脚本内会再次 source 兜底）
@@ -236,7 +226,6 @@
 # 前端编译：复用上一步的 node_modules，只跑 vite build
 .dev-build-frontend-compile-cnb: &dev-build-frontend-compile-cnb
   name: 前端编译
-  ifModify: !reference [.paths-binary]
   script: |
     set -e
     . scripts/cnb/mirror-env.sh
@@ -252,7 +241,6 @@
 # 后端依赖下载：只跑 go mod download，让「拉依赖」这一步的耗时在流水线上可见
 .dev-build-backend-deps-cnb: &dev-build-backend-deps-cnb
   name: 后端依赖安装
-  ifModify: !reference [.paths-binary]
   script: |
     set -e
     . scripts/cnb/mirror-env.sh
@@ -262,7 +250,6 @@
 # 后端交叉编译：三架构产出 dist/（go GOOS/GOARCH，零 QEMU / buildx）
 .dev-build-backend-compile-cnb: &dev-build-backend-compile-cnb
   name: 后端编译
-  ifModify: !reference [.paths-binary]
   script: |
     set -e
     . scripts/cnb/mirror-env.sh
@@ -277,12 +264,11 @@
 #  建版本交给平台内置任务 git:release（overlying 缺省 false = 先删后建，
 #  dev 滚动覆盖的语义天然成立）；附件交给官方 cnbcool/attachments 插件镜像
 #  的 docker 直跑用法（PLUGIN_* 为插件文档化接口）。
-#  ⚠️ 三段必须与构建命中同一条件（ifModify [.paths-binary]）：
+#  ⚠️ 三段与构建一样一律全量跑、都不挂 ifModify：
 #     否则会出现「构建被 skip、上传照跑」的假失败（本仓库历史上踩过）。
 # ------------------------------------------------------------
 .dev-release-desc-cnb: &dev-release-desc-cnb
   name: release-dev-description
-  ifModify: !reference [.paths-binary]
   script: |
     set -eu
     # dev 描述 = 本次 push 的最后一条提交信息（前 20 行，超长补截断提示），
@@ -294,7 +280,6 @@
 
 .dev-release-dev-cnb: &dev-release-dev-cnb
   name: create-release-dev
-  ifModify: !reference [.paths-binary]
   type: git:release
   options:
     tag: dev
@@ -304,9 +289,12 @@
 
 .dev-upload-binary-cnb: &dev-upload-binary-cnb
   name: 上传二进制
-  ifModify: !reference [.paths-binary]
   script: |
     set -eu
+    # 镜像地址取单点事实源（与 release 上传段、.cnb/env.yml、image-env.sh 同源）。
+    # 上传段曾写 ${ATTACH_IMAGE:-...}：该变量全库未定义，永远落到字面量兜底，
+    # 改了 env.yml 的 ATTACHMENTS_IMAGE 也不会生效。
+    . scripts/cnb/image-env.sh
     [ -d dist ] || { echo "dist/ 不存在 —— 构建段被 skip 或失败，上传无从谈起" >&2; exit 1; }
     # ⚠️ glob 带 dist/ 前缀求值：裸文件名的 glob 是对**当前目录**展开的，
     #    产物在 dist/ 里时永远匹配不上，只剩两个不带通配的字面量
@@ -325,7 +313,7 @@
       -e PLUGIN_TAG="${RELEASE_DEV_TAG:-dev}" \
       -e PLUGIN_ATTACHMENTS="$_list" \
       -v "$PWD/dist:$PWD/dist" -w "$PWD/dist" \
-      "${ATTACH_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
+      "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
 # ============================================================
 #  gvt 规范检查 stage 片段（ISSUE #14，master push 的第三条并行流水线）
@@ -341,9 +329,10 @@
 #   用户订正诉求：「要直接调用 gvt 且使用 -m 语义，如果前端变更就检查前端，
 #   如果后端变动就检查后端」；ISSUE #38 进一步要求「用已有镜像实现，简化环境判断」。
 #   于是：
-#     · 按**本次变更命中的模块**挑镜像，把仓库挂到镜像里跑 `hook -m <模块>`：
-#         后端 → docker.cnb.cool/liumou_site/gvt/check-backend
-#         前端 → docker.cnb.cool/liumou_site/gvt/check-frontend
+#     · 两条流水线**各自固定一个模块**（不看本次变更），把仓库挂到镜像里
+#       跑 `hook -m <模块>`；每次 push 两条都全量跑：
+#         gvt-backend  → docker.cnb.cool/liumou_site/gvt/check-backend
+#         gvt-frontend → docker.cnb.cool/liumou_site/gvt/check-frontend
 #       （ISSUE #100：tag 升到 1.3.0；镜像入口与 gvt 自己会装前端依赖、
 #        解析 Node —— 本仓库不再自己拼环境。地址仍取 CCR：CNB 制品库那份
 #        拉取前必须 docker login，本线不注入凭据，报 `unauthorized to access
@@ -386,11 +375,9 @@
 #
 #      master:
 #        push:
-#          - name: gvt-backend     # ← 一条流水线
-#            ifModify: !reference [.paths-gvt-backend]
+#          - name: gvt-backend     # ← 一条流水线（不挂 ifModify，全量跑）
 #            stages: [prepare-diag, 后端规范检查]
-#          - name: gvt-frontend    # ← 另一条流水线
-#            ifModify: !reference [.paths-gvt-frontend]
+#          - name: gvt-frontend    # ← 另一条流水线（不挂 ifModify，全量跑）
 #            stages: [prepare-diag, 前端规范检查]
 #
 #  这才是「各自独立」：**各是 pipeline** —— 各自的工作区、各自的状态格、
@@ -448,10 +435,7 @@
 # ── 后端规范检查（独立流水线，与前端那条并发）─────────────────
 .gvt-hook-backend-cnb: &gvt-hook-backend-cnb
   name: gvt-backend
-  # 流水线级 ifModify：只改前端时**本流水线整条不启动**（不 clone、不占节点）
-  #  ⚠️ 路径集必须与 detect_modules 同源（scripts/cnb/gvt-hook-check.sh），
-  #     改一处要同步另一处
-  ifModify: !reference [.paths-gvt-backend]
+  # 一律全量构建：本流水线不挂 ifModify，每次 push 都完整跑后端模块检查
   # runner / env 口径：与 ① 二进制线**完全一致**（2026-10-08 ISSUE #63 补回）
   #  ⚠️ 这一段是必需的，不是装饰：dev 线靠它落到**根组织 ARM64 自托管节点**上，
   #     而节点自带 docker 正是「脚本用 docker 跑 gvt 检查镜像」的前提。
@@ -493,7 +477,7 @@
 #     装的是被检查项目声明的那条链（npm / pnpm / bun 由 packageManager 决定）。
 .gvt-hook-frontend-cnb: &gvt-hook-frontend-cnb
   name: gvt-frontend
-  ifModify: !reference [.paths-gvt-frontend]
+  # 一律全量构建：本流水线不挂 ifModify，每次 push 都完整跑前端模块检查
   # runner / env 口径：与 ① 二进制线**完全一致**（2026-10-08 ISSUE #63 补回）
   #  ⚠️ 这一段是必需的，不是装饰：dev 线靠它落到**根组织 ARM64 自托管节点**上，
   #     而节点自带 docker 正是「脚本用 docker 跑 gvt 检查镜像」的前提。

@@ -541,6 +541,15 @@ enabled = true
 # 该检查项失败时是否阻断提交（false = 只提示、不拦提交；默认 true）
 # Whether a failure of this check blocks the commit (false = advisory only; default true)
 blocking = false
+# 排除不适用的目录（前缀匹配）：
+#   · docs     —— swaggo/swag 生成的 docs.go（"DO NOT EDIT"），不是业务代码；
+#   · frontend —— go:embed 入口 embed.go，只暴露只读 FS，无业务逻辑可测；
+#   · internal/model/assetpack、internal/model/configsync —— 纯声明包（整包
+#     无任何 func，只有 struct / 常量 / 字段 tag），按规范「纯声明文件保持现状」，
+#     写测试只能断言「常量等于常量」，属于规范禁止的占位测试。
+# 规范要求「模板/生成物目录务必排除、纯声明文件保持现状」，以上均为该情形，
+# 不是为凑绿灯而豁免；其余有逻辑的目录一律补真实测试。
+exclude_dirs = ["docs", "frontend", "internal/model/assetpack", "internal/model/configsync"]
 
 [go_leak]
 # goroutine 泄露检查 / Goroutine leak check

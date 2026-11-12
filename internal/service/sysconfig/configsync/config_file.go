@@ -230,8 +230,8 @@ func (s *ConfigSyncService) saveFileIn(p configsyncdata.ConfigFileSaveParams) (*
 		if rerr != nil {
 			return nil, fmt.Errorf(`读取原文件失败: %w`, rerr)
 		}
-		// #nosec G703 -- 备份名派生自已校验路径（仅追加固定后缀与 pid）
-		if werr := os.WriteFile(backup, data, configFileMode); werr != nil { // #nosec G306 -- 配置备份按系统配置文件惯例 0644
+		// 备份名派生自已校验路径（仅追加固定后缀与 pid）
+		if werr := os.WriteFile(backup, data, configFileMode); werr != nil { // #nosec G306,G703 -- 配置备份按系统配置文件惯例 0644；路径来自 safePathInDirs 白名单校验
 			return nil, fmt.Errorf(`写备份文件失败: %w`, werr)
 		}
 		result.Backup = backup

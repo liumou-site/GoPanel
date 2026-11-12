@@ -57,6 +57,10 @@
   name: upload-release-assets
   script: |
     set -eu
+    # 镜像地址取单点事实源（.cnb/env.yml 的 .images-cn.build / image-env.sh 同源）。
+    # 上传段曾写 ${ATTACH_IMAGE:-...}：该变量全库未定义，永远落到字面量兜底，
+    # 于是改了 env.yml 的 ATTACHMENTS_IMAGE 也不生效。source 后变量必有定义。
+    . scripts/cnb/image-env.sh
     _plugin_tag="${CNB_BRANCH:?tag_push 下 CNB_BRANCH 应为 tag 名}"
     [ -d dist ] || { echo "dist/ 不存在 —— 构建段被 skip 或失败，上传无从谈起" >&2; exit 1; }
     # ⚠️ glob 带 dist/ 前缀求值：裸文件名的 glob 是对**当前目录**展开的，
@@ -76,4 +80,4 @@
       -e PLUGIN_TAG="$_plugin_tag" \
       -e PLUGIN_ATTACHMENTS="$_list" \
       -v "$PWD/dist:$PWD/dist" -w "$PWD/dist" \
-      "${ATTACH_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
+      "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
