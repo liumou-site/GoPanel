@@ -91,7 +91,10 @@
     "$@" info >/dev/null 2>&1 || { echo "[lint-check] 引擎 $GATE_ENGINE_DESC 存在但 info 失败" >&2; exit 1; }
     # 每次先强制拉取检查镜像（ISSUE #51）：镜像在远端更新后，本地旧层不会被
     # 自动刷新，检查结论会与 gvt 当前版本脱节。显式 pull 让拉取过程可见，
-    # 失败即判红 —— 门禁不降级用旧镜像。后面 run 再带 --pull=always 兜底。
+    # 失败即判红 —— 门禁不降级用旧镜像。
+    # ⚠️ run 侧**不带** --pull=always：显式拉取已保证新鲜度，run 再要求 always 会让
+    #    引擎用**节点默认 ~/.docker** 重拉一次（隔离凭据目录这时已清理），残留的
+    #    过期令牌会把公开镜像的匿名拉取连坐成 401（2026-11-12 现场，PR #261 同款）。
     _cb_old_ifs="$IFS"; IFS="$SH_NEWLINE"; set -- $GATE_ENGINE_SET; IFS="$_cb_old_ifs"
     cnb_pull_image "$*" "${GVT_CHECK_BACKEND_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-go:latest}" \
       || { echo "[lint-check] 拉取检查镜像失败（见上方输出）" >&2; exit 1; }

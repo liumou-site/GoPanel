@@ -148,12 +148,22 @@
 #  ── 每次先强制拉取镜像（2026-10-06，ISSUE #51）──────────────
 #  「gvt 镜像已经更新了」——而 docker run 默认只认**本地已有**的镜像：
 #  镜像在远端更新后，不显式 pull 的节点会一直用旧层，检查结论与 gvt 当前版本脱节。
-#  因此每次检查前都 `pull` 一遍，并额外用 `--pull=always` 兜底 run：
+#  因此每次检查前都显式 `pull` 一遍（cnb_pull_image，带重试与隔离凭据）：
 #    · `pull` 显式执行 → 拉取过程有独立日志与失败退出码，排障时一眼可见，不用猜；
 #    · `pull` 的输出**直写 CI 日志**（见头部「进入容器之前」）：拉取本身是
 #      最容易卡住的一步（registry 超时 / 鉴权 / 大镜像分层），它必须先看得见。
-#    · `--pull=always`  → 即使有人把 run 换成别的形态，也不会回落到旧层；
 #    · 失败即判红（**不降级用本地镜像**）：门禁宁可红，也不拿旧镜像给一个假绿。
+#
+#  ⚠️ **run 侧不许带 `--pull=always`**（2026-11-13，PR #261 现场「秒红」）——
+#     `pull_image` 已经把镜像刷成本地最新，run 再要求 always 只是让引擎**再拉一次**；
+#     而这一次用的是**节点默认 `~/.docker`**（隔离凭据目录已在 pull 结束时清理），
+#     那份配置常被别的流水线的临时令牌污染，过期后连**公开镜像的匿名拉取**都被
+#     连坐成 401。本次 PR 两条检查线就是这么红的：
+#       docker: Error response from daemon: unauthorized: unauthorized to access
+#       package: liumou_site/gvt/check-go, action: pull
+#     而前一步的显式拉取（匿名 + 隔离凭据）是成功的 —— 报错却是 run，看起来
+#     完全不像「鉴权」问题。同一坑 2026-11-12 已在 .cnb/checks.yml 修过一遍
+#     （那边 run 侧同样不许 --pull=always），本脚本当时漏了。
 #
 #  ── 后端为什么要 GVT_TOOLS_ONLY=backend ─────────────────────
 #  本仓库根目录有 `frontend/vitepress/package.json`（官网），而 `check-go`
@@ -594,9 +604,28 @@ go_limits_env_args() {
 # dry-run 只打印「将要做什么」，不真跑（本地排障；此时可以没有容器引擎）
 if [ "${GVT_CHECK_DRY_RUN:-0}" = "1" ]; then
 	log "[dry-run] pull $IMG"
-	log "[dry-run] run --rm --init -t --pull=always --shm-size=$GVT_CHECK_SHM_SIZE -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ') $(go_limits_env_args "$MODULE" | tr '\n' ' ') $(deps_cache_mount_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
+	log "[dry-run] run --rm --init -t --shm-size=$GVT_CHECK_SHM_SIZE -v \"\$PWD\":\$PWD -w \"\$PWD\" -e WORKSPACE=\"\$PWD\" -e CI=true -e GVT_LANG=zh $(entry_env_args "$MODULE" | tr '\n' ' ') $(go_limits_env_args "$MODULE" | tr '\n' ' ') $(deps_cache_mount_args "$MODULE" | tr '\n' ' ')$IMG hook -m $MODULE"
 	printf '[gvt-hook] ✅ %s（dry-run，未真正执行）\n' "$MODULE"
 	exit 0
+fi
+
+# ------------------------------------------------------------
+# 凭据隔离（2026-11-13，PR #261）：整条脚本都用**空的** DOCKER_CONFIG
+#  自托管节点是长住机器，`~/.docker/config.json` 里常躺着别的流水线写入、
+#  构建结束即失效的令牌。docker 只要看到该 registry 有 auth 就带上去，registry
+#  判过期 → 401，而症状是「公开镜像匿名拉取被拒」，与本条流水线毫无字面关联。
+#  cnb_pull_image 自己做过隔离（拉完即清理），但**清理后 run 又回到节点默认配置**——
+#  于是「run 带 --pull=always」那一次重拉就吃了残留凭据（本次现场）。
+#  两处一起堵：pull 侧已有隔离；这里给整条脚本一个空配置目录，run 侧也碰不到
+#  节点凭据。空目录 = 纯匿名，公开制品照常可拉。
+# ------------------------------------------------------------
+if [ -z "${DOCKER_CONFIG:-}" ] || [ ! -d "${DOCKER_CONFIG:-/nonexistent}" ]; then
+	if _gvt_auth_dir="$(mktemp -d "${TMPDIR:-/tmp}/gvt-hook-auth.XXXXXX" 2>/dev/null)"; then
+		DOCKER_CONFIG="$_gvt_auth_dir"
+		export DOCKER_CONFIG
+		trap 'rm -rf "$_gvt_auth_dir"' EXIT INT TERM
+		log "凭据隔离：DOCKER_CONFIG=$DOCKER_CONFIG（空目录，不读节点 ~/.docker 里的残留令牌）"
+	fi
 fi
 
 # ------------------------------------------------------------
@@ -913,7 +942,7 @@ run_module() {
 		# shellcheck disable=SC2086
 		set -- $GATE_ENGINE_SET
 		IFS="$_old_ifs"
-		"$@" run --rm --init -t --pull=always \
+		"$@" run --rm --init -t \
 			--shm-size="$GVT_CHECK_SHM_SIZE" \
 			-u "$(id -u):$(id -g)" \
 			-v "$PWD:$PWD" -w "$PWD" \
@@ -992,6 +1021,6 @@ printf '[gvt-hook] ❌ %s 未通过（退出码 %s）\n' "$MODULE" "$_rc" >&2
 	printf '[gvt-hook]    详情：.gvtLog/gvt-hook.log（项级摘要） / .gvtLog/gvt-err.log（原始输出）\n' >&2
 printf '[gvt-hook] 本地复现（与 CI 同一条命令）：\n' >&2
 printf '[gvt-hook]     %s pull %s\n' "$GATE_ENGINE_DESC" "$IMG" >&2
-printf '[gvt-hook]     %s run --rm --pull=always -t -v "$PWD":$PWD -w "$PWD" %s hook -m %s\n' "$GATE_ENGINE_DESC" "$IMG" "$MODULE" >&2
+printf '[gvt-hook]     %s run --rm -t -v "$PWD":$PWD -w "$PWD" %s hook -m %s\n' "$GATE_ENGINE_DESC" "$IMG" "$MODULE" >&2
 printf '[gvt-hook]     或：GVT_CHECK_MODULES=%s bash scripts/cnb/gvt-hook-check.sh\n' "$MODULE" >&2
 exit "$_rc"
