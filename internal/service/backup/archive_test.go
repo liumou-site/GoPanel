@@ -54,8 +54,9 @@ func TestTarGzRoundTrip(t *testing.T) {
 	}
 }
 
-// writeTarEntryHeader 手工写一个含指定条目名 / 类型的 tar.gz（构造恶意包用）。
-func writeTarEntryHeader(t *testing.T, pkg, name string, typ byte, linkname, body string) {
+// writeTarEntryHeader 手工写一个含指定条目的 tar.gz（构造恶意包用）。
+// hdr 决定条目名 / 类型 / 链接目标，body 仅在普通文件时有内容。
+func writeTarEntryHeader(t *testing.T, pkg string, hdr tar.Header, body string) {
 	t.Helper()
 	f, err := os.Create(pkg) // #nosec G304 -- 测试临时目录
 	if err != nil {
@@ -63,12 +64,12 @@ func writeTarEntryHeader(t *testing.T, pkg, name string, typ byte, linkname, bod
 	}
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
-	hdr := &tar.Header{Name: name, Typeflag: typ, Mode: 0o600, Size: int64(len(body))}
-	if typ == tar.TypeSymlink || typ == tar.TypeLink {
-		hdr.Linkname = linkname
+	hdr.Mode = 0o600
+	hdr.Size = int64(len(body))
+	if hdr.Typeflag == tar.TypeSymlink || hdr.Typeflag == tar.TypeLink {
 		hdr.Size = 0
 	}
-	if err = tw.WriteHeader(hdr); err != nil {
+	if err = tw.WriteHeader(&hdr); err != nil {
 		t.Fatal(err)
 	}
 	if hdr.Size > 0 {
@@ -97,7 +98,7 @@ func TestUntarRejectTraversal(t *testing.T) {
 	}
 	for _, c := range cases {
 		pkg := filepath.Join(t.TempDir(), `evil.tar.gz`)
-		writeTarEntryHeader(t, pkg, c.entry, tar.TypeReg, ``, `pwn`)
+		writeTarEntryHeader(t, pkg, tar.Header{Name: c.entry, Typeflag: tar.TypeReg}, `pwn`)
 		dst := t.TempDir()
 		if err := untarGz(pkg, dst); err == nil {
 			t.Errorf("%s（%q）应被拒绝解包", c.name, c.entry)
@@ -112,12 +113,12 @@ func TestUntarRejectTraversal(t *testing.T) {
 func TestUntarRejectSymlinkEscape(t *testing.T) {
 	dst := t.TempDir()
 	pkg := filepath.Join(t.TempDir(), `link.tar.gz`)
-	writeTarEntryHeader(t, pkg, `link`, tar.TypeSymlink, `/etc`, ``)
+	writeTarEntryHeader(t, pkg, tar.Header{Name: `link`, Typeflag: tar.TypeSymlink, Linkname: `/etc`}, ``)
 	if err := untarGz(pkg, dst); err == nil {
 		t.Error(`指向 /etc 的符号链接条目应被拒绝`)
 	}
 	pkg2 := filepath.Join(t.TempDir(), `link2.tar.gz`)
-	writeTarEntryHeader(t, pkg2, `sub/link`, tar.TypeSymlink, `../../outside`, ``)
+	writeTarEntryHeader(t, pkg2, tar.Header{Name: `sub/link`, Typeflag: tar.TypeSymlink, Linkname: `../../outside`}, ``)
 	if err := untarGz(pkg2, dst); err == nil {
 		t.Error(`相对逃逸的符号链接条目应被拒绝`)
 	}
@@ -127,7 +128,7 @@ func TestUntarRejectSymlinkEscape(t *testing.T) {
 func TestUntarAcceptInnerSymlink(t *testing.T) {
 	dst := t.TempDir()
 	pkg := filepath.Join(t.TempDir(), `ok.tar.gz`)
-	writeTarEntryHeader(t, pkg, `sub/link`, tar.TypeSymlink, `../target`, ``)
+	writeTarEntryHeader(t, pkg, tar.Header{Name: `sub/link`, Typeflag: tar.TypeSymlink, Linkname: `../target`}, ``)
 	if err := untarGz(pkg, dst); err != nil {
 		t.Fatalf(`目录内相对链接应允许还原: %v`, err)
 	}
