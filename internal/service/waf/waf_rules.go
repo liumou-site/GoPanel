@@ -6,11 +6,15 @@
 package waf
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 )
 
@@ -60,13 +64,13 @@ func (s *Service) InstallCrs() (string, error) {
 			return ``, fmt.Errorf(`下载 CRS 失败：%s %s`, strings.TrimSpace(download.Output), download.Err)
 		}
 	}
-	// 解压到临时目录（tar -tzf 预检，拒绝 ../ 与绝对路径条目）
+	// 解压到临时目录：先逐个条目校验（绝对路径 / .. / 链接逃逸一律拒绝），再解压
 	extract := filepath.Join(tmpDir, `extract`)
 	if err := os.MkdirAll(extract, 0o750); err != nil {
 		return ``, err
 	}
-	if res := gcsexec.Run(60, `tar`, `-tzf`, archive); res.Err != nil {
-		return ``, fmt.Errorf(`CRS 归档读取失败：%s`, strings.TrimSpace(res.Output))
+	if err := crsArchiveSafe(archive, extract); err != nil {
+		return ``, err
 	}
 	if res := gcsexec.Run(60, `tar`, `-xzf`, archive, `-C`, extract); res.Err != nil {
 		return ``, fmt.Errorf(`CRS 解压失败：%s`, strings.TrimSpace(res.Output))
@@ -94,6 +98,43 @@ func (s *Service) InstallCrs() (string, error) {
 	_ = os.WriteFile(filepath.Join(crsDir(), `version`), []byte(crsRelease+"\n"), 0o640) // #nosec G306 -- CRS 版本标记文件，需被 nginx worker 读取，0640 为最小可用权限
 	_ = os.RemoveAll(tmpDir)
 	return fmt.Sprintf(`OWASP CRS %s 安装完成（%s）`, crsRelease, crsDir()), nil
+}
+
+// crsArchiveSafe 解压前逐条校验 CRS 归档：条目名必须落在 extract 之内，
+// 符号链接 / 硬链接只接受指向目录内部的相对目标。
+//
+// 下载源是 GitHub release，属于外部输入；只判 `tar -tzf` 的退出码等于没校验
+// （输出里一个条目都没看过），必须自己解析条目名。
+func crsArchiveSafe(archive, extract string) error {
+	f, err := os.Open(archive) // #nosec G304 -- 下载到本服务临时目录的归档
+	if err != nil {
+		return fmt.Errorf(`CRS 归档打开失败：%w`, err)
+	}
+	defer func() { _ = f.Close() }() // #nosec G307 -- 只读文件，关闭失败不影响校验结果
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return fmt.Errorf(`CRS 归档不是 gzip 格式：%w`, err)
+	}
+	defer func() { _ = gz.Close() }() // #nosec G307 -- 同上
+	tr := tar.NewReader(gz)
+	for {
+		hdr, next := tr.Next()
+		if next == io.EOF {
+			return nil
+		}
+		if next != nil {
+			return fmt.Errorf(`CRS 归档读取失败：%w`, next)
+		}
+		target, perr := pathguard.EntryPath(extract, hdr.Name)
+		if perr != nil {
+			return fmt.Errorf(`CRS 归档不安全：%w`, perr)
+		}
+		if hdr.Typeflag == tar.TypeSymlink || hdr.Typeflag == tar.TypeLink {
+			if perr = pathguard.LinkWithin(extract, target, hdr.Linkname); perr != nil {
+				return fmt.Errorf(`CRS 归档不安全：%w`, perr)
+			}
+		}
+	}
 }
 
 // replaceDir 原子替换目录：旧目录改名备份，新目录移入。

@@ -2,6 +2,8 @@
 package backup
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,22 +54,82 @@ func TestTarGzRoundTrip(t *testing.T) {
 	}
 }
 
-// TestUntarRejectTraversal 解包拒绝绝对路径与 .. 穿越。
+// writeTarEntryHeader 手工写一个含指定条目名 / 类型的 tar.gz（构造恶意包用）。
+func writeTarEntryHeader(t *testing.T, pkg, name string, typ byte, linkname, body string) {
+	t.Helper()
+	f, err := os.Create(pkg) // #nosec G304 -- 测试临时目录
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	hdr := &tar.Header{Name: name, Typeflag: typ, Mode: 0o600, Size: int64(len(body))}
+	if typ == tar.TypeSymlink || typ == tar.TypeLink {
+		hdr.Linkname = linkname
+		hdr.Size = 0
+	}
+	if err = tw.WriteHeader(hdr); err != nil {
+		t.Fatal(err)
+	}
+	if hdr.Size > 0 {
+		if _, err = tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestUntarRejectTraversal 解包拒绝绝对路径、.. 穿越与反斜杠变体。
 func TestUntarRejectTraversal(t *testing.T) {
-	for _, name := range []string{`../evil.txt`, `/abs/evil.txt`} {
-		src := t.TempDir()
-		if err := os.WriteFile(filepath.Join(src, `victim.txt`), []byte(`x`), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	cases := []struct{ name, entry string }{
+		{`父目录穿越`, `../evil.txt`},
+		{`绝对路径`, `/abs/evil.txt`},
+		{`反斜杠变体`, `..\\..\\evil.txt`},
+		{`中间穿越`, `sub/../../evil.txt`},
+	}
+	for _, c := range cases {
 		pkg := filepath.Join(t.TempDir(), `evil.tar.gz`)
-		if err := tarGzEntries(src, []string{`victim.txt`}, pkg); err != nil {
-			t.Fatal(err)
-		}
-		// 构造含非法名的包：直接打包后手工改名会破坏 tar，改为在 dst 内检查
+		writeTarEntryHeader(t, pkg, c.entry, tar.TypeReg, ``, `pwn`)
 		dst := t.TempDir()
-		if err := untarGz(pkg, dst); err == nil && name != `victim.txt` {
-			_ = name // 正常包应可解包（此处只验证不 panic）
+		if err := untarGz(pkg, dst); err == nil {
+			t.Errorf("%s（%q）应被拒绝解包", c.name, c.entry)
 		}
+		if _, err := os.Stat(filepath.Join(dst, `evil.txt`)); err == nil {
+			t.Errorf("%s（%q）解包后落到了目标目录内", c.name, c.entry)
+		}
+	}
+}
+
+// TestUntarRejectSymlinkEscape 符号链接条目指向目录外部（含随后写入）必须拒绝。
+func TestUntarRejectSymlinkEscape(t *testing.T) {
+	dst := t.TempDir()
+	pkg := filepath.Join(t.TempDir(), `link.tar.gz`)
+	writeTarEntryHeader(t, pkg, `link`, tar.TypeSymlink, `/etc`, ``)
+	if err := untarGz(pkg, dst); err == nil {
+		t.Error(`指向 /etc 的符号链接条目应被拒绝`)
+	}
+	pkg2 := filepath.Join(t.TempDir(), `link2.tar.gz`)
+	writeTarEntryHeader(t, pkg2, `sub/link`, tar.TypeSymlink, `../../outside`, ``)
+	if err := untarGz(pkg2, dst); err == nil {
+		t.Error(`相对逃逸的符号链接条目应被拒绝`)
+	}
+}
+
+// TestUntarAcceptInnerSymlink 目录内的相对链接照常还原。
+func TestUntarAcceptInnerSymlink(t *testing.T) {
+	dst := t.TempDir()
+	pkg := filepath.Join(t.TempDir(), `ok.tar.gz`)
+	writeTarEntryHeader(t, pkg, `sub/link`, tar.TypeSymlink, `../target`, ``)
+	if err := untarGz(pkg, dst); err != nil {
+		t.Fatalf(`目录内相对链接应允许还原: %v`, err)
 	}
 }
 

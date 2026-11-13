@@ -108,12 +108,15 @@ func (s *Service) restoreDirectoryPackage(rec *backupdata.BackupRecord, override
 	if manifest.Target != backupdata.TargetDirectory || manifest.Path == `` {
 		return fmt.Errorf(`%w: 不是目录备份包`, ErrManifestInvalid)
 	}
-	// 还原目标：默认原路径；跨路径恢复也必须在白名单内
+	// 还原目标：默认原路径，跨路径恢复时用 override。
+	// 两者都来自包内清单 / 请求参数（不可信），一律先过白名单 —— 包里的
+	// path 写成 /etc 时，这里就是唯一的拦截面（CWE-22）。
 	target := manifest.Path
 	if override != `` && override != manifest.Path {
-		if target, err = validateDirTarget(override); err != nil {
-			return err
-		}
+		target = override
+	}
+	if target, err = validateDirRestoreTarget(target); err != nil {
+		return err
 	}
 	payload := filepath.Join(extractDir, `dir`, `payload.tar.gz`) // #nosec G304 -- 包内固定路径
 	if _, err = os.Stat(payload); err != nil {

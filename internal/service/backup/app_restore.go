@@ -14,6 +14,7 @@ import (
 
 	backupdata "cnb.cool/liumou178/GoPanel/internal/model/backup"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 )
 
 // restoreAppPackage 执行应用恢复（rec 为备份记录）。
@@ -85,7 +86,12 @@ func (s *Service) restoreManifestDatabases(manifest *AppManifest, extractDir str
 		if db.FileName == `` {
 			continue
 		}
-		file := filepath.Join(extractDir, filepath.FromSlash(db.FileName)) // #nosec G304 -- 包内清单登记的文件名
+		// db.FileName 来自包内清单（不可信输入）：限制在解包目录内，
+		// 否则 `../../etc/shadow` 能被当成「库备份」喂给数据库还原。
+		file, err := pathguard.ResolveExisting(extractDir, db.FileName)
+		if err != nil {
+			return fmt.Errorf(`包内库文件路径非法 %s: %w`, db.FileName, err)
+		}
 		if _, err := os.Stat(file); err != nil {
 			return fmt.Errorf(`包内缺少库备份 %s`, db.FileName)
 		}

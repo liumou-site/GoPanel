@@ -8,7 +8,8 @@
 // store_binary_uninstall.go）。
 //
 // 安全约定：
-//   - 仅接受 .tar.gz 归档（解析期已校验）；解压前先列目录拒绝 ../ 与绝对路径条目；
+//   - 仅接受 .tar.gz 归档（解析期已校验）；解压前先解析 `tar -tzf` 条目名，
+//     拒绝 ../ 逃逸、绝对路径与反斜杠变体（判定走 pathguard）；
 //   - 可执行文件路径在解析期已限定为安全相对路径（禁 ../），落盘绝对路径只在
 //     面板工作目录内拼接；
 //   - unit 支持占位符 ${WORKDIR}（解压目录绝对路径）与 ${BINARY}（可执行文件
@@ -23,6 +24,7 @@ import (
 	"runtime"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
@@ -58,9 +60,11 @@ func storeBinaryDownload(ctx context.Context, r *tasksvc.Runner, workDir, url st
 	return ``, fmt.Errorf(`宿主环境缺少 curl / wget，无法下载归档`)
 }
 
-// storeBinaryArchiveSafe 解压前列出归档条目，拒绝任何含 ../ 或以 / 开头的
-// 路径（tar 默认会把 ../ 与绝对路径按字面写入，可能逃逸工作目录）。
-func storeBinaryArchiveSafe(ctx context.Context, r *tasksvc.Runner, archive string) error {
+// storeBinaryArchiveSafe 解压前逐条校验归档条目：`tar -tzf` 的输出必须真的
+// 被解析，否则「预检」只是个退出码。判定交给 pathguard.EntryPath ——
+// 绝对路径、`..` 逃逸、反斜杠变体、盘符一律拒绝。
+// 目标是应用工作目录（workDir），条目解析不出来即中止解压。
+func storeBinaryArchiveSafe(ctx context.Context, r *tasksvc.Runner, workDir, archive string) error {
 	res := r.Exec(ctx, storeExtractTimeout, `tar`, `-tzf`, archive)
 	if res.Err != nil {
 		return fmt.Errorf(`读取归档目录失败: %s`,
@@ -71,9 +75,8 @@ func storeBinaryArchiveSafe(ctx context.Context, r *tasksvc.Runner, archive stri
 		if entry == `` {
 			continue
 		}
-		clean := strings.TrimPrefix(entry, `./`)
-		if strings.HasPrefix(clean, `/`) || strings.Contains(clean, `../`) {
-			return fmt.Errorf(`归档包含危险路径条目（%s），已中止解压`, entry)
+		if _, err := pathguard.EntryPath(workDir, entry); err != nil {
+			return fmt.Errorf(`归档包含危险路径条目（%s），已中止解压: %w`, entry, err)
 		}
 	}
 	return nil
@@ -81,7 +84,7 @@ func storeBinaryArchiveSafe(ctx context.Context, r *tasksvc.Runner, archive stri
 
 // storeBinaryExtract 解压归档到工作目录（先安全校验）
 func storeBinaryExtract(ctx context.Context, r *tasksvc.Runner, workDir, archive string) error {
-	if err := storeBinaryArchiveSafe(ctx, r, archive); err != nil {
+	if err := storeBinaryArchiveSafe(ctx, r, workDir, archive); err != nil {
 		return err
 	}
 	res := r.Exec(ctx, storeExtractTimeout, `tar`, `-xzf`, archive, `-C`, workDir)

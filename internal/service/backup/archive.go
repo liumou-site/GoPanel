@@ -1,7 +1,7 @@
 // archive.go 备份包 tar.gz 打包 / 解包（流式、支持排除规则）。
 //
-// 打包统一「目录整体入包、保留顶层目录名」；解包前做路径穿越校验，
-// 拒绝绝对路径与 .. 段，符号链接按原样还原（不做跟随展开）。
+// 打包统一「目录整体入包、保留顶层目录名」；解包前做路径穿越校验：
+// 条目名与符号链接目标都必须在目标目录之内（判定收在 pathguard 里）。
 package backup
 
 import (
@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 )
 
 // tarGzDir 把目录打包为 tar.gz（条目相对 srcDir 平铺，解包即还原为该目录内容；
@@ -106,7 +108,10 @@ func appendTarEntry(tw *tar.Writer, p string, d os.DirEntry, rel string) error {
 	return err
 }
 
-// untarGz 解包 tar.gz 到 dstDir（路径穿越防护：绝对路径 / .. 段拒绝）。
+// untarGz 解包 tar.gz 到 dstDir。
+// 路径安全交给 pathguard：条目名走 EntryPath（绝对路径 / .. / 反斜杠逃逸一律拒绝），
+// 符号链接条目走 LinkWithin（Linkname 必须相对且落在 dstDir 内），
+// 每次落盘前再按真实路径复核一次（NoSymlinkEscape），堵「先建外链再往里写」。
 func untarGz(srcFile, dstDir string) error {
 	in, err := os.Open(srcFile) // #nosec G304 -- 路径由备份根目录约束生成
 	if err != nil {
@@ -124,11 +129,18 @@ func untarGz(srcFile, dstDir string) error {
 		if next != nil {
 			break
 		}
-		name := hdr.Name
-		if name == `` || filepath.IsAbs(name) || strings.Contains(name, `..`) {
-			return fmt.Errorf(`备份包含非法路径 %q`, name)
+		target, err := pathguard.EntryPath(dstDir, hdr.Name)
+		if err != nil {
+			return fmt.Errorf(`%w: %s`, ErrManifestInvalid, err)
 		}
-		target := filepath.Join(dstDir, filepath.FromSlash(name))
+		if hdr.Typeflag == tar.TypeSymlink || hdr.Typeflag == tar.TypeLink {
+			if err = pathguard.LinkWithin(dstDir, target, hdr.Linkname); err != nil {
+				return fmt.Errorf(`%w: %s`, ErrManifestInvalid, err)
+			}
+		}
+		if err = pathguard.NoSymlinkEscape(dstDir, target); err != nil {
+			return fmt.Errorf(`%w: %s`, ErrManifestInvalid, err)
+		}
 		if err = extractEntry(hdr, tr, target); err != nil {
 			return err
 		}

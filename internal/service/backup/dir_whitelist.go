@@ -3,12 +3,18 @@
 // 白名单 = 面板工作目录 + 常见数据目录（/opt /srv /var/www /home）中实际
 // 存在者。校验对入参做 Abs + EvalSymlinks 后的前缀判断，杜绝符号链接
 // 与 .. 逃逸出白名单。
+//
+// 两个入口：备份侧 validateDirTarget（目标必须已存在）与还原侧
+// validateDirRestoreTarget（允许目标已不存在，但仍在白名单内）。
+// 还原侧的路径来源是**备份包内的清单**，属于不可信输入，必须校验。
 package backup
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 )
 
 // extraDirRoots 面板目录之外允许备份的根（存在才生效）。
@@ -53,6 +59,28 @@ func validateDirTarget(raw string) (string, error) {
 			continue
 		}
 		if resolved == rootResolved || strings.HasPrefix(resolved, rootResolved+string(filepath.Separator)) {
+			return resolved, nil
+		}
+	}
+	return ``, ErrPathNotAllowed
+}
+
+// validateDirRestoreTarget 校验目录还原目标：必须落在白名单根内。
+//
+// 与 validateDirTarget 的区别是**不要求目录当前存在**：还原时原目录可能已被
+// 删掉，路径本身仍要合法。判定走 pathguard.ResolveParent —— 词法越界 +
+// 父链符号链接复核，比前缀比较严格。
+func validateDirRestoreTarget(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == `` {
+		return ``, ErrPathNotAllowed
+	}
+	abs, err := filepath.Abs(trimmed)
+	if err != nil || abs == string(filepath.Separator) {
+		return ``, ErrPathNotAllowed
+	}
+	for _, root := range dirBackupRoots() {
+		if resolved, openErr := pathguard.ResolveParent(root, abs); openErr == nil {
 			return resolved, nil
 		}
 	}
