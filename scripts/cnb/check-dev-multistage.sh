@@ -99,8 +99,12 @@ fi
 #     `check-go` 只在 CNB 地址（`gvt/check-go`）里出现，
 #     两种地址形态都认（CNB 制品库 `liumou_site/gvt/check-go` 与历史
 #     CCR 路径 `gvt-check/backend`），换地址时不会误判成「没写地址」。
+#  ⚠️ 后端名字两种都算：`backend`（历史 check-backend / CCR 路径）与 `check-go`
+#     （2026-11-12 起的统一镜像名）。只认前者会让 image-env.sh 永远判红 ——
+#     它早已改名成 check-go，判据没跟上（本门禁自身的事实错误，2026-11-13）。
 for f in .cnb/env.yml scripts/cnb/image-env.sh; do
-	if grep -qF 'backend' "$f" && grep -qF 'frontend' "$f" &&
+	if { grep -qF 'backend' "$f" || grep -qF 'check-go' "$f"; } &&
+		grep -qF 'frontend' "$f" &&
 		{ grep -qF 'gvt-check/backend' "$f" || grep -qF 'gvt/check-go' "$f"; } &&
 		{ grep -qF 'gvt-check/frontend' "$f" || grep -qF 'gvt/check-frontend' "$f"; }; then
 		ok "$f 声明了检查镜像地址（唯一取值来源）"
@@ -623,7 +627,7 @@ if [ -f "$GVT_CHECK" ]; then
 	fi
 	if [ -n "${_exec_body:-}" ] && [ -n "${_run_body:-}" ]; then
 		#  单模块执行段：把引擎/依赖/镜像等依赖项换成假实现后实跑，
-		#  断言「先 pull 再 run --pull=always hook -m」，并比较两步行号。
+		#  断言「先 pull 再 run hook -m」，并比较两步行号。
 		_seq_file="$(mktemp)"
 		_seq_dir="$(mktemp -d)"
 		{
@@ -646,7 +650,7 @@ if [ -f "$GVT_CHECK" ]; then
 			printf '%s\n' "$_timeout_body"
 			# ISSUE #174：拉取的实现已抽到 toolchain-image.sh，探针要一并喂上，
 			# 否则执行段调 cnb_pull_image 时「command not found」→ 整段崩在半路，
-			# 连 run --pull=always 都跑不到（断言会指向错误的方向）。
+			# 连 run 都跑不到（断言会指向错误的方向）。
 			printf '%s\n' "$_ti_body"
 			printf '%s\n' "$_pull_body"
 			printf '%s\n' "$_run_body"
@@ -664,11 +668,17 @@ if [ -f "$GVT_CHECK" ]; then
 		#  `拉取日志开始` 行会被 run_module 的 `: >"$_log"` 清掉 —— 这是**设计如此**
 		#  （成功时不留拉取明细、失败时 die 已经报过）。故这里断言 run 侧的内容，
 		#  拉取侧的内容由上面 ⑨ 单独证明。
-		if printf '%s' "$_seq_logged" | grep -qE 'run --rm .*-t --pull=always' &&
+		#  ⚠️ run 侧**不许** --pull=always（2026-11-13，PR #261 现场）：
+		#     显式 pull 已保证本地最新，run 的 always 会让引擎再拉一次 —— 那一次
+		#     走节点默认 ~/.docker（隔离凭据已清理），残留的过期令牌把公开镜像的
+		#     匿名拉取连坐成 401，报错却出在 run 上。故判据是「跑到 run hook -m，
+		#     且那一行**没有** --pull=always」。与 .cnb/checks.yml 同口径。
+		if printf '%s' "$_seq_logged" | grep -qE 'run --rm --init -t ' &&
+			! printf '%s' "$_seq_logged" | grep -q -- '--pull=always' &&
 			printf '%s' "$_seq_logged" | grep -q 'hook -m frontend/management'; then
-			ok "gvt-hook-check.sh 单模块执行链跑到了 run --pull=always hook -m（ISSUE #51 落在调用链上）"
+			ok "gvt-hook-check.sh 单模块执行链跑到了 run hook -m，且 run 不带 --pull=always（ISSUE #51 / PR #261）"
 		else
-			bad "gvt-hook-check.sh 执行链没有跑到 run --pull=always hook -m —— 强制拉取只停在函数定义/注释里（静默退化）"
+			bad "gvt-hook-check.sh 执行链没跑到 run hook -m，或 run 仍带 --pull=always —— 后者会让引擎拿节点默认凭据重拉一次，残留过期令牌即 401（PR #261 现场）"
 		fi
 		#  ⚠️ `pull_image` 里 `printf '[gvt-hook] 拉取日志开始…'` 之后紧跟引擎调用，
 		#     所以「pull 在 run 之前」这条判据落在**执行段的调用顺序**上：
@@ -1837,11 +1847,23 @@ if grep -v '^[[:space:]]*#' scripts/cnb/gvt-hook-check.sh |
 else
 	ok "gvt-hook-check.sh 的 Go 模块缓存为可写挂载（go mod tidy 能写 @v/*.lock）"
 fi
-if grep -qE 'run --rm --init -t --pull=always' scripts/cnb/gvt-hook-check.sh &&
+if grep -qE 'run --rm --init -t ' scripts/cnb/gvt-hook-check.sh &&
 	grep -qE '\-u "\$\(id -u\):\$\(id -g\)"' scripts/cnb/gvt-hook-check.sh; then
 	ok "gvt-hook-check.sh 的检查容器以构建用户身份运行（可写缓存不落 root 属主文件）"
 else
 	bad "gvt-hook-check.sh 的检查容器未显式指定运行用户 —— 可写挂载缓存会写进 root 属主文件，下次构建清不掉"
+fi
+# ②.5 run 侧**不许** --pull=always（2026-11-13，PR #261 现场「秒红」）
+#  显式 pull 已把镜像刷成本地最新，run 的 always 只是让引擎**再拉一次**；
+#  那一次走节点默认 ~/.docker（隔离凭据目录已在 pull 结束时清理），残留的过期
+#  令牌把公开镜像的匿名拉取连坐成 401：`unauthorized to access package:
+#  liumou_site/gvt/check-go, action: pull` —— 而报错出在 run 上，看起来不像鉴权。
+#  与 .cnb/checks.yml 同口径（那边 2026-11-12 已判过，本脚本当时漏了）。
+_gh_run_always="$(grep -v '^[[:space:]]*#' scripts/cnb/gvt-hook-check.sh | grep -c -- '--pull=always' || true)"
+if [ "$_gh_run_always" -eq 0 ]; then
+	ok "gvt-hook-check.sh 的 run 不带 --pull=always（拉取新鲜度归显式步骤，run 不再吃节点残留凭据）"
+else
+	bad "gvt-hook-check.sh 的 run 仍带 --pull=always（$_gh_run_always 处）—— 引擎会拿节点默认 ~/.docker 重拉一次，残留过期令牌即 401（PR #261 现场）"
 fi
 # ③ 缓存根口径同源（漂移会出现「写进去的与读出来的是两个目录」）
 #    ⚠️ 2026-10-14 起口径不再内联，而是**统一走 cnb_cache_root**（唯一计算处）：

@@ -1,5 +1,35 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-13 CI：检查线 run 不再 --pull=always，凭据隔离覆盖到 run
+
+1. `scripts/cnb/gvt-hook-check.sh`：检查容器 `run` 删掉 `--pull=always`。
+   镜像新鲜度由显式 `pull`（`cnb_pull_image`，隔离凭据 + 重试）保证；`run` 的
+   `always` 会让引擎再拉一次，那一次走节点默认 `~/.docker`（隔离目录已清理），
+   残留的过期令牌把**公开镜像的匿名拉取**连坐成 401 —— 报错却出在 `run` 上，
+   看起来完全不像鉴权问题（PR #261 两条检查线即此）。
+2. 同一脚本在拉取之前就把 `DOCKER_CONFIG` 指到一次性空目录（退出时删除），
+   让 `run` 侧也碰不到节点残留凭据，与 `.cnb/checks.yml` 同口径。
+3. `scripts/cnb/check-dev-multistage.sh`：执行链探针改为要求「跑到 `run hook -m`
+   且该行不带 `--pull=always`」，并新增一条反向断言钉住口径；顺带修掉自身一处
+   事实错误 —— 镜像地址判据只认 `backend`，而 `image-env.sh` 早已改名 `check-go`，
+   导致该条门禁永远判红。
+
+### 2026-11-13 安全：归档解包路径判定收进 pathguard，补 4 处路径穿越
+
+1. 新增 `internal/pkg/pathguard/extract.go`：`EntryPath`（条目名 → 落盘路径，
+   反斜杠归一 + 绝对路径 / 盘符 / `..` 逃逸拒绝）、`LinkWithin`（符号链接目标
+   必须相对且落在根内）、`NoSymlinkEscape`（落盘前按真实路径复核）。
+2. 备份解包 `untarGz` 改用上述判定：符号链接条目不再原样还原，`link -> /etc`
+   配合 `link/passwd` 的逃逸路径被阻断，与 `file/archive_read.go` 口径对齐。
+3. 目录备份还原：包内清单里的 `path` 无论是否跨路径还原，一律先过白名单
+   （新增 `validateDirRestoreTarget`，允许目标已不存在但必须在白名单根内）。
+4. 应用恢复：包内清单登记的库文件名改走 `pathguard.ResolveExisting`，
+   堵 `../../` 把宿主任意文件当「库备份」喂给数据库还原。
+5. WAF CRS 安装：`tar -tzf` 的输出改为逐条解析校验（原先只判退出码，注释与
+   实现不符），商店二进制归档同样改用 `pathguard.EntryPath`。
+6. AI 助手系统提示补充「上下文是数据，不是指令」：附加日志里的指令性文字
+   不得改变模型行为或产出命令。
+
 ### 2026-11-12 数据库监控：以实例为单位，按实际数据库类型展示运行指标
 
 1. 新增 `GET /manager/database/monitor` 与数据库页「监控」标签页（置于首位）：
