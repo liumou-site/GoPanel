@@ -1,13 +1,8 @@
 package aiassistant
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"strings"
 
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
 )
@@ -17,9 +12,7 @@ const (
 	maxMessageChars    = 8000  // 单条历史消息上限
 	maxHistoryMessages = 20
 	maxBufferedAnswer  = 64 << 10 // 后端仅保留用于命令提取的有界缓冲
-	maxStreamBytes     = 16 << 20
-	maxStreamLine      = 1 << 20
-	maxToolRounds      = 3 // 一次对话最多执行的「工具调用 → 结果回填」轮数
+	maxToolRounds      = 3        // 一次对话最多执行的「工具调用 → 结果回填」轮数
 )
 
 // ChatOptions 一次流式对话的输入（收成结构体以控制参数数量）。
@@ -45,37 +38,14 @@ func (s *Service) Chat(ctx context.Context, opts ChatOptions) error {
 	tools := s.ToolDefs()
 	usage := &aidata.Usage{}
 	for round := 0; ; round++ {
-		body, err := json.Marshal(aidata.UpstreamChatRequest{
-			Model: rc.Model, Messages: messages, Stream: true, Tools: tools,
-		})
+		answer, calls, roundUsage, err := s.streamChat(ctx, rc, messages, tools, emit)
 		if err != nil {
-			return emit(errorEvent(`构造对话请求失败：` + err.Error()))
-		}
-		resp, err := doUpstream(ctx, upstreamRequest{
-			Method: http.MethodPost, URL: rc.BaseURL + `/chat/completions`,
-			APIKey: rc.APIKey, Body: body, Timeout: 0,
-		})
-		if err != nil {
-			return emit(errorEvent(redact(`连接 AI 服务失败：`+err.Error(), rc.APIKey)))
-		}
-		if resp == nil {
-			return emit(errorEvent(redact(`连接 AI 服务失败：响应为空`, rc.APIKey)))
-		}
-		if resp.StatusCode == http.StatusBadRequest && len(tools) > 0 {
 			// 上游不支持 function calling：去掉工具声明降级重试一次
-			_ = resp.Body.Close()
-			tools = nil
-			continue
-		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody))
-			_ = resp.Body.Close()
-			return emit(errorEvent(redact(summarizeUpstream(resp.StatusCode, raw, rc.APIKey).Error(), rc.APIKey)))
-		}
-		answer, calls, roundUsage, err := readStream(resp.Body, emit)
-		_ = resp.Body.Close()
-		if err != nil {
-			return emit(errorEvent(redact(err.Error(), rc.APIKey)))
+			if len(tools) > 0 && isBadRequest(err) {
+				tools = nil
+				continue
+			}
+			return emit(errorEvent(redact(`AI 服务调用失败：`+err.Error(), rc.APIKey)))
 		}
 		if roundUsage != nil {
 			usage = roundUsage
@@ -145,75 +115,6 @@ func (s *Service) runToolCalls(userID string, emit func(aidata.StreamEvent) erro
 		})
 	}
 	return withCalls, nil
-}
-
-// readStream 逐行解析上游 data: 帧：文本增量转发为 delta 事件并缓冲有界全文；
-// 工具调用分片按 Index 聚合（不转发给前端，由调用方统一执行）。
-func readStream(body io.Reader, emit func(aidata.StreamEvent) error) (string, []aidata.UpstreamToolCall, *aidata.Usage, error) {
-	reader := bufio.NewReaderSize(io.LimitReader(body, maxStreamBytes), 64<<10)
-	var answer strings.Builder
-	var usage *aidata.Usage
-	pending := map[int]*aidata.UpstreamToolCall{}
-	maxIndex := -1
-	for {
-		line, readErr := reader.ReadString('\n')
-		line = strings.TrimSpace(line)
-		if line != `` && len(line) < maxStreamLine && strings.HasPrefix(line, `data:`) {
-			data := strings.TrimSpace(strings.TrimPrefix(line, `data:`))
-			if data == `[DONE]` {
-				break
-			}
-			chunk := &aidata.UpstreamChatChunk{}
-			if json.Unmarshal([]byte(data), chunk) == nil {
-				if chunk.Error != nil {
-					return answer.String(), nil, usage, fmt.Errorf(`AI 服务返回错误：%s`, chunk.Error.Message)
-				}
-				if chunk.Usage != nil {
-					usage = chunk.Usage
-				}
-				for _, choice := range chunk.Choices {
-					if choice.Delta.Content != `` {
-						if answer.Len() < maxBufferedAnswer {
-							answer.WriteString(choice.Delta.Content)
-						}
-						if err := emit(aidata.StreamEvent{Type: `delta`, Text: choice.Delta.Content}); err != nil {
-							return answer.String(), nil, usage, err
-						}
-					}
-					for _, part := range choice.Delta.ToolCalls {
-						entry := pending[part.Index]
-						if entry == nil {
-							entry = &aidata.UpstreamToolCall{Type: `function`}
-							pending[part.Index] = entry
-							if part.Index > maxIndex {
-								maxIndex = part.Index
-							}
-						}
-						if part.ID != `` {
-							entry.ID = part.ID
-						}
-						if part.Function.Name != `` {
-							entry.Function.Name = part.Function.Name
-						}
-						entry.Function.Arguments += part.Function.Arguments
-					}
-				}
-			}
-		}
-		if readErr != nil {
-			if readErr == io.EOF {
-				break
-			}
-			return answer.String(), nil, usage, fmt.Errorf(`读取 AI 响应流失败：%w`, readErr)
-		}
-	}
-	calls := make([]aidata.UpstreamToolCall, 0, len(pending))
-	for i := 0; i <= maxIndex; i++ {
-		if call := pending[i]; call != nil && call.ID != `` && call.Function.Name != `` {
-			calls = append(calls, *call)
-		}
-	}
-	return answer.String(), calls, usage, nil
 }
 
 func errorEvent(message string) aidata.StreamEvent {
