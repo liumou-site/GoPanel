@@ -1,5 +1,19 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-13 CI：检查线 run 不再 --pull=always，凭据隔离覆盖到 run
+
+1. `scripts/cnb/gvt-hook-check.sh`：检查容器 `run` 删掉 `--pull=always`。
+   镜像新鲜度由显式 `pull`（`cnb_pull_image`，隔离凭据 + 重试）保证；`run` 的
+   `always` 会让引擎再拉一次，那一次走节点默认 `~/.docker`（隔离目录已清理），
+   残留的过期令牌把**公开镜像的匿名拉取**连坐成 401 —— 报错却出在 `run` 上，
+   看起来完全不像鉴权问题（PR #261 两条检查线即此）。
+2. 同一脚本在拉取之前就把 `DOCKER_CONFIG` 指到一次性空目录（退出时删除），
+   让 `run` 侧也碰不到节点残留凭据，与 `.cnb/checks.yml` 同口径。
+3. `scripts/cnb/check-dev-multistage.sh`：执行链探针改为要求「跑到 `run hook -m`
+   且该行不带 `--pull=always`」，并新增一条反向断言钉住口径；顺带修掉自身一处
+   事实错误 —— 镜像地址判据只认 `backend`，而 `image-env.sh` 早已改名 `check-go`，
+   导致该条门禁永远判红。
+
 ### 2026-11-13 安全：归档解包路径判定收进 pathguard，补 4 处路径穿越
 
 1. 新增 `internal/pkg/pathguard/extract.go`：`EntryPath`（条目名 → 落盘路径，
