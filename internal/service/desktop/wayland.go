@@ -45,13 +45,18 @@ var waylandCompositors = map[string]struct{}{
 	`deepin-kwin_wayland`: {},
 }
 
-// sessionType 判断宿主机桌面会话类型：X11 socket 优先，其次 Wayland 线索。
+// sessionType 判断宿主机桌面会话类型。
+//
+// Wayland 优先：Wayland 桌面通常同时存在 XWayland 的 /tmp/.X11-unix/X0，
+// 若先看 X11 socket 会把 Wayland 误判成 X11，随后拉起 x11vnc 只能抓到
+// XWayland 根窗口（甚至直接失败），用户看到黑屏。只有没有 Wayland 线索时
+// 才按 X11 socket 判定。
 func sessionType(display string) string {
-	if displayAvailable(display) {
-		return sessionX11
-	}
 	if waylandDetected() {
 		return sessionWayland
+	}
+	if displayAvailable(display) {
+		return sessionX11
 	}
 	return sessionNone
 }

@@ -39,7 +39,7 @@ func (h *Handler) Overview(c *gin.Context) {
 // @Description 查询仓库内可用应用，支持按仓库与关键字筛选
 // @Tags store
 // @Produce json
-// @Param keyword query string false "关键字"
+// @Param keyword query string false "关键字（名称 / 标识 / 标签 / 作者 / 发布者）"
 // @Param repo query string false "仓库标识"
 // @Param cate query string false "分类"
 // @Param type query string false "应用类型（docker / binary）"

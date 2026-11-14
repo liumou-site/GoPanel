@@ -53,7 +53,8 @@ var vncState struct {
 }
 
 // ensureVNC 确保目标 VNC 地址可用，返回面板视角的采集地址与连接口令。
-// 已监听 → 直接复用（口令取配置）；本机未监听 → 按需拉起 x11vnc。
+// 已监听且是本面板拉起的活进程 → 直接复用运行时口令；外部实例 → 用配置口令；
+// 本机未监听 → 按需拉起 x11vnc。
 //
 // 探测地址取自 opt.vncProbeAddr()：配置了 vnc_addr_for_guacd 且它是本机非回环
 // 网卡时，面板拉起的 x11vnc 只绑那块网卡（不再监听 127.0.0.1），此时继续按
@@ -63,11 +64,21 @@ func ensureVNC(opt Options) (string, string, error) {
 	defer vncState.mu.Unlock()
 
 	probeAddr := opt.vncProbeAddr()
-	// 已监听：可能是管理员自建实例（直接复用），也可能是上次面板被强杀后
-	// 遗留的自家 x11vnc —— 后者持有的是上一进程的随机口令，复用必然认证失败、
-	// 用户只看到黑屏，因此按 PID 文件识别并回收后重新拉起。
-	if vncReachable(probeAddr) && !reclaimStaleVNC(probeAddr) {
-		return probeAddr, strings.TrimSpace(opt.VNCPassword), nil
+	// 已监听：先看内存里的进程句柄是否仍存活。面板自己拉起的 x11vnc 会用
+	// 随机口令并写入 PID 文件，若每次连接都按 PID 文件回收，就会把正在服务
+	// 其他会话的采集端杀掉。只有句柄为空（面板重启后）才允许按 PID 文件回收。
+	if vncReachable(probeAddr) {
+		if vncState.proc != nil && vncProcessAlive(vncState.proc) {
+			return probeAddr, vncCredentialLocked(opt), nil
+		}
+		if !reclaimStaleVNC(probeAddr) {
+			// 句柄已死亡但端口仍被外部实例占用：不能继续用旧随机口令。
+			if vncState.proc != nil {
+				vncState.proc = nil
+				vncState.password = ``
+			}
+			return probeAddr, strings.TrimSpace(opt.VNCPassword), nil
+		}
 	}
 	// Wayland：x11vnc 抓不到画面，采集端只能在会话内自建，面板不代为拉起
 	if sessionType(opt.Display) == sessionWayland {
@@ -117,6 +128,19 @@ func Shutdown() {
 	vncState.proc = nil
 	vncState.mu.Unlock()
 	stopVNCProcess(proc)
+}
+
+// vncProcessAlive 判断进程句柄是否仍存活（done 关闭代表 Wait 已返回）。
+func vncProcessAlive(proc *vncProcess) bool {
+	if proc == nil {
+		return false
+	}
+	select {
+	case <-proc.done:
+		return false
+	default:
+		return true
+	}
 }
 
 // stopVNCProcess 终止进程并等待其退出（最多 3 秒）。

@@ -55,10 +55,11 @@ type StoreRepoTag struct {
 
 // StoreRepoTagsResult 一个项目的 tag 版本列表（最新在前）。
 type StoreRepoTagsResult struct {
-	RepoURL  string         `json:"repo_url"` // 项目地址（应用描述的 repository 或兜底换算的仓库主页）
-	Platform string         `json:"platform"` // 平台标识（github / gitee / cnb）
-	Source   string         `json:"source"`   // 取数来源（git / registry）
-	Tags     []StoreRepoTag `json:"tags"`     // tag 列表（最新在前，上限 storeTagLimit）
+	RepoURL  string         `json:"repo_url"`          // 项目地址（应用描述的 repository 或兜底换算的仓库主页）
+	Platform string         `json:"platform"`          // 平台标识（github / gitee / cnb）
+	Source   string         `json:"source"`            // 取数来源（git / registry）
+	Tags     []StoreRepoTag `json:"tags"`              // tag 列表（最新在前，上限 storeTagLimit）
+	Warning  string         `json:"warning,omitempty"` // 取数失败原因：列表为空但允许用户手填自定义 tag
 }
 
 // storeGitHubTokenEnv GitHub 访问令牌环境变量：tags 接口匿名访问限流 60 次/小时，

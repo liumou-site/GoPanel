@@ -1,4 +1,4 @@
-/** 应用市场标签页：搜索 + 分类/版本类型/架构/作者/可升级筛选 + 同步，卡片网格展示应用（分页） */
+/** 应用市场标签页：搜索（名称/标识/标签/作者/发布者）+ 分类/版本类型/架构/作者/可升级筛选 + 同步，卡片网格展示应用（分页） */
 
 import {
   Button,
@@ -102,8 +102,8 @@ export default function StoreMarket({
       <div className="store-toolbar">
         <Input.Search
           allowClear
-          placeholder="搜索应用名称 / 标识 / 标签"
-          style={{ width: 260 }}
+          placeholder="搜索名称 / 标识 / 标签 / 作者 / 发布者"
+          style={{ width: 280 }}
           value={keyword}
           onChange={(e) => onKeywordChange(e.target.value)}
           onSearch={(value) => onSearch(value, category)}

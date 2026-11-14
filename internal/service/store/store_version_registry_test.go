@@ -132,3 +132,48 @@ func TestStoreSpecHasCNBRegistryImage(t *testing.T) {
 		t.Fatal("Docker Hub 官方镜像不应识别为 CNB 制品库镜像")
 	}
 }
+
+// TestAppRepoTagsDegradesWhenRegistryUnavailable 制品库取不到 tag 时，
+// 版本列表接口不再返回错误，而是空列表 + warning，安装向导可手填自定义 tag。
+func TestAppRepoTagsDegradesWhenRegistryUnavailable(t *testing.T) {
+	repo := setupImageTagSyncEnv(t)
+	const specTOML = `
+schema  = "gopanel.store/v1"
+ident   = "demo-warning"
+name    = "Demo"
+version = "1.0.0"
+compose = """
+services:
+  app:
+    image: docker.cnb.cool/owner/app:${STORE_IMAGE_TAG}
+"""
+[[channels]]
+name  = "stable"
+image = "docker.cnb.cool/owner/app:${STORE_IMAGE_TAG}"
+`
+	if err := repo.Upsert(&storedata.App{
+		RepoKey: `official`, Ident: `demo-warning`, Name: `Demo`, Version: `1.0.0`,
+		Repository: `https://cnb.cool/owner/demo`, Spec: specTOML,
+	}); err != nil {
+		t.Fatalf("写入应用失败: %v", err)
+	}
+	repoKey, ident := `official`, `demo-warning`
+	app, err := repo.GetBy(&storedata.AppQueryRequest{RepoKey: &repoKey, Ident: &ident})
+	if err != nil || app == nil {
+		t.Fatalf("读取应用失败: %v", err)
+	}
+
+	orig := storeRegistryTagFetcher
+	storeRegistryTagFetcher = func(*StoreAppSpec, string) (*StoreRepoTagsResult, error) {
+		return nil, errors.New(`未配置 CNB 访问令牌（GOPANEL_CNB_TOKEN）`)
+	}
+	t.Cleanup(func() { storeRegistryTagFetcher = orig })
+
+	result, err := (&StoreService{}).AppRepoTags(app.Id)
+	if err != nil {
+		t.Fatalf("tag 拉取失败不应让接口返回错误: %v", err)
+	}
+	if result == nil || len(result.Tags) != 0 || !strings.Contains(result.Warning, `GOPANEL_CNB_TOKEN`) {
+		t.Fatalf("应返回空列表与取数原因，实际 %+v", result)
+	}
+}

@@ -230,6 +230,8 @@ export interface StoreRepoTagsResult {
   source: "git" | "registry";
   /** tag 列表（最新在前，上限 50 条） */
   tags: StoreRepoTag[];
+  /** 取数失败原因：列表为空时仍允许手填自定义 tag */
+  warning?: string;
 }
 
 export interface StoreChannelImageView {

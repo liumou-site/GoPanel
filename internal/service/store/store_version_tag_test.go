@@ -87,18 +87,30 @@ func TestResolveStoreAppVersionEmptyTagList(t *testing.T) {
 func TestResolveStoreAppVersionExplicitTag(t *testing.T) {
 	result := &StoreRepoTagsResult{Platform: `cnb`, Tags: []StoreRepoTag{{Name: `v1.9.1`}, {Name: `v1.9.0`}}}
 	stubVersionTags(t, result, nil)
-	tag, _, err := resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v1.9.0`})
-	if err != nil || tag != `v1.9.0` {
-		t.Fatalf("显式选定的 tag 应原样返回: tag=%q err=%v", tag, err)
+	tag, warnings, err := resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v1.9.0`})
+	if err != nil || tag != `v1.9.0` || len(warnings) != 0 {
+		t.Fatalf("命中平台列表的 tag 应原样返回: tag=%q warnings=%v err=%v", tag, warnings, err)
 	}
-	// 不在列表内的 tag：拒绝（防止任意字符串注入镜像地址）
-	if _, _, err := resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v9.9.9`}); err == nil {
-		t.Fatal("不在平台列表内的 tag 应校验失败")
+	// 不在列表内但格式合法的 tag：保留自定义 tag，仅提示
+	tag, warnings, err = resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v9.9.9`})
+	if err != nil || tag != `v9.9.9` {
+		t.Fatalf("自定义 tag 应允许安装: tag=%q err=%v", tag, err)
 	}
-	// 平台不可用且显式指定了版本：无法校验，拒绝
+	if len(warnings) != 1 || !strings.Contains(warnings[0], `不在平台当前版本列表`) {
+		t.Fatalf("自定义 tag 应提示未命中列表: %v", warnings)
+	}
+	// 平台不可用且显式指定了版本：仍按自定义 tag 安装，不再拒绝
 	stubVersionTags(t, nil, errTestVersionTags{})
-	if _, _, err := resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v1.9.0`}); err == nil {
-		t.Fatal("平台不可用时显式版本应校验失败")
+	tag, warnings, err = resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `v1.9.0`})
+	if err != nil || tag != `v1.9.0` {
+		t.Fatalf("平台不可用时应保留自定义 tag: tag=%q err=%v", tag, err)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], `自定义 tag`) {
+		t.Fatalf("平台不可用时应给出自定义 tag 告警: %v", warnings)
+	}
+	// 非法 tag 仍拒绝（防止空格 / 路径字符注入镜像地址）
+	if _, _, err = resolveStoreAppVersion(versionTagApp(), versionTagSpec(), &StoreApplyRequest{Version: `bad tag/with:slash`}); err == nil {
+		t.Fatal("非法 tag 应校验失败")
 	}
 }
 

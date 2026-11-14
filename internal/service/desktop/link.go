@@ -48,18 +48,26 @@ type linkOutcome struct {
 
 // linkCache 探测结果缓存（进程内，单飞：同一时刻只允许一个探测在跑）。
 type linkCacheState struct {
-	mu      sync.Mutex
-	valid   bool
-	at      time.Time
-	outcome linkOutcome
+	mu         sync.Mutex
+	cond       *sync.Cond
+	valid      bool
+	probing    bool
+	generation uint64
+	at         time.Time
+	outcome    linkOutcome
 }
 
 var linkCache linkCacheState
+
+func init() {
+	linkCache.cond = sync.NewCond(&linkCache.mu)
+}
 
 // invalidateLinkProbe 作废缓存（Configure 变更地址 / 口令时调用）。
 func invalidateLinkProbe() {
 	linkCache.mu.Lock()
 	linkCache.valid = false
+	linkCache.generation++
 	linkCache.at = time.Time{}
 	linkCache.outcome = linkOutcome{}
 	linkCache.mu.Unlock()
@@ -114,22 +122,37 @@ func checkOf(checks []desktopdata.Check, key string) *desktopdata.Check {
 	return nil
 }
 
-// probeLink 带缓存地执行一次链路探测。
+// probeLink 带缓存与单飞地执行一次链路探测。
 func probeLink(opt Options) linkOutcome {
 	linkCache.mu.Lock()
-	if linkCache.valid && time.Since(linkCache.at) < linkProbeTTL {
-		outcome := linkCache.outcome
-		linkCache.mu.Unlock()
-		return outcome
+	for {
+		if linkCache.valid && time.Since(linkCache.at) < linkProbeTTL {
+			outcome := linkCache.outcome
+			linkCache.mu.Unlock()
+			return outcome
+		}
+		if linkCache.probing {
+			// 已有探测在跑：等它结束，再回到循环判断结果是否可用。
+			linkCache.cond.Wait()
+			continue
+		}
+		break
 	}
+	generation := linkCache.generation
+	linkCache.probing = true
 	linkCache.mu.Unlock()
 
 	outcome := runLinkProbe(opt)
 
 	linkCache.mu.Lock()
-	linkCache.outcome = outcome
-	linkCache.at = time.Now()
-	linkCache.valid = true
+	// 探测期间配置被改过：旧参数的结果不能写回缓存，让等待者重新探测。
+	if linkCache.generation == generation {
+		linkCache.outcome = outcome
+		linkCache.at = time.Now()
+		linkCache.valid = true
+	}
+	linkCache.probing = false
+	linkCache.cond.Broadcast()
 	linkCache.mu.Unlock()
 	return outcome
 }

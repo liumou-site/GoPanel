@@ -48,9 +48,13 @@ export function useInstallDrawer(
   } = installDb;
   const [planning, setPlanning] = useState(false);
   const [executing, setExecuting] = useState(false);
-  const { taskId, setTaskId, handleTaskSuccess, handleTaskFail } =
-    useInstallTask(onInstalled);
   const [autoStart, setAutoStart] = useState(true);
+  const { taskId, setTaskId, handleTaskSuccess, handleTaskFail } =
+    useInstallTask(onInstalled, {
+      installType,
+      appType: detail?.type,
+      autoStart,
+    });
   const { permissionsConfirmed, setPermissionsConfirmed } =
     useInstallPermissions();
   const [channel, setChannel] = useState("");

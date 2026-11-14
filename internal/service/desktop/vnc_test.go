@@ -118,6 +118,61 @@ func TestVNCCredentialFromConfig(t *testing.T) {
 	}
 }
 
+// TestVNCCredentialUsesRuntimePassword 面板自己的进程存活时必须用运行时随机口令，
+// 不能回退到通常为空的 vnc_password。
+func TestVNCCredentialUsesRuntimePassword(t *testing.T) {
+	vncState.mu.Lock()
+	originProc, originPassword := vncState.proc, vncState.password
+	vncState.proc = &vncProcess{done: make(chan struct{})}
+	vncState.password = `runtime-pass`
+	vncState.mu.Unlock()
+	t.Cleanup(func() {
+		vncState.mu.Lock()
+		vncState.proc, vncState.password = originProc, originPassword
+		vncState.mu.Unlock()
+	})
+
+	if got := vncCredential(Options{VNCPassword: ``}); got != `runtime-pass` {
+		t.Fatalf(`应使用运行时口令，实际 %q`, got)
+	}
+}
+
+// TestVNCCredentialFallsBackWhenProcessDead 进程已退出时不能继续复用旧随机口令。
+func TestVNCCredentialFallsBackWhenProcessDead(t *testing.T) {
+	done := make(chan struct{})
+	close(done)
+	vncState.mu.Lock()
+	originProc, originPassword := vncState.proc, vncState.password
+	vncState.proc = &vncProcess{done: done}
+	vncState.password = `stale-pass`
+	vncState.mu.Unlock()
+	t.Cleanup(func() {
+		vncState.mu.Lock()
+		vncState.proc, vncState.password = originProc, originPassword
+		vncState.mu.Unlock()
+	})
+
+	if got := vncCredential(Options{VNCPassword: ` config-pass `}); got != `config-pass` {
+		t.Fatalf(`进程退出后应回退配置口令，实际 %q`, got)
+	}
+}
+
+// TestVNCProcessAlive done 关闭前存活、关闭后死亡。
+func TestVNCProcessAlive(t *testing.T) {
+	done := make(chan struct{})
+	proc := &vncProcess{done: done}
+	if !vncProcessAlive(proc) {
+		t.Fatal(`done 未关闭时应判为存活`)
+	}
+	close(done)
+	if vncProcessAlive(proc) {
+		t.Fatal(`done 关闭后应判为死亡`)
+	}
+	if vncProcessAlive(nil) {
+		t.Fatal(`nil 句柄应判为死亡`)
+	}
+}
+
 // TestHostIsLoopback 只把真正的回环写法判成回环（host.docker.internal 不是）。
 func TestHostIsLoopback(t *testing.T) {
 	for _, addr := range []string{`127.0.0.1:5900`, `localhost:5900`, `[::1]:5900`} {

@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import {
   ApartmentOutlined,
+  AppstoreAddOutlined,
   AppstoreOutlined,
   CloudServerOutlined,
   ClusterOutlined,
@@ -194,6 +195,14 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
             summary.dns_accounts_fail,
         },
       ]),
+    },
+    {
+      title: "应用数据库",
+      value: summary.store_apps,
+      icon: <AppstoreAddOutlined />,
+      color: "var(--accent-3)",
+      to: "/manager/store",
+      toLabel: "应用商店 · 应用市场",
     },
     {
       title: "已安装应用",

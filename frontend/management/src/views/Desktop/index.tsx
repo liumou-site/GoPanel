@@ -109,7 +109,7 @@ export default function DesktopManager() {
         showIcon
         className="desktop-alert"
         message="远程桌面等价于坐在宿主机前操作"
-        description="进入桌面后可执行该图形会话内的一切操作（含打开终端）。准入沿用宿主终端白名单，来源 IP 不在名单内时既不能签发票据也不能建立连接；连接过程与断开均记录审计日志。"
+        description="进入桌面后可执行该图形会话内的一切操作（含打开终端）。准入沿用宿主终端白名单，来源 IP 不在名单内时既不能签发票据也不能建立连接；连接建立与断开均记录审计日志。"
       />
 
       <DocsBanner />

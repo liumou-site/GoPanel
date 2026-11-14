@@ -70,14 +70,14 @@ func (q *AppQueryRequest) Normalize() {
 	}
 }
 
-// MatchesKeyword 判断应用是否命中关键字（名称/标识/简介/标签）
+// MatchesKeyword 判断应用是否命中关键字（名称/标识/简介/标签/分类/作者/发布者）
 func (q *AppQueryRequest) MatchesKeyword(m *App) bool {
 	keyword := strings.ToLower(strings.TrimSpace(q.Keyword))
 	if keyword == `` {
 		return true
 	}
 	haystack := strings.ToLower(strings.Join([]string{
-		m.Ident, m.Name, m.Summary, m.Tags, m.Category, m.Author,
+		m.Ident, m.Name, m.Summary, m.Tags, m.Category, m.Author, m.Publisher,
 	}, ` `))
 	return strings.Contains(haystack, keyword)
 }

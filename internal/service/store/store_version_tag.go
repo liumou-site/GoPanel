@@ -168,21 +168,28 @@ func resolveStoreAppVersion(app *storedata.App, spec *StoreAppSpec, req *StoreAp
 	return result.Tags[0].Name, nil, nil
 }
 
-// resolveExplicitStoreVersion 校验用户选定的 tag 确实存在于平台列表
+// resolveExplicitStoreVersion 校验用户选定 / 手填的 tag：
+//   - 先按 Docker tag 规则做格式校验，杜绝空串与非法字符进入镜像地址；
+//   - 平台列表可用时优先命中列表，未命中仍允许按自定义 tag 尝试安装；
+//   - 平台列表不可用（网络 / 令牌）时不阻断，直接采用自定义 tag并返回告警。
 func resolveExplicitStoreVersion(tag string, result *StoreRepoTagsResult, fetchErr error) (string, []string, error) {
+	tag = strings.TrimSpace(tag)
+	if err := validateStoreImageTag(tag); err != nil {
+		return ``, nil, fmt.Errorf(`版本 tag %q 不合法: %w`, tag, err)
+	}
 	if fetchErr != nil || result == nil || len(result.Tags) == 0 {
 		reason := `平台版本列表不可用`
 		if fetchErr != nil {
 			reason = fetchErr.Error()
 		}
-		return ``, nil, fmt.Errorf(`校验版本 tag 失败: %s`, reason)
+		return tag, []string{fmt.Sprintf(`获取平台版本列表失败（%s），本次按自定义 tag %s 尝试安装`, reason, tag)}, nil
 	}
 	for _, item := range result.Tags {
 		if item.Name == tag {
 			return tag, nil, nil
 		}
 	}
-	return ``, nil, fmt.Errorf(`版本 tag %s 不在项目 tag 列表中，请刷新版本列表后重新选择`, tag)
+	return tag, []string{fmt.Sprintf(`自定义 tag %s 不在平台当前版本列表中，将按该 tag 尝试安装`, tag)}, nil
 }
 
 // storeVersionFallbackWarnings 平台不可用时给出「按注册版本安装」的提示

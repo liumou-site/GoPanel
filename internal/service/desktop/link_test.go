@@ -7,6 +7,7 @@ package desktop
 import (
 	"net"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -67,6 +68,7 @@ func TestCheckLinkOK(t *testing.T) {
 	addr, _ := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
 		_, _ = c.Write(NewInstruction(`nop`).Encode())
 		_, _ = c.Write(NewInstruction(`size`, `0`, `1280`, `800`).Encode())
+		_, _ = c.Write(NewInstruction(`blob`, `0`, `0`, `0`, `0`, `AAAA`).Encode())
 	})
 	invalidateLinkProbe()
 	t.Cleanup(invalidateLinkProbe)
@@ -140,10 +142,36 @@ func TestCheckLinkWarnWhenNotVerified(t *testing.T) {
 	}
 }
 
+// TestProbeLinkSingleFlight 并发探测必须合并成一次 guacd 握手，不能每个请求各建一条。
+func TestProbeLinkSingleFlight(t *testing.T) {
+	addr, hits := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
+		time.Sleep(200 * time.Millisecond)
+		_, _ = c.Write(NewInstruction(`blob`, `0`, `0`, `0`, `0`, `AAAA`).Encode())
+	})
+	invalidateLinkProbe()
+	t.Cleanup(invalidateLinkProbe)
+
+	opt := Options{GuacdAddr: addr, VNCAddr: `127.0.0.1:5999`}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if outcome := probeLink(opt); !outcome.ok {
+				t.Errorf(`并发探测失败: %s`, outcome.reason)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := atomic.LoadInt32(hits); got != 1 {
+		t.Fatalf(`并发探测建连次数 = %d，期望 1`, got)
+	}
+}
+
 // TestProbeLinkCache 10 秒缓存：页面轮询不能把 guacd 打成短连接风暴。
 func TestProbeLinkCache(t *testing.T) {
 	addr, hits := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
-		_, _ = c.Write(NewInstruction(`sync`, `1`).Encode())
+		_, _ = c.Write(NewInstruction(`blob`, `0`, `0`, `0`, `0`, `AAAA`).Encode())
 	})
 	invalidateLinkProbe()
 	t.Cleanup(invalidateLinkProbe)

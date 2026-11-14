@@ -47,6 +47,9 @@ func resolveStoreDevChannel(enabled bool, tag string) (storeChannelOptions, erro
 // validateStoreImageTag 校验滚动标签可作为镜像 tag：Docker 只允许字母、数字、
 // 下划线、点与中划线，首字符不能是点或中划线，长度上限 128。
 func validateStoreImageTag(tag string) error {
+	if tag == `` {
+		return fmt.Errorf(`镜像标签不能为空`)
+	}
 	if len(tag) > 128 {
 		return fmt.Errorf(`滚动标签 %s 过长（最多 128 个字符）`, tag)
 	}

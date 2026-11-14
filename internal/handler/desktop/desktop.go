@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 	sshdata "cnb.cool/liumou178/GoPanel/internal/model/ssh"
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -95,7 +96,7 @@ func (h *Handler) Ticket(c *gin.Context) {
 	if !desktopGuard(c) {
 		return
 	}
-	ticket, expires, err := desktopsvc.IssueTicket()
+	ticket, expires, err := desktopsvc.IssueTicket(c.GetString(middleware.CtxUserID))
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return

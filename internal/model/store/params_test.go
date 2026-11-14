@@ -57,7 +57,7 @@ func TestAppQueryRequestNormalize(t *testing.T) {
 }
 
 func TestMatchesKeyword(t *testing.T) {
-	app := &App{Ident: "nginx", Name: "Nginx Proxy", Summary: "web server", Tags: "proxy,http", Category: "web", Author: "team"}
+	app := &App{Ident: "nginx", Name: "Nginx Proxy", Summary: "web server", Tags: "proxy,http", Category: "web", Author: "team", Publisher: "Acme"}
 	cases := []struct {
 		keyword string
 		want    bool
@@ -68,6 +68,7 @@ func TestMatchesKeyword(t *testing.T) {
 		{"  proxy ", true},
 		{"web server", true},
 		{"team", true},
+		{"acme", true}, // 发布者也参与关键字搜索
 		{"redis", false},
 	}
 	for _, tc := range cases {

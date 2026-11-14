@@ -31,5 +31,21 @@ func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
 	if specErr != nil {
 		return nil, fmt.Errorf(`应用描述解析失败: %w`, specErr)
 	}
-	return storeAppVersionTagsCached(app, spec)
+	result, err := storeAppVersionTagsCached(app, spec)
+	if err != nil {
+		// 版本列表是可选项：远端网络 / 令牌不可用时不再让接口 500，
+		// 返回空列表与原因，安装向导仍允许用户手填自定义 tag。
+		repoURL := storeAppRepoURL(app)
+		platform := ``
+		if target, parseErr := parseStoreRepoTarget(repoURL); parseErr == nil {
+			platform = target.Platform
+		}
+		return &StoreRepoTagsResult{
+			RepoURL:  repoURL,
+			Platform: platform,
+			Tags:     []StoreRepoTag{},
+			Warning:  err.Error(),
+		}, nil
+	}
+	return result, nil
 }

@@ -1,8 +1,8 @@
 // Package dashboard 首页仪表盘统计服务。
 //
 // 统计面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、
-// 主机节点、堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 资源），
-// 供首页统计卡片展示。
+// 主机节点、堡垒机主机、DNS 账号、数据库实例、应用数据库、已安装应用、
+// Docker 资源），供首页统计卡片展示。
 package dashboard
 
 import (
@@ -17,6 +17,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/hostnode"
 	"cnb.cool/liumou178/GoPanel/internal/repository/proxy"
 	"cnb.cool/liumou178/GoPanel/internal/repository/sshhost"
+	"cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 	"cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
 	"cnb.cool/liumou178/GoPanel/internal/repository/upstream"
 
@@ -88,6 +89,9 @@ func (s *Service) Summary() (*dashboarddata.Summary, error) {
 		return nil, err
 	}
 	if out.Databases, err = database.New().Count(nil); err != nil {
+		return nil, err
+	}
+	if out.StoreApps, err = storeapp.New().Count(); err != nil {
 		return nil, err
 	}
 	if out.InstalledApps, err = storeinstalled.New().Count(nil); err != nil {

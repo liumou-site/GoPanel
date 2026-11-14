@@ -112,6 +112,7 @@ func TestAwaitFirstFrame(t *testing.T) {
 		addr, _ := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
 			_, _ = c.Write(NewInstruction(`nop`).Encode())
 			_, _ = c.Write(NewInstruction(`size`, `0`, `1280`, `800`).Encode())
+			_, _ = c.Write(NewInstruction(`blob`, `0`, `0`, `0`, `0`, `AAAA`).Encode())
 		})
 		session, err := dialGuacd(addr, clientInfo{Width: 1280, Height: 800, DPI: 96}, nil)
 		if err != nil {
@@ -120,6 +121,22 @@ func TestAwaitFirstFrame(t *testing.T) {
 		defer func() { _ = session.Close() }()
 		if err := session.AwaitFirstFrame(time.Second); err != nil {
 			t.Fatalf(`应读到首帧: %v`, err)
+		}
+	})
+
+	t.Run(`size 控制指令不算首帧`, func(t *testing.T) {
+		addr, _ := startFakeGuacd(t, func(c net.Conn, _ *instructionReader) {
+			_, _ = c.Write(NewInstruction(`size`, `0`, `1280`, `800`).Encode())
+			_, _ = c.Write(NewInstruction(`error`, `519`, `Unable to connect to VNC server`).Encode())
+		})
+		session, err := dialGuacd(addr, clientInfo{Width: 1280, Height: 800, DPI: 96}, nil)
+		if err != nil {
+			t.Fatalf(`握手失败: %v`, err)
+		}
+		defer func() { _ = session.Close() }()
+		err = session.AwaitFirstFrame(time.Second)
+		if err == nil || !strings.Contains(err.Error(), `Unable to connect to VNC server`) {
+			t.Fatalf(`size 不应掩盖后续 error: %v`, err)
 		}
 	})
 

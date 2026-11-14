@@ -1,6 +1,7 @@
 /** 编排项目左侧列表（自 ComposeTab 拆出，控制单文件行数） */
-import { Button, Card, Empty, Space, Tag } from "antd";
-import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { useState } from "react";
+import { Button, Card, Empty, Input, Space, Tag } from "antd";
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import type { DockerComposeItem } from "@/types/docker/response";
 import { formatRelativeTime } from "@/utils/format";
 import { statusMeta } from "./composeMeta";
@@ -22,6 +23,18 @@ export default function ComposeProjectList({
   onRefresh,
   onCreate,
 }: Props) {
+  const [keyword, setKeyword] = useState("");
+  const query = keyword.trim().toLowerCase();
+  const visible = query
+    ? projects.filter((p) => {
+        const meta = statusMeta[p.status];
+        return (
+          p.name.toLowerCase().includes(query) ||
+          (meta?.label || p.status).toLowerCase().includes(query)
+        );
+      })
+    : projects;
+
   return (
     <Card
       size="small"
@@ -51,10 +64,20 @@ export default function ComposeProjectList({
         </Space>
       }
     >
-      {projects.length === 0 && !loading && (
-        <Empty description="暂无编排项目" />
+      <Input
+        allowClear
+        prefix={<SearchOutlined />}
+        placeholder="搜索编排项目名称 / 状态"
+        value={keyword}
+        onChange={(e) => setKeyword(e.target.value)}
+        style={{ marginBottom: 10 }}
+      />
+      {visible.length === 0 && !loading && (
+        <Empty
+          description={query ? "未找到匹配的编排项目" : "暂无编排项目"}
+        />
       )}
-      {projects.map((p) => {
+      {visible.map((p) => {
         const meta = statusMeta[p.status] || {
           color: "default",
           label: p.status,

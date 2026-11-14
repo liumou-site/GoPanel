@@ -25,8 +25,11 @@ import type { InputStream } from "@philipab/guacamole-common";
 /** 连接状态（与终端页一致的四态） */
 export type DesktopConnState = "connecting" | "connected" | "closed" | "error";
 
-/** Guacamole.Client 的已连接状态码（0 空闲 / 1 连接中 / 2 等待 / 3 已连接） */
+/** Guacamole.Client 的连接状态码（0 空闲 / 1 连接中 / 2 等待 / 3 已连接 / 4 断开中 / 5 已断开） */
+const CLIENT_STATE_IDLE = 0;
 const CLIENT_STATE_CONNECTED = 3;
+const CLIENT_STATE_DISCONNECTING = 4;
+const CLIENT_STATE_DISCONNECTED = 5;
 
 /** 初始画布尺寸夹取范围（与后端 desktopMinSize/desktopMaxSize 对齐） */
 const MIN_CANVAS = 640;
@@ -70,6 +73,7 @@ export function useGuacamole({
   const [pendingClipboard, setPendingClipboard] = useState("");
   const clientRef = useRef<Client | null>(null);
   const clipboardRef = useRef(true);
+  const connectedRef = useRef(false);
 
   /** 远端剪贴板 → 本机（非安全上下文或无权限时暂存，由页面提供手动复制） */
   const applyRemoteClipboard = useCallback((text: string) => {
@@ -97,6 +101,7 @@ export function useGuacamole({
     const tunnel = new WebSocketTunnel(tunnelPath);
     const client = new Client(tunnel);
     clientRef.current = client;
+    connectedRef.current = false;
 
     const display = client.getDisplay();
     const canvas = display.getElement();
@@ -118,10 +123,23 @@ export function useGuacamole({
     display.onresize = () => fit();
 
     client.onstatechange = (next) => {
-      if (next !== CLIENT_STATE_CONNECTED) return;
-      setState("connected");
-      fit();
-      canvas.focus();
+      if (next === CLIENT_STATE_CONNECTED) {
+        connectedRef.current = true;
+        setState("connected");
+        fit();
+        canvas.focus();
+        return;
+      }
+      // 已建立过连接后收到空闲 / 断开中 / 已断开：必须落到 closed，
+      // 否则服务端或 WS 关闭时页面会一直显示「已连接」。
+      if (
+        connectedRef.current &&
+        (next === CLIENT_STATE_IDLE ||
+          next === CLIENT_STATE_DISCONNECTING ||
+          next === CLIENT_STATE_DISCONNECTED)
+      ) {
+        setState("closed");
+      }
     };
     client.onerror = (status) => {
       setState("error");

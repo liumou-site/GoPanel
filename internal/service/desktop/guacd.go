@@ -196,7 +196,8 @@ func (s *guacdSession) Read() (*Instruction, error) {
 //
 // 为什么不能拿「握手成功」当画面可用：guacd 的 ready 在参数校验之前就发了，
 // VNC 连不上 / 口令不对同样能走到这一步 —— 真正的结论要它随后发来的是绘图
-// 指令还是 error。nop 是纯保活，跳过。
+// 指令还是 error。nop 是纯保活，跳过；size / cursor / sync 等控制指令也不能
+// 当首帧，否则会掩盖稍后到达的认证失败。
 //
 // 只在探测里用：会话用完即 Close，所以这里的读超时不会影响正常泵接。
 func (s *guacdSession) AwaitFirstFrame(timeout time.Duration) error {
@@ -218,8 +219,12 @@ func (s *guacdSession) AwaitFirstFrame(timeout time.Duration) error {
 			continue
 		case `error`:
 			return fmt.Errorf(`远程桌面网关返回错误: %s`, instructionErrorText(instruction))
-		default:
+		case `blob`, `img`, `png`, `jpeg`, `webp`:
+			// 只有真正的画面数据才算首帧；size / cursor / sync 等是控制指令，
+			// 它们可能先于 VNC 认证失败出现，不能作为「画面可用」的证据。
 			return nil
+		default:
+			continue
 		}
 	}
 }

@@ -11,6 +11,7 @@
 package desktop
 
 import (
+	"net"
 	"net/http"
 	"strconv"
 	"sync"
@@ -20,6 +21,8 @@ import (
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
+	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 )
 
 const (
@@ -80,7 +83,8 @@ func (w *wsWriter) writePing() error {
 // Serve 处理远程桌面请求：核销票据 → 准备 VNC → 握手 guacd → 升级 WS → 泵接。
 // 升级前的失败以 error 返回（由调用方写 JSON 响应）；升级成功后接管连接并返回 nil。
 func Serve(w http.ResponseWriter, r *http.Request) error {
-	if err := consumeTicket(r.URL.Query().Get(`ticket`)); err != nil {
+	ticketInfo, err := consumeTicketInfo(r.URL.Query().Get(`ticket`))
+	if err != nil {
 		return err
 	}
 	opt := currentOptions()
@@ -112,6 +116,8 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 	if err := writer.writeText(NewInstruction(``, sessionUUID()).Encode()); err != nil {
 		return nil
 	}
+	recordDesktopSession(r, ticketInfo.UserID,
+		`远程桌面会话建立（display `+opt.Display+`）`, http.StatusSwitchingProtocols, 0)
 	diag := &pumpDiag{}
 	logger.Info(`远程桌面会话建立`,
 		zap.String(`remote`, r.RemoteAddr),
@@ -142,6 +148,9 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 		zap.String(`last_opcode`, diag.lastOpcode()),
 		zap.String(`guacd_error`, diag.guacdError()),
 		zap.String(`ws_error`, diag.wsError()))
+	recordDesktopSession(r, ticketInfo.UserID,
+		`远程桌面会话结束（`+endedBy+`，`+time.Since(started).Round(time.Second).String()+`）`,
+		http.StatusOK, time.Since(started))
 	// 组合识别：网关侧报错 + 「guacd 视角的采集地址还是回环」→ 八成是
 	// guacd 跑在容器里（容器内的 127.0.0.1 指向容器自身）。卡片与票据错误
 	// 里都会提示，但这条会话是已经建立过的，日志里同样要留下修法。
@@ -152,6 +161,32 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 			zap.String(`fix`, linkHint(opt)))
 	}
 	return nil
+}
+
+// recordDesktopSession 把会话建立/断开写入操作审计（WS 路由本身不带登录态，
+// 用户身份由签发票据时带入）。审计写入异步，不阻塞泵接。
+func recordDesktopSession(r *http.Request, userID, message string, status int, cost time.Duration) {
+	operationlog.Svc().Record(operationlog.Entry{
+		Category:  ngingdata.OperationCategoryWrite,
+		Action:    ngingdata.OperationActionDesktopSession,
+		UserID:    userID,
+		Method:    r.Method,
+		Path:      `/api/desktop/ws`,
+		Status:    status,
+		Message:   message,
+		IP:        requestIP(r),
+		UserAgent: r.UserAgent(),
+		CostMs:    cost.Milliseconds(),
+	})
+}
+
+// requestIP 取来源 IP（RemoteAddr 优先，解析失败时保留原值）。
+func requestIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 // keepAlive 周期性发送 WS ping 保活。

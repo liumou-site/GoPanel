@@ -91,6 +91,7 @@ func ActionOptions() []operationlog.Option {
 		{Value: ngingdata.OperationActionCreate, Label: `新增/执行`},
 		{Value: ngingdata.OperationActionUpdate, Label: `修改`},
 		{Value: ngingdata.OperationActionDelete, Label: `删除`},
+		{Value: ngingdata.OperationActionDesktopSession, Label: `远程桌面会话`},
 		{Value: ngingdata.OperationActionBlockLock, Label: `锁定拦截`},
 		{Value: ngingdata.OperationActionBlockEntry, Label: `安全入口拦截`},
 		{Value: ngingdata.OperationActionBlockAuth, Label: `未登录拦截`},

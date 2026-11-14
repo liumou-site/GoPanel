@@ -39,7 +39,12 @@ func startX11VNCArgs(opt Options, port, passwdFile string) []string {
 func vncCredential(opt Options) string {
 	vncState.mu.Lock()
 	defer vncState.mu.Unlock()
-	if vncState.proc != nil && vncState.password != `` {
+	return vncCredentialLocked(opt)
+}
+
+// vncCredentialLocked 是持有 vncState.mu 时的口令选择逻辑。
+func vncCredentialLocked(opt Options) string {
+	if vncState.proc != nil && vncProcessAlive(vncState.proc) && vncState.password != `` {
 		return vncState.password
 	}
 	return strings.TrimSpace(opt.VNCPassword)

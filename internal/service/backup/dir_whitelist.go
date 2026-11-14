@@ -75,6 +75,11 @@ func validateDirRestoreTarget(raw string) (string, error) {
 	if trimmed == `` {
 		return ``, ErrPathNotAllowed
 	}
+	// 还原清单属于不可信输入：只接受绝对路径，避免 `../../etc` 经 Abs 后
+	// 逃到白名单根之外（/home 等大根目录尤其容易被相对路径穿透）。
+	if !filepath.IsAbs(trimmed) {
+		return ``, ErrPathNotAllowed
+	}
 	abs, err := filepath.Abs(trimmed)
 	if err != nil || abs == string(filepath.Separator) {
 		return ``, ErrPathNotAllowed

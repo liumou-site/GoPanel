@@ -34,6 +34,7 @@ const (
 // ticket 票据内容。
 type ticket struct {
 	Expires time.Time // 过期时刻
+	UserID  string    // 签发票据的登录用户（用于会话审计；WS 路由本身不带鉴权头）
 }
 
 var (
@@ -44,7 +45,8 @@ var (
 // IssueTicket 签发一次性远程桌面票据，返回票据与过期时间（Unix 秒）。
 // 环境不满足（未启用 / 非 Linux root / 无桌面 / 缺依赖）时直接拒绝签发，
 // 让前端在管理页就拿到可读原因，而不是等到 WS 建立后才失败。
-func IssueTicket() (string, int64, error) {
+// userID 会随票据带入 WS 会话审计。
+func IssueTicket(userID string) (string, int64, error) {
 	opt := currentOptions()
 	if err := preflight(opt); err != nil {
 		return ``, 0, err
@@ -66,7 +68,7 @@ func IssueTicket() (string, int64, error) {
 	token := hex.EncodeToString(buf)
 	expires := time.Now().Add(ticketTTL)
 	ticketMu.Lock()
-	tickets[token] = ticket{Expires: expires}
+	tickets[token] = ticket{Expires: expires, UserID: strings.TrimSpace(userID)}
 	// 顺带清理过期票据，避免长期运行下的内存增长
 	now := time.Now()
 	for k, t := range tickets {
@@ -78,11 +80,17 @@ func IssueTicket() (string, int64, error) {
 	return token, expires.Unix(), nil
 }
 
-// consumeTicket 核销票据（单次有效）。
+// consumeTicket 核销票据（单次有效），保留错误返回给只关心成败的调用方。
 func consumeTicket(token string) error {
+	_, err := consumeTicketInfo(token)
+	return err
+}
+
+// consumeTicketInfo 核销票据并返回票内信息（用户 ID 用于审计）。
+func consumeTicketInfo(token string) (ticket, error) {
 	token = strings.TrimSpace(token)
 	if token == `` {
-		return ErrTicketInvalid
+		return ticket{}, ErrTicketInvalid
 	}
 	ticketMu.Lock()
 	t, ok := tickets[token]
@@ -91,10 +99,10 @@ func consumeTicket(token string) error {
 	}
 	ticketMu.Unlock()
 	if !ok {
-		return ErrTicketInvalid
+		return ticket{}, ErrTicketInvalid
 	}
 	if time.Now().After(t.Expires) {
-		return ErrTicketExpired
+		return ticket{}, ErrTicketExpired
 	}
-	return nil
+	return t, nil
 }

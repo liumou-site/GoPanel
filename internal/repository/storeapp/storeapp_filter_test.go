@@ -80,3 +80,41 @@ func TestAppQueryNormalizeCategory(t *testing.T) {
 }
 
 func strPtr(value string) *string { return &value }
+
+// TestStoreAppKeywordCoversAuthorPublisher 关键字 SQL 预筛必须覆盖作者 / 发布者 /
+// 分类，否则服务层 MatchesKeyword 永远收不到这些行。
+func TestStoreAppKeywordCoversAuthorPublisher(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+	apps := []*storedata.App{
+		{Ident: `authorkw`, Name: `Author Match`, RepoKey: `local`, Category: `工具`, Author: `Alice`},
+		{Ident: `pubkw`, Name: `Publisher Match`, RepoKey: `local`, Category: `工具`, Publisher: `Acme`},
+		{Ident: `catekw`, Name: `Category Match`, RepoKey: `local`, Category: `observability`},
+	}
+	for _, app := range apps {
+		if err := repo.Upsert(app); err != nil {
+			t.Fatalf("Upsert 失败: %v", err)
+		}
+	}
+
+	cases := []struct {
+		name    string
+		keyword string
+		want    string
+	}{
+		{name: "作者", keyword: `alice`, want: `authorkw`},
+		{name: "发布者", keyword: `acme`, want: `pubkw`},
+		{name: "分类", keyword: `observ`, want: `catekw`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rows, err := repo.List(&storedata.AppQueryRequest{Keyword: c.keyword})
+			if err != nil {
+				t.Fatalf("查询失败: %v", err)
+			}
+			if len(rows) != 1 || rows[0].Ident != c.want {
+				t.Fatalf("命中异常: got %v want %s", rows, c.want)
+			}
+		})
+	}
+}

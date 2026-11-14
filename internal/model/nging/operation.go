@@ -40,17 +40,18 @@ const (
 
 // 动作标识（action 列取值，前端按此做筛选项与文案映射）
 const (
-	OperationActionLogin       = `login`       // 登录成功
-	OperationActionLoginFail   = `login_fail`  // 登录失败
-	OperationActionLogout      = `logout`      // 登出
-	OperationActionCreate      = `create`      // 新增
-	OperationActionUpdate      = `update`      // 修改
-	OperationActionDelete      = `delete`      // 删除
-	OperationActionBlockLock   = `block_lock`  // 登录失败锁定拦截
-	OperationActionBlockEntry  = `block_entry` // 安全入口拦截
-	OperationActionBlockAuth   = `block_auth`  // 未登录 / 会话失效拦截
-	OperationActionBlockOther  = `block_other` // 其它拦截（IP 白名单、Host 白名单等）
-	OperationActionUnspecified = `other`       // 未归类（兜底）
+	OperationActionLogin          = `login`           // 登录成功
+	OperationActionLoginFail      = `login_fail`      // 登录失败
+	OperationActionLogout         = `logout`          // 登出
+	OperationActionCreate         = `create`          // 新增
+	OperationActionUpdate         = `update`          // 修改
+	OperationActionDelete         = `delete`          // 删除
+	OperationActionBlockLock      = `block_lock`      // 登录失败锁定拦截
+	OperationActionBlockEntry     = `block_entry`     // 安全入口拦截
+	OperationActionBlockAuth      = `block_auth`      // 未登录 / 会话失效拦截
+	OperationActionBlockOther     = `block_other`     // 其它拦截（IP 白名单、Host 白名单等）
+	OperationActionDesktopSession = `desktop_session` // 远程桌面会话建立 / 断开
+	OperationActionUnspecified    = `other`           // 未归类（兜底）
 )
 
 // OperationLog 操作日志（nging_operation_log）

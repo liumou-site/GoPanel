@@ -230,7 +230,11 @@ func buildStoreAppQuery(db *gorm.DB, query *storedata.AppQueryRequest) *gorm.DB 
 	}
 	if keyword := strings.TrimSpace(query.Keyword); keyword != `` {
 		like := `%` + keyword + `%`
-		tx = tx.Where(`name LIKE ? OR ident LIKE ? OR summary LIKE ? OR tags LIKE ?`, like, like, like, like)
+		// 与 service 层 MatchesKeyword 的字段保持一致：应用名 / 标识 / 简介 /
+		// 标签 / 分类 / 作者 / 发布者都必须参与 SQL 预筛，否则作者、发布者
+		// 关键字会在这里被提前筛掉，永远到不了服务层。
+		tx = tx.Where(`name LIKE ? OR ident LIKE ? OR summary LIKE ? OR tags LIKE ? OR category LIKE ? OR author LIKE ? OR publisher LIKE ?`,
+			like, like, like, like, like, like, like)
 	}
 	return tx
 }

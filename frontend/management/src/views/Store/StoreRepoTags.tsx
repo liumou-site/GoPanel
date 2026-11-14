@@ -9,7 +9,7 @@
  * 「应用注册的版本」，只提示不阻断安装。
  */
 import { useEffect, useState } from "react";
-import { Alert, Select, Spin, Tag, Typography } from "antd";
+import { Alert, AutoComplete, Spin, Tag, Typography } from "antd";
 import type { StoreAppItem, StoreRepoTagsResult } from "@/types/store/response";
 import { getStoreAppTags } from "@/api/store";
 import { reportError } from "@/utils/error";
@@ -122,6 +122,11 @@ export default function StoreRepoTags({
       isPackaged(tag.name) ? "，商店版本" : ""
     }）`,
   }));
+  const hint = error || result?.warning || "";
+  const emptyHint =
+    !hint && result && result.tags.length === 0
+      ? "平台暂未返回版本 tag，可直接输入自定义 tag"
+      : "";
 
   return (
     <div style={{ marginBottom: 16 }}>
@@ -132,38 +137,43 @@ export default function StoreRepoTags({
           style={{ fontWeight: 400, marginLeft: 8 }}
         >
           实时获取自{platformLabel}
-          {result
+          {result && result.tags.length > 0
             ? `（${result.source === "registry" ? "制品库实际镜像 tag" : "项目 Git tag"}，共 ${result.tags.length} 个）`
             : ""}
         </Typography.Text>
       </div>
       {loading ? (
         <Spin size="small" />
-      ) : error ? (
-        <Alert
-          type="warning"
-          showIcon
-          message={error}
-          description={
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {error.includes("令牌")
-                ? "制品库镜像 tag 需要 CNB 访问令牌：请配置 GOPANEL_CNB_TOKEN 后重试；"
-                : "实际镜像 tag 列表暂不可用："}
-              本次按应用注册的版本
-              {registeredVersion ? `（${registeredVersion}）` : ""}
-              安装，不再用仓库 Git tag 冒充镜像版本
-            </Typography.Text>
-          }
-        />
-      ) : result && result.tags.length > 0 ? (
+      ) : (
         <>
-          <Select
-            showSearch={{ optionFilterProp: "value" }}
+          {hint || emptyHint ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 8 }}
+              message={hint || emptyHint}
+              description={
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {hint.includes("令牌")
+                    ? "制品库镜像 tag 需要 CNB 访问令牌：可配置 GOPANEL_CNB_TOKEN 后重试；"
+                    : ""}
+                  也可直接输入自定义 tag 安装，不再强制使用应用注册版本
+                  {registeredVersion ? `（${registeredVersion}）` : ""}。
+                </Typography.Text>
+              }
+            />
+          ) : null}
+          <AutoComplete
             value={version || undefined}
-            style={{ maxWidth: 420 }}
-            placeholder="选择安装版本"
-            onChange={onVersionChange}
             options={options}
+            style={{ maxWidth: 420, width: "100%" }}
+            placeholder="选择版本，或直接输入自定义 tag"
+            onChange={(value) => onVersionChange(value || "")}
+            filterOption={(input, option) =>
+              String(option?.value || "")
+                .toLowerCase()
+                .includes(input.toLowerCase())
+            }
           />
           <Typography.Paragraph
             type="secondary"
@@ -173,20 +183,15 @@ export default function StoreRepoTags({
             {result?.source === "registry"
               ? "，列表取自制品库实际存在的镜像（镜像清理后 tag 会同步消失）"
               : ""}
-            ；默认选最新
+            ；也可以手动输入列表外的自定义 tag
             {(detail.image_tag_keys || []).length > 0
               ? "，原「镜像标签」参数已自动合并，不再单独展示"
               : ""}
             。应用注册版本
             {registeredVersion ? `（${registeredVersion}）` : ""}
-            仅在列表不可用时兜底
+            仅作为未填写版本时的兜底
           </Typography.Paragraph>
         </>
-      ) : (
-        <Typography.Text type="secondary">
-          该平台暂未发布版本 tag，将使用应用注册的版本
-          {registeredVersion ? `（${registeredVersion}）` : ""}
-        </Typography.Text>
       )}
     </div>
   );

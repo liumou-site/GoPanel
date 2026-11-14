@@ -1,7 +1,7 @@
 /** 已安装应用卡片：图标 + 运行状态 + 版本/端口标签 + 已安装时长 + 电源/卸载操作。
  *  日志 / 参数这类「查看类」快捷入口跟在标题右侧的标签行，避免全挤到下方操作区把卡片撑高。 */
 import { Button, Tag, Tooltip } from "antd";
-import { FolderOpenOutlined } from "@ant-design/icons";
+import { ArrowUpOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import { openWorkDirInFileManager } from "./workDirJump";
 import {
   AppstoreOutlined,
@@ -107,7 +107,13 @@ export default function InstalledCard({
               runStateTag(item.run_state)
             )}
             {item.status === "failed" ? <Tag color="red">异常</Tag> : null}
-            {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
+            {item.upgradable ? (
+              <Tooltip title="商店有新版本，可重新安装升级">
+                <Tag color="orange" icon={<ArrowUpOutlined />}>
+                  可升级
+                </Tag>
+              </Tooltip>
+            ) : null}
             {/* 部署形态标签：二进制应用由 systemd 管理（与容器应用区分） */}
             {item.type === "binary" ? (
               <Tag color="purple">二进制</Tag>
@@ -150,13 +156,9 @@ export default function InstalledCard({
         ))}
         {ports.slice(0, 3).map((p) => {
           const url = buildPortAccessURL(accessAddress, p.port, p.type);
-          // 非 Web 端口直接展示协议（TCP / UDP），Web 端口统一显示「端口：X」并被链接包裹
-          const label =
-            p.type === "udp"
-              ? `UDP：${p.port}`
-              : p.type === "tcp"
-                ? `TCP：${p.port}`
-                : `端口：${p.port}`;
+          // 非 Web 端口（tcp / udp）只展示纯端口号；Web 端口才拼接可点击链接
+          const web = p.type === "http" || p.type === "https";
+          const label = web ? `端口：${p.port}` : String(p.port);
           return url ? (
             <a
               key={p.port}

@@ -96,8 +96,8 @@ func TestRealChain(t *testing.T) {
 	if opcodes[`size`] == 0 {
 		t.Fatal(`未收到 size 指令，画面链路未建立`)
 	}
-	if opcodes[`img`]+opcodes[`png`]+opcodes[`blob`]+opcodes[`sync`] == 0 {
-		t.Fatal(`未收到任何画面指令（img/png/blob/sync），VNC 画面未送达`)
+	if opcodes[`img`]+opcodes[`png`]+opcodes[`blob`] == 0 {
+		t.Fatal(`未收到任何画面指令（img/png/blob），VNC 画面未送达`)
 	}
 }
 
@@ -122,7 +122,7 @@ func TestRealWSBridge(t *testing.T) {
 	}))
 	defer server.Close()
 
-	ticket, expiresIn, err := IssueTicket()
+	ticket, expiresIn, err := IssueTicket(`e2e`)
 	if err != nil || ticket == `` || expiresIn <= 0 {
 		t.Fatalf(`签发失败: %q %d %v`, ticket, expiresIn, err)
 	}
@@ -177,7 +177,7 @@ func TestRealWSBridge(t *testing.T) {
 	if seen[`size`] == 0 {
 		t.Fatal(`WS 未收到 size 指令`)
 	}
-	if seen[`blob`]+seen[`png`]+seen[`img`]+seen[`sync`] == 0 {
+	if seen[`blob`]+seen[`png`]+seen[`img`] == 0 {
 		t.Fatal(`WS 未收到任何画面指令`)
 	}
 
