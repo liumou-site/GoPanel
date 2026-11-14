@@ -29,14 +29,18 @@ import (
 
 // 上报节奏与超时
 const (
-	// FirstDelay 启动后首次上报的延迟（等迁移与商店同步先跑完）
-	FirstDelay = 2 * time.Minute
-	// Interval 心跳间隔（版本变化不靠这个间隔发现，升级后会主动触发一次）
-	Interval = 6 * time.Hour
 	// requestTimeout 单次上报超时（统计端不可达时不能拖住任何东西）
 	requestTimeout = 15 * time.Second
 	// maxReportApps 单次上报最多携带的应用条目（与统计端接收上限一致）
 	maxReportApps = 500
+)
+
+// 上报节奏（包级 var 仅为可测性：单测把节奏调到毫秒级验证循环起停，生产不变）。
+var (
+	// FirstDelay 启动后首次上报的延迟（等迁移与商店同步先跑完）
+	FirstDelay = 2 * time.Minute
+	// Interval 心跳间隔（版本变化不靠这个间隔发现，升级后会主动触发一次）
+	Interval = 6 * time.Hour
 )
 
 // Reporter 上报器（进程内单例，Start 幂等）。

@@ -1,5 +1,32 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-14 测试：补齐统计服务端单测并接入 chromedp 无头浏览器 E2E
+
+1. 统计服务端（statistics 形态）补测：
+   - 上报限流器（ipLimiter）固定窗口 / 窗口滚动 / 过期 GC 与 429 路径首次有覆盖；
+   - 统计站 SPA 托管（Site.Handler）HTTP 级行为：无扩展名路由回退 index、带
+     静态扩展名缺失 404 不回退 HTML、磁盘目录优先嵌入产物、按路径的缓存策略头、
+     产物可用性（Available）判定；
+   - 数据共享生产者（datashare.Reporter）从零到全：载荷组装与应用清单截断、
+     httptest 假统计端的成功 / 非 200（状态码入错 + 正文截断）/ 连接失败 /
+     共享关闭跳过 / 缺安装 ID 跳过分支、Status 映射、心跳循环在共享关闭时自动
+     退出（FirstDelay / Interval 转包级 var 以便单测注入毫秒节奏，生产默认不变），
+     并接入 goleak 门禁（本包首处，循环残留即测试失败）；
+   - 商店统计客户端（store_stats_client）：信封解析、data 为 null 回空、
+     非 200 / 坏 JSON 报错、缓存命中 / 过期 / 换键不命中、取数降级返回空 map、
+     按安装次数的稳定排序与视图回填；
+   - 查询层（query）：Trend 缺天补 0 与天数兜底（缺省 30、上限 100）、
+     SortAppsByIdent 归一化计数排序（入参不被原地修改）。
+2. 无头浏览器 E2E（构建标签 e2e，本地手动）：
+   `go test -tags e2e ./internal/server/ -run TestStatisticsSiteE2E -v` ——
+   起真实统计站（gin + SQLite + 真实前端产物 frontend/statistics/dist），
+   浏览器渲染后断言概览安装数与应用排行；前端产物缺失时退回内联 stub 页
+   （同接口语义，链路等价）。浏览器发现按优先级：lightpanda（Zig 无头浏览器，
+   测试自动起 `serve` 并经 chromedp/remote CDP 接入）→ Chrome / Chromium
+   （CHROME_PATH 或 PATH 常见名）；都没有时明确跳过、不静默假装通过。
+3. 依赖：新增 github.com/chromedp/chromedp（E2E 专用，正常构建不参与）。
+4. 版本：backend 0.11.23 → 0.11.24。
+
 ### 2026-11-14 CI：下线 32 位 ARM（arm-softfloat）构建，修复 AI 助手 param_count 门禁
 
 1. dev-binary「后端交叉编译」自 AI 助手接入（a2d6613 引入 eino）后，

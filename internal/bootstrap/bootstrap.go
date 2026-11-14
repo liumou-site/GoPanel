@@ -33,7 +33,7 @@ type Info struct {
 // 真正的注入目标是下面的 buildVersion / buildCommit / buildTime / buildDate /
 // buildPackage 包级变量。
 var build = Info{
-	Version:   "0.11.23",
+	Version:   "0.11.24",
 	Commit:    "unknown",
 	BuildTime: "unknown",
 	BuildDate: "unknown",
@@ -46,7 +46,7 @@ var build = Info{
 // 「字面量初始化的字符串变量」，写成 `buildVersion = build.Version` 一样会被忽略。
 // 因此默认值写死在此，与上面的 build 结构体保持一致（build 仍是 gvt 锚点）。
 var (
-	buildVersion = "0.11.23"
+	buildVersion = "0.11.24"
 	buildCommit  = "unknown"
 	buildTime    = "unknown"
 	buildDate    = "unknown"
