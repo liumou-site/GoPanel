@@ -1,5 +1,25 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-14 商店：同步阶段版本落库扩展到 GitHub / Gitee / CNB，GitHub 拉取补强
+
+1. 商店同步阶段的「实际版本」落库（`store_app.image_tag`）从 CNB 制品库应用
+   扩展到项目地址可识别的全部应用：GitHub / Gitee / CNB 托管的应用同步时拉取
+   项目 Git tag，写入最新的**版本形** tag（dev / latest 等滚动标签不算版本，
+   避免「镜像 dev」这类无意义展示）；安装版本 == 镜像标签，安装时该版本即
+   镜像 tag。制品库应用口径不变（只认制品库实际存在的镜像 tag）。
+2. 查询失败（无令牌 / 网络 / 平台无版本形 tag）时清空该字段，展示回退应用
+   注册的 version —— 与制品库应用同口径，不拿可能已过期的旧值误导用户。
+3. GitHub / Gitee tags 请求统一带 `per_page=100`：此前 GitHub 不带参数默认
+   每页 30 条，超过 30 个 tag 的仓库取不到完整列表。两平台排序相反（GitHub
+   最新在前、Gitee 最旧在前），单页取数只对 tag 总数不超过页容量的仓库完整。
+4. 新增 GitHub 访问令牌环境变量 `GOPANEL_GITHUB_TOKEN`：tags 接口匿名访问
+   限流 60 次/小时，商店同步按应用逐个请求容易撞限，配置令牌（classic /
+   fine-grained PAT 均可）后提升到 5000 次/小时。
+5. 应用卡片金色「镜像 x.y.z」标签的悬停说明同步改为「同步时从制品库 /
+   项目仓库查到的实际版本」。
+6. 版本：backend 0.11.21 → 0.11.22，management 0.12.17 → 0.12.18，
+   statistics 0.1.4 → 0.1.5（management 包版本变更联动统计站集合）。
+
 ### 2026-11-13 CI：检查线 run 不再 --pull=always，凭据隔离覆盖到 run
 
 1. `scripts/cnb/gvt-hook-check.sh`：检查容器 `run` 删掉 `--pull=always`。

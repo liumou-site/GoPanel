@@ -2,6 +2,8 @@
 package service
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -15,12 +17,12 @@ func TestParseStoreRepoTarget(t *testing.T) {
 		apiURL   string
 		wantErr  bool
 	}{
-		{name: "github 带协议", url: "https://github.com/gohugoio/hugo", platform: "github", slug: "gohugoio/hugo", apiURL: "https://api.github.com/repos/gohugoio/hugo/tags"},
-		{name: "github 裸地址", url: "github.com/owner/repo", platform: "github", slug: "owner/repo", apiURL: "https://api.github.com/repos/owner/repo/tags"},
-		{name: "github .git 后缀", url: "https://github.com/owner/repo.git", platform: "github", slug: "owner/repo", apiURL: "https://api.github.com/repos/owner/repo/tags"},
-		{name: "github 大写域名", url: "HTTPS://GITHUB.COM/owner/repo/", platform: "github", slug: "owner/repo", apiURL: "https://api.github.com/repos/owner/repo/tags"},
-		{name: "gitee 带协议", url: "https://gitee.com/owner/repo", platform: "gitee", slug: "owner/repo", apiURL: "https://gitee.com/api/v5/repos/owner/repo/tags"},
-		{name: "gitee .git 后缀", url: "gitee.com/owner/repo.git/", platform: "gitee", slug: "owner/repo", apiURL: "https://gitee.com/api/v5/repos/owner/repo/tags"},
+		{name: "github 带协议", url: "https://github.com/gohugoio/hugo", platform: "github", slug: "gohugoio/hugo", apiURL: "https://api.github.com/repos/gohugoio/hugo/tags?per_page=100"},
+		{name: "github 裸地址", url: "github.com/owner/repo", platform: "github", slug: "owner/repo", apiURL: "https://api.github.com/repos/owner/repo/tags?per_page=100"},
+		{name: "github .git 后缀", url: "https://github.com/owner/repo.git", platform: "github", slug: "owner/repo", apiURL: "https://api.github.com/repos/owner/repo/tags?per_page=100"},
+		{name: "github 大写域名", url: "HTTPS://GITHUB.COM/owner/repo/", platform: "github", slug: "owner/repo", apiURL: "https://api.github.com/repos/owner/repo/tags?per_page=100"},
+		{name: "gitee 带协议", url: "https://gitee.com/owner/repo", platform: "gitee", slug: "owner/repo", apiURL: "https://gitee.com/api/v5/repos/owner/repo/tags?per_page=100"},
+		{name: "gitee .git 后缀", url: "gitee.com/owner/repo.git/", platform: "gitee", slug: "owner/repo", apiURL: "https://gitee.com/api/v5/repos/owner/repo/tags?per_page=100"},
 		{name: "cnb 两级", url: "https://cnb.cool/owner/repo", platform: "cnb", slug: "owner/repo", apiURL: "https://cnb.cool/owner/repo/-/git/tags"},
 		{name: "cnb 三级 namespace", url: "https://cnb.cool/liumou_site/Panel/PanelStore", platform: "cnb", slug: "liumou_site/Panel/PanelStore", apiURL: "https://cnb.cool/liumou_site/Panel/PanelStore/-/git/tags"},
 		{name: "cnb 树页地址", url: "https://cnb.cool/owner/repo/-/tree/master", platform: "cnb", slug: "owner/repo", apiURL: "https://cnb.cool/owner/repo/-/git/tags"},
@@ -63,6 +65,31 @@ func TestParseStoreRepoTargetHost(t *testing.T) {
 		if target.Host != tc.host {
 			t.Fatalf("%s 的平台基址应为 %s，实际 %s", tc.url, tc.host, target.Host)
 		}
+	}
+}
+
+// TestStoreTagHTTPGetAuthorization 令牌非空时携带 Bearer 鉴权头，空令牌不带
+func TestStoreTagHTTPGetAuthorization(t *testing.T) {
+	var gotAuth string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get(`Authorization`)
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer server.Close()
+
+	if _, err := storeTagHTTPGet(server.URL, `gh-token-123`); err != nil {
+		t.Fatalf("带令牌请求失败: %v", err)
+	}
+	if gotAuth != `Bearer gh-token-123` {
+		t.Fatalf("应携带 Bearer 鉴权头，实际 %q", gotAuth)
+	}
+
+	gotAuth = `preset`
+	if _, err := storeTagHTTPGet(server.URL, `  `); err != nil {
+		t.Fatalf("空令牌请求失败: %v", err)
+	}
+	if gotAuth != `` {
+		t.Fatalf("空令牌不应携带鉴权头，实际 %q", gotAuth)
 	}
 }
 

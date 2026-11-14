@@ -6,6 +6,9 @@
 //  2. 仓库没有任何 tag 时回落 CNB 制品库的镜像 tag（见 store_repo_tags_registry.go，
 //     需要配置访问令牌）。
 //
+// GitHub / Gitee 请求统一带 per_page 提升单页容量（storeTagFetchPageSize）；
+// GitHub 匿名限流 60 次/小时，配置 GOPANEL_GITHUB_TOKEN 可提升额度。
+//
 // 触发条件只看「能否识别出项目地址」：应用声明了 repository 就按平台拉取，
 // 未声明时用描述文件所在仓库主页兜底（自注册方式），**不再要求 open_source**——
 // 否则平台上未声明开源的存量应用永远拿不到版本列表，只能安装注册版本。
@@ -18,6 +21,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -27,6 +32,13 @@ const storeTagHTTPTimeout = 20 * time.Second
 
 // storeTagLimit 单次返回的版本数量上限（最新在前）
 const storeTagLimit = 50
+
+// storeTagFetchPageSize tags 接口单次请求的每页容量（GitHub / Gitee 均支持
+// per_page 且上限 100，此前不带参数：GitHub 默认只返回 30 条）。本地排序 +
+// 截断到 storeTagLimit，单页取数只对 tag 总数不超过页容量的仓库是完整的；
+// 两平台排序相反 —— GitHub 最新在前（首页即最新 tag），Gitee 最旧在前
+// （超出页容量会漏最新 tag，与此前不带参数时的默认行为一致）。
+const storeTagFetchPageSize = 100
 
 // 版本列表的取数来源（StoreRepoTagsResult.Source）
 const (
@@ -47,6 +59,16 @@ type StoreRepoTagsResult struct {
 	Platform string         `json:"platform"` // 平台标识（github / gitee / cnb）
 	Source   string         `json:"source"`   // 取数来源（git / registry）
 	Tags     []StoreRepoTag `json:"tags"`     // tag 列表（最新在前，上限 storeTagLimit）
+}
+
+// storeGitHubTokenEnv GitHub 访问令牌环境变量：tags 接口匿名访问限流 60 次/小时，
+// 商店同步会按应用逐个请求，配置令牌（classic / fine-grained PAT 均可）后
+// 提升到 5000 次/小时
+const storeGitHubTokenEnv = `GOPANEL_GITHUB_TOKEN` // #nosec G101 -- 常量是环境变量名而非令牌值，令牌由 os.Getenv 运行时读取
+
+// storeGitHubToken 返回可用的 GitHub 访问令牌（未配置时为空串）
+func storeGitHubToken() string {
+	return strings.TrimSpace(os.Getenv(storeGitHubTokenEnv))
 }
 
 // storeRepoTarget 从项目地址解析出的平台与接口信息。
@@ -122,7 +144,8 @@ func parseStoreRepoTarget(repoURL string) (*storeRepoTarget, error) {
 	}
 }
 
-// storeRepoTargetOf 校验 owner/repo 并拼出 tags 接口地址
+// storeRepoTargetOf 校验 owner/repo 并拼出 tags 接口地址（统一带 per_page，
+// 见 storeTagFetchPageSize）
 func storeRepoTargetOf(platform, owner, repo, apiPattern string) (*storeRepoTarget, error) {
 	if owner == `` || repo == `` {
 		return nil, fmt.Errorf(`无法从项目地址识别 %s 仓库（应为 %s.com/<owner>/<repo>）`,
@@ -133,7 +156,8 @@ func storeRepoTargetOf(platform, owner, repo, apiPattern string) (*storeRepoTarg
 		Platform: platform,
 		Slug:     owner + `/` + repo,
 		Host:     host,
-		APIURL:   fmt.Sprintf(apiPattern, owner, repo),
+		APIURL: fmt.Sprintf(apiPattern, owner, repo) +
+			`?per_page=` + strconv.Itoa(storeTagFetchPageSize),
 	}
 	if platform == `gitee` {
 		target.Host = `https://gitee.com`
@@ -187,7 +211,13 @@ func fetchStoreGitTags(target *storeRepoTarget) ([]StoreRepoTag, error) {
 	if target.Platform == `cnb` {
 		return fetchStoreCNBGitTags(target)
 	}
-	body, err := storeTagHTTPGet(target.APIURL)
+	// GitHub 匿名访问限流 60 次/小时（商店同步按应用逐个请求，容易撞限），
+	// 配置了令牌时带上；Gitee 暂无此压力，保持匿名
+	token := ``
+	if target.Platform == `github` {
+		token = storeGitHubToken()
+	}
+	body, err := storeTagHTTPGet(target.APIURL, token)
 	if err != nil {
 		return nil, err
 	}
@@ -208,8 +238,9 @@ func fetchStoreGitTags(target *storeRepoTarget) ([]StoreRepoTag, error) {
 	return tags, nil
 }
 
-// storeTagHTTPGet 请求 tags 接口（JSON 响应；与商店文件拉取同一套超时/UA/限流约定）
-func storeTagHTTPGet(target string) ([]byte, error) {
+// storeTagHTTPGet 请求 tags 接口（JSON 响应；与商店文件拉取同一套超时/UA/限流约定）。
+// token 非空时携带 Bearer 鉴权头（GitHub 令牌提升限流额度，见 storeGitHubToken）。
+func storeTagHTTPGet(target, token string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), storeTagHTTPTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
@@ -218,6 +249,9 @@ func storeTagHTTPGet(target string) ([]byte, error) {
 	}
 	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
 	req.Header.Set(`accept`, `application/json`)
+	if token = strings.TrimSpace(token); token != `` {
+		req.Header.Set(`Authorization`, `Bearer `+token)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil || resp == nil {
 		return nil, err
