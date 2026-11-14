@@ -278,19 +278,26 @@ if [ "$CHECK_ONLY" = "1" ]; then
 fi
 
 # ---------- 3. 架构判断 ----------
-# 约定：GoPanel-linux-<arch>，32 位 arm 追加 -softfloat（与 build-binaries.sh 产物一致）
+# 约定：GoPanel-linux-<arch>。32 位 ARM 已下线（2026-11-14）：依赖链里的
+# bytedance/sonic 不支持 32 位架构，官方不再产出 arm-softfloat 包。
 detect_arch() {
 	case "$(uname -m)" in
 		x86_64|amd64) echo "amd64" ;;
 		aarch64|arm64) echo "arm64" ;;
-		armv7l|armv7|armhf|arm) echo "arm-softfloat" ;;
+		armv7l|armv7|armhf|arm) return 2 ;;
 		*) return 1 ;;
 	esac
 }
 
 if [ -z "${GOPANEL_ARCH:-}" ]; then
-	if ! ARCH="$(detect_arch)"; then
-		error "不支持的 CPU 架构：$(uname -m)，目前仅提供 linux-amd64 / linux-arm64 / linux-arm-softfloat"
+	ARCH="$(detect_arch)"
+	_arch_rc="$?"
+	if [ "$_arch_rc" = "2" ]; then
+		error "32 位 ARM（$(uname -m)）已不再提供官方包：依赖链（eino→bytedance/sonic）不支持 32 位架构，仅提供 linux-amd64 / linux-arm64"
+		exit 1
+	fi
+	if [ "$_arch_rc" != "0" ]; then
+		error "不支持的 CPU 架构：$(uname -m)，目前仅提供 linux-amd64 / linux-arm64"
 		exit 1
 	fi
 else
@@ -298,8 +305,7 @@ else
 fi
 case "$ARCH" in
 	amd64|arm64) ;;
-	arm*softfloat*|armv7*|arm) ARCH="arm-softfloat" ;;
-	*) error "不支持的架构：$ARCH"; exit 1 ;;
+	*) error "不支持的架构：$ARCH（32 位 ARM 已下线，仅提供 amd64 / arm64）"; exit 1 ;;
 esac
 
 # ---------- 4. 拼接下载链接 ----------

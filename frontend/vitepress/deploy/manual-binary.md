@@ -12,7 +12,8 @@
 |------|----------|
 | x86_64 / amd64 | `GoPanel-linux-amd64.tar.gz` |
 | aarch64 / arm64 | `GoPanel-linux-arm64.tar.gz` |
-| armv7 / armhf | `GoPanel-linux-arm-softfloat.tar.gz` |
+
+> 32 位 ARM（armv7 / armhf）自 2026-11-14 起不再提供官方包：依赖链（eino→bytedance/sonic）不支持 32 位架构。
 
 也可以直接命令行下载（把 `<tag>` 换成具体版本号）：
 

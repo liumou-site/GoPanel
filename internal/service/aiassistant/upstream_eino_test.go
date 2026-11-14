@@ -39,9 +39,11 @@ func TestStreamChatEino(t *testing.T) {
 		}
 		return nil
 	}
-	answer, calls, usage, err := (&Service{}).streamChat(context.Background(), &ResolvedConfig{
-		BaseURL: srv.URL, APIKey: `test-key`, Model: `test-model`,
-	}, []aidata.UpstreamMessage{{Role: `user`, Content: `查一下`}}, nil, emit)
+	answer, calls, usage, err := (&Service{}).streamChat(context.Background(), streamChatParams{
+		rc:       &ResolvedConfig{BaseURL: srv.URL, APIKey: `test-key`, Model: `test-model`},
+		messages: []aidata.UpstreamMessage{{Role: `user`, Content: `查一下`}},
+		emit:     emit,
+	})
 	if err != nil {
 		t.Fatalf(`streamChat 失败：%v`, err)
 	}

@@ -88,7 +88,7 @@
 #      改了构建逻辑而产物没更新是隐蔽故障，全量构建每次都会覆盖到。
 # ============================================================
 
-# dev 三架构二进制输入：Go 源码 + 依赖 + config + 管理端产物（go:embed）+ 安装脚本
+# dev 多架构二进制输入：Go 源码 + 依赖 + config + 管理端产物（go:embed）+ 安装脚本
 .paths-binary:
   - "**/*.go"
   - "*.go"
@@ -154,7 +154,7 @@
 # ============================================================
 #  dev 二进制构建 + 发布（ISSUE #238；2026-10-03 ISSUE #3 起拆明细步骤）
 #
-#  master push 时用**原生交叉编译**构建三架构二进制
+#  master push 时用**原生交叉编译**构建两架构二进制
 #  （go 的 GOOS/GOARCH，不用 buildx / QEMU，ISSUE #238），
 #  发布到 Release `dev` 版本（每次覆盖同名附件）。
 #  （2026-09-30 起这是 dev 线**唯一**的代码产物。）
@@ -166,7 +166,7 @@
 #    ② 前端编译        build-binaries.sh（SKIP_BACKEND=1）
 #                      → frontend/management/dist（go:embed 的嵌入目标）
 #    ③ 后端依赖安装    build-binaries.sh（SKIP_FRONTEND=1 SKIP_COMPILE=1）→ 仅 go mod download
-#    ④ 后端编译        build-binaries.sh（SKIP_FRONTEND=1 SKIP_DEPS=1）→ dist/ 三架构二进制
+#    ④ 后端编译        build-binaries.sh（SKIP_FRONTEND=1 SKIP_DEPS=1）→ dist/ 两架构二进制
 #    ⑤ 上传 Release    dev-binary-publish.sh（dist/ 来自 ④）
 #  ②③④ 三个开关的组合都是「少做已经做过的事、绝不少做该做的事」：
 #    · ②只做前端段（前端依赖 ①做过；Go 与它无关，整段跳过）；
@@ -247,7 +247,7 @@
     bash scripts/cnb/stage-time.sh "后端依赖安装（go mod download）" \
       env BINARY_SKIP_FRONTEND=1 BINARY_SKIP_COMPILE=1 bash scripts/cnb/build-binaries.sh
 
-# 后端交叉编译：三架构产出 dist/（go GOOS/GOARCH，零 QEMU / buildx）
+# 后端交叉编译：多架构产出 dist/（go GOOS/GOARCH，零 QEMU / buildx）
 .dev-build-backend-compile-cnb: &dev-build-backend-compile-cnb
   name: 后端编译
   script: |

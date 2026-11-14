@@ -2,7 +2,7 @@
 # ============================================================
 #  CNB dev（master push）二进制构建 —— 薄封装
 #
-#  自 2026-09-30（ISSUE #238）起，三架构二进制构建统一走**原生交叉编译**，
+#  自 2026-09-30（ISSUE #238）起，多架构二进制构建统一走**原生交叉编译**，
 #  不再使用 buildx 多平台（也不需要 QEMU / docker-container builder）：
 #  见 scripts/cnb/build-binaries.sh 头部说明（Go 的 GOOS/GOARCH 天生支持
 #  任意架构，一条原生 arm64 构建机即可出全 amd64 / arm64 / arm/v7）。

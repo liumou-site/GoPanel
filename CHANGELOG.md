@@ -1,5 +1,27 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-14 CI：下线 32 位 ARM（arm-softfloat）构建，修复 AI 助手 param_count 门禁
+
+1. dev-binary「后端交叉编译」自 AI 助手接入（a2d6613 引入 eino）后，
+   arm-softfloat（GOARCH=arm）必红：依赖链 `internal/service/aiassistant →
+   cloudwego/eino/schema → bytedance/sonic`，而 sonic 在 32 位架构上编译期
+   故意报错（`_Sonic_Not_Support_32Bit_Arch` 哨兵常量，compat 回退路径同样
+   拦截），无任何规避构建标签；eino 最新稳定版（v0.9.23）的 schema 同样
+   无条件导入 sonic。经决策：下线 32 位 ARM 官方构建。
+2. 构建目标下线 `arm:7`：`build-binaries.sh` 的 `TARGET_PLATFORMS` 默认改为
+   `"amd64 arm64"`，删除 arm→`-softfloat` 产物后缀特判与宿主机 arm/v7 构建
+   行；通用的 `<GOARCH>[:<GOARM>]` 目标格式解析保留（将来如需变体目标可直接用）。
+3. `check-dev-multistage.sh` 门禁反转：由「断言 arm-softfloat 产物必须在场」
+   改为「断言其必须不存在」，防止目标清单被加回 `arm:7`。
+4. `scripts/install.sh`：32 位 ARM（armv7/armhf）检测改为显式报错（说明已
+   停止提供与原因），`GOPANEL_ARCH` 手工指定 32 位同样拒绝；amd64 / arm64
+   安装行为不变。
+5. AI 助手 `streamChat` 参数收敛为 `streamChatParams` 结构体（5 参 → 2 参，
+   过 param_count 门禁——上一笔 push 的 gvt-backend 即因此失败）。
+6. 文档同步：部署文档（下载/手动安装/环境要求/FAQ/快速开始/自建发布包/
+   技术栈）移除 armv7 行并注明下线原因与时间；CI 配置注释口径改为两架构。
+7. 版本：backend 0.11.22 → 0.11.23。
+
 ### 2026-11-14 商店：同步阶段版本落库扩展到 GitHub / Gitee / CNB，GitHub 拉取补强
 
 1. 商店同步阶段的「实际版本」落库（`store_app.image_tag`）从 CNB 制品库应用

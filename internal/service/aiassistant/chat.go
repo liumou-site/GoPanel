@@ -38,7 +38,9 @@ func (s *Service) Chat(ctx context.Context, opts ChatOptions) error {
 	tools := s.ToolDefs()
 	usage := &aidata.Usage{}
 	for round := 0; ; round++ {
-		answer, calls, roundUsage, err := s.streamChat(ctx, rc, messages, tools, emit)
+		answer, calls, roundUsage, err := s.streamChat(ctx, streamChatParams{
+			rc: rc, messages: messages, tools: tools, emit: emit,
+		})
 		if err != nil {
 			// 上游不支持 function calling：去掉工具声明降级重试一次
 			if len(tools) > 0 && isBadRequest(err) {

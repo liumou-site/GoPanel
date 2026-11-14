@@ -1,7 +1,7 @@
 # ============================================================
-#  Tag 发布：三架构二进制 → Release 附件
+#  Tag 发布：两架构二进制 → Release 附件
 #
-#  组织自托管构建机（arm64 节点），构建三架构二进制并上传为 Release 附件。
+#  组织自托管构建机（arm64 节点），构建两架构二进制并上传为 Release 附件。
 #  （2026-09-30 起移除 Docker 镜像制作：原 buildx 多架构镜像
 #    backend/frontend/allinone/nginx-allinone 及 Harbor 推送已删除，
 #    面板仅以二进制交付，见 scripts/install.sh 安装。
@@ -13,7 +13,7 @@
 #    - 二进制:   **原生交叉编译**（go 的 GOOS/GOARCH，不用 buildx / QEMU）
 #                构建 linux-amd64/arm64/armv7 三个二进制，
 #                并上传为 CNB Release 附件（名称即 install.sh 下载的文件名）：
-#                  GoPanel-linux-amd64 / GoPanel-linux-arm64 / GoPanel-linux-arm-softfloat
+#                  GoPanel-linux-amd64 / GoPanel-linux-arm64
 #                （压缩为 .tar.gz + SHA256SUMS，见 scripts/cnb/build-binaries.sh）
 #                二进制安装见 scripts/install.sh（架构判断 + 下载 + -install 注册 systemd 服务）。
 #

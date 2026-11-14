@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  三架构 Linux 二进制构建（原生交叉编译，**不用 buildx / QEMU**）
+#  多架构 Linux 二进制构建（原生交叉编译，**不用 buildx / QEMU**）
 #
 #  被两条线共用：
 #    · dev 线（master push）→ scripts/cnb/dev-binary-build.sh
@@ -40,7 +40,6 @@
 #  ── 产物 ────────────────────────────────────────────────────
 #    dist/GoPanel-linux-amd64
 #    dist/GoPanel-linux-arm64
-#    dist/GoPanel-linux-arm-softfloat   （GOARCH=arm GOARM=7）
 #  文件名与 scripts/install.sh 的架构拼接一致，直接作为 Release 附件使用。
 #
 #  ── 压缩打包（2026-09-30，ISSUE #238 用户要求）──────────────
@@ -63,7 +62,7 @@
 #    BINARY_DIST          产物目录（默认 dist/）
 #    GO_BUILD_TAGS        编译 tag（**默认空**：全仓无 `//go:build db_sqlite`，
 #                         该 tag 是历史遗留的空开关；见变量处注释）
-#    TARGET_PLATFORMS     交叉编译目标平台（默认 "amd64 arm64 arm:7"，
+#    TARGET_PLATFORMS     交叉编译目标平台（默认 "amd64 arm64"，
 #                         依赖预取与编译**同源**，改一处即两侧同步）
 #    GOMODCACHE_DIR       两种模式统一的模块缓存目录（默认 <缓存根>/paths/pkg/mod，
 #                         与 scripts/cnb/gvt-hook-check.sh 的挂载口径同源）
@@ -176,7 +175,7 @@ GO_BUILD_TAGS="${GO_BUILD_TAGS:-}"
 #    编译阶段会再走一次网络（ISSUE #3 用户观察到的「又下了一遍」根因）。
 # 格式：<GOARCH>[:<GOARM>]，与 build_one 的调用一一对应。
 # 本机原生平台只是**附加**项，不放进这里 —— 见 ensure_go_mod_deps 的说明。
-TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64 arm:7}"
+TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64}"
 
 # 依赖源（容器模式显式注入：容器不会继承宿主机的 .npmrc）
 NPM_REGISTRY="${NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
@@ -227,7 +226,7 @@ fi
 log "工具链模式：$MODE（宿主机 go=$HAVE_HOST_GO node=$HAVE_HOST_NODE docker=$DOCKER_READY）"
 
 if [ "$MODE" = "host" ] && { [ "$HAVE_HOST_GO" != "1" ] || [ "$HAVE_HOST_NODE" != "1" ]; }; then
-	die "宿主机缺少 go 或 node，且没有可用的 docker 引擎——无法构建三架构二进制。
+	die "宿主机缺少 go 或 node，且没有可用的 docker 引擎——无法构建多架构二进制。
       · go：$([ "$HAVE_HOST_GO" = 1 ] && echo 有 || echo 缺)；node：$([ "$HAVE_HOST_NODE" = 1 ] && echo 有 || echo 缺)
       · docker：${DOCKER_BIN:-未找到}
       两条线的正常形态：
@@ -396,7 +395,7 @@ ensure_go_dirs_cmd="mkdir -p '$GO_TMP_DIR' '$GO_CACHE_DIR' '$GO_PATH_DIR' '$GOMO
 #   docker_run <镜像> <workdir> <命令串>
 #
 # ── 为什么「多条命令一次 docker run」而不是每条起一次 ──
-#  预取 / 三架构交叉编译本来就是「同一条命令换 GOOS/GOARCH」，逐条起容器
+#  预取 / 多架构交叉编译本来就是「同一条命令换 GOOS/GOARCH」，逐条起容器
 #  只是白付几次 `docker run` 的启动 + 挂载开销（缓存命中时每次 1~2s）。
 #  拼成一个 sh 脚本一次跑完：日志仍在同一处、失败立刻退出（set -e），
 #  外层 stime 照样能定位到是哪一段红的。
@@ -449,7 +448,7 @@ docker_run() {
 #     返回码 2）—— 依赖缺项时返回码非 0，由 set -e 如实暴露即可。
 # ------------------------------------------------------------
 
-# 把 TARGET_PLATFORMS（"amd64 arm64 arm:7"）转成 `GOOS/GOARCH[/GOARM]` 列表。
+# 把 TARGET_PLATFORMS（"amd64 arm64"）转成 `GOOS/GOARCH[/GOARM]` 列表。
 # 末尾**追加本机原生平台**（去重）：编译的构建列表包含宿主平台，预取必须覆盖。
 #
 # ⚠️ 原生平台 = **真正执行 go 的那台机的** GOOS/GOARCH（ISSUE #196）。
@@ -599,7 +598,7 @@ fi
 #  编出来（都是 go:embed 的嵌入目标，交给后面的 stage），**完全不碰 Go**：
 #    · 不停留 dist/、不清 dist/、不下载 Go 依赖 —— 后端三步由 ③④ 负责；
 #    · 这样「前端编译」这一步的耗时就是纯前端耗时，
-#      不会被 Go 依赖下载（几分钟）或三架构编译混进来（ISSUE #3 的初衷）。
+#      不会被 Go 依赖下载（几分钟）或多架构编译混进来（ISSUE #3 的初衷）。
 #  ⚠️ 这里**不能**用 BINARY_SKIP_FRONTEND 表达同一件事：那个开关只跳前端，
 #     Go 段照跑（实测会把整条二进制线干完，耗时全糊在「前端编译」名下）。
 # ------------------------------------------------------------
@@ -634,7 +633,7 @@ fi
 # ------------------------------------------------------------
 # 4. Go 交叉编译（核心：改 GOARCH 即可，不需要任何模拟）
 #    CGO_ENABLED=0 ⇒ 纯静态、无 libc 依赖 ⇒ 真·交叉编译
-#    产物名与 install.sh 的架构拼接一致：arm/v7 → -arm-softfloat
+#    产物名与 install.sh 的架构拼接一致：GoPanel-linux-<arch>
 # ------------------------------------------------------------
 # 依赖：默认在本步内先确保依赖就绪（本地直接跑 / release 线不受拆步影响）；
 # dev 线第 ④ 步会传 BINARY_SKIP_DEPS=1（依赖已由第 ③ 步下好）——
@@ -672,7 +671,7 @@ build_one() { # build_one <goarch> <goarm> <suffix>
 	else
 		# 容器内交叉编译：CGO_ENABLED=0 下无需任何目标架构工具链 / QEMU，
 		# 容器跑本机架构，go 自己交叉出目标架构。
-		# ⚠️ 容器模式的主路径是 build_all_container（三架构一次容器跑完），
+		# ⚠️ 容器模式的主路径是 build_all_container（全部目标一次容器跑完），
 		#    不会逐架构走到这里；保留本分支是为了 BINARY_SINGLE_ARCH 之类的
 		#    单架构排障重编，两条路径的 go 命令必须逐字一致。
 		docker_run "$GOLANG_IMAGE" /src "$ensure_go_dirs_cmd
@@ -684,7 +683,7 @@ go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' ."
 
 # 步骤级计时（ISSUE #3）：即使整脚本由外层 stage-time 计时，
 # 这里也把「每个架构」与「打包」各自的耗时打出来 ——
-# 「总时长 8 分钟」对优化没用，知道是三架构平分还是某个架构特别慢才有用。
+# 「总时长 8 分钟」对优化没用，知道是各架构平分还是某个架构特别慢才有用。
 # ⚠️ 计时器只是打印，不改变任何语义；stime 不可用时退化为不打印（不影响构建）。
 stime() { # stime <名称> <命令...>
 	_st_name="$1"
@@ -697,10 +696,10 @@ stime() { # stime <名称> <命令...>
 	return "$_st_rc"
 }
 
-# 一次容器内编完三个架构（ISSUE #196 的成本优化，不改镜像口径）：
-# 三架构本来就是「同一条 go build 换 GOOS/GOARCH」，一次 docker run 跑完即可。
+# 一次容器内编完全部目标架构（ISSUE #196 的成本优化，不改镜像口径）：
+# 多架构本来就是「同一条 go build 换 GOOS/GOARCH」，一次 docker run 跑完即可。
 build_all_container() {
-	# 每架构一行（与 TARGET_PLATFORMS 同源：suffix 由 arch 推导，口径唯一）
+	# 每架构一行（与 TARGET_PLATFORMS 同源：产物名 = GoPanel-linux-<arch>，口径唯一）
 	_cmd="$ensure_go_dirs_cmd
 export CGO_ENABLED=0
 export GOGC='${GOGC_LIMIT:-50}' GOMEMLIMIT='${GOMEMLIMIT_LIMIT:-4GiB}'
@@ -713,21 +712,17 @@ export GOGC='${GOGC_LIMIT:-50}' GOMEMLIMIT='${GOMEMLIMIT_LIMIT:-4GiB}'
 		_pf_arch="${_pf%%:*}"
 		_pf_arm=""
 		case "$_pf" in *:*) _pf_arm="${_pf#*:}" ;; esac
-		# arm/v7 → -arm-softfloat（与 install.sh 的架构拼接一致）
-		_pf_suffix=""
-		[ "$_pf_arch" = "arm" ] && _pf_suffix="-softfloat"
-		_out="$BINARY_DIST/GoPanel-linux-${_pf_arch}${_pf_suffix}"
+		_out="$BINARY_DIST/GoPanel-linux-${_pf_arch}"
 		_cmd="$_cmd echo '[cnb-build-binaries] 交叉编译 → $(basename "$_out")（GOOS=linux GOARCH=${_pf_arch}${_pf_arm:+ GOARM=$_pf_arm}）'
 GOOS=linux GOARCH='$_pf_arch' GOARM='$_pf_arm' go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' .
 "
 	done
-	stime "交叉编译（三架构，单容器）" docker_run "$GOLANG_IMAGE" /src "$_cmd"
+	stime "交叉编译（全部目标，单容器）" docker_run "$GOLANG_IMAGE" /src "$_cmd"
 }
 
 if [ "$MODE" = "host" ]; then
 	stime "交叉编译 amd64" build_one amd64 "" ""
 	stime "交叉编译 arm64" build_one arm64 "" ""
-	stime "交叉编译 arm/v7（软浮点）" build_one arm 7 "-softfloat"
 else
 	build_all_container
 fi
@@ -741,7 +736,7 @@ fi
 #       比额外拉 xz/zstd 容器更省事，也少一条可能判红的依赖路径。
 # ------------------------------------------------------------
 if [ "${BINARY_PACK:-1}" = "1" ]; then
-	# 打包耗时（ISSUE #3）：gzip 三架构 ~150MB，慢的时候和一次交叉编译同量级
+	# 打包耗时（ISSUE #3）：gzip 全部架构 ~150MB，慢的时候和一次交叉编译同量级
 	_pack_t0="$(date +%s 2>/dev/null || echo 0)"
 	log "压缩打包（gzip，产出 .tar.gz + SHA256SUMS）"
 	for raw in "$BINARY_DIST"/GoPanel-linux-*; do

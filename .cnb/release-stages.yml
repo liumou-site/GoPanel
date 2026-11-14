@@ -21,7 +21,7 @@
   script: !reference [.mirror-check-cnb, script]
 
 # 二进制构建：**原生交叉编译**（ISSUE #238）。
-# Go 的 GOOS/GOARCH 天生支持任意架构，一次本机 go build 即可出三架构二进制；
+# Go 的 GOOS/GOARCH 天生支持任意架构，一次本机 go build 即可出全部目标架构二进制；
 # 前端构建只做一次（产物与架构无关）。产物落 dist/，供下一步上传为 Release 附件。
 # 工具链来源自适应：本机有 go+node 就地执行，否则用 docker 借 golang/node 容器
 # （容器跑本机架构，交叉编译由 go 自己完成，不做任何架构模拟）。

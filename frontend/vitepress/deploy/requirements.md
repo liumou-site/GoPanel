@@ -4,7 +4,7 @@
 
 | 项目 | 要求 |
 |------|------|
-| 操作系统 | Linux（amd64 / arm64 / armv7） |
+| 操作系统 | Linux（amd64 / arm64） |
 | 内存 | 512 MB 起（SQLite + 轻量使用） |
 | 磁盘 | 1 GB 起（含数据库与日志） |
 | 数据库 | 无需额外安装：默认 SQLite；如需 MySQL 5.7+ / MariaDB 10.x+ / PostgreSQL 18+ 可自行准备并改配置 |
@@ -28,7 +28,8 @@
 |------|----------|------------|
 | x86_64 / amd64 | `GoPanel-linux-amd64.tar.gz` | `GoPanel-linux-amd64` |
 | aarch64 / arm64 | `GoPanel-linux-arm64.tar.gz` | `GoPanel-linux-arm64` |
-| armv7 / armhf | `GoPanel-linux-arm-softfloat.tar.gz` | `GoPanel-linux-arm-softfloat` |
+
+> 32 位 ARM（armv7 / armhf）自 2026-11-14 起不再提供官方包：依赖链（eino→bytedance/sonic）不支持 32 位架构。
 
 ## 端口
 

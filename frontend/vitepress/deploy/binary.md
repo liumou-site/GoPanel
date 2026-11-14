@@ -117,7 +117,8 @@ CNB 的下载地址**不支持 `latest` 别名**（`download/latest/` 直接访�
 |------|----------|
 | x86_64 / amd64 | `GoPanel-linux-amd64.tar.gz` |
 | aarch64 / arm64 | `GoPanel-linux-arm64.tar.gz` |
-| armv7 / armhf | `GoPanel-linux-arm-softfloat.tar.gz` |
+
+> 32 位 ARM（armv7 / armhf）自 2026-11-14 起不再提供官方包：依赖链（eino→bytedance/sonic）不支持 32 位架构。
 
 > Release 附件是 **`.tar.gz` 压缩包**（不是裸二进制）：二进制单架构几十 MB，
 > 压缩后体积小很多。包内就是同名的裸二进制，解压即可得：
@@ -132,7 +133,7 @@ chmod +x GoPanel-linux-amd64
 
 ## 开发版二进制（dev）
 
-master 分支每次 push 都会构建三架构二进制并发布到固定的 **dev** 版本（每次覆盖）：
+master 分支每次 push 都会构建两架构二进制并发布到固定的 **dev** 版本（每次覆盖）：
 
 ```bash
 # 直接跑开发版（当前仓库尚未发布正式 tag，latest 解析会失败，须显式 -v dev）

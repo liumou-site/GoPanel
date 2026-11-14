@@ -168,10 +168,12 @@ if [ -f "$BB" ]; then
 			bad "build-binaries.sh 缺少交叉编译要素：$pat"
 		fi
 	done
+	# 32 位 ARM 已下线（2026-11-14）：eino→bytedance/sonic 不支持 32 位架构，
+	# GOARCH=arm 编译期直接报错 —— 反向钉住，防止有人把 arm:7 加回目标清单
 	if grep -q 'softfloat' "$BB"; then
-		ok "build-binaries.sh 产出 arm 软浮点后缀（-arm-softfloat）"
+		bad "build-binaries.sh 仍包含 arm-softfloat 产物口径（32 位 ARM 已下线，eino→sonic 不支持 32 位）"
 	else
-		bad "build-binaries.sh 缺少 arm-softfloat 产物名"
+		ok "build-binaries.sh 已不再产出 arm-softfloat（32 位 ARM 下线，eino→sonic 不支持 32 位）"
 	fi
 	# 压缩打包（ISSUE #238）：tar.gz + SHA256SUMS + 默认删裸二进制
 	for pat in 'tar -czf' 'GoPanel-linux-' 'SHA256SUMS' 'BINARY_KEEP_RAW' 'BINARY_PACK'; do
@@ -1937,7 +1939,7 @@ done
 
 # ---- D2. 发版链镜像各司其职（ISSUE #196，2026-10-27 用户拍板）----
 #  镜像是三件事、三面镜像，互不顶替：
-#    · go 镜像        → build-binaries.sh 的后端预取 / 三架构交叉编译
+#    · go 镜像        → build-binaries.sh 的后端预取 / 多架构交叉编译
 #    · node 镜像      → build-binaries.sh 的前端 vite、frontend-install.sh 的 pnpm install
 #    · attachments    → release-plugin.sh 上传 Release 附件
 #                     （CNB 官方镜像的同步镜像；内容由上游同步决定，本仓库不自建；

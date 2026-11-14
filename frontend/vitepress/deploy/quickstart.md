@@ -38,7 +38,7 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 
 | 类型 | 地址 |
 |------|------|
-| 二进制 | 仓库 Releases 页面的 `GoPanel-linux-<arch>.tar.gz`（压缩包，amd64 / arm64 / armv7） |
+| 二进制 | 仓库 Releases 页面的 `GoPanel-linux-<arch>.tar.gz`（压缩包，amd64 / arm64） |
 
 ## 安装完成之后
 

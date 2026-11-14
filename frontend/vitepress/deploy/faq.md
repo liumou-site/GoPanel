@@ -12,7 +12,7 @@ A：默认 `12395`。用 `GOPANEL_PORT` 环境变量或配置文件 `server.port
 A：不需要，也不支持。程序是**单一监听端口**的管理后台，站点 / HTTPS 由外部 Nginx / Caddy 反代承载。
 
 **Q：arm64 机器能用吗？**
-A：可以。二进制发布覆盖 amd64 / arm64 / armv7（见仓库 Releases 页面的 `GoPanel-linux-<arch>` 附件）。
+A：可以。二进制发布覆盖 amd64 / arm64（见仓库 Releases 页面的 `GoPanel-linux-<arch>` 附件；32 位 ARM 已于 2026-11-14 下线）。
 
 ## 登录与账号
 

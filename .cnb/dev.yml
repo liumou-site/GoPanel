@@ -6,7 +6,7 @@
 #  「多条并行流水线」（CNB 文档《配置文件》正文：
 #  「一个事件下可包含多条 pipeline，支持数组（推荐）和对象两种写法，
 #    **多条 pipeline 会并发执行**」——push 数组的每一项 = 一条独立流水线）：
-#    · dev-binary    → 构建三架构二进制并发布到 Release `dev`
+#    · dev-binary    → 构建两架构二进制并发布到 Release `dev`
 #                      （原生交叉编译，每次 push 覆盖，ISSUE #238）
 #    · gvt-backend   → 后端规范检查（`gvt hook -m backend`）
 #    · gvt-frontend  → 前端规范检查（`gvt hook -m frontend/management`；
@@ -66,7 +66,7 @@
 #  ── 触发 ────────────────────────────────────────────────────
 #    master push → dev：**一律全量构建**（2026-11-12 起，门禁不判断文件改动）。
 #    · 三条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
-#      二进制三架构、后端规范检查、前端规范检查全部跑，宁可多跑不放过旧问题。
+#      二进制两架构、后端规范检查、前端规范检查全部跑，宁可多跑不放过旧问题。
 #    · 历史：2026-09-30（ISSUE #258）曾引入两级 ifModify「只构建有变化的部分」，
 #      但按改动裁剪输入会放过旧问题，也会出现「构建 skip、上传照跑」的假失败；
 #      该口径已退役。.cnb/dev-produce.yml 里的 .paths-* 路径集仅作留档，
@@ -90,7 +90,7 @@
 
 master:
   push:
-    # ── 流水线 ①：dev 二进制（三架构）构建 + 发布到 Release `dev` ──
+    # ── 流水线 ①：dev 二进制（两架构）构建 + 发布到 Release `dev` ──
     #  ISSUE #238：push 线原先只产 Docker 镜像，二进制只在 tag 发布时才构建；
     #  这里补上 push 线的二进制产物，发布到固定标签 **dev**，每次 push 覆盖同名附件。
     #  （2026-09-30 起 push 线**唯一**的代码产物就是二进制。）
@@ -100,8 +100,8 @@ master:
     #    amd64 / arm64 / arm/v7 三个产物，不需要多平台模拟。
     #    前端只构建一次（产物与架构无关），再跑三次 go build 落到 dist/；
     #    实现见 scripts/cnb/build-binaries.sh（dev / tag 两条线共用）；
-    #  · 产出：GoPanel-linux-amd64 / GoPanel-linux-arm64 / GoPanel-linux-arm-softfloat
-    #    （三架构，压缩为 .tar.gz + SHA256SUMS，与 scripts/install.sh 拼接的文件名一致）；
+    #  · 产出：GoPanel-linux-amd64 / GoPanel-linux-arm64
+    #    （两架构，压缩为 .tar.gz + SHA256SUMS，与 scripts/install.sh 拼接的文件名一致）；
     #  · 发布：Release 标签 dev（非 latest、标记 prerelease），
     #    附件带 --overwrite，每次 push 覆盖，不新增版本；
     #    下载地址：https://cnb.cool/<仓库>/-/releases/download/dev/GoPanel-linux-amd64
@@ -118,7 +118,7 @@ master:
           - linux
           - arm64
           - 96C512G
-      # 一律全量构建（2026-11-12 起）：不挂 ifModify，每次 push 都重建并重发三架构二进制
+      # 一律全量构建（2026-11-12 起）：不挂 ifModify，每次 push 都重建并重发两架构二进制
       env: !reference [.env-cn, dev]
       stages:
         # 构建环境自检（纯诊断、恒 exit 0）
@@ -140,7 +140,7 @@ master:
         - !reference [.dev-build-frontend-compile-cnb]
         # ③ 后端依赖安装（go mod download，让拉依赖的耗时单独可见）
         - !reference [.dev-build-backend-deps-cnb]
-        # ④ 后端编译（三架构交叉编译 → dist/）
+        # ④ 后端编译（多架构交叉编译 → dist/）
         - !reference [.dev-build-backend-compile-cnb]
         # ⑤ 上传 Release `dev`（每次覆盖同名附件）
         - !reference [.dev-release-desc-cnb]

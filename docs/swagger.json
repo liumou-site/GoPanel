@@ -20681,7 +20681,7 @@
                     "type": "string"
                 },
                 "image_tag": {
-                    "description": "同步时从镜像平台查到的实际镜像 tag（查询失败为空，展示回退 version）",
+                    "description": "同步时查到的实际版本 tag（CNB 制品库镜像 tag / 项目平台 Git tag；查询失败为空，展示回退 version）",
                     "type": "string"
                 },
                 "image_tag_keys": {

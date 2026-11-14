@@ -47,17 +47,24 @@ func newChatModel(ctx context.Context, rc *ResolvedConfig,
 	return bound, nil
 }
 
+// streamChatParams 一次流式对话的输入（收敛为单结构体，过 param_count 门禁）：
+// rc 为上游模型配置；messages / tools 为本轮对话内容与可声明工具；
+// emit 接收流式事件（文本增量等），返回错误即中断对话。
+type streamChatParams struct {
+	rc       *ResolvedConfig
+	messages []aidata.UpstreamMessage
+	tools    []aidata.UpstreamTool
+	emit     func(aidata.StreamEvent) error
+}
+
 // streamChat 通过 Eino 发起流式对话：文本增量转 delta 事件，
 // 工具调用分片聚合后交给调用方执行。返回完整回答、工具调用与用量。
-func (s *Service) streamChat(ctx context.Context, rc *ResolvedConfig,
-	messages []aidata.UpstreamMessage, tools []aidata.UpstreamTool,
-	emit func(aidata.StreamEvent) error,
-) (string, []aidata.UpstreamToolCall, *aidata.Usage, error) {
-	cm, err := newChatModel(ctx, rc, tools)
+func (s *Service) streamChat(ctx context.Context, params streamChatParams) (string, []aidata.UpstreamToolCall, *aidata.Usage, error) {
+	cm, err := newChatModel(ctx, params.rc, params.tools)
 	if err != nil {
 		return ``, nil, nil, err
 	}
-	in, err := toSchemaMessages(messages)
+	in, err := toSchemaMessages(params.messages)
 	if err != nil {
 		return ``, nil, nil, err
 	}
@@ -96,7 +103,7 @@ func (s *Service) streamChat(ctx context.Context, rc *ResolvedConfig,
 			if answer.Len() < maxBufferedAnswer {
 				answer.WriteString(chunk.Content)
 			}
-			if err = emit(aidata.StreamEvent{Type: `delta`, Text: chunk.Content}); err != nil {
+			if err = params.emit(aidata.StreamEvent{Type: `delta`, Text: chunk.Content}); err != nil {
 				return answer.String(), nil, usage, err
 			}
 		}

@@ -13,7 +13,7 @@
 #    .cnb/mirror-check.yml   国内镜像源自检 stage（打印生效地址 + 连通性探测）
 #    .cnb/dev.yml             master push → ARM64 自托管机（节点直连）
 #                             三条并行流水线：
-#                              ① dev-binary   三架构二进制 → Release `dev`
+#                              ① dev-binary   两架构二进制 → Release `dev`
 #                                 （每次覆盖，ISSUE #238）
 #                              ② gvt-backend  后端规范检查（`gvt hook -m backend`）
 #                              ③ gvt-frontend 前端规范检查（`-m frontend/management`）
@@ -28,7 +28,7 @@
 #    .cnb/pr.yml              pull_request → gvt 规范检查（PR 拦截，ISSUE #75）
 #    .cnb/pr-produce.yml      PR 线 stage/流水线片段（.pr-gvt-backend-cnb /
 #                              .pr-gvt-frontend-cnb，两条**独立流水线**）
-#    .cnb/release.yml         tag_push → 三架构二进制发版 + Release 附件
+#    .cnb/release.yml         tag_push → 两架构二进制发版 + Release 附件
 #    .cnb/release-stages.yml  release 各构建 stage 片段（被 release.yml 引用）
 #
 #  ── 触发分流 ────────────────────────────────────────────────
@@ -36,7 +36,7 @@
 #
 #    · master push → 三条并行流水线，全部落根组织 **ARM64 自托管构建机**
 #                    （runner.namespace: group + tags: [linux, arm64, 96C512G]）：
-#                    ① dev-binary 用**原生交叉编译**构建三架构二进制（go 的
+#                    ① dev-binary 用**原生交叉编译**构建两架构二进制（go 的
 #                          GOOS/GOARCH，不用 buildx / QEMU，ISSUE #238），发布到
 #                          Release 标签 **dev**（非 latest、标记 prerelease，
 #                          附件 --overwrite，**每次 push 覆盖**，ISSUE #238）：
@@ -130,7 +130,7 @@
 #                       PR 分支改动它会被 check-pr-branch-safeguards 判红）；
 #                       PR 线的片段在 .cnb/pr-produce.yml，**不要**往
 #                       pr.yml 里塞运行时配置。
-#    · tag_push     → 平台构建机 amd64 节点，构建三架构二进制并发布为 Release 附件
+#    · tag_push     → 平台构建机 amd64 节点，构建两架构二进制并发布为 Release 附件
 #
 #  ── 工具链镜像（仅 CI 内部使用，非交付物）─────────────────────
 #  · 构建期基础镜像统一走组织制品库 docker.cnb.cool/liumou_site/docker/*
@@ -166,7 +166,7 @@
 #
 #  ── 构建节点 ────────────────────────────────────────────────
 #  dev 走根组织 **ARM64 自托管构建机**（runner.namespace: group + runner.tags）：
-#   · 为什么用 ARM64 自托管机：二进制在原生 arm64 节点交叉编译三架构，
+#   · 为什么用 ARM64 自托管机：二进制在原生 arm64 节点交叉编译多架构，
 #     构建机与目标使用方（arm64 服务器）同架构；Linux 自托管节点平台仅允许
 #     arm64/aarch64 接入（x86_64 会被拒绝），与本需求天然一致。
 #   · **官方形态 = 脚本直跑宿主机**（CNB 官方文档《构建节点》「限制」原文：
@@ -185,11 +185,11 @@
 #   · PR 门禁（gvt 规范检查）与 push 线同落在**组织构建机**上：
 #       - PR 线挂 runner.namespace: group + tags，引擎用节点自带的 docker
 #         （不声明 services: [docker]，见 .cnb/pr-produce.yml）；
-#       - tag 发布仍走平台构建机 amd64 节点，构建三架构二进制
+#       - tag 发布仍走平台构建机 amd64 节点，构建两架构二进制
 #         （原生交叉编译，不需要 buildx / QEMU）。
 #
 #  ── 产物说明 ────────────────────────────────────────────────
-#    - binary: 三架构 Linux 二进制（linux-amd64 / linux-arm64 / linux-arm-softfloat，
+#    - binary: 两架构 Linux 二进制（linux-amd64 / linux-arm64，
 #               压缩为 .tar.gz + SHA256SUMS），dev 线发布到 Release `dev`、
 #               tag 线发布到对应 tag；安装见 scripts/install.sh。
 #    - 官网（VitePress，源码 frontend/vitepress/）**不再由流水线发布**：

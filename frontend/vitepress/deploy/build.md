@@ -111,7 +111,7 @@ GOPANEL_DB_TYPE=sqlite GOPANEL_DB_PATH=config/gopanel.db ./GoPanel
 
 ## 交叉编译 / 自己出发布包
 
-发布产物命名与安装脚本约定一致：`GoPanel-linux-<arch>[-softfloat]`，
+发布产物命名与安装脚本约定一致：`GoPanel-linux-<arch>`（32 位 ARM 已于 2026-11-14 下线：依赖链 eino→bytedance/sonic 不支持 32 位架构），
 官方发布时再打成同名的 `.tar.gz` 压缩包。
 
 ```bash
@@ -123,9 +123,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
   go build -ldflags "-s -w" -o GoPanel-linux-arm64 .
 
-# armv7（32 位 arm 约定加 -softfloat 后缀）
-CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 \
-  go build -ldflags "-s -w" -o GoPanel-linux-arm-softfloat .
 ```
 
 想让「面板里的版本号 / 检查更新」显示正确，可以在构建期注入：
