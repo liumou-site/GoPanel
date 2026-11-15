@@ -81,6 +81,8 @@ func IssueTicket(userID string) (string, int64, error) {
 }
 
 // consumeTicket 核销票据（单次有效），保留错误返回给只关心成败的调用方。
+//
+//nolint:unused // 保留给测试与调用方只关心成败的场景。
 func consumeTicket(token string) error {
 	_, err := consumeTicketInfo(token)
 	return err

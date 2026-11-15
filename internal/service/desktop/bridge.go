@@ -21,6 +21,7 @@ import (
 	"go.uber.org/zap"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	bridgeparams "cnb.cool/liumou178/GoPanel/internal/model/bridge"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
 )
@@ -116,8 +117,11 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 	if err := writer.writeText(NewInstruction(``, sessionUUID()).Encode()); err != nil {
 		return nil
 	}
-	recordDesktopSession(r, ticketInfo.UserID,
-		`远程桌面会话建立（display `+opt.Display+`）`, http.StatusSwitchingProtocols, 0)
+	recordDesktopSession(bridgeparams.RecordDesktopSessionParams{
+		Request: r, UserID: ticketInfo.UserID,
+		Message: `远程桌面会话建立（display ` + opt.Display + `）`,
+		Status:  http.StatusSwitchingProtocols, Cost: 0,
+	})
 	diag := &pumpDiag{}
 	logger.Info(`远程桌面会话建立`,
 		zap.String(`remote`, r.RemoteAddr),
@@ -148,9 +152,11 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 		zap.String(`last_opcode`, diag.lastOpcode()),
 		zap.String(`guacd_error`, diag.guacdError()),
 		zap.String(`ws_error`, diag.wsError()))
-	recordDesktopSession(r, ticketInfo.UserID,
-		`远程桌面会话结束（`+endedBy+`，`+time.Since(started).Round(time.Second).String()+`）`,
-		http.StatusOK, time.Since(started))
+	recordDesktopSession(bridgeparams.RecordDesktopSessionParams{
+		Request: r, UserID: ticketInfo.UserID,
+		Message: `远程桌面会话结束（` + endedBy + `，` + time.Since(started).Round(time.Second).String() + `）`,
+		Status:  http.StatusOK, Cost: time.Since(started),
+	})
 	// 组合识别：网关侧报错 + 「guacd 视角的采集地址还是回环」→ 八成是
 	// guacd 跑在容器里（容器内的 127.0.0.1 指向容器自身）。卡片与票据错误
 	// 里都会提示，但这条会话是已经建立过的，日志里同样要留下修法。
@@ -165,7 +171,8 @@ func Serve(w http.ResponseWriter, r *http.Request) error {
 
 // recordDesktopSession 把会话建立/断开写入操作审计（WS 路由本身不带登录态，
 // 用户身份由签发票据时带入）。审计写入异步，不阻塞泵接。
-func recordDesktopSession(r *http.Request, userID, message string, status int, cost time.Duration) {
+func recordDesktopSession(p bridgeparams.RecordDesktopSessionParams) {
+	r, userID, message, status, cost := p.Request, p.UserID, p.Message, p.Status, p.Cost
 	operationlog.Svc().Record(operationlog.Entry{
 		Category:  ngingdata.OperationCategoryWrite,
 		Action:    ngingdata.OperationActionDesktopSession,

@@ -1,7 +1,11 @@
 /** 编排项目左侧列表（自 ComposeTab 拆出，控制单文件行数） */
 import { useState } from "react";
 import { Button, Card, Empty, Input, Space, Tag } from "antd";
-import { PlusOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import type { DockerComposeItem } from "@/types/docker/response";
 import { formatRelativeTime } from "@/utils/format";
 import { statusMeta } from "./composeMeta";
@@ -73,9 +77,7 @@ export default function ComposeProjectList({
         style={{ marginBottom: 10 }}
       />
       {visible.length === 0 && !loading && (
-        <Empty
-          description={query ? "未找到匹配的编排项目" : "暂无编排项目"}
-        />
+        <Empty description={query ? "未找到匹配的编排项目" : "暂无编排项目"} />
       )}
       {visible.map((p) => {
         const meta = statusMeta[p.status] || {
