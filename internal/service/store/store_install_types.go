@@ -27,6 +27,9 @@ type StoreInstallResult struct {
 	// InstallTask 该结果只是「安装任务已创建」的占位记录（记录状态置为 installing），
 	// 真正的结果由安装任务结束时覆盖
 	InstallTask bool `json:"-"`
+	// InstalledAt 安装时间（Unix 秒）；0 表示取当前时间。一键更新时沿用原记录，
+	// 避免卡片上的「已安装时长」被重置。
+	InstalledAt uint `json:"-"`
 	// DBLinks 安装时创建的数据库关联清单（任务结束后落库到安装记录，卸载时读取）
 	DBLinks []*storedata.InstalledDBLink `json:"-"`
 }
@@ -128,4 +131,9 @@ type StoreApplyRequest struct {
 	// Offline 是否离线安装（由 handler 按仓库键推导，非请求参数）：
 	// 为 true 时安装任务的镜像 / 归档数据来源切换为上传的离线包，不联网。
 	Offline bool
+	// Upgrade 是否为「一键更新」：参数沿用安装记录，只替换主程序 ——
+	// docker 沿用现有编排文件、跳过数据库 / 配置初始化 / 上游等一次性资源；
+	// binary 只替换可执行文件并保持原有运行状态。由 UpgradeStore 内部设置，
+	// 不是对外请求参数。
+	Upgrade bool
 }

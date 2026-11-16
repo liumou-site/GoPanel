@@ -48,9 +48,15 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 		if err := CheckStoreRequired(spec, tc.req.Values, storeCustomSet(tc.req.CustomOptions)); err != nil {
 			return err
 		}
-		dbRes, err := s.resolveStoreDatabases(spec, tc.req.Databases)
-		if err != nil {
-			return err
+		// 一键更新不重复创建数据库关联：关联记录与账密在安装时已确定，
+		// 重新解析只会生成新密码并把运行中的应用连接串改坏，因此整段跳过
+		// （required 组也不会因缺表单而拦截更新）。
+		var dbRes []*storeDatabaseResolve
+		if !tc.req.Upgrade {
+			dbRes, err = s.resolveStoreDatabases(spec, tc.req.Databases)
+			if err != nil {
+				return err
+			}
 		}
 		tc.spec, tc.dbRes = spec, dbRes
 		plan, err := s.buildInstallPlan(tc.app, spec, tc.req, dbRes)
@@ -219,6 +225,8 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 		// 安装版本：计划构建时已按选定 tag 覆盖（无 tag 时为商店描述版本）
 		version := tc.plan.Version
 		aiUuid, aiModel := aiBindingOf(tc.plan.AI)
+		// 一键更新沿用原记录的安装时间与 AI 绑定（计划里解析不出账户时保留旧值）
+		installedAt, aiUuid, aiModel := storeUpgradePreserved(tc, aiUuid, aiModel)
 		result := &StoreInstallResult{
 			AIAccountUuid: aiUuid,
 			AIModel:       aiModel,
@@ -226,7 +234,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			Type:          tc.req.Type,
 			Version:       version,
 			Compose:       tc.plan.Compose,
-			Edited:        tc.req.ComposeOverride != ``,
+			Edited:        tc.req.ComposeOverride != `` && !tc.req.Upgrade,
 			WorkDir:       workDirOfPlan(tc.plan),
 			EnvFile:       tc.plan.EnvFile,
 			Example:       tc.plan.ExampleFile,
@@ -234,6 +242,7 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 			Executed:      executed,
 			Logs:          joinStoreLogs(tc.mountLogs, tc.syncLogs),
 			AppliedAt:     util.ToUint(time.Now().Unix()),
+			InstalledAt:   installedAt,
 			DBLinks:       tc.dbLinks,
 		}
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {

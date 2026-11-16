@@ -21,6 +21,7 @@ import InstalledLogsModal from "./InstalledLogsModal";
 import InstalledParamsModal from "./InstalledParamsModal";
 import InstalledToolbar from "./InstalledToolbar";
 import UninstallModal from "./UninstallModal";
+import UpgradeModal from "./UpgradeModal";
 
 export default function InstalledPanel({
   refreshKey,
@@ -71,6 +72,11 @@ export default function InstalledPanel({
 
   /** 导出弹窗（卡片「导出」按钮，导出离线安装包） */
   const [exportItem, setExportItem] = useState<StoreInstalledItem | null>(null);
+
+  /** 一键更新弹窗（可升级时卡片上的「一键更新」按钮） */
+  const [upgradeItem, setUpgradeItem] = useState<StoreInstalledItem | null>(
+    null,
+  );
 
   /** 电源操作：启动（up -d）/ 停止 / 重启（行内 loading，完成后刷新运行状态） */
   const handlePower = async (
@@ -150,6 +156,7 @@ export default function InstalledPanel({
                 onInfo={setInfoItem}
                 onParams={setParamsItem}
                 onExport={setExportItem}
+                onUpgrade={setUpgradeItem}
               />
             ))}
           </div>
@@ -188,6 +195,15 @@ export default function InstalledPanel({
         open={!!uninstallItem}
         record={uninstallItem}
         onClose={() => setUninstallItem(null)}
+        onSuccess={() => {
+          list.refresh();
+          onChanged();
+        }}
+      />
+      <UpgradeModal
+        open={!!upgradeItem}
+        record={upgradeItem}
+        onClose={() => setUpgradeItem(null)}
         onSuccess={() => {
           list.refresh();
           onChanged();

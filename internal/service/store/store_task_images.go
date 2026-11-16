@@ -137,6 +137,13 @@ func (s *StoreService) markInstallPending(app *storedata.App, req *StoreApplyReq
 	if app == nil {
 		return
 	}
+	// 一键更新不动安装记录：状态保持 installed，更新失败时旧版本仍可用，
+	// 由任务终态回调判定（markInstallInterrupted 只处理「安装中」记录）。
+	// 占位记录会把 Vars / 安装时间 / AI 绑定写成空值，更新中途失败就再也
+	// 恢复不了用户参数，因此这里直接跳过。
+	if req.Upgrade {
+		return
+	}
 	if err := repositorySetStoreInstalled(app.Id, &StoreInstallResult{
 		Ident: app.Ident,
 		// 版本取用户在向导里选定的 tag（开发版取滚动标签），不是描述文件的兜底版本

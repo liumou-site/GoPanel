@@ -53,10 +53,11 @@ export default function InstalledCard({
   onInfo,
   onParams,
   onExport,
+  onUpgrade,
 }: {
   item: StoreInstalledItem; /** 已安装应用数据（必填） */
   accessAddress: string; /** 系统设置的访问地址（端口跳转 URL 拼接，空=回退当前主机） */
-  acting: string; /** 进行中的操作（"" 表示空闲，否则为 start/stop/restart） */
+  acting: string; /** 进行中的操作（"" 表示空闲，否则为 start/stop/restart/upgrade） */
   onPower: (item: StoreInstalledItem, action: StorePowerAction) => void; // 电源操作回调（必填）
   onUninstall: (item: StoreInstalledItem) => void; // 卸载回调（必填）
   onDetail: (item: StoreInstalledItem) => void; // 详情回调（必填）
@@ -64,6 +65,7 @@ export default function InstalledCard({
   onInfo: (item: StoreInstalledItem) => void; // 应用信息回调（点击应用名称，必填）
   onParams: (item: StoreInstalledItem) => void; // 安装参数变量回调（必填）
   onExport: (item: StoreInstalledItem) => void; // 导出离线安装包回调（必填）
+  onUpgrade: (item: StoreInstalledItem) => void; // 一键更新回调（仅可升级时调用）
 }) {
   const [iconBroken, setIconBroken] = useState(false);
   /** 安装任务进行中：容器还没有，电源操作与详情暂不可用 */
@@ -203,6 +205,20 @@ export default function InstalledCard({
         </div>
       ) : null}
       <div className="store-installed-actions">
+        {/* 一键更新：保留安装时的自定义参数，只替换主程序（可升级时置顶显示） */}
+        {item.upgradable && !installing ? (
+          <Tooltip title="更新到最新版本：保留已配置的参数，仅替换主程序">
+            <Button
+              size="small"
+              type="primary"
+              icon={<ArrowUpOutlined />}
+              loading={acting === "upgrade"}
+              onClick={() => onUpgrade(item)}
+            >
+              一键更新
+            </Button>
+          </Tooltip>
+        ) : null}
         <Tooltip
           title={
             binary ? "启动（systemctl start）" : "启动（docker compose up -d）"

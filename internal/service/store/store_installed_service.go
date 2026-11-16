@@ -156,6 +156,10 @@ func (s *StoreService) RemoveInstalled(id uint) error {
 	return storeinstalledrepo.New().Delete(id)
 } // repositorySetStoreInstalled 记录安装/升级结果
 func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operator string) error {
+	installedAt := result.InstalledAt
+	if installedAt == 0 {
+		installedAt = util.ToUint(time.Now().Unix())
+	}
 	record := &storedata.Installed{
 		Ident:         result.Ident,
 		AppName:       result.Ident,
@@ -167,7 +171,7 @@ func repositorySetStoreInstalled(appID uint, result *StoreInstallResult, operato
 		Status:        storeInstalledStatus(result),
 		Logs:          result.Logs,
 		InstalledBy:   operator,
-		InstalledAt:   util.ToUint(time.Now().Unix()),
+		InstalledAt:   installedAt,
 		AIAccountUuid: result.AIAccountUuid,
 		AIModel:       result.AIModel,
 		Databases:     storedata.MarshalInstalledDBLinks(result.DBLinks),

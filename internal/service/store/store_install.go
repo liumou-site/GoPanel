@@ -31,10 +31,14 @@ func (s *StoreService) BuildInstallPlan(app *storedata.App, req *StoreApplyReque
 	if typ == StoreTypeBinary {
 		return s.buildBinaryInstallPlan(app, spec, req)
 	}
-	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）
-	dbRes, err := s.resolveStoreDatabases(spec, req.Databases)
-	if err != nil {
-		return nil, err
+	// 数据库关联：只读解析与校验（dry-run 不创建任何资源）；
+	// 一键更新沿用安装时已创建的关联，不重新解析（重新解析会生成新密码）
+	var dbRes []*storeDatabaseResolve
+	if !req.Upgrade {
+		dbRes, err = s.resolveStoreDatabases(spec, req.Databases)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return s.buildInstallPlan(app, spec, req, dbRes)
 }
@@ -124,7 +128,7 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		Warnings:    warnings,
 		Mounts:      mounts,
 		Syncs:       syncs,
-		Edited:      strings.TrimSpace(req.ComposeOverride) != ``,
+		Edited:      !req.Upgrade && strings.TrimSpace(req.ComposeOverride) != ``,
 		EnvContent:  envContent,
 		ExampleFile: filepath.Join(workDir, envfile.ExampleFileName),
 		EnvWritten:  written,

@@ -145,6 +145,38 @@ func (h *Handler) InstalledPower(c *gin.Context) {
 	response.OK(c, storesvc.StoreUninstallResult{Logs: logs})
 }
 
+// InstalledUpgrade 一键更新已安装应用。
+//
+// @Summary 一键更新应用
+// @Description 把已安装应用升级到平台最新版本，安装时确定的自定义参数
+// @Description（选项、.env、挂载、端口、数据库关联、AI 绑定）全部保留：
+// @Description docker 沿用现有编排文件并重建容器；binary 只替换主程序，
+// @Description 原本运行的服务重启。返回后台任务 ID，进度见任务中心。
+// @Tags store
+// @Produce json
+// @Param id path int true "安装ID"
+// @Success 200 {object} response.Body{data=storesvc.StoreUpgradeResult} "操作成功"
+// @Router /store/installed/{id}/upgrade [post]
+func (h *Handler) InstalledUpgrade(c *gin.Context) {
+	id, ok := params.ID(c, "id")
+	if !ok {
+		return
+	}
+	taskID, err := h.svc.UpgradeStore(uint(id), c.Query("operator"))
+	if err != nil {
+		switch {
+		case errors.Is(err, berrors.ErrInvalidInput):
+			response.BadRequest(c, err.Error())
+		case errors.Is(err, berrors.ErrNotFound):
+			response.NotFound(c, "安装记录不存在")
+		default:
+			response.Error(c, 500, err.Error())
+		}
+		return
+	}
+	response.OK(c, storesvc.StoreUpgradeResult{TaskID: taskID})
+}
+
 // InstalledUninstall 卸载应用。
 //
 // @Summary 卸载应用

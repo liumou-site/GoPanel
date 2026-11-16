@@ -80,13 +80,24 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 	return id, nil
 }
 
-// dockerTaskSteps docker 类型应用的安装步骤（compose 链路）
+// dockerTaskSteps docker 类型应用的安装步骤（compose 链路）。
+// 一键更新只保留「主程序相关」步骤：数据库关联 / 配置初始化 / 上游节点是
+// 一次性资源，重复执行会重置账密或覆盖用户配置。
 func (s *StoreService) dockerTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 	// 镜像步骤按数据来源区分：在线「预拉取镜像」（docker pull），
 	// 离线「加载本地镜像」（docker load 上传的归档）。
 	imageStep := tasksvc.Step{Name: `预拉取镜像`, Fn: s.taskStepPullImages(tc)}
 	if tc.req.Offline {
 		imageStep = tasksvc.Step{Name: `加载离线镜像`, Fn: s.taskStepLoadOfflineImages(tc)}
+	}
+	if tc.req.Upgrade {
+		return []tasksvc.Step{
+			{Name: `校验并渲染更新计划`, Fn: s.taskStepPlan(tc)},
+			{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
+			imageStep,
+			{Name: `重建容器`, Fn: s.taskStepDockerUpgradeStart(tc)},
+			{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
+		}
 	}
 	return []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},

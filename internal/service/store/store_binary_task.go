@@ -19,8 +19,21 @@ import (
 	"go.uber.org/zap"
 )
 
-// binaryTaskSteps 二进制类型应用的安装步骤列表（docker 见 dockerTaskSteps）
+// binaryTaskSteps 二进制类型应用的安装步骤列表（docker 见 dockerTaskSteps）。
+// 一键更新走专用步骤：归档只用于取可执行文件（不覆盖工作目录里的配置），
+// 按原运行状态重启；防火墙端口在安装时已放行，无需重复授权。
 func (s *StoreService) binaryTaskSteps(tc *storeTaskContext) []tasksvc.Step {
+	if tc.req.Upgrade {
+		return []tasksvc.Step{
+			{Name: `校验并渲染更新计划`, Fn: s.taskStepPlan(tc)},
+			{Name: `落盘环境变量文件`, Fn: s.taskStepBinaryEnv(tc)},
+			{Name: `下载并替换主程序`, Fn: s.taskStepBinaryUpgradeReplace(tc)},
+			{Name: `配置可执行文件`, Fn: s.taskStepBinaryConfigure(tc)},
+			{Name: `写入 systemd 单元`, Fn: s.taskStepBinaryUnit(tc)},
+			{Name: `重启服务`, Fn: s.taskStepBinaryUpgradeRestart(tc)},
+			{Name: `登记安装记录`, Fn: s.taskStepRegister(tc)},
+		}
+	}
 	return []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
 		{Name: `落盘环境变量文件`, Fn: s.taskStepBinaryEnv(tc)},

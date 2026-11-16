@@ -1,0 +1,190 @@
+// store_upgrade.go 已安装应用的「一键更新」入口。
+//
+// 与重新安装的区别：安装时确定的自定义参数全部沿用，只把主程序换到平台最新版本 ——
+//   - 选项值从安装记录的 variables 恢复（AI 密钥 / 数据库账密等派生变量不回填，
+//     由各自的绑定逻辑重新注入）；
+//   - docker：沿用现有 compose.yaml 作为编排（用户改过的挂载 / 端口不会被模板
+//     重新渲染覆盖），只更新 .env 里的版本变量后重建容器；
+//   - binary：归档解压到临时目录，仅替换可执行文件，配置与 .env 原地保留；
+//     原本在运行的服务重启，原本停止的保持停止；
+//   - 数据库关联 / 配置初始化 / 上游节点属于一次性资源，更新时不重复创建。
+//
+// 版本不显式指定：由安装计划取平台最新 tag（store_version_tag.go），平台不可用
+// 时回退应用注册版本。
+package service
+
+import (
+	"fmt"
+	"strings"
+
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
+	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
+	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
+)
+
+// StoreUpgradeResult 一键更新受理结果：后台任务创建即返回，进度在任务中心查看。
+type StoreUpgradeResult struct {
+	TaskID string `json:"task_id"`
+}
+
+// UpgradeStore 创建一键更新任务并返回任务 ID。
+// 参数沿用安装记录，用户无需重新填写任何表单。
+func (s *StoreService) UpgradeStore(id uint, operator string) (string, error) {
+	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
+	if err != nil {
+		return ``, err
+	}
+	if installed.Status == taskdata.InstallTaskRunning {
+		return ``, fmt.Errorf(`该应用已有安装 / 更新任务在执行，请等待完成后再更新`)
+	}
+	app, err := s.storeUpgradeApp(installed)
+	if err != nil {
+		return ``, err
+	}
+	spec, err := ParseStoreApp([]byte(app.Spec))
+	if err != nil {
+		return ``, fmt.Errorf(`应用描述解析失败: %w`, err)
+	}
+	typ := storeInstalledType(installed)
+	values := storeUpgradeValues(spec, installed)
+	req := &StoreApplyRequest{
+		Ident:                app.Ident,
+		Type:                 typ,
+		Channel:              app.Channel,
+		Values:               values,
+		CustomOptions:        storeUpgradeCustomOptions(spec, values),
+		AIAccountUuid:        installed.AIAccountUuid,
+		AIModel:              installed.AIModel,
+		AutoStart:            storeInstalledRunning(installed, typ),
+		Execute:              true,
+		PermissionsConfirmed: true,
+		InstalledBy:          operator,
+		Upgrade:              true,
+	}
+	// docker：沿用现有编排文件。模板重新渲染会把用户改过的挂载路径 / 端口 /
+	// 自定义服务还原成默认值，与「仅替换主程序」相悖。
+	if typ == StoreTypeDocker {
+		if compose, readErr := s.ReadInstalledCompose(installed.WorkDir); readErr == nil {
+			req.ComposeOverride = compose
+		}
+	}
+	return s.ApplyStoreTask(app, req)
+}
+
+// storeUpgradeApp 按安装记录定位商店应用：优先仓库键 + 标识，仓库已删 / 键为空
+// 时退化为仅按标识匹配（与已安装列表的元数据回填同一口径）。
+func (s *StoreService) storeUpgradeApp(installed *storedata.Installed) (*storedata.App, error) {
+	repo := storeapprepo.New()
+	query := &storedata.AppQueryRequest{Ident: &installed.Ident}
+	if key := strings.TrimSpace(installed.RepoKey); key != `` {
+		query.RepoKey = &key
+		if app, err := repo.GetBy(query); err == nil && app != nil {
+			return app, nil
+		}
+	}
+	query.RepoKey = nil
+	app, err := repo.GetBy(query)
+	if err != nil || app == nil {
+		return nil, fmt.Errorf(`应用 %s 已不在商店中（仓库源可能已删除或应用已下架），无法更新`, installed.Ident)
+	}
+	return app, nil
+}
+
+// storeUpgradeValues 从安装记录恢复应用选项取值。
+// 只取应用描述声明过的键：AI 密钥 / 数据库账密等派生变量不参与表单回填，
+// 由各自的绑定逻辑重新注入，避免把凭据当成普通选项写回。
+func storeUpgradeValues(spec *StoreAppSpec, installed *storedata.Installed) map[string]string {
+	if spec == nil || installed == nil || len(spec.Options) == 0 {
+		return nil
+	}
+	recorded := storeInstalledVarMap(installed.Vars)
+	values := make(map[string]string, len(spec.Options))
+	for _, opt := range spec.Options {
+		if value, ok := recorded[opt.Key]; ok && value != `` {
+			values[opt.Key] = value
+		}
+	}
+	if len(values) == 0 {
+		return nil
+	}
+	return values
+}
+
+// storeUpgradeCustomOptions 恢复「自定义取值」的选项键：安装时把 select 填成
+// 枚举外的值（如自定义镜像版本 5.7）需要带上 custom 标记，否则必填 / 枚举校验
+// 会把用户原来的取值判为非法，更新直接失败。
+func storeUpgradeCustomOptions(spec *StoreAppSpec, values map[string]string) []string {
+	if spec == nil || len(values) == 0 {
+		return nil
+	}
+	var out []string
+	for _, opt := range spec.Options {
+		value, ok := values[opt.Key]
+		if !ok || value == `` || opt.Type != StoreOptionTypeSelect {
+			continue
+		}
+		if len(opt.Options) > 0 && !storeChoiceExists(opt.Options, value) {
+			out = append(out, opt.Key)
+		}
+	}
+	return out
+}
+
+// storeInstalledVarMap 解析安装记录的 KEY=VALUE 行（值可含 =，只按首个 = 切分）
+func storeInstalledVarMap(raw string) map[string]string {
+	out := map[string]string{}
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if line == `` || strings.HasPrefix(line, `#`) {
+			continue
+		}
+		key, value, ok := strings.Cut(line, `=`)
+		if !ok {
+			continue
+		}
+		if key = strings.TrimSpace(key); key != `` {
+			out[key] = value
+		}
+	}
+	return out
+}
+
+// storeUpgradePreserved 一键更新时沿用原记录的安装时间与 AI 绑定：
+//   - 安装时间保留，卡片上的「已安装时长」不会因为更新被重置；
+//   - 计划里解析不出 AI 账户（描述未声明 [ai] 或账户字段为空）时保留原绑定，
+//     避免更新把已绑定的账户清空。
+func storeUpgradePreserved(tc *storeTaskContext, aiUuid, aiModel string) (uint, string, string) {
+	if tc == nil || !tc.req.Upgrade || tc.app == nil {
+		return 0, aiUuid, aiModel
+	}
+	prev, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{Ident: &tc.app.Ident})
+	if err != nil || prev == nil {
+		return 0, aiUuid, aiModel
+	}
+	if aiUuid == `` {
+		aiUuid, aiModel = prev.AIAccountUuid, prev.AIModel
+	}
+	return prev.InstalledAt, aiUuid, aiModel
+}
+
+// storeInstalledRunning 更新前应用是否在运行：决定更新后是否拉起主程序
+// （binary 重启 / docker 重建启动），原本停止的应用保持停止。
+func storeInstalledRunning(installed *storedata.Installed, typ string) bool {
+	if installed == nil {
+		return false
+	}
+	if typ == StoreTypeBinary {
+		switch storeSystemdActive(safeStoreUnitName(installed.Ident)) {
+		case `running`, `starting`:
+			return true
+		}
+		return false
+	}
+	state, _ := probeStoreRuntime(installed.WorkDir, nil)
+	switch state {
+	case `running`, `starting`, `unhealthy`:
+		return true
+	}
+	return false
+}

@@ -1,0 +1,162 @@
+package service
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
+)
+
+// TestStoreInstalledVarMap 安装记录 KEY=VALUE 解析：值含 = 只按首个分隔，
+// 注释与空行跳过。
+func TestStoreInstalledVarMap(t *testing.T) {
+	raw := "PORT=9871\nBASE_URL=http://127.0.0.1:8080/?a=b\n# 注释\n\nMOUNT=/data\n"
+	got := storeInstalledVarMap(raw)
+	if got[`PORT`] != `9871` || got[`MOUNT`] != `/data` {
+		t.Fatalf("普通键解析异常: %v", got)
+	}
+	if got[`BASE_URL`] != `http://127.0.0.1:8080/?a=b` {
+		t.Fatalf("值里的 = 不应被当作分隔符: %q", got[`BASE_URL`])
+	}
+	if _, ok := got[`# 注释`]; ok {
+		t.Fatal("注释行不应进入变量表")
+	}
+}
+
+// TestStoreUpgradeValuesOnlyDeclaredOptions 只回填应用声明过的选项，
+// AI 密钥 / 数据库账密等派生变量不当作普通选项写回。
+func TestStoreUpgradeValuesOnlyDeclaredOptions(t *testing.T) {
+	spec := &StoreAppSpec{Options: []StoreOption{{Key: `PORT`}, {Key: `MODE`}, {Key: `MISSING`}}}
+	installed := &storedata.Installed{
+		Vars: "PORT=9871\nMODE=server\nOPENAI_API_KEY=sk-secret\nDB_PASSWORD=pwd\n",
+	}
+	got := storeUpgradeValues(spec, installed)
+	if got[`PORT`] != `9871` || got[`MODE`] != `server` {
+		t.Fatalf("应回填已声明的选项: %v", got)
+	}
+	if _, ok := got[`OPENAI_API_KEY`]; ok {
+		t.Fatal("AI 密钥不应作为普通选项回填")
+	}
+	if _, ok := got[`DB_PASSWORD`]; ok {
+		t.Fatal("数据库密码不应作为普通选项回填")
+	}
+	if _, ok := got[`MISSING`]; ok {
+		t.Fatal("记录里没有的选项不应出现在结果里")
+	}
+}
+
+// TestStoreUpgradeCustomOptions 枚举外的历史取值要带上 custom 标记，
+// 否则必填 / 枚举校验会把用户原来的取值判为非法。
+func TestStoreUpgradeCustomOptions(t *testing.T) {
+	spec := &StoreAppSpec{Options: []StoreOption{
+		{Key: `VERSION`, Type: StoreOptionTypeSelect,
+			Options: []StoreOptionChoice{{Value: `5.6`}, {Value: `5.7`}}},
+		{Key: `MODE`, Type: StoreOptionTypeSelect,
+			Options: []StoreOptionChoice{{Value: `server`}}},
+	}}
+	got := storeUpgradeCustomOptions(spec, map[string]string{`VERSION`: `8.0`, `MODE`: `server`})
+	if len(got) != 1 || got[0] != `VERSION` {
+		t.Fatalf("只有枚举外的 VERSION 应标记为自定义取值，实际 %v", got)
+	}
+}
+
+// TestUpgradeStepsKeepMainProgram 一键更新的步骤只做「替换主程序」相关动作：
+// 不重复建数据库、不开防火墙、不初始化配置、不建上游。
+func TestUpgradeStepsKeepMainProgram(t *testing.T) {
+	svc := &StoreService{}
+	tc := &storeTaskContext{req: &StoreApplyRequest{Upgrade: true}}
+
+	binaryNames := stepNames(svc.binaryTaskSteps(tc))
+	assertStepPresent(t, binaryNames, `下载并替换主程序`, `重启服务`)
+	assertStepAbsent(t, binaryNames, `开放防火墙端口`, `下载并解压归档`)
+
+	dockerNames := stepNames(svc.dockerTaskSteps(tc))
+	assertStepPresent(t, dockerNames, `预拉取镜像`, `重建容器`, `登记安装记录`)
+	assertStepAbsent(t, dockerNames, `关联数据库`, `初始化配置文件`, `创建后端节点与上游`, `开放防火墙端口`)
+}
+
+// TestInstallStepsUnchanged 非升级路径的步骤集合不受影响（回归保护）
+func TestInstallStepsUnchanged(t *testing.T) {
+	svc := &StoreService{}
+	tc := &storeTaskContext{req: &StoreApplyRequest{}}
+	binaryNames := stepNames(svc.binaryTaskSteps(tc))
+	assertStepPresent(t, binaryNames, `下载并解压归档`, `开放防火墙端口`)
+	assertStepAbsent(t, binaryNames, `下载并替换主程序`, `重启服务`)
+}
+
+func stepNames(steps []tasksvc.Step) []string {
+	out := make([]string, 0, len(steps))
+	for _, step := range steps {
+		out = append(out, step.Name)
+	}
+	return out
+}
+
+func assertStepPresent(t *testing.T, names []string, want ...string) {
+	t.Helper()
+	for _, name := range want {
+		found := false
+		for _, got := range names {
+			if got == name {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("步骤 %q 缺失，实际步骤: %v", name, names)
+		}
+	}
+}
+
+func assertStepAbsent(t *testing.T, names []string, unwanted ...string) {
+	t.Helper()
+	for _, name := range unwanted {
+		for _, got := range names {
+			if got == name {
+				t.Fatalf("一键更新不应包含步骤 %q，实际步骤: %v", name, names)
+			}
+		}
+	}
+}
+
+// TestStoreBinaryReplaceFile 替换主程序：内容被覆盖、权限恢复可执行、临时文件不残留。
+func TestStoreBinaryReplaceFile(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, `new-binary`)
+	dst := filepath.Join(dir, `bin`, `app`)
+	if err := os.WriteFile(src, []byte(`v2`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte(`v1`), 0o755); err != nil { // #nosec G306 -- 测试构造旧版本可执行文件
+		t.Fatal(err)
+	}
+	if err := storeBinaryReplaceFile(src, dst); err != nil {
+		t.Fatalf("替换失败: %v", err)
+	}
+	data, err := os.ReadFile(dst) // #nosec G304 -- 测试路径
+	if err != nil || string(data) != `v2` {
+		t.Fatalf("主程序内容未替换: %q err=%v", data, err)
+	}
+	if runtime.GOOS != `windows` {
+		info, err := os.Stat(dst)
+		if err != nil || info.Mode().Perm()&0o111 == 0 {
+			t.Fatalf("替换后应保留可执行权限: %v", info.Mode())
+		}
+	}
+	// 同目录下不应残留临时文件
+	entries, err := os.ReadDir(filepath.Dir(dst))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != `app` {
+			t.Fatalf("临时文件未清理: %s", entry.Name())
+		}
+	}
+}

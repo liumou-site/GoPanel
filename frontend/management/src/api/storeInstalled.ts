@@ -66,6 +66,15 @@ export function powerStoreInstalled(
   });
 }
 
+/** 一键更新到平台最新版本：保留安装时的自定义参数（选项 / .env / 挂载 /
+ * 端口 / 数据库关联 / AI 绑定），只替换主程序。返回后台任务 ID。 */
+export function upgradeStoreInstalled(id: number) {
+  return request<{ task_id: string }>({
+    url: `/store/installed/${id}/upgrade`,
+    method: "POST",
+  });
+}
+
 /** 应用日志时间范围（docker compose logs --since，参考 1Panel 容器日志 fetch 选项） */
 export const STORE_LOG_SINCE_OPTIONS = [
   { value: "all", label: "全部" },

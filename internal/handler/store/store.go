@@ -46,6 +46,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.PUT(`installed/:id/env`, h.InstalledEnvSave)
 	g.PUT(`installed/:id/ai-binding`, h.InstalledAIBinding)
 	g.POST(`installed/:id/power`, h.InstalledPower)
+	// 一键更新：保留安装时的自定义参数，只替换主程序（后台任务）
+	g.POST(`installed/:id/upgrade`, h.InstalledUpgrade)
 	g.POST(`installed/:id/uninstall`, h.InstalledUninstall)
 	// 导出离线安装包：预览 + 单文件组合包下载（内含专用配置与主应用包，打包可能耗时较长）
 	g.GET(`installed/:id/export/preview`, h.InstalledExportPreview)
