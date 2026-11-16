@@ -136,7 +136,7 @@ export default function ManagerBastion() {
           className="bastion-alert"
           type="success"
           showIcon
-          message="安全码防护已开启，连接主机前需校验安全码"
+          title="安全码防护已开启，连接主机前需校验安全码"
         />
       )}
       <BastionToolbar

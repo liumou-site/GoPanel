@@ -179,9 +179,9 @@ export default function CleanImagesModal({
         loading: cleaning,
       }}
       width={680}
-      maskClosable={!cleaning}
+      mask={{ closable: !cleaning }}
     >
-      <Space direction="vertical" style={{ width: "100%" }} size={12}>
+      <Space orientation="vertical" style={{ width: "100%" }} size={12}>
         <Radio.Group
           value={mode}
           onChange={(e) => switchMode(e.target.value as CleanMode)}
@@ -197,7 +197,7 @@ export default function CleanImagesModal({
         <Alert
           type="info"
           showIcon
-          message={current?.desc}
+          title={current?.desc}
           description={
             loading
               ? "正在查询可清理镜像…"

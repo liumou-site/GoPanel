@@ -66,7 +66,9 @@ export interface StoreAppItem {
   types?: string[];
   /** 下行数据：图标地址 */
   icon: string;
-  /** 下行数据：主页地址 */
+  /** 下行数据：官网（官方产品站，缺省为空） */
+  website: string;
+  /** 下行数据：主页地址（项目页 / 文档站） */
   homepage: string;
   /** 下行数据：源码仓库地址 */
   repository: string;

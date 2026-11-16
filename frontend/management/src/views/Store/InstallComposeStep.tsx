@@ -61,7 +61,7 @@ export default function InstallComposeStep({
           type="success"
           showIcon
           style={{ marginBottom: 12 }}
-          message={`将关联数据库实例 ${item.instance_name}（${item.type}）`}
+          title={`将关联数据库实例 ${item.instance_name}（${item.type}）`}
           description={
             isCacheType(item.type)
               ? `安装时会确认该实例可连通，应用直接使用实例的访问密码连接（Redis/valkey 无独立库与账号概念），连接信息（地址 ${item.host}:${item.port}）按应用声明的变量名注入下方编排文件与 .env。`
@@ -74,7 +74,7 @@ export default function InstallComposeStep({
           type="success"
           showIcon
           style={{ marginBottom: 12 }}
-          message={
+          title={
             <span>
               实际拉取镜像：
               <Typography.Text code copyable>
@@ -89,7 +89,7 @@ export default function InstallComposeStep({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="安装时按统一规范落盘：compose.yaml + 明文 .env"
+        title="安装时按统一规范落盘：compose.yaml + 明文 .env"
         description={`编排文件保留 ${"${VAR}"} 变量占位，您填写的实际值只写入同目录 ${envFile || ".env"}：docker compose 启动时自动读取 .env 完成插值，安装后修改 ${envFile || ".env"} 同名键即覆盖生效（改配置无需重装）；.env 缺失的键插值为空字符串。`}
       />
       {envContent ? (
@@ -116,7 +116,7 @@ export default function InstallComposeStep({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="安装时将按下面的编排文件落盘（compose.yaml）"
+        title="安装时将按下面的编排文件落盘（compose.yaml）"
         description={`编排文件按第一步的参数生成；如需微调，点「编辑」进入编辑模式，保存后按编辑后的内容安装。首行 ${COMPOSE_NOTICE} 仅为提示。`}
       />
       {mounts.map((item) => (
@@ -124,7 +124,7 @@ export default function InstallComposeStep({
           key={`${item.host}-${item.uid}:${item.gid || item.uid}`}
           type="info"
           showIcon
-          message={`安装前会把挂载目录 ${item.host} 属主调整为 ${item.uid}:${item.gid || item.uid}（容器内进程以该账号运行）`}
+          title={`安装前会把挂载目录 ${item.host} 属主调整为 ${item.uid}:${item.gid || item.uid}（容器内进程以该账号运行）`}
           style={{ marginBottom: 8 }}
         />
       ))}
@@ -133,7 +133,7 @@ export default function InstallComposeStep({
           key={`sync-${item.dir}-${item.source}`}
           type="info"
           showIcon
-          message={`宿主机 ${item.host} 不存在时会从容器 ${item.source} 复制过来（安装时自动完成）`}
+          title={`宿主机 ${item.host} 不存在时会从容器 ${item.source} 复制过来（安装时自动完成）`}
           description={`容器内该路径的应用默认配置会同步到宿主机 ${item.dir}；宿主机已有文件不覆盖，之后改配置直接改宿主机文件即可。${item.required ? "" : "同步失败仅告警，不阻断安装。"}`}
           style={{ marginBottom: 8 }}
         />
@@ -143,7 +143,7 @@ export default function InstallComposeStep({
           key={item}
           type="warning"
           showIcon
-          message={item}
+          title={item}
           style={{ marginBottom: 8 }}
         />
       ))}

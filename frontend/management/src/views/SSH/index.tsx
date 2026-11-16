@@ -36,7 +36,7 @@ export default function ManagerSSH() {
           type="info"
           showIcon
           className="ssh-alert"
-          message={ssh.env.hint}
+          title={ssh.env.hint}
         />
       )}
       <SSHStatusCard

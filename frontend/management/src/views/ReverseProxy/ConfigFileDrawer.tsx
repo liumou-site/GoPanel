@@ -179,7 +179,7 @@ export default function ConfigFileDrawer({ open, onClose }: Props) {
     <Drawer
       open={open}
       onClose={onClose}
-      width={960}
+      size={960}
       title={
         <Space wrap>
           配置文件编辑

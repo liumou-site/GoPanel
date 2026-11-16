@@ -143,7 +143,7 @@ export default function LoginBgTab() {
           key={warning}
           type="warning"
           showIcon
-          message={warning}
+          title={warning}
           style={{ marginBottom: 16 }}
         />
       ))}
@@ -151,7 +151,7 @@ export default function LoginBgTab() {
         type={state?.settings.enabled ? "success" : "info"}
         showIcon
         style={{ marginBottom: 16 }}
-        message={
+        title={
           state?.settings.enabled
             ? "自定义背景已启用，登录页将使用下方图片"
             : "当前登录页使用内置渐变背景"
@@ -192,7 +192,7 @@ export default function LoginBgTab() {
           </Form.Item>
         ) : (
           <Form.Item label="背景图片">
-            <Space direction="vertical" style={{ width: "100%" }}>
+            <Space orientation="vertical" style={{ width: "100%" }}>
               <Upload.Dragger
                 accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,image/svg+xml"
                 maxCount={1}

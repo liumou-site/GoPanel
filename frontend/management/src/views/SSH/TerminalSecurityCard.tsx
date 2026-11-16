@@ -97,7 +97,7 @@ export default function TerminalSecurityCard({
         <Alert
           type="info"
           showIcon
-          message="首次设置需要在白名单来源上操作"
+          title="首次设置需要在白名单来源上操作"
           description={
             <span>
               为避免「先设码再绕行」，首次设置要求当前 IP 已在{" "}
@@ -111,7 +111,7 @@ export default function TerminalSecurityCard({
           }
         />
       ) : (
-        <Space direction="vertical" style={{ width: "100%" }} size={8}>
+        <Space orientation="vertical" style={{ width: "100%" }} size={8}>
           {hasCode && (
             <Input.Password
               value={oldCode}

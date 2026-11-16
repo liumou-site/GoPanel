@@ -27,7 +27,7 @@ export default function InstallPermissionNotice({
         type="warning"
         showIcon
         style={{ marginBottom: 12 }}
-        message="该应用声明了以下特殊权限，请在了解风险后确认"
+        title="该应用声明了以下特殊权限，请在了解风险后确认"
         description={
           <div
             style={{

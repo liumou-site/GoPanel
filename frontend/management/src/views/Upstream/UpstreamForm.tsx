@@ -89,7 +89,7 @@ export default function UpstreamForm({
       open={open}
       onOk={handleOk}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
       width={720}
     >
       <Form form={form} layout="vertical" style={{ marginTop: 16 }}>

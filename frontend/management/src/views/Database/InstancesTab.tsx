@@ -156,7 +156,7 @@ export default function InstancesTab() {
           <Alert
             type="info"
             showIcon
-            message="暂无数据库实例"
+            title="暂无数据库实例"
             description="先新建一个实例（本机容器或远程连接），再在「MySQL / PostgreSQL / Redis / MongoDB」标签页里管理库、账号与状态。"
           />
         </div>

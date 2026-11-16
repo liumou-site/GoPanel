@@ -56,6 +56,7 @@ func (s *StoreService) specToModel(repoKey string, spec *StoreAppSpec, entry Sto
 		Category:     spec.Category,
 		Type:         spec.Type,
 		Icon:         spec.Icon,
+		Website:      spec.Website,
 		Homepage:     spec.Homepage,
 		Repository:   spec.Repository,
 		OpenSource:   storeOnOff(spec.OpenSource),

@@ -163,7 +163,7 @@ export default function AiAccountPage() {
         }}
         onRefreshAll={() => void handleRefreshAll()}
       />
-      <Card size="small" bordered={false}>
+      <Card size="small" variant="borderless">
         <div className="ai-asset-toolbar">
           <Input
             allowClear

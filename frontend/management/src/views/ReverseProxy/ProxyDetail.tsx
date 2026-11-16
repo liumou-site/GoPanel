@@ -52,7 +52,7 @@ export default function ProxyDetail({
       title="网站详情"
       open={open}
       onClose={onClose}
-      width={560}
+      size={560}
       extra={
         <Tooltip title={visitTip || undefined}>
           <Button

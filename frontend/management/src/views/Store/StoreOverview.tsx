@@ -21,9 +21,10 @@ export default function StoreOverviewStats({
         <Statistic
           title="同步异常"
           value={overview?.sync_errors ?? 0}
-          valueStyle={
-            overview && overview.sync_errors > 0 ? { color: errorText } : {}
-          }
+          styles={{
+            content:
+              overview && overview.sync_errors > 0 ? { color: errorText } : {},
+          }}
         />
       </Space>
     </Card>

@@ -79,7 +79,7 @@ export default function ManagerHostAllowlist() {
         <Alert
           type={enabled ? "success" : "warning"}
           showIcon
-          message={
+          title={
             enabled
               ? "访问白名单已开启：仅白名单域名与回环地址可访问"
               : "访问白名单未开启：任意来源均可访问面板"

@@ -61,7 +61,7 @@ export default function TransferPreviewPanel({
         <Alert
           type="warning"
           showIcon
-          message="提示"
+          title="提示"
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {plan.warnings.map((item) => (
@@ -89,7 +89,7 @@ export default function TransferPreviewPanel({
         <Alert
           type="info"
           showIcon
-          message="配置包内不含以下内容"
+          title="配置包内不含以下内容"
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {plan.excluded.map((item) => (

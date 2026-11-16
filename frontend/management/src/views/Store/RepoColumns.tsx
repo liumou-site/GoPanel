@@ -61,7 +61,7 @@ export function RepoColumns({
       dataIndex: "last_sync_at",
       width: 190,
       render: (value: number, record) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span>{value ? formatDateTime(value) : "尚未同步"}</span>
           {record.last_sync_error ? (
             <Typography.Text type="danger" ellipsis style={{ maxWidth: 240 }}>

@@ -30,7 +30,7 @@ export default function ManagerRoute() {
           className="rt-alert"
           type="error"
           showIcon
-          message="未检测到 ip 命令（iproute2）"
+          title="未检测到 ip 命令（iproute2）"
           description={permission?.hint}
         />
       )}
@@ -39,7 +39,7 @@ export default function ManagerRoute() {
           className="rt-alert"
           type="warning"
           showIcon
-          message="权限不足，路由只读"
+          title="权限不足，路由只读"
           description={
             <>
               {permission.reason}

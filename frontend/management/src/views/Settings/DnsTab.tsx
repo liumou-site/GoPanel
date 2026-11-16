@@ -144,7 +144,7 @@ export default function DnsTab() {
           key={warning}
           type="warning"
           showIcon
-          message={warning}
+          title={warning}
           style={{ marginBottom: 16 }}
         />
       ))}
@@ -152,7 +152,7 @@ export default function DnsTab() {
         type={state?.applied ? "success" : "info"}
         showIcon
         style={{ marginBottom: 16 }}
-        message={
+        title={
           state?.applied
             ? `自定义 DNS 已应用到系统（${state.path}）`
             : enabled

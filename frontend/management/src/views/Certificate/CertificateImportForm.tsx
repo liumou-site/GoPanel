@@ -28,7 +28,7 @@ export default function CertificateImportForm({
   const [form] = Form.useForm<ImportFormValues>();
   const [submitting, setSubmitting] = useState(false);
 
-  // 每次打开时清空上次导入内容（destroyOnClose 只销毁 DOM，表单值仍在）
+  // 每次打开时清空上次导入内容（destroyOnHidden 只销毁 DOM，表单值仍在）
   useEffect(() => {
     if (open) {
       form.resetFields();
@@ -72,7 +72,7 @@ export default function CertificateImportForm({
       open={open}
       onCancel={onCancel}
       onOk={handleOk}
-      destroyOnClose
+      destroyOnHidden
       width={680}
       confirmLoading={submitting}
       okText="导入"
@@ -153,7 +153,7 @@ export default function CertificateImportForm({
         <Alert
           type="info"
           showIcon
-          message="导入的证书不会自动续期；证书来源将标记为「手工导入」，私钥以 0600 权限保存在面板数据目录。"
+          title="导入的证书不会自动续期；证书来源将标记为「手工导入」，私钥以 0600 权限保存在面板数据目录。"
         />
       </Form>
     </Modal>

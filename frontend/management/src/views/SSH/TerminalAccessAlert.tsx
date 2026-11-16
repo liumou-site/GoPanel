@@ -55,7 +55,7 @@ export default function TerminalAccessAlert({
       type={info ? (info.allowed ? "success" : "warning") : "info"}
       showIcon
       style={style}
-      message={message}
+      title={message}
       description={
         <div>
           <Typography.Paragraph style={{ marginBottom: 8 }}>

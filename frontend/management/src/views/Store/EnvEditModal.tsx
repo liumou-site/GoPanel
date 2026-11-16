@@ -94,14 +94,14 @@ export default function EnvEditModal({ installedId, onClose, onSaved }: Props) {
                 type="info"
                 showIcon
                 style={{ marginBottom: 12 }}
-                message={`服务 ${env.service} 正在运行：保存后会自动重启以加载新变量`}
+                title={`服务 ${env.service} 正在运行：保存后会自动重启以加载新变量`}
               />
             ) : env.type === "binary" ? (
               <Alert
                 type="warning"
                 showIcon
                 style={{ marginBottom: 12 }}
-                message={`服务 ${env.service} 未运行：新变量在下次启动时生效`}
+                title={`服务 ${env.service} 未运行：新变量在下次启动时生效`}
               />
             ) : null}
             <Typography.Paragraph

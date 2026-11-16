@@ -118,7 +118,7 @@ export default function AiPlatformPage() {
       title: "平台",
       dataIndex: "name",
       render: (_: unknown, row) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Space size={6}>
             <strong>{row.name}</strong>
             {row.builtin && <Tag color="blue">内置</Tag>}
@@ -240,7 +240,7 @@ export default function AiPlatformPage() {
           </Button>
         </div>
       </div>
-      <Card size="small" bordered={false}>
+      <Card size="small" variant="borderless">
         <div className="ai-asset-toolbar">
           <Input
             allowClear

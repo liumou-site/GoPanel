@@ -64,7 +64,7 @@ export default function ServiceConfigViewer({
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
-            message="文件内容较长，仅展示前 64KB"
+            title="文件内容较长，仅展示前 64KB"
           />
         )}
         {data && (

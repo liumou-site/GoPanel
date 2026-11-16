@@ -83,12 +83,12 @@ export default function ContainerDetailDrawer({
     <Drawer
       title={detail ? `容器详情 ${detail.name}` : "容器详情"}
       open={open}
-      width={760}
+      size={760}
       onClose={onClose}
       loading={loading}
     >
       {detail && (
-        <Space direction="vertical" size={16} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={16} style={{ width: "100%" }}>
           <Descriptions column={2} size="small" bordered>
             <Descriptions.Item label="名称" span={2}>
               {detail.name}

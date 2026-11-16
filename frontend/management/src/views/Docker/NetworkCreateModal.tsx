@@ -109,7 +109,7 @@ export default function NetworkCreateModal({
       confirmLoading={submitting}
       width={640}
       destroyOnHidden
-      maskClosable={false}
+      mask={{ closable: false }}
       afterOpenChange={(visible) => {
         if (!visible) return;
         // 先清干净上一轮的值再预填默认网段：IPv4 默认勾选，开窗即填；
@@ -194,7 +194,7 @@ export default function NetworkCreateModal({
                 type="warning"
                 showIcon
                 style={{ marginBottom: 12 }}
-                message="Docker 守护进程未启用 IPv6"
+                title="Docker 守护进程未启用 IPv6"
                 description={
                   <>
                     当前 daemon 的 IPv6 是关闭的，创建 IPv6 网络会失败。

@@ -116,15 +116,15 @@ export default function ExportModal({ open, filters, onCancel }: Props) {
       okText="导出并下载"
       cancelText={result ? "关闭" : "取消"}
       confirmLoading={exporting}
-      maskClosable={!exporting}
+      mask={{ closable: !exporting }}
       width={640}
-      destroyOnClose
+      destroyOnHidden
     >
       <Alert
         className="bastion-form-alert"
         type="info"
         showIcon
-        message={
+        title={
           filters.keyword || filters.group_uuid
             ? "将导出当前筛选范围内的主机（与列表中可见的筛选条件一致）"
             : "将导出全部受管主机"
@@ -155,7 +155,7 @@ export default function ExportModal({ open, filters, onCancel }: Props) {
               type="warning"
               showIcon
               className="bastion-form-alert"
-              message="凭据将以明文写入导出文件，请仅在可信环境保存；开启安全码防护时需先通过校验"
+              title="凭据将以明文写入导出文件，请仅在可信环境保存；开启安全码防护时需先通过校验"
             />
             <Form.Item name="include_password" valuePropName="checked">
               <Checkbox>
@@ -198,7 +198,7 @@ export default function ExportModal({ open, filters, onCancel }: Props) {
       )}
 
       {result?.warnings.map((w) => (
-        <Alert key={w} type="warning" showIcon message={w} />
+        <Alert key={w} type="warning" showIcon title={w} />
       ))}
 
       <p className="bastion-export-tip">

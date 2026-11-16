@@ -16,6 +16,8 @@ version = "2.1.0"
 category = "database"
 type = ["docker", "binary"]
 open_source = true
+website = "https://demo.example.com"
+homepage = "https://github.com/example/demo"
 repository = "https://github.com/example/demo"
 author = "Example"
 summary = "一句话简介"
@@ -114,6 +116,9 @@ ExecStart=/usr/local/bin/demo
 		want any
 	}{
 		{`ident`, again.Ident, `demo-app`},
+		{`website`, again.Website, `https://demo.example.com`},
+		{`homepage`, again.Homepage, `https://github.com/example/demo`},
+		{`icon 按官网推导`, again.Icon, `https://demo.example.com/favicon.ico`},
 		{`version`, again.Version, `2.1.0`},
 		{`type`, again.Type, `docker`},
 		{`author`, again.Author, `Example`},

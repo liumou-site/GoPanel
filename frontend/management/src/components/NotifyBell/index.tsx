@@ -122,7 +122,7 @@ export default function NotifyBell() {
       </Tooltip>
       <Drawer
         title="未读通知"
-        width={380}
+        size={380}
         open={open}
         onClose={() => setOpen(false)}
         extra={

@@ -17,7 +17,7 @@ export default function MirrorSourcesTab({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="面板加速：立即生效，不动 Docker 引擎；系统加速：写入 daemon.json 并重启 Docker 生效"
+        title="面板加速：立即生效，不动 Docker 引擎；系统加速：写入 daemon.json 并重启 Docker 生效"
       />
       <MirrorSourcesCard onPanelMirrorChange={onPanelMirrorChange} />
     </div>

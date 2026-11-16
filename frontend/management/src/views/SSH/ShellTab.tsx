@@ -115,7 +115,7 @@ export default function ShellTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="Web Shell 直接操作宿主机，不依赖 SSH 服务"
+        title="Web Shell 直接操作宿主机，不依赖 SSH 服务"
         description="终端由面板进程直接分派伪终端（PTY）运行本机 Shell，SSH 服务停止、关闭甚至未安装时均可使用；需要面板以 root 权限运行在宿主机上。终端以 root 身份执行，请谨慎操作。"
       />
       <TerminalAccessAlert style={{ marginBottom: 16 }} />

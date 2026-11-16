@@ -117,7 +117,7 @@ export default function FileContentModal({
           type="warning"
           showIcon
           style={{ marginBottom: 8 }}
-          message="文件过大，仅展示开头部分；为避免写坏文件，已禁用保存"
+          title="文件过大，仅展示开头部分；为避免写坏文件，已禁用保存"
         />
       )}
       {!entry?.is_text && (
@@ -125,7 +125,7 @@ export default function FileContentModal({
           type="info"
           showIcon
           style={{ marginBottom: 8 }}
-          message="该文件被判定为二进制文件，仅提供下载，不支持在线编辑（UTF-8 / GBK / UTF-16 文本可正常编辑）"
+          title="该文件被判定为二进制文件，仅提供下载，不支持在线编辑（UTF-8 / GBK / UTF-16 文本可正常编辑）"
         />
       )}
       {loading && !meta ? (

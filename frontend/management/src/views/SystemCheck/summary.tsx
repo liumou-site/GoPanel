@@ -71,10 +71,10 @@ export default function CheckSummary({
             key={meta.key}
             title={<Badge color={meta.color} text={meta.label} />}
             value={report ? report[meta.key] : 0}
-            valueStyle={{ fontSize: 20 }}
+            styles={{ content: { fontSize: 20 } }}
           />
         ))}
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span className="check-meta">主机：{report?.hostname || "-"}</span>
           <span className="check-meta">
             采集于：

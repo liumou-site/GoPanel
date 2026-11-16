@@ -77,7 +77,7 @@ export default function CommandRulePanel() {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="审计为主、拦截为辅"
+        title="审计为主、拦截为辅"
         description="命令拦截尽力而为：base64 解码执行、脚本内命令、全屏程序内部命令都可能绕过。预置规则默认不启用，按需打开。"
       />
       <Button

@@ -24,7 +24,7 @@ export default function CorsAlerts({
       <Alert
         type={enabled ? "success" : "info"}
         showIcon
-        message={
+        title={
           <Space>
             <span>{enabled ? "跨域已开启" : "跨域已关闭"}</span>
             <Tag color={source === "custom" ? "blue" : "default"}>
@@ -39,7 +39,7 @@ export default function CorsAlerts({
           style={{ marginTop: 12 }}
           type="warning"
           showIcon
-          message="允许来源包含 * 且启用了携带凭证"
+          title="允许来源包含 * 且启用了携带凭证"
           description="浏览器会拒绝该组合；服务端将自动回显请求来源以保证可用。如需更严格的跨域控制，建议改为填写明确的来源域名。"
         />
       )}

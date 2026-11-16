@@ -85,7 +85,7 @@ export default function UserPassword() {
           type="info"
           showIcon
           style={{ marginBottom: 20 }}
-          message={`当前账号：${userInfo.username || "管理员"}`}
+          title={`当前账号：${userInfo.username || "管理员"}`}
           description="修改成功后将退出登录，请使用新密码重新登录面板。密码经 SM2 加密传输，服务端不保存明文。"
         />
         <Form<PasswordFormValues>

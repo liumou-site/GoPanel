@@ -32,7 +32,7 @@ export default function UsageModal({ open, path, onClose }: Props) {
       open={open}
       onCancel={onClose}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
       width={520}
     >
       {loading && !usage ? (

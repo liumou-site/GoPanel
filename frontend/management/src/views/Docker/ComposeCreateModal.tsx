@@ -64,7 +64,7 @@ export default function ComposeCreateModal({
       confirmLoading={submitting}
       width={680}
       destroyOnHidden
-      maskClosable={false}
+      mask={{ closable: false }}
     >
       <Form
         form={form}

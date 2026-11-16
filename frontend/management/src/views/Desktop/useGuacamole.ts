@@ -19,8 +19,8 @@ import {
   StringReader,
   StringWriter,
   WebSocketTunnel,
-} from "@philipab/guacamole-common";
-import type { InputStream } from "@philipab/guacamole-common";
+} from "@hobbyfarm-org/guacamole-common-js";
+import type { InputStream } from "@hobbyfarm-org/guacamole-common-js";
 
 /** 连接状态（与终端页一致的四态） */
 export type DesktopConnState = "connecting" | "connected" | "closed" | "error";

@@ -39,7 +39,7 @@ function ProcessCell({ processes }: { processes?: PortProcess[] }) {
     );
   }
   return (
-    <Space direction="vertical" size={2}>
+    <Space orientation="vertical" size={2}>
       {list.map((proc) => (
         <span key={`${proc.pid}-${proc.path}`} className="port-process">
           <Tag color="default" className="port-process__pid">
@@ -68,7 +68,7 @@ function PathCell({ processes }: { processes?: PortProcess[] }) {
     return <span className="port-process--unknown">-</span>;
   }
   return (
-    <Space direction="vertical" size={2}>
+    <Space orientation="vertical" size={2}>
       {list.map((proc) => (
         <Tooltip key={`${proc.pid}-${proc.path}`} title={proc.path}>
           <span className="port-path">{proc.path}</span>

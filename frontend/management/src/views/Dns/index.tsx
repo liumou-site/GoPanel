@@ -19,7 +19,7 @@ export default function ManagerDns() {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="暂无可用的 DNS 数据源"
+          title="暂无可用的 DNS 数据源"
           description={
             <Typography.Text type="secondary">
               请在
@@ -37,7 +37,7 @@ export default function ManagerDns() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="部分数据源不可用已隐藏"
+          title="部分数据源不可用已隐藏"
           description={
             <Typography.Text type="secondary">
               {dns.sources

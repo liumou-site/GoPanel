@@ -84,8 +84,7 @@ export default function UsageCell({ stat }: { stat?: DockerContainerStat }) {
   return (
     <Tooltip
       title={<UsageDetail stat={stat} />}
-      overlayStyle={{ maxWidth: 460 }}
-      overlayInnerStyle={{ padding: 12 }}
+      styles={{ root: { maxWidth: 460 }, container: { padding: 12 } }}
       mouseEnterDelay={0.15}
     >
       <div style={{ fontSize: 12, lineHeight: 1.6, cursor: "default" }}>

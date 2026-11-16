@@ -21,7 +21,7 @@ const tabs: TabsProps["items"] = [
 export default function CommandGuard() {
   return (
     <Card className="bastion-guard" size="small">
-      <Tabs items={tabs} destroyInactiveTabPane />
+      <Tabs items={tabs} destroyOnHidden />
     </Card>
   );
 }

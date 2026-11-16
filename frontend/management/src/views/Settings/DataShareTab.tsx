@@ -99,7 +99,7 @@ export default function DataShareTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="默认开启，可随时关闭"
+        title="默认开启，可随时关闭"
         description="开启后主程序会向统计端上报：版本号、更新通道、系统 / 架构、发行包，以及已安装应用的标识与版本。不采集站点域名、访问日志、配置内容或任何业务数据；安装 ID 为随机生成，与主机名 / IP 无关。"
       />
       <Form

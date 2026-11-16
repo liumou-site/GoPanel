@@ -61,7 +61,7 @@ export default function CompressModal({
       onCancel={onClose}
       onOk={submit}
       confirmLoading={loading}
-      destroyOnClose
+      destroyOnHidden
       width={520}
     >
       <Form layout="vertical">

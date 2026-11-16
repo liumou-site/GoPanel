@@ -88,7 +88,7 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
       open={Boolean(taskId)}
       onCancel={onClose}
       width={760}
-      maskClosable={!running}
+      mask={{ closable: !running }}
       footer={null}
       destroyOnHidden
     >
@@ -137,7 +137,7 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
             <Alert
               type="success"
               showIcon
-              message="任务结果（原文）"
+              title="任务结果（原文）"
               description={<pre className="task-raw-pre">{task.result}</pre>}
             />
           )}
@@ -145,7 +145,7 @@ export default function TaskProgressModal({ taskId, title, onClose }: Props) {
             <Alert
               type="error"
               showIcon
-              message="任务失败原文"
+              title="任务失败原文"
               description={<pre className="task-raw-pre">{task.error_msg}</pre>}
             />
           )}

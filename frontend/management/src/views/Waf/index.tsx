@@ -26,7 +26,7 @@ export default function ManagerWaf() {
             <Statistic
               title="WAF 引擎"
               value={st?.engine_installed ? "已安装" : "未安装"}
-              valueStyle={{ fontSize: 18 }}
+              styles={{ content: { fontSize: 18 } }}
               prefix={
                 st?.engine_installed ? (
                   <Tag color="green">coraza-nginx</Tag>
@@ -45,7 +45,7 @@ export default function ManagerWaf() {
             <Statistic
               title="OWASP CRS"
               value={st?.crs_installed ? st.crs_version : "未安装"}
-              valueStyle={{ fontSize: 18 }}
+              styles={{ content: { fontSize: 18 } }}
               prefix={
                 st?.crs_installed ? (
                   <Tag color="blue">规则集</Tag>
@@ -61,7 +61,7 @@ export default function ManagerWaf() {
             <Statistic
               title="自定义规则"
               value={st?.custom_rule_count ?? 0}
-              valueStyle={{ fontSize: 18 }}
+              styles={{ content: { fontSize: 18 } }}
               prefix={<Tag color="purple">SecLang</Tag>}
             />
           </Card>
@@ -71,7 +71,7 @@ export default function ManagerWaf() {
             <Statistic
               title="审计日志"
               value={st?.log_count ?? 0}
-              valueStyle={{ fontSize: 18 }}
+              styles={{ content: { fontSize: 18 } }}
               prefix={<Tag color="orange">文件</Tag>}
             />
           </Card>

@@ -151,7 +151,7 @@ export default function StoreRepoTags({
               type="warning"
               showIcon
               style={{ marginBottom: 8 }}
-              message={hint || emptyHint}
+              title={hint || emptyHint}
               description={
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {hint.includes("令牌")

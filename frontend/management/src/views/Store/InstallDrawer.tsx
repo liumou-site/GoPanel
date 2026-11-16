@@ -101,13 +101,13 @@ export default function InstallDrawer({
   return (
     <Drawer
       title={detail ? `安装 ${detail.name}` : "安装应用"}
-      width={720}
+      size={720}
       open={open}
       onClose={onClose}
       destroyOnHidden
       // 安装进行中时点遮罩不关闭：避免误触丢掉进度视图（任务本身不受影响，
       // 仍可在任务中心查看）；关闭按钮始终可用
-      maskClosable={step !== STEP_PROGRESS}
+      mask={{ closable: step !== STEP_PROGRESS }}
       extra={
         <Space>
           {step === STEP_PROGRESS ? null : step === STEP_PARAMS ? (

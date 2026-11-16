@@ -56,6 +56,12 @@ export interface StoreInstalledItem {
   publisher?: string;
   /** 下行数据：发布者主页（来自应用描述） */
   publisher_url?: string;
+  /** 下行数据：应用官网（来自应用描述，未声明为空） */
+  website?: string;
+  /** 下行数据：应用主页（项目页 / 文档站，来自应用描述，未声明为空） */
+  homepage?: string;
+  /** 下行数据：源码 / 项目仓库地址（来自应用描述，官网缺失时按钮退到它） */
+  repository?: string;
   /** 下行数据：商店版本是否新于已安装版本 */
   upgradable?: boolean;
   /** 下行数据：容器运行状态 running / starting / unhealthy / stopped / missing / unknown */

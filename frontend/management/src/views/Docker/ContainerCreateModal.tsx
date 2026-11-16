@@ -174,7 +174,7 @@ export default function ContainerCreateModal({
       confirmLoading={submitting}
       width={720}
       destroyOnHidden
-      maskClosable={false}
+      mask={{ closable: false }}
       afterOpenChange={(visible) => {
         if (visible) {
           form.resetFields();

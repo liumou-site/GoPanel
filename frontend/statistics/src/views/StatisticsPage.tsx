@@ -88,7 +88,7 @@ export default function StatisticsPage() {
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          message="统计数据加载失败"
+          title="统计数据加载失败"
           description={error}
         />
       ) : null}

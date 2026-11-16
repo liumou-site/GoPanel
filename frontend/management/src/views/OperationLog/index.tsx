@@ -25,7 +25,7 @@ export default function ManagerOperationLog() {
         <Alert
           type="info"
           showIcon
-          message="审计留痕范围"
+          title="审计留痕范围"
           description="面板写操作（新增/修改/删除/执行）、登录成功与失败、登出、以及访问拦截（登录失败锁定、安全入口、未登录、白名单）。只记录谁、何时、从哪个 IP、做了什么、结果如何，不记录请求内容。"
         />
       </Card>

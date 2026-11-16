@@ -108,7 +108,7 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
       footer={footer}
       width={720}
       destroyOnHidden
-      maskClosable={false}
+      mask={{ closable: false }}
     >
       {taskId ? (
         <TaskProgress
@@ -126,11 +126,11 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
           <Spin />
         </div>
       ) : plan ? (
-        <Space direction="vertical" size={16} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={16} style={{ width: "100%" }}>
           <Alert
             type={plan.supported ? "info" : "warning"}
             showIcon
-            message={
+            title={
               plan.supported ? "当前环境支持快捷配置" : "当前环境不支持快捷配置"
             }
             description={!plan.supported ? plan.reason : undefined}
@@ -149,7 +149,7 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
             )}
           </div>
 
-          <Space direction="vertical" size={10} style={{ width: "100%" }}>
+          <Space orientation="vertical" size={10} style={{ width: "100%" }}>
             {plan.components.map((c) => (
               <div key={c.key} className="desktop-setup-comp">
                 <Space size={8}>
@@ -204,7 +204,7 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
               type="warning"
               showIcon
               icon={<ExclamationCircleFilled />}
-              message="风险提示"
+              title="风险提示"
               description={
                 <ul className="desktop-setup-warn">
                   {plan.warnings.map((w, i) => (

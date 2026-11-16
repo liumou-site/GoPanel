@@ -141,7 +141,7 @@ export default function NetworkUpdateModal({
       confirmLoading={submitting}
       width={640}
       destroyOnHidden
-      maskClosable={false}
+      mask={{ closable: false }}
       afterOpenChange={(visible) => {
         if (!visible) return;
         setForce(false);
@@ -153,7 +153,7 @@ export default function NetworkUpdateModal({
         type="warning"
         showIcon
         style={{ marginBottom: 12 }}
-        message="Docker 不支持就地修改网络"
+        title="Docker 不支持就地修改网络"
         description="保存会删除并按新配置重建同名网络：已接入的容器会被断开（需重新接入），网络 ID 会变。重建前请确认没有容器仍在使用该网络。"
       />
       <Form form={form} layout="vertical" preserve={false}>

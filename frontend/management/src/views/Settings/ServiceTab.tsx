@@ -39,12 +39,12 @@ export default function ServiceTab() {
 
   return (
     <Card title="服务管理">
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Alert
           type="warning"
           showIcon
           icon={<WarningOutlined />}
-          message="重启面板"
+          title="重启面板"
           description="原地重启面板进程（PID 不变，无需 systemd 介入）；重启期间面板短暂不可用，进行中的后台任务会被中断；如有待生效的升级包将顺带生效。"
         />
         <Button
@@ -70,10 +70,10 @@ export default function ServiceTab() {
           loading: restarting,
           disabled: confirmText.trim() !== CONFIRM_TEXT,
         }}
-        maskClosable={false}
+        mask={{ closable: false }}
         width={480}
       >
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
           <Typography.Text>
             重启期间面板将短暂不可用（通常数秒），确认前请确保没有正在执行的后台任务。
           </Typography.Text>

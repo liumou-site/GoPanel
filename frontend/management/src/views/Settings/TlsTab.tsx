@@ -36,7 +36,7 @@ import { reportError } from "@/utils/error";
 function CertInfoCard({ info }: { info: TlsCertInfo | null }) {
   if (!info) return <Typography.Text type="secondary">未配置</Typography.Text>;
   return (
-    <Space direction="vertical" size={2}>
+    <Space orientation="vertical" size={2}>
       <Space size={6} wrap>
         <Typography.Text>主题 {info.subject}</Typography.Text>
         <Tag>签发者 {info.issuer}</Tag>
@@ -113,7 +113,7 @@ export default function TlsTab() {
         type={state?.enabled ? "info" : "warning"}
         showIcon
         style={{ marginBottom: 16 }}
-        message={
+        title={
           state?.enabled
             ? "面板端口以 HTTPS 运行，切换证书源热生效（无需重启）"
             : "面板当前以 HTTP 运行"
@@ -132,7 +132,7 @@ export default function TlsTab() {
         }
       />
       {state ? (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
           <div>
             <Typography.Text strong>自建证书（自有 CA 签发）</Typography.Text>
             <div style={{ marginTop: 4 }}>

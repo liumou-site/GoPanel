@@ -37,7 +37,7 @@ export default function InstallBinaryStep({
         showIcon
         icon={<CloudDownloadOutlined />}
         style={{ marginBottom: 12 }}
-        message="二进制应用：下载 .tar.gz 归档并注册为 systemd 服务"
+        title="二进制应用：下载 .tar.gz 归档并注册为 systemd 服务"
         description={`安装时从 ${binary.url} 下载归档（仅支持 .tar.gz），解压到工作目录 ${binary.work_dir}，定位可执行文件 ${binary.binary_path} 并设置可执行权限，然后把下方单元配置写入 ${binary.unit_file} 并 daemon-reload。服务由 systemd 管理：启停走 systemctl，日志走 journalctl，卸载先停服再清理文件。`}
       />
       {binary.symlink ? (
@@ -46,7 +46,7 @@ export default function InstallBinaryStep({
           showIcon
           icon={<LinkOutlined />}
           style={{ marginBottom: 12 }}
-          message="安装后将软链接到 /usr/local/bin"
+          title="安装后将软链接到 /usr/local/bin"
           description={`把 ${binary.binary_path} 链接到 /usr/local/bin，可在命令行直接调用（PATH 变量路径）；卸载时若链接指向应用目录内文件则一并删除。`}
         />
       ) : null}
@@ -55,11 +55,11 @@ export default function InstallBinaryStep({
           key={item}
           type="warning"
           showIcon
-          message={item}
+          title={item}
           style={{ marginBottom: 8 }}
         />
       ))}
-      <Space direction="vertical" size={4} style={{ marginBottom: 12 }}>
+      <Space orientation="vertical" size={4} style={{ marginBottom: 12 }}>
         <Typography.Text>
           <FolderOpenOutlined /> 解压工作目录：
           <Typography.Text code copyable>
@@ -103,7 +103,7 @@ export default function InstallBinaryStep({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="应用自带的 systemd 单元配置（落盘时替换 ${WORKDIR} / ${BINARY} 占位符）"
+        title="应用自带的 systemd 单元配置（落盘时替换 ${WORKDIR} / ${BINARY} 占位符）"
         description="单元配置由应用作者提供，安装时写入 /etc/systemd/system/gopanel-<标识>.service 并 daemon-reload；ExecStart 可引用 ${WORKDIR}（解压目录）与 ${BINARY}（可执行文件绝对路径）。本步只读，如需调整请在应用描述中修改 [binary] unit 后重新同步仓库。"
       />
       <Input.TextArea

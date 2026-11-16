@@ -53,7 +53,7 @@ export default function PromptModal(props: Props) {
       onCancel={props.onClose}
       onOk={submit}
       confirmLoading={props.confirmLoading}
-      destroyOnClose
+      destroyOnHidden
       width={480}
     >
       <Form layout="vertical">

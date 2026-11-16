@@ -108,7 +108,7 @@ export default function SafeEntryGuidePage() {
             type="warning"
             showIcon
             style={{ marginBottom: 16 }}
-            message="未能读取后端引导信息，以下为通用步骤"
+            title="未能读取后端引导信息，以下为通用步骤"
             description="后端暂时不可达，请确认面板服务运行正常后再刷新本页。"
           />
         )}

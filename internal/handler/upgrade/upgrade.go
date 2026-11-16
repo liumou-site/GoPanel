@@ -29,6 +29,7 @@ func New(svc *upgrade.Service) *Handler {
 // Register 注册路由（需登录）。
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`check`, h.Check)
+	g.GET(`preview`, h.Preview)
 	g.GET(`last-check`, h.LastCheck)
 	g.GET(`channel`, h.Channel)
 	g.POST(`channel`, h.SetChannel)
@@ -57,6 +58,21 @@ func (h *Handler) Check(c *gin.Context) {
 	// 检查结果接入站内通知：发现新版本 / 新构建时推送（与自动检查共用去重标记）
 	h.svc.NotifyCheck(info)
 	response.OK(c, info)
+}
+
+// Preview 升级预览：目标 tag 的发布内容、新旧版本对比与落盘分区空间。
+//
+// @Summary 升级预览
+// @Description 一键更新前的确认步骤：返回检查结果、新旧版本对比（版本/发布标签/构建时间/发布时间/提交/体积）与升级包落盘分区的剩余空间；相比 /upgrade/check 会额外探测升级包体积并读磁盘，仅供打开升级弹窗时调用
+// @Tags upgrade
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /upgrade/preview [get]
+func (h *Handler) Preview(c *gin.Context) {
+	preview := h.svc.Preview()
+	// 预览同样是一次「用户主动检查」，与 Check 共用去重后的站内通知
+	h.svc.NotifyCheck(preview.Info)
+	response.OK(c, preview)
 }
 
 // Ignore 忽略指定版本。

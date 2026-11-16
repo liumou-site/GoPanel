@@ -134,7 +134,7 @@ export default function HostForm({
       onOk={handleOk}
       onCancel={onCancel}
       width={620}
-      destroyOnClose
+      destroyOnHidden
       footer={[
         <Button
           key="check"
@@ -157,14 +157,14 @@ export default function HostForm({
           className="bastion-form-alert"
           type="info"
           showIcon
-          message="凭据将加密存储，接口不回传明文；编辑时留空表示不修改。"
+          title="凭据将加密存储，接口不回传明文；编辑时留空表示不修改。"
         />
       ) : (
         <Alert
           className="bastion-form-alert"
           type="warning"
           showIcon
-          message="不保存凭据：每次连接时需要手动输入。此处填写的内容仅用于「检测」，不会保存。"
+          title="不保存凭据：每次连接时需要手动输入。此处填写的内容仅用于「检测」，不会保存。"
         />
       )}
       <Form form={form} layout="vertical" style={{ marginTop: 12 }}>

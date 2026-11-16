@@ -70,7 +70,7 @@ export default function RollbackPanel() {
           等方式部署时，请在容器外替换镜像版本。
         </Typography.Text>
       ) : status.has_backup ? (
-        <Space direction="vertical" size={8} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={8} style={{ width: "100%" }}>
           <Space size={8} wrap>
             <span>检测到升级备份：</span>
             <Tag color="blue">可回滚</Tag>

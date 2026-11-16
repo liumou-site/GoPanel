@@ -108,13 +108,13 @@ export default function DesktopManager() {
         type="warning"
         showIcon
         className="desktop-alert"
-        message="远程桌面等价于坐在宿主机前操作"
+        title="远程桌面等价于坐在宿主机前操作"
         description="进入桌面后可执行该图形会话内的一切操作（含打开终端）。准入沿用宿主终端白名单，来源 IP 不在名单内时既不能签发票据也不能建立连接；连接建立与断开均记录审计日志。"
       />
 
       <DocsBanner />
 
-      <Card className="desktop-hero" bordered={false}>
+      <Card className="desktop-hero" variant="borderless">
         <div className="desktop-hero-glow" aria-hidden />
         <div className="desktop-hero-content">
           <div className="desktop-hero-icon">

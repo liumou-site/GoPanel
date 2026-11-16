@@ -29,7 +29,7 @@ export default function CertificateStats({ status }: Props) {
           <Statistic
             title="30 天内到期"
             value={status?.expiring ?? 0}
-            valueStyle={{ color: status?.expiring ? "#fa8c16" : undefined }}
+            styles={{ content: { color: status?.expiring ? "#fa8c16" : undefined } }}
           />
         </Card>
       </Col>
@@ -38,7 +38,7 @@ export default function CertificateStats({ status }: Props) {
           <Statistic
             title="已过期"
             value={status?.expired ?? 0}
-            valueStyle={{ color: status?.expired ? "#cf1322" : undefined }}
+            styles={{ content: { color: status?.expired ? "#cf1322" : undefined } }}
           />
         </Card>
       </Col>

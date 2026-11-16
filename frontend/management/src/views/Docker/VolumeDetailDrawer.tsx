@@ -74,7 +74,7 @@ export default function VolumeDetailDrawer({
     <Drawer
       title={detail ? `卷详情 ${detail.name}` : "卷详情"}
       open={open}
-      width={760}
+      size={760}
       onClose={onClose}
       loading={loading}
     >

@@ -74,7 +74,7 @@ export default function PathBar({
   };
   const fullPath = isAbs(path) ? path : `${root}${path ? `/${path}` : ""}`;
   return (
-    <Space direction="vertical" size={2} style={{ width: "100%" }}>
+    <Space orientation="vertical" size={2} style={{ width: "100%" }}>
       <Breadcrumb
         items={[
           {

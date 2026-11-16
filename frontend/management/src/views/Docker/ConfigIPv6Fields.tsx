@@ -97,7 +97,7 @@ export default function ConfigIPv6Fields({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="开启后需重启 Docker 才生效"
+        title="开启后需重启 Docker 才生效"
         description="daemon 启用 IPv6 后，面板里新建的网络才能启用 IPv6 地址族。地址池建议用 ULA 私网段（如 fd00:abcd::/64），无需向运营商申请；关闭 IPv6 时会一并清除地址池与 ip6tables 配置。Docker 27 起 ip6tables 默认开启且无需 experimental，26 上启用 IPv6 相关能力则需同时打开 experimental。"
       />
       <Row gutter={16}>

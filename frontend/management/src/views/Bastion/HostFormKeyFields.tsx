@@ -105,7 +105,7 @@ export default function HostFormKeyFields({
             className="bastion-form-alert"
             type="info"
             showIcon
-            message={
+            title={
               loading
                 ? "正在读取面板所在机器的 ~/.ssh 目录…"
                 : hint ||

@@ -44,7 +44,7 @@ export function TaskColumns(opts: {
       dataIndex: "progress",
       width: 160,
       render: (v: number, record) => (
-        <Space direction="vertical" size={0} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={0} style={{ width: "100%" }}>
           {record.status === "running" ? (
             <Progress percent={v} size="small" status="active" />
           ) : (

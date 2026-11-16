@@ -148,7 +148,7 @@ export default function SystemTab() {
   };
 
   return (
-    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
       <Card
         size="small"
         title="主机名"
@@ -201,7 +201,7 @@ export default function SystemTab() {
             type="info"
             showIcon
             style={{ marginTop: 8 }}
-            message={item}
+            title={item}
           />
         ))}
       </Card>
@@ -231,7 +231,7 @@ export default function SystemTab() {
               setTzSearch(v);
             }}
             onSelect={(v) => setTimezoneInput(String(v))}
-            onDropdownVisibleChange={(open) => {
+            onOpenChange={(open) => {
               if (open) setTzSearch("");
             }}
             filterOption={false}

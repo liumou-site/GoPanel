@@ -85,7 +85,7 @@ export default function UpgradeModal({
           <Alert
             type="info"
             showIcon
-            message="更新会保留你已配置的参数"
+            title="更新会保留你已配置的参数"
             description="应用选项、.env 变量、挂载路径、端口、数据库关联与 AI 绑定均沿用当前安装，只替换主程序。"
             style={{ marginBottom: 16 }}
           />

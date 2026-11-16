@@ -159,7 +159,7 @@ export default function ProxyForm({
       title={isEdit ? "编辑网站" : "新增网站"}
       open={open}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
       width={720}
       footer={
         step === 0 ? (

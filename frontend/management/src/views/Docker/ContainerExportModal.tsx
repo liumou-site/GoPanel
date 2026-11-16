@@ -124,7 +124,7 @@ export default function ContainerExportModal({
         <span className="docker-export-size">{content.length} 字符</span>
       </Space>
       {error ? (
-        <Alert type="error" showIcon message={error} />
+        <Alert type="error" showIcon title={error} />
       ) : (
         <pre className="docker-yaml-preview" data-loading={loading}>
           {loading && !content

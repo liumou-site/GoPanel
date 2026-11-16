@@ -69,7 +69,7 @@ export function ContainerRenameModal({
       cancelText="取消"
       confirmLoading={submitting}
       width={440}
-      maskClosable={false}
+      mask={{ closable: false }}
       destroyOnHidden
     >
       <Input
@@ -146,7 +146,7 @@ export function ContainerCommitModal({
       cancelText="取消"
       confirmLoading={submitting}
       width={480}
-      maskClosable={false}
+      mask={{ closable: false }}
       destroyOnHidden
     >
       <Form form={form} layout="vertical" preserve={false}>

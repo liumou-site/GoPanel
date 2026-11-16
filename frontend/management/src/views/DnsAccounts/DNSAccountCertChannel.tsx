@@ -49,7 +49,7 @@ export default function DNSAccountCertChannel({
           type="success"
           showIcon
           style={{ marginBottom: 12 }}
-          message="该账号将走厂商自有证书接口：由厂商后端完成域名校验与签发，不经公网 CA，国内网络下申请异常概率大幅降低"
+          title="该账号将走厂商自有证书接口：由厂商后端完成域名校验与签发，不经公网 CA，国内网络下申请异常概率大幅降低"
         />
       )}
     </>

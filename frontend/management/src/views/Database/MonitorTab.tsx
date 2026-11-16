@@ -145,7 +145,7 @@ export default function MonitorTab() {
           type={rows.length > 0 ? "warning" : "error"}
           showIcon
           style={{ marginBottom: 12 }}
-          message={rows.length > 0 ? "部分数据可能不是最新" : "监控采集失败"}
+          title={rows.length > 0 ? "部分数据可能不是最新" : "监控采集失败"}
           description={error}
         />
       )}

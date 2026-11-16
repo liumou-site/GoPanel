@@ -140,7 +140,7 @@ export default function NodeMonitorDrawer({
           )}
         </Space>
       }
-      width={900}
+      size={900}
       open={!!node}
       onClose={onClose}
       extra={
@@ -187,7 +187,7 @@ export default function NodeMonitorDrawer({
           <Alert
             type="warning"
             showIcon
-            message="读取节点实时指标失败"
+            title="读取节点实时指标失败"
             description={`${envError}（节点离线或未接入时属正常现象，历史曲线仍可查看已采样数据）`}
           />
         ) : (

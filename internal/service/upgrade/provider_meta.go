@@ -167,6 +167,10 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 	info.Source = SourceCNBAPI
 	info.ReleaseNotes = meta.Body
 	info.TimeSource = meta.TimeSource
+	// 开发通道只填发布标签，不填发布时间：dev 线的 Release 不重建（只覆盖附件），
+	// Release 的 updated_at 停在上次创建时刻，拿它当「发布时间」会误导；
+	// 真正的构建时间在 LatestBuiltAt（BUILD_DATE 附件），预览展示那一项
+	info.LatestTag = devReleaseTag
 	if meta.Time.IsZero() {
 		info.Message = `已找到开发通道发布，但发布方未提供有效上传时间，无法判断是否有新构建；` +
 			`请到发布页面查看`

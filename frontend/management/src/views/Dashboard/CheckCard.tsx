@@ -72,7 +72,7 @@ export default function CheckCard() {
               </span>
             )}
           />
-          <Space direction="vertical" size={4}>
+          <Space orientation="vertical" size={4}>
             <Space size={[4, 4]} wrap>
               <Tag color="red">必须处理 {data?.error ?? 0}</Tag>
               <Tag color="orange">建议处理 {data?.warning ?? 0}</Tag>

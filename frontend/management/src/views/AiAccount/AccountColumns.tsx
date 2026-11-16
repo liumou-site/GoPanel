@@ -64,7 +64,7 @@ export function buildAccountColumns({
       title: "账户",
       dataIndex: "name",
       render: (_: unknown, row) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Space size={6}>
             <strong>{row.name}</strong>
             {row.verified ? (
@@ -90,7 +90,7 @@ export function buildAccountColumns({
           STATUS_META[status?.health_status || "unknown"] ||
           STATUS_META.unknown;
         return (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <span
               className={`ai-asset-status ai-asset-status-${status?.health_status || "unknown"}`}
             >
@@ -117,7 +117,7 @@ export function buildAccountColumns({
       title: "余额",
       key: "quota",
       render: (_: unknown, row) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <strong>{quotaText(row.status)}</strong>
           <span className="ai-asset-muted">
             {row.status?.has_quota && row.status

@@ -236,7 +236,7 @@ export default function ApiKeyTab() {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="外部程序以请求头 X-API-Key: <密钥> 调用面板接口（等价于已登录管理员）。每个 Key 必须绑定 IP 白名单：支持填写 IP 或 CIDR 网段列表，不允许配置「任意地址」（0.0.0.0/0、::/0），请求来源 IP 不在白名单内将被拒绝。"
+        title="外部程序以请求头 X-API-Key: <密钥> 调用面板接口（等价于已登录管理员）。每个 Key 必须绑定 IP 白名单：支持填写 IP 或 CIDR 网段列表，不允许配置「任意地址」（0.0.0.0/0、::/0），请求来源 IP 不在白名单内将被拒绝。"
       />
       <Table
         rowKey="id"

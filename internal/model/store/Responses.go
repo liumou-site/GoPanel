@@ -80,6 +80,13 @@ type InstalledView struct {
 	AuthorURL    string     `json:"author_url"`    // 作者 / 团队主页（来自应用描述）
 	Publisher    string     `json:"publisher"`     // 发布者（来自应用描述，未声明为空）
 	PublisherURL string     `json:"publisher_url"` // 发布者主页（来自应用描述）
+	// Website / Homepage 应用对外地址（来自应用描述，未声明为空）。
+	// 「访问官网」按 website → homepage → repository 依次回退：
+	// website 是官方产品站，homepage 多用于项目页 / 文档站
+	Website  string `json:"website"`
+	Homepage string `json:"homepage"`
+	// Repository 源码 / 项目仓库地址（来自应用描述）：应用没写官网时按钮退到项目主页
+	Repository string `json:"repository"`
 	Upgradable   bool       `json:"upgradable"`    // 商店版本是否新于已安装版本
 	RunState     string     `json:"run_state"`     // 运行状态：running / stopped / failed / missing / unknown（docker 含 starting / unhealthy）
 	Ports        []PortView `json:"ports"`         // 已发布宿主端口（升序去重，含访问类型）

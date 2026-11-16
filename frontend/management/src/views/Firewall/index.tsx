@@ -31,7 +31,7 @@ export default function ManagerFirewall() {
           type="info"
           showIcon
           className="fw-alert"
-          message="当前为综合视图：访问规则与端口转发汇总主节点及所有受管节点"
+          title="当前为综合视图：访问规则与端口转发汇总主节点及所有受管节点"
           description="顶部状态卡片与转发引擎提示仅反映主节点（本机）；删除 / 启停按该行所属节点执行，新增在弹窗内选择目标节点"
         />
       )}
@@ -40,7 +40,7 @@ export default function ManagerFirewall() {
           type="info"
           showIcon
           className="fw-alert"
-          message={firewall.env.hint}
+          title={firewall.env.hint}
         />
       )}
       {firewall.permission && !firewall.permission.can_write && (
@@ -48,7 +48,7 @@ export default function ManagerFirewall() {
           type="warning"
           showIcon
           className="fw-alert"
-          message="权限不足，防火墙命令不会被执行"
+          title="权限不足，防火墙命令不会被执行"
           description={
             <>
               {firewall.permission.reason}

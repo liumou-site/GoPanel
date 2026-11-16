@@ -125,10 +125,10 @@ export default function ComposeDirDrawer({ open, project, onClose }: Props) {
   return (
     <Drawer
       title={`编排目录：${project}（${dir?.dir || "."}）`}
-      width={760}
+      size={760}
       open={open}
       onClose={onClose}
-      destroyOnClose
+      destroyOnHidden
       extra={
         <>
           <Button

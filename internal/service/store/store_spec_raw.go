@@ -10,7 +10,8 @@ type appFileRaw struct {
 	Category     string                       `toml:"category"`      // 应用分类
 	Type         any                          `toml:"type"`          // 应用类型：docker（缺省）/ binary；可写字符串或数组（如 ["docker","binary"]）同时发布两种部署形态
 	Icon         string                       `toml:"icon"`          // 应用图标 URL
-	Homepage     string                       `toml:"homepage"`      // 应用主页
+	Website      string                       `toml:"website"`       // 应用官网（官方产品站）
+	Homepage     string                       `toml:"homepage"`      // 应用主页（项目页 / 文档站）
 	Repository   string                       `toml:"repository"`    // 源码仓库地址
 	OpenSource   bool                         `toml:"open_source"`   // 是否开源应用（true 时 repository 必填，面板据此自动拉取版本 tag）
 	License      string                       `toml:"license"`       // 开源协议

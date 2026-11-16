@@ -109,8 +109,9 @@ ident      = "mysql"
 name       = "MySQL"
 version    = "8.4"
 category   = "数据库"            # 缺省归入「其他」
-icon       = "https://..."        # 缺省时按 homepage 推导 favicon
-homepage   = "https://www.mysql.com"
+icon       = "https://..."        # 缺省时按 website → homepage 推导 favicon
+website    = "https://www.mysql.com"      # 应用官网（官方产品站，可选，见下方说明）
+homepage   = "https://www.mysql.com"      # 应用主页（项目页 / 文档站，可选）
 repository = "https://hub.docker.com/_/mysql"
 open_source = false                       # 是否开源应用（缺省 false，见下方说明）
 license    = "GPL-2.0"
@@ -145,6 +146,17 @@ updated    = "2026-09-22"        # 应用最后更新时间（可读日期，见
 >    cnb 的 `/-/git/raw` 不返回该响应头）；
 > 2. 索引文件的修改时间（同上）；
 > 3. 本次同步时刻。
+
+> `website` 是应用的**官网**（官方产品站，如 `https://www.mysql.com`），
+> `homepage` 是**应用主页**（项目页 / 文档站 / 仓库页，如
+> `https://github.com/owner/repo`）。两者语义不同、互不覆盖：
+>
+> - 「应用信息」里的**「访问官网」**按钮按 `website` → `homepage` → `repository`
+>   依次回退，三者都为空时不显示该按钮；
+> - 没有独立产品站的工具类 / 自研项目，把项目或文档地址写进 `homepage` 即可，
+>   `website` 留空照样能跳到官网；
+> - 缺省 `icon` 时的 favicon 推导同样按 `website` → `homepage` 取值，
+>   官网是产品站时推出来的图标比仓库页更贴近品牌。
 
 > `open_source` 声明应用是否为**开源项目**（缺省 `false`）：
 >
@@ -843,6 +855,9 @@ description  = "授权指纹需读取宿主机网卡与机器标识：容器使�
   4. 该应用的**描述文件地址**（自注册绝对地址，或按仓库源拼出的仓库内路径）；
   5. 应用所属**仓库源地址**（本地目录 / 远端索引地址）。
 - 「项目地址」在新标签页打开；缺少协议（如写成 `github.com/owner/repo`）时面板会自动补 `https://`；
+- **官网**按钮只出现在「应用信息」弹窗（点击已安装应用名称打开），按
+  `website` → `homepage` → `repository` 回退；回退到 `repository` 时按钮文案改为
+  「访问项目主页」，不把仓库地址冒充成官网；三者都为空时不渲染该按钮；
 - **作者 / 团队名称**取 `author`，为空时不显示；声明了 `author_url` 时作者名可点击；
 - **发布者**取 `publisher`，为空时不显示；声明了 `publisher_url` 时发布者名可点击；
   发布者与作者相互独立（无缺省回退），由应用维护者在描述中按实际情况声明；

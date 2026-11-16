@@ -26,7 +26,7 @@ export default function ManagerSafeEntry() {
         <Alert
           type={entry.info?.enabled ? "success" : "warning"}
           showIcon
-          message={
+          title={
             entry.info?.enabled
               ? "安全入口已启用：仅随机路径可访问登录页"
               : "安全入口未启用：任何人均可通过端口直接访问登录页"

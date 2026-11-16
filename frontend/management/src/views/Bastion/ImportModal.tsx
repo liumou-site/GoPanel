@@ -93,15 +93,15 @@ export default function ImportModal({ open, groups, onCancel, onDone }: Props) {
       okText="开始导入"
       cancelText={result ? "关闭" : "取消"}
       confirmLoading={importing}
-      maskClosable={!importing}
+      mask={{ closable: !importing }}
       width={720}
-      destroyOnClose
+      destroyOnHidden
     >
       <Alert
         className="bastion-form-alert"
         type="info"
         showIcon
-        message="支持上传本地 ~/.ssh/config 或自建清单（每行：地址[:端口] 用户 名称 分组）"
+        title="支持上传本地 ~/.ssh/config 或自建清单（每行：地址[:端口] 用户 名称 分组）"
       />
       <Upload.Dragger
         accept={ACCEPT}

@@ -154,7 +154,7 @@ export default function GroupManager({
       onCancel={onCancel}
       footer={null}
       width={560}
-      destroyOnClose
+      destroyOnHidden
     >
       {!createOpen && editId === null ? (
         <Button

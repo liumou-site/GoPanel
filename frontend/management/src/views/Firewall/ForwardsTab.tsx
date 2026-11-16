@@ -33,7 +33,7 @@ export default function ForwardsTab({ isAll, nodes }: Props) {
           className="fw-fwd-alert"
           showIcon
           type={fstatus.available ? "info" : "error"}
-          message={
+          title={
             fstatus.available
               ? `转发引擎：${fstatus.engine}　重启恢复：${
                   fstatus.systemd_present
@@ -59,7 +59,7 @@ export default function ForwardsTab({ isAll, nodes }: Props) {
           className="fw-fwd-alert"
           showIcon
           type="warning"
-          message="部分转发规则启动异常"
+          title="部分转发规则启动异常"
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {fwd.errorRows.slice(0, 5).map((r) => (
@@ -79,7 +79,7 @@ export default function ForwardsTab({ isAll, nodes }: Props) {
           className="fw-fwd-alert"
           showIcon
           type="warning"
-          message={`有 ${fwd.failedNodes} 个节点的转发规则拉取失败`}
+          title={`有 ${fwd.failedNodes} 个节点的转发规则拉取失败`}
           description="失败节点多为面板无法反代或未安装 socat，其规则未纳入本次汇总"
         />
       )}

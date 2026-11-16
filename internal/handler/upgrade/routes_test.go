@@ -23,6 +23,7 @@ func TestRegisterRoutes(t *testing.T) {
 		path   string
 	}{
 		{"GET", "/api/check"},
+		{"GET", "/api/preview"},
 		{"GET", "/api/last-check"},
 		{"GET", "/api/channel"},
 		{"POST", "/api/channel"},

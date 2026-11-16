@@ -31,7 +31,7 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          message="coraza-nginx 引擎未安装"
+          title="coraza-nginx 引擎未安装"
           description={
             waf.status.run_mode === "docker"
               ? `当前 Web 服务以容器运行（${waf.status.container || "未知容器"}）。引擎模块由镜像提供：请使用制品库专用镜像 docker.cnb.cool/liumou_site/docker/nginx（构建期已编译并加载 coraza 模块），并确保商店应用把面板 data/waf 目录挂载到容器 /waf。`
@@ -44,7 +44,7 @@ export default function SettingsTab({ waf }: { waf: WafHook }) {
           type="success"
           showIcon
           style={{ marginBottom: 12 }}
-          message={`引擎已加载（${waf.status.server_kind}）`}
+          title={`引擎已加载（${waf.status.server_kind}）`}
           description={
             waf.status.run_mode === "docker"
               ? `运行形态：容器（${waf.status.container || "-"}）；规则文件引用容器内 /waf（面板 data/waf 的挂载点）。`

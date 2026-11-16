@@ -33,6 +33,57 @@ type Info struct {
 	LatestBuiltAt int64 `json:"latest_built_at"`
 	// TimeSource 开发通道的时间判据来源：asset（附件上传时间）/ release（Release 时间）
 	TimeSource string `json:"time_source"`
+	// LatestTag 最新版本的发布标签原文（含 v 前缀，如 v5.5.0；开发通道固定为 dev）
+	LatestTag string `json:"latest_tag"`
+	// LatestPublishedAt 该发布标签的发布时间（Unix 秒，0 表示未知）
+	LatestPublishedAt int64 `json:"latest_published_at"`
+}
+
+// VersionSide 升级预览里「新旧版本对比」的一侧。
+type VersionSide struct {
+	Version string `json:"version"` // 版本号（不含 v 前缀）
+	// Tag 发布标签（含 v 前缀）；当前侧为空表示本地构建没有对应发布标签
+	Tag          string `json:"tag"`
+	Channel      string `json:"channel"`       // 版本类型：stable / dev
+	ChannelLabel string `json:"channel_label"` // 版本类型中文标签
+	Prerelease   bool   `json:"prerelease"`    // 是否预发布
+	Commit       string `json:"commit"`        // 构建提交哈希（未注入为空）
+	// BuildAt 构建时间（Unix 秒，0 表示未知）：当前侧取构建期注入的构建日期，
+	// 目标侧取发布方随附件发布的构建时间（开发通道才有）
+	BuildAt int64 `json:"build_at"`
+	// PublishedAt 该发布标签的发布时间（Unix 秒，0 表示未知）
+	PublishedAt int64 `json:"published_at"`
+	// Path 程序路径（目标侧为空：新版本尚未落盘）
+	Path string `json:"path"`
+	// BinarySize 裸二进制体积（字节，0 表示未知）
+	BinarySize int64 `json:"binary_size"`
+	// PackageSize 升级包（.tar.gz）体积（字节，0 表示未知）：只有目标侧能探测
+	PackageSize int64 `json:"package_size"`
+}
+
+// DiskSpace 升级落盘目录所在分区的空间情况（预览用）。
+type DiskSpace struct {
+	Dir string `json:"dir"` // 落盘目录（程序所在目录）
+	// Free 当前剩余空间（字节，0 表示取不到）
+	Free int64 `json:"free"`
+	// Required 本次升级至少需要（升级包体积 + 预留量；0 表示体积未知、无法估算）
+	Required int64 `json:"required"`
+	// Enough 是否满足；体积或剩余空间未知时按「不拦截」处理（与下载前检查口径一致）
+	Enough bool `json:"enough"`
+}
+
+// PreviewResponse 升级预览（GET /upgrade/preview）。
+//
+// 一次请求给全「确认升级」所需的信息：检查结果、新旧版本对比、落盘分区空间。
+// 与 /upgrade/check 的差别是它会额外探测升级包体积、读磁盘与程序文件——
+// 因此只在用户真正打开升级弹窗时调用，自动检查路径不碰它。
+type PreviewResponse struct {
+	Info    Info        `json:"info"`    // 检查结果（与 /upgrade/check 同构）
+	Current VersionSide `json:"current"` // 当前运行版本
+	Target  VersionSide `json:"target"`  // 目标版本（无可升级版本时仅含已解析出的信息）
+	Disk    DiskSpace   `json:"disk"`    // 落盘分区空间
+	// CanUpgrade 是否可走在线升级（有新版本 + 二进制部署 + 有可用附件地址）
+	CanUpgrade bool `json:"can_upgrade"`
 }
 
 // ChannelResponse 更新通道的查询/切换响应（GET、POST /upgrade/channel）。

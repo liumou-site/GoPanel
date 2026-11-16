@@ -20,7 +20,7 @@ export default function ManagerIpBlacklist() {
         <Alert
           type="warning"
           showIcon
-          message={policyText(blacklist.policy)}
+          title={policyText(blacklist.policy)}
           description="登录失败锁定数据仅保存在内存中，程序重启后自动清空；终端可用 ./GoPanel -ul 查看、./GoPanel -ul all 全部解锁。"
         />
       </Card>

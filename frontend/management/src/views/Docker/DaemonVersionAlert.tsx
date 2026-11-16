@@ -29,7 +29,7 @@ export default function DaemonVersionAlert({
         type="error"
         showIcon
         style={{ marginBottom: 12 }}
-        message={`Docker 版本过低：${status.engine_version || "未知"}`}
+        title={`Docker 版本过低：${status.engine_version || "未知"}`}
         description={
           status.version_note ||
           "当前引擎版本低于面板支持的最低版本，配置项的版本边界无法可靠判断，请先升级 Docker。"
@@ -45,7 +45,7 @@ export default function DaemonVersionAlert({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="未能获取 Docker 版本"
+        title="未能获取 Docker 版本"
         description={
           status.version_note ||
           "无法读取引擎版本，本次不做配置项版本校验；保存的配置项是否被当前版本支持，需自行确认。"
@@ -61,7 +61,7 @@ export default function DaemonVersionAlert({
       type={unsupported.length > 0 ? "warning" : "info"}
       showIcon
       style={{ marginBottom: 12 }}
-      message={
+      title={
         unsupported.length > 0
           ? `当前 Docker ${status.engine_version} 不支持其中 ${unsupported.length} 项配置`
           : `当前 Docker ${status.engine_version} 有 ${deprecated.length} 项配置已废弃`

@@ -131,12 +131,12 @@ export default function CleanInfraModal({
         loading: cleaning,
       }}
       width={680}
-      maskClosable={!cleaning}
+      mask={{ closable: !cleaning }}
     >
       <Alert
         type="info"
         showIcon
-        message={
+        title={
           isContainer
             ? "清理非运行状态的容器（exited / created / dead），运行中与暂停中的容器不会出现也不会被删除"
             : isVolume

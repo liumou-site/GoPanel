@@ -32,7 +32,7 @@ export function DnsColumns(opts: {
       dataIndex: "cert_provider_name",
       width: 150,
       render: (v: string, record) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Tag color="geekblue">{v || "ACME 标准协议"}</Tag>
           {record.cert_endpoint && (
             <Tooltip title={record.cert_endpoint}>
@@ -78,7 +78,7 @@ export function DnsColumns(opts: {
       dataIndex: "conn_status",
       width: 150,
       render: (v: string, record) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Tooltip title={record.conn_message || "尚未发起连接检测"}>
             <Tag color={connColors[v] || "default"}>
               {record.conn_status_name || "未检测"}

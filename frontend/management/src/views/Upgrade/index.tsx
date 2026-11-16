@@ -26,7 +26,7 @@ export default function ManagerUpgrade() {
   return (
     <div>
       <PageTitle title="系统升级" />
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Card>
           <div className="upgrade-split">
             <UpgradeCheckPanel

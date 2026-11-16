@@ -229,7 +229,7 @@ export default function HostServicePanel({
       </Button>
       <Drawer
         title="宿主机数据库服务"
-        width={860}
+        size={860}
         open={open}
         onClose={() => setOpen(false)}
         destroyOnHidden
@@ -238,7 +238,7 @@ export default function HostServicePanel({
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="自动探测本机通过 systemd 直接安装或以容器运行的数据库服务"
+          title="自动探测本机通过 systemd 直接安装或以容器运行的数据库服务"
           description="纳管后即可在「库与账号管理」中建库、建账号、授权与备份恢复；宿主机安装的服务还支持在此直接重启/重载。容器运行的数据库（如应用商店安装的 MySQL）注册为「本机容器」实例。"
         />
         <Space style={{ marginBottom: 12 }}>

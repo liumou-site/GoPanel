@@ -124,7 +124,7 @@ export default function SecurityPanel() {
 
   return (
     <Card size="small" loading={loading} className="bastion-stat-card">
-      <Space direction="vertical" size={8} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <Space>
           <Typography.Text strong>安全码防护</Typography.Text>
           <Tag color={state?.enabled ? "green" : "default"}>
@@ -163,7 +163,7 @@ export default function SecurityPanel() {
         onOk={submitSet}
         onCancel={() => setSetOpen(false)}
         confirmLoading={acting}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
           {hasCode && (
@@ -198,7 +198,7 @@ export default function SecurityPanel() {
         confirmLoading={acting}
         okText="确认关闭"
         okButtonProps={{ danger: true }}
-        destroyOnClose
+        destroyOnHidden
       >
         <Typography.Paragraph type="secondary">
           关闭后连接主机将不再要求安全码，请确认已了解风险。

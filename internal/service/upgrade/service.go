@@ -138,15 +138,20 @@ func (s *Service) Check() upgradedata.Info {
 		return s.checkDev(info)
 	}
 
-	latest, notes, source, err := s.detectLatest(channel)
+	release, source, err := s.detectLatest(channel)
 	if err != nil {
 		info.Message = `获取版本信息失败：` + err.Error()
 		logger.UpgradeWarn(`检查更新失败`, zap.Error(err))
 		return info
 	}
+	latest := release.Version
 	info.LatestVersion = latest
-	info.ReleaseNotes = notes
+	info.LatestTag = release.Tag
+	info.ReleaseNotes = release.Body
 	info.Source = source
+	if !release.PublishedAt.IsZero() {
+		info.LatestPublishedAt = release.PublishedAt.Unix()
+	}
 	info.Prerelease = strings.Contains(latest, `-`)
 	// 发布附件自 v5.x 起为 .tar.gz 压缩包（ISSUE #238），附件名即压缩包名
 	info.AssetName = AssetName(cfg.GOOS, cfg.GOARCH)
@@ -191,27 +196,30 @@ func (s *Service) updateMessage(latest, method, assetName string) string {
 	}
 }
 
-// detectLatest 通过 CNB 平台 Releases 接口获取该通道的最新版本号与发布说明。
+// detectLatest 通过 CNB 平台 Releases 接口获取该通道的最新版本与发布说明。
 //
 // 默认匿名请求站点侧接口（公开仓库可用，可同时拿到版本号与发布说明）；
 // 失败且配了访问令牌时改试 OpenAPI（私有仓库的唯一路径）。不再回退其它数据渠道：
 // 两级请求都失败即如实报告失败，由调用方给出明确提示。
-func (s *Service) detectLatest(channel string) (version, notes, source string, err error) {
+//
+// 返回整条发布信息（含 tag 原文与发布时间）：升级预览要展示「装的是哪个 tag、
+// 什么时候发的」，只回版本号不够。
+func (s *Service) detectLatest(channel string) (ReleaseInfo, string, error) {
 	endpoints := s.cfg.Endpoints()
-	info, apiErr := fetchReleaseByAPI(endpoints, ``, channel)
+	release, apiErr := fetchReleaseByAPI(endpoints, ``, channel)
 	if apiErr == nil {
-		return info.Version, info.Body, SourceCNBAPI, nil
+		return release, SourceCNBAPI, nil
 	}
 	logger.UpgradeWarn(`公开 Releases 接口获取版本失败`, zap.Error(apiErr))
 	if s.cfg.Token != `` {
-		info, authedErr := fetchReleaseByAPI(endpoints, s.cfg.Token, channel)
+		release, authedErr := fetchReleaseByAPI(endpoints, s.cfg.Token, channel)
 		if authedErr == nil {
-			return info.Version, info.Body, SourceCNBAPI, nil
+			return release, SourceCNBAPI, nil
 		}
 		logger.UpgradeWarn(`带令牌的 Releases 接口获取版本失败`, zap.Error(authedErr))
-		return ``, ``, ``, authedErr
+		return ReleaseInfo{}, ``, authedErr
 	}
-	return ``, ``, ``, apiErr
+	return ReleaseInfo{}, ``, apiErr
 }
 
 // assetURL 拼接发布附件下载地址（支持自定义下载前缀，便于配置镜像/代理）。

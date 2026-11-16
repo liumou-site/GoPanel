@@ -128,7 +128,7 @@ export default function Login() {
             type="warning"
             showIcon
             style={{ marginBottom: 16 }}
-            message="后端服务不可用"
+            title="后端服务不可用"
             description={backendHint}
           />
         )}

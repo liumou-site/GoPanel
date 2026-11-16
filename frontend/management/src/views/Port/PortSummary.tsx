@@ -31,15 +31,17 @@ export default function PortSummary({ summary, loading }: PortSummaryProps) {
           <Statistic
             title="已放行"
             value={summary?.protected ?? 0}
-            valueStyle={{ color: successText }}
+            styles={{ content: { color: successText } }}
           />
         </Col>
         <Col span={4}>
           <Statistic
             title="暴露未放行"
             value={summary?.uncovered ?? 0}
-            valueStyle={{
-              color: (summary?.uncovered ?? 0) > 0 ? errorText : undefined,
+            styles={{
+              content: {
+                color: (summary?.uncovered ?? 0) > 0 ? errorText : undefined,
+              },
             }}
           />
         </Col>

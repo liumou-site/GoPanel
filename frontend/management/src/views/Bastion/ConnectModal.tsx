@@ -55,7 +55,7 @@ export default function ConnectModal({
       onOk={handleOk}
       onCancel={onCancel}
       width={560}
-      destroyOnClose
+      destroyOnHidden
       footer={[
         <Button key="cancel" onClick={onCancel}>
           取消
@@ -68,7 +68,7 @@ export default function ConnectModal({
       <Alert
         type="info"
         showIcon
-        message="该主机未保存凭据，请临时输入。凭据仅用于本次连接，不会被保存。"
+        title="该主机未保存凭据，请临时输入。凭据仅用于本次连接，不会被保存。"
         style={{ marginBottom: 12 }}
       />
       <Form form={form} layout="vertical">

@@ -100,7 +100,7 @@ export default function ManagerCertificate() {
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          message={`有 ${cert.status?.expired} 张证书已过期，请及时续期（私有 CA 证书可一键续期）`}
+          title={`有 ${cert.status?.expired} 张证书已过期，请及时续期（私有 CA 证书可一键续期）`}
         />
       )}
       <Card size="small">

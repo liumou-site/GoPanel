@@ -29,7 +29,7 @@ export default function UpstreamNodeFormModal({
       onOk={onSubmit}
       onCancel={onCancel}
       confirmLoading={confirmLoading}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
         <Form.Item

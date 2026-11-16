@@ -75,7 +75,7 @@ export default function RootLoginTab({ env, onChanged }: Props) {
           type="warning"
           showIcon
           className="ssh-alert"
-          message={
+          title={
             info.value === "yes"
               ? "当前允许 root 使用密码登录，易被暴力破解"
               : "当前允许使用密钥登录 root，如需更高安全性可改为「禁止登录」"

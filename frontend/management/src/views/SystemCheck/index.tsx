@@ -45,7 +45,7 @@ export default function SystemCheckPage() {
         <Alert
           type="warning"
           showIcon
-          message="当前系统不支持宿主机体检"
+          title="当前系统不支持宿主机体检"
           description="挂载表、fstab 与 inode 采集依赖 Linux 的 /proc 与 statfs，本机已跳过采集。"
         />
       ) : null}
@@ -54,7 +54,7 @@ export default function SystemCheckPage() {
         <Alert
           type="warning"
           showIcon
-          message="体检发现需要处理的问题"
+          title="体检发现需要处理的问题"
           description="按「必须处理 → 建议处理」的顺序逐条处理；表格中已给出可直接执行的处理建议。"
         />
       ) : null}

@@ -27,7 +27,7 @@ export default function DaemonStatusAlert({
         showIcon
         icon={<WarningOutlined />}
         style={{ marginBottom: 12 }}
-        message="无法获取 Docker 实际生效值"
+        title="无法获取 Docker 实际生效值"
         description={
           status.note ||
           "Docker 引擎未就绪（可能未安装或未运行），下方表单只会写入 daemon.json；配置文件里写了什么不代表 Docker 已经在用。"
@@ -45,7 +45,7 @@ export default function DaemonStatusAlert({
       showIcon
       icon={<WarningOutlined />}
       style={{ marginBottom: 12 }}
-      message={`有 ${pending.length} 项配置已写入 daemon.json，但 Docker 还在用旧值`}
+      title={`有 ${pending.length} 项配置已写入 daemon.json，但 Docker 还在用旧值`}
       description={
         <div>
           {pending.map((it) => (

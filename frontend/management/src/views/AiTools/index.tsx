@@ -10,7 +10,7 @@ export default function AiToolsPage() {
     <div style={{ maxWidth: 720 }}>
       <PageTitle title="AI 助手权限" />
       <Card size="small" style={{ marginBottom: 16 }}>
-        <Space direction="vertical" size={4}>
+        <Space orientation="vertical" size={4}>
           <Text type="secondary" style={{ fontSize: 12 }}>
             这里控制 AI 运维助手（对话内）与 MCP 端点能访问哪些面板数据。
             所有开关默认关闭；对话内工具只在开关开启时对模型可见， MCP 端

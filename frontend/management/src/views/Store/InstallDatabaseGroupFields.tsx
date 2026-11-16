@@ -140,7 +140,7 @@ export default function DatabaseGroupFields({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message={
+        title={
           (multi ? `第 ${index + 1} 组：` : "") +
           (optional
             ? `可关联 ${database.types.join(" / ")} 数据库（可选）`
@@ -166,7 +166,7 @@ export default function DatabaseGroupFields({
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          message="暂无可关联的数据库实例"
+          title="暂无可关联的数据库实例"
           description={
             <span>
               请先到 <Link to="/manager/database">数据库管理</Link>{" "}

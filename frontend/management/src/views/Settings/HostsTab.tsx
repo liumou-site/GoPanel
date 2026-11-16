@@ -115,7 +115,7 @@ export default function HostsTab() {
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          message="当前面板进程对 /etc/hosts 没有写权限，保存将被拒绝（宿主机安装形态以 root 运行时才有写权限）"
+          title="当前面板进程对 /etc/hosts 没有写权限，保存将被拒绝（宿主机安装形态以 root 运行时才有写权限）"
         />
       )}
       {(view?.warnings?.length ?? 0) > 0 && (
@@ -123,7 +123,7 @@ export default function HostsTab() {
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          message={view?.warnings?.join("；")}
+          title={view?.warnings?.join("；")}
         />
       )}
       <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
@@ -131,7 +131,7 @@ export default function HostsTab() {
         注释与空行原样保留 · 每次保存自动备份为 /etc/hosts.gopanel.bak
       </Typography.Paragraph>
 
-      <Space direction="vertical" size={6} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={6} style={{ width: "100%" }}>
         {lines.map((line, idx) =>
           line.kind === "entry" ? (
             <Space.Compact key={idx} style={{ width: "100%" }} block>

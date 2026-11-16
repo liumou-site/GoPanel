@@ -23,13 +23,13 @@ export default function SettingDrawer() {
   return (
     <Drawer
       title="主题设置"
-      width={320}
+      size={320}
       open={settingPanelOpen}
       onClose={() => setSettingPanelOpen(false)}
       getContainer={false}
       placement="right"
     >
-      <Space direction="vertical" size={20} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={20} style={{ width: "100%" }}>
         {/* 明暗主题 */}
         <div>
           <Typography.Text strong>外观主题</Typography.Text>
@@ -72,7 +72,7 @@ export default function SettingDrawer() {
         <div>
           <Typography.Text strong>布局选项</Typography.Text>
           <div style={{ marginTop: 12 }}>
-            <Space direction="vertical" size={12} style={{ width: "100%" }}>
+            <Space orientation="vertical" size={12} style={{ width: "100%" }}>
               <div
                 style={{
                   display: "flex",

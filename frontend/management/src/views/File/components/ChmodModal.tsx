@@ -54,7 +54,7 @@ export default function ChmodModal({
       onCancel={onClose}
       onOk={submit}
       confirmLoading={loading}
-      destroyOnClose
+      destroyOnHidden
       width={520}
     >
       <Form layout="vertical">

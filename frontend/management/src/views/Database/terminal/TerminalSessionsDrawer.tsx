@@ -75,7 +75,7 @@ export default function TerminalSessionsDrawer({ open, onClose }: Props) {
   return (
     <Drawer
       title="在线终端会话"
-      width={460}
+      size={460}
       open={open}
       onClose={onClose}
       extra={
@@ -108,7 +108,7 @@ export default function TerminalSessionsDrawer({ open, onClose }: Props) {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="节点本地会话"
+        title="节点本地会话"
         description="会话登记在所选节点的面板进程内。窗口意外断开后终端仍保留 30 分钟并支持自动重连；多节点部署请切换到对应节点查看。"
       />
       {rows.length === 0 ? (

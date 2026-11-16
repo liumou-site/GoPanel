@@ -66,7 +66,7 @@ export default function VolumeCreateModal({
       confirmLoading={submitting}
       width={560}
       destroyOnHidden
-      maskClosable={false}
+      mask={{ closable: false }}
       afterOpenChange={(visible) => {
         if (visible) form.resetFields();
       }}

@@ -46,12 +46,12 @@ export default function SetupHints({ checks }: Props) {
   const missing = checks.filter((c) => c.status === "fail");
   if (missing.length === 0) return null;
   return (
-    <Card className="setup-hints" bordered={false}>
+    <Card className="setup-hints" variant="borderless">
       <Alert
         type="info"
         showIcon
         icon={<WarningOutlined />}
-        message="依赖未就绪"
+        title="依赖未就绪"
         description={
           <span>
             面板内置「快捷配置」可一键完成（Debian /
@@ -65,7 +65,7 @@ export default function SetupHints({ checks }: Props) {
         }
       />
       <Space
-        direction="vertical"
+        orientation="vertical"
         size={12}
         style={{ width: "100%", marginTop: 12 }}
       >

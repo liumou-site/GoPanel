@@ -103,11 +103,11 @@ export default function LogExportTab() {
         </Space>
       }
     >
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Alert
           type="info"
           showIcon
-          message="导出的 ZIP 含主日志与最近若干份历史（含 db-init / upgrade / service 等专用日志）"
+          title="导出的 ZIP 含主日志与最近若干份历史（含 db-init / upgrade / service 等专用日志）"
           description="单文件超 32MB 只保留尾部；内容已脱敏，Authorization / X-API-Key / 密码类字段替换为 ***。排查时先用响应里的 request_id 在日志中定位同一请求。"
         />
         <Descriptions column={2} size="small" bordered>
@@ -155,7 +155,7 @@ export default function LogExportTab() {
           <Alert
             type="warning"
             showIcon
-            message="有文件未被本次导出收录"
+            title="有文件未被本次导出收录"
             description={
               <ul style={{ margin: 0, paddingLeft: 18 }}>
                 {excluded.map((item) => (

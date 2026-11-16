@@ -29,7 +29,7 @@ export default function LicenseInfo({ license }: Props) {
     <Alert
       type="success"
       showIcon
-      message="授权信息"
+      title="授权信息"
       description={<Descriptions size="small" column={2} items={items} />}
       style={{ marginTop: 16 }}
     />

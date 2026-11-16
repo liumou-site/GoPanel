@@ -40,7 +40,7 @@ export default function EntranceBlocked({
         <Alert
           type="warning"
           showIcon
-          message="请通过完整地址访问登录页"
+          title="请通过完整地址访问登录页"
           description="安全入口已启用：请在浏览器地址栏输入「站点地址/#/安全入口路径/login」访问登录页。安全入口路径不会在本页显示，请向管理员索取。"
         />
       </Card>

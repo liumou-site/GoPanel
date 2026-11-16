@@ -53,7 +53,7 @@ export default function UpgradeCheckPanel({
           检查更新
         </Button>
       </div>
-      <Space direction="vertical" size={8} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <Space size={8} wrap>
           <span>更新通道：</span>
           <Radio.Group

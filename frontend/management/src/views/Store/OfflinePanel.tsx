@@ -141,7 +141,7 @@ export default function OfflinePanel({
           type="warning"
           showIcon
           style={{ marginTop: 8 }}
-          message="注意事项"
+          title="注意事项"
           description={result.warnings.map((w) => (
             <div key={w}>· {w}</div>
           ))}
@@ -212,7 +212,7 @@ export default function OfflinePanel({
   );
 
   return (
-    <Space direction="vertical" size={0} style={{ width: "100%" }}>
+    <Space orientation="vertical" size={0} style={{ width: "100%" }}>
       <OfflineUploadCard onRegistered={handleRegistered} />
       {resultZone}
       {appsZone}

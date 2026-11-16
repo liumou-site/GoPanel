@@ -34,7 +34,7 @@ export default function ManagerIpWhitelist() {
         <Alert
           type="info"
           showIcon
-          message={`当前客户端 IP：${whitelist.currentIp || "获取中..."}`}
+          title={`当前客户端 IP：${whitelist.currentIp || "获取中..."}`}
           description="白名单为空时所有 IP 均可访问；配置后仅白名单内 IP 可访问面板（含登录页，仅健康检查除外）。支持同时添加多个 IP 与 CIDR 网段（如 10.0.0.0/8）。如面板部署在反向代理之后，请设置环境变量 GOPANEL_TRUSTED_PROXIES 指定可信代理网段，否则将按直连地址判定。"
         />
       </Card>

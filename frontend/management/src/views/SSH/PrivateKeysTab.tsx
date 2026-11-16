@@ -114,7 +114,7 @@ export default function PrivateKeysTab({ env }: Props) {
         type="info"
         showIcon
         icon={<InfoCircleOutlined />}
-        message={`当前密钥信息仅对用户 root 生效${home ? `（${home}/.ssh）` : ""}`}
+        title={`当前密钥信息仅对用户 root 生效${home ? `（${home}/.ssh）` : ""}`}
         style={{ marginBottom: 12 }}
       />
       <Space className="ssh-toolbar" wrap>

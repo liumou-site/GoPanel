@@ -68,7 +68,7 @@ export default function ApplyPanel({
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          message="本机已作为子节点接入上级面板：不再接收其他节点的加入申请"
+          title="本机已作为子节点接入上级面板：不再接收其他节点的加入申请"
           description="节点拓扑最多两级（主节点 → 子节点）。如需让本机管理其他节点，请先在「本机接入」里解除接入。"
         />
       )}

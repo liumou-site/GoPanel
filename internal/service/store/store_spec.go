@@ -28,7 +28,8 @@ type StoreAppSpec struct {
 	Type         string             // 主应用类型：docker / binary（Types[0]，保持旧字段语义）
 	Types        []string           // 支持的全部应用类型（docker / binary；可同时声明两种）
 	Icon         string             // 应用图标 URL
-	Homepage     string             // 应用主页
+	Website      string             // 应用官网（官方产品站，未声明为空；「访问官网」优先用它）
+	Homepage     string             // 应用主页（项目页 / 文档站）
 	Repository   string             // 源码仓库地址
 	OpenSource   bool               // 是否开源应用（true 时 Repository 必填且须为 GitHub/Gitee/CNB 地址，面板据此自动拉取版本 tag）
 	License      string             // 开源协议
@@ -211,6 +212,7 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 		Type:         types[0],
 		Types:        types,
 		Icon:         strings.TrimSpace(raw.Icon),
+		Website:      strings.TrimSpace(raw.Website),
 		Homepage:     strings.TrimSpace(raw.Homepage),
 		Repository:   strings.TrimSpace(raw.Repository),
 		OpenSource:   raw.OpenSource,
@@ -279,8 +281,10 @@ func ParseStoreApp(data []byte) (*StoreAppSpec, error) {
 	if spec.Name == `` {
 		spec.Name = spec.Ident
 	}
-	if spec.Icon == `` && spec.Homepage != `` {
-		spec.Icon = faviconFromURL(spec.Homepage)
+	// 图标缺省时按对外地址推导 favicon：官网（产品站）优先，其次主页。
+	// 这一项只在描述未声明 icon 时生效，不会覆盖作者显式声明的图标。
+	if spec.Icon == `` {
+		spec.Icon = faviconFromURL(firstNonEmptyURL(spec.Website, spec.Homepage))
 	}
 	spec.Permissions = normalizeStorePermissions(raw.Permissions)
 	spec.UpdatedAt = parseStoreUpdated(spec.Updated)

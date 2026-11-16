@@ -30,6 +30,11 @@ var httpClient = &http.Client{Timeout: 15 * time.Second}
 type ReleaseInfo struct {
 	Version string // 版本号（不含 v 前缀，如 5.4.0）
 	Body    string // 发布说明（Releases API 才有）
+	// Tag 发布标签原文（含 v 前缀，如 v5.4.0；开发通道为 dev）：
+	// 升级预览要告诉用户「这次装的是哪个 tag 的发布」，不能只给归一化后的版本号
+	Tag string
+	// PublishedAt 该标签的发布时间（Release 更新时间优先，创建时间兜底；零值表示未知）
+	PublishedAt time.Time
 }
 
 // Endpoints 版本检测用到的仓库地址（可按镜像/私有部署覆盖）
@@ -169,11 +174,17 @@ func parseReleaseAPIResponse(releases []apiRelease, channel string) (ReleaseInfo
 		if release.Draft || release.Prerelease {
 			continue
 		}
-		version := Normalize(release.TagName)
+		tag := strings.TrimSpace(release.TagName)
+		version := Normalize(tag)
 		if version == `` {
 			continue
 		}
-		return ReleaseInfo{Version: version, Body: strings.TrimSpace(release.Body)}, nil
+		return ReleaseInfo{
+			Version:     version,
+			Tag:         tag,
+			Body:        strings.TrimSpace(release.Body),
+			PublishedAt: releasePublishedAt(release),
+		}, nil
 	}
 	return ReleaseInfo{}, fmt.Errorf(`暂无正式发布版本`)
 }
@@ -185,16 +196,31 @@ func latestDevRelease(releases []apiRelease) (ReleaseInfo, error) {
 		if release.Draft {
 			continue
 		}
-		version := Normalize(release.TagName)
+		tag := strings.TrimSpace(release.TagName)
+		version := Normalize(tag)
 		if version == `` {
 			continue
 		}
 		if best.Version == `` || preferVersion(version, best.Version, true) {
-			best = ReleaseInfo{Version: version, Body: strings.TrimSpace(release.Body)}
+			best = ReleaseInfo{
+				Version:     version,
+				Tag:         tag,
+				Body:        strings.TrimSpace(release.Body),
+				PublishedAt: releasePublishedAt(release),
+			}
 		}
 	}
 	if best.Version == `` {
 		return ReleaseInfo{}, fmt.Errorf(`暂无发布版本`)
 	}
 	return best, nil
+}
+
+// releasePublishedAt 发布标签的发布时间：更新时间优先（热修复/重打包会刷新它），
+// 创建时间兜底；两者都取不到返回零值（调用方按「未知」展示）。
+func releasePublishedAt(release apiRelease) time.Time {
+	if at := parseReleaseTime(release.UpdatedAt); !at.IsZero() {
+		return at
+	}
+	return parseReleaseTime(release.CreatedAt)
 }

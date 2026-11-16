@@ -128,11 +128,11 @@ export default function InstalledExportModal({ record, onClose }: Props) {
           </Typography.Paragraph>
         </div>
       ) : (
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
           <Alert
             type="warning"
             showIcon
-            message={`导出包仅支持当前宿主机架构：${preview.arch}`}
+            title={`导出包仅支持当前宿主机架构：${preview.arch}`}
             description="导出的应用描述把支持架构限定为当前宿主机架构（GOARCH），在其他架构的机器上导入安装会被拒绝。如需跨架构分发，请改用应用官方发布的多架构产物。"
           />
           <Descriptions
@@ -173,14 +173,14 @@ export default function InstalledExportModal({ record, onClose }: Props) {
             <Alert
               type="info"
               showIcon
-              message="该应用为离线导入：主应用包直接复用导入时的原始安装包"
+              title="该应用为离线导入：主应用包直接复用导入时的原始安装包"
             />
           ) : null}
           {blocked ? (
             <Alert
               type="error"
               showIcon
-              message="当前无法导出"
+              title="当前无法导出"
               description={(preview.problems || []).map((p) => (
                 <div key={p}>· {p}</div>
               ))}
@@ -190,7 +190,7 @@ export default function InstalledExportModal({ record, onClose }: Props) {
               <Alert
                 type="info"
                 showIcon
-                message="导出为单个压缩包（内含专用配置与主应用包）"
+                title="导出为单个压缩包（内含专用配置与主应用包）"
                 description={
                   <>
                     下载的 {preview.package_name} 为 gzip
@@ -210,7 +210,7 @@ export default function InstalledExportModal({ record, onClose }: Props) {
                 <Alert
                   type="warning"
                   showIcon
-                  message="注意事项"
+                  title="注意事项"
                   description={preview.warnings?.map((w) => (
                     <div key={w}>· {w}</div>
                   ))}

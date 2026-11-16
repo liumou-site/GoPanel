@@ -17,12 +17,12 @@ export default function BastionStats({
       <Statistic
         title="在线"
         value={status?.online ?? 0}
-        valueStyle={{ color: successText }}
+        styles={{ content: { color: successText } }}
       />
       <Statistic
         title="离线"
         value={status?.offline ?? 0}
-        valueStyle={{ color: errorText }}
+        styles={{ content: { color: errorText } }}
       />
       <Statistic title="未检测" value={status?.unknown ?? 0} />
     </Space>

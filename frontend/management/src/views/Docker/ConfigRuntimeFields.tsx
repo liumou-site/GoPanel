@@ -74,7 +74,7 @@ export default function ConfigRuntimeFields({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="高级配置：改错会让 Docker 起不来"
+        title="高级配置：改错会让 Docker 起不来"
         description="这里的存储驱动 / 地址池 / ulimit 都是「写错就不是配置不生效、而是全机容器停摆」的项，因此默认收起。保存时会在写盘前校验，重启前还会再预检一次；改动需重启 Docker 才会生效。"
       />
       <Row gutter={16}>

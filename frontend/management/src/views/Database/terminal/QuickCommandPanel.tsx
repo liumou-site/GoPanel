@@ -197,7 +197,7 @@ export default function QuickCommandPanel({
             <Tag color="blue">{type}</Tag>
           </Space>
         }
-        width={380}
+        size={380}
         open={open}
         onClose={onClose}
         extra={

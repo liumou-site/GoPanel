@@ -82,7 +82,7 @@ export default function TaskLogDrawer({
   return (
     <Drawer
       title={detail ? `任务日志：${detail.name}` : "任务日志"}
-      width={720}
+      size={720}
       open={open}
       onClose={onClose}
       destroyOnHidden
@@ -112,7 +112,7 @@ export default function TaskLogDrawer({
       }
     >
       {detail && (
-        <Space direction="vertical" size={8} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={8} style={{ width: "100%" }}>
           <Space wrap>
             <StatusTag status={detail.status} />
             {detail.status === "running" && (

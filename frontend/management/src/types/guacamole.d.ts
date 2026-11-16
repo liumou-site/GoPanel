@@ -1,15 +1,16 @@
 /**
- * @philipab/guacamole-common 类型声明
+ * @hobbyfarm-org/guacamole-common-js 类型声明
  *
- * 该包是 Apache Guacamole 官方 guacamole-common-js 1.5.5 的 ESM 再打包版，
- * 只发布 JS 不带类型（package.json 无 types 字段）。这里按本项目实际用到的
- * API 面手写最小声明：Client / WebSocketTunnel / Display / Keyboard / Mouse /
- * StringReader / StringWriter。上游未使用的成员不声明，避免给出错误签名。
+ * 该包是 Apache Guacamole 官方 guacamole-common-js 的 ESM 再打包版（原
+ * @philipab/guacamole-common 已被上游弃用，指向本包）。只发布 JS 不带类型
+ * （package.json 无 types 字段），这里按本项目实际用到的 API 面手写最小声明：
+ * Client / WebSocketTunnel / Display / Keyboard / Mouse / StringReader /
+ * StringWriter。上游未使用的成员不声明，避免给出错误签名。
  *
  * 注意：本库的 WebSocketTunnel 会把 connect(data) 的 data 拼到 URL 查询串，
  * 并以子协议 "guacamole" 建连；服务端需回显该子协议（见后端 bridge.go）。
  */
-declare module "@philipab/guacamole-common" {
+declare module "@hobbyfarm-org/guacamole-common-js" {
   /** 状态码（错误信息） */
   export interface GuacamoleStatus {
     /** 状态码 */

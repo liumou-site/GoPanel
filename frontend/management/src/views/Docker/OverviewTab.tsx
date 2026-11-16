@@ -34,7 +34,7 @@ export default function OverviewTab() {
       <Alert
         type="error"
         showIcon
-        message="Docker 概览数据加载失败"
+        title="Docker 概览数据加载失败"
         description="无法从 Docker 引擎获取概览数据，请确认 Docker 服务正在运行后重试。"
         action={
           <Button size="small" icon={<ReloadOutlined />} onClick={refresh}>
@@ -78,7 +78,7 @@ export default function OverviewTab() {
 
   return (
     <Spin spinning={loading}>
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         {/* 容器状态卡片 */}
         <Card size="small" title="容器">
           <Row gutter={16}>
@@ -87,8 +87,10 @@ export default function OverviewTab() {
                 <Statistic
                   title={c.label}
                   value={c.value}
-                  valueStyle={{
-                    color: c.color === "green" ? "#52c41a" : undefined,
+                  styles={{
+                    content: {
+                      color: c.color === "green" ? "#52c41a" : undefined,
+                    },
                   }}
                 />
               </Col>

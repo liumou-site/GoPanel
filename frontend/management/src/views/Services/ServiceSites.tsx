@@ -21,7 +21,7 @@ function renderValues(list: string[]) {
     return <span style={{ color: "var(--text-2)" }}>-</span>;
   }
   return (
-    <Space direction="vertical" size={2}>
+    <Space orientation="vertical" size={2}>
       {items.map((value) => (
         <code key={value}>{value}</code>
       ))}

@@ -55,7 +55,7 @@ export default function SecurityVerifyModal({
       onOk={handleOk}
       onCancel={onCancel}
       confirmLoading={loading}
-      destroyOnClose
+      destroyOnHidden
     >
       <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
         已开启安全码防护，执行连接/检测操作前需先校验安全码。

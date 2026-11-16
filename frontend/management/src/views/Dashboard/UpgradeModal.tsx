@@ -1,27 +1,35 @@
 /**
- * 检查更新弹窗
+ * 检查更新 / 一键更新弹窗
  *
- * 交互对齐 ip-switching 项目的自更新体验：
- *  检查 → 发现新版本 → 下载（进度条）→ 重启面板生效
+ * 三步：预览变更 → 下载升级包 → 重启生效。
  *
- * 平台差异：面板运行在 Linux 服务器上，二进制部署时「下载 + 重启面板」
- * 即可完成升级——重启由后端 exec 自身进程完成（进程号不变、环境变量与监听
- * 端口原地继承），重启后由 main.go 最早期调用 upgrade.ApplyPending() 替换程序文件。
+ *  1. 预览：目标 tag 的发布内容 + 新旧版本对比 + 落盘分区空间（GET /upgrade/preview），
+ *     让用户在「点下载」之前就知道这次要换掉什么、空间够不够；
+ *  2. 下载：进度轮询（GET /upgrade/progress），失败原因原样摊在弹窗里；
+ *  3. 重启：由后端 exec 自身完成，重启后 main.go 最早期调用 upgrade.ApplyPending()
+ *     替换程序文件（进程号不变、环境变量与监听端口原地继承）。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Modal, Space, message } from "antd";
+import { Alert, Modal, Steps, Typography, message } from "antd";
 import {
   checkUpgrade,
   downloadUpgrade,
+  getUpgradePreview,
   getUpgradeProgress,
   ignoreUpgradeVersion,
   restartUpgrade,
   unignoreUpgradeVersion,
 } from "@/api/upgrade";
-import type { UpgradeInfo, UpgradeProgress } from "@/types/upgrade/response";
+import type {
+  UpgradeInfo,
+  UpgradePreview,
+  UpgradeProgress,
+} from "@/types/upgrade/response";
 import { reportError } from "@/utils/error";
 import { waitForPanelAndRedirect } from "@/utils/restart";
-import UpgradeVersionInfo from "./UpgradeVersionInfo";
+import UpgradeActions from "./UpgradeActions";
+import UpgradeDownload from "./UpgradeDownload";
+import UpgradePreviewPanel from "./UpgradePreview";
 
 interface Props {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -31,8 +39,16 @@ interface Props {
 /** 下载进度轮询间隔（毫秒） */
 const POLL_INTERVAL = 800;
 
+/** 流程步骤（预览 / 下载 / 重启） */
+const STEPS = [
+  { title: "预览变更" },
+  { title: "下载升级包" },
+  { title: "重启生效" },
+];
+
 export default function UpgradeModal({ open, onClose }: Props) {
   const [info, setInfo] = useState<UpgradeInfo | null>(null);
+  const [preview, setPreview] = useState<UpgradePreview | null>(null);
   const [progress, setProgress] = useState<UpgradeProgress | null>(null);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -44,6 +60,21 @@ export default function UpgradeModal({ open, onClose }: Props) {
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+  }, []);
+
+  /** 拉一次预览：检查结果、新旧对比与磁盘空间都在同一个响应里 */
+  const loadPreview = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await getUpgradePreview();
+      setPreview(res);
+      setInfo(res.info);
+    } catch (e) {
+      setError(reportError(e, "检查更新"));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -74,19 +105,6 @@ export default function UpgradeModal({ open, onClose }: Props) {
     }, POLL_INTERVAL);
   }, [stopPolling]);
 
-  const check = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const result = await checkUpgrade();
-      setInfo(result);
-    } catch (e) {
-      setError(reportError(e, "检查更新"));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (!open) {
       stopPolling();
@@ -94,12 +112,13 @@ export default function UpgradeModal({ open, onClose }: Props) {
     }
     setProgress(null);
     setDownloading(false);
-    check();
+    setPreview(null);
+    void loadPreview();
     // 打开时同步一次进度（可能有上次下载完成、尚未重启的升级包）
     getUpgradeProgress()
       .then((res) => setProgress(res.progress))
       .catch(() => undefined);
-  }, [open, check, stopPolling]);
+  }, [open, loadPreview, stopPolling]);
 
   useEffect(() => stopPolling, [stopPolling]);
 
@@ -145,7 +164,7 @@ export default function UpgradeModal({ open, onClose }: Props) {
     if (!info?.latest_version) return;
     try {
       await ignoreUpgradeVersion(info.latest_version);
-      setInfo(await checkUpgrade());
+      await loadPreview();
     } catch (e) {
       setError(reportError(e, "忽略版本"));
     }
@@ -155,79 +174,109 @@ export default function UpgradeModal({ open, onClose }: Props) {
     if (!info?.latest_version) return;
     try {
       await unignoreUpgradeVersion(info.latest_version);
-      setInfo(await checkUpgrade());
+      await loadPreview();
     } catch (e) {
       setError(reportError(e, "取消忽略"));
     }
   }
 
   const downloaded = progress?.status === "downloaded";
+  const step = downloaded ? 2 : downloading ? 1 : 0;
+  const hasUpdate = !!info?.has_update;
 
   return (
     <Modal
       open={open}
-      title="检查更新"
+      title={hasUpdate ? "更新面板" : "检查更新"}
+      width={760}
       onCancel={downloading ? undefined : onClose}
       footer={null}
-      destroyOnClose
+      destroyOnHidden
     >
       {error ? (
         <Alert
           type="error"
           showIcon
-          message={error}
+          title={error}
           style={{ marginBottom: 12 }}
         />
       ) : null}
 
-      <Space direction="vertical" size={12} style={{ width: "100%" }}>
-        <UpgradeVersionInfo
-          info={info}
-          loading={loading}
-          downloading={downloading}
-          progress={progress}
+      {/* 没有新版本时不摆步骤条：此时只有「已是最新」一个结论，不是一次升级流程 */}
+      {hasUpdate ? (
+        <Steps
+          size="small"
+          current={step}
+          items={STEPS}
+          style={{ marginBottom: 16 }}
         />
+      ) : null}
 
-        <Space wrap>
-          {info?.has_update && info.method === "binary" && !downloaded ? (
-            <Button
-              type="primary"
-              loading={downloading}
-              onClick={handleDownload}
-            >
-              下载 v{info.latest_version}
-            </Button>
-          ) : null}
-          {downloaded && info?.method === "binary" ? (
-            <Button
-              type="primary"
-              danger
-              loading={restarting}
-              onClick={handleRestart}
-            >
-              重启面板并生效
-            </Button>
-          ) : null}
-          {info?.release_url ? (
-            <Button
-              href={info.release_url}
-              target="_blank"
-              type={info.method === "binary" ? "default" : "primary"}
-            >
-              {info.method === "binary" ? "查看发布页面" : "前往下载新版本"}
-            </Button>
-          ) : null}
-          {info?.has_update && info.ignored ? (
-            <Button onClick={handleUnignore}>取消忽略该版本</Button>
-          ) : null}
-          {info?.has_update && !info.ignored ? (
-            <Button onClick={handleIgnore}>忽略此版本</Button>
-          ) : null}
-          <Button onClick={check} loading={loading}>
-            重新检查
-          </Button>
-        </Space>
-      </Space>
+      {loading ? (
+        <Typography.Text type="secondary">正在获取版本信息…</Typography.Text>
+      ) : null}
+
+      {!loading && step === 0 ? (
+        hasUpdate && preview ? (
+          <>
+            {info?.ignored ? (
+              <Alert
+                type="warning"
+                showIcon
+                title={info.message}
+                style={{ marginBottom: 12 }}
+              />
+            ) : null}
+            <UpgradePreviewPanel preview={preview} />
+            {preview.can_upgrade ? null : (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginTop: 12 }}
+                title={
+                  info?.method === "binary"
+                    ? "当前平台没有可用的升级附件，请到发布页面手动下载"
+                    : "当前部署方式不支持在线升级，请到发布页面手动下载后按部署方式更新"
+                }
+              />
+            )}
+          </>
+        ) : (
+          <Alert
+            // 取不到最新版本号 = 检查本身没成功（网络/仓库不可达），不能报成「已是最新」
+            type={info?.latest_version ? "success" : "warning"}
+            showIcon
+            title={info?.message || "尚未获取版本信息"}
+          />
+        )
+      ) : null}
+
+      {step === 1 ? <UpgradeDownload info={info} progress={progress} /> : null}
+
+      {step === 2 ? (
+        <Alert
+          type="success"
+          showIcon
+          title="升级包已下载完成"
+          description={`重启面板后自动完成替换${
+            info?.target_path ? `（程序路径：${info.target_path}）` : ""
+          }`}
+        />
+      ) : null}
+
+      <UpgradeActions
+        step={step}
+        info={info}
+        preview={preview}
+        loading={loading}
+        downloading={downloading}
+        restarting={restarting}
+        onDownload={handleDownload}
+        onRestart={handleRestart}
+        onIgnore={handleIgnore}
+        onUnignore={handleUnignore}
+        onRecheck={loadPreview}
+      />
     </Modal>
   );
 }

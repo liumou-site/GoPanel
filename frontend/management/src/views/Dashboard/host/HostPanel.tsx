@@ -83,12 +83,12 @@ export default function HostPanel() {
         : "正在建立连接";
 
   return (
-    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
       {error ? (
         <Alert
           type="warning"
           showIcon
-          message="宿主机信息加载失败"
+          title="宿主机信息加载失败"
           description={error}
           action={
             <Button size="small" onClick={loadEnv}>

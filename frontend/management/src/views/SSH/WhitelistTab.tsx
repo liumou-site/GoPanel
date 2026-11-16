@@ -154,7 +154,7 @@ export default function WhitelistTab({ env, onChanged }: Props) {
           type="warning"
           showIcon
           className="ssh-alert"
-          message="启用 AllowUsers 前请确认名单中包含你当前使用的账号"
+          title="启用 AllowUsers 前请确认名单中包含你当前使用的账号"
           description="名单生效后，不在白名单中的账号（含 root、面板所用账号）将无法登录，请先确保有可用密钥与备用登录方式。"
         />
       )}

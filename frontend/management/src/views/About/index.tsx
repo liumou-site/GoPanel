@@ -106,10 +106,10 @@ export default function ManagerAbout() {
   return (
     <div>
       <PageTitle title="关于系统" subTitle="查看面板项目信息" />
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Card loading={loading}>
           {info ? (
-            <Space direction="vertical" size={16} style={{ width: "100%" }}>
+            <Space orientation="vertical" size={16} style={{ width: "100%" }}>
               <Typography.Title level={3} style={{ margin: 0 }}>
                 {info.name || "GoPanel"}
               </Typography.Title>
@@ -117,7 +117,7 @@ export default function ManagerAbout() {
                 type="info"
                 showIcon
                 icon={<InfoCircleOutlined />}
-                message={`当前版本：${channelLabel(info)} ${versionText(info)}`}
+                title={`当前版本：${channelLabel(info)} ${versionText(info)}`}
                 description={
                   info.restartable
                     ? "面板支持在线升级，可在「软件升级」中检查并应用新版本。"

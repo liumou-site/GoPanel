@@ -63,7 +63,7 @@ export default function ToolPermissionCard() {
         loading={saving}
         onChange={(on) => void toggle(field, on)}
       />
-      <Space direction="vertical" size={0}>
+      <Space orientation="vertical" size={0}>
         <Space size={6}>
           <Text strong style={{ fontSize: 13 }}>
             {label}
@@ -79,7 +79,7 @@ export default function ToolPermissionCard() {
 
   return (
     <Card size="small" title="数据工具权限（默认关闭）">
-      <Space direction="vertical" size={12} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={12} style={{ width: "100%" }}>
         {row(
           "允许 AI 查询数据库",
           "db_query_enabled",

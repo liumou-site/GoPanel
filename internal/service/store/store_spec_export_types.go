@@ -15,6 +15,7 @@ type exportSpecFile struct {
 	// Type 应用类型：单类型写字符串、多类型写数组（与解析端 appFileRaw.Type any 同口径）
 	Type         any                 `toml:"type"`
 	Icon         string              `toml:"icon,omitempty"`
+	Website      string              `toml:"website,omitempty"`
 	Homepage     string              `toml:"homepage,omitempty"`
 	Repository   string              `toml:"repository,omitempty"`
 	OpenSource   bool                `toml:"open_source,omitempty"`

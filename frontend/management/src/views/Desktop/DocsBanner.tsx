@@ -13,7 +13,7 @@ const DOCS_URL = "https://docs.gopanel.liumou.site/guide/desktop";
 
 export default function DocsBanner() {
   return (
-    <Card bordered={false} className="desktop-docs-banner">
+    <Card variant="borderless" className="desktop-docs-banner">
       <div className="desktop-docs-banner-inner">
         <div className="desktop-docs-banner-icon">
           <BookOutlined />

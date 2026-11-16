@@ -112,7 +112,7 @@ export default function NetworkDetailDrawer({
     <Drawer
       title={detail ? `网络详情 ${detail.name}` : "网络详情"}
       open={open}
-      width={760}
+      size={760}
       onClose={onClose}
       loading={loading}
       extra={

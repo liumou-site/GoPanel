@@ -16,7 +16,7 @@ export default function BoundaryAlert() {
       type="info"
       showIcon
       style={{ marginBottom: 16 }}
-      message="文件管理范围与配置文件保护"
+      title="文件管理范围与配置文件保护"
       description={
         <>
           默认仅能访问面板工作目录（安装目录，路径见上方路径栏）：涵盖已安装应用（data/store）、面板托管的中间件配置（data/caddy

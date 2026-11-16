@@ -86,7 +86,7 @@ export default function AgentPanel({ agent }: AgentPanelProps) {
       <Alert
         type={configured ? "success" : "info"}
         showIcon
-        message={
+        title={
           configured
             ? `本机已被主节点 ${self?.master || ""} 纳管：可被在线探测，并在其资源页切换管理本机资源。`
             : "填写主节点访问地址并提交申请，主节点管理员同意后本机才会领取专属 API Key。"

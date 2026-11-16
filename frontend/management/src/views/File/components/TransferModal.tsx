@@ -59,7 +59,7 @@ export default function TransferModal({
       onCancel={onClose}
       onOk={submit}
       confirmLoading={loading}
-      destroyOnClose
+      destroyOnHidden
       width={560}
     >
       <Form layout="vertical">
@@ -87,7 +87,7 @@ export default function TransferModal({
               setTarget(value ?? "");
               setError(null);
             }}
-            dropdownStyle={{ maxHeight: 320, overflow: "auto" }}
+            styles={{ popup: { root: { maxHeight: 320, overflow: "auto" } } }}
           />
         </Form.Item>
         <Form.Item>

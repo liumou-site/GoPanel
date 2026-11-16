@@ -40,7 +40,7 @@ export const checkColumns: ColumnsType<SystemCheckItem> = [
     title: "体检项",
     dataIndex: "title",
     render: (title: string, record) => (
-      <Space direction="vertical" size={2}>
+      <Space orientation="vertical" size={2}>
         <Typography.Text strong>{title}</Typography.Text>
         {record.detail ? (
           <Typography.Text type="secondary" className="check-detail">
@@ -71,7 +71,7 @@ export const checkColumns: ColumnsType<SystemCheckItem> = [
         );
       }
       return (
-        <Space direction="vertical" size={2}>
+        <Space orientation="vertical" size={2}>
           <Typography.Text className="check-advice">{advice}</Typography.Text>
           {link}
         </Space>

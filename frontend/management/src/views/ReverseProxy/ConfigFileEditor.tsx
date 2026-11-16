@@ -51,7 +51,7 @@ export default function ConfigFileEditor({
           <Alert
             type="info"
             showIcon
-            message={`未检测到 ${kindLabel} 的配置目录`}
+            title={`未检测到 ${kindLabel} 的配置目录`}
             description="可在「系统设置」中自定义该服务的配置目录，或确认服务已安装。"
           />
         )}

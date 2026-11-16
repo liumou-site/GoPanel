@@ -46,6 +46,62 @@ export interface UpgradeInfo {
   latest_built_at: number;
   /** 开发通道的时间判据来源：asset（附件上传时间）/ release（Release 时间） */
   time_source: string;
+  /** 最新版本的发布标签原文（含 v 前缀，如 v5.5.0；开发通道固定为 dev） */
+  latest_tag: string;
+  /** 该发布标签的发布时间（Unix 秒，0 表示未知） */
+  latest_published_at: number;
+}
+
+/** 升级预览中「新旧版本对比」的一侧 */
+export interface UpgradeVersionSide {
+  /** 版本号（不含 v 前缀） */
+  version: string;
+  /** 发布标签（含 v 前缀）；当前侧为空表示本地构建没有对应发布标签 */
+  tag: string;
+  /** 版本类型：stable / dev */
+  channel: string;
+  /** 版本类型中文标签 */
+  channel_label: string;
+  /** 是否预发布 */
+  prerelease: boolean;
+  /** 构建提交哈希（未注入为空） */
+  commit: string;
+  /** 构建时间（Unix 秒，0 表示未知） */
+  build_at: number;
+  /** 该发布标签的发布时间（Unix 秒，0 表示未知） */
+  published_at: number;
+  /** 程序路径（目标侧为空：新版本尚未落盘） */
+  path: string;
+  /** 裸二进制体积（字节，0 表示未知） */
+  binary_size: number;
+  /** 升级包（.tar.gz）体积（字节，0 表示未知） */
+  package_size: number;
+}
+
+/** 升级落盘目录所在分区的空间情况 */
+export interface UpgradeDiskSpace {
+  /** 落盘目录（程序所在目录） */
+  dir: string;
+  /** 当前剩余空间（字节，0 表示取不到） */
+  free: number;
+  /** 本次升级至少需要（升级包体积 + 预留量；0 表示体积未知无法估算） */
+  required: number;
+  /** 是否满足 */
+  enough: boolean;
+}
+
+/** 升级预览（GET /upgrade/preview） */
+export interface UpgradePreview {
+  /** 检查结果（与 /upgrade/check 同构） */
+  info: UpgradeInfo;
+  /** 当前运行版本 */
+  current: UpgradeVersionSide;
+  /** 目标版本 */
+  target: UpgradeVersionSide;
+  /** 落盘分区空间 */
+  disk: UpgradeDiskSpace;
+  /** 是否可走在线升级（有新版本 + 二进制部署 + 有可用附件地址） */
+  can_upgrade: boolean;
 }
 
 /** 更新通道查询/切换结果 */

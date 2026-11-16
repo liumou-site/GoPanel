@@ -105,7 +105,7 @@ export default function CertificateForm({
       open={open}
       onOk={handleOk}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
       width={680}
       confirmLoading={submitting}
     >
@@ -160,7 +160,7 @@ export default function CertificateForm({
             type="info"
             showIcon
             style={{ marginBottom: 12 }}
-            message="私有 CA 自签证书"
+            title="私有 CA 自签证书"
             description={
               <div>
                 <p>
@@ -253,7 +253,7 @@ export default function CertificateForm({
           <Alert
             type="warning"
             showIcon
-            message="云平台证书修改 CA、DNS 账号或覆盖域名后，请点击列表中的「续期」重新签发才会生效"
+            title="云平台证书修改 CA、DNS 账号或覆盖域名后，请点击列表中的「续期」重新签发才会生效"
           />
         )}
         {isEdit && record?.self_signed && (

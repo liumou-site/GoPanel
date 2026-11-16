@@ -133,7 +133,7 @@ export default function RuleFormModal({
             type="info"
             showIcon
             className="fw-check-alert"
-            message="综合视图：规则将下发到下面选中的节点"
+            title="综合视图：规则将下发到下面选中的节点"
           />
           <div style={{ marginBottom: 16 }}>
             <Select
@@ -154,7 +154,7 @@ export default function RuleFormModal({
               type="warning"
               showIcon
               className="fw-check-alert"
-              message="目标节点权限不足，无法新增规则"
+              title="目标节点权限不足，无法新增规则"
               description={permission.reason}
             />
           )}

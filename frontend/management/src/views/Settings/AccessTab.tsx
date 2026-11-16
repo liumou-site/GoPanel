@@ -50,7 +50,7 @@ export default function AccessTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="用于「已安装应用」卡片端口点击跳转的 URL 拼接：按访问地址的主机与端口组合（如 访问地址 http://192.168.1.10:12395 + 端口 8080 → http://192.168.1.10:8080）。"
+        title="用于「已安装应用」卡片端口点击跳转的 URL 拼接：按访问地址的主机与端口组合（如 访问地址 http://192.168.1.10:12395 + 端口 8080 → http://192.168.1.10:8080）。"
       />
       <Form
         form={form}

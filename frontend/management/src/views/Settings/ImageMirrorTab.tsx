@@ -53,7 +53,7 @@ export default function ImageMirrorTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="仅作用于面板发起的拉取：手动拉取、镜像更新、编排与容器创建的拉取都会经此镜像站，保存后立即生效，不需要重启 Docker。"
+        title="仅作用于面板发起的拉取：手动拉取、镜像更新、编排与容器创建的拉取都会经此镜像站，保存后立即生效，不需要重启 Docker。"
       />
       <Form
         form={form}

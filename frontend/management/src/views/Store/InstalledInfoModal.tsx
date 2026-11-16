@@ -12,10 +12,16 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { AppstoreOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import {
+  AppstoreOutlined,
+  FolderOpenOutlined,
+  GlobalOutlined,
+  LinkOutlined,
+} from "@ant-design/icons";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { formatDateTime } from "@/utils/format";
 import { storeVersionText } from "@/utils/storeChannel";
+import { normalizeExternalURL } from "./storeLinks";
 import { openWorkDirInFileManager } from "./workDirJump";
 
 interface Props {
@@ -26,6 +32,11 @@ interface Props {
 
 export default function InstalledInfoModal({ item, onClose }: Props) {
   const workDir = item?.work_dir_abs || item?.work_dir || "";
+  // 「访问官网」优先取应用官网（website，官方产品站），其次 homepage（项目页 /
+  // 文档站），最后退到源码仓库；按钮文案随来源变化，避免把仓库地址说成官网
+  const homepage = normalizeExternalURL(item?.website || item?.homepage || "");
+  const siteURL = homepage || normalizeExternalURL(item?.repository || "");
+  const siteLabel = homepage ? "访问官网" : "访问项目主页";
   return (
     <Modal
       open={!!item}
@@ -76,6 +87,21 @@ export default function InstalledInfoModal({ item, onClose }: Props) {
               {item.app_name || item.ident}
             </Typography.Title>
             {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
+            {siteURL ? (
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                icon={homepage ? <GlobalOutlined /> : <LinkOutlined />}
+                href={siteURL}
+                target="_blank"
+                rel="noreferrer noopener"
+                title={`${siteLabel}：${siteURL}`}
+                style={{ marginLeft: "auto" }}
+              >
+                {siteLabel}
+              </Button>
+            ) : null}
           </div>
           <Descriptions column={2} size="small" bordered>
             <Descriptions.Item label="应用名称">

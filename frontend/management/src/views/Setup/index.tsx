@@ -38,7 +38,7 @@ export default function Setup() {
 
   const errorAlert = install.installError ? (
     <Alert
-      message={install.installError}
+      title={install.installError}
       type="error"
       showIcon
       style={{ marginBottom: 16 }}
@@ -57,14 +57,14 @@ export default function Setup() {
         {current === 0 && (
           <>
             <Alert
-              message={`数据库已连接：${dbType || "未知类型"} · ${dbDatabase || "未知库名"}`}
+              title={`数据库已连接：${dbType || "未知类型"} · ${dbDatabase || "未知库名"}`}
               description="连接信息来自环境变量（GOPANEL_DB_*）配置，无需在此填写；点击下一步直接设置管理员账号。"
               type="success"
               showIcon
               style={{ marginBottom: 16 }}
             />
             <Alert
-              message="环境检测通过"
+              title="环境检测通过"
               type="success"
               showIcon
               style={{ marginBottom: 16 }}
@@ -89,7 +89,7 @@ export default function Setup() {
         )}
         {current === 2 && (
           <>
-            <Alert message="安装成功！" type="success" showIcon />
+            <Alert title="安装成功！" type="success" showIcon />
             <Button
               type="primary"
               block

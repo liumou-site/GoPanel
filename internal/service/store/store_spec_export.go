@@ -18,6 +18,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 		Category:     s.Category,
 		Type:         storeExportTypes(s.Types),
 		Icon:         s.Icon,
+		Website:      s.Website,
 		Homepage:     s.Homepage,
 		Repository:   s.Repository,
 		OpenSource:   s.OpenSource,

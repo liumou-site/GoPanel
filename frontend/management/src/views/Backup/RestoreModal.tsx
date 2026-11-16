@@ -78,11 +78,11 @@ export default function RestoreModal({
           }}
         />
       ) : (
-        <Space direction="vertical" style={{ width: "100%" }} size={12}>
+        <Space orientation="vertical" style={{ width: "100%" }} size={12}>
           <Alert
             type="warning"
             showIcon
-            message="恢复会覆盖目标当前数据"
+            title="恢复会覆盖目标当前数据"
             description="应用恢复会停止服务、替换工作目录并还原关联数据库；恢复前会自动打回滚快照。"
           />
           <Space size={8} wrap>

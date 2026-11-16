@@ -34,7 +34,7 @@ export default function MirrorRawResponse({
         <Alert
           type="error"
           showIcon
-          message="面板接口返回的原始错误"
+          title="面板接口返回的原始错误"
           description={<pre className="mirror-raw-pre">{ifaceError}</pre>}
         />
       ) : null}
@@ -43,7 +43,7 @@ export default function MirrorRawResponse({
           type="error"
           showIcon
           style={{ marginBottom: 8 }}
-          message="上游返回的原始错误"
+          title="上游返回的原始错误"
           description={<pre className="mirror-raw-pre">{view.raw_error}</pre>}
         />
       ) : null}

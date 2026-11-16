@@ -71,7 +71,7 @@ export default function ChannelImagePreview({
         type="warning"
         showIcon
         style={{ marginBottom: 16 }}
-        message={error}
+        title={error}
       />
     );
   }
@@ -82,7 +82,7 @@ export default function ChannelImagePreview({
       type="success"
       showIcon
       style={{ marginBottom: 16 }}
-      message={
+      title={
         <span>
           实际拉取镜像：
           <Typography.Text code copyable>

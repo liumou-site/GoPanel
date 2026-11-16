@@ -44,7 +44,7 @@ export default function CheckScorePanel({
               <span style={{ fontSize: 22, fontWeight: 600 }}>{value}</span>
             )}
           />
-          <Space direction="vertical" size={6}>
+          <Space orientation="vertical" size={6}>
             <Typography.Text type="secondary">
               共扣 {score.deduction} 分 · {meta.tip}
             </Typography.Text>

@@ -15,7 +15,7 @@ interface Props {
 export default function TransferResultCard({ result }: Props) {
   return (
     <Card size="small" title="导入结果">
-      <Space direction="vertical" size={8} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <Typography.Text>
           已应用 {result.applied.length} 项
           {result.failed.length > 0 && `，${result.failed.length} 项未应用`}
@@ -36,7 +36,7 @@ export default function TransferResultCard({ result }: Props) {
           <Alert
             type="warning"
             showIcon
-            message="提示"
+            title="提示"
             description={
               <ul style={{ margin: 0, paddingLeft: 18 }}>
                 {result.warnings.map((item) => (

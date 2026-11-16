@@ -1,5 +1,41 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-16 前端依赖升到当前最新，antd v6 废弃 API 全量迁移
+
+1. 三个前端工程（`management` / `statistics` / `vitepress`）依赖升到最新：
+   antd 6.7.1、axios 1.21.1、vite 8.3.8、`@vitejs/plugin-react` 6.3.0、
+   oxlint 1.94.0、prettier 3.10.1。vitepress 保持 1.6.4（唯一稳定线，
+   2.0 仍在 alpha，不跟进）。
+2. 替换已弃用的 `@philipab/guacamole-common`（上游标注 deprecated，指向
+   `@hobbyfarm-org/guacamole-common-js`）：远程桌面改用后者 1.6.0，
+   类型声明与 import 同步改名，API 面（Client / WebSocketTunnel / Display /
+   Keyboard / Mouse / StringReader / StringWriter）不变。
+3. antd v6 废弃写法全部换成现行 API，运行时不再打弃用告警：
+   - `Alert` `message` → `title`（约 180 处）
+   - `Statistic` `valueStyle` → `styles.content`（14 处）
+   - `Space` `direction` → `orientation`（71 处）
+   - `Drawer` `width` → `size`（14 处）
+   - `Modal` / `Drawer` `destroyOnClose` → `destroyOnHidden`（25 处）
+   - `Modal` / `Drawer` `maskClosable` → `mask={{ closable }}`（18 处）
+   - `Tabs` `destroyInactiveTabPane` → `destroyOnHidden`
+   - `Card` `bordered={false}` → `variant="borderless"`（5 处）
+   - `Tag` `bordered={false}` → `variant="filled"`
+   - `Tooltip` `overlayStyle` / `overlayInnerStyle` → `styles.root` / `styles.container`
+   - `TreeSelect` `dropdownStyle` → `styles.popup.root`
+   - `Select` `onDropdownVisibleChange` → `onOpenChange`
+
+### 2026-11-16 应用规范新增官网字段 website
+
+1. `gopanel.store/v1` 新增顶层 `website`（应用官网 / 官方产品站），与 `homepage`
+   （应用主页：项目页 / 文档站 / 仓库页）语义分开；`icon` 缺省时的 favicon 推导
+   改为按 `website` → `homepage` 取值。
+2. 已安装应用「应用信息」弹窗的「访问官网」改为 `website` → `homepage` →
+   `repository` 依次回退；退到仓库时按钮文案降级为「访问项目主页」，不把仓库
+   地址冒充成官网。
+3. 全链路打通：`store_app.website` 落库、离线导入 / 导出 `app.toml` 往返、
+   `InstalledView.website` 下发；Swagger 三份产物重新生成。
+4. 规范文档 `docs/store/spec.md` 补字段说明、回退链与图标推导口径。
+
 ### 2026-11-16 移除内置 SSHFS 集成，改由应用商店提供
 
 1. 移除内置 SSHFS 挂载功能：删除 sshfs-go SDK 依赖与后端 App/Handler/Service/Repository/Model 全链、

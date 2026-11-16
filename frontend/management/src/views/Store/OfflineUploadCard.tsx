@@ -66,11 +66,11 @@ export default function OfflineUploadCard({
         </Space>
       }
     >
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Alert
           type="info"
           showIcon
-          message="上传应用商店导出的单文件离线安装组合包"
+          title="上传应用商店导出的单文件离线安装组合包"
           description={
             <Typography.Paragraph style={{ marginBottom: 0 }}>
               组合包为 gzip 压缩包（gopanel-*-offline.tar.gz，≤ 2

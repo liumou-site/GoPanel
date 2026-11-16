@@ -16,7 +16,7 @@ export default function PortAlerts({ data }: PortAlertsProps) {
           type="warning"
           showIcon
           className="pm-alert"
-          message={data.collect_msg || "未采集到监听端口信息"}
+          title={data.collect_msg || "未采集到监听端口信息"}
           description="如需读取进程信息，请确保面板以 root 运行"
         />
       )}
@@ -25,7 +25,7 @@ export default function PortAlerts({ data }: PortAlertsProps) {
           type="info"
           showIcon
           className="pm-alert"
-          message="防火墙未启用或未检测到，端口放行状态不可用"
+          title="防火墙未启用或未检测到，端口放行状态不可用"
           description={
             data.firewall.message || "端口仍会正常展示，仅缺少防火墙放行标注"
           }

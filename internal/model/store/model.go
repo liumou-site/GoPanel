@@ -95,7 +95,8 @@ type App struct {
 	Category     string `gorm:"column:category;size:50" json:"category" xml:"category"`                            // 分类
 	Type         string `gorm:"column:type;size:20" json:"type" xml:"type"`                                        // 应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）
 	Icon         string `gorm:"column:icon;size:500" json:"icon" xml:"icon"`                                       // 图标
-	Homepage     string `gorm:"column:homepage;size:500" json:"homepage" xml:"homepage"`                           // 主页
+	Website      string `gorm:"column:website;size:500" json:"website" xml:"website"`                              // 官网（官方产品站；未声明为空）
+	Homepage     string `gorm:"column:homepage;size:500" json:"homepage" xml:"homepage"`                           // 主页（项目页 / 文档站）
 	Repository   string `gorm:"column:repository;size:500" json:"repository" xml:"repository"`                     // 仓库
 	OpenSource   string `gorm:"column:open_source;size:3" json:"open_source" xml:"open_source"`                    // 是否开源应用（on/off；on 时 repository 必填，面板据此自动拉取版本 tag）
 	License      string `gorm:"column:license;size:50" json:"license" xml:"license"`                               // 协议

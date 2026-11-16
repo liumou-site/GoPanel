@@ -48,7 +48,7 @@ export default function DaemonRestartResult({
       <Alert
         type={BANNER_TYPE[result.status] ?? "info"}
         showIcon
-        message={BANNER_TITLE[result.status] ?? "重启结果"}
+        title={BANNER_TITLE[result.status] ?? "重启结果"}
         description={
           <div>
             <div>{result.summary}</div>
@@ -71,7 +71,7 @@ export default function DaemonRestartResult({
           type="info"
           showIcon
           style={{ marginTop: 8 }}
-          message="配置提醒（不影响本次重启）"
+          title="配置提醒（不影响本次重启）"
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {result.advisories?.map((a) => (

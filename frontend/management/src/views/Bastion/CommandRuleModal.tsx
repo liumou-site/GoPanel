@@ -54,7 +54,7 @@ export default function CommandRuleModal({
       cancelText="取消"
       onCancel={onCancel}
       onOk={() => form.submit()}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" onFinish={onSubmit}>
         <Form.Item

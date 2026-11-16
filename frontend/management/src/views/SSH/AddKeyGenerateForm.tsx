@@ -70,7 +70,7 @@ export default function AddKeyGenerateForm({
             type="warning"
             showIcon
             className="ssh-alert"
-            message="请立即复制并保存私钥"
+            title="请立即复制并保存私钥"
             description="私钥仅在本次生成后展示，不会保存到服务器。保存后可使用该私钥连接服务器。"
           />
           <Typography.Text strong>私钥</Typography.Text>

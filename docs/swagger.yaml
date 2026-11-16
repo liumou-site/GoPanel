@@ -2297,7 +2297,7 @@ definitions:
         description: 描述
         type: string
       homepage:
-        description: 主页
+        description: 主页（项目页 / 文档站）
         type: string
       icon:
         description: 图标
@@ -2417,6 +2417,9 @@ definitions:
         items:
           $ref: '#/definitions/service.StoreMount'
         type: array
+      website:
+        description: 官网（官方产品站；未声明为空）
+        type: string
     type: object
   service.StoreBinary:
     properties:
@@ -3049,6 +3052,11 @@ definitions:
           type: string
         type: array
     type: object
+  service.StoreUpgradeResult:
+    properties:
+      task_id:
+        type: string
+    type: object
   service.StoreVariable:
     properties:
       key:
@@ -3617,6 +3625,8 @@ definitions:
       env_file:
         description: 变量文件
         type: string
+      homepage:
+        type: string
       icon:
         description: 以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）
         type: string
@@ -3656,6 +3666,9 @@ definitions:
       repo_key:
         description: 所属仓库键
         type: string
+      repository:
+        description: Repository 源码 / 项目仓库地址（来自应用描述）：应用没写官网时按钮退到项目主页
+        type: string
       run_state:
         description: 运行状态：running / stopped / failed / missing / unknown（docker 含
           starting / unhealthy）
@@ -3677,6 +3690,12 @@ definitions:
         type: string
       version:
         description: 版本
+        type: string
+      website:
+        description: |-
+          Website / Homepage 应用对外地址（来自应用描述，未声明为空）。
+          「访问官网」按 website → homepage → repository 依次回退：
+          website 是官方产品站，homepage 多用于项目页 / 文档站
         type: string
       work_dir:
         description: 工作目录（相对面板工作目录）
@@ -6441,7 +6460,8 @@ paths:
     get:
       description: |-
         返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、
-        堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 容器/镜像）。
+        堡垒机主机、DNS 账号、数据库实例、应用数据库、已安装应用、Docker 容器/镜像）。
+        应用数据库为纳管实例内的库记录合计（口径不同：它不是实例数，也不是商店收录应用数）。
         Docker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。
       produces:
       - application/json
@@ -13774,6 +13794,33 @@ paths:
       summary: 卸载应用
       tags:
       - store
+  /store/installed/{id}/upgrade:
+    post:
+      description: |-
+        把已安装应用升级到平台最新版本，安装时确定的自定义参数
+        docker 沿用现有编排文件并重建容器；binary 只替换主程序，
+        原本运行的服务重启。返回后台任务 ID，进度见任务中心。
+      parameters:
+      - description: 安装ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.StoreUpgradeResult'
+              type: object
+      summary: 一键更新应用
+      tags:
+      - store
   /store/offline/apps:
     get:
       description: 列出通过离线安装包导入的应用（含安装状态），供重复安装 / 升级
@@ -14390,6 +14437,20 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 最近自动检查结果
+      tags:
+      - upgrade
+  /upgrade/preview:
+    get:
+      description: 一键更新前的确认步骤：返回检查结果、新旧版本对比（版本/发布标签/构建时间/发布时间/提交/体积）与升级包落盘分区的剩余空间；相比
+        /upgrade/check 会额外探测升级包体积并读磁盘，仅供打开升级弹窗时调用
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 升级预览
       tags:
       - upgrade
   /upgrade/progress:

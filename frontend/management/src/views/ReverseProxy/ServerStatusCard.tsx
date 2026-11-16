@@ -79,7 +79,7 @@ export default function ServerStatusCard({
           type="warning"
           showIcon
           style={{ marginTop: 12 }}
-          message="检测到多个网站服务均已安装并运行，请在右侧设置中选择默认服务"
+          title="检测到多个网站服务均已安装并运行，请在右侧设置中选择默认服务"
         />
       )}
       {noneRunning && (
@@ -87,7 +87,7 @@ export default function ServerStatusCard({
           type="info"
           showIcon
           style={{ marginTop: 12 }}
-          message="未检测到运行中的网站服务（NGINX / OpenResty / Caddy），配置预览与导出仍可使用"
+          title="未检测到运行中的网站服务（NGINX / OpenResty / Caddy），配置预览与导出仍可使用"
         />
       )}
     </Card>

@@ -81,7 +81,7 @@ export default function InstallAISection({ ai, form }: Props) {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="选择已验证账户后自动完成配置"
+        title="选择已验证账户后自动完成配置"
         description={`安装时会把 API Key、服务地址与模型写入应用环境（变量名：${envKeys.join(" / ")}），密钥不会出现在计划预览或日志中。`}
       />
       <Form.Item

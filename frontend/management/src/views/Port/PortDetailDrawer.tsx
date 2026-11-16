@@ -38,7 +38,7 @@ export default function PortDetailDrawer({
           : "端口详情"
       }
       open={open}
-      width={620}
+      size={620}
       onClose={onClose}
       footer={
         detail && onRelease ? (

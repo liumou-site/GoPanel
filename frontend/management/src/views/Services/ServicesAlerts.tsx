@@ -14,7 +14,7 @@ export default function ServicesAlerts({ env }: ServicesAlertsProps) {
         <Alert
           type="warning"
           showIcon
-          message="systemd 不可用"
+          title="systemd 不可用"
           description={
             env.hint || "当前环境未检测到 systemd，服务状态与操作不可用"
           }

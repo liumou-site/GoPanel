@@ -89,7 +89,7 @@ export default function UploadImageModal({ open, onCancel, onDone }: Props) {
       okText="开始导入"
       cancelText="取消"
       okButtonProps={{ disabled: !file, loading: uploading }}
-      maskClosable={!uploading}
+      mask={{ closable: !uploading }}
     >
       <Dragger
         accept={ARCHIVE_ACCEPT}

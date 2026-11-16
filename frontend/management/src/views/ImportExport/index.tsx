@@ -100,7 +100,7 @@ export default function ImportExport() {
         title="导入导出"
         subTitle="按范围导入导出资产，或整库迁移 / 恢复"
       />
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Card title="导出">
           <Form layout="horizontal" labelCol={{ flex: "72px" }}>
             <Form.Item label="范围">
@@ -117,13 +117,13 @@ export default function ImportExport() {
                 <Alert
                   type="info"
                   showIcon
-                  message="只导出业务资产（DNS 账号 / 证书 / 上游 / 站点 / 主机 / 数据库），不含账号与系统设置。"
+                  title="只导出业务资产（DNS 账号 / 证书 / 上游 / 站点 / 主机 / 数据库），不含账号与系统设置。"
                 />
               ) : (
                 <Alert
                   type="warning"
                   showIcon
-                  message="全量包含数据库快照与配置文件，导入时会整库覆盖当前面板数据，用于跨机迁移或重装恢复。"
+                  title="全量包含数据库快照与配置文件，导入时会整库覆盖当前面板数据，用于跨机迁移或重装恢复。"
                 />
               )}
             </Form.Item>
@@ -136,7 +136,7 @@ export default function ImportExport() {
         </Card>
 
         <Card title="导入">
-          <Space direction="vertical" size={16} style={{ width: "100%" }}>
+          <Space orientation="vertical" size={16} style={{ width: "100%" }}>
             <Upload.Dragger
               accept={PACKAGE_ACCEPT}
               maxCount={1}
@@ -226,25 +226,25 @@ export default function ImportExport() {
 function ReportCard({ report }: { report: AssetReport }) {
   return (
     <Card title="结果">
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         {report.ok ? (
           <Alert
             type="success"
             showIcon
-            message={`引用校验通过（范围：${report.scope === "full" ? "全量" : "仅资产"}）`}
+            title={`引用校验通过（范围：${report.scope === "full" ? "全量" : "仅资产"}）`}
           />
         ) : (
           <Alert
             type="error"
             showIcon
-            message="引用校验未通过，存在缺失引用，导入已被阻止"
+            title="引用校验未通过，存在缺失引用，导入已被阻止"
           />
         )}
         {report.restarted && (
           <Alert
             type="warning"
             showIcon
-            message={`已用包内数据库快照覆盖当前库，请重启面板生效；导入前数据已备份到 ${report.backup_path}`}
+            title={`已用包内数据库快照覆盖当前库，请重启面板生效；导入前数据已备份到 ${report.backup_path}`}
           />
         )}
         <Table

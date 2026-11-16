@@ -65,7 +65,7 @@ export default function RulesTab({ backend, disabled, isAll, nodes }: Props) {
           className="fw-check-alert"
           showIcon
           type="warning"
-          message={`有 ${rules.failedNodes} 个节点的规则拉取失败`}
+          title={`有 ${rules.failedNodes} 个节点的规则拉取失败`}
           description="失败节点多为未启用防火墙或未安装对应实现，其规则未纳入本次汇总"
         />
       )}

@@ -94,7 +94,7 @@ export default function ProxyUpstreamBinder({
   };
 
   return (
-    <Space direction="vertical" size={6}>
+    <Space orientation="vertical" size={6}>
       <Space size={8} wrap>
         {value ? (
           <>

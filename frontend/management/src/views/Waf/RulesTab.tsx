@@ -182,7 +182,7 @@ export default function RulesTab() {
         onOk={() => void submit()}
         onCancel={() => setOpen(false)}
         width={640}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical">
           <Form.Item

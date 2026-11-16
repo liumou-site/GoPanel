@@ -71,7 +71,7 @@ export default function InstalledParamsModal({ item, onClose }: Props) {
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="安装时写入的变量（KEY=VALUE）"
+          title="安装时写入的变量（KEY=VALUE）"
           description={
             source
               ? `取值来源：${source}。修改请到「详情 → 编辑变量」，二进制应用保存后自动重启生效。`

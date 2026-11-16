@@ -291,7 +291,7 @@ export default function InstallParamsStep({
           type="info"
           showIcon
           style={{ marginTop: 16 }}
-          message={`该应用还声明了 ${advancedGroupCount} 组高级参数，点「预览编排并下一步」后可在编排文件中查看`}
+          title={`该应用还声明了 ${advancedGroupCount} 组高级参数，点「预览编排并下一步」后可在编排文件中查看`}
         />
       ) : null}
     </>

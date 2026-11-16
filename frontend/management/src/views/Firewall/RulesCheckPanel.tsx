@@ -47,7 +47,7 @@ const columns: ColumnsType<FirewallRuleIssue> = [
     title: "涉及规则",
     width: 260,
     render: (_, issue) => (
-      <Space direction="vertical" size={0}>
+      <Space orientation="vertical" size={0}>
         {issue.rules.map((rule: FirewallRule) => (
           <span key={rule.id || rule.raw} className="fw-check-rule">
             {rule.id}
@@ -111,7 +111,7 @@ export default function RulesCheckPanel({
           type="success"
           showIcon
           className="fw-check-alert"
-          message={`未发现问题（共检查 ${result.total} 条规则${skippedText}）`}
+          title={`未发现问题（共检查 ${result.total} 条规则${skippedText}）`}
         />
       )}
       {result && !result.healthy && (
@@ -119,7 +119,7 @@ export default function RulesCheckPanel({
           type="warning"
           showIcon
           className="fw-check-alert"
-          message={`发现 ${issues.length} 类问题（共检查 ${result.total} 条规则${skippedText}）`}
+          title={`发现 ${issues.length} 类问题（共检查 ${result.total} 条规则${skippedText}）`}
         />
       )}
       {result ? (

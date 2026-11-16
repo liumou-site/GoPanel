@@ -131,7 +131,7 @@ export default function DNSAccountForm({
       title={isEdit ? "编辑 DNS 账号" : "新增 DNS 账号"}
       open={open}
       onCancel={onCancel}
-      destroyOnClose
+      destroyOnHidden
       width={640}
       footer={[
         <Button key="cancel" onClick={onCancel}>
@@ -231,7 +231,7 @@ export default function DNSAccountForm({
         <Alert
           type="info"
           showIcon
-          message={
+          title={
             <span className="dns-account-hint">
               凭据用于 DNS 记录管理与证书 DNS-01 验证，请确保只授予 DNS
               相关权限（最小权限原则）。

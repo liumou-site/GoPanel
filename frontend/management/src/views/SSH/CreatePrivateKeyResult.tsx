@@ -28,7 +28,7 @@ export default function CreatePrivateKeyResult({
         type="success"
         showIcon
         className="ssh-alert"
-        message="私钥已保存"
+        title="私钥已保存"
         description={`私钥已保存到 ${created.item.path}，可通过复制 / 下载按钮备份；请务必备份一份到本地。${createdPass ? "口令已加密托管在面板，可随时在「密钥详情」中查看与复制。" : ""}`}
       />
       <table className="ssh-keyinfo-table">

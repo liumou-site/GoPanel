@@ -113,7 +113,7 @@ export default function SystemTimeCard({
           type={testResult.ok ? "success" : "error"}
           showIcon
           style={{ marginTop: 12 }}
-          message={
+          title={
             testResult.ok
               ? `${testResult.server}：偏移 ${testResult.offset_ms}ms，往返 ${testResult.rtt_ms}ms`
               : `${testResult.server}：${testResult.error}`
@@ -126,14 +126,14 @@ export default function SystemTimeCard({
           type="warning"
           showIcon
           style={{ marginTop: 12 }}
-          message={item}
+          title={item}
         />
       ))}
       <Alert
         type="info"
         showIcon
         style={{ marginTop: 12 }}
-        message="同步说明"
+        title="同步说明"
         description="同步通过面板内置 SNTP 客户端查询 NTP 服务器（UDP 123）后校准系统时钟，不依赖本机安装 chrony/ntpdate。若系统 NTP 自动同步处于开启状态，校准前会先将其关闭（timedatectl set-ntp false），需要恢复自动同步请在系统上执行 timedatectl set-ntp true。"
       />
     </Card>

@@ -112,7 +112,7 @@ export default function ForwardFormModal({
             type="info"
             showIcon
             className="fw-check-alert"
-            message="综合视图：转发规则将下发到下面选中的节点"
+            title="综合视图：转发规则将下发到下面选中的节点"
           />
           <div style={{ marginBottom: 16 }}>
             <Select
@@ -133,7 +133,7 @@ export default function ForwardFormModal({
               type="warning"
               showIcon
               className="fw-check-alert"
-              message="目标节点未安装 socat，无法新增端口转发"
+              title="目标节点未安装 socat，无法新增端口转发"
               description={engine.message}
             />
           )}

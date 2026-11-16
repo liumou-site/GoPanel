@@ -104,7 +104,7 @@ export default function InstalledDetailModal({
           </Descriptions.Item>
           {detail.record.ai_account_uuid ? (
             <Descriptions.Item label="AI 平台账户" span={2}>
-              <Space direction="vertical" size={6} style={{ width: "100%" }}>
+              <Space orientation="vertical" size={6} style={{ width: "100%" }}>
                 <Space size={6} wrap>
                   <Tag color="blue">已绑定</Tag>
                   <Typography.Text className="ai-asset-mono">
@@ -199,13 +199,13 @@ export default function InstalledDetailModal({
         <Alert
           type="warning"
           showIcon
-          message={
+          title={
             binary
               ? `未找到 systemd 单元文件（/etc/systemd/system/gopanel-${detail.record.ident}.service）`
               : "工作目录中未找到 compose.yaml"
           }
           description={
-            <Space direction="vertical" size={8}>
+            <Space orientation="vertical" size={8}>
               <span>
                 {binary
                   ? "服务可能已被移除。可在文件管理中打开工作目录核对应用文件，或重新走一次安装向导重建单元。"

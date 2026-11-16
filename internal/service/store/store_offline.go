@@ -258,6 +258,7 @@ func (s *StoreService) offlineSpecToModel(spec *StoreAppSpec) *storedata.App {
 		Category:     spec.Category,
 		Type:         spec.Type,
 		Icon:         spec.Icon,
+		Website:      spec.Website,
 		Homepage:     spec.Homepage,
 		Repository:   spec.Repository,
 		OpenSource:   storeOnOff(spec.OpenSource),

@@ -120,7 +120,7 @@ export default function ProcessNetSpeed() {
         <Alert
           type="info"
           showIcon
-          message="进程网速不可用"
+          title="进程网速不可用"
           description={msg || "未检测到 ss 命令"}
         />
       </Card>

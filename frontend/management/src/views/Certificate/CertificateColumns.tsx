@@ -57,7 +57,7 @@ export function CertificateColumns({
       dataIndex: "name",
       width: 160,
       render: (v: string, record) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Text strong>{v}</Text>
           {sourceTag(record)}
         </Space>
@@ -79,7 +79,7 @@ export function CertificateColumns({
       dataIndex: "not_after",
       width: 230,
       render: (v: number, record) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span>{v ? formatDateTime(v * 1000) : "-"}</span>
           <Space size={4} wrap>
             {expiryTag(record)}

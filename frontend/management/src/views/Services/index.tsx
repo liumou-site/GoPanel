@@ -49,7 +49,7 @@ export default function ManagerServices() {
         subTitle="仅管理宿主机直接安装的服务；容器实例请前往容器管理"
       />
       <ServicesAlerts env={services.snapshot?.environment} />
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         {list.map((s) => (
           <ServiceCard
             key={s.name}

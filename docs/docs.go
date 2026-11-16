@@ -3858,7 +3858,7 @@ const docTemplate = `{
         },
         "/dashboard/summary": {
             "get": {
-                "description": "返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、\n堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 容器/镜像）。\nDocker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。",
+                "description": "返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、\n堡垒机主机、DNS 账号、数据库实例、应用数据库、已安装应用、Docker 容器/镜像）。\n应用数据库为纳管实例内的库记录合计（口径不同：它不是实例数，也不是商店收录应用数）。\nDocker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。",
                 "produces": [
                     "application/json"
                 ],
@@ -15032,6 +15032,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/store/installed/{id}/upgrade": {
+            "post": {
+                "description": "把已安装应用升级到平台最新版本，安装时确定的自定义参数\ndocker 沿用现有编排文件并重建容器；binary 只替换主程序，\n原本运行的服务重启。返回后台任务 ID，进度见任务中心。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "一键更新应用",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "安装ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.StoreUpgradeResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/store/offline/apps": {
             "get": {
                 "description": "列出通过离线安装包导入的应用（含安装状态），供重复安装 / 升级",
@@ -15970,6 +16011,26 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "查询成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/upgrade/preview": {
+            "get": {
+                "description": "一键更新前的确认步骤：返回检查结果、新旧版本对比（版本/发布标签/构建时间/发布时间/提交/体积）与升级包落盘分区的剩余空间；相比 /upgrade/check 会额外探测升级包体积并读磁盘，仅供打开升级弹窗时调用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "upgrade"
+                ],
+                "summary": "升级预览",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -20464,7 +20525,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "homepage": {
-                    "description": "主页",
+                    "description": "主页（项目页 / 文档站）",
                     "type": "string"
                 },
                 "icon": {
@@ -20623,6 +20684,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/service.StoreMount"
                     }
+                },
+                "website": {
+                    "description": "官网（官方产品站；未声明为空）",
+                    "type": "string"
                 }
             }
         },
@@ -21496,6 +21561,14 @@ const docTemplate = `{
                 }
             }
         },
+        "service.StoreUpgradeResult": {
+            "type": "object",
+            "properties": {
+                "task_id": {
+                    "type": "string"
+                }
+            }
+        },
         "service.StoreVariable": {
             "type": "object",
             "properties": {
@@ -22294,6 +22367,9 @@ const docTemplate = `{
                     "description": "变量文件",
                     "type": "string"
                 },
+                "homepage": {
+                    "type": "string"
+                },
                 "icon": {
                     "description": "以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）",
                     "type": "string"
@@ -22344,6 +22420,10 @@ const docTemplate = `{
                     "description": "所属仓库键",
                     "type": "string"
                 },
+                "repository": {
+                    "description": "Repository 源码 / 项目仓库地址（来自应用描述）：应用没写官网时按钮退到项目主页",
+                    "type": "string"
+                },
                 "run_state": {
                     "description": "运行状态：running / stopped / failed / missing / unknown（docker 含 starting / unhealthy）",
                     "type": "string"
@@ -22370,6 +22450,10 @@ const docTemplate = `{
                 },
                 "version": {
                     "description": "版本",
+                    "type": "string"
+                },
+                "website": {
+                    "description": "Website / Homepage 应用对外地址（来自应用描述，未声明为空）。\n「访问官网」按 website → homepage → repository 依次回退：\nwebsite 是官方产品站，homepage 多用于项目页 / 文档站",
                     "type": "string"
                 },
                 "work_dir": {

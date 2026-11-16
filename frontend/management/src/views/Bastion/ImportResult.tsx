@@ -23,7 +23,7 @@ export default function ImportResult({
   return (
     <>
       {result.warnings.map((w) => (
-        <Alert key={w} type="warning" showIcon message={w} />
+        <Alert key={w} type="warning" showIcon title={w} />
       ))}
       <Typography.Paragraph className="bastion-import-summary">
         共解析 {result.total} 台：新增

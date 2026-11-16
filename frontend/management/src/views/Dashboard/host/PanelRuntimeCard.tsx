@@ -102,7 +102,7 @@ export default function PanelRuntimeCard() {
               <Statistic
                 title="运行时长"
                 value={formatUptime(info.uptime_sec)}
-                valueStyle={{ fontSize: 18 }}
+                styles={{ content: { fontSize: 18 } }}
               />
             </Col>
             <Col xs={12} sm={8} md={6}>

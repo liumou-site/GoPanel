@@ -105,7 +105,7 @@ export default function RenewCard({
           type="warning"
           showIcon
           style={{ marginTop: 12 }}
-          message={`有 ${status?.renew_failed} 张证书上次续期失败，请检查网络或 DNS 账号凭据`}
+          title={`有 ${status?.renew_failed} 张证书上次续期失败，请检查网络或 DNS 账号凭据`}
         />
       )}
     </Card>

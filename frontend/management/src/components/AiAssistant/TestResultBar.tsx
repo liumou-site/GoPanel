@@ -13,7 +13,7 @@ export default function TestResultBar({ result }: Props) {
       className="ai-test-result"
       type={result.ok ? "success" : "error"}
       showIcon
-      message={result.ok ? "连接成功" : "连接失败"}
+      title={result.ok ? "连接成功" : "连接失败"}
       description={
         <div className="ai-test-detail">
           <span>耗时 {result.latency_ms} ms</span>

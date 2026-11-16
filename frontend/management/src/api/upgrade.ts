@@ -14,6 +14,7 @@ import type {
   RollbackStatus,
   UpgradeChannelResult,
   UpgradeInfo,
+  UpgradePreview,
   UpgradeProgressResult,
 } from "@/types/upgrade/response";
 
@@ -22,6 +23,20 @@ export function checkUpgrade() {
     url: "/upgrade/check",
     method: "GET",
     // 检查更新会走外网请求，给足超时时间
+    timeout: 30000,
+  });
+}
+
+/**
+ * 升级预览（GET /upgrade/preview）：一键更新前的确认步骤。
+ *
+ * 相比 check 额外带回目标 tag 的发布时间、新旧版本对比与落盘分区空间，
+ * 并会探测升级包体积（多一次外网请求），因此只在打开升级弹窗时调用。
+ */
+export function getUpgradePreview() {
+  return request<UpgradePreview>({
+    url: "/upgrade/preview",
+    method: "GET",
     timeout: 30000,
   });
 }

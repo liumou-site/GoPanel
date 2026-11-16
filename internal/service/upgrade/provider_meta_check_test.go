@@ -217,15 +217,18 @@ func TestDetectLatestStableWithoutToken(t *testing.T) {
 	svc := &Service{}
 	svc.init() // 经真实装配路径装载 cfg（WebHost / Token 均来自环境变量）
 
-	version, notes, source, err := svc.detectLatest(ChannelStable)
+	release, source, err := svc.detectLatest(ChannelStable)
 	if err != nil {
 		t.Fatalf("无令牌也应走通公开接口，实际报错 %v", err)
 	}
-	if version != `5.4.1` {
-		t.Fatalf("应取最高正式版 5.4.1，实际 %q", version)
+	if release.Version != `5.4.1` {
+		t.Fatalf("应取最高正式版 5.4.1，实际 %q", release.Version)
 	}
-	if notes != `正式版发布说明` {
-		t.Fatalf("应带回发布说明，实际 %q", notes)
+	if release.Tag != `v5.4.1` {
+		t.Fatalf("应带回发布标签原文 v5.4.1，实际 %q", release.Tag)
+	}
+	if release.Body != `正式版发布说明` {
+		t.Fatalf("应带回发布说明，实际 %q", release.Body)
 	}
 	if source != SourceCNBAPI {
 		t.Fatalf("来源应为 %q，实际 %q", SourceCNBAPI, source)

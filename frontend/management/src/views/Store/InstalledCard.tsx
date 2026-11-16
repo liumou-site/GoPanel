@@ -1,17 +1,14 @@
 /** 已安装应用卡片：图标 + 运行状态 + 版本/端口标签 + 已安装时长 + 电源/卸载操作。
- *  日志 / 参数这类「查看类」快捷入口跟在标题右侧的标签行，避免全挤到下方操作区把卡片撑高。 */
-import { Button, Tag, Tooltip } from "antd";
-import { ArrowUpOutlined, FolderOpenOutlined } from "@ant-design/icons";
-import { openWorkDirInFileManager } from "./workDirJump";
+ *  日志 / 参数这类「查看类」快捷入口跟在标题右侧的标签行，避免全挤到下方操作区把卡片撑高；
+ *  电源/卸载/详情等动作按钮在 InstalledActions 内按运行状态动态渲染。 */
+import { Tag, Tooltip } from "antd";
 import {
   AppstoreOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  PauseCircleOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  StopOutlined,
+  ArrowUpOutlined,
+  FolderOpenOutlined,
 } from "@ant-design/icons";
+import { openWorkDirInFileManager } from "./workDirJump";
+import InstalledActions, { type StorePowerAction } from "./InstalledActions";
 import InstalledQuickActions from "./InstalledQuickActions";
 import { useState } from "react";
 import type { StoreInstalledItem } from "@/types/store/response";
@@ -19,7 +16,7 @@ import { formatDuration } from "@/utils/format";
 import { storeVersionText } from "@/utils/storeChannel";
 import { buildPortAccessURL } from "@/utils/accessUrl";
 
-export type StorePowerAction = "start" | "stop" | "restart";
+export type { StorePowerAction } from "./InstalledActions";
 
 /** 运行状态 → 状态标签（starting / unhealthy 由健康检查探测得出；
  * failed 为 systemd 服务启动失败状态） */
@@ -70,14 +67,7 @@ export default function InstalledCard({
   const [iconBroken, setIconBroken] = useState(false);
   /** 安装任务进行中：容器还没有，电源操作与详情暂不可用 */
   const installing = item.status === "installing";
-  // starting / unhealthy 时容器仍在运行：电源操作按已启动处理
-  const running =
-    item.run_state === "running" ||
-    item.run_state === "starting" ||
-    item.run_state === "unhealthy";
-  const operable = item.run_state !== "missing" && !installing;
   const ports = item.ports || [];
-  const binary = item.type === "binary";
   return (
     <div className="store-installed-card">
       <div className="store-installed-head">
@@ -204,95 +194,14 @@ export default function InstalledCard({
           安装任务在后台执行，可在「任务中心」查看实时进度或强制终止
         </div>
       ) : null}
-      <div className="store-installed-actions">
-        {/* 一键更新：保留安装时的自定义参数，只替换主程序（可升级时置顶显示） */}
-        {item.upgradable && !installing ? (
-          <Tooltip title="更新到最新版本：保留已配置的参数，仅替换主程序">
-            <Button
-              size="small"
-              type="primary"
-              icon={<ArrowUpOutlined />}
-              loading={acting === "upgrade"}
-              onClick={() => onUpgrade(item)}
-            >
-              一键更新
-            </Button>
-          </Tooltip>
-        ) : null}
-        <Tooltip
-          title={
-            binary ? "启动（systemctl start）" : "启动（docker compose up -d）"
-          }
-        >
-          <Button
-            size="small"
-            icon={<PlayCircleOutlined />}
-            disabled={running || !operable}
-            loading={acting === "start"}
-            onClick={() => onPower(item, "start")}
-          >
-            启动
-          </Button>
-        </Tooltip>
-        <Tooltip
-          title={
-            binary ? "停止（systemctl stop）" : "停止（docker compose stop）"
-          }
-        >
-          <Button
-            size="small"
-            icon={<PauseCircleOutlined />}
-            disabled={!running || !operable}
-            loading={acting === "stop"}
-            onClick={() => onPower(item, "stop")}
-          >
-            停止
-          </Button>
-        </Tooltip>
-        <Tooltip
-          title={
-            binary
-              ? "重启（systemctl restart）"
-              : "重启（docker compose restart）"
-          }
-        >
-          <Button
-            size="small"
-            icon={<ReloadOutlined />}
-            disabled={!running || !operable}
-            loading={acting === "restart"}
-            onClick={() => onPower(item, "restart")}
-          >
-            重启
-          </Button>
-        </Tooltip>
-        <Button
-          size="small"
-          danger
-          icon={<StopOutlined />}
-          onClick={() => onUninstall(item)}
-        >
-          卸载
-        </Button>
-        <Button
-          size="small"
-          icon={<EyeOutlined />}
-          onClick={() => onDetail(item)}
-        >
-          详情
-        </Button>
-        {item.status === "failed" ? (
-          <Button
-            size="small"
-            type="link"
-            danger
-            icon={<DeleteOutlined />}
-            onClick={() => onUninstall(item)}
-          >
-            重试卸载
-          </Button>
-        ) : null}
-      </div>
+      <InstalledActions
+        item={item}
+        acting={acting}
+        onPower={onPower}
+        onUninstall={onUninstall}
+        onDetail={onDetail}
+        onUpgrade={onUpgrade}
+      />
     </div>
   );
 }

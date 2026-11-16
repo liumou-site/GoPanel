@@ -6,7 +6,7 @@
 ## 链路
 
 ```
-浏览器（@philipab/guacamole-common）
+浏览器（@hobbyfarm-org/guacamole-common-js）
    │  WS /api/desktop/ws?ticket=…  (subprotocol guacamole)
    ▼
 面板 desktop.bridge        ← 一次性票据 + 终端白名单

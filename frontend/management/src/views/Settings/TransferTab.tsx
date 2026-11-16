@@ -112,7 +112,7 @@ export default function TransferTab() {
   };
 
   return (
-    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+    <Space orientation="vertical" size={16} style={{ width: "100%" }}>
       <Card
         title="导出配置"
         extra={
@@ -124,7 +124,7 @@ export default function TransferTab() {
         <Alert
           type="info"
           showIcon
-          message="导出的是一份面板设置 JSON（访问地址 / 自定义 DNS / 登录背景 / 时间同步 / 镜像站），可用于换机或复制部署。"
+          title="导出的是一份面板设置 JSON（访问地址 / 自定义 DNS / 登录背景 / 时间同步 / 镜像站），可用于换机或复制部署。"
           description={
             <Typography.Paragraph style={{ marginBottom: 0 }}>
               不含业务数据（站点 / 证书 / 数据库 / 用户等，请用「软件升级 →
@@ -138,11 +138,11 @@ export default function TransferTab() {
       </Card>
 
       <Card title="导入配置">
-        <Space direction="vertical" size={16} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={16} style={{ width: "100%" }}>
           <Alert
             type="warning"
             showIcon
-            message="导入只覆盖你勾选的配置项，其余本机设置保持不变。"
+            title="导入只覆盖你勾选的配置项，其余本机设置保持不变。"
             description="时间同步只保存 NTP 服务器列表，不会顺带校准本机时钟；自定义 DNS 会立即写入 resolv.conf（系统托管时会有提示）。"
           />
           <Upload.Dragger

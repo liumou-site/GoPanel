@@ -142,7 +142,7 @@ export default function GuardianTab() {
       <Alert
         type="info"
         showIcon
-        message="当前环境不支持 SSH 守护"
+        title="当前环境不支持 SSH 守护"
         description="面板直接运行在宿主机上，若仍提示不可用，请确认已安装 systemd 且面板以 root 权限运行。"
       />
     );
@@ -167,7 +167,7 @@ export default function GuardianTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="开启后将在面板进程内守护宿主机 sshd（无需独立服务）"
+        title="开启后将在面板进程内守护宿主机 sshd（无需独立服务）"
         description="自动监控 SSH 服务运行状态、端口监听与配置文件完整性；服务异常时自动重启，配置损坏时自动还原，并保留多版本备份。面板重启后自动恢复监控。"
       />
       <GuardianStatusCard status={status} onShowLogs={showLogs} />

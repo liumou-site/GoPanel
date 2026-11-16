@@ -23,12 +23,12 @@ export default function ImageDetailDrawer({
     <Drawer
       title={title ? `镜像详情 ${title}` : "镜像详情"}
       open={open}
-      width={720}
+      size={720}
       onClose={onClose}
       loading={loading}
     >
       {detail && (
-        <Space direction="vertical" size={16} style={{ width: "100%" }}>
+        <Space orientation="vertical" size={16} style={{ width: "100%" }}>
           <Descriptions column={2} size="small" bordered>
             <Descriptions.Item label="镜像 ID" span={2}>
               <Text copyable>{detail.id}</Text>

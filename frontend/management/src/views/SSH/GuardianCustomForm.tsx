@@ -38,10 +38,10 @@ export default function GuardianCustomForm({
         type="warning"
         showIcon
         style={{ marginBottom: 12 }}
-        message="留空表示按环境自动探测"
+        title="留空表示按环境自动探测"
         description="自定义服务名须是本机真实存在的 systemd 服务（如 sshd、ssh 或自定义单元名）；配置源目录须是编译安装前缀（含 bin/ssh、sbin/sshd、etc/sshd_config）或 /etc/ssh。填写后建议先点「校验配置」。"
       />
-      <Space direction="vertical" size={8} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <Input
           addonBefore="SSH 服务名"
           placeholder={`自动探测（当前 ${status.service || "-"}）`}
@@ -77,7 +77,7 @@ export default function GuardianCustomForm({
           type="error"
           showIcon
           style={{ marginTop: 10 }}
-          message="校验未通过"
+          title="校验未通过"
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {checkErrors.map((item) => (

@@ -65,7 +65,7 @@ export default function ComposeRecreate({ project, onFinished }: Props) {
         confirmLoading={submitting}
         width={480}
         destroyOnHidden
-        maskClosable={false}
+        mask={{ closable: false }}
       >
         <Typography.Paragraph type="secondary">
           将按现有编排文件强制重建容器（docker compose up -d

@@ -89,7 +89,7 @@ export default function ConfigPanel({ config }: Props) {
       <Alert
         type="info"
         showIcon
-        message="绑定式配置"
+        title="绑定式配置"
         description="运维助手直接使用「AI 平台账户」资产中的密钥与模型。切换账户后，下一条对话立即生效。"
       />
 
@@ -103,7 +103,7 @@ export default function ConfigPanel({ config }: Props) {
               "linear-gradient(135deg, rgba(37,99,235,0.08), rgba(14,165,233,0.04))",
           }}
         >
-          <Space direction="vertical" size={6} style={{ width: "100%" }}>
+          <Space orientation="vertical" size={6} style={{ width: "100%" }}>
             <Space wrap size={6}>
               <strong style={{ fontSize: 15 }}>{active.name}</strong>
               <Tag color="blue">{active.platform_name}</Tag>
@@ -184,7 +184,7 @@ export default function ConfigPanel({ config }: Props) {
         <Alert
           type={testOk ? "success" : "warning"}
           showIcon
-          message={testText}
+          title={testText}
         />
       )}
 

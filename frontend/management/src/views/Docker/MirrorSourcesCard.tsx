@@ -171,7 +171,7 @@ export default function MirrorSourcesCard({
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: "100%" }} size={12}>
+      <Space orientation="vertical" style={{ width: "100%" }} size={12}>
         <MirrorCurrentStatus
           panelMirror={view?.panel_mirror ?? ""}
           systemMirrors={view?.system_mirrors ?? []}

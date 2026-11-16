@@ -64,7 +64,7 @@ export default function LoginLogTab() {
           type="info"
           showIcon
           className="ssh-alert"
-          message="未读取到 SSH 日志文件"
+          title="未读取到 SSH 日志文件"
           description="部分系统需要 root 权限才能读取 auth.log；面板以 root 运行时应能正常读取，请检查 sshd 是否已开启登录日志。"
         />
       )}

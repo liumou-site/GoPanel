@@ -71,7 +71,7 @@ export default function CheckModal({
         </Button>,
       ]}
     >
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Space size="large" align="center" wrap>
           <Progress
             type="circle"
@@ -84,7 +84,7 @@ export default function CheckModal({
               </span>
             )}
           />
-          <Space direction="vertical" size={6}>
+          <Space orientation="vertical" size={6}>
             <Space size={6} wrap>
               <Tag color={meta.color}>{meta.text}</Tag>
               <Typography.Text type="secondary">{meta.tip}</Typography.Text>
