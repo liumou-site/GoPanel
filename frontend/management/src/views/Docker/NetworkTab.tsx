@@ -21,6 +21,7 @@ import NetworkConnectModal from "./NetworkConnectModal";
 import CleanInfraModal from "./CleanInfraModals";
 import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
+import { useListPagination } from "./listPagination";
 import "./docker.css";
 
 export default function NetworkTab() {
@@ -30,6 +31,8 @@ export default function NetworkTab() {
   const [keyword, setKeyword] = useState("");
   const [applied, setApplied] = useState("");
   const [driver, setDriver] = useState<string>();
+  // 受控分页：antd 默认在总数较小时隐藏「每页条数」选择器（ISSUE #262）
+  const { resetPage, pagination } = useListPagination("个网络");
 
   // 详情抽屉（点击名称按需 inspect 单个对象）
   const [detail, setDetail] = useState<DockerNetworkDetail | null>(null);
@@ -143,8 +146,14 @@ export default function NetworkTab() {
         onKeywordChange={setKeyword}
         driver={driver}
         drivers={drivers}
-        onDriverChange={setDriver}
-        onSearch={() => setApplied(keyword)}
+        onDriverChange={(v) => {
+          setDriver(v);
+          resetPage();
+        }}
+        onSearch={() => {
+          setApplied(keyword);
+          resetPage();
+        }}
         onRefresh={load}
         onCreate={() => setCreateOpen(true)}
         onClean={() => setCleanOpen(true)}
@@ -161,11 +170,7 @@ export default function NetworkTab() {
         loading={loading}
         size="small"
         scroll={{ x: 1180 }}
-        pagination={{
-          pageSize: 20,
-          showSizeChanger: true,
-          showTotal: (t) => `共 ${t} 个网络`,
-        }}
+        pagination={pagination(visible.length)}
       />
       <NetworkDetailDrawer
         open={detailOpen}
