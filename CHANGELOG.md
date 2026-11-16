@@ -1,5 +1,16 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-16 移除内置 SSHFS 集成，改由应用商店提供
+
+1. 移除内置 SSHFS 挂载功能：删除 sshfs-go SDK 依赖与后端 App/Handler/Service/Repository/Model 全链、
+   `/sshfs/*` 路由与开机自动检查；前端删除 SSH 管理页的「SSHFS 挂载」页签及其 API / 类型 / 表单组件。
+2. 存量数据清理：`Migrate()` 在 AutoMigrate 前幂等删除遗留的 `sshfs_mount` 表及其全部数据
+   （用 GORM Migrator 的 HasTable / DropTable，跨库兼容），并新增单测覆盖幂等性。
+3. 保留 quic-go replace：实测移除后 caddy v2.11.9 因 `h3qlog.DefaultConnectionTracer` 缺失编译失败，
+   重写注释说明真实原因（caddy 兼容，非 sshfs-go）。
+4. Swagger 三份产物由 `swag init -g internal/app/main.go -o docs --parseDependency --parseInternal`
+   重新生成（原注释中的 `app.go` 入口已不存在，一并修正为 `main.go`）。
+
 ### 2026-11-14 测试：补齐统计服务端单测并接入 chromedp 无头浏览器 E2E
 
 1. 统计服务端（statistics 形态）补测：

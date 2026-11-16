@@ -25,7 +25,7 @@
 //
 // 参数解析见 cli.go / entry.go / password.go，启动自检日志见 startup.go。
 //
-// Swagger 接口文档（swag init -g internal/app/app.go -o docs --parseDependency --parseInternal）：
+// Swagger 接口文档（swag init -g internal/app/main.go -o docs --parseDependency --parseInternal）：
 // 数据结构拆分到 internal/model/<域> 子包后，注解里的类型以「包别名.类型」书写，
 // 需 --parseDependency 让 swag 跟随 import 解析到子包（--parseInternal 覆盖内部包）。
 // 文档信息注解集中在本文件，各接口的 @Summary/@Router 注解就近写在各 handler 上，
@@ -245,9 +245,6 @@ func run() int {
 
 	// ---------- 5.5 后台自动检查更新（周期经 GOPANEL_UPGRADE_INTERVAL 配置，缺省 6h） ----------
 	upgrade.UpgradeSvc.StartAutoCheck()
-
-	// ---------- 5.6 SSHFS 挂载的开机自动检查（详见 sshfs_boot.go） ----------
-	bootSSHFSMounts()
 
 	// 默认监听所有接口：:port 等价于绑定 0.0.0.0 与 ::（宿主机所有网卡均可访问）。
 	// 如需仅本机访问，可结合宿主机防火墙规则限制 12395 端口的来源网段。

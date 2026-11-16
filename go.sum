@@ -33,8 +33,6 @@ cnb.cool/liuyi178/library/logger v1.3.4 h1:SZ7tflMxOPM7jiHvH7BPgZ8rPWtub35R6AjrE
 cnb.cool/liuyi178/library/logger v1.3.4/go.mod h1:xGqUygW221M7CURCc3Ghx3/LevJusv+fyuzwwIsmN1w=
 cnb.cool/liuyi178/ssh-guardian v1.5.10 h1:0/EXrPmjIu929zw/3LuNFUGNJmlxfpwHNEtkP8y/X1E=
 cnb.cool/liuyi178/ssh-guardian v1.5.10/go.mod h1:R+mx1sbw8c0MzBZp00+izinitl+i84C/uznWLyVShWI=
-cnb.cool/liuyi178/sshfs-go v0.4.1 h1:5FBT7tGFrDfe35n9vRIL03cjUOVUnbxaCprDk687wJw=
-cnb.cool/liuyi178/sshfs-go v0.4.1/go.mod h1:OH19+3o7yvPiSD3+oIS780yIMpjK9HKG/a0FpGiPv2w=
 code.pfad.fr/check v1.1.0 h1:GWvjdzhSEgHvEHe2uJujDcpmZoySKuHQNrZMfzfO0bE=
 code.pfad.fr/check v1.1.0/go.mod h1:NiUH13DtYsb7xp5wll0U4SXx7KhXQVCtRgdC96IPfoM=
 dario.cat/mergo v1.0.2 h1:85+piFYR1tMbRrLcDwR18y4UKJ3aH1Tbzi24VRW1TK8=

@@ -17,7 +17,6 @@ import (
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
-	sshfsdata "cnb.cool/liumou178/GoPanel/internal/model/sshfs"
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -32,10 +31,34 @@ import (
 // tabler 表名提供者（model 均实现 TableName）
 type tabler interface{ TableName() string }
 
+// dropLegacyTables 清理已移除功能遗留的表（含数据）。
+// 用 Migrator 的 HasTable / DropTable 而非方言 SQL，兼容 SQLite / MySQL / PostgreSQL。
+// 表不存在时直接返回，重复执行无副作用。
+func dropLegacyTables(db *gorm.DB) error {
+	const table = `sshfs_mount`
+	if !db.Migrator().HasTable(table) {
+		return nil
+	}
+	logger.DBInit(`清理已移除功能遗留表`, zap.String(`table`, table))
+	if err := db.Migrator().DropTable(table); err != nil {
+		logger.DBInitError(`清理遗留表失败`, zap.String(`table`, table), zap.Error(err))
+		return err
+	}
+	logger.DBInit(`遗留表已删除`, zap.String(`table`, table))
+	return nil
+}
+
 // Migrate 幂等迁移全部表（补齐缺失的表与列）。
 // 日志：开始/结束进主日志；逐表明细进终端与 db-init.log。
 // 任一表迁移失败即返回错误并双写记录失败表。
 func Migrate(db *gorm.DB) error {
+	// 已移除功能遗留表清理：SSHFS 内置集成已下线（改由应用商店提供），
+	// 存量 sshfs_mount 表及其数据必须彻底删除；放在 AutoMigrate 之前，
+	// 保证模型清单移除后也不会被任何路径重新建出。
+	if err := dropLegacyTables(db); err != nil {
+		logger.DBInitEnd(`数据库迁移中止`, zap.String(`reason`, `遗留表清理失败`))
+		return err
+	}
 	models := migrateModels()
 	logger.DBInitStart(`数据库迁移开始`, zap.Int(`tables`, len(models)))
 	for _, m := range models {
@@ -75,8 +98,6 @@ func migrateModels() []tabler {
 		&bastiondata.CommandRule{},
 		&bastiondata.CommandHit{},
 		&bastiondata.WatermarkSetting{},
-		// SSHFS 挂载管理（主机管理 → SSH 管理 → SSHFS 挂载）
-		&sshfsdata.Mount{},
 		&kvdata.KV{},
 		&taskdata.Task{},
 		// AI 平台资产（平台 / 账户 / 最近一次状态与余额）

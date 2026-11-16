@@ -22,7 +22,6 @@ require (
 	cnb.cool/liuyi178/library/glpm v1.1.5
 	cnb.cool/liuyi178/library/glsm v1.3.0
 	cnb.cool/liuyi178/ssh-guardian v1.5.10
-	cnb.cool/liuyi178/sshfs-go v0.4.1
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v5 v5.6.1
 	github.com/alibabacloud-go/cas-20200407/v4 v4.7.4
@@ -325,7 +324,7 @@ require (
 	modernc.org/sqlite v1.62.0 // indirect
 )
 
-// sshfs-go v0.2.0 的间接依赖链（glsm）要求 quic-go v0.65.0，与 caddy
-// v2.11.9 冲突（见上方上游锁定注释）；glsm/gcs 在 v0.63.0 下工作正常，
-// 用 replace 钉死兼容版本，待 caddy 适配后移除。
+// caddy v2.11.9 依赖 quic-go v0.63.0 的 h3qlog.DefaultConnectionTracer；
+// quic-go v0.65.0 移除该符号会导致 caddy 编译失败（undefined:
+// h3qlog.DefaultConnectionTracer），故钉死兼容版本待 caddy 适配后移除。
 replace github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.63.0

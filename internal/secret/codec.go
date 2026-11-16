@@ -32,8 +32,6 @@ const (
 	ContextBastionCredential = `gopanel.bastion.credential.v1`
 	// ContextSSHKeyPassphrase SSH 私钥口令托管（~/.ssh 私钥的加密口令）
 	ContextSSHKeyPassphrase = `gopanel.ssh.key_passphrase.v1`
-	// ContextSSHFSMountCredential SSHFS 挂载密码托管（sshfs-go 挂载配置的 SSH 密码）
-	ContextSSHFSMountCredential = `gopanel.sshfs.mount_credential.v1`
 	// ContextDNSAccountCredential DNS 账号凭据（AccessSecret / APIToken）
 	ContextDNSAccountCredential = `gopanel.credential.credential.v1`
 	// ContextDatabaseCredential 数据库管理凭据（实例密码 / 库账号密码 / TLS 证书）
