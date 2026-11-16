@@ -20,8 +20,8 @@
     "@philipab/guacamole-common": "^1.5.5",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "antd": "^6.6.8",
-    "axios": "^1.21.0",
+    "antd": "^6.7.0",
+    "axios": "^1.21.1",
     "dayjs": "^1.11.23",
     "echarts": "^6.1.0",
     "nprogress": "^0.2.0",
@@ -36,10 +36,10 @@
     "@types/nprogress": "^0.2.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "oxlint": "^1.90.0",
-    "prettier": "^3.9.10",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxlint": "^1.93.0",
+    "prettier": "^3.10.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.8"
   }
 }

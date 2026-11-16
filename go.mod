@@ -18,11 +18,11 @@ replace github.com/fatedier/golib => github.com/fatedier/golib v0.2.0
 
 require (
 	cnb.cool/cnb/sdk/go-cnb v1.29.15
-	cnb.cool/liuyi178/library/gcs v1.1.6
+	cnb.cool/liuyi178/library/gcs v1.1.7
 	cnb.cool/liuyi178/library/glpm v1.1.5
 	cnb.cool/liuyi178/library/glsm v1.3.0
 	cnb.cool/liuyi178/ssh-guardian v1.5.10
-	cnb.cool/liuyi178/sshfs-go v0.3.1
+	cnb.cool/liuyi178/sshfs-go v0.4.1
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alibabacloud-go/alidns-20150109/v5 v5.6.1
 	github.com/alibabacloud-go/cas-20200407/v4 v4.7.4
@@ -80,7 +80,7 @@ require (
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	cnb.cool/liuyi178/library/gbm v1.1.12 // indirect
 	cnb.cool/liuyi178/library/gf v1.3.12 // indirect
-	cnb.cool/liuyi178/library/logger v1.3.3 // indirect
+	cnb.cool/liuyi178/library/logger v1.3.4 // indirect
 	dario.cat/mergo v1.0.2 // indirect
 	filippo.io/bigmod v0.1.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
@@ -299,7 +299,7 @@ require (
 	go.uber.org/zap/exp v0.3.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/arch v0.33.0 // indirect
-	golang.org/x/crypto/x509roots/fallback v0.0.0-20261113174652-9ccaac6145fb // indirect
+	golang.org/x/crypto/x509roots/fallback v0.0.0-20261115193255-739070949446 // indirect
 	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
 	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
@@ -319,9 +319,9 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/ini.v1 v1.68.0 // indirect
 	howett.net/plist v1.0.1 // indirect
-	modernc.org/libc v1.81.0 // indirect
+	modernc.org/libc v1.81.2 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
-	modernc.org/memory v1.12.1 // indirect
+	modernc.org/memory v1.13.0 // indirect
 	modernc.org/sqlite v1.62.0 // indirect
 )
 
