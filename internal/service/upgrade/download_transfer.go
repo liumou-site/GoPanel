@@ -24,6 +24,11 @@ func (s *Service) fetchPackage(client *http.Client, url, target, version string)
 	if resp.StatusCode != http.StatusOK {
 		return ``, fmt.Errorf(`发布服务器返回 HTTP %d`, resp.StatusCode)
 	}
+	// 写第一个字节之前先核分区剩余空间：写满会把升级停在「半截临时文件」上，
+	// 而真正的解法是清盘。Content-Length 缺失（分块传输）时放行，交给解包前的检查兜底。
+	if err := ensureDiskSpace(filepath.Dir(target), resp.ContentLength); err != nil {
+		return ``, err
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(target), pendingFileName+`-*.tmp`)
 	if err != nil {
 		return ``, fmt.Errorf(`创建临时文件失败: %w`, err)

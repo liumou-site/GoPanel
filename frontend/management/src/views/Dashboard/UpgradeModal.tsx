@@ -60,6 +60,10 @@ export default function UpgradeModal({ open, onClose }: Props) {
           if (res.progress.status === "downloaded") {
             // 重新检查一次，让弹窗展示「待重启生效」提示
             setInfo(await checkUpgrade());
+          } else if (res.progress.status === "error") {
+            // 下载失败（磁盘空间不足、写入失败等）：把后端给的原因直接摊在弹窗里，
+            // 否则进度条一停，用户只知道「没成」却不知道为什么
+            setError(res.progress.message || "升级包下载失败");
           }
         }
       } catch (e) {

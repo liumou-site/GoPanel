@@ -83,6 +83,10 @@ func extractPackage(pkgPath, assetName string) (string, error) {
 
 // copyEntry 把包内单个条目写成本地临时文件并做二进制校验
 func copyEntry(dir string, header *tar.Header, reader io.Reader) (string, error) {
+	// 解压后的裸二进制通常比压缩包大数倍，体积以 tar 头为准（此时还没写任何字节）
+	if err := ensureDiskSpace(dir, header.Size); err != nil {
+		return ``, err
+	}
 	tmp, err := os.CreateTemp(dir, pendingFileName+`-unpack-*`)
 	if err != nil {
 		return ``, fmt.Errorf(`创建临时文件失败: %w`, err)
