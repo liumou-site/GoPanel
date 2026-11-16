@@ -385,9 +385,10 @@ unit = "[Service]\nExecStart=${BINARY}"
 	}
 }
 
-// TestStoreBinaryResolveVersion 二进制地址版本占位符解析：唯一写法是
-// `${STORE_APP_VERSION}`（选定 tag 优先，否则描述版本）；地址里硬编码的
-// 版本号与历史 `${VERSION}` 别名都不再被面板改写。
+// TestStoreBinaryResolveVersion 二进制地址版本解析：
+//   - 占位符 ${STORE_APP_VERSION} / 历史别名 ${VERSION} 优先整体替换；
+//   - 无占位符时，显式选中版本形 tag 才改写写死的描述版本段（保留 v 前缀风格、
+//     ReplaceAll 覆盖多次出现），未选 tag / 非版本 tag 原样返回。
 func TestStoreBinaryResolveVersion(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -396,10 +397,23 @@ func TestStoreBinaryResolveVersion(t *testing.T) {
 		tag   string
 		want  string
 	}{
-		{`占位符按 tag 解析`, `https://r.example/d/${STORE_APP_VERSION}/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
-		{`无 tag 用描述版本`, `https://r.example/d/${STORE_APP_VERSION}/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/0.1.1/app.tar.gz`},
-		{`硬编码版本不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.1.1/app.tar.gz`},
-		{`历史 VERSION 别名不再解析`, `https://r.example/d/${VERSION}/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/${VERSION}/app.tar.gz`},
+		// 占位符写法
+		{`STORE_APP_VERSION 占位符按 tag 解析`, `https://r.example/d/${STORE_APP_VERSION}/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
+		{`占位符无 tag 用描述版本`, `https://r.example/d/${STORE_APP_VERSION}/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/0.1.1/app.tar.gz`},
+		{`历史 VERSION 别名兼容`, `https://r.example/d/${VERSION}/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app.tar.gz`},
+		{`两种占位符同时出现`, `https://r.example/${VERSION}/${STORE_APP_VERSION}/a.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/v0.2.0/v0.2.0/a.tar.gz`},
+		// 硬编码版本改写（核心回归点：选了 tag 但地址写死描述版本）
+		{`硬编码带 v 改写不重复前缀`, `https://r.example/d/v0.1.1/app-${ARCH}.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app-${ARCH}.tar.gz`},
+		{`硬编码不带 v 去掉 tag 前缀`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/0.2.0/app.tar.gz`},
+		{`描述版本带 v 也能改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `v0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app.tar.gz`},
+		{`多处版本全部改写保留各自前缀`, `https://r.example/v0.64.2/navidrome_0.64.2_linux-${ARCH}.tar.gz`, `0.64.2`, `v0.65.0`, `https://r.example/v0.65.0/navidrome_0.65.0_linux-${ARCH}.tar.gz`},
+		{`binary_path 目录含版本也改写`, `app_0.3.0/bin/app`, `0.3.0`, `0.4.0`, `app_0.4.0/bin/app`},
+		// 不改写：tag 与描述版本一致 / 未选 / 非版本 tag / 空地址
+		{`tag 与描述版本同值不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `v0.1.1`, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`tag 带 v 与描述同值不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `0.1.1`, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`未选 tag 原样返回`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, ``, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`latest 非版本 tag 不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `latest`, `https://r.example/d/v0.1.1/app.tar.gz`},
+		{`dev 非版本 tag 不改写`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `dev`, `https://r.example/d/0.1.1/app.tar.gz`},
 		{`空地址原样返回`, ``, `0.1.1`, `v0.2.0`, ``},
 	}
 	for _, tc := range cases {
@@ -409,5 +423,50 @@ func TestStoreBinaryResolveVersion(t *testing.T) {
 				t.Fatalf("版本解析不符: got=%s want=%s", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestBinaryInstallPlanUsesSelectedTag 端到端回归：商店描述 version 与下载地址
+// 写死 0.3.0，用户从 CNB 实时 tag 列表选中 v0.4.0 后，安装计划的下载链接与
+// binary_path 必须对齐到所选 tag，而不是继续用描述默认版本（用户报告的场景）。
+func TestBinaryInstallPlanUsesSelectedTag(t *testing.T) {
+	stubVersionTags(t, &StoreRepoTagsResult{
+		Platform: `cnb`, Source: storeTagSourceGit,
+		Tags: []StoreRepoTag{{Name: `v0.4.0`}, {Name: `v0.3.0`}},
+	}, nil)
+	specTOML := `
+schema = "gopanel.store/v1"
+type = "binary"
+ident = "sshfs-go"
+name = "sshfs-go"
+version = "0.3.0"
+repository = "https://cnb.cool/liuyi178/sshfs-go"
+
+[binary]
+url = "https://cnb.cool/liuyi178/sshfs-go/-/releases/download/v0.3.0/sshfs-go-linux-${ARCH}.tar.gz"
+binary_path = "sshfs-go"
+symlink = true
+unit = "[Service]\nExecStart=${BINARY}"
+`
+	app := &storedata.App{
+		Ident: `sshfs-go`, Name: `sshfs-go`, RepoKey: `official`, Version: `0.3.0`,
+		Repository: `https://cnb.cool/liuyi178/sshfs-go`, Spec: specTOML,
+	}
+	spec, err := ParseStoreApp([]byte(app.Spec))
+	if err != nil {
+		t.Fatalf("解析应用描述失败: %v", err)
+	}
+	plan, err := (&StoreService{}).buildBinaryInstallPlan(app, spec, &StoreApplyRequest{
+		Ident: `sshfs-go`, Type: StoreTypeBinary, Version: `v0.4.0`,
+	})
+	if err != nil {
+		t.Fatalf("生成二进制安装计划失败: %v", err)
+	}
+	wantURL := `https://cnb.cool/liuyi178/sshfs-go/-/releases/download/v0.4.0/sshfs-go-linux-` + runtime.GOARCH + `.tar.gz`
+	if plan.Binary.URL != wantURL {
+		t.Fatalf("下载链接未按所选 tag 改写: got=%s want=%s", plan.Binary.URL, wantURL)
+	}
+	if plan.Version != `v0.4.0` {
+		t.Fatalf("安装记录版本应取所选 tag，实际 %s", plan.Version)
 	}
 }

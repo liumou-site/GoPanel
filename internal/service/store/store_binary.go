@@ -145,21 +145,37 @@ func storeBinaryResolveArch(value string) string {
 	return strings.ReplaceAll(value, `${ARCH}`, runtime.GOARCH)
 }
 
-// storeBinaryResolveVersion 把二进制地址里的版本占位符替换为本次安装版本
-// （选定 tag 优先，否则应用描述版本）。版本维度只有 `${STORE_APP_VERSION}`
-// 一种写法；地址里硬编码版本号的描述不再被面板猜测改写 —— 没写占位符就
-// 原样使用，由应用作者负责让地址随版本变化。
-//
+// storeBinaryResolveVersion 把二进制地址里的版本解析为本次安装版本：占位符
+// （${STORE_APP_VERSION} 及历史别名 ${VERSION}）优先整体替换；无占位符但显式
+// 选了 tag 时，把写死的描述版本段对齐到 tag（商店描述常落后于上游发布，不改写
+// 会 404）。只替换数字核心、保留每处 v 前缀风格，ReplaceAll 覆盖多次出现。
 // 与 ${ARCH} 同口径：只在安装计划里解析，应用描述原文保持模板不变。
 func storeBinaryResolveVersion(value, specVersion, tagVersion string) string {
-	if value == `` || !strings.Contains(value, `${STORE_APP_VERSION}`) {
+	if value == `` {
 		return value
 	}
 	effective := specVersion
 	if tagVersion != `` {
 		effective = tagVersion
 	}
-	return strings.ReplaceAll(value, `${STORE_APP_VERSION}`, effective)
+	if strings.Contains(value, `${STORE_APP_VERSION}`) || strings.Contains(value, `${VERSION}`) {
+		value = strings.ReplaceAll(value, `${STORE_APP_VERSION}`, effective)
+		return strings.ReplaceAll(value, `${VERSION}`, effective)
+	}
+	// 无占位符：仅显式选中版本形 tag 且与描述不同时改写，避免 latest / dev 等
+	// 非版本 tag 拼出 vlatest 畸形地址；未选 tag 时原样返回，行为向后兼容。
+	base := strings.TrimPrefix(strings.TrimSpace(tagVersion), `v`)
+	specBase := strings.TrimPrefix(specVersion, `v`)
+	if !storeBinaryVersionLike(base) || specBase == `` || base == specBase {
+		return value
+	}
+	return strings.ReplaceAll(value, specBase, base) // 每处 v 前缀风格自然保留
+}
+
+// storeBinaryVersionLike 报告去前缀后的 tag 是否以数字开头（形似版本号）；
+// latest / dev / release-x 等非版本标签不参与硬编码版本段改写，避免拼出 vlatest。
+func storeBinaryVersionLike(core string) bool {
+	return len(core) > 0 && core[0] >= '0' && core[0] <= '9'
 }
 
 // storeBinaryRenderUnit 渲染单元配置：替换 ${WORKDIR} 与 ${BINARY} 占位符

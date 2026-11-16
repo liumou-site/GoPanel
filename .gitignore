@@ -145,3 +145,6 @@ node_modules
 *~
 *.tmp
 *.temp
+
+# gvt 生成的本地钩子目录（core.hooksPath 指向，不入库）
+.githooks/

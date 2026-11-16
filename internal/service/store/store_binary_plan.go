@@ -67,6 +67,13 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	warnings := append(versionWarnings,
 		`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-`+safeStoreUnitName(app.Ident)+
 			` 服务，卸载与启停均走 systemctl`)
+	// 商店描述 version 落后于上游发布时，下载地址里写死的版本已按选定 tag 改写；
+	// 提示作者更新描述，避免下次安装又落回旧版本或产生告警噪音。
+	if version != `` && spec.Version != `` && spec.Version != version &&
+		strings.Contains(spec.Binary.URL+spec.Binary.BinaryPath, strings.TrimPrefix(spec.Version, `v`)) {
+		warnings = append(warnings, `商店描述的下载地址仍指向 `+spec.Version+`（本次已按选定 tag `+version+
+			` 对齐）：`+binaryURL+`；建议上游更新应用描述后同步商店`)
+	}
 	if req.Offline {
 		warnings = append(warnings, `离线安装：将直接解压上传的离线安装包（配置中 [binary] url 不参与本次安装），无需访问外网`)
 	}
