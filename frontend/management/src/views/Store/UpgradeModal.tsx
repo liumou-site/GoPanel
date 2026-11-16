@@ -1,14 +1,23 @@
-/** 一键更新对话框：确认后创建后台更新任务并展示实时进度。
+/** 一键更新对话框：打开即拉预览（当前实际版本 → 目标 tag、发布时间、发布通道、
+ *  发布说明），确认后创建后台更新任务并展示实时进度。
  *
  *  更新保留安装时确定的全部自定义参数（应用选项 / .env / 挂载路径 / 端口 /
  *  数据库关联 / AI 绑定），只替换主程序：docker 拉新镜像重建容器，binary
- *  替换可执行文件并按原有运行状态重启。 */
+ *  替换可执行文件并按原有运行状态重启。提交时带上预览到的目标 tag，
+ *  保证「看到的版本」与「实际装的版本」一致。 */
 import { useEffect, useState } from "react";
 import { Alert, Modal, Typography, message } from "antd";
-import { upgradeStoreInstalled } from "@/api/storeInstalled";
+import {
+  getStoreUpgradePreview,
+  upgradeStoreInstalled,
+} from "@/api/storeInstalled";
 import TaskProgress from "@/components/TaskProgress";
-import type { StoreInstalledItem } from "@/types/store/response";
+import type {
+  StoreInstalledItem,
+  StoreUpgradePreview,
+} from "@/types/store/response";
 import { reportError } from "@/utils/error";
+import UpgradeVersionSummary from "./UpgradeVersionSummary";
 
 const { Paragraph, Text } = Typography;
 
@@ -29,14 +38,36 @@ export default function UpgradeModal({
   /** 后台更新任务 ID：创建后进入进度轮询 */
   const [taskId, setTaskId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  /** 更新预览（null=未取到，降级为原文案） */
+  const [preview, setPreview] = useState<StoreUpgradePreview | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const recordId = record?.id;
 
-  // 每次打开都从「确认」开始，不复用上一次的任务进度
+  // 每次打开/切换应用都重新拉预览，并清掉上一次的任务进度
   useEffect(() => {
-    if (!open) {
-      setTaskId("");
-      setSubmitting(false);
+    setTaskId("");
+    setSubmitting(false);
+    setPreview(null);
+    if (!open || !recordId) {
+      return;
     }
-  }, [open]);
+    let alive = true;
+    setLoadingPreview(true);
+    getStoreUpgradePreview(recordId)
+      .then((res) => {
+        if (alive) setPreview(res);
+      })
+      .catch(() => {
+        // 预览是增强信息：取不到就回退「平台最新版本」，不影响更新
+        if (alive) setPreview(null);
+      })
+      .finally(() => {
+        if (alive) setLoadingPreview(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, recordId]);
 
   const start = async () => {
     if (!record) {
@@ -44,7 +75,11 @@ export default function UpgradeModal({
     }
     setSubmitting(true);
     try {
-      const res = await upgradeStoreInstalled(record.id);
+      // 带上预览到的 tag：平台在这期间又发了新版本也不会装成另一个版本
+      const res = await upgradeStoreInstalled(
+        record.id,
+        preview?.target_tag || undefined,
+      );
       setTaskId(res.task_id);
     } catch (err) {
       message.error(reportError(err, "创建更新任务失败"));
@@ -53,7 +88,7 @@ export default function UpgradeModal({
     }
   };
 
-  const binary = record?.type === "binary";
+  const binary = (preview?.type || record?.type) === "binary";
   return (
     <Modal
       open={open}
@@ -89,10 +124,16 @@ export default function UpgradeModal({
             description="应用选项、.env 变量、挂载路径、端口、数据库关联与 AI 绑定均沿用当前安装，只替换主程序。"
             style={{ marginBottom: 16 }}
           />
-          <Paragraph>
-            <Text strong>版本：</Text>
-            {record?.version || "—"} → 平台最新版本
-          </Paragraph>
+          <UpgradeVersionSummary
+            preview={preview}
+            fallbackVersion={record?.version || ""}
+            loading={loadingPreview}
+          />
+          {preview && !preview.has_update ? (
+            <Paragraph type="secondary">
+              未检测到新版本：继续更新会按平台当前最新版本重装主程序。
+            </Paragraph>
+          ) : null}
           <Paragraph style={{ marginBottom: 0 }}>
             <Text strong>执行方式：</Text>
             {binary

@@ -27,6 +27,8 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 			byIdent[app.Ident] = app
 		}
 	}
+	// 可升级记录需要补平台发布信息：收集后统一并发处理（循环里串行请求会拖慢列表）
+	var metaTasks []*storeInstalledUpgradeMetaTask
 	for _, view := range views {
 		app := byRepoIdent[view.RepoKey+`/`+view.Ident]
 		if app == nil {
@@ -37,7 +39,11 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		}
 		view.Icon = app.Icon
 		view.Category = app.Category
-		view.Type = app.Type
+		// 部署类型以安装记录固化的值为准（多类型应用按实际安装形态判断与探测版本），
+		// 旧记录为空时用应用描述回填
+		if view.Type == `` {
+			view.Type = app.Type
+		}
 		view.Summary = app.Summary
 		view.Author = app.Author
 		view.AuthorURL = app.AuthorURL
@@ -46,11 +52,15 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		view.Website = app.Website
 		view.Homepage = app.Homepage
 		view.Repository = app.Repository
-		view.Upgradable = storeAppUpgradable(app, nil, view.Version)
+		// 当前实际版本（二进制探测）+ 可升级判定 + 目标 tag
+		if task := fillInstalledVersionInfo(view, app); task != nil {
+			metaTasks = append(metaTasks, task)
+		}
 		// 落库副本可能是空的（本功能上线前安装的老记录），按需用商店描述补写，
 		// 让「分类 / 作者」筛选与关键字搜索也能命中这批数据
 		backfillInstalledMeta(view, app)
 	}
+	fillInstalledTargetMeta(metaTasks)
 }
 
 // backfillInstalledMeta 把商店应用的分类 / 简介 / 作者回填到安装记录。

@@ -268,4 +268,5 @@ export type {
   StoreUninstallResult,
   StoreUninstallOptions,
   StoreExportPreview,
+  StoreUpgradePreview,
 } from "./response_installed";

@@ -18,6 +18,18 @@ import { buildPortAccessURL } from "@/utils/accessUrl";
 
 export type { StorePowerAction } from "./InstalledActions";
 
+/** 目标版本发布通道 → 标签颜色：正式版绿 / 预发布橙 / 开发版紫 */
+function targetChannelColor(channel?: string) {
+  switch (channel) {
+    case "prerelease":
+      return "orange";
+    case "dev":
+      return "purple";
+    default:
+      return "green";
+  }
+}
+
 /** 运行状态 → 状态标签（starting / unhealthy 由健康检查探测得出；
  * failed 为 systemd 服务启动失败状态） */
 function runStateTag(state: StoreInstalledItem["run_state"]) {
@@ -100,11 +112,24 @@ export default function InstalledCard({
             )}
             {item.status === "failed" ? <Tag color="red">异常</Tag> : null}
             {item.upgradable ? (
-              <Tooltip title="商店有新版本，可重新安装升级">
-                <Tag color="orange" icon={<ArrowUpOutlined />}>
-                  可升级
-                </Tag>
-              </Tooltip>
+              <>
+                <Tooltip
+                  title={`有新版本${item.target_tag ? ` ${item.target_tag}` : ""}${
+                    item.target_channel_label
+                      ? `（${item.target_channel_label}）`
+                      : ""
+                  }，点击「更新」保留现有参数只替换主程序`}
+                >
+                  <Tag color="orange" icon={<ArrowUpOutlined />}>
+                    可升级{item.target_tag ? ` ${item.target_tag}` : ""}
+                  </Tag>
+                </Tooltip>
+                {item.target_channel_label ? (
+                  <Tag color={targetChannelColor(item.target_channel)}>
+                    {item.target_channel_label}
+                  </Tag>
+                ) : null}
+              </>
             ) : null}
             {/* 部署形态标签：二进制应用由 systemd 管理（与容器应用区分） */}
             {item.type === "binary" ? (
@@ -124,12 +149,22 @@ export default function InstalledCard({
         </div>
       </div>
       <div className="store-installed-chips">
-        {/* tag 安装的记录版本自带 v 前缀（v0.3.0），避免拼出 vv0.3.0 */}
-        {item.version ? (
+        {/* 优先展示实际运行版本（二进制应用 version_arg 探测值）；
+            tag 安装的版本自带 v 前缀（v0.3.0），避免拼出 vv0.3.0 */}
+        {item.current_version || item.version ? (
           <Tag>
-            版本：
-            {storeVersionText(item.version)}
+            {item.current_version_source === "probe" ? "实际版本：" : "版本："}
+            {storeVersionText(item.current_version || item.version)}
           </Tag>
+        ) : null}
+        {item.current_version_source === "probe" &&
+        item.version &&
+        item.current_version !== item.version ? (
+          <Tooltip
+            title={`安装记录版本 ${storeVersionText(item.version)}（应用内自更新后记录可能落后）`}
+          >
+            <Tag>记录：{storeVersionText(item.version)}</Tag>
+          </Tooltip>
         ) : null}
         {(item.proxy_urls || []).slice(0, 2).map((url) => (
           <a

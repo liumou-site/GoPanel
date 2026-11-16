@@ -52,6 +52,7 @@ type binaryRaw struct {
 	BinaryPath string `toml:"binary_path"` // 解压后可执行文件的相对路径（相对解压根，禁止 ../ 越界）
 	Symlink    bool   `toml:"symlink"`     // 是否软链接到 /usr/local/bin（便于直接在命令行调用）
 	Unit       string `toml:"unit"`        // systemd 单元配置（[Unit] / [Service] 段；ExecStart 可引用绝对路径）
+	VersionArg string `toml:"version_arg"` // 当前版本输出参数（如 -v / version）：探测实际运行版本用，空=不探测
 }
 
 // permissionRaw 特殊权限声明原始结构：仅声明用途与清单，实际能力由 compose 模板

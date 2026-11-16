@@ -22,6 +22,7 @@ func freeDiskSpace(path string) (int64, error) {
 	// 块大小与可用块数的宽度随平台而变：Linux 的 Bsize 是 int64 / int32，
 	// darwin 是 uint32，直接转 uint64 才能一次适配三条交叉编译线
 	// （与 sysinfo/disk_statfs.go 的算法一致，只是不做有符号处理——块大小恒为正）
+	// #nosec G115 -- 文件系统块大小恒为正（Statfs 语义），int64→uint64 不会溢出
 	blockSize := uint64(buf.Bsize)
 	if blockSize == 0 {
 		return 0, fmt.Errorf(`无法解析文件系统块大小`)

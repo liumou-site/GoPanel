@@ -39,9 +39,7 @@ export default function UpgradeActions({
 }: Props) {
   const hasUpdate = !!info?.has_update;
   const blocked =
-    !preview?.can_upgrade ||
-    !!info?.ignored ||
-    preview?.disk.enough === false;
+    !preview?.can_upgrade || !!info?.ignored || preview?.disk.enough === false;
 
   return (
     <Space wrap style={{ marginTop: 16 }}>

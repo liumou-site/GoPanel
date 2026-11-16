@@ -29,8 +29,10 @@ type StoreUpgradeResult struct {
 }
 
 // UpgradeStore 创建一键更新任务并返回任务 ID。
-// 参数沿用安装记录，用户无需重新填写任何表单。
-func (s *StoreService) UpgradeStore(id uint, operator string) (string, error) {
+// 参数沿用安装记录，用户无需重新填写任何表单；version 非空时按预览到的
+// 目标 tag 执行（走既有 resolveExplicitStoreVersion 校验），避免预览与
+// 实际更新二次解析出不同版本。
+func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, error) {
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{ID: &id})
 	if err != nil {
 		return ``, err
@@ -52,6 +54,7 @@ func (s *StoreService) UpgradeStore(id uint, operator string) (string, error) {
 		Ident:                app.Ident,
 		Type:                 typ,
 		Channel:              app.Channel,
+		Version:              strings.TrimSpace(version),
 		Values:               values,
 		CustomOptions:        storeUpgradeCustomOptions(spec, values),
 		AIAccountUuid:        installed.AIAccountUuid,

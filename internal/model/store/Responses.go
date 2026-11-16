@@ -60,7 +60,7 @@ type InstalledView struct {
 	AppName       string `json:"app_name"`        // 应用名
 	Ident         string `json:"ident"`           // 应用标识
 	RepoKey       string `json:"repo_key"`        // 所属仓库键
-	Version       string `json:"version"`         // 版本
+	Version       string `json:"version"`         // 版本（安装记录值；实际运行版本见 current_version）
 	WorkDir       string `json:"work_dir"`        // 工作目录（相对面板工作目录）
 	WorkDirAbs    string `json:"work_dir_abs"`    // 工作目录绝对路径（service 层换算）
 	EnvFile       string `json:"env_file"`        // 变量文件
@@ -72,14 +72,14 @@ type InstalledView struct {
 	AIAccountUuid string `json:"ai_account_uuid"` // 绑定的 AI 平台账户 UUID（空=未绑定）
 	AIModel       string `json:"ai_model"`        // 安装时使用的模型
 	// 以下为列表展示的补充信息（由 service 层组装，不在安装记录表内）
-	Icon         string     `json:"icon"`          // 应用图标（来自应用描述，认不出为空）
-	Category     string     `json:"category"`      // 分类（来自应用描述）
-	Type         string     `json:"type"`          // 应用类型：docker / binary（来自应用描述，认不出为空）
-	Summary      string     `json:"summary"`       // 简介（来自应用描述）
-	Author       string     `json:"author"`        // 作者 / 团队名（来自应用描述，认不出为空）
-	AuthorURL    string     `json:"author_url"`    // 作者 / 团队主页（来自应用描述）
-	Publisher    string     `json:"publisher"`     // 发布者（来自应用描述，未声明为空）
-	PublisherURL string     `json:"publisher_url"` // 发布者主页（来自应用描述）
+	Icon         string `json:"icon"`          // 应用图标（来自应用描述，认不出为空）
+	Category     string `json:"category"`      // 分类（来自应用描述）
+	Type         string `json:"type"`          // 应用类型：docker / binary（安装记录优先，空时取应用描述）
+	Summary      string `json:"summary"`       // 简介（来自应用描述）
+	Author       string `json:"author"`        // 作者 / 团队名（来自应用描述，认不出为空）
+	AuthorURL    string `json:"author_url"`    // 作者 / 团队主页（来自应用描述）
+	Publisher    string `json:"publisher"`     // 发布者（来自应用描述，未声明为空）
+	PublisherURL string `json:"publisher_url"` // 发布者主页（来自应用描述）
 	// Website / Homepage 应用对外地址（来自应用描述，未声明为空）。
 	// 「访问官网」按 website → homepage → repository 依次回退：
 	// website 是官方产品站，homepage 多用于项目页 / 文档站
@@ -87,9 +87,20 @@ type InstalledView struct {
 	Homepage string `json:"homepage"`
 	// Repository 源码 / 项目仓库地址（来自应用描述）：应用没写官网时按钮退到项目主页
 	Repository string `json:"repository"`
-	Upgradable   bool       `json:"upgradable"`    // 商店版本是否新于已安装版本
-	RunState     string     `json:"run_state"`     // 运行状态：running / stopped / failed / missing / unknown（docker 含 starting / unhealthy）
-	Ports        []PortView `json:"ports"`         // 已发布宿主端口（升序去重，含访问类型）
+	// CurrentVersion / CurrentVersionSource 当前实际版本与来源：
+	// 二进制应用声明 [binary] version_arg 时探测实际运行版本（source=probe），
+	// 探测失败或未声明时回退安装记录版本（source=record）。不回写数据库。
+	CurrentVersion       string `json:"current_version"`
+	CurrentVersionSource string `json:"current_version_source"`
+	// 可升级时的目标版本信息（不可升级时全部为空，前端不占位）
+	TargetTag          string     `json:"target_tag"`           // 目标 tag 原文（如 v0.4.2，与更新任务实际使用的一致）
+	TargetChannel      string     `json:"target_channel"`       // 目标发布通道：stable / prerelease / dev
+	TargetChannelLabel string     `json:"target_channel_label"` // 通道展示名：正式版 / 预发布 / 开发版
+	TargetPrerelease   bool       `json:"target_prerelease"`    // 平台是否标记该版本为预发布
+	TargetPublishedAt  int64      `json:"target_published_at"`  // 该 tag 的发布时间（Unix 秒，0=未知）
+	Upgradable         bool       `json:"upgradable"`           // 商店版本是否新于当前版本（探测优先）
+	RunState           string     `json:"run_state"`            // 运行状态：running / stopped / failed / missing / unknown（docker 含 starting / unhealthy）
+	Ports              []PortView `json:"ports"`                // 已发布宿主端口（升序去重，含访问类型）
 	// ProxyURLs 反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，
 	// SSL 启用为 https；与端口直连访问方式并存）
 	ProxyURLs []string `json:"proxy_urls"`
@@ -105,6 +116,9 @@ func NewInstalledView(m *Installed) *InstalledView {
 		Version: m.Version, WorkDir: m.WorkDir, EnvFile: m.EnvFile, Vars: m.Vars,
 		Status: m.Status, Logs: m.Logs, InstalledBy: m.InstalledBy, InstalledAt: m.InstalledAt,
 		AIAccountUuid: m.AIAccountUuid, AIModel: m.AIModel,
+		// 安装时固化的部署类型优先（多类型应用按实际安装形态展示 / 探测版本）；
+		// 旧记录为空，由 service 层用应用描述回填
+		Type:     m.Type,
 		RunState: `unknown`,
 	}
 }

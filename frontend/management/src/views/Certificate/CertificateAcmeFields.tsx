@@ -80,9 +80,7 @@ export default function CertificateAcmeFields({
       >
         <Input placeholder="admin@example.com（可选）" />
       </Form.Item>
-      {currentCA?.desc && (
-        <Alert type="info" showIcon title={currentCA.desc} />
-      )}
+      {currentCA?.desc && <Alert type="info" showIcon title={currentCA.desc} />}
       <div style={{ marginTop: 8 }}>
         {currentCA?.provider ? (
           <Tag color="green">

@@ -59,10 +59,11 @@ type exportAIEnv struct {
 
 // exportBinary [binary] 段输出结构（字段名与 binaryRaw 对应）
 type exportBinary struct {
-	URL        string `toml:"url,omitempty"`     // 下载地址（仅在线安装使用，离线安装忽略）
-	BinaryPath string `toml:"binary_path"`       // 解压后可执行文件的相对路径
-	Symlink    bool   `toml:"symlink,omitempty"` // 是否软链接到 /usr/local/bin
-	Unit       string `toml:"unit,omitempty"`    // systemd 单元配置
+	URL        string `toml:"url,omitempty"`         // 下载地址（仅在线安装使用，离线安装忽略）
+	BinaryPath string `toml:"binary_path"`           // 解压后可执行文件的相对路径
+	Symlink    bool   `toml:"symlink,omitempty"`     // 是否软链接到 /usr/local/bin
+	Unit       string `toml:"unit,omitempty"`        // systemd 单元配置
+	VersionArg string `toml:"version_arg,omitempty"` // 当前版本输出参数（探测实际运行版本）
 }
 
 // exportOption options 段输出结构（字段名与 optionRaw 对应）

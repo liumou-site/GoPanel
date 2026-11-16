@@ -12,15 +12,7 @@
  */
 
 import { useEffect, useState } from "react";
-import {
-  Button,
-  Modal,
-  Progress,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from "antd";
+import { Button, Modal, Progress, Space, Table, Tag, Typography } from "antd";
 import { getSystemCheckNodes } from "@/api/system";
 import type { DashboardCheckSummary } from "@/types/dashboard/response";
 import type { SystemCheckNodeSummary } from "@/types/system/response";

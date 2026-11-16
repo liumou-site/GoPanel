@@ -8,6 +8,7 @@ import type {
   StoreInstalledListResult,
   StoreUninstallOptions,
   StoreUninstallResult,
+  StoreUpgradePreview,
 } from "@/types/store/response";
 
 export function getStoreInstalled(params: {
@@ -66,12 +67,24 @@ export function powerStoreInstalled(
   });
 }
 
-/** 一键更新到平台最新版本：保留安装时的自定义参数（选项 / .env / 挂载 /
- * 端口 / 数据库关联 / AI 绑定），只替换主程序。返回后台任务 ID。 */
-export function upgradeStoreInstalled(id: number) {
+/** 一键更新预览：当前实际版本 / 目标 tag / 发布时间 / 发布通道 / 发布说明。
+ * 只读接口，发布信息取不到时返回 warning，不阻断更新。 */
+export function getStoreUpgradePreview(id: number) {
+  return request<StoreUpgradePreview>({
+    url: `/store/installed/${id}/upgrade/preview`,
+    method: "GET",
+  });
+}
+
+/** 一键更新到目标版本：保留安装时的自定义参数（选项 / .env / 挂载 /
+ * 端口 / 数据库关联 / AI 绑定），只替换主程序。
+ * version 传预览返回的 target_tag，保证预览与实际更新是同一个版本；
+ * 不传时由后端取平台最新 tag。返回后台任务 ID。 */
+export function upgradeStoreInstalled(id: number, version?: string) {
   return request<{ task_id: string }>({
     url: `/store/installed/${id}/upgrade`,
     method: "POST",
+    params: version ? { version } : undefined,
   });
 }
 

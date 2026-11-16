@@ -141,18 +141,48 @@ func normalizeStoreCategory(v string) string {
 // （`..`、`.hidden` 等以点开头/结尾的段一律拒绝，避免路径穿越）。
 var storeBinaryPathRe = regexp.MustCompile(`^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*(?:/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)*$`)
 
+// storeBinaryVersionArgRe 版本探测参数的合法字符：字母数字与 . _ + - : = /
+// （`-v` / `--version` / `version` / `-version`）。不允许空白与控制字符：
+// 参数按单个 token 直接传给可执行文件（不经 shell），多参数与命令拼接一律拒绝。
+var storeBinaryVersionArgRe = regexp.MustCompile(`^[A-Za-z0-9._+:=\-/]+$`)
+
+// storeBinaryVersionArgMaxLen 版本探测参数长度上限（拒绝异常超长取值）
+const storeBinaryVersionArgMaxLen = 64
+
+// normalizeStoreBinaryVersionArg 校验「当前版本输出参数」：空=不探测；
+// 非空必须是单个安全 token（不含空白 / 引号 / shell 元字符），长度不超过上限。
+func normalizeStoreBinaryVersionArg(raw string) (string, error) {
+	arg := strings.TrimSpace(raw)
+	if arg == `` {
+		return ``, nil
+	}
+	if len(arg) > storeBinaryVersionArgMaxLen {
+		return ``, fmt.Errorf(`[binary] version_arg %s 过长（最多 %d 个字符）`, arg, storeBinaryVersionArgMaxLen)
+	}
+	if !storeBinaryVersionArgRe.MatchString(arg) {
+		return ``, fmt.Errorf(`[binary] version_arg %q 只能是单个参数（仅字母数字与 . _ + - : = /，不含空白与引号）`, raw)
+	}
+	return arg, nil
+}
+
 // normalizeStoreBinary 解析并校验二进制应用描述（type = binary 时必填）。
 // 校验点：URL 必须存在且指向 .tar.gz 归档；BinaryPath 必须为安全相对路径；
-// Unit 必须非空且包含 [Service] 段（缺 ExecStart 等由 systemd 报错更直接）。
+// Unit 必须非空且包含 [Service] 段（缺 ExecStart 等由 systemd 报错更直接）；
+// VersionArg 可选，非空时必须是单个安全 token。
 func normalizeStoreBinary(raw *binaryRaw) (*StoreBinary, error) {
 	if raw == nil {
 		return nil, fmt.Errorf(`应用声明了 type = "binary"，但缺少 [binary] 描述段`)
+	}
+	versionArg, err := normalizeStoreBinaryVersionArg(raw.VersionArg)
+	if err != nil {
+		return nil, err
 	}
 	bin := &StoreBinary{
 		URL:        strings.TrimSpace(raw.URL),
 		BinaryPath: strings.TrimSpace(raw.BinaryPath),
 		Symlink:    raw.Symlink,
 		Unit:       strings.TrimSpace(raw.Unit),
+		VersionArg: versionArg,
 	}
 	if bin.URL == `` {
 		return nil, fmt.Errorf(`二进制应用必须声明下载地址（[binary] url）`)

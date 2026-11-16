@@ -1,4 +1,3 @@
-basePath: /
 definitions:
   aiasset.BindingRequest:
     properties:
@@ -2435,6 +2434,13 @@ definitions:
       url:
         description: 下载地址（仅支持 .tar.gz 归档）
         type: string
+      version_arg:
+        description: |-
+          VersionArg 当前版本输出参数（如 -v / version）：面板执行
+          <binary_path> <version_arg> 并从输出里提取实际版本，用于「可升级」判定与
+          当前版本展示 —— 应用内自更新后安装记录仍是旧版本，只靠记录会误判可升级。
+          空串表示不探测，判定回退安装记录版本。
+        type: string
     type: object
   service.StoreBinaryPlan:
     properties:
@@ -3622,6 +3628,14 @@ definitions:
       category:
         description: 分类（来自应用描述）
         type: string
+      current_version:
+        description: |-
+          CurrentVersion / CurrentVersionSource 当前实际版本与来源：
+          二进制应用声明 [binary] version_arg 时探测实际运行版本（source=probe），
+          探测失败或未声明时回退安装记录版本（source=record）。不回写数据库。
+        type: string
+      current_version_source:
+        type: string
       env_file:
         description: 变量文件
         type: string
@@ -3679,17 +3693,32 @@ definitions:
       summary:
         description: 简介（来自应用描述）
         type: string
+      target_channel:
+        description: 目标发布通道：stable / prerelease / dev
+        type: string
+      target_channel_label:
+        description: 通道展示名：正式版 / 预发布 / 开发版
+        type: string
+      target_prerelease:
+        description: 平台是否标记该版本为预发布
+        type: boolean
+      target_published_at:
+        description: 该 tag 的发布时间（Unix 秒，0=未知）
+        type: integer
+      target_tag:
+        description: 可升级时的目标版本信息（不可升级时全部为空，前端不占位）
+        type: string
       type:
-        description: 应用类型：docker / binary（来自应用描述，认不出为空）
+        description: 应用类型：docker / binary（安装记录优先，空时取应用描述）
         type: string
       upgradable:
-        description: 商店版本是否新于已安装版本
+        description: 商店版本是否新于当前版本（探测优先）
         type: boolean
       vars:
         description: 变量（KEY=VALUE 换行分隔）
         type: string
       version:
-        description: 版本
+        description: 版本（安装记录值；实际运行版本见 current_version）
         type: string
       website:
         description: |-
@@ -3750,6 +3779,56 @@ definitions:
         type: integer
       url:
         description: 仓库地址
+        type: string
+    type: object
+  store.UpgradePreview:
+    properties:
+      current_version:
+        description: |-
+          CurrentVersion 当前实际版本：二进制应用声明 version_arg 时取探测值，
+          否则取安装记录版本（探测结果不回写数据库）
+        type: string
+      current_version_source:
+        description: CurrentVersionSource 当前版本的来源：probe（探测）/ record（安装记录）
+        type: string
+      has_update:
+        description: HasUpdate 是否存在可升级版本（与列表 upgradable 同口径）
+        type: boolean
+      id:
+        description: 安装记录 ID
+        type: integer
+      ident:
+        description: 应用标识
+        type: string
+      release_notes:
+        description: ReleaseNotes 该 tag 的发布说明正文（平台未提供时为空）
+        type: string
+      release_url:
+        description: ReleaseURL 平台发布页地址（前端「查看发布页」入口，可能为空）
+        type: string
+      target_channel:
+        description: |-
+          TargetChannel / TargetChannelLabel 目标版本通道（stable/prerelease/dev）
+          与展示名（正式版 / 预发布 / 开发版）
+        type: string
+      target_channel_label:
+        type: string
+      target_prerelease:
+        description: TargetPrerelease 平台是否把该版本标记为预发布
+        type: boolean
+      target_published_at:
+        description: TargetPublishedAt 该 tag 的发布时间（Unix 秒，0=未知）
+        type: integer
+      target_tag:
+        description: |-
+          TargetTag 目标 tag 原文（如 v0.4.2；与更新任务实际使用的一致），
+          无可用版本时为空
+        type: string
+      type:
+        description: 部署类型：docker / binary
+        type: string
+      warning:
+        description: Warning 降级原因（发布信息取不到 / 该版本没有发布说明），不阻断更新
         type: string
     type: object
   upstream.NodeBindInput:
@@ -3925,13 +4004,8 @@ definitions:
         description: 站点模式 detect / block
         type: string
     type: object
-host: localhost:12395
 info:
   contact: {}
-  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
-    表示成功，data 为业务数据）。
-  title: GoPanel API Documentation
-  version: 5.2.11
 paths:
   /agent/apply:
     post:
@@ -13797,9 +13871,44 @@ paths:
   /store/installed/{id}/upgrade:
     post:
       description: |-
-        把已安装应用升级到平台最新版本，安装时确定的自定义参数
+        把已安装应用升级到目标版本（默认平台最新版本），安装时确定的自定义参数
         docker 沿用现有编排文件并重建容器；binary 只替换主程序，
         原本运行的服务重启。返回后台任务 ID，进度见任务中心。
+      parameters:
+      - description: 安装ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 操作人（用于安装记录/任务审计）
+        in: query
+        name: operator
+        type: string
+      - description: 目标版本 tag（建议传预览返回的 target_tag；空=平台最新 tag）
+        in: query
+        name: version
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.StoreUpgradeResult'
+              type: object
+      summary: 一键更新应用
+      tags:
+      - store
+  /store/installed/{id}/upgrade/preview:
+    get:
+      description: |-
+        更新前把这次要装什么摊开：当前实际版本（二进制应用探测 version_arg 得到的
+        运行版本，探测失败回退安装记录）、目标 tag、发布时间、发布通道
+        发布信息取不到时降级为 warning，不阻断更新。
       parameters:
       - description: 安装ID
         in: path
@@ -13816,9 +13925,9 @@ paths:
             - $ref: '#/definitions/response.Body'
             - properties:
                 data:
-                  $ref: '#/definitions/service.StoreUpgradeResult'
+                  $ref: '#/definitions/store.UpgradePreview'
               type: object
-      summary: 一键更新应用
+      summary: 一键更新预览
       tags:
       - store
   /store/offline/apps:
@@ -15285,13 +15394,4 @@ paths:
       summary: WAF 状态
       tags:
       - waf
-schemes:
-- http
-- https
-securityDefinitions:
-  BearerAuth:
-    description: 登录后获取的 Token，格式：Bearer {token}
-    in: header
-    name: Authorization
-    type: apiKey
 swagger: "2.0"

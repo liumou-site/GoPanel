@@ -62,6 +62,20 @@ export interface StoreInstalledItem {
   homepage?: string;
   /** 下行数据：源码 / 项目仓库地址（来自应用描述，官网缺失时按钮退到它） */
   repository?: string;
+  /** 下行数据：当前实际版本（二进制应用探测 version_arg 得到的运行版本；空=未探测） */
+  current_version?: string;
+  /** 下行数据：当前版本来源：probe=探测（实际运行版本）/ record=安装记录 */
+  current_version_source?: "probe" | "record" | string;
+  /** 下行数据：可升级时的目标 tag（如 v0.4.2，与更新任务实际使用的一致） */
+  target_tag?: string;
+  /** 下行数据：目标版本发布通道：stable / prerelease / dev */
+  target_channel?: string;
+  /** 下行数据：目标版本通道展示名（正式版 / 预发布 / 开发版） */
+  target_channel_label?: string;
+  /** 下行数据：目标版本是否为平台标记的预发布 */
+  target_prerelease?: boolean;
+  /** 下行数据：目标版本发布时间（Unix 秒，0=未知） */
+  target_published_at?: number;
   /** 下行数据：商店版本是否新于已安装版本 */
   upgradable?: boolean;
   /** 下行数据：容器运行状态 running / starting / unhealthy / stopped / missing / unknown */
@@ -163,4 +177,36 @@ export interface StoreExportPreview {
   problems?: string[];
   /** 不阻断导出的提示 */
   warnings?: string[];
+}
+
+/** 一键更新预览：更新前展示目标版本、发布时间、发布通道与发布说明 */
+export interface StoreUpgradePreview {
+  /** 安装记录 ID */
+  id: number;
+  /** 应用标识 */
+  ident: string;
+  /** 部署类型（docker / binary） */
+  type: string;
+  /** 当前实际版本（二进制应用为探测到的运行版本，探测失败回退安装记录） */
+  current_version: string;
+  /** 当前版本来源：probe=探测 / record=安装记录 */
+  current_version_source: "probe" | "record" | string;
+  /** 目标 tag 原文（如 v0.4.2；空=无可用目标版本） */
+  target_tag: string;
+  /** 目标版本发布通道：stable / prerelease / dev */
+  target_channel: string;
+  /** 目标版本通道展示名（正式版 / 预发布 / 开发版） */
+  target_channel_label: string;
+  /** 目标版本是否为平台标记的预发布 */
+  target_prerelease: boolean;
+  /** 目标版本发布时间（Unix 秒，0=未知） */
+  target_published_at: number;
+  /** 该 tag 的发布说明正文（平台未提供时为空） */
+  release_notes: string;
+  /** 发布页地址（「查看发布页」入口，可能为空） */
+  release_url: string;
+  /** 是否存在可升级版本 */
+  has_update: boolean;
+  /** 降级原因（发布信息取不到 / 该版本没有发布说明），不阻断更新 */
+  warning?: string;
 }

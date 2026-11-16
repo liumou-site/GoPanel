@@ -66,7 +66,9 @@ func (s *StoreService) taskStepBinaryUpgradeReplace(tc *storeTaskContext) tasksv
 			return fmt.Errorf(`创建临时解压目录失败: %w`, err)
 		}
 		defer func() { _ = os.RemoveAll(tmpDir) }()
-		archive, err := s.storeUpgradeArchive(ctx, r, tc, tmpDir, bin.URL)
+		archive, err := s.storeUpgradeArchive(ctx, r, storeUpgradeArchiveParams{
+			Tc: tc, TmpDir: tmpDir, URL: bin.URL,
+		})
 		if err != nil {
 			return err
 		}
@@ -83,21 +85,30 @@ func (s *StoreService) taskStepBinaryUpgradeReplace(tc *storeTaskContext) tasksv
 	}
 }
 
+// storeUpgradeArchiveParams 一次取归档的业务输入（ctx / runner 之外的参数）。
+// 收成结构体是因为 tc / tmpDir / url 总是一起出现，且位置参数超过 4 个
+// （见 param_count 规范）。
+type storeUpgradeArchiveParams struct {
+	Tc     *storeTaskContext // 任务上下文（离线标记与应用标识）
+	TmpDir string            // 在线模式的下载 / 解压临时目录
+	URL    string            // 在线模式的归档地址
+}
+
 // storeUpgradeArchive 取本次更新用的归档：在线模式下载到临时目录，
 // 离线模式直接用上传的安装包（不联网）。
 func (s *StoreService) storeUpgradeArchive(
-	ctx context.Context, r *tasksvc.Runner, tc *storeTaskContext, tmpDir, url string,
+	ctx context.Context, r *tasksvc.Runner, p storeUpgradeArchiveParams,
 ) (string, error) {
-	if tc.req.Offline {
-		archive, err := s.storeOfflineBinaryArchive(tc.app.Ident)
+	if p.Tc.req.Offline {
+		archive, err := s.storeOfflineBinaryArchive(p.Tc.app.Ident)
 		if err != nil {
 			return ``, err
 		}
 		r.Logf(`离线更新：直接使用上传的离线安装包 %s（无需联网下载）`, archive)
 		return archive, nil
 	}
-	r.Logf(`下载归档：%s`, url)
-	archive, err := storeBinaryDownload(ctx, r, tmpDir, url)
+	r.Logf(`下载归档：%s`, p.URL)
+	archive, err := storeBinaryDownload(ctx, r, p.TmpDir, p.URL)
 	if err != nil {
 		return ``, err
 	}

@@ -43,6 +43,7 @@ func (s *StoreAppSpec) MarshalTOML() ([]byte, error) {
 			BinaryPath: s.Binary.BinaryPath,
 			Symlink:    s.Binary.Symlink,
 			Unit:       s.Binary.Unit,
+			VersionArg: s.Binary.VersionArg,
 		}
 	}
 	for _, opt := range s.Options {

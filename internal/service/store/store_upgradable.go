@@ -22,13 +22,25 @@ import (
 
 // storeAppUpgradable 判断已安装应用是否有新版本可升级。
 func storeAppUpgradable(app *storedata.App, spec *StoreAppSpec, installedVersion string) bool {
-	if app == nil || !isStoreVersionTag(installedVersion) {
-		return false
+	_, upgradable := storeAppUpgradeTarget(app, spec, installedVersion)
+	return upgradable
+}
+
+// storeAppUpgradeTarget 解析「目标更新版本」与是否可升级。
+//
+// currentVersion 是判定基准：二进制应用应传入探测到的实际运行版本（应用内自更新后
+// 安装记录已过时），探测失败时才回退安装记录版本。返回的目标 tag 与更新任务实际
+// 使用的版本同源（落库 tag → 平台最新 tag），可直接用于预览展示与更新请求。
+// 无更新 / 滚动标签（dev / latest，没有「更高版本」概念）时返回空串。
+func storeAppUpgradeTarget(app *storedata.App, spec *StoreAppSpec, currentVersion string) (string, bool) {
+	currentVersion = strings.TrimSpace(currentVersion)
+	if app == nil || !isStoreVersionTag(currentVersion) {
+		return ``, false
 	}
-	// 落库的最新 tag 已经领先安装版本：直接命中，省掉平台请求
+	// 落库的最新 tag 已经领先当前版本：直接命中，省掉平台请求
 	cached := storeCachedLatestVersion(app)
-	if StoreVersionNewer(cached, installedVersion) {
-		return true
+	if StoreVersionNewer(cached, currentVersion) {
+		return cached, true
 	}
 	// 落库值不占优：向平台要最新 tag，覆盖商店未同步的上游新版本
 	latest := cached
@@ -42,7 +54,10 @@ func storeAppUpgradable(app *storedata.App, spec *StoreAppSpec, installedVersion
 			}
 		}
 	}
-	return StoreVersionNewer(latest, installedVersion)
+	if !StoreVersionNewer(latest, currentVersion) {
+		return ``, false
+	}
+	return latest, true
 }
 
 // storeCachedLatestVersion 同步落库的最新版本：实际 tag 优先，清单 version 兜底。

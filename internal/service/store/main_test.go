@@ -6,8 +6,9 @@ import (
 	"go.uber.org/goleak"
 )
 
-// TestMain 接入 goleak：本包起后台同步（syncRepoQuietly）与运行时探测
-// 两类一次性 goroutine，测试结束后残留会让测试失败，而不是留到线上再排查。
+// TestMain 接入 goleak：本包起后台同步（syncRepoQuietly）、运行时探测与已安装
+// 列表的并发补发布信息（fillInstalledTargetMeta 的限流 goroutine）等一次性
+// 协程，测试结束后残留会让测试失败，而不是留到线上再排查。
 func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m,
 		// database 服务的终端会话清理循环（init 启动的进程级常驻单例），

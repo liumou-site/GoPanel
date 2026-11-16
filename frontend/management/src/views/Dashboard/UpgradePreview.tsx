@@ -107,9 +107,7 @@ function buildRows(
       target: sizeText(target?.package_size),
     },
   ];
-  return rows.filter(
-    (row) => row.current !== "--" || row.target !== "--",
-  );
+  return rows.filter((row) => row.current !== "--" || row.target !== "--");
 }
 
 const columns: ColumnsType<CompareRow> = [
@@ -118,7 +116,9 @@ const columns: ColumnsType<CompareRow> = [
   {
     title: "升级后",
     dataIndex: "target",
-    render: (value: string) => <Typography.Text strong>{value}</Typography.Text>,
+    render: (value: string) => (
+      <Typography.Text strong>{value}</Typography.Text>
+    ),
   },
 ];
 

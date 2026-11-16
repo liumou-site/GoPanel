@@ -273,6 +273,7 @@ compose    = ""            # binary 应用必须留空（与 [binary] 段互斥�
 url         = "https://example.com/demo-linux-${ARCH}.tar.gz"  # 仅支持 .tar.gz 归档；${ARCH} 按主机架构解析
 binary_path = "demo-linux-${ARCH}"                             # 解压后可执行文件相对路径（同样支持 ${ARCH}）
 symlink     = true                                             # 软链接到 /usr/local/bin
+version_arg = "-v"                                             # 可选：执行 -v 取实际版本（应用内自更新后仍能正确比对）
 unit        = """
 [Unit]
 Description=Demo
@@ -292,6 +293,7 @@ Restart=on-failure
 | `[binary].binary_path` | 解压后可执行文件的相对路径（相对解压根），只允许字母数字 `. _ -` 与单层 `/` 子目录，禁止 `../` 与空白；同样支持 `${ARCH}` 占位符 |
 | `[binary].symlink` | `true` 时安装把可执行文件软链接到 `/usr/local/bin`（命令行可直接调用） |
 | `[binary].unit` | 应用自带的 systemd 单元配置，**必须包含 `[Service]` 段**；支持 `${WORKDIR}` / `${BINARY}` 占位符，落盘时替换为工作目录与可执行文件绝对路径 |
+| `[binary].version_arg` | 可选。**当前版本输出参数**（如 `-v` / `--version` / `version`）：面板执行 `<binary_path> <version_arg>` 并从输出里提取第一个 `v?x.y.z` 形态版本号，作为「当前版本」用于可升级判定与界面展示。必须是单个参数（仅字母数字与 `. _ + - : = /`，不含空白与引号）。适配**应用内自更新**：应用自己升级后安装记录仍是旧版本，声明该字段后面板按实际运行版本比对 |
 
 **多架构二进制（`${ARCH}` 占位符）**：归档地址与包内文件名按架构分发的应用
 （如 Release 产物 `PasswordReset-server-linux-${ARCH}.tar.gz` 内装

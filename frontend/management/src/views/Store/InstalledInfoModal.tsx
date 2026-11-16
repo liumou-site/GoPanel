@@ -86,7 +86,26 @@ export default function InstalledInfoModal({ item, onClose }: Props) {
             <Typography.Title level={4} style={{ margin: 0 }}>
               {item.app_name || item.ident}
             </Typography.Title>
-            {item.upgradable ? <Tag color="orange">可升级</Tag> : null}
+            {item.upgradable ? (
+              <>
+                <Tag color="orange">
+                  可升级{item.target_tag ? ` ${item.target_tag}` : ""}
+                </Tag>
+                {item.target_channel_label ? (
+                  <Tag
+                    color={
+                      item.target_channel === "prerelease"
+                        ? "orange"
+                        : item.target_channel === "dev"
+                          ? "purple"
+                          : "green"
+                    }
+                  >
+                    {item.target_channel_label}
+                  </Tag>
+                ) : null}
+              </>
+            ) : null}
             {siteURL ? (
               <Button
                 size="small"
@@ -116,7 +135,29 @@ export default function InstalledInfoModal({ item, onClose }: Props) {
               {item.category || "-"}
             </Descriptions.Item>
             <Descriptions.Item label="版本">
-              {storeVersionText(item.version) || "-"}
+              {storeVersionText(item.current_version || item.version) || "-"}
+              {item.current_version_source === "probe" ? (
+                <Tag color="blue" style={{ marginLeft: 6 }}>
+                  实际运行
+                </Tag>
+              ) : null}
+              {item.upgradable && item.target_tag ? (
+                <div style={{ marginTop: 4 }}>
+                  <Typography.Text type="secondary">
+                    可升级至 {item.target_tag}
+                  </Typography.Text>
+                  {item.target_channel_label ? (
+                    <Tag style={{ marginLeft: 6 }}>
+                      {item.target_channel_label}
+                    </Tag>
+                  ) : null}
+                  {item.target_published_at ? (
+                    <Typography.Text type="secondary">
+                      （发布于 {formatDateTime(item.target_published_at)}）
+                    </Typography.Text>
+                  ) : null}
+                </div>
+              ) : null}
             </Descriptions.Item>
             <Descriptions.Item label="作者">
               {item.author ? (

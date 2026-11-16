@@ -91,6 +91,7 @@ description = "扫描需要原始套接字"
 url = "https://example.com/demo-${ARCH}.tar.gz"
 binary_path = "demo-${ARCH}/demo"
 symlink = true
+version_arg = "-v"
 unit = """
 [Unit]
 Description=demo
@@ -139,6 +140,7 @@ ExecStart=/usr/local/bin/demo
 		{`binary url`, again.Binary.URL, `https://example.com/demo-${ARCH}.tar.gz`},
 		{`binary path`, again.Binary.BinaryPath, `demo-${ARCH}/demo`},
 		{`binary symlink`, again.Binary.Symlink, true},
+		{`binary version_arg`, again.Binary.VersionArg, `-v`},
 	}
 	for _, c := range checks {
 		if c.got != c.want {
