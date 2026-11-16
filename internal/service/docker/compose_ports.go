@@ -35,13 +35,6 @@ type composePortDoc struct {
 	} `yaml:"services"`
 }
 
-// composePortLong ports 长语法条目（target/published/protocol 为 docker compose 原生键）。
-type composePortLong struct {
-	Target    int         `yaml:"target"`
-	Published interface{} `yaml:"published"`
-	Protocol  string      `yaml:"protocol"`
-}
-
 // ComposeAccessPorts 解析指定项目 compose 文件里的宿主机映射端口访问链接。
 func (s *Service) ComposeAccessPorts(project string) ([]ComposePortLink, error) {
 	configPath, err := s.composeConfigPath(project)
