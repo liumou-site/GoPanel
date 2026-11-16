@@ -11,7 +11,6 @@ import {
   DeleteOutlined,
   FolderOpenOutlined,
   FolderOutlined,
-  LinkOutlined,
 } from "@ant-design/icons";
 import {
   dockerComposeAction,
@@ -20,11 +19,11 @@ import {
   type DockerComposePortLink,
 } from "@/api/docker_compose";
 import { getAccessSettings } from "@/api/access_settings";
-import { buildPortAccessURL } from "@/utils/accessUrl";
 import type { DockerComposeItem } from "@/types/docker/response";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 import UninstallModal from "../Store/UninstallModal";
+import ComposeAccessLinks from "./ComposeAccessLinks";
 import ComposeContainers from "./ComposeContainers";
 import ComposeCreateModal from "./ComposeCreateModal";
 import ComposeProjectList from "./ComposeProjectList";
@@ -247,43 +246,8 @@ export default function ComposeTab() {
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {/* 自定义编排的访问跳转条：商店应用在应用卡片侧已有访问地址，
                 这里只对非商店项目展示 compose 中映射到宿主机的 http/https 端口 */}
-            {!currentStoreInstall && ports.length > 0 && (
-              <Space
-                wrap
-                style={{
-                  padding: "8px 12px",
-                  background: "rgb(var(--glass-rgb) / 0.55)",
-                  borderRadius: 6,
-                }}
-              >
-                <Space size={4}>
-                  <LinkOutlined />
-                  <span style={{ fontSize: 12, color: "var(--text-2)" }}>
-                    访问地址
-                  </span>
-                </Space>
-                {ports.map((p) => {
-                  const url = buildPortAccessURL(
-                    accessAddress,
-                    p.host_port,
-                    p.type,
-                  );
-                  if (!url) return null;
-                  return (
-                    <a
-                      key={`${p.service}-${p.host_port}`}
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      title={`${p.service}：打开 ${url}`}
-                    >
-                      <Tag color={p.type === "https" ? "green" : "blue"}>
-                        {p.service}：{p.host_port}
-                      </Tag>
-                    </a>
-                  );
-                })}
-              </Space>
+            {!currentStoreInstall && (
+              <ComposeAccessLinks ports={ports} accessAddress={accessAddress} />
             )}
             <ComposeContainers project={current.name} />
             <ComposeEditor

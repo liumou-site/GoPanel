@@ -2,14 +2,8 @@
 import { reportError } from "@/utils/error";
 import DockerLogViewer from "./DockerLogViewer";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Modal, Popconfirm, Space, Table, message } from "antd";
-import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
-import {
-  exportDockerContainer,
-  getDockerContainerDetail,
-  getDockerContainers,
-  type DockerExportResult,
-} from "@/api/docker";
+import { Modal, Table, message } from "antd";
+import { getDockerContainerDetail, getDockerContainers } from "@/api/docker";
 import {
   dockerContainerAction,
   removeDockerContainersBatch,
@@ -18,16 +12,36 @@ import type { DockerContainerDetail } from "@/types/docker/detail";
 import type { DockerContainerItem } from "@/types/docker/response";
 import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import ContainersToolbar from "./ContainersToolbar";
+import ContainersBatchBar from "./ContainersBatchBar";
 import { ContainersColumns } from "./ContainersColumns";
 import ContainerExportModal from "./ContainerExportModal";
 import ContainerCreateModal from "./ContainerCreateModal";
+import { useContainerExport } from "./useContainerExport";
 import {
   ContainerCommitModal,
   ContainerRenameModal,
 } from "./ContainerMoreModals";
 import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
+import type { BackgroundTaskRef } from "@/hooks/useBackgroundTask";
 import "./docker.css";
+
+/** 三个后台任务共用的进度弹窗渲染 */
+function ProgressModal({
+  task,
+  onClose,
+}: {
+  task: BackgroundTaskRef | null;
+  onClose: () => void;
+}) {
+  return (
+    <TaskProgressModal
+      taskId={task?.taskId ?? null}
+      title={task?.title ?? ""}
+      onClose={onClose}
+    />
+  );
+}
 
 export default function ContainersTab() {
   const [rows, setRows] = useState<DockerContainerItem[]>([]);
@@ -47,16 +61,17 @@ export default function ContainersTab() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<DockerContainerDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  // 导出预览（ISSUE #214）：先取回内容在弹窗里展示，复制 / 下载都由弹窗承接
-  const [exportTarget, setExportTarget] = useState<DockerContainerItem | null>(
-    null,
-  );
-  const [exportDetail, setExportDetail] = useState<DockerExportResult | null>(
-    null,
-  );
-  const [exportContent, setExportContent] = useState("");
-  const [exportLoading, setExportLoading] = useState(false);
-  const [exportError, setExportError] = useState("");
+  // 导出预览弹窗状态（useContainerExport：拉取内容 → 预览弹窗复制 / 下载）
+  const {
+    openExport,
+    closeExport,
+    reloadExport,
+    exportTarget,
+    exportDetail,
+    exportContent,
+    exportLoading,
+    exportError,
+  } = useContainerExport();
   // 创建容器：弹窗 → 后台任务（镜像拉取 + 创建 + 启动），进度弹窗轮询
   const [createOpen, setCreateOpen] = useState(false);
   // 「更多」操作：重命名 / 提交为镜像（弹窗目标容器）
@@ -134,46 +149,6 @@ export default function ContainersTab() {
     }
   };
 
-  /**
-   * 拉取单个容器的导出内容（不落盘，交给预览弹窗展示）。
-   *
-   * 同一次请求同时得到文本与 Blob：文本用于预览 / 复制，Blob 用于弹窗内下载，
-   * 避免「预览的内容」与「下载的文件」来自两次后端生成而可能不一致。
-   */
-  const loadExport = useCallback(async (r: DockerContainerItem) => {
-    setExportLoading(true);
-    setExportError("");
-    try {
-      const detail = await exportDockerContainer(r.id);
-      setExportDetail(detail);
-      setExportContent(await detail.blob.text());
-    } catch (err) {
-      const reason = reportError(err, "导出容器配置失败");
-      setExportDetail(null);
-      setExportContent("");
-      setExportError(reason);
-    } finally {
-      setExportLoading(false);
-    }
-  }, []);
-
-  /** 打开导出预览弹窗并加载内容 */
-  const exportOne = (r: DockerContainerItem) => {
-    setExportTarget(r);
-    setExportDetail(null);
-    setExportContent("");
-    setExportError("");
-    loadExport(r);
-  };
-
-  /** 关闭导出预览弹窗并清掉上一次的内容，避免重开时闪旧数据 */
-  const closeExport = () => {
-    setExportTarget(null);
-    setExportDetail(null);
-    setExportContent("");
-    setExportError("");
-  };
-
   /** 容器日志（弹窗实时流查看） */
   const showLogs = (r: DockerContainerItem) => {
     setLogName(r.name);
@@ -199,7 +174,7 @@ export default function ContainersTab() {
   const columns = ContainersColumns({
     onAction: act,
     onLogs: showLogs,
-    onExport: exportOne,
+    onExport: openExport,
     onView: showDetail,
     onRename: setRenameTarget,
     onCommit: setCommitTarget,
@@ -236,7 +211,10 @@ export default function ContainersTab() {
           onChange: setSelectedIds,
         }}
         pagination={{
-          current: Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize))),
+          current: Math.min(
+            page,
+            Math.max(1, Math.ceil(rows.length / pageSize)),
+          ),
           pageSize,
           showSizeChanger: true,
           pageSizeOptions: [10, 20, 50, 100],
@@ -247,38 +225,14 @@ export default function ContainersTab() {
           },
         }}
       />
-      {/* 批量操作栏 */}
+      {/* 批量操作栏（有选中时悬浮在表格下方） */}
       {selectedIds.length > 0 && (
-        <div className="docker-batch-bar">
-          <Space>
-            <span>已选 {selectedIds.length} 项</span>
-            <Button size="small" onClick={() => batchAct("start")}>
-              启动
-            </Button>
-            <Button size="small" onClick={() => batchAct("stop")}>
-              停止
-            </Button>
-            <Button
-              size="small"
-              icon={<ReloadOutlined />}
-              onClick={() => batchAct("restart")}
-            >
-              重启
-            </Button>
-            <Popconfirm
-              title={`确认删除选中的 ${selectedIds.length} 个容器？`}
-              description="将创建后台删除任务，可在任务中心查看进度"
-              onConfirm={batchRemove}
-            >
-              <Button size="small" danger icon={<StopOutlined />}>
-                批量删除
-              </Button>
-            </Popconfirm>
-            <Button size="small" onClick={() => setSelectedIds([])}>
-              取消选择
-            </Button>
-          </Space>
-        </div>
+        <ContainersBatchBar
+          count={selectedIds.length}
+          onBatchAction={batchAct}
+          onBatchRemove={batchRemove}
+          onClear={() => setSelectedIds([])}
+        />
       )}
       <Modal
         title={`容器日志 - ${logName}`}
@@ -303,7 +257,7 @@ export default function ContainersTab() {
         content={exportContent}
         loading={exportLoading}
         error={exportError}
-        onReload={() => exportTarget && loadExport(exportTarget)}
+        onReload={() => exportTarget && reloadExport(exportTarget)}
         onClose={closeExport}
       />
       <ContainerCreateModal
@@ -314,21 +268,9 @@ export default function ContainersTab() {
           createTask.open(taskId, `创建容器：${name}`);
         }}
       />
-      <TaskProgressModal
-        taskId={createTask.task?.taskId ?? null}
-        title={createTask.task?.title ?? ""}
-        onClose={createTask.close}
-      />
-      <TaskProgressModal
-        taskId={cleanTask.task?.taskId ?? null}
-        title={cleanTask.task?.title ?? ""}
-        onClose={cleanTask.close}
-      />
-      <TaskProgressModal
-        taskId={removeTask.task?.taskId ?? null}
-        title={removeTask.task?.title ?? ""}
-        onClose={removeTask.close}
-      />
+      <ProgressModal task={createTask.task} onClose={createTask.close} />
+      <ProgressModal task={cleanTask.task} onClose={cleanTask.close} />
+      <ProgressModal task={removeTask.task} onClose={removeTask.close} />
       <ContainerRenameModal
         target={renameTarget}
         onClose={() => setRenameTarget(null)}
