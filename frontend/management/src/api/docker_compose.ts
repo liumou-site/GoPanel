@@ -175,3 +175,24 @@ export function getDockerComposeDirHost(name: string) {
     params: { name },
   });
 }
+
+/** 编排项目可跳转的宿主机映射端口（后端从 compose YAML 解析） */
+export interface DockerComposePortLink {
+  /** 所属 compose 服务名 */
+  service: string;
+  /** 宿主机端口（跳转地址用） */
+  host_port: number;
+  /** 容器内端口 */
+  target_port: number;
+  /** 访问协议类型：http / https */
+  type: "http" | "https";
+}
+
+/** 查询编排项目宿主机映射端口的访问链接（仅 TCP 固定映射，UDP / 随机端口不返回） */
+export function getDockerComposePorts(name: string) {
+  return request<DockerComposePortLink[]>({
+    url: "/manager/docker/compose_ports",
+    method: "GET",
+    params: { project: name },
+  });
+}

@@ -6,6 +6,7 @@
 //	GET  /manager/docker/containers       容器列表
 //	GET  /manager/docker/container_detail 容器详情
 //	POST /manager/docker/container_action 容器操作
+//	POST /manager/docker/containers_remove 批量删除容器（后台任务）
 //	GET  /manager/docker/container_logs   容器日志
 //	GET  /manager/docker/images           镜像列表
 //	GET  /manager/docker/image_detail     镜像详情
@@ -77,6 +78,7 @@ func (h *Handler) registerContainerRoutes(g *gin.RouterGroup) {
 	g.GET(`containers`, h.Containers)
 	g.GET(`container_detail`, h.ContainerDetail)
 	g.POST(`container_action`, h.ContainerAction)
+	g.POST(`containers_remove`, h.ContainerRemoveSubmit)
 	g.POST(`container_create`, h.ContainerCreate)
 	g.POST(`container_rename`, h.ContainerRename)
 	g.POST(`container_commit`, h.ContainerCommit)
@@ -130,6 +132,7 @@ func (h *Handler) registerComposeRoutes(g *gin.RouterGroup) {
 	g.GET(`compose`, h.Composes)
 	g.POST(`compose_create`, h.ComposeCreate)
 	g.GET(`compose_containers`, h.ComposeContainers)
+	g.GET(`compose_ports`, h.ComposePorts)
 	g.GET(`compose_file`, h.ComposeFile)
 	g.PUT(`compose_file`, h.ComposeSave)
 	g.GET(`compose_logs`, h.ComposeLogs)

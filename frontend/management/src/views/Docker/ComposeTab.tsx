@@ -11,11 +11,16 @@ import {
   DeleteOutlined,
   FolderOpenOutlined,
   FolderOutlined,
+  LinkOutlined,
 } from "@ant-design/icons";
 import {
   dockerComposeAction,
+  getDockerComposePorts,
   getDockerComposeProjects,
+  type DockerComposePortLink,
 } from "@/api/docker_compose";
+import { getAccessSettings } from "@/api/access_settings";
+import { buildPortAccessURL } from "@/utils/accessUrl";
 import type { DockerComposeItem } from "@/types/docker/response";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
@@ -51,6 +56,10 @@ export default function ComposeTab() {
   /** 当前要卸载的商店安装记录（非空即打开卸载弹窗） */
   const [uninstallRecord, setUninstallRecord] =
     useState<StoreInstalledItem | null>(null);
+  /** 当前选中项目的宿主机映射访问端口（后端解析 compose YAML） */
+  const [ports, setPorts] = useState<DockerComposePortLink[]>([]);
+  /** 系统设置中的访问地址：端口跳转 URL 拼接基础（未配置回退当前主机） */
+  const [accessAddress, setAccessAddress] = useState("");
   const jumpToFileManager = useComposeFileJump();
 
   const loadProjects = useCallback(async () => {
@@ -90,6 +99,28 @@ export default function ComposeTab() {
   useEffect(() => {
     loadProjects();
   }, [loadProjects]);
+
+  // 读取访问地址配置（失败不影响编排列表，端口回退当前主机）
+  useEffect(() => {
+    getAccessSettings()
+      .then((data) => setAccessAddress(data?.address || ""))
+      .catch(() => setAccessAddress(""));
+  }, []);
+
+  // 切换项目时重新解析宿主机映射访问端口（商店应用在卡片侧已有访问地址，这里只展示自定义编排）
+  const refreshPorts = useCallback((project: string) => {
+    if (!project) {
+      setPorts([]);
+      return;
+    }
+    getDockerComposePorts(project)
+      .then((list) => setPorts(list ?? []))
+      .catch(() => setPorts([]));
+  }, []);
+
+  useEffect(() => {
+    refreshPorts(selected);
+  }, [selected, refreshPorts]);
 
   const handleAction = async (project: string, action: string) => {
     setActing(project + action);
@@ -214,8 +245,54 @@ export default function ComposeTab() {
           <Empty description="请选择左侧编排项目" />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {/* 自定义编排的访问跳转条：商店应用在应用卡片侧已有访问地址，
+                这里只对非商店项目展示 compose 中映射到宿主机的 http/https 端口 */}
+            {!currentStoreInstall && ports.length > 0 && (
+              <Space
+                wrap
+                style={{
+                  padding: "8px 12px",
+                  background: "rgb(var(--glass-rgb) / 0.55)",
+                  borderRadius: 6,
+                }}
+              >
+                <Space size={4}>
+                  <LinkOutlined />
+                  <span style={{ fontSize: 12, color: "var(--text-2)" }}>
+                    访问地址
+                  </span>
+                </Space>
+                {ports.map((p) => {
+                  const url = buildPortAccessURL(
+                    accessAddress,
+                    p.host_port,
+                    p.type,
+                  );
+                  if (!url) return null;
+                  return (
+                    <a
+                      key={`${p.service}-${p.host_port}`}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      title={`${p.service}：打开 ${url}`}
+                    >
+                      <Tag color={p.type === "https" ? "green" : "blue"}>
+                        {p.service}：{p.host_port}
+                      </Tag>
+                    </a>
+                  );
+                })}
+              </Space>
+            )}
             <ComposeContainers project={current.name} />
-            <ComposeEditor project={current.name} />
+            <ComposeEditor
+              project={current.name}
+              onSaved={() => {
+                loadProjects();
+                refreshPorts(current.name);
+              }}
+            />
           </div>
         )}
       </Card>

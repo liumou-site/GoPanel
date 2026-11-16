@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   aiasset.BindingRequest:
     properties:
@@ -1287,6 +1288,14 @@ definitions:
       protocol:
         description: tcp / udp（默认 tcp）
         type: string
+    type: object
+  docker.ContainerRemoveRequest:
+    properties:
+      ids:
+        description: 待删除容器 ID 列表（与列表页单条删除同口径，force=1）
+        items:
+          type: string
+        type: array
     type: object
   docker.DaemonConfig:
     properties:
@@ -2995,6 +3004,9 @@ definitions:
         items:
           $ref: '#/definitions/service.StoreRepoTag'
         type: array
+      warning:
+        description: 取数失败原因：列表为空但允许用户手填自定义 tag
+        type: string
     type: object
   service.StoreSyncOperation:
     properties:
@@ -3988,8 +4000,13 @@ definitions:
         description: 站点模式 detect / block
         type: string
     type: object
+host: localhost:12395
 info:
   contact: {}
+  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
+    表示成功，data 为业务数据）。
+  title: GoPanel API Documentation
+  version: 5.2.11
 paths:
   /agent/apply:
     post:
@@ -9193,6 +9210,27 @@ paths:
       summary: 编排项目日志
       tags:
       - docker
+  /manager/docker/compose_ports:
+    get:
+      description: |-
+        解析 compose YAML（含同目录 .env 插值）中映射到宿主机的 TCP 端口，返回可跳转的 http/https 端口；
+        只写容器端口（宿主端口随机分配）与 UDP 不返回
+      parameters:
+      - description: 编排项目名
+        in: query
+        name: project
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 编排项目访问端口
+      tags:
+      - docker
   /manager/docker/compose_recreate:
     post:
       consumes:
@@ -9474,6 +9512,34 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 容器列表
+      tags:
+      - docker
+  /manager/docker/containers_remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        创建后台删除任务并立即返回 task_id：逐条 force 删除选中容器（运行中的由引擎先结束进程），
+        单条失败不中断后续条目，结束时汇总成功 / 失败数；进度经任务中心轮询，前端不设请求超时
+      parameters:
+      - description: 待删除容器 ID 列表
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/docker.ContainerRemoveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功（data.task_id 为后台任务 ID）
+          schema:
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: 已有批量删除任务进行中
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 批量删除容器
       tags:
       - docker
   /manager/docker/daemon_config:
@@ -13446,7 +13512,7 @@ paths:
     get:
       description: 查询仓库内可用应用，支持按仓库与关键字筛选
       parameters:
-      - description: 关键字
+      - description: 关键字（名称 / 标识 / 标签 / 作者 / 发布者）
         in: query
         name: keyword
         type: string
@@ -15444,4 +15510,13 @@ paths:
       summary: WAF 状态
       tags:
       - waf
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: 登录后获取的 Token，格式：Bearer {token}
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

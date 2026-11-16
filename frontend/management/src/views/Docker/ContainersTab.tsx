@@ -10,7 +10,10 @@ import {
   getDockerContainers,
   type DockerExportResult,
 } from "@/api/docker";
-import { dockerContainerAction } from "@/api/docker_container";
+import {
+  dockerContainerAction,
+  removeDockerContainersBatch,
+} from "@/api/docker_container";
 import type { DockerContainerDetail } from "@/types/docker/detail";
 import type { DockerContainerItem } from "@/types/docker/response";
 import ContainerDetailDrawer from "./ContainerDetailDrawer";
@@ -36,6 +39,10 @@ export default function ContainersTab() {
   const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
   const [selectedIds, setSelectedIds] = useState<React.Key[]>([]);
+  // 受控分页：筛选后行数变少也要保留「每页条数」选择器（anttd 默认在总数
+  // 较小时会自动隐藏，曾导致筛选后分页大小设置消失）
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   // 容器详情抽屉（ISSUE #11）：点击名称按需 inspect 单个容器
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<DockerContainerDetail | null>(null);
@@ -84,6 +91,8 @@ export default function ContainersTab() {
   // 创建容器 / 清理容器的后台任务：弹窗 → 进度弹窗轮询（关闭后刷新列表）
   const createTask = useBackgroundTask(load);
   const cleanTask = useBackgroundTask(load);
+  // 批量删除容器：后台任务逐条 force 删除，进度弹窗 / 任务中心可查
+  const removeTask = useBackgroundTask(load);
 
   useEffect(() => {
     load("");
@@ -107,6 +116,22 @@ export default function ContainersTab() {
       await act(String(id), action);
     }
     setSelectedIds([]);
+  };
+
+  /**
+   * 批量删除：创建后台任务（逐条 force 删除），立即返回 task_id。
+   * 选中数量多时同步删除必然撞前端超时；任务在后台跑，弹窗可关，
+   * 随时到「任务中心」看逐条进度与结果。
+   */
+  const batchRemove = async () => {
+    const ids = selectedIds.map(String);
+    try {
+      const { task_id } = await removeDockerContainersBatch(ids);
+      removeTask.open(task_id, `删除容器 [${ids.length} 个]`);
+      setSelectedIds([]);
+    } catch (err) {
+      message.error(reportError(err, "创建批量删除任务失败"));
+    }
   };
 
   /**
@@ -185,8 +210,14 @@ export default function ContainersTab() {
         name={name}
         onNameChange={setName}
         status={status}
-        onStatusChange={setStatus}
-        onSearch={() => load()}
+        onStatusChange={(v) => {
+          setStatus(v);
+          setPage(1);
+        }}
+        onSearch={() => {
+          setPage(1);
+          load();
+        }}
         onRefresh={() => load()}
         showAll={showAll}
         onToggleAll={() => setShowAll(!showAll)}
@@ -203,6 +234,17 @@ export default function ContainersTab() {
         rowSelection={{
           selectedRowKeys: selectedIds,
           onChange: setSelectedIds,
+        }}
+        pagination={{
+          current: Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize))),
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: [10, 20, 50, 100],
+          showTotal: (t) => `共 ${t} 个容器`,
+          onChange: (p, s) => {
+            setPage(p);
+            setPageSize(s);
+          },
         }}
       />
       {/* 批量操作栏 */}
@@ -225,7 +267,8 @@ export default function ContainersTab() {
             </Button>
             <Popconfirm
               title={`确认删除选中的 ${selectedIds.length} 个容器？`}
-              onConfirm={() => batchAct("remove")}
+              description="将创建后台删除任务，可在任务中心查看进度"
+              onConfirm={batchRemove}
             >
               <Button size="small" danger icon={<StopOutlined />}>
                 批量删除
@@ -280,6 +323,11 @@ export default function ContainersTab() {
         taskId={cleanTask.task?.taskId ?? null}
         title={cleanTask.task?.title ?? ""}
         onClose={cleanTask.close}
+      />
+      <TaskProgressModal
+        taskId={removeTask.task?.taskId ?? null}
+        title={removeTask.task?.title ?? ""}
+        onClose={removeTask.close}
       />
       <ContainerRenameModal
         target={renameTarget}

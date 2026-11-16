@@ -29,9 +29,11 @@ const textareaStyle: CSSProperties = {
 
 interface Props {
   project: string; /** 编排项目名称（必填） */
+  /** 保存成功后的回调（普通保存 / 强制更新任务创建成功都会触发，用于刷新编排状态与访问端口） */
+  onSaved?: () => void;
 }
 
-export default function ComposeEditor({ project }: Props) {
+export default function ComposeEditor({ project, onSaved }: Props) {
   const [yaml, setYaml] = useState<DockerComposeFile | null>(null);
   const [content, setContent] = useState("");
   const [saving, setSaving] = useState(false);
@@ -77,6 +79,8 @@ export default function ComposeEditor({ project }: Props) {
       } else {
         message.success("编排文件已保存");
       }
+      // 保存后通知父级刷新编排状态（容器数 / 运行状态）与访问端口
+      onSaved?.();
     } catch (e) {
       message.error(
         reportError(e, forcePull ? "创建编排更新任务失败" : "保存编排文件失败"),

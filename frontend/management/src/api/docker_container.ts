@@ -35,3 +35,16 @@ export function commitDockerContainer(data: {
     timeout: 320000,
   });
 }
+
+/**
+ * 批量删除容器（后台任务）：逐条 force 删除，立即返回 task_id。
+ * 选中容器较多时同步删除必然超时，改为任务中心执行，前端弹窗 / 任务中心轮询进度。
+ */
+export function removeDockerContainersBatch(ids: string[]) {
+  return request<{ task_id: string }>({
+    url: "/manager/docker/containers_remove",
+    method: "POST",
+    data: { ids },
+    timeout: 0,
+  });
+}

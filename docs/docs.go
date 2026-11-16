@@ -7933,6 +7933,35 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/compose_ports": {
+            "get": {
+                "description": "解析 compose YAML（含同目录 .env 插值）中映射到宿主机的 TCP 端口，返回可跳转的 http/https 端口；\n只写容器端口（宿主端口随机分配）与 UDP 不返回",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "编排项目访问端口",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "编排项目名",
+                        "name": "project",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/compose_recreate": {
             "post": {
                 "description": "不修改编排 YAML，创建后台任务按选项拉取镜像并 docker compose up -d --force-recreate，返回 task_id 供弹窗与任务中心轮询进度",
@@ -8353,6 +8382,46 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/containers_remove": {
+            "post": {
+                "description": "创建后台删除任务并立即返回 task_id：逐条 force 删除选中容器（运行中的由引擎先结束进程），\n单条失败不中断后续条目，结束时汇总成功 / 失败数；进度经任务中心轮询，前端不设请求超时",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "批量删除容器",
+                "parameters": [
+                    {
+                        "description": "待删除容器 ID 列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.ContainerRemoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有批量删除任务进行中",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -14409,7 +14478,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "关键字",
+                        "description": "关键字（名称 / 标识 / 标签 / 作者 / 发布者）",
                         "name": "keyword",
                         "in": "query"
                     },
@@ -19287,6 +19356,18 @@ const docTemplate = `{
                 }
             }
         },
+        "docker.ContainerRemoveRequest": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "description": "待删除容器 ID 列表（与列表页单条删除同口径，force=1）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "docker.DaemonConfig": {
             "type": "object",
             "properties": {
@@ -21643,6 +21724,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/service.StoreRepoTag"
                     }
+                },
+                "warning": {
+                    "description": "取数失败原因：列表为空但允许用户手填自定义 tag",
+                    "type": "string"
                 }
             }
         },
@@ -23029,17 +23114,25 @@ const docTemplate = `{
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "登录后获取的 Token，格式：Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "5.2.11",
+	Host:             "localhost:12395",
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
+	Title:            "GoPanel API Documentation",
+	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",
