@@ -2,23 +2,32 @@
 //
 // 商店应用的端口访问地址由应用模板 [[ports]] 声明；纯手写编排没有这份声明，
 // 后端在列出 / 打开项目时直接解析 compose YAML（含同目录 .env 插值）里
-// 「映射到宿主机」的端口，前端按 http/https 拼成 http://主机:端口 跳转。
+// 「映射到宿主机」的端口，并**实际探测**端口协议（先 TLS 握手、再 HTTP 请求），
+// 前端按探测结果拼成 http:// 或 https://主机:端口 跳转。
 //
 // 口径（与需求对齐）：
 //   - 只认**映射到宿主机**的端口（`HOST:CONTAINER`），只写容器内端口（随机宿主端口）不展示；
 //   - UDP 不展示（非 Web 端口）；
-//   - 容器侧 443 或名称含 https 的映射按 https 展示，其余 TCP 映射按 http 展示。
+//   - 不按容器端口号猜测协议（443 ≠ https），而是在宿主机上真实发起一次请求：
+//     TLS 握手成功判 https，能收到 HTTP 响应判 http，两者都不通则不展示。
 package docker
 
 import (
+	"crypto/tls"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
+
+// probeTimeout 单个端口协议探测的总超时（TLS 握手 + HTTP 请求各占一半预算）。
+const probeTimeout = 800 * time.Millisecond
 
 // ComposePortLink 单个可跳转的宿主机映射端口。
 type ComposePortLink struct {
@@ -49,7 +58,8 @@ func (s *Service) ComposeAccessPorts(project string) ([]ComposePortLink, error) 
 		return nil, err
 	}
 	env, _ := loadEnvFile(filepath.Join(filepath.Dir(configPath), `.env`))
-	return parseComposePorts(string(data), env), nil
+	links := parseComposePorts(string(data), env)
+	return probeComposePorts(links, `127.0.0.1`), nil
 }
 
 // parseComposePorts 纯函数：插值 .env 后解析全部宿主机映射端口（便于单测）。
@@ -123,17 +133,10 @@ func composePortLongEntry(service string, m map[string]interface{}) (ComposePort
 	if target <= 0 {
 		target = host
 	}
-	link, ok := composePortFrom(service, strconv.Itoa(host), strconv.Itoa(target))
-	if !ok {
-		return ComposePortLink{}, false
-	}
-	if appProto, _ := m[`app_protocol`].(string); strings.Contains(strings.ToLower(appProto), `https`) {
-		link.Type = `https`
-	}
-	return link, true
+	return composePortFrom(service, strconv.Itoa(host), strconv.Itoa(target))
 }
 
-// composePortFrom 校验宿主 / 容器端口并判定协议类型。
+// composePortFrom 校验宿主 / 容器端口。协议类型由实际探测决定，这里统一先记 http 占位。
 func composePortFrom(service, hostPart, targetPart string) (ComposePortLink, bool) {
 	host, ok := parsePortToken(hostPart)
 	if !ok || host <= 0 {
@@ -143,11 +146,7 @@ func composePortFrom(service, hostPart, targetPart string) (ComposePortLink, boo
 	if target <= 0 {
 		target = host
 	}
-	typ := `http`
-	if target == 443 {
-		typ = `https`
-	}
-	return ComposePortLink{Service: service, HostPort: host, TargetPort: target, Type: typ}, true
+	return ComposePortLink{Service: service, HostPort: host, TargetPort: target, Type: `http`}, true
 }
 
 // parsePortToken 解析单个端口 token；区间（3000-3005）按不可跳转处理。
@@ -178,4 +177,65 @@ func toPortNumber(v interface{}) int {
 		return n
 	}
 	return 0
+}
+
+// probeComposePorts 并发探测每个宿主机端口的真实协议：
+// TLS 握手成功记 https；否则发一个 HEAD 请求，能收到 HTTP 响应记 http；都不通则丢弃。
+// host 固定传容器运行所在宿主机（后端与 docker daemon 同机，用 127.0.0.1 探测）。
+func probeComposePorts(links []ComposePortLink, host string) []ComposePortLink {
+	if len(links) == 0 {
+		return links
+	}
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 8) // 限制并发探测数
+	out := make([]ComposePortLink, 0, len(links))
+	var mu sync.Mutex
+	for _, l := range links {
+		wg.Add(1)
+		go func(l ComposePortLink) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			if scheme := probePortScheme(host, l.HostPort); scheme != `` {
+				l.Type = scheme
+				mu.Lock()
+				out = append(out, l)
+				mu.Unlock()
+			}
+		}(l)
+	}
+	wg.Wait()
+	sort.SliceStable(out, func(i, j int) bool { return out[i].HostPort < out[j].HostPort })
+	return out
+}
+
+// probePortScheme 探测单个端口协议：先试 TLS 握手，再试纯 HTTP HEAD。
+// 任一环节成功即返回 http / https；连接拒绝 / 超时 / 非 HTTP 响应返回空串。
+func probePortScheme(host string, port int) string {
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	// 1) TLS：能完成握手即判定 https（自签证书不影响判定，跳过校验）
+	if conn, err := net.DialTimeout(`tcp`, addr, probeTimeout); err == nil {
+		tlsConn := tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
+		_ = tlsConn.SetDeadline(time.Now().Add(probeTimeout))
+		err := tlsConn.Handshake()
+		_ = tlsConn.Close()
+		if err == nil {
+			return `https`
+		}
+	}
+	// 2) 明文 HTTP：能收到任何字节响应即判定 http（很多服务对 HEAD 也回 4xx/5xx）
+	conn, err := net.DialTimeout(`tcp`, addr, probeTimeout)
+	if err != nil {
+		return ``
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(probeTimeout))
+	if _, err := conn.Write([]byte("HEAD / HTTP/1.0\r\n\r\n")); err != nil {
+		return ``
+	}
+	buf := make([]byte, 16)
+	if _, err := conn.Read(buf); err != nil {
+		return ``
+	}
+	return `http`
 }
