@@ -17,6 +17,7 @@ import { ContainersColumns } from "./ContainersColumns";
 import ContainerExportModal from "./ContainerExportModal";
 import ContainerCreateModal from "./ContainerCreateModal";
 import { useContainerExport } from "./useContainerExport";
+import { useListPagination } from "./listPagination";
 import {
   ContainerCommitModal,
   ContainerRenameModal,
@@ -53,10 +54,9 @@ export default function ContainersTab() {
   const [logId, setLogId] = useState("");
   const [logName, setLogName] = useState("");
   const [selectedIds, setSelectedIds] = useState<React.Key[]>([]);
-  // 受控分页：筛选后行数变少也要保留「每页条数」选择器（anttd 默认在总数
-  // 较小时会自动隐藏，曾导致筛选后分页大小设置消失）
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  // 受控分页：筛选后行数变少也要保留「每页条数」选择器（antd 默认在总数
+  // 较小时会自动隐藏，曾导致筛选后分页大小设置消失，见 ISSUE #262）
+  const { resetPage, pagination } = useListPagination("个容器");
   // 容器详情抽屉（ISSUE #11）：点击名称按需 inspect 单个容器
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<DockerContainerDetail | null>(null);
@@ -187,10 +187,10 @@ export default function ContainersTab() {
         status={status}
         onStatusChange={(v) => {
           setStatus(v);
-          setPage(1);
+          resetPage();
         }}
         onSearch={() => {
-          setPage(1);
+          resetPage();
           load();
         }}
         onRefresh={() => load()}
@@ -210,20 +210,7 @@ export default function ContainersTab() {
           selectedRowKeys: selectedIds,
           onChange: setSelectedIds,
         }}
-        pagination={{
-          current: Math.min(
-            page,
-            Math.max(1, Math.ceil(rows.length / pageSize)),
-          ),
-          pageSize,
-          showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50, 100],
-          showTotal: (t) => `共 ${t} 个容器`,
-          onChange: (p, s) => {
-            setPage(p);
-            setPageSize(s);
-          },
-        }}
+        pagination={pagination(rows.length)}
       />
       {/* 批量操作栏（有选中时悬浮在表格下方） */}
       {selectedIds.length > 0 && (

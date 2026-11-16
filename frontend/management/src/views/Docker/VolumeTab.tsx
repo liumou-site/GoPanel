@@ -21,6 +21,7 @@ import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import CleanInfraModal from "./CleanInfraModals";
 import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
+import { useListPagination } from "./listPagination";
 import "./docker.css";
 
 export default function VolumeTab() {
@@ -29,6 +30,8 @@ export default function VolumeTab() {
   // 搜索：keyword 是输入框实时值，applied 是点查询 / 回车后生效的值
   const [keyword, setKeyword] = useState("");
   const [applied, setApplied] = useState("");
+  // 受控分页：antd 默认在总数较小时隐藏「每页条数」选择器（ISSUE #262）
+  const { resetPage, pagination } = useListPagination("个卷");
 
   // 卷详情抽屉 + 从「正在使用该卷的容器」点开的容器详情抽屉
   const [detail, setDetail] = useState<DockerVolumeDetail | null>(null);
@@ -118,7 +121,10 @@ export default function VolumeTab() {
       <VolumeToolbar
         keyword={keyword}
         onKeywordChange={setKeyword}
-        onSearch={() => setApplied(keyword)}
+        onSearch={() => {
+          setApplied(keyword);
+          resetPage();
+        }}
         onRefresh={load}
         onCreate={() => setCreateOpen(true)}
         onClean={() => setCleanOpen(true)}
@@ -130,11 +136,7 @@ export default function VolumeTab() {
         loading={loading}
         size="small"
         scroll={{ x: 1180 }}
-        pagination={{
-          pageSize: 20,
-          showSizeChanger: true,
-          showTotal: (t) => `共 ${t} 个卷`,
-        }}
+        pagination={pagination(visible.length)}
       />
       <VolumeDetailDrawer
         open={detailOpen}

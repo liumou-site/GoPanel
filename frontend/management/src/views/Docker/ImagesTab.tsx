@@ -29,6 +29,7 @@ import UploadImageModal from "./UploadImageModal";
 import PullImageModal from "./PullImageModal";
 import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
+import { useListPagination } from "./listPagination";
 import "./docker.css";
 
 export default function ImagesTab() {
@@ -49,6 +50,8 @@ export default function ImagesTab() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<DockerImageDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  // 受控分页：antd 默认在总数较小时隐藏「每页条数」选择器（ISSUE #262）
+  const { resetPage, pagination } = useListPagination("个镜像");
 
   const load = useCallback(
     async (n = name, d = dangling) => {
@@ -151,7 +154,10 @@ export default function ImagesTab() {
           placeholder="按镜像名称筛选"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onPressEnter={() => load()}
+          onPressEnter={() => {
+            resetPage();
+            load();
+          }}
           style={{ width: 240 }}
         />
         <Select
@@ -159,6 +165,7 @@ export default function ImagesTab() {
           style={{ width: 140 }}
           onChange={(v) => {
             setDangling(v);
+            resetPage();
             load(name, v);
           }}
           options={[
@@ -167,7 +174,14 @@ export default function ImagesTab() {
             { value: "false", label: "已打标签" },
           ]}
         />
-        <Button onClick={() => load()}>查询</Button>
+        <Button
+          onClick={() => {
+            resetPage();
+            load();
+          }}
+        >
+          查询
+        </Button>
         <Button
           type="primary"
           icon={<CloudDownloadOutlined />}
@@ -205,6 +219,7 @@ export default function ImagesTab() {
         columns={columns}
         dataSource={rows}
         size="small"
+        pagination={pagination(rows.length)}
       />
       <ImageDetailDrawer
         open={detailOpen}
