@@ -24,7 +24,7 @@ const NUMERIC_KEYS = [
   "dns_accounts_ok",
   "dns_accounts_fail",
   "databases",
-  "store_apps",
+  "app_databases",
   "installed_apps",
   "docker_containers",
   "docker_running",

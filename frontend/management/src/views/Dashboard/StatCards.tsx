@@ -198,11 +198,13 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
     },
     {
       title: "应用数据库",
-      value: summary.store_apps,
+      // 纳管实例里一共有多少个库（MySQL / PostgreSQL / MongoDB 合计），
+      // 与「数据库实例」是两个口径：实例是机器，这里是实例里的库
+      value: summary.app_databases,
       icon: <AppstoreAddOutlined />,
       color: "var(--accent-3)",
-      to: "/manager/store",
-      toLabel: "应用商店 · 应用市场",
+      to: "/manager/database",
+      toLabel: "数据库管理",
     },
     {
       title: "已安装应用",

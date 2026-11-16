@@ -44,7 +44,8 @@ func (h *Handler) Check(c *gin.Context) {
 //
 // @Summary 首页资源统计
 // @Description 返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、
-// @Description 堡垒机主机、DNS 账号、数据库实例、已安装应用、Docker 容器/镜像）。
+// @Description 堡垒机主机、DNS 账号、数据库实例、应用数据库、已安装应用、Docker 容器/镜像）。
+// @Description 应用数据库为纳管实例内的库记录合计（口径不同：它不是实例数，也不是商店收录应用数）。
 // @Description Docker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。
 // @Tags dashboard
 // @Produce json

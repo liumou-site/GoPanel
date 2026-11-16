@@ -17,7 +17,6 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/hostnode"
 	"cnb.cool/liumou178/GoPanel/internal/repository/proxy"
 	"cnb.cool/liumou178/GoPanel/internal/repository/sshhost"
-	"cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 	"cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
 	"cnb.cool/liumou178/GoPanel/internal/repository/upstream"
 
@@ -91,7 +90,8 @@ func (s *Service) Summary() (*dashboarddata.Summary, error) {
 	if out.Databases, err = database.New().Count(nil); err != nil {
 		return nil, err
 	}
-	if out.StoreApps, err = storeapp.New().Count(); err != nil {
+	// 应用数据库 = 纳管实例内的库记录合计（不是商店收录应用数，也不是实例数）
+	if out.AppDatabases, err = database.CountLibraries(); err != nil {
 		return nil, err
 	}
 	if out.InstalledApps, err = storeinstalled.New().Count(nil); err != nil {

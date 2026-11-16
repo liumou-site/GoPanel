@@ -71,8 +71,8 @@ export interface DashboardSummary {
   dns_accounts_fail: number;
   /** 数据库实例数量 */
   databases: number;
-  /** 应用数据库数量（商店收录的应用总数） */
-  store_apps: number;
+  /** 应用数据库数量（纳管实例内的库记录合计） */
+  app_databases: number;
   /** 已安装应用数量 */
   installed_apps: number;
   /** Docker 引擎是否可用（不可用时 Docker 数值为 0） */

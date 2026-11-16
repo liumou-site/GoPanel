@@ -21,7 +21,8 @@ interface CheckNodesPanelProps {
   loading: boolean;
 }
 
-const columns: ColumnsType<SystemCheckNodeResult> = [
+/** 逐节点体检明细列（体检页总览表与首页体检弹窗共用，避免两处口径走样） */
+export const nodeColumns: ColumnsType<SystemCheckNodeResult> = [
   {
     title: "节点",
     dataIndex: "name",
@@ -119,7 +120,7 @@ export default function CheckNodesPanel({
       <Table
         rowKey={(record) => record.uuid || "local"}
         size="small"
-        columns={columns}
+        columns={nodeColumns}
         dataSource={summary.items}
         pagination={false}
         scroll={{ x: 640 }}
