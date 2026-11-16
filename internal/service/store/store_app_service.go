@@ -83,7 +83,7 @@ func (s *StoreService) AppDetail(id uint) (*StoreAppView, error) {
 	}
 	view.Installed = err == nil && installed != nil
 	if view.Installed {
-		view.Upgradable = StoreVersionNewer(app.Version, installed.Version)
+		view.Upgradable = storeAppUpgradable(app, spec, installed.Version)
 	}
 	view.InstallPlan = storeInstallPlan(spec)
 	return view, nil
@@ -140,7 +140,7 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 		view := s.toViewWithRepo(app, spec, repoIndex[app.RepoKey])
 		view.Installed = installedIdents[app.Ident]
 		if view.Installed {
-			view.Upgradable = StoreVersionNewer(app.Version, installedVersions[app.Ident])
+			view.Upgradable = storeAppUpgradable(app, spec, installedVersions[app.Ident])
 		}
 		// 「仅可升级」筛选：已安装且商店版本更新才返回
 		if query.Upgradable != nil && *query.Upgradable && !view.Upgradable {

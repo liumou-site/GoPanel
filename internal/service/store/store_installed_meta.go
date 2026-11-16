@@ -43,7 +43,7 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		view.AuthorURL = app.AuthorURL
 		view.Publisher = app.Publisher
 		view.PublisherURL = app.PublisherURL
-		view.Upgradable = StoreVersionNewer(app.Version, view.Version)
+		view.Upgradable = storeAppUpgradable(app, nil, view.Version)
 		// 落库副本可能是空的（本功能上线前安装的老记录），按需用商店描述补写，
 		// 让「分类 / 作者」筛选与关键字搜索也能命中这批数据
 		backfillInstalledMeta(view, app)
