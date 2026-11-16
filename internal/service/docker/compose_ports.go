@@ -213,8 +213,10 @@ func probeComposePorts(links []ComposePortLink, host string) []ComposePortLink {
 // 任一环节成功即返回 http / https；连接拒绝 / 超时 / 非 HTTP 响应返回空串。
 func probePortScheme(host string, port int) string {
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
-	// 1) TLS：能完成握手即判定 https（自签证书不影响判定，跳过校验）
+	// 1) TLS：能完成握手即判定 https（自签证书不影响判定，跳过校验；
+	//    此处仅做握手探测、不发送/接收任何业务数据，无需校验证书链）
 	if conn, err := net.DialTimeout(`tcp`, addr, probeTimeout); err == nil {
+		// #nosec G402 -- 仅用于在宿主机本地探测端口是否提供 TLS，不校验对端证书
 		tlsConn := tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
 		_ = tlsConn.SetDeadline(time.Now().Add(probeTimeout))
 		err := tlsConn.Handshake()
@@ -228,7 +230,7 @@ func probePortScheme(host string, port int) string {
 	if err != nil {
 		return ``
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(probeTimeout))
 	if _, err := conn.Write([]byte("HEAD / HTTP/1.0\r\n\r\n")); err != nil {
 		return ``
