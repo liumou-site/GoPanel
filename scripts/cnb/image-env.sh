@@ -54,8 +54,9 @@ fi
 #      node 22-alpine、golang 1.26-alpine
 #  · Harbor 没有 → 公网 docker.io：
 #      alpine:3.20（ISSUE #159 实测 Harbor 缺该 tag）
-#  · 2026-09-30：面板仅以二进制交付，不再制作 Docker 镜像，
-#    nginx / caddy 基础镜像不再需要（原产品 Dockerfile 已删除）。
+#  · 2026-09-30：面板曾改为仅二进制交付并删除产品 Dockerfile；
+#    2026-11-14 恢复 docker 制品交付（产品镜像 PANEL_IMAGE，见下方与
+#    .cnb/env.yml 的 PANEL_IMAGE），nginx / caddy 基础镜像不回归。
 #  改为 docker.io 官方简名而不是公共代理前缀：Docker 默认 registry 就是 docker.io，
 #  国内构建节点已在 daemon 侧配置 registry-mirrors，代理写进镜像地址没有额外收益。
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
@@ -64,6 +65,10 @@ fi
 #    缺了的现场是 `unable to resolve git version`，cnb-e2k-1k75t8npp-001）。
 : "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
+# 面板产品镜像（docker 制品线的推送目标，2026-11-14 恢复）。
+# 它是本仓库**产出**的镜像（其余都是消费的工具链镜像），push 线打 :dev 滚动
+# 标签、tag 线打 :latest + :<版本> 双标签；与 .cnb/env.yml 的 PANEL_IMAGE 同源。
+: "${PANEL_IMAGE:=docker.cnb.cool/liumou178/gopanel}"
 # Release 附件上传专用镜像（ISSUE #196 / #212）：
 # CNB 官方「附件」插件镜像的同步镜像（上游就是 node:20-alpine），
 # 内容归上游，本仓库不自建。
@@ -89,7 +94,7 @@ fi
 : "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
 
-export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE
+export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE PANEL_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
 
 # ---------- 生成 --build-arg 串（需按空白分词展开，故用普通字符串）----------

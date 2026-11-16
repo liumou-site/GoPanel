@@ -65,7 +65,7 @@
 #
 #  ── 触发 ────────────────────────────────────────────────────
 #    master push → dev：**一律全量构建**（2026-11-12 起，门禁不判断文件改动）。
-#    · 三条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
+#    · 四条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
 #      二进制两架构、后端规范检查、前端规范检查全部跑，宁可多跑不放过旧问题。
 #    · 历史：2026-09-30（ISSUE #258）曾引入两级 ifModify「只构建有变化的部分」，
 #      但按改动裁剪输入会放过旧问题，也会出现「构建 skip、上传照跑」的假失败；
@@ -126,6 +126,42 @@ master:
           script: |
             set -e
             bash scripts/cnb/prepare-diag.sh
+
+    # ── 流水线 ②：docker 制品（两架构 manifest）构建 + 推送 ──
+    #  2026-11-14 恢复镜像交付（曾于 2026-09-30 整体移除）：master push 构建并
+    #  推送多架构镜像到制品库，打**滚动 dev 标签**（每次 push 覆盖），与
+    #  Release `dev` 的二进制快照语义对齐；正式版仍由 tag_push 线发布
+    #  （:latest + :<版本> 双标签，见 .cnb/release.yml 的 docker-image stage）。
+    #
+    #  · 独立第 4 条并行流水线（ISSUE #59 口径：产物互不等待、失败不连坐）——
+    #    代价是本线自己重建一遍产物（前端两套 + 后端两架构裸二进制）；
+    #  · 多架构 manifest：buildx --platform linux/amd64,linux/arm64；
+    #    Dockerfile 的 RUN 只在 BUILDPLATFORM（证书准备），目标架构零 RUN，
+    #    **不需要 QEMU / binfmt**（原生交叉口径的镜像版延伸）；
+    #  · 制品库登录凭据隔离（DOCKER_CONFIG 一次性目录 + 用完登出），
+    #    满足「裸 docker login 即判红」门禁；buildx 缺失明确报错不降级；
+    #  · runner 与二进制线同款（自托管 ARM64 节点直连，不声明 services）。
+    - name: docker-image
+      runner:
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
+      # 一律全量构建：不挂 ifModify，与二进制线同口径
+      env: !reference [.env-cn, dev]
+      stages:
+        - name: prepare-diag
+          script: |
+            set -e
+            bash scripts/cnb/prepare-diag.sh
+        - !reference [.dev-build-frontend-install-cnb]
+        - !reference [.dev-build-frontend-compile-cnb]
+        - !reference [.dev-build-backend-deps-cnb]
+        # 后端编译带 BINARY_PACK=0（保留裸二进制供镜像 COPY，不打 tar.gz）
+        - !reference [.docker-build-backend-compile-cnb]
+        # buildx 多架构构建 + 推送（滚动 dev 标签）
+        - !reference [.docker-build-push-cnb]
         # ── ISSUE #3：二进制构建按明细步骤拆 stage（各自独立计时）──
         # 下面 5 步是一条链，产物靠**同一 job 的工作区**传递：
         #   ①前端依赖安装 → ②前端编译 → ③后端依赖安装 → ④后端编译 → ⑤上传

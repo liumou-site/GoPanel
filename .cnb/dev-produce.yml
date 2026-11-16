@@ -2,8 +2,10 @@
 #  dev 构建片段（master push 使用；定义与接入都在这里）
 #
 #  ── 并发接入（2026-09-20，参考 NNIPMS 的并发模型）────────────
-#  master push 在 .cnb/dev.yml 声明**三条并行流水线**，每条只挂自己的片段：
+#  master push 在 .cnb/dev.yml 声明**四条并行流水线**，每条只挂自己的片段：
 #    dev-binary         → stages: [prepare-diag, 二进制明细步骤 ×5]
+#    docker-image       → stages: [prepare-diag, 构建步骤 ×4, docker 构建推送]
+#                         （2026-11-14 恢复镜像交付，push 线打滚动 dev 标签）
 #    gvt-backend        → !reference [.gvt-hook-backend-cnb]（自含 prepare-diag + 后端检查 stage）
 #    gvt-frontend       → !reference [.gvt-hook-frontend-cnb]（自含 prepare-diag + 前端检查 stage）
 #                         （ISSUE #14：直接 `gvt hook -m` 按变更模块检查，
@@ -15,7 +17,7 @@
 #  （2026-09-30 起移除 Docker 镜像制作：原四条镜像片段与四个镜像路径集
 #    .dev-build-{backend,frontend,allinone,nginx-allinone}-cnb /
 #    .paths-{backend,frontend,allinone,nginx-allinone} 已删除。）
-#  2026-11-12 起一律全量构建：不挂任何 ifModify，每次 push 三条流水线都完整跑。
+#  2026-11-12 起一律全量构建：不挂任何 ifModify，每次 push 四条流水线都完整跑。
 #  ⚠️ 本文件的片段是纯 stage 定义（以 . 开头的 key，不作触发），
 #    必须经 `!reference` 在 .cnb/dev.yml 中挂载；跨文件引用不能用
 #    YAML 锚点 `*xxx`（锚点只在同一文件内有效，否则 unidentified alias）。
@@ -38,7 +40,7 @@
 #       否则会出现「改了代码、流水线却没跑」的**假绿**（比红更难发现）。
 #  · **2026-11-12（当前）**：一律全量构建，两级 ifModify 全部退役。
 #    按改动裁剪输入会放过旧问题，也曾造成「构建 skip、上传照跑」的假失败；
-#    三条流水线每次都启动、每个 stage 都跑。下方 .paths-* 路径集仅作
+#    四条流水线每次都启动、每个 stage 都跑。下方 .paths-* 路径集仅作
 #    「各产物/模块关心哪些目录」的留档，**不再是触发条件**，不要挂回去。
 #
 #  ── 执行环境（2026-09-19：自托管节点直连）────────────────────
@@ -68,7 +70,7 @@
 #
 #  ── 现状：一律全量构建 ───────────────────────────────────────
 #  2026-11-12 起流水线与 stage 都**不挂 ifModify**，不判断文件改动：
-#  三条并行流水线每次都完整启动，下面这些 .paths-* **没有任何引用点**，
+#  四条并行流水线每次都完整启动，下面这些 .paths-* **没有任何引用点**，
 #  仅记录「各产物 / 各模块关心哪些目录」，方便回看输入面。
 #  ⚠️ 不要再给任何片段挂回 ifModify：按改动裁剪检查输入会放过旧问题，
 #     且会出现「构建 skip、上传照跑」的假失败（门禁已作反向红线钉住）。
@@ -205,7 +207,7 @@
 #      缓存根，供编译与后端检查容器复用。
 #  为什么删：流水线不再需要 dev-base-image 这个任务（每轮 push 都要为它付一次
 #  节点与等待成本，而指纹命中时它只是「判一下、跳过」）。删除后：
-#    · 三条流水线开头的 await / resolve 配对与等待 stage 全部取消，各自直接开工；
+#    · 四条流水线开头的 await / resolve 配对与等待 stage 全部取消，各自直接开工；
 #    · scripts/cnb/base-image.sh、docker/base/Dockerfile.deps 一并删除；
 #    · 依赖下载回归各步骤自身 —— 节点共享缓存目录仍由 scripts/cnb/cache-root.sh
 #      统一计算（build-binaries.sh 与 gvt-hook-check.sh 照旧读写它），只是不再
@@ -316,7 +318,42 @@
       "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
 # ============================================================
-#  gvt 规范检查 stage 片段（ISSUE #14，master push 的第三条并行流水线）
+#  docker 制品构建片段（2026-11-14 恢复镜像交付；流水线 ② docker-image 使用）
+#
+#  ── 为什么是独立的第 4 条流水线 ─────────────────────────────
+#  用户拍板走并行线而不是挂进 dev-binary：镜像线有自己的工作区与生命周期，
+#  构建失败不连坐二进制发布（与 ISSUE #59 拆分口径同源）。
+#  代价是本线**自己重建一遍产物**（前端两套 + 后端两架构）——
+#  各产物互不等待，整体墙钟仍 ≈ 最慢的那条。
+#
+#  ── 与二进制线的差异 ────────────────────────────────────────
+#  后端编译带 BINARY_PACK=0：镜像构建只需**裸二进制**（COPY 进镜像），
+#  不打 tar.gz、不上传 Release。多架构 manifest 由
+#  scripts/cnb/docker-build-push.sh 统一实现（buildx、目标架构零 RUN、
+#  凭据隔离 login），push 线打滚动 **dev** 标签。
+# ============================================================
+.docker-build-backend-compile-cnb: &docker-build-backend-compile-cnb
+  name: 后端编译（裸二进制）
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    # 与二进制线同一套 build-binaries.sh，差异只有 BINARY_PACK=0：
+    # 保留裸二进制（镜像 COPY 用），跳过 tar.gz 打包
+    bash scripts/cnb/stage-time.sh "后端交叉编译（裸二进制）" \
+      env BINARY_SKIP_FRONTEND=1 BINARY_SKIP_DEPS=1 BINARY_PACK=0 bash scripts/cnb/build-binaries.sh
+
+.docker-build-push-cnb: &docker-build-push-cnb
+  name: docker 构建推送
+  script: |
+    set -eu
+    . scripts/cnb/mirror-env.sh
+    . scripts/cnb/image-env.sh
+    [ -f dist/GoPanel-linux-amd64 ] || { echo "缺少裸二进制 —— 编译段必须 BINARY_PACK=0" >&2; exit 1; }
+    bash scripts/cnb/stage-time.sh "构建并推送镜像（amd64+arm64 → dev）" \
+      bash scripts/cnb/docker-build-push.sh "$PANEL_IMAGE:dev"
+
+# ============================================================
+#  gvt 规范检查 stage 片段（ISSUE #14，master push 的 ③/④ 两条并行检查线）
 #
 #  ── 为什么是「平行任务」而不是加进 dev-binary ──────────────
 #   用户诉求：规范检查要跑，但**不许影响构建发布**。

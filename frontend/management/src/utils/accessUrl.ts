@@ -52,3 +52,60 @@ export function buildPortAccessURL(
     return null;
   }
 }
+
+/**
+ * 拼装网站管理站点的访问 URL。
+ *  - 四层代理（tcp_udp）没有 HTTP 地址，返回 null 不跳转；
+ *  - 协议：ssl_enabled=on 或 protocol=https → https，否则 http（与 nginx 渲染判定一致）；
+ *  - 主机：站点域名优先（多域名取第一个），无域名时回退访问地址 / 当前页面主机；
+ *  - 端口：默认端口（http 80 / https 443）省略，其余拼 :端口；
+ *  - 路径：path 补前导 /。
+ */
+export function buildProxyVisitUrl(
+  proxy: {
+    type: string;
+    domain: string;
+    path: string;
+    listen_port: number;
+    protocol: string;
+    ssl_enabled: string;
+  },
+  baseAddress: string,
+): string | null {
+  if (proxy.type === "tcp_udp") return null;
+  const port = Number(proxy.listen_port);
+  if (!/^\d+$/.test(String(port)) || port <= 0 || port > 65535) return null;
+
+  const secure = proxy.ssl_enabled === "on" || proxy.protocol === "https";
+  const scheme = secure ? "https" : "http";
+
+  const firstDomain = (proxy.domain || "")
+    .split(/[,;\s]+/)
+    .map((d) => d.trim())
+    .find(Boolean);
+  let host = firstDomain ? firstDomain.replace(/^https?:\/\//i, "") : "";
+  if (!host) {
+    let base = String(baseAddress || "").trim();
+    if (!base && typeof window !== "undefined") {
+      base = window.location.hostname;
+    }
+    if (!base) return null;
+    if (!/^https?:\/\//i.test(base)) base = `http://${base}`;
+    try {
+      host = new URL(base).hostname;
+    } catch {
+      return null;
+    }
+  }
+  if (host.includes(":") && !host.startsWith("[")) host = `[${host}]`;
+
+  const defaultPort = secure ? 443 : 80;
+  const authority = port === defaultPort ? host : `${host}:${port}`;
+  const rawPath = (proxy.path || "").trim();
+  const path = rawPath
+    ? rawPath.startsWith("/")
+      ? rawPath
+      : `/${rawPath}`
+    : "";
+  return `${scheme}://${authority}${path}`;
+}

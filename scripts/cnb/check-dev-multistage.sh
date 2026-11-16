@@ -63,16 +63,22 @@ fi
 # ---- B. 门禁执行环境（ISSUE #38：直接用 gvt 官方检查镜像）----
 #  历史上这里是 docker/dev/Dockerfile.lint 自建工具链的多阶段断言（7.9~7.13）。
 #  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-go / check-frontend）。
-#  2026-11-10（「流水线仅产二进制」）后再收一步：**仓库不再保留任何 Docker 镜像
-#  构建实现** —— 产品 / 工具链 / 依赖缓存 Dockerfile、gvt docker 配方、
-#  .dockerignore 与 GitHub 侧的镜像发布工作流全部删除。下面钉成反向红线，
-#  防止下一次「顺手加回来」把交付形态又拉回镜像。
+#  2026-11-10（「流水线仅产二进制」）曾把镜像构建实现整体删除并钉反向红线；
+#  2026-11-14 恢复 **docker 制品交付**（产品镜像，dev 滚动 :dev / tag 双标签
+#  :latest+:<版本>），红线改为「**只允许仓库根一个 Dockerfile**」：
+#  产品 Dockerfile 必须在位，其余任何 Dockerfile（工具链 / 依赖缓存等）
+#  仍一律判红；.dockerignore / gvt docker 配方 / GitHub 镜像工作流禁令保留。
 _dockerfiles="$(find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.Dockerfile' \) \
-	-not -path './.git/*' -not -path '*/node_modules/*' | sort)"
+	-not -path './.git/*' -not -path '*/node_modules/*' -not -path './Dockerfile' | sort)"
 if [ -n "$_dockerfiles" ]; then
-	bad "仓库内又出现 Dockerfile：$_dockerfiles —— 交付物只有二进制，镜像构建实现已整体移除（2026-11-10），恢复前先确认真的需要"
+	bad "仓库内出现根 Dockerfile 之外的 Dockerfile：$_dockerfiles —— 镜像构建实现只允许产品镜像这一个入口（2026-11-14 恢复口径）"
 else
-	ok "仓库内无任何 Dockerfile（交付物只有二进制，无镜像构建输出）"
+	ok "仓库内无多余的 Dockerfile（仅根目录产品镜像一个入口）"
+fi
+if [ -f "./Dockerfile" ]; then
+	ok "产品 Dockerfile 在位（./Dockerfile，多架构 manifest：amd64+arm64，目标架构零 RUN）"
+else
+	bad "产品 Dockerfile 缺失 —— docker 制品线（dev / release 的 docker-image stage）无从构建"
 fi
 for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-docker-image.yml; do
 	if [ -e "$_ghost" ]; then
@@ -81,6 +87,37 @@ for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-do
 		ok "$_ghost 已删除（无镜像构建入口）"
 	fi
 done
+# ── docker 制品线的在位断言（2026-11-14 恢复口径，防止悄悄下线）──
+if grep -q 'name: docker-image' .cnb/dev.yml 2>/dev/null; then
+	ok ".cnb/dev.yml 含 docker-image 流水线（push 线镜像 → 滚动 dev 标签）"
+else
+	bad ".cnb/dev.yml 缺 docker-image 流水线 —— push 线镜像交付断档"
+fi
+if grep -q 'release-docker-image-cnb' .cnb/release.yml 2>/dev/null; then
+	ok ".cnb/release.yml 挂 docker-image stage（tag 线镜像 → latest + 版本双标签）"
+else
+	bad ".cnb/release.yml 缺 docker-image stage —— tag 线镜像交付断档"
+fi
+if grep -q 'PANEL_IMAGE' .cnb/env.yml && grep -q 'PANEL_IMAGE' scripts/cnb/image-env.sh; then
+	ok "镜像地址单点在位：.cnb/env.yml 与 image-env.sh 同源声明 PANEL_IMAGE"
+else
+	bad "PANEL_IMAGE 未在 .cnb/env.yml / image-env.sh 双处同源声明 —— 镜像地址失去单点事实源"
+fi
+if [ -f scripts/cnb/docker-build-push.sh ]; then
+	# 凭据隔离必须收在脚本内（不依赖调用方记得设置）
+	if grep -v '^[[:space:]]*#' scripts/cnb/docker-build-push.sh | grep -q 'DOCKER_CONFIG='; then
+		ok "docker-build-push.sh 内做 DOCKER_CONFIG 凭据隔离（满足裸 login 门禁）"
+	else
+		bad "docker-build-push.sh 缺 DOCKER_CONFIG 凭据隔离 —— 制品库登录态会落节点默认 ~/.docker"
+	fi
+	if grep -v '^[[:space:]]*#' scripts/cnb/docker-build-push.sh | grep -q 'buildx'; then
+		ok "docker-build-push.sh 走 buildx 多架构（目标架构零 RUN，无 QEMU）"
+	else
+		bad "docker-build-push.sh 未使用 buildx —— 多架构 manifest 口径断裂"
+	fi
+else
+	bad "scripts/cnb/docker-build-push.sh 缺失 —— dev / release 的 docker stage 无从执行"
+fi
 for pat in 'GVT_CHECK_BACKEND_IMAGE' 'GVT_CHECK_FRONTEND_IMAGE'; do
 	if grep -qF -- "$pat" .cnb/checks.yml; then
 		ok ".cnb/checks.yml 引用 $pat（工具链由官方检查镜像提供）"

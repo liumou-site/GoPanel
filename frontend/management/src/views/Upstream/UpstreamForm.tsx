@@ -1,18 +1,6 @@
 /** 上游新增/编辑表单 Modal（后端节点是全局基础资源，上游以绑定关系引用节点） */
-import { useEffect, useState } from "react";
-import {
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Switch,
-  Tag,
-  message,
-} from "antd";
-import { DeleteOutlined } from "@ant-design/icons";
+import { useCallback, useEffect, useState } from "react";
+import { Form, Input, InputNumber, Modal, Select, Switch, message } from "antd";
 import { getUpstreamDetail, getUpstreamNodeList } from "@/api/upstream";
 import type { UpstreamFormData } from "@/types/manager/network/request";
 import type {
@@ -21,6 +9,7 @@ import type {
   UpstreamNodeItem,
 } from "@/types/manager/network/response";
 import { reportError } from "@/utils/error";
+import UpstreamNodeBinder from "./UpstreamNodeBinder";
 
 interface UpstreamFormProps {
   open: boolean; /** 弹窗是否打开（必填） */
@@ -32,9 +21,6 @@ interface UpstreamFormProps {
   ) => Promise<void>;
 }
 
-/** 绑定编辑行（节点 UUID + 该绑定的权重/备用） */
-interface BindingRow extends UpstreamNodeBinding {}
-
 export default function UpstreamForm({
   open,
   record,
@@ -43,8 +29,18 @@ export default function UpstreamForm({
 }: UpstreamFormProps) {
   const [form] = Form.useForm<UpstreamFormData>();
   const [nodes, setNodes] = useState<UpstreamNodeItem[]>([]);
-  const [bindings, setBindings] = useState<BindingRow[]>([]);
+  const [bindings, setBindings] = useState<UpstreamNodeBinding[]>([]);
   const isEdit = !!record?.id;
+
+  const fetchNodes = useCallback(
+    () =>
+      getUpstreamNodeList({ page: 1, size: 500 })
+        .then((res) => setNodes(res.list || []))
+        .catch((e) => {
+          message.error(reportError(e, "加载后端节点失败"));
+        }),
+    [],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -60,9 +56,7 @@ export default function UpstreamForm({
       remark: record?.remark || "",
     });
     // 节点资源下拉 + 已有绑定回填（编辑态从详情取绑定的权重/备用）
-    getUpstreamNodeList({ page: 1, size: 500 })
-      .then((res) => setNodes(res.list || []))
-      .catch((e) => message.error(reportError(e, "加载后端节点失败")));
+    fetchNodes();
     if (record?.uuid) {
       getUpstreamDetail(record.uuid)
         .then((detail) => {
@@ -78,9 +72,7 @@ export default function UpstreamForm({
     } else {
       setBindings([]);
     }
-  }, [open, record, form]);
-
-  const defaultWeight = record?.weight || 1;
+  }, [open, record, form, fetchNodes]);
 
   const handleOk = async () => {
     const values = await form.validateFields();
@@ -89,30 +81,6 @@ export default function UpstreamForm({
       return;
     }
     await onSubmit({ ...values, bindings });
-  };
-
-  /** 已绑定的节点 UUID 集合（下拉去重） */
-  const boundIds = new Set(bindings.map((b) => b.node_uuid));
-  const nodeMap = new Map(nodes.map((n) => [n.uuid, n]));
-
-  const changeBindings = (uuids: string[]) => {
-    // Select 变更：保留已选绑定（编辑权重），新选的以默认权重追加
-    const existing = bindings.filter((b) => uuids.includes(b.node_uuid));
-    const added = uuids
-      .filter((uuid) => !boundIds.has(uuid))
-      .map((uuid) => ({
-        node_uuid: uuid,
-        weight: defaultWeight,
-        backup: "off",
-      }));
-    const kept = uuids
-      .map((uuid) => existing.find((b) => b.node_uuid === uuid))
-      .filter((b): b is BindingRow => !!b);
-    setBindings([...kept, ...added]);
-  };
-
-  const updateBinding = (idx: number, patch: Partial<BindingRow>) => {
-    setBindings(bindings.map((b, i) => (i === idx ? { ...b, ...patch } : b)));
   };
 
   return (
@@ -183,69 +151,14 @@ export default function UpstreamForm({
         </Form.Item>
       </Form>
 
-      <div style={{ marginBottom: 8, fontWeight: 600 }}>绑定后端节点</div>
-      <Select
-        mode="multiple"
-        style={{ width: "100%", marginBottom: 12 }}
-        placeholder="选择要绑定的后端节点（节点是全局资源，可被多个上游复用）"
-        value={bindings.map((b) => b.node_uuid)}
-        onChange={changeBindings}
-        options={nodes.map((n) => ({
-          value: n.uuid,
-          label: `${n.name}（${n.address}:${n.port}）`,
-          disabled: false,
-        }))}
+      <UpstreamNodeBinder
+        bindings={bindings}
+        onChange={setBindings}
+        nodes={nodes}
+        defaultWeight={record?.weight || 1}
+        onNodesRefreshed={fetchNodes}
       />
-      {bindings.map((b, idx) => {
-        const node = nodeMap.get(b.node_uuid);
-        return (
-          <Space
-            key={b.node_uuid}
-            style={{ display: "flex", marginBottom: 8 }}
-            wrap
-          >
-            <span style={{ minWidth: 220, display: "inline-block" }}>
-              {node ? node.name : `节点 ${b.node_uuid}`}
-              {node ? (
-                <Tag
-                  style={{ marginLeft: 6 }}
-                  color={node.online === "on" ? "green" : "default"}
-                >
-                  {node.address}:{node.port}
-                </Tag>
-              ) : null}
-            </span>
-            <InputNumber
-              addonBefore="权重"
-              min={1}
-              max={100}
-              style={{ width: 140 }}
-              value={b.weight || 1}
-              onChange={(v) => updateBinding(idx, { weight: Number(v) || 1 })}
-            />
-            <Select
-              style={{ width: 100 }}
-              value={b.backup || "off"}
-              options={[
-                { value: "off", label: "常规" },
-                { value: "on", label: "备份" },
-              ]}
-              onChange={(v) => updateBinding(idx, { backup: v })}
-            />
-            <Button
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              onClick={() => setBindings(bindings.filter((_, i) => i !== idx))}
-            />
-          </Space>
-        );
-      })}
-      {nodes.length === 0 ? (
-        <div style={{ color: "var(--text-3)", fontSize: 12 }}>
-          暂无后端节点资源，请先在「后端节点」页签创建，或由应用商店安装时自动创建。
-        </div>
-      ) : null}
+
       <Form.Item
         label="健康检查（总开关）"
         name="health_check"

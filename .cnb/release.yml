@@ -1,21 +1,24 @@
 # ============================================================
-#  Tag 发布：两架构二进制 → Release 附件
+#  Tag 发布：两架构二进制 → Release 附件；镜像 → latest + 版本双标签
 #
-#  组织自托管构建机（arm64 节点），构建两架构二进制并上传为 Release 附件。
-#  （2026-09-30 起移除 Docker 镜像制作：原 buildx 多架构镜像
-#    backend/frontend/allinone/nginx-allinone 及 Harbor 推送已删除，
-#    面板仅以二进制交付，见 scripts/install.sh 安装。
+#  组织自托管构建机（arm64 节点），构建两架构二进制并上传为 Release 附件，
+#  并构建推送两架构 Docker 镜像（2026-11-14 恢复镜像交付）。
+#  （2026-09-30 曾移除 Docker 镜像制作（原 buildx 多架构镜像
+#    backend/frontend/allinone/nginx-allinone 及 Harbor 推送已删除）；
 #    2026-11-08 起 tag 线从官方构建机（cnb:arch:amd64）迁到组织构建机，
-#    与 dev / PR 线同机 —— 编译/上传不依赖 buildx 多架构，按
-#    「除 docker 多架构外一律组织构建机」的口径迁移。）
+#    与 dev / PR 线同机；镜像多架构经 buildx 出 manifest list，
+#    Dockerfile 目标架构零 RUN，不需要 QEMU / binfmt。）
 #
 #  产物说明:
 #    - 二进制:   **原生交叉编译**（go 的 GOOS/GOARCH，不用 buildx / QEMU）
-#                构建 linux-amd64/arm64/armv7 三个二进制，
+#                构建 linux-amd64 / linux-arm64 两个二进制，
 #                并上传为 CNB Release 附件（名称即 install.sh 下载的文件名）：
 #                  GoPanel-linux-amd64 / GoPanel-linux-arm64
 #                （压缩为 .tar.gz + SHA256SUMS，见 scripts/cnb/build-binaries.sh）
 #                二进制安装见 scripts/install.sh（架构判断 + 下载 + -install 注册 systemd 服务）。
+#    - 镜像:     docker.cnb.cool/liumou178/gopanel 双标签 ——
+#                :latest（滚动）+ :<tag 小写>（随 Release 永久保留），
+#                见 .cnb/release-stages.yml 的 .release-docker-image-cnb。
 #
 #  stage 片段定义见 .cnb/release-stages.yml；公共逻辑在 scripts/cnb/（mirror-env.sh / release-prepare.sh）。
 # ============================================================
@@ -51,3 +54,7 @@
         # 上传二进制到 CNB Release（官方 attachments 插件镜像 docker 直跑，
         # 附件名 = install.sh 拼接的下载文件名）
         - !reference [.release-upload-cnb]
+        # docker 制品（多架构 manifest，:latest + :<版本> 双标签）。
+        # 放在二进制上传**之后**：镜像失败不拖累二进制发布（重跑本 stage 即可补推）；
+        # 复用 build-binaries 段保留的裸二进制（BINARY_KEEP_RAW=1）。
+        - !reference [.release-docker-image-cnb]

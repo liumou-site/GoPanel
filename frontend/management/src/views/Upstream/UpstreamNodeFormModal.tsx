@@ -11,6 +11,7 @@ interface UpstreamNodeFormModalProps {
   form: FormInstance<NodeFormValue>; /** 页面维护的表单实例 */
   onSubmit: () => void; /** 提交回调 */
   onCancel: () => void; /** 取消回调 */
+  confirmLoading?: boolean; /** 提交中（可选） */
 }
 
 export default function UpstreamNodeFormModal({
@@ -19,6 +20,7 @@ export default function UpstreamNodeFormModal({
   form,
   onSubmit,
   onCancel,
+  confirmLoading,
 }: UpstreamNodeFormModalProps) {
   return (
     <Modal
@@ -26,6 +28,7 @@ export default function UpstreamNodeFormModal({
       open={open}
       onOk={onSubmit}
       onCancel={onCancel}
+      confirmLoading={confirmLoading}
       destroyOnClose
     >
       <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
