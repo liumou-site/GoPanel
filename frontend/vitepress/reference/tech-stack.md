@@ -68,7 +68,7 @@ handler → service → repository → model
 | 形态 | 产物 |
 |------|------|
 | 二进制 | `GoPanel-linux-{amd64,arm64}.tar.gz`（仅面板；统计端不产出二进制发布），包内同名裸二进制，前端经 `go:embed` 嵌入 |
-| 容器镜像 | `docker.cnb.cool/liumou178/gopanel`（面板，`latest` / `dev`，linux/arm64）与 `docker.cnb.cool/liumou178/gopanel-statistics`（统计端，`latest` / `dev`，linux/arm64）；两个镜像各一条流水线并行构建 |
+| 容器镜像 | `docker.cnb.cool/liumou178/gopanel`：面板用 `latest` / `dev` / 版本标签，统计端用 `statistics-latest` / `statistics-dev` / `statistics-<版本>`（linux/arm64）；两个镜像各一条流水线并行构建，共用同一源码仓库制品库 |
 
 > 2026-09-30 曾移除 Docker 镜像制作，2026-11-14 已恢复 docker 制品交付
 > （根 `Dockerfile` / `Dockerfile.statistics` + `scripts/cnb/docker-build-push.sh`）；

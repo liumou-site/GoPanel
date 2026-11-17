@@ -72,7 +72,12 @@ fi
 # 2026-11-17 起只构建 linux/arm64（组织 arm64 构建机直接 docker build，不用 buildx）。
 : "${PANEL_IMAGE:=docker.cnb.cool/liumou178/gopanel}"
 # 统计端产品镜像（独立入口 cmd/statistics；统计端只发镜像、不发二进制）。
-: "${STATISTICS_IMAGE:=docker.cnb.cool/liumou178/gopanel-statistics}"
+# ⚠️ CNB 的容器类制品**按源码仓库归属**，不能为 gopanel-statistics 另开一个
+#    制品库（那个地址没有对应源码仓库，push 会 401 unauthorized）。因此统计端与
+#    面板共用 docker.cnb.cool/liumou178/gopanel 这个仓库，用 statistics- 前缀
+#    的 tag 区分：statistics-dev / statistics-latest / statistics-<版本>。
+: "${STATISTICS_IMAGE:=docker.cnb.cool/liumou178/gopanel}"
+: "${STATISTICS_TAG_PREFIX:=statistics-}";
 # Release 附件上传专用镜像（ISSUE #196 / #212）：
 # CNB 官方「附件」插件镜像的同步镜像（上游就是 node:20-alpine），
 # 内容归上游，本仓库不自建。
@@ -98,7 +103,7 @@ fi
 : "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
 
-export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE PANEL_IMAGE STATISTICS_IMAGE
+export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE PANEL_IMAGE STATISTICS_IMAGE STATISTICS_TAG_PREFIX
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
 
 # ---------- 生成 --build-arg 串（需按空白分词展开，故用普通字符串）----------
@@ -114,7 +119,7 @@ print_images() {
   echo "[image-env] alpine  = ${ALPINE_IMAGE:-<官方>}"
   echo "[image-env] attachments = ${ATTACHMENTS_IMAGE:-<官方>}"
   echo "[image-env] panel  = ${PANEL_IMAGE:-<未设置>}"
-  echo "[image-env] statistics = ${STATISTICS_IMAGE:-<未设置>}"
+  echo "[image-env] statistics = ${STATISTICS_IMAGE:-<未设置>}:${STATISTICS_TAG_PREFIX:-statistics-}{dev,latest,<版本>}"
   echo "[image-env] gvt-check-go  = ${GVT_CHECK_BACKEND_IMAGE:-<官方>}"
   echo "[image-env] gvt-check-frontend = ${GVT_CHECK_FRONTEND_IMAGE:-<官方>}"
 }

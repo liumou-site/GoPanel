@@ -16,7 +16,7 @@ name: gopanel-statistics-external-db
 
 services:
   statistics:
-    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel:statistics-latest}
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"

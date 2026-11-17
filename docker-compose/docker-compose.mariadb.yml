@@ -4,7 +4,8 @@
 #  启动：docker compose -f docker-compose.mariadb.yml up -d
 #  访问：http://<主机 IP>:12396/
 #
-#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics）。
+#  统计端是独立入口 / 独立镜像标签（源码入口 cmd/statistics；镜像共用
+#  源码仓库制品库 gopanel，标签 statistics-latest / statistics-dev）。
 #  MariaDB 与 MySQL 同协议：GOPANEL_DB_TYPE=mariadb 会在代码里归一化为
 #  mysql 驱动，连接方式与 MySQL 完全一致。
 # ============================================================
@@ -12,7 +13,7 @@ name: gopanel-statistics-mariadb
 
 services:
   statistics:
-    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel:statistics-latest}
     restart: unless-stopped
     depends_on:
       mariadb:

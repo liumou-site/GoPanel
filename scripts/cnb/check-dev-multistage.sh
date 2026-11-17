@@ -111,10 +111,11 @@ else
 	bad ".cnb/release.yml 缺统计端镜像 stage —— tag 线统计端镜像交付断档"
 fi
 if grep -q 'PANEL_IMAGE' .cnb/env.yml && grep -q 'PANEL_IMAGE' scripts/cnb/image-env.sh &&
-	grep -q 'STATISTICS_IMAGE' .cnb/env.yml && grep -q 'STATISTICS_IMAGE' scripts/cnb/image-env.sh; then
-	ok "镜像地址单点在位：.cnb/env.yml 与 image-env.sh 同源声明 PANEL_IMAGE / STATISTICS_IMAGE"
+	grep -q 'STATISTICS_IMAGE' .cnb/env.yml && grep -q 'STATISTICS_IMAGE' scripts/cnb/image-env.sh &&
+	grep -q 'STATISTICS_TAG_PREFIX' .cnb/env.yml && grep -q 'STATISTICS_TAG_PREFIX' scripts/cnb/image-env.sh; then
+	ok "镜像地址单点在位：.cnb/env.yml 与 image-env.sh 同源声明 PANEL_IMAGE / STATISTICS_IMAGE / STATISTICS_TAG_PREFIX"
 else
-	bad "PANEL_IMAGE / STATISTICS_IMAGE 未在 .cnb/env.yml / image-env.sh 双处同源声明 —— 镜像地址失去单点事实源"
+	bad "PANEL_IMAGE / STATISTICS_IMAGE / STATISTICS_TAG_PREFIX 未在 .cnb/env.yml / image-env.sh 双处同源声明 —— 镜像地址失去单点事实源"
 fi
 if [ -f scripts/cnb/docker-build-push.sh ]; then
 	# 凭据隔离必须收在脚本内（不依赖调用方记得设置）

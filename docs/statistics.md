@@ -35,9 +35,10 @@ go build -o GoPanel-statistics ./cmd/statistics
 ```
 
 发布形态：统计端**不产出二进制发布**，只提供独立 Docker 镜像
-`docker.cnb.cool/liumou178/gopanel-statistics`（默认入口
-`/app/GoPanel-statistics`，只监听 12396）。面板镜像是另一个
-`docker.cnb.cool/liumou178/gopanel`（`/app/GoPanel`，监听 12395）。
+`docker.cnb.cool/liumou178/gopanel:statistics-latest`（默认入口
+`/app/GoPanel-statistics`，只监听 12396）。统计端与面板共用同一个源码仓库的
+容器制品库 `docker.cnb.cool/liumou178/gopanel`，以 `statistics-` 前缀 tag 区分；
+面板镜像用 `dev` / `latest` / 版本标签（`/app/GoPanel`，监听 12395）。
 
 统计端仍使用与面板相同的配置结构，只需要数据库和统计端口：
 

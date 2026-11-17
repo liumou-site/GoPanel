@@ -5,9 +5,9 @@
 #   docker-build-push.sh <panel|statistics> <镜像:tag> [镜像:tag ...]
 #
 #   push 线（master）：docker-build-push.sh panel      "$PANEL_IMAGE:dev"
-#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:dev"
+#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}dev"
 #   tag 线           ：docker-build-push.sh panel      "$PANEL_IMAGE:latest" "$PANEL_IMAGE:$版本"
-#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:latest" "$STATISTICS_IMAGE:$版本"
+#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}latest" "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}$版本"
 #
 # 口径（2026-11-17 用户拍板）：
 #   · **只构建 linux/arm64**：构建机本身就是 arm64，直接 `docker build`；

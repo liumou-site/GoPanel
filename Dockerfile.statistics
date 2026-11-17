@@ -8,8 +8,10 @@
 #    · 统计端**不产出二进制发布**，只以本镜像交付（Release 附件只有面板）。
 #
 #  标签策略（scripts/cnb/docker-build-push.sh）：
-#    push 线 → :dev（滚动覆盖）
-#    tag 线  → :latest + :<版本号> 双标签
+#    与面板共用源码仓库容器制品库 gopanel（CNB 容器类制品按源码仓库归属），
+#    统计端用 statistics- 前缀区分：
+#    push 线 → :statistics-dev（滚动覆盖）
+#    tag 线  → :statistics-latest + :statistics-<版本号> 双标签
 # ============================================================
 
 ARG BASE_IMAGE=alpine:3

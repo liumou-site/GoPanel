@@ -16,8 +16,10 @@
 #                  GoPanel-linux-amd64 / GoPanel-linux-arm64
 #                （压缩为 .tar.gz + SHA256SUMS，见 scripts/cnb/build-binaries.sh）
 #    - 镜像:     docker.cnb.cool/liumou178/gopanel（面板）
-#                docker.cnb.cool/liumou178/gopanel-statistics（统计端）
-#                双标签 —— :latest（滚动）+ :<tag 小写>（随 Release 永久保留）。
+#                docker.cnb.cool/liumou178/gopanel（统计端，statistics- 前缀标签）
+#                双标签 —— :latest / :statistics-latest（滚动）+ :<tag 小写> /
+#                :statistics-<tag 小写>（随 Release 永久保留）。
+#                CNB 容器类制品按源码仓库归属，两个镜像共用同一制品库。
 #
 #  stage 片段定义见 .cnb/release-stages.yml；公共逻辑在 scripts/cnb/（mirror-env.sh / release-prepare.sh）。
 # ============================================================

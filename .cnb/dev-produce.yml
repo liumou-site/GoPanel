@@ -402,8 +402,8 @@
     . scripts/cnb/mirror-env.sh
     . scripts/cnb/image-env.sh
     [ -f dist/GoPanel-statistics-linux-arm64 ] || { echo "缺少统计端 arm64 裸二进制 —— 编译段必须 BINARY_PACK=0" >&2; exit 1; }
-    bash scripts/cnb/stage-time.sh "构建并推送统计端镜像（arm64 → dev）" \
-      bash scripts/cnb/docker-build-push.sh statistics "$STATISTICS_IMAGE:dev"
+    bash scripts/cnb/stage-time.sh "构建并推送统计端镜像（arm64 → ${STATISTICS_TAG_PREFIX}dev）" \
+      bash scripts/cnb/docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}dev"
 
 # ============================================================
 #  gvt 规范检查 stage 片段（ISSUE #14，master push 的 ③/④ 两条并行检查线）

@@ -8,9 +8,10 @@
 #    **多条 pipeline 会并发执行**」——push 数组的每一项 = 一条独立流水线）：
 #    · dev-binary             → 构建两架构面板二进制并发布到 Release `dev`
 #                                （原生交叉编译；统计端不产出二进制发布）
-#    · docker-image           → 面板镜像（arm64，滚动 dev 标签）
-#    · docker-image-statistics→ 统计端镜像（arm64，滚动 dev 标签）
-#                                （两个镜像各一条流水线，平台并发执行）
+#    · docker-image           → 面板镜像（arm64，滚动 :dev 标签）
+#    · docker-image-statistics→ 统计端镜像（arm64，滚动 :statistics-dev 标签）
+#                                （两个镜像各一条流水线，平台并发执行；共用
+#                                 源码仓库容器制品库 gopanel，按标签前缀区分）
 #    · gvt-backend            → 后端规范检查（`gvt hook -m backend`）
 #    · gvt-frontend  → 前端规范检查（`gvt hook -m frontend/management`；
 #                       统计站 frontend/statistics 的钩子模块同在 .gvt/hook/frontend/）
@@ -168,7 +169,8 @@ master:
         - !reference [.docker-panel-push-cnb]
 
     # ── 流水线 ③：统计端 Docker 镜像（arm64）构建 + 推送 ──
-    #  独立入口 cmd/statistics → 独立镜像 GOPANEL_STATISTICS_IMAGE，
+    #  独立入口 cmd/statistics → 镜像标签 $STATISTICS_IMAGE:statistics-dev
+    #  （与面板共用源码仓库制品库，按 statistics- 前缀区分），
     #  不产出二进制发布；与面板镜像线并行，互不等待、失败不连坐。
     - name: docker-image-statistics
       runner:

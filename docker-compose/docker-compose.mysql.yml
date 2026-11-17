@@ -4,7 +4,8 @@
 #  启动：docker compose -f docker-compose.mysql.yml up -d
 #  访问：http://<主机 IP>:12396/
 #
-#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics）：
+#  统计端是独立入口 / 独立镜像标签（源码入口 cmd/statistics；镜像共用
+#  源码仓库制品库 gopanel，标签 statistics-latest / statistics-dev）：
 #  只提供公共统计页 + /api/statistics/*（无管理员账号），只监听 12396。
 #  数据（上报聚合 + 应用清单）落在 MySQL 的 gopanel_statistics 库。
 #
@@ -14,7 +15,7 @@ name: gopanel-statistics-mysql
 
 services:
   statistics:
-    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel:statistics-latest}
     restart: unless-stopped
     depends_on:
       mysql:

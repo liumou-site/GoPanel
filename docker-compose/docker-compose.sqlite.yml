@@ -5,7 +5,8 @@
 #  访问：http://<主机 IP>:12396/
 #
 #  单容器、零外部依赖：数据库文件落在挂载目录的 gopanel.db。
-#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics），
+#  统计端是独立入口 / 独立镜像标签（源码入口 cmd/statistics；镜像共用
+#  源码仓库制品库 gopanel，标签 statistics-latest / statistics-dev），
 #  只提供公共统计页 + /api/statistics/*（无管理员账号），只监听 12396。
 #  适合小规模 / 单机自建统计端；备份直接拷贝 data/statistics-sqlite/。
 # ============================================================
@@ -13,7 +14,7 @@ name: gopanel-statistics-sqlite
 
 services:
   statistics:
-    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel:statistics-latest}
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
