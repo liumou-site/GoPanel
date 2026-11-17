@@ -63,11 +63,6 @@ type StoreRaw struct {
 	ModTime time.Time // 文件修改时间（本地目录取 mtime，远端取 Last-Modified，取不到为零值）
 }
 
-// loadStoreIndex 拉取并解析某个仓库源的索引文件（无源级超时的兼容入口）。
-func (s *StoreService) loadStoreIndex(repo *storedata.Repo) (*StoreIndex, *StoreRaw, error) {
-	return s.loadStoreIndexContext(context.Background(), repo)
-}
-
 // loadStoreIndexContext 在给定上下文内拉取并解析索引文件。
 func (s *StoreService) loadStoreIndexContext(ctx context.Context, repo *storedata.Repo) (*StoreIndex, *StoreRaw, error) {
 	raw, err := s.fetchStoreFileContext(ctx, repo, ``)
@@ -82,11 +77,6 @@ func (s *StoreService) loadStoreIndexContext(ctx context.Context, repo *storedat
 		return nil, raw, fmt.Errorf(`仓库索引 %s 中未定义任何应用`, storeIndexFile)
 	}
 	return idx, raw, nil
-}
-
-// fetchStoreFile 拉取仓库源中的指定文件（兼容入口，不施加源级超时）。
-func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreRaw, error) {
-	return s.fetchStoreFileContext(context.Background(), repo, rel)
 }
 
 // fetchStoreFileContext 在给定上下文内拉取仓库源中的指定文件（rel 为空表示索引文件）。
@@ -204,11 +194,6 @@ func trimStoreIndexFile(sub string) string {
 	default:
 		return strings.Trim(sub, `/`)
 	}
-}
-
-// httpGetBytes 发起 GET 请求并读取完整响应体（兼容入口，不施加源级超时）。
-func httpGetBytes(target string) ([]byte, time.Time, error) {
-	return httpGetBytesContext(context.Background(), target)
 }
 
 // httpGetBytesContext 在给定上下文内发起 GET 请求并读取完整响应体

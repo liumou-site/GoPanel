@@ -1,6 +1,6 @@
 // Package frontend 嵌入管理端 SPA 产物（frontend/management/dist）。
 //
-// go:embed 只能嵌入本包目录及其子目录，不允许 `..`；管理端 vite 产物落在
+// 说明：go:embed 只能嵌入本包目录及其子目录，不允许 `..`；管理端 vite 产物落在
 // frontend/management/dist，因此 embed 指令写在本包，直接嵌入，不需要复制：
 //
 //	frontend/

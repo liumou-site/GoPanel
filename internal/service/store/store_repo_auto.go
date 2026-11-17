@@ -9,6 +9,7 @@
 package service
 
 import (
+	"math"
 	"sync"
 	"time"
 
@@ -114,5 +115,10 @@ func storeRepoDue(repo *storedata.Repo, now time.Time, interval time.Duration) b
 	if interval <= 0 {
 		interval = StoreAutoSyncInterval
 	}
+	if repo.LastSyncAt > math.MaxInt64 {
+		// 超出 time.Unix 可表示范围的值只可能来自脏数据，按“需要重新同步”处理。
+		return true
+	}
+	// #nosec G115 -- 上一行已做 MaxInt64 上界检查，uint 秒数转 int64 不会溢出。
 	return now.Sub(time.Unix(int64(repo.LastSyncAt), 0)) >= interval
 }

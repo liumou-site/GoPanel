@@ -4,7 +4,7 @@
 // 由本包单独持有 //go:embed：面板二进制不再携带统计站资源，统计端也不
 // 携带管理端资源，两个入口各自只装自己需要的东西。
 //
-// go:embed 只能嵌入本包目录及其子目录，所以文件必须放在 frontend/statistics/
+// 说明：go:embed 只能嵌入本包目录及其子目录，所以文件必须放在 frontend/statistics/
 // 下（与 vite 的 dist 输出同目录）；本包不依赖任何 HTTP 框架，入口可安全导入。
 package statistics
 

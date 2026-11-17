@@ -284,7 +284,10 @@ func (s *StoreService) LastSyncTime() uint {
 
 // recordSyncError 记录仓库同步失败原因（不阻断其它仓库）
 func (s *StoreService) recordSyncError(repo *storedata.Repo, err error) {
-	message := err.Error()
+	message := `未知错误`
+	if err != nil {
+		message = err.Error()
+	}
 	if len(message) > 400 {
 		message = message[:400]
 	}
