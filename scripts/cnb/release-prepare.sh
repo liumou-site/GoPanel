@@ -16,10 +16,10 @@
 #    BUILD_DATE     构建时间（ISO8601 UTC）
 #    MIRROR_ARGS    依赖下载加速 --build-arg 串（npm/Go/apk；供 build-binaries 借容器时使用）
 #
-#  ⚠️ 2026-09-30 曾删除全部镜像推送；2026-11-14 恢复 docker 制品交付，
-#     2026-11-17 起面板 / 统计端各一个 arm64 镜像（构建推送在
-#     scripts/cnb/docker-build-push.sh 内自行 docker login），
-#     本文件不再持有 REGISTRY_BASE / HARBOR_BASE / IMAGE_ARGS 等旧变量。
+#  ⚠️ 2026-09-30 曾删除全部镜像推送；2026-11-17 起只有统计端构建 arm64
+#     镜像（客户端只发二进制；构建推送在 scripts/cnb/docker-build-push.sh
+#     内自行 docker login），本文件不再持有 REGISTRY_BASE / HARBOR_BASE /
+#     IMAGE_ARGS 等旧变量。
 # ============================================================
 
 # Release 附件名不允许大写：tag 名（如 v1.0.0-Beta）统一转小写

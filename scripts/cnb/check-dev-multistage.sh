@@ -63,24 +63,22 @@ fi
 # ---- B. 门禁执行环境（ISSUE #38：直接用 gvt 官方检查镜像）----
 #  历史上这里是 docker/dev/Dockerfile.lint 自建工具链的多阶段断言（7.9~7.13）。
 #  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-go / check-frontend）。
-#  2026-11-10（「流水线仅产二进制」）曾把镜像构建实现整体删除并钉反向红线；
-#  2026-11-14 恢复 **docker 制品交付**（产品镜像，dev 滚动 :dev / tag 双标签
-#  :latest+:<版本>），红线改为「**只允许仓库根两个产品 Dockerfile**」（2026-11-17：
-#  面板 / 统计端各一个镜像）：Dockerfile 与 Dockerfile.statistics 必须在位，
-#  其余任何 Dockerfile（工具链 / 依赖缓存等）仍一律判红；
+#  2026-11-14 恢复 **docker 制品交付**；2026-11-17 起客户端只发二进制、不构建
+#  Docker，统计端是唯一容器制品：仓库根**只允许 Dockerfile.statistics**，
+#  其余任何 Dockerfile（工具链 / 依赖缓存等）一律判红；
 #  .dockerignore / gvt docker 配方 / GitHub 镜像工作流禁令保留。
 _dockerfiles="$(find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.Dockerfile' \) \
 	-not -path './.git/*' -not -path '*/node_modules/*' \
-	-not -path './Dockerfile' -not -path './Dockerfile.statistics' | sort)"
+	-not -path './Dockerfile.statistics' | sort)"
 if [ -n "$_dockerfiles" ]; then
-	bad "仓库内出现产品镜像之外的 Dockerfile：$_dockerfiles —— 镜像构建只允许面板 / 统计端两个入口"
+	bad "仓库内出现统计端之外的 Dockerfile：$_dockerfiles —— 客户端只发二进制，镜像构建只允许统计端入口"
 else
-	ok "仓库内无多余的 Dockerfile（仅 Dockerfile + Dockerfile.statistics 两个产品入口）"
+	ok "仓库内无多余的 Dockerfile（仅 Dockerfile.statistics 一个产品入口）"
 fi
-if [ -f "./Dockerfile" ] && [ -f "./Dockerfile.statistics" ]; then
-	ok "产品 Dockerfile 在位（面板 + 统计端，linux/arm64，直接 docker build）"
+if [ -f "./Dockerfile.statistics" ]; then
+	ok "统计端 Dockerfile 在位（linux/arm64，直接 docker build）"
 else
-	bad "产品 Dockerfile 缺失（需要 ./Dockerfile 与 ./Dockerfile.statistics）—— docker 制品线无从构建"
+	bad "统计端 Dockerfile 缺失（需要 ./Dockerfile.statistics）—— 统计端镜像无从构建"
 fi
 for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-docker-image.yml; do
 	if [ -e "$_ghost" ]; then
@@ -89,33 +87,32 @@ for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-do
 		ok "$_ghost 已删除（无镜像构建入口）"
 	fi
 done
-# ── docker 制品线的在位断言（2026-11-14 恢复口径，防止悄悄下线）──
-if grep -q 'name: docker-image' .cnb/dev.yml 2>/dev/null; then
-	ok ".cnb/dev.yml 含 docker-image 流水线（push 线面板镜像 → 滚动 dev 标签）"
+# ── docker 制品线的在位断言（客户端不做 Docker，只保留统计端）──
+if grep -q 'name: docker-image$' .cnb/dev.yml 2>/dev/null; then
+	bad ".cnb/dev.yml 仍含客户端 docker-image 流水线 —— 客户端只发二进制，不应构建 Docker"
 else
-	bad ".cnb/dev.yml 缺 docker-image 流水线 —— push 线镜像交付断档"
+	ok ".cnb/dev.yml 不含客户端 docker-image 流水线（客户端只发二进制）"
 fi
 if grep -q 'name: docker-image-statistics' .cnb/dev.yml 2>/dev/null; then
-	ok ".cnb/dev.yml 含 docker-image-statistics 流水线（统计端镜像与面板并行）"
+	ok ".cnb/dev.yml 含 docker-image-statistics 流水线（统计端镜像独立构建）"
 else
 	bad ".cnb/dev.yml 缺 docker-image-statistics 流水线 —— 统计端镜像交付断档"
 fi
 if grep -q 'release-docker-image-cnb' .cnb/release.yml 2>/dev/null; then
-	ok ".cnb/release.yml 挂 docker-image stage（tag 线面板镜像 → latest + 版本双标签）"
+	bad ".cnb/release.yml 仍挂客户端 docker-image stage —— 客户端只发二进制，不应推送镜像"
 else
-	bad ".cnb/release.yml 缺 docker-image stage —— tag 线镜像交付断档"
+	ok ".cnb/release.yml 不含客户端 docker-image stage（客户端只发二进制）"
 fi
 if grep -q 'release-docker-statistics-cnb' .cnb/release.yml 2>/dev/null; then
-	ok ".cnb/release.yml 挂统计端镜像 stage（并行流水线 → latest + 版本双标签）"
+	ok ".cnb/release.yml 挂统计端镜像 stage（独立流水线 → statistics-latest + 版本双标签）"
 else
 	bad ".cnb/release.yml 缺统计端镜像 stage —— tag 线统计端镜像交付断档"
 fi
-if grep -q 'PANEL_IMAGE' .cnb/env.yml && grep -q 'PANEL_IMAGE' scripts/cnb/image-env.sh &&
-	grep -q 'STATISTICS_IMAGE' .cnb/env.yml && grep -q 'STATISTICS_IMAGE' scripts/cnb/image-env.sh &&
+if grep -q 'STATISTICS_IMAGE' .cnb/env.yml && grep -q 'STATISTICS_IMAGE' scripts/cnb/image-env.sh &&
 	grep -q 'STATISTICS_TAG_PREFIX' .cnb/env.yml && grep -q 'STATISTICS_TAG_PREFIX' scripts/cnb/image-env.sh; then
-	ok "镜像地址单点在位：.cnb/env.yml 与 image-env.sh 同源声明 PANEL_IMAGE / STATISTICS_IMAGE / STATISTICS_TAG_PREFIX"
+	ok "镜像地址单点在位：.cnb/env.yml 与 image-env.sh 同源声明 STATISTICS_IMAGE / STATISTICS_TAG_PREFIX"
 else
-	bad "PANEL_IMAGE / STATISTICS_IMAGE / STATISTICS_TAG_PREFIX 未在 .cnb/env.yml / image-env.sh 双处同源声明 —— 镜像地址失去单点事实源"
+	bad "STATISTICS_IMAGE / STATISTICS_TAG_PREFIX 未在 .cnb/env.yml / image-env.sh 双处同源声明 —— 镜像地址失去单点事实源"
 fi
 if [ -f scripts/cnb/docker-build-push.sh ]; then
 	# 凭据隔离必须收在脚本内（不依赖调用方记得设置）

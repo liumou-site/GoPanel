@@ -1,25 +1,24 @@
 # ============================================================
-#  Tag 发布：两架构二进制 → Release 附件；镜像 → latest + 版本双标签
+#  Tag 发布：两架构客户端二进制 → Release 附件；统计端镜像 → latest + 版本双标签
 #
 #  组织自托管构建机（arm64 节点）：
-#    · 面板二进制（amd64 + arm64）→ Release 附件；
-#    · 面板镜像 + 统计端镜像（**各自一条并行流水线，只构建 linux/arm64**）→
-#      :latest（滚动）+ :<tag>（版本）双标签。
-#  统计端**不产出二进制发布**：只以独立镜像交付（源码入口 cmd/statistics）。
-#  （2026-09-30 曾移除 Docker 镜像制作；2026-11-14 恢复镜像交付；
+#    · 客户端二进制（amd64 + arm64）→ Release 附件（客户端不构建 Docker）；
+#    · 统计端镜像（**独立流水线，只构建 linux/arm64**）→
+#      :statistics-latest（滚动）+ :statistics-<tag>（版本）双标签。
+#  统计端**不产出二进制发布**：只以镜像交付（源码入口 cmd/statistics）。
+#  （2026-09-30 曾移除 Docker 镜像制作；2026-11-14 恢复统计端镜像交付；
 #    2026-11-17 起去掉 buildx 多架构 manifest —— 构建机原生 arm64，
 #    直接 docker build 单架构镜像，不再需要 QEMU / buildx builder。）
 #
 #  产物说明:
 #    - 二进制:   **原生交叉编译**（go 的 GOOS/GOARCH，不用 buildx / QEMU）
-#                只构建面板 linux-amd64 / linux-arm64，上传为 CNB Release 附件：
+#                只构建客户端 linux-amd64 / linux-arm64，上传为 CNB Release 附件：
 #                  GoPanel-linux-amd64 / GoPanel-linux-arm64
 #                （压缩为 .tar.gz + SHA256SUMS，见 scripts/cnb/build-binaries.sh）
-#    - 镜像:     docker.cnb.cool/liumou178/gopanel（面板）
-#                docker.cnb.cool/liumou178/gopanel（统计端，statistics- 前缀标签）
-#                双标签 —— :latest / :statistics-latest（滚动）+ :<tag 小写> /
-#                :statistics-<tag 小写>（随 Release 永久保留）。
-#                CNB 容器类制品按源码仓库归属，两个镜像共用同一制品库。
+#    - 镜像:     docker.cnb.cool/liumou178/gopanel（统计端，statistics- 前缀标签）
+#                双标签 —— :statistics-latest（滚动）+ :statistics-<tag 小写>
+#                （随 Release 永久保留）。
+#                CNB 容器类制品按源码仓库归属，统计端使用本仓库的 gopanel 制品库。
 #
 #  stage 片段定义见 .cnb/release-stages.yml；公共逻辑在 scripts/cnb/（mirror-env.sh / release-prepare.sh）。
 # ============================================================
@@ -55,13 +54,9 @@
         # 上传二进制到 CNB Release（官方 attachments 插件镜像 docker 直跑，
         # 附件名 = install.sh 拼接的下载文件名）
         - !reference [.release-upload-cnb]
-        # docker 制品（面板镜像，arm64，:latest + :<版本> 双标签）。
-        # 放在二进制上传**之后**：镜像失败不拖累二进制发布（重跑本 stage 即可补推）；
-        # 复用 build-binaries 段保留的 arm64 裸二进制（BINARY_KEEP_RAW=1）。
-        - !reference [.release-docker-image-cnb]
 
     # 统计端镜像：与上面 release 流水线**并行**的一条独立流水线。
-    # 统计端不产出二进制发布，本线只编 arm64 裸二进制供镜像 COPY，然后推双标签。
+    # 客户端只发二进制；统计端是唯一容器制品，不产出二进制发布。
     - name: release-statistics
       runner:
         namespace: group

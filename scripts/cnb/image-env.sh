@@ -7,11 +7,11 @@
 #    不再靠「构建时逐个探活 + 自动回退」去猜。
 #    地址直接写清楚，构建期零网络探测，结果确定。
 #
-#  用途（2026-11-17 起：工具链 + 双产品镜像）：
-#    面板与统计端各交付一个 linux/arm64 镜像（PANEL_IMAGE /
-#    STATISTICS_IMAGE）；这里的基础镜像既用于门禁工具链容器与
+#  用途（2026-11-17 起：工具链 + 统计端镜像）：
+#    客户端只发二进制，不构建 Docker；统计端交付 linux/arm64 镜像
+#    （STATISTICS_IMAGE）；这里的基础镜像既用于门禁工具链容器与
 #    build-binaries.sh 借 go / node 的容器（MODE=docker 分支），
-#    也作为产品镜像 Dockerfile 的 BASE_IMAGE。
+#    也作为统计端 Dockerfile 的 BASE_IMAGE。
 #  因此本文件只做一件事：
 #    把 .cnb/env.yml 的 .images-cn.build（随 Pipeline env 注入）转成
 #    docker build / run 的 `--build-arg` 串（`$IMAGE_ARGS`）并导出镜像变量，各入口只需：
@@ -56,8 +56,9 @@ fi
 #  · Harbor 没有 → 公网 docker.io：
 #      alpine:3.20（ISSUE #159 实测 Harbor 缺该 tag）
 #  · 2026-09-30：面板曾改为仅二进制交付并删除产品 Dockerfile；
-#    2026-11-14 恢复 docker 制品交付（产品镜像 PANEL_IMAGE，见下方与
-#    .cnb/env.yml 的 PANEL_IMAGE），nginx / caddy 基础镜像不回归。
+#    2026-11-17：客户端保持只发二进制，**不构建 Docker 镜像**；
+#    统计端是唯一容器制品（产品镜像 STATISTICS_IMAGE，见下方与
+#    .cnb/env.yml 的 STATISTICS_IMAGE），nginx / caddy 基础镜像不回归。
 #  改为 docker.io 官方简名而不是公共代理前缀：Docker 默认 registry 就是 docker.io，
 #  国内构建节点已在 daemon 侧配置 registry-mirrors，代理写进镜像地址没有额外收益。
 : "${NODE_IMAGE:=docker.cnb.cool/liumou_site/docker/node:latest}"
@@ -66,15 +67,10 @@ fi
 #    缺了的现场是 `unable to resolve git version`，cnb-e2k-1k75t8npp-001）。
 : "${GOLANG_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${ALPINE_IMAGE:=docker.cnb.cool/liumou_site/docker/alpine:latest}"
-# 面板产品镜像（docker 制品线的推送目标，2026-11-14 恢复）。
-# 它是本仓库**产出**的镜像（其余都是消费的工具链镜像），push 线打 :dev 滚动
-# 标签、tag 线打 :latest + :<版本> 双标签；与 .cnb/env.yml 的 PANEL_IMAGE 同源。
-# 2026-11-17 起只构建 linux/arm64（组织 arm64 构建机直接 docker build，不用 buildx）。
-: "${PANEL_IMAGE:=docker.cnb.cool/liumou178/gopanel}"
 # 统计端产品镜像（独立入口 cmd/statistics；统计端只发镜像、不发二进制）。
 # ⚠️ CNB 的容器类制品**按源码仓库归属**，不能为 gopanel-statistics 另开一个
-#    制品库（那个地址没有对应源码仓库，push 会 401 unauthorized）。因此统计端与
-#    面板共用 docker.cnb.cool/liumou178/gopanel 这个仓库，用 statistics- 前缀
+#    制品库（那个地址没有对应源码仓库，push 会 401 unauthorized）。统计端使用
+#    本仓库的 docker.cnb.cool/liumou178/gopanel，用 statistics- 前缀
 #    的 tag 区分：statistics-dev / statistics-latest / statistics-<版本>。
 : "${STATISTICS_IMAGE:=docker.cnb.cool/liumou178/gopanel}"
 : "${STATISTICS_TAG_PREFIX:=statistics-}";
@@ -103,7 +99,7 @@ fi
 : "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
 
-export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE PANEL_IMAGE STATISTICS_IMAGE STATISTICS_TAG_PREFIX
+export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE STATISTICS_IMAGE STATISTICS_TAG_PREFIX
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
 
 # ---------- 生成 --build-arg 串（需按空白分词展开，故用普通字符串）----------
@@ -118,7 +114,6 @@ print_images() {
   echo "[image-env] golang  = ${GOLANG_IMAGE:-<官方>}"
   echo "[image-env] alpine  = ${ALPINE_IMAGE:-<官方>}"
   echo "[image-env] attachments = ${ATTACHMENTS_IMAGE:-<官方>}"
-  echo "[image-env] panel  = ${PANEL_IMAGE:-<未设置>}"
   echo "[image-env] statistics = ${STATISTICS_IMAGE:-<未设置>}:${STATISTICS_TAG_PREFIX:-statistics-}{dev,latest,<版本>}"
   echo "[image-env] gvt-check-go  = ${GVT_CHECK_BACKEND_IMAGE:-<官方>}"
   echo "[image-env] gvt-check-frontend = ${GVT_CHECK_FRONTEND_IMAGE:-<官方>}"

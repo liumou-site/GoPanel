@@ -35,14 +35,12 @@
     . scripts/cnb/mirror-env.sh
     . scripts/cnb/release-prepare.sh
     # 版本号 = tag 名（CNB_BRANCH）
-    # BINARY_KEEP_RAW=1：裸二进制留给后续 docker-image stage 做 COPY
-    #（本段上传 glob 只取 *.tar.gz，裸二进制不会混进附件）
+    # 客户端只发二进制，不构建 Docker 镜像，因此无需保留裸二进制
     BUILD_VERSION="$CNB_BRANCH" \
     BUILD_DATE="$BUILD_DATE" \
     GIT_COMMIT="$CNB_COMMIT" \
     BINARY_TARGET=panel \
     FRONTEND_APPS=frontend/management \
-    BINARY_KEEP_RAW=1 \
       bash scripts/cnb/build-binaries.sh
     ls -lh dist/
 
@@ -90,23 +88,8 @@
       -v "$PWD/dist:$PWD/dist" -w "$PWD/dist" \
       "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
-# docker 制品（面板）：复用 build-binaries 保留的 arm64 裸二进制。
-# 双标签：:latest（滚动，与 git:release 的 latest: true 对齐）+ :<tag 小写>
-# （版本标签，随 Release 永久保留）。
-# 2026-11-17 起只构建 linux/arm64：构建机本身是 arm64，直接 docker build，
-# 不创建 buildx builder、不产出多架构 manifest（细节收在 docker-build-push.sh）。
-.release-docker-image-cnb:
-  name: docker-image
-  script: |
-    set -eu
-    . scripts/cnb/mirror-env.sh
-    . scripts/cnb/image-env.sh
-    . scripts/cnb/release-prepare.sh
-    [ -f dist/GoPanel-linux-arm64 ] || { echo "缺少面板 arm64 裸二进制 —— build-binaries 段需带 BINARY_KEEP_RAW=1" >&2; exit 1; }
-    bash scripts/cnb/stage-time.sh "构建并推送面板镜像（arm64：latest + ${TAG_LOWER}）" \
-      bash scripts/cnb/docker-build-push.sh panel "$PANEL_IMAGE:latest" "$PANEL_IMAGE:$TAG_LOWER"
-
 # 统计端镜像（独立入口 cmd/statistics）：tag 线单独一条并行流水线执行。
+# 客户端只发二进制，不构建 Docker；统计端是唯一容器制品。
 # 统计端**不产出二进制发布**，这里只编 arm64 裸二进制供镜像 COPY，产物不进 Release 附件。
 .release-build-statistics-cnb:
   name: build-statistics-image-binary

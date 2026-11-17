@@ -2,27 +2,25 @@
 # docker-build-push.sh —— 在组织 arm64 构建机上直接 docker build + push 产品镜像。
 #
 # 用法：
-#   docker-build-push.sh <panel|statistics> <镜像:tag> [镜像:tag ...]
+#   docker-build-push.sh <statistics> <镜像:tag> [镜像:tag ...]
 #
-#   push 线（master）：docker-build-push.sh panel      "$PANEL_IMAGE:dev"
-#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}dev"
-#   tag 线           ：docker-build-push.sh panel      "$PANEL_IMAGE:latest" "$PANEL_IMAGE:$版本"
-#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}latest" "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}$版本"
+#   push 线（master）：docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}dev"
+#   tag 线           ：docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}latest" "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}$版本"
 #
 # 口径（2026-11-17 用户拍板）：
+#   · 客户端只发二进制，**不构建 Docker**；统计端是唯一容器制品；
 #   · **只构建 linux/arm64**：构建机本身就是 arm64，直接 `docker build`；
 #     不声明 --platform、不创建多平台 builder、不产出 manifest list；
-#   · 一个目标一个镜像：panel → Dockerfile + GoPanel-linux-arm64；
-#     statistics → Dockerfile.statistics + GoPanel-statistics-linux-arm64；
+#   · statistics → Dockerfile.statistics + GoPanel-statistics-linux-arm64；
 #   · 登录凭据隔离：DOCKER_CONFIG 指向一次性目录，登录态不落节点默认 ~/.docker；
 #   · 构建后校验镜像 Architecture=arm64，避免在非 arm64 节点上产出错架构还推上去。
 #
-# 前置：dist/<对应裸二进制> 已就绪（build-binaries.sh 用 BINARY_PACK=0 产出），
+# 前置：dist/GoPanel-statistics-linux-arm64 已就绪（build-binaries.sh 用 BINARY_PACK=0 产出），
 #       CNB_TOKEN 在环境里（流水线自动注入），用于制品库 docker login。
 set -eu
 
 usage() {
-	echo "用法: $0 <panel|statistics> <镜像:tag> [镜像:tag ...]" >&2
+	echo "用法: $0 statistics <镜像:tag> [镜像:tag ...]" >&2
 }
 
 [ "$#" -ge 2 ] || { usage; exit 1; }
@@ -30,18 +28,13 @@ _target="$1"
 shift
 
 case "$_target" in
-	panel)
-		_dockerfile="Dockerfile"
-		_binary="GoPanel-linux-arm64"
-		_entry="/app/GoPanel"
-		;;
 	statistics)
 		_dockerfile="Dockerfile.statistics"
 		_binary="GoPanel-statistics-linux-arm64"
 		_entry="/app/GoPanel-statistics"
 		;;
 	*)
-		echo "未知构建目标: $_target（只支持 panel / statistics）" >&2
+		echo "未知构建目标: $_target（只支持 statistics；客户端不构建 Docker）" >&2
 		usage
 		exit 1
 		;;

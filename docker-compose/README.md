@@ -2,10 +2,9 @@
 
 统计端是**独立入口 / 独立镜像**：源码 `cmd/statistics`，镜像
 `docker.cnb.cool/liumou178/gopanel:statistics-latest`（CNB 容器类制品按源码仓库
-归属，统计端与面板共用 `gopanel` 仓库，用 `statistics-` 前缀 tag 区分）。
-只提供公共统计页 + `/api/statistics/*`，没有管理员账号，只监听 **12396**
-（面板镜像是同仓库的 `dev` / `latest` / 版本标签，监听 12395；统计端不产出
-二进制发布，只发镜像）。
+归属，统计端使用本仓库的 `gopanel` 制品库，以 `statistics-` 前缀 tag 区分）。
+只提供公共统计页 + `/api/statistics/*`，没有管理员账号，只监听 **12396**。
+客户端只发二进制，不构建 / 不发布 Docker 镜像；统计端不产出二进制发布，只发镜像。
 
 本目录提供六套数据库形态的服务编排，每套都是「统计端 + 对应数据库」，
 统计端启动时自动建表（`stat_installation` / `stat_app_install` / `stat_notice`）。
@@ -34,8 +33,8 @@
 
   统计端镜像默认 `docker.cnb.cool/liumou178/gopanel:statistics-latest`：tag 发布线打
   `:statistics-latest` + `:statistics-<版本>`，master push 线打滚动 `:statistics-dev`。
-  可用 `GOPANEL_STATISTICS_IMAGE` 覆盖（面板镜像与本目录共用 `gopanel` 仓库，但
-  标签不同，互不覆盖）。
+  可用 `GOPANEL_STATISTICS_IMAGE` 覆盖。客户端只发二进制，不提供 Docker 镜像；
+  本目录只编排统计端。
 - 宿主机 12396 端口空闲（统计端对外只暴露这一个端口，数据库端口不对外发布）。
 
 ## 快速开始

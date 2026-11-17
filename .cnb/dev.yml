@@ -8,17 +8,16 @@
 #    **多条 pipeline 会并发执行**」——push 数组的每一项 = 一条独立流水线）：
 #    · dev-binary             → 构建两架构面板二进制并发布到 Release `dev`
 #                                （原生交叉编译；统计端不产出二进制发布）
-#    · docker-image           → 面板镜像（arm64，滚动 :dev 标签）
 #    · docker-image-statistics→ 统计端镜像（arm64，滚动 :statistics-dev 标签）
-#                                （两个镜像各一条流水线，平台并发执行；共用
-#                                 源码仓库容器制品库 gopanel，按标签前缀区分）
+#                                （客户端不构建 Docker，统计端是唯一容器制品；
+#                                 与面板共用源码仓库制品库 gopanel，按标签前缀区分）
 #    · gvt-backend            → 后端规范检查（`gvt hook -m backend`）
 #    · gvt-frontend  → 前端规范检查（`gvt hook -m frontend/management`；
 #                       统计站 frontend/statistics 的钩子模块同在 .gvt/hook/frontend/）
 #                      后两条 2026-10-05 ISSUE #14 起是独立平行任务，与
 #                      ①并列、互不影响 —— 判红不会拦住构建发布；
 #                      2026-10-07 ISSUE #59 三轮又**彼此拆开**：前后端各一条
-#                      流水线，一方判红不连带终止另一方（详见本文件底部 ④⑤）。
+#                      流水线，一方判红不连带终止另一方（详见本文件底部 ③④）。
 #  （2026-11-10 起移除 **dev-base-image** 依赖缓存镜像任务：原 ⓪ 号流水线把
 #    「Go 模块缓存 + 前端依赖」固化成镜像、按依赖指纹决定重建或跳过，再靠
 #    `cnb:resolve` / `cnb:await` 与 dev-binary 配对。整条删除后不再有镜像缓存、
@@ -27,9 +26,8 @@
 #    .cnb/dev-produce.yml 的 .base-image-cnb / .dev-await-base-image-cnb /
 #    .gvt-await-deps-cache-cnb 片段，以及 scripts/cnb/base-image.sh 与
 #    docker/base/Dockerfile.deps。）
-#  （2026-09-30 曾移除全部 Docker 镜像制作；2026-11-14 恢复 docker 制品交付，
-#    2026-11-17 起面板 / 统计端各一个独立镜像、各一条并行流水线。
-#    二进制发布仍只发面板，统计端只以镜像交付。）
+#  （2026-09-30 曾移除全部 Docker 镜像制作；2026-11-14 恢复 docker 制品交付；
+#    2026-11-17 起只构建统计端一个镜像 —— 客户端只发二进制，不构建 Docker。）
 #  ⇒ 各流水线互不等待，整体墙钟 ≈ 最慢的那个，
 #    而不是所有流水线耗时之和。
 #  各流水线相互独立（各自工作区、各自状态、各自发布产物）；
@@ -69,7 +67,7 @@
 #
 #  ── 触发 ────────────────────────────────────────────────────
 #    master push → dev：**一律全量构建**（2026-11-12 起，门禁不判断文件改动）。
-#    · 五条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
+#    · 四条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
 #      二进制两架构、后端规范检查、前端规范检查全部跑，宁可多跑不放过旧问题。
 #    · 历史：2026-09-30（ISSUE #258）曾引入两级 ifModify「只构建有变化的部分」，
 #      但按改动裁剪输入会放过旧问题，也会出现「构建 skip、上传照跑」的假失败；
@@ -143,35 +141,10 @@ master:
         - !reference [.dev-release-dev-cnb]
         - !reference [.dev-upload-binary-cnb]
 
-    # ── 流水线 ②：面板 Docker 镜像（arm64）构建 + 推送 ──
-    #  2026-11-17 起：面板与统计端各出一个镜像、各是一条独立流水线（平台并发执行）。
-    #  · **只构建 linux/arm64**：组织构建机本身就是 arm64，直接 docker build，
-    #    不创建 buildx builder、不做 manifest list；
-    #  · 本线只编管理端前端 + 面板后端，产物 GoPanel-linux-arm64 直接 COPY 进镜像；
-    #  · 推滚动 **dev** 标签（每次 push 覆盖）；tag 线走 :latest + :<版本>（release.yml）。
-    - name: docker-image
-      runner:
-        namespace: group
-        tags:
-          - linux
-          - arm64
-          - 96C512G
-      # 一律全量构建：不挂 ifModify，与二进制线同口径
-      env: !reference [.env-cn, dev]
-      stages:
-        - name: prepare-diag
-          script: |
-            set -e
-            bash scripts/cnb/prepare-diag.sh
-        - !reference [.docker-panel-frontend-install-cnb]
-        - !reference [.docker-panel-frontend-compile-cnb]
-        - !reference [.docker-panel-backend-compile-cnb]
-        - !reference [.docker-panel-push-cnb]
-
-    # ── 流水线 ③：统计端 Docker 镜像（arm64）构建 + 推送 ──
+    # ── 流水线 ②：统计端 Docker 镜像（arm64）构建 + 推送 ──
     #  独立入口 cmd/statistics → 镜像标签 $STATISTICS_IMAGE:statistics-dev
-    #  （与面板共用源码仓库制品库，按 statistics- 前缀区分），
-    #  不产出二进制发布；与面板镜像线并行，互不等待、失败不连坐。
+    #  （统计端是唯一容器制品；客户端只发二进制，不构建 Docker 镜像），
+    #  不产出二进制发布；与其余流水线并行，互不等待、失败不连坐。
     - name: docker-image-statistics
       runner:
         namespace: group
@@ -190,10 +163,10 @@ master:
         - !reference [.docker-statistics-backend-compile-cnb]
         - !reference [.docker-statistics-push-cnb]
 
-    # ── 流水线 ④ / ⑤：gvt 规范检查（后端、前端**各一条**独立流水线）──
+    # ── 流水线 ③ / ④：gvt 规范检查（后端、前端**各一条**独立流水线）──
     #  口径演进（以最新一条为准，前两轮的现场与教训都记下来，避免回退）：
     #    · 2026-10-05（ISSUE #14）：规范检查以**平行流水线**回到 push 线 ——
-    #      与 ① 二进制、② 官网并列，判红不拦住构建发布。
+    #      与 ① 二进制、② 统计端镜像并列，判红不拦住构建发布。
     #    · 2026-10-07 一轮：「前后端并行检查」做进了**脚本内部**（单进程 fork
     #      + wait）。墙钟降了，但流水线上仍只有一个 task：红/绿一格、
     #      耗时糊在一起。被用户否决。
@@ -216,7 +189,7 @@ master:
     #     每条各自跑自己那个模块的**全量**检查，不受本次改动文件影响。
     #
     #  ── 三条 gvt 相关的并行层级，别记混 ────────────────────────
-    #    · 本文件层级（① ③ ④）→ 不同产物互不等待；
+    #    · 本文件层级（① ② ③ ④）→ 不同产物互不等待；
     #    · ③ 与 ④ 之间           → 同一次 push 的两条流水线，平台并发执行；
     #    · 单条流水线内的 stage    → 数组，顺序执行（自检 → 检查）。
     #

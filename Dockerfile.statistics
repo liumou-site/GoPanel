@@ -8,8 +8,8 @@
 #    · 统计端**不产出二进制发布**，只以本镜像交付（Release 附件只有面板）。
 #
 #  标签策略（scripts/cnb/docker-build-push.sh）：
-#    与面板共用源码仓库容器制品库 gopanel（CNB 容器类制品按源码仓库归属），
-#    统计端用 statistics- 前缀区分：
+#    客户端只发二进制，不构建 Docker；统计端是唯一容器制品，使用本仓库
+#    源码仓库容器制品库 gopanel，以 statistics- 前缀区分：
 #    push 线 → :statistics-dev（滚动覆盖）
 #    tag 线  → :statistics-latest + :statistics-<版本号> 双标签
 # ============================================================

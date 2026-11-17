@@ -186,7 +186,7 @@ TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64}"
 
 # 构建目标（2026-11-17）：panel（面板）/ statistics（统计端）/ both（默认）。
 #   · 二进制发布线只打面板（统计端不产出二进制发布）；
-#   · Docker 线各自只编自己那个入口，两个镜像在各自己的流水线里并行构建。
+#   · 统计端 Docker 线只编 statistics；客户端不构建 Docker 镜像。
 BINARY_TARGET="${BINARY_TARGET:-both}"
 case "$BINARY_TARGET" in
 	panel) BUILD_PANEL=1; BUILD_STATISTICS=0 ;;
@@ -555,8 +555,8 @@ $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags") GOOS=\"\${_native_pf%%/*
 #    · 本地直接跑本脚本 / release 线仍走下面的「兜底安装 + 编译」，
 #      用于兼容「没按 dev 线拆分入口」的调用方（不拆也能构建成功）。
 # 需要构建的前端工程（目录名 → 产物目录），顺序即构建顺序。
-# 可被调用方覆盖：面板镜像线只建 management，统计端镜像线只建 statistics，
-# 二进制发布线只建 management（统计端不发布二进制）。
+# 可被调用方覆盖：统计端镜像线只建 statistics，客户端二进制发布线只建
+# management（统计端不发布二进制；客户端不构建 Docker）。
 FRONTEND_APPS="${FRONTEND_APPS:-frontend/management frontend/statistics}"
 
 if [ "${BINARY_SKIP_FRONTEND:-0}" = "1" ]; then

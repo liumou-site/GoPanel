@@ -320,56 +320,17 @@
       "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
 # ============================================================
-#  docker 制品构建片段（2026-11-17：面板 / 统计端**两个镜像、两条并行流水线**）
+#  统计端 docker 制品构建片段（2026-11-17）
 #
-#  ── 为什么要拆两条 ──────────────────────────────────────────
-#  用户要求「并行构建 Docker 镜像，使用组织构建机」：面板镜像与统计端镜像
-#  各有独立的工作区 / 生命周期，一条失败不连坐另一条；整体墙钟 ≈ 最慢的一条，
-#  而不是两个镜像串行相加。
-#
-#  ── 硬口径 ──────────────────────────────────────────────────
+#  ── 口径 ────────────────────────────────────────────────────
+#  · 客户端只发二进制，**不构建 Docker 镜像**；统计端是唯一容器制品；
 #  · **只构建 linux/arm64**：组织构建机本身是 arm64，直接 `docker build`，
 #    不创建 buildx builder、不产出 manifest list（scripts/cnb/docker-build-push.sh）；
-#  · 每条线只编自己那个入口 + 自己那套前端，避免重复构建无关产物；
+#  · 本线只编统计站前端 + 统计端后端，避免重复构建客户端产物；
 #  · 后端编译带 BINARY_PACK=0：镜像只需裸二进制（COPY 进镜像），不打 tar.gz；
-#  · push 线打滚动 **dev** 标签；tag 线打 :latest + :<版本> 双标签（见 release-stages）。
+#  · push 线打滚动 **statistics-dev** 标签；tag 线打 :statistics-latest +
+#    :statistics-<版本> 双标签（见 release-stages）。
 # ============================================================
-.docker-panel-frontend-install-cnb: &docker-panel-frontend-install-cnb
-  name: 前端依赖安装（管理端）
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    env FRONTEND_DIRS=frontend/management \
-      bash scripts/cnb/stage-time.sh "前端依赖安装（管理端）" bash scripts/cnb/frontend-install.sh
-
-.docker-panel-frontend-compile-cnb: &docker-panel-frontend-compile-cnb
-  name: 前端编译（管理端）
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    bash scripts/cnb/stage-time.sh "前端编译（管理端）" \
-      env FRONTEND_APPS=frontend/management BINARY_SKIP_BACKEND=1 bash scripts/cnb/build-binaries.sh
-
-.docker-panel-backend-compile-cnb: &docker-panel-backend-compile-cnb
-  name: 后端编译（面板，arm64）
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    # 只编面板、只出 arm64 裸二进制；前端由上一 stage 产出，依赖本步自行下载
-    bash scripts/cnb/stage-time.sh "后端编译（面板 arm64）" \
-      env BINARY_TARGET=panel TARGET_PLATFORMS=arm64 \
-        BINARY_SKIP_FRONTEND=1 BINARY_PACK=0 bash scripts/cnb/build-binaries.sh
-
-.docker-panel-push-cnb: &docker-panel-push-cnb
-  name: docker 构建推送（面板）
-  script: |
-    set -eu
-    . scripts/cnb/mirror-env.sh
-    . scripts/cnb/image-env.sh
-    [ -f dist/GoPanel-linux-arm64 ] || { echo "缺少面板 arm64 裸二进制 —— 编译段必须 BINARY_PACK=0" >&2; exit 1; }
-    bash scripts/cnb/stage-time.sh "构建并推送面板镜像（arm64 → dev）" \
-      bash scripts/cnb/docker-build-push.sh panel "$PANEL_IMAGE:dev"
-
 .docker-statistics-frontend-install-cnb: &docker-statistics-frontend-install-cnb
   name: 前端依赖安装（统计站）
   script: |
