@@ -129,4 +129,6 @@ export interface SystemCheckNodeSummary {
   min_node: string;
   /** 总览等级（取最低分节点的等级） */
   grade: SystemCheckGrade;
+  /** 本轮总览的体检完成时间（Unix 秒，0=未知） */
+  collected_at?: number;
 }

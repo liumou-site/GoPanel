@@ -18,8 +18,17 @@ func (s *Service) SetNodes(nodes systemchecksvc.NodeLister) { s.nodes = nodes }
 
 // CheckOverview 体检总览（首页卡片数据源）。
 //
+// 默认读上一次体检结果（快照，跨重启保留），不触发采集——首页每次打开都
+// 重新 statfs 全部挂载点、逐节点发 agent 请求既慢又没必要。只有从来没有成功
+// 结果时才真正采一轮并落盘。
+//
 // 不返回 error：汇总层刻意做成「单节点失败只影响该行」，此处若再造一个
 // 几乎恒为 nil 的 error 返回值，调用方只会写出一个永不走到的分支。
 func (s *Service) CheckOverview() *systemchecksvc.NodeSummary {
-	return systemchecksvc.AggregateOverview(s.nodes)
+	return systemchecksvc.CachedOverview(s.nodes)
+}
+
+// RefreshCheckOverview 强制重新体检并落盘（首页卡片「重新体检」）。
+func (s *Service) RefreshCheckOverview() *systemchecksvc.NodeSummary {
+	return systemchecksvc.RefreshOverview(s.nodes)
 }

@@ -17,6 +17,7 @@ import { getSystemCheckNodes } from "@/api/system";
 import type { DashboardCheckSummary } from "@/types/dashboard/response";
 import type { SystemCheckNodeSummary } from "@/types/system/response";
 import { reportError } from "@/utils/error";
+import { formatDateTime } from "@/utils/format";
 import { gradeOf } from "@/views/SystemCheck/grade";
 import { nodeColumns } from "@/views/SystemCheck/nodes";
 
@@ -95,6 +96,12 @@ export default function CheckModal({
                 <Tag color="red">{data.failed} 台采集失败</Tag>
               ) : null}
             </Space>
+            {/* 展示的是上一次体检结果，把完成时间说清楚，避免被当成实时值 */}
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {data?.collected_at
+                ? `体检完成于 ${formatDateTime(data.collected_at)}（后台每小时自动体检一次；需要立即更新请在卡片上点「重新体检」）`
+                : "尚无体检记录（后台每小时自动体检一次）"}
+            </Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               等级取最低分节点（木桶口径），平均分不含采集失败的节点
             </Typography.Text>

@@ -5,20 +5,29 @@
  * 而体检卡片要展示的是「分值 + 等级 + 待处理条数」，还带自己的加载/失败语义。
  * 硬塞进同一份配置会把手感不同的两种卡片压成同一种样子。
  *
- * 卡面只放「一眼要不要处理」的信息：分值、等级、必须/建议处理条数。
- * 「几台参与、谁最低、每台什么情况」这类完整数据放进弹窗（CheckModal），
- * 首页首屏不该被一段说明文字和小字挤满。
- *
- * 数据来自 GET /dashboard/check（与体检页 /system/check/nodes 同源汇总）。
+ * 卡面只放「一眼要不要处理」的信息：分值、等级、必须/建议处理条数，以及
+ * **体检完成时间**。数据来自 GET /dashboard/check —— 该接口默认返回上一次
+ * 体检结果（服务端快照，跨重启保留），进首页不再触发采集；要看最新状态点
+ * 右上角「重新体检」（POST /dashboard/check）。
  */
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, Progress, Space, Tag, Typography } from "antd";
-import { SafetyCertificateOutlined } from "@ant-design/icons";
-import { getDashboardCheck } from "@/api";
+import {
+  Button,
+  Card,
+  Progress,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+  message,
+} from "antd";
+import { ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
+import { getDashboardCheck, refreshDashboardCheck } from "@/api";
 import type { DashboardCheckSummary } from "@/types/dashboard/response";
 import { reportError } from "@/utils/error";
+import { formatDateTime } from "@/utils/format";
 import { gradeOf } from "@/views/SystemCheck/grade";
 import CheckModal from "./CheckModal";
 
@@ -29,6 +38,8 @@ export default function CheckCard() {
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardCheckSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  /** 手动重新体检进行中（采集可能要等受管节点回话） */
+  const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -40,6 +51,18 @@ export default function CheckCard() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      setData(await refreshDashboardCheck());
+      message.success("体检完成");
+    } catch (e) {
+      message.error(reportError(e, "重新体检失败"));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const meta = gradeOf(data?.grade);
   const available = Boolean(data?.available);
@@ -58,7 +81,24 @@ export default function CheckCard() {
             体检总分
           </Space>
         }
-        extra={<Tag color={meta.color}>{meta.text}</Tag>}
+        extra={
+          <Space size={4}>
+            <Tag color={meta.color}>{meta.text}</Tag>
+            <Tooltip title="重新体检：采集本机与受管节点的最新状态">
+              <Button
+                size="small"
+                type="text"
+                icon={<ReloadOutlined />}
+                loading={refreshing}
+                onClick={(e) => {
+                  // 卡片整体点击会打开弹窗，按钮只做重新体检
+                  e.stopPropagation();
+                  void refresh();
+                }}
+              />
+            </Tooltip>
+          </Space>
+        }
       >
         <Space size="large" align="center" wrap>
           <Progress
@@ -81,6 +121,11 @@ export default function CheckCard() {
                 <Tag color="red">{data.failed} 台采集失败</Tag>
               ) : null}
             </Space>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {data?.collected_at
+                ? `体检完成于 ${formatDateTime(data.collected_at, "MM-DD HH:mm")}`
+                : "尚无体检记录"}
+            </Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               点击查看完整体检数据
             </Typography.Text>

@@ -14,6 +14,7 @@ package systemcheck
 import (
 	"sort"
 	"sync"
+	"time"
 )
 
 // NodeKind 体检来源类型。
@@ -49,6 +50,10 @@ type NodeSummary struct {
 	MinNode  string `json:"min_node"`
 	// Grade 总览等级：取最低分节点的等级（木桶口径，不取平均分的等级）
 	Grade string `json:"grade"`
+	// CollectedAt 本轮体检完成时间（Unix 秒，0=未知）。
+	// 首页默认展示上一次的体检快照，卡片据此显示「体检完成时间」，
+	// 用户不必每次进首页都触发一轮采集。
+	CollectedAt int64 `json:"collected_at"`
 }
 
 // NodeTarget 一个待采集的节点（由调用方给出，本包不依赖 hostnode 域）。
@@ -92,6 +97,7 @@ func AggregateNodes(targets []NodeTarget, fetch NodeFetchFunc) *NodeSummary {
 	wg.Wait()
 	out.Items = results
 	summarizeNodes(out)
+	out.CollectedAt = time.Now().Unix()
 	return out
 }
 

@@ -55,4 +55,7 @@ type CheckSummary struct {
 	Failed    int    `json:"failed"`    // 采集失败的节点数（离线 / 不可达）
 	Error     int    `json:"error"`     // 所有节点「必须处理」条数合计
 	Warning   int    `json:"warning"`   // 所有节点「建议处理」条数合计
+	// CollectedAt 本次体检完成时间（Unix 秒，0=从未体检过）。
+	// 首页展示的是上一次结果，卡片据此提示「体检完成时间」，避免被误读成实时值。
+	CollectedAt int64 `json:"collected_at"`
 }

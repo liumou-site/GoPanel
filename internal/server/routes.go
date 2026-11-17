@@ -64,6 +64,7 @@ import (
 	sshguardsvc "cnb.cool/liumou178/GoPanel/internal/service/sshguard"
 	storeSvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	sysinfosvc "cnb.cool/liumou178/GoPanel/internal/service/sysinfo"
+	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
@@ -129,6 +130,9 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 首页体检总分卡片的数据源：与体检页 /system/check/nodes 共用同一份汇总
 	// （service/systemcheck/overview.go），避免两处各算一遍导致数字对不上
 	dashboardSvc.SetNodes(hostNodes.CheckNodeLister())
+	// 体检快照定期刷新（每小时）：首页默认展示上一次结果、不随访问触发采集，
+	// 由这条后台循环保证快照不会长期停留在旧结论（启动时过期才补采）。
+	systemchecksvc.StartAutoRefresh(hostNodes.CheckNodeLister())
 	hostNodes.StartMonitor()
 	// 通知中心多节点判定：存在受管节点时前端为消息显示节点标签
 	// （hostnode 域与 notify 域不能互相 import，经注入解耦，同 SetChildNodeChecker 模式）

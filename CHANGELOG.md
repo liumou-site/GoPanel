@@ -22,6 +22,11 @@
    30 秒失败负缓存，避免列表反复 spawn 子进程。
 6. `app.toml` 导入导出往返与 `docs/store/spec.md` 同步补充 `version_arg`；
    Swagger 三份产物重新生成。
+7. 首页体检改为「读快照 + 后台定时刷新」：结果落盘 `data/system-check.json`
+   （跨重启保留），`GET /dashboard/check` 默认返回上一次结果并带
+   `collected_at`，进首页不再触发采集；新增 `POST /dashboard/check` 手动
+   「重新体检」，后台每小时自动体检一次更新快照（启动时过期才补采）。
+   卡片与弹窗显示体检完成时间，避免把缓存结论误读成实时值。
 
 ### 2026-11-16 前端依赖升到当前最新，antd v6 废弃 API 全量迁移
 

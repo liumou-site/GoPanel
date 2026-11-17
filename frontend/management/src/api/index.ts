@@ -62,7 +62,18 @@ export function toDashboardData(
  * 单独一个端点而不是并进 /dashboard/summary：summary 每次刷新首页都会调，
  * 而体检要真去采集各节点（本机读 30 秒缓存、受管节点走 agent 反代），
  * 合在一起会让整个首页跟着体检变慢。卡片自己按需加载、单独失败。
+ *
+ * 该接口默认返回**上一次体检结果**（服务端快照 + collected_at），不触发采集：
+ * 进首页不该等于做一次体检，需要最新结论时调 refreshDashboardCheck()。
  */
 export function getDashboardCheck(): Promise<DashboardCheckSummary> {
   return request<DashboardCheckSummary>({ url: "/dashboard/check" });
+}
+
+/** 首页「重新体检」：强制采集并更新快照，返回最新结果与完成时间 */
+export function refreshDashboardCheck(): Promise<DashboardCheckSummary> {
+  return request<DashboardCheckSummary>({
+    url: "/dashboard/check",
+    method: "POST",
+  });
 }

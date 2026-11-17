@@ -46,7 +46,31 @@ var overviewCache = struct {
 	at      time.Time
 }{}
 
-// AggregateOverview 汇总「本机 + 全部在线受管节点」的体检总览。
+// CachedOverview 首页默认路径：返回上一次体检结果，不触发采集。
+//
+// 首页卡片只需要「一眼健康度」，每次进首页都重新 statfs 全部挂载点、逐节点发
+// agent 请求既慢又没有意义。因此优先用快照（内存 → data/system-check.json）；
+// 只有在从来没有成功结果时才真正采一轮并落盘，保证首屏不至于空白。
+func CachedOverview(nodes NodeLister) *NodeSummary {
+	if summary := loadSnapshot(); summary != nil {
+		return summary
+	}
+	return RefreshOverview(nodes)
+}
+
+// RefreshOverview 强制重新采集并落盘（首页卡片「重新体检」）。
+//
+// 与 AggregateOverview 的区别：不看进程内 15 秒缓存——用户点了就真的采一轮。
+func RefreshOverview(nodes NodeLister) *NodeSummary {
+	overviewCache.mu.Lock()
+	defer overviewCache.mu.Unlock()
+	summary := aggregateOverviewLocked(nodes)
+	cacheOverviewLocked(summary)
+	saveSnapshot(summary)
+	return summary
+}
+
+// AggregateOverview 汇总「本机 + 全部在线受管节点」的体检总览（体检页等直采入口）。
 //
 // nodes 为 nil（未注入多主机节点能力 / 单机部署）时只体检本机，
 // 与「没有受管节点」的语义一致，不制造空节点行。
@@ -57,12 +81,18 @@ func AggregateOverview(nodes NodeLister) *NodeSummary {
 		return overviewCache.summary
 	}
 	summary := aggregateOverviewLocked(nodes)
-	// 一台都没采到时不写缓存：让恢复中的节点下一次请求就能被看到
+	cacheOverviewLocked(summary)
+	saveSnapshot(summary)
+	return summary
+}
+
+// cacheOverviewLocked 写入进程内短缓存（调用方持锁）。
+// 一台都没采到时不写：让恢复中的节点下一次请求就能被看到。
+func cacheOverviewLocked(summary *NodeSummary) {
 	if summary.Available > 0 {
 		overviewCache.summary = summary
 		overviewCache.at = time.Now()
 	}
-	return summary
 }
 
 // aggregateOverviewLocked 真正执行采集（调用方持缓存锁）。

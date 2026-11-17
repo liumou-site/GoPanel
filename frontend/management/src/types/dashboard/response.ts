@@ -113,6 +113,8 @@ export interface DashboardCheckSummary {
   error: number;
   /** 所有节点「建议处理」条数合计 */
   warning: number;
+  /** 本次体检完成时间（Unix 秒，0=从未体检过）；首页展示的是上一次结果，不是实时值 */
+  collected_at: number;
 }
 
 /** 首页聚合数据（资源统计 + 版本/授权信息） */

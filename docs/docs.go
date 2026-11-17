@@ -3838,7 +3838,7 @@ const docTemplate = `{
         },
         "/dashboard/check": {
             "get": {
-                "description": "返回「本机 + 全部在线受管节点」的体检分值总览：平均分、最低分节点、等级、\n各节点必须处理/建议处理条数合计与采集失败节点数。\n一台都没采到时 available=false（不返回好看的分数）。",
+                "description": "返回「本机 + 全部在线受管节点」的体检分值总览：平均分、最低分节点、等级、\n各节点必须处理/建议处理条数合计与采集失败节点数，以及本次体检完成时间\ncollected_at（Unix 秒）。\n**默认读上一次体检结果（快照），不触发采集**：只有从来没有成功结果时\n才真正采一轮；需要最新结论请调 POST /dashboard/check。\n一台都没采到时 available=false（不返回好看的分数）。",
                 "produces": [
                     "application/json"
                 ],
@@ -3846,6 +3846,24 @@ const docTemplate = `{
                     "dashboard"
                 ],
                 "summary": "首页体检总分",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "跳过缓存重新采集「本机 + 全部在线受管节点」，结果写入快照并返回，\n之后的 GET /dashboard/check 会直接展示这次结论与完成时间。\n采集耗时随节点数增长（单节点失败只影响该行），失败节点数见 failed。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dashboard"
+                ],
+                "summary": "首页重新体检",
                 "responses": {
                     "200": {
                         "description": "操作成功",

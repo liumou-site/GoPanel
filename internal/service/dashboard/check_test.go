@@ -1,10 +1,26 @@
 package dashboard
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
 )
+
+// TestMain 把体检快照指向临时文件：CheckOverview 会把结果落盘，
+// 不能让测试写进包目录的 data/，也不能读到上一次测试留下的旧快照。
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "gopanel-dashboard-check")
+	if err == nil {
+		systemchecksvc.SetSnapshotPathForTest(filepath.Join(dir, "system-check.json"))
+	}
+	code := m.Run()
+	if err == nil {
+		_ = os.RemoveAll(dir)
+	}
+	os.Exit(code)
+}
 
 // 单机部署（nodes=nil）时总览只含本机：这是 SetNodes/CheckOverview 的核心契约。
 func TestCheckOverviewSingleNode(t *testing.T) {
