@@ -163,6 +163,8 @@ func resolveConfigFile(cliValue string) string {
 		}
 	}
 	if filepath.Ext(path) == `` {
+		// #nosec G703 -- 配置文件路径来自运维显式指定的 CLI 参数 / GOPANEL_CONFIG，
+		// 不是外部请求可控输入；这里按设计允许指向任意目录下的配置文件。
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
 			path = filepath.Join(path, filepath.Base(config.DefaultConfigFile))
 		}
