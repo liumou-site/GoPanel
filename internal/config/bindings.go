@@ -80,8 +80,7 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_PATHGUARD_DIRS"}, "pathguard.dirs"},
 	// 后台任务日志文件保留份数（[task].max_log_files）
 	{[]string{EnvTaskMaxLogFiles}, "task.max_log_files"},
-	// 安装统计（[statistics] 段）：统计端启用开关 / 端口 / 数据共享开关 / 上报地址
-	{[]string{EnvStatisticsEnabled}, "statistics.enabled"},
+	// 安装统计（[statistics] 段）：统计端端口 / 数据共享开关 / 上报地址
 	{[]string{EnvStatisticsPort}, "statistics.port"},
 	{[]string{EnvStatisticsShare}, "statistics.share"},
 	{[]string{EnvStatisticsRemoteURL}, "statistics.remote_url"},

@@ -23,8 +23,8 @@ var EnvKeys = []string{
 	"GOPANEL_DB_USER", "GOPANEL_DB_PASSWORD", "GOPANEL_DB_NAME",
 	"GOPANEL_DB_PREFIX", "GOPANEL_DB_DEBUG", EnvDBPath,
 	"GOPANEL_LOG_LEVEL", "GOPANEL_LOG_FILE_LEVEL", "GOPANEL_LOG_OUTPUT", "GOPANEL_LOG_DIR",
-	// 安装统计：统计端开关 / 端口 / 数据共享 / 上报地址
-	EnvStatisticsEnabled, EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,
+	// 安装统计：统计端端口 / 数据共享 / 上报地址
+	EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,
 	"DB_TYPE", "DB_HOST", "DB_PORT", "DB_USER", "DB_NAME",
 	"DB_DATABASE", "DB_PASSWORD", "DB_PREFIX", "DB_DEBUG", "DB_PATH",
 }

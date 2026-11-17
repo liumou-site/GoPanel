@@ -1,0 +1,58 @@
+# ============================================================
+#  GoPanel 统计端 × PostgreSQL
+#
+#  启动：docker compose -f docker-compose.postgresql.yml up -d
+#  访问：http://<主机 IP>:12396/
+#
+#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics），
+#  只提供公共统计页 + /api/statistics/*（无管理员账号），只监听 12396。
+#  数据落在 PostgreSQL 的 gopanel_statistics 库（启动时自动建表）。
+# ============================================================
+name: gopanel-statistics-postgresql
+
+services:
+  statistics:
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    restart: unless-stopped
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      GOPANEL_STATISTICS_PORT: "12396"
+      GOPANEL_LOG_OUTPUT: console
+      GOPANEL_DB_TYPE: postgres
+      GOPANEL_DB_HOST: postgresql
+      GOPANEL_DB_PORT: "5432"
+      GOPANEL_DB_USER: ${POSTGRES_USER:-gopanel}
+      GOPANEL_DB_PASSWORD: ${POSTGRES_PASSWORD:-gopanel-change-me}
+      GOPANEL_DB_NAME: ${POSTGRES_DB:-gopanel_statistics}
+      GOPANEL_DB_RETRY: "10"
+      GOPANEL_DB_RETRY_INTERVAL: 3s
+    ports:
+      - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
+    volumes:
+      - ./data/statistics-postgresql:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  postgresql:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      POSTGRES_USER: ${POSTGRES_USER:-gopanel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gopanel-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-gopanel_statistics}
+    volumes:
+      - ./data/postgresql:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s

@@ -86,7 +86,11 @@ export default function UpgradeCheckPanel({
           ) : null}
         </div>
         {buildTimeText(info) ? <div>{buildTimeText(info)}</div> : null}
-        <div style={{ color: info?.has_update ? "#52c41a" : "#999" }}>
+        <div
+          style={{
+            color: info?.has_update ? "var(--success)" : "var(--text-2)",
+          }}
+        >
           {info?.message || "尚未获取版本信息"}
         </div>
         <Space>

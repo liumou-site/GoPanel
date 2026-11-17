@@ -65,20 +65,22 @@ fi
 #  2026-10-06 起两条门禁改用 gvt 官方检查镜像（check-go / check-frontend）。
 #  2026-11-10（「流水线仅产二进制」）曾把镜像构建实现整体删除并钉反向红线；
 #  2026-11-14 恢复 **docker 制品交付**（产品镜像，dev 滚动 :dev / tag 双标签
-#  :latest+:<版本>），红线改为「**只允许仓库根一个 Dockerfile**」：
-#  产品 Dockerfile 必须在位，其余任何 Dockerfile（工具链 / 依赖缓存等）
-#  仍一律判红；.dockerignore / gvt docker 配方 / GitHub 镜像工作流禁令保留。
+#  :latest+:<版本>），红线改为「**只允许仓库根两个产品 Dockerfile**」（2026-11-17：
+#  面板 / 统计端各一个镜像）：Dockerfile 与 Dockerfile.statistics 必须在位，
+#  其余任何 Dockerfile（工具链 / 依赖缓存等）仍一律判红；
+#  .dockerignore / gvt docker 配方 / GitHub 镜像工作流禁令保留。
 _dockerfiles="$(find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.Dockerfile' \) \
-	-not -path './.git/*' -not -path '*/node_modules/*' -not -path './Dockerfile' | sort)"
+	-not -path './.git/*' -not -path '*/node_modules/*' \
+	-not -path './Dockerfile' -not -path './Dockerfile.statistics' | sort)"
 if [ -n "$_dockerfiles" ]; then
-	bad "仓库内出现根 Dockerfile 之外的 Dockerfile：$_dockerfiles —— 镜像构建实现只允许产品镜像这一个入口（2026-11-14 恢复口径）"
+	bad "仓库内出现产品镜像之外的 Dockerfile：$_dockerfiles —— 镜像构建只允许面板 / 统计端两个入口"
 else
-	ok "仓库内无多余的 Dockerfile（仅根目录产品镜像一个入口）"
+	ok "仓库内无多余的 Dockerfile（仅 Dockerfile + Dockerfile.statistics 两个产品入口）"
 fi
-if [ -f "./Dockerfile" ]; then
-	ok "产品 Dockerfile 在位（./Dockerfile，多架构 manifest：amd64+arm64，目标架构零 RUN）"
+if [ -f "./Dockerfile" ] && [ -f "./Dockerfile.statistics" ]; then
+	ok "产品 Dockerfile 在位（面板 + 统计端，linux/arm64，直接 docker build）"
 else
-	bad "产品 Dockerfile 缺失 —— docker 制品线（dev / release 的 docker-image stage）无从构建"
+	bad "产品 Dockerfile 缺失（需要 ./Dockerfile 与 ./Dockerfile.statistics）—— docker 制品线无从构建"
 fi
 for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-docker-image.yml; do
 	if [ -e "$_ghost" ]; then
@@ -89,19 +91,30 @@ for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-do
 done
 # ── docker 制品线的在位断言（2026-11-14 恢复口径，防止悄悄下线）──
 if grep -q 'name: docker-image' .cnb/dev.yml 2>/dev/null; then
-	ok ".cnb/dev.yml 含 docker-image 流水线（push 线镜像 → 滚动 dev 标签）"
+	ok ".cnb/dev.yml 含 docker-image 流水线（push 线面板镜像 → 滚动 dev 标签）"
 else
 	bad ".cnb/dev.yml 缺 docker-image 流水线 —— push 线镜像交付断档"
 fi
+if grep -q 'name: docker-image-statistics' .cnb/dev.yml 2>/dev/null; then
+	ok ".cnb/dev.yml 含 docker-image-statistics 流水线（统计端镜像与面板并行）"
+else
+	bad ".cnb/dev.yml 缺 docker-image-statistics 流水线 —— 统计端镜像交付断档"
+fi
 if grep -q 'release-docker-image-cnb' .cnb/release.yml 2>/dev/null; then
-	ok ".cnb/release.yml 挂 docker-image stage（tag 线镜像 → latest + 版本双标签）"
+	ok ".cnb/release.yml 挂 docker-image stage（tag 线面板镜像 → latest + 版本双标签）"
 else
 	bad ".cnb/release.yml 缺 docker-image stage —— tag 线镜像交付断档"
 fi
-if grep -q 'PANEL_IMAGE' .cnb/env.yml && grep -q 'PANEL_IMAGE' scripts/cnb/image-env.sh; then
-	ok "镜像地址单点在位：.cnb/env.yml 与 image-env.sh 同源声明 PANEL_IMAGE"
+if grep -q 'release-docker-statistics-cnb' .cnb/release.yml 2>/dev/null; then
+	ok ".cnb/release.yml 挂统计端镜像 stage（并行流水线 → latest + 版本双标签）"
 else
-	bad "PANEL_IMAGE 未在 .cnb/env.yml / image-env.sh 双处同源声明 —— 镜像地址失去单点事实源"
+	bad ".cnb/release.yml 缺统计端镜像 stage —— tag 线统计端镜像交付断档"
+fi
+if grep -q 'PANEL_IMAGE' .cnb/env.yml && grep -q 'PANEL_IMAGE' scripts/cnb/image-env.sh &&
+	grep -q 'STATISTICS_IMAGE' .cnb/env.yml && grep -q 'STATISTICS_IMAGE' scripts/cnb/image-env.sh; then
+	ok "镜像地址单点在位：.cnb/env.yml 与 image-env.sh 同源声明 PANEL_IMAGE / STATISTICS_IMAGE"
+else
+	bad "PANEL_IMAGE / STATISTICS_IMAGE 未在 .cnb/env.yml / image-env.sh 双处同源声明 —— 镜像地址失去单点事实源"
 fi
 if [ -f scripts/cnb/docker-build-push.sh ]; then
 	# 凭据隔离必须收在脚本内（不依赖调用方记得设置）
@@ -110,10 +123,16 @@ if [ -f scripts/cnb/docker-build-push.sh ]; then
 	else
 		bad "docker-build-push.sh 缺 DOCKER_CONFIG 凭据隔离 —— 制品库登录态会落节点默认 ~/.docker"
 	fi
+	# 2026-11-17：只构建 arm64、普通 docker build；buildx 必须消失（反向红线）
 	if grep -v '^[[:space:]]*#' scripts/cnb/docker-build-push.sh | grep -q 'buildx'; then
-		ok "docker-build-push.sh 走 buildx 多架构（目标架构零 RUN，无 QEMU）"
+		bad "docker-build-push.sh 仍引用 buildx —— 2026-11-17 起要求直接 docker build（仅 arm64）"
 	else
-		bad "docker-build-push.sh 未使用 buildx —— 多架构 manifest 口径断裂"
+		ok "docker-build-push.sh 不再使用 buildx（arm64 构建机直接 docker build）"
+	fi
+	if grep -v '^[[:space:]]*#' scripts/cnb/docker-build-push.sh | grep -q 'TARGETARCH=arm64'; then
+		ok "docker-build-push.sh 固定 arm64 单架构（TARGETARCH=arm64）"
+	else
+		bad "docker-build-push.sh 未固定 arm64 —— 与「只构建 arm64」口径不符"
 	fi
 else
 	bad "scripts/cnb/docker-build-push.sh 缺失 —— dev / release 的 docker stage 无从执行"

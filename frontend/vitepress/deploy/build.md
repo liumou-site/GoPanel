@@ -1,12 +1,14 @@
 # 从源码构建
 
-> **入口有两个，互为等价的薄壳，任选其一**：
+> **两个独立入口，各对应一个二进制**：
 >
 > | 入口 | 构建命令 |
 > |------|----------|
-> | 仓库根 `main.go` | `go build -o GoPanel .` |
+> | 面板 / 客户端（仓库根 `main.go`） | `go build -o GoPanel .` |
+> | 统计端（`cmd/statistics`） | `go build -o GoPanel-statistics ./cmd/statistics` |
 >
-> 两者都只做转发，真正的启动编排在 `internal/app`，行为完全一致。
+> 面板启动编排在 `internal/app`，统计端在 `internal/statisticsapp`；
+> 统计端只提供公共统计页 + `/api/statistics/*`，监听 12396。
 
 ## 环境要求
 
@@ -28,11 +30,12 @@ go env -w GOPROXY=https://goproxy.cn,direct
 git clone https://cnb.cool/liumou178/GoPanel.git
 cd GoPanel
 
-# 1. 构建前端（产物 frontend/management/dist —— 正是 go:embed 的目标，无需复制）
+# 1. 构建前端（管理端产物 frontend/management/dist —— go:embed 的目标，无需复制）
 cd frontend/management && pnpm install --frozen-lockfile && pnpm run build && cd ../..
+# 统计端另需 frontend/statistics/dist 同样构建（它的入口单独嵌入该目录）
 
-# 2. 构建后端（前端产物被 go:embed 原地打进二进制）
-go build -o GoPanel .          # 唯一入口
+# 2. 构建面板（前端产物被 go:embed 原地打进二进制）
+go build -o GoPanel .
 ```
 
 跑起来：

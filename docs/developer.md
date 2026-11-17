@@ -48,8 +48,10 @@ func initModule() {
 
 ## Ⅱ、源码构建与本地启动
 
-> **唯一入口**：仓库根 `main.go`（`go build -o GoPanel .`），只做转发，
-> 真正的启动编排在 `internal/app`（参数解析见其 `cli.go`）。
+> **两个独立入口**：
+> - 面板 / 客户端：仓库根 `main.go`（`go build -o GoPanel .`），启动编排在 `internal/app`；
+> - 统计端：`cmd/statistics`（`go build -o GoPanel-statistics ./cmd/statistics`），
+>   启动编排在 `internal/statisticsapp`（公共统计页 + `/api/statistics/*`）。
 
 ### 环境
 
@@ -69,7 +71,8 @@ go env -w GOPROXY=https://goproxy.cn,direct   # 国内网络
 cd frontend/management && pnpm install --frozen-lockfile && pnpm run build && cd ../..
 
 # 2. 编译后端（SPA 经 go:embed 打进二进制，随二进制一起发布）
-go build -o GoPanel .        # 唯一入口（仓库根 main.go）
+go build -o GoPanel .        # 面板入口（仓库根 main.go）
+go build -o GoPanel-statistics ./cmd/statistics   # 统计端独立入口
 
 # 3. 运行（默认监听 12395）
 ./GoPanel
@@ -81,7 +84,8 @@ go build -o GoPanel .        # 唯一入口（仓库根 main.go）
 ### 常用命令
 
 ```bash
-go build -o GoPanel .     # 构建（根包，唯一入口）
+go build -o GoPanel .     # 构建面板（根包入口）
+go build -o GoPanel-statistics ./cmd/statistics  # 构建统计端独立入口
 go vet ./...                        # 静态检查
 go test ./...                       # 单元测试
 gvt hook -t                         # 提交前质量门禁（暂存文件）/ -a 全量

@@ -34,6 +34,8 @@ html[data-theme="light"] {
   --modal-rgb: 250 250 255;
   --modal-alpha: 0.82;
   --modal-alpha-floor: 0.55;
+  --modal-bg-strong: rgb(var(--modal-rgb) / 0.96);
+  --code-bg: rgba(18, 22, 38, 0.05);
   --tile-icon-rgb: 255 255 255;
   --tile-icon-alpha: 0.55;
   --halo: rgba(255, 255, 255, 0.9);
@@ -64,6 +66,8 @@ html[data-theme="dark"] {
   --modal-rgb: 20 23 36;
   --modal-alpha: 0.82;
   --modal-alpha-floor: 0.55;
+  --modal-bg-strong: rgb(var(--modal-rgb) / 0.96);
+  --code-bg: rgba(255, 255, 255, 0.06);
   --tile-icon-rgb: 255 255 255;
   --tile-icon-alpha: 0.1;
   --halo: rgba(0, 0, 0, 0.55);
@@ -150,6 +154,13 @@ a {
   box-shadow:
     var(--glass-shadow),
     inset 0 1px 0 var(--glass-highlight);
+}
+/* 体检弹窗信息密度高，用更实的主题表面，避免暗色下透出首页卡片影响读数 */
+.check-modal .ant-modal-content {
+  background: var(--modal-bg-strong);
+}
+.check-modal .ant-table-thead > tr > th {
+  background: var(--glass-bg-strong) !important;
 }
 .ant-dropdown .ant-dropdown-menu,
 .ant-select-dropdown,

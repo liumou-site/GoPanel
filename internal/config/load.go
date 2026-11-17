@@ -24,9 +24,9 @@ func applyConfigDefaults(v *viper.Viper) {
 	v.SetDefault("desktop.enabled", true)
 	v.SetDefault("desktop.auto_start_vnc", true)
 	// 安装统计数据共享默认**开启**（数据只含版本 / 架构 / 应用清单，不含业务数据），
-	// 管理员可在「系统设置 → 数据共享」关闭；统计端专用开关默认关闭（普通面板形态）。
+	// 管理员可在「系统设置 → 数据共享」关闭；统计端监听端口只在独立入口
+	// （cmd/statistics）里使用。
 	v.SetDefault("statistics.share", true)
-	v.SetDefault("statistics.enabled", false)
 	v.SetDefault("statistics.remote_url", DefaultStatisticsURL)
 	v.SetDefault("statistics.port", DefaultStatisticsPort)
 }

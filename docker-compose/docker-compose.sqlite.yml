@@ -1,0 +1,34 @@
+# ============================================================
+#  GoPanel 统计端 × SQLite
+#
+#  启动：docker compose -f docker-compose.sqlite.yml up -d
+#  访问：http://<主机 IP>:12396/
+#
+#  单容器、零外部依赖：数据库文件落在挂载目录的 gopanel.db。
+#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics），
+#  只提供公共统计页 + /api/statistics/*（无管理员账号），只监听 12396。
+#  适合小规模 / 单机自建统计端；备份直接拷贝 data/statistics-sqlite/。
+# ============================================================
+name: gopanel-statistics-sqlite
+
+services:
+  statistics:
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      GOPANEL_STATISTICS_PORT: "12396"
+      GOPANEL_LOG_OUTPUT: console
+      GOPANEL_DB_TYPE: sqlite
+      # 绝对路径：挂载卷根目录，备份 / 迁移只需拷这一个文件
+      GOPANEL_DB_PATH: /app/data/gopanel.db
+    ports:
+      - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
+    volumes:
+      - ./data/statistics-sqlite:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -48,7 +48,7 @@ export const nodeColumns: ColumnsType<SystemCheckNodeResult> = [
     render: (_: unknown, record) => {
       if (!record.status) return <Tag>采集失败</Tag>;
       const meta = gradeOf(record.report?.score?.grade);
-      return <Tag color={meta.color}>{meta.text}</Tag>;
+      return <Tag color={meta.tagColor}>{meta.text}</Tag>;
     },
   },
   {
@@ -96,7 +96,7 @@ export default function CheckNodesPanel({
       title="多节点体检总览"
       extra={
         <Space size={8} wrap>
-          <Tag color={meta.color}>总览 {meta.text}</Tag>
+          <Tag color={meta.tagColor}>总览 {meta.text}</Tag>
           <Typography.Text type="secondary">
             平均 {summary.available ? `${summary.avg_score} 分` : "—"}
           </Typography.Text>

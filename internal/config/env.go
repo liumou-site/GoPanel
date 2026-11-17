@@ -52,10 +52,8 @@ const (
 	// （后台任务日志文件保留份数，默认 200，超出删最旧一份完成轮转）
 	EnvTaskMaxLogFiles = "GOPANEL_TASK_MAX_LOG_FILES"
 
-	// EnvStatisticsEnabled statistics.enabled 的显式接线名
-	// （置 true/1 时本进程即统计端：提供公共统计页与上报接口）
-	EnvStatisticsEnabled = "GOPANEL_STATISTICS_ENABLED"
 	// EnvStatisticsPort statistics.port 的显式接线名（统计端监听端口，默认 12396）
+	// 仅统计端独立入口（cmd/statistics）使用；面板不监听该端口。
 	EnvStatisticsPort = "GOPANEL_STATISTICS_PORT"
 	// EnvStatisticsShare statistics.share 的显式接线名
 	// （数据共享总开关，默认开启；置 false/0/off 后主程序不再上报）

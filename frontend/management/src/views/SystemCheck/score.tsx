@@ -29,7 +29,7 @@ export default function CheckScorePanel({
       title="体检总分"
       extra={
         <Tooltip title="扣分制：满分 100，按体检项级别扣分，同一类别扣分有上限">
-          <Tag color={meta.color}>{meta.text}</Tag>
+          <Tag color={meta.tagColor}>{meta.text}</Tag>
         </Tooltip>
       }
     >

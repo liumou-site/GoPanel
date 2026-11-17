@@ -146,6 +146,6 @@
 }
 
 .host-temp-item__desc {
-  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+  color: var(--text-3);
   font-size: 12px;
 }

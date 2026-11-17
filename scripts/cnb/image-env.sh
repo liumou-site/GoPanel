@@ -7,10 +7,11 @@
 #    不再靠「构建时逐个探活 + 自动回退」去猜。
 #    地址直接写清楚，构建期零网络探测，结果确定。
 #
-#  用途（2026-09-30 起仅剩 CI 内部工具链，非交付物）：
-#    面板已**只以二进制交付**，不再制作 / 推送任何 Docker 镜像；
-#    这里的基础镜像仅用于门禁工具链容器与 build-binaries.sh 借
-#    go / node 的容器（MODE=docker 分支）。
+#  用途（2026-11-17 起：工具链 + 双产品镜像）：
+#    面板与统计端各交付一个 linux/arm64 镜像（PANEL_IMAGE /
+#    STATISTICS_IMAGE）；这里的基础镜像既用于门禁工具链容器与
+#    build-binaries.sh 借 go / node 的容器（MODE=docker 分支），
+#    也作为产品镜像 Dockerfile 的 BASE_IMAGE。
 #  因此本文件只做一件事：
 #    把 .cnb/env.yml 的 .images-cn.build（随 Pipeline env 注入）转成
 #    docker build / run 的 `--build-arg` 串（`$IMAGE_ARGS`）并导出镜像变量，各入口只需：
@@ -68,7 +69,10 @@ fi
 # 面板产品镜像（docker 制品线的推送目标，2026-11-14 恢复）。
 # 它是本仓库**产出**的镜像（其余都是消费的工具链镜像），push 线打 :dev 滚动
 # 标签、tag 线打 :latest + :<版本> 双标签；与 .cnb/env.yml 的 PANEL_IMAGE 同源。
+# 2026-11-17 起只构建 linux/arm64（组织 arm64 构建机直接 docker build，不用 buildx）。
 : "${PANEL_IMAGE:=docker.cnb.cool/liumou178/gopanel}"
+# 统计端产品镜像（独立入口 cmd/statistics；统计端只发镜像、不发二进制）。
+: "${STATISTICS_IMAGE:=docker.cnb.cool/liumou178/gopanel-statistics}"
 # Release 附件上传专用镜像（ISSUE #196 / #212）：
 # CNB 官方「附件」插件镜像的同步镜像（上游就是 node:20-alpine），
 # 内容归上游，本仓库不自建。
@@ -94,7 +98,7 @@ fi
 : "${GVT_CHECK_BACKEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 : "${GVT_CHECK_FRONTEND_IMAGE:=docker.cnb.cool/liumou_site/gvt/check-frontend:latest}"
 
-export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE PANEL_IMAGE
+export NODE_IMAGE GOLANG_IMAGE ALPINE_IMAGE ATTACHMENTS_IMAGE PANEL_IMAGE STATISTICS_IMAGE
 export GVT_CHECK_BACKEND_IMAGE GVT_CHECK_FRONTEND_IMAGE
 
 # ---------- 生成 --build-arg 串（需按空白分词展开，故用普通字符串）----------
@@ -109,6 +113,8 @@ print_images() {
   echo "[image-env] golang  = ${GOLANG_IMAGE:-<官方>}"
   echo "[image-env] alpine  = ${ALPINE_IMAGE:-<官方>}"
   echo "[image-env] attachments = ${ATTACHMENTS_IMAGE:-<官方>}"
+  echo "[image-env] panel  = ${PANEL_IMAGE:-<未设置>}"
+  echo "[image-env] statistics = ${STATISTICS_IMAGE:-<未设置>}"
   echo "[image-env] gvt-check-go  = ${GVT_CHECK_BACKEND_IMAGE:-<官方>}"
   echo "[image-env] gvt-check-frontend = ${GVT_CHECK_FRONTEND_IMAGE:-<官方>}"
 }

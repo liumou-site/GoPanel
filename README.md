@@ -359,4 +359,5 @@ FTP、云存储、用户角色权限体系等）**不再保留**，当前功能�
 - 仓库内文档：[应用商店规范](docs/store/spec.md) · [环境变量统一规范](docs/store/env-file.md) · [开发指引](docs/developer.md)
 
 > 从源码构建、交叉编译与开发细节见官网 [从源码构建](https://docs.gopanel.liumou.site/deploy/build)。
-> （2026-09-30 起仓库不再制作 / 推送任何 Docker 镜像，面板仅以二进制交付。）
+> （2026-11-14 起恢复 Docker 制品：面板 `gopanel` 与统计端
+> `gopanel-statistics` 各一个 linux/arm64 镜像；二进制发布仍只发面板。）

@@ -27,7 +27,7 @@ Go 单一二进制。
 | 类别 | 技术 |
 |------|------|
 | 语言 | Go 1.26 |
-| 入口 | 仓库根 `main.go`（`go build -o GoPanel .`），启动编排在 `internal/app` |
+| 入口 | 面板：仓库根 `main.go`（`go build -o GoPanel .`，编排在 `internal/app`）；统计端：`cmd/statistics`（`go build -o GoPanel-statistics ./cmd/statistics`，编排在 `internal/statisticsapp`） |
 | Web 框架 | gin |
 | 配置 / 日志 | viper / zap |
 | ORM | GORM |
@@ -67,9 +67,13 @@ handler → service → repository → model
 
 | 形态 | 产物 |
 |------|------|
-| 二进制 | `GoPanel-linux-{amd64,arm64}.tar.gz`（包内同名裸二进制；入口为根包，前端经 `go:embed` 嵌入） |
+| 二进制 | `GoPanel-linux-{amd64,arm64}.tar.gz`（仅面板；统计端不产出二进制发布），包内同名裸二进制，前端经 `go:embed` 嵌入 |
+| 容器镜像 | `docker.cnb.cool/liumou178/gopanel`（面板，`latest` / `dev`，linux/arm64）与 `docker.cnb.cool/liumou178/gopanel-statistics`（统计端，`latest` / `dev`，linux/arm64）；两个镜像各一条流水线并行构建 |
 
-> 2026-09-30 起仓库不再制作 / 推送任何 Docker 镜像（原 `backend` / `frontend` / `allinone` 等镜像与编排文件已删除）；面板自身的容器部署形态已移除。
+> 2026-09-30 曾移除 Docker 镜像制作，2026-11-14 已恢复 docker 制品交付
+> （根 `Dockerfile` / `Dockerfile.statistics` + `scripts/cnb/docker-build-push.sh`）；
+> 2026-11-17 起只构建 linux/arm64、直接 `docker build`（不再使用 buildx），
+> 统计端只发镜像、不发二进制；六套数据库编排见仓库 `docker-compose/` 目录。
 
 ## 相关
 

@@ -1,0 +1,61 @@
+# ============================================================
+#  GoPanel 统计端 × MariaDB
+#
+#  启动：docker compose -f docker-compose.mariadb.yml up -d
+#  访问：http://<主机 IP>:12396/
+#
+#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics）。
+#  MariaDB 与 MySQL 同协议：GOPANEL_DB_TYPE=mariadb 会在代码里归一化为
+#  mysql 驱动，连接方式与 MySQL 完全一致。
+# ============================================================
+name: gopanel-statistics-mariadb
+
+services:
+  statistics:
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      GOPANEL_STATISTICS_PORT: "12396"
+      GOPANEL_LOG_OUTPUT: console
+      GOPANEL_DB_TYPE: mariadb
+      GOPANEL_DB_HOST: mariadb
+      GOPANEL_DB_PORT: "3306"
+      GOPANEL_DB_USER: ${MARIADB_USER:-gopanel}
+      GOPANEL_DB_PASSWORD: ${MARIADB_PASSWORD:-gopanel-change-me}
+      GOPANEL_DB_NAME: ${MARIADB_DATABASE:-gopanel_statistics}
+      GOPANEL_DB_CHARSET: utf8mb4
+      GOPANEL_DB_RETRY: "10"
+      GOPANEL_DB_RETRY_INTERVAL: 3s
+    ports:
+      - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
+    volumes:
+      - ./data/statistics-mariadb:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  mariadb:
+    image: ${MARIADB_IMAGE:-mariadb:11.4}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-root-change-me}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-gopanel_statistics}
+      MARIADB_USER: ${MARIADB_USER:-gopanel}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-gopanel-change-me}
+    volumes:
+      - ./data/mariadb:/var/lib/mysql
+    healthcheck:
+      # 官方镜像自带健康检查脚本：等连接可用且 InnoDB 初始化完成
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s

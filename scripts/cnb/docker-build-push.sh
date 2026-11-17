@@ -1,24 +1,52 @@
 #!/bin/sh
-# docker-build-push.sh 构建并推送面板多架构镜像（amd64 + arm64 → manifest list）。
+# docker-build-push.sh —— 在组织 arm64 构建机上直接 docker build + push 产品镜像。
 #
-# 用法：docker-build-push.sh <镜像:tag> [镜像:tag ...]
-#   dev 线（push）：docker-build-push.sh "$PANEL_IMAGE:dev"          —— 滚动覆盖
-#   tag 线        ：docker-build-push.sh "$PANEL_IMAGE:latest" "$PANEL_IMAGE:$版本"
+# 用法：
+#   docker-build-push.sh <panel|statistics> <镜像:tag> [镜像:tag ...]
 #
-# 前置条件：
-#   dist/GoPanel-linux-amd64 与 dist/GoPanel-linux-arm64 裸二进制已就绪
-#   （build-binaries.sh 需带 BINARY_PACK=0 或 BINARY_KEEP_RAW=1）；
-#   CNB_TOKEN 在环境里（流水线自动注入），用于制品库 docker login。
+#   push 线（master）：docker-build-push.sh panel      "$PANEL_IMAGE:dev"
+#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:dev"
+#   tag 线           ：docker-build-push.sh panel      "$PANEL_IMAGE:latest" "$PANEL_IMAGE:$版本"
+#                     docker-build-push.sh statistics "$STATISTICS_IMAGE:latest" "$STATISTICS_IMAGE:$版本"
 #
-# 口径（与仓库既有红线一致）：
-#   · 登录凭据隔离：DOCKER_CONFIG 指向一次性目录，登录态不落节点默认 ~/.docker
-#     （check-dev-multistage 的「裸 docker login」门禁要求，2026-11-12 起）；
-#   · 目标架构零 RUN：Dockerfile 的 RUN 只在 BUILDPLATFORM（证书准备），
-#     多平台构建不需要 QEMU / binfmt；
-#   · buildx 不可用**明确报错**，不静默降级成单架构（多架构 manifest 是承诺）。
+# 口径（2026-11-17 用户拍板）：
+#   · **只构建 linux/arm64**：构建机本身就是 arm64，直接 `docker build`；
+#     不声明 --platform、不创建多平台 builder、不产出 manifest list；
+#   · 一个目标一个镜像：panel → Dockerfile + GoPanel-linux-arm64；
+#     statistics → Dockerfile.statistics + GoPanel-statistics-linux-arm64；
+#   · 登录凭据隔离：DOCKER_CONFIG 指向一次性目录，登录态不落节点默认 ~/.docker；
+#   · 构建后校验镜像 Architecture=arm64，避免在非 arm64 节点上产出错架构还推上去。
+#
+# 前置：dist/<对应裸二进制> 已就绪（build-binaries.sh 用 BINARY_PACK=0 产出），
+#       CNB_TOKEN 在环境里（流水线自动注入），用于制品库 docker login。
 set -eu
 
-[ "$#" -ge 1 ] || { echo "用法: $0 <镜像:tag> [镜像:tag ...]" >&2; exit 1; }
+usage() {
+	echo "用法: $0 <panel|statistics> <镜像:tag> [镜像:tag ...]" >&2
+}
+
+[ "$#" -ge 2 ] || { usage; exit 1; }
+_target="$1"
+shift
+
+case "$_target" in
+	panel)
+		_dockerfile="Dockerfile"
+		_binary="GoPanel-linux-arm64"
+		_entry="/app/GoPanel"
+		;;
+	statistics)
+		_dockerfile="Dockerfile.statistics"
+		_binary="GoPanel-statistics-linux-arm64"
+		_entry="/app/GoPanel-statistics"
+		;;
+	*)
+		echo "未知构建目标: $_target（只支持 panel / statistics）" >&2
+		usage
+		exit 1
+		;;
+esac
+
 for _tag in "$@"; do
 	case "$_tag" in
 		*:* ) ;;
@@ -29,50 +57,60 @@ done
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO_ROOT"
 
-# ---- 前置检查：产物与 buildx（缺了明确报错，不降级） ----
-for _arch in amd64 arm64; do
-	[ -f "dist/GoPanel-linux-$_arch" ] || {
-		echo "缺少 dist/GoPanel-linux-$_arch —— 构建段需带 BINARY_PACK=0（dev 线）或 BINARY_KEEP_RAW=1（tag 线）" >&2
+# ---- 架构闸门：本脚本的承诺就是 arm64 单架构 ----
+_arch="$(uname -m)"
+case "$_arch" in
+	arm64|aarch64) ;;
+	*)
+		echo "当前节点架构是 $_arch，本流水线只构建 linux/arm64，不使用多平台构建/QEMU。" >&2
+		echo "请在组织 arm64 构建机上运行（runner.tags 含 arm64）。" >&2
 		exit 1
-	}
-done
-command -v docker >/dev/null 2>&1 || { echo "节点没有 docker，无法构建镜像" >&2; exit 1; }
-docker buildx version >/dev/null 2>&1 || {
-	echo "节点缺少 docker buildx 插件 —— 多架构镜像构建需要它（安装：发行版包 docker-buildx 或" >&2
-	echo "  https://docs.docker.com/build/install-buildx/）" >&2
+		;;
+esac
+
+[ -f "dist/$_binary" ] || {
+	echo "缺少 dist/$_binary —— 编译段需带 BINARY_TARGET=$_target BINARY_PACK=0" >&2
 	exit 1
 }
+[ -f "$_dockerfile" ] || { echo "缺少 $_dockerfile" >&2; exit 1; }
+command -v docker >/dev/null 2>&1 || { echo "节点没有 docker，无法构建镜像" >&2; exit 1; }
 [ -n "${CNB_TOKEN:-}" ] || { echo "缺少 CNB_TOKEN（流水线自动注入；本地手动跑需自行提供制品库令牌）" >&2; exit 1; }
 
-# ---- 构建上下文：裸二进制的最小临时目录（无需 .dockerignore） ----
+# ---- 构建上下文：只放本次要 COPY 的裸二进制（无需 .dockerignore） ----
 _context="$(mktemp -d)"
 _docker_config="$(mktemp -d)"
 trap 'rm -rf "$_context" "$_docker_config"' EXIT
-cp dist/GoPanel-linux-amd64 dist/GoPanel-linux-arm64 "$_context"/
+cp "dist/$_binary" "$_context"/
 export DOCKER_CONFIG="$_docker_config"
 
 # ---- 制品库登录（凭据隔离；用完即登出，临时配置目录随 trap 删除） ----
 echo "$CNB_TOKEN" | docker login docker.cnb.cool -u cnb --password-stdin
 
-# ---- builder：多平台需要 docker-container driver；名字固定、幂等创建 ----
-_builder=gopanel-multiarch
-if ! docker buildx inspect "$_builder" >/dev/null 2>&1; then
-	docker buildx create --name "$_builder" --driver docker-container --use >/dev/null
-fi
-docker buildx use "$_builder"
-
-# ---- 构建并推送（--push 直接推 manifest list） ----
+# ---- 单架构 docker build（普通 builder，不创建多平台 builder） ----
 _tag_args=""
 for _tag in "$@"; do
 	_tag_args="$_tag_args --tag $_tag"
 done
+
+echo "[docker-build-push] 目标=$_target 镜像=$* 架构=linux/arm64 入口=$_entry"
 # shellcheck disable=SC2086
-docker buildx build \
-	--platform linux/amd64,linux/arm64 \
+docker build \
 	--build-arg BASE_IMAGE="${ALPINE_IMAGE:-alpine:3}" \
+	--build-arg TARGETARCH=arm64 \
 	$_tag_args \
-	--push \
-	-f Dockerfile "$_context"
+	-f "$_dockerfile" "$_context"
+
+# 明确校验产物架构，防止错架构镜像被推上去
+_first_tag="$1"
+_image_arch="$(docker image inspect --format '{{.Architecture}}' "$_first_tag")"
+[ "$_image_arch" = "arm64" ] || {
+	echo "镜像架构为 $_image_arch，期望 arm64 —— 拒绝推送" >&2
+	exit 1
+}
+
+for _tag in "$@"; do
+	docker push "$_tag"
+done
 
 docker logout docker.cnb.cool >/dev/null 2>&1 || true
-echo "镜像已推送：$*"
+echo "镜像已推送（arm64）：$*"

@@ -9,36 +9,58 @@
   不采集站点域名、访问日志、配置内容或任何业务数据。
 - 管理员可在「系统设置 → 数据共享」随时关闭；关闭后立即停发（已上报的聚合数据不会因此删除）。
 - 商店页可以按「安装次数」排序，数据来自统计端（未接统计端时静默回退按名称排序）。
-- 统计端与面板是**同一个二进制**的两种形态，由 `[statistics] enabled` 开关区分。
+- 统计端与面板是**两个入口、两个二进制**：面板负责上报，统计端
+  （`cmd/statistics` → `GoPanel-statistics`）只负责接收与展示。
 
 ## 部署形态
 
+### 面板：参与数据共享（默认）
+
 ```toml
-# 面板形态（默认）：自己上报，但不提供服务端页面
 [statistics]
-enabled = false        # 不开统计端
 share = true           # 参与数据共享（默认开启，可在网页端关闭）
 remote_url = "https://statistics.gopanel.liumou.site"
 ```
 
-```toml
-# 统计端形态：提供公共统计页 + /api/statistics/*
-[statistics]
-enabled = true
-port = 12396           # 与面板端口分开，同机部署也不抢端口
+面板进程**不监听统计端口**，也不对外提供统计页。
+
+### 统计端：独立入口
+
+统计端不在面板入口里运行，而是独立的 `GoPanel-statistics`：
+
+```bash
+# 源码构建（本地调试用）
+go build -o GoPanel-statistics ./cmd/statistics
+./GoPanel-statistics            # 默认读 /etc/gopanel/config.toml，缺失时由环境变量驱动
 ```
 
-环境变量（优先于配置文件）：
+发布形态：统计端**不产出二进制发布**，只提供独立 Docker 镜像
+`docker.cnb.cool/liumou178/gopanel-statistics`（默认入口
+`/app/GoPanel-statistics`，只监听 12396）。面板镜像是另一个
+`docker.cnb.cool/liumou178/gopanel`（`/app/GoPanel`，监听 12395）。
+
+统计端仍使用与面板相同的配置结构，只需要数据库和统计端口：
+
+```toml
+[db]
+type = "sqlite"        # 或 mysql / mariadb / postgres
+file = "data/gopanel.db"
+
+[statistics]
+port = 12396           # 统计端监听端口
+```
+
+环境变量（优先于配置文件，统计端口仅统计端入口使用）：
 
 | 变量 | 含义 | 缺省 |
 | --- | --- | --- |
-| `GOPANEL_STATISTICS_ENABLED` | 本进程是否作为统计端 | `false` |
 | `GOPANEL_STATISTICS_PORT` | 统计端监听端口 | `12396` |
-| `GOPANEL_STATISTICS_SHARE` | 数据共享总开关 | `true` |
-| `GOPANEL_STATISTICS_REMOTE_URL` | 上报目标统计端地址 | 官方地址 |
+| `GOPANEL_STATISTICS_SHARE` | 数据共享总开关（面板侧） | `true` |
+| `GOPANEL_STATISTICS_REMOTE_URL` | 上报目标统计端地址（面板侧） | 官方地址 |
 
-> 统计端启动时同样会建库迁移（`stat_installation` / `stat_app_install` / `stat_notice`），
-> 所以 `db.*` 配置对它同样生效。
+> 统计端启动时会建库迁移（`stat_installation` / `stat_app_install` / `stat_notice`），
+> 所以 `db.*` 配置对它同样生效。`docker-compose/` 目录提供了 MySQL、MariaDB、
+> PostgreSQL、SQLite、TiDB 与外部数据库六套现成编排。
 
 ## 上报口径
 

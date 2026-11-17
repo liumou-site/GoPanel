@@ -221,7 +221,7 @@
 }
 
 .daemon-restart-step-detail {
-  color: var(--ant-color-text-secondary, #8c8c8c);
+  color: var(--text-2);
   font-size: 12px;
   word-break: break-all;
 }
@@ -235,7 +235,7 @@
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
-  background: var(--ant-color-fill-quaternary, #fafafa);
+  background: var(--code-bg);
   border-radius: 4px;
 }
 
@@ -257,7 +257,7 @@
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
-  background: var(--ant-color-fill-quaternary, #fafafa);
+  background: var(--code-bg);
   border-radius: 4px;
 }
 

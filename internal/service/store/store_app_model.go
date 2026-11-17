@@ -6,19 +6,25 @@
 package service
 
 import (
+	"context"
 	"strings"
 	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
-// fetchStoreApp 拉取并解析索引中声明的一个应用
+// fetchStoreApp 拉取并解析索引中声明的一个应用（兼容入口，不施加源级超时）。
 func (s *StoreService) fetchStoreApp(repo *storedata.Repo, raw *StoreRaw, entry StoreEntry) (*StoreAppSpec, error) {
+	return s.fetchStoreAppContext(context.Background(), repo, raw, entry)
+}
+
+// fetchStoreAppContext 在给定上下文内拉取并解析索引中声明的一个应用。
+func (s *StoreService) fetchStoreAppContext(ctx context.Context, repo *storedata.Repo, raw *StoreRaw, entry StoreEntry) (*StoreAppSpec, error) {
 	file := strings.TrimSpace(entry.File)
 	if file == `` {
 		file = entry.Ident + `.toml`
 	}
-	appRaw, err := s.fetchStoreFile(repo, file)
+	appRaw, err := s.fetchStoreFileContext(ctx, repo, file)
 	if err != nil {
 		return nil, err
 	}

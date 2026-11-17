@@ -55,6 +55,7 @@ export default function CheckModal({
       onCancel={onClose}
       title="系统体检"
       width={780}
+      className="check-modal"
       footer={[
         <Button key="detail" type="primary" onClick={onOpenDetail}>
           查看逐条明细
@@ -79,7 +80,7 @@ export default function CheckModal({
           />
           <Space orientation="vertical" size={6}>
             <Space size={6} wrap>
-              <Tag color={meta.color}>{meta.text}</Tag>
+              <Tag color={meta.tagColor}>{meta.text}</Tag>
               <Typography.Text type="secondary">{meta.tip}</Typography.Text>
             </Space>
             <Typography.Text>

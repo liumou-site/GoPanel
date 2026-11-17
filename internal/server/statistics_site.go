@@ -1,8 +1,9 @@
 // statistics_site.go 统计端（statistics 形态）的引擎装配。
 //
-// 统计端与面板共用同一个二进制与同一份配置，差异只落在「这个进程对外提供什么」：
+// 统计端与面板是**两个入口**（cmd/statistics 与仓库根 main.go），本文件只负责
+// 统计端进程的引擎装配。差异只落在「这个进程对外提供什么」：
 //   - 面板：管理端 SPA（frontend.Assets）+ 全部业务接口（routes.go）；
-//   - 统计端：公共统计页（frontend.StatisticsAssets）+ /api/statistics/*。
+//   - 统计端：公共统计页（frontend/statistics.Assets）+ /api/statistics/*。
 //
 // 统计端**没有管理员账号**：没有登录路由、没有鉴权中间件、没有写业务数据的接口，
 // 因此这里刻意只挂「访问日志 / panic 恢复 / 安全响应头 / 请求 ID」四个与安全无关

@@ -1,4 +1,4 @@
-// GoPanel 根入口（薄壳）。
+// GoPanel 根入口（面板 / 客户端，薄壳）。
 //
 // 用法：
 //
@@ -7,6 +7,10 @@
 //	gopanel -config config/config.toml  # 同上（长参数形式）
 //	gopanel -version                    # 输出版本
 //	gopanel -node-join=<地址> -node-token=<令牌>  # 把本机注册为某主节点的子节点
+//
+// 统计端不在本入口：它是独立二进制 cmd/statistics（go build -o GoPanel-statistics
+// ./cmd/statistics），只提供公共统计页 + /api/statistics/*。两个入口各自嵌入
+// 自己的前端产物，互不加载对方的资源。
 //
 // 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
 //   - 环境变量优先：GOPANEL_CONFIG / GOPANEL_CONFIG_FILE（以及旧名
@@ -19,13 +23,13 @@
 //     不会静默退化成「按默认方式启动服务」。
 //   - 帮助信息仍可用：-h / --help / help。
 //
-// 本文件只做两件事：解析入口参数、把前端 SPA 交给 internal/app 启动编排。
+// 本文件只做两件事：解析入口参数、把管理端 SPA 交给 internal/app 启动编排。
 //   - SPA 嵌入在 frontend 包（frontend/embed.go，`//go:embed all:management/dist`），
 //     因此「前端产物 → embed 目录」不需要任何复制：vite 输出什么，嵌入的就是什么。
 //   - 前端 HTTP 处理器在 internal/handler/frontend（只依赖 gin），资源由本文件注入，
 //     因此「根包 → internal/server → 根包」的 import cycle 不会出现。
 //
-// 唯一构建入口：go build -o GoPanel .
+// 面板构建入口：go build -o GoPanel .
 //
 // Swagger 接口文档（swag init -g main.go -o docs --parseDependency --parseInternal）：
 // 文档信息注解集中在 internal/app/app.go，各接口的 @Summary/@Router 注解就近写在各 handler 上；
@@ -37,16 +41,11 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/app"
 )
 
-// assets SPA 文件系统：go:embed 的管理端产物（frontend.Assets()），
-// 由 internal/app 透传给 internal/server 注册到 NoRoute
+// assets 管理端 SPA 文件系统：go:embed 的管理端产物（frontend.Assets()），
+// 由 internal/app 透传给 internal/server 注册到 NoRoute。
 var assets = frontend.Assets()
-
-// statsAssets 统计站 SPA 文件系统：统计端形态（[statistics] enabled）下
-// 由它提供公共统计页；面板形态不使用（面板自己那套是 assets）。
-var statsAssets = frontend.StatisticsAssets()
 
 func main() {
 	app.SetAssets(assets)
-	app.SetStatisticsAssets(statsAssets)
 	app.Main()
 }

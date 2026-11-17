@@ -1,0 +1,68 @@
+# ============================================================
+#  GoPanel 统计端 × MySQL
+#
+#  启动：docker compose -f docker-compose.mysql.yml up -d
+#  访问：http://<主机 IP>:12396/
+#
+#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics）：
+#  只提供公共统计页 + /api/statistics/*（无管理员账号），只监听 12396。
+#  数据（上报聚合 + 应用清单）落在 MySQL 的 gopanel_statistics 库。
+#
+#  首次启动顺序：MySQL 初始化 → 健康检查通过 → 统计端启动并自动建表。
+# ============================================================
+name: gopanel-statistics-mysql
+
+services:
+  statistics:
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      # 统计端监听端口（与面板无共用进程，这里只起统计端）
+      GOPANEL_STATISTICS_PORT: "12396"
+      # 容器里日志走 stdout（docker logs），不额外写文件
+      GOPANEL_LOG_OUTPUT: console
+      # 数据库：建表迁移由统计端启动时自动执行
+      GOPANEL_DB_TYPE: mysql
+      GOPANEL_DB_HOST: mysql
+      GOPANEL_DB_PORT: "3306"
+      GOPANEL_DB_USER: ${MYSQL_USER:-gopanel}
+      GOPANEL_DB_PASSWORD: ${MYSQL_PASSWORD:-gopanel-change-me}
+      GOPANEL_DB_NAME: ${MYSQL_DATABASE:-gopanel_statistics}
+      GOPANEL_DB_CHARSET: utf8mb4
+      # 数据库容器晚于本进程就绪时的建连重试（默认次数偏少）
+      GOPANEL_DB_RETRY: "10"
+      GOPANEL_DB_RETRY_INTERVAL: 3s
+    ports:
+      # 同一时间只跑一个数据库变体；并行调试时用 GOPANEL_STATISTICS_PORT 换端口
+      - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
+    volumes:
+      - ./data/statistics-mysql:/app/data
+    healthcheck:
+      # 统计端自带 /healthz（不查库），能返回 200 即视为可用
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  mysql:
+    image: ${MYSQL_IMAGE:-mysql:8.4}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-change-me}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gopanel_statistics}
+      MYSQL_USER: ${MYSQL_USER:-gopanel}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gopanel-change-me}
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'mysqladmin ping -h 127.0.0.1 -u root -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s

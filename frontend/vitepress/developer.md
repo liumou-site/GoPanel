@@ -7,9 +7,11 @@
 
 | 目录 | 内容 |
 |------|------|
-| `./` | 程序入口薄壳（`go build -o GoPanel .`），转发到 `internal/app` |
+| `./` | 面板入口薄壳（`go build -o GoPanel .`），转发到 `internal/app` |
+| `cmd/statistics/` | 统计端独立入口（`go build -o GoPanel-statistics ./cmd/statistics`），编排在 `internal/statisticsapp` |
 | `internal/` | 后端业务代码（handler / service / repository / model 分层） |
-| `internal/app/` | **启动编排唯一实现**：参数解析、配置加载、库迁移、服务启动 |
+| `internal/app/` | 面板启动编排：参数解析、配置加载、库迁移、服务启动 |
+| `internal/statisticsapp/` | 统计端启动编排：配置加载、库迁移、公共统计页 + `/api/statistics/*` |
 | `internal/bootstrap/` | 版本号与构建信息注入 |
 | `frontend/management/` | 管理后台 React SPA（`pnpm run build` 的输出即 go:embed 目标） |
 | `frontend/embed.go` | `//go:embed all:management/dist` 原地嵌入 SPA 产物（不用 `../`，无复制） |
@@ -23,14 +25,15 @@
 
 需要 Go ≥ 1.26。
 
-程序入口有两处薄壳，都转发到 `internal/app`：
+程序有两个独立入口，各自对应一个二进制：
 
 ```bash
 export GOPROXY=https://goproxy.cn,direct
 
-go build -o GoPanel .       # 仓库根（唯一入口）
-go vet ./...                # 静态检查
-go test ./...               # 单元测试
+go build -o GoPanel .                            # 面板（仓库根 main.go）
+go build -o GoPanel-statistics ./cmd/statistics  # 统计端（公共统计页 + 统计接口）
+go vet ./...                                     # 静态检查
+go test ./...                                    # 单元测试
 ```
 
 > ⚠️ `go build` 请带 `-o`：裸跑 `go build` / `go build ./...` 会在根目录留下一个

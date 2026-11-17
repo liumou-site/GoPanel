@@ -58,8 +58,8 @@ func (s *StoreService) EnsureOfficialRepo() *storedata.Repo {
 	return repo
 }
 
-// SyncRepoAsync 后台静默同步仓库源（服务启动流程调用）。
-// 复用仓库同步的 panic 保护与错误落库逻辑，失败不阻断启动。
+// SyncRepoAsync 后台静默同步仓库源（需要绕过每日调度立即拉取时调用）。
+// 复用仓库同步的 panic 保护与错误落库逻辑，失败不阻断调用方。
 func (s *StoreService) SyncRepoAsync(repo *storedata.Repo) {
 	if repo == nil {
 		return

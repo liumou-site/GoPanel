@@ -1,8 +1,10 @@
 # ============================================================
 #  tag 发布各构建 Stage 片段（仅作 !reference 引用源）
 #
-#  被 .cnb/release.yml 的 stages 引用：
-#    check-mirror / build-binaries / docker-image / upload-release-assets
+#  被 .cnb/release.yml 引用：
+#    · 主线：check-mirror / build-binaries / docker-image / upload-release-assets
+#    · 并行统计端线：build-statistics-image-binary / docker-image-statistics
+#      （统计端不产出二进制发布，只编 arm64 裸二进制供镜像 COPY）
 #  （2026-09-30 曾移除 Docker 镜像制作；2026-11-14 恢复 docker 制品交付，
 #    新增 .release-docker-image-cnb：build-binaries 之后复用裸二进制出镜像，
 #    双标签 :latest + :<版本>。原 buildx 多架构镜像片段不复辟——镜像构建
@@ -38,6 +40,8 @@
     BUILD_VERSION="$CNB_BRANCH" \
     BUILD_DATE="$BUILD_DATE" \
     GIT_COMMIT="$CNB_COMMIT" \
+    BINARY_TARGET=panel \
+    FRONTEND_APPS=frontend/management \
     BINARY_KEEP_RAW=1 \
       bash scripts/cnb/build-binaries.sh
     ls -lh dist/
@@ -86,10 +90,11 @@
       -v "$PWD/dist:$PWD/dist" -w "$PWD/dist" \
       "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
-# docker 制品：复用 build-binaries 的裸二进制出多架构镜像。
+# docker 制品（面板）：复用 build-binaries 保留的 arm64 裸二进制。
 # 双标签：:latest（滚动，与 git:release 的 latest: true 对齐）+ :<tag 小写>
-# （版本标签，随 Release 永久保留）。构建推送细节收在
-# scripts/cnb/docker-build-push.sh（buildx、凭据隔离、目标架构零 RUN）。
+# （版本标签，随 Release 永久保留）。
+# 2026-11-17 起只构建 linux/arm64：构建机本身是 arm64，直接 docker build，
+# 不创建 buildx builder、不产出多架构 manifest（细节收在 docker-build-push.sh）。
 .release-docker-image-cnb:
   name: docker-image
   script: |
@@ -97,6 +102,36 @@
     . scripts/cnb/mirror-env.sh
     . scripts/cnb/image-env.sh
     . scripts/cnb/release-prepare.sh
-    [ -f dist/GoPanel-linux-amd64 ] || { echo "缺少裸二进制 —— build-binaries 段需带 BINARY_KEEP_RAW=1" >&2; exit 1; }
-    bash scripts/cnb/stage-time.sh "构建并推送镜像（latest + ${TAG_LOWER}）" \
-      bash scripts/cnb/docker-build-push.sh "$PANEL_IMAGE:latest" "$PANEL_IMAGE:$TAG_LOWER"
+    [ -f dist/GoPanel-linux-arm64 ] || { echo "缺少面板 arm64 裸二进制 —— build-binaries 段需带 BINARY_KEEP_RAW=1" >&2; exit 1; }
+    bash scripts/cnb/stage-time.sh "构建并推送面板镜像（arm64：latest + ${TAG_LOWER}）" \
+      bash scripts/cnb/docker-build-push.sh panel "$PANEL_IMAGE:latest" "$PANEL_IMAGE:$TAG_LOWER"
+
+# 统计端镜像（独立入口 cmd/statistics）：tag 线单独一条并行流水线执行。
+# 统计端**不产出二进制发布**，这里只编 arm64 裸二进制供镜像 COPY，产物不进 Release 附件。
+.release-build-statistics-cnb:
+  name: build-statistics-image-binary
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    . scripts/cnb/release-prepare.sh
+    env FRONTEND_DIRS=frontend/statistics \
+      bash scripts/cnb/stage-time.sh "前端依赖安装（统计站）" bash scripts/cnb/frontend-install.sh
+    BUILD_VERSION="$CNB_BRANCH" BUILD_DATE="$BUILD_DATE" GIT_COMMIT="$CNB_COMMIT" \
+      env FRONTEND_APPS=frontend/statistics BINARY_SKIP_BACKEND=1 \
+      bash scripts/cnb/stage-time.sh "前端编译（统计站）" bash scripts/cnb/build-binaries.sh
+    BUILD_VERSION="$CNB_BRANCH" BUILD_DATE="$BUILD_DATE" GIT_COMMIT="$CNB_COMMIT" \
+      env BINARY_TARGET=statistics TARGET_PLATFORMS=arm64 \
+        BINARY_SKIP_FRONTEND=1 BINARY_PACK=0 \
+      bash scripts/cnb/stage-time.sh "后端编译（统计端 arm64）" bash scripts/cnb/build-binaries.sh
+    ls -lh dist/
+
+.release-docker-statistics-cnb:
+  name: docker-image-statistics
+  script: |
+    set -eu
+    . scripts/cnb/mirror-env.sh
+    . scripts/cnb/image-env.sh
+    . scripts/cnb/release-prepare.sh
+    [ -f dist/GoPanel-statistics-linux-arm64 ] || { echo "缺少统计端 arm64 裸二进制 —— 上一步需产出 cmd/statistics" >&2; exit 1; }
+    bash scripts/cnb/stage-time.sh "构建并推送统计端镜像（arm64：latest + ${TAG_LOWER}）" \
+      bash scripts/cnb/docker-build-push.sh statistics "$STATISTICS_IMAGE:latest" "$STATISTICS_IMAGE:$TAG_LOWER"

@@ -1,0 +1,29 @@
+# ============================================================
+#  GoPanel 统计端镜像（仅 linux/arm64）
+#
+#  统计端自 2026-11-17 起是独立入口 / 独立镜像：
+#    · 源码入口 cmd/statistics（公共统计页 + /api/statistics/*）；
+#    · 本镜像只装统计端二进制，**不装面板**，默认入口即统计端；
+#    · 组织自托管 arm64 构建机直接 `docker build`，不用 buildx；
+#    · 统计端**不产出二进制发布**，只以本镜像交付（Release 附件只有面板）。
+#
+#  标签策略（scripts/cnb/docker-build-push.sh）：
+#    push 线 → :dev（滚动覆盖）
+#    tag 线  → :latest + :<版本号> 双标签
+# ============================================================
+
+ARG BASE_IMAGE=alpine:3
+FROM ${BASE_IMAGE} AS certs
+RUN apk add --no-cache ca-certificates tzdata
+
+FROM ${BASE_IMAGE}
+ARG TARGETARCH=arm64
+COPY GoPanel-statistics-linux-${TARGETARCH} /app/GoPanel-statistics
+COPY --from=certs /etc/ssl/certs /etc/ssl/certs
+COPY --from=certs /usr/share/zoneinfo /usr/share/zoneinfo
+
+# 统计端监听 12396
+EXPOSE 12396
+
+WORKDIR /app/data
+ENTRYPOINT ["/app/GoPanel-statistics"]

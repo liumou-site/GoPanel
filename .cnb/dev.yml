@@ -6,15 +6,18 @@
 #  「多条并行流水线」（CNB 文档《配置文件》正文：
 #  「一个事件下可包含多条 pipeline，支持数组（推荐）和对象两种写法，
 #    **多条 pipeline 会并发执行**」——push 数组的每一项 = 一条独立流水线）：
-#    · dev-binary    → 构建两架构二进制并发布到 Release `dev`
-#                      （原生交叉编译，每次 push 覆盖，ISSUE #238）
-#    · gvt-backend   → 后端规范检查（`gvt hook -m backend`）
+#    · dev-binary             → 构建两架构面板二进制并发布到 Release `dev`
+#                                （原生交叉编译；统计端不产出二进制发布）
+#    · docker-image           → 面板镜像（arm64，滚动 dev 标签）
+#    · docker-image-statistics→ 统计端镜像（arm64，滚动 dev 标签）
+#                                （两个镜像各一条流水线，平台并发执行）
+#    · gvt-backend            → 后端规范检查（`gvt hook -m backend`）
 #    · gvt-frontend  → 前端规范检查（`gvt hook -m frontend/management`；
 #                       统计站 frontend/statistics 的钩子模块同在 .gvt/hook/frontend/）
 #                      后两条 2026-10-05 ISSUE #14 起是独立平行任务，与
 #                      ①并列、互不影响 —— 判红不会拦住构建发布；
 #                      2026-10-07 ISSUE #59 三轮又**彼此拆开**：前后端各一条
-#                      流水线，一方判红不连带终止另一方（详见本文件底部 ③④）。
+#                      流水线，一方判红不连带终止另一方（详见本文件底部 ④⑤）。
 #  （2026-11-10 起移除 **dev-base-image** 依赖缓存镜像任务：原 ⓪ 号流水线把
 #    「Go 模块缓存 + 前端依赖」固化成镜像、按依赖指纹决定重建或跳过，再靠
 #    `cnb:resolve` / `cnb:await` 与 dev-binary 配对。整条删除后不再有镜像缓存、
@@ -23,9 +26,9 @@
 #    .cnb/dev-produce.yml 的 .base-image-cnb / .dev-await-base-image-cnb /
 #    .gvt-await-deps-cache-cnb 片段，以及 scripts/cnb/base-image.sh 与
 #    docker/base/Dockerfile.deps。）
-#  （2026-09-30 起移除全部 Docker 镜像制作：原四条镜像流水线
-#    dev-backend / dev-frontend / dev-allinone / dev-nginx-allinone 已删除，
-#    面板仅以二进制交付。）
+#  （2026-09-30 曾移除全部 Docker 镜像制作；2026-11-14 恢复 docker 制品交付，
+#    2026-11-17 起面板 / 统计端各一个独立镜像、各一条并行流水线。
+#    二进制发布仍只发面板，统计端只以镜像交付。）
 #  ⇒ 各流水线互不等待，整体墙钟 ≈ 最慢的那个，
 #    而不是所有流水线耗时之和。
 #  各流水线相互独立（各自工作区、各自状态、各自发布产物）；
@@ -65,7 +68,7 @@
 #
 #  ── 触发 ────────────────────────────────────────────────────
 #    master push → dev：**一律全量构建**（2026-11-12 起，门禁不判断文件改动）。
-#    · 四条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
+#    · 五条并行流水线每次都启动，不做任何 Pipeline 级 / Stage 级 ifModify；
 #      二进制两架构、后端规范检查、前端规范检查全部跑，宁可多跑不放过旧问题。
 #    · 历史：2026-09-30（ISSUE #258）曾引入两级 ifModify「只构建有变化的部分」，
 #      但按改动裁剪输入会放过旧问题，也会出现「构建 skip、上传照跑」的假失败；
@@ -126,21 +129,25 @@ master:
           script: |
             set -e
             bash scripts/cnb/prepare-diag.sh
+        # ① 前端依赖安装（只装管理端；统计端不产出二进制发布）
+        - !reference [.dev-build-frontend-install-cnb]
+        # ② 前端编译（management/dist，go:embed 的嵌入目标）
+        - !reference [.dev-build-frontend-compile-cnb]
+        # ③ 后端依赖安装（go mod download，让拉依赖的耗时单独可见）
+        - !reference [.dev-build-backend-deps-cnb]
+        # ④ 后端编译（面板两架构交叉编译 → dist/，含 tar.gz）
+        - !reference [.dev-build-backend-compile-cnb]
+        # ⑤ 上传 Release `dev`（每次覆盖同名附件）
+        - !reference [.dev-release-desc-cnb]
+        - !reference [.dev-release-dev-cnb]
+        - !reference [.dev-upload-binary-cnb]
 
-    # ── 流水线 ②：docker 制品（两架构 manifest）构建 + 推送 ──
-    #  2026-11-14 恢复镜像交付（曾于 2026-09-30 整体移除）：master push 构建并
-    #  推送多架构镜像到制品库，打**滚动 dev 标签**（每次 push 覆盖），与
-    #  Release `dev` 的二进制快照语义对齐；正式版仍由 tag_push 线发布
-    #  （:latest + :<版本> 双标签，见 .cnb/release.yml 的 docker-image stage）。
-    #
-    #  · 独立第 4 条并行流水线（ISSUE #59 口径：产物互不等待、失败不连坐）——
-    #    代价是本线自己重建一遍产物（前端两套 + 后端两架构裸二进制）；
-    #  · 多架构 manifest：buildx --platform linux/amd64,linux/arm64；
-    #    Dockerfile 的 RUN 只在 BUILDPLATFORM（证书准备），目标架构零 RUN，
-    #    **不需要 QEMU / binfmt**（原生交叉口径的镜像版延伸）；
-    #  · 制品库登录凭据隔离（DOCKER_CONFIG 一次性目录 + 用完登出），
-    #    满足「裸 docker login 即判红」门禁；buildx 缺失明确报错不降级；
-    #  · runner 与二进制线同款（自托管 ARM64 节点直连，不声明 services）。
+    # ── 流水线 ②：面板 Docker 镜像（arm64）构建 + 推送 ──
+    #  2026-11-17 起：面板与统计端各出一个镜像、各是一条独立流水线（平台并发执行）。
+    #  · **只构建 linux/arm64**：组织构建机本身就是 arm64，直接 docker build，
+    #    不创建 buildx builder、不做 manifest list；
+    #  · 本线只编管理端前端 + 面板后端，产物 GoPanel-linux-arm64 直接 COPY 进镜像；
+    #  · 推滚动 **dev** 标签（每次 push 覆盖）；tag 线走 :latest + :<版本>（release.yml）。
     - name: docker-image
       runner:
         namespace: group
@@ -155,35 +162,33 @@ master:
           script: |
             set -e
             bash scripts/cnb/prepare-diag.sh
-        - !reference [.dev-build-frontend-install-cnb]
-        - !reference [.dev-build-frontend-compile-cnb]
-        - !reference [.dev-build-backend-deps-cnb]
-        # 后端编译带 BINARY_PACK=0（保留裸二进制供镜像 COPY，不打 tar.gz）
-        - !reference [.docker-build-backend-compile-cnb]
-        # buildx 多架构构建 + 推送（滚动 dev 标签）
-        - !reference [.docker-build-push-cnb]
-        # ── ISSUE #3：二进制构建按明细步骤拆 stage（各自独立计时）──
-        # 下面 5 步是一条链，产物靠**同一 job 的工作区**传递：
-        #   ①前端依赖安装 → ②前端编译 → ③后端依赖安装 → ④后端编译 → ⑤上传
-        # 每步内部再包 scripts/cnb/stage-time.sh，日志里可按
-        # `[t] ✔ <步骤名> 用时 …` 直接读耗时（含失败步骤的已耗时）。
-        # ⚠️ 五步一律全量构建、都**不挂** ifModify：它们是同生共死的一条链，
-        #    只要有一步被裁剪，就会出现「构建 skip、上传照跑」的假失败。
-        # ① 前端依赖安装（两个工程各自 pnpm install；各自的 pnpm-lock 哈希一致时跳过）
-        - !reference [.dev-build-frontend-install-cnb]
-        # ② 前端编译（两套 Vite 产物：frontend/management/dist 管理端 +
-        #    frontend/statistics/dist 统计站，都是 go:embed 的嵌入目标）
-        - !reference [.dev-build-frontend-compile-cnb]
-        # ③ 后端依赖安装（go mod download，让拉依赖的耗时单独可见）
-        - !reference [.dev-build-backend-deps-cnb]
-        # ④ 后端编译（多架构交叉编译 → dist/）
-        - !reference [.dev-build-backend-compile-cnb]
-        # ⑤ 上传 Release `dev`（每次覆盖同名附件）
-        - !reference [.dev-release-desc-cnb]
-        - !reference [.dev-release-dev-cnb]
-        - !reference [.dev-upload-binary-cnb]
+        - !reference [.docker-panel-frontend-install-cnb]
+        - !reference [.docker-panel-frontend-compile-cnb]
+        - !reference [.docker-panel-backend-compile-cnb]
+        - !reference [.docker-panel-push-cnb]
 
-    # ── 流水线 ③ / ④：gvt 规范检查（后端、前端**各一条**独立流水线）──
+    # ── 流水线 ③：统计端 Docker 镜像（arm64）构建 + 推送 ──
+    #  独立入口 cmd/statistics → 独立镜像 GOPANEL_STATISTICS_IMAGE，
+    #  不产出二进制发布；与面板镜像线并行，互不等待、失败不连坐。
+    - name: docker-image-statistics
+      runner:
+        namespace: group
+        tags:
+          - linux
+          - arm64
+          - 96C512G
+      env: !reference [.env-cn, dev]
+      stages:
+        - name: prepare-diag
+          script: |
+            set -e
+            bash scripts/cnb/prepare-diag.sh
+        - !reference [.docker-statistics-frontend-install-cnb]
+        - !reference [.docker-statistics-frontend-compile-cnb]
+        - !reference [.docker-statistics-backend-compile-cnb]
+        - !reference [.docker-statistics-push-cnb]
+
+    # ── 流水线 ④ / ⑤：gvt 规范检查（后端、前端**各一条**独立流水线）──
     #  口径演进（以最新一条为准，前两轮的现场与教训都记下来，避免回退）：
     #    · 2026-10-05（ISSUE #14）：规范检查以**平行流水线**回到 push 线 ——
     #      与 ① 二进制、② 官网并列，判红不拦住构建发布。

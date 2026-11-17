@@ -63,8 +63,9 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
-// SPA 资源注入（spaAssets / SetAssets）见 assets.go；
-// 统计端形态（spaStatsAssets / runStatisticsSite）见 statistics_site.go。
+// SPA 资源注入（spaAssets / SetAssets）见 assets.go。
+// 统计端是独立入口（cmd/statistics → internal/statisticsapp），本包不再包含
+// 「同一进程切换成统计端」的分支。
 
 // usageText 帮助文本见 usage.go。
 
@@ -204,11 +205,6 @@ func run() int {
 		return 1
 	}
 
-	// ---------- 4.6 统计端形态（见 statistics_site.go） ----------
-	if cfg.Statistics.Enabled {
-		return runStatisticsSite(cfg)
-	}
-
 	// ---------- 4.5 注入安全入口「是否已完成初始化」判定 ----------
 	// 安全入口中间件（EntranceGuard）在启用且已初始化时拦截所有 /api 请求
 	// （白名单除外）。未注入本判定时 safeentry.Installed() 恒为 true，
@@ -233,12 +229,14 @@ func run() int {
 	logSetupEntryHint()
 
 	// ---------- 5. 中心商店仓库源预置（仅首次，用户删除后不再自动重建） ----------
-	// 建表后先本地落库、再后台同步内容：无外网时同步失败只记日志，不阻塞服务启动
-	officialRepo := storeSvc.StoreSvc.EnsureOfficialRepo()
-	storeSvc.StoreSvc.SyncRepoAsync(officialRepo)
+	// 建表后先本地落库，再由每日自动更新循环在后台拉取内容：
+	// 无外网时同步失败只记日志，不阻塞服务启动。
+	storeSvc.StoreSvc.EnsureOfficialRepo()
 	// 存量官方应用补默认自定义网络：改了规范的存量应用等不到用户手点「同步仓库」，
 	// 这里按本地库里的描述重写一次（幂等，只改本地库，见 store_network_migrate.go）
 	storeSvc.StoreSvc.BackfillOfficialRepoNetwork()
+	// 每日应用源更新放在本地补写之后启动，避免首次同步与补写并发改同一批描述
+	storeSvc.StoreSvc.StartDailySync()
 
 	// ---------- 5.2 安装统计数据上报（默认开启，见 datashare_boot.go） ----------
 	bootDataShare(cfg)

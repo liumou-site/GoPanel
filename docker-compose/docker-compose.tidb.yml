@@ -1,0 +1,113 @@
+# ============================================================
+#  GoPanel 统计端 × TiDB
+#
+#  启动：docker compose -f docker-compose.tidb.yml up -d
+#  访问：http://<主机 IP>:12396/
+#
+#  统计端是独立镜像 gopanel-statistics（源码入口 cmd/statistics）。
+#  TiDB 走 MySQL 兼容协议：代码里没有 tidb 专属类型，按 GOPANEL_DB_TYPE=mysql
+#  连接 tidb:4000 即可（root 默认无密码）。
+#
+#  组件：pd（调度） + tikv（存储） + tidb（SQL 层） + tidb-init（建库，一次任务）
+#  TiDB 首次启动比 MySQL 慢，统计端等 tidb-init 成功后再启动。
+# ============================================================
+name: gopanel-statistics-tidb
+
+services:
+  statistics:
+    image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel-statistics:latest}
+    restart: unless-stopped
+    depends_on:
+      tidb-init:
+        condition: service_completed_successfully
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      GOPANEL_STATISTICS_PORT: "12396"
+      GOPANEL_LOG_OUTPUT: console
+      # TiDB 兼容 MySQL：类型写 mysql，端口 4000
+      GOPANEL_DB_TYPE: mysql
+      GOPANEL_DB_HOST: tidb
+      GOPANEL_DB_PORT: "4000"
+      GOPANEL_DB_USER: root
+      GOPANEL_DB_PASSWORD: ""
+      GOPANEL_DB_NAME: ${TIDB_DATABASE:-gopanel_statistics}
+      GOPANEL_DB_CHARSET: utf8mb4
+      # TiDB 集群冷启动慢：给足重试次数，避免首次连接失败即退出
+      GOPANEL_DB_RETRY: "30"
+      GOPANEL_DB_RETRY_INTERVAL: 3s
+    ports:
+      - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
+    volumes:
+      - ./data/statistics-tidb:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ---- TiDB 集群（单节点最小形态） ----
+  pd:
+    image: ${TIDB_PD_IMAGE:-pingcap/pd:v8.5.1}
+    restart: unless-stopped
+    # 宿主机绑定目录由 Docker 以 root 创建；显式 root 运行，避免镜像内非 root
+    # 用户与目录属主不一致导致 /data 写不进去。
+    user: "0:0"
+    command:
+      - --name=pd
+      - --client-urls=http://0.0.0.0:2379
+      - --peer-urls=http://0.0.0.0:2380
+      - --advertise-client-urls=http://pd:2379
+      - --advertise-peer-urls=http://pd:2380
+      - --initial-cluster=pd=http://pd:2380
+      - --data-dir=/data
+    volumes:
+      - ./data/tidb-pd:/data
+
+  tikv:
+    image: ${TIDB_TIKV_IMAGE:-pingcap/tikv:v8.5.1}
+    restart: unless-stopped
+    user: "0:0"
+    command:
+      - --addr=0.0.0.0:20160
+      - --advertise-addr=tikv:20160
+      - --status-addr=0.0.0.0:20180
+      - --data-dir=/data
+      - --pd=pd:2379
+    depends_on:
+      - pd
+    volumes:
+      - ./data/tidb-tikv:/data
+
+  tidb:
+    image: ${TIDB_SERVER_IMAGE:-pingcap/tidb:v8.5.1}
+    restart: unless-stopped
+    user: "0:0"
+    command:
+      - --store=tikv
+      - --path=pd:2379
+      - --advertise-address=tidb
+    depends_on:
+      - pd
+      - tikv
+
+  # 一次性建库任务：TiDB 不会像 MySQL 镜像那样用环境变量自动建库，
+  # 这里用 mysql 客户端等 TiDB 可连接后执行 CREATE DATABASE。
+  tidb-init:
+    image: ${TIDB_CLIENT_IMAGE:-mysql:8.4}
+    restart: "no"
+    depends_on:
+      - tidb
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        echo "等待 TiDB 就绪（tidb:4000）…"
+        until mysql --connect-timeout=3 --ssl-mode=DISABLED --protocol=TCP \
+          -h tidb -P 4000 -u root -e "SELECT 1" >/dev/null 2>&1; do
+          sleep 2
+        done
+        mysql --connect-timeout=3 --ssl-mode=DISABLED --protocol=TCP \
+          -h tidb -P 4000 -u root \
+          -e "CREATE DATABASE IF NOT EXISTS ${TIDB_DATABASE:-gopanel_statistics} DEFAULT CHARACTER SET utf8mb4;"
+        echo "数据库 ${TIDB_DATABASE:-gopanel_statistics} 已就绪"

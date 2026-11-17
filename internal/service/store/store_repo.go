@@ -21,8 +21,9 @@ import (
 	"go.uber.org/zap"
 )
 
-// storeHTTPTimeout 远端商店内容拉取超时（索引 + 单个应用文件）
-const storeHTTPTimeout = 20 * time.Second
+// storeHTTPTimeout 单次远端请求超时（索引 + 单个应用文件）。
+// 源级总超时由 storeSourceTimeout 控制（120 秒），本值只负责兜住单次请求。
+const storeHTTPTimeout = 120 * time.Second
 
 // storeIndexFile 仓库根目录的索引文件名
 const storeIndexFile = `index.toml`
@@ -62,9 +63,14 @@ type StoreRaw struct {
 	ModTime time.Time // 文件修改时间（本地目录取 mtime，远端取 Last-Modified，取不到为零值）
 }
 
-// loadStoreIndex 拉取并解析某个仓库源的索引文件
+// loadStoreIndex 拉取并解析某个仓库源的索引文件（无源级超时的兼容入口）。
 func (s *StoreService) loadStoreIndex(repo *storedata.Repo) (*StoreIndex, *StoreRaw, error) {
-	raw, err := s.fetchStoreFile(repo, ``)
+	return s.loadStoreIndexContext(context.Background(), repo)
+}
+
+// loadStoreIndexContext 在给定上下文内拉取并解析索引文件。
+func (s *StoreService) loadStoreIndexContext(ctx context.Context, repo *storedata.Repo) (*StoreIndex, *StoreRaw, error) {
+	raw, err := s.fetchStoreFileContext(ctx, repo, ``)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -78,12 +84,17 @@ func (s *StoreService) loadStoreIndex(repo *storedata.Repo) (*StoreIndex, *Store
 	return idx, raw, nil
 }
 
-// fetchStoreFile 拉取仓库源中的指定文件（rel 为空表示索引文件）。
+// fetchStoreFile 拉取仓库源中的指定文件（兼容入口，不施加源级超时）。
+func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreRaw, error) {
+	return s.fetchStoreFileContext(context.Background(), repo, rel)
+}
+
+// fetchStoreFileContext 在给定上下文内拉取仓库源中的指定文件（rel 为空表示索引文件）。
 // rel 可以是仓库内相对路径，也可以是应用自注册文件（GoPanel.toml）的绝对地址，
 // 后者用于「索引指向各应用仓库」的注册方式。
-func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreRaw, error) {
+func (s *StoreService) fetchStoreFileContext(ctx context.Context, repo *storedata.Repo, rel string) (*StoreRaw, error) {
 	if isStoreRemoteURL(rel) {
-		data, modTime, err := httpGetBytes(rel)
+		data, modTime, err := httpGetBytesContext(ctx, rel)
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +103,7 @@ func (s *StoreService) fetchStoreFile(repo *storedata.Repo, rel string) (*StoreR
 	if repo.IsRemote() {
 		base := repo.IndexURL()
 		target := resolveStoreRemoteURL(base, repo.Branch, rel)
-		data, modTime, err := httpGetBytes(target)
+		data, modTime, err := httpGetBytesContext(ctx, target)
 		if err != nil {
 			return nil, err
 		}
@@ -195,10 +206,16 @@ func trimStoreIndexFile(sub string) string {
 	}
 }
 
-// httpGetBytes 发起 GET 请求并读取完整响应体（限制最大 4MiB，避免异常内容打爆内存）。
-// 同时返回响应的 Last-Modified（取不到返回零值），供「最后更新时间」回退使用。
+// httpGetBytes 发起 GET 请求并读取完整响应体（兼容入口，不施加源级超时）。
 func httpGetBytes(target string) ([]byte, time.Time, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), storeHTTPTimeout)
+	return httpGetBytesContext(context.Background(), target)
+}
+
+// httpGetBytesContext 在给定上下文内发起 GET 请求并读取完整响应体
+// （限制最大 4MiB，避免异常内容打爆内存）。同时返回响应的 Last-Modified
+// （取不到返回零值），供「最后更新时间」回退使用。
+func httpGetBytesContext(ctx context.Context, target string) ([]byte, time.Time, error) {
+	ctx, cancel := context.WithTimeout(ctx, storeHTTPTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {

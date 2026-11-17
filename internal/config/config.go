@@ -196,19 +196,17 @@ type TaskConfig struct {
 
 // Statistics 安装统计配置（config.toml [statistics] 段）。
 //
-// 同一个二进制有两种用法：
-//   - 统计端部署：Enabled=true（+ 默认端口 12396），浏览器打开即公共统计页，
-//     /api/statistics/* 接收各实例上报并提供只读聚合；统计端**没有管理员账号**；
-//   - 普通面板：Enabled=false（默认），主程序按 [statistics] 的共享开关
-//     向 RemoteURL 上报版本号 / 架构 / 已安装应用清单，不采集任何业务数据。
+// 统计端与面板是两个入口、两个二进制（统计端见 cmd/statistics）：
+//   - 面板：按 [statistics] 的共享开关向 RemoteURL 上报版本号 / 架构 /
+//     已安装应用清单，不采集任何业务数据，也不对外提供统计页；
+//   - 统计端（GoPanel-statistics）：只读 Port 作为监听端口，提供公共统计页 +
+//     /api/statistics/*，没有管理员账号。
 //
 // 数据共享默认**开启**，管理员可在「系统设置 → 数据共享」关闭；
 // 关闭后不再上报（已上报的聚合数据不会因此删除）。
 type Statistics struct {
-	// Enabled 是否在本进程启用统计端（统计站页面 + 统计接口）。
-	// 环境变量 GOPANEL_STATISTICS_ENABLED 优先。
-	Enabled bool `mapstructure:"enabled"`
-	// Port 统计端监听端口（默认 12396，与面板端口分开，避免两种形态抢同一端口）。
+	// Port 统计端监听端口（默认 12396）。仅统计端二进制使用；
+	// 面板不监听该端口，保留字段是为了两个入口共用同一份配置结构。
 	// 环境变量 GOPANEL_STATISTICS_PORT 优先。
 	Port int `mapstructure:"port"`
 	// Share 数据共享总开关（默认 true）：关闭后主程序不再向任何统计端上报。

@@ -38,9 +38,13 @@
 #  ⚠️ 容器内**不装任何东西**：工具链全由镜像提供，缺了就点名报错，不静默降级。
 #
 #  ── 产物 ────────────────────────────────────────────────────
-#    dist/GoPanel-linux-amd64
+#    dist/GoPanel-linux-amd64              # 面板（仓库根 main.go）
 #    dist/GoPanel-linux-arm64
-#  文件名与 scripts/install.sh 的架构拼接一致，直接作为 Release 附件使用。
+#    dist/GoPanel-statistics-linux-amd64   # 统计端（cmd/statistics，独立入口）
+#    dist/GoPanel-statistics-linux-arm64
+#  面板文件名与 scripts/install.sh 的架构拼接一致，直接作为 Release 附件使用；
+#  统计端二进制**只用于镜像 COPY**（统计端不产出二进制发布），
+#  通过 BINARY_TARGET=statistics 按需单独构建。
 #
 #  ── 压缩打包（2026-09-30，ISSUE #238 用户要求）──────────────
 #  静态 Go 二进制体积大（单架构 ~50MB 量级），三个架构直传 Release 既慢又费流量，
@@ -64,6 +68,9 @@
 #                         该 tag 是历史遗留的空开关；见变量处注释）
 #    TARGET_PLATFORMS     交叉编译目标平台（默认 "amd64 arm64"，
 #                         依赖预取与编译**同源**，改一处即两侧同步）
+#    BINARY_TARGET        构建目标：panel / statistics / both（默认 both）。
+#                         Docker 线各自只编自己那个入口（arm64），
+#                         二进制发布线只编 panel（统计端不发布二进制）
 #    GOMODCACHE_DIR       两种模式统一的模块缓存目录（默认 <缓存根>/paths/pkg/mod，
 #                         与 scripts/cnb/gvt-hook-check.sh 的挂载口径同源）
 #    BINARY_MODE          强制工具链模式：host | docker（缺省自动判定）
@@ -176,6 +183,18 @@ GO_BUILD_TAGS="${GO_BUILD_TAGS:-}"
 # 格式：<GOARCH>[:<GOARM>]，与 build_one 的调用一一对应。
 # 本机原生平台只是**附加**项，不放进这里 —— 见 ensure_go_mod_deps 的说明。
 TARGET_PLATFORMS="${TARGET_PLATFORMS:-amd64 arm64}"
+
+# 构建目标（2026-11-17）：panel（面板）/ statistics（统计端）/ both（默认）。
+#   · 二进制发布线只打面板（统计端不产出二进制发布）；
+#   · Docker 线各自只编自己那个入口，两个镜像在各自己的流水线里并行构建。
+BINARY_TARGET="${BINARY_TARGET:-both}"
+case "$BINARY_TARGET" in
+	panel) BUILD_PANEL=1; BUILD_STATISTICS=0 ;;
+	statistics) BUILD_PANEL=0; BUILD_STATISTICS=1 ;;
+	both) BUILD_PANEL=1; BUILD_STATISTICS=1 ;;
+	*) die "BINARY_TARGET 只支持 panel / statistics / both，收到: $BINARY_TARGET" ;;
+esac
+log "构建目标=$BINARY_TARGET（面板=$BUILD_PANEL 统计端=$BUILD_STATISTICS）"
 
 # 依赖源（容器模式显式注入：容器不会继承宿主机的 .npmrc）
 NPM_REGISTRY="${NPM_REGISTRY:-${npm_config_registry:-https://registry.npmmirror.com}}"
@@ -535,8 +554,10 @@ $(prefetch_cmd_container "$_ed_platforms" "$_ed_flags") GOOS=\"\${_native_pf%%/*
 #      **同一 job 内跨 stage 传递**；
 #    · 本地直接跑本脚本 / release 线仍走下面的「兜底安装 + 编译」，
 #      用于兼容「没按 dev 线拆分入口」的调用方（不拆也能构建成功）。
-# 需要构建的前端工程（目录名 → 产物目录），顺序即构建顺序
-FRONTEND_APPS="frontend/management frontend/statistics"
+# 需要构建的前端工程（目录名 → 产物目录），顺序即构建顺序。
+# 可被调用方覆盖：面板镜像线只建 management，统计端镜像线只建 statistics，
+# 二进制发布线只建 management（统计端不发布二进制）。
+FRONTEND_APPS="${FRONTEND_APPS:-frontend/management frontend/statistics}"
 
 if [ "${BINARY_SKIP_FRONTEND:-0}" = "1" ]; then
 	log "跳过前端构建（BINARY_SKIP_FRONTEND=1，复用已有前端产物）"
@@ -657,28 +678,56 @@ build_one() { # build_one <goarch> <goarm> <suffix>
 	_goarm="$2"
 	_suffix="$3"
 	_out="$BINARY_DIST/GoPanel-linux-${_goarch}${_suffix}"
-	log "交叉编译 → $(basename "$_out")（GOOS=linux GOARCH=${_goarch}${_goarm:+ GOARM=$_goarm}）"
+	_stats_out="$BINARY_DIST/GoPanel-statistics-linux-${_goarch}${_suffix}"
+	_container_cmd=""
+
+	if [ "$BUILD_PANEL" = "1" ]; then
+		log "交叉编译 → $(basename "$_out")（GOOS=linux GOARCH=${_goarch}${_goarm:+ GOARM=$_goarm}）"
+	fi
+	if [ "$BUILD_STATISTICS" = "1" ]; then
+		log "交叉编译 → $(basename "$_stats_out")（统计端独立入口 ./cmd/statistics）"
+	fi
 
 	# ⚠️ `-ldflags` 必须**整体作为一个参数**传给 go（go 的 flag 解析只吃下一个
 	#    参数；拆成多个会被当成未知 flag）。故用引号把 $LDFLAGS 包成一个词。
 	if [ "$MODE" = "host" ]; then
 		# 并发与内存同样收敛（见 docker_env 上方 ISSUE #156 的根因说明）：
 		# 宿主机直跑时 go 直接吃满节点核数，症状与容器模式一模一样。
-		CGO_ENABLED=0 GOOS=linux GOARCH="$_goarch" GOARM="$_goarm" \
-			GOMAXPROCS="$GO_BUILD_JOBS_EFFECTIVE" GOGC="${GOGC_LIMIT:-50}" \
-			GOMEMLIMIT="${GOMEMLIMIT_LIMIT:-4GiB}" \
-			go build -tags "$GO_BUILD_TAGS" -trimpath -ldflags "$LDFLAGS" -o "$_out" .
+		if [ "$BUILD_PANEL" = "1" ]; then
+			CGO_ENABLED=0 GOOS=linux GOARCH="$_goarch" GOARM="$_goarm" \
+				GOMAXPROCS="$GO_BUILD_JOBS_EFFECTIVE" GOGC="${GOGC_LIMIT:-50}" \
+				GOMEMLIMIT="${GOMEMLIMIT_LIMIT:-4GiB}" \
+				go build -tags "$GO_BUILD_TAGS" -trimpath -ldflags "$LDFLAGS" -o "$_out" .
+		fi
+		if [ "$BUILD_STATISTICS" = "1" ]; then
+			CGO_ENABLED=0 GOOS=linux GOARCH="$_goarch" GOARM="$_goarm" \
+				GOMAXPROCS="$GO_BUILD_JOBS_EFFECTIVE" GOGC="${GOGC_LIMIT:-50}" \
+				GOMEMLIMIT="${GOMEMLIMIT_LIMIT:-4GiB}" \
+				go build -tags "$GO_BUILD_TAGS" -trimpath -ldflags "$LDFLAGS" -o "$_stats_out" ./cmd/statistics
+		fi
 	else
 		# 容器内交叉编译：CGO_ENABLED=0 下无需任何目标架构工具链 / QEMU，
 		# 容器跑本机架构，go 自己交叉出目标架构。
-		# ⚠️ 容器模式的主路径是 build_all_container（全部目标一次容器跑完），
-		#    不会逐架构走到这里；保留本分支是为了 BINARY_SINGLE_ARCH 之类的
-		#    单架构排障重编，两条路径的 go 命令必须逐字一致。
-		docker_run "$GOLANG_IMAGE" /src "$ensure_go_dirs_cmd
+		_container_cmd="$ensure_go_dirs_cmd
 export CGO_ENABLED=0 GOOS=linux GOARCH='$_goarch' GOARM='$_goarm'
-go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' ."
+"
+		if [ "$BUILD_PANEL" = "1" ]; then
+			_container_cmd="${_container_cmd}go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' .
+"
+		fi
+		if [ "$BUILD_STATISTICS" = "1" ]; then
+			_container_cmd="${_container_cmd}go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_stats_out' ./cmd/statistics
+"
+		fi
+		docker_run "$GOLANG_IMAGE" /src "$_container_cmd"
 	fi
-	[ -f "$_out" ] || die "未产出 $_out"
+
+	if [ "$BUILD_PANEL" = "1" ] && [ ! -f "$_out" ]; then
+		die "未产出 $_out"
+	fi
+	if [ "$BUILD_STATISTICS" = "1" ] && [ ! -f "$_stats_out" ]; then
+		die "未产出 $_stats_out（统计端独立入口）"
+	fi
 }
 
 # 步骤级计时（ISSUE #3）：即使整脚本由外层 stage-time 计时，
@@ -713,16 +762,28 @@ export GOGC='${GOGC_LIMIT:-50}' GOMEMLIMIT='${GOMEMLIMIT_LIMIT:-4GiB}'
 		_pf_arm=""
 		case "$_pf" in *:*) _pf_arm="${_pf#*:}" ;; esac
 		_out="$BINARY_DIST/GoPanel-linux-${_pf_arch}"
-		_cmd="$_cmd echo '[cnb-build-binaries] 交叉编译 → $(basename "$_out")（GOOS=linux GOARCH=${_pf_arch}${_pf_arm:+ GOARM=$_pf_arm}）'
+		_stats_out="$BINARY_DIST/GoPanel-statistics-linux-${_pf_arch}"
+		if [ "$BUILD_PANEL" = "1" ]; then
+			_cmd="$_cmd echo '[cnb-build-binaries] 交叉编译 → $(basename "$_out")（GOOS=linux GOARCH=${_pf_arch}${_pf_arm:+ GOARM=$_pf_arm}）'
 GOOS=linux GOARCH='$_pf_arch' GOARM='$_pf_arm' go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_out' .
 "
+		fi
+		if [ "$BUILD_STATISTICS" = "1" ]; then
+			_cmd="$_cmd echo '[cnb-build-binaries] 交叉编译 → $(basename "$_stats_out")（统计端独立入口 ./cmd/statistics）'
+GOOS=linux GOARCH='$_pf_arch' GOARM='$_pf_arm' go build -tags '$GO_BUILD_TAGS' -trimpath -ldflags \"$LDFLAGS\" -o '$_stats_out' ./cmd/statistics
+"
+		fi
 	done
 	stime "交叉编译（全部目标，单容器）" docker_run "$GOLANG_IMAGE" /src "$_cmd"
 }
 
 if [ "$MODE" = "host" ]; then
-	stime "交叉编译 amd64" build_one amd64 "" ""
-	stime "交叉编译 arm64" build_one arm64 "" ""
+	for _bh_pf in $TARGET_PLATFORMS; do
+		_bh_arch="${_bh_pf%%:*}"
+		_bh_arm=""
+		case "$_bh_pf" in *:*) _bh_arm="${_bh_pf#*:}" ;; esac
+		stime "交叉编译 $_bh_pf" build_one "$_bh_arch" "$_bh_arm" ""
+	done
 else
 	build_all_container
 fi
@@ -739,7 +800,7 @@ if [ "${BINARY_PACK:-1}" = "1" ]; then
 	# 打包耗时（ISSUE #3）：gzip 全部架构 ~150MB，慢的时候和一次交叉编译同量级
 	_pack_t0="$(date +%s 2>/dev/null || echo 0)"
 	log "压缩打包（gzip，产出 .tar.gz + SHA256SUMS）"
-	for raw in "$BINARY_DIST"/GoPanel-linux-*; do
+	for raw in "$BINARY_DIST"/GoPanel-linux-* "$BINARY_DIST"/GoPanel-statistics-linux-*; do
 		# 跳过已存在的归档（重复执行本段时幂等）与非普通文件
 		case "$raw" in *.tar.gz | *.sha256) continue ;; esac
 		[ -f "$raw" ] || continue
@@ -756,7 +817,7 @@ if [ "${BINARY_PACK:-1}" = "1" ]; then
 	if [ "${BINARY_KEEP_RAW:-0}" = "1" ]; then
 		log "保留裸二进制（BINARY_KEEP_RAW=1）"
 	else
-		for raw in "$BINARY_DIST"/GoPanel-linux-*; do
+		for raw in "$BINARY_DIST"/GoPanel-linux-* "$BINARY_DIST"/GoPanel-statistics-linux-*; do
 			case "$raw" in *.tar.gz | *.sha256) continue ;; esac
 			[ -f "$raw" ] && rm -f "$raw"
 		done
@@ -766,7 +827,7 @@ if [ "${BINARY_PACK:-1}" = "1" ]; then
 	# ⚠️ 文件名写进 SHA256SUMS 时用裸文件名（不带 dist/ 前缀）——
 	#    用户下载后与归档同目录，`sha256sum -c SHA256SUMS` 才能直接命中。
 	: > "$BINARY_DIST/SHA256SUMS"
-	for arc in "$BINARY_DIST"/GoPanel-linux-*.tar.gz; do
+	for arc in "$BINARY_DIST"/*.tar.gz; do
 		[ -f "$arc" ] || continue
 		( cd "$BINARY_DIST" && sha256sum "$(basename "$arc")" ) >> "$BINARY_DIST/SHA256SUMS"
 	done

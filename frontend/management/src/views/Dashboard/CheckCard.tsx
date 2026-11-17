@@ -83,7 +83,7 @@ export default function CheckCard() {
         }
         extra={
           <Space size={4}>
-            <Tag color={meta.color}>{meta.text}</Tag>
+            <Tag color={meta.tagColor}>{meta.text}</Tag>
             <Tooltip title="重新体检：采集本机与受管节点的最新状态">
               <Button
                 size="small"

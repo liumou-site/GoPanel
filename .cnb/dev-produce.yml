@@ -223,7 +223,9 @@
     # 国内镜像加速：npm 全部走国内源（脚本内会再次 source 兜底）
     . scripts/cnb/mirror-env.sh
     # pnpm install（pnpm-lock 哈希一致时自动跳过，不会白等）
-    bash scripts/cnb/stage-time.sh "前端依赖安装（pnpm install）" bash scripts/cnb/frontend-install.sh
+    # 二进制发布线只编面板：只装管理端依赖（统计端不产出二进制发布）。
+    env FRONTEND_DIRS=frontend/management \
+      bash scripts/cnb/stage-time.sh "前端依赖安装（pnpm install）" bash scripts/cnb/frontend-install.sh
 
 # 前端编译：复用上一步的 node_modules，只跑 vite build
 .dev-build-frontend-compile-cnb: &dev-build-frontend-compile-cnb
@@ -238,7 +240,7 @@
     # ⚠️ 不要改用 BINARY_SKIP_FRONTEND=1：那个开关只跳前端，Go 段照跑，
     #    实测会把整条二进制线干完，耗时全糊在「前端编译」名下（ISSUE #3 本地复现）。
     bash scripts/cnb/stage-time.sh "前端编译（Vite 构建）" \
-      env BINARY_SKIP_BACKEND=1 bash scripts/cnb/build-binaries.sh
+      env FRONTEND_APPS=frontend/management BINARY_SKIP_BACKEND=1 bash scripts/cnb/build-binaries.sh
 
 # 后端依赖下载：只跑 go mod download，让「拉依赖」这一步的耗时在流水线上可见
 .dev-build-backend-deps-cnb: &dev-build-backend-deps-cnb
@@ -258,7 +260,7 @@
     # ⚠️ 只 skip 前端与「依赖下载」：依赖已由上一个 stage 装好，
     #    本步要做的正是**编译**（给 SKIP_COMPILE 会静默不产出 dist/，绝不加）
     bash scripts/cnb/stage-time.sh "后端交叉编译与打包" \
-      env BINARY_SKIP_FRONTEND=1 BINARY_SKIP_DEPS=1 bash scripts/cnb/build-binaries.sh
+      env BINARY_TARGET=panel BINARY_SKIP_FRONTEND=1 BINARY_SKIP_DEPS=1 bash scripts/cnb/build-binaries.sh
 
 # ------------------------------------------------------------
 #  dev 发布三段（官方 git:release + attachments 插件 docker 直跑）
@@ -318,39 +320,90 @@
       "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
 # ============================================================
-#  docker 制品构建片段（2026-11-14 恢复镜像交付；流水线 ② docker-image 使用）
+#  docker 制品构建片段（2026-11-17：面板 / 统计端**两个镜像、两条并行流水线**）
 #
-#  ── 为什么是独立的第 4 条流水线 ─────────────────────────────
-#  用户拍板走并行线而不是挂进 dev-binary：镜像线有自己的工作区与生命周期，
-#  构建失败不连坐二进制发布（与 ISSUE #59 拆分口径同源）。
-#  代价是本线**自己重建一遍产物**（前端两套 + 后端两架构）——
-#  各产物互不等待，整体墙钟仍 ≈ 最慢的那条。
+#  ── 为什么要拆两条 ──────────────────────────────────────────
+#  用户要求「并行构建 Docker 镜像，使用组织构建机」：面板镜像与统计端镜像
+#  各有独立的工作区 / 生命周期，一条失败不连坐另一条；整体墙钟 ≈ 最慢的一条，
+#  而不是两个镜像串行相加。
 #
-#  ── 与二进制线的差异 ────────────────────────────────────────
-#  后端编译带 BINARY_PACK=0：镜像构建只需**裸二进制**（COPY 进镜像），
-#  不打 tar.gz、不上传 Release。多架构 manifest 由
-#  scripts/cnb/docker-build-push.sh 统一实现（buildx、目标架构零 RUN、
-#  凭据隔离 login），push 线打滚动 **dev** 标签。
+#  ── 硬口径 ──────────────────────────────────────────────────
+#  · **只构建 linux/arm64**：组织构建机本身是 arm64，直接 `docker build`，
+#    不创建 buildx builder、不产出 manifest list（scripts/cnb/docker-build-push.sh）；
+#  · 每条线只编自己那个入口 + 自己那套前端，避免重复构建无关产物；
+#  · 后端编译带 BINARY_PACK=0：镜像只需裸二进制（COPY 进镜像），不打 tar.gz；
+#  · push 线打滚动 **dev** 标签；tag 线打 :latest + :<版本> 双标签（见 release-stages）。
 # ============================================================
-.docker-build-backend-compile-cnb: &docker-build-backend-compile-cnb
-  name: 后端编译（裸二进制）
+.docker-panel-frontend-install-cnb: &docker-panel-frontend-install-cnb
+  name: 前端依赖安装（管理端）
   script: |
     set -e
     . scripts/cnb/mirror-env.sh
-    # 与二进制线同一套 build-binaries.sh，差异只有 BINARY_PACK=0：
-    # 保留裸二进制（镜像 COPY 用），跳过 tar.gz 打包
-    bash scripts/cnb/stage-time.sh "后端交叉编译（裸二进制）" \
-      env BINARY_SKIP_FRONTEND=1 BINARY_SKIP_DEPS=1 BINARY_PACK=0 bash scripts/cnb/build-binaries.sh
+    env FRONTEND_DIRS=frontend/management \
+      bash scripts/cnb/stage-time.sh "前端依赖安装（管理端）" bash scripts/cnb/frontend-install.sh
 
-.docker-build-push-cnb: &docker-build-push-cnb
-  name: docker 构建推送
+.docker-panel-frontend-compile-cnb: &docker-panel-frontend-compile-cnb
+  name: 前端编译（管理端）
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    bash scripts/cnb/stage-time.sh "前端编译（管理端）" \
+      env FRONTEND_APPS=frontend/management BINARY_SKIP_BACKEND=1 bash scripts/cnb/build-binaries.sh
+
+.docker-panel-backend-compile-cnb: &docker-panel-backend-compile-cnb
+  name: 后端编译（面板，arm64）
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    # 只编面板、只出 arm64 裸二进制；前端由上一 stage 产出，依赖本步自行下载
+    bash scripts/cnb/stage-time.sh "后端编译（面板 arm64）" \
+      env BINARY_TARGET=panel TARGET_PLATFORMS=arm64 \
+        BINARY_SKIP_FRONTEND=1 BINARY_PACK=0 bash scripts/cnb/build-binaries.sh
+
+.docker-panel-push-cnb: &docker-panel-push-cnb
+  name: docker 构建推送（面板）
   script: |
     set -eu
     . scripts/cnb/mirror-env.sh
     . scripts/cnb/image-env.sh
-    [ -f dist/GoPanel-linux-amd64 ] || { echo "缺少裸二进制 —— 编译段必须 BINARY_PACK=0" >&2; exit 1; }
-    bash scripts/cnb/stage-time.sh "构建并推送镜像（amd64+arm64 → dev）" \
-      bash scripts/cnb/docker-build-push.sh "$PANEL_IMAGE:dev"
+    [ -f dist/GoPanel-linux-arm64 ] || { echo "缺少面板 arm64 裸二进制 —— 编译段必须 BINARY_PACK=0" >&2; exit 1; }
+    bash scripts/cnb/stage-time.sh "构建并推送面板镜像（arm64 → dev）" \
+      bash scripts/cnb/docker-build-push.sh panel "$PANEL_IMAGE:dev"
+
+.docker-statistics-frontend-install-cnb: &docker-statistics-frontend-install-cnb
+  name: 前端依赖安装（统计站）
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    env FRONTEND_DIRS=frontend/statistics \
+      bash scripts/cnb/stage-time.sh "前端依赖安装（统计站）" bash scripts/cnb/frontend-install.sh
+
+.docker-statistics-frontend-compile-cnb: &docker-statistics-frontend-compile-cnb
+  name: 前端编译（统计站）
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    bash scripts/cnb/stage-time.sh "前端编译（统计站）" \
+      env FRONTEND_APPS=frontend/statistics BINARY_SKIP_BACKEND=1 bash scripts/cnb/build-binaries.sh
+
+.docker-statistics-backend-compile-cnb: &docker-statistics-backend-compile-cnb
+  name: 后端编译（统计端，arm64）
+  script: |
+    set -e
+    . scripts/cnb/mirror-env.sh
+    bash scripts/cnb/stage-time.sh "后端编译（统计端 arm64）" \
+      env BINARY_TARGET=statistics TARGET_PLATFORMS=arm64 \
+        BINARY_SKIP_FRONTEND=1 BINARY_PACK=0 bash scripts/cnb/build-binaries.sh
+
+.docker-statistics-push-cnb: &docker-statistics-push-cnb
+  name: docker 构建推送（统计端）
+  script: |
+    set -eu
+    . scripts/cnb/mirror-env.sh
+    . scripts/cnb/image-env.sh
+    [ -f dist/GoPanel-statistics-linux-arm64 ] || { echo "缺少统计端 arm64 裸二进制 —— 编译段必须 BINARY_PACK=0" >&2; exit 1; }
+    bash scripts/cnb/stage-time.sh "构建并推送统计端镜像（arm64 → dev）" \
+      bash scripts/cnb/docker-build-push.sh statistics "$STATISTICS_IMAGE:dev"
 
 # ============================================================
 #  gvt 规范检查 stage 片段（ISSUE #14，master push 的 ③/④ 两条并行检查线）

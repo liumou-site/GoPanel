@@ -7,8 +7,6 @@
 package app
 
 import (
-	"fmt"
-
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
@@ -34,12 +32,10 @@ func bootDataShare(cfg *config.Config) {
 	datashare.Bootstrap(cfg.Statistics.RemoteURL, nil)
 	logger.Info(`安装数据共享已启动（版本 / 架构 / 已安装应用清单，可在系统设置关闭）`,
 		zap.String(`remote`, datashare.RemoteURL()))
-	// 商店的安装次数排行要问统计端：面板自己就是统计端时直接查本机，
-	// 否则查数据共享设置里的地址（未配置时就是进程配置的默认地址）。
+	// 商店的安装次数排行要问统计端：面板一律查数据共享设置里的地址
+	// （未配置时就是进程配置的默认地址）。统计端已是独立二进制，
+	// 不存在「面板进程自己就是统计端」的形态。
 	storeSvc.SetStatsRemote(func() string {
-		if cfg.Statistics.Enabled {
-			return fmt.Sprintf(`http://127.0.0.1:%d`, cfg.Statistics.Port)
-		}
 		return datashare.RemoteURL()
 	})
 }

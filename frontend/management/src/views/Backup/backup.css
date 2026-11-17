@@ -10,7 +10,6 @@
 
 .backup-stat-card {
   border-radius: 8px;
-  background: linear-gradient(135deg, #ffffff 0%, #f5f7fa 100%);
   transition:
     box-shadow 0.2s,
     transform 0.2s;
@@ -24,13 +23,13 @@
 .backup-stat-value {
   font-size: 22px;
   font-weight: 700;
-  color: #1f1f1f;
+  color: var(--text-1);
   line-height: 1.2;
 }
 
 .backup-stat-label {
   font-size: 13px;
-  color: #8c8c8c;
+  color: var(--text-2);
   margin-top: 2px;
 }
 
@@ -46,7 +45,7 @@
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
-  color: #595959;
+  color: var(--text-2);
   margin-bottom: 10px;
 }
 
@@ -54,55 +53,59 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--glass-border);
   padding-top: 8px;
 }
 
 /* 语义按钮（弹窗内自定义主/次操作） */
 .backup-primary-btn {
-  background: #1677ff;
+  background: var(--accent);
   color: #fff;
   border: none;
   border-radius: 6px;
   padding: 5px 16px;
   font-size: 14px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition:
+    filter 0.2s,
+    background 0.2s;
 }
 
 .backup-primary-btn:hover:not(:disabled) {
-  background: #0958d9;
+  filter: brightness(0.92);
 }
 
 .backup-primary-btn:disabled {
-  background: #d9d9d9;
+  background: var(--text-3);
   cursor: not-allowed;
 }
 
 .backup-danger-btn {
-  background: #ff4d4f;
+  background: var(--danger);
   color: #fff;
   border: none;
   border-radius: 6px;
   padding: 5px 16px;
   font-size: 14px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition:
+    filter 0.2s,
+    background 0.2s;
 }
 
 .backup-danger-btn:hover:not(:disabled) {
-  background: #d9363e;
+  filter: brightness(0.92);
 }
 
 .backup-danger-btn:disabled {
-  background: #ffccc7;
+  background: var(--text-3);
   cursor: not-allowed;
 }
 
 .backup-ghost-btn {
-  background: #fff;
-  color: #595959;
-  border: 1px solid #d9d9d9;
+  background: var(--glass-bg-strong);
+  color: var(--text-2);
+  border: 1px solid var(--glass-border);
   border-radius: 6px;
   padding: 5px 16px;
   font-size: 14px;
@@ -113,8 +116,8 @@
 }
 
 .backup-ghost-btn:hover:not(:disabled) {
-  border-color: #1677ff;
-  color: #1677ff;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* 窄屏适配：统计卡 4 → 2 列，账号 3 → 1 列 */

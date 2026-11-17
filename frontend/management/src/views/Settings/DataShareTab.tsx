@@ -174,9 +174,7 @@ export default function DataShareTab() {
         </Descriptions.Item>
         {status?.last_error ? (
           <Descriptions.Item label="最近错误">
-            <span style={{ color: "var(--ant-color-error)" }}>
-              {status.last_error}
-            </span>
+            <span style={{ color: "var(--danger)" }}>{status.last_error}</span>
           </Descriptions.Item>
         ) : null}
       </Descriptions>
