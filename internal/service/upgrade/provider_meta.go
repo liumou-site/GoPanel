@@ -178,7 +178,12 @@ func (s *Service) checkDev(info upgradedata.Info) upgradedata.Info {
 		return info
 	}
 	info.LatestBuiltAt = meta.Time.Unix()
+	// 版本号默认 dev 兜底；发布方随附件提供 BUILD_BASE_VERSION 时改用真实版本
+	// （升级预览的「版本」一栏展示它，「发布标签」仍展示 dev）
 	info.LatestVersion = devReleaseTag
+	if baseVersion, ok := fetchDevBuildBaseVersion(s.devDownloadURL(buildBaseVersionAssetName)); ok {
+		info.LatestVersion = baseVersion
+	}
 	// 开发通道的发布一律是预发布（dev-binary-publish.sh 设 RELEASE_PRERELEASE=true）
 	info.Prerelease = true
 
@@ -206,7 +211,7 @@ func (s *Service) resolveDevUpdate(info upgradedata.Info, meta ReleaseMeta, curr
 		return info
 	}
 	info.HasUpdate = true
-	// 开发通道的「版本」恒为 dev：忽略即忽略整条开发通道的更新提醒
+	// 开发通道的「发布标签」恒为 dev：忽略即忽略整条开发通道的更新提醒
 	if s.ignore.isIgnored(devReleaseTag) {
 		info.Ignored = true
 		info.Message = `开发通道新构建（` + stamp + `）已被忽略（更新弹窗或命令行 gopanel -upgrade=unignore 可取消忽略）`

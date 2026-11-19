@@ -673,6 +673,19 @@ mkdir -p "$BINARY_DIST"
 #    附件与 Release 描述两条判据通道全部落空（2026-10-02 定位）。
 printf '%s\n' "$BUILD_DATE" > "$BINARY_DIST/BUILD_DATE"
 
+# 实际版本号随产物发布（dist/BUILD_BASE_VERSION → Release 附件）：开发通道的
+# 发布标签恒为 dev，但面板「升级预览」需要展示构建对应的真实版本号（gvt 版本
+# 集合锚点，非 ldflags 注入的 dev）。这里从锚点源码直接读，避免再起一次 go 进程。
+BASE_VERSION="$(awk -F'"' '/^[[:space:]]*Version:[[:space:]]*"/{print $2; exit}' internal/bootstrap/bootstrap.go)"
+case "$BASE_VERSION" in
+'' | *[!0-9A-Za-z._+-]*)
+	log "警告：未能从 internal/bootstrap/bootstrap.go 解析出版本锚点，不发布 BUILD_BASE_VERSION"
+	;;
+*)
+	printf '%s\n' "$BASE_VERSION" > "$BINARY_DIST/BUILD_BASE_VERSION"
+	;;
+esac
+
 build_one() { # build_one <goarch> <goarm> <suffix>
 	_goarch="$1"
 	_goarm="$2"

@@ -142,3 +142,54 @@ func fetchDevBuildDate(assetURL string) (time.Time, bool) {
 	}
 	return at.UTC(), true
 }
+
+// buildBaseVersionAssetName 构建链路随附件发布的实际版本号文件名。
+// 开发通道的发布标签恒为 dev，升级预览的「版本」一栏改用该文件展示真实版本
+// （build-binaries.sh 从 gvt 版本锚点 internal/bootstrap/bootstrap.go 读取并写入 dist/）。
+const buildBaseVersionAssetName = `BUILD_BASE_VERSION`
+
+// maxBuildBaseVersionBytes 版本号文件读取上限（单行版本号，远用不到这么大）
+const maxBuildBaseVersionBytes = 128
+
+// fetchDevBuildBaseVersion 下载发布方随附件发布的 BUILD_BASE_VERSION，
+// 返回归一化后的实际版本号（去掉可选的 v 前缀）。取不到（未随发布上传 /
+// 请求失败 / 内容非法）返回 false，调用方保留 dev 兜底，不影响更新判断。
+func fetchDevBuildBaseVersion(assetURL string) (string, bool) {
+	resp, err := httpClient.Get(assetURL)
+	if err != nil || resp == nil {
+		return ``, false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return ``, false
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBuildBaseVersionBytes))
+	if err != nil {
+		return ``, false
+	}
+	value := strings.TrimSpace(string(raw))
+	return normalizeBuildBaseVersion(value)
+}
+
+// normalizeBuildBaseVersion 校验并归一化实际版本号：只接受数字开头的版本串
+// （允许 . - + 与字母后缀，如 0.11.31 / 0.11.31-beta），拒绝 dev、HTML 错误页等。
+func normalizeBuildBaseVersion(value string) (string, bool) {
+	value = strings.TrimPrefix(strings.TrimSpace(value), `v`)
+	if value == `` || len(value) > 64 {
+		return ``, false
+	}
+	if value[0] < '0' || value[0] > '9' {
+		return ``, false
+	}
+	for _, r := range value {
+		switch {
+		case r >= '0' && r <= '9':
+		case r >= 'a' && r <= 'z':
+		case r >= 'A' && r <= 'Z':
+		case r == '.' || r == '-' || r == '+':
+		default:
+			return ``, false
+		}
+	}
+	return value, true
+}

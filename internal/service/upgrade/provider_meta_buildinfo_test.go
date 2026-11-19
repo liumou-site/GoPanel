@@ -65,6 +65,72 @@ func TestCheckDevFallsBackToUploadTimeWithoutBuildInfo(t *testing.T) {
 	}
 }
 
+// buildInfoVersionServer 在 buildInfoServer 基础上额外服务 BUILD_BASE_VERSION 附件
+func buildInfoVersionServer(t *testing.T, releaseBody, buildDate, buildBaseVersion string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, `/`+buildDateAssetName):
+			_, _ = w.Write([]byte(buildDate))
+		case strings.HasSuffix(r.URL.Path, `/`+buildBaseVersionAssetName):
+			_, _ = w.Write([]byte(buildBaseVersion))
+		default:
+			_, _ = w.Write([]byte(releaseBody))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestCheckDevUsesBuildBaseVersion 开发通道「版本」取发布附件的实际版本号，
+// 发布标签仍为 dev；这样升级预览不会把版本一栏展示成发布标签。
+func TestCheckDevUsesBuildBaseVersion(t *testing.T) {
+	uploadAt := "2026-10-01T11:51:18Z"
+	buildAt := "2026-10-01T11:30:00Z"
+	releaseBody := strings.Replace(devReleaseJSON, "2026-09-30T07:19:46Z", uploadAt, 1)
+	srv := buildInfoVersionServer(t, releaseBody, buildAt, "v0.11.31\n")
+
+	info := devCheckService(t, srv.URL, buildAt).Check()
+	if info.LatestVersion != `0.11.31` {
+		t.Fatalf("LatestVersion 应为实际版本 0.11.31，实际 %q", info.LatestVersion)
+	}
+	if info.LatestTag != devReleaseTag {
+		t.Fatalf("发布标签应保持 dev，实际 %q", info.LatestTag)
+	}
+}
+
+// TestFetchDevBuildBaseVersion BUILD_BASE_VERSION 附件解析：合法 / v 前缀 /
+// 非法内容 / 错误页
+func TestFetchDevBuildBaseVersion(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get(`case`) {
+		case `ok`:
+			_, _ = w.Write([]byte("0.11.31\n"))
+		case `prefixed`:
+			_, _ = w.Write([]byte("v0.11.31\n"))
+		case `dev`:
+			_, _ = w.Write([]byte("dev"))
+		case `html`:
+			_, _ = w.Write([]byte(`<html>404 Not Found</html>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	for _, c := range []string{`ok`, `prefixed`} {
+		got, ok := fetchDevBuildBaseVersion(srv.URL + `?case=` + c)
+		if !ok || got != `0.11.31` {
+			t.Fatalf("%s 场景应归一化为 0.11.31，实际 ok=%v version=%q", c, ok, got)
+		}
+	}
+	for _, c := range []string{`dev`, `html`, `missing`} {
+		if _, ok := fetchDevBuildBaseVersion(srv.URL + `?case=` + c); ok {
+			t.Fatalf("%s 场景不应解析成功", c)
+		}
+	}
+}
+
 // TestFetchDevBuildDate BUILD_DATE 附件解析：合法 / 非法 / 错误页
 func TestFetchDevBuildDate(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

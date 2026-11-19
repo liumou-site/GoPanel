@@ -304,7 +304,7 @@
     #    产物在 dist/ 里时永远匹配不上，只剩两个不带通配的字面量
     #    （cnb-k9i-1k75vpfir-001 现场）。
     _list=""
-    for _a in dist/GoPanel-linux-*.tar.gz dist/GoPanel-linux-*.tar.gz.sha256 dist/SHA256SUMS dist/BUILD_DATE; do
+    for _a in dist/GoPanel-linux-*.tar.gz dist/GoPanel-linux-*.tar.gz.sha256 dist/SHA256SUMS dist/BUILD_DATE dist/BUILD_BASE_VERSION; do
       [ -f "$_a" ] && _list="$_list${_a#dist/},"
     done
     _list="${_list%,}"

@@ -11,7 +11,7 @@ type ProgressResponse struct {
 // Info 一次更新检查的结果。
 type Info struct {
 	CurrentVersion string `json:"current_version"` // 当前版本号
-	LatestVersion  string `json:"latest_version"`  // 最新版本号（获取失败时为空）
+	LatestVersion  string `json:"latest_version"`  // 最新版本号（开发通道取发布附件的实际版本，未提供时兜底 dev）
 	HasUpdate      bool   `json:"has_update"`      // 是否有新版本
 	Ignored        bool   `json:"ignored"`         // 该版本是否被用户忽略
 	Prerelease     bool   `json:"prerelease"`      // 是否预发布（tag 含 - 后缀）
@@ -41,7 +41,7 @@ type Info struct {
 
 // VersionSide 升级预览里「新旧版本对比」的一侧。
 type VersionSide struct {
-	Version string `json:"version"` // 版本号（不含 v 前缀）
+	Version string `json:"version"` // 版本号（开发通道为实际版本；稳定版为 tag 归一化；均不含 v 前缀）
 	// Tag 发布标签（含 v 前缀）；当前侧为空表示本地构建没有对应发布标签
 	Tag          string `json:"tag"`
 	Channel      string `json:"channel"`       // 版本类型：stable / dev
