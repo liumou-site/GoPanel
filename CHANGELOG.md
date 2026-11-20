@@ -1,5 +1,15 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-20 CNB 构建时间统一使用大陆时区
+
+1. `scripts/cnb/release-prepare.sh` 与 `scripts/cnb/build-binaries.sh`
+   的 `BUILD_DATE` 默认值从 UTC 改为 `TZ=Asia/Shanghai`（UTC+8），
+   输出形如 `2026-11-20T20:16:37+08:00`；构建机缺 tzdata 时回退到
+   POSIX 时区串 `CST-8`，保证时间仍为 UTC+8。
+2. 保留 RFC3339 后缀 `+08:00`，`bootstrap.BuildTime` / `BuildDate` 与
+   开发通道升级时间比较仍可正常解析；dist/BUILD_DATE 附件同步为新时区。
+3. 手工构建文档中的 `BuildTime` 注入示例改用大陆时区。
+
 ### 2026-11-20 新增「主机管理 → systemd 服务」二级菜单
 
 1. 主机管理新增 systemd 服务页面，枚举 `systemctl list-units` 与

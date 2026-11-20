@@ -61,7 +61,7 @@
 #    BUILD_VERSION        写入二进制的版本号（dev 线=dev，release 线=tag 名）
 #    BUILD_CHANNEL        版本类型 / 更新通道（dev 线=dev，release 线=stable；
 #                         缺省按 BUILD_VERSION 推导），决定面板内置默认更新通道
-#    BUILD_DATE           构建时间（ISO8601，缺省取当前 UTC）
+#    BUILD_DATE           构建时间（ISO8601，缺省按大陆时区 Asia/Shanghai 生成）
 #    GIT_COMMIT           提交哈希（缺省取 CNB_COMMIT / git rev-parse）
 #    BINARY_DIST          产物目录（默认 dist/）
 #    GO_BUILD_TAGS        编译 tag（**默认空**：全仓无 `//go:build db_sqlite`，
@@ -151,7 +151,14 @@ NODE_IMAGE="${NODE_IMAGE:-docker.cnb.cool/liumou_site/docker/node:latest}"
 GOLANG_IMAGE="${GOLANG_IMAGE:-docker.cnb.cool/liumou_site/gvt/check-go:latest}"
 
 # 构建信息
-BUILD_DATE="${BUILD_DATE:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
+# 缺省按大陆时区生成；构建机若缺 tzdata（TZ=Asia/Shanghai 会静默退回 UTC），
+# 改用不依赖 zoneinfo 的 POSIX 时区串 CST-8（UTC+8），保证时间与 +08:00 后缀一致。
+if [ -z "${BUILD_DATE:-}" ]; then
+  _cnb_build_tz=Asia/Shanghai
+  [ "$(TZ=$_cnb_build_tz date +%z 2>/dev/null)" = '+0800' ] || _cnb_build_tz=CST-8
+  BUILD_DATE="$(TZ=$_cnb_build_tz date +'%Y-%m-%dT%H:%M:%S+08:00')"
+  unset _cnb_build_tz
+fi
 GIT_COMMIT="${GIT_COMMIT:-${CNB_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}}"
 BUILD_VERSION="${BUILD_VERSION:-${CNB_BRANCH:-dev}}"
 BINARY_DIST="${BINARY_DIST:-dist}"

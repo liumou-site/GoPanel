@@ -13,7 +13,7 @@
 #
 #  导出变量：
 #    TAG_LOWER      tag 名小写化（Release 附件名不允许大写，如 v1.0.0-Beta → v1.0.0-beta）
-#    BUILD_DATE     构建时间（ISO8601 UTC）
+#    BUILD_DATE     构建时间（ISO8601，Asia/Shanghai / UTC+8）
 #    MIRROR_ARGS    依赖下载加速 --build-arg 串（npm/Go/apk；供 build-binaries 借容器时使用）
 #
 #  ⚠️ 2026-09-30 曾删除全部镜像推送；2026-11-17 起只有统计端构建 arm64
@@ -26,7 +26,14 @@
 TAG_LOWER="$(printf '%s' "${CNB_BRANCH:-}" | tr '[:upper:]' '[:lower:]')"
 export TAG_LOWER
 
-BUILD_DATE="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+# CNB 构建机默认 UTC；注入时间统一按大陆时区（Asia/Shanghai, UTC+8）生成。
+# 固定 +08:00 后缀：BuildDate / BuildTime 都按 RFC3339 解析，避免落成 UTC 的 Z。
+# 构建机若缺 tzdata（TZ=Asia/Shanghai 会静默退回 UTC），改用 POSIX 时区串
+# CST-8（同样表示 UTC+8，不依赖 zoneinfo），避免时间与后缀不一致。
+_cnb_build_tz=Asia/Shanghai
+[ "$(TZ=$_cnb_build_tz date +%z 2>/dev/null)" = '+0800' ] || _cnb_build_tz=CST-8
+BUILD_DATE="$(TZ=$_cnb_build_tz date +'%Y-%m-%dT%H:%M:%S+08:00')"
+unset _cnb_build_tz
 export BUILD_DATE
 
 # 镜像内 / 容器内 npm ci / go mod download / apk add 走国内源

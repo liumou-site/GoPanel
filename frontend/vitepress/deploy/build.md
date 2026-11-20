@@ -134,7 +134,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
 go build -o GoPanel . \
   -ldflags "-X cnb.cool/liumou178/GoPanel/internal/bootstrap.build.Version=v1.0.0 \
             -X cnb.cool/liumou178/GoPanel/internal/bootstrap.build.Commit=$(git rev-parse --short HEAD) \
-            -X cnb.cool/liumou178/GoPanel/internal/bootstrap.build.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            -X cnb.cool/liumou178/GoPanel/internal/bootstrap.build.BuildTime=$(TZ=Asia/Shanghai date +%Y-%m-%dT%H:%M:%S+08:00)"
 ```
 
 > 运行期还可用 `GOPANEL_VERSION` / `GOPANEL_COMMIT` / `GOPANEL_BUILD_TIME` 覆盖（环境变量优先）。
