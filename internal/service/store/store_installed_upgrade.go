@@ -52,7 +52,7 @@ func (s *StoreService) fillInstalledVersionInfo(view *storedata.InstalledView, a
 		Id: view.Id, Ident: view.Ident, Type: view.Type,
 		Version: view.Version, WorkDir: view.WorkDir, RepoKey: view.RepoKey,
 	}
-	info := s.storeUpgradeInfoFor(app, spec, record, current)
+	info := s.storeUpgradeInfoFor(app, spec, record, current, 0)
 	view.UpdateMode = info.Mode
 	view.Upgradable = info.Upgradable
 	if info.Mode == `image` {

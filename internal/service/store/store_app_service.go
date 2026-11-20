@@ -83,7 +83,7 @@ func (s *StoreService) AppDetail(id uint) (*StoreAppView, error) {
 	}
 	view.Installed = err == nil && installed != nil
 	if view.Installed {
-		view.Upgradable = s.storeUpgradeInfoFor(app, spec, installed, installed.Version).Upgradable
+		view.Upgradable = s.storeUpgradeInfoFor(app, spec, installed, installed.Version, 0).Upgradable
 	}
 	view.InstallPlan = storeInstallPlan(spec)
 	return view, nil
@@ -147,7 +147,7 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 		view.Installed = record != nil
 		if view.Installed {
 			// Docker 按镜像摘要、二进制按版本 tag，统一走 storeUpgradeInfoFor
-			view.Upgradable = s.storeUpgradeInfoFor(app, spec, record, record.Version).Upgradable
+			view.Upgradable = s.storeUpgradeInfoFor(app, spec, record, record.Version, 0).Upgradable
 		}
 		// 「仅可升级」筛选：已安装且商店版本更新才返回
 		if query.Upgradable != nil && *query.Upgradable && !view.Upgradable {

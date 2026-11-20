@@ -19,6 +19,7 @@ package service
 
 import (
 	"strings"
+	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
@@ -37,7 +38,8 @@ type storeUpgradeInfo struct {
 
 // storeUpgradeInfoFor 按部署类型选择更新判定口径：
 // Docker 应用只看镜像摘要是否变化，不再比较 tag 版本；二进制应用仍按版本 tag。
-func (s *StoreService) storeUpgradeInfoFor(app *storedata.App, spec *StoreAppSpec, installed *storedata.Installed, currentVersion string) storeUpgradeInfo {
+// wait 仅对 Docker 生效：更新预览可等待后台检测，列表必须传 0（只读缓存）。
+func (s *StoreService) storeUpgradeInfoFor(app *storedata.App, spec *StoreAppSpec, installed *storedata.Installed, currentVersion string, wait time.Duration) storeUpgradeInfo {
 	typ := ``
 	if installed != nil {
 		typ = storeInstalledType(installed)
@@ -45,7 +47,7 @@ func (s *StoreService) storeUpgradeInfoFor(app *storedata.App, spec *StoreAppSpe
 		typ = spec.Type
 	}
 	if typ == StoreTypeDocker {
-		status := s.storeDockerAppUpdateStatus(app, installed)
+		status := s.storeDockerAppUpdateStatus(app, installed, wait)
 		return storeUpgradeInfo{
 			Mode:               `image`,
 			Upgradable:         status.HasUpdate,

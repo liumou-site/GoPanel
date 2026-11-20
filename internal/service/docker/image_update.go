@@ -106,12 +106,18 @@ func checkImageUpdate(ctx context.Context, cli *client.Client, id, tag string) I
 // 已拉取摘要不同。供商店 Docker 应用更新判定复用：应用更新不再比较版本 tag，
 // 只看镜像仓库里的 manifest 是否变化。
 func (s *Service) CheckImageRefUpdate(ref string) (ImageUpdateCheck, error) {
+	ctx, cancel := withTimeout(imageCheckTimeout)
+	defer cancel()
+	return s.CheckImageRefUpdateContext(ctx, ref)
+}
+
+// CheckImageRefUpdateContext 同 CheckImageRefUpdate，由调用方控制超时与取消。
+// 商店列表需要更短的批量检测窗口，不能每个镜像各等 60 秒。
+func (s *Service) CheckImageRefUpdateContext(ctx context.Context, ref string) (ImageUpdateCheck, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == `` {
 		return ImageUpdateCheck{}, errors.New(`镜像引用为空`)
 	}
-	ctx, cancel := withTimeout(imageCheckTimeout)
-	defer cancel()
 	cli, err := s.Client()
 	if err != nil {
 		return ImageUpdateCheck{}, err

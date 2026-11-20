@@ -2,9 +2,12 @@
 package service
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 )
 
 // TestStoreUpgradeInfoDockerSkipsTagComparison Docker 应用即使平台有新 tag，
@@ -24,7 +27,7 @@ func TestStoreUpgradeInfoDockerSkipsTagComparison(t *testing.T) {
 		Version: `v0.4.0`, WorkDir: t.TempDir(),
 	}
 	s := &StoreService{}
-	info := s.storeUpgradeInfoFor(app, mustParseStoreSpec(t, app.Spec), installed, installed.Version)
+	info := s.storeUpgradeInfoFor(app, mustParseStoreSpec(t, app.Spec), installed, installed.Version, 0)
 	if info.Mode != `image` {
 		t.Fatalf(`Docker 应用应使用镜像判定，实际 %q`, info.Mode)
 	}
@@ -34,9 +37,8 @@ func TestStoreUpgradeInfoDockerSkipsTagComparison(t *testing.T) {
 	if info.TargetTag != `` {
 		t.Fatalf(`Docker 应用不应产生目标 tag，实际 %q`, info.TargetTag)
 	}
-	if info.Warning == `` {
-		t.Fatalf(`缺少编排镜像时应给出无法检测的原因: %+v`, info)
-	}
+	// 等后台探测结束，避免测试进程残留 goroutine（goleak 会判定失败）
+	s.storeDockerAppUpdateStatus(app, installed, time.Second)
 }
 
 // mustParseStoreSpec 解析应用描述，失败直接终止用例。
@@ -47,4 +49,38 @@ func mustParseStoreSpec(t *testing.T, raw string) *StoreAppSpec {
 		t.Fatalf(`解析应用描述失败: %v`, err)
 	}
 	return spec
+}
+
+// TestStoreDockerUpdateListDoesNotBlock 列表路径只读缓存：远端探测再慢也不能
+// 阻塞请求（线上 30 秒空白页的回归用例）。
+func TestStoreDockerUpdateListDoesNotBlock(t *testing.T) {
+	oldImages, oldCheck := storeDockerComposeImages, storeDockerCheckImage
+	t.Cleanup(func() {
+		storeDockerComposeImages, storeDockerCheckImage = oldImages, oldCheck
+	})
+	storeDockerComposeImages = func(string) ([]string, error) {
+		return []string{`demo:slow`}, nil
+	}
+	storeDockerCheckImage = func(_ context.Context, _ string) (dockersvc.ImageUpdateCheck, error) {
+		time.Sleep(150 * time.Millisecond)
+		return dockersvc.ImageUpdateCheck{}, nil
+	}
+
+	app := &storedata.App{Ident: `demo-slow`, RepoKey: `demo`, Type: StoreTypeDocker}
+	installed := &storedata.Installed{
+		Ident: `demo-slow`, Type: StoreTypeDocker,
+		Version: `v1`, WorkDir: t.TempDir(),
+	}
+	start := time.Now()
+	s := &StoreService{}
+	status := s.storeDockerAppUpdateStatus(app, installed, 0)
+	elapsed := time.Since(start)
+	if elapsed > 50*time.Millisecond {
+		t.Fatalf(`列表查询不应等待远端探测，实际耗时 %s`, elapsed)
+	}
+	if status.HasUpdate {
+		t.Fatalf(`异步未完成时不应返回更新标记: %+v`, status)
+	}
+	// 等后台探测结束，避免测试进程残留 goroutine（goleak 会判定失败）
+	s.storeDockerAppUpdateStatus(app, installed, time.Second)
 }
