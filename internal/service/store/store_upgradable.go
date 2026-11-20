@@ -36,18 +36,31 @@ type storeUpgradeInfo struct {
 	Warning            string
 }
 
+// storeUpgradeInfoParams storeUpgradeInfoFor 的入参。
+//
+// 规范要求参数结构放 model/store/params.go，但 Spec 的类型 StoreAppSpec 定义在
+// service 包（model 不能反向 import service，否则循环依赖），故就地定义在消费方旁。
+type storeUpgradeInfoParams struct {
+	App            *storedata.App       // 商店应用（清单与落库 tag 来源）
+	Spec           *StoreAppSpec        // 应用清单（nil 时按 Installed / App 推导安装类型）
+	Installed      *storedata.Installed // 安装记录（nil = 未安装）
+	CurrentVersion string               // 判定基准版本（二进制应用传探测到的实际运行版本）
+	// Wait 仅 Docker 生效：更新预览可等待后台检测；列表必须传 0（只读缓存）。
+	Wait time.Duration
+}
+
 // storeUpgradeInfoFor 按部署类型选择更新判定口径：
 // Docker 应用只看镜像摘要是否变化，不再比较 tag 版本；二进制应用仍按版本 tag。
-// wait 仅对 Docker 生效：更新预览可等待后台检测，列表必须传 0（只读缓存）。
-func (s *StoreService) storeUpgradeInfoFor(app *storedata.App, spec *StoreAppSpec, installed *storedata.Installed, currentVersion string, wait time.Duration) storeUpgradeInfo {
+// Wait 仅对 Docker 生效：更新预览可等待后台检测，列表必须传 0（只读缓存）。
+func (s *StoreService) storeUpgradeInfoFor(p storeUpgradeInfoParams) storeUpgradeInfo {
 	typ := ``
-	if installed != nil {
-		typ = storeInstalledType(installed)
-	} else if spec != nil {
-		typ = spec.Type
+	if p.Installed != nil {
+		typ = storeInstalledType(p.Installed)
+	} else if p.Spec != nil {
+		typ = p.Spec.Type
 	}
 	if typ == StoreTypeDocker {
-		status := s.storeDockerAppUpdateStatus(app, installed, wait)
+		status := s.storeDockerAppUpdateStatus(p.App, p.Installed, p.Wait)
 		return storeUpgradeInfo{
 			Mode:               `image`,
 			Upgradable:         status.HasUpdate,
@@ -57,15 +70,8 @@ func (s *StoreService) storeUpgradeInfoFor(app *storedata.App, spec *StoreAppSpe
 			Warning:            status.Warning,
 		}
 	}
-	tag, upgradable := storeAppUpgradeTarget(app, spec, currentVersion)
+	tag, upgradable := storeAppUpgradeTarget(p.App, p.Spec, p.CurrentVersion)
 	return storeUpgradeInfo{Mode: `tag`, Upgradable: upgradable, TargetTag: tag}
-}
-
-// storeAppUpgradable 判断二进制应用是否有新版本可升级。
-// Docker 应用的更新判定见 storeUpgradeInfoFor（按镜像摘要，不看 tag）。
-func storeAppUpgradable(app *storedata.App, spec *StoreAppSpec, installedVersion string) bool {
-	_, upgradable := storeAppUpgradeTarget(app, spec, installedVersion)
-	return upgradable
 }
 
 // storeAppUpgradeTarget 解析「目标更新版本」与是否可升级。

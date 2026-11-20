@@ -27,7 +27,7 @@ func TestStoreUpgradeInfoDockerSkipsTagComparison(t *testing.T) {
 		Version: `v0.4.0`, WorkDir: t.TempDir(),
 	}
 	s := &StoreService{}
-	info := s.storeUpgradeInfoFor(app, mustParseStoreSpec(t, app.Spec), installed, installed.Version, 0)
+	info := s.storeUpgradeInfoFor(storeUpgradeInfoParams{App: app, Spec: mustParseStoreSpec(t, app.Spec), Installed: installed, CurrentVersion: installed.Version})
 	if info.Mode != `image` {
 		t.Fatalf(`Docker 应用应使用镜像判定，实际 %q`, info.Mode)
 	}

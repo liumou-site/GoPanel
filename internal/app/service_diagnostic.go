@@ -26,6 +26,7 @@ const serviceCommandTimeout = 5 * time.Second
 func runServiceCommandOutput(name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), serviceCommandTimeout)
 	defer cancel()
+	// #nosec G204 -- name 仅限调用方写死的 systemctl / journalctl，无外部输入
 	cmd := exec.CommandContext(ctx, name, args...)
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {

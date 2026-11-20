@@ -70,12 +70,16 @@ func componentInstalled(plan *desktopdata.SetupPlan, key string) bool {
 
 // stepEnsureGuacd 校验 guacd 网关就绪。快捷配置不再安装 guacd，三种形态：
 //   - 宿主机二进制（apt）：启用 systemd 服务并核对版本；
-//   - 应用商店容器：宿主机无二进制但 127.0.0.1:4822 已有监听，直接放行；
+//   - 应用商店容器：宿主机无二进制但网关地址（[desktop] guacd_addr，默认
+//     127.0.0.1:4822）已有监听，直接放行 —— 与 plan 的 guacdReady /
+//     状态卡片 checkGuacd 同口径，此前这里 hardcode 默认地址，
+//     自定义 guacd_addr 的部署会被误拦；
 //   - 两者皆无：报错并引导用户到「应用商店」安装 guacd 应用。
 func stepEnsureGuacd(ctx context.Context, r *tasksvc.Runner) error {
+	guacdAddr := currentOptions().GuacdAddr
 	if !guacdInstalled() {
-		if err := waitPort(ctx, `127.0.0.1:4822`, 3*time.Second); err == nil {
-			r.Logf(`✓ 127.0.0.1:4822 已有 guacd 在监听（应用商店容器形态），跳过 systemd 启用`)
+		if err := waitPort(ctx, guacdAddr, 3*time.Second); err == nil {
+			r.Logf(`✓ %s 已有 guacd 在监听（应用商店容器形态），跳过 systemd 启用`, guacdAddr)
 			return nil
 		}
 		return fmt.Errorf(`未检测到 guacd：请先到「应用商店」安装 guacd 应用（远程桌面网关），再重新执行快捷配置`)

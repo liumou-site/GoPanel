@@ -1,5 +1,59 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-20 快捷配置的 guacd 判定与检测卡片口径统一
+
+1. 问题：guacd 以「应用商店容器」形态部署（宿主机无二进制、仅网关地址监听，
+   推荐形态）时，远程桌面页检测卡片按可达性判绿，快捷配置预检却只认宿主机
+   二进制（`guacdInstalled`），guacd 组件一直显示「待安装」并追加商店引导告警。
+2. 修复：新增 `guacdReady(addr)`（二进制存在或网关地址可达），plan 的 guacd
+   组件「已满足」判定与告警统一走它，与 `checkGuacd` / `stepEnsureGuacd` 三处
+   同口径；引导告警带上实际网关地址便于排障。
+3. 任务层 `stepEnsureGuacd` 同步去掉 hardcode 的 `127.0.0.1:4822`，改用
+   `[desktop] guacd_addr`（此前自定义 guacd_addr 的部署会被误拦：plan 判已满足，
+   任务却等默认地址 3 秒后报错）。
+4. 测试：`setup_plan_test.go` 覆盖容器形态判「已满足」（临时监听模拟，不依赖
+   真实 guacd）与两者皆无判「待安装」+ 告警带地址；宿主机装有 guacd 二进制的
+   环境自动跳过「未满足」分支断言。
+
+### 2026-11-20 适配脚本随二进制嵌入（离线环境从面板取脚本）
+
+1. 新增 `scripts/embed.go`：`go:embed` 把 `scripts/desktop-setup-x11.sh` /
+   `desktop-setup-wayland.sh` 打进面板二进制（与前端 SPA 同一「单文件交付」
+   口径）。嵌入是编译期行为：脚本源码即嵌入产物（embed 指令直接引用
+   scripts/ 下文件），无复制同步步骤、构建流水线无需调整，脚本缺失在
+   go build 时直接报错不会被静默跳过。
+2. 新增下载端点 `GET /desktop/setup/script/:kind`（kind = x11 / wayland，
+   挂在 `RegisterSetup` 需登录）：后端直出脚本原文
+   （`text/x-shellscript` + Content-Disposition 附件头），离线环境从面板取
+   脚本拷到目标宿主机执行；未知类型返回 404。
+3. 管理页「依赖未就绪」指引卡新增「下载 X11 / Wayland 会话脚本」按钮
+   （`requestBlob` 取原文 + `downloadBlob` 落盘），并在文案中指向脚本方案。
+4. 测试：`scripts/embed_test.go` 覆盖文件名映射、shebang、核心组件、
+   **CRLF 污染拦截**（embed 原样带字节，CRLF 脚本在目标机 bash 会直接报错，
+   编译期不报错只能测试拦）与未知类型；handler 层 HTTP 测试覆盖直出、
+   附件头与 404。
+
+### 2026-11-20 远程桌面一键安装适配脚本（X11 / Wayland，多发行版）
+
+1. 新增 `scripts/desktop-setup-x11.sh` 与 `scripts/desktop-setup-wayland.sh`，
+   把远程桌面的一键安装从面板快捷配置的 Debian / Ubuntu（apt）扩展到多发行版：
+   逐词匹配 `/etc/os-release` 判定 Debian 系 / EL 系（含 TencentOS、openEuler）/
+   openSUSE / Arch，认不出时按可用包管理器兜底；EL 系自动引导 EPEL（尽力而为）。
+2. X11 脚本与 `pkgDesktop`（`setup_cmd.go`）保持同一链路口径
+   （Xorg + lightdm + XFCE4 + x11vnc → graphical.target → 等 `:0`），
+   包名按家族映射、组安装优先（`xfce-desktop-environment` / `xfce` pattern /
+   pacman 组）并回退逐包清单；greeter 等版本差异项按可选处理，lightdm / x11vnc
+   缺失才计致命。
+3. Wayland 脚本提供 `--stack lite|kde|auto` 双栈：lite = labwc（回落 sway）+
+   wayvnc + sddm，kde = Plasma (Wayland) + krfb + sddm，auto 按「lite 全组件
+   可用则轻量优先」选择；GNOME Wayland 不提供栈（gnome-remote-desktop 只出
+   RDP）。采集端启动命令按探测到的 socket 打印（与 `wayland.go` 的
+   `waylandHint()` 同口径），并提示 `[desktop] auto_start_vnc = false`。
+4. 公共能力：幂等（已装跳过 / 源里没有逐项点名，致命缺项结尾汇总并非零退出）、
+   事务化安装 + 失败逐包重试、`--dry-run` / `--no-services` / `-y` 参数、
+   guacd 校验与应用商店引导（与 `stepEnsureGuacd` 同口径）、面板配置不代写。
+   已通过 shellcheck（无告警）与 TencentOS 4 真机 dry-run 验证。
+
 ### 2026-11-20 修复二进制商店应用启动参数为空
 
 1. 二进制应用的 systemd 单元模板里 `${WEB_HOST}` / `${LOG_LEVEL}` 等安装

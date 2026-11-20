@@ -116,6 +116,17 @@ func guacdInstalled() bool {
 	return err == nil
 }
 
+// guacdReady guacd 是否就绪：宿主机二进制存在，或配置的网关地址已有监听。
+//
+// 「应用商店容器形态」的 guacd（推荐部署，见 docs/desktop.md「guacd 跑在容器里」）
+// 宿主机上没有二进制，只有网关地址的监听 —— 状态卡片 checkGuacd 一直按可达性
+// 判绿，任务层 stepEnsureGuacd 也放行该形态；快捷配置 plan 曾只认二进制
+// （guacdInstalled），造成「检测卡片全绿、快捷配置仍显示待安装」的口径分裂。
+// 三处统一走本判定。
+func guacdReady(addr string) bool {
+	return guacdInstalled() || guacdReachable(addr)
+}
+
 // guacdVersion 读取 guacd 版本（`guacd -v`）；解析失败时 known=false。
 func guacdVersion() (version string, known bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), guacdExecTimeout)

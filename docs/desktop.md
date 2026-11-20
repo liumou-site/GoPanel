@@ -194,3 +194,62 @@ Wayland 的画面由合成器独占持有，采集端（`wayvnc` / `krfb`）必�
 
 边界：非 Debian/Ubuntu、非 root、无 `apt-get` 时计划 `supported=false`，按钮禁用并给原因；
 配置文件缺失（容器 / 纯环境变量形态）时跳过写配置并提示改用 `GOPANEL_DESKTOP_*` 环境变量。
+
+## 一键安装适配脚本（X11 / Wayland，多发行版）
+
+面板快捷配置只覆盖 Debian / Ubuntu；其余发行版 / Wayland 会话用仓库里的两个
+shell 脚本补齐（`scripts/desktop-setup-x11.sh`、`scripts/desktop-setup-wayland.sh`）：
+
+- **X11 脚本**：装 Xorg + lightdm(+greeter) + XFCE4 + x11-xserver-utils + x11vnc，
+  随后 `set-default graphical.target` 并 `enable --now lightdm`，等待 `:0` socket。
+  包名清单与 `pkgDesktop`（`setup_cmd.go`）保持同一链路口径；x11vnc 仍由面板按需拉起，
+  脚本不启动它。
+- **Wayland 脚本**：两种栈，`--stack lite|kde|auto`（默认 auto，lite 全组件可用则
+  轻量优先）——
+  - `lite`：wlroots 合成器 labwc（回落 sway）+ wayvnc + sddm；
+  - `kde`：KDE Plasma (Wayland) + krfb + sddm；
+  - GNOME Wayland 不支持（`gnome-remote-desktop` 只出 RDP），脚本不提供该栈；
+  - 显示管理器用 sddm（gdm 回落）——只有它们能在登录界面列出
+    `/usr/share/wayland-sessions`，lightdm 不行；
+  - 结束时按探测到的 socket 打印**会话内**采集端启动命令
+    （`wayvnc 127.0.0.1 5900` / `krfb`，SSH 启动需带 `XDG_RUNTIME_DIR` /
+    `WAYLAND_DISPLAY`），并提示 `[desktop] auto_start_vnc = false`，
+    与 `wayland.go` 的 `waylandHint()` 同口径。
+
+两个脚本的公共能力（同一套实现口径）：
+
+- 发行版自适应：逐词匹配 `/etc/os-release` 的 `ID` / `ID_LIKE`（Debian 系 /
+  EL 系含 TencentOS、openEuler / openSUSE / Arch），认不出时按可用包管理器兜底；
+- 包名映射按家族收口；EL 系自动引导 EPEL（尽力而为，失败不阻断）；
+- 幂等：已装跳过、源里没有的逐项点名，致命缺项结尾汇总并非零退出；
+- 事务化安装 + 失败逐包重试定位坏包；`--dry-run` 演练、`--no-services` 只装包、
+  `-y` 跳过确认（非交互终端本就不询问）；
+- 结束时校验 guacd（二进制或 `127.0.0.1:4822` 监听），缺失引导「应用商店」——
+  与面板 `stepEnsureGuacd` 同口径，脚本不安装 guacd；
+- 面板配置（`config.toml` `[desktop]` 段）不由脚本代写，只输出下一步指引。
+
+典型用法：
+
+```bash
+# X11 会话（Debian/Ubuntu/EL 系/openSUSE/Arch 通用）
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/desktop-setup-x11.sh | bash -s -- -y
+
+# Wayland 会话（默认自动选栈；或显式 --stack lite / --stack kde）
+curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/desktop-setup-wayland.sh | bash -s -- --stack lite -y
+```
+
+### 离线环境获取（脚本随二进制嵌入）
+
+脚本以 `go:embed` 随面板二进制交付（`scripts/embed.go`，与前端 SPA 同一
+「单文件交付」口径），编译期打进产物，构建流水线无需做任何准备。
+
+- 管理页入口：远程桌面页「依赖未就绪」指引卡提供「下载 X11 / Wayland 会话脚本」
+  按钮（`GET /desktop/setup/script/:kind`，需登录），后端直出脚本原文
+  （`text/x-shellscript` 附件），下载后拷到目标宿主机以 root 执行；
+- 直连取用（面板本机 curl 场景可走已登录会话的 Cookie / Token）：
+  `GET /desktop/setup/script/x11` 与 `GET /desktop/setup/script/wayland`。
+
+脚本源码与嵌入产物是同一批文件（embed 指令直接引用 `scripts/` 下脚本，
+无「复制进 embed 目录」的同步步骤），改脚本重新编译即生效。
+
+执行完成后回到面板「远程桌面」页点「重新检测」；`link` 自检项通过即链路就绪。

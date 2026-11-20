@@ -40,7 +40,7 @@ func TestUpgradableDetectsUnsyncedRelease(t *testing.T) {
 		Tags: []StoreRepoTag{{Name: `v0.4.1`}, {Name: `v0.4.0`}, {Name: `v0.3.0`}},
 	}, nil)
 
-	if !storeAppUpgradable(sshfsGoApp(), nil, `v0.4.0`) {
+	if _, up := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.0`); !up {
 		t.Fatal("平台已发布 v0.4.1，已安装 v0.4.0 应判定为可升级")
 	}
 	if *calls != 1 {
@@ -53,7 +53,7 @@ func TestUpgradableUsesCachedTagWithoutFetch(t *testing.T) {
 	calls := stubUpgradableFetcher(t, nil, errTestVersionTags{})
 	app := sshfsGoApp()
 	app.ImageTag = `v0.4.1`
-	if !storeAppUpgradable(app, nil, `v0.4.0`) {
+	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`); !up {
 		t.Fatal("落库 tag v0.4.1 应直接判定可升级")
 	}
 	if *calls != 0 {
@@ -66,12 +66,12 @@ func TestUpgradableFallsBackWhenPlatformDown(t *testing.T) {
 	stubUpgradableFetcher(t, nil, errTestVersionTags{})
 	app := sshfsGoApp()
 	app.ImageTag = `v0.4.1`
-	if !storeAppUpgradable(app, nil, `v0.4.0`) {
+	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`); !up {
 		t.Fatal("平台不可读时应按落库 tag 判定")
 	}
 	app.ImageTag = ``
 	app.Version = `0.4.1`
-	if !storeAppUpgradable(app, nil, `v0.4.0`) {
+	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`); !up {
 		t.Fatal("落库 tag 为空时应按清单版本判定")
 	}
 }
@@ -94,7 +94,7 @@ func TestUpgradableNoFalsePositive(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if storeAppUpgradable(tc.app, nil, tc.installed) {
+			if _, up := storeAppUpgradeTarget(tc.app, nil, tc.installed); up {
 				t.Fatalf("安装版本 %q 不应提示可升级", tc.installed)
 			}
 		})
@@ -107,7 +107,7 @@ func TestUpgradableNoFalsePositive(t *testing.T) {
 	calls := stubUpgradableFetcher(t, &StoreRepoTagsResult{
 		Platform: `cnb`, Tags: []StoreRepoTag{{Name: `latest`}, {Name: `dev`}},
 	}, nil)
-	if storeAppUpgradable(app, nil, `v0.4.0`) {
+	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`); up {
 		t.Fatal("平台只有滚动标签时不应提示可升级")
 	}
 	if *calls != 1 {

@@ -83,6 +83,7 @@ const storeIdentGuacd = `guacd`
 // SetupPlanNow 生成一键配置预检计划（GET /desktop/setup/plan 的业务实现）。
 func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 	plan := &desktopdata.SetupPlan{}
+	opt := currentOptions()
 	rel := parseOSRelease()
 	plan.OSName = rel.Name
 	if plan.OSName == `` {
@@ -132,8 +133,8 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 			Key:         `guacd`,
 			Label:       `guacd 网关`,
 			Required:    true,
-			Installed:   guacdInstalled(),
-			Description: `Apache Guacamole 协议桥（需 ≥ 1.5.0）；由「应用商店」的 guacd 应用提供，快捷配置不再安装`,
+			Installed:   guacdReady(opt.GuacdAddr),
+			Description: `Apache Guacamole 协议桥（需 ≥ 1.5.0）；由「应用商店」的 guacd 应用提供，宿主机二进制或网关地址监听均视为已满足`,
 			StoreIdent:  storeIdentGuacd,
 		},
 	}
@@ -143,9 +144,9 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 		`将安装完整的 X11 桌面环境（约数百 MB），并启用 lightdm 显示管理器（set-default graphical.target）。`,
 		`该操作会新增图形会话，可能与现存的 TTY / 图形会话相互影响，建议在维护窗口执行。`,
 	)
-	if !guacdInstalled() {
+	if !guacdReady(opt.GuacdAddr) {
 		plan.Warnings = append(plan.Warnings,
-			`未检测到 guacd：请先到「应用商店」安装 guacd 应用（远程桌面网关），快捷配置只负责桌面与 x11vnc。`)
+			`未检测到 guacd 网关（宿主机无 guacd 二进制，`+opt.GuacdAddr+` 也无监听）：请先到「应用商店」安装 guacd 应用（远程桌面网关），快捷配置只负责桌面与 x11vnc。`)
 	}
 	return plan
 }

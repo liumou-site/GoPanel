@@ -1,17 +1,22 @@
 /** 网站服务状态卡片（自 ReverseProxy/index.tsx 拆分） */
-import { Alert, Card, Select, Space, Tag } from "antd";
+import { Alert, Card, Select, Space, Tag, Typography } from "antd";
 import { SettingOutlined } from "@ant-design/icons";
-import type { ProxyServerStatusResult } from "@/types/manager/network/proxy";
+import type {
+  ProxyServerStatusResult,
+  ProxyServiceItem,
+} from "@/types/manager/network/proxy";
+import { serverMeta, serverOrder } from "./ServerMeta";
 
-/** 服务类型展示映射 */
-const serverMeta: Record<string, { label: string; color: string }> = {
-  nginx: { label: "NGINX", color: "green" },
-  openresty: { label: "OpenResty", color: "purple" },
-  caddy: { label: "Caddy", color: "blue" },
-};
-
-/** 服务展示顺序 */
-const serverOrder = ["nginx", "openresty", "caddy"] as const;
+/** 服务运行状态 → 字体颜色与文案（与 Services/ServiceStateTag 语义一致：运行中绿 / 已安装橙 / 未安装灰） */
+function serviceStateMeta(s?: ProxyServiceItem): {
+  type: "success" | "warning" | "secondary";
+  label: string;
+} {
+  if (!s?.installed) return { type: "secondary", label: "未安装" };
+  return s.running
+    ? { type: "success", label: "运行中" }
+    : { type: "warning", label: "已安装" };
+}
 
 interface Props {
   status: ProxyServerStatusResult | null; /** 网站服务状态数据（必填） */
@@ -44,18 +49,15 @@ export default function ServerStatusCard({
         ) : (
           <Tag color="orange">未设置</Tag>
         )}
-        {serverOrder.map((name) => (
-          <span key={name} style={{ opacity: 0.75 }}>
-            {serverMeta[name].label}：
-            <Tag color={svc[name]?.installed ? "green" : "default"}>
-              {svc[name]?.running
-                ? "运行中"
-                : svc[name]?.installed
-                  ? "已安装"
-                  : "未安装"}
-            </Tag>
-          </span>
-        ))}
+        {serverOrder.map((name) => {
+          const st = serviceStateMeta(svc[name]);
+          return (
+            <span key={name}>
+              <span style={{ opacity: 0.75 }}>{serverMeta[name].label}：</span>
+              <Typography.Text type={st.type}>{st.label}</Typography.Text>
+            </span>
+          );
+        })}
         <span style={{ display: "inline-flex", alignItems: "center" }}>
           <SettingOutlined style={{ marginRight: 6, opacity: 0.6 }} />
           <Select

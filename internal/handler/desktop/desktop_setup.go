@@ -1,21 +1,28 @@
-// desktop_setup.go 远程桌面「一键快捷配置」路由：预检计划 + 创建后台任务。
+// desktop_setup.go 远程桌面「一键快捷配置」路由：预检计划 + 创建后台任务 + 适配脚本下载。
 //
 // 与读操作同域、同登录态：plan 只做探测与命令清单展示（供确认弹窗），
 // setup 才真正落地安装任务；两者都需 root + Debian/Ubuntu（setup 内二次校验）。
+// script/:kind 取出嵌入二进制的多发行版适配脚本（离线环境从面板取脚本，
+// 拷到目标宿主机执行），嵌入见 scripts/embed.go。
 package desktop
 
 import (
+	"net/http"
+	"net/url"
+
 	"github.com/gin-gonic/gin"
 
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
+	"cnb.cool/liumou178/GoPanel/scripts"
 )
 
 // RegisterSetup 注册快捷配置路由（需登录）。
 func (h *Handler) RegisterSetup(g *gin.RouterGroup) {
 	g.GET(`setup/plan`, h.SetupPlan)
 	g.POST(`setup`, h.Setup)
+	g.GET(`setup/script/:kind`, h.SetupScript)
 }
 
 // SetupPlan 一键配置预检（确认弹窗拉取计划用）。
@@ -55,4 +62,25 @@ func (h *Handler) Setup(c *gin.Context) {
 		return
 	}
 	response.OK(c, desktopdata.SetupTaskResult{TaskID: taskID, Plan: *plan})
+}
+
+// SetupScript 下载桌面适配脚本（kind：x11 / wayland）。
+//
+// @Summary 下载远程桌面适配脚本
+// @Description 返回一键安装适配脚本原文（X11 会话 / Wayland 会话各一份，多发行版自适应）；脚本以 go:embed 随二进制交付（scripts/embed.go），离线环境可从面板直接取脚本再拷到目标宿主机执行
+// @Tags desktop
+// @Produce text/plain
+// @Param kind path string true "脚本类型：x11 / wayland"
+// @Success 200 {string} string "脚本原文（附件下载）"
+// @Failure 404 {object} response.Body "未知脚本类型"
+// @Router /desktop/setup/script/{kind} [get]
+func (h *Handler) SetupScript(c *gin.Context) {
+	name, content, err := scripts.SetupScript(c.Param(`kind`))
+	if err != nil {
+		response.NotFound(c, err.Error())
+		return
+	}
+	c.Header(`Content-Disposition`,
+		`attachment; filename="`+name+`"; filename*=UTF-8''`+url.PathEscape(name))
+	c.Data(http.StatusOK, `text/x-shellscript; charset=utf-8`, []byte(content))
 }

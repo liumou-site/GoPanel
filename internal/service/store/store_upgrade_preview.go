@@ -41,7 +41,7 @@ func (s *StoreService) UpgradePreview(id uint) (*storedata.UpgradePreview, error
 		out.CurrentVersion = probe
 		out.CurrentVersionSource = `probe`
 	}
-	info := s.storeUpgradeInfoFor(app, spec, installed, out.CurrentVersion, storeDockerUpdatePreviewWait)
+	info := s.storeUpgradeInfoFor(storeUpgradeInfoParams{App: app, Spec: spec, Installed: installed, CurrentVersion: out.CurrentVersion, Wait: storeDockerUpdatePreviewWait})
 	out.UpdateMode = info.Mode
 	out.HasUpdate = info.Upgradable
 	out.ImageRef = info.ImageRef

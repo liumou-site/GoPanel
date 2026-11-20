@@ -15,6 +15,7 @@ import type { ProxyDetailResult } from "@/types/manager/network/proxy";
 import { buildProxyVisitUrl } from "@/utils/accessUrl";
 import { formatDateTime } from "@/utils/format";
 import { siteTypeMap } from "./ProxyColumns";
+import { DeployTargetTag } from "./ServerMeta";
 
 interface ProxyDetailProps {
   open: boolean; /** 抽屉是否打开（必填） */
@@ -80,6 +81,9 @@ export default function ProxyDetail({
                 const t = siteTypeMap[detail.proxy.type] || siteTypeMap.reverse;
                 return <Tag color={t.color}>{t.label}</Tag>;
               })()}
+            </Descriptions.Item>
+            <Descriptions.Item label="服务类型">
+              <DeployTargetTag target={detail.proxy.deploy_target || ""} />
             </Descriptions.Item>
             <Descriptions.Item label="监听端口">
               {detail.proxy.listen_port}

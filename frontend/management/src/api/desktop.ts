@@ -8,7 +8,7 @@
  * - WS   /desktop/ws      凭票据建连（完整地址由页面拼接，见 views/Desktop/useGuacamole.ts）
  */
 
-import { request } from "./client";
+import { request, requestBlob } from "./client";
 import type { SSHTerminalAccess } from "@/types/ssh/terminal";
 import type {
   DesktopStatus,
@@ -56,5 +56,13 @@ export function createDesktopSetupTask(data?: DesktopSetupRequest) {
     url: "/desktop/setup",
     method: "POST",
     data: data ?? {},
+  });
+}
+
+/** 下载桌面适配脚本（kind：x11 / wayland），脚本随二进制嵌入，离线环境从面板取 */
+export function downloadDesktopSetupScript(kind: "x11" | "wayland") {
+  return requestBlob({
+    url: `/desktop/setup/script/${kind}`,
+    method: "GET",
   });
 }

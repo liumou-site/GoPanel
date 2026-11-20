@@ -6,12 +6,20 @@
  */
 
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, Card, Space, Typography } from "antd";
-import { CopyOutlined, ShopOutlined, WarningOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Space, Typography, message } from "antd";
+import {
+  CopyOutlined,
+  DownloadOutlined,
+  ShopOutlined,
+  WarningOutlined,
+} from "@ant-design/icons";
 import type { DesktopCheck } from "@/types/desktop/response";
+import { downloadDesktopSetupScript } from "@/api/desktop";
 import { copyToClipboard } from "@/utils/clipboard";
+import { reportError } from "@/utils/error";
+import { downloadBlob } from "@/utils/format";
 
-const { Link } = Typography;
+const { Link, Text } = Typography;
 
 // 依赖安装命令（仅展示未通过的检查项对应命令）
 const INSTALL_HINTS: Record<string, { title: string; cmd: string }> = {
@@ -30,6 +38,30 @@ const STORE_HINTS: Record<string, { title: string; ident: string }> = {
   guacd: { title: "安装 guacd（≥ 1.5.0）", ident: "guacd" },
 };
 
+/**
+ * 多发行版适配脚本下载项：随面板二进制嵌入（scripts/embed.go），离线可用。
+ * file 与后端 Content-Disposition / Release 附件名同源，前端直接给定即可。
+ */
+const SCRIPT_DOWNLOADS: {
+  kind: "x11" | "wayland";
+  title: string;
+  file: string;
+  desc: string;
+}[] = [
+  {
+    kind: "x11",
+    title: "X11 会话",
+    file: "desktop-setup-x11.sh",
+    desc: "Xorg + lightdm + XFCE4 + x11vnc，Debian / EL 系 / openSUSE / Arch 自适应",
+  },
+  {
+    kind: "wayland",
+    title: "Wayland 会话",
+    file: "desktop-setup-wayland.sh",
+    desc: "wlroots（labwc / sway）或 KDE 栈 + 会话内采集端（wayvnc / krfb）",
+  },
+];
+
 /** 应用商店 guacd 应用的安装页地址 */
 const STORE_PATH = "/manager/store";
 
@@ -43,6 +75,17 @@ interface Props {
 
 export default function SetupHints({ checks }: Props) {
   const navigate = useNavigate();
+
+  /** 下载适配脚本原文（后端直出 text/x-shellscript 附件） */
+  const handleDownload = async (kind: "x11" | "wayland", file: string) => {
+    try {
+      const blob = await downloadDesktopSetupScript(kind);
+      downloadBlob(blob, file);
+    } catch (err) {
+      message.error(reportError(err, "下载适配脚本失败"));
+    }
+  };
+
   const missing = checks.filter((c) => c.status === "fail");
   if (missing.length === 0) return null;
   return (
@@ -56,7 +99,9 @@ export default function SetupHints({ checks }: Props) {
           <span>
             面板内置「快捷配置」可一键完成（Debian /
             Ubuntu）。如需手动安装，可复制下方命令在宿主机执行（需
-            root），完成后点右上角「重新检测」；其它发行版或离线环境请参考
+            root），完成后点右上角「重新检测」；其它发行版 / Wayland
+            会话或离线环境，可下载下方适配脚本（随面板二进制嵌入，拷到目标宿主机以
+            root 执行，支持 --dry-run 预览），详见
             <Link href={DOCS_URL} target="_blank" rel="noreferrer noopener">
               官方文档
             </Link>
@@ -113,6 +158,30 @@ export default function SetupHints({ checks }: Props) {
             </div>
           );
         })}
+        <div className="desktop-hint-item">
+          <div className="desktop-hint-title">
+            多发行版 / Wayland 适配脚本（随面板嵌入，离线可用）
+          </div>
+          <Space size={12} wrap style={{ marginTop: 8 }}>
+            {SCRIPT_DOWNLOADS.map((s) => (
+              <Button
+                key={s.kind}
+                size="small"
+                icon={<DownloadOutlined />}
+                onClick={() => void handleDownload(s.kind, s.file)}
+              >
+                {`下载 ${s.title}脚本`}
+              </Button>
+            ))}
+          </Space>
+          <Text
+            type="secondary"
+            style={{ fontSize: 12, display: "block", marginTop: 6 }}
+          >
+            {SCRIPT_DOWNLOADS.map((s) => `${s.title}：${s.desc}`).join("；")}
+            。脚本以 root 执行、幂等可重复，--dry-run 只打印将执行的命令。
+          </Text>
+        </div>
       </Space>
     </Card>
   );

@@ -5832,6 +5832,41 @@
                 }
             }
         },
+        "/desktop/setup/script/{kind}": {
+            "get": {
+                "description": "返回一键安装适配脚本原文（X11 会话 / Wayland 会话各一份，多发行版自适应）；脚本以 go:embed 随二进制交付（scripts/embed.go），离线环境可从面板直接取脚本再拷到目标宿主机执行",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "desktop"
+                ],
+                "summary": "下载远程桌面适配脚本",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "脚本类型：x11 / wayland",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "脚本原文（附件下载）",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "未知脚本类型",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/desktop/status": {
             "get": {
                 "description": "返回运行环境 / X11 桌面 / x11vnc / guacd / 画面链路五项检查结果（依赖缺失时给出安装提示；画面链路用真实握手判断，容器化的 guacd 连不到采集端时在这一项报出原文）",
@@ -11701,6 +11736,115 @@
                 }
             }
         },
+        "/manager/systemd": {
+            "get": {
+                "description": "合并已加载 unit 与 unit file，返回运行态、自启态与是否可操作",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "systemd"
+                ],
+                "summary": "systemd 服务列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/systemd/{name}": {
+            "get": {
+                "description": "返回 unit 属性、systemctl status 原始输出与最近 100 行 journalctl 日志",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "systemd"
+                ],
+                "summary": "systemd 服务详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "unit 名（如 nginx.service）",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "unit 不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/systemd/{name}/{action}": {
+            "post": {
+                "description": "对指定 unit 执行 start / stop / restart / reload / enable / disable",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "systemd"
+                ],
+                "summary": "systemd 服务操作",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "unit 名（如 nginx.service）",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "操作（start/stop/restart/reload/enable/disable）",
+                        "name": "action",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "unit 名或操作不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "unit 不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "当前环境无 systemd",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/nodeagent/self": {
             "get": {
                 "description": "返回本机主机名、版本、申请状态与「是否已领取 API Key」",
@@ -15511,7 +15655,7 @@
         },
         "/system/metrics": {
             "get": {
-                "description": "返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量",
+                "description": "返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量、NVIDIA GPU 利用率/显存/温度/功耗",
                 "produces": [
                     "application/json"
                 ],
@@ -22096,7 +22240,7 @@
                     "type": "string"
                 },
                 "install_public_key": {
-                    "description": "创建后同步把公钥追加进 authorized_keys",
+                    "description": "创建后同步把公钥追加进 authorized_keys（省略时默认开启）",
                     "type": "boolean"
                 },
                 "name": {
@@ -22142,7 +22286,7 @@
                     "type": "string"
                 },
                 "install_public_key": {
-                    "description": "导入后同步把公钥追加进 authorized_keys",
+                    "description": "导入后同步把公钥追加进 authorized_keys（省略时默认开启）",
                     "type": "boolean"
                 },
                 "name": {
@@ -22427,6 +22571,10 @@
                     "description": "分类（来自应用描述）",
                     "type": "string"
                 },
+                "current_image_digest": {
+                    "description": "本地镜像摘要（仅 Docker）",
+                    "type": "string"
+                },
                 "current_version": {
                     "description": "CurrentVersion / CurrentVersionSource 当前实际版本与来源：\n二进制应用声明 [binary] version_arg 时探测实际运行版本（source=probe），\n探测失败或未声明时回退安装记录版本（source=record）。不回写数据库。",
                     "type": "string"
@@ -22451,6 +22599,10 @@
                 },
                 "ident": {
                     "description": "应用标识",
+                    "type": "string"
+                },
+                "image_ref": {
+                    "description": "有更新的镜像引用（仅 Docker）",
                     "type": "string"
                 },
                 "installed_at": {
@@ -22515,6 +22667,10 @@
                     "description": "通道展示名：正式版 / 预发布 / 开发版",
                     "type": "string"
                 },
+                "target_image_digest": {
+                    "description": "远端镜像摘要（仅 Docker）",
+                    "type": "string"
+                },
                 "target_prerelease": {
                     "description": "平台是否标记该版本为预发布",
                     "type": "boolean"
@@ -22524,15 +22680,19 @@
                     "type": "integer"
                 },
                 "target_tag": {
-                    "description": "可升级时的目标版本信息（不可升级时全部为空，前端不占位）",
+                    "description": "目标 tag 原文（仅二进制，如 v0.4.2）",
                     "type": "string"
                 },
                 "type": {
                     "description": "应用类型：docker / binary（安装记录优先，空时取应用描述）",
                     "type": "string"
                 },
+                "update_mode": {
+                    "description": "目标版本信息（不可升级时全部为空，前端不占位）。\nDocker 应用不再按 tag 比版本，UpdateMode=image 时没有 TargetTag，\n改由 ImageRef / 摘要说明「镜像有更新」；二进制应用 UpdateMode=tag。",
+                    "type": "string"
+                },
                 "upgradable": {
-                    "description": "商店版本是否新于当前版本（探测优先）",
+                    "description": "是否有可用更新：Docker 看镜像摘要，二进制看版本 tag（探测优先）",
                     "type": "boolean"
                 },
                 "vars": {
@@ -22626,6 +22786,9 @@
         "store.UpgradePreview": {
             "type": "object",
             "properties": {
+                "current_image_digest": {
+                    "type": "string"
+                },
                 "current_version": {
                     "description": "CurrentVersion 当前实际版本：二进制应用声明 version_arg 时取探测值，\n否则取安装记录版本（探测结果不回写数据库）",
                     "type": "string"
@@ -22646,6 +22809,10 @@
                     "description": "应用标识",
                     "type": "string"
                 },
+                "image_ref": {
+                    "description": "Docker 镜像更新信息：有更新的镜像引用与两侧摘要。\ntag 模式（二进制）下这些字段为空。",
+                    "type": "string"
+                },
                 "release_notes": {
                     "description": "ReleaseNotes 该 tag 的发布说明正文（平台未提供时为空）",
                     "type": "string"
@@ -22661,6 +22828,9 @@
                 "target_channel_label": {
                     "type": "string"
                 },
+                "target_image_digest": {
+                    "type": "string"
+                },
                 "target_prerelease": {
                     "description": "TargetPrerelease 平台是否把该版本标记为预发布",
                     "type": "boolean"
@@ -22670,15 +22840,19 @@
                     "type": "integer"
                 },
                 "target_tag": {
-                    "description": "TargetTag 目标 tag 原文（如 v0.4.2；与更新任务实际使用的一致），\n无可用版本时为空",
+                    "description": "TargetTag 目标 tag 原文（如 v0.4.2；与更新任务实际使用的一致），\n无可用版本时为空；Docker 镜像更新没有目标 tag",
                     "type": "string"
                 },
                 "type": {
                     "description": "部署类型：docker / binary",
                     "type": "string"
                 },
+                "update_mode": {
+                    "description": "UpdateMode 更新判定方式：image（Docker 按镜像摘要）/ tag（二进制按版本 tag）",
+                    "type": "string"
+                },
                 "warning": {
-                    "description": "Warning 降级原因（发布信息取不到 / 该版本没有发布说明），不阻断更新",
+                    "description": "Warning 降级原因（发布信息取不到 / 镜像摘要无法检测），不阻断更新",
                     "type": "string"
                 }
             }

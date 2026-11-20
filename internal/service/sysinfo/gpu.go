@@ -39,6 +39,8 @@ var gpuCommandRunner = func(path string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), gpuQueryTimeout)
 	defer cancel()
+	// #nosec G204 -- path 来自 findNvidiaSMI（PATH 解析或固定安装位置候选表），
+	// 参数是固定查询字段，无外部输入
 	return exec.CommandContext(ctx, path, args...).CombinedOutput()
 }
 
@@ -85,6 +87,8 @@ func findNvidiaSMI() string {
 		}
 	}
 	for _, path := range candidates {
+		// #nosec G703 -- 候选路径是 nvidia-smi 的固定安装位置（或 Windows
+		// 固定环境变量拼接），不含外部输入
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
 			return path
 		}
