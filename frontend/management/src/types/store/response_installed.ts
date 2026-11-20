@@ -66,7 +66,15 @@ export interface StoreInstalledItem {
   current_version?: string;
   /** 下行数据：当前版本来源：probe=探测（实际运行版本）/ record=安装记录 */
   current_version_source?: "probe" | "record" | string;
-  /** 下行数据：可升级时的目标 tag（如 v0.4.2，与更新任务实际使用的一致） */
+  /** 下行数据：更新判定方式 image=按 Docker 镜像摘要 / tag=按二进制版本 tag */
+  update_mode?: "image" | "tag" | string;
+  /** 下行数据：有更新的镜像引用（仅 Docker 镜像更新） */
+  image_ref?: string;
+  /** 下行数据：本地镜像摘要（仅 Docker 镜像更新） */
+  current_image_digest?: string;
+  /** 下行数据：远端镜像摘要（仅 Docker 镜像更新） */
+  target_image_digest?: string;
+  /** 下行数据：可升级时的目标 tag（仅二进制应用） */
   target_tag?: string;
   /** 下行数据：目标版本发布通道：stable / prerelease / dev */
   target_channel?: string;
@@ -191,7 +199,15 @@ export interface StoreUpgradePreview {
   current_version: string;
   /** 当前版本来源：probe=探测 / record=安装记录 */
   current_version_source: "probe" | "record" | string;
-  /** 目标 tag 原文（如 v0.4.2；空=无可用目标版本） */
+  /** 更新判定方式：image=按 Docker 镜像摘要 / tag=按二进制版本 tag */
+  update_mode: "image" | "tag" | string;
+  /** 有更新的镜像引用（仅 Docker 镜像更新） */
+  image_ref: string;
+  /** 本地镜像摘要（仅 Docker 镜像更新） */
+  current_image_digest: string;
+  /** 远端镜像摘要（仅 Docker 镜像更新） */
+  target_image_digest: string;
+  /** 目标 tag 原文（如 v0.4.2；空=无目标 tag；Docker 镜像更新为空） */
   target_tag: string;
   /** 目标版本发布通道：stable / prerelease / dev */
   target_channel: string;

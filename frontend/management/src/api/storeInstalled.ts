@@ -78,8 +78,8 @@ export function getStoreUpgradePreview(id: number) {
 
 /** 一键更新到目标版本：保留安装时的自定义参数（选项 / .env / 挂载 /
  * 端口 / 数据库关联 / AI 绑定），只替换主程序。
- * version 传预览返回的 target_tag，保证预览与实际更新是同一个版本；
- * 不传时由后端取平台最新 tag。返回后台任务 ID。 */
+ * version 仅二进制应用传预览返回的 target_tag；Docker 应用按镜像摘要更新，
+ * 不传 tag，后端沿用安装记录中的镜像引用。返回后台任务 ID。 */
 export function upgradeStoreInstalled(id: number, version?: string) {
   return request<{ task_id: string }>({
     url: `/store/installed/${id}/upgrade`,

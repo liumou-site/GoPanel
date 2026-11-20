@@ -9,8 +9,9 @@
 //     原本在运行的服务重启，原本停止的保持停止；
 //   - 数据库关联 / 配置初始化 / 上游节点属于一次性资源，更新时不重复创建。
 //
-// 版本不显式指定：由安装计划取平台最新 tag（store_version_tag.go），平台不可用
-// 时回退应用注册版本。
+// 版本口径：Docker 更新不再解析平台 tag，沿用安装记录里的镜像引用，只重新
+// 拉取该引用（是否更新由镜像摘要检测）；二进制更新仍取平台最新 tag，
+// 平台不可用时回退应用注册版本。
 package service
 
 import (
@@ -49,12 +50,23 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 		return ``, fmt.Errorf(`应用描述解析失败: %w`, err)
 	}
 	typ := storeInstalledType(installed)
+	// Docker 更新取消 tag 版本检测：目标版本固定沿用安装记录（通常是滚动标签
+	// dev/latest 或安装时的镜像 tag），前端传的 version 不再参与；是否有更新
+	// 由镜像摘要决定（见 store_docker_update.go）。
+	targetVersion := strings.TrimSpace(version)
+	if typ == StoreTypeDocker {
+		targetVersion = installed.Version
+		if targetVersion == `` {
+			// 老记录缺版本时用应用注册版本兜底，避免镜像引用插值为空
+			targetVersion = app.Version
+		}
+	}
 	values := storeUpgradeValues(spec, installed)
 	req := &StoreApplyRequest{
 		Ident:                app.Ident,
 		Type:                 typ,
 		Channel:              app.Channel,
-		Version:              strings.TrimSpace(version),
+		Version:              targetVersion,
 		Values:               values,
 		CustomOptions:        storeUpgradeCustomOptions(spec, values),
 		AIAccountUuid:        installed.AIAccountUuid,

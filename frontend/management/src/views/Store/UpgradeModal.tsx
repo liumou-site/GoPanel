@@ -2,9 +2,9 @@
  *  发布说明），确认后创建后台更新任务并展示实时进度。
  *
  *  更新保留安装时确定的全部自定义参数（应用选项 / .env / 挂载路径 / 端口 /
- *  数据库关联 / AI 绑定），只替换主程序：docker 拉新镜像重建容器，binary
- *  替换可执行文件并按原有运行状态重启。提交时带上预览到的目标 tag，
- *  保证「看到的版本」与「实际装的版本」一致。 */
+ *  数据库关联 / AI 绑定），只替换主程序：docker 先拉取当前引用镜像，成功后再
+ *  重建容器；binary 替换可执行文件并按原有运行状态重启。二进制提交时带上
+ *  预览到的目标 tag，Docker 不传 tag（更新判定只看镜像摘要）。 */
 import { useEffect, useState } from "react";
 import { Alert, Modal, Typography, message } from "antd";
 import {
@@ -18,6 +18,7 @@ import type {
 } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 import UpgradeVersionSummary from "./UpgradeVersionSummary";
+import { isImageUpgrade } from "./storeUpgradeText";
 
 const { Paragraph, Text } = Typography;
 
@@ -75,11 +76,11 @@ export default function UpgradeModal({
     }
     setSubmitting(true);
     try {
-      // 带上预览到的 tag：平台在这期间又发了新版本也不会装成另一个版本
-      const res = await upgradeStoreInstalled(
-        record.id,
-        preview?.target_tag || undefined,
-      );
+      // 二进制应用带上预览到的 tag；Docker 更新按镜像摘要执行，不传版本 tag
+      const version = isImageUpgrade(preview)
+        ? undefined
+        : preview?.target_tag || undefined;
+      const res = await upgradeStoreInstalled(record.id, version);
       setTaskId(res.task_id);
     } catch (err) {
       message.error(reportError(err, "创建更新任务失败"));
@@ -127,18 +128,21 @@ export default function UpgradeModal({
           <UpgradeVersionSummary
             preview={preview}
             fallbackVersion={record?.version || ""}
+            fallbackTarget={binary ? "平台最新版本" : "最新镜像"}
             loading={loadingPreview}
           />
           {preview && !preview.has_update ? (
             <Paragraph type="secondary">
-              未检测到新版本：继续更新会按平台当前最新版本重装主程序。
+              {isImageUpgrade(preview)
+                ? "未检测到镜像更新：远端镜像与本地摘要一致。"
+                : "未检测到新版本：继续更新会按平台当前最新版本重装主程序。"}
             </Paragraph>
           ) : null}
           <Paragraph style={{ marginBottom: 0 }}>
             <Text strong>执行方式：</Text>
             {binary
               ? "下载新归档并替换可执行文件；原服务在运行则自动重启"
-              : "拉取新镜像并重建容器"}
+              : "先拉取镜像，拉取成功后再重建容器（拉取失败不替换）"}
           </Paragraph>
         </>
       )}

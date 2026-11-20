@@ -25,6 +25,7 @@ import type {
 import type { HostOverview } from "@/types/system/response";
 import LoadCard from "@/views/Dashboard/host/LoadCard";
 import ResourceCards from "@/views/Dashboard/host/ResourceCards";
+import GpuCard from "@/views/Dashboard/host/GpuCard";
 import DiskList from "@/views/Dashboard/host/DiskList";
 import { reportError } from "@/utils/error";
 import { equalsCI } from "@/utils/strEq";
@@ -202,6 +203,7 @@ export default function NodeMonitorDrawer({
               loading={!overview}
               cpuCores={env?.cpu_cores}
             />
+            <GpuCard gpus={metrics?.gpu} loading={!overview} />
             <DiskList disks={metrics?.disks} loading={!overview} />
           </>
         )}

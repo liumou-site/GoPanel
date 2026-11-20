@@ -23,6 +23,11 @@ import { formatDateTime } from "@/utils/format";
 import { storeVersionText } from "@/utils/storeChannel";
 import { normalizeExternalURL } from "./storeLinks";
 import { openWorkDirInFileManager } from "./workDirJump";
+import {
+  isImageUpgrade,
+  shortDigest,
+  upgradeBadgeText,
+} from "./storeUpgradeText";
 
 interface Props {
   /** 展示的应用（null 表示弹窗关闭） */
@@ -88,10 +93,8 @@ export default function InstalledInfoModal({ item, onClose }: Props) {
             </Typography.Title>
             {item.upgradable ? (
               <>
-                <Tag color="orange">
-                  可升级{item.target_tag ? ` ${item.target_tag}` : ""}
-                </Tag>
-                {item.target_channel_label ? (
+                <Tag color="orange">{upgradeBadgeText(item)}</Tag>
+                {!isImageUpgrade(item) && item.target_channel_label ? (
                   <Tag
                     color={
                       item.target_channel === "prerelease"
@@ -141,7 +144,18 @@ export default function InstalledInfoModal({ item, onClose }: Props) {
                   实际运行
                 </Tag>
               ) : null}
-              {item.upgradable && item.target_tag ? (
+              {item.upgradable && isImageUpgrade(item) ? (
+                <div style={{ marginTop: 4 }}>
+                  <Typography.Text type="secondary">
+                    镜像 {item.image_ref} 有更新
+                    {item.target_image_digest
+                      ? `（${shortDigest(item.current_image_digest)} → ${shortDigest(
+                          item.target_image_digest,
+                        )}）`
+                      : ""}
+                  </Typography.Text>
+                </div>
+              ) : item.upgradable && item.target_tag ? (
                 <div style={{ marginTop: 4 }}>
                   <Typography.Text type="secondary">
                     可升级至 {item.target_tag}

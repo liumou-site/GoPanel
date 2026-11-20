@@ -1,4 +1,7 @@
-// store_upgradable.go 已安装应用的「可升级」判定。
+// store_upgradable.go 已安装应用的「可升级」判定（二进制口径）。
+//
+// 本文件的 tag 版本比较只服务二进制应用。Docker 应用按镜像摘要判定更新
+// （见 store_docker_update.go / storeUpgradeInfoFor），不再比较 tag 版本。
 //
 // 判定基准必须是平台实际发布的最新版本，不能只看应用清单写死的 version：
 // 上游发版后商店仓库源未必同步，清单 version 常停留在旧值（sshfs-go 发布
@@ -20,7 +23,44 @@ import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
-// storeAppUpgradable 判断已安装应用是否有新版本可升级。
+// storeUpgradeInfo 一次更新判定结果。
+// Mode 区分口径：image（Docker 按镜像摘要）/ tag（二进制按版本 tag）。
+type storeUpgradeInfo struct {
+	Mode               string
+	Upgradable         bool
+	TargetTag          string
+	ImageRef           string
+	CurrentImageDigest string
+	TargetImageDigest  string
+	Warning            string
+}
+
+// storeUpgradeInfoFor 按部署类型选择更新判定口径：
+// Docker 应用只看镜像摘要是否变化，不再比较 tag 版本；二进制应用仍按版本 tag。
+func (s *StoreService) storeUpgradeInfoFor(app *storedata.App, spec *StoreAppSpec, installed *storedata.Installed, currentVersion string) storeUpgradeInfo {
+	typ := ``
+	if installed != nil {
+		typ = storeInstalledType(installed)
+	} else if spec != nil {
+		typ = spec.Type
+	}
+	if typ == StoreTypeDocker {
+		status := s.storeDockerAppUpdateStatus(app, installed)
+		return storeUpgradeInfo{
+			Mode:               `image`,
+			Upgradable:         status.HasUpdate,
+			ImageRef:           status.ImageRef,
+			CurrentImageDigest: status.LocalDigest,
+			TargetImageDigest:  status.RemoteDigest,
+			Warning:            status.Warning,
+		}
+	}
+	tag, upgradable := storeAppUpgradeTarget(app, spec, currentVersion)
+	return storeUpgradeInfo{Mode: `tag`, Upgradable: upgradable, TargetTag: tag}
+}
+
+// storeAppUpgradable 判断二进制应用是否有新版本可升级。
+// Docker 应用的更新判定见 storeUpgradeInfoFor（按镜像摘要，不看 tag）。
 func storeAppUpgradable(app *storedata.App, spec *StoreAppSpec, installedVersion string) bool {
 	_, upgradable := storeAppUpgradeTarget(app, spec, installedVersion)
 	return upgradable

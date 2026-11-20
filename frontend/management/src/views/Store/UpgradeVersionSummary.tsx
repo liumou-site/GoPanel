@@ -7,6 +7,7 @@ import { Alert, Descriptions, Skeleton, Tag, Typography } from "antd";
 import type { StoreUpgradePreview } from "@/types/store/response";
 import { formatDateTime } from "@/utils/format";
 import { storeVersionText } from "@/utils/storeChannel";
+import { isImageUpgrade, shortDigest } from "./storeUpgradeText";
 
 const { Paragraph, Text } = Typography;
 
@@ -49,10 +50,12 @@ function ReleaseNotes({ notes }: { notes: string }) {
 export default function UpgradeVersionSummary({
   preview,
   fallbackVersion,
+  fallbackTarget = "平台最新版本",
   loading,
 }: {
   preview: StoreUpgradePreview | null; /** 预览结果（null=未取到） */
   fallbackVersion: string; /** 回退展示的当前版本（安装记录值） */
+  fallbackTarget?: string; /** 预览失败时的目标文案：二进制=平台最新版本，Docker=最新镜像 */
   loading: boolean; /** 预览是否加载中 */
 }) {
   if (loading) {
@@ -62,11 +65,12 @@ export default function UpgradeVersionSummary({
     return (
       <Paragraph>
         <Text strong>版本：</Text>
-        {storeVersionText(fallbackVersion) || "—"} → 平台最新版本
+        {storeVersionText(fallbackVersion) || "—"} → {fallbackTarget}
       </Paragraph>
     );
   }
   const hasTarget = !!preview.target_tag;
+  const imageUpdate = isImageUpgrade(preview);
   return (
     <>
       <Descriptions column={1} size="small" style={{ marginBottom: 12 }}>
@@ -78,8 +82,18 @@ export default function UpgradeVersionSummary({
             </Tag>
           ) : null}
         </Descriptions.Item>
-        <Descriptions.Item label="目标版本">
-          {hasTarget ? (
+        <Descriptions.Item label={imageUpdate ? "镜像更新" : "目标版本"}>
+          {imageUpdate ? (
+            <>
+              <Text strong>{preview.image_ref || "镜像有更新"}</Text>
+              {preview.target_image_digest ? (
+                <Text type="secondary" style={{ marginLeft: 8 }}>
+                  {shortDigest(preview.current_image_digest)} →{" "}
+                  {shortDigest(preview.target_image_digest)}
+                </Text>
+              ) : null}
+            </>
+          ) : hasTarget ? (
             <>
               <Text strong>{preview.target_tag}</Text>
               <Tag
@@ -93,13 +107,13 @@ export default function UpgradeVersionSummary({
             <Text type="secondary">暂无可用新版本</Text>
           )}
         </Descriptions.Item>
-        {preview.target_published_at ? (
+        {!imageUpdate && preview.target_published_at ? (
           <Descriptions.Item label="发布时间">
             {formatDateTime(preview.target_published_at)}
           </Descriptions.Item>
         ) : null}
       </Descriptions>
-      {hasTarget ? (
+      {!imageUpdate && hasTarget ? (
         <Paragraph style={{ marginBottom: 12 }}>
           <Text strong>发布说明：</Text>
           {preview.release_url ? (

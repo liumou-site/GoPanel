@@ -203,12 +203,13 @@ func matchPortKeyword(item Port, keyword string) bool {
 
 // collectMetrics 逐项采集指标（单项失败不影响其它指标）
 func (s *Service) collectMetrics() *Metrics {
-	m := &Metrics{CollectedAt: time.Now().UnixMilli()}
+	m := &Metrics{CollectedAt: time.Now().UnixMilli(), GPUs: []GPU{}}
 	collectLoad(m)
 	collectCPU(m)
 	collectMemory(m)
 	collectDisks(m)
 	s.collectNetwork(m)
+	collectGPU(m)
 	m.Temps = s.collectTemps()
 	m.Warnings = ensureStrings(m.Warnings)
 	return m

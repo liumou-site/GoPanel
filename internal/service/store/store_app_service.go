@@ -83,7 +83,7 @@ func (s *StoreService) AppDetail(id uint) (*StoreAppView, error) {
 	}
 	view.Installed = err == nil && installed != nil
 	if view.Installed {
-		view.Upgradable = storeAppUpgradable(app, spec, installed.Version)
+		view.Upgradable = s.storeUpgradeInfoFor(app, spec, installed, installed.Version).Upgradable
 	}
 	view.InstallPlan = storeInstallPlan(spec)
 	return view, nil
@@ -104,14 +104,19 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 	if err != nil {
 		return nil, err
 	}
-	installedIdents, err := storeinstalledrepo.New().ListIdents()
+	// 已安装记录：用于「已安装 / 可升级」标记。Docker 应用判定需要工作目录
+	// （解析编排镜像），因此一次取回完整记录，而不是只拿标识与版本映射。
+	installedRows, _, err := storeinstalledrepo.New().List(&storedata.InstalledQueryRequest{
+		Page: 1, Size: installedScanLimit(),
+	})
 	if err != nil {
 		return nil, err
 	}
-	// 已安装版本映射：用于「可升级」判定（商店版本新于已安装版本）
-	installedVersions, err := storeinstalledrepo.New().ListVersionMap()
-	if err != nil {
-		return nil, err
+	installedByIdent := make(map[string]*storedata.Installed, len(installedRows))
+	for _, record := range installedRows {
+		if _, exists := installedByIdent[record.Ident]; !exists {
+			installedByIdent[record.Ident] = record
+		}
 	}
 	// 项目地址需要按仓库源兜底（repository / homepage 都为空时取仓库源地址）
 	repoIndex, err := s.repoIndexByKey()
@@ -138,9 +143,11 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 			continue
 		}
 		view := s.toViewWithRepo(app, spec, repoIndex[app.RepoKey])
-		view.Installed = installedIdents[app.Ident]
+		record := installedByIdent[app.Ident]
+		view.Installed = record != nil
 		if view.Installed {
-			view.Upgradable = storeAppUpgradable(app, spec, installedVersions[app.Ident])
+			// Docker 按镜像摘要、二进制按版本 tag，统一走 storeUpgradeInfoFor
+			view.Upgradable = s.storeUpgradeInfoFor(app, spec, record, record.Version).Upgradable
 		}
 		// 「仅可升级」筛选：已安装且商店版本更新才返回
 		if query.Upgradable != nil && *query.Upgradable && !view.Upgradable {

@@ -17,8 +17,16 @@ type UpgradePreview struct {
 	// CurrentVersionSource 当前版本的来源：probe（探测）/ record（安装记录）
 	CurrentVersionSource string `json:"current_version_source"`
 
+	// UpdateMode 更新判定方式：image（Docker 按镜像摘要）/ tag（二进制按版本 tag）
+	UpdateMode string `json:"update_mode"`
+	// Docker 镜像更新信息：有更新的镜像引用与两侧摘要。
+	// tag 模式（二进制）下这些字段为空。
+	ImageRef           string `json:"image_ref"`
+	CurrentImageDigest string `json:"current_image_digest"`
+	TargetImageDigest  string `json:"target_image_digest"`
+
 	// TargetTag 目标 tag 原文（如 v0.4.2；与更新任务实际使用的一致），
-	// 无可用版本时为空
+	// 无可用版本时为空；Docker 镜像更新没有目标 tag
 	TargetTag string `json:"target_tag"`
 	// TargetChannel / TargetChannelLabel 目标版本通道（stable/prerelease/dev）
 	// 与展示名（正式版 / 预发布 / 开发版）
@@ -35,6 +43,6 @@ type UpgradePreview struct {
 
 	// HasUpdate 是否存在可升级版本（与列表 upgradable 同口径）
 	HasUpdate bool `json:"has_update"`
-	// Warning 降级原因（发布信息取不到 / 该版本没有发布说明），不阻断更新
+	// Warning 降级原因（发布信息取不到 / 镜像摘要无法检测），不阻断更新
 	Warning string `json:"warning,omitempty"`
 }

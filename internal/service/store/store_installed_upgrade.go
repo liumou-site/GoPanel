@@ -30,9 +30,10 @@ type storeInstalledUpgradeMetaTask struct {
 	tag  string
 }
 
-// fillInstalledVersionInfo 为一条已安装视图补「当前实际版本 / 可升级 / 目标 tag」。
+// fillInstalledVersionInfo 为一条已安装视图补「当前实际版本 / 可升级 / 目标版本」。
 // 需要平台发布信息时返回待办任务，由调用方并发处理（避免循环里串行请求）。
-func fillInstalledVersionInfo(view *storedata.InstalledView, app *storedata.App) *storeInstalledUpgradeMetaTask {
+// Docker 应用不再解析目标 tag：只按镜像摘要给出「有镜像更新」，不补发布信息。
+func (s *StoreService) fillInstalledVersionInfo(view *storedata.InstalledView, app *storedata.App) *storeInstalledUpgradeMetaTask {
 	spec, err := ParseStoreApp([]byte(app.Spec))
 	if err != nil {
 		spec = nil
@@ -47,14 +48,25 @@ func fillInstalledVersionInfo(view *storedata.InstalledView, app *storedata.App)
 			view.CurrentVersionSource = `probe`
 		}
 	}
-	tag, upgradable := storeAppUpgradeTarget(app, spec, current)
-	view.Upgradable = upgradable
-	if !upgradable {
+	record := &storedata.Installed{
+		Id: view.Id, Ident: view.Ident, Type: view.Type,
+		Version: view.Version, WorkDir: view.WorkDir, RepoKey: view.RepoKey,
+	}
+	info := s.storeUpgradeInfoFor(app, spec, record, current)
+	view.UpdateMode = info.Mode
+	view.Upgradable = info.Upgradable
+	if info.Mode == `image` {
+		view.ImageRef = info.ImageRef
+		view.CurrentImageDigest = info.CurrentImageDigest
+		view.TargetImageDigest = info.TargetImageDigest
 		return nil
 	}
-	view.TargetTag = tag
-	view.TargetChannel, view.TargetChannelLabel = storeTargetReleaseChannel(spec, tag, false)
-	return &storeInstalledUpgradeMetaTask{view: view, app: app, spec: spec, tag: tag}
+	if !info.Upgradable {
+		return nil
+	}
+	view.TargetTag = info.TargetTag
+	view.TargetChannel, view.TargetChannelLabel = storeTargetReleaseChannel(spec, info.TargetTag, false)
+	return &storeInstalledUpgradeMetaTask{view: view, app: app, spec: spec, tag: info.TargetTag}
 }
 
 // storeInstalledViewType 视图的部署类型：安装记录固化值优先，旧记录为空时取应用描述

@@ -127,6 +127,86 @@
   cursor: help;
 }
 
+/* GPU 监控卡片 */
+.host-gpu-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.host-gpu-item {
+  flex: 1 1 320px;
+  min-width: 280px;
+  padding: 12px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: var(--glass-bg-strong);
+  box-sizing: border-box;
+}
+
+.host-gpu-item__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.host-gpu-item__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.host-gpu-item__index {
+  margin-inline-end: 0;
+  flex: none;
+}
+
+.host-gpu-item__body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.host-gpu-item__stats {
+  flex: 1;
+  min-width: 0;
+}
+
+.host-gpu-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.host-gpu-stat b {
+  color: var(--text-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.host-gpu-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.host-gpu-item__meta-sub {
+  color: var(--text-3);
+}
+
 /* 温度监测卡片 */
 .host-temp-grid {
   display: flex;

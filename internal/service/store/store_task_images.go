@@ -3,8 +3,8 @@
 // 预拉取把「最耗时的一步」从 docker compose up 里单独拎出来：
 //   - 进度可见：逐镜像、逐层的实时进度（同一层 ID 原地改写日志行）；
 //   - 可被终止：拉取循环与单次 pull 都挂在任务上下文上，强制终止就地生效；
-//   - 失败可降级：拉取失败但本地已有同名镜像时沿用本地镜像继续（与编排
-//     更新任务口径一致），本地也没有才判定任务失败。
+//   - 失败策略按场景区分：安装允许沿用本地已有镜像；**更新必须拉取成功**，
+//     任一镜像失败即终止，绝不能用旧镜像重建容器。
 //
 // 安装记录在任务创建时就落一条「安装中」，安装成功覆盖为 installed，
 // 失败或终止置为 failed：应用列表因此能在安装期间显示「安装中」，
@@ -30,19 +30,34 @@ import (
 	"go.uber.org/zap"
 )
 
-// taskStepPullImages 预拉取编排引用的镜像（逐层实时进度）
+// taskStepPullImages 预拉取编排引用的镜像（逐层实时进度）。
+// 更新路径使用严格拉取：任一镜像拉取失败即终止任务，不允许沿用本地旧镜像
+// 继续重建容器（否则「更新成功」实际仍是旧版本）。
 func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		images := storeImageList(ctx, tc.plan, r)
+		images, err := storeImageList(ctx, tc.plan, r)
+		if err != nil {
+			// 更新必须先确认镜像清单并拉取成功：清单都解析不出来时，后续
+			// compose up 可能自行拉取甚至复用旧镜像，不能当作「已更新」
+			if tc.req.Upgrade {
+				return fmt.Errorf(`解析应用镜像清单失败，无法确认更新镜像已拉取: %w`, err)
+			}
+			r.Logf(`⚠ 解析镜像清单失败（%v），跳过预拉取，由启动步骤自行拉取`, err)
+			return nil
+		}
 		if len(images) == 0 {
 			return nil
+		}
+		pull := dockersvc.Svc.PullForTask
+		if tc.req.Upgrade {
+			pull = dockersvc.Svc.PullForTaskStrict
 		}
 		for i, image := range images {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			r.Logf(`（%d/%d）拉取镜像：%s`, i+1, len(images), image)
-			if err := dockersvc.Svc.PullForTask(ctx, image, r); err != nil {
+			if err := pull(ctx, image, r); err != nil {
 				return fmt.Errorf(`拉取镜像 %s 失败: %w`, image, err)
 			}
 		}
@@ -91,24 +106,23 @@ func (s *StoreService) taskStepLoadOfflineImages(tc *storeTaskContext) tasksvc.S
 	}
 }
 
-// storeImageList 解析编排引用的镜像清单；无编排或清单为空时记一条日志便于排查
-func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) []string {
+// storeImageList 解析编排引用的镜像清单；无编排或清单为空时记一条日志便于排查。
+// 解析失败返回错误，由调用方按安装 / 更新场景决定是否阻断。
+func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runner) ([]string, error) {
 	if plan == nil || plan.Compose == `` {
 		r.Logf(`该应用未提供编排文件，跳过镜像预拉取`)
-		return nil
+		return nil, nil
 	}
 	images, err := storeComposeImagesInTask(ctx, r, workDirOfPlan(plan))
 	if err != nil {
-		// 清单解析失败不阻断安装：交给后续启动步骤按 compose 自身逻辑处理
-		r.Logf(`⚠ 解析镜像清单失败（%v），跳过预拉取，由启动步骤自行拉取`, err)
-		return nil
+		return nil, err
 	}
 	if len(images) == 0 {
 		r.Logf(`编排未引用任何镜像（可能全部为本地构建），跳过预拉取`)
-		return nil
+		return nil, nil
 	}
 	r.Logf(`编排共引用 %d 个镜像：%s`, len(images), strings.Join(images, `, `))
-	return images
+	return images, nil
 }
 
 // workDirOfPlan 应用工作目录（.env 所在目录）

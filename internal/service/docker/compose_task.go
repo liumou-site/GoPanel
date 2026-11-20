@@ -38,6 +38,9 @@ type composeTaskContext struct {
 	content    string   // 校验后的 compose YAML 内容
 	configPath string   // 配置文件宿主机路径
 	images     []string // 解析出的镜像清单
+	// strictPull 更新路径为 true：拉取失败不得回退本地旧镜像，必须先拉取成功
+	// 才能重建容器。创建编排仍允许安装语义的本地兜底。
+	strictPull bool
 }
 
 // startUpdateTask 创建「编排更新」后台任务并立即返回任务 ID。
@@ -59,7 +62,7 @@ func (s *Service) SaveComposeFileTask(project, content string) (*ComposeFileView
 	if err != nil {
 		return nil, ``, err
 	}
-	tc := &composeTaskContext{project: project, content: content, configPath: configPath}
+	tc := &composeTaskContext{project: project, content: content, configPath: configPath, strictPull: true}
 	id, err := s.startUpdateTask(project, fmt.Sprintf(`更新编排 [%s]`, project),
 		tasksvc.Step{Name: `写入编排文件`, Fn: taskStepWriteCompose(tc)},
 		tasksvc.Step{Name: `解析镜像清单`, Fn: taskStepResolveImages(tc)},
@@ -97,7 +100,7 @@ func (s *Service) RecreateComposeTask(project string, pull bool) (string, error)
 	if len(data) > composeSaveMaxBytes {
 		return ``, fmt.Errorf(`编排文件过大（上限 %d 字节）`, composeSaveMaxBytes)
 	}
-	tc := &composeTaskContext{project: project, content: string(data), configPath: configPath}
+	tc := &composeTaskContext{project: project, content: string(data), configPath: configPath, strictPull: pull}
 	steps := make([]tasksvc.Step, 0, 3)
 	if pull {
 		steps = append(steps,
@@ -163,8 +166,8 @@ func taskStepResolveImages(tc *composeTaskContext) tasksvc.StepFunc {
 }
 
 // taskStepPullImages 逐镜像拉取（带逐层实时进度）。
-// 拉取失败但本地已有同名镜像时沿用本地镜像继续（与 1Panel 行为一致）；
-// 本地也没有才判定任务失败。
+// 更新路径（strictPull=true）拉取失败即判定任务失败，不得进入「重建容器」；
+// 创建路径允许拉取失败但本地已有同名镜像时沿用本地镜像。
 func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		if len(tc.images) == 0 {
@@ -183,10 +186,12 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
-				exists, existErr := imageExists(pullCtx, cli, image)
-				if existErr == nil && exists {
-					r.Logf(`⚠ 拉取失败（%v），使用本地已有镜像继续`, err)
-					continue
+				if !tc.strictPull {
+					exists, existErr := imageExists(pullCtx, cli, image)
+					if existErr == nil && exists {
+						r.Logf(`⚠ 拉取失败（%v），使用本地已有镜像继续`, err)
+						continue
+					}
 				}
 				return fmt.Errorf(`拉取镜像 %s 失败，引擎原始响应：%v`, image, err)
 			}

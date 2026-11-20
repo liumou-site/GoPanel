@@ -141,7 +141,7 @@ ExecStart=${BINARY}
 """
 `
 	view := &storedata.InstalledView{Ident: `sshfs-go`, Version: `v0.4.0`, Type: `binary`, WorkDir: workDir}
-	task := fillInstalledVersionInfo(view, app)
+	task := (&StoreService{}).fillInstalledVersionInfo(view, app)
 	if view.CurrentVersion != `v0.4.2` || view.CurrentVersionSource != `probe` {
 		t.Fatalf(`应以探测版本为准: %+v`, view)
 	}
@@ -160,7 +160,7 @@ ExecStart=${BINARY}
 	}
 	stubBinaryVersionRunner(t, gcsexec.Result{Output: `sshfs-go v0.4.1`})
 	view2 := &storedata.InstalledView{Ident: `sshfs-go`, Version: `v0.3.0`, Type: `binary`, WorkDir: workDir2}
-	task2 := fillInstalledVersionInfo(view2, app)
+	task2 := (&StoreService{}).fillInstalledVersionInfo(view2, app)
 	if !view2.Upgradable || view2.TargetTag != `v0.4.2` {
 		t.Fatalf(`探测版本落后应可升级: %+v`, view2)
 	}

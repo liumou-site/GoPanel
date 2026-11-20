@@ -97,14 +97,39 @@ func (s *Service) CheckImagesUpdate(ids []string) ([]ImageUpdateCheck, error) {
 
 // checkImageUpdate 对单个镜像执行远端摘要对比。
 func checkImageUpdate(ctx context.Context, cli *client.Client, id, tag string) ImageUpdateCheck {
-	res := ImageUpdateCheck{ID: id, Ref: tag}
-	if tag == `` {
-		res.Reason = `镜像无标签（<none>），无法从仓库检测更新`
+	res := checkImageRefUpdate(ctx, cli, tag, id)
+	res.ID = id
+	return res
+}
+
+// CheckImageRefUpdate 按镜像引用（如 nginx:latest）检测远端摘要是否与本地
+// 已拉取摘要不同。供商店 Docker 应用更新判定复用：应用更新不再比较版本 tag，
+// 只看镜像仓库里的 manifest 是否变化。
+func (s *Service) CheckImageRefUpdate(ref string) (ImageUpdateCheck, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == `` {
+		return ImageUpdateCheck{}, errors.New(`镜像引用为空`)
+	}
+	ctx, cancel := withTimeout(imageCheckTimeout)
+	defer cancel()
+	cli, err := s.Client()
+	if err != nil {
+		return ImageUpdateCheck{}, err
+	}
+	return checkImageRefUpdate(ctx, cli, ref, ref), nil
+}
+
+// checkImageRefUpdate 远端摘要对比主体：ref 用于查询仓库，inspectRef 用于
+// 读取本地镜像（镜像 ID 或同一引用均可用）。
+func checkImageRefUpdate(ctx context.Context, cli *client.Client, ref, inspectRef string) ImageUpdateCheck {
+	res := ImageUpdateCheck{Ref: ref}
+	if ref == `` {
+		res.Reason = `镜像引用为空，无法从仓库检测更新`
 		return res
 	}
-	dist, err := cli.DistributionInspect(ctx, tag, client.DistributionInspectOptions{})
+	dist, err := cli.DistributionInspect(ctx, ref, client.DistributionInspectOptions{})
 	if err != nil {
-		logger.Warn(`查询远端镜像摘要失败`, zap.String(`ref`, tag), zap.Error(err))
+		logger.Warn(`查询远端镜像摘要失败`, zap.String(`ref`, ref), zap.Error(err))
 		// 原样带出引擎错误：括号里的猜测（未登录 / 仓库不存在）只当提示，不能
 		// 替代真实原因 —— 用户拿引擎原文才能自己判断到底怎么了
 		res.Reason = fmt.Sprintf(`查询远端摘要失败，引擎原始错误：%v`, err)
@@ -112,7 +137,7 @@ func checkImageUpdate(ctx context.Context, cli *client.Client, id, tag string) I
 	}
 	res.RemoteDigest = dist.Descriptor.Digest.String()
 	// 本地 RepoDigests 记录各仓库拉取时的摘要，任一与远端一致即最新
-	inspect, err := cli.ImageInspect(ctx, id)
+	inspect, err := cli.ImageInspect(ctx, inspectRef)
 	if err != nil {
 		res.Reason = `读取本地镜像摘要失败`
 		return res

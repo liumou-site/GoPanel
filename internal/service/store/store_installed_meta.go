@@ -52,8 +52,8 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		view.Website = app.Website
 		view.Homepage = app.Homepage
 		view.Repository = app.Repository
-		// 当前实际版本（二进制探测）+ 可升级判定 + 目标 tag
-		if task := fillInstalledVersionInfo(view, app); task != nil {
+		// 当前实际版本（二进制探测）+ 可升级判定（Docker 按镜像 / 二进制按 tag）
+		if task := s.fillInstalledVersionInfo(view, app); task != nil {
 			metaTasks = append(metaTasks, task)
 		}
 		// 落库副本可能是空的（本功能上线前安装的老记录），按需用商店描述补写，

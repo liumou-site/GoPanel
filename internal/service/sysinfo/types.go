@@ -4,7 +4,7 @@
 //   - 环境信息：操作系统发行版与内核、CPU 型号与核心数、主机名、
 //     默认出口 IP 与网卡地址、运行环境、开机与启动时间；
 //   - 实时指标：负载（1/5/15 分钟，已折算为百分比）、CPU 使用率、
-//     内存与交换分区使用率、磁盘使用率；
+//     内存与交换分区使用率、磁盘使用率、NVIDIA GPU（nvidia-smi）；
 //   - 实现方式：纯标准库，读取 /proc 与 /etc/os-release，必要时调用
 //     轻量命令（ip / df / uname），不引入 CGO；采集结果带短时缓存，
 //     避免高频刷新时反复读取 /proc。
@@ -54,6 +54,7 @@ type Metrics struct {
 	NetDown     float64  `json:"net_down"`     // 实时下载速率（字节/秒，基线不足时为 0）
 	NetUp       float64  `json:"net_up"`       // 实时上传速率（字节/秒，基线不足时为 0）
 	Processes   int      `json:"processes"`    // 进程总数
+	GPUs        []GPU    `json:"gpu"`          // NVIDIA GPU 指标（无 GPU / 驱动缺失时为空数组）
 	Temps       *Temps   `json:"temps"`        // 温度（CPU / 磁盘 / 内存，硬件不支持时 Available=false）
 	CollectedAt int64    `json:"collected_at"` // 采集时间（Unix 毫秒）
 	Warnings    []string `json:"warnings"`     // 部分指标采集失败的说明
@@ -63,6 +64,26 @@ type Metrics struct {
 type Percent struct {
 	Percent   float64 `json:"percent"`   // 百分比数值
 	Available bool    `json:"available"` // 指标是否可用
+}
+
+// GPU 单张 NVIDIA GPU 的实时指标（数据来自 nvidia-smi）。
+// 字段为 0 表示该卡不支持或驱动未返回该项（如老卡无风扇转速 / 功耗）。
+type GPU struct {
+	Index         int     `json:"index"`          // 卡序号（nvidia-smi 的 index）
+	UUID          string  `json:"uuid"`           // 卡 UUID
+	Name          string  `json:"name"`           // 型号（如 NVIDIA GeForce RTX 4090）
+	DriverVersion string  `json:"driver_version"` // 驱动版本
+	MemoryTotal   uint64  `json:"memory_total"`   // 显存总量（字节）
+	MemoryUsed    uint64  `json:"memory_used"`    // 已用显存（字节）
+	MemoryFree    uint64  `json:"memory_free"`    // 可用显存（字节）
+	Utilization   float64 `json:"utilization"`    // GPU 利用率（0-100）
+	MemoryUtil    float64 `json:"memory_util"`    // 显存利用率（0-100）
+	Temperature   float64 `json:"temperature"`    // 温度（摄氏度）
+	FanSpeed      float64 `json:"fan_speed"`      // 风扇转速（0-100，不支持时为 0）
+	PowerDraw     float64 `json:"power_draw"`     // 当前功耗（瓦）
+	PowerLimit    float64 `json:"power_limit"`    // 功耗上限（瓦）
+	GraphicsClock float64 `json:"graphics_clock"` // 图形核心频率（MHz）
+	MemoryClock   float64 `json:"memory_clock"`   // 显存频率（MHz）
 }
 
 // Usage 容量型指标

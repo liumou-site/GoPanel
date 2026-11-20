@@ -74,6 +74,40 @@ export interface DiskUsage extends UsageMetric {
   fstype: string;
 }
 
+/** 单张 NVIDIA GPU 的实时指标（数据来自 nvidia-smi） */
+export interface GPUInfo {
+  /** 下行数据：卡序号 */
+  index: number;
+  /** 下行数据：卡 UUID */
+  uuid: string;
+  /** 下行数据：型号 */
+  name: string;
+  /** 下行数据：驱动版本 */
+  driver_version: string;
+  /** 下行数据：显存总量（字节） */
+  memory_total: number;
+  /** 下行数据：已用显存（字节） */
+  memory_used: number;
+  /** 下行数据：可用显存（字节） */
+  memory_free: number;
+  /** 下行数据：GPU 利用率（0-100） */
+  utilization: number;
+  /** 下行数据：显存利用率（0-100） */
+  memory_util: number;
+  /** 下行数据：温度（摄氏度） */
+  temperature: number;
+  /** 下行数据：风扇转速（0-100，不支持时为 0） */
+  fan_speed: number;
+  /** 下行数据：当前功耗（瓦） */
+  power_draw: number;
+  /** 下行数据：功耗上限（瓦） */
+  power_limit: number;
+  /** 下行数据：图形核心频率（MHz） */
+  graphics_clock: number;
+  /** 下行数据：显存频率（MHz） */
+  memory_clock: number;
+}
+
 /** 实时性能指标 */
 export interface HostMetrics {
   /** 下行数据：1 分钟负载 */
@@ -108,6 +142,8 @@ export interface HostMetrics {
   net_up: number;
   /** 下行数据：进程数 */
   processes: number;
+  /** 下行数据：NVIDIA GPU 指标（无 GPU / 驱动缺失时为空数组） */
+  gpu?: GPUInfo[];
   /** 下行数据：温度（CPU / 磁盘 / 内存，硬件不支持时 available=false） */
   temps: TempsMetric;
   /** 下行数据：采集时间（Unix 毫秒） */

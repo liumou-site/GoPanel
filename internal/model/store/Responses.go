@@ -92,13 +92,19 @@ type InstalledView struct {
 	// 探测失败或未声明时回退安装记录版本（source=record）。不回写数据库。
 	CurrentVersion       string `json:"current_version"`
 	CurrentVersionSource string `json:"current_version_source"`
-	// 可升级时的目标版本信息（不可升级时全部为空，前端不占位）
-	TargetTag          string     `json:"target_tag"`           // 目标 tag 原文（如 v0.4.2，与更新任务实际使用的一致）
+	// 目标版本信息（不可升级时全部为空，前端不占位）。
+	// Docker 应用不再按 tag 比版本，UpdateMode=image 时没有 TargetTag，
+	// 改由 ImageRef / 摘要说明「镜像有更新」；二进制应用 UpdateMode=tag。
+	UpdateMode         string     `json:"update_mode"`          // 更新判定方式：image（Docker 镜像）/ tag（二进制版本）
+	ImageRef           string     `json:"image_ref"`            // 有更新的镜像引用（仅 Docker）
+	CurrentImageDigest string     `json:"current_image_digest"` // 本地镜像摘要（仅 Docker）
+	TargetImageDigest  string     `json:"target_image_digest"`  // 远端镜像摘要（仅 Docker）
+	TargetTag          string     `json:"target_tag"`           // 目标 tag 原文（仅二进制，如 v0.4.2）
 	TargetChannel      string     `json:"target_channel"`       // 目标发布通道：stable / prerelease / dev
 	TargetChannelLabel string     `json:"target_channel_label"` // 通道展示名：正式版 / 预发布 / 开发版
 	TargetPrerelease   bool       `json:"target_prerelease"`    // 平台是否标记该版本为预发布
 	TargetPublishedAt  int64      `json:"target_published_at"`  // 该 tag 的发布时间（Unix 秒，0=未知）
-	Upgradable         bool       `json:"upgradable"`           // 商店版本是否新于当前版本（探测优先）
+	Upgradable         bool       `json:"upgradable"`           // 是否有可用更新：Docker 看镜像摘要，二进制看版本 tag（探测优先）
 	RunState           string     `json:"run_state"`            // 运行状态：running / stopped / failed / missing / unknown（docker 含 starting / unhealthy）
 	Ports              []PortView `json:"ports"`                // 已发布宿主端口（升序去重，含访问类型）
 	// ProxyURLs 反向代理访问地址（应用端口自动创建的上游被站点绑定时给出，

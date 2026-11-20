@@ -45,10 +45,19 @@ func resolveInstallInputs(
 	app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*storeDatabaseResolve,
 ) (*installInputs, error) {
 	// 安装版本：请求携带 version 时校验存在性；未携带时优先平台最新 tag，
-	// 平台不可用则回退应用注册版本（回退只记告警，不阻断安装）
-	version, versionWarnings, err := resolveStoreAppVersion(app, spec, req)
-	if err != nil {
-		return nil, err
+	// 平台不可用则回退应用注册版本（回退只记告警，不阻断安装）。
+	// Docker 一键更新不走 tag 解析：版本沿用安装记录，镜像内容由远程摘要检测，
+	// 更新任务只重新拉取当前引用的镜像，不能再被平台「最新 tag」改写。
+	var version string
+	var versionWarnings []string
+	if req.Upgrade && strings.EqualFold(req.Type, StoreTypeDocker) {
+		version = strings.TrimSpace(req.Version)
+	} else {
+		resolved, resolvedWarnings, resolveErr := resolveStoreAppVersion(app, spec, req)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		version, versionWarnings = resolved, resolvedWarnings
 	}
 	warnings := append([]string{}, versionWarnings...)
 	if spec.Compose == `` {

@@ -73,7 +73,7 @@ func (h *Handler) Environment(c *gin.Context) {
 // Metrics 实时性能指标。
 //
 // @Summary 实时性能指标
-// @Description 返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量
+// @Description 返回实时性能数据：系统负载、CPU/内存/交换分区使用率、各挂载点硬盘使用率、网络累计收发流量、NVIDIA GPU 利用率/显存/温度/功耗
 // @Tags system
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"

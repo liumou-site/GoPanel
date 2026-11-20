@@ -15,6 +15,11 @@ import type { StoreInstalledItem } from "@/types/store/response";
 import { formatDuration } from "@/utils/format";
 import { storeVersionText } from "@/utils/storeChannel";
 import { buildPortAccessURL } from "@/utils/accessUrl";
+import {
+  isImageUpgrade,
+  shortDigest,
+  upgradeBadgeText,
+} from "./storeUpgradeText";
 
 export type { StorePowerAction } from "./InstalledActions";
 
@@ -114,17 +119,27 @@ export default function InstalledCard({
             {item.upgradable ? (
               <>
                 <Tooltip
-                  title={`有新版本${item.target_tag ? ` ${item.target_tag}` : ""}${
-                    item.target_channel_label
-                      ? `（${item.target_channel_label}）`
-                      : ""
-                  }，点击「更新」保留现有参数只替换主程序`}
+                  title={
+                    isImageUpgrade(item)
+                      ? `镜像 ${item.image_ref}${
+                          item.target_image_digest
+                            ? ` 有更新（本地 ${shortDigest(
+                                item.current_image_digest,
+                              )} → 远端 ${shortDigest(item.target_image_digest)}）`
+                            : " 有更新"
+                        }，点击「更新」会先拉取镜像，成功后再重建容器`
+                      : `有新版本${item.target_tag ? ` ${item.target_tag}` : ""}${
+                          item.target_channel_label
+                            ? `（${item.target_channel_label}）`
+                            : ""
+                        }，点击「更新」保留现有参数只替换主程序`
+                  }
                 >
                   <Tag color="orange" icon={<ArrowUpOutlined />}>
-                    可升级{item.target_tag ? ` ${item.target_tag}` : ""}
+                    {upgradeBadgeText(item)}
                   </Tag>
                 </Tooltip>
-                {item.target_channel_label ? (
+                {!isImageUpgrade(item) && item.target_channel_label ? (
                   <Tag color={targetChannelColor(item.target_channel)}>
                     {item.target_channel_label}
                   </Tag>

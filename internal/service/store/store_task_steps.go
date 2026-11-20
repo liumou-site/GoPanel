@@ -248,6 +248,10 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {
 			return err
 		}
+		// 更新成功后失效镜像检测缓存，列表不再沿用更新前的「可升级」结果
+		if tc.req.Upgrade {
+			clearStoreDockerUpdateCache(tc.app.Ident)
+		}
 		maybeRegisterStoreDBInstance(tc.app.Ident, version, tc.plan.Vars)
 		// 成功摘要随任务终态推送通知与进度页展示（比统一文案更有信息量）
 		r.SetResult(`%s %s 安装成功`, tc.app.Ident, version)

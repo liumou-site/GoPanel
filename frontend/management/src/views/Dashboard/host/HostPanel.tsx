@@ -25,6 +25,7 @@ import DiskList from "./DiskList";
 import NetworkCard from "./NetworkCard";
 import PanelRuntimeCard from "./PanelRuntimeCard";
 import TempCard from "./TempCard";
+import GpuCard from "./GpuCard";
 import "./host.css";
 
 export default function HostPanel() {
@@ -143,6 +144,7 @@ export default function HostPanel() {
       <PanelRuntimeCard />
       <EnvironmentCard env={env} loading={loading} sampledAt={envSampledAt} />
       <LoadCard metrics={metrics} loading={loading} cpuCores={env?.cpu_cores} />
+      <GpuCard gpus={metrics?.gpu} loading={loading} />
       <TempCard temps={metrics?.temps} loading={loading} />
       <DiskList disks={metrics?.disks} loading={loading} />
       <NetworkCard
