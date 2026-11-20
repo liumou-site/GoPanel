@@ -66,6 +66,7 @@ const ManagerCertificate = lazy(() => import("@/views/Certificate"));
 const ManagerHostNodes = lazy(() => import("@/views/HostNodes"));
 const ManagerUpgrade = lazy(() => import("@/views/Upgrade"));
 const ManagerServices = lazy(() => import("@/views/Services"));
+const ManagerSystemd = lazy(() => import("@/views/SystemdServices"));
 const ManagerAbout = lazy(() => import("@/views/About"));
 const ManagerSettings = lazy(() => import("@/views/Settings"));
 const ManagerTasks = lazy(() => import("@/views/Tasks"));
@@ -178,6 +179,7 @@ export default function AppRouter() {
         { path: "manager/port", element: lazyEl(ManagerPort) },
         { path: "manager/system-check", element: lazyEl(ManagerSystemCheck) },
         { path: "manager/route", element: lazyEl(ManagerRoute) },
+        { path: "manager/systemd", element: lazyEl(ManagerSystemd) },
         { path: "manager/cron", element: lazyEl(ManagerCron) },
 
         // 系统

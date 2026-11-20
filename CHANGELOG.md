@@ -1,5 +1,17 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-20 新增「主机管理 → systemd 服务」二级菜单
+
+1. 主机管理新增 systemd 服务页面，枚举 `systemctl list-units` 与
+   `systemctl list-unit-files` 中全部 `.service` 单元，合并展示运行状态、
+   开机自启、unit file 状态与描述，未加载但已安装的 unit 也可直接启动。
+2. 支持单 unit 的 `start / stop / restart / reload / enable / disable`，
+   操作前二次确认；模板 unit、not-found 与含转义字符的 unit 标记为不可操作。
+3. 新增单 unit 详情抽屉：展示 unit 文件、主 PID、启动命令、退出码、
+   `systemctl status` 原始输出与最近 100 行 `journalctl` 日志。
+4. 新增后端路由 `/api/manager/systemd`（列表 / 详情 / 操作），
+   复用现有 systemd 环境探测与命令执行器；所有 unit 名与操作均做白名单校验。
+
 ### 2026-11-20 服务启动失败时展示具体原因
 
 1. `gopanel status` 不再把 systemctl 的退出码 3 简化成

@@ -1,0 +1,170 @@
+/* systemd 服务页样式：与主机工具页保持同一套 glass / text 主题变量 */
+.sd-page .sd-alert {
+  margin-bottom: 16px;
+}
+
+.sd-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sd-sum-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+}
+
+.sd-sum-card::after {
+  position: absolute;
+  top: -24px;
+  right: -18px;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: var(--primary-color, #1677ff);
+  opacity: 0.08;
+  content: "";
+}
+
+.sd-sum-card.sd-sum-failed::after {
+  background: #ff4d4f;
+  opacity: 0.12;
+}
+
+.sd-sum-card.sd-sum-running::after {
+  background: #52c41a;
+  opacity: 0.1;
+}
+
+.sd-sum-label {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.sd-sum-value {
+  margin-top: 4px;
+  color: var(--text-1);
+  font-size: 30px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.sd-list-card {
+  margin-bottom: 16px;
+}
+
+.sd-list-card .ant-card-body {
+  padding: 16px 0 0;
+}
+
+.sd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 0 16px;
+}
+
+.sd-search {
+  width: 260px;
+}
+
+.sd-state-select {
+  width: 132px;
+}
+
+.sd-count {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.sd-unit-name {
+  max-width: 230px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--primary-color, #1677ff);
+  cursor: pointer;
+  font-family: var(--font-mono, "SFMono-Regular", Consolas, monospace);
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd-unit-name:hover {
+  text-decoration: underline;
+}
+
+.sd-description {
+  color: var(--text-2);
+}
+
+.sd-state-tag {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  margin-inline-end: 0;
+}
+
+.sd-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.sd-state-tag.ant-tag-success .sd-state-dot {
+  box-shadow: 0 0 6px rgba(82, 196, 26, 0.75);
+}
+
+.sd-state-tag.ant-tag-error .sd-state-dot {
+  box-shadow: 0 0 6px rgba(255, 77, 79, 0.8);
+}
+
+.sd-drawer-title {
+  font-family: var(--font-mono, "SFMono-Regular", Consolas, monospace);
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.sd-path,
+.sd-exec {
+  font-family: var(--font-mono, "SFMono-Regular", Consolas, monospace);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.sd-output {
+  max-height: 58vh;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: var(--glass-bg);
+  color: var(--text-1);
+  font-family: var(--font-mono, "SFMono-Regular", Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+@media (max-width: 900px) {
+  .sd-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sd-search {
+    width: 100%;
+  }
+}

@@ -72,6 +72,7 @@ export const menuTree: MenuNode[] = [
       { path: "/manager/system-check", title: "系统体检" },
       { path: "/manager/route", title: "路由管理" },
       { path: "/manager/services", title: "服务管理" },
+      { path: "/manager/systemd", title: "systemd 服务" },
       { path: "/manager/cron", title: "定时任务" },
       { path: "/manager/ssh", title: "SSH 管理" },
       { path: "/manager/bastion", title: "堡垒机" },

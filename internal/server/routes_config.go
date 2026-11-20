@@ -30,6 +30,7 @@ import (
 	mcphandler "cnb.cool/liumou178/GoPanel/internal/handler/mcp"
 	serviceshandler "cnb.cool/liumou178/GoPanel/internal/handler/services"
 	settingshandler "cnb.cool/liumou178/GoPanel/internal/handler/settings"
+	systemdhandler "cnb.cool/liumou178/GoPanel/internal/handler/systemd"
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	aiassetsvc "cnb.cool/liumou178/GoPanel/internal/service/aiasset"
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
@@ -94,8 +95,8 @@ func bootFirewallBackground(cfg *config.Config) {
 	}
 }
 
-// registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务、系统设置、
-// 数据库管理与导入导出。
+// registerHostToolRoutes 装配宿主机工具域：文件管理、系统服务（catalog 清单 +
+// systemd 原生 unit）、系统设置、数据库管理与导入导出。
 //
 // api 为仅过 EntranceGuard 的免登录链：浏览器 WebSocket 带不了 Authorization 头，
 // 终端类端点（容器 / 数据库）只能挂在这条链上并改由一次性票据鉴权。
@@ -104,6 +105,8 @@ func registerHostToolRoutes(authed, api *gin.RouterGroup) {
 	filehandler.New(filesvc.Svc).Register(authed.Group(`/manager/file`))
 	// 系统服务管理（新前端 manager/services 页面依赖：nginx/caddy 等服务状态与生命周期）
 	serviceshandler.New().Register(authed.Group(`/manager/services`))
+	// systemd 原生单元管理（主机管理 → systemd 服务：任意 .service 列表、详情、日志、启停）
+	systemdhandler.New().Register(authed.Group(`/manager/systemd`))
 	// 系统设置（新前端 manager/settings 页面依赖：当前提供自定义 DNS 设置组）
 	settingshandler.New().Register(authed.Group(`/manager/settings`))
 	// 数据库管理（新前端 manager/database 页面依赖：实例/库/账号/授权/备份恢复）
