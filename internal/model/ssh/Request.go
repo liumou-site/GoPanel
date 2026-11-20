@@ -38,7 +38,14 @@ type CreatePrivateKeyRequest struct {
 	Bits             int    `json:"bits"`               // RSA 2048~8192、ECDSA 256/384/521
 	Comment          string `json:"comment"`            // 公钥注释
 	Passphrase       string `json:"passphrase"`         // 私钥口令（留空不加密；非空按 OpenSSH 加密格式落盘）
-	InstallPublicKey bool   `json:"install_public_key"` // 创建后同步把公钥追加进 authorized_keys
+	InstallPublicKey *bool  `json:"install_public_key"` // 创建后同步把公钥追加进 authorized_keys（省略时默认开启）
+}
+
+// ShouldInstallPublicKey 是否同步写入 authorized_keys。
+// 未显式传参时默认开启：仅生成私钥不会让目标用户获得登录授权，
+// 公钥认证仍会失败；显式传 false 时才跳过。
+func (r CreatePrivateKeyRequest) ShouldInstallPublicKey() bool {
+	return r.InstallPublicKey == nil || *r.InstallPublicKey
 }
 
 // ImportPrivateKeyRequest 导入私钥请求体（POST /ssh/private-keys/import）。
@@ -49,7 +56,12 @@ type ImportPrivateKeyRequest struct {
 	PublicKey        string `json:"public_key"`         // 可选公钥文本（未提供且私钥未加密时自动派生）
 	Comment          string `json:"comment"`            // 备注（写入派生公钥尾部）
 	Passphrase       string `json:"passphrase"`         // 可选私钥口令（记录到面板托管，供详情查看 / 复制）
-	InstallPublicKey bool   `json:"install_public_key"` // 导入后同步把公钥追加进 authorized_keys
+	InstallPublicKey *bool  `json:"install_public_key"` // 导入后同步把公钥追加进 authorized_keys（省略时默认开启）
+}
+
+// ShouldInstallPublicKey 是否同步写入 authorized_keys（省略时默认开启）。
+func (r ImportPrivateKeyRequest) ShouldInstallPublicKey() bool {
+	return r.InstallPublicKey == nil || *r.InstallPublicKey
 }
 
 // GuardianEnableRequest 开启 SSH 守护请求体（POST /ssh/guardian/enable）。

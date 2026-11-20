@@ -1,6 +1,9 @@
 package ssh
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestRootLoginValidAndLabel(t *testing.T) {
 	labels := map[RootLogin]string{
@@ -36,6 +39,30 @@ func TestKeyTypeValid(t *testing.T) {
 		if v.Valid() {
 			t.Errorf("KeyType(%q).Valid() 应为 false", v)
 		}
+	}
+}
+
+func TestPrivateKeyInstallPublicKeyDefaultsOn(t *testing.T) {
+	var create CreatePrivateKeyRequest
+	if err := json.Unmarshal([]byte(`{"name":"id_test","type":"ed25519"}`), &create); err != nil {
+		t.Fatal(err)
+	}
+	if !create.ShouldInstallPublicKey() {
+		t.Fatal("创建私钥省略 install_public_key 时应默认写入 authorized_keys")
+	}
+	var createOff CreatePrivateKeyRequest
+	if err := json.Unmarshal([]byte(`{"name":"id_test","install_public_key":false}`), &createOff); err != nil {
+		t.Fatal(err)
+	}
+	if createOff.ShouldInstallPublicKey() {
+		t.Fatal("显式传 install_public_key=false 时应跳过 authorized_keys")
+	}
+	var imported ImportPrivateKeyRequest
+	if err := json.Unmarshal([]byte(`{"name":"id_imported","private_key":"x"}`), &imported); err != nil {
+		t.Fatal(err)
+	}
+	if !imported.ShouldInstallPublicKey() {
+		t.Fatal("导入私钥省略 install_public_key 时应默认写入 authorized_keys")
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
-	"crypto/x509"
 	"encoding/pem"
 	"fmt"
 	"strings"
@@ -71,11 +70,14 @@ func GenerateKeyPair(kind sshdata.KeyType, bits int, comment, passphrase string)
 		}
 		privatePEM = string(pem.EncodeToMemory(block))
 	} else {
-		var mErr error
-		privatePEM, mErr = marshalPrivateKey(privateKey, kind)
+		// 未加密私钥同样输出 OpenSSH 专有格式：ed25519 的 PKCS#8 虽然能被
+		// Go 解析，但 OpenSSH 客户端会报 "invalid format"，导致私钥无法用于
+		// 公钥认证。统一使用 ssh.MarshalPrivateKey（BEGIN OPENSSH PRIVATE KEY）。
+		block, mErr := ssh.MarshalPrivateKey(privateKey, comment)
 		if mErr != nil {
-			return nil, mErr
+			return nil, fmt.Errorf(`编码私钥失败: %w`, mErr)
 		}
+		privatePEM = string(pem.EncodeToMemory(block))
 	}
 	sshPub, err := ssh.NewPublicKey(publicOf(privateKey))
 	if err != nil {
@@ -112,33 +114,4 @@ func publicOf(privateKey interface{}) interface{} {
 		return &k.PublicKey
 	}
 	return privateKey
-}
-
-// marshalPrivateKey 按 OpenSSH 兼容格式输出私钥
-// （ed25519 用 PKCS#8，RSA/ECDSA 用 PKCS#1 / SEC1，均可被 ssh-keygen、ssh 客户端识别）
-func marshalPrivateKey(privateKey interface{}, kind sshdata.KeyType) (string, error) {
-	switch kind {
-	case sshdata.KeyTypeEd25519:
-		der, err := x509.MarshalPKCS8PrivateKey(privateKey)
-		if err != nil {
-			return ``, fmt.Errorf(`编码私钥失败: %w`, err)
-		}
-		return string(pem.EncodeToMemory(&pem.Block{Type: `PRIVATE KEY`, Bytes: der})), nil
-	case sshdata.KeyTypeRSA:
-		key, ok := privateKey.(*rsa.PrivateKey)
-		if !ok {
-			return ``, fmt.Errorf(`内部错误: RSA 私钥类型异常`)
-		}
-		return string(pem.EncodeToMemory(&pem.Block{Type: `RSA PRIVATE KEY`, Bytes: x509.MarshalPKCS1PrivateKey(key)})), nil
-	default:
-		key, ok := privateKey.(*ecdsa.PrivateKey)
-		if !ok {
-			return ``, fmt.Errorf(`内部错误: ECDSA 私钥类型异常`)
-		}
-		der, err := x509.MarshalECPrivateKey(key)
-		if err != nil {
-			return ``, fmt.Errorf(`编码私钥失败: %w`, err)
-		}
-		return string(pem.EncodeToMemory(&pem.Block{Type: `EC PRIVATE KEY`, Bytes: der})), nil
-	}
 }

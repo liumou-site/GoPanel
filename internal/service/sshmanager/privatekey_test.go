@@ -4,6 +4,7 @@
 package sshmanager
 
 import (
+	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
@@ -30,6 +31,30 @@ func TestValidPrivateKeyName(t *testing.T) {
 	for _, name := range invalid {
 		if validPrivateKeyName(name) {
 			t.Errorf("%q 应为非法私钥名", name)
+		}
+	}
+}
+
+func TestGenerateKeyPairUsesOpenSSHFormat(t *testing.T) {
+	cases := []struct {
+		kind sshdata.KeyType
+		bits int
+	}{
+		{sshdata.KeyTypeEd25519, 0},
+		{sshdata.KeyTypeRSA, 2048},
+		{sshdata.KeyTypeECDSA, 256},
+	}
+	for _, c := range cases {
+		gen, err := GenerateKeyPair(c.kind, c.bits, `panel-test`, ``)
+		if err != nil {
+			t.Fatalf("%s 生成失败: %v", c.kind, err)
+		}
+		block, _ := pem.Decode([]byte(gen.PrivateKey))
+		if block == nil || block.Type != `OPENSSH PRIVATE KEY` {
+			t.Fatalf("%s 未加密私钥应为 OpenSSH 格式，实际块类型 %v", c.kind, block)
+		}
+		if _, err := ssh.ParsePrivateKey([]byte(gen.PrivateKey)); err != nil {
+			t.Fatalf("%s 私钥无法解析: %v", c.kind, err)
 		}
 	}
 }
@@ -67,10 +92,21 @@ func TestPrivateKeyRoundTrip(t *testing.T) {
 		t.Fatalf("私钥权限 = %v, 期望 0600", privInfo.Mode().Perm())
 	}
 
-	// 公钥已写入 authorized_keys
+	// 公钥已写入 authorized_keys，且与生成的私钥属于同一密钥对
 	authData, err := os.ReadFile(filepath.Join(s.resolveRoot, `root`, `.ssh`, `authorized_keys`))
 	if err != nil || !strings.Contains(string(authData), `panel-test`) {
 		t.Fatalf("公钥未写入 authorized_keys: %v", err)
+	}
+	authPub, _, _, _, err := ssh.ParseAuthorizedKey(authData)
+	if err != nil {
+		t.Fatalf("authorized_keys 中的公钥无法解析: %v", err)
+	}
+	if got := ssh.FingerprintSHA256(authPub); got != gen.Fingerprint {
+		t.Fatalf("authorized_keys 指纹 = %s, 期望 %s", got, gen.Fingerprint)
+	}
+	pubOnDisk, err := os.ReadFile(pubPath)
+	if err != nil || strings.TrimSpace(string(pubOnDisk)) != gen.PublicKey {
+		t.Fatalf(".pub 公钥文件未随私钥生成或内容不一致: %v", err)
 	}
 
 	// 列表：指纹与类型一致

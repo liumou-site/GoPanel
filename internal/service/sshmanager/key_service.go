@@ -161,8 +161,8 @@ func (s *Service) RemoveKey(userName, id string) error {
 
 // GenerateKey 生成密钥对（不落盘，由前端引导用户保存私钥）
 //
-// 私钥输出格式说明：ed25519 / ECDSA 输出 PKCS#8（BEGIN PRIVATE KEY），
-// RSA 输出 PKCS#1（BEGIN RSA PRIVATE KEY）；三者均可被 OpenSSH 客户端直接使用。
+// 输出统一为 OpenSSH 私钥格式（BEGIN OPENSSH PRIVATE KEY），
+// RSA / ECDSA / Ed25519 均可被 OpenSSH 客户端直接加载。
 func (s *Service) GenerateKey(kind sshdata.KeyType, bits int, comment string) (*sshdata.GeneratedKey, error) {
 	return GenerateKeyPair(kind, bits, comment, ``)
 }

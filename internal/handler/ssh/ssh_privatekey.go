@@ -75,7 +75,7 @@ func (h *Handler) PrivateKeyCreate(c *gin.Context) {
 		Bits:       req.Bits,
 		Comment:    strings.TrimSpace(req.Comment),
 		Passphrase: req.Passphrase,
-		InstallPub: req.InstallPublicKey,
+		InstallPub: req.ShouldInstallPublicKey(),
 	})
 	if err != nil {
 		if errors.Is(err, sshmanager.ErrInvalidInput) {
@@ -113,7 +113,7 @@ func (h *Handler) PrivateKeyImport(c *gin.Context) {
 		PublicKey:  req.PublicKey,
 		Comment:    strings.TrimSpace(req.Comment),
 		Passphrase: req.Passphrase,
-		InstallPub: req.InstallPublicKey,
+		InstallPub: req.ShouldInstallPublicKey(),
 	})
 	if err != nil {
 		if errors.Is(err, sshmanager.ErrInvalidInput) {

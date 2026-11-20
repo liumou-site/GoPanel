@@ -1,5 +1,20 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-20 修复 SSH 私钥格式与默认公钥授权
+
+1. 修复默认 Ed25519 私钥公钥认证失败：旧实现把无口令 Ed25519 私钥编码成
+   PKCS#8（`BEGIN PRIVATE KEY`），Go 能解析，但 OpenSSH 客户端报
+   `invalid format`，无法加载该私钥。现在生成的私钥统一输出 OpenSSH 格式
+   （`BEGIN OPENSSH PRIVATE KEY`），RSA / ECDSA / Ed25519 均可用
+   `ssh-keygen -y` 正常读取；导入私钥保持原文不改写。
+2. 创建 / 导入私钥时 `install_public_key` 未显式传参则默认开启，自动把对应
+   公钥追加到目标用户的 `authorized_keys`；此前表单开关默认关闭，仅生成
+   `.pub` 文件，目标用户没有授权公钥，同样会提示 publickey 认证失败。
+3. 同名 `.pub` 公钥文件仍会随私钥一起生成；显式传 `install_public_key=false`
+   时保持只落盘、不修改 `authorized_keys`。
+4. 旧版本已生成的无口令 Ed25519 私钥仍是 PKCS#8，需要重新创建（或手工转换）
+   后才能被 OpenSSH 客户端加载。
+
 ### 2026-11-20 修复应用市场 / 已安装列表被镜像检测拖慢
 
 1. 列表接口不再同步逐个查询镜像仓库：Docker 更新检测改为「读缓存 + 后台刷新」，

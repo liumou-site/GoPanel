@@ -188,7 +188,7 @@ export default function CreatePrivateKeyModal({
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ type: "ed25519", install_public_key: false }}
+          initialValues={{ type: "ed25519", install_public_key: true }}
         >
           <Form.Item
             name="name"
@@ -242,7 +242,7 @@ export default function CreatePrivateKeyModal({
             name="install_public_key"
             label="写入 authorized_keys"
             valuePropName="checked"
-            tooltip="创建 / 导入后自动把对应公钥追加到目标用户的 authorized_keys，允许使用该私钥登录"
+            tooltip="默认开启：创建 / 导入后自动把对应公钥追加到目标用户的 authorized_keys，使用该私钥才能通过公钥认证；关闭则只生成 .pub 文件，需自行部署到目标服务器"
           >
             <Switch checkedChildren="开启" unCheckedChildren="关闭" />
           </Form.Item>
