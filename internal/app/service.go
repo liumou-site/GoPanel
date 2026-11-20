@@ -216,6 +216,7 @@ func serviceInstall() int {
 	)
 	if err := svc.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "启动服务失败（服务已注册，可稍后手动启动）: %v\n", err)
+		printServiceDiagnostics("install / start")
 		logger.ServiceError("服务已注册但启动失败", zap.Error(err))
 		return 1
 	}
@@ -257,17 +258,21 @@ func serviceAction(action string) int {
 	}
 	switch action {
 	case "status":
-		text, err := svc.Status()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "获取服务状态失败: %v\n", err)
-			logger.ServiceError("获取服务状态失败", zap.Error(err))
-			return 1
+		// 不经过 glsm 的 Status：它把 systemctl status 的退出码 3（未运行 /
+		// 启动失败）当成错误并丢弃输出，用户只能看到 "exit status 3"。
+		// 这里保留 systemctl 的完整状态文本，失败时同时给出最近日志。
+		code := serviceStatusOutput()
+		if code != 0 {
+			printServiceLogs()
+			logger.ServiceError("服务当前未运行或启动失败", zap.Int("exit_code", code))
+		} else {
+			logger.ServiceInfo("已获取服务状态", zap.String("service", serviceName))
 		}
-		_, _ = fmt.Fprint(os.Stdout, text)
-		logger.ServiceInfo("已获取服务状态", zap.String("service", serviceName))
+		return code
 	case "start":
 		if err := svc.Start(); err != nil {
 			fmt.Fprintf(os.Stderr, "启动服务失败: %v\n", err)
+			printServiceDiagnostics("start")
 			logger.ServiceError("启动服务失败", zap.Error(err))
 			return 1
 		}
@@ -284,6 +289,7 @@ func serviceAction(action string) int {
 	case "restart":
 		if err := svc.RestartService(); err != nil {
 			fmt.Fprintf(os.Stderr, "重启服务失败: %v\n", err)
+			printServiceDiagnostics("restart")
 			logger.ServiceError("重启服务失败", zap.Error(err))
 			return 1
 		}

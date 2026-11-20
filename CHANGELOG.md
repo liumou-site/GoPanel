@@ -1,5 +1,16 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-20 服务启动失败时展示具体原因
+
+1. `gopanel status` 不再把 systemctl 的退出码 3 简化成
+   `failed to get status for service gopanel: exit status 3`：保留完整的
+   `systemctl status` 文本，未运行 / 启动失败时继续输出最近 40 行服务日志。
+2. `gopanel start`、`gopanel restart` 与安装后的启动失败，都会打印
+   systemctl 状态（含 failed 原因、退出码）和 `journalctl` 最近日志，
+   同时保留手动查看完整日志的命令提示。
+3. 诊断命令统一加 5 秒超时，systemctl / journalctl 不可用时给出明确提示，
+   不会让排障命令本身卡住。
+
 ### 2026-11-20 修复 SSH 私钥格式与默认公钥授权
 
 1. 修复默认 Ed25519 私钥公钥认证失败：旧实现把无口令 Ed25519 私钥编码成
