@@ -1,5 +1,16 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-20 修复二进制商店应用启动参数为空
+
+1. 二进制应用的 systemd 单元模板里 `${WEB_HOST}` / `${LOG_LEVEL}` 等安装
+   变量此前未被替换，systemd 又不会用 `EnvironmentFile` 展开 `ExecStart`，
+   导致参数变成空值：`sshfs-go` 以 `-log-level` 缺参退出（exit 2 / 203）。
+2. 单元渲染现在把安装变量替换为字面值，与 `${WORKDIR}` / `${BINARY}`
+   一起在落盘前完成；新增 `TestStoreBinaryRenderUnit` 覆盖变量替换。
+3. 已在 Debian systemd 257 用 sshfs-go v0.7.1 复现并验证：参数为空时
+   `Result=exit-code`、`status=2/INVALIDARGUMENT`；改为字面值后
+   `Result=success`、`ExecMainStatus=0`，服务保持 active。
+
 ### 2026-11-20 CNB 构建时间统一使用大陆时区
 
 1. `scripts/cnb/release-prepare.sh` 与 `scripts/cnb/build-binaries.sh`
