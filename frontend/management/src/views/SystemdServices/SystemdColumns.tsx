@@ -4,10 +4,7 @@ import { Button, Dropdown, Modal, Space, Tag, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { SystemdAction, SystemdUnit } from "@/types/systemd/response";
-import {
-  systemdEnabledMeta,
-  SystemdStateTag,
-} from "./SystemdStateTag";
+import { systemdEnabledMeta, SystemdStateTag } from "./SystemdStateTag";
 
 interface ColumnOptions {
   busyUnit: string;
@@ -30,9 +27,11 @@ const ACTION_LABELS: Record<SystemdAction, string> = {
 
 /** 生成操作菜单 */
 function actionItems(unit: SystemdUnit): MenuProps["items"] {
-  const active = unit.active_state === "active" || unit.active_state === "activating";
+  const active =
+    unit.active_state === "active" || unit.active_state === "activating";
   const stopped = !active;
-  const canToggleEnabled = unit.unit_file_state !== "static" && unit.unit_file_state !== "masked";
+  const canToggleEnabled =
+    unit.unit_file_state !== "static" && unit.unit_file_state !== "masked";
   return [
     { key: "start", label: ACTION_LABELS.start, disabled: active },
     { key: "stop", label: ACTION_LABELS.stop, disabled: stopped },
@@ -99,7 +98,11 @@ export function SystemdColumns({
       sorter: (a, b) => a.name.localeCompare(b.name),
       render: (name: string, unit) => (
         <Space size={6}>
-          <button type="button" className="sd-unit-name" onClick={() => onDetail(name)}>
+          <button
+            type="button"
+            className="sd-unit-name"
+            onClick={() => onDetail(name)}
+          >
             {name}
           </button>
           {!unit.actionable && <Tag color="default">不可操作</Tag>}
@@ -133,7 +136,11 @@ export function SystemdColumns({
         const items = actionItems(unit);
         return (
           <Space size={2}>
-            <Button type="link" size="small" onClick={() => onDetail(unit.name)}>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => onDetail(unit.name)}
+            >
               详情
             </Button>
             <Dropdown

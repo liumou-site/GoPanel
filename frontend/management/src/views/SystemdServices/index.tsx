@@ -88,7 +88,11 @@ export default function ManagerSystemdServices() {
           { key: "failed", label: "运行失败", value: summary.failed },
           { key: "enabled", label: "开机自启", value: summary.enabled },
         ].map((item) => (
-          <Card key={item.key} size="small" className={`sd-sum-card sd-sum-${item.key}`}>
+          <Card
+            key={item.key}
+            size="small"
+            className={`sd-sum-card sd-sum-${item.key}`}
+          >
             <div className="sd-sum-label">{item.label}</div>
             <div className="sd-sum-value">{item.value}</div>
           </Card>

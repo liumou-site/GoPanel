@@ -2,12 +2,7 @@
 
 /** 可对 unit 执行的生命周期操作 */
 export type SystemdAction =
-  | "start"
-  | "stop"
-  | "restart"
-  | "reload"
-  | "enable"
-  | "disable";
+  "start" | "stop" | "restart" | "reload" | "enable" | "disable";
 
 /** 单个 systemd service unit 的列表态 */
 export interface SystemdUnit {
