@@ -130,7 +130,7 @@ func (s *StoreService) taskStepBinaryUnit(tc *storeTaskContext) tasksvc.StepFunc
 	return func(ctx context.Context, r *tasksvc.Runner) error {
 		bin := tc.plan.Binary
 		binaryAbs := filepath.Join(bin.WorkDir, filepath.FromSlash(bin.BinaryPath))
-		rendered := storeBinaryRenderUnit(bin.Unit, bin.WorkDir, binaryAbs)
+		rendered := storeBinaryRenderUnit(bin.Unit, bin.WorkDir, binaryAbs, tc.plan.Vars)
 		if err := storeBinaryWriteUnit(ctx, r, bin.UnitFile, rendered); err != nil {
 			return err
 		}

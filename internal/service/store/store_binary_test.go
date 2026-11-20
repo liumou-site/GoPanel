@@ -181,15 +181,29 @@ func TestSafeStoreUnitName(t *testing.T) {
 	}
 }
 
-// TestStoreBinaryRenderUnit ${WORKDIR} / ${BINARY} 占位符替换 + EnvironmentFile 注入
+// TestStoreBinaryRenderUnit ${WORKDIR} / ${BINARY} / 安装变量占位符替换 + EnvironmentFile 注入
 func TestStoreBinaryRenderUnit(t *testing.T) {
 	got := storeBinaryRenderUnit(
 		`ExecStart=${BINARY} --dir ${WORKDIR}`,
 		`/data/store/x/demo`,
 		`/data/store/x/demo/bin/demo`,
+		nil,
 	)
 	if !strings.Contains(got, `/data/store/x/demo/bin/demo --dir /data/store/x/demo`) {
 		t.Errorf("占位符未正确替换: %q", got)
+	}
+	// 安装变量占位符必须替换成字面值：systemd 不会用 EnvironmentFile 的变量
+	// 展开 ExecStart，留下 ${LOG_LEVEL} 会变成空参数，导致应用启动失败。
+	rendered := storeBinaryRenderUnit(
+		`[Service]
+EnvironmentFile=${WORKDIR}/.env
+ExecStart=${BINARY} serve -addr ${WEB_HOST}:${WEB_PORT} -log-level ${LOG_LEVEL}`,
+		`/data/store/x/demo`,
+		`/data/store/x/demo/bin/demo`,
+		map[string]string{`WEB_HOST`: `0.0.0.0`, `WEB_PORT`: `9871`, `LOG_LEVEL`: `info`},
+	)
+	if !strings.Contains(rendered, `ExecStart=/data/store/x/demo/bin/demo serve -addr 0.0.0.0:9871 -log-level info`) {
+		t.Errorf("安装变量占位符未替换: %q", rendered)
 	}
 	// 无 [Service] 段的模板不做注入（实际使用由规范强制含 [Service]，此处仅为兼容占位测试）
 	if strings.Contains(got, `EnvironmentFile=`) {
@@ -205,6 +219,7 @@ ExecStart=${BINARY} --dir ${WORKDIR}
 `,
 		`/data/store/x/demo`,
 		`/data/store/x/demo/bin/demo`,
+		nil,
 	)
 	if !strings.Contains(got, `EnvironmentFile=-/data/store/x/demo/.env`) {
 		t.Errorf("应在 [Service] 段注入 EnvironmentFile: %q", got)
@@ -217,6 +232,7 @@ ExecStart=${BINARY}
 `,
 		`/data/store/x/demo`,
 		`/data/store/x/demo/bin/demo`,
+		nil,
 	)
 	if strings.Count(got, `EnvironmentFile=`) != 1 {
 		t.Errorf("显式声明 EnvironmentFile 不应重复注入: %q", got)

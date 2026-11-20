@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 
 	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
@@ -178,13 +179,28 @@ func storeBinaryVersionLike(core string) bool {
 	return len(core) > 0 && core[0] >= '0' && core[0] <= '9'
 }
 
-// storeBinaryRenderUnit 渲染单元配置：替换 ${WORKDIR} 与 ${BINARY} 占位符
-// （应用作者无需预知安装路径；未引用占位符时原样落盘）。
-func storeBinaryRenderUnit(unit, workDir, binaryAbs string) string {
-	replacer := strings.NewReplacer(
+// storeBinaryRenderUnit 渲染单元配置：替换 ${WORKDIR}、${BINARY} 与安装变量
+// 占位符（应用作者无需预知安装路径；未引用占位符时原样落盘）。
+//
+// 变量必须在这里替换成字面值：systemd 的 ExecStart 不读取 EnvironmentFile
+// 里的变量做命令行展开（${LOG_LEVEL} 会被展开成空串），直接把占位符留给
+// systemd 会让 `-log-level ${LOG_LEVEL}` 变成 `-log-level` 而启动失败。
+func storeBinaryRenderUnit(unit, workDir, binaryAbs string, vars map[string]string) string {
+	pairs := []string{
 		`${WORKDIR}`, workDir,
 		`${BINARY}`, binaryAbs,
-	)
+	}
+	keys := make([]string, 0, len(vars))
+	for key := range vars {
+		if key != `WORKDIR` && key != `BINARY` {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		pairs = append(pairs, `${`+key+`}`, vars[key])
+	}
+	replacer := strings.NewReplacer(pairs...)
 	rendered := replacer.Replace(unit)
 	// 变量文件加载：单元启动前加载工作目录下的 .env（二进制应用的变量统一由
 	// 面板落盘与管理）。应用作者已在 unit 里显式声明 EnvironmentFile 时保持
