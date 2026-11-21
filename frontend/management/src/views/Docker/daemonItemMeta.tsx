@@ -119,7 +119,7 @@ export function itemTip(key: string, extra?: ReactNode): ReactNode {
           <code
             style={{
               fontFamily: "var(--font-family-code, monospace)",
-              background: "rgba(0,0,0,0.06)",
+              background: "var(--code-bg)",
               padding: "1px 4px",
               borderRadius: 3,
             }}

@@ -1,8 +1,9 @@
 /**
  * 依赖缺失指引卡：仅在自检存在 fail 项时展示。
  *
- * 现在面板内置「快捷配置」可一键完成（Debian/Ubuntu），这里保留手动命令作为兜底，
- * 并在页脚给出官方文档入口，覆盖 RHEL / Wayland / 离线等一键配置覆盖不了的场景。
+ * 面板内置「快捷配置」可一键完成（多发行版自适应：直接执行内嵌适配脚本，
+ * Debian / EL 系 / openSUSE / Arch 均可），这里保留 Debian/Ubuntu 手动命令
+ * 作为兜底，并在页脚给出官方文档入口，覆盖 Wayland / 离线等场景。
  */
 
 import { useNavigate } from "react-router-dom";
@@ -97,9 +98,10 @@ export default function SetupHints({ checks }: Props) {
         title="依赖未就绪"
         description={
           <span>
-            面板内置「快捷配置」可一键完成（Debian /
-            Ubuntu）。如需手动安装，可复制下方命令在宿主机执行（需
-            root），完成后点右上角「重新检测」；其它发行版 / Wayland
+            面板内置「快捷配置」可一键完成（多发行版自适应，自动执行内嵌适配脚本，Debian
+            / EL 系 / openSUSE / Arch
+            均可）。如需手动安装，可复制下方命令在宿主机执行（需 root，Debian /
+            Ubuntu），完成后点右上角「重新检测」；Wayland
             会话或离线环境，可下载下方适配脚本（随面板二进制嵌入，拷到目标宿主机以
             root 执行，支持 --dry-run 预览），详见
             <Link href={DOCS_URL} target="_blank" rel="noreferrer noopener">

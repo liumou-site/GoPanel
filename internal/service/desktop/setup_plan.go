@@ -13,17 +13,17 @@ import (
 	desktopdata "cnb.cool/liumou178/GoPanel/internal/model/desktop"
 )
 
-// osRelease 解析 /etc/os-release 的关键字段（仅取判定所需的三项）。
+// osRelease 解析 /etc/os-release 的关键字段（仅取展示所需的两项；支持判定
+// 走 hasAnyPackageManager 的包管理器探测，不再依赖发行版词表）。
 type osRelease struct {
-	ID     string
-	IDLike []string
-	Name   string
+	ID   string
+	Name string
 }
 
 // parseOSRelease 读取并解析 /etc/os-release。
 //
-// 不依赖第三方库：该文件格式稳定（shell 风格 KEY=VALUE），且演示环境多为
-// Debian/Ubuntu，解析失败（如非 Linux / 无该文件）直接当作「不支持」处理。
+// 不依赖第三方库：该文件格式稳定（shell 风格 KEY=VALUE），解析失败（如非
+// Linux / 无该文件）时字段为空，由展示层兜底（OSName 回退 ID）。
 func parseOSRelease() osRelease {
 	out := osRelease{}
 	// #nosec G304 -- 固定系统文件路径
@@ -38,8 +38,6 @@ func parseOSRelease() osRelease {
 		switch {
 		case strings.HasPrefix(line, `ID=`):
 			out.ID = unquote(strings.TrimPrefix(line, `ID=`))
-		case strings.HasPrefix(line, `ID_LIKE=`):
-			out.IDLike = strings.Fields(unquote(strings.TrimPrefix(line, `ID_LIKE=`)))
 		case strings.HasPrefix(line, `PRETTY_NAME=`):
 			out.Name = unquote(strings.TrimPrefix(line, `PRETTY_NAME=`))
 		}
@@ -53,13 +51,12 @@ func unquote(s string) string {
 	return strings.Trim(s, `"`)
 }
 
-// isDebianFamily 是否为 Debian / Ubuntu 系（含衍生版，如 Linux Mint 的 ID_LIKE=ubuntu）。
-func (r osRelease) isDebianFamily() bool {
-	if r.ID == `debian` || r.ID == `ubuntu` {
-		return true
-	}
-	for _, like := range r.IDLike {
-		if like == `debian` || like == `ubuntu` {
+// hasAnyPackageManager 是否存在适配脚本支持的包管理器。与脚本 detect_family
+// 的兜底判定一致：发行版认不出时同样按可用包管理器落到正确分支，因此预检
+// 只看「有没有可用的包管理器」，不维护第二份发行版词表。
+func hasAnyPackageManager() bool {
+	for _, pm := range []string{`apt-get`, `dnf`, `yum`, `zypper`, `pacman`} {
+		if lookPathOK(pm) {
 			return true
 		}
 	}
@@ -93,42 +90,38 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 
 	root := os.Geteuid() == 0
 	plan.Root = root
-	aptOK := lookPathOK(`apt-get`)
-	plan.Supported = rel.isDebianFamily() && aptOK && root
+	pmOK := hasAnyPackageManager()
+	bashOK := lookPathOK(`bash`)
+	plan.Supported = root && pmOK && bashOK
 	if !plan.Supported {
 		switch {
 		case !root:
 			plan.Reason = `快捷配置需要面板以 root 权限运行`
-		case !rel.isDebianFamily():
-			plan.Reason = `快捷配置目前仅支持 Debian / Ubuntu 及其衍生版（检测到 ` + plan.OSFamily + `）`
+		case !pmOK:
+			plan.Reason = `未识别出可用的包管理器（支持 apt-get / dnf / yum / zypper / pacman），无法执行桌面适配脚本`
 		default:
-			plan.Reason = `未检测到 apt-get，快捷配置不可用`
+			plan.Reason = `未检测到 bash，无法执行桌面适配脚本`
 		}
 	}
 
 	plan.ConfigFile = currentConfigFile()
 
-	// 组件清单：命令文本来自 desktopSetupCmds（单一事实来源），已装状态来自探测。
-	cmds := desktopSetupCmds()
+	// 组件清单：命令文本来自适配脚本调用口径（setup_cmd.go 单一事实来源），
+	// 已装状态来自探测。桌面与采集端由同一条脚本一并安装，命令展示一致。
 	comp := func(key, label, desc string, installed bool, weight int) desktopdata.SetupComponent {
-		c := desktopdata.SetupComponent{
+		return desktopdata.SetupComponent{
 			Key:         key,
 			Label:       label,
 			Required:    true,
 			Installed:   installed,
 			Description: desc,
+			Commands:    []string{desktopSetupScriptDisplay},
 			WeightMB:    weight,
 		}
-		for _, cmd := range cmds {
-			if cmd.Key == key {
-				c.Commands = append(c.Commands, cmd.Display)
-			}
-		}
-		return c
 	}
 	plan.Components = []desktopdata.SetupComponent{
 		comp(`x11_desktop`, `X11 图形桌面`, `提供可被远程接管的图形会话（xorg + lightdm + xfce4）`, x11DesktopInstalled(), 700),
-		comp(`x11vnc`, `x11vnc 采集端`, `把桌面会话采集成 VNC 流，供 guacd 转发`, x11vncAvailable(), 0),
+		comp(`x11vnc`, `x11vnc 采集端`, `把桌面会话采集成 VNC 流，供 guacd 转发（由适配脚本一并安装）`, x11vncAvailable(), 0),
 		{
 			Key:         `guacd`,
 			Label:       `guacd 网关`,
@@ -148,7 +141,7 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 
 	// 风险提示（确认弹窗醒目展示）。
 	plan.Warnings = append(plan.Warnings,
-		`将安装完整的 X11 桌面环境（约数百 MB），并启用 lightdm 显示管理器（set-default graphical.target）。`,
+		`将执行面板内嵌的桌面适配脚本（多发行版自适应、幂等可重复），安装完整 X11 桌面环境（约数百 MB，含中文字体）；随后由面板启用 lightdm 显示管理器（set-default graphical.target）。`,
 		`该操作会新增图形会话，可能与现存的 TTY / 图形会话相互影响，建议在维护窗口执行。`,
 	)
 	if !guacdReady(opt.GuacdAddr) {

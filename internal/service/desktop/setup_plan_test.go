@@ -9,6 +9,7 @@ package desktop
 import (
 	"encoding/json"
 	"net"
+	"os"
 	"strings"
 	"testing"
 
@@ -27,16 +28,21 @@ func listenLocal(t *testing.T) string {
 	return l.Addr().String()
 }
 
-// planGuacd 取 plan 组件清单里的 guacd 项。
-func planGuacd(t *testing.T, plan *desktopdata.SetupPlan) *desktopdata.SetupComponent {
+// planComponent 取 plan 组件清单里的指定项。
+func planComponent(t *testing.T, plan *desktopdata.SetupPlan, key string) *desktopdata.SetupComponent {
 	t.Helper()
 	for i := range plan.Components {
-		if plan.Components[i].Key == `guacd` {
+		if plan.Components[i].Key == key {
 			return &plan.Components[i]
 		}
 	}
-	t.Fatal("plan 组件清单缺少 guacd 项")
+	t.Fatalf("plan 组件清单缺少 %s 项", key)
 	return nil
+}
+
+// planGuacd 取 plan 组件清单里的 guacd 项。
+func planGuacd(t *testing.T, plan *desktopdata.SetupPlan) *desktopdata.SetupComponent {
+	return planComponent(t, plan, `guacd`)
 }
 
 func TestSetupPlanGuacdReadyViaListener(t *testing.T) {
@@ -105,5 +111,37 @@ func TestSetupPlanCommandsNotNil(t *testing.T) {
 	}
 	if strings.Contains(string(data), `"commands":null`) {
 		t.Fatalf("plan JSON 不应包含 null commands: %s", data)
+	}
+}
+
+// TestSetupPlanScriptCommands 桌面与采集端组件的命令口径应指向面板代执行的
+// 适配脚本（同一份脚本调用口径）；guacd 由商店提供，不展示安装命令。
+func TestSetupPlanScriptCommands(t *testing.T) {
+	plan := SetupPlanNow(desktopdata.SetupRequest{})
+	for _, key := range []string{`x11_desktop`, `x11vnc`} {
+		c := planComponent(t, plan, key)
+		if len(c.Commands) != 1 || !strings.Contains(c.Commands[0], `desktop-setup-x11.sh`) {
+			t.Errorf("组件 %s 的命令应展示适配脚本调用口径: %v", key, c.Commands)
+		}
+		if !strings.Contains(c.Commands[0], `--no-services`) || !strings.Contains(c.Commands[0], `--no-guacd-check`) {
+			t.Errorf("脚本调用口径应带上面板自管步骤的跳过参数: %v", c.Commands)
+		}
+	}
+	if guacd := planGuacd(t, plan); len(guacd.Commands) != 0 {
+		t.Errorf("guacd 由商店提供，不应有安装命令: %v", guacd.Commands)
+	}
+}
+
+// TestSetupPlanSupportedMatchesEnvironment 支持判定与环境一致：root + bash +
+// 任一适配脚本支持的包管理器时 supported 必须为 true（多发行版口径，不再
+// 限定 Debian 系）；缺任一条件时必须给出可操作的原因。
+func TestSetupPlanSupportedMatchesEnvironment(t *testing.T) {
+	plan := SetupPlanNow(desktopdata.SetupRequest{})
+	expect := os.Geteuid() == 0 && lookPathOK(`bash`) && hasAnyPackageManager()
+	if plan.Supported != expect {
+		t.Fatalf("supported = %v，与环境判定 %v 不符（reason: %s）", plan.Supported, expect, plan.Reason)
+	}
+	if !plan.Supported && plan.Reason == `` {
+		t.Fatal("不支持时必须给出原因（按钮禁用文案来源）")
 	}
 }

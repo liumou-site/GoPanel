@@ -277,6 +277,7 @@ export interface PanelRuntime {
 
 /** 体检相关类型见 ./check，此处转发以保持既有引用路径可用。 */
 export type {
+  JournalConfig,
   SystemCheckCategory,
   SystemCheckDimension,
   SystemCheckGrade,

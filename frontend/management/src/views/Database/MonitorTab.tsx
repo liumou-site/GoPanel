@@ -18,6 +18,7 @@ import { useNode } from "@/context/NodeContext";
 import { reportError } from "@/utils/error";
 import type { DatabaseMonitor } from "@/types/database/response";
 import { MonitorCard } from "./MonitorCard";
+import { MonitorDetailModal } from "./MonitorDetailModal";
 import {
   AUTO_REFRESH_MS,
   KIND_OPTIONS,
@@ -36,6 +37,8 @@ export default function MonitorTab() {
   const [keyword, setKeyword] = useState("");
   const [kind, setKind] = useState<string>("all");
   const [updatedAt, setUpdatedAt] = useState(0);
+  // 详情弹窗：点击卡片查看该实例的完整指标（随数据库类型分组）
+  const [detail, setDetail] = useState<DatabaseMonitor | null>(null);
   // 请求序号：自动刷新与手动刷新并发时，只采用最后一次请求的结果，避免旧数据回跳
   const seq = useRef(0);
   // 根节点：切到其它 Tab 时本组件仍挂载但不可见，自动刷新据此暂停
@@ -173,10 +176,13 @@ export default function MonitorTab() {
             <MonitorCard
               key={`${row.node_uuid || "local"}-${row.uuid}`}
               row={row}
+              onDetail={setDetail}
             />
           ))}
         </div>
       )}
+
+      <MonitorDetailModal row={detail} onClose={() => setDetail(null)} />
     </div>
   );
 }

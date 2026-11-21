@@ -121,8 +121,8 @@ export default function TerminalSessionsDrawer({ open, onClose }: Props) {
               padding: 12,
               marginBottom: 10,
               borderRadius: 10,
-              border: "1px solid rgba(255,255,255,0.09)",
-              background: "rgba(255,255,255,0.02)",
+              border: "1px solid var(--glass-border)",
+              background: "var(--code-bg)",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

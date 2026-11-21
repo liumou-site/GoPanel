@@ -1,5 +1,7 @@
 /** 当前加速状态行（从 MirrorSourcesCard 抽出的纯展示组件） */
-import { Button, Space, Tag } from "antd";
+import { Button, Space, Tag, Typography } from "antd";
+
+const { Text } = Typography;
 
 export default function MirrorCurrentStatus({
   panelMirror,
@@ -18,7 +20,8 @@ export default function MirrorCurrentStatus({
 }) {
   return (
     <Space wrap>
-      <span style={{ color: "rgba(0,0,0,0.45)" }}>面板加速：</span>
+      {/* 标签用 antd 次级文字色：随明暗主题算法切换（此前硬编码 rgba(0,0,0,…) 在暗色下不可读） */}
+      <Text type="secondary">面板加速：</Text>
       {panelMirror ? (
         <>
           <Tag color="green">{panelMirror}</Tag>
@@ -29,7 +32,7 @@ export default function MirrorCurrentStatus({
       ) : (
         <Tag>未启用（拉取直连）</Tag>
       )}
-      <span style={{ color: "rgba(0,0,0,0.45)" }}>系统加速：</span>
+      <Text type="secondary">系统加速：</Text>
       {systemMirrors?.length ? (
         <>
           {systemMirrors.map((m) => (

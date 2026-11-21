@@ -1,64 +1,66 @@
 // setup_cmd.go 一键配置命令构造的单一事实来源。
 //
-// 确认弹窗（plan 接口）与后台安装任务共用同一份命令清单，避免「弹窗里说的」
-// 和「实际跑的」不一致。所有命令均为 Debian / Ubuntu 的 apt 体系，
-// 非 apt 发行版在 plan 阶段就被拒绝，不会走到这里。
+// 确认弹窗（plan 接口）与后台安装任务共用同一份命令口径，避免「弹窗里说的」
+// 和「实际跑的」不一致。安装动作是面板内嵌的多发行版适配脚本
+// （scripts/desktop-setup-x11.sh，go:embed 随二进制交付）：plan 展示脚本调用
+// 口径，任务落盘后 bash 执行 —— 发行版判定 / 包名映射 / EPEL 引导 / 幂等跳过
+// 都收口在脚本里，Go 侧不再维护 apt 命令清单（单发行版时代的手拼 argv 已由
+// 脚本的同口径安装取代，脚本同样逐包成参、不经 shell 分词）。
 package desktop
 
-// 一键配置涉及的系统包（Debian / Ubuntu 官方源均提供）。
-//
-// 注意：guacd 不在本清单内 —— 协议网关改为引导用户到「应用商店」安装
-// （商店 guacd 应用，容器化部署、版本可控），这里只负责桌面与采集端。
-const (
-	pkgDesktop = `xorg lightdm xfce4 xfce4-terminal x11-xserver-utils`
-	pkgX11VNC  = `x11vnc`
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"cnb.cool/liumou178/GoPanel/scripts"
 )
 
-// setupEnv 非交互安装的环境变量（避免 keyboard-configuration / tzdata / lightdm
-// 等软件包的交互式 debconf 弹窗卡死后台任务）。
-var setupEnv = []string{`DEBIAN_FRONTEND=noninteractive`}
+// setupScriptKind 快捷配置执行的适配脚本类型（X11 会话链路）。Wayland 会话的
+// 采集端与约束完全不同（wlroots / KDE 栈 + wayvnc / krfb），不在快捷配置
+// 范围，适配脚本仍只提供下载（离线环境手动执行）。
+const setupScriptKind = `x11`
 
-// setupAptInstall 组装 apt-get install 的 argv。
-//
-// --force-confold 保留已存在的配置文件（避免交互式询问），
-// --no-install-recommends 抑制桌面环境带进来的海量推荐包（体积与攻击面双降）。
-func setupAptInstall(pkgs string) []string {
-	return []string{
-		`apt-get`, `install`, `-y`,
-		`-o`, `Dpkg::Options::=--force-confold`,
-		`--no-install-recommends`, pkgs,
-	}
+// setupScriptFlags 面板代执行适配脚本的参数：
+//   - -y：跳过交互确认（后台任务无法应答确认提问）；
+//   - --no-services：systemd 配置由任务的「启用系统服务」步骤负责（含显示
+//     :0 就绪等待与 guacd 端口等待），脚本只管装包，避免两侧重复 enable；
+//   - --no-guacd-check：guacd 校验由任务的「校验 guacd 网关」步骤负责（能
+//     区分宿主机二进制 / 商店容器两种形态并 systemd 启用），脚本内置校验只认
+//     127.0.0.1:4822，会把「尚未配置」误判为致命缺项使任务提前失败。
+var setupScriptFlags = []string{`-y`, `--no-services`, `--no-guacd-check`}
+
+// desktopSetupScriptDisplay 脚本步骤的展示口径（plan 组件命令与任务日志共用；
+// 不含落盘临时路径，路径只在任务日志的实际执行行出现）。
+var desktopSetupScriptDisplay = `bash ` + scripts.FileX11 + ` ` +
+	strings.Join(setupScriptFlags, ` `) +
+	`（多发行版自适应：apt / dnf / yum / zypper / pacman）`
+
+// desktopSetupScriptArgv 落盘脚本后的执行 argv：显式以 bash 执行（脚本用到
+// 数组等 bash 特性，不依赖执行位与解释器解析）。
+func desktopSetupScriptArgv(path string) []string {
+	argv := make([]string, 0, 2+len(setupScriptFlags))
+	argv = append(argv, `bash`, path)
+	return append(argv, setupScriptFlags...)
 }
 
-// setupCmd 一个可展示、可执行的安装命令单元。
-type setupCmd struct {
-	Title   string   // 步骤标题（任务进度展示）
-	Key     string   // 关联组件 key（空表示通用步骤，如 apt update）
-	Argv    []string // 实际执行命令（exec 按 PATH 解析）
-	Display string   // 页面展示的命令行（与 Argv 语义一致）
-	Weight  int      // 体积估计（MB），仅桌面环境较大
-}
-
-// desktopSetupCmds 返回快捷配置全量命令序列（plan 与 task 共用同一份）。
-func desktopSetupCmds() []setupCmd {
-	return []setupCmd{
-		{
-			Title:   `更新软件源索引`,
-			Argv:    []string{`apt-get`, `update`},
-			Display: `apt-get update`,
-		},
-		{
-			Title:   `安装 X11 图形桌面`,
-			Key:     `x11_desktop`,
-			Weight:  700,
-			Argv:    setupAptInstall(pkgDesktop),
-			Display: `apt-get install -y -o Dpkg::Options::=--force-confold --no-install-recommends ` + pkgDesktop,
-		},
-		{
-			Title:   `安装屏幕采集端 x11vnc`,
-			Key:     `x11vnc`,
-			Argv:    setupAptInstall(pkgX11VNC),
-			Display: `apt-get install -y --no-install-recommends ` + pkgX11VNC,
-		},
+// materializeSetupScript 把内嵌适配脚本写到独立临时目录（文件 0700：脚本含
+// 安装动作，不对其它用户开放），返回脚本路径与清理函数（整目录删除）。目录内
+// 保持原文件名，任务日志里的脚本报错行与仓库脚本对得上。
+func materializeSetupScript() (path string, cleanup func(), err error) {
+	_, content, err := scripts.SetupScript(setupScriptKind)
+	if err != nil {
+		return ``, nil, fmt.Errorf(`取出内嵌适配脚本失败：%w`, err)
 	}
+	dir, err := os.MkdirTemp(``, `gopanel-desktop-setup-`)
+	if err != nil {
+		return ``, nil, fmt.Errorf(`创建适配脚本临时目录失败：%w`, err)
+	}
+	path = filepath.Join(dir, scripts.FileX11)
+	if err = os.WriteFile(path, []byte(content), 0o700); err != nil { // #nosec G306 -- 0700 仅属主可执行，脚本含安装动作
+		_ = os.RemoveAll(dir)
+		return ``, nil, fmt.Errorf(`写入适配脚本失败：%w`, err)
+	}
+	return path, func() { _ = os.RemoveAll(dir) }, nil
 }

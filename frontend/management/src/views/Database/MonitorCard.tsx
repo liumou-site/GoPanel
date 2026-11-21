@@ -1,15 +1,22 @@
-/** 单实例监控卡片：类型标签、在线状态、采集信息与指标分组 */
+/** 单实例监控卡片（紧凑形态）：类型标签、在线状态与主要指标，点击看完整详情 */
 import { Badge, Card, Tag } from "antd";
 import dayjs from "dayjs";
-import type { DatabaseMonitor, MonitorGroup } from "@/types/database/response";
-import { TYPE_META } from "./monitorUtils";
+import type { DatabaseMonitor } from "@/types/database/response";
+import { TYPE_META, primaryMetrics } from "./monitorUtils";
 
-export function MonitorCard({ row }: { row: DatabaseMonitor }) {
+interface Props {
+  row: DatabaseMonitor;
+  /** 点击卡片打开详情弹窗（完整指标随类型分组渲染） */
+  onDetail: (row: DatabaseMonitor) => void;
+}
+
+export function MonitorCard({ row, onDetail }: Props) {
   const meta = TYPE_META[row.type] ?? { label: row.type, color: "default" };
   return (
     <Card
       size="small"
       className={`db-monitor-card${row.online ? "" : " db-monitor-card--offline"}`}
+      onClick={() => onDetail(row)}
     >
       <div className="db-monitor-head">
         <div className="db-monitor-title">
@@ -41,38 +48,31 @@ export function MonitorCard({ row }: { row: DatabaseMonitor }) {
       </div>
 
       {row.online ? (
-        row.groups.map((group) => (
-          <MonitorGroupBlock key={group.title} group={group} />
-        ))
+        <>
+          <div className="db-monitor-primary">
+            {primaryMetrics(row).map((m) => (
+              <div
+                key={m.key}
+                className="db-monitor-metric"
+                title={`${m.label}：${m.value}${m.unit}`}
+              >
+                <span className="db-monitor-metric-label">{m.label}</span>
+                <span className="db-monitor-metric-value">
+                  {m.value}
+                  {m.unit && <em>{m.unit}</em>}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="db-monitor-more" title="点击查看完整指标">
+            更多指标 ›
+          </div>
+        </>
       ) : (
         <div className="db-monitor-offline-msg" title={row.message}>
           {row.message || "无法连接该实例"}
         </div>
       )}
     </Card>
-  );
-}
-
-/** 指标分组：标题 + 自适应指标网格 */
-function MonitorGroupBlock({ group }: { group: MonitorGroup }) {
-  return (
-    <div className="db-monitor-group">
-      <div className="db-monitor-group-title">{group.title}</div>
-      <div className="db-monitor-metrics">
-        {group.metrics.map((m) => (
-          <div
-            key={m.key}
-            className="db-monitor-metric"
-            title={`${m.label}：${m.value}${m.unit}`}
-          >
-            <span className="db-monitor-metric-label">{m.label}</span>
-            <span className="db-monitor-metric-value">
-              {m.value}
-              {m.unit && <em>{m.unit}</em>}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

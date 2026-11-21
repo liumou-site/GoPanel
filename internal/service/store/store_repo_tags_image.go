@@ -10,6 +10,8 @@
 //  2. 标准 Docker Registry v2 兜底：GET /v2/<name>/tags/list，命中 401 时按
 //     WWW-Authenticate 挑战换 Bearer 令牌重试——公开镜像匿名可读（未配置令牌的
 //     CNB 公开镜像同样走通），Docker Hub / GHCR 等非 CNB 镜像源也统一走这里。
+//     其中 Docker Hub 的国内网络适配（面板镜像站优先、直连兜底；CNB 等国内
+//     平台始终直连）见 store_repo_tags_mirror.go。
 //
 // 整条链路失败一律返回错误由调用方降级（安装继续使用应用注册版本），不阻断安装。
 package service
@@ -72,16 +74,14 @@ func storeAppImageTags(spec *StoreAppSpec, repoSlug string) (*StoreRepoTagsResul
 	return nil, fmt.Errorf(`%s`, strings.Join(reasons, `；`))
 }
 
-// storeImageV2TagFetcher 标准 v2 接口取数入口（单测替换为桩，避免请求真实镜像仓库）
-var storeImageV2TagFetcher = fetchStoreImageV2Tags
-
-// fetchStoreImageV2Tags 标准镜像仓库 v2 接口拉取 tag 列表：
-// 匿名请求 tags/list，401 时按 WWW-Authenticate 挑战获取 Bearer 令牌重试
-// （CNB 镜像源换令牌时携带面板配置的 CNB 访问令牌，私有镜像因此可读）。
-func fetchStoreImageV2Tags(host, path string) (*StoreRepoTagsResult, error) {
+// fetchStoreImageV2TagsFrom 指定基址的一次标准 v2 取数：匿名请求 tags/list，
+// 401 时按 WWW-Authenticate 挑战获取 Bearer 令牌重试（挑战 realm 是绝对地址，
+// 经镜像站查询时令牌同样按镜像站返回的 realm 换取）。host 始终是镜像归属的
+// registry（决定 CNB 访问令牌注入与结果标注），base 只是本次请求的入口；
+// 入口候选的编排（Docker Hub 镜像站优先等）见 store_repo_tags_mirror.go。
+func fetchStoreImageV2TagsFrom(base, host, path string) (*StoreRepoTagsResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), storeImageV2FetchTimeout)
 	defer cancel()
-	base := storeImageV2BaseURL(host)
 	listURL := fmt.Sprintf(`%s/v2/%s/tags/list?n=%d`, base, path, storeTagFetchPageSize)
 	body, resp, err := storeImageV2Get(ctx, listURL, ``)
 	if err == nil {

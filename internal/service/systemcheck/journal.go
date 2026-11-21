@@ -154,10 +154,12 @@ func journalLevelItem(st journalState) *Item {
 		item.Level = LevelError
 		item.Advice = `立即清理：journalctl --vacuum-size=1G；再到 /etc/systemd/journald.conf 配 ` +
 			`SystemMaxUse=1G 并重启 systemd-journald`
+		item.Config = ConfigActionJournal // 面板内可直接配上限并清理
 	case st.Size > JournalWarnBytes:
 		item.Level = LevelWarning
 		item.Advice = `journalctl --vacuum-size=1G 清理历史日志，并在 /etc/systemd/journald.conf 配 ` +
 			`SystemMaxUse=1G 防止再次膨胀`
+		item.Config = ConfigActionJournal
 	}
 	return item
 }
@@ -175,11 +177,12 @@ type logItemParams struct {
 	Detail string
 	Target string
 	Advice string
+	Config string // 可配置动作 kind（面板内直接配置解决的项，见 types.go 的 kind 常量）
 }
 
 // logItem CategoryLog 体检项的简写（本文件所有项都属 log 类）。
 func logItem(p logItemParams) *Item {
-	return &Item{Category: CategoryLog, Level: p.Level, Title: p.Title, Detail: p.Detail, Target: p.Target, Advice: p.Advice}
+	return &Item{Category: CategoryLog, Level: p.Level, Title: p.Title, Detail: p.Detail, Target: p.Target, Advice: p.Advice, Config: p.Config}
 }
 
 // journalMountItem 日志本身不大，但所在分区使用率过高时把日志点成嫌疑人。
@@ -207,6 +210,7 @@ func journalMountItem(p *probe, st journalState) *Item {
 			journalMountPath, humanBytes(used), humanBytes(total), journalPersistDir, humanBytes(st.Size)),
 		Target: journalPersistDir,
 		Advice: `journalctl --vacuum-size=1G 先回收空间，再在 /etc/systemd/journald.conf 配 SystemMaxUse=1G（可同时配 SystemKeepFree=1G）`,
+		Config: ConfigActionJournal,
 	})
 }
 
@@ -247,6 +251,7 @@ func journalConfItems(p *probe, st journalState) []*Item {
 		Target: journaldConfPath,
 		Advice: `在 /etc/systemd/journald.conf 的 [Journal] 段写入 SystemMaxUse=1G，然后 systemctl restart systemd-journald；` +
 			`立即回收空间用 journalctl --vacuum-size=1G`,
+		Config: ConfigActionJournal,
 	})}
 }
 

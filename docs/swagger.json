@@ -5775,7 +5775,7 @@
         },
         "/desktop/setup": {
             "post": {
-                "description": "创建 apt 安装 X11 桌面 / x11vnc、校验 guacd（应用商店提供，缺失则任务报错并引导安装）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询",
+                "description": "创建执行内嵌桌面适配脚本（多发行版装包：X11 桌面 / x11vnc）、校验 guacd（应用商店提供，缺失则任务报错并引导安装）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询",
                 "consumes": [
                     "application/json"
                 ],
@@ -5814,7 +5814,7 @@
         },
         "/desktop/setup/plan": {
             "get": {
-                "description": "返回发行版判定、root 状态、各依赖组件已装情况、将执行的命令清单与风险提示；guacd 由应用商店的 guacd 应用提供（组件带 store_ident，缺失时引导前往商店安装），仅做探测，不修改系统",
+                "description": "返回环境判定（root / 包管理器 / bash）、各依赖组件已装情况、将执行的适配脚本调用口径与风险提示；guacd 由应用商店的 guacd 应用提供（组件带 store_ident，缺失时引导前往商店安装），仅做探测，不修改系统",
                 "produces": [
                     "application/json"
                 ],
@@ -15613,6 +15613,64 @@
                 }
             }
         },
+        "/system/check/config/journal": {
+            "get": {
+                "description": "返回当前生效的 SystemMaxUse / SystemKeepFree（含来源文件）、是否面板托管与日志目录占用，供体检页「去配置」弹窗预填",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "读取 journald 日志上限配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "写入 /etc/systemd/journald.conf.d/gopanel.conf（drop-in，不改发行版主配置），可选先按新上限清理历史日志（journalctl --vacuum-size），再重启 systemd-journald 生效；非 systemd 宿主或非法容量值会被拒绝",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "保存 journald 日志上限配置",
+                "parameters": [
+                    {
+                        "description": "上限配置（system_max_use 必填，如 1G / infinity）",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/systemcheck.journalConfigSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（已生效）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 非 systemd 宿主",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/system/check/nodes": {
             "get": {
                 "description": "并发采集本机与全部在线受管节点的体检结论，返回逐节点分值、平均分与最低分；单节点不可达只影响该行，不阻断其余节点",
@@ -22854,6 +22912,23 @@
                 "warning": {
                     "description": "Warning 降级原因（发布信息取不到 / 镜像摘要无法检测），不阻断更新",
                     "type": "string"
+                }
+            }
+        },
+        "systemcheck.journalConfigSaveRequest": {
+            "type": "object",
+            "properties": {
+                "system_keep_free": {
+                    "description": "磁盘最小保留空间（如 1G）；空 = 不配置",
+                    "type": "string"
+                },
+                "system_max_use": {
+                    "description": "日志上限（如 1G / 512M / infinity）；必填",
+                    "type": "string"
+                },
+                "vacuum": {
+                    "description": "保存后立即按新上限清理历史日志",
+                    "type": "boolean"
                 }
             }
         },

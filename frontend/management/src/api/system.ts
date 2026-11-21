@@ -8,6 +8,7 @@ import type {
   PanelRuntime,
   PortOverview,
   SystemCheckNodeSummary,
+  JournalConfig,
   SystemCheckReport,
 } from "@/types/system/response";
 
@@ -104,6 +105,33 @@ export function recheckSystem() {
   return request<SystemCheckReport>({
     url: "/system/check",
     method: "POST",
+  });
+}
+
+/** 读取 journald 日志上限的当前生效配置与占用（体检页「去配置」弹窗预填用） */
+export function getJournalConfig() {
+  return request<JournalConfig>({
+    url: "/system/check/config/journal",
+    method: "GET",
+  });
+}
+
+/**
+ * 保存 journald 日志上限并生效。
+ *
+ * 写入 /etc/systemd/journald.conf.d/gopanel.conf（drop-in，不改发行版主配置），
+ * 可选先按新上限清理历史日志（vacuum），再重启 systemd-journald。
+ */
+export function saveJournalConfig(data: {
+  system_max_use: string;
+  system_keep_free?: string;
+  vacuum?: boolean;
+}) {
+  return request<void>({
+    url: "/system/check/config/journal",
+    method: "POST",
+    data,
+    timeout: 60000,
   });
 }
 

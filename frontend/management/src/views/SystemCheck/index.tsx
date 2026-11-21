@@ -13,7 +13,8 @@ import CheckSummary from "./summary";
 import CheckScorePanel from "./score";
 import CheckNodesPanel from "./nodes";
 import CheckToolbar, { type CategoryFilter, type LevelFilter } from "./toolbar";
-import { checkColumns } from "./columns";
+import CheckConfigModal from "./ConfigModal";
+import { useCheckColumns } from "./columns";
 import { useSystemCheck } from "./hooks";
 import "./check.css";
 
@@ -22,6 +23,9 @@ export default function SystemCheckPage() {
   const [level, setLevel] = useState<LevelFilter>("all");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [hideOK, setHideOK] = useState(true);
+  // 配置弹窗：体检项带 config 标记时由「去配置」打开，配置成功后重新体检
+  const [configItem, setConfigItem] = useState<SystemCheckItem | null>(null);
+  const columns = useCheckColumns((item) => setConfigItem(item));
 
   const rows = useMemo<SystemCheckItem[]>(() => {
     const items = report?.items ?? [];
@@ -73,7 +77,7 @@ export default function SystemCheckPage() {
             `${record.category}-${record.level}-${record.title}`
           }
           size="small"
-          columns={checkColumns}
+          columns={columns}
           dataSource={rows}
           pagination={false}
           scroll={{ x: 720 }}
@@ -90,6 +94,12 @@ export default function SystemCheckPage() {
           }}
         />
       </Card>
+
+      <CheckConfigModal
+        item={configItem}
+        onClose={() => setConfigItem(null)}
+        onDone={() => void recheck()}
+      />
     </div>
   );
 }

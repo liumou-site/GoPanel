@@ -27,10 +27,12 @@ var toolCallByCategory = map[string]string{
 //
 // 只对 error / warning 生效：ok 项无需处理，info 项多为提醒与自检，
 // 都给按钮会把「必须处理」的信号稀释掉。已有 ToolCall 的不覆盖 ——
-// 判定函数比类别更清楚该去哪个页面。
+// 判定函数比类别更清楚该去哪个页面。带 Config（面板内可直接配置解决，
+// 如日志上限）的项跳过：前端对这类项渲染「去配置」弹窗，一个项只给
+// 一个主动作，配置入口比页面跳转更贴近「把它修好」。
 func ToolCallAdvice(items []*Item) []*Item {
 	for _, item := range items {
-		if item == nil || item.ToolCall != `` {
+		if item == nil || item.ToolCall != `` || item.Config != `` {
 			continue
 		}
 		if item.Level != LevelError && item.Level != LevelWarning {

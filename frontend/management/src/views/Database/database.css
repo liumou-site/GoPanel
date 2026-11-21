@@ -56,12 +56,13 @@
 /* 自适应网格：窄屏单列，宽屏按 360px 起步自动排布 */
 .db-monitor-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
   align-items: start;
 }
 
 .db-monitor-card {
+  cursor: pointer;
   transition:
     transform 0.25s var(--ease-out),
     box-shadow 0.25s var(--ease-out);
@@ -73,7 +74,7 @@
 }
 
 .db-monitor-card .ant-card-body {
-  padding: 14px 16px 16px;
+  padding: 12px 14px 12px;
 }
 
 .db-monitor-head {
@@ -106,6 +107,13 @@
   flex-shrink: 0;
 }
 
+/* 详情抽屉标题行：节点标签 / 实例名 / 类型 / 在线状态横向排布 */
+.db-detail-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* 综合视图下实例卡片左上角的来源节点标签 */
 .db-monitor-node {
   margin-inline-end: 0;
@@ -132,6 +140,38 @@
 
 .db-monitor-group {
   margin-top: 12px;
+}
+
+/* 卡片上的主要指标（列表页紧凑形态）：一行四列，行高收紧 */
+.db-monitor-primary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.db-monitor-primary .db-monitor-metric {
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.db-monitor-primary .db-monitor-metric-value {
+  font-size: 13px;
+  margin-top: 1px;
+}
+
+/* 「更多指标」引导：点击卡片打开详情弹窗 */
+.db-monitor-more {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-3);
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .db-monitor-primary {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .db-monitor-group-title {

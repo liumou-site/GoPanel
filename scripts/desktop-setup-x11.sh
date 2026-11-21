@@ -24,10 +24,14 @@
 #    curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/desktop-setup-x11.sh | bash -s -- -y
 #
 #  参数:
-#    -y, --yes        跳过执行前确认（非交互终端本就不询问）
-#    --no-services    只安装软件包，不设置 graphical.target / 不启用 lightdm
-#    --dry-run        演练：打印全部将要执行的命令，不改动系统
-#    -h, --help       帮助
+#    -y, --yes          跳过执行前确认（非交互终端本就不询问）
+#    --no-services      只安装软件包，不设置 graphical.target / 不启用 lightdm
+#    --no-guacd-check   跳过 guacd 校验（面板快捷配置代执行时用：guacd 由面板
+#                       的「校验 guacd 网关」步骤负责，能区分宿主机二进制 /
+#                       商店容器两种形态；脚本内置校验只认 127.0.0.1:4822，
+#                       保留它会把「待配置」误判为致命缺项使任务提前失败）
+#    --dry-run          演练：打印全部将要执行的命令，不改动系统
+#    -h, --help         帮助
 #
 #  说明:
 #    - 幂等：已安装的组件自动跳过，可重复执行用于补齐缺失组件；
@@ -43,6 +47,7 @@ set -euo pipefail
 ASSUME_YES=0
 DRY_RUN=0
 NO_SERVICES=0
+NO_GUACD_CHECK=0
 FAMILY=""
 PM=""
 
@@ -85,10 +90,11 @@ usage() {
 # ---------- 参数 ----------
 while [ $# -gt 0 ]; do
 	case "$1" in
-		-y|--yes)        ASSUME_YES=1 ;;
-		--dry-run)       DRY_RUN=1 ;;
-		--no-services)   NO_SERVICES=1 ;;
-		-h|--help)       usage ;;
+		-y|--yes)          ASSUME_YES=1 ;;
+		--dry-run)         DRY_RUN=1 ;;
+		--no-services)     NO_SERVICES=1 ;;
+		--no-guacd-check)  NO_GUACD_CHECK=1 ;;
+		-h|--help)         usage ;;
 		*) die "未知参数：$1（-h 查看帮助）" ;;
 	esac
 	shift
@@ -334,7 +340,14 @@ enable_services() {
 }
 
 # ---------- guacd 校验与收尾指引（与面板 stepEnsureGuacd 同口径） ----------
+# 面板快捷配置代执行时传 --no-guacd-check 跳过：guacd 的就绪校验由面板任务
+# 的「校验 guacd 网关」步骤负责（能区分宿主机二进制 / 商店容器两种形态），
+# 脚本内置校验只认 127.0.0.1:4822，会把「尚未配置」误判为致命缺项。
 check_guacd() {
+	if [ "$NO_GUACD_CHECK" = 1 ]; then
+		info "已指定 --no-guacd-check，跳过 guacd 校验（由面板负责）"
+		return 0
+	fi
 	if have guacd; then
 		info "✓ 检测到宿主机 guacd（$(guacd -v 2>&1 | head -n1)）"
 		return 0

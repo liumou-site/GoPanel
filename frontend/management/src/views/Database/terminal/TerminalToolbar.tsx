@@ -133,7 +133,7 @@ export default function TerminalToolbar({
       </Button>
       {cli && (
         <Tooltip title={`自动登录客户端：${cli}`}>
-          <CodeOutlined style={{ color: "#9CA3AF", fontSize: 13 }} />
+          <CodeOutlined style={{ color: "var(--text-3)", fontSize: 13 }} />
         </Tooltip>
       )}
       <Link className="db-term-back" to="/manager/database">

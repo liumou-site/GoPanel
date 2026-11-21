@@ -23,7 +23,7 @@ type SetupComponent struct {
 // 任何重活都推迟到 POST /desktop/setup 创建的后台任务里执行。
 // guacd 由「应用商店」的 guacd 应用提供，这里只探测其状态。
 type SetupPlan struct {
-	Supported  bool             `json:"supported"`             // 是否支持快捷配置（Debian/Ubuntu + apt + root）
+	Supported  bool             `json:"supported"`             // 是否支持快捷配置（root + 有适配脚本支持的包管理器 + bash，多发行版）
 	Root       bool             `json:"root"`                  // 面板是否以 root 运行
 	OSName     string           `json:"os_name"`               // 发行版名称（PRETTY_NAME）
 	OSFamily   string           `json:"os_family"`             // debian / ubuntu / rhel / other

@@ -58,15 +58,27 @@ const (
 // 它们天生很小，套用 DiskMinFreeBytes 会永远提醒；判定口径是
 // 「放不放得下一份内核 / 固件」，因此用百分比更早的提醒线 + 更小的绝对余量。
 
+// 可配置动作 kind：非空的 Config 表示该项「面板内就能直接配置解决」，
+// 前端据此渲染「去配置」按钮（弹窗表单，保存即生效），不再跳功能页。
+const (
+	// ConfigActionJournal journald 日志体积上限（SystemMaxUse / SystemKeepFree），
+	// 写 /etc/systemd/journald.conf.d drop-in 并重启 systemd-journald 生效。
+	ConfigActionJournal = `journal`
+	// ConfigActionDockerLog Docker 容器日志上限（daemon.json 的 log-opts
+	// max-size / max-file），经面板 daemon 配置接口保存，重启 Docker 生效。
+	ConfigActionDockerLog = `docker_log`
+)
+
 // Item 一条体检结果。
 type Item struct {
-	Category string `json:"category"`  // 类别：fstab / firewall / disk / inode / boot / log / docker / system
-	Level    string `json:"level"`     // 级别：error / warning / info / ok
-	Title    string `json:"title"`     // 一句话结论（如「/data 未写入 /etc/fstab」）
-	Detail   string `json:"detail"`    // 补充说明（含数值、路径、建议）
-	Target   string `json:"target"`    // 关联对象（挂载点 / 设备 / 防火墙实现），无则空
-	Advice   string `json:"advice"`    // 处理建议（为空表示无需处理）
-	ToolCall string `json:"tool_call"` // 面板内可直达的处理动作（为空表示需手工处理）
+	Category string `json:"category"`         // 类别：fstab / firewall / disk / inode / boot / log / docker / system
+	Level    string `json:"level"`            // 级别：error / warning / info / ok
+	Title    string `json:"title"`            // 一句话结论（如「/data 未写入 /etc/fstab」）
+	Detail   string `json:"detail"`           // 补充说明（含数值、路径、建议）
+	Target   string `json:"target"`           // 关联对象（挂载点 / 设备 / 防火墙实现），无则空
+	Advice   string `json:"advice"`           // 处理建议（为空表示无需处理）
+	ToolCall string `json:"tool_call"`        // 面板内可直达的处理动作（为空表示需手工处理）
+	Config   string `json:"config,omitempty"` // 可配置动作 kind（非空表示面板内直接配置解决，优先于 ToolCall）
 }
 
 // Report 体检报告。

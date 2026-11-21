@@ -1,6 +1,6 @@
 // setup_exec.go 一键配置的安装命令执行（实时写入任务日志）。
 //
-// apt-get 安装桌面环境动辄十几分钟，等跑完再一次性回显会让前端长时间无反馈；
+// 适配脚本安装桌面环境动辄十几分钟，等跑完再一次性回显会让前端长时间无反馈；
 // 这里直接委托 task.Runner.RunStreamed，把合并输出逐行 Logf，让 TaskProgress 每秒都能刷进度。
 // 流式能力在 task 包统一实现，servicemgr 的安装逻辑也复用同一份，见 task/task_streamed.go。
 package desktop

@@ -59,6 +59,11 @@
   color: #d4380d;
 }
 
+/* 暗色主题：红字提亮一档，避免深红沉进深底 */
+html[data-theme="dark"] .bastion-danger-link {
+  color: #ff7875;
+}
+
 .bastion-guard {
   margin-bottom: 16px;
 }

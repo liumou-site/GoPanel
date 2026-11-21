@@ -1,5 +1,146 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-21 Docker 镜像加速标签适配主题系统，排查修复其余硬编码颜色
+
+1. 问题（用户报告）：镜像加速页「面板加速：/系统加速：」标签硬编码
+   `rgba(0,0,0,0.45)`（黑 45%），暗色主题下沉进深底几乎不可读；antd 组件
+   本身走明暗算法切换，这几处内联样式成了漏网之鱼。
+2. 修复与排查口径：组件级硬编码颜色一律改为主题令牌——antd 次级文字用
+   `Typography.Text type="secondary"`（随明暗算法切换），CSS 变量用全局已定义
+   的 `--text-* / --code-bg / --glass-border`；恒定深底的面板（xterm 终端、
+   日志查看器、桌面终端）、品牌固定色（CNB Logo、进度渐变、状态点）与彩色
+   banner 上的白字按钮属设计意图，保留不动。
+3. 一并修复的同类问题（排查 views/components 全量 tsx 与组件级 css）：
+   - Docker 配置页配置项「示例值」code 背景 `rgba(0,0,0,0.06)` →
+     `var(--code-bg)`（暗色下原本黑上叠黑不可见）；
+   - 数据库终端会话抽屉卡片边框/背景的白系半透明叠加 → `var(--glass-border)`
+     / `var(--code-bg)`（亮色主题下原本几乎不可见）；
+   - 终端工具条图标 `#9CA3AF` → `var(--text-3)`；
+   - 堡垒机「删除类」红字链接补 `[data-theme="dark"]` 覆盖（`#d4380d` →
+     `#ff7875`），与 docker-log-error 的既定适配模式一致。
+4. 验证：tsc / oxlint / prettier 全部通过；保留项逐一核对上下文（终端恒暗
+   面、品牌色、固定彩色 banner）确认非主题敏感面。
+
+### 2026-11-21 数据库监控卡片紧凑化：列表只放主要指标，完整数据进详情弹窗
+
+1. 需求（用户提出）：数据库健康卡片把全部指标分组（每类型 3~4 组、约 20 条
+   指标）全部铺在列表卡片里，卡片又高又大；列表页只需要主要指标，完整数据
+   应点击卡片后在弹窗里看，且完整指标随数据库类型而定。
+2. 卡片紧凑化：列表卡片只渲染每类型挑出的 4 条主要指标（连接数 / 使用率或
+   内存 / 吞吐 QPS·TPS·OPS / 命中率），按归一化类型分别收口在
+   `monitorUtils.primaryMetrics`——MySQL（连接、连接使用率、平均 QPS、缓冲池
+   命中率）、PostgreSQL（连接、连接使用率、平均 TPS、缓存命中率）、Redis
+   （客户端连接、内存占用、命中率、每秒操作）、MongoDB（当前连接、常驻内存、
+   查询、命令）；指标键与后端 `service/database/monitor_*.go` 的
+   `metric(key, …)` 稳定对应，未知类型回退第一个分组的前 4 条。卡片改为可
+   点击（带「更多指标 ›」引导），网格从 360px 收窄到 280px、内边距与指标
+   行高同步收紧，同屏可容纳更多实例。
+3. 详情弹窗（新组件 `MonitorDetailModal`）：右侧抽屉渲染完整指标——分组与
+   指标由后端按实际数据库类型下发（`groups`），前端原样渲染不按类型写死
+   布局，天然满足「完整数据根据数据库类型而定」；头部保留来源节点 / 连接
+   目标 / 版本 / 采集耗时；离线实例展示完整失败原因。后端零改动。
+4. 验证：主要指标键逐一与四类采集器核对一致；tsc / oxlint / prettier 全部
+   通过（前端无测试运行器，类型与 lint 为既有门禁）。
+
+### 2026-11-21 体检问题支持面板内直接配置（日志大小等），修复「去处理」跳首页
+
+1. 需求（用户提出）：体检发现的问题里有一类是「配置没到位」（如 journald
+   未配 SystemMaxUse、Docker 容器日志未限大小），此前只能点「去处理」跳
+   功能页；而「去处理」用的是原生 href，面板是 HashRouter（路由在 `#/` 下），
+   `/manager/...` 的整页跳转 SPA 匹配不到，实际落到了首页——按钮点了没反应
+   之外还丢失了体检页的浏览位置。
+2. 修复跳转：明细表列定义改为 hooks 形态，「去处理」走 react-router 的
+   navigate（SPA 内跳转），直达对应功能页。
+3. 新增「去配置」：体检项新增 `config` 动作标记（`journal` = journald 日志
+   上限 / `docker_log` = Docker 容器日志上限），带标记的项在体检页内弹窗
+   一步配置并生效，优先于页面跳转：
+   - journald 日志上限（用户点名的例子）：新接口
+     `GET/POST /system/check/config/journal`——读生效值（主配置 + conf.d
+     按键合并、标注来源文件与是否面板托管）+ 日志占用；保存写入
+     `/etc/systemd/journald.conf.d/gopanel.conf`（drop-in，不动发行版主配置，
+     删文件即恢复默认），可选先按新上限 `journalctl --vacuum-size` 清理，
+     再重启 systemd-journald 生效；容量字面量白名单校验（K/M/G/T/iB/B，
+     下限 1M，支持 infinity），非 systemd 宿主（容器）直接拒绝。新服务域
+     `service/hostconfig`（systemcheck 保持纯只读），路由不挂 agent 链
+     （配置动作只作用于面板所在宿主机，不做跨节点下发）；
+   - Docker 容器日志上限：复用既有 daemon.json 配置接口（GET/PUT 全量合并
+     写入），弹窗只展示 max-size / max-file 两个字段，保存后可一键安全重启
+     Docker 生效；配套提示「仅对新建容器生效，存量容器需重建」。
+   配置成功后自动重新体检，刚修好的项当场变绿。
+4. 测试：`TestValidateSize` / `TestSizeToBytes`（容量字面量校验与换算）、
+   `TestReadJournalConfMerge`（多文件按键合并）、`TestWriteJournalDropIn`
+   （drop-in 内容形态与权限）、`TestToolCallAdviceSkipsConfigItems` /
+   `TestJournalItemsCarryConfigAction`（配置动作优先、体检项标注口径）；
+   前端 tsc / oxlint / prettier 全部通过。
+
+### 2026-11-21 远程桌面快捷配置直接执行内嵌适配脚本（多发行版一键完成）
+
+1. 需求（用户提出）：远程桌面的一键配置脚本此前只提供下载接口按钮
+   （`GET /desktop/setup/script/:kind`，离线拷贝手动执行），快捷配置本体仍
+   是 Go 侧手拼的 apt 命令链、仅支持 Debian / Ubuntu —— 多发行版适配脚本与
+   快捷配置两条路各自维护，同一链路口径靠人工对齐。
+2. 改造：快捷配置的安装步骤改为**落盘执行内嵌适配脚本**——任务把
+   go:embed 的 `desktop-setup-x11.sh` 写入独立临时目录（0700，整目录清理），
+   `bash <脚本> -y --no-services --no-guacd-check` 流式执行。发行版判定 /
+   包名映射 / EPEL 引导 / 幂等跳过全部收口在脚本里，快捷配置因此从
+   「Debian / Ubuntu 专用」扩展为 **apt / dnf / yum / zypper / pacman 全支持**
+   （Debian 系、RHEL 系、openSUSE、Arch）。脚本新增 `--no-guacd-check`
+   参数：面板代执行时 guacd 校验交给任务的「校验 guacd 网关」步骤（能区分
+   宿主机二进制 / 商店容器两种形态），避免脚本把「尚未配置」误判为致命缺项
+   使任务提前失败；`--no-services` 同理，systemd 配置仍由面板步骤负责（含
+   显示 :0 就绪等待）。plan 预检的支持判定同步放宽为 root + 包管理器 + bash，
+   不支持的报错文案随之一并更新；桌面与采集端已满足且非强制时整步跳过脚本
+   （免一次软件源刷新），与逐组件跳过时代的对外行为一致。
+3. 保留脚本下载接口：离线环境 / Wayland 会话仍可从面板取脚本手动执行；
+   「依赖未就绪」指引卡文案同步更新（手动命令降级为 Debian/Ubuntu 兜底）。
+4. 测试：`TestDesktopSetupScriptArgv` / `TestDesktopSetupScriptDisplayMatchesArgv`
+   （执行参数与展示口径一致、不经 shell 分词）、`TestMaterializeSetupScript`
+   / `...Cleanup`（落盘内容逐字节一致、0700 权限、整目录清理）、
+   `TestSetupPlanScriptCommands` / `TestSetupPlanSupportedMatchesEnvironment`
+   （组件命令指向脚本、支持判定与环境一致）；脚本侧 `--dry-run` 实测
+   TencentOS（RHEL 系）判定与命令打印正常，x11vnc / lightdm 等包按 EL 系
+   包名映射执行。
+
+### 2026-11-21 Docker 镜像 tag 查询适配国内网络（Docker Hub 走面板镜像站）
+
+1. 问题：上一条引入的标准 Registry v2 tag 查询对 Docker Hub 直连
+   `registry-1.docker.io`（令牌服务 `auth.docker.io` 同样直连），国内网络环境
+   实测两域名均连接超时，Docker 应用版本检查拿不到 Hub 镜像的 tag 列表，
+   只能降级用应用注册版本。镜像站不解决拉取本身的问题（拉取侧已有面板镜像站
+   加速），但版本查询此前完全没有适配。
+2. 适配口径：Docker Hub 的 tag 查询复用**面板镜像站**配置（settings/docker
+   的镜像站 KV，与面板发起的拉取共用同一份配置，改完立即生效）——镜像站同时
+   代理 Hub 的 /v2/ 接口，docker.1ms.run / docker.1panel.live 实测匿名 200
+   返回 tags/list；镜像站优先、失败回落直连（海外部署 / 镜像站临时故障仍可用），
+   两侧都失败时合并原因（`镜像站 … 与直连 … 均不可用`）；未配置镜像站时只有
+   直连一路，行为与从前一致。CNB 等国内平台镜像仓库不受影响，始终直连
+   （镜像站只代理 Docker Hub）。
+3. 实现：取数编排收口在 `fetchStoreImageV2Tags`（`store_repo_tags_mirror.go`，
+   从 `store_repo_tags_image.go` 拆出以满足单文件 ≤300 行门禁）——候选入口逐个
+   尝试、首个成功即返回；经镜像站取数成功时结果仍按归属仓库 `docker.io` 标注
+   （镜像站只是传输通道），401 挑战换令牌按镜像站返回的 realm 进行。
+4. 测试：`TestStoreIsDockerHubHost` / `TestStoreImageHubMirrorBaseURL` /
+   `TestFetchStoreImageV2TagsMirrorFirst`（镜像站命中不直连、失败回落直连、
+   两侧失败合并原因、CNB 只直连）/ `TestFetchStoreImageV2TagsFrom`（httptest
+   验证匿名 200 与挑战换令牌两种镜像站形态）；另在本机（直连 Hub 超时的真实
+   国内网络）集成验证：配置镜像站后 `library/nginx`、`bitnami/redis` 均取到
+   真实 tag 列表（0.45s），未配置时直连按预期 12s 超时。
+
+### 2026-11-21 快捷配置安装命令整串包名导致 apt 无法定位软件包
+
+1. 问题：一键快捷配置在「安装 X11 图形桌面」一步必失败，任务日志报
+   `E: Unable to locate package xorg lightdm xfce4 xfce4-terminal x11-xserver-utils`
+   —— apt 把整串带空格的文本当成了**一个**包名。
+2. 根因：安装命令走 exec 直接传 argv（`Runner.RunStreamed`，不经 shell 分词），
+   `setupAptInstall` 却把 `xorg lightdm xfce4 ...` 整串塞进单个 argv 元素；
+   页面回显的 `$ apt-get install ...`（Display）看似正常，实际执行参数已失真。
+3. 修复：包清单改为切片声明（`pkgDesktop` / `pkgX11VNC`），`setupAptInstall`
+   把每个包展开为独立 argv 参数；Display 展示行用 `strings.Join` 拼接，
+   「弹窗展示」与「实际执行」重新对齐。
+4. 测试：`TestDesktopSetupCmdsArgvPerPackage` 断言所有命令的 argv 任意参数
+   不含空格（正是本次故障的失败模式）、安装命令固定 6 段前缀 + 包名逐个成参、
+   Display 与 Argv 包清单一致。
+
 ### 2026-11-21 Docker 应用版本检查仅按镜像标签查询
 
 1. 口径变更（用户拍板）：Docker 应用的安装版本列表 / 同步落库 / 版本支持判定

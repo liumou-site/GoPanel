@@ -1,6 +1,10 @@
 /** 数据库监控的纯逻辑：类型元信息、跨节点聚合、筛选与统计 */
 import { listDatabaseMonitorAt } from "@/api/database";
-import type { DatabaseMonitor, DatabaseType } from "@/types/database/response";
+import type {
+  DatabaseMonitor,
+  DatabaseType,
+  MonitorMetric,
+} from "@/types/database/response";
 import type { HostNodeItem } from "@/types/host/response";
 
 /** 各数据库类型的展示名与标签色（原始类型取值，mariadb/valkey 单独区分） */
@@ -89,4 +93,35 @@ export function filterMonitorRows(
 export function monitorStats(rows: DatabaseMonitor[]) {
   const online = rows.filter((row) => row.online).length;
   return { total: rows.length, online, offline: rows.length - online };
+}
+
+/**
+ * 各归一化类型的「主要指标」键：卡片列表页只展示这几条（连接与容量/命中率/
+ * 吞吐），完整指标进详情弹窗。键与后端指标键稳定对应（见
+ * service/database/monitor_*.go 的 metric(key, ...)），换键需两侧同步。
+ */
+const PRIMARY_METRICS: Record<string, string[]> = {
+  mysql: ["connections", "connection_usage", "qps", "buffer_hit_rate"],
+  postgresql: ["connections", "connection_usage", "tps", "cache_hit_rate"],
+  redis: ["connections", "used_memory", "keyspace_hit_rate", "ops_per_sec"],
+  mongodb: ["connections", "resident_memory", "op_query", "op_command"],
+};
+
+/** 未收录类型的主要指标兜底：取第一个分组的前 4 条（概览组基本都是主指标） */
+const PRIMARY_FALLBACK_COUNT = 4;
+
+/**
+ * 提取实例的主要指标：按 PRIMARY_METRICS 的键序从分组里取值，
+ * 类型未收录时回退第一个分组的前几条。供列表卡片紧凑展示；
+ * 完整指标仍以 groups 为准（详情弹窗渲染）。
+ */
+export function primaryMetrics(row: DatabaseMonitor): MonitorMetric[] {
+  const keys = PRIMARY_METRICS[row.kind];
+  const all = row.groups.flatMap((group) => group.metrics);
+  if (keys) {
+    return keys
+      .map((key) => all.find((m) => m.key === key))
+      .filter((m): m is MonitorMetric => !!m);
+  }
+  return all.slice(0, PRIMARY_FALLBACK_COUNT);
 }

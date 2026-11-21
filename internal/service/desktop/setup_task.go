@@ -1,9 +1,10 @@
 // setup_task.go 一键配置后台任务：步骤编排与 guacd 就绪校验。
 //
 // 任务由 internal/service/task 承载（日志落文件、前端轮询），本文件只负责
-// 把命令序列编排成步骤：发行版校验已在 plan 阶段完成，这里直接推进安装、
-// 校验 guacd、启用系统服务、写入配置并热应用。guacd 本体由「应用商店」
-// 的 guacd 应用提供（容器化部署），这里只校验连通性与版本，不负责安装。
+// 把安装编排成步骤：发行版 / 包管理器校验已在 plan 阶段完成，这里落盘执行
+// 内嵌适配脚本（多发行版装包）、校验 guacd、启用系统服务、写入配置并热应用。
+// guacd 本体由「应用商店」的 guacd 应用提供（容器化部署），这里只校验连通性
+// 与版本，不负责安装。
 package desktop
 
 import (
@@ -31,31 +32,40 @@ func CreateSetupTask(req desktopdata.SetupRequest) (string, error) {
 	}, setupSteps(req, plan)...)
 }
 
-// setupSteps 把命令清单编排为任务步骤（与 plan 共用 desktopSetupCmds）。
+// setupSteps 把安装编排为任务步骤：执行适配脚本（装包）→ 校验 guacd →
+// 启用系统服务 → 写入配置。与 plan 共用同一份脚本调用口径（setup_cmd.go）。
 func setupSteps(req desktopdata.SetupRequest, plan *desktopdata.SetupPlan) []tasksvc.Step {
-	cmds := desktopSetupCmds()
-	steps := make([]tasksvc.Step, 0, len(cmds)+3)
-	for _, cmd := range cmds {
-		cmd := cmd
-		steps = append(steps, tasksvc.Step{
-			Name: cmd.Title,
-			Fn: func(ctx context.Context, r *tasksvc.Runner) error {
-				// 已满足且非强制：跳过安装（apt update 无条件执行）
-				if cmd.Key != `` && !req.Force && componentInstalled(plan, cmd.Key) {
-					r.Logf(`✓ %s 已满足，跳过安装`, cmd.Title)
-					return nil
-				}
-				r.Logf(`$ %s`, cmd.Display)
-				return r.RunStreamed(ctx, cmd.Argv, setupEnv)
-			},
-		})
-	}
+	steps := make([]tasksvc.Step, 0, 4)
+	steps = append(steps, tasksvc.Step{
+		Name: `执行桌面适配脚本（多发行版自适应）`,
+		Fn: func(ctx context.Context, r *tasksvc.Runner) error {
+			return stepRunSetupScript(ctx, r, req, plan)
+		},
+	})
 	steps = append(steps,
 		tasksvc.Step{Name: `校验 guacd 网关`, Fn: stepEnsureGuacd},
 		tasksvc.Step{Name: `启用系统服务并等待就绪`, Fn: stepEnableServices},
 		tasksvc.Step{Name: `写入面板配置 [desktop]`, Fn: stepWriteConfig},
 	)
 	return steps
+}
+
+// stepRunSetupScript 落盘内嵌适配脚本并 bash 执行（输出流式写任务日志）。
+// 脚本幂等：已装组件自动跳过，可重复执行用于补齐缺失组件；桌面与采集端
+// 均已满足且非强制时整步跳过 —— 免一次软件源刷新的网络请求，直接进入
+// guacd 校验与配置写入（与逐组件跳过时代的对外行为一致）。
+func stepRunSetupScript(ctx context.Context, r *tasksvc.Runner, req desktopdata.SetupRequest, plan *desktopdata.SetupPlan) error {
+	if !req.Force && componentInstalled(plan, `x11_desktop`) && componentInstalled(plan, `x11vnc`) {
+		r.Logf(`✓ 桌面环境与采集端均已满足，跳过适配脚本`)
+		return nil
+	}
+	path, cleanup, err := materializeSetupScript()
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	r.Logf(`$ %s`, desktopSetupScriptDisplay)
+	return r.RunStreamed(ctx, desktopSetupScriptArgv(path), nil)
 }
 
 // componentInstalled 从预检计划里取某组件已装状态。

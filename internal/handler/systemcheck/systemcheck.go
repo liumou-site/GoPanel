@@ -1,7 +1,10 @@
 // Package systemcheck 宿主机体检域 gin 路由处理（GET /system/check）。
 //
-// 只读域：一次请求返回五类体检结论（挂载持久化 / 防火墙 / 磁盘 / inode / ESP）
-// 与总体分值，不提供任何会改动宿主机状态的动作。
+// 体检结论是只读域：一次请求返回五类体检结论（挂载持久化 / 防火墙 / 磁盘 /
+// inode / ESP）与总体分值。check/config/ 下挂体检问题对应的**配置接口**
+// （如 journald 日志上限）：体检页的「去配置」直接调用并生效，不再跳别的
+// 页面。agent 链（RegisterAgent）仍保持纯只读 —— 配置动作只作用于面板所在
+// 宿主机，不通过节点代理下发。
 //
 // 多节点总览挂在 /system/check/nodes：主节点逐节点取各受管节点自己的
 // /system/check，横向给出「本机 + 全部受管节点」的分值总览。汇总口径只有
@@ -32,6 +35,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`check`, h.Check)
 	g.POST(`check`, h.Recheck)
 	g.GET(`check/nodes`, h.Nodes)
+	g.GET(`check/config/journal`, h.JournalConfigGet)
+	g.POST(`check/config/journal`, h.JournalConfigSave)
 }
 
 // RegisterAgent 把体检挂到节点 agent 链（供主节点反代取该节点的体检结论）。

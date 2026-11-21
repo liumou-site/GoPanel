@@ -29,6 +29,29 @@ export interface SystemCheckItem {
   advice: string;
   /** 面板内可直达的处理路由（为空表示需在宿主机手工处理） */
   tool_call: string;
+  /** 可配置动作 kind（journal = journald 日志上限 / docker_log = Docker 容器日志上限）。
+   *  非空表示体检页内就有配置弹窗可一步解决，优先于 tool_call 呈现 */
+  config?: string;
+}
+
+/** journald 日志上限的当前生效配置与占用（体检页「去配置」弹窗预填用） */
+export interface JournalConfig {
+  /** 生效的日志上限（如 1G；空 = 未配置，默认为分区 10%） */
+  system_max_use: string;
+  /** 生效的磁盘保留空间（如 1G；空 = 未配置） */
+  system_keep_free: string;
+  /** SystemMaxUse 生效值的来源文件 */
+  conf_file: string;
+  /** 面板 drop-in 是否存在（true = 上次是面板写的） */
+  managed: boolean;
+  /** 命中的日志目录（空 = 未找到） */
+  dir: string;
+  /** 命中的是 /run/log/journal（tmpfs，重启即丢） */
+  volatile: boolean;
+  /** 日志目录体积（0 = 未测得） */
+  usage_bytes: number;
+  /** 人类可读体积（未测得为空） */
+  usage: string;
 }
 
 /** 体检等级：优秀 / 良好 / 及格 / 不及格 / 未知（采集降级） */
