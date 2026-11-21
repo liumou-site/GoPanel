@@ -51,16 +51,27 @@ func unquote(s string) string {
 	return strings.Trim(s, `"`)
 }
 
+// setupPackageManagerOrder 适配脚本支持的包管理器探测顺序（apt / dnf / yum /
+// zypper / pacman，与脚本 detect_family 的兜底顺序一致）。
+var setupPackageManagerOrder = []string{`apt-get`, `dnf`, `yum`, `zypper`, `pacman`}
+
+// firstPackageManager 返回本机可用的包管理器（按 setupPackageManagerOrder
+// 探测；全都没有时返回空串）。hasAnyPackageManager 与无头补救的安装命令
+// 选择共用这份顺序。
+func firstPackageManager() string {
+	for _, pm := range setupPackageManagerOrder {
+		if lookPathOK(pm) {
+			return pm
+		}
+	}
+	return ``
+}
+
 // hasAnyPackageManager 是否存在适配脚本支持的包管理器。与脚本 detect_family
 // 的兜底判定一致：发行版认不出时同样按可用包管理器落到正确分支，因此预检
 // 只看「有没有可用的包管理器」，不维护第二份发行版词表。
 func hasAnyPackageManager() bool {
-	for _, pm := range []string{`apt-get`, `dnf`, `yum`, `zypper`, `pacman`} {
-		if lookPathOK(pm) {
-			return true
-		}
-	}
-	return false
+	return firstPackageManager() != ``
 }
 
 // lookPathOK 判断命令是否在 PATH 中（exec.LookPath 返回双值，封装便于布尔使用）。

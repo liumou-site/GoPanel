@@ -17,6 +17,15 @@ import (
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
+// 显示就绪等待的口径（见 stepEnableServices；显示号用 desktop.go 的
+// defaultDisplay）：
+//   - 首次等待 30s：有显示设备的机器 Xorg 数秒内就绪，超时即按无头补救；
+//   - 补救后二次等待 25s：Xorg 加载 dummy 配置 + lightdm 拉起 greeter 的余量。
+const (
+	displayWaitInitial = 30 * time.Second
+	displayWaitRetry   = 25 * time.Second
+)
+
 // CreateSetupTask 创建一键配置后台任务，返回任务 ID（供前端 TaskProgress 轮询）。
 func CreateSetupTask(req desktopdata.SetupRequest) (string, error) {
 	plan := SetupPlanNow(req)
@@ -112,6 +121,11 @@ func stepEnsureGuacd(ctx context.Context, r *tasksvc.Runner) error {
 }
 
 // stepEnableServices 启用显示管理器并等待显示 / 网关就绪。
+//
+// 显示等待分两段：有显示设备的机器 Xorg 数秒内就绪（首次等待 30s）；未就绪
+// 按无头环境补救（装 dummy 虚拟显卡 + 虚拟屏幕配置 + 重启 lightdm，见
+// setup_headless.go）后二次等待——补救失败则步骤判失败，任务红显原因，
+// 不再出现「任务绿灯但桌面会话不可用」的静默降级。
 func stepEnableServices(ctx context.Context, r *tasksvc.Runner) error {
 	if !x11DesktopInstalled() {
 		r.Logf(`未检测到 X11 桌面，跳过显示管理器启用`)
@@ -122,12 +136,18 @@ func stepEnableServices(ctx context.Context, r *tasksvc.Runner) error {
 		if err := runSystemctl(ctx, r, `enable`, `--now`, `lightdm`); err != nil {
 			return fmt.Errorf(`启用 lightdm 失败：%w`, err)
 		}
-		r.Logf(`✓ lightdm 已启用并启动，等待显示 :0 就绪`)
-		if err := waitDisplay(ctx, `:0`, 90*time.Second); err != nil {
-			r.Logf(`⚠ 等待显示 :0 超时：%v（可登录后重新自检）`, err)
-		} else {
-			r.Logf(`✓ 显示 :0 已就绪`)
+		r.Logf(`✓ lightdm 已启用并启动，等待显示 %s 就绪（最长 %s）`, defaultDisplay, displayWaitInitial)
+		if err := waitDisplay(ctx, defaultDisplay, displayWaitInitial); err != nil {
+			r.Logf(`⚠ %v，按无头环境补救：安装 dummy 虚拟显卡`, err)
+			if err := remedyHeadlessDisplay(ctx, r); err != nil {
+				return fmt.Errorf(`显示 %s 未就绪且无头补救失败：%w`, defaultDisplay, err)
+			}
+			if err := waitDisplay(ctx, defaultDisplay, displayWaitRetry); err != nil {
+				return fmt.Errorf(`显示 %s 未就绪（已安装 dummy 虚拟显卡并重启 lightdm）：%v。`+
+					`请检查 lightdm / Xorg 日志（journalctl -u lightdm、/var/log/Xorg.0.log）`, defaultDisplay, err)
+			}
 		}
+		r.Logf(`✓ 显示 :0 就绪`)
 	}
 	// guacd 端口就绪（systemd 或商店容器形态都监听 127.0.0.1:4822）
 	if err := waitPort(ctx, `127.0.0.1:4822`, 30*time.Second); err != nil {
