@@ -144,7 +144,9 @@ func stepEnableServices(ctx context.Context, r *tasksvc.Runner) error {
 			}
 			if err := waitDisplay(ctx, defaultDisplay, displayWaitRetry); err != nil {
 				return fmt.Errorf(`显示 %s 未就绪（已安装 dummy 虚拟显卡并重启 lightdm）：%v。`+
-					`请检查 lightdm / Xorg 日志（journalctl -u lightdm、/var/log/Xorg.0.log）`, defaultDisplay, err)
+					`以下是显示链路日志尾部，最常见原因：greeter 不可用、Xorg 配置被其它文件覆盖、`+
+					`显卡驱动缺失：
+%s`, defaultDisplay, err, displayLogTail())
 			}
 		}
 		r.Logf(`✓ 显示 :0 就绪`)

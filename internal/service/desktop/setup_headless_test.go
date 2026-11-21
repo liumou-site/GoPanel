@@ -3,6 +3,7 @@
 package desktop
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -85,5 +86,61 @@ func TestDummyXorgConfDoc(t *testing.T) {
 	conf := dummyXorgConf(`1920x1080`)
 	if !strings.Contains(conf, `删除本文件并重启 lightdm`) {
 		t.Errorf("配置头应说明恢复方法: %s", conf)
+	}
+}
+
+// TestGreeterInstallArgv greeter 补装命令映射（包名跨发行版一致）。
+func TestGreeterInstallArgv(t *testing.T) {
+	for _, pm := range []string{`apt-get`, `dnf`, `yum`, `zypper`, `pacman`} {
+		argv := greeterInstallArgv(pm)
+		if len(argv) == 0 {
+			t.Fatalf("%s 的 greeter 安装命令为空", pm)
+		}
+		found := false
+		for _, arg := range argv {
+			if arg == `lightdm-gtk-greeter` {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s 命令应包含 lightdm-gtk-greeter: %v", pm, argv)
+		}
+	}
+	if got := greeterInstallArgv(`emerge`); got != nil {
+		t.Errorf("未知包管理器应返回 nil: %v", got)
+	}
+}
+
+// TestDisplayLogTail 诊断采集：存在的日志文件取尾部并带路径标注，不存在
+// 的文件静默跳过。
+func TestDisplayLogTail(t *testing.T) {
+	dir := t.TempDir()
+	orig := displayLogCandidates
+	t.Cleanup(func() { displayLogCandidates = orig })
+	p1 := filepath.Join(dir, `lightdm.log`)
+	content := ""
+	for i := 1; i <= 20; i++ {
+		content += fmt.Sprintf("line-%d\n", i)
+	}
+	if err := os.WriteFile(p1, []byte(content), 0o600); err != nil {
+		t.Fatalf("写日志失败: %v", err)
+	}
+	displayLogCandidates = []string{p1, filepath.Join(dir, `not-exist.log`)}
+
+	out := displayLogTail()
+	if !strings.Contains(out, `lightdm.log`) || !strings.Contains(out, `line-20`) {
+		t.Fatalf("应包含文件名与日志尾部: %s", out)
+	}
+	if strings.Contains(out, `line-8\n`) || strings.Contains(out, `line-7`) {
+		t.Fatalf("应只保留尾部 12 行: %s", out)
+	}
+	if strings.Contains(out, `not-exist`) {
+		t.Fatalf("不存在的文件不应出现在输出: %s", out)
+	}
+
+	// 全部缺失时的兜底文案
+	displayLogCandidates = []string{filepath.Join(dir, `nope`)}
+	if got := displayLogTail(); !strings.Contains(got, `未找到`) {
+		t.Fatalf("无日志时应给出说明: %s", got)
 	}
 }

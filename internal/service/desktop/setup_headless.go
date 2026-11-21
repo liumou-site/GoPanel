@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
@@ -29,11 +30,15 @@ const (
 	dummyDisplayModes = `1920x1080`
 )
 
-// remedyHeadlessDisplay 无头环境补救全流程：装 dummy 驱动 → 写虚拟屏幕配置 →
-// 重启 lightdm。任何一步失败都返回错误（步骤据此判失败，任务红显原因），
+// remedyHeadlessDisplay 无头环境补救全流程：装 dummy 驱动 → 补 greeter（脚本
+// 侧为可选包，缺它时 lightdm 无法进入登录界面）→ 写虚拟屏幕配置 → 重启
+// lightdm。任何一步失败都返回错误（步骤据此判失败，任务红显原因），
 // 调用方不再二次等待超过 30s——Xorg 加载 dummy 配置数秒内即可就绪。
 func remedyHeadlessDisplay(ctx context.Context, r *tasksvc.Runner) error {
 	if err := installDummyDriver(ctx, r); err != nil {
+		return err
+	}
+	if err := ensureGreeter(ctx, r); err != nil {
 		return err
 	}
 	if err := writeDummyXorgConf(dummyXorgConfFile, dummyDisplayModes); err != nil {
@@ -41,6 +46,45 @@ func remedyHeadlessDisplay(ctx context.Context, r *tasksvc.Runner) error {
 	}
 	r.Logf(`已写入虚拟显示配置 %s，重启 lightdm 应用`, dummyXorgConfFile)
 	return runSystemctl(ctx, r, `restart`, `lightdm`)
+}
+
+// ensureGreeter lightdm 没有可用的 greeter（登录界面）时补装
+// lightdm-gtk-greeter（脚本把它列为可选包，源不可用时会被跳过，导致 lightdm
+// 无法进入登录会话）。各发行版包名一致。已安装（PATH 可见）时跳过。
+func ensureGreeter(ctx context.Context, r *tasksvc.Runner) error {
+	if lookPathOK(`lightdm-gtk-greeter`) {
+		r.Logf(`✓ greeter 已存在（lightdm-gtk-greeter），跳过安装`)
+		return nil
+	}
+	argv := greeterInstallArgv(firstPackageManager())
+	if argv == nil {
+		r.Logf(`⚠ 未识别出包管理器，无法自动补装 greeter（lightdm 可能无法进入登录界面）`)
+		return nil
+	}
+	r.Logf(`→ 未检测到 greeter，补装 lightdm-gtk-greeter`)
+	return r.RunStreamed(ctx, argv, nil)
+}
+
+// greeterInstallArgv 各包管理器的 greeter 补装命令（包名跨发行版一致）；
+// 未知包管理器返回 nil。
+func greeterInstallArgv(pm string) []string {
+	switch pm {
+	case `apt-get`:
+		return []string{
+			`env`, `DEBIAN_FRONTEND=noninteractive`,
+			`apt-get`, `install`, `-y`, `lightdm-gtk-greeter`,
+		}
+	case `dnf`, `yum`:
+		return []string{pm, `install`, `-y`, `lightdm-gtk-greeter`}
+	case `zypper`:
+		return []string{
+			`zypper`, `--non-interactive`, `install`, `-y`, `lightdm-gtk-greeter`,
+		}
+	case `pacman`:
+		return []string{`pacman`, `-S`, `--noconfirm`, `--needed`, `lightdm-gtk-greeter`}
+	default:
+		return nil
+	}
 }
 
 // installDummyDriver 按本机包管理器安装 dummy 虚拟显卡驱动（exec 逐参传递，
@@ -120,4 +164,47 @@ func writeDummyXorgConf(path, modes string) error {
 		return fmt.Errorf(`写入虚拟显示配置失败: %w`, err)
 	}
 	return nil
+}
+
+// displayLogCandidates 显示链路的常见日志路径（存在哪个读哪个；lightdm 的
+// X 日志在不同发行版落点不同，逐一尝试）。
+var displayLogCandidates = []string{
+	`/var/log/lightdm/lightdm.log`,
+	`/var/log/lightdm/x-0.log`,
+	`/var/log/lightdm/greeter.log`,
+	`/var/log/Xorg.0.log`,
+	`/var/log/Xorg/:0.log`,
+}
+
+// displayLogTail 采集上述日志的尾部（每个文件最多 tailLines 行，总长裁剪），
+// 供补救失败时把真实原因直接带回任务错误——远程桌面的 X 启动失败原因几乎
+// 都藏在这些文件里，用户无需再手动翻日志。
+func displayLogTail() string {
+	const tailLines = 12
+	var b strings.Builder
+	for _, path := range displayLogCandidates {
+		data, err := os.ReadFile(path) // #nosec G304 -- 固定日志路径白名单
+		if err != nil {
+			continue
+		}
+		lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+		if len(lines) > tailLines {
+			lines = lines[len(lines)-tailLines:]
+		}
+		b.WriteString(`── ` + path + ` ──\n`)
+		b.WriteString(strings.Join(lines, "\n"))
+		b.WriteString("\n")
+	}
+	out := b.String()
+	if out == `` {
+		return `（未找到 lightdm / Xorg 日志文件）`
+	}
+	const maxLen = 2400
+	if len(out) > maxLen { // runes 裁剪避免中文截半
+		runes := []rune(out)
+		if len(runes) > maxLen {
+			out = string(runes[:maxLen]) + "\n…（已截断）"
+		}
+	}
+	return out
 }
