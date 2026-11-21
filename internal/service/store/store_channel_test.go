@@ -180,6 +180,8 @@ func TestCheckStoreArch(t *testing.T) {
 
 // TestBuildInstallPlanGate 安装计划：渠道选择生效，架构不支持与非法渠道被拦截
 func TestBuildInstallPlanGate(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	host := HostArch()
 	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: specWithArch(host)}
 	svc := &StoreService{}

@@ -13,7 +13,7 @@ import (
 func stubVersionTags(t *testing.T, result *StoreRepoTagsResult, err error) {
 	t.Helper()
 	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec) (*StoreRepoTagsResult, error) {
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
 		return result, err
 	}
 	t.Cleanup(func() { storeVersionTagFetcher = original })
@@ -171,18 +171,50 @@ func TestStoreAppRepoURL(t *testing.T) {
 }
 
 func TestStoreAppTagsSupported(t *testing.T) {
-	supported, platform := storeAppTagsSupported(versionTagApp())
+	// Docker 应用（CNB 制品库镜像）：镜像标签即可拉取，项目地址可有可无
+	supported, platform := storeAppTagsSupported(&storedata.App{
+		Ident: `demo`, Spec: dockerCNBTagSpecTOML,
+	})
 	if !supported || platform != `cnb` {
-		t.Fatalf("声明 CNB 项目地址的应用应可拉取版本列表: supported=%v platform=%q", supported, platform)
+		t.Fatalf("CNB 制品库镜像的 Docker 应用应可拉取版本列表: supported=%v platform=%q", supported, platform)
+	}
+	// Docker 应用（Docker Hub 镜像）：标准镜像仓库 v2 拉取
+	supported, platform = storeAppTagsSupported(&storedata.App{
+		Ident: `nginx`, Spec: `
+schema  = "gopanel.store/v1"
+ident   = "nginx"
+[[channels]]
+name  = "stable"
+image = "docker.io/library/nginx:1.27"
+`})
+	if !supported || platform != `registry` {
+		t.Fatalf("Docker Hub 镜像的 Docker 应用应可拉取版本列表: supported=%v platform=%q", supported, platform)
+	}
+	// 二进制应用：按项目地址判定
+	supported, platform = storeAppTagsSupported(&storedata.App{
+		Ident: `demo`, Type: StoreTypeBinary, Repository: `https://cnb.cool/owner/demo`,
+	})
+	if !supported || platform != `cnb` {
+		t.Fatalf("声明 CNB 项目地址的二进制应用应可拉取版本列表: supported=%v platform=%q", supported, platform)
 	}
 	offline := &storedata.App{RepoKey: StoreOfflineRepoKey, Ident: `demo`, Repository: `https://cnb.cool/owner/demo`}
 	if supported, _ := storeAppTagsSupported(offline); supported {
 		t.Fatal("离线导入的应用不应拉取平台版本列表")
 	}
+	// Docker 应用未声明任何可识别镜像时无从拉取
 	if supported, platform := storeAppTagsSupported(&storedata.App{Ident: `demo`}); supported || platform != `` {
-		t.Fatalf("无项目地址的应用不应可拉取: supported=%v platform=%q", supported, platform)
+		t.Fatalf("无可识别镜像引用的 Docker 应用不应可拉取: supported=%v platform=%q", supported, platform)
 	}
 }
+
+// dockerCNBTagSpecTOML CNB 制品库镜像的 Docker 应用描述（安装版本 == 镜像标签）
+const dockerCNBTagSpecTOML = `
+schema  = "gopanel.store/v1"
+ident   = "demo"
+[[channels]]
+name  = "stable"
+image = "docker.cnb.cool/owner/demo:latest"
+`
 
 // errTestVersionTags 平台取数失败的桩错误
 type errTestVersionTags struct{}

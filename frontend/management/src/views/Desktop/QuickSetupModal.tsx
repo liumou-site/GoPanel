@@ -178,7 +178,7 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
                   >
                     前往应用商店安装
                   </Button>
-                ) : (
+                ) : c.commands?.length ? (
                   <Collapse
                     size="small"
                     className="desktop-setup-comp-cmds"
@@ -194,7 +194,7 @@ export default function QuickSetupModal({ open, onClose, onDone }: Props) {
                       },
                     ]}
                   />
-                )}
+                ) : null}
               </div>
             ))}
           </Space>

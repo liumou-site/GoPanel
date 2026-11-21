@@ -30,6 +30,8 @@ default = "8080"
 
 // TestBuildInstallPlanUsesUserCompose 第二步手工编辑的编排文件应优先生效
 func TestBuildInstallPlanUsesUserCompose(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: overrideSpecTOML}
 	edited := "services:\n  demo:\n    image: demo:custom\n"
 	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{
@@ -51,6 +53,8 @@ func TestBuildInstallPlanUsesUserCompose(t *testing.T) {
 // TestBuildInstallPlanRendersWhenNoOverride 未编辑时编排保留模板 ${VAR} 占位
 // （不内联实际值，取值在 .env；compose 启动时读取 .env 插值）
 func TestBuildInstallPlanRendersWhenNoOverride(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: overrideSpecTOML}
 	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{
 		Ident:  `demo`,
@@ -75,6 +79,8 @@ func TestBuildInstallPlanRendersWhenNoOverride(t *testing.T) {
 
 // TestBuildInstallPlanEnvContent 统一规范：.env 明文内容随计划返回，含已有条目
 func TestBuildInstallPlanEnvContent(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: overrideSpecTOML}
 	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{
 		Ident:  `demo`,
@@ -146,6 +152,8 @@ func TestWritePlanFilesKeepsCustomEnv(t *testing.T) {
 
 // TestBuildInstallPlanWarnsCustomEnv 目录里已有自定义变量时给出「只覆盖同名键」提示
 func TestBuildInstallPlanWarnsCustomEnv(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: overrideSpecTOML}
 	dir := filepath.Join(`data`, `store`, `local`, `demo`)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

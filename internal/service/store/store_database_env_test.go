@@ -151,6 +151,8 @@ label = "数据库地址"
 
 // TestBuildInstallPlanRequiresDatabaseLink required=true 的应用必须选择关联实例
 func TestBuildInstallPlanRequiresDatabaseLink(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	app := &storedata.App{Ident: `blog`, Name: `Blog`, RepoKey: `local`, Version: `1.0.0`, Spec: dbSpecTOML}
 	_, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{Ident: `blog`})
 	if err == nil {
@@ -168,6 +170,8 @@ func TestBuildInstallPlanRequiresDatabaseLink(t *testing.T) {
 
 // TestBuildInstallPlanOptionalDatabase 可选关联：不选实例时正常生成计划且不注入数据库变量
 func TestBuildInstallPlanOptionalDatabase(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	app := &storedata.App{Ident: `dns`, Name: `DNS`, RepoKey: `local`, Version: `1.0.0`, Spec: optionalDbSpecTOML}
 	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{Ident: `dns`})
 	if err != nil {

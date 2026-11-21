@@ -66,7 +66,7 @@ func TestRefreshStoreImageTagPersistsLatest(t *testing.T) {
 	repo := setupImageTagSyncEnv(t)
 	imageTagSyncApp(t, repo)
 	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec) (*StoreRepoTagsResult, error) {
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
 		return &StoreRepoTagsResult{Platform: `cnb`, Source: storeTagSourceRegistry,
 			Tags: []StoreRepoTag{{Name: `v2.0.0`}, {Name: `v1.9.0`}}}, nil
 	}
@@ -86,7 +86,7 @@ func TestRefreshStoreImageTagClearsOnFailure(t *testing.T) {
 		t.Fatalf("预置旧 tag 失败: %v", err)
 	}
 	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec) (*StoreRepoTagsResult, error) {
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
 		return nil, errors.New(`未配置 CNB 访问令牌`)
 	}
 	t.Cleanup(func() { storeVersionTagFetcher = original })
@@ -97,26 +97,48 @@ func TestRefreshStoreImageTagClearsOnFailure(t *testing.T) {
 	}
 }
 
-// TestRefreshStoreImageTagSkipsNonCNB 非制品库镜像且无可识别项目地址时
-// 不做处理（fetcher 不应被调用）——声明了 GitHub / Gitee / CNB 项目地址的
-// 非制品库应用走 Git tag 同步，见 TestRefreshStoreImageTagSyncsGitTag。
-func TestRefreshStoreImageTagSkipsNonCNB(t *testing.T) {
+// TestRefreshStoreImageTagSyncsDockerHubImage Docker 应用声明 Docker Hub 镜像时
+// 同样按镜像标签同步（无需项目地址），与 CNB 制品库应用同口径。
+func TestRefreshStoreImageTagSyncsDockerHubImage(t *testing.T) {
 	repo := setupImageTagSyncEnv(t)
 	imageTagSyncApp(t, repo)
 	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec) (*StoreRepoTagsResult, error) {
-		t.Fatal("非制品库镜像不应触发版本查询")
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
+		return &StoreRepoTagsResult{Platform: `registry`, Source: storeTagSourceRegistry,
+			Tags: []StoreRepoTag{{Name: `1.29.1`}, {Name: `latest`}}}, nil
+	}
+	t.Cleanup(func() { storeVersionTagFetcher = original })
+
+	hub := &StoreAppSpec{
+		Ident:    `ddns-go`,
+		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.io/library/nginx:${STORE_IMAGE_TAG}`, Default: true}},
+	}
+	(&StoreService{}).refreshStoreImageTag(`official`, hub)
+	if got := getImageTag(t, repo); got != `1.29.1` {
+		t.Fatalf("Docker Hub 镜像应按镜像标签写入 image_tag，实际 %q", got)
+	}
+}
+
+// TestRefreshStoreImageTagSkipsRepolessBinary 二进制应用且无可识别项目地址时
+// 不做处理（fetcher 不应被调用）——声明了 GitHub / Gitee / CNB 项目地址的
+// 二进制应用走 Git tag 同步，见 TestRefreshStoreImageTagSyncsGitTag。
+func TestRefreshStoreImageTagSkipsRepolessBinary(t *testing.T) {
+	repo := setupImageTagSyncEnv(t)
+	imageTagSyncApp(t, repo)
+	original := storeVersionTagFetcher
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
+		t.Fatal("无项目地址的二进制应用不应触发版本查询")
 		return nil, nil
 	}
 	t.Cleanup(func() { storeVersionTagFetcher = original })
 
-	nonCNB := &StoreAppSpec{
-		Ident:    `ddns-go`,
-		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.io/library/nginx:${STORE_IMAGE_TAG}`, Default: true}},
+	repoless := &StoreAppSpec{
+		Ident: `ddns-go`,
+		Type:  StoreTypeBinary,
 	}
-	(&StoreService{}).refreshStoreImageTag(`official`, nonCNB)
+	(&StoreService{}).refreshStoreImageTag(`official`, repoless)
 	if got := getImageTag(t, repo); got != `` {
-		t.Fatalf("非 CNB 镜像不应写入 image_tag，实际 %q", got)
+		t.Fatalf("无项目地址的二进制应用不应写入 image_tag，实际 %q", got)
 	}
 }
 
@@ -124,6 +146,7 @@ func TestRefreshStoreImageTagSkipsNonCNB(t *testing.T) {
 func gitTagSyncSpec() *StoreAppSpec {
 	return &StoreAppSpec{
 		Ident:      `ddns-go`,
+		Type:       StoreTypeBinary,
 		Repository: `https://github.com/owner/ddns-go`,
 		Channels:   []StoreChannel{{Name: StoreChannelStable, Image: `docker.io/owner/ddns-go:${STORE_IMAGE_TAG}`, Default: true}},
 	}
@@ -135,7 +158,7 @@ func TestRefreshStoreImageTagSyncsGitTag(t *testing.T) {
 	repo := setupImageTagSyncEnv(t)
 	imageTagSyncApp(t, repo)
 	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(app *storedata.App, _ *StoreAppSpec) (*StoreRepoTagsResult, error) {
+	storeVersionTagFetcher = func(app *storedata.App, _ *StoreAppSpec, _ string) (*StoreRepoTagsResult, error) {
 		if app.Repository != `https://github.com/owner/ddns-go` {
 			t.Fatalf("取数应携带应用项目地址，实际 repository=%q", app.Repository)
 		}
@@ -157,7 +180,7 @@ func TestRefreshStoreImageTagGitTagNonVersionOnly(t *testing.T) {
 	repo := setupImageTagSyncEnv(t)
 	imageTagSyncApp(t, repo)
 	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec) (*StoreRepoTagsResult, error) {
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
 		return &StoreRepoTagsResult{Platform: `github`, Source: storeTagSourceGit,
 			Tags: []StoreRepoTag{{Name: `latest`}, {Name: `dev`}}}, nil
 	}
@@ -178,7 +201,7 @@ func TestRefreshStoreImageTagGitTagClearsOnFailure(t *testing.T) {
 		t.Fatalf("预置旧 tag 失败: %v", err)
 	}
 	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec) (*StoreRepoTagsResult, error) {
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
 		return nil, errors.New(`接口返回 HTTP 403`)
 	}
 	t.Cleanup(func() { storeVersionTagFetcher = original })

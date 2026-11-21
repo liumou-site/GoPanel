@@ -120,6 +120,8 @@ func TestInjectStoreVolumesBadYAML(t *testing.T) {
 
 // TestBuildInstallPlanAppliesUserMounts 安装计划应体现用户修改的挂载与注入后的 compose
 func TestBuildInstallPlanAppliesUserMounts(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	spec := `
 schema   = "gopanel.store/v1"
 ident    = "demo"
@@ -242,6 +244,8 @@ services:
 // TestBuildInstallPlanSpecReadOnly spec 声明只读、用户未改宿主机路径时，
 // 编排文件仍应被注入只读标记（只读声明本身即触发注入，不依赖路径改动）
 func TestBuildInstallPlanSpecReadOnly(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	spec := `
 schema   = "gopanel.store/v1"
 ident    = "demo"

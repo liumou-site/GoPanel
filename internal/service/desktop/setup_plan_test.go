@@ -7,6 +7,7 @@
 package desktop
 
 import (
+	"encoding/json"
 	"net"
 	"strings"
 	"testing"
@@ -80,5 +81,29 @@ func TestSetupPlanGuacdMissing(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("guacd 未就绪时 plan 应追加商店引导告警")
+	}
+}
+
+// TestSetupPlanCommandsNotNil 回归背景：guacd 组件没有安装命令，Go 的 nil 切片
+// 序列化成 `"commands": null`，前端快捷配置弹窗对已安装的 guacd 渲染
+// `commands.join` 时直接抛 TypeError，整个弹窗白屏。plan 的每个组件 commands
+// 必须是非 nil 数组（空命令 = 空数组）。
+func TestSetupPlanCommandsNotNil(t *testing.T) {
+	plan := SetupPlanNow(desktopdata.SetupRequest{})
+	if len(plan.Components) == 0 {
+		t.Fatal("plan 应包含组件清单")
+	}
+	for _, c := range plan.Components {
+		if c.Commands == nil {
+			t.Errorf("组件 %s 的 commands 应为空数组而非 null", c.Key)
+		}
+	}
+	// JSON 契约层面再验一次：序列化结果不得出现 "commands":null
+	data, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatalf("序列化 plan 失败: %v", err)
+	}
+	if strings.Contains(string(data), `"commands":null`) {
+		t.Fatalf("plan JSON 不应包含 null commands: %s", data)
 	}
 }

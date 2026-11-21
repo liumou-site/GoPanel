@@ -138,6 +138,13 @@ func SetupPlanNow(_ desktopdata.SetupRequest) *desktopdata.SetupPlan {
 			StoreIdent:  storeIdentGuacd,
 		},
 	}
+	// commands 归一化为空数组而非 null：guacd 等商店组件没有安装命令，
+	// Go 的 nil 切片会序列化成 null，前端 `commands.join` 直接抛 TypeError
+	for i := range plan.Components {
+		if plan.Components[i].Commands == nil {
+			plan.Components[i].Commands = []string{}
+		}
+	}
 
 	// 风险提示（确认弹窗醒目展示）。
 	plan.Warnings = append(plan.Warnings,

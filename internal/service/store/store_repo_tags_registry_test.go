@@ -19,8 +19,9 @@ func TestStoreImageRepo(t *testing.T) {
 		{name: "无 tag", ref: `docker.cnb.cool/owner/app`, host: `docker.cnb.cool`, path: `owner/app`, ok: true},
 		{name: "带 digest", ref: `docker.cnb.cool/owner/app@sha256:abcd`, host: `docker.cnb.cool`, path: `owner/app`, ok: true},
 		{name: "registry 端口不算 tag", ref: `reg.example.com:5000/owner/app:1.2.3`, host: `reg.example.com:5000`, path: `owner/app`, ok: true},
-		{name: "Docker Hub 单段", ref: `mysql:8.4`, ok: false},
-		{name: "Docker Hub 两级", ref: `library/mysql:8.4`, ok: false},
+		{name: "Docker Hub 单段补官方命名空间", ref: `mysql:8.4`, host: `docker.io`, path: `library/mysql`, ok: true},
+		{name: "Docker Hub 两级", ref: `library/mysql:8.4`, host: `docker.io`, path: `library/mysql`, ok: true},
+		{name: "Docker Hub 用户镜像", ref: `owner/app:1.2.3`, host: `docker.io`, path: `owner/app`, ok: true},
 		{name: "未渲染的占位符", ref: `${DBX_IMAGE}:1.0`, ok: false},
 		{name: "空引用", ref: `  `, ok: false},
 	}
@@ -56,24 +57,34 @@ func TestStoreRegistryPackageOf(t *testing.T) {
 		wantPkg storeRegistryPackage
 	}{
 		{
-			name: "同名制品取仓库名",
+			name: "仓库根镜像取仓库名",
 			path: `owner/app`, slug: `owner/app`,
 			wantPkg: storeRegistryPackage{Slug: `owner/app`, Name: `app`},
 		},
 		{
-			name: "非同名制品取剩余段",
+			name: "制品名 = 镜像路径去命名空间（仓库名/制品名）",
 			path: `owner/app/web`, slug: `owner/app`,
-			wantPkg: storeRegistryPackage{Slug: `owner/app`, Name: `web`},
+			wantPkg: storeRegistryPackage{Slug: `owner/app`, Name: `app/web`},
+		},
+		{
+			name: "大小写不敏感对齐（gofix 形态）",
+			path: `liumou_site/gofix/gofix`, slug: `liumou_site/GoFix`,
+			wantPkg: storeRegistryPackage{Slug: `liumou_site/GoFix`, Name: `gofix/gofix`},
 		},
 		{
 			name: "多级 namespace",
-			path: `org/sub/app`, slug: `org/sub/app`,
-			wantPkg: storeRegistryPackage{Slug: `org/sub/app`, Name: `app`},
+			path: `org/sub/app/web`, slug: `org/sub/app`,
+			wantPkg: storeRegistryPackage{Slug: `org/sub/app`, Name: `app/web`},
 		},
 		{
-			name: "无法与仓库对齐时末段为制品名",
-			path: `other/app`, slug: `owner/app`,
-			wantPkg: storeRegistryPackage{Slug: `other`, Name: `app`},
+			name: "无法与仓库对齐时按镜像路径首段为命名空间",
+			path: `other/app/web`, slug: `owner/app`,
+			wantPkg: storeRegistryPackage{Slug: `other/app`, Name: `app/web`},
+		},
+		{
+			name: "无仓库声明时按镜像路径拆分",
+			path: `liumou_site/docker/mysql`, slug: ``,
+			wantPkg: storeRegistryPackage{Slug: `liumou_site/docker`, Name: `docker/mysql`},
 		},
 	}
 	for _, tc := range cases {
@@ -126,7 +137,7 @@ func TestStoreAppRegistryTagsWithoutToken(t *testing.T) {
 func TestStoreAppVersionTagsWithoutRepoURL(t *testing.T) {
 	t.Setenv(storeCNBTokenEnv, ``)
 	t.Setenv(storeCNBTokenFallbackEnv, ``)
-	if _, err := storeAppVersionTags(nil, &StoreAppSpec{}); err == nil {
+	if _, err := storeAppVersionTags(nil, &StoreAppSpec{}, ``); err == nil {
 		t.Fatal("无应用记录时应返回错误")
 	}
 }

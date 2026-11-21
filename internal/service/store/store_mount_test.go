@@ -182,6 +182,8 @@ func TestFormatStoreMountLogs(t *testing.T) {
 
 // TestBuildInstallPlanExposesMounts 安装计划应带出挂载目录权限清单
 func TestBuildInstallPlanExposesMounts(t *testing.T) {
+	// 安装计划不校验版本来源：桩掉平台取数，避免触发真实镜像仓库请求
+	stubVersionTags(t, nil, errTestVersionTags{})
 	spec := mountSpecTOML + "\ncompose = \"services: {}\"\n"
 	app := &storedata.App{Ident: `demo`, Name: `Demo`, RepoKey: `local`, Version: `1.0.0`, Spec: spec}
 	plan, err := (&StoreService{}).BuildInstallPlan(app, &StoreApplyRequest{Ident: `demo`})

@@ -1,5 +1,48 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-21 Docker 应用版本检查仅按镜像标签查询
+
+1. 口径变更（用户拍板）：Docker 应用的安装版本列表 / 同步落库 / 版本支持判定
+   只认**镜像标签**——应用声明了哪些镜像，就到对应镜像仓库查实际存在的 tag，
+   项目 Git 仓库 tag 完全不参与（镜像被清理但仓库 tag 还在的版本不会再出现在
+   安装列表里）；二进制应用仍按项目 Git tag 取版本。双类型应用安装时按用户
+   选定的安装类型分流，60 秒版本缓存键随之加入安装类型维度。
+2. 修复 CNB 制品库 tag 查询的存量 bug：OpenAPI 制品名是「镜像路径去掉命名
+   空间」（仓库 `liumou_site/GoFix` 的制品名为 `GoFix/gofix`，即
+   `docker.cnb.cool/liumou_site/gofix/gofix` 整条路径），此前只取镜像路径末段
+   导致所有带制品路径的镜像都查到 0 个 tag。以 gofix 与 `liumou_site/docker`
+   两个真实仓库实测确认命名规则后修正拆分逻辑。
+3. 新增标准 Docker Registry v2 取数（`store_repo_tags_image.go`）：
+   `GET /v2/<name>/tags/list`，401 时按 WWW-Authenticate 挑战换 Bearer 令牌重试；
+   CNB 镜像源自动携带面板令牌（`GOPANEL_CNB_TOKEN` / `GOPANEL_UPGRADE_TOKEN`，
+   私有镜像可读），公开镜像（含未配置令牌的 CNB 公开镜像）匿名可读；Docker Hub
+   自动换算 `registry-1.docker.io` 基址，隐式引用（`postgres:18`）补 `library/`
+   命名空间。CNB OpenAPI 优先、标准 v2 兜底，失败原因聚合展示。
+4. Docker 应用不再要求可识别的项目地址即可拉取版本列表（镜像标签与仓库地址
+   无关）；镜像仓库不可达时按应用注册版本降级不阻断安装，失败结果同样缓存
+   60 秒，标准 v2 取数整体 12 秒超时，避免不可达仓库拖住安装计划。
+5. 附带修复：`UpdateImageTag` 改用 `UpdateColumn` 跳过 GORM 自动时间戳——镜像
+   tag 同步属于元数据刷新，不再把 `store_app.updated_at`（声明字段来源）冲成
+   同步时刻。
+6. 测试：docker 仅镜像 tag 不回落 Git、binary 仅 Git tag、双类型按请求类型
+   分流、gofix / `docker/mysql` 制品名形态、v2 挑战解析 / Docker Hub 基址 /
+   来源标注、失败原因聚合、同步落库按类型分流；另附
+   `store_live_gofix_test.go`（配置 `GOPANEL_LIVE_CNB_TOKEN` 时对 gofix 真实
+   制品库做端到端验证，未配置自动跳过）。docs/store/spec.md 版本列表与同步
+   落库两节同步更新。
+
+### 2026-11-21 快捷配置弹窗对无命令组件的空指针防护
+
+1. 问题：guacd 组件由应用商店提供、没有安装命令，Go nil 切片序列化成
+   `"commands": null`；前端快捷配置弹窗在 guacd **已安装**时走「查看将执行的
+   命令」分支执行 `commands.join`，直接抛 `TypeError: Cannot read properties
+   of null (reading 'join')`，整个弹窗白屏无法使用。
+2. 修复：后端 plan 构建后把所有组件 `commands` 归一化为空数组而非 nil（JSON
+   契约不再出现 null）；前端命令折叠块改为 `commands?.length` 判空渲染，已安装
+   且无命令的组件不再显示该折叠块，同时兼容旧后端返回 null 的过渡状态。
+3. 测试：`TestSetupPlanCommandsNotNil` 断言每个组件 commands 非 nil 且序列化
+   JSON 不含 `"commands":null`；前端 tsc / build / oxlint 全过。
+
 ### 2026-11-20 快捷配置的 guacd 判定与检测卡片口径统一
 
 1. 问题：guacd 以「应用商店容器」形态部署（宿主机无二进制、仅网关地址监听，

@@ -115,7 +115,8 @@ func storeComposeImageRefs(compose string) []string {
 }
 
 // storeImageRepo 剥掉镜像引用的 tag 与 digest，返回 registry 与仓库路径。
-// 无 registry 前缀（如 mysql / library/mysql）按 Docker Hub 处理，返回 false。
+// 无 registry 前缀（如 mysql / user/mysql）按 Docker Hub 处理：
+// 单段引用补官方 library 命名空间，返回 host = docker.io。
 func storeImageRepo(image string) (host, path string, ok bool) {
 	ref := strings.Trim(strings.TrimSpace(image), `"'`)
 	if ref == `` || strings.ContainsAny(ref, `${}`) {
@@ -130,7 +131,10 @@ func storeImageRepo(image string) (host, path string, ok bool) {
 			ref = ref[:idx+colon]
 		}
 	} else {
-		return ``, ``, false // 单段引用（mysql:8.4）没有 registry 前缀
+		if colon := strings.Index(ref, `:`); colon >= 0 {
+			ref = ref[:colon]
+		}
+		return `docker.io`, `library/` + ref, true // 单段引用（mysql:8.4）= Docker Hub 官方镜像
 	}
 	slash := strings.Index(ref, `/`)
 	if slash <= 0 || slash == len(ref)-1 {
@@ -139,7 +143,7 @@ func storeImageRepo(image string) (host, path string, ok bool) {
 	host = ref[:slash]
 	path = ref[slash+1:]
 	if !strings.Contains(host, `.`) && !strings.Contains(host, `:`) {
-		return ``, ``, false // 首段不是域名，视为 Docker Hub 命名空间
+		return `docker.io`, host + `/` + path, true // 首段不是域名，视为 Docker Hub 命名空间
 	}
 	return host, path, true
 }
@@ -150,25 +154,30 @@ func isStoreCNBRegistryHost(host string) bool {
 	return host == `docker.cnb.cool` || strings.HasSuffix(host, `.docker.cnb.cool`)
 }
 
-// storeRegistryPackageOf 把制品库镜像路径拆成「仓库 slug + 制品名」：
-// 与应用声明的仓库路径一致时取仓库名（同名制品），多出路径段时取剩余段
-// （非同名制品，制品名 = 仓库路径/制品名称）；无法对齐时按末段为制品名处理。
+// storeRegistryPackageOf 把制品库镜像路径拆成「仓库 slug + 制品名」。
+//
+// 制品名 = 镜像路径去掉命名空间（与拉取地址 docker.cnb.cool/<命名空间>/<制品名>
+// 对应，含仓库本身：仓库 liumou_site/GoFix 的制品名形如 GoFix/gofix、
+// liumou_site/docker 的制品名形如 docker/mysql，大小写不敏感）：
+//   - 仓库 slug 可解析且命名空间（slug 去掉末段）与镜像路径前缀对齐时，
+//     slug 整体取仓库值，制品名取命名空间之后的全部路径段；
+//   - 无法对齐（应用没声明仓库或镜像不在该仓库下）时按镜像路径首段为
+//     命名空间拆分：slug = 前两段，制品名 = 首段之后的剩余段。
 func storeRegistryPackageOf(imagePath, repoSlug string) (storeRegistryPackage, bool) {
 	segments := nonEmptySegments(strings.Split(strings.Trim(imagePath, `/`), `/`))
 	if len(segments) < 2 {
 		return storeRegistryPackage{}, false
 	}
 	slugSegs := nonEmptySegments(strings.Split(strings.Trim(repoSlug, `/`), `/`))
-	if len(slugSegs) >= 2 && len(segments) >= len(slugSegs) &&
-		strings.EqualFold(strings.Join(segments[:len(slugSegs)], `/`), strings.Join(slugSegs, `/`)) {
-		name := segments[len(slugSegs)-1]
-		if len(segments) > len(slugSegs) {
-			name = strings.Join(segments[len(slugSegs):], `/`)
-		}
-		return storeRegistryPackage{Slug: strings.Join(slugSegs, `/`), Name: name}, true
+	if ns := len(slugSegs) - 1; ns >= 1 && len(segments) > ns &&
+		strings.EqualFold(strings.Join(segments[:ns], `/`), strings.Join(slugSegs[:ns], `/`)) {
+		return storeRegistryPackage{
+			Slug: strings.Join(slugSegs, `/`),
+			Name: strings.Join(segments[ns:], `/`),
+		}, true
 	}
 	return storeRegistryPackage{
-		Slug: strings.Join(segments[:len(segments)-1], `/`),
-		Name: segments[len(segments)-1],
+		Slug: strings.Join(segments[:2], `/`),
+		Name: strings.Join(segments[1:], `/`),
 	}, true
 }

@@ -20,16 +20,16 @@ func TestStoreAppUpgradeTarget(t *testing.T) {
 		Tags: []StoreRepoTag{{Name: `v0.4.2`}, {Name: `v0.4.1`}},
 	}, nil)
 
-	tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.1`)
+	tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.1`, StoreTypeBinary)
 	if !ok || tag != `v0.4.2` {
 		t.Fatalf(`应返回平台最新 tag: tag=%q ok=%v`, tag, ok)
 	}
 	// 当前版本已是最新：没有目标 tag
-	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.2`); ok || tag != `` {
+	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `v0.4.2`, StoreTypeBinary); ok || tag != `` {
 		t.Fatalf(`已是最新版本时不应给出目标: tag=%q ok=%v`, tag, ok)
 	}
 	// 滚动标签（dev）不参与版本比较
-	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `dev`); ok || tag != `` {
+	if tag, ok := storeAppUpgradeTarget(sshfsGoApp(), nil, `dev`, StoreTypeBinary); ok || tag != `` {
 		t.Fatalf(`滚动标签不应提示升级: tag=%q ok=%v`, tag, ok)
 	}
 }
