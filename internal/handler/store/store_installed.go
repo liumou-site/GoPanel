@@ -13,6 +13,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // Installed 已安装应用列表。
@@ -54,22 +55,29 @@ func (h *Handler) Installed(c *gin.Context) {
 	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
 }
 
-// InstalledCheckUpdates 主动检测全部已安装应用的最新版本。
+// InstalledCheckUpdates 创建「检测已安装应用更新」后台任务。
 //
-// @Summary 检查全部已安装应用更新
-// @Description 绕过列表缓存，重新探测二进制实际版本与 Docker 镜像摘要；完成后刷新列表即可看到一致结果
+// @Summary 检查已安装应用更新
+// @Description 只检测安装记录里的应用（不扫描商店仓库），绕过列表缓存重新探测
+// @Description 二进制实际版本、平台最新 tag 与 Docker 镜像摘要；接口立即返回
+// @Description task_id，前端轮询 /tasks/{id} 查看进度与日志
 // @Tags store
 // @Produce json
-// @Success 200 {object} response.Body{data=object} "操作成功"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
 // @Router /store/installed-updates/check [post]
 func (h *Handler) InstalledCheckUpdates(c *gin.Context) {
-	checked, err := h.svc.CheckInstalledUpdates(c.Request.Context())
-	if err != nil {
+	taskID, err := h.svc.CheckInstalledUpdatesTask()
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": taskID})
+	case errors.Is(err, berrors.ErrInvalidInput):
+		response.BadRequest(c, "暂无已安装应用，无需检测更新")
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.BadRequest(c, err.Error())
+	default:
 		_ = c.Error(err)
-		response.ServerError(c, "检查应用更新失败")
-		return
+		response.ServerError(c, "创建更新检测任务失败")
 	}
-	response.OK(c, gin.H{`checked`: checked})
 }
 
 // InstalledDetail 已安装应用详情。

@@ -1,7 +1,8 @@
 /** 已安装应用面板：筛选栏 + 卡片网格（图标 / 运行状态 / 版本端口 / 电源操作） + 分页 */
 import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Empty, Pagination, Space, Spin, message } from "antd";
+import { Button, Empty, Modal, Pagination, Space, Spin, message } from "antd";
+import TaskProgress from "@/components/TaskProgress";
 import {
   checkStoreInstalledUpdates,
   getStoreInstalledDetail,
@@ -33,8 +34,8 @@ export default function InstalledPanel({
 }) {
   const list = useInstalledApps(refreshKey);
   const [acting, setActing] = useState<Record<number, string>>({});
-  /** 全部应用更新检测进行中：检测完成后再刷新列表，避免读到检测前的缓存值 */
-  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  /** 更新检测后台任务 ID：任务期间打开进度弹窗，关闭后任务仍在后台执行 */
+  const [checkTaskId, setCheckTaskId] = useState("");
   const [detail, setDetail] = useState<StoreInstalledDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [logsItem, setLogsItem] = useState<StoreInstalledItem | null>(null);
@@ -104,17 +105,13 @@ export default function InstalledPanel({
     }
   };
 
-  /** 主动检测全部应用更新：服务端完成重探后刷新列表，卡片版本与预览保持一致 */
+  /** 主动检测已安装应用更新：创建后台任务并打开进度弹窗，完成后刷新列表 */
   const handleCheckUpdates = async () => {
-    setCheckingUpdates(true);
     try {
-      const { checked } = await checkStoreInstalledUpdates();
-      message.success(`已检查 ${checked} 个应用的更新`);
+      const { task_id } = await checkStoreInstalledUpdates();
+      setCheckTaskId(task_id);
     } catch (err) {
       message.error(reportError(err, "检查更新失败"));
-    } finally {
-      setCheckingUpdates(false);
-      list.refresh();
     }
   };
 
@@ -155,7 +152,7 @@ export default function InstalledPanel({
         onReset={list.resetFilters}
         onRefresh={list.refresh}
         onCheckUpdates={handleCheckUpdates}
-        checkingUpdates={checkingUpdates}
+        checkingUpdates={!!checkTaskId}
       />
       <Spin spinning={list.loading}>
         {list.rows.length === 0 ? (
@@ -228,6 +225,26 @@ export default function InstalledPanel({
           onChanged();
         }}
       />
+      <Modal
+        open={!!checkTaskId}
+        title="检测已安装应用更新"
+        footer={null}
+        width={640}
+        onCancel={() => setCheckTaskId("")}
+        destroyOnHidden
+      >
+        <TaskProgress
+          key={checkTaskId}
+          taskId={checkTaskId}
+          subject="检测更新"
+          runningHint="正在后台检测已安装应用的实际版本与镜像更新，可关闭本窗口稍后在「任务中心」查看"
+          onSuccess={(task) => {
+            list.refresh();
+            message.success(task.result || "更新检测完成");
+          }}
+          onFail={(task) => message.error(task.error_msg || "更新检测失败")}
+        />
+      </Modal>
     </>
   );
 }

@@ -15,9 +15,12 @@ import { RepoColumns } from "./RepoColumns";
 import RepoFormModal from "./RepoFormModal";
 
 export default function RepoPanel({
+  refreshKey,
   onChanged,
   onSync,
 }: {
+  /** 外部刷新信号：同步任务完成后重载，展示最新的最后更新时间 */
+  refreshKey: number;
   onChanged: () => void;
   /** 创建同步后台任务（由页面统一展示任务进度弹窗） */
   onSync: (id?: number) => Promise<void>;
@@ -43,7 +46,7 @@ export default function RepoPanel({
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const openForm = (record?: StoreRepoItem) => {
     setEditRecord(record || null);

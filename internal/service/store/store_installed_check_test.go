@@ -22,9 +22,13 @@ func TestCheckInstalledUpdatesSkipsMissingStoreApp(t *testing.T) {
 	if err != nil {
 		t.Fatalf(`写入安装记录失败: %v`, err)
 	}
-	checked, err := (&StoreService{}).CheckInstalledUpdates(context.Background())
+	rows, err := storeinstalledrepo.New().ListAll()
 	if err != nil {
-		t.Fatalf(`检测不应失败: %v`, err)
+		t.Fatalf(`读取安装记录失败: %v`, err)
+	}
+	checked, failed := (&StoreService{}).checkInstalledUpdates(context.Background(), rows, nil)
+	if failed != 1 {
+		t.Fatalf(`商店已下架的应用应计为跳过，实际 %d 个`, failed)
 	}
 	if checked != 0 {
 		t.Fatalf(`商店已下架的应用应跳过，实际检测 %d 个`, checked)
@@ -72,9 +76,13 @@ func TestCheckInstalledUpdatesReprobesBinary(t *testing.T) {
 	if _, ok := storeBinaryProbeVersion(workDir, `app`, `-v`); !ok {
 		t.Fatal(`预热探测失败`)
 	}
-	checked, err := (&StoreService{}).CheckInstalledUpdates(context.Background())
-	if err != nil || checked != 1 {
-		t.Fatalf(`检测结果异常: checked=%d err=%v`, checked, err)
+	rows, err := storeinstalledrepo.New().ListAll()
+	if err != nil {
+		t.Fatalf(`读取安装记录失败: %v`, err)
+	}
+	checked, failed := (&StoreService{}).checkInstalledUpdates(context.Background(), rows, nil)
+	if checked != 1 || failed != 0 {
+		t.Fatalf(`检测结果异常: checked=%d failed=%d`, checked, failed)
 	}
 	if calls != 2 {
 		t.Fatalf(`检测应重新执行一次探测，实际调用 %d 次`, calls)

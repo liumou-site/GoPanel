@@ -112,7 +112,7 @@ export default function InstalledToolbar({
       <Button icon={<ClearOutlined />} disabled={!filtered} onClick={onReset}>
         清空筛选
       </Button>
-      <Tooltip title="绕过缓存，重新探测全部应用的实际版本与镜像更新">
+      <Tooltip title="只检测已安装应用：绕过缓存重新探测实际版本与镜像更新，不扫描商店仓库">
         <Button
           icon={<SyncOutlined />}
           loading={checkingUpdates}

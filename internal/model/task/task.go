@@ -108,6 +108,8 @@ const (
 	OperateRestore = `restore`
 	// OperateRepoSync 应用商店仓库源同步（拉取索引与应用清单）
 	OperateRepoSync = `repo_sync`
+	// OperateUpdateCheck 已安装应用更新检测（只检测已安装应用，不扫描商店仓库）
+	OperateUpdateCheck = `update_check`
 	// OperateDesktopSetup 远程桌面一键快捷配置（Debian/Ubuntu 安装依赖与写配置）
 	OperateDesktopSetup = `desktop_setup`
 )

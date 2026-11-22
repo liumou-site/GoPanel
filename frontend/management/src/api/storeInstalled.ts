@@ -36,13 +36,12 @@ export function getStoreInstalled(params: {
   });
 }
 
-/** 主动检测全部已安装应用更新：绕过服务端缓存重新探测实际版本 / 镜像摘要。
- * binary 探测与 Docker 摘要检测可能耗时，关闭默认 15s 超时。 */
+/** 创建「检测已安装应用更新」后台任务：只检测安装记录里的应用，不扫描商店仓库。
+ * 立即返回 task_id，前端用 TaskProgress 轮询进度与日志，避免应用过多超时。 */
 export function checkStoreInstalledUpdates() {
-  return request<{ checked: number }>({
+  return request<{ task_id: string }>({
     url: "/store/installed-updates/check",
     method: "POST",
-    timeout: 0,
   });
 }
 

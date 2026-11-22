@@ -1,27 +1,68 @@
-// store_installed_check.go 已安装应用的「主动全部更新检测」。
+// store_installed_check.go 已安装应用的「主动更新检测」。
 //
+// 检测范围只有安装记录表里真正装过的应用，不扫描商店仓库、不触发仓库同步；
 // 列表接口为了不阻塞请求，二进制版本探测走 60 秒缓存、Docker 镜像摘要只读
-// 缓存并触发后台刷新；用户主动点「检查更新」时需要绕开这些缓存，等检测真正
-// 完成后前端再刷新一次列表，卡片与更新预览的版本才会一致。
+// 缓存并触发后台刷新；用户主动点「检查更新」时需要绕开这些缓存重新取数。
+//
+// 应用可能很多（每个 Docker 应用一次镜像摘要请求、每个二进制应用一次平台
+// tag 请求），放在 HTTP 请求里必然超时，因此交给任务中心：接口只创建任务并
+// 返回 task_id，前端轮询步骤 / 进度 / 日志，关掉页面也不影响执行。
 package service
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"sync/atomic"
 
+	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
+	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
-// CheckInstalledUpdates 主动检测全部已安装应用的最新版本。
-// 返回成功发起检测的应用数；单应用失败只跳过，不影响其余应用。
-func (s *StoreService) CheckInstalledUpdates(ctx context.Context) (int, error) {
+// CheckInstalledUpdatesTask 创建「检测已安装应用更新」后台任务并立即返回任务 ID。
+// 只遍历安装记录（已安装应用），不检测商店里未安装的应用。
+// 同一资源已有运行中的检测任务时返回 tasksvc.ErrTaskRunning（防重入）。
+func (s *StoreService) CheckInstalledUpdatesTask() (string, error) {
 	rows, err := storeinstalledrepo.New().ListAll()
 	if err != nil {
-		return 0, err
+		return ``, err
 	}
-	var checked atomic.Int32
+	if len(rows) == 0 {
+		return ``, berrors.ErrInvalidInput
+	}
+	var checked, failed int
+	steps := []tasksvc.Step{
+		{
+			Name: fmt.Sprintf(`检测 %d 个已安装应用`, len(rows)),
+			Fn: func(ctx context.Context, runner *tasksvc.Runner) error {
+				checked, failed = s.checkInstalledUpdates(ctx, rows, runner.Logf)
+				return nil // 单应用失败只跳过，不影响其余应用
+			},
+		},
+		{
+			Name: `汇总检测结果`,
+			Fn: func(_ context.Context, runner *tasksvc.Runner) error {
+				runner.SetResult(`检测完成：%d 个应用已检查，%d 个跳过或检测失败`, checked, failed)
+				return nil
+			},
+		},
+	}
+	return tasksvc.Svc.Start(tasksvc.StartOptions{
+		Type:         taskdata.TypeApp,
+		Operate:      taskdata.OperateUpdateCheck,
+		Name:         `检测已安装应用更新`,
+		ResourceUuid: `installed-update-check`,
+		ForceStop:    true, // 检测只是刷新缓存，中断后可重新检测，属无害任务
+	}, steps...)
+}
+
+// checkInstalledUpdates 并发检测一批安装记录（上限 storeInstalledVersionLimit），
+// 返回检测成功与跳过 / 失败的应用数。logf 可为 nil（单测直接调用时）。
+func (s *StoreService) checkInstalledUpdates(ctx context.Context, rows []*storedata.Installed, logf func(string, ...any)) (int, int) {
+	var checked, failed atomic.Int32
 	sem := make(chan struct{}, storeInstalledVersionLimit)
 	var wg sync.WaitGroup
 scheduling:
@@ -37,19 +78,25 @@ scheduling:
 			defer func() { <-sem }()
 			if s.checkInstalledUpdate(inst) {
 				checked.Add(1)
+				if logf != nil {
+					logf(`✔ %s 检测完成`, inst.Ident)
+				}
+				return
+			}
+			failed.Add(1)
+			if logf != nil {
+				logf(`✖ %s 跳过（应用已下架或缺少可检测信息）`, inst.Ident)
 			}
 		}(row)
 	}
 	wg.Wait()
-	if err := ctx.Err(); err != nil {
-		return int(checked.Load()), err
-	}
-	return int(checked.Load()), nil
+	return int(checked.Load()), int(failed.Load())
 }
 
 // checkInstalledUpdate 失效单个应用的检测缓存并重新检测。
-// binary 重新探测实际运行版本并回填缓存；docker 等待镜像摘要检测完成。
-// 应用已从商店下架时跳过（没有描述就无法定位可执行文件 / 镜像）。
+// binary 重新探测实际运行版本，并刷新平台最新 tag 缓存（列表随后直接命中）；
+// docker 等待镜像摘要检测完成。应用已从商店下架时跳过（没有描述就无法定位
+// 可执行文件 / 镜像）。
 func (s *StoreService) checkInstalledUpdate(inst *storedata.Installed) bool {
 	app, err := s.storeUpgradeApp(inst)
 	if err != nil {
@@ -65,6 +112,9 @@ func (s *StoreService) checkInstalledUpdate(inst *storedata.Installed) bool {
 			return false
 		}
 		clearStoreBinaryVersionCache(inst.WorkDir, spec.Binary.BinaryPath)
+		// 目标版本来自平台最新 tag：同样绕过缓存重取一次，失败沿用旧缓存不影响列表
+		clearStoreAppTagCache(app, StoreTypeBinary)
+		_, _ = storeAppVersionTagsCached(app, spec, StoreTypeBinary)
 		storeBinaryProbeVersion(inst.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg)
 		return true
 	case StoreTypeDocker:

@@ -27,6 +27,8 @@ const STORE_TAB_KEYS = ["market", "repos", "installed", "offline"];
 export default function ManagerStore() {
   const store = useStore();
   const [drawerApp, setDrawerApp] = useState<StoreAppItem | null>(null);
+  /** 仓库源列表刷新信号：同步任务完成后重载，最后更新时间无需手动刷新页面 */
+  const [reposRefresh, setReposRefresh] = useState(0);
   // 首页「已安装应用」卡片用 ?tab=installed 直达已安装列表
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab") || "market";
@@ -222,6 +224,7 @@ export default function ManagerStore() {
             label: "仓库源",
             children: (
               <RepoPanel
+                refreshKey={reposRefresh}
                 onChanged={store.refreshAll}
                 onSync={(id) => store.sync(id)}
               />
@@ -270,6 +273,8 @@ export default function ManagerStore() {
           runningHint="正在后台拉取仓库源与应用清单，可关闭本窗口稍后在「任务中心」查看"
           onSuccess={(task) => {
             void store.refreshAll();
+            // 仓库源表格的最后更新时间由同步任务回写，任务完成后需重载
+            setReposRefresh((v) => v + 1);
             message.success(task.result || "仓库同步完成");
           }}
           onFail={(task) => message.error(task.error_msg || "仓库同步失败")}
