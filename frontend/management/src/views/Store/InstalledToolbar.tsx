@@ -1,10 +1,6 @@
 /** 已安装应用的筛选栏：关键字 + 分类 / 类型 / 运行状态 / 作者 + 仅可升级 + 排序 + 刷新 */
 import { Button, Input, Select, Space, Switch, Tooltip } from "antd";
-import {
-  ClearOutlined,
-  ReloadOutlined,
-  SyncOutlined,
-} from "@ant-design/icons";
+import { ClearOutlined, ReloadOutlined, SyncOutlined } from "@ant-design/icons";
 import type { InstalledFilters } from "./installedFilters";
 import {
   INSTALLED_ALL_AUTHOR,
