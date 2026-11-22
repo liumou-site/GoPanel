@@ -11,7 +11,7 @@ import (
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
 	"cnb.cool/liumou178/GoPanel/internal/handler/params"
 	"cnb.cool/liumou178/GoPanel/internal/response"
-	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
+	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
 
 // RepoIndex 仓库源列表。
@@ -118,34 +118,26 @@ func (h *Handler) RepoDelete(c *gin.Context) {
 	response.OK(c, nil)
 }
 
-// RepoSync 同步仓库源（不传 id 同步全部）。
+// RepoSync 创建仓库源同步后台任务（不传 id 同步全部）。
 //
 // @Summary 同步应用仓库
-// @Description 从远端拉取并同步仓库内应用清单
+// @Description 创建仓库同步后台任务并立即返回 task_id；前端轮询 /tasks/{id} 查看步骤、进度与日志，不再等待同步结束
 // @Tags store
 // @Produce json
-// @Success 200 {object} response.Body "操作成功"
+// @Success 200 {object} response.Body "操作成功（data.task_id 为后台任务 ID）"
 // @Router /store/repos/sync [post]
 func (h *Handler) RepoSync(c *gin.Context) {
 	id := idOfQuery(c, "id")
-	if id > 0 {
-		repo, err := h.svc.ListReposByID(id)
-		if err != nil {
-			response.NotFound(c, "仓库不存在")
-			return
-		}
-		count, err := h.svc.SyncRepo(repo)
-		if err != nil {
-			response.Error(c, 502, "同步失败: "+err.Error())
-			return
-		}
-		response.OK(c, storesvc.StoreSyncResult{Apps: count})
-		return
+	taskID, err := h.svc.SyncRepoTasks(id)
+	switch {
+	case err == nil:
+		response.OK(c, gin.H{"task_id": taskID})
+	case errors.Is(err, berrors.ErrNotFound):
+		response.NotFound(c, "仓库不存在")
+	case errors.Is(err, tasksvc.ErrTaskRunning):
+		response.BadRequest(c, err.Error())
+	default:
+		_ = c.Error(err)
+		response.ServerError(c, "创建仓库同步任务失败")
 	}
-	total, err := h.svc.SyncAll()
-	if err != nil {
-		response.Error(c, 502, "同步失败: "+err.Error())
-		return
-	}
-	response.OK(c, storesvc.StoreSyncResult{Apps: total})
 }

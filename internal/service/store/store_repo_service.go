@@ -141,56 +141,46 @@ func (s *StoreService) DeleteRepo(id uint) error {
 	return nil
 }
 
-// SyncAll 同步全部启用的仓库源，返回成功同步的应用总数
-func (s *StoreService) SyncAll() (int, error) {
-	repos, err := storereporepo.New().ListEnabled()
-	if err != nil {
-		return 0, err
-	}
-	return s.syncRepos(repos)
-}
-
-// syncRepos 逐个同步仓库源；单个源失败不阻断其余源。
-func (s *StoreService) syncRepos(repos []*storedata.Repo) (int, error) {
-	total := 0
-	var lastErr error
-	for _, repo := range repos {
-		count, err := s.SyncRepo(repo)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		total += count
-	}
-	if total == 0 && lastErr != nil {
-		return 0, lastErr
-	}
-	return total, nil
-}
-
 // SyncRepo 同步单个仓库源（拉取索引 → 逐个应用 → 落库缓存）。
 //
 // 单源同步最多尝试 4 次（首次 + 最多重试 3 次），每次重新计时 120 秒；
 // 全部失败才记录同步错误并返回，避免一次网络抖动让该源整天停留在旧数据。
+// 后台任务与静默同步共用这一实现，父 ctx 取消时立即停止且不再重试。
 func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
+	return s.syncRepoWithContext(context.Background(), repo, nil)
+}
+
+// syncRepoWithContext 可取消的仓库同步：logf 非空时把重试过程写进任务日志。
+func (s *StoreService) syncRepoWithContext(ctx context.Context, repo *storedata.Repo,
+	logf func(string, ...any)) (int, error) {
 	if repo == nil {
 		return 0, fmt.Errorf(`仓库源为空，无法同步`)
 	}
 	var lastErr error
 	for attempt := 0; attempt <= storeSyncMaxRetries; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
 		if attempt > 0 {
-			logger.Warn(`商店仓库同步失败，准备重试`,
+			msg := fmt.Sprintf(`商店仓库同步失败，准备重试（%d/%d）`, attempt+1, storeSyncMaxRetries+1)
+			if logf != nil {
+				logf(`%s：%v`, msg, lastErr)
+			}
+			logger.Warn(msg,
 				zap.String(`name`, repo.Name), zap.String(`url`, repo.URL),
 				zap.Int(`attempt`, attempt+1), zap.Int(`max_attempts`, storeSyncMaxRetries+1),
 				zap.Error(lastErr))
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), storeSourceTimeout)
-		count, err := s.syncRepoOnce(ctx, repo)
+		attemptCtx, cancel := context.WithTimeout(ctx, storeSourceTimeout)
+		count, err := s.syncRepoOnce(attemptCtx, repo)
 		cancel()
 		if err == nil {
 			return count, nil
 		}
 		lastErr = err
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
 	}
 	s.recordSyncError(repo, lastErr)
 	return 0, lastErr

@@ -1,4 +1,4 @@
-// store_app_result.go 商店接口的结果结构（同步 / 卸载 / 安装）。
+// store_app_result.go 商店接口的结果结构（卸载 / 安装）。
 //
 // 与前端 src/api/store.ts 的类型定义一一对应；
 // 单独成文件是为了让 store_app_service.go 只保留「列表 / 详情 / 视图组装」。
@@ -7,11 +7,6 @@ package service
 import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
-
-// StoreSyncResult 同步仓库的返回数据（json 标签与前端 src/api/store.ts 的同步接口一致）
-type StoreSyncResult struct {
-	Apps int `json:"apps"` // 本次同步到的应用数量
-}
 
 // StoreUninstallResult 卸载应用的返回数据
 type StoreUninstallResult struct {

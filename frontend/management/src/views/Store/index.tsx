@@ -8,8 +8,9 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Tabs } from "antd";
+import { Tabs, Modal, message } from "antd";
 import PageTitle from "@/components/PageTitle";
+import TaskProgress from "@/components/TaskProgress";
 import type { StoreAppItem } from "@/types/store/response";
 import { useStore } from "@/hooks/useStore";
 import InstallDrawer from "./InstallDrawer";
@@ -195,7 +196,7 @@ export default function ManagerStore() {
                     store.author,
                   )
                 }
-                onSync={store.sync}
+                onSync={() => void store.sync()}
                 onRefresh={store.refreshAll}
                 onPageChange={(page, pageSize) =>
                   store.loadApps(
@@ -219,7 +220,12 @@ export default function ManagerStore() {
           {
             key: "repos",
             label: "仓库源",
-            children: <RepoPanel onChanged={store.refreshAll} />,
+            children: (
+              <RepoPanel
+                onChanged={store.refreshAll}
+                onSync={(id) => store.sync(id)}
+              />
+            ),
           },
           {
             key: "installed",
@@ -249,6 +255,26 @@ export default function ManagerStore() {
         onClose={() => setDrawerApp(null)}
         onInstalled={store.refreshAll}
       />
+      <Modal
+        open={!!store.syncTaskId}
+        title="同步应用仓库"
+        footer={null}
+        width={640}
+        onCancel={() => store.setSyncTaskId("")}
+        destroyOnHidden
+      >
+        <TaskProgress
+          key={store.syncTaskId}
+          taskId={store.syncTaskId}
+          subject="同步仓库"
+          runningHint="正在后台拉取仓库源与应用清单，可关闭本窗口稍后在「任务中心」查看"
+          onSuccess={(task) => {
+            void store.refreshAll();
+            message.success(task.result || "仓库同步完成");
+          }}
+          onFail={(task) => message.error(task.error_msg || "仓库同步失败")}
+        />
+      </Modal>
     </div>
   );
 }

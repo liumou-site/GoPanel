@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   aiasset.BindingRequest:
     properties:
@@ -4043,8 +4044,13 @@ definitions:
         description: 站点模式 detect / block
         type: string
     type: object
+host: localhost:12395
 info:
   contact: {}
+  description: GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200
+    表示成功，data 为业务数据）。
+  title: GoPanel API Documentation
+  version: 5.2.11
 paths:
   /agent/apply:
     post:
@@ -14260,12 +14266,12 @@ paths:
       - store
   /store/repos/sync:
     post:
-      description: 从远端拉取并同步仓库内应用清单
+      description: 创建仓库同步后台任务并立即返回 task_id；前端轮询 /tasks/{id} 查看步骤、进度与日志，不再等待同步结束
       produces:
       - application/json
       responses:
         "200":
-          description: 操作成功
+          description: 操作成功（data.task_id 为后台任务 ID）
           schema:
             $ref: '#/definitions/response.Body'
       summary: 同步应用仓库
@@ -15585,4 +15591,13 @@ paths:
       summary: WAF 状态
       tags:
       - waf
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: 登录后获取的 Token，格式：Bearer {token}
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

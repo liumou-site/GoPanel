@@ -15512,7 +15512,7 @@ const docTemplate = `{
         },
         "/store/repos/sync": {
             "post": {
-                "description": "从远端拉取并同步仓库内应用清单",
+                "description": "创建仓库同步后台任务并立即返回 task_id；前端轮询 /tasks/{id} 查看步骤、进度与日志，不再等待同步结束",
                 "produces": [
                     "application/json"
                 ],
@@ -15522,7 +15522,7 @@ const docTemplate = `{
                 "summary": "同步应用仓库",
                 "responses": {
                     "200": {
-                        "description": "操作成功",
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -23182,17 +23182,25 @@ const docTemplate = `{
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "登录后获取的 Token，格式：Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "5.2.11",
+	Host:             "localhost:12395",
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
+	Title:            "GoPanel API Documentation",
+	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

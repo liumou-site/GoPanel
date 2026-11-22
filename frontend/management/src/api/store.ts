@@ -65,8 +65,9 @@ export function deleteStoreRepo(id: number) {
   });
 }
 
+/** 创建仓库同步后台任务（不传 id 同步全部），返回 task_id 供进度弹窗轮询 */
 export function syncStoreRepo(id?: number) {
-  return request<{ apps: number }>({
+  return request<{ task_id: string }>({
     url: "/store/repos/sync",
     method: "POST",
     params: id ? { id } : undefined,

@@ -24,7 +24,9 @@ var sizeValueRE = regexp.MustCompile(`(?i)^(\d+(\.\d+)?\s*([kmgt](i?b)?)?|infini
 // 历史日志，属于误操作而非运维策略，直接拦下。
 const sizeMinBytes = 1 << 20
 
-// validateSize 校验并归一化必填容量字面量（去空白；小写单位）。
+// validateSize 校验并归一化容量字面量（去空白；大写单位）。
+// systemd 的 size 解析后缀大小写敏感，只认 K/M/G/T（1024 进制），
+// 归一化后要能同时用于 journald.conf 的键值和 journalctl --vacuum-size。
 func validateSize(raw string, required bool) (string, error) {
 	value := strings.TrimSpace(raw)
 	if value == `` {
@@ -42,7 +44,23 @@ func validateSize(raw string, required bool) (string, error) {
 	if bytes := sizeToBytes(value); bytes < sizeMinBytes {
 		return ``, fmt.Errorf(`容量值过小（至少 1M，过小会让 journald 不保留历史日志）: %s`, value)
 	}
-	return strings.ToLower(strings.Join(strings.Fields(value), ``)), nil
+	return systemdSizeLiteral(value), nil
+}
+
+// systemdSizeLiteral 把已校验的容量字面量转成 systemd 可解析形态。
+// systemd 的 parse_size 后缀大小写敏感，只认 K/M/G/T/P/E（1024 进制），
+// 小写后缀（如 2g）与 iB 变体（如 2GiB）都会被拒；这里统一成大写单字母
+// 单位，infinity 是 journald 特有的无上限字面量，原样保留。
+func systemdSizeLiteral(value string) string {
+	normalized := strings.ToLower(strings.Join(strings.Fields(value), ``))
+	if normalized == `infinity` {
+		return normalized
+	}
+	idx := strings.IndexAny(normalized, `kmgt`)
+	if idx < 0 {
+		return normalized // 裸字节数
+	}
+	return normalized[:idx] + strings.ToUpper(normalized[idx:idx+1])
 }
 
 // sizeToBytes 容量字面量换算成字节数（K=1024，G=1024³；已通过正则校验）。
@@ -93,13 +111,22 @@ func JournalSave(in JournalSaveInput) error {
 	if err := writeJournalDropIn(journaldDropInFile, maxUse, keepFree); err != nil {
 		return err
 	}
-	if in.Vacuum {
+	// infinity 是「不设上限」，没有可按之清理的目标体积，journalctl 也不
+	// 接受它作为 vacuum-size；跳过清理，配置与重启照常执行。
+	var vacuumErr error
+	if in.Vacuum && maxUse != `infinity` {
 		if out, err := execOutput(`journalctl`, `--vacuum-size=`+maxUse); err != nil {
-			// 清理失败不阻断：上限已落盘，重启后 journald 会自行淘汰旧日志
-			return fmt.Errorf(`上限已写入，但清理历史日志失败：%w（journalctl 输出：%s）`, err, strings.TrimSpace(out))
+			// 清理失败不阻断重启：上限已落盘，重启后 journald 会按新上限淘汰旧日志
+			vacuumErr = fmt.Errorf(`清理历史日志失败（journalctl 输出：%s）：%w`, strings.TrimSpace(out), err)
 		}
 	}
-	return restartJournald()
+	if err := restartJournald(); err != nil {
+		return err
+	}
+	if vacuumErr != nil {
+		return fmt.Errorf(`上限已写入并生效，但%s`, vacuumErr)
+	}
+	return nil
 }
 
 // writeJournalDropIn 写面板代管的 journald drop-in（目录 0750 / 文件 0600：

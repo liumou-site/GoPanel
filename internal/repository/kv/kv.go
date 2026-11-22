@@ -65,9 +65,17 @@ func (r *Repo) GetByKey(typ, key string) (*kvdata.KV, error) {
 		return nil, err
 	}
 	m := &kvdata.KV{}
-	// key 为 mysql 保留字，用 map 条件让 GORM 按方言引用列名
-	if err = dbx.Where(map[string]interface{}{`type`: typ, `key`: key}).First(m).Error; err != nil {
-		return nil, err
+	// key 为 mysql 保留字，用 map 条件让 GORM 按方言引用列名。
+	// 用 Find + RowsAffected 代替 First：First 查不到时 GORM 会把
+	// ErrRecordNotFound 当错误打到日志里，而可选键（如 agent 的 apikey /
+	// node_uuid）未配置是正常状态，每轮探测都刷一条会让日志失真。
+	// 对外仍返回 gorm.ErrRecordNotFound，调用方语义不变。
+	tx := dbx.Where(map[string]interface{}{`type`: typ, `key`: key}).Limit(1).Find(m)
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
 	}
 	return m, nil
 }

@@ -106,6 +106,8 @@ const (
 	OperateBackup = `backup`
 	// OperateRestore 恢复（备份中心：从备份包还原目标）
 	OperateRestore = `restore`
+	// OperateRepoSync 应用商店仓库源同步（拉取索引与应用清单）
+	OperateRepoSync = `repo_sync`
 	// OperateDesktopSetup 远程桌面一键快捷配置（Debian/Ubuntu 安装依赖与写配置）
 	OperateDesktopSetup = `desktop_setup`
 )

@@ -6,12 +6,15 @@ package hostconfig
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
-// TestValidateSize 容量字面量：合法形态归一化（去空白、小写单位），
+// TestValidateSize 容量字面量：合法形态归一化（去空白、大写单位），
 // 非法形态与过小值拒绝；必填 / 可选两种口径分开验。
+// 归一化结果必须能直接用于 journald.conf 与 journalctl --vacuum-size：
+// systemd 的 parse_size 后缀大小写敏感，只认 K/M/G/T，不接受 GiB。
 func TestValidateSize(t *testing.T) {
 	for _, tc := range []struct {
 		raw   string
@@ -19,11 +22,13 @@ func TestValidateSize(t *testing.T) {
 		fails bool
 		biz   string
 	}{
-		{raw: `1G`, want: `1g`},
-		{raw: ` 512M `, want: `512m`},
-		{raw: `2GiB`, want: `2gib`},
-		{raw: `10M`, want: `10m`}, // 纯数字字节形态另验（见下方 1024 拒绝）
-		{raw: `1.5g`, want: `1.5g`},
+		{raw: `1G`, want: `1G`},
+		{raw: ` 512M `, want: `512M`},
+		{raw: `2g`, want: `2G`},   // 小写输入必须转成大写，否则 journalctl 报 Failed to parse vacuum size
+		{raw: `2GiB`, want: `2G`}, // iB 变体 systemd 不认，按 1024 进制折算成 G
+		{raw: `2MB`, want: `2M`},
+		{raw: `10M`, want: `10M`}, // 纯数字字节形态另验（见下方 1024 拒绝）
+		{raw: `1.5g`, want: `1.5G`},
 		{raw: `Infinity`, want: `infinity`},
 		{raw: ``, want: ``, biz: `optional`}, // 非必填：空 = 不配置
 		{raw: `abc`, fails: true},
@@ -103,7 +108,7 @@ SystemKeepFree=1G
 func TestWriteJournalDropIn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), `conf.d`, `gopanel.conf`)
 
-	if err := writeJournalDropIn(path, `1g`, ``); err != nil {
+	if err := writeJournalDropIn(path, `1G`, ``); err != nil {
 		t.Fatalf("写入失败: %v", err)
 	}
 	data, err := os.ReadFile(path) // #nosec G304 -- 测试读刚落盘的临时文件
@@ -111,7 +116,7 @@ func TestWriteJournalDropIn(t *testing.T) {
 		t.Fatalf("读回失败: %v", err)
 	}
 	text := string(data)
-	for _, want := range []string{`[Journal]`, `SystemMaxUse=1g`} {
+	for _, want := range []string{`[Journal]`, `SystemMaxUse=1G`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("drop-in 缺少 %q: %s", want, text)
 		}
@@ -123,16 +128,17 @@ func TestWriteJournalDropIn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat 失败: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows 不保留 Unix 权限位，0600 断言只在类 Unix 上有效
+	if runtime.GOOS != `windows` && info.Mode().Perm() != 0o600 {
 		t.Fatalf("drop-in 权限应为 0600，实际 %v", info.Mode().Perm())
 	}
 
 	// 配了 keepFree 时应一起写入
-	if err = writeJournalDropIn(path, `1g`, `512m`); err != nil {
+	if err = writeJournalDropIn(path, `1G`, `512M`); err != nil {
 		t.Fatalf("写入失败: %v", err)
 	}
 	data, _ = os.ReadFile(path) // #nosec G304 -- 同上
-	if !strings.Contains(string(data), `SystemKeepFree=512m`) {
+	if !strings.Contains(string(data), `SystemKeepFree=512M`) {
 		t.Errorf("配置了 SystemKeepFree 应写入: %s", data)
 	}
 }

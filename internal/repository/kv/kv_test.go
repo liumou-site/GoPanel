@@ -1,6 +1,7 @@
 package kv
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -8,6 +9,8 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/store"
+
+	"gorm.io/gorm"
 )
 
 func newTestEnv(t *testing.T) {
@@ -83,6 +86,23 @@ func TestKVCRUD(t *testing.T) {
 	}
 	if _, err := repo.Get(item.Id); err == nil {
 		t.Fatal("删除后应查不到")
+	}
+}
+
+// TestKVNotFoundSemantics 可选键未配置是正常状态：对外仍保持
+// ErrRecordNotFound 语义（GetByKey），但 GetByKeyOptional / GetValue 吞掉它。
+func TestKVNotFoundSemantics(t *testing.T) {
+	newTestEnv(t)
+	repo := New()
+
+	if _, err := repo.GetByKey(`nodeagent`, `apikey`); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("GetByKey 未找到应返回 ErrRecordNotFound，实际: %v", err)
+	}
+	if row, err := repo.GetByKeyOptional(`nodeagent`, `apikey`); err != nil || row != nil {
+		t.Fatalf("GetByKeyOptional 未找到应返回 (nil, nil)，实际: %+v %v", row, err)
+	}
+	if value, ok, err := repo.GetValue(`nodeagent`, `node_uuid`); err != nil || ok || value != `` {
+		t.Fatalf("GetValue 未找到应返回 (\"\", false, nil)，实际: %q %v %v", value, ok, err)
 	}
 }
 

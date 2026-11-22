@@ -45,6 +45,8 @@ export function useStore() {
   const [rows, setRows] = useState<StoreAppItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  /** 仓库同步后台任务 ID：创建成功即打开进度弹窗，任务执行不阻塞请求 */
+  const [syncTaskId, setSyncTaskId] = useState("");
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState(ALL_CATEGORY);
   const [appType, setAppType] = useState(ALL_TYPE);
@@ -180,50 +182,26 @@ export function useStore() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const sync = useCallback(async () => {
+  /** 创建仓库同步后台任务：接口立即返回 task_id，进度由 TaskProgress 轮询 */
+  const sync = useCallback(async (id?: number) => {
     setSyncing(true);
     try {
-      const res = await syncStoreRepo();
-      message.success(`同步完成，共 ${res.apps} 个应用`);
-      const data = await loadOverview();
-      loadApps(
-        keyword,
-        category,
-        appType,
-        channel,
-        archOnly,
-        data?.arch || hostArch,
-        author,
-        upgradableOnly,
-        1,
-        pageSize,
-        sortBy,
-      );
+      const res = await syncStoreRepo(id);
+      setSyncTaskId(res.task_id);
     } catch (err) {
-      message.error(reportError(err, "同步商店失败"));
+      message.error(reportError(err, "创建仓库同步任务失败"));
     } finally {
       setSyncing(false);
     }
-  }, [
-    archOnly,
-    author,
-    category,
-    appType,
-    channel,
-    hostArch,
-    keyword,
-    loadApps,
-    loadOverview,
-    pageSize,
-    sortBy,
-    upgradableOnly,
-  ]);
+  }, []);
 
   return {
     overview,
     rows,
     loading,
     syncing,
+    syncTaskId,
+    setSyncTaskId,
     keyword,
     category,
     appType,

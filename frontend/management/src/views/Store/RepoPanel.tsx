@@ -7,7 +7,6 @@ import {
   deleteStoreRepo,
   editStoreRepo,
   getStoreRepoList,
-  syncStoreRepo,
 } from "@/api/store";
 import type { StoreRepoFormData } from "@/types/store/request";
 import type { StoreRepoItem } from "@/types/store/response";
@@ -15,7 +14,14 @@ import { reportError } from "@/utils/error";
 import { RepoColumns } from "./RepoColumns";
 import RepoFormModal from "./RepoFormModal";
 
-export default function RepoPanel({ onChanged }: { onChanged: () => void }) {
+export default function RepoPanel({
+  onChanged,
+  onSync,
+}: {
+  onChanged: () => void;
+  /** 创建同步后台任务（由页面统一展示任务进度弹窗） */
+  onSync: (id?: number) => Promise<void>;
+}) {
   const [rows, setRows] = useState<StoreRepoItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -92,15 +98,13 @@ export default function RepoPanel({ onChanged }: { onChanged: () => void }) {
     }
   };
 
+  /** 只负责创建任务，真正的同步在后台执行；弹窗由页面层统一展示 */
   const handleSync = async (record?: StoreRepoItem) => {
     setSyncing(true);
     try {
-      const res = await syncStoreRepo(record?.id);
-      message.success(`同步完成，共 ${res.apps} 个应用`);
-      load();
-      onChanged();
+      await onSync(record?.id);
     } catch (err) {
-      message.error(reportError(err, "同步仓库失败"));
+      message.error(reportError(err, "创建同步任务失败"));
     } finally {
       setSyncing(false);
     }
