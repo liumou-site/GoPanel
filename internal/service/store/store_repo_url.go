@@ -12,7 +12,10 @@ package service
 
 import (
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
@@ -110,4 +113,63 @@ func (s *StoreService) repoFileURL(app *storedata.App) string {
 		return file
 	}
 	return storeRepoRawURL(s.repoByKey(app.RepoKey), file)
+}
+
+// storeRepoBranchLabel 返回仓库源实际使用的分支（未填写时取缺省分支），仅用于日志展示。
+func storeRepoBranchLabel(repo *storedata.Repo) string {
+	if repo == nil {
+		return defaultStoreBranch
+	}
+	branch := strings.TrimSpace(repo.Branch)
+	if branch == `` {
+		return defaultStoreBranch
+	}
+	return branch
+}
+
+// storeRepoFileLabel 返回仓库源中某文件的读取地址（远端 URL 或本地路径），仅用于日志展示。
+// 与 fetchStoreFileContext 的地址换算保持一致，超时时可直接看出卡在哪个文件。
+func storeRepoFileLabel(repo *storedata.Repo, rel string) string {
+	if isStoreRemoteURL(rel) {
+		return rel
+	}
+	if repo == nil {
+		return rel
+	}
+	if repo.IsRemote() {
+		return resolveStoreRemoteURL(repo.IndexURL(), repo.Branch, rel)
+	}
+	dir, err := filepath.Abs(strings.TrimRight(strings.TrimSpace(repo.URL), `/`))
+	if err != nil {
+		return repo.URL
+	}
+	if rel == `` {
+		return filepath.Join(dir, storeIndexFile)
+	}
+	return filepath.Join(dir, filepath.FromSlash(rel))
+}
+
+// storeEntryLabel 返回索引条目的日志名称（优先 ident，其次展示名，最后描述文件名）。
+func storeEntryLabel(entry StoreEntry) string {
+	for _, value := range []string{entry.Ident, entry.Name, entry.File} {
+		if label := strings.TrimSpace(value); label != `` {
+			return label
+		}
+	}
+	return `未命名应用`
+}
+
+// isStoreRemoteURL 判断索引条目是否为应用自注册文件的绝对地址
+func isStoreRemoteURL(value string) bool {
+	lower := strings.ToLower(strings.TrimSpace(value))
+	return strings.HasPrefix(lower, `http://`) || strings.HasPrefix(lower, `https://`)
+}
+
+// storeFileModTime 读取文件修改时间（失败返回零值，不阻断同步）
+func storeFileModTime(file string) time.Time {
+	info, err := os.Stat(file)
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
 }

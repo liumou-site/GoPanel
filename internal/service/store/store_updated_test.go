@@ -70,7 +70,7 @@ func TestFetchStoreFileAbsoluteURL(t *testing.T) {
 
 	repo := &storedata.Repo{URL: `https://example.com/store`, Enabled: `1`}
 	repo.ApplyDefaults()
-	raw, err := (&StoreService{}).fetchStoreFileContext(context.Background(), repo, server.URL+`/GoPanel.toml`)
+	raw, err := (&StoreService{}).fetchStoreFileAt(context.Background(), repo, server.URL+`/GoPanel.toml`, ``)
 	if err != nil {
 		t.Fatalf("按绝对地址拉取失败: %v", err)
 	}

@@ -3,8 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"path"
@@ -20,10 +18,6 @@ import (
 	"github.com/pelletier/go-toml/v2"
 	"go.uber.org/zap"
 )
-
-// storeHTTPTimeout 单次远端请求超时（索引 + 单个应用文件）。
-// 源级总超时由 storeSourceTimeout 控制（120 秒），本值只负责兜住单次请求。
-const storeHTTPTimeout = 120 * time.Second
 
 // storeIndexFile 仓库根目录的索引文件名
 const storeIndexFile = `index.toml`
@@ -63,9 +57,10 @@ type StoreRaw struct {
 	ModTime time.Time // 文件修改时间（本地目录取 mtime，远端取 Last-Modified，取不到为零值）
 }
 
-// loadStoreIndexContext 在给定上下文内拉取并解析索引文件。
-func (s *StoreService) loadStoreIndexContext(ctx context.Context, repo *storedata.Repo) (*StoreIndex, *StoreRaw, error) {
-	raw, err := s.fetchStoreFileContext(ctx, repo, ``)
+// loadStoreIndexAt 从浅克隆缓存（localRoot 非空）或仓库源加载索引文件。
+func (s *StoreService) loadStoreIndexAt(ctx context.Context, repo *storedata.Repo,
+	localRoot string) (*StoreIndex, *StoreRaw, error) {
+	raw, err := s.fetchStoreFileAt(ctx, repo, ``, localRoot)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -79,16 +74,19 @@ func (s *StoreService) loadStoreIndexContext(ctx context.Context, repo *storedat
 	return idx, raw, nil
 }
 
-// fetchStoreFileContext 在给定上下文内拉取仓库源中的指定文件（rel 为空表示索引文件）。
-// rel 可以是仓库内相对路径，也可以是应用自注册文件（GoPanel.toml）的绝对地址，
-// 后者用于「索引指向各应用仓库」的注册方式。
-func (s *StoreService) fetchStoreFileContext(ctx context.Context, repo *storedata.Repo, rel string) (*StoreRaw, error) {
+// fetchStoreFileAt 优先从浅克隆缓存（localRoot 非空）读取仓库内文件；
+// 应用自注册的绝对地址仍走 HTTP，确保远端自注册条目不被缓存目录遮蔽。
+func (s *StoreService) fetchStoreFileAt(ctx context.Context, repo *storedata.Repo,
+	rel, localRoot string) (*StoreRaw, error) {
 	if isStoreRemoteURL(rel) {
 		data, modTime, err := httpGetBytesContext(ctx, rel)
 		if err != nil {
 			return nil, err
 		}
 		return &StoreRaw{BaseURL: rel, Data: data, ModTime: modTime}, nil
+	}
+	if localRoot != `` {
+		return readStoreFileFromDir(localRoot, rel)
 	}
 	if repo.IsRemote() {
 		base := repo.IndexURL()
@@ -99,35 +97,43 @@ func (s *StoreService) fetchStoreFileContext(ctx context.Context, repo *storedat
 		}
 		return &StoreRaw{BaseURL: base, Data: data, ModTime: modTime}, nil
 	}
-	dir, err := filepath.Abs(strings.TrimRight(strings.TrimSpace(repo.URL), `/`))
+	return readStoreFileFromDir(repo.URL, rel)
+}
+
+// readStoreFileFromDir 从本地目录（仓库源目录或浅克隆缓存）读取索引/应用描述。
+func readStoreFileFromDir(dir, rel string) (*StoreRaw, error) {
+	absDir, err := filepath.Abs(strings.TrimRight(strings.TrimSpace(dir), `/`))
 	if err != nil {
 		return nil, berrors.ErrInvalidInput
 	}
-	file := filepath.Join(dir, storeIndexFile)
-	if rel != `` {
-		file = filepath.Join(dir, filepath.FromSlash(rel))
+	file, err := storeRepoFilePath(absDir, rel)
+	if err != nil {
+		return nil, err
 	}
 	// #nosec G304 -- 路径为商店仓库清单文件（工作目录内固定文件名）
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, fmt.Errorf(`读取仓库文件 %s 失败: %w`, file, err)
 	}
-	return &StoreRaw{BaseURL: dir, Data: data, ModTime: storeFileModTime(file)}, nil
+	return &StoreRaw{BaseURL: absDir, Data: data, ModTime: storeFileModTime(file)}, nil
 }
 
-// isStoreRemoteURL 判断索引条目是否为应用自注册文件的绝对地址
-func isStoreRemoteURL(value string) bool {
-	lower := strings.ToLower(strings.TrimSpace(value))
-	return strings.HasPrefix(lower, `http://`) || strings.HasPrefix(lower, `https://`)
-}
-
-// storeFileModTime 读取文件修改时间（失败返回零值，不阻断同步）
-func storeFileModTime(file string) time.Time {
-	info, err := os.Stat(file)
-	if err != nil {
-		return time.Time{}
+// storeRepoFilePath 拼出仓库内文件路径，并拒绝越出仓库根的相对路径与符号链接，
+// 避免远端索引用 ../ 或软链读取缓存目录之外的本地文件。
+func storeRepoFilePath(absDir, rel string) (string, error) {
+	file := filepath.Join(absDir, storeIndexFile)
+	if rel != `` {
+		file = filepath.Join(absDir, filepath.FromSlash(rel))
 	}
-	return info.ModTime()
+	resolved := file
+	if real, err := filepath.EvalSymlinks(file); err == nil {
+		resolved = real
+	}
+	sub, err := filepath.Rel(absDir, resolved)
+	if err != nil || sub == `..` || strings.HasPrefix(sub, `..`+string(os.PathSeparator)) {
+		return ``, fmt.Errorf(`仓库文件 %s 越出仓库根目录`, rel)
+	}
+	return file, nil
 }
 
 // resolveStoreRemoteURL 把仓库文件相对路径解析为远端绝对地址（rel 为空表示索引文件）。
@@ -194,45 +200,6 @@ func trimStoreIndexFile(sub string) string {
 	default:
 		return strings.Trim(sub, `/`)
 	}
-}
-
-// httpGetBytesContext 在给定上下文内发起 GET 请求并读取完整响应体
-// （限制最大 4MiB，避免异常内容打爆内存）。同时返回响应的 Last-Modified
-// （取不到返回零值），供「最后更新时间」回退使用。
-func httpGetBytesContext(ctx context.Context, target string) ([]byte, time.Time, error) {
-	ctx, cancel := context.WithTimeout(ctx, storeHTTPTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil || resp == nil {
-		return nil, time.Time{}, fmt.Errorf(`请求 %s 失败: %w`, target, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, time.Time{}, fmt.Errorf(`请求 %s 返回 HTTP %d`, target, resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
-		return nil, time.Time{}, fmt.Errorf(`读取 %s 响应失败: %w`, target, err)
-	}
-	return data, lastModifiedTime(resp.Header), nil
-}
-
-// lastModifiedTime 解析响应头的 Last-Modified（缺失或格式异常时返回零值）
-func lastModifiedTime(header http.Header) time.Time {
-	value := strings.TrimSpace(header.Get(`Last-Modified`))
-	if value == `` {
-		return time.Time{}
-	}
-	parsed, err := http.ParseTime(value)
-	if err != nil {
-		return time.Time{}
-	}
-	return parsed
 }
 
 // logStoreWarn 统一记录商店同步过程中的非致命异常

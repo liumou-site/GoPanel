@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -139,118 +138,6 @@ func (s *StoreService) DeleteRepo(id uint) error {
 	}
 	logger.Info(`删除商店仓库源`, zap.Uint(`id`, id), zap.String(`name`, current.Name))
 	return nil
-}
-
-// SyncRepo 同步单个仓库源（拉取索引 → 逐个应用 → 落库缓存）。
-//
-// 单源同步最多尝试 4 次（首次 + 最多重试 3 次），每次重新计时 120 秒；
-// 全部失败才记录同步错误并返回，避免一次网络抖动让该源整天停留在旧数据。
-// 后台任务与静默同步共用这一实现，父 ctx 取消时立即停止且不再重试。
-func (s *StoreService) SyncRepo(repo *storedata.Repo) (int, error) {
-	return s.syncRepoWithContext(context.Background(), repo, nil)
-}
-
-// syncRepoWithContext 可取消的仓库同步：logf 非空时把重试过程写进任务日志。
-func (s *StoreService) syncRepoWithContext(ctx context.Context, repo *storedata.Repo,
-	logf func(string, ...any)) (int, error) {
-	if repo == nil {
-		return 0, fmt.Errorf(`仓库源为空，无法同步`)
-	}
-	var lastErr error
-	for attempt := 0; attempt <= storeSyncMaxRetries; attempt++ {
-		if err := ctx.Err(); err != nil {
-			return 0, err
-		}
-		if attempt > 0 {
-			msg := fmt.Sprintf(`商店仓库同步失败，准备重试（%d/%d）`, attempt+1, storeSyncMaxRetries+1)
-			if logf != nil {
-				logf(`%s：%v`, msg, lastErr)
-			}
-			logger.Warn(msg,
-				zap.String(`name`, repo.Name), zap.String(`url`, repo.URL),
-				zap.Int(`attempt`, attempt+1), zap.Int(`max_attempts`, storeSyncMaxRetries+1),
-				zap.Error(lastErr))
-		}
-		attemptCtx, cancel := context.WithTimeout(ctx, storeSourceTimeout)
-		count, err := s.syncRepoOnce(attemptCtx, repo)
-		cancel()
-		if err == nil {
-			return count, nil
-		}
-		lastErr = err
-		if ctx.Err() != nil {
-			return 0, ctx.Err()
-		}
-	}
-	s.recordSyncError(repo, lastErr)
-	return 0, lastErr
-}
-
-// syncRepoOnce 执行一次同步尝试（受 ctx 的源级超时约束）。
-func (s *StoreService) syncRepoOnce(ctx context.Context, repo *storedata.Repo) (int, error) {
-	index, raw, err := s.loadStoreIndexContext(ctx, repo)
-	if err != nil {
-		return 0, err
-	}
-	// 索引（index.toml）声明的唯一 KEY 优先于自动生成（TOML 配置定义、面板只读）
-	s.applyStoreIndexKey(repo, index.Key)
-	// 同步前 KEY 必须非空（应用登记与安装目录都依赖它），为空则按地址补齐
-	if strings.TrimSpace(repo.Key) == `` {
-		if keyErr := s.generateRepoKeyInto(repo); keyErr == nil {
-			if updErr := storereporepo.New().Update(repo); updErr != nil {
-				logStoreWarn(`写入仓库唯一 KEY 失败`, repo, updErr)
-			}
-		} else {
-			logStoreWarn(`生成仓库唯一 KEY 失败`, repo, keyErr)
-		}
-	}
-	idents := make([]string, 0, len(index.Apps))
-	synced := 0
-	// 官方商店的应用会被补写默认自定义网络（见 store_network_official.go）：
-	// 补了什么写进同步日志，免得用户对着编排里多出来的 networks 段发懵
-	if isOfficialStoreRepo(repo) {
-		logger.Info(`官方商店同步：应用描述将补写默认自定义网络`,
-			zap.String(`network`, officialStoreNetworkNoteOf()))
-	}
-	for _, entry := range index.Apps {
-		if err := ctx.Err(); err != nil {
-			return 0, fmt.Errorf(`仓库同步超过 %s：%w`, storeSourceTimeout, err)
-		}
-		spec, specErr := s.fetchStoreAppContext(ctx, repo, raw, entry)
-		if specErr != nil {
-			// 超时后继续处理剩余应用只会把「部分写入」当成成功，直接让整次尝试失败并重试
-			if ctx.Err() != nil {
-				return 0, fmt.Errorf(`仓库同步超过 %s：%w`, storeSourceTimeout, ctx.Err())
-			}
-			logStoreWarn(`同步商店应用失败`, repo, specErr)
-			continue
-		}
-		if spec.Ident == `` {
-			spec.Ident = strings.TrimSpace(entry.Ident)
-		}
-		if spec.Ident == `` {
-			continue
-		}
-		idents = append(idents, spec.Ident)
-		if err := storeapprepo.New().Upsert(s.specToModel(repo.Key, spec, entry)); err != nil {
-			logStoreWarn(`写入商店应用失败`, repo, err)
-			continue
-		}
-		// 同步阶段持久化实际镜像 tag（制品库查询失败则清空，展示回退注册版本）
-		s.refreshStoreImageTag(repo.Key, spec)
-		synced++
-	}
-	if err := ctx.Err(); err != nil {
-		return 0, fmt.Errorf(`仓库同步超过 %s：%w`, storeSourceTimeout, err)
-	}
-	if err := storeapprepo.New().DeleteByRepoKeyExcept(repo.Key, idents); err != nil {
-		logStoreWarn(`清理商店过期应用失败`, repo, err)
-	}
-	if err := storereporepo.New().UpdateSyncState(repo.Id, synced, ``); err != nil {
-		logStoreWarn(`更新仓库同步状态失败`, repo, err)
-	}
-	logger.Info(`商店仓库同步完成`, zap.String(`name`, repo.Name), zap.Int(`apps`, synced))
-	return synced, nil
 }
 
 // syncRepoQuietly 后台静默同步（新增仓库源时使用）

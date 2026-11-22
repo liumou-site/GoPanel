@@ -5,7 +5,7 @@
 //   - 启动时只同步「从未同步或已超过一天」的源，避免频繁重启变成连发请求；
 //   - 之后每小时检查一次，只同步到期（距上次成功同步满 24 小时）的源；
 //   - 单个源失败不影响其它源，且该源 24 小时内不再自动重试；
-//   - 单源同步由 SyncRepo 负责「最多重试 3 次、单次 120 秒超时」。
+//   - 单源同步由 SyncRepo 负责「最多重试 3 次，不设源级总超时」。
 package service
 
 import (
@@ -28,10 +28,6 @@ const (
 	// storeSyncMaxRetries 单源首次失败后最多再重试 3 次（含首次共 4 次尝试）。
 	storeSyncMaxRetries = 3
 )
-
-// storeSourceTimeout 单源单次同步的最大耗时（含索引与全部应用描述拉取）。
-// 变量而非常量，便于单测缩短超时验证重试逻辑。
-var storeSourceTimeout = 120 * time.Second
 
 // storeAutoSyncOnce 保证进程内只有一条每日同步循环。
 var storeAutoSyncOnce sync.Once

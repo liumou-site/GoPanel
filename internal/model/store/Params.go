@@ -25,6 +25,21 @@ func (q *RepoQueryRequest) Normalize() {
 	}
 }
 
+// CheckoutSource 仓库浅克隆来源（地址、分支与仓库内子目录）。
+type CheckoutSource struct {
+	URL    string
+	Branch string
+	Subdir string
+}
+
+// CheckoutRepoParams 仓库浅克隆参数。
+type CheckoutRepoParams struct {
+	Repo   *Repo
+	Source CheckoutSource
+	Root   string
+	Logf   func(format string, args ...any)
+}
+
 // StoreSortInstalls 按安装次数排序（统计端数据；未接统计端时排序不生效）
 const StoreSortInstalls = `installs`
 

@@ -13,19 +13,26 @@ import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
-// fetchStoreAppContext 在给定上下文内拉取并解析索引中声明的一个应用。
-func (s *StoreService) fetchStoreAppContext(ctx context.Context, repo *storedata.Repo, raw *StoreRaw, entry StoreEntry) (*StoreAppSpec, error) {
+// storeAppLoad 应用描述的加载来源：仓库信息、索引文件元数据与可选的浅克隆目录。
+type storeAppLoad struct {
+	repo      *storedata.Repo
+	raw       *StoreRaw
+	localRoot string
+}
+
+// fetchStoreAppAt 优先从浅克隆缓存（load.localRoot 非空）读取应用描述。
+func (s *StoreService) fetchStoreAppAt(ctx context.Context, load storeAppLoad, entry StoreEntry) (*StoreAppSpec, error) {
 	file := strings.TrimSpace(entry.File)
 	if file == `` {
 		file = entry.Ident + `.toml`
 	}
-	appRaw, err := s.fetchStoreFileContext(ctx, repo, file)
+	appRaw, err := s.fetchStoreFileAt(ctx, load.repo, file, load.localRoot)
 	if err != nil {
 		return nil, err
 	}
 	// 官方商店的应用描述由面板补写默认自定义网络（应用作者自己声明了网络时
 	// 原样保留），随同步落到本地库；此后安装走的是同一份描述，没有特殊分支。
-	appRaw.Data = applyOfficialStoreNetwork(appRaw.Data, isOfficialStoreRepo(repo))
+	appRaw.Data = applyOfficialStoreNetwork(appRaw.Data, isOfficialStoreRepo(load.repo))
 	spec, err := ParseStoreApp(appRaw.Data)
 	if err != nil {
 		return nil, err
@@ -37,7 +44,7 @@ func (s *StoreService) fetchStoreAppContext(ctx context.Context, repo *storedata
 		spec.Name = entry.Name
 	}
 	// 最后更新时间：描述里声明的 updated 优先，其次描述文件时间、索引文件时间、同步时刻
-	spec.UpdatedAt = resolveStoreUpdatedAt(spec, appRaw.ModTime, raw.ModTime, time.Now())
+	spec.UpdatedAt = resolveStoreUpdatedAt(spec, appRaw.ModTime, load.raw.ModTime, time.Now())
 	spec.Raw = appRaw.Data
 	return spec, nil
 }

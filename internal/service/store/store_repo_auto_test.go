@@ -84,32 +84,27 @@ func TestSyncRepoCancelStopsRetries(t *testing.T) {
 	}
 }
 
-// TestSyncRepoRetriesThenGivesUp 单源同步超时后按「首次 + 3 次重试」执行，
-// 全部失败才返回错误并把失败原因落到仓库源状态。
+// TestSyncRepoRetriesThenGivesUp 单源请求失败后按「首次 + 3 次重试」执行，
+// 全部失败才返回错误并把失败原因落到仓库源状态（不设源级总超时）。
 func TestSyncRepoRetriesThenGivesUp(t *testing.T) {
 	newStoreTestEnv(t)
 
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
-		time.Sleep(200 * time.Millisecond)
-		_, _ = w.Write([]byte(`schema = "gopanel.store/v1"`))
+		http.Error(w, `boom`, http.StatusBadGateway)
 	}))
 	defer server.Close()
 
-	oldTimeout := storeSourceTimeout
-	storeSourceTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { storeSourceTimeout = oldTimeout })
-
 	repo := &storedata.Repo{
 		Id:      1,
-		Name:    `超时测试源`,
+		Name:    `失败测试源`,
 		URL:     server.URL,
 		Branch:  `main`,
 		Enabled: `1`,
 	}
 	if _, err := (&StoreService{}).SyncRepo(repo); err == nil {
-		t.Fatal("单源持续超时应返回错误")
+		t.Fatal("单源持续失败应返回错误")
 	}
 	if got := requests.Load(); got != int32(storeSyncMaxRetries+1) {
 		t.Fatalf("请求次数 = %d, want %d（首次 + %d 次重试）", got, storeSyncMaxRetries+1, storeSyncMaxRetries)

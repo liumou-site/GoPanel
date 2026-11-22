@@ -17,7 +17,7 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.10.18"
+gvt_version = "1.10.29"
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -125,6 +125,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 # 命令（如 go、staticcheck）
 # Command (e.g. go, staticcheck)
 command = "go"
@@ -174,6 +183,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 # 命令（如 go、staticcheck）
 # Command (e.g. go, staticcheck)
 command = "go"
@@ -221,6 +239,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 # 入口包路径（如 ./cmd/...、./internal/...、./pkg/...）
 # Entry point packages (e.g. ./cmd/..., ./internal/..., ./pkg/...)
 entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
@@ -231,16 +258,18 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 # 安装：go install go.uber.org/nilaway/cmd/nilaway@latest
 # NilAway: run nilaway to detect potential nil dereferences (skipped automatically if tool not installed).
 # 安装方法：go install go.uber.org/nilaway/cmd/nilaway@latest
+# 默认按子目录分批执行（split_dirs = false 可关闭）：NilAway 是跨包全程序分析，
+# 整仓一次跑的内存峰值会与其它检查项叠加打爆主机；分批后每次只加载一个子目录。
+# 分批时自动用 go.mod 的 module 路径作为 -include-pkgs，只分析本项目代码
+# （官方推荐；可用 include_pkgs 显式覆盖）。
+# By default NilAway runs one subdirectory at a time (split_dirs = false disables it) to cap
+# peak memory; -include-pkgs is derived from go.mod (override with include_pkgs).
 # 示例 / Example:
 #   enabled = true
+#   split_dirs = false
+#   include_pkgs = "example.com/app"
 # 是否启用 / Enabled
 enabled = true
-# 测试文件不参与 nil 风险门禁（59 条均来自测试辅助代码，不随二进制发布）；
-# 生产代码的潜在 nil 解引用照常按 finding 处理。
-# Test files are excluded from the nil-safety gate (all 59 came from test helpers and are
-# not shipped); production findings are still reported and must be handled.
-command = "nilaway"
-args = ["-exclude-test-files", "./..."]
 # 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
 # 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
 # 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
@@ -255,6 +284,24 @@ args = ["-exclude-test-files", "./..."]
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = false
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
+# 命令（如 go、staticcheck）
+# Command (e.g. go, staticcheck)
+command = "nilaway"
+# 命令参数
+# Command arguments
+args = ["-exclude-test-files", "./..."]
+# public 仅在 __misc__ 构建标签下编译（embed 资源），按普通包分析会因
+# “build constraints exclude all Go files” 误报，故不参与空指针检查。
+exclude_dirs = ["public"]
 
 [go_test]
 # Go 测试检查 / Go test
@@ -280,6 +327,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 
 [go_unparam]
 # 未使用参数检查 / Go unparam
@@ -381,6 +437,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 
 [goimports]
 # goimports 导入分组检查 / goimports
@@ -406,6 +471,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 
 [gosec]
 # gosec 安全扫描 / gosec security scan
@@ -431,6 +505,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 
 [gohawk]
 # gohawk 资源/并发缺陷分析 / gohawk resource & concurrency analysis
@@ -464,6 +547,15 @@ enabled = true
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 
 [govulncheck]
 # govulncheck 依赖漏洞扫描 / govulncheck vulnerability scan
@@ -511,6 +603,15 @@ timeout = 300
 # Set mem_cap = false (or a 0 percent) to disable the cap for this check.
 mem_cap = true
 mem_cap_percent = 80
+# 最低可用内存门槛（GiB）：可用内存低于它时，这一项**本轮不执行**。
+# - 只影响上面那批「会起编译器 / 分析器」的检查项；不写 = 默认 8 GiB；
+# - 写小于 8 GiB 的值（含 0）一律按 8 GiB 执行 —— 地板不可下调，否则挡不住「卡死」；
+# - 跳过的项不算通过、也不阻断提交，但会在本轮结束时被点名（别当成通过）。
+# Min available memory (GiB): below it this check is not executed this round.
+# - Only for the compiler/analyzer checks above; unset = 8 GiB (default);
+# - Values below 8 GiB (including 0) are treated as 8 GiB — the floor cannot be lowered;
+# - A skipped check is not a pass and does not block, but is named at the end.
+min_available_memory_gb = 8
 
 [import_blacklist]
 # 导入黑名单检查 / Import blacklist
@@ -541,14 +642,8 @@ enabled = true
 # 该检查项失败时是否阻断提交（false = 只提示、不拦提交；默认 true）
 # Whether a failure of this check blocks the commit (false = advisory only; default true)
 blocking = false
-# 排除不适用的目录（前缀匹配）：
-#   · docs     —— swaggo/swag 生成的 docs.go（"DO NOT EDIT"），不是业务代码；
-#   · frontend —— go:embed 入口 embed.go，只暴露只读 FS，无业务逻辑可测；
-#   · internal/model/assetpack、internal/model/configsync —— 纯声明包（整包
-#     无任何 func，只有 struct / 常量 / 字段 tag），按规范「纯声明文件保持现状」，
-#     写测试只能断言「常量等于常量」，属于规范禁止的占位测试。
-# 规范要求「模板/生成物目录务必排除、纯声明文件保持现状」，以上均为该情形，
-# 不是为凑绿灯而豁免；其余有逻辑的目录一律补真实测试。
+# 排除目录（不参与此检查）
+# Directories excluded from this check
 exclude_dirs = ["docs", "frontend", "internal/model/assetpack", "internal/model/configsync"]
 
 [go_leak]
@@ -568,9 +663,6 @@ exclude_dirs = ["docs", "frontend", "internal/model/assetpack", "internal/model/
 #   enabled = true
 # 是否启用 / Enabled
 enabled = true
-# 排除装配包 internal/server：该包的测试会拉起完整引擎与面板常驻后台循环
-# （上游健康检查 / 证书续期 / DNS 连接调度 / AI 资产状态巡检 / 节点监控等），
-# goleak 快照必然命中这些「进程级常驻协程」，逐个 IgnoreTopFunction 既脆弱又
-# 掩盖真实问题。goroutine 泄露检测由 internal/app 的 TestMain 承担（应用级
-# 启动路径在那一层有测试覆盖），装配层按「明确排除优于静默通过」的原则处理。
+# 排除目录（不参与此检查）
+# Directories excluded from this check
 exclude_dirs = ["internal/server"]
