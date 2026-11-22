@@ -3,6 +3,7 @@
 package service
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,6 +74,31 @@ func TestStoreBinaryProbeVersion(t *testing.T) {
 	}
 	if *calls != 1 {
 		t.Fatalf(`缓存命中不应重复执行命令，实际调用 %d 次`, *calls)
+	}
+}
+
+// TestClearStoreBinaryVersionCache 更新成功后失效缓存，下一次探测必须重新
+// 执行命令（否则列表继续展示更新前的实际版本）。
+func TestClearStoreBinaryVersionCache(t *testing.T) {
+	workDir := t.TempDir()
+	writeFakeBinary(t, workDir, `pkg/app`)
+	calls := 0
+	old := storeBinaryVersionRunner
+	storeBinaryVersionRunner = func(int, string, ...string) gcsexec.Result {
+		calls++
+		return gcsexec.Result{Output: fmt.Sprintf(`app v0.%d.0`, calls)}
+	}
+	t.Cleanup(func() { storeBinaryVersionRunner = old })
+
+	if v, ok := storeBinaryProbeVersion(workDir, `pkg/app`, `-v`); !ok || v != `v0.1.0` {
+		t.Fatalf(`首次探测结果异常: v=%q ok=%v`, v, ok)
+	}
+	clearStoreBinaryVersionCache(workDir, `pkg/app`)
+	if v, ok := storeBinaryProbeVersion(workDir, `pkg/app`, `-v`); !ok || v != `v0.2.0` {
+		t.Fatalf(`清缓存后应重新探测: v=%q ok=%v`, v, ok)
+	}
+	if calls != 2 {
+		t.Fatalf(`清缓存后应重新执行探测，实际调用 %d 次`, calls)
 	}
 }
 

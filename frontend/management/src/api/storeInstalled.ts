@@ -36,6 +36,16 @@ export function getStoreInstalled(params: {
   });
 }
 
+/** 主动检测全部已安装应用更新：绕过服务端缓存重新探测实际版本 / 镜像摘要。
+ * binary 探测与 Docker 摘要检测可能耗时，关闭默认 15s 超时。 */
+export function checkStoreInstalledUpdates() {
+  return request<{ checked: number }>({
+    url: "/store/installed-updates/check",
+    method: "POST",
+    timeout: 0,
+  });
+}
+
 /** 更换已安装应用绑定的 AI 平台账户（后端重写 .env 与安装记录） */
 export function switchInstalledAIBinding(
   id: number,

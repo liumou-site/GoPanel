@@ -54,6 +54,24 @@ func (h *Handler) Installed(c *gin.Context) {
 	response.List(c, &response.ListParams{List: rows, Total: total, Page: req.Page, Size: req.Size})
 }
 
+// InstalledCheckUpdates 主动检测全部已安装应用的最新版本。
+//
+// @Summary 检查全部已安装应用更新
+// @Description 绕过列表缓存，重新探测二进制实际版本与 Docker 镜像摘要；完成后刷新列表即可看到一致结果
+// @Tags store
+// @Produce json
+// @Success 200 {object} response.Body{data=object} "操作成功"
+// @Router /store/installed-updates/check [post]
+func (h *Handler) InstalledCheckUpdates(c *gin.Context) {
+	checked, err := h.svc.CheckInstalledUpdates(c.Request.Context())
+	if err != nil {
+		_ = c.Error(err)
+		response.ServerError(c, "检查应用更新失败")
+		return
+	}
+	response.OK(c, gin.H{`checked`: checked})
+}
+
 // InstalledDetail 已安装应用详情。
 //
 // @Summary 已安装应用详情

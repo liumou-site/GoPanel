@@ -3,6 +3,7 @@ import { reportError } from "@/utils/error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Empty, Pagination, Space, Spin, message } from "antd";
 import {
+  checkStoreInstalledUpdates,
   getStoreInstalledDetail,
   powerStoreInstalled,
 } from "@/api/storeInstalled";
@@ -32,6 +33,8 @@ export default function InstalledPanel({
 }) {
   const list = useInstalledApps(refreshKey);
   const [acting, setActing] = useState<Record<number, string>>({});
+  /** 全部应用更新检测进行中：检测完成后再刷新列表，避免读到检测前的缓存值 */
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [detail, setDetail] = useState<StoreInstalledDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [logsItem, setLogsItem] = useState<StoreInstalledItem | null>(null);
@@ -101,6 +104,20 @@ export default function InstalledPanel({
     }
   };
 
+  /** 主动检测全部应用更新：服务端完成重探后刷新列表，卡片版本与预览保持一致 */
+  const handleCheckUpdates = async () => {
+    setCheckingUpdates(true);
+    try {
+      const { checked } = await checkStoreInstalledUpdates();
+      message.success(`已检查 ${checked} 个应用的更新`);
+    } catch (err) {
+      message.error(reportError(err, "检查更新失败"));
+    } finally {
+      setCheckingUpdates(false);
+      list.refresh();
+    }
+  };
+
   /** 查看安装记录详情（含渲染后的编排文件） */
   const handleDetail = async (record: StoreInstalledItem) => {
     setDetailLoading(true);
@@ -137,6 +154,8 @@ export default function InstalledPanel({
         onFilterChange={list.applyFilters}
         onReset={list.resetFilters}
         onRefresh={list.refresh}
+        onCheckUpdates={handleCheckUpdates}
+        checkingUpdates={checkingUpdates}
       />
       <Spin spinning={list.loading}>
         {list.rows.length === 0 ? (

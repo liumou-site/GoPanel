@@ -76,6 +76,26 @@ func storeBinaryProbeVersion(workDir, binaryPath, versionArg string) (string, bo
 	return version, version != ``
 }
 
+// clearStoreBinaryVersionCache 失效指定二进制的探测缓存（含不同 version_arg）。
+// 更新任务成功后调用：否则列表会沿用更新前的实际版本，与更新预览不一致。
+func clearStoreBinaryVersionCache(workDir, binaryPath string) {
+	workDir = absStorePath(workDir)
+	if workDir == `` || strings.TrimSpace(binaryPath) == `` {
+		return
+	}
+	abs, err := pathguard.EntryPath(workDir, storeBinaryResolveArch(binaryPath))
+	if err != nil {
+		return
+	}
+	prefix := abs + `#`
+	storeBinaryVersionCache.Range(func(key, _ any) bool {
+		if text, ok := key.(string); ok && strings.HasPrefix(text, prefix) {
+			storeBinaryVersionCache.Delete(text)
+		}
+		return true
+	})
+}
+
 // storeBinaryRunVersionProbe 真正执行一次探测并解析输出（不读缓存）
 func storeBinaryRunVersionProbe(abs, versionArg string) string {
 	info, err := os.Stat(abs)

@@ -40,6 +40,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`offline/apps`, h.StoreOfflineApps)
 	g.DELETE(`offline/apps/:id`, h.StoreOfflineAppDelete)
 	g.GET(`installed`, h.Installed)
+	// 主动检测全部已安装应用更新（避开 /installed/:id 的动态段，防止路由冲突）
+	g.POST(`installed-updates/check`, h.InstalledCheckUpdates)
 	g.GET(`installed/:id`, h.InstalledDetail)
 	g.GET(`installed/:id/logs`, h.InstalledLogs)
 	g.GET(`installed/:id/env`, h.InstalledEnv)

@@ -119,6 +119,19 @@ func (r *Repo) List(query *storedata.InstalledQueryRequest) ([]*storedata.Instal
 	return rows, total, nil
 }
 
+// ListAll 返回全部安装记录（不筛选、不分页），供批量更新检测遍历。
+func (r *Repo) ListAll() ([]*storedata.Installed, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	rows := []*storedata.Installed{}
+	if err := dbx.Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // Count 按查询条件统计。
 func (r *Repo) Count(query *storedata.InstalledQueryRequest) (int64, error) {
 	dbx, err := store.GetDB()

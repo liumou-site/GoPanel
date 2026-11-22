@@ -248,9 +248,13 @@ func (s *StoreService) taskStepRegister(tc *storeTaskContext) tasksvc.StepFunc {
 		if err := repositorySetStoreInstalled(tc.app.Id, result, tc.req.InstalledBy); err != nil {
 			return err
 		}
-		// 更新成功后失效镜像检测缓存，列表不再沿用更新前的「可升级」结果
+		// 更新成功后失效版本检测缓存，列表不再沿用更新前的实际版本 / 可升级结果
 		if tc.req.Upgrade {
 			clearStoreDockerUpdateCache(tc.app.Ident)
+			clearStoreAppTagCache(tc.app, tc.req.Type)
+			if tc.plan.Binary != nil {
+				clearStoreBinaryVersionCache(workDirOfPlan(tc.plan), tc.plan.Binary.BinaryPath)
+			}
 		}
 		maybeRegisterStoreDBInstance(tc.app.Ident, version, tc.plan.Vars)
 		// 成功摘要随任务终态推送通知与进度页展示（比统一文案更有信息量）

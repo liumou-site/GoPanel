@@ -1,6 +1,10 @@
 /** 已安装应用的筛选栏：关键字 + 分类 / 类型 / 运行状态 / 作者 + 仅可升级 + 排序 + 刷新 */
 import { Button, Input, Select, Space, Switch, Tooltip } from "antd";
-import { ClearOutlined, ReloadOutlined } from "@ant-design/icons";
+import {
+  ClearOutlined,
+  ReloadOutlined,
+  SyncOutlined,
+} from "@ant-design/icons";
 import type { InstalledFilters } from "./installedFilters";
 import {
   INSTALLED_ALL_AUTHOR,
@@ -23,6 +27,8 @@ interface Props {
   ) => void; /** 单项筛选变更（必填） */
   onReset: () => void; /** 清空全部筛选（必填） */
   onRefresh: () => void; /** 刷新（必填） */
+  onCheckUpdates: () => void; /** 主动检测全部应用更新（必填） */
+  checkingUpdates: boolean; /** 是否正在检测更新（必填） */
 }
 
 export default function InstalledToolbar({
@@ -33,6 +39,8 @@ export default function InstalledToolbar({
   onFilterChange,
   onReset,
   onRefresh,
+  onCheckUpdates,
+  checkingUpdates,
 }: Props) {
   return (
     <div className="store-toolbar">
@@ -108,6 +116,15 @@ export default function InstalledToolbar({
       <Button icon={<ClearOutlined />} disabled={!filtered} onClick={onReset}>
         清空筛选
       </Button>
+      <Tooltip title="绕过缓存，重新探测全部应用的实际版本与镜像更新">
+        <Button
+          icon={<SyncOutlined />}
+          loading={checkingUpdates}
+          onClick={onCheckUpdates}
+        >
+          检查更新
+        </Button>
+      </Tooltip>
       <Button icon={<ReloadOutlined />} onClick={onRefresh}>
         刷新
       </Button>

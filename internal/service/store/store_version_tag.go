@@ -68,6 +68,13 @@ func storeAppVersionTagsCached(app *storedata.App, spec *StoreAppSpec, typ strin
 	return result, err
 }
 
+// clearStoreAppTagCache 失效应用的版本列表缓存（更新成功后立即重查目标版本）。
+func clearStoreAppTagCache(app *storedata.App, typ string) {
+	if key := storeAppTagCacheKey(app, typ); key != `` {
+		storeTagCache.Delete(key)
+	}
+}
+
 // storeAppTagCacheKey 缓存键：同一应用（仓库键 + 标识 + 安装类型）唯一
 // （双类型应用 docker / binary 的版本来源不同，不能共用同一份缓存）
 func storeAppTagCacheKey(app *storedata.App, typ string) string {
