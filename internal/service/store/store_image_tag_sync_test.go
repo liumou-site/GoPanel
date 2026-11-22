@@ -1,10 +1,12 @@
-// store_image_tag_sync_test.go 同步阶段持久化实际版本 tag：制品库镜像 tag 与
-// 项目 Git tag 两个来源的成功落库 / 失败清空回退。
+// store_image_tag_sync_test.go 校验商店同步的版本边界：
+// 同步只读商店仓库里的清单，不再逐个应用请求平台/镜像仓库的最新版本；
+// 落库 image_tag 恒为空，列表展示回退清单里的注册版本。
 package service
 
 import (
-	"errors"
+	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
@@ -14,6 +16,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
+// setupImageTagSyncEnv 为需要应用表的用例准备独立 SQLite（live 用例复用）。
 func setupImageTagSyncEnv(t *testing.T) storeapprepo.Repo {
 	t.Helper()
 	db, err := store.Open(config.DB{Type: "sqlite", Database: filepath.Join(t.TempDir(), "image-tag.db")})
@@ -33,181 +36,106 @@ func setupImageTagSyncEnv(t *testing.T) storeapprepo.Repo {
 	return *storeapprepo.New()
 }
 
-func imageTagSyncSpec() *StoreAppSpec {
-	return &StoreAppSpec{
-		Ident:    `ddns-go`,
-		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.cnb.cool/owner/ddns-go/server:${STORE_IMAGE_TAG}`, Default: true}},
-	}
-}
+// TestSyncRepoDoesNotQueryAppVersionTags 同步只消费仓库内 index.toml 与
+// apps/*.toml：即使应用声明了镜像仓库，也不发起版本查询；历史 image_tag
+// 随同步清空，展示回退清单注册版本。
+func TestSyncRepoDoesNotQueryAppVersionTags(t *testing.T) {
+	newStoreTestEnv(t)
 
-func imageTagSyncApp(t *testing.T, repo storeapprepo.Repo) {
-	t.Helper()
-	if err := repo.Upsert(&storedata.App{
-		RepoKey: `official`, Ident: `ddns-go`, Name: `DDNS-Go`, Version: `3.5.0`,
-	}); err != nil {
-		t.Fatalf("写入应用失败: %v", err)
+	var calls atomic.Int32
+	original := storeVersionTagFetcher
+	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
+		calls.Add(1)
+		return &StoreRepoTagsResult{Tags: []StoreRepoTag{{Name: `v9.9.9`}}}, nil
 	}
-}
+	t.Cleanup(func() { storeVersionTagFetcher = original })
 
-func getImageTag(t *testing.T, repo storeapprepo.Repo) string {
-	t.Helper()
-	repoKey, ident := `official`, `ddns-go`
-	app, err := repo.GetBy(&storedata.AppQueryRequest{
-		RepoKey: &repoKey, Ident: &ident,
-	})
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, `apps`), 0o750); err != nil {
+		t.Fatalf("建目录失败: %v", err)
+	}
+	index := "schema = \"gopanel.store/v1\"\nname = \"测试商店\"\n" +
+		"[[apps]]\nident = \"demo\"\nname = \"Demo\"\nfile = \"apps/demo.toml\"\n"
+	appTOM := "schema = \"gopanel.store/v1\"\nident = \"demo\"\nname = \"Demo\"\n" +
+		"version = \"2.0.0\"\ntype = \"docker\"\n" +
+		"[[channels]]\nname = \"stable\"\nimage = \"docker.cnb.cool/owner/demo:2.0.0\"\ndefault = true\n"
+	if err := os.WriteFile(filepath.Join(dir, storeIndexFile), []byte(index), 0o644); err != nil {
+		t.Fatalf("写索引失败: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, `apps`, `demo.toml`), []byte(appTOM), 0o644); err != nil {
+		t.Fatalf("写应用描述失败: %v", err)
+	}
+
+	repo := &storedata.Repo{Name: `本地测试商店`, URL: dir, Enabled: `1`}
+	repo.ApplyDefaults()
+	if _, err := (&StoreService{}).SyncRepo(repo); err != nil {
+		t.Fatalf("首次同步失败: %v", err)
+	}
+	// 模拟历史同步遗留的 image_tag，验证再次同步会清掉而不是继续展示旧值。
+	if err := storeapprepo.New().UpdateImageTag(repo.Key, `demo`, `v9.9.9`); err != nil {
+		t.Fatalf("预置 image_tag 失败: %v", err)
+	}
+
+	if _, err := (&StoreService{}).SyncRepo(repo); err != nil {
+		t.Fatalf("再次同步失败: %v", err)
+	}
+	if got := calls.Load(); got != 0 {
+		t.Fatalf("同步不应查询应用版本，实际调用 %d 次", got)
+	}
+
+	ident := `demo`
+	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{RepoKey: &repo.Key, Ident: &ident})
 	if err != nil {
-		t.Fatalf("读取应用失败: %v", err)
+		t.Fatalf("查询应用失败: %v", err)
 	}
-	return app.ImageTag
-}
-
-// TestRefreshStoreImageTagPersistsLatest 查询成功：最新实际镜像 tag 落库。
-func TestRefreshStoreImageTagPersistsLatest(t *testing.T) {
-	repo := setupImageTagSyncEnv(t)
-	imageTagSyncApp(t, repo)
-	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
-		return &StoreRepoTagsResult{Platform: `cnb`, Source: storeTagSourceRegistry,
-			Tags: []StoreRepoTag{{Name: `v2.0.0`}, {Name: `v1.9.0`}}}, nil
+	if app.ImageTag != `` {
+		t.Fatalf("image_tag 应清空，实际 %q", app.ImageTag)
 	}
-	t.Cleanup(func() { storeVersionTagFetcher = original })
-
-	(&StoreService{}).refreshStoreImageTag(`official`, imageTagSyncSpec())
-	if got := getImageTag(t, repo); got != `v2.0.0` {
-		t.Fatalf("应落库最新实际镜像 tag，实际 %q", got)
+	if app.Version != `2.0.0` {
+		t.Fatalf("展示版本应取清单注册版本，实际 %q", app.Version)
 	}
 }
 
-// TestRefreshStoreImageTagClearsOnFailure 查询失败：清空 image_tag，展示回退注册版本。
-func TestRefreshStoreImageTagClearsOnFailure(t *testing.T) {
-	repo := setupImageTagSyncEnv(t)
-	imageTagSyncApp(t, repo)
-	if err := repo.UpdateImageTag(`official`, `ddns-go`, `v1.9.0`); err != nil {
-		t.Fatalf("预置旧 tag 失败: %v", err)
-	}
-	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
-		return nil, errors.New(`未配置 CNB 访问令牌`)
-	}
-	t.Cleanup(func() { storeVersionTagFetcher = original })
+// TestSyncRepoAppFailureDoesNotBlockOthers 单个应用描述损坏时只跳过该应用，
+// 其余应用照常并发拉取并落库，整次同步仍视为成功。
+func TestSyncRepoAppFailureDoesNotBlockOthers(t *testing.T) {
+	newStoreTestEnv(t)
 
-	(&StoreService{}).refreshStoreImageTag(`official`, imageTagSyncSpec())
-	if got := getImageTag(t, repo); got != `` {
-		t.Fatalf("查询失败应清空 image_tag 以回退注册版本，实际 %q", got)
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, `apps`), 0o750); err != nil {
+		t.Fatalf("建目录失败: %v", err)
 	}
-}
+	index := "schema = \"gopanel.store/v1\"\nname = \"测试商店\"\n" +
+		"[[apps]]\nident = \"good\"\nname = \"Good\"\nfile = \"apps/good.toml\"\n" +
+		"[[apps]]\nident = \"broken\"\nname = \"Broken\"\nfile = \"apps/broken.toml\"\n"
+	good := "schema = \"gopanel.store/v1\"\nident = \"good\"\nname = \"Good\"\n" +
+		"version = \"1.2.3\"\ntype = \"docker\"\n" +
+		"[[channels]]\nname = \"stable\"\nimage = \"docker.cnb.cool/owner/good:1.2.3\"\ndefault = true\n"
+	if err := os.WriteFile(filepath.Join(dir, storeIndexFile), []byte(index), 0o644); err != nil {
+		t.Fatalf("写索引失败: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, `apps`, `good.toml`), []byte(good), 0o644); err != nil {
+		t.Fatalf("写正常应用失败: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, `apps`, `broken.toml`), []byte("schema = ["), 0o644); err != nil {
+		t.Fatalf("写损坏应用失败: %v", err)
+	}
 
-// TestRefreshStoreImageTagSyncsDockerHubImage Docker 应用声明 Docker Hub 镜像时
-// 同样按镜像标签同步（无需项目地址），与 CNB 制品库应用同口径。
-func TestRefreshStoreImageTagSyncsDockerHubImage(t *testing.T) {
-	repo := setupImageTagSyncEnv(t)
-	imageTagSyncApp(t, repo)
-	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
-		return &StoreRepoTagsResult{Platform: `registry`, Source: storeTagSourceRegistry,
-			Tags: []StoreRepoTag{{Name: `1.29.1`}, {Name: `latest`}}}, nil
+	repo := &storedata.Repo{Name: `本地测试商店`, URL: dir, Enabled: `1`}
+	repo.ApplyDefaults()
+	synced, err := (&StoreService{}).SyncRepo(repo)
+	if err != nil {
+		t.Fatalf("单应用损坏不应让整次同步失败: %v", err)
 	}
-	t.Cleanup(func() { storeVersionTagFetcher = original })
-
-	hub := &StoreAppSpec{
-		Ident:    `ddns-go`,
-		Channels: []StoreChannel{{Name: StoreChannelStable, Image: `docker.io/library/nginx:${STORE_IMAGE_TAG}`, Default: true}},
+	if synced != 1 {
+		t.Fatalf("应只同步成功 1 个应用，实际 %d", synced)
 	}
-	(&StoreService{}).refreshStoreImageTag(`official`, hub)
-	if got := getImageTag(t, repo); got != `1.29.1` {
-		t.Fatalf("Docker Hub 镜像应按镜像标签写入 image_tag，实际 %q", got)
+	ident := `good`
+	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{RepoKey: &repo.Key, Ident: &ident})
+	if err != nil || app == nil {
+		t.Fatalf("正常应用应已落库: app=%v err=%v", app, err)
 	}
-}
-
-// TestRefreshStoreImageTagSkipsRepolessBinary 二进制应用且无可识别项目地址时
-// 不做处理（fetcher 不应被调用）——声明了 GitHub / Gitee / CNB 项目地址的
-// 二进制应用走 Git tag 同步，见 TestRefreshStoreImageTagSyncsGitTag。
-func TestRefreshStoreImageTagSkipsRepolessBinary(t *testing.T) {
-	repo := setupImageTagSyncEnv(t)
-	imageTagSyncApp(t, repo)
-	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
-		t.Fatal("无项目地址的二进制应用不应触发版本查询")
-		return nil, nil
-	}
-	t.Cleanup(func() { storeVersionTagFetcher = original })
-
-	repoless := &StoreAppSpec{
-		Ident: `ddns-go`,
-		Type:  StoreTypeBinary,
-	}
-	(&StoreService{}).refreshStoreImageTag(`official`, repoless)
-	if got := getImageTag(t, repo); got != `` {
-		t.Fatalf("无项目地址的二进制应用不应写入 image_tag，实际 %q", got)
-	}
-}
-
-// gitTagSyncSpec 声明了 GitHub 项目地址的非制品库应用（镜像走 Docker Hub）
-func gitTagSyncSpec() *StoreAppSpec {
-	return &StoreAppSpec{
-		Ident:      `ddns-go`,
-		Type:       StoreTypeBinary,
-		Repository: `https://github.com/owner/ddns-go`,
-		Channels:   []StoreChannel{{Name: StoreChannelStable, Image: `docker.io/owner/ddns-go:${STORE_IMAGE_TAG}`, Default: true}},
-	}
-}
-
-// TestRefreshStoreImageTagSyncsGitTag GitHub 托管应用：项目 Git tag 的最新
-// 版本形 tag 落库（dev / latest 等滚动标签不算版本），且取数时能拿到项目地址。
-func TestRefreshStoreImageTagSyncsGitTag(t *testing.T) {
-	repo := setupImageTagSyncEnv(t)
-	imageTagSyncApp(t, repo)
-	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(app *storedata.App, _ *StoreAppSpec, _ string) (*StoreRepoTagsResult, error) {
-		if app.Repository != `https://github.com/owner/ddns-go` {
-			t.Fatalf("取数应携带应用项目地址，实际 repository=%q", app.Repository)
-		}
-		// 故意按乱序给出：选取应按「第一个版本形」而非列表首位
-		return &StoreRepoTagsResult{Platform: `github`, Source: storeTagSourceGit,
-			Tags: []StoreRepoTag{{Name: `dev`}, {Name: `v1.2.3`}, {Name: `v1.2.2`}}}, nil
-	}
-	t.Cleanup(func() { storeVersionTagFetcher = original })
-
-	(&StoreService{}).refreshStoreImageTag(`official`, gitTagSyncSpec())
-	if got := getImageTag(t, repo); got != `v1.2.3` {
-		t.Fatalf("应落库最新的版本形 Git tag，实际 %q", got)
-	}
-}
-
-// TestRefreshStoreImageTagGitTagNonVersionOnly 项目只有滚动标签（dev / latest）
-// 等非版本形 tag 时不落库，展示回退注册版本。
-func TestRefreshStoreImageTagGitTagNonVersionOnly(t *testing.T) {
-	repo := setupImageTagSyncEnv(t)
-	imageTagSyncApp(t, repo)
-	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
-		return &StoreRepoTagsResult{Platform: `github`, Source: storeTagSourceGit,
-			Tags: []StoreRepoTag{{Name: `latest`}, {Name: `dev`}}}, nil
-	}
-	t.Cleanup(func() { storeVersionTagFetcher = original })
-
-	(&StoreService{}).refreshStoreImageTag(`official`, gitTagSyncSpec())
-	if got := getImageTag(t, repo); got != `` {
-		t.Fatalf("无版本形 tag 不应写入 image_tag，实际 %q", got)
-	}
-}
-
-// TestRefreshStoreImageTagGitTagClearsOnFailure GitHub 托管应用查询失败
-// （如匿名限流）：清空 image_tag，展示回退注册版本——与制品库应用同口径。
-func TestRefreshStoreImageTagGitTagClearsOnFailure(t *testing.T) {
-	repo := setupImageTagSyncEnv(t)
-	imageTagSyncApp(t, repo)
-	if err := repo.UpdateImageTag(`official`, `ddns-go`, `v1.1.0`); err != nil {
-		t.Fatalf("预置旧 tag 失败: %v", err)
-	}
-	original := storeVersionTagFetcher
-	storeVersionTagFetcher = func(*storedata.App, *StoreAppSpec, string) (*StoreRepoTagsResult, error) {
-		return nil, errors.New(`接口返回 HTTP 403`)
-	}
-	t.Cleanup(func() { storeVersionTagFetcher = original })
-
-	(&StoreService{}).refreshStoreImageTag(`official`, gitTagSyncSpec())
-	if got := getImageTag(t, repo); got != `` {
-		t.Fatalf("查询失败应清空 image_tag 以回退注册版本，实际 %q", got)
+	if app.Version != `1.2.3` {
+		t.Fatalf("正常应用版本异常: %q", app.Version)
 	}
 }

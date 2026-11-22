@@ -151,15 +151,8 @@ export default function AppCard({
               </Tag>
             ),
         )}
-        {app.image_tag ? (
-          <Tag
-            color="gold"
-            title={`同步时从制品库 / 项目仓库查到的实际版本（安装即用该版本）；应用注册版本为 ${app.version || "未声明"}`}
-          >
-            镜像 {app.image_tag}
-          </Tag>
-        ) : app.version ? (
-          <Tag title="平台版本查询失败或未声明项目地址，展示应用注册版本">
+        {app.version ? (
+          <Tag title="商店清单声明的版本；安装时可选择平台最新版本">
             v{app.version}
           </Tag>
         ) : null}

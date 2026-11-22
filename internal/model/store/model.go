@@ -91,7 +91,7 @@ type App struct {
 	Ident        string `gorm:"column:ident;size:120;uniqueIndex:uk_repo_ident" json:"ident" xml:"ident"`          // 应用唯一标识
 	Name         string `gorm:"column:name;size:120" json:"name" xml:"name"`                                       // 名称
 	Version      string `gorm:"column:version;size:50" json:"version" xml:"version"`                               // 版本（应用描述声明的注册版本）
-	ImageTag     string `gorm:"column:image_tag;size:50" json:"image_tag" xml:"image_tag"`                         // 同步时查到的实际版本 tag（CNB 制品库镜像 tag / 项目平台 Git tag；查询失败为空，展示回退 version）
+	ImageTag     string `gorm:"column:image_tag;size:50" json:"image_tag" xml:"image_tag"`                         // 历史同步遗留的实际版本 tag；同步不再写入并会清空，展示一律回退清单 version
 	Category     string `gorm:"column:category;size:50" json:"category" xml:"category"`                            // 分类
 	Type         string `gorm:"column:type;size:20" json:"type" xml:"type"`                                        // 应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）
 	Icon         string `gorm:"column:icon;size:500" json:"icon" xml:"icon"`                                       // 图标

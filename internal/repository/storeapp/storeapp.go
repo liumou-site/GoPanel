@@ -45,9 +45,9 @@ func (r *Repo) Upsert(m *storedata.App) error {
 }
 
 // UpdateImageTag 更新应用的实际镜像 tag。
-// tag 为空表示本次同步查询失败，展示层回退到应用注册的 version。
-// 用 UpdateColumn 跳过 GORM 的 updated_at 自动时间戳：镜像 tag 的刷新属于
-// 元数据同步，不能把声明字段写入的应用更新时间冲成同步时刻。
+// 同步已不再查询应用版本，正常流程不会调用本方法；保留它用于兼容旧数据与
+// 测试造数。用 UpdateColumn 跳过 GORM 的 updated_at 自动时间戳，避免把
+// 声明字段写入的应用更新时间冲成写入时刻。
 func (r *Repo) UpdateImageTag(repoKey, ident, tag string) error {
 	dbx, err := store.GetDB()
 	if err != nil {
@@ -56,6 +56,18 @@ func (r *Repo) UpdateImageTag(repoKey, ident, tag string) error {
 	return dbx.Model(&storedata.App{}).
 		Where(`repo_key = ? AND ident = ?`, repoKey, ident).
 		UpdateColumn(`image_tag`, tag).Error
+}
+
+// ClearImageTags 清空某仓库源的历史 image_tag。
+// 商店同步只取仓库清单，不再逐应用查询最新版本，落库值不应继续参与展示。
+func (r *Repo) ClearImageTags(repoKey string) error {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return err
+	}
+	return dbx.Model(&storedata.App{}).
+		Where(`repo_key = ?`, repoKey).
+		UpdateColumn(`image_tag`, ``).Error
 }
 
 // DeleteByRepoKeyExcept 删除某仓库源下不再存在的应用。

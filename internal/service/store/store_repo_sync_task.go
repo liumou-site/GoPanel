@@ -48,37 +48,29 @@ func (s *StoreService) SyncRepoTasks(id uint) (string, error) {
 		apps     int
 		failures []string
 	)
-	steps := make([]tasksvc.Step, 0, len(repos)+1)
-	for _, item := range repos {
-		repo := item
-		steps = append(steps, tasksvc.Step{
-			Name: fmt.Sprintf(`同步 [%s]`, repo.Name),
+	// 直接复用定时更新的批量编排：单源失败只记录并继续，源内应用并发拉取。
+	steps := []tasksvc.Step{
+		{
+			Name: name,
 			Fn: func(ctx context.Context, runner *tasksvc.Runner) error {
-				count, err := s.syncRepoWithContext(ctx, repo, runner.Logf)
-				if err != nil {
-					if ctx.Err() != nil {
-						return err // 取消 / 终止：由任务执行器记为 canceled
-					}
-					runner.Logf(`✖ 仓库 %s 同步失败：%v`, repo.Name, err)
-					failures = append(failures, fmt.Sprintf(`%s: %v`, repo.Name, err))
-					return nil // 单源失败不阻断其余源
+				apps, failures = s.syncRepoBatch(ctx, repos, runner.Logf)
+				if ctx.Err() != nil {
+					return ctx.Err() // 取消 / 终止：由任务执行器记为 canceled
 				}
-				apps += count
-				runner.Logf(`✔ 仓库 %s 同步完成，共 %d 个应用`, repo.Name, count)
 				return nil
 			},
-		})
-	}
-	steps = append(steps, tasksvc.Step{
-		Name: `汇总同步结果`,
-		Fn: func(_ context.Context, runner *tasksvc.Runner) error {
-			if len(failures) > 0 {
-				return fmt.Errorf(`%d/%d 个仓库源同步失败：%v`, len(failures), len(repos), failures)
-			}
-			runner.SetResult(`同步完成，共 %d 个应用（%d 个仓库源）`, apps, len(repos))
-			return nil
 		},
-	})
+		{
+			Name: `汇总同步结果`,
+			Fn: func(_ context.Context, runner *tasksvc.Runner) error {
+				if len(failures) > 0 {
+					return fmt.Errorf(`%d/%d 个仓库源同步失败：%v`, len(failures), len(repos), failures)
+				}
+				runner.SetResult(`同步完成，共 %d 个应用（%d 个仓库源）`, apps, len(repos))
+				return nil
+			},
+		},
+	}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeApp,
 		Operate:      taskdata.OperateRepoSync,

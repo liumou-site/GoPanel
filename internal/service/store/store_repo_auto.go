@@ -5,10 +5,11 @@
 //   - 启动时只同步「从未同步或已超过一天」的源，避免频繁重启变成连发请求；
 //   - 之后每小时检查一次，只同步到期（距上次成功同步满 24 小时）的源；
 //   - 单个源失败不影响其它源，且该源 24 小时内不再自动重试；
-//   - 单源同步由 SyncRepo 负责「最多重试 3 次，不设源级总超时」。
+//   - 单源同步由 syncRepoBatch 负责「最多重试 3 次，不设源级总超时」。
 package service
 
 import (
+	"context"
 	"math"
 	"sync"
 	"time"
@@ -85,19 +86,12 @@ func (s *StoreService) syncDueRepos() {
 		return
 	}
 
-	total := 0
+	apps, failures := s.syncRepoBatch(context.Background(), due, nil)
 	for _, repo := range due {
-		count, syncErr := s.SyncRepo(repo)
 		storeAutoNextAttempt.Store(repo.Id, time.Now().Add(StoreAutoSyncInterval))
-		if syncErr != nil {
-			logger.Warn(`应用源自动更新失败`,
-				zap.String(`name`, repo.Name), zap.String(`url`, repo.URL), zap.Error(syncErr))
-			continue
-		}
-		total += count
 	}
 	logger.Info(`应用源自动更新完成`,
-		zap.Int(`repos`, len(due)), zap.Int(`apps`, total))
+		zap.Int(`repos`, len(due)), zap.Int(`apps`, apps), zap.Int(`failed`, len(failures)))
 }
 
 // storeRepoDue 仓库源是否需要自动更新：从未同步，或最近一次成功同步已超过周期。

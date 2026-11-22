@@ -137,34 +137,3 @@ func TestLiveGofixAppVersionTags(t *testing.T) {
 	}
 	t.Logf("AppRepoTags 返回 %d 个版本，默认选中 %s", len(list.Tags), list.Tags[0].Name)
 }
-
-// TestLiveGofixSyncImageTag 同步落库：image_tag 写入镜像最新 tag。
-func TestLiveGofixSyncImageTag(t *testing.T) {
-	t.Setenv(`GOPANEL_CNB_TOKEN`, liveCNBToken(t))
-	repo := setupImageTagSyncEnv(t)
-	if err := repo.Upsert(&storedata.App{
-		RepoKey: `official`, Ident: `gofix`, Name: `GoFix`, Version: `0.1.12`,
-		Type: `docker`,
-		Spec: gofixSpecTOML,
-	}); err != nil {
-		t.Fatalf("写入 gofix 应用失败: %v", err)
-	}
-	spec, err := ParseStoreApp([]byte(gofixSpecTOML))
-	if err != nil {
-		t.Fatalf("解析描述失败: %v", err)
-	}
-	(&StoreService{}).refreshStoreImageTag(`official`, spec)
-	repoKey, ident := `official`, `gofix`
-	app, err := repo.GetBy(&storedata.AppQueryRequest{RepoKey: &repoKey, Ident: &ident})
-	if err != nil || app == nil {
-		t.Fatalf("读取 gofix 应用失败: %v", err)
-	}
-	got := app.ImageTag
-	t.Logf("同步落库 image_tag = %q", got)
-	if got == `` {
-		t.Fatal("同步应写入镜像最新 tag")
-	}
-	if !isStoreVersionTag(got) {
-		t.Fatalf("落库的应为版本形镜像 tag，实际 %q", got)
-	}
-}
