@@ -10,6 +10,8 @@
 //  2. 标准 Docker Registry v2 兜底：GET /v2/<name>/tags/list，命中 401 时按
 //     WWW-Authenticate 挑战换 Bearer 令牌重试——公开镜像匿名可读（未配置令牌的
 //     CNB 公开镜像同样走通），Docker Hub / GHCR 等非 CNB 镜像源也统一走这里。
+//     tags/list 按 Link rel="next" 分页取全量再排序（见
+//     store_repo_tags_image_pages.go）：只取首页会漏掉字典序靠后的最新版本。
 //     其中 Docker Hub 的国内网络适配（默认面板加速站点优先、直连兜底，优先方式
 //     见商店设置；CNB 等国内平台始终直连）见 store_repo_tags_mirror.go。
 //
@@ -29,9 +31,9 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
-// storeImageV2FetchTimeout 一次标准 v2 取数（tags/list + 挑战换令牌 + 重试）
+// storeImageV2FetchTimeout 一次标准 v2 取数（tags/list 分页 + 挑战换令牌 + 重试）
 // 的整体超时：镜像仓库不可达时尽快失败由调用方降级，不拖住安装计划等操作。
-const storeImageV2FetchTimeout = 12 * time.Second
+const storeImageV2FetchTimeout = 15 * time.Second
 
 // storeAppImageTags 应用镜像 tag 取数入口：按应用声明的镜像逐个查询，
 // 返回首个查到 tag 的镜像结果；全部失败时聚合原因返回错误。
@@ -84,27 +86,11 @@ func storeAppImageTags(spec *StoreAppSpec, repoSlug string) (*StoreRepoTagsResul
 func fetchStoreImageV2TagsFrom(base, host, path string) (*StoreRepoTagsResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), storeImageV2FetchTimeout)
 	defer cancel()
-	listURL := fmt.Sprintf(`%s/v2/%s/tags/list?n=%d`, base, path, storeTagFetchPageSize)
-	body, resp, err := storeImageV2Get(ctx, listURL, ``)
-	if err == nil {
-		return parseStoreImageV2Tags(host, path, body)
-	}
-	if resp == nil || resp.StatusCode != http.StatusUnauthorized || resp.WWWAuthenticate == `` {
-		return nil, err // 网络错误 / 404 等非认证问题：原样返回
-	}
-	challenge := parseStoreImageV2Challenge(resp.WWWAuthenticate)
-	if challenge.Realm == `` {
-		return nil, fmt.Errorf(`镜像仓库要求认证但未提供可识别的令牌挑战（%s）`, resp.WWWAuthenticate)
-	}
-	token, terr := storeImageV2Token(ctx, host, challenge)
-	if terr != nil {
-		return nil, fmt.Errorf(`获取镜像仓库访问令牌失败：%w（原始错误：%w）`, terr, err)
-	}
-	body, _, err = storeImageV2Get(ctx, listURL, token)
+	tags, err := storeImageV2ListTags(ctx, base, host, path)
 	if err != nil {
 		return nil, err
 	}
-	return parseStoreImageV2Tags(host, path, body)
+	return newStoreImageV2Result(host, path, tags), nil
 }
 
 // storeImageV2BaseURL 镜像仓库的 v2 接口基址：Docker Hub 的 API 域名是
@@ -117,10 +103,12 @@ func storeImageV2BaseURL(host string) string {
 	return `https://` + strings.ToLower(strings.TrimSpace(host))
 }
 
-// storeImageV2Response 一次 v2 请求的状态与认证信息（body 读取失败时仍可判态）。
+// storeImageV2Response 一次 v2 请求的状态、认证与分页信息（body 读取失败时仍可判态）。
 type storeImageV2Response struct {
 	StatusCode      int
 	WWWAuthenticate string
+	// Link 分页响应头（registry 用 `</v2/…?last=…&n=…>; rel="next"` 指向下一页）
+	Link string
 }
 
 // storeImageV2Get 请求 v2 接口：与商店其它 tag 拉取同一套 UA 约定，超时由
@@ -144,6 +132,7 @@ func storeImageV2Get(ctx context.Context, target, token string) ([]byte, *storeI
 	info := &storeImageV2Response{
 		StatusCode:      resp.StatusCode,
 		WWWAuthenticate: resp.Header.Get(`WWW-Authenticate`),
+		Link:            resp.Header.Get(`Link`),
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, info, fmt.Errorf(`镜像仓库接口返回 HTTP %d`, resp.StatusCode)
@@ -155,16 +144,11 @@ func storeImageV2Get(ctx context.Context, target, token string) ([]byte, *storeI
 	return data, info, nil
 }
 
-// parseStoreImageV2Tags 解析 tags/list 响应（{"name":…,"tags":[…]}）
-func parseStoreImageV2Tags(host, path string, body []byte) (*StoreRepoTagsResult, error) {
-	var payload struct {
-		Tags []string `json:"tags"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf(`解析 tags/list 响应失败: %w`, err)
-	}
-	tags := make([]StoreRepoTag, 0, len(payload.Tags))
-	for _, name := range payload.Tags {
+// newStoreImageV2Result 把 tag 名称统一成结果结构：排序（不截断，截断在返回
+// 前端前做），并按归属仓库标注来源（加速站点只是传输通道，不改变 tag 的身份）。
+func newStoreImageV2Result(host, path string, names []string) *StoreRepoTagsResult {
+	tags := make([]StoreRepoTag, 0, len(names))
+	for _, name := range names {
 		if name = strings.TrimSpace(name); name != `` {
 			tags = append(tags, StoreRepoTag{Name: name})
 		}
@@ -173,7 +157,7 @@ func parseStoreImageV2Tags(host, path string, body []byte) (*StoreRepoTagsResult
 	if isStoreCNBRegistryHost(host) {
 		platform = `cnb`
 	}
-	return newStoreRepoTagsResult(`https://`+host+`/`+path, platform, storeTagSourceRegistry, tags), nil
+	return newStoreRepoTagsResult(`https://`+host+`/`+path, platform, storeTagSourceRegistry, tags)
 }
 
 // parseStoreImageV2Challenge 解析 WWW-Authenticate: Bearer realm="…"[,service="…"[,scope="…"]]

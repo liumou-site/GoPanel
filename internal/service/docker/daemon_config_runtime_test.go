@@ -154,6 +154,23 @@ func TestValidateULimits(t *testing.T) {
 	}
 }
 
+// TestValidateConcurrentDownloads 并行下载数区间：0=未配置放行，1~32 合法，越界拦截。
+func TestValidateConcurrentDownloads(t *testing.T) {
+	cases := []struct {
+		n  int
+		ok bool
+	}{
+		{0, true}, {1, true}, {8, true}, {32, true},
+		{-1, false}, {33, false}, {100, false},
+	}
+	for _, tc := range cases {
+		err := validateConcurrentDownloads(tc.n)
+		if (err == nil) != tc.ok {
+			t.Fatalf("validateConcurrentDownloads(%d) err=%v，期望合法=%v", tc.n, err, tc.ok)
+		}
+	}
+}
+
 // parseForTest 把 daemon.json 文本解析成面板结构体。
 func parseForTest(t *testing.T, raw string) *DaemonConfig {
 	t.Helper()

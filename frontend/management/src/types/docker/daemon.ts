@@ -117,4 +117,6 @@ export interface DockerMirrorSourcesView extends DockerMirrorSourcesResult {
   panel_mirror: string;
   /** 系统加速当前 daemon.json registry-mirrors */
   system_mirrors: string[];
+  /** 面板拉取策略：parallel（并行多站，默认）/ serial（串行兜底） */
+  pull_strategy: string;
 }

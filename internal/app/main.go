@@ -237,6 +237,9 @@ func run() int {
 	storeSvc.StoreSvc.BackfillOfficialRepoNetwork()
 	// 每日应用源更新放在本地补写之后启动，避免首次同步与补写并发改同一批描述
 	storeSvc.StoreSvc.StartDailySync()
+	// 应用版本 tag 每日同步（落库 store_app_tag）：安装向导读本地快照并展示
+	// 「最后一次更新」，不必每次进页面都请求镜像站 / Git 平台
+	storeSvc.StoreSvc.StartAppTagDailySync()
 
 	// ---------- 5.2 安装统计数据上报（默认开启，见 datashare_boot.go） ----------
 	bootDataShare(cfg)

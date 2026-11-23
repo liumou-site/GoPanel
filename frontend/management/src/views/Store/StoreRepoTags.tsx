@@ -1,14 +1,16 @@
 /**
- * 安装版本选择区块（安装向导第 1 步）：按部署类型拉取平台版本 tag。
+ * 安装版本选择区块（安装向导第 1 步）：按部署类型展示平台版本 tag。
  *
  * 取数口径与后端严格一致：容器应用只列镜像仓库实际存在的 tag，绝不拿源码
  * 仓库 Git tag 冒充；二进制应用才按项目地址取 GitHub / Gitee / CNB 的 Git tag。
  * 安装版本即镜像标签：历史描述里独立的
  * 「镜像标签」参数由后端覆盖为所选版本，此处不再出现第二个下拉。
+ *
+ * 数据来自服务端每日同步的本地快照（store_app_tag）：进页面不再每次请求远端，
+ * 标题旁展示「最后更新」时间；快照过期时后端返回旧列表并在后台刷新。
+ * 「刷新版本」是同步重新取数并更新快照，镜像源切换或网络恢复后用它。
  * 默认选中最新的镜像/版本 tag（列表首位）；拉取失败时明确回退
  * 「应用注册的版本」，只提示不阻断安装。
- * 提供「刷新版本」手动入口：忽略服务端 60 秒缓存重新取数，镜像源切换后
- * 或瞬时网络异常导致失败缓存时用它重试（刷新时保留仍有效的已选版本）。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AutoComplete, Button, Spin, Tag, Typography } from "antd";
@@ -16,6 +18,7 @@ import { ReloadOutlined } from "@ant-design/icons";
 import type { StoreAppItem, StoreRepoTagsResult } from "@/types/store/response";
 import { getStoreAppTags } from "@/api/store";
 import { reportError } from "@/utils/error";
+import { formatRelativeTime } from "@/utils/format";
 
 const platformLabels: Record<string, string> = {
   github: "GitHub",
@@ -152,6 +155,10 @@ export default function StoreRepoTags({
     !hint && result && result.tags.length === 0
       ? "平台暂未返回版本 tag，可直接输入自定义 tag"
       : "";
+  // 最后同步时间：本地快照的时间（0/缺省 = 本次实时取数或从未成功）
+  const updatedLabel = result?.updated_at
+    ? formatRelativeTime(result.updated_at)
+    : "";
 
   return (
     <div style={{ marginBottom: 16 }}>
@@ -161,10 +168,15 @@ export default function StoreRepoTags({
           type="secondary"
           style={{ fontWeight: 400, marginLeft: 8 }}
         >
-          实时获取自{platformLabel}
+          获取自{platformLabel}
           {result && result.tags.length > 0
-            ? `（${result.source === "registry" ? "制品库实际镜像 tag" : "项目 Git tag"}，共 ${result.tags.length} 个）`
+            ? `（${result.source === "registry" ? "镜像仓库实际 tag" : "项目 Git tag"}，共 ${result.tags.length} 个`
             : ""}
+          {result && result.tags.length > 0 && updatedLabel
+            ? `，最后更新 ${updatedLabel}）`
+            : result && result.tags.length > 0
+              ? "）"
+              : ""}
         </Typography.Text>
         <Button
           type="link"
@@ -173,7 +185,7 @@ export default function StoreRepoTags({
           loading={loading}
           onClick={() => load(true)}
           style={{ marginLeft: 8 }}
-          title="忽略缓存重新获取版本列表（切换镜像源或网络异常后可重试）"
+          title="立即重新获取版本列表并更新本地快照（切换镜像源或列表过期时用）"
         >
           刷新版本
         </Button>
@@ -220,8 +232,11 @@ export default function StoreRepoTags({
           >
             安装版本就是镜像标签：选哪个 tag 就拉哪个镜像
             {result?.source === "registry"
-              ? "，列表取自制品库实际存在的镜像（镜像清理后 tag 会同步消失）"
+              ? "，列表取自镜像仓库实际存在的镜像（镜像清理后 tag 会同步消失）"
               : ""}
+            。版本列表每天由面板自动同步一次并保存在本地
+            {updatedLabel ? `（最后更新 ${updatedLabel}）` : ""}
+            ，进页面不再实时请求；需要立刻获取最新版本时点「刷新版本」
             ；也可以手动输入列表外的自定义 tag
             {(detail.image_tag_keys || []).length > 0
               ? "，原「镜像标签」参数已自动合并，不再单独展示"

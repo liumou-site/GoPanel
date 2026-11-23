@@ -230,10 +230,12 @@ export interface StoreRepoTagsResult {
   platform: string;
   /** 取数来源：git=二进制应用的源码 Git tag / registry=容器应用的镜像仓库实际 tag */
   source: "git" | "registry";
-  /** tag 列表（最新在前，上限 50 条） */
+  /** tag 列表（最新在前，按商店设置截断展示数量） */
   tags: StoreRepoTag[];
-  /** 取数失败原因：列表为空时仍允许手填自定义 tag */
+  /** 取数失败 / 快照过期的原因：列表为空时仍允许手填自定义 tag */
   warning?: string;
+  /** 该列表最后一次成功同步的时间（Unix 秒；0/缺省 = 本次实时取数或从未成功） */
+  updated_at?: number;
 }
 
 export interface StoreChannelImageView {

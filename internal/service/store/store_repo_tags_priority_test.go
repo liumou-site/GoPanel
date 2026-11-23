@@ -21,14 +21,19 @@ type hubTagEnv struct {
 // 取数桩默认全部失败；调用 succeedOn 指定某个基址成功。
 func newHubTagEnv(t *testing.T, mirror, auto, priority string) *hubTagEnv {
 	t.Helper()
-	origMirror, origAuto := storeImageMirrorHost, storeImageAutoMirrorHost
+	origMirror, origAuto := storeImageMirrorHost, storeImageAutoMirrorHosts
 	origPriority, origFrom := storeHubTagPriority, storeImageV2From
 	t.Cleanup(func() {
-		storeImageMirrorHost, storeImageAutoMirrorHost = origMirror, origAuto
+		storeImageMirrorHost, storeImageAutoMirrorHosts = origMirror, origAuto
 		storeHubTagPriority, storeImageV2From = origPriority, origFrom
 	})
 	storeImageMirrorHost = func() string { return mirror }
-	storeImageAutoMirrorHost = func() string { return auto }
+	storeImageAutoMirrorHosts = func() []string {
+		if auto == `` {
+			return nil
+		}
+		return []string{auto}
+	}
 	storeHubTagPriority = func() string { return priority }
 	env := &hubTagEnv{}
 	env.failAll()
@@ -143,15 +148,16 @@ func TestStoreHubTagAutoMirrorForDockerHub(t *testing.T) {
 		t.Fatalf("未配置镜像站时应默认先走加速源站点，实际: %v", env.bases)
 	}
 
-	// 面板镜像站已配置：优先用它，不再用加速源自动站点
+	// 面板镜像站已配置：优先用它；它失败后仍可拿加速源自动站点兜底（同为加速链路，
+	// 比直接回落直连更容易成功），只有一个站点可用时不重复请求
 	env = newHubTagEnv(t, `docker.1panel.live`, `docker.1ms.run`, settingsdata.StoreHubTagPriorityMirrorFirst)
 	env.failAll()
 	_, _ = fetchStoreImageV2Tags(`docker.io`, `library/nginx`)
 	if len(env.bases) == 0 || env.bases[0] != `https://docker.1panel.live` {
 		t.Fatalf("应优先面板镜像站，实际: %v", env.bases)
 	}
-	if len(env.bases) > 1 && env.bases[1] == `https://docker.1ms.run` {
-		t.Fatalf("面板镜像站已配置时不应再走加速源自动站点，实际: %v", env.bases)
+	if len(env.bases) != 3 || env.bases[1] != `https://docker.1ms.run` || env.bases[2] != `https://registry-1.docker.io` {
+		t.Fatalf("面板镜像站失败后应依次尝试自动站点与直连，实际: %v", env.bases)
 	}
 }
 

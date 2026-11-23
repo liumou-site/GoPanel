@@ -30,10 +30,17 @@ func TestStoreRepoTagsLimitBySettings(t *testing.T) {
 	}
 	for _, tc := range cases {
 		storeVersionTagLimit = func() int { return tc.limit }
-		result := newStoreRepoTagsResult(`https://example.com/repo`, `github`, storeTagSourceGit, makeTags())
+		// 截断发生在返回前端前（快照落库存全量，改数量后立即生效）
+		result := limitStoreRepoTags(newStoreRepoTagsResult(`https://example.com/repo`, `github`, storeTagSourceGit, makeTags()))
 		if len(result.Tags) != tc.want {
 			t.Errorf("limit=%d 应返回 %d 个 tag，实际 %d", tc.limit, tc.want, len(result.Tags))
 		}
+	}
+	// 取数结果本身保留全量：每日同步落库要用完整列表
+	storeVersionTagLimit = func() int { return 3 }
+	full := newStoreRepoTagsResult(`https://example.com/repo`, `github`, storeTagSourceGit, makeTags())
+	if len(full.Tags) != 10 {
+		t.Fatalf("取数结果不应被截断，实际 %d 个", len(full.Tags))
 	}
 }
 
@@ -61,26 +68,32 @@ func TestStoreDockerHubHostNormalization(t *testing.T) {
 }
 
 func TestStoreImageHubMirrorBaseURLNormalized(t *testing.T) {
-	original := storeImageMirrorHost
-	t.Cleanup(func() { storeImageMirrorHost = original })
+	original, originalAuto := storeImageMirrorHost, storeImageAutoMirrorHosts
+	t.Cleanup(func() { storeImageMirrorHost, storeImageAutoMirrorHosts = original, originalAuto })
+	// 自动站点置空：本用例只校验面板镜像站值的整形
+	storeImageAutoMirrorHosts = func() []string { return nil }
 	storeImageMirrorHost = func() string { return `  https://docker.1ms.run/  ` }
 
-	if got := storeImageHubMirrorBaseURL(`docker.io`); got != `https://docker.1ms.run` {
+	if got := hubMirrorBase(`docker.io`); got != `https://docker.1ms.run` {
 		t.Fatalf("镜像站基址 = %q, want https://docker.1ms.run", got)
 	}
-	if got := storeImageHubMirrorBaseURL(`docker.io:443`); got != `https://docker.1ms.run` {
+	if got := hubMirrorBase(`docker.io:443`); got != `https://docker.1ms.run` {
 		t.Fatalf("带端口的 Hub 也应走镜像站: %q", got)
 	}
-	if got := storeImageHubMirrorBaseURL(`ghcr.io`); got != `` {
+	if got := hubMirrorBase(`ghcr.io`); got != `` {
 		t.Fatalf("非 Hub 仓库不应走面板镜像站: %q", got)
 	}
 }
 
 func TestStoreAppImageTagsDockerHubLibraryPath(t *testing.T) {
 	origRegistry, origV2, origMirror := storeRegistryTagFetcher, storeImageV2TagFetcher, storeImageMirrorHost
+	origAuto := storeImageAutoMirrorHosts
 	t.Cleanup(func() {
 		storeRegistryTagFetcher, storeImageV2TagFetcher, storeImageMirrorHost = origRegistry, origV2, origMirror
+		storeImageAutoMirrorHosts = origAuto
 	})
+	// 自动站点置空：避免单测触碰 KV / 加速源上游
+	storeImageAutoMirrorHosts = func() []string { return nil }
 	storeRegistryTagFetcher = func(*StoreAppSpec, string) (*StoreRepoTagsResult, error) {
 		return nil, errors.New(`非 CNB 制品库`)
 	}
@@ -105,7 +118,7 @@ func TestStoreAppImageTagsDockerHubLibraryPath(t *testing.T) {
 	if gotHost != `docker.io` || gotPath != `library/nginx` {
 		t.Fatalf("Docker Hub 路径应补 library: host=%q path=%q", gotHost, gotPath)
 	}
-	if base := storeImageHubMirrorBaseURL(gotHost); base != `https://docker.1ms.run` {
+	if base := hubMirrorBase(gotHost); base != `https://docker.1ms.run` {
 		t.Fatalf("应使用面板镜像站查询 tag: %q", base)
 	}
 }

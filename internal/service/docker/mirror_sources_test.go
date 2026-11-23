@@ -69,14 +69,48 @@ func TestAutoMirrorSiteFrom(t *testing.T) {
 		{Name: "可用", URL: "https://docker.1ms.run/", Status: "online", Selectable: true, Access: "public"},
 		{Name: "备用", URL: "https://docker.1panel.live", Status: "online", Selectable: true, Access: "public"},
 	}
-	if got := autoMirrorSiteFrom(items); got != `docker.1ms.run` {
-		t.Fatalf("应取首个公开可选源的主机段，实际 %q", got)
+	if got := autoMirrorSitesFrom(items, 1); len(got) != 1 || got[0] != `docker.1ms.run` {
+		t.Fatalf("应取首个公开可选源的主机段，实际 %v", got)
 	}
-	if got := autoMirrorSiteFrom(nil); got != `` {
-		t.Fatalf("无可用源应返回空串，实际 %q", got)
+	if got := autoMirrorSitesFrom(nil, 1); len(got) != 0 {
+		t.Fatalf("无可用源应返回空，实际 %v", got)
 	}
-	if got := autoMirrorSiteFrom(items[:4]); got != `` {
-		t.Fatalf("只有官方 / 需登录 / 离线源时应返回空串，实际 %q", got)
+	if got := autoMirrorSitesFrom(items[:4], 1); len(got) != 0 {
+		t.Fatalf("只有官方 / 需登录 / 离线源时应返回空，实际 %v", got)
+	}
+}
+
+// TestAutoMirrorSitesFrom 多候选挑选：按加速源顺序取前 max 个公开可选源，
+// 官方 / 需登录 / 离线源全部跳过（Docker Hub tag 查询会依次尝试这些站点）。
+func TestAutoMirrorSitesFrom(t *testing.T) {
+	items := []MirrorSource{
+		{Name: "官方", URL: "https://registry-1.docker.io", Status: "online", Official: true, Access: "public"},
+		{Name: "需登录", URL: "https://login.example.com", Status: "online", Selectable: true, Access: "login"},
+		{Name: "已离线", URL: "https://offline.example.com", Status: "offline", Selectable: true, Access: "public"},
+		{Name: "可用", URL: "https://docker.1ms.run/", Status: "online", Selectable: true, Access: "public"},
+		{Name: "备用", URL: "https://docker.1panel.live", Status: "online", Selectable: true, Access: "public"},
+		{Name: "第三", URL: "https://dockerproxy.net", Status: "online", Selectable: true, Access: "public"},
+	}
+	got := autoMirrorSitesFrom(items, 3)
+	want := []string{`docker.1ms.run`, `docker.1panel.live`, `dockerproxy.net`}
+	if len(got) != len(want) {
+		t.Fatalf("应取 3 个候选站点，实际 %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("候选站点顺序不符：%v，期望 %v", got, want)
+		}
+	}
+	// max 限制生效
+	if got := autoMirrorSitesFrom(items, 1); len(got) != 1 || got[0] != `docker.1ms.run` {
+		t.Fatalf("max=1 应只返回首个站点，实际 %v", got)
+	}
+	// 无可用源 / max 非正数：空结果
+	if got := autoMirrorSitesFrom(items[:3], 3); len(got) != 0 {
+		t.Fatalf("只有官方 / 需登录 / 离线源时应返回空，实际 %v", got)
+	}
+	if got := autoMirrorSitesFrom(items, 0); len(got) != 0 {
+		t.Fatalf("max=0 应返回空，实际 %v", got)
 	}
 }
 

@@ -91,6 +91,15 @@ export function applyDockerMirrorPanel(mirror: string) {
   });
 }
 
+/** 保存拉取策略：parallel（并行多站竞速，默认）/ serial（串行兜底） */
+export function saveDockerPullStrategy(strategy: string) {
+  return request<{ strategy: string }>({
+    url: "/manager/docker/pull_strategy",
+    method: "POST",
+    data: { strategy },
+  });
+}
+
 /**
  * 应用为系统加速：仅更新 daemon.json 的 registry-mirrors 并安全重启 Docker。
  * confirm 必须为「确认重启」（后端逐字校验）；返回安全重启的完整结果。

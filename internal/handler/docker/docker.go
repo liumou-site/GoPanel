@@ -157,6 +157,8 @@ func (h *Handler) registerDaemonRoutes(g *gin.RouterGroup) {
 	g.POST(`mirror_sources_refresh`, h.MirrorSourcesRefresh)
 	g.POST(`mirror_panel`, h.MirrorPanelApply)
 	g.POST(`mirror_system`, h.MirrorSystemApply)
+	g.GET(`pull_strategy`, h.PullStrategyGet)
+	g.POST(`pull_strategy`, h.PullStrategySave)
 }
 
 // RegisterPublic 注册免登录路由（容器 WebSocket 终端与日志流，一次性票据鉴权）。

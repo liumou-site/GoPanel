@@ -24,6 +24,8 @@ type MirrorSourcesView struct {
 	PanelMirror string `json:"panel_mirror"`
 	// SystemMirrors 系统加速当前 daemon.json registry-mirrors（读失败时为 nil）
 	SystemMirrors []string `json:"system_mirrors"`
+	// PullStrategy 面板拉取策略：parallel（并行竞速，默认）/ serial（串行兜底）
+	PullStrategy string `json:"pull_strategy"`
 }
 
 // MirrorPanelApplyRequest 应用为面板加速的入参。
@@ -61,6 +63,7 @@ func (h *Handler) MirrorSources(c *gin.Context) {
 	view := &MirrorSourcesView{
 		MirrorSourcesResult: result,
 		PanelMirror:         dockersettings.ImageMirrorGet().Mirror,
+		PullStrategy:        dockersettings.PullStrategyGet().Strategy,
 	}
 	if cfg, gerr := h.svc.GetDaemonConfig(); gerr == nil {
 		view.SystemMirrors = cfg.RegistryMirrors

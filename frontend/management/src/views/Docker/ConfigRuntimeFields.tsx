@@ -167,9 +167,9 @@ export default function ConfigRuntimeFields({
           >
             <InputNumber
               min={1}
-              max={100}
+              max={32}
               style={{ width: "100%" }}
-              placeholder="3"
+              placeholder="8"
             />
           </Form.Item>
         </Col>

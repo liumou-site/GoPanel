@@ -11,9 +11,15 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/jsonstream"
 	"github.com/moby/moby/client"
-
-	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 )
+
+// pullProgress 拉取进度的落地面：*tasksvc.Runner 直接满足；并行多站竞速时
+// 用带站点前缀的实现包一层，避免多路进度互相覆盖。
+type pullProgress interface {
+	Logf(format string, args ...any)
+	ReplaceLog(marker, format string, args ...any)
+	Command(command string)
+}
 
 // pullImageWithProgress 通过 Docker Engine API 拉取镜像并把 jsonmessage 流
 // 原样转成任务日志：带层 ID 的进度事件按层 ID 原地改写（ReplaceLog），
@@ -22,7 +28,7 @@ import (
 // 不做任何「结论式」改写：成功就是引擎说的话，失败就是引擎的报错原文
 // （含 ErrorDetail 的 code / message）。谁都没有比引擎更真实的判断 —— 面板
 // 在这里加一句「镜像已是最新」只会让真正的错误无从查起。
-func pullImageWithProgress(ctx context.Context, cli *client.Client, image string, r *tasksvc.Runner) error {
+func pullImageWithProgress(ctx context.Context, cli *client.Client, image string, r pullProgress) error {
 	// 引擎请求也要留痕：镜像引用是用户可见的输入，出问题时第一个要核对的就是
 	// 「到底拿什么引用去 pull 的」（是否被镜像站改写、tag / digest 有没有拼错）
 	r.Command(`POST /images/create?fromImage=` + image + `（Docker Engine API 拉取镜像）`)

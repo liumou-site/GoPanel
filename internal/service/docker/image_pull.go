@@ -66,12 +66,17 @@ type pullViaMirrorParams struct {
 // pullViaMirrorP 同 pullViaMirror，但允许本次拉取覆盖镜像源：拉取按钮的
 // 「选择镜像地址」走这里；容器创建 / 编排拉取不受影响（不传覆盖，
 // 仍跟随系统设置）。
+//
+// 跟随系统设置时改为「多站并行竞速」（见 image_pull_race.go）：系统镜像站
+// 与自动加速站点同时拉，先完成的站点胜出。用户显式选站（拉取弹窗指定了
+// 地址）仍然只走该站点，尊重明确选择。
 func pullViaMirrorP(p pullViaMirrorParams) error {
 	mirror := strings.TrimSpace(p.mirror)
+	explicit := mirror != `` && mirror != mirrorOverrideDirect
 	if mirror == `` {
 		mirror = dockersvc.ImageMirrorGet().Mirror
 	}
-	if mirror == `` || mirror == mirrorOverrideDirect {
+	if mirror == mirrorOverrideDirect {
 		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
 	}
 	exists, err := imageExists(p.ctx, p.cli, p.image)
@@ -79,6 +84,29 @@ func pullViaMirrorP(p pullViaMirrorParams) error {
 		return err
 	}
 	if exists {
+		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+	}
+	if !explicit {
+		if !isDockerHubImage(p.image) {
+			p.runner.Logf(`镜像 %s 非 Docker Hub 仓库，镜像站不适用，改直连拉取`, p.image)
+			return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
+		}
+		candidates := pullRaceCandidates(mirror, pullRaceMaxMirrors)
+		if len(candidates) > 1 {
+			params := &pullSitesParams{
+				ctx: p.ctx, cli: p.cli, image: p.image, mirrors: candidates, runner: p.runner,
+			}
+			// 默认并行竞速；用户可在镜像加速卡片切换为串行兜底
+			if dockersvc.PullStrategyGet().Strategy == dockersvc.PullStrategySerial {
+				return pullViaMirrorSerial(params)
+			}
+			return pullViaMirrorRace(params)
+		}
+		if len(candidates) == 1 {
+			mirror = candidates[0]
+		}
+	}
+	if mirror == `` {
 		return pullImageWithProgress(p.ctx, p.cli, p.image, p.runner)
 	}
 	mirrored, ok := mirrorImageRef(mirror, p.image)

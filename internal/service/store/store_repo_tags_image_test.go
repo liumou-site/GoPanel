@@ -5,6 +5,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,11 +51,28 @@ func TestParseStoreImageV2Challenge(t *testing.T) {
 	}
 }
 
+// parseStoreImageV2Result 单页响应 → 结果（测试用：单页解析 + 收口两步组合）。
+func parseStoreImageV2Result(host, path string, body []byte) (*StoreRepoTagsResult, error) {
+	names, _, err := parseStoreImageV2Page(body, ``)
+	if err != nil {
+		return nil, err
+	}
+	return newStoreImageV2Result(host, path, names), nil
+}
+
+// hubMirrorBase 首个加速站点基址（测试用：等价于多候选里的第一项）。
+func hubMirrorBase(host string) string {
+	if bases := storeImageHubMirrorBases(host); len(bases) > 0 {
+		return bases[0]
+	}
+	return ``
+}
+
 // TestParseStoreImageV2Tags tags/list 响应统一为版本列表：排序 + 来源标注
 // （CNB 制品库标 cnb，其它镜像源标 registry）。
 func TestParseStoreImageV2Tags(t *testing.T) {
 	body := []byte(`{"name":"2122526412001230848/gofix","tags":["latest","0.1.12",""]}`)
-	result, err := parseStoreImageV2Tags(`docker.cnb.cool`, `liumou_site/gofix/gofix`, body)
+	result, err := parseStoreImageV2Result(`docker.cnb.cool`, `liumou_site/gofix/gofix`, body)
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
@@ -66,7 +84,7 @@ func TestParseStoreImageV2Tags(t *testing.T) {
 		t.Fatalf("tag 排序不符: %+v", result.Tags)
 	}
 	// 非 CNB 镜像源标 registry
-	result, err = parseStoreImageV2Tags(`registry-1.docker.io`, `library/mysql`, []byte(`{"tags":["8.4","latest"]}`))
+	result, err = parseStoreImageV2Result(`registry-1.docker.io`, `library/mysql`, []byte(`{"tags":["8.4","latest"]}`))
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
 	}
@@ -74,7 +92,7 @@ func TestParseStoreImageV2Tags(t *testing.T) {
 		t.Fatalf("Docker Hub 来源应标 registry: %q", result.Platform)
 	}
 	// 非法 JSON 报错
-	if _, err = parseStoreImageV2Tags(`docker.cnb.cool`, `x`, []byte(`not-json`)); err == nil {
+	if _, err = parseStoreImageV2Result(`docker.cnb.cool`, `x`, []byte(`not-json`)); err == nil {
 		t.Fatal("非法响应应报错")
 	}
 }
@@ -98,26 +116,26 @@ func TestStoreIsDockerHubHost(t *testing.T) {
 // 镜像站时 Hub 走镜像站，CNB 等国内平台及其它仓库直连（返回空）；未配置时为空。
 // 值按「主机[:端口]」整形：裁剪空白、保留端口。
 func TestStoreImageHubMirrorBaseURL(t *testing.T) {
-	orig, origAuto := storeImageMirrorHost, storeImageAutoMirrorHost
-	t.Cleanup(func() { storeImageMirrorHost, storeImageAutoMirrorHost = orig, origAuto })
+	orig, origAuto := storeImageMirrorHost, storeImageAutoMirrorHosts
+	t.Cleanup(func() { storeImageMirrorHost, storeImageAutoMirrorHosts = orig, origAuto })
 	// 兜底站点置空：本用例只校验面板镜像站的整形与适用范围
-	storeImageAutoMirrorHost = func() string { return `` }
+	storeImageAutoMirrorHosts = func() []string { return nil }
 	storeImageMirrorHost = func() string { return `docker.1ms.run` }
-	if got := storeImageHubMirrorBaseURL(`docker.io`); got != `https://docker.1ms.run` {
+	if got := hubMirrorBase(`docker.io`); got != `https://docker.1ms.run` {
 		t.Fatalf("Docker Hub 应返回镜像站基址: %q", got)
 	}
-	if got := storeImageHubMirrorBaseURL(`docker.cnb.cool`); got != `` {
+	if got := hubMirrorBase(`docker.cnb.cool`); got != `` {
 		t.Fatalf("CNB 制品库应直连（不走镜像站）: %q", got)
 	}
-	if got := storeImageHubMirrorBaseURL(`ghcr.io`); got != `` {
+	if got := hubMirrorBase(`ghcr.io`); got != `` {
 		t.Fatalf("GHCR 不在镜像站代理范围: %q", got)
 	}
 	storeImageMirrorHost = func() string { return ` docker.1ms.run:8443 ` }
-	if got := storeImageHubMirrorBaseURL(`registry-1.docker.io`); got != `https://docker.1ms.run:8443` {
+	if got := hubMirrorBase(`registry-1.docker.io`); got != `https://docker.1ms.run:8443` {
 		t.Fatalf("镜像站值应裁剪空白并保留端口: %q", got)
 	}
 	storeImageMirrorHost = func() string { return `` }
-	if got := storeImageHubMirrorBaseURL(`docker.io`); got != `` {
+	if got := hubMirrorBase(`docker.io`); got != `` {
 		t.Fatalf("未配置镜像站应返回空: %q", got)
 	}
 }
@@ -125,16 +143,16 @@ func TestStoreImageHubMirrorBaseURL(t *testing.T) {
 // TestFetchStoreImageV2TagsMirrorFirst 取数编排：Docker Hub 配置镜像站时镜像站
 // 优先、失败回落直连，两侧都失败合并原因；CNB 只直连自身域名，不受镜像站影响。
 func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
-	origMirror, origAuto, origPriority := storeImageMirrorHost, storeImageAutoMirrorHost, storeHubTagPriority
+	origMirror, origAuto, origPriority := storeImageMirrorHost, storeImageAutoMirrorHosts, storeHubTagPriority
 	origFrom := storeImageV2From
 	t.Cleanup(func() {
-		storeImageMirrorHost, storeImageAutoMirrorHost = origMirror, origAuto
+		storeImageMirrorHost, storeImageAutoMirrorHosts = origMirror, origAuto
 		storeHubTagPriority, storeImageV2From = origPriority, origFrom
 	})
 	storeImageMirrorHost = func() string { return `docker.1ms.run` }
 	// 兜底加速站点置空 + 默认优先方式：本用例校验「镜像站优先、直连兜底」，
 	// 优先方式与加速源自动站点的编排另见 store_repo_tags_priority_test.go
-	storeImageAutoMirrorHost = func() string { return `` }
+	storeImageAutoMirrorHosts = func() []string { return nil }
 	storeHubTagPriority = func() string { return settingsdata.DefaultStoreHubTagPriority }
 
 	// 镜像站命中：不再发起直连
@@ -242,7 +260,7 @@ func TestFetchStoreImageV2TagsFrom(t *testing.T) {
 
 	// 匿名 200：镜像站对公开镜像免挑战放行（docker.1ms.run 实测形态）
 	anon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != `/v2/library/nginx/tags/list` || r.URL.RawQuery != `n=100` {
+		if r.URL.Path != `/v2/library/nginx/tags/list` || r.URL.RawQuery != fmt.Sprintf(`n=%d`, storeImageV2PageSize) {
 			t.Errorf("请求形态不符: %s?%s", r.URL.Path, r.URL.RawQuery)
 			w.WriteHeader(http.StatusNotFound)
 			return

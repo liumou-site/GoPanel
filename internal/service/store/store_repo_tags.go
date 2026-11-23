@@ -59,8 +59,11 @@ type StoreRepoTagsResult struct {
 	RepoURL  string         `json:"repo_url"`          // 项目地址（应用描述的 repository 或兜底换算的仓库主页）
 	Platform string         `json:"platform"`          // 平台标识（github / gitee / cnb）
 	Source   string         `json:"source"`            // 取数来源（git / registry）
-	Tags     []StoreRepoTag `json:"tags"`              // tag 列表（最新在前，上限 storeTagLimit）
-	Warning  string         `json:"warning,omitempty"` // 取数失败原因：列表为空但允许用户手填自定义 tag
+	Tags     []StoreRepoTag `json:"tags"`              // tag 列表（最新在前；返回前端前按商店设置截断）
+	Warning  string         `json:"warning,omitempty"` // 取数失败 / 快照过期的原因：列表为空但允许用户手填自定义 tag
+	// UpdatedAt 该列表最后一次成功同步的时间（Unix 秒，0=本次实时取数或从未成功）：
+	// 安装向导据此展示「最后更新」，用户能判断列表是不是旧的
+	UpdatedAt int64 `json:"updated_at,omitempty"`
 }
 
 // storeGitHubTokenEnv GitHub 访问令牌环境变量：tags 接口匿名访问限流 60 次/小时，
@@ -191,16 +194,11 @@ func FetchStoreRepoTags(repoURL string) (*StoreRepoTagsResult, error) {
 	return newStoreRepoTagsResult(repoURL, target.Platform, storeTagSourceGit, tags), nil
 }
 
-// newStoreRepoTagsResult 统一收口结果构造：排序 + 按商店设置截断 + 空列表归一
+// newStoreRepoTagsResult 统一收口结果构造：排序 + 空列表归一。
+// 这里**不截断**：每日同步落库要存全量 tag，管理员改展示数量后立即生效；
+// 返回前端前由 limitStoreRepoTags 按商店设置收敛。
 func newStoreRepoTagsResult(repoURL, platform, source string, tags []StoreRepoTag) *StoreRepoTagsResult {
 	sortStoreTags(tags)
-	limit := storeVersionTagLimit()
-	if limit <= 0 {
-		limit = storeTagLimit
-	}
-	if len(tags) > limit {
-		tags = tags[:limit]
-	}
 	if tags == nil {
 		tags = []StoreRepoTag{}
 	}
@@ -210,6 +208,26 @@ func newStoreRepoTagsResult(repoURL, platform, source string, tags []StoreRepoTa
 		Source:   source,
 		Tags:     tags,
 	}
+}
+
+// limitStoreRepoTags 按商店设置收敛展示数量（只用于返回前端，不修改入参）。
+// 商店设置非正数时回退上游拉取上限 storeTagLimit。
+func limitStoreRepoTags(result *StoreRepoTagsResult) *StoreRepoTagsResult {
+	if result == nil {
+		return nil
+	}
+	limit := storeVersionTagLimit()
+	if limit <= 0 {
+		limit = storeTagLimit
+	}
+	view := *result
+	if len(view.Tags) > limit {
+		view.Tags = view.Tags[:limit]
+	}
+	if view.Tags == nil {
+		view.Tags = []StoreRepoTag{}
+	}
+	return &view
 }
 
 // fetchStoreGitTags 按平台请求 Git tag 列表并统一为 StoreRepoTag。

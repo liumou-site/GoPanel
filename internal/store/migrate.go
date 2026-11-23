@@ -112,6 +112,8 @@ func migrateModels() []tabler {
 		&storedata.Repo{},
 		&storedata.App{},
 		&storedata.Installed{},
+		// 应用版本 tag 快照（每日同步落库，安装向导直接读本地并展示最后更新时间）
+		&storedata.AppTag{},
 		&certificatedata.Certificate{},
 		&dnsaccountdata.Account{},
 		// WAF（全局设置 / 自定义规则 / 站点级规则）

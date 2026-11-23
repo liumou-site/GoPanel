@@ -1,0 +1,13 @@
+package docker
+
+import (
+	"testing"
+
+	"go.uber.org/goleak"
+)
+
+// TestMain 接入 goleak：本包拉取链路按站点并发起协程、镜像源后台刷新等，
+// 测试结束后残留的 goroutine 会让本包测试直接失败，而不是留到线上靠 pprof 排查。
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}

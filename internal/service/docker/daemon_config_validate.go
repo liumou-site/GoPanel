@@ -51,6 +51,9 @@ func validateDaemonInput(in *DaemonConfig) error {
 	if err := validateStorageDriver(in.StorageDriver); err != nil {
 		return err
 	}
+	if err := validateConcurrentDownloads(in.MaxConcurrentDownloads); err != nil {
+		return err
+	}
 	return validateULimits(in.DefaultULimits)
 }
 

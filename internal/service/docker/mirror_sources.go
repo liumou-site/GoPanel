@@ -24,7 +24,6 @@ import (
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
-	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 
 	"go.uber.org/zap"
 )
@@ -244,61 +243,15 @@ func parseMirrorSourcesPayload(body []byte) ([]MirrorSource, error) {
 
 // readMirrorSourcesCache 读 KV 缓存；无记录 / 解析失败返回 ok=false。
 func (s *Service) readMirrorSourcesCache() (*mirrorSourcesCache, bool) {
-	raw, ok, err := kvrepo.New().GetValue(`system`, mirrorSourcesKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
-		return nil, false
-	}
-	cached := &mirrorSourcesCache{}
-	if jerr := json.Unmarshal([]byte(raw), cached); jerr != nil || len(cached.Items) == 0 {
-		return nil, false
-	}
-	return cached, true
+	return loadMirrorSourcesCacheEntry()
 }
 
-// writeMirrorSourcesCache 写 KV 缓存。
+// writeMirrorSourcesCache 写 KV 缓存（与自动站点共用同一份序列化口径）。
 func (s *Service) writeMirrorSourcesCache(cache *mirrorSourcesCache) error {
-	data, err := json.Marshal(cache)
-	if err != nil {
-		return err
+	if cache == nil {
+		return nil
 	}
-	return kvrepo.New().SetValue(`system`, mirrorSourcesKVKey, string(data), `json`)
-}
-
-// AutoMirrorSite 面板加速未配置镜像站时的兜底加速站点：加速源 KV 缓存里首个
-// 「在线 + 可选 + 公开」的源，返回主机[:端口]（协议与路径已去掉，可直接拼镜像
-// 引用或加 https:// 当接口基址）。只读缓存、不请求上游——tag 查询不能为了挑
-// 一个站点再等一次网络超时；没有可用缓存时返回空串，调用方按直连处理。
-//
-// 用途：应用商店的 Docker Hub tag 查询默认走加速站点（国内直连 registry-1
-// .docker.io 超时），用户没在「镜像加速」页应用过面板加速时也能开箱取到 tag。
-func AutoMirrorSite() string {
-	raw, ok, err := kvrepo.New().GetValue(`system`, mirrorSourcesKVKey)
-	if err != nil || !ok || strings.TrimSpace(raw) == `` {
-		return ``
-	}
-	cached := &mirrorSourcesCache{}
-	if jerr := json.Unmarshal([]byte(raw), cached); jerr != nil {
-		return ``
-	}
-	return autoMirrorSiteFrom(cached.Items)
-}
-
-// autoMirrorSiteFrom 从加速源列表挑首个可匿名查询的加速站点（纯函数，便于单测）：
-// 官方源（Selectable=false）与需登录的源（access!=public）跳过，返回主机[:端口]。
-func autoMirrorSiteFrom(items []MirrorSource) string {
-	for _, it := range onlineMirrorSources(items) {
-		// 官方源不可选（onlineMirrorSources 已过滤离线），需登录的源匿名查不了 tags
-		if !it.Selectable || it.Official {
-			continue
-		}
-		if !strings.EqualFold(strings.TrimSpace(it.Access), `public`) {
-			continue
-		}
-		if host := mirrorRefHost(it.URL); host != `` {
-			return host
-		}
-	}
-	return ``
+	return storeMirrorSourcesCache(cache.Items)
 }
 
 // UpdateRegistryMirrors 仅更新 daemon.json 的 registry-mirrors（系统加速），

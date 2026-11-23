@@ -9421,6 +9421,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/pull_strategy": {
+            "get": {
+                "description": "返回面板拉取镜像时的多站策略：parallel（并行竞速，默认）/ serial（串行兜底）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "拉取策略查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "可选 parallel（并行竞速，默认）/ serial（串行兜底）；留空表示恢复默认并行",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "保存拉取策略",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.SavePullStrategyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "策略取值不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/registry": {
             "get": {
                 "description": "返回全部 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据）",
@@ -14777,7 +14835,7 @@ const docTemplate = `{
         },
         "/store/apps/{id}/tags": {
             "get": {
-                "description": "按部署类型取版本 tag（最新在前）：二进制应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库；离线应用或无法定位对应来源时返回 400",
+                "description": "按部署类型返回版本 tag（最新在前）：二进制应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库。列表来自服务端每日同步的本地快照（updated_at 为最后一次成功同步时间），进页面不再实时请求远端；快照过期时先返回旧列表并在后台刷新，force=1 时同步重新取数并更新快照。离线应用或无法定位对应来源时返回 400",
                 "produces": [
                     "application/json"
                 ],
@@ -14795,7 +14853,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "boolean",
-                        "description": "强制刷新（true / 1：跳过 60 秒缓存重新获取，切换镜像源或网络异常后重试）",
+                        "description": "立即刷新（true / 1：忽略本地快照同步重新取数，切换镜像源或网络恢复后重试）",
                         "name": "force",
                         "in": "query"
                     }
@@ -19839,6 +19897,14 @@ const docTemplate = `{
                 }
             }
         },
+        "docker.SavePullStrategyRequest": {
+            "type": "object",
+            "properties": {
+                "strategy": {
+                    "type": "string"
+                }
+            }
+        },
         "docker.TerminalTicketRequest": {
             "type": "object",
             "properties": {
@@ -21956,14 +22022,18 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "tags": {
-                    "description": "tag 列表（最新在前，上限 storeTagLimit）",
+                    "description": "tag 列表（最新在前；返回前端前按商店设置截断）",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/service.StoreRepoTag"
                     }
                 },
+                "updated_at": {
+                    "description": "UpdatedAt 该列表最后一次成功同步的时间（Unix 秒，0=本次实时取数或从未成功）：\n安装向导据此展示「最后更新」，用户能判断列表是不是旧的",
+                    "type": "integer"
+                },
                 "warning": {
-                    "description": "取数失败原因：列表为空但允许用户手填自定义 tag",
+                    "description": "取数失败 / 快照过期的原因：列表为空但允许用户手填自定义 tag",
                     "type": "string"
                 }
             }
@@ -23445,25 +23515,17 @@ const docTemplate = `{
                 }
             }
         }
-    },
-    "securityDefinitions": {
-        "BearerAuth": {
-            "description": "登录后获取的 Token，格式：Bearer {token}",
-            "type": "apiKey",
-            "name": "Authorization",
-            "in": "header"
-        }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "5.2.11",
-	Host:             "localhost:12395",
-	BasePath:         "/",
-	Schemes:          []string{"http", "https"},
-	Title:            "GoPanel API Documentation",
-	Description:      "GoPanel 管理后台 API 接口文档。所有业务接口统一以 /api 为前缀，响应为统一信封 {code, message, data}（code=200 表示成功，data 为业务数据）。",
+	Version:          "",
+	Host:             "",
+	BasePath:         "",
+	Schemes:          []string{},
+	Title:            "",
+	Description:      "",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

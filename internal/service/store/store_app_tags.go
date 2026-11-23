@@ -7,10 +7,19 @@
 //     仓库主页兜底（自注册方式）——不再要求 open_source，平台上的存量应用
 //     因此也能在安装向导里选到上游最新 tag；
 //   - 都取不到才降级（空列表 + warning，前端回退应用注册版本，不阻断安装）。
+//
+// 本地优先（2026-11-24 用户要求）：版本列表由每日任务同步到 store_app_tag，
+// 安装向导直接读本地并展示「最后更新时间」，不必每次进页面都等一次远端请求：
+//   - 快照在同步周期内 → 直接返回（零远端请求）；
+//   - 没有快照（首次安装 / 新应用）→ 同步取一次，保证第一次就能选版本；
+//   - 有快照但已过期 → 先返回旧列表，后台静默刷新，下次打开即最新；
+//   - force=true（用户点「刷新版本」）→ 同步重新取数并更新快照。
 package service
 
 import (
 	"fmt"
+	"sync"
+	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
@@ -18,9 +27,12 @@ import (
 	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 )
 
-// AppRepoTags 拉取应用的平台版本列表（实时请求，最新在前；不落库，60 秒缓存）。
-// force=true 跳过缓存重新取数：镜像源切换后手动刷新、或上一次因瞬时网络异常
-// 拿到失败缓存时使用（失败结果同样缓存 60 秒，不强制刷新无法自愈）。
+// storeAppTagRefreshing 正在后台刷新快照的应用（避免并发请求重复触发同一轮刷新）。
+var storeAppTagRefreshing sync.Map
+
+// AppRepoTags 拉取应用的平台版本列表（本地快照优先，过期后台刷新）。
+// force=true 跳过本地快照同步重新取数：镜像源切换后手动刷新、或上一次因瞬时
+// 网络异常拿到失败快照时使用。
 func (s *StoreService) AppRepoTags(id uint, force bool) (*StoreRepoTagsResult, error) {
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
 	if err != nil {
@@ -39,19 +51,66 @@ func (s *StoreService) AppRepoTags(id uint, force bool) (*StoreRepoTagsResult, e
 		return nil, fmt.Errorf("%w: 该应用未提供可识别的项目地址（repository / 仓库主页），无法获取平台版本列表", berrors.ErrInvalidInput)
 	}
 	if force {
+		// 手动刷新：清掉 60 秒进程内缓存，按当前链路重新取数并更新快照
 		clearStoreAppTagCache(app, installType)
+		return storeAppTagRefreshNow(app, spec, installType), nil
 	}
-	result, err := storeAppVersionTagsCached(app, spec, installType)
-	if err != nil {
-		// 版本列表是可选项：远端网络 / 令牌不可用时不再让接口 500，
-		// 返回空列表与原因，安装向导仍允许用户手填自定义 tag。
+	snapshot := storeAppTagSnapshotGet(app, installType)
+	if storeAppTagSnapshotFresh(snapshot, app, time.Now()) {
+		return storeAppTagSnapshotView(snapshot), nil
+	}
+	// 没有可用过成功的快照：同步取一次（首次打开安装向导不应该看到空列表）
+	if snapshot == nil || snapshot.SyncedAt == 0 {
+		return storeAppTagRefreshNow(app, spec, installType), nil
+	}
+	// 有旧列表但已过期：先给旧数据，后台刷新（不阻塞用户，下次打开即最新）
+	s.refreshAppTagAsync(app, installType)
+	view := storeAppTagSnapshotView(snapshot)
+	return storeAppTagSnapshotWarn(view, `版本列表已过期，正在后台更新`), nil
+}
+
+// storeAppTagRefreshNow 同步取数并写快照，返回可直接展示的结果。
+// 落库失败也要能返回数据：此时退化为「按实时结果返回、提示无法缓存」。
+func storeAppTagRefreshNow(app *storedata.App, spec *StoreAppSpec, installType string) *StoreRepoTagsResult {
+	result, fetchErr := storeAppVersionTags(app, spec, installType)
+	if saved := storeAppTagSnapshotSave(app, installType, result, fetchErr); saved != nil {
+		if fetchErr != nil {
+			// 失败但保留了旧列表时，把这次失败原因带上，用户可点刷新重试
+			return storeAppTagSnapshotWarn(storeAppTagSnapshotView(saved), storeAppTagFetchReason(fetchErr, result))
+		}
+		return storeAppTagSnapshotView(saved)
+	}
+	if fetchErr != nil || result == nil {
 		_, platform := storeAppTagsSupported(app)
 		return &StoreRepoTagsResult{
 			RepoURL:  storeAppRepoURL(app),
 			Platform: platform,
 			Tags:     []StoreRepoTag{},
-			Warning:  err.Error(),
-		}, nil
+			Warning:  storeAppTagFetchReason(fetchErr, result),
+		}
 	}
-	return result, nil
+	return limitStoreRepoTags(result)
+}
+
+// refreshAppTagAsync 后台刷新过期快照（同一应用同时只跑一轮）。
+// 刷新失败不影响本次返回：旧列表继续可用，快照里的 warning 会在下次展示。
+func (s *StoreService) refreshAppTagAsync(app *storedata.App, installType string) {
+	key := storeAppTagCacheKey(app, installType)
+	if key == `` {
+		return
+	}
+	if _, loaded := storeAppTagRefreshing.LoadOrStore(key, true); loaded {
+		return
+	}
+	spec, err := ParseStoreApp([]byte(app.Spec))
+	if err != nil || spec == nil {
+		storeAppTagRefreshing.Delete(key)
+		return
+	}
+	go func() {
+		defer storeAppTagRefreshing.Delete(key)
+		defer func() { _ = recover() }()
+		clearStoreAppTagCache(app, installType)
+		_ = storeAppTagSyncOne(app, installType)
+	}()
 }

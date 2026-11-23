@@ -17,6 +17,7 @@ import {
   applyDockerMirrorPanel,
   getDockerMirrorSources,
   refreshDockerMirrorSources,
+  saveDockerPullStrategy,
 } from "@/api/docker_daemon";
 import type {
   DockerMirrorSource,
@@ -46,6 +47,8 @@ export default function MirrorSourcesCard({
   const [ifaceError, setIfaceError] = useState("");
   /** 待应用的系统加速地址（非空时弹确认窗） */
   const [systemTargets, setSystemTargets] = useState<string[] | null>(null);
+  /** 拉取策略保存中（避免连点） */
+  const [savingStrategy, setSavingStrategy] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -118,6 +121,22 @@ export default function MirrorSourcesCard({
 
   const clearPanel = () => void applyPanel("");
 
+  const handleStrategyChange = async (strategy: string) => {
+    if (!strategy || strategy === view?.pull_strategy) return;
+    setSavingStrategy(true);
+    try {
+      await saveDockerPullStrategy(strategy);
+      setView((prev) => (prev ? { ...prev, pull_strategy: strategy } : prev));
+      message.success(
+        strategy === "serial" ? "已切换为串行兜底" : "已切换为并行多站竞速",
+      );
+    } catch (e) {
+      reportError(e, "保存拉取策略");
+    } finally {
+      setSavingStrategy(false);
+    }
+  };
+
   const clearSystem = () => {
     modal.confirm({
       title: "清除系统加速",
@@ -175,8 +194,11 @@ export default function MirrorSourcesCard({
         <MirrorCurrentStatus
           panelMirror={view?.panel_mirror ?? ""}
           systemMirrors={view?.system_mirrors ?? []}
+          strategy={view?.pull_strategy ?? "parallel"}
+          savingStrategy={savingStrategy}
           onClearPanel={clearPanel}
           onClearSystem={clearSystem}
+          onStrategyChange={(strategy) => void handleStrategyChange(strategy)}
         />
 
         <Table<DockerMirrorSource>
