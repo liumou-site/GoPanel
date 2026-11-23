@@ -104,10 +104,11 @@ func (h *Handler) AppDetail(c *gin.Context) {
 // AppTags 拉取应用的项目版本 tag 列表。
 //
 // @Summary 应用版本列表
-// @Description 按应用项目地址实时拉取版本 tag（GitHub / Gitee / CNB，最新在前）：Git tag 优先，仓库无 tag 时回落 CNB 制品库镜像 tag；不要求 open_source，离线应用或缺少可识别项目地址时返回 400
+// @Description 按部署类型取版本 tag（最新在前）：二进制应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库；离线应用或无法定位对应来源时返回 400
 // @Tags store
 // @Produce json
 // @Param id path int true "应用ID"
+// @Param force query boolean false "强制刷新（true / 1：跳过 60 秒缓存重新获取，切换镜像源或网络异常后重试）"
 // @Success 200 {object} response.Body{data=storesvc.StoreRepoTagsResult} "操作成功"
 // @Failure 400 {object} response.Body "离线应用 / 缺少可识别的项目地址"
 // @Router /store/apps/{id}/tags [get]
@@ -116,7 +117,8 @@ func (h *Handler) AppTags(c *gin.Context) {
 	if !ok {
 		return
 	}
-	result, err := h.svc.AppRepoTags(id)
+	force := c.Query("force") == "1" || strings.EqualFold(c.Query("force"), "true")
+	result, err := h.svc.AppRepoTags(id, force)
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "应用不存在")

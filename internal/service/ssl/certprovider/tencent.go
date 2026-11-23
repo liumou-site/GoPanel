@@ -15,6 +15,8 @@ import (
 	tcerrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/profile"
 	ssl "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ssl/v20191205"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // tencentSSLEndpoint 腾讯云 SSL 服务端点
@@ -40,6 +42,8 @@ type tencentSSL struct {
 func newTencentSSL(cred *Credentials) (*tencentSSL, error) {
 	cpf := profile.NewClientProfile()
 	cpf.HttpProfile.Endpoint = tencentSSLEndpoint
+	// 面板配置了「代理地址」时注入（客户端按次构建，读取即时生效）
+	cpf.HttpProfile.Proxy = httpx.CurrentProxyURL()
 	client, err := ssl.NewClient(
 		common.NewCredential(cred.AccessKey, cred.AccessSecret), ``, cpf)
 	if err != nil {

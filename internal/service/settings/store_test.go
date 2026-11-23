@@ -1,0 +1,62 @@
+package settings
+
+import (
+	"testing"
+
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
+)
+
+func TestStoreSettingsDefaults(t *testing.T) {
+	ResetStoreSettingsCacheForTest()
+	t.Cleanup(ResetStoreSettingsCacheForTest)
+
+	cfg := StoreSettingsGet()
+	if cfg == nil {
+		t.Fatal("默认配置不应为 nil")
+	}
+	if cfg.DefaultCreateUpstream {
+		t.Error("默认不应创建上游")
+	}
+	if cfg.DefaultCreateBackendNode {
+		t.Error("默认不应创建后端节点")
+	}
+	if !cfg.DefaultOpenFirewall {
+		t.Error("默认应放开防火墙（沿用安装向导历史默认值）")
+	}
+	if cfg.MaxVersionTags != settingsdata.DefaultStoreMaxVersionTags {
+		t.Errorf("默认版本展示数量 = %d, want %d", cfg.MaxVersionTags, settingsdata.DefaultStoreMaxVersionTags)
+	}
+}
+
+func TestStoreSettingsSaveNormalizes(t *testing.T) {
+	ResetStoreSettingsCacheForTest()
+	t.Cleanup(ResetStoreSettingsCacheForTest)
+
+	// KV 在单测环境可能不可用，service 仍会刷新内存缓存；这里只验证归一化与热更新
+	saved, _ := StoreSettingsSave(&settingsdata.SaveStoreSettingsRequest{
+		DefaultCreateUpstream:    true,
+		DefaultCreateBackendNode: true,
+		DefaultOpenFirewall:      false,
+		MaxVersionTags:           99,
+	})
+	if saved == nil {
+		t.Fatal("保存应返回配置视图")
+	}
+	if !saved.DefaultCreateUpstream || !saved.DefaultCreateBackendNode || saved.DefaultOpenFirewall {
+		t.Errorf("布尔配置未生效: %+v", saved)
+	}
+	if saved.MaxVersionTags != settingsdata.MaxStoreVersionTags {
+		t.Errorf("超过上限应收敛到 %d，实际 %d", settingsdata.MaxStoreVersionTags, saved.MaxVersionTags)
+	}
+
+	cached := StoreSettingsGet()
+	if cached.MaxVersionTags != saved.MaxVersionTags || cached.DefaultCreateUpstream != saved.DefaultCreateUpstream || cached.DefaultCreateBackendNode != saved.DefaultCreateBackendNode {
+		t.Errorf("缓存未热更新: %+v", cached)
+	}
+
+	// 非正数回退默认值
+	zero, _ := StoreSettingsSave(&settingsdata.SaveStoreSettingsRequest{MaxVersionTags: 0})
+	if zero == nil || zero.MaxVersionTags != settingsdata.DefaultStoreMaxVersionTags {
+		t.Errorf("非正数应回退默认 %d，实际 %+v", settingsdata.DefaultStoreMaxVersionTags, zero)
+	}
+}

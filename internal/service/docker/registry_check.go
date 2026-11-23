@@ -12,6 +12,7 @@ import (
 	"time"
 
 	registrydata "cnb.cool/liumou178/GoPanel/internal/model/registry"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 	registryrepo "cnb.cool/liumou178/GoPanel/internal/repository/registry"
 	"cnb.cool/liumou178/GoPanel/internal/secret"
 
@@ -72,7 +73,8 @@ func (s *Service) registryLogin(m *registrydata.Registry, password string) strin
 
 // registryPing 探测匿名仓库 /v2/ 端点；返回空串表示可达，否则为失败原因。
 func registryPing(m *registrydata.Registry) string {
-	httpClient := &http.Client{Timeout: registryPingTimeout}
+	// 经 httpx 走面板「代理地址」设置（registry 可能为境外仓库）
+	httpClient := httpx.Client(registryPingTimeout)
 	resp, err := httpClient.Get(m.Protocol + `://` + m.URL + `/v2/`)
 	if err != nil || resp == nil {
 		return fmt.Sprintf(`探测失败（%s）: %v`, m.URL, err)

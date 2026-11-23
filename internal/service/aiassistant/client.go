@@ -13,6 +13,7 @@ import (
 	"time"
 
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 const (
@@ -194,7 +195,7 @@ func doUpstream(ctx context.Context, req upstreamRequest) (*http.Response, error
 	if timeout <= 0 {
 		timeout = streamTimeout
 	}
-	return (&http.Client{Timeout: timeout}).Do(httpReq)
+	return httpx.Client(timeout).Do(httpReq)
 }
 
 // summarizeUpstream 把上游错误转成可读摘要，并抹去任何回显的密钥。

@@ -1,11 +1,11 @@
-// store_repo_tags_registry.go 版本列表的回落来源：CNB 制品库镜像 tag。
+// store_repo_tags_registry.go 容器应用的 CNB 制品库镜像 tag 取数（与源码 Git tag 无关）。
 //
-// 有些应用仓库只推镜像不打 tag（或 tag 全部被清理），此时「平台 tag」只剩
-// 制品库里镜像的 tag。取数口径：
+// 容器应用的版本只认镜像仓库实际存在的 tag；镜像托管在 CNB 制品库时走这里，
+// 其它 Registry v2 仓库见 store_repo_tags_image.go。取数口径：
 //
 //  1. 先从应用声明里收集镜像引用（渠道镜像优先，其次编排文件的 image 行），
 //     渲染模板变量后剥掉 tag / digest 得到 `<registry>/<路径>`；
-//  2. 仅 registry 属于 CNB 制品库域名时回落（其他仓库没有对应接口，且无令牌）；
+//  2. 仅 registry 属于 CNB 制品库域名时适用（其他仓库没有对应接口，且无令牌）；
 //  3. 路径按「仓库 slug + 制品名」拆分（同名制品取仓库名，非同名制品取剩余段），
 //     再走 SDK 的制品库接口取 tag。
 //
@@ -144,6 +144,11 @@ func storeImageRepo(image string) (host, path string, ok bool) {
 	path = ref[slash+1:]
 	if !strings.Contains(host, `.`) && !strings.Contains(host, `:`) {
 		return `docker.io`, host + `/` + path, true // 首段不是域名，视为 Docker Hub 命名空间
+	}
+	// 显式写 docker.io/nginx 时 path 缺官方命名空间：与拉取侧 mirrorImageRef
+	// 同口径补 library/，否则 /v2/nginx/tags/list 两侧都会 404
+	if storeIsDockerHubHost(host) && !strings.Contains(path, `/`) {
+		path = `library/` + path
 	}
 	return host, path, true
 }

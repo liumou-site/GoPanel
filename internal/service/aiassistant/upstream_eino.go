@@ -14,6 +14,7 @@ import (
 	"github.com/eino-contrib/jsonschema"
 
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // newChatModel 用 Eino 的 OpenAI 兼容组件构建一次对话模型。
@@ -28,7 +29,9 @@ func newChatModel(ctx context.Context, rc *ResolvedConfig,
 		APIKey:  rc.APIKey,
 		BaseURL: rc.BaseURL,
 		Model:   rc.Model,
-		Timeout: streamTimeout,
+		// HTTPClient 一经设置 Timeout 即失效，因此把超时设在 client 上；
+		// Transport 经 httpx 走面板「代理地址」设置（每请求动态生效）。
+		HTTPClient: httpx.Client(streamTimeout),
 	})
 	if err != nil {
 		return nil, fmt.Errorf(`初始化 AI 模型失败：%w`, err)

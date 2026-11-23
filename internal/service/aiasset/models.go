@@ -12,6 +12,7 @@ import (
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 	aidata "cnb.cool/liumou178/GoPanel/internal/model/aiassistant"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 const modelsCacheTTL = 5 * time.Minute
@@ -85,7 +86,7 @@ func (s *Service) fetchModelsRaw(url string, r *Resolved) ([]string, error) {
 	s.setAuth(req, r, ``)
 	req.Header.Set(`Accept`, `application/json`)
 	req.Header.Set(`User-Agent`, upstreamUserAgent)
-	resp, err := (&http.Client{Timeout: healthTimeout}).Do(req)
+	resp, err := httpx.Client(healthTimeout).Do(req)
 	if err != nil || resp == nil {
 		return nil, fmt.Errorf(`请求模型清单失败：%s`, redact(err.Error(), r.APIKey))
 	}

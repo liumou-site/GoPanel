@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 const (
@@ -21,8 +23,9 @@ const (
 	maxErrorBody = 300
 )
 
-// client 共享 HTTP 客户端（连接复用）
-var client = &http.Client{Timeout: httpTimeout}
+// client 共享 HTTP 客户端（连接复用）。Transport 经 httpx 走面板「代理地址」
+// 设置（NameSilo / DNSPod 旧版 API 等外呼可能需要代理）。
+var client = httpx.Client(httpTimeout)
 
 // doRequest 执行请求并读取响应体（返回状态码供调用方分诊）
 func doRequest(req *http.Request) ([]byte, int, error) {

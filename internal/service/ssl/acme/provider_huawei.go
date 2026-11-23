@@ -7,12 +7,17 @@ package acme
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/huaweicloud/huaweicloud-sdk-go-v3/core/auth/basic"
+	sdkconfig "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/config"
 	dns "github.com/huaweicloud/huaweicloud-sdk-go-v3/services/dns/v2"
 	"github.com/huaweicloud/huaweicloud-sdk-go-v3/services/dns/v2/model"
 	dnsregion "github.com/huaweicloud/huaweicloud-sdk-go-v3/services/dns/v2/region"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // huaweiDefaultRegion 公网 DNS 常用默认地域（账号可另行指定）
@@ -37,11 +42,41 @@ func newHuaweiProvider(cred *Credentials) (*huaweiProvider, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`华为云 DNS 凭据构建失败: %w`, err)
 	}
-	hcClient, err := dns.DnsClientBuilder().WithRegion(region).WithCredential(auth).SafeBuild()
+	hcClient, err := dns.DnsClientBuilder().
+		WithRegion(region).WithCredential(auth).
+		WithHttpConfig(huaweiHttpConfig()).
+		SafeBuild()
 	if err != nil {
 		return nil, fmt.Errorf(`华为云 DNS 客户端构建失败: %w`, err)
 	}
 	return &huaweiProvider{client: dns.NewDnsClient(hcClient)}, nil
+}
+
+// huaweiHttpConfig 面板配置了「代理地址」时注入 SDK 的 HTTP 代理
+// （客户端按次构建，读取即时生效）；未配置返回 nil（builder 用默认配置）。
+func huaweiHttpConfig() *sdkconfig.HttpConfig {
+	u := httpx.CurrentProxy()
+	if u == nil {
+		return nil
+	}
+	p := sdkconfig.NewProxy().WithSchema(u.Scheme).WithHost(u.Hostname()).WithPort(huaweiProxyPort(u))
+	if u.User != nil {
+		pass, _ := u.User.Password()
+		p.WithUsername(u.User.Username()).WithPassword(pass)
+	}
+	return sdkconfig.DefaultHttpConfig().WithProxy(p)
+}
+
+// huaweiProxyPort 代理端口（缺省按协议给常见默认值，避免 0 端口）。
+func huaweiProxyPort(u *url.URL) int {
+	if port := u.Port(); port != `` {
+		portNum, _ := strconv.Atoi(port)
+		return portNum
+	}
+	if u.Scheme == `https` {
+		return 443
+	}
+	return 80
 }
 
 // verify 连通性校验：查询账号下的公网 Zone 列表（只读）

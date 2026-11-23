@@ -89,10 +89,11 @@ type StoreBinaryPlan struct {
 // HOST 支持 ${VAR} 安装参数占位（如 ${HTTP_PORT}），实际取 .env 变量值放行；
 // Protocol 为 tcp / udp（空 = tcp）。
 type StoreApplyPort struct {
-	Host           string `json:"host"`            // 宿主机端口（支持 ${VAR}，如 ${HTTP_PORT}）
-	Protocol       string `json:"protocol"`        // 协议（tcp / udp，空 = tcp）
-	OpenFirewall   bool   `json:"open_firewall"`   // 是否同步在系统防火墙放行该端口
-	CreateUpstream bool   `json:"create_upstream"` // 是否自动创建上游资产并关联应用（勾选后反向代理可直接绑定该后端）
+	Host              string `json:"host"`                // 宿主机端口（支持 ${VAR}，如 ${HTTP_PORT}）
+	Protocol          string `json:"protocol"`            // 协议（tcp / udp，空 = tcp）
+	OpenFirewall      bool   `json:"open_firewall"`       // 是否同步在系统防火墙放行该端口
+	CreateUpstream    bool   `json:"create_upstream"`     // 是否自动创建上游资产（与后端节点是两个独立资产）
+	CreateBackendNode bool   `json:"create_backend_node"` // 是否自动创建后端节点资产
 }
 
 // StoreApplyRequest 安装/升级请求（由 handler 组装，避免 service 依赖 HTTP 层）
@@ -101,8 +102,8 @@ type StoreApplyRequest struct {
 	Type    string            // 部署类型：docker / binary（空=取应用主类型；多类型应用安装时必须指定）
 	Channel string            // 版本类型（渠道），空值表示取应用缺省渠道
 	Values  map[string]string // 用户填写的变量值
-	// Version 选定的平台版本 tag（GitHub / Gitee / CNB 的项目 tag，仓库无 tag
-	// 时回落 CNB 制品库镜像 tag）。非空时面板校验该 tag 命中平台列表后覆盖安装
+	// Version 选定的版本 tag：二进制应用取源码仓库 Git tag，容器应用取镜像仓库
+	// 实际 tag（两者不会串用）。非空时面板校验该 tag 命中对应列表后覆盖安装
 	// 版本（STORE_APP_VERSION 与渠道镜像随之解析为该 tag）；空值时优先取平台
 	// 最新 tag，平台不可用才回退应用描述版本
 	Version     string

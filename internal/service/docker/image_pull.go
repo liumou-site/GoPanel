@@ -1,4 +1,5 @@
 // image_pull.go 镜像拉取的统一入口：自定义镜像站拼接、拉取后改回正式引用。
+// （镜像引用的解析与镜像站改写规则见 image_ref.go）
 //
 // 背景：daemon.json 的 registry-mirrors 只能整台机器共用一份，且只对
 // Docker Hub 生效 —— 遇到私有仓库（harbor.example.com/app/api）时，加速站

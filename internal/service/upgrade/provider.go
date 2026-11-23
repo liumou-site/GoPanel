@@ -21,10 +21,13 @@ import (
 	"time"
 
 	"cnb.cool/cnb/sdk/go-cnb/cnb"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
-// httpClient 版本检测与下载共用的 HTTP 客户端（下载走各自的超时设置）
-var httpClient = &http.Client{Timeout: 15 * time.Second}
+// httpClient 版本检测与下载共用的 HTTP 客户端（下载走各自的超时设置）。
+// Transport 经 httpx 接入面板「代理地址」设置（每请求动态生效）。
+var httpClient = httpx.Client(15 * time.Second)
 
 // ReleaseInfo 一次版本检测的结果
 type ReleaseInfo struct {
@@ -150,14 +153,15 @@ func fetchReleaseList(endpoints Endpoints, token string) ([]apiRelease, error) {
 const sdkAccept = `application/vnd.cnb.api+json`
 
 // acceptJSON 把 SDK 写死的 Accept 改写为 application/json（站点侧匿名只认它）；
-// 其余请求原样透传（附件下载对 Accept 不敏感）。
+// 其余请求原样透传（附件下载对 Accept 不敏感）。底层经 httpx.Base 走面板
+// 「代理地址」设置（每请求动态生效）。
 type acceptJSON struct{}
 
 func (acceptJSON) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Header.Get(`Accept`) == sdkAccept {
 		req.Header.Set(`Accept`, `application/json`)
 	}
-	return http.DefaultTransport.RoundTrip(req)
+	return httpx.Base().RoundTrip(req)
 }
 
 // parseReleaseAPIResponse 解析 Releases 接口响应，返回该通道的最新版本：

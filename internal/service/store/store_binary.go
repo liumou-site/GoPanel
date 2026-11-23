@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strings"
 
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
@@ -37,12 +38,16 @@ import (
 
 // storeBinaryDownload 下载 .tar.gz 归档到工作目录（优先 curl，回退 wget；
 // 均带失败即退出的标志，不落半成品）。URL 在解析期已校验为 .tar.gz。
+// 面板配置了「代理地址」时通过工具参数注入代理（子进程不受面板进程
+// Transport 影响，只能走 curl --proxy / wget 的 -e 变量）。
 func storeBinaryDownload(ctx context.Context, r *tasksvc.Runner, workDir, url string) (string, error) {
 	archive := filepath.Join(workDir, `archive.tar.gz`)
 	if gcsexec.LookPath(`curl`) != `` {
-		res := r.Exec(ctx, storeDownloadTimeout, `curl`, `-fsSL`,
-			`--connect-timeout`, `30`, `--max-time`, fmt.Sprintf(`%d`, storeDownloadTimeout),
-			`-o`, archive, url)
+		args := append([]string{`curl`, `-fsSL`,
+			`--connect-timeout`, `30`, `--max-time`, fmt.Sprintf(`%d`, storeDownloadTimeout)},
+			storeProxyArgs(`curl`)...)
+		args = append(args, `-o`, archive, url)
+		res := r.Exec(ctx, storeDownloadTimeout, args[0], args[1:]...)
 		if res.Err != nil {
 			return archive, fmt.Errorf(`%s 失败: %s`, tasksvc.CommandText(`curl`),
 				firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
@@ -50,8 +55,9 @@ func storeBinaryDownload(ctx context.Context, r *tasksvc.Runner, workDir, url st
 		return archive, nil
 	}
 	if gcsexec.LookPath(`wget`) != `` {
-		res := r.Exec(ctx, storeDownloadTimeout, `wget`, `-q`, `-T`, `30`,
-			`-O`, archive, url)
+		args := append([]string{`wget`, `-q`, `-T`, `30`}, storeProxyArgs(`wget`)...)
+		args = append(args, `-O`, archive, url)
+		res := r.Exec(ctx, storeDownloadTimeout, args[0], args[1:]...)
 		if res.Err != nil {
 			return archive, fmt.Errorf(`%s 失败: %s`, tasksvc.CommandText(`wget`),
 				firstNonEmpty(strings.TrimSpace(res.Output), res.Err.Error()))
@@ -59,6 +65,23 @@ func storeBinaryDownload(ctx context.Context, r *tasksvc.Runner, workDir, url st
 		return archive, nil
 	}
 	return ``, fmt.Errorf(`宿主环境缺少 curl / wget，无法下载归档`)
+}
+
+// storeProxyArgs 按工具返回代理参数（未配置代理或地址非法时返回 nil）。
+// curl 支持 http/https/socks5；wget 只认 http/https（-e 注入变量），
+// socks5 时保持直连（wget 无 socks 支持）。
+func storeProxyArgs(tool string) []string {
+	u := httpx.CurrentProxy()
+	if u == nil {
+		return nil
+	}
+	if tool == `curl` {
+		return []string{`--proxy`, u.String()}
+	}
+	if u.Scheme == `socks5` {
+		return nil
+	}
+	return []string{`-e`, `use_proxy=yes`, `-e`, `http_proxy=` + u.String(), `-e`, `https_proxy=` + u.String()}
 }
 
 // storeBinaryArchiveSafe 解压前逐条校验归档条目：`tar -tzf` 的输出必须真的

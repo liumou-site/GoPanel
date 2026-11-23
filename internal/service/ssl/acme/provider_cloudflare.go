@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/cloudflare/cloudflare-go"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // cloudflareProvider Cloudflare 适配器
@@ -22,8 +24,11 @@ type cloudflareProvider struct {
 //   - AccessKey + AccessSecret → Global API Key 模式（AccessKey 为邮箱）；
 //   - 否则 → API Token（Bearer）模式：APIToken 优先，AccessSecret 兜底。
 func newCloudflareProvider(cred *Credentials) (*cloudflareProvider, error) {
+	// 面板配置了「代理地址」时注入代理感知 client（api.cloudflare.com 境外可达性）
+	client := httpx.Client(httpTimeout)
 	if strings.TrimSpace(cred.AccessKey) != `` && strings.TrimSpace(cred.AccessSecret) != `` {
-		api, err := cloudflare.New(strings.TrimSpace(cred.AccessSecret), strings.TrimSpace(cred.AccessKey))
+		api, err := cloudflare.New(strings.TrimSpace(cred.AccessSecret), strings.TrimSpace(cred.AccessKey),
+			cloudflare.HTTPClient(client))
 		if err != nil {
 			return nil, fmt.Errorf(`初始化 Cloudflare SDK 失败: %w`, err)
 		}
@@ -34,7 +39,7 @@ func newCloudflareProvider(cred *Credentials) (*cloudflareProvider, error) {
 		token = strings.TrimSpace(cred.AccessSecret)
 	}
 	if token != `` {
-		api, err := cloudflare.NewWithAPIToken(token)
+		api, err := cloudflare.NewWithAPIToken(token, cloudflare.HTTPClient(client))
 		if err != nil {
 			return nil, fmt.Errorf(`初始化 Cloudflare SDK 失败: %w`, err)
 		}

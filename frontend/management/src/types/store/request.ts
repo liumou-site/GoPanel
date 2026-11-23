@@ -62,6 +62,8 @@ export interface StoreApplyPortInput {
   protocol: string;
   /** 是否同步在系统防火墙放行该端口 */
   open_firewall: boolean;
-  /** 是否自动创建上游资产并关联应用（反向代理可直接绑定该后端） */
+  /** 是否自动创建上游资产（反向代理可直接绑定该后端） */
   create_upstream: boolean;
+  /** 是否自动创建后端节点资产（与上游是两个独立资产） */
+  create_backend_node: boolean;
 }

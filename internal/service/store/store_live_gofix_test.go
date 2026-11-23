@@ -125,7 +125,7 @@ func TestLiveGofixAppVersionTags(t *testing.T) {
 		t.Fatalf("应返回镜像标签列表: %+v", result)
 	}
 	// 全链路：安装向导版本列表接口
-	list, err := (&StoreService{}).AppRepoTags(app.Id)
+	list, err := (&StoreService{}).AppRepoTags(app.Id, false)
 	if err != nil {
 		t.Fatalf("AppRepoTags 失败: %v", err)
 	}

@@ -260,7 +260,7 @@ image = "docker.cnb.cool/owner/app:${STORE_IMAGE_TAG}"
 	}
 	t.Cleanup(func() { storeRegistryTagFetcher, storeImageV2TagFetcher = origRegistry, origV2 })
 
-	result, err := (&StoreService{}).AppRepoTags(app.Id)
+	result, err := (&StoreService{}).AppRepoTags(app.Id, false)
 	if err != nil {
 		t.Fatalf("tag 拉取失败不应让接口返回错误: %v", err)
 	}

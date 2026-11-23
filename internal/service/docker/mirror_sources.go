@@ -23,6 +23,7 @@ import (
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 
 	"go.uber.org/zap"
@@ -191,7 +192,7 @@ func fetchMirrorSourcesRemote() mirrorSourcesFetch {
 	req.Header.Set(`accept`, `application/json`)
 	req.Header.Set(`referer`, `https://status.anye.xyz/`)
 	req.Header.Set(`user-agent`, `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36`)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpx.DefaultClient().Do(req)
 	if err != nil || resp == nil {
 		return mirrorSourcesFetch{Err: fmt.Errorf(`拉取镜像加速源失败: %w`, err)}
 	}

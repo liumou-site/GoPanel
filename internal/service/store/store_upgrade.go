@@ -49,7 +49,8 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 	if err != nil {
 		return ``, fmt.Errorf(`应用描述解析失败: %w`, err)
 	}
-	typ := storeInstalledType(installed)
+	// 版本口径严格区分：容器应用沿用镜像 tag / 摘要，源码 tag 只给二进制用
+	typ := storeVersionSourceType(app, spec, installed)
 	// Docker 更新取消 tag 版本检测：目标版本固定沿用安装记录（通常是滚动标签
 	// dev/latest 或安装时的镜像 tag），前端传的 version 不再参与；是否有更新
 	// 由镜像摘要决定（见 store_docker_update.go）。

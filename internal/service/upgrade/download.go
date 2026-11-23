@@ -21,12 +21,12 @@ import (
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
 
 	"fmt"
-	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 	"go.uber.org/zap"
 )
 
@@ -128,7 +128,7 @@ func (s *Service) download(url, target string) (*DownloadResult, error) {
 	}
 	version := versionFromURL(url)
 	assetName := assetNameFromURL(url)
-	client := &http.Client{Timeout: downloadTimeout}
+	client := httpx.Client(downloadTimeout)
 	pkgPath, err := s.fetchPackage(client, url, target, version)
 	if err != nil {
 		return nil, err

@@ -25,6 +25,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // storeImageV2FetchTimeout 一次标准 v2 取数（tags/list + 挑战换令牌 + 重试）
@@ -106,13 +108,13 @@ func fetchStoreImageV2TagsFrom(base, host, path string) (*StoreRepoTagsResult, e
 }
 
 // storeImageV2BaseURL 镜像仓库的 v2 接口基址：Docker Hub 的 API 域名是
-// registry-1.docker.io（docker.io 只负责网页与重定向），其余仓库直接用自身域名。
+// registry-1.docker.io（docker.io 只负责网页与重定向，index/registry 别名同样
+// 收敛到 API 域名），其余仓库（含带端口的私有仓库）直接用自身域名。
 func storeImageV2BaseURL(host string) string {
-	switch strings.ToLower(host) {
-	case `docker.io`, `index.docker.io`:
+	if storeIsDockerHubHost(host) {
 		return `https://registry-1.docker.io`
 	}
-	return `https://` + strings.ToLower(host)
+	return `https://` + strings.ToLower(strings.TrimSpace(host))
 }
 
 // storeImageV2Response 一次 v2 请求的状态与认证信息（body 读取失败时仍可判态）。
@@ -134,7 +136,7 @@ func storeImageV2Get(ctx context.Context, target, token string) ([]byte, *storeI
 	if token = strings.TrimSpace(token); token != `` {
 		req.Header.Set(`Authorization`, `Bearer `+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpx.DefaultClient().Do(req)
 	if err != nil || resp == nil {
 		return nil, nil, err
 	}

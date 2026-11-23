@@ -106,7 +106,7 @@ func (s *StoreService) checkInstalledUpdate(inst *storedata.Installed) bool {
 	if err != nil {
 		return false
 	}
-	switch storeInstalledType(inst) {
+	switch storeVersionSourceType(app, spec, inst) {
 	case StoreTypeBinary:
 		if spec.Binary == nil {
 			return false

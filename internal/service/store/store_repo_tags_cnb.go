@@ -21,6 +21,8 @@ import (
 	"strings"
 
 	"cnb.cool/cnb/sdk/go-cnb/cnb"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // CNB 站点基址（与升级检测同一套约定；镜像/私有部署可后续通过配置覆盖）
@@ -47,14 +49,14 @@ func storeCNBToken() string {
 }
 
 // acceptJSON 把 SDK 写死的 Accept 改写为 application/json（站点侧匿名只认它）；
-// 其余请求原样透传。
+// 其余请求原样透传。底层经 httpx.Base 走面板「代理地址」设置（每请求动态生效）。
 type acceptJSON struct{}
 
 func (acceptJSON) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Header.Get(`Accept`) == sdkAccept {
 		req.Header.Set(`Accept`, `application/json`)
 	}
-	return http.DefaultTransport.RoundTrip(req)
+	return httpx.Base().RoundTrip(req)
 }
 
 // storeCNBClient 构造 SDK 客户端：基址必须带尾斜杠，token 非空时携带鉴权头

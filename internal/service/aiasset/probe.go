@@ -8,6 +8,7 @@ import (
 	"time"
 
 	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 const (
@@ -48,7 +49,7 @@ func (s *Service) checkHealth(r *Resolved) healthResult {
 	req.Header.Set(`Accept`, `application/json`)
 	req.Header.Set(`User-Agent`, upstreamUserAgent)
 	start := time.Now()
-	resp, err := (&http.Client{Timeout: healthTimeout}).Do(req)
+	resp, err := httpx.Client(healthTimeout).Do(req)
 	result.ResponseMs = time.Since(start).Milliseconds()
 	if err != nil || resp == nil {
 		result.Message = fmt.Sprintf(`连接失败/超时（%ds）：%s`, int(healthTimeout.Seconds()), redact(err.Error(), r.APIKey))

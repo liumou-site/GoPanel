@@ -53,7 +53,9 @@ var (
 // storeAppVersionTagsCached 应用版本列表（命中未过期缓存时不请求远端；
 // 成功与失败结果共享同一 TTL）
 func storeAppVersionTagsCached(app *storedata.App, spec *StoreAppSpec, typ string) (*StoreRepoTagsResult, error) {
-	key := storeAppTagCacheKey(app, typ)
+	// 缓存键必须用实际取数类型：请求传 binary 但应用只声明 docker 时，取数会
+	// 按 docker 走镜像 tag，若键仍写 binary 就会与清理方（同样归一化）错开
+	key := storeAppTagCacheKey(app, storeAppVersionType(app, spec, typ))
 	if key == `` {
 		return nil, fmt.Errorf(`应用记录为空，无法获取平台版本列表`)
 	}
@@ -69,8 +71,13 @@ func storeAppVersionTagsCached(app *storedata.App, spec *StoreAppSpec, typ strin
 }
 
 // clearStoreAppTagCache 失效应用的版本列表缓存（更新成功后立即重查目标版本）。
+// 与 storeAppVersionTagsCached 用同一套归一化类型，避免清理错键。
 func clearStoreAppTagCache(app *storedata.App, typ string) {
-	if key := storeAppTagCacheKey(app, typ); key != `` {
+	if app == nil {
+		return
+	}
+	spec, _ := ParseStoreApp([]byte(app.Spec))
+	if key := storeAppTagCacheKey(app, storeAppVersionType(app, spec, typ)); key != `` {
 		storeTagCache.Delete(key)
 	}
 }
@@ -168,8 +175,9 @@ func storeAppRepoURL(app *storedata.App) string {
 // storeAppTagsSupported 报告应用能否拉取平台版本列表，并返回来源标识。
 // 离线导入的应用不走平台（安装包与本机镜像归档自洽），一律不可拉取。
 // Docker 应用看镜像引用能否定位到镜像仓库（与 storeAppImageTags 同口径），
-// 二进制应用看项目地址能否识别出平台。
-func storeAppTagsSupported(app *storedata.App) (bool, string) {
+// 二进制应用看项目地址能否识别出平台。typ 可选：双类型应用按实际安装类型
+// 判定来源，不传时按应用主类型。
+func storeAppTagsSupported(app *storedata.App, typ ...string) (bool, string) {
 	if StoreIsOfflineApp(app) {
 		return false, ``
 	}
@@ -177,7 +185,11 @@ func storeAppTagsSupported(app *storedata.App) (bool, string) {
 	if err != nil {
 		spec = nil
 	}
-	if storeAppVersionType(app, spec, ``) == StoreTypeDocker {
+	requested := ``
+	if len(typ) > 0 {
+		requested = typ[0]
+	}
+	if storeAppVersionType(app, spec, requested) == StoreTypeDocker {
 		if spec != nil && storeSpecHasListableImage(spec) {
 			// 来源标识：CNB 制品库镜像标 cnb，其余镜像源标 registry
 			for _, image := range storeSpecRegistryImages(spec) {

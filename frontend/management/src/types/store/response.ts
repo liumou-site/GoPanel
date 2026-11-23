@@ -222,13 +222,13 @@ export interface StoreRepoTag {
   date?: string;
 }
 
-/** 项目版本 tag 列表（最新在前） */
+/** 应用版本 tag 列表（最新在前；容器取镜像 tag，二进制取源码 Git tag） */
 export interface StoreRepoTagsResult {
   /** 项目地址（应用描述的 repository 或兜底换算的仓库主页） */
   repo_url: string;
   /** 平台标识（github / gitee / cnb） */
   platform: string;
-  /** 取数来源：git=项目 Git tag / registry=制品库镜像 tag（仓库无 tag 时回落） */
+  /** 取数来源：git=二进制应用的源码 Git tag / registry=容器应用的镜像仓库实际 tag */
   source: "git" | "registry";
   /** tag 列表（最新在前，上限 50 条） */
   tags: StoreRepoTag[];

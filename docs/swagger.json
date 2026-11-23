@@ -11416,6 +11416,168 @@
                 }
             }
         },
+        "/manager/settings/proxy": {
+            "get": {
+                "description": "返回代理开关与地址（面板对外请求经 internal/pkg/httpx 走该代理）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "代理地址配置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "启用时地址必填（http/https/socks5，可带 user:pass@）；关闭时保留原地址",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存代理地址",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.SaveProxyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/proxy/test": {
+            "post": {
+                "description": "经指定代理（留空则用已保存配置）请求目标 URL，返回状态码与耗时",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "代理连通性测试",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.ProxyTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/store": {
+            "get": {
+                "description": "返回安装端口默认值（创建上游 / 创建后端节点 / 放开防火墙）与应用版本列表最多展示的 tag 数（默认 3，最大 10）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "商店设置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/settings.StoreSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "保存安装端口默认值（上游、后端节点、防火墙）与应用版本列表展示数量；数量超过 10 收敛到 10，非正数回退默认 3",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存商店设置",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/settings.SaveStoreSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/settings.StoreSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/time_sync": {
             "get": {
                 "description": "返回本机时间、UTC 时间、时区、系统 NTP 同步状态与已保存的 NTP 服务器及最近同步记录",
@@ -14613,7 +14775,7 @@
         },
         "/store/apps/{id}/tags": {
             "get": {
-                "description": "按应用项目地址实时拉取版本 tag（GitHub / Gitee / CNB，最新在前）：Git tag 优先，仓库无 tag 时回落 CNB 制品库镜像 tag；不要求 open_source，离线应用或缺少可识别项目地址时返回 400",
+                "description": "按部署类型取版本 tag（最新在前）：二进制应用取源码仓库 Git tag（GitHub / Gitee / CNB），容器应用只取镜像仓库实际 tag，不读源码仓库；离线应用或无法定位对应来源时返回 400",
                 "produces": [
                     "application/json"
                 ],
@@ -14628,6 +14790,12 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "强制刷新（true / 1：跳过 60 秒缓存重新获取，切换镜像源或网络异常后重试）",
+                        "name": "force",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -14744,6 +14912,26 @@
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/store/installed-updates/check": {
+            "post": {
+                "description": "只检测安装记录里的应用（不扫描商店仓库），绕过列表缓存重新探测\n二进制实际版本、平台最新 tag 与 Docker 镜像摘要；接口立即返回\ntask_id，前端轮询 /tasks/{id} 查看进度与日志",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "store"
+                ],
+                "summary": "检查已安装应用更新",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -20812,7 +21000,7 @@
                     "type": "string"
                 },
                 "image_tag": {
-                    "description": "同步时查到的实际版本 tag（CNB 制品库镜像 tag / 项目平台 Git tag；查询失败为空，展示回退 version）",
+                    "description": "历史同步遗留的实际版本 tag；同步不再写入并会清空，展示一律回退清单 version",
                     "type": "string"
                 },
                 "image_tag_keys": {
@@ -21939,12 +22127,38 @@
                 }
             }
         },
+        "settings.ProxyTestRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address 待测代理地址；留空则测已保存且启用的配置",
+                    "type": "string"
+                },
+                "target": {
+                    "description": "Target 测试目标 URL；留空用默认（https://www.gstatic.com/generate_204）",
+                    "type": "string"
+                }
+            }
+        },
         "settings.SaveAccessRequest": {
             "type": "object",
             "properties": {
                 "address": {
                     "description": "Address 访问地址（留空表示清除）",
                     "type": "string"
+                }
+            }
+        },
+        "settings.SaveProxyRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address 代理地址（启用时必填；关闭时保留原值不清空）",
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "Enabled 是否启用代理",
+                    "type": "boolean"
                 }
             }
         },
@@ -21961,6 +22175,48 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "settings.SaveStoreSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "default_create_backend_node": {
+                    "type": "boolean"
+                },
+                "default_create_upstream": {
+                    "type": "boolean"
+                },
+                "default_open_firewall": {
+                    "type": "boolean"
+                },
+                "max_version_tags": {
+                    "type": "integer"
+                }
+            }
+        },
+        "settings.StoreSettings": {
+            "type": "object",
+            "properties": {
+                "default_create_backend_node": {
+                    "description": "DefaultCreateBackendNode 安装端口是否默认勾选「创建后端节点」",
+                    "type": "boolean"
+                },
+                "default_create_upstream": {
+                    "description": "DefaultCreateUpstream 安装端口是否默认勾选「创建上游」（与后端节点是两个独立资产）",
+                    "type": "boolean"
+                },
+                "default_open_firewall": {
+                    "description": "DefaultOpenFirewall 安装端口是否默认勾选「同步开放防火墙」",
+                    "type": "boolean"
+                },
+                "max_version_tags": {
+                    "description": "MaxVersionTags 应用版本列表最多展示的 tag 数（1-10）",
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "description": "UpdatedAt 最近一次修改时间（Unix 秒）",
+                    "type": "integer"
                 }
             }
         },

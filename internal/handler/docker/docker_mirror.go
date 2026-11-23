@@ -14,6 +14,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
 // MirrorSourcesView 加速源查询结果（源列表 + 两种加速的当前配置）。
@@ -109,6 +110,8 @@ func (h *Handler) MirrorPanelApply(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
+	// 镜像站变了：旧的版本 tag 缓存对应切换前的取数链路，立即失效
+	storesvc.InvalidateVersionTagCache()
 	response.OK(c, cfg)
 }
 

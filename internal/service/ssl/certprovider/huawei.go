@@ -9,12 +9,17 @@ package certprovider
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/huaweicloud/huaweicloud-sdk-go-v3/core/auth/basic"
+	sdkconfig "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/config"
 	scm "github.com/huaweicloud/huaweicloud-sdk-go-v3/services/scm/v3"
 	"github.com/huaweicloud/huaweicloud-sdk-go-v3/services/scm/v3/model"
 	scmregion "github.com/huaweicloud/huaweicloud-sdk-go-v3/services/scm/v3/region"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // huaweiDefaultRegion 华为云默认地域（账号可另行指定）
@@ -50,11 +55,42 @@ func newHuaweiCCM(cred *Credentials) (*huaweiCCM, error) {
 	if err != nil {
 		return nil, fmt.Errorf(`华为云证书服务凭据构建失败: %w`, err)
 	}
-	hcClient, err := scm.ScmClientBuilder().WithRegion(region).WithCredential(auth).SafeBuild()
+	hcClient, err := scm.ScmClientBuilder().
+		WithRegion(region).WithCredential(auth).
+		WithHttpConfig(huaweiHttpConfig()).
+		SafeBuild()
 	if err != nil {
 		return nil, fmt.Errorf(`华为云证书服务客户端构建失败: %w`, err)
 	}
 	return &huaweiCCM{client: scm.NewScmClient(hcClient)}, nil
+}
+
+// huaweiHttpConfig 面板配置了「代理地址」时注入 SDK 的 HTTP 代理
+// （客户端按次构建，读取即时生效）；未配置返回 nil（builder 用默认配置）。
+// 与 acme/provider_huawei.go 同构 —— 两个包无法共享 SDK 结构体的私有构造。
+func huaweiHttpConfig() *sdkconfig.HttpConfig {
+	u := httpx.CurrentProxy()
+	if u == nil {
+		return nil
+	}
+	p := sdkconfig.NewProxy().WithSchema(u.Scheme).WithHost(u.Hostname()).WithPort(huaweiProxyPort(u))
+	if u.User != nil {
+		pass, _ := u.User.Password()
+		p.WithUsername(u.User.Username()).WithPassword(pass)
+	}
+	return sdkconfig.DefaultHttpConfig().WithProxy(p)
+}
+
+// huaweiProxyPort 代理端口（缺省按协议给常见默认值，避免 0 端口）。
+func huaweiProxyPort(u *url.URL) int {
+	if port := u.Port(); port != `` {
+		portNum, _ := strconv.Atoi(port)
+		return portNum
+	}
+	if u.Scheme == `https` {
+		return 443
+	}
+	return 80
 }
 
 // Name 厂商展示名

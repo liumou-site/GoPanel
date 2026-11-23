@@ -13,6 +13,8 @@ import (
 	alidns "github.com/alibabacloud-go/alidns-20150109/v5/client"
 	openapi "github.com/alibabacloud-go/darabonba-openapi/v2/client"
 	"github.com/alibabacloud-go/tea/tea"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // aliyunProvider 阿里云 DNS 适配器
@@ -22,15 +24,25 @@ type aliyunProvider struct {
 
 // newAliyunProvider 由 AccessKey/Secret 构建 SDK 客户端
 func newAliyunProvider(cred *Credentials) (*aliyunProvider, error) {
-	client, err := alidns.NewClient(&openapi.Config{
+	cfg := &openapi.Config{
 		AccessKeyId:     tea.String(cred.AccessKey),
 		AccessKeySecret: tea.String(cred.AccessSecret),
 		Endpoint:        tea.String(`alidns.aliyuncs.com`),
-	})
+	}
+	applyAliyunProxy(cfg)
+	client, err := alidns.NewClient(cfg)
 	if err != nil {
 		return nil, fmt.Errorf(`初始化阿里云 DNS SDK 失败: %w`, err)
 	}
 	return &aliyunProvider{client: client}, nil
+}
+
+// applyAliyunProxy 面板配置了「代理地址」时注入 SDK 的 HttpProxy/HttpsProxy
+// （客户端按次构建，读取即时生效）。
+func applyAliyunProxy(cfg *openapi.Config) {
+	if proxy := httpx.CurrentProxyURL(); proxy != `` {
+		cfg.HttpProxy, cfg.HttpsProxy = tea.String(proxy), tea.String(proxy)
+	}
 }
 
 // aliErr 阿里云 SDK 错误统一转译（保留厂商原始错误码便于定位）

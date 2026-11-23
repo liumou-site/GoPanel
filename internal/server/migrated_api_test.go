@@ -266,6 +266,49 @@ func TestImageMirrorAPISmoke(t *testing.T) {
 	}
 }
 
+// TestStoreSettingsAPISmoke 系统设置「商店设置」读写冒烟：
+// 默认版本数量 3 → 保存时超上限收敛到 10 → 读回一致。
+func TestStoreSettingsAPISmoke(t *testing.T) {
+	e, cookie := newMigratedServer(t)
+	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/manager/settings/store", cookie: cookie, body: nil})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("读取商店设置应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	var result struct {
+		Data struct {
+			DefaultCreateUpstream    bool `json:"default_create_upstream"`
+			DefaultCreateBackendNode bool `json:"default_create_backend_node"`
+			DefaultOpenFirewall      bool `json:"default_open_firewall"`
+			MaxVersionTags           int  `json:"max_version_tags"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || result.Data.MaxVersionTags != 3 {
+		t.Fatalf("默认版本展示数量应为 3，实际 %s (err=%v)", rec.Body.String(), err)
+	}
+
+	body, _ := json.Marshal(map[string]any{
+		"default_create_upstream":     true,
+		"default_create_backend_node": true,
+		"default_open_firewall":       false,
+		"max_version_tags":            99,
+	})
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/store", cookie: cookie, body: body})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("保存商店设置应 200，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatalf("解析保存响应失败: %v", err)
+	}
+	if !result.Data.DefaultCreateUpstream || !result.Data.DefaultCreateBackendNode || result.Data.DefaultOpenFirewall || result.Data.MaxVersionTags != 10 {
+		t.Fatalf("保存后配置应归一化，实际 %+v", result.Data)
+	}
+	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/manager/settings/store", cookie: cookie, body: nil})
+	_ = json.Unmarshal(rec.Body.Bytes(), &result)
+	if !result.Data.DefaultCreateUpstream || !result.Data.DefaultCreateBackendNode || result.Data.DefaultOpenFirewall || result.Data.MaxVersionTags != 10 {
+		t.Fatalf("读回应与保存一致，实际 %+v", result.Data)
+	}
+}
+
 // TestOperationLogAPISmoke 操作日志域：登录成功本身会写一条 login 事件，
 // 列表应能查到；筛选项元数据固定返回三类分类。
 func TestOperationLogAPISmoke(t *testing.T) {

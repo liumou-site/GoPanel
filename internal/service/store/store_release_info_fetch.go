@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"cnb.cool/cnb/sdk/go-cnb/cnb"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // fetchStoreReleaseMetaByTag 按平台取一次发布元信息
@@ -160,7 +162,7 @@ func storeReleaseHTTPGet(target, token string) ([]byte, int, error) {
 	if token = strings.TrimSpace(token); token != `` {
 		req.Header.Set(`Authorization`, `Bearer `+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpx.DefaultClient().Do(req)
 	if err != nil || resp == nil {
 		return nil, 0, err
 	}

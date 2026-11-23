@@ -21,6 +21,7 @@ import (
 	"time"
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 
 	"github.com/mholt/acmez/v3"
 	"github.com/mholt/acmez/v3/acme"
@@ -105,6 +106,9 @@ func NewClient(directory string) (*Client, error) {
 			Client: &acme.Client{
 				Directory: directory,
 				UserAgent: userAgent(),
+				// 经 httpx 走面板「代理地址」设置（海外 CA 常需代理）；
+				// 不设整体超时，签发各阶段的超时由 ctx 统一控制
+				HTTPClient: httpx.Client(0),
 			},
 		},
 		dir: directory,

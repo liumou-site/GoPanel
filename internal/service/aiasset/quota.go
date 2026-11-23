@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 type quotaResult struct {
@@ -37,7 +39,7 @@ func (s *Service) queryQuota(r *Resolved) quotaResult {
 	s.setAuth(req, r, r.QuotaAuthType)
 	req.Header.Set(`Accept`, `application/json`)
 	req.Header.Set(`User-Agent`, upstreamUserAgent)
-	resp, err := (&http.Client{Timeout: healthTimeout}).Do(req)
+	resp, err := httpx.Client(healthTimeout).Do(req)
 	if err != nil || resp == nil {
 		result.Message = `请求余额接口失败：` + redact(err.Error(), r.APIKey)
 		return result

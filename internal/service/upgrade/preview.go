@@ -22,6 +22,7 @@ import (
 	"time"
 
 	upgradedata "cnb.cool/liumou178/GoPanel/internal/model/upgrade"
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // previewProbeTimeout 升级包体积探测超时。预览是交互路径，探测失败就按「未知」
@@ -124,7 +125,7 @@ func previewDisk(binaryPath string, packageSize int64) upgradedata.DiskSpace {
 // 退回「Range: bytes=0-0」读 Content-Range 的总长——这次只读 1 字节，
 // 不会把整个升级包拖下来。
 func probePackageSize(url string) int64 {
-	client := &http.Client{Timeout: previewProbeTimeout}
+	client := httpx.Client(previewProbeTimeout)
 	if size := headContentLength(client, url); size > 0 {
 		return size
 	}

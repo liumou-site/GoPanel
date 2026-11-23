@@ -53,12 +53,8 @@ type storeUpgradeInfoParams struct {
 // Docker 应用只看镜像摘要是否变化，不再比较 tag 版本；二进制应用仍按版本 tag。
 // Wait 仅对 Docker 生效：更新预览可等待后台检测，列表必须传 0（只读缓存）。
 func (s *StoreService) storeUpgradeInfoFor(p storeUpgradeInfoParams) storeUpgradeInfo {
-	typ := ``
-	if p.Installed != nil {
-		typ = storeInstalledType(p.Installed)
-	} else if p.Spec != nil {
-		typ = p.Spec.Type
-	}
+	// 版本口径只看「明确以 binary 安装」：容器应用绝不拿源码仓库 tag 比较
+	typ := storeVersionSourceType(p.App, p.Spec, p.Installed)
 	if typ == StoreTypeDocker {
 		status := s.storeDockerAppUpdateStatus(p.App, p.Installed, p.Wait)
 		return storeUpgradeInfo{
@@ -93,7 +89,7 @@ func storeAppUpgradeTarget(app *storedata.App, spec *StoreAppSpec, currentVersio
 	}
 	// 落库值不占优：向平台要最新 tag，覆盖商店未同步的上游新版本
 	latest := cached
-	if supported, _ := storeAppTagsSupported(app); supported {
+	if supported, _ := storeAppTagsSupported(app, typ); supported {
 		if spec == nil {
 			spec, _ = ParseStoreApp([]byte(app.Spec))
 		}

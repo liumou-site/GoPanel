@@ -1,10 +1,9 @@
-// store_repo_tags.go 应用版本 tag 拉取：适配 GitHub / Gitee / CNB 三个平台。
+// store_repo_tags.go 二进制应用的源码仓库 tag 拉取：GitHub / Gitee / CNB 三平台。
 //
-// 版本列表的取数顺序见 storeAppVersionTags：
-//  1. 项目 Git tag —— GitHub / Gitee 走公开 REST 接口，CNB 走官方 SDK
-//     （client.Git.ListTags，见 store_repo_tags_cnb.go）；
-//  2. 仓库没有任何 tag 时回落 CNB 制品库的镜像 tag（见 store_repo_tags_registry.go，
-//     需要配置访问令牌）。
+// 这条链路只服务二进制应用（storeAppVersionTags 的 binary 分支）；容器应用的
+// 版本只取镜像仓库实际 tag（store_repo_tags_image.go），不读项目 Git tag。
+// GitHub / Gitee 走公开 REST 接口，CNB 走官方 SDK（client.Git.ListTags，
+// 见 store_repo_tags_cnb.go）。
 //
 // GitHub / Gitee 请求统一带 per_page 提升单页容量（storeTagFetchPageSize）；
 // GitHub 匿名限流 60 次/小时，配置 GOPANEL_GITHUB_TOKEN 可提升额度。
@@ -25,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // storeTagHTTPTimeout tag 拉取超时（与商店文件拉取对齐）
@@ -42,8 +43,8 @@ const storeTagFetchPageSize = 100
 
 // 版本列表的取数来源（StoreRepoTagsResult.Source）
 const (
-	storeTagSourceGit      = `git`      // 项目 Git tag
-	storeTagSourceRegistry = `registry` // 制品库镜像 tag（Git tag 为空时的回落）
+	storeTagSourceGit      = `git`      // 二进制应用的项目源码仓库 Git tag
+	storeTagSourceRegistry = `registry` // 容器应用的镜像仓库实际 tag（CNB 制品库 / Registry v2）
 )
 
 // StoreRepoTag 项目的一个版本 tag。
@@ -190,11 +191,15 @@ func FetchStoreRepoTags(repoURL string) (*StoreRepoTagsResult, error) {
 	return newStoreRepoTagsResult(repoURL, target.Platform, storeTagSourceGit, tags), nil
 }
 
-// newStoreRepoTagsResult 统一收口结果构造：排序 + 截断 + 空列表归一
+// newStoreRepoTagsResult 统一收口结果构造：排序 + 按商店设置截断 + 空列表归一
 func newStoreRepoTagsResult(repoURL, platform, source string, tags []StoreRepoTag) *StoreRepoTagsResult {
 	sortStoreTags(tags)
-	if len(tags) > storeTagLimit {
-		tags = tags[:storeTagLimit]
+	limit := storeVersionTagLimit()
+	if limit <= 0 {
+		limit = storeTagLimit
+	}
+	if len(tags) > limit {
+		tags = tags[:limit]
 	}
 	if tags == nil {
 		tags = []StoreRepoTag{}
@@ -253,7 +258,7 @@ func storeTagHTTPGet(target, token string) ([]byte, error) {
 	if token = strings.TrimSpace(token); token != `` {
 		req.Header.Set(`Authorization`, `Bearer `+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpx.DefaultClient().Do(req)
 	if err != nil || resp == nil {
 		return nil, err
 	}

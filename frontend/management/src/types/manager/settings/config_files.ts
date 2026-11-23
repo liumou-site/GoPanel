@@ -165,6 +165,46 @@ export interface ImageMirrorSettings {
   updated_at: number;
 }
 
+/** 商店设置（系统设置 → 商店设置，安装默认值与版本列表展示数量） */
+export interface StoreSettings {
+  /** 安装端口是否默认勾选「创建上游」（与后端节点是两个独立资产） */
+  default_create_upstream: boolean;
+  /** 安装端口是否默认勾选「创建后端节点」 */
+  default_create_backend_node: boolean;
+  /** 安装端口是否默认勾选「同步开放防火墙」 */
+  default_open_firewall: boolean;
+  /** 应用版本列表最多展示的 tag 数（默认 3，最大 10） */
+  max_version_tags: number;
+  /** 最近更新时间（Unix 秒，0=从未保存） */
+  updated_at: number;
+}
+
+/** 代理地址设置（系统设置 → 代理地址，面板对外请求统一走代理） */
+export interface ProxySettings {
+  /** 是否启用代理（关闭时按直连 / 环境变量行为出站，地址保留） */
+  enabled: boolean;
+  /** 代理地址：http/https/socks5，可带 user:pass@，缺协议自动补 http:// */
+  address: string;
+  /** 最近更新时间（Unix 秒，0=从未保存） */
+  updated_at: number;
+}
+
+/** 代理连通性测试结果 */
+export interface ProxyTestResponse {
+  /** 是否成功（目标返回 <400 的状态码） */
+  success: boolean;
+  /** 实测使用的代理地址（调用方未指定时为已保存配置） */
+  proxy: string;
+  /** 实际请求的目标 URL（空缺省时为后端默认值） */
+  target: string;
+  /** 目标返回的 HTTP 状态码（请求未发出时为 0） */
+  status: number;
+  /** 从发起请求到收到响应的总耗时（毫秒） */
+  latency_ms: number;
+  /** 失败原因（成功为空） */
+  error?: string;
+}
+
 /** 可在线编辑的配置文件条目 */
 export interface ConfigFileInfoItem {
   /** 下行数据：文件绝对路径 */

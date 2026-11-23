@@ -124,11 +124,16 @@ export function previewStoreChannelImage(
   });
 }
 
-/** 拉取开源应用的项目版本 tag 列表（GitHub / Gitee / CNB，最新在前） */
-export function getStoreAppTags(id: number) {
+/**
+ * 拉取应用版本 tag 列表（最新在前）。
+ * force=true 跳过服务端 60 秒缓存重新获取：切换镜像源后手动刷新、
+ * 或上一次因瞬时网络异常拿到失败结果时使用。
+ */
+export function getStoreAppTags(id: number, force = false) {
   return request<StoreRepoTagsResult>({
     url: `/store/apps/${id}/tags`,
     method: "GET",
+    params: force ? { force: 1 } : undefined,
   });
 }
 

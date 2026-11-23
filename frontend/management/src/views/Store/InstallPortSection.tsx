@@ -19,8 +19,10 @@ export interface PortInputRow {
   protocol: string;
   type: string;
   openFirewall: boolean;
-  /** 勾选后安装时自动创建后端节点资源与同名上游并绑定（仅 Web 端口可勾选） */
+  /** 安装时自动创建上游资产（仅 Web 端口可勾选；与后端节点是两个独立资产） */
   createUpstream: boolean;
+  /** 安装时自动创建后端节点资产（仅 Web 端口可勾选） */
+  createBackendNode: boolean;
   fromSpec: boolean;
 }
 
@@ -142,19 +144,34 @@ export default function InstallPortSection({
             />
           </span>
           {(row.type === "http" || row.type === "https") && (
-            <Tooltip title="安装成功后自动创建后端节点资源与同名上游并绑定，反向代理可直接绑定该上游">
-              <span style={{ fontSize: 12 }}>
-                创建节点与上游
-                <Switch
-                  size="small"
-                  style={{ marginLeft: 4 }}
-                  checked={row.createUpstream}
-                  onChange={(checked) =>
-                    update(idx, { createUpstream: checked })
-                  }
-                />
-              </span>
-            </Tooltip>
+            <>
+              <Tooltip title="安装成功后自动创建上游资产并绑定同端口的后端节点（没有节点时自动补建）">
+                <span style={{ fontSize: 12 }}>
+                  创建上游
+                  <Switch
+                    size="small"
+                    style={{ marginLeft: 4 }}
+                    checked={row.createUpstream}
+                    onChange={(checked) =>
+                      update(idx, { createUpstream: checked })
+                    }
+                  />
+                </span>
+              </Tooltip>
+              <Tooltip title="安装成功后自动登记后端节点 127.0.0.1:宿主机端口，节点是全局资产，可被多个上游复用">
+                <span style={{ fontSize: 12 }}>
+                  创建后端节点
+                  <Switch
+                    size="small"
+                    style={{ marginLeft: 4 }}
+                    checked={row.createBackendNode}
+                    onChange={(checked) =>
+                      update(idx, { createBackendNode: checked })
+                    }
+                  />
+                </span>
+              </Tooltip>
+            </>
           )}
         </Space>
       ))}

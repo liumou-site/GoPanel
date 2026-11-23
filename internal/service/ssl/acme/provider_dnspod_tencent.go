@@ -14,6 +14,8 @@ import (
 	tcerrors "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/errors"
 	"github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common/profile"
 	dnspod "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dnspod/v20210323"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // tencentDnspod 腾讯云 DNSPod 适配器
@@ -25,6 +27,8 @@ type tencentDnspod struct {
 func newTencentDnspod(cred *Credentials) (*tencentDnspod, error) {
 	cpf := profile.NewClientProfile()
 	cpf.HttpProfile.Endpoint = `dnspod.tencentcloudapi.com`
+	// 面板配置了「代理地址」时注入（客户端按次构建，读取即时生效）
+	cpf.HttpProfile.Proxy = httpx.CurrentProxyURL()
 	client, err := dnspod.NewClient(
 		common.NewCredential(cred.AccessKey, cred.AccessSecret), ``, cpf)
 	if err != nil {

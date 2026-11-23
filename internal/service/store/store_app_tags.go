@@ -19,7 +19,9 @@ import (
 )
 
 // AppRepoTags 拉取应用的平台版本列表（实时请求，最新在前；不落库，60 秒缓存）。
-func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
+// force=true 跳过缓存重新取数：镜像源切换后手动刷新、或上一次因瞬时网络异常
+// 拿到失败缓存时使用（失败结果同样缓存 60 秒，不强制刷新无法自愈）。
+func (s *StoreService) AppRepoTags(id uint, force bool) (*StoreRepoTagsResult, error) {
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
 	if err != nil {
 		return nil, err
@@ -35,6 +37,9 @@ func (s *StoreService) AppRepoTags(id uint) (*StoreRepoTagsResult, error) {
 	// 只有二进制应用依赖项目地址；Docker 应用按镜像标签取数，与仓库地址无关
 	if installType != StoreTypeDocker && storeAppRepoURL(app) == `` {
 		return nil, fmt.Errorf("%w: 该应用未提供可识别的项目地址（repository / 仓库主页），无法获取平台版本列表", berrors.ErrInvalidInput)
+	}
+	if force {
+		clearStoreAppTagCache(app, installType)
 	}
 	result, err := storeAppVersionTagsCached(app, spec, installType)
 	if err != nil {

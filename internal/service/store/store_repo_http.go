@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // httpGetBytesContext 在给定上下文内发起 GET 请求并读取完整响应体
@@ -19,7 +21,7 @@ func httpGetBytesContext(ctx context.Context, target string) ([]byte, time.Time,
 		return nil, time.Time{}, err
 	}
 	req.Header.Set(`User-Agent`, `GoPanel-Store/1.0`)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpx.DefaultClient().Do(req)
 	if err != nil || resp == nil {
 		return nil, time.Time{}, fmt.Errorf(`请求 %s 失败: %w`, target, err)
 	}

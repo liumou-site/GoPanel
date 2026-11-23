@@ -67,6 +67,9 @@ func storeImageHubMirrorBaseURL(host string) string {
 		return ``
 	}
 	mirror := strings.TrimSpace(storeImageMirrorHost())
+	mirror = strings.TrimPrefix(mirror, `https://`)
+	mirror = strings.TrimPrefix(mirror, `http://`)
+	mirror = strings.TrimSuffix(mirror, `/`)
 	if mirror == `` {
 		return ``
 	}
@@ -74,12 +77,22 @@ func storeImageHubMirrorBaseURL(host string) string {
 }
 
 // storeIsDockerHubHost 是否 Docker Hub 域名（storeImageRepo 归一出的 host，
-// 与镜像拉取侧 isDockerHubHost 同口径）。
+// 与镜像拉取侧 isDockerHubHost 同口径：带端口的 docker.io:443 也算 Hub）。
 func storeIsDockerHubHost(host string) bool {
-	switch strings.ToLower(strings.TrimSpace(host)) {
+	switch storeDockerHubHostname(host) {
 	case `docker.io`, `index.docker.io`, `registry-1.docker.io`, `registry.docker.io`:
 		return true
 	default:
 		return false
 	}
+}
+
+// storeDockerHubHostname 归一化 Hub 域名：小写、去首尾空白与端口。
+// 端口只在 Hub 域名上剥离，私有仓库的 host:5000 保持原样。
+func storeDockerHubHostname(host string) string {
+	value := strings.ToLower(strings.TrimSpace(host))
+	if idx := strings.Index(value, `:`); idx >= 0 {
+		value = value[:idx]
+	}
+	return value
 }

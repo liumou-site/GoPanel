@@ -95,6 +95,22 @@ func (s *Service) NodeCountByName(name string) (bool, error) {
 	return true, nil
 }
 
+// FindNode 按名称或地址+端口查找已有后端节点 UUID，未找到返回空串。
+// 与 EnsureNode 的区别：只查不建，供「只创建上游」时复用已存在的节点资产。
+func (s *Service) FindNode(name, address string, port int) (string, error) {
+	if existing, err := s.node.GetBy(&upstreamdata.NodeQueryRequest{Name: &name}); err == nil {
+		return existing.Uuid, nil
+	} else if !errors.Is(err, berrors.ErrNotFound) {
+		return ``, err
+	}
+	if existing, err := s.node.GetByAddressPort(address, port); err == nil {
+		return existing.Uuid, nil
+	} else if !errors.Is(err, berrors.ErrNotFound) {
+		return ``, err
+	}
+	return ``, nil
+}
+
 // EnsureNode 按名称幂等获取或创建节点资源（商店安装/导入链路用）：
 // 名称已存在时直接复用；否则按地址+端口复用同后端的既有节点，无匹配才新建。
 // status 为新建节点的初始状态（空取默认 enabled）。返回节点 UUID 与是否本次新建。

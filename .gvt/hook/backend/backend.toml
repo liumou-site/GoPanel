@@ -270,6 +270,10 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 #   include_pkgs = "example.com/app"
 # 是否启用 / Enabled
 enabled = true
+# 关闭子目录分批：public/ 只有带 build 约束的占位包（单独成批会因
+# 「build constraints exclude all Go files」报错），恢复整仓 ./... 单次执行
+# （与本检查历史行为一致；mem_cap 已关闭）。exclude_dirs 同时排除 public/ 兜底。
+split_dirs = false
 # 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
 # 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
 # 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
@@ -300,7 +304,7 @@ command = "nilaway"
 # Command arguments
 args = ["-exclude-test-files", "./..."]
 # public 仅在 __misc__ 构建标签下编译（embed 资源），按普通包分析会因
-# “build constraints exclude all Go files” 误报，故不参与空指针检查。
+# "build constraints exclude all Go files" 误报，故不参与空指针检查。
 exclude_dirs = ["public"]
 
 [go_test]

@@ -8,7 +8,9 @@ import HostsTab from "./HostsTab";
 import ImageMirrorTab from "./ImageMirrorTab";
 import LoginBgTab from "./LoginBgTab";
 import LogExportTab from "./LogExportTab";
+import ProxyTab from "./ProxyTab";
 import ServiceTab from "./ServiceTab";
+import StoreSettingsTab from "./StoreSettingsTab";
 import SystemTab from "./SystemTab";
 import TlsTab from "./TlsTab";
 import TransferTab from "./TransferTab";
@@ -24,6 +26,8 @@ export default function SettingsTabs() {
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "hosts", label: "Hosts 解析", children: <HostsTab /> },
         { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
+        { key: "store", label: "商店设置", children: <StoreSettingsTab /> },
+        { key: "proxy", label: "代理地址", children: <ProxyTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },
         { key: "transfer", label: "配置导入导出", children: <TransferTab /> },

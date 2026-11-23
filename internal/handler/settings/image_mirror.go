@@ -11,6 +11,7 @@ import (
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/docker"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
 // ImageMirrorGet 读取镜像站配置。
@@ -47,5 +48,7 @@ func (h *Handler) ImageMirrorSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
+	// 镜像站切换后旧版本 tag 缓存失效，安装向导下一次取数走新镜像源
+	storesvc.InvalidateVersionTagCache()
 	response.OK(c, cfg)
 }

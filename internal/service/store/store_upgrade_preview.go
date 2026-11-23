@@ -33,7 +33,7 @@ func (s *StoreService) UpgradePreview(id uint) (*storedata.UpgradePreview, error
 	out := &storedata.UpgradePreview{
 		Id:                   installed.Id,
 		Ident:                installed.Ident,
-		Type:                 storeInstalledType(installed),
+		Type:                 storeVersionSourceType(app, spec, installed),
 		CurrentVersion:       installed.Version,
 		CurrentVersionSource: `record`,
 	}
@@ -62,7 +62,7 @@ func storeProbeInstalledVersion(installed *storedata.Installed, spec *StoreAppSp
 	if installed == nil || spec == nil || spec.Binary == nil {
 		return ``, false
 	}
-	if strings.TrimSpace(spec.Binary.VersionArg) == `` || storeInstalledType(installed) != StoreTypeBinary {
+	if strings.TrimSpace(spec.Binary.VersionArg) == `` || storeVersionSourceType(nil, spec, installed) != StoreTypeBinary {
 		return ``, false
 	}
 	return storeBinaryProbeVersion(installed.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg)

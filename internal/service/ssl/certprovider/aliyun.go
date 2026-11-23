@@ -15,6 +15,8 @@ import (
 	cas "github.com/alibabacloud-go/cas-20200407/v4/client"
 	openapi "github.com/alibabacloud-go/darabonba-openapi/v2/client"
 	"github.com/alibabacloud-go/tea/tea"
+
+	"cnb.cool/liumou178/GoPanel/internal/pkg/httpx"
 )
 
 // aliyunCASHost CAS 服务端点（国内站点）
@@ -41,11 +43,15 @@ type aliyunCAS struct {
 
 // newAliyunCAS 由 AccessKey/Secret 构建 SDK 客户端
 func newAliyunCAS(cred *Credentials) (*aliyunCAS, error) {
-	client, err := cas.NewClient(&openapi.Config{
+	cfg := &openapi.Config{
 		AccessKeyId:     tea.String(cred.AccessKey),
 		AccessKeySecret: tea.String(cred.AccessSecret),
 		Endpoint:        tea.String(aliyunCASHost),
-	})
+	}
+	if proxy := httpx.CurrentProxyURL(); proxy != `` {
+		cfg.HttpProxy, cfg.HttpsProxy = tea.String(proxy), tea.String(proxy)
+	}
+	client, err := cas.NewClient(cfg)
 	if err != nil {
 		return nil, fmt.Errorf(`初始化阿里云证书服务 SDK 失败: %w`, err)
 	}
