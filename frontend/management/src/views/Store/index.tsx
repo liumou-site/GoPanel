@@ -1,10 +1,12 @@
 /**
  * 应用商店页
  *
- * 三个标签页：
+ * 四个标签页：
  *  - 应用市场：聚合所有仓库源的应用，卡片式浏览，点击即可安装
  *  - 仓库源：填写任意仓库地址即可接入商店内容（本地目录 / 远端地址）
  *  - 已安装：查看、卸载与清理已安装应用
+ *  - 离线安装：上传离线包登记后安装
+ *  - 商店设置：安装向导端口默认值与版本展示数量
  */
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -19,10 +21,11 @@ import OfflinePanel from "./OfflinePanel";
 import RepoPanel from "./RepoPanel";
 import StoreMarket from "./StoreMarket";
 import StoreOverviewStats from "./StoreOverview";
+import StoreSettingsPanel from "./StoreSettingsPanel";
 import "./store.css";
 
 /** 标签页键（用于校验 URL 的 tab 参数，非法值回退应用市场） */
-const STORE_TAB_KEYS = ["market", "repos", "installed", "offline"];
+const STORE_TAB_KEYS = ["market", "repos", "installed", "offline", "settings"];
 
 export default function ManagerStore() {
   const store = useStore();
@@ -249,6 +252,11 @@ export default function ManagerStore() {
                 refreshKey={store.installedRefresh}
               />
             ),
+          },
+          {
+            key: "settings",
+            label: "商店设置",
+            children: <StoreSettingsPanel />,
           },
         ]}
       />

@@ -165,7 +165,7 @@ export interface ImageMirrorSettings {
   updated_at: number;
 }
 
-/** 商店设置（系统设置 → 商店设置，安装默认值与版本列表展示数量） */
+/** 商店设置（应用商店 → 商店设置，安装默认值、版本展示数量与 Hub tag 取数优先方式） */
 export interface StoreSettings {
   /** 安装端口是否默认勾选「创建上游」（与后端节点是两个独立资产） */
   default_create_upstream: boolean;
@@ -175,6 +175,8 @@ export interface StoreSettings {
   default_open_firewall: boolean;
   /** 应用版本列表最多展示的 tag 数（默认 3，最大 10） */
   max_version_tags: number;
+  /** Docker Hub 镜像 tag 取数优先方式：mirror_first / direct_first / mirror_only */
+  hub_tag_priority: string;
   /** 最近更新时间（Unix 秒，0=从未保存） */
   updated_at: number;
 }

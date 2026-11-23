@@ -1,4 +1,4 @@
-/** 系统设置 — 商店设置 API（安装端口默认值 / 应用版本展示数量） */
+/** 应用商店 — 商店设置 API（安装端口默认值 / 应用版本展示数量） */
 
 import { request } from "@/api/client";
 import type {

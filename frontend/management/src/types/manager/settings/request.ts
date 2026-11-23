@@ -85,13 +85,15 @@ export interface SaveImageMirrorParams {
   mirror: string;
 }
 
-/** 保存商店设置参数（系统设置 → 商店设置） */
+/** 保存商店设置参数（应用商店 → 商店设置） */
 export interface SaveStoreSettingsParams {
   default_create_upstream: boolean;
   default_create_backend_node: boolean;
   default_open_firewall: boolean;
   /** 版本列表展示数量：服务端收敛到 1-10（非正数回退默认 3） */
   max_version_tags: number;
+  /** Docker Hub 镜像 tag 取数优先方式：mirror_first / direct_first / mirror_only */
+  hub_tag_priority: string;
 }
 
 /** 保存代理地址参数（系统设置 → 代理地址；关闭时保留原地址，便于再次启用） */

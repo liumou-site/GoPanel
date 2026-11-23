@@ -264,6 +264,43 @@ func (s *Service) writeMirrorSourcesCache(cache *mirrorSourcesCache) error {
 	return kvrepo.New().SetValue(`system`, mirrorSourcesKVKey, string(data), `json`)
 }
 
+// AutoMirrorSite 面板加速未配置镜像站时的兜底加速站点：加速源 KV 缓存里首个
+// 「在线 + 可选 + 公开」的源，返回主机[:端口]（协议与路径已去掉，可直接拼镜像
+// 引用或加 https:// 当接口基址）。只读缓存、不请求上游——tag 查询不能为了挑
+// 一个站点再等一次网络超时；没有可用缓存时返回空串，调用方按直连处理。
+//
+// 用途：应用商店的 Docker Hub tag 查询默认走加速站点（国内直连 registry-1
+// .docker.io 超时），用户没在「镜像加速」页应用过面板加速时也能开箱取到 tag。
+func AutoMirrorSite() string {
+	raw, ok, err := kvrepo.New().GetValue(`system`, mirrorSourcesKVKey)
+	if err != nil || !ok || strings.TrimSpace(raw) == `` {
+		return ``
+	}
+	cached := &mirrorSourcesCache{}
+	if jerr := json.Unmarshal([]byte(raw), cached); jerr != nil {
+		return ``
+	}
+	return autoMirrorSiteFrom(cached.Items)
+}
+
+// autoMirrorSiteFrom 从加速源列表挑首个可匿名查询的加速站点（纯函数，便于单测）：
+// 官方源（Selectable=false）与需登录的源（access!=public）跳过，返回主机[:端口]。
+func autoMirrorSiteFrom(items []MirrorSource) string {
+	for _, it := range onlineMirrorSources(items) {
+		// 官方源不可选（onlineMirrorSources 已过滤离线），需登录的源匿名查不了 tags
+		if !it.Selectable || it.Official {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(it.Access), `public`) {
+			continue
+		}
+		if host := mirrorRefHost(it.URL); host != `` {
+			return host
+		}
+	}
+	return ``
+}
+
 // UpdateRegistryMirrors 仅更新 daemon.json 的 registry-mirrors（系统加速），
 // 不触碰 iptables / live-restore 等其他字段。list 为空表示清除镜像加速。
 func (s *Service) UpdateRegistryMirrors(list []string) error {

@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
 )
 
 // TestStoreImageV2BaseURL Docker Hub 的 v2 接口走 registry-1.docker.io，
@@ -96,8 +98,10 @@ func TestStoreIsDockerHubHost(t *testing.T) {
 // 镜像站时 Hub 走镜像站，CNB 等国内平台及其它仓库直连（返回空）；未配置时为空。
 // 值按「主机[:端口]」整形：裁剪空白、保留端口。
 func TestStoreImageHubMirrorBaseURL(t *testing.T) {
-	orig := storeImageMirrorHost
-	t.Cleanup(func() { storeImageMirrorHost = orig })
+	orig, origAuto := storeImageMirrorHost, storeImageAutoMirrorHost
+	t.Cleanup(func() { storeImageMirrorHost, storeImageAutoMirrorHost = orig, origAuto })
+	// 兜底站点置空：本用例只校验面板镜像站的整形与适用范围
+	storeImageAutoMirrorHost = func() string { return `` }
 	storeImageMirrorHost = func() string { return `docker.1ms.run` }
 	if got := storeImageHubMirrorBaseURL(`docker.io`); got != `https://docker.1ms.run` {
 		t.Fatalf("Docker Hub 应返回镜像站基址: %q", got)
@@ -121,9 +125,17 @@ func TestStoreImageHubMirrorBaseURL(t *testing.T) {
 // TestFetchStoreImageV2TagsMirrorFirst 取数编排：Docker Hub 配置镜像站时镜像站
 // 优先、失败回落直连，两侧都失败合并原因；CNB 只直连自身域名，不受镜像站影响。
 func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
-	origMirror, origFrom := storeImageMirrorHost, storeImageV2From
-	t.Cleanup(func() { storeImageMirrorHost, storeImageV2From = origMirror, origFrom })
+	origMirror, origAuto, origPriority := storeImageMirrorHost, storeImageAutoMirrorHost, storeHubTagPriority
+	origFrom := storeImageV2From
+	t.Cleanup(func() {
+		storeImageMirrorHost, storeImageAutoMirrorHost = origMirror, origAuto
+		storeHubTagPriority, storeImageV2From = origPriority, origFrom
+	})
 	storeImageMirrorHost = func() string { return `docker.1ms.run` }
+	// 兜底加速站点置空 + 默认优先方式：本用例校验「镜像站优先、直连兜底」，
+	// 优先方式与加速源自动站点的编排另见 store_repo_tags_priority_test.go
+	storeImageAutoMirrorHost = func() string { return `` }
+	storeHubTagPriority = func() string { return settingsdata.DefaultStoreHubTagPriority }
 
 	// 镜像站命中：不再发起直连
 	var bases []string

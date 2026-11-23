@@ -18,3 +18,22 @@ func TestNormalizeStoreMaxVersionTags(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeStoreHubTagPriority(t *testing.T) {
+	cases := map[string]string{
+		``:               DefaultStoreHubTagPriority,
+		`  `:             DefaultStoreHubTagPriority,
+		`unknown`:        DefaultStoreHubTagPriority,
+		`mirror_first`:   StoreHubTagPriorityMirrorFirst,
+		`MIRROR_FIRST`:   StoreHubTagPriorityMirrorFirst,
+		` mirror_only  `: StoreHubTagPriorityMirrorOnly,
+		`direct_first`:   StoreHubTagPriorityDirectFirst,
+		`Direct_First`:   StoreHubTagPriorityDirectFirst,
+		`mirror-only`:    DefaultStoreHubTagPriority, // 未定义写法按默认，不落库怪值
+	}
+	for input, want := range cases {
+		if got := NormalizeStoreHubTagPriority(input); got != want {
+			t.Errorf("NormalizeStoreHubTagPriority(%q) = %q, want %q", input, got, want)
+		}
+	}
+}

@@ -27,13 +27,15 @@ var (
 )
 
 // defaultStoreSettings 默认配置：沿用安装向导此前的端口默认值（放行防火墙、
-// 不建上游），版本列表只展示最新 3 个 tag。
+// 不建上游），版本列表只展示最新 3 个 tag；Docker Hub tag 取数默认走面板
+// 加速站点（国内网络直连不可达），直连仅作兜底。
 func defaultStoreSettings() *settingsdata.StoreSettings {
 	return &settingsdata.StoreSettings{
 		DefaultCreateUpstream:    false,
 		DefaultCreateBackendNode: false,
 		DefaultOpenFirewall:      true,
 		MaxVersionTags:           settingsdata.DefaultStoreMaxVersionTags,
+		HubTagPriority:           settingsdata.DefaultStoreHubTagPriority,
 	}
 }
 
@@ -69,9 +71,11 @@ func loadStoreSettings() *settingsdata.StoreSettings {
 	return cfg
 }
 
-// normalizeStoreSettings 收敛脏数据里的版本数量（旧版本 KV / 手工改库）。
+// normalizeStoreSettings 收敛脏数据里的版本数量与 tag 取数优先方式
+// （旧版本 KV 没有 hub_tag_priority 字段，读到空值按默认走）。
 func normalizeStoreSettings(cfg *settingsdata.StoreSettings) {
 	cfg.MaxVersionTags = settingsdata.NormalizeStoreMaxVersionTags(cfg.MaxVersionTags)
+	cfg.HubTagPriority = settingsdata.NormalizeStoreHubTagPriority(cfg.HubTagPriority)
 }
 
 // saveStoreSettings 写入 KV 并刷新内存缓存（热更新）。
@@ -101,6 +105,7 @@ func StoreSettingsSave(req *settingsdata.SaveStoreSettingsRequest) (*settingsdat
 	cfg.DefaultCreateBackendNode = req.DefaultCreateBackendNode
 	cfg.DefaultOpenFirewall = req.DefaultOpenFirewall
 	cfg.MaxVersionTags = settingsdata.NormalizeStoreMaxVersionTags(req.MaxVersionTags)
+	cfg.HubTagPriority = settingsdata.NormalizeStoreHubTagPriority(req.HubTagPriority)
 	if err := saveStoreSettings(&cfg); err != nil {
 		// 与 login_bg 一致：KV 不可用时缓存已刷新，配置视图仍回给调用方
 		return &cfg, err

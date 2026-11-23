@@ -7,12 +7,13 @@ import (
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
+	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
 // StoreSettingsGet 查询商店设置。
 //
 // @Summary 商店设置查询
-// @Description 返回安装端口默认值（创建上游 / 创建后端节点 / 放开防火墙）与应用版本列表最多展示的 tag 数（默认 3，最大 10）
+// @Description 返回安装端口默认值（创建上游 / 创建后端节点 / 放开防火墙）、应用版本列表最多展示的 tag 数（默认 3，最大 10），以及 Docker Hub 镜像 tag 取数优先方式（mirror_first 加速站点优先 / direct_first 直连优先 / mirror_only 仅加速站点）
 // @Tags settings
 // @Produce json
 // @Success 200 {object} response.Body{data=settingsdata.StoreSettings} "操作成功"
@@ -24,7 +25,7 @@ func (h *Handler) StoreSettingsGet(c *gin.Context) {
 // StoreSettingsSave 保存商店设置。
 //
 // @Summary 保存商店设置
-// @Description 保存安装端口默认值（上游、后端节点、防火墙）与应用版本列表展示数量；数量超过 10 收敛到 10，非正数回退默认 3
+// @Description 保存安装端口默认值（上游、后端节点、防火墙）、应用版本列表展示数量与 Docker Hub tag 取数优先方式；数量超过 10 收敛到 10，非正数回退默认 3；未知优先方式回退 mirror_first
 // @Tags settings
 // @Accept json
 // @Produce json
@@ -45,5 +46,7 @@ func (h *Handler) StoreSettingsSave(c *gin.Context) {
 		response.ServerError(c, `保存商店设置失败`)
 		return
 	}
+	// 优先方式可能变了：旧 tag 缓存对应切换前的取数链路，立即失效
+	storesvc.InvalidateVersionTagCache()
 	response.OK(c, cfg)
 }

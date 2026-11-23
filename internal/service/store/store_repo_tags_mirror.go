@@ -1,4 +1,4 @@
-// store_repo_tags_mirror.go Docker Hub tag 查询的国内网络适配：镜像站优先、直连兜底。
+// store_repo_tags_mirror.go Docker Hub tag 查询的国内网络适配：加速站点优先、直连兜底。
 //
 // 背景（2026-11-21）：国内网络直连 Docker Hub（registry-1.docker.io 与令牌服务
 // auth.docker.io）不可达，标准 v2 取数（store_repo_tags_image.go）直接超时，
@@ -7,24 +7,30 @@
 // 代理 Hub 的 /v2/ 接口——公开镜像匿名可读（docker.1ms.run / docker.1panel.live
 // 实测匿名 200 返回 tags/list），tag 查询复用同一份配置即可。
 //
-// 适配口径（CNB 等国内平台镜像仓库不受影响，始终直连）：
-//   - Docker Hub（含 registry-1.docker.io 等别名）：配置了面板镜像站时镜像站
-//     优先，失败回落直连（海外部署 / 镜像站临时故障时仍可用），两侧都失败时
-//     合并原因，用户可据此判断该去检查镜像站配置；
-//   - 未配置镜像站：只有直连一路，行为与从前一致。
+// 取数入口的编排（2026-11-23 用户拍板）：
+//   - 默认（mirror_first）面板加速站点优先、直连兜底：国内网络默认走加速站点，
+//     海外部署 / 加速站点临时故障时仍能直连；
+//   - 「商店设置 → 优先方式」可改为 direct_first（直连优先、加速站点兜底）或
+//     mirror_only（只走加速站点，不浪费直连超时）；
+//   - 面板加速未配置镜像站时，默认取加速源列表里首个可用站点作为加速站点
+//     （见 storeImageHubMirrorHost），开箱即用、无需先去「镜像加速」页应用；
+//   - CNB 等国内平台镜像仓库不受影响，始终直连。
 package service
 
 import (
 	"fmt"
 	"strings"
 
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
+	hubsvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
 	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
 )
 
 // storeImageV2TagFetcher 标准 v2 接口取数入口（单测替换为桩，避免请求真实镜像仓库）
 var storeImageV2TagFetcher = fetchStoreImageV2Tags
 
-// storeImageV2From 指定基址的一次标准 v2 取数（单测替换为桩：镜像站优先 /
+// storeImageV2From 指定基址的一次标准 v2 取数（单测替换为桩：加速站点优先 /
 // 直连兜底的编排验证不请求真实镜像仓库）
 var storeImageV2From = fetchStoreImageV2TagsFrom
 
@@ -32,41 +38,92 @@ var storeImageV2From = fetchStoreImageV2TagsFrom
 // 值为归一化后的「主机[:端口]」，与面板拉取共用同一份镜像站配置；未配置时为空串。
 var storeImageMirrorHost = func() string { return dockersvc.ImageMirrorGet().Mirror }
 
-// fetchStoreImageV2Tags 标准镜像仓库 v2 接口拉取 tag 列表（候选入口逐个尝试，
-// 首个成功即返回）：Docker Hub 配置了面板镜像站时镜像站优先、直连兜底；
-// CNB 等国内平台及其它仓库（GHCR 等）镜像站不代理，只有直连一路，报错文案
-// 与从前一致。经镜像站取数成功时结果仍按归属仓库（docker.io）标注——镜像站
-// 只是传输通道，不改变 tag 的身份。
-func fetchStoreImageV2Tags(host, path string) (*StoreRepoTagsResult, error) {
-	mirror := storeImageHubMirrorBaseURL(host)
-	direct := storeImageV2BaseURL(host)
-	var bases []string
-	if mirror != `` {
-		bases = append(bases, mirror)
+// storeImageAutoMirrorHost 面板加速未配置时的兜底加速站点（单测替换为桩）：
+// 加速源 KV 缓存里首个在线、可选、公开的源；只读缓存不请求上游，取不到为空串。
+var storeImageAutoMirrorHost = func() string { return hubsvc.AutoMirrorSite() }
+
+// storeHubTagPriority Docker Hub tag 取数的优先方式（商店设置，单测可替换）。
+var storeHubTagPriority = func() string {
+	cfg := settingssvc.StoreSettingsGet()
+	if cfg == nil {
+		return settingsdata.DefaultStoreHubTagPriority
 	}
-	bases = append(bases, direct)
+	return settingsdata.NormalizeStoreHubTagPriority(cfg.HubTagPriority)
+}
+
+// fetchStoreImageV2Tags 标准镜像仓库 v2 接口拉取 tag 列表（按商店设置的优先
+// 方式编排候选入口，首个成功即返回）：Docker Hub 默认加速站点优先、直连兜底；
+// CNB 等国内平台及其它仓库（GHCR 等）镜像站不代理，只有直连一路，报错文案
+// 与从前一致。经加速站点取数成功时结果仍按归属仓库（docker.io）标注——加速
+// 站点只是传输通道，不改变 tag 的身份。
+func fetchStoreImageV2Tags(host, path string) (*StoreRepoTagsResult, error) {
+	direct := storeImageV2BaseURL(host)
+	// 非 Hub 仓库：加速站点不为其代理，直连一路
+	if !storeIsDockerHubHost(host) {
+		return storeImageV2From(direct, host, path)
+	}
+	mirror := storeImageHubMirrorBaseURL(host)
+	switch storeHubTagPriority() {
+	case settingsdata.StoreHubTagPriorityDirectFirst:
+		// 直连优先、加速站点兜底：海外网络下先走官方，失败再由加速站点救场
+		if mirror == `` {
+			return storeImageV2From(direct, host, path)
+		}
+		return storeImageV2TryTwo(host, path, false, mirror, direct)
+	case settingsdata.StoreHubTagPriorityMirrorOnly:
+		// 只走加速站点：没有可用加速站点时直接报错，避免再等一次直连超时
+		if mirror == `` {
+			return nil, fmt.Errorf(`Docker Hub tag 取数已设为「仅加速站点」，但未配置镜像站且加速源暂无可选站点，请在「镜像加速」页应用一个加速站点`)
+		}
+		result, err := storeImageV2From(mirror, host, path)
+		if err != nil {
+			return nil, fmt.Errorf(`加速站点 %s 不可用（仅加速站点模式）：%w`, mirror, err)
+		}
+		return result, nil
+	default: // StoreHubTagPriorityMirrorFirst
+		// 加速站点优先、直连兜底（默认口径）
+		if mirror == `` {
+			return storeImageV2From(direct, host, path)
+		}
+		return storeImageV2TryTwo(host, path, true, mirror, direct)
+	}
+}
+
+// storeImageV2TryTwo 加速站点 + 直连两个候选入口按序尝试（mirrorFirst 决定先
+// 试哪个），首个成功即返回；都失败时合并原因并点名两侧入口——用户据此判断
+// 该去检查加速站点配置还是本机出网。
+func storeImageV2TryTwo(host, path string, mirrorFirst bool, mirror, direct string) (*StoreRepoTagsResult, error) {
+	order := []string{direct, mirror}
+	if mirrorFirst {
+		order = []string{mirror, direct}
+	}
 	var reasons []string
-	for _, base := range bases {
+	for _, base := range order {
 		result, err := storeImageV2From(base, host, path)
 		if err == nil {
 			return result, nil
 		}
 		reasons = append(reasons, err.Error())
 	}
-	if len(reasons) == 1 {
-		return nil, fmt.Errorf(`%s`, reasons[0])
+	if mirrorFirst {
+		return nil, fmt.Errorf(`加速站点 %s 与直连 %s 均不可用：%s`, mirror, direct, strings.Join(reasons, `；`))
 	}
-	return nil, fmt.Errorf(`镜像站 %s 与直连 %s 均不可用：%s`, mirror, direct, strings.Join(reasons, `；`))
+	return nil, fmt.Errorf(`直连 %s 与加速站点 %s 均不可用：%s`, direct, mirror, strings.Join(reasons, `；`))
 }
 
-// storeImageHubMirrorBaseURL Docker Hub tag 查询的镜像站基址：面板配置了镜像站
-// 且目标是 Docker Hub 时返回 `https://<镜像站主机>`（与拉取侧拼接规则一致，
-// 镜像站代理 Hub 的 /v2/ 接口）；CNB 等国内平台及其它仓库直连，返回空串。
+// storeImageHubMirrorBaseURL Docker Hub tag 查询的加速站点基址：面板镜像站已配置
+// 时用它，未配置时取加速源列表里首个可用站点（默认即走加速站点）；目标是
+// Docker Hub 以外仓库或两边都取不到站点时返回空串（调用方按直连处理）。
 func storeImageHubMirrorBaseURL(host string) string {
 	if !storeIsDockerHubHost(host) {
 		return ``
 	}
-	mirror := strings.TrimSpace(storeImageMirrorHost())
+	// 面板加速配置的站点优先；未配置时才用加速源里的自动站点
+	mirror := storeImageMirrorHost()
+	if strings.TrimSpace(mirror) == `` {
+		mirror = storeImageAutoMirrorHost()
+	}
+	mirror = strings.TrimSpace(mirror)
 	mirror = strings.TrimPrefix(mirror, `https://`)
 	mirror = strings.TrimPrefix(mirror, `http://`)
 	mirror = strings.TrimSuffix(mirror, `/`)

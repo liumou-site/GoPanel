@@ -58,6 +58,28 @@ func TestParseMirrorSourcesPayload(t *testing.T) {
 	}
 }
 
+// TestAutoMirrorSiteFrom 面板加速未配置时的兜底站点挑选：跳过官方 / 需登录 /
+// 离线 / 不可选源，取首个可匿名查询的加速站点，地址压成主机[:端口]。
+func TestAutoMirrorSiteFrom(t *testing.T) {
+	items := []MirrorSource{
+		{Name: "官方", URL: "https://registry-1.docker.io", Status: "online", Official: true, Access: "public"},
+		{Name: "需登录", URL: "https://login.example.com", Status: "online", Selectable: true, Access: "login"},
+		{Name: "已离线", URL: "https://offline.example.com", Status: "offline", Selectable: true, Access: "public"},
+		{Name: "不可选", URL: "https://locked.example.com", Status: "online", Selectable: false, Access: "public"},
+		{Name: "可用", URL: "https://docker.1ms.run/", Status: "online", Selectable: true, Access: "public"},
+		{Name: "备用", URL: "https://docker.1panel.live", Status: "online", Selectable: true, Access: "public"},
+	}
+	if got := autoMirrorSiteFrom(items); got != `docker.1ms.run` {
+		t.Fatalf("应取首个公开可选源的主机段，实际 %q", got)
+	}
+	if got := autoMirrorSiteFrom(nil); got != `` {
+		t.Fatalf("无可用源应返回空串，实际 %q", got)
+	}
+	if got := autoMirrorSiteFrom(items[:4]); got != `` {
+		t.Fatalf("只有官方 / 需登录 / 离线源时应返回空串，实际 %q", got)
+	}
+}
+
 // TestOnlineMirrorSources 过滤：只保留 status=online，与 selectable/official/access 无关。
 func TestOnlineMirrorSources(t *testing.T) {
 	input := []MirrorSource{

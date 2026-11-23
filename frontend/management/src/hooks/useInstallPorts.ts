@@ -2,7 +2,7 @@
  * 安装向导端口与防火墙开放状态逻辑（参考 1Panel 安装表单的 allowPort）：
  *  行数据以应用 [[ports]] 声明回填，宿主机端口统一在此编辑（界面显示参数
  *  当前值，${VAR} 引用的写回逻辑见 InstallPortSection）；每行一个「同步开放
- *  防火墙」开关，初始勾选状态取系统设置 → 商店设置；提交时过滤宿主机端口为空的行。
+ *  防火墙」开关，初始勾选状态取应用商店 → 商店设置；提交时过滤宿主机端口为空的行。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getStoreSettings } from "@/api/store_settings";

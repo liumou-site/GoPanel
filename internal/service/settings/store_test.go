@@ -26,6 +26,9 @@ func TestStoreSettingsDefaults(t *testing.T) {
 	if cfg.MaxVersionTags != settingsdata.DefaultStoreMaxVersionTags {
 		t.Errorf("默认版本展示数量 = %d, want %d", cfg.MaxVersionTags, settingsdata.DefaultStoreMaxVersionTags)
 	}
+	if cfg.HubTagPriority != settingsdata.DefaultStoreHubTagPriority {
+		t.Errorf("默认 tag 取数优先方式 = %q, want %q", cfg.HubTagPriority, settingsdata.DefaultStoreHubTagPriority)
+	}
 }
 
 func TestStoreSettingsSaveNormalizes(t *testing.T) {
@@ -38,6 +41,7 @@ func TestStoreSettingsSaveNormalizes(t *testing.T) {
 		DefaultCreateBackendNode: true,
 		DefaultOpenFirewall:      false,
 		MaxVersionTags:           99,
+		HubTagPriority:           `DIRECT_FIRST`,
 	})
 	if saved == nil {
 		t.Fatal("保存应返回配置视图")
@@ -48,15 +52,24 @@ func TestStoreSettingsSaveNormalizes(t *testing.T) {
 	if saved.MaxVersionTags != settingsdata.MaxStoreVersionTags {
 		t.Errorf("超过上限应收敛到 %d，实际 %d", settingsdata.MaxStoreVersionTags, saved.MaxVersionTags)
 	}
+	if saved.HubTagPriority != settingsdata.StoreHubTagPriorityDirectFirst {
+		t.Errorf("优先方式应归一化为小写，实际 %q", saved.HubTagPriority)
+	}
 
 	cached := StoreSettingsGet()
 	if cached.MaxVersionTags != saved.MaxVersionTags || cached.DefaultCreateUpstream != saved.DefaultCreateUpstream || cached.DefaultCreateBackendNode != saved.DefaultCreateBackendNode {
 		t.Errorf("缓存未热更新: %+v", cached)
 	}
+	if cached.HubTagPriority != settingsdata.StoreHubTagPriorityDirectFirst {
+		t.Errorf("优先方式缓存未热更新: %+v", cached)
+	}
 
-	// 非正数回退默认值
+	// 非正数回退默认值；未传优先方式回退默认（旧前端 / 旧请求体兼容）
 	zero, _ := StoreSettingsSave(&settingsdata.SaveStoreSettingsRequest{MaxVersionTags: 0})
 	if zero == nil || zero.MaxVersionTags != settingsdata.DefaultStoreMaxVersionTags {
 		t.Errorf("非正数应回退默认 %d，实际 %+v", settingsdata.DefaultStoreMaxVersionTags, zero)
+	}
+	if zero.HubTagPriority != settingsdata.DefaultStoreHubTagPriority {
+		t.Errorf("未传优先方式应回退默认 %q，实际 %q", settingsdata.DefaultStoreHubTagPriority, zero.HubTagPriority)
 	}
 }

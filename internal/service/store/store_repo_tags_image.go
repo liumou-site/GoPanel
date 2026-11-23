@@ -10,8 +10,8 @@
 //  2. 标准 Docker Registry v2 兜底：GET /v2/<name>/tags/list，命中 401 时按
 //     WWW-Authenticate 挑战换 Bearer 令牌重试——公开镜像匿名可读（未配置令牌的
 //     CNB 公开镜像同样走通），Docker Hub / GHCR 等非 CNB 镜像源也统一走这里。
-//     其中 Docker Hub 的国内网络适配（面板镜像站优先、直连兜底；CNB 等国内
-//     平台始终直连）见 store_repo_tags_mirror.go。
+//     其中 Docker Hub 的国内网络适配（默认面板加速站点优先、直连兜底，优先方式
+//     见商店设置；CNB 等国内平台始终直连）见 store_repo_tags_mirror.go。
 //
 // 整条链路失败一律返回错误由调用方降级（安装继续使用应用注册版本），不阻断安装。
 package service

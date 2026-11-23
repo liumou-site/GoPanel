@@ -1,14 +1,18 @@
 /**
- * 系统设置 — 商店设置：安装向导端口默认值与应用版本列表展示数量。
- * 保存后立即生效：下一次打开安装向导按新默认值回填端口行，版本列表按新上限返回。
+ * 商店设置标签页：安装向导端口默认值、应用版本列表展示数量，以及
+ * Docker Hub 镜像 tag 取数的优先方式（面板加速站点 / 直连）。
+ * 保存后立即生效：下一次打开安装向导按新默认值回填端口行，版本列表按新上限
+ * 返回，缓存的 tag 结果同时失效（优先方式变了要按新链路重新取数）。
  */
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Button,
   Card,
+  Divider,
   Form,
   InputNumber,
+  Select,
   Switch,
   Typography,
   message,
@@ -17,7 +21,29 @@ import { SaveOutlined } from "@ant-design/icons";
 import { getStoreSettings, saveStoreSettings } from "@/api/store_settings";
 import { reportError } from "@/utils/error";
 
-export default function StoreSettingsTab() {
+/** Docker Hub tag 取数优先方式（与后端 hub_tag_priority 取值一一对应） */
+const HUB_TAG_PRIORITY_OPTIONS = [
+  {
+    value: "mirror_first",
+    label: "加速站点优先（默认）",
+  },
+  {
+    value: "direct_first",
+    label: "直连优先",
+  },
+  {
+    value: "mirror_only",
+    label: "仅加速站点",
+  },
+];
+
+/** 归一化优先方式：未知值按默认（加速站点优先），避免旧配置回显成空白 */
+function normalizePriority(value?: string) {
+  const known = HUB_TAG_PRIORITY_OPTIONS.some((opt) => opt.value === value);
+  return known ? (value as string) : "mirror_first";
+}
+
+export default function StoreSettingsPanel() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -31,6 +57,7 @@ export default function StoreSettingsTab() {
         default_create_backend_node: data.default_create_backend_node,
         default_open_firewall: data.default_open_firewall,
         max_version_tags: data.max_version_tags,
+        hub_tag_priority: normalizePriority(data.hub_tag_priority),
       });
     } catch (err) {
       message.error(reportError(err, "读取商店设置失败"));
@@ -52,12 +79,14 @@ export default function StoreSettingsTab() {
         default_create_backend_node: !!values.default_create_backend_node,
         default_open_firewall: !!values.default_open_firewall,
         max_version_tags: Number(values.max_version_tags),
+        hub_tag_priority: normalizePriority(values.hub_tag_priority),
       });
       form.setFieldsValue({
         default_create_upstream: saved.default_create_upstream,
         default_create_backend_node: saved.default_create_backend_node,
         default_open_firewall: saved.default_open_firewall,
         max_version_tags: saved.max_version_tags,
+        hub_tag_priority: normalizePriority(saved.hub_tag_priority),
       });
       message.success("商店设置已保存");
     } catch (err) {
@@ -68,12 +97,12 @@ export default function StoreSettingsTab() {
   }, [form]);
 
   return (
-    <Card loading={loading} title="商店设置">
+    <Card loading={loading} title="安装默认值与版本展示">
       <Alert
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        title="这些默认值只影响安装向导打开时的初始勾选；用户仍可在安装前逐端口调整。版本展示数量由服务端统一收敛，避免列表过长挑错版本。"
+        title="这些默认值只影响安装向导打开时的初始勾选；用户仍可在安装前逐端口调整。版本展示数量由服务端统一收敛，避免列表过长挑错版本。Docker Hub 的版本 tag 默认经面板加速站点查询（国内直连会超时）。"
       />
       <Form
         form={form}
@@ -124,6 +153,29 @@ export default function StoreSettingsTab() {
           }
         >
           <InputNumber min={1} max={10} style={{ width: 160 }} />
+        </Form.Item>
+        <Divider titlePlacement="start" plain>
+          Docker Hub 版本取数
+        </Divider>
+        <Form.Item
+          label="优先方式"
+          name="hub_tag_priority"
+          rules={[
+            { required: true, message: "请选择 Docker Hub tag 取数优先方式" },
+          ]}
+          extra={
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              加速站点取「系统设置 → 镜像站」配置；未配置时自动选用「镜像加速」
+              页加速源里的可用站点。仅影响 Docker Hub 的 tag 查询，CNB
+              等国内仓库始终直连。
+            </Typography.Text>
+          }
+        >
+          <Select
+            style={{ width: 260 }}
+            options={HUB_TAG_PRIORITY_OPTIONS}
+            placeholder="加速站点优先（默认）"
+          />
         </Form.Item>
         <Form.Item wrapperCol={{ offset: 6, span: 14 }}>
           <Button

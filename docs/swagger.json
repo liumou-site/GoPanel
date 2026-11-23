@@ -11498,7 +11498,7 @@
         },
         "/manager/settings/store": {
             "get": {
-                "description": "返回安装端口默认值（创建上游 / 创建后端节点 / 放开防火墙）与应用版本列表最多展示的 tag 数（默认 3，最大 10）",
+                "description": "返回安装端口默认值（创建上游 / 创建后端节点 / 放开防火墙）、应用版本列表最多展示的 tag 数（默认 3，最大 10），以及 Docker Hub 镜像 tag 取数优先方式（mirror_first 加速站点优先 / direct_first 直连优先 / mirror_only 仅加速站点）",
                 "produces": [
                     "application/json"
                 ],
@@ -11528,7 +11528,7 @@
                 }
             },
             "post": {
-                "description": "保存安装端口默认值（上游、后端节点、防火墙）与应用版本列表展示数量；数量超过 10 收敛到 10，非正数回退默认 3",
+                "description": "保存安装端口默认值（上游、后端节点、防火墙）、应用版本列表展示数量与 Docker Hub tag 取数优先方式；数量超过 10 收敛到 10，非正数回退默认 3；未知优先方式回退 mirror_first",
                 "consumes": [
                     "application/json"
                 ],
@@ -22190,6 +22190,9 @@
                 "default_open_firewall": {
                     "type": "boolean"
                 },
+                "hub_tag_priority": {
+                    "type": "string"
+                },
                 "max_version_tags": {
                     "type": "integer"
                 }
@@ -22209,6 +22212,10 @@
                 "default_open_firewall": {
                     "description": "DefaultOpenFirewall 安装端口是否默认勾选「同步开放防火墙」",
                     "type": "boolean"
+                },
+                "hub_tag_priority": {
+                    "description": "HubTagPriority Docker Hub 镜像 tag 取数的优先方式（mirror_first / direct_first /\nmirror_only）。只影响 Docker Hub 的 tag 查询，认证仓库（CNB 等）始终直连。",
+                    "type": "string"
                 },
                 "max_version_tags": {
                     "description": "MaxVersionTags 应用版本列表最多展示的 tag 数（1-10）",
