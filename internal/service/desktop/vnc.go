@@ -125,6 +125,22 @@ func Shutdown() {
 	stopVNCProcess(proc)
 }
 
+// RestartVNCWithPassword 用指定口令重启面板拉起的 x11vnc。
+// password 为空时生成随机口令。外部 VNC 实例不受影响。
+func RestartVNCWithPassword(password string) error {
+	if password == `` {
+		password = randomPassword()
+	}
+	vncState.mu.Lock()
+	proc := vncState.proc
+	vncState.password = password
+	vncState.proc = nil
+	vncState.mu.Unlock()
+	stopVNCProcess(proc)
+	_, _, err := ensureVNC(currentOptions())
+	return err
+}
+
 // vncProcessAlive 判断进程句柄是否仍存活（done 关闭代表 Wait 已返回）。
 func vncProcessAlive(proc *vncProcess) bool {
 	if proc == nil {

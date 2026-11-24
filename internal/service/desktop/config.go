@@ -84,7 +84,32 @@ func SaveConfig(in desktopdata.ConfigUpdate) (desktopdata.ConfigView, error) {
 	if old.VNCAddr != vncAddr {
 		Shutdown()
 	}
+	// 口令变了：重启 x11vnc 使新口令生效（空串=清除→随机）
+	if in.VNCPassword != nil {
+		password := strings.TrimSpace(*in.VNCPassword)
+		if password == `` {
+			Shutdown()
+			vncState.mu.Lock()
+			vncState.password = ``
+			vncState.mu.Unlock()
+		} else {
+			_ = RestartVNCWithPassword(password)
+		}
+	}
 	return CurrentConfig(), nil
+}
+
+// ResetVNCPassword 重置 VNC 口令为随机值并重启 x11vnc。
+func ResetVNCPassword() error {
+	path := currentConfigFile()
+	if path != `` {
+		values := map[string]string{`vnc_password`: ``}
+		if err := mergeDesktopConfig(path, values, false); err != nil {
+			return fmt.Errorf(`清除 [desktop] vnc_password 失败：%w`, err)
+		}
+		applyDesktopConfig()
+	}
+	return RestartVNCWithPassword(``)
 }
 
 // validateHostPort 校验 host:port 并返回去空白后的值。

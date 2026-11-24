@@ -5860,6 +5860,38 @@ const docTemplate = `{
                 }
             }
         },
+        "/desktop/reset-vnc-password": {
+            "post": {
+                "description": "生成新的随机 VNC 口令并重启 x11vnc，清除 config.toml 中的自定义口令",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktop"
+                ],
+                "summary": "重置 VNC 口令",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/desktop.ConfigView"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/desktop/setup": {
             "post": {
                 "description": "创建执行内嵌桌面适配脚本（多发行版装包：X11 桌面 / x11vnc）、校验 guacd（应用商店提供，缺失则任务报错并引导安装）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询",

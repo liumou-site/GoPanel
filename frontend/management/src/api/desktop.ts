@@ -61,6 +61,14 @@ export function saveDesktopConfig(data: DesktopConfigUpdate) {
   });
 }
 
+/** 重置 VNC 口令为随机值并重启 x11vnc */
+export function resetDesktopVncPassword() {
+  return request<DesktopConfig>({
+    url: "/desktop/reset-vnc-password",
+    method: "POST",
+  });
+}
+
 /** 读取一键快捷配置预检计划（确认弹窗展示用） */
 export function getDesktopSetupPlan() {
   return request<DesktopSetupPlan>({

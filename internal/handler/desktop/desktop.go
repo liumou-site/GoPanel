@@ -31,6 +31,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`access`, h.Access)
 	g.GET(`config`, h.Config)
 	g.POST(`config`, h.SaveConfig)
+	g.POST(`reset-vnc-password`, h.ResetVNCPassword)
 	g.POST(`ticket`, h.Ticket)
 }
 

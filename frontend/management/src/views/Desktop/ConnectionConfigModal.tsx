@@ -1,12 +1,27 @@
 /**
- * 远程桌面连接参数弹窗：采集地址 / guacd 地址 / 自动拉起开关。
+ * 远程桌面连接参数弹窗：采集地址 / guacd 地址 / 自动拉起开关 / VNC 口令。
  *
  * 端口不写死：5900 被系统远程桌面（x0vncserver 等）占用时改成 5901，
  * 保存后写入 config.toml 的 [desktop] 段并热应用。
  */
 import { useEffect, useState } from "react";
-import { Alert, Form, Input, Modal, Switch, message } from "antd";
-import { getDesktopConfig, saveDesktopConfig } from "@/api/desktop";
+import {
+  Alert,
+  Button,
+  Form,
+  Input,
+  Modal,
+  Space,
+  Switch,
+  Tooltip,
+  message,
+} from "antd";
+import { RedoOutlined } from "@ant-design/icons";
+import {
+  getDesktopConfig,
+  saveDesktopConfig,
+  resetDesktopVncPassword,
+} from "@/api/desktop";
 import type {
   DesktopConfig,
   DesktopConfigUpdate,
@@ -29,6 +44,7 @@ export default function ConnectionConfigModal({
   const [passwordSet, setPasswordSet] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -70,6 +86,21 @@ export default function ConnectionConfigModal({
       message.error(reportError(e, "保存连接参数失败"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setResetting(true);
+    try {
+      await resetDesktopVncPassword();
+      setPasswordSet(false);
+      form.setFieldsValue({ vnc_password: "" });
+      message.success("VNC 口令已重置为随机值");
+      onSaved();
+    } catch (e) {
+      message.error(reportError(e, "重置 VNC 口令失败"));
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -139,12 +170,25 @@ export default function ConnectionConfigModal({
             passwordSet ? "VNC 口令（已设置，留空不修改）" : "VNC 口令（可选）"
           }
           name="vnc_password"
-          extra="仅复用外部 VNC 时需要；面板自己拉起的 x11vnc 使用随机口令"
+          extra="面板自己拉起的 x11vnc 使用随机口令；复用外部 VNC 时需填对应口令"
         >
-          <Input.Password
-            placeholder={passwordSet ? "留空保持原口令" : "留空则使用随机口令"}
-            autoComplete="new-password"
-          />
+          <Space.Compact style={{ width: "100%" }}>
+            <Input.Password
+              placeholder={
+                passwordSet ? "留空保持原口令" : "留空则使用随机口令"
+              }
+              autoComplete="new-password"
+            />
+            <Tooltip title="重置为随机口令并重启 x11vnc">
+              <Button
+                icon={<RedoOutlined />}
+                loading={resetting}
+                onClick={() => void handleResetPassword()}
+              >
+                重置
+              </Button>
+            </Tooltip>
+          </Space.Compact>
         </Form.Item>
       </Form>
     </Modal>

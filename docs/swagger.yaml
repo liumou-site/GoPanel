@@ -7984,6 +7984,24 @@ paths:
       summary: 保存远程桌面连接参数
       tags:
       - desktop
+  /desktop/reset-vnc-password:
+    post:
+      description: 生成新的随机 VNC 口令并重启 x11vnc，清除 config.toml 中的自定义口令
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/desktop.ConfigView'
+              type: object
+      summary: 重置 VNC 口令
+      tags:
+      - desktop
   /desktop/setup:
     post:
       consumes:

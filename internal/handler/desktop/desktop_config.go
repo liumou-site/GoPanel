@@ -43,3 +43,19 @@ func (h *Handler) SaveConfig(c *gin.Context) {
 	}
 	response.OK(c, view)
 }
+
+// ResetVNCPassword 重置 VNC 口令为随机值并重启 x11vnc。
+//
+// @Summary 重置 VNC 口令
+// @Description 生成新的随机 VNC 口令并重启 x11vnc，清除 config.toml 中的自定义口令
+// @Tags desktop
+// @Produce json
+// @Success 200 {object} response.Body{data=desktopdata.ConfigView} "操作成功"
+// @Router /desktop/reset-vnc-password [post]
+func (h *Handler) ResetVNCPassword(c *gin.Context) {
+	if err := desktopsvc.ResetVNCPassword(); err != nil {
+		response.Error(c, 400, err.Error())
+		return
+	}
+	response.OK(c, desktopsvc.CurrentConfig())
+}
