@@ -83,6 +83,7 @@ func (s *Service) RemoveImage(id string) error {
 		return err
 	}
 	logger.Info(`删除镜像成功`, zap.String(`id`, id))
+	s.InvalidateInfo()
 	return nil
 }
 

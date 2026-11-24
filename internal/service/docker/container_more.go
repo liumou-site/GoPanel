@@ -41,6 +41,7 @@ func (s *Service) RenameContainer(id, newName string) error {
 		return err
 	}
 	logger.Info(`重命名容器成功`, zap.String(`id`, id), zap.String(`name`, newName))
+	s.InvalidateInfo()
 	return nil
 }
 
@@ -81,5 +82,6 @@ func (s *Service) CommitContainer(req *CommitContainerRequest) (string, error) {
 		return ``, err
 	}
 	logger.Info(`提交容器为镜像成功`, zap.String(`id`, req.ID), zap.String(`image`, req.Repo+`:`+req.Tag))
+	s.InvalidateInfo()
 	return res.ID, nil
 }

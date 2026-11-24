@@ -158,6 +158,8 @@ func (s *Service) RestartDaemon(confirm string) (*RestartResult, error) {
 		elapsed, waitErr := s.waitDaemonReady(start)
 		rc.step(`校验服务是否恢复`, waitErr == nil, errText(waitErr), time.Since(waitStart))
 		if waitErr == nil {
+			// 引擎已重启：静态版本/驱动等可能变化，下一轮采集重取
+			s.InvalidateStaticInfo()
 			return s.successResult(rc, start, elapsed), nil
 		}
 		firstErr = waitErr

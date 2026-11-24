@@ -283,5 +283,7 @@ func (s *Service) UpdateRegistryMirrors(list []string) error {
 	if err := os.WriteFile(path, out, 0o600); err != nil {
 		return fmt.Errorf(`写入 daemon.json 失败: %w`, err)
 	}
+	// 镜像加速写入会触发守护进程重启，引擎静态信息需重采
+	Svc.InvalidateStaticInfo()
 	return nil
 }

@@ -9,6 +9,7 @@ import {
   Spin,
   Statistic,
   Table,
+  Typography,
 } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useDockerInfo } from "@/hooks/useDocker";
@@ -23,6 +24,11 @@ function formatSize(bytes: number): string {
     i++;
   }
   return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
+}
+
+function formatTime(ms?: number): string {
+  if (!ms) return "采集时间未知";
+  return new Date(ms).toLocaleTimeString("zh-CN", { hour12: false });
 }
 
 export default function OverviewTab() {
@@ -118,6 +124,9 @@ export default function OverviewTab() {
               {info?.layers_size
                 ? `镜像各层累计 ${formatSize(info.layers_size)}（含共享层，非占用）`
                 : undefined}
+              <Typography.Text type="secondary">
+                更新于 {formatTime(info?.collected_at)}
+              </Typography.Text>
               <Button
                 size="small"
                 type="text"

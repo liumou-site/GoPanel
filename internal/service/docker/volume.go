@@ -93,6 +93,7 @@ func (s *Service) CreateVolume(in *VolumeCreateInput) (*VolumeCreateResult, erro
 	}
 	logger.Info(`创建卷成功`,
 		zap.String(`name`, res.Volume.Name), zap.String(`driver`, res.Volume.Driver))
+	s.InvalidateInfo()
 	return &VolumeCreateResult{
 		Name:       res.Volume.Name,
 		Driver:     res.Volume.Driver,
@@ -117,5 +118,6 @@ func (s *Service) RemoveVolume(name string, force bool) error {
 		return classifyVolumeError(err)
 	}
 	logger.Info(`删除卷成功`, zap.String(`name`, name), zap.Bool(`force`, force))
+	s.InvalidateInfo()
 	return nil
 }

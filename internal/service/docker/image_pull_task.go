@@ -142,5 +142,6 @@ func (tc *taskStepPullImageContext) stepPull(ctx context.Context, r *tasksvc.Run
 	// 引擎自己会输出 Pulled / Image is up to date，这里只说明「拉取动作结束」，
 	// 不对「是否最新 / 是否更新」下判断
 	r.SetResult(`拉取请求已结束：%s`, tc.image)
+	Svc.InvalidateInfo()
 	return nil
 }

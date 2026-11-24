@@ -160,6 +160,7 @@ func taskStepUpCreate(tc *composeTaskContext) tasksvc.StepFunc {
 			return fmt.Errorf(`启动服务失败: %v`, err)
 		}
 		r.SetResult(`编排 [%s] 创建完成`, tc.project)
+		Svc.InvalidateInfo()
 		return nil
 	}
 }

@@ -105,6 +105,7 @@ func (tc *containerRemoveScope) stepRemove(ctx context.Context, r *tasksvc.Runne
 	res := ContainerRemoveResult{Deleted: tc.deleted, Failed: tc.failed}
 	summary := containerRemoveSummary(res)
 	r.SetResult(`%s`, summary)
+	Svc.InvalidateInfo()
 	if tc.deleted == 0 {
 		return fmt.Errorf(`全部 %d 个容器删除失败`, tc.failed)
 	}

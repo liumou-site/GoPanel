@@ -67,6 +67,7 @@ func (s *Service) CreateNetwork(in *NetworkCreateInput) (*NetworkCreateResult, e
 		return nil, classifyNetworkError(err)
 	}
 	logger.Info(`创建网络成功`, zap.String(`name`, in.Name), zap.String(`id`, res.ID))
+	s.InvalidateInfo()
 	return &NetworkCreateResult{ID: res.ID, Name: in.Name, Warning: res.Warning}, nil
 }
 
@@ -86,6 +87,7 @@ func (s *Service) RemoveNetwork(ref string) error {
 		return classifyNetworkError(err)
 	}
 	logger.Info(`删除网络成功`, zap.String(`id`, ref))
+	s.InvalidateInfo()
 	return nil
 }
 
@@ -122,6 +124,7 @@ func (s *Service) ConnectNetwork(ref string, in *NetworkConnectInput) error {
 		return classifyNetworkError(err)
 	}
 	logger.Info(`连接容器到网络成功`, zap.String(`network`, ref), zap.String(`container`, in.Container))
+	s.InvalidateInfo()
 	return nil
 }
 
@@ -146,5 +149,6 @@ func (s *Service) DisconnectNetwork(ref, container string, force bool) error {
 		return classifyNetworkError(err)
 	}
 	logger.Info(`断开容器与网络成功`, zap.String(`network`, ref), zap.String(`container`, container))
+	s.InvalidateInfo()
 	return nil
 }

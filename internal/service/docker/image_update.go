@@ -214,6 +214,9 @@ func (s *Service) PullImageUpdateTask(id string) (string, error) {
 		Operate:      taskdata.OperateImageUpdate,
 		Name:         fmt.Sprintf(`更新镜像 [%s]`, tag),
 		ResourceUuid: inspect.ID, // 镜像按 ID 唯一，作为防重入粒度
+		OnFinish: func(*taskdata.Task) {
+			Svc.InvalidateInfo()
+		},
 	}, tasksvc.Step{Name: `拉取最新镜像`, Fn: tc.stepPull})
 }
 

@@ -96,6 +96,7 @@ func (tc *imageCleanScope) stepRemove(ctx context.Context, r *tasksvc.Runner) er
 	tc.svc.tidyAfterImageClean(ctx, r)
 	freed, freedOK := tc.freedSpace(before, metered)
 	r.SetResult(`%s`, cleanImageSummary(res, freed, freedOK))
+	tc.svc.InvalidateInfo()
 	if res.Deleted == 0 {
 		return fmt.Errorf(`全部 %d 个镜像删除失败`, res.Failed)
 	}

@@ -51,6 +51,9 @@ func (s *Service) startUpdateTask(project, name string, steps ...tasksvc.Step) (
 		Operate:      taskdata.OperateComposeUpdate,
 		Name:         name,
 		ResourceUuid: project, // 编排项目按项目名唯一，直接作为防重入粒度
+		OnFinish: func(*taskdata.Task) {
+			Svc.InvalidateInfo()
+		},
 	}, steps...)
 }
 

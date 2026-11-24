@@ -102,5 +102,6 @@ func (s *Service) ContainerAction(id, action string) error {
 		return err
 	}
 	logger.Info(`容器操作成功`, zap.String(`id`, id), zap.String(`action`, action))
+	s.InvalidateInfo()
 	return nil
 }

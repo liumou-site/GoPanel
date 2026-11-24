@@ -8,6 +8,7 @@ package docker
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -27,8 +28,14 @@ const (
 	spaceTimeout = 120 * time.Second
 )
 
-// Service Docker 管理服务（无状态，可直接零值使用）。
-type Service struct{}
+// Service Docker 管理服务。概览缓存随实例持有，Svc 为进程内共享单例。
+type Service struct {
+	info        infoCache
+	refreshOnce sync.Once
+	statusMu    sync.Mutex
+	statusCache *DaemonStatus
+	statusAt    time.Time
+}
 
 // Svc 共享实例（容器域接口统一从该实例取能力）。
 var Svc = &Service{}

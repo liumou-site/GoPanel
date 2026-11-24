@@ -220,6 +220,7 @@ func taskStepStartCreatedContainer(tc *containerCreateContext, s *Service) tasks
 			return fmt.Errorf(`启动容器失败（半成品已清理）: %v`, err)
 		}
 		r.SetResult(`容器 [%s] 创建并启动完成`, tc.input.Name)
+		Svc.InvalidateInfo()
 		return nil
 	}
 }

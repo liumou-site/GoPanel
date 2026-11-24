@@ -78,6 +78,7 @@ func (tc *infraCleanScope) stepRemove(ctx context.Context, r *tasksvc.Runner) er
 	space := tc.measure(ctx, r)
 	tc.svc.logInfraFreedSpace(r, tc.kind, space)
 	r.SetResult(`%s`, tc.summary(space))
+	tc.svc.InvalidateInfo()
 	if tc.failReason != nil {
 		return tc.failReason
 	}

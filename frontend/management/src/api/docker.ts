@@ -32,6 +32,14 @@ export function getDockerInfo() {
   });
 }
 
+/** 显式刷新概览：后端同步采集一次并更新内存缓存 */
+export function refreshDockerInfo() {
+  return request<DockerSystemInfo>({
+    url: "/manager/docker/info/refresh",
+    method: "POST",
+  });
+}
+
 /** 导出内容来源：compose=原始编排文件原文，derived=逐容器反推 */
 export type DockerExportSource = "compose" | "derived";
 

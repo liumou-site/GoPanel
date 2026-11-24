@@ -118,6 +118,7 @@ func (s *Service) UpdateNetwork(ref string, in *NetworkUpdateInput) (*NetworkUpd
 	enable4, enable6 := opts.EnableIPv4 != nil && *opts.EnableIPv4, opts.EnableIPv6 != nil && *opts.EnableIPv6
 	logger.Info(`更新网络成功`, zap.String(`name`, draft.Name),
 		zap.String(`id`, created.ID), zap.Bool(`ipv4`, enable4), zap.Bool(`ipv6`, enable6))
+	s.InvalidateInfo()
 	return &NetworkUpdateResult{
 		ID: created.ID, Name: draft.Name, IPv4: enable4, IPv6: enable6,
 		Changed: true, Recreated: true, Warning: created.Warning,

@@ -108,6 +108,7 @@ func (s *Service) taskStepImportImage(staged StagedArchive) tasksvc.StepFunc {
 			return nil
 		}
 		r.SetResult(`已载入 %d 个镜像：%s`, len(result.Loaded), joinLimited(result.Loaded, 5))
+		Svc.InvalidateInfo()
 		return nil
 	}
 }

@@ -44,6 +44,7 @@ const (
 type linkOutcome struct {
 	ok     bool   // 是否读到首帧
 	reason string // 未通过时的原始原因（guacd 原文 / 超时 / 建连失败）
+	hint   string // 结论专属修复建议（空 = 用通用 linkHint）
 }
 
 // linkCache 探测结果缓存（进程内，单飞：同一时刻只允许一个探测在跑）。
@@ -94,7 +95,10 @@ func checkLink(opt Options, prior []desktopdata.Check) desktopdata.Check {
 	}
 	check.Status = checkStatusFail
 	check.Message = `画面链路不通：` + outcome.reason
-	check.Hint = linkHint(opt)
+	check.Hint = outcome.hint
+	if check.Hint == `` {
+		check.Hint = linkHint(opt)
+	}
 	return check
 }
 
@@ -172,13 +176,31 @@ func runLinkProbe(opt Options) linkOutcome {
 		Params:           vncParams(opt.guacdVNCAddr(), vncCredential(opt)),
 	})
 	if err != nil {
+		// 握手阶段也会收到 guacd 的 error（认证失败通常在 connect→ready 之间报出），
+		// 这类错误同样需要 RFB 预检才能定位；guacd 建连失败则原因已明，不做预检。
+		if strings.Contains(err.Error(), `远程桌面网关返回错误`) {
+			return diagnoseLinkFailure(opt, err.Error())
+		}
 		return linkOutcome{reason: err.Error()}
 	}
 	defer func() { _ = session.Close() }()
 	if err := session.AwaitFirstFrame(linkProbeTimeout); err != nil {
-		return linkOutcome{reason: err.Error()}
+		return diagnoseLinkFailure(opt, err.Error())
 	}
 	return linkOutcome{ok: true}
+}
+
+// diagnoseLinkFailure 链路握手失败后做面板侧 RFB 预检，把 guacd 的笼统错误
+// 翻译成「改口令」还是「改网络」（详见 rfb_probe.go 文件头）。
+func diagnoseLinkFailure(opt Options, reason string) linkOutcome {
+	diag := diagnoseVNC(opt.vncProbeAddr(), vncCredential(opt))
+	out := linkOutcome{reason: reason + `；` + diag.text}
+	if diag.kind == vncDiagAuthFailed {
+		out.hint = `把 [desktop] vnc_password 改为采集端的实际口令：复用外部 VNC 服务时，` +
+			`面板不会修改它的口令，配置口令必须与该服务自身一致；采集端若是面板自动拉起的 x11vnc，` +
+			`可在「连接参数」里点「重置 VNC 口令」`
+	}
+	return out
 }
 
 // linkHint 失败时的可执行提示。

@@ -61,6 +61,7 @@ func (s *Service) ComposeAction(project, action string) error {
 		}
 	}
 	logger.Info(`编排操作成功`, zap.String(`project`, project), zap.String(`action`, action))
+	s.InvalidateInfo()
 	return nil
 }
 
@@ -131,6 +132,7 @@ func (s *Service) ComposeDelete(project string, removeFiles, removeDir bool) err
 			zap.String(`project`, project), zap.Strings(`configs`, removed))
 	}
 	logger.Info(`编排容器已清理`, zap.String(`project`, project), zap.Int(`containers`, count))
+	s.InvalidateInfo()
 	if !removeDir {
 		return nil
 	}

@@ -9034,6 +9034,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/info/refresh": {
+            "post": {
+                "description": "同步采集一次引擎静态信息与动态统计并更新内存缓存，返回最新概览",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "刷新 Docker 概览",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/infra_clean": {
             "get": {
                 "description": "返回清理候选：kind=container 为停止的容器（exited/created/dead），network 为未使用网络，volume 为未使用卷",

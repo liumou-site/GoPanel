@@ -172,6 +172,8 @@ export interface DockerSystemInfo {
   build_cache_size: number;
   /** 下行数据：本地层内容库占用（字节，= 各镜像累计大小之和，含共享层） */
   layers_size: number;
+  /** 下行数据：动态数据最近一次采集时间（毫秒），由内存缓存下发 */
+  collected_at?: number;
 }
 
 /** Compose 编排项目 */

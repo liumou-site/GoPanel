@@ -6,6 +6,9 @@
 package dashboard
 
 import (
+	"sync"
+	"time"
+
 	dashboarddata "cnb.cool/liumou178/GoPanel/internal/model/dashboard"
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
@@ -31,7 +34,10 @@ import (
 // Service 首页仪表盘统计服务。
 type Service struct {
 	// nodes 多主机节点能力（体检总览用；nil = 单机部署，总览只含本机）
-	nodes systemchecksvc.NodeLister
+	nodes    systemchecksvc.NodeLister
+	mu       sync.Mutex
+	cached   *dashboarddata.Summary
+	cachedAt time.Time
 }
 
 // New 创建仪表盘统计服务。
@@ -42,7 +48,32 @@ func New() *Service { return &Service{} }
 // 数据库资源任一统计失败即整体返回错误，避免首页展示误导性数据；
 // Docker 引擎未安装或不可达时单独降级（Available=false，数值为 0），
 // 不阻断其余统计——Docker 是可选能力，首页不应因它整体报错。
+//
+// 结果带 30 秒缓存：首页多卡片可能同时请求，避免重复跑十余次 COUNT。
 func (s *Service) Summary() (*dashboarddata.Summary, error) {
+	s.mu.Lock()
+	if s.cached != nil && time.Since(s.cachedAt) < summaryCacheTTL {
+		out := *s.cached
+		s.mu.Unlock()
+		return &out, nil
+	}
+	s.mu.Unlock()
+	summary, err := s.collectSummary()
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	s.cached, s.cachedAt = summary, time.Now()
+	s.mu.Unlock()
+	out := *summary
+	return &out, nil
+}
+
+// summaryCacheTTL 首页汇总缓存时长。
+const summaryCacheTTL = 30 * time.Second
+
+// collectSummary 实际统计首页各业务资源数量。
+func (s *Service) collectSummary() (*dashboarddata.Summary, error) {
 	out := &dashboarddata.Summary{}
 	var err error
 	if out.Proxies, err = proxy.New().Count(nil); err != nil {

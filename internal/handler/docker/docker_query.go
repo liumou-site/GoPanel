@@ -34,6 +34,24 @@ func (h *Handler) Info(c *gin.Context) {
 	response.OK(c, info)
 }
 
+// InfoRefresh 显式刷新 Docker 概览（同步采集一次），供用户手动点击刷新使用。
+//
+// @Summary 刷新 Docker 概览
+// @Description 同步采集一次引擎静态信息与动态统计并更新内存缓存，返回最新概览
+// @Tags docker
+// @Produce json
+// @Success 200 {object} response.Body "操作成功"
+// @Router /manager/docker/info/refresh [post]
+func (h *Handler) InfoRefresh(c *gin.Context) {
+	info, err := h.svc.RefreshInfo()
+	if err != nil {
+		_ = c.Error(err)
+		response.ServerError(c, "连接 Docker 引擎失败")
+		return
+	}
+	response.OK(c, info)
+}
+
 // Containers 容器列表。
 //
 // @Summary 容器列表

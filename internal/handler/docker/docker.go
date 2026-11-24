@@ -2,7 +2,8 @@
 //
 // 契约对齐前端 frontend/management/src/api/docker.ts：
 //
-//	GET  /manager/docker/info             系统信息
+//	GET  /manager/docker/info             系统信息（只读内存缓存）
+//	POST /manager/docker/info/refresh     显式刷新概览（同步采集一次）
 //	GET  /manager/docker/containers       容器列表
 //	GET  /manager/docker/container_detail 容器详情
 //	POST /manager/docker/container_action 容器操作
@@ -75,6 +76,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 // registerContainerRoutes 容器域：列表 / 详情 / 操作 / 日志 / 导出 / 资源与票据。
 func (h *Handler) registerContainerRoutes(g *gin.RouterGroup) {
 	g.GET(`info`, h.Info)
+	g.POST(`info/refresh`, h.InfoRefresh)
 	g.GET(`containers`, h.Containers)
 	g.GET(`container_detail`, h.ContainerDetail)
 	g.POST(`container_action`, h.ContainerAction)

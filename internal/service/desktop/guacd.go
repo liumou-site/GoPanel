@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -162,12 +163,24 @@ func (s *guacdSession) await(opcode string) (*Instruction, error) {
 	}
 }
 
-// instructionErrorText 提取 error 指令的可读文本（最后一个参数为原因）。
+// instructionErrorText 提取 error 指令的可读文本。
+//
+// guacd 的 error 指令是 error,<message>,<code>：message 是原因、code 是 Guacamole
+// 状态码（519 这类）。早期实现取「最后一个参数」当原因，恰好取到的是数字码、
+// 把真正的 message 丢了 —— guacd 对「口令错 / 连不上」都只回 "Aborted. See logs."519，
+// 再丢 message 页面就只剩一个孤零零的 519。现在 message 与 code 都呈现。
 func instructionErrorText(instruction *Instruction) string {
-	if len(instruction.Args) == 0 {
+	args := instruction.Args
+	if len(args) == 0 {
 		return `未知错误`
 	}
-	return instruction.Args[len(instruction.Args)-1]
+	last := args[len(args)-1]
+	if len(args) >= 2 {
+		if _, err := strconv.Atoi(last); err == nil {
+			return strings.Join(args[:len(args)-1], ` `) + `（` + last + `）`
+		}
+	}
+	return strings.Join(args, ` `)
 }
 
 // write 写入一条已编码指令。

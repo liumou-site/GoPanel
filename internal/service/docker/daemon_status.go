@@ -133,7 +133,7 @@ type daemonRuntimeFacts struct {
 // 与 GetDaemonConfig（读文件）互补：本方法读引擎，两者比对得出「待重启」结论。
 // 引擎不可达时返回 Available=false 的占位结果而不是错误 —— 配置页仍要能打开，
 // 状态位显示「未知」比整页报错更贴近事实。
-func (s *Service) GetDaemonStatus() *DaemonStatus {
+func (s *Service) collectDaemonStatus() *DaemonStatus {
 	status := &DaemonStatus{Items: []ItemStatus{}}
 	cfg, cfgErr := s.GetDaemonConfig()
 	if cfgErr != nil {

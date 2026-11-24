@@ -141,10 +141,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	// 任务中心：应用安装等后台任务；启动时把遗留的运行中任务置为失败
 	taskhandler.New(tasksvc.Svc).Register(authed.Group(`/tasks`))
 	tasksvc.Svc.Recover()
-	// 备份中心：中断恢复 + 内置本地账号 + 定时调度器（测试环境跳过）
-	if cfg.Sys.Env != `test` {
-		bootBackupCenter()
-	}
+	// 备份中心与 Docker 概览缓存的后台循环（测试环境跳过）
+	bootBackgroundLoops(cfg)
 	// 宿主机 WebSocket 终端与远程桌面（面板直接 fork PTY / 协议桥转发桌面，均不依赖 sshd；
 	// 浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；仍置于 EntranceGuard
 	// 之后维持安全入口约束）
