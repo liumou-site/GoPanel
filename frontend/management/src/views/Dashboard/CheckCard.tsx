@@ -73,7 +73,18 @@ export default function CheckCard() {
         size="small"
         loading={loading}
         hoverable
+        className="dashboard-pair-card"
         onClick={() => setOpen(true)}
+        // 整卡点击打开明细：键盘/读屏用户也能知道这张卡的作用
+        role="button"
+        tabIndex={0}
+        aria-label="查看完整体检数据"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
         style={{ cursor: "pointer" }}
         title={
           <Space size={6}>
@@ -100,19 +111,19 @@ export default function CheckCard() {
           </Space>
         }
       >
-        <Space size="large" align="center" wrap>
+        <Space size={16} align="center" wrap>
           <Progress
             type="circle"
-            size={64}
+            size={52}
             percent={available ? (data?.score ?? 0) : 0}
             strokeColor={meta.color}
             format={() => (
-              <span style={{ fontSize: 16, fontWeight: 600 }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>
                 {available ? data?.score : "—"}
               </span>
             )}
           />
-          <Space orientation="vertical" size={4}>
+          <Space orientation="vertical" size={2}>
             <Space size={[4, 4]} wrap>
               <Tag color="red">必须处理 {data?.error ?? 0}</Tag>
               <Tag color="orange">建议处理 {data?.warning ?? 0}</Tag>
@@ -125,9 +136,6 @@ export default function CheckCard() {
               {data?.collected_at
                 ? `体检完成于 ${formatDateTime(data.collected_at, "MM-DD HH:mm")}`
                 : "尚无体检记录"}
-            </Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              点击查看完整体检数据
             </Typography.Text>
           </Space>
         </Space>

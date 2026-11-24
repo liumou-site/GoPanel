@@ -2,18 +2,20 @@
 //
 // 统计面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、
 // 主机节点、堡垒机主机、DNS 账号、数据库实例、应用数据库、已安装应用、
-// Docker 资源），供首页统计卡片展示。
+// AI 平台资产、Docker 资源），供首页统计卡片展示。
 package dashboard
 
 import (
 	"sync"
 	"time"
 
+	aiassetdata "cnb.cool/liumou178/GoPanel/internal/model/aiasset"
 	dashboarddata "cnb.cool/liumou178/GoPanel/internal/model/dashboard"
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
 
+	aiassetrepo "cnb.cool/liumou178/GoPanel/internal/repository/aiasset"
 	"cnb.cool/liumou178/GoPanel/internal/repository/certificate"
 	"cnb.cool/liumou178/GoPanel/internal/repository/database"
 	"cnb.cool/liumou178/GoPanel/internal/repository/dnsaccount"
@@ -128,8 +130,33 @@ func (s *Service) collectSummary() (*dashboarddata.Summary, error) {
 	if out.InstalledApps, err = storeinstalled.New().Count(nil); err != nil {
 		return nil, err
 	}
+	if err = fillAIStats(out); err != nil {
+		return nil, err
+	}
 	s.fillDockerStats(out)
 	return out, nil
+}
+
+// fillAIStats 补充 AI 平台资产统计（首页「AI 平台」「AI 平台账户」卡片）。
+//
+// 正常 / 异常口径与 AI 账户页一致（ok / failed）；未检测不在这里算，
+// 由前端用「总数 - ok - failed」推导，避免两端口径分叉。
+func fillAIStats(out *dashboarddata.Summary) error {
+	repo := aiassetrepo.New()
+	var err error
+	if out.AIPlatforms, err = repo.CountPlatforms(); err != nil {
+		return err
+	}
+	if out.AIAccounts, err = repo.CountAccounts(); err != nil {
+		return err
+	}
+	if out.AIAccountsOK, err = repo.CountAccountsByHealth(aiassetdata.HealthOK); err != nil {
+		return err
+	}
+	if out.AIAccountsFail, err = repo.CountAccountsByHealth(aiassetdata.HealthFailed); err != nil {
+		return err
+	}
+	return nil
 }
 
 // fillDockerStats 补充 Docker 容器 / 镜像统计；引擎不可用时置 Available=false。

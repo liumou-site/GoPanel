@@ -88,7 +88,7 @@ done
 echo "[docker-build-push] 目标=$_target 镜像=$* 架构=linux/arm64 入口=$_entry"
 # shellcheck disable=SC2086
 docker build \
-	--build-arg BASE_IMAGE="${ALPINE_IMAGE:-alpine:3}" \
+	--build-arg BASE_IMAGE="${ALPINE_IMAGE:-docker.cnb.cool/liumou_site/docker/alpine:latest}" \
 	--build-arg TARGETARCH=arm64 \
 	$_tag_args \
 	-f "$_dockerfile" "$_context"

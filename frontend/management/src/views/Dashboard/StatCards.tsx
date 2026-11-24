@@ -16,6 +16,8 @@ import {
   DesktopOutlined,
   DeploymentUnitOutlined,
   GlobalOutlined,
+  KeyOutlined,
+  RobotOutlined,
   SafetyCertificateOutlined,
   SwapOutlined,
   WarningOutlined,
@@ -62,6 +64,11 @@ function joinStatusParts(
 /** 首页统计卡片：按面板实际业务资源渲染（主色走设计系统变量，明暗同值） */
 export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
   const dockerUp = summary.docker_available;
+  // 未检测 = 总数 - 正常 - 异常（含 slow / unknown / 从未巡检）；clamp 防脏数据算出负数
+  const aiUndetected = Math.max(
+    0,
+    summary.ai_accounts - summary.ai_accounts_ok - summary.ai_accounts_fail,
+  );
   return [
     {
       title: "反向代理",
@@ -213,6 +220,40 @@ export function buildStatCards(summary: DashboardSummary): StatCardItem[] {
       color: "var(--success)",
       to: "/manager/store?tab=installed",
       toLabel: "应用商店 · 已安装",
+    },
+    {
+      title: "AI 平台",
+      value: summary.ai_platforms,
+      icon: <RobotOutlined />,
+      color: "var(--accent-2)",
+      to: "/manager/ai-platforms",
+      toLabel: "AI 平台",
+    },
+    {
+      title: "AI 平台账户",
+      value: summary.ai_accounts,
+      icon: <KeyOutlined />,
+      color: "var(--accent-3)",
+      to: "/manager/ai-accounts",
+      toLabel: "AI 平台账户",
+      // 与 AI 账户页同一口径：ok=正常、failed=异常；其余（含 slow / 从未巡检）计入未检测
+      sub: joinStatusParts([
+        {
+          text: `正常 ${summary.ai_accounts_ok}`,
+          color: "var(--success)",
+          count: summary.ai_accounts_ok,
+        },
+        {
+          text: `异常 ${summary.ai_accounts_fail}`,
+          color: "var(--danger)",
+          count: summary.ai_accounts_fail,
+        },
+        {
+          text: `未检测 ${aiUndetected}`,
+          color: "var(--text-3)",
+          count: aiUndetected,
+        },
+      ]),
     },
   ];
 }

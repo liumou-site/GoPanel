@@ -6,6 +6,7 @@
 package statistics
 
 import (
+	"fmt"
 	"sort"
 	"time"
 
@@ -29,15 +30,15 @@ const (
 func (s *Service) Overview() (*statdata.Overview, error) {
 	singles, err := s.repo.SumInstallations()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf(`汇总安装计数失败: %w`, err)
 	}
 	instances, err := s.repo.CountInstallations()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf(`统计实例总数失败: %w`, err)
 	}
 	active, err := s.repo.CountActiveInstallations(activeSince())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf(`统计活跃实例失败: %w`, err)
 	}
 	return &statdata.Overview{
 		TotalInstalls:   singles.Installs,
@@ -52,17 +53,29 @@ func (s *Service) Overview() (*statdata.Overview, error) {
 
 // Versions 版本号分布（按实例数降序）。
 func (s *Service) Versions(limit int) ([]*statdata.VersionRank, error) {
-	return s.repo.TopVersions(normalizeLimit(limit, defaultVersionLimit))
+	rows, err := s.repo.TopVersions(normalizeLimit(limit, defaultVersionLimit))
+	if err != nil {
+		return nil, fmt.Errorf(`查询版本分布失败: %w`, err)
+	}
+	return rows, nil
 }
 
 // Archs 架构分布（按实例数降序）。
 func (s *Service) Archs(limit int) ([]*statdata.ArchRank, error) {
-	return s.repo.TopArchs(normalizeLimit(limit, defaultArchLimit))
+	rows, err := s.repo.TopArchs(normalizeLimit(limit, defaultArchLimit))
+	if err != nil {
+		return nil, fmt.Errorf(`查询架构分布失败: %w`, err)
+	}
+	return rows, nil
 }
 
 // Apps 应用安装次数排行（installs = 装着该应用的实例数）。
 func (s *Service) Apps(limit int) ([]*statdata.AppRank, error) {
-	return s.repo.TopApps(normalizeLimit(limit, defaultAppLimit), 0)
+	rows, err := s.repo.TopApps(normalizeLimit(limit, defaultAppLimit), 0)
+	if err != nil {
+		return nil, fmt.Errorf(`查询应用排行失败: %w`, err)
+	}
+	return rows, nil
 }
 
 // Trend 最近 days 天的新增安装趋势（缺失的日期补 0，前端不必自己补洞）。
@@ -72,7 +85,7 @@ func (s *Service) Trend(days int) ([]statdata.TrendPoint, error) {
 	start := startOfDay(time.Now().AddDate(0, 0, -(days - 1)))
 	stamps, err := s.repo.Trend(util.ToUint(start.Unix()))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf(`查询新增趋势失败: %w`, err)
 	}
 	counts := make(map[string]int64, len(stamps))
 	for _, ts := range stamps {
@@ -105,7 +118,11 @@ func (s *Service) AppInstallCounts(idents []string) (map[string]int64, error) {
 	if len(normalized) == 0 {
 		return map[string]int64{}, nil
 	}
-	return s.repo.AppInstalls(normalized)
+	counts, err := s.repo.AppInstalls(normalized)
+	if err != nil {
+		return nil, fmt.Errorf(`查询应用安装次数失败: %w`, err)
+	}
+	return counts, nil
 }
 
 // SortAppsByIdent 按安装次数对标识切片排序（计数相同保持原有相对顺序）。

@@ -6698,8 +6698,9 @@ paths:
     get:
       description: |-
         返回面板实际业务资源数量（反向代理、SSL 证书、上游组、后端节点、主机节点、
-        堡垒机主机、DNS 账号、数据库实例、应用数据库、已安装应用、Docker 容器/镜像）。
+        堡垒机主机、DNS 账号、数据库实例、应用数据库、已安装应用、AI 平台资产、Docker 容器/镜像）。
         应用数据库为纳管实例内的库记录合计（口径不同：它不是实例数，也不是商店收录应用数）。
+        AI 账户的连接正常 / 异常口径与 AI 账户页一致（ok / failed），未检测由调用方用总数推导。
         Docker 引擎未安装或不可达时 docker_available=false 且 Docker 数值为 0，其余统计照常返回。
       produces:
       - application/json

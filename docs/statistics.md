@@ -40,6 +40,12 @@ go build -o GoPanel-statistics ./cmd/statistics
 `docker.cnb.cool/liumou178/gopanel`，以 `statistics-` 前缀 tag 区分；
 客户端只发二进制，不构建 Docker 镜像。
 
+镜像**以普通用户运行**（`USER gopanel`，uid/gid 默认 1000，基础镜像来自组织制品库
+`docker.cnb.cool/liumou_site/docker/alpine:latest`）：不需要任何特权，也就没有 root 身份。
+因此部署时 bind mount 的宿主机目录属主必须与运行身份一致（`chown -R 1000:1000`），
+否则会以「数据库 / 日志目录不可写」启动失败；uid 不同时用 `GOPANEL_UID` / `GOPANEL_GID`
+覆盖，详见 `docker-compose/README.md`「非 root 运行与目录属主」。
+
 统计端仍使用与面板相同的配置结构，只需要数据库和统计端口：
 
 ```toml
@@ -62,6 +68,33 @@ port = 12396           # 统计端监听端口
 > 统计端启动时会建库迁移（`stat_installation` / `stat_app_install` / `stat_notice`），
 > 所以 `db.*` 配置对它同样生效。`docker-compose/` 目录提供了 MySQL、MariaDB、
 > PostgreSQL、SQLite、TiDB 与外部数据库六套现成编排。
+
+### 启动验证与日志
+
+统计端**每一步都写日志**，容器里排障不用猜，按四类输出定位：
+
+| 想确认的事 | 看什么 |
+| --- | --- |
+| 进程是否真的起来了 | 首行 `统计端启动自检`（版本 / 配置文件 / 端口 / 库 / 静态资源来源） |
+| 端口是否在监听 | `HTTP 服务已监听 addr=0.0.0.0:12396`；绑定失败会打 `HTTP 监听失败` 并带原因（端口被占用 / 无权限） |
+| 数据库通不通 | `数据库就绪 open=…migrate=…` 耗时；失败为 `连接数据库失败`（带排查 hint）与 `数据库迁移失败` |
+| 统计页 404 但接口正常 | 自检里 `assets=missing` —— 镜像没嵌入前端产物 |
+
+```bash
+docker compose -f docker-compose.sqlite.yml logs -f statistics   # 实时日志（stdout）
+curl -s http://127.0.0.1:12396/healthz                            # 探活（返回 code=200 即可用）
+```
+
+日志同时落盘到宿主机（编排已挂载）：`./data/statistics-<变体>/logs/`
+
+- `gopanel.log`：主日志（启动自检、监听地址、访问日志、错误）
+- `db-init.log`：每次启动覆盖，记录数据库初始化全过程（首个失败原因在最前面）
+
+> 容器内日志目录由 `GOPANEL_LOG_DIR` 指定（镜像默认 `/app/logs`），
+> `GOPANEL_LOG_OUTPUT=console,file` 表示同时输出到 stdout 与文件。
+> **镜像架构注意**：统计端镜像当前只发布 `linux/arm64`，amd64 主机上容器会以
+> `exec format error` 立即退出，表现正是「没有任何日志、也访问不了」；
+> 在 amd64 上自建镜像的办法见 `docker-compose/README.md` 常见问题。
 
 ## 上报口径
 

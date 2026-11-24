@@ -10,6 +10,7 @@ interface Props {
   available?: boolean; /** 指标是否可用（默认 true） */
   extra?: string; /** 附加说明文本（可选） */
   extraTip?: string; /** 附加说明的悬浮提示（可选） */
+  centered?: boolean; /** 内容是否居中（可选，首页宿主资源用；默认左对齐） */
 }
 
 export default function MetricCard({
@@ -19,6 +20,7 @@ export default function MetricCard({
   unavailableText = "不可用",
   extra,
   extraTip,
+  centered = false,
 }: Props) {
   const extraNode = extra ? (
     extraTip ? (
@@ -31,7 +33,10 @@ export default function MetricCard({
   ) : null;
 
   return (
-    <Card size="small" className="host-metric">
+    <Card
+      size="small"
+      className={centered ? "host-metric host-metric--center" : "host-metric"}
+    >
       {available ? (
         <Progress
           type="dashboard"

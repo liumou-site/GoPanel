@@ -9,6 +9,7 @@
 package statistics
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -32,7 +33,7 @@ func (s *Service) Ingest(req *statdata.ReportRequest, clientIP string) (*statdat
 	now := util.ToUint(time.Now().Unix())
 	row, err := s.repo.GetInstallation(installID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf(`读取实例记录失败: %w`, err)
 	}
 	event := string(statdata.EventHeartbeat)
 	if row == nil {
@@ -44,18 +45,18 @@ func (s *Service) Ingest(req *statdata.ReportRequest, clientIP string) (*statdat
 				row = existing
 				event = string(statdata.EventHeartbeat)
 			} else {
-				return nil, err
+				return nil, fmt.Errorf(`写入实例记录失败: %w`, err)
 			}
 		}
 	}
 	if event != string(statdata.EventInstall) {
 		event = mergeInstallation(row, req, clientIP, now)
 		if err = s.repo.UpdateInstallation(row); err != nil {
-			return nil, err
+			return nil, fmt.Errorf(`更新实例记录失败: %w`, err)
 		}
 	}
 	if err = s.syncApps(installID, req.Apps, now); err != nil {
-		return nil, err
+		return nil, fmt.Errorf(`同步应用清单失败: %w`, err)
 	}
 	return &statdata.ReportResult{Accepted: true, InstallID: installID, Event: event}, nil
 }
@@ -138,9 +139,12 @@ func (s *Service) syncApps(installID string, apps []statdata.ReportApp, now uint
 		})
 	}
 	if err := s.repo.UpsertAppInstall(rows); err != nil {
-		return err
+		return fmt.Errorf(`写入应用清单失败: %w`, err)
 	}
-	return s.repo.DeleteAppInstallExcept(installID, keep)
+	if err := s.repo.DeleteAppInstallExcept(installID, keep); err != nil {
+		return fmt.Errorf(`清理已卸载应用失败: %w`, err)
+	}
+	return nil
 }
 
 // countValidApps 统计有效应用条目数（与 syncApps 的过滤口径一致）。

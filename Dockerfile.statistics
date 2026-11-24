@@ -14,7 +14,11 @@
 #    tag 线  → :statistics-latest + :statistics-<版本号> 双标签
 # ============================================================
 
-ARG BASE_IMAGE=alpine:3
+# 基础镜像统一走组织制品库（https://cnb.cool/liumou_site/docker 的 alpine:latest）：
+#   · 构建前需 `docker login docker.cnb.cool`（CI 由 docker-build-push.sh 自动登录）；
+#   · 脚本侧可用 ALPINE_IMAGE / --build-arg BASE_IMAGE 覆盖（见 scripts/cnb/image-env.sh）；
+#   · 不再默认 docker.io 的官方简名：内网 / 限流场景下会拉不到或被拖慢。
+ARG BASE_IMAGE=docker.cnb.cool/liumou_site/docker/alpine:latest
 FROM ${BASE_IMAGE} AS certs
 RUN apk add --no-cache ca-certificates tzdata
 
@@ -24,8 +28,27 @@ COPY GoPanel-statistics-linux-${TARGETARCH} /app/GoPanel-statistics
 COPY --from=certs /etc/ssl/certs /etc/ssl/certs
 COPY --from=certs /usr/share/zoneinfo /usr/share/zoneinfo
 
-# 统计端监听 12396
+# 统计端监听 12396（>1024）：不需要任何特权，因此进程全程以非 root 身份运行。
 EXPOSE 12396
 
+# 运行身份（默认 uid/gid = 1000，可用 --build-arg APP_UID/APP_GID 调整）：
+#   · 镜像内不保留可登录的 root 身份，容器一启动就是普通用户（USER 指令，无 root 入口脚本）；
+#   · 宿主机 bind mount 的目录属主必须与 APP_UID 一致，否则 SQLite / 日志写不进去
+#     （详见 docker-compose/README.md「非 root 运行与目录属主」，可用 GOPANEL_UID/GID 覆盖）。
+ARG APP_UID=1000
+ARG APP_GID=1000
+
+# 数据目录（SQLite 文件 / 备份）与日志目录分开：
+#   /app/data  挂载业务数据，备份只需拷这一个目录
+#   /app/logs  挂载日志（gopanel.log 主日志 + db-init.log 启动自检），容器重建不丢历史日志
+# 无挂载时也保证目录存在且属主正确，避免「日志写不出去」被当成「进程没启动」。
+RUN addgroup -g ${APP_GID} gopanel \
+	&& adduser -S -D -u ${APP_UID} -G gopanel -h /app -s /sbin/nologin gopanel \
+	&& mkdir -p /app/data /app/logs \
+	&& chown -R gopanel:gopanel /app
+
+ENV GOPANEL_LOG_DIR=/app/logs
+
+USER gopanel
 WORKDIR /app/data
 ENTRYPOINT ["/app/GoPanel-statistics"]

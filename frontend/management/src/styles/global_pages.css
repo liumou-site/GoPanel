@@ -36,9 +36,28 @@
 }
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
+  /* 最小列宽 190px：常见 1440 宽屏一行可放 7 张，窄屏仍自动降列（不固定列数） */
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
   margin-bottom: 16px;
+}
+/* 首页「体检 + 网络」并排卡片：等高拉伸，内容区填满剩余高度 */
+.dashboard-pair-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.dashboard-pair-card > .ant-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+/* 网络卡本机地址区：网卡多时在卡内滚动，避免把并排的一行撑高 */
+.dashboard-net-ips {
+  max-height: 132px;
+  overflow-y: auto;
 }
 /* 首页综合视图的资源统计口径说明（合计范围 + 哪些明细页支持跨节点汇总） */
 .dashboard-scope-hint {

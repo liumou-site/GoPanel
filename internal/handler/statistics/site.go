@@ -16,8 +16,12 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
+
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
 // SiteParams 统计站托管参数。
@@ -39,6 +43,8 @@ const (
 type Site struct {
 	embed fs.FS  // 嵌入产物
 	dir   string // 磁盘产物目录（可为空）
+	// missingOnce 首页缺失只告警一次（请求路径上的高频分支，避免刷屏）
+	missingOnce sync.Once
 }
 
 // NewSite 构造资源解析器。
@@ -94,12 +100,24 @@ func (a *Site) Handler() gin.HandlerFunc {
 		}
 		index, err := a.read(`index.html`)
 		if err != nil {
+			// 首页都读不到 = 产物缺失或目录不可读：这条 404 是部署问题，
+			// 但它是请求路径上的高频分支，只记一次（避免刷屏掩盖真正的错误）
+			a.warnMissingIndexOnce(err)
 			c.Status(http.StatusNotFound)
 			return
 		}
 		c.Header(`Cache-Control`, siteCacheEntry)
 		c.Data(http.StatusOK, `text/html; charset=utf-8`, index)
 	}
+}
+
+// warnMissingIndexOnce 首页缺失只告警一次：带上目录与底层错误，
+// 让「统计页 404」在日志里能区分「没构建产物」与「目录权限 / 磁盘问题」。
+func (a *Site) warnMissingIndexOnce(err error) {
+	a.missingOnce.Do(func() {
+		logger.Warn(`统计站首页不可用，页面请求将返回 404`,
+			zap.String(`dir`, a.dir), zap.Error(err))
+	})
 }
 
 // cleanSitePath 把请求路径规范化为 FS 内相对路径（越界片段一律丢弃）。

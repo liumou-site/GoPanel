@@ -44,6 +44,7 @@ export default function NetworkCard({
       title="网络"
       size="small"
       loading={loading}
+      className="dashboard-pair-card"
       extra={streaming ? <Tag color="green">实时</Tag> : <Tag>推送中断</Tag>}
     >
       <Row gutter={[8, 8]}>
@@ -74,7 +75,7 @@ export default function NetworkCard({
           {shown.length === 0 ? (
             <InfoItem label="本机地址" value="-" />
           ) : (
-            <Row gutter={[8, 0]}>
+            <Row gutter={[8, 0]} className="dashboard-net-ips">
               {shown.map((ip) => (
                 <Col xs={24} md={12} key={`${ip.nic}-${ip.address}`}>
                   <InfoItem label={ip.nic} value={ip.address} />

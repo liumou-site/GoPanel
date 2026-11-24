@@ -44,6 +44,12 @@
 ```bash
 cd docker-compose
 cp .env.example .env          # 至少改掉 MySQL / MariaDB / PostgreSQL 的密码
+
+# 统计端以非 root（镜像内 uid/gid 1000）运行：先把 bind mount 的宿主机目录交给它，
+# 否则容器会因「数据 / 日志目录不可写」启动失败（见下方「非 root 运行与目录属主」）
+mkdir -p data/statistics-mysql data/statistics-mysql/logs
+sudo chown -R 1000:1000 data/statistics-mysql
+
 docker compose -f docker-compose.mysql.yml up -d
 docker compose -f docker-compose.mysql.yml ps
 docker compose -f docker-compose.mysql.yml logs -f statistics
@@ -52,6 +58,10 @@ docker compose -f docker-compose.mysql.yml logs -f statistics
 验证：
 
 ```bash
+# 启动是否到位：应看到「统计端启动自检」→「数据库就绪」→「HTTP 服务已监听 addr=0.0.0.0:12396」
+docker compose -f docker-compose.mysql.yml logs -f statistics
+tail -f data/statistics-mysql/logs/gopanel.log      # 同一份日志的落盘副本
+
 curl -s http://127.0.0.1:12396/healthz
 curl -s http://127.0.0.1:12396/api/statistics/overview
 ```
@@ -78,6 +88,9 @@ docker compose -f docker-compose.mysql.yml down
 | TiDB | `docker compose -f docker-compose.tidb.yml up -d` | `./data/tidb-pd`、`./data/tidb-tikv`、`./data/statistics-tidb` |
 | 外部库 | `docker compose -f docker-compose.external-db.yml up -d` | `./data/statistics-external` |
 
+统计端的日志单独挂载在各自数据目录下的 `logs/`（如 `./data/statistics-mysql/logs`），
+容器重建不丢历史日志，备份时连同数据目录一起拷即可。
+
 各变体的数据库连接（统计端侧，均可用 `.env` 覆盖）：
 
 - **MySQL**：`type=mysql`、`host=mysql`、`port=3306`、
@@ -101,6 +114,9 @@ docker compose -f docker-compose.mysql.yml down
 | --- | --- | --- |
 | `GOPANEL_STATISTICS_IMAGE` | `docker.cnb.cool/liumou178/gopanel:statistics-latest` | 统计端独立镜像（只含统计端入口） |
 | `GOPANEL_STATISTICS_PORT` | `12396` | 宿主机映射端口 = 容器内统计端端口 |
+| `GOPANEL_LOG_OUTPUT` | `console,file` | 日志输出目标：`console`（stdout）/ `file` / `console,file` |
+| `GOPANEL_LOG_DIR` | `/app/logs` | 容器内日志目录（编排已挂载到 `./data/statistics-<变体>/logs`） |
+| `GOPANEL_UID` / `GOPANEL_GID` | `1000` / `1000` | 容器内运行身份（非 root）；与宿主机目录属主不一致时改成宿主机的 uid/gid |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
 数据库相关默认值见 `.env.example`；统计端还使用以下与面板相同的键：
@@ -115,6 +131,53 @@ docker compose -f docker-compose.mysql.yml down
 | `GOPANEL_DB_RETRY` / `GOPANEL_DB_RETRY_INTERVAL` | 建连重试次数 / 间隔 |
 
 密码含 `$` 时在 `.env` 里写成 `$$`（Compose 会先做插值）。
+
+## 非 root 运行与目录属主
+
+统计端镜像**全程以普通用户运行**（`Dockerfile.statistics` 里 `USER gopanel`，uid/gid 默认 1000），
+容器内没有可登录的 root 身份，也不需要任何特权（只监听 12396）。由此带来一条部署前提：
+
+- **bind mount 的宿主机目录属主必须是 `GOPANEL_UID:GOPANEL_GID`**（默认 `1000:1000`），
+  否则 SQLite 建库与日志落盘都会失败——日志里分别是 `连接数据库失败` / `数据库迁移失败`
+  与 `创建日志目录 … 失败`；
+- 首次部署按「快速开始」里的 `mkdir -p` + `chown -R 1000:1000` 处理即可；
+- 宿主机的用户 uid 不是 1000（如某些云主机默认 1000 被占用）时，用 `.env` 覆盖：
+
+  ```bash
+  GOPANEL_UID=1001
+  GOPANEL_GID=1001
+  ```
+
+  或用 `id -u` / `id -g` 取当前用户的值，然后同样 `chown -R 1001:1001` 数据目录。
+- 旧部署（此前容器以 root 写的 `./data/statistics-*`）升级到本版本后，一次性
+  `sudo chown -R 1000:1000 data/statistics-*` 即可；确实需要沿用 root 属主目录时，
+  临时 `GOPANEL_UID=0 GOPANEL_GID=0 docker compose ... up -d` 可退回以 root 运行
+  （不推荐，仅作迁移兜底）。
+
+自查：
+
+```bash
+docker compose -f docker-compose.mysql.yml exec statistics id     # uid=1000(gopanel)
+docker compose -f docker-compose.mysql.yml exec statistics sh -c 'ls -ld /app/data /app/logs'
+```
+
+## 日志与启动自检
+
+统计端启动时按阶段输出日志，容器里用 `docker compose ... logs -f statistics` 就能判断
+「走到哪一步、卡在哪一步」：
+
+| 日志 | 含义 |
+| --- | --- |
+| `统计端启动自检` | 版本 / 配置文件是否存在 / 监听端口 / 数据库摘要（脱敏）/ `assets`（`embed`、`disk:…` 或 `missing`） |
+| `数据库就绪` | 建连与迁移耗时（`open=…` / `migrate=…`）；外部库连不上时这段最费时间 |
+| `HTTP 服务已监听` | 进程真正开始接受连接（`addr=0.0.0.0:12396`）——没有这一行就说明没绑上端口 |
+| `HTTP 监听失败` | 端口被占用 / 无权限绑定，日志里带原因与提示 |
+| `连接数据库失败` / `数据库迁移失败` | 启动中断（退出码非 0，`restart: unless-stopped` 会重试），日志带排查 hint |
+
+落盘位置（容器内 `/app/logs`，宿主机 `./data/statistics-<变体>/logs`）：
+
+- `gopanel.log`：主日志（info 起，含启动自检、监听地址、访问日志与错误）
+- `db-init.log`：每次启动覆盖写，数据库初始化全过程（首个失败原因在最前面）
 
 ## 外部数据库
 
@@ -190,3 +253,24 @@ GRANT ALL ON SCHEMA public TO gopanel;
    SELinux 环境给挂载加 `:Z`（如 `./data/mysql:/var/lib/mysql:Z`）。
 6. **想连数据库调试**：编排没有把数据库端口发布到宿主机，用
    `docker compose -f docker-compose.mysql.yml exec mysql mysql -ugopanel -p gopanel_statistics`。
+7. **容器起来了但没有日志、也访问不了**：按顺序查
+   ① `docker compose -f <文件> ps` 看容器是 `Up` 还是 `Exited(1)`；
+   ② `docker compose -f <文件> logs --tail=50 statistics`（启动自检 + 监听地址）；
+   ③ `docker compose -f <文件> exec statistics wget -q -O- http://127.0.0.1:12396/healthz`
+   确认容器内自通（宿主机不通则是 `ports` 映射 / 防火墙问题）；
+   ④ 宿主机 `tail data/statistics-<变体>/logs/gopanel.log`（`GOPANEL_LOG_OUTPUT` 含 `file` 时才有）。
+8. **`permission denied` / 数据库或日志写不进去**：容器以非 root（默认 uid/gid 1000）运行，
+   bind mount 目录属主必须与之一致：`sudo chown -R 1000:1000 data/statistics-<变体>`；
+   uid 不同则用 `GOPANEL_UID` / `GOPANEL_GID` 覆盖（详见「非 root 运行与目录属主」）。
+9. **`exec format error` / 容器立即退出**：统计端镜像目前只发布 `linux/arm64`，
+   amd64 主机（`uname -m` 为 `x86_64`）上无法直接运行。本地自建 amd64 镜像：
+
+   ```bash
+   GOOS=linux GOARCH=amd64 go build -o GoPanel-statistics-linux-amd64 ./cmd/statistics
+   docker build -f Dockerfile.statistics -t gopanel-statistics:local \
+     --build-arg TARGETARCH=amd64 .
+   GOPANEL_STATISTICS_IMAGE=gopanel-statistics:local \
+     docker compose -f docker-compose.sqlite.yml up -d
+   ```
+
+   （`Dockerfile.statistics` 按 `TARGETARCH` 取镜像内二进制，构建上下文里文件名须与之一致。）

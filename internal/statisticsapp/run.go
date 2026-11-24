@@ -15,7 +15,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
 	"cnb.cool/liumou178/GoPanel/internal/bootstrap"
@@ -45,6 +47,12 @@ const usageText = `GoPanel 统计端（公共统计页 + /api/statistics/*）
 
 // spaAssets 统计站 SPA 产物，由 cmd/statistics 注入（nil 时只提供接口）。
 var spaAssets fs.FS
+
+// serveHTTP 启动 HTTP 服务（单测替换为立即返回的实现：不打端口、不等信号）。
+// 生产路径恒为 server.Run —— 先绑定后 Serve，绑定失败会带原因写日志。
+var serveHTTP = func(engine *gin.Engine, addr string) error {
+	return server.Run(&server.Server{Engine: engine}, addr, nil)
+}
 
 // SetAssets 注入统计站前端产物（cmd/statistics 传 frontend/statistics.Assets()）。
 func SetAssets(assets fs.FS) {
@@ -93,40 +101,44 @@ func run(args []string) int {
 	ensureSQLiteDir(cfg.DB)
 
 	info := bootstrap.Snapshot()
-	logger.DBInit(`统计端启动自检`,
-		zap.String(`version`, info.Version),
-		zap.String(`commit`, info.Commit),
-		zap.String(`config`, cfg.ConfigFile),
-		zap.Bool(`config_exists`, cfg.ConfigFound),
-		zap.Int(`port`, cfg.Statistics.Port),
-		zap.String(`db`, cfg.DB.Summary()),
-	)
+	logStartupReport(startupReport{
+		Version:     info.Version,
+		Commit:      info.Commit,
+		ConfigFile:  cfg.ConfigFile,
+		ConfigFound: cfg.ConfigFound,
+		Port:        cfg.Statistics.Port,
+		DBSummary:   cfg.DB.Summary(),
+		Assets:      assetsSource(spaAssets, assetsDir),
+	})
 
+	openAt := time.Now()
 	db, err := store.Open(cfg.DB)
 	if err != nil {
-		logger.DBInitError(`连接数据库失败`, zap.Error(err))
+		logger.DBInitError(`连接数据库失败`, zap.String(`db`, cfg.DB.Summary()), zap.Error(err),
+			zap.String(`hint`, "sqlite 检查 GOPANEL_DB_PATH 所在目录是否可写；外部库检查 host / port / 网络与 GOPANEL_DB_RETRY"))
 		return 1
 	}
 	store.SetDefault(db)
+	migrateAt := time.Now()
 	if err := store.Migrate(db); err != nil {
-		logger.DBInitError(`数据库迁移失败`, zap.Error(err))
+		logger.DBInitError(`数据库迁移失败`, zap.String(`db`, cfg.DB.Summary()), zap.Error(err))
 		return 1
 	}
+	logDBReady(migrateAt.Sub(openAt), time.Since(migrateAt))
 
 	logger.Info(`以统计端形态启动（公共统计页 + /api/statistics/*）`,
 		zap.Int(`port`, cfg.Statistics.Port))
-	if spaAssets == nil {
-		logger.Warn(`统计前端产物未注入：只提供接口，公共统计页返回 404`)
-	}
 
 	engine := server.NewStatisticsSite(server.StatisticsSiteOptions{
 		Assets:    spaAssets,
 		AssetsDir: assetsDir,
 	})
-	if err := server.Run(&server.Server{Engine: engine}, fmt.Sprintf(`:%d`, cfg.Statistics.Port), nil); err != nil {
+	logServing(cfg.Statistics.Port)
+	if err := serveHTTP(engine, fmt.Sprintf(`:%d`, cfg.Statistics.Port)); err != nil {
 		logger.Error(`统计端服务退出异常`, zap.Error(err))
 		return 1
 	}
+	logger.Info(`统计端已退出（HTTP 服务正常关闭）`)
 	return 0
 }
 

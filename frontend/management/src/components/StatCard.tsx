@@ -38,6 +38,7 @@ export default function StatCard({
   return (
     <Card
       hoverable
+      size="small"
       className="gpt-stat-card"
       onClick={onClick}
       onKeyDown={handleKeyDown}
@@ -48,7 +49,7 @@ export default function StatCard({
       {/* 原生 title 做悬停提示：不额外包 Tooltip，避免给卡片根节点加 ref 依赖 */}
       <div
         title={hint}
-        style={{ display: "flex", alignItems: "center", gap: 16 }}
+        style={{ display: "flex", alignItems: "center", gap: 12 }}
       >
         {icon && (
           <div

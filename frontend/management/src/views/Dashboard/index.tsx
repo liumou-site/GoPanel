@@ -22,10 +22,11 @@ import type {
   DashboardSummary,
 } from "@/types/dashboard/response";
 import { reportError } from "@/utils/error";
-import CheckCard from "./CheckCard";
+import HostHealthRow from "./HostHealthRow";
 import VersionInfo from "./VersionInfo";
 import LicenseInfo from "./LicenseInfo";
 import HostPanel from "./host/HostPanel";
+import { HostDataProvider } from "./host/HostDataContext";
 import UpgradeModal from "./UpgradeModal";
 import { buildStatCards } from "./StatCards";
 import { mergeDashboardSummaries } from "./summaryMerge";
@@ -116,13 +117,15 @@ export default function DashboardIndex() {
           );
         })}
       </div>
-      {/* 体检总分卡片：把「这台（和它管的那些）机器健康到什么程度」放到首屏，
-          与下面的实时性能面板一起构成「一眼看健康」的区域 */}
+      {/* 「一眼看健康」区域：体检总分与网络并排（共用一条指标流连接），
+          下方是宿主资源的实时性能面板 */}
       <div style={{ marginTop: 16 }}>
-        <CheckCard />
-      </div>
-      <div style={{ marginTop: 16 }}>
-        <HostPanel />
+        <HostDataProvider>
+          <HostHealthRow />
+          <div style={{ marginTop: 16 }}>
+            <HostPanel />
+          </div>
+        </HostDataProvider>
       </div>
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col span={24}>

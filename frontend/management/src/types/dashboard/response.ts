@@ -75,6 +75,14 @@ export interface DashboardSummary {
   app_databases: number;
   /** 已安装应用数量 */
   installed_apps: number;
+  /** AI 平台（服务商）数量 */
+  ai_platforms: number;
+  /** AI 平台账户数量 */
+  ai_accounts: number;
+  /** 连接检测正常的 AI 账户数（health_status=ok） */
+  ai_accounts_ok: number;
+  /** 连接检测异常的 AI 账户数（health_status=failed） */
+  ai_accounts_fail: number;
   /** Docker 引擎是否可用（不可用时 Docker 数值为 0） */
   docker_available: boolean;
   /** Docker 容器总数 */

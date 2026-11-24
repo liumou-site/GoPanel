@@ -63,7 +63,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 func (h *Handler) Report(c *gin.Context) {
 	ip := c.ClientIP()
 	if !h.lim.allow(ip) {
-		c.JSON(http.StatusTooManyRequests, gin.H{`code`: http.StatusTooManyRequests, `message`: `上报过于频繁，请稍后再试`})
+		// 走统一错误响应：429 也要在日志里留痕（按 IP 的限流命中是排查上报风暴的唯一线索）
+		response.Error(c, http.StatusTooManyRequests, `上报过于频繁，请稍后再试`)
 		return
 	}
 	req := &statdata.ReportRequest{}
@@ -74,6 +75,9 @@ func (h *Handler) Report(c *gin.Context) {
 	}
 	result, err := h.svc.Ingest(req, ip)
 	if err != nil {
+		// 根因挂到 gin 错误链：logError 的 detail 与访问日志的 error 字段都取它，
+		// 否则日志里只剩「上报失败」四个字，分不清是缺 install_id 还是库写不进去
+		_ = c.Error(err)
 		response.BadRequest(c, err.Error())
 		return
 	}
@@ -91,6 +95,7 @@ func (h *Handler) Report(c *gin.Context) {
 func (h *Handler) Overview(c *gin.Context) {
 	data, err := h.svc.Overview()
 	if err != nil {
+		_ = c.Error(err)
 		response.ServerError(c, err.Error())
 		return
 	}
@@ -109,6 +114,7 @@ func (h *Handler) Overview(c *gin.Context) {
 func (h *Handler) Versions(c *gin.Context) {
 	data, err := h.svc.Versions(queryInt(c, `limit`))
 	if err != nil {
+		_ = c.Error(err)
 		response.ServerError(c, err.Error())
 		return
 	}
@@ -127,6 +133,7 @@ func (h *Handler) Versions(c *gin.Context) {
 func (h *Handler) Archs(c *gin.Context) {
 	data, err := h.svc.Archs(queryInt(c, `limit`))
 	if err != nil {
+		_ = c.Error(err)
 		response.ServerError(c, err.Error())
 		return
 	}
@@ -145,6 +152,7 @@ func (h *Handler) Archs(c *gin.Context) {
 func (h *Handler) Apps(c *gin.Context) {
 	data, err := h.svc.Apps(queryInt(c, `limit`))
 	if err != nil {
+		_ = c.Error(err)
 		response.ServerError(c, err.Error())
 		return
 	}
@@ -164,6 +172,7 @@ func (h *Handler) AppCounts(c *gin.Context) {
 	idents := splitIdents(c.Query(`idents`))
 	data, err := h.svc.AppInstallCounts(idents)
 	if err != nil {
+		_ = c.Error(err)
 		response.ServerError(c, err.Error())
 		return
 	}
@@ -182,6 +191,7 @@ func (h *Handler) AppCounts(c *gin.Context) {
 func (h *Handler) Trend(c *gin.Context) {
 	data, err := h.svc.Trend(queryInt(c, `days`))
 	if err != nil {
+		_ = c.Error(err)
 		response.ServerError(c, err.Error())
 		return
 	}

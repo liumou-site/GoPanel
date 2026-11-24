@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -29,7 +30,6 @@ import (
 // 热加载，证书切换无需重启）；连接被 hijack 后不受超时约束，可安全配置。
 func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 	srv := &http.Server{
-		Addr:              addr,
 		Handler:           s.Engine,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -40,19 +40,35 @@ func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 	if useTLS {
 		srv.TLSConfig = tlsConfig
 	}
+	// 先绑定再 Serve：端口被占用 / 无权限绑定时当场报错并写日志。
+	// 旧写法把「服务启动」日志放在 ListenAndServe 之后（那是阻塞调用，返回即意味着
+	// 已经不再服务），容器里因此既看不到启动成功、也看不出绑定失败的原因。
+	ln, err := net.Listen(`tcp`, addr)
+	if err != nil {
+		logger.Error(`HTTP 监听失败`,
+			zap.String(`addr`, addr),
+			zap.Error(err),
+			zap.String(`hint`, "端口已被占用或当前用户无权绑定（容器内请用 1024 以上端口，并确认 ports 映射与进程内端口一致）"),
+		)
+		return err
+	}
+	scheme := "HTTP"
+	if useTLS {
+		scheme = "HTTPS"
+	}
+	logger.Info(scheme+` 服务已监听`, zap.String(`addr`, ln.Addr().String()))
+
 	errCh := make(chan error, 1)
 	go func() {
-		scheme := "HTTP"
 		var serveErr error
 		if useTLS {
-			scheme = "HTTPS"
 			// 证书与私钥由 TLSConfig.GetCertificate 提供（空文件名走内存回调）
-			serveErr = srv.ListenAndServeTLS(``, ``)
+			serveErr = srv.ServeTLS(ln, ``, ``)
 		} else {
-			serveErr = srv.ListenAndServe()
+			serveErr = srv.Serve(ln)
 		}
-		logger.Info(scheme+" 服务启动", zap.String("addr", addr))
 		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			logger.Error(`HTTP 服务异常退出`, zap.String(`addr`, ln.Addr().String()), zap.Error(serveErr))
 			errCh <- serveErr
 		}
 	}()
@@ -68,6 +84,10 @@ func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	shutdownErr := srv.Shutdown(ctx)
+	if shutdownErr != nil {
+		logger.Warn(`HTTP 连接排空超时，仍有请求未结束`, zap.Error(shutdownErr))
+	}
+	logger.Info(`HTTP 服务已停止`, zap.String(`addr`, ln.Addr().String()))
 	// 连接已排空：等「创建节点后立即探活」这类后台写入收尾——它们落库在
 	// 上游节点表，库先关就会报 database is closed / 库锁没放。
 	if s.Upstream != nil && !s.Upstream.WaitAsync(upsvc.AsyncProbeDrainTimeout) {

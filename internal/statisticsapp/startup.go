@@ -1,0 +1,82 @@
+// startup.go 统计端启动自检与启动日志。
+//
+// 容器部署里最典型的两个现象——「起来了但没有任何日志」「有日志但服务访问不了」——
+// 都由这里的输出回答，排障时先看这三类日志：
+//  1. 启动自检：版本 / 配置文件 / 端口 / 数据库 / 统计页资源来源，一次写全；
+//  2. 监听就绪：服务真正开始接受连接后立刻输出监听地址与探活地址
+//     （server.Run 改成「先绑定后 Serve」，绑定失败会带着原因报错）；
+//  3. 分步耗时：数据库连接与迁移耗时，外部库连不上时这一段最费时间。
+package statisticsapp
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	"go.uber.org/zap"
+
+	logger "cnb.cool/liumou178/GoPanel/internal/log"
+)
+
+// startupReport 启动自检报告：字段即「容器里先要看清的几件事」。
+type startupReport struct {
+	Version     string // 构建版本
+	Commit      string // 构建提交
+	ConfigFile  string // 实际解析到的配置文件路径
+	ConfigFound bool   // 配置文件是否存在（false = 完全由环境变量驱动）
+	Port        int    // 统计端监听端口
+	DBSummary   string // 数据库摘要（类型 + 地址 / 文件）
+	Assets      string // 统计页资源来源：embed / disk:<dir> / missing
+}
+
+// assetsSource 报告统计页资源的来源：磁盘产物优先（本地源码热更新），其次嵌入产物。
+// 「缺产物」不是致命错误（接口照常可用），但必须在启动日志里点名，否则页面 404
+// 会被误判成服务没起来。
+func assetsSource(embedded fs.FS, dir string) string {
+	if dir != `` {
+		// #nosec G304 -- 目录来自编译期常量（frontend/statistics/dist），非外部输入
+		if info, err := os.Stat(filepath.Join(dir, `index.html`)); err == nil && !info.IsDir() {
+			return `disk:` + dir
+		}
+	}
+	if embedded != nil {
+		if _, err := fs.Stat(embedded, `index.html`); err == nil {
+			return `embed`
+		}
+	}
+	return `missing`
+}
+
+// logStartupReport 输出启动自检（双写主日志与 db-init.log）。
+func logStartupReport(r startupReport) {
+	logger.DBInit(`统计端启动自检`,
+		zap.String(`version`, r.Version),
+		zap.String(`commit`, r.Commit),
+		zap.String(`config`, r.ConfigFile),
+		zap.Bool(`config_exists`, r.ConfigFound),
+		zap.Int(`port`, r.Port),
+		zap.String(`db`, r.DBSummary),
+		zap.String(`assets`, r.Assets),
+	)
+}
+
+// logDBReady 数据库连接 + 迁移完成（耗时写进日志：外部库不可达时最想知道的数字）。
+func logDBReady(openCost, migrateCost time.Duration) {
+	logger.Info(`数据库就绪`,
+		zap.Duration(`open`, openCost.Round(time.Millisecond)),
+		zap.Duration(`migrate`, migrateCost.Round(time.Millisecond)),
+	)
+}
+
+// logServing 监听前的最后一条日志：把容器内监听地址与探活地址写明白 ——
+// 「服务访问不了」时先对这两项：进程是否真在监听、宿主机映射是否指向同一端口。
+// 注意这里是「准备监听」：绑定结果由 server.Run 紧接着输出（失败会带原因报错）。
+func logServing(port int) {
+	logger.Info(`统计端准备监听`,
+		zap.String(`addr`, fmt.Sprintf(`0.0.0.0:%d`, port)),
+		zap.String(`healthz`, fmt.Sprintf(`http://127.0.0.1:%d/healthz`, port)),
+		zap.String(`hint`, `容器内监听全部网卡；宿主机能否访问取决于 docker-compose 的 ports 映射与防火墙`),
+	)
+}

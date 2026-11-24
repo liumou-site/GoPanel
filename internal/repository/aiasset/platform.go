@@ -78,6 +78,17 @@ func (r *Repo) DeletePlatform(uuid string) error {
 	return dbx.Where(`uuid = ?`, uuid).Delete(&aiassetdata.Platform{}).Error
 }
 
+// CountPlatforms 统计 AI 平台总数（首页资源统计用）。
+func (r *Repo) CountPlatforms() (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = dbx.Model(&aiassetdata.Platform{}).Count(&total).Error
+	return total, err
+}
+
 // CountPlatformAccounts 统计平台下的账户数（删除前引用校验）。
 func (r *Repo) CountPlatformAccounts(uuid string) (int64, error) {
 	dbx, err := store.GetDB()

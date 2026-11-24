@@ -16,10 +16,17 @@ services:
   statistics:
     image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel:statistics-latest}
     restart: unless-stopped
+    # 非 root 运行（与镜像内 USER 一致）：宿主机目录属主不是 1000 时用 GOPANEL_UID/GID 覆盖
+    user: "${GOPANEL_UID:-1000}:${GOPANEL_GID:-1000}"
+    security_opt:
+      - no-new-privileges:true
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       GOPANEL_STATISTICS_PORT: "12396"
-      GOPANEL_LOG_OUTPUT: console
+      # 日志：console 供 docker logs -f 直接看；file 同时落盘 /app/logs
+      # （gopanel.log 主日志 + db-init.log 启动自检，按大小轮转）
+      GOPANEL_LOG_OUTPUT: console,file
+      GOPANEL_LOG_DIR: /app/logs
       GOPANEL_DB_TYPE: sqlite
       # 绝对路径：挂载卷根目录，备份 / 迁移只需拷这一个文件
       GOPANEL_DB_PATH: /app/data/gopanel.db
@@ -27,6 +34,8 @@ services:
       - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
     volumes:
       - ./data/statistics-sqlite:/app/data
+      # 日志目录独立挂载：容器重建不丢历史日志，排障时直接 tail 宿主机文件
+      - ./data/statistics-sqlite/logs:/app/logs
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]
       interval: 30s

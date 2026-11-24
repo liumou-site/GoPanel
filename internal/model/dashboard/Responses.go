@@ -2,7 +2,7 @@
 //
 // 首页按面板实际业务资源展示统计数据（反向代理、SSL 证书、上游组、
 // 后端节点、主机节点、堡垒机主机、DNS 账号、数据库实例、应用数据库、
-// 已安装应用、Docker 容器 / 镜像），替代旧版的用户数/任务数。
+// 已安装应用、AI 平台资产、Docker 容器 / 镜像），替代旧版的用户数/任务数。
 package dashboard
 
 // Summary 首页资源统计（对应 GET /dashboard/summary）。
@@ -29,6 +29,13 @@ type Summary struct {
 	Databases       int64 `json:"databases"`      // 数据库实例数量（db_database）
 	AppDatabases    int64 `json:"app_databases"`  // 应用数据库数量（纳管实例内的库记录合计）
 	InstalledApps   int64 `json:"installed_apps"` // 已安装应用数量
+
+	// AI 平台资产（首页「AI 平台」「AI 平台账户」两张卡片）。
+	// 健康口径与 AI 账户页一致：ok=正常、failed=异常；未检测 = 总数 - ok - failed。
+	AIPlatforms    int64 `json:"ai_platforms"`     // AI 平台（服务商）数量（ai_platform）
+	AIAccounts     int64 `json:"ai_accounts"`      // AI 平台账户数量（ai_account）
+	AIAccountsOK   int64 `json:"ai_accounts_ok"`   // 连接检测正常的账户数（health_status=ok）
+	AIAccountsFail int64 `json:"ai_accounts_fail"` // 连接检测异常的账户数（health_status=failed）
 
 	// Docker 资源（引擎未安装 / 不可达时 Available=false，数值保持 0）
 	DockerAvailable  bool  `json:"docker_available"`  // Docker 引擎是否可用

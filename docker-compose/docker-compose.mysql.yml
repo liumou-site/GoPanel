@@ -17,6 +17,10 @@ services:
   statistics:
     image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel:statistics-latest}
     restart: unless-stopped
+    # 非 root 运行（与镜像内 USER 一致）：宿主机目录属主不是 1000 时用 GOPANEL_UID/GID 覆盖
+    user: "${GOPANEL_UID:-1000}:${GOPANEL_GID:-1000}"
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       mysql:
         condition: service_healthy
@@ -24,8 +28,9 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       # 统计端监听端口（与面板无共用进程，这里只起统计端）
       GOPANEL_STATISTICS_PORT: "12396"
-      # 容器里日志走 stdout（docker logs），不额外写文件
-      GOPANEL_LOG_OUTPUT: console
+      # 日志：stdout 供 docker logs 查看，同时落盘挂载目录 /app/logs（主日志 + db-init.log）
+      GOPANEL_LOG_OUTPUT: console,file
+      GOPANEL_LOG_DIR: /app/logs
       # 数据库：建表迁移由统计端启动时自动执行
       GOPANEL_DB_TYPE: mysql
       GOPANEL_DB_HOST: mysql
@@ -42,6 +47,8 @@ services:
       - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
     volumes:
       - ./data/statistics-mysql:/app/data
+      # 日志目录独立挂载：容器重建不丢历史日志，排障时直接 tail 宿主机文件
+      - ./data/statistics-mysql/logs:/app/logs
     healthcheck:
       # 统计端自带 /healthz（不查库），能返回 200 即视为可用
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]

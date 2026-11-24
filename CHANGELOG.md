@@ -1,5 +1,21 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-24 首页卡片密度调整，体检与网络并排，新增 AI 资产统计
+
+1. 统计卡片瘦身：网格最小列宽 240→190、间距 16→12；卡内边距收紧、图标 32→22、
+   标题 12px / 数值 20px。常见 1440 宽屏一行可放 7 张，窄屏仍按 auto-fit 自动降列。
+2. 体检总分卡压缩高度：圆环 64→52、间距收紧、去掉固定提示行（改为整卡
+   aria-label + 键盘可达），并与右侧「网络」卡并排等高（lg 以下自动堆叠）；
+   网络卡本机地址区超过 132px 时在卡内滚动，避免把并排一行撑高。
+3. 宿主数据源上提：新增 HostDataContext，环境信息与实时指标流由 Provider 统一
+   取数，HostPanel 与网络卡共用一条 WS / 一次 overview，连接数与请求数不变。
+4. 宿主资源的 CPU / 内存 / 磁盘 表盘在首页居中显示（MetricCard / ResourceCards
+   新增 centered 开关，节点监控抽屉复用保持左对齐）。
+5. 后端 `/dashboard/summary` 新增 ai_platforms / ai_accounts / ai_accounts_ok /
+   ai_accounts_fail；aiasset 仓储新增 CountPlatforms / CountAccounts /
+   CountAccountsByHealth（JOIN 账户表，孤儿状态行不计入）。首页新增「AI 平台」
+   「AI 平台账户」两张卡片（账户卡带正常 / 异常 / 未检测副行），综合视图跨节点合计。
+
 ### 2026-11-24 应用版本 tag 每日同步落库，安装向导读本地并显示最后更新
 
 1. 需求：安装向导每次进页面都请求镜像站 / Git 平台（Docker Hub 还要走加速站点，

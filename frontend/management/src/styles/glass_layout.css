@@ -169,12 +169,20 @@
 }
 /* ---- 统计卡片 ---- */
 .gpt-stat-card {
-  padding: 6px 4px;
+  padding: 2px 0;
 }
 .gpt-stat-icon {
-  font-size: 32px;
+  font-size: 22px;
   display: flex;
   align-items: center;
+}
+/* 统计卡片瘦身：标题 12px、数值 20px（AntD Statistic 默认 24px 偏大） */
+.gpt-stat-card .ant-statistic-title {
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.gpt-stat-card .ant-statistic-content {
+  font-size: 20px;
 }
 /* ---- 响应式 ---- */
 @media (max-width: 768px) {

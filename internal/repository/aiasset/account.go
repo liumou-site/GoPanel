@@ -88,6 +88,17 @@ func (r *Repo) DeleteAccount(uuid string) error {
 	return dbx.Where(`uuid = ?`, uuid).Delete(&aiassetdata.Account{}).Error
 }
 
+// CountAccounts 统计 AI 平台账户总数（首页资源统计用）。
+func (r *Repo) CountAccounts() (int64, error) {
+	dbx, err := store.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	err = dbx.Model(&aiassetdata.Account{}).Count(&total).Error
+	return total, err
+}
+
 // CountInstalledBindings 统计已安装应用中绑定该账户的数量。
 // 直接查询 store_installed 表，避免 service 层反向依赖商店域。
 func (r *Repo) CountInstalledBindings(uuid string) (int64, error) {

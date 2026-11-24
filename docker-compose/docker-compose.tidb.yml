@@ -18,13 +18,19 @@ services:
   statistics:
     image: ${GOPANEL_STATISTICS_IMAGE:-docker.cnb.cool/liumou178/gopanel:statistics-latest}
     restart: unless-stopped
+    # 非 root 运行（与镜像内 USER 一致）：宿主机目录属主不是 1000 时用 GOPANEL_UID/GID 覆盖
+    user: "${GOPANEL_UID:-1000}:${GOPANEL_GID:-1000}"
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       tidb-init:
         condition: service_completed_successfully
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       GOPANEL_STATISTICS_PORT: "12396"
-      GOPANEL_LOG_OUTPUT: console
+      # 日志：stdout 供 docker logs 查看，同时落盘挂载目录 /app/logs（主日志 + db-init.log）
+      GOPANEL_LOG_OUTPUT: console,file
+      GOPANEL_LOG_DIR: /app/logs
       # TiDB 兼容 MySQL：类型写 mysql，端口 4000
       GOPANEL_DB_TYPE: mysql
       GOPANEL_DB_HOST: tidb
@@ -40,6 +46,8 @@ services:
       - "${GOPANEL_STATISTICS_PORT:-12396}:12396"
     volumes:
       - ./data/statistics-tidb:/app/data
+      # 日志目录独立挂载：容器重建不丢历史日志，排障时直接 tail 宿主机文件
+      - ./data/statistics-tidb/logs:/app/logs
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:12396/healthz || exit 1"]
       interval: 30s
