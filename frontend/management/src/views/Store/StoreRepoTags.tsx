@@ -144,12 +144,16 @@ export default function StoreRepoTags({
   const isPackaged = (name: string) =>
     packaged !== "" && name.toLowerCase().replace(/^v/, "") === packaged;
 
-  const options = (result?.tags || []).map((tag, index) => ({
-    value: tag.name,
-    label: `${tag.name}（${index === 0 ? "最新" : "发布版本"}${
-      isPackaged(tag.name) ? "，商店版本" : ""
-    }）`,
-  }));
+  const options = (result?.tags || []).map((tag, index) => {
+    const isLatest = tag.name.toLowerCase() === "latest";
+    const role = isLatest ? "latest 标签" : index === 0 ? "最新" : "发布版本";
+    return {
+      value: tag.name,
+      label: `${tag.name}（${role}${
+        isPackaged(tag.name) ? "，商店版本" : ""
+      }）`,
+    };
+  });
   const hint = error || result?.warning || "";
   const emptyHint =
     !hint && result && result.tags.length === 0
@@ -220,11 +224,15 @@ export default function StoreRepoTags({
             style={{ maxWidth: 420, width: "100%" }}
             placeholder="选择版本，或直接输入自定义 tag"
             onChange={(value) => onVersionChange(value || "")}
-            filterOption={(input, option) =>
-              String(option?.value || "")
+            filterOption={(input, option) => {
+              const query = input.trim().toLowerCase();
+              // AutoComplete 会把已选值当成搜索词，导致下拉只剩选中项；
+              // 输入框仍是已选版本时视为未输入，展示全部选项
+              if (query === (version || "").toLowerCase()) return true;
+              return String(option?.value || "")
                 .toLowerCase()
-                .includes(input.toLowerCase())
-            }
+                .includes(query);
+            }}
           />
           <Typography.Paragraph
             type="secondary"

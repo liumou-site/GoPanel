@@ -210,26 +210,6 @@ func newStoreRepoTagsResult(repoURL, platform, source string, tags []StoreRepoTa
 	}
 }
 
-// limitStoreRepoTags 按商店设置收敛展示数量（只用于返回前端，不修改入参）。
-// 商店设置非正数时回退上游拉取上限 storeTagLimit。
-func limitStoreRepoTags(result *StoreRepoTagsResult) *StoreRepoTagsResult {
-	if result == nil {
-		return nil
-	}
-	limit := storeVersionTagLimit()
-	if limit <= 0 {
-		limit = storeTagLimit
-	}
-	view := *result
-	if len(view.Tags) > limit {
-		view.Tags = view.Tags[:limit]
-	}
-	if view.Tags == nil {
-		view.Tags = []StoreRepoTag{}
-	}
-	return &view
-}
-
 // fetchStoreGitTags 按平台请求 Git tag 列表并统一为 StoreRepoTag。
 func fetchStoreGitTags(target *storeRepoTarget) ([]StoreRepoTag, error) {
 	if target.Platform == `cnb` {

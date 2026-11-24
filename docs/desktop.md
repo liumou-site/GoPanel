@@ -152,6 +152,8 @@ allow_ips = ["127.0.0.1", "::1", "192.168.1.0/24"]
 2. 桌面页信息行显示「宿主机桌面 :0 / 网关 127.0.0.1:4822 / 采集 127.0.0.1:5900」；
 3. 点「打开远程桌面」，新标签页显示「已连接」，画布出现真实桌面（登录界面也算）。
    若已连接但画布全黑，回到第 2 条核对 guacd 视角的采集地址。
+4. `ss -lntp | grep 5900`：guacd 在容器里时，这里不能是 `127.0.0.1:5900`——
+   要么 guacd 用了 `--network host`，要么采集地址已改成容器可达的网关并重启了面板。
 
 ## guacd 跑在容器里（跨 netns）
 
@@ -174,6 +176,72 @@ allow_ips = ["127.0.0.1", "::1", "192.168.1.0/24"]
    （只绑该网卡，不会绑 0.0.0.0）；复用管理员自建的实例时，需要它自己监听该地址。
 3. **端口映射 + `host.docker.internal`**：`vnc_addr_for_guacd = "host.docker.internal:5900"`，
    只有在采集端自己监听 `0.0.0.0` 时可用（面板不会替你绑 0.0.0.0）。
+
+### Kylin（麒麟）/ Podman 环境
+
+麒麟等国产系统常把 `docker` 指向 Podman（`docker info` 里能看到 `podman`），默认
+网桥网关不是 `172.17.0.1`，而是 `10.88.0.1` 一类地址。照抄 `172.17.0.1` 会落到
+「本机没有这块网卡 → `vncBindHost()` 回退 `-localhost` → guacd 依旧 519」。
+先确认运行时和实际网关：
+
+```bash
+docker info --format '{{.Name}} {{.ServerVersion}}'   # Podman 会显示 podman
+docker network inspect bridge -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}' 2>/dev/null \
+  || podman network inspect podman -f '{{range .Subnets}}{{.Gateway}}{{end}}'
+ip -4 addr | grep -E 'docker0|podman|cni'
+```
+
+然后二选一：
+
+1. **首选仍是用 host 网络**（不依赖网桥，也不受 firewalld 影响）：
+   `docker run -d --name guacd --restart=always --network host guacamole/guacd:1.6.0`
+2. 只能端口映射时，把上面查到的网关写进配置，并**重启面板**：
+
+   ```toml
+   [desktop]
+   vnc_addr_for_guacd = "10.88.0.1:5900"
+   ```
+
+   桌面配置**不做文件热加载**（避免重建采集端影响进行中的会话），`/etc/gopanel/config.toml`
+   改完必须 `systemctl restart gopanel`，并清掉旧的回环实例：
+   `pkill -f 'x11vnc.*rfbport 5900'`。重连后 `ss -lntp | grep 5900` 应显示网关地址，
+   仍是 `127.0.0.1:5900` 就说明配置没被加载（路径/段名不对或面板没重启）。
+
+**回环（默认 `127.0.0.1`）和 `--network host` 都不过防火墙，不需要任何放行。**
+只有上面第 2 种「端口映射 + 网关绑定」才需要放行容器网段访问宿主 5900，否则绑定
+正确也会 519：
+
+```bash
+firewall-cmd --permanent --add-rich-rule='rule family=ipv4 source address=10.88.0.0/16 port port=5900 protocol=tcp accept'
+firewall-cmd --reload
+```
+
+无论哪种方式，x11vnc 仍使用面板生成的随机口令。
+
+### 已经是 host 网络，仍然 519
+
+host 模式只保证 guacd 与**面板所在 netns** 一致。按顺序核对：
+
+1. **5900 已被别的 VNC 占用，面板只是「直接复用」**（麒麟/UKUI 上最常见）：
+   `ss -lntp | grep 5900` 看 PID/进程名。若是 `vino-server`、`gnome-remote-desktop`
+   或 UKUI 自带的远程桌面，或一个不是当前面板拉起的旧 x11vnc，面板并不知道它的
+   口令，guacd 会以 `Authentication failure` / `No supported security type` 失败。
+   先停掉它再重连，让面板自己拉起：
+   `systemctl --user stop vino-server 2>/dev/null; pkill -f x11vnc`
+   （外部 VNC 无法关停时，才需要把 `[desktop] vnc_password` 配成它的实际口令。）
+2. **面板自己也在容器里**（安装脚本的 Docker 形态常见）：
+   `docker ps --format '{{.Names}}\t{{.Image}}' | grep -i gopanel`
+   有输出说明 x11vnc 起在面板容器内，它的 `127.0.0.1` 对 host 网络的 guacd 不可见。
+   让 guacd 复用面板 netns（`--network container:<面板容器名>`），或把面板也改成
+   host 网络。面板原生运行在宿主时不存在这个问题。
+3. **`vnc_addr_for_guacd` 残留了旧值**：例如照旧文档填了 `172.17.0.1:5900`，而麒麟
+   用 Podman 根本没有这块网卡 → `vncBindHost()` 回退 `-localhost`，guacd 却仍去连
+   172.17.0.1。临时注释掉该行、重启面板，让两边都回到 `127.0.0.1` 再试。
+4. **看 guacd 原文，不要只看 519**：`docker logs <guacd> --tail 30`
+   - `Connection refused` → 地址或 netns 不一致，回到第 2/3 条；
+   - `Authentication failure` → 口令不一致，回到第 1 条；
+   - `No supported security type` → 外部 VNC 服务不支持标准 VNC 认证，同样回到第 1 条。
+5. `ss -lntp | grep 5900` 与 guacd 实际连接地址必须是同一个视角。
 
 两个地址的分工：`vnc_addr` 是**面板视角**（探测、拉起 x11vnc 都用它），
 `vnc_addr_for_guacd` 只用于拼装 `connect` 参数，留空即沿用 `vnc_addr`。

@@ -190,7 +190,9 @@ func linkHint(opt Options) string {
 	if hostIsLoopback(target) && opt.vncBindHost() == `` {
 		return `guacd 若跑在 docker 容器里，容器内的 127.0.0.1 指向容器自身：` +
 			`用 --network host 重跑 guacd，或把 [desktop] vnc_addr_for_guacd 设为容器可达的宿主地址` +
-			`（如 172.17.0.1:5900，面板会自动让 x11vnc 监听该网卡）`
+			`（如 172.17.0.1:5900；Kylin/Podman 常为 10.88.0.1:5900）后重启面板，` +
+			`面板会自动让 x11vnc 监听该网卡；` +
+			`若 5900 已被 vino/旧 x11vnc 占用，面板会直接复用但不知道其口令，先停掉它再重连`
 	}
 	return `确认采集端 ` + target + ` 可连、[desktop] vnc_password 与该实例一致；` +
 		`容器化 guacd 必须能路由到该地址（桥接网络下回环地址不可用）`

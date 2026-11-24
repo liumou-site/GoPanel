@@ -5,6 +5,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -41,6 +42,66 @@ func TestStoreRepoTagsLimitBySettings(t *testing.T) {
 	full := newStoreRepoTagsResult(`https://example.com/repo`, `github`, storeTagSourceGit, makeTags())
 	if len(full.Tags) != 10 {
 		t.Fatalf("取数结果不应被截断，实际 %d 个", len(full.Tags))
+	}
+}
+
+func TestStoreRepoTagsKeepLatestForRegistry(t *testing.T) {
+	original := storeVersionTagLimit
+	t.Cleanup(func() { storeVersionTagLimit = original })
+	storeVersionTagLimit = func() int { return 3 }
+
+	cases := []struct {
+		name    string
+		tags    []StoreRepoTag
+		wantLen int
+		wantSHA string
+	}{
+		{
+			name: `latest 被上限截断时补回`,
+			tags: []StoreRepoTag{
+				{Name: `0.6.73-beta.20261123.1`},
+				{Name: `0.6.73-beta.20261122.1`},
+				{Name: `0.6.73-beta.20261120.1`},
+				{Name: `latest`, SHA: `def456`},
+			},
+			wantLen: 4,
+			wantSHA: `def456`,
+		},
+		{
+			name: `latest 已在列表内不重复`,
+			tags: []StoreRepoTag{
+				{Name: `0.6.73-beta.20261123.1`},
+				{Name: `0.6.73-beta.20261122.1`},
+				{Name: `latest`, SHA: `def456`},
+			},
+			wantLen: 3,
+			wantSHA: `def456`,
+		},
+		{
+			name: `仓库未返回 latest 时补一个占位项`,
+			tags: []StoreRepoTag{
+				{Name: `0.6.73-beta.20261123.1`},
+				{Name: `0.6.73-beta.20261122.1`},
+				{Name: `0.6.73-beta.20261120.1`},
+			},
+			wantLen: 4,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := limitStoreRepoTags(newStoreRepoTagsResult(
+				`https://docker.cnb.cool/dbxio/dbx`, `cnb`, storeTagSourceRegistry, tc.tags))
+			if len(result.Tags) != tc.wantLen {
+				t.Fatalf("应返回 %d 个 tag，实际 %d: %+v", tc.wantLen, len(result.Tags), result.Tags)
+			}
+			last := result.Tags[len(result.Tags)-1]
+			if !strings.EqualFold(last.Name, `latest`) {
+				t.Fatalf("末位应为 latest，实际 %q", last.Name)
+			}
+			if tc.wantSHA != `` && last.SHA != tc.wantSHA {
+				t.Fatalf("latest 应保留原 sha %q，实际 %q", tc.wantSHA, last.SHA)
+			}
+		})
 	}
 }
 

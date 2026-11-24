@@ -52,8 +52,9 @@ func TestStoreAppTagSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("快照读回不符: %+v", got)
 	}
 	view := storeAppTagSnapshotView(got)
-	if len(view.Tags) != 3 || view.Tags[0].Name != `1.31` {
-		t.Fatalf("展示应按商店设置截断且最新在前: %+v", view.Tags)
+	// 商店设置只限制版本条数；latest 固定保留，故为 3 个版本 + latest
+	if len(view.Tags) != 4 || view.Tags[0].Name != `1.31` || view.Tags[3].Name != `latest` {
+		t.Fatalf("展示应按商店设置截断且保留 latest: %+v", view.Tags)
 	}
 	if view.UpdatedAt != int64(got.SyncedAt) {
 		t.Fatalf("最后更新时间应透出: %d != %d", view.UpdatedAt, got.SyncedAt)
@@ -101,15 +102,15 @@ func TestAppRepoTagsPrefersSnapshot(t *testing.T) {
 	}
 
 	first, err := (&StoreService{}).AppRepoTags(app.Id, false)
-	if err != nil || first == nil || len(first.Tags) != 2 {
-		t.Fatalf("首次应实时取数: result=%+v err=%v", first, err)
+	if err != nil || first == nil || len(first.Tags) != 3 || first.Tags[2].Name != `latest` {
+		t.Fatalf("首次应实时取数（含 latest）: result=%+v err=%v", first, err)
 	}
 	if calls != 1 {
 		t.Fatalf("首次应请求远端 1 次，实际 %d", calls)
 	}
 	second, err := (&StoreService{}).AppRepoTags(app.Id, false)
-	if err != nil || second == nil || len(second.Tags) != 2 {
-		t.Fatalf("第二次应读快照: result=%+v err=%v", second, err)
+	if err != nil || second == nil || len(second.Tags) != 3 || second.Tags[2].Name != `latest` {
+		t.Fatalf("第二次应读快照（含 latest）: result=%+v err=%v", second, err)
 	}
 	if calls != 1 {
 		t.Fatalf("快照有效时不应再请求远端，实际 %d 次", calls)
