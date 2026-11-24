@@ -29,6 +29,11 @@ type StoreChannelImageView struct {
 	// 用途是让「参数到底有没有传上来」可自证：前端选了「国内加速」却仍渲染出默认源时，
 	// 对比此处与界面所选即可判定是取值链路断了，而不用靠猜（见 ISSUE #127）。
 	Values []StoreVariable `json:"values"`
+	// TagOverridden 应用描述把镜像 tag 写死（未引用 ${STORE_IMAGE_TAG}），
+	// Image 的 tag 段已按本次安装版本兜底改写。界面据此说明「地址与描述不同」的原因。
+	TagOverridden bool `json:"tag_overridden"`
+	// AppliedTag 本次实际生效的镜像标签（改写与未改写都是它决定了拉取的 tag）
+	AppliedTag string `json:"applied_tag"`
 }
 
 // PreviewStoreChannelImage 渲染指定渠道的完整镜像地址（未选定平台版本 tag 的场景）。
@@ -54,14 +59,18 @@ func (s *StoreService) PreviewStoreChannelImageTag(app *storedata.App, channel s
 	// 与安装执行同源：独立镜像标签参数跟随安装版本，预览地址才与实际拉取一致
 	applyStoreImageTagVars(spec, vars, channel, version)
 	ApplyStoreChannelVars(spec, channel, vars)
-	image := vars[storeVarChannelImage]
+	// 描述把 tag 写死（如 2fauth 的 `2fauth/2fauth:8.0.2`）时按本次安装版本改写，
+	// 否则预览显示描述版本、安装也拉描述版本，用户选的版本形同虚设
+	overridden := applyStoreChannelImageTag(vars, storeChannelImageTarget(spec, channel, version))
 	return &StoreChannelImageView{
-		Channel:     ch.Name,
-		ChannelName: ch.Label,
-		Image:       image,
-		Template:    ch.Image,
-		Unresolved:  storeUnresolvedVars(ch.Image, vars),
-		Values:      storeRelevantVars(ch.Image, vars),
+		Channel:       ch.Name,
+		ChannelName:   ch.Label,
+		Image:         vars[storeVarChannelImage],
+		Template:      ch.Image,
+		Unresolved:    storeUnresolvedVars(ch.Image, vars),
+		Values:        storeRelevantVars(ch.Image, vars),
+		TagOverridden: overridden,
+		AppliedTag:    vars[storeVarImageTag],
 	}, nil
 }
 

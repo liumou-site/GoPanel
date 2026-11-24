@@ -69,6 +69,11 @@ func resolveInstallInputs(
 		return nil, err
 	}
 	vars := buildInstallVars(spec, req, dbRes, version)
+	// 描述把 tag 写死（未引用 ${STORE_IMAGE_TAG}）时按本次安装版本兜底改写：
+	// .env 的 CHANNEL_IMAGE 必须与实际拉取的镜像一致，否则界面选的版本形同虚设
+	if applyStoreChannelImageTag(vars, storeChannelImageTarget(spec, req.Channel, version)) {
+		warnings = append(warnings, storeImageTagOverrideWarning(vars))
+	}
 	if aiRes != nil {
 		for key, value := range aiRes.vars {
 			vars[key] = value

@@ -251,6 +251,10 @@ export interface StoreChannelImageView {
   unresolved: string[];
   /** 本次渲染实际采用的变量取值（服务端**收到**的参数，用于核对参数有没有传上去） */
   values: { key: string; value: string }[];
+  /** 应用描述把镜像 tag 写死（未引用 ${STORE_IMAGE_TAG}），image 已按所选版本改写 */
+  tag_overridden?: boolean;
+  /** 本次实际生效的镜像标签（改写与未改写都是它决定了拉取的 tag） */
+  applied_tag?: string;
 }
 
 export type {

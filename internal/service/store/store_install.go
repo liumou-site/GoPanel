@@ -178,6 +178,9 @@ func checkInstallGates(spec *StoreAppSpec, req *StoreApplyRequest) error {
 
 // buildInstallVars 构建安装变量表：模板变量 + 渠道覆盖 + 数据库关联 + 自定义环境变量。
 // version 为按 tag 安装时校验通过的开源版本 tag（空 = 沿用应用描述版本）。
+//
+// 渠道镜像的 tag 兜底改写不在这里做：改写会给调用方带回「是否改过」的标志，
+// 由 resolveInstallInputs 统一处理并转成安装计划告警（见 store_channel_image_tag.go）。
 func buildInstallVars(spec *StoreAppSpec, req *StoreApplyRequest, dbRes []*storeDatabaseResolve, version string) map[string]string {
 	vars, _ := BuildStoreVars(spec, req.Values, nil)
 	// 选定 tag 覆盖安装版本：compose 模板引用 ${STORE_APP_VERSION}、渠道镜像

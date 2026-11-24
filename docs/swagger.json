@@ -21484,6 +21484,10 @@
         "service.StoreChannelImageView": {
             "type": "object",
             "properties": {
+                "applied_tag": {
+                    "description": "AppliedTag 本次实际生效的镜像标签（改写与未改写都是它决定了拉取的 tag）",
+                    "type": "string"
+                },
                 "channel": {
                     "description": "命中的渠道名（空请求回退缺省渠道）",
                     "type": "string"
@@ -21495,6 +21499,10 @@
                 "image": {
                     "description": "渲染完成的完整镜像地址（含 registry / 仓库 / tag）",
                     "type": "string"
+                },
+                "tag_overridden": {
+                    "description": "TagOverridden 应用描述把镜像 tag 写死（未引用 ${STORE_IMAGE_TAG}），\nImage 的 tag 段已按本次安装版本兜底改写。界面据此说明「地址与描述不同」的原因。",
+                    "type": "boolean"
                 },
                 "template": {
                     "description": "Template 渠道声明的镜像模板（含 ${VAR} 占位，未渲染），便于用户看清地址由哪些参数拼出",

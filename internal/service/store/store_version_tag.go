@@ -229,7 +229,8 @@ func storeSpecHasListableImage(spec *StoreAppSpec) bool {
 //   - 平台不可用 / 列表为空：返回空串，由调用方沿用应用注册版本（只告警不阻断）。
 //
 // 这里不再判断「应用镜像是否真的引用版本」——版本即镜像 tag 是唯一口径，
-// 应用描述必须自己引用 `${STORE_IMAGE_TAG}` / `${STORE_APP_VERSION}`。
+// 应用描述必须自己引用 `${STORE_IMAGE_TAG}` / `${STORE_APP_VERSION}`；
+// 描述把 tag 写死的历史应用由 store_channel_image_tag.go 在渲染后兜底改写。
 func resolveStoreAppVersion(app *storedata.App, spec *StoreAppSpec, req *StoreApplyRequest) (string, []string, error) {
 	if storeChannelHasRollingTag(spec, req.Channel) {
 		return ``, nil, nil

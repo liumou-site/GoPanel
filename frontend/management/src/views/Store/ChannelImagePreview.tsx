@@ -95,6 +95,20 @@ export default function ChannelImagePreview({
           {result.unresolved.length > 0
             ? `地址尚未完整：参数 ${result.unresolved.join("、")} 未填写，填写后自动补全。`
             : "该地址已按所选「版本类型」与当前参数渲染完成，安装时写入 .env 的 CHANNEL_IMAGE。"}
+          {/*
+            描述把 tag 写死（未引用 ${STORE_IMAGE_TAG}）时后端按所选版本改写了地址。
+            「面板替你改了镜像地址」必须让用户看见：否则地址与描述对不上会被当成 bug，
+            另一个作用是提醒应用作者把描述改规范，别再依赖面板兜底。
+          */}
+          {result.tag_overridden ? (
+            <div style={{ marginTop: 6 }}>
+              <Typography.Text type="warning" style={{ fontSize: 12 }}>
+                {`该应用镜像模板未引用 \${STORE_IMAGE_TAG}，已按所选版本 ${
+                  result.applied_tag || version || "本次安装版本"
+                } 改写上方地址；建议应用作者更新描述后同步商店。`}
+              </Typography.Text>
+            </div>
+          ) : null}
           {result.values?.length > 0 ? (
             <div style={{ marginTop: 6 }}>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
