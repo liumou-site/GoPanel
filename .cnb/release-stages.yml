@@ -90,24 +90,7 @@
 
 # 统计端镜像（独立入口 cmd/statistics）：tag 线单独一条并行流水线执行。
 # 客户端只发二进制，不构建 Docker；统计端是唯一容器制品。
-# 统计端**不产出二进制发布**，这里只编 arm64 裸二进制供镜像 COPY，产物不进 Release 附件。
-.release-build-statistics-cnb:
-  name: build-statistics-image-binary
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    . scripts/cnb/release-prepare.sh
-    env FRONTEND_DIRS=frontend/statistics \
-      bash scripts/cnb/stage-time.sh "前端依赖安装（统计站）" bash scripts/cnb/frontend-install.sh
-    BUILD_VERSION="$CNB_BRANCH" BUILD_DATE="$BUILD_DATE" GIT_COMMIT="$CNB_COMMIT" \
-      env FRONTEND_APPS=frontend/statistics BINARY_SKIP_BACKEND=1 \
-      bash scripts/cnb/stage-time.sh "前端编译（统计站）" bash scripts/cnb/build-binaries.sh
-    BUILD_VERSION="$CNB_BRANCH" BUILD_DATE="$BUILD_DATE" GIT_COMMIT="$CNB_COMMIT" \
-      env BINARY_TARGET=statistics TARGET_PLATFORMS=arm64 \
-        BINARY_SKIP_FRONTEND=1 BINARY_PACK=0 \
-      bash scripts/cnb/stage-time.sh "后端编译（统计端 arm64）" bash scripts/cnb/build-binaries.sh
-    ls -lh dist/
-
+# 统计端**不产出二进制发布**：前端 / Go 编译都在 Dockerfile.statistics 内完成。
 .release-docker-statistics-cnb:
   name: docker-image-statistics
   script: |
@@ -115,6 +98,5 @@
     . scripts/cnb/mirror-env.sh
     . scripts/cnb/image-env.sh
     . scripts/cnb/release-prepare.sh
-    [ -f dist/GoPanel-statistics-linux-arm64 ] || { echo "缺少统计端 arm64 裸二进制 —— 上一步需产出 cmd/statistics" >&2; exit 1; }
     bash scripts/cnb/stage-time.sh "构建并推送统计端镜像（arm64：${STATISTICS_TAG_PREFIX}latest + ${STATISTICS_TAG_PREFIX}${TAG_LOWER}）" \
       bash scripts/cnb/docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}latest" "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}${TAG_LOWER}"

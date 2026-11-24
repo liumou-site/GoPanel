@@ -1,9 +1,7 @@
 /**
- * Docker 编排 Tab：左侧项目列表 + 右侧详情
- *
- * 右侧结构（参考效果图）：
- * - 顶部：容器表格（名称 / 状态 / 资源使用率 / 终端与日志快捷操作，不展示镜像地址）
- * - 底部：编排 YAML 编辑（保存）/ 编排日志 / 环境变量
+ * Docker 编排 Tab：左侧项目列表 + 右侧详情。
+ * 右侧：顶部容器表格（名称 / 状态 / 资源使用率 / 终端与日志，不展示镜像地址），
+ * 底部编排 YAML 编辑（保存）/ 编排日志 / 环境变量。
  */
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Empty, Space, Tag, message } from "antd";
@@ -106,7 +104,7 @@ export default function ComposeTab() {
       .catch(() => setAccessAddress(""));
   }, []);
 
-  // 切换项目时重新解析宿主机映射访问端口（商店应用在卡片侧已有访问地址，这里只展示自定义编排）
+  // 切换项目时重新解析宿主机映射访问端口（商店编排同样展示，域名地址另由安装记录补齐）
   const refreshPorts = useCallback((project: string) => {
     if (!project) {
       setPorts([]);
@@ -244,11 +242,12 @@ export default function ComposeTab() {
           <Empty description="请选择左侧编排项目" />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {/* 自定义编排的访问跳转条：商店应用在应用卡片侧已有访问地址，
-                这里只对非商店项目展示 compose 中映射到宿主机的 http/https 端口 */}
-            {!currentStoreInstall && (
-              <ComposeAccessLinks ports={ports} accessAddress={accessAddress} />
-            )}
+            {/* 访问跳转条：宿主机映射端口 + 商店应用反向代理域名地址 */}
+            <ComposeAccessLinks
+              ports={ports}
+              accessAddress={accessAddress}
+              proxyUrls={currentStoreInstall?.proxy_urls ?? []}
+            />
             <ComposeContainers project={current.name} />
             <ComposeEditor
               project={current.name}

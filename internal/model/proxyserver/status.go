@@ -1,10 +1,17 @@
 // Package proxyserverdata 网站服务（nginx / caddy）运行状态与默认服务模型。
 package proxyserverdata
 
-// ServerStatus 单个服务（nginx / caddy）的状态。
+// ServerStatus 单个服务（nginx / openresty / caddy）的状态。
+//
+// 安装形态两种都算「已安装」：宿主机二进制/进程（native）与 Docker 容器
+// （docker，应用商店或自建编排启动的容器）。RunMode 指出当前展示的形态，
+// 容器形态额外带容器名与镜像（版本参考），供前端标注「容器 xxx」。
 type ServerStatus struct {
-	Installed bool `json:"installed"` // 已安装
-	Running   bool `json:"running"`   // 运行中
+	Installed bool   `json:"installed"` // 已安装（宿主机二进制或容器存在）
+	Running   bool   `json:"running"`   // 运行中（宿主机进程或容器 running）
+	RunMode   string `json:"run_mode"`  // 运行形态：native / docker（空=未安装）
+	Container string `json:"container"` // 容器名（docker 形态）
+	Image     string `json:"image"`     // 容器镜像（docker 形态，版本参考）
 }
 
 // Status 网站服务状态总览。

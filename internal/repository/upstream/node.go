@@ -113,6 +113,23 @@ func (r *NodeRepo) List(query *upstreamdata.NodeQueryRequest) ([]*upstreamdata.N
 	return rows, total, nil
 }
 
+// ListByAppIdents 按来源应用标识批量查询节点（商店应用端口自动创建的后端
+// 节点；已安装应用的域名访问地址关联用）。空入参返回空结果。
+func (r *NodeRepo) ListByAppIdents(idents []string) ([]*upstreamdata.Node, error) {
+	rows := []*upstreamdata.Node{}
+	if len(idents) == 0 {
+		return rows, nil
+	}
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	if err := dbx.Where(`app_ident IN ?`, idents).Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // ListByUuids 批量取节点（key 为uuid；一次查询供绑定关系解析用）。
 func (r *NodeRepo) ListByUuids(uuids []string) (map[string]*upstreamdata.Node, error) {
 	result := map[string]*upstreamdata.Node{}

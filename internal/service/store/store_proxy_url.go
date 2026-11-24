@@ -1,8 +1,10 @@
 // store_proxy_url.go 已安装应用的代理访问地址组装。
 //
-// 应用端口自动创建的上游（upstream.app_ident = 应用标识）被反向代理绑定时，
-// 已安装列表直接给出站点访问 URL（SSL 启用 → https），卡片可一键打开；
-// 与端口直连访问方式（http://ip:port）并存。
+// 应用端口自动创建的后端节点 / 上游被站点绑定时，已安装列表直接给出站点
+// 访问 URL（SSL 启用 → https），卡片可一键打开；与端口直连访问方式
+// （http://ip:port）并存。关联口径见 upstreamProxySourcesAt：
+//   - 上游自身来源应用（upstream.app_ident）；
+//   - 上游引用了应用自动创建的后端节点（upstream_node.app_ident）。
 package service
 
 import (
@@ -13,63 +15,46 @@ import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 
 	proxyrepo "cnb.cool/liumou178/GoPanel/internal/repository/proxy"
-	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
 )
 
-// fillInstalledProxyURLs 批量填充已安装视图的代理访问地址（按应用标识关联：
-// app_ident → 上游 → 反向代理站点（单上游直挂）；URL 去重，容量上限 5 防御异常数据）。
+// proxyURLLimit 单个应用展示的域名地址上限（防御异常数据）
+const proxyURLLimit = 5
+
+// fillInstalledProxyURLs 批量填充已安装视图的代理访问地址
+// （应用标识 → 上游 → 反向代理站点（单上游直挂）；URL 去重并按应用限流）。
 func fillInstalledProxyURLs(views []*storedata.InstalledView) {
-	idents := make([]string, 0, len(views))
-	byIdent := map[string][]*storedata.InstalledView{}
-	for _, v := range views {
-		if strings.TrimSpace(v.Ident) == `` {
-			continue
-		}
-		idents = append(idents, v.Ident)
-		byIdent[v.Ident] = append(byIdent[v.Ident], v)
-	}
+	idents, byIdent := installedViewIndex(views)
 	if len(idents) == 0 {
 		return
 	}
-
-	upRepo, proxyRepo := upstreamrepo.NewUpstream(), proxyrepo.New()
-	// 应用 → 上游
-	upstreams, _, err := upRepo.ListByAppIdents(idents)
+	sources, upstreamUuids := upstreamProxySourcesAt(idents)
+	if len(upstreamUuids) == 0 {
+		return
+	}
+	sites, err := proxyrepo.New().ListByUpstreamUuids(upstreamUuids)
 	if err != nil {
 		return
 	}
-	if len(upstreams) == 0 {
-		return
-	}
-	uuidsByApp := map[string]string{} // 上游 uuid → 应用标识
-	upUuids := make([]string, 0, len(upstreams))
-	for _, up := range upstreams {
-		uuidsByApp[up.Uuid] = up.AppIdent
-		upUuids = append(upUuids, up.Uuid)
-	}
-	// 上游 → 站点（单上游模型：站点行自带 upstream_uuid）
-	sites, err := proxyRepo.ListByUpstreamUuids(upUuids)
-	if err != nil {
-		return
-	}
-	// 应用标识 → 访问 URL（URL 去重）
 	urlsByApp := map[string][]string{}
 	seenURL := map[string]bool{}
 	for _, site := range sites {
 		if site.Type != proxydata.SiteTypeReverse {
 			continue
 		}
-		appIdent := uuidsByApp[site.UpstreamUuid]
-		if appIdent == `` {
-			continue
-		}
 		url := proxyAccessURL(site)
-		if url == `` || seenURL[appIdent+"|"+url] {
+		if url == `` {
 			continue
 		}
-		seenURL[appIdent+"|"+url] = true
-		if len(urlsByApp[appIdent]) < 5 {
-			urlsByApp[appIdent] = append(urlsByApp[appIdent], url)
+		// 同一上游可能同时归属多个应用（上游来源与节点来源不同），逐个填充
+		for _, ident := range sources[site.UpstreamUuid] {
+			key := ident + `|` + url
+			if seenURL[key] {
+				continue
+			}
+			seenURL[key] = true
+			if len(urlsByApp[ident]) < proxyURLLimit {
+				urlsByApp[ident] = append(urlsByApp[ident], url)
+			}
 		}
 	}
 	for ident, urls := range urlsByApp {

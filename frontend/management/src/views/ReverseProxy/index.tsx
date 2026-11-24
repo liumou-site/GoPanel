@@ -12,9 +12,11 @@ import type {
   ProxyDetailResult,
   ProxyItem,
   ProxyServerStatusResult,
+  WebServerTarget,
 } from "@/types/manager/network/proxy";
 import {
   getProxyServerStatus,
+  getProxyTargets,
   scanProxySites,
   setProxyServerDefault,
 } from "@/api/proxy";
@@ -37,6 +39,8 @@ export default function ManagerReverseProxy() {
   const [detail, setDetail] = useState<ProxyDetailResult | null>(null);
   const [serverStatus, setServerStatus] =
     useState<ProxyServerStatusResult | null>(null);
+  /** 可落盘目标（宿主机/容器两种形态，状态卡片标注可用性） */
+  const [targets, setTargets] = useState<WebServerTarget[]>([]);
   const [settingDefault, setSettingDefault] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -45,6 +49,10 @@ export default function ManagerReverseProxy() {
     getProxyServerStatus()
       .then(setServerStatus)
       .catch((e) => message.error(reportError(e, "加载网站服务状态失败")));
+    // 目标列表失败不阻断页面：状态卡片按空列表降级（不展示落盘目标提示）
+    getProxyTargets()
+      .then((list) => setTargets(list ?? []))
+      .catch(() => setTargets([]));
   }, []);
 
   /** 综合视图下所有写操作都必须先落到具体节点，避免改错机器 */
@@ -154,6 +162,7 @@ export default function ManagerReverseProxy() {
       />
       <ServerStatusCard
         status={serverStatus}
+        targets={targets}
         settingDefault={settingDefault}
         onSetDefault={handleSetDefault}
       />

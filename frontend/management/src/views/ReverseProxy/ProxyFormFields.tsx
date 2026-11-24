@@ -8,6 +8,7 @@ import type { CertificateItem } from "@/types/certificate/response";
 import ProxyDomainField from "./ProxyDomainField";
 import ProxyUpstreamBinder from "./ProxyUpstreamBinder";
 import ProxyAuthFields from "./ProxyAuthFields";
+import { webServerTargetLabel } from "./ServerMeta";
 
 /** 网站类型选项 */
 const TYPE_OPTIONS = [
@@ -28,13 +29,6 @@ function targetWarning(targets: WebServerTarget[]): string | undefined {
   if (bad.length === 0) return undefined;
   const names = Array.from(new Set(bad.map((t) => t.display_name))).join("、");
   return `${names} 当前不可用（未运行或配置目录不可写），选中后会被拦截，请先启动服务`;
-}
-
-/** 目标展示名：容器形态标出容器名，便于同名服务多实例时区分 */
-function targetLabel(t: WebServerTarget): string {
-  return t.run_mode === "docker"
-    ? `${t.display_name}（容器 ${t.container}）`
-    : `${t.display_name}（宿主机）`;
 }
 
 /** 部署服务下拉的补充说明：编辑态沿用原目标，其余场景提示会即时写盘生效 */
@@ -99,7 +93,7 @@ export default function ProxyFormFields({
           disabled={isEdit}
           options={targets.map((t) => ({
             value: t.key,
-            label: `${targetLabel(t)}${t.running && t.writable ? "" : "（不可用）"}`,
+            label: `${webServerTargetLabel(t)}${t.running && t.writable ? "" : "（不可用）"}`,
           }))}
         />
       </Form.Item>

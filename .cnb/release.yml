@@ -66,5 +66,4 @@
           - 96C512G
       env: !reference [.env-cn, release]
       stages:
-        - !reference [.release-build-statistics-cnb]
         - !reference [.release-docker-statistics-cnb]

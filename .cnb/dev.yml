@@ -158,9 +158,6 @@ master:
           script: |
             set -e
             bash scripts/cnb/prepare-diag.sh
-        - !reference [.docker-statistics-frontend-install-cnb]
-        - !reference [.docker-statistics-frontend-compile-cnb]
-        - !reference [.docker-statistics-backend-compile-cnb]
         - !reference [.docker-statistics-push-cnb]
 
     # ── 流水线 ③ / ④：gvt 规范检查（后端、前端**各一条**独立流水线）──

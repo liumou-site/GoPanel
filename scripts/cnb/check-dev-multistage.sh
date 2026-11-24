@@ -80,6 +80,23 @@ if [ -f "./Dockerfile.statistics" ]; then
 else
 	bad "统计端 Dockerfile 缺失（需要 ./Dockerfile.statistics）—— 统计端镜像无从构建"
 fi
+# 2026-11-25：镜像改为多阶段源码构建（前端 + Go + 证书 + 运行时），
+# 且必须挂 BuildKit 缓存；否则每次构建都会重下依赖（静默性能回退）。
+if [ "$(grep -c '^FROM ' Dockerfile.statistics 2>/dev/null || true)" -ge 4 ]; then
+	ok "统计端 Dockerfile 为多阶段构建（前端 / Go / 证书 / 运行时）"
+else
+	bad "统计端 Dockerfile 不是多阶段（FROM 少于 4 个）—— 前端与 Go 应各自成层复用缓存"
+fi
+if grep -q -- '--mount=type=cache' Dockerfile.statistics 2>/dev/null; then
+	ok "统计端 Dockerfile 使用 BuildKit 缓存挂载（pnpm store / Go mod / Go build）"
+else
+	bad "统计端 Dockerfile 没有 --mount=type=cache —— 每次构建都会重下依赖"
+fi
+if grep -v '^[[:space:]]*#' scripts/cnb/docker-build-push.sh | grep -q 'DOCKER_BUILDKIT=1'; then
+	ok "docker-build-push.sh 开启 DOCKER_BUILDKIT（缓存挂载生效）"
+else
+	bad "docker-build-push.sh 未开启 DOCKER_BUILDKIT —— Dockerfile 里的 cache mount 会被忽略"
+fi
 for _ghost in .dockerignore .gvt/docker/config.toml .github/workflows/release-docker-image.yml; do
 	if [ -e "$_ghost" ]; then
 		bad "$_ghost 又出现了 —— Docker 镜像构建实现已于 2026-11-10 整体删除，不该保留任何入口"

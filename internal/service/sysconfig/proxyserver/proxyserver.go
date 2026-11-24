@@ -70,10 +70,15 @@ var (
 )
 
 // Detect 检测 nginx / openresty / caddy 的安装与运行状态。
+//
+// 两种安装形态都纳管：宿主机二进制/进程（原生）与 Docker 容器。
+// 容器形态经 servicemgr 的容器口径判定（含已停止容器），
+// 避免「容器里跑着 OpenResty、宿主机无任何痕迹」被误报为未安装。
 func Detect() proxyserverdata.Status {
+	containers := containerStatuses()
 	out := proxyserverdata.Status{}
 	for _, name := range servers {
-		st := detectServer(name)
+		st := mergeContainerStatus(name, detectServer(name), containers)
 		switch name {
 		case ServerNginx:
 			out.Nginx = st
@@ -86,7 +91,8 @@ func Detect() proxyserverdata.Status {
 	return out
 }
 
-// detectServer 检测单个服务：二进制存在（安装）与进程运行中。
+// detectServer 检测单个服务的原生形态：二进制存在（安装）与进程运行中。
+// 容器形态由 detect_container.go 的 mergeContainerStatus 合并。
 func detectServer(name string) proxyserverdata.ServerStatus {
 	return proxyserverdata.ServerStatus{
 		Installed: binaryExists(name),

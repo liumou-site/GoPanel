@@ -41,6 +41,24 @@ func (r *NodeBindRepo) ListByUpstreamUuids(upstreamUuids []string) (map[string][
 	return result, nil
 }
 
+// ListByNodeUuids 按节点反查绑定关系（节点 → 上游组）。
+// 用于定位「应用自动创建的后端节点被哪些上游引用」，空入参返回空结果。
+func (r *NodeBindRepo) ListByNodeUuids(nodeUuids []string) ([]*upstreamdata.NodeBind, error) {
+	rows := []*upstreamdata.NodeBind{}
+	if len(nodeUuids) == 0 {
+		return rows, nil
+	}
+	dbx, err := store.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	if err := dbx.Model(&upstreamdata.NodeBind{}).
+		Where(`node_uuid IN ?`, nodeUuids).Order(`id ASC`).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // CountByNodeUuids 统计各节点被绑定的上游数（删除节点前的占用检查）。
 func (r *NodeBindRepo) CountByNodeUuids(nodeUuids []string) (map[string]int64, error) {
 	result := map[string]int64{}

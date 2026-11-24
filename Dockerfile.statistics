@@ -1,10 +1,14 @@
 # ============================================================
-#  GoPanel 统计端镜像（仅 linux/arm64）
+#  GoPanel 统计端镜像（仅 linux/arm64，源码多阶段构建）
+#
+#  不使用 `# syntax=` 指令：避免隐式从 Docker Hub 拉 frontend 镜像；
+#  BuildKit 内置 frontend 已支持 RUN --mount=type=cache。
 #
 #  统计端自 2026-11-17 起是独立入口 / 独立镜像：
 #    · 源码入口 cmd/statistics（公共统计页 + /api/statistics/*）；
-#    · 本镜像只装统计端二进制，**不装面板**，默认入口即统计端；
-#    · 组织自托管 arm64 构建机直接 `docker build`，不用 buildx；
+#    · 镜像由普通 `docker build` 在 arm64 构建机产出，Dockerfile 内
+#      完成前端构建与 Go 编译（BuildKit 缓存挂载加速，无 buildx / QEMU）；
+#    · 不再依赖宿主机预编译的 GoPanel-statistics-linux-arm64 二进制；
 #    · 统计端**不产出二进制发布**，只以本镜像交付（Release 附件只有面板）。
 #
 #  标签策略（scripts/cnb/docker-build-push.sh）：
@@ -14,17 +18,66 @@
 #    tag 线  → :statistics-latest + :statistics-<版本号> 双标签
 # ============================================================
 
-# 基础镜像统一走组织制品库（https://cnb.cool/liumou_site/docker 的 alpine:latest）：
+# 基础镜像统一走组织制品库（https://cnb.cool/liumou_site/docker）：
 #   · 构建前需 `docker login docker.cnb.cool`（CI 由 docker-build-push.sh 自动登录）；
-#   · 脚本侧可用 ALPINE_IMAGE / --build-arg BASE_IMAGE 覆盖（见 scripts/cnb/image-env.sh）；
-#   · 不再默认 docker.io 的官方简名：内网 / 限流场景下会拉不到或被拖慢。
+#   · 脚本侧可用 ALPINE_IMAGE / NODE_IMAGE / GOLANG_IMAGE 覆盖（见 scripts/cnb/image-env.sh）。
 ARG BASE_IMAGE=docker.cnb.cool/liumou_site/docker/alpine:latest
+ARG NODE_IMAGE=docker.cnb.cool/liumou_site/docker/node:latest
+ARG GOLANG_IMAGE=docker.cnb.cool/liumou_site/gvt/check-go:latest
+
+# ---- 阶段一：统计站前端（pnpm install + vite build）----
+# Node 镜像自带 pnpm，直接调用即可；pnpm store 走 BuildKit 缓存挂载，
+# 重复构建不重下依赖，缓存只命中构建机本地 builder，不进入最终镜像层。
+FROM ${NODE_IMAGE} AS web
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+ENV npm_config_registry=${NPM_REGISTRY}
+WORKDIR /web
+COPY frontend/statistics/package.json frontend/statistics/pnpm-lock.yaml ./
+RUN --mount=type=cache,target=/pnpm-store \
+    pnpm install --frozen-lockfile --store-dir /pnpm-store
+COPY frontend/statistics/ ./
+RUN --mount=type=cache,target=/pnpm-store pnpm build
+
+# ---- 阶段二：统计端 Go 二进制（go mod + go build）----
+# GOMODCACHE / GOCACHE 各自挂缓存：模块下载与编译结果跨构建复用。
+# GOARCH 不显式指定：构建机本身就是 arm64，Go 按原生架构编译，不做跨架构模拟。
+FROM ${GOLANG_IMAGE} AS build
+ARG BUILD_VERSION=dev
+ARG BUILD_CHANNEL=dev
+ARG BUILD_DATE=unknown
+ARG GIT_COMMIT=unknown
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOMODCACHE=/go/pkg/mod \
+    GOCACHE=/root/.cache/go-build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go mod download all
+COPY . .
+# go:embed 需要 dist 目录存在；用前端阶段产物覆盖仓库占位文件
+COPY --from=web /web/dist ./frontend/statistics/dist
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    mkdir -p /out \
+    && go build -trimpath \
+      -ldflags "-s -w \
+        -X cnb.cool/liumou178/GoPanel/internal/bootstrap.buildTime=${BUILD_DATE} \
+        -X cnb.cool/liumou178/GoPanel/internal/bootstrap.buildDate=${BUILD_DATE} \
+        -X cnb.cool/liumou178/GoPanel/internal/bootstrap.buildCommit=${GIT_COMMIT} \
+        -X cnb.cool/liumou178/GoPanel/internal/bootstrap.buildVersion=${BUILD_VERSION} \
+        -X cnb.cool/liumou178/GoPanel/internal/bootstrap.buildChannel=${BUILD_CHANNEL} \
+        -X cnb.cool/liumou178/GoPanel/internal/bootstrap.buildPackage=free" \
+      -o /out/GoPanel-statistics ./cmd/statistics
+
+# ---- 阶段三：运行期证书 / 时区（alpine 下 apk 装一次，不进 Go 构建层）----
 FROM ${BASE_IMAGE} AS certs
 RUN apk add --no-cache ca-certificates tzdata
 
+# ---- 阶段四：运行时（只带二进制 + 证书时区，非 root）----
 FROM ${BASE_IMAGE}
-ARG TARGETARCH=arm64
-COPY GoPanel-statistics-linux-${TARGETARCH} /app/GoPanel-statistics
+COPY --from=build /out/GoPanel-statistics /app/GoPanel-statistics
 COPY --from=certs /etc/ssl/certs /etc/ssl/certs
 COPY --from=certs /usr/share/zoneinfo /usr/share/zoneinfo
 

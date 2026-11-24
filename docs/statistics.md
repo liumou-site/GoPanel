@@ -40,6 +40,11 @@ go build -o GoPanel-statistics ./cmd/statistics
 `docker.cnb.cool/liumou178/gopanel`，以 `statistics-` 前缀 tag 区分；
 客户端只发二进制，不构建 Docker 镜像。
 
+镜像由仓库根的 `Dockerfile.statistics` **多阶段从源码构建**：统计站前端
+（pnpm + vite）与统计端 Go 二进制都在镜像内完成，构建机不需要预先编译
+`GoPanel-statistics-linux-arm64`；pnpm store、Go 模块与编译缓存走 BuildKit
+缓存挂载，重复构建不会每次重下依赖（不进入最终镜像层）。
+
 镜像**以普通用户运行**（`USER gopanel`，uid/gid 默认 1000，基础镜像来自组织制品库
 `docker.cnb.cool/liumou_site/docker/alpine:latest`）：不需要任何特权，也就没有 root 身份。
 因此部署时 bind mount 的宿主机目录属主必须与运行身份一致（`chown -R 1000:1000`），

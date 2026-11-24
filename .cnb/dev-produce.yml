@@ -320,49 +320,23 @@
       "${ATTACHMENTS_IMAGE:-docker.cnb.cool/liumou_site/docker/attachments:latest}"
 
 # ============================================================
-#  统计端 docker 制品构建片段（2026-11-17）
+#  统计端 docker 制品构建片段（2026-11-25：多阶段源码构建）
 #
 #  ── 口径 ────────────────────────────────────────────────────
 #  · 客户端只发二进制，**不构建 Docker 镜像**；统计端是唯一容器制品；
 #  · **只构建 linux/arm64**：组织构建机本身是 arm64，直接 `docker build`，
 #    不创建 buildx builder、不产出 manifest list（scripts/cnb/docker-build-push.sh）；
-#  · 本线只编统计站前端 + 统计端后端，避免重复构建客户端产物；
-#  · 后端编译带 BINARY_PACK=0：镜像只需裸二进制（COPY 进镜像），不打 tar.gz；
+#  · 前端 / 后端编译都在 Dockerfile.statistics 里完成（BuildKit 缓存挂载），
+#    本线不再提前产出统计端裸二进制；
 #  · push 线打滚动 **statistics-dev** 标签；tag 线打 :statistics-latest +
 #    :statistics-<版本> 双标签（见 release-stages）。
 # ============================================================
-.docker-statistics-frontend-install-cnb: &docker-statistics-frontend-install-cnb
-  name: 前端依赖安装（统计站）
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    env FRONTEND_DIRS=frontend/statistics \
-      bash scripts/cnb/stage-time.sh "前端依赖安装（统计站）" bash scripts/cnb/frontend-install.sh
-
-.docker-statistics-frontend-compile-cnb: &docker-statistics-frontend-compile-cnb
-  name: 前端编译（统计站）
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    bash scripts/cnb/stage-time.sh "前端编译（统计站）" \
-      env FRONTEND_APPS=frontend/statistics BINARY_SKIP_BACKEND=1 bash scripts/cnb/build-binaries.sh
-
-.docker-statistics-backend-compile-cnb: &docker-statistics-backend-compile-cnb
-  name: 后端编译（统计端，arm64）
-  script: |
-    set -e
-    . scripts/cnb/mirror-env.sh
-    bash scripts/cnb/stage-time.sh "后端编译（统计端 arm64）" \
-      env BINARY_TARGET=statistics TARGET_PLATFORMS=arm64 \
-        BINARY_SKIP_FRONTEND=1 BINARY_PACK=0 bash scripts/cnb/build-binaries.sh
-
 .docker-statistics-push-cnb: &docker-statistics-push-cnb
   name: docker 构建推送（统计端）
   script: |
     set -eu
     . scripts/cnb/mirror-env.sh
     . scripts/cnb/image-env.sh
-    [ -f dist/GoPanel-statistics-linux-arm64 ] || { echo "缺少统计端 arm64 裸二进制 —— 编译段必须 BINARY_PACK=0" >&2; exit 1; }
     bash scripts/cnb/stage-time.sh "构建并推送统计端镜像（arm64 → ${STATISTICS_TAG_PREFIX}dev）" \
       bash scripts/cnb/docker-build-push.sh statistics "$STATISTICS_IMAGE:${STATISTICS_TAG_PREFIX}dev"
 

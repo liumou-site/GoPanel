@@ -92,10 +92,16 @@ export interface ProxyDetailResult {
 
 /** 单个网站服务（nginx / openresty / caddy）的安装运行状态 */
 export interface ProxyServiceItem {
-  /** 下行数据：是否已安装 */
+  /** 下行数据：是否已安装（宿主机二进制或容器存在） */
   installed: boolean;
-  /** 下行数据：是否运行中 */
+  /** 下行数据：是否运行中（宿主机进程或容器 running） */
   running: boolean;
+  /** 下行数据：运行形态 native / docker（空 = 未安装） */
+  run_mode?: string;
+  /** 下行数据：容器名（docker 形态） */
+  container?: string;
+  /** 下行数据：容器镜像（docker 形态，版本参考） */
+  image?: string;
 }
 
 /** 网站服务状态 + 默认服务结果 */

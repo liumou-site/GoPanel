@@ -29,3 +29,44 @@ func (s *Service) NativeStatus(name string) *servicemgrdata.Status {
 	}
 	return s.statusOf(entry, nil, ``)
 }
+
+// ContainerStatuses 批量查询清单内服务的容器形态状态（未命中容器不出现在结果中）。
+//
+// 面向「只要判定是否以容器运行」的调用方（如网站管理页的服务检测）：
+// 只列一次容器，不走配置/站点解析（那些要逐个读挂载与 Docker API，成本高）。
+// 已停止的容器同样计入（Installed=true / Running=false），与 statusOf 的
+// 容器口径一致：服务装在哪、跑没跑，是两个独立事实。
+func (s *Service) ContainerStatuses(names []string) map[string]*servicemgrdata.Status {
+	out := make(map[string]*servicemgrdata.Status, len(names))
+	if len(names) == 0 {
+		return out
+	}
+	items := s.listAllContainers()
+	if len(items) == 0 {
+		return out
+	}
+	for _, name := range names {
+		entry := findEntry(name)
+		if entry == nil {
+			continue
+		}
+		cands := matchContainers(items, entry.ImageHints)
+		selected := selectContainer(cands, ``)
+		if selected == nil {
+			continue
+		}
+		out[name] = &servicemgrdata.Status{
+			Name:        entry.Name,
+			DisplayName: entry.DisplayName,
+			Description: entry.Description,
+			Installed:   true,
+			Running:     selected.State == `running`,
+			ActiveState: string(selected.State),
+			Unit:        containerNameOf(selected),
+			RunMode:     servicemgrdata.ModeDocker,
+			Container:   containerInfoOf(selected),
+			Containers:  candidateList(cands),
+		}
+	}
+	return out
+}

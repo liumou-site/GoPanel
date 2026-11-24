@@ -190,9 +190,9 @@ export default function InstalledCard({
             rel="noreferrer noopener"
             title={`通过反向代理打开 ${url}`}
           >
-            {/* 域名访问（反向代理绑定）：https 绿 / http 蓝 */}
+            {/* 域名访问（后端节点/上游被反向代理绑定）：https 绿 / http 蓝 */}
             <Tag color={url.startsWith("https://") ? "green" : "blue"}>
-              {url.replace(/^https?:\/\//, "")}
+              域名：{url.replace(/^https?:\/\//, "")}
             </Tag>
           </a>
         ))}
