@@ -2,25 +2,9 @@
  * 安装向导第 1 步：应用信息、版本类型（渠道）选择与安装参数表单。
  * 表单实例由 InstallDrawer 创建并传入（规范：窗体组件不自建 form）。
  */
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Input,
-  Radio,
-  Space,
-  Switch,
-  Tag,
-  Tooltip,
-  Typography,
-} from "antd";
+import { Alert, Radio, Space, Switch, Tag, Tooltip, Typography } from "antd";
 import type { FormInstance } from "antd";
-import {
-  DeleteOutlined,
-  LinkOutlined,
-  ShopOutlined,
-  UserOutlined,
-} from "@ant-design/icons";
+import { LinkOutlined, ShopOutlined, UserOutlined } from "@ant-design/icons";
 import type { StoreAppItem } from "@/types/store/response";
 import type { StoreAppPermissions, StoreChannel } from "@/types/store/options";
 import type { DatabaseOption } from "@/types/database/response";
@@ -34,7 +18,9 @@ import {
 } from "@/utils/storeChannel";
 import ChannelImagePreview from "./ChannelImagePreview";
 import DynamicOptionForm, { visibleStoreOptions } from "./DynamicOptionForm";
+import ExtraEnvSection from "./ExtraEnvSection";
 import InstallAISection from "./InstallAISection";
+import { splitImageOptions } from "./installOptionOrder";
 import InstallDatabaseSection from "./InstallDatabaseSection";
 import InstallMountSection, { type MountInputRow } from "./InstallMountSection";
 import InstallPermissionNotice from "./InstallPermissionNotice";
@@ -119,6 +105,11 @@ export default function InstallParamsStep({
   permissionsConfirmed,
   onPermissionsConfirmedChange,
 }: InstallParamsStepProps) {
+  // 镜像源参数先于「安装版本」展示：先选源，再看该源下可选的 tag
+  const { image: imageOptions, rest: restOptions } = splitImageOptions(
+    visibleStoreOptions(detail),
+    resolveStoreChannel(channelList, channel)?.image || "",
+  );
   return (
     <>
       <Space size={4} wrap style={{ marginBottom: 12 }}>
@@ -180,7 +171,17 @@ export default function InstallParamsStep({
           </Radio.Group>
         </>
       ) : null}
+      <DynamicOptionForm
+        options={imageOptions}
+        form={form}
+        customKeys={customKeys}
+        onToggleCustom={onToggleCustom}
+        showGroupHeader={false}
+      />
       <StoreRepoTags
+        appId={appId}
+        channel={channel}
+        form={form}
         detail={detail}
         version={version}
         onVersionChange={onVersionChange}
@@ -194,7 +195,7 @@ export default function InstallParamsStep({
         form={form}
       />
       <DynamicOptionForm
-        options={visibleStoreOptions(detail)}
+        options={restOptions}
         form={form}
         customKeys={customKeys}
         onToggleCustom={onToggleCustom}
@@ -223,65 +224,12 @@ export default function InstallParamsStep({
         options={detail.options || []}
       />
       <InstallMountSection rows={mountRows} onChange={onMountRowsChange} />
-      <div className="store-form-group">自定义环境变量</div>
-      <Checkbox
-        checked={extraEnvEnabled}
-        onChange={(e) => onExtraEnvEnabledChange(e.target.checked)}
-      >
-        <span style={{ fontSize: 12 }}>
-          添加自定义环境变量（写入 .env 并注入容器，如
-          <code>TZ</code>、<code>JVM_OPTS</code> 等应用未声明的变量）
-        </span>
-      </Checkbox>
-      {extraEnvEnabled && (
-        <div style={{ margin: "8px 0 4px" }}>
-          {extraEnvRows.map((row, idx) => (
-            <Space
-              key={idx}
-              style={{ display: "flex", marginBottom: 4 }}
-              align="baseline"
-            >
-              <Input
-                style={{ width: 200 }}
-                placeholder="变量名，如 TZ"
-                value={row.name}
-                onChange={(e) => {
-                  const next = [...extraEnvRows];
-                  next[idx] = { ...next[idx], name: e.target.value };
-                  onExtraEnvRowsChange(next);
-                }}
-              />
-              <Input
-                style={{ width: 280 }}
-                placeholder="变量值"
-                value={row.value}
-                onChange={(e) => {
-                  const next = [...extraEnvRows];
-                  next[idx] = { ...next[idx], value: e.target.value };
-                  onExtraEnvRowsChange(next);
-                }}
-              />
-              <Button
-                size="small"
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() =>
-                  onExtraEnvRowsChange(extraEnvRows.filter((_, i) => i !== idx))
-                }
-              />
-            </Space>
-          ))}
-          <Button
-            size="small"
-            onClick={() =>
-              onExtraEnvRowsChange([...extraEnvRows, { name: "", value: "" }])
-            }
-          >
-            添加变量
-          </Button>
-        </div>
-      )}
+      <ExtraEnvSection
+        enabled={extraEnvEnabled}
+        onEnabledChange={onExtraEnvEnabledChange}
+        rows={extraEnvRows}
+        onRowsChange={onExtraEnvRowsChange}
+      />
       <Space style={{ marginTop: 8 }}>
         <span>安装后自动启动：</span>
         <Switch checked={autoStart} onChange={onAutoStartChange} />

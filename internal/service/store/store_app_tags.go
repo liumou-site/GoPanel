@@ -18,6 +18,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +30,35 @@ import (
 
 // storeAppTagRefreshing 正在后台刷新快照的应用（避免并发请求重复触发同一轮刷新）。
 var storeAppTagRefreshing sync.Map
+
+// AppRepoTagsWithImage 按安装向导当前选择的镜像地址取版本列表。
+// 镜像源参数变化后刷新必须以新源为准：应用快照不区分镜像源，这里直接查
+// 所选镜像所在仓库，成功结果也不覆盖默认镜像的快照。
+func (s *StoreService) AppRepoTagsWithImage(id uint, image string) (*StoreRepoTagsResult, error) {
+	image = strings.TrimSpace(image)
+	if image == `` {
+		return s.AppRepoTags(id, false)
+	}
+	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
+	if err != nil {
+		return nil, err
+	}
+	if StoreIsOfflineApp(app) {
+		return nil, fmt.Errorf("%w: 离线导入的应用不走平台版本列表，请按离线包版本安装", berrors.ErrInvalidInput)
+	}
+	spec, specErr := ParseStoreApp([]byte(app.Spec))
+	if specErr != nil {
+		return nil, fmt.Errorf(`应用描述解析失败: %w`, specErr)
+	}
+	if storeAppVersionType(app, spec, ``) != StoreTypeDocker {
+		return nil, fmt.Errorf("%w: 仅容器应用支持按镜像源刷新版本", berrors.ErrInvalidInput)
+	}
+	result, err := storeImageRefTags(image)
+	if err != nil {
+		return nil, err
+	}
+	return limitStoreRepoTags(result), nil
+}
 
 // AppRepoTags 拉取应用的平台版本列表（本地快照优先，过期后台刷新）。
 // force=true 跳过本地快照同步重新取数：镜像源切换后手动刷新、或上一次因瞬时

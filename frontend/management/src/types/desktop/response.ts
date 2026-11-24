@@ -109,3 +109,33 @@ export interface DesktopSetupResult {
   /** 同步回带的计划 */
   plan: DesktopSetupPlan;
 }
+
+/** 远程桌面连接参数（GET /desktop/config） */
+export interface DesktopConfig {
+  /** 是否启用远程桌面 */
+  enabled: boolean;
+  /** X11 显示号（:0、:1 …） */
+  display: string;
+  /** 采集地址（面板视角，本机 host:port） */
+  vnc_addr: string;
+  /** guacd 视角采集地址（留空沿用 vnc_addr） */
+  vnc_addr_for_guacd: string;
+  /** guacd 地址 */
+  guacd_addr: string;
+  /** 未监听时是否由面板拉起 x11vnc */
+  auto_start_vnc: boolean;
+  /** 是否已配置 VNC 口令（不回传明文） */
+  vnc_password_set: boolean;
+}
+
+/** 保存连接参数（POST /desktop/config） */
+export interface DesktopConfigUpdate {
+  enabled: boolean;
+  display: string;
+  vnc_addr: string;
+  vnc_addr_for_guacd: string;
+  guacd_addr: string;
+  auto_start_vnc: boolean;
+  /** 留空/不传 = 不修改 */
+  vnc_password?: string;
+}

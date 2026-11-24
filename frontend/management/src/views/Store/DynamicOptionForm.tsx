@@ -181,6 +181,7 @@ export default function DynamicOptionForm({
   form,
   customKeys,
   onToggleCustom,
+  showGroupHeader = true,
 }: {
   options: StoreOption[]; /** 动态参数选项列表（必填） */
   form: ReturnType<typeof Form.useForm>[0]; /** 父组件传入的表单实例（必填） */
@@ -189,13 +190,16 @@ export default function DynamicOptionForm({
     key: string,
     enabled: boolean,
   ) => void; /** 切换自定义取值 */
+  showGroupHeader?: boolean; /** 是否展示分组标题（拆分渲染时避免重复「基础参数」） */
 }) {
   const groups = groupOptions(options, false);
   return (
     <Form form={form} layout="vertical" size="middle">
       {groups.map(([groupName, list]) => (
         <div key={groupName}>
-          <div className="store-form-group">{groupName}</div>
+          {showGroupHeader ? (
+            <div className="store-form-group">{groupName}</div>
+          ) : null}
           {list.map((opt) => (
             <div key={opt.key}>
               <Form.Item

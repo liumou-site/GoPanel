@@ -20,5 +20,8 @@ func TestMain(m *testing.M) {
 		// 测试里发起的 http 请求（制品库 tag / 平台 tag 探测桩）残留的
 		// 请求取消协程，随连接关闭自然退出，与本包业务 goroutine 无关。
 		goleak.IgnoreTopFunction("net/http.setRequestCancel.func4"),
+		// 测试库连接池的内部清理/补充协程，随库关闭退出。
+		goleak.IgnoreAnyFunction("database/sql.(*DB).connectionCleaner"),
+		goleak.IgnoreAnyFunction("database/sql.(*DB).connectionOpener"),
 	)
 }

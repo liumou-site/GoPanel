@@ -13,12 +13,14 @@
  * 「应用注册的版本」，只提示不阻断安装。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AutoComplete, Button, Spin, Tag, Typography } from "antd";
+import { Alert, AutoComplete, Button, Form, Spin, Tag, Typography } from "antd";
+import type { FormInstance } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import type { StoreAppItem, StoreRepoTagsResult } from "@/types/store/response";
 import { getStoreAppTags } from "@/api/store";
 import { reportError } from "@/utils/error";
 import { formatRelativeTime } from "@/utils/format";
+import { useStoreImageSource } from "./storeImageSource";
 
 const platformLabels: Record<string, string> = {
   github: "GitHub",
@@ -27,6 +29,12 @@ const platformLabels: Record<string, string> = {
 };
 
 interface StoreRepoTagsProps {
+  /** 应用 ID（解析当前镜像源用） */
+  appId: number;
+  /** 当前渠道（解析当前镜像源用） */
+  channel: string;
+  /** 安装参数表单（镜像源等参数参与地址渲染） */
+  form: FormInstance;
   detail: StoreAppItem;
   /** 当前选中的版本 tag（空 = 使用应用注册版本） */
   version: string;
@@ -42,6 +50,9 @@ interface StoreRepoTagsProps {
 }
 
 export default function StoreRepoTags({
+  appId,
+  channel,
+  form,
   detail,
   version,
   onVersionChange,
@@ -59,6 +70,9 @@ export default function StoreRepoTags({
   // 手动刷新时保留仍然有效的已选版本；用 ref 读取，避免把 version 放进请求依赖
   const versionRef = useRef(version);
   versionRef.current = version;
+  // 表单值（镜像源等参数）变化时重新解析实际镜像，换了源就重新拉 tag
+  const values = Form.useWatch([], form);
+  const watchKey = JSON.stringify(values || {});
   const requestSeq = useRef(0);
   const mounted = useRef(true);
   useEffect(
@@ -82,7 +96,7 @@ export default function StoreRepoTags({
       const seq = ++requestSeq.current;
       setLoading(true);
       setError("");
-      getStoreAppTags(detail.id, force)
+      getStoreAppTags(detail.id, force, imageRef.current)
         .then((res) => {
           if (!mounted.current || seq !== requestSeq.current) return;
           setResult(res);
@@ -108,9 +122,21 @@ export default function StoreRepoTags({
     [supported, detail.id, onVersionChange, rolling],
   );
 
+  const { imageRef, refresh } = useStoreImageSource({
+    appId,
+    channel,
+    form,
+    versionRef,
+    watchKey,
+    enabled: supported && !rolling,
+    onSourceChange: () => load(false),
+  });
+
+  // 滚动标签 / 不支持版本列表：无需解析镜像源，直接走 load（滚动渠道会清理选择）
   useEffect(() => {
+    if (supported && !rolling) return;
     load(false);
-  }, [load]);
+  }, [load, supported, rolling]);
 
   if (!supported && !rolling) return null;
   if (rolling) {
@@ -187,7 +213,10 @@ export default function StoreRepoTags({
           size="small"
           icon={<ReloadOutlined />}
           loading={loading}
-          onClick={() => load(true)}
+          onClick={async () => {
+            await refresh();
+            load(true);
+          }}
           style={{ marginLeft: 8 }}
           title="立即重新获取版本列表并更新本地快照（切换镜像源或列表过期时用）"
         >

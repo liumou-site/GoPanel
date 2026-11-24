@@ -11,6 +11,8 @@
 import { request, requestBlob } from "./client";
 import type { SSHTerminalAccess } from "@/types/ssh/terminal";
 import type {
+  DesktopConfig,
+  DesktopConfigUpdate,
   DesktopStatus,
   DesktopTicket,
   DesktopSetupPlan,
@@ -39,6 +41,23 @@ export function createDesktopTicket() {
   return request<DesktopTicket>({
     url: "/desktop/ticket",
     method: "POST",
+  });
+}
+
+/** 读取远程桌面连接参数（采集地址 / guacd 地址 / 自动拉起等） */
+export function getDesktopConfig() {
+  return request<DesktopConfig>({
+    url: "/desktop/config",
+    method: "GET",
+  });
+}
+
+/** 保存远程桌面连接参数（写入 config.toml 的 [desktop] 段并热应用） */
+export function saveDesktopConfig(data: DesktopConfigUpdate) {
+  return request<DesktopConfig>({
+    url: "/desktop/config",
+    method: "POST",
+    data,
   });
 }
 

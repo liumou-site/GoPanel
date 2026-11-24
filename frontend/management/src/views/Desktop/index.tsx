@@ -14,6 +14,7 @@ import {
   ReloadOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
+  SlidersOutlined,
 } from "@ant-design/icons";
 import PageTitle from "@/components/PageTitle";
 import { createDesktopTicket } from "@/api/desktop";
@@ -24,12 +25,14 @@ import StatusCards from "./StatusCards";
 import SetupHints from "./SetupHints";
 import DocsBanner from "./DocsBanner";
 import QuickSetupModal from "./QuickSetupModal";
+import ConnectionConfigModal from "./ConnectionConfigModal";
 import "./desktop.css";
 
 export default function DesktopManager() {
   const { status, access, loading, load } = useDesktop();
   const [opening, setOpening] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
 
   /** 按钮不可用原因（null 表示可点击） */
   const blockedReason = useMemo(() => {
@@ -134,6 +137,13 @@ export default function DesktopManager() {
         <div className="desktop-hero-action">
           <Button
             size="large"
+            icon={<SlidersOutlined />}
+            onClick={() => setConfigOpen(true)}
+          >
+            连接参数
+          </Button>
+          <Button
+            size="large"
             icon={<SettingOutlined />}
             onClick={() => setQuickOpen(true)}
             className="desktop-quick-button"
@@ -179,6 +189,11 @@ export default function DesktopManager() {
         open={quickOpen}
         onClose={() => setQuickOpen(false)}
         onDone={load}
+      />
+      <ConnectionConfigModal
+        open={configOpen}
+        onClose={() => setConfigOpen(false)}
+        onSaved={load}
       />
     </div>
   );

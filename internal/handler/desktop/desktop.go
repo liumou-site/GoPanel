@@ -29,6 +29,8 @@ func New() *Handler { return &Handler{} }
 func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(`status`, h.Status)
 	g.GET(`access`, h.Access)
+	g.GET(`config`, h.Config)
+	g.POST(`config`, h.SaveConfig)
 	g.POST(`ticket`, h.Ticket)
 }
 

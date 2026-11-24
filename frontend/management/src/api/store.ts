@@ -128,12 +128,16 @@ export function previewStoreChannelImage(
  * 拉取应用版本 tag 列表（最新在前）。
  * force=true 跳过服务端 60 秒缓存重新获取：切换镜像源后手动刷新、
  * 或上一次因瞬时网络异常拿到失败结果时使用。
+ * image 非空时按该镜像地址实时取数（镜像源参数变化后必须查新仓库）。
  */
-export function getStoreAppTags(id: number, force = false) {
+export function getStoreAppTags(id: number, force = false, image = "") {
+  const params: Record<string, string | number> = {};
+  if (force) params.force = 1;
+  if (image) params.image = image;
   return request<StoreRepoTagsResult>({
     url: `/store/apps/${id}/tags`,
     method: "GET",
-    params: force ? { force: 1 } : undefined,
+    params: Object.keys(params).length > 0 ? params : undefined,
   });
 }
 

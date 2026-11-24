@@ -5773,6 +5773,82 @@
                 }
             }
         },
+        "/desktop/config": {
+            "get": {
+                "description": "返回当前生效的采集地址、guacd 地址、guacd 视角采集地址与自动拉起开关；口令只返回是否已设置",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktop"
+                ],
+                "summary": "读取远程桌面连接参数",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/desktop.ConfigView"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "校验并写入 config.toml 的 [desktop] 段，随后热加载；采集地址变化会回收旧 x11vnc，下一次连接按新端口重新拉起",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktop"
+                ],
+                "summary": "保存远程桌面连接参数",
+                "parameters": [
+                    {
+                        "description": "连接参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/desktop.ConfigUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/desktop.ConfigView"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/desktop/setup": {
             "post": {
                 "description": "创建执行内嵌桌面适配脚本（多发行版装包：X11 桌面 / x11vnc）、校验 guacd（应用商店提供，缺失则任务报错并引导安装）、启用系统服务并写入 [desktop] 配置的后台任务，返回任务 ID 供实时日志轮询",
@@ -14845,6 +14921,12 @@
                         "description": "立即刷新（true / 1：忽略本地快照同步重新取数，切换镜像源或网络恢复后重试）",
                         "name": "force",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "当前选择的完整镜像地址（含镜像源）；传了就按该仓库实时取数，不回落到应用默认镜像的快照",
+                        "name": "image",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -19321,6 +19403,59 @@
                 },
                 "share": {
                     "description": "Share 是否参与数据共享",
+                    "type": "boolean"
+                }
+            }
+        },
+        "desktop.ConfigUpdate": {
+            "type": "object",
+            "properties": {
+                "auto_start_vnc": {
+                    "type": "boolean"
+                },
+                "display": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "guacd_addr": {
+                    "type": "string"
+                },
+                "vnc_addr": {
+                    "type": "string"
+                },
+                "vnc_addr_for_guacd": {
+                    "type": "string"
+                },
+                "vnc_password": {
+                    "description": "VNCPassword nil=不修改；空串=清除；非空=设置为该值。",
+                    "type": "string"
+                }
+            }
+        },
+        "desktop.ConfigView": {
+            "type": "object",
+            "properties": {
+                "auto_start_vnc": {
+                    "type": "boolean"
+                },
+                "display": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "guacd_addr": {
+                    "type": "string"
+                },
+                "vnc_addr": {
+                    "type": "string"
+                },
+                "vnc_addr_for_guacd": {
+                    "type": "string"
+                },
+                "vnc_password_set": {
                     "type": "boolean"
                 }
             }

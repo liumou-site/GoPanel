@@ -168,7 +168,7 @@ func stepWriteConfig(_ context.Context, r *tasksvc.Runner) error {
 		return nil
 	}
 	r.Logf(`备份并写入配置：%s`, path)
-	if err := mergeDesktopConfig(path); err != nil {
+	if err := mergeDesktopConfig(path, defaultDesktopValues, true); err != nil {
 		return fmt.Errorf(`写入 [desktop] 配置失败：%w`, err)
 	}
 	r.Logf(`✓ 配置已写入，热加载运行参数`)

@@ -1068,6 +1068,41 @@ definitions:
         description: Share 是否参与数据共享
         type: boolean
     type: object
+  desktop.ConfigUpdate:
+    properties:
+      auto_start_vnc:
+        type: boolean
+      display:
+        type: string
+      enabled:
+        type: boolean
+      guacd_addr:
+        type: string
+      vnc_addr:
+        type: string
+      vnc_addr_for_guacd:
+        type: string
+      vnc_password:
+        description: VNCPassword nil=不修改；空串=清除；非空=设置为该值。
+        type: string
+    type: object
+  desktop.ConfigView:
+    properties:
+      auto_start_vnc:
+        type: boolean
+      display:
+        type: string
+      enabled:
+        type: boolean
+      guacd_addr:
+        type: string
+      vnc_addr:
+        type: string
+      vnc_addr_for_guacd:
+        type: string
+      vnc_password_set:
+        type: boolean
+    type: object
   desktop.SetupRequest:
     properties:
       force:
@@ -7905,6 +7940,50 @@ paths:
       summary: 远程桌面访问白名单信息
       tags:
       - desktop
+  /desktop/config:
+    get:
+      description: 返回当前生效的采集地址、guacd 地址、guacd 视角采集地址与自动拉起开关；口令只返回是否已设置
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/desktop.ConfigView'
+              type: object
+      summary: 读取远程桌面连接参数
+      tags:
+      - desktop
+    post:
+      consumes:
+      - application/json
+      description: 校验并写入 config.toml 的 [desktop] 段，随后热加载；采集地址变化会回收旧 x11vnc，下一次连接按新端口重新拉起
+      parameters:
+      - description: 连接参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/desktop.ConfigUpdate'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/desktop.ConfigView'
+              type: object
+      summary: 保存远程桌面连接参数
+      tags:
+      - desktop
   /desktop/setup:
     post:
       consumes:
@@ -13858,6 +13937,10 @@ paths:
         in: query
         name: force
         type: boolean
+      - description: 当前选择的完整镜像地址（含镜像源）；传了就按该仓库实时取数，不回落到应用默认镜像的快照
+        in: query
+        name: image
+        type: string
       produces:
       - application/json
       responses:

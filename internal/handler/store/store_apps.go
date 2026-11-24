@@ -109,6 +109,7 @@ func (h *Handler) AppDetail(c *gin.Context) {
 // @Produce json
 // @Param id path int true "应用ID"
 // @Param force query boolean false "立即刷新（true / 1：忽略本地快照同步重新取数，切换镜像源或网络恢复后重试）"
+// @Param image query string false "当前选择的完整镜像地址（含镜像源）；传了就按该仓库实时取数，不回落到应用默认镜像的快照"
 // @Success 200 {object} response.Body{data=storesvc.StoreRepoTagsResult} "操作成功"
 // @Failure 400 {object} response.Body "离线应用 / 缺少可识别的项目地址"
 // @Router /store/apps/{id}/tags [get]
@@ -118,7 +119,14 @@ func (h *Handler) AppTags(c *gin.Context) {
 		return
 	}
 	force := c.Query("force") == "1" || strings.EqualFold(c.Query("force"), "true")
-	result, err := h.svc.AppRepoTags(id, force)
+	image := strings.TrimSpace(c.Query("image"))
+	var result *storesvc.StoreRepoTagsResult
+	var err error
+	if image != `` {
+		result, err = h.svc.AppRepoTagsWithImage(id, image)
+	} else {
+		result, err = h.svc.AppRepoTags(id, force)
+	}
 	if err != nil {
 		if errors.Is(err, berrors.ErrNotFound) {
 			response.NotFound(c, "应用不存在")
