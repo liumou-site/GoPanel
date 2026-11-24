@@ -1,22 +1,6 @@
 /** Docker 配置 Tab：daemon.json 编辑（镜像加速 / cgroup driver / 日志切割等）+ 守护进程重启 */
 import { useEffect, useState } from "react";
-import {
-  Button,
-  Card,
-  Col,
-  Collapse,
-  Divider,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Row,
-  Select,
-  Space,
-  Switch,
-  Tag,
-  Tooltip,
-} from "antd";
+import { Button, Card, Collapse, Divider, Form, Modal, Space } from "antd";
 import {
   PoweroffOutlined,
   ReloadOutlined,
@@ -29,19 +13,14 @@ import {
 } from "@/api/docker";
 import type { DockerDaemonStatus } from "@/types/docker/response";
 import { reportError } from "@/utils/error";
+import ConfigCommonFields from "./ConfigCommonFields";
 import ConfigIPv6Fields from "./ConfigIPv6Fields";
+import ConfigRuntimeFields from "./ConfigRuntimeFields";
 import DaemonRestartModal from "./DaemonRestartModal";
 import DaemonStatusAlert from "./DaemonStatusAlert";
-import DaemonVersionAlert from "./DaemonVersionAlert";
 import DaemonStatusTable from "./DaemonStatusTable";
-import DaemonStatusTag from "./DaemonStatusTag";
-import ConfigRuntimeFields from "./ConfigRuntimeFields";
-import {
-  STATUS_TABLE_NOTE,
-  buildSavePayload,
-  mirrorsRule,
-} from "./daemonConfigForm";
-import { itemTip } from "./daemonItemMeta";
+import DaemonVersionAlert from "./DaemonVersionAlert";
+import { STATUS_TABLE_NOTE, buildSavePayload } from "./daemonConfigForm";
 
 export default function ConfigTab() {
   const [form] = Form.useForm();
@@ -49,9 +28,6 @@ export default function ConfigTab() {
   const [saving, setSaving] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
   const [status, setStatus] = useState<DockerDaemonStatus | null>(null);
-
-  /** 取指定配置项的生效状态（无数据时返回 undefined，标签不渲染） */
-  const itemOf = (key: string) => status?.items?.find((it) => it.key === key);
 
   const load = async () => {
     setLoading(true);
@@ -165,101 +141,12 @@ export default function ConfigTab() {
         常用配置
       </Divider>
 
-      <Form form={form} layout="vertical" style={{ maxWidth: 720 }}>
-        <Form.Item
-          label="镜像加速"
-          name="registry-mirrors"
-          tooltip={itemTip("registry-mirrors")}
-          rules={[{ validator: mirrorsRule }]}
-        >
-          <Input.TextArea
-            rows={4}
-            placeholder={"https://docker.1ms.run\nhttps://docker.1panel.live"}
-          />
-        </Form.Item>
-
-        <Row gutter={16}>
-          <Col span={12}>
-            <Form.Item
-              label={
-                <Space>
-                  Cgroup Driver
-                  <DaemonStatusTag item={itemOf("cgroup-driver")} />
-                </Space>
-              }
-              name="cgroup-driver"
-              tooltip={itemTip("cgroup-driver")}
-            >
-              <Select
-                options={[
-                  { value: "systemd", label: "systemd" },
-                  { value: "cgroupfs", label: "cgroupfs" },
-                ]}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        <Row gutter={16}>
-          <Col span={12}>
-            <Form.Item
-              label="日志单文件大小"
-              name="log-max-size"
-              tooltip={itemTip("log-max-size")}
-            >
-              <Input placeholder="10m" />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              label="日志保留份数"
-              name="log-max-file"
-              tooltip={itemTip("log-max-file")}
-            >
-              <InputNumber min={1} max={100} style={{ width: "100%" }} />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        <Row gutter={16}>
-          <Col span={12}>
-            <Form.Item
-              label={
-                <Space>
-                  iptables
-                  <Tag>自动配置防火墙规则</Tag>
-                  {status?.firewall_backend ? (
-                    <Tooltip
-                      title={`引擎当前使用的防火墙后端：${status.firewall_backend}`}
-                    >
-                      <Tag color="blue">{status.firewall_backend}</Tag>
-                    </Tooltip>
-                  ) : null}
-                </Space>
-              }
-              name="iptables"
-              valuePropName="checked"
-              tooltip={itemTip("iptables")}
-            >
-              <Switch />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              label={
-                <Space>
-                  Live Restore
-                  <DaemonStatusTag item={itemOf("live-restore")} />
-                </Space>
-              }
-              name="live-restore"
-              valuePropName="checked"
-              tooltip={itemTip("live-restore")}
-            >
-              <Switch />
-            </Form.Item>
-          </Col>
-        </Row>
+      {/*
+        表单不再限宽：字段由 configGrid.ts 的响应式栅格排布（宽屏三列 / 中屏
+        两列 / 窄屏单列），与上方状态表同宽，右侧不留空带。
+      */}
+      <Form form={form} layout="vertical">
+        <ConfigCommonFields status={status} />
 
         <ConfigIPv6Fields status={status} />
 
@@ -267,6 +154,10 @@ export default function ConfigTab() {
           高级配置默认收起：存储驱动 / 地址池 / ulimit 这些改错会让 Docker
           起不来的项，不该和「日志保留几份」平铺在同一个视野里。收起不是隐藏 ——
           标题上直接写明「改错会让 Docker 起不来」，要用的人一眼找得到。
+
+          forceRender：面板收起时字段也要挂在表单上。否则没展开过就点保存，
+          validateFields() 拿不到这批字段，值为空会被后端当成「删掉这些键」，
+          一次保存就把用户既有的 data-root / 地址池抹掉。
         */}
         <Collapse
           ghost
@@ -275,6 +166,7 @@ export default function ConfigTab() {
             {
               key: "advanced",
               label: "高级配置（存储驱动 / 地址池 / 资源限制）",
+              forceRender: true,
               children: <ConfigRuntimeFields status={status} />,
             },
           ]}

@@ -28,6 +28,7 @@ import {
 } from "./daemonAdvancedFields";
 import DaemonStatusTag from "./DaemonStatusTag";
 import { itemTip } from "./daemonItemMeta";
+import { FIELD_COL, HALF_COL, ROW_GUTTER, WIDE_COL } from "./configGrid";
 
 export default function ConfigRuntimeFields({
   status,
@@ -77,8 +78,8 @@ export default function ConfigRuntimeFields({
         title="高级配置：改错会让 Docker 起不来"
         description="这里的存储驱动 / 地址池 / ulimit 都是「写错就不是配置不生效、而是全机容器停摆」的项，因此默认收起。保存时会在写盘前校验，重启前还会再预检一次；改动需重启 Docker 才会生效。"
       />
-      <Row gutter={16}>
-        <Col span={8}>
+      <Row gutter={ROW_GUTTER}>
+        <Col {...FIELD_COL}>
           <Form.Item
             label={
               <Space>
@@ -92,7 +93,7 @@ export default function ConfigRuntimeFields({
             <Input placeholder="/var/lib/docker" className="pm-mono" />
           </Form.Item>
         </Col>
-        <Col span={16}>
+        <Col {...WIDE_COL}>
           <Form.Item
             label={
               <Space>
@@ -108,8 +109,8 @@ export default function ConfigRuntimeFields({
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
-        <Col span={8}>
+      <Row gutter={ROW_GUTTER}>
+        <Col {...FIELD_COL}>
           <Form.Item
             label={
               <Space>
@@ -124,7 +125,7 @@ export default function ConfigRuntimeFields({
             <Input placeholder="10.20.0.0/16" />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col {...FIELD_COL}>
           <Form.Item
             label="子网前缀长度"
             name="default-address-pool-size"
@@ -139,7 +140,7 @@ export default function ConfigRuntimeFields({
             />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col {...FIELD_COL}>
           <Form.Item
             label={
               <Space>
@@ -158,8 +159,8 @@ export default function ConfigRuntimeFields({
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
-        <Col span={8}>
+      <Row gutter={ROW_GUTTER}>
+        <Col {...HALF_COL}>
           <Form.Item
             label="最大并行下载数"
             name="max-concurrent-downloads"
@@ -173,7 +174,7 @@ export default function ConfigRuntimeFields({
             />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col {...HALF_COL}>
           <Form.Item
             label="最大并行上传数"
             name="max-concurrent-uploads"
@@ -188,8 +189,8 @@ export default function ConfigRuntimeFields({
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
-        <Col span={12}>
+      <Row gutter={ROW_GUTTER}>
+        <Col {...HALF_COL}>
           <Form.Item
             label={
               <Space>
@@ -204,7 +205,7 @@ export default function ConfigRuntimeFields({
             <Input placeholder="1024/65535" />
           </Form.Item>
         </Col>
-        <Col span={12}>
+        <Col {...HALF_COL}>
           <Form.Item
             label="最大进程数（nproc）"
             name="ulimit-nproc"

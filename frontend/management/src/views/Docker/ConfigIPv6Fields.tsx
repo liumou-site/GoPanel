@@ -35,6 +35,7 @@ import { useStatusColors } from "@/hooks/useStatusColors";
 import DaemonStatusTag from "./DaemonStatusTag";
 import { itemVersionOf } from "./useDaemonVersion";
 import { itemTip } from "./daemonItemMeta";
+import { FIELD_COL, HALF_COL, ROW_GUTTER } from "./configGrid";
 
 /**
  * 地址池校验。
@@ -100,8 +101,8 @@ export default function ConfigIPv6Fields({
         title="开启后需重启 Docker 才生效"
         description="daemon 启用 IPv6 后，面板里新建的网络才能启用 IPv6 地址族。地址池建议用 ULA 私网段（如 fd00:abcd::/64），无需向运营商申请；关闭 IPv6 时会一并清除地址池与 ip6tables 配置。Docker 27 起 ip6tables 默认开启且无需 experimental，26 上启用 IPv6 相关能力则需同时打开 experimental。"
       />
-      <Row gutter={16}>
-        <Col span={8}>
+      <Row gutter={ROW_GUTTER}>
+        <Col {...FIELD_COL}>
           <Form.Item
             label={
               <Space>
@@ -116,7 +117,7 @@ export default function ConfigIPv6Fields({
             <Switch />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col {...FIELD_COL}>
           <Form.Item
             label="新建网络默认 IPv6"
             name="enable-ipv6"
@@ -126,7 +127,7 @@ export default function ConfigIPv6Fields({
             <Switch disabled={!ipv6} />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col {...FIELD_COL}>
           <Form.Item
             label={
               <Space>
@@ -145,8 +146,8 @@ export default function ConfigIPv6Fields({
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
-        <Col span={12}>
+      <Row gutter={ROW_GUTTER}>
+        <Col {...HALF_COL}>
           <Form.Item
             label="IPv6 地址池"
             name="fixed-cidr-v6"
@@ -161,7 +162,7 @@ export default function ConfigIPv6Fields({
             />
           </Form.Item>
         </Col>
-        <Col span={12}>
+        <Col {...HALF_COL}>
           <Form.Item
             label={
               <Space>

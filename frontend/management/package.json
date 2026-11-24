@@ -1,7 +1,7 @@
 {
   "name": "gopanel-management",
   "private": true,
-  "version": "0.13.6",
+  "version": "0.13.7",
   "type": "module",
   "packageManager": "pnpm@10.30.2",
   "description": "GoPanel 管理后台（React SPA 版）",
