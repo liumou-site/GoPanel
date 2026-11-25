@@ -40,13 +40,13 @@ type nodeJoinOptions struct {
 
 // nodeJoinRequested 是否请求了节点接入（两个参数任一出现即视为请求，
 // 缺项报用法错误——只给一半参数是最常见的误用）。
-func nodeJoinRequested(cli cliOptions) bool {
-	return cli.nodeJoin != `` || cli.nodeJoinAddress != ``
+func nodeJoinRequested(cli Options) bool {
+	return cli.NodeJoin != `` || cli.NodeJoinAddress != ``
 }
 
 // nodeJoinOptionsOf 提取节点接入参数。
-func nodeJoinOptionsOf(cli cliOptions) nodeJoinOptions {
-	return nodeJoinOptions{master: cli.nodeJoin, address: cli.nodeJoinAddress}
+func nodeJoinOptionsOf(cli Options) nodeJoinOptions {
+	return nodeJoinOptions{master: cli.NodeJoin, address: cli.NodeJoinAddress}
 }
 
 // runNodeJoinCommand 读取配置后提交申请（命令行入口，不初始化日志与服务）。

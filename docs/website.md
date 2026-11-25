@@ -40,7 +40,8 @@ pnpm run preview    # 预览构建产物
   （侧边栏按 `/guide/`、`/deploy/`、`/reference/` 三个前缀分块）
 - **链接**：站内用绝对路径（如 `/deploy/docker`），避免相对路径在深目录下失效
 - **准确性优先**：命令行参数 / 环境变量 / 接口以代码为准
-  （`internal/app/usage.go`、`internal/config/env.go`），不要照抄旧文档
+  （参数定义与自动生成的帮助文本在仓库根 `main.go` / `cli_flags.go` 与
+  `cmd/statistics/main.go`；环境变量接线在 `internal/config/env.go`），不要照抄旧文档
 
 ## 发布（流水线已移除，2026-11-10）
 

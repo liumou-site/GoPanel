@@ -1,29 +1,18 @@
-// GoPanel 新架构入口（gin 版）。
+// GoPanel 启动编排（gin 版）。
 //
 // 用法：
 //
 //	gopanel                             # 配置文件默认 /etc/gopanel/config.toml，缺失时由环境变量驱动
 //	gopanel -c /etc/gopanel/config.toml # 指定配置文件
-//	gopanel -config x.toml              # 同上（长参数形式）
+//	gopanel -p=8080                     # 临时指定监听端口（调试用，不落盘）
 //	gopanel -version                    # 输出版本
 //	gopanel -upgrade                    # 检查更新并下载升级包（重启后生效）
 //	gopanel -node-join=<地址> -node-token=<令牌>  # 把本机注册为某主节点的子节点
 //	gopanel uninstall                   # 卸载系统服务（等价 -uninstall，子命令写法）
 //
-// 参数解析规则（环境变量优先，避免命令行参数不一致导致启动失败）：
-//   - 环境变量优先：GOPANEL_CONFIG 优先于命令行参数；GOPANEL_VERSION=1/true 等价于 -version。
-//   - 命令行只接受 -c / -config / -version：值必须用 `=` 传入（如 `-c=/etc/gopanel/config.toml`）。
-//     空格分隔写法（裸 `-c config/config.yaml` / `-p 12395` 等）会被忽略，
-//     参数值随环境变量、配置文件与内置默认值决定，不会因未知 flag 直接退出。
-//   - 服务管理类命令支持省略横线的子命令写法（`gopanel uninstall`、`gopanel status`），
-//     与 `-uninstall` / `-service status` 等价；无法识别的裸词会明确提示，
-//     不会静默退化成「按默认方式启动服务」。
-//   - 帮助信息仍可用：-h / --help / help。
-//
-// 本文件是启动编排的唯一实现（run / args / selfcheck 同包）。
-// 仓库根 main.go 是它的薄壳转发：go build -o GoPanel .
-//
-// 参数解析见 cli.go / entry.go / password.go，启动自检日志见 startup.go。
+// 职责边界：传参解析在仓库根 main.go（入口 = 传参 + 调用本包启动编排，
+// 详见根 main.go / cli_flags.go 头注释）；本文件是启动编排的唯一实现
+// （run / runCommandModes / selfcheck 同包），只接收解析结果 Options。
 //
 // Swagger 接口文档（swag init -g internal/app/main.go -o docs --parseDependency --parseInternal）：
 // 数据结构拆分到 internal/model/<域> 子包后，注解里的类型以「包别名.类型」书写，
@@ -67,14 +56,13 @@ import (
 // 统计端是独立入口（cmd/statistics → internal/statisticsapp），本包不再包含
 // 「同一进程切换成统计端」的分支。
 
-// usageText 帮助文本见 usage.go。
-
-// Main 是服务启动的唯一入口实现：解析参数、装配依赖、启动服务，返回进程退出码。
+// Main 是服务启动的唯一入口实现：接收入口 main.go 解析好的参数（Options），
+// 装配依赖、启动服务，进程退出码即返回值。
 //
-// 由仓库根 main.go 薄壳调用（go build -o GoPanel .，go:embed 见根 frontend.go）；
-// 启动逻辑写成可导出函数，便于薄壳注入 SPA 资源后复用。
-func Main() {
-	os.Exit(run())
+// 由仓库根 main.go 调用（go build -o GoPanel .）：传参解析与 help / 端口生效
+// 在根包完成（见根 main.go 头注释），本函数只做启动编排。
+func Main(opts Options) {
+	os.Exit(run(opts))
 }
 
 // runCommandModes 处理「跑完就退出」的命令行分支（-version / 排障命令 /
@@ -82,8 +70,8 @@ func Main() {
 //
 // 分支顺序本身就是设计约束（见各段注释），因此抽成函数只为让 run 的语句数
 // 保持在 funlen 上限内，顺序与语义与原内联写法完全一致。
-func runCommandModes(opts cliOptions, confFile string) (bool, int) {
-	if opts.version || envBool(config.EnvVersion) {
+func runCommandModes(opts Options, confFile string) (bool, int) {
+	if opts.Version || envBool(config.EnvVersion) {
 		printVersionInfo()
 		return true, 0
 	}
@@ -113,7 +101,7 @@ func runCommandModes(opts cliOptions, confFile string) (bool, int) {
 	// 在子节点上执行的接入命令，与面板「本机接入」表单写同一份数据。
 	// 与 -rp 的差别：失败必须返回非零码——本命令由主节点给出的命令直接调用，
 	// 静默成功会让「已接入」的假象一路带到排障现场。
-	if opts.nodeJoinInvalid {
+	if opts.NodeJoinInvalid {
 		_, _ = fmt.Fprint(os.Stderr, nodeJoinUsage)
 		return true, 2
 	}
@@ -127,7 +115,7 @@ func runCommandModes(opts cliOptions, confFile string) (bool, int) {
 	// 位置同样关键：排在 logger.Init 与配置加载之前——配置损坏、数据库不可达、
 	// 端口已被占用时恰恰最需要卸载/启停能力，不能被启动链路的前置条件绑死。
 	// 每一步的结构化日志由 service.log 承接（主 logger 此刻尚未就绪）。
-	if opts.install || opts.uninstall || opts.serviceAct != "" || opts.serviceInvalid {
+	if opts.Install || opts.Uninstall || opts.ServiceAct != "" || opts.ServiceInvalid {
 		return true, runServiceCommand(opts)
 	}
 
@@ -148,19 +136,13 @@ func runCommandModes(opts cliOptions, confFile string) (bool, int) {
 }
 
 // run 执行启动流程并返回退出码（让 defer 正常生效，也便于测试）。
-func run() int {
-	// ---------- 1. 解析命令行参数（-c / -config / -version 等） ----------
-	opts := parseArgs(os.Args[1:])
-	if opts.help {
-		_, _ = fmt.Fprint(os.Stdout, usageText)
-		return 0
-	}
-
-	// ---------- 2. 注入构建期信息（版本 / 发行包），供「检查更新」与程序信息使用 ----------
+// 参数解析在根 main.go（入口职责），本函数只接收解析结果 app.Options。
+func run(opts Options) int {
+	// ---------- 1. 注入构建期信息（版本 / 发行包），供「检查更新」与程序信息使用 ----------
 	bootstrap.Apply()
 
-	// ---------- 3. 环境变量优先：覆盖命令行参数 ----------
-	confFile := resolveConfigFile(opts.config)
+	// ---------- 2. 环境变量优先：覆盖命令行参数 ----------
+	confFile := resolveConfigFile(opts.Config)
 	if handled, code := runCommandModes(opts, confFile); handled {
 		return code
 	}

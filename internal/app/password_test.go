@@ -11,31 +11,6 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
-// ---------- -rp 参数解析 ----------
-
-func TestParseArgsResetPassword(t *testing.T) {
-	cases := []struct {
-		name string
-		args []string
-		want cliOptions
-	}{
-		{"裸 -rp", []string{"-rp"}, cliOptions{resetPW: true}},
-		{"裸 --rp", []string{"--rp"}, cliOptions{resetPW: true}},
-		{"指定新密码", []string{"-rp=NewPass123"}, cliOptions{resetPW: true, resetPWValue: "NewPass123"}},
-		{"长名指定新密码", []string{"-reset-password=NewPass123"}, cliOptions{resetPW: true, resetPWValue: "NewPass123"}},
-		{"用户名加密码", []string{"-rp=admin:NewPass123"}, cliOptions{resetPW: true, resetPWValue: "admin:NewPass123"}},
-		{"布尔值视为裸参数", []string{"-rp=on"}, cliOptions{resetPW: true}},
-		{"其他参数不受影响", []string{"-c=a.toml", "-rp"}, cliOptions{config: "a.toml", resetPW: true}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := parseArgs(c.args); got != c.want {
-				t.Fatalf("parseArgs(%q) = %+v, want %+v", c.args, got, c.want)
-			}
-		})
-	}
-}
-
 // ---------- 取值拆分与环境变量合并 ----------
 
 func TestSplitPasswordSpec(t *testing.T) {
@@ -64,28 +39,28 @@ func TestSplitPasswordSpec(t *testing.T) {
 func TestPasswordOptionsOf(t *testing.T) {
 	t.Run("命令行值优先", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "FromEnv123a")
-		got := passwordOptionsOf(cliOptions{resetPW: true, resetPWValue: "FromCLI123a"})
+		got := passwordOptionsOf(Options{ResetPW: true, ResetPWValue: "FromCLI123a"})
 		if got.spec != "FromCLI123a" {
 			t.Fatalf("spec = %q, want FromCLI123a", got.spec)
 		}
 	})
 	t.Run("环境变量兜底", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "FromEnv123a")
-		got := passwordOptionsOf(cliOptions{resetPW: true})
+		got := passwordOptionsOf(Options{ResetPW: true})
 		if got.spec != "FromEnv123a" {
 			t.Fatalf("spec = %q, want FromEnv123a", got.spec)
 		}
 	})
 	t.Run("环境变量为布尔值时随机生成", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "1")
-		got := passwordOptionsOf(cliOptions{})
+		got := passwordOptionsOf(Options{})
 		if got.spec != "" {
 			t.Fatalf("spec = %q, want 空（随机）", got.spec)
 		}
 	})
 	t.Run("无任何来源", func(t *testing.T) {
 		t.Setenv("GOPANEL_RESET_PASSWORD", "")
-		got := passwordOptionsOf(cliOptions{})
+		got := passwordOptionsOf(Options{})
 		if got.spec != "" {
 			t.Fatalf("spec = %q, want 空（随机）", got.spec)
 		}

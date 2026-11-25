@@ -36,54 +36,6 @@ func TestResolveConfigFile(t *testing.T) {
 	}
 }
 
-// TestCliConfigPath 只接受 `-c=` / `-config=` 形式（空格分隔写法忽略，避免误读旧编排）。
-func TestCliConfigPath(t *testing.T) {
-	cases := []struct {
-		args []string
-		want string
-	}{
-		{nil, ``},
-		{[]string{`-c=config/a.toml`}, `config/a.toml`},
-		{[]string{`-config=/etc/gopanel/b.toml`}, `/etc/gopanel/b.toml`},
-		{[]string{`-c`, `config/c.toml`}, ``},
-		{[]string{`--help`}, ``},
-	}
-	for _, c := range cases {
-		if got := cliConfigPath(c.args); got != c.want {
-			t.Errorf("cliConfigPath(%v) = %q，期望 %q", c.args, got, c.want)
-		}
-	}
-}
-
-// TestHasExactArg 参数匹配是精确比较（不接受前缀 / 子串）。
-func TestHasExactArg(t *testing.T) {
-	if !hasExactArg([]string{`-h`}, `-h`, `--help`) {
-		t.Error("`-h` 应命中")
-	}
-	if hasExactArg([]string{`-h=1`}, `-h`) {
-		t.Error("`-h=1` 不应命中")
-	}
-	if hasExactArg(nil, `-h`) {
-		t.Error("空参数不应命中")
-	}
-}
-
-// TestEnvTruthy 布尔环境变量解析（1/true/yes/on 为真，其它为假）。
-func TestEnvTruthy(t *testing.T) {
-	for _, v := range []string{`1`, `true`, `TRUE`, ` yes `, `on`} {
-		t.Setenv(`GOPANEL_TEST_TRUTHY`, v)
-		if !envTruthy(`GOPANEL_TEST_TRUTHY`) {
-			t.Errorf("%q 应判为真", v)
-		}
-	}
-	for _, v := range []string{``, `0`, `false`, `no`, `off`, `abc`} {
-		t.Setenv(`GOPANEL_TEST_TRUTHY`, v)
-		if envTruthy(`GOPANEL_TEST_TRUTHY`) {
-			t.Errorf("%q 应判为假", v)
-		}
-	}
-}
-
 // TestEnsureSQLiteDir 建 SQLite 数据文件父目录；非 sqlite 库直接跳过。
 func TestEnsureSQLiteDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), `nested`, `data`)
@@ -115,19 +67,6 @@ func TestApplyLogConfig(t *testing.T) {
 	logger.Info(`统计端日志配置已应用（测试）`)
 }
 
-// TestRunHelpAndVersion 帮助与版本号是纯输出路径：不读配置、不连库，退出码 0。
-func TestRunHelpAndVersion(t *testing.T) {
-	for _, args := range [][]string{{`-h`}, {`--help`}, {`help`}, {`-version`}, {`--version`}} {
-		if code := run(args); code != 0 {
-			t.Fatalf("run(%v) = %d，期望 0", args, code)
-		}
-	}
-	t.Setenv(config.EnvVersion, `1`)
-	if code := run(nil); code != 0 {
-		t.Fatalf("GOPANEL_VERSION 为真时应打印版本并返回 0，实际 %d", code)
-	}
-}
-
 // TestRunRejectsBadConfig 配置文件解析失败：打日志并返回非 0（容器 restart 策略据此重试）。
 func TestRunRejectsBadConfig(t *testing.T) {
 	t.Setenv(config.EnvVersion, ``)
@@ -136,7 +75,7 @@ func TestRunRejectsBadConfig(t *testing.T) {
 	if err := os.WriteFile(path, []byte("this is not toml {{{"), 0o600); err != nil {
 		t.Fatalf("写测试配置失败: %v", err)
 	}
-	if code := run([]string{`-c=` + path}); code != 1 {
+	if code := run(Options{ConfigPath: path}); code != 1 {
 		t.Fatalf("非法配置应返回 1，实际 %d", code)
 	}
 }
@@ -169,7 +108,7 @@ func prepareStartupEnv(t *testing.T) {
 func TestRunStartupChain(t *testing.T) {
 	prepareStartupEnv(t)
 	stubServe(t, nil)
-	if code := run(nil); code != 0 {
+	if code := run(Options{}); code != 0 {
 		t.Fatalf("正常启动应返回 0，实际 %d", code)
 	}
 }
@@ -179,7 +118,7 @@ func TestRunStartupChain(t *testing.T) {
 func TestRunServeFailure(t *testing.T) {
 	prepareStartupEnv(t)
 	stubServe(t, errors.New(`listen tcp :12396: bind: address already in use`))
-	if code := run(nil); code != 1 {
+	if code := run(Options{}); code != 1 {
 		t.Fatalf("HTTP 启动失败应返回 1，实际 %d", code)
 	}
 }
@@ -194,7 +133,7 @@ func TestRunDBFailure(t *testing.T) {
 	}
 	t.Setenv(`GOPANEL_DB_PATH`, filepath.Join(blocker, `gopanel.db`))
 	stubServe(t, nil)
-	if code := run(nil); code != 1 {
+	if code := run(Options{}); code != 1 {
 		t.Fatalf("数据库不可用应返回 1，实际 %d", code)
 	}
 }

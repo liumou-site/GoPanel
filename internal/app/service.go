@@ -43,16 +43,6 @@ const serviceName = "gopanel"
 // systemd unit 的 ExecStart 固定使用该路径，兼容脚本安装与 go install 两种落位。
 const commandLink = "/usr/bin/gopanel"
 
-// serviceUsageText -install / -uninstall / -service 的帮助说明（插入 usage.go 的选项区）。
-const serviceUsageText = `  -install           注册 systemd 服务（gopanel.service）并启动：写 unit +
-                     daemon-reload + enable（开机自启）+ start（基于 glsm）；
-                     需要 Linux root + systemd，其他环境明确报错
-  -uninstall         卸载 systemd 服务：停止 + 禁用 + 删除 unit（不删除程序与数据）
-  -service <action>  服务操作：status / start / stop / restart
-                     上述选项均可省略横线写成子命令：install / uninstall /
-                     service <action> / status / start / stop / restart
-`
-
 // serviceUnitPath systemd unit 文件路径（仅用于展示与残留核查，不参与写入）。
 // glsm 内部按同一约定生成，此处只做「卸载后是否真的删掉了」的比对。
 const serviceUnitPath = "/etc/systemd/system/" + serviceName + ".service"
@@ -148,19 +138,19 @@ func newService() (*glsm.Service, error) {
 //
 // 整条路径不初始化主日志（必须在配置 / 数据库异常时仍可用），
 // 但会把每一步写进 service.log 并在退出前落盘。
-func runServiceCommand(opts cliOptions) int {
+func runServiceCommand(opts Options) int {
 	defer logger.SyncService()
 	switch {
-	case opts.serviceInvalid:
+	case opts.ServiceInvalid:
 		fmt.Fprintln(os.Stderr, "服务操作缺少动作名（可选 status / start / stop / restart）")
 		logger.ServiceError("服务操作参数非法", zap.String("reason", "缺少动作名"))
 		return 1
-	case opts.install:
+	case opts.Install:
 		return serviceInstall()
-	case opts.uninstall:
+	case opts.Uninstall:
 		return serviceUninstall()
-	case opts.serviceAct != "":
-		return serviceAction(opts.serviceAct)
+	case opts.ServiceAct != "":
+		return serviceAction(opts.ServiceAct)
 	}
 	return 0
 }

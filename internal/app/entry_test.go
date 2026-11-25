@@ -11,55 +11,26 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
-// ---------- 参数解析：-se / -sr ----------
-
-func TestParseArgsEntryFlags(t *testing.T) {
-	cases := []struct {
-		name string
-		args []string
-		want cliOptions
-	}{
-		{"裸 -se", []string{"-se"}, cliOptions{entry: true}},
-		{"双横线 --se", []string{"--se"}, cliOptions{entry: true}},
-		{"-entry 长名", []string{"-entry"}, cliOptions{}},
-		{"-entry=1", []string{"-entry=1"}, cliOptions{entry: true}},
-		{"-se=URL 作为站点前缀", []string{"-se=https://panel.example.com"}, cliOptions{entry: true, baseURL: "https://panel.example.com"}},
-		{"裸 -sr", []string{"-sr"}, cliOptions{reset: true}},
-		{"--sr", []string{"--sr"}, cliOptions{reset: true}},
-		{"-reset-entry=on 视为开关", []string{"-reset-entry=on"}, cliOptions{reset: true}},
-		{"-reset-entry=host:port 作为站点前缀", []string{"-reset-entry=panel:8443"}, cliOptions{reset: true, baseURL: "panel:8443"}},
-		{"-se 与 -c 混合", []string{"-c=/tmp/a.toml", "-se"}, cliOptions{config: "/tmp/a.toml", entry: true}},
-		{"-se 与 -version 混合（版本优先由 run 判定）", []string{"-version", "-se"}, cliOptions{version: true, entry: true}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := parseArgs(c.args); got != c.want {
-				t.Fatalf("parseArgs(%q) = %+v, want %+v", c.args, got, c.want)
-			}
-		})
-	}
-}
-
 // ---------- 选项合并与触发判定 ----------
 
 func TestEntryOptionsOf(t *testing.T) {
 	// 命令行命中：环境变量为空也应触发
-	opts := entryOptionsOf(cliOptions{entry: true}, entryOptions{})
+	opts := entryOptionsOf(Options{Entry: true}, entryOptions{})
 	if !entryRequested(opts) || !opts.show {
 		t.Fatalf("命令行 -se 应触发打印: %+v", opts)
 	}
 	// 环境变量命中：命令行未传也应触发
-	opts = entryOptionsOf(cliOptions{}, entryOptions{reset: true})
+	opts = entryOptionsOf(Options{}, entryOptions{reset: true})
 	if !entryRequested(opts) || !opts.reset {
 		t.Fatalf("GOPANEL_ENTRY_RESET 应触发重置: %+v", opts)
 	}
 	// 站点前缀：命令行优先于环境变量
-	opts = entryOptionsOf(cliOptions{entry: true, baseURL: "cli.example.com"}, entryOptions{base: "env.example.com"})
+	opts = entryOptionsOf(Options{Entry: true, BaseURL: "cli.example.com"}, entryOptions{base: "env.example.com"})
 	if opts.base != "cli.example.com" {
 		t.Fatalf("命令行站点前缀应优先: %q", opts.base)
 	}
 	// 都未命中时不触发
-	if entryRequested(entryOptionsOf(cliOptions{}, entryOptions{})) {
+	if entryRequested(entryOptionsOf(Options{}, entryOptions{})) {
 		t.Fatal("未传任何入口参数时不应触发")
 	}
 }

@@ -94,7 +94,7 @@ func upgradeOptionsOf(value string) (upgradeOptions, error) {
 func upgradeFromEnv() (upgradeOptions, error) {
 	value := firstEnv(envUpgradeFlag)
 	switch {
-	case value != `` && !envBoolValue(value):
+	case value != `` && !EnvBoolValue(value):
 		return upgradeOptionsOf(value)
 	case value != `` || envBool(envUpgradeCheckFlag):
 		// GOPANEL_UPGRADE=1 / on 或仅 GOPANEL_UPGRADE_CHECK=on：默认动作
@@ -108,9 +108,9 @@ func upgradeFromEnv() (upgradeOptions, error) {
 
 // upgradeOptionsFor 合并命令行与环境变量来源（命令行优先：显式出现在
 // 命令行上时忽略环境变量）。未请求时返回 action 为空的选项。
-func upgradeOptionsFor(cli cliOptions) (upgradeOptions, error) {
-	if cli.upgradeSet {
-		return upgradeOptionsOf(cli.upgrade)
+func upgradeOptionsFor(cli Options) (upgradeOptions, error) {
+	if cli.UpgradeSet {
+		return upgradeOptionsOf(cli.Upgrade)
 	}
 	return upgradeFromEnv()
 }

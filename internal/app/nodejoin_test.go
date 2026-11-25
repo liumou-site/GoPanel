@@ -16,43 +16,17 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
-// TestParseArgsNodeJoin 接入命令的参数解析：
-// 只接受 `=` 传值；写成空格分隔时必须被识别为「用法错误」而不是静默忽略。
-func TestParseArgsNodeJoin(t *testing.T) {
-	opts := parseArgs([]string{`-node-join=http://10.0.0.1:12395`})
-	if opts.nodeJoin != `http://10.0.0.1:12395` {
-		t.Fatalf("参数解析错误: %+v", opts)
+// TestNodeJoinRequested 接入请求的触发判定（参数解析测试在仓库根 cli_test.go：
+// 传参是入口 main.go 的职责，测试跟随实现；本文件只测 Options 消费侧）。
+func TestNodeJoinRequested(t *testing.T) {
+	if !nodeJoinRequested(Options{NodeJoin: `http://10.0.0.1:12395`}) {
+		t.Fatal("-node-join 应构成接入请求")
 	}
-	if !nodeJoinRequested(opts) || opts.nodeJoinInvalid {
-		t.Fatalf("应识别为接入请求且无用法错误: %+v", opts)
+	if !nodeJoinRequested(Options{NodeJoinAddress: `http://10.0.0.2:12395`}) {
+		t.Fatal("只给 -node-address 也应构成接入请求（缺 join 由命令层报用法错误）")
 	}
-
-	// 裸写（空格分隔）：地址含冒号与斜杠，只能 `=` 传值 —— 必须报用法错误
-	bare := parseArgs([]string{`-node-join`, `http://10.0.0.1:12395`})
-	if !bare.nodeJoinInvalid {
-		t.Fatal("裸 -node-join 应被标记为用法错误")
-	}
-	if nodeJoinRequested(bare) {
-		t.Fatal("裸写不应构成接入请求（否则会带着空参数往下走）")
-	}
-
-	// -node-address 可选：显式指定主节点访问本机的地址
-	withAddr := parseArgs([]string{`-node-join=http://10.0.0.1:12395`, `-node-address=http://10.0.0.2:12395`})
-	if withAddr.nodeJoinAddress != `http://10.0.0.2:12395` {
-		t.Fatalf("-node-address 解析错误: %+v", withAddr)
-	}
-	if !nodeJoinRequested(withAddr) {
-		t.Fatal("带两个参数应构成接入请求")
-	}
-
-	// 只给 -node-address：同样构成请求（缺 join，由命令层报用法错误）
-	onlyAddr := parseArgs([]string{`-node-address=http://10.0.0.2:12395`})
-	if !nodeJoinRequested(onlyAddr) {
-		t.Fatal("只给 -node-address 也应构成接入请求")
-	}
-	// 裸写 -node-address（缺值）：用法错误
-	if !parseArgs([]string{`-node-address`}).nodeJoinInvalid {
-		t.Fatal("裸 -node-address 应被标记为用法错误")
+	if nodeJoinRequested(Options{}) {
+		t.Fatal("未传任何接入参数不应触发")
 	}
 }
 

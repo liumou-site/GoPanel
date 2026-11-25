@@ -1,9 +1,13 @@
-// Package statisticsapp 统计端独立运行入口。
+// Package statisticsapp 统计端启动编排。
 //
 // 统计端与面板从此是**两个入口、两个二进制**：
 //   - 面板：仓库根 main.go（go build -o GoPanel .），管理端 + 全部业务接口；
 //   - 统计端：cmd/statistics（go build -o GoPanel-statistics ./cmd/statistics），
 //     只有公共统计页 + /api/statistics/*，没有登录、没有业务域。
+//
+// 传参解析在各自入口 main.go（入口 = 传参 + 调用内部包启动编排）：
+// 面板在仓库根 main.go / cli_flags.go，统计端在 cmd/statistics/main.go；
+// 本包只接收入口解析好的 Options 做启动编排。
 //
 // 本包刻意不导入 internal/app：统计端启动不再经过面板的命令行分支、访问管控、
 // 任务中心与商店装配，配置仍共用同一套 config 结构（[db] / [statistics] 段）。
@@ -30,20 +34,13 @@ import (
 // assetsDir 统计站前端磁盘产物目录（存在时优先读取，本地源码运行热更新）。
 const assetsDir = "frontend/statistics/dist"
 
-// usageText 统计端入口帮助文本。
-const usageText = `GoPanel 统计端（公共统计页 + /api/statistics/*）
-
-用法：
-  GoPanel-statistics                    # 配置文件默认 /etc/gopanel/config.toml，
-                                        # 缺失时完全由环境变量驱动
-  GoPanel-statistics -c=config/config.toml
-  GOPANEL_CONFIG=config/config.toml GoPanel-statistics
-  GoPanel-statistics -version
-
-数据库与监听端口来自与面板相同的配置键：
-  [db] type / host / port / user / password / database / file
-  [statistics] port（默认 12396，环境变量 GOPANEL_STATISTICS_PORT）
-`
+// Options 统计端启动选项：入口 cmd/statistics/main.go 传参解析的结果载体
+// （帮助 / 版本分支在入口处理，本包只做启动编排）。
+type Options struct {
+	// ConfigPath 配置文件路径（-c / -config，缺省走 resolveConfigFile 的
+	// 「GOPANEL_CONFIG > /etc/gopanel > 工作目录 config/」链路）
+	ConfigPath string
+}
 
 // spaAssets 统计站 SPA 产物，由 cmd/statistics 注入（nil 时只提供接口）。
 var spaAssets fs.FS
@@ -61,23 +58,15 @@ func SetAssets(assets fs.FS) {
 	}
 }
 
-// Run 解析入口参数并以统计端形态运行，进程退出码即返回值。
-func Run() {
-	os.Exit(run(os.Args[1:]))
+// Run 以统计端形态运行，进程退出码即返回值。
+// 参数解析在入口 cmd/statistics/main.go（传参是入口 main.go 的职责）。
+func Run(opts Options) {
+	os.Exit(run(opts))
 }
 
-// run 统计端启动流程：参数 → 日志 → 配置 → 数据库 → HTTP 服务。
-func run(args []string) int {
-	if hasExactArg(args, `-h`, `--help`, `help`) {
-		_, _ = fmt.Fprint(os.Stdout, usageText)
-		return 0
-	}
-	if hasExactArg(args, `-version`, `--version`) || envTruthy(config.EnvVersion) {
-		_, _ = fmt.Fprintln(os.Stdout, bootstrap.Version())
-		return 0
-	}
-
-	// 构建期信息（版本 / 发行包 / 提交）供日志与 -version 使用
+// run 统计端启动流程：日志 → 配置 → 数据库 → HTTP 服务。
+func run(opts Options) int {
+	// 构建期信息（版本 / 发行包 / 提交）供日志与启动报告使用
 	bootstrap.Apply()
 
 	// 日志先于配置初始化：配置读取失败也要能在容器输出里看到原因
@@ -86,7 +75,7 @@ func run(args []string) int {
 	defer logger.SyncDBInit()
 	defer logger.CloseDBInit()
 
-	confFile := resolveConfigFile(cliConfigPath(args))
+	confFile := resolveConfigFile(opts.ConfigPath)
 	cfg, err := config.Load(confFile)
 	if err != nil {
 		logger.DBInitError(`加载统计端配置失败`,
@@ -142,23 +131,8 @@ func run(args []string) int {
 	return 0
 }
 
-// cliConfigPath 从命令行读取 -c= / -config= 的配置文件路径。
-//
-// 与面板入口同口径：只接受 `=` 形式，空格分隔写法忽略（避免旧编排里的
-// `-c config/config.yaml` 被误当作有效路径）。
-func cliConfigPath(args []string) string {
-	for _, arg := range args {
-		for _, prefix := range []string{`-c=`, `-config=`} {
-			if strings.HasPrefix(arg, prefix) {
-				return strings.TrimSpace(strings.TrimPrefix(arg, prefix))
-			}
-		}
-	}
-	return ""
-}
-
-// resolveConfigFile 解析配置文件路径：GOPANEL_CONFIG 优先，其次命令行参数，
-// 最后按存在性选 /etc/gopanel/config.toml 或工作目录 config/config.toml。
+// resolveConfigFile 解析配置文件路径：GOPANEL_CONFIG 优先，其次入口 main.go
+// 解析出的命令行参数，最后按存在性选 /etc/gopanel/config.toml 或工作目录 config/config.toml。
 func resolveConfigFile(cliValue string) string {
 	path := strings.TrimSpace(cliValue)
 	if value := strings.TrimSpace(os.Getenv(config.EnvConfigFile)); value != `` {
@@ -225,24 +199,5 @@ func ensureSQLiteDir(cfg config.DB) {
 	}
 }
 
-// hasExactArg 判断参数列表中是否存在某个精确匹配的开关。
-func hasExactArg(args []string, names ...string) bool {
-	for _, arg := range args {
-		for _, name := range names {
-			if arg == name {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// envTruthy 解析布尔型环境变量（1/true/yes/on）。
-func envTruthy(key string) bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
-	case `1`, `true`, `yes`, `on`:
-		return true
-	default:
-		return false
-	}
-}
+// hasExactArg / envTruthy / usageText 已随传参解析上移到入口
+// cmd/statistics/main.go（传参是入口 main.go 的职责）。

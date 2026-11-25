@@ -79,12 +79,12 @@ func TestResolveConfigFileEnvWinsOverCli(t *testing.T) {
 
 func TestEnvBoolValue(t *testing.T) {
 	for _, v := range []string{"1", "true", "TRUE", " true ", "yes", "Yes", "on", "y", "t"} {
-		if !envBoolValue(v) {
+		if !EnvBoolValue(v) {
 			t.Errorf("%q 应为真值", v)
 		}
 	}
 	for _, v := range []string{"", "0", "false", "off", "no", "n", "f", "v5.4.0", "  "} {
-		if envBoolValue(v) {
+		if EnvBoolValue(v) {
 			t.Errorf("%q 应为假值", v)
 		}
 	}

@@ -36,50 +36,25 @@ func newResetSecurityTestDB(t *testing.T) {
 	sshs.ClearTerminalGate()
 }
 
-// TestParseArgsResetSecurityCode -rsc 的四种写法与「未涉及」分支。
-func TestParseArgsResetSecurityCode(t *testing.T) {
-	cases := []struct {
-		name  string
-		args  []string
-		want  bool
-		value string
-	}{
-		{`裸 -rsc 清除`, []string{`-rsc`}, true, ``},
-		{`-rsc=<新码>`, []string{`-rsc=my-code-1`}, true, `my-code-1`},
-		{`裸词 rsc`, []string{`rsc`}, true, ``},
-		{`长别名带值`, []string{`-reset-security-code=abc12345`}, true, `abc12345`},
-		{`无关参数`, []string{`-version`}, false, ``},
-	}
-	for _, tc := range cases {
-		opts := parseArgs(tc.args)
-		if opts.resetCode != tc.want {
-			t.Errorf("%s: resetCode = %v, want %v", tc.name, opts.resetCode, tc.want)
-		}
-		if opts.resetCodeValue != tc.value {
-			t.Errorf("%s: resetCodeValue = %q, want %q", tc.name, opts.resetCodeValue, tc.value)
-		}
-	}
-}
-
 // TestTerminalSecurityResetFromEnv 环境变量兜底与命令行优先级。
 func TestTerminalSecurityResetFromEnv(t *testing.T) {
 	t.Setenv(envResetSecurityCode, ``)
-	if terminalSecurityResetRequested(cliOptions{}) {
+	if terminalSecurityResetRequested(Options{}) {
 		t.Fatal("未设置环境变量时不应触发重置")
 	}
 	t.Setenv(envResetSecurityCode, `1`)
-	if !terminalSecurityResetRequested(cliOptions{}) {
+	if !terminalSecurityResetRequested(Options{}) {
 		t.Fatal("环境变量为真值时应触发重置")
 	}
-	if opts := terminalSecurityResetOptionsOf(cliOptions{}); opts.code != `` {
+	if opts := terminalSecurityResetOptionsOf(Options{}); opts.code != `` {
 		t.Fatalf("真值环境变量应表示清除，实际 %q", opts.code)
 	}
 	t.Setenv(envResetSecurityCode, `env-code-1`)
-	if opts := terminalSecurityResetOptionsOf(cliOptions{}); opts.code != `env-code-1` {
+	if opts := terminalSecurityResetOptionsOf(Options{}); opts.code != `env-code-1` {
 		t.Fatalf("非真值环境变量应作为新安全码，实际 %q", opts.code)
 	}
 	// 命令行优先
-	opts := terminalSecurityResetOptionsOf(cliOptions{resetCodeValue: `cli-code-1`})
+	opts := terminalSecurityResetOptionsOf(Options{ResetCodeValue: `cli-code-1`})
 	if opts.code != `cli-code-1` {
 		t.Fatalf("命令行应优先于环境变量，实际 %q", opts.code)
 	}

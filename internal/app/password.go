@@ -45,16 +45,16 @@ type passwordOptions struct {
 }
 
 // passwordRequested 是否请求了密码重置（命令行或环境变量任一命中）。
-func passwordRequested(cli cliOptions) bool {
-	return cli.resetPW || strings.TrimSpace(os.Getenv(envResetPassword)) != ""
+func passwordRequested(cli Options) bool {
+	return cli.ResetPW || strings.TrimSpace(os.Getenv(envResetPassword)) != ""
 }
 
 // passwordOptionsOf 合并命令行与环境变量来源（命令行优先）。
-func passwordOptionsOf(cli cliOptions) passwordOptions {
-	if cli.resetPWValue != "" {
-		return passwordOptions{spec: cli.resetPWValue}
+func passwordOptionsOf(cli Options) passwordOptions {
+	if cli.ResetPWValue != "" {
+		return passwordOptions{spec: cli.ResetPWValue}
 	}
-	if value := strings.TrimSpace(os.Getenv(envResetPassword)); value != "" && !envBoolValue(value) {
+	if value := strings.TrimSpace(os.Getenv(envResetPassword)); value != "" && !EnvBoolValue(value) {
 		return passwordOptions{spec: value}
 	}
 	return passwordOptions{}

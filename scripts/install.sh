@@ -23,6 +23,9 @@
 #    # 安装到自定义目录
 #    curl -fsSL ... | bash -s -- -install -d /data/gopanel
 #
+#    # 指定面板监听端口（写入配置；默认 12395）
+#    curl -fsSL ... | bash -s -- -install -p 8080
+#
 #    # 本地运行
 #    bash scripts/install.sh -install          # 安装并注册服务
 #    bash scripts/install.sh -uninstall        # 卸载（停服务 + 删 unit；交互终端
@@ -45,6 +48,10 @@
 #    --check             检查已安装状态（版本 + 服务 + 端口），不安装
 #    -v, --version <tag> 指定版本；默认 latest（自动解析仓库最新正式 tag，
 #                        仓库尚无 v* tag 时需显式指定，如 -v dev）
+#    -p, --port <port>   面板监听端口，默认 12395（1-65535）。全新安装写入生成的
+#                        config.toml；已有配置时仅显式指定 -p 才覆盖旧端口
+#                        （升级/重装也能改端口）；并透传给主程序使本次安装的
+#                        防火墙放行与访问地址打印取到正确端口
 #    -d, --dir <path>    安装目录，默认 /opt/gopanel
 #    --source <cnb|gitee> 下载源，默认 cnb
 #    --no-start          仅下载安装，不注册服务、不启动
@@ -89,6 +96,10 @@ GITEE_HOST="${GOPANEL_GITEE_HOST:-https://gitee.com}"
 
 INSTALL_DIR="${GOPANEL_DIR:-/opt/gopanel}"
 VERSION="${GOPANEL_VERSION:-latest}"
+# 面板监听端口：默认 12395（与主程序 config.DefaultPort 一致）；
+# 环境变量 GOPANEL_PORT 可作默认值，显式 -p/--port 再覆盖之（PANEL_PORT_SET 标记）
+PANEL_PORT="${GOPANEL_PORT:-12395}"
+PANEL_PORT_SET=0
 SOURCE="cnb"
 DRY_RUN=0
 NO_START=0
@@ -156,6 +167,17 @@ while [ $# -gt 0 ]; do
 		-service) SERVICE_ACTION="${2:?-service 需要参数: status/start/stop/restart}"; shift 2 ;;
 		--check) CHECK_ONLY=1; shift ;;
 		-v|--version) VERSION="${2:?-v 需要版本号}"; shift 2 ;;
+		-p|--port)
+			PANEL_PORT="${2:?-p 需要端口（1-65535）}"
+			case "$PANEL_PORT" in
+				''|*[!0-9]*) error "非法端口: ${PANEL_PORT}（需 1-65535 的整数）"; exit 1 ;;
+			esac
+			if [ "$PANEL_PORT" -lt 1 ] || [ "$PANEL_PORT" -gt 65535 ]; then
+				error "非法端口: ${PANEL_PORT}（需 1-65535 的整数）"
+				exit 1
+			fi
+			PANEL_PORT_SET=1
+			shift 2 ;;
 		-d|--dir) INSTALL_DIR="${2:?-d 需要目录}"; shift 2 ;;
 		--source) SOURCE="${2:?--source 需要取值}"; shift 2 ;;
 		--no-start) NO_START=1; shift ;;
@@ -468,6 +490,7 @@ info "架构        : ${ARCH}（$(uname -m)）"
 info "版本        : ${VERSION}"
 info "下载链接    : ${PKG_URL}"
 info "安装目录    : ${INSTALL_DIR}"
+info "监听端口    : ${PANEL_PORT}$([ "$PANEL_PORT_SET" = "1" ] && echo '（显式指定）' || echo '（默认）')"
 if [ "$DRY_RUN" = "1" ]; then
 	info "[dry-run] 将执行：下载 ${PKG_NAME} → SHA256 校验 → 解压 → chmod +x ${TARGET}"
 	info "[dry-run] 校验文件：${SUMS_URL}"
@@ -566,6 +589,29 @@ if ! mkdir -p "$CFG_DIR" 2>/dev/null; then
     CFG_FILE="${CFG_DIR}/config.toml"
 fi
 mkdir -p "${INSTALL_DIR}/data"
+
+# apply_port_to_config 把监听端口落进配置文件 [server].port。
+# 仅在显式指定 -p/--port 时调用（PANEL_PORT_SET=1）：
+#   - [server] 段已有 port 键 → 原位更新数值（保留行内注释，不新增重复键）；
+#   - 有 [server] 段但无 port 键 → 段头后补一行；
+#   - 没有 [server] 段 → 文件末尾追加该段。
+# 未显式指定时绝不触碰已有配置（沿用「保留已有配置」原则）。
+apply_port_to_config() {
+	local cfg="$1"
+	if grep -qE '^[[:space:]]*\[server\]' "$cfg" 2>/dev/null; then
+		local in_server
+		in_server="$(sed -n '/^[[:space:]]*\[server\]/,/^[[:space:]]*\[/p' "$cfg" 2>/dev/null)"
+		if printf '%s' "$in_server" | grep -qE '^[[:space:]]*port[[:space:]]*='; then
+			sed -i "/^[[:space:]]*\[server\]/,/^[[:space:]]*\[/ s/^\([[:space:]]*port[[:space:]]*=[[:space:]]*\)[0-9]\{1,5\}/\1${PANEL_PORT}/" "$cfg"
+		else
+			sed -i "/^[[:space:]]*\[server\]/a\\port = ${PANEL_PORT}" "$cfg"
+		fi
+	else
+		printf '\n[server]\nport = %s\n' "$PANEL_PORT" >> "$cfg"
+	fi
+	info "监听端口已写入配置：port = ${PANEL_PORT}（${cfg}）"
+}
+
 if [ ! -f "$CFG_FILE" ]; then
 	# 数据文件写绝对路径：sqlite 的相对路径相对「工作目录」解析，
 	# systemd 服务有 WorkingDirectory 兜底，但手动在任意目录执行
@@ -574,9 +620,10 @@ if [ ! -f "$CFG_FILE" ]; then
 	cat > "$CFG_FILE" <<EOF
 # GoPanel 安装配置（由 install.sh 生成）
 # 取值优先级：环境变量 > 命令行参数 > 本文件 > 内置默认值
+# （例外：端口为 显式传参 > 环境变量 > 本文件，命令行 -p/--port 用于临时调试）
 
 [server]
-port = 12395         # 默认监听所有接口（0.0.0.0/::）
+port = ${PANEL_PORT}         # 监听端口（默认 12395，可由 install.sh -p/--port 指定）
 # HTTPS 直出（新装默认开启）：首次启动自动生成自建 CA 并签发服务端证书，
 # 证书源可在后台「系统设置 → HTTPS」切换为自定义证书；不需要 HTTPS 时改为 false
 tls_enable = true
@@ -597,9 +644,14 @@ charset = "utf8mb4"
 [sys]
 env = "prod"
 EOF
-	info "已生成默认配置（sqlite，数据文件 ${DB_FILE}，HTTPS 默认开启）：${CFG_FILE}"
+	info "已生成默认配置（sqlite，数据文件 ${DB_FILE}，HTTPS 默认开启，监听端口 ${PANEL_PORT}）：${CFG_FILE}"
 else
 	info "保留已有配置：${CFG_FILE}"
+	# 升级/重装改端口：仅在用户显式指定 -p/--port 时覆盖旧端口；
+	# 未显式指定时保持「保留已有配置」原则，绝不改写
+	if [ "$PANEL_PORT_SET" = "1" ]; then
+		apply_port_to_config "$CFG_FILE"
+	fi
 	# 升级保留旧配置：其中没有 HTTPS 键时给出启用指引。刻意不自动改写——
 	# 把在跑的 HTTP 部署自动翻成 HTTPS 会断掉既有客户端（书签 / 脚本 /
 	# 子节点登记的主节点地址都还是 http://）
@@ -617,9 +669,17 @@ fi
 # 承担（基于 cnb.cool/liuyi178/library/glsm，unit 名 gopanel.service，
 # WorkingDirectory=安装目录）；root 与 systemd 环境校验由主程序完成，
 # 非 Linux root 时主程序会明确报错，脚本只负责把安装好的二进制调起来。
+# 端口透传：显式指定 -p/--port 时向主程序传 -p=<端口>，使本次安装的防火墙
+# 放行与访问地址打印取到正确端口（主程序参数优先级：CLI > 环境变量）；
+# 未显式指定时不传，端口由 config.toml（可能已 apply_port_to_config 更新）
+# 与环境变量照常决定——避免把未显式要求的 12395 强行盖掉已有自定义端口。
+PORT_ARG=()
+if [ "$PANEL_PORT_SET" = "1" ]; then
+	PORT_ARG=(-p="$PANEL_PORT")
+fi
 if [ "$DO_INSTALL" = "1" ]; then
 	info "调用主程序注册并启动 systemd 服务…"
-	if ! "$TARGET" -install; then
+	if ! "$TARGET" -install ${PORT_ARG[@]+"${PORT_ARG[@]}"}; then
 		error "服务注册失败（详见上方输出）"
 		error "可改用前台运行：cd ${INSTALL_DIR} && ./GoPanel"
 		exit 1
@@ -645,7 +705,7 @@ cd "$INSTALL_DIR"
 if [ ${#APP_ARGS[@]} -eq 0 ]; then
 	print_summary
 	info "前台启动：cd ${INSTALL_DIR} && ./GoPanel"
-	exec "./GoPanel"
+	exec "./GoPanel" ${PORT_ARG[@]+"${PORT_ARG[@]}"}
 fi
 
 info "执行：cd ${INSTALL_DIR} && ./GoPanel ${APP_ARGS[*]}"

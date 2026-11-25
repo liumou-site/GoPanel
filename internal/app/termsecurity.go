@@ -42,16 +42,16 @@ type terminalSecurityResetOptions struct {
 }
 
 // terminalSecurityResetRequested 是否请求了安全码重置（命令行或环境变量任一命中）。
-func terminalSecurityResetRequested(cli cliOptions) bool {
-	return cli.resetCode || strings.TrimSpace(os.Getenv(envResetSecurityCode)) != ""
+func terminalSecurityResetRequested(cli Options) bool {
+	return cli.ResetCode || strings.TrimSpace(os.Getenv(envResetSecurityCode)) != ""
 }
 
 // terminalSecurityResetOptionsOf 合并命令行与环境变量来源（命令行优先）。
-func terminalSecurityResetOptionsOf(cli cliOptions) terminalSecurityResetOptions {
-	if cli.resetCodeValue != `` {
-		return terminalSecurityResetOptions{code: cli.resetCodeValue}
+func terminalSecurityResetOptionsOf(cli Options) terminalSecurityResetOptions {
+	if cli.ResetCodeValue != `` {
+		return terminalSecurityResetOptions{code: cli.ResetCodeValue}
 	}
-	if value := strings.TrimSpace(os.Getenv(envResetSecurityCode)); value != `` && !envBoolValue(value) {
+	if value := strings.TrimSpace(os.Getenv(envResetSecurityCode)); value != `` && !EnvBoolValue(value) {
 		return terminalSecurityResetOptions{code: value}
 	}
 	return terminalSecurityResetOptions{}

@@ -8,30 +8,6 @@ import (
 	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 )
 
-// ---------- -upgrade 参数解析 ----------
-
-func TestParseArgsUpgrade(t *testing.T) {
-	cases := []struct {
-		name string
-		args []string
-		want cliOptions
-	}{
-		{"裸 -upgrade", []string{"-upgrade"}, cliOptions{upgradeSet: true}},
-		{"裸 --upgrade", []string{"--upgrade"}, cliOptions{upgradeSet: true}},
-		{"=check", []string{"-upgrade=check"}, cliOptions{upgradeSet: true, upgrade: "check"}},
-		{"=cancel", []string{"-upgrade=cancel"}, cliOptions{upgradeSet: true, upgrade: "cancel"}},
-		{"长名 =off", []string{"-update=off"}, cliOptions{upgradeSet: true, upgrade: "off"}},
-		{"与其它参数共存", []string{"-c=a.toml", "-upgrade=check"}, cliOptions{config: "a.toml", upgradeSet: true, upgrade: "check"}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := parseArgs(c.args); got != c.want {
-				t.Fatalf("parseArgs(%q) = %+v, want %+v", c.args, got, c.want)
-			}
-		})
-	}
-}
-
 // upgradeInfoFixture 构造检查结果：让退出码 / 文案用例不必重复拼结构体
 func upgradeInfoFixture(hasUpdate bool, downloadURL string) upgradedata.Info {
 	info := upgradedata.Info{
@@ -100,12 +76,12 @@ func TestUpgradeOptionsOfInvalid(t *testing.T) {
 func TestUpgradeOptionsForCLIWins(t *testing.T) {
 	// 命令行显式出现时忽略环境变量
 	t.Setenv(envUpgradeFlag, `cancel`)
-	opts, err := upgradeOptionsFor(cliOptions{upgradeSet: true, upgrade: `check`})
+	opts, err := upgradeOptionsFor(Options{UpgradeSet: true, Upgrade: `check`})
 	if err != nil || opts.action != upgradeActionCheck {
 		t.Fatalf("命令行优先，应解析为 check：%+v err=%v", opts, err)
 	}
 	// 裸 -upgrade（无值）＝ 默认动作
-	opts, err = upgradeOptionsFor(cliOptions{upgradeSet: true})
+	opts, err = upgradeOptionsFor(Options{UpgradeSet: true})
 	if err != nil || opts.action != upgradeActionInstall {
 		t.Fatalf("裸 -upgrade 应为默认动作：%+v err=%v", opts, err)
 	}
@@ -115,26 +91,26 @@ func TestUpgradeFromEnv(t *testing.T) {
 	// GOPANEL_UPGRADE=off → 只检查
 	t.Setenv(envUpgradeFlag, `off`)
 	t.Setenv(envUpgradeCheckFlag, ``)
-	opts, err := upgradeOptionsFor(cliOptions{})
+	opts, err := upgradeOptionsFor(Options{})
 	if err != nil || opts.action != upgradeActionCheck {
 		t.Fatalf("GOPANEL_UPGRADE=off 应解析为 check：%+v err=%v", opts, err)
 	}
 	// GOPANEL_UPGRADE=1 → 检查并下载
 	t.Setenv(envUpgradeFlag, `1`)
-	opts, err = upgradeOptionsFor(cliOptions{})
+	opts, err = upgradeOptionsFor(Options{})
 	if err != nil || opts.action != upgradeActionInstall {
 		t.Fatalf("GOPANEL_UPGRADE=1 应为默认动作：%+v err=%v", opts, err)
 	}
 	// 仅 GOPANEL_UPGRADE_CHECK=on → 只检查
 	t.Setenv(envUpgradeFlag, ``)
 	t.Setenv(envUpgradeCheckFlag, `on`)
-	opts, err = upgradeOptionsFor(cliOptions{})
+	opts, err = upgradeOptionsFor(Options{})
 	if err != nil || opts.action != upgradeActionCheck {
 		t.Fatalf("GOPANEL_UPGRADE_CHECK=on 应解析为 check：%+v err=%v", opts, err)
 	}
 	// 两者都没有 → 未请求（不进入命令行升级分支）
 	t.Setenv(envUpgradeCheckFlag, ``)
-	opts, err = upgradeOptionsFor(cliOptions{})
+	opts, err = upgradeOptionsFor(Options{})
 	if err != nil || opts.action != `` {
 		t.Fatalf("未设置时应为未请求：%+v err=%v", opts, err)
 	}

@@ -49,15 +49,15 @@ type entryOptions struct {
 }
 
 // entryOptionsOf 合并命令行与环境变量来源（命令行优先，环境变量兜底）。
-func entryOptionsOf(cli cliOptions, env entryOptions) entryOptions {
-	base := cli.baseURL
+func entryOptionsOf(cli Options, env entryOptions) entryOptions {
+	base := cli.BaseURL
 	if base == "" {
 		base = env.base
 	}
 	return entryOptions{
-		show:    cli.entry || env.show,
-		reset:   cli.reset || env.reset,
-		disable: cli.disableEntry || env.disable,
+		show:    cli.Entry || env.show,
+		reset:   cli.Reset || env.reset,
+		disable: cli.DisableEntry || env.disable,
 		base:    base,
 	}
 }
