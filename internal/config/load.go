@@ -33,7 +33,7 @@ func applyConfigDefaults(v *viper.Viper) {
 
 // Load 加载配置文件并应用环境变量覆盖（GOPANEL_ 前缀，如 GOPANEL_DB_HOST）。
 // path 为空时使用 DefaultConfigFile。
-// 文件不存在视为容器形态：返回由环境变量/默认值驱动的配置，不报错。
+// 文件不存在视为无配置文件形态：返回由环境变量 / 默认值驱动的配置，不报错。
 //
 // 优先级（高 → 低）：GOPANEL_ 前缀环境变量 > 通用前缀环境变量（DB_*）
 // > 配置文件 > 内置默认值。
@@ -64,7 +64,7 @@ func Load(path string) (*Config, error) {
 			return nil, fmt.Errorf("解析配置文件 %s 失败: %w", path, err)
 		}
 	case os.IsNotExist(err):
-		// 容器形态：无文件，配置完全由环境变量提供
+		// 无配置文件形态：配置完全由环境变量 / 默认值提供
 	default:
 		return nil, fmt.Errorf("读取配置文件 %s 失败: %w", path, err)
 	}

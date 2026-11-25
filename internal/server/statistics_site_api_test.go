@@ -94,10 +94,14 @@ func TestStatisticsReportAndQuery(t *testing.T) {
 	if installs := data[`total_installs`].(float64); installs != 1 {
 		t.Fatalf("安装次数应为 1，实际 %v", installs)
 	}
-	apps := doJSON(t, h, jsonRequest{method: http.MethodGet, path: `/api/statistics/apps?limit=5`})
-	list, ok := apps[`data`].([]any)
-	if !ok || len(list) != 1 {
-		t.Fatalf("应用排行应有一条，实际 %+v", apps[`data`])
+	apps := doJSON(t, h, jsonRequest{method: http.MethodGet, path: `/api/statistics/apps?page=1&page_size=10`})
+	appsData, ok := apps[`data`].(map[string]any)
+	if !ok {
+		t.Fatalf("应用排行应为分页对象: %+v", apps[`data`])
+	}
+	appsList, ok := appsData[`list`].([]any)
+	if !ok || len(appsList) != 1 || appsData[`total`].(float64) != 1 {
+		t.Fatalf("应用排行应有一条（total=1）: %+v", appsData)
 	}
 	counts := doJSON(t, h, jsonRequest{method: http.MethodGet, path: `/api/statistics/apps/counts?idents=redis,MySQL`})
 	countMap, ok := counts[`data`].(map[string]any)
@@ -105,8 +109,12 @@ func TestStatisticsReportAndQuery(t *testing.T) {
 		t.Fatalf("批量计数不对: %+v", counts[`data`])
 	}
 	versions := doJSON(t, h, jsonRequest{method: http.MethodGet, path: `/api/statistics/versions`})
-	if list, ok := versions[`data`].([]any); !ok || len(list) == 0 {
-		t.Fatalf("版本分布应有数据: %+v", versions[`data`])
+	versionsData, ok := versions[`data`].(map[string]any)
+	if !ok {
+		t.Fatalf("版本分布应为分页对象: %+v", versions[`data`])
+	}
+	if list, ok := versionsData[`list`].([]any); !ok || len(list) == 0 {
+		t.Fatalf("版本分布应有数据: %+v", versionsData)
 	}
 	trend := doJSON(t, h, jsonRequest{method: http.MethodGet, path: `/api/statistics/trend?days=7`})
 	if list, ok := trend[`data`].([]any); !ok || len(list) != 7 {

@@ -14,7 +14,7 @@ func (c *Config) Summary() string {
 }
 
 // EnvKeys 启动自检列表：所有参与启动的环境变量（未设置时也会列出）。
-// 用于容器首启排障——一眼看出「变量没传进来」还是「传了没生效」。
+// 用于排障时一眼看出「变量没设置」还是「设置了但优先级 / 键名不对」。
 var EnvKeys = []string{
 	"GOPANEL_ENV",
 	EnvConfigFile,
@@ -25,8 +25,6 @@ var EnvKeys = []string{
 	"GOPANEL_LOG_LEVEL", "GOPANEL_LOG_FILE_LEVEL", "GOPANEL_LOG_OUTPUT", "GOPANEL_LOG_DIR",
 	// 安装统计：统计端端口 / 数据共享 / 上报地址
 	EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,
-	"DB_TYPE", "DB_HOST", "DB_PORT", "DB_USER", "DB_NAME",
-	"DB_DATABASE", "DB_PASSWORD", "DB_PREFIX", "DB_DEBUG", "DB_PATH",
 }
 
 // init 把连接池 / 重试变量并入启动自检清单：
@@ -47,8 +45,6 @@ func init() {
 // secretEnvKeys 需要脱敏的环境变量（日志只输出是否设置 + 长度）
 var secretEnvKeys = map[string]bool{
 	"GOPANEL_DB_PASSWORD": true,
-	"DB_PASSWORD":         true,
-	"DB_PASS":             true,
 }
 
 // EnvVar 启动自检用：单个环境变量的展示信息。

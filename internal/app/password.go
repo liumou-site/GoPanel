@@ -121,7 +121,7 @@ func generateRandomPassword() (string, error) {
 }
 
 // runPasswordCommand 读取配置后执行密码重置（命令行入口，不初始化日志与服务）。
-// 与 -se/-sr 一致：排障命令失败仍以 0 退出，避免容器调用方误判进程崩溃。
+// 与 -se/-sr 一致：排障命令失败仍以 0 退出，避免调用方误判进程崩溃。
 func runPasswordCommand(confFile string, opts passwordOptions) int {
 	cfg, err := config.Load(confFile)
 	if err != nil {

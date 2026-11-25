@@ -83,23 +83,23 @@ func TestRedaction(t *testing.T) {
 
 // 启动自检环境变量快照：覆盖列表中的变量，密码只暴露长度
 func TestEnvSnapshotMasksSecrets(t *testing.T) {
-	t.Setenv("DB_TYPE", "postgres")
+	t.Setenv("GOPANEL_DB_TYPE", "postgres")
 	t.Setenv("GOPANEL_DB_PASSWORD", "sup3rsecret")
 
 	found := 0
 	for _, item := range EnvSnapshot() {
 		switch item.Key {
-		case "DB_TYPE":
+		case "GOPANEL_DB_TYPE":
 			found++
 			if item.Value != "postgres" || !item.Set {
-				t.Fatalf("DB_TYPE 快照错误: %+v", item)
+				t.Fatalf("GOPANEL_DB_TYPE 快照错误: %+v", item)
 			}
 		case "GOPANEL_DB_PASSWORD":
 			found++
 			if strings.Contains(item.Value, "sup3rsecret") {
 				t.Fatalf("密码未脱敏: %+v", item)
 			}
-		case "DB_PATH":
+		case "GOPANEL_DB_PATH":
 			found++
 			if item.Set || item.Value != "(unset)" {
 				t.Fatalf("未设置变量应标记 (unset): %+v", item)

@@ -1,9 +1,9 @@
 /** 排行列表：版本分布 / 架构分布 / 应用安装排行（统一的行式布局，窄屏也不挤） */
 import type { ReactNode } from "react";
-import { Card, Empty, Progress, Tag } from "antd";
+import { Card, Empty, Pagination, Progress, Tag } from "antd";
 import { AppstoreOutlined, CodeOutlined, HddOutlined } from "@ant-design/icons";
 import { archLabel, channelLabel, formatNumber } from "@/utils/format";
-import type { AppRank, ArchRank, VersionRank } from "@/types";
+import type { AppRank, ArchRank, PagedRank, VersionRank } from "@/types";
 
 /** 单行排行条目 */
 interface RankRow {
@@ -76,8 +76,38 @@ function RankList({ rows, unit }: { rows: RankRow[]; unit: string }) {
   );
 }
 
+/** 卡片内分页条：总数超过当前页条数时出现，翻页由各卡片独立请求 */
+function CardPager({
+  data,
+  onChange,
+}: {
+  data: PagedRank<unknown>;
+  onChange: (page: number) => void;
+}) {
+  if (data.total <= data.page_size) {
+    return null;
+  }
+  return (
+    <Pagination
+      size="small"
+      current={data.page}
+      pageSize={data.page_size}
+      total={data.total}
+      showSizeChanger={false}
+      onChange={onChange}
+      style={{ marginTop: 14, textAlign: "center" }}
+    />
+  );
+}
+
 /** 版本分布 */
-export function VersionCard({ rows }: { rows: VersionRank[] }) {
+export function VersionCard({
+  data,
+  onPageChange,
+}: {
+  data: PagedRank<VersionRank>;
+  onPageChange: (page: number) => void;
+}) {
   return (
     <Card
       size="small"
@@ -90,19 +120,26 @@ export function VersionCard({ rows }: { rows: VersionRank[] }) {
     >
       <RankList
         unit="台"
-        rows={rows.map((item) => ({
+        rows={data.list.map((item) => ({
           name: item.version ? `v${item.version}` : "未知版本",
           meta: "版本号分布（按实例去重）",
           value: item.instances,
           badge: channelLabel(item.channel),
         }))}
       />
+      <CardPager data={data} onChange={onPageChange} />
     </Card>
   );
 }
 
 /** 架构分布 */
-export function ArchCard({ rows }: { rows: ArchRank[] }) {
+export function ArchCard({
+  data,
+  onPageChange,
+}: {
+  data: PagedRank<ArchRank>;
+  onPageChange: (page: number) => void;
+}) {
   return (
     <Card
       size="small"
@@ -115,18 +152,25 @@ export function ArchCard({ rows }: { rows: ArchRank[] }) {
     >
       <RankList
         unit="台"
-        rows={rows.map((item) => ({
+        rows={data.list.map((item) => ({
           name: archLabel(item.arch),
           meta: "CPU 架构分布（按实例去重）",
           value: item.instances,
         }))}
       />
+      <CardPager data={data} onChange={onPageChange} />
     </Card>
   );
 }
 
 /** 应用安装次数排行 */
-export function AppRankCard({ rows }: { rows: AppRank[] }) {
+export function AppRankCard({
+  data,
+  onPageChange,
+}: {
+  data: PagedRank<AppRank>;
+  onPageChange: (page: number) => void;
+}) {
   return (
     <Card
       size="small"
@@ -139,7 +183,7 @@ export function AppRankCard({ rows }: { rows: AppRank[] }) {
     >
       <RankList
         unit="次"
-        rows={rows.map((item) => ({
+        rows={data.list.map((item) => ({
           name: item.name || item.ident,
           meta: [
             item.ident,
@@ -151,6 +195,7 @@ export function AppRankCard({ rows }: { rows: AppRank[] }) {
           value: item.installs,
         }))}
       />
+      <CardPager data={data} onChange={onPageChange} />
     </Card>
   );
 }

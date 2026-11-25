@@ -214,6 +214,8 @@ func serviceInstall() int {
 	// 自动放行面板端口：尽力而为，任何失败都只提示，不影响安装结果
 	openPanelPort()
 	printAccessURLs(os.Stdout)
+	// 安装默认自动上报一次安装状态（异步 + 5 秒超时，失败不影响安装）
+	reportInstallStatus()
 	_, _ = fmt.Fprintln(os.Stdout, "常用操作：gopanel -service status|restart | gopanel -uninstall")
 	logger.ServiceInfo("系统服务安装完成", zap.String("service", serviceName), zap.String("exec_start", execPath))
 	return 0

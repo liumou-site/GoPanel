@@ -45,3 +45,15 @@ export interface TrendPoint {
   date: string;
   installs: number;
 }
+
+/** 分页排行结果（与后端 RankPage[T] 对应） */
+export interface PagedRank<T> {
+  /** 当前页数据 */
+  list: T[];
+  /** 总条数（聚合后的组数） */
+  total: number;
+  /** 当前页码（从 1 开始） */
+  page: number;
+  /** 每页条数 */
+  page_size: number;
+}

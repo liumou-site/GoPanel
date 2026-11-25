@@ -109,12 +109,12 @@ func TestIngestAppsReplacedOnUninstall(t *testing.T) {
 	if _, err := svc.Ingest(first, ""); err != nil {
 		t.Fatalf("首次上报失败: %v", err)
 	}
-	ranks, err := svc.Apps(10)
+	ranks, err := svc.PagedApps(1, 10)
 	if err != nil {
 		t.Fatalf("取应用排行失败: %v", err)
 	}
-	if len(ranks) != 2 {
-		t.Fatalf("应有 2 个应用，实际 %d", len(ranks))
+	if ranks.Total != 2 {
+		t.Fatalf("应有 2 个应用，实际 %d", ranks.Total)
 	}
 	// 卸载 mysql：只上报 redis，mysql 的行应被删除
 	if _, err := svc.Ingest(&statdata.ReportRequest{
@@ -123,9 +123,9 @@ func TestIngestAppsReplacedOnUninstall(t *testing.T) {
 	}, ""); err != nil {
 		t.Fatalf("第二次上报失败: %v", err)
 	}
-	ranks, _ = svc.Apps(10)
-	if len(ranks) != 1 || ranks[0].Ident != "redis" {
-		t.Fatalf("卸载后应只剩 redis，实际 %+v", ranks)
+	ranks, _ = svc.PagedApps(1, 10)
+	if ranks.Total != 1 || ranks.List[0].Ident != "redis" {
+		t.Fatalf("卸载后应只剩 redis，实际 %+v", ranks.List)
 	}
 	counts, err := svc.AppInstallCounts([]string{"REDIS", "mysql"})
 	if err != nil {

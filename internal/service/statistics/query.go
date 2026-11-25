@@ -18,12 +18,15 @@ import (
 // activeWindow 活跃实例窗口（最近 30 天有上报即算活跃）。
 const activeWindow = 30 * 24 * 3600
 
-// 排行 / 分布的默认返回条数
+// 排行 / 分布的默认返回条数与分页口径
 const (
-	defaultVersionLimit = 10 // 版本分布条数
-	defaultArchLimit    = 10 // 架构分布条数
-	defaultAppLimit     = 20 // 应用排行条数
-	defaultTrendDays    = 30 // 新增安装趋势天数
+	defaultTrendDays = 30 // 新增安装趋势天数
+
+	// 分页口径：主页默认取第一页（page_size=10）即 Top 10；
+	// 完整遍历走翻页，单页上限 100 防一次查询拉爆聚合结果。
+	defaultPage     = 1
+	defaultPageSize = 10
+	maxPageSize     = 100
 )
 
 // Overview 统计概览。
@@ -49,33 +52,6 @@ func (s *Service) Overview() (*statdata.Overview, error) {
 		TotalApps:       singles.Apps,
 		UpdatedAt:       time.Now().Unix(),
 	}, nil
-}
-
-// Versions 版本号分布（按实例数降序）。
-func (s *Service) Versions(limit int) ([]*statdata.VersionRank, error) {
-	rows, err := s.repo.TopVersions(normalizeLimit(limit, defaultVersionLimit))
-	if err != nil {
-		return nil, fmt.Errorf(`查询版本分布失败: %w`, err)
-	}
-	return rows, nil
-}
-
-// Archs 架构分布（按实例数降序）。
-func (s *Service) Archs(limit int) ([]*statdata.ArchRank, error) {
-	rows, err := s.repo.TopArchs(normalizeLimit(limit, defaultArchLimit))
-	if err != nil {
-		return nil, fmt.Errorf(`查询架构分布失败: %w`, err)
-	}
-	return rows, nil
-}
-
-// Apps 应用安装次数排行（installs = 装着该应用的实例数）。
-func (s *Service) Apps(limit int) ([]*statdata.AppRank, error) {
-	rows, err := s.repo.TopApps(normalizeLimit(limit, defaultAppLimit), 0)
-	if err != nil {
-		return nil, fmt.Errorf(`查询应用排行失败: %w`, err)
-	}
-	return rows, nil
 }
 
 // Trend 最近 days 天的新增安装趋势（缺失的日期补 0，前端不必自己补洞）。
@@ -154,4 +130,59 @@ func normalizeLimit(limit, fallback int) int {
 		return 100
 	}
 	return limit
+}
+
+// normalizePage 页码兜底（从 1 开始）。
+func normalizePage(page int) int {
+	if page < defaultPage {
+		return defaultPage
+	}
+	return page
+}
+
+// normalizePageSize 每页条数兜底与上限（默认 10，主页即 Top 10）。
+func normalizePageSize(pageSize int) int {
+	if pageSize <= 0 {
+		return defaultPageSize
+	}
+	if pageSize > maxPageSize {
+		return maxPageSize
+	}
+	return pageSize
+}
+
+// PagedVersions 版本号分布分页（按实例数降序；完整遍历全部版本组合）。
+func (s *Service) PagedVersions(page, pageSize int) (statdata.RankPage[*statdata.VersionRank], error) {
+	page, pageSize = normalizePage(page), normalizePageSize(pageSize)
+	rows, total, err := s.repo.PageVersions(page, pageSize)
+	if err != nil {
+		return statdata.RankPage[*statdata.VersionRank]{}, fmt.Errorf(`查询版本分布失败: %w`, err)
+	}
+	return statdata.RankPage[*statdata.VersionRank]{
+		List: rows, Total: total, Page: page, PageSize: pageSize,
+	}, nil
+}
+
+// PagedArchs 架构分布分页（按实例数降序）。
+func (s *Service) PagedArchs(page, pageSize int) (statdata.RankPage[*statdata.ArchRank], error) {
+	page, pageSize = normalizePage(page), normalizePageSize(pageSize)
+	rows, total, err := s.repo.PageArchs(page, pageSize)
+	if err != nil {
+		return statdata.RankPage[*statdata.ArchRank]{}, fmt.Errorf(`查询架构分布失败: %w`, err)
+	}
+	return statdata.RankPage[*statdata.ArchRank]{
+		List: rows, Total: total, Page: page, PageSize: pageSize,
+	}, nil
+}
+
+// PagedApps 应用安装次数排行分页（installs = 装着该应用的实例数）。
+func (s *Service) PagedApps(page, pageSize int) (statdata.RankPage[*statdata.AppRank], error) {
+	page, pageSize = normalizePage(page), normalizePageSize(pageSize)
+	rows, total, err := s.repo.PageApps(page, pageSize)
+	if err != nil {
+		return statdata.RankPage[*statdata.AppRank]{}, fmt.Errorf(`查询应用排行失败: %w`, err)
+	}
+	return statdata.RankPage[*statdata.AppRank]{
+		List: rows, Total: total, Page: page, PageSize: pageSize,
+	}, nil
 }

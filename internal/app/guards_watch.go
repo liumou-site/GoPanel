@@ -45,7 +45,7 @@ var watchOnce sync.Once
 
 // WatchAccessGuards 启动白名单热加载（进程生命周期内常驻）。
 //
-// 仅对「配置文件存在的安装形态」生效：容器形态配置全部来自环境变量，
+// 仅对「配置文件存在的安装形态」生效：无配置文件形态配置全部来自环境变量，
 // 监听文件没有意义。
 func WatchAccessGuards(cfg *config.Config) {
 	if cfg == nil || !cfg.ConfigFound {

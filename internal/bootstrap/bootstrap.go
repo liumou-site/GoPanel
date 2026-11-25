@@ -33,7 +33,7 @@ type Info struct {
 // 真正的注入目标是下面的 buildVersion / buildCommit / buildTime / buildDate /
 // buildPackage 包级变量。
 var build = Info{
-	Version:   "0.12.13",
+	Version:   "0.12.14",
 	Commit:    "unknown",
 	BuildTime: "unknown",
 	BuildDate: "unknown",
@@ -46,7 +46,7 @@ var build = Info{
 // 「字面量初始化的字符串变量」，写成 `buildVersion = build.Version` 一样会被忽略。
 // 因此默认值写死在此，与上面的 build 结构体保持一致（build 仍是 gvt 锚点）。
 var (
-	buildVersion = "0.12.13"
+	buildVersion = "0.12.14"
 	buildCommit  = "unknown"
 	buildTime    = "unknown"
 	buildDate    = "unknown"
@@ -58,7 +58,7 @@ var (
 // 同时约定「注入变量默认值 == build 结构体字段值」这一不变量（由单测守卫）。
 var defaults = build //nolint:unused // gvt 版本锚点的编译期引用，防止链接器裁剪（单测守卫该不变量）
 
-// 环境变量：构建期信息可在运行期被显式覆盖（容器/编排按需调整）
+// 环境变量：构建期信息可在运行期被显式覆盖（环境按需调整）
 const (
 	// EnvVersion 覆盖版本号（同时是 -version 的真值开关，见 config.EnvVersion）
 	EnvVersion = "GOPANEL_VERSION"
@@ -73,7 +73,7 @@ const (
 )
 
 // Apply 把构建期信息注入消费者（当前为 upgrade 模块）。
-// 环境变量优先于构建期注入值，便于容器内不重新编译即可调整显示版本。
+// 环境变量优先于构建期注入值，便于不重新编译即可调整显示版本。
 func Apply() {
 	upgrade.SetBuildInfo(upgrade.BuildMeta{
 		Version:     Version(),

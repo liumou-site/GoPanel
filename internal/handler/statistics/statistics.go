@@ -102,17 +102,18 @@ func (h *Handler) Overview(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// Versions 版本号分布。
+// Versions 版本号分布（分页）。
 //
-// @Summary 版本号分布
-// @Description 按实例数降序返回各版本号的实例数量
+// @Summary 版本号分布（分页）
+// @Description 按实例数降序返回各版本号的实例数量；主页取第一页即 Top 10，翻页完整遍历
 // @Tags statistics
 // @Produce json
-// @Param limit query int false "返回条数（默认 10，上限 100）"
+// @Param page query int false "页码（默认 1）"
+// @Param page_size query int false "每页条数（默认 10，上限 100）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /statistics/versions [get]
 func (h *Handler) Versions(c *gin.Context) {
-	data, err := h.svc.Versions(queryInt(c, `limit`))
+	data, err := h.svc.PagedVersions(queryInt(c, `page`), queryInt(c, `page_size`))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, err.Error())
@@ -121,17 +122,18 @@ func (h *Handler) Versions(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// Archs 架构分布。
+// Archs 架构分布（分页）。
 //
-// @Summary 架构分布
-// @Description 按实例数降序返回各 CPU 架构的实例数量
+// @Summary 架构分布（分页）
+// @Description 按实例数降序返回各 CPU 架构的实例数量；主页取第一页即 Top 10，翻页完整遍历
 // @Tags statistics
 // @Produce json
-// @Param limit query int false "返回条数（默认 10，上限 100）"
+// @Param page query int false "页码（默认 1）"
+// @Param page_size query int false "每页条数（默认 10，上限 100）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /statistics/archs [get]
 func (h *Handler) Archs(c *gin.Context) {
-	data, err := h.svc.Archs(queryInt(c, `limit`))
+	data, err := h.svc.PagedArchs(queryInt(c, `page`), queryInt(c, `page_size`))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, err.Error())
@@ -140,17 +142,18 @@ func (h *Handler) Archs(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// Apps 应用安装次数排行。
+// Apps 应用安装次数排行（分页）。
 //
-// @Summary 应用安装次数排行
-// @Description 按安装次数（装着该应用的实例数）降序返回应用列表
+// @Summary 应用安装次数排行（分页）
+// @Description 按安装次数（装着该应用的实例数）降序返回应用列表；主页取第一页即 Top 10，翻页完整遍历
 // @Tags statistics
 // @Produce json
-// @Param limit query int false "返回条数（默认 20，上限 100）"
+// @Param page query int false "页码（默认 1）"
+// @Param page_size query int false "每页条数（默认 10，上限 100）"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /statistics/apps [get]
 func (h *Handler) Apps(c *gin.Context) {
-	data, err := h.svc.Apps(queryInt(c, `limit`))
+	data, err := h.svc.PagedApps(queryInt(c, `page`), queryInt(c, `page_size`))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, err.Error())

@@ -78,7 +78,7 @@ func runCommandModes(opts Options, confFile string) (bool, int) {
 
 	// ---------- 4. 安全访问入口查询 / 重置（-se / -sr，需要读库） ----------
 	// 放在版本分支之后、日志初始化之前：本命令只打印「地址」，
-	// 不启动服务，也不应因日志目录不可写而失败（容器排障场景）。
+	// 不启动服务，也不应因日志目录不可写而失败（排障场景）。
 	entryOpts := entryOptionsOf(opts, entryFromEnv())
 	if entryRequested(entryOpts) {
 		return true, runEntryCommand(confFile, entryOpts)
@@ -148,7 +148,7 @@ func run(opts Options) int {
 	}
 
 	// 初始化主日志（环境变量驱动）；数据库连接与迁移日志双写主日志 + db-init.log
-	// 必须先于配置加载：配置读取失败也要能在日志与容器输出里看到完整原因与自检信息
+	// 必须先于配置加载：配置读取失败也要能在日志与输出里看到完整原因与自检信息
 	logger.Init()
 	defer logger.CloseDBInit()
 	defer logger.SyncDBInit()
@@ -177,7 +177,7 @@ func run(opts Options) int {
 	db, err := store.Open(cfg.DB)
 	if err != nil {
 		logger.DBInitError(`连接数据库失败`, zap.Error(err))
-		// 容器排障最关键的一条：把「没传进来的变量」与「实际生效的连接摘要」一起打出来
+		// 排障最关键的一条：把「没设置的变量」与「实际生效的连接摘要」一起打出来
 		logStartupSnapshot()
 		return 1
 	}
@@ -237,7 +237,7 @@ func run(opts Options) int {
 	if pidPath, err := AcquirePIDFile(); err != nil {
 		logger.Warn(`PID 文件写入失败（不影响功能）`, zap.Error(err))
 	} else {
-		defer ReleasePIDFile() // 优雅退出（systemctl stop / 容器 stop）时清除
+		defer ReleasePIDFile() // 优雅退出（systemctl stop / kill）时清除
 		logger.Info(`PID 文件已写入`, zap.String(`path`, pidPath), zap.Int(`pid`, os.Getpid()))
 	}
 
@@ -260,7 +260,7 @@ func run(opts Options) int {
 // 本地裸构建（未注入 ldflags）的占位值 unknown 不输出。
 // 构建时间以本地时区展示（括号保留原始 UTC 值），避免与面板
 // 本地时间显示相差时区小时数被误读为「时间对不上」。
-// 版本输出走 stdout（非日志库）：脚本与容器按行读取。
+// 版本输出走 stdout（非日志库）：脚本按行读取。
 func printVersionInfo() {
 	_, _ = fmt.Fprintln(os.Stdout, bootstrap.Version())
 	if c := bootstrap.Commit(); c != `` && c != `unknown` {

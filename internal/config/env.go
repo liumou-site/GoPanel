@@ -26,15 +26,13 @@ const (
 	// 与命令行 `-se=URL` / GOPANEL_ENTRY 同源：都表示「站点地址前缀」，
 	// 安装完成后打印访问地址时优先使用它（网卡 IP 拼出的地址在该场景不通）。
 	EnvBaseURL = "GOPANEL_BASE_URL"
-	// EnvDBName db.database 的历史别名（文档 / 编排 / 1Panel 模板长期使用）
+	// EnvDBName db.database 的历史别名（文档长期使用）
 	EnvDBName = "GOPANEL_DB_NAME"
 	// EnvDBDatabase db.database 的自动映射名
 	EnvDBDatabase = "GOPANEL_DB_DATABASE"
-	// EnvDBPathBare 裸名兼容（1Panel 等平台直填 DB_PATH）
-	EnvDBPathBare = "DB_PATH"
 	// EnvDBPort db.port（host 未携带端口时按类型补默认端口）
 	EnvDBPort = "GOPANEL_DB_PORT"
-	// EnvDBDebug db.debug 的自动映射名（同时兼容裸名 DB_DEBUG）
+	// EnvDBDebug db.debug 的自动映射名
 	EnvDBDebug = "GOPANEL_DB_DEBUG"
 
 	// EnvDBMaxIdle 连接池空闲连接数
@@ -67,51 +65,9 @@ const (
 // 决定最终优先级，故此处刻意只做声明，不在此处读取。
 var _ = []string{
 	EnvServerPort, EnvSysEnv, EnvSysEnvAlias, EnvBaseURL,
-	EnvDBName, EnvDBDatabase, EnvDBPathBare, EnvDBPort, EnvDBDebug,
+	EnvDBName, EnvDBDatabase, EnvDBPort, EnvDBDebug,
 	EnvDBMaxIdle, EnvDBMaxOpen, EnvDBConnectTimeout, EnvDBRetry, EnvDBRetryInterval,
 }
-
-// ---------- 裸名（不加 GOPANEL_ 前缀）----------
-//
-// 1Panel / docker-compose 变量文件长期使用 DB_TYPE / DB_HOST / DB_PORT 这类裸名，
-// 编排里也按「GOPANEL_DB_TYPE=${DB_TYPE:-postgres}」成对转发。
-// 读取侧必须成对兼容：只认带前缀的名字，会让「变量面板里填了、代码没接」静默失效
-// （Issue #113 的现象）。接线契约由 config_env_test.go 覆盖。
-const (
-	// EnvDBTypeBare db.type 裸名
-	EnvDBTypeBare = "DB_TYPE"
-	// EnvDBHostBare db.host 裸名
-	EnvDBHostBare = "DB_HOST"
-	// EnvDBPortBare db.port 裸名
-	EnvDBPortBare = "DB_PORT"
-	// EnvDBUserBare db.user 裸名
-	EnvDBUserBare = "DB_USER"
-	// EnvDBPasswordBare db.password 裸名
-	EnvDBPasswordBare = "DB_PASSWORD"
-	// EnvDBNameBare db.database 裸名（等价 DB_DATABASE）
-	EnvDBNameBare = "DB_NAME"
-	// EnvDBDatabaseBare db.database 裸名别名
-	EnvDBDatabaseBare = "DB_DATABASE"
-	// EnvDBFileBare db.file 裸名
-	EnvDBFileBare = "DB_FILE"
-	// EnvDBPrefixBare db.prefix 裸名
-	EnvDBPrefixBare = "DB_PREFIX"
-	// EnvDBCharsetBare db.options.charset 裸名
-	EnvDBCharsetBare = "DB_CHARSET"
-	// EnvDBDebugBare db.debug 裸名（与 EnvDBDebug 同值，保留语义化命名）
-	EnvDBDebugBare = "DB_DEBUG"
-
-	// EnvDBMaxIdleBare 连接池空闲连接数裸名
-	EnvDBMaxIdleBare = "DB_MAX_IDLE"
-	// EnvDBMaxOpenBare 连接池最大连接数裸名
-	EnvDBMaxOpenBare = "DB_MAX_OPEN"
-	// EnvDBConnectTimeoutBare 单次建连超时裸名
-	EnvDBConnectTimeoutBare = "DB_CONNECT_TIMEOUT"
-	// EnvDBRetryBare 建连失败重试次数裸名
-	EnvDBRetryBare = "DB_RETRY"
-	// EnvDBRetryIntervalBare 重试间隔裸名
-	EnvDBRetryIntervalBare = "DB_RETRY_INTERVAL"
-)
 
 // FirstEnv 返回第一个非空环境变量取值（两侧空白已剔除），全部未设置时返回空串。
 // 用于「GOPANEL_ 前缀优先、裸名兜底」的成对读取，保证文档与代码同一口径。
@@ -155,17 +111,4 @@ func FirstEnvDuration(keys ...string) (time.Duration, bool) {
 		return d, true
 	}
 	return 0, false
-}
-
-// PairEnvs 生成「带前缀 → 裸名」的候选变量序列（去重，保持顺序）。
-// 接线表用它声明，避免各处手写两遍常量名而漏掉一侧。
-func PairEnvs(prefixed string, bare ...string) []string {
-	keys := make([]string, 0, 1+len(bare))
-	keys = append(keys, prefixed)
-	for _, key := range bare {
-		if key != prefixed {
-			keys = append(keys, key)
-		}
-	}
-	return keys
 }

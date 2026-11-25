@@ -78,7 +78,7 @@ func entryRequested(opts entryOptions) bool {
 }
 
 // runEntryCommand 读取配置后执行入口查询/重置（命令行入口，不初始化日志与服务）。
-// 配置读取失败时仍以 0 退出：这是排障命令，非零码会被容器调用方误判为进程异常。
+// 配置读取失败时仍以 0 退出：这是排障命令，非零码会被调用方误判为进程异常。
 func runEntryCommand(confFile string, opts entryOptions) int {
 	cfg, err := config.Load(confFile)
 	if err != nil {
@@ -105,7 +105,7 @@ func runEntry(cfg *config.Config, opts entryOptions) int {
 		_, _ = fmt.Fprintln(os.Stdout, "提示: 检查 GOPANEL_DB_* / DB_* 环境变量或 /etc/gopanel/config.toml 的 db 段后重试")
 		return 0
 	}
-	// 命令式工具用完即关：同一进程内多次调用（测试 / 容器 exec）不泄漏连接，
+	// 命令式工具用完即关：同一进程内多次调用（测试 / 多次排障）不泄漏连接，
 	// 也避免 Windows 上 SQLite 文件句柄占用导致临时目录无法清理。
 	defer func() {
 		if sqlDB, cerr := db.DB(); cerr == nil {

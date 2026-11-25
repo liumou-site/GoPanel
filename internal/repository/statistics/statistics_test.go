@@ -149,28 +149,24 @@ func TestRankQueries(t *testing.T) {
 		t.Fatalf("UpsertAppInstall 失败: %v", err)
 	}
 
-	versions, err := repo.TopVersions(10)
-	if err != nil || len(versions) != 2 {
-		t.Fatalf("TopVersions 异常: %d %v", len(versions), err)
+	versions, totalV, err := repo.PageVersions(1, 10)
+	if err != nil || len(versions) != 2 || totalV != 2 {
+		t.Fatalf("PageVersions 异常: %d %d %v", len(versions), totalV, err)
 	}
 	if versions[0].Version != "1.1.0" || versions[0].Instances != 1 {
-		t.Fatalf("TopVersions 排序异常: %+v", versions[0])
+		t.Fatalf("PageVersions 排序异常: %+v", versions[0])
 	}
 
-	archs, err := repo.TopArchs(10)
-	if err != nil || len(archs) != 2 || archs[0].Arch != "amd64" {
-		t.Fatalf("TopArchs 异常: %+v %v", archs, err)
+	archs, totalA, err := repo.PageArchs(1, 10)
+	if err != nil || len(archs) != 2 || totalA != 2 || archs[0].Arch != "amd64" {
+		t.Fatalf("PageArchs 异常: %+v %d %v", archs, totalA, err)
 	}
 
-	topApps, err := repo.TopApps(10, 0)
-	if err != nil || len(topApps) != 2 {
-		t.Fatalf("TopApps 异常: %d %v", len(topApps), err)
+	topApps, totalApps, err := repo.PageApps(1, 10)
+	if err != nil || len(topApps) != 2 || totalApps != 2 {
+		t.Fatalf("PageApps 异常: %d %d %v", len(topApps), totalApps, err)
 	}
 	if topApps[0].Ident != "nginx" || topApps[0].Installs != 2 || topApps[0].LatestVersion != "1.27" {
-		t.Fatalf("TopApps 排行异常: %+v", topApps[0])
-	}
-	// since 过滤：redis 的 updated 小于阈值
-	if apps, err := repo.TopApps(10, 400); err != nil || len(apps) != 1 {
-		t.Fatalf("TopApps(since) 异常: %d %v", len(apps), err)
+		t.Fatalf("PageApps 排行异常: %+v", topApps[0])
 	}
 }

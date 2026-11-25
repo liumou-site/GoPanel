@@ -6,44 +6,29 @@ import (
 	"testing"
 )
 
-// ---------- Issue #111：通用前缀（DB_*）与启动自检 ----------
+// ---------- 环境变量驱动的数据库配置（GOPANEL_DB_*） ----------
 
-// 通用前缀环境变量此前被静默忽略，容器里表现为
-// 「不支持的数据库类型: ""」并在重启循环中反复报错。
-func TestLoadGenericDBEnvPrefix(t *testing.T) {
-	t.Setenv("DB_TYPE", "postgres")
-	t.Setenv("DB_HOST", "db.internal")
-	t.Setenv("DB_PORT", "5433")
-	t.Setenv("DB_USER", "gopanel")
-	t.Setenv("DB_PASSWORD", "s3cret")
-	t.Setenv("DB_NAME", "gopanel")
+// 环境变量此前被静默忽略，表现为「不支持的数据库类型: \"\"」并在重启循环中反复报错。
+func TestLoadEnvDrivenDBConfig(t *testing.T) {
+	t.Setenv("GOPANEL_DB_TYPE", "postgres")
+	t.Setenv("GOPANEL_DB_HOST", "db.internal")
+	t.Setenv("GOPANEL_DB_PORT", "5433")
+	t.Setenv("GOPANEL_DB_USER", "gopanel")
+	t.Setenv("GOPANEL_DB_PASSWORD", "s3cret")
+	t.Setenv("GOPANEL_DB_NAME", "gopanel")
 
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
 	if cfg.DB.Type != DriverPostgres {
-		t.Fatalf("DB_TYPE 未生效: %q", cfg.DB.Type)
+		t.Fatalf("GOPANEL_DB_TYPE 未生效: %q", cfg.DB.Type)
 	}
 	if cfg.DB.Host != "db.internal:5433" {
-		t.Fatalf("DB_HOST/DB_PORT 未生效: %q", cfg.DB.Host)
+		t.Fatalf("GOPANEL_DB_HOST/PORT 未生效: %q", cfg.DB.Host)
 	}
 	if cfg.DB.Database != "gopanel" || cfg.DB.User != "gopanel" || cfg.DB.Password != "s3cret" {
 		t.Fatalf("连接字段未生效: %+v", cfg.DB)
-	}
-}
-
-// GOPANEL_ 前缀优先于通用前缀（同时设置时以 GOPANEL_ 为准）
-func TestGopanelPrefixWinsOverGenericPrefix(t *testing.T) {
-	t.Setenv("DB_TYPE", "postgres")
-	t.Setenv("GOPANEL_DB_TYPE", "sqlite")
-
-	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
-	if err != nil {
-		t.Fatalf("加载失败: %v", err)
-	}
-	if cfg.DB.Type != DriverSQLite {
-		t.Fatalf("GOPANEL_DB_TYPE 应优先: %q", cfg.DB.Type)
 	}
 }
 
@@ -86,14 +71,13 @@ func TestDefaultSQLiteNeedsNoExternalDB(t *testing.T) {
 
 // 显式指定 mysql 仍然完全按老规则解析（默认值只影响「未配置」场景）。
 func TestExplicitMySQLKeepsNetworkDefaults(t *testing.T) {
-	t.Setenv("DB_TYPE", "mysql")
-	t.Setenv("GOPANEL_DB_TYPE", "")
+	t.Setenv("GOPANEL_DB_TYPE", "mysql")
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)
 	}
 	if cfg.DB.Type != DriverMySQL {
-		t.Fatalf("DB_TYPE 未生效: %q", cfg.DB.Type)
+		t.Fatalf("GOPANEL_DB_TYPE 未生效: %q", cfg.DB.Type)
 	}
 	if got, want := cfg.DB.DSN(), ":@tcp(127.0.0.1:3306)/?charset=utf8mb4&parseTime=true&loc=Local"; got != want {
 		t.Fatalf("MySQL 默认 DSN = %q, want %q", got, want)
@@ -102,13 +86,13 @@ func TestExplicitMySQLKeepsNetworkDefaults(t *testing.T) {
 
 // 非法类型报错需可定位：带上可选值与对应环境变量名
 func TestInvalidDBTypeErrorIsActionable(t *testing.T) {
-	t.Setenv("DB_TYPE", "oracle")
+	t.Setenv("GOPANEL_DB_TYPE", "oracle")
 	_, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err == nil {
 		t.Fatal("非法 db.type 应报错")
 	}
 	msg := err.Error()
-	for _, want := range []string{"oracle", "mysql", "postgres", "sqlite", "DB_TYPE"} {
+	for _, want := range []string{"oracle", "mysql", "postgres", "sqlite", "GOPANEL_DB_TYPE"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("错误信息缺少 %q: %s", want, msg)
 		}
@@ -135,7 +119,7 @@ func TestDBTypeNormalizeAndSQLiteDefault(t *testing.T) {
 		}
 	}
 
-	t.Setenv("DB_TYPE", "sqlite")
+	t.Setenv("GOPANEL_DB_TYPE", "sqlite")
 	cfg, err := Load(filepath.Join(t.TempDir(), "not-exist.toml"))
 	if err != nil {
 		t.Fatalf("加载失败: %v", err)

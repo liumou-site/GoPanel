@@ -5,6 +5,7 @@ import type {
   AppRank,
   ArchRank,
   Overview,
+  PagedRank,
   TrendPoint,
   VersionRank,
 } from "@/types";
@@ -14,30 +15,30 @@ export function getOverview() {
   return request<Overview>({ url: "/statistics/overview", method: "GET" });
 }
 
-/** 版本号分布 */
-export function getVersions(limit = 10) {
-  return request<VersionRank[]>({
+/** 版本号分布（分页；主页默认第一页 = Top 10） */
+export function getVersionsPaged(page = 1, pageSize = 10) {
+  return request<PagedRank<VersionRank>>({
     url: "/statistics/versions",
     method: "GET",
-    params: { limit },
+    params: { page, page_size: pageSize },
   });
 }
 
-/** 架构分布 */
-export function getArchs(limit = 10) {
-  return request<ArchRank[]>({
+/** 架构分布（分页；主页默认第一页 = Top 10） */
+export function getArchsPaged(page = 1, pageSize = 10) {
+  return request<PagedRank<ArchRank>>({
     url: "/statistics/archs",
     method: "GET",
-    params: { limit },
+    params: { page, page_size: pageSize },
   });
 }
 
-/** 应用安装次数排行 */
-export function getAppRank(limit = 20) {
-  return request<AppRank[]>({
+/** 应用安装次数排行（分页；主页默认第一页 = Top 10） */
+export function getAppsPaged(page = 1, pageSize = 10) {
+  return request<PagedRank<AppRank>>({
     url: "/statistics/apps",
     method: "GET",
-    params: { limit },
+    params: { page, page_size: pageSize },
   });
 }
 

@@ -8,11 +8,17 @@ import (
 	statdata "cnb.cool/liumou178/GoPanel/internal/model/statistics"
 )
 
-// TopVersions 版本号分布（按实例数降序，limit 控制返回条数）。
-func (r *Repo) TopVersions(limit int) ([]*statdata.VersionRank, error) {
+// PageVersions 版本号分布分页（返回当前页数据与总组数）。
+func (r *Repo) PageVersions(page, pageSize int) ([]*statdata.VersionRank, int64, error) {
 	dbx, err := r.db()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	var total int64
+	if err = dbx.Model(&statdata.Installation{}).
+		Where(`version <> ''`).
+		Group(`version, channel`).Count(&total).Error; err != nil {
+		return nil, 0, err
 	}
 	rows := []*statdata.VersionRank{}
 	err = dbx.Model(&statdata.Installation{}).
@@ -20,15 +26,21 @@ func (r *Repo) TopVersions(limit int) ([]*statdata.VersionRank, error) {
 		Where(`version <> ''`).
 		Group(`version, channel`).
 		Order(`instances DESC, version DESC`).
-		Limit(limit).Scan(&rows).Error
-	return rows, err
+		Offset((page - 1) * pageSize).Limit(pageSize).Scan(&rows).Error
+	return rows, total, err
 }
 
-// TopArchs 架构分布（按实例数降序）。
-func (r *Repo) TopArchs(limit int) ([]*statdata.ArchRank, error) {
+// PageArchs 架构分布分页（返回当前页数据与总组数）。
+func (r *Repo) PageArchs(page, pageSize int) ([]*statdata.ArchRank, int64, error) {
 	dbx, err := r.db()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	var total int64
+	if err = dbx.Model(&statdata.Installation{}).
+		Where(`arch <> ''`).
+		Group(`arch`).Count(&total).Error; err != nil {
+		return nil, 0, err
 	}
 	rows := []*statdata.ArchRank{}
 	err = dbx.Model(&statdata.Installation{}).
@@ -36,31 +48,34 @@ func (r *Repo) TopArchs(limit int) ([]*statdata.ArchRank, error) {
 		Where(`arch <> ''`).
 		Group(`arch`).
 		Order(`instances DESC, arch ASC`).
-		Limit(limit).Scan(&rows).Error
-	return rows, err
+		Offset((page - 1) * pageSize).Limit(pageSize).Scan(&rows).Error
+	return rows, total, err
 }
 
-// TopApps 应用安装次数排行（installed_at 字段为应用行的首次上报时间）。
-func (r *Repo) TopApps(limit int, since uint) ([]*statdata.AppRank, error) {
+// PageApps 应用安装次数排行分页（返回当前页数据与总组数）。
+func (r *Repo) PageApps(page, pageSize int) ([]*statdata.AppRank, int64, error) {
 	dbx, err := r.db()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	cond := dbx.Model(&statdata.AppInstall{}).
+	var total int64
+	if err = dbx.Model(&statdata.AppInstall{}).
+		Where(`app_ident <> ''`).
+		Group(`app_ident`).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	rows := []*statdata.AppRank{}
+	err = dbx.Model(&statdata.AppInstall{}).
 		Select(`app_ident AS ident,
 		        MAX(app_name) AS name,
 		        MAX(repo_key) AS repo_key,
 		        COUNT(*) AS installs,
 		        MAX(version) AS latest_version`).
-		Where(`app_ident <> ''`)
-	if since > 0 {
-		cond = cond.Where(`updated >= ?`, since)
-	}
-	rows := []*statdata.AppRank{}
-	err = cond.Group(`app_ident`).
+		Where(`app_ident <> ''`).
+		Group(`app_ident`).
 		Order(`installs DESC, ident ASC`).
-		Limit(limit).Scan(&rows).Error
-	return rows, err
+		Offset((page - 1) * pageSize).Limit(pageSize).Scan(&rows).Error
+	return rows, total, err
 }
 
 // AppInstalls 批量取指定应用的安装次数（主程序商店页按安装次数排序用）。

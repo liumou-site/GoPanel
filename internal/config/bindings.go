@@ -13,13 +13,13 @@ import (
 
 // envBindings 环境变量 → 配置键接线表。
 //
-// 分两组，GOPANEL_ 前缀优先（同时设置时以 GOPANEL_ 为准）：
-//   - GOPANEL_*：推荐写法（GOPANEL_DB_TYPE / GOPANEL_PORT / ...）
-//   - DB_*：1Panel 等平台变量文件的历史写法（DB_TYPE / DB_HOST / DB_NAME / ...）
+// 全部使用 GOPANEL_ 前缀写法（GOPANEL_DB_TYPE / GOPANEL_PORT / ...）：
+// 主程序只通过二进制部署，不再兼容 1Panel 等编排平台的裸名变量文件
+// （DB_TYPE / DB_HOST / ...）。
 //
 // 必须显式接线的原因：viper 的 AutomaticEnv 只在「配置里已存在同名键」时才生效，
 // 无配置文件（环境变量驱动形态）时 GOPANEL_DB_TYPE、GOPANEL_PORT 会被静默忽略——
-// 这正是线上看到「DB_TYPE=postgres 已设置却报 不支持的数据库类型: ""」的根因。
+// 这正是线上看到「环境变量已设置却报 不支持的数据库类型: ""」的根因。
 var envBindings = []struct {
 	// envs 候选环境变量名（按顺序取第一个非空值）
 	envs []string
@@ -47,17 +47,6 @@ var envBindings = []struct {
 	{[]string{"GOPANEL_DB_PREFIX"}, "db.prefix"},
 	{[]string{"GOPANEL_DB_DEBUG"}, "db.debug"},
 	{[]string{"GOPANEL_DB_CHARSET"}, "db.options.charset"},
-	{PairEnvs(EnvDBTypeBare), "db.type"},
-	{PairEnvs(EnvDBHostBare), "db.host"},
-	{PairEnvs(EnvDBPortBare), "db.port"},
-	{[]string{EnvDBUserBare, "DB_USERNAME"}, "db.user"},
-	{PairEnvs(EnvDBPasswordBare, "DB_PASS"), "db.password"},
-	{[]string{EnvDBNameBare, EnvDBDatabaseBare}, "db.database"},
-	{[]string{EnvDBPathBare}, "db.database"},
-	{PairEnvs(EnvDBFileBare), "db.file"},
-	{PairEnvs(EnvDBPrefixBare), "db.prefix"},
-	{PairEnvs(EnvDBDebugBare), "db.debug"},
-	{PairEnvs(EnvDBCharsetBare), "db.options.charset"},
 	{[]string{"GOPANEL_LOG_LEVEL"}, "log.level"},
 	{[]string{"GOPANEL_LOG_FILE_LEVEL"}, "log.file_level"},
 	{[]string{"GOPANEL_LOG_OUTPUT"}, "log.output"},
@@ -86,9 +75,9 @@ var envBindings = []struct {
 	{[]string{EnvStatisticsRemoteURL}, "statistics.remote_url"},
 }
 
-// PoolEnvKeys 连接池与建连重试参数（store 层读取，GOPANEL_ 前缀与裸名成对）。
-// 归拢在此处是为了让「编排声明的键」与「代码读取的键」有唯一对照表，
-// 由 deploy_contract_test.go 自动校验，避免再次出现单侧接线导致的静默失效。
+// PoolEnvKeys 连接池与建连重试参数（store 层读取，全部 GOPANEL_ 前缀）。
+// 归拢在此处是为了让「文档声明的键」与「代码读取的键」有唯一对照表，
+// 避免再次出现单侧接线导致的静默失效。
 var PoolEnvKeys = struct {
 	// MaxIdle 连接池空闲连接数候选变量
 	MaxIdle []string
@@ -101,11 +90,11 @@ var PoolEnvKeys = struct {
 	// RetryInterval 重试间隔候选变量
 	RetryInterval []string
 }{
-	MaxIdle:        PairEnvs(EnvDBMaxIdle, EnvDBMaxIdleBare),
-	MaxOpen:        PairEnvs(EnvDBMaxOpen, EnvDBMaxOpenBare),
-	ConnectTimeout: PairEnvs(EnvDBConnectTimeout, EnvDBConnectTimeoutBare),
-	Retry:          PairEnvs(EnvDBRetry, EnvDBRetryBare),
-	RetryInterval:  PairEnvs(EnvDBRetryInterval, EnvDBRetryIntervalBare),
+	MaxIdle:        []string{EnvDBMaxIdle},
+	MaxOpen:        []string{EnvDBMaxOpen},
+	ConnectTimeout: []string{EnvDBConnectTimeout},
+	Retry:          []string{EnvDBRetry},
+	RetryInterval:  []string{EnvDBRetryInterval},
 }
 
 // AllPoolEnvKeys 展开 PoolEnvKeys 的全部候选变量名（供启动自检与接线校验使用）
@@ -149,23 +138,17 @@ func applyEnvOverrides(v *viper.Viper) {
 // 在环境变量主循环之后执行（此时 db.type 已由主循环与配置文件确定）。
 //
 // 候选规则：
-//   - sqlite：GOPANEL_DB_PATH / DB_PATH 是数据文件路径，语义最准确，优先于库名；
-//   - mysql / postgres：DB_PATH 不参与（那是 SQLite 专用字段），库名只取
-//     GOPANEL_DB_NAME / GOPANEL_DB_DATABASE / DB_NAME / DB_DATABASE。
-//
-// 背景：早期 1Panel 编排曾把 DB_PATH=/home/gopanel/config/gopanel.db 无条件转发进容器，
-// 旧实现把它无条件绑到 db.database，导致 postgres 部署把 sqlite 文件路径当成库名，
-// 出现 database=/home/gopanel/config/gopanel.db 与 no such host 一类的连接失败。
+//   - sqlite：GOPANEL_DB_PATH 是数据文件路径，语义最准确，优先于库名；
+//   - mysql / postgres：GOPANEL_DB_PATH 不参与（那是 SQLite 专用字段），
+//     库名只取 GOPANEL_DB_NAME / GOPANEL_DB_DATABASE。
 func applyDBDatabaseOverride(v *viper.Viper) {
 	candidates := []string{
 		EnvDBName, EnvDBDatabase,
-		EnvDBNameBare, EnvDBDatabaseBare,
 	}
 	if normalizedDBType(v) == DriverSQLite {
-		// SQLite：路径优先（GOPANEL_DB_PATH > 库名 > DB_PATH），保持历史编排行为
+		// SQLite：路径优先于库名
 		candidates = []string{
 			EnvDBPath, EnvDBName, EnvDBDatabase,
-			EnvDBNameBare, EnvDBDatabaseBare, EnvDBPathBare,
 		}
 	}
 	for _, env := range candidates {

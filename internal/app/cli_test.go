@@ -92,8 +92,7 @@ func TestEnvBoolValue(t *testing.T) {
 
 func TestErrorCodeForUnsupportedDBType(t *testing.T) {
 	t.Setenv(config.EnvConfigFile, "")
-	t.Setenv("DB_TYPE", "oracle")
-	t.Setenv("GOPANEL_DB_TYPE", "")
+	t.Setenv("GOPANEL_DB_TYPE", "oracle")
 
 	if _, err := config.Load(filepath.Join(t.TempDir(), "missing.toml")); err == nil {
 		t.Fatal("非法数据库类型应返回错误")
@@ -103,21 +102,18 @@ func TestErrorCodeForUnsupportedDBType(t *testing.T) {
 // ---------- 启动自检日志落盘（Issue #113） ----------
 
 // 自检两条日志必须写进 db-init.log，且回显最终生效的数据库类型与脱敏连接摘要——
-// 这是 Issue #113 中「不支持的数据库类型: \"\"」最直接的排障入口。
+// 这是「不支持的数据库类型: \"\"」类问题最直接的排障入口。
 func TestStartupSelfCheckGoesToDBInitLog(t *testing.T) {
 	logDir := t.TempDir()
 	t.Setenv("GOPANEL_LOG_DIR", logDir)
 	t.Setenv("GOPANEL_LOG_OUTPUT", "console,file")
 	t.Setenv(config.EnvConfigFile, "")
-	t.Setenv("GOPANEL_DB_TYPE", "")
-	t.Setenv("GOPANEL_DB_HOST", "")
-	t.Setenv("GOPANEL_DB_PASSWORD", "")
-	t.Setenv("DB_TYPE", "postgres")
-	t.Setenv("DB_HOST", "db.internal")
-	t.Setenv("DB_PORT", "5432")
-	t.Setenv("DB_USER", "gopanel")
-	t.Setenv("DB_PASSWORD", "sup3rsecret")
-	t.Setenv("DB_NAME", "gopanel")
+	t.Setenv("GOPANEL_DB_TYPE", "postgres")
+	t.Setenv("GOPANEL_DB_HOST", "db.internal")
+	t.Setenv("GOPANEL_DB_PORT", "5432")
+	t.Setenv("GOPANEL_DB_USER", "gopanel")
+	t.Setenv("GOPANEL_DB_PASSWORD", "sup3rsecret")
+	t.Setenv("GOPANEL_DB_NAME", "gopanel")
 
 	logger.Init()
 	defer logger.Close()
@@ -142,8 +138,7 @@ func TestStartupSelfCheckGoesToDBInitLog(t *testing.T) {
 		`"message":"服务启动自检"`,
 		`"message":"启动环境变量自检（未设置的显示 (unset)，敏感值已脱敏）"`,
 		`"db":"type=postgres host=db.internal:5432 database=gopanel user=gopanel`,
-		`"DB_TYPE":"postgres"`,
-		`"GOPANEL_DB_TYPE":"(unset)"`,
+		`"GOPANEL_DB_TYPE":"postgres"`,
 	} {
 		if !strings.Contains(content, want) {
 			t.Fatalf("db-init.log 缺少 %s\n实际内容: %s", want, content)
@@ -154,13 +149,13 @@ func TestStartupSelfCheckGoesToDBInitLog(t *testing.T) {
 	}
 }
 
-// 配置加载失败（如 db.type 非法）时同样要留下自检快照，便于定位变量是否传进容器
+// 配置加载失败（如 db.type 非法）时同样要留下自检快照，便于定位变量取值问题
 func TestStartupSnapshotOnConfigFailure(t *testing.T) {
 	logDir := t.TempDir()
 	t.Setenv("GOPANEL_LOG_DIR", logDir)
 	t.Setenv("GOPANEL_LOG_OUTPUT", "console,file")
 	t.Setenv(config.EnvConfigFile, "")
-	t.Setenv("DB_TYPE", "oracle")
+	t.Setenv("GOPANEL_DB_TYPE", "oracle")
 
 	logger.Init()
 	defer logger.Close()
@@ -177,7 +172,7 @@ func TestStartupSnapshotOnConfigFailure(t *testing.T) {
 	if !strings.Contains(content, `"message":"加载配置失败"`) {
 		t.Fatalf("缺少失败原因: %s", content)
 	}
-	if !strings.Contains(content, `"DB_TYPE":"oracle"`) {
+	if !strings.Contains(content, `"GOPANEL_DB_TYPE":"oracle"`) {
 		t.Fatalf("缺少环境变量自检（应回显实际取值 oracle）: %s", content)
 	}
 }

@@ -13,7 +13,7 @@
 //   - 可选值选项（-se[=URL] / -rp[=<值>] / -upgrade[=<动作>] …）裸写取 NoOptDefVal，
 //     不吞下一个参数；
 //   - 空格传值仅 -service（历史契约）与 -p（新增能力）支持，其余（-c config.toml
-//     等遗留写法）一律忽略，容器里的未知参数不会打断启动；
+//     等遗留写法）一律忽略，未知参数不会打断启动；
 //   - 未知 flag 容忍（仅提示），拼错的裸词子命令明确报错。
 package main
 
@@ -32,7 +32,7 @@ import (
 // looksLikeCommand 判断一个无横线裸词是否「像一条命令 / 选项名」：
 // 只含字母与内部横线（uninstall、reset-entry）。
 // 含数字、点、斜杠、等号的一律按历史遗留值看待（12395、0.0.0.0、/opt/gopanel），
-// 静默忽略即可——容器里这类参数很常见，不该为它们刷告警。
+// 静默忽略即可——脚本透传的遗留值很常见，不该为它们刷告警。
 // （与解析层同源：internal/app 里的启动编排不感知裸词判定，故此处持有。）
 func looksLikeCommand(token string) bool {
 	if token == "" || strings.HasPrefix(token, "-") {
@@ -164,7 +164,7 @@ func appendNormalizedFlag(out []string, token string) ([]string, bool) {
 			// 未知 flag 带值：仅提示不终止（参数解析发生在日志初始化之前，直接写 stderr）
 			fmt.Fprintf(os.Stderr, "忽略无法识别的启动参数: %s\n", token)
 		}
-		// 未知 flag 不带值：按历史遗留值静默忽略，避免容器启动被无谓告警刷屏
+		// 未知 flag 不带值：按历史遗留值静默忽略，避免启动被无谓告警刷屏
 		return out, false
 	}
 	if hasValue {
@@ -198,7 +198,7 @@ func appendNormalizedFlag(out []string, token string) ([]string, bool) {
 // 就是「唯一事实来源」，改行为时同步改这里的说明即可，不再维护手写文档。
 func newFlagSet() *flag.FlagSet {
 	fs := flag.NewFlagSet("gopanel", flag.ContinueOnError)
-	// 容器场景第一原则：未知 flag 不阻断启动（与旧解析器的容忍行为一致）
+	// 容错原则：未知 flag 不阻断启动（与旧解析器的容忍行为一致）
 	fs.ParseErrorsAllowlist.UnknownFlags = true
 	// pflag 自带的报错与用法输出由本包统一接管（帮助输出见 main.go printUsage）
 	fs.SetOutput(io.Discard)

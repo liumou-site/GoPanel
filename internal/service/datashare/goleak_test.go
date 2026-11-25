@@ -1,8 +1,10 @@
 // goleak_test.go 包级 goroutine 泄漏门禁。
 //
-// 本包的常驻 goroutine 只有一处：Reporter 的上报循环（Start 启动、
-// 共享关闭时退出）。测试里起过的循环若在测试结束后仍残留，在这里报错，
-// 而不是留到线上再排查（与 store / database 等包同口径）。
+// 本包的常驻 goroutine 有两处：Reporter 的上报循环（Start 启动、
+// 共享关闭时退出）与 ReportInstall 的安装期一次性上报（异步 + 5 秒超时，
+// 请求完成后退出）。测试里起过的循环 / 异步上报若在测试结束后仍残留，
+// 在这里报错，而不是留到线上再排查（与 store / database 等包同口径）；
+// install_report_test.go 另有显式的 VerifyNone 单测双重把关。
 package datashare
 
 import (

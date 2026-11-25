@@ -1,4 +1,4 @@
-/** 主题设置抽屉：明暗切换 + 玻璃透明度 + 布局个性化 */
+/** 主题设置抽屉：明暗切换 + 文字对比度 + 玻璃透明度 + 布局个性化 */
 import {
   Divider,
   Drawer,
@@ -9,6 +9,7 @@ import {
   Typography,
 } from "antd";
 import { useTheme } from "@/context/ThemeContext";
+import type { TextContrast } from "@/context/ThemeContext";
 
 export default function SettingDrawer() {
   const {
@@ -43,6 +44,28 @@ export default function SettingDrawer() {
               options={[
                 { label: "浅色", value: "light" },
                 { label: "深色", value: "dark" },
+              ]}
+            />
+          </div>
+        </div>
+
+        <Divider style={{ margin: "4px 0" }} />
+
+        {/* 明亮主题文字对比度 */}
+        <div>
+          <Typography.Text strong>文字对比度</Typography.Text>
+          <div style={{ marginTop: 8, color: "var(--text-2)", fontSize: 12 }}>
+            调节浅色主题下正文的清晰程度（柔和更通透，高对比更锐利）
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <Segmented
+              block
+              value={settings.textContrast}
+              onChange={(v) => setSettings({ textContrast: v as TextContrast })}
+              options={[
+                { label: "柔和", value: "soft" },
+                { label: "标准", value: "standard" },
+                { label: "高对比", value: "vivid" },
               ]}
             />
           </div>

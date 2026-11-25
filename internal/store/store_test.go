@@ -69,21 +69,20 @@ func TestOpenFailureErrorIsRedacted(t *testing.T) {
 	}
 }
 
-// 重试参数取值：环境变量优先、非法值回退默认
+// 重试参数取值：环境变量生效、非法值回退默认
 func TestRetryPolicy(t *testing.T) {
-	t.Setenv("GOPANEL_DB_RETRY", "")
-	t.Setenv("DB_RETRY", "7")
-	t.Setenv("DB_RETRY_INTERVAL", "250ms")
+	t.Setenv("GOPANEL_DB_RETRY", "7")
+	t.Setenv("GOPANEL_DB_RETRY_INTERVAL", "250ms")
 	times, interval := retryPolicy()
 	if times != 7 {
-		t.Fatalf("DB_RETRY 未生效: %d", times)
+		t.Fatalf("GOPANEL_DB_RETRY 未生效: %d", times)
 	}
 	if interval != 250*time.Millisecond {
-		t.Fatalf("DB_RETRY_INTERVAL 未生效: %s", interval)
+		t.Fatalf("GOPANEL_DB_RETRY_INTERVAL 未生效: %s", interval)
 	}
 
-	t.Setenv("DB_RETRY", "abc")
-	t.Setenv("DB_RETRY_INTERVAL", "not-a-duration")
+	t.Setenv("GOPANEL_DB_RETRY", "abc")
+	t.Setenv("GOPANEL_DB_RETRY_INTERVAL", "not-a-duration")
 	times, interval = retryPolicy()
 	if times != defaultRetry || interval != defaultRetryInterval {
 		t.Fatalf("非法取值应回退默认: %d %s", times, interval)

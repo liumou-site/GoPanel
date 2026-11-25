@@ -5,7 +5,7 @@
  * 数据全部来自只读聚合接口（/api/statistics/*），不暴露任何单台实例的信息。
  */
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Spin, Typography } from "antd";
+import { Alert, Button, Segmented, Spin, Typography } from "antd";
 import {
   AreaChartOutlined,
   InfoCircleOutlined,
@@ -14,24 +14,34 @@ import {
   SunFilled,
 } from "@ant-design/icons";
 import {
-  getAppRank,
-  getArchs,
+  getAppsPaged,
+  getArchsPaged,
   getOverview,
   getTrend,
-  getVersions,
+  getVersionsPaged,
 } from "@/api/statistics";
 import { useTheme } from "@/context/ThemeContext";
+import type { TextContrast } from "@/context/ThemeContext";
 import { formatDateTime } from "@/utils/format";
 import type {
   AppRank,
   ArchRank,
   Overview,
+  PagedRank,
   TrendPoint,
   VersionRank,
 } from "@/types";
 import OverviewCards from "./OverviewCards";
 import { AppRankCard, ArchCard, VersionCard } from "./RankLists";
 import TrendChart from "./TrendChart";
+
+/** 主页每页条数：默认仅显示 Top 10，完整数据由各卡片独立翻页查询 */
+const HOME_PAGE_SIZE = 10;
+
+/** 空分页结果（首屏占位） */
+function emptyPage<T>(): PagedRank<T> {
+  return { list: [], total: 0, page: 1, page_size: HOME_PAGE_SIZE };
+}
 
 /** 背景光斑：与管理中心同一套场景（渐变 + 合成位移，不使用大面积 blur） */
 function BackgroundLayer() {
@@ -47,31 +57,59 @@ function BackgroundLayer() {
 
 export default function StatisticsPage() {
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [versions, setVersions] = useState<VersionRank[]>([]);
-  const [archs, setArchs] = useState<ArchRank[]>([]);
-  const [apps, setApps] = useState<AppRank[]>([]);
+  const [versions, setVersions] =
+    useState<PagedRank<VersionRank>>(emptyPage<VersionRank>());
+  const [archs, setArchs] =
+    useState<PagedRank<ArchRank>>(emptyPage<ArchRank>());
+  const [apps, setApps] = useState<PagedRank<AppRank>>(emptyPage<AppRank>());
   const [trend, setTrend] = useState<TrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme, textContrast, setTextContrast } = useTheme();
+
+  // 三类排行各自独立分页：翻页只刷新对应卡片（当前页码由分页数据 data.page 承载），
+  // 「刷新」回到第一页（主页定位即 Top 10）
+
+  // 各排行的分页加载器：独立请求对应页，失败只留控制台日志（卡片保持原数据）
+  const loadVersions = useCallback(async (page: number) => {
+    try {
+      setVersions(await getVersionsPaged(page, HOME_PAGE_SIZE));
+    } catch (err) {
+      console.warn("版本分布加载失败", err);
+    }
+  }, []);
+  const loadArchs = useCallback(async (page: number) => {
+    try {
+      setArchs(await getArchsPaged(page, HOME_PAGE_SIZE));
+    } catch (err) {
+      console.warn("架构分布加载失败", err);
+    }
+  }, []);
+  const loadApps = useCallback(async (page: number) => {
+    try {
+      setApps(await getAppsPaged(page, HOME_PAGE_SIZE));
+    } catch (err) {
+      console.warn("应用排行加载失败", err);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // 并行取回全部看板数据：任何一个失败都按「整体失败」提示，避免半张看板
+      // 并行取回全部看板数据（排行为第一页 = Top 10）：任何一个失败都按「整体失败」提示
       const [overviewData, versionData, archData, appData, trendData] =
         await Promise.all([
           getOverview(),
-          getVersions(10),
-          getArchs(10),
-          getAppRank(20),
+          getVersionsPaged(1, HOME_PAGE_SIZE),
+          getArchsPaged(1, HOME_PAGE_SIZE),
+          getAppsPaged(1, HOME_PAGE_SIZE),
           getTrend(30),
         ]);
       setOverview(overviewData);
-      setVersions(versionData || []);
-      setArchs(archData || []);
-      setApps(appData || []);
-      setTrend(trendData || []);
+      setVersions(versionData);
+      setArchs(archData);
+      setApps(appData);
+      setTrend(trendData);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载统计数据失败");
@@ -103,6 +141,19 @@ export default function StatisticsPage() {
             </div>
           </div>
           <div className="stat-header-actions">
+            {/* 明亮主题文字对比度：仅浅色模式显示（深色主题对比度已足够） */}
+            {!isDark && (
+              <Segmented
+                size="small"
+                value={textContrast}
+                onChange={(v) => setTextContrast(v as TextContrast)}
+                options={[
+                  { label: "柔和", value: "soft" },
+                  { label: "标准", value: "standard" },
+                  { label: "高对比", value: "vivid" },
+                ]}
+              />
+            )}
             <button
               type="button"
               className="gpt-icon-button"
@@ -157,9 +208,18 @@ export default function StatisticsPage() {
             </div>
             <div className="stat-grid">
               <TrendChart points={trend} />
-              <AppRankCard rows={apps} />
-              <VersionCard rows={versions} />
-              <ArchCard rows={archs} />
+              <AppRankCard
+                data={apps}
+                onPageChange={(page) => void loadApps(page)}
+              />
+              <VersionCard
+                data={versions}
+                onPageChange={(page) => void loadVersions(page)}
+              />
+              <ArchCard
+                data={archs}
+                onPageChange={(page) => void loadArchs(page)}
+              />
             </div>
           </section>
         </Spin>

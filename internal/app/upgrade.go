@@ -9,7 +9,7 @@
 //	GoPanel -upgrade=cancel       # 取消待生效的升级包，回到当前版本
 //
 // 存在意义：自动检查更新原本只在网页端实现（后台定时 + 升级页），
-// 容器 / 脚本 / 没有后台权限的运维无法从命令行完成同一件事。本文件是这条出口：
+// 脚本 / 没有后台权限的运维无法从网页端完成同一件事。本文件是这条出口：
 // 先打印一行面向人的结论，再打印 `键=值` 明细供脚本解析（顺序固定），
 // 退出码区分四种结局：
 //
@@ -117,7 +117,7 @@ func upgradeOptionsFor(cli Options) (upgradeOptions, error) {
 
 // runUpgradeCommand 执行命令行更新检查 / 升级，返回退出码。
 // 刻意不读配置文件、不连数据库：升级扫描的是**程序自身目录**的待替换文件，
-// 配置目录 / 数据库都与之无关（容器里没有配置文件也能查更新）。
+// 配置目录 / 数据库都与之无关（没有配置文件也能查更新）。
 func runUpgradeCommand(opts upgradeOptions) int {
 	svc := upgradesvc.UpgradeSvc
 	switch opts.action {

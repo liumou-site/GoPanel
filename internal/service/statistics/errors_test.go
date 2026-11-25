@@ -56,9 +56,9 @@ func TestQueryErrorsCarryOperation(t *testing.T) {
 		want string
 	}{
 		{`概览`, func() error { _, err := svc.Overview(); return err }, `汇总安装计数失败`},
-		{`版本分布`, func() error { _, err := svc.Versions(0); return err }, `查询版本分布失败`},
-		{`架构分布`, func() error { _, err := svc.Archs(0); return err }, `查询架构分布失败`},
-		{`应用排行`, func() error { _, err := svc.Apps(0); return err }, `查询应用排行失败`},
+		{`版本分布`, func() error { _, err := svc.PagedVersions(1, 10); return err }, `查询版本分布失败`},
+		{`架构分布`, func() error { _, err := svc.PagedArchs(1, 10); return err }, `查询架构分布失败`},
+		{`应用排行`, func() error { _, err := svc.PagedApps(1, 10); return err }, `查询应用排行失败`},
 		{`新增趋势`, func() error { _, err := svc.Trend(0); return err }, `查询新增趋势失败`},
 		{`安装次数`, func() error { _, err := svc.AppInstallCounts([]string{`redis`}); return err }, `查询应用安装次数失败`},
 	}

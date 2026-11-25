@@ -110,7 +110,7 @@ sh scripts/cnb/dev-binary-build.sh       # 前端构建 → 交叉编译出 GoPa
 ### 数据库与构建标签
 
 `sqlite` / `mysql` / `mariadb` / `postgres` 四种数据库**默认均可用**，
-其中 **`sqlite` 是默认类型**（`config.DefaultDBType`）：未配置 `db.type` / `DB_TYPE` /
+其中 **`sqlite` 是默认类型**（`config.DefaultDBType`）：未配置 `db.type` /
 `GOPANEL_DB_TYPE` 时按 SQLite 启动，数据文件默认 `data/gopanel.db`，
 本地开发与宿主机部署零前置条件。
 

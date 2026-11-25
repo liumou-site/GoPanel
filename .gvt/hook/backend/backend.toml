@@ -17,7 +17,7 @@ module_type = "backend"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.10.29"
+gvt_version = "1.10.32"
 
 # 禁用 Go workspace 模式：设为 true 后，go 命令会设置 GOWORK=off 忽略 go.work 文件，
 # 在单模块模式下执行检查（go vet / go build / staticcheck / nilaway / go test / unparam）。
@@ -270,10 +270,6 @@ entry_point_packages = ["./backend/...", "./application/...", "./frontend/..."]
 #   include_pkgs = "example.com/app"
 # 是否启用 / Enabled
 enabled = true
-# 关闭子目录分批：public/ 只有带 build 约束的占位包（单独成批会因
-# 「build constraints exclude all Go files」报错），恢复整仓 ./... 单次执行
-# （与本检查历史行为一致；mem_cap 已关闭）。exclude_dirs 同时排除 public/ 兜底。
-split_dirs = false
 # 内存封顶：这一项会起编译器 / 分析器，运行时刻按「可用内存 x 比例」限制其虚拟地址空间，
 # 超限时工具自己报内存不足而失败（不会静默跳过，也不会假装限了）。
 # 下面两行是**当前生效值**，照抄即可；不写这个键时的等效值就是这里写的值
@@ -303,8 +299,8 @@ command = "nilaway"
 # 命令参数
 # Command arguments
 args = ["-exclude-test-files", "./..."]
-# public 仅在 __misc__ 构建标签下编译（embed 资源），按普通包分析会因
-# "build constraints exclude all Go files" 误报，故不参与空指针检查。
+# 排除目录（不参与此检查）
+# Directories excluded from this check
 exclude_dirs = ["public"]
 
 [go_test]

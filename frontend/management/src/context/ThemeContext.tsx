@@ -19,6 +19,9 @@ import zhCN from "antd/locale/zh_CN";
 
 export type LayoutMode = "side" | "top" | "mix";
 
+/** 明亮主题文字对比度档位（仅作用于浅色主题，见 global.css 的 data-text-mode） */
+export type TextContrast = "soft" | "standard" | "vivid";
+
 export interface ThemeSettings {
   layout: LayoutMode; /** 布局模式：侧边/顶部/混合 */
   showBreadcrumb: boolean; /** 是否显示面包屑 */
@@ -26,6 +29,8 @@ export interface ThemeSettings {
   isSidebarCompact: boolean; /** 侧边栏是否紧凑模式 */
   /** 玻璃表面透明度（0.3-0.9，越大越不透明） */
   glassAlpha: number;
+  /** 明亮主题文字对比度档位：柔和 / 标准（默认） / 高对比 */
+  textContrast: TextContrast;
 }
 
 interface ThemeContextType {
@@ -45,10 +50,43 @@ const defaultSettings: ThemeSettings = {
   showFooter: true,
   isSidebarCompact: false,
   glassAlpha: 0.5,
+  textContrast: "standard",
 };
 
 /** 主题持久化键 */
 const THEME_KEY = "gopanel-admin-theme";
+/** 主题设置持久化键（布局 / 玻璃透明度 / 文字对比度） */
+const SETTINGS_KEY = "gopanel-admin-theme-settings";
+
+const TEXT_CONTRASTS: TextContrast[] = ["soft", "standard", "vivid"];
+
+/** 明亮主题 antd 文字令牌随对比度档位联动（与 CSS 令牌保持同源数值） */
+const LIGHT_TEXT_TOKENS: Record<
+  TextContrast,
+  { main: number; secondary: number; tertiary: number; quaternary: number }
+> = {
+  soft: { main: 0.9, secondary: 0.58, tertiary: 0.4, quaternary: 0.25 },
+  standard: { main: 0.96, secondary: 0.66, tertiary: 0.48, quaternary: 0.32 },
+  vivid: { main: 1, secondary: 0.76, tertiary: 0.56, quaternary: 0.4 },
+};
+
+/** 从 localStorage 读取持久化设置（损坏 / 缺键时逐项回落默认值） */
+function initSettings(): ThemeSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return defaultSettings;
+    const saved = JSON.parse(raw) as Partial<ThemeSettings>;
+    return {
+      ...defaultSettings,
+      ...saved,
+      textContrast: TEXT_CONTRASTS.includes(saved.textContrast as TextContrast)
+        ? (saved.textContrast as TextContrast)
+        : defaultSettings.textContrast,
+    };
+  } catch {
+    return defaultSettings;
+  }
+}
 
 /** 系统字体栈（玻璃设计系统使用 SF Pro 系字体栈，中文回退系统字体） */
 const FONT_STACK =
@@ -72,7 +110,7 @@ function persistTheme(isDark: boolean) {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [isDark, setIsDark] = useState<boolean>(initIsDark);
-  const [settings, setSettingsState] = useState<ThemeSettings>(defaultSettings);
+  const [settings, setSettingsState] = useState<ThemeSettings>(initSettings);
   const [settingPanelOpen, setSettingPanelOpen] = useState(false);
 
   const toggleTheme = useCallback(
@@ -86,7 +124,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   const setSettings = useCallback((patch: Partial<ThemeSettings>) => {
-    setSettingsState((prev) => ({ ...prev, ...patch }));
+    setSettingsState((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore：隐私模式等场景写不进 localStorage，仅本次会话生效
+      }
+      return next;
+    });
   }, []);
 
   // 同步到 DOM：global.css 的玻璃变量按 data-theme 切换
@@ -99,6 +145,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.style.setProperty("--glass-alpha", String(settings.glassAlpha));
   }, [settings.glassAlpha]);
+
+  // 明亮主题文字对比度档位：同步到 DOM（CSS 令牌按 data-text-mode 切换）
+  useEffect(() => {
+    document.documentElement.dataset.textMode = settings.textContrast;
+  }, [settings.textContrast]);
 
   const value = useMemo(
     () => ({
@@ -169,62 +220,66 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  const lightTheme = {
-    algorithm: antdTheme.defaultAlgorithm,
-    token: {
-      colorPrimary: "#0a84ff",
-      colorInfo: "#0a84ff",
-      colorSuccess: "#30d158",
-      colorWarning: "#ffd60a",
-      colorError: "#ff453a",
-      // 玻璃表面：半透明白，让背景光斑透出
-      colorBgLayout: "rgba(238, 241, 248, 0.4)",
-      colorBgContainer: "rgba(255, 255, 255, 0.55)",
-      colorBgElevated: "rgba(250, 250, 255, 0.82)",
-      colorText: "rgba(18, 22, 38, 0.9)",
-      colorTextSecondary: "rgba(18, 22, 38, 0.58)",
-      colorTextTertiary: "rgba(18, 22, 38, 0.4)",
-      colorTextQuaternary: "rgba(18, 22, 38, 0.25)",
-      colorBorder: "rgba(255, 255, 255, 0.62)",
-      colorBorderSecondary: "rgba(18, 22, 38, 0.12)",
-      borderRadius: 14,
-      borderRadiusLG: 22,
-      fontFamily: FONT_STACK,
-    },
-    components: {
-      Layout: {
-        headerBg: "transparent",
-        siderBg: "transparent",
-        bodyBg: "transparent",
-        footerBg: "transparent",
+  // 浅色主题 antd 令牌：文字四级色随对比度档位联动（与 CSS 的 data-text-mode 同源）
+  const lightTheme = useMemo(() => {
+    const text = LIGHT_TEXT_TOKENS[settings.textContrast];
+    return {
+      algorithm: antdTheme.defaultAlgorithm,
+      token: {
+        colorPrimary: "#0a84ff",
+        colorInfo: "#0a84ff",
+        colorSuccess: "#30d158",
+        colorWarning: "#ffd60a",
+        colorError: "#ff453a",
+        // 玻璃表面：半透明白，让背景光斑透出
+        colorBgLayout: "rgba(238, 241, 248, 0.4)",
+        colorBgContainer: "rgba(255, 255, 255, 0.55)",
+        colorBgElevated: "rgba(250, 250, 255, 0.82)",
+        colorText: `rgba(18, 22, 38, ${text.main})`,
+        colorTextSecondary: `rgba(18, 22, 38, ${text.secondary})`,
+        colorTextTertiary: `rgba(18, 22, 38, ${text.tertiary})`,
+        colorTextQuaternary: `rgba(18, 22, 38, ${text.quaternary})`,
+        colorBorder: "rgba(255, 255, 255, 0.62)",
+        colorBorderSecondary: "rgba(18, 22, 38, 0.12)",
+        borderRadius: 14,
+        borderRadiusLG: 22,
+        fontFamily: FONT_STACK,
       },
-      Menu: {
-        itemBg: "transparent",
-        subMenuItemBg: "transparent",
-        itemSelectedBg: "rgba(10, 132, 255, 0.12)",
-        itemSelectedColor: "#0a84ff",
-        itemHoverBg: "rgba(18, 22, 38, 0.05)",
-        itemBorderRadius: 12,
+      components: {
+        Layout: {
+          headerBg: "transparent",
+          siderBg: "transparent",
+          bodyBg: "transparent",
+          footerBg: "transparent",
+        },
+        Menu: {
+          itemBg: "transparent",
+          subMenuItemBg: "transparent",
+          itemSelectedBg: "rgba(10, 132, 255, 0.12)",
+          itemSelectedColor: "#0a84ff",
+          itemHoverBg: "rgba(18, 22, 38, 0.05)",
+          itemBorderRadius: 12,
+        },
+        Table: {
+          headerBg: "rgba(18, 22, 38, 0.03)",
+          headerColor: `rgba(18, 22, 38, ${LIGHT_TEXT_TOKENS[settings.textContrast].secondary})`,
+          rowHoverBg: "rgba(10, 132, 255, 0.06)",
+          borderColor: "rgba(18, 22, 38, 0.08)",
+        },
+        Card: {
+          colorBorderSecondary: "rgba(255, 255, 255, 0.62)",
+        },
+        Modal: {
+          contentBg: "rgba(250, 250, 255, 0.82)",
+          headerBg: "transparent",
+        },
       },
-      Table: {
-        headerBg: "rgba(18, 22, 38, 0.03)",
-        headerColor: "rgba(18, 22, 38, 0.58)",
-        rowHoverBg: "rgba(10, 132, 255, 0.06)",
-        borderColor: "rgba(18, 22, 38, 0.08)",
-      },
-      Card: {
-        colorBorderSecondary: "rgba(255, 255, 255, 0.62)",
-      },
-      Modal: {
-        contentBg: "rgba(250, 250, 255, 0.82)",
-        headerBg: "transparent",
-      },
-    },
-  };
+    };
+  }, [settings.textContrast]);
 
   const themeConfig = useMemo(
     () => (isDark ? darkTheme : lightTheme),
-    [isDark],
+    [isDark, lightTheme],
   );
 
   return (

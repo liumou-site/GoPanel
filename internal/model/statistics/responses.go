@@ -22,6 +22,19 @@ type Overview struct {
 	UpdatedAt int64 `json:"updated_at"`
 }
 
+// RankPage 分页排行结果（versions / archs / apps 的完整查询形态）。
+// 主页取第一页（page_size=10）即 Top 10；翻页可完整遍历全部聚合行。
+type RankPage[T any] struct {
+	// List 当前页数据
+	List []T `json:"list"`
+	// Total 总条数（聚合后的组数，不是事件行数）
+	Total int64 `json:"total"`
+	// Page 当前页码（从 1 开始）
+	Page int `json:"page"`
+	// PageSize 每页条数
+	PageSize int `json:"page_size"`
+}
+
 // VersionRank 版本号分布条目。
 type VersionRank struct {
 	// Version 版本号

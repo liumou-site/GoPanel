@@ -1,7 +1,7 @@
 // Package config 负责全局配置的加载、校验与环境变量覆盖。
 //
 // 部署形态：
-//   - 容器：环境变量（GOPANEL_* / 无前缀 DB_*）优先，可无配置文件启动
+//   - 环境变量（GOPANEL_*）优先于配置文件，可无配置文件启动
 //   - 宿主机：/etc/gopanel/config.toml 为缺省配置源（TOML 格式），
 //     /etc 不可写时安装脚本回退到安装目录 config/config.toml（相对工作目录）
 //
@@ -86,7 +86,7 @@ type Config struct {
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
-	// ConfigFound 配置文件是否存在（false = 容器形态，完全由环境变量驱动）
+	// ConfigFound 配置文件是否存在（false = 无配置文件形态，完全由环境变量 / 默认值驱动）
 	ConfigFound bool `mapstructure:"-"`
 }
 

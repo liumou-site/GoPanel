@@ -13660,11 +13660,15 @@ paths:
       - ssh
   /statistics/apps:
     get:
-      description: 按安装次数（装着该应用的实例数）降序返回应用列表
+      description: 按安装次数（装着该应用的实例数）降序返回应用列表；主页取第一页即 Top 10，翻页完整遍历
       parameters:
-      - description: 返回条数（默认 20，上限 100）
+      - description: 页码（默认 1）
         in: query
-        name: limit
+        name: page
+        type: integer
+      - description: 每页条数（默认 10，上限 100）
+        in: query
+        name: page_size
         type: integer
       produces:
       - application/json
@@ -13673,7 +13677,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 应用安装次数排行
+      summary: 应用安装次数排行（分页）
       tags:
       - statistics
   /statistics/apps/counts:
@@ -13697,11 +13701,15 @@ paths:
       - statistics
   /statistics/archs:
     get:
-      description: 按实例数降序返回各 CPU 架构的实例数量
+      description: 按实例数降序返回各 CPU 架构的实例数量；主页取第一页即 Top 10，翻页完整遍历
       parameters:
-      - description: 返回条数（默认 10，上限 100）
+      - description: 页码（默认 1）
         in: query
-        name: limit
+        name: page
+        type: integer
+      - description: 每页条数（默认 10，上限 100）
+        in: query
+        name: page_size
         type: integer
       produces:
       - application/json
@@ -13710,7 +13718,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 架构分布
+      summary: 架构分布（分页）
       tags:
       - statistics
   /statistics/overview:
@@ -13776,11 +13784,15 @@ paths:
       - statistics
   /statistics/versions:
     get:
-      description: 按实例数降序返回各版本号的实例数量
+      description: 按实例数降序返回各版本号的实例数量；主页取第一页即 Top 10，翻页完整遍历
       parameters:
-      - description: 返回条数（默认 10，上限 100）
+      - description: 页码（默认 1）
         in: query
-        name: limit
+        name: page
+        type: integer
+      - description: 每页条数（默认 10，上限 100）
+        in: query
+        name: page_size
         type: integer
       produces:
       - application/json
@@ -13789,7 +13801,7 @@ paths:
           description: 操作成功
           schema:
             $ref: '#/definitions/response.Body'
-      summary: 版本号分布
+      summary: 版本号分布（分页）
       tags:
       - statistics
   /store/apps:

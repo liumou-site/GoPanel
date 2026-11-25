@@ -39,3 +39,20 @@ func bootDataShare(cfg *config.Config) {
 		return datashare.RemoteURL()
 	})
 }
+
+// reportInstallStatus 安装期一次性上报安装状态（-install 服务注册成功后调用）。
+//
+// 只发设备 ID + install 事件 + 版本事实（不带应用清单，安装期数据库尚未就绪），
+// 异步 + 5 秒超时——统计端不可达不能拖住安装命令；失败只写 service.log。
+// 地址取进程配置 [statistics].remote_url（配置读不到回落 datashare 内置默认值）。
+func reportInstallStatus() {
+	remote := ``
+	if cfg, err := config.Load(resolveConfigFile("")); err == nil && cfg != nil {
+		remote = cfg.Statistics.RemoteURL
+	}
+	datashare.ReportInstall(remote, datashare.BuildInfo{
+		Version: bootstrap.Version(),
+		Channel: bootstrap.Channel(),
+		Package: bootstrap.Package(),
+	})
+}

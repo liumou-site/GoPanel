@@ -14477,19 +14477,25 @@ const docTemplate = `{
         },
         "/statistics/apps": {
             "get": {
-                "description": "按安装次数（装着该应用的实例数）降序返回应用列表",
+                "description": "按安装次数（装着该应用的实例数）降序返回应用列表；主页取第一页即 Top 10，翻页完整遍历",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "statistics"
                 ],
-                "summary": "应用安装次数排行",
+                "summary": "应用安装次数排行（分页）",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "返回条数（默认 20，上限 100）",
-                        "name": "limit",
+                        "description": "页码（默认 1）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 10，上限 100）",
+                        "name": "page_size",
                         "in": "query"
                     }
                 ],
@@ -14534,19 +14540,25 @@ const docTemplate = `{
         },
         "/statistics/archs": {
             "get": {
-                "description": "按实例数降序返回各 CPU 架构的实例数量",
+                "description": "按实例数降序返回各 CPU 架构的实例数量；主页取第一页即 Top 10，翻页完整遍历",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "statistics"
                 ],
-                "summary": "架构分布",
+                "summary": "架构分布（分页）",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "返回条数（默认 10，上限 100）",
-                        "name": "limit",
+                        "description": "页码（默认 1）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 10，上限 100）",
+                        "name": "page_size",
                         "in": "query"
                     }
                 ],
@@ -14656,19 +14668,25 @@ const docTemplate = `{
         },
         "/statistics/versions": {
             "get": {
-                "description": "按实例数降序返回各版本号的实例数量",
+                "description": "按实例数降序返回各版本号的实例数量；主页取第一页即 Top 10，翻页完整遍历",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "statistics"
                 ],
-                "summary": "版本号分布",
+                "summary": "版本号分布（分页）",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "返回条数（默认 10，上限 100）",
-                        "name": "limit",
+                        "description": "页码（默认 1）",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数（默认 10，上限 100）",
+                        "name": "page_size",
                         "in": "query"
                     }
                 ],

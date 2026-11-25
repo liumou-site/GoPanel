@@ -47,6 +47,20 @@ html[data-theme="light"] {
   --blob-4: rgba(196, 160, 255, 0.45);
 }
 
+/* ---- 明亮主题文字对比度档位 ----
+   与管理中心同名同形：柔和 / 标准 / 高对比，仅作用于浅色主题；
+   默认档 = 上面 light 块的基础值（standard）。 */
+html[data-theme="light"][data-text-mode="soft"] {
+  --text-1: rgba(18, 22, 38, 0.9);
+  --text-2: rgba(18, 22, 38, 0.58);
+  --text-3: rgba(18, 22, 38, 0.4);
+}
+html[data-theme="light"][data-text-mode="vivid"] {
+  --text-1: rgba(10, 14, 28, 1);
+  --text-2: rgba(18, 22, 38, 0.76);
+  --text-3: rgba(18, 22, 38, 0.56);
+}
+
 html[data-theme="dark"] {
   color-scheme: dark;
   --bg-base: #0a0c14;

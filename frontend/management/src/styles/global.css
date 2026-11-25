@@ -24,16 +24,19 @@
 html[data-theme="light"] {
   color-scheme: light;
   --bg-base: #eef1f8;
-  --text-1: rgba(18, 22, 38, 0.9);
-  --text-2: rgba(18, 22, 38, 0.58);
-  --text-3: rgba(18, 22, 38, 0.4);
+  /* 明亮主题文字：提高不透明度让正文/次级文字落在玻璃上不发灰
+    （0.9 的正文 + 0.58 的次级在半透明白玻璃上有效对比度不足） */
+  --text-1: rgba(15, 19, 34, 0.96);
+  --text-2: rgba(18, 22, 38, 0.66);
+  --text-3: rgba(18, 22, 38, 0.48);
   --glass-rgb: 255 255 255;
-  --glass-alpha: 0.5;
-  --glass-alpha-strong: 0.7;
-  --glass-alpha-floor: 0.45;
+  /* 玻璃底板更实：减少 backdrop blur 与光斑透过文字造成的发虚 */
+  --glass-alpha: 0.62;
+  --glass-alpha-strong: 0.78;
+  --glass-alpha-floor: 0.58;
   --modal-rgb: 250 250 255;
-  --modal-alpha: 0.82;
-  --modal-alpha-floor: 0.55;
+  --modal-alpha: 0.86;
+  --modal-alpha-floor: 0.62;
   --modal-bg-strong: rgb(var(--modal-rgb) / 0.96);
   --code-bg: rgba(18, 22, 38, 0.05);
   --tile-icon-rgb: 255 255 255;
@@ -43,7 +46,7 @@ html[data-theme="light"] {
   --glass-bg-strong: rgb(
     var(--glass-rgb) / max(var(--glass-alpha-floor), var(--glass-alpha-strong))
   );
-  --glass-border: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.72);
   --glass-highlight: rgba(255, 255, 255, 0.9);
   --glass-shadow: 0 10px 40px rgba(50, 60, 110, 0.14);
   --glass-shadow-hover: 0 18px 52px rgba(50, 60, 110, 0.2);
@@ -53,6 +56,21 @@ html[data-theme="light"] {
   --blob-3: rgba(120, 230, 220, 0.45);
   --blob-4: rgba(196, 160, 255, 0.45);
 }
+/* ---- 明亮主题文字对比度档位 ----
+   用户在设置抽屉调节（柔和 / 标准 / 高对比），持久化 localStorage；
+   经 html[data-text-mode] 切换，仅作用于浅色主题（深色主题对比度已足够）。
+   默认档 = 上面 light 块的基础值（standard）。 */
+html[data-theme="light"][data-text-mode="soft"] {
+  --text-1: rgba(18, 22, 38, 0.9);
+  --text-2: rgba(18, 22, 38, 0.58);
+  --text-3: rgba(18, 22, 38, 0.4);
+}
+html[data-theme="light"][data-text-mode="vivid"] {
+  --text-1: rgba(10, 14, 28, 1);
+  --text-2: rgba(18, 22, 38, 0.76);
+  --text-3: rgba(18, 22, 38, 0.56);
+}
+
 html[data-theme="dark"] {
   color-scheme: dark;
   --bg-base: #0a0c14;

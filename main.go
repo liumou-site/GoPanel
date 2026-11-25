@@ -21,7 +21,7 @@
 //   - 其余取值环境变量优先：GOPANEL_CONFIG 优先于命令行参数；
 //     GOPANEL_VERSION=1/true 等价于 -version。
 //   - 带值选项推荐 `-key=value`；-service 与 -p 额外支持空格分隔
-//     （-service status / -p 8080），其余空格写法一律忽略，避免容器启动失败。
+//     （-service status / -p 8080），其余空格写法一律忽略（历史编排遗留写法容错）。
 //   - 服务管理类命令支持省略横线的子命令写法（`gopanel uninstall`、`gopanel status`），
 //     与 `-uninstall` / `-service status` 等价；无法识别的裸词会明确提示，
 //     不会静默退化成「按默认方式启动服务」。
@@ -114,7 +114,7 @@ func printUsage() {
 // pflag 解析错误的处置（保持旧解析器的容错基调）：
 //   - port 相关（非法值 / 缺值）→ PortInvalid：main() 报错退出码 2；
 //   - service 缺动作名 → ServiceInvalid：runServiceCommand 报错；
-//   - 其余（未知 flag 等）→ 提示后容忍，不阻断启动（容器场景）。
+//   - 其余（未知 flag 等）→ 提示后容忍，不阻断启动（脚本透传容错）。
 //
 // 已解析成功的参数在出错时仍然保留（pflag 中止前的 flag 状态可用），
 // 例如 `-p=8080 -service` 同时得到端口与「缺动作名」两个结果。

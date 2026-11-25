@@ -2,7 +2,7 @@
 //
 // 两条自检日志（`服务启动自检` + `启动环境变量自检`）走 DBInit 通道：
 // 既进终端，也写入 db-init.log（与主日志同目录，默认 /var/log/gopanel，每次启动覆盖）。
-// 容器里只读这一个文件就能确认「最终生效的数据库类型 / 主机 / 库名」
+// 排障时只读这一个文件就能确认「最终生效的数据库类型 / 主机 / 库名」
 // 与「全部环境变量取值」，是「配置不生效」类问题的第一排障入口（Issue #113）。
 package app
 
@@ -20,7 +20,7 @@ import (
 )
 
 // logStartupConfig 输出启动配置摘要（脱敏）：版本、配置文件、端口、数据库连接、运行模式。
-// 与 logStartupSnapshot 一起构成「服务启动自检」，容器首启时第一屏即可判断配置是否符合预期。
+// 与 logStartupSnapshot 一起构成「服务启动自检」，首启时第一屏即可判断配置是否符合预期。
 // 这是主日志初始化后的第一条自检日志：版本与运行平台随这一条输出，
 // 排障时确认「跑的是哪个版本、什么平台」只看首行即可。
 func logStartupConfig(cfg *config.Config) {
@@ -54,7 +54,7 @@ func configHint(found bool) string {
 
 // logStartupSnapshot 输出启动相关环境变量的自检快照（敏感值脱敏）。
 // 仅列出参与启动的变量，未设置的显式标记 (unset)——
-// 用于快速区分「变量没传进容器」与「传了但优先级/键名不对」。
+// 用于快速区分「变量没设置」与「设置了但优先级 / 键名不对」。
 func logStartupSnapshot() {
 	logger.DBInit("启动环境变量自检（未设置的显示 (unset)，敏感值已脱敏）",
 		zap.Any("vars", envMap()))
