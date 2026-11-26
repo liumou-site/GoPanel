@@ -1,6 +1,6 @@
 // docker.go 本机容器交互：容器内命令执行与数据库容器探测（local 模式）。
 //
-// 直接使用 Docker Engine API（与 internal/service/docker 同款 moby client），
+// 直接使用 Docker Engine API（与 internal/service/container 同款 moby client），
 // 不依赖 docker CLI 是否安装。命令执行走 exec create→attach（自动 start），
 // 非 TTY 输出按 stdcopy 去多路复用。
 package database
@@ -15,7 +15,7 @@ import (
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/client"
@@ -24,7 +24,7 @@ import (
 
 // newDockerClient 建立容器引擎客户端（与容器管理域共用一个端点工厂）。
 func newDockerClient() (*client.Client, error) {
-	cli, _, err := dockersvc.NewRuntimeClient()
+	cli, _, err := containersvc.NewRuntimeClient()
 	if err != nil {
 		logger.Error(`连接容器引擎失败`, zap.Error(err))
 		return nil, err

@@ -65,7 +65,7 @@ export default defineConfig({
             { text: '文件管理', link: '/guide/file' },
             { text: '计划任务', link: '/guide/cron' },
             { text: '数据库管理', link: '/guide/database' },
-            { text: '容器管理', link: '/guide/docker' },
+            { text: '容器管理', link: '/guide/container' },
             { text: '备份与迁移', link: '/guide/backup' },
             { text: 'DNS 与解析联动', link: '/guide/dns' },
             { text: '应用商店', link: '/guide/store' },

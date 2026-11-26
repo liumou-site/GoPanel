@@ -10,7 +10,7 @@ import (
 
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
@@ -92,7 +92,7 @@ func resetTransferBaseline(t *testing.T) {
 	if _, err := TimeSyncSaveServers([]string{`ntp.aliyun.com`}); err != nil {
 		t.Fatalf("重置 NTP 失败: %v", err)
 	}
-	if _, err := dockersvc.ImageMirrorSave(``); err != nil {
+	if _, err := containersvc.ImageMirrorSave(``); err != nil {
 		t.Fatalf("重置镜像站失败: %v", err)
 	}
 }

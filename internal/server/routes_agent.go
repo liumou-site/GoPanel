@@ -21,12 +21,12 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	certificatehandler "cnb.cool/liumou178/GoPanel/internal/handler/certificate"
 	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
+	containerhandler "cnb.cool/liumou178/GoPanel/internal/handler/container"
 	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
 	dashboardhandler "cnb.cool/liumou178/GoPanel/internal/handler/dashboard"
 	databasehandler "cnb.cool/liumou178/GoPanel/internal/handler/database"
 	dnsaccounthandler "cnb.cool/liumou178/GoPanel/internal/handler/dnsaccount"
 	dnslinkhandler "cnb.cool/liumou178/GoPanel/internal/handler/dnslink"
-	dockerhandler "cnb.cool/liumou178/GoPanel/internal/handler/docker"
 	filehandler "cnb.cool/liumou178/GoPanel/internal/handler/file"
 	firewallhandler "cnb.cool/liumou178/GoPanel/internal/handler/firewall"
 	hostnodehandler "cnb.cool/liumou178/GoPanel/internal/handler/hostnode"
@@ -46,10 +46,10 @@ import (
 	wafhandler "cnb.cool/liumou178/GoPanel/internal/handler/waf"
 	"cnb.cool/liumou178/GoPanel/internal/middleware"
 	nodeagentdata "cnb.cool/liumou178/GoPanel/internal/model/nodeagent"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	dashboardsvc "cnb.cool/liumou178/GoPanel/internal/service/dashboard"
 	dbsvc "cnb.cool/liumou178/GoPanel/internal/service/database"
 	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	hostnodesvc "cnb.cool/liumou178/GoPanel/internal/service/hostnode"
@@ -131,10 +131,10 @@ func registerAgentResources(g *gin.RouterGroup) {
 	certificatehandler.New(sslsvc.NewService()).Register(g.Group(`/certificate`))
 	dnsaccounthandler.New(dnsaccountsvc.NewService()).Register(g.Group(`/dnsaccount`))
 	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(g.Group(`/manager/dns`))
-	dockerhandler.New(dockersvc.Svc).Register(g.Group(`/manager/docker`))
+	containerhandler.New(containersvc.Svc).Register(g.Group(`/manager/container`))
 	// 容器 WebSocket 终端 / 日志流：REST 票据端点已随 Register 挂上，
 	// 这里补齐 WS 端点本身，供主节点 WS 反代后凭目标节点票据连接
-	dockerhandler.New(dockersvc.Svc).RegisterAgentWS(g.Group(`/manager/docker`))
+	containerhandler.New(containersvc.Svc).RegisterAgentWS(g.Group(`/manager/container`))
 	filehandler.New(filesvc.Svc).Register(g.Group(`/manager/file`))
 	serviceshandler.New().Register(g.Group(`/manager/services`))
 	databasehandler.New(dbsvc.Svc).Register(g.Group(`/manager/database`))

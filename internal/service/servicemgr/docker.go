@@ -2,7 +2,7 @@ package servicemgr
 
 // docker.go 服务以 Docker 容器运行时的探测能力。
 //
-// 直接使用 Docker Engine API（与 internal/service/docker、database/docker.go 同款
+// 直接使用 Docker Engine API（与 internal/service/container、database/docker.go 同款
 // moby client），不依赖 docker CLI。能力：
 //   - 按镜像关键字定位服务容器（运行中优先，其次已停止）；
 //   - 读取容器挂载（bind / volume），将容器内路径映射为宿主机路径；
@@ -17,7 +17,7 @@ import (
 	"time"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
@@ -31,13 +31,13 @@ const dockerAPITimeout = 20 * time.Second
 
 // newDockerClient 连接统一配置的容器引擎（Docker / Kiri）。
 func (s *Service) newDockerClient() (*client.Client, error) {
-	cli, _, err := dockersvc.NewRuntimeClient()
+	cli, _, err := containersvc.NewRuntimeClient()
 	return cli, err
 }
 
 // dockerHost 返回当前生效端点，仅用于降级日志，不参与客户端构造。
 func (s *Service) dockerHost() string {
-	endpoint, _, err := dockersvc.ResolveEndpoint()
+	endpoint, _, err := containersvc.ResolveEndpoint()
 	if err != nil || strings.TrimSpace(endpoint) == `` {
 		return `unix:///var/run/docker.sock`
 	}

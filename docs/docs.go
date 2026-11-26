@@ -7496,6 +7496,2395 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/container/compose": {
+            "get": {
+                "description": "返回所有 Compose 编排项目（按 com.docker.compose.project label 分组）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排项目列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_action": {
+            "post": {
+                "description": "对编排项目执行 start/stop/down",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排操作",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "操作: start/stop/down",
+                        "name": "action",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_containers": {
+            "get": {
+                "description": "返回指定编排项目下的所有容器",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排项目容器",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_create": {
+            "post": {
+                "description": "校验项目名与 YAML 后创建后台任务（写文件 + 拉取镜像 + 启动服务），返回 task_id",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建自定义编排",
+                "parameters": [
+                    {
+                        "description": "项目名与编排内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ComposeCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "项目名不合法 / 重名 / YAML 语法错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同名编排任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_delete": {
+            "post": {
+                "description": "停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除编排",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=同时删除编排配置文件（外部编排默认 0 保留）",
+                        "name": "remove_files",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=同时删除编排目录（仅面板管理的编排）",
+                        "name": "remove_dir",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_dir": {
+            "get": {
+                "description": "列出编排项目目录（compose 文件所在目录）下的文件与子目录，sub 为相对子路径",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排项目目录浏览",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "相对子路径（默认为项目目录根）",
+                        "name": "sub",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_dir_host": {
+            "get": {
+                "description": "返回编排项目 compose 文件所在目录的宿主机绝对路径（未找到返回空串）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排项目目录路径",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_env": {
+            "get": {
+                "description": "读取编排项目 compose 文件同目录下的 .env 文件内容（KEY=VALUE 文本）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排项目环境变量",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "将编辑后的文本写回 compose 文件同目录下的 .env（# 注释原样保留）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "保存编排项目环境变量",
+                "parameters": [
+                    {
+                        "description": "项目名与文本内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ComposeEnvSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_file": {
+            "get": {
+                "description": "读取指定编排项目的 compose YAML 文件内容",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排 YAML 文件",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "校验并保存编排项目的 compose YAML 文件内容；force=true 时创建后台更新任务并返回 task_id",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "保存编排文件",
+                "parameters": [
+                    {
+                        "description": "项目名与文件内容",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ComposeSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_file_read": {
+            "get": {
+                "description": "读取编排项目目录下指定相对路径的文本文件内容（大小受限）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "读取编排目录下文件",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "相对文件路径",
+                        "name": "sub",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_logs": {
+            "get": {
+                "description": "聚合编排项目下所有容器的日志（每行带 [容器名] 前缀；支持末尾行数、时间范围与时间戳）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排项目日志",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "项目名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每容器返回末尾行数（0=全部，默认 200，上限 10000）",
+                        "name": "tail",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "截止时间：RFC3339 或 Unix 秒",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否显示守护进程时间戳",
+                        "name": "timestamps",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_ports": {
+            "get": {
+                "description": "解析 compose YAML（含同目录 .env 插值）中映射到宿主机的 TCP 端口，返回可跳转的 http/https 端口；\n只写容器端口（宿主端口随机分配）与 UDP 不返回",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编排项目访问端口",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "编排项目名",
+                        "name": "project",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/compose_recreate": {
+            "post": {
+                "description": "不修改编排 YAML，创建后台任务按选项拉取镜像并 docker compose up -d --force-recreate，返回 task_id 供弹窗与任务中心轮询进度",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "快捷重建编排",
+                "parameters": [
+                    {
+                        "description": "项目名与是否拉取最新镜像",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ComposeRecreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 未找到编排配置文件",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同名编排任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_action": {
+            "post": {
+                "description": "对容器执行 start/stop/restart/pause/unpause/remove 操作",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器操作",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_commit": {
+            "post": {
+                "description": "把容器当前文件系统状态提交为新镜像，返回镜像 ID；大容器耗时较长",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "提交容器为镜像",
+                "parameters": [
+                    {
+                        "description": "容器 ID 与目标镜像名",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ContainerCommitRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {image_id}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数缺失",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_create": {
+            "post": {
+                "description": "校验入参后创建后台任务（镜像检查或拉取 → 创建容器 → 启动），返回 task_id",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建容器",
+                "parameters": [
+                    {
+                        "description": "容器配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ContainerCreateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {name, task_id}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 容器已存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同名容器任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_detail": {
+            "get": {
+                "description": "返回指定容器的运行态与配置明细（状态、镜像、端口、挂载、网络、环境变量等）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_export": {
+            "get": {
+                "description": "导出指定容器的配置（含挂载、端口与环境变量）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "导出容器配置",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_export_all": {
+            "get": {
+                "description": "导出所有容器的配置清单",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "导出全部容器配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_logs": {
+            "get": {
+                "description": "返回指定容器的日志（支持末尾行数、时间范围与时间戳；truncated 表示因大小上限截断）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器日志",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "返回末尾行数（0=全部，默认 200，上限 10000）",
+                        "name": "tail",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "截止时间：RFC3339 或 Unix 秒",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否显示守护进程时间戳",
+                        "name": "timestamps",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_rename": {
+            "post": {
+                "description": "校验新名称合法性与占用后执行引擎改名；运行中的容器同样支持",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "重命名容器",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器 ID 或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "新容器名（字母数字开头，仅含字母数字 _ . -）",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "名称为空 / 不合法 / 已被占用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_size": {
+            "get": {
+                "description": "按需返回容器可写层与含只读层的总大小（inspect with size，守护进程侧统计较慢，勿高频调用）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器磁盘占用",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/container_stats": {
+            "get": {
+                "description": "批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：\n累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器资源使用率",
+                "parameters": [
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "容器ID或名称（可重复或逗号分隔）",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/containers": {
+            "get": {
+                "description": "返回容器列表，支持按状态与关键字筛选",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器列表",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "是否包含已停止容器",
+                        "name": "all",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "容器名称关键字",
+                        "name": "name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "容器状态(running/paused/exited/created/dead)",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/containers_remove": {
+            "post": {
+                "description": "创建后台删除任务并立即返回 task_id：逐条 force 删除选中容器（运行中的由引擎先结束进程），\n单条失败不中断后续条目，结束时汇总成功 / 失败数；进度经任务中心轮询，前端不设请求超时",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "批量删除容器",
+                "parameters": [
+                    {
+                        "description": "待删除容器 ID 列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.ContainerRemoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有批量删除任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/daemon_config": {
+            "get": {
+                "description": "读取 /etc/docker/daemon.json（镜像加速、cgroup driver 等）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "Docker 守护进程配置",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效；配置项互斥或取值不合法时拦截保存并返回 400（DOCKER.DAEMON_CONFIG.CONFLICT / DOCKER.DAEMON_CONFIG.INVALID）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "更新 Docker 守护进程配置",
+                "parameters": [
+                    {
+                        "description": "配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.DaemonConfig"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "配置项互斥或取值不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/daemon_logs": {
+            "get": {
+                "description": "返回 docker.service 最近 200 条日志（journald 优先，/var/log/docker.log 兜底）；取不到时返回空内容与说明",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "Docker 服务日志",
+                "responses": {
+                    "200": {
+                        "description": "返回 lines / source / line_count",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/daemon_restart": {
+            "post": {
+                "description": "重启前备份 daemon.json 并预检（JSON 语法 + 配置项与当前引擎版本的兼容性）；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告、非阻断提醒（advisories）与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "安全重启 Docker 守护进程",
+                "parameters": [
+                    {
+                        "description": "确认信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.daemonRestartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 status / restarted / restored / steps / report / logs",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "确认文案不匹配",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/daemon_status": {
+            "get": {
+                "description": "比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知。同时返回引擎版本 engine_version / version_supported / version_note，以及每项的 applicable / deprecated / min_version（版本不适用或已废弃时给出说明）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "Docker 守护进程配置生效状态",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_clean": {
+            "get": {
+                "description": "按模式返回可清理镜像（untagged 未标签 / unused 未使用）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "镜像清理候选",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "untagged 或 unused",
+                        "name": "mode",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "创建后台清理任务并立即返回 task_id：逐条删除镜像、汇总释放空间，进度经任务中心轮询；前端不设请求超时",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "批量清理镜像",
+                "parameters": [
+                    {
+                        "description": "待删除镜像 ID 列表与清理模式",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.CleanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同类清理任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_detail": {
+            "get": {
+                "description": "返回指定镜像的配置明细（标签、摘要、大小、架构、环境变量、暴露端口等）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "镜像详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像ID或标签",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_import": {
+            "post": {
+                "description": "上传镜像 tar 包（落临时文件）后创建后台导入任务并返回 task_id，\n引擎加载输出逐行写任务日志，前端读日志文件即可看到实时进度",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "导入镜像（后台任务）",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "镜像归档（.tar / .tar.gz / .tgz / .tar.zst）",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（返回 task_id）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "已有导入任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_pull": {
+            "post": {
+                "description": "按镜像引用创建「拉取镜像」后台任务并立即返回 task_id；配置了镜像站时经其加速，拉完改回正式引用并清理临时标签",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "拉取镜像",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像引用（如 nginx:1.27、bitnami/redis:7）",
+                        "name": "image",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "本次拉取的镜像源：空=跟随系统设置，none=直连，否则为镜像加速地址（https://host[:port]）",
+                        "name": "mirror",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "镜像引用为空或不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同一镜像已有拉取任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_remove": {
+            "post": {
+                "description": "按 ID 删除镜像（支持强制删除）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除镜像",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_update": {
+            "post": {
+                "description": "创建「拉取镜像最新版本」后台任务并立即返回 task_id；完成后对比前后镜像 ID 并统计待重建容器。无标签镜像无法拉取",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "拉取镜像更新",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像 ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/image_update_check": {
+            "get": {
+                "description": "查询远端仓库当前摘要并与本地对比；id 缺省时检测全部带标签镜像。单个镜像失败不阻断整体，失败原因写入该条目 reason",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "镜像更新检测",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "镜像 ID（缺省时检测全部带标签镜像）",
+                        "name": "id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为检测结果数组）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/images": {
+            "get": {
+                "description": "返回镜像列表（含标签、大小与创建时间）；支持标签关键字与悬空镜像（未打标签）筛选",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "镜像列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "标签关键字，留空为全部",
+                        "name": "name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部",
+                        "name": "dangling",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/info": {
+            "get": {
+                "description": "返回 Docker 引擎信息与资源统计（容器/镜像/网络/卷数量）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "Docker 概览",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/info/refresh": {
+            "post": {
+                "description": "同步采集一次引擎静态信息与动态统计并更新内存缓存，返回最新概览",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "刷新 Docker 概览",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/infra_clean": {
+            "get": {
+                "description": "返回清理候选：kind=container 为停止的容器（exited/created/dead），network 为未使用网络，volume 为未使用卷",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "清理候选查询",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "container / network / volume",
+                        "name": "kind",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "创建后台清理任务并立即返回 task_id：逐条删除停止的容器 / 未使用网络或卷（容器不带 force，运行中会被引擎拒绝），\n结束时汇总删除数与释放空间；进度经任务中心轮询，前端不设请求超时",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "批量清理资源",
+                "parameters": [
+                    {
+                        "description": "清理类型与标识列表",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.InfraCleanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data.task_id 为后台任务 ID）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "同类清理任务进行中",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/kiri_config": {
+            "get": {
+                "description": "读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "Kiri 引擎配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "写入 registry-mirrors 与 insecure-registries，保留文件中其它字段",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "更新 Kiri 引擎配置",
+                "parameters": [
+                    {
+                        "description": "Kiri 配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.SaveKiriConfigRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/log_stream": {
+            "get": {
+                "description": "通过一次性票据建立 WebSocket 通道，下发 JSON 配置（type/container/compose/tail/since/until/timestamps/follow）后持续接收日志帧（start/line/error/end）",
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器 / 编排 WebSocket 日志流",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "一次性连接票据",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "101": {
+                        "description": "切换为 WebSocket",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/logs_ticket": {
+            "post": {
+                "description": "签发一次性 WebSocket 日志流票据（60 秒有效；日志配置在 WS 内下发，可随时切换）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "签发容器日志流票据",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/mirror_panel": {
+            "post": {
+                "description": "把指定加速地址写入面板镜像站（KV system.docker_image_mirror），面板发起的镜像拉取自动拼接该地址；留空清除",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "应用为面板加速",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "镜像站地址不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/mirror_sources": {
+            "get": {
+                "description": "返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "镜像加速源与当前配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/mirror_sources_refresh": {
+            "post": {
+                "description": "忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间；失败时 raw_error / raw_response 带上游原始返回",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "刷新镜像加速源",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/mirror_system": {
+            "post": {
+                "description": "仅更新 daemon.json 的 registry-mirrors（不触碰其他配置项）后安全重启 Docker 生效；confirm 需逐字输入「确认重启」",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "应用为系统加速",
+                "responses": {
+                    "200": {
+                        "description": "重启结果（status: success / restored / failed / precheck_failed）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 加速地址不合法 / 确认文案不匹配",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/network_connect": {
+            "post": {
+                "description": "把容器接入指定网络，可指定静态 IPv4 / IPv6 地址与网络别名",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "连接容器到网络",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "容器与端点配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.NetworkConnectInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 连接失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/network_create": {
+            "post": {
+                "description": "创建自定义网络，支持 IPv4 / IPv6 双栈与指定子网、网关、驱动选项、标签。\n失败时 message 为可执行的业务提示，并带业务错误码（见下方 400 说明）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建网络",
+                "parameters": [
+                    {
+                        "description": "网络配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.NetworkCreateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {id, name, warning}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 地址池耗尽(DOCKER.NETWORK.IPV6_POOL_EXHAUSTED) / 子网重叠 / 同名网络已存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/network_detail": {
+            "get": {
+                "description": "返回指定网络的配置与运行态明细（驱动、作用域、IPAM 子网、驱动选项、标签、已连接容器与子网分配状态）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "网络详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/network_disconnect": {
+            "post": {
+                "description": "把容器从指定网络断开，force=true 时强制断开（运行中容器也可断）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "断开容器与网络",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "容器ID或名称",
+                        "name": "container",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否强制断开（默认 false）",
+                        "name": "force",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 断开失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/network_remove": {
+            "post": {
+                "description": "按 ID 或名称删除网络（被容器占用时由引擎拒绝，返回 DOCKER.NETWORK.IN_USE）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除网络",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "删除失败",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/network_update": {
+            "post": {
+                "description": "更新网络的 IPv4 / IPv6 开关、子网、网关、驱动选项与内部标记（Docker 语义为重建网络，需先断开网络内所有容器；改子网须 force=true 显式确认）。\n重建失败但网络已删除时返回 DOCKER.NETWORK.RECREATE_FAILED，提示可执行的恢复动作",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "更新网络配置",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "网络ID或名称",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "要修改的字段（未传的字段保持原值）",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.NetworkUpdateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {id, name, ipv4, ipv6, changed, recreated, warning}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数不合法 / 网络被占用(DOCKER.NETWORK.IN_USE) / 重建失败(DOCKER.NETWORK.RECREATE_FAILED)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "网络不存在(DOCKER.NETWORK.NOT_FOUND)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/networks": {
+            "get": {
+                "description": "返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "网络列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/pull_strategy": {
+            "get": {
+                "description": "返回面板拉取镜像时的多站策略：parallel（并行竞速，默认）/ serial（串行兜底）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "拉取策略查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "可选 parallel（并行竞速，默认）/ serial（串行兜底）；留空表示恢复默认并行",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "保存拉取策略",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.SavePullStrategyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "策略取值不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/registry": {
+            "get": {
+                "description": "返回全部 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "镜像仓库列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "新增 Docker 镜像仓库（名称唯一；密码加密落库；地址只填 host[:port]）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "新增镜像仓库",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 名称重复",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/registry_check": {
+            "post": {
+                "description": "认证仓库经 daemon /auth 校验凭据，匿名仓库探测 /v2/ 端点；结果写回条目并返回",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "检测镜像仓库连通性",
+                "responses": {
+                    "200": {
+                        "description": "操作成功（data 为最新条目）",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/registry_remove": {
+            "post": {
+                "description": "按主键删除镜像仓库条目（仅删除面板记录，不影响已登录凭据）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除镜像仓库",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/registry_update": {
+            "post": {
+                "description": "编辑镜像仓库（password 留空表示保持原密码不变；关闭认证时清除凭据）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "编辑镜像仓库",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误 / 名称重复",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/runtime": {
+            "get": {
+                "description": "返回当前生效的引擎端点、类型、版本、连通状态与 Docker 专属能力开关",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器引擎运行状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/terminal": {
+            "get": {
+                "description": "通过一次性票据建立 WebSocket 通道并桥接容器内 sh Shell",
+                "tags": [
+                    "container"
+                ],
+                "summary": "容器 WebSocket 终端",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "一次性连接票据",
+                        "name": "ticket",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端列数（默认 80）",
+                        "name": "cols",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "终端行数（默认 24）",
+                        "name": "rows",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "101": {
+                        "description": "切换为 WebSocket",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/terminal_ticket": {
+            "post": {
+                "description": "签发一次性 WebSocket 终端票据（60 秒有效）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "签发容器终端票据",
+                "parameters": [
+                    {
+                        "description": "容器ID或名称",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.TerminalTicketRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/volume_create": {
+            "post": {
+                "description": "创建命名卷，支持指定驱动、驱动选项与标签；卷名不合法或同名卷已存在时直接拒绝",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "创建卷",
+                "parameters": [
+                    {
+                        "description": "卷配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/container.VolumeCreateInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "返回 {name, driver, mountpoint}",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "卷名不合法 / 同名卷已存在(DOCKER.VOLUME.NAME_CONFLICT) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/volume_detail": {
+            "get": {
+                "description": "返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数、占用空间与正在使用该卷的容器）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "卷详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "卷名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/volume_remove": {
+            "post": {
+                "description": "按名称删除卷；被容器引用时默认拒绝（DOCKER.VOLUME.IN_USE），force=true 时强制删除（卷内数据一并丢失）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "删除卷",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "卷名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否强制删除（默认 false）",
+                        "name": "force",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "卷名不合法 / 卷被容器占用(DOCKER.VOLUME.IN_USE) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "404": {
+                        "description": "卷不存在(DOCKER.VOLUME.NOT_FOUND)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "503": {
+                        "description": "Docker 引擎不可用",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/container/volumes": {
+            "get": {
+                "description": "返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "container"
+                ],
+                "summary": "卷列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/dns/config": {
             "get": {
                 "description": "返回 dns-go 服务地址、联动是否可用与打码后的 API Key（不泄露完整密钥）",
@@ -7643,2395 +10032,6 @@ const docTemplate = `{
                     "dns"
                 ],
                 "summary": "DNS 解析记录数据源列表",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose": {
-            "get": {
-                "description": "返回所有 Compose 编排项目（按 com.docker.compose.project label 分组）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排项目列表",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_action": {
-            "post": {
-                "description": "对编排项目执行 start/stop/down",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排操作",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "操作: start/stop/down",
-                        "name": "action",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_containers": {
-            "get": {
-                "description": "返回指定编排项目下的所有容器",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排项目容器",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_create": {
-            "post": {
-                "description": "校验项目名与 YAML 后创建后台任务（写文件 + 拉取镜像 + 启动服务），返回 task_id",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "创建自定义编排",
-                "parameters": [
-                    {
-                        "description": "项目名与编排内容",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.ComposeCreateRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（返回 task_id）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "项目名不合法 / 重名 / YAML 语法错误",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "同名编排任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_delete": {
-            "post": {
-                "description": "停止并删除项目下所有容器（等效 docker compose stop + rm，总是执行）；remove_files=1 时删除编排配置文件（面板管理的编排默认删除，外部编排默认保留）；面板管理的编排可勾选一并删除编排目录（目录必须位于面板工作目录内）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "删除编排",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "1=同时删除编排配置文件（外部编排默认 0 保留）",
-                        "name": "remove_files",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "1=同时删除编排目录（仅面板管理的编排）",
-                        "name": "remove_dir",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_dir": {
-            "get": {
-                "description": "列出编排项目目录（compose 文件所在目录）下的文件与子目录，sub 为相对子路径",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排项目目录浏览",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "相对子路径（默认为项目目录根）",
-                        "name": "sub",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_dir_host": {
-            "get": {
-                "description": "返回编排项目 compose 文件所在目录的宿主机绝对路径（未找到返回空串）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排项目目录路径",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_env": {
-            "get": {
-                "description": "读取编排项目 compose 文件同目录下的 .env 文件内容（KEY=VALUE 文本）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排项目环境变量",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "将编辑后的文本写回 compose 文件同目录下的 .env（# 注释原样保留）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "保存编排项目环境变量",
-                "parameters": [
-                    {
-                        "description": "项目名与文本内容",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.ComposeEnvSaveRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_file": {
-            "get": {
-                "description": "读取指定编排项目的 compose YAML 文件内容",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排 YAML 文件",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "校验并保存编排项目的 compose YAML 文件内容；force=true 时创建后台更新任务并返回 task_id",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "保存编排文件",
-                "parameters": [
-                    {
-                        "description": "项目名与文件内容",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.ComposeSaveRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_file_read": {
-            "get": {
-                "description": "读取编排项目目录下指定相对路径的文本文件内容（大小受限）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "读取编排目录下文件",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "相对文件路径",
-                        "name": "sub",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_logs": {
-            "get": {
-                "description": "聚合编排项目下所有容器的日志（每行带 [容器名] 前缀；支持末尾行数、时间范围与时间戳）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排项目日志",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "项目名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每容器返回末尾行数（0=全部，默认 200，上限 10000）",
-                        "name": "tail",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒",
-                        "name": "since",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "截止时间：RFC3339 或 Unix 秒",
-                        "name": "until",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "是否显示守护进程时间戳",
-                        "name": "timestamps",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_ports": {
-            "get": {
-                "description": "解析 compose YAML（含同目录 .env 插值）中映射到宿主机的 TCP 端口，返回可跳转的 http/https 端口；\n只写容器端口（宿主端口随机分配）与 UDP 不返回",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编排项目访问端口",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "编排项目名",
-                        "name": "project",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/compose_recreate": {
-            "post": {
-                "description": "不修改编排 YAML，创建后台任务按选项拉取镜像并 docker compose up -d --force-recreate，返回 task_id 供弹窗与任务中心轮询进度",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "快捷重建编排",
-                "parameters": [
-                    {
-                        "description": "项目名与是否拉取最新镜像",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.ComposeRecreateRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（返回 task_id）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数错误 / 未找到编排配置文件",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "同名编排任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_action": {
-            "post": {
-                "description": "对容器执行 start/stop/restart/pause/unpause/remove 操作",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器操作",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_commit": {
-            "post": {
-                "description": "把容器当前文件系统状态提交为新镜像，返回镜像 ID；大容器耗时较长",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "提交容器为镜像",
-                "parameters": [
-                    {
-                        "description": "容器 ID 与目标镜像名",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.ContainerCommitRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "返回 {image_id}",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数缺失",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_create": {
-            "post": {
-                "description": "校验入参后创建后台任务（镜像检查或拉取 → 创建容器 → 启动），返回 task_id",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "创建容器",
-                "parameters": [
-                    {
-                        "description": "容器配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.ContainerCreateInput"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "返回 {name, task_id}",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数不合法 / 容器已存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "同名容器任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_detail": {
-            "get": {
-                "description": "返回指定容器的运行态与配置明细（状态、镜像、端口、挂载、网络、环境变量等）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器详情",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "容器ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_export": {
-            "get": {
-                "description": "导出指定容器的配置（含挂载、端口与环境变量）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "导出容器配置",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "容器ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_export_all": {
-            "get": {
-                "description": "导出所有容器的配置清单",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "导出全部容器配置",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_logs": {
-            "get": {
-                "description": "返回指定容器的日志（支持末尾行数、时间范围与时间戳；truncated 表示因大小上限截断）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器日志",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "容器ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "返回末尾行数（0=全部，默认 200，上限 10000）",
-                        "name": "tail",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "起始时间：all/24h/4h/1h/10m、RFC3339 或 Unix 秒",
-                        "name": "since",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "截止时间：RFC3339 或 Unix 秒",
-                        "name": "until",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "是否显示守护进程时间戳",
-                        "name": "timestamps",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_rename": {
-            "post": {
-                "description": "校验新名称合法性与占用后执行引擎改名；运行中的容器同样支持",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "重命名容器",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "容器 ID 或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "新容器名（字母数字开头，仅含字母数字 _ . -）",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "名称为空 / 不合法 / 已被占用",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_size": {
-            "get": {
-                "description": "按需返回容器可写层与含只读层的总大小（inspect with size，守护进程侧统计较慢，勿高频调用）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器磁盘占用",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "容器ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/container_stats": {
-            "get": {
-                "description": "批量返回容器的 CPU 与内存使用率（docker stats 同口径），并携带悬浮详情原始计数：\n累计 CPU 时间、系统 CPU 时间、核心数、内存用量 / 缓存 / 限额",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器资源使用率",
-                "parameters": [
-                    {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "collectionFormat": "csv",
-                        "description": "容器ID或名称（可重复或逗号分隔）",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/containers": {
-            "get": {
-                "description": "返回容器列表，支持按状态与关键字筛选",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器列表",
-                "parameters": [
-                    {
-                        "type": "boolean",
-                        "description": "是否包含已停止容器",
-                        "name": "all",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "容器名称关键字",
-                        "name": "name",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "容器状态(running/paused/exited/created/dead)",
-                        "name": "status",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/containers_remove": {
-            "post": {
-                "description": "创建后台删除任务并立即返回 task_id：逐条 force 删除选中容器（运行中的由引擎先结束进程），\n单条失败不中断后续条目，结束时汇总成功 / 失败数；进度经任务中心轮询，前端不设请求超时",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "批量删除容器",
-                "parameters": [
-                    {
-                        "description": "待删除容器 ID 列表",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.ContainerRemoveRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（data.task_id 为后台任务 ID）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "已有批量删除任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/daemon_config": {
-            "get": {
-                "description": "读取 /etc/docker/daemon.json（镜像加速、cgroup driver 等）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "Docker 守护进程配置",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "合并写入 /etc/docker/daemon.json，更新后需重启 Docker 生效；配置项互斥或取值不合法时拦截保存并返回 400（DOCKER.DAEMON_CONFIG.CONFLICT / DOCKER.DAEMON_CONFIG.INVALID）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "更新 Docker 守护进程配置",
-                "parameters": [
-                    {
-                        "description": "配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.DaemonConfig"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "配置项互斥或取值不合法",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/daemon_logs": {
-            "get": {
-                "description": "返回 docker.service 最近 200 条日志（journald 优先，/var/log/docker.log 兜底）；取不到时返回空内容与说明",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "Docker 服务日志",
-                "responses": {
-                    "200": {
-                        "description": "返回 lines / source / line_count",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/daemon_restart": {
-            "post": {
-                "description": "重启前备份 daemon.json 并预检（JSON 语法 + 配置项与当前引擎版本的兼容性）；重启失败自动还原旧配置并重启恢复；结果含步骤记录、完整报告、非阻断提醒（advisories）与 Docker 服务最近 200 条日志。请求体 confirm 必须为「确认重启」",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "安全重启 Docker 守护进程",
-                "parameters": [
-                    {
-                        "description": "确认信息",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.daemonRestartRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "返回 status / restarted / restored / steps / report / logs",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "确认文案不匹配",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/daemon_status": {
-            "get": {
-                "description": "比对 daemon.json（配置值）与引擎 /info（实际生效值），逐项返回 label / status / configured / runtime；status 取值 active 已生效、pending_restart 待重启、unknown 状态未知。同时返回引擎版本 engine_version / version_supported / version_note，以及每项的 applicable / deprecated / min_version（版本不适用或已废弃时给出说明）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "Docker 守护进程配置生效状态",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/image_clean": {
-            "get": {
-                "description": "按模式返回可清理镜像（untagged 未标签 / unused 未使用）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "镜像清理候选",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "untagged 或 unused",
-                        "name": "mode",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "创建后台清理任务并立即返回 task_id：逐条删除镜像、汇总释放空间，进度经任务中心轮询；前端不设请求超时",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "批量清理镜像",
-                "parameters": [
-                    {
-                        "description": "待删除镜像 ID 列表与清理模式",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.CleanRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（data.task_id 为后台任务 ID）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "同类清理任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/image_detail": {
-            "get": {
-                "description": "返回指定镜像的配置明细（标签、摘要、大小、架构、环境变量、暴露端口等）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "镜像详情",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "镜像ID或标签",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/image_import": {
-            "post": {
-                "description": "上传镜像 tar 包（落临时文件）后创建后台导入任务并返回 task_id，\n引擎加载输出逐行写任务日志，前端读日志文件即可看到实时进度",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "导入镜像（后台任务）",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": "镜像归档（.tar / .tar.gz / .tgz / .tar.zst）",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（返回 task_id）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "已有导入任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/image_pull": {
-            "post": {
-                "description": "按镜像引用创建「拉取镜像」后台任务并立即返回 task_id；配置了镜像站时经其加速，拉完改回正式引用并清理临时标签",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "拉取镜像",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "镜像引用（如 nginx:1.27、bitnami/redis:7）",
-                        "name": "image",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "本次拉取的镜像源：空=跟随系统设置，none=直连，否则为镜像加速地址（https://host[:port]）",
-                        "name": "mirror",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（data.task_id 为后台任务 ID）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "镜像引用为空或不合法",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "同一镜像已有拉取任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/image_remove": {
-            "post": {
-                "description": "按 ID 删除镜像（支持强制删除）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "删除镜像",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/image_update": {
-            "post": {
-                "description": "创建「拉取镜像最新版本」后台任务并立即返回 task_id；完成后对比前后镜像 ID 并统计待重建容器。无标签镜像无法拉取",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "拉取镜像更新",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "镜像 ID",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（data.task_id 为后台任务 ID）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/image_update_check": {
-            "get": {
-                "description": "查询远端仓库当前摘要并与本地对比；id 缺省时检测全部带标签镜像。单个镜像失败不阻断整体，失败原因写入该条目 reason",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "镜像更新检测",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "镜像 ID（缺省时检测全部带标签镜像）",
-                        "name": "id",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（data 为检测结果数组）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/images": {
-            "get": {
-                "description": "返回镜像列表（含标签、大小与创建时间）；支持标签关键字与悬空镜像（未打标签）筛选",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "镜像列表",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "标签关键字，留空为全部",
-                        "name": "name",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部",
-                        "name": "dangling",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/info": {
-            "get": {
-                "description": "返回 Docker 引擎信息与资源统计（容器/镜像/网络/卷数量）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "Docker 概览",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/info/refresh": {
-            "post": {
-                "description": "同步采集一次引擎静态信息与动态统计并更新内存缓存，返回最新概览",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "刷新 Docker 概览",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/infra_clean": {
-            "get": {
-                "description": "返回清理候选：kind=container 为停止的容器（exited/created/dead），network 为未使用网络，volume 为未使用卷",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "清理候选查询",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "container / network / volume",
-                        "name": "kind",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "创建后台清理任务并立即返回 task_id：逐条删除停止的容器 / 未使用网络或卷（容器不带 force，运行中会被引擎拒绝），\n结束时汇总删除数与释放空间；进度经任务中心轮询，前端不设请求超时",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "批量清理资源",
-                "parameters": [
-                    {
-                        "description": "清理类型与标识列表",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.InfraCleanRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功（data.task_id 为后台任务 ID）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "409": {
-                        "description": "同类清理任务进行中",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/kiri_config": {
-            "get": {
-                "description": "读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "Kiri 引擎配置",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "写入 registry-mirrors 与 insecure-registries，保留文件中其它字段",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "更新 Kiri 引擎配置",
-                "parameters": [
-                    {
-                        "description": "Kiri 配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.SaveKiriConfigRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数错误",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/log_stream": {
-            "get": {
-                "description": "通过一次性票据建立 WebSocket 通道，下发 JSON 配置（type/container/compose/tail/since/until/timestamps/follow）后持续接收日志帧（start/line/error/end）",
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器 / 编排 WebSocket 日志流",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "一次性连接票据",
-                        "name": "ticket",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "101": {
-                        "description": "切换为 WebSocket",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/logs_ticket": {
-            "post": {
-                "description": "签发一次性 WebSocket 日志流票据（60 秒有效；日志配置在 WS 内下发，可随时切换）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "签发容器日志流票据",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/mirror_panel": {
-            "post": {
-                "description": "把指定加速地址写入面板镜像站（KV system.docker_image_mirror），面板发起的镜像拉取自动拼接该地址；留空清除",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "应用为面板加速",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "镜像站地址不合法",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/mirror_sources": {
-            "get": {
-                "description": "返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "镜像加速源与当前配置",
-                "responses": {
-                    "200": {
-                        "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/mirror_sources_refresh": {
-            "post": {
-                "description": "忽略缓存直接请求上游并刷新 KV 缓存，返回最新列表与获取时间；失败时 raw_error / raw_response 带上游原始返回",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "刷新镜像加速源",
-                "responses": {
-                    "200": {
-                        "description": "操作成功（上游失败时 raw_error / raw_response 说明原因）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/mirror_system": {
-            "post": {
-                "description": "仅更新 daemon.json 的 registry-mirrors（不触碰其他配置项）后安全重启 Docker 生效；confirm 需逐字输入「确认重启」",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "应用为系统加速",
-                "responses": {
-                    "200": {
-                        "description": "重启结果（status: success / restored / failed / precheck_failed）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数错误 / 加速地址不合法 / 确认文案不匹配",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/network_connect": {
-            "post": {
-                "description": "把容器接入指定网络，可指定静态 IPv4 / IPv6 地址与网络别名",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "连接容器到网络",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "网络ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "description": "容器与端点配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.NetworkConnectInput"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数不合法 / 连接失败",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/network_create": {
-            "post": {
-                "description": "创建自定义网络，支持 IPv4 / IPv6 双栈与指定子网、网关、驱动选项、标签。\n失败时 message 为可执行的业务提示，并带业务错误码（见下方 400 说明）",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "创建网络",
-                "parameters": [
-                    {
-                        "description": "网络配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.NetworkCreateInput"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "返回 {id, name, warning}",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数不合法 / 地址池耗尽(DOCKER.NETWORK.IPV6_POOL_EXHAUSTED) / 子网重叠 / 同名网络已存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "503": {
-                        "description": "Docker 引擎不可用",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/network_detail": {
-            "get": {
-                "description": "返回指定网络的配置与运行态明细（驱动、作用域、IPAM 子网、驱动选项、标签、已连接容器与子网分配状态）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "网络详情",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "网络ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/network_disconnect": {
-            "post": {
-                "description": "把容器从指定网络断开，force=true 时强制断开（运行中容器也可断）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "断开容器与网络",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "网络ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "容器ID或名称",
-                        "name": "container",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "是否强制断开（默认 false）",
-                        "name": "force",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数不合法 / 断开失败",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/network_remove": {
-            "post": {
-                "description": "按 ID 或名称删除网络（被容器占用时由引擎拒绝，返回 DOCKER.NETWORK.IN_USE）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "删除网络",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "网络ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "删除失败",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/network_update": {
-            "post": {
-                "description": "更新网络的 IPv4 / IPv6 开关、子网、网关、驱动选项与内部标记（Docker 语义为重建网络，需先断开网络内所有容器；改子网须 force=true 显式确认）。\n重建失败但网络已删除时返回 DOCKER.NETWORK.RECREATE_FAILED，提示可执行的恢复动作",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "更新网络配置",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "网络ID或名称",
-                        "name": "id",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "description": "要修改的字段（未传的字段保持原值）",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.NetworkUpdateInput"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "返回 {id, name, ipv4, ipv6, changed, recreated, warning}",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数不合法 / 网络被占用(DOCKER.NETWORK.IN_USE) / 重建失败(DOCKER.NETWORK.RECREATE_FAILED)",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "404": {
-                        "description": "网络不存在(DOCKER.NETWORK.NOT_FOUND)",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "503": {
-                        "description": "Docker 引擎不可用",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/networks": {
-            "get": {
-                "description": "返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "网络列表",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/pull_strategy": {
-            "get": {
-                "description": "返回面板拉取镜像时的多站策略：parallel（并行竞速，默认）/ serial（串行兜底）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "拉取策略查询",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "可选 parallel（并行竞速，默认）/ serial（串行兜底）；留空表示恢复默认并行",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "保存拉取策略",
-                "parameters": [
-                    {
-                        "description": "请求体",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.SavePullStrategyRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "策略取值不合法",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/registry": {
-            "get": {
-                "description": "返回全部 Docker 镜像仓库（密码不回传，has_auth 标识是否已配置凭据）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "镜像仓库列表",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "新增 Docker 镜像仓库（名称唯一；密码加密落库；地址只填 host[:port]）",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "新增镜像仓库",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数错误 / 名称重复",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/registry_check": {
-            "post": {
-                "description": "认证仓库经 daemon /auth 校验凭据，匿名仓库探测 /v2/ 端点；结果写回条目并返回",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "检测镜像仓库连通性",
-                "responses": {
-                    "200": {
-                        "description": "操作成功（data 为最新条目）",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "404": {
-                        "description": "仓库不存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/registry_remove": {
-            "post": {
-                "description": "按主键删除镜像仓库条目（仅删除面板记录，不影响已登录凭据）",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "删除镜像仓库",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "404": {
-                        "description": "仓库不存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/registry_update": {
-            "post": {
-                "description": "编辑镜像仓库（password 留空表示保持原密码不变；关闭认证时清除凭据）",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "编辑镜像仓库",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "参数错误 / 名称重复",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "404": {
-                        "description": "仓库不存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/runtime": {
-            "get": {
-                "description": "返回当前生效的引擎端点、类型、版本、连通状态与 Docker 专属能力开关",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器引擎运行状态",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/terminal": {
-            "get": {
-                "description": "通过一次性票据建立 WebSocket 通道并桥接容器内 sh Shell",
-                "tags": [
-                    "docker"
-                ],
-                "summary": "容器 WebSocket 终端",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "一次性连接票据",
-                        "name": "ticket",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "终端列数（默认 80）",
-                        "name": "cols",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "终端行数（默认 24）",
-                        "name": "rows",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "101": {
-                        "description": "切换为 WebSocket",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/terminal_ticket": {
-            "post": {
-                "description": "签发一次性 WebSocket 终端票据（60 秒有效）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "签发容器终端票据",
-                "parameters": [
-                    {
-                        "description": "容器ID或名称",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.TerminalTicketRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/volume_create": {
-            "post": {
-                "description": "创建命名卷，支持指定驱动、驱动选项与标签；卷名不合法或同名卷已存在时直接拒绝",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "创建卷",
-                "parameters": [
-                    {
-                        "description": "卷配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/docker.VolumeCreateInput"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "返回 {name, driver, mountpoint}",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "卷名不合法 / 同名卷已存在(DOCKER.VOLUME.NAME_CONFLICT) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "503": {
-                        "description": "Docker 引擎不可用",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/volume_detail": {
-            "get": {
-                "description": "返回指定命名卷的明细（驱动、作用域、宿主机挂载点、创建时间、驱动选项、标签与底层状态，并附引用容器数、占用空间与正在使用该卷的容器）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "卷详情",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "卷名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/volume_remove": {
-            "post": {
-                "description": "按名称删除卷；被容器引用时默认拒绝（DOCKER.VOLUME.IN_USE），force=true 时强制删除（卷内数据一并丢失）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "删除卷",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "卷名",
-                        "name": "name",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "是否强制删除（默认 false）",
-                        "name": "force",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "400": {
-                        "description": "卷名不合法 / 卷被容器占用(DOCKER.VOLUME.IN_USE) / 驱动插件不可用(DOCKER.VOLUME.DRIVER_UNAVAILABLE)",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "404": {
-                        "description": "卷不存在(DOCKER.VOLUME.NOT_FOUND)",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    },
-                    "503": {
-                        "description": "Docker 引擎不可用",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/manager/docker/volumes": {
-            "get": {
-                "description": "返回 Docker 数据卷列表（含创建时间、标签、占用空间与引用容器数；用量取自 system df，统计不可用时为 -1）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "docker"
-                ],
-                "summary": "卷列表",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -11172,7 +11172,7 @@ const docTemplate = `{
         },
         "/manager/settings/container_engine": {
             "get": {
-                "description": "返回面板纳管容器时使用的 Docker Engine API 兼容端点与引擎类型",
+                "description": "返回面板纳管容器时使用的 Docker Engine API 兼容端点、引擎类型、本机引擎候选列表与是否需要显式选择",
                 "produces": [
                     "application/json"
                 ],
@@ -11205,7 +11205,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/docker.SaveRuntimeRequest"
+                            "$ref": "#/definitions/container.SaveRuntimeRequest"
                         }
                     }
                 ],
@@ -11241,7 +11241,7 @@ const docTemplate = `{
                         "name": "body",
                         "in": "body",
                         "schema": {
-                            "$ref": "#/definitions/docker.SaveRuntimeRequest"
+                            "$ref": "#/definitions/container.SaveRuntimeRequest"
                         }
                     }
                 ],
@@ -11897,7 +11897,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/docker.SaveImageMirrorRequest"
+                            "$ref": "#/definitions/container.SaveImageMirrorRequest"
                         }
                     }
                 ],
@@ -19231,6 +19231,612 @@ const docTemplate = `{
                 }
             }
         },
+        "container.CleanRequest": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "description": "待删除镜像 ID 列表（可空，空则按 mode 全量）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "mode": {
+                    "description": "清理模式：untagged / unused",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ComposeCreateRequest": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "description": "compose YAML 文件完整内容",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "编排项目名（小写字母数字开头，即目录名）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ComposeEnvSaveRequest": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "description": ".env 文件文本内容（KEY=VALUE 格式，# 注释保留）",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "编排项目名",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ComposeRecreateRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "编排项目名（唯一标识）",
+                    "type": "string"
+                },
+                "pull": {
+                    "description": "true=先逐镜像拉取最新镜像再重建；false=仅强制重建容器",
+                    "type": "boolean"
+                }
+            }
+        },
+        "container.ComposeSaveRequest": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "description": "compose YAML 文件完整内容",
+                    "type": "string"
+                },
+                "force": {
+                    "description": "Force 强制拉取新镜像并重建容器：创建任务中心后台任务（逐镜像拉取 +\ndocker compose up -d --force-recreate），立即返回 task_id 供前端\n弹窗与任务中心轮询实时进度。",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "编排项目名（唯一标识）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ContainerCommitRequest": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "description": "作者（可选）",
+                    "type": "string"
+                },
+                "comment": {
+                    "description": "提交说明（可选）",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "容器 ID 或名称",
+                    "type": "string"
+                },
+                "repo": {
+                    "description": "镜像仓库名（可含 registry 前缀）",
+                    "type": "string"
+                },
+                "tag": {
+                    "description": "标签（缺省 latest）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ContainerCreateInput": {
+            "type": "object",
+            "properties": {
+                "aliases": {
+                    "description": "网络内别名",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "auto_remove": {
+                    "type": "boolean"
+                },
+                "cmd": {
+                    "description": "容器命令（空回落镜像默认）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "cpu_shares": {
+                    "description": "相对权重（默认 1024，0 = 默认）",
+                    "type": "integer"
+                },
+                "entrypoint": {
+                    "description": "入口（空回落镜像默认）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "env": {
+                    "description": "环境变量",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                },
+                "extra_hosts": {
+                    "description": "额外 hosts（host → ip）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                },
+                "force_pull": {
+                    "description": "创建前强制拉取最新镜像",
+                    "type": "boolean"
+                },
+                "hostname": {
+                    "description": "容器主机名",
+                    "type": "string"
+                },
+                "image": {
+                    "description": "镜像（必填）",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "标签",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                },
+                "memory_mb": {
+                    "description": "内存上限 MB（0 = 不限）",
+                    "type": "number"
+                },
+                "mounts": {
+                    "description": "存储挂载",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateMount"
+                    }
+                },
+                "name": {
+                    "description": "容器名（必填，唯一）",
+                    "type": "string"
+                },
+                "nano_cpus": {
+                    "description": "CPU 核数上限（0 = 不限）",
+                    "type": "number"
+                },
+                "network": {
+                    "description": "加入的网络（空 = Docker 默认 bridge）",
+                    "type": "string"
+                },
+                "open_stdin": {
+                    "type": "boolean"
+                },
+                "ports": {
+                    "description": "端口映射（publish_all 时忽略）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreatePort"
+                    }
+                },
+                "privileged": {
+                    "type": "boolean"
+                },
+                "publish_all": {
+                    "description": "暴露全部镜像声明端口（随机宿主端口）",
+                    "type": "boolean"
+                },
+                "restart": {
+                    "description": "no / always / on-failure / unless-stopped",
+                    "type": "string"
+                },
+                "static_ip": {
+                    "description": "固定 IPv4（仅在指定自定义网络时生效）",
+                    "type": "string"
+                },
+                "tty": {
+                    "type": "boolean"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "working_dir": {
+                    "type": "string"
+                }
+            }
+        },
+        "container.ContainerCreateKV": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "container.ContainerCreateMount": {
+            "type": "object",
+            "properties": {
+                "container_path": {
+                    "description": "容器内路径（必填）",
+                    "type": "string"
+                },
+                "host_path": {
+                    "description": "宿主路径 / 命名卷（必填）",
+                    "type": "string"
+                },
+                "mode": {
+                    "description": "ro / rw / 空",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ContainerCreatePort": {
+            "type": "object",
+            "properties": {
+                "container_port": {
+                    "description": "容器端口（必填，数字）",
+                    "type": "string"
+                },
+                "host_ip": {
+                    "description": "绑定的宿主 IP（可空=全部网卡）",
+                    "type": "string"
+                },
+                "host_port": {
+                    "description": "宿主端口（可空=随机）",
+                    "type": "string"
+                },
+                "protocol": {
+                    "description": "tcp / udp（默认 tcp）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.ContainerRemoveRequest": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "description": "待删除容器 ID 列表（与列表页单条删除同口径，force=1）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "container.DaemonConfig": {
+            "type": "object",
+            "properties": {
+                "bip": {
+                    "description": "BIP 默认 bridge 网络地址（如 172.17.0.1/16），与地址池二选一",
+                    "type": "string"
+                },
+                "cgroup-driver": {
+                    "description": "CgroupDriver cgroupfs / systemd",
+                    "type": "string"
+                },
+                "data-root": {
+                    "description": "DataRoot Docker 数据根目录",
+                    "type": "string"
+                },
+                "default-address-pool": {
+                    "description": "DefaultAddressPool 默认 bridge 网络的 IPv4 地址池（如 10.20.0.0/16）",
+                    "type": "string"
+                },
+                "default-address-pool-size": {
+                    "description": "DefaultAddressPoolSize 从地址池切分的子网前缀长度（如 24）",
+                    "type": "integer"
+                },
+                "default-ulimits": {
+                    "description": "DefaultULimits 容器默认 ulimit（键为 nofile / nproc 等）",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "enable-ipv6": {
+                    "description": "EnableIPv6 是否给新建网络默认启用 IPv6（对应 enable-ipv6，缺省跟随 IPv6）",
+                    "type": "boolean"
+                },
+                "experimental": {
+                    "description": "Experimental 是否开启试验特性（IPv6 地址池等需要它）",
+                    "type": "boolean"
+                },
+                "fixed-cidr-v6": {
+                    "description": "FixedCIDRv6 显式指定的 IPv6 地址池（对应 fixed-cidr-v6，可空）",
+                    "type": "string"
+                },
+                "ip6tables": {
+                    "description": "IP6Tables 是否用 ip6tables 下发 IPv6 的 NAT / 隔离规则",
+                    "type": "boolean"
+                },
+                "iptables": {
+                    "description": "Iptables 是否启用 iptables 规则自动配置",
+                    "type": "boolean"
+                },
+                "ipv6": {
+                    "description": "IPv6 是否在 daemon 层启用 IPv6（对应 daemon.json 的 ipv6，默认关闭）",
+                    "type": "boolean"
+                },
+                "live-restore": {
+                    "description": "LiveRestore 守护进程崩溃时保留运行容器",
+                    "type": "boolean"
+                },
+                "log-max-file": {
+                    "description": "LogMaxFile 日志保留份数",
+                    "type": "integer"
+                },
+                "log-max-size": {
+                    "description": "LogMaxSize 日志单文件大小（如 \"10m\"）",
+                    "type": "string"
+                },
+                "max-concurrent-downloads": {
+                    "description": "MaxConcurrentDownloads 最大并行下载数",
+                    "type": "integer"
+                },
+                "max-concurrent-uploads": {
+                    "description": "MaxConcurrentUploads 最大并行上传数",
+                    "type": "integer"
+                },
+                "registry-mirrors": {
+                    "description": "RegistryMirrors 镜像加速 URL 列表",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "storage-driver": {
+                    "description": "StorageDriver 存储驱动（overlay2 / devicemapper / btrfs / zfs / vfs，可空）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.InfraCleanRequest": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "description": "待删除标识：容器/网络为 ID，卷为名称",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kind": {
+                    "description": "container / network / volume",
+                    "type": "string"
+                }
+            }
+        },
+        "container.NetworkConnectInput": {
+            "type": "object",
+            "properties": {
+                "aliases": {
+                    "description": "网络内别名",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "container": {
+                    "description": "容器名或 ID（必填）",
+                    "type": "string"
+                },
+                "ipv4_address": {
+                    "description": "指定 IPv4（可空=自动分配）",
+                    "type": "string"
+                },
+                "ipv6_address": {
+                    "description": "指定 IPv6（可空=自动分配）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.NetworkCreateInput": {
+            "type": "object",
+            "properties": {
+                "driver": {
+                    "description": "驱动（默认 bridge）",
+                    "type": "string"
+                },
+                "internal": {
+                    "description": "是否仅允许内部互联",
+                    "type": "boolean"
+                },
+                "ipv4": {
+                    "description": "是否启用 IPv4（未传=按 Docker 默认，即启用）",
+                    "type": "boolean"
+                },
+                "ipv4_gateway": {
+                    "description": "IPv4 网关（可空）",
+                    "type": "string"
+                },
+                "ipv4_subnet": {
+                    "description": "IPv4 子网 CIDR（可空=自动分配）",
+                    "type": "string"
+                },
+                "ipv6": {
+                    "description": "是否启用 IPv6（未传=不启用）",
+                    "type": "boolean"
+                },
+                "ipv6_gateway": {
+                    "description": "IPv6 网关（可空）",
+                    "type": "string"
+                },
+                "ipv6_subnet": {
+                    "description": "IPv6 子网 CIDR（可空=自动分配）",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "标签（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                },
+                "name": {
+                    "description": "网络名（必填，唯一）",
+                    "type": "string"
+                },
+                "options": {
+                    "description": "驱动选项（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                }
+            }
+        },
+        "container.NetworkUpdateInput": {
+            "type": "object",
+            "properties": {
+                "force": {
+                    "description": "改子网时是否确认会重建网络（须显式勾选）",
+                    "type": "boolean"
+                },
+                "internal": {
+                    "description": "是否仅允许内部互联",
+                    "type": "boolean"
+                },
+                "ipv4": {
+                    "description": "是否启用 IPv4",
+                    "type": "boolean"
+                },
+                "ipv4_gateway": {
+                    "description": "IPv4 网关",
+                    "type": "string"
+                },
+                "ipv4_subnet": {
+                    "description": "IPv4 子网 CIDR（空串=改回自动分配）",
+                    "type": "string"
+                },
+                "ipv6": {
+                    "description": "是否启用 IPv6",
+                    "type": "boolean"
+                },
+                "ipv6_gateway": {
+                    "description": "IPv6 网关",
+                    "type": "string"
+                },
+                "ipv6_subnet": {
+                    "description": "IPv6 子网 CIDR（空串=改回自动分配）",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "标签（整组替换）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                },
+                "options": {
+                    "description": "驱动选项（整组替换）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                }
+            }
+        },
+        "container.SaveImageMirrorRequest": {
+            "type": "object",
+            "properties": {
+                "mirror": {
+                    "description": "Mirror 镜像站地址（可带协议 / 结尾斜杠，服务端归一化；留空表示清除）",
+                    "type": "string"
+                }
+            }
+        },
+        "container.SaveKiriConfigRequest": {
+            "type": "object",
+            "properties": {
+                "insecure_registries": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "registry_mirrors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "container.SavePullStrategyRequest": {
+            "type": "object",
+            "properties": {
+                "strategy": {
+                    "type": "string"
+                }
+            }
+        },
+        "container.SaveRuntimeRequest": {
+            "type": "object",
+            "properties": {
+                "endpoint": {
+                    "description": "Endpoint 引擎地址；留空表示恢复默认 Docker 端点。",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind 引擎类型；留空时按端点路径推断。",
+                    "type": "string"
+                }
+            }
+        },
+        "container.TerminalTicketRequest": {
+            "type": "object",
+            "properties": {
+                "container": {
+                    "description": "容器 ID 或名称",
+                    "type": "string"
+                }
+            }
+        },
+        "container.VolumeCreateInput": {
+            "type": "object",
+            "properties": {
+                "driver": {
+                    "description": "驱动（默认 local）",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "标签（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                },
+                "name": {
+                    "description": "卷名（必填，唯一）",
+                    "type": "string"
+                },
+                "options": {
+                    "description": "驱动选项（KEY=VALUE）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/container.ContainerCreateKV"
+                    }
+                }
+            }
+        },
+        "container.daemonRestartRequest": {
+            "type": "object",
+            "properties": {
+                "confirm": {
+                    "description": "Confirm 用户逐字输入的确认文案（必须为「确认重启」）",
+                    "type": "string"
+                }
+            }
+        },
         "crontab.CreateRequest": {
             "type": "object",
             "properties": {
@@ -20045,612 +20651,6 @@ const docTemplate = `{
                 },
                 "uuid": {
                     "description": "待测试账号 UUID（可选；为空时测试表单凭据）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.CleanRequest": {
-            "type": "object",
-            "properties": {
-                "ids": {
-                    "description": "待删除镜像 ID 列表（可空，空则按 mode 全量）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "mode": {
-                    "description": "清理模式：untagged / unused",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ComposeCreateRequest": {
-            "type": "object",
-            "properties": {
-                "content": {
-                    "description": "compose YAML 文件完整内容",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "编排项目名（小写字母数字开头，即目录名）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ComposeEnvSaveRequest": {
-            "type": "object",
-            "properties": {
-                "content": {
-                    "description": ".env 文件文本内容（KEY=VALUE 格式，# 注释保留）",
-                    "type": "string"
-                },
-                "name": {
-                    "description": "编排项目名",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ComposeRecreateRequest": {
-            "type": "object",
-            "properties": {
-                "name": {
-                    "description": "编排项目名（唯一标识）",
-                    "type": "string"
-                },
-                "pull": {
-                    "description": "true=先逐镜像拉取最新镜像再重建；false=仅强制重建容器",
-                    "type": "boolean"
-                }
-            }
-        },
-        "docker.ComposeSaveRequest": {
-            "type": "object",
-            "properties": {
-                "content": {
-                    "description": "compose YAML 文件完整内容",
-                    "type": "string"
-                },
-                "force": {
-                    "description": "Force 强制拉取新镜像并重建容器：创建任务中心后台任务（逐镜像拉取 +\ndocker compose up -d --force-recreate），立即返回 task_id 供前端\n弹窗与任务中心轮询实时进度。",
-                    "type": "boolean"
-                },
-                "name": {
-                    "description": "编排项目名（唯一标识）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ContainerCommitRequest": {
-            "type": "object",
-            "properties": {
-                "author": {
-                    "description": "作者（可选）",
-                    "type": "string"
-                },
-                "comment": {
-                    "description": "提交说明（可选）",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "容器 ID 或名称",
-                    "type": "string"
-                },
-                "repo": {
-                    "description": "镜像仓库名（可含 registry 前缀）",
-                    "type": "string"
-                },
-                "tag": {
-                    "description": "标签（缺省 latest）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ContainerCreateInput": {
-            "type": "object",
-            "properties": {
-                "aliases": {
-                    "description": "网络内别名",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "auto_remove": {
-                    "type": "boolean"
-                },
-                "cmd": {
-                    "description": "容器命令（空回落镜像默认）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "cpu_shares": {
-                    "description": "相对权重（默认 1024，0 = 默认）",
-                    "type": "integer"
-                },
-                "entrypoint": {
-                    "description": "入口（空回落镜像默认）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "env": {
-                    "description": "环境变量",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                },
-                "extra_hosts": {
-                    "description": "额外 hosts（host → ip）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                },
-                "force_pull": {
-                    "description": "创建前强制拉取最新镜像",
-                    "type": "boolean"
-                },
-                "hostname": {
-                    "description": "容器主机名",
-                    "type": "string"
-                },
-                "image": {
-                    "description": "镜像（必填）",
-                    "type": "string"
-                },
-                "labels": {
-                    "description": "标签",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                },
-                "memory_mb": {
-                    "description": "内存上限 MB（0 = 不限）",
-                    "type": "number"
-                },
-                "mounts": {
-                    "description": "存储挂载",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateMount"
-                    }
-                },
-                "name": {
-                    "description": "容器名（必填，唯一）",
-                    "type": "string"
-                },
-                "nano_cpus": {
-                    "description": "CPU 核数上限（0 = 不限）",
-                    "type": "number"
-                },
-                "network": {
-                    "description": "加入的网络（空 = Docker 默认 bridge）",
-                    "type": "string"
-                },
-                "open_stdin": {
-                    "type": "boolean"
-                },
-                "ports": {
-                    "description": "端口映射（publish_all 时忽略）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreatePort"
-                    }
-                },
-                "privileged": {
-                    "type": "boolean"
-                },
-                "publish_all": {
-                    "description": "暴露全部镜像声明端口（随机宿主端口）",
-                    "type": "boolean"
-                },
-                "restart": {
-                    "description": "no / always / on-failure / unless-stopped",
-                    "type": "string"
-                },
-                "static_ip": {
-                    "description": "固定 IPv4（仅在指定自定义网络时生效）",
-                    "type": "string"
-                },
-                "tty": {
-                    "type": "boolean"
-                },
-                "user": {
-                    "type": "string"
-                },
-                "working_dir": {
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ContainerCreateKV": {
-            "type": "object",
-            "properties": {
-                "key": {
-                    "type": "string"
-                },
-                "value": {
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ContainerCreateMount": {
-            "type": "object",
-            "properties": {
-                "container_path": {
-                    "description": "容器内路径（必填）",
-                    "type": "string"
-                },
-                "host_path": {
-                    "description": "宿主路径 / 命名卷（必填）",
-                    "type": "string"
-                },
-                "mode": {
-                    "description": "ro / rw / 空",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ContainerCreatePort": {
-            "type": "object",
-            "properties": {
-                "container_port": {
-                    "description": "容器端口（必填，数字）",
-                    "type": "string"
-                },
-                "host_ip": {
-                    "description": "绑定的宿主 IP（可空=全部网卡）",
-                    "type": "string"
-                },
-                "host_port": {
-                    "description": "宿主端口（可空=随机）",
-                    "type": "string"
-                },
-                "protocol": {
-                    "description": "tcp / udp（默认 tcp）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.ContainerRemoveRequest": {
-            "type": "object",
-            "properties": {
-                "ids": {
-                    "description": "待删除容器 ID 列表（与列表页单条删除同口径，force=1）",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "docker.DaemonConfig": {
-            "type": "object",
-            "properties": {
-                "bip": {
-                    "description": "BIP 默认 bridge 网络地址（如 172.17.0.1/16），与地址池二选一",
-                    "type": "string"
-                },
-                "cgroup-driver": {
-                    "description": "CgroupDriver cgroupfs / systemd",
-                    "type": "string"
-                },
-                "data-root": {
-                    "description": "DataRoot Docker 数据根目录",
-                    "type": "string"
-                },
-                "default-address-pool": {
-                    "description": "DefaultAddressPool 默认 bridge 网络的 IPv4 地址池（如 10.20.0.0/16）",
-                    "type": "string"
-                },
-                "default-address-pool-size": {
-                    "description": "DefaultAddressPoolSize 从地址池切分的子网前缀长度（如 24）",
-                    "type": "integer"
-                },
-                "default-ulimits": {
-                    "description": "DefaultULimits 容器默认 ulimit（键为 nofile / nproc 等）",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
-                },
-                "enable-ipv6": {
-                    "description": "EnableIPv6 是否给新建网络默认启用 IPv6（对应 enable-ipv6，缺省跟随 IPv6）",
-                    "type": "boolean"
-                },
-                "experimental": {
-                    "description": "Experimental 是否开启试验特性（IPv6 地址池等需要它）",
-                    "type": "boolean"
-                },
-                "fixed-cidr-v6": {
-                    "description": "FixedCIDRv6 显式指定的 IPv6 地址池（对应 fixed-cidr-v6，可空）",
-                    "type": "string"
-                },
-                "ip6tables": {
-                    "description": "IP6Tables 是否用 ip6tables 下发 IPv6 的 NAT / 隔离规则",
-                    "type": "boolean"
-                },
-                "iptables": {
-                    "description": "Iptables 是否启用 iptables 规则自动配置",
-                    "type": "boolean"
-                },
-                "ipv6": {
-                    "description": "IPv6 是否在 daemon 层启用 IPv6（对应 daemon.json 的 ipv6，默认关闭）",
-                    "type": "boolean"
-                },
-                "live-restore": {
-                    "description": "LiveRestore 守护进程崩溃时保留运行容器",
-                    "type": "boolean"
-                },
-                "log-max-file": {
-                    "description": "LogMaxFile 日志保留份数",
-                    "type": "integer"
-                },
-                "log-max-size": {
-                    "description": "LogMaxSize 日志单文件大小（如 \"10m\"）",
-                    "type": "string"
-                },
-                "max-concurrent-downloads": {
-                    "description": "MaxConcurrentDownloads 最大并行下载数",
-                    "type": "integer"
-                },
-                "max-concurrent-uploads": {
-                    "description": "MaxConcurrentUploads 最大并行上传数",
-                    "type": "integer"
-                },
-                "registry-mirrors": {
-                    "description": "RegistryMirrors 镜像加速 URL 列表",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "storage-driver": {
-                    "description": "StorageDriver 存储驱动（overlay2 / devicemapper / btrfs / zfs / vfs，可空）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.InfraCleanRequest": {
-            "type": "object",
-            "properties": {
-                "ids": {
-                    "description": "待删除标识：容器/网络为 ID，卷为名称",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "kind": {
-                    "description": "container / network / volume",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.NetworkConnectInput": {
-            "type": "object",
-            "properties": {
-                "aliases": {
-                    "description": "网络内别名",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "container": {
-                    "description": "容器名或 ID（必填）",
-                    "type": "string"
-                },
-                "ipv4_address": {
-                    "description": "指定 IPv4（可空=自动分配）",
-                    "type": "string"
-                },
-                "ipv6_address": {
-                    "description": "指定 IPv6（可空=自动分配）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.NetworkCreateInput": {
-            "type": "object",
-            "properties": {
-                "driver": {
-                    "description": "驱动（默认 bridge）",
-                    "type": "string"
-                },
-                "internal": {
-                    "description": "是否仅允许内部互联",
-                    "type": "boolean"
-                },
-                "ipv4": {
-                    "description": "是否启用 IPv4（未传=按 Docker 默认，即启用）",
-                    "type": "boolean"
-                },
-                "ipv4_gateway": {
-                    "description": "IPv4 网关（可空）",
-                    "type": "string"
-                },
-                "ipv4_subnet": {
-                    "description": "IPv4 子网 CIDR（可空=自动分配）",
-                    "type": "string"
-                },
-                "ipv6": {
-                    "description": "是否启用 IPv6（未传=不启用）",
-                    "type": "boolean"
-                },
-                "ipv6_gateway": {
-                    "description": "IPv6 网关（可空）",
-                    "type": "string"
-                },
-                "ipv6_subnet": {
-                    "description": "IPv6 子网 CIDR（可空=自动分配）",
-                    "type": "string"
-                },
-                "labels": {
-                    "description": "标签（KEY=VALUE）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                },
-                "name": {
-                    "description": "网络名（必填，唯一）",
-                    "type": "string"
-                },
-                "options": {
-                    "description": "驱动选项（KEY=VALUE）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                }
-            }
-        },
-        "docker.NetworkUpdateInput": {
-            "type": "object",
-            "properties": {
-                "force": {
-                    "description": "改子网时是否确认会重建网络（须显式勾选）",
-                    "type": "boolean"
-                },
-                "internal": {
-                    "description": "是否仅允许内部互联",
-                    "type": "boolean"
-                },
-                "ipv4": {
-                    "description": "是否启用 IPv4",
-                    "type": "boolean"
-                },
-                "ipv4_gateway": {
-                    "description": "IPv4 网关",
-                    "type": "string"
-                },
-                "ipv4_subnet": {
-                    "description": "IPv4 子网 CIDR（空串=改回自动分配）",
-                    "type": "string"
-                },
-                "ipv6": {
-                    "description": "是否启用 IPv6",
-                    "type": "boolean"
-                },
-                "ipv6_gateway": {
-                    "description": "IPv6 网关",
-                    "type": "string"
-                },
-                "ipv6_subnet": {
-                    "description": "IPv6 子网 CIDR（空串=改回自动分配）",
-                    "type": "string"
-                },
-                "labels": {
-                    "description": "标签（整组替换）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                },
-                "options": {
-                    "description": "驱动选项（整组替换）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                }
-            }
-        },
-        "docker.SaveImageMirrorRequest": {
-            "type": "object",
-            "properties": {
-                "mirror": {
-                    "description": "Mirror 镜像站地址（可带协议 / 结尾斜杠，服务端归一化；留空表示清除）",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.SaveKiriConfigRequest": {
-            "type": "object",
-            "properties": {
-                "insecure_registries": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "registry_mirrors": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "docker.SavePullStrategyRequest": {
-            "type": "object",
-            "properties": {
-                "strategy": {
-                    "type": "string"
-                }
-            }
-        },
-        "docker.SaveRuntimeRequest": {
-            "type": "object",
-            "properties": {
-                "endpoint": {
-                    "description": "Endpoint 引擎地址；留空表示恢复默认 Docker 端点。",
-                    "type": "string"
-                },
-                "kind": {
-                    "description": "Kind 引擎类型；留空时按端点路径推断。",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.TerminalTicketRequest": {
-            "type": "object",
-            "properties": {
-                "container": {
-                    "description": "容器 ID 或名称",
-                    "type": "string"
-                }
-            }
-        },
-        "docker.VolumeCreateInput": {
-            "type": "object",
-            "properties": {
-                "driver": {
-                    "description": "驱动（默认 local）",
-                    "type": "string"
-                },
-                "labels": {
-                    "description": "标签（KEY=VALUE）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                },
-                "name": {
-                    "description": "卷名（必填，唯一）",
-                    "type": "string"
-                },
-                "options": {
-                    "description": "驱动选项（KEY=VALUE）",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/docker.ContainerCreateKV"
-                    }
-                }
-            }
-        },
-        "docker.daemonRestartRequest": {
-            "type": "object",
-            "properties": {
-                "confirm": {
-                    "description": "Confirm 用户逐字输入的确认文案（必须为「确认重启」）",
                     "type": "string"
                 }
             }

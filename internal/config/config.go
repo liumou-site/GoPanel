@@ -229,7 +229,7 @@ type Statistics struct {
 // ContainerEngine 容器引擎默认配置（config.toml [container_engine] 段）。
 // 这里的端点只作为 KV 未配置时的默认值；DOCKER_HOST 环境变量优先级最高。
 type ContainerEngine struct {
-	// Type 默认引擎类型：docker / kiri（默认 docker）。
+	// Type 默认引擎类型：docker / kiri / podman（默认 docker）。
 	Type string `mapstructure:"type"`
 	// Endpoint 默认引擎地址（默认 unix:///var/run/docker.sock）。
 	Endpoint string `mapstructure:"endpoint"`

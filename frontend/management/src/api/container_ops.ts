@@ -1,0 +1,50 @@
+/** Docker 容器写操作 API（生命周期动作 / 重命名 / 提交为镜像） */
+
+import { request } from "@/api/client";
+
+/** 容器生命周期动作：start / stop / restart / pause / unpause / remove */
+export function dockerContainerAction(id: string, action: string) {
+  return request<void>({
+    url: "/manager/container/container_action",
+    method: "POST",
+    params: { id, action },
+  });
+}
+
+/** 重命名容器（新名称重复或非法时后端拒绝） */
+export function renameDockerContainer(id: string, name: string) {
+  return request<{ name: string }>({
+    url: "/manager/container/container_rename",
+    method: "POST",
+    params: { id, name },
+  });
+}
+
+/** 提交容器为镜像（等效 docker commit，大容器耗时较长） */
+export function commitDockerContainer(data: {
+  id: string;
+  repo: string;
+  tag?: string;
+  author?: string;
+  comment?: string;
+}) {
+  return request<{ image_id: string }>({
+    url: "/manager/container/container_commit",
+    method: "POST",
+    data,
+    timeout: 320000,
+  });
+}
+
+/**
+ * 批量删除容器（后台任务）：逐条 force 删除，立即返回 task_id。
+ * 选中容器较多时同步删除必然超时，改为任务中心执行，前端弹窗 / 任务中心轮询进度。
+ */
+export function removeDockerContainersBatch(ids: string[]) {
+  return request<{ task_id: string }>({
+    url: "/manager/container/containers_remove",
+    method: "POST",
+    data: { ids },
+    timeout: 0,
+  });
+}

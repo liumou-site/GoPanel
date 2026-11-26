@@ -1,6 +1,6 @@
 // hostterm.go 宿主机 Web 终端：一次性票据鉴权 + WebSocket 桥接本机 PTY shell。
 //
-// 与容器终端（internal/service/docker/terminal.go）同构：浏览器 WebSocket
+// 与容器终端（internal/service/container/terminal.go）同构：浏览器 WebSocket
 // 无法携带 Authorization 头，先经登录态接口签发一次性短时效票据，WS 凭票据连接。
 // 面板进程直接 fork PTY 运行本机 Shell，全程不经过 sshd —— SSH 服务停止/关闭
 // 甚至未安装时仍可在管理后台获得宿主机 Shell（需要面板以 root 运行在宿主机）。
@@ -108,7 +108,8 @@ func ServeHostTerminal(w http.ResponseWriter, r *http.Request) error {
 
 	ptyClosed := pumpPTYToWS(ws, ptmx)
 	wsDone := pumpWSToPTY(ws, ptmx)
-	go keepAlivePing(ws)
+	pingDone := make(chan struct{})
+	go keepAlivePing(ws, pingDone)
 
 	select {
 	case <-wsDone:
@@ -116,6 +117,7 @@ func ServeHostTerminal(w http.ResponseWriter, r *http.Request) error {
 		_ = err
 	case <-r.Context().Done():
 	}
+	close(pingDone)
 	return nil
 }
 
@@ -200,14 +202,19 @@ func pumpWSToPTY(ws *websocket.Conn, ptmx *os.File) chan struct{} {
 	return wsDone
 }
 
-// keepAlivePing 周期性发送 WS ping 保活。
-func keepAlivePing(ws *websocket.Conn) {
+// keepAlivePing 周期性发送 WS ping 保活；done 关闭后立即退出，避免会话结束后协程滞留。
+func keepAlivePing(ws *websocket.Conn, done <-chan struct{}) {
 	ticker := time.NewTicker(hostTermPingPeriod)
 	defer ticker.Stop()
-	for range ticker.C {
-		_ = ws.SetWriteDeadline(time.Now().Add(hostTermWriteWait))
-		if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
+	for {
+		select {
+		case <-done:
 			return
+		case <-ticker.C:
+			_ = ws.SetWriteDeadline(time.Now().Add(hostTermWriteWait))
+			if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
 		}
 	}
 }

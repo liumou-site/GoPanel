@@ -1,0 +1,90 @@
+// engine_detect_test.go 本机引擎探测与「多引擎强制选择」判定的单测。
+package container
+
+import (
+	"testing"
+
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
+)
+
+// fakeExists 按给定端点集合模拟存在性检查，返回还原函数。
+func fakeExists(existing ...string) func() {
+	set := make(map[string]bool, len(existing))
+	for _, ep := range existing {
+		set[ep] = true
+	}
+	return SetEndpointExistsForTest(func(ep string) bool { return set[ep] })
+}
+
+// resetRuntimeChoice 重置引擎设置缓存并注册还原。
+func resetRuntimeChoice(t *testing.T) {
+	t.Helper()
+	ResetRuntimeCacheForTest()
+	t.Cleanup(ResetRuntimeCacheForTest)
+}
+
+// TestAvailableEnginesSingle 仅一个引擎存在：自动采用，不需要选择。
+func TestAvailableEnginesSingle(t *testing.T) {
+	t.Setenv(`DOCKER_HOST`, ``)
+	defer fakeExists(settingsdata.DefaultPodmanEndpoint)()
+	resetRuntimeChoice(t)
+
+	cands := AvailableEngines(settingsdata.DefaultDockerEndpoint)
+	if len(cands) != 1 || cands[0].Kind != settingsdata.KindPodman {
+		t.Fatalf("期望仅 Podman 候选，实际 %+v", cands)
+	}
+	if RequiresEngineChoice() {
+		t.Fatal(`单引擎不应要求显式选择`)
+	}
+}
+
+// TestRequiresEngineChoiceMulti 多引擎并存且未显式选择：必须显式选择。
+func TestRequiresEngineChoiceMulti(t *testing.T) {
+	t.Setenv(`DOCKER_HOST`, ``)
+	defer fakeExists(settingsdata.DefaultDockerEndpoint, settingsdata.DefaultPodmanEndpoint)()
+	resetRuntimeChoice(t)
+
+	if !RequiresEngineChoice() {
+		t.Fatal(`多引擎且未显式选择应要求用户选择`)
+	}
+	if got := DetectEngines(); len(got) != 3 || !got[0].Exists || got[2].Kind != settingsdata.KindPodman {
+		t.Fatalf("引擎列表应含 3 个已知候选且 docker/podman 存在，实际 %+v", got)
+	}
+}
+
+// TestRequiresEngineChoiceResolved 显式来源（DOCKER_HOST / KV 保存）不再要求选择。
+func TestRequiresEngineChoiceResolved(t *testing.T) {
+	defer fakeExists(settingsdata.DefaultDockerEndpoint, settingsdata.DefaultPodmanEndpoint)()
+	resetRuntimeChoice(t)
+
+	t.Setenv(`DOCKER_HOST`, settingsdata.DefaultDockerEndpoint)
+	if RequiresEngineChoice() {
+		t.Fatal(`DOCKER_HOST 显式指定后不应要求选择`)
+	}
+
+	t.Setenv(`DOCKER_HOST`, ``)
+	runtimeMu.Lock()
+	runtimeCache = &settingsdata.RuntimeSettings{
+		Endpoint: settingsdata.DefaultDockerEndpoint, Kind: settingsdata.KindDocker, UserSelected: true,
+	}
+	runtimeLoaded = true
+	runtimeMu.Unlock()
+	if RequiresEngineChoice() {
+		t.Fatal(`KV 已保存选择后不应要求选择`)
+	}
+}
+
+// TestAvailableEnginesCustomEndpoint 配置的自定义端点存在时补入候选并去重。
+func TestAvailableEnginesCustomEndpoint(t *testing.T) {
+	defer fakeExists(settingsdata.DefaultDockerEndpoint, `unix:///run/custom.sock`)()
+	cands := AvailableEngines(`unix:///run/custom.sock`)
+	if len(cands) != 2 {
+		t.Fatalf("期望 docker + 自定义 2 个候选，实际 %+v", cands)
+	}
+	if cands[1].Endpoint != `unix:///run/custom.sock` || cands[1].Kind != settingsdata.KindDocker {
+		t.Fatalf("自定义端点候选异常: %+v", cands[1])
+	}
+	if again := AvailableEngines(settingsdata.DefaultDockerEndpoint); len(again) != 1 {
+		t.Fatalf("configured 端点与已知端点重复时应去重，实际 %+v", again)
+	}
+}

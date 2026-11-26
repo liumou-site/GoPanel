@@ -2,7 +2,7 @@
  * 网络地址字面量的判定：IPv4 / IPv6 是否合法、属于哪个协议族。
  *
  * 只做「这一个字符串是不是合法地址」，不涉及网段归属与网关推导 —— 那部分在
- * `netCidr.ts`。与后端 `internal/service/docker/network_spec.go` 口径一致：
+ * `netCidr.ts`。与后端 `internal/service/container/network_spec.go` 口径一致：
  * 这里能拦下的输入，服务端必然也拒绝。
  */
 

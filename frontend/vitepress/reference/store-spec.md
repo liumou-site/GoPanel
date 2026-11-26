@@ -27,4 +27,4 @@
 ## 相关
 
 - [应用商店](/guide/store)
-- [容器管理](/guide/docker)
+- [容器管理](/guide/container)

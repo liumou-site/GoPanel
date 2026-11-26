@@ -1,16 +1,17 @@
-/** 系统设置 — 容器引擎 API：Docker / Kiri 端点切换与连通性探测 */
+/** 系统设置 — 容器引擎 API：Docker / Kiri / Podman 端点切换与连通性探测 */
 
 import { request } from "@/api/client";
 import type {
+  ContainerEngineOverview,
   ContainerEngineProbe,
   ContainerEngineSettings,
   DockerRuntimeState,
   SaveContainerEngineParams,
 } from "@/types/manager/settings/container_engine";
 
-/** 读取当前容器引擎设置 */
+/** 读取当前容器引擎设置与本机引擎候选 */
 export function getContainerEngine() {
-  return request<ContainerEngineSettings>({
+  return request<ContainerEngineOverview>({
     url: "/manager/settings/container_engine",
     method: "GET",
   });
@@ -37,7 +38,7 @@ export function probeContainerEngine(data?: SaveContainerEngineParams) {
 /** 查询 Docker 页当前运行时状态（显式调用，不随每个列表请求探测） */
 export function getDockerRuntime() {
   return request<DockerRuntimeState>({
-    url: "/manager/docker/runtime",
+    url: "/manager/container/runtime",
     method: "GET",
   });
 }

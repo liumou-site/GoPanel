@@ -53,7 +53,7 @@ func TestSPAStaticAndFallback(t *testing.T) {
 		{"/nested/deep.html", http.StatusOK, "<html>deep</html>"},
 		// 前端路由：无扩展名、不存在 → 回退 index.html
 		{"/login", http.StatusOK, "<html>spa</html>"},
-		{"/manager/docker/detail/42", http.StatusOK, "<html>spa</html>"},
+		{"/manager/container/detail/42", http.StatusOK, "<html>spa</html>"},
 		// 带静态扩展名的缺失文件 → 404
 		{"/assets/nope.js", http.StatusNotFound, ""},
 		{"/missing.css", http.StatusNotFound, ""},

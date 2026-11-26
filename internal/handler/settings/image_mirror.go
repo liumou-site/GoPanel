@@ -8,9 +8,9 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 
-	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/docker"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 	"cnb.cool/liumou178/GoPanel/internal/response"
-	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 )
 
@@ -23,7 +23,7 @@ import (
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/settings/image_mirror [get]
 func (h *Handler) ImageMirrorGet(c *gin.Context) {
-	response.OK(c, dockersettings.ImageMirrorGet())
+	response.OK(c, containersettings.ImageMirrorGet())
 }
 
 // ImageMirrorSave 保存镜像站配置（留空表示清除）。
@@ -43,7 +43,7 @@ func (h *Handler) ImageMirrorSave(c *gin.Context) {
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
-	cfg, err := dockersettings.ImageMirrorSave(req.Mirror)
+	cfg, err := containersettings.ImageMirrorSave(req.Mirror)
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return

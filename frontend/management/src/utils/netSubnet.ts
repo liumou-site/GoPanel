@@ -1,7 +1,7 @@
 /**
  * 子网语义：默认位宽、归一化、网关取值 —— 创建网络表单的取值来源。
  *
- * 默认位宽与后端 `internal/service/docker/network_spec.go` 的 `defaultSubnetBits`
+ * 默认位宽与后端 `internal/service/container/network_spec.go` 的 `defaultSubnetBits`
  * 保持一致：IPv4 取 24（一段小网，够用且不易与局域网段撞车），IPv6 取 64
  * （Docker 与各家云默认的整段）。网关取网段内第一个可用地址，同样是 Docker
  * 自己分配网关时的取法。

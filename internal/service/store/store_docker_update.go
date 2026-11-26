@@ -19,7 +19,7 @@ import (
 	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
 const (
@@ -56,8 +56,8 @@ var (
 
 	// 抽成变量便于单测替换：验证列表查询不被远端探测阻塞。
 	storeDockerComposeImages = storeComposeImages
-	storeDockerCheckImage    = func(ctx context.Context, ref string) (dockersvc.ImageUpdateCheck, error) {
-		return dockersvc.Svc.CheckImageRefUpdateContext(ctx, ref)
+	storeDockerCheckImage    = func(ctx context.Context, ref string) (containersvc.ImageUpdateCheck, error) {
+		return containersvc.Svc.CheckImageRefUpdateContext(ctx, ref)
 	}
 )
 
@@ -154,7 +154,7 @@ func (s *StoreService) checkStoreDockerAppUpdate(ctx context.Context, installed 
 
 	type imageResult struct {
 		image string
-		check dockersvc.ImageUpdateCheck
+		check containersvc.ImageUpdateCheck
 		err   error
 	}
 	results := make(chan imageResult, len(images))

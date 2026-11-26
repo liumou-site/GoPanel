@@ -28,7 +28,7 @@
 | 6 | [firewall-refactor.md](./firewall-refactor.md) | 防火墙 | `#/manager/firewall` | 页面平铺、`RulesTab` 207 行无余量 |
 | 7 | [ip-list-refactor.md](./ip-list-refactor.md) | IP 白名单 / 黑名单 | `#/manager/ip_whitelist`、`#/manager/ip_blacklist` | 两个单文件页，无拆分 |
 | 8 | [store-refactor.md](./store-refactor.md) | 应用商店 | `#/manager/store` | `RepoPanel` 274 行超限、`InstalledPanel` 临界 |
-| 9 | [docker-refactor.md](./docker-refactor.md) | Docker 管理 | `#/manager/docker` | 子文件无模块前缀、`ImagesTab` 245 行临界 |
+| 9 | [container-refactor.md](./container-refactor.md) | 容器管理 | `#/manager/container` | 子文件无模块前缀、`ImagesTab` 245 行临界 |
 | 10 | [hostnodes-port-refactor.md](./hostnodes-port-refactor.md) | 主机节点 / 端口监控 | `#/manager/hostnodes`、`#/manager/port` | 页面平铺、`columns.tsx` 无前缀 |
 | 11 | [safe-entry-cors-refactor.md](./safe-entry-cors-refactor.md) | 安全入口 / 跨域设置 | `#/manager/safe_entry`、`#/manager/cors` | 单文件页，表单与数据逻辑未分离 |
 | 12 | [services-upgrade-refactor.md](./services-upgrade-refactor.md) | 服务管理 / 软件升级 | `#/manager/services`、`#/manager/upgrade` | `Services` 248 行临界、升级双流程未拆 |
@@ -92,7 +92,7 @@ grep -rn "views/manager/<旧文件>" src                       # 必须无结果
 - [ ] 6 防火墙
 - [ ] 7 IP 名单
 - [ ] 8 应用商店
-- [ ] 9 Docker 管理
+- [ ] 9 容器管理
 - [ ] 10 主机节点 / 端口监控
 - [ ] 11 安全入口 / 跨域设置
 - [ ] 12 服务管理 / 软件升级

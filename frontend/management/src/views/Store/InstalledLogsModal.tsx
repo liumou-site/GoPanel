@@ -21,7 +21,7 @@ import {
 } from "@/api/storeInstalled";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
-import "@/views/Docker/docker.css";
+import "@/views/Container/container.css";
 
 const TAIL_OPTIONS = [100, 200, 500, 1000].map((n) => ({
   value: n,

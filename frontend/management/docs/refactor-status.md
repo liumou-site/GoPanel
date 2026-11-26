@@ -41,7 +41,7 @@ find src -name '*.ts*' -exec wc -l {} + | awk '$1 > 250'
 | 端口监控 | `views/Port/` | `usePort`、`PortColumns`、`PortFilters`、`PortSummary`、`PortAlerts` |
 | SSL 证书 | `views/Certificate/` | `useCertificate`、`CertificateColumns`、`CertificateActions`、`CertificateAcmeFields` |
 | 防火墙 | `views/Firewall/` | `useFirewall`、`FirewallStatusCard` |
-| Docker | `views/Docker/` | `useDocker`、`DockerInfoStats` |
+| Docker | `views/Container/` | `useContainer`、`DockerInfoStats` |
 | 主机节点 | `views/HostNodes/` | `useHostNodes`、`HostNodeColumns`、`HostNodesToolbar` |
 | SSH | `views/SSH/` | `useSSH`、`SSHStatusCard`、`AddKeyImportForm`、`AddKeyGenerateForm`、`LoginLogColumns`、`LoginLogToolbar` |
 | 堡垒机 | `views/Bastion/` | `useBastion`、`BastionColumns`、`BastionToolbar`、`HostFormFields`、`ImportOptionsForm`、`ImportResult`、`BastionStats` |

@@ -40,7 +40,7 @@ export default function ServerTargetHints({ targets }: Props) {
         showIcon
         style={{ marginTop: 12 }}
         title="未检测到已安装的网站服务，新增站点前请先安装 NGINX / OpenResty / Caddy"
-        description="可到「应用商店」安装，或在「Docker 管理」用编排启动容器后再回来"
+        description="可到「应用商店」安装，或在「容器管理」用编排启动容器后再回来"
       />
     );
   }

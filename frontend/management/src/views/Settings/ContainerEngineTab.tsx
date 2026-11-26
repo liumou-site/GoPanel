@@ -2,6 +2,7 @@
  * 系统设置 — 容器引擎
  * 面板所有容器/镜像/网络/卷操作都走这里配置的 Docker Engine API 兼容端点。
  * 默认值来自 config.toml，DOCKER_HOST 环境变量优先级最高。
+ * 检测到多个引擎且未显式选择时必须先选择默认引擎，否则容器接口拒绝服务。
  */
 import {
   Alert,
@@ -22,28 +23,45 @@ import {
   saveContainerEngine,
 } from "@/api/container_engine";
 import type {
+  ContainerEngineKind,
+  ContainerEngineOverview,
   ContainerEngineProbe,
-  ContainerEngineSettings,
+  EngineCandidate,
 } from "@/types/manager/settings/container_engine";
 import { reportError } from "@/utils/error";
+import EngineCandidateList from "./EngineCandidateList";
 
-const DOCKER_ENDPOINT = "unix:///var/run/docker.sock";
-const KIRI_ENDPOINT = "unix:///run/kiri/docker.sock";
+const ENDPOINTS: Record<ContainerEngineKind, string> = {
+  docker: "unix:///var/run/docker.sock",
+  kiri: "unix:///run/kiri/docker.sock",
+  podman: "unix:///run/podman/podman.sock",
+};
+
+const KIND_OPTIONS = [
+  { value: "docker", label: "Docker（原生引擎）" },
+  { value: "kiri", label: "Kiri（Docker API 兼容）" },
+  { value: "podman", label: "Podman（Docker API 兼容）" },
+];
 
 export default function ContainerEngineTab() {
   const [form] = Form.useForm();
+  const watchedEndpoint = Form.useWatch("endpoint", form);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [probing, setProbing] = useState(false);
   const [probe, setProbe] = useState<ContainerEngineProbe | null>(null);
+  const [overview, setOverview] = useState<ContainerEngineOverview | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data: ContainerEngineSettings = await getContainerEngine();
+      const data: ContainerEngineOverview = await getContainerEngine();
+      setOverview(data);
       form.setFieldsValue({
         kind: data.kind || "docker",
-        endpoint: data.endpoint || DOCKER_ENDPOINT,
+        endpoint: data.endpoint || ENDPOINTS.docker,
       });
     } catch (err) {
       message.error(reportError(err, "读取容器引擎配置失败"));
@@ -76,25 +94,27 @@ export default function ContainerEngineTab() {
     const values = await form.validateFields();
     setSaving(true);
     try {
-      const saved = await saveContainerEngine({
+      await saveContainerEngine({
         kind: values.kind,
         endpoint: (values.endpoint || "").trim(),
       });
-      form.setFieldsValue({ kind: saved.kind, endpoint: saved.endpoint });
       message.success("容器引擎已切换，缓存已刷新");
       setProbe(null);
+      await load();
     } catch (err) {
       message.error(reportError(err, "保存失败"));
     } finally {
       setSaving(false);
     }
-  }, [form]);
+  }, [form, load]);
 
-  const choose = (kind: "docker" | "kiri") => {
-    form.setFieldsValue({
-      kind,
-      endpoint: kind === "kiri" ? KIRI_ENDPOINT : DOCKER_ENDPOINT,
-    });
+  const choose = (kind: ContainerEngineKind) => {
+    form.setFieldsValue({ kind, endpoint: ENDPOINTS[kind] });
+    setProbe(null);
+  };
+
+  const pickCandidate = (candidate: EngineCandidate) => {
+    form.setFieldsValue({ kind: candidate.kind, endpoint: candidate.endpoint });
     setProbe(null);
   };
 
@@ -104,16 +124,25 @@ export default function ContainerEngineTab() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="纳管 Docker 或 Kiri 中已经运行的容器"
+        message="纳管 Docker、Kiri 或 Podman 中已经运行的容器"
         description={
           <span>
-            Kiri 提供 Docker Engine API
+            三种引擎均提供 Docker Engine API
             兼容端点，面板沿用同一套容器、镜像、网络与卷管理界面。
             切换后旧引擎的概览缓存立即失效；Docker 专属的 daemon.json
-            配置与安全重启在 Kiri 模式下自动禁用。
+            配置与安全重启在其他引擎模式下自动禁用。
           </span>
         }
       />
+      {overview?.requires_choice ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="检测到多个容器引擎，请先选择默认引擎"
+          description="本机同时存在多个容器引擎且尚未显式选择。为避免操作落到错误的引擎上，容器相关接口暂不可用。请在下方选择默认引擎并保存后继续。"
+        />
+      ) : null}
       <Form
         form={form}
         layout="horizontal"
@@ -125,12 +154,7 @@ export default function ContainerEngineTab() {
           name="kind"
           rules={[{ required: true, message: "请选择引擎类型" }]}
         >
-          <Select
-            options={[
-              { value: "docker", label: "Docker（原生引擎）" },
-              { value: "kiri", label: "Kiri（Docker API 兼容）" },
-            ]}
-          />
+          <Select options={KIND_OPTIONS} />
         </Form.Item>
         <Form.Item
           label="引擎地址"
@@ -139,23 +163,36 @@ export default function ContainerEngineTab() {
         >
           <Input
             prefix={<ApiOutlined />}
-            placeholder={DOCKER_ENDPOINT}
+            placeholder={ENDPOINTS.docker}
             allowClear
           />
         </Form.Item>
         <Form.Item label="快速选择">
           <Space wrap>
-            <Button size="small" onClick={() => choose("docker")}>
-              Docker 默认
-            </Button>
-            <Button size="small" onClick={() => choose("kiri")}>
-              Kiri 默认
-            </Button>
+            {(Object.keys(ENDPOINTS) as ContainerEngineKind[]).map((kind) => (
+              <Button key={kind} size="small" onClick={() => choose(kind)}>
+                {
+                  KIND_OPTIONS.find((opt) => opt.value === kind)?.label.split(
+                    "（",
+                  )[0]
+                }{" "}
+                默认
+              </Button>
+            ))}
             <Button size="small" onClick={() => void test()} loading={probing}>
               测试连接
             </Button>
           </Space>
         </Form.Item>
+        {overview?.engines?.length ? (
+          <Form.Item label="本机引擎" extra="可逐个测试连通性后选用">
+            <EngineCandidateList
+              candidates={overview.engines}
+              activeEndpoint={(watchedEndpoint || "").trim()}
+              onPick={pickCandidate}
+            />
+          </Form.Item>
+        ) : null}
         {probe ? (
           <Form.Item label="探测结果">
             <Alert
@@ -182,7 +219,7 @@ export default function ContainerEngineTab() {
               loading={saving}
               onClick={() => void save()}
             >
-              保存
+              {overview?.requires_choice ? "选择并保存" : "保存"}
             </Button>
             <Typography.Text type="secondary">
               保存后立即生效，无需重启面板

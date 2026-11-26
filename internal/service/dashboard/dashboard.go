@@ -25,7 +25,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
 	"cnb.cool/liumou178/GoPanel/internal/repository/upstream"
 
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	systemchecksvc "cnb.cool/liumou178/GoPanel/internal/service/systemcheck"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -161,7 +161,7 @@ func fillAIStats(out *dashboarddata.Summary) error {
 
 // fillDockerStats 补充 Docker 容器 / 镜像统计；引擎不可用时置 Available=false。
 func (s *Service) fillDockerStats(out *dashboarddata.Summary) {
-	counts, err := dockersvc.Svc.Counts()
+	counts, err := containersvc.Svc.Counts()
 	if err != nil {
 		logger.Warn(`查询 Docker 资源统计失败，首页 Docker 数据置零`, zap.Error(err))
 		return

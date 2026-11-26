@@ -12,7 +12,7 @@ import (
 	dnsaccountrepo "cnb.cool/liumou178/GoPanel/internal/repository/dnsaccount"
 	hostnoderepo "cnb.cool/liumou178/GoPanel/internal/repository/hostnode"
 	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	"cnb.cool/liumou178/GoPanel/internal/util"
 
 	"go.uber.org/zap"
@@ -133,7 +133,7 @@ func dnsAccountAlertLines() []string {
 
 // containerAlertLines 未处于运行状态的容器（Docker 不可用时静默跳过）。
 func containerAlertLines() []string {
-	items, err := dockersvc.Svc.ListContainers(``, true, ``)
+	items, err := containersvc.Svc.ListContainers(``, true, ``)
 	if err != nil {
 		logger.Debug(`AI 概览跳过容器明细（Docker 不可用）`, zap.Error(err))
 		return nil

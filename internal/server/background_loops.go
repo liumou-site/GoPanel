@@ -2,7 +2,7 @@ package server
 
 import (
 	"cnb.cool/liumou178/GoPanel/internal/config"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
 // bootBackgroundLoops 启动面板的周期后台循环。
@@ -15,5 +15,5 @@ func bootBackgroundLoops(cfg *config.Config) {
 	}
 	bootBackupCenter()
 	// Docker 概览：动态数据每分钟后台刷新，GET 接口只读内存缓存
-	dockersvc.Svc.StartRefreshLoop()
+	containersvc.Svc.StartRefreshLoop()
 }

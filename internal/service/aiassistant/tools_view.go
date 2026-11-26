@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	dockerdata "cnb.cool/liumou178/GoPanel/internal/model/docker"
+	containerdata "cnb.cool/liumou178/GoPanel/internal/model/container"
 	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	notifiesvc "cnb.cool/liumou178/GoPanel/internal/service/notify"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
@@ -76,7 +76,7 @@ func (s *Service) ContainerLogs(container string, tail int, since string) (any, 
 	if container == `` {
 		return nil, fmt.Errorf(`container 不能为空（容器 ID 或名称）`)
 	}
-	result, err := dockersvc.Svc.ContainerLogs(dockerdata.LogQuery{
+	result, err := containersvc.Svc.ContainerLogs(containerdata.LogQuery{
 		Type: `container`, Container: container,
 		Tail: normalizeTail(tail), Since: strings.TrimSpace(since), Timestamps: true,
 	})

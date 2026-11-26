@@ -16,7 +16,7 @@ import (
 	"time"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	upgradesvc "cnb.cool/liumou178/GoPanel/internal/service/upgrade"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
@@ -97,7 +97,7 @@ var transferItems = []transferItem{
 			if s.ImageMirror == nil {
 				return ``
 			}
-			return dockersvc.NormalizeImageMirror(s.ImageMirror.Mirror)
+			return containersvc.NormalizeImageMirror(s.ImageMirror.Mirror)
 		},
 	},
 }
@@ -114,7 +114,7 @@ func currentTransferSettings() settingsdata.TransferSettings {
 		bg = &settingsdata.LoginBgSettings{}
 	}
 	ntp := loadTimeSyncSettings()
-	mirror := dockersvc.ImageMirrorGet()
+	mirror := containersvc.ImageMirrorGet()
 	return settingsdata.TransferSettings{
 		Access: &settingsdata.TransferAccess{Address: access.Address},
 		DNS:    &settingsdata.TransferDNS{Enabled: dns.Enabled, Servers: append([]string{}, dns.Servers...)},

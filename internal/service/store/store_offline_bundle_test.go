@@ -24,21 +24,6 @@ import (
 // 已安装（工作目录含可执行文件），返回服务与安装记录 ID。
 func setupBundleFixture(t *testing.T) (*StoreService, uint) {
 	t.Helper()
-	t.Chdir(t.TempDir())
-	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), `store.db`))
-	db, err := store.Open(config.DB{Type: `sqlite`, Database: dbPath})
-	if err != nil {
-		t.Fatalf(`打开数据库失败: %v`, err)
-	}
-	t.Cleanup(func() {
-		if sqlDB, cerr := db.DB(); cerr == nil {
-			_ = sqlDB.Close()
-		}
-	})
-	store.SetDefault(db)
-	if err := store.Migrate(db); err != nil {
-		t.Fatalf(`迁移失败: %v`, err)
-	}
 	specSource := `
 ident = "demo-bundle"
 name = "组合包演示"
@@ -58,9 +43,31 @@ Description=demo
 ExecStart=/usr/local/bin/demo
 """
 `
+	return setupBundleFixtureSpec(t, specSource, `binary`)
+}
+
+// setupBundleFixtureSpec 按给定应用描述建库建记录（ident 固定 demo-bundle，
+// 工作目录含可执行文件 demo），返回服务与安装记录 ID。
+func setupBundleFixtureSpec(t *testing.T, specSource, typ string) (*StoreService, uint) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	dbPath := filepath.ToSlash(filepath.Join(t.TempDir(), `store.db`))
+	db, err := store.Open(config.DB{Type: `sqlite`, Database: dbPath})
+	if err != nil {
+		t.Fatalf(`打开数据库失败: %v`, err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	store.SetDefault(db)
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf(`迁移失败: %v`, err)
+	}
 	if err := storeapprepo.New().Upsert(&storedata.App{
 		RepoKey: `example-repo`, Ident: `demo-bundle`, Name: `组合包演示`,
-		Version: `1.0.0`, Type: `binary`, Spec: specSource,
+		Version: `1.0.0`, Type: typ, Spec: specSource,
 	}); err != nil {
 		t.Fatalf(`登记应用失败: %v`, err)
 	}
@@ -72,7 +79,7 @@ ExecStart=/usr/local/bin/demo
 		t.Fatalf(`写可执行文件失败: %v`, err)
 	}
 	if err := storeinstalledrepo.New().Upsert(&storedata.Installed{
-		Ident: `demo-bundle`, AppName: `组合包演示`, Version: `1.0.0`, Type: `binary`,
+		Ident: `demo-bundle`, AppName: `组合包演示`, Version: `1.0.0`, Type: typ,
 		RepoKey: `example-repo`, Status: `installed`, WorkDir: filepath.ToSlash(workDir),
 	}); err != nil {
 		t.Fatalf(`登记安装记录失败: %v`, err)
@@ -138,6 +145,67 @@ func TestStoreExportPackageRoundTrip(t *testing.T) {
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{RepoKey: &offlineKey, Ident: &result.Ident})
 	if err != nil || app == nil {
 		t.Fatalf(`离线应用记录未登记: %v`, err)
+	}
+}
+
+// TestStoreExportPackageDualTypeRoundTrip 双形态应用（compose + [binary] 共存）
+// 按 binary 安装后导出组合包再导入：导出配置必须已丢弃 compose 模板，
+// 否则会因「compose 但 type 不含 docker」被导入端拒绝（回归：导出的二进制
+// 应用无法导入安装）。
+func TestStoreExportPackageDualTypeRoundTrip(t *testing.T) {
+	specSource := `
+ident = "demo-bundle"
+name = "组合包演示"
+version = "1.0.0"
+type = ["docker", "binary"]
+summary = "双形态演示应用"
+arch = ["` + HostArch() + `"]
+compose = """
+services:
+  demo:
+    image: registry.example.com/demo:1.0
+"""
+[binary]
+url = "https://example.com/demo.tar.gz"
+binary_path = "demo"
+symlink = false
+unit = """
+[Unit]
+Description=demo
+[Service]
+ExecStart=/usr/local/bin/demo
+"""
+`
+	s, installedID := setupBundleFixtureSpec(t, specSource, `binary`)
+
+	pkg, err := s.InstalledExportPackage(installedID)
+	if err != nil {
+		t.Fatalf(`打包组合包失败: %v`, err)
+	}
+	defer func() { _ = os.Remove(pkg.Path) }()
+
+	result, err := s.OfflineUploadBundle(pkg.Path, pkg.FileName)
+	if err != nil {
+		t.Fatalf(`双形态应用导出的组合包无法导入: %v`, err)
+	}
+	if result.Ident != `demo-bundle` || result.Type != `binary` {
+		t.Fatalf(`登记结果不符预期: %+v`, result)
+	}
+	// 导入登记的应用描述已按单一类型净化：不携带 compose 模板
+	offlineKey := StoreOfflineRepoKey
+	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{RepoKey: &offlineKey, Ident: &result.Ident})
+	if err != nil || app == nil {
+		t.Fatalf(`离线应用记录未登记: %v`, err)
+	}
+	imported, err := ParseStoreApp([]byte(app.Spec))
+	if err != nil {
+		t.Fatalf(`登记的应用描述无法解析: %v`, err)
+	}
+	if imported.Compose != `` {
+		t.Fatalf(`binary 形态导入的应用不应携带 compose 模板`)
+	}
+	if imported.Binary == nil || imported.Binary.BinaryPath != `demo` {
+		t.Fatalf(`导入的应用应保留 [binary] 段: %+v`, imported.Binary)
 	}
 }
 

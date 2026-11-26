@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
 
 // TestTransferPreviewAndApply 差异预览 → 逐项应用 → 再预览应全部一致。
@@ -78,7 +78,7 @@ func TestTransferPreviewAndApply(t *testing.T) {
 	if !strings.Contains(string(content), "nameserver 1.1.1.1") {
 		t.Fatalf("自定义 DNS 应写入 resolv.conf: %s", content)
 	}
-	if mirror := dockersvc.ImageMirrorGet().Mirror; mirror != `docker.1ms.run` {
+	if mirror := containersvc.ImageMirrorGet().Mirror; mirror != `docker.1ms.run` {
 		t.Fatalf("镜像站应归一化为主机名，实际 %q", mirror)
 	}
 	if ntp := loadTimeSyncSettings().Servers; len(ntp) != 1 || ntp[0] != `ntp.tencent.com` {

@@ -26,7 +26,7 @@ const RESOURCE_ROUTES = [
   "/manager/services",
   "/manager/dns",
   "/manager/certificate",
-  "/manager/docker",
+  "/manager/container",
   "/manager/database",
   "/manager/file",
   "/manager/firewall",

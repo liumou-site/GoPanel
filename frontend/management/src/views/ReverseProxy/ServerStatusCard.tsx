@@ -129,8 +129,8 @@ export default function ServerStatusCard({
           }
           description={
             anyInstalled
-              ? "宿主机安装的服务到「系统管理 → 服务管理」启动；容器形态到「Docker 管理」启动对应容器"
-              : "可到「应用商店」安装 OpenResty / NGINX / Caddy，或在「Docker 管理」用编排启动容器"
+              ? "宿主机安装的服务到「系统管理 → 服务管理」启动；容器形态到「容器管理」启动对应容器"
+              : "可到「应用商店」安装 OpenResty / NGINX / Caddy，或在「容器管理」用编排启动容器"
           }
         />
       )}

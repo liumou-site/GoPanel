@@ -1,0 +1,275 @@
+/* 容器管理页自定义样式 */
+.docker-filter-bar {
+  margin-bottom: 16px;
+}
+
+.docker-log-viewer {
+  max-height: 480px;
+  overflow: auto;
+  background: #111;
+  color: #ddd;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 网络详情：子网分配状态紧贴子网配置表（两张表语义相连） */
+.docker-subnet-stats {
+  margin-top: 8px;
+}
+
+.docker-info-stats {
+  margin-bottom: 16px;
+}
+
+.docker-import-tip {
+  margin-top: 12px;
+  margin-bottom: 0 !important;
+  font-size: 12px;
+}
+
+/* 拉取镜像弹窗：示例引用点击填入 + 与提示框的间距 */
+.docker-pull-samples {
+  margin: 8px 0 12px;
+  display: flex;
+  gap: 12px;
+}
+
+.docker-export-hint {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.docker-batch-bar {
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: rgb(var(--glass-rgb) / 0.55);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+}
+
+/* 编排编辑区（ComposeEditor） */
+.compose-editor {
+  border-top: 1px solid var(--glass-border, #eee);
+  padding-top: 12px;
+}
+
+.compose-editor-path {
+  font-size: 12px;
+  color: var(--text-2);
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compose-log-viewer {
+  max-height: 320px;
+}
+
+/* 容器 YAML 导出预览弹窗（ContainerExportModal，ISSUE #214） */
+.docker-yaml-preview {
+  max-height: 460px;
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  background: #111;
+  color: #ddd;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.docker-yaml-preview[data-loading="true"] {
+  color: var(--text-2);
+}
+
+.docker-export-size {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* 编排更新进度弹窗（ComposeUpdateModal：逐镜像拉取进度 + 任务中心联动） */
+.compose-update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.compose-update-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.compose-update-logs {
+  margin: 0;
+  padding: 12px;
+  max-height: 45vh;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 8px;
+  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+[data-theme="dark"] .compose-update-logs,
+.dark .compose-update-logs {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* 日志流查看器（ContainerLogViewer） */
+.docker-log-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.docker-log-stream {
+  height: 420px;
+  overflow: auto;
+}
+
+.docker-log-line {
+  min-height: 1.5em;
+}
+
+.docker-log-error {
+  margin-bottom: 8px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  color: #cf1322;
+  background: #fff1f0;
+  border: 1px solid #ffa39e;
+  font-size: 12px;
+}
+
+/* 暗色主题：错误提示改用半透明危险色表面（随 data-theme 切换） */
+[data-theme="dark"] .docker-log-error,
+.dark .docker-log-error {
+  color: #ff7875;
+  background: rgba(255, 69, 58, 0.12);
+  border-color: rgba(255, 69, 58, 0.35);
+}
+
+/* 容器资源使用率悬浮详情（对齐 1Panel：三列两格明细 + 底部获取大小入口） */
+.container-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.container-usage-cell {
+  border: 1px solid var(--glass-border, rgba(140, 140, 140, 0.3));
+  margin: 0 -1px -1px 0;
+  padding: 8px 12px;
+  min-width: 108px;
+}
+
+.container-usage-label {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.container-usage-value {
+  font-size: 13px;
+  word-break: break-all;
+}
+
+/* 创建容器弹窗：动态行 / 两列网格 / 开关排布 */
+.docker-create-port-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.docker-create-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+
+.docker-create-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-bottom: 4px;
+}
+
+/* 安全重启结果：步骤罗列、步骤详情、日志 / 报告文本块 */
+.daemon-restart-result {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.daemon-restart-steps {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.daemon-restart-step-detail {
+  color: var(--text-2);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.daemon-restart-logs {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--code-bg);
+  border-radius: 4px;
+}
+
+/* 机器可读值（路径 / 网段 / 驱动名）：等宽字体，便于逐字核对。
+   与 Port 页的 .pm- 前缀同源，只是因为 CSS 按页面拆分，这里需要自带一份。 */
+.pm-mono {
+  font-family: Menlo, Consolas, "Courier New", monospace;
+}
+
+/* 上游原始响应：原样展示上游返回的正文（JSON / HTML 错误页都可能），
+   等宽 + 保留换行 + 限高滚动，避免一段大 JSON 把卡片撑爆。 */
+.mirror-raw-pre {
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--code-bg);
+  border-radius: 4px;
+}
+
+/* 任务失败 / 结果原文（Alert 内的 pre）：原样保留引擎或上游回的那段文本，
+   不换行折叠、不省略，用户可整段复制去搜索或贴给运维。 */
+.task-raw-pre {
+  max-height: 200px;
+  overflow: auto;
+  margin: 0;
+  font-family: Menlo, Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

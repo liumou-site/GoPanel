@@ -7,8 +7,9 @@ import (
 )
 
 // TestMain 接入 goleak（包级入口）：本包起后台同步（syncRepoQuietly）、运行时探测与已安装
-// 列表的并发补发布信息（fillInstalledTargetMeta 的限流 goroutine）等一次性
-// 协程，测试结束后残留会让测试失败，而不是留到线上再排查。
+// 列表的并发补发布信息（fillInstalledTargetMeta 的限流 goroutine）、镜像更新检测的
+// 后台任务（refreshStoreDockerUpdate）等一次性协程，测试结束后残留会让测试失败，
+// 而不是留到线上再排查。
 // 商店仓库的浅克隆走 go-git 同步 API，不额外起常驻协程；应用并发拉取在
 // fetchStoreAppsConcurrently 内 wg.Wait 后返回，checkInstalledUpdates 的
 // 批量检测同样等待全部 worker 结束后再返回；GitHub 加速的节点测速、双路竞速

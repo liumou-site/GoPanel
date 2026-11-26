@@ -22,5 +22,5 @@
 ## 相关
 
 - [应用商店](/guide/store)
-- [容器管理](/guide/docker)
+- [容器管理](/guide/container)
 - [应用商店规范](/reference/store-spec)

@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
 
 // transferValidate 校验单个配置项：skip 表示本机条件不满足（不阻断其它项），
@@ -46,7 +46,7 @@ func transferValidate(key string, s *settingsdata.TransferSettings) (string, err
 		if s.ImageMirror == nil {
 			return ``, nil
 		}
-		_, err := dockersvc.ValidateImageMirror(s.ImageMirror.Mirror)
+		_, err := containersvc.ValidateImageMirror(s.ImageMirror.Mirror)
 		return ``, err
 	default:
 		return ``, fmt.Errorf(`未知配置项：%s`, key)
@@ -107,7 +107,7 @@ func transferApplyItem(key string, s *settingsdata.TransferSettings) error {
 		_, err := TimeSyncSaveServers(s.TimeSync.Servers)
 		return err
 	case settingsdata.TransferKeyImageMirror:
-		_, err := dockersvc.ImageMirrorSave(s.ImageMirror.Mirror)
+		_, err := containersvc.ImageMirrorSave(s.ImageMirror.Mirror)
 		return err
 	default:
 		return fmt.Errorf(`未知配置项：%s`, key)

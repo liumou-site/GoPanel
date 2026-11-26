@@ -21,7 +21,7 @@ import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -48,9 +48,9 @@ func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc
 		if len(images) == 0 {
 			return nil
 		}
-		pull := dockersvc.Svc.PullForTask
+		pull := containersvc.Svc.PullForTask
 		if tc.req.Upgrade {
-			pull = dockersvc.Svc.PullForTaskStrict
+			pull = containersvc.Svc.PullForTaskStrict
 		}
 		for i, image := range images {
 			if ctx.Err() != nil {

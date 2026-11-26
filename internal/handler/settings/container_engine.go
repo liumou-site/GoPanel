@@ -1,5 +1,7 @@
 // container_engine.go 系统设置「容器引擎」组的读写路由（/manager/settings/container_engine）。
 //
+// 支持 Docker / Kiri / Podman 三种 Docker Engine API 兼容引擎；
+// 检测到多个引擎且用户未显式选择时，要求先选择默认引擎。
 // 保存后立刻让 Docker 服务侧的概览与 daemon 状态缓存失效，
 // 下一次读取会按新端点重采，无需重启面板或改环境变量。
 package settings
@@ -9,22 +11,37 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/docker"
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 	"cnb.cool/liumou178/GoPanel/internal/response"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
-	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
+	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
+
+// containerEngineOverview 设置页「容器引擎」总览：已保存设置 + 本机探测结果。
+type containerEngineOverview struct {
+	settingsdata.RuntimeSettings
+	// Engines 本机已知引擎候选及 socket 存在性（docker / kiri / podman）。
+	Engines []settingsdata.EngineCandidate `json:"engines"`
+	// RequiresChoice 检测到多个引擎且用户尚未显式选择默认引擎；
+	// 为 true 时容器接口会拒绝服务，直到用户保存选择。
+	RequiresChoice bool `json:"requires_choice"`
+}
 
 // ContainerEngineGet 读取容器引擎设置。
 //
 // @Summary 容器引擎设置查询
-// @Description 返回面板纳管容器时使用的 Docker Engine API 兼容端点与引擎类型
+// @Description 返回面板纳管容器时使用的 Docker Engine API 兼容端点、引擎类型、本机引擎候选列表与是否需要显式选择
 // @Tags settings
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/settings/container_engine [get]
 func (h *Handler) ContainerEngineGet(c *gin.Context) {
-	response.OK(c, dockersettings.RuntimeGet())
+	cfg := containersettings.RuntimeGet()
+	response.OK(c, containerEngineOverview{
+		RuntimeSettings: cfg,
+		Engines:         containersettings.DetectEngines(),
+		RequiresChoice:  containersettings.RequiresEngineChoice(),
+	})
 }
 
 // ContainerEngineSave 保存容器引擎设置。
@@ -45,19 +62,19 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 		return
 	}
 	if strings.TrimSpace(req.Endpoint) != `` {
-		probe := dockersvc.Probe(req.Endpoint)
+		probe := containersvc.Probe(req.Endpoint)
 		if !probe.Reachable {
 			response.BadRequest(c, `引擎不可达：`+probe.Message)
 			return
 		}
 	}
-	cfg, err := dockersettings.RuntimeSave(*req)
+	cfg, err := containersettings.RuntimeSave(*req)
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
 	// 引擎切换后清掉旧引擎的概览与 daemon 状态缓存，避免串台。
-	dockersvc.Svc.InvalidateStaticInfo()
+	containersvc.Svc.InvalidateStaticInfo()
 	response.OK(c, cfg)
 }
 
@@ -73,5 +90,5 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 func (h *Handler) ContainerEngineProbe(c *gin.Context) {
 	req := &settingsdata.SaveRuntimeRequest{}
 	_ = c.ShouldBindJSON(req) // 允许空 body：测试当前端点
-	response.OK(c, dockersvc.Probe(req.Endpoint))
+	response.OK(c, containersvc.Probe(req.Endpoint))
 }

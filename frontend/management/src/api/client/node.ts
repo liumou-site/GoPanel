@@ -52,7 +52,7 @@ const RESOURCE_PREFIXES = [
   "/certificate",
   "/dnsaccount",
   "/manager/dns",
-  "/manager/docker",
+  "/manager/container",
   "/manager/file",
   "/manager/services",
   "/manager/database",

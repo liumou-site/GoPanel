@@ -75,6 +75,6 @@
 
 ## 相关
 
-- [容器管理](/guide/docker)
+- [容器管理](/guide/container)
 - [应用商店规范](/reference/store-spec)
 - [环境变量统一规范](/reference/store-env)

@@ -4,12 +4,12 @@ import { request } from "@/api/client";
 import type {
   KiriConfig,
   SaveKiriConfigParams,
-} from "@/types/docker/kiri_config";
+} from "@/types/container/kiri_config";
 
 /** 读取 Kiri 镜像源与不安全仓库配置 */
 export function getKiriConfig() {
   return request<KiriConfig>({
-    url: "/manager/docker/kiri_config",
+    url: "/manager/container/kiri_config",
     method: "GET",
   });
 }
@@ -17,7 +17,7 @@ export function getKiriConfig() {
 /** 保存 Kiri 配置（Kiri 自动热加载，无需重启） */
 export function saveKiriConfig(data: SaveKiriConfigParams) {
   return request<KiriConfig>({
-    url: "/manager/docker/kiri_config",
+    url: "/manager/container/kiri_config",
     method: "PUT",
     data,
   });

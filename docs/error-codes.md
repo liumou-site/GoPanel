@@ -112,14 +112,14 @@
 供排障。用户看的是「为什么 + 怎么办」，我们排障要的是引擎原话，少一个都不行。
 
 **未命中的报错原样透传。** 引擎报错按文本关键词分类
-（`internal/service/docker/network_error.go`）。Docker 改了措辞就会分类失败，此时
+（`internal/service/container/network_error.go`）。Docker 改了措辞就会分类失败，此时
 保留引擎原文，而不是硬塞一个错误码。把未知错误伪装成已知错误，会把用户引到错误的
 自救方向 —— 那比一句难懂的报错更糟。
 
 **能预检就预检，且预检只判「确定的事」。** 引擎报错是**结果导向**的：「找不到
 可用地址池」既可能是 daemon 没开 `ipv6`、也可能是默认池分完了，光看报错分不清。
 凡是能确定性判断的（如 daemon.json 里 `ipv6` 是否开启）都在发请求前拦下
-（`internal/service/docker/network_ipv6.go`）；需要猜的一律不猜 —— 比如「地址池
+（`internal/service/container/network_ipv6.go`）；需要猜的一律不猜 —— 比如「地址池
 够不够用」要模拟 Docker 的分配算法，猜错比不猜更糟，交给引擎 + 分类器兜底。
 
 新增错误码时，在 `internal/errors/code.go` 登记并补上 `codeDescriptions` 中文描述；

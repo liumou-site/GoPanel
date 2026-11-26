@@ -8,15 +8,19 @@ import (
 	"path/filepath"
 	"testing"
 
+	"go.uber.org/goleak"
+
 	"cnb.cool/liumou178/GoPanel/internal/config"
 	"cnb.cool/liumou178/GoPanel/internal/secret"
 	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // TestMain 固定主密钥为环境变量：安全码只存摘要，摘要计算依赖主密钥。
+// 同时接入 goleak：终端桥接的双向泵接、保活与会话监控都会起协程，
+// 测试结束时残留的 goroutine 会让本包测试直接失败。
 func TestMain(m *testing.M) {
 	_ = os.Setenv(secret.EnvKey, `gopanel-ssh-termsecurity-test-key`)
-	os.Exit(m.Run())
+	goleak.VerifyTestMain(m)
 }
 
 // newTermSecurityTestDB 准备一个带 KV 表的临时库（安全码落在 nging_kv）。

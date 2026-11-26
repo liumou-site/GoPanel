@@ -58,4 +58,4 @@ DB_PASSWORD="p#ss word"
 | --- | --- | --- |
 | `POST /store/apps/{id}/plan` | `env_file` / `env_content` / `example_file` / `env_written` | 变量文件路径 / 合并后明文内容 / 脱敏模板路径 / 本次写入的键 |
 | `POST /store/apps/{id}/apply` | `env_file` / `example` | 落盘的 `.env` 与 `.env.example` |
-| `GET /manager/docker/compose_env` | `env_path` / `content` / `example` | `.env` 路径 / 明文内容 / 模板文件名 |
+| `GET /manager/container/compose_env` | `env_path` / `content` / `example` | `.env` 路径 / 明文内容 / 模板文件名 |

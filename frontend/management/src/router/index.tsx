@@ -48,7 +48,7 @@ const ManagerOperationLog = lazy(() => import("@/views/OperationLog"));
 const ManagerSafeEntry = lazy(() => import("@/views/SafeEntry"));
 const ManagerHostAllowlist = lazy(() => import("@/views/HostAllowlist"));
 const ManagerCors = lazy(() => import("@/views/Cors"));
-const ManagerDocker = lazy(() => import("@/views/Docker"));
+const ManagerDocker = lazy(() => import("@/views/Container"));
 const ManagerDatabase = lazy(() => import("@/views/Database"));
 const ManagerFile = lazy(() => import("@/views/File"));
 const ManagerFirewall = lazy(() => import("@/views/Firewall"));
@@ -87,7 +87,7 @@ const CaptchaDefault = lazy(() => import("@/views/Captcha/CaptchaDefault"));
 const BastionTerminal = lazy(() => import("@/views/Bastion/Terminal"));
 
 // ==================== Docker 容器 Web 终端（新标签页全屏，一次性票据鉴权） ====================
-const DockerTerminal = lazy(() => import("@/views/Docker/Terminal"));
+const DockerTerminal = lazy(() => import("@/views/Container/Terminal"));
 const DatabaseTerminal = lazy(() => import("@/views/Database/Terminal"));
 
 // ==================== 宿主机 Web 终端（新标签页全屏，一次性票据鉴权） ====================

@@ -129,6 +129,70 @@ arch = ["amd64", "arm64", "riscv64"]
 	}
 }
 
+// TestStoreExportSpecDropsForeignSections 双形态应用（compose + [binary] 共存）
+// 按单一类型导出时必须丢弃对侧描述段：binary 导出丢 compose、docker 导出丢
+// [binary]，否则导出配置会被 ParseStoreApp 的一致性校验拒绝、无法导入。
+func TestStoreExportSpecDropsForeignSections(t *testing.T) {
+	source := `
+ident = "demo-dual"
+version = "2.0.0"
+type = ["docker", "binary"]
+compose = """
+services:
+  demo:
+    image: registry.example.com/demo:1.0
+"""
+[binary]
+url = "https://example.com/demo.tar.gz"
+binary_path = "demo"
+unit = """
+[Service]
+ExecStart=/usr/local/bin/demo
+"""
+`
+	spec, err := ParseStoreApp([]byte(source))
+	if err != nil {
+		t.Fatalf(`解析双形态源描述失败: %v`, err)
+	}
+	s := &StoreService{}
+
+	// binary 形态导出：compose 必须丢弃，[binary] 保留
+	binExported := s.exportSpec(&storeExportSource{spec: spec, typ: StoreTypeBinary, version: `2.0.0`})
+	if binExported.Compose != `` {
+		t.Errorf(`binary 导出应丢弃 compose 模板，实际仍携带`)
+	}
+	if binExported.Binary == nil || binExported.Binary.BinaryPath != `demo` {
+		t.Errorf(`binary 导出应保留 [binary] 段: %+v`, binExported.Binary)
+	}
+	binOut, err := binExported.MarshalTOML()
+	if err != nil {
+		t.Fatalf(`binary 导出描述回写失败: %v`, err)
+	}
+	if re, err := ParseStoreApp(binOut); err != nil {
+		t.Fatalf(`binary 导出配置无法解析（%v）\n%s`, err, string(binOut))
+	} else if re.Type != `binary` {
+		t.Errorf(`回读类型不符预期: %s`, re.Type)
+	}
+
+	// docker 形态导出：[binary] 必须丢弃，compose 保留
+	dockerExported := s.exportSpec(&storeExportSource{spec: spec, typ: StoreTypeDocker, version: `2.0.0`})
+	if dockerExported.Binary != nil {
+		t.Errorf(`docker 导出应丢弃 [binary] 段，实际仍携带: %+v`, dockerExported.Binary)
+	}
+	if dockerExported.Compose == `` {
+		t.Errorf(`docker 导出应保留 compose 模板`)
+	}
+	dockerOut, err := dockerExported.MarshalTOML()
+	if err != nil {
+		t.Fatalf(`docker 导出描述回写失败: %v`, err)
+	}
+	if re, err := ParseStoreApp(dockerOut); err != nil {
+		t.Fatalf(`docker 导出配置无法解析（%v）\n%s`, err, string(dockerOut))
+	} else if re.Type != `docker` {
+		t.Errorf(`回读类型不符预期: %s`, re.Type)
+	}
+}
+
 // TestStoreImageTemplateKeys 镜像模板变量收集：${KEY} 与 ${KEY:-default} 两种写法
 func TestStoreImageTemplateKeys(t *testing.T) {
 	channels := []StoreChannel{{Name: `stable`, Image: `reg/a:${TAG}`}}

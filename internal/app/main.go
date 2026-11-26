@@ -47,7 +47,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
-	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	settingsstore "cnb.cool/liumou178/GoPanel/internal/service/settings/store"
 	storeSvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
@@ -174,7 +174,7 @@ func run(opts Options) int {
 		return 1
 	}
 	// 容器引擎默认端点来自 [container_engine]，KV 中已保存的设置优先。
-	dockersettings.SetRuntimeDefaults(cfg.ContainerEngine.Endpoint, cfg.ContainerEngine.Type)
+	containersettings.SetRuntimeDefaults(cfg.ContainerEngine.Endpoint, cfg.ContainerEngine.Type)
 	// GitHub 加速默认值来自 [github_accel]，系统设置保存的 KV 优先。
 	settingsstore.SetGithubAccelDefaults(settingsstoredata.GithubAccelSettings{
 		Enabled:                cfg.GithubAccel.Enabled,

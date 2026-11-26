@@ -24,9 +24,9 @@ import (
 	"strings"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings"
-	hubsvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	hubsvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 )
 
 // autoMirrorHostCandidates 未配置面板镜像站时，自动站点最多取几个做候选：
@@ -42,7 +42,7 @@ var storeImageV2From = fetchStoreImageV2TagsFrom
 
 // storeImageMirrorHost 面板镜像站读取入口（单测替换为桩，不触碰 KV 配置）。
 // 值为归一化后的「主机[:端口]」，与面板拉取共用同一份镜像站配置；未配置时为空串。
-var storeImageMirrorHost = func() string { return dockersvc.ImageMirrorGet().Mirror }
+var storeImageMirrorHost = func() string { return containersvc.ImageMirrorGet().Mirror }
 
 // storeImageAutoMirrorHosts 面板加速未配置时的兜底加速站点（单测替换为桩）：
 // 加速源里前几个「在线、可选、公开」的源；缓存缺失时会主动拉取一次。

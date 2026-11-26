@@ -19,7 +19,7 @@ var toolCallByCategory = map[string]string{
 	CategoryFstab:  `/manager/file`,
 	CategoryDisk:   `/manager/file`,
 	CategoryInode:  `/manager/file`,
-	CategoryDocker: `/manager/docker`,
+	CategoryDocker: `/manager/container`,
 	CategoryBoot:   `/manager/file`,
 }
 

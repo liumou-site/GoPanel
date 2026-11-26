@@ -1,0 +1,173 @@
+/** 容器「更多」操作弹窗：重命名 / 提交为镜像（对齐 1Panel 更多菜单） */
+
+import { useEffect, useState } from "react";
+import { Form, Input, message, Modal } from "antd";
+import {
+  commitDockerContainer,
+  renameDockerContainer,
+} from "@/api/container_ops";
+import type { DockerContainerItem } from "@/types/container/response";
+import { reportError } from "@/utils/error";
+
+/** 容器名规则（与创建容器一致） */
+const NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
+
+interface RenameModalProps {
+  /** 待重命名的容器（null 关闭） */
+  target: DockerContainerItem | null;
+  onClose: () => void;
+  /** 重命名成功（父组件刷新列表） */
+  onDone: () => void;
+}
+
+/** 重命名容器弹窗 */
+export function ContainerRenameModal({
+  target,
+  onClose,
+  onDone,
+}: RenameModalProps) {
+  const [name, setName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setName(target?.name ?? "");
+  }, [target]);
+
+  const submit = async () => {
+    if (!target) {
+      return;
+    }
+    const trimmed = name.trim();
+    if (!trimmed || !NAME_PATTERN.test(trimmed)) {
+      message.warning("容器名不合法（字母数字开头，仅含字母数字 _ . -）");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await renameDockerContainer(target.id, trimmed);
+      message.success(`已重命名为 ${trimmed}`);
+      onDone();
+      onClose();
+    } catch (err) {
+      message.error(reportError(err, "重命名容器失败"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={`重命名容器：${target?.name ?? ""}`}
+      open={!!target}
+      onCancel={() => {
+        if (!submitting) {
+          onClose();
+        }
+      }}
+      onOk={submit}
+      okText="确认"
+      cancelText="取消"
+      confirmLoading={submitting}
+      width={440}
+      mask={{ closable: false }}
+      destroyOnHidden
+    >
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onPressEnter={submit}
+        maxLength={128}
+        placeholder="新容器名"
+        allowClear
+      />
+    </Modal>
+  );
+}
+
+interface CommitModalProps {
+  /** 待提交的容器（null 关闭） */
+  target: DockerContainerItem | null;
+  onClose: () => void;
+  /** 提交成功（携带新镜像 ID，父组件刷新） */
+  onDone: (imageId: string) => void;
+}
+
+interface CommitFormValues {
+  repo: string;
+  tag?: string;
+  author?: string;
+  comment?: string;
+}
+
+/** 提交容器为镜像弹窗（等效 docker commit） */
+export function ContainerCommitModal({
+  target,
+  onClose,
+  onDone,
+}: CommitModalProps) {
+  const [form] = Form.useForm<CommitFormValues>();
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async () => {
+    if (!target) {
+      return;
+    }
+    const v = await form.validateFields();
+    setSubmitting(true);
+    try {
+      const res = await commitDockerContainer({
+        id: target.id,
+        repo: v.repo,
+        tag: v.tag || undefined,
+        author: v.author || undefined,
+        comment: v.comment || undefined,
+      });
+      message.success(`已提交为镜像 ${v.repo}:${v.tag || "latest"}`);
+      onDone(res.image_id);
+      onClose();
+    } catch (err) {
+      message.error(reportError(err, "提交容器为镜像失败"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={`提交为镜像：${target?.name ?? ""}`}
+      open={!!target}
+      onCancel={() => {
+        if (!submitting) {
+          onClose();
+        }
+      }}
+      onOk={submit}
+      okText="提交"
+      cancelText="取消"
+      confirmLoading={submitting}
+      width={480}
+      mask={{ closable: false }}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical" preserve={false}>
+        <Form.Item
+          name="repo"
+          label="镜像仓库名"
+          rules={[{ required: true, message: "请输入镜像仓库名" }]}
+          extra="可含 registry 前缀，例如 my-registry.com/ops/web"
+        >
+          <Input placeholder="例如 ops/web-backup" allowClear />
+        </Form.Item>
+        <Form.Item name="tag" label="标签" extra="留空默认 latest">
+          <Input placeholder="latest" allowClear />
+        </Form.Item>
+        <Form.Item name="author" label="作者（可选）">
+          <Input placeholder="例如 ops-team" allowClear />
+        </Form.Item>
+        <Form.Item name="comment" label="提交说明（可选）">
+          <Input.TextArea rows={2} placeholder="记录本次提交的改动" />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}

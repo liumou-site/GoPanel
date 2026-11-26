@@ -40,11 +40,11 @@
 
 | 接口 | 风险点 | 建议 |
 | --- | --- | --- |
-| `POST /manager/docker/container_commit` | 层数据落盘，超时放宽到 300 秒 | 大容器提交时任务化 |
-| `POST /manager/docker/daemon_restart` | 备份 + 重启 + 等 API 恢复（最长 60 秒） | 任务化后进度更直观 |
-| `GET /manager/docker/container_export_all` | 全量容器配置打包 ZIP | 容器多时任务化 + 产物下载 |
-| `GET /manager/docker/image_update_check` | 远端逐镜像查询（60 秒） | 镜像多时任务化 |
-| `POST /manager/docker/compose_action` | `compose up` 可能拉镜像 | 已有 `compose_update` 任务，可复用 |
+| `POST /manager/container/container_commit` | 层数据落盘，超时放宽到 300 秒 | 大容器提交时任务化 |
+| `POST /manager/container/daemon_restart` | 备份 + 重启 + 等 API 恢复（最长 60 秒） | 任务化后进度更直观 |
+| `GET /manager/container/container_export_all` | 全量容器配置打包 ZIP | 容器多时任务化 + 产物下载 |
+| `GET /manager/container/image_update_check` | 远端逐镜像查询（60 秒） | 镜像多时任务化 |
+| `POST /manager/container/compose_action` | `compose up` 可能拉镜像 | 已有 `compose_update` 任务，可复用 |
 
 判断新的接口是否该加入清单，直接用第一节的表格对号入座即可。
 

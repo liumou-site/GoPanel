@@ -13,7 +13,7 @@ export * from "./certificate";
 export * from "./dashboard";
 export * from "./database";
 export * from "./dns";
-export * from "./docker";
+export * from "./container";
 export * from "./file";
 export * from "./firewall";
 export * from "./host";

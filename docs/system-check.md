@@ -185,7 +185,7 @@ GET  /api/dashboard/check     首页体检总分卡片
 - **只对必须处理 / 建议处理项填充**。`ok` 项无需处理，`info` 项多是提醒与自检，
   都挂按钮会把「必须处理」的信号稀释掉；
 - **取值只取面板真实存在的路由**：`/manager/file`（清理日志、腾空间）、
-  `/manager/docker`（容器数据目录与镜像层）、`/manager/operation-log`（日志相关）。
+  `/manager/container`（容器数据目录与镜像层）、`/manager/operation-log`（日志相关）。
   没有对应功能页的类别（swap / 时间同步 / RAID 等）留空——给一个点不通的按钮
   比不给更差；
 - **为空表示需在宿主机手工处理**，前端此时不渲染任何东西，不留空白占位。

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 )
 
 // TestStoreUpgradeInfoDockerSkipsTagComparison Docker 应用即使平台有新 tag，
@@ -61,9 +61,9 @@ func TestStoreDockerUpdateListDoesNotBlock(t *testing.T) {
 	storeDockerComposeImages = func(string) ([]string, error) {
 		return []string{`demo:slow`}, nil
 	}
-	storeDockerCheckImage = func(_ context.Context, _ string) (dockersvc.ImageUpdateCheck, error) {
+	storeDockerCheckImage = func(_ context.Context, _ string) (containersvc.ImageUpdateCheck, error) {
 		time.Sleep(150 * time.Millisecond)
-		return dockersvc.ImageUpdateCheck{}, nil
+		return containersvc.ImageUpdateCheck{}, nil
 	}
 
 	app := &storedata.App{Ident: `demo-slow`, RepoKey: `demo`, Type: StoreTypeDocker}

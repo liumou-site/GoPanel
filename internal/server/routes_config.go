@@ -19,11 +19,11 @@ import (
 	assetpackhandler "cnb.cool/liumou178/GoPanel/internal/handler/assetpack"
 	backuphandler "cnb.cool/liumou178/GoPanel/internal/handler/backup"
 	configsynchandler "cnb.cool/liumou178/GoPanel/internal/handler/configsync"
+	containerhandler "cnb.cool/liumou178/GoPanel/internal/handler/container"
 	cronhandler "cnb.cool/liumou178/GoPanel/internal/handler/cron"
 	databasehandler "cnb.cool/liumou178/GoPanel/internal/handler/database"
 	datasharehandler "cnb.cool/liumou178/GoPanel/internal/handler/datashare"
 	dnslinkhandler "cnb.cool/liumou178/GoPanel/internal/handler/dnslink"
-	dockerhandler "cnb.cool/liumou178/GoPanel/internal/handler/docker"
 	filehandler "cnb.cool/liumou178/GoPanel/internal/handler/file"
 	hostallowlisthandler "cnb.cool/liumou178/GoPanel/internal/handler/hostallowlist"
 	ipwhitelisthandler "cnb.cool/liumou178/GoPanel/internal/handler/ipwhitelist"
@@ -36,9 +36,9 @@ import (
 	aiassistantsvc "cnb.cool/liumou178/GoPanel/internal/service/aiassistant"
 	assetpacksvc "cnb.cool/liumou178/GoPanel/internal/service/assetpack"
 	backupsvc "cnb.cool/liumou178/GoPanel/internal/service/backup"
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/container"
 	dbsvc "cnb.cool/liumou178/GoPanel/internal/service/database"
 	dnsaccountsvc "cnb.cool/liumou178/GoPanel/internal/service/dnsaccount"
-	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 	filesvc "cnb.cool/liumou178/GoPanel/internal/service/file"
 	firewallsvc "cnb.cool/liumou178/GoPanel/internal/service/firewall"
 	configsyncsvc "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
@@ -58,10 +58,10 @@ func registerSettingsAndContainerRoutes(authed, api *gin.RouterGroup) {
 	// DNS 解析记录联动（经 API Key 调用外部 dns-go 服务，manager/dns 页面依赖）
 	dnslinkhandler.New(dnsaccountsvc.NewService()).Register(authed.Group(`/manager/dns`))
 	// 容器管理（新前端 manager/docker 页面依赖：容器/镜像/网络/卷 + 配置导出）
-	dockerhandler.New(dockersvc.Svc).Register(authed.Group(`/manager/docker`))
+	containerhandler.New(containersvc.Svc).Register(authed.Group(`/manager/container`))
 	// 容器 WebSocket 终端（浏览器 WS 无法携带 Authorization 头，由一次性票据鉴权；
 	// 仍置于 EntranceGuard 之后维持安全入口约束）
-	dockerhandler.New(dockersvc.Svc).RegisterPublic(api.Group(`/manager/docker`))
+	containerhandler.New(containersvc.Svc).RegisterPublic(api.Group(`/manager/container`))
 	// 定时任务（宿主机 crontab 管理：用户 crontab / /etc/crontab / /etc/cron.d）
 	cronhandler.New().Register(authed.Group(`/cron`))
 }

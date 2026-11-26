@@ -137,7 +137,7 @@
 | `internal/log/*` | 多处 | zap 文件目标打开失败时 `fmt.Fprintln(os.Stderr)` 降级 | 日志系统自身兜底，合理 |
 | `cmd/gopanel/main.go` | 127-128 | 入口层直接调用 `EnsureOfficialRepo`/`SyncRepoAsync` | 可下沉为 service 级 `Bootstrap(ctx)` |
 | `internal/handler/dnslink/dnslink.go` 等 6 文件 | 多处 | `atoi()`/`parseInt()` 使用 `strconv.Atoi` 且丢弃 error | 分页参数可用 Atoi，建议统一错误处理 |
-| `internal/handler/docker/docker_compose_handlers.go` | 192 | `gin.H{"dir": dir}` 作为 data | 建议定义命名结构体 |
+| `internal/handler/container/compose_handlers.go` | 192 | `gin.H{"dir": dir}` 作为 data | 建议定义命名结构体 |
 | `internal/repository/kv/kv.go` | 43 | `Get(id uint)` 主键查询未用 GetBy(query) 模式 | 主键查询常见，可接受 |
 | service 多个子域 | — | service struct 命名为 `Service`（包内简短名），未带子域前缀 | 已满足"后缀为 Service"，可接受 |
 | `internal/service/firewall/` | — | Runner/Detector/后端适配 struct 未以 Service 结尾 | 私有内部实现，非领域服务，可接受 |

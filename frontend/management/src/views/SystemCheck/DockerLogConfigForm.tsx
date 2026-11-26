@@ -16,8 +16,8 @@ import {
   getDockerDaemonConfig,
   restartDockerDaemon,
   updateDockerDaemonConfig,
-} from "@/api/docker_daemon";
-import type { DockerDaemonConfig } from "@/types/docker/daemon_config";
+} from "@/api/container_daemon";
+import type { DockerDaemonConfig } from "@/types/container/daemon_config";
 import { reportError } from "@/utils/error";
 
 const { Text } = Typography;

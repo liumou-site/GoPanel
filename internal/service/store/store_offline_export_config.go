@@ -97,6 +97,16 @@ func (s *StoreService) exportSpec(src *storeExportSource) *StoreAppSpec {
 	spec.Type = src.typ
 	spec.Version = src.version
 	spec.Arch = []string{HostArch()}
+	// 部署类型单一化后，未选形态的描述段必须一并丢弃：否则双形态应用
+	//（compose + [binary] 共存）装成 binary 导出会带上 compose 模板，
+	// 被导入端 ParseStoreApp 的一致性校验拒绝（「compose 但 type 不含 docker」，
+	// docker 导出带 [binary] 同理），导致导出包无法导入。
+	switch src.typ {
+	case StoreTypeBinary:
+		spec.Compose = ``
+	case StoreTypeDocker:
+		spec.Binary = nil
+	}
 	// 镜像引用固化：渠道镜像 + 镜像引用到的安装参数
 	imageKeys := storeImageTemplateKeys(src.spec.Compose, src.spec.Channels)
 	channels := make([]StoreChannel, 0, len(src.spec.Channels))
