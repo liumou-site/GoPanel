@@ -3,6 +3,7 @@ import { Tabs } from "antd";
 import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
 import ContainerEngineTab from "./ContainerEngineTab";
+import GithubAccelTab from "./GithubAccelTab";
 import DataShareTab from "./DataShareTab";
 import DnsTab from "./DnsTab";
 import HostsTab from "./HostsTab";
@@ -30,6 +31,11 @@ export default function SettingsTabs() {
           key: "container-engine",
           label: "容器引擎",
           children: <ContainerEngineTab />,
+        },
+        {
+          key: "github-accel",
+          label: "GitHub 加速",
+          children: <GithubAccelTab />,
         },
         { key: "proxy", label: "代理地址", children: <ProxyTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },

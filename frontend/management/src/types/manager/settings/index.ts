@@ -1,6 +1,7 @@
 /** manager/settings 子模块类型桶文件。 */
 export * from "./request";
 export * from "./container_engine";
+export * from "./github_accel";
 export * from "./response";
 export * from "./config_files";
 export * from "./transfer";

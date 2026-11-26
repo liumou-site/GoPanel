@@ -88,6 +88,9 @@ type Config struct {
 	// ContainerEngine 容器引擎默认端点（[container_engine] 段）：仅作为 KV 未设置时的
 	// 默认值，运行时可在「系统设置 → 容器引擎」中切换 Docker / Kiri
 	ContainerEngine ContainerEngine `mapstructure:"container_engine"`
+	// GithubAccel 应用商店二进制应用的 GitHub 加速默认值（[github_accel] 段）；
+	// 运行时以系统设置中保存的 KV 为准，这里只提供首次启动的默认候选与开关。
+	GithubAccel GithubAccelConfig `mapstructure:"github_accel"`
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
@@ -230,6 +233,17 @@ type ContainerEngine struct {
 	Type string `mapstructure:"type"`
 	// Endpoint 默认引擎地址（默认 unix:///var/run/docker.sock）。
 	Endpoint string `mapstructure:"endpoint"`
+}
+
+// GithubAccelConfig 二进制应用 GitHub 加速默认值（config.toml [github_accel] 段）。
+// 与 [container_engine] 一样只是默认值层：系统设置保存的 KV 优先。
+type GithubAccelConfig struct {
+	Enabled                bool     `mapstructure:"enabled"`
+	MirrorAPIURL           string   `mapstructure:"mirror_api_url"`
+	Mirrors                []string `mapstructure:"mirrors"`
+	ProbeIntervalMinutes   int      `mapstructure:"probe_interval_minutes"`
+	DownloadTimeoutSeconds int      `mapstructure:"download_timeout_seconds"`
+	RaceDownload           bool     `mapstructure:"race_download"`
 }
 
 // Log 日志配置（config.toml [log] 段）。

@@ -11,6 +11,7 @@ import (
 	databasedata "cnb.cool/liumou178/GoPanel/internal/model/database"
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
 	firewalldata "cnb.cool/liumou178/GoPanel/internal/model/firewall"
+	githubsitedata "cnb.cool/liumou178/GoPanel/internal/model/githubsite"
 	hostnodedata "cnb.cool/liumou178/GoPanel/internal/model/hostnode"
 	kvdata "cnb.cool/liumou178/GoPanel/internal/model/kv"
 	ngingdata "cnb.cool/liumou178/GoPanel/internal/model/nging"
@@ -83,6 +84,8 @@ func migrateModels() []tabler {
 		&upstreamdata.Upstream{},
 		&upstreamdata.Node{},
 		&upstreamdata.NodeBind{},
+		// GitHub 加速自定义站点（健康状态与故障冷却落库；内置/动态节点不落库）
+		&githubsitedata.Site{},
 		&proxydata.ReverseProxy{},
 		&hostnodedata.HostNode{},
 		&firewalldata.PortForwardRecord{},

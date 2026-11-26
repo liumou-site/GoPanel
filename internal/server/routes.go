@@ -119,6 +119,8 @@ func registerRoutes(e *gin.Engine, cfg *config.Config, s *Server) func() {
 	upstreamSvc.StartHealthLoop()
 	upstreamH := upstreamhandler.New(upstreamSvc)
 	upstreamH.Register(authed.Group(`/upstream`))
+	// GitHub 加速站点健康巡检：与上游节点巡检独立，间隔取 github_accel 设置
+	storeSvc.StartSiteHealthLoop()
 	proxyH := proxyhandler.New(proxysvc.New())
 	proxyH.Register(authed.Group(`/proxy`))
 	bootProxyStack(cfg)

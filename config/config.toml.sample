@@ -159,6 +159,18 @@ type = "docker"
 # 等价环境变量 GOPANEL_CONTAINER_ENGINE_TYPE / GOPANEL_CONTAINER_ENGINE_ENDPOINT
 endpoint = "unix:///var/run/docker.sock"
 
+# ---------- 二进制应用 GitHub 加速 ----------
+# 仅影响应用商店 type=binary 且下载源为 GitHub 的应用；系统设置中的值优先于本段。
+[github_accel]
+enabled = true
+# 公开节点列表接口（纯文本，每行一个 https 前缀）；留空表示只用内置镜像。
+mirror_api_url = "https://proxy-pool.fit2.fun/github"
+# 内置镜像前缀，本地实测见 docs/store/github-accel-benchmark.md。
+mirrors = ["https://ghfast.top/", "https://ghp.fit2.fun/", "https://gh.monlor.com/", "https://gh-proxy.com/"]
+probe_interval_minutes = 30
+download_timeout_seconds = 600
+race_download = false
+
 # ---------- 系统 ----------
 [sys]
 env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_ENV / GOPANEL_SYS_ENV）

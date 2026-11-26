@@ -20,6 +20,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	"cnb.cool/liumou178/GoPanel/internal/response"
 	"cnb.cool/liumou178/GoPanel/internal/service/operationlog"
+	storesvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 )
 
@@ -92,6 +93,11 @@ func Run(s *Server, addr string, tlsConfig *tls.Config) error {
 	// 上游节点表，库先关就会报 database is closed / 库锁没放。
 	if s.Upstream != nil && !s.Upstream.WaitAsync(upsvc.AsyncProbeDrainTimeout) {
 		logger.Warn(`上游异步探活未在超时内结束，直接退出`)
+	}
+	// GitHub 加速站点巡检同样可能写库：先停循环、再等单站异步探测收尾
+	storesvc.StopSiteHealthLoop()
+	if !storesvc.WaitSiteAsync(upsvc.AsyncProbeDrainTimeout) {
+		logger.Warn(`加速站点异步探测未在超时内结束，直接退出`)
 	}
 	// 等审计日志把最后几条异步写入落库（操作日志尽力而为，
 	// 但「关机前后的那次改动没留痕」恰恰是事后最想查的）

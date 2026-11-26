@@ -32,6 +32,15 @@ func applyConfigDefaults(v *viper.Viper) {
 	// 容器引擎默认仍走 Docker；Kiri 等运行时由系统设置中的 KV 覆盖。
 	v.SetDefault("container_engine.type", "docker")
 	v.SetDefault("container_engine.endpoint", "unix:///var/run/docker.sock")
+	// GitHub 加速默认开启，节点清单取自本地实测可用的前缀；系统设置 KV 可覆盖。
+	v.SetDefault("github_accel.enabled", true)
+	v.SetDefault("github_accel.mirror_api_url", "https://proxy-pool.fit2.fun/github")
+	v.SetDefault("github_accel.mirrors", []string{
+		"https://ghfast.top/", "https://ghp.fit2.fun/", "https://gh.monlor.com/", "https://gh-proxy.com/",
+	})
+	v.SetDefault("github_accel.probe_interval_minutes", 30)
+	v.SetDefault("github_accel.download_timeout_seconds", 600)
+	v.SetDefault("github_accel.race_download", false)
 	// HTTPS 默认**强制开启**：面板端口直出 TLS，首次启动自动生成自建 CA 与
 	// 服务端证书（internal/service/tlscert）。只有显式写 tls_enable = false
 	// （或环境变量 GOPANEL_SERVER_TLS_ENABLE=false）才回 HTTP——配置缺失键

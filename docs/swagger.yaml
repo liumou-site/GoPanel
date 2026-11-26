@@ -1893,6 +1893,16 @@ definitions:
         description: 分页前总数（已按 exclude_docker 剔除）
         type: integer
     type: object
+  githubsite.SiteInput:
+    properties:
+      enabled:
+        description: 指针区分「未传」与「显式停用」
+        type: boolean
+      name:
+        type: string
+      prefix:
+        type: string
+    type: object
   hostnode.ApplyInput:
     properties:
       address:
@@ -3151,6 +3161,15 @@ definitions:
         description: 服务名（caddy / nginx / fail2ban）
         type: string
     type: object
+  settings.GithubAccelProbeView:
+    properties:
+      results:
+        items:
+          $ref: '#/definitions/store.MirrorProbeResult'
+        type: array
+      target:
+        type: string
+    type: object
   settings.HostLine:
     properties:
       comment:
@@ -3648,6 +3667,25 @@ definitions:
     required:
     - install_id
     type: object
+  store.GithubAccelSettings:
+    properties:
+      download_timeout_seconds:
+        type: integer
+      enabled:
+        type: boolean
+      mirror_api_url:
+        type: string
+      mirrors:
+        items:
+          type: string
+        type: array
+      probe_interval_minutes:
+        type: integer
+      race_download:
+        type: boolean
+      updated_at:
+        type: integer
+    type: object
   store.Installed:
     properties:
       ai_account_uuid:
@@ -3875,6 +3913,19 @@ definitions:
         description: 工作目录绝对路径（service 层换算）
         type: string
     type: object
+  store.MirrorProbeResult:
+    properties:
+      error:
+        type: string
+      latency_ms:
+        type: integer
+      name:
+        type: string
+      prefix:
+        type: string
+      reachable:
+        type: boolean
+    type: object
   store.PortView:
     properties:
       port:
@@ -3922,6 +3973,23 @@ definitions:
       url:
         description: 仓库地址
         type: string
+    type: object
+  store.SaveGithubAccelRequest:
+    properties:
+      download_timeout_seconds:
+        type: integer
+      enabled:
+        type: boolean
+      mirror_api_url:
+        type: string
+      mirrors:
+        items:
+          type: string
+        type: array
+      probe_interval_minutes:
+        type: integer
+      race_download:
+        type: boolean
     type: object
   store.UpgradePreview:
     properties:
@@ -11688,6 +11756,199 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 自定义 DNS 连通性检测
+      tags:
+      - settings
+  /manager/settings/github_accel:
+    get:
+      description: 返回二进制应用 GitHub 加速开关、节点列表 API、内置镜像、探测间隔与下载超时
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/store.GithubAccelSettings'
+              type: object
+      summary: GitHub 加速设置查询
+      tags:
+      - settings
+    post:
+      consumes:
+      - application/json
+      description: 保存开关、节点列表 API、内置镜像前缀、测速间隔、下载超时与竞速开关；非法 https 前缀会被剔除或回退默认
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/store.SaveGithubAccelRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/store.GithubAccelSettings'
+              type: object
+        "400":
+          description: 参数错误
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存 GitHub 加速设置
+      tags:
+      - settings
+  /manager/settings/github_accel/check_all:
+    post:
+      description: 并发探测内置、动态与启用的自定义站点，返回刷新后的统一站点视图
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 全量检测加速站点
+      tags:
+      - settings
+  /manager/settings/github_accel/probe:
+    post:
+      description: 对内置与动态节点并发 HEAD 探测，返回按延迟排序的可达性与耗时（不下载正文）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/settings.GithubAccelProbeView'
+              type: object
+      summary: 测试 GitHub 加速节点
+      tags:
+      - settings
+  /manager/settings/github_accel/sites:
+    get:
+      description: 返回内置镜像、动态节点与自定义站点的统一视图，含来源、在线状态、失败次数与最后检测时间
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: GitHub 加速站点列表
+      tags:
+      - settings
+    post:
+      consumes:
+      - application/json
+      description: 新增自定义镜像站（https 前缀，名称与前缀唯一），创建后立即异步探测
+      parameters:
+      - description: 站点信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/githubsite.SiteInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 新增 GitHub 加速站点
+      tags:
+      - settings
+  /manager/settings/github_accel/sites/{uuid}:
+    delete:
+      description: 删除自定义镜像站并清理对应健康状态；内置与动态节点不可删除
+      parameters:
+      - description: 站点 UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 站点不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 删除 GitHub 加速站点
+      tags:
+      - settings
+    put:
+      consumes:
+      - application/json
+      description: 修改名称 / 前缀 / 启用状态；前缀变化时重置健康状态并重新探测
+      parameters:
+      - description: 站点 UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: 站点信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/githubsite.SiteInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 编辑 GitHub 加速站点
+      tags:
+      - settings
+  /manager/settings/github_accel/sites/{uuid}/check:
+    post:
+      description: 对指定自定义站点立即 HEAD 探测并落库在线状态
+      parameters:
+      - description: 站点 UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 站点不存在
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 检测 GitHub 加速站点
       tags:
       - settings
   /manager/settings/hostname:

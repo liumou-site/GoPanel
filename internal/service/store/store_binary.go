@@ -29,6 +29,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/pkg/pathguard"
 	"cnb.cool/liumou178/GoPanel/internal/service/envfile"
 	"cnb.cool/liumou178/GoPanel/internal/service/gcsexec"
+	settingssvc "cnb.cool/liumou178/GoPanel/internal/service/settings/store"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
@@ -41,6 +42,17 @@ import (
 // 面板配置了「代理地址」时通过工具参数注入代理（子进程不受面板进程
 // Transport 影响，只能走 curl --proxy / wget 的 -e 变量）。
 func storeBinaryDownload(ctx context.Context, r *tasksvc.Runner, workDir, url string) (string, error) {
+	cfg := settingssvc.GithubAccelGet()
+	if cfg != nil && cfg.Enabled && parseGitHubReleaseTarget(url) != nil {
+		return storeBinaryDownloadAccelerated(ctx, accelDownloadParams{
+			Runner: r, WorkDir: workDir, RawURL: url, Config: *cfg,
+		})
+	}
+	return storeBinaryDownloadDirect(ctx, r, workDir, url)
+}
+
+// storeBinaryDownloadDirect 非 GitHub 源或加速关闭时的原有 curl/wget 直连下载。
+func storeBinaryDownloadDirect(ctx context.Context, r *tasksvc.Runner, workDir, url string) (string, error) {
 	archive := filepath.Join(workDir, `archive.tar.gz`)
 	if gcsexec.LookPath(`curl`) != `` {
 		args := append([]string{`curl`, `-fsSL`,

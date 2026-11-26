@@ -11428,6 +11428,313 @@
                 }
             }
         },
+        "/manager/settings/github_accel": {
+            "get": {
+                "description": "返回二进制应用 GitHub 加速开关、节点列表 API、内置镜像、探测间隔与下载超时",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "GitHub 加速设置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/store.GithubAccelSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "保存开关、节点列表 API、内置镜像前缀、测速间隔、下载超时与竞速开关；非法 https 前缀会被剔除或回退默认",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存 GitHub 加速设置",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/store.SaveGithubAccelRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/store.GithubAccelSettings"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/github_accel/check_all": {
+            "post": {
+                "description": "并发探测内置、动态与启用的自定义站点，返回刷新后的统一站点视图",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "全量检测加速站点",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/github_accel/probe": {
+            "post": {
+                "description": "对内置与动态节点并发 HEAD 探测，返回按延迟排序的可达性与耗时（不下载正文）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "测试 GitHub 加速节点",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/settings.GithubAccelProbeView"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/github_accel/sites": {
+            "get": {
+                "description": "返回内置镜像、动态节点与自定义站点的统一视图，含来源、在线状态、失败次数与最后检测时间",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "GitHub 加速站点列表",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "新增自定义镜像站（https 前缀，名称与前缀唯一），创建后立即异步探测",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "新增 GitHub 加速站点",
+                "parameters": [
+                    {
+                        "description": "站点信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/githubsite.SiteInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/github_accel/sites/{uuid}": {
+            "put": {
+                "description": "修改名称 / 前缀 / 启用状态；前缀变化时重置健康状态并重新探测",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "编辑 GitHub 加速站点",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站点 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "站点信息",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/githubsite.SiteInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除自定义镜像站并清理对应健康状态；内置与动态节点不可删除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "删除 GitHub 加速站点",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站点 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "站点不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/github_accel/sites/{uuid}/check": {
+            "post": {
+                "description": "对指定自定义站点立即 HEAD 探测并落库在线状态",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "检测 GitHub 加速站点",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站点 UUID",
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "站点不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/settings/hostname": {
             "get": {
                 "description": "返回静态主机名（/etc/hostname）、内核瞬态名、pretty 名与一致性状态",
@@ -20797,6 +21104,21 @@
                 }
             }
         },
+        "githubsite.SiteInput": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "指针区分「未传」与「显式停用」",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "prefix": {
+                    "type": "string"
+                }
+            }
+        },
         "hostnode.ApplyInput": {
             "type": "object",
             "required": [
@@ -22521,6 +22843,20 @@
                 }
             }
         },
+        "settings.GithubAccelProbeView": {
+            "type": "object",
+            "properties": {
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/store.MirrorProbeResult"
+                    }
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
         "settings.HostLine": {
             "type": "object",
             "properties": {
@@ -23228,6 +23564,35 @@
                 }
             }
         },
+        "store.GithubAccelSettings": {
+            "type": "object",
+            "properties": {
+                "download_timeout_seconds": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "mirror_api_url": {
+                    "type": "string"
+                },
+                "mirrors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "probe_interval_minutes": {
+                    "type": "integer"
+                },
+                "race_download": {
+                    "type": "boolean"
+                },
+                "updated_at": {
+                    "type": "integer"
+                }
+            }
+        },
         "store.Installed": {
             "type": "object",
             "properties": {
@@ -23514,6 +23879,26 @@
                 }
             }
         },
+        "store.MirrorProbeResult": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "latency_ms": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "prefix": {
+                    "type": "string"
+                },
+                "reachable": {
+                    "type": "boolean"
+                }
+            }
+        },
         "store.PortView": {
             "type": "object",
             "properties": {
@@ -23577,6 +23962,32 @@
                 "url": {
                     "description": "仓库地址",
                     "type": "string"
+                }
+            }
+        },
+        "store.SaveGithubAccelRequest": {
+            "type": "object",
+            "properties": {
+                "download_timeout_seconds": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "mirror_api_url": {
+                    "type": "string"
+                },
+                "mirrors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "probe_interval_minutes": {
+                    "type": "integer"
+                },
+                "race_download": {
+                    "type": "boolean"
                 }
             }
         },

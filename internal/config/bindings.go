@@ -79,6 +79,13 @@ var envBindings = []struct {
 	// 容器引擎默认端点（只作 KV 未设置时的默认值，DOCKER_HOST 仍由客户端读取）
 	{[]string{"GOPANEL_CONTAINER_ENGINE_TYPE"}, "container_engine.type"},
 	{[]string{"GOPANEL_CONTAINER_ENGINE_ENDPOINT"}, "container_engine.endpoint"},
+	// 二进制应用 GitHub 加速（只作 KV 未设置时的默认值）
+	{[]string{"GOPANEL_GITHUB_ACCEL_ENABLED"}, "github_accel.enabled"},
+	{[]string{"GOPANEL_GITHUB_ACCEL_MIRROR_API_URL"}, "github_accel.mirror_api_url"},
+	{[]string{"GOPANEL_GITHUB_ACCEL_MIRRORS"}, "github_accel.mirrors"},
+	{[]string{"GOPANEL_GITHUB_ACCEL_PROBE_INTERVAL_MINUTES"}, "github_accel.probe_interval_minutes"},
+	{[]string{"GOPANEL_GITHUB_ACCEL_DOWNLOAD_TIMEOUT_SECONDS"}, "github_accel.download_timeout_seconds"},
+	{[]string{"GOPANEL_GITHUB_ACCEL_RACE_DOWNLOAD"}, "github_accel.race_download"},
 }
 
 // PoolEnvKeys 连接池与建连重试参数（store 层读取，全部 GOPANEL_ 前缀）。
