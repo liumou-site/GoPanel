@@ -68,6 +68,7 @@
 #    - 安装后自动生成 /etc/gopanel/config.toml（默认 sqlite，无需外部数据库），
 #      数据文件写**绝对路径**（安装目录 data/gopanel.db），任意工作目录下
 #      执行主程序（含 gopanel -se 等排障命令）都能读到同一个库；
+#      配置缺失时主程序也会在启动前按同一份默认模板自动生成（HTTPS 默认开启）；
 #      /etc 不可写时配置回退到安装目录 config/（主程序按「/etc 优先」解析）；
 #      data/ 存放 sqlite、证书、上传等运行期数据；
 #    - systemd 服务注册 / 卸载 / 启停由**主程序内置 glsm** 完成：
@@ -374,10 +375,13 @@ print_summary() {
 	fi
 }
 
-# panel_tls 面板是否 HTTPS 直出：配置文件 server.tls_enable 为 true 即视为开启。
-# 只认「独立一行、形如 tls_enable = true」的写法（install.sh 生成的就是这条）。
+# panel_tls 面板是否 HTTPS 直出：显式 tls_enable = false 视为关闭；
+# 显式 true 或**未写该键**（主程序默认开启）均视为开启。
 panel_tls() {
-	[ "$(sed -n 's/^[[:space:]]*tls_enable[[:space:]]*=[[:space:]]*true[[:space:]]*$/true/p' "$CFG_FILE" 2>/dev/null | head -n1)" = "true" ]
+	if grep -qE '^[[:space:]]*tls_enable[[:space:]]*=[[:space:]]*false[[:space:]]*$' "$CFG_FILE" 2>/dev/null; then
+		return 1
+	fi
+	return 0
 }
 
 # panel_proto 访问协议头（打印地址与 CA 提示用）。
@@ -429,7 +433,7 @@ print_access_urls() {
 		| sort -k1,1 -k2,2 | awk '{ print $2 }' | tr '\n' ' ')"
 	if [ -z "$ips" ]; then
 		# 无 ip 命令 / 无可用网卡：回环地址兜底，至少给出一条能粘贴的地址
-		info "访问面板   : http://127.0.0.1:${port}（首次访问按向导初始化管理员）"
+		info "访问面板   : $(panel_proto)://127.0.0.1:${port}（首次访问按向导初始化管理员）"
 		return 0
 	fi
 	local proto
@@ -652,15 +656,16 @@ else
 	if [ "$PANEL_PORT_SET" = "1" ]; then
 		apply_port_to_config "$CFG_FILE"
 	fi
-	# 升级保留旧配置：其中没有 HTTPS 键时给出启用指引。刻意不自动改写——
-	# 把在跑的 HTTP 部署自动翻成 HTTPS 会断掉既有客户端（书签 / 脚本 /
-	# 子节点登记的主节点地址都还是 http://）
+	# 旧配置没有 tls_enable 键时提示：新版本主程序对该键默认**开启**（HTTPS 强制默认），
+	# 升级后原本的 HTTP 部署会切到 HTTPS——需要保持 HTTP 的必须显式写 false。
+	# 刻意不在脚本侧改写用户配置文件：改哪个方向（开 / 关）都是用户的显式决定。
 	if ! grep -qE '^[[:space:]]*tls_enable[[:space:]]*=' "$CFG_FILE" 2>/dev/null; then
-		warn "当前配置未启用 HTTPS（升级保留了旧配置；全新安装默认启用）"
-		info "如需启用：在 ${CFG_FILE} 的 [server] 段加入以下两行，然后 gopanel -service restart"
-		info "  tls_enable = true"
-		info "  cookie_secure = true"
-		info "（启用后首次启动自动生成自建 CA 证书；主节点启用 HTTPS 时，子节点「本机接入」的主节点地址需同步改为 https://）"
+		warn "当前配置未显式配置 HTTPS：升级后的主程序默认启用 HTTPS（首次启动自动生成自建 CA 证书）"
+		info "浏览器首次访问将提示证书不受信任（导入 ${INSTALL_DIR}/data/tls/ca.crt 后消除）"
+		info "如需保持 HTTP：在 ${CFG_FILE} 的 [server] 段加入以下两行，然后 gopanel -service restart"
+		info "  tls_enable = false"
+		info "  cookie_secure = false"
+		info "（主节点启用 HTTPS 后，子节点「本机接入」的主节点地址需同步改为 https://）"
 	fi
 fi
 

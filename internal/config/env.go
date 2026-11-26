@@ -22,6 +22,13 @@ const (
 	// EnvSysEnvAlias sys.env 的历史别名（运行模式 prod / dev）
 	EnvSysEnvAlias = "GOPANEL_ENV"
 
+	// EnvServerTLSEnable server.tls_enable 的自动映射名
+	// （面板端口 HTTPS 直出开关，默认开启；显式 false 才回 HTTP）
+	EnvServerTLSEnable = "GOPANEL_SERVER_TLS_ENABLE"
+	// EnvServerCookieSecure server.cookie_secure 的自动映射名
+	// （HTTPS 下会话 Cookie 仅经加密通道传输，默认开启）
+	EnvServerCookieSecure = "GOPANEL_SERVER_COOKIE_SECURE"
+
 	// EnvBaseURL server.site_url 的显式别名（面板对外访问地址，域名 / 反代部署）
 	// 与命令行 `-se=URL` / GOPANEL_ENTRY 同源：都表示「站点地址前缀」，
 	// 安装完成后打印访问地址时优先使用它（网卡 IP 拼出的地址在该场景不通）。
@@ -65,6 +72,7 @@ const (
 // 决定最终优先级，故此处刻意只做声明，不在此处读取。
 var _ = []string{
 	EnvServerPort, EnvSysEnv, EnvSysEnvAlias, EnvBaseURL,
+	EnvServerTLSEnable, EnvServerCookieSecure,
 	EnvDBName, EnvDBDatabase, EnvDBPort, EnvDBDebug,
 	EnvDBMaxIdle, EnvDBMaxOpen, EnvDBConnectTimeout, EnvDBRetry, EnvDBRetryInterval,
 }

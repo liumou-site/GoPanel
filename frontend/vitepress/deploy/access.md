@@ -4,7 +4,7 @@
 
 一键脚本安装默认启用 HTTPS（自建 CA 签发，协议头为 `https://`，首次访问的
 「不受信任」提示见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)）；手动运行二进制
-或配置未开 `tls_enable` 时为 `http://`。下表以 https 为例：
+或配置显式关闭 `tls_enable`（`tls_enable = false`）时为 `http://`。下表以 https 为例：
 
 | 地址 | 说明 |
 |------|------|

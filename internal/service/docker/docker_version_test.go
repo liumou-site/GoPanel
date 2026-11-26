@@ -20,6 +20,7 @@ func TestParseDockerVersion(t *testing.T) {
 		{`v28.3.2`, 28, 3, true},
 		{`26.1.0-rc1`, 26, 1, true},
 		{`28`, 28, 0, true},
+		{`18.09.1`, 18, 9, true}, // UOS 等发行版打包的最老受支持引擎
 		{``, 0, 0, false},
 		{`abc`, 0, 0, false},
 	}
@@ -69,13 +70,20 @@ func TestDockerVersionAtLeast(t *testing.T) {
 	}
 }
 
-// TestCheckMinVersion 最低版本校验：版本未知不拦，低于 26 拦下。
+// TestCheckMinVersion 最低版本校验：版本未知不拦，低于 18.09 拦下。
 func TestCheckMinVersion(t *testing.T) {
 	if err := checkMinVersion(DockerVersion{Major: 26, Minor: 0}, true); err != nil {
 		t.Fatalf("26.0 应通过最低版本校验: %v", err)
 	}
-	if err := checkMinVersion(DockerVersion{Major: 25, Minor: 0}, true); err == nil {
-		t.Fatal("25.0 应被最低版本校验拦下")
+	// 18.09 是最低支持版本：恰好达标应放行
+	if err := checkMinVersion(DockerVersion{Major: 18, Minor: 9}, true); err != nil {
+		t.Fatalf("18.09 应通过最低版本校验: %v", err)
+	}
+	if err := checkMinVersion(DockerVersion{Major: 18, Minor: 8}, true); err == nil {
+		t.Fatal("18.08 应被最低版本校验拦下")
+	}
+	if err := checkMinVersion(DockerVersion{Major: 17, Minor: 12}, true); err == nil {
+		t.Fatal("17.12 应被最低版本校验拦下")
 	}
 	// 版本未知时放行：没有版本信息就没有判断依据
 	if err := checkMinVersion(DockerVersion{}, false); err != nil {

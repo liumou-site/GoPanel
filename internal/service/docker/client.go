@@ -42,8 +42,16 @@ var Svc = &Service{}
 
 // Client 建立 Docker 客户端：默认走 /var/run/docker.sock，
 // 环境变量 DOCKER_HOST / DOCKER_TLS_VERIFY / DOCKER_CERT_PATH 可覆盖。
+//
+// 必须开启 API 版本协商：客户端 SDK 的默认 API 版本跟随 moby/moby/api
+// 模块（当前 1.57），而宿主机上可能装着老引擎（如 UOS 打包的 18.09，
+// 上限 1.39）。不协商的话 daemon 会直接拒绝：client version is too new，
+// 症状是整个 Docker 模块报「连接失败」，实际上连通性和权限都没问题。
+// 协商后客户端会在首次请求前探测 daemon 能力，把请求固定在双方都认的
+// 最低版本上，新引擎老引擎都兼容。
 func (s *Service) Client() (*client.Client, error) {
-	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv())
+	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv(),
+		client.WithAPIVersionNegotiation())
 	if err != nil {
 		logger.Error(`连接 Docker 引擎失败`, zap.Error(err))
 		return nil, err

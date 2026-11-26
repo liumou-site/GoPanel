@@ -43,13 +43,13 @@ func logStartupConfig(cfg *config.Config) {
 	)
 }
 
-// configHint 针对配置文件缺失场景给出可操作提示（纯环境变量驱动属预期，需提示可选项）。
+// configHint 针对配置文件缺失场景给出可操作提示（默认模板生成失败时的兜底说明）。
 func configHint(found bool) string {
 	if found {
 		return "配置文件已加载，环境变量仍可覆盖其中同名键"
 	}
-	return "未找到配置文件，全部配置来自环境变量（如需固定配置，请创建 " +
-		config.DefaultConfigFile + " 或设置 GOPANEL_CONFIG）"
+	return "配置文件缺失（默认生成失败），全部配置来自环境变量；主配置为 " +
+		config.EtcConfigFile + "，也可设置 GOPANEL_CONFIG 指定路径"
 }
 
 // logStartupSnapshot 输出启动相关环境变量的自检快照（敏感值脱敏）。

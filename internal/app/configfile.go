@@ -11,6 +11,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,6 +64,49 @@ func pickDefaultConfigFile(exists func(string) bool) string {
 func configFileExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info != nil && !info.IsDir()
+}
+
+// defaultConfigWriteProbe 默认配置文件写入探测（包级变量供单测注入）
+var defaultConfigWriteProbe = config.WriteDefaultConfig
+
+// ensureMainConfig 配置文件缺失时生成默认主配置（幂等），返回实际应加载的路径。
+//
+// 主配置固定在 /etc/gopanel/config.toml：缺省解析落到该路径而文件不存在时，
+// 启动前按默认模板自动生成（与 install.sh 生成内容同源：HTTPS 默认开启、
+// 默认 sqlite，数据文件写安装目录绝对路径）。该目录不可创建（/etc 只读、
+// 非 root）时回退安装目录相对路径 config/config.toml，仍失败则维持原路径，
+// 由 Load 按环境变量驱动继续（与「无配置文件形态」一致）。
+func ensureMainConfig(path string) string {
+	if configFileExists(path) {
+		return path
+	}
+	if err := writeDefaultConfigFor(path); err == nil {
+		_, _ = fmt.Fprintf(os.Stdout, "已生成默认配置文件：%s（HTTPS 默认开启；编辑后重启面板生效）\n", path)
+		return path
+	}
+	if path == config.EtcConfigFile {
+		if err := writeDefaultConfigFor(config.DefaultConfigFile); err == nil {
+			_, _ = fmt.Fprintf(os.Stdout, "%s 不可写，已生成默认配置文件：%s\n",
+				config.EtcConfigFile, config.DefaultConfigFile)
+			return config.DefaultConfigFile
+		}
+	}
+	return path
+}
+
+// writeDefaultConfigFor 组装 sqlite 绝对路径后生成默认配置。
+// 数据文件写「可执行文件真实所在目录」的 data/gopanel.db（软链解析后的安装目录），
+// 任意工作目录启动都读写同一个库；运行期数据目录一并就位（store 层建库依赖目录存在）。
+func writeDefaultConfigFor(path string) error {
+	sqliteFile := ""
+	if dir := executableDirProbe(); dir != "" {
+		sqliteFile = filepath.Join(dir, `data`, `gopanel.db`)
+		if err := os.MkdirAll(filepath.Dir(sqliteFile), 0o755); err != nil {
+			// 数据目录创建失败不阻断配置生成：路径留空时按内置相对默认值写入
+			sqliteFile = ""
+		}
+	}
+	return defaultConfigWriteProbe(path, sqliteFile)
 }
 
 // executableDirProbe 可执行文件真实所在目录探测（软链解析后，即安装目录；

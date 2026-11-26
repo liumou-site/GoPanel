@@ -29,6 +29,13 @@ func applyConfigDefaults(v *viper.Viper) {
 	v.SetDefault("statistics.share", true)
 	v.SetDefault("statistics.remote_url", DefaultStatisticsURL)
 	v.SetDefault("statistics.port", DefaultStatisticsPort)
+	// HTTPS 默认**强制开启**：面板端口直出 TLS，首次启动自动生成自建 CA 与
+	// 服务端证书（internal/service/tlscert）。只有显式写 tls_enable = false
+	// （或环境变量 GOPANEL_SERVER_TLS_ENABLE=false）才回 HTTP——配置缺失键
+	// 视为开启，外部反代 / 内网明文场景必须显式关闭。
+	v.SetDefault("server.tls_enable", true)
+	// HTTPS 下会话 Cookie 仅经加密通道传输（随 tls_enable 默认开启，同口径显式关闭）
+	v.SetDefault("server.cookie_secure", true)
 }
 
 // Load 加载配置文件并应用环境变量覆盖（GOPANEL_ 前缀，如 GOPANEL_DB_HOST）。

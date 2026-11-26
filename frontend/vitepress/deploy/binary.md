@@ -20,8 +20,8 @@ curl -fsSL https://cnb.cool/liumou178/GoPanel/-/git/raw/master/scripts/install.s
 > `cookie_secure = true`，安装完成打印的访问地址即 `https://`；证书由自建 CA
 > 签发（`data/tls/`），首次访问浏览器的「不受信任」提示属预期——导入 CA、
 > 切换自定义证书或改回 HTTP 见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)。
-> **升级不自动改配置**：已有配置缺少 `tls_enable` 时按原样保留（HTTP 运行），
-> 脚本会打印启用指引（加两行配置后 `gopanel -service restart`）。
+> **默认强制开启**：即使配置文件未写 `tls_enable` 键（或缺失时由主程序自动
+> 生成默认配置），HTTPS 也按开启处理；保持 HTTP 必须显式写 `tls_enable = false`。
 
 当前仓库尚无正式发布 tag 时，用开发版：
 

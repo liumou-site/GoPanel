@@ -41,12 +41,13 @@ go build -o GoPanel .
 跑起来：
 
 ```bash
-./GoPanel              # 默认监听 12395（会去读 config/config.toml，缺失则用环境变量/内置默认值）
+./GoPanel              # 默认监听 12395（主配置 /etc/gopanel/config.toml，缺失则自动生成默认模板）
 ./GoPanel -version     # 只看版本号
 ./GoPanel -h           # 看全部参数
 ```
 
-浏览器打开 <http://localhost:12395/>（本地源码运行默认 HTTP；写 `tls_enable = true` 可开 HTTPS），未初始化时会直接跳转安装向导。
+浏览器打开 <https://localhost:12395/>（HTTPS 默认开启，证书为自建 CA、浏览器提示
+不受信任属预期；写 `tls_enable = false` 可切回 HTTP），未初始化时会直接跳转安装向导。
 
 ## embed 在哪、为什么不用复制
 

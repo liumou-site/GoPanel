@@ -2,8 +2,9 @@
 //
 // 部署形态：
 //   - 环境变量（GOPANEL_*）优先于配置文件，可无配置文件启动
-//   - 宿主机：/etc/gopanel/config.toml 为缺省配置源（TOML 格式），
-//     /etc 不可写时安装脚本回退到安装目录 config/config.toml（相对工作目录）
+//   - 宿主机：/etc/gopanel/config.toml 为固定主配置（TOML 格式），缺失时
+//     程序在启动前按默认模板自动生成（见 defaults.go，HTTPS 默认开启）；
+//     /etc 不可写时回退到安装目录 config/config.toml（相对工作目录）
 //
 // 配置文件路径由入口解析（见 internal/app/cli.go）：
 // 环境变量 GOPANEL_CONFIG 优先于命令行参数 -config。
@@ -29,7 +30,8 @@ package config
 const (
 	// EtcConfigDir 宿主机系统配置目录（数据库等配置文件的标准存放位置）
 	EtcConfigDir = "/etc/gopanel"
-	// EtcConfigFile 宿主机系统配置文件（缺省配置源；由 install.sh 在安装时生成）
+	// EtcConfigFile 宿主机系统配置文件（固定主配置；缺失时程序启动前自动生成，
+	// 见 defaults.go 的 WriteDefaultConfig）
 	EtcConfigFile = EtcConfigDir + "/config.toml"
 	// DefaultConfigFile 「相对工作目录」配置文件（开发态与 /etc 不可写的
 	// 安装目录形态：仅当 /etc/gopanel/config.toml 不存在而该文件存在时使用）
@@ -103,14 +105,14 @@ type Server struct {
 	SiteHTTP int `mapstructure:"site_http_port"`
 	// SiteHTTPS 站点 HTTPS 端口（0 表示不单独监听）
 	SiteHTTPS int `mapstructure:"site_https_port"`
-	// TLSEnable 面板端口是否以 HTTPS 直出 TLS（默认 false，HTTP）。
-	// 开启后首次启动自动生成自建 CA 与服务端证书（data/tls/，见
-	// internal/service/tlscert），证书源可在后台「系统设置」切换；
+	// TLSEnable 面板端口是否以 HTTPS 直出 TLS（默认 true，HTTPS 强制开启）。
+	// 只有显式写 false 才回 HTTP；开启后首次启动自动生成自建 CA 与服务端证书
+	// （data/tls/，见 internal/service/tlscert），证书源可在后台「系统设置」切换；
 	// 环境变量：GOPANEL_SERVER_TLS_ENABLE。
 	TLSEnable bool `mapstructure:"tls_enable"`
 	// CookieSecure 会话 Cookie 是否仅经 HTTPS 传输。
-	// HTTPS 部署（外部反代终止 TLS）时应置 true，避免 Cookie 走明文；
-	// 默认 false（纯 HTTP/内网部署仍可用）。环境变量：GOPANEL_SERVER_COOKIE_SECURE。
+	// 默认 true（随 HTTPS 默认开启）；纯 HTTP / 内网部署需与 tls_enable = false
+	// 一同显式关闭。环境变量：GOPANEL_SERVER_COOKIE_SECURE。
 	CookieSecure bool `mapstructure:"cookie_secure"`
 }
 

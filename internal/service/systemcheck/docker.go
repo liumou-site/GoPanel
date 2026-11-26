@@ -43,6 +43,7 @@ func checkDocker(p *probe, mounts []mountEntry) []*Item {
 	root := dockerRootDir(p, cfg)
 	// 一条坏配置不该让整类失声：解析失败时仍按默认值往下判位置与用量。
 	return appendItem(nil, cfgItem,
+		dockerVersionItem(p),
 		dockerRootItem(root, mounts),
 		dockerUsageItem(p, root),
 		dockerLogItem(p, root),

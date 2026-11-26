@@ -33,6 +33,9 @@ var envBindings = []struct {
 	// 站点访问地址：域名 / 反代部署时安装完成后的打印地址取它，
 	// 不再用「网卡 IP + 端口」硬凑（那种地址在反代场景一律不通）
 	{[]string{EnvBaseURL}, "server.site_url"},
+	// 面板 HTTPS 直出与会话 Cookie 安全开关（默认开启；显式 false 才关闭）
+	{[]string{EnvServerTLSEnable}, "server.tls_enable"},
+	{[]string{EnvServerCookieSecure}, "server.cookie_secure"},
 	{[]string{"GOPANEL_DB_TYPE"}, "db.type"},
 	{[]string{"GOPANEL_DB_HOST"}, "db.host"},
 	{[]string{"GOPANEL_DB_PORT"}, "db.port"},

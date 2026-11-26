@@ -22,12 +22,25 @@ import (
 	"go.uber.org/zap"
 )
 
-// MinSupportedVersion 面板支持的最低 Docker 引擎版本。
+// MinSupportedMajor / MinSupportedMinor 面板支持的最低 Docker 引擎版本（18.09）。
 //
-// 26.0：IPv6 相关的网络行为（ip6tables 默认开启、ULA 前缀自动分配）都在 27
-// 定型，26 是本面板敢于「按版本下发配置」的起点。低于它的引擎，配置项的
-// 版本边界无法可靠判断 —— 与其给出可能是错的结论，不如明确不支持。
-const MinSupportedVersion = 26
+// 这个门槛只为两件事兜底：
+//
+//   - 客户端能力下限：API 版本协商把请求固定在 daemon 支持的最高版本上，
+//     18.09（API 1.39）是实测验证过、面板各查询/操作接口都能正常工作的
+//     最老引擎；再老的版本（API 1.30 之前）字段缺失面太大，不做承诺。
+//   - 兜底提示：引擎低到没有版本边界可言时，给用户一句明确的「请升级」，
+//     而不是放任各功能以零散报错的形式暴露。
+//
+// 历史说明：曾有 26.0 的门槛，是为「按版本下发 daemon.json 配置」设计的
+// 容器运行方案遗留。面板改为二进制宿主机运行后，配置项的版本边界已由
+// daemon_config_version.go 的逐项矩阵承担（每个字段各自标注引入 / 废弃 /
+// 移除版本，旧引擎上不认识的新字段会被逐项拦下），门槛无需再整体卡在 26，
+// 降为最老验证版本即可。
+const (
+	MinSupportedMajor = 18
+	MinSupportedMinor = 9
+)
 
 // DockerVersion 引擎版本（Major.Minor 两段即可判断配置项的引入 / 废弃边界）。
 //
@@ -127,16 +140,16 @@ func (s *Service) EngineVersion() (DockerVersion, error) {
 // checkMinVersion 校验引擎版本是否达到面板的最低要求。
 //
 // 返回 nil 的两种情况要分清：
-//   - 版本已知且 ≥ 26.0：合格；
+//   - 版本已知且 ≥ 18.09：合格；
 //   - 版本读不到（引擎不可达 / 解析失败）：**不拦**。配置页在引擎未就绪时
 //     仍要能编辑，此时给「未知」提示而不是硬拦，把判断权留给用户。
 func checkMinVersion(v DockerVersion, known bool) error {
 	if !known {
 		return nil
 	}
-	if v.AtLeast(MinSupportedVersion, 0) {
+	if v.AtLeast(MinSupportedMajor, MinSupportedMinor) {
 		return nil
 	}
-	return fmt.Errorf(`当前 Docker 版本 %s 低于面板支持的最低版本 %d.0，`+
-		`配置项版本边界无法可靠判断，请先升级 Docker`, v.String(), MinSupportedVersion)
+	return fmt.Errorf(`当前 Docker 版本 %s 低于面板支持的最低版本 %d.%d，`+
+		`请先升级 Docker`, v.String(), MinSupportedMajor, MinSupportedMinor)
 }

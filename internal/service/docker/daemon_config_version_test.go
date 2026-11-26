@@ -143,11 +143,11 @@ func TestAnnotateVersionSupportUnknownVersion(t *testing.T) {
 // TestAnnotateVersionSupportTooLow 低于最低版本时给出明确结论。
 func TestAnnotateVersionSupportTooLow(t *testing.T) {
 	status := &DaemonStatus{Items: []ItemStatus{{Key: `storage-driver`}}}
-	annotateVersionSupport(status, `25.0.5`)
+	annotateVersionSupport(status, `17.12.1`)
 	if status.VersionSupported {
-		t.Fatal("25.0.5 应被判为低于最低支持版本")
+		t.Fatal("17.12.1 应被判为低于最低支持版本")
 	}
-	if status.EngineVersion != `25.0.5` {
+	if status.EngineVersion != `17.12.1` {
 		t.Fatalf("引擎版本原文应保留: %q", status.EngineVersion)
 	}
 }

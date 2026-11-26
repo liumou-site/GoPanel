@@ -142,7 +142,9 @@ func run(opts Options) int {
 	bootstrap.Apply()
 
 	// ---------- 2. 环境变量优先：覆盖命令行参数 ----------
-	confFile := resolveConfigFile(opts.Config)
+	// 主配置固定 /etc/gopanel/config.toml：缺失时在此生成（版本 / 服务管理等
+	// 子命令同样受益——装完即有配置，-install 打印的访问地址能取到 HTTPS 协议头）
+	confFile := ensureMainConfig(resolveConfigFile(opts.Config))
 	if handled, code := runCommandModes(opts, confFile); handled {
 		return code
 	}

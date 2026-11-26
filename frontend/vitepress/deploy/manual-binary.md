@@ -29,24 +29,21 @@ chmod +x GoPanel-linux-amd64
 ./GoPanel-linux-amd64
 ```
 
-默认监听 `12395` 端口，浏览器访问 <http://localhost:12395/>（手动运行不带
-安装脚本的生成配置，默认 HTTP；在配置 `[server]` 段写 `tls_enable = true`
-与 `cookie_secure = true` 后重启即切换 HTTPS——首次启动自动生成自建 CA
-证书，见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)）。
+默认监听 `12395` 端口。**HTTPS 默认开启**：主配置 `/etc/gopanel/config.toml`
+缺失时程序会在启动前自动按默认模板生成（含 `tls_enable = true` 与
+`cookie_secure = true`），首次启动自动生成自建 CA 证书（`data/tls/`），
+浏览器首次访问的「不受信任」提示属预期，见 [HTTPS 与自建 CA 信任](/deploy/ca-trust)；
+改 `tls_enable = false` 并重启即回 HTTP。
 
-**默认数据库是 SQLite**：不写任何配置也能起服务，数据文件落在工作目录的
-`data/gopanel.db`（首次启动自动创建），无需安装 MySQL / PostgreSQL。
+**默认数据库是 SQLite**：生成的配置把数据文件写在**可执行文件所在目录**的
+`data/gopanel.db`（绝对路径，任意工作目录启动都读写同一个库），首次启动自动创建，
+无需安装 MySQL / PostgreSQL。
 
-## 配置文件（可选）
+## 配置文件
 
-宿主机直接部署使用 **TOML** 格式配置；只在需要改端口或换成 MySQL / PostgreSQL 时才需要：
-
-```bash
-cp config/config.toml.sample config/config.toml
-vim config/config.toml
-```
-
-程序启动时自动识别 `config/config.toml`；也可以用 `-c=` / `GOPANEL_CONFIG` 指定其它路径。
+宿主机直接部署使用 **TOML** 格式配置，主配置固定在 **`/etc/gopanel/config.toml`**：
+缺失时程序启动前自动生成，之后手工编辑即可（改完重启生效）。
+也可以用 `-c=` / `GOPANEL_CONFIG` 指定其它路径（指定的路径缺失时同样自动生成）。
 全部参数均可由环境变量提供（`GOPANEL_DB_TYPE` 未设置时默认 SQLite），配置文件为可选。
 
 ## 常用命令

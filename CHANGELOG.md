@@ -1,5 +1,25 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-26 主配置 /etc/gopanel/config.toml 运行时自动生成，HTTPS 默认强制开启
+
+1. 需求：裸二进制部署（不经 install.sh）时 `/etc/gopanel/` 为空、无配置文件，
+   面板按 HTTP 起服务且没有任何配置落点，排障时无从下手。
+2. 运行时自动生成：配置文件缺失时，主程序在启动前按默认模板生成
+   `/etc/gopanel/config.toml`（与 install.sh 生成内容同源：HTTPS 默认开启、
+   默认 sqlite，数据文件写安装目录 `data/gopanel.db` 绝对路径，不受工作目录影响）。
+   `/etc` 不可写时回退安装目录 `config/config.toml`；`-c` / `GOPANEL_CONFIG`
+   指定的路径缺失时同样自动生成。生成动作幂等，已存在的配置永不覆盖。
+3. HTTPS 强制默认开启：`server.tls_enable` / `server.cookie_secure` 内置默认值
+   改为 **true**（此前 false）——只有显式写 `tls_enable = false`（配置文件或
+   `GOPANEL_SERVER_TLS_ENABLE=false`）才回 HTTP，配置缺失键视为开启。
+   行为变更提示：既有 HTTP 部署（旧配置没写该键）升级后会切到 HTTPS，
+   浏览器首次访问出现证书不受信任提示属预期（导入 `data/tls/ca.crt` 消除）；
+   保持 HTTP 必须显式关闭。补齐两个键的环境变量接线（此前文档声明了
+   `GOPANEL_SERVER_TLS_ENABLE` 但实际未接线）。
+4. 安装完成输出修正：`-install` 打印的访问地址协议头跟随生效配置（无配置时
+   先生成再读），不再出现「实际 HTTPS 打印 http://」；install.sh 的
+   `panel_tls` 判定与旧配置升级提示同步改为「未写键 = 默认开启」口径。
+
 ### 2026-11-24 首页卡片密度调整，体检与网络并排，新增 AI 资产统计
 
 1. 统计卡片瘦身：网格最小列宽 240→190、间距 16→12；卡内边距收紧、图标 32→22、

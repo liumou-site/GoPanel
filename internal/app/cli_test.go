@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,7 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 )
 
-// cli_test.go 配置文件路径解析测试（对应 cli.go 的 resolveConfigFile）。
+// cli_test.go 配置文件路径解析测试（对应 configfile.go 的 resolveConfigFile）。
 
 // ---------- 配置文件路径解析（环境变量优先于命令行） ----------
 
@@ -72,6 +73,82 @@ func TestResolveConfigFileEnvWinsOverCli(t *testing.T) {
 	t.Setenv(config.EnvConfigFile, "/data/env.toml")
 	if got := resolveConfigFile("/cli/cli.toml"); got != "/data/env.toml" {
 		t.Fatalf("GOPANEL_CONFIG 应优先于命令行: %q", got)
+	}
+}
+
+// ---------- 默认主配置生成（ensureMainConfig） ----------
+
+// TestEnsureMainConfigExisting 已存在的配置原样返回，不触发生成
+func TestEnsureMainConfigExisting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("# keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	origin := defaultConfigWriteProbe
+	defaultConfigWriteProbe = func(p, db string) error { calls++; return nil }
+	t.Cleanup(func() { defaultConfigWriteProbe = origin })
+	if got := ensureMainConfig(path); got != path {
+		t.Fatalf("已有配置应原样返回: %q", got)
+	}
+	if calls != 0 {
+		t.Fatal("已存在的配置不应触发生成")
+	}
+}
+
+// TestEnsureMainConfigMissing 缺失时生成到解析路径（含 sqlite 绝对路径重锚）
+func TestEnsureMainConfigMissing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "etc", "gopanel", "config.toml")
+	installDir := t.TempDir()
+	origin := executableDirProbe
+	executableDirProbe = func() string { return installDir }
+	t.Cleanup(func() { executableDirProbe = origin })
+
+	if got := ensureMainConfig(path); got != path {
+		t.Fatalf("应生成到解析路径: %q, got %q", path, got)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("默认配置未落盘: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDB := filepath.Join(installDir, "data", "gopanel.db")
+	if !strings.Contains(string(data), wantDB) {
+		t.Fatalf("生成的配置应包含 sqlite 绝对路径 %s\n实际内容:\n%s", wantDB, data)
+	}
+}
+
+// TestEnsureMainConfigEtcFallback /etc 不可写时回退安装目录相对路径
+func TestEnsureMainConfigEtcFallback(t *testing.T) {
+	var wrote []string
+	origin := defaultConfigWriteProbe
+	defaultConfigWriteProbe = func(p, db string) error {
+		wrote = append(wrote, p)
+		if p == config.EtcConfigFile {
+			return fmt.Errorf("permission denied")
+		}
+		return nil
+	}
+	t.Cleanup(func() { defaultConfigWriteProbe = origin })
+
+	if got := ensureMainConfig(config.EtcConfigFile); got != config.DefaultConfigFile {
+		t.Fatalf("/etc 不可写应回退 %q, got %q", config.DefaultConfigFile, got)
+	}
+	if len(wrote) != 2 || wrote[0] != config.EtcConfigFile || wrote[1] != config.DefaultConfigFile {
+		t.Fatalf("生成尝试顺序不符: %v", wrote)
+	}
+}
+
+// TestEnsureMainConfigAllFail 全部落点不可写时维持原路径（由 Load 走环境变量驱动）
+func TestEnsureMainConfigAllFail(t *testing.T) {
+	origin := defaultConfigWriteProbe
+	defaultConfigWriteProbe = func(p, db string) error { return fmt.Errorf("permission denied") }
+	t.Cleanup(func() { defaultConfigWriteProbe = origin })
+
+	if got := ensureMainConfig(config.EtcConfigFile); got != config.EtcConfigFile {
+		t.Fatalf("全部失败应维持原路径: %q", got)
 	}
 }
 

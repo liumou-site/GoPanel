@@ -37,19 +37,29 @@ func printAccessURLs(out io.Writer) {
 	}
 }
 
-// accessTLS 面板是否以 HTTPS 直出：决定打印地址的协议头（配置读不到按 HTTP）。
+// accessConfig -install 等命令读取面板配置：主配置缺失时先按默认模板生成
+// （ensureMainConfig），让安装完成打印的访问地址直接取到 HTTPS 协议头与真实端口。
+// 读取失败按 nil 处理（调用方回退内置默认值），安装输出不因配置问题中断。
+func accessConfig() *config.Config {
+	cfg, err := config.Load(ensureMainConfig(resolveConfigFile("")))
+	if err != nil {
+		return nil
+	}
+	return cfg
+}
+
+// accessTLS 面板是否以 HTTPS 直出：决定打印地址的协议头（配置读不到按默认开启）。
 func accessTLS() bool {
-	cfg, err := config.Load(resolveConfigFile(""))
-	return err == nil && cfg != nil && cfg.Server.TLSEnable
+	cfg := accessConfig()
+	return cfg != nil && cfg.Server.TLSEnable
 }
 
 // accessPort 面板监听端口：配置读不到时用内置默认端口（12395）。
 func accessPort() int {
-	cfg, err := config.Load(resolveConfigFile(""))
-	if err != nil || cfg == nil || cfg.Server.Port <= 0 {
-		return config.DefaultPort
+	if cfg := accessConfig(); cfg != nil && cfg.Server.Port > 0 {
+		return cfg.Server.Port
 	}
-	return cfg.Server.Port
+	return config.DefaultPort
 }
 
 // accessSiteURL 显式配置的站点地址（域名 / 反代部署）：环境变量优先，其次配置文件。
@@ -58,9 +68,8 @@ func accessSiteURL() string {
 	if v := strings.TrimSpace(os.Getenv(envBaseURL)); v != "" {
 		return v
 	}
-	cfg, err := config.Load(resolveConfigFile(""))
-	if err != nil || cfg == nil {
-		return ""
+	if cfg := accessConfig(); cfg != nil {
+		return cfg.Server.SiteURL
 	}
-	return cfg.Server.SiteURL
+	return ""
 }

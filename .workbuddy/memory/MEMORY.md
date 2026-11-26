@@ -28,6 +28,12 @@ go vet ./internal/... ./cmd/gopanel/ ./frontend/embed/ ./tool/checkline/ ./tool/
 go run ./tool/checkline internal cmd frontend/embed
 ```
 
+## Docker 版本兼容口径（2026-11-26 定）
+
+- Docker 客户端必须开 API 版本协商（`client.WithAPIVersionNegotiation()`，`internal/service/docker/client.go`），否则低版本 daemon 报「client version too new」伪装成连接失败。
+- 最低接管版本 **18.09**（`MinSupportedMajor/Minor`，docker_version.go）：原 26 门槛是容器运行方案遗留，面板改二进制宿主机运行后由 optionVersions 逐项矩阵承担版本边界。
+- 体检（systemcheck）口径：**<26 报 warning「版本过低」并建议升级到 26+**（官方 docker-ce 仓库），<18.09 点名低于面板最低支持版本；daemon 未跑/版本解析失败不产出条目。
+
 ## 本机环境注意
 
 - Git Bash 的 PATH 被裁剪：bash 命令前加 `export PATH="/usr/bin:/bin:/c/Windows/System32:$PATH";`。

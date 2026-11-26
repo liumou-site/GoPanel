@@ -4,15 +4,9 @@
 
 ## 用法
 
-缺省配置源为 `/etc/gopanel/config.toml`（install.sh 安装时自动生成，sqlite
-数据文件为绝对路径）；旧安装的 `config/config.toml`（相对工作目录）兼容回退。
-开发态可直接复制示例文件到工作目录：
-
-```bash
-cp config/config.toml.sample config/config.toml
-vim config/config.toml       # 按需修改
-./GoPanel                    # 未装 /etc 配置时自动识别工作目录的 config/config.toml
-```
+主配置固定为 `/etc/gopanel/config.toml`：**缺失时程序在启动前自动按默认模板
+生成**（HTTPS 默认开启，sqlite 数据文件为安装目录绝对路径），之后手工编辑即可；
+`/etc` 不可写时回退到工作目录的 `config/config.toml`（相对路径）。
 
 自定义路径：
 
@@ -22,6 +16,8 @@ vim config/config.toml       # 按需修改
 GOPANEL_CONFIG=/etc/gopanel/config.toml ./GoPanel
 ```
 
+指定的路径缺失时同样自动生成默认模板。
+
 ## 示例
 
 ```toml
@@ -30,6 +26,9 @@ GOPANEL_CONFIG=/etc/gopanel/config.toml ./GoPanel
 port = 12395                # 等价 GOPANEL_PORT / GOPANEL_SERVER_PORT
 site_url = ""               # 站点访问地址（域名 / 反代部署填 https://panel.example.com），
                             # 仅用于「安装完成后打印访问地址」，等价 GOPANEL_BASE_URL
+tls_enable = true           # 面板端口 HTTPS 直出（默认开启，显式 false 才关），
+                            # 首启自动生成自建 CA 证书；等价 GOPANEL_SERVER_TLS_ENABLE
+cookie_secure = true        # HTTPS 下会话 Cookie 仅经加密通道传输（默认开启）
 
 # ---------- 数据库连接 ----------
 [db]
