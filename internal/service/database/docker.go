@@ -15,17 +15,18 @@ import (
 	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/client"
 	"go.uber.org/zap"
 )
 
-// newDockerClient 建立 Docker 客户端（默认 /var/run/docker.sock，DOCKER_HOST 可覆盖）。
+// newDockerClient 建立容器引擎客户端（与容器管理域共用一个端点工厂）。
 func newDockerClient() (*client.Client, error) {
-	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv())
+	cli, _, err := dockersvc.NewRuntimeClient()
 	if err != nil {
-		logger.Error(`连接 Docker 引擎失败`, zap.Error(err))
+		logger.Error(`连接容器引擎失败`, zap.Error(err))
 		return nil, err
 	}
 	return cli, nil

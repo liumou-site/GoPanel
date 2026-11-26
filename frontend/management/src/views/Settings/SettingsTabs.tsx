@@ -2,6 +2,7 @@
 import { Tabs } from "antd";
 import AccessTab from "./AccessTab";
 import ApiKeyTab from "./ApiKeyTab";
+import ContainerEngineTab from "./ContainerEngineTab";
 import DataShareTab from "./DataShareTab";
 import DnsTab from "./DnsTab";
 import HostsTab from "./HostsTab";
@@ -25,6 +26,11 @@ export default function SettingsTabs() {
         { key: "dns", label: "自定义 DNS", children: <DnsTab /> },
         { key: "hosts", label: "Hosts 解析", children: <HostsTab /> },
         { key: "image-mirror", label: "镜像站", children: <ImageMirrorTab /> },
+        {
+          key: "container-engine",
+          label: "容器引擎",
+          children: <ContainerEngineTab />,
+        },
         { key: "proxy", label: "代理地址", children: <ProxyTab /> },
         { key: "login-bg", label: "登录背景", children: <LoginBgTab /> },
         { key: "apikey", label: "API 密钥", children: <ApiKeyTab /> },

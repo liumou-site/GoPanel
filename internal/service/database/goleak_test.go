@@ -1,5 +1,5 @@
-// goleak_test.go 数据库包 goroutine 泄露门禁：监控采集与终端会话都会起协程，
-// 测试结束时必须只剩已知的常驻清理循环。
+// goleak_test.go 数据库包 goroutine 泄露门禁：监控采集、容器内命令执行与终端会话
+// 都会起协程，测试结束时必须只剩已知的常驻清理循环。
 package database
 
 import (

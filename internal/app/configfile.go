@@ -77,7 +77,7 @@ var defaultConfigWriteProbe = config.WriteDefaultConfig
 // 非 root）时回退安装目录相对路径 config/config.toml，仍失败则维持原路径，
 // 由 Load 按环境变量驱动继续（与「无配置文件形态」一致）。
 func ensureMainConfig(path string) string {
-	if configFileExists(path) {
+	if configExistsProbe(path) {
 		return path
 	}
 	if err := writeDefaultConfigFor(path); err == nil {
@@ -101,7 +101,7 @@ func writeDefaultConfigFor(path string) error {
 	sqliteFile := ""
 	if dir := executableDirProbe(); dir != "" {
 		sqliteFile = filepath.Join(dir, `data`, `gopanel.db`)
-		if err := os.MkdirAll(filepath.Dir(sqliteFile), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(sqliteFile), 0o755); err != nil { // #nosec G301 -- 数据目录沿用安装约定 0755，服务账号需可读写
 			// 数据目录创建失败不阻断配置生成：路径留空时按内置相对默认值写入
 			sqliteFile = ""
 		}

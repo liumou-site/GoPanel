@@ -7,3 +7,4 @@ export * from "./network";
 export * from "./volume";
 export * from "./daemon";
 export * from "./daemon_config";
+export * from "./kiri_config";

@@ -33,6 +33,9 @@ type daemonRestartRequest struct {
 // @Failure 400 {object} response.Body "确认文案不匹配"
 // @Router /manager/docker/daemon_restart [post]
 func (h *Handler) DaemonRestart(c *gin.Context) {
+	if !requireDockerOnly(c) {
+		return
+	}
 	var req daemonRestartRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		_ = c.Error(err)
@@ -61,5 +64,8 @@ func (h *Handler) DaemonRestart(c *gin.Context) {
 // @Success 200 {object} response.Body "返回 lines / source / line_count"
 // @Router /manager/docker/daemon_logs [get]
 func (h *Handler) DaemonLogs(c *gin.Context) {
+	if !requireDockerOnly(c) {
+		return
+	}
 	response.OK(c, h.svc.DaemonServiceLogs())
 }

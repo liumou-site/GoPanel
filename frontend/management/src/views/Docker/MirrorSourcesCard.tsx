@@ -32,11 +32,14 @@ import buildMirrorColumns, { usableMirrorSource } from "./MirrorSourcesColumns";
 export default function MirrorSourcesCard({
   onApplied,
   onPanelMirrorChange,
+  dockerOnly = true,
 }: {
   /** 应用系统加速后回调（供 ConfigTab 刷新 daemon 配置） */
   onApplied?: () => void;
   /** 面板加速地址变化（应用 / 清除后）时回传，供标签页标题同步 */
   onPanelMirrorChange?: (mirror: string) => void;
+  /** Kiri 模式下隐藏 daemon.json 系统加速入口 */
+  dockerOnly?: boolean;
 }) {
   const { message, modal } = App.useApp();
   const [view, setView] = useState<DockerMirrorSourcesView | null>(null);
@@ -194,6 +197,7 @@ export default function MirrorSourcesCard({
         <MirrorCurrentStatus
           panelMirror={view?.panel_mirror ?? ""}
           systemMirrors={view?.system_mirrors ?? []}
+          showSystem={dockerOnly}
           strategy={view?.pull_strategy ?? "parallel"}
           savingStrategy={savingStrategy}
           onClearPanel={clearPanel}
@@ -216,27 +220,33 @@ export default function MirrorSourcesCard({
 
         <MirrorRawResponse view={view} ifaceError={ifaceError} />
 
-        <Space>
-          <Button
-            type="primary"
-            icon={<ThunderboltOutlined />}
-            disabled={selected.length === 0}
-            onClick={() =>
-              setSystemTargets(
-                (view?.items ?? [])
-                  .filter((r) => selected.includes(r.url))
-                  .map((r) => r.url),
-              )
-            }
-          >
-            应用所选为系统加速（{selected.length}）
-          </Button>
-          {selected.length > 0 && (
-            <Button size="small" type="link" onClick={() => setSelected([])}>
-              取消选择
+        {dockerOnly ? (
+          <Space>
+            <Button
+              type="primary"
+              icon={<ThunderboltOutlined />}
+              disabled={selected.length === 0}
+              onClick={() =>
+                setSystemTargets(
+                  (view?.items ?? [])
+                    .filter((r) => selected.includes(r.url))
+                    .map((r) => r.url),
+                )
+              }
+            >
+              应用所选为系统加速（{selected.length}）
             </Button>
-          )}
-        </Space>
+            {selected.length > 0 && (
+              <Button size="small" type="link" onClick={() => setSelected([])}>
+                取消选择
+              </Button>
+            )}
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">
+            Kiri 模式：请在「配置」Tab 中修改镜像源（保存后自动热加载）。
+          </Typography.Text>
+        )}
       </Space>
 
       {systemTargets !== null && (

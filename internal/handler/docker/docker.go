@@ -66,6 +66,9 @@ func New(svc *dockersvc.Service) *Handler {
 
 // Register 注册路由（需登录）。按资源域分组注册，见各 register*Routes。
 func (h *Handler) Register(g *gin.RouterGroup) {
+	g.GET(`runtime`, h.Runtime)
+	g.GET(`kiri_config`, h.KiriConfigGet)
+	g.PUT(`kiri_config`, h.KiriConfigSave)
 	h.registerContainerRoutes(g)
 	h.registerImageRoutes(g)
 	h.registerInfraRoutes(g)

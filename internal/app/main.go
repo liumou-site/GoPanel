@@ -46,6 +46,7 @@ import (
 	"cnb.cool/liumou178/GoPanel/internal/server"
 	desktopsvc "cnb.cool/liumou178/GoPanel/internal/service/desktop"
 	"cnb.cool/liumou178/GoPanel/internal/service/safeentry"
+	dockersettings "cnb.cool/liumou178/GoPanel/internal/service/settings/docker"
 	storeSvc "cnb.cool/liumou178/GoPanel/internal/service/store"
 	"cnb.cool/liumou178/GoPanel/internal/service/sysconfig/configsync"
 	"cnb.cool/liumou178/GoPanel/internal/service/upgrade"
@@ -170,6 +171,8 @@ func run(opts Options) int {
 	if !ok {
 		return 1
 	}
+	// 容器引擎默认端点来自 [container_engine]，KV 中已保存的设置优先。
+	dockersettings.SetRuntimeDefaults(cfg.ContainerEngine.Endpoint, cfg.ContainerEngine.Type)
 
 	// 自动生成主 Caddyfile（幂等，已存在则不覆盖）：面板托管的 caddy 配置目录，
 	// 独立 Caddy 容器模式把该目录挂载为 /etc/caddy 并以 --watch 运行，

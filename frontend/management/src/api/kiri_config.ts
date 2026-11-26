@@ -1,0 +1,24 @@
+/** Kiri 引擎专属配置 API（仅 Kiri 模式下可用） */
+
+import { request } from "@/api/client";
+import type {
+  KiriConfig,
+  SaveKiriConfigParams,
+} from "@/types/docker/kiri_config";
+
+/** 读取 Kiri 镜像源与不安全仓库配置 */
+export function getKiriConfig() {
+  return request<KiriConfig>({
+    url: "/manager/docker/kiri_config",
+    method: "GET",
+  });
+}
+
+/** 保存 Kiri 配置（Kiri 自动热加载，无需重启） */
+export function saveKiriConfig(data: SaveKiriConfigParams) {
+  return request<KiriConfig>({
+    url: "/manager/docker/kiri_config",
+    method: "PUT",
+    data,
+  });
+}

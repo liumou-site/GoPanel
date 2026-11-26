@@ -1,6 +1,36 @@
 # 容器管理
 
-内置 Docker 图形化管理，覆盖容器 / 镜像 / 网络 / 卷，并支持**把容器导出成 compose 配置**。
+内置容器图形化管理，覆盖容器 / 镜像 / 网络 / 卷，并支持**把容器导出成 compose 配置**。
+默认连接本机 Docker，也可切换到 Kiri（Docker Engine API 兼容运行时）来纳管其容器。
+
+## 纳管 Kiri 容器
+
+Kiri 提供 Docker Engine API，面板沿用同一套容器 / 镜像 / 网络 / 卷界面，不新增私有协议。
+Linux 上建议保留 Docker 默认 context，只为 CLI 补一个 Kiri context：
+
+```bash
+# 以 Debian amd64 为例：校验后安装（0.2.x 为 beta，生产请自行评估）
+curl -fsSL https://download.runkiri.com/kiri_0.2.2_amd64.deb -o kiri.deb
+curl -fsSL https://download.runkiri.com/SHA256SUMS-linux -o SHA256SUMS-linux
+sha256sum -c --ignore-missing SHA256SUMS-linux
+sudo dpkg -i kiri.deb && sudo systemctl enable --now kiri
+docker context create kiri --docker host=unix:///run/kiri/docker.sock
+docker --context kiri version   # 不影响默认 docker context
+```
+
+在「系统设置 → 容器引擎」选择 Kiri 预设（`unix:///run/kiri/docker.sock`）并保存，
+保存前会做一次连通性探测；切换后面板立即刷新概览缓存，无需重启或改环境变量。
+优先级：`DOCKER_HOST` 环境变量 > 系统设置中的端点 > `config.toml` 的 `[container_engine]` 默认值。
+
+注意：
+
+- `kiri` 用户组等同 root，面板进程需能读写 `/run/kiri/docker.sock`；不要随意把普通用户加组。
+- Kiri 不读 Docker 的 `/etc/docker/daemon.json`。Kiri 模式下「配置」Tab 显示的是 Kiri 专属配置：
+  镜像源（`registry-mirrors`）与不安全仓库（`insecure-registries`），保存即写入 daemon 服务的
+  `~/.kiri/daemon.json` 并自动热加载；Docker 的 daemon.json 配置与安全重启入口会被隐藏，服务端也会拒绝直接调用。
+  Docker 模式下则只显示原有的 daemon.json 配置，不显示 Kiri 专属项。
+- 与 Docker 同时运行时，若 Kiri 容器网络异常（容器内 DNS / ICMP 失败），检查 `DOCKER-USER`
+  iptables 链是否拦截了 `kiri0` / `kiri+` 网桥，按需放行。
 
 ## 容器
 

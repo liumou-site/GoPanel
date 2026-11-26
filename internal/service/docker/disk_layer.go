@@ -40,9 +40,9 @@ type SpaceResult struct {
 func realImageSizes() (map[string]ImageSize, bool) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv())
+	cli, _, err := NewRuntimeClient()
 	if err != nil {
-		logger.Warn(`连接 Docker 引擎失败，无法统计镜像真实占用`, zap.Error(err))
+		logger.Warn(`连接容器引擎失败，无法统计镜像真实占用`, zap.Error(err))
 		return nil, false
 	}
 	result, err := cli.ImageList(ctx, client.ImageListOptions{SharedSize: true})
@@ -69,9 +69,9 @@ func realImageSizes() (map[string]ImageSize, bool) {
 func layerSpace() (int64, bool) {
 	ctx, cancel := withTimeout(spaceTimeout)
 	defer cancel()
-	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv())
+	cli, _, err := NewRuntimeClient()
 	if err != nil {
-		logger.Warn(`连接 Docker 引擎失败，无法统计分层占用`, zap.Error(err))
+		logger.Warn(`连接容器引擎失败，无法统计分层占用`, zap.Error(err))
 		return 0, false
 	}
 	du, err := cli.DiskUsage(ctx, client.DiskUsageOptions{})

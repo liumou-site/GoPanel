@@ -8,6 +8,7 @@
 //   - API 密钥：见 apikeys.go
 //   - 登录背景：见 login_bg.go（配置 / 上传图片 / 清除）
 //   - 镜像站：见 image_mirror.go（面板拉取镜像时的自定义镜像站）
+//   - 容器引擎：见 container_engine.go（Docker / Kiri 端点切换）
 //   - 商店设置：见 store_settings.go（安装端口默认值 / 版本列表展示数量）
 //   - 代理地址：见 proxy.go（面板对外请求统一走代理，见 internal/pkg/httpx）
 //   - 运行日志：见 log_export.go（目录现状 + 一键导出 ZIP）
@@ -37,6 +38,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.POST(`/dns/test`, h.DnsTest)
 	g.GET(`/image_mirror`, h.ImageMirrorGet)
 	g.POST(`/image_mirror`, h.ImageMirrorSave)
+	g.GET(`/container_engine`, h.ContainerEngineGet)
+	g.POST(`/container_engine`, h.ContainerEngineSave)
+	g.POST(`/container_engine/probe`, h.ContainerEngineProbe)
 	g.GET(`/store`, h.StoreSettingsGet)
 	g.POST(`/store`, h.StoreSettingsSave)
 	g.GET(`/proxy`, h.ProxyGet)

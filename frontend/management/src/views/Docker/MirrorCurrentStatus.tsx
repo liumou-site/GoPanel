@@ -6,6 +6,7 @@ const { Text } = Typography;
 export default function MirrorCurrentStatus({
   panelMirror,
   systemMirrors,
+  showSystem = true,
   strategy,
   savingStrategy,
   onClearPanel,
@@ -16,6 +17,8 @@ export default function MirrorCurrentStatus({
   panelMirror: string;
   /** 当前系统加速 daemon.json registry-mirrors（空表示未配置） */
   systemMirrors: string[];
+  /** 是否展示系统加速（Kiri 模式隐藏） */
+  showSystem?: boolean;
   /** 面板拉取策略：parallel（并行多站，默认）/ serial（串行兜底） */
   strategy: string;
   /** 策略保存中 */
@@ -42,21 +45,25 @@ export default function MirrorCurrentStatus({
         ) : (
           <Tag>未启用（拉取直连）</Tag>
         )}
-        <Text type="secondary">系统加速：</Text>
-        {systemMirrors?.length ? (
+        {showSystem ? (
           <>
-            {systemMirrors.map((m) => (
-              <Tag key={m} color="blue">
-                {m}
-              </Tag>
-            ))}
-            <Button size="small" type="link" onClick={onClearSystem}>
-              清除
-            </Button>
+            <Text type="secondary">系统加速：</Text>
+            {systemMirrors?.length ? (
+              <>
+                {systemMirrors.map((m) => (
+                  <Tag key={m} color="blue">
+                    {m}
+                  </Tag>
+                ))}
+                <Button size="small" type="link" onClick={onClearSystem}>
+                  清除
+                </Button>
+              </>
+            ) : (
+              <Tag>未配置（daemon.json 无 registry-mirrors）</Tag>
+            )}
           </>
-        ) : (
-          <Tag>未配置（daemon.json 无 registry-mirrors）</Tag>
-        )}
+        ) : null}
       </Space>
       <Space wrap>
         <Text type="secondary">拉取方式：</Text>

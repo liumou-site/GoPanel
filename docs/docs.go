@@ -9121,6 +9121,64 @@ const docTemplate = `{
                 }
             }
         },
+        "/manager/docker/kiri_config": {
+            "get": {
+                "description": "读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "Kiri 引擎配置",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "写入 registry-mirrors 与 insecure-registries，保留文件中其它字段",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "更新 Kiri 引擎配置",
+                "parameters": [
+                    {
+                        "description": "Kiri 配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.SaveKiriConfigRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/manager/docker/log_stream": {
             "get": {
                 "description": "通过一次性票据建立 WebSocket 通道，下发 JSON 配置（type/container/compose/tail/since/until/timestamps/follow）后持续接收日志帧（start/line/error/end）",
@@ -9740,6 +9798,26 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "仓库不存在",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/docker/runtime": {
+            "get": {
+                "description": "返回当前生效的引擎端点、类型、版本、连通状态与 Docker 专属能力开关",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "docker"
+                ],
+                "summary": "容器引擎运行状态",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -11080,6 +11158,91 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/container_engine": {
+            "get": {
+                "description": "返回面板纳管容器时使用的 Docker Engine API 兼容端点与引擎类型",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "容器引擎设置查询",
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "保存后新端点立即生效；留空恢复默认 Docker 端点。端点仅限 unix:///绝对路径 或 tcp://主机:端口",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "保存容器引擎设置",
+                "parameters": [
+                    {
+                        "description": "请求体",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/docker.SaveRuntimeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "操作成功",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "400": {
+                        "description": "端点或引擎类型不合法",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/manager/settings/container_engine/probe": {
+            "post": {
+                "description": "对指定端点做一次 Ping/版本探测；留空表示测试当前生效端点",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "测试容器引擎连接",
+                "parameters": [
+                    {
+                        "description": "待测试端点（可为空）",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/docker.SaveRuntimeRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -20102,10 +20265,40 @@ const docTemplate = `{
                 }
             }
         },
+        "docker.SaveKiriConfigRequest": {
+            "type": "object",
+            "properties": {
+                "insecure_registries": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "registry_mirrors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "docker.SavePullStrategyRequest": {
             "type": "object",
             "properties": {
                 "strategy": {
+                    "type": "string"
+                }
+            }
+        },
+        "docker.SaveRuntimeRequest": {
+            "type": "object",
+            "properties": {
+                "endpoint": {
+                    "description": "Endpoint 引擎地址；留空表示恢复默认 Docker 端点。",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind 引擎类型；留空时按端点路径推断。",
                     "type": "string"
                 }
             }

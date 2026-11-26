@@ -148,6 +148,17 @@ share = true
 # 等价环境变量 GOPANEL_STATISTICS_REMOTE_URL。
 remote_url = "https://statistics.gopanel.liumou.site"
 
+# ---------- 容器引擎 ----------
+# 面板纳管容器时连接哪个 Docker Engine API 兼容端点。
+# 这里只是默认值；「系统设置 → 容器引擎」保存的值优先于本段，
+# DOCKER_HOST 环境变量优先于两者（保留旧部署行为）。
+[container_engine]
+# docker（原生 Docker）或 kiri（Docker API 兼容的 Kiri 引擎）
+type = "docker"
+# Kiri 在 Linux 上通常暴露 unix:///run/kiri/docker.sock
+# 等价环境变量 GOPANEL_CONTAINER_ENGINE_TYPE / GOPANEL_CONTAINER_ENGINE_ENDPOINT
+endpoint = "unix:///var/run/docker.sock"
+
 # ---------- 系统 ----------
 [sys]
 env = "prod"          # 运行模式 prod / dev（等价 GOPANEL_ENV / GOPANEL_SYS_ENV）

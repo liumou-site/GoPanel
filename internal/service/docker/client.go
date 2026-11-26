@@ -40,20 +40,18 @@ type Service struct {
 // Svc 共享实例（容器域接口统一从该实例取能力）。
 var Svc = &Service{}
 
-// Client 建立 Docker 客户端：默认走 /var/run/docker.sock，
-// 环境变量 DOCKER_HOST / DOCKER_TLS_VERIFY / DOCKER_CERT_PATH 可覆盖。
+// Client 建立容器引擎客户端：端点由 runtime_client.go 统一解析
+// （DOCKER_HOST > KV 设置 > config.toml 默认值 > 内置 Docker 默认值），
+// 因此容器/镜像/网络/卷与数据库容器内执行都落到同一个引擎。
 //
-// 必须开启 API 版本协商：客户端 SDK 的默认 API 版本跟随 moby/moby/api
-// 模块（当前 1.57），而宿主机上可能装着老引擎（如 UOS 打包的 18.09，
-// 上限 1.39）。不协商的话 daemon 会直接拒绝：client version is too new，
-// 症状是整个 Docker 模块报「连接失败」，实际上连通性和权限都没问题。
-// 协商后客户端会在首次请求前探测 daemon 能力，把请求固定在双方都认的
-// 最低版本上，新引擎老引擎都兼容。
+// 工厂内保留 API 版本协商：客户端 SDK 的默认 API 版本跟随 moby/moby/api
+// 模块，而宿主机上可能装着老引擎（如 UOS 打包的 18.09，上限 1.39）。
+// 不协商的话 daemon 会直接拒绝：client version is too new。Kiri 同样声明
+// 1.24 起的最低版本，自动协商后新引擎老引擎都兼容。
 func (s *Service) Client() (*client.Client, error) {
-	cli, err := client.New(client.WithHostFromEnv(), client.WithTLSClientConfigFromEnv(),
-		client.WithAPIVersionNegotiation())
+	cli, endpoint, err := NewRuntimeClient()
 	if err != nil {
-		logger.Error(`连接 Docker 引擎失败`, zap.Error(err))
+		logger.Error(`连接容器引擎失败`, zap.String(`endpoint`, endpoint), zap.Error(err))
 		return nil, err
 	}
 	return cli, nil

@@ -123,6 +123,10 @@ func TestEnsureMainConfigMissing(t *testing.T) {
 // TestEnsureMainConfigEtcFallback /etc 不可写时回退安装目录相对路径
 func TestEnsureMainConfigEtcFallback(t *testing.T) {
 	var wrote []string
+	// 宿主机可能已有 /etc/gopanel/config.toml，注入「不存在」让本用例只验证回退逻辑
+	originExists := configExistsProbe
+	configExistsProbe = func(string) bool { return false }
+	t.Cleanup(func() { configExistsProbe = originExists })
 	origin := defaultConfigWriteProbe
 	defaultConfigWriteProbe = func(p, db string) error {
 		wrote = append(wrote, p)

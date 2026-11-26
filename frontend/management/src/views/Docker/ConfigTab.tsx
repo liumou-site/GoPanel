@@ -1,6 +1,15 @@
 /** Docker 配置 Tab：daemon.json 编辑（镜像加速 / cgroup driver / 日志切割等）+ 守护进程重启 */
 import { useEffect, useState } from "react";
-import { Button, Card, Collapse, Divider, Form, Modal, Space } from "antd";
+import {
+  Alert,
+  Button,
+  Card,
+  Collapse,
+  Divider,
+  Form,
+  Modal,
+  Space,
+} from "antd";
 import {
   PoweroffOutlined,
   ReloadOutlined,
@@ -22,7 +31,11 @@ import DaemonStatusTable from "./DaemonStatusTable";
 import DaemonVersionAlert from "./DaemonVersionAlert";
 import { STATUS_TABLE_NOTE, buildSavePayload } from "./daemonConfigForm";
 
-export default function ConfigTab() {
+export default function ConfigTab({
+  dockerOnly = true,
+}: {
+  dockerOnly?: boolean;
+}) {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -30,6 +43,10 @@ export default function ConfigTab() {
   const [status, setStatus] = useState<DockerDaemonStatus | null>(null);
 
   const load = async () => {
+    if (!dockerOnly) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [cfg, st] = await Promise.all([
@@ -71,8 +88,8 @@ export default function ConfigTab() {
   };
 
   useEffect(() => {
-    load();
-  }, []);
+    void load();
+  }, [dockerOnly]);
 
   const handleSave = async () => {
     // 校验不通过时**不提交**：互斥项（地址池 vs bip）、非法镜像加速地址
@@ -97,6 +114,19 @@ export default function ConfigTab() {
       setSaving(false);
     }
   };
+
+  if (!dockerOnly) {
+    return (
+      <Card size="small" title="引擎配置">
+        <Alert
+          type="info"
+          showIcon
+          message="当前引擎为 Kiri，Docker daemon.json 配置不可用"
+          description="Kiri 不读取 /etc/docker/daemon.json。请切换到 Kiri 的「配置」Tab，在面板内修改镜像源与不安全仓库，保存后自动热加载。"
+        />
+      </Card>
+    );
+  }
 
   return (
     <Card

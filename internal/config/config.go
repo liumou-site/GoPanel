@@ -85,6 +85,9 @@ type Config struct {
 	// Statistics 安装统计配置（[statistics] 段）：既是「统计端是否启用」的开关，
 	// 也是面板自身「是否上报」与上报目标地址的配置
 	Statistics Statistics `mapstructure:"statistics"`
+	// ContainerEngine 容器引擎默认端点（[container_engine] 段）：仅作为 KV 未设置时的
+	// 默认值，运行时可在「系统设置 → 容器引擎」中切换 Docker / Kiri
+	ContainerEngine ContainerEngine `mapstructure:"container_engine"`
 
 	// ConfigFile 本次实际读取的配置文件路径（不含文件名以外的加工，仅用于日志展示）
 	ConfigFile string `mapstructure:"-"`
@@ -218,6 +221,15 @@ type Statistics struct {
 	// 自建统计端时改成自己的地址。留空视为不上报。
 	// 环境变量 GOPANEL_STATISTICS_REMOTE_URL 优先。
 	RemoteURL string `mapstructure:"remote_url"`
+}
+
+// ContainerEngine 容器引擎默认配置（config.toml [container_engine] 段）。
+// 这里的端点只作为 KV 未配置时的默认值；DOCKER_HOST 环境变量优先级最高。
+type ContainerEngine struct {
+	// Type 默认引擎类型：docker / kiri（默认 docker）。
+	Type string `mapstructure:"type"`
+	// Endpoint 默认引擎地址（默认 unix:///var/run/docker.sock）。
+	Endpoint string `mapstructure:"endpoint"`
 }
 
 // Log 日志配置（config.toml [log] 段）。

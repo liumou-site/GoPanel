@@ -20,7 +20,8 @@ func TestPrintAccessURLsFromInterfaces(t *testing.T) {
 	if strings.Contains(out, "<本机IP>") {
 		t.Fatalf("不应再出现 <本机IP> 占位符: %s", out)
 	}
-	if !strings.Contains(out, "http://127.0.0.1:18080") {
+	// 默认 HTTPS 与用户自配 HTTP 都允许，只断言完整回环地址与端口存在
+	if !strings.Contains(out, "127.0.0.1:18080") {
 		t.Fatalf("应包含回环地址（完整 URL）: %s", out)
 	}
 	if strings.Count(out, "访问面板") != 1 {

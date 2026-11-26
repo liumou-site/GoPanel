@@ -103,6 +103,9 @@ func (h *Handler) ComposeFile(c *gin.Context) {
 // @Success 200 {object} response.Body
 // @Router /manager/docker/daemon_config [get]
 func (h *Handler) DaemonConfigGet(c *gin.Context) {
+	if !requireDockerOnly(c) {
+		return
+	}
 	cfg, err := h.svc.GetDaemonConfig()
 	if err != nil {
 		response.ServerError(c, "读取 Docker 配置失败: "+err.Error())
@@ -120,6 +123,9 @@ func (h *Handler) DaemonConfigGet(c *gin.Context) {
 // @Success 200 {object} response.Body
 // @Router /manager/docker/daemon_status [get]
 func (h *Handler) DaemonStatusGet(c *gin.Context) {
+	if !requireDockerOnly(c) {
+		return
+	}
 	response.OK(c, h.svc.GetDaemonStatus())
 }
 
@@ -138,6 +144,9 @@ func (h *Handler) DaemonStatusGet(c *gin.Context) {
 // @Failure 400 {object} response.Body "配置项互斥或取值不合法"
 // @Router /manager/docker/daemon_config [put]
 func (h *Handler) DaemonConfigUpdate(c *gin.Context) {
+	if !requireDockerOnly(c) {
+		return
+	}
 	var cfg dockersvc.DaemonConfig
 	if err := c.ShouldBindJSON(&cfg); err != nil {
 		_ = c.Error(err)

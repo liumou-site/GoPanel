@@ -129,6 +129,9 @@ func (h *Handler) MirrorPanelApply(c *gin.Context) {
 // @Failure 400 {object} response.Body "参数错误 / 加速地址不合法 / 确认文案不匹配"
 // @Router /manager/docker/mirror_system [post]
 func (h *Handler) MirrorSystemApply(c *gin.Context) {
+	if !requireDockerOnly(c) {
+		return
+	}
 	req := &MirrorSystemApplyRequest{}
 	if err := c.ShouldBindJSON(req); err != nil {
 		_ = c.Error(err)

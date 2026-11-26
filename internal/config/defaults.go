@@ -50,7 +50,7 @@ func WriteDefaultConfig(path, sqliteFile string) error {
 		return nil
 	}
 	if dir := filepath.Dir(path); dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- 配置目录需被服务账号与外部工具读取，保持 0755
 			return fmt.Errorf("创建配置目录 %s 失败: %w", dir, err)
 		}
 	}

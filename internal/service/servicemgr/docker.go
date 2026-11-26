@@ -13,11 +13,11 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"strings"
 	"time"
 
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
+	dockersvc "cnb.cool/liumou178/GoPanel/internal/service/docker"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
@@ -29,25 +29,19 @@ import (
 // dockerAPITimeout Docker API 调用超时
 const dockerAPITimeout = 20 * time.Second
 
-// newDockerClient 连接 Docker：DOCKER_HOST 优先，其次本机 /var/run/docker.sock。
+// newDockerClient 连接统一配置的容器引擎（Docker / Kiri）。
 func (s *Service) newDockerClient() (*client.Client, error) {
-	cli, err := client.New(
-		client.WithHost(s.dockerHost()),
-		client.WithTLSClientConfigFromEnv(),
-	)
-	if err != nil {
-		return nil, err
-	}
-	return cli, nil
+	cli, _, err := dockersvc.NewRuntimeClient()
+	return cli, err
 }
 
-// dockerHost 解析 Docker API 地址。
+// dockerHost 返回当前生效端点，仅用于降级日志，不参与客户端构造。
 func (s *Service) dockerHost() string {
-	if host := strings.TrimSpace(os.Getenv(`DOCKER_HOST`)); host != `` {
-		return host
+	endpoint, _, err := dockersvc.ResolveEndpoint()
+	if err != nil || strings.TrimSpace(endpoint) == `` {
+		return `unix:///var/run/docker.sock`
 	}
-	const sockRel = `var/run/docker.sock`
-	return `unix:///` + sockRel
+	return endpoint
 }
 
 // listAllContainers 列出全部容器（含已停止）；失败返回 nil（降级为原生探测）。

@@ -1506,9 +1506,29 @@ definitions:
         description: Mirror 镜像站地址（可带协议 / 结尾斜杠，服务端归一化；留空表示清除）
         type: string
     type: object
+  docker.SaveKiriConfigRequest:
+    properties:
+      insecure_registries:
+        items:
+          type: string
+        type: array
+      registry_mirrors:
+        items:
+          type: string
+        type: array
+    type: object
   docker.SavePullStrategyRequest:
     properties:
       strategy:
+        type: string
+    type: object
+  docker.SaveRuntimeRequest:
+    properties:
+      endpoint:
+        description: Endpoint 引擎地址；留空表示恢复默认 Docker 端点。
+        type: string
+      kind:
+        description: Kind 引擎类型；留空时按端点路径推断。
         type: string
     type: object
   docker.TerminalTicketRequest:
@@ -10148,6 +10168,44 @@ paths:
       summary: 批量清理资源
       tags:
       - docker
+  /manager/docker/kiri_config:
+    get:
+      description: 读取 Kiri daemon 服务 HOME 下 ~/.kiri/daemon.json 中由面板管理的字段
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: Kiri 引擎配置
+      tags:
+      - docker
+    put:
+      consumes:
+      - application/json
+      description: 写入 registry-mirrors 与 insecure-registries，保留文件中其它字段
+      parameters:
+      - description: Kiri 配置
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/docker.SaveKiriConfigRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 参数错误
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 更新 Kiri 引擎配置
+      tags:
+      - docker
   /manager/docker/log_stream:
     get:
       description: 通过一次性票据建立 WebSocket 通道，下发 JSON 配置（type/container/compose/tail/since/until/timestamps/follow）后持续接收日志帧（start/line/error/end）
@@ -10563,6 +10621,19 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 编辑镜像仓库
+      tags:
+      - docker
+  /manager/docker/runtime:
+    get:
+      description: 返回当前生效的引擎端点、类型、版本、连通状态与 Docker 专属能力开关
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 容器引擎运行状态
       tags:
       - docker
   /manager/docker/terminal:
@@ -11442,6 +11513,61 @@ paths:
           schema:
             $ref: '#/definitions/response.Body'
       summary: 设置 API Key 功能开关
+      tags:
+      - settings
+  /manager/settings/container_engine:
+    get:
+      description: 返回面板纳管容器时使用的 Docker Engine API 兼容端点与引擎类型
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 容器引擎设置查询
+      tags:
+      - settings
+    post:
+      description: 保存后新端点立即生效；留空恢复默认 Docker 端点。端点仅限 unix:///绝对路径 或 tcp://主机:端口
+      parameters:
+      - description: 请求体
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/docker.SaveRuntimeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+        "400":
+          description: 端点或引擎类型不合法
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 保存容器引擎设置
+      tags:
+      - settings
+  /manager/settings/container_engine/probe:
+    post:
+      description: 对指定端点做一次 Ping/版本探测；留空表示测试当前生效端点
+      parameters:
+      - description: 待测试端点（可为空）
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/docker.SaveRuntimeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 操作成功
+          schema:
+            $ref: '#/definitions/response.Body'
+      summary: 测试容器引擎连接
       tags:
       - settings
   /manager/settings/datashare:

@@ -25,6 +25,8 @@ var EnvKeys = []string{
 	"GOPANEL_LOG_LEVEL", "GOPANEL_LOG_FILE_LEVEL", "GOPANEL_LOG_OUTPUT", "GOPANEL_LOG_DIR",
 	// 安装统计：统计端端口 / 数据共享 / 上报地址
 	EnvStatisticsPort, EnvStatisticsShare, EnvStatisticsRemoteURL,
+	// 容器引擎默认端点（KV 未设置时生效）
+	"GOPANEL_CONTAINER_ENGINE_TYPE", "GOPANEL_CONTAINER_ENGINE_ENDPOINT",
 }
 
 // init 把连接池 / 重试变量并入启动自检清单：
