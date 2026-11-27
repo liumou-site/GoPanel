@@ -28,7 +28,9 @@ func (h *Handler) Info(c *gin.Context) {
 	info, err := h.svc.Info()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "连接 Docker 引擎失败")
+		// 引擎未确定（如多引擎未显式选择默认引擎）等原因要透出可处置的指引，
+		// 不能笼统报「连接失败」误导排查。
+		response.ServerError(c, "连接容器引擎失败："+err.Error())
 		return
 	}
 	response.OK(c, info)
@@ -46,7 +48,9 @@ func (h *Handler) InfoRefresh(c *gin.Context) {
 	info, err := h.svc.RefreshInfo()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "连接 Docker 引擎失败")
+		// 引擎未确定（如多引擎未显式选择默认引擎）等原因要透出可处置的指引，
+		// 不能笼统报「连接失败」误导排查。
+		response.ServerError(c, "连接容器引擎失败："+err.Error())
 		return
 	}
 	response.OK(c, info)
@@ -67,7 +71,7 @@ func (h *Handler) Containers(c *gin.Context) {
 	rows, err := h.svc.ListContainers(c.Query("name"), c.Query("all") == `1`, c.Query("status"))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询容器列表失败")
+		response.ServerError(c, "查询容器列表失败："+err.Error())
 		return
 	}
 	response.OK(c, rows)
@@ -136,7 +140,7 @@ func (h *Handler) Images(c *gin.Context) {
 	rows, err := h.svc.ListImages(c.Query("name"), c.Query("dangling"))
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询镜像列表失败")
+		response.ServerError(c, "查询镜像列表失败："+err.Error())
 		return
 	}
 	response.OK(c, rows)
@@ -175,7 +179,7 @@ func (h *Handler) Networks(c *gin.Context) {
 	rows, err := h.svc.ListNetworks()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询网络列表失败")
+		response.ServerError(c, "查询网络列表失败："+err.Error())
 		return
 	}
 	response.OK(c, rows)
@@ -193,7 +197,7 @@ func (h *Handler) Volumes(c *gin.Context) {
 	rows, err := h.svc.ListVolumes()
 	if err != nil {
 		_ = c.Error(err)
-		response.ServerError(c, "查询卷列表失败")
+		response.ServerError(c, "查询卷列表失败："+err.Error())
 		return
 	}
 	response.OK(c, rows)

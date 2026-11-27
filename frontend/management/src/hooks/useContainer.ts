@@ -1,7 +1,6 @@
 /** Docker 系统信息：引擎版本 / 容器与镜像统计 */
 
 import { useCallback, useEffect, useState } from "react";
-import { message } from "antd";
 import { getDockerInfo, refreshDockerInfo } from "@/api/container";
 import type { DockerSystemInfo } from "@/types/container/response";
 import { reportError } from "@/utils/error";
@@ -19,17 +18,18 @@ const CACHE_POLL_INTERVAL = 60_000;
 export function useDockerInfo() {
   const [info, setInfo] = useState<DockerSystemInfo | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  /** 失败原因（空串表示无错误）；多引擎未选择等可处置原因会在此透出 */
+  const [error, setError] = useState<string>("");
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
-    if (!silent) setError(false);
+    if (!silent) setError("");
     try {
       setInfo(await getDockerInfo());
     } catch (err) {
       if (!silent) {
-        setError(true);
-        message.error(reportError(err, "获取 Docker 概览失败"));
+        const msg = reportError(err, "获取容器引擎概览失败");
+        setError(msg || "获取容器引擎概览失败");
       } else {
         console.error("[GoPanel] 轮询 Docker 概览失败", err);
       }
@@ -40,12 +40,12 @@ export function useDockerInfo() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    setError(false);
+    setError("");
     try {
       setInfo(await refreshDockerInfo());
     } catch (err) {
-      setError(true);
-      message.error(reportError(err, "刷新 Docker 概览失败"));
+      const msg = reportError(err, "刷新容器引擎概览失败");
+      setError(msg || "刷新容器引擎概览失败");
     } finally {
       setLoading(false);
     }

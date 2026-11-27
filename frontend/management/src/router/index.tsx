@@ -150,7 +150,7 @@ export default function AppRouter() {
 
         // 应用
         { path: "manager/store", element: lazyEl(ManagerStore) },
-        { path: "manager/docker", element: lazyEl(ManagerDocker) },
+        { path: "manager/container", element: lazyEl(ManagerDocker) },
         { path: "manager/database", element: lazyEl(ManagerDatabase) },
         { path: "manager/file", element: lazyEl(ManagerFile) },
         { path: "manager/backup", element: lazyEl(ManagerBackup) },

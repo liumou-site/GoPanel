@@ -40,8 +40,11 @@ export default function OverviewTab() {
       <Alert
         type="error"
         showIcon
-        title="Docker 概览数据加载失败"
-        description="无法从 Docker 引擎获取概览数据，请确认 Docker 服务正在运行后重试。"
+        title="容器引擎概览数据加载失败"
+        description={
+          error ||
+          "无法从容器引擎获取概览数据，请确认容器引擎服务正在运行后重试。"
+        }
         action={
           <Button size="small" icon={<ReloadOutlined />} onClick={refresh}>
             重试
