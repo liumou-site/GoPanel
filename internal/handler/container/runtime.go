@@ -12,8 +12,10 @@ import (
 
 // runtimeState 容器页顶部展示的引擎状态。
 type runtimeState struct {
-	Endpoint   string `json:"endpoint"`
-	Kind       string `json:"kind"`
+	Endpoint string `json:"endpoint"`
+	Kind     string `json:"kind"`
+	// Owner 端点所属宿主用户（rootless Podman / 用户态 Kiri）。
+	Owner      string `json:"owner,omitempty"`
 	Reachable  bool   `json:"reachable"`
 	Version    string `json:"version,omitempty"`
 	APIVersion string `json:"api_version,omitempty"`
@@ -36,6 +38,7 @@ func (h *Handler) Runtime(c *gin.Context) {
 	state := runtimeState{
 		Endpoint:               probe.Endpoint,
 		Kind:                   probe.Kind,
+		Owner:                  probe.Owner,
 		Reachable:              probe.Reachable,
 		Version:                probe.Version,
 		APIVersion:             probe.APIVersion,

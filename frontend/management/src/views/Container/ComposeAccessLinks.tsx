@@ -4,6 +4,8 @@
  *
  * 端口来自后端 /compose_ports（已过滤 UDP / 随机宿主端口），按系统设置的
  * 访问地址拼接；域名地址直接使用站点域名（SSL 启用为 https）。
+ *
+ * 布局：紧凑单行，与容器表格的「刷新」按钮同处一行（不单独占用一整块区域）。
  */
 import { LinkOutlined } from "@ant-design/icons";
 import { Space, Tag } from "antd";
@@ -19,6 +21,9 @@ interface Props {
   proxyUrls?: string[];
 }
 
+/** 紧凑标签样式：字号更小、去边框内边距，避免撑高行高 */
+const linkTagStyle = { fontSize: 11, lineHeight: "16px", paddingInline: 6 };
+
 export default function ComposeAccessLinks({
   ports,
   accessAddress,
@@ -26,16 +31,9 @@ export default function ComposeAccessLinks({
 }: Props) {
   if (ports.length === 0 && proxyUrls.length === 0) return null;
   return (
-    <Space
-      wrap
-      style={{
-        padding: "8px 12px",
-        background: "rgb(var(--glass-rgb) / 0.55)",
-        borderRadius: 6,
-      }}
-    >
-      <Space size={4}>
-        <LinkOutlined />
+    <Space size={4} wrap style={{ fontSize: 12 }}>
+      <Space size={2}>
+        <LinkOutlined style={{ fontSize: 11, color: "var(--text-2)" }} />
         <span style={{ fontSize: 12, color: "var(--text-2)" }}>访问地址</span>
       </Space>
       {proxyUrls.map((url) => (
@@ -47,7 +45,10 @@ export default function ComposeAccessLinks({
           title={`通过反向代理打开 ${url}`}
         >
           {/* 域名访问：https 绿 / http 蓝，标签上去掉协议前缀便于阅读 */}
-          <Tag color={url.startsWith("https://") ? "green" : "blue"}>
+          <Tag
+            color={url.startsWith("https://") ? "green" : "blue"}
+            style={linkTagStyle}
+          >
             域名：{url.replace(/^https?:\/\//, "")}
           </Tag>
         </a>
@@ -63,7 +64,10 @@ export default function ComposeAccessLinks({
             rel="noreferrer noopener"
             title={`${p.service}：打开 ${url}`}
           >
-            <Tag color={p.type === "https" ? "green" : "blue"}>
+            <Tag
+              color={p.type === "https" ? "green" : "blue"}
+              style={linkTagStyle}
+            >
               {p.service}：{p.host_port}
             </Tag>
           </a>

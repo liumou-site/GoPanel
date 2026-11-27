@@ -27,7 +27,7 @@ func (s *Service) RenameContainer(id, newName string) error {
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := s.clientForRef(id)
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func (s *Service) CommitContainer(req *CommitContainerRequest) (string, error) {
 	}
 	ctx, cancel := withTimeout(containerCommitTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := s.clientForRef(req.ID)
 	if err != nil {
 		return ``, err
 	}

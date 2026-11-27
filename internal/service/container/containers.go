@@ -21,44 +21,20 @@ type ContainerItem struct {
 	Status  string   `json:"status"`  // 人类可读状态描述
 	Ports   []string `json:"ports"`   // 端口映射摘要列表
 	Created int64    `json:"created"` // 创建时间戳（秒）
+	// Engine 容器所属引擎类型（docker / kiri / podman）；多引擎聚合列表用。
+	Engine string `json:"engine,omitempty"`
+	// Owner 容器所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri）。
+	Owner string `json:"owner,omitempty"`
 }
 
 // ListContainers 查询容器列表（name 为名称关键字，all 为 true 时包含已停止容器，status 为 docker 状态筛选）。
 func (s *Service) ListContainers(name string, all bool, status string) ([]ContainerItem, error) {
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return nil, err
-	}
-	opts := client.ContainerListOptions{All: all}
-	if status != `` {
-		opts.Filters = client.Filters{}.Add(`status`, status)
-	}
-	result, err := cli.ContainerList(ctx, opts)
+	items, err := s.listContainersAggregated(all, status)
 	if err != nil {
 		logger.Error(`查询容器列表失败`, zap.Error(err))
 		return nil, err
 	}
-	items := make([]ContainerItem, 0, len(result.Items))
-	for _, c := range result.Items {
-		item := ContainerItem{
-			ID:      c.ID,
-			Image:   c.Image,
-			State:   string(c.State),
-			Status:  c.Status,
-			Created: c.Created,
-		}
-		if len(c.Names) > 0 {
-			item.Name = strings.TrimPrefix(c.Names[0], `/`)
-		}
-		if name != `` && !strings.Contains(strings.ToLower(item.Name), strings.ToLower(name)) {
-			continue
-		}
-		item.Ports = portSummary(c.Ports)
-		items = append(items, item)
-	}
-	return items, nil
+	return filterContainerName(items, name), nil
 }
 
 // portSummary 把端口映射渲染成「宿主端口:容器端口/协议」摘要。
@@ -83,10 +59,11 @@ func (s *Service) ContainerAction(id, action string) error {
 	}
 	ctx, cancel := withTimeout(actionTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := s.clientForRef(id)
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	switch action {
 	case `start`:
 		_, err = cli.ContainerStart(ctx, id, client.ContainerStartOptions{})
@@ -104,4 +81,19 @@ func (s *Service) ContainerAction(id, action string) error {
 	logger.Info(`容器操作成功`, zap.String(`id`, id), zap.String(`action`, action))
 	s.InvalidateInfo()
 	return nil
+}
+
+// filterContainerName 在聚合结果上按名称关键字过滤（大小写不敏感）。
+func filterContainerName(items []ContainerItem, keyword string) []ContainerItem {
+	if keyword == `` {
+		return items
+	}
+	lower := strings.ToLower(keyword)
+	out := make([]ContainerItem, 0, len(items))
+	for _, item := range items {
+		if strings.Contains(strings.ToLower(item.Name), lower) {
+			out = append(out, item)
+		}
+	}
+	return out
 }

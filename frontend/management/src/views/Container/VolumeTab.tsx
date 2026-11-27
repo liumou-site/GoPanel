@@ -13,6 +13,7 @@ import type {
   DockerVolumeDetail,
 } from "@/types/container/detail";
 import type { DockerVolumeItem } from "@/types/container/response";
+import type { DockerInfraCleanItem } from "@/types/container/response";
 import { VolumeColumns } from "./VolumeColumns";
 import VolumeToolbar from "./VolumeToolbar";
 import VolumeDetailDrawer from "./VolumeDetailDrawer";
@@ -55,6 +56,24 @@ export default function VolumeTab() {
       setLoading(false);
     }
   }, []);
+
+  // 清理候选直接取列表里已标「未使用」的卷：点清理不再重扫引擎（列表本来
+  // 就是按容器挂载关系判定的，重扫只会多等一次且可能与列表状态打架）
+  const unusedVolumes = useMemo<DockerInfraCleanItem[]>(
+    () =>
+      rows
+        .filter((r) => r.in_use_known !== false && !r.in_use)
+        .map((r) => ({
+          id: r.name,
+          name: r.name,
+          driver: r.driver,
+          scope: "local",
+          created: 0,
+          size_bytes: r.size_bytes,
+          mountpoint: r.mountpoint,
+        })),
+    [rows],
+  );
 
   // 清理任务（后台执行）：弹窗 → 进度弹窗轮询（关闭后刷新列表）
   const cleanTask = useBackgroundTask(load);
@@ -154,6 +173,7 @@ export default function VolumeTab() {
       <CleanInfraModal
         open={cleanOpen}
         kind="volume"
+        initialRows={unusedVolumes}
         onCancel={() => setCleanOpen(false)}
         onTaskCreated={cleanTask.open}
       />

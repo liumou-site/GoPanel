@@ -78,10 +78,11 @@ type ContainerDetail struct {
 func (s *Service) ContainerDetail(ref string) (*ContainerDetail, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := s.clientForRef(ref)
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	res, err := cli.ContainerInspect(ctx, ref, client.ContainerInspectOptions{})
 	if err != nil {
 		logger.Error(`查询容器详情失败`, zap.String(`ref`, ref), zap.Error(err))

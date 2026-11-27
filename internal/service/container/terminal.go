@@ -117,10 +117,12 @@ func (s *Service) ServeDockerTerminal(w http.ResponseWriter, r *http.Request) er
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cli, err := s.Client()
+	// 容器可能属于其他用户的引擎端点：按归属取客户端，exec 与 resize 共用同一个。
+	cli, err := s.clientForRef(containerID)
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	rows, cols := terminalSizeFromQuery(r)
 	execID, attach, err := startContainerExec(ctx, cli, containerID, client.ConsoleSize{Height: rows, Width: cols})
 	if err != nil {

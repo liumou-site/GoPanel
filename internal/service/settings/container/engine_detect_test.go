@@ -2,10 +2,20 @@
 package container
 
 import (
+	"os"
 	"testing"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
 )
+
+// TestMain 把用户态引擎扫描固定到不存在的目录，避免宿主机真实
+// /run/user、/home 下的 socket 影响引擎组合断言。
+func TestMain(m *testing.M) {
+	restore := SetUserEngineRootsForTest(`/nonexistent/gopanel-runuser`, `/nonexistent/gopanel-home`)
+	code := m.Run()
+	restore()
+	os.Exit(code)
+}
 
 // fakeExists 按给定端点集合模拟存在性检查，返回还原函数。
 func fakeExists(existing ...string) func() {
@@ -20,6 +30,8 @@ func fakeExists(existing ...string) func() {
 func resetRuntimeChoice(t *testing.T) {
 	t.Helper()
 	ResetRuntimeCacheForTest()
+	// 用户态引擎扫描指向空目录：测试结果不受宿主机真实 /run/user、/home 影响
+	t.Cleanup(SetUserEngineRootsForTest(t.TempDir(), t.TempDir()))
 	t.Cleanup(ResetRuntimeCacheForTest)
 }
 

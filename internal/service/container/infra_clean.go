@@ -33,7 +33,7 @@ type CleanInfraItem struct {
 	Driver     string `json:"driver"`               // 驱动（容器为空）
 	Scope      string `json:"scope"`                // 作用域（local / swarm / global；容器为空）
 	Created    int64  `json:"created"`              // 创建时间戳（秒）
-	SizeBytes  int64  `json:"size_bytes"`           // 磁盘占用（字节；卷由 system df 补齐，未知为 -1）
+	SizeBytes  int64  `json:"size_bytes"`           // 磁盘占用（字节；卷清理候选不扫盘，恒为 -1 表示未统计）
 	Mountpoint string `json:"mountpoint,omitempty"` // 宿主机挂载点（仅卷）
 	Image      string `json:"image,omitempty"`      // 镜像（仅容器）
 	Status     string `json:"status,omitempty"`     // 容器状态（仅容器，exited / created / dead）
@@ -75,7 +75,7 @@ func (s *Service) RemoveInfra(kind, id string) error {
 	if kind == CleanKindVolume {
 		if _, err := cli.VolumeRemove(ctx, id, client.VolumeRemoveOptions{}); err != nil {
 			logger.Error(`删除卷失败`, zap.String(`name`, id), zap.Error(err))
-			return err
+			return classifyVolumeError(err)
 		}
 		logger.Info(`删除卷成功`, zap.String(`name`, id))
 		return nil
@@ -147,47 +147,45 @@ func listCleanNetworks(ctx context.Context, cli *client.Client) ([]CleanInfraIte
 	return items, nil
 }
 
-// listCleanVolumes 返回未被任何容器引用的卷；用量取自 system df（卷列表接口不带用量）。
+// listCleanVolumes 返回未被任何容器引用的卷。
+//
+// 判定与卷列表（ListVolumes）同一口径：全量卷列表 + 一次容器全量列表建挂载
+// 索引，索引里没有该卷即为「未使用」。**不**用引擎的 dangling 过滤：它是引擎
+// 自己的引用计数，容器已删但计数没回收（残留引用）时卷会一直被当成「在用」，
+// 于是列表显示「未使用」、清理候选却是空的（用户看到「扫了一遍什么都没有」）。
+//
+// 容器列表取不到时直接报错，不降级成「全部卷都是候选」——那会把在用卷摆上
+// 清理台，只靠删除时引擎兜底是不可接受的默认行为。
 func listCleanVolumes(ctx context.Context, cli *client.Client) ([]CleanInfraItem, error) {
-	result, err := cli.VolumeList(ctx, client.VolumeListOptions{
-		Filters: client.Filters{}.Add("dangling", "true"),
-	})
+	result, err := cli.VolumeList(ctx, client.VolumeListOptions{})
 	if err != nil {
 		logger.Error(`查询卷列表失败`, zap.Error(err))
 		return nil, err
 	}
-	usage := volumeUsageBySize(ctx, cli)
+	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
+	if err != nil {
+		logger.Error(`查询容器挂载关系失败（无法判定未使用卷）`, zap.Error(err))
+		return nil, err
+	}
+	idx := buildInfraIndex(containers.Items)
 	items := make([]CleanInfraItem, 0, len(result.Items))
 	for i := range result.Items {
 		v := &result.Items[i]
+		if len(idx.volumeRefs[v.Name]) > 0 {
+			continue
+		}
 		items = append(items, CleanInfraItem{
-			ID:         v.Name,
-			Name:       v.Name,
-			Driver:     v.Driver,
-			Scope:      v.Scope,
-			SizeBytes:  usage[v.Name],
+			ID:     v.Name,
+			Name:   v.Name,
+			Driver: v.Driver,
+			Scope:  v.Scope,
+			// 候选不再顺带扫 system df：那是一次全盘统计，只为给清理弹窗凑一列
+			// 大小；大小由卷列表（前端带入）给出，清理后的实际释放量由任务侧测量。
+			SizeBytes:  -1,
 			Mountpoint: v.Mountpoint,
 		})
 	}
 	return items, nil
-}
-
-// volumeUsageBySize 用 system df 的卷用量建「卷名 → 字节数」索引（取不到时返回空表）。
-func volumeUsageBySize(ctx context.Context, cli *client.Client) map[string]int64 {
-	out := map[string]int64{}
-	du, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true})
-	if err != nil {
-		logger.Error(`查询卷用量失败`, zap.Error(err))
-		return out
-	}
-	for i := range du.Volumes.Items {
-		item := &du.Volumes.Items[i]
-		if item.UsageData == nil {
-			continue
-		}
-		out[item.Name] = item.UsageData.Size
-	}
-	return out
 }
 
 // isPredefineNetwork 判断网络是否为 Docker 自带（bridge/host/none、ingress、

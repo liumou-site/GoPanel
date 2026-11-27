@@ -56,7 +56,7 @@ func ResolveEndpoint() (string, string, error) {
 	default:
 		names := make([]string, 0, len(candidates))
 		for _, candidate := range candidates {
-			names = append(names, candidate.Kind)
+			names = append(names, candidate.Label)
 		}
 		return ``, ``, fmt.Errorf(`检测到多个容器引擎（%s），请先在「系统设置 → 容器引擎」中选择默认引擎`,
 			strings.Join(names, `、`))
@@ -101,7 +101,7 @@ func Probe(endpoint string) settingsdata.RuntimeProbe {
 		}
 		resolved, kind = clean, containersettings.DetectRuntimeKind(clean)
 	}
-	out := settingsdata.RuntimeProbe{Endpoint: resolved, Kind: kind}
+	out := settingsdata.RuntimeProbe{Endpoint: resolved, Kind: kind, Owner: containersettings.OwnerOfEndpoint(resolved)}
 	cli, err := newClientAt(resolved)
 	if err != nil {
 		out.Message = err.Error()
@@ -112,7 +112,7 @@ func Probe(endpoint string) settingsdata.RuntimeProbe {
 	ctx, cancel := context.WithTimeout(context.Background(), runtimeProbeTimeout)
 	defer cancel()
 	if _, err = cli.Ping(ctx, client.PingOptions{}); err != nil {
-		out.Message = fmt.Sprintf(`无法连接引擎：%v`, err)
+		out.Message = probeConnectMessage(err)
 		return out
 	}
 	if ver, verr := cli.ServerVersion(ctx, client.ServerVersionOptions{}); verr == nil {
@@ -135,4 +135,17 @@ func Probe(endpoint string) settingsdata.RuntimeProbe {
 	}
 	out.Reachable = true
 	return out
+}
+
+// probeConnectMessage 把连接失败翻译成可执行的处置建议。
+// unix socket 的 EACCES 多数是「面板运行用户不在引擎组 / 不在该用户会话」，
+// 原文照抛会让排障停在 permission denied 上；这里给出 Kiri / Podman 的具体解法。
+func probeConnectMessage(err error) string {
+	text := strings.ToLower(err.Error())
+	if strings.Contains(text, `permission denied`) || strings.Contains(text, `operation not permitted`) {
+		return `无法连接引擎：当前面板用户没有该 socket 的访问权限。` +
+			`Kiri 可执行 sudo kiri host-access <面板运行用户> 将其加入 kiri 组；` +
+			`Podman 请改用对应用户的 rootless socket（/run/user/<uid>/podman/podman.sock）`
+	}
+	return fmt.Sprintf(`无法连接引擎：%v`, err)
 }

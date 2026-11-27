@@ -40,16 +40,20 @@ type ContainerStat struct {
 func (s *Service) ContainerStats(ids []string) ([]ContainerStat, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return nil, err
-	}
+	// 多引擎纳管时每个容器可能在别的端点（普通用户 rootless Podman / Kiri），
+	// 按容器归属逐条取客户端；单引擎时与旧实现一致。
 	out := make([]ContainerStat, len(ids))
 	var wg sync.WaitGroup
 	for i, id := range ids {
 		wg.Add(1)
 		go func(i int, id string) {
 			defer wg.Done()
+			cli, cerr := s.clientForRef(id)
+			if cerr != nil {
+				out[i] = ContainerStat{ID: id}
+				return
+			}
+			defer func() { _ = cli.Close() }()
 			out[i] = sampleContainerStats(ctx, cli, id)
 		}(i, id)
 	}
@@ -131,10 +135,11 @@ type ContainerSize struct {
 func (s *Service) ContainerSize(id string) (*ContainerSize, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := s.clientForRef(id)
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	res, err := cli.ContainerInspect(ctx, id, client.ContainerInspectOptions{Size: true})
 	if err != nil {
 		return nil, err

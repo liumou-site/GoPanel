@@ -13,6 +13,10 @@ export interface DockerContainerItem {
   ports?: string[];
   /** 下行数据：创建时间（Unix 秒） */
   created: number;
+  /** 下行数据：容器所属引擎类型（docker / kiri / podman），多引擎聚合时返回 */
+  engine?: string;
+  /** 下行数据：容器所属引擎端点的宿主用户（rootless Podman / 用户态 Kiri） */
+  owner?: string;
 }
 
 export interface DockerImageItem {
@@ -129,8 +133,10 @@ export interface DockerVolumeItem {
   size_bytes: number;
   /** 下行数据：引用容器数（-1 表示未统计） */
   ref_count: number;
-  /** 下行数据：是否正被容器引用 */
+  /** 下行数据：是否正被容器引用（in_use_known 为 false 时无意义） */
   in_use: boolean;
+  /** 下行数据：使用状态是否有依据（容器挂载与 system df 都没取到时为 false，状态显示「未知」） */
+  in_use_known?: boolean;
 }
 
 export interface DockerSystemInfo {

@@ -81,20 +81,15 @@ func (s *Service) resolveRemoveContainers(ids []string) []ContainerRemoveItem {
 // containerNamesByID 查询「容器 ID → 名称」索引（含已停止容器；失败返回空表）。
 func (s *Service) containerNamesByID() map[string]string {
 	out := map[string]string{}
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return out
-	}
-	result, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
+	// 用聚合列表补齐名称：被删容器可能来自其他用户的引擎端点，逐个端点查询
+	// 也能顺带把「容器 ID → 端点」登记进路由索引，删除时无需再扫一遍。
+	rows, err := s.ListContainers(``, true, ``)
 	if err != nil {
 		logger.Warn(`查询容器名称失败（继续按 ID 删除）`, zap.Error(err))
 		return out
 	}
-	for i := range result.Items {
-		c := &result.Items[i]
-		out[c.ID] = containerName(c.Names, c.ID)
+	for i := range rows {
+		out[rows[i].ID] = containerName([]string{rows[i].Name}, rows[i].ID)
 	}
 	return out
 }
@@ -135,10 +130,11 @@ func (tc *containerRemoveScope) deleteAll(ctx context.Context, r *tasksvc.Runner
 // RemoveContainerForce 以 force 方式删除容器（运行中由引擎先结束进程再移除），
 // ctx 取自任务上下文：强制终止任务时，正在进行的删除不会继续等待。
 func (s *Service) RemoveContainerForce(ctx context.Context, id string) error {
-	cli, err := s.Client()
+	cli, err := s.clientForRef(id)
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	reqCtx, cancel := context.WithTimeout(ctx, actionTimeout)
 	defer cancel()
 	if _, err := cli.ContainerRemove(reqCtx, id, client.ContainerRemoveOptions{Force: true}); err != nil {

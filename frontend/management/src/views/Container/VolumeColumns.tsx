@@ -11,7 +11,9 @@ function removeButton(
   r: DockerVolumeItem,
   onRemove: (r: DockerVolumeItem, force: boolean) => void,
 ) {
-  if (!r.in_use) {
+  // 使用状态未知（容器挂载与 system df 都没取到）时按「可能在用」处理：
+  // 走强制删除的二次确认，避免把在用卷当未使用直接删掉
+  if (!r.in_use && r.in_use_known !== false) {
     return (
       <Popconfirm
         title={`删除卷 ${r.name}？`}
@@ -95,8 +97,17 @@ export function VolumeColumns(opts: {
       dataIndex: "in_use",
       key: "in_use",
       width: 100,
-      render: (v: boolean) =>
-        v ? <Tag color="orange">使用中</Tag> : <Tag>未使用</Tag>,
+      render: (v: boolean, r) => {
+        // 后端取不到容器挂载又没拿到 system df 引用数时，不能冒充「未使用」
+        if (r.in_use_known === false) {
+          return (
+            <Tooltip title="容器挂载关系与 system df 都没取到，无法判定；可点刷新重试">
+              <Tag>未知</Tag>
+            </Tooltip>
+          );
+        }
+        return v ? <Tag color="orange">使用中</Tag> : <Tag>未使用</Tag>;
+      },
     },
     {
       title: "创建时间",

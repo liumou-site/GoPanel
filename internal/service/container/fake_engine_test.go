@@ -48,6 +48,20 @@ type fakeEngine struct {
 // 自动注入 DOCKER_HOST；t.Cleanup 关闭服务（配合 goleak，不留后台协程）。
 func newFakeEngine(t *testing.T) *fakeEngine {
 	t.Helper()
+	return startFakeEngine(t, true)
+}
+
+// newFakeEngineNoLeakCheck 与 newFakeEngine 相同，但不注册 goleak 断言：
+// 一个测试需要多个伪引擎时，goleak 只由第一个注册（否则先注册的断言会在
+// 另一个引擎的 Serve 协程还没退出时执行）。
+func newFakeEngineNoLeakCheck(t *testing.T) *fakeEngine {
+	t.Helper()
+	return startFakeEngine(t, false)
+}
+
+// startFakeEngine 伪引擎创建实现；leakCheck 控制是否注册 goleak 断言。
+func startFakeEngine(t *testing.T, leakCheck bool) *fakeEngine {
+	t.Helper()
 	f := &fakeEngine{
 		t:      t,
 		routes: map[string]http.HandlerFunc{},
@@ -66,11 +80,20 @@ func newFakeEngine(t *testing.T) *fakeEngine {
 	if err != nil {
 		t.Fatalf("监听 unix socket 失败: %v", err)
 	}
-	go func() { _ = f.srv.Serve(lis) }()
-	// 清理顺序为 LIFO：先关闭服务（停掉 Serve 与空闲连接协程），
+	served := make(chan struct{})
+	go func() {
+		_ = f.srv.Serve(lis)
+		close(served)
+	}()
+	// 清理顺序为 LIFO：先关闭服务并等 Serve 退出（停掉 Serve 与空闲连接协程），
 	// 再用 goleak 断言本测试没有留下 goroutine。
-	t.Cleanup(func() { goleak.VerifyNone(t) })
-	t.Cleanup(func() { _ = f.srv.Close() })
+	if leakCheck {
+		t.Cleanup(func() { goleak.VerifyNone(t) })
+	}
+	t.Cleanup(func() {
+		_ = f.srv.Close()
+		<-served
+	})
 	t.Setenv(`DOCKER_HOST`, `unix://`+sock)
 	f.sock = sock
 	return f

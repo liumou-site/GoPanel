@@ -37,18 +37,27 @@ type RuntimeSettings struct {
 type EngineCandidate struct {
 	// Kind 引擎类型：docker / kiri / podman。
 	Kind string `json:"kind"`
-	// Label 引擎展示名。
+	// Label 引擎展示名（同一类型有多个端点时带所属用户，如 Podman（testuser））。
 	Label string `json:"label"`
 	// Endpoint 默认端点。
 	Endpoint string `json:"endpoint"`
+	// Owner 端点所属的宿主用户（按 socket 文件属主解析；tcp 端点或解析失败为空）。
+	Owner string `json:"owner,omitempty"`
 	// Exists 端点 socket / 地址是否存在（tcp 端点不做存在性检查，恒为 true）。
 	Exists bool `json:"exists"`
+	// Accessible 当前面板用户能否连上该端点（unix socket 试连；tcp 视为可连）。
+	Accessible bool `json:"accessible"`
+	// RestrictedReason 非空表示端点可连、但不能用来跑容器（如 Linux 用户态 Kiri
+	// 需要 root 守护进程）；该端点不参与默认引擎选择与容器聚合。
+	RestrictedReason string `json:"restricted_reason,omitempty"`
 }
 
 // RuntimeProbe 引擎连通性探测结果（设置页「测试连接」与容器页状态标签共用）。
 type RuntimeProbe struct {
 	Endpoint string `json:"endpoint"`
 	Kind     string `json:"kind"`
+	// Owner 端点所属宿主用户（unix socket 属主；tcp 端点为空）。
+	Owner string `json:"owner,omitempty"`
 	// Reachable Engine API 是否可达（Ping 成功）。
 	Reachable  bool   `json:"reachable"`
 	Version    string `json:"version,omitempty"`

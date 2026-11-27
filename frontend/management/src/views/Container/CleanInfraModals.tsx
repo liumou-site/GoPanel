@@ -2,9 +2,13 @@
  *
  * 清理转为后台任务：确认后立即返回 task_id 并交给上层弹出进度弹窗，
  * 请求不设超时，可随时在「任务中心」查看实时进度与释放空间汇总。
+ *
+ * 候选来源：若调用方已按列表页当前状态算好候选（`initialRows`），打开即展示、
+ * **不再自动扫描**引擎 —— 列表已标明「未使用」，点清理再扫一遍既慢又可能与列表
+ * 打架（引擎 hanging/残留引用会让候选为空）。需要最新状态时点「重新扫描」。
  */
-import { useEffect, useState } from "react";
-import { Alert, Modal, Table, message } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Modal, Table, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   cleanDockerInfra,
@@ -31,6 +35,11 @@ interface Props {
     taskId: string,
     title: string,
   ) => void; /** 清理任务创建回调（必填） */
+  /**
+   * 已知候选（取自列表页当前状态）：给了就直接展示、不自动扫描；
+   * 为空（或没给）时沿用原来的「打开即查询」。
+   */
+  initialRows?: DockerInfraCleanItem[];
 }
 
 export default function CleanInfraModal({
@@ -38,11 +47,17 @@ export default function CleanInfraModal({
   kind,
   onCancel,
   onTaskCreated,
+  initialRows,
 }: Props) {
   const [rows, setRows] = useState<DockerInfraCleanItem[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [cleaning, setCleaning] = useState(false);
+  /** 候选是否来自引擎实时扫描（false = 列表页带入的现成结果） */
+  const [scanned, setScanned] = useState(false);
+  // 带入候选按 ref 读：避免父组件每次渲染新建数组导致 effect 反复触发
+  const seedRef = useRef(initialRows);
+  seedRef.current = initialRows;
 
   const isVolume = kind === "volume";
   const isContainer = kind === "container";
@@ -54,6 +69,7 @@ export default function CleanInfraModal({
       const list = await getDockerInfraCleanCandidates(k);
       setRows(list);
       setSelected(list.map((r) => r.id));
+      setScanned(true);
     } catch (err) {
       message.error(reportError(err, `查询未使用${label}失败`));
     } finally {
@@ -61,13 +77,17 @@ export default function CleanInfraModal({
     }
   };
 
-  // 打开或切换类型时重新拉候选；默认全选
+  // 打开或切换类型：有现成候选就直接用（列表已标「未使用」），没有才扫描
   useEffect(() => {
-    if (open) {
-      setRows([]);
-      setSelected([]);
+    if (!open) return;
+    const seed = seedRef.current ?? [];
+    setRows(seed);
+    setSelected(seed.map((r) => r.id));
+    setScanned(false);
+    if (seed.length === 0) {
       load(kind);
     }
+    // seedRef 故意不进依赖：候选只在「打开」这一刻取快照
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, kind]);
 
@@ -145,8 +165,20 @@ export default function CleanInfraModal({
         }
         description={
           loading
-            ? `正在查询未使用${label}…`
-            : `共发现 ${rows.length} 个候选${label}，默认全部勾选，可手动取消`
+            ? `正在按引擎最新状态核对未使用${label}…`
+            : scanned
+              ? `引擎最新核对：共 ${rows.length} 个候选${label}，默认全部勾选，可手动取消`
+              : `按${isVolume ? "卷" : "资源"}列表当前状态：共 ${rows.length} 个未使用${label}，默认全部勾选；点「重新扫描」可按引擎最新状态再核对一次`
+        }
+        action={
+          <Button
+            size="small"
+            loading={loading}
+            disabled={cleaning}
+            onClick={() => load(kind)}
+          >
+            {scanned ? "再扫一次" : "重新扫描"}
+          </Button>
         }
       />
       <Table
@@ -162,6 +194,11 @@ export default function CleanInfraModal({
         }}
         pagination={{ pageSize: 8, showTotal: (t) => `共 ${t} 条` }}
         scroll={{ y: 320 }}
+        locale={{
+          emptyText: loading
+            ? "正在核对…"
+            : `没有可清理的${label}（列表里的${label}都在使用中）`,
+        }}
       />
     </Modal>
   );

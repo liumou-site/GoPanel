@@ -40,7 +40,14 @@ export default function ManagerDocker() {
   /** 当前引擎状态；读取失败按 Docker 兼容处理，不阻塞页面 */
   const [runtime, setRuntime] = useState<DockerRuntimeState | null>(null);
   const kiri = runtime?.kind === "kiri";
-  const dockerOnly = !kiri;
+  const podman = runtime?.kind === "podman";
+  // Docker 专属能力以服务端判定为准：Podman 之前被误当成 Docker 显示了
+  // daemon.json / 安全重启入口，点进去才被后端拒绝。
+  const dockerOnly = runtime ? runtime.docker_only_capabilities === true : true;
+  /** 引擎展示名：类型 + 端点所属用户（rootless Podman / 用户态 Kiri 才有非 root 归属） */
+  const engineLabel = kiri ? "Kiri" : podman ? "Podman" : "Docker";
+  const ownerText =
+    runtime?.owner && runtime.owner !== "root" ? ` · ${runtime.owner}` : "";
 
   const raw = params.get("tab") || "overview";
   // 旧链接 ?tab=nv 归一化到网络页；引擎专属配置 Tab 只在对应引擎下出现
@@ -88,19 +95,24 @@ export default function ManagerDocker() {
                 runtime?.reachable === false ? "error" : kiri ? "blue" : "green"
               }
             >
-              {kiri ? "Kiri" : "Docker"}
+              {engineLabel}
+              {ownerText}
               {runtime?.reachable === false ? " · 未连接" : ""}
             </Tag>
           </Tooltip>
         }
       />
-      {kiri ? (
+      {kiri || podman ? (
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="当前纳管 Kiri 容器引擎"
-          description="容器、镜像、网络与卷照常管理；镜像源与不安全仓库请在「配置」Tab 内修改，保存后自动热加载，无需手写配置文件。"
+          message={`当前纳管 ${engineLabel} 容器引擎${ownerText ? `（${runtime?.owner} 用户）` : ""}`}
+          description={
+            kiri
+              ? "容器、镜像、网络与卷照常管理；镜像源与不安全仓库请在「配置」Tab 内修改，保存后自动热加载，无需手写配置文件。"
+              : "容器列表会聚合本机全部可用引擎（含普通用户的 rootless Podman），按容器归属路由操作；容器创建仍落到系统设置里选择的默认引擎。"
+          }
         />
       ) : null}
       <Tabs

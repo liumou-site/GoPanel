@@ -2,7 +2,7 @@
  * 系统设置 — 容器引擎候选列表
  * 展示本机探测到的 Docker / Kiri / Podman 引擎，支持逐个测试连通性并选用。
  */
-import { Badge, Button, List, Space, Tag, Typography } from "antd";
+import { Badge, Button, List, Space, Tag, Tooltip, Typography } from "antd";
 import { useState } from "react";
 import { probeContainerEngine } from "@/api/container_engine";
 import type {
@@ -65,6 +65,7 @@ export default function EngineCandidateList({
                 key="pick"
                 size="small"
                 type={activeEndpoint === item.endpoint ? "primary" : "default"}
+                disabled={Boolean(item.restricted_reason)}
                 onClick={() => onPick(item)}
               >
                 使用
@@ -80,10 +81,28 @@ export default function EngineCandidateList({
                   {activeEndpoint === item.endpoint ? (
                     <Tag color="green">当前</Tag>
                   ) : null}
-                  <Badge
-                    status={item.exists ? "success" : "default"}
-                    text={item.exists ? "已安装" : "未检测到"}
-                  />
+                  <Tooltip title={item.restricted_reason}>
+                    <Badge
+                      status={
+                        !item.exists
+                          ? "default"
+                          : item.restricted_reason
+                            ? "warning"
+                            : item.accessible
+                              ? "success"
+                              : "warning"
+                      }
+                      text={
+                        !item.exists
+                          ? "未检测到"
+                          : item.restricted_reason
+                            ? "受限"
+                            : item.accessible
+                              ? "已安装"
+                              : "无权限"
+                      }
+                    />
+                  </Tooltip>
                 </Space>
               }
               description={

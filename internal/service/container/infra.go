@@ -137,14 +137,15 @@ func networkSubnetTexts(cfgs []network.IPAMConfig) []string {
 
 // VolumeItem 卷列表项。
 type VolumeItem struct {
-	Name       string   `json:"name"`       // 卷名
-	Driver     string   `json:"driver"`     // 卷驱动
-	Mountpoint string   `json:"mountpoint"` // 宿主机挂载点
-	CreatedAt  string   `json:"created_at"` // 创建时间（RFC3339，未提供时为空）
-	Labels     []string `json:"labels"`     // 标签（KEY=VALUE）
-	SizeBytes  int64    `json:"size_bytes"` // 占用空间（字节，-1 表示未统计）
-	RefCount   int64    `json:"ref_count"`  // 引用容器数（-1 表示未统计）
-	InUse      bool     `json:"in_use"`     // 是否被容器引用
+	Name       string   `json:"name"`         // 卷名
+	Driver     string   `json:"driver"`       // 卷驱动
+	Mountpoint string   `json:"mountpoint"`   // 宿主机挂载点
+	CreatedAt  string   `json:"created_at"`   // 创建时间（RFC3339，未提供时为空）
+	Labels     []string `json:"labels"`       // 标签（KEY=VALUE）
+	SizeBytes  int64    `json:"size_bytes"`   // 占用空间（字节，-1 表示未统计）
+	RefCount   int64    `json:"ref_count"`    // 引用容器数（-1 表示未统计）
+	InUse      bool     `json:"in_use"`       // 是否被容器引用（in_use_known=false 时无意义）
+	InUseKnown bool     `json:"in_use_known"` // 使用状态是否有依据（容器挂载索引或 system df 至少取到一样）
 }
 
 // ListVolumes 查询卷列表（附创建时间、标签、占用空间与引用容器数）。

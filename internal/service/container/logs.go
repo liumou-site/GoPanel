@@ -84,10 +84,17 @@ func (s *Service) StreamLogs(ctx context.Context, q containerdata.LogQuery, sink
 	if err := NormalizeLogQuery(&q); err != nil {
 		return err
 	}
-	cli, err := s.Client()
+	var cli *client.Client
+	var err error
+	if q.Type == `container` {
+		cli, err = s.clientForRef(q.Container)
+	} else {
+		cli, err = s.Client()
+	}
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	targets, err := s.logTargets(ctx, cli, q)
 	if err != nil {
 		return err

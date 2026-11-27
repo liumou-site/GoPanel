@@ -8,6 +8,7 @@
 //	gopanel -version                    # 输出版本
 //	gopanel -node-join=<地址> -node-token=<令牌>  # 把本机注册为某主节点的子节点
 //	gopanel uninstall                   # 卸载系统服务（等价 -uninstall，子命令写法）
+//	gopanel apikey create --name ci     # 命令行创建 API Key（curl 接口测试用）
 //
 // 传参职责在本文件与 cli_flags.go / usage.go（同属根包）：
 //   - 本文件：parseArgs + applyToOptions（pflag 解析结果 → app.Options）+ 入口编排
@@ -61,6 +62,13 @@ import (
 var assets = frontend.Assets()
 
 func main() {
+	// ---------- 0. API Key 子命令：不启动服务，直接读写配置库 ----------
+	// 必须在 parseArgs 之前拦截：normalizeArgs 会把未知裸词当成容错提示，
+	// 那样 `gopanel apikey create` 会被静默当成「启动服务」。
+	if len(os.Args) > 1 && os.Args[1] == app.APIKeyCommandName {
+		os.Exit(app.RunAPIKeyCommand(os.Args[2:]))
+	}
+
 	// ---------- 1. 解析命令行参数（-c / -config / -version 等，见 cli_flags.go） ----------
 	opts := parseArgs(os.Args[1:])
 	if opts.Help {
@@ -95,6 +103,7 @@ const usageHeader = `GoPanel 面板（管理端 + 全部业务接口）
 用法:
   gopanel [选项]
   gopanel <子命令>          install / uninstall / status / start / stop / restart / version / upgrade / help
+  gopanel apikey <create|list>  命令行管理 API Key（不启动服务）
 
 选项:
 `

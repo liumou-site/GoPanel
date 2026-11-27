@@ -21,7 +21,6 @@ import type { DockerComposeItem } from "@/types/container/response";
 import type { StoreInstalledItem } from "@/types/store/response";
 import { reportError } from "@/utils/error";
 import UninstallModal from "../Store/UninstallModal";
-import ComposeAccessLinks from "./ComposeAccessLinks";
 import ComposeContainers from "./ComposeContainers";
 import ComposeCreateModal from "./ComposeCreateModal";
 import ComposeProjectList from "./ComposeProjectList";
@@ -242,13 +241,13 @@ export default function ComposeTab() {
           <Empty description="请选择左侧编排项目" />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {/* 访问跳转条：宿主机映射端口 + 商店应用反向代理域名地址 */}
-            <ComposeAccessLinks
+            {/* 访问地址条并入容器表格头部（与「刷新」同排），不再单独占一行 */}
+            <ComposeContainers
+              project={current.name}
               ports={ports}
               accessAddress={accessAddress}
               proxyUrls={currentStoreInstall?.proxy_urls ?? []}
             />
-            <ComposeContainers project={current.name} />
             <ComposeEditor
               project={current.name}
               onSaved={() => {

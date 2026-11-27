@@ -17,8 +17,14 @@ export interface EngineCandidate {
   kind: ContainerEngineKind;
   label: string;
   endpoint: string;
+  /** 端点所属宿主用户（rootless Podman / 用户态 Kiri；系统级端点为 root） */
+  owner?: string;
   /** 端点 socket / 地址是否存在（tcp 端点不做存在性检查，恒为 true） */
   exists: boolean;
+  /** 当前面板用户能否连上该端点（普通用户访问 root socket 时为 false） */
+  accessible: boolean;
+  /** 端点可连但不可用于跑容器的原因（如 Linux 用户态 Kiri 需要 root） */
+  restricted_reason?: string;
 }
 
 /** 设置页总览：已保存设置 + 本机引擎候选 + 是否需要显式选择 */
@@ -38,6 +44,8 @@ export interface SaveContainerEngineParams {
 export interface ContainerEngineProbe {
   endpoint: string;
   kind: string;
+  /** 端点所属宿主用户（rootless Podman / 用户态 Kiri） */
+  owner?: string;
   reachable: boolean;
   version?: string;
   api_version?: string;

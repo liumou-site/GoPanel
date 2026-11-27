@@ -60,7 +60,14 @@ var (
 	mu sync.RWMutex
 	// cache 内存快照（nil 表示尚未加载）
 	cache *state
+	// cacheAt 快照加载时间；非零时超过 cacheTTL 自动回读数据库。
+	// 命令行（GoPanel-apikey）直接写库，运行中的服务没有进程内通知，
+	// 靠短 TTL 让新 Key 在几秒内生效，而不是要求重启面板。
+	cacheAt time.Time
 )
+
+// cacheTTL 跨进程变更的收敛窗口（鉴权热路径每 TTL 最多一次 KV 读取）。
+const cacheTTL = 3 * time.Second
 
 // loadState 从 KV 读取开关与 Key 列表。
 func loadState() (*state, error) {
@@ -92,18 +99,23 @@ func loadState() (*state, error) {
 // 都在鉴权热路径上，比较几个字符串的成本远低于一次数据竞争的排查成本。
 func snapshot() *state {
 	mu.RLock()
-	st := cache
+	st, at := cache, cacheAt
 	mu.RUnlock()
-	if st == nil {
+	// at 为零表示测试直接注入的快照：视为常驻，不做 TTL 回读。
+	if st == nil || (!at.IsZero() && time.Since(at) > cacheTTL) {
 		loaded, err := loadState()
 		if err != nil {
+			// 读取失败按「无可用 Key」处理（鉴权失败关闭），但不覆盖旧快照：
+			// 数据库瞬时抖动不应把已有 Key 一并写死为空。
 			logger.Warn(`读取 API Key 配置失败`, zap.Error(err))
-			loaded = &state{Keys: []Key{}}
+			return (&state{Keys: []Key{}}).clone()
 		}
 		mu.Lock()
-		if cache == nil {
-			cache = loaded
+		// 双检：并发请求只让第一个完成回读
+		if cache == nil || (!cacheAt.IsZero() && time.Since(cacheAt) > cacheTTL) {
+			cache, cacheAt = loaded, time.Now()
 		}
+		st = cache
 		mu.Unlock()
 	}
 	return st.clone()
@@ -155,7 +167,7 @@ func SetEnabled(on bool) error {
 	if err := saveState(st); err != nil {
 		return err
 	}
-	cache = st
+	cache, cacheAt = st, time.Now()
 	return nil
 }
 
@@ -193,7 +205,7 @@ func Create(name, remark string, whitelist []string, createdBy string) (*Key, er
 	if err := saveState(st); err != nil {
 		return nil, err
 	}
-	cache = st
+	cache, cacheAt = st, time.Now()
 	return key, nil
 }
 
@@ -233,7 +245,7 @@ func Update(id string, in UpdateInput) (*Key, error) {
 		if err := saveState(st); err != nil {
 			return nil, err
 		}
-		cache = st
+		cache, cacheAt = st, time.Now()
 		out := st.Keys[i]
 		return &out, nil
 	}
@@ -264,6 +276,6 @@ func Delete(id string) error {
 	if err := saveState(st); err != nil {
 		return err
 	}
-	cache = st
+	cache, cacheAt = st, time.Now()
 	return nil
 }

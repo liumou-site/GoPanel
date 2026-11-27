@@ -1,8 +1,11 @@
 // engine_detect.go 本机容器引擎探测。
 //
-// 只做 socket / 端点存在性检查（stat 级开销），不发网络请求；
+// 只做 socket / 端点存在性与可连性检查（stat 级开销），不发网络请求；
 // 连通性与版本由容器服务的 Probe 负责。用于设置页引擎列表展示
 // 与「多引擎并存必须显式选择」的判定。
+//
+// 除系统级默认端点外，还会扫描普通用户自己的 rootless Podman / 用户态 Kiri
+// socket（见 engine_user_sockets.go），使面板能以 root 身份纳管其他用户的容器。
 package container
 
 import (
@@ -23,34 +26,55 @@ var engineCatalog = []settingsdata.EngineCandidate{
 // endpointExistsFn 端点存在性检查（单测可替换以模拟不同引擎组合）。
 var endpointExistsFn = endpointExists
 
-// DetectEngines 返回全部已知引擎候选及存在性（设置页引擎列表用）。
+// DetectEngines 返回全部已知引擎候选及存在性 / 可连性（设置页引擎列表用）。
 func DetectEngines() []settingsdata.EngineCandidate {
-	out := make([]settingsdata.EngineCandidate, 0, len(engineCatalog))
+	out := make([]settingsdata.EngineCandidate, 0, len(engineCatalog)+8)
+	seen := make(map[string]bool, len(engineCatalog)+8)
+	appendCandidate := func(candidate settingsdata.EngineCandidate) {
+		if seen[candidate.Endpoint] {
+			return
+		}
+		seen[candidate.Endpoint] = true
+		out = append(out, candidate)
+	}
 	for _, c := range engineCatalog {
+		owner := OwnerOfEndpoint(c.Endpoint)
+		c.Owner = owner
+		c.Label = CandidateLabel(c.Kind, owner)
 		c.Exists = endpointExistsFn(c.Endpoint)
-		out = append(out, c)
+		c.Accessible = c.Exists && endpointAccessible(c.Endpoint)
+		appendCandidate(c)
+	}
+	// 普通用户自己的引擎端点：存在即列出，面板（root）通常可直接连接。
+	for _, c := range UserEngineCandidates() {
+		c.Accessible = endpointAccessible(c.Endpoint)
+		appendCandidate(c)
 	}
 	return out
 }
 
-// AvailableEngines 返回本机实际可用的引擎候选：已知默认 socket 中存在的，
-// 加上配置端点（自定义 socket 路径 / tcp）按存在性判定后补入，按端点去重。
+// AvailableEngines 返回本机实际可用的引擎候选：已知默认 socket 中存在的、
+// 普通用户自己的引擎端点，加上配置端点（自定义 socket 路径 / tcp）按存在性
+// 与可连性判定后补入，按端点去重。
+// 「可连」很关键：面板以普通用户身份运行时，root 所有的 socket 虽然存在却
+// 连不上，不能算可用，否则会误报「多引擎并存」并拒绝服务。
 func AvailableEngines(configured string) []settingsdata.EngineCandidate {
-	out := make([]settingsdata.EngineCandidate, 0, len(engineCatalog)+1)
-	seen := make(map[string]bool, len(engineCatalog)+1)
-	for _, c := range engineCatalog {
-		if !endpointExistsFn(c.Endpoint) {
+	out := make([]settingsdata.EngineCandidate, 0, len(engineCatalog)+8)
+	seen := make(map[string]bool, len(engineCatalog)+8)
+	for _, c := range DetectEngines() {
+		if !c.Exists || !c.Accessible || c.RestrictedReason != `` {
 			continue
 		}
-		c.Exists = true
 		seen[c.Endpoint] = true
 		out = append(out, c)
 	}
 	clean := strings.TrimSpace(configured)
-	if clean != `` && !seen[clean] && endpointExistsFn(clean) {
+	if clean != `` && !seen[clean] && endpointExistsFn(clean) && endpointAccessible(clean) {
 		kind := DetectRuntimeKind(clean)
+		owner := OwnerOfEndpoint(clean)
 		out = append(out, settingsdata.EngineCandidate{
-			Kind: kind, Label: KindLabel(kind), Endpoint: clean, Exists: true,
+			Kind: kind, Label: CandidateLabel(kind, owner), Endpoint: clean,
+			Owner: owner, Exists: true, Accessible: true,
 		})
 	}
 	return out

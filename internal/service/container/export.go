@@ -28,10 +28,11 @@ const zipManifestName = `README.md`
 func (s *Service) ExportCompose(ref string) (*ExportResult, error) {
 	ctx, cancel := withTimeout(exportTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	cli, err := s.clientForRef(ref)
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	inspect, err := inspectContainer(ctx, cli, ref)
 	if err != nil {
 		return nil, err

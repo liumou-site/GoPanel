@@ -7,6 +7,7 @@ package container
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
@@ -26,10 +27,7 @@ type infraCleanScope struct {
 
 // InfraCleanTask 创建容器 / 网络 / 卷清理后台任务并返回任务 ID。
 func (s *Service) InfraCleanTask(kind string, ids []string) (string, error) {
-	items, err := s.resolveCleanInfra(kind, ids)
-	if err != nil {
-		return ``, err
-	}
+	items := s.resolveCleanInfra(ids)
 	if len(items) == 0 {
 		return ``, fmt.Errorf(`没有符合条件的可清理%s`, cleanKindLabel(kind))
 	}
@@ -41,31 +39,24 @@ func (s *Service) InfraCleanTask(kind string, ids []string) (string, error) {
 	}, tasksvc.Step{Name: `删除资源`, Fn: tc.stepRemove})
 }
 
-// resolveCleanInfra 归集待删对象：从候选里按 ID 命中，大小取自候选查询结果
-// （删除后无法再统计）；候选查询遗漏的 ID 补齐为大小未知的条目。
-func (s *Service) resolveCleanInfra(kind string, ids []string) ([]CleanInfraItem, error) {
-	candidates, err := s.ListCleanInfra(kind)
-	if err != nil {
-		return nil, err
-	}
-	wanted := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		wanted[id] = true
-	}
+// resolveCleanInfra 把提交上来的标识转成任务条目。
+//
+// 这里**不再回查候选**（那等于再扫一遍引擎，用户刚在弹窗里看过同一批候选）：
+// 删除动作本身带引擎兜底 —— 卷 / 网络 / 容器都不带 force，运行中的容器、仍被
+// 引用的卷与网络会被引擎拒绝并计入失败原因，不会误删。大小恒为未知（-1），
+// 实际释放量在删除前后用分层占用差值测量，不依赖候选里的读数。
+func (s *Service) resolveCleanInfra(ids []string) []CleanInfraItem {
+	seen := make(map[string]bool, len(ids))
 	items := make([]CleanInfraItem, 0, len(ids))
-	for i := range candidates {
-		c := &candidates[i]
-		if wanted[c.ID] {
-			items = append(items, *c)
-			delete(wanted, c.ID)
-		}
-	}
 	for _, id := range ids {
-		if wanted[id] {
-			items = append(items, CleanInfraItem{ID: id, Name: id, SizeBytes: -1})
+		id = strings.TrimSpace(id)
+		if id == `` || seen[id] {
+			continue
 		}
+		seen[id] = true
+		items = append(items, CleanInfraItem{ID: id, Name: id, SizeBytes: -1})
 	}
-	return items, nil
+	return items
 }
 
 // stepRemove 逐条删除容器 / 网络 / 卷；释放量按类型给真值，再写入结果汇总。

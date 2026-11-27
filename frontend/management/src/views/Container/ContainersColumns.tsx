@@ -13,6 +13,19 @@ const shortText = (v: string, max = 32) =>
 /** 镜像名取最后一段（registry/命名空间/仓库:tag → 仓库:tag），列宽按内容自适应 */
 const shortImage = (v?: string) => (v || "").split("/").pop() || "-";
 
+/** 引擎展示名（后端多引擎聚合返回 engine；旧数据按 Docker 兜底） */
+const engineName = (engine?: string) => {
+  if (engine === "kiri") return "Kiri";
+  if (engine === "podman") return "Podman";
+  return "Docker";
+};
+
+/** 容器归属：引擎类型 + 非 root 的所属用户 */
+const ownerLabel = (engine?: string, owner?: string) => {
+  const base = engineName(engine);
+  return owner && owner !== "root" ? `${base} · ${owner}` : base;
+};
+
 /** Docker 容器表格列定义（自 ContainersTab.tsx 拆分） */
 export function ContainersColumns(opts: {
   onAction: (id: string, action: string) => void;
@@ -42,6 +55,32 @@ export function ContainersColumns(opts: {
       dataIndex: "image",
       key: "image",
       render: (v: string) => <Tooltip title={v}>{shortImage(v)}</Tooltip>,
+    },
+    {
+      title: "归属",
+      key: "owner",
+      width: 130,
+      render: (_, r) => (
+        <Tooltip
+          title={
+            r.owner
+              ? `${engineName(r.engine)}（${r.owner}）`
+              : engineName(r.engine)
+          }
+        >
+          <Tag
+            color={
+              r.engine === "podman"
+                ? "purple"
+                : r.engine === "kiri"
+                  ? "blue"
+                  : "default"
+            }
+          >
+            {ownerLabel(r.engine, r.owner)}
+          </Tag>
+        </Tooltip>
+      ),
     },
     {
       title: "状态",

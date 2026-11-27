@@ -170,11 +170,15 @@ func buildVolumeItem(v *volume.Volume, idx *infraIndex, usage map[string]VolumeU
 	// 引用计数以容器列表为准（system df 取不到时也能判断「使用中」）
 	if idx.loaded {
 		item.InUse = len(idx.volumeRefs[v.Name]) > 0
+		item.InUseKnown = true
 		if item.RefCount < 0 {
 			item.RefCount = int64(len(idx.volumeRefs[v.Name]))
 		}
 	} else {
+		// 容器列表取不到时退到 system df 的引用数；两样都没有就是「不知道」，
+		// 不能拿 -1 当 0 说「未使用」——那会把在用卷显示成未使用。
 		item.InUse = item.RefCount > 0
+		item.InUseKnown = item.RefCount >= 0
 	}
 	return item
 }

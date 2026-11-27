@@ -96,12 +96,30 @@ func TestListVolumesViaEngine(t *testing.T) {
 	if !got.InUse {
 		t.Errorf("被容器挂载应标记使用中: %+v", got)
 	}
+	if !got.InUseKnown {
+		t.Errorf("拿到容器挂载索引时使用状态应可判定: %+v", got)
+	}
 	if len(got.Labels) != 1 || got.Labels[0] != `app=web` {
 		t.Errorf("标签映射异常: %+v", got)
 	}
 	// 未统计到用量的卷：占用空间置 -1（引用数维持 0）
 	if rows[1].SizeBytes != -1 || rows[1].RefCount != 0 {
 		t.Errorf("未统计用量应为 size=-1 refCount=0: %+v", rows[1])
+	}
+
+	// 容器列表取不到时：有 system df 引用数的卷仍按引用数判定，
+	// 两样都没有的卷状态必须是「未知」，不能冒充「未使用」
+	f.handleJSON(`GET`, `/containers/json`, http.StatusInternalServerError,
+		map[string]string{`message`: `container list failed`})
+	rows, err = s.ListVolumes()
+	if err != nil {
+		t.Fatalf("容器列表失败不应让卷列表整体报错: %v", err)
+	}
+	if !rows[0].InUseKnown || !rows[0].InUse {
+		t.Errorf("退到 system df 引用数时应判为使用中: %+v", rows[0])
+	}
+	if rows[1].InUseKnown || rows[1].InUse {
+		t.Errorf("两样统计都没有时应为「未知」而非未使用: %+v", rows[1])
 	}
 }
 

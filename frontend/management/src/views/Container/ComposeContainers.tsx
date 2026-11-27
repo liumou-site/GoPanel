@@ -16,11 +16,13 @@ import {
 import {
   getDockerComposeContainers,
   type DockerComposeContainer,
+  type DockerComposePortLink,
 } from "@/api/container_compose";
 import type { DockerContainerStat } from "@/types/container/response";
 import { reportError } from "@/utils/error";
 import ContainerLogViewer from "./ContainerLogViewer";
 import ContainerDetailDrawer from "./ContainerDetailDrawer";
+import ComposeAccessLinks from "./ComposeAccessLinks";
 import { stateColor } from "./detailShared";
 import type { DockerContainerDetail } from "@/types/container/detail";
 import { getDockerContainerDetail } from "@/api/container";
@@ -28,9 +30,20 @@ import UsageCell from "./UsageCell";
 
 interface Props {
   project: string; /** 编排项目名称（必填） */
+  /** 宿主机映射端口（访问地址条：与「刷新」同排，不再单独占一行） */
+  ports?: DockerComposePortLink[];
+  /** 系统设置中的访问地址（空则回退当前页面主机） */
+  accessAddress?: string;
+  /** 反向代理域名地址（商店应用后端节点被站点绑定时给出） */
+  proxyUrls?: string[];
 }
 
-export default function ComposeContainers({ project }: Props) {
+export default function ComposeContainers({
+  project,
+  ports = [],
+  accessAddress = "",
+  proxyUrls = [],
+}: Props) {
   const [rows, setRows] = useState<DockerComposeContainer[]>([]);
   const [stats, setStats] = useState<Record<string, DockerContainerStat>>({});
   const [loading, setLoading] = useState(false);
@@ -174,7 +187,21 @@ export default function ComposeContainers({ project }: Props) {
 
   return (
     <div>
-      <div style={{ marginBottom: 8, textAlign: "right" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          marginBottom: 8,
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <ComposeAccessLinks
+            ports={ports}
+            accessAddress={accessAddress}
+            proxyUrls={proxyUrls}
+          />
+        </div>
         <Button
           size="small"
           icon={<ReloadOutlined />}

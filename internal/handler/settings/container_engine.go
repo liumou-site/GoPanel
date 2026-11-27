@@ -73,8 +73,10 @@ func (h *Handler) ContainerEngineSave(c *gin.Context) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	// 引擎切换后清掉旧引擎的概览与 daemon 状态缓存，避免串台。
+	// 引擎切换后清掉旧引擎的概览、daemon 状态与容器归属缓存，避免串台。
 	containersvc.Svc.InvalidateStaticInfo()
+	containersvc.ResetContainerRouting()
+	containersettings.ResetEndpointAccessibilityCache()
 	response.OK(c, cfg)
 }
 
