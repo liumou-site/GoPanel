@@ -2,6 +2,8 @@
 package container
 
 import (
+	"fmt"
+
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
 	"github.com/moby/moby/client"
@@ -49,6 +51,10 @@ func (s *Service) Counts() (*ResourceCounts, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 缓存快照缺失时 Info 会返回可处置错误；这里再兜一层，避免上层拿到 nil 直接解引用。
+	if info == nil {
+		return nil, fmt.Errorf(`概览快照缺失`)
+	}
 	return &ResourceCounts{
 		Containers:        info.ContainersTotal,
 		ContainersRunning: info.ContainersRunning,
@@ -56,11 +62,25 @@ func (s *Service) Counts() (*ResourceCounts, error) {
 	}, nil
 }
 
-// collectSystemInfo 采集一次完整概览：ServerVersion（仅静态缓存缺失时）+ Info +
-// DiskUsage + NetworkList，磁盘扫描失败时用 VolumeList 兜底卷数量。
+// collectSystemInfo 采集一次完整概览：基础字段 + 磁盘占用。
 //
-// static 非空时复用已缓存的引擎版本/API 版本，避免重复调用 ServerVersion。
+// 分两步实现的原因：`docker system df` 要遍历数据根统计层大小，镜像/卷多时
+// 单次可能耗掉几十秒甚至逼近 spaceTimeout。启动预热会先发布 collectSystemBaseInfo
+// 的结果，让前端首次打开概览立即有数，再补齐磁盘占用（见 WarmStart）。
 func (s *Service) collectSystemInfo(static *SystemInfo) (*SystemInfo, error) {
+	out, err := s.collectSystemBaseInfo(static)
+	if err != nil {
+		return nil, err
+	}
+	s.fillDiskUsage(out)
+	return out, nil
+}
+
+// collectSystemBaseInfo 快速采集：ServerVersion（仅静态缓存缺失时）+ Info + 网络数。
+//
+// 这几项都走轻量接口（引擎本地查询，毫秒级），不含需要遍历数据根的慢查询，
+// 因此可以作为概览的「第一份可用快照」先行发布。
+func (s *Service) collectSystemBaseInfo(static *SystemInfo) (*SystemInfo, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
 	cli, err := s.Client()
@@ -100,42 +120,53 @@ func (s *Service) collectSystemInfo(static *SystemInfo) (*SystemInfo, error) {
 		StorageDriver:     ei.Driver,
 	}
 
-	// 磁盘占用 + 卷数量（网络数单独查）。
-	// ⚠️ Images.TotalSize 是**层内容库**的占用：镜像分层存储，同一层只存一份，
-	//    多个镜像共用时也只计一次 —— 这才是「镜像一共占了多大盘」。
-	//    Σ各镜像累计大小（`docker images` 的 SIZE 相加）不是这个数，也不在概览页
-	//    出现：它含共享层、会明显高估，正是 ISSUE #140 要避免的「看着像占用，
-	//    其实不是」。（镜像列表逐条的 SIZE 仍是累计大小，口径与 docker CLI 一致。）
-	// ⚠️ system df 要遍历数据根统计层大小，比普通查询慢得多（见 spaceTimeout 注释），
-	//    不能与上面的版本查询共用 30s context —— 否则镜像/层数多时必然超时，
-	//    磁盘占用与卷数量全部静默归 0（概览页「数据一直是 0」的根因）。
-	//    现在它只在后台刷新/显式刷新时执行，不再随每次概览请求执行。
-	sctx, scancel := withTimeout(spaceTimeout)
-	defer scancel()
-	duOK := false
-	if du, err := cli.DiskUsage(sctx, client.DiskUsageOptions{}); err == nil {
-		duOK = true
-		out.ImagesSize = du.Images.TotalSize
-		out.ContainersSize = du.Containers.TotalSize
-		out.VolumesSize = du.Volumes.TotalSize
-		out.Volumes = int(du.Volumes.TotalCount)
-		out.BuildCacheSize = du.BuildCache.TotalSize
-	} else {
-		logger.Warn(`查询 Docker 磁盘占用失败，概览磁盘占用将显示为 0`, zap.Error(err))
-	}
+	// 网络数单独查：网络接口同样只读元数据，跟基础字段共用一个 30s context。
 	if nets, err := cli.NetworkList(ctx, client.NetworkListOptions{}); err == nil {
 		out.Networks = len(nets.Items)
 	} else {
 		logger.Warn(`查询 Docker 网络列表失败，概览网络数将显示为 0`, zap.Error(err))
 	}
-	if !duOK {
-		vctx, vcancel := withTimeout(queryTimeout)
-		defer vcancel()
-		if vols, err := cli.VolumeList(vctx, client.VolumeListOptions{}); err == nil {
-			out.Volumes = len(vols.Items)
-		} else {
-			logger.Warn(`查询 Docker 卷列表失败，概览卷数量将显示为 0`, zap.Error(err))
-		}
-	}
 	return out, nil
+}
+
+// fillDiskUsage 原地补齐磁盘占用与卷数量（慢查询），失败时只告警、不改写已采到的字段。
+//
+// 口径提醒（与 ISSUE #140 一致）：Images.TotalSize 是层内容库的占用 —— 镜像分层
+// 存储，同一层只存一份，多个镜像共用也只计一次，这才是「镜像一共占了多大盘」；
+// Σ各镜像累计大小（docker images 的 SIZE 相加）含共享层、会明显高估，不在概览页
+// 出现（镜像列表逐条的 SIZE 仍是累计大小，口径与 docker CLI 一致）。
+//
+// 为什么单独拆一步：system df 要遍历数据根统计层大小，比普通查询慢得多（见
+// spaceTimeout 注释），不能与基础查询共用 30s context —— 否则镜像/层数多时必然
+// 超时，磁盘占用与卷数量全部静默归 0（概览页「数据一直是 0」的根因）。它只在
+// 后台刷新 / 显式刷新 / 启动预热里执行，不随每次概览请求执行。
+func (s *Service) fillDiskUsage(out *SystemInfo) {
+	if out == nil {
+		return
+	}
+	cli, err := s.Client()
+	if err != nil {
+		logger.Warn(`补齐 Docker 磁盘占用失败：连接引擎失败`, zap.Error(err))
+		return
+	}
+	sctx, scancel := withTimeout(spaceTimeout)
+	defer scancel()
+	du, derr := cli.DiskUsage(sctx, client.DiskUsageOptions{})
+	if derr == nil {
+		out.ImagesSize = du.Images.TotalSize
+		out.ContainersSize = du.Containers.TotalSize
+		out.VolumesSize = du.Volumes.TotalSize
+		out.Volumes = int(du.Volumes.TotalCount)
+		out.BuildCacheSize = du.BuildCache.TotalSize
+		return
+	}
+	logger.Warn(`查询 Docker 磁盘占用失败，概览磁盘占用将显示为 0`, zap.Error(derr))
+	// 磁盘扫描失败时退回卷列表：至少把卷数量拿出来，不必等下一轮刷新。
+	vctx, vcancel := withTimeout(queryTimeout)
+	defer vcancel()
+	if vols, err := cli.VolumeList(vctx, client.VolumeListOptions{}); err == nil {
+		out.Volumes = len(vols.Items)
+	} else {
+		logger.Warn(`查询 Docker 卷列表失败，概览卷数量将显示为 0`, zap.Error(err))
+	}
 }

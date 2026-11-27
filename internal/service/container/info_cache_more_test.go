@@ -3,6 +3,7 @@ package container
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,6 +47,32 @@ func TestInvalidateStaticInfo(t *testing.T) {
 	// 失效后的两次采集（异步失效 + 显式刷新）都拿不到旧静态快照
 	if statics[1] != nil {
 		t.Errorf("失效后应以 static=nil 重采，实际 %+v", statics[1])
+	}
+}
+
+// TestWarmStartCollectsAtBoot 启动预热：进程起来就把概览写进缓存，
+// 首次读取不再触发采集，也不必挂在一轮完整采集上等待。
+func TestWarmStartCollectsAtBoot(t *testing.T) {
+	var calls atomic.Int32
+	s := &Service{}
+	s.info.collect = func(*SystemInfo) (*SystemInfo, error) {
+		calls.Add(1)
+		return &SystemInfo{Version: `24.0.7`, ContainersTotal: 4}, nil
+	}
+	s.WarmStart()
+
+	info, err := s.Info()
+	if err != nil {
+		t.Fatalf("预热后读取失败: %v", err)
+	}
+	if info.Version != `24.0.7` || info.ContainersTotal != 4 {
+		t.Fatalf("预热快照内容不符: %+v", info)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("预热后读取不应再触发采集，实际采集 %d 次", calls.Load())
+	}
+	if info.CollectedAt == 0 {
+		t.Errorf("预热快照应带采集时间，前端据此显示「更新于」")
 	}
 }
 

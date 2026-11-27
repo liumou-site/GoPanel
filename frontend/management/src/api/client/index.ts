@@ -78,7 +78,10 @@ const API_BASE = `${import.meta.env.BASE_URL || "/"}api`.replace(/\/+/g, "/");
 
 const apiClient = axios.create({
   baseURL: API_BASE,
-  timeout: 15000,
+  // 默认等待 30s：后端查询类接口的采集超时就是 30s（如容器概览冷启动时
+  // 等待一次采集完成），前端若先于后端放弃，用户只会看到「请求超时」，
+  // 拿不到后端真正的原因。耗时更长的写操作在各自 API 里显式放宽。
+  timeout: 30000,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
