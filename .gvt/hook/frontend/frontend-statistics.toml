@@ -11,17 +11,17 @@ dir = "frontend/statistics"
 # Enable checks for this module (true=enabled, false=disabled)
 enabled = true
 
-# 模块类型："frontend"（Vue/React 前端）
-# Module type: "frontend" (Vue/React frontend)
+# 模块类型："frontend"（Vue/React 前端）或 "miniprogram"（微信小程序原生）
+# Module type: "frontend" (Vue/React frontend) or "miniprogram" (WeChat miniprogram)
 module_type = "frontend"
 
-# 前端框架："vue3" 或 "react"
-# Frontend framework: "vue3" or "react"
+# 框架/形态：前端为 "vue3" 或 "react"，小程序为 "miniprogram"
+# Framework/shape: "vue3" or "react" for frontend, "miniprogram" for WeChat miniprogram
 framework = "react"
 
 # 生成此配置的 gvt 版本号（升级 gvt 后可用此字段判断是否需要重新注册以获取新的默认配置）
 # The gvt version that generated this config (used to determine if re-registration is needed after upgrading gvt)
-gvt_version = "1.10.32"
+gvt_version = "1.10.33"
 
 # 包管理器（如 npm/pnpm/yarn）
 # Package manager (e.g. npm/pnpm/yarn)
