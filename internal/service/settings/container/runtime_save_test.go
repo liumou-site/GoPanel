@@ -87,6 +87,14 @@ func TestRuntimeSaveInvalid(t *testing.T) {
 		t.Errorf("非法类型应报错，实际 %v", err)
 	}
 
+	// Linux 用户态 Kiri：连通也只能读，创建会 needs root，保存阶段拒绝
+	_, err = RuntimeSave(settingsdata.SaveRuntimeRequest{
+		Endpoint: `unix:///run/user/1004/kiri/docker.sock`, Kind: settingsdata.KindKiri,
+	})
+	if err == nil || !strings.Contains(err.Error(), `容器引擎不可用`) {
+		t.Errorf("用户态 Kiri 应在保存阶段被拒绝，实际 %v", err)
+	}
+
 	// 空端点恢复默认值（类型随默认端点推断）
 	cfg, err := RuntimeSave(settingsdata.SaveRuntimeRequest{})
 	if err != nil {

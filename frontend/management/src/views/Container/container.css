@@ -273,3 +273,18 @@
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+.docker-import-target {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.docker-import-target .ant-select {
+  width: 100%;
+}
+
+.docker-engine-scope-tip {
+  margin-bottom: 12px;
+}

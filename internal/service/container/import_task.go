@@ -43,15 +43,20 @@ func NewStagedArchive(name string) (*os.File, string, error) {
 
 // ImportImageTask 创建镜像导入后台任务，立即返回任务 ID。
 // 同一时间只允许一个导入任务：镜像加载会长时间占满引擎 IO，并发只是互相拖慢。
-func (s *Service) ImportImageTask(staged StagedArchive) (string, error) {
+func (s *Service) ImportImageTask(staged StagedArchive, endpoint string) (string, error) {
 	if !supportedArchive(staged.Name) {
 		_ = os.Remove(staged.Path)
 		return ``, ErrUnsupportedArchive
 	}
+	target, err := resolveEngineTarget(endpoint)
+	if err != nil {
+		_ = os.Remove(staged.Path)
+		return ``, err
+	}
 	id, err := tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeDocker,
 		Operate:      taskdata.OperateImport,
-		Name:         fmt.Sprintf(`导入镜像 [%s]`, staged.Name),
+		Name:         fmt.Sprintf(`导入镜像 [%s] · %s`, staged.Name, target.Label()),
 		ResourceUuid: `image-import`,
 		// 归档导入中途终止会留下部分载入的镜像层，但不影响已有镜像可用
 		ForceStop: true,
@@ -62,7 +67,7 @@ func (s *Service) ImportImageTask(staged StagedArchive) (string, error) {
 					zap.String(`path`, staged.Path), zap.Error(err))
 			}
 		},
-	}, tasksvc.Step{Name: `加载镜像归档`, Fn: s.taskStepImportImage(staged)})
+	}, tasksvc.Step{Name: `加载镜像归档`, Fn: s.taskStepImportImage(staged, target)})
 	if err != nil {
 		_ = os.Remove(staged.Path)
 		return ``, err
@@ -71,8 +76,9 @@ func (s *Service) ImportImageTask(staged StagedArchive) (string, error) {
 }
 
 // taskStepImportImage 把临时归档流式交给引擎，逐行回传引擎输出到任务日志
-func (s *Service) taskStepImportImage(staged StagedArchive) tasksvc.StepFunc {
+func (s *Service) taskStepImportImage(staged StagedArchive, target EngineTarget) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
+		r.Logf(`目标引擎：%s（%s）`, target.Label(), target.Endpoint)
 		// #nosec G304 -- 路径来自服务端落盘的临时文件（非用户直传路径）
 		f, err := os.Open(staged.Path)
 		if err != nil {
@@ -92,7 +98,12 @@ func (s *Service) taskStepImportImage(staged StagedArchive) tasksvc.StepFunc {
 			case <-loadCtx.Done():
 			}
 		}()
-		result, err := s.ImportImage(loadCtx, f, staged.Name)
+		cli, err := target.client()
+		if err != nil {
+			return err
+		}
+		defer func() { _ = cli.Close() }()
+		result, err := importImageWithClient(loadCtx, cli, f, staged.Name)
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()

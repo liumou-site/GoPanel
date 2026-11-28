@@ -54,6 +54,7 @@ func (s *Service) ListCleanInfra(kind string) ([]CleanInfraItem, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	switch kind {
 	case CleanKindVolume:
 		return listCleanVolumes(ctx, cli)
@@ -72,6 +73,7 @@ func (s *Service) RemoveInfra(kind, id string) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	if kind == CleanKindVolume {
 		if _, err := cli.VolumeRemove(ctx, id, client.VolumeRemoveOptions{}); err != nil {
 			logger.Error(`删除卷失败`, zap.String(`name`, id), zap.Error(err))

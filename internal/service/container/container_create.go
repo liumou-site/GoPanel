@@ -48,9 +48,10 @@ type ContainerCreateKV struct {
 
 // ContainerCreateInput 创建容器入参（对齐 1Panel 创建表单的主干能力）。
 type ContainerCreateInput struct {
-	Name       string `json:"name"`       // 容器名（必填，唯一）
-	Image      string `json:"image"`      // 镜像（必填）
-	ForcePull  bool   `json:"force_pull"` // 创建前强制拉取最新镜像
+	Name       string `json:"name"`               // 容器名（必填，唯一）
+	Endpoint   string `json:"endpoint,omitempty"` // 目标引擎端点（留空 = 当前默认引擎）
+	Image      string `json:"image"`              // 镜像（必填）
+	ForcePull  bool   `json:"force_pull"`         // 创建前强制拉取最新镜像
 	AutoRemove bool   `json:"auto_remove"`
 	PublishAll bool   `json:"publish_all"` // 暴露全部镜像声明端口（随机宿主端口）
 
@@ -86,7 +87,11 @@ func (s *Service) CreateContainer(in *ContainerCreateInput) (string, error) {
 	if err := validateContainerCreateInput(in); err != nil {
 		return ``, err
 	}
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(in.Endpoint)
+	if err != nil {
+		return ``, err
+	}
+	cli, err := target.client()
 	if err != nil {
 		return ``, err
 	}
@@ -100,36 +105,50 @@ func (s *Service) CreateContainer(in *ContainerCreateInput) (string, error) {
 	}
 	// 自定义网络 + 固定 IP：静态地址依赖网络 inspect 校验（存在性 / 驱动 / 子网 /
 	// 占用），放在任务外先拦一道，避免任务跑完才报「创建容器失败」
-	netName, staticIP, err := s.resolveContainerNetwork(in.Network, in.StaticIP)
+	netName, staticIP, err := s.resolveContainerNetwork(cli, in.Network, in.StaticIP)
 	if err != nil {
 		return ``, err
 	}
-	tc := &containerCreateContext{input: in, staticIP: staticIP, network: netName}
+	tc := &containerCreateContext{
+		input: in, target: target, staticIP: staticIP, network: netName,
+		warnings: rootlessCreateWarnings(target, in),
+	}
 	return tasksvc.Svc.Start(tasksvc.StartOptions{
 		Type:         taskdata.TypeDocker,
 		Operate:      taskdata.OperateContainerCreate,
-		Name:         fmt.Sprintf(`创建容器 [%s]`, in.Name),
+		Name:         fmt.Sprintf(`创建容器 [%s] · %s`, in.Name, target.Label()),
 		ResourceUuid: in.Name,
 	},
-		tasksvc.Step{Name: `检查镜像`, Fn: taskStepCreateCheckImage(tc, s)},
-		tasksvc.Step{Name: `创建容器`, Fn: taskStepCreateContainer(tc, s)},
-		tasksvc.Step{Name: `启动容器`, Fn: taskStepStartCreatedContainer(tc, s)},
+		tasksvc.Step{Name: `检查镜像`, Fn: taskStepCreateCheckImage(tc)},
+		tasksvc.Step{Name: `创建容器`, Fn: taskStepCreateContainer(tc)},
+		tasksvc.Step{Name: `启动容器`, Fn: taskStepStartCreatedContainer(tc)},
 	)
 }
 
 // containerCreateContext 创建容器任务的共享上下文。
 type containerCreateContext struct {
 	input       *ContainerCreateInput
-	containerID string     // 创建成功后的容器 ID（启动失败时清理用）
-	network     string     // 校验后的自定义网络名（空 = 默认 bridge）
-	staticIP    netip.Addr // 校验后的固定 IPv4（零值 = 不指定）
+	target      EngineTarget // 创建时固定的目标引擎
+	containerID string       // 创建成功后的容器 ID（启动失败时清理用）
+	network     string       // 校验后的自定义网络名（空 = 默认 bridge）
+	staticIP    netip.Addr   // 校验后的固定 IPv4（零值 = 不指定）
+	warnings    []string     // rootless Podman 等目标引擎的预检提示
+}
+
+// client 返回任务固定目标的客户端，避免执行期间切换默认引擎导致串台。
+func (tc *containerCreateContext) client() (*client.Client, error) {
+	return tc.target.client()
 }
 
 // taskStepCreateCheckImage 镜像检查：本地缺失或 force_pull 时拉取（本地已有
 // 但拉取失败时按编排口径降级使用本地镜像）。
-func taskStepCreateCheckImage(tc *containerCreateContext, s *Service) tasksvc.StepFunc {
+func taskStepCreateCheckImage(tc *containerCreateContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		cli, err := s.Client()
+		r.Logf(`目标引擎：%s（%s）`, tc.target.Label(), tc.target.Endpoint)
+		for _, warning := range tc.warnings {
+			r.Logf(`⚠ %s`, warning)
+		}
+		cli, err := tc.client()
 		if err != nil {
 			return err
 		}
@@ -162,9 +181,9 @@ func taskStepCreateCheckImage(tc *containerCreateContext, s *Service) tasksvc.St
 
 // taskStepCreateContainer 组装配置并创建容器（未启动）；创建失败或后续启动
 // 失败时清理半成品。
-func taskStepCreateContainer(tc *containerCreateContext, s *Service) tasksvc.StepFunc {
+func taskStepCreateContainer(tc *containerCreateContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		cli, err := s.Client()
+		cli, err := tc.client()
 		if err != nil {
 			return err
 		}
@@ -204,9 +223,9 @@ func taskStepCreateContainer(tc *containerCreateContext, s *Service) tasksvc.Ste
 }
 
 // taskStepStartCreatedContainer 启动刚创建的容器；失败时删除半成品容器。
-func taskStepStartCreatedContainer(tc *containerCreateContext, s *Service) tasksvc.StepFunc {
+func taskStepStartCreatedContainer(tc *containerCreateContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {
-		cli, err := s.Client()
+		cli, err := tc.client()
 		if err != nil {
 			return err
 		}

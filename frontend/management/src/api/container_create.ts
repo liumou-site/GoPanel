@@ -26,6 +26,8 @@ export interface DockerCreateKV {
 
 /** 创建容器入参（对齐 1Panel 创建容器表单的主干能力） */
 export interface DockerCreateContainerInput {
+  /** 目标引擎端点；留空使用当前默认引擎 */
+  endpoint?: string;
   name: string;
   image: string;
   force_pull?: boolean;

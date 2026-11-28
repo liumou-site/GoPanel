@@ -27,9 +27,39 @@ type ContainerItem struct {
 	Owner string `json:"owner,omitempty"`
 }
 
+// DegradedTarget 聚合列表里本轮不可达的引擎端点。
+type DegradedTarget struct {
+	Endpoint string `json:"endpoint"` // 端点地址
+	Kind     string `json:"kind"`     // 引擎类型（docker / kiri / podman）
+	Owner    string `json:"owner"`    // 端点所属宿主用户（可空）
+	Reason   string `json:"reason"`   // 不可达原因（引擎原始错误）
+}
+
+// ContainerListResult 容器列表响应：items 为聚合后的容器，degraded 为本轮
+// 不可达的引擎端点。部分引擎失败不算整体失败，但必须显式告知 —— 多用户
+// rootless 引擎随用户会话起停，「列表少了东西」静默发生时最误导排查。
+type ContainerListResult struct {
+	Items    []ContainerItem  `json:"items"`
+	Degraded []DegradedTarget `json:"degraded,omitempty"`
+}
+
+// ListContainersResult 查询容器列表与降级信息（HTTP 接口用）。
+func (s *Service) ListContainersResult(name string, all bool, status string) (*ContainerListResult, error) {
+	items, degraded, err := s.listContainersAggregated(all, status)
+	if err != nil {
+		logger.Error(`查询容器列表失败`, zap.Error(err))
+		return nil, err
+	}
+	return &ContainerListResult{
+		Items:    filterContainerName(items, name),
+		Degraded: degraded,
+	}, nil
+}
+
 // ListContainers 查询容器列表（name 为名称关键字，all 为 true 时包含已停止容器，status 为 docker 状态筛选）。
+// 内部调用方（AI 助手上下文 / 删除任务）只关心容器本身，不关心降级信息。
 func (s *Service) ListContainers(name string, all bool, status string) ([]ContainerItem, error) {
-	items, err := s.listContainersAggregated(all, status)
+	items, _, err := s.listContainersAggregated(all, status)
 	if err != nil {
 		logger.Error(`查询容器列表失败`, zap.Error(err))
 		return nil, err

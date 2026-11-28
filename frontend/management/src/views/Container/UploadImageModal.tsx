@@ -10,6 +10,7 @@ import { InboxOutlined } from "@ant-design/icons";
 import { importDockerImage } from "@/api/container";
 import { reportError } from "@/utils/error";
 import TaskProgress from "@/components/TaskProgress";
+import EngineTargetSelect from "./EngineTargetSelect";
 import "./container.css";
 
 const { Dragger } = Upload;
@@ -28,11 +29,13 @@ export default function UploadImageModal({ open, onCancel, onDone }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [taskId, setTaskId] = useState("");
+  const [endpoint, setEndpoint] = useState<string | undefined>();
 
   /** 关闭弹窗时清空上一次的上传状态 */
   const resetAndClose = () => {
     setFile(null);
     setTaskId("");
+    setEndpoint(undefined);
     onCancel();
   };
 
@@ -44,7 +47,7 @@ export default function UploadImageModal({ open, onCancel, onDone }: Props) {
     }
     setUploading(true);
     try {
-      const result = await importDockerImage(file);
+      const result = await importDockerImage(file, endpoint);
       setFile(null);
       setTaskId(result.task_id);
     } catch (err) {
@@ -91,6 +94,20 @@ export default function UploadImageModal({ open, onCancel, onDone }: Props) {
       okButtonProps={{ disabled: !file, loading: uploading }}
       mask={{ closable: !uploading }}
     >
+      <div className="docker-import-target">
+        <Typography.Text strong>目标引擎</Typography.Text>
+        <EngineTargetSelect
+          open={open}
+          value={endpoint}
+          onChange={setEndpoint}
+          disabled={uploading}
+          placeholder="当前默认引擎"
+        />
+        <Typography.Text type="secondary">
+          留空使用当前默认引擎；普通用户 Podman/Kiri
+          请选择对应用户引擎，镜像会导入到该引擎。
+        </Typography.Text>
+      </div>
       <Dragger
         accept={ARCHIVE_ACCEPT}
         maxCount={1}
@@ -112,7 +129,7 @@ export default function UploadImageModal({ open, onCancel, onDone }: Props) {
         </p>
       </Dragger>
       <Typography.Paragraph type="secondary" className="docker-import-tip">
-        上传完成后由后台任务流式载入 Docker 引擎（等价于 docker
+        上传完成后由后台任务流式载入所选引擎（等价于 docker
         load），加载进度可在弹窗内实时查看
       </Typography.Paragraph>
     </Modal>

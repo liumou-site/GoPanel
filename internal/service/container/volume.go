@@ -74,6 +74,7 @@ func (s *Service) CreateVolume(in *VolumeCreateInput) (*VolumeCreateResult, erro
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	if _, err := cli.VolumeInspect(ctx, name, client.VolumeInspectOptions{}); err == nil {
 		return nil, berrors.New(berrors.CodeDockerVolumeNameConflict,
 			`卷 `+name+` 已存在，请换一个卷名或先删除同名卷`)
@@ -113,6 +114,7 @@ func (s *Service) RemoveVolume(name string, force bool) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	if _, err := cli.VolumeRemove(ctx, name, client.VolumeRemoveOptions{Force: force}); err != nil {
 		logger.Error(`删除卷失败`, zap.String(`name`, name), zap.Bool(`force`, force), zap.Error(err))
 		return classifyVolumeError(err)

@@ -54,6 +54,7 @@ func (s *Service) ListCleanImages(mode string) ([]CleanImageItem, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	result, err := cli.ImageList(ctx, client.ImageListOptions{All: false})
 	if err != nil {
 		logger.Error(`查询镜像列表失败`, zap.Error(err))

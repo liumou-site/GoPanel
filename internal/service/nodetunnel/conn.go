@@ -11,7 +11,6 @@ package nodetunnel
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"sync"
 	"time"
 
@@ -23,32 +22,6 @@ import (
 )
 
 // 连接保活与超时参数。
-const (
-	// writeWait 单次写帧 / 写控制帧的等待上限。
-	writeWait = 10 * time.Second
-	// pendingCapacity 同一时刻允许的在途 REST 请求数（并发资源页 + 监控采样）。
-	pendingCapacity = 64
-	// requestExecTimeout 子节点侧执行单个入站请求 / 建立一条 WS 桥的预算上限。
-	requestExecTimeout = 30 * time.Second
-)
-
-// errConnClosed 连接已关闭（transport 层转换为 HTTP 502 语义由调用方兜底）。
-var errConnClosed = connClosedError{}
-
-// errTooManyPending 在途请求超过上限。刻意与「连接已关闭」分开报：
-// 过载和断线在日志里必须能区分，否则排障会朝完全错误的方向去查。
-var errTooManyPending = errors.New(`节点隧道在途请求过多`)
-
-type connClosedError struct{}
-
-func (connClosedError) Error() string { return `节点隧道连接已关闭` }
-
-// RequestHandler 子节点侧处理一个 REST 请求并返回响应（主节点侧为 nil）。
-type RequestHandler func(ctx context.Context, req *nd.Req) *nd.Resp
-
-// WSOpenHandler 子节点侧建立一条 WS 桥（主节点侧为 nil）；返回错误时向主节点
-// 回发 ws_close 收敛桥。
-type WSOpenHandler func(ctx context.Context, open *nd.WSOpen, sid string) error
 
 // Conn 一条节点隧道连接。
 type Conn struct {

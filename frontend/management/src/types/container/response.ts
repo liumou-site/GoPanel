@@ -19,6 +19,24 @@ export interface DockerContainerItem {
   owner?: string;
 }
 
+/** 聚合列表里本轮不可达的引擎端点（多引擎聚合时部分引擎失败不算整体失败，但要显式告知） */
+export interface DockerDegradedEngine {
+  /** 下行数据：端点地址 */
+  endpoint: string;
+  /** 下行数据：引擎类型（docker / kiri / podman） */
+  kind: string;
+  /** 下行数据：端点所属宿主用户（可空） */
+  owner?: string;
+  /** 下行数据：不可达原因 */
+  reason: string;
+}
+
+/** 容器聚合列表响应：items 为聚合后的容器，degraded 为本轮不可达的引擎端点 */
+export interface DockerContainerListResult {
+  items: DockerContainerItem[];
+  degraded?: DockerDegradedEngine[];
+}
+
 export interface DockerImageItem {
   /** 下行数据：镜像ID */
   id: string;

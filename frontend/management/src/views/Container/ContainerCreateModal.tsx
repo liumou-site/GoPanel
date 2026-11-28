@@ -25,6 +25,7 @@ import {
   NetworkCommandFields,
   PortsRows,
 } from "./ContainerCreateAdvanced";
+import EngineTargetSelect from "./EngineTargetSelect";
 
 interface ContainerCreateModalProps {
   open: boolean;
@@ -34,6 +35,7 @@ interface ContainerCreateModalProps {
 }
 
 interface CreateFormValues {
+  endpoint?: string;
   name: string;
   image: string;
   restart: string;
@@ -107,11 +109,11 @@ export default function ContainerCreateModal({
   const [networks, setNetworks] = useState<DockerNetworkItem[]>([]);
 
   // 打开时拉取本机镜像 / 网络列表供选择（失败不阻断手动输入）
-  const loadOptions = async () => {
+  const loadOptions = async (endpoint?: string) => {
     try {
       const [imgRes, netRes] = await Promise.all([
-        getDockerImages({}),
-        getDockerNetworks(),
+        getDockerImages({ endpoint }),
+        getDockerNetworks(endpoint),
       ]);
       setImages(imgRes.flatMap((i) => i.tags ?? []));
       setNetworks(netRes);
@@ -125,6 +127,7 @@ export default function ContainerCreateModal({
     setSubmitting(true);
     try {
       const input: DockerCreateContainerInput = {
+        endpoint: v.endpoint,
         name: v.name,
         image: v.image,
         force_pull: v.force_pull,
@@ -197,7 +200,19 @@ export default function ContainerCreateModal({
           mounts: [],
         }}
         preserve={false}
+        onValuesChange={(changed) => {
+          if (Object.hasOwn(changed, "endpoint")) {
+            void loadOptions(changed.endpoint);
+          }
+        }}
       >
+        <Form.Item
+          name="endpoint"
+          label="目标引擎"
+          extra="留空使用当前默认引擎；选择普通用户引擎时，镜像列表会同步切换到该引擎。"
+        >
+          <EngineTargetSelect open={open} disabled={submitting} />
+        </Form.Item>
         <div className="docker-create-grid">
           <Form.Item
             name="name"

@@ -42,6 +42,7 @@ func (s *Service) ListComposeProjects() ([]ComposeItem, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		logger.Error(`查询容器列表失败`, zap.Error(err))
@@ -170,6 +171,7 @@ func (s *Service) GetComposeContainers(project string) ([]ComposeProjectContaine
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, err
@@ -199,6 +201,7 @@ func (s *Service) GetComposeFile(project string) (*ComposeFileView, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true, Limit: 1})
 	if err != nil {
 		return nil, err

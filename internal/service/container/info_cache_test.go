@@ -149,3 +149,87 @@ func TestInfoCacheNoGoroutineLeak(t *testing.T) {
 	}
 	time.Sleep(30 * time.Millisecond)
 }
+
+// 分钟级基础刷新沿用上一轮磁盘占用：df 已降频到 10 分钟一轮，基础刷新不得
+// 把占用清零；计数（ContainersTotal）照常更新。
+func TestRefreshBaseCarriesDiskUsage(t *testing.T) {
+	svc := testInfoService(func(*SystemInfo) (*SystemInfo, error) {
+		return &SystemInfo{Version: `24.0.7`, ContainersTotal: 3}, nil
+	})
+	if _, err := svc.RefreshInfo(); err != nil {
+		t.Fatal(err)
+	}
+	svc.info.mu.Lock()
+	svc.info.dynamic.ImagesSize = 1024
+	svc.info.dynamic.VolumesSize = 4096
+	svc.info.dynamic.Volumes = 2
+	svc.info.mu.Unlock()
+
+	svc.refreshBase()
+	info, err := svc.Info()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.ContainersTotal != 3 {
+		t.Fatalf("基础刷新未更新计数：%+v", info)
+	}
+	if info.ImagesSize != 1024 || info.VolumesSize != 4096 || info.Volumes != 2 {
+		t.Fatalf("基础刷新清掉了磁盘占用：%+v", info)
+	}
+}
+
+// 基础刷新失败保留上一份快照（含磁盘占用），引擎偶发抖动不打穿概览。
+func TestRefreshBaseFailureKeepsSnapshot(t *testing.T) {
+	fail := false
+	svc := testInfoService(func(*SystemInfo) (*SystemInfo, error) {
+		if fail {
+			return nil, errors.New(`engine down`)
+		}
+		return &SystemInfo{Version: `24.0.7`, ContainersTotal: 5}, nil
+	})
+	if _, err := svc.RefreshInfo(); err != nil {
+		t.Fatal(err)
+	}
+	fail = true
+	svc.refreshBase()
+	info, err := svc.Info()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.ContainersTotal != 5 {
+		t.Fatalf("失败刷新覆盖了旧快照：%+v", info)
+	}
+}
+
+// 引擎切换后同步补采：静态快照清空（版本重采不复用旧引擎），返回时已是
+// 新引擎快照，collecting 标记收尾，无拖尾 goroutine。
+func TestRefreshAfterEngineSwitch(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	var staticNil atomic.Bool
+	svc := testInfoService(func(static *SystemInfo) (*SystemInfo, error) {
+		if static == nil {
+			staticNil.Store(true)
+		}
+		return &SystemInfo{Version: `27.0.1`, ContainersTotal: 9}, nil
+	})
+	if _, err := svc.Info(); err != nil {
+		t.Fatal(err)
+	}
+	svc.RefreshAfterEngineSwitch()
+	if !staticNil.Load() {
+		t.Fatal("引擎切换未清空静态快照（版本仍复用旧引擎）")
+	}
+	info, err := svc.Info()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Version != `27.0.1` || info.ContainersTotal != 9 {
+		t.Fatalf("切换后概览不是新引擎数据：%+v", info)
+	}
+	svc.info.mu.Lock()
+	collecting := svc.info.collecting
+	svc.info.mu.Unlock()
+	if collecting {
+		t.Fatal("同步补采结束后 collecting 标记未清")
+	}
+}

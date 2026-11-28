@@ -4,6 +4,7 @@ package container
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/build"
 	"github.com/moby/moby/api/types/container"
@@ -12,6 +13,27 @@ import (
 	"github.com/moby/moby/api/types/system"
 	"github.com/moby/moby/api/types/volume"
 )
+
+// waitInfoIdle 等待概览的异步磁盘补齐收尾（flush 会清 collecting 标记）。
+//
+// Info() 冷路径把慢速磁盘扫描丢到后台就返回，测试若立即结束，这个 goroutine
+// 会拖尾到 goleak 检查 —— 而且此时 t.Setenv 已还原 DOCKER_HOST，goroutine
+// 一旦重新解析端点就可能连上宿主机真实引擎（不该在单测里发生）。
+// 先等它跑完再让清理流程走。
+func waitInfoIdle(t *testing.T, s *Service) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		s.info.mu.Lock()
+		busy := s.info.collecting
+		s.info.mu.Unlock()
+		if !busy {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal(`概览异步采集 2s 内未结束`)
+}
 
 // mountSystemInfo 挂载概览采集所需的全部端点，返回后可按需覆写。
 func mountSystemInfo(f *fakeEngine) {
@@ -139,4 +161,5 @@ func TestCounts(t *testing.T) {
 	if counts.Containers != 5 || counts.ContainersRunning != 3 || counts.Images != 7 {
 		t.Errorf("Counts = %+v，期望 5/3/7", counts)
 	}
+	waitInfoIdle(t, s)
 }

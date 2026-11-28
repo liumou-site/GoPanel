@@ -46,7 +46,7 @@ export default function NetworkConnectModal({
   useEffect(() => {
     if (!open) return;
     getDockerContainers({ all: 1 })
-      .then(setContainers)
+      .then((res) => setContainers(res.items))
       .catch((e) => console.error(reportError(e, "加载容器列表失败")));
   }, [open]);
 

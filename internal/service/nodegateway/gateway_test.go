@@ -8,11 +8,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+
+	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 )
 
 // newProxyFront 起一个真实 HTTP 前置服务，把 /:id/*path 交给反代处理。
@@ -234,4 +238,32 @@ func (f rtFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r)
 
 func failingRT(err error) http.RoundTripper {
 	return rtFunc(func(*http.Request) (*http.Response, error) { return nil, err })
+}
+
+// TestTunnelProxyUsesRequestBudget 隧道反代的单请求总预算取 nodetunnel.RequestBudget
+// （与子节点执行预算同源）：预算不对称曾导致「直连能过、纯隧道必挂」。
+func TestTunnelProxyUsesRequestBudget(t *testing.T) {
+	proxy := NewTunnelProxy(&nodetunnelsvc.Conn{}, `/proxy/sites`, func(http.ResponseWriter, *http.Request, error) {})
+	tr, ok := proxy.Transport.(*nodetunnelsvc.Transport)
+	if !ok {
+		t.Fatalf("NewTunnelProxy 应使用隧道传输，实际 %T", proxy.Transport)
+	}
+	if tr.Timeout != nodetunnelsvc.RequestBudget {
+		t.Fatalf("隧道预算应对齐 RequestBudget，实际 %v != %v", tr.Timeout, nodetunnelsvc.RequestBudget)
+	}
+}
+
+// setSpoolLimits 单测注入小阈值（defer 还原全局默认值）。
+func setSpoolLimits(t *testing.T, mem, fallback int64) {
+	t.Helper()
+	oldMem, oldFallback := spoolMemoryThreshold, spoolFallbackMaxBytes
+	spoolMemoryThreshold, spoolFallbackMaxBytes = mem, fallback
+	t.Cleanup(func() { spoolMemoryThreshold, spoolFallbackMaxBytes = oldMem, oldFallback })
+}
+
+// countSpoolFiles 统计残留的 failover 缓冲临时文件（泄漏哨兵）。
+func countSpoolFiles(t *testing.T) int {
+	t.Helper()
+	matches, _ := filepath.Glob(filepath.Join(os.TempDir(), `gopanel-failover-*.body`))
+	return len(matches)
 }

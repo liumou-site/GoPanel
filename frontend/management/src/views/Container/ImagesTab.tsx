@@ -22,6 +22,7 @@ import type {
   DockerImageItem,
   DockerImageUpdateCheck,
 } from "@/types/container/response";
+import EngineScopeTip from "./EngineScopeTip";
 import { ImagesColumns } from "./ImagesColumns";
 import ImageDetailDrawer from "./ImageDetailDrawer";
 import CleanImagesModal from "./CleanImagesModal";
@@ -148,6 +149,7 @@ export default function ImagesTab() {
 
   return (
     <div>
+      <EngineScopeTip />
       <Space className="docker-filter-bar">
         <Input
           prefix={<SearchOutlined />}

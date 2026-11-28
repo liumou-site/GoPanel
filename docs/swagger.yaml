@@ -635,6 +635,9 @@ definitions:
       cpu_shares:
         description: 相对权重（默认 1024，0 = 默认）
         type: integer
+      endpoint:
+        description: 目标引擎端点（留空 = 当前默认引擎）
+        type: string
       entrypoint:
         description: 入口（空回落镜像默认）
         items:
@@ -9939,6 +9942,10 @@ paths:
         name: file
         required: true
         type: file
+      - description: 目标引擎端点；留空使用当前默认引擎
+        in: formData
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:
@@ -10045,6 +10052,10 @@ paths:
       - description: 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部
         in: query
         name: dangling
+        type: string
+      - description: 目标引擎端点；留空使用当前默认引擎
+        in: query
+        name: endpoint
         type: string
       produces:
       - application/json
@@ -10444,6 +10455,11 @@ paths:
   /manager/container/networks:
     get:
       description: 返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）
+      parameters:
+      - description: 目标引擎端点；留空使用当前默认引擎
+        in: query
+        name: endpoint
+        type: string
       produces:
       - application/json
       responses:

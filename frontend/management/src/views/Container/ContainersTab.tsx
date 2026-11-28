@@ -2,14 +2,17 @@
 import { reportError } from "@/utils/error";
 import ContainerLogViewer from "./ContainerLogViewer";
 import { useCallback, useEffect, useState } from "react";
-import { Modal, Table, message } from "antd";
+import { Alert, Modal, Table, message } from "antd";
 import { getDockerContainerDetail, getDockerContainers } from "@/api/container";
 import {
   dockerContainerAction,
   removeDockerContainersBatch,
 } from "@/api/container_ops";
 import type { DockerContainerDetail } from "@/types/container/detail";
-import type { DockerContainerItem } from "@/types/container/response";
+import type {
+  DockerContainerItem,
+  DockerDegradedEngine,
+} from "@/types/container/response";
 import ContainerDetailDrawer from "./ContainerDetailDrawer";
 import ContainersToolbar from "./ContainersToolbar";
 import ContainersBatchBar from "./ContainersBatchBar";
@@ -46,6 +49,8 @@ function ProgressModal({
 
 export default function ContainersTab() {
   const [rows, setRows] = useState<DockerContainerItem[]>([]);
+  // 本轮聚合列表里不可达的引擎端点（部分引擎失败不算整体失败，但要让用户看见）
+  const [degraded, setDegraded] = useState<DockerDegradedEngine[]>([]);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [status, setStatus] = useState<string | undefined>();
@@ -87,13 +92,13 @@ export default function ContainersTab() {
       setLoading(true);
       try {
         // 指定状态筛选时强制包含全部容器，否则已停止容器无法命中
-        setRows(
-          await getDockerContainers({
-            name: n,
-            all: status || showAll ? 1 : 0,
-            status,
-          }),
-        );
+        const result = await getDockerContainers({
+          name: n,
+          all: status || showAll ? 1 : 0,
+          status,
+        });
+        setRows(result.items);
+        setDegraded(result.degraded ?? []);
       } catch (err) {
         message.error(reportError(err, "加载容器失败"));
       } finally {
@@ -199,6 +204,20 @@ export default function ContainersTab() {
         onCreate={() => setCreateOpen(true)}
         onCleanTask={cleanTask.open}
       />
+      {degraded.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="部分容器引擎本轮不可达"
+          description={`以下引擎的容器没有出现在列表里：${degraded
+            .map(
+              (d) =>
+                `${d.kind}${d.owner ? `（${d.owner}）` : ""} — ${d.reason}`,
+            )
+            .join("；")}`}
+        />
+      )}
       <Table
         rowKey="id"
         loading={loading}

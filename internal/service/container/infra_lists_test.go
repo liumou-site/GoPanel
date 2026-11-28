@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"testing"
 
+	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
+
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/image"
 	"github.com/moby/moby/api/types/network"
@@ -197,5 +199,33 @@ func TestResolveCleanImages(t *testing.T) {
 	}
 	if res != nil {
 		t.Errorf("出错时不应返回数据，实际 %+v", res)
+	}
+}
+
+// TestListImagesAtTargetsExplicitEngine 显式目标引擎必须绕过默认 DOCKER_HOST，
+// 直接读取目标 socket 的镜像列表（创建/上传选择普通用户引擎的基础）。
+func TestListImagesAtTargetsExplicitEngine(t *testing.T) {
+	newFakeEngine(t) // 默认引擎（镜像列表为空）
+	f2 := newFakeEngineNoLeakCheck(t)
+	f2.handleJSON(`GET`, `/images/json`, http.StatusOK, []image.Summary{
+		{ID: `sha256:user-image`, RepoTags: []string{`local/user-image:latest`}},
+	})
+	endpoint := `unix://` + f2.sock
+
+	old := availableEnginesFn
+	defer func() { availableEnginesFn = old }()
+	availableEnginesFn = func(string) []settingsdata.EngineCandidate {
+		return []settingsdata.EngineCandidate{{
+			Kind: settingsdata.KindPodman, Endpoint: endpoint, Owner: `testuser`,
+			Exists: true, Accessible: true,
+		}}
+	}
+
+	rows, err := (&Service{}).ListImagesAt(endpoint, ``, ``)
+	if err != nil {
+		t.Fatalf(`ListImagesAt 不应报错：%v`, err)
+	}
+	if len(rows) != 1 || len(rows[0].Tags) == 0 || rows[0].Tags[0] != `local/user-image:latest` {
+		t.Fatalf(`应读取目标引擎镜像，实际 %+v`, rows)
 	}
 }

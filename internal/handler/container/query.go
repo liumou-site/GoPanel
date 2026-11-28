@@ -68,13 +68,13 @@ func (h *Handler) InfoRefresh(c *gin.Context) {
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/containers [get]
 func (h *Handler) Containers(c *gin.Context) {
-	rows, err := h.svc.ListContainers(c.Query("name"), c.Query("all") == `1`, c.Query("status"))
+	result, err := h.svc.ListContainersResult(c.Query("name"), c.Query("all") == `1`, c.Query("status"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询容器列表失败："+err.Error())
 		return
 	}
-	response.OK(c, rows)
+	response.OK(c, result)
 }
 
 // ContainerAction 容器操作（start / stop / restart / remove）。
@@ -134,10 +134,11 @@ func (h *Handler) ContainerLogs(c *gin.Context) {
 // @Produce json
 // @Param name query string false "标签关键字，留空为全部"
 // @Param dangling query string false "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部"
+// @Param endpoint query string false "目标引擎端点；留空使用当前默认引擎"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/images [get]
 func (h *Handler) Images(c *gin.Context) {
-	rows, err := h.svc.ListImages(c.Query("name"), c.Query("dangling"))
+	rows, err := h.svc.ListImagesAt(c.Query("endpoint"), c.Query("name"), c.Query("dangling"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询镜像列表失败："+err.Error())
@@ -173,10 +174,11 @@ func (h *Handler) ImageRemove(c *gin.Context) {
 // @Description 返回 Docker 网络列表（含子网、IPv4/IPv6 开关、内置标识与已接入容器数；容器数统计不可用时为 -1）
 // @Tags container
 // @Produce json
+// @Param endpoint query string false "目标引擎端点；留空使用当前默认引擎"
 // @Success 200 {object} response.Body "操作成功"
 // @Router /manager/container/networks [get]
 func (h *Handler) Networks(c *gin.Context) {
-	rows, err := h.svc.ListNetworks()
+	rows, err := h.svc.ListNetworksAt(c.Query("endpoint"))
 	if err != nil {
 		_ = c.Error(err)
 		response.ServerError(c, "查询网络列表失败："+err.Error())

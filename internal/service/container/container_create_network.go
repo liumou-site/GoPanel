@@ -28,7 +28,7 @@ var containerNetworkDriversWithStaticIP = map[string]bool{`bridge`: true, `overl
 //
 // 网络与地址同时为空时不做任何检查（沿用 Docker 默认 bridge，无需 inspect）。
 // 只填了网络、没填固定 IP 时同样直接放行：容器加入网络即可，地址交给 IPAM。
-func (s *Service) resolveContainerNetwork(networkName, staticIP string) (string, netip.Addr, error) {
+func (s *Service) resolveContainerNetwork(cli *client.Client, networkName, staticIP string) (string, netip.Addr, error) {
 	name := strings.TrimSpace(networkName)
 	ip := strings.TrimSpace(staticIP)
 	if ip == `` || name == `` {
@@ -36,11 +36,6 @@ func (s *Service) resolveContainerNetwork(networkName, staticIP string) (string,
 	}
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
-	if err != nil {
-		return ``, netip.Addr{}, err
-	}
-	defer func() { _ = cli.Close() }()
 	return inspectNetworkForStaticIP(ctx, cli, name, ip)
 }
 

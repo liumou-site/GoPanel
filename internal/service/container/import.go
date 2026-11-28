@@ -41,6 +41,15 @@ func (s *Service) ImportImage(ctx context.Context, reader io.Reader, filename st
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
+	return importImageWithClient(ctx, cli, reader, filename)
+}
+
+// importImageWithClient 使用指定引擎客户端导入镜像（任务固定端点后调用）。
+func importImageWithClient(ctx context.Context, cli *client.Client, reader io.Reader, filename string) (*ImportResult, error) {
+	if !supportedArchive(filename) {
+		return nil, ErrUnsupportedArchive
+	}
 	res, err := cli.ImageLoad(ctx, reader, client.ImageLoadWithQuiet(false))
 	if err != nil {
 		logger.Error(`导入镜像归档失败`, zap.String(`file`, filename), zap.Error(err))

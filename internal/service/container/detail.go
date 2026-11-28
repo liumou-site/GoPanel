@@ -123,6 +123,7 @@ func (s *Service) ImageDetail(ref string) (*ImageDetail, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	res, err := cli.ImageInspect(ctx, ref)
 	if err != nil {
 		logger.Error(`查询镜像详情失败`, zap.String(`ref`, ref), zap.Error(err))
@@ -192,6 +193,7 @@ func (s *Service) NetworkDetail(ref string) (*NetworkDetail, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	res, err := cli.NetworkInspect(ctx, ref, client.NetworkInspectOptions{})
 	if err != nil {
 		logger.Error(`查询网络详情失败`, zap.String(`ref`, ref), zap.Error(err))

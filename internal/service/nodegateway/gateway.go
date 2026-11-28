@@ -25,10 +25,7 @@
 package nodegateway
 
 import (
-	"bytes"
 	"errors"
-	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -41,15 +38,29 @@ import (
 	nodetunnelsvc "cnb.cool/liumou178/GoPanel/internal/service/nodetunnel"
 )
 
-// responseHeaderTimeout 等待节点响应头的超时；节点不可达时快速失败而不是挂死请求。
+// responseHeaderTimeout 直连通道等待节点响应头的超时；节点不可达时快速失败
+// 而不是挂死请求。直连没有总时长上限：响应头到达后响应体可以持续流式传输
+// （大文件下载），总量由主面板 HTTP 服务器的 WriteTimeout 兜底。
+//
+// 隧道通道的总预算不在这里：与子节点执行预算共用 nodetunnel.RequestBudget
+// （120s，对齐主面板 WriteTimeout），保证「直连能过的操作隧道也能过」。
 const responseHeaderTimeout = 30 * time.Second
+
+// dialTimeout 直连建连超时。不设的话，防火墙丢包型（非拒绝）的半死节点会挂在
+// OS 级 TCP 重试上（约 2 分钟），隧道兜底根本轮不到执行，前端 30s 先超时。
+// 本机 / 局域网内网建连毫秒级，5s 足够保守。
+const dialTimeout = 5 * time.Second
 
 // errInvalidAddress 节点接入地址非法或令牌缺失（数据被手工改坏 / 未签发令牌）。
 var errInvalidAddress = errors.New(`节点接入地址非法或令牌缺失`)
 
 // transport 反代用的连接池（与面板自身出站请求隔离，便于单独调参）。
 var transport = &http.Transport{
-	Proxy:                 http.ProxyFromEnvironment,
+	Proxy: http.ProxyFromEnvironment,
+	DialContext: (&net.Dialer{
+		Timeout:   dialTimeout,
+		KeepAlive: 30 * time.Second,
+	}).DialContext,
 	MaxIdleConns:          32,
 	MaxIdleConnsPerHost:   8,
 	IdleConnTimeout:       90 * time.Second,
@@ -116,68 +127,12 @@ func NewReverseProxy(target *Target, agentPath string, onError func(http.Respons
 	}
 }
 
-// failoverMaxBodyBytes 直连失败后允许经隧道重放的最大请求体（超过则不兜底，
-// 直接返回直连错误——面板 REST 载荷远小于该值，防御性上限只挡异常大上传）。
-const failoverMaxBodyBytes = 32 << 20
-
-// NewFailoverTransport 直连优先、隧道兜底的传输层：直连在网络层失败（不可达 /
-// 拒绝 / 超时）且 fallback 可用时，同一请求改走隧道重试。请求体先读进内存以便
-// 重放（面板 REST 载荷都是小 JSON / 短文本）。fallback 为 nil 时退化为纯直连。
-// onFallback 兜底发生时回调一次（留痕用，可 nil）。
-func NewFailoverTransport(direct, fallback http.RoundTripper, onFallback func(directErr error)) http.RoundTripper {
-	return &failoverTransport{direct: direct, fallback: fallback, onFallback: onFallback}
-}
-
-type failoverTransport struct {
-	direct     http.RoundTripper
-	fallback   http.RoundTripper
-	onFallback func(directErr error)
-}
-
-// RoundTrip 直连先行；网络层失败且可兜底时经隧道重放同一请求。
-// 节点已应答（任何 HTTP 响应）原样返回——是否换通道只看「到没到得了节点」。
-func (t *failoverTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	var body []byte
-	if req.Body != nil {
-		b, err := io.ReadAll(req.Body)
-		if err != nil {
-			return nil, err
-		}
-		body = b
-		rewindRequest(req, body)
-	}
-	resp, err := t.direct.RoundTrip(req)
-	if err == nil {
-		return resp, nil
-	}
-	if t.fallback == nil || !IsNetworkFailure(err) || len(body) > failoverMaxBodyBytes {
-		return nil, err
-	}
-	rewindRequest(req, body)
-	resp2, err2 := t.fallback.RoundTrip(req)
-	if err2 != nil {
-		return nil, fmt.Errorf(`直连 %v；隧道兜底 %v`, err, err2)
-	}
-	if t.onFallback != nil {
-		t.onFallback(err)
-	}
-	return resp2, nil
-}
-
-// rewindRequest 重放请求体（换通道重试用）。
-func rewindRequest(req *http.Request, body []byte) {
-	if req.Body == nil {
-		return
-	}
-	req.Body = io.NopCloser(bytes.NewReader(body))
-	req.ContentLength = int64(len(body))
-	req.GetBody = func() (io.ReadCloser, error) {
-		return io.NopCloser(bytes.NewReader(body)), nil
-	}
-}
-
-// IsNetworkFailure 判断错误是否为网络层失败（不可达 / 连接被拒 / 超时）：
-// 这类失败换通道重试有意义；节点已应答（哪怕 4xx / 5xx）不算。
+// failover 重放缓冲参数（var 便于单测注入小阈值）。
+// 旧实现把整个请求体读进内存再尝试直连：一是大上传（镜像导入等）全额吃内存
+// 且没有上限，二是兜底资格被 32MB 硬上限截断——超过限额的大上传在直连失败时
+// 静默失去隧道兜底，只剩一条直连错误。改为分层落盘：小体量驻内存（快路径），
+// 大体量落临时文件（兜底资格上限内），超上限流式直连（无兜底，与旧行为一致
+// 但不再占内存）。磁盘占用有主面板 ReadTimeout（60s）天然限流，1GB 是防御上限。
 func IsNetworkFailure(err error) bool {
 	var nerr net.Error
 	if errors.As(err, &nerr) {
@@ -210,7 +165,7 @@ func NewFailoverProxy(p *FailoverProxyParams) *httputil.ReverseProxy {
 	proxy := NewReverseProxy(p.Target, p.AgentPath, p.OnError)
 	if p.Conn != nil {
 		tr := nodetunnelsvc.NewTransport(p.Conn)
-		tr.Timeout = responseHeaderTimeout
+		tr.Timeout = nodetunnelsvc.RequestBudget // 与子节点执行预算同源（见 RequestBudget 注释）
 		proxy.Transport = NewFailoverTransport(transport, tr, p.OnFallback)
 	}
 	return proxy
@@ -224,7 +179,7 @@ func NewFailoverProxy(p *FailoverProxyParams) *httputil.ReverseProxy {
 // 无需再显式剥离。
 func NewTunnelProxy(conn *nodetunnelsvc.Conn, agentPath string, onError func(http.ResponseWriter, *http.Request, error)) *httputil.ReverseProxy {
 	tr := nodetunnelsvc.NewTransport(conn)
-	tr.Timeout = responseHeaderTimeout
+	tr.Timeout = nodetunnelsvc.RequestBudget // 与子节点执行预算同源（见 RequestBudget 注释）
 	return &httputil.ReverseProxy{
 		Transport: tr,
 		Rewrite: func(pr *httputil.ProxyRequest) {

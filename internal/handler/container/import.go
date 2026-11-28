@@ -30,6 +30,7 @@ const maxImageArchiveBytes = 2 << 30
 // @Accept multipart/form-data
 // @Produce json
 // @Param file formData file true "镜像归档（.tar / .tar.gz / .tgz / .tar.zst）"
+// @Param endpoint formData string false "目标引擎端点；留空使用当前默认引擎"
 // @Success 200 {object} response.Body "操作成功（返回 task_id）"
 // @Failure 409 {object} response.Body "已有导入任务进行中"
 // @Router /manager/container/image_import [post]
@@ -66,7 +67,7 @@ func (h *Handler) ImageImport(c *gin.Context) {
 	_ = tmp.Close()
 
 	staged := containersvc.StagedArchive{Path: tmpPath, Name: file.Filename}
-	taskID, err := h.svc.ImportImageTask(staged)
+	taskID, err := h.svc.ImportImageTask(staged, c.PostForm(`endpoint`))
 	switch {
 	case err == nil:
 		response.OK(c, gin.H{"task_id": taskID, "file": file.Filename})

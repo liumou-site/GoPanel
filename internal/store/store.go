@@ -96,7 +96,7 @@ func dialector(cfg config.DB) (gorm.Dialector, error) {
 	case config.DriverPostgres:
 		return postgres.Open(cfg.DSN()), nil
 	case config.DriverSQLite:
-		return sqlite.Open(cfg.DSN()), nil
+		return sqlite.Open(sqliteDSN(cfg.DSN())), nil
 	default:
 		return nil, fmt.Errorf("不支持的数据库类型 %q", cfg.Type)
 	}

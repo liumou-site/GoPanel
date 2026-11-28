@@ -61,6 +61,7 @@ func (s *Service) CreateNetwork(in *NetworkCreateInput) (*NetworkCreateResult, e
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	res, err := cli.NetworkCreate(ctx, in.Name, opts)
 	if err != nil {
 		logger.Error(`创建网络失败`, zap.String(`name`, in.Name), zap.Error(err))
@@ -82,6 +83,7 @@ func (s *Service) RemoveNetwork(ref string) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	if _, err := cli.NetworkRemove(ctx, ref, client.NetworkRemoveOptions{}); err != nil {
 		logger.Error(`删除网络失败`, zap.String(`id`, ref), zap.Error(err))
 		return classifyNetworkError(err)
@@ -117,6 +119,7 @@ func (s *Service) ConnectNetwork(ref string, in *NetworkConnectInput) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	if _, err := cli.NetworkConnect(ctx, ref, client.NetworkConnectOptions{
 		Container: in.Container, EndpointConfig: ep,
 	}); err != nil {
@@ -142,6 +145,7 @@ func (s *Service) DisconnectNetwork(ref, container string, force bool) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	if _, err := cli.NetworkDisconnect(ctx, ref, client.NetworkDisconnectOptions{
 		Container: container, Force: force,
 	}); err != nil {

@@ -126,6 +126,11 @@ func RuntimeSave(req settingsdata.SaveRuntimeRequest) (settingsdata.RuntimeSetti
 	if !isSupportedKind(kind) {
 		return RuntimeGet(), fmt.Errorf(`不支持的容器引擎类型：%s`, req.Kind)
 	}
+	// Linux 用户态 Kiri 能连通但不能跑容器；保存阶段就拒绝，避免升级后
+	// 历史保存值继续把创建 / 导入任务引到一个必然失败的端点。
+	if reason := EndpointRestriction(kind, endpoint); reason != `` {
+		return RuntimeGet(), fmt.Errorf(`容器引擎不可用：%s`, reason)
+	}
 	cfg := &settingsdata.RuntimeSettings{Endpoint: endpoint, Kind: kind, UpdatedAt: time.Now().Unix(), UserSelected: true}
 	data, err := json.Marshal(cfg)
 	if err != nil {

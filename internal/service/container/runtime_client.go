@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -22,6 +23,49 @@ import (
 
 // runtimeProbeTimeout 保存前 / 页面主动探测的超时；只探测一次，不在读路径使用。
 const runtimeProbeTimeout = 6 * time.Second
+
+// resolveCacheTTL 端点解析结果的短缓存。
+//
+// 每次创建引擎客户端都会走一遍 ResolveEndpoint（读设置 + 引擎存在性扫描 +
+// 用户 socket 目录扫描）。底层各探测已有短缓存，但整条链路在每请求路径上
+// 仍是纯重复计算；这里把最终结果缓存极短时间，引擎保存时由
+// ResetEndpointResolutionCache 立即失效。以 DOCKER_HOST 当前值作为缓存键：
+// 环境变量变化（含单测 t.Setenv 注入伪引擎）立即绕过缓存。
+const resolveCacheTTL = 3 * time.Second
+
+var (
+	resolveMu       sync.Mutex
+	resolveCachedAt time.Time
+	resolveEnvKey   string
+	resolveEndpoint string
+	resolveKind     string
+	resolveErr      error
+)
+
+// ResetEndpointResolutionCache 清空端点解析缓存（引擎保存 / 运行时设置变更后调用）。
+func ResetEndpointResolutionCache() {
+	resolveMu.Lock()
+	resolveCachedAt = time.Time{}
+	resolveMu.Unlock()
+}
+
+// resolveEndpointCached ResolveEndpoint 的短 TTL 包装（见 resolveCacheTTL）。
+func resolveEndpointCached() (string, string, error) {
+	env := os.Getenv(`DOCKER_HOST`)
+	resolveMu.Lock()
+	if env == resolveEnvKey && time.Since(resolveCachedAt) < resolveCacheTTL {
+		defer resolveMu.Unlock()
+		return resolveEndpoint, resolveKind, resolveErr
+	}
+	resolveMu.Unlock()
+
+	endpoint, kind, err := ResolveEndpoint()
+	resolveMu.Lock()
+	resolveEnvKey, resolveCachedAt = env, time.Now()
+	resolveEndpoint, resolveKind, resolveErr = endpoint, kind, err
+	resolveMu.Unlock()
+	return endpoint, kind, err
+}
 
 // ResolveEndpoint 解析当前生效的引擎地址与类型。
 // 显式来源（DOCKER_HOST 环境变量 / 系统设置保存）直接采用；
@@ -45,6 +89,9 @@ func ResolveEndpoint() (string, string, error) {
 		kind = containersettings.DetectRuntimeKind(clean)
 	}
 	if cfg.UserSelected {
+		if issue := containersettings.RuntimeEndpointIssue(clean, kind); issue != `` {
+			return ``, ``, fmt.Errorf(`默认容器引擎不可用：%s，请在「系统设置 → 容器引擎」重新选择`, issue)
+		}
 		return clean, kind, nil
 	}
 	candidates := containersettings.AvailableEngines(clean)
@@ -65,7 +112,7 @@ func ResolveEndpoint() (string, string, error) {
 
 // NewRuntimeClient 按当前设置创建客户端，并返回实际使用的端点。
 func NewRuntimeClient() (*client.Client, string, error) {
-	endpoint, _, err := ResolveEndpoint()
+	endpoint, _, err := resolveEndpointCached()
 	if err != nil {
 		return nil, ``, err
 	}
@@ -102,6 +149,8 @@ func Probe(endpoint string) settingsdata.RuntimeProbe {
 		resolved, kind = clean, containersettings.DetectRuntimeKind(clean)
 	}
 	out := settingsdata.RuntimeProbe{Endpoint: resolved, Kind: kind, Owner: containersettings.OwnerOfEndpoint(resolved)}
+	// 探测走真实解析（不经短缓存）：设置页「测试连接」要反映此刻的端点状态。
+
 	cli, err := newClientAt(resolved)
 	if err != nil {
 		out.Message = err.Error()

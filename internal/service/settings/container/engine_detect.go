@@ -71,6 +71,11 @@ func AvailableEngines(configured string) []settingsdata.EngineCandidate {
 	clean := strings.TrimSpace(configured)
 	if clean != `` && !seen[clean] && endpointExistsFn(clean) && endpointAccessible(clean) {
 		kind := DetectRuntimeKind(clean)
+		// 自定义端点也必须应用引擎限制：config.toml 或历史保存可能指向
+		// 普通用户的 Kiri socket，那里的容器创建会直接报 needs root。
+		if EndpointRestriction(kind, clean) != `` {
+			return out
+		}
 		owner := OwnerOfEndpoint(clean)
 		out = append(out, settingsdata.EngineCandidate{
 			Kind: kind, Label: CandidateLabel(kind, owner), Endpoint: clean,
@@ -88,7 +93,9 @@ func RequiresEngineChoice() bool {
 	}
 	cfg := RuntimeGet()
 	if cfg.UserSelected {
-		return false
+		// 历史保存的端点可能已失效（用户注销 / podman.socket 停止），此时
+		// 不应继续把它当默认引擎；让列表降级聚合其他可用引擎。
+		return RuntimeEndpointIssue(cfg.Endpoint, cfg.Kind) != ``
 	}
 	return len(AvailableEngines(cfg.Endpoint)) >= 2
 }

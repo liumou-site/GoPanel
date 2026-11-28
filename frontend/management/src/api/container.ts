@@ -13,7 +13,7 @@ import type {
   DockerLogsResult,
 } from "@/types/container/logs";
 import type {
-  DockerContainerItem,
+  DockerContainerListResult,
   DockerContainerStat,
   DockerContainerSize,
   DockerImageImportResult,
@@ -43,7 +43,7 @@ export function getDockerContainers(params: {
   /** 容器状态：running / paused / exited / created / dead */
   status?: string;
 }) {
-  return request<DockerContainerItem[]>({
+  return request<DockerContainerListResult>({
     url: "/manager/container/containers",
     method: "GET",
     params,
@@ -89,6 +89,8 @@ export function getDockerImages(params: {
   name?: string;
   /** 悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，缺省为全部 */
   dangling?: string;
+  /** 目标引擎端点；留空使用当前默认引擎 */
+  endpoint?: string;
 }) {
   return request<DockerImageItem[]>({
     url: "/manager/container/images",
@@ -103,9 +105,12 @@ export function getDockerImages(params: {
  * 上传阶段仍要等（把归档传到服务端落临时文件），但引擎加载已经在后台跑：
  * 进度与日志经任务中心 / 任务日志文件实时可见，不再受前端 15 秒超时限制。
  */
-export function importDockerImage(file: File) {
+export function importDockerImage(file: File, endpoint?: string) {
   const formData = new FormData();
   formData.append("file", file);
+  if (endpoint) {
+    formData.append("endpoint", endpoint);
+  }
   return request<DockerImageImportResult>({
     url: "/manager/container/image_import",
     method: "POST",
@@ -154,10 +159,11 @@ export function updateDockerImage(id: string) {
   });
 }
 
-export function getDockerNetworks() {
+export function getDockerNetworks(endpoint?: string) {
   return request<DockerNetworkItem[]>({
     url: "/manager/container/networks",
     method: "GET",
+    params: endpoint ? { endpoint } : undefined,
   });
 }
 

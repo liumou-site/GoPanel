@@ -23,6 +23,7 @@ import CleanInfraModal from "./CleanInfraModals";
 import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import { useListPagination } from "./listPagination";
+import EngineScopeTip from "./EngineScopeTip";
 import "./container.css";
 
 export default function VolumeTab() {
@@ -137,6 +138,7 @@ export default function VolumeTab() {
 
   return (
     <div>
+      <EngineScopeTip />
       <VolumeToolbar
         keyword={keyword}
         onKeywordChange={setKeyword}

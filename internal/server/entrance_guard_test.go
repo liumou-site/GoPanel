@@ -25,16 +25,20 @@ func newEntranceServer(t *testing.T) (http.Handler, string) {
 	if err != nil {
 		t.Fatalf("打开数据库失败: %v", err)
 	}
-	t.Cleanup(operationlog.Reset)
 	t.Cleanup(func() {
 		if sqlDB, cerr := db.DB(); cerr == nil {
 			_ = sqlDB.Close()
 		}
 	})
-	store.SetDefault(db)
+	t.Cleanup(operationlog.Reset)
+
+	// 先迁移再切默认库：上一个用例遗留的后台协程可能在迁移窗口内查询
+	// nging_user，提前 SetDefault 会让它读到尚未建表的库，CI 上表现为
+	// 登录接口 401「用户名或密码错误」（实际是 no such table）。
 	if err := store.Migrate(db); err != nil {
 		t.Fatalf("迁移失败: %v", err)
 	}
+	store.SetDefault(db)
 	if err := user.New().CreateFounder("admin", "admin123"); err != nil {
 		t.Fatalf("创建创始人失败: %v", err)
 	}

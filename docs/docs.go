@@ -8681,6 +8681,12 @@ const docTemplate = `{
                         "name": "file",
                         "in": "formData",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；留空使用当前默认引擎",
+                        "name": "endpoint",
+                        "in": "formData"
                     }
                 ],
                 "responses": {
@@ -8844,6 +8850,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "悬空筛选：true=仅悬空镜像（未打标签）/ false=仅已打标签，留空为全部",
                         "name": "dangling",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；留空使用当前默认引擎",
+                        "name": "endpoint",
                         "in": "query"
                     }
                 ],
@@ -9440,6 +9452,14 @@ const docTemplate = `{
                     "container"
                 ],
                 "summary": "网络列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目标引擎端点；留空使用当前默认引擎",
+                        "name": "endpoint",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -19351,6 +19371,10 @@ const docTemplate = `{
                 "cpu_shares": {
                     "description": "相对权重（默认 1024，0 = 默认）",
                     "type": "integer"
+                },
+                "endpoint": {
+                    "description": "目标引擎端点（留空 = 当前默认引擎）",
+                    "type": "string"
                 },
                 "entrypoint": {
                     "description": "入口（空回落镜像默认）",

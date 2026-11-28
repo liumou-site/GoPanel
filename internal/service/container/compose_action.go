@@ -29,6 +29,7 @@ func (s *Service) ComposeAction(project, action string) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	// 遍历全部容器后按 project label 过滤（避免依赖 Filters 类型差异）
 	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{
 		All: true,
@@ -78,6 +79,7 @@ func (s *Service) ComposeDelete(project string, removeFiles, removeDir bool) err
 	if err != nil {
 		return err
 	}
+	defer func() { _ = cli.Close() }()
 	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		logger.Error(`查询编排项目容器失败`, zap.String(`project`, project), zap.Error(err))

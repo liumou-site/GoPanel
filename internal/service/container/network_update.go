@@ -75,6 +75,7 @@ func (s *Service) UpdateNetwork(ref string, in *NetworkUpdateInput) (*NetworkUpd
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	res, err := cli.NetworkInspect(ctx, ref, client.NetworkInspectOptions{})
 	if err != nil {
 		logger.Error(`读取网络详情失败`, zap.String(`ref`, ref), zap.Error(err))

@@ -45,6 +45,7 @@ func realImageSizes() (map[string]ImageSize, bool) {
 		logger.Warn(`连接容器引擎失败，无法统计镜像真实占用`, zap.Error(err))
 		return nil, false
 	}
+	defer func() { _ = cli.Close() }()
 	result, err := cli.ImageList(ctx, client.ImageListOptions{SharedSize: true})
 	if err != nil {
 		logger.Warn(`统计镜像真实占用失败（image ls --shared-size）`, zap.Error(err))
@@ -74,6 +75,7 @@ func layerSpace() (int64, bool) {
 		logger.Warn(`连接容器引擎失败，无法统计分层占用`, zap.Error(err))
 		return 0, false
 	}
+	defer func() { _ = cli.Close() }()
 	du, err := cli.DiskUsage(ctx, client.DiskUsageOptions{})
 	if err != nil {
 		logger.Warn(`统计数据根占用失败（system df）`, zap.Error(err))

@@ -42,9 +42,10 @@ const (
 
 // linkOutcome 一次链路探测的结论。
 type linkOutcome struct {
-	ok     bool   // 是否读到首帧
-	reason string // 未通过时的原始原因（guacd 原文 / 超时 / 建连失败）
-	hint   string // 结论专属修复建议（空 = 用通用 linkHint）
+	ok         bool   // 是否读到首帧
+	reason     string // 未通过时的原始原因（guacd 原文 / 超时 / 建连失败）
+	hint       string // 结论专属修复建议（空 = 用通用 linkHint）
+	authFailed bool   // 采集端认证被拒（口令不匹配），供孤儿回收判定
 }
 
 // linkCache 探测结果缓存（进程内，单飞：同一时刻只允许一个探测在跑）。
@@ -92,6 +93,23 @@ func checkLink(opt Options, prior []desktopdata.Check) desktopdata.Check {
 		check.Message = fmt.Sprintf(`已完成真实握手并收到画面指令（%s → %s）`,
 			opt.GuacdAddr, opt.guacdVNCAddr())
 		return check
+	}
+	// 面板被 kill -9 后重启的场景：自家遗留的 x11vnc（PID 文件在案）持有的是
+	// 上一进程的随机口令，本进程无从得知，链路探测必然报「认证被拒」。此时若
+	// 只报 fail 会把连接按钮禁用死——而唯一能回收它的 ensureVNC 又只在连接
+	// 路径上触发，形成死锁（只能手工 pkill 才能恢复）。这里识别「记录在案的
+	// 自家孤儿」并回收，卡片转 warn（未验证语义），连接时由 ensureVNC 重新拉起。
+	// 外部 VNC 服务不匹配此分支：没有 PID 文件或 cmdline 不符，行为不变。
+	if outcome.authFailed {
+		if _, ours := staleVNCPID(opt.vncProbeAddr()); ours {
+			if reclaimStaleVNC(opt.vncProbeAddr()) {
+				invalidateLinkProbe()
+				check.Status = checkStatusWarn
+				check.Message = `已回收面板重启前遗留的采集端（其口令随旧进程丢失），` +
+					`连接时将自动重新拉起并生成新随机口令`
+				return check
+			}
+		}
 	}
 	check.Status = checkStatusFail
 	check.Message = `画面链路不通：` + outcome.reason
@@ -196,6 +214,7 @@ func diagnoseLinkFailure(opt Options, reason string) linkOutcome {
 	diag := diagnoseVNC(opt.vncProbeAddr(), vncCredential(opt))
 	out := linkOutcome{reason: reason + `；` + diag.text}
 	if diag.kind == vncDiagAuthFailed {
+		out.authFailed = true
 		out.hint = `把 [desktop] vnc_password 改为采集端的实际口令：复用外部 VNC 服务时，` +
 			`面板不会修改它的口令，配置口令必须与该服务自身一致；采集端若是面板自动拉起的 x11vnc，` +
 			`可在「连接参数」里点「重置 VNC 口令」`

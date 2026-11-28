@@ -112,81 +112,6 @@ func newRuntimeTarget(endpoint, kind string) RuntimeTarget {
 }
 
 // containerEndpointIndex 容器 ID → 端点：列表时登记，后续操作用它直接路由。
-var containerEndpointIndex sync.Map
-
-func rememberContainerEndpoint(endpoint, id string) {
-	if id == `` {
-		return
-	}
-	containerEndpointIndex.Store(id, endpoint)
-}
-
-// resetContainerEndpointIndex 清空归属索引（测试与引擎切换后调用）。
-func resetContainerEndpointIndex() {
-	containerEndpointIndex.Range(func(key, _ any) bool {
-		containerEndpointIndex.Delete(key)
-		return true
-	})
-}
-
-// endpointForContainer 查询已登记的容器归属端点（未登记返回空串）。
-func endpointForContainer(ref string) string {
-	if value, ok := containerEndpointIndex.Load(ref); ok {
-		if endpoint, ok := value.(string); ok {
-			return endpoint
-		}
-	}
-	return ``
-}
-
-// clientForRef 按容器引用（ID / 名称）选择它所属引擎的客户端。
-//
-// 单引擎时与旧实现完全一致，不额外 inspect；多引擎时先查列表登记的归属索引，
-// 未登记的（例如从别的页面直接调接口）再逐个端点 inspect 定位。
-func (s *Service) clientForRef(ref string) (*client.Client, error) {
-	targets, err := s.containerTargets()
-	if err != nil {
-		return nil, err
-	}
-	if len(targets) == 1 {
-		return newClientAt(targets[0].Endpoint)
-	}
-	if endpoint := endpointForContainer(ref); endpoint != `` {
-		for _, target := range targets {
-			if target.Endpoint == endpoint {
-				return newClientAt(target.Endpoint)
-			}
-		}
-	}
-	ctx, cancel := withTimeout(queryTimeout)
-	defer cancel()
-	var lastErr error
-	for _, target := range targets {
-		cli, cerr := newClientAt(target.Endpoint)
-		if cerr != nil {
-			lastErr = cerr
-			continue
-		}
-		if _, ierr := cli.ContainerInspect(ctx, ref, client.ContainerInspectOptions{}); ierr != nil {
-			lastErr = ierr
-			continue
-		}
-		rememberContainerEndpoint(target.Endpoint, ref)
-		return cli, nil
-	}
-	if lastErr == nil {
-		lastErr = errTargetNotFound
-	}
-	return nil, lastErr
-}
-
-var errTargetNotFound = &targetNotFoundError{}
-
-type targetNotFoundError struct{}
-
-func (*targetNotFoundError) Error() string { return `容器不存在或所在引擎不可用` }
-
-// listTarget 单个端点的列表结果。
 type listTarget struct {
 	target RuntimeTarget
 	items  []ContainerItem
@@ -194,13 +119,14 @@ type listTarget struct {
 }
 
 // listContainersAggregated 聚合全部引擎的容器列表（默认引擎顺序在前）。
-func (s *Service) listContainersAggregated(all bool, status string) ([]ContainerItem, error) {
+// 单个引擎失败不阻断整体：结果照常返回，失败端点进 degraded 由响应显式告知。
+func (s *Service) listContainersAggregated(all bool, status string) ([]ContainerItem, []DegradedTarget, error) {
 	targets, err := s.containerTargets()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(targets) == 0 {
-		return nil, errNoRuntimeTarget
+		return nil, nil, errNoRuntimeTarget
 	}
 	results := make([]listTarget, len(targets))
 	var wg sync.WaitGroup
@@ -215,6 +141,7 @@ func (s *Service) listContainersAggregated(all bool, status string) ([]Container
 	wg.Wait()
 
 	out := make([]ContainerItem, 0, 64)
+	degraded := make([]DegradedTarget, 0, len(results))
 	success := 0
 	var firstErr error
 	for _, result := range results {
@@ -222,6 +149,10 @@ func (s *Service) listContainersAggregated(all bool, status string) ([]Container
 			firstErr = firstErrOr(firstErr, result.err)
 			logger.Warn(`聚合容器列表时引擎不可用`,
 				zap.String(`endpoint`, result.target.Endpoint), zap.Error(result.err))
+			degraded = append(degraded, DegradedTarget{
+				Endpoint: result.target.Endpoint, Kind: result.target.Kind,
+				Owner: result.target.Owner, Reason: result.err.Error(),
+			})
 			continue
 		}
 		success++
@@ -234,9 +165,9 @@ func (s *Service) listContainersAggregated(all bool, status string) ([]Container
 		}
 	}
 	if success == 0 {
-		return nil, firstErr
+		return nil, degraded, firstErr
 	}
-	return out, nil
+	return out, degraded, nil
 }
 
 var errNoRuntimeTarget = &noRuntimeTargetError{}
@@ -283,6 +214,3 @@ func listContainersAt(target RuntimeTarget, all bool, status string) ([]Containe
 	}
 	return items, nil
 }
-
-// ResetContainerRouting 引擎切换后清空容器归属索引（下个列表请求重建）。
-func ResetContainerRouting() { resetContainerEndpointIndex() }

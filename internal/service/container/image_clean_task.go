@@ -149,6 +149,7 @@ func (s *Service) tidyAfterImageClean(ctx context.Context, r *tasksvc.Runner) {
 	if err != nil {
 		return
 	}
+	defer func() { _ = cli.Close() }()
 	if _, err := cli.ImagePrune(ctx, client.ImagePruneOptions{}); err != nil {
 		r.Logf(`⚠ 悬空层清理失败（不影响已删镜像）：%v`, err)
 		return

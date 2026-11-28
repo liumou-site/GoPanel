@@ -22,6 +22,7 @@ import CleanInfraModal from "./CleanInfraModals";
 import TaskProgressModal from "./TaskProgressModal";
 import { useBackgroundTask } from "@/hooks/useBackgroundTask";
 import { useListPagination } from "./listPagination";
+import EngineScopeTip from "./EngineScopeTip";
 import "./container.css";
 
 export default function NetworkTab() {
@@ -141,6 +142,7 @@ export default function NetworkTab() {
 
   return (
     <div>
+      <EngineScopeTip />
       <NetworkToolbar
         keyword={keyword}
         onKeywordChange={setKeyword}

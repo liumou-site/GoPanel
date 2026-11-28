@@ -2,7 +2,10 @@
 package container
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 
@@ -68,31 +71,40 @@ func (s *Service) Counts() (*ResourceCounts, error) {
 // 单次可能耗掉几十秒甚至逼近 spaceTimeout。启动预热会先发布 collectSystemBaseInfo
 // 的结果，让前端首次打开概览立即有数，再补齐磁盘占用（见 WarmStart）。
 func (s *Service) collectSystemInfo(static *SystemInfo) (*SystemInfo, error) {
-	out, err := s.collectSystemBaseInfo(static)
+	out, err := s.collectSystemBaseInfo(static, queryTimeout)
 	if err != nil {
 		return nil, err
 	}
-	s.fillDiskUsage(out)
+	if !s.fillDiskUsage(out) {
+		// df 失败（引擎忙 / 扫描超时）：沿用上一轮的磁盘占用，避免引擎偶发
+		// 繁忙时概览占用闪成 0。Volumes 计数若 fallback 已取到新值则保留。
+		s.info.mu.Lock()
+		prev := s.info.dynamic
+		s.info.mu.Unlock()
+		carryDiskUsage(out, prev, out.Volumes == 0)
+	}
 	return out, nil
 }
 
 // collectSystemBaseInfo 快速采集：ServerVersion（仅静态缓存缺失时）+ Info + 网络数。
 //
 // 这几项都走轻量接口（引擎本地查询，毫秒级），不含需要遍历数据根的慢查询，
-// 因此可以作为概览的「第一份可用快照」先行发布。
-func (s *Service) collectSystemBaseInfo(static *SystemInfo) (*SystemInfo, error) {
-	ctx, cancel := withTimeout(queryTimeout)
+// 因此可以作为概览的「第一份可用快照」先行发布。budget 由调用方给出：
+// 冷启动现场补采收紧到 coldCollectTimeout，必须先于前端超时给出可处置原因。
+func (s *Service) collectSystemBaseInfo(static *SystemInfo, budget time.Duration) (*SystemInfo, error) {
+	ctx, cancel := withTimeout(budget)
 	defer cancel()
 	cli, err := s.Client()
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	var version, apiVersion string
 	if static == nil {
 		ver, verr := cli.ServerVersion(ctx, client.ServerVersionOptions{})
 		if verr != nil {
 			logger.Error(`查询 Docker 版本失败`, zap.Error(verr))
-			return nil, verr
+			return nil, wrapCollectTimeout(verr)
 		}
 		version, apiVersion = ver.Version, ver.APIVersion
 	} else {
@@ -101,7 +113,7 @@ func (s *Service) collectSystemBaseInfo(static *SystemInfo) (*SystemInfo, error)
 	engine, err := cli.Info(ctx, client.InfoOptions{})
 	if err != nil {
 		logger.Error(`查询 Docker 信息失败`, zap.Error(err))
-		return nil, err
+		return nil, wrapCollectTimeout(err)
 	}
 	ei := engine.Info
 
@@ -140,15 +152,16 @@ func (s *Service) collectSystemBaseInfo(static *SystemInfo) (*SystemInfo, error)
 // spaceTimeout 注释），不能与基础查询共用 30s context —— 否则镜像/层数多时必然
 // 超时，磁盘占用与卷数量全部静默归 0（概览页「数据一直是 0」的根因）。它只在
 // 后台刷新 / 显式刷新 / 启动预热里执行，不随每次概览请求执行。
-func (s *Service) fillDiskUsage(out *SystemInfo) {
+func (s *Service) fillDiskUsage(out *SystemInfo) bool {
 	if out == nil {
-		return
+		return false
 	}
 	cli, err := s.Client()
 	if err != nil {
 		logger.Warn(`补齐 Docker 磁盘占用失败：连接引擎失败`, zap.Error(err))
-		return
+		return false
 	}
+	defer func() { _ = cli.Close() }()
 	sctx, scancel := withTimeout(spaceTimeout)
 	defer scancel()
 	du, derr := cli.DiskUsage(sctx, client.DiskUsageOptions{})
@@ -158,9 +171,9 @@ func (s *Service) fillDiskUsage(out *SystemInfo) {
 		out.VolumesSize = du.Volumes.TotalSize
 		out.Volumes = int(du.Volumes.TotalCount)
 		out.BuildCacheSize = du.BuildCache.TotalSize
-		return
+		return true
 	}
-	logger.Warn(`查询 Docker 磁盘占用失败，概览磁盘占用将显示为 0`, zap.Error(derr))
+	logger.Warn(`查询 Docker 磁盘占用失败，概览磁盘占用沿用上一轮快照`, zap.Error(derr))
 	// 磁盘扫描失败时退回卷列表：至少把卷数量拿出来，不必等下一轮刷新。
 	vctx, vcancel := withTimeout(queryTimeout)
 	defer vcancel()
@@ -169,4 +182,32 @@ func (s *Service) fillDiskUsage(out *SystemInfo) {
 	} else {
 		logger.Warn(`查询 Docker 卷列表失败，概览卷数量将显示为 0`, zap.Error(err))
 	}
+	return false
+}
+
+// carryDiskUsage 把上一份快照的磁盘占用字段补进新快照。
+//
+// 磁盘扫描已降频（diskRefreshInterval），分钟级基础刷新不重扫磁盘，沿用上一轮
+// 占用值；copyVolumes 控制 Volumes 计数是否沿用（基础采集不含卷计数，沿用了
+// 才不会在前几轮刷新里闪 0；df 失败但卷列表 fallback 已取到新值时不覆盖）。
+func carryDiskUsage(dst, prev *SystemInfo, copyVolumes bool) {
+	if dst == nil || prev == nil {
+		return
+	}
+	dst.ImagesSize = prev.ImagesSize
+	dst.ContainersSize = prev.ContainersSize
+	dst.VolumesSize = prev.VolumesSize
+	dst.BuildCacheSize = prev.BuildCacheSize
+	if copyVolumes {
+		dst.Volumes = prev.Volumes
+	}
+}
+
+// wrapCollectTimeout 把采集超时翻译成可处置提示：引擎繁忙（磁盘扫描等重操作
+// 期间）导致的 context deadline exceeded 不该原样透传给前端。
+func wrapCollectTimeout(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf(`容器引擎响应超时，引擎可能正忙（磁盘扫描等重操作期间），请稍后重试`)
+	}
+	return err
 }

@@ -22,12 +22,23 @@ type ImageItem struct {
 // ListImages 查询镜像列表（name 为标签关键字；dangling 为 true/false 时分别
 // 只保留未打标签的悬空镜像 / 已打标签镜像，其余值不过滤）。
 func (s *Service) ListImages(name, dangling string) ([]ImageItem, error) {
+	return s.ListImagesAt(``, name, dangling)
+}
+
+// ListImagesAt 查询指定引擎的镜像列表；endpoint 为空时使用当前默认引擎。
+// 创建容器弹窗需要按目标引擎加载镜像，不能把 Docker 的镜像列表给 Podman 用。
+func (s *Service) ListImagesAt(endpoint, name, dangling string) ([]ImageItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
 	if err != nil {
 		return nil, err
 	}
+	cli, err := target.client()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = cli.Close() }()
 	result, err := cli.ImageList(ctx, client.ImageListOptions{All: false})
 	if err != nil {
 		logger.Error(`查询镜像列表失败`, zap.Error(err))
@@ -105,12 +116,22 @@ type NetworkItem struct {
 
 // ListNetworks 查询网络列表（附子网开关、内置标识与接入容器数）。
 func (s *Service) ListNetworks() ([]NetworkItem, error) {
+	return s.ListNetworksAt(``)
+}
+
+// ListNetworksAt 查询指定引擎的网络列表；endpoint 为空时使用当前默认引擎。
+func (s *Service) ListNetworksAt(endpoint string) ([]NetworkItem, error) {
 	ctx, cancel := withTimeout(queryTimeout)
 	defer cancel()
-	cli, err := s.Client()
+	target, err := resolveEngineTarget(endpoint)
 	if err != nil {
 		return nil, err
 	}
+	cli, err := target.client()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = cli.Close() }()
 	result, err := cli.NetworkList(ctx, client.NetworkListOptions{})
 	if err != nil {
 		logger.Error(`查询网络列表失败`, zap.Error(err))

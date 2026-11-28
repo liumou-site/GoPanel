@@ -48,6 +48,7 @@ func (s *Service) VolumeDetail(ref string) (*VolumeDetail, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = cli.Close() }()
 	res, err := cli.VolumeInspect(ctx, ref, client.VolumeInspectOptions{})
 	if err != nil {
 		logger.Error(`查询卷详情失败`, zap.String(`ref`, ref), zap.Error(err))

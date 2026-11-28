@@ -2,6 +2,7 @@
 package container
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -75,6 +76,11 @@ func TestContainerActionRoutesToOwner(t *testing.T) {
 	})()
 
 	svc := &Service{}
+	// ContainerAction 会触发写操作后的异步概览刷新（InvalidateInfo）；注入即时
+	// 完成的采集替身，避免刷新 goroutine 在清理阶段拖尾 —— 此时 t.Setenv 已还原
+	// DOCKER_HOST，goroutine 重新解析端点可能连到宿主机真实引擎（goleak 误报，
+	// 且高负载下会连环拖垮后续测试的检查）。
+	stubCollect(svc)
 	if _, err := svc.ListContainers(``, true, ``); err != nil {
 		t.Fatalf("准备列表失败: %v", err)
 	}
@@ -162,5 +168,103 @@ func TestContainerDetailAndStatsRouteToOwner(t *testing.T) {
 	}
 	if last := second.lastRequest(); last.Path != `/containers/c99999999999/stats` {
 		t.Errorf("资源采样未落到用户引擎，last=%+v", last)
+	}
+}
+
+// TestClientForRefRejectsAmbiguousName 两个引擎都有同名容器时必须拒绝，
+// 不能静默命中第一个；否则启停 / 删除可能作用到另一个用户的引擎。
+func TestClientForRefRejectsAmbiguousName(t *testing.T) {
+	first := newFakeEngine(t)
+	first.handleJSON(`GET`, `/containers/shared/json`, http.StatusOK, map[string]string{`Id`: `first`})
+	second := newFakeEngineNoLeakCheck(t)
+	second.handleJSON(`GET`, `/containers/shared/json`, http.StatusOK, map[string]string{`Id`: `second`})
+
+	defer SetContainerTargetsForTest([]RuntimeTarget{
+		{Endpoint: `unix://` + first.sock, Kind: `docker`, Owner: `root`},
+		{Endpoint: `unix://` + second.sock, Kind: `podman`, Owner: `testuser`},
+	})()
+
+	cli, err := (&Service{}).clientForRef(`shared`)
+	if cli != nil {
+		_ = cli.Close()
+		t.Fatal(`歧义名称不应返回可用的客户端`)
+	}
+	if err == nil || !strings.Contains(err.Error(), `多个引擎存在同名容器`) {
+		t.Fatalf(`歧义名称应明确拒绝，实际 %v`, err)
+	}
+}
+
+// TestListContainersResultDegraded 部分引擎不可达时列表照常返回可用引擎的
+// 容器，失败端点进 degraded 显式告知 —— 多用户 rootless 引擎随会话起停，
+// 「列表静默缺一块」最误导排查（GUI 上渲染为「部分容器引擎本轮不可达」黄条）。
+func TestListContainersResultDegraded(t *testing.T) {
+	first := newFakeEngine(t)
+	first.handleJSON(`GET`, `/containers/json`, http.StatusOK, listFixture())
+
+	dead := `unix:///tmp/gopanel-e2e-missing-engine.sock`
+	defer SetContainerTargetsForTest([]RuntimeTarget{
+		{Endpoint: `unix://` + first.sock, Kind: `docker`, Owner: `root`},
+		{Endpoint: dead, Kind: `podman`, Owner: `testuser`},
+	})()
+
+	result, err := (&Service{}).ListContainersResult(``, true, ``)
+	if err != nil {
+		t.Fatalf("部分引擎不可达不应整体失败: %v", err)
+	}
+	if len(result.Items) != 3 {
+		t.Fatalf("可达引擎容器应照常返回，实际 %d 条（%+v）", len(result.Items), result.Items)
+	}
+	if len(result.Degraded) != 1 {
+		t.Fatalf("degraded 应恰有 1 条，实际 %d（%+v）", len(result.Degraded), result.Degraded)
+	}
+	d := result.Degraded[0]
+	if d.Endpoint != dead || d.Kind != `podman` || d.Owner != `testuser` || d.Reason == `` {
+		t.Errorf("degraded 端点信息不完整: %+v", d)
+	}
+}
+
+// TestListContainersAllEnginesDown 全部引擎不可达时才整体失败 ——
+// 与「部分失败只降级」的边界保持一致。
+func TestListContainersAllEnginesDown(t *testing.T) {
+	defer SetContainerTargetsForTest([]RuntimeTarget{
+		{Endpoint: `unix:///tmp/gopanel-e2e-missing-a.sock`, Kind: `docker`, Owner: `root`},
+		{Endpoint: `unix:///tmp/gopanel-e2e-missing-b.sock`, Kind: `podman`, Owner: `testuser`},
+	})()
+
+	result, err := (&Service{}).ListContainersResult(``, true, ``)
+	if err == nil {
+		t.Fatalf("全部引擎不可达时应返回错误，实际 %+v", result)
+	}
+	if result != nil && len(result.Items) > 0 {
+		t.Errorf("整体失败时不应返回容器数据: %+v", result)
+	}
+}
+
+// TestContainerListResultJSONShape 响应契约：items 必有；degraded 为空时省略
+// （omitempty），非空时端点四字段齐全 —— 前端 DockerContainerListResult
+// 与「部分引擎本轮不可达」提示条依赖这两个键。
+func TestContainerListResultJSONShape(t *testing.T) {
+	data, err := json.Marshal(ContainerListResult{Items: []ContainerItem{{ID: `a`}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"items"`) {
+		t.Fatalf("items 键缺失: %s", data)
+	}
+	if strings.Contains(string(data), `"degraded"`) {
+		t.Fatalf("无降级时 degraded 应省略: %s", data)
+	}
+
+	data, err = json.Marshal(ContainerListResult{
+		Items:    []ContainerItem{{ID: `a`}},
+		Degraded: []DegradedTarget{{Endpoint: `unix:///x.sock`, Kind: `podman`, Owner: `u1`, Reason: `down`}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"items"`, `"degraded"`, `"endpoint"`, `"kind"`, `"owner"`, `"reason"`} {
+		if !strings.Contains(string(data), key) {
+			t.Fatalf("degraded 非空时 %s 键缺失: %s", key, data)
+		}
 	}
 }

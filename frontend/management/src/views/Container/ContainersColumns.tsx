@@ -22,6 +22,9 @@ const engineName = (engine?: string) => {
 
 /** 容器归属：引擎类型 + 非 root 的所属用户 */
 const ownerLabel = (engine?: string, owner?: string) => {
+  if (engine === "kiri" && (!owner || owner === "root")) {
+    return "Kiri（系统共享）";
+  }
   const base = engineName(engine);
   return owner && owner !== "root" ? `${base} · ${owner}` : base;
 };
@@ -63,9 +66,11 @@ export function ContainersColumns(opts: {
       render: (_, r) => (
         <Tooltip
           title={
-            r.owner
-              ? `${engineName(r.engine)}（${r.owner}）`
-              : engineName(r.engine)
+            r.engine === "kiri"
+              ? `Kiri 系统 daemon 由 root 运行，容器进程归属 root；按普通用户隔离请使用用户级 Kiri（需在主机的该用户下安装并授权）或 rootless Podman。${r.owner ? `当前归属：${r.owner}` : ""}`
+              : r.owner
+                ? `${engineName(r.engine)}（${r.owner}）`
+                : engineName(r.engine)
           }
         >
           <Tag

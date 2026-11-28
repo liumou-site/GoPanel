@@ -17,6 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { notification } from "antd";
 import {
   ACTIVE_NODE_RESET_EVENT,
   ALL_NODES,
@@ -99,8 +100,19 @@ export function NodeProvider({ children }: { children: ReactNode }) {
       // 未登录或后端不可用时静默降级：下拉为空，请求仍走本机。
       // 同时把当前节点归位本机——节点清单确认不了时，右侧连控件都不会显示，
       // 不能让用户停留在一个看不见、也切不回来的远端节点上。
+      // 回退必须显式告知：之后资源页展示的是本机数据，用户不知情就是「静默错」
+      //（见 @/api/client/node 头注）。登录/安装阶段本就无节点选择，不打扰。
+      const wasActive = getActiveNode();
       setActiveNode(null);
       setCurrent(null);
+      if (wasActive && wasActive.uuid !== ALL_NODES) {
+        notification.warning({
+          message: "节点清单不可用，已回退本机",
+          description: `无法确认节点「${wasActive.name}」的状态，资源请求已回退到本机；恢复后可在右上角重新切换节点。`,
+          placement: "topRight",
+          duration: 8,
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -116,11 +128,25 @@ export function NodeProvider({ children }: { children: ReactNode }) {
 
   // 节点反代 401（目标节点令牌失效/未接入）时拦截器广播复位事件：
   // 这里把当前节点归位本机，否则用户继续对着一个必然 401 的节点操作。
+  // 回退同样必须显式告知：静默切回后资源页展示的是主控数据，用户会误以为
+  // 还在操作该节点 —— 这是「静默错」里危害最大的一种（改动落到别的机器上）。
   useEffect(() => {
-    const onReset = () => setCurrent(getActiveNode());
+    const onReset = (event: Event) => {
+      setCurrent(getActiveNode());
+      const uuid = (event as CustomEvent<{ uuid?: string }>).detail?.uuid || "";
+      const name = nodes.find((item) => item.uuid === uuid)?.name || uuid;
+      notification.warning({
+        message: "节点连接已失效，已回退本机",
+        description: name
+          ? `节点「${name}」的接入令牌已失效，资源请求已回退到本机；请到「节点管理」重新接入后再切换。`
+          : "当前节点的接入令牌已失效，资源请求已回退到本机；请到「节点管理」重新接入后再切换。",
+        placement: "topRight",
+        duration: 8,
+      });
+    };
     window.addEventListener(ACTIVE_NODE_RESET_EVENT, onReset);
     return () => window.removeEventListener(ACTIVE_NODE_RESET_EVENT, onReset);
-  }, []);
+  }, [nodes]);
 
   const switchNode = useCallback(
     (uuid: string) => {

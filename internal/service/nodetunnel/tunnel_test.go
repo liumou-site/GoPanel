@@ -283,3 +283,15 @@ func TestRegistryLifecycle(t *testing.T) {
 		t.Fatalf("连接关闭后注册表应自动清理")
 	}
 }
+
+// TestRequestBudgetAligned 主节点网关与子节点执行预算必须同源取值：
+// RequestBudget 是唯一事实来源，两侧各自引用它 —— 任一侧被改成独立字面量
+// 都会重新引入「直连能过、纯隧道必挂」的通道不对称。
+func TestRequestBudgetAligned(t *testing.T) {
+	if requestExecTimeout != RequestBudget {
+		t.Fatalf("子节点执行预算未引用 RequestBudget: %v != %v", requestExecTimeout, RequestBudget)
+	}
+	if RequestBudget != 120*time.Second {
+		t.Fatalf("RequestBudget 应对齐主面板 WriteTimeout(120s)，实际 %v", RequestBudget)
+	}
+}

@@ -39,6 +39,7 @@ func (s *Service) composeConfigPath(project string) (string, error) {
 	if err != nil {
 		return ``, err
 	}
+	defer func() { _ = cli.Close() }()
 	containers, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return ``, err

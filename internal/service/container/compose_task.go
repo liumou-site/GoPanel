@@ -181,6 +181,7 @@ func taskStepPullImages(tc *composeTaskContext, s *Service) tasksvc.StepFunc {
 		if err != nil {
 			return err
 		}
+		defer func() { _ = cli.Close() }()
 		pullCtx, cancel := context.WithTimeout(ctx, composeUpdatePullTimeout)
 		defer cancel()
 		for i, image := range tc.images {
