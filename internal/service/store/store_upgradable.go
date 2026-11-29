@@ -60,7 +60,11 @@ func (s *StoreService) storeUpgradeInfoFor(p storeUpgradeInfoParams) storeUpgrad
 	typ := storeVersionSourceType(p.App, p.Spec, p.Installed)
 	// 与应用市场同源：读本地 tag 快照（过期则实时刷新），不再用另一份 60s 缓存
 	tags := s.storeUpgradeTargetTags(p.App, p.Spec, typ, p.Force)
-	latest := firstStoreVersionTagName(tags.Tags)
+	var allTags []StoreRepoTag
+	if tags != nil {
+		allTags = tags.Tags
+	}
+	latest := firstStoreVersionTagName(allTags)
 	current := strings.TrimSpace(p.CurrentVersion)
 	newer := storeNewerUpgradeTag(tags, current)
 	// 只有拿到真实平台数据（Source 非空）才敢说「已是最新」；清单 version 兜底
@@ -90,54 +94,6 @@ func (s *StoreService) storeUpgradeInfoFor(p storeUpgradeInfoParams) storeUpgrad
 		return storeUpgradeInfo{Mode: `tag`, Upgradable: true, TargetTag: newer, LatestVersion: latest}
 	}
 	return storeUpgradeInfo{Mode: `tag`, LatestVersion: latest, IsLatest: isLatest}
-}
-
-// storeAppUpgradeTarget 解析「目标更新版本」与是否可升级。
-//
-// currentVersion 是判定基准：二进制应用应传入探测到的实际运行版本（应用内自更新后
-// 安装记录已过时），探测失败时才回退安装记录版本。typ 为安装类型（双类型应用以
-// 安装记录固化的类型决定取数来源）。返回的目标 tag 与更新任务实际使用的版本同源
-// （落库 tag → 平台最新 tag），可直接用于预览展示与更新请求。
-// 无更新 / 滚动标签（dev / latest，没有「更高版本」概念）时返回空串。
-func storeAppUpgradeTarget(app *storedata.App, spec *StoreAppSpec, currentVersion, typ string) (string, bool) {
-	currentVersion = strings.TrimSpace(currentVersion)
-	if app == nil || !isStoreVersionTag(currentVersion) {
-		return ``, false
-	}
-	// 落库的最新 tag 已经领先当前版本：直接命中，省掉平台请求
-	cached := storeCachedLatestVersion(app)
-	if StoreVersionNewer(cached, currentVersion) {
-		return cached, true
-	}
-	// 落库值不占优：向平台要最新 tag，覆盖商店未同步的上游新版本
-	latest := cached
-	if supported, _ := storeAppTagsSupported(app, typ); supported {
-		if spec == nil {
-			spec, _ = ParseStoreApp([]byte(app.Spec))
-		}
-		if result, err := storeVersionTagFetcher(app, spec, typ); err == nil && result != nil {
-			if tag := firstStoreVersionTagName(result.Tags); tag != `` {
-				latest = tag
-			}
-		}
-	}
-	if !StoreVersionNewer(latest, currentVersion) {
-		return ``, false
-	}
-	return latest, true
-}
-
-// storeCachedLatestVersion 清单登记的最新版本。
-// 只认版本形值，避免 dev / latest 这类滚动标签参与版本比较。
-func storeCachedLatestVersion(app *storedata.App) string {
-	if app == nil {
-		return ``
-	}
-	version := strings.TrimSpace(app.Version)
-	if !isStoreVersionTag(version) {
-		return ``
-	}
-	return version
 }
 
 // firstStoreVersionTagName 取列表中第一个版本形 tag（sortStoreTags 保证版本形
