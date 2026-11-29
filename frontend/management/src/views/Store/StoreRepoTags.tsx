@@ -13,7 +13,7 @@
  * 「应用注册的版本」，只提示不阻断安装。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AutoComplete, Button, Form, Spin, Tag, Typography } from "antd";
+import { AutoComplete, Button, Form, Spin, Typography } from "antd";
 import type { FormInstance } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import type { StoreAppItem, StoreRepoTagsResult } from "@/types/store/response";
@@ -21,6 +21,7 @@ import { getStoreAppTags } from "@/api/store";
 import { reportError } from "@/utils/error";
 import { formatRelativeTime } from "@/utils/format";
 import { useStoreImageSource } from "./storeImageSource";
+import { RollingTagNotice, TagWarningAlert } from "./StoreRepoTagsParts";
 
 const platformLabels: Record<string, string> = {
   github: "GitHub",
@@ -152,27 +153,7 @@ export default function StoreRepoTags({
 
   if (!supported && !rolling) return null;
   if (rolling) {
-    return (
-      <div style={{ marginBottom: 16 }}>
-        <div className="store-form-group">
-          安装版本
-          <Typography.Text
-            type="secondary"
-            style={{ fontWeight: 400, marginLeft: 8 }}
-          >
-            跟随{channelLabel || "当前"}渠道的滚动标签
-          </Typography.Text>
-        </div>
-        <Tag color="purple">{rolling}</Tag>
-        <Typography.Paragraph
-          type="secondary"
-          style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}
-        >
-          该版本类型的镜像标签固定为 {rolling}（滚动更新），不随平台版本 tag
-          变化；需要按发布版本安装请切换到稳定版
-        </Typography.Paragraph>
-      </div>
-    );
+    return <RollingTagNotice rolling={rolling} channelLabel={channelLabel} />;
   }
 
   const platformLabel =
@@ -241,23 +222,10 @@ export default function StoreRepoTags({
       ) : (
         <>
           {hint || emptyHint ? (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 8 }}
-              title={hint || emptyHint}
-              description={
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {hint.includes("令牌")
-                    ? "制品库镜像 tag 需要 CNB 访问令牌：可配置 GOPANEL_CNB_TOKEN 后重试；"
-                    : ""}
-                  {hint
-                    ? "切换镜像源或网络恢复后，可点击「刷新版本」重新获取；"
-                    : ""}
-                  也可直接输入自定义 tag 安装，不再强制使用应用注册版本
-                  {registeredVersion ? `（${registeredVersion}）` : ""}。
-                </Typography.Text>
-              }
+            <TagWarningAlert
+              hint={hint}
+              emptyHint={emptyHint}
+              registeredVersion={registeredVersion}
             />
           ) : null}
           <AutoComplete
