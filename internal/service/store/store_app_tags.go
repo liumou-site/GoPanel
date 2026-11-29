@@ -64,6 +64,19 @@ func (s *StoreService) AppRepoTagsWithImage(id uint, image string) (*StoreRepoTa
 // force=true 跳过本地快照同步重新取数：镜像源切换后手动刷新、或上一次因瞬时
 // 网络异常拿到失败快照时使用。
 func (s *StoreService) AppRepoTags(id uint, force bool) (*StoreRepoTagsResult, error) {
+	return s.appRepoTagsTyped(id, force, ``)
+}
+
+// AppRepoTagsForType 按本次安装的部署类型取版本列表（多类型应用用）。
+// 双形态应用（如 share-go 同时声明 docker + binary）的版本来源不同：
+// Docker 取镜像仓库 tag，二进制取项目 Git tag（带 v 前缀）。安装向导切换
+// 部署类型后必须用对应来源，否则二进制安装会用到镜像 tag（无 v），下载归档 404。
+func (s *StoreService) AppRepoTagsForType(id uint, force bool, installType string) (*StoreRepoTagsResult, error) {
+	return s.appRepoTagsTyped(id, force, strings.TrimSpace(installType))
+}
+
+// appRepoTagsTyped 按指定部署类型取版本列表（installType 为空时按应用主类型）。
+func (s *StoreService) appRepoTagsTyped(id uint, force bool, installType string) (*StoreRepoTagsResult, error) {
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
 	if err != nil {
 		return nil, err
@@ -75,7 +88,11 @@ func (s *StoreService) AppRepoTags(id uint, force bool) (*StoreRepoTagsResult, e
 	if specErr != nil {
 		return nil, fmt.Errorf(`应用描述解析失败: %w`, specErr)
 	}
-	installType := storeAppVersionType(app, spec, ``)
+	// 显式指定的类型必须落在应用声明范围内，防止客户端传入任意值走错取数链路
+	if installType != `` && !spec.HasType(installType) {
+		return nil, fmt.Errorf("%w: 应用不支持安装类型 %q", berrors.ErrInvalidInput, installType)
+	}
+	installType = storeAppVersionType(app, spec, installType)
 	// 只有二进制应用依赖项目地址；Docker 应用按镜像标签取数，与仓库地址无关
 	if installType != StoreTypeDocker && storeAppRepoURL(app) == `` {
 		return nil, fmt.Errorf("%w: 该应用未提供可识别的项目地址（repository / 仓库主页），无法获取平台版本列表", berrors.ErrInvalidInput)

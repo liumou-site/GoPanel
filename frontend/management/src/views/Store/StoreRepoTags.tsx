@@ -40,6 +40,8 @@ interface StoreRepoTagsProps {
   version: string;
   /** 版本变更回调（向导提交计划与安装时随请求上传） */
   onVersionChange: (tag: string) => void;
+  /** 本次部署类型（docker / binary）：多类型应用按向导所选切换版本来源 */
+  installType?: string;
   /**
    * 当前渠道的滚动标签（开发版 dev 等）：非空时镜像 tag 固定跟随该标签，
    * 不再展示「安装版本」下拉（版本 tag 不参与镜像渲染）。
@@ -56,6 +58,7 @@ export default function StoreRepoTags({
   detail,
   version,
   onVersionChange,
+  installType,
   rollingTag,
   channelLabel,
 }: StoreRepoTagsProps) {
@@ -66,6 +69,8 @@ export default function StoreRepoTags({
   const supported = !!detail.tags_supported;
   const registeredVersion = detail.version || "";
   const rolling = (rollingTag || "").trim();
+  // 二进制部署取源码 Git tag（带 v），与 Docker 镜像 tag 来源不同
+  const isBinary = (installType || detail.type || "docker") === "binary";
 
   // 手动刷新时保留仍然有效的已选版本；用 ref 读取，避免把 version 放进请求依赖
   const versionRef = useRef(version);
@@ -96,7 +101,13 @@ export default function StoreRepoTags({
       const seq = ++requestSeq.current;
       setLoading(true);
       setError("");
-      getStoreAppTags(detail.id, force, imageRef.current)
+      // 二进制部署不解析镜像源：image 参数只适用于 Docker 渠道
+      getStoreAppTags(
+        detail.id,
+        force,
+        isBinary ? "" : imageRef.current,
+        installType || "",
+      )
         .then((res) => {
           if (!mounted.current || seq !== requestSeq.current) return;
           setResult(res);
@@ -119,7 +130,7 @@ export default function StoreRepoTags({
           if (mounted.current && seq === requestSeq.current) setLoading(false);
         });
     },
-    [supported, detail.id, onVersionChange, rolling],
+    [supported, detail.id, onVersionChange, rolling, isBinary, installType],
   );
 
   const { imageRef, refresh } = useStoreImageSource({
@@ -128,15 +139,16 @@ export default function StoreRepoTags({
     form,
     versionRef,
     watchKey,
-    enabled: supported && !rolling,
+    enabled: supported && !rolling && !isBinary,
     onSourceChange: () => load(false),
   });
 
-  // 滚动标签 / 不支持版本列表：无需解析镜像源，直接走 load（滚动渠道会清理选择）
+  // 滚动标签 / 不支持版本列表 / 二进制部署：无需解析镜像源，直接走 load
+  // （滚动渠道会清理选择；二进制取源码 Git tag，不依赖镜像源解析回调）
   useEffect(() => {
-    if (supported && !rolling) return;
+    if (supported && !rolling && !isBinary) return;
     load(false);
-  }, [load, supported, rolling]);
+  }, [load, supported, rolling, isBinary]);
 
   if (!supported && !rolling) return null;
   if (rolling) {
@@ -214,7 +226,8 @@ export default function StoreRepoTags({
           icon={<ReloadOutlined />}
           loading={loading}
           onClick={async () => {
-            await refresh();
+            // 二进制部署不依赖镜像源，无需重新解析镜像地址
+            if (!isBinary) await refresh();
             load(true);
           }}
           style={{ marginLeft: 8 }}

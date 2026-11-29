@@ -111,3 +111,76 @@ func TestUpgradableNoFalsePositive(t *testing.T) {
 		t.Fatalf("落库 tag 为空时应请求平台一次，实际 %d 次", *calls)
 	}
 }
+
+// TestAppRepoTagsForTypeUsesGitTagForBinary 双形态应用（如 share-go）切到 binary
+// 部署时，版本列表必须取源码 Git tag（带 v 前缀），不能沿用 Docker 镜像 tag
+// （无 v）——否则二进制安装链接按无 v 拼接，Release 归档会 404。
+func TestAppRepoTagsForTypeUsesGitTagForBinary(t *testing.T) {
+	repo := setupImageTagSyncEnv(t)
+	app := &storedata.App{
+		RepoKey: `official`, Ident: `share-go`, Name: `share-go`, Version: `0.1.7`,
+		Type: `docker`, Repository: `https://cnb.cool/liuyi178/share-go`,
+		Spec: `schema = "gopanel.store/v1"
+type = ["docker", "binary"]
+ident = "share-go"
+name = "share-go"
+version = "0.1.7"
+repository = "https://cnb.cool/liuyi178/share-go"
+compose = """
+services:
+  server:
+    image: docker.cnb.cool/liuyi178/share-go/server:${STORE_IMAGE_TAG}
+"""
+[[channels]]
+name = "stable"
+image = "docker.cnb.cool/liuyi178/share-go/server:${STORE_IMAGE_TAG}"
+default = true
+[binary]
+url = "https://cnb.cool/liuyi178/share-go/-/releases/download/0.1.7/share-go-server-linux-${ARCH}.tar.gz"
+binary_path = "share-go-server"
+unit = """
+[Service]
+ExecStart=${BINARY}
+"""
+`,
+	}
+	if err := repo.Upsert(app); err != nil {
+		t.Fatalf("写入应用失败: %v", err)
+	}
+
+	// 桩掉两个取数入口：docker 返回无 v 的镜像 tag，binary 返回带 v 的 Git tag
+	origImage, origGit := storeImageTagFetcher, storeGitTagFetcher
+	t.Cleanup(func() { storeImageTagFetcher, storeGitTagFetcher = origImage, origGit })
+	storeImageTagFetcher = func(*StoreAppSpec, string) (*StoreRepoTagsResult, error) {
+		return &StoreRepoTagsResult{Source: storeTagSourceRegistry,
+			Tags: []StoreRepoTag{{Name: `0.1.18`}}}, nil
+	}
+	storeGitTagFetcher = func(string) (*StoreRepoTagsResult, error) {
+		return &StoreRepoTagsResult{Source: storeTagSourceGit,
+			Tags: []StoreRepoTag{{Name: `v0.1.18`}}}, nil
+	}
+	s := &StoreService{}
+
+	// 默认（docker）：版本取镜像 tag（无 v）
+	dockerResult, err := s.AppRepoTagsForType(app.Id, true, StoreTypeDocker)
+	if err != nil {
+		t.Fatalf("docker 版本列表失败: %v", err)
+	}
+	if dockerResult.Source != storeTagSourceRegistry || dockerResult.Tags[0].Name != `0.1.18` {
+		t.Fatalf("docker 版本应取镜像 tag（无 v）, got %+v", dockerResult)
+	}
+
+	// 切到 binary：版本取源码 Git tag（带 v）
+	binaryResult, err := s.AppRepoTagsForType(app.Id, true, StoreTypeBinary)
+	if err != nil {
+		t.Fatalf("binary 版本列表失败: %v", err)
+	}
+	if binaryResult.Source != storeTagSourceGit || binaryResult.Tags[0].Name != `v0.1.18` {
+		t.Fatalf("binary 版本应取源码 Git tag（带 v）, got %+v", binaryResult)
+	}
+
+	// 非法类型应拒绝
+	if _, err := s.AppRepoTagsForType(app.Id, false, `invalid`); err == nil {
+		t.Fatal("不支持的部署类型应报错")
+	}
+}

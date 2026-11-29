@@ -218,6 +218,7 @@ export default function InstallDrawer({
               onChannelChange={setChannel}
               version={version}
               onVersionChange={setVersion}
+              installType={installType}
               autoStart={autoStart}
               onAutoStartChange={setAutoStart}
               advancedGroupCount={advancedGroups.length}

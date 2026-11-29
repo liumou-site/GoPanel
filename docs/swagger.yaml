@@ -14406,6 +14406,11 @@ paths:
         in: query
         name: image
         type: string
+      - description: 本次安装的部署类型（docker / binary）；多类型应用按向导所选，决定取镜像
+          还是源码 Git tag
+        in: query
+        name: type
+        type: string
       produces:
       - application/json
       responses:

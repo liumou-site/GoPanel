@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -205,7 +206,34 @@ func storeBinaryResolveVersion(value, specVersion, tagVersion string) string {
 	if !storeBinaryVersionLike(base) || specBase == `` || base == specBase {
 		return value
 	}
-	return strings.ReplaceAll(value, specBase, base) // 每处 v 前缀风格自然保留
+	// 通用版本段改写（其余出现处保留各自前缀风格）
+	value = strings.ReplaceAll(value, specBase, base)
+	// 发布归档的 download/<tag>/ 段是 Release 的真实 tag，必须逐字用平台 tag
+	// （保留 v 前缀）。不能按「URL 原有风格」改写：share-go 描述写死 0.1.7（无 v），
+	// 上游后来改用 v0.1.18 发版，按无 v 拼出的 0.1.18 归档在 CNB 根本不存在（404）。
+	// 放在通用改写之后：此时下载段已是新核心号，直接换成带前缀的平台 tag 原文。
+	return rewriteStoreReleaseDownloadTag(value, base, strings.TrimSpace(tagVersion))
+}
+
+// storeReleaseDownloadTagRe 匹配 Release 下载链接里的版本路径段：
+// <host>/<owner>/<repo>/-/releases/download/<tag>/<asset>
+// （GitHub 的 releases/download/<tag>/ 与 CNB 的 -/releases/download/<tag>/ 都覆盖）。
+var storeReleaseDownloadTagRe = regexp.MustCompile(`(/releases/download/)([^/]+)(/)`)
+
+// rewriteStoreReleaseDownloadTag 把下载路径里的版本段换成平台 tag 原文。
+// 只有该段的核心号等于目标版本（带 / 不带 v 都认）时才换，避免误伤 latest 等滚动 tag。
+func rewriteStoreReleaseDownloadTag(value, base, tagVersion string) string {
+	tagVersion = strings.TrimSpace(tagVersion)
+	if tagVersion == `` || base == `` {
+		return value
+	}
+	return storeReleaseDownloadTagRe.ReplaceAllStringFunc(value, func(match string) string {
+		parts := storeReleaseDownloadTagRe.FindStringSubmatch(match)
+		if len(parts) != 4 || strings.TrimPrefix(parts[2], `v`) != base {
+			return match
+		}
+		return parts[1] + tagVersion + parts[3]
+	})
 }
 
 // storeBinaryVersionLike 报告去前缀后的 tag 是否以数字开头（形似版本号）；
