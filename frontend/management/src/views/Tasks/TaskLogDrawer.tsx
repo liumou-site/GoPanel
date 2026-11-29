@@ -3,7 +3,8 @@
  *
  * 与列表分开：列表接口不返回日志正文；抽屉打开时取一次详情与日志，
  * 运行中的任务每 3 秒「状态读任务行、日志读日志文件」分开刷新，
- * 日志长起来也不拖慢状态。
+ * 日志长起来也不拖慢状态。日志区自动跟随底部，打开即可看到最新输出
+ * （镜像逐层拉取进度写在末尾，不自动滚动会停在上方看起来像没有输出）。
  */
 import { useEffect, useRef, useState } from "react";
 import { Button, Drawer, Progress, Space, Tag } from "antd";
@@ -36,6 +37,7 @@ export default function TaskLogDrawer({
 }: Props) {
   const [detail, setDetail] = useState<TaskItem | null>(task);
   const [logText, setLogText] = useState("");
+  const logRef = useRef<HTMLPreElement | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(
     undefined,
   );
@@ -72,6 +74,13 @@ export default function TaskLogDrawer({
     }, 3000);
     return () => clearInterval(timerRef.current);
   }, [open, runningId]);
+
+  // 日志自动滚动到底部：打开抽屉 / 轮询追加 / 步骤切换时都跟随最新输出
+  useEffect(() => {
+    if (logRef.current) {
+      logRef.current.scrollTop = logRef.current.scrollHeight;
+    }
+  }, [logText, detail?.current_step]);
 
   // 命令行按行拆开：详情接口给的是「每行一条」的原文
   const commands = (detail?.commands ?? "")
@@ -140,7 +149,9 @@ export default function TaskLogDrawer({
               </pre>
             </div>
           )}
-          <pre className="task-logs">{logText || "暂无日志"}</pre>
+          <pre ref={logRef} className="task-logs">
+            {logText || "暂无日志"}
+          </pre>
         </Space>
       )}
     </Drawer>

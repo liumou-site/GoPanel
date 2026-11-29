@@ -48,6 +48,7 @@ func (s *StoreService) taskStepPullImages(tc *storeTaskContext) tasksvc.StepFunc
 		if len(images) == 0 {
 			return nil
 		}
+		r.Logf(`开始拉取 %d 个镜像，全部拉取完成后才会启动容器`, len(images))
 		pull := containersvc.Svc.PullForTask
 		if tc.req.Upgrade {
 			pull = containersvc.Svc.PullForTaskStrict
@@ -113,6 +114,7 @@ func storeImageList(ctx context.Context, plan *StoreInstallPlan, r *tasksvc.Runn
 		r.Logf(`该应用未提供编排文件，跳过镜像预拉取`)
 		return nil, nil
 	}
+	r.Logf(`读取编排引用的镜像清单（仅解析 compose 配置，不会启动容器）`)
 	images, err := storeComposeImagesInTask(ctx, r, workDirOfPlan(plan))
 	if err != nil {
 		return nil, err
