@@ -36,6 +36,8 @@ export function useInstallPlan(
   const [binaryPlan, setBinaryPlan] = useState<StorePlanBinary | null>(null);
   const [editing, setEditing] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
+  /** 宿主机端口冲突（plan 返回）：第二步据此阻断安装，需返回修改端口 */
+  const [portConflicts, setPortConflicts] = useState<string[]>([]);
   /** 安装前会调整属主的挂载目录（plan 返回） */
   const [mounts, setMounts] = useState<StorePlanMount[]>([]);
   /** 安装时会从容器补齐的宿主机路径（配置初始化，plan 返回） */
@@ -82,6 +84,7 @@ export function useInstallPlan(
         setCompose("");
         setGenerated("");
         setWarnings(result.warnings || []);
+        setPortConflicts(result.port_conflicts || []);
         setMounts(result.mounts || []);
         setSyncs(result.syncs || []);
         setPlanDatabases(result.databases ?? []);
@@ -127,6 +130,7 @@ export function useInstallPlan(
     setBinaryPlan(null);
     setEditing(false);
     setWarnings([]);
+    setPortConflicts([]);
     setMounts([]);
     setSyncs([]);
     setEnvFile("");
@@ -145,6 +149,8 @@ export function useInstallPlan(
     setEditing,
     warnings,
     setWarnings,
+    portConflicts,
+    setPortConflicts,
     mounts,
     setMounts,
     syncs,

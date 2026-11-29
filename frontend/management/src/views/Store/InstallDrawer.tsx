@@ -11,7 +11,16 @@
  *
  * 状态与请求逻辑在 @/hooks/useInstallDrawer；本文件只做步骤编排与渲染。
  */
-import { Button, Drawer, Radio, Space, Steps, Tag, Typography } from "antd";
+import {
+  Alert,
+  Button,
+  Drawer,
+  Radio,
+  Space,
+  Steps,
+  Tag,
+  Typography,
+} from "antd";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
@@ -51,6 +60,7 @@ export default function InstallDrawer({
     editing,
     setEditing,
     warnings,
+    portConflicts,
     mounts,
     syncs,
     mountRows,
@@ -91,6 +101,8 @@ export default function InstallDrawer({
   } = drawer;
   /** 应用声明了特殊权限但尚未确认：预览 / 安装按钮禁用（后端同样强制校验） */
   const permissionsBlocked = !!detail?.permissions && !permissionsConfirmed;
+  /** 安装计划检测到端口冲突：第 2 步禁止开始安装，需返回修改宿主机端口 */
+  const portConflictBlocked = portConflicts.length > 0;
   /** 本次安装的部署类型：多类型应用按向导所选，单类型取应用主类型 */
   const installTypeResolved = installType || detail?.type || "docker";
   /** 二进制应用（无编排文件，第二步展示下载与 systemd 单元计划） */
@@ -129,11 +141,13 @@ export default function InstallDrawer({
               <Button
                 type="primary"
                 loading={executing}
-                disabled={permissionsBlocked}
+                disabled={permissionsBlocked || portConflictBlocked}
                 title={
-                  permissionsBlocked
-                    ? "需先阅读并勾选确认下方特殊权限"
-                    : undefined
+                  portConflictBlocked
+                    ? "检测到端口占用冲突，请返回第一步修改宿主机端口或停止占用服务"
+                    : permissionsBlocked
+                      ? "需先阅读并勾选确认下方特殊权限"
+                      : undefined
                 }
                 onClick={handleApply}
               >
@@ -146,6 +160,20 @@ export default function InstallDrawer({
     >
       {detail ? (
         <>
+          {portConflictBlocked && step === STEP_COMPOSE ? (
+            <Alert
+              type="error"
+              showIcon
+              style={{ marginBottom: 16 }}
+              title="检测到宿主机端口占用冲突，安装已暂停"
+              description={
+                <span>
+                  {portConflicts.join("；")}
+                  。请返回第一步修改宿主机端口，或停止占用该端口的服务后重新预览；后端任务中的端口检查仍作为最后一道防线。
+                </span>
+              }
+            />
+          ) : null}
           <Steps
             size="small"
             current={step}
@@ -254,6 +282,7 @@ export default function InstallDrawer({
               <InstallBinaryStep
                 binary={binaryPlan}
                 warnings={warnings}
+                portConflicts={portConflicts}
                 envFile={envFile}
                 envContent={envContent}
               />
@@ -265,6 +294,7 @@ export default function InstallDrawer({
                 mounts={mounts}
                 syncs={syncs}
                 warnings={warnings}
+                portConflicts={portConflicts}
                 databases={planDatabases}
                 envFile={envFile}
                 envExample={envExample}

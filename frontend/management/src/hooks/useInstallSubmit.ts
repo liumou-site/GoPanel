@@ -32,6 +32,8 @@ export function useInstallSubmit(opts: {
   compose: string;
   generated: string;
   binaryPlan: StorePlanBinary | null;
+  /** 安装计划中的端口冲突：非空时禁止提交安装（需返回第一步修改端口） */
+  portConflicts: string[];
   autoStart: boolean;
   permissionsConfirmed: boolean;
   customKeys: string[];
@@ -63,6 +65,7 @@ export function useInstallSubmit(opts: {
     compose,
     generated,
     binaryPlan,
+    portConflicts,
     autoStart,
     permissionsConfirmed,
     customKeys,
@@ -177,6 +180,13 @@ export function useInstallSubmit(opts: {
       message.error("编排文件内容不能为空");
       return;
     }
+    // 第二步确认时已检测出端口冲突：此处兜底拦截，避免绕过按钮提交安装
+    if (portConflicts.length > 0) {
+      message.error(
+        `端口占用冲突，请返回第一步修改端口或停止占用服务：${portConflicts.join("；")}`,
+      );
+      return;
+    }
     setExecuting(true);
     try {
       const { values, databases, mounts, ports, version } =
@@ -227,6 +237,7 @@ export function useInstallSubmit(opts: {
     compose,
     generated,
     binaryPlan,
+    portConflicts,
     installType,
     customKeys,
     normalizeExtraEnv,
