@@ -146,6 +146,16 @@ export default function InstalledCard({
                 ) : null}
               </>
             ) : null}
+            {/* 已是最新版本：后端确认当前版本不低于平台最新版时显示 */}
+            {!installing && item.is_latest ? (
+              <Tooltip
+                title={`当前已是平台最新版本${
+                  item.latest_version ? ` ${item.latest_version}` : ""
+                }`}
+              >
+                <Tag color="green">已是最新</Tag>
+              </Tooltip>
+            ) : null}
             {/* 部署形态标签：二进制应用由 systemd 管理（与容器应用区分） */}
             {item.type === "binary" ? (
               <Tag color="purple">二进制</Tag>

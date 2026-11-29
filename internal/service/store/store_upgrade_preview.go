@@ -48,6 +48,8 @@ func (s *StoreService) UpgradePreview(id uint) (*storedata.UpgradePreview, error
 	out.CurrentImageDigest = info.CurrentImageDigest
 	out.TargetImageDigest = info.TargetImageDigest
 	out.TargetTag = info.TargetTag
+	out.LatestVersion = info.LatestVersion
+	out.IsLatest = info.IsLatest
 	out.Warning = info.Warning
 	// 只有二进制应用按 tag 比较，才补平台发布信息；Docker 镜像更新没有发布页与说明
 	if info.Mode == `tag` && info.TargetTag != `` {

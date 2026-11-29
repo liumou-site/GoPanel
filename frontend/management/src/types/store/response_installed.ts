@@ -74,8 +74,12 @@ export interface StoreInstalledItem {
   current_image_digest?: string;
   /** 下行数据：远端镜像摘要（仅 Docker 镜像更新） */
   target_image_digest?: string;
-  /** 下行数据：可升级时的目标 tag（仅二进制应用） */
+  /** 下行数据：可升级时的目标 tag（tag 原文，v 前缀以平台为准） */
   target_tag?: string;
+  /** 下行数据：平台最新版本 tag 原文，供「已是最新」展示 */
+  latest_version?: string;
+  /** 下行数据：当前已是平台最新版本 */
+  is_latest?: boolean;
   /** 下行数据：目标版本发布通道：stable / prerelease / dev */
   target_channel?: string;
   /** 下行数据：目标版本通道展示名（正式版 / 预发布 / 开发版） */
@@ -207,8 +211,11 @@ export interface StoreUpgradePreview {
   current_image_digest: string;
   /** 远端镜像摘要（仅 Docker 镜像更新） */
   target_image_digest: string;
-  /** 目标 tag 原文（如 v0.4.2；空=无目标 tag；Docker 镜像更新为空） */
+  /** 目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准；空=无目标 tag；Docker 镜像更新为空） */
   target_tag: string;
+  /** 平台最新版本 tag 原文与「当前已是最新」状态 */
+  latest_version: string;
+  is_latest: boolean;
   /** 目标版本发布通道：stable / prerelease / dev */
   target_channel: string;
   /** 目标版本通道展示名（正式版 / 预发布 / 开发版） */

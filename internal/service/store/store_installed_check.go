@@ -106,15 +106,16 @@ func (s *StoreService) checkInstalledUpdate(inst *storedata.Installed) bool {
 	if err != nil {
 		return false
 	}
-	switch storeVersionSourceType(app, spec, inst) {
+	typ := storeVersionSourceType(app, spec, inst)
+	// 版本列表与应用市场同源（本地快照）：主动检测必须刷新快照，否则列表判定
+	// 读到的还是旧数据，表现为「点了检查更新却仍不显示升级」。
+	s.storeUpgradeTargetTags(app, spec, typ, true)
+	switch typ {
 	case StoreTypeBinary:
 		if spec.Binary == nil {
 			return false
 		}
 		clearStoreBinaryVersionCache(inst.WorkDir, spec.Binary.BinaryPath)
-		// 目标版本来自平台最新 tag：同样绕过缓存重取一次，失败沿用旧缓存不影响列表
-		clearStoreAppTagCache(app, StoreTypeBinary)
-		_, _ = storeAppVersionTagsCached(app, spec, StoreTypeBinary)
 		storeBinaryProbeVersion(inst.WorkDir, spec.Binary.BinaryPath, spec.Binary.VersionArg)
 		return true
 	case StoreTypeDocker:

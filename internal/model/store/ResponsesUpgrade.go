@@ -25,9 +25,12 @@ type UpgradePreview struct {
 	CurrentImageDigest string `json:"current_image_digest"`
 	TargetImageDigest  string `json:"target_image_digest"`
 
-	// TargetTag 目标 tag 原文（如 v0.4.2；与更新任务实际使用的一致），
+	// TargetTag 目标 tag 原文（如 v0.4.2 / 0.1.18，以平台为准；与更新任务一致），
 	// 无可用版本时为空；Docker 镜像更新没有目标 tag
 	TargetTag string `json:"target_tag"`
+	// LatestVersion / IsLatest 平台最新版本与「当前已是最新」状态（供前端展示）
+	LatestVersion string `json:"latest_version"`
+	IsLatest      bool   `json:"is_latest"`
 	// TargetChannel / TargetChannelLabel 目标版本通道（stable/prerelease/dev）
 	// 与展示名（正式版 / 预发布 / 开发版）
 	TargetChannel      string `json:"target_channel"`

@@ -49,17 +49,20 @@ func (s *StoreService) UpgradeStore(id uint, operator, version string) (string, 
 	if err != nil {
 		return ``, fmt.Errorf(`应用描述解析失败: %w`, err)
 	}
-	// 版本口径严格区分：容器应用沿用镜像 tag / 摘要，源码 tag 只给二进制用
+	// 版本口径严格区分：容器应用用镜像 tag / 摘要，源码 tag 只给二进制用
 	typ := storeVersionSourceType(app, spec, installed)
-	// Docker 更新取消 tag 版本检测：目标版本固定沿用安装记录（通常是滚动标签
-	// dev/latest 或安装时的镜像 tag），前端传的 version 不再参与；是否有更新
-	// 由镜像摘要决定（见 store_docker_update.go）。
 	targetVersion := strings.TrimSpace(version)
 	if typ == StoreTypeDocker {
-		targetVersion = installed.Version
-		if targetVersion == `` {
-			// 老记录缺版本时用应用注册版本兜底，避免镜像引用插值为空
-			targetVersion = app.Version
+		// Docker 的两类更新：
+		//  1. 镜像摘要变化（滚动标签 dev/latest）→ 沿用安装记录版本，只重拉镜像；
+		//  2. 平台发布了新的镜像 tag（版本写死在 tag 里的应用，如 share-go）
+		//     → 必须用预览传来的新 tag，否则 compose 仍指向旧镜像，升不上去。
+		// 传来的版本必须在平台 tag 列表里且合法，防止任意字符串进入 .env / 镜像引用。
+		if !s.storeVersionInPlatformTags(app, spec, typ, targetVersion) {
+			targetVersion = strings.TrimSpace(installed.Version)
+			if targetVersion == `` {
+				targetVersion = app.Version // 老记录缺版本时用注册版本兜底
+			}
 		}
 	}
 	values := storeUpgradeValues(spec, installed)

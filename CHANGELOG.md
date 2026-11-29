@@ -1,5 +1,28 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-29 修复已安装应用升级检测：与商店同源取 tag、尊重平台 tag 格式、新增「已是最新」
+
+1. 现象：应用市场版本已正确，但已安装应用仍不显示升级信息；主动点「检查更新」也无效。
+   根因是两条链路取数分叉 —— 市场读本地 tag 快照 `store_app_tag`，升级检测却用
+   另一份 60 秒缓存 `storeVersionTagFetcher`；双形态应用以 Docker 形态安装时，
+   镜像 tag 版本写死，同 tag 的远端摘要不会变化，摘要口径也发现不了新版本。
+2. 统一版本来源：新增 `store_upgrade_target.go`，升级检测改为读本地 tag 快照
+   （与应用市场同源），平台不可读时才降级；主动「检查更新」强制刷新快照后再判定，
+   不再出现「点了检查更新仍不显示升级」。Docker 应用保留镜像摘要主口径，同时
+   在平台返回镜像仓库 tag 且版本更高时提示可升级。
+3. tag 格式以平台为准：版本目标 tag 原样透传，不再强制加/去 `v` 前缀
+   （share-go 的二进制 Git tag 为 `v0.1.18`、镜像 tag 为 `0.1.18`，各自如实展示）。
+   一键更新接收的 target_tag 必须命中平台当前列表，防止任意字符串写入镜像引用。
+4. 「已是最新」标签：后端在 `InstalledView` / `UpgradePreview` 输出
+   `latest_version` / `is_latest`，已安装卡片在当前版本不低于平台最新版本时显示绿色
+   「已是最新」标签，悬停展示平台最新 tag。
+5. 前端修正：`storeVersionText` 不再强行补 `v`，按平台发布的 tag 原文展示。
+6. 实测（share-go 真实商店描述 + 真实 CNB 数据）：以 `0.1.7` 安装，
+   binary 形态检测到 `v0.1.18`、docker 形态检测到 `0.1.18`；主动检查后仍可升级；
+   已升级到 `v0.1.18` / `0.1.18` 时 `is_latest=true`。新增 3 个回归单测，
+   后端 `go test ./internal/service/store/... ./internal/handler/store/... ./internal/model/store/...`
+   与前端 `typecheck` / `lint` 均通过。
+
 ### 2026-11-29 修复 CNB 应用版本检测：双形态类型分流与二进制发布 tag 前缀
 
 1. 现象（以 `cnb.cool/liuyi178/share-go` 实测）：该应用同时声明 docker + binary
