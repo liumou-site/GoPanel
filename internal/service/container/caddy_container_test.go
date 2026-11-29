@@ -96,33 +96,6 @@ func TestPickCaddyByLabelAmbiguous(t *testing.T) {
 	}
 }
 
-func TestPickCaddyByImageFallback(t *testing.T) {
-	t.Setenv(envExplicitCaddy, ``)
-	// 老编排未打角色标签：project 内唯一 caddy 镜像 → 镜像回退
-	items := []container.Summary{
-		sumContainer(&sumContainerParams{id: `c1`, name: `gopanel-caddy-1`, image: `caddy:2-alpine`, labels: nil, project: `gopanel`}),
-		sumContainer(&sumContainerParams{id: `c2`, name: `gopanel-backend-1`, image: `docker.cnb.cool/liumou_site/gopanel/backend:latest`, labels: nil, project: `gopanel`}),
-	}
-	got, err := pickCaddy(items, `gopanel`)
-	if err != nil {
-		t.Fatalf(`pickCaddy 返回错误: %v`, err)
-	}
-	if got.ID != `c1` || got.MatchVia != matchImage {
-		t.Fatalf(`镜像回退结果不符: %+v`, got)
-	}
-}
-
-func TestPickCaddyByImageAmbiguous(t *testing.T) {
-	t.Setenv(envExplicitCaddy, ``)
-	items := []container.Summary{
-		sumContainer(&sumContainerParams{id: `c1`, name: `gopanel-caddy-1`, image: `caddy:2.11.4`, labels: nil, project: `gopanel`}),
-		sumContainer(&sumContainerParams{id: `c2`, name: `other-caddy-1`, image: `caddy:2-alpine`, labels: nil, project: `gopanel`}),
-	}
-	if _, err := pickCaddy(items, `gopanel`); err == nil {
-		t.Fatal(`同 project 多个 caddy 镜像容器应报歧义，实际未报错`)
-	}
-}
-
 func TestPickCaddyProjectIsolation(t *testing.T) {
 	t.Setenv(envExplicitCaddy, ``)
 	// 其它 project 的 caddy 容器不得串到本 project

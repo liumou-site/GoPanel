@@ -12,16 +12,10 @@ import (
 	proxydata "cnb.cool/liumou178/GoPanel/internal/model/proxy"
 	servicemgrdata "cnb.cool/liumou178/GoPanel/internal/model/servicemgr"
 	upstreamdata "cnb.cool/liumou178/GoPanel/internal/model/upstream"
-	upstreamrepo "cnb.cool/liumou178/GoPanel/internal/repository/upstream"
 	"cnb.cool/liumou178/GoPanel/internal/service/servicemgr"
 	websvcsrv "cnb.cool/liumou178/GoPanel/internal/service/sysconfig/webserver"
-	upsvc "cnb.cool/liumou178/GoPanel/internal/service/upstream"
 
 	berrors "cnb.cool/liumou178/GoPanel/internal/errors"
-
-	logger "cnb.cool/liumou178/GoPanel/internal/log"
-
-	"go.uber.org/zap"
 )
 
 // servicemgrConfig 取目标服务的配置总览（native / docker 两形态）。
@@ -185,45 +179,4 @@ func scannedUpstreamNodes(dials []string) []upstreamdata.Node {
 		})
 	}
 	return nodes
-}
-
-// scannedUpstream 按扫描到的后端 dial 列表构造上游组与节点绑定
-// （节点按地址+端口复用既有资源，无则创建；与本地配置导入链路同口径）。
-func scannedUpstream(name string, dials []string) (*upstreamdata.Upstream, []upstreamdata.NodeBind, error) {
-	upstream := &upstreamdata.Upstream{Name: name, Protocol: `http`}
-	upstream.ApplyDefaults()
-	svc := upsvc.New()
-	binds := make([]upstreamdata.NodeBind, 0, len(dials))
-	for _, dial := range dials {
-		nodeUuid, _, err := svc.EnsureNode(&upstreamdata.EnsureNodeParams{
-			Name: dial, Address: dialAddressHost(dial), Port: dialAddressPort(dial),
-			Remark: `站点扫描导入创建`, Status: `enabled`,
-		})
-		if err != nil {
-			return nil, nil, err
-		}
-		binds = append(binds, upstreamdata.NodeBind{NodeUuid: nodeUuid})
-	}
-	return upstream, binds, nil
-}
-
-// ensureScannedUpstream 为已有扫描导入记录补建上游组与节点绑定，站点经
-// upstream_uuid 直挂该上游组（上游组与节点绑定一个事务，站点随后单独更新；
-// 失败返回错误由调用方记入扫描结果）。
-func (s *Service) ensureScannedUpstream(m *proxydata.ReverseProxy, dials []string) error {
-	upstream, binds, err := scannedUpstream(m.Name, dials)
-	if err != nil {
-		return err
-	}
-	if err := s.up.TxCreate(upstream, binds); err != nil {
-		return err
-	}
-	m.UpstreamUuid = upstream.Uuid
-	if err := s.repo.Update(m); err != nil {
-		return err
-	}
-	_ = upstreamrepo.NewUpstream().UpdateStatus(upstream.Uuid, `online`, 0)
-	logger.Info(`扫描导入站点补建上游组`,
-		zap.String(`proxy_uuid`, m.Uuid), zap.String(`name`, m.Name), zap.Int(`nodes`, len(binds)))
-	return nil
 }

@@ -94,10 +94,6 @@ func (s *Service) Self() (*nodeagentdata.SelfView, error) {
 	}
 	hello := s.Hello()
 	status := s.kvString(nodeagentdata.KVKeyApplyStatus)
-	if apiKey != `` && status == `` {
-		// 已拿到 Key 但状态残留为空（例如旧版本升级上来）：按已通过处理
-		status = `approved`
-	}
 	return &nodeagentdata.SelfView{
 		Configured:  apiKey != ``,
 		Master:      master,

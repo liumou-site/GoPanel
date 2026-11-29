@@ -121,31 +121,16 @@ func (b *iptablesBackend) Remove(rule *firewalldata.Rule) error {
 }
 
 // splitIptablesID 从规则标识解析表/链/序号（`表|链|序号`）。
-// 兼容旧版 `链|序号` 形式（当时只读 filter 表）。
 func splitIptablesID(rule *firewalldata.Rule) (table, chain string, number int, ok bool) {
 	parts := strings.Split(rule.ID, `|`)
-	switch len(parts) {
-	case 3:
-		number, err := strconv.Atoi(parts[2])
-		if err != nil {
-			return ``, ``, 0, false
-		}
-		return parts[0], parts[1], number, true
-	case 2:
-		number, err := strconv.Atoi(parts[1])
-		if err != nil {
-			return ``, ``, 0, false
-		}
-		table = `filter`
-		if rule.Zone != `` {
-			if idx := strings.Index(rule.Zone, `/`); idx >= 0 {
-				table = rule.Zone[:idx]
-			}
-		}
-		return table, parts[0], number, true
-	default:
+	if len(parts) != 3 {
 		return ``, ``, 0, false
 	}
+	number, err := strconv.Atoi(parts[2])
+	if err != nil {
+		return ``, ``, 0, false
+	}
+	return parts[0], parts[1], number, true
 }
 
 // Enable 开启 iptables：重新加载已持久化的规则。

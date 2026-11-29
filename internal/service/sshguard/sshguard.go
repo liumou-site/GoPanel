@@ -23,7 +23,6 @@ import (
 	"runtime"
 	"time"
 
-	glsm "cnb.cool/liuyi178/library/glsm"
 	sshguardlib "cnb.cool/liuyi178/ssh-guardian/model"
 	"go.uber.org/zap"
 
@@ -181,35 +180,6 @@ func intervalFromConfig() int {
 		return cfg.Service.Interval
 	}
 	return defaultInterval
-}
-
-// disableLegacyUnit 清理旧版本残留的独立 ssh-guardian systemd 服务（幂等）：
-// 旧实现的单元 ExecStart 指向面板二进制，残留时会在面板重启后被 systemd
-// 再次拉起造成端口冲突，开启 / 启动恢复时一律顺带清除。
-//
-// 三个动作的错误都保留并参与结论判定：清理失败时**不能**报告「已清理」，
-// 否则日志与系统实际状态相反，排障时会把人往错误方向带（表现为「面板说自己
-// 清理过旧服务，但 systemd 里那个单元还在反复拉起」）。
-func disableLegacyUnit() {
-	if !sshguardlib.IsServiceRegistered() {
-		return
-	}
-	stopErr := sshguardlib.StopSSHGuardianService()
-	disableErr := sshguardlib.DisableSSHGuardianService()
-	var removeErr error
-	if svc, err := glsm.NewService(`ssh-guardian`, ``, ``, ``); err != nil {
-		removeErr = err
-	} else if svc != nil {
-		removeErr = svc.RemoveService()
-	}
-	if stopErr != nil || disableErr != nil || removeErr != nil {
-		logger.SSHGuardianWarn(`清理旧版本残留的 ssh-guardian 服务未完全成功`,
-			zap.NamedError(`stop_error`, stopErr),
-			zap.NamedError(`disable_error`, disableErr),
-			zap.NamedError(`remove_error`, removeErr))
-		return
-	}
-	logger.SSHGuardianInfo(`已清理旧版本残留的 ssh-guardian systemd 服务`)
 }
 
 // 启用 / 参数应用见 enable.go；自定义配置见 custom.go；校验见 validate.go。

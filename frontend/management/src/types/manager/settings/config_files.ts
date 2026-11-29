@@ -159,8 +159,10 @@ export interface AccessSettings {
 
 /** 镜像站设置（系统设置 → 镜像站，面板拉取镜像时经此加速） */
 export interface ImageMirrorSettings {
-  /** 镜像站地址：只存「主机[:端口]」，如 docker.1ms.run（留空=不启用） */
-  mirror: string;
+  /** 镜像池：主机[:端口] 列表，按拉取尝试顺序（最多 3 个） */
+  mirrors?: string[];
+  /** 镜像池是否由用户手动管理（false=使用在线且免登录的自动站点池） */
+  custom?: boolean;
   /** 最近更新时间（Unix 秒，0=从未保存） */
   updated_at: number;
 }

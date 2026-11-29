@@ -231,9 +231,6 @@ func (s *StoreService) syncRepoOnce(ctx context.Context, repo *storedata.Repo,
 	if err := ctx.Err(); err != nil {
 		return 0, fmt.Errorf(`仓库同步已取消（已完成 %d/%d 个应用）：%w`, synced, total, err)
 	}
-	if err := storeapprepo.New().ClearImageTags(repo.Key); err != nil {
-		logStoreWarn(`清理商店历史版本标签失败`, repo, err)
-	}
 	if err := storeapprepo.New().DeleteByRepoKeyExcept(repo.Key, idents); err != nil {
 		logStoreWarn(`清理商店过期应用失败`, repo, err)
 	}

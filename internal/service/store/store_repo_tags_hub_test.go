@@ -129,11 +129,13 @@ func TestStoreDockerHubHostNormalization(t *testing.T) {
 }
 
 func TestStoreImageHubMirrorBaseURLNormalized(t *testing.T) {
-	original, originalAuto := storeImageMirrorHost, storeImageAutoMirrorHosts
-	t.Cleanup(func() { storeImageMirrorHost, storeImageAutoMirrorHosts = original, originalAuto })
-	// 自动站点置空：本用例只校验面板镜像站值的整形
+	original, originalAuto := storeImagePanelPool, storeImageAutoMirrorHosts
+	t.Cleanup(func() { storeImagePanelPool, storeImageAutoMirrorHosts = original, originalAuto })
+	// 自动站点置空：本用例只校验面板镜像池值的整形
 	storeImageAutoMirrorHosts = func() []string { return nil }
-	storeImageMirrorHost = func() string { return `  https://docker.1ms.run/  ` }
+	storeImagePanelPool = func() ([]string, bool) {
+		return []string{`  https://docker.1ms.run/  `}, true
+	}
 
 	if got := hubMirrorBase(`docker.io`); got != `https://docker.1ms.run` {
 		t.Fatalf("镜像站基址 = %q, want https://docker.1ms.run", got)
@@ -147,10 +149,10 @@ func TestStoreImageHubMirrorBaseURLNormalized(t *testing.T) {
 }
 
 func TestStoreAppImageTagsDockerHubLibraryPath(t *testing.T) {
-	origRegistry, origV2, origMirror := storeRegistryTagFetcher, storeImageV2TagFetcher, storeImageMirrorHost
+	origRegistry, origV2, origPool := storeRegistryTagFetcher, storeImageV2TagFetcher, storeImagePanelPool
 	origAuto := storeImageAutoMirrorHosts
 	t.Cleanup(func() {
-		storeRegistryTagFetcher, storeImageV2TagFetcher, storeImageMirrorHost = origRegistry, origV2, origMirror
+		storeRegistryTagFetcher, storeImageV2TagFetcher, storeImagePanelPool = origRegistry, origV2, origPool
 		storeImageAutoMirrorHosts = origAuto
 	})
 	// 自动站点置空：避免单测触碰 KV / 加速源上游
@@ -158,7 +160,7 @@ func TestStoreAppImageTagsDockerHubLibraryPath(t *testing.T) {
 	storeRegistryTagFetcher = func(*StoreAppSpec, string) (*StoreRepoTagsResult, error) {
 		return nil, errors.New(`非 CNB 制品库`)
 	}
-	storeImageMirrorHost = func() string { return `docker.1ms.run` }
+	storeImagePanelPool = func() ([]string, bool) { return []string{`docker.1ms.run`}, true }
 	var gotHost, gotPath string
 	storeImageV2TagFetcher = func(host, path string) (*StoreRepoTagsResult, error) {
 		gotHost, gotPath = host, path

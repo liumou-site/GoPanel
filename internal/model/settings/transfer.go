@@ -123,8 +123,10 @@ type TransferTimeSync struct {
 
 // TransferImageMirror 镜像站配置项。
 type TransferImageMirror struct {
-	// Mirror 镜像站地址（仅主机[:端口]）
-	Mirror string `json:"mirror"`
+	// Mirrors 面板加速镜像池（主机[:端口] 列表）
+	Mirrors []string `json:"mirrors"`
+	// Custom 镜像池是否由用户手动管理（false=使用自动站点池）
+	Custom bool `json:"custom"`
 }
 
 // TransferItem 单个配置项的预览结论。

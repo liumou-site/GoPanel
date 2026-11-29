@@ -8,12 +8,11 @@
 // v0.4.1 时清单仍是 0.4.0），只比清单会让升级图标永远不出现。
 //
 // 取数优先级：
-//  1. 历史落库的实际 tag（app.ImageTag）—— 同步已不再写入并会清空，仅兼容旧数据；
-//  2. 平台实时最新 tag（storeVersionTagFetcher，60 秒进程缓存，与安装向导同源）
+//  1. 平台实时最新 tag（storeVersionTagFetcher，60 秒进程缓存，与安装向导同源）
 //     —— 覆盖「上游已发版、商店尚未同步」的场景；
-//  3. 清单 version —— 前两者都不可用时兜底。
+//  2. 清单 version —— 平台不可用时兜底。
 //
-// 平台不可读时降级到落库值，不阻断列表；滚动标签版本（dev / latest）没有
+// 平台不可读时降级到清单版本，不阻断列表；滚动标签版本（dev / latest）没有
 // 「更高版本」的概念，一律不提示升级。
 package service
 
@@ -105,16 +104,17 @@ func storeAppUpgradeTarget(app *storedata.App, spec *StoreAppSpec, currentVersio
 	return latest, true
 }
 
-// storeCachedLatestVersion 同步落库的最新版本：实际 tag 优先，清单 version 兜底。
-// 只认版本形 tag，避免 dev / latest 这类滚动标签参与版本比较。
+// storeCachedLatestVersion 清单登记的最新版本。
+// 只认版本形值，避免 dev / latest 这类滚动标签参与版本比较。
 func storeCachedLatestVersion(app *storedata.App) string {
 	if app == nil {
 		return ``
 	}
-	if tag := strings.TrimSpace(app.ImageTag); isStoreVersionTag(tag) {
-		return tag
+	version := strings.TrimSpace(app.Version)
+	if !isStoreVersionTag(version) {
+		return ``
 	}
-	return strings.TrimSpace(app.Version)
+	return version
 }
 
 // firstStoreVersionTagName 取列表中第一个版本形 tag（sortStoreTags 保证版本形

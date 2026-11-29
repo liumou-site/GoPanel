@@ -17,13 +17,20 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// fakeExists 按给定端点集合模拟存在性检查，返回还原函数。
+// fakeExists 按给定端点集合模拟存在性与可连性检查，返回还原函数。
+// 非 root 运行时 endpointAccessible 会真实试连 socket，测试里一并替换为恒真，
+// 避免宿主机用户身份影响引擎组合断言。
 func fakeExists(existing ...string) func() {
 	set := make(map[string]bool, len(existing))
 	for _, ep := range existing {
 		set[ep] = true
 	}
-	return SetEndpointExistsForTest(func(ep string) bool { return set[ep] })
+	restoreExists := SetEndpointExistsForTest(func(ep string) bool { return set[ep] })
+	restoreAccessible := SetEndpointAccessibleForTest(func(string) bool { return true })
+	return func() {
+		restoreAccessible()
+		restoreExists()
+	}
 }
 
 // resetRuntimeChoice 重置引擎设置缓存并注册还原。

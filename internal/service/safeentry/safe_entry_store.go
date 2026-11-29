@@ -7,9 +7,16 @@ package safeentry
 import (
 	"encoding/json"
 	"sync"
+	"time"
 
 	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
 )
+
+// safeEntryCacheTTL 内存缓存有效期：命令行（-sd / -sr）是**另一个进程**直接写库，
+// 运行中的面板看不到这次写入，只能定期回读 KV 才能让变更生效。
+// 缩短到秒级即可做到「命令行改完 ≈ 实时生效」，无需重启服务；
+// 变量而非常量，便于单测把 TTL 设为 0 验证回读路径。
+var safeEntryCacheTTL = time.Second
 
 // safeEntryData 安全入口持久化数据
 type safeEntryData struct {
@@ -24,9 +31,10 @@ const (
 )
 
 var (
-	safeEntryMu     sync.RWMutex
-	safeEntryCache  *safeEntryData
-	safeEntryLoaded bool
+	safeEntryMu      sync.RWMutex
+	safeEntryCache   *safeEntryData
+	safeEntryLoaded  bool
+	safeEntryCacheAt time.Time // 缓存写入/回读时间，用于 TTL 判定
 )
 
 // loadSafeEntryData 从 KV 读取安全入口配置；数据库未就绪时返回错误
@@ -74,6 +82,7 @@ func setSafeEntryCache(data *safeEntryData) {
 	safeEntryMu.Lock()
 	safeEntryCache = data
 	safeEntryLoaded = true
+	safeEntryCacheAt = time.Now()
 	safeEntryMu.Unlock()
 }
 
@@ -82,6 +91,7 @@ func resetSafeEntryCache() {
 	safeEntryMu.Lock()
 	safeEntryCache = nil
 	safeEntryLoaded = false
+	safeEntryCacheAt = time.Time{}
 	safeEntryMu.Unlock()
 }
 
@@ -91,23 +101,37 @@ func resetSafeEntryCache() {
 // 此函数用于跨包测试中隔离用例之间的缓存状态。
 func ResetSafeEntryCacheForTest() { resetSafeEntryCache() }
 
-// getSafeEntryCache 读取内存缓存（第二返回值表示缓存是否已加载）
-func getSafeEntryCache() (*safeEntryData, bool) {
+// getSafeEntryCache 读取内存缓存及其写入时间（第二返回值表示缓存是否已加载）
+func getSafeEntryCache() (*safeEntryData, bool, time.Time) {
 	safeEntryMu.RLock()
 	defer safeEntryMu.RUnlock()
-	return safeEntryCache, safeEntryLoaded
+	return safeEntryCache, safeEntryLoaded, safeEntryCacheAt
+}
+
+// cacheFresh 缓存是否仍在有效期内（调用方需已持有缓存快照）。
+func cacheFresh(at time.Time) bool {
+	return time.Since(at) < safeEntryCacheTTL
 }
 
 // currentSafeEntryLocked 返回当前配置；要求调用方已持有 safeEntryOnce。
 // 内部只做缓存 double-check 与 KV 加载/初始化，避免与 setPath / SetEnabled
 // 外层锁重复加锁导致自死锁。
+//
+// 缓存超过 TTL 后回读一次 KV：命令行（-sd / -sr）由另一个进程直接写库，
+// 不重新读取的话运行中的面板会一直用启动时的旧值，直到重启才生效。
 func currentSafeEntryLocked() *safeEntryData {
 	// double-check：并发首个请求时，持锁后另一个请求可能已完成初始化
-	if data, loaded := getSafeEntryCache(); loaded && data != nil {
-		return data
+	cached, loaded, at := getSafeEntryCache()
+	if loaded && cached != nil && cacheFresh(at) {
+		return cached
 	}
 	data, exists, err := loadSafeEntryData()
 	if err != nil {
+		// 读库失败时沿用旧缓存：一次数据库抖动不能把安全入口变成「放行」，
+		// 也不能让 -sd 之外的管理操作回退成默认开启。
+		if loaded && cached != nil {
+			return cached
+		}
 		return &safeEntryData{}
 	}
 	if !exists {
@@ -135,7 +159,7 @@ func currentSafeEntryLocked() *safeEntryData {
 // 这样安全入口开箱即启用，且路径稳定可被 -se 取回；用户在后台手动关闭后，
 // KV 中已存在 Enabled=false 的记录，后续不会再被自动开启覆盖。
 func currentSafeEntry() *safeEntryData {
-	if data, loaded := getSafeEntryCache(); loaded && data != nil {
+	if data, loaded, at := getSafeEntryCache(); loaded && data != nil && cacheFresh(at) {
 		return data
 	}
 	safeEntryOnce.Lock()

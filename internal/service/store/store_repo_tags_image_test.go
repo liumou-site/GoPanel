@@ -116,11 +116,11 @@ func TestStoreIsDockerHubHost(t *testing.T) {
 // 镜像站时 Hub 走镜像站，CNB 等国内平台及其它仓库直连（返回空）；未配置时为空。
 // 值按「主机[:端口]」整形：裁剪空白、保留端口。
 func TestStoreImageHubMirrorBaseURL(t *testing.T) {
-	orig, origAuto := storeImageMirrorHost, storeImageAutoMirrorHosts
-	t.Cleanup(func() { storeImageMirrorHost, storeImageAutoMirrorHosts = orig, origAuto })
-	// 兜底站点置空：本用例只校验面板镜像站的整形与适用范围
+	orig, origAuto := storeImagePanelPool, storeImageAutoMirrorHosts
+	t.Cleanup(func() { storeImagePanelPool, storeImageAutoMirrorHosts = orig, origAuto })
+	// 兜底站点置空：本用例只校验面板镜像池的整形与适用范围
 	storeImageAutoMirrorHosts = func() []string { return nil }
-	storeImageMirrorHost = func() string { return `docker.1ms.run` }
+	storeImagePanelPool = func() ([]string, bool) { return []string{`docker.1ms.run`}, true }
 	if got := hubMirrorBase(`docker.io`); got != `https://docker.1ms.run` {
 		t.Fatalf("Docker Hub 应返回镜像站基址: %q", got)
 	}
@@ -130,11 +130,11 @@ func TestStoreImageHubMirrorBaseURL(t *testing.T) {
 	if got := hubMirrorBase(`ghcr.io`); got != `` {
 		t.Fatalf("GHCR 不在镜像站代理范围: %q", got)
 	}
-	storeImageMirrorHost = func() string { return ` docker.1ms.run:8443 ` }
+	storeImagePanelPool = func() ([]string, bool) { return []string{` docker.1ms.run:8443 `}, true }
 	if got := hubMirrorBase(`registry-1.docker.io`); got != `https://docker.1ms.run:8443` {
-		t.Fatalf("镜像站值应裁剪空白并保留端口: %q", got)
+		t.Fatalf("镜像池值应裁剪空白并保留端口: %q", got)
 	}
-	storeImageMirrorHost = func() string { return `` }
+	storeImagePanelPool = func() ([]string, bool) { return nil, false }
 	if got := hubMirrorBase(`docker.io`); got != `` {
 		t.Fatalf("未配置镜像站应返回空: %q", got)
 	}
@@ -143,13 +143,13 @@ func TestStoreImageHubMirrorBaseURL(t *testing.T) {
 // TestFetchStoreImageV2TagsMirrorFirst 取数编排：Docker Hub 配置镜像站时镜像站
 // 优先、失败回落直连，两侧都失败合并原因；CNB 只直连自身域名，不受镜像站影响。
 func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
-	origMirror, origAuto, origPriority := storeImageMirrorHost, storeImageAutoMirrorHosts, storeHubTagPriority
+	origPool, origAuto, origPriority := storeImagePanelPool, storeImageAutoMirrorHosts, storeHubTagPriority
 	origFrom := storeImageV2From
 	t.Cleanup(func() {
-		storeImageMirrorHost, storeImageAutoMirrorHosts = origMirror, origAuto
+		storeImagePanelPool, storeImageAutoMirrorHosts = origPool, origAuto
 		storeHubTagPriority, storeImageV2From = origPriority, origFrom
 	})
-	storeImageMirrorHost = func() string { return `docker.1ms.run` }
+	storeImagePanelPool = func() ([]string, bool) { return []string{`docker.1ms.run`}, true }
 	// 兜底加速站点置空 + 默认优先方式：本用例校验「镜像站优先、直连兜底」，
 	// 优先方式与加速源自动站点的编排另见 store_repo_tags_priority_test.go
 	storeImageAutoMirrorHosts = func() []string { return nil }
@@ -199,8 +199,8 @@ func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
 		t.Fatalf("应合并镜像站与直连的失败原因: %v", err)
 	}
 
-	// 未配置镜像站：只有直连一路，报错文案与从前一致（不带「均不可用」前缀）
-	storeImageMirrorHost = func() string { return `` }
+	// 未配置镜像池：只有直连一路，报错文案与从前一致（不带「均不可用」前缀）
+	storeImagePanelPool = func() ([]string, bool) { return nil, false }
 	_, err = fetchStoreImageV2Tags(`docker.io`, `library/nginx`)
 	if err == nil || !strings.Contains(err.Error(), `HTTP 500`) || strings.Contains(err.Error(), `均不可用`) {
 		t.Fatalf("未配置镜像站应原样透出直连错误: %v", err)
@@ -220,9 +220,9 @@ func TestFetchStoreImageV2TagsMirrorFirst(t *testing.T) {
 		t.Fatalf("CNB 应只直连自身域名: %v", bases)
 	}
 
-	// GHCR 等其它仓库：镜像站已配置也不适用（镜像站只代理 Docker Hub），只直连
+	// GHCR 等其它仓库：镜像池已配置也不适用（镜像站只代理 Docker Hub），只直连
 	bases = nil
-	storeImageMirrorHost = func() string { return `docker.1ms.run` }
+	storeImagePanelPool = func() ([]string, bool) { return []string{`docker.1ms.run`}, true }
 	_, err = fetchStoreImageV2Tags(`ghcr.io`, `user/app`)
 	if err == nil || !strings.Contains(err.Error(), `HTTP 401`) {
 		t.Fatalf("GHCR 失败应原样报错: %v", err)

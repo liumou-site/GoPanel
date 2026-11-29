@@ -41,7 +41,7 @@
 //	POST /manager/container/daemon_restart       安全重启守护进程（备份 + 失败还原 + 日志）
 //	GET  /manager/container/mirror_sources       镜像加速源列表 + 面板/系统当前配置
 //	POST /manager/container/mirror_sources_refresh 强制刷新加速源
-//	POST /manager/container/mirror_panel         应用为面板加速（立即生效）
+//	POST /manager/container/mirror_pool          保存镜像池（增删站点 / 恢复自动站点池）
 //	POST /manager/container/mirror_system        应用为系统加速（daemon.json + 安全重启）
 package container
 
@@ -160,7 +160,7 @@ func (h *Handler) registerDaemonRoutes(g *gin.RouterGroup) {
 	g.GET(`daemon_logs`, h.DaemonLogs)
 	g.GET(`mirror_sources`, h.MirrorSources)
 	g.POST(`mirror_sources_refresh`, h.MirrorSourcesRefresh)
-	g.POST(`mirror_panel`, h.MirrorPanelApply)
+	g.POST(`mirror_pool`, h.MirrorPoolSave)
 	g.POST(`mirror_system`, h.MirrorSystemApply)
 	g.GET(`pull_strategy`, h.PullStrategyGet)
 	g.POST(`pull_strategy`, h.PullStrategySave)

@@ -3,7 +3,7 @@
 // 上游与后端节点是两个独立资产，安装端口行分别有「创建上游」与「创建后端
 // 节点」开关；两者都不勾选时跳过。创建后端节点即登记 127.0.0.1:宿主机端口
 // （app_ident 标记来源应用）；创建上游则创建同名资产并绑定该节点（权重 1）。
-// 只勾「创建上游」时优先复用已有节点，没有才补建（兼容旧版单开关请求）。
+// 只勾「创建上游」时复用已有同名节点，节点不存在则跳过。
 //
 // 反向代理绑定该上游即把域名流量转发到应用后端；节点作为全局资源可被
 // 其它上游复用（同一应用后端接入多个负载均衡组）。
@@ -51,19 +51,13 @@ func (s *StoreService) ensureAppUpstreams(ident string, ports []StoreApplyPort, 
 			Remark: `商店应用自动创建（端口 ` + hostPort + `）`, Status: `enabled`,
 		}
 		// 上游与后端节点是两个独立资产：分别按各自的开关决定创建与否。
-		// 只建上游时先复用已有节点；没有节点则补建（兼容旧请求：一个开关同时建两者）。
+		// 只建上游时复用已有同名节点；节点不存在则跳过（不再隐式补建）。
 		var nodeUuid string
 		var nodeCreated bool
 		if item.CreateBackendNode {
 			nodeUuid, nodeCreated, err = svc.EnsureNode(params)
 		} else {
 			nodeUuid, err = svc.FindNode(name, params.Address, port)
-			if err == nil && nodeUuid == `` {
-				nodeUuid, nodeCreated, err = svc.EnsureNode(params)
-				if err == nil {
-					logs = append(logs, fmt.Sprintf(`上游依赖的后端节点 %s 不存在，已自动补建`, name))
-				}
-			}
 		}
 		if err != nil {
 			line := fmt.Sprintf(`后端节点 %s 创建失败：%v`, name, err)
@@ -72,12 +66,16 @@ func (s *StoreService) ensureAppUpstreams(ident string, ports []StoreApplyPort, 
 				zap.String(`ident`, ident), zap.String(`name`, name), zap.Error(err))
 			continue
 		}
-		if nodeCreated && item.CreateBackendNode {
+		if nodeCreated {
 			logs = append(logs, fmt.Sprintf(`已创建后端节点 %s（127.0.0.1:%s，来源应用 %s），在线状态检测已在后台启动`, name, hostPort, ident))
-		} else if !nodeCreated && nodeUuid != `` {
+		} else if nodeUuid != `` {
 			logs = append(logs, fmt.Sprintf(`后端节点 %s 已存在，直接复用`, name))
 		}
 		if !item.CreateUpstream {
+			continue
+		}
+		if nodeUuid == `` {
+			logs = append(logs, fmt.Sprintf(`跳过创建上游 %s：未勾选创建后端节点，且同名节点不存在`, name))
 			continue
 		}
 		exists, err := svc.CountByName(name)

@@ -147,11 +147,6 @@ func TestIptablesIDRoundTrip(t *testing.T) {
 	if !ok || table != `nat` || chain != `PREROUTING` || number != 1 {
 		t.Fatalf("解析失败：%s %s %d %v", table, chain, number, ok)
 	}
-	// 兼容旧版 `链|序号` 标识（当时只读 filter 表）
-	table, chain, number, ok = splitIptablesID(&firewalldata.Rule{ID: `INPUT|2`, Zone: `filter/INPUT`})
-	if !ok || table != `filter` || chain != `INPUT` || number != 2 {
-		t.Fatalf("旧标识兼容失败：%s %s %d %v", table, chain, number, ok)
-	}
 	if _, _, _, ok := splitIptablesID(&firewalldata.Rule{ID: `filter|INPUT|0`}); ok {
 		t.Log("链默认策略的序号为 0，删除时会被拒绝（不允许删策略）")
 	}

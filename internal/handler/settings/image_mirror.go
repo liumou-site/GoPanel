@@ -6,6 +6,8 @@
 package settings
 
 import (
+	"encoding/json"
+
 	"github.com/gin-gonic/gin"
 
 	settingsdata "cnb.cool/liumou178/GoPanel/internal/model/settings/container"
@@ -17,7 +19,7 @@ import (
 // ImageMirrorGet 读取镜像站配置。
 //
 // @Summary 镜像站配置查询
-// @Description 返回面板拉取镜像时使用的自定义镜像站地址（mirror 为「主机[:端口]」，空表示不启用）
+// @Description 返回面板加速镜像池（mirrors 为「主机[:端口]」列表；custom=false 表示未手动配置、运行时使用在线免登录的自动站点池）
 // @Tags settings
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
@@ -26,10 +28,10 @@ func (h *Handler) ImageMirrorGet(c *gin.Context) {
 	response.OK(c, containersettings.ImageMirrorGet())
 }
 
-// ImageMirrorSave 保存镜像站配置（留空表示清除）。
+// ImageMirrorSave 保存镜像池配置（可增删站点；空池表示拉取直连，auto=true 恢复自动站点池）。
 //
-// @Summary 保存镜像站配置
-// @Description 保存面板拉取镜像时使用的镜像站；地址可带协议与结尾斜杠，服务端会去掉协议、路径与斜杠，只保留主机[:端口]；留空表示清除（拉取直连）
+// @Summary 保存镜像池配置
+// @Description 保存面板加速镜像池：mirrors 为站点列表（最多 3 个，可带协议与结尾斜杠，服务端只保留主机[:端口]）；空数组表示清空（拉取直连）；auto=true 恢复在线免登录的自动站点池
 // @Tags settings
 // @Produce json
 // @Param body body settingsdata.SaveImageMirrorRequest true "请求体"
@@ -38,12 +40,31 @@ func (h *Handler) ImageMirrorGet(c *gin.Context) {
 // @Router /manager/settings/image_mirror [post]
 func (h *Handler) ImageMirrorSave(c *gin.Context) {
 	req := &settingsdata.SaveImageMirrorRequest{}
-	if err := c.ShouldBindJSON(req); err != nil {
+	dec := json.NewDecoder(c.Request.Body)
+	// 拒绝未知字段：避免把旧字段 / 拼写错误静默忽略后误以为保存成功
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(req); err != nil {
 		_ = c.Error(err)
 		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
-	cfg, err := containersettings.ImageMirrorSave(req.Mirror)
+	var (
+		cfg settingsdata.ImageMirrorSettings
+		err error
+	)
+	if req.Auto {
+		if req.Mirrors != nil {
+			response.BadRequest(c, `auto=true 时不能同时提交 mirrors`)
+			return
+		}
+		cfg, err = containersettings.ImageMirrorResetPool()
+	} else {
+		if req.Mirrors == nil {
+			response.BadRequest(c, `缺少 mirrors（空数组表示清空镜像池）`)
+			return
+		}
+		cfg, err = containersettings.ImageMirrorSavePool(*req.Mirrors)
+	}
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return

@@ -36,21 +36,6 @@ func (r *Repo) Create(m *notifydata.Message) error {
 	return dbx.Create(m).Error
 }
 
-// ListSince 增量拉取：ID 大于 sinceID 的消息（倒序，limit<=0 不限）
-func (r *Repo) ListSince(sinceID int64, limit int) ([]*notifydata.Message, error) {
-	dbx, err := r.db()
-	if err != nil {
-		return nil, err
-	}
-	tx := dbx.Model(&notifydata.Message{}).Where(`id > ?`, sinceID)
-	rows := make([]*notifydata.Message, 0)
-	if limit > 0 {
-		tx = tx.Limit(limit)
-	}
-	err = tx.Order(`id DESC`).Find(&rows).Error
-	return rows, err
-}
-
 // ListBy 通知中心分页查询（级别 / 已读筛选），返回当前筛选总数。
 // query 为 nil 时按「全部、默认分页」处理（与 buildQueryOf 的 nil 兜底一致）。
 func (r *Repo) ListBy(query *notifydata.QueryRequest) ([]*notifydata.Message, int64, error) {

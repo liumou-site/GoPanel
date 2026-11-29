@@ -59,15 +59,6 @@ type MirrorSource struct {
 	LastCheck  string            `json:"lastCheck"`  // 上游最近检测时间（文本，API 驼峰字段）
 }
 
-// mirrorSourcesPayload 加速源 API 的包装响应结构（旧版结构）。
-//
-// 上游目前直接返回数组，这里保留 value+Count 的兼容解析：
-// 上游接口在页面与直连两种场景下结构并不稳定，两种都认。
-type mirrorSourcesPayload struct {
-	Value []MirrorSource `json:"value"`
-	Count int            `json:"Count"`
-}
-
 // MirrorSourcesResult 加速源查询结果（含获取时间，0 表示从未获取成功）。
 type MirrorSourcesResult struct {
 	Items     []MirrorSource `json:"items"`
@@ -211,34 +202,20 @@ func fetchMirrorSourcesRemote() mirrorSourcesFetch {
 	return out
 }
 
-// parseMirrorSourcesPayload 解析加速源 API 的 JSON 响应。
-//
-// 兼容两种结构：直接数组（上游当前形态）与 {value, Count} 包装（旧版）。
+// parseMirrorSourcesPayload 解析加速源 API 的 JSON 响应（顶层直接数组）。
 func parseMirrorSourcesPayload(body []byte) ([]MirrorSource, error) {
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) == 0 {
 		return nil, fmt.Errorf(`加速源响应为空`)
 	}
-	// 直接数组：上游 status.anye.xyz/status/hub 现在的返回形态
-	if trimmed[0] == '[' {
-		var items []MirrorSource
-		if err := json.Unmarshal(trimmed, &items); err != nil {
-			return nil, fmt.Errorf(`解析加速源响应失败: %w`, err)
-		}
-		if len(items) == 0 {
-			return nil, fmt.Errorf(`加速源响应为空`)
-		}
-		return items, nil
-	}
-	// 包装对象：兼容旧版 value + Count
-	var payload mirrorSourcesPayload
-	if err := json.Unmarshal(trimmed, &payload); err != nil {
+	var items []MirrorSource
+	if err := json.Unmarshal(trimmed, &items); err != nil {
 		return nil, fmt.Errorf(`解析加速源响应失败: %w`, err)
 	}
-	if len(payload.Value) == 0 {
+	if len(items) == 0 {
 		return nil, fmt.Errorf(`加速源响应为空`)
 	}
-	return payload.Value, nil
+	return items, nil
 }
 
 // readMirrorSourcesCache 读 KV 缓存；无记录 / 解析失败返回 ok=false。

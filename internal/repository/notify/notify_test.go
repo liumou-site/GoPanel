@@ -50,15 +50,6 @@ func TestNotifyRepo(t *testing.T) {
 		}
 	}
 
-	since, err := repo.ListSince(rows[1].ID, 0)
-	if err != nil || len(since) != 1 || since[0].ID != rows[2].ID {
-		t.Fatalf("ListSince 异常: %d %v", len(since), err)
-	}
-	limited, err := repo.ListSince(0, 2)
-	if err != nil || len(limited) != 2 {
-		t.Fatalf("ListSince limit 异常: %d %v", len(limited), err)
-	}
-
 	if rows, total, err := repo.ListBy(&notifydata.QueryRequest{Level: notifydata.LevelInfo, Page: 1, Size: 10}); err != nil || total != 1 || len(rows) != 1 {
 		t.Fatalf("按级别筛选异常: %d/%d %v", len(rows), total, err)
 	}

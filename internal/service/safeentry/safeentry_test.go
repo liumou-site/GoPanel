@@ -1,7 +1,13 @@
 package safeentry
 
 import (
+	"path/filepath"
 	"testing"
+	"time"
+
+	"cnb.cool/liumou178/GoPanel/internal/config"
+	kvrepo "cnb.cool/liumou178/GoPanel/internal/repository/kv"
+	"cnb.cool/liumou178/GoPanel/internal/store"
 )
 
 // 安全入口：路径生成/规范化/保留路径/安装检查（纯内存，无系统依赖）。
@@ -77,5 +83,59 @@ func TestReservedPaths(t *testing.T) {
 		if _, ok := reserved[p]; !ok {
 			t.Errorf("保留路径缺少 %q", p)
 		}
+	}
+}
+
+// TestSafeEntryCacheReloadsExternalWrite 模拟 `gopanel -sd`：另一个进程直接写 KV。
+// 缓存有效期内沿用内存值，TTL 到期后必须回读到新值——这样关闭安全入口
+// 才能「实时生效、无需重启服务」。
+func TestSafeEntryCacheReloadsExternalWrite(t *testing.T) {
+	oldTTL := safeEntryCacheTTL
+	t.Cleanup(func() {
+		safeEntryCacheTTL = oldTTL
+		ResetSafeEntryCacheForTest()
+	})
+
+	db, err := store.Open(config.DB{Type: `sqlite`, Database: filepath.Join(t.TempDir(), `entry.db`)})
+	if err != nil {
+		t.Fatalf("打开数据库失败: %v", err)
+	}
+	defer func() {
+		if sqlDB, cerr := db.DB(); cerr == nil {
+			_ = sqlDB.Close()
+		}
+	}()
+	if err := store.Migrate(db); err != nil {
+		t.Fatalf("迁移失败: %v", err)
+	}
+	store.SetDefault(db)
+	ResetSafeEntryCacheForTest()
+
+	if _, err := SafeEntry.SetEnabled(true); err != nil {
+		t.Fatalf("启用安全入口失败: %v", err)
+	}
+	if !SafeEntry.Enabled() {
+		t.Fatal("启用后应处于开启状态")
+	}
+
+	// 另一进程（-sd）直接改 KV，不经过本进程的内存缓存
+	raw := `{"enabled":false,"path":"abcdefghjk","updatedAt":1}`
+	if err := kvrepo.New().SetValue(safeEntryKVType, safeEntryKVKey, raw, `json`); err != nil {
+		t.Fatalf("外部写入 KV 失败: %v", err)
+	}
+
+	// 缓存未过期：继续使用内存里的旧值
+	safeEntryCacheTTL = time.Hour
+	if !SafeEntry.Enabled() {
+		t.Fatal("TTL 内应继续使用缓存（不应立刻回读）")
+	}
+
+	// TTL 到期（置 0 等价于已过期）：回读 KV，读到外部关闭结果
+	safeEntryCacheTTL = 0
+	if SafeEntry.Enabled() {
+		t.Fatal("TTL 到期后应回读 KV 并读到「已关闭」")
+	}
+	if got := SafeEntry.Path(); got != `abcdefghjk` {
+		t.Fatalf("回读后的路径应来自 KV，实际 %q", got)
 	}
 }

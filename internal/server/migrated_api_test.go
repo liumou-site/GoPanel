@@ -222,47 +222,66 @@ func TestUpgradeAPISmoke(t *testing.T) {
 }
 
 // TestImageMirrorAPISmoke 系统设置「镜像站」读写冒烟：
-// 空配置 → 保存带协议与斜杠的地址（服务端归一化）→ 读回一致 → 清空。
+// 空配置 → 保存带协议与斜杠的镜像池（服务端归一化）→ 读回一致 → 清空。
 func TestImageMirrorAPISmoke(t *testing.T) {
 	e, cookie := newMigratedServer(t)
-	// 未配置时返回空串（不启用镜像站，拉取直连）
+	// 未配置时返回空池（使用自动站点池，拉取不直连）
 	rec := proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/manager/settings/image_mirror", cookie: cookie, body: nil})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("index 应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
+	type imageMirrorResp struct {
+		Data struct {
+			Mirrors []string `json:"mirrors"`
+			Custom  bool     `json:"custom"`
+		} `json:"data"`
+	}
 	// 带协议与结尾斜杠的写法要被归一化成「主机[:端口]」
-	body, _ := json.Marshal(map[string]any{"mirror": "https://docker.1ms.run/"})
+	body, _ := json.Marshal(map[string]any{"mirrors": []string{"https://docker.1ms.run/"}})
 	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/image_mirror", cookie: cookie, body: body})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("save 应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
-	var r struct {
-		Data struct {
-			Mirror string `json:"mirror"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil || r.Data.Mirror != "docker.1ms.run" {
-		t.Fatalf("保存后应回传归一化地址 docker.1ms.run，实际 %s (err=%v)", rec.Body.String(), err)
+	var r imageMirrorResp
+	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil ||
+		len(r.Data.Mirrors) != 1 || r.Data.Mirrors[0] != "docker.1ms.run" || !r.Data.Custom {
+		t.Fatalf("保存后应回传归一化镜像池 [docker.1ms.run]，实际 %s (err=%v)", rec.Body.String(), err)
 	}
 	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodGet, path: "/api/manager/settings/image_mirror", cookie: cookie, body: nil})
-	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil || r.Data.Mirror != "docker.1ms.run" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil ||
+		len(r.Data.Mirrors) != 1 || r.Data.Mirrors[0] != "docker.1ms.run" {
 		t.Fatalf("读回应与保存一致，实际 %s", rec.Body.String())
 	}
-	// 留空 = 清除
-	body, _ = json.Marshal(map[string]any{"mirror": ""})
+	// 空数组 = 清空镜像池（拉取直连）
+	body, _ = json.Marshal(map[string]any{"mirrors": []string{}})
 	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/image_mirror", cookie: cookie, body: body})
 	if rec.Code != http.StatusOK {
-		t.Fatalf("清除应 200，实际 %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("清空应 200，实际 %d: %s", rec.Code, rec.Body.String())
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &r)
-	if r.Data.Mirror != "" {
-		t.Fatalf("清除后应为空，实际 %s", r.Data.Mirror)
+	if len(r.Data.Mirrors) != 0 || !r.Data.Custom {
+		t.Fatalf("清空后应为空池且为手动管理，实际 %s", rec.Body.String())
 	}
-	// 非法地址（无主机）拦截为 400
-	body, _ = json.Marshal(map[string]any{"mirror": "http://"})
-	rec = proxyDo(&proxyDoParams{t: t, e: e, method: http.MethodPost, path: "/api/manager/settings/image_mirror", cookie: cookie, body: body})
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("非法地址应 400，实际 %d: %s", rec.Code, rec.Body.String())
+	// 非法请求体统一拦截为 400
+	invalidBodies := []struct {
+		name string
+		body string
+	}{
+		{"旧字段 mirror 应被拒绝", `{"mirror":"docker.1ms.run"}`},
+		{"auto 与 mirrors 互斥", `{"auto":true,"mirrors":["docker.1ms.run"]}`},
+		{"缺少 mirrors", `{"auto":false}`},
+		{"非法地址", `{"mirrors":["http://"]}`},
+		{"重复站点", `{"mirrors":["docker.1ms.run","https://docker.1ms.run/"]}`},
+		{"超过上限", `{"mirrors":["a.example","b.example","c.example","d.example"]}`},
+	}
+	for _, tc := range invalidBodies {
+		rec = proxyDo(&proxyDoParams{
+			t: t, e: e, method: http.MethodPost,
+			path: "/api/manager/settings/image_mirror", cookie: cookie, body: []byte(tc.body),
+		})
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s 应 400，实际 %d: %s", tc.name, rec.Code, rec.Body.String())
+		}
 	}
 }
 

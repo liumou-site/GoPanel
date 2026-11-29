@@ -97,24 +97,6 @@ func (s *Service) publish(msg *notifydata.Message) *notifydata.Message {
 	return msg
 }
 
-// List 返回消息列表（since 之后发布的消息，倒序，limit<=0 时取全部）。
-// 兼容旧的增量拉取模型；数据库不可用时读内存兜底缓冲。
-func (s *Service) List(sinceID int64, limit int) *notifydata.ListResponse {
-	repo := notifyrepo.New()
-	rows, err := repo.ListSince(sinceID, limit)
-	if err == nil {
-		unread, uerr := repo.CountUnread()
-		total, terr := repo.CountAll()
-		if uerr == nil && terr == nil {
-			return &notifydata.ListResponse{
-				List: toValues(rows), Unread: int(unread), Total: int(total),
-				MultiNode: s.isMultiNode(),
-			}
-		}
-	}
-	return s.listMemory(sinceID, limit)
-}
-
 // Page 通知中心分页查询（级别 / 已读筛选），返回倒序分页列表、
 // 未读总数与当前筛选总数。数据库未初始化时按内存兜底缓冲过滤。
 func (s *Service) Page(query *notifydata.QueryRequest) (*notifydata.ListResponse, error) {
@@ -179,26 +161,6 @@ func (s *Service) Delete(id int64) (*notifydata.DeleteResponse, error) {
 		return nil, err
 	}
 	return &notifydata.DeleteResponse{Deleted: int(n)}, nil
-}
-
-// listMemory 内存兜底：since 过滤 + 倒序 + limit 截断
-func (s *Service) listMemory(sinceID int64, limit int) *notifydata.ListResponse {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]notifydata.Message, 0, len(s.memory))
-	unread := 0
-	for i := len(s.memory) - 1; i >= 0; i-- {
-		msg := s.memory[i]
-		if msg.ID > sinceID {
-			if limit <= 0 || len(out) < limit {
-				out = append(out, *msg)
-			}
-		}
-		if !msg.Read {
-			unread++
-		}
-	}
-	return &notifydata.ListResponse{List: out, Unread: unread, Total: len(s.memory), MultiNode: s.isMultiNode()}
 }
 
 // pageMemory 内存兜底：级别 / 已读筛选 + 分页（倒序，最新在前）

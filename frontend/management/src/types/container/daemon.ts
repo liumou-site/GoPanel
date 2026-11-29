@@ -113,8 +113,10 @@ export interface DockerMirrorSourcesResult {
 
 /** 加速源与当前两种加速配置（面板加速 / 系统加速） */
 export interface DockerMirrorSourcesView extends DockerMirrorSourcesResult {
-  /** 面板加速当前镜像站（主机[:端口]，空表示未启用） */
-  panel_mirror: string;
+  /** 面板加速实际使用的镜像池（按拉取尝试顺序；并行竞速 / 串行兜底共用） */
+  panel_mirrors?: string[];
+  /** 镜像池是否全部来自自动挑选（在线且免登录），而非用户手动指定 */
+  panel_mirror_auto?: boolean;
   /** 系统加速当前 daemon.json registry-mirrors */
   system_mirrors: string[];
   /** 面板拉取策略：parallel（并行多站，默认）/ serial（串行兜底） */

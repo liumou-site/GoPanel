@@ -127,7 +127,7 @@ export function useDatabaseTerminal(instanceId: string, initialTicket: string) {
               );
             }
           } catch {
-            term.write(ev.data); // 非 JSON 文本（兼容旧服务端）
+            // 控制帧解析失败时忽略，终端数据一律走二进制帧
           }
           return;
         }

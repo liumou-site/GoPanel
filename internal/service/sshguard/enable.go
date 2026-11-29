@@ -38,7 +38,6 @@ func Enable(p EnableParams) error {
 	if err := applyParams(p); err != nil {
 		return err
 	}
-	disableLegacyUnit() // 清理旧版本残留的独立服务（幂等）
 	if err := setEnabledFlag(true); err != nil {
 		return fmt.Errorf(`保存守护开关失败: %w`, err)
 	}
@@ -69,7 +68,6 @@ func Disable() error {
 		return fmt.Errorf(`保存守护开关失败: %w`, err)
 	}
 	stopLoop()
-	disableLegacyUnit()
 	return nil
 }
 

@@ -10,11 +10,11 @@ import (
 // 列表的并发补发布信息（fillInstalledTargetMeta 的限流 goroutine）、镜像更新检测的
 // 后台任务（refreshStoreDockerUpdate）等一次性协程，测试结束后残留会让测试失败，
 // 而不是留到线上再排查。
-// 商店仓库的浅克隆走 go-git 同步 API，不额外起常驻协程；应用并发拉取在
-// fetchStoreAppsConcurrently 内 wg.Wait 后返回，checkInstalledUpdates 的
-// 批量检测同样等待全部 worker 结束后再返回；GitHub 加速的节点测速、双路竞速
-// 与站点健康巡检 / 异步单站探测分别用 wg.Wait、结果通道与 WaitAsync 收齐
-// 所有 goroutine 后才返回，均不会残留。
+// 商店仓库的浅克隆走 go-git 同步 API，不额外起常驻协程；同步只读仓库清单、
+// 不再逐应用探测最新版本；应用并发拉取在 fetchStoreAppsConcurrently 内
+// wg.Wait 后返回，checkInstalledUpdates 的批量检测同样等待全部 worker 结束后
+// 再返回；GitHub 加速的节点测速、双路竞速与站点健康巡检 / 异步单站探测分别
+// 用 wg.Wait、结果通道与 WaitAsync 收齐所有 goroutine 后才返回，均不会残留。
 func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m,
 		// database 服务的终端会话清理循环（init 启动的进程级常驻单例），

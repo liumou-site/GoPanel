@@ -78,8 +78,8 @@ func TestTransferPreviewAndApply(t *testing.T) {
 	if !strings.Contains(string(content), "nameserver 1.1.1.1") {
 		t.Fatalf("自定义 DNS 应写入 resolv.conf: %s", content)
 	}
-	if mirror := containersvc.ImageMirrorGet().Mirror; mirror != `docker.1ms.run` {
-		t.Fatalf("镜像站应归一化为主机名，实际 %q", mirror)
+	if mirrors := containersvc.ImageMirrorGet().Mirrors; len(mirrors) != 1 || mirrors[0] != `docker.1ms.run` {
+		t.Fatalf("镜像池应归一化为主机名，实际 %v", mirrors)
 	}
 	if ntp := loadTimeSyncSettings().Servers; len(ntp) != 1 || ntp[0] != `ntp.tencent.com` {
 		t.Fatalf("NTP 服务器未生效: %v", ntp)

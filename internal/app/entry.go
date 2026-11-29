@@ -124,6 +124,9 @@ func runEntry(cfg *config.Config, opts entryOptions) int {
 			return 0
 		}
 		_, _ = fmt.Fprintln(os.Stdout, "安全入口已关闭：登录页恢复常规地址，直接访问端口根路径即可进入")
+		// 运行中的面板会按 TTL 回读 KV（见 safeentry.safeEntryCacheTTL），
+		// 这里明确告知无需重启，避免用户误以为要手动重启服务才生效。
+		_, _ = fmt.Fprintln(os.Stdout, "提示: 变更已实时生效（运行中的面板会在 1 秒内自动读取新配置，无需重启服务）")
 		for _, base := range baseURLs {
 			_, _ = fmt.Fprintf(os.Stdout, "登录地址: %s/login\n", base)
 		}

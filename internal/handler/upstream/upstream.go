@@ -32,7 +32,6 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET(``, h.Index)
 	g.POST(``, h.Add)
 	g.GET(`/all`, h.All)
-	g.GET(`/scan`, h.Scan)
 	// 批量导入 / 导出与导入模板（CSV）
 	g.GET(`/export`, h.Export)
 	g.GET(`/import_template`, h.ImportTemplate)
@@ -106,18 +105,6 @@ func (h *Handler) All(c *gin.Context) {
 		return
 	}
 	response.OK(c, rows)
-}
-
-// Scan 手动触发上游健康检测（旧接口别名，等价 POST /upstream/check）。
-//
-// @Summary 扫描上游
-// @Description 探测已配置上游节点的可用性并落库（历史别名接口，推荐用 POST /upstream/check）
-// @Tags upstream
-// @Produce json
-// @Success 200 {object} response.Body "操作成功"
-// @Router /upstream/scan [post]
-func (h *Handler) Scan(c *gin.Context) {
-	h.CheckAll(c)
 }
 
 // Get 查询单个上游（含节点）。

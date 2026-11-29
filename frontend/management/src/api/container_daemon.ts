@@ -82,12 +82,13 @@ export function refreshDockerMirrorSources() {
   });
 }
 
-/** 应用为面板加速：写入面板镜像站，面板发起的拉取自动拼接，立即生效 */
-export function applyDockerMirrorPanel(mirror: string) {
-  return request<{ mirror: string }>({
-    url: "/manager/container/mirror_panel",
+/** 保存面板加速镜像池（完整列表覆盖；auto=true 恢复自动站点池） */
+export function saveDockerMirrorPool(mirrors: string[], auto = false) {
+  return request<{ mirrors: string[]; custom: boolean }>({
+    url: "/manager/container/mirror_pool",
     method: "POST",
-    data: { mirror },
+    // auto 与 mirrors 互斥，恢复自动站点池时不提交 mirrors
+    data: auto ? { auto: true } : { mirrors },
   });
 }
 

@@ -91,7 +91,6 @@ type App struct {
 	Ident        string `gorm:"column:ident;size:120;uniqueIndex:uk_repo_ident" json:"ident" xml:"ident"`          // 应用唯一标识
 	Name         string `gorm:"column:name;size:120" json:"name" xml:"name"`                                       // 名称
 	Version      string `gorm:"column:version;size:50" json:"version" xml:"version"`                               // 版本（应用描述声明的注册版本）
-	ImageTag     string `gorm:"column:image_tag;size:50" json:"image_tag" xml:"image_tag"`                         // 历史同步遗留的实际版本 tag；同步不再写入并会清空，展示一律回退清单 version
 	Category     string `gorm:"column:category;size:50" json:"category" xml:"category"`                            // 分类
 	Type         string `gorm:"column:type;size:20" json:"type" xml:"type"`                                        // 应用类型：docker（容器编排，缺省）/ binary（二进制 + systemd）
 	Icon         string `gorm:"column:icon;size:500" json:"icon" xml:"icon"`                                       // 图标
@@ -129,7 +128,7 @@ type Installed struct {
 	Ident       string `gorm:"column:ident;size:120;uniqueIndex" json:"ident" xml:"ident"`          // 标识
 	AppName     string `gorm:"column:app_name;size:120" json:"app_name" xml:"app_name"`             // 应用名
 	Version     string `gorm:"column:version;size:50" json:"version" xml:"version"`                 // 版本
-	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                          // 安装类型：docker / binary（多类型应用安装时固化所选类型，空=兼容旧记录）
+	Type        string `gorm:"column:type;size:20" json:"type" xml:"type"`                          // 安装类型：docker / binary（安装时固化）
 	RepoKey     string `gorm:"column:repo_key;size:300" json:"repo_key" xml:"repo_key"`             // 仓库键
 	WorkDir     string `gorm:"column:work_dir;size:500" json:"work_dir" xml:"work_dir"`             // 工作目录
 	EnvFile     string `gorm:"column:env_file;size:500" json:"env_file" xml:"env_file"`             // 环境文件

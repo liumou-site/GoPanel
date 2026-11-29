@@ -14,8 +14,10 @@ func TestTransferPreviewSkipItems(t *testing.T) {
 	resetTransferBaseline(t)
 
 	doc := transferDoc()
-	doc.Settings.Access = nil                                                               // 包内没有这一项
-	doc.Settings.ImageMirror = &settingsdata.TransferImageMirror{Mirror: `bad mirror host`} // 值非法
+	doc.Settings.Access = nil // 包内没有这一项
+	doc.Settings.ImageMirror = &settingsdata.TransferImageMirror{
+		Mirrors: []string{`bad mirror host`}, Custom: true,
+	} // 值非法
 	doc.Settings.LoginBg = &settingsdata.TransferLoginBg{
 		Enabled: true, Source: `upload`, File: `bg-1700000000-000001.png`,
 	}

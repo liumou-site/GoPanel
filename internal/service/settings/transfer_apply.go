@@ -46,8 +46,11 @@ func transferValidate(key string, s *settingsdata.TransferSettings) (string, err
 		if s.ImageMirror == nil {
 			return ``, nil
 		}
-		_, err := containersvc.ValidateImageMirror(s.ImageMirror.Mirror)
-		return ``, err
+		if s.ImageMirror.Custom {
+			_, err := containersvc.NormalizeImageMirrorPool(s.ImageMirror.Mirrors)
+			return ``, err
+		}
+		return ``, nil
 	default:
 		return ``, fmt.Errorf(`未知配置项：%s`, key)
 	}
@@ -107,7 +110,11 @@ func transferApplyItem(key string, s *settingsdata.TransferSettings) error {
 		_, err := TimeSyncSaveServers(s.TimeSync.Servers)
 		return err
 	case settingsdata.TransferKeyImageMirror:
-		_, err := containersvc.ImageMirrorSave(s.ImageMirror.Mirror)
+		if s.ImageMirror.Custom {
+			_, err := containersvc.ImageMirrorSavePool(s.ImageMirror.Mirrors)
+			return err
+		}
+		_, err := containersvc.ImageMirrorResetPool()
 		return err
 	default:
 		return fmt.Errorf(`未知配置项：%s`, key)

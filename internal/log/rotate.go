@@ -3,7 +3,6 @@ package logger
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"go.uber.org/zap/zapcore"
@@ -37,7 +36,6 @@ func NewRotatingFileWriter(path string, maxSize int64) (*RotatingFileWriter, err
 		return nil, err
 	}
 	w := &RotatingFileWriter{path: path, maxSize: maxSize}
-	removeLegacyBackups(path)
 	if err := w.open(); err != nil {
 		return nil, err
 	}
@@ -104,26 +102,6 @@ func (w *RotatingFileWriter) backupPath() string {
 
 // backupSuffix 轮转备份文件的后缀
 const backupSuffix = `.old`
-
-// removeLegacyBackups 清理旧轮转策略遗留的时间戳备份（如 gopanel.log.20260101-120000.log）。
-// 新策略只保留「当前 + .old」两个文件，旧备份留着只会白占磁盘，创建写入器时顺手清掉。
-func removeLegacyBackups(path string) {
-	dir, base := filepath.Split(path)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	// 旧备份形如 <原名>.<时间戳>[-序号].log，用前缀 + 后缀匹配而非 Glob，
-	// 避免路径中的通配符元字符（如 [ ] { }）被误解释
-	prefix, suffix, keep := base+`.`, `.log`, base+backupSuffix
-	for _, e := range entries {
-		name := e.Name()
-		if name == keep || name == base || !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, suffix) {
-			continue
-		}
-		_ = os.Remove(filepath.Join(dir, name))
-	}
-}
 
 // Close 关闭底层文件
 func (w *RotatingFileWriter) Close() error {

@@ -12,7 +12,7 @@ import (
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 )
 
-// TestEffectiveStoreMountsFallback 未提交挂载配置时回退到 spec 声明
+// TestEffectiveStoreMountsFallback 未提交挂载配置时按 spec 声明取值
 func TestEffectiveStoreMountsFallback(t *testing.T) {
 	spec, err := ParseStoreApp([]byte(mountSpecTOML))
 	if err != nil {
@@ -20,7 +20,7 @@ func TestEffectiveStoreMountsFallback(t *testing.T) {
 	}
 	mounts, warnings, err := effectiveStoreMounts(spec, nil)
 	if err != nil || len(warnings) != 0 || len(mounts) != len(spec.Volumes) {
-		t.Fatalf("空提交应回退到 spec 声明: mounts=%d warnings=%v err=%v", len(mounts), warnings, err)
+		t.Fatalf("空提交应按 spec 声明取值: mounts=%d warnings=%v err=%v", len(mounts), warnings, err)
 	}
 }
 

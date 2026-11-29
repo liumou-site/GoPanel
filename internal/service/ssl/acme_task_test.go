@@ -17,6 +17,7 @@ import (
 
 	certificatedata "cnb.cool/liumou178/GoPanel/internal/model/certificate"
 	dnsaccountdata "cnb.cool/liumou178/GoPanel/internal/model/dnsaccount"
+	notifydata "cnb.cool/liumou178/GoPanel/internal/model/notify"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
 	tasklog "cnb.cool/liumou178/GoPanel/internal/service/tasklog"
 
@@ -113,7 +114,7 @@ func newSSLTestEnv(t *testing.T, stub *stubACMEIssuer) {
 	if err != nil {
 		t.Fatalf(`打开测试库失败: %v`, err)
 	}
-	if err := db.AutoMigrate(&taskdata.Task{}, &certificatedata.Certificate{}); err != nil {
+	if err := db.AutoMigrate(&taskdata.Task{}, &certificatedata.Certificate{}, &notifydata.Message{}); err != nil {
 		t.Fatalf(`迁移测试表失败: %v`, err)
 	}
 	store.SetDefault(db)
@@ -276,7 +277,7 @@ func assertNotify(t *testing.T, titlePart, contentPart string) {
 	// 通知写入发生在任务终态落库之后，短暂等待避免时序抖动
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		res := notifysvc.Svc.List(0, 50)
+		res, _ := notifysvc.Svc.Page(&notifydata.QueryRequest{Page: 1, Size: 50})
 		for i := range res.List {
 			m := res.List[i]
 			if strings.Contains(m.Title, titlePart) && strings.Contains(m.Content, contentPart) {

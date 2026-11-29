@@ -40,13 +40,16 @@ var storeImageV2TagFetcher = fetchStoreImageV2Tags
 // 直连兜底的编排验证不请求真实镜像仓库）
 var storeImageV2From = fetchStoreImageV2TagsFrom
 
-// storeImageMirrorHost 面板镜像站读取入口（单测替换为桩，不触碰 KV 配置）。
-// 值为归一化后的「主机[:端口]」，与面板拉取共用同一份镜像站配置；未配置时为空串。
-var storeImageMirrorHost = func() string { return containersvc.ImageMirrorGet().Mirror }
-
-// storeImageAutoMirrorHosts 面板加速未配置时的兜底加速站点（单测替换为桩）：
+// storeImageAutoMirrorHosts 面板加速未手动配置时的兜底加速站点（单测替换为桩）：
 // 加速源里前几个「在线、可选、公开」的源；缓存缺失时会主动拉取一次。
 var storeImageAutoMirrorHosts = func() []string { return hubsvc.AutoMirrorSites(autoMirrorHostCandidates) }
+
+// storeImagePanelPool 面板加速镜像池读取入口（单测可替换）：
+// custom=true 时严格按 Mirrors 取数，custom=false 时使用自动站点。
+var storeImagePanelPool = func() ([]string, bool) {
+	cfg := containersvc.ImageMirrorGet()
+	return cfg.Mirrors, cfg.Custom
+}
 
 // storeHubTagPriority Docker Hub tag 取数的优先方式（商店设置，单测可替换）。
 var storeHubTagPriority = func() string {
@@ -116,17 +119,29 @@ func storeImageHubMirrorBases(host string) []string {
 	if !storeIsDockerHubHost(host) {
 		return nil
 	}
-	// 面板加速配置的站点优先；未配置时才用加速源里的自动站点
-	mirrors := make([]string, 0, autoMirrorHostCandidates+1)
-	if base := storeImageMirrorBaseURL(storeImageMirrorHost()); base != `` {
-		mirrors = append(mirrors, base)
+	// 用户手动维护过镜像池：严格按池内站点取数（池为空即直连）。
+	if pool, custom := storeImagePanelPool(); custom {
+		return storeImageMirrorBasesFrom(pool)
 	}
+	// 未手动配置：使用加速源里的自动站点
+	mirrors := make([]string, 0, autoMirrorHostCandidates)
 	for _, auto := range storeImageAutoMirrorHosts() {
 		if base := storeImageMirrorBaseURL(auto); base != `` && !containsString(mirrors, base) {
 			mirrors = append(mirrors, base)
 		}
 	}
 	return mirrors
+}
+
+// storeImageMirrorBasesFrom 把镜像池转成去重的接口基址列表（空池返回空）。
+func storeImageMirrorBasesFrom(pool []string) []string {
+	bases := make([]string, 0, len(pool))
+	for _, mirror := range pool {
+		if base := storeImageMirrorBaseURL(mirror); base != `` && !containsString(bases, base) {
+			bases = append(bases, base)
+		}
+	}
+	return bases
 }
 
 // storeImageMirrorBaseURL 把「主机[:端口]」整形为接口基址：裁剪空白、去协议与

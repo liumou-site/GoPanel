@@ -9080,9 +9080,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/manager/container/mirror_panel": {
+        "/manager/container/mirror_pool": {
             "post": {
-                "description": "把指定加速地址写入面板镜像站（KV system.docker_image_mirror），面板发起的镜像拉取自动拼接该地址；留空清除",
+                "description": "以完整列表覆盖面板加速镜像池（最多 3 个站点）；mirrors 为空数组表示清空（拉取直连）；auto=true 恢复在线免登录的自动站点池",
                 "consumes": [
                     "application/json"
                 ],
@@ -9092,7 +9092,7 @@ const docTemplate = `{
                 "tags": [
                     "container"
                 ],
-                "summary": "应用为面板加速",
+                "summary": "保存面板加速镜像池",
                 "responses": {
                     "200": {
                         "description": "操作成功",
@@ -9101,7 +9101,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "镜像站地址不合法",
+                        "description": "镜像站地址不合法 / 超过池上限",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -9111,7 +9111,7 @@ const docTemplate = `{
         },
         "/manager/container/mirror_sources": {
             "get": {
-                "description": "返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）",
+                "description": "返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirrors 镜像池 / panel_mirror_auto 是否自动）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）",
                 "produces": [
                     "application/json"
                 ],
@@ -11884,7 +11884,7 @@ const docTemplate = `{
         },
         "/manager/settings/image_mirror": {
             "get": {
-                "description": "返回面板拉取镜像时使用的自定义镜像站地址（mirror 为「主机[:端口]」，空表示不启用）",
+                "description": "返回面板加速镜像池（mirrors 为「主机[:端口]」列表；custom=false 表示未手动配置、运行时使用在线免登录的自动站点池）",
                 "produces": [
                     "application/json"
                 ],
@@ -11902,14 +11902,14 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "保存面板拉取镜像时使用的镜像站；地址可带协议与结尾斜杠，服务端会去掉协议、路径与斜杠，只保留主机[:端口]；留空表示清除（拉取直连）",
+                "description": "保存面板加速镜像池：mirrors 为站点列表（最多 3 个，可带协议与结尾斜杠，服务端只保留主机[:端口]）；空数组表示清空（拉取直连）；auto=true 恢复在线免登录的自动站点池",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "settings"
                 ],
-                "summary": "保存镜像站配置",
+                "summary": "保存镜像池配置",
                 "parameters": [
                     {
                         "description": "请求体",
@@ -12786,7 +12786,7 @@ const docTemplate = `{
         },
         "/notify/messages": {
             "get": {
-                "description": "分页筛选（通知中心）或按 since 增量拉取；返回倒序列表、未读总数与筛选总数",
+                "description": "分页筛选；返回倒序列表、未读总数与筛选总数",
                 "produces": [
                     "application/json"
                 ],
@@ -12797,7 +12797,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "页码（传入该参数即走通知中心分页模式）",
+                        "description": "页码（默认 1）",
                         "name": "page",
                         "in": "query"
                     },
@@ -12817,18 +12817,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "已读筛选 unread / read（空为全部）",
                         "name": "read",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "增量模式：只返回 ID 大于该值的消息",
-                        "name": "since",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "增量模式：条数上限（\u003c=0 不限）",
-                        "name": "limit",
                         "in": "query"
                     }
                 ],
@@ -16254,7 +16242,7 @@ const docTemplate = `{
         },
         "/store/offline/upload": {
             "post": {
-                "description": "上传单文件离线安装组合包（或旧版两文件），校验配置、架构与归档\n有效性，通过后登记应用记录并返回应用 ID（前端直接进入安装向导）；\n标识与既有应用 / 安装记录冲突时以警告放行（覆盖安装）。",
+                "description": "上传单文件离线安装组合包，校验配置、架构与归档有效性，通过后\n登记应用记录并返回应用 ID（前端直接进入安装向导）；\n标识与既有应用 / 安装记录冲突时以警告放行（覆盖安装）。",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -16270,19 +16258,8 @@ const docTemplate = `{
                         "type": "file",
                         "description": "单文件离线安装组合包（-offline.tar.gz，内含配置与主应用包）",
                         "name": "package",
-                        "in": "formData"
-                    },
-                    {
-                        "type": "file",
-                        "description": "旧版：专用配置文件（app.toml，与商店应用描述同规范）",
-                        "name": "config",
-                        "in": "formData"
-                    },
-                    {
-                        "type": "file",
-                        "description": "旧版：主应用包（docker 镜像归档 tar / 二进制 .tar.gz）",
-                        "name": "archive",
-                        "in": "formData"
+                        "in": "formData",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -17860,26 +17837,6 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "节点不存在",
-                        "schema": {
-                            "$ref": "#/definitions/response.Body"
-                        }
-                    }
-                }
-            }
-        },
-        "/upstream/scan": {
-            "post": {
-                "description": "探测已配置上游节点的可用性并落库（历史别名接口，推荐用 POST /upstream/check）",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "upstream"
-                ],
-                "summary": "扫描上游",
-                "responses": {
-                    "200": {
-                        "description": "操作成功",
                         "schema": {
                             "$ref": "#/definitions/response.Body"
                         }
@@ -19772,9 +19729,16 @@ const docTemplate = `{
         "container.SaveImageMirrorRequest": {
             "type": "object",
             "properties": {
-                "mirror": {
-                    "description": "Mirror 镜像站地址（可带协议 / 结尾斜杠，服务端归一化；留空表示清除）",
-                    "type": "string"
+                "auto": {
+                    "description": "Auto 恢复自动站点池；与 Mirrors 互斥",
+                    "type": "boolean"
+                },
+                "mirrors": {
+                    "description": "Mirrors 镜像池（可带协议 / 结尾斜杠，服务端归一化）；\n空数组表示清空镜像池（拉取直连）。用指针区分「未提交」与「提交空数组」。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -21811,10 +21775,6 @@ const docTemplate = `{
                     "description": "应用唯一标识",
                     "type": "string"
                 },
-                "image_tag": {
-                    "description": "历史同步遗留的实际版本 tag；同步不再写入并会清空，展示一律回退清单 version",
-                    "type": "string"
-                },
                 "image_tag_keys": {
                     "description": "ImageTagKeys 决定镜像 tag 的独立参数键（历史描述如 DNSGO_TAG）。\n安装版本 == 镜像标签：这些参数由安装版本覆盖，前端不再渲染第二个下拉。",
                     "type": "array",
@@ -23207,9 +23167,16 @@ const docTemplate = `{
         "settings.TransferImageMirror": {
             "type": "object",
             "properties": {
-                "mirror": {
-                    "description": "Mirror 镜像站地址（仅主机[:端口]）",
-                    "type": "string"
+                "custom": {
+                    "description": "Custom 镜像池是否由用户手动管理（false=使用自动站点池）",
+                    "type": "boolean"
+                },
+                "mirrors": {
+                    "description": "Mirrors 面板加速镜像池（主机[:端口] 列表）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -23691,7 +23658,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
-                    "description": "安装类型：docker / binary（多类型应用安装时固化所选类型，空=兼容旧记录）",
+                    "description": "安装类型：docker / binary（安装时固化）",
                     "type": "string"
                 },
                 "vars": {

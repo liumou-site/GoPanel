@@ -6,9 +6,9 @@
  * 逐层进度走任务日志文件，关掉弹窗也能在「任务中心」看。
  *
  * 镜像源单选（别名拉取一次只能经一个站，拉完自动改回正式引用并清临时标签）。
- * 默认跟随系统设置（面板镜像站，未配置即直连——两者本就同效，不拆成两项）；
+ * 默认跟随系统设置（面板镜像池：并行竞速 / 串行兜底，取不到站点时直连）；
  * 显式指定时三种来源**各自独立列表**，不混在一个下拉里：
- *   · 面板镜像站：系统设置 → 镜像站（面板加速，单条）
+ *   · 面板镜像站：系统设置 → 镜像站（面板加速镜像池，可含多个自动站点）
  *   · 系统镜像站：daemon.json registry-mirrors（系统加速，多条）
  *   · 外部接口：status.anye.xyz 社区维护的在线可用加速源
  */
@@ -73,11 +73,17 @@ export default function PullImageModal({
     loadSources();
   }, [open]);
 
-  /** 面板镜像站列表（系统设置 → 镜像站，单条；未配置为空） */
-  const panelOptions = useMemo(() => {
-    const url = (sources?.panel_mirror || "").trim();
-    return url ? [{ value: url, label: url }] : [];
-  }, [sources]);
+  /** 面板镜像池（系统设置 → 镜像站；未手动配置时为自动挑选的在线免登录站点） */
+  const panelMirrors = useMemo(
+    () => sources?.panel_mirrors?.filter(Boolean) ?? [],
+    [sources],
+  );
+
+  /** 面板镜像站列表（镜像池逐项可选；为空表示暂无可用站点） */
+  const panelOptions = useMemo(
+    () => panelMirrors.map((url) => ({ value: url, label: url })),
+    [panelMirrors],
+  );
 
   /** 系统镜像站列表（daemon.json registry-mirrors） */
   const systemOptions = useMemo(
@@ -223,9 +229,9 @@ export default function PullImageModal({
         <Space orientation="vertical" size={4}>
           <Radio value="">
             默认（跟随系统设置
-            {sources?.panel_mirror
-              ? `，当前：${sources.panel_mirror}`
-              : "，未配置即直连"}
+            {panelMirrors.length
+              ? `，镜像池：${panelMirrors.join("、")}${sources?.panel_mirror_auto ? "（自动在线免登录站点）" : ""}`
+              : "，暂无可用加速站点，直连"}
             ）
           </Radio>
           {sourceRadio("panel", "从面板镜像站选择", "未配置")}

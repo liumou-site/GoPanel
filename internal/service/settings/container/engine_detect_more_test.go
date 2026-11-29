@@ -36,6 +36,8 @@ func TestAvailableEnginesCombos(t *testing.T) {
 	t.Setenv(`DOCKER_HOST`, ``)
 	ResetRuntimeCacheForTest()
 	t.Cleanup(ResetRuntimeCacheForTest)
+	// 非 root 运行时可连性会真实试连 socket，测试里替换为恒真
+	defer SetEndpointAccessibleForTest(func(string) bool { return true })()
 
 	dockerEP := settingsdata.DefaultDockerEndpoint
 	kiriEP := settingsdata.DefaultKiriEndpoint

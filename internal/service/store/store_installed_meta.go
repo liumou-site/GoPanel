@@ -39,11 +39,6 @@ func (s *StoreService) fillInstalledAppMeta(views []*storedata.InstalledView) {
 		}
 		view.Icon = app.Icon
 		view.Category = app.Category
-		// 部署类型以安装记录固化的值为准（多类型应用按实际安装形态判断与探测版本），
-		// 旧记录为空时用应用描述回填
-		if view.Type == `` {
-			view.Type = app.Type
-		}
 		view.Summary = app.Summary
 		view.Author = app.Author
 		view.AuthorURL = app.AuthorURL

@@ -135,13 +135,6 @@ func (s *Service) upsertScannedSite(target *websvcsrv.Target,
 			return nil
 		}
 		changed := refreshScannedFields(existing, site)
-		// 旧版扫描把 1Panel 反代站导入为无上游的静态记录：解析修复后按磁盘补建
-		if existing.UpstreamUuid == `` && len(site.Upstreams) > 0 {
-			if uerr := s.ensureScannedUpstream(existing, site.Upstreams); uerr != nil {
-				return uerr
-			}
-			changed = true
-		}
 		if changed {
 			if err := s.repo.Update(existing); err != nil {
 				return err

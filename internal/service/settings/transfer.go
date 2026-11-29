@@ -97,7 +97,17 @@ var transferItems = []transferItem{
 			if s.ImageMirror == nil {
 				return ``
 			}
-			return containersvc.NormalizeImageMirror(s.ImageMirror.Mirror)
+			if len(s.ImageMirror.Mirrors) > 0 {
+				normalized := make([]string, 0, len(s.ImageMirror.Mirrors))
+				for _, mirror := range s.ImageMirror.Mirrors {
+					normalized = append(normalized, containersvc.NormalizeImageMirror(mirror))
+				}
+				return strings.Join(normalized, `、`)
+			}
+			if s.ImageMirror.Custom {
+				return `（已清空，拉取直连）`
+			}
+			return `（自动站点池）`
 		},
 	},
 }
@@ -121,8 +131,11 @@ func currentTransferSettings() settingsdata.TransferSettings {
 		LoginBg: &settingsdata.TransferLoginBg{
 			Enabled: bg.Enabled, Source: bg.Source, URL: bg.URL, File: bg.File, Mask: bg.Mask,
 		},
-		TimeSync:    &settingsdata.TransferTimeSync{Servers: append([]string{}, ntp.Servers...)},
-		ImageMirror: &settingsdata.TransferImageMirror{Mirror: mirror.Mirror},
+		TimeSync: &settingsdata.TransferTimeSync{Servers: append([]string{}, ntp.Servers...)},
+		ImageMirror: &settingsdata.TransferImageMirror{
+			Mirrors: append([]string{}, mirror.Mirrors...),
+			Custom:  mirror.Custom,
+		},
 	}
 }
 

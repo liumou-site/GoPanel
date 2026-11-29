@@ -65,11 +65,13 @@ func transferDoc() *settingsdata.TransferDoc {
 		PanelVersion: `v1.2.3`,
 		Source:       settingsdata.TransferSource{DBType: `sqlite`, OS: `linux`, Arch: `amd64`},
 		Settings: settingsdata.TransferSettings{
-			Access:      &settingsdata.TransferAccess{Address: `https://panel.example.com`},
-			DNS:         &settingsdata.TransferDNS{Enabled: true, Servers: []string{`1.1.1.1`, `8.8.8.8`}},
-			LoginBg:     &settingsdata.TransferLoginBg{Enabled: true, Source: `url`, URL: `https://cdn.example.com/bg.png`, Mask: 40},
-			TimeSync:    &settingsdata.TransferTimeSync{Servers: []string{`ntp.tencent.com`}},
-			ImageMirror: &settingsdata.TransferImageMirror{Mirror: `https://docker.1ms.run/`},
+			Access:   &settingsdata.TransferAccess{Address: `https://panel.example.com`},
+			DNS:      &settingsdata.TransferDNS{Enabled: true, Servers: []string{`1.1.1.1`, `8.8.8.8`}},
+			LoginBg:  &settingsdata.TransferLoginBg{Enabled: true, Source: `url`, URL: `https://cdn.example.com/bg.png`, Mask: 40},
+			TimeSync: &settingsdata.TransferTimeSync{Servers: []string{`ntp.tencent.com`}},
+			ImageMirror: &settingsdata.TransferImageMirror{
+				Mirrors: []string{`https://docker.1ms.run/`}, Custom: true,
+			},
 		},
 	}
 }
@@ -92,8 +94,8 @@ func resetTransferBaseline(t *testing.T) {
 	if _, err := TimeSyncSaveServers([]string{`ntp.aliyun.com`}); err != nil {
 		t.Fatalf("重置 NTP 失败: %v", err)
 	}
-	if _, err := containersvc.ImageMirrorSave(``); err != nil {
-		t.Fatalf("重置镜像站失败: %v", err)
+	if _, err := containersvc.ImageMirrorResetPool(); err != nil {
+		t.Fatalf("重置镜像池失败: %v", err)
 	}
 }
 

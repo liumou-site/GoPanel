@@ -37,6 +37,8 @@ func TestResolveEndpointMultiEngineRequiresChoice(t *testing.T) {
 	defer containersettings.SetEndpointExistsForTest(func(ep string) bool {
 		return ep == settingsdata.DefaultDockerEndpoint || ep == settingsdata.DefaultPodmanEndpoint
 	})()
+	// 非 root 运行时可连性会真实试连 socket，测试里替换为恒真
+	defer containersettings.SetEndpointAccessibleForTest(func(string) bool { return true })()
 	containersettings.ResetRuntimeCacheForTest()
 	defer containersettings.ResetRuntimeCacheForTest()
 
@@ -55,6 +57,8 @@ func TestResolveEndpointSingleEngineAutoUse(t *testing.T) {
 	defer containersettings.SetEndpointExistsForTest(func(ep string) bool {
 		return ep == settingsdata.DefaultPodmanEndpoint
 	})()
+	// 非 root 运行时可连性会真实试连 socket，测试里替换为恒真
+	defer containersettings.SetEndpointAccessibleForTest(func(string) bool { return true })()
 	containersettings.ResetRuntimeCacheForTest()
 	defer containersettings.ResetRuntimeCacheForTest()
 

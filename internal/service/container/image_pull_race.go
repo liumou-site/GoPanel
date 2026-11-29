@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"strings"
 
+	containersvc "cnb.cool/liumou178/GoPanel/internal/service/settings/container"
 	tasksvc "cnb.cool/liumou178/GoPanel/internal/service/task"
 
 	"github.com/moby/moby/client"
@@ -42,30 +43,28 @@ func isDockerHubImage(image string) bool {
 	return ok && (ref.host == `` || isDockerHubHost(ref.host))
 }
 
-// pullRaceCandidates 候选站点：系统设置的镜像站优先，其后补自动加速站点。
-// 返回的主机数不超过 max（max<=0 返回空）。
-func pullRaceCandidates(configured string, max int) []string {
-	if max <= 0 {
-		return nil
+// PanelPullMirrors 面板加速实际使用的镜像池（主机[:端口]，按尝试顺序）：
+//   - 用户手动维护过（Custom=true）：严格按池内列表，不再混入自动站点，
+//     增删行为与页面展示保持一致；
+//   - 未手动维护：取「在线 + 免登录」的自动站点。
+//
+// 并行竞速与串行兜底都按这份列表工作。
+func PanelPullMirrors() []string {
+	cfg := containersvc.ImageMirrorGet()
+	if cfg.Custom {
+		return cfg.Mirrors
 	}
-	out := make([]string, 0, max)
-	add := func(mirror string) {
-		mirror = strings.TrimSpace(mirror)
-		if mirror == `` || mirror == mirrorOverrideDirect || len(out) >= max {
-			return
-		}
-		for _, exist := range out {
-			if exist == mirror {
-				return
-			}
-		}
-		out = append(out, mirror)
+	return AutoMirrorSites(pullRaceMaxMirrors)
+}
+
+// PanelPullMirrorsFrom 同 PanelPullMirrors，但复用一次已获取的加速源列表，
+// 供接口层避免为取自动站点再触发一次上游请求。
+func PanelPullMirrorsFrom(items []MirrorSource) []string {
+	cfg := containersvc.ImageMirrorGet()
+	if cfg.Custom {
+		return cfg.Mirrors
 	}
-	add(configured)
-	for _, mirror := range AutoMirrorSites(max) {
-		add(mirror)
-	}
-	return out
+	return autoMirrorSitesFrom(items, pullRaceMaxMirrors)
 }
 
 // pullViaMirrorRace 并行向多个镜像站拉取，首个成功者落地为正式引用。

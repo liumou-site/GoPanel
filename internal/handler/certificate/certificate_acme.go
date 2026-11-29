@@ -35,13 +35,6 @@ func (h *Handler) IssueACME(c *gin.Context) {
 		response.BadRequest(c, "参数错误")
 		return
 	}
-	if len(in.Domains) == 0 {
-		var raw struct {
-			DomainsText string `json:"domains_text"` // 换行分隔的域名列表（回读兼容旧前端）
-		}
-		_ = c.ShouldBindJSON(&raw)
-		in.Domains = splitDomains(raw.DomainsText)
-	}
 	taskID, err := h.svc.IssueACMETask(in)
 	if err != nil {
 		switch {

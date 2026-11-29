@@ -215,7 +215,7 @@ export function createDatabaseTerminalTicket(uuid: string, sessionId?: string) {
   return request<DBTerminalTicket>({
     url: `/manager/database/${encodeURIComponent(uuid)}/terminal_ticket`,
     method: "POST",
-    data: sessionId ? { session_id: sessionId } : undefined,
+    data: sessionId ? { session_id: sessionId } : {},
   });
 }
 

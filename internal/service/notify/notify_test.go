@@ -17,7 +17,10 @@ func TestPublishAndList(t *testing.T) {
 	svc.Publish(notifydata.LevelError, `m2`, `c2`)
 	svc.Publish(notifydata.LevelWarn, `m3`, ``)
 
-	list := svc.List(0, 0)
+	list, err := svc.Page(&notifydata.QueryRequest{Size: 100})
+	if err != nil {
+		t.Fatalf("分页查询不应报错：%v", err)
+	}
 	if list.Total != 3 || list.Unread != 3 {
 		t.Fatalf("应有 3 条未读，实际 total=%d unread=%d", list.Total, list.Unread)
 	}
@@ -30,15 +33,8 @@ func TestPublishAndList(t *testing.T) {
 	if msg.Level != notifydata.LevelInfo {
 		t.Fatalf("未知级别应归一为 info，实际 %q", msg.Level)
 	}
-	// since 增量拉取：只取 ID > since 的消息
-	since := svc.List(2, 0)
-	if len(since.List) != 2 || since.List[0].Title != `m4` {
-		t.Fatalf("since=2 应只含 m4/m3，实际 %+v", since.List)
-	}
-	// limit 截断
-	limited := svc.List(0, 2)
-	if len(limited.List) != 2 {
-		t.Fatalf("limit=2 应只返回 2 条，实际 %d", len(limited.List))
+	if list, _ = svc.Page(&notifydata.QueryRequest{Size: 100}); list.Total != 4 {
+		t.Fatalf("发布后应有 4 条，实际 %d", list.Total)
 	}
 }
 
@@ -67,7 +63,7 @@ func TestMarkRead(t *testing.T) {
 		t.Fatal("全部已读后未读应为 0")
 	}
 	// 已读状态保留在列表中
-	list := svc.List(0, 0)
+	list, _ := svc.Page(&notifydata.QueryRequest{Size: 100})
 	if !list.List[1].Read || list.List[1].ID != m1.ID {
 		t.Fatalf("已读状态应保留（倒序首条后的 m1），实际 %+v", list.List)
 	}
@@ -78,12 +74,13 @@ func TestRingBufferDropsOldest(t *testing.T) {
 	for i := 0; i < maxMessages+10; i++ {
 		svc.Publish(notifydata.LevelInfo, strings.Repeat(`x`, 1), ``)
 	}
-	list := svc.List(0, 0)
+	list, _ := svc.Page(&notifydata.QueryRequest{Size: 100})
 	if list.Total != maxMessages {
 		t.Fatalf("超出上限应丢弃最旧，保留 %d 条，实际 %d", maxMessages, list.Total)
 	}
-	// 最旧的 ID=1..10 被丢弃：缓冲内最小 ID 应为 11
-	oldest := list.List[len(list.List)-1]
+	// 最旧的 ID=1..10 被丢弃：缓冲内最小 ID 应为 11（第二页的最后一条）
+	page2, _ := svc.Page(&notifydata.QueryRequest{Page: 2, Size: 100})
+	oldest := page2.List[len(page2.List)-1]
 	if oldest.ID != 11 {
 		t.Fatalf("最旧保留条目 ID 应为 11，实际 %d", oldest.ID)
 	}
@@ -131,7 +128,7 @@ func TestPageAndDelete(t *testing.T) {
 // 未注入（单机部署）时恒为 false——前端据此决定是否显示节点标签。
 func TestPublishNodeAndMultiNode(t *testing.T) {
 	svc := NewService()
-	if svc.List(0, 0).MultiNode {
+	if page, _ := svc.Page(&notifydata.QueryRequest{Size: 100}); page.MultiNode {
 		t.Fatal("未注入判定器时应视为单机部署（multi_node=false）")
 	}
 	svc.SetMultiNodeChecker(func() bool { return true })
@@ -143,23 +140,19 @@ func TestPublishNodeAndMultiNode(t *testing.T) {
 	})
 	svc.Publish(notifydata.LevelInfo, `本机消息`, ``)
 
-	// List（铃铛增量模型）与 Page（通知中心分页）都要带回 multi_node
-	list := svc.List(0, 0)
-	if !list.MultiNode || list.Total != 2 {
-		t.Fatalf("List 应 multi_node=true 且共 2 条，实际 %+v", list)
-	}
+	// 通知中心分页要带回 multi_node
 	paged, err := svc.Page(&notifydata.QueryRequest{Page: 1, Size: 10})
 	if err != nil || !paged.MultiNode || paged.Total != 2 {
 		t.Fatalf("Page 应 multi_node=true 且共 2 条，实际 %+v err=%v", paged, err)
 	}
 	// 节点消息携带 uuid/name 快照；本机消息两字段为空
 	var nodeMsg, localMsg *notifydata.Message
-	for i := range list.List {
-		switch list.List[i].Title {
+	for i := range paged.List {
+		switch paged.List[i].Title {
 		case `节点离线：node-a`:
-			nodeMsg = &list.List[i]
+			nodeMsg = &paged.List[i]
 		case `本机消息`:
-			localMsg = &list.List[i]
+			localMsg = &paged.List[i]
 		}
 	}
 	if nodeMsg == nil || nodeMsg.NodeUUID != `node-1` || nodeMsg.NodeName != `node-a` {

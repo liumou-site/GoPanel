@@ -8,12 +8,9 @@
 // 定位规则（默认使用当前机制，精确指定可覆盖）：
 //  1. 精确指定：环境变量 GOPANEL_CADDY_CONTAINER（容器名或 ID）非空时，
 //     直接按容器名/ID 全局匹配，不限定 project —— 显式指定即完全信任；
-//  2. 默认机制：在指定 compose project 内，优先按角色标签
-//     com.gopanel.role=caddy 匹配（用户自行编排 caddy 服务时打上该标签）；
-//  3. 向后兼容：project 内没有该标签时，回退到镜像名包含 caddy 的容器
-//     （老版本编排未打标签也能识别）。
-//     同 project 内出现多个候选（标签或镜像匹配多于 1 个）时报错，要求精确指定，
-//     避免误选。
+//  2. 默认机制：在指定 compose project 内，按角色标签
+//     com.gopanel.role=caddy 匹配（用户自行编排 caddy 服务时打上该标签）。
+//     同 project 内出现多个候选时报错，要求精确指定，避免误选。
 package container
 
 import (
@@ -40,7 +37,6 @@ const (
 const (
 	matchExplicit = `explicit` // 环境变量精确指定
 	matchLabel    = `label`    // project 内角色标签匹配（默认机制）
-	matchImage    = `image`    // project 内镜像名回退匹配
 )
 
 // CaddyContainer 定位到的 Caddy 容器。
@@ -51,7 +47,7 @@ type CaddyContainer struct {
 	State    string `json:"state"`     // 容器状态（running/exited 等）
 	Status   string `json:"status"`    // 人类可读状态描述
 	Image    string `json:"image"`     // 镜像名
-	MatchVia string `json:"match_via"` // 匹配方式：explicit / label / image
+	MatchVia string `json:"match_via"` // 匹配方式：explicit / label
 }
 
 // FindCaddyContainer 定位当前面板的 Caddy 容器。
@@ -85,21 +81,17 @@ func pickCaddy(items []container.Summary, project string) (*CaddyContainer, erro
 		return nil, fmt.Errorf(`GOPANEL_CADDY_CONTAINER 精确指定的容器不存在: %s`, explicit)
 	}
 
-	// 2. 默认机制：project 内优先角色标签，其次镜像名回退。
-	var byLabel, byImage []int
+	// 2. 默认机制：project 内按角色标签匹配。
+	var byLabel []int
 	for i, c := range items {
 		if c.Labels[composeLabelProject] != project {
 			continue // 只认本 project 的容器（多实例隔离的关键）
 		}
-		switch {
-		case c.Labels[roleLabelKey] == roleLabelCaddy:
+		if c.Labels[roleLabelKey] == roleLabelCaddy {
 			byLabel = append(byLabel, i)
-		case strings.Contains(strings.ToLower(c.Image), `caddy`):
-			byImage = append(byImage, i)
 		}
 	}
 
-	// 同 project 内角色标签匹配（默认机制）。
 	if len(byLabel) > 0 {
 		if len(byLabel) > 1 {
 			return nil, fmt.Errorf(
@@ -109,17 +101,7 @@ func pickCaddy(items []container.Summary, project string) (*CaddyContainer, erro
 		return caddyContainerOf(c, project, matchLabel), nil
 	}
 
-	// 镜像名回退（老编排未打标签时的兼容路径）。
-	if len(byImage) > 0 {
-		if len(byImage) > 1 {
-			return nil, fmt.Errorf(
-				`project %q 下存在 %d 个镜像名含 caddy 的容器，无法确定目标，请设置 GOPANEL_CADDY_CONTAINER 精确指定或为 caddy 服务打 com.gopanel.role=caddy 标签`, project, len(byImage))
-		}
-		c := items[byImage[0]]
-		return caddyContainerOf(c, project, matchImage), nil
-	}
-
-	return nil, fmt.Errorf(`project %q 下未找到 Caddy 容器（无 com.gopanel.role=caddy 标签，也无 caddy 镜像）`, project)
+	return nil, fmt.Errorf(`project %q 下未找到 Caddy 容器（无 com.gopanel.role=caddy 标签）`, project)
 }
 
 // containerNameOf 取容器名（Names 首项去掉 / 前缀）。

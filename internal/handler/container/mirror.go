@@ -4,11 +4,13 @@
 //
 //	GET  /manager/container/mirror_sources         加速源列表 + 面板/系统当前配置
 //	POST /manager/container/mirror_sources_refresh 强制刷新加速源（忽略缓存）
-//	POST /manager/container/mirror_panel           应用为面板加速（KV 镜像站，立即生效）
+//	POST /manager/container/mirror_pool            保存镜像池（增删站点 / 恢复自动站点池）
 //	POST /manager/container/mirror_system          应用为系统加速（daemon.json + 安全重启）
 package container
 
 import (
+	"encoding/json"
+
 	"github.com/gin-gonic/gin"
 
 	"cnb.cool/liumou178/GoPanel/internal/response"
@@ -20,18 +22,26 @@ import (
 // MirrorSourcesView 加速源查询结果（源列表 + 两种加速的当前配置）。
 type MirrorSourcesView struct {
 	*containersvc.MirrorSourcesResult
-	// PanelMirror 面板加速当前镜像站（主机[:端口]，空表示未启用）
-	PanelMirror string `json:"panel_mirror"`
+	// PanelMirrors 面板加速实际使用的镜像池（主机[:端口]，按拉取尝试顺序）：
+	// 用户手动维护时严格按池内列表（可增删）；未手动配置时为「在线且免登录」
+	// 的自动站点。并行竞速 / 串行兜底都按这份列表工作。
+	PanelMirrors []string `json:"panel_mirrors"`
+	// PanelMirrorAuto 面板加速未手动配置，当前镜像池全部来自自动挑选的
+	// 「在线且免登录」站点（默认即用，用户无需先去列表里点「面板加速」）
+	PanelMirrorAuto bool `json:"panel_mirror_auto"`
 	// SystemMirrors 系统加速当前 daemon.json registry-mirrors（读失败时为 nil）
 	SystemMirrors []string `json:"system_mirrors"`
 	// PullStrategy 面板拉取策略：parallel（并行竞速，默认）/ serial（串行兜底）
 	PullStrategy string `json:"pull_strategy"`
 }
 
-// MirrorPanelApplyRequest 应用为面板加速的入参。
-type MirrorPanelApplyRequest struct {
-	// Mirror 加速地址（完整 URL 或 主机[:端口]，服务端归一化；留空清除）
-	Mirror string `json:"mirror"`
+// MirrorPoolSaveRequest 保存面板加速镜像池的入参。
+type MirrorPoolSaveRequest struct {
+	// Mirrors 完整镜像池（主机[:端口] 列表，前端增删后提交；空数组表示拉取直连）。
+	// 用指针区分「未提交」与「提交空数组」。
+	Mirrors *[]string `json:"mirrors"`
+	// Auto 恢复「在线且免登录」的自动站点池；与 Mirrors 互斥
+	Auto bool `json:"auto"`
 }
 
 // MirrorSystemApplyRequest 应用为系统加速的入参。
@@ -49,7 +59,7 @@ type MirrorSystemApplyRequest struct {
 // 而不是只拿到一句「500 拉取加速源失败」——那句话既不完整也不可复现。
 //
 // @Summary 镜像加速源与当前配置
-// @Description 返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirror）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）
+// @Description 返回自动获取的可用镜像加速源列表（含获取时间）与面板加速（panel_mirrors 镜像池 / panel_mirror_auto 是否自动）、系统加速（system_mirrors）的当前配置；同时带上游原始响应（raw_response）与原始错误（raw_error）
 // @Tags container
 // @Produce json
 // @Success 200 {object} response.Body "操作成功（上游失败时 raw_error / raw_response 说明原因）"
@@ -60,9 +70,13 @@ func (h *Handler) MirrorSources(c *gin.Context) {
 		response.ServerError(c, err.Error())
 		return
 	}
+	// 面板加速默认使用镜像池：未手动配置时由「在线且免登录」的自动站点组成，
+	// 不用先去列表里点「面板加速」；并行竞速 / 串行兜底都按这份池工作。
+	panelMirrors := containersvc.PanelPullMirrorsFrom(result.Items)
 	view := &MirrorSourcesView{
 		MirrorSourcesResult: result,
-		PanelMirror:         containersettings.ImageMirrorGet().Mirror,
+		PanelMirrors:        panelMirrors,
+		PanelMirrorAuto:     !containersettings.ImageMirrorGet().Custom && len(panelMirrors) > 0,
 		PullStrategy:        containersettings.PullStrategyGet().Strategy,
 	}
 	if cfg, gerr := h.svc.GetDaemonConfig(); gerr == nil {
@@ -91,29 +105,50 @@ func (h *Handler) MirrorSourcesRefresh(c *gin.Context) {
 	response.OK(c, result)
 }
 
-// MirrorPanelApply 应用为面板加速（立即生效，不动 Docker 守护进程）。
+// MirrorPoolSave 保存面板加速镜像池（支持增删站点 / 恢复自动站点池）。
 //
-// @Summary 应用为面板加速
-// @Description 把指定加速地址写入面板镜像站（KV system.docker_image_mirror），面板发起的镜像拉取自动拼接该地址；留空清除
+// @Summary 保存面板加速镜像池
+// @Description 以完整列表覆盖面板加速镜像池（最多 3 个站点）；mirrors 为空数组表示清空（拉取直连）；auto=true 恢复在线免登录的自动站点池
 // @Tags container
 // @Accept json
 // @Produce json
 // @Success 200 {object} response.Body "操作成功"
-// @Failure 400 {object} response.Body "镜像站地址不合法"
-// @Router /manager/container/mirror_panel [post]
-func (h *Handler) MirrorPanelApply(c *gin.Context) {
-	req := &MirrorPanelApplyRequest{}
-	if err := c.ShouldBindJSON(req); err != nil {
+// @Failure 400 {object} response.Body "镜像站地址不合法 / 超过池上限"
+// @Router /manager/container/mirror_pool [post]
+func (h *Handler) MirrorPoolSave(c *gin.Context) {
+	req := &MirrorPoolSaveRequest{}
+	dec := json.NewDecoder(c.Request.Body)
+	// 拒绝未知字段：避免把旧字段 / 拼写错误静默忽略后误以为保存成功
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(req); err != nil {
 		_ = c.Error(err)
-		response.BadRequest(c, `参数错误`)
+		response.BadRequest(c, `参数错误：`+err.Error())
 		return
 	}
-	cfg, err := containersettings.ImageMirrorSave(req.Mirror)
+	if req.Auto {
+		if req.Mirrors != nil {
+			response.BadRequest(c, `auto=true 时不能同时提交 mirrors`)
+			return
+		}
+		cfg, err := containersettings.ImageMirrorResetPool()
+		if err != nil {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		storesvc.InvalidateVersionTagCache()
+		response.OK(c, cfg)
+		return
+	}
+	if req.Mirrors == nil {
+		response.BadRequest(c, `缺少 mirrors（空数组表示清空镜像池）`)
+		return
+	}
+	cfg, err := containersettings.ImageMirrorSavePool(*req.Mirrors)
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	// 镜像站变了：旧的版本 tag 缓存对应切换前的取数链路，立即失效
+	// 镜像池变了：旧的版本 tag 缓存对应切换前的取数链路，立即失效
 	storesvc.InvalidateVersionTagCache()
 	response.OK(c, cfg)
 }

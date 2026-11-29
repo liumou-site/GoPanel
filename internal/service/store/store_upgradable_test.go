@@ -19,14 +19,13 @@ func stubUpgradableFetcher(t *testing.T, result *StoreRepoTagsResult, err error)
 	return &calls
 }
 
-// sshfsGoApp 复现用户场景：清单 version 停留在 0.4.0，同步落库 tag 为 v0.4.0，
+// sshfsGoApp 复现用户场景：清单 version 停留在 0.4.0，
 // 项目地址指向 cnb.cool/liuyi178/sshfs-go（上游实际已发布 v0.4.1）。
 func sshfsGoApp() *storedata.App {
 	return &storedata.App{
 		RepoKey:    `official`,
 		Ident:      `sshfs-go`,
 		Version:    `0.4.0`,
-		ImageTag:   `v0.4.0`,
 		Repository: `https://cnb.cool/liuyi178/sshfs-go`,
 		Type:       `binary`,
 	}
@@ -48,31 +47,30 @@ func TestUpgradableDetectsUnsyncedRelease(t *testing.T) {
 	}
 }
 
-// TestUpgradableUsesCachedTagWithoutFetch 落库 tag 已领先时零网络开销
-func TestUpgradableUsesCachedTagWithoutFetch(t *testing.T) {
+// TestUpgradableUsesCachedVersionWithoutFetch 清单版本已领先时零网络开销
+func TestUpgradableUsesCachedVersionWithoutFetch(t *testing.T) {
 	calls := stubUpgradableFetcher(t, nil, errTestVersionTags{})
 	app := sshfsGoApp()
-	app.ImageTag = `v0.4.1`
+	app.Version = `0.4.1`
 	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`, StoreTypeBinary); !up {
-		t.Fatal("落库 tag v0.4.1 应直接判定可升级")
+		t.Fatal("清单版本 0.4.1 应直接判定可升级")
 	}
 	if *calls != 0 {
-		t.Fatalf("落库 tag 已领先时不应请求平台，实际 %d 次", *calls)
+		t.Fatalf("清单版本已领先时不应请求平台，实际 %d 次", *calls)
 	}
 }
 
-// TestUpgradableFallsBackWhenPlatformDown 平台不可读时降级到落库 tag / 清单版本
+// TestUpgradableFallsBackWhenPlatformDown 平台不可读时降级到清单版本
 func TestUpgradableFallsBackWhenPlatformDown(t *testing.T) {
 	stubUpgradableFetcher(t, nil, errTestVersionTags{})
 	app := sshfsGoApp()
-	app.ImageTag = `v0.4.1`
-	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`, StoreTypeBinary); !up {
-		t.Fatal("平台不可读时应按落库 tag 判定")
-	}
-	app.ImageTag = ``
 	app.Version = `0.4.1`
 	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`, StoreTypeBinary); !up {
-		t.Fatal("落库 tag 为空时应按清单版本判定")
+		t.Fatal("平台不可读时应按清单版本判定")
+	}
+	app.Version = `0.4.0`
+	if _, up := storeAppUpgradeTarget(app, nil, `v0.4.0`, StoreTypeBinary); up {
+		t.Fatal("清单版本与安装版本相等时不应提示可升级")
 	}
 }
 
@@ -102,7 +100,6 @@ func TestUpgradableNoFalsePositive(t *testing.T) {
 
 	// 平台只有滚动标签时，firstStoreVersionTagName 返回空，不能误报
 	app := sshfsGoApp()
-	app.ImageTag = ``
 	app.Version = `0.4.0`
 	calls := stubUpgradableFetcher(t, &StoreRepoTagsResult{
 		Platform: `cnb`, Tags: []StoreRepoTag{{Name: `latest`}, {Name: `dev`}},

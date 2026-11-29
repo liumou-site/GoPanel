@@ -36,43 +36,34 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.DELETE(`:id`, h.Delete)
 }
 
-// List 消息列表。
+// List 消息列表（通知中心分页）。
 //
-// 通知中心分页：?page=&size=&level=&read=（read 取 unread / read，空为全部）；
-// 兼容铃铛增量拉取：?since=<id>&limit=<n>（不带 page 参数时）。
+// ?page=&size=&level=&read=（read 取 unread / read，空为全部）。
 //
 // @Summary 站内消息列表
-// @Description 分页筛选（通知中心）或按 since 增量拉取；返回倒序列表、未读总数与筛选总数
+// @Description 分页筛选；返回倒序列表、未读总数与筛选总数
 // @Tags notify
 // @Produce json
-// @Param page query int false "页码（传入该参数即走通知中心分页模式）"
+// @Param page query int false "页码（默认 1）"
 // @Param size query int false "每页条数（默认 20，最大 100）"
 // @Param level query string false "级别筛选 info / warn / error"
 // @Param read query string false "已读筛选 unread / read（空为全部）"
-// @Param since query int false "增量模式：只返回 ID 大于该值的消息"
-// @Param limit query int false "增量模式：条数上限（<=0 不限）"
 // @Success 200 {object} response.Body "查询成功"
 // @Failure 500 {object} response.Body "查询失败"
 // @Router /notify/messages [get]
 func (h *Handler) List(c *gin.Context) {
-	if _, paged := c.GetQuery(`page`); paged {
-		query := &notifydata.QueryRequest{
-			Level: c.Query(`level`),
-			Read:  c.Query(`read`),
-		}
-		query.Page, _ = strconv.Atoi(c.Query(`page`))
-		query.Size, _ = strconv.Atoi(c.Query(`size`))
-		res, err := h.svc.Page(query)
-		if err != nil {
-			response.ServerError(c, err.Error())
-			return
-		}
-		response.OK(c, res)
+	query := &notifydata.QueryRequest{
+		Level: c.Query(`level`),
+		Read:  c.Query(`read`),
+	}
+	query.Page, _ = strconv.Atoi(c.Query(`page`))
+	query.Size, _ = strconv.Atoi(c.Query(`size`))
+	res, err := h.svc.Page(query)
+	if err != nil {
+		response.ServerError(c, err.Error())
 		return
 	}
-	since, _ := strconv.ParseInt(c.Query(`since`), 10, 64)
-	limit, _ := strconv.Atoi(c.Query(`limit`))
-	response.OK(c, h.svc.List(since, limit))
+	response.OK(c, res)
 }
 
 // Unread 未读消息数。

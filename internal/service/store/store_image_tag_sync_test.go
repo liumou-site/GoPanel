@@ -1,6 +1,6 @@
 // store_image_tag_sync_test.go 校验商店同步的版本边界：
 // 同步只读商店仓库里的清单，不再逐个应用请求平台/镜像仓库的最新版本；
-// 落库 image_tag 恒为空，列表展示回退清单里的注册版本。
+// 列表展示使用清单里的注册版本。
 package service
 
 import (
@@ -37,8 +37,7 @@ func setupImageTagSyncEnv(t *testing.T) storeapprepo.Repo {
 }
 
 // TestSyncRepoDoesNotQueryAppVersionTags 同步只消费仓库内 index.toml 与
-// apps/*.toml：即使应用声明了镜像仓库，也不发起版本查询；历史 image_tag
-// 随同步清空，展示回退清单注册版本。
+// apps/*.toml：即使应用声明了镜像仓库，也不发起版本查询，展示清单注册版本。
 func TestSyncRepoDoesNotQueryAppVersionTags(t *testing.T) {
 	newStoreTestEnv(t)
 
@@ -71,10 +70,6 @@ func TestSyncRepoDoesNotQueryAppVersionTags(t *testing.T) {
 	if _, err := (&StoreService{}).SyncRepo(repo); err != nil {
 		t.Fatalf("首次同步失败: %v", err)
 	}
-	// 模拟历史同步遗留的 image_tag，验证再次同步会清掉而不是继续展示旧值。
-	if err := storeapprepo.New().UpdateImageTag(repo.Key, `demo`, `v9.9.9`); err != nil {
-		t.Fatalf("预置 image_tag 失败: %v", err)
-	}
 
 	if _, err := (&StoreService{}).SyncRepo(repo); err != nil {
 		t.Fatalf("再次同步失败: %v", err)
@@ -87,9 +82,6 @@ func TestSyncRepoDoesNotQueryAppVersionTags(t *testing.T) {
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{RepoKey: &repo.Key, Ident: &ident})
 	if err != nil {
 		t.Fatalf("查询应用失败: %v", err)
-	}
-	if app.ImageTag != `` {
-		t.Fatalf("image_tag 应清空，实际 %q", app.ImageTag)
 	}
 	if app.Version != `2.0.0` {
 		t.Fatalf("展示版本应取清单注册版本，实际 %q", app.Version)

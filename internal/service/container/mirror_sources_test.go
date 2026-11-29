@@ -6,10 +6,9 @@ import (
 	"testing"
 )
 
-// TestParseMirrorSourcesPayload 解析加速源 API 的真实结构（旧的 value 数组 + Count 包装）。
+// TestParseMirrorSourcesPayload 解析加速源 API 的真实结构（顶层直接数组）。
 func TestParseMirrorSourcesPayload(t *testing.T) {
-	body := []byte(`{
-  "value": [
+	body := []byte(`[
     {
       "name": "毫秒镜像（免费版）",
       "url": "https://docker.1ms.run",
@@ -30,9 +29,7 @@ func TestParseMirrorSourcesPayload(t *testing.T) {
       "status": "online",
       "lastCheck": "2026-10-17 12:24:12"
     }
-  ],
-  "Count": 2
-}`)
+]`)
 	items, err := parseMirrorSourcesPayload(body)
 	if err != nil {
 		t.Fatalf("解析失败: %v", err)
@@ -147,55 +144,11 @@ func TestOnlineMirrorSources(t *testing.T) {
 	}
 }
 
-// TestParseMirrorSourcesPayloadEmpty value 为空数组时报错。
-func TestParseMirrorSourcesPayloadEmpty(t *testing.T) {
-	_, err := parseMirrorSourcesPayload([]byte(`{"value": [], "Count": 0}`))
-	if err == nil || !strings.Contains(err.Error(), `为空`) {
-		t.Fatalf("空响应应报错，实际 %v", err)
-	}
-}
-
 // TestParseMirrorSourcesPayloadMalformed 非法 JSON 时报错。
 func TestParseMirrorSourcesPayloadMalformed(t *testing.T) {
 	_, err := parseMirrorSourcesPayload([]byte(`not-json`))
 	if err == nil {
 		t.Fatal("非法 JSON 应报错")
-	}
-}
-
-// TestParseMirrorSourcesPayloadArray 上游当前形态：顶层直接返回数组。
-func TestParseMirrorSourcesPayloadArray(t *testing.T) {
-	body := []byte(`[
-  {
-    "name": "毫秒镜像（免费版）",
-    "url": "https://docker.1ms.run",
-    "tags": [{"name": "CloudFlare", "color": "#F6821E"}],
-    "access": "public",
-    "selectable": true,
-    "official": false,
-    "status": "online",
-    "lastCheck": "2026-10-28 21:24:36"
-  },
-  {
-    "name": "Docker Hub",
-    "url": "https://registry-1.docker.io",
-    "tags": [{"name": "官方", "color": "#00BFFF"}],
-    "access": "public",
-    "selectable": false,
-    "official": true,
-    "status": "online",
-    "lastCheck": "2026-10-28 21:24:36"
-  }
-]`)
-	items, err := parseMirrorSourcesPayload(body)
-	if err != nil {
-		t.Fatalf("解析失败: %v", err)
-	}
-	if len(items) != 2 {
-		t.Fatalf("应解析出 2 个加速源，实际 %d", len(items))
-	}
-	if items[0].URL != `https://docker.1ms.run` || items[1].Official != true {
-		t.Errorf("数组结构解析错误：%+v", items)
 	}
 }
 

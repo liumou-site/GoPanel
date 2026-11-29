@@ -35,7 +35,7 @@ const TAB_KEYS = [
 export default function ManagerDocker() {
   // 首页资源卡片用 ?tab=containers / ?tab=images 直达对应标签页
   const [params, setParams] = useSearchParams();
-  /** 当前面板加速源（主机[:端口]，空表示未启用），用于「镜像加速」标签标题上的绿色小标签 */
+  /** 当前面板加速镜像池（单站点地址 / 多站点数量，空表示暂无可用站点），用于「镜像加速」标签标题上的绿色小标签 */
   const [panelMirror, setPanelMirror] = useState("");
   /** 当前引擎状态；读取失败按 Docker 兼容处理，不阻塞页面 */
   const [runtime, setRuntime] = useState<DockerRuntimeState | null>(null);
@@ -66,7 +66,12 @@ export default function ManagerDocker() {
   // 标签标题与引擎状态只是辅助信息：读取失败静默降级，不在首屏弹错
   useEffect(() => {
     getImageMirror()
-      .then((d) => setPanelMirror(d.mirror || ""))
+      .then((d) => {
+        const pool = d.mirrors?.filter(Boolean) ?? [];
+        setPanelMirror(
+          pool.length > 1 ? `${pool.length} 个站点` : (pool[0] ?? ""),
+        );
+      })
       .catch(() => setPanelMirror(""));
     getDockerRuntime()
       .then(setRuntime)
@@ -130,7 +135,7 @@ export default function ManagerDocker() {
               <Space size={6}>
                 镜像加速
                 {panelMirror ? (
-                  <Tooltip title="当前面板加速源（面板拉取自动拼接，立即生效）">
+                  <Tooltip title="当前面板加速镜像池（面板拉取按并行竞速 / 串行兜底自动拼接，立即生效）">
                     <Tag color="green" style={{ marginInlineEnd: 0 }}>
                       {panelMirror}
                     </Tag>

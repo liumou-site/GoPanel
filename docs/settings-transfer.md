@@ -39,7 +39,7 @@
     "dns": { "enabled": true, "servers": ["1.1.1.1"] },
     "login_bg": { "enabled": true, "source": "url", "url": "https://…/bg.png", "file": "", "mask": 40 },
     "time_sync": { "servers": ["ntp.aliyun.com"] },
-    "image_mirror": { "mirror": "docker.1ms.run" }
+    "image_mirror": { "mirrors": ["docker.1ms.run"], "custom": true }
   },
   "excluded": ["…不导出项及原因…"]
 }

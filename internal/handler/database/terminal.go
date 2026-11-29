@@ -72,12 +72,9 @@ func (h *Handler) TerminalTicket(c *gin.Context) {
 		return
 	}
 	var req database.DBTerminalTicketRequest
-	// 兼容旧前端不带 body 的 POST
-	if c.Request.Body != nil && c.Request.ContentLength != 0 {
-		if err := c.ShouldBindJSON(&req); err != nil {
-			response.BadRequest(c, "参数错误")
-			return
-		}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "参数错误")
+		return
 	}
 	ticket, err := h.svc.IssueTerminal(uuid, &req)
 	if err != nil {

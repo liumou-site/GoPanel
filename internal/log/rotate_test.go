@@ -132,33 +132,3 @@ func TestRotatingWriterNewFileCountsSizeFromZero(t *testing.T) {
 		t.Fatalf("轮转备份应包含轮转前的内容，实际: %s", backup)
 	}
 }
-
-// 创建写入器时清理旧轮转策略遗留的时间戳备份，目录回到「当前 + .old」两个文件
-func TestNewRotatingWriterRemovesLegacyTimestampBackups(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, `gopanel.log`)
-	legacy := []string{
-		path + `.20260101-120000.log`,
-		path + `.20260101-120001-1.log`,
-	}
-	for _, name := range legacy {
-		if err := os.WriteFile(name, []byte("old-rotation\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	w, err := NewRotatingFileWriter(path, 100)
-	if err != nil {
-		t.Fatalf("创建失败: %v", err)
-	}
-	defer w.Close()
-
-	for _, name := range legacy {
-		if _, err := os.Stat(name); !os.IsNotExist(err) {
-			t.Fatalf("旧时间戳备份应被清理: %s", name)
-		}
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("当前日志文件不应被误删: %v", err)
-	}
-}

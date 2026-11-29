@@ -24,8 +24,8 @@ type StoreApplyMount struct {
 }
 
 // effectiveStoreMounts 汇总本次安装实际生效的挂载配置：
-// 优先采用用户在安装向导中提交的配置（含 spec 默认值回填与新增项）；
-// 未提交任何挂载时回退到 spec 自身声明（兼容旧客户端与直接 API 调用）。
+// 采用用户在安装向导中提交的配置（含 spec 默认值回填与新增项）；
+// 未提交任何挂载（如首次生成安装计划预览）时按 spec 声明取值。
 // 逐行校验宿主路径 / 容器路径非空，uid / gid 沿用 validateStoreOwnerKey 规则。
 func effectiveStoreMounts(spec *StoreAppSpec, submitted []StoreApplyMount) ([]StoreMount, []string, error) {
 	if len(submitted) == 0 {
