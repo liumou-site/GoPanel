@@ -15486,6 +15486,12 @@ const docTemplate = `{
                         "description": "当前选择的完整镜像地址（含镜像源）；传了就按该仓库实时取数，不回落到应用默认镜像的快照",
                         "name": "image",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "本次安装的部署类型（docker / binary）；多类型应用按向导所选，决定取镜像 tag 还是源码 Git tag",
+                        "name": "type",
+                        "in": "query"
                     }
                 ],
                 "responses": {

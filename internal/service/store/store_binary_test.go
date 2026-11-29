@@ -423,6 +423,12 @@ func TestStoreBinaryResolveVersion(t *testing.T) {
 		{`硬编码不带 v 去掉 tag 前缀`, `https://r.example/d/0.1.1/app.tar.gz`, `0.1.1`, `v0.2.0`, `https://r.example/d/0.2.0/app.tar.gz`},
 		{`描述版本带 v 也能改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `v0.1.1`, `v0.2.0`, `https://r.example/d/v0.2.0/app.tar.gz`},
 		{`多处版本全部改写保留各自前缀`, `https://r.example/v0.64.2/navidrome_0.64.2_linux-${ARCH}.tar.gz`, `0.64.2`, `v0.65.0`, `https://r.example/v0.65.0/navidrome_0.65.0_linux-${ARCH}.tar.gz`},
+		// 发布 tag 段必须用平台 tag 原文（含 v）：share-go 描述写死 0.1.7（无 v），
+		// 上游改用 v0.1.18 发版，归档挂在 v0.1.18 下，按无 v 拼 0.1.18 会 404。
+		{`Release 下载段用平台 tag 的 v 前缀`, `https://cnb.cool/liuyi178/share-go/-/releases/download/0.1.7/share-go-server-linux-${ARCH}.tar.gz`, `0.1.7`, `v0.1.18`, `https://cnb.cool/liuyi178/share-go/-/releases/download/v0.1.18/share-go-server-linux-${ARCH}.tar.gz`},
+		{`Release 下载段 tag 无 v 保持无 v`, `https://cnb.cool/o/r/-/releases/download/0.1.7/app-${ARCH}.tar.gz`, `0.1.7`, `0.1.18`, `https://cnb.cool/o/r/-/releases/download/0.1.18/app-${ARCH}.tar.gz`},
+		{`GitHub Release 下载段同样保留 v`, `https://github.com/o/r/releases/download/v0.64.2/app_0.64.2_linux-${ARCH}.tar.gz`, `0.64.2`, `v0.65.0`, `https://github.com/o/r/releases/download/v0.65.0/app_0.65.0_linux-${ARCH}.tar.gz`},
+		{`latest 滚动下载段不被版本号改写`, `https://cnb.cool/o/r/-/releases/latest/download/app_2.1.49-linux-${ARCH}.tar.gz`, `2.1.49`, `v2.1.50`, `https://cnb.cool/o/r/-/releases/latest/download/app_2.1.50-linux-${ARCH}.tar.gz`},
 		{`binary_path 目录含版本也改写`, `app_0.3.0/bin/app`, `0.3.0`, `0.4.0`, `app_0.4.0/bin/app`},
 		// 不改写：tag 与描述版本一致 / 未选 / 非版本 tag / 空地址
 		{`tag 与描述版本同值不改写`, `https://r.example/d/v0.1.1/app.tar.gz`, `0.1.1`, `v0.1.1`, `https://r.example/d/v0.1.1/app.tar.gz`},

@@ -45,6 +45,8 @@ interface InstallParamsStepProps {
   version: string;
   /** 版本变更回调（提交计划与安装时随请求上传） */
   onVersionChange: (tag: string) => void;
+  /** 本次部署类型（docker / binary）：多类型应用按向导所选切换版本来源 */
+  installType?: string;
   /** 是否安装后自动启动 */
   autoStart: boolean;
   /** 自动启动开关回调 */
@@ -86,6 +88,7 @@ export default function InstallParamsStep({
   onChannelChange,
   version,
   onVersionChange,
+  installType,
   autoStart,
   onAutoStartChange,
   advancedGroupCount,
@@ -185,6 +188,7 @@ export default function InstallParamsStep({
         detail={detail}
         version={version}
         onVersionChange={onVersionChange}
+        installType={installType}
         rollingTag={storeChannelRollingTag(channelList, channel)}
         channelLabel={resolveStoreChannel(channelList, channel)?.label}
       />

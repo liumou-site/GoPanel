@@ -129,11 +129,19 @@ export function previewStoreChannelImage(
  * force=true 跳过服务端 60 秒缓存重新获取：切换镜像源后手动刷新、
  * 或上一次因瞬时网络异常拿到失败结果时使用。
  * image 非空时按该镜像地址实时取数（镜像源参数变化后必须查新仓库）。
+ * installType 指定本次部署类型：多类型应用切到 binary 时要取源码 Git tag
+ * （带 v 前缀），不能沿用 Docker 镜像 tag（无 v），否则二进制下载会 404。
  */
-export function getStoreAppTags(id: number, force = false, image = "") {
+export function getStoreAppTags(
+  id: number,
+  force = false,
+  image = "",
+  installType = "",
+) {
   const params: Record<string, string | number> = {};
   if (force) params.force = 1;
   if (image) params.image = image;
+  if (installType) params.type = installType;
   return request<StoreRepoTagsResult>({
     url: `/store/apps/${id}/tags`,
     method: "GET",

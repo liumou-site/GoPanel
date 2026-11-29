@@ -1,5 +1,28 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-11-29 修复 CNB 应用版本检测：双形态类型分流与二进制发布 tag 前缀
+
+1. 现象（以 `cnb.cool/liuyi178/share-go` 实测）：该应用同时声明 docker + binary
+   两种形态，安装向导选「二进制」时版本列表仍给 Docker 镜像 tag（`0.1.18`，无
+   `v` 前缀）；一键更新据此把下载链接拼成
+   `.../releases/download/0.1.18/...`，而上游 Release 实际挂在 `v0.1.18` 下，
+   下载直接 404 —— 表现为「检测到新版本但永远装不上」。
+2. 版本列表按部署类型分流：新增 `AppRepoTagsForType`，安装向导切换部署类型时
+   把 `type` 传给版本列表接口；binary 取项目源码 Git tag（带 `v`），docker 取
+   镜像仓库实际 tag（无 `v`）。二进制形态不再解析镜像源、不把 `image` 参数带到
+   版本接口；显式传入应用未声明的类型按 400 拒绝，避免走错取数链路。
+3. 二进制下载链接改写修正：`storeBinaryResolveVersion` 改写 Release 下载段
+   `/releases/download/<tag>/` 时改用平台 tag 原文（保留 `v` 前缀），其余版本
+   出现处仍按原有前缀风格改写。这样描述写死 `0.1.7` 而上游改用 `v0.1.18` 发版
+   时，也能拼出真实存在的归档地址；无 `v` 的 tag 与 GitHub 链接同样兼容。
+4. 实测验证：以 share-go 真实商店描述 + 真实 CNB 数据跑通两条链路 —— Docker
+   制品 tag 最新 `0.1.18`（source=registry），二进制 Git tag 最新 `v0.1.18`
+   （source=git），升级目标 `v0.1.18` 且下载链接带正确的 `/download/v0.1.18/`；
+   另用 `curl` 确认 `0.1.18`（无 v）归档 404、`v0.1.18` 归档 200。
+5. 测试：新增双形态类型分流单测（两个取数入口打桩）与 Release 下载段 `v` 前缀
+   改写用例；后端 `go test ./internal/service/store/... ./internal/handler/store/...`
+   与前端 `npm run typecheck` 均通过。
+
 ### 2026-11-29 商店应用安装前校验宿主机端口占用
 
 1. 安装计划按应用 `[[ports]]` 默认值与安装向导提交的端口行合并去重（`${VAR}`
