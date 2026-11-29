@@ -11,16 +11,7 @@
  *
  * 状态与请求逻辑在 @/hooks/useInstallDrawer；本文件只做步骤编排与渲染。
  */
-import {
-  Alert,
-  Button,
-  Drawer,
-  Radio,
-  Space,
-  Steps,
-  Tag,
-  Typography,
-} from "antd";
+import { Alert, Button, Drawer, Space, Steps } from "antd";
 import type { StoreAppItem } from "@/types/store/response";
 import { useInstallDrawer } from "@/hooks/useInstallDrawer";
 import { STEP_COMPOSE, STEP_PARAMS, STEP_PROGRESS } from "@/hooks/installSteps";
@@ -28,12 +19,7 @@ import TaskProgress from "@/components/TaskProgress";
 import InstallBinaryStep from "./InstallBinaryStep";
 import InstallComposeStep from "./InstallComposeStep";
 import InstallParamsStep from "./InstallParamsStep";
-
-/** 应用部署类型标签文案（与商店列表筛选一致） */
-const INSTALL_TYPE_LABELS: Record<string, string> = {
-  docker: "Docker 容器",
-  binary: "二进制 + systemd",
-};
+import { InstallTypeSelect } from "./InstallTypeSelect";
 
 export default function InstallDrawer({
   app,
@@ -196,46 +182,11 @@ export default function InstallDrawer({
                   返回上一步时已填内容不丢失 */}
           <div style={{ display: step === STEP_PARAMS ? undefined : "none" }}>
             {multiType ? (
-              <div
-                style={{
-                  marginBottom: 16,
-                  padding: "10px 12px",
-                  borderRadius: 8,
-                  background: "var(--glass-bg-strong)",
-                }}
-              >
-                <Typography.Text strong style={{ marginRight: 12 }}>
-                  部署类型
-                </Typography.Text>
-                <Radio.Group
-                  value={installType}
-                  onChange={(e) => setInstallType(e.target.value)}
-                  optionType="button"
-                  buttonStyle="solid"
-                  options={(detail?.types || []).map((t) => ({
-                    value: t,
-                    label: (
-                      <Space size={4}>
-                        {INSTALL_TYPE_LABELS[t] || t}
-                        <Tag
-                          color={t === "binary" ? "purple" : "blue"}
-                          style={{ marginInlineEnd: 0 }}
-                        >
-                          {t}
-                        </Tag>
-                      </Space>
-                    ),
-                  }))}
-                />
-                <Typography.Paragraph
-                  type="secondary"
-                  style={{ marginTop: 8, marginBottom: 0, fontSize: 12 }}
-                >
-                  该应用同时提供两种部署形态：Docker 容器（compose 编排）与
-                  二进制（下载 .tar.gz + systemd
-                  管理）。切换类型后第二步的部署计划会随之更新。
-                </Typography.Paragraph>
-              </div>
+              <InstallTypeSelect
+                types={detail?.types || []}
+                value={installType}
+                onChange={setInstallType}
+              />
             ) : null}
             <InstallParamsStep
               appId={detail.id}
