@@ -22277,6 +22277,13 @@
                         }
                     ]
                 },
+                "port_conflicts": {
+                    "description": "PortConflicts 宿主机端口占用冲突（其它进程 / 容器占用应用声明的端口）：\ndry-run 预览随 Warnings 展示，安装任务在落盘前据此中止（见 taskStepPortCheck）。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "syncs": {
                     "description": "安装时从容器补齐的宿主机路径（配置初始化）",
                     "type": "array",

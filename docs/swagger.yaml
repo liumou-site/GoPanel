@@ -2770,6 +2770,13 @@ definitions:
         allOf:
         - $ref: '#/definitions/service.StorePermissions'
         description: Permissions 应用声明的特殊权限（仅存在需确认项时输出，见 StorePermissions.Ptr）
+      port_conflicts:
+        description: |-
+          PortConflicts 宿主机端口占用冲突（其它进程 / 容器占用应用声明的端口）：
+          dry-run 预览随 Warnings 展示，安装任务在落盘前据此中止（见 taskStepPortCheck）。
+        items:
+          type: string
+        type: array
       syncs:
         description: 安装时从容器补齐的宿主机路径（配置初始化）
         items:

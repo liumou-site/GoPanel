@@ -76,6 +76,23 @@ func (s *StoreService) taskStepPlan(tc *storeTaskContext) tasksvc.StepFunc {
 	}
 }
 
+// taskStepPortCheck 安装前检查宿主机端口占用：有冲突时中止安装，
+// 避免落盘 / 拉取镜像后才发现端口不可用；本应用自身容器占用的端口（重装 /
+// 修复场景）已在计划阶段排除，不会误判。
+func (s *StoreService) taskStepPortCheck(tc *storeTaskContext) tasksvc.StepFunc {
+	return func(_ context.Context, r *tasksvc.Runner) error {
+		if len(tc.plan.PortConflicts) == 0 {
+			r.Logf(`应用声明的宿主机端口均可用`)
+			return nil
+		}
+		for _, conflict := range tc.plan.PortConflicts {
+			r.Logf(`✖ %s`, conflict)
+		}
+		return fmt.Errorf(`端口占用冲突：%s；请返回安装向导修改宿主机端口，或先停止占用该端口的服务`,
+			strings.Join(tc.plan.PortConflicts, `；`))
+	}
+}
+
 // taskStepWriteFiles 写 compose.yaml 与 .env（幂等，重复安装覆盖）
 func (s *StoreService) taskStepWriteFiles(tc *storeTaskContext) tasksvc.StepFunc {
 	return func(ctx context.Context, r *tasksvc.Runner) error {

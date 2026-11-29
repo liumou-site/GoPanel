@@ -67,6 +67,8 @@ export interface StorePlanResult {
   vars: Record<string, string>;
   /** 下行数据：告警列表 */
   warnings: string[];
+  /** 宿主机端口占用冲突（其它进程 / 容器占用应用声明的端口；非空时安装任务会中止） */
+  port_conflicts?: string[];
   /** 下行数据：数据库关联概要列表（声明了关联且已选实例时返回，按组排列），可选 */
   databases?: StorePlanDatabase[];
   /** 安装前会调整属主的挂载目录 */

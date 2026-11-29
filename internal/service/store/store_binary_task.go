@@ -36,6 +36,7 @@ func (s *StoreService) binaryTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 	}
 	return []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
+		{Name: `检查端口占用`, Fn: s.taskStepPortCheck(tc)},
 		{Name: `落盘环境变量文件`, Fn: s.taskStepBinaryEnv(tc)},
 		{Name: `下载并解压归档`, Fn: s.taskStepBinaryDownload(tc)},
 		{Name: `配置可执行文件`, Fn: s.taskStepBinaryConfigure(tc)},

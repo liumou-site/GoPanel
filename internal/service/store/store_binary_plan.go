@@ -67,6 +67,15 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 	warnings := append(versionWarnings,
 		`二进制应用由 systemd 管理：安装将下载 .tar.gz 归档并注册 gopanel-`+safeStoreUnitName(app.Ident)+
 			` 服务，卸载与启停均走 systemctl`)
+	// 端口占用检查：二进制应用由 systemd 直接监听宿主机端口，冲突同样在启动时
+	// 才暴露，安装前先判定并随计划告警（安装任务据此中止）。本应用服务正在
+	// 运行时（重装）端口由自身持有，沿用即可，不做阻断。
+	var portConflicts []string
+	if checks := resolveStorePortChecks(spec, req, vars); !req.Upgrade && len(checks) > 0 &&
+		storeSystemdActive(safeStoreUnitName(app.Ident)) != `running` {
+		portConflicts = storePortConflicts(app.Ident, checks)
+		warnings = append(warnings, storePortConflictWarnings(portConflicts)...)
+	}
 	// 商店描述 version 落后于上游发布时，下载地址里写死的版本已按选定 tag 改写；
 	// 提示作者更新描述，避免下次安装又落回旧版本或产生告警噪音。
 	if version != `` && spec.Version != `` && spec.Version != version &&
@@ -81,14 +90,15 @@ func (s *StoreService) buildBinaryInstallPlan(app *storedata.App, spec *StoreApp
 		warnings = append(warnings, `二进制地址使用了 ${ARCH} 占位符但未声明 arch 列表：未发布对应架构归档的主机上安装会因下载 404 失败，建议在描述里声明 arch = ["amd64", "arm64"] 等支持的架构`)
 	}
 	plan := &StoreInstallPlan{
-		Ident:      app.Ident,
-		Version:    storeInstallVersion(app.Version, version),
-		Compose:    ``,
-		EnvFile:    envPath,
-		Vars:       vars,
-		Warnings:   warnings,
-		EnvContent: envContent,
-		Offline:    req.Offline,
+		Ident:         app.Ident,
+		Version:       storeInstallVersion(app.Version, version),
+		Compose:       ``,
+		EnvFile:       envPath,
+		Vars:          vars,
+		Warnings:      warnings,
+		EnvContent:    envContent,
+		Offline:       req.Offline,
+		PortConflicts: portConflicts,
 		Binary: &StoreBinaryPlan{
 			URL:        binaryURL,
 			BinaryPath: binaryPath,

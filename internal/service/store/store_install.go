@@ -54,6 +54,13 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 		return nil, err
 	}
 	version, vars, aiRes, warnings := inputs.version, inputs.vars, inputs.aiRes, inputs.warnings
+	// 端口占用检查：升级沿用既有容器端口，不做冲突判定；新装 / 重装检查
+	// 默认端口与向导改过的端口，冲突信息同时进入计划告警与 PortConflicts。
+	var portConflicts []string
+	if !req.Upgrade {
+		portConflicts = storePortConflicts(app.Ident, resolveStorePortChecks(spec, req, vars))
+		warnings = append(warnings, storePortConflictWarnings(portConflicts)...)
+	}
 	// 编排文件保留模板里的 ${VAR} 变量占位、不内联实际值：实际取值由同目录
 	// 明文 .env 承载（docker compose 启动时自动读取项目目录 .env 完成插值），
 	// 用户修改 .env 同名键即覆盖生效（改配置无需重装）。模板整体不做替换渲染，
@@ -120,20 +127,21 @@ func (s *StoreService) buildInstallPlan(app *storedata.App, spec *StoreAppSpec, 
 	}
 	envContent, written := envfile.Merge(existing, vars)
 	plan := &StoreInstallPlan{
-		Ident:       app.Ident,
-		Version:     storeInstallVersion(app.Version, version),
-		Compose:     compose,
-		EnvFile:     envPath,
-		Vars:        vars,
-		Warnings:    warnings,
-		Mounts:      mounts,
-		Syncs:       syncs,
-		Edited:      !req.Upgrade && strings.TrimSpace(req.ComposeOverride) != ``,
-		EnvContent:  envContent,
-		ExampleFile: filepath.Join(workDir, envfile.ExampleFileName),
-		EnvWritten:  written,
-		Permissions: spec.Permissions.Ptr(),
-		Offline:     req.Offline,
+		Ident:         app.Ident,
+		Version:       storeInstallVersion(app.Version, version),
+		Compose:       compose,
+		EnvFile:       envPath,
+		Vars:          vars,
+		Warnings:      warnings,
+		Mounts:        mounts,
+		Syncs:         syncs,
+		Edited:        !req.Upgrade && strings.TrimSpace(req.ComposeOverride) != ``,
+		EnvContent:    envContent,
+		ExampleFile:   filepath.Join(workDir, envfile.ExampleFileName),
+		EnvWritten:    written,
+		Permissions:   spec.Permissions.Ptr(),
+		Offline:       req.Offline,
+		PortConflicts: portConflicts,
 	}
 	for _, res := range dbRes {
 		plan.Databases = append(plan.Databases, *res.link)

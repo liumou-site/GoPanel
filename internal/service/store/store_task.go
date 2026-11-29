@@ -101,6 +101,7 @@ func (s *StoreService) dockerTaskSteps(tc *storeTaskContext) []tasksvc.Step {
 	}
 	return []tasksvc.Step{
 		{Name: `校验并渲染安装计划`, Fn: s.taskStepPlan(tc)},
+		{Name: `检查端口占用`, Fn: s.taskStepPortCheck(tc)},
 		{Name: `落盘编排与环境变量文件`, Fn: s.taskStepWriteFiles(tc)},
 		imageStep,
 		{Name: `准备挂载目录`, Fn: s.taskStepMounts(tc)},

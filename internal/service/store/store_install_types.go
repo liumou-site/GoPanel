@@ -68,6 +68,10 @@ type StoreInstallPlan struct {
 
 	// Offline 是否为离线安装（镜像/归档来自上传的安装包，不联网）
 	Offline bool `json:"offline"`
+
+	// PortConflicts 宿主机端口占用冲突（其它进程 / 容器占用应用声明的端口）：
+	// dry-run 预览随 Warnings 展示，安装任务在落盘前据此中止（见 taskStepPortCheck）。
+	PortConflicts []string `json:"port_conflicts,omitempty"`
 }
 
 // StoreBinaryPlan 二进制应用的安装计划（type = binary 时输出）。
