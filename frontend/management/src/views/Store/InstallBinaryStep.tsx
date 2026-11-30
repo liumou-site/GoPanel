@@ -18,6 +18,8 @@ interface Props {
   binary: StorePlanBinary;
   /** 安装警告信息列表 */
   warnings: string[];
+  /** 宿主机端口冲突（非空时「开始安装」已禁用，需返回修改端口） */
+  portConflicts: string[];
   /** 统一规范下将落盘的明文变量文件路径（.env） */
   envFile: string;
   /** 统一规范下 .env 的最终明文内容（含已有条目与注释） */
@@ -27,6 +29,7 @@ interface Props {
 export default function InstallBinaryStep({
   binary,
   warnings,
+  portConflicts,
   envFile,
   envContent,
 }: Props) {
@@ -48,6 +51,15 @@ export default function InstallBinaryStep({
           style={{ marginBottom: 12 }}
           title="安装后将软链接到 /usr/local/bin"
           description={`把 ${binary.binary_path} 链接到 /usr/local/bin，可在命令行直接调用（PATH 变量路径）；卸载时若链接指向应用目录内文件则一并删除。`}
+        />
+      ) : null}
+      {portConflicts.length > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          title="端口占用冲突，安装已暂停"
+          description={`${portConflicts.join("；")}。请返回第一步修改宿主机端口，或停止占用该端口的服务后重新预览。`}
+          style={{ marginBottom: 8 }}
         />
       ) : null}
       {warnings.map((item) => (
