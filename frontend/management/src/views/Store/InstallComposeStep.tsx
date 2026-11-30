@@ -18,6 +18,8 @@ interface Props {
   mounts: StorePlanMount[]; /** 挂载点列表（必填） */
   syncs: StorePlanSync[]; /** 配置初始化列表（宿主机缺失时从容器补齐，必填） */
   warnings: string[]; /** 安装警告信息列表（必填） */
+  /** 宿主机端口冲突（非空时「开始安装」已禁用，需返回修改端口） */
+  portConflicts: string[];
   /** 数据库关联概要（声明了关联且已选实例时返回，按组排列），可选 */
   databases?: StorePlanDatabase[] | null;
   /** 统一规范下将落盘的明文变量文件路径（.env） */
@@ -42,6 +44,7 @@ export default function InstallComposeStep({
   mounts,
   syncs,
   warnings,
+  portConflicts,
   databases,
   envFile,
   envContent,
@@ -138,6 +141,15 @@ export default function InstallComposeStep({
           style={{ marginBottom: 8 }}
         />
       ))}
+      {portConflicts.length > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          title="端口占用冲突，安装已暂停"
+          description={`${portConflicts.join("；")}。请返回第一步修改宿主机端口，或停止占用该端口的服务后重新预览。`}
+          style={{ marginBottom: 8 }}
+        />
+      ) : null}
       {warnings.map((item) => (
         <Alert
           key={item}
