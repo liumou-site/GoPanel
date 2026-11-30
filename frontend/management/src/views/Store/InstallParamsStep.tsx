@@ -15,6 +15,7 @@ import {
   storeChannelColor,
   storeChannelLabel,
   storeChannelRollingTag,
+  storeVersionText,
 } from "@/utils/storeChannel";
 import ChannelImagePreview from "./ChannelImagePreview";
 import DynamicOptionForm, { visibleStoreOptions } from "./DynamicOptionForm";
@@ -113,11 +114,20 @@ export default function InstallParamsStep({
     visibleStoreOptions(detail),
     resolveStoreChannel(channelList, channel)?.image || "",
   );
+  // 与市场卡片同口径：平台最新版本优先，清单注册版本仅兜底。
+  const displayVersion = storeVersionText(
+    detail.latest_version || detail.version,
+  );
+  const versionTitle = detail.latest_version
+    ? "平台返回的最新版本；可在下方安装版本中选择其他版本"
+    : "商店清单声明的版本（平台版本暂不可用，作为兜底）";
   return (
     <>
       <Space size={4} wrap style={{ marginBottom: 12 }}>
         <Tag color="blue">{detail.category}</Tag>
-        {detail.version ? <Tag>v{detail.version}</Tag> : null}
+        {displayVersion ? (
+          <Tag title={versionTitle}>{displayVersion}</Tag>
+        ) : null}
         {detail.author ? (
           <Tag title={detail.author_url || undefined}>
             <UserOutlined /> {detail.author}

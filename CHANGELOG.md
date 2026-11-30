@@ -1,5 +1,19 @@
 更改记录按时间从近到远填写在此文件内
 
+### 2026-12-01 安装向导端口冲突在第二步“开始安装”时同步拦截
+
+1. 现象：Docker 应用第二步预览已返回 `port_conflicts`，但前端 Docker 分支未写入状态，冲突提示与按钮禁用不生效；点击「开始安装」后仍创建任务并进入第三步，直到任务步骤「检查端口占用」才失败（share-go 的 21/tcp 即此场景）。
+2. 前端 `useInstallPlan` 的 Docker 分支补齐 `setPortConflicts(result.port_conflicts || [])`，第二步展示冲突告警并禁用「开始安装」，与二进制分支一致。
+3. 后端 `ApplyStoreTask` 在创建任务、写「安装中」记录之前同步做端口预检；冲突直接返回 400，不产生任务、不进入第三步，任务内的端口检查保留为运行中端口被抢占的最后防线。
+4. 新增 `TestApplyStoreTaskRejectsPortConflictBeforeCreatingTask`，覆盖「有冲突时不创建任务」；前端 `typecheck`、后端商店服务测试通过。
+
+### 2026-12-01 应用市场卡片版本优先展示平台最新版本
+
+1. 现象：share-go 等应用已发布新镜像 / 新 tag，安装向导能看到最新版本，但市场卡片仍显示 `gopanel.toml` 里写死的注册版本（如 `0.1.18`），用户需打开安装向导才知道有新版。
+2. 后端 `StoreAppView` 新增 `latest_version`：列表请求一次读取 `store_app_tag` 全量快照，按 `repo#ident#type` 索引后取版本形 tag 排序首位；详情同样透出。快照不存在、描述（镜像 / 仓库地址）变更或从未成功取到平台数据时留空，由前端回退注册版本。
+3. 前端卡片与安装向导版本标签改为优先展示 `latest_version`，并使用 `storeVersionText` 保留平台 tag 原始 `v` 前缀口径；标签悬停文案区分「平台最新」与「清单兜底」。
+4. 新增 `store_app_latest_version_test.go`，覆盖快照优先、描述变更失效、失败占位快照与详情透出；`go test ./internal/service/store`、前端 `typecheck` / `lint` / `build` 均通过。
+
 ### 2026-11-29 安装向导第二步阻断端口占用冲突
 
 1. 端口占用检测此前只在安装任务「检查端口占用」步骤生效：用户走完两步向导、点「开始安装」才看到任务失败，需折返修改端口并重走，体验断裂。

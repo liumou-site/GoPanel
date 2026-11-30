@@ -1,6 +1,7 @@
 // store_image_tag_sync_test.go 校验商店同步的版本边界：
 // 同步只读商店仓库里的清单，不再逐个应用请求平台/镜像仓库的最新版本；
-// 列表展示使用清单里的注册版本。
+// 同步落库的 App.Version 是清单注册版本，应用市场卡片展示时优先读
+// store_app_tag 每日快照里的平台最新 tag，快照缺失才回退注册版本。
 package service
 
 import (
@@ -37,7 +38,8 @@ func setupImageTagSyncEnv(t *testing.T) storeapprepo.Repo {
 }
 
 // TestSyncRepoDoesNotQueryAppVersionTags 同步只消费仓库内 index.toml 与
-// apps/*.toml：即使应用声明了镜像仓库，也不发起版本查询，展示清单注册版本。
+// apps/*.toml：即使应用声明了镜像仓库，也不发起版本查询；App.Version
+// 保持清单注册版本，作为平台快照缺失时的展示兜底。
 func TestSyncRepoDoesNotQueryAppVersionTags(t *testing.T) {
 	newStoreTestEnv(t)
 
@@ -84,7 +86,7 @@ func TestSyncRepoDoesNotQueryAppVersionTags(t *testing.T) {
 		t.Fatalf("查询应用失败: %v", err)
 	}
 	if app.Version != `2.0.0` {
-		t.Fatalf("展示版本应取清单注册版本，实际 %q", app.Version)
+		t.Fatalf("同步落库版本应保持清单注册版本，实际 %q", app.Version)
 	}
 }
 

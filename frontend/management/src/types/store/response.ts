@@ -54,8 +54,10 @@ export interface StoreAppItem {
   ident: string;
   /** 下行数据：应用名 */
   name: string;
-  /** 下行数据：版本号（应用描述声明的注册版本） */
+  /** 下行数据：版本号（应用描述声明的注册版本，平台版本不可用时兜底） */
   version: string;
+  /** 平台实际返回的最新版本 tag（卡片优先展示；无快照时为空，回退 version） */
+  latest_version?: string;
   /** 同步时从镜像平台查到的实际镜像 tag（查询失败为空，展示回退 version） */
   image_tag?: string;
   /** 下行数据：分类 */

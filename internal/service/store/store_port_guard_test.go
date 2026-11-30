@@ -136,6 +136,35 @@ func TestStoreContainerBelongsToApp(t *testing.T) {
 	}
 }
 
+// TestApplyStoreTaskRejectsPortConflictBeforeCreatingTask 点击开始安装时必须同步
+// 拦截端口冲突：返回 400 错误，不创建任务、不进入第三步。
+func TestApplyStoreTaskRejectsPortConflictBeforeCreatingTask(t *testing.T) {
+	stubStorePortProbe(t, map[string]bool{`tcp/21`: true}, `other-app`, false)
+	spec := `
+schema  = "gopanel.store/v1"
+ident   = "share-go"
+name    = "share-go"
+compose = '''
+services:
+  app:
+    image: demo
+    ports:
+      - "21:21"
+'''
+[[ports]]
+host      = "21"
+container = "21"
+`
+	app := &storedata.App{Ident: `share-go`, Name: `share-go`, RepoKey: `local`, Version: `1.0.0`, Spec: spec}
+	_, err := (&StoreService{}).ApplyStoreTask(app, &StoreApplyRequest{
+		Ident: `share-go`,
+		Type:  StoreTypeDocker,
+	})
+	if err == nil || !strings.Contains(err.Error(), `端口占用冲突`) || !strings.Contains(err.Error(), `21/tcp`) {
+		t.Fatalf("应在创建任务前拦截端口冲突，实际 err=%v", err)
+	}
+}
+
 // TestBuildInstallPlanReportsPortConflict 安装计划应把端口冲突写入告警与
 // PortConflicts 字段（前端预览展示、安装任务据此中止）。
 func TestBuildInstallPlanReportsPortConflict(t *testing.T) {

@@ -13,6 +13,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	storedata "cnb.cool/liumou178/GoPanel/internal/model/store"
 	taskdata "cnb.cool/liumou178/GoPanel/internal/model/task"
@@ -55,6 +56,17 @@ func (s *StoreService) ApplyStoreTask(app *storedata.App, req *StoreApplyRequest
 	// 离线标记由仓库键推导（离线导入的应用固定 __offline__ 仓库键）：
 	// 安装任务的镜像 / 归档数据来源据此切换为上传的离线包（不联网）。
 	tc.req.Offline = StoreIsOfflineApp(app)
+	// 点击“开始安装”时先同步做一次端口预检：有冲突直接返回 400，不创建任务、
+	// 不写“安装中”占位记录，前端因此停在第二步展示冲突，而不是进入第三步才失败。
+	// 任务内的端口检查仍保留，作为安装过程中端口被抢占的最后防线。
+	if !req.Upgrade {
+		vars := buildInstallVars(spec, req, nil, storePendingVersion(app, req))
+		conflicts := storePortConflicts(app.Ident, resolveStorePortChecks(spec, req, vars))
+		if len(conflicts) > 0 {
+			return ``, fmt.Errorf(`端口占用冲突：%s；请返回安装向导修改宿主机端口，或先停止占用该端口的服务`,
+				strings.Join(conflicts, `；`))
+		}
+	}
 	if typ == StoreTypeBinary {
 		steps = s.binaryTaskSteps(tc)
 	} else {

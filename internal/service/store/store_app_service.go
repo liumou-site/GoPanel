@@ -11,7 +11,6 @@ import (
 	logger "cnb.cool/liumou178/GoPanel/internal/log"
 	storeapprepo "cnb.cool/liumou178/GoPanel/internal/repository/storeapp"
 	storeinstalledrepo "cnb.cool/liumou178/GoPanel/internal/repository/storeinstalled"
-	storereporepo "cnb.cool/liumou178/GoPanel/internal/repository/storerepo"
 
 	"go.uber.org/zap"
 )
@@ -32,6 +31,9 @@ type StoreAppView struct {
 	InstallPlan    []string          `json:"install_plan"`          // 安装动作预览（面板原生步骤，无脚本）
 	ProjectURL     string            `json:"project_url"`           // 展示用项目地址（repository → homepage → 仓库源地址，见 ProjectURL）
 	ChannelLabel   string            `json:"channel_label"`         // 缺省版本类型展示名（稳定版 / 测试版 / 开发版）
+	// LatestVersion 平台实际返回的最新版本 tag（应用市场卡片优先展示）。
+	// 来源为 store_app_tag 每日快照；无可用快照时为空，前端回退 App.Version。
+	LatestVersion string `json:"latest_version,omitempty"`
 	// TagsSupported 是否可拉取平台版本列表（项目地址能识别出 GitHub / Gitee / CNB）。
 	// 前端「安装版本」区块据此渲染与请求，不再自行用 open_source / project_url 猜测。
 	TagsSupported bool `json:"tags_supported"`
@@ -54,18 +56,6 @@ type StoreAppView struct {
 	InstallCount int64 `json:"install_count"`
 }
 
-// StoreOverview 商店概览（页面顶部统计）
-type StoreOverview struct {
-	Repos      int            `json:"repos"`       // 仓库源总数
-	Apps       int            `json:"apps"`        // 应用总数
-	Installed  int            `json:"installed"`   // 已安装应用数
-	Categories map[string]int `json:"categories"`  // 各分类应用数量
-	Authors    map[string]int `json:"authors"`     // 各作者 / 团队的应用数量（前端按作者筛选）
-	LastSync   uint           `json:"last_sync"`   // 最近一次同步时间（Unix 秒）
-	SyncErrors int            `json:"sync_errors"` // 同步出错的仓库数量
-	Arch       string         `json:"arch"`        // 面板所在主机架构（前端「仅显示支持本机架构」用）
-}
-
 // AppDetail 查询应用详情（含解析后的参数定义与安装状态）
 func (s *StoreService) AppDetail(id uint) (*StoreAppView, error) {
 	app, err := storeapprepo.New().GetBy(&storedata.AppQueryRequest{ID: &id})
@@ -78,6 +68,8 @@ func (s *StoreService) AppDetail(id uint) (*StoreAppView, error) {
 	}
 	installed, err := storeinstalledrepo.New().GetBy(&storedata.InstalledQueryRequest{Ident: &app.Ident})
 	view := s.toViewWithRepo(app, spec, s.repoByKey(app.RepoKey))
+	typ := storeAppVersionType(app, spec, ``)
+	view.LatestVersion = storeAppLatestVersion(app, spec, storeAppTagSnapshotGet(app, typ))
 	if err != nil && !errors.Is(err, berrors.ErrNotFound) {
 		return nil, err
 	}
@@ -123,6 +115,8 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 	if err != nil {
 		return nil, err
 	}
+	// 卡片版本优先展示平台最新 tag：一次读全部快照，避免逐卡片查库。
+	snapshots := storeAppTagSnapshotMap()
 	views := make([]*StoreAppView, 0, len(rows))
 	for _, app := range rows {
 		// 离线导入的应用不出现在应用市场（有独立「离线安装」标签页展示与安装）
@@ -143,6 +137,7 @@ func (s *StoreService) Apps(query *storedata.AppQueryRequest) (*AppsPage, error)
 			continue
 		}
 		view := s.toViewWithRepo(app, spec, repoIndex[app.RepoKey])
+		view.LatestVersion = storeAppLatestVersionFromMap(app, spec, snapshots)
 		record := installedByIdent[app.Ident]
 		if record != nil {
 			view.Installed = true
@@ -193,74 +188,6 @@ func pageSlice(views []*StoreAppView, page, size int) []*StoreAppView {
 		end = len(views)
 	}
 	return views[start:end]
-}
-
-// Overview 商店概览统计
-func (s *StoreService) Overview() (*StoreOverview, error) {
-	repoTotal, err := storereporepo.New().Count(&storedata.RepoQueryRequest{})
-	if err != nil {
-		return nil, err
-	}
-	appTotal, err := storeapprepo.New().Count()
-	if err != nil {
-		return nil, err
-	}
-	categories, err := storeapprepo.New().ListCategories()
-	if err != nil {
-		return nil, err
-	}
-	authors, err := storeapprepo.New().ListAuthors()
-	if err != nil {
-		return nil, err
-	}
-	_, installedTotal, err := storeinstalledrepo.New().List(&storedata.InstalledQueryRequest{Page: 1, Size: 20})
-	if err != nil {
-		return nil, err
-	}
-	repos, _, err := s.ListRepos(&storedata.RepoQueryRequest{Page: 1, Size: 1000})
-	if err != nil {
-		return nil, err
-	}
-	// 离线导入的应用不计入商店概览（分类 / 作者统计同样扣除，避免干扰市场筛选）
-	offlineSpecs, err := s.offlineOverviewSpecs()
-	if err != nil {
-		return nil, err
-	}
-	appTotal -= int64(len(offlineSpecs))
-	for _, spec := range offlineSpecs {
-		if spec.Category == `` {
-			spec.Category = `其他`
-		}
-		if count := categories[spec.Category]; count <= 1 {
-			delete(categories, spec.Category)
-		} else {
-			categories[spec.Category] = count - 1
-		}
-		if spec.Author != `` {
-			if count := authors[spec.Author]; count <= 1 {
-				delete(authors, spec.Author)
-			} else {
-				authors[spec.Author] = count - 1
-			}
-		}
-	}
-	overview := &StoreOverview{
-		Repos:      int(repoTotal),
-		Apps:       int(appTotal),
-		Installed:  int(installedTotal),
-		Categories: categories,
-		Authors:    authors,
-		Arch:       HostArch(),
-	}
-	for _, repo := range repos {
-		if repo.LastSyncAt > overview.LastSync {
-			overview.LastSync = repo.LastSyncAt
-		}
-		if repo.LastSyncError != `` {
-			overview.SyncErrors++
-		}
-	}
-	return overview, nil
 }
 
 // toViewWithRepo 组装前端视图：额外派生「项目地址 / 作者」（依赖应用所属仓库源）

@@ -21862,6 +21862,10 @@ const docTemplate = `{
                     "description": "是否已安装",
                     "type": "boolean"
                 },
+                "latest_version": {
+                    "description": "LatestVersion 平台实际返回的最新版本 tag（应用市场卡片优先展示）。\n来源为 store_app_tag 每日快照；无可用快照时为空，前端回退 App.Version。",
+                    "type": "string"
+                },
                 "license": {
                     "description": "协议",
                     "type": "string"

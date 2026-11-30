@@ -110,6 +110,7 @@ export function useInstallPlan(
       setGenerated(text);
       setCompose(text);
       setWarnings(result.warnings || []);
+      setPortConflicts(result.port_conflicts || []);
       setMounts(result.mounts || []);
       setSyncs(result.syncs || []);
       setPlanDatabases(result.databases ?? []);

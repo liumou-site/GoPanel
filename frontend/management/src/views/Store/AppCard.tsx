@@ -15,6 +15,7 @@ import {
   storeArchText,
   storeChannelColor,
   storeChannelLabel,
+  storeVersionText,
 } from "@/utils/storeChannel";
 
 /**
@@ -49,6 +50,11 @@ export default function AppCard({
   const channelLabel = app.channel_label || storeChannelLabel(app.channel);
   const archText = storeArchText(app);
   const updatedText = formatRelativeTime(app.updated_at);
+  // 卡片版本优先平台返回的最新 tag；快照缺失时回退清单注册版本（兜底）。
+  const displayVersion = storeVersionText(app.latest_version || app.version);
+  const versionTitle = app.latest_version
+    ? "平台返回的最新版本；安装时可选择其他版本"
+    : "商店清单声明的版本（平台版本暂不可用，作为兜底）";
   const publisher = (app.publisher || "").trim();
   const publisherURL = normalizeExternalURL(app.publisher_url);
   // 商店标签：name 为空或与 key 相同时只显示一次，避免 official/official 式重复
@@ -151,10 +157,8 @@ export default function AppCard({
               </Tag>
             ),
         )}
-        {app.version ? (
-          <Tag title="商店清单声明的版本；安装时可选择平台最新版本">
-            v{app.version}
-          </Tag>
+        {displayVersion ? (
+          <Tag title={versionTitle}>{displayVersion}</Tag>
         ) : null}
         {app.open_source === "on" ? <Tag color="geekblue">开源</Tag> : null}
         <Tag color={storeChannelColor(app.channel)}>
